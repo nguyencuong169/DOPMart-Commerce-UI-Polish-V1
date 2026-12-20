@@ -55,6 +55,7 @@ import CartGroupEntry from "../components/common/CartGroupEntry.vue";
 // This route is the personal basket, including the add buttons on its recommended items.
 // Switching mode does not forget the active group or change either basket.
 setShoppingMode("personal");
+const v2 = __STOREFRONT_DESIGN__ === "v2";
 const cartTitle = computed(() => groupMenuVisible.value ? "Giỏ cá nhân" : "Giỏ hàng");
 const budgetOptions = [
   { value: 0, label: "Mọi mức giá" },
@@ -207,9 +208,12 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id));
       <BreadcrumbTrail :current="cartTitle" />
       <PurchasePageHeader
         step="cart"
+        :review-flow="v2"
+        :visible-title="v2"
         kicker="DOP MART · MUA SẮM"
         :title="cartTitle"
         :description="
+          v2 ? 'Chọn món để thanh toán. Món bỏ chọn vẫn nằm trong giỏ.' :
           enriched.length
             ? enriched.length + ' loại sản phẩm trong giỏ'
             : 'Chọn món ngon cho giờ nghỉ của bạn.'
@@ -229,13 +233,15 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id));
         icon="cart"
         heading-level="h2"
         title="Giỏ hàng đang trống"
-        message="Khám phá snack, mì ly, đồ uống và combo tại DOP Mart."
+        :message="v2 ? 'Chưa có món nào. Ghé kệ sản phẩm hoặc xem các món đang giảm giá.' : 'Khám phá snack, mì ly, đồ uống và combo tại DOP Mart.'"
       >
-        <template #actions
-          ><RouterLink to="/products" class="purchase-btn purchase-btn-primary"
-            >Khám phá cửa hàng
-            <ArrowRight :size="18" aria-hidden="true" /></RouterLink
-        ></template>
+        <template #actions>
+          <RouterLink v-if="v2" to="/deals" class="purchase-btn purchase-btn-outline">Xem Deals</RouterLink>
+          <RouterLink to="/products" class="purchase-btn purchase-btn-primary">
+            {{ v2 ? 'Xem sản phẩm' : 'Khám phá cửa hàng' }}
+            <ArrowRight :size="18" aria-hidden="true" />
+          </RouterLink>
+        </template>
       </EmptyState>
       <div v-else class="purchase-layout">
         <div class="purchase-column">
@@ -414,7 +420,7 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id));
         >
           <div class="purchase-panel-heading">
             <h2>Tóm tắt đơn hàng</h2>
-            <p>{{ selectedCount }} sản phẩm được chọn</p>
+            <p>{{ v2 ? selected.length + ' dòng đã chọn' : selectedCount + ' sản phẩm được chọn' }}</p>
           </div>
           <div v-if="savings > 0" class="cart210-savings">
             <Ticket :size="18" aria-hidden="true" /><span
@@ -572,7 +578,7 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id));
               :disabled="!selected.length || busy || reviewRequired"
               @click="actions.proceedToCheckout()"
             >
-              Thanh toán<template v-if="selectedCount"> ({{ selectedCount }})</template> <ArrowRight :size="18" aria-hidden="true" />
+              Thanh toán<template v-if="selectedCount">{{ v2 ? ` · ${selected.length} dòng` : ` (${selectedCount})` }}</template> <ArrowRight :size="18" aria-hidden="true" />
             </button>
           </div>
           <p class="purchase-summary-foot">

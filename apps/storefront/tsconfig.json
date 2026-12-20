@@ -14,7 +14,8 @@
     ],
     "paths": {
       "@/*": ["./src/*"],
-      "@storefront-home.vue": ["./src/pages/HomePage.vue"]
+      "@storefront-home.vue": ["./src/pages/HomePage.vue"],
+      "@storefront-combo-stage.vue": ["./src/design-v2/ComboStage.vue"]
     },
     "noEmit": true
   },

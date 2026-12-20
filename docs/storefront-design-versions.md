@@ -82,3 +82,27 @@ riêng. “Mua ngay” và yêu thích vẫn có ở hàng phụ. Phần ghép m
 ảnh và bộ chọn gập; Snack ưu tiên Red Bull Extra khi có hàng, giá là tổng
 quy cách mặc định thật. Kệ tiếp theo hiện tối đa 4 món còn hàng cùng danh mục.
 Masthead/footer đỏ áp dụng riêng Detail V2, không đổi Homepage hay V1.
+
+## Đối chiếu canvas các luồng V2
+
+Canvas đầy đủ “DOP Mart · Sân khấu màu chuyển động” có 17 artboard. ZIP chỉ
+chứa Trang chủ; các màn dưới đây dựa trên artboard tương ứng trong canvas.
+Khác biệt có chủ ý: giữ hero hiện tại, không chuyển màu giữa các khối, chỉ
+hiện nội dung có dữ liệu thật, không mở V2 làm mặc định trong đợt này.
+
+- **Combo**: `/products?category=combo` dùng sân khấu bạc hà và combo nổi bật
+  thật; lọc theo danh mục thành phần, không gán mood giả.
+- **Khuyến mãi**: sân khấu đỏ, kho mã trước kệ Deals. Trạng thái và điều kiện
+  đọc từ API voucher; không thêm đồng hồ đếm ngược nếu không có mốc thật.
+- **Đặt hàng nhóm**: `/group-orders` là cổng vào V2 cho tạo/nhập mã/nhóm hiện
+  tại và lịch sử. Đường dẫn cũ trong giỏ vẫn dùng được. Phòng nhóm giữ hợp
+  đồng hiện có cho mời, chốt, tồn kho, COD và cập nhật trực tiếp.
+- **Checkout**: bước “Kiểm tra đơn hàng” ở V2 chưa gửi yêu cầu tạo đơn.
+  Chỉ xác nhận ở bước cuối mới gọi checkout, với khóa thử lại, báo giá và
+  kiểm tra phía máy chủ hiện có. V1 vẫn giữ quy trình cũ.
+- **Tài khoản và thông báo**: Đăng nhập/Đăng ký có hai chế độ rõ; Tài khoản
+  lấy số liệu thật, Đơn hàng trình bày danh sách và chi tiết cạnh nhau khi
+  đủ rộng. Trang thông báo V2 dùng dữ liệu cửa sổ gần đây của API hiện tại
+  và dùng chung luồng đánh dấu với chuông.
+- **Cộng đồng và DOP News** vẫn chỉ có mẫu giao diện; không tạo trang có dữ
+  liệu hoặc nút thao tác giả.

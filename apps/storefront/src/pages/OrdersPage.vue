@@ -50,6 +50,7 @@ import {
 import { busy, remote, connected } from "../services/customer";
 import CustomerNav from "../components/common/CustomerNav.vue";
 import OrderTracking from "../components/common/OrderTracking.vue";
+const v2 = __STOREFRONT_DESIGN__ === "v2";
 const tabs = [["all", "Tất cả"], ...orderStatuses];
 const route = useRoute(),
   router = useRouter();
@@ -132,6 +133,7 @@ function closeRebuy() {
 async function openRebuy(o: Order) {
   if (rebuying.value) return;
   rebuyId.value = o.id;
+  if (splitOrders.value) expanded.value = o.id;
   excluded.value = [];
   rebuyMessage.value = "";
   await nextTick();
@@ -173,6 +175,40 @@ const pages = computed(() => Math.max(1, Math.ceil(filtered.value.length / 5)));
 const items = computed(() =>
   filtered.value.slice((page.value - 1) * 5, page.value * 5),
 );
+// The same detail markup moves into the desktop pane; smaller viewports keep
+// the accordion and real order data/controls do not get duplicated.
+const splitOrders = ref(false);
+let splitMedia: MediaQueryList | undefined;
+function updateSplitOrders() {
+  splitOrders.value = splitMedia?.matches ?? false;
+  if (splitOrders.value && rebuyId.value) expanded.value = rebuyId.value;
+}
+const selectedOrderId = computed(() =>
+  splitOrders.value && !items.value.some(o => o.id === expanded.value)
+    ? items.value[0]?.id ?? ""
+    : expanded.value,
+);
+async function chooseOrder(o: Order) {
+  if (!splitOrders.value) {
+    expanded.value = expanded.value === o.id ? "" : o.id;
+    return;
+  }
+  if (rebuying.value) return;
+  if (rebuyId.value && rebuyId.value !== o.id) closeRebuy();
+  expanded.value = o.id;
+  await nextTick();
+  document.getElementById(`order-detail-${o.id}`)?.focus({ preventScroll: true });
+}
+async function trackCreated(o: Order) {
+  if (rebuying.value) return;
+  await router.replace({ name: "orders", query: { order: o.id } });
+  await nextTick();
+  expanded.value = o.id;
+  await nextTick();
+  const detail = document.getElementById(`order-detail-${o.id}`);
+  detail?.scrollIntoView({ behavior: "instant", block: "start" });
+  detail?.focus({ preventScroll: true });
+}
 watch([status, search, sort], () => {
   page.value = 1;
   expanded.value = "";
@@ -202,6 +238,8 @@ watch(page, () => closeRebuy());
 const count = (key: string) =>
   orderState.orders.filter((o) => matchesOrderStatus(o.statusKey, key)).length;
 const quantity = (o: Order) => o.items.reduce((sum, i) => sum + i.qty, 0);
+const deliveryStreet = (o: Order) =>
+  typeof o.delivery?.street === "string" ? o.delivery.street.trim() : "";
 const delivery = (o: Order) =>
   [o.delivery?.name, o.delivery?.phone, o.delivery?.street]
     .filter((v) => typeof v === "string" && v.trim())
@@ -259,6 +297,11 @@ function refreshWhenVisible() {
   if (document.visibilityState === "visible") void refreshOrders();
 }
 onMounted(() => {
+  if (v2 && typeof window.matchMedia === "function") {
+    splitMedia = window.matchMedia("(min-width: 1180px)");
+    updateSplitOrders();
+    splitMedia.addEventListener("change", updateSplitOrders);
+  }
   void refreshOrders();
   if (!products.length && !catalogLoading.value) void loadProducts();
   if (remote) {
@@ -272,13 +315,14 @@ onMounted(() => {
   }
 });
 onUnmounted(() => {
+  splitMedia?.removeEventListener("change", updateSplitOrders);
   if (orderRefreshTimer !== undefined) window.clearInterval(orderRefreshTimer);
   document.removeEventListener("visibilitychange", refreshWhenVisible);
   window.removeEventListener("focus", refreshWhenVisible);
 });
 </script>
 <template>
-  <main id="orders-view" class="account-view active customer26 purchase-page">
+  <main id="orders-view" class="account-view active customer26 purchase-page" :class="{ 'v2-orders': v2 }">
     <div class="container">
       <BreadcrumbTrail :parents="[{ label: 'Tài khoản', to: '/account' }]" current="Đơn hàng" />
       <PurchasePageHeader
@@ -297,6 +341,7 @@ onUnmounted(() => {
       <section
         v-if="justCreated"
         class="purchase-panel order210-confirmation commerce226-confirmation"
+        :class="{ 'v2-order-success': v2 }"
         aria-label="Xác nhận đơn hàng"
       >
         <div class="commerce226-confirm-icon">
@@ -305,7 +350,11 @@ onUnmounted(() => {
         <div class="commerce226-confirm-copy">
           <p class="purchase-kicker">HOÀN TẤT ĐẶT HÀNG</p>
           <h2>Cảm ơn bạn đã mua sắm!</h2>
-          <p>{{ orderStatusMessage(justCreated.statusKey) }}</p><p v-if="justCreated.groupOrder" class="customer26-group-order-tag">Đơn nhóm · {{ justCreated.groupOrder.name }}</p>
+          <p>{{ orderStatusMessage(justCreated.statusKey) }}</p>
+          <p v-if="v2 && deliveryStreet(justCreated)" class="v2-order-success-destination">
+            <Truck :size="16" aria-hidden="true" /> Giao tới {{ deliveryStreet(justCreated) }}
+          </p>
+          <p v-if="justCreated.groupOrder" class="customer26-group-order-tag">Đơn nhóm · {{ justCreated.groupOrder.name }}</p>
           <div class="commerce226-confirm-code">
             <strong>#{{ justCreated.id }}</strong
             ><button
@@ -321,7 +370,9 @@ onUnmounted(() => {
         <div class="commerce226-confirm-total">
           <span>{{ quantity(justCreated) }} sản phẩm · Tổng thanh toán</span
           ><strong>{{ formatMoney(justCreated.total) }}</strong
-          ><RouterLink
+          ><button v-if="v2" type="button" class="purchase-btn purchase-btn-primary" @click="trackCreated(justCreated)">
+            Theo dõi đơn <ArrowRight :size="16" aria-hidden="true" />
+          </button><RouterLink
             :to="shoppingReturn"
             class="purchase-btn purchase-btn-outline"
             >Tiếp tục mua sắm <ArrowRight :size="16"
@@ -472,10 +523,13 @@ onUnmounted(() => {
                 Tải lại sản phẩm
               </button>
             </p>
+            <div class="v2-orders-board" :class="{ 'is-split': splitOrders }" :style="!splitOrders ? { display: 'contents' } : undefined">
+              <div class="v2-orders-list" :style="!splitOrders ? { display: 'contents' } : undefined">
             <article
               v-for="o in items"
               :key="o.id"
               class="purchase-panel customer26-order"
+              :data-v2-selected="splitOrders && selectedOrderId === o.id ? 'true' : undefined"
             >
               <div class="customer26-order-head">
                 <div>
@@ -497,16 +551,16 @@ onUnmounted(() => {
                 }}</span>
               </div>
               <OrderTracking
-                v-if="isActiveOrder(o.statusKey) && expanded !== o.id"
+                v-if="!splitOrders && isActiveOrder(o.statusKey) && selectedOrderId !== o.id"
                 :status="o.statusKey"
                 compact
                 class="customer216-inline-tracking"
               />
-              <p v-else class="customer212-order-status-note">
+              <p v-else-if="!splitOrders" class="customer212-order-status-note">
                 {{ orderStatusMessage(o.statusKey) }}
               </p>
-              <div v-if="o.combos?.length" class="purchase-note"><strong>Combo đã mua</strong><div v-for="c in o.combos" :key="c.comboId">{{ c.name }} × {{ c.quantity }} · {{ formatMoney(c.unitPrice*c.quantity) }}</div><small>Giá combo đã nằm trong tổng đơn; bên dưới là các sản phẩm thành phần và sản phẩm lẻ.</small></div>
-              <div class="customer26-order-products">
+              <div v-if="!splitOrders && o.combos?.length" class="purchase-note"><strong>Combo đã mua</strong><div v-for="c in o.combos" :key="c.comboId">{{ c.name }} × {{ c.quantity }} · {{ formatMoney(c.unitPrice*c.quantity) }}</div><small>Giá combo đã nằm trong tổng đơn; bên dưới là các sản phẩm thành phần và sản phẩm lẻ.</small></div>
+              <div v-if="!splitOrders" class="customer26-order-products">
                 <component
                   v-for="(it,index) in o.items.slice(0, 3)"
                   :key="it.id+':'+index"
@@ -536,11 +590,15 @@ onUnmounted(() => {
                   <button
                     type="button"
                     class="purchase-btn purchase-btn-outline"
-                    :aria-expanded="expanded === o.id"
-                    @click="expanded = expanded === o.id ? '' : o.id"
+                    :aria-expanded="selectedOrderId === o.id"
+                    :aria-controls="v2 && selectedOrderId === o.id ? `order-detail-${o.id}` : undefined"
+                    @click="chooseOrder(o)"
                   >
-                    Chi tiết <ChevronDown :size="16" /></button
-                  ><button
+                    {{ splitOrders && selectedOrderId === o.id ? 'Đang xem' : 'Chi tiết' }}
+                    <ChevronRight v-if="splitOrders" :size="16" aria-hidden="true" />
+                    <ChevronDown v-else :size="16" aria-hidden="true" />
+                  </button><button
+                    v-if="!splitOrders"
                     class="purchase-btn purchase-btn-primary"
                     type="button"
                     :disabled="
@@ -553,6 +611,7 @@ onUnmounted(() => {
                   </button>
                 </div>
               </div>
+              <Teleport defer to="#v2-order-detail-pane" :disabled="!splitOrders">
               <section
                 v-if="rebuyId === o.id"
                 class="customer216-rebuy"
@@ -648,21 +707,42 @@ onUnmounted(() => {
                   {{ rebuyMessage }}
                 </p>
               </section>
-              <div v-if="expanded === o.id" class="customer26-order-detail">
+              <div v-if="selectedOrderId === o.id" :id="v2 ? `order-detail-${o.id}` : undefined"
+                class="customer26-order-detail" :tabindex="v2 ? -1 : undefined">
+                <header v-if="splitOrders" class="v2-order-detail-head">
+                  <div>
+                    <p class="purchase-kicker">ĐƠN #{{ o.id }}</p>
+                    <h2>{{ o.status }}</h2>
+                    <p>{{ orderStatusMessage(o.statusKey) }}</p>
+                  </div>
+                  <button type="button" class="purchase-btn purchase-btn-primary"
+                    :disabled="!!rebuying || busy || catalogLoading || !!catalogError"
+                    :aria-expanded="rebuyId === o.id"
+                    @click="rebuyId === o.id ? closeRebuy() : openRebuy(o)">
+                    <ShoppingCart :size="17" aria-hidden="true" /> Mua lại
+                  </button>
+                </header>
                 <h3>Trạng thái đơn hàng</h3>
                 <OrderTracking :status="o.statusKey" />
                 <p v-if="o.statusNote" class="customer26-muted">
                   {{ o.statusNote }}
                 </p>
                 <h3>Danh sách sản phẩm</h3>
+                <div v-if="splitOrders && o.combos?.length" class="purchase-note">
+                  <strong>Combo đã mua</strong>
+                  <div v-for="c in o.combos" :key="c.comboId">{{ c.name }} × {{ c.quantity }} · {{ formatMoney(c.unitPrice * c.quantity) }}</div>
+                  <small>Giá combo đã tính trong tổng đơn. Sản phẩm thành phần không tính thêm.</small>
+                </div>
                 <div
                   v-for="(it,index) in o.items"
                   :key="it.id+':'+index"
                   class="customer26-detail-line"
                 >
-                  <span
+                  <component
+                    :is="splitOrders && product(it.id) ? RouterLink : 'span'"
+                    :to="splitOrders && product(it.id) ? { name: 'pdp', query: { id: it.id } } : undefined"
                     >{{ it.nameAtSale || product(it.id)?.name || "Sản phẩm không còn bán" }}<template v-if="it.unitName"> ({{ it.unitName }})</template> ×
-                    {{ it.qty }}</span
+                    {{ it.qty }}</component
                   ><small v-if="o.combos?.some(c => c.comboId === it.sourceComboId)">Thành phần combo · không tính thêm</small>
                   <strong v-else-if="it.unitPrice != null">{{ formatMoney(it.unitPrice * it.qty) }}</strong>
                 </div>
@@ -703,6 +783,7 @@ onUnmounted(() => {
                   {{ o.payment === "cod" ? "Khi nhận hàng (COD)" : o.payment }}
                 </p>
               </div>
+              </Teleport>
             </article>
             <nav
               v-if="pages > 1"
@@ -726,6 +807,10 @@ onUnmounted(() => {
                 <ChevronRight :size="18" />
               </button>
             </nav>
+              </div>
+              <section v-if="v2" v-show="splitOrders" id="v2-order-detail-pane"
+                class="purchase-panel v2-order-detail-pane" aria-label="Chi tiết đơn đã chọn"></section>
+            </div>
           </template>
         </div>
       </div>

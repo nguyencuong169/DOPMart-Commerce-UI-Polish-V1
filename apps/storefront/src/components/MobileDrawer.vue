@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { groupCartEntry, groupCartEntryHash } from '../utils/groupLifecycle';
+import { groupStageEntry, groupCartEntry, groupCartEntryHash } from '../utils/groupLifecycle';
 import { computed, nextTick, onMounted, onBeforeUnmount, ref, watch } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import { LayoutGrid, Boxes, Tag, Heart, Package, UsersRound, Info, X } from '@lucide/vue';
@@ -38,7 +38,7 @@ const categoryLinks = computed(() => {
 });
 
 const utilityLinks = [
-  { to: groupCartEntry, label: 'Đặt nhóm', icon: UsersRound, badge: () => 0, active: () => (route.name === 'cart' && route.hash === groupCartEntryHash) || ['group-orders', 'group-order'].includes(String(route.name)) },
+  { to: __STOREFRONT_DESIGN__ === 'v2' ? groupStageEntry : groupCartEntry, label: 'Đặt nhóm', icon: UsersRound, badge: () => 0, active: () => (route.name === 'cart' && route.hash === groupCartEntryHash) || ['group-orders', 'group-order'].includes(String(route.name)) },
   { to: '/account?tab=wishlist', label: 'Sản phẩm yêu thích', icon: Heart, badge: () => wishlistCount.value, active: () => route.name === 'account' && route.query.tab === 'wishlist' },
   { to: '/orders', label: 'Đơn hàng của tôi', icon: Package, badge: () => 0, active: () => route.name === 'orders' },
 ];

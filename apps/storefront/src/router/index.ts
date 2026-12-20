@@ -17,6 +17,7 @@ const ProductDetailPage = () => import('../pages/ProductDetailPage.vue');
 const GroupOrderPage = () => import('../pages/GroupOrderPage.vue');
 
 const GroupOrdersPage = () => import('../pages/GroupOrdersPage.vue');
+const groupStage = __STOREFRONT_DESIGN__ === 'v2';
 const fromV43 = import.meta.env.BASE_URL === '/live/';
 const scrollBehavior:RouterScrollBehavior=async(to,from,savedPosition)=>{
   if(savedPosition)return savedPosition;
@@ -28,9 +29,15 @@ const scrollBehavior:RouterScrollBehavior=async(to,from,savedPosition)=>{
     const target=document.getElementById(groupCartEntryHash.slice(1));
     if(target)return {el:target,top:Number.parseFloat(getComputedStyle(target).scrollMarginTop)||0,behavior:'instant'};
   }
+  if(groupStage&&to.name==='group-orders'&&['#v2-group-create','#v2-group-join'].includes(to.hash)){
+    await nextTick();
+    if(router.currentRoute.value.fullPath!==to.fullPath)return false;
+    const target=document.getElementById(to.hash.slice(1));
+    if(target)return {el:target,top:Number.parseFloat(getComputedStyle(target).scrollMarginTop)||0,behavior:'instant'};
+  }
   if(to.name==='deals'&&to.hash==='#deals-vouchers'){
-    // Loading the deal grid changes the height above the voucher shelf.
-    await loadProducts();
+    // Only V1 has the asynchronous deals grid above the voucher shelf.
+    if(!groupStage)await loadProducts();
     await nextTick();
     if(router.currentRoute.value.fullPath!==to.fullPath)return false;
     const target=document.getElementById('deals-vouchers');
@@ -46,7 +53,7 @@ export const router = createRouter({ history: createWebHistory(import.meta.env.B
   { name: 'account', path: '/account', component: AccountPage },
   { name: 'cart', path: '/cart', component: CartPage },
   { name: 'group-order', path: '/group-order/:code', component: GroupOrderPage },
-  { path: '/group-start', redirect: { name: 'cart', hash: groupCartEntryHash } },
+  { path: '/group-start', redirect: groupStage ? { name: 'group-orders' } : { name: 'cart', hash: groupCartEntryHash } },
   { name: 'group-orders', path: '/group-orders', component: GroupOrdersPage },
   { name: 'checkout', path: '/checkout', component: CheckoutPage },
   { name: 'orders', path: '/orders', component: OrdersPage },
@@ -63,7 +70,9 @@ router.beforeEach(async to=>{
     return false;
   }
   if(remote)await restoreSession();
-  return remote&&['account','orders','checkout','group-order','group-orders'].includes(String(to.name))&&!connected.value?{name:'login',query:{redirect:to.fullPath}}:true;
+  const customerOnly=['account','orders','checkout','group-order'].includes(String(to.name))
+    || (!groupStage && to.name==='group-orders');
+  return remote&&customerOnly&&!connected.value?{name:'login',query:{redirect:to.fullPath}}:true;
 });
 
 // Display a lightweight progress line only when loading a route actually takes time.

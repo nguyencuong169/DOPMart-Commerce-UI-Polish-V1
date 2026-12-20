@@ -54,6 +54,10 @@ import {
 import CheckoutSummary from "../components/common/CheckoutSummary.vue";
 
 const router = useRouter();
+const v2 = __STOREFRONT_DESIGN__ === "v2";
+const reviewSnapshot = ref<{ fingerprint: string; quote: customer.Quote } | null>(null);
+const reviewTitle = ref<HTMLElement>();
+const reviewButton = ref<HTMLButtonElement>();
 const totals = useCartTotals();
 const selected = computed(() => totals.value.selectedItems);
 const reviewRequired = computed(() =>
@@ -287,6 +291,18 @@ async function focusDeliveryField(field = firstInvalidDeliveryField(form)) {
   await nextTick();
   document.getElementById("chk-" + field)?.focus();
 }
+async function editCheckout() {
+  reviewSnapshot.value = null;
+  await nextTick();
+  reviewButton.value?.focus();
+}
+watch([fingerprint, serverQuote, submitting], ([nextFingerprint, quote, busy]) => {
+  if (busy || !reviewSnapshot.value) return;
+  if (reviewSnapshot.value.fingerprint !== nextFingerprint || reviewSnapshot.value.quote !== quote) {
+    reviewSnapshot.value = null;
+    if (!failure.value) failure.value = "Đơn hàng vừa thay đổi. Kiểm tra lại trước khi xác nhận.";
+  }
+});
 async function submit() {
   if (!canOrder.value || !serverQuote.value) return;
   fieldErrors.value = validateDelivery(form);
@@ -299,6 +315,15 @@ async function submit() {
       touched.add(field);
     await focusDeliveryField(first);
     return;
+  }
+  if (v2) {
+    const reviewed = reviewSnapshot.value;
+    if (!reviewed || reviewed.fingerprint !== fingerprint.value || reviewed.quote !== serverQuote.value) {
+      reviewSnapshot.value = { fingerprint: fingerprint.value, quote: serverQuote.value };
+      await nextTick();
+      reviewTitle.value?.focus();
+      return;
+    }
   }
   submitting.value = true;
   customer.busy.value = true;
@@ -366,12 +391,14 @@ async function submit() {
   <main
     id="checkout-view"
     class="commerce-view active purchase-page checkout25"
-    :class="{ 'has-purchase-rail': selected.length }"
+    :class="{ 'has-purchase-rail': selected.length, 'v2-checkout': v2 }"
   >
     <div class="container">
       <BreadcrumbTrail :parents="[{ label: 'Giỏ hàng', to: '/cart' }]" current="Thanh toán" />
       <PurchasePageHeader
-        step="checkout"
+        :step="reviewSnapshot ? 'review' : 'checkout'"
+        :review-flow="v2"
+        :visible-title="v2"
         kicker="DOP MART · ĐẶT HÀNG"
         title="Thanh toán"
         description="Chốt món yêu thích, nhận hàng tại văn phòng."
@@ -404,7 +431,22 @@ async function submit() {
           novalidate
           @submit.prevent="submit"
         >
-          <section class="purchase-panel">
+          <section v-if="reviewSnapshot" class="purchase-panel v2-checkout-review" aria-labelledby="v2-checkout-review-heading">
+            <p class="purchase-kicker">BƯỚC 3 · KIỂM TRA ĐƠN</p>
+            <h2 id="v2-checkout-review-heading" ref="reviewTitle" tabindex="-1">Kiểm tra đơn hàng</h2>
+            <p>Soát lại nơi giao, món đã chọn và tổng tiền. Đơn chỉ được gửi khi bạn xác nhận.</p>
+            <dl>
+              <div><dt>Người nhận</dt><dd>{{ form.name.trim() }}</dd></div>
+              <div><dt>Số điện thoại</dt><dd>{{ form.phone.trim() }}</dd></div>
+              <div><dt>Địa chỉ giao</dt><dd>{{ form.street.trim() }}</dd></div>
+              <div><dt>Thanh toán</dt><dd>Khi nhận hàng (COD)</dd></div>
+              <div v-if="appliedCode"><dt>Mã ưu đãi</dt><dd>{{ appliedCode }}</dd></div>
+            </dl>
+            <button type="button" class="purchase-btn purchase-btn-outline" :disabled="submitting" @click="editCheckout">
+              <ArrowLeft :size="16" aria-hidden="true" /> Chỉnh sửa thông tin
+            </button>
+          </section>
+          <section v-show="!reviewSnapshot" class="purchase-panel">
             <div class="purchase-panel-heading checkout25-heading">
               <MapPin :size="23" aria-hidden="true" />
               <div>
@@ -530,7 +572,7 @@ async function submit() {
               17:30.
             </p>
           </section>
-          <section class="purchase-panel">
+          <section v-show="!reviewSnapshot" class="purchase-panel">
             <div class="purchase-panel-heading checkout25-heading">
               <Banknote :size="23" aria-hidden="true" />
               <div>
@@ -552,7 +594,7 @@ async function submit() {
                 aria-hidden="true"
             /></label>
           </section>
-          <section class="purchase-panel">
+          <section v-show="!reviewSnapshot" class="purchase-panel">
             <div class="purchase-panel-heading checkout25-heading">
               <Ticket :size="23" aria-hidden="true" />
               <div>
@@ -790,9 +832,10 @@ async function submit() {
               class="purchase-btn purchase-btn-primary"
               type="submit"
               form="checkout-order-form"
+              ref="reviewButton"
               :disabled="!canOrder"
             >
-              {{ submitting ? "Đang đặt hàng…" : "Xác nhận đặt hàng" }}
+              {{ submitting ? "Đang đặt hàng…" : v2 && !reviewSnapshot ? "Kiểm tra đơn hàng" : "Xác nhận đặt hàng" }}
               <ArrowRight v-if="!submitting" :size="18" aria-hidden="true" />
             </button>
           </div>

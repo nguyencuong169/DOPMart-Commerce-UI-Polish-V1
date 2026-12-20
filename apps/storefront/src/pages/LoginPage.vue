@@ -18,6 +18,7 @@ import {
   ArrowRight,
 } from "@lucide/vue";
 const route = useRoute();
+const v2 = __STOREFRONT_DESIGN__ === "v2";
 const isReg = ref(route.query.mode === "register"),
   visible = ref(false),
   name = ref(""),
@@ -96,21 +97,24 @@ async function submit() {
     customer.busy.value = false;
   }
 }
-function changeMode() {
-  isReg.value = !isReg.value;
+function changeMode(register = !isReg.value) {
+  if (register === isReg.value || customer.busy.value) return;
+  isReg.value = register;
   failure.value = "";
   password.value = "";
+  if (v2) visible.value = false;
 }
 </script>
 <template>
-  <main class="login-view active commerce-login purchase-page" id="login-view">
+  <main class="login-view active commerce-login purchase-page" :class="{ 'v2-login': v2 }" id="login-view">
     <div class="container">
       <BreadcrumbTrail :current="isReg ? 'Đăng ký' : 'Đăng nhập'" />
       <div class="login-shell-card purchase-panel">
         <div class="login-grid">
           <div class="login-intro">
             <p class="section-kicker">DOP MART · FOR OFFICE, FOR YOU</p>
-            <p class="login-brand-statement">Small Money.<br /><span>Big Happy.</span></p>
+            <p v-if="v2" class="login-brand-statement">Ở nhà có vợ,<br /><span>ở công ty có DOP.</span></p>
+            <p v-else class="login-brand-statement">Small Money.<br /><span>Big Happy.</span></p>
             <p class="login-brand-promise">Giờ nghỉ vui hơn, mỗi ngày.</p>
             <p>
               Đăng nhập để lưu món yêu thích, quản lý giỏ hàng và theo dõi đơn hàng.
@@ -130,6 +134,10 @@ function changeMode() {
                 <span class="brand-dop">DOP</span><span class="brand-mart">Mart</span><span class="brand-sparks">✦</span>
               </div>
               <p class="login-brand-tagline">Small Money. Big Happy.</p>
+            </div>
+            <div v-if="v2" class="v2-login-modes" role="group" aria-label="Đăng nhập hoặc đăng ký">
+              <button type="button" :aria-pressed="!isReg" :disabled="customer.busy.value" @click="changeMode(false)">Đăng nhập</button>
+              <button type="button" :aria-pressed="isReg" :disabled="customer.busy.value" @click="changeMode(true)">Đăng ký</button>
             </div>
             <h1 class="commerce-page-title">{{ isReg ? "Tạo tài khoản" : "Chào mừng trở lại" }}</h1>
             <p class="login-description">
@@ -203,13 +211,13 @@ function changeMode() {
               }}
               <ArrowRight :size="18" />
             </button>
-            <div class="register-callout-box">
+            <div v-if="!v2" class="register-callout-box">
               <span>{{ isReg ? "Đã có tài khoản?" : "Chưa có tài khoản?" }}</span
               ><button
                 type="button"
                 class="acc-action-link"
                 :disabled="customer.busy.value"
-                @click="changeMode"
+                @click="changeMode()"
               >
                 {{ isReg ? "Đăng nhập" : "Đăng ký" }}
               </button>

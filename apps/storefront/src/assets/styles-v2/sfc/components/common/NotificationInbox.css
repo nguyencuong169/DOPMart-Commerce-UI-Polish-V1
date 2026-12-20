@@ -184,3 +184,20 @@
     padding-block-end: env(safe-area-inset-bottom, 0px);
   }
 }
+
+/* Expanded V2 inbox shares data and read receipts with the header bell. */
+.v2-notification-page { min-width:0; }
+.v2-notification-page .notification-panel { min-height:0; max-height:none; }
+.v2-notification-page .notification-scroll { overflow:visible; max-height:none; }
+.v2-notification-page .notification-head { padding-inline:0; }
+.v2-notification-page :is(.notification-toolbar,.notification-list) { padding-inline:0; }
+.v2-notification-page .notification-heading h2 {
+  font:italic 900 clamp(1.6rem,3.2vw,2.65rem)/1.05 var(--font-heading);
+  letter-spacing:-.045em; color:var(--v2-stage-navy);
+}
+.v2-notification-filters { display:flex; flex-wrap:wrap; gap:6px; padding-block:8px; }
+.v2-notification-filters button {
+  min-height:44px; padding-inline:12px; border-radius:100vw; border:1px solid var(--commerce-line);
+  color:var(--v2-stage-navy); font-weight:750; background:var(--v2-stage-cream);
+}
+.v2-notification-filters [aria-pressed="true"] { background:var(--v2-stage-navy); color:var(--v2-stage-cream); }

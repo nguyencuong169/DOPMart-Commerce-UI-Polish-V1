@@ -10,7 +10,7 @@ import { shoppingReturn } from "../stores/shoppingJourney";
 import { actions } from "../runtime/storefront";
 import { formatMoney } from "../utils/formatMoney";
 import { createId } from "../utils/createId";
-import { groupDeliveryPhone, isGroupFinished, isGroupShoppingPage } from "../utils/groupLifecycle";
+import { groupDeliveryPhone, groupStageEntry, isGroupFinished, isGroupShoppingPage } from "../utils/groupLifecycle";
 import { forgetGroup, rememberGroup, setShoppingMode } from "../stores/groupShopping";
 
 type GroupItem = { id:string; productId:string; unitId?:string; quantity:number; product:{id:string;name:string;price:number;unit:string;imagePath?:string|null;active:boolean;inventory?:{quantity:number}} };
@@ -18,6 +18,7 @@ type GroupMember = { id:string; customerId:string; isMe?:boolean; readyAt?:strin
 type Group = { id:string; inviteCode:string; revision?:number; name:string; status:string; expiresAt:string; createdAt:string; ownerId:string; owner:{id:string;name:string}; isOwner:boolean; isMember:boolean; members:GroupMember[]; items:GroupItem[]; total:number; itemCount:number; orderId?:string|null; checkoutInProgress?:boolean; order?:{id:string;status:string;total:number;subtotal:number;shippingFee:number;merchandiseDiscount:number;shippingDiscount:number}|null };
 type Quote = {reviewToken:string;subtotal:number;shippingFee:number;discount:number;merchandiseDiscount:number;shippingDiscount:number;total:number};
 const route=useRoute(),router=useRouter();
+const groupStage=__STOREFRONT_DESIGN__==='v2';
 const code=computed(()=>String(route.params.code||""));
 const inviteLink=computed(()=>new URL(router.resolve({name:"group-order",params:{code:code.value}}).href,window.location.origin).href);
 const inviteInput=ref<HTMLInputElement|null>(null);
@@ -237,7 +238,7 @@ onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearI
 </script>
 
 <template>
-  <GroupStudioShell ref="shell" presentation="commerce" :title="group?.name || 'Đặt hàng nhóm'" back="/cart" back-crumb="Giỏ hàng" back-label="Về giỏ hàng">
+  <GroupStudioShell ref="shell" presentation="commerce" :kicker="groupStage ? 'PHÒNG NHÓM · BƯỚC 2' : undefined" :title="group?.name || 'Đặt hàng nhóm'" :back="groupStage ? groupStageEntry : '/cart'" :back-crumb="groupStage ? 'Đặt nhóm' : 'Giỏ hàng'" :back-label="groupStage ? 'Về trang Đặt nhóm' : 'Về giỏ hàng'">
     <template v-if="group?.isMember" #tools>
       <div class="gs-head-tools">
         <RouterLink v-if="canEdit" :to="shoppingReturn" class="gs-button gs-head-action gs-continue-shopping">
@@ -250,9 +251,10 @@ onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearI
     </template>
     <template v-if="group?.isMember" #progress>
       <ol class="gs-steps" aria-label="Các bước đặt nhóm">
-        <li :data-complete="stage!=='cart'" :aria-current="stage==='cart'?'step':undefined"><span aria-hidden="true"><Check v-if="stage!=='cart'" :size="15"/><template v-else>1</template></span>Giỏ hàng nhóm</li>
-        <li :data-complete="stage==='order'" :aria-current="stage==='delivery'||stage==='payment'?'step':undefined"><span aria-hidden="true"><Check v-if="stage==='order'" :size="15"/><template v-else>2</template></span>Thanh toán</li>
-        <li :data-complete="stage==='order'" :aria-current="stage==='order'?'step':undefined"><span aria-hidden="true"><Check v-if="stage==='order'" :size="15"/><template v-else>3</template></span>Theo dõi đơn</li>
+        <li v-if="groupStage" :data-complete="group.members.length>1||stage!=='cart'"><span aria-hidden="true"><Check v-if="group.members.length>1||stage!=='cart'" :size="15"/><template v-else>1</template></span>Mời thành viên</li>
+        <li :data-complete="stage!=='cart'" :aria-current="stage==='cart'?'step':undefined"><span aria-hidden="true"><Check v-if="stage!=='cart'" :size="15"/><template v-else>{{groupStage?2:1}}</template></span>Giỏ hàng nhóm</li>
+        <li :data-complete="stage==='order'" :aria-current="stage==='delivery'||stage==='payment'?'step':undefined"><span aria-hidden="true"><Check v-if="stage==='order'" :size="15"/><template v-else>{{groupStage?3:2}}</template></span>Thanh toán</li>
+        <li :data-complete="stage==='order'" :aria-current="stage==='order'?'step':undefined"><span aria-hidden="true"><Check v-if="stage==='order'" :size="15"/><template v-else>{{groupStage?4:3}}</template></span>Theo dõi đơn</li>
       </ol>
     </template>
     <template v-if="group" #overview>

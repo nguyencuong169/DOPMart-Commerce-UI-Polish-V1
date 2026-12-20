@@ -30,6 +30,7 @@ export function parseGroupInvite(raw:string){
 
 export const groupCartEntryHash = '#cart-group-order';
 export const groupCartEntry = '/cart' + groupCartEntryHash;
+export const groupStageEntry = '/group-orders';
 
 export type CreatedGroup = { inviteCode: string; skippedCartLineCount?: number };
 

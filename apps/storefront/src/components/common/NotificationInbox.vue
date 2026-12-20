@@ -6,6 +6,17 @@ import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { connected, request, subscribeCustomerNotifications } from '../../services/customer';
 import { notificationDestination } from '../../utils/notificationDestination';
 
+const props = defineProps<{ expandedPage?: boolean }>();
+const v2 = __STOREFRONT_DESIGN__ === 'v2';
+const filters = [
+  { key:'', title:'Tất cả' }, { key:'Đơn hàng', title:'Đơn hàng' },
+  { key:'Đơn nhóm', title:'Đặt nhóm' }, { key:'Khuyến mãi', title:'Khuyến mãi' },
+  { key:'Tin DOP Mart', title:'Tin DOP Mart' },
+] as const;
+const filter = ref<string>('');
+const pageTitle = ref<HTMLElement | null>(null);
+const receiptEvent = 'dop:notification-receipt';
+
 type Notice = {
   id: string;
   kind: string;
@@ -50,6 +61,8 @@ const notices = computed(() => {
   // or the relative order of notices inside either bucket.
   return recent.sort((a, b) => a.priority - b.priority);
 });
+const visibleNotices = computed(() => props.expandedPage && filter.value
+  ? notices.value.filter(notice => notice.typeLabel === filter.value) : notices.value);
 const dateFormat = new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'short', timeStyle: 'short' });
 let disposed = false, session = 0, requestVersion = 0, timer: number | undefined;
 let refreshQueued = false;
@@ -169,6 +182,7 @@ async function markRead(id?: string) {
       };
     }
     saved = true;
+    if (props.expandedPage) window.dispatchEvent(new Event(receiptEvent));
     return true;
   } catch {
     if (isActive(owner)) readError.value = true;
@@ -188,15 +202,15 @@ async function markWithFocus(event: MouseEvent, id?: string) {
   await nextTick();
   // A successful receipt can remove the focused control. Restore focus
   // inside the sheet unless the shopper already moved elsewhere.
-  if (opened.value && !control.isConnected && document.activeElement === document.body) {
-    closeButton.value?.focus({ preventScroll: true });
+  if ((opened.value || props.expandedPage) && !control.isConnected && document.activeElement === document.body) {
+    (props.expandedPage ? pageTitle.value : closeButton.value)?.focus({ preventScroll: true });
   }
 }
 
 function visit(event: MouseEvent, notice: Notice, destination: string) {
   if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   event.preventDefault();
-  if (!isActive(session) || !opened.value) return;
+  if (!isActive(session) || (!opened.value && !props.expandedPage)) return;
   // A read receipt is ancillary. Never delay opening an order/group for it,
   // and leave unread state intact if the server cannot save it.
   if (!notice.readAt) void markRead(notice.id);
@@ -227,6 +241,7 @@ onMounted(() => {
   timer = window.setInterval(refreshVisible, refreshInterval);
   document.addEventListener('visibilitychange', refreshVisible);
   window.addEventListener('online', refreshVisible);
+  if (v2 && !props.expandedPage) window.addEventListener(receiptEvent, requestLiveRefresh);
 });
 onBeforeUnmount(() => {
   disposed = true;
@@ -234,13 +249,14 @@ onBeforeUnmount(() => {
   window.clearInterval(timer);
   document.removeEventListener('visibilitychange', refreshVisible);
   window.removeEventListener('online', refreshVisible);
+  if (v2 && !props.expandedPage) window.removeEventListener(receiptEvent, requestLiveRefresh);
   close();
 });
 </script>
 
 <template>
   <button
-    ref="trigger" type="button" class="icon-btn commerce-notification-trigger"
+    v-if="!expandedPage" ref="trigger" type="button" class="icon-btn commerce-notification-trigger"
     :aria-label="triggerLabel" :aria-controls="panelId" :aria-expanded="opened"
     aria-haspopup="dialog" data-action-label="Thông báo" @click="open"
   >
@@ -248,20 +264,26 @@ onBeforeUnmount(() => {
     <span v-if="unread" class="notification-count" aria-hidden="true">{{ unread > 99 ? '99+' : unread }}</span>
   </button>
 
-  <Teleport to="body">
-    <dialog :id="panelId" ref="dialog" class="storefront-notifications"
-      :popover="anchored ? 'manual' : undefined" :aria-labelledby="titleId"
+  <Teleport to="body" :disabled="expandedPage">
+    <component :is="expandedPage ? 'section' : 'dialog'" :id="panelId" ref="dialog"
+      :class="expandedPage ? 'purchase-panel v2-notification-page' : 'storefront-notifications'"
+      :popover="!expandedPage && anchored ? 'manual' : undefined" :aria-labelledby="titleId"
       @close="onClose" @click.self="close()">
       <div class="notification-panel">
         <header class="notification-head">
           <div class="notification-heading">
-            <h2 :id="titleId">Thông báo</h2>
+            <h2 :id="titleId" ref="pageTitle" :tabindex="expandedPage ? -1 : undefined">{{ expandedPage ? 'Tất cả thông báo' : 'Thông báo' }}</h2>
             <p class="notification-subtitle" role="status">{{ unread ? `${unread} chưa đọc` : 'Đơn hàng và tin DOP Mart' }}</p>
           </div>
-          <button ref="closeButton" type="button" class="notification-close" aria-label="Đóng thông báo" @click="close()">
+          <button v-if="!expandedPage" ref="closeButton" type="button" class="notification-close" aria-label="Đóng thông báo" @click="close()">
             <X :size="20" aria-hidden="true" />
           </button>
         </header>
+
+        <div v-if="expandedPage" class="v2-notification-filters" role="group" aria-label="Lọc thông báo">
+          <button v-for="option in filters" :key="option.key" type="button"
+            :aria-pressed="filter===option.key" @click="filter=option.key">{{ option.title }}</button>
+        </div>
 
         <div v-if="unread" class="notification-toolbar">
           <button type="button" class="notification-action" :aria-disabled="saving || undefined" @click="markWithFocus($event)">
@@ -276,13 +298,13 @@ onBeforeUnmount(() => {
 
         <div class="notification-scroll" :aria-busy="(loading && !snapshot) || saving || undefined">
           <div v-if="loading && !snapshot" class="notification-state" role="status">Đang tải thông báo…</div>
-          <div v-else-if="snapshot && notices.length === 0" class="notification-state">
+          <div v-else-if="snapshot && visibleNotices.length === 0" class="notification-state">
             <Bell :size="24" aria-hidden="true" />
-            <strong>Chưa có thông báo</strong>
-            <span>Cập nhật đơn hàng và tin bạn đăng ký sẽ xuất hiện ở đây.</span>
+            <strong>{{ filter ? 'Không có thông báo trong mục này' : 'Chưa có thông báo' }}</strong>
+            <span v-if="!filter">Cập nhật đơn hàng và tin bạn đăng ký sẽ xuất hiện ở đây.</span>
           </div>
-          <ol v-else-if="notices.length" class="notification-list" aria-label="Thông báo gần đây">
-            <li v-for="notice in notices" :key="notice.id" class="notification-row" :class="{ 'notification-row--unread': !notice.readAt }">
+          <ol v-else-if="visibleNotices.length" class="notification-list" aria-label="Thông báo gần đây">
+            <li v-for="notice in visibleNotices" :key="notice.id" class="notification-row" :class="{ 'notification-row--unread': !notice.readAt }">
               <div class="notification-row-copy">
                 <div class="notification-meta">
                   <span v-if="notice.typeLabel" class="notification-type">{{ notice.typeLabel }}</span>
@@ -305,13 +327,13 @@ onBeforeUnmount(() => {
             </li>
           </ol>
         </div>
-        <footer class="notification-footer">
+        <footer v-if="!expandedPage" class="notification-footer">
           <RouterLink :to="{ name: 'account', query: { tab: 'notifications' } }" class="notification-action" @click="close()">
-            <Settings :size="16" aria-hidden="true" /> Cài đặt thông báo
+            <Settings :size="16" aria-hidden="true" /> {{ v2 ? 'Xem tất cả thông báo' : 'Cài đặt thông báo' }}
           </RouterLink>
         </footer>
       </div>
-    </dialog>
+    </component>
   </Teleport>
 </template>
 

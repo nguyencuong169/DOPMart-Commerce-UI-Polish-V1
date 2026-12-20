@@ -4,7 +4,7 @@ import BreadcrumbTrail from './BreadcrumbTrail.vue';
 import '@storefront-group-studio.css';
 import '@storefront-cart-workspace.css';
 
-const props=withDefaults(defineProps<{title:string; back:string; backLabel:string; backCrumb:string; presentation?:'studio'|'commerce'}>(), {
+const props=withDefaults(defineProps<{title:string; back:string; backLabel:string; backCrumb:string; kicker?:string; presentation?:'studio'|'commerce'}>(), {
   presentation:'studio',
 });
 const body=ref<HTMLElement>();
@@ -22,6 +22,7 @@ defineExpose({scrollTop:()=>props.presentation==='commerce'?window.scrollTo({top
       </div>
       <header class="gs-head">
         <div class="gs-intro">
+          <p v-if="kicker" class="gs-kicker">{{ kicker }}</p>
           <h1 class="commerce-page-title">{{ title }}</h1>
           <p v-if="presentation === 'commerce'">Mỗi người chọn món. Trưởng nhóm đặt chung.</p>
         </div>

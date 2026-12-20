@@ -4435,3 +4435,27 @@
     mask-image: linear-gradient(to right, var(--commerce-ink) calc(100% - 30px), transparent);
   }
 }
+
+/* V2 checkout artboard: an explicit final review, without changing the quote or order API. */
+.v2-checkout-review { display:grid; gap:12px; min-width:0; align-content:start; }
+.v2-checkout-review h2 {
+  font:italic 900 clamp(1.65rem,3.2vw,2.85rem)/1.08 var(--font-heading);
+  letter-spacing:-.045em;
+  color:var(--v2-stage-navy);
+  margin:0;
+}
+.v2-checkout-review p { margin:0; }
+.v2-checkout-review dl { display:grid; gap:5px; margin:0; }
+.v2-checkout-review dl > div {
+  display:grid; grid-template-columns:minmax(6.5rem,1fr) minmax(0,2fr); gap:10px;
+  border-top:1px solid var(--commerce-line); padding-block:9px;
+}
+.v2-checkout-review dt { color:var(--commerce-muted); }
+.v2-checkout-review dd { margin:0; font-weight:750; overflow-wrap:anywhere; }
+.v2-checkout-review button { justify-self:start; }
+.v2-purchase-heading { padding:12px clamp(12px,2.5vw,28px) 10px; }
+.v2-purchase-heading h1 {
+  font:italic 900 clamp(1.75rem,4vw,3.05rem)/1.05 var(--font-heading);
+  letter-spacing:-.05em; color:var(--v2-stage-navy); margin:0;
+}
+.v2-purchase-heading p { margin:.4em 0 0; color:var(--commerce-muted); }

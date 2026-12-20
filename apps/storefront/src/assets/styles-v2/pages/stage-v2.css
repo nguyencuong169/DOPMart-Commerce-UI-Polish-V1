@@ -161,3 +161,11 @@
 
 .v2-discovery { background:var(--v2-stage-cream); color:var(--v2-stage-navy); }
 .v2-discovery-more { margin-top:clamp(24px,3vw,44px); }
+
+/* The canvas's common closing line, with each screen's existing footer palette. */
+[data-storefront-design="v2"] .site-footer .v2-pdp-footer-line {
+  display:block; color:var(--v2-stage-cream);
+  font:italic 900 clamp(1.2rem,2.2vw,1.9rem)/1.08 var(--font-heading);
+  letter-spacing:-.04em;
+}
+[data-storefront-design="v2"] .site-footer .v2-pdp-footer-line span { color:var(--v2-stage-sun); }

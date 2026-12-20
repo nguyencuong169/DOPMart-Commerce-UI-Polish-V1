@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { groupCartEntry, groupCartEntryHash } from '../utils/groupLifecycle';
+import { groupStageEntry, groupCartEntry, groupCartEntryHash } from '../utils/groupLifecycle';
 import { computed, ref, watch, nextTick, onMounted, onBeforeUnmount } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { Search, Menu, Heart, UserRound, ShoppingCart, UsersRound, X, Clock3, ArrowRight, Check, Info } from '@lucide/vue';
@@ -33,7 +33,7 @@ const primaryLinks = [
   { label: 'Sản phẩm', to: '/products', active: () => route.name === 'pdp' || (route.name === 'catalog' && route.query.category !== 'combo') },
   { label: 'Combo', to: '/products?category=combo', active: () => route.name === 'catalog' && route.query.category === 'combo' },
   { label: 'Ưu đãi', to: '/deals', active: () => route.name === 'deals' },
-  { label: 'Đặt nhóm', to: groupCartEntry, active: () => (route.name === 'cart' && route.hash === groupCartEntryHash) || ['group-orders', 'group-order'].includes(String(route.name)) },
+  { label: 'Đặt nhóm', to: __STOREFRONT_DESIGN__ === 'v2' ? groupStageEntry : groupCartEntry, active: () => (route.name === 'cart' && route.hash === groupCartEntryHash) || ['group-orders', 'group-order'].includes(String(route.name)) },
 ];
 function openAbout(event: MouseEvent) {
   if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;

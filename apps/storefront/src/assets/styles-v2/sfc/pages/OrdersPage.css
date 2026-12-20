@@ -1,2 +1,85 @@
 
 .customer26-group-order-tag{display:inline-flex;align-items:center;width:max-content;max-width:100%;margin-top:5px;padding:4px 8px;border-radius:6px;background:var(--commerce-action-soft);color:var(--commerce-action);font-size:11px;font-weight:750;overflow-wrap:anywhere}
+
+/* V2 artboard: a compact browser and an independent, selected-order pane. */
+.v2-orders-board.is-split {
+  display: grid;
+  grid-template-columns: minmax(255px, .86fr) minmax(0, 1.4fr);
+  align-items: start;
+  gap: clamp(12px, 1.5vw, 24px);
+  min-width: 0;
+}
+.v2-orders-board.is-split .v2-orders-list { display:grid; gap:10px; min-width:0; }
+.v2-orders .v2-orders-list .customer26-order[data-v2-selected="true"] {
+  border-color: var(--commerce-action);
+  background: var(--v2-stage-blush);
+}
+.v2-orders-board.is-split .customer26-order {
+  padding: 12px;
+  min-width: 0;
+}
+.v2-orders-board.is-split .customer26-order-head { padding-bottom: 9px; gap: 6px 12px; flex-wrap: wrap; }
+.v2-orders-board.is-split .customer26-order-head h2 { font-size: .9rem; }
+.v2-orders-board.is-split .customer26-order-footer { gap: 6px 12px; flex-wrap: wrap; }
+.v2-orders-board.is-split .customer26-order-actions .purchase-btn { padding-inline: 12px; }
+.v2-orders-board.is-split .customer26-order[data-v2-selected="true"] .customer26-order-actions button {
+  color: var(--commerce-action);
+  border-color: var(--commerce-action);
+}
+.v2-order-detail-pane {
+  min-width: 0;
+  display: grid;
+  gap: 15px;
+  padding: clamp(16px, 2vw, 26px);
+}
+.v2-order-detail-pane[style*="display: none"] { display: none; }
+.v2-order-detail-pane .customer26-order-detail {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.v2-orders .customer26-order-detail {
+  scroll-margin-block-start: calc(var(--commerce-sticky-height, 64px) + 16px);
+}
+.v2-order-detail-pane .customer26-order-detail:focus-visible {
+  outline: 2px solid var(--commerce-action);
+  outline-offset: 5px;
+}
+.v2-order-detail-pane .customer26-detail-line a { overflow-wrap:anywhere; }
+.v2-order-detail-pane .customer26-detail-line a:is(:hover,:focus-visible) { text-decoration:underline; color:var(--commerce-action); }
+.v2-order-detail-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  padding-bottom: 13px;
+  margin-bottom: 3px;
+  border-bottom: 1px solid var(--commerce-line);
+}
+.v2-order-detail-head > div { flex: 1 1 230px; min-width: 0; }
+.v2-order-detail-head .purchase-kicker { overflow-wrap:anywhere; }
+.v2-order-detail-head h2 {
+  margin: 3px 0 5px;
+  color: var(--v2-stage-navy);
+  font: italic 900 clamp(1.15rem, 2vw, 1.7rem)/1.08 var(--font-heading);
+  letter-spacing: -.035em;
+}
+.v2-order-detail-head p:last-child { color: var(--commerce-muted); margin: 0; }
+.v2-order-success.commerce226-confirmation {
+  background: var(--v2-stage-mint);
+  border-color: var(--v2-stage-mint-deep);
+  border-radius: clamp(16px, 2.5vw, 32px);
+}
+.v2-order-success .commerce226-confirm-copy h2 {
+  color: var(--v2-stage-forest);
+  font: italic 900 clamp(1.5rem, 3.4vw, 2.8rem)/1.02 var(--font-heading);
+  letter-spacing: -.05em;
+}
+.v2-order-success .v2-order-success-destination { display:flex; align-items:center; gap:6px; overflow-wrap:anywhere; }
+.v2-order-success .v2-order-success-destination svg { flex:none; }
+.v2-order-success .commerce226-confirm-total .purchase-btn { min-height:44px; max-width:100%; }
+@media (max-width: 767px) {
+  .v2-order-success .v2-order-success-destination { justify-content:center; }
+  .v2-order-success .commerce226-confirm-total .purchase-btn { width:100%; justify-content:center; }
+}

@@ -54,7 +54,7 @@ import { discovery, recordProductView, clearViewed } from "../stores/discovery";
 import { recommendations, resolveRecent } from "../utils/recommendations";
 import DiscoveryShelf from "../components/common/DiscoveryShelf.vue";
 import type { Product } from "../types";
-import { groupCartEntry } from "../utils/groupLifecycle";
+import { groupStageEntry } from "../utils/groupLifecycle";
 import { adjacentComboIds } from "../utils/comboNavigation";
 
 function handleRadioKeys(event: KeyboardEvent, index: number, ids: string[], select: (id: string) => void) {
@@ -84,7 +84,7 @@ const loading = ref(true),
   loadError = ref(false),
   qty = ref(1),
   pending = ref(false);
-const unavailableTitle = computed(() => loadError.value ? "Chưa tải được sản phẩm" : "Không tìm thấy sản phẩm");
+const unavailableTitle = computed(() => loadError.value ? "Chưa tải được sản phẩm" : v2 ? "Món này không có trên kệ." : "Không tìm thấy sản phẩm");
 const pendingAction = ref<"add" | "buy" | "bundle" | null>(null);
 const {
   confirmed: added,
@@ -670,7 +670,7 @@ void refreshComboContents();
               </div>
             </div>
             <div v-if="v2" class="v2-pdp-alternatives">
-              <RouterLink class="v2-pdp-group-link" :to="forGroup ? basketRoute : groupCartEntry">
+              <RouterLink class="v2-pdp-group-link" :to="forGroup ? basketRoute : groupStageEntry">
                 {{ forGroup ? 'Xem giỏ nhóm' : 'Đặt hàng nhóm' }}
               </RouterLink>
               <div class="v2-pdp-tools">
@@ -1064,8 +1064,9 @@ void refreshComboContents();
           >
             Thử lại
           </button>
+          <RouterLink v-if="v2 && !loadError" to="/" class="purchase-btn purchase-btn-outline">Về trang chủ</RouterLink>
           <RouterLink to="/products" class="purchase-btn purchase-btn-primary"
-            >Khám phá cửa hàng <ArrowRight :size="17" aria-hidden="true"
+            >{{ v2 ? "Xem sản phẩm" : "Khám phá cửa hàng" }} <ArrowRight :size="17" aria-hidden="true"
           /></RouterLink>
         </template>
       </EmptyState>

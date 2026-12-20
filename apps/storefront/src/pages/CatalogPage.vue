@@ -1,16 +1,14 @@
 <script setup lang="ts">
 import BreadcrumbTrail from "../components/common/BreadcrumbTrail.vue";
-import { computed, watch, ref, nextTick, onMounted, onBeforeUnmount } from "vue";
+import { computed, watch, ref, nextTick, onMounted, onBeforeUnmount, defineAsyncComponent } from "vue";
 import { SlidersHorizontal, X, Check, ChevronRight, RotateCcw, LayoutGrid, List } from "@lucide/vue";
 import {
   catalog,
-  filtered,
+  filtered as storeFiltered,
   matchingProducts, availableBrands,
   searchHits,
   matchesCategory,
   loading, error, loadProducts, loadCombos, hasCatalogSnapshot, refreshing, initialLoading,
-  totalPages,
-  pageItems,
   categories,
   products,
   loadCategories, comboComposition,
@@ -33,6 +31,32 @@ import { actions } from "../runtime/storefront";
 const catList = computed(() => categories.filter(c => c.id !== 'sale'));
 const route=useRoute(),router=useRouter();
 const v2 = __STOREFRONT_DESIGN__ === 'v2';
+const ComboStage = v2 ? defineAsyncComponent(() => import('@storefront-combo-stage.vue')) : null;
+const isComboView=computed(()=>catalog.category==='combo');
+const v2Combo=computed(()=>v2 && isComboView.value);
+// Combo labels come from the current catalog categories of their resolved
+// components. A marketing name never implies what a bundle contains.
+const comboFacets=computed(()=>{
+  if(!v2Combo.value) return [];
+  const componentCategories=new Set(
+    products.filter(item=>item.category==='combo').flatMap(item=>
+      (comboComposition.value.get(item.id)??[]).map(({product})=>product.category),
+    ),
+  );
+  return catList.value.filter(category=>componentCategories.has(category.id));
+});
+const requestedComboFacet=computed(()=>v2Combo.value && typeof route.query.comboWith==='string' ? route.query.comboWith : '');
+const comboFacet=computed(()=>comboFacets.value.some(category=>category.id===requestedComboFacet.value)
+  ? requestedComboFacet.value
+  : '');
+const filtered=computed(()=>comboFacet.value
+  ? storeFiltered.value.filter(item=>comboComposition.value.get(item.id)?.some(({product})=>product.category===comboFacet.value))
+  : storeFiltered.value);
+const totalPages=computed(()=>Math.max(1,Math.ceil(filtered.value.length/PAGE_SIZE)));
+const pageItems=computed(()=>filtered.value.slice((catalog.page-1)*PAGE_SIZE,catalog.page*PAGE_SIZE));
+function catalogUrl(filters:CatalogFilters,facet=requestedComboFacet.value){
+  return {...writeCatalogQuery(filters),...(v2 && filters.category==='combo' && facet ? {comboWith:facet} : {})};
+}
 const shelfModes = ['grid', 'list'] as const;
 const mode = ref<(typeof shelfModes)[number]>('grid');
 if (v2) {
@@ -80,7 +104,7 @@ onMounted(()=>{
   sheetQuery.addEventListener('change',syncSheetViewport);
 });
 onBeforeUnmount(()=>{sheetQuery?.removeEventListener('change',syncSheetViewport);leaveSheet();});
-const activeFilterCount=computed(()=>Number(catalog.sort!=='popular')+Number(catalog.quick!=='all')+Number(!!catalog.brand)+Number(!!catalog.maxPrice)+Number(catalog.inStock||catalog.outOfStock));
+const activeFilterCount=computed(()=>Number(catalog.sort!=='popular')+Number(catalog.quick!=='all')+Number(!!catalog.brand)+Number(!!catalog.maxPrice)+Number(catalog.inStock||catalog.outOfStock)+Number(!!comboFacet.value));
 const brands=availableBrands;
 const priceOptions=computed(()=>catalogPriceOptions(catalog.maxPrice));
 const resultsHeading=ref<HTMLElement|null>(null);
@@ -94,26 +118,27 @@ function readRoute(){
   if(state.category==='combo')void loadCombos();
   if(hasCatalogSnapshot.value||(!loading.value&&!error.value)){
     catalog.page=clampPage(state.page,totalPages.value);
-    if(state.page!==catalog.page)void router.replace({name:'catalog',query:writeCatalogQuery(catalog)});
+    if(state.page!==catalog.page)void router.replace({name:'catalog',query:catalogUrl(catalog)});
   }
   if(route.query.category==='sale')void router.replace({name:'catalog',query:writeCatalogQuery({...state,page:catalog.page})});
 }
 watch(()=>route.fullPath,readRoute,{immediate:true});
 watch(loading,(busy)=>{if(!busy)readRoute();});
+watch(comboFacet,()=>{if(v2Combo.value)readRoute();});
 watch(()=>catalog.category==='combo',()=>{ if(catalog.category==='combo') void loadCombos(); });
 let pendingFilters:CatalogFilters|undefined;
 let navigationRevision=0;
-async function navigate(patch:Partial<CatalogFilters>,pageChange=false){
+async function navigate(patch:Partial<CatalogFilters>,pageChange=false,facet=requestedComboFacet.value){
   const next={...(pendingFilters??catalog),...patch,page:pageChange?clampPage(patch.page??1,totalPages.value):1};
   const revision=++navigationRevision;
   pendingFilters=next;
-  try { await router.push({name:'catalog',query:writeCatalogQuery(next)}); }
+  try { await router.push({name:'catalog',query:catalogUrl(next,facet)}); }
   finally {if(revision===navigationRevision)pendingFilters=undefined;}
 }
 function changeFilter(patch:Partial<CatalogFilters>){void navigate(patch);}
-// "Xóa bộ lọc" resets only what the Lọc & sắp xếp panel controls; the keyword and category stay.
+// "Xóa bộ lọc" resets filters but preserves the search keyword and main category.
 const FILTER_RESET:Partial<CatalogFilters>={sort:DEFAULT_FILTERS.sort,quick:DEFAULT_FILTERS.quick,brand:DEFAULT_FILTERS.brand,maxPrice:DEFAULT_FILTERS.maxPrice,inStock:false,outOfStock:false};
-function clearFilters(){void navigate(FILTER_RESET);}
+function clearFilters(){void navigate(FILTER_RESET,false,'');}
 function runEmptyAction(action:CatalogEmptyAction){
   if(action==='clear-query')void navigate({query:''});
   else if(action==='clear-filters')clearFilters();
@@ -129,7 +154,6 @@ async function goToPage(page:number){
   resultsHeading.value?.focus({preventScroll:true});
   resultsHeading.value?.scrollIntoView({block:'start',behavior:'instant'});
 }
-const isComboView=computed(()=>catalog.category==='combo');
 const currentCategory = computed(() => categories.find(item => item.id === catalog.category && item.id !== 'all')?.name
   ?? (isComboView.value ? 'Combo' : ''));
 const quick = [
@@ -168,7 +192,16 @@ const stockSelectOptions = [
 const stockFilterValue = computed(() =>
   catalog.inStock ? "in" : catalog.outOfStock ? "out" : "all",
 );
-const hasActiveFilters=computed(()=>catalog.quick!=='all'||!!catalog.brand||!!catalog.maxPrice||catalog.inStock||catalog.outOfStock);
+const hasActiveFilters=computed(()=>catalog.quick!=='all'||!!catalog.brand||!!catalog.maxPrice||catalog.inStock||catalog.outOfStock||!!comboFacet.value);
+const comboSpotlight=computed(()=>{
+  if(!v2Combo.value || catalog.query.trim() || hasActiveFilters.value || catalog.sort!=='popular'
+    || catalog.page!==1 || mode.value!=='grid') return undefined;
+  return pageItems.value.find(item=>stockLimit(item)>0 && (comboComposition.value.get(item.id)?.length??0)>=2);
+});
+const comboResultItems=computed(()=>comboSpotlight.value
+  ? pageItems.value.filter(item=>item.id!==comboSpotlight.value?.id)
+  : pageItems.value);
+function selectComboFacet(id:string){void navigate({},false,id);}
 const emptyCopy=computed(()=>describeEmptyCatalog({
   query:catalog.query.trim(),
   categoryName:catalog.category!=='all'?currentCategory.value:'',
@@ -183,6 +216,7 @@ const start = computed(() =>
 );
 const end = computed(() => Math.min(catalog.page * PAGE_SIZE, filtered.value.length));
 const stageTitle = computed(() => catalog.query.trim() ? `Kết quả cho “${catalog.query}”`
+  : v2Combo.value ? 'Ghép sẵn, rẻ hơn mua lẻ.'
   : catalog.category === 'snacks' ? 'Snack giòn cứu đói.'
   : catalog.category === 'all' ? 'Tất cả sản phẩm'
   : currentCategory.value || 'Sản phẩm');
@@ -210,12 +244,14 @@ function count(id: string) {
   <section
     id="catalog-view"
     class="catalog-view active"
-    :class="{ 'v2-catalog': v2 }"
+    :class="{ 'v2-catalog': v2, 'v2-combo-showroom': v2Combo }"
     :data-view="v2 ? mode : undefined"
     :aria-label="v2 ? undefined : 'Tất cả sản phẩm'"
     :aria-labelledby="v2 ? 'v2-catalog-title' : undefined"
   >
-    <header v-if="v2" class="v2-catalog-stage">
+    <ComboStage v-if="v2Combo && ComboStage" :title="stageTitle" :spotlight="comboSpotlight"
+      :has-shelf-items="comboResultItems.length > 0" @wish="actions.toggleWish" />
+    <header v-else-if="v2" class="v2-catalog-stage">
       <div class="v2-wrap">
         <BreadcrumbTrail :parents="currentCategory ? [{ label: 'Sản phẩm', to: '/products' }] : []"
           :current="currentCategory || 'Sản phẩm'" />
@@ -279,7 +315,7 @@ function count(id: string) {
         <div class="catalog-main catalog-compact" :class="{ 'catalog-search-context': !!catalog.query }">
             <div class="catalog-toolbar-surface"><div ref="resultsHeading" class="catalog-heading-group" tabindex="-1">
               <h1 v-if="!v2" class="commerce-page-title">{{ catalog.query ? `Kết quả cho “${catalog.query}”` : (isComboView ? 'Tất cả Combo' : (categories.find(c=>c.id===catalog.category)&&catalog.category!=='all' ? categories.find(c=>c.id===catalog.category)?.name : 'Tất cả sản phẩm')) }}</h1>
-              <p class="catalog-result-meta" aria-live="polite">{{ initialLoading ? 'Đang tải sản phẩm…' : error && !hasCatalogSnapshot ? 'Chưa tải được sản phẩm' : filtered.length ? `${filtered.length} sản phẩm` : '0 sản phẩm' }}</p>
+              <p class="catalog-result-meta" aria-live="polite">{{ initialLoading ? 'Đang tải sản phẩm…' : error && !hasCatalogSnapshot ? 'Chưa tải được sản phẩm' : filtered.length ? `${filtered.length} ${v2Combo ? 'combo' : 'sản phẩm'}` : v2Combo ? '0 combo' : '0 sản phẩm' }}</p>
               <button v-if="activeFilterCount" type="button" class="catalog-meta-reset" @click="resetToolbarFilters"><RotateCcw :size="13" aria-hidden="true"/> Xóa bộ lọc</button>
               <span v-if="refreshing" class="commerce214-refresh-label" role="status">Đang cập nhật…</span>
             </div>
@@ -302,6 +338,12 @@ function count(id: string) {
               @select="category(c.id, true)"
             />
           </nav>
+          <div v-if="v2Combo && comboFacets.length" role="group" aria-label="Lọc combo theo thành phần" class="v2-combo-facets">
+            <span class="v2-combo-facets-kicker">Theo thành phần</span>
+            <button type="button" :aria-pressed="!comboFacet" @click="selectComboFacet('')">Tất cả combo</button>
+            <button v-for="item in comboFacets" :key="item.id" type="button" :aria-pressed="comboFacet===item.id"
+              @click="selectComboFacet(item.id)">{{ item.name }}</button>
+          </div>
           <div v-if="v2" class="v2-catalog-viewbar">
             <div role="group" aria-label="Lọc nhanh" class="v2-catalog-quick">
               <button v-for="item in quick" :key="item.id" type="button"
@@ -387,8 +429,8 @@ function count(id: string) {
             <div class="catalog213-results" :aria-busy="loading"><p v-if="error&&hasCatalogSnapshot" class="commerce214-stale" role="status">Chưa cập nhật được dữ liệu mới. Bạn đang xem dữ liệu gần nhất. <button class="purchase-text-link" @click="loadProducts">Thử lại</button></p><div v-if="initialLoading" class="product-grid commerce-adaptive-grid" :class="{ 'commerce-adaptive-grid--combo': isComboView }" aria-busy="true"><ProductGrid :items="[]" loading :skeleton-count="PAGE_SIZE"/></div>
             <EmptyState v-else-if="error&&!hasCatalogSnapshot" variant="error" title="Chưa tải được sản phẩm" message="Kiểm tra kết nối và thử lại." action-label="Thử lại" @action="loadProducts"/>
             <div v-else-if="filtered.length" class="product-grid commerce-adaptive-grid" :class="{ 'commerce-adaptive-grid--combo': isComboView }">
-                <ProductGrid
-                  :items="pageItems.slice(0, comboSplit)" :eager-count="4" :search-card-titles="searchCardTitles"
+                <ProductGrid v-if="!v2Combo || comboResultItems.length"
+                  :items="v2Combo ? comboResultItems : pageItems.slice(0, comboSplit)" :eager-count="4" :search-card-titles="searchCardTitles"
                   @wish="actions.toggleWish"
                 />
                 <section v-if="shelfCombo" class="v2-catalog-shelf-combo" aria-label="Combo cùng kệ">

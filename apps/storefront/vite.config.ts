@@ -87,6 +87,7 @@ export default defineConfig(({ mode }) => {
     '@storefront-cart-workspace.css': path.resolve(__dirname, styleRoot, 'pages/cart-workspace.css'),
     '@storefront-group-studio.css': path.resolve(__dirname, styleRoot, 'pages/group-studio.css'),
     '@storefront-home.vue': path.resolve(__dirname, v2 ? 'src/design-v2/StageHome.vue' : 'src/pages/HomePage.vue'),
+    '@storefront-combo-stage.vue': path.resolve(__dirname, v2 ? 'src/design-v2/ComboStage.vue' : 'src/components/common/InactiveComboStage.vue'),
   } },
   build: { outDir: dual ? 'dist-dual' : v2 ? 'dist-v2' : 'dist', assetsDir: v2 ? 'assets-v2' : 'assets', manifest: true },
   plugins: [...(v2 ? [isolateV2ComponentStyles()] : []), vue(), tailwindcss(), assertDesignBoundary(v2), ...(dual ? [dualStorefrontPreview()] : [])],

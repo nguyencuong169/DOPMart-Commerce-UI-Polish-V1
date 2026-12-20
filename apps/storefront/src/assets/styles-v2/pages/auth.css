@@ -561,3 +561,23 @@
     margin-bottom: 8px;
   }
 }
+
+/* V2 account entry separates the two modes before the form, as in the artboard. */
+#login-view.v2-login .v2-login-modes {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; padding:4px;
+  margin:0 0 14px; border:1px solid var(--commerce-line); border-radius:14px;
+  background:var(--v2-stage-cream);
+}
+#login-view.v2-login .v2-login-modes button {
+  min-height:44px; padding:6px 9px; border-radius:10px; color:var(--v2-stage-navy);
+  font-weight:800;
+}
+#login-view.v2-login .v2-login-modes [aria-pressed="true"] {
+  background:var(--v2-stage-navy); color:var(--v2-stage-cream);
+}
+#login-view.v2-login .v2-login-modes :focus-visible { outline:2px solid var(--commerce-action); outline-offset:2px; }
+@media (min-width:960px) {
+  #login-view.v2-login .login-intro { background:var(--v2-stage-dop-red); color:var(--v2-stage-cream); }
+  #login-view.v2-login .login-intro :is(p,.login-benefits span,.login-benefits svg) { color:inherit; }
+  #login-view.v2-login .login-brand-statement span { color:var(--v2-stage-sun); }
+}

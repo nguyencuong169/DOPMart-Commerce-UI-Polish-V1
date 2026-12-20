@@ -3,7 +3,9 @@ import CommercePageHeading from "./CommercePageHeading.vue";
 import PurchaseSteps from "./PurchaseSteps.vue";
 
 defineProps<{
-  step?: "cart" | "checkout";
+  step?: "cart" | "checkout" | "review";
+  reviewFlow?: boolean;
+  visibleTitle?: boolean;
   kicker: string;
   title: string;
   description: string;
@@ -14,11 +16,15 @@ defineProps<{
   <div class="purchase-panel purchase-page-header" :class="{ 'purchase-page-header--stepped': step }">
     <template v-if="step">
       <div class="purchase-stepped-bar">
-        <h1 class="sr-only">{{ title }}</h1>
-        <PurchaseSteps :current="step" />
+        <h1 v-if="!visibleTitle" class="sr-only">{{ title }}</h1>
+        <PurchaseSteps :current="step" :review-flow="reviewFlow" />
         <div v-if="$slots.action" class="purchase-stepped-action">
           <slot name="action" />
         </div>
+      </div>
+      <div v-if="visibleTitle" class="v2-purchase-heading">
+        <h1>{{ title }}</h1>
+        <p>{{ description }}</p>
       </div>
     </template>
     <template v-else>

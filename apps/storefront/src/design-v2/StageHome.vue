@@ -18,7 +18,7 @@ import { formatMoney } from '../utils/formatMoney';
 import { request } from '../services/customer';
 import { pickHeadlineOffer, pickSpotlightCombo, comboDealsOf, type Promotion } from '../utils/promoSpotlight';
 import { discountPercent } from '../utils/discountPercent';
-import { groupCartEntryHash } from '../utils/groupLifecycle';
+import { groupStageEntry } from '../utils/groupLifecycle';
 const scenes = [
   { id:'sleepy', label:'Buồn ngủ', title:'Đánh thức\nbuổi chiều.', word:'TỈNH TÁO', sku:'sku-07617', category:'drinks' },
   { id:'deadline', label:'Chạy deadline', title:'Mát đầu,\ngõ tiếp.', word:'MÁT LẠNH', sku:'sku-00334', category:'candy' },
@@ -80,7 +80,6 @@ const moodPrice = computed(() => formatMoney(moodUnit.value?.price ?? moodProduc
 const tones = ['orange','purple','yellow','ice','green'];
 const dealTones = ['cream','orange','ice','yellow','green'];
 const duoTones = ['duo-sun','duo-ice','duo-apricot','duo-pink'];
-const groupRoute={name:'cart',hash:groupCartEntryHash};
 const ticker=computed(()=>offer.value
   ? 'DOP DEALS · MÃ '+offer.value.code+' GIẢM '+offer.value.value+'% · CHỌN COMBO · ĐẶT HÀNG NHÓM'
   : 'DOP MART · DOP NEW · DOP DEALS · DOP COMBO · DỄ CHỌN, NHANH ĐẶT');
@@ -174,7 +173,7 @@ onBeforeUnmount(() => warmObserver?.disconnect());
       <div class="v2-wrap v2-two">
         <div><p class="v2-kicker">ĐẶT HÀNG NHÓM</p><h2 id="v2-group-heading">Một người đặt.<br><em>Cả team chọn.</em></h2>
           <p>Chia sẻ giỏ để mỗi người tự chọn món. Trưởng nhóm kiểm tra và chốt đơn chung.</p>
-          <RouterLink class="v2-act v2-act-light" :to="groupRoute"><UsersRound :size="18" aria-hidden="true"/> Mở giỏ nhóm <ArrowRight :size="17" aria-hidden="true"/></RouterLink>
+          <RouterLink class="v2-act v2-act-light" :to="groupStageEntry"><UsersRound :size="18" aria-hidden="true"/> Tạo hoặc vào nhóm <ArrowRight :size="17" aria-hidden="true"/></RouterLink>
         </div>
         <div class="v2-ensemble" aria-hidden="true"><div v-for="(p,i) in ordinary.slice(0,4)" :key="p.id" :data-tone="dealTones[i]"><ProductArtworkImage :product="p" alt=""/><span>{{ ['Mời team','Chọn món','Chốt giỏ','Nhận hàng'][i] }}</span></div></div>
       </div>

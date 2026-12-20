@@ -37,7 +37,7 @@ function skipToTarget(event:MouseEvent){
   target.focus({preventScroll:true});
   target.scrollIntoView({block:'start',behavior:'instant'});
 }
-const standaloneGroupTask=computed(()=>route.name==='group-orders');
+const standaloneGroupTask=computed(()=>route.name==='group-orders'&&stageDesign!=='v2');
 const scrolled=ref(false);
 const layout=ref<HTMLElement|null>(null);
 const content=ref<HTMLElement|null>(null);

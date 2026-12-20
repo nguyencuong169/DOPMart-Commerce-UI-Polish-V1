@@ -72,7 +72,7 @@ with sync_playwright() as p:
         shelf=page.locator(".v2-pdp-shelf")
         expect(shelf.get_by_role("heading",name="Cùng kệ Snack")).to_be_visible(timeout=12000)
         expect(shelf.locator(".commerce-product-card")).to_have_count(4)
-        expect(page.get_by_role("link", name="Đặt hàng nhóm",exact=True)).to_have_attribute("href","/cart#cart-group-order")
+        expect(page.get_by_role("link", name="Đặt hàng nhóm",exact=True)).to_have_attribute("href","/group-orders")
         expect(page.locator(".v2-pdp-sale")).to_have_text("−10%")
         expect(page.locator(".pdp25-prices strong")).to_have_text(re.compile("7.290"))
         expect(page.locator(".pdp25-stage img")).to_have_css("mix-blend-mode","normal")
@@ -152,7 +152,7 @@ with sync_playwright() as p:
         expect(page.get_by_role("heading",name="Trong combo có gì?")).to_be_visible(timeout=12000)
         expect(page.locator(".commerce225-combo-item")).to_have_count(4)
         page.goto(v2+"/product?id=unknown-v2-fixture",wait_until="domcontentloaded")
-        expect(page.get_by_role("heading",name="Không tìm thấy sản phẩm")).to_be_visible(timeout=12000)
+        expect(page.get_by_role("heading",name="Món này không có trên kệ.")).to_be_visible(timeout=12000)
         assert style_paths and all(path.startswith("/assets-v2/") for path in style_paths),style_paths
         assert not errors,errors
         page.close()
