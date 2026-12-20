@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue';
+import { ref, computed, useId, watch } from 'vue';
 import PosModalSheet from './PosModalSheet.vue';
 import PosSelect from './PosSelect.vue';
 import { AdminRequestError, adminRequest, staff } from '../../auth';
@@ -27,6 +27,7 @@ const props = withDefaults(defineProps<Props>(), {
 });
 
 const emit = defineEmits<Emits>();
+const fieldId = useId();
 
 const catalog = useAdmin();
 const products = ref<AdminProduct[]>([]);
@@ -234,8 +235,9 @@ function handleCancel() {
 
       <div class="stock-in-form">
         <div class="stock-in-field">
-          <label class="pos-label mono">SẢN PHẨM</label>
+          <label :for="`${fieldId}-product`" class="pos-label mono">SẢN PHẨM</label>
           <PosSelect
+            :id="`${fieldId}-product`"
             v-model="form.productId"
             :options="productOptions"
             :disabled="locked"
@@ -245,8 +247,9 @@ function handleCancel() {
 
         <div class="stock-in-row">
           <div class="stock-in-field">
-            <label class="pos-label mono">SỐ LƯỢNG NHẬP</label>
+            <label :for="`${fieldId}-quantity`" class="pos-label mono">SỐ LƯỢNG NHẬP</label>
             <input
+              :id="`${fieldId}-quantity`"
               type="number"
               v-model.number="form.quantity"
               :disabled="locked"
@@ -258,9 +261,10 @@ function handleCancel() {
           </div>
 
           <div class="stock-in-field">
-            <label class="pos-label mono">ĐƠN GIÁ NHẬP (VNĐ)<template v-if="selectedProduct"> / {{ stockUnitName(selectedProduct) }}</template></label>
+            <label :for="`${fieldId}-unit-cost`" class="pos-label mono">ĐƠN GIÁ NHẬP (VNĐ)<template v-if="selectedProduct"> / {{ stockUnitName(selectedProduct) }}</template></label>
             <input
               type="number"
+              :id="`${fieldId}-unit-cost`"
               v-model.number="form.unitCost"
               :disabled="locked"
               min="0"
@@ -272,8 +276,9 @@ function handleCancel() {
         </div>
 
         <div class="stock-in-field">
-          <label class="pos-label mono">NHÀ CUNG CẤP</label>
+          <label :for="`${fieldId}-supplier`" class="pos-label mono">NHÀ CUNG CẤP</label>
           <input
+            :id="`${fieldId}-supplier`"
             type="text"
             v-model="form.supplierName"
             :disabled="locked"
@@ -291,8 +296,9 @@ function handleCancel() {
         </div>
 
         <div class="stock-in-field">
-          <label class="pos-label mono">GHI CHÚ</label>
+          <label :for="`${fieldId}-note`" class="pos-label mono">GHI CHÚ</label>
           <textarea
+            :id="`${fieldId}-note`"
             v-model="form.note"
             :disabled="locked"
             rows="2"

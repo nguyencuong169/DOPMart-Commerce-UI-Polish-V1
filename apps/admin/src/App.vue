@@ -106,7 +106,8 @@ const todayLabel = computed(() =>
     v-else
     :nav-items="navItems"
     :search-value="globalSearch"
-    :search-clearable="route.path === '/orders'"
+    :search-clearable="route.path === '/' || route.path === '/orders'"
+    :search-clear-label="route.path === '/orders' ? 'Xóa từ khóa tìm đơn' : undefined"
     @update:search-value="updateGlobalSearch"
     :search-placeholder="searchPlaceholder"
     :cashier-name="cashierName"

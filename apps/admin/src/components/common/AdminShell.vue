@@ -23,6 +23,7 @@ const props = withDefaults(
     searchPlaceholder?: string;
     searchValue?: string;
     searchClearable?: boolean;
+    searchClearLabel?: string;
     terminalCode?: string;
     cashierName?: string;
     cashierRole?: string;
@@ -32,6 +33,7 @@ const props = withDefaults(
   {
     searchPlaceholder: 'Tìm mã #DM, khách hàng, sản phẩm & tồn kho…',
     searchValue: '',
+    searchClearLabel: 'Xóa từ khóa tìm kiếm',
     terminalCode: 'Quầy vận hành',
     cashierName: 'Tài khoản',
     cashierRole: '',
@@ -294,7 +296,7 @@ onUnmounted(() => {
               @input="$emit('update:searchValue', ($event.target as HTMLInputElement).value)"
             />
             <button v-if="searchClearable && searchValue" type="button" class="act-btn search-clear"
-              aria-label="Xóa từ khóa tìm đơn" @click="clearSearch">×</button>
+              :aria-label="searchClearLabel" @click="clearSearch">×</button>
             <span v-else class="pos-kbd mono">/</span>
           </div>
         </div>
