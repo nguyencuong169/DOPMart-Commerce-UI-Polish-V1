@@ -110,6 +110,11 @@ with sync_playwright() as p:
         hub=page.locator("#group-orders-view.v2-group-hub")
         intro=hub.locator(".v2-group-hub-intro")
         active=hub.locator(".v2-group-hub-active")
+        mint="rgb(220, 241, 227)"
+        forest="rgb(20, 90, 42)"
+        tint="rgb(234, 247, 239)"
+        outer_canvas=page.locator(".storefront-layout").evaluate("(e) => getComputedStyle(e).background")
+        assert mint in outer_canvas,outer_canvas
         create=hub.locator("#v2-group-create")
         expect(create.get_by_role("heading",name="Mở đơn cho cả team")).to_have_css("font-style","italic")
         expect(create.get_by_role("radio",name="30 phút")).to_be_checked()
@@ -129,10 +134,17 @@ with sync_playwright() as p:
         expect(flow.locator(".gs-steps [aria-current=step]")).to_contain_text("Thanh toán")
         expect(flow.locator("h1")).to_have_css("color","rgb(255, 255, 255)")
         expect(flow.locator("h1")).to_have_css("font-style","italic")
+        assert page.locator(".storefront-layout").evaluate("(e) => getComputedStyle(e).background")==outer_canvas
+        group_frame=flow.evaluate("(e) => getComputedStyle(e,'::before').backgroundImage")
+        assert "rgb(31, 122, 58)" in group_frame and forest in group_frame,group_frame
+        expect(flow.locator(".gs-steps [aria-current=step]")).to_have_css("background-color","rgb(255, 197, 49)")
         form=flow.locator("#group-delivery")
         summary=flow.get_by_role("complementary",name="Đơn hàng của nhóm")
         roster=flow.get_by_test_id("group-cart-panel")
         expect(summary).to_have_css("position","static")
+        expect(summary.locator(".gs-review-total")).to_have_css("background-color",forest)
+        expect(summary.locator(".gs-review-items")).to_have_css("background-color",tint)
+        expect(form.locator("details")).to_have_css("background-color",tint)
         expect(flow.locator(".gs-foot")).to_have_count(0)
         desk=flow.locator(".gs-sections > .gs-desk")
         d,c,r=[node.bounding_box() for node in (desk,summary,roster)]
@@ -149,6 +161,9 @@ with sync_playwright() as p:
         button.click()
         panel=flow.get_by_test_id("group-payment-panel")
         expect(panel).to_be_visible()
+        expect(panel.locator(".gs-flow-cod")).to_have_css("background-color",tint)
+        expect(summary.locator(".gs-review-total")).to_have_css("background-color",forest)
+        assert flow.evaluate("(e) => getComputedStyle(e,'::before').backgroundImage")==group_frame
         expect(panel.get_by_text(address["address"],exact=False)).to_be_visible()
         expect(summary.get_by_text("Tổng thanh toán (COD)",exact=True)).to_be_visible()
         expect(summary.get_by_text("11.200đ",exact=True).last).to_be_visible()
@@ -229,6 +244,7 @@ with sync_playwright() as p:
         page.get_by_role("button",name="Tạo nhóm & lấy link mời").click()
     assert group_created.value.ok and group_created.value.request.post_data_json["durationMinutes"]==15
     expect(page.locator(".gs-stage-room")).to_be_visible()
+    assert page.locator(".gs-stage-room").evaluate("(e) => getComputedStyle(e,'::before').backgroundImage")==group_frame
     expect(page.locator(".gs-stage-room h1")).to_have_text("Cùng DOP · giỏ mới")
     visit(page,"/group-orders","v2")
     active=page.locator(".v2-group-hub-active[data-active=true]")

@@ -6600,9 +6600,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles-v2/pages/group-studio.css": {
-    "mtime": 1797744181.0524962,
-    "seen": 1797744218.7344236,
-    "ast_hash": "33c5c6d56bc70c2683fbbb379794f8a4",
+    "mtime": 1797744567.41249,
+    "seen": 1797744576.2459776,
+    "ast_hash": "9a0a6c08417a71e39dfd52dff9398bf3",
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles-v2/pages/home.css": {
@@ -6612,9 +6612,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles-v2/pages/stage-v2.css": {
-    "mtime": 1797737007.2751641,
-    "seen": 1797737007.2751641,
-    "ast_hash": "22f92e0b789aa43639acd5d342277871",
+    "mtime": 1797744567.4130428,
+    "seen": 1797744576.2459867,
+    "ast_hash": "6ad59ab43e0457a64a3e8f6ab6e312a3",
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles-v2/sfc/components/CartListContent.css": {
@@ -7032,9 +7032,9 @@
     "semantic_hash": ""
   },
   "qa/storefront-v2-secondary-ui.py": {
-    "mtime": 1797744225.1235204,
-    "seen": 1797744316.556183,
-    "ast_hash": "1ebdb8410e19466dbc987163ce27c4ae",
+    "mtime": 1797744567.413412,
+    "seen": 1797744576.2469378,
+    "ast_hash": "e23827a581ead078508b0ff2d67785d0",
     "semantic_hash": ""
   }
 }

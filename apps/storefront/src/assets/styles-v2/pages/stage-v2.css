@@ -140,7 +140,11 @@
   background:linear-gradient(160deg,var(--v2-route-tint),var(--v2-route-paper) 450px);
 }
 [data-storefront-design="v2"] .storefront-layout[data-stage-page="deals"] { --v2-route-tint: var(--v2-stage-blush); --v2-route-ink:var(--v2-stage-deep-red); }
-[data-storefront-design="v2"] .storefront-layout[data-stage-page^="group"] { --v2-route-tint: var(--v2-stage-mint-deep); --v2-route-ink:var(--v2-stage-forest); }
+[data-storefront-design="v2"] .storefront-layout[data-stage-page^="group"] {
+  --v2-route-paper:var(--v2-stage-green-paper);
+  --v2-route-tint:var(--v2-stage-mint-deep);
+  --v2-route-ink:var(--v2-stage-forest);
+}
 [data-storefront-design="v2"] .storefront-layout[data-stage-page="pdp"] { --v2-route-tint: var(--v2-stage-cream-dark); }
 [data-storefront-design="v2"] :is(.purchase-page,.commerce-login) :is(.purchase-panel,.login-shell-card),
 [data-storefront-design="v2"] [data-stage-page="deals"] .deals-voucher { border-radius:clamp(16px,2vw,28px); }

@@ -440,13 +440,6 @@
 
 /* Group.dc.html: mint canvas, two equal columns and ivory panels.
    Mobile keeps the same order of decisions without the mock's fixed tracks. */
-[data-storefront-design="v2"] .storefront-layout[data-stage-page="group-orders"] {
-  background:var(--v2-stage-green-paper);
-  --v2-route-paper:var(--v2-stage-green-paper);
-}
-[data-storefront-design="v2"] .storefront-layout[data-stage-page="group-order"] {
-  background:var(--v2-stage-cream);
-}
 .v2-group-hub {
   --v2-group-border:var(--v2-stage-line);
   --v2-group-panel-pad:clamp(18px,2.5vw,30px);
@@ -715,10 +708,6 @@
 [data-stage-page="group-order"] .group-studio[data-presentation="commerce"] :is(.gs-intro p,.gs-steps li) { color:var(--v2-stage-forest); }
 
 /* The open room follows Group.dc.html. Checkout and tracking carry its frame forward. */
-[data-storefront-design="v2"] .storefront-layout[data-stage-page="group-order"]:has(.gs-stage-room,.gs-stage-flow) {
-  background:var(--v2-stage-green-paper);
-  --v2-route-paper:var(--v2-stage-green-paper);
-}
 .group-studio:is(.gs-stage-room,.gs-stage-flow)[data-presentation="commerce"] {
   --gs-room-pad:clamp(14px,2.5vw,34px);
   --gs-room-gap:clamp(12px,1.5vw,22px);
@@ -1041,6 +1030,9 @@
 
 /* Group checkout extends the room palette without changing the group checkout flow. */
 .group-studio.gs-stage-flow[data-presentation="commerce"] {
+  --gs-flow-tint:var(--v2-stage-mint);
+  --gs-flow-line:var(--v2-stage-combo-outline);
+  --gs-flow-accent:var(--v2-stage-forest);
   grid-template-rows:auto auto auto auto;
 }
 .group-studio.gs-stage-flow[data-presentation="commerce"]::before { grid-row-end:5; }
@@ -1096,11 +1088,12 @@
 .group-studio.gs-stage-flow[data-presentation="commerce"] .gs-flow-cod {
   padding:10px 12px;
   border-radius:12px;
-  background:var(--v2-stage-cream);
+  background:var(--gs-flow-tint);
+  color:var(--gs-flow-accent);
 }
 .group-studio.gs-stage-flow[data-presentation="commerce"] .gs-input {
   min-height:46px;
-  border-color:var(--v2-stage-line);
+  border-color:color-mix(in srgb,var(--gs-flow-accent) 60%,var(--gs-flow-tint));
   border-radius:12px;
 }
 .group-studio.gs-stage-flow[data-presentation="commerce"] .gs-ready-progress span { background:var(--v2-stage-forest); }
@@ -1163,8 +1156,9 @@
 }
 .group-studio.gs-stage-flow[data-presentation="commerce"] .gs-review-items {
   min-width:0;
-  border:1px solid var(--v2-stage-line);
+  border:1px solid var(--gs-flow-line);
   border-radius:14px;
+  background:var(--gs-flow-tint);
 }
 .group-studio.gs-stage-flow[data-presentation="commerce"] .gs-review-items summary {
   display:flex;
@@ -1188,7 +1182,7 @@
   height:34px;
   object-fit:contain;
   border-radius:6px;
-  background:var(--v2-stage-cream);
+  background:var(--commerce-paper);
 }
 .group-studio.gs-stage-flow[data-presentation="commerce"] .gs-review-items ul { margin:0; padding:0 10px; list-style:none; }
 .group-studio.gs-stage-flow[data-presentation="commerce"] .gs-review-items li {
@@ -1208,11 +1202,12 @@
   min-width:0;
   padding:12px;
   border-radius:14px;
-  background:var(--v2-stage-cream-dark);
+  background:var(--gs-flow-accent);
+  color:var(--commerce-paper);
   font-weight:750;
 }
 .group-studio.gs-stage-flow[data-presentation="commerce"] .gs-review-total strong {
-  color:var(--v2-stage-cocoa);
+  color:inherit;
   font:italic 900 clamp(1.25rem,2.2vw,1.65rem)/1.12 var(--font-heading);
   font-variant-numeric:tabular-nums;
 }
@@ -1240,9 +1235,9 @@
 .group-studio.gs-stage-flow[data-presentation="commerce"] .group-order-checkout textarea.gs-input { min-height:74px; }
 .group-studio.gs-stage-flow[data-presentation="commerce"] .group-order-checkout details {
   padding:10px 12px;
-  border:1px solid var(--v2-stage-line);
+  border:1px solid var(--gs-flow-line);
   border-radius:12px;
-  background:var(--v2-stage-cream);
+  background:var(--gs-flow-tint);
 }
 .group-studio.gs-stage-flow[data-presentation="commerce"] .group-order-checkout details summary {
   min-height:32px;
