@@ -21,6 +21,8 @@ export const shoppingForGroup=computed(()=>shoppingMode.value==='group');
 export const shoppingGroupCode=computed(()=>groupTarget.value);
 export const groupBusy=ref(false);
 export const groupFresh=ref(false);
+// Only the mounted room owns this marker; never store delivery fields here.
+export const groupCheckoutRoom=ref<string|null>(null);
 const browseTime=ref(Date.now());
 export const browseGroup=computed(()=>{
  const group=activeGroup.value;

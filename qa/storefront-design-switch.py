@@ -107,4 +107,79 @@ with sync_playwright() as p:
         assert not issues, issues
         print(f"PASS dual {width}: route + filters + hash, cookie, CSS, {'account cart/checkout guard' if customer else 'guest cart'}")
         context.close()
+
+    def group_browser(name):
+        profile = {"email": uuid.uuid4().hex + "@example.test", "name": name,
+                   "password": "fixture-" + uuid.uuid4().hex}
+        request("/customer/register", "POST", profile)
+        token = request("/customer/login", "POST", profile)["token"]
+        context = browser.new_context(viewport={"width":390,"height":844}, has_touch=True, reduced_motion="reduce")
+        context.add_init_script("localStorage.setItem('dop_customer_access_token',"+json.dumps(token)+")")
+        return token, context, context.new_page()
+
+    owner, owner_context, host = group_browser("Trưởng nhóm thử nghiệm")
+    peer, peer_context, guest = group_browser("Thành viên thử nghiệm")
+    group = request("/commerce/group-orders", "POST", {"name":"QA đổi giao diện nhóm","durationMinutes":30}, owner)
+    room = "/group-order/" + group["inviteCode"]
+    group_api = "/commerce/group-orders/" + group["id"]
+    request("/commerce/group-orders/join", "POST", {"inviteCode":group["inviteCode"]}, peer)
+    request(group_api+"/items/sku-07617", "PUT", {"unitId":"unit-07617-can","quantity":5}, owner)
+    host.goto(origin+room+"?ui=v2", wait_until="domcontentloaded")
+    expect(host.locator(".gs-stage-room")).to_be_visible()
+    footer = host.locator(".footer-design-switch")
+    to_v1 = footer.get_by_role("link", name="Chuyển sang V1", exact=True)
+    expect(to_v1).to_be_visible()
+    for token in (owner, peer):
+        request(group_api+"/ready", "POST", {}, token)
+
+    host.goto(origin+room+"?ui=v2", wait_until="domcontentloaded")
+    form = host.locator("#group-delivery")
+    for label,value in [("Người nhận","Trưởng nhóm thử nghiệm"),("Số điện thoại","0900000000"),
+                        ("Địa chỉ giao hàng","Điểm nhận nháp, tầng 5")]:
+        form.get_by_label(label,exact=True).fill(value)
+    form.get_by_text("Mã ưu đãi",exact=True).first.click()
+    voucher = form.get_by_label("Mã ưu đãi",exact=True)
+    voucher.fill("DOP10")
+    expect(to_v1).to_have_count(0)
+    expect(footer).to_contain_text("Hoàn tất thanh toán nhóm")
+    host.get_by_role("button",name="Kiểm tra tổng tiền",exact=True).click()
+    cod = host.get_by_role("button",name="Xác nhận đặt hàng (COD)",exact=True)
+    expect(cod).to_be_enabled()
+    expect(to_v1).to_have_count(0)
+    expect(footer).to_contain_text("Hoàn tất thanh toán nhóm")
+    expect(voucher).to_have_value("DOP10")
+    expect(form.get_by_label("Địa chỉ giao hàng",exact=True)).to_have_value("Điểm nhận nháp, tầng 5")
+    assert request(group_api, token=owner)["status"] == "LOCKED"
+
+    # The guard also applies when the owner starts in V1, not just in V2.
+    v1_host = owner_context.new_page()
+    v1_host.goto(origin+room+"?ui=v1", wait_until="domcontentloaded")
+    expect(v1_host.locator("#group-delivery")).to_be_visible()
+    expect(v1_host.locator(".footer-design-switch")).to_contain_text("Hoàn tất thanh toán nhóm")
+    expect(v1_host.get_by_role("link",name="Chuyển sang V2",exact=True)).to_have_count(0)
+    v1_host.close()
+
+    # A locked-room teammate has no local checkout draft to protect.
+    guest.goto(origin+room+"?ui=v2", wait_until="domcontentloaded")
+    expect(guest.get_by_text("Giỏ hàng đã khóa",exact=True)).to_be_visible()
+    with guest.expect_navigation(wait_until="domcontentloaded"):
+        guest.locator(".footer-design-switch").get_by_role("link",name="Chuyển sang V1",exact=True).click()
+    expect(guest.locator("html")).to_have_attribute("data-storefront-design","v1")
+    assert urlsplit(guest.url).path == room
+
+    # On the disposable fixture only: after one order, the same owner may switch.
+    with host.expect_response(lambda r:r.request.method=="POST" and r.url.endswith("/checkout")) as placed:
+        cod.click()
+    assert placed.value.ok
+    expect(host.get_by_role("heading",name="Đã đặt đơn nhóm",exact=True)).to_be_visible()
+    assert request(group_api,token=owner)["order"]["total"] == 50400
+    with host.expect_navigation(wait_until="domcontentloaded"):
+        to_v1.click()
+    expect(host.locator("html")).to_have_attribute("data-storefront-design","v1")
+    expect(host.get_by_role("heading",name="Đã đặt đơn nhóm",exact=True)).to_be_visible()
+    assert urlsplit(host.url).path == room
+    assert len(request("/commerce/orders",token=owner)) == 1
+    print("PASS mobile dual: group owner draft/review protected, safe member and tracking switches, one disposable COD")
+    owner_context.close()
+    peer_context.close()
     browser.close()

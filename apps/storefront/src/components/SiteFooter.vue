@@ -5,6 +5,7 @@ import { RouterLink, useRoute } from 'vue-router';
 import { ChevronDown, Clock3, ShoppingBag, Truck } from '@lucide/vue';
 import { categories } from '../stores/catalog';
 import { checkoutDraft } from '../stores/checkoutDraft';
+import { groupCheckoutRoom } from '../stores/groupShopping';
 import { commerce, checkoutState } from '../stores/commerce';
 import { connected } from '../services/customer';
 // Same names, order and ids as the header and drawer. "Ưu đãi" has its own link under Khách hàng.
@@ -14,6 +15,9 @@ const canSwitch = document.querySelector('meta[name="dop-storefront-switch"][con
 const design = __STOREFRONT_DESIGN__;
 const otherDesign = design === 'v1' ? 'v2' : 'v1';
 const switchBlock = computed(() => {
+  if (route.name === 'group-order' && groupCheckoutRoom.value === route.params.code) {
+    return 'Hoàn tất thanh toán nhóm trước khi đổi giao diện.';
+  }
   if (route.name === 'checkout' || checkoutDraft.delivery || checkoutDraft.voucher || checkoutDraft.attempt || checkoutState.coupon) {
     return 'Hoàn tất thanh toán trước khi đổi giao diện.';
   }

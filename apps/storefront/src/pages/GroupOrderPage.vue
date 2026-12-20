@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
+import { computed, nextTick, onMounted, onUnmounted, ref, watch, watchEffect } from "vue";
 import { onBeforeRouteLeave, useRoute, useRouter, RouterLink } from "vue-router";
 import { ArrowLeft, Check, ChevronDown, Clock3, Copy, Link, LockKeyhole, ShoppingBag, UsersRound } from "@lucide/vue";
 import CatalogProductArtwork from "../components/common/CatalogProductArtwork.vue";
@@ -11,7 +11,7 @@ import { actions } from "../runtime/storefront";
 import { formatMoney } from "../utils/formatMoney";
 import { createId } from "../utils/createId";
 import { groupDeliveryPhone, groupStageEntry, isGroupFinished, isGroupShoppingPage } from "../utils/groupLifecycle";
-import { forgetGroup, rememberGroup, setShoppingMode } from "../stores/groupShopping";
+import { forgetGroup, groupCheckoutRoom, rememberGroup, setShoppingMode } from "../stores/groupShopping";
 
 type GroupItem = { id:string; productId:string; unitId?:string; quantity:number; product:{id:string;name:string;price:number;unit:string;imagePath?:string|null;active:boolean;inventory?:{quantity:number}} };
 type GroupMember = { id:string; customerId:string; isMe?:boolean; readyAt?:string|null; customer:{id:string;name:string}; items:GroupItem[] };
@@ -65,6 +65,12 @@ const memberItemCount=(member:GroupMember)=>member.items.reduce((sum,item)=>sum+
 const memberItemTotal=(member:GroupMember)=>member.items.reduce((sum,item)=>sum+item.quantity*item.product.price,0);
 const memberInitial=(name:string)=>Array.from(name.trim().split(/\s+/).at(-1)||"?")[0]?.toLocaleUpperCase("vi");
 const reviewing=computed(()=>stage.value==="delivery"||stage.value==="payment");
+watchEffect(onCleanup=>{
+  const room=group.value?.inviteCode;
+  if(!room||room!==code.value||!reviewing.value)return;
+  groupCheckoutRoom.value=room;
+  onCleanup(()=>{groupCheckoutRoom.value=null;});
+});
 // V2 presents the totals/action next to the form, in normal flow. All
 // checkout permissions and writes still go through the existing handlers.
 const reviewInline=computed(()=>stageFlow.value&&reviewing.value);

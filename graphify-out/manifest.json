@@ -114,9 +114,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/components/SiteFooter.vue": {
-    "mtime": 1797735515.1685762,
-    "seen": 1797735515.1685762,
-    "ast_hash": "25efc257cd516ecfb37b06a9833aca79",
+    "mtime": 1797748772.1151462,
+    "seen": 1797748801.4326282,
+    "ast_hash": "71e05480312ebd287220d985943d5bde",
     "semantic_hash": ""
   },
   "apps/storefront/src/components/SiteHeader.vue": {
@@ -420,9 +420,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/pages/GroupOrderPage.vue": {
-    "mtime": 1797746033.5341413,
-    "seen": 1797746046.0950508,
-    "ast_hash": "c0aa07361c051248a9a5a34f4c5a8898",
+    "mtime": 1797748772.1140938,
+    "seen": 1797748801.432955,
+    "ast_hash": "74165defe9d4b4601409ed0cc8950497",
     "semantic_hash": ""
   },
   "apps/storefront/src/pages/GroupOrdersPage.vue": {
@@ -534,9 +534,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/stores/groupShopping.ts": {
-    "mtime": 1797709020.227816,
-    "seen": 1797709039.9204483,
-    "ast_hash": "d4f101d9cbf62d48aff604399ebc0b68",
+    "mtime": 1797748772.1112578,
+    "seen": 1797748801.4329822,
+    "ast_hash": "7bebaada4fc11abc074f640ba8b2d9b8",
     "semantic_hash": ""
   },
   "apps/storefront/src/stores/home.ts": {
@@ -6864,9 +6864,9 @@
     "semantic_hash": ""
   },
   "qa/storefront-design-switch.py": {
-    "mtime": 1797714100.7478125,
-    "seen": 1797714100.7478125,
-    "ast_hash": "e4475492c37bce972f8f2404c1a3aa2d",
+    "mtime": 1797748789.5809693,
+    "seen": 1797748801.433499,
+    "ast_hash": "6860d24da01d614090abec66da771c47",
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles-v2/pages/catalog-stage-v2.css": {
