@@ -64,6 +64,20 @@ const memberItemCount=(member:GroupMember)=>member.items.reduce((sum,item)=>sum+
 const memberItemTotal=(member:GroupMember)=>member.items.reduce((sum,item)=>sum+item.quantity*item.product.price,0);
 const memberInitial=(name:string)=>Array.from(name.trim().split(/\s+/).at(-1)||"?")[0]?.toLocaleUpperCase("vi");
 const reviewing=computed(()=>stage.value==="delivery"||stage.value==="payment");
+// V2 presents the totals/action next to the form, in normal flow. All
+// checkout permissions and writes still go through the existing handlers.
+const reviewInline=computed(()=>stageFlow.value&&reviewing.value);
+const reviewBusy=computed(()=>busy.value||!synchronized.value||!!group.value?.checkoutInProgress);
+const reviewItems=computed(()=>{
+  const rows=new Map<string,GroupItem>();
+  for(const item of group.value?.items??[]){
+    const key=JSON.stringify([item.productId,item.unitId??""]);
+    const row=rows.get(key);
+    if(row)row.quantity+=item.quantity;
+    else rows.set(key,{...item});
+  }
+  return [...rows.values()];
+});
 watch(isOpen,open=>{if(!open)inviteOpen.value=false;});
 watch(stage,async()=>{showCart.value=false;await nextTick();shell.value?.scrollTop();});
 const deliveryInvalid=()=>!delivery.value.recipient.trim()||delivery.value.recipient.trim().length>200||
@@ -376,7 +390,7 @@ onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearI
               <p class="gs-muted">{{delivery.recipient}} · {{delivery.phone}}<br/>{{delivery.address}}</p>
               <button type="button" class="gs-link" @click="quote=null">Sửa thông tin nhận hàng</button>
             </div>
-            <div class="gs-compact-summary">
+            <div v-if="!reviewInline" class="gs-compact-summary">
               <div class="gs-pair"><span>Tạm tính</span><strong>{{formatMoney(quote.subtotal)}}</strong></div>
               <div class="gs-pair"><span>Phí giao hàng</span><strong>{{quote.shippingFee===0?'Miễn phí':formatMoney(quote.shippingFee)}}</strong></div>
               <div v-if="quote.merchandiseDiscount" class="gs-pair"><span>Ưu đãi sản phẩm</span><strong>−{{formatMoney(quote.merchandiseDiscount)}}</strong></div>
@@ -415,6 +429,40 @@ onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearI
             </div>
           </section>
         </div>
+        <aside v-if="reviewInline" class="gs-review-summary" aria-labelledby="gs-review-summary-title">
+          <header class="gs-review-heading">
+            <p class="gs-kicker">GIỎ ĐÃ CHỐT</p>
+            <h2 id="gs-review-summary-title">Đơn hàng của nhóm</h2>
+            <p>{{group.members.length}} thành viên · {{groupQuantity}} món</p>
+          </header>
+          <details v-if="reviewItems.length" class="gs-review-items">
+            <summary>
+              <span class="gs-review-packs" aria-hidden="true">
+                <CatalogProductArtwork v-for="item in reviewItems.slice(0,3)" :key="item.id" :product="item.product" />
+              </span>
+              <span>Xem các món đã chốt</span><ChevronDown :size="17" aria-hidden="true" />
+            </summary>
+            <ul>
+              <li v-for="item in reviewItems" :key="item.id">
+                <span><strong>{{item.product.name}}</strong><small>{{item.product.unit}} · SL {{item.quantity}}</small></span>
+                <strong>{{formatMoney(item.quantity*item.product.price)}}</strong>
+              </li>
+            </ul>
+          </details>
+          <div v-if="quote" class="gs-review-breakdown">
+            <div class="gs-pair"><span>Tạm tính</span><strong>{{formatMoney(quote.subtotal)}}</strong></div>
+            <div class="gs-pair"><span>Phí giao hàng</span><strong>{{quote.shippingFee===0?'Miễn phí':formatMoney(quote.shippingFee)}}</strong></div>
+            <div v-if="quote.merchandiseDiscount" class="gs-pair"><span>Ưu đãi sản phẩm</span><strong>−{{formatMoney(quote.merchandiseDiscount)}}</strong></div>
+            <div v-if="quote.shippingDiscount" class="gs-pair"><span>Ưu đãi vận chuyển</span><strong>−{{formatMoney(quote.shippingDiscount)}}</strong></div>
+          </div>
+          <div class="gs-review-total"><span>{{quote?'Tổng thanh toán (COD)':'Tạm tính cả nhóm'}}</span><strong>{{formatMoney(quote?.total??groupTotal)}}</strong></div>
+          <p v-if="!quote" class="gs-review-note">Ưu đãi và tổng thanh toán được xác nhận ở bước sau.</p>
+          <button v-if="stage==='delivery'" type="submit" form="group-delivery"
+            class="gs-button gs-primary" :disabled="reviewBusy">Kiểm tra tổng tiền <ArrowRight :size="17" aria-hidden="true" /></button>
+          <button v-else type="button" class="gs-button gs-primary" :disabled="reviewBusy" @click="checkout">
+            <ShoppingBag :size="16" aria-hidden="true" />{{group.checkoutInProgress||busy?'Đang xử lý…':'Xác nhận đặt hàng (COD)'}}
+          </button>
+        </aside>
         <section v-if="!finished" class="gs-roster" data-testid="group-cart-panel" aria-label="Giỏ hàng đồng nghiệp">
           <div class="gs-roster-heading">
             <h2 v-if="stageRoom">Thành viên <span>· {{readyCount}}/{{group.members.length}} đã chốt</span></h2>
@@ -471,7 +519,7 @@ onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearI
             </div>
             <p v-if="!stageRoom&&group.members.length<=1" class="gs-muted">Chưa có đồng nghiệp tham gia.</p>
           </div>
-          <div v-if="!stageRoom" class="gs-foot-total"><span>Tổng đơn nhóm</span><strong>{{formatMoney(group.order?.total??groupTotal)}}</strong></div>
+          <div v-if="!stageRoom&&!reviewInline" class="gs-foot-total"><span>Tổng đơn nhóm</span><strong>{{formatMoney(group.order?.total??groupTotal)}}</strong></div>
           <div v-if="!stageRoom&&group.isOwner&&stage==='cart'" class="gs-checkout-footer">
             <span>Thanh toán sau khi cả nhóm chốt.</span>
             <button type="button" class="gs-button gs-primary" disabled>Tiếp tục thanh toán</button>
@@ -484,12 +532,12 @@ onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearI
         </section>
       </div>
     </template>
-    <template v-if="group && (!finished || group.isOwner) && (!group.isMember || stage!=='cart')" #footer>
+    <template v-if="group && !reviewInline && (!finished || group.isOwner) && (!group.isMember || stage!=='cart')" #footer>
       <div v-if="group.isMember&&!finished&&stage!=='cart'" class="gs-foot-total"><span>{{stage==='payment'?'Tổng thanh toán (COD)':'Tổng đơn nhóm'}}</span><strong>{{formatMoney(group.order?.total??quote?.total??groupTotal)}}</strong></div>
       <button v-if="!group.isMember" type="button" class="gs-button gs-primary" :disabled="busy||!synchronized||!isOpen" @click="joinGroup">Tham gia nhóm</button>
       <button v-else-if="canEdit&&stage!=='cart'" type="button" class="gs-button gs-primary" :disabled="busy||!groupQuantity" @click="closeGroup"><LockKeyhole :size="16" aria-hidden="true"/>{{readyConfirm?'Xác nhận chốt':'Chốt phần của tôi'}}</button>
-      <button v-else-if="stage==='delivery'" type="submit" form="group-delivery" class="gs-button gs-primary" :disabled="busy||!synchronized||group.checkoutInProgress">Kiểm tra tổng tiền</button>
-      <button v-else-if="stage==='payment'" type="button" class="gs-button gs-primary" :disabled="busy||!synchronized||group.checkoutInProgress" @click="checkout"><ShoppingBag :size="16" aria-hidden="true"/>{{group.checkoutInProgress||busy?'Đang xử lý…':'Xác nhận đặt hàng (COD)'}}</button>
+      <button v-else-if="stage==='delivery'" type="submit" form="group-delivery" class="gs-button gs-primary" :disabled="reviewBusy">Kiểm tra tổng tiền</button>
+      <button v-else-if="stage==='payment'" type="button" class="gs-button gs-primary" :disabled="reviewBusy" @click="checkout"><ShoppingBag :size="16" aria-hidden="true"/>{{group.checkoutInProgress||busy?'Đang xử lý…':'Xác nhận đặt hàng (COD)'}}</button>
       <RouterLink v-else-if="finished&&group.isOwner" to="/group-orders" class="gs-button gs-primary">Lịch sử đơn nhóm</RouterLink>
     </template>
   </GroupStudioShell>

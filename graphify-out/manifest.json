@@ -420,15 +420,15 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/pages/GroupOrderPage.vue": {
-    "mtime": 1797742894.1131961,
-    "seen": 1797743047.5065231,
-    "ast_hash": "00e350318572b98a5ec21e0f1b4d5403",
+    "mtime": 1797744104.2707813,
+    "seen": 1797744218.7346435,
+    "ast_hash": "c0cf23ebf36036f53c4c40bb173554b8",
     "semantic_hash": ""
   },
   "apps/storefront/src/pages/GroupOrdersPage.vue": {
-    "mtime": 1797735678.2097566,
-    "seen": 1797735678.2097566,
-    "ast_hash": "3afdd0fb9ba5a32fc4f099313ac33b31",
+    "mtime": 1797744104.2679582,
+    "seen": 1797744218.7346447,
+    "ast_hash": "a68078323802356f628bba192a7ac948",
     "semantic_hash": ""
   },
   "apps/storefront/src/pages/HomePage.vue": {
@@ -6600,9 +6600,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles-v2/pages/group-studio.css": {
-    "mtime": 1797743027.9164877,
-    "seen": 1797743047.5063386,
-    "ast_hash": "64c587db39aba714b31add911e1406b8",
+    "mtime": 1797744181.0524962,
+    "seen": 1797744218.7344236,
+    "ast_hash": "33c5c6d56bc70c2683fbbb379794f8a4",
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles-v2/pages/home.css": {
@@ -6960,9 +6960,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles-v2/pages/offers-stage-v2.css": {
-    "mtime": 1797736278.9306595,
-    "seen": 1797736278.9306595,
-    "ast_hash": "72e95a42dc5ab2433651f76a3dad684d",
+    "mtime": 1797744150.1759787,
+    "seen": 1797744218.734427,
+    "ast_hash": "e8b552150305ee148837b8a38f70d3f8",
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles-v2/pages/office-stage-v2.css": {
@@ -7032,9 +7032,9 @@
     "semantic_hash": ""
   },
   "qa/storefront-v2-secondary-ui.py": {
-    "mtime": 1797743027.916895,
-    "seen": 1797743047.5070715,
-    "ast_hash": "52a87746a682f35ca11a1f739d46bda0",
+    "mtime": 1797744225.1235204,
+    "seen": 1797744316.556183,
+    "ast_hash": "1ebdb8410e19466dbc987163ce27c4ae",
     "semantic_hash": ""
   }
 }

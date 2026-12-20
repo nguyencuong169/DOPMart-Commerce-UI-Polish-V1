@@ -106,21 +106,40 @@ with sync_playwright() as p:
         no_overflow(page)
         if width==390:screenshot(page,"rebuy-mobile",rebuy)
 
+        visit(page,"/group-orders","v2")
+        hub=page.locator("#group-orders-view.v2-group-hub")
+        intro=hub.locator(".v2-group-hub-intro")
+        active=hub.locator(".v2-group-hub-active")
+        create=hub.locator("#v2-group-create")
+        expect(create.get_by_role("heading",name="Mở đơn cho cả team")).to_have_css("font-style","italic")
+        expect(create.get_by_role("radio",name="30 phút")).to_be_checked()
+        assert create.get_by_label("Tên nhóm",exact=True).bounding_box()["height"]>=50
+        no_overflow(page)
+        left,right,ongoing=intro.bounding_box(),create.bounding_box(),active.bounding_box()
+        if width>=900:
+            assert right["x"]-left["x"]-left["width"]>=20 and abs(left["y"]-right["y"])<24,(left,right)
+            assert ongoing["y"]>=left["y"]+left["height"]+16
+        elif active.get_attribute("data-active")=="false":
+            assert right["y"]>=left["y"]+left["height"]+14 and ongoing["y"]>=right["y"]+right["height"]+14
+        if width in (390,1440):
+            screenshot(page,f"group-hub-{width}")
         visit(page,group_route,"v2")
         flow=page.locator(".gs-stage-flow")
-        expect(flow.locator(".gs-kicker")).to_have_text("PHÒNG NHÓM · BƯỚC 3")
+        expect(flow.locator(".gs-intro .gs-kicker")).to_have_text("PHÒNG NHÓM · BƯỚC 3")
         expect(flow.locator(".gs-steps [aria-current=step]")).to_contain_text("Thanh toán")
         expect(flow.locator("h1")).to_have_css("color","rgb(255, 255, 255)")
         expect(flow.locator("h1")).to_have_css("font-style","italic")
         form=flow.locator("#group-delivery")
-        if width<600:
-            sticky=flow.locator(".gs-foot")
-            expect(sticky).to_have_css("position","sticky")
-            layout=page.locator(".storefront-layout")
-            original=layout.get_attribute("data-keyboard-open")
-            layout.evaluate("(e)=>e.setAttribute('data-keyboard-open','true')")
-            expect(sticky).to_have_css("position","static")
-            layout.evaluate("(e,v)=>v===null?e.removeAttribute('data-keyboard-open'):e.setAttribute('data-keyboard-open',v)",original)
+        summary=flow.get_by_role("complementary",name="Đơn hàng của nhóm")
+        roster=flow.get_by_test_id("group-cart-panel")
+        expect(summary).to_have_css("position","static")
+        expect(flow.locator(".gs-foot")).to_have_count(0)
+        desk=flow.locator(".gs-sections > .gs-desk")
+        d,c,r=[node.bounding_box() for node in (desk,summary,roster)]
+        if width>=900:
+            assert c["x"]>=d["x"]+d["width"]+14 and r["y"]>=c["y"]+c["height"]+14,(d,c,r)
+        else:
+            assert c["y"]>=d["y"]+d["height"]+14 and r["y"]>=c["y"]+c["height"]+14,(d,c,r)
         for label,value in [("Người nhận",address["recipient"]),("Số điện thoại",address["phone"]),("Địa chỉ giao hàng",address["address"])]:
             field=form.get_by_label(label,exact=True)
             field.evaluate("(e)=>e.scrollIntoView({block:'center'})")
@@ -131,6 +150,15 @@ with sync_playwright() as p:
         panel=flow.get_by_test_id("group-payment-panel")
         expect(panel).to_be_visible()
         expect(panel.get_by_text(address["address"],exact=False)).to_be_visible()
+        expect(summary.get_by_text("Tổng thanh toán (COD)",exact=True)).to_be_visible()
+        expect(summary.get_by_text("11.200đ",exact=True).last).to_be_visible()
+        expect(panel.get_by_text("Phí giao hàng",exact=True)).to_have_count(0)
+        if width==390:
+            lines=summary.locator("details summary")
+            lines.evaluate("(e)=>e.scrollIntoView({block:'center'})")
+            lines.click()
+            expect(summary.get_by_text("Red Bull Extra",exact=True)).to_be_visible()
+            lines.click()
         expect(flow.get_by_role("button",name="Xác nhận đặt hàng (COD)",exact=True)).to_be_enabled()
         no_overflow(page)
         if width in (390,1440):
@@ -181,15 +209,32 @@ with sync_playwright() as p:
     with host.expect_response(lambda r:r.request.method=="POST" and r.url.endswith("/checkout")) as placed:
         final.click()
     assert placed.value.ok
-    expect(host.locator(".gs-stage-flow .gs-kicker")).to_have_text("PHÒNG NHÓM · BƯỚC 4")
+    expect(host.locator(".gs-stage-flow .gs-intro .gs-kicker")).to_have_text("PHÒNG NHÓM · BƯỚC 4")
     expect(host.locator(".gs-stage-flow .gs-steps [aria-current=step]")).to_contain_text("Theo dõi đơn")
     assert api(group,token=owner)["status"]=="ORDERED"
     assert len(api("/commerce/orders",token=owner))==2
     peer_ctx,peer=tab(390,844,member)
     visit(peer,group_route,"v2")
-    expect(peer.locator(".gs-stage-flow .gs-kicker")).to_have_text("PHÒNG NHÓM · BƯỚC 4")
+    expect(peer.locator(".gs-stage-flow .gs-intro .gs-kicker")).to_have_text("PHÒNG NHÓM · BƯỚC 4")
     expect(peer.get_by_role("button",name="Xác nhận đặt hàng (COD)",exact=True)).to_have_count(0)
     ctx.close()
     peer_ctx.close()
     print("PASS fixture-only COD: one group order, real step 4, no submit action for member",flush=True)
+    fresh=user("Chủ nhóm kiểm thử")
+    create_ctx,page=tab(390,844,fresh)
+    visit(page,"/group-orders","v2")
+    page.get_by_label("Tên nhóm",exact=True).fill("Cùng DOP · giỏ mới")
+    page.get_by_role("radio",name="15 phút",exact=True).check()
+    with page.expect_response(lambda r:r.request.method=="POST" and r.url.endswith("/commerce/group-orders")) as group_created:
+        page.get_by_role("button",name="Tạo nhóm & lấy link mời").click()
+    assert group_created.value.ok and group_created.value.request.post_data_json["durationMinutes"]==15
+    expect(page.locator(".gs-stage-room")).to_be_visible()
+    expect(page.locator(".gs-stage-room h1")).to_have_text("Cùng DOP · giỏ mới")
+    visit(page,"/group-orders","v2")
+    active=page.locator(".v2-group-hub-active[data-active=true]")
+    expect(active.get_by_role("link",name=re.compile("Cùng DOP · giỏ mới"))).to_be_visible()
+    assert active.bounding_box()["y"] < page.locator("#v2-group-create").bounding_box()["y"]
+    screenshot(page,"group-hub-active-390")
+    create_ctx.close()
+    print("PASS hub: mobile priority, desktop spacing, real create and duration",flush=True)
     browser.close()

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed,onMounted,ref } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
-import { ArrowRight, Clock3, Link, UsersRound } from '@lucide/vue';
+import { ArrowRight, Clock3, Link, ShoppingBag, UsersRound } from '@lucide/vue';
 import GroupStudioShell from '../components/common/GroupStudioShell.vue';
 import { activeGroup,groupHistory,refreshGroupHistory,refreshGroup,restoreGroup,shoppingMode,setShoppingMode,canAddGroup } from '../stores/groupShopping';
 import { formatMoney } from '../utils/formatMoney';
@@ -69,38 +69,46 @@ const labels:Record<string,string>={pending:'Chờ duyệt',confirmed:'Đã xác
       <div class="v2-group-hub-wrap v2-group-hero-grid">
         <div class="v2-group-hub-intro">
           <p class="v2-group-kicker">ĐẶT HÀNG NHÓM</p>
-          <h1 id="v2-group-title">Một người đặt.<br><em>Cả team chọn.</em></h1>
-          <p>Mỗi người tự chọn món qua link mời. Trưởng nhóm chốt và đặt chung, DOP giao một lần.</p>
-          <div class="v2-group-hub-actions">
-            <RouterLink :to="{name:'group-orders',hash:'#v2-group-create'}" class="gs-button gs-primary"><UsersRound :size="18" aria-hidden="true" /> Mở nhóm</RouterLink>
-            <RouterLink :to="{name:'group-orders',hash:'#v2-group-join'}" class="gs-button"><Link :size="18" aria-hidden="true" /> Nhập mã nhóm</RouterLink>
-          </div>
-          <section class="v2-group-hub-panel v2-group-hub-active" aria-labelledby="v2-group-active">
-            <p class="v2-group-kicker">CÙNG ĐỒNG NGHIỆP</p>
-            <h2 id="v2-group-active">Nhóm đang hoạt động</h2>
-            <template v-if="current">
-              <RouterLink class="v2-group-room-link" :to="{name:'group-order',params:{code:current.inviteCode}}">
-                <span class="v2-group-room-icon"><UsersRound :size="21" aria-hidden="true" /></span>
-                <span><strong>{{current.name}}</strong><small>{{current.members.length}} người · {{current.isOwner?'Trưởng nhóm':'Thành viên'}}</small></span>
-                <ArrowRight :size="18" aria-hidden="true" />
-              </RouterLink>
-              <p class="v2-group-room-state"><Clock3 :size="15" aria-hidden="true" /> {{currentNote}}</p>
-              <RouterLink v-if="canAddGroup()" class="v2-group-hub-link" :to="{name:'catalog'}" @click="setShoppingMode('group')">Tiếp tục mua nhóm <ArrowRight :size="16" aria-hidden="true" /></RouterLink>
-            </template>
-            <p v-else-if="!remote">Cần kết nối để mở hoặc tham gia nhóm.</p>
-            <p v-else-if="!signedIn">Đăng nhập để xem và tiếp tục nhóm của bạn.</p>
-            <p v-else-if="loading" role="status">Đang tải nhóm của bạn…</p>
-            <p v-else>Chưa có nhóm đang hoạt động trên phiên này. Mở nhóm mới hoặc nhập mã đồng nghiệp gửi.</p>
-          </section>
+          <h1 id="v2-group-title">Một người đặt.<br>Cả team chọn.</h1>
+          <p class="v2-group-lead">Trưởng nhóm mở đơn và gửi link. Mỗi người tự chọn món, DOP giao chung một lần.</p>
         </div>
 
+        <section class="v2-group-hub-panel v2-group-hub-active" :data-active="!!current" aria-labelledby="v2-group-active">
+          <h2 id="v2-group-active">Nhóm đang hoạt động</h2>
+          <template v-if="current">
+            <RouterLink class="v2-group-room-link v2-group-active-link" :to="{name:'group-order',params:{code:current.inviteCode}}">
+              <span class="v2-group-room-icon"><UsersRound :size="22" aria-hidden="true" /></span>
+              <span class="v2-group-room-copy"><strong>{{current.name}}</strong><small>{{current.members.length}} người · {{current.isOwner?'Trưởng nhóm':'Thành viên'}}</small></span>
+              <span class="v2-group-room-state" :data-state="current.status"><Clock3 :size="14" aria-hidden="true" /> {{currentNote}}</span>
+              <ArrowRight class="v2-group-room-arrow" :size="18" aria-hidden="true" />
+            </RouterLink>
+          </template>
+          <div v-else class="v2-group-active-empty">
+            <span class="v2-group-room-icon"><UsersRound :size="21" aria-hidden="true" /></span>
+            <div>
+              <p v-if="!remote">Cần kết nối để mở hoặc tham gia nhóm.</p>
+              <p v-else-if="!signedIn">Đăng nhập để xem nhóm của bạn.</p>
+              <p v-else-if="loading" role="status">Đang tải nhóm…</p>
+              <p v-else>Chưa có nhóm đang hoạt động.</p>
+            </div>
+          </div>
+          <div class="v2-group-active-actions">
+            <RouterLink :to="{name:'group-orders',hash:'#v2-group-join'}" class="gs-button"><Link :size="16" aria-hidden="true" /> Nhập mã nhóm</RouterLink>
+            <RouterLink v-if="current&&canAddGroup()" class="v2-group-hub-link" :to="{name:'catalog'}" @click="setShoppingMode('group')">Tiếp tục mua nhóm <ArrowRight :size="16" aria-hidden="true" /></RouterLink>
+          </div>
+        </section>
+
         <section id="v2-group-create" class="v2-group-hub-panel" aria-labelledby="v2-group-create-title" tabindex="-1">
-          <p class="v2-group-kicker">BƯỚC 1 · TẠO NHÓM</p>
-          <h2 id="v2-group-create-title">Mở đơn cho cả team</h2>
+          <header class="v2-group-panel-head">
+            <p class="v2-group-kicker">BƯỚC 1 · TẠO NHÓM</p>
+            <h2 id="v2-group-create-title">Mở đơn cho cả team</h2>
+          </header>
           <form class="v2-group-entry-form" @submit.prevent="createGroup">
             <template v-if="signedIn&&remote">
-              <label for="v2-group-name">Tên nhóm</label>
-              <input id="v2-group-name" v-model="groupName" type="text" maxlength="100" placeholder="Ví dụ: Team mình · chiều thứ Sáu" :disabled="creating" />
+              <div class="v2-group-field">
+                <label for="v2-group-name">Tên nhóm</label>
+                <input id="v2-group-name" v-model="groupName" type="text" maxlength="100" placeholder="Ví dụ: Team mình · chiều thứ Sáu" :disabled="creating" />
+              </div>
               <fieldset :disabled="creating">
                 <legend>Thời gian mở nhóm</legend>
                 <div class="v2-group-duration">
@@ -110,14 +118,17 @@ const labels:Record<string,string>={pending:'Chờ duyệt',confirmed:'Đã xác
                   </label>
                 </div>
               </fieldset>
-              <p>Món đủ điều kiện trong giỏ cá nhân được sao chép sang nhóm. Chọn điểm nhận ở bước thanh toán.</p>
+              <p class="v2-group-form-note"><ShoppingBag :size="18" aria-hidden="true" /><span>Món đủ điều kiện trong giỏ cá nhân được sao chép sang nhóm. Địa chỉ nhận chọn khi thanh toán.</span></p>
             </template>
-            <p v-else-if="remote">Đăng nhập để đặt tên nhóm và chọn thời gian chốt.</p>
+            <p v-else-if="remote" class="v2-group-form-note"><UsersRound :size="18" aria-hidden="true" /><span>Đăng nhập để đặt tên nhóm và chọn thời gian chốt.</span></p>
             <p v-if="createError" class="v2-group-form-error" role="alert">{{createError}}</p>
-            <button type="submit" class="gs-button gs-primary" :disabled="creating||!remote">
-              {{creating?'Đang mở nhóm…':signedIn?'Tạo nhóm & lấy link mời':'Đăng nhập để mở nhóm'}}
-              <ArrowRight :size="17" aria-hidden="true" />
-            </button>
+            <div class="v2-group-create-actions">
+              <button type="submit" class="gs-button gs-primary" :disabled="creating||!remote">
+                {{creating?'Đang mở nhóm…':signedIn?'Tạo nhóm & lấy link mời':'Đăng nhập để mở nhóm'}}
+                <ArrowRight :size="17" aria-hidden="true" />
+              </button>
+              <RouterLink :to="{name:'group-orders',hash:'#v2-group-join'}" class="v2-group-hub-link v2-group-create-join">Có mã mời?</RouterLink>
+            </div>
           </form>
         </section>
       </div>
@@ -131,10 +142,12 @@ const labels:Record<string,string>={pending:'Chờ duyệt',confirmed:'Đã xác
           <p>Dán link hoặc nhập mã đã nhận để xem lời mời.</p>
           <form class="v2-group-entry-form" @submit.prevent="enterInvite">
             <label for="v2-group-invite">Mã mời hoặc link nhóm</label>
-            <input id="v2-group-invite" ref="inviteInput" v-model="invite" type="text" maxlength="1000" autocomplete="off" placeholder="Nhập mã hoặc dán link"
-              :disabled="!remote" :aria-invalid="inviteError?'true':undefined" :aria-describedby="inviteError?'v2-group-invite-error':undefined" @input="inviteError=''" />
+            <div class="v2-group-invite-fields">
+              <input id="v2-group-invite" ref="inviteInput" v-model="invite" type="text" maxlength="1000" autocomplete="off" placeholder="Nhập mã hoặc dán link"
+                :disabled="!remote" :aria-invalid="inviteError?'true':undefined" :aria-describedby="inviteError?'v2-group-invite-error':undefined" @input="inviteError=''" />
+              <button type="submit" class="gs-button" :disabled="!remote">Xem lời mời <ArrowRight :size="17" aria-hidden="true" /></button>
+            </div>
             <p v-if="inviteError" id="v2-group-invite-error" class="v2-group-form-error" role="alert">{{inviteError}}</p>
-            <button type="submit" class="gs-button" :disabled="!remote">Xem lời mời <ArrowRight :size="17" aria-hidden="true" /></button>
           </form>
         </section>
       </div>
