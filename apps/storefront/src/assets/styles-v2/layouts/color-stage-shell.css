@@ -92,3 +92,9 @@
     backdrop-filter:none;
   }
 }
+
+/* These full-width stages start at the red masthead in the Claude mock.
+   Keep generic entry spacing on forms, 404 cards and other inset pages. */
+.storefront-layout[data-stage-page] .storefront-content > :is(#catalog-view.v2-catalog, #deals-view.v2-deals-view) {
+  padding-block-start: 0;
+}

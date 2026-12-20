@@ -40,7 +40,9 @@ Nguồn thiết kế: **Homepage · Sân khấu màu-html.zip**. Giữ hero, d�
 Mood, Voucher/Combo nổi bật, New, Deals, Combo và Nhóm theo mẫu. Theo `Main.dc.html`,
 khối Voucher/Combo nổi bật nối thẳng sang New, không chèn thanh Danh mục.
 Cộng đồng là khối cuối trước footer; không chèn kệ Khám phá thêm.
-Tab Danh mục thuộc trang Sản phẩm (`Products.dc.html`). Tồn, giá, combo
+Tab Danh mục thuộc trang Sản phẩm (`Products.dc.html`). Banner phủ ngang của
+Sản phẩm, Combo và Ưu đãi nối sát header như mock; đệm bên trong banner
+và khoảng lùi ở trang form vẫn giữ nguyên. Tồn, giá, combo
 và mã lấy từ API; không dựng mã giảm giá, hạn chót hay đơn giả. Artwork packshot
 dùng chính asset đang khai báo của sản phẩm. Gian hàng đồng nghiệp và Rao vặt
 là minh họa trong mockup, chưa có nghiệp vụ nên được ghi rõ. Các route không có
