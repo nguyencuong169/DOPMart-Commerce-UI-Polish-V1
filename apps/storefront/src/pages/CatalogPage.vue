@@ -232,7 +232,7 @@ function count(id: string) {
         </div>
       </div>
       <span v-if="shelfWord" class="v2-catalog-word v2-motion-track" aria-hidden="true">
-        <span v-for="copy in 2" :key="copy" class="v2-motion-track-lap"><span>{{ shelfWord }}</span><span>{{ shelfWord }}</span></span>
+        <span v-for="copy in 4" :key="copy" class="v2-motion-track-lap">{{ shelfWord }}</span>
       </span>
     </header>
     <div class="container">

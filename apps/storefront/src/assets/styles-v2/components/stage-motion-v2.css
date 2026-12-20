@@ -8,15 +8,14 @@
 
 .v2-motion-track { display:flex; overflow:hidden; }
 .v2-motion-track-lap {
-  display: flex;
-  flex: none;
-  min-width: 100vw;
-  justify-content: space-around;
-  gap: var(--v2-track-gap, clamp(24px,5vw,80px));
-  padding-inline: calc(var(--v2-track-gap, clamp(24px,5vw,80px)) / 2);
-  white-space: nowrap;
+  /* One phrase travels per cycle, not two. Extra copies just fill the viewport. */
+  flex:none;
+  min-inline-size:34vw;
+  padding-inline-end:var(--v2-track-gap,80px);
+  white-space:nowrap;
+  text-align:start;
+  animation:v2-stage-scroll var(--v2-track-time,40s) linear infinite;
 }
-.v2-motion-track-lap { animation: v2-stage-scroll var(--v2-track-time,40s) linear infinite; }
 .v2-mood .v2-motion-track { --v2-track-time:26s; }
 .v2-ribbon-copy { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 .v2-ribbon .v2-motion-track { --v2-track-time:22s; --v2-track-gap:48px; }
@@ -28,19 +27,36 @@
   color:var(--v2-stage-yellow); opacity:.1;
 }
 
-/* The stage is stable across swaps. No out-in wait, no layout jump, and
-   the finite motion belongs to a different node than the infinite bob. */
+/* Layer positions are stable even without artwork; the mock swaps two already
+   mounted layers with opacity and the same vertical entry/exit curve. */
 .v2-mood { transition: background-color var(--v2-motion-swap) var(--v2-motion-ease), color var(--v2-motion-swap) var(--v2-motion-ease); }
-.v2-mood-showcase { width:100%; display:grid; place-items:center; }
-.v2-mood-pack { width:100%; grid-area:1 / 1; display:grid; place-items:center; pointer-events:none; }
-.v2-pack-enter-active,.v2-pack-leave-active {
-  transition: opacity var(--v2-motion-swap) var(--v2-motion-ease), transform var(--v2-motion-swap) var(--v2-motion-ease);
+/* Blend only solid layers inside this section, not the page or its text.
+   plus-lighter keeps the outgoing and incoming layers from dimming midway. */
+.v2-mood-backdrops { display:none; }
+@supports (mix-blend-mode:plus-lighter) {
+  .v2-mood { transition:none; }
+  .v2-mood-backdrops {
+    display:block; position:absolute; inset:0; z-index:-2; isolation:isolate; pointer-events:none;
+  }
+  .v2-mood-backdrops > span {
+    position:absolute; inset:0; background:var(--stage); opacity:0; mix-blend-mode:plus-lighter;
+    transition:opacity var(--v2-motion-swap) var(--v2-motion-ease);
+  }
+  .v2-mood-backdrops > [data-active="true"] { opacity:1; }
 }
-.v2-pack-enter-from { opacity:0; transform:translate(24px,12px) scale(.92) rotate(6deg); }
-.v2-pack-leave-to { opacity:0; transform:translate(-24px,12px) scale(.92) rotate(-6deg); }
-.v2-pack-leave-active { z-index:-1; }
-.v2-mood-art { isolation:isolate; }
-.v2-mood-art::before { z-index:-2; animation:v2-stage-breathe var(--v2-motion-float) ease-in-out infinite; }
+.v2-mood-showcase { width:100%; min-height:var(--v2-pack-size); display:grid; place-items:center; isolation:isolate; }
+.v2-mood-pack {
+  position:relative; width:100%; min-height:inherit; grid-area:1 / 1;
+  display:grid; place-items:center; pointer-events:none;
+  opacity:0; transform:translateY(60px) scale(.92);
+  transition:opacity var(--v2-motion-swap) var(--v2-motion-ease), transform var(--v2-motion-swap) var(--v2-motion-ease);
+}
+.v2-mood-pack[data-active="true"] { z-index:1; opacity:1; transform:translateY(0) scale(1); }
+.v2-mood-pack:has(> img)::before {
+  content:""; position:absolute; inset:auto 17% 0; height:9%;
+  background:radial-gradient(closest-side,color-mix(in srgb,var(--ink) 55%,transparent),transparent);
+  animation:v2-stage-breathe var(--v2-motion-float) ease-in-out infinite;
+}
 .v2-mood-pack img,
 #pdp-view.v2-pdp .pdp25-stage:not(.pdp25-stage--combo) > img { animation:v2-stage-bob var(--v2-motion-float) ease-in-out infinite; }
 #pdp-view.v2-pdp .pdp25-stage.has-product-floor:has(> img)::after { animation:v2-stage-breathe var(--v2-motion-float) ease-in-out infinite; }
@@ -120,10 +136,9 @@
 @media (prefers-reduced-motion:reduce) {
   .v2-motion-track-lap,#pdp-view.v2-pdp .pdp25-stage:not(.pdp25-stage--combo) > img,
   #pdp-view.v2-pdp .pdp25-stage.has-product-floor:has(> img)::after,#pdp-view.v2-pdp .v2-pdp-sale { animation:none; }
-  .v2-mood,.v2-pack-enter-active,.v2-pack-leave-active,
+  .v2-mood,.v2-mood-pack,
   :is(#catalog-view.v2-catalog:not([data-view="list"]) .product-grid, #pdp-view.v2-pdp .v2-pdp-shelf-grid) :is(.commerce-product-card,.product-media img),
   :is(#catalog-view.v2-catalog:not([data-view="list"]) .product-grid, #pdp-view.v2-pdp .v2-pdp-shelf-grid) .product-media::after { transition:none; }
-  .v2-pack-enter-from { opacity:1; transform:none; }
-  .v2-pack-leave-active { display:none; }
+  .v2-mood-pack:not([data-active="true"]) { display:none; }
   .v2-stage-home :is(.v2-act,.v2-pick):active:not(:disabled) { scale:none; }
 }

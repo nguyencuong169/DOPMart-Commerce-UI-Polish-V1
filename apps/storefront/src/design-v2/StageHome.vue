@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { ArrowRight, PackagePlus, TicketPercent, UsersRound, Store, MessageSquare } from '@lucide/vue';
 import { RouterLink } from 'vue-router';
 import HeroBanner from '../components/home/HeroBanner.vue';
@@ -25,7 +25,12 @@ const scenes = [
   { id:'hungry', label:'Đói bụng', title:'Cứu đói\ntrước giờ trưa.', word:'GIÒN RỤM', sku:'sku-12880', category:'snacks' },
   { id:'sweet', label:'Cần ngọt', title:'Một vốc dẻo,\nvui cả chiều.', word:'DẺO DẺO', sku:'sku-03188',category:'candy' },
 ] as const;
-const selected = ref<(typeof scenes)[number]['id']>('sleepy');
+type MoodId = (typeof scenes)[number]['id'];
+const selected = ref<MoodId>('sleepy');
+const moodSection = ref<HTMLElement>();
+const warmMoodArtwork = ref(false);
+const visitedMoods = ref(new Set<MoodId>([selected.value]));
+let warmObserver: IntersectionObserver | undefined;
 const scene = computed(() => scenes.find(s=>s.id===selected.value)!);
 const offer = ref<Promotion>();
 const basket = useBrowseBasket();
@@ -40,11 +45,36 @@ const picks = computed(() => discovery.viewed.length || commerce.wishlist.length
   ? recommendations(ordinary.value,{mode:'personal',viewed:discovery.viewed,wishlist:commerce.wishlist,cart:commerce.cart,limit:5})
   : []);
 const spotlight = computed(() => pickSpotlightCombo(comboDealsOf(products)));
-const moodProduct = computed(() => ordinary.value.find(p=>p.id===scene.value.sku)
-  ?? (scene.value.id==='sweet'?ordinary.value.find(p=>/zoo|jelly|kẹo dẻo/i.test(p.name)):undefined)
-  ?? ordinary.value.find(p=>p.category===scene.value.category && (p.inventory?.availableQuantity ?? p.inventory?.quantity ?? 0)>0));
-const moodUnit = computed(() => moodProduct.value?.units?.find(u=>u.isDefault) ?? moodProduct.value?.units?.[0]);
-const moodArtwork = computed(() => moodProduct.value && { ...moodProduct.value, imagePath:moodUnit.value?.imagePath || moodProduct.value.imagePath });
+const moodLayers = computed(() => scenes.map(s => {
+  const product = ordinary.value.find(p=>p.id===s.sku)
+    ?? (s.id==='sweet'?ordinary.value.find(p=>/zoo|jelly|kẹo dẻo/i.test(p.name)):undefined)
+    ?? ordinary.value.find(p=>p.category===s.category && (p.inventory?.availableQuantity ?? p.inventory?.quantity ?? 0)>0);
+  const unit = product?.units?.find(u=>u.isDefault) ?? product?.units?.[0];
+  const artwork = product && { ...product, imagePath:unit?.imagePath || product.imagePath };
+  return { id:s.id, product, unit, artwork };
+}));
+const moodPick = computed(() => moodLayers.value.find(item=>item.id===selected.value)!);
+const moodProduct = computed(() => moodPick.value.product);
+const moodUnit = computed(() => moodPick.value.unit);
+const moodArtwork = computed(() => moodPick.value.artwork);
+function pickMood(id: MoodId) {
+  visitedMoods.value.add(id);
+  selected.value = id;
+}
+function decodeMoodArtwork(event: Event) {
+  const image = event.currentTarget as HTMLImageElement;
+  void image.decode?.().catch(() => {/* Image component handles unavailable artwork. */});
+}
+function scheduleMoodWarmup() {
+  const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+  if (!moodSection.value || connection?.saveData || !('IntersectionObserver' in window)) return;
+  warmObserver = new IntersectionObserver(entries => {
+    if (!entries.some(entry => entry.isIntersecting)) return;
+    warmMoodArtwork.value = true;
+    warmObserver?.disconnect();
+  }, { rootMargin:'420px 0px' });
+  warmObserver.observe(moodSection.value);
+}
 const moodUnavailable = computed(() => !moodProduct.value || (moodProduct.value.inventory?.availableQuantity ?? moodProduct.value.inventory?.quantity ?? 0)<(moodUnit.value?.multiplier ?? 1));
 const moodPrice = computed(() => formatMoney(moodUnit.value?.price ?? moodProduct.value?.price ?? 0));
 const tones = ['orange','purple','yellow','ice','green'];
@@ -63,7 +93,8 @@ async function addMood() {
   busy.value=true;
   try { await basket.add(item.id,1,moodUnit.value?.id); } finally { busy.value=false; }
 }
-onMounted(load);
+onMounted(() => { scheduleMoodWarmup(); void load(); });
+onBeforeUnmount(() => warmObserver?.disconnect());
 </script>
 <template>
   <main id="storefront-view" class="commerce-home v2-stage-home" lang="vi" tabindex="-1">
@@ -73,7 +104,10 @@ onMounted(load);
     <div v-if="error&&!hasCatalogSnapshot" class="v2-wrap">
       <EmptyState variant="error" title="Chưa tải được sản phẩm" message="Kiểm tra kết nối và thử lại." action-label="Thử lại" @action="load" />
     </div>
-    <section class="v2-mood" :data-tone="scene.id" aria-labelledby="v2-mood-title">
+    <section ref="moodSection" class="v2-mood" :data-tone="scene.id" aria-labelledby="v2-mood-title">
+      <span class="v2-mood-backdrops" aria-hidden="true">
+        <span v-for="item in scenes" :key="item.id" :data-tone="item.id" :data-active="selected===item.id" />
+      </span>
       <MotionTrack class="v2-wordmark" :text="scene.word" />
       <div class="v2-wrap v2-mood-layout">
         <div class="v2-mood-copy">
@@ -81,7 +115,7 @@ onMounted(load);
           <h2 id="v2-mood-title">{{ scene.title }}</h2>
           <p>{{ moodProduct ? moodProduct.name+' · '+(moodUnit?.name || moodProduct.unit) : 'Chọn mood để tìm món hợp giờ nghỉ.' }}</p>
           <div class="v2-mood-tabs" role="group" aria-label="Chọn mood">
-            <button v-for="item in scenes" :key="item.id" type="button" :aria-pressed="selected===item.id" @click="selected=item.id">{{ item.label }}</button>
+            <button v-for="item in scenes" :key="item.id" type="button" :aria-pressed="selected===item.id" @click="pickMood(item.id)">{{ item.label }}</button>
           </div>
           <button v-if="moodProduct" class="v2-act" type="button" :disabled="busy||basket.blocked.value||moodUnavailable" @click="addMood">
             <PackagePlus :size="18" aria-hidden="true"/>{{ moodUnavailable?'Tạm hết hàng':(basket.forGroup.value?'Thêm vào giỏ nhóm':'Thêm vào giỏ')+' · '+moodPrice }}
@@ -90,12 +124,12 @@ onMounted(load);
         </div>
         <div class="v2-mood-art">
           <div class="v2-mood-showcase" :role="moodArtwork ? 'img' : undefined" :aria-label="moodArtwork?.name">
-            <!-- Only this layer crossfades; the child can bob indefinitely without delaying Vue's swap. -->
-            <Transition name="v2-pack" type="transition">
-              <span v-if="moodArtwork" :key="`${moodArtwork.id}:${moodArtwork.imagePath}`" class="v2-mood-pack" aria-hidden="true">
-                <ProductArtworkImage :product="moodArtwork" alt="" eager />
-              </span>
-            </Transition>
+            <!-- Keep the layers mounted, as in the mock: selection, opacity and movement change on the same frame. -->
+            <span v-for="item in moodLayers" :key="item.id" class="v2-mood-pack" :data-tone="item.id"
+              :data-active="item.id===selected" aria-hidden="true">
+              <ProductArtworkImage v-if="item.artwork && (warmMoodArtwork || visitedMoods.has(item.id))"
+                :product="item.artwork" alt="" eager @load="decodeMoodArtwork" />
+            </span>
           </div>
           <span v-if="moodProduct" class="v2-price-sticker"><strong>{{ moodPrice }}</strong><small>{{ moodUnit?.name || moodProduct.unit }}</small></span>
         </div>

@@ -5,7 +5,7 @@ from playwright.sync_api import sync_playwright, expect
 
 assert os.environ.get("DOP_STOREFRONT_DESIGN_FIXTURE") == "1"
 V2 = "http://127.0.0.1:5177"
-ART = ".v2-mood-pack:not(.v2-pack-leave-active) img"
+ART = '.v2-mood-pack[data-active="true"] img'
 
 def motion(page, selector, name, duration, reduced, pseudo=None):
     elt = page.locator(selector).first
@@ -32,7 +32,7 @@ with sync_playwright() as p:
         page_ready(page, "/", ART)
         for selector, name, duration, pseudo in [
             (ART,"v2-stage-bob","4.6s",None),
-            (".v2-mood-art","v2-stage-breathe","4.6s","::before"),
+            (".v2-mood-pack[data-active=true]","v2-stage-breathe","4.6s","::before"),
             (".v2-price-sticker","v2-stage-wobble","3.2s",None),
             (".v2-mood .v2-motion-track-lap","v2-stage-scroll","26s",None),
             (".v2-ribbon .v2-motion-track-lap","v2-stage-scroll","22s",None),
@@ -43,6 +43,12 @@ with sync_playwright() as p:
             (".v2-ensemble img","v2-stage-bob","4.6s",None),
         ]:
             motion(page, selector, name, duration, reduced, pseudo)
+        page.locator(".v2-mood").scroll_into_view_if_needed()
+        # Warmup is near the stage, not on the first interaction. The incoming
+        # artwork is mounted and follows the mock's vertical entry pose.
+        page.wait_for_function("""()=>document.querySelector('.v2-mood-pack[data-tone=deadline] img')?.naturalWidth>0""")
+        if not reduced:
+            expect(page.locator(".v2-mood-pack[data-tone=deadline]")).to_have_css("transform","matrix(0.92, 0, 0, 0.92, 0, 60)")
         old_src = page.locator(ART).get_attribute("src")
         ribbon = page.locator(".v2-ribbon").evaluate("e=>getComputedStyle(e).backgroundColor")
         # Capture from the actual click event, not including auto-scroll/actionability.
@@ -51,11 +57,15 @@ with sync_playwright() as p:
             const stage=document.querySelector('.v2-mood-showcase');
             window.moodCheck={start, before:stage.clientHeight};
             function frame() {
-              const imgs=[...stage.querySelectorAll('img')].filter(i=>getComputedStyle(i.parentElement).display!=='none');
-              window.moodCheck.overlap ||= imgs.length>1;
+              const layers=[...stage.querySelectorAll('.v2-mood-pack')];
+              const inactive=layers.filter(e=>e.dataset.active==='false');
+              const active=layers.find(e=>e.dataset.active==='true');
+              const img=active?.querySelector('img');
+              const visible=e=>getComputedStyle(e).display!=='none' && +getComputedStyle(e).opacity>.01;
+              window.moodCheck.overlap ||= active && visible(active) && inactive.some(visible);
               window.moodCheck.showcaseStable = (window.moodCheck.showcaseStable ?? true) && stage.clientHeight===window.moodCheck.before;
-              if (imgs.length===1 && imgs[0].complete && imgs[0].naturalWidth && imgs[0].src.includes('sku-00334')
-                  && parseFloat(getComputedStyle(imgs[0].parentElement).opacity)>.98) {
+              if (img?.complete && img.naturalWidth && img.src.includes('sku-00334') && visible(active)
+                  && +getComputedStyle(active).opacity===1 && !inactive.some(visible)) {
                 window.moodCheck.ms=Math.round(performance.now()-start);
                 return;
               }
@@ -74,9 +84,9 @@ with sync_playwright() as p:
         assert ribbon == page.locator(".v2-ribbon").evaluate("e=>getComputedStyle(e).backgroundColor")
         page.locator(".v2-mood-tabs button").evaluate_all("buttons=>[0,2,1,3,0].forEach((i,k)=>setTimeout(()=>buttons[i].click(),40*k))")
         page.wait_for_function("""old=> {
-            const imgs=[...document.querySelectorAll('.v2-mood-pack img')];
-            return imgs.length===1 && imgs[0].getAttribute('src')===old &&
-              document.querySelectorAll('.v2-pack-enter-active,.v2-pack-leave-active').length===0;
+            const active=document.querySelector('.v2-mood-pack[data-active=true]');
+            return active?.querySelector('img')?.getAttribute('src')===old && +getComputedStyle(active).opacity===1 &&
+              [...document.querySelectorAll('.v2-mood-pack[data-active=false]')].every(e=>getComputedStyle(e).display==='none' || +getComputedStyle(e).opacity===0);
         }""",arg=old_src,timeout=950)
         expect(page.get_by_role("button",name="Buồn ngủ",exact=True)).to_have_attribute("aria-pressed","true")
 

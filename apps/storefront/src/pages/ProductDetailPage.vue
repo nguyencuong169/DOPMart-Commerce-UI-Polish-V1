@@ -443,7 +443,7 @@ void refreshComboContents();
             </RouterLink>
           </div>
           <span v-if="v2 && p.category === 'snacks'" class="v2-pdp-word v2-motion-track" aria-hidden="true">
-            <span v-for="copy in 2" :key="copy" class="v2-motion-track-lap"><span>GIÒN RỤM</span><span>GIÒN RỤM</span></span>
+            <span v-for="copy in 4" :key="copy" class="v2-motion-track-lap">GIÒN RỤM</span>
           </span>
           <div class="pdp211-gallery">
             <nav v-if="comboNavigation.previous || comboNavigation.next" class="pdp-combo-navigation" aria-label="Điều hướng combo">

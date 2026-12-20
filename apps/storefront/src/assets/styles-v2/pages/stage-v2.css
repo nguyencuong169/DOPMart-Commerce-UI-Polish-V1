@@ -8,13 +8,15 @@
 .v2-stage-home h2 { color: inherit; font: italic 900 clamp(2.3rem,5.2vw,4.5rem)/.99 var(--font-heading); letter-spacing: -.06em; margin: .12em 0 0; text-wrap: balance; }
 .v2-stage-home .v2-kicker { font: 800 clamp(.67rem,1.1vw,.82rem)/1.35 var(--font-body); letter-spacing: .18em; margin: 0 0 .6em; }
 .v2-mood, .v2-shelf { position: relative; isolation: isolate; overflow: clip; }
-.v2-mood {
+.v2-mood,.v2-mood-pack,.v2-mood-backdrops > span {
   --stage: var(--v2-stage-yellow); --ink: var(--v2-stage-navy);
+}
+.v2-mood {
   background: var(--stage); color: var(--ink);
 }
-.v2-mood[data-tone="deadline"] { --stage: var(--v2-stage-purple); --ink: white; }
-.v2-mood[data-tone="hungry"] { --stage: var(--v2-stage-orange); --ink: var(--v2-stage-pepper); }
-.v2-mood[data-tone="sweet"] { --stage: var(--v2-stage-sun); --ink: var(--v2-stage-forest); }
+:is(.v2-mood,.v2-mood-pack,.v2-mood-backdrops > span)[data-tone="deadline"] { --stage: var(--v2-stage-purple); --ink: white; }
+:is(.v2-mood,.v2-mood-pack,.v2-mood-backdrops > span)[data-tone="hungry"] { --stage: var(--v2-stage-orange); --ink: var(--v2-stage-pepper); }
+:is(.v2-mood,.v2-mood-pack,.v2-mood-backdrops > span)[data-tone="sweet"] { --stage: var(--v2-stage-sun); --ink: var(--v2-stage-forest); }
 .v2-mood-layout { min-height: clamp(430px,56vw,675px); display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.1fr); align-items: center; gap: 20px; padding-block: clamp(35px,6vw,84px); }
 .v2-mood-copy { position:relative; z-index:1; }
 .v2-mood-copy h2 { font-size: clamp(2.8rem,6.2vw,5.35rem); white-space: pre-line; text-wrap: initial; }
@@ -27,10 +29,10 @@
   text-align:center; font:italic 900 clamp(5rem,16vw,15rem)/.88 var(--font-heading); letter-spacing:-.09em;
   color: color-mix(in srgb,currentColor 15%,transparent);
 }
-.v2-mood-art { position:relative; display:grid; place-items:center; min-height: 330px; height: 100%; }
-.v2-mood-art::before { content:""; position:absolute; inset:auto 17% 4%; height:9%; background:radial-gradient(closest-side,color-mix(in srgb,var(--ink) 55%,transparent),transparent); transform: scaleX(1.12); }
-.v2-mood-art img { display:block; width:min(96%,510px); height:clamp(290px,42vw,508px); object-fit:contain; position:relative; filter:drop-shadow(0 22px 18px color-mix(in srgb,var(--ink) 36%,transparent)); }
-.v2-price-sticker { position:absolute; right:2%; bottom:10%; display:grid; transform:rotate(7deg); border-radius:20px; background:var(--v2-stage-cream); color:var(--v2-stage-navy); padding:.75rem 1.1rem; box-shadow:0 12px 24px color-mix(in srgb,var(--v2-stage-cocoa) 18%,transparent); }
+.v2-mood-art { --v2-pack-size:clamp(290px,42vw,508px); position:relative; display:grid; place-items:center; min-height: 330px; height: 100%; }
+
+.v2-mood-art img { display:block; width:min(96%,510px); height:var(--v2-pack-size); object-fit:contain; position:relative; filter:drop-shadow(0 22px 18px color-mix(in srgb,var(--ink) 36%,transparent)); }
+.v2-price-sticker { position:absolute; z-index:2; right:2%; bottom:10%; display:grid; transform:rotate(7deg); border-radius:20px; background:var(--v2-stage-cream); color:var(--v2-stage-navy); padding:.75rem 1.1rem; box-shadow:0 12px 24px color-mix(in srgb,var(--v2-stage-cocoa) 18%,transparent); }
 .v2-price-sticker strong { font: italic 900 clamp(1.1rem,2.3vw,2rem)/1 var(--font-heading); }
 .v2-price-sticker small { font-weight:750; font-size:.75rem; }
 .v2-act { width:fit-content; display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:44px; padding:0 17px; border-radius:100vw; font-weight:750; color:var(--commerce-action-ink,white); background:var(--commerce-action); border:1px solid transparent; cursor:pointer; }
@@ -113,8 +115,7 @@
   .v2-mood-copy h2{font-size:clamp(2.65rem,11vw,3.7rem);}
   .v2-mood-tabs{margin:12px 0;}
   .v2-mood-tabs button{padding-inline:10px;}
-  .v2-mood-art{min-height:210px; height:auto;}
-  .v2-mood-art img{height:230px;}
+  .v2-mood-art{--v2-pack-size:230px; min-height:210px; height:auto;}
   .v2-grid-three,.v2-grid-five{grid-template-columns:repeat(2,minmax(0,1fr));}
   .v2-combos .v2-two{grid-template-columns:minmax(0,1fr);}
   .v2-card-info{align-items:center;}

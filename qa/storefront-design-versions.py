@@ -54,13 +54,13 @@ with sync_playwright() as p:
             req("/commerce/cart/sku-07617","PUT",{"unitId":"unit-07617-can","quantity":1},token)
         else:
             expect(page.locator(".v2-stage-home")).to_be_visible()
-            expect(page.locator(".v2-mood-art img")).to_be_visible(timeout=12000)
+            expect(page.locator(".v2-mood-pack[data-active=true] img")).to_be_visible(timeout=12000)
             page.get_by_role("button",name="Chạy deadline",exact=True).click()
             expect(page.get_by_role("button",name="Chạy deadline",exact=True)).to_have_attribute("aria-pressed","true")
             expect(page.locator(".v2-mood-showcase")).to_have_attribute("aria-label",re.compile("Xylitol"))
             page.get_by_role("button",name="Buồn ngủ",exact=True).click()
             expect(page.locator(".v2-mood-showcase")).to_have_attribute("aria-label",re.compile("Red Bull Extra"))
-            page.wait_for_function("()=>document.querySelector('.v2-mood-art img')?.naturalWidth>0")
+            page.wait_for_function("()=>document.querySelector('.v2-mood-pack[data-active=true] img')?.naturalWidth>0")
             for stage in ("#new-shelf","#sale-shelf","#combo-shelf",".v2-group",".v2-office"):
                 expect(page.locator(stage)).to_be_visible(timeout=10000)
             page.evaluate("document.fonts.ready")
