@@ -1,31 +1,23 @@
 # DOP Mart Storefront: V1 và V2 Sân khấu màu
 
-V1 vẫn là mặc định và không đổi thiết kế. Mỗi tiến trình dùng một bản, giữ port 5173:
+V1 là mặc định cho trình duyệt mới. Nút **Chuyển sang V2** hoặc **Chuyển sang V1**
+nằm ở footer khi chạy Storefront bình thường, không cần mở một chế độ preview riêng.
 
-| Bản | Chạy dev (từ repo root) | Build | Thư mục output |
-| --- | --- | --- | --- |
-| V1 | `npm run dev:storefront` | `npm run build -w @dopmart/storefront` | `apps/storefront/dist` |
-| V2 | `npm run dev:storefront:v2` | `npm run build:storefront:v2` | `apps/storefront/dist-v2` |
+- **Phát triển:** chạy `npm run dev:storefront` như trước và mở `http://localhost:5173`.
+  Có thể dùng `npm run dev` để chạy luôn API và Admin. V1/V2 dùng cùng port nhưng
+  module phát triển đi qua hai đường dẫn nội bộ riêng, không trộn CSS.
+- **Bản build:** `npm run build` đóng gói cả hai vào `dist`; `npm start`
+  phục vụ cùng API trên port 3000. Người dùng chỉ bấm footer, không chạy lệnh build.
+- **Xem bản đã build riêng:** `npm run preview:dual -w @dopmart/storefront`.
+  `npm run preview:storefront:dual` vẫn là lệnh tương thích, tự build trước khi mở.
+  Để cô lập một bản khi làm việc kỹ thuật, dùng `npm run dev:v1 -w @dopmart/storefront`
+  hoặc `npm run dev:storefront:v2`; các chế độ đơn bản không có nút đổi.
 
-Dừng V1 trước khi chạy V2 trên cùng port. Root build/start và các link production
-hiện có tiếp tục phục vụ V1. Có thể phục vụ V2 từ output riêng trên một origin thử
-nghiệm, với SPA fallback và API như V1. Cả hai dùng chung API 3000, store, route và
-logic nghiệp vụ. Admin và prototype v43 không phụ thuộc hai build này.
-
-## Thử nút đổi phiên bản
-
-Chạy API ở cổng 3000, dừng Storefront đang chiếm 5173 rồi chạy:
-`npm run preview:storefront:dual`. Mở `http://127.0.0.1:5173`, tìm nút **Chuyển
-sang V2** hoặc **Chuyển sang V1** ở cuối footer. Có thể mở trực tiếp bằng
-`?ui=v2` hoặc `?ui=v1`.
-
-Preview này có cùng origin cho hai bản, nên vẫn dùng tài khoản, giỏ và dữ liệu
-phiên hiện có. Đổi bản giữ đường dẫn, bộ lọc và hash nhưng tải lại cả trang,
-không trộn CSS. Tài liệu được chọn trước khi app bắt đầu; lựa chọn được lưu
-bằng cookie chỉ chứa v1/v2. Phiên mới vẫn mặc định V1. Để không mất thao tác
-chưa lưu, không hiện nút đổi tại checkout, khi có bản nháp/mã đang dùng, hoặc
-khi giỏ đăng nhập đang bỏ chọn một số món. Hai lệnh dev riêng và bản triển khai
-hiện tại không thay đổi. Chưa bật V2 mặc định trước khi kiểm đủ nghiệp vụ V1.
+Có thể mở trực tiếp `?ui=v2` hoặc `?ui=v1`. Máy chủ chọn đúng tài liệu
+trước khi tải CSS/JS, ghi nhớ lựa chọn bằng cookie trong 30 ngày và giữ đường dẫn,
+bộ lọc, hash, tài khoản và giỏ. Đổi bản tải lại trang. Không hiện nút khi có
+thao tác checkout cá nhân/nhóm hoặc lựa chọn giỏ chưa lưu. Link chỉ có ở V2
+chuyển về trang chủ khi chọn V1.
 
 ## Ranh giới CSS
 

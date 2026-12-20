@@ -1,14 +1,14 @@
 import 'reflect-metadata';
-import { extname, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import { existsSync } from 'node:fs';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import type { Request, Response, NextFunction } from 'express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { RateLimiter } from './rate-limit';
 import { ProductImageStorage } from './product-image-storage';
 import { CategoryImageStorage } from './category-image-storage';
 import { apiOrigins } from './cors';
+import { storefrontHtml } from './storefront-documents';
 import { AppModule } from './app.module';
 async function bootstrap(){
  if (!process.env.DATABASE_URL?.trim()) throw new Error("Configure DATABASE_URL on the DOP Mart API; all storefront and admin features use this connection.");
@@ -33,20 +33,14 @@ async function bootstrap(){
  // serves the built storefront without handing API or upload errors to the SPA.
  if(process.argv.includes('--serve-storefront')){
   const candidates=[
-   resolve(__dirname,'../../../storefront/dist'),
    resolve(__dirname,'../../../../dist'),
+   resolve(__dirname,'../../../storefront/dist-dual'),
+   resolve(__dirname,'../../../storefront/dist'),
   ];
   const storefront=candidates.find(dir=>existsSync(resolve(dir,'index.html')));
   if(!storefront)throw new Error('Storefront build missing. Run npm run build before npm start.');
+  app.use(storefrontHtml(storefront));
   app.useStaticAssets(storefront,{index:false});
-  const entry=resolve(storefront,'index.html');
-  app.use((req:Request,res:Response,next:NextFunction)=>{
-   if((req.method!=='GET'&&req.method!=='HEAD')||
-      /^\/(?:api|uploads|docs(?:-json|-yaml)?|assets)(?:\/|$)/i.test(req.path)||
-      extname(req.path)||
-      !req.accepts('html'))return next();
-   res.sendFile(entry,{headers:{'Cache-Control':'no-cache'}},error=>{if(error)next(error)});
-  });
  }
  app.enableShutdownHooks();
  const config=new DocumentBuilder().setTitle('DOP Mart API').setVersion('18.0.0').addBearerAuth().build();

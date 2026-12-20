@@ -12,3 +12,5 @@ if (!required.every((file) => existsSync(at(file)))) {
 rmSync(at('dist-dual'), {recursive:true, force:true});
 cpSync(at('dist'), at('dist-dual'), {recursive:true});
 cpSync(at('dist-v2/assets-v2'), at('dist-dual/assets-v2'), {recursive:true});
+
+cpSync(at('dist-v2/index.html'), at('dist-dual/index-v2.html'));

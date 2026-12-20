@@ -6,6 +6,7 @@ import vue from "@vitejs/plugin-vue";
 import tailwindcss from "@tailwindcss/vite";
 import { devApiProxy } from "../dev-api-proxy";
 import { storefrontModuleId, storefrontSfcPath } from "./storefront-style-paths";
+import { enableStorefrontSwitch, sendStorefrontDocument, storefrontDocument } from "./scripts/storefront-documents.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, "../..");
@@ -45,32 +46,19 @@ function assertDesignBoundary(v2: boolean): Plugin {
   };
 }
 
-// Optional local review only. Select the document on the server before any CSS or JS loads.
+// A built preview uses the same entry selector as the normal dev server.
 function dualStorefrontPreview(): Plugin {
-  const cookie = 'dop_storefront_ui';
   return {
     name: 'storefront-dual-preview',
     configurePreviewServer(server) {
-      const entries = Object.fromEntries(['v1','v2'].map((version) => {
-        const dir = version === 'v1' ? 'dist' : 'dist-v2';
-        const source = readFileSync(path.join(__dirname, dir, 'index.html'), 'utf8');
-        return [version, source.replace('</head>', '<meta name="dop-storefront-switch" content="enabled"></head>')];
-      }));
+      const entries = {
+        v1: enableStorefrontSwitch(readFileSync(path.join(__dirname, 'dist-dual', 'index.html'), 'utf8')),
+        v2: enableStorefrontSwitch(readFileSync(path.join(__dirname, 'dist-dual', 'index-v2.html'), 'utf8')),
+      };
       server.middlewares.use((req, res, next) => {
-        if (!req.url?.startsWith('/') || (req.method !== 'GET' && req.method !== 'HEAD')) return next();
-        const url = new URL('http://localhost' + req.url);
-        if (url.pathname !== '/index.html' && (!req.headers.accept?.includes('text/html')
-          || path.posix.extname(url.pathname) || /^\/(?:api|uploads|assets(?:-v2)?|licenses|docs)(?:\/|$)/i.test(url.pathname))) return next();
-        const query = url.searchParams.get('ui');
-        const chosen = query === 'v1' || query === 'v2' ? query : null;
-        const remembered = req.headers.cookie?.split(';').map(part => part.trim())
-          .find(part => part.startsWith(cookie + '='))?.slice(cookie.length + 1);
-        const version = chosen ?? (remembered === 'v2' ? 'v2' : 'v1');
-        res.setHeader('Content-Type','text/html; charset=utf-8');
-        res.setHeader('Cache-Control','no-store');
-        res.setHeader('Vary','Cookie, Accept');
-        if (chosen) res.setHeader('Set-Cookie',cookie + '=' + chosen + '; Path=/; Max-Age=2592000; SameSite=Lax; HttpOnly');
-        res.end(req.method === 'HEAD' ? undefined : entries[version]);
+        const target = storefrontDocument(req);
+        if (!target) return next();
+        sendStorefrontDocument(req, res, entries[target.version], target.chosen);
       });
     },
   };

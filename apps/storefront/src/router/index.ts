@@ -51,7 +51,8 @@ const scrollBehavior:RouterScrollBehavior=async(to,from,savedPosition)=>{
   if(to.name!==from.name||(to.name==='pdp'&&to.query.id!==from.query.id))return {top:0,left:0};
   return false;
 };
-export const router = createRouter({ history: createWebHistory(import.meta.env.BASE_URL),
+const routeBase = import.meta.env.BASE_URL.startsWith("/__storefront/") ? "/" : import.meta.env.BASE_URL;
+export const router = createRouter({ history: createWebHistory(routeBase),
   scrollBehavior,
   routes: [
   { name: 'storefront', path: '/', component: HomePage },
