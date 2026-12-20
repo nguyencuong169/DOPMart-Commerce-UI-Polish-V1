@@ -23,7 +23,7 @@
 /* 5. Pages */
 @import "./pages/home.css";
 @import "./pages/catalog.css";
-@import "./pages/product-detail.css";
+@import "./components/commerce-artwork-layout.css";
 @import "./pages/commerce.css";
 @import "./pages/deals.css";
 @import "./pages/auth.css";

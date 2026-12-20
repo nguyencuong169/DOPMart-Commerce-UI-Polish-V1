@@ -437,7 +437,7 @@ void refreshComboContents();
                 <ZoomIn :size="20" />
               </button>
             </div>
-            <div class="pdp211-photo-caption">
+            <div v-if="!v2" class="pdp211-photo-caption">
               <span>{{
                 hasArtwork && comboArt.length
                   ? "Hình ảnh các món trong combo"
@@ -453,7 +453,7 @@ void refreshComboContents();
                 Xem ảnh lớn <ZoomIn :size="15" />
               </button>
             </div>
-            <div class="pdp211-quick-facts">
+            <div v-if="!v2" class="pdp211-quick-facts">
               <span v-if="p.unit"><PackageCheck :size="17" />{{ p.unit }}</span
               ><span v-if="p.origin"><Info :size="17" />{{ p.origin }}</span>
             </div>
@@ -575,11 +575,11 @@ void refreshComboContents();
                 </button>
               </div>
             </div>
-            <p class="pdp25-desc">
+            <p v-if="!v2" class="pdp25-desc">
               {{ p.desc || "Thông tin chi tiết đang được cập nhật." }}
             </p>
             <button
-              class="purchase-text-link pdp211-details-link"
+              v-if="!v2" class="purchase-text-link pdp211-details-link"
               type="button"
               @click="jumpDetails"
             >
@@ -699,6 +699,29 @@ void refreshComboContents();
                 />
               </button>
             </div>
+
+            <details v-if="v2" :key="p.id" class="v2-pdp-facts">
+              <summary>
+                <span>Thông tin sản phẩm</span>
+                <ChevronDown :size="19" aria-hidden="true" />
+              </summary>
+              <div class="v2-pdp-facts-body">
+                <p>{{ p.desc || "Thông tin chi tiết đang được cập nhật." }}</p>
+                <dl v-if="details.length" aria-label="Thông tin trên sản phẩm">
+                  <div v-for="[label, value] in details" :key="label">
+                    <dt>{{ label }}</dt><dd>{{ value }}</dd>
+                  </div>
+                </dl>
+                <div v-if="nutrition.length">
+                  <h2>Thông tin dinh dưỡng</h2>
+                  <dl>
+                    <div v-for="[label, value] in nutrition" :key="label">
+                      <dt>{{ label }}</dt><dd>{{ value }}</dd>
+                    </div>
+                  </dl>
+                </div>
+              </div>
+            </details>
         <section
           v-if="p.category === 'combo'"
           class="purchase-panel commerce225-combo commerce-combo-inline"
@@ -730,7 +753,11 @@ void refreshComboContents();
           </div>
         </section>
 
-            <div class="pdp25-benefits">
+            <p v-if="v2" class="v2-pdp-delivery">
+              <Truck :size="17" aria-hidden="true" />
+              <span>Giao tận bàn trong giờ hành chính, 8:30–17:30. Miễn phí giao hàng nội bộ.</span>
+            </p>
+            <div v-else class="pdp25-benefits">
               <div>
                 <Truck :size="22" aria-hidden="true" /><span
                   ><strong>Giao tận văn phòng</strong
@@ -852,7 +879,7 @@ void refreshComboContents();
         </section>
 
         <section
-          id="pdp211-details"
+          v-if="!v2" id="pdp211-details"
           class="purchase-panel pdp25-details"
           aria-labelledby="details-heading"
         >

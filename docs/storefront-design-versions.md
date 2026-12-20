@@ -70,3 +70,8 @@ luồng phóng ảnh, Mua ngay, giỏ cá nhân/giỏ nhóm, chọn món mua kè
 combo. Không thêm giờ hết ưu đãi hoặc mã mẫu từ thiết kế.
 Trong V2, “Mua ngay” chỉ chọn dòng của quy cách đang xem, nên lon lẻ và lốc
 cùng SKU không bị đưa chung vào checkout. Các dòng khác vẫn nằm trong giỏ.
+
+Thông tin sản phẩm V2 nằm trong panel mở rộng cùng cụm ảnh và mua hàng:
+bên cạnh ảnh trên desktop, ngay dưới cụm mua trên mobile. Chỉ hiện dữ liệu thực
+và cập nhật quy cách theo lựa chọn. Panel đóng mặc định. V2 không còn dùng bản
+sao stylesheet Chi tiết của V1; style trang do `product-stage-v2.css` đảm nhiệm.

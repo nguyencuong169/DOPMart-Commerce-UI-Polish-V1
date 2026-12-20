@@ -26,8 +26,14 @@ def req(path, method="GET", body=None, token=None):
         return json.load(response)
 
 def overlap_free(page):
-    assert page.evaluate("()=>document.documentElement.scrollWidth<=innerWidth+2")
-    assert page.locator(".pdp25-stage").evaluate("e=>e.offsetHeight>=220")
+    overflowing=page.evaluate("""()=>({width:innerWidth,scroll:document.documentElement.scrollWidth,
+      nodes:document.documentElement.scrollWidth<=innerWidth+2?[]:[...document.querySelectorAll('body *')].map(e=>[e,e.getBoundingClientRect()]).filter(([,r])=>r.right>innerWidth+2 && r.width>1).slice(0,18).map(([e,r])=>[e.localName,e.className,r.left,r.right])})""")
+    assert overflowing["scroll"]<=overflowing["width"]+2, overflowing
+    stage=page.locator(".pdp25-stage")
+    assert stage.evaluate("e=>e.offsetHeight>=220")
+    assert stage.evaluate("""e=>{const art=e.querySelector(':scope > img'); if(!art)return true;
+      return art.getBoundingClientRect().bottom <= e.getBoundingClientRect().bottom+2;
+    }""")
 
 with sync_playwright() as p:
     browser = p.chromium.launch(executable_path=os.environ["CHROME"],
@@ -36,6 +42,7 @@ with sync_playwright() as p:
     control.goto(v1 + snack, wait_until="domcontentloaded")
     expect(control.get_by_role("heading", name=re.compile("Oishi bí đỏ"))).to_be_visible(timeout=12000)
     expect(control.locator(".v2-pdp")).to_have_count(0)
+    expect(control.locator("#pdp211-details")).to_have_count(1)
     expect(control.get_by_role("button", name="Mua ngay")).to_have_class(re.compile("purchase-btn-primary"))
     control.close()
     print("PASS V1 unchanged")
@@ -55,6 +62,26 @@ with sync_playwright() as p:
         expect(page.get_by_role("button",name="Thêm vào giỏ",exact=True)).to_have_class(re.compile("purchase-btn-primary"))
         overlap_free(page)
         expect(page.locator(".pdp25-quantity-row output")).to_have_text("1")
+        facts=page.locator(".pdp25-info .v2-pdp-facts")
+        disclosure=facts.locator("summary")
+        expect(disclosure).to_have_text("Thông tin sản phẩm")
+        expect(page.locator("#pdp211-details")).to_have_count(0)
+        expect(facts.locator(".v2-pdp-facts-body")).not_to_be_visible()
+        stage_top=page.locator(".pdp25-stage").evaluate("e=>e.getBoundingClientRect().top+scrollY")
+        disclosure.focus()
+        page.keyboard.press("Enter")
+        expect(facts.locator(".v2-pdp-facts-body")).to_be_visible()
+        assert abs(page.locator(".pdp25-stage").evaluate("e=>e.getBoundingClientRect().top+scrollY")-stage_top)<2
+        expect(facts.get_by_text("Gói 68g",exact=True)).to_be_visible()
+        expect(facts.get_by_text("Việt Nam",exact=True)).to_be_visible()
+        if width==390:
+            facts.evaluate("e=>e.scrollIntoView({block:'center',behavior:'instant'})")
+            facts.screenshot(path=shots/"DOP-Mart-V2-Thong-tin-Mo-rong-Mobile.png",animations="disabled")
+        if width==1440:
+            page.evaluate("()=>window.scrollTo(0,0)")
+            page.screenshot(path=shots/"DOP-Mart-V2-Thong-tin-Mo-rong-Desktop.png",animations="disabled")
+        page.keyboard.press("Space")
+        expect(facts.locator(".v2-pdp-facts-body")).not_to_be_visible()
         zoom=page.get_by_role("button",name="Phóng to ảnh sản phẩm",exact=True)
         zoom.click()
         dialog=page.get_by_role("dialog",name="Ảnh sản phẩm phóng to")
@@ -85,6 +112,13 @@ with sync_playwright() as p:
         expect(pack).to_have_attribute("aria-checked","true")
         expect(page.locator(".pdp25-stage img")).to_have_attribute("src",re.compile("studio-pack"))
         expect(page.locator(".pdp25-prices strong")).to_have_text(re.compile("65.000"))
+        facts.locator("summary").click()
+        expect(facts.get_by_text("Lốc 6 lon",exact=True)).to_be_visible()
+        single.click()
+        expect(facts.get_by_text("Lon 250ml",exact=True)).to_be_visible()
+        pack.click()
+        expect(facts.get_by_text("Lốc 6 lon",exact=True)).to_be_visible()
+        facts.locator("summary").click()
         overlap_free(page)
         if width==390:
             page.evaluate("()=>window.scrollTo(0,0)")
@@ -101,7 +135,7 @@ with sync_playwright() as p:
         assert style_paths and all(path.startswith("/assets-v2/") for path in style_paths),style_paths
         assert not errors,errors
         page.close()
-        print(f"PASS V2 {width}: packshot, zoom, unit artwork and price, cart, combo and empty state")
+        print(f"PASS V2 {width}: inline disclosure, packshot, zoom, unit artwork and price, cart, combo and empty state")
 
     account={"email":uuid.uuid4().hex+"@example.test","password":"fixture-"+uuid.uuid4().hex,"name":"QA PDP V2"}
     req("/customer/register","POST",account)
