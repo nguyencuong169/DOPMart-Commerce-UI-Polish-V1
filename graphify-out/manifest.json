@@ -6912,9 +6912,9 @@
     "semantic_hash": ""
   },
   "qa/storefront-v2-motion.py": {
-    "mtime": 1797736923.0283134,
-    "seen": 1797736923.0283134,
-    "ast_hash": "5f5e92fcfb522bd1113e15107027fdac",
+    "mtime": 1797737887.7495308,
+    "seen": 1797737887.7495308,
+    "ast_hash": "3488dcda8b3e7177c59752ebf4200b5f",
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles-v2/pages/combo-stage-v2.css": {
@@ -6954,9 +6954,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles-v2/layouts/color-stage-shell.css": {
-    "mtime": 1797736700.4135814,
-    "seen": 1797736700.4135814,
-    "ast_hash": "089d8c810485215b4bcd079b6df2cec7",
+    "mtime": 1797737887.7492027,
+    "seen": 1797737887.7492027,
+    "ast_hash": "fbb1f29b640ffe53cfc6042270f47da2",
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles-v2/pages/offers-stage-v2.css": {

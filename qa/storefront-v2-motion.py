@@ -30,6 +30,11 @@ with sync_playwright() as p:
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
         page_ready(page, "/", ART)
+        # Check the built CSS, not the authored declarations: an opaque red header
+        # must not retain the old backdrop blur after production minification.
+        expect(page.locator(".site-header")).to_have_css("background-color", "rgb(168, 34, 45)")
+        if width >= 960:
+            expect(page.locator(".site-header")).to_have_css("backdrop-filter", "none")
         expect(page.locator("#v2-new-heading")).to_have_text("Vừa lên sân khấu")
         expect(page.get_by_role("link",name="Tạo nhóm",exact=True)).to_have_attribute("href","/group-orders#v2-group-create")
         expect(page.get_by_role("link",name="Nhập mã nhóm",exact=True)).to_have_attribute("href","/group-orders#v2-group-join")
