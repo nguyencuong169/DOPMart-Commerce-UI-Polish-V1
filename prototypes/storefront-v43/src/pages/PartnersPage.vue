@@ -79,14 +79,9 @@ const spotlightItems = computed(() => {
       <div class="v43-partners-pills">
         <span class="v43-partners-pill is-highlight">
           <AppIcon name="store" />
-          <span>{{ stations.length }} quầy chuyên biệt</span>
+          <span>{{ stations.length }} quầy · {{ totalAvailable }} món</span>
         </span>
-        <span class="v43-partners-pill">
-          <span>{{ totalAvailable }} món sẵn sàng</span>
-        </span>
-        <span class="v43-partners-pill">
-          <span>Gộp chung 1 đơn · Miễn phí giao văn phòng</span>
-        </span>
+        <span class="v43-partners-delivery">Gom một đơn · Miễn phí giao văn phòng</span>
       </div>
     </header>
 
@@ -103,7 +98,6 @@ const spotlightItems = computed(() => {
         :class="{ 'is-closed': station.closed }"
       >
         <span class="v43-partner-top">
-          <span class="v43-partner-badge">{{ station.badge }}</span>
           <span class="v43-partner-status" :class="{ 'is-off': station.closed }">
             {{ station.closed ? 'Tạm đóng' : station.count + ' sản phẩm' }}
           </span>
@@ -599,5 +593,21 @@ const spotlightItems = computed(() => {
   .v43-partner-pack {
     width: 72px;
   }
+}
+
+.v43-partners-delivery {
+ color:var(--secondary);font-size:var(--label);align-self:center
+}
+.v43-partner-art {
+ height:clamp(146px,21dvh,180px);
+}
+.v43-partner-pack {
+ width:clamp(78px,9vw,105px);max-width:33%;
+}
+#drawer .v43-partner-card .v43-partner-pack :deep(.pack) {
+ height:96%;max-width:100%;margin:0;transform:none;
+}
+@media(max-width:640px){
+ .v43-partner-art{height:142px}
 }
 </style>

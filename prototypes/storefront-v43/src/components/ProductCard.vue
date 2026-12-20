@@ -12,7 +12,7 @@ import { showroomName, showroomSize } from '../domain/showroomName'
 import { cartWord, groupPaused } from '../domain/addTarget'
 import { fallbackGround, groundVars, type ProductGround, type ArtworkBox } from '../domain/productGround'
 
-const props = defineProps<{ item: ItemId; shelf: boolean; tour?: boolean; add: (id: ItemId, count: number) => void }>()
+const props = defineProps<{ item: ItemId; shelf: boolean; tour?: boolean; add: (id: ItemId, count: number, origin?: Element) => void }>()
 const product = computed(() => itemFor(props.item))
 const stockState = computed(() => cardStockState(props.item))
 const unavailable = computed(() => stockState.value !== null)
@@ -39,11 +39,14 @@ const partsSummary = computed(() => product.value.parts ? product.value.parts.ma
 }).join(' · ') : '')
 const description = computed(() => product.value.name + (product.value.parts ? ', ' + itemCount(product.value) + ' món: ' + partsSummary.value : '')
   + (product.value.sourceId && !product.value.parts ? ', ' + unitCaption(product.value.unit,product.value.baseUnit) : '')
-  + (isNew.value ? ', mới' : '') + ', ' + money(product.value.price) + (percent.value ? ', giảm ' + percent.value + '%' : ''))
+  + (isNew.value ? ', mới' : '') + ', ' + money(product.value.price)
+  + (percent.value ? ', giảm ' + percent.value + '%' : '')
+  + (!props.shelf && !props.tour && !product.value.parts && percent.value && product.value.originalPrice
+    ? ', giá trước giảm ' + money(product.value.originalPrice) : ''))
 
-function addSelection() {
+function addSelection(event: MouseEvent) {
  if(unavailable.value)return
- props.add(props.item, quantity.value)
+ props.add(props.item, quantity.value, event.currentTarget as Element)
  quantity.value = 1
 }
 </script>

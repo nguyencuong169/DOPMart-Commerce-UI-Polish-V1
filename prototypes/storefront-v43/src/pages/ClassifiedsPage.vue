@@ -232,7 +232,6 @@ function resetFilters() {
       :description="entries.length ? 'Thử đổi loại tin hoặc xóa từ khóa tìm kiếm.' : 'Đăng tin cần mua, thanh lý, trao đổi hoặc tặng đồ cho đồng nghiệp cùng tòa nhà.'"
     >
       <BaseButton v-if="entries.length" variant="light" @click="resetFilters">Xóa bộ lọc</BaseButton>
-      <BaseButton v-else action="publish">{{ live ? 'Đăng tin đầu tiên' : 'Tạo tin mẫu' }}</BaseButton>
     </EmptyState>
 
     <div v-if="tab === 'all' && hiddenCount > 0" class="v43-classifieds-restore">

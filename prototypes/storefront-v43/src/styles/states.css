@@ -164,3 +164,26 @@ body:has(#drawer[open]) .case-exit{display:none}
 }
 
 .panel-content, .cart-lines { display: contents }
+
+/* Product feedback must not cover the quantity or purchase controls.
+   Other screens keep their existing placement. */
+@media (max-width: 740px), (max-aspect-ratio: 11/10) {
+  #viewport[data-view="detail"] + .toast-wrap,
+  #viewport[data-view="combo"] + .toast-wrap {
+    inset-block: calc(var(--bar-height) + var(--space-2) + env(safe-area-inset-top)) auto;
+    inset-inline: max(var(--space-3), env(safe-area-inset-left)) max(var(--space-3), env(safe-area-inset-right));
+    justify-content: flex-end;
+  }
+  #viewport:is([data-view="detail"], [data-view="combo"]) + .toast-wrap #toast {
+    max-width: min(360px, calc(100vw - 124px));
+  }
+  #viewport:is([data-view="detail"], [data-view="combo"]) + .toast-wrap #toast .icon-btn {
+    width: var(--hit);
+    height: var(--hit);
+    flex: none;
+  }
+}
+
+.v43-cart-flight {
+ position:fixed;pointer-events:none;overflow:hidden;z-index:214;transform-origin:center;
+}

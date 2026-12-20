@@ -38,7 +38,7 @@ function clear(){filter.value='all';search.value='';sort.value='new'}
 <template>
  <section class="stack v43-order-history" aria-label="Lịch sử đơn cá nhân">
   <div v-if="orders.length" class="v43-order-filters">
-   <label><span class="sr">Tìm đơn hàng</span><input v-model="search" type="search" placeholder="Tìm mã đơn hoặc tên món" /></label>
+   <label><span class="sr">Tìm đơn hàng</span><input v-model="search" type="search" placeholder="Tìm mã đơn hoặc món" /></label>
    <label><span class="sr">Trạng thái</span><select v-model="filter"><option v-for="[key,text] in options" :key="key" :value="key">{{ text }}{{ key==='active'?' ('+activeCount+')':'' }}</option></select></label>
    <label><span class="sr">Sắp xếp</span><select v-model="sort"><option value="new">Mới nhất</option><option value="old">Cũ nhất</option></select></label>
   </div>
@@ -66,8 +66,11 @@ function clear(){filter.value='all';search.value='';sort.value='new'}
       <AppIcon name="copy" /><span aria-hidden="true">#{{ order.id.slice(-6).toUpperCase() }}</span>
      </button>
     </div>
-    <BaseButton v-if="preview(order).length" variant="light" @click="$emit('rebuy',order)">Mua lại</BaseButton>
-    <BaseButton variant="main" @click="$emit('open',order)">Chi tiết</BaseButton>
+    <BaseButton v-if="preview(order).length"
+      :variant="normalizeOrderStatus(order.status).key==='delivered'?'main':'light'"
+      @click="$emit('rebuy',order)">Mua lại</BaseButton>
+    <BaseButton :variant="preview(order).length && normalizeOrderStatus(order.status).key==='delivered'?'light':'main'"
+      @click="$emit('open',order)">{{ matchesOrderStatus(order.status,'active') ? 'Theo dõi đơn' : 'Chi tiết' }}</BaseButton>
    </div>
   </article>
   <nav v-if="pages>1" class="v43-order-pages" aria-label="Phân trang đơn hàng">

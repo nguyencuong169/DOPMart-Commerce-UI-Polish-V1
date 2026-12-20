@@ -4,8 +4,8 @@ import { money } from '../domain/format'
 defineProps<{ feedback: { message:string; undo:boolean }; summary: () => {count:number;net:number|null} }>()
 </script>
 <template>
- <div v-if="feedback.message" class="search-feedback" role="status">
-  <span>{{feedback.message}}</span>
+ <div v-if="feedback.message || feedback.undo" class="search-feedback" role="status">
+  <span v-if="feedback.message">{{feedback.message}}</span>
   <button type="button" v-if="feedback.undo" class="undo-add" data-act="undo-add">Hoàn tác</button>
  </div>
  <BaseButton class="search-basket" :class="{ 'is-empty': !summary().count }" action="cart">

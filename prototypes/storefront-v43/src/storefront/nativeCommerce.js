@@ -1,5 +1,6 @@
+import { captureCartArt } from './cartProductFlight'
 // V43 presentation stays in its own drawer and form components. The server owns prices, stock and status.
-import { h, nextTick, onMounted, onBeforeUnmount, ref, shallowRef } from 'vue'
+import { computed, h, nextTick, onMounted, onBeforeUnmount, ref, shallowRef } from 'vue'
 import { needsCartQuantityReview } from '../../../../apps/storefront/src/utils/cartTotals.ts'
 import { purchasePlan } from '../../../../apps/storefront/src/utils/productPurchase.ts'
 import { recommendations } from '../../../../apps/storefront/src/utils/recommendations.ts'
@@ -66,7 +67,7 @@ const nameField={name:'name',label:'Họ và tên',required:true,maxLength:200,a
 const addressFields=[{...nameField,name:'recipient',label:'Người nhận'},phoneField,{name:'address',label:'Địa chỉ chi tiết',required:true,maxLength:500}]
 const groupPath=id=>'/group-orders/'+esc(id)
 
-export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCount,isOpen,drawer,makeId,showGroupRoomPage,showGroupCheckoutPage,leaveGroupCheckoutPage,isGroupReviewEntry,groupCheckoutHost,onGroupShortcut,onGroupMode=()=>{}}){
+export function createNativeCommerce({api,panel,go,notify,addedToCart,close,copy,refreshCount,isOpen,drawer,makeId,showGroupRoomPage,showGroupCheckoutPage,leaveGroupCheckoutPage,isGroupReviewEntry,groupCheckoutHost,onGroupShortcut,onGroupMode=()=>{}}){
  let afterLogin=null, view=0, active='', rows=[], offers=[], saved=[], code='', quote=null,draft={},pending=null
  let orderFilters=null,orderFilterOwner=null,rebuyDraft=null
  let unchecked=new Set(),cartSelectionOwner=undefined,cartUndo=null
@@ -399,6 +400,9 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
      if(!valid()||working.value||hasAdded.value||busy)return
      working.value=true;busy=true;feedback.value=''
      let added=0
+     const choices=drawer.querySelector('.detail-pair-choices')
+     const art=[...captureCartArt(choices?.previousElementSibling??null),
+      ...captureCartArt(choices?.querySelector(':checked')?.closest('label')??null)]
      try{
       const item=companion.value
       const basket=await readBasket()
@@ -413,7 +417,7 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
        added++
       }
       if(!valid())return
-      if(added===2){hasAdded.value=true;notify('Đã thêm cả hai sản phẩm vào '+(mode?'giỏ nhóm.':'giỏ.'))}
+      if(added===2){hasAdded.value=true;addedToCart('Đã thêm cả hai sản phẩm vào '+(mode?'giỏ nhóm.':'giỏ.'),Boolean(mode),art)}
      }catch(e){
       if(valid()){
        hasAdded.value=added>0
@@ -1203,7 +1207,7 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
     if(typeof orderId==='string'&&orderId){
      const selected=list.find(x=>x.id===orderId)
      if(selected)return showOrder(selected,false,rebuy)
-     return customerPage('orders','Không tìm thấy đơn',emptyState('orders','Không tìm thấy đơn','Đơn này không có trong lịch sử của tài khoản hiện tại.'),action('orders','Về danh sách đơn','main'),'orders',{layer:'order',hash:'don-hang/'+esc(orderId)})
+     return customerPage('orders','Không tìm thấy đơn',emptyState('orders','Đơn không có trong tài khoản này','Về danh sách để chọn đơn khác.'),action('orders','Về danh sách đơn','main'),'orders',{layer:'order',hash:'don-hang/'+esc(orderId)})
     }
     const token=api.token()
     if(orderFilterOwner!==token){orderFilterOwner=token;orderFilters=null}
@@ -1359,8 +1363,8 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
      const walletRows=list.map(({promotionCode})=>({promotionCode,offer:byCode.get(promotionCode)}))
      const unverified=walletRows.some(({offer})=>!offer||!Object.hasOwn(voucherStatusLabel,offer.status))
      return page('Ví voucher',stack([
-      unverified?h('div',{class:'content-actions'},[
-       h('p',{role:'status'},'Chưa xác minh được trạng thái của một số mã.'),
+      unverified?h('div',{class:'customer-wallet-notice'},[
+       h('p',{role:'status'},'Không kiểm tra được một số mã.'),
        button('Thử lại',()=>{if(alive())void account('wallet')},'light'),
       ]):null,
       h('ul',{class:'account-list customer-wallet-list'},walletRows.map(({promotionCode,offer})=>{
@@ -1455,7 +1459,7 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
        button('Theo dõi đơn',()=>showOrder(active),'main')]):null,
       h('section',{class:'customer-stats','aria-label':'Tóm tắt tài khoản'},stats.map(([label,count,run])=>
        h('button',{type:'button',class:'customer-stat',onClick:run},[h('b',count??'—'),h('span',label)]))),
-      delivered?h('section',{class:'content-card stack'},[h('h3','Món quen, đặt lại nhanh'),h('p','Chọn lại món theo giá và tồn kho hiện tại.'),
+      delivered?h('section',{class:'content-card stack'},[h('h3','Mua lại món quen'),h('p','Theo giá và tồn kho hiện tại.'),
        button('Chọn món mua lại',()=>showOrder(delivered,false,true),active?'light':'main')]):null,
       h('section',{class:'content-card stack customer-overview-recent','aria-label':'Đơn gần đây'},[
        h('h3','Đơn gần đây'),
@@ -1568,7 +1572,7 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
  }
  const beginGroup=({historyOnly=false}={})=>go('group',historyOnly?1:0)
  const groupCard=(title,body)=>h('section',{class:'content-card v43-group-hub-card'},[h('h2',title),...body])
- const joinCard=()=>groupCard('Tham gia bằng mã mời',[h('p','Dán mã hoặc liên kết do đồng nghiệp gửi.'),joinByCode()])
+ const joinCard=()=>groupCard('Tham gia bằng mã mời',[joinByCode()])
  function groupPage(historyOnly=false){
   const title=historyOnly?'Lịch sử đơn nhóm':'Đặt hàng nhóm'
   const Page={setup(){
@@ -1657,8 +1661,8 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
    }catch(e){fail(e)}finally{busy=false;creating.value=false}
   })
   return groupCard('Tạo nhóm mới',[
-   h('p','Mỗi người tự chọn món. Trưởng nhóm đặt một đơn chung.'),
-   h('p',{class:'help'},'Món trong giỏ cá nhân được sao chép vào phần của bạn khi tạo nhóm.'),
+   h('p','Mỗi người chọn món, trưởng nhóm đặt chung.'),
+   h('p',{class:'help'},'Món trong giỏ cá nhân sẽ được sao chép vào nhóm.'),
    validated('live-group-create',[{name:'durationMinutes',label:'Thời gian mở nhóm',type:'select',options:['15','30','60'],optionLabels:{15:'15 phút',30:'30 phút',60:'60 phút'},required:true}],create,
     {initialValues:{durationMinutes:'30'}},[submitAction('live-group-create','Tạo nhóm')]),
   ])

@@ -1,5 +1,5 @@
 /* Product grids share the showroom reflection; compact thumbnails,
-   the standalone hero and the combo-detail lineup remain shadow-only. */
+   the standalone hero and the combo-detail lineup have no reflection. */
 .pack-reflection{
  display:none;position:absolute;inset:calc(var(--floor-y) + var(--mirror-gap,0px)) 0 auto;
  height:100%;pointer-events:none;filter:blur(.65px);opacity:min(.73,calc(var(--mirror-alpha,.34) + var(--showroom-focus-alpha,0)));
@@ -44,17 +44,12 @@
   mask-image:linear-gradient(to top,black 0%,color-mix(in srgb,black 52%,transparent) calc(var(--detail-mirror-depth) * .38),transparent var(--detail-mirror-depth))
  }
 }
+/* The solo detail stage keeps its original mobile cast angle. */
 #viewport{--showroom-cast-angle:30deg}
-/* The contact stays at the foot. A separate 30° cast extends down-right,
-   leaving the reflection on the vertical axis. */
+/* The contact stays at the foot, independent of the cast and reflection. */
 #viewport .shop-card .shop-art .shade:not(:where(.shelf-grid .pair > .shade,.tour-stage .shade,.combo-grid .ensemble > .shade)){
  --cast-anchor:29%;
  background:radial-gradient(ellipse 27% 30% at var(--cast-anchor) 53%,color-mix(in srgb,black 75%,transparent) 0%,color-mix(in srgb,var(--shelf-shadow) 76%,transparent) 36%,transparent 100%)
-}
-#viewport .shop-card .shop-art .shade:not(:where(.shelf-grid .pair > .shade,.tour-stage .shade,.combo-grid .ensemble > .shade))::after{
- content:"";position:absolute;left:var(--cast-anchor);top:50%;width:70%;height:90%;
- transform-origin:0 50%;transform:translateY(-50%) rotate(var(--showroom-cast-angle));
- background:radial-gradient(ellipse 77% 48% at 7% 50%,color-mix(in srgb,black 56%,transparent) 0%,color-mix(in srgb,var(--shelf-shadow) 56%,transparent) 44%,transparent 100%)
 }
 #viewport .shop-card .shop-art .ensemble .shade:not(:where(.tour-stage *,.combo-grid *)){
  --cast-anchor:42%;width:117%;right:-15%;height:13%;bottom:-6%;transform:none;opacity:.72
@@ -84,15 +79,6 @@
  #viewport .shop-card:not(.single-artwork,.item) .pair .shade:not(:where(.tour-stage *)){
   left:50%;right:auto;bottom:-5%;width:164%;transform:translateX(-29%);opacity:.78
  }
- #viewport .shop-card .shop-art .shade:not(:where(.shelf-grid .pair > .shade,.tour-stage .shade,.combo-grid .ensemble > .shade))::after{
-  left:auto;right:calc(100% - var(--cast-anchor) - 7%);top:50%;
-  width:clamp(88px,67cqi,210px);height:78%;transform:translateY(-50%);
-  background:
-   radial-gradient(ellipse 34% 39% at 76% 50%,color-mix(in srgb,black 59%,transparent),color-mix(in srgb,var(--shelf-shadow) 38%,transparent) 53%,transparent 100%),
-   radial-gradient(ellipse 69% 47% at 68% 50%,color-mix(in srgb,var(--shelf-shadow) 64%,transparent),color-mix(in srgb,var(--shelf-shadow) 38%,transparent) 36%,color-mix(in srgb,var(--shelf-shadow) 16%,transparent) 68%,transparent 100%);
-  mask-image:linear-gradient(to right,transparent,black 25%,black 86%,transparent);
-  opacity:.90;filter:blur(clamp(2px,.24vw,4px))
- }
  #viewport .detail-stage .detail-cast-shadow{
   bottom:calc(95.5% - var(--floor-y));height:9%;width:clamp(68%,calc(var(--floor-width) * 172%),128%);
   translate:-79% 0;transform:none;filter:blur(clamp(3px,.45vw,8px));opacity:1;
@@ -101,6 +87,34 @@
  #viewport [data-detail-tone=milk] .detail-stage .detail-cast-shadow{
   opacity:.27;background:radial-gradient(ellipse 68% 43% at 78% 50%,var(--detail-ink),transparent 100%)
  }
+}
+/* One nine-o'clock treatment for product cards, behind the pack. The
+   standalone hero and the product/combo detail stages are not product cards. */
+:is(#viewport,#drawer){
+ --product-cast-paint:
+  radial-gradient(ellipse 44% 43% at 78% 50%,var(--shelf-shadow),color-mix(in srgb,var(--shelf-shadow) 64%,transparent) 55%,transparent),
+  radial-gradient(ellipse 89% 48% at 79% 50%,var(--shelf-shadow),color-mix(in srgb,var(--shelf-shadow) 72%,transparent) 48%,transparent 100%);
+ --product-cast-fade:linear-gradient(to right,transparent 4%,black 26%,black 82%,transparent);
+}
+#viewport .shop-card .shop-art{container-type:inline-size}
+#viewport :is(.shelf-grid,.tour-stage,.combo-grid) .shop-card .shop-art .shade{--cast-anchor:50%}
+#viewport .combo-grid .shop-card .ensemble > .shade{opacity:.72}
+#viewport .shop-card .shop-art :is(.pair,.ensemble) > .shade::after{
+ content:"";position:absolute;pointer-events:none;
+ left:auto;right:calc(100% - var(--cast-anchor,50%) - 5%);top:50%;
+ width:min(clamp(72px,94%,210px),44cqi);height:110%;transform:translateY(-50%);
+ background:var(--product-cast-paint);mask-image:var(--product-cast-fade);
+ opacity:1;filter:blur(clamp(1px,.17vw,2.5px))
+}
+/* Secondary browsing cards use a smaller cast. Transaction rows,
+   receipts and product detail thumbnails are deliberately not selected. */
+:is(#viewport,#drawer) :is(.v43-spotlight-item,.cart-suggest-item,.v43-wish-row,.customer-product-row,#results .search-item)
+ .item-photo-slot{position:relative;isolation:isolate}
+:is(#viewport,#drawer) :is(.v43-spotlight-item,.cart-suggest-item,.v43-wish-row,.customer-product-row,#results .search-item)
+ .item-photo-slot::before{
+ content:"";position:absolute;z-index:-1;pointer-events:none;
+ right:40%;bottom:2%;width:55%;height:16%;
+ background:var(--product-cast-paint);mask-image:var(--product-cast-fade);filter:blur(1px);
 }
 @media(prefers-reduced-motion:no-preference){
  :is(.mirror,.shelf-grid).breathe .pack-reflection{

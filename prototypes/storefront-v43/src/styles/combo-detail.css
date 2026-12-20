@@ -45,7 +45,7 @@
 #viewport .is-bundle .more-facts span,#viewport .is-bundle .more-facts .ico{display:inline}
 #viewport .focus-product.is-bundle .return-list-purchase{display:none}
 #viewport .focus-product.is-bundle .portrait{
- display:grid;grid-template-rows:minmax(0,1fr) auto;justify-items:center;align-items:center;gap:clamp(8px,1.6svh,18px)
+ display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;justify-items:center;align-items:center;gap:clamp(8px,1.6svh,18px)
 }
 #viewport .focus-product.is-bundle .portrait .combo-switcher{
  width:min(100%,620px);align-self:end
@@ -166,4 +166,25 @@
  .combo-summary p,.allocation-caption{font-size:.8rem}
  #viewport .focus-product.is-bundle .portrait .combo-switcher .step-arrow{width:27px}
  #viewport .is-bundle .purchase-btn{font-size:.81rem}
+}
+
+/* Let the packs own the stage. Itemized prices stay available in Chi tiết giá. */
+#viewport .focus-product.is-bundle .portrait .combo-lineup {
+ width:min(100%,620px);height:auto;translate:none;
+}
+.combo-lineup .combo-part strong{overflow-wrap:anywhere}
+@media (min-width:741px) and (aspect-ratio>11/10) and (min-height:541px) {
+ #viewport .is-bundle .portrait .combo-lineup[data-count="2"]{
+  --lift:min(3cqh,2cqw);--image:min(50cqh,33cqw);gap:clamp(12px,2vw,30px)
+ }
+}
+@media (max-width:740px) and (orientation:portrait) {
+ #viewport .is-bundle .portrait .combo-lineup[data-count="2"]{
+  --image:min(62cqh,42vw)
+ }
+}
+@media (max-height:600px) and (orientation:portrait) {
+ #viewport .is-bundle .portrait .combo-lineup[data-count="2"]{
+  --image:min(50cqh,32vw)
+ }
 }

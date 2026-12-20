@@ -263,12 +263,12 @@
 #viewport[hidden], #group-checkout-host[hidden] { display:none; }
 #v43-group-checkout-page {
  --line:var(--divider); --muted:var(--secondary); --soft:var(--control-fill); --wash:var(--control-fill);
- --edge:max(clamp(16px,4vw,52px),env(safe-area-inset-left),env(safe-area-inset-right));
+ --edge:var(--page-edge);
  display:grid; grid-template-rows:auto minmax(0,1fr) auto;
  height:100dvh; min-width:0;
  background:var(--mart); color:var(--on-brand); color-scheme:dark;
 }
-#v43-group-checkout-page .group-page-wrap { width:100%; max-width:1120px; margin-inline:auto; min-width:0; }
+#v43-group-checkout-page .group-page-wrap { width:100%; min-width:0; }
 #v43-group-checkout-page .group-page-head { padding-inline:var(--edge); }
 #v43-group-checkout-page .group-page-header { display:grid; grid-template-columns:44px minmax(0,1fr); align-items:center; gap:var(--space-3); }
 #v43-group-checkout-page .group-page-header button { width:44px; min-height:44px; }
@@ -428,7 +428,6 @@ body:has(#v43-group-checkout-page) .toast-wrap { inset-block:calc(74px + env(saf
  margin:0; color:var(--secondary); font-size:var(--label); font-variant-numeric:tabular-nums;
 }
 @media(min-width:901px) {
- #v43-group-checkout-page .group-page-wrap { max-width:1040px; }
  #v43-group-checkout-page .group-page-body { padding-block:var(--space-3) var(--space-6); }
  #v43-group-checkout-page .native-group-flow { gap:var(--space-4); }
  #v43-group-checkout-page .group-toolbar {
@@ -467,4 +466,18 @@ body:has(#v43-group-checkout-page) .toast-wrap { inset-block:calc(74px + env(saf
  }
  #v43-group-checkout-page .group-page-actions .price-row { flex:0 1 auto; gap:var(--space-4); }
  #v43-group-checkout-page .group-page-actions .btn { flex:0 1 auto; width:auto; min-width:min(100%,220px); }
+}
+
+#v43-group-checkout-page #group-page-title {
+ font:700 clamp(1.3rem,3vw,2.35rem)/1.2 Be,Arial,sans-serif;
+ letter-spacing:-.025em;text-wrap:wrap;
+}
+@media (max-width:800px),(max-width:1000px) and (max-aspect-ratio:11/10),(orientation:landscape) and (max-height:525px){
+ #viewport[data-view=group] .screen.group.v43-public-hub .content-page {
+  padding-block-end:calc(96px + env(safe-area-inset-bottom));
+  scroll-padding-block-end:calc(96px + env(safe-area-inset-bottom));
+ }
+ #viewport[data-view=group] .screen.group.v43-public-hub .v43-hub,
+ #viewport[data-view=group] .screen.group.v43-public-hub .v43-hub-split {gap:var(--space-3)}
+ #viewport[data-view=group] .screen.group.v43-public-hub .v43-group-hub-card {gap:var(--space-2)}
 }
