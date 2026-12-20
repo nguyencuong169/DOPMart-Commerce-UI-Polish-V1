@@ -67,7 +67,9 @@ with sync_playwright() as pw:
         expect(page.locator(".v2-drop")).to_contain_text("Chưa tải được voucher.")
         page.locator(".v2-drop").get_by_role("button",name="Thử lại").click()
         expect(page.locator(".v2-voucher-code")).to_have_text("VALID")
-        assert page.locator("#categories-bar").bounding_box()["y"] < page.locator("#new-shelf").bounding_box()["y"]
+        # Main.dc.html goes directly from featured offers to the new-product stage.
+        expect(page.locator("#categories-bar")).to_have_count(0)
+        expect(page.locator(".v2-stage-home > .v2-week + #new-shelf")).to_have_count(1)
         page.locator(".v2-mood").scroll_into_view_if_needed()
         pause=page.get_by_role("button",name="Tạm dừng hiệu ứng sân khấu")
         pause.click()
@@ -84,11 +86,14 @@ with sync_playwright() as pw:
         page.locator(".footer-design-link").click()
         expect(page.locator("html")).to_have_attribute("data-storefront-design","v1")
         expect(page.locator(".v2-stage-home")).to_have_count(0)
+        expect(page.locator("#categories-bar")).to_be_visible()
         assert page.evaluate("()=>[...document.querySelectorAll('link[rel=stylesheet]')].every(e=>!e.href.includes('/assets-v2/'))")
         page.locator(".footer-design-link").click()
         expect(page.locator("html")).to_have_attribute("data-storefront-design","v2")
+        page.goto(origin+"/products?category=snacks&ui=v2",wait_until="domcontentloaded")
+        expect(page.locator(".v2-catalog-categories")).to_be_visible()
         assert not errors, errors
-        print(f"PASS {width}: stock, smallest unit, voucher retry/windows, category order, pause, footer V1↔V2",flush=True)
+        print(f"PASS {width}: stock, smallest unit, voucher, mock section order, catalog tabs, pause, footer V1↔V2",flush=True)
         context.close()
     # No route stubs: exercise the actual homepage mutation on the seeded DB.
     context=browser.new_context(viewport={"width":390,"height":844},has_touch=True,reduced_motion="reduce")

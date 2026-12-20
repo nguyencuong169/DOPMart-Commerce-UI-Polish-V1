@@ -3,7 +3,6 @@ import { computed, onBeforeUnmount, onMounted, ref, type Directive } from 'vue';
 import { ArrowRight, Store, MessageSquare } from '@lucide/vue';
 import { RouterLink, useRouter } from 'vue-router';
 import HeroBanner from '../components/home/HeroBanner.vue';
-import CategoryBar from '../components/home/CategoryBar.vue';
 import EmptyState from '../components/common/EmptyState.vue';
 import ProductArtworkImage from '../components/common/ProductArtworkImage.vue';
 import StageCard from './StageCard.vue';
@@ -195,8 +194,6 @@ onBeforeUnmount(() => {
         <article v-else class="v2-placeholder"><h2>DOP Combo</h2><RouterLink :to="{name:'catalog',query:{category:'combo'}}">Xem combo <ArrowRight :size="16" aria-hidden="true"/></RouterLink></article>
       </div>
     </section>
-
-    <CategoryBar :loading="loading&&!products.length" />
 
     <section v-if="fresh.length" id="new-shelf" class="v2-shelf v2-new" aria-labelledby="v2-new-heading">
       <div class="v2-wrap">

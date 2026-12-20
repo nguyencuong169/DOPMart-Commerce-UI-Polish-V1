@@ -6972,9 +6972,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/design-v2/StageHome.vue": {
-    "mtime": 1797752531.2768075,
-    "seen": 1797752592.5642393,
-    "ast_hash": "8b8529b36e8fd8fdd7007daa27afcd63",
+    "mtime": 1797756816.706805,
+    "seen": 1797756852.2331269,
+    "ast_hash": "34c627d739c8df7979a9f5529b90a26c",
     "semantic_hash": ""
   },
   "apps/storefront/src/design-version.d.ts": {
@@ -6984,9 +6984,9 @@
     "semantic_hash": ""
   },
   "docs/storefront-design-versions.md": {
-    "mtime": 1797755823.3677323,
-    "seen": 1797756031.7136817,
-    "ast_hash": "343786b33d6b7a988ffaf40cfc028b96",
+    "mtime": 1797756816.707427,
+    "seen": 1797756852.2340455,
+    "ast_hash": "3d35627000361886e51d8218a38f473f",
     "semantic_hash": ""
   },
   "qa/storefront-design-versions.py": {
@@ -7188,9 +7188,9 @@
     "semantic_hash": ""
   },
   "qa/storefront-v2-home-merchandising.py": {
-    "mtime": 1797752541.2968767,
-    "seen": 1797752592.564985,
-    "ast_hash": "d7157c62c625168ad9c92065197b076b",
+    "mtime": 1797756816.707175,
+    "seen": 1797756852.2338402,
+    "ast_hash": "2a44b4a181b6a7b5f6f2be73f82ea982",
     "semantic_hash": ""
   },
   "apps/storefront/storefront-style-paths.ts": {

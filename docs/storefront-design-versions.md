@@ -37,7 +37,9 @@ chuyển về trang chủ khi chọn V1.
 ## Phạm vi mockup
 
 Nguồn thiết kế: **Homepage · Sân khấu màu-html.zip**. Giữ hero, dựng các sân khấu
-Mood, Voucher/Combo nổi bật, New, Deals, Combo và Nhóm theo mẫu. Tồn, giá, combo
+Mood, Voucher/Combo nổi bật, New, Deals, Combo và Nhóm theo mẫu. Theo `Main.dc.html`,
+khối Voucher/Combo nổi bật nối thẳng sang New, không chèn thanh Danh mục.
+Tab Danh mục thuộc trang Sản phẩm (`Products.dc.html`). Tồn, giá, combo
 và mã lấy từ API; không dựng mã giảm giá, hạn chót hay đơn giả. Artwork packshot
 dùng chính asset đang khai báo của sản phẩm. Gian hàng đồng nghiệp và Rao vặt
 là minh họa trong mockup, chưa có nghiệp vụ nên được ghi rõ. Các route không có
