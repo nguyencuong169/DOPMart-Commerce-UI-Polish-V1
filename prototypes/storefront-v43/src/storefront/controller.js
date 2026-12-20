@@ -1378,6 +1378,10 @@ const comboKeys=()=>searchReturn?.results?.includes(route.i)?searchReturn.result
 function restoreSearch(origin){
  searchReturn=null
  if(!origin)return
+ if(origin.rebuyOrderId){
+  if(live)void native.orders(origin.rebuyOrderId,'all',true)
+  return
+ }
  searchModel.category=origin.cat;searchModel.query=origin.q
  if(origin.saved)favorites();else searchPanel(origin.store,true)
  $('.dialog-content').scrollTop=origin.y
@@ -2827,6 +2831,9 @@ document.addEventListener('click',e=>{
   if($('#query',drawer)){rememberSearch();save()}
   const results=$$('#results .search-item').filter(el=>el.dataset.act===action).map(el=>action==='detail'?Number(el.dataset.id):el.dataset.id)
   searchReturn={...route,saved:!$('#query',drawer),store:shop,cat:searchModel.category,q:searchModel.query,results,size:serve,scroll:listPosition(),y:$('.dialog-content').scrollTop}
+ }else if((action==='detail'||action==='combo-detail')&&target.closest('#drawer[data-presentation=rebuy]')){
+  const rebuyOrderId=target.closest('[data-rebuy-order]')?.dataset.rebuyOrder
+  if(rebuyOrderId)searchReturn={...route,rebuyOrderId,size:serve,scroll:listPosition()}
  }
  if(action==='shop-section'||action==='info'||action==='login'||action==='register'){
   if(target.tagName==='A'&&(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey))return
@@ -2884,7 +2891,7 @@ document.addEventListener('click',e=>{
   case 'remove-voucher':priceNotice=null;saveVoucher('');if(drawerOpen)cart();else notify('Đã gỡ mã giảm giá');break
   case 'shelf':go('shelf',i);break
   case 'clear':searchPanel(shop);break
-  case 'detail':go('detail',i);break
+  case 'detail':go('detail',i,'push',0,Number(target.dataset.unit)||1);break
   case 'product-info':showInfoProduct();break
   case 'product-nutrition':{
    const p=catalog[currentId()]
