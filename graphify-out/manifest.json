@@ -2022,9 +2022,9 @@
     "semantic_hash": ""
   },
   "apps/api/src/commerce.controller.ts": {
-    "mtime": 1797709019.8552468,
-    "seen": 1797709039.9199383,
-    "ast_hash": "3ffcd54b447f1441bb2b066c14a9d083",
+    "mtime": 1797734364.831564,
+    "seen": 1797734364.831564,
+    "ast_hash": "e77be0b2cbd0efb301ef3773420da359",
     "semantic_hash": ""
   },
   "apps/api/src/content.controller.ts": {
@@ -5586,9 +5586,9 @@
     "semantic_hash": ""
   },
   "apps/api/src/notifications.ts": {
-    "mtime": 1797709019.8552468,
-    "seen": 1797709039.9199548,
-    "ast_hash": "823a2f3e3b3ffb86377bef10764f3bff",
+    "mtime": 1797734364.8299835,
+    "seen": 1797734364.8299835,
+    "ast_hash": "8b790108265f2ed7239ebdd9a33d1dc5",
     "semantic_hash": ""
   },
   "apps/api/tests/notifications.integration.mjs": {
@@ -5598,9 +5598,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/components/common/NotificationInbox.vue": {
-    "mtime": 1797717673.3507113,
-    "seen": 1797717673.3507113,
-    "ast_hash": "b1855534cd6bb3f95d5e153881a03a49",
+    "mtime": 1797734380.1249297,
+    "seen": 1797734380.1249297,
+    "ast_hash": "a4c975daef063e01ae1c672a265ff6ef",
     "semantic_hash": ""
   },
   "apps/storefront/src/utils/notificationDestination.ts": {
@@ -6720,9 +6720,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles-v2/sfc/components/common/NotificationInbox.css": {
-    "mtime": 1797717673.355725,
-    "seen": 1797717673.355725,
-    "ast_hash": "4fdabbd68f9570a16be4efac81d38cba",
+    "mtime": 1797734380.1252239,
+    "seen": 1797734380.1252239,
+    "ast_hash": "fa5830e0eebc6fa7e5bc94e808b50e21",
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles-v2/sfc/components/common/NotificationPreferences.css": {

@@ -201,3 +201,15 @@
   color:var(--v2-stage-navy); font-weight:750; background:var(--v2-stage-cream);
 }
 .v2-notification-filters [aria-pressed="true"] { background:var(--v2-stage-navy); color:var(--v2-stage-cream); }
+
+.v2-notification-pages {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding-block: 6px;
+  border-block-start: 1px solid var(--commerce-line);
+  color: var(--commerce-muted);
+}
+.v2-notification-pages .notification-action:disabled { cursor: default; }

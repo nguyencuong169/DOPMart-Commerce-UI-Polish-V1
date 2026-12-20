@@ -24,7 +24,7 @@ import {
 } from "@nestjs/common";
 import { PrismaService } from "./prisma.service";
 import { DOP_APP_ORDER_SOURCE, adminOrderIncludes, loadAdminOrderWorklist, type AdminOrderRecord } from "./admin-order-worklist";
-import { customerInbox, notifyOrderPlaced, notifyOrderStatus, readCustomerNotifications, readStaffNotifications, staffInbox } from "./notifications";
+import { customerInbox, customerInboxHistory, notifyOrderPlaced, notifyOrderStatus, readCustomerNotifications, readStaffNotifications, staffInbox } from "./notifications";
 import { notificationPreferences, saveNotificationPreferences } from "./announcements";
 import { orderItemImage } from "./order-item-image";
 import { Prisma } from "@prisma/client";
@@ -240,6 +240,11 @@ export class CommerceController {
   }
   @Get("notifications") async notifications(@Headers("authorization") h?: string) {
     return customerInbox(this.db, await this.customer(h));
+  }
+  @Get("notifications/history") async notificationHistory(
+    @Headers("authorization") h: string | undefined, @Query("kind") kind?: string, @Query("before") before?: string,
+  ) {
+    return customerInboxHistory(this.db, await this.customer(h), kind, before);
   }
   @Sse("notifications/events")
   @Header("X-Accel-Buffering", "no")
