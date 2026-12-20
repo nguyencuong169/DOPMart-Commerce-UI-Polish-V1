@@ -1,5 +1,5 @@
 
-.customer26-group-order-tag{display:inline-flex;align-items:center;width:max-content;max-width:100%;margin-top:5px;padding:4px 8px;border-radius:6px;background:var(--commerce-action-soft);color:var(--commerce-action);font-size:var(--v2-stage-label-size);font-weight:750;overflow-wrap:anywhere}
+.customer26-group-order-tag{display:inline-flex;align-items:center;width:max-content;max-width:100%;margin-top:5px;padding:4px 8px;border-radius:6px;background:var(--commerce-action-soft);color:var(--commerce-action);font-size:11px;font-weight:750;overflow-wrap:anywhere}
 
 /* V2 artboard: a compact browser and an independent, selected-order pane. */
 .v2-orders-board.is-split {
@@ -212,7 +212,7 @@
 }
 .v2-order-detail-pane :deep(.customer26-timeline > div.done > span) { background:var(--v2-stage-green); }
 .v2-order-detail-pane :deep(.customer26-timeline svg) { display:none; }
-.v2-order-detail-pane :deep(.customer26-timeline small) { font-size:clamp(var(--v2-stage-label-size),.98vw,14px); }
+.v2-order-detail-pane :deep(.customer26-timeline small) { font-size:clamp(10px,.98vw,14px); }
 .v2-order-detail-pane :deep(.customer212-tracking:has(.customer26-timeline) .customer212-tracking-message) { display:none; }
 
 /* The real purchase review continues the Orders artboard's palette and type. */

@@ -23,13 +23,15 @@ import {
 } from '../utils/productCardDisplay';
 
 import { comboComposition, comboComponents } from '../stores/catalog';
+import { stageTone, stageTones } from '@storefront-pack-tone';
 import ComboArtwork from './common/ComboArtwork.vue';
 const props = withDefaults(
   defineProps<{ product: Product; loading?: boolean; eager?: boolean; stageAdd?: boolean; shelfContext?: ShelfBadgeContext; searchTitle?: SearchCardTitle }>(),
   { shelfContext: 'default' },
 );
 const emit = defineEmits<{ wish: [id: string] }>();
-const v2 = __STOREFRONT_DESIGN__ === 'v2';
+const v2 = __STOREFRONT_DESIGN__ !== 'v1';
+const v3 = __STOREFRONT_DESIGN__ === 'v3';
 const cardEl = ref<HTMLElement | null>(null);
 const favorite = computed(() => commerce.wishlist.includes(props.product.id));
 const soldOut = computed(() => stockLimit(props.product) === 0);
@@ -121,6 +123,9 @@ watch([() => props.product.id, target], () => {
 });
 
 const components = computed(() => comboComponents.value.get(props.product.id) ?? []);
+// V3 papers follow the pack colour: one per card, or one column per combo item.
+const paperTone = computed(() => v3 && !props.loading && !isCombo.value ? stageTone(props.product) : undefined);
+const comboTones = computed(() => v3 && isCombo.value ? stageTones(components.value.slice(0, 4)) : []);
 function unitInCartQty(unitId: string) {
   return cartLines.value.find(i => i.unitId === unitId)?.qty ?? 0;
 }
@@ -178,9 +183,13 @@ onBeforeUnmount(() => {
     ref="cardEl"
     class="product-card commerce-product-card"
     :data-v2-shelf-sku="v2 ? product.id : undefined"
+    :data-v2-tone="paperTone && 'pack'"
+    :data-combo-count="comboTones.length || undefined"
+    :style="paperTone"
     :class="{ loading, 'commerce-combo-card': product.category === 'combo', 'commerce-sold-out': soldOut && !loading, 'has-unit-picker-open': showUnitPicker }"
     :aria-busy="loading || adding || stepping || wishing || undefined"
   >
+    <span v-if="comboTones.length" class="v2-combo-columns" aria-hidden="true"><i v-for="(tone, i) in comboTones" :key="i" data-v2-tone="pack" :style="tone" /></span>
     <div class="commerce-card-visual">
       <div class="product-top">
         <span v-if="badge" class="badge" :class="'badge-' + badge.kind">{{ badge.label }}</span>

@@ -27,6 +27,12 @@ const index = ref(0);
 const paused = ref(false);
 const motionPaused=computed(()=>paused.value||!inView.value||!pageVisible.value);
 const slide = computed(() => HERO_SLIDES[index.value]!);
+const isV2 = __STOREFRONT_DESIGN__ !== 'v1';
+const mobileCopy = {
+  brand: { eyebrow: 'ĂN VẶT VĂN PHÒNG', cta: 'Xem sản phẩm' },
+  value: { eyebrow: 'MÌ LY VĂN PHÒNG', cta: 'Xem mì ly' },
+  break: { eyebrow: 'TEABREAK VĂN PHÒNG', cta: 'Xem đồ uống' },
+} as const;
 watch(() => slide.value.id, theme => { activeHeroTheme.value = theme; }, { immediate: true, flush: 'sync' });
 // Positions are relative to the art stage, never to the viewport.
 const snackPieces = [
@@ -192,7 +198,11 @@ onUnmounted(() => {
         <div class="campaign-banner" :data-theme="slide.id" role="group" aria-roledescription="slide" :aria-label="(index + 1) + ' / ' + HERO_SLIDES.length">
           <div class="campaign-copy" :key="slide.id" :aria-live="paused ? 'polite' : 'off'">
             <div class="campaign-message">
-              <p class="campaign-eyebrow">{{ slide.eyebrow }}</p>
+              <p v-if="isV2" class="campaign-eyebrow">
+                <span class="campaign-desktop-label">{{ slide.eyebrow }}</span>
+                <span class="campaign-mobile-label">{{ mobileCopy[slide.id].eyebrow }}</span>
+              </p>
+              <p v-else class="campaign-eyebrow">{{ slide.eyebrow }}</p>
               <h1 class="campaign-title" :aria-label="slide.id === 'brand' ? 'Small Money – Big Happy' : undefined">
                 <span>{{ slide.title }}</span>
                 <span class="campaign-accent">{{ slide.accent }}</span>
@@ -235,6 +245,12 @@ onUnmounted(() => {
                   '--drop-delay': drop.delay + 's'
                 }"></span>
             </div>
+          </div>
+          <div v-if="isV2" class="campaign-mobile-rail">
+            <button class="campaign-cta campaign-mobile-cta" type="button" @click="primary">
+              {{ mobileCopy[slide.id].cta }}
+              <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h13m-6-6 6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </button>
           </div>
           <div class="campaign-navigation" role="group" aria-label="Điều khiển banner">
             <button type="button" class="campaign-pause" :aria-label="paused ? 'Phát tự động' : 'Tạm dừng tự động'" @click="togglePause">

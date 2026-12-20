@@ -29,12 +29,12 @@ const mobileSearchOpen=ref(false);
 const mobileSearchToggle=ref<HTMLButtonElement|null>(null);
 const headerEl=ref<HTMLElement|null>(null);
 const searchForm=ref<HTMLFormElement|null>(null), searchInput=ref<HTMLInputElement|null>(null);
-const v2 = __STOREFRONT_DESIGN__ === 'v2';
+const v2 = __STOREFRONT_DESIGN__ !== 'v1';
 const commerceLinks = [
   { label: 'Sản phẩm', to: '/products', active: () => route.name === 'pdp' || (route.name === 'catalog' && route.query.category !== 'combo') },
   { label: 'Combo', to: '/products?category=combo', active: () => route.name === 'catalog' && route.query.category === 'combo' },
   { label: 'Ưu đãi', to: '/deals', active: () => route.name === 'deals' },
-  { label: 'Đặt nhóm', to: __STOREFRONT_DESIGN__ === 'v2' ? groupStageEntry : groupCartEntry, active: () => (route.name === 'cart' && route.hash === groupCartEntryHash) || ['group-orders', 'group-order'].includes(String(route.name)) },
+  { label: 'Đặt nhóm', to: __STOREFRONT_DESIGN__ !== 'v1' ? groupStageEntry : groupCartEntry, active: () => (route.name === 'cart' && route.hash === groupCartEntryHash) || ['group-orders', 'group-order'].includes(String(route.name)) },
 ];
 const primaryLinks = v2 ? [
   commerceLinks[0]!, commerceLinks[2]!, commerceLinks[1]!, commerceLinks[3]!,

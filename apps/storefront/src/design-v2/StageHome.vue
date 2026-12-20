@@ -14,7 +14,7 @@ import { connected, request } from '../services/customer';
 import { dealsState, saveVoucher } from '../stores/deals';
 import { pickHeadlineOffer, pickSpotlightCombo, comboDealsOf, maxComboSaving } from '../utils/promoSpotlight';
 import { discountPercent } from '../utils/discountPercent';
-import { offerAvailable, stageAvailable, stageUnit, stageWord, type HomeOffer } from './stageMerchandising';
+import { offerAvailable, stageAvailable, stageComboShelf, stageUnit, type HomeOffer } from './stageMerchandising';
 
 const motionPaused = ref(false);
 let stageMotionObserver: IntersectionObserver | undefined;
@@ -63,7 +63,7 @@ const timeLeft = computed(() => {
 const ordinary = computed(() => products.filter(p=>p.category!=='combo' && stageAvailable(p)));
 const deals = computed(() => ordinary.value.filter(p=>p.homeShelf==='sale'||(p.homeShelf===undefined&&stageDiscount(p)>0)).slice(0,5));
 const fresh = computed(() => ordinary.value.filter(p=>p.homeShelf==='new'||(p.homeShelf===undefined&&p.isNew&&!deals.value.includes(p))).slice(0,3));
-const combos = computed(() => products.filter(p=>p.category==='combo' && stageAvailable(p)).slice(0,4));
+const combos = computed(() => stageComboShelf(products.filter(p=>p.category==='combo' && stageAvailable(p)).slice(0,4)));
 const comboDeals = computed(() => comboDealsOf(products.filter(stageAvailable)));
 const spotlight = computed(() => pickSpotlightCombo(comboDeals.value));
 const comboSaving = computed(() => maxComboSaving(comboDeals.value));
@@ -72,9 +72,6 @@ function stageDiscount(p: (typeof products)[number]) {
   return discountPercent(unit?.price ?? p.price, unit ? unit.oldPrice : p.oldPrice);
 }
 const dealSaving = computed(() => Math.max(0,...deals.value.map(stageDiscount)));
-const tones = ['orange','purple','sun','ice','green'];
-const dealTones = ['cream','orange','ice','yellow','green'];
-const duoTones = ['duo-sun','duo-ice','duo-apricot','duo-pink'];
 const groupSteps = [
   {title:'Mời team', note:'Gửi mã nhóm'},
   {title:'Chọn món', note:'Mỗi người tự chọn'},
@@ -177,11 +174,11 @@ onBeforeUnmount(() => {
               <span class="v2-voucher-code">{{ offer.code }}</span>
               <button class="v2-act v2-voucher-save" type="button" :disabled="offerSaved||dealsState.walletBusy" @click="saveHomeOffer">{{ offerSaved ? 'Đã lưu mã' : 'Lưu mã' }}</button>
             </div>
-            <RouterLink v-else class="v2-act v2-voucher-save" :to="{name:'deals',hash:'#deals-vouchers'}">Xem voucher <ArrowRight :size="17" aria-hidden="true"/></RouterLink>
+            <RouterLink class="v2-voucher-all" :to="{name:'deals',hash:'#deals-vouchers'}">Xem tất cả voucher <ArrowRight :size="15" aria-hidden="true"/></RouterLink>
             <p v-if="offerFeedback" role="status">{{ offerFeedback }}</p>
           </div>
         </article>
-        <StageCard v-if="spotlight" :product="spotlight" kind="combo" tone="duo-sun" spotlight/>
+        <StageCard v-if="spotlight" :product="spotlight" kind="combo" spotlight/>
         <article v-else class="v2-placeholder"><h2>DOP Combo</h2><RouterLink :to="{name:'catalog',query:{category:'combo'}}">Xem combo <ArrowRight :size="16" aria-hidden="true"/></RouterLink></article>
       </div>
     </section>
@@ -189,20 +186,20 @@ onBeforeUnmount(() => {
     <section v-if="fresh.length" id="new-shelf" class="v2-shelf v2-new" aria-labelledby="v2-new-heading">
       <div class="v2-wrap">
         <div class="v2-section-head"><div><p class="v2-kicker">TIẾT MỤC MỚI</p><h2 id="v2-new-heading">Vừa lên sân khấu</h2></div><RouterLink :to="{name:'catalog',query:{quick:'new'}}">Xem cả chương trình <ArrowRight :size="18" aria-hidden="true"/></RouterLink></div>
-        <div class="v2-grid v2-grid-three"><StageCard v-for="(p,i) in fresh" :key="p.id" :product="p" kind="new" :tone="tones[i]!" :word="stageWord(p)" /></div>
+        <div class="v2-grid v2-grid-three"><StageCard v-for="p in fresh" :key="p.id" :product="p" kind="new" /></div>
       </div>
     </section>
     <section v-if="deals.length" v-stage-motion id="sale-shelf" class="v2-shelf v2-deals" aria-labelledby="v2-deals-heading">
       <div class="v2-wrap">
         <div class="v2-section-head"><div><p class="v2-kicker">{{ dealSaving ? 'GIẢM ĐẾN '+dealSaving+'%' : 'MÓN ĐANG GIẢM GIÁ' }}</p><h2 id="v2-deals-heading">DOP Deals</h2></div><RouterLink :to="{name:'deals'}">Xem tất cả <ArrowRight :size="18" aria-hidden="true"/></RouterLink></div>
-        <div class="v2-grid v2-grid-five"><StageCard v-for="(p,i) in deals" :key="p.id" :product="p" kind="deal" :tone="dealTones[i]!" /></div>
+        <div class="v2-grid v2-grid-five"><StageCard v-for="p in deals" :key="p.id" :product="p" kind="deal" /></div>
       </div>
     </section>
     <section v-if="combos.length" v-stage-motion id="combo-shelf" class="v2-shelf v2-combos" aria-labelledby="v2-combo-heading">
-      <MotionTrack class="v2-wordmark" text="COMBO DUO" />
+      <MotionTrack class="v2-wordmark" text="DOP COMBO" />
       <div class="v2-wrap">
-        <div class="v2-section-head"><div><p class="v2-kicker">{{ comboSaving ? 'RẺ HƠN MUA LẺ ĐẾN '+comboSaving+'%' : 'CHỌN THEO CẶP' }}</p><h2 id="v2-combo-heading">DOP Combo</h2></div><RouterLink :to="{name:'catalog',query:{category:'combo'}}">Xem tất cả combo <ArrowRight :size="18" aria-hidden="true"/></RouterLink></div>
-        <div class="v2-grid v2-two"><StageCard v-for="(p,i) in combos" :key="p.id" :product="p" kind="combo" :tone="duoTones[i]!" /></div>
+        <div class="v2-section-head"><div><p class="v2-kicker">{{ comboSaving ? 'RẺ HƠN MUA LẺ ĐẾN '+comboSaving+'%' : 'PHỐI MÓN, GIÁ TỐT' }}</p><h2 id="v2-combo-heading">DOP Combo</h2></div><RouterLink :to="{name:'catalog',query:{category:'combo'}}">Xem tất cả combo <ArrowRight :size="18" aria-hidden="true"/></RouterLink></div>
+        <div class="v2-grid v2-two"><StageCard v-for="p in combos" :key="p.id" :product="p" kind="combo" /></div>
       </div>
     </section>
     <section v-stage-motion class="v2-shelf v2-group" aria-labelledby="v2-group-heading">
@@ -217,20 +214,23 @@ onBeforeUnmount(() => {
         <div class="v2-ensemble"><div v-for="(step,i) in groupSteps" :key="step.title"><ProductArtworkImage v-if="ordinary[i]" :product="ordinary[i]" alt=""/><strong>{{ step.title }}</strong><small>{{ step.note }}</small></div></div>
       </div>
     </section>
-    <section class="v2-shelf v2-office" aria-labelledby="v2-office-heading">
+    <div class="v2-shelf v2-office">
       <div class="v2-wrap v2-two">
-        <div>
-          <p class="v2-kicker">GIAN HÀNG ĐỒNG NGHIỆP</p>
-          <h2 id="v2-office-heading">Món quê cũng lên sân khấu</h2>
-          <div class="v2-home-office-empty"><Store aria-hidden="true"/><p>Gian hàng chưa mở đăng món.</p></div>
+        <section class="v2-home-office-card" aria-labelledby="v2-office-shops-heading">
+          <span class="v2-home-office-icon"><Store aria-hidden="true"/></span>
+          <p class="v2-kicker">MÓN TỪ ĐỒNG NGHIỆP</p>
+          <h2 id="v2-office-shops-heading">Gian hàng đồng nghiệp</h2>
+          <p class="v2-home-office-empty">Gian hàng chưa mở đăng món.</p>
           <RouterLink class="v2-act" to="/community#v2-office-shops">Xem gian hàng <ArrowRight :size="17" aria-hidden="true"/></RouterLink>
-        </div>
-        <div>
-          <h3>Rao vặt</h3>
-          <div class="v2-home-office-empty"><MessageSquare aria-hidden="true"/><p>Chưa mở đăng tin rao vặt.</p></div>
-          <RouterLink class="v2-act v2-home-office-board" to="/community">Xem rao vặt <ArrowRight :size="17" aria-hidden="true"/></RouterLink>
-        </div>
+        </section>
+        <section class="v2-home-office-card" aria-labelledby="v2-office-board-heading">
+          <span class="v2-home-office-icon"><MessageSquare aria-hidden="true"/></span>
+          <p class="v2-kicker">BẢNG TIN NỘI BỘ</p>
+          <h2 id="v2-office-board-heading">Rao vặt</h2>
+          <p class="v2-home-office-empty">Chưa mở đăng tin rao vặt.</p>
+          <RouterLink class="v2-act v2-home-office-board" to="/community#v2-office-board">Xem rao vặt <ArrowRight :size="17" aria-hidden="true"/></RouterLink>
+        </section>
       </div>
-    </section>
+    </div>
   </main>
 </template>

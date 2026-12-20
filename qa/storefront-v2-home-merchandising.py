@@ -58,8 +58,9 @@ with sync_playwright() as pw:
         expect(page.locator(".v2-mood-description [data-active=true]")).to_contain_text(other["name"])
         expect(page.locator(".v2-mood-description [data-active=true]")).to_contain_text("Lon")
         expect(page.locator(".v2-mood .v2-act")).to_be_disabled()
-        card=page.locator("#new-shelf .v2-stage-card").filter(has_text=other["name"]).first
+        card=page.locator("#new-shelf .v2-stage-card").filter(has=page.get_by_role("link", name="Xem "+other["name"], exact=True)).first
         expect(card).to_be_visible()
+        expect(card.locator(".v2-card-name")).to_have_count(0)
         expect(card.locator(".v2-card-price small")).to_have_text("Lon")
         expect(card.locator(".v2-card-price del")).to_have_count(0)
         expect(card.locator(".v2-pick")).to_be_disabled()
@@ -67,6 +68,7 @@ with sync_playwright() as pw:
         expect(page.locator(".v2-drop")).to_contain_text("Chưa tải được voucher.")
         page.locator(".v2-drop").get_by_role("button",name="Thử lại").click()
         expect(page.locator(".v2-voucher-code")).to_have_text("VALID")
+        expect(page.get_by_role("link",name="Xem tất cả voucher")).to_have_attribute("href","/deals#deals-vouchers")
         # Main.dc.html goes directly from featured offers to the new-product stage.
         expect(page.locator("#categories-bar")).to_have_count(0)
         expect(page.locator(".v2-stage-home > .v2-week + #new-shelf")).to_have_count(1)
@@ -83,9 +85,41 @@ with sync_playwright() as pw:
             expect(page.locator(".v2-voucher-code")).to_have_text("OPENS",timeout=13000)
             assert len(calls) == 3
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+2")
+        # Color changes are on V2's continuous surface; the masthead and Mood stay fixed.
+        page.emulate_media(reduced_motion="reduce")
+        hero=page.locator("#hero-section")
+        arrows=hero.get_by_role("button",name="Slide sau",exact=True)
+        for _ in range(2):
+            if hero.get_attribute("data-theme")=="brand":
+                break
+            arrows.click()
+        layout=page.locator(".storefront-layout")
+        expect(layout).to_have_attribute("data-surface-ready","true")
+        heights=[]
+        for index,(theme,sample,label,accent) in enumerate((
+            ("brand","","Xem sản phẩm","rgb(255, 220, 73)"),
+            ("value","#de9804","Xem mì ly","rgb(255, 197, 49)"),
+            ("break","#016605","Xem đồ uống","rgb(181, 220, 195)"),
+        )):
+            if index: arrows.click()
+            expect(layout).to_have_attribute("data-home-theme",theme)
+            assert layout.evaluate("e=>getComputedStyle(e).getPropertyValue('--hero-tone-sample').trim()")==sample
+            expect(page.locator(".site-header")).to_have_css("background-color","rgb(168, 34, 45)")
+            expect(page.locator(".v2-mood")).to_have_css("background-color","rgb(242, 184, 26)")
+            expect(hero.locator(".campaign-title .campaign-accent")).to_have_css("color",accent)
+            mobile_cta=hero.locator(".campaign-mobile-cta")
+            if width<768:
+                expect(mobile_cta).to_be_visible()
+                expect(mobile_cta).to_have_text(label)
+                assert mobile_cta.evaluate("e=>e.getBoundingClientRect().height")>=44
+                heights.append(hero.locator(".campaign-banner").evaluate("e=>e.getBoundingClientRect().height"))
+            else:
+                expect(mobile_cta).to_be_hidden()
+        if heights: assert max(heights)-min(heights)<1,heights
         page.locator(".footer-design-link").click()
         expect(page.locator("html")).to_have_attribute("data-storefront-design","v1")
         expect(page.locator(".v2-stage-home")).to_have_count(0)
+        expect(page.locator(".campaign-mobile-rail")).to_have_count(0)
         expect(page.locator("#categories-bar")).to_be_visible()
         assert page.evaluate("()=>[...document.querySelectorAll('link[rel=stylesheet]')].every(e=>!e.href.includes('/assets-v2/'))")
         page.locator(".footer-design-link").click()

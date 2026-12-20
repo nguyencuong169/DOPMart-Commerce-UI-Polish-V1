@@ -1,0 +1,68 @@
+
+.cart25-item-unit-badge {
+  display: inline-block;
+  width: fit-content;
+  justify-self: start;
+  align-self: flex-start;
+  font-size: var(--v2-stage-label-size);
+  font-weight: 600;
+  padding: 1px 7px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--commerce-action) 12%, transparent);
+  color: var(--commerce-action);
+  margin-top: 1px;
+}
+.cart-voucher-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  border-radius: 10px;
+  background: var(--commerce-neutral);
+  border: 1px solid var(--commerce-line);
+}
+.cart-voucher-progress.is-unlocked {
+  background: var(--commerce-success-bg);
+  border-color: color-mix(in srgb, var(--commerce-success) 24%, var(--commerce-line));
+}
+.cart-voucher-progress-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  font-weight: 600;
+  color: var(--commerce-ink);
+  font-variant-numeric: tabular-nums;
+}
+.cart-voucher-progress.is-unlocked .cart-voucher-progress-head {
+  color: var(--commerce-success);
+}
+.cart-voucher-quick-pick {
+  flex-shrink: 0;
+  font-size: 12px;
+}
+.cart-voucher-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--commerce-ink) 10%, transparent);
+  overflow: hidden;
+}
+.cart-voucher-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--commerce-action);
+  transition: width 220ms var(--ease-out);
+}
+.cart-voucher-progress.is-unlocked .cart-voucher-fill {
+  background: var(--commerce-success);
+}
+@media (prefers-reduced-motion: reduce) {
+  .cart-voucher-fill {
+    transition: none;
+  }
+}

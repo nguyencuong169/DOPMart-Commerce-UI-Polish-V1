@@ -13,7 +13,7 @@ const shopCategories=computed(()=>[...categories].filter(c=>c.id!=='sale').sort(
 const route = useRoute();
 const canSwitch = document.querySelector('meta[name="dop-storefront-switch"][content="enabled"]') !== null;
 const design = __STOREFRONT_DESIGN__;
-const otherDesign = design === 'v1' ? 'v2' : 'v1';
+const otherDesigns = (['v1', 'v2', 'v3'] as const).filter(name => name !== design);
 const switchBlock = computed(() => {
   if (route.name === 'group-order' && groupCheckoutRoom.value === route.params.code) {
     return 'Hoàn tất thanh toán nhóm trước khi đổi giao diện.';
@@ -27,12 +27,12 @@ const switchBlock = computed(() => {
   }
   return '';
 });
-const switchUrl = computed(() => {
-  const v2Only = route.name === 'stage-community' || route.name === 'stage-news';
-  const target = new URL(window.location.origin + (design === 'v2' && v2Only ? '/' : route.fullPath));
-  target.searchParams.set('ui', otherDesign);
-  return target.href;
-});
+const switchLinks = computed(() => otherDesigns.map(name => {
+  const stageOnly = route.name === 'stage-community' || route.name === 'stage-news';
+  const target = new URL(window.location.origin + (name === 'v1' && stageOnly ? '/' : route.fullPath));
+  target.searchParams.set('ui', name);
+  return { name, href: target.href };
+}));
 const desktop=ref(false);
 let media:MediaQueryList|undefined;
 function syncViewport(){desktop.value=media?.matches??false;}
@@ -41,19 +41,19 @@ onBeforeUnmount(()=>media?.removeEventListener('change',syncViewport));
 </script>
 <template>
 <footer id="about-dop" class="site-footer commerce-footer">
-  <span v-if="design === 'v2' && route.name === 'storefront'" class="v2-home-footer-word v2-motion-track" aria-hidden="true">
+  <span v-if="design !== 'v1' && route.name === 'storefront'" class="v2-home-footer-word v2-motion-track" aria-hidden="true">
     <span v-for="copy in 4" :key="copy" class="v2-motion-track-lap">DOP MART</span>
   </span>
   <div class="footer-inner">
     <div class="footer-brand-group">
       <RouterLink class="brand-logo" to="/" aria-label="DOP Mart – Trang chủ"><span class="brand-dop">DOP</span><span class="brand-mart">Mart</span></RouterLink>
-      <strong v-if="design === 'v2'" class="v2-pdp-footer-line">Ở nhà có vợ,<br><span>ở công ty có DOP.</span></strong>
+      <strong v-if="design !== 'v1'" class="v2-pdp-footer-line">Ở nhà có vợ,<br><span>ở công ty có DOP.</span></strong>
       <template v-else>
         <strong class="footer-slogan">Small Money. Big Happy.</strong>
         <p>Ở nhà có vợ. Ở công ty có DOP.</p>
       </template>
     </div>
-    <template v-if="design === 'v2'">
+    <template v-if="design !== 'v1'">
       <details class="footer-group" :open="desktop"><summary>Mua sắm <ChevronDown :size="16" aria-hidden="true"/></summary>
         <nav aria-label="Mua sắm"><RouterLink to="/products">Sản phẩm</RouterLink><RouterLink to="/deals">Khuyến mãi</RouterLink><RouterLink to="/products?category=combo">Combo</RouterLink></nav>
       </details>
@@ -80,7 +80,9 @@ onBeforeUnmount(()=>media?.removeEventListener('change',syncViewport));
     <span>© 2026 DOP Mart Việt Nam</span><span>Siêu thị ăn vặt văn phòng</span>
     <div v-if="canSwitch" class="footer-design-switch">
       <span>Giao diện {{ design.toUpperCase() }}</span>
-      <a v-if="!switchBlock" class="footer-design-link" :href="switchUrl">Chuyển sang {{ otherDesign.toUpperCase() }}</a>
+      <template v-if="!switchBlock">
+        <a v-for="link in switchLinks" :key="link.name" class="footer-design-link" :href="link.href">Chuyển sang {{ link.name.toUpperCase() }}</a>
+      </template>
       <span v-else>{{ switchBlock }}</span>
     </div>
   </div>

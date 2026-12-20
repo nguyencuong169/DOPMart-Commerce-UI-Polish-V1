@@ -25,7 +25,7 @@
 [data-storefront-design="v2"] .storefront-layout[data-stage-page] .site-header.commerce-header .header-actions .icon-btn {
   background: color-mix(in srgb, white 14%, transparent);
   border-color: transparent;
-  border-radius: var(--v2-stage-radius-pill);
+  border-radius: 999px;
 }
 [data-storefront-design="v2"] .storefront-layout[data-stage-page] .site-header.commerce-header .header-actions .commerce-cart-link {
   background: var(--v2-stage-gold);
@@ -42,7 +42,7 @@
 [data-storefront-design="v2"] .site-header.commerce-header .header-inner { gap: clamp(8px, 1.2vw, 18px); }
 [data-storefront-design="v2"] .site-header.commerce-header .commerce-primary-nav { gap: 2px; }
 [data-storefront-design="v2"] .storefront-layout[data-stage-page] .site-header.commerce-header .commerce-primary-nav a {
-  border-radius: var(--v2-stage-radius-pill);
+  border-radius: 999px;
   padding-inline: clamp(6px, 1vw, 13px);
 }
 [data-storefront-design="v2"] .storefront-layout[data-stage-page] .site-header.commerce-header .commerce-primary-nav a:is(:hover,[aria-current="page"]) {
@@ -97,4 +97,73 @@
    Keep generic entry spacing on forms, 404 cards and other inset pages. */
 .storefront-layout[data-stage-page] .storefront-content > :is(#catalog-view.v2-catalog, #deals-view.v2-deals-view) {
   padding-block-start: 0;
+}
+
+/* The noodle and drinks slides share the original red slide’s beam origin and gradient geometry. */
+[data-storefront-design="v2"] .storefront-layout[data-stage-page="storefront"]:is([data-home-theme="value"],[data-home-theme="break"]) {
+  --campaign-stage-gradient: linear-gradient(112deg,var(--hero-tone-dark) 8%,var(--hero-tone-mid) 65%,var(--hero-tone-dark) 125%);
+  --campaign-light: var(--hero-tone-light);
+  --campaign-ray-opacity: .88;
+  --campaign-top-shade: color-mix(in srgb,var(--hero-tone-dark) 40%,transparent);
+}
+[data-storefront-design="v2"] .storefront-layout[data-stage-page="storefront"][data-home-theme="value"] {
+  --hero-tone-sample: var(--v2-stage-red-bull-gold);
+  --hero-tone-dark: color-mix(in srgb,var(--v2-stage-pepper) 59%,var(--hero-tone-sample));
+  --hero-tone-mid: color-mix(in srgb,var(--hero-tone-sample) 82%,var(--v2-stage-pepper));
+  --hero-tone-light: color-mix(in srgb,var(--v2-stage-sun) 80%,var(--hero-tone-sample));
+  --hero-tone-cta: var(--v2-stage-cream-dark);
+  --hero-tone-cta-ink: var(--v2-stage-cocoa);
+  --hero-tone-accent: var(--v2-stage-gold);
+}
+[data-storefront-design="v2"] .storefront-layout[data-stage-page="storefront"][data-home-theme="break"] {
+  --hero-tone-sample: var(--v2-stage-sprite-green);
+  --hero-tone-dark: color-mix(in srgb,var(--v2-stage-sweet-ink) 72%,var(--hero-tone-sample));
+  --hero-tone-mid: color-mix(in srgb,var(--hero-tone-sample) 60%,var(--v2-stage-forest));
+  --hero-tone-light: color-mix(in srgb,var(--hero-tone-sample) 64%,var(--v2-stage-mint-deep));
+  --hero-tone-cta: var(--v2-stage-mint-deep);
+  --hero-tone-cta-ink: var(--v2-stage-sweet-ink);
+  --hero-tone-accent: var(--v2-stage-combo-outline);
+}
+[data-storefront-design="v2"] .v2-stage-home #hero-section.campaign-hero:is([data-theme="value"],[data-theme="break"]) {
+  --campaign-accent: var(--hero-tone-accent);
+  --campaign-masthead-ink: var(--hero-tone-dark);
+  --campaign-muted: var(--v2-stage-cream);
+}
+[data-storefront-design="v2"] #hero-section:is([data-theme="value"],[data-theme="break"]) .campaign-title {color:var(--v2-stage-cream);}
+[data-storefront-design="v2"] #hero-section:is([data-theme="value"],[data-theme="break"]) .campaign-cta {
+  background:var(--hero-tone-cta); color:var(--hero-tone-cta-ink);
+}
+[data-storefront-design="v2"] #hero-section:is([data-theme="value"],[data-theme="break"]) .campaign-cta:hover {
+  background:var(--v2-stage-cream); color:var(--hero-tone-cta-ink);
+}
+[data-storefront-design="v2"] #hero-section:is([data-theme="value"],[data-theme="break"]) button:focus-visible {
+  outline-color:var(--v2-stage-cream);
+}
+[data-storefront-design="v2"] .storefront-layout[data-stage-page="storefront"] #hero-section:is([data-theme="value"],[data-theme="break"]) .campaign-banner :is(.campaign-pagination,.campaign-pause) {
+  background:color-mix(in srgb,var(--hero-tone-dark) 78%,transparent) !important;
+}
+@media(max-width:767px){
+ [data-storefront-design="v2"] .storefront-layout[data-stage-page="storefront"]:is([data-home-theme="value"],[data-home-theme="break"]) {
+  --campaign-stage-gradient: linear-gradient(165deg,var(--hero-tone-dark) 7%,var(--hero-tone-mid) 72%,var(--hero-tone-dark) 125%);
+ }
+}
+
+[data-storefront-design="v2"] .storefront-layout[data-stage-page="storefront"][data-home-theme="value"] > .campaign-surface::after {
+  background:
+    linear-gradient(90deg,color-mix(in srgb,var(--v2-stage-pepper) 32%,transparent) 0% 40%,transparent 62%),
+    linear-gradient(to bottom,var(--campaign-top-shade) 0 70px,transparent 290px);
+}
+@media(max-width:767px){
+  [data-storefront-design="v2"] .storefront-layout[data-stage-page="storefront"][data-home-theme="value"] > .campaign-surface::after {
+    background:
+      linear-gradient(to bottom,color-mix(in srgb,var(--v2-stage-pepper) 26%,transparent) 0 244px,transparent 365px),
+      linear-gradient(to bottom,var(--campaign-top-shade) 0 105px,transparent 310px);
+  }
+}
+
+@media (max-width: 767px) {
+  /* The mobile rail has one unobtrusive navigation surface, including pause. */
+  [data-storefront-design="v2"] .storefront-layout[data-stage-page="storefront"] #hero-section .campaign-banner .campaign-navigation :is(.campaign-pagination,.campaign-pause) {
+    background: transparent !important; border: 0 !important; backdrop-filter: none; opacity: 1;
+  }
 }

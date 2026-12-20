@@ -26,7 +26,7 @@
 }
 .v2-combo-stage-action {
   padding-inline: 15px;
-  border-radius: var(--v2-stage-radius-pill);
+  border-radius: 999px;
   background: var(--v2-stage-forest);
   color: var(--v2-stage-mint);
 }
@@ -41,7 +41,7 @@
 .v2-combo-spotlight > h2 {
   margin: 1px 12px 5px;
   color: var(--v2-stage-forest);
-  font-size: var(--v2-stage-label-size);
+  font-size: .69rem;
   line-height: 1.4;
   font-weight: 900;
   letter-spacing: .13em;
@@ -90,7 +90,7 @@
   display:flex; gap:8px; align-items:center;
 }
 #catalog-view.v2-catalog .v2-combo-facets button {
-  min-height:44px; border-radius:var(--v2-stage-radius-pill); padding-inline:16px;
+  min-height:44px; border-radius:999px; padding-inline:16px;
   color:var(--v2-stage-cocoa); background:var(--commerce-paper);
   border:1.5px solid var(--v2-stage-line,var(--commerce-line));
   font-size:14px; font-weight:700;

@@ -11,36 +11,41 @@ import { enableStorefrontSwitch, sendStorefrontDocument, storefrontDocument } fr
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, "../..");
 
-// Shared Vue templates keep behavior; V2 replaces every reached scoped sheet with
-// its own file before Vue compiles. Missing sheets fail the build, never fall back to V1.
-function isolateV2ComponentStyles(): Plugin {
+type Design = 'v1' | 'v2' | 'v3';
+
+// Shared Vue templates keep behavior; V2 and V3 each replace every reached scoped sheet with
+// their own file before Vue compiles. Missing sheets fail the build, never fall back to V1.
+function isolateComponentStyles(design: 'v2' | 'v3'): Plugin {
   const src = path.resolve(__dirname, 'src');
   return {
-    name: 'storefront-v2-component-styles',
+    name: `storefront-${design}-component-styles`,
     enforce: 'pre',
     transform(source, id) {
       const relative = storefrontSfcPath(src, id);
-      if (!relative || relative.startsWith('design-v2/')) return;
+      if (!relative || relative.startsWith(`design-${design}/`)) return;
       return source.replace(/<style\b([^>]*)>[\s\S]*?<\/style>/g, (_, attrs: string) => {
-        if (attrs.trim() !== 'scoped') throw new Error('Declare a V2 sheet for ' + relative);
-        const stylesheet = 'assets/styles-v2/sfc/' + relative.replace(/\.vue$/, '.css');
-        if (!existsSync(path.join(src, stylesheet))) throw new Error('Missing isolated V2 CSS: ' + stylesheet);
+        if (attrs.trim() !== 'scoped') throw new Error(`Declare a ${design.toUpperCase()} sheet for ` + relative);
+        const stylesheet = `assets/styles-${design}/sfc/` + relative.replace(/\.vue$/, '.css');
+        if (!existsSync(path.join(src, stylesheet))) throw new Error(`Missing isolated ${design.toUpperCase()} CSS: ` + stylesheet);
         return '<style scoped src="/src/' + stylesheet + '"></style>';
       });
     },
   };
 }
 
-function assertDesignBoundary(v2: boolean): Plugin {
+function assertDesignBoundary(design: Design): Plugin {
+  const owned: Record<Design, string[]> = {
+    v1: ['/src/assets/styles/', '/src/pages/HomePage.vue'],
+    v2: ['/src/assets/styles-v2/', '/src/design-v2/'],
+    v3: ['/src/assets/styles-v3/', '/src/design-v3/'],
+  };
+  const others = (Object.keys(owned) as Design[]).filter(name => name !== design).flatMap(name => owned[name]);
   return {
     name: 'storefront-design-boundary',
     generateBundle() {
       for (const id of this.getModuleIds()) {
         const file = storefrontModuleId(id);
-        const other = v2
-          ? file.includes('/src/assets/styles/') || file.includes('/src/pages/HomePage.vue')
-          : file.includes('/src/assets/styles-v2/') || file.includes('/src/design-v2/');
-        if (other) this.error('Opposite Storefront design entered this build: ' + id);
+        if (others.some(part => file.includes(part))) this.error('Opposite Storefront design entered this build: ' + id);
       }
     },
   };
@@ -54,6 +59,7 @@ function dualStorefrontPreview(): Plugin {
       const entries = {
         v1: enableStorefrontSwitch(readFileSync(path.join(__dirname, 'dist-dual', 'index.html'), 'utf8')),
         v2: enableStorefrontSwitch(readFileSync(path.join(__dirname, 'dist-dual', 'index-v2.html'), 'utf8')),
+        v3: enableStorefrontSwitch(readFileSync(path.join(__dirname, 'dist-dual', 'index-v3.html'), 'utf8')),
       };
       server.middlewares.use((req, res, next) => {
         const target = storefrontDocument(req);
@@ -65,20 +71,25 @@ function dualStorefrontPreview(): Plugin {
 }
 
 export default defineConfig(({ mode }) => {
-  const v2 = mode === 'storefront-v2';
+  const design: Design = mode === 'storefront-v3' ? 'v3' : mode === 'storefront-v2' ? 'v2' : 'v1';
+  // V1 has no stage of its own; its build drops the routes that would import one.
+  const stage = design === 'v3' ? 'src/design-v3' : 'src/design-v2';
   const dual = mode === 'storefront-dual';
-  const styleRoot = v2 ? 'src/assets/styles-v2' : 'src/assets/styles';
+  const suffix = design === 'v1' ? '' : '-' + design;
+  const styleRoot = 'src/assets/styles' + suffix;
   return {
-  define: { __STOREFRONT_DESIGN__: JSON.stringify(v2 ? 'v2' : 'v1') },
+  define: { __STOREFRONT_DESIGN__: JSON.stringify(design) },
   resolve: { alias: {
     '@storefront-design.css': path.resolve(__dirname, styleRoot, 'main.css'),
     '@storefront-cart-workspace.css': path.resolve(__dirname, styleRoot, 'pages/cart-workspace.css'),
     '@storefront-group-studio.css': path.resolve(__dirname, styleRoot, 'pages/group-studio.css'),
-    '@storefront-home.vue': path.resolve(__dirname, v2 ? 'src/design-v2/StageHome.vue' : 'src/pages/HomePage.vue'),
-    '@storefront-combo-stage.vue': path.resolve(__dirname, v2 ? 'src/design-v2/ComboStage.vue' : 'src/components/common/InactiveComboStage.vue'),
+    '@storefront-home.vue': path.resolve(__dirname, design === 'v1' ? 'src/pages/HomePage.vue' : stage + '/StageHome.vue'),
+    '@storefront-combo-stage.vue': path.resolve(__dirname, design === 'v1' ? 'src/components/common/InactiveComboStage.vue' : stage + '/ComboStage.vue'),
+    '@storefront-pack-tone': path.resolve(__dirname, design === 'v3' ? 'src/design-v3/packTone.ts' : 'src/utils/inactivePackTone.ts'),
+    '@storefront-stage': path.resolve(__dirname, stage),
   } },
-  build: { outDir: dual ? 'dist-dual' : v2 ? 'dist-v2' : 'dist', assetsDir: v2 ? 'assets-v2' : 'assets', manifest: true },
-  plugins: [...(v2 ? [isolateV2ComponentStyles()] : []), vue(), tailwindcss(), assertDesignBoundary(v2), ...(dual ? [dualStorefrontPreview()] : [])],
+  build: { outDir: dual ? 'dist-dual' : 'dist' + suffix, assetsDir: 'assets' + suffix, manifest: true },
+  plugins: [...(design === 'v1' ? [] : [isolateComponentStyles(design)]), vue(), tailwindcss(), assertDesignBoundary(design), ...(dual ? [dualStorefrontPreview()] : [])],
   preview: { proxy: devApiProxy, strictPort: true },
   server: {
     host: "0.0.0.0",

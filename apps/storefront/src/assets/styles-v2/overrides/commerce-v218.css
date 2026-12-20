@@ -6,7 +6,6 @@
   --commerce-control-line: #d7d1c8;
   --commerce-success: #216846;
   --commerce-success-bg: #e9f4ed;
-  --commerce-success-line: color-mix(in srgb, var(--commerce-success) 32%, var(--commerce-paper));
 }
 
 /* Subtle neutral scrollbar across viewport, drawers, and carousels (keeps accent budget clean) */

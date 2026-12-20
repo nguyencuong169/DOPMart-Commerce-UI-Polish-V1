@@ -4,7 +4,7 @@ import { RouterLink } from 'vue-router';
 import { LayoutDashboard, Package, Heart, MapPin, UserRound, Banknote, Settings, Bell, ChevronRight, Ticket, UsersRound } from '@lucide/vue';
 import { remote } from '../../services/customer';
 import { auth } from '../../stores/auth';
-const v2=__STOREFRONT_DESIGN__ === "v2";
+const v2=__STOREFRONT_DESIGN__ !== "v1";
 const props=defineProps<{current:string;showNotificationPreferences?:boolean}>();
 const nav=ref<HTMLElement|null>(null);
 async function revealCurrent(){

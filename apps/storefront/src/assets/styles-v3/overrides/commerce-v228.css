@@ -1,0 +1,11 @@
+/* Commerce Canvas, Promo & Neutral Palette Tokens */
+:root {
+  --commerce-canvas: #f7f5f1;
+  --commerce-neutral: #f5f4f0;
+  --commerce-paper: #fff;
+  --commerce-promo-warm: #fff0d8;
+  --commerce-promo-gold: #ffe6ad;
+  --commerce-action-soft: var(--commerce-neutral);
+  --surface-canvas: var(--commerce-canvas);
+  --border-hairline: #e5e2dc;
+}

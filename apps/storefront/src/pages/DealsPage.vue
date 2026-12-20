@@ -27,7 +27,7 @@ import { discountPercent } from "../utils/discountPercent";
 import * as customer from "../services/customer";
 
 const router = useRouter();
-const v2 = __STOREFRONT_DESIGN__ === "v2";
+const v2 = __STOREFRONT_DESIGN__ !== "v1";
 const { lines: basketLines, forGroup, route: basketRoute } = useBrowseBasket();
 const basketCount = computed(() => basketLines.value.reduce((sum, line) => sum + line.qty, 0));
 type StageVoucherStatus = "available" | "expired" | "exhausted" | "scheduled" | "paused" | "archived";

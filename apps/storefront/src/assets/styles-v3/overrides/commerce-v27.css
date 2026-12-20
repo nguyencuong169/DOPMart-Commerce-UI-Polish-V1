@@ -1,0 +1,9 @@
+/* Commerce Action, Focus & Skeleton Palette Tokens */
+:root {
+  --commerce-action: #b82d35;
+  --commerce-action-hover: #98232b;
+  --commerce-action-soft: #fff1ef;
+  --commerce-skeleton: #eeebe5;
+  --commerce-skeleton-highlight: #f8f6f2;
+  --commerce-focus: #a82436;
+}

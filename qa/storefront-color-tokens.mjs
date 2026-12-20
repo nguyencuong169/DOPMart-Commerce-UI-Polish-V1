@@ -4,13 +4,57 @@ const git = (...args) => execFileSync('git', args, {encoding:'utf8',maxBuffer:32
 const root='apps/storefront/src/';
 
 const v2Root = root + 'assets/styles-v2/';
-const stageTokens = new Map([['--v2-stage-navy', '#13306b'], ['--v2-stage-night', '#0f2e66'], ['--v2-stage-yellow', '#f2b81a'], ['--v2-stage-sun', '#ffd21f'], ['--v2-stage-orange', '#f26a1b'], ['--v2-stage-purple', '#6b2e8f'], ['--v2-stage-ice', '#cfe6ff'], ['--v2-stage-cloud', '#dce9ff'], ['--v2-stage-sky', '#c9dbfa'], ['--v2-stage-cream', '#fff6e6'], ['--v2-stage-cream-dark', '#ffe7b0'], ['--v2-stage-coral', '#ffb38a'], ['--v2-stage-rose', '#ffb3cf'], ['--v2-stage-blush', '#fff0ec'], ['--v2-stage-green', '#1f7a3a'], ['--v2-stage-forest', '#145a2a'], ['--v2-stage-mint', '#eaf7ef'], ['--v2-stage-mint-deep', '#cdebd8'], ['--v2-stage-olive', '#9bbe6a'], ['--v2-stage-wine', '#6e1520'], ['--v2-stage-dop-red', '#a8222d'], ['--v2-stage-deals', '#9e1b27'], ['--v2-stage-beam', '#c9343f'], ['--v2-stage-deep-red', '#a20d25'], ['--v2-stage-cocoa', '#2a1f1a'], ['--v2-stage-pepper', '#2a1205'], ['--v2-stage-gold', '#ffc531'], ['--v2-stage-primary', '#c8102e'], ['--v2-stage-deals-paper', '#fff1c9'], ['--v2-stage-green-paper', '#dcf1e3'], ['--v2-stage-news-paper', '#d3e2fd'], ['--v2-stage-community', '#c2364f'], ['--v2-stage-community-shadow', '#b02d45'], ['--v2-stage-community-paper', '#ffe4e0'], ['--v2-stage-line', '#d9cbbe'], ['--v2-stage-group-light', '#25884a'], ['--v2-stage-combo-outline', '#b5dcc3'], ['--v2-stage-sweet-ink', '#173d1e'], ['--v2-stage-shelf-paper', '#ffe9dc'], ['--v2-stage-shelf-word', '#dc560a'], ['--v2-stage-shelf-sun', '#ffc531'], ['--v2-stage-shelf-leaf', '#1c7a45'], ['--v2-stage-shelf-milk', '#fff4e8'], ['--v2-stage-shelf-line', '#e8b89a']]);
+const v3Root = root + 'assets/styles-v3/';
+const stageTokens = new Map([['--v2-stage-navy', '#13306b'], ['--v2-stage-night', '#0f2e66'], ['--v2-stage-yellow', '#f2b81a'], ['--v2-stage-sun', '#ffd21f'], ['--v2-stage-orange', '#f26a1b'], ['--v2-stage-purple', '#6b2e8f'], ['--v2-stage-ice', '#cfe6ff'], ['--v2-stage-cloud', '#dce9ff'], ['--v2-stage-sky', '#c9dbfa'], ['--v2-stage-cream', '#fff6e6'], ['--v2-stage-cream-dark', '#ffe7b0'], ['--v2-stage-coral', '#ffb38a'], ['--v2-stage-rose', '#ffb3cf'], ['--v2-stage-blush', '#fff0ec'], ['--v2-stage-green', '#1f7a3a'], ['--v2-stage-forest', '#145a2a'], ['--v2-stage-red-bull-gold', '#de9804'], ['--v2-stage-sprite-green', '#016605'], ['--v2-stage-mint', '#eaf7ef'], ['--v2-stage-mint-deep', '#cdebd8'], ['--v2-stage-olive', '#9bbe6a'], ['--v2-stage-wine', '#6e1520'], ['--v2-stage-dop-red', '#a8222d'], ['--v2-stage-deals', '#9e1b27'], ['--v2-stage-beam', '#c9343f'], ['--v2-stage-deep-red', '#a20d25'], ['--v2-stage-cocoa', '#2a1f1a'], ['--v2-stage-pepper', '#2a1205'], ['--v2-stage-gold', '#ffc531'], ['--v2-stage-primary', '#c8102e'], ['--v2-stage-deals-paper', '#fff1c9'], ['--v2-stage-green-paper', '#dcf1e3'], ['--v2-stage-news-paper', '#d3e2fd'], ['--v2-stage-community', '#c2364f'], ['--v2-stage-community-shadow', '#b02d45'], ['--v2-stage-community-paper', '#ffe4e0'], ['--v2-stage-line', '#d9cbbe'], ['--v2-stage-group-light', '#25884a'], ['--v2-stage-combo-outline', '#b5dcc3'], ['--v2-stage-sweet-ink', '#173d1e'], ['--v2-stage-shelf-paper', '#ffe9dc'], ['--v2-stage-shelf-word', '#dc560a'], ['--v2-stage-shelf-sun', '#ffc531'], ['--v2-stage-shelf-leaf', '#1c7a45'], ['--v2-stage-shelf-milk', '#fff4e8'], ['--v2-stage-shelf-line', '#e8b89a']]);
+const packStageTokens = new Map([
+  ['--v2-stage-pack-can-gold-top', '#ffc234'],
+  ['--v2-stage-pack-can-gold-base', '#e59008'],
+  ['--v2-stage-pack-tomato-top', '#ea4a39'],
+  ['--v2-stage-pack-tomato-base', '#b82326'],
+  ['--v2-stage-pack-dairy-blue-top', '#318ddd'],
+  ['--v2-stage-pack-dairy-blue-base', '#1e51a8'],
+  ['--v2-stage-pack-olive-top', '#7fa12a'],
+  ['--v2-stage-pack-olive-base', '#58741f'],
+  ['--v2-stage-pack-zoo-blue-top', '#07a1bc'],
+  ['--v2-stage-pack-zoo-blue-base', '#0778a6'],
+  ['--v2-stage-pack-corn-top', '#a3cd31'],
+  ['--v2-stage-pack-corn-base', '#5e9b28'],
+  ['--v2-stage-pack-pumpkin-top', '#fb903d'],
+  ['--v2-stage-pack-pumpkin-base', '#ef681f'],
+  ['--v2-stage-pack-emerald-top', '#18a76d'],
+  ['--v2-stage-pack-emerald-base', '#08714a'],
+  ['--v2-stage-pack-squid-top', '#9250b0'],
+  ['--v2-stage-pack-squid-base', '#63328c'],
+  ['--v2-stage-pack-peach-top', '#fa933c'],
+  ['--v2-stage-pack-peach-base', '#e66439'],
+  ['--v2-stage-pack-strawberry-top', '#e85072'],
+  ['--v2-stage-pack-strawberry-base', '#bb2e52'],
+  ['--v2-stage-pack-grape-top', '#9850cd'],
+  ['--v2-stage-pack-grape-base', '#622ba0'],
+  ['--v2-stage-pack-cheese-top', '#ffda3d'],
+  ['--v2-stage-pack-cheese-base', '#ffb514'],
+  ['--v2-stage-pack-nori-top', '#127081'],
+  ['--v2-stage-pack-nori-base', '#075361'],
+  ['--v2-stage-pack-cobalt-top', '#335fbc'],
+  ['--v2-stage-pack-cobalt-base', '#164494'],
+  ['--v2-stage-pack-rice-top', '#ffe07e'],
+  ['--v2-stage-pack-rice-base', '#f3b944'],
+  ['--v2-stage-pack-milk-top', '#80c7f2'],
+  ['--v2-stage-pack-milk-base', '#e4f6ff'],
+  ['--v2-stage-market', '#ffe8c8'],
+  ['--v2-stage-bulletin', '#e2edff'],
+  ['--v2-stage-office-paper', '#fff7ed'],
+  ['--v2-stage-sky-ink', '#123e64'],
+]);
 function removeApprovedStageDeclarations(path, source){
-  if(path!==v2Root+'tokens/stage-v2.css')return source;
+  if(path!==v2Root+'tokens/stage-v2.css'&&path!==v3Root+'tokens/stage-v2.css')return source;
   return source.replace(/^([ \t]*)(--v2-stage-[\w-]+):\s*(#[\da-f]{6});[ \t]*$/gim,
-    (line,indent,name,value)=>stageTokens.get(name)===value.toLowerCase()?indent+name+': var(--approved-stage-color);':line);
+    (line,indent,name,value)=>(stageTokens.get(name) ?? packStageTokens.get(name))===value.toLowerCase()?indent+name+': var(--approved-stage-color);':line);
 }
-function copiedV1Sheet(path){
+// A copied sheet inherits only the literals of the sheet it was copied from.
+function copiedSheet(path){
+  if(path.startsWith(v3Root))return v2Root+path.slice(v3Root.length);
+  if(path.startsWith(root+'design-v3/'))return root+'design-v2/'+path.slice((root+'design-v3/').length);
   if(!path.startsWith(v2Root))return undefined;
   const rel=path.slice(v2Root.length);
   return rel.startsWith('sfc/') ? root+rel.slice(4).replace(/\.css$/i,'.vue') : root+'assets/styles/'+rel;
@@ -46,9 +90,9 @@ function main(){
  const oldPaths=new Set(git('ls-tree','-r','--name-only','-z',base,'--',root).split('\0'));
  const failures=[];
  for(const p of paths){
-   const inherited=copiedV1Sheet(p);
+   const inherited=copiedSheet(p);
    const source=oldPaths.has(p)?p:inherited&&oldPaths.has(inherited)?inherited:undefined;
-   const before=source?removeApprovedStageDeclarations(p,git('show',base+':'+source)):'';
+   const before=source?removeApprovedStageDeclarations(source,git('show',base+':'+source)):'';
    const after=removeApprovedStageDeclarations(p,git('show',head+':'+p));
    for(const color of additions(before,after))failures.push(p+' — '+color);
  }

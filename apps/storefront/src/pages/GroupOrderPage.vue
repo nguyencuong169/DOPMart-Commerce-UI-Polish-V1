@@ -18,7 +18,7 @@ type GroupMember = { id:string; customerId:string; isMe?:boolean; readyAt?:strin
 type Group = { id:string; inviteCode:string; revision?:number; name:string; status:string; expiresAt:string; createdAt:string; ownerId:string; owner:{id:string;name:string}; isOwner:boolean; isMember:boolean; members:GroupMember[]; items:GroupItem[]; total:number; itemCount:number; orderId?:string|null; checkoutInProgress?:boolean; order?:{id:string;status:string;total:number;subtotal:number;shippingFee:number;merchandiseDiscount:number;shippingDiscount:number}|null };
 type Quote = {reviewToken:string;subtotal:number;shippingFee:number;discount:number;merchandiseDiscount:number;shippingDiscount:number;total:number};
 const route=useRoute(),router=useRouter();
-const groupStage=__STOREFRONT_DESIGN__==='v2';
+const groupStage=__STOREFRONT_DESIGN__ !== 'v1';
 const code=computed(()=>String(route.params.code||""));
 const inviteLink=computed(()=>new URL(router.resolve({name:"group-order",params:{code:code.value}}).href,window.location.origin).href);
 const inviteInput=ref<HTMLInputElement|null>(null);

@@ -6,11 +6,14 @@ import { resolveProductImageUrl } from '../../utils/productArtwork';
 const props=withDefaults(defineProps<{product?:Pick<Product,'id'|'name'|'unit'|'imagePath'>|null;priority?:boolean;eager?:boolean;alt?:string}>(),{priority:false});
 const failed=ref(false);
 const source = computed(() => resolveProductImageUrl(props.product?.imagePath));
-const size = computed(() => productPhotoSize(source.value));
+const size = computed(() => {
+  const photo = productPhotoSize(source.value);
+  return photo && { '--photo-scale': photo.scale, '--photo-foot': photo.foot };
+});
 watch(source,()=>{failed.value=false;});
 </script>
 <template>
-  <img v-if="source && !failed" :src="source" :style="size && { '--photo-scale': size.scale }" :alt="alt??product?.name??'Sản phẩm'" width="240" height="240" :loading="priority || eager ? 'eager' : 'lazy'" decoding="async" :fetchpriority="priority?'high':'auto'" @error="failed=true"/>
+  <img v-if="source && !failed" :src="source" :style="size" :alt="alt??product?.name??'Sản phẩm'" width="240" height="240" :loading="priority || eager ? 'eager' : 'lazy'" decoding="async" :fetchpriority="priority?'high':'auto'" @error="failed=true"/>
 </template>
 
 <style scoped>

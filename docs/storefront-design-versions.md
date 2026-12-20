@@ -1,25 +1,46 @@
-# DOP Mart Storefront: V1 và V2 Sân khấu màu
+# DOP Mart Storefront: V1, V2 Sân khấu màu và V3 bản đánh giá
 
-V1 là mặc định cho trình duyệt mới. Nút **Chuyển sang V2** hoặc **Chuyển sang V1**
-nằm ở footer khi chạy Storefront bình thường, không cần mở một chế độ preview riêng.
+| Bản | Vai trò | Mở bằng | Mã riêng | Bản build |
+|---|---|---|---|---|
+| V1 | Mặc định | `?ui=v1` | `assets/styles/` | `dist/assets` |
+| V2 | Sân khấu màu đã duyệt trên master | `?ui=v2` | `design-v2/`, `assets/styles-v2/` | `dist-v2/assets-v2` |
+| V3 | Bản thử để chủ dự án đánh giá | `?ui=v3` | `design-v3/`, `assets/styles-v3/` | `dist-v3/assets-v3` |
+
+V1 là mặc định cho trình duyệt mới. Footer có nút chuyển sang hai bản còn lại, khi chạy Storefront bình thường, không cần mở một chế độ preview riêng.
 
 - **Phát triển:** chạy `npm run dev:storefront` như trước và mở `http://localhost:5173`.
-  Có thể dùng `npm run dev` để chạy luôn API và Admin. V1/V2 dùng cùng port nhưng
-  module phát triển đi qua hai đường dẫn nội bộ riêng, không trộn CSS.
-- **Bản build:** `npm run build` đóng gói cả hai vào `dist`; `npm start`
+  Có thể dùng `npm run dev` để chạy luôn API và Admin. Ba bản dùng cùng port nhưng
+  module phát triển đi qua các đường dẫn nội bộ riêng, không trộn CSS.
+- **Bản build:** `npm run build` đóng gói cả ba vào `dist`; `npm start`
   phục vụ cùng API trên port 3000. Người dùng chỉ bấm footer, không chạy lệnh build.
 - Chạy `npm run build -w @dopmart/storefront` để đóng gói riêng Storefront.
-  Lệnh tạo `dist` (V1), `dist-v2` (V2) và `dist-dual` (cả hai).
+  Lệnh tạo `dist` (V1), `dist-v2` (V2), `dist-v3` (V3) và `dist-dual` (cả ba).
   Dùng `npm run preview -w @dopmart/storefront` để xem bản ghép trên cổng 5173.
 - Khi cần chạy riêng từng giao diện mà không có nút đổi, dùng
   `npm exec -w @dopmart/storefront -- vite` cho V1 hoặc
-  `npm exec -w @dopmart/storefront -- vite --mode storefront-v2` cho V2.
+  `npm exec -w @dopmart/storefront -- vite --mode storefront-v2` cho V2,
+  `--mode storefront-v3` cho V3.
 
-Có thể mở trực tiếp `?ui=v2` hoặc `?ui=v1`. Máy chủ chọn đúng tài liệu
+Có thể mở trực tiếp `?ui=v1`, `?ui=v2` hoặc `?ui=v3`. Máy chủ chọn đúng tài liệu
 trước khi tải CSS/JS, ghi nhớ lựa chọn bằng cookie trong 30 ngày và giữ đường dẫn,
 bộ lọc, hash, tài khoản và giỏ. Đổi bản tải lại trang. Không hiện nút khi có
-thao tác checkout cá nhân/nhóm hoặc lựa chọn giỏ chưa lưu. Link chỉ có ở V2
+thao tác checkout cá nhân/nhóm hoặc lựa chọn giỏ chưa lưu. Link chỉ có ở V2 và V3
 chuyển về trang chủ khi chọn V1.
+
+## V3 khác V2 ở đâu
+
+- Nền thẻ lấy màu in trên bao bì, đủ độ tươi; mọi sản phẩm dùng chung một tỷ lệ kích thước.
+- Thẻ combo rộng theo số món (2 < 3 < 4), mỗi món một cột màu.
+- Bóng sản phẩm gồm bóng thân và bóng trên sàn, giống nhau ở mọi màn.
+- Màn sản phẩm chỉ liệt kê sản phẩm đơn; combo nằm ở `/products?category=combo`.
+- Chuyển động khi vào trang, khi cuộn và khi bấm có ở mọi trang, tắt theo `prefers-reduced-motion`.
+
+Luật chi tiết: `apps/storefront/src/design-v3/COLOR-STAGE.md`. Component dùng chung
+rẽ nhánh bằng `__STOREFRONT_DESIGN__ === 'v3'`; V2 giữ nguyên markup và CSS của master.
+
+**Nếu chọn V3:** thay nội dung `design-v2/` và `styles-v2/` bằng bản V3, đổi các nhánh `v3` thành
+nhánh chung, rồi bỏ mode `storefront-v3`. **Nếu bỏ V3:** xóa `design-v3/`, `styles-v3/`, mode
+`storefront-v3` và các nhánh `v3`. Cả hai cách đều không đụng tới V1.
 
 ## Ranh giới CSS
 

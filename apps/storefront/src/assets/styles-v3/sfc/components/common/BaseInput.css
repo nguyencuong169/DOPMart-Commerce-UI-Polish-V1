@@ -1,0 +1,3 @@
+
+.ui-base-input-field { display: grid; gap: 8px; }
+input:focus-visible { outline: 2px solid var(--commerce-focus, var(--primary)); outline-offset: 2px; }

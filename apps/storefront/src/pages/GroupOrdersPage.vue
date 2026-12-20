@@ -10,7 +10,7 @@ import { actions } from '../runtime/storefront';
 import { groupCreateNotice, groupStageEntry, isGroupFinished, parseGroupInvite, type CreatedGroup } from '../utils/groupLifecycle';
 const loading=ref(true);
 const router=useRouter();
-const v2=__STOREFRONT_DESIGN__==='v2';
+const v2=__STOREFRONT_DESIGN__ !== 'v1';
 const signedIn=customer.connected;
 const remote=customer.remote;
 const groupName=ref('');

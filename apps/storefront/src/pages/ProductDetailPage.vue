@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { productFloorStyle } from '../utils/productFloor';
+import { stageTones } from '@storefront-pack-tone';
 import BreadcrumbTrail from "../components/common/BreadcrumbTrail.vue";
 import EmptyState from "../components/common/EmptyState.vue";
 import { computed, defineAsyncComponent, ref, watch, onBeforeUnmount } from "vue";
@@ -46,6 +47,8 @@ import { purchasePlan, pairPlan } from "../utils/productPurchase";
 import { stockLimit } from "../utils/guestCart";
 import { discountPercent } from "../utils/discountPercent";
 import { formatMoney } from "../utils/formatMoney";
+import { useComboColumns } from '../composables/useComboColumns';
+import { fillComboRows } from '../utils/comboRows';
 import ProductCard from "../components/ProductCard.vue";
 import HorizontalCarousel from "../components/common/HorizontalCarousel.vue";
 import SectionHeader from "../components/common/SectionHeader.vue";
@@ -77,9 +80,10 @@ function onUnitKeydown(event: KeyboardEvent, index: number) {
 }
 
 const route = useRoute();
-const v2 = __STOREFRONT_DESIGN__ === 'v2';
-const NotFoundStage = __STOREFRONT_DESIGN__ === 'v2'
-  ? defineAsyncComponent(() => import('../design-v2/NotFoundStage.vue'))
+const v2 = __STOREFRONT_DESIGN__ !== 'v1';
+const v3 = __STOREFRONT_DESIGN__ === 'v3';
+const NotFoundStage = __STOREFRONT_DESIGN__ !== 'v1'
+  ? defineAsyncComponent(() => import('@storefront-stage/NotFoundStage.vue'))
   : null;
 const currentProduct = ref<Product | null>(null);
 const p = computed(() => currentProduct.value);
@@ -180,6 +184,8 @@ const companion = computed(
     pairChoices.value.find(canPair) ??
     pairChoices.value[0],
 );
+const pairItems = computed(() => p.value && companion.value ? [p.value, companion.value].map(pairArtwork) : []);
+const pairTones = computed(() => stageTones(pairItems.value));
 const bundle = computed(() => {
   const first=p.value, second=companion.value;
   if (!v2 || !first || !second) return pairPlan(first,second,basketLines.value);
@@ -195,6 +201,7 @@ const related = computed(() =>
       })
     : [],
 );
+const comboColumns = useComboColumns();
 const sameShelf = computed(() => {
   const item=p.value;
   if (!v2 || !item) return [];
@@ -203,7 +210,10 @@ const sameShelf = computed(() => {
     .map(x=>[x.id,x])).values()];
   const snackEdit = item.id === 'sku-12880' ? ['sku-26122','sku-12255','sku-23352','sku-29031'] : [];
   const featured = snackEdit.flatMap(id=>nearby.filter(x=>x.id===id));
-  return [...featured,...nearby.filter(x=>!snackEdit.includes(x.id))].slice(0,4);
+  const shelf = [...featured,...nearby.filter(x=>!snackEdit.includes(x.id))];
+  return (v3 && item.category === 'combo'
+    ? fillComboRows(shelf, x => Math.min(4, comboComposition.value.get(x.id)?.length ?? 2), comboColumns.value)
+    : shelf).slice(0,4);
 });
 const comboLines = computed(() =>
   p.value ? (comboComposition.value.get(p.value.id) ?? []) : [],
@@ -877,10 +887,16 @@ void refreshComboContents();
             </details>
           </div>
           <div class="v2-pdp-pair-card">
-            <div class="v2-pdp-pair-preview" aria-hidden="true">
+            <div v-if="!v3" class="v2-pdp-pair-preview" aria-hidden="true">
               <div><ProductArtworkImage :product="pairArtwork(p)" alt=""/></div>
               <Plus :size="21" />
               <div><ProductArtworkImage :product="pairArtwork(companion)" alt=""/></div>
+            </div>
+            <div v-else class="v2-pdp-pair-preview" aria-hidden="true" data-count="2">
+              <div v-for="(item, i) in pairItems" :key="item.id" class="v2-card-slot" data-v2-tone="pack" :style="pairTones[i]">
+                <ComboArtwork v-if="item.category === 'combo'" :items="comboArt"/>
+                <ProductArtworkImage v-else :product="item" alt=""/>
+              </div>
             </div>
             <div class="v2-pdp-pair-offer">
               <span><strong>{{ p.name }} + {{ companion.name }}</strong>

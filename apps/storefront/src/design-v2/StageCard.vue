@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, reactive, ref } from 'vue';
 import { ArrowUpRight, Plus, Check } from '@lucide/vue';
 import { RouterLink } from 'vue-router';
 import ProductArtworkImage from '../components/common/ProductArtworkImage.vue';
@@ -8,14 +8,31 @@ import { useBrowseBasket } from '../composables/useBrowseBasket';
 import { formatMoney } from '../utils/formatMoney';
 import { discountPercent } from '../utils/discountPercent';
 import type { Product } from '../types';
-import { stageArtwork, stageAvailable, stageBasketState, stageUnit } from './stageMerchandising';
-const props = defineProps<{ product: Product; kind?: 'new' | 'deal' | 'combo'; tone: string; word?: string; spotlight?: boolean }>();
+import { stageArtwork, stageAvailable, stageBasketState, stageComboProductIds, stageUnit, stageWord } from './stageMerchandising';
+import { stageCloud, stagePackTone, stageToneFromImage } from './stagePackTheme';
+const props = defineProps<{ product: Product; kind: 'new' | 'deal' | 'combo'; spotlight?: boolean }>();
 const { add, lines, blocked, forGroup } = useBrowseBasket();
 const adding = ref(false);
 const unit = computed(() => stageUnit(props.product));
 const pack = computed(() => stageArtwork(props.product));
 const soldOut = computed(() => !stageAvailable(props.product));
-const linked = computed(() => [...new Set((props.product.comboItems ?? []).map(line => line.productId))].map(id => products.find(p=>p.id===id)).filter((p):p is Product=>!!p).map(stageArtwork));
+const linked = computed(() => stageComboProductIds(props.product)
+  .map(id => ({ id, product: products.find(p => p.id === id) }))
+  .map(entry => ({ id: entry.id, pack: entry.product ? stageArtwork(entry.product) : null })));
+const visiblePacks = computed(() => linked.value.slice(0, 4));
+const isMulti = computed(() => props.kind === 'combo' && visiblePacks.value.length > 1);
+const photograph = computed(() => props.kind === 'combo' && linked.value.length === 1
+  ? linked.value[0]?.pack : pack.value);
+const word = computed(() => props.kind === 'new' ? stageWord(props.product) : undefined);
+const cloud = computed(() => props.kind === 'new' ? stageCloud(pack.value) : undefined);
+const sensed = reactive<Record<string, string | undefined>>({});
+const toneFor = (product?: Product | null) => product
+  ? stagePackTone(product) ?? (product.imagePath ? sensed[product.imagePath] : undefined) : undefined;
+function sense(event: Event, product?: Product | null) {
+  if (!product?.imagePath || stagePackTone(product) || !(event.currentTarget instanceof HTMLImageElement)) return;
+  const tone = stageToneFromImage(event.currentTarget);
+  if (tone) sensed[product.imagePath] = tone;
+}
 const comboLine = computed(() => (props.product.comboItems ?? []).map(line => {
   const item = products.find(p=>p.id===line.productId);
   return item ? `${line.qty > 1 ? line.qty + '× ' : ''}${item.name}` : '';
@@ -35,27 +52,32 @@ async function choose() {
 </script>
 
 <template>
-  <article class="v2-stage-card" :data-tone="tone" :data-kind="kind" :data-spotlight="spotlight || undefined">
+  <article class="v2-stage-card" :data-tone="kind === 'combo' ? undefined : toneFor(pack)"
+    :data-kind="kind" :data-cloud="cloud" :data-spotlight="spotlight || undefined"
+    :data-pack-count="kind === 'combo' ? visiblePacks.length : undefined">
     <span v-if="spotlight" class="v2-spotlight-label">COMBO NỔI BẬT</span>
     <RouterLink class="v2-card-stage" :to="{name:'pdp',query:{id:product.id}}" :aria-label="'Xem '+product.name">
       <span v-if="word" aria-hidden="true" class="v2-card-word">{{ word }}</span>
       <span v-if="kind==='new'||(saving&&(kind!=='combo'||spotlight))" class="v2-card-tag">{{ kind==='new'?'MỚI':'−'+saving+'%' }}</span>
-      <span class="v2-card-photos" :data-pair="linked.length>1 || undefined" :data-count="Math.min(linked.length,4)">
-        <template v-if="linked.length>1"><ProductArtworkImage v-for="p in linked.slice(0,4)" :key="p.id" :product="p" alt="" /></template>
-        <ProductArtworkImage v-else :product="pack" alt="" />
+      <span v-if="isMulti" class="v2-card-photos v2-combo-photos" :style="{ '--stage-pack-count': visiblePacks.length }">
+        <span v-for="(entry,index) in visiblePacks" :key="entry.id" class="v2-combo-lane" :data-tone="toneFor(entry.pack)">
+          <ProductArtworkImage v-if="entry.pack" :product="entry.pack" alt="" @load="sense($event, entry.pack)" />
+          <span v-if="index>0" class="v2-combo-plus" aria-hidden="true">+</span>
+        </span>
       </span>
-      <span v-if="kind==='combo'&&linked.length===2" class="v2-combo-plus" aria-hidden="true">+</span>
+      <span v-else class="v2-card-photos">
+        <ProductArtworkImage :product="photograph" alt="" @load="sense($event, photograph)" />
+      </span>
       <span v-if="linked.length>4" class="v2-combo-more">+{{ linked.length-4 }} món</span>
     </RouterLink>
     <div class="v2-card-info">
       <RouterLink v-if="kind==='deal'" class="v2-card-name" :to="{name:'pdp',query:{id:product.id}}">{{ product.name }}</RouterLink>
-      <div v-else>
+      <div v-else-if="kind==='combo'">
         <RouterLink class="v2-card-name" :to="{name:'pdp',query:{id:product.id}}">{{ product.name }}</RouterLink>
-        <p v-if="kind==='combo'&&comboLine">{{ comboLine }}</p>
-        <p v-else-if="kind!=='combo'" class="v2-card-price"><strong>{{ formatMoney(price) }}</strong><small>{{ unit?.name || product.unit }}</small><del v-if="saving&&old">{{ formatMoney(old) }}</del></p>
+        <p v-if="comboLine">{{ comboLine }}</p>
       </div>
-      <p v-if="kind==='deal'" class="v2-card-price"><strong>{{ formatMoney(price) }}</strong><small>{{ unit?.name || product.unit }}</small><del v-if="saving&&old">{{ formatMoney(old) }}</del></p>
-      <p v-if="kind==='combo'" class="v2-card-price"><strong>{{ formatMoney(price) }}</strong><span v-if="saving&&old"><del>{{ formatMoney(old) }}</del> · −{{ saving }}%</span></p>
+      <p v-if="kind!=='combo'" class="v2-card-price"><strong>{{ formatMoney(price) }}</strong><small>{{ unit?.name || product.unit }}</small><del v-if="saving&&old">{{ formatMoney(old) }}</del></p>
+      <p v-else class="v2-card-price"><strong>{{ formatMoney(price) }}</strong><span v-if="saving&&old"><del>{{ formatMoney(old) }}</del> · −{{ saving }}%</span></p>
       <button type="button" class="v2-pick" :data-in-basket="quantity > 0 || undefined" :disabled="soldOut||blocked||adding||atLimit" :aria-busy="adding"
         :aria-label="(soldOut?'Hết hàng: ':atLimit?'Đã đạt giới hạn: ':'Thêm ')+product.name+' · '+(unit?.name || product.unit)+' vào '+(forGroup?'giỏ nhóm':'giỏ hàng')+(quantity?', đang có '+quantity:'')"
         @click="choose">

@@ -35,6 +35,17 @@ describe('visible packaging size', () => {
     expect(photo('07617/studio-carton.webp').edge).toBeGreaterThan(photo('07617/studio-pack.webp').edge);
   });
 
+  it('puts packs of different heights on one floor and reports the width a row must fit', () => {
+    for (const file of ['04990/can.webp','00334/studio-product.webp','12880/packshot.webp','00058/packshot.webp']) {
+      const size = photo(file);
+      expect(size.foot).toBeGreaterThanOrEqual(0);
+      expect(size.foot).toBeLessThan(.3);
+      expect(size.width).toBeGreaterThan(0);
+      expect(size.width).toBeLessThanOrEqual(1);
+    }
+    expect(photo('00058/packshot.webp').width).toBeGreaterThan(photo('04990/can.webp').width);
+  });
+
   it('matches only the known asset on any API host', () => {
     expect(productPhotoSize('https://api.example.com/uploads/products/sku-00355/box.webp?v=2')).toEqual(photo('00355/box.webp'));
     expect(productPhotoSize('/uploads/products/sku-00355/new.webp')).toBeUndefined();

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { stageTone } from '@storefront-pack-tone';
 import BreadcrumbTrail from "../components/common/BreadcrumbTrail.vue";
 import EmptyState from "../components/common/EmptyState.vue";
 import PurchasePageHeader from "../components/common/PurchasePageHeader.vue";
@@ -56,7 +57,8 @@ import CartGroupEntry from "../components/common/CartGroupEntry.vue";
 // This route is the personal basket, including the add buttons on its recommended items.
 // Switching mode does not forget the active group or change either basket.
 setShoppingMode("personal");
-const v2 = __STOREFRONT_DESIGN__ === "v2";
+const v2 = __STOREFRONT_DESIGN__ !== "v1";
+const v3 = __STOREFRONT_DESIGN__ === "v3";
 const cartTitle = computed(() => groupMenuVisible.value ? "Giỏ cá nhân" : "Giỏ hàng");
 const budgetOptions = [
   { value: 0, label: "Mọi mức giá" },
@@ -91,7 +93,7 @@ const reviewRequired = computed(() =>
 const budget = ref(0);
 const cartSuggestions = computed(() =>
   recommendations(
-    products.filter((p) => !budget.value || p.price <= budget.value),
+    products.filter((p) => (!budget.value || p.price <= budget.value) && !(v3 && p.category === 'combo')),
     {
       mode: enriched.value.length ? "pair" : "personal",
       anchor: enriched.value.map((i) => i.product),
@@ -323,7 +325,8 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id));
                 <RouterLink
                   :to="{ name: 'pdp', query: { id: item.productId || item.id } }"
                   class="cart25-image"
-                  :data-stage-category="v2 ? item.product.category : undefined"
+                  :data-stage-category="v2 && !v3 ? item.product.category : undefined"
+                  :data-v2-tone="v3 ? 'pack' : undefined" :style="v3 && item.product.category !== 'combo' ? stageTone(item.product) : undefined"
                   :aria-label="'Xem ' + item.product.name"
                   ><CatalogProductArtwork :product="item.product"
                 /></RouterLink>

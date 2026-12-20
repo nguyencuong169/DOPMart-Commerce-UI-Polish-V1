@@ -30,7 +30,8 @@ import { actions } from "../runtime/storefront";
 // Discounted products are reached through the "Đang giảm giá" filter and the /deals page, not as a category.
 const catList = computed(() => categories.filter(c => c.id !== 'sale'));
 const route=useRoute(),router=useRouter();
-const v2 = __STOREFRONT_DESIGN__ === 'v2';
+const v2 = __STOREFRONT_DESIGN__ !== 'v1';
+const v3 = __STOREFRONT_DESIGN__ === 'v3';
 // The V2 artboard reserves skeletons for a genuinely slow first load.
 const showV2CatalogSkeleton = ref(false);
 if (v2) {
@@ -61,7 +62,11 @@ const requestedComboFacet=computed(()=>v2Combo.value && typeof route.query.combo
 const comboFacet=computed(()=>comboFacets.value.some(category=>category.id===requestedComboFacet.value)
   ? requestedComboFacet.value
   : '');
-const filtered=computed(()=>comboFacet.value
+// V3 product shelves hold single products; bundles have their own stage, one link away.
+const hiddenCombos=computed(()=>v3 && !isComboView.value ? storeFiltered.value.filter(item=>item.category==='combo').length : 0);
+const filtered=computed(()=>hiddenCombos.value
+  ? storeFiltered.value.filter(item=>item.category!=='combo')
+  : comboFacet.value
   ? storeFiltered.value.filter(item=>comboComposition.value.get(item.id)?.some(({product})=>product.category===comboFacet.value))
   : storeFiltered.value);
 const totalPages=computed(()=>Math.max(1,Math.ceil(filtered.value.length/PAGE_SIZE)));
@@ -257,7 +262,7 @@ const stageTitle = computed(() => catalog.query.trim() ? `Kết quả cho “${c
 const shelfWord = computed(() => catalog.query.trim() ? '' : (catalog.category === 'snacks'
   ? 'GIÒN RỤM' : catalog.category === 'all' ? 'DOP MART' : currentCategory.value.toLocaleUpperCase('vi')));
 const shelfCombo = computed(() => {
-  if (!v2 || catalog.category === 'all' || isComboView.value || catalog.page !== 1
+  if (!v2 || v3 || catalog.category === 'all' || isComboView.value || catalog.page !== 1
     || catalog.query.trim() || hasActiveFilters.value || !pageItems.value.length) return null;
   return products.find((item) => {
     if (item.category !== 'combo' || stockLimit(item) < 1) return false;
@@ -413,6 +418,9 @@ function count(id: string) {
               </button>
             </div>
           </div>
+          <p v-if="hiddenCombos && (catalog.query.trim() || hasActiveFilters)" class="commerce28-match-note">
+            Có thêm {{ hiddenCombos }} combo phù hợp. <button type="button" class="purchase-text-link" @click="category('combo')">Xem combo</button>
+          </p>
           <p v-if="approximate" class="commerce28-match-note">Bao gồm kết quả gần đúng theo từ khóa của bạn.</p>
           <div v-show="!v2 || mobileFiltersOpen" class="catalog-controls-row" @keydown.esc="onV2FilterEscape">
             <template v-if="!v2">
@@ -504,7 +512,7 @@ function count(id: string) {
             <EmptyState v-else-if="error&&!hasCatalogSnapshot" variant="error" title="Chưa tải được sản phẩm" message="Kiểm tra kết nối và thử lại." action-label="Thử lại" @action="loadProducts"/>
             <div v-else-if="filtered.length" class="product-grid commerce-adaptive-grid" :class="{ 'commerce-adaptive-grid--combo': isComboView }">
                 <ProductGrid v-if="!v2Combo || comboResultItems.length"
-                  :items="v2Combo ? comboResultItems : pageItems.slice(0, comboSplit)" :stage-add="v2 && !v2Combo" :eager-count="4" :search-card-titles="searchCardTitles"
+                  :items="v2Combo ? comboResultItems : pageItems.slice(0, comboSplit)" :keep-order="mode === 'list' || catalog.sort !== 'popular'" :stage-add="v2 && !v2Combo" :eager-count="4" :search-card-titles="searchCardTitles"
                   @wish="actions.toggleWish"
                 />
                 <section v-if="shelfCombo" class="v2-catalog-shelf-combo" aria-label="Combo cùng kệ">

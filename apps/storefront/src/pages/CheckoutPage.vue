@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { stageTone } from '@storefront-pack-tone';
 import BreadcrumbTrail from "../components/common/BreadcrumbTrail.vue";
 import EmptyState from "../components/common/EmptyState.vue";
 import PurchasePageHeader from "../components/common/PurchasePageHeader.vue";
@@ -57,7 +58,8 @@ import CartReadNotice from "../components/common/CartReadNotice.vue";
 import CheckoutSummary from "../components/common/CheckoutSummary.vue";
 
 const router = useRouter();
-const v2 = __STOREFRONT_DESIGN__ === "v2";
+const v2 = __STOREFRONT_DESIGN__ !== "v1";
+const v3 = __STOREFRONT_DESIGN__ === "v3";
 const reviewSnapshot = ref<{ fingerprint: string; quote: customer.Quote } | null>(null);
 const reviewTitle = ref<HTMLElement>();
 const reviewButton = ref<HTMLButtonElement>();
@@ -707,7 +709,7 @@ async function submit() {
               :key="item.id"
               class="checkout25-order-item"
             >
-              <div class="checkout25-order-image" :data-stage-category="v2 ? item.product.category : undefined">
+              <div class="checkout25-order-image" :data-stage-category="v2 && !v3 ? item.product.category : undefined" :data-v2-tone="v3 ? 'pack' : undefined" :style="v3 && item.product.category !== 'combo' ? stageTone(item.product) : undefined">
                 <CatalogProductArtwork :product="item.product" /><span>{{
                   item.qty
                 }}</span>

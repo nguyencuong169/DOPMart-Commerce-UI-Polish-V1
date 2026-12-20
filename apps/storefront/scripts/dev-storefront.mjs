@@ -6,7 +6,7 @@ import { enableStorefrontSwitch, sendStorefrontDocument, storefrontDocument, sto
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const prefix = '/__storefront/';
-const mode = { v1: 'development', v2: 'storefront-v2' };
+const mode = { v1: 'development', v2: 'storefront-v2', v3: 'storefront-v3' };
 const servers = {};
 const server = createHttpServer();
 async function cleanup() {
@@ -28,7 +28,7 @@ try {
 const main = servers.v1.config.server;
 server.on("request", async (req, res) => {
   try {
-    const assets = /^\/__storefront\/(v1|v2)\//.exec(req.url ?? '');
+    const assets = /^\/__storefront\/(v1|v2|v3)\//.exec(req.url ?? '');
     if (assets) return servers[assets[1]].middlewares(req, res);
     const target = storefrontDocument(req);
     if (target) {
@@ -60,5 +60,5 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
   });
 }
 server.listen(main.port ?? 5173, typeof main.host === 'string' ? main.host : '0.0.0.0', () => {
-  console.log('DOP Mart Storefront (V1/V2): http://localhost:' + server.address().port);
+  console.log('DOP Mart Storefront (V1/V2/V3): http://localhost:' + server.address().port);
 });

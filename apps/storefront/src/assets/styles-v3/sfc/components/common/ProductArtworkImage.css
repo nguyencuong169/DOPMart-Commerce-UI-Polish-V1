@@ -1,0 +1,5 @@
+/* Every product photo in V2 keeps the same real-size ratio, from a cart thumbnail to the main stage.
+   Only the full-resolution zoom shows the file at its own size. */
+img {
+  scale: var(--photo-scale, 1);
+}

@@ -16,7 +16,7 @@ import type { CartItem } from '../types';
 import { computed, ref, watch } from 'vue';
 import { readGuestCart, writeGuestCart, stockLimit, mergeQuantity } from '../utils/guestCart';
 
-const v2 = typeof __STOREFRONT_DESIGN__ !== 'undefined' && __STOREFRONT_DESIGN__ === 'v2';
+const v2 = typeof __STOREFRONT_DESIGN__ !== 'undefined' && __STOREFRONT_DESIGN__ !== 'v1';
 const cartReadPhase = ref<'loading' | 'ready' | 'error' | 'stale'>('loading');
 let verifiedCart = false;
 let cartReadSequence = 0;

@@ -1,0 +1,100 @@
+/* Combo artboard: solid mint stage, real showcase, ingredient-category chips. */
+#catalog-view.v2-catalog.v2-combo-showroom .v2-combo-stage {
+  background: var(--v2-stage-mint-deep);
+  color: var(--v2-stage-forest);
+}
+.v2-combo-stage-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.04fr) minmax(0, .96fr);
+  align-items: center;
+  gap: clamp(18px, 5vw, 72px);
+  padding-block: clamp(15px, 3.8vw, 55px) clamp(12px, 2vw, 26px);
+}
+.v2-combo-stage-layout--solo { grid-template-columns: minmax(0, 1fr); }
+.v2-combo-hero-copy > p:not(.v2-catalog-kicker) {
+  max-width: 36ch;
+  margin-block: clamp(12px, 2vw, 25px) 12px;
+  line-height: 1.55;
+  font-weight: 600;
+}
+.v2-combo-stage-action, .v2-combo-all-products {
+  display: inline-flex;
+  align-items: center;
+  font-weight: 750;
+  min-height: 44px;
+  gap: 6px;
+}
+.v2-combo-stage-action {
+  padding-inline: 15px;
+  border-radius: var(--v2-stage-radius-pill);
+  background: var(--v2-stage-forest);
+  color: var(--v2-stage-mint);
+}
+.v2-combo-stage-action:hover, .v2-combo-all-products:hover { text-decoration: underline; }
+.v2-combo-spotlight {
+  position: relative;
+  border-radius: clamp(16px, 3vw, 30px);
+  min-width: 0;
+  padding: 7px;
+  background: var(--v2-stage-mint);
+}
+.v2-combo-spotlight > h2 {
+  margin: 1px 12px 5px;
+  color: var(--v2-stage-forest);
+  font-size: var(--v2-stage-label-size);
+  line-height: 1.4;
+  font-weight: 900;
+  letter-spacing: .13em;
+  text-transform: uppercase;
+}
+#catalog-view.v2-catalog .v2-combo-spotlight .commerce-product-card {
+  border: 0;
+  border-radius: clamp(14px, 2.5vw, 25px);
+  background: var(--v2-stage-mint);
+  padding: 0;
+}
+#catalog-view.v2-catalog .v2-combo-spotlight .product-media {
+  --v2-shelf-art: var(--v2-stage-mint-deep);
+  height: clamp(145px, 15.7vw, 226px);
+  min-height: 0;
+  padding: 0;
+  border: 0;
+}
+#catalog-view.v2-catalog .v2-combo-spotlight .commerce-card-copy { padding: 11px 12px 3px; }
+#catalog-view.v2-catalog .v2-combo-spotlight .product-title {
+  white-space: normal;
+  font-size: clamp(1rem, 2vw, 1.43rem);
+  color: var(--v2-stage-forest);
+}
+#catalog-view.v2-catalog .v2-combo-spotlight .product-bottom { padding: 2px 12px 9px; }
+#catalog-view.v2-catalog .v2-combo-spotlight .price-now { font-style: italic; }
+.v2-combo-facets {
+  display:flex; gap:8px; align-items:center;
+}
+#catalog-view.v2-catalog .v2-combo-facets button {
+  min-height:44px; border-radius:var(--v2-stage-radius-pill); padding-inline:16px;
+  color:var(--v2-stage-cocoa); background:var(--commerce-paper);
+  border:1.5px solid var(--v2-stage-line,var(--commerce-line));
+  font-size:14px; font-weight:700;
+}
+#catalog-view.v2-catalog .v2-combo-facets button[aria-pressed="true"] {
+  color:var(--commerce-paper); background:var(--v2-stage-green); border-color:var(--v2-stage-green);
+}
+#catalog-view.v2-catalog .v2-combo-stage-action:focus-visible,
+#catalog-view.v2-catalog .v2-combo-all-products:focus-visible {
+  outline: 2px solid var(--v2-stage-forest);
+  outline-offset: 4px;
+}
+
+@media (max-width: 767px) {
+  .v2-combo-stage-layout { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* The six-card shelf reserve would leave hundreds of blank pixels after a
+   short combo list. Keep the loading reserve only for the actual skeleton. */
+#catalog-view.v2-catalog.v2-combo-showroom .catalog213-results:not(:has(.product-grid[aria-busy="true"])) { min-block-size: 0; }
+#catalog-view.v2-catalog.v2-combo-showroom .catalog213-pagination:not(:has(.catalog-pagination)) { display: none; }
+#catalog-view.v2-catalog.v2-combo-showroom #catalog-results {
+  padding-block-end: clamp(28px, 4vw, 58px);
+  scroll-margin-block-start: calc(var(--commerce-sticky-height, 74px) + var(--group-signal-height, 0px) + 12px);
+}

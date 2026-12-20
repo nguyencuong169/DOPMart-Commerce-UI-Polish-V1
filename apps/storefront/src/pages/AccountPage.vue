@@ -68,9 +68,9 @@ import {
 import { dealsState, loadSavedVouchers, removeSavedVoucher } from "../stores/deals";
 import { checkoutDraft } from "../stores/checkoutDraft";
 import { useBrowseBasket } from "../composables/useBrowseBasket";
-const v2NotificationInbox = __STOREFRONT_DESIGN__ === "v2";
+const v2NotificationInbox = __STOREFRONT_DESIGN__ !== "v1";
 const router = useRouter();
-const v2 = __STOREFRONT_DESIGN__ === "v2";
+const v2 = __STOREFRONT_DESIGN__ !== "v1";
 const isSignedIn = computed(() => customer.connected.value);
 const showNotificationPreferences = computed(() => isSignedIn.value && import.meta.env.BASE_URL !== "/live/");
 import { contentArtwork } from "../utils/productArtwork";
@@ -226,7 +226,8 @@ const activeOrders = computed(() =>
     .sort((a, b) => b.isoDate.localeCompare(a.isoDate)),
 );
 const suggestions = computed(() =>
-  recommendations(products, {
+  // V3 suggestion shelves show single products; combos have their own screen.
+  recommendations(__STOREFRONT_DESIGN__ === "v3" ? products.filter((p) => p.category !== "combo") : products, {
     mode: "personal",
     viewed: discovery.viewed,
     wishlist: commerce.wishlist,

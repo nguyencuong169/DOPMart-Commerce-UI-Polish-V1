@@ -17,7 +17,7 @@ const ProductDetailPage = () => import('../pages/ProductDetailPage.vue');
 const GroupOrderPage = () => import('../pages/GroupOrderPage.vue');
 
 const GroupOrdersPage = () => import('../pages/GroupOrdersPage.vue');
-const groupStage = __STOREFRONT_DESIGN__ === 'v2';
+const groupStage = __STOREFRONT_DESIGN__ !== 'v1';
 const fromV43 = import.meta.env.BASE_URL === '/live/';
 const scrollBehavior:RouterScrollBehavior=async(to,from,savedPosition)=>{
   if(savedPosition)return savedPosition;
@@ -67,10 +67,10 @@ export const router = createRouter({ history: createWebHistory(routeBase),
   { name: 'deals', path: '/deals', component: DealsPage },
   { name: 'catalog', path: '/products', component: CatalogPage },
   { name: 'pdp', path: '/product', component: ProductDetailPage },
-  ...(__STOREFRONT_DESIGN__ === 'v2' ? [
-    { name: 'stage-community', path: '/community', component: () => import('../design-v2/OfficeStage.vue') },
-    { name: 'stage-news', path: '/news', component: () => import('../design-v2/OfficeStage.vue') },
-    { name: 'stage-not-found', path: '/:pathMatch(.*)*', component: () => import('../design-v2/NotFoundStage.vue') },
+  ...(__STOREFRONT_DESIGN__ !== 'v1' ? [
+    { name: 'stage-community', path: '/community', component: () => import('@storefront-stage/OfficeStage.vue') },
+    { name: 'stage-news', path: '/news', component: () => import('@storefront-stage/OfficeStage.vue') },
+    { name: 'stage-not-found', path: '/:pathMatch(.*)*', component: () => import('@storefront-stage/NotFoundStage.vue') },
   ] : [{ path: '/:pathMatch(.*)*', redirect: '/' }]),
 ] });
 

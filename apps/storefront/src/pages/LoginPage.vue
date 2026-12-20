@@ -18,7 +18,7 @@ import {
   ArrowRight,
 } from "@lucide/vue";
 const route = useRoute();
-const v2 = __STOREFRONT_DESIGN__ === "v2";
+const v2 = __STOREFRONT_DESIGN__ !== "v1";
 const isReg = ref(route.query.mode === "register"),
   visible = ref(false),
   name = ref(""),

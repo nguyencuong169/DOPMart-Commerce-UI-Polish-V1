@@ -7,7 +7,7 @@ import { connected, request, subscribeCustomerNotifications } from '../../servic
 import { notificationDestination } from '../../utils/notificationDestination';
 
 const props = defineProps<{ expandedPage?: boolean }>();
-const v2 = __STOREFRONT_DESIGN__ === 'v2';
+const v2 = __STOREFRONT_DESIGN__ !== 'v1';
 const filters = [
   { key:'all', title:'Tất cả' }, { key:'unread', title:'Chưa đọc' },
   { key:'order', title:'Đơn hàng' }, { key:'group', title:'Đặt nhóm' },

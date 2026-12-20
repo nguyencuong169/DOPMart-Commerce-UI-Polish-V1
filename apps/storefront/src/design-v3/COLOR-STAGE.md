@@ -1,0 +1,80 @@
+# Sân khấu màu chuyển động (Storefront V3)
+
+V3 is a separate copy of the V2 stage for the owner to judge; V2 stays as it is on master. Open it with `?ui=v3` or the footer links. Class names and tokens keep the `v2-` prefix: it names the stage system, not the version. "V2 surface" in the table below means that same stage.
+
+Design source: Claude **DOP Mart · Sân khấu màu chuyển động**, entire-project ZIP from the DOP Mart conversation. Use the original artboards as the layout and motion source rather than a screenshot or the old Homepage-only export.
+
+| ZIP source | V2 surface |
+|---|---|
+| `DS.dc.html`, `Spec.dc.html`, `States.dc.html` | V2 palette, typography, CSS motion, reduced motion, and loading/error/empty/success patterns |
+| `Main.dc.html` | `/`, existing campaign hero retained per design |
+| `Products.dc.html`, `Detail.dc.html` | `/products?category=snacks`, `/product?id=sku-12880` |
+| `Combos.dc.html`, `Deals.dc.html`, `Group.dc.html` | `/products?category=combo`, `/deals`, `/group-orders` and active room |
+| `Cart.dc.html`, `Checkout.dc.html` | `/cart`, `/checkout` (review before place-order) |
+| `Auth.dc.html`, `Account.dc.html`, `Orders.dc.html`, `Notify.dc.html` | `/login`, `/account`, `/orders`, `/account?tab=notifications` |
+| `Community.dc.html`, `News.dc.html` | `/community`, `/news` (V2 only) |
+
+Exact family swatches: red frame `#A8222D`, shopping/work paper `#FFF6E6`, offers `#9E1B27` on `#FFF1C9`, combos/group `#1F7A3A` on `#DCF1E3`, News `#13306B` on `#D3E2FD`, Community `#C2364F` on `#FFE4E0`. Reserve `#C8102E` for primary actions, with lighter supporting surfaces. Heading target: 900 italic Be Vietnam Pro; body: Inter. Desktop layout scales down to mobile; the exported desktop compositions are not rigid widths on mobile. Do not restart transitions between page sections; the separately approved component motion remains (100–150 ms press, 200 ms hover, 300 ms mood enter, 4.6 s pack float; reduce motion turns off loops).
+
+Real data takes precedence over mock content. Do not show sample dates, counts, receipts, colleague posts, campaigns, preferences, or nonfunctional actions. DOP News reads only the authenticated shopper's delivered opt-in notices. There is no article or public feed endpoint. Community provides the empty/unavailable storefront treatment, not a live posting, moderation, or buying system. Mock imagery can serve as decoration where appropriate; commerce prices, packshots and inventory use existing product data.
+
+Build all versions with `npm run build -w @dopmart/storefront`. V1 keeps `dist/assets`, V2 uses `dist-v2/assets-v2` and V3 uses `dist-v3/assets-v3`. Run `qa/storefront-v2-source-shell.py` against a disposable fixture and dual preview at 320, 390, and 1440 px. V1 must not load V2 styles, have V2 routes, or change its default selection.
+
+## Token rules
+
+Tokens live in `assets/styles-v3/tokens/stage-v2.css`. `tests/stageDesignSystem.test.ts` enforces this section.
+
+**Accent text: choose by ground, not by swatch.** Every pair clears 4.5:1.
+
+| Role | Use on | Do not use on |
+|---|---|---|
+| `--v2-accent-on-deep` (gold) | navy, night, purple, DOP red, deals, deep red, wine, forest | primary, green, community |
+| `--v2-accent-on-vivid` (cream) | primary, green, community | light papers |
+| `--v2-accent-on-paper` (primary) | white, cream, mint, blush, shelf/green/community papers | any saturated stage |
+
+Gold and yellow remain valid on green for display type of 24 px and up (3:1), such as the group headline.
+Body text is white on navy, purple, DOP red, deals, primary, green, forest, community and shelf leaf; it is pepper on yellow, sun, orange, gold, coral and cream. Never white on orange or yellow. Do not fade small text with `opacity`; it silently lowers contrast.
+
+**Labels** never go below `--v2-stage-label-size` (12 px). Exceptions: the logo wordmark, and the five-tab mobile bar under 360 px (11 px). `components/stage-type-floor-v2.css` applies the floor to captions on product cards, campaign and mobile navigation; the cart, checkout, account, order and group sheets set the token themselves, and so does any new V2 sheet.
+
+**Radius:** `input` 14, `panel` 20, `card` 28, `feature` 36, `floor` 48, `pill`. Fluid `clamp()` radii from the artboards stay as they are.
+
+**Motion:** `--v2-stage-press` 120 ms, `hover` 200 ms, `enter` 300 ms, `exit` 150 ms, with `--v2-stage-ease`. `--v2-motion-*` are aliases of these for the shared motion sheet.
+
+**Product card tones** set `--v2-shelf-art` and `--v2-shelf-ink` together. Text inside the card inherits the ink, including unit and stock lines. The default tone is wrapped in `:where()` so that a per-product tone wins.
+
+**The paper is the pack's own colour, at full strength.** `design-v3/packTone.ts` measures the hue and lightness of the printed area in OKLCH (white areas, logos and shadows do not count), then takes nearly all the chroma a screen can show for that hue. It returns inline variables: `--v2-tone-paper`, `--v2-tone-glow` (a brighter step of the same hue, never white), `--v2-tone-ink` (white or pepper, at least 5:1 on the paper) and `--v2-pack-width`. Put `data-v2-tone="pack"` on the element with `:style="stageTone(product)"`. Do not add `nth-child` or per-SKU colours to a sheet.
+
+These colours are measurements of product photos, not interface colours, so they are the one approved exception to the token-only rule. Buttons, text, badges and section grounds still use tokens.
+
+Known SKUs sit in the audited `[hue, lightness]` table, so they paint on the first frame. A new upload is sampled once in the browser and shows cream until then; that needs the image host to allow cross-origin reads. Add the SKU folder to the table to skip the sampling. `stageTones()` is for rows: two neighbours of one colour keep the hue and differ in lightness.
+
+Keep text out of the glow. It is centred on the pack (34% from the top) and ends above the copy.
+
+**One pack size.** `--v2-pack-unit` is the box a real-size ratio of 1 fills, on shelves, deals, combos and the cart. `--v2-pack-feature` (1.5 units) is for the new-arrival stage only. `apps/product-photo-size.ts` holds the real-size ratio, the clear space under the pack and its visible width; apply `--photo-scale` and `--photo-foot` so all packs stand on one floor. There is no second scale for rows or combos. The full-resolution zoom is the only place without it. A photo that is not in the table keeps its native size, so add new SKUs there.
+
+**Combo width = number of products.** A combo card takes one column per product: 2 < 3 < 4 on a grid of six columns (four at 900px and below), so every pack keeps the same size. A shelf that mixes singles and combos uses twelve tracks: three for a single, two per combo product. `fillComboRows()` orders cards into full rows (2 + 4, 3 + 3, 2 + 2 + 2) unless the shopper chose a sort order. Each column has its own pack's paper and one plus sign. Copy sits on one white panel so no line crosses a seam. A combo shows the default pack of each item, because that is what the customer receives.
+
+**Pack shadow.** The pack floats 7% above the floor. `--v2-pack-shadow` has three falls: a tight edge, a body and a soft distance. `--v2-pack-floor` is the ellipse on the floor, as wide as the pack. Both are tinted with the paper (`--v2-pack-shade`), never grey. Use these variables; do not write a new `drop-shadow`.
+
+Paint the floor with `.product-media::after` on singles and `.commerce223-combo-slot::after` on combos. The older product-card sheet hides `::after`, so the rule must keep `display:block`. A clipped slot needs room under the pack: set `--v2-slot-foot`, which the ellipse uses as its ground line.
+
+**Product screens show singles.** The catalogue, its filters and search, and the suggestion shelves in the cart and the account list single products. When a search or filter also matches combos, one line links to them. Combos live at `/products?category=combo`, on the home and deals stages, and on shelves whose title says combo.
+
+**Page motion** has three moves, all in `components/stage-page-motion-v3.css`:
+
+1. The stage opens: header copy, panels and cards rise 20 px and appear once, in steps of 45 ms, at most four steps.
+2. The set slides in: lower sections and packs settle over the first 200–240 px of scroll. It uses `translate` only, so text is never faint, and browsers without scroll timelines show the final state.
+3. The prop answers: chips press to 96%, a saved heart pops, the 404 can and the combo spotlight float.
+
+Do not put a transform on an element that holds a fixed sheet. All motion is off with reduced motion.
+
+**Word behind a new product** is how it feels (MÁT, TỈNH, THE, GIÒN, DẺO, ĐẬM, BÙI, NÓNG, THƠM). `stageWord()` picks it by name, then by category, and falls back to MỚI. It is decoration and hidden from screen readers.
+
+**Home rhythm:** mood (yellow) → week (light blue) → new (navy) → deals (red) → combos (mint) → group (green) → colleague stalls (cream) → notice board (Community red panel on its own paper) → footer. Two touching sections never share a ground, and a saturated stage is followed by a paper where the order allows it. Colleague stalls and the notice board are separate subjects and stay separate blocks.
+
+## Mood motion and measurement
+
+`StageMood.vue` owns the active mood. The copy keeps its layout footprint while artwork transitions independently. Only opacity/transform change frame-to-frame on the artwork and stage color; avoid full-surface blend modes and live backdrop blur behind the solid V2 bars. Loops outside the active stage can pause when off-screen. Respect reduced motion and retain the explicit real-SKU/quantity action.
+
+Use `qa/storefront-v2-motion-bench.py` to alternate the original ZIP and built revisions in the same Chromium session. The optional loopback fixture URLs are `DOP_MOTION_MOCK`, `DOP_MOTION_BEFORE`, and `DOP_MOTION_AFTER`; `DOP_MOTION_RUNS` is the number of fresh contexts per variant and viewport. The comparison uses the same decoded-image precondition and measures transition events and RAF gaps. A long RAF gap is a pacing proxy, not a count of presented frames on a physical screen. Run the functional motion suite separately to cover rapid inputs, state stability, reduced motion, real order/cart interactions, and product-detail motion.

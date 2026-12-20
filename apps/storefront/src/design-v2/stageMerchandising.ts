@@ -51,8 +51,38 @@ export function pickMoodProduct(products: readonly Product[], scene: { id: strin
   // Prefer a real packshot; if every candidate lacks one, show the real product with its empty artwork state.
   return candidates.find(p => !!getProductArtwork(stageArtwork(p))) ?? candidates[0];
 }
-export function stageWord(product: Product) {
-  return ({ drinks: 'MÁT', snacks: 'GIÒN', candy: 'DẺO', nuts: 'BÙI', dry: 'BÙI', noodles: 'NÓNG', bakery: 'THƠM' } as Record<string,string>)[product.category] ?? 'MỚI';
+const shelfAttributes = [
+  'không đường', 'ít đường', 'tảo biển', 'bí đỏ', 'bắp ngọt', 'phô mai',
+  'bạc hà', 'vị đào', 'vị dâu', 'vị nho',
+] as const;
+
+export function stageWord(product: Pick<Product, 'name' | 'variantLabel'>) {
+  const source = [product.variantLabel, product.name]
+    .filter(Boolean).join(' ').normalize('NFC').toLocaleLowerCase('vi');
+  return shelfAttributes.find(attribute => {
+    const suffix = attribute.endsWith('đường') ? '(?!\\s+(?:hóa học|tinh luyện|bổ sung|thêm))' : '';
+    return new RegExp(`(?:^|[^\\p{L}\\p{N}])${attribute}${suffix}(?:$|[^\\p{L}\\p{N}])`, 'u').test(source);
+  })?.toLocaleUpperCase('vi');
+}
+
+export function stageComboProductIds(product: Pick<Product, 'comboItems'>): string[] {
+  return [...new Set((product.comboItems ?? []).map(line => line.productId).filter(Boolean))];
+}
+
+/** Pair mixed feature cards on a six-column shelf without changing which combos are featured. */
+export function stageComboShelf(products: readonly Product[]): Product[] {
+  const waiting = [...products];
+  const result: Product[] = [];
+  while (waiting.length) {
+    const first = waiting.shift()!;
+    const size = Math.max(2, Math.min(4, stageComboProductIds(first).length));
+    const partner = waiting.findIndex(p =>
+      Math.max(2, Math.min(4, stageComboProductIds(p).length)) === 6 - size
+    );
+    result.push(first);
+    if (partner >= 0) result.push(waiting.splice(partner, 1)[0]!);
+  }
+  return result;
 }
 export type HomeOffer = Promotion & { status: string; startsAt?: string | null; endsAt?: string | null };
 export function offerAvailable(offer: HomeOffer, now: number) {

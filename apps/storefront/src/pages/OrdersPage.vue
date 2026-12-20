@@ -51,7 +51,7 @@ import {
 import { busy, remote, connected } from "../services/customer";
 import CustomerNav from "../components/common/CustomerNav.vue";
 import OrderTracking from "../components/common/OrderTracking.vue";
-const v2 = __STOREFRONT_DESIGN__ === "v2";
+const v2 = __STOREFRONT_DESIGN__ !== "v1";
 const tabs = v2
   ? [["all", "Tất cả"], ["active", "Đang xử lý"], ["delivered", "Đã nhận"], ["cancelled", "Đã hủy"]]
   : [["all", "Tất cả"], ...orderStatuses];
