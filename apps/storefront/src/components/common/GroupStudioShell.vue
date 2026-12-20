@@ -13,10 +13,11 @@ defineExpose({scrollTop:()=>props.presentation==='commerce'?window.scrollTo({top
 
 <template>
   <main class="group-studio" :class="{ 'container cart-workspace': presentation === 'commerce', 'gs-stage-room': stageRoom, 'gs-stage-flow': stageFlow }" :data-presentation="presentation">
-    <div v-if="presentation === 'commerce'" class="gs-page-breadcrumb">
+    <div v-if="presentation === 'commerce' && !$slots.checkout" class="gs-page-breadcrumb">
       <BreadcrumbTrail current="Đặt hàng nhóm" :parents="[{ label: backCrumb, to: back, ariaLabel: backLabel }]" />
     </div>
-    <div :class="presentation === 'commerce' ? 'gs-overview' : 'gs-shell-heading'">
+    <slot v-if="$slots.checkout" name="checkout" />
+    <div v-else :class="presentation === 'commerce' ? 'gs-overview' : 'gs-shell-heading'">
       <div v-if="presentation === 'studio'" class="gs-page-breadcrumb">
         <BreadcrumbTrail :current="title" :parents="[{ label: backCrumb, to: back, ariaLabel: backLabel }]" />
       </div>

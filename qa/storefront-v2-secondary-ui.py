@@ -42,7 +42,7 @@ room = api("/commerce/group-orders","POST",{"name":"Bữa xế · Team Design","
 group = "/commerce/group-orders/"+room["id"]
 group_route = "/group-order/"+room["inviteCode"]
 api("/commerce/group-orders/join","POST",{"inviteCode":room["inviteCode"]},member)
-api(group+"/items/"+sku,"PUT",{"unitId":unit,"quantity":1},owner)
+api(group+"/items/"+sku,"PUT",{"unitId":unit,"quantity":5},owner)
 for token in (owner,member):
     api(group+"/ready","POST",{},token)
 
@@ -129,55 +129,73 @@ with sync_playwright() as p:
         if width in (390,1440):
             screenshot(page,f"group-hub-{width}")
         visit(page,group_route,"v2")
-        flow=page.locator(".gs-stage-flow")
-        expect(flow.locator(".gs-intro .gs-kicker")).to_have_text("PHÒNG NHÓM · BƯỚC 3")
-        expect(flow.locator(".gs-steps [aria-current=step]")).to_contain_text("Thanh toán")
-        expect(flow.locator("h1")).to_have_css("color","rgb(255, 255, 255)")
+        flow=page.locator(".gs-stage-flow.gs-stage-checkout")
+        expect(flow.locator(".purchase-steps [aria-current=step]")).to_contain_text("Nhận hàng")
+        expect(flow.locator("h1")).to_have_text("Thanh toán")
+        expect(flow.locator("h1")).to_have_css("color",forest)
         expect(flow.locator("h1")).to_have_css("font-style","italic")
         assert page.locator(".storefront-layout").evaluate("(e) => getComputedStyle(e).background")==outer_canvas
-        group_frame=flow.evaluate("(e) => getComputedStyle(e,'::before').backgroundImage")
-        assert "rgb(31, 122, 58)" in group_frame and forest in group_frame,group_frame
-        expect(flow.locator(".gs-steps [aria-current=step]")).to_have_css("background-color","rgb(255, 197, 49)")
+        expect(flow.locator(".gs-checkout-context")).to_have_css("background-color",tint)
+        expect(flow.locator(".gs-checkout-context")).to_contain_text("2/2 đã chốt")
         form=flow.locator("#group-delivery")
         summary=flow.get_by_role("complementary",name="Đơn hàng của nhóm")
         roster=flow.get_by_test_id("group-cart-panel")
         expect(summary).to_have_css("position","static")
+        expect(summary).to_have_css("border-top-left-radius","32px" if width>=768 else "20px")
         expect(summary.locator(".gs-review-total")).to_have_css("background-color",forest)
         expect(summary.locator(".gs-review-items")).to_have_css("background-color",tint)
         expect(form.locator("details")).to_have_css("background-color",tint)
         expect(flow.locator(".gs-foot")).to_have_count(0)
-        desk=flow.locator(".gs-sections > .gs-desk")
-        d,c,r=[node.bounding_box() for node in (desk,summary,roster)]
-        if width>=900:
-            assert c["x"]>=d["x"]+d["width"]+14 and r["y"]>=c["y"]+c["height"]+14,(d,c,r)
+        desk=flow.locator(".gs-checkout-delivery")
+        def doc_box(node):
+            return node.evaluate("(e)=>{const r=e.getBoundingClientRect();return {x:r.x+scrollX,y:r.y+scrollY,w:r.width,h:r.height}}")
+        d,c,r=[doc_box(node) for node in (desk,summary,roster)]
+        if width>=960:
+            assert abs(c["w"]-400)<1 and abs(c["x"]-d["x"]-d["w"]-28)<1,(d,c)
+            assert abs(c["y"]-d["y"])<1 and abs(r["w"]-(c["x"]+c["w"]-d["x"]))<1,(d,c,r)
         else:
-            assert c["y"]>=d["y"]+d["height"]+14 and r["y"]>=c["y"]+c["height"]+14,(d,c,r)
+            assert c["y"]>=d["y"]+d["h"]+14
+        assert r["y"]>=c["y"]+c["h"]+14,(d,c,r)
         for label,value in [("Người nhận",address["recipient"]),("Số điện thoại",address["phone"]),("Địa chỉ giao hàng",address["address"])]:
             field=form.get_by_label(label,exact=True)
-            field.evaluate("(e)=>e.scrollIntoView({block:'center'})")
             field.fill(value)
+        form.get_by_text("Mã ưu đãi",exact=True).first.click()
+        voucher_field=form.get_by_label("Mã ưu đãi",exact=True)
+        voucher_field.fill("DOP10")
         button=flow.get_by_role("button",name="Kiểm tra tổng tiền",exact=True)
-        button.evaluate("(e)=>e.scrollIntoView({block:'center'})")
-        button.click()
+        summary_position=doc_box(summary)
+        if width in (390,1440):
+            page.evaluate("window.scrollTo(0,0)")
+            screenshot(page,f"group-delivery-{width}")
+        button.press("Enter")
         panel=flow.get_by_test_id("group-payment-panel")
         expect(panel).to_be_visible()
+        expect(panel.get_by_role("heading",name="Kiểm tra · Thông tin nhận hàng")).to_be_focused()
+        expect(flow.locator(".purchase-steps [aria-current=step]")).to_contain_text("Kiểm tra đơn")
         expect(panel.locator(".gs-flow-cod")).to_have_css("background-color",tint)
         expect(summary.locator(".gs-review-total")).to_have_css("background-color",forest)
-        assert flow.evaluate("(e) => getComputedStyle(e,'::before').backgroundImage")==group_frame
-        expect(panel.get_by_text(address["address"],exact=False)).to_be_visible()
+        expect(form.get_by_label("Địa chỉ giao hàng",exact=True)).to_have_value(address["address"])
+        expect(form.get_by_label("Địa chỉ giao hàng",exact=True)).to_have_attribute("readonly","")
+        expect(voucher_field).to_have_value("DOP10")
         expect(summary.get_by_text("Tổng thanh toán (COD)",exact=True)).to_be_visible()
-        expect(summary.get_by_text("11.200đ",exact=True).last).to_be_visible()
+        expect(summary.get_by_text("50.400đ",exact=True)).to_be_visible()
+        expect(summary.get_by_text("Ưu đãi sản phẩm",exact=True)).to_be_visible()
         expect(panel.get_by_text("Phí giao hàng",exact=True)).to_have_count(0)
+        assert abs(doc_box(summary)["y"]-summary_position["y"])<=2,(doc_box(summary),summary_position)
         if width==390:
             lines=summary.locator("details summary")
-            lines.evaluate("(e)=>e.scrollIntoView({block:'center'})")
             lines.click()
             expect(summary.get_by_text("Red Bull Extra",exact=True)).to_be_visible()
             lines.click()
+        panel.get_by_role("button",name="Sửa thông tin nhận hàng").press("Enter")
+        expect(button).to_be_focused()
+        expect(form.get_by_label("Địa chỉ giao hàng",exact=True)).to_have_value(address["address"])
+        expect(voucher_field).to_have_value("DOP10")
+        button.press("Enter")
         expect(flow.get_by_role("button",name="Xác nhận đặt hàng (COD)",exact=True)).to_be_enabled()
         no_overflow(page)
         if width in (390,1440):
-            page.evaluate("window.scrollTo(0,0)")
+            page.evaluate("document.activeElement.blur();window.scrollTo(0,0)")
             screenshot(page,f"group-cod-{width}")
         assert api(group,token=owner)["status"]=="LOCKED"
         ctx.close()
@@ -219,18 +237,28 @@ with sync_playwright() as p:
     delivery=host.locator("#group-delivery")
     for label,value in [("Người nhận",address["recipient"]),("Số điện thoại",address["phone"]),("Địa chỉ giao hàng",address["address"])]:
         delivery.get_by_label(label,exact=True).fill(value)
+    delivery.get_by_text("Mã ưu đãi",exact=True).first.click()
+    delivery.get_by_label("Mã ưu đãi",exact=True).fill("DOP10")
     host.get_by_role("button",name="Kiểm tra tổng tiền",exact=True).click()
     final=host.get_by_role("button",name="Xác nhận đặt hàng (COD)",exact=True)
+    peer_ctx,peer=tab(390,844,member)
+    visit(peer,group_route,"v2")
+    expect(peer.get_by_text("Giỏ hàng đã khóa",exact=True)).to_be_visible()
+    peer_link=peer.locator(".gs-flow-tools").get_by_role("link",name="Mua cá nhân")
+    peer_link.focus()
+    expect(peer_link).to_be_focused()
     with host.expect_response(lambda r:r.request.method=="POST" and r.url.endswith("/checkout")) as placed:
         final.click()
     assert placed.value.ok
     expect(host.locator(".gs-stage-flow .gs-intro .gs-kicker")).to_have_text("PHÒNG NHÓM · BƯỚC 4")
     expect(host.locator(".gs-stage-flow .gs-steps [aria-current=step]")).to_contain_text("Theo dõi đơn")
-    assert api(group,token=owner)["status"]=="ORDERED"
+    placed_group=api(group,token=owner)
+    assert placed_group["status"]=="ORDERED" and placed_group["order"]["total"]==50400
+    assert placed_group["order"]["merchandiseDiscount"]==5600
     assert len(api("/commerce/orders",token=owner))==2
-    peer_ctx,peer=tab(390,844,member)
-    visit(peer,group_route,"v2")
-    expect(peer.locator(".gs-stage-flow .gs-intro .gs-kicker")).to_have_text("PHÒNG NHÓM · BƯỚC 4")
+    expect(host.get_by_role("heading",name="Đã đặt đơn nhóm",exact=True)).to_be_focused()
+    expect(peer.locator(".gs-stage-flow .gs-intro .gs-kicker")).to_have_text("PHÒNG NHÓM · BƯỚC 4",timeout=15000)
+    expect(peer_link).to_be_focused()
     expect(peer.get_by_role("button",name="Xác nhận đặt hàng (COD)",exact=True)).to_have_count(0)
     ctx.close()
     peer_ctx.close()
@@ -244,7 +272,8 @@ with sync_playwright() as p:
         page.get_by_role("button",name="Tạo nhóm & lấy link mời").click()
     assert group_created.value.ok and group_created.value.request.post_data_json["durationMinutes"]==15
     expect(page.locator(".gs-stage-room")).to_be_visible()
-    assert page.locator(".gs-stage-room").evaluate("(e) => getComputedStyle(e,'::before').backgroundImage")==group_frame
+    room_frame=page.locator(".gs-stage-room").evaluate("(e) => getComputedStyle(e,'::before').backgroundImage")
+    assert "rgb(31, 122, 58)" in room_frame and forest in room_frame,room_frame
     expect(page.locator(".gs-stage-room h1")).to_have_text("Cùng DOP · giỏ mới")
     visit(page,"/group-orders","v2")
     active=page.locator(".v2-group-hub-active[data-active=true]")

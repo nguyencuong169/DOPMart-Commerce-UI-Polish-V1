@@ -16,7 +16,7 @@
   max-width: 1344px;
   padding-inline: clamp(14px,3vw,32px);
 }
-.storefront-content :is(#cart-view.v2-cart,#checkout-view.v2-checkout) .purchase-layout {
+.storefront-content :is(#cart-view.v2-cart,#checkout-view.v2-checkout,.gs-stage-checkout) .purchase-layout {
   grid-template-columns: minmax(0,1fr) minmax(325px,400px);
   align-items: start;
   gap: 28px;
@@ -78,7 +78,7 @@
 /* Cart: line selection and quantity at left; true subtotal and voucher draft at right. */
 .storefront-content #cart-view.v2-cart .v2-cart-intro { display: flex; align-items: end; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 24px; }
 .storefront-content #cart-view.v2-cart .v2-cart-intro h1,
-.storefront-content #checkout-view.v2-checkout .v2-purchase-heading h1 {
+.storefront-content :is(#checkout-view.v2-checkout,.gs-stage-checkout) .v2-purchase-heading h1 {
   margin: 0 0 8px;
   color: var(--purchase-ink);
   font: italic 900 clamp(34px,5.3vw,60px)/1.26 var(--font-heading);
@@ -126,23 +126,23 @@
 .storefront-content #cart-view.v2-cart .cart-cross-sell-carousel { --carousel-cols: 4; --carousel-gap: 14px; padding-block-start: 7px; }
 
 /* Checkout: numbered progress, delivery/pay at left, and the actual quote at right. */
-.storefront-content #checkout-view.v2-checkout .purchase-page-header {
+.storefront-content :is(#checkout-view.v2-checkout,.gs-stage-checkout) .purchase-page-header {
   background: transparent;
   border: 0;
   box-shadow: none;
   padding: 0;
   margin-bottom: 24px;
 }
-.storefront-content #checkout-view.v2-checkout .purchase-stepped-bar { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 16px; margin: 0 0 28px; }
-.storefront-content #checkout-view.v2-checkout .purchase-steps { width: 100%; justify-content: start; gap: 12px; }
-.storefront-content #checkout-view.v2-checkout .purchase-step-separator { height: 2px; width: auto; min-width: 8px; flex: 1 1 auto; background: var(--purchase-line); color: transparent; }
-.storefront-content #checkout-view.v2-checkout .purchase-step-number { width: 34px; height: 34px; background: var(--v2-stage-cream); border: 0; color: var(--purchase-ink); font-weight: 800; }
-.storefront-content #checkout-view.v2-checkout .purchase-steps .step-complete .purchase-step-number { color: var(--commerce-paper); background: var(--v2-stage-green); }
-.storefront-content #checkout-view.v2-checkout .purchase-steps [aria-current="step"] { color: var(--purchase-ink); }
-.storefront-content #checkout-view.v2-checkout .purchase-steps [aria-current="step"] .purchase-step-number { color: var(--commerce-paper); background: var(--purchase-ink); }
-.storefront-content #checkout-view.v2-checkout .v2-purchase-heading { padding: 0; }
-.storefront-content #checkout-view.v2-checkout .v2-purchase-heading h1 { margin: 0; font-size: clamp(34px,5vw,56px); }
-.storefront-content #checkout-view.v2-checkout .v2-purchase-heading p { display: none; }
+.storefront-content :is(#checkout-view.v2-checkout,.gs-stage-checkout) .purchase-stepped-bar { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 16px; margin: 0 0 28px; }
+.storefront-content :is(#checkout-view.v2-checkout,.gs-stage-checkout) .purchase-steps { width: 100%; justify-content: start; gap: 12px; }
+.storefront-content :is(#checkout-view.v2-checkout,.gs-stage-checkout) .purchase-step-separator { height: 2px; width: auto; min-width: 8px; flex: 1 1 auto; background: var(--purchase-line); color: transparent; }
+.storefront-content :is(#checkout-view.v2-checkout,.gs-stage-checkout) .purchase-step-number { width: 34px; height: 34px; background: var(--v2-stage-cream); border: 0; color: var(--purchase-ink); font-weight: 800; }
+.storefront-content :is(#checkout-view.v2-checkout,.gs-stage-checkout) .purchase-steps .step-complete .purchase-step-number { color: var(--commerce-paper); background: var(--v2-stage-green); }
+.storefront-content :is(#checkout-view.v2-checkout,.gs-stage-checkout) .purchase-steps [aria-current="step"] { color: var(--purchase-ink); }
+.storefront-content :is(#checkout-view.v2-checkout,.gs-stage-checkout) .purchase-steps [aria-current="step"] .purchase-step-number { color: var(--commerce-paper); background: var(--purchase-ink); }
+.storefront-content :is(#checkout-view.v2-checkout,.gs-stage-checkout) .v2-purchase-heading { padding: 0; }
+.storefront-content :is(#checkout-view.v2-checkout,.gs-stage-checkout) .v2-purchase-heading h1 { margin: 0; font-size: clamp(34px,5vw,56px); }
+.storefront-content :is(#checkout-view.v2-checkout,.gs-stage-checkout) .v2-purchase-heading p { display: none; }
 .storefront-content #checkout-view.v2-checkout .checkout25-heading > svg { display: none; }
 .storefront-content #checkout-view.v2-checkout .checkout25-heading { align-items: start; }
 .storefront-content #checkout-view.v2-checkout .checkout25-fields { align-items: start; gap: 16px; }
@@ -187,14 +187,14 @@
 .storefront-content #checkout-view.v2-checkout .purchase-summary .summary-total-row :is(.summary-total-amount,.commerce218-summary-total-label) { color: var(--purchase-ink); font-size: clamp(16px,2vw,20px); font-weight: 800; }
 
 @media (max-width: 959px) {
-  .storefront-content :is(#cart-view.v2-cart,#checkout-view.v2-checkout) .purchase-layout { grid-template-columns: minmax(0,1fr); gap: 20px; }
+  .storefront-content :is(#cart-view.v2-cart,#checkout-view.v2-checkout,.gs-stage-checkout) .purchase-layout { grid-template-columns: minmax(0,1fr); gap: 20px; }
   .storefront-content #cart-view.v2-cart .cart-cross-sell-carousel { --carousel-cols: 2.2; }
 }
 @media (max-width: 767px) {
   .storefront-content :is(#cart-view.v2-cart,#checkout-view.v2-checkout) .purchase-panel:not(.purchase-page-header,.commerce224-cross-sell,.commerce28-shelf) { border-radius: 20px; }
   .storefront-content #cart-view.v2-cart .v2-cart-intro { align-items: start; }
   .storefront-content #cart-view.v2-cart .v2-cart-intro h1,
-  .storefront-content #checkout-view.v2-checkout .v2-purchase-heading h1 { line-height: 1.14; }
+  .storefront-content :is(#checkout-view.v2-checkout,.gs-stage-checkout) .v2-purchase-heading h1 { line-height: 1.14; }
   .storefront-content #cart-view.v2-cart .cart25-toolbar { gap: 6px; }
   .storefront-content #cart-view.v2-cart :is(.cart25-toolbar .purchase-check,.cart25-remove-selected) { font-size: 13px; }
   .storefront-content #cart-view.v2-cart .cart25-row { grid-template-columns: 22px 54px minmax(0,1fr) 44px; grid-template-rows: auto auto auto; gap: 3px 8px; padding-block: 12px; }
@@ -204,11 +204,11 @@
   .storefront-content #cart-view.v2-cart .cart25-line-total { grid-column: 3/5; grid-row: 2; display: flex; justify-content: start; gap: 8px; align-items: baseline; font-size: 17px; }
   .storefront-content #cart-view.v2-cart .cart25-trash { grid-row: 3; }
   .storefront-content #cart-view.v2-cart .commerce224-head h2 { white-space: normal; }
-  .storefront-content #checkout-view.v2-checkout .purchase-stepped-bar { grid-template-columns: minmax(0,1fr); gap: 6px; }
-  .storefront-content #checkout-view.v2-checkout .purchase-steps { gap: 5px; }
-  .storefront-content #checkout-view.v2-checkout .purchase-steps > :is(a,span) { white-space: normal; gap: 4px; min-width: 0; }
-  .storefront-content #checkout-view.v2-checkout .purchase-step-number { width: 24px; height: 24px; }
-  .storefront-content #checkout-view.v2-checkout .purchase-step-separator { min-width: 4px; }
+  .storefront-content :is(#checkout-view.v2-checkout,.gs-stage-checkout) .purchase-stepped-bar { grid-template-columns: minmax(0,1fr); gap: 6px; }
+  .storefront-content :is(#checkout-view.v2-checkout,.gs-stage-checkout) .purchase-steps { gap: 5px; }
+  .storefront-content :is(#checkout-view.v2-checkout,.gs-stage-checkout) .purchase-steps > :is(a,span) { white-space: normal; gap: 4px; min-width: 0; }
+  .storefront-content :is(#checkout-view.v2-checkout,.gs-stage-checkout) .purchase-step-number { width: 24px; height: 24px; }
+  .storefront-content :is(#checkout-view.v2-checkout,.gs-stage-checkout) .purchase-step-separator { min-width: 4px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .storefront-content :is(#cart-view.v2-cart,#checkout-view.v2-checkout) .purchase-btn { transition: none; }
