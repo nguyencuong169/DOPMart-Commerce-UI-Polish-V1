@@ -57,9 +57,9 @@ with sync_playwright() as p:
             expect(page.locator(".v2-mood-art img")).to_be_visible(timeout=12000)
             page.get_by_role("button",name="Chạy deadline",exact=True).click()
             expect(page.get_by_role("button",name="Chạy deadline",exact=True)).to_have_attribute("aria-pressed","true")
-            expect(page.locator(".v2-mood-art img")).to_have_attribute("alt",re.compile("Xylitol"))
+            expect(page.locator(".v2-mood-showcase")).to_have_attribute("aria-label",re.compile("Xylitol"))
             page.get_by_role("button",name="Buồn ngủ",exact=True).click()
-            expect(page.locator(".v2-mood-art img")).to_have_attribute("alt",re.compile("Red Bull Extra"))
+            expect(page.locator(".v2-mood-showcase")).to_have_attribute("aria-label",re.compile("Red Bull Extra"))
             page.wait_for_function("()=>document.querySelector('.v2-mood-art img')?.naturalWidth>0")
             for stage in ("#new-shelf","#sale-shelf","#combo-shelf",".v2-group",".v2-office"):
                 expect(page.locator(stage)).to_be_visible(timeout=10000)

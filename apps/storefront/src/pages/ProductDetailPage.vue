@@ -442,7 +442,9 @@ void refreshComboContents();
               {{ browseOrigin.kind === 'deals' ? 'Quay lại ưu đãi' : 'Quay lại kết quả' }}
             </RouterLink>
           </div>
-          <span v-if="v2 && p.category === 'snacks'" class="v2-pdp-word" aria-hidden="true">GIÒN RỤM</span>
+          <span v-if="v2 && p.category === 'snacks'" class="v2-pdp-word v2-motion-track" aria-hidden="true">
+            <span v-for="copy in 2" :key="copy" class="v2-motion-track-lap"><span>GIÒN RỤM</span><span>GIÒN RỤM</span></span>
+          </span>
           <div class="pdp211-gallery">
             <nav v-if="comboNavigation.previous || comboNavigation.next" class="pdp-combo-navigation" aria-label="Điều hướng combo">
               <RouterLink v-if="comboNavigation.previous" :to="{name:'pdp',query:{id:comboNavigation.previous}}" aria-label="Combo trước"><ChevronLeft :size="20" aria-hidden="true"/></RouterLink>

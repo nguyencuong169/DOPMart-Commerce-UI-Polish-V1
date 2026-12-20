@@ -114,9 +114,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/components/SiteFooter.vue": {
-    "mtime": 1797716066.4404666,
-    "seen": 1797716066.4404666,
-    "ast_hash": "870a4fc9ce9e5df6b27054c09880f30f",
+    "mtime": 1797716662.933696,
+    "seen": 1797716662.933696,
+    "ast_hash": "9f4bed86e4d321e87c8bb4c67908973c",
     "semantic_hash": ""
   },
   "apps/storefront/src/components/SiteHeader.vue": {
@@ -402,9 +402,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/pages/CatalogPage.vue": {
-    "mtime": 1797714407.5145063,
-    "seen": 1797714407.5145063,
-    "ast_hash": "12c0ddb29068dcc3e862c6f4f5a82715",
+    "mtime": 1797716662.9326305,
+    "seen": 1797716662.9326305,
+    "ast_hash": "7966250c69ce939b1758ef9a5fd4576f",
     "semantic_hash": ""
   },
   "apps/storefront/src/pages/CheckoutPage.vue": {
@@ -450,9 +450,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/pages/ProductDetailPage.vue": {
-    "mtime": 1797716157.7369862,
-    "seen": 1797716157.7369862,
-    "ast_hash": "1731f3dcb0591a0a0bf83c27f001c0c6",
+    "mtime": 1797716662.9334266,
+    "seen": 1797716662.9334266,
+    "ast_hash": "1488d32b2907bef08dbde081460ad0f7",
     "semantic_hash": ""
   },
   "apps/storefront/src/router/index.ts": {
@@ -6540,9 +6540,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles-v2/main.css": {
-    "mtime": 1797715503.7290297,
-    "seen": 1797715503.7290297,
-    "ast_hash": "bae248d89b5037b1b648165d83e60261",
+    "mtime": 1797716618.596904,
+    "seen": 1797716618.596904,
+    "ast_hash": "7d4f746782253da0001943c0f2f763c1",
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles-v2/overrides/commerce-v218.css": {
@@ -6612,9 +6612,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles-v2/pages/stage-v2.css": {
-    "mtime": 1797709671.8940287,
-    "seen": 1797709671.8940287,
-    "ast_hash": "955de6ebc5922799157f911f8fa32ac6",
+    "mtime": 1797716618.5858138,
+    "seen": 1797716618.5858138,
+    "ast_hash": "3454e09ad79a73ea8abf234a1149c12b",
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles-v2/sfc/components/CartListContent.css": {
@@ -6834,9 +6834,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/design-v2/StageHome.vue": {
-    "mtime": 1797709671.8926558,
-    "seen": 1797709671.8926558,
-    "ast_hash": "ec2aeb09cf0b92e9e80df24cdfdfc453",
+    "mtime": 1797716625.1210437,
+    "seen": 1797716625.1210437,
+    "ast_hash": "79ec250b8bae8a91d3444c633e358d0d",
     "semantic_hash": ""
   },
   "apps/storefront/src/design-version.d.ts": {
@@ -6852,9 +6852,9 @@
     "semantic_hash": ""
   },
   "qa/storefront-design-versions.py": {
-    "mtime": 1797709841.9888792,
-    "seen": 1797709841.9888792,
-    "ast_hash": "11de24950850fe38e014df2815f074a3",
+    "mtime": 1797716651.3494992,
+    "seen": 1797716651.3494992,
+    "ast_hash": "8acb4829e07172450bcf215f0b51613b",
     "semantic_hash": ""
   },
   "apps/storefront/scripts/assemble-dual-preview.mjs": {
@@ -6897,6 +6897,24 @@
     "mtime": 1797715503.7301695,
     "seen": 1797715503.7301695,
     "ast_hash": "44496a8baa01ecd26c66ef145db4c0d4",
+    "semantic_hash": ""
+  },
+  "apps/storefront/src/assets/styles-v2/components/stage-motion-v2.css": {
+    "mtime": 1797716681.1008813,
+    "seen": 1797716681.1008813,
+    "ast_hash": "1549eab277a18158aead63bf25fe6288",
+    "semantic_hash": ""
+  },
+  "apps/storefront/src/design-v2/MotionTrack.vue": {
+    "mtime": 1797716618.5396771,
+    "seen": 1797716618.5396771,
+    "ast_hash": "bc0f21c17b2595a9179af286312fe07f",
+    "semantic_hash": ""
+  },
+  "qa/storefront-v2-motion.py": {
+    "mtime": 1797716715.9240491,
+    "seen": 1797716715.9240491,
+    "ast_hash": "5a786c4b5e752a92f953e74b6b61b8db",
     "semantic_hash": ""
   }
 }

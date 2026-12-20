@@ -36,6 +36,9 @@ onBeforeUnmount(()=>media?.removeEventListener('change',syncViewport));
 </script>
 <template>
 <footer id="about-dop" class="site-footer commerce-footer">
+  <span v-if="design === 'v2' && route.name === 'storefront'" class="v2-home-footer-word v2-motion-track" aria-hidden="true">
+    <span v-for="copy in 2" :key="copy" class="v2-motion-track-lap"><span>DOP MART</span><span>DOP MART</span></span>
+  </span>
   <div class="footer-inner">
     <div class="footer-brand-group">
       <RouterLink class="brand-logo" to="/" aria-label="DOP Mart – Trang chủ"><span class="brand-dop">DOP</span><span class="brand-mart">Mart</span></RouterLink>

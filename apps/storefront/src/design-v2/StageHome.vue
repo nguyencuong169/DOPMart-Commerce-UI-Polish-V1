@@ -7,6 +7,7 @@ import CategoryBar from '../components/home/CategoryBar.vue';
 import EmptyState from '../components/common/EmptyState.vue';
 import ProductArtworkImage from '../components/common/ProductArtworkImage.vue';
 import StageCard from './StageCard.vue';
+import MotionTrack from './MotionTrack.vue';
 import DiscoveryShelf from '../components/common/DiscoveryShelf.vue';
 import { discovery, clearViewed } from '../stores/discovery';
 import { commerce } from '../stores/commerce';
@@ -73,7 +74,7 @@ onMounted(load);
       <EmptyState variant="error" title="Chưa tải được sản phẩm" message="Kiểm tra kết nối và thử lại." action-label="Thử lại" @action="load" />
     </div>
     <section class="v2-mood" :data-tone="scene.id" aria-labelledby="v2-mood-title">
-      <span class="v2-wordmark" aria-hidden="true">{{ scene.word }}</span>
+      <MotionTrack class="v2-wordmark" :text="scene.word" />
       <div class="v2-wrap v2-mood-layout">
         <div class="v2-mood-copy">
           <p class="v2-kicker">SÂN KHẤU THEO MOOD · {{ scene.label }}</p>
@@ -88,12 +89,19 @@ onMounted(load);
           <RouterLink v-else class="v2-act" :to="{name:'catalog'}">Xem sản phẩm <ArrowRight :size="17" aria-hidden="true"/></RouterLink>
         </div>
         <div class="v2-mood-art">
-          <Transition name="v2-pack" mode="out-in"><ProductArtworkImage v-if="moodArtwork" :key="moodArtwork.id" :product="moodArtwork" eager /></Transition>
+          <div class="v2-mood-showcase" :role="moodArtwork ? 'img' : undefined" :aria-label="moodArtwork?.name">
+            <!-- Only this layer crossfades; the child can bob indefinitely without delaying Vue's swap. -->
+            <Transition name="v2-pack" type="transition">
+              <span v-if="moodArtwork" :key="`${moodArtwork.id}:${moodArtwork.imagePath}`" class="v2-mood-pack" aria-hidden="true">
+                <ProductArtworkImage :product="moodArtwork" alt="" eager />
+              </span>
+            </Transition>
+          </div>
           <span v-if="moodProduct" class="v2-price-sticker"><strong>{{ moodPrice }}</strong><small>{{ moodUnit?.name || moodProduct.unit }}</small></span>
         </div>
       </div>
     </section>
-    <div class="v2-ribbon"><div>{{ ticker }} <span aria-hidden="true">◆ {{ ticker }} ◆ {{ ticker }}</span></div></div>
+    <div class="v2-ribbon"><span class="v2-ribbon-copy">{{ ticker }}</span><MotionTrack :text="ticker + ' ◆'" /></div>
 
     <section class="v2-week" aria-label="Ưu đãi nổi bật">
       <div class="v2-wrap v2-two">
@@ -122,7 +130,7 @@ onMounted(load);
       </div>
     </section>
     <section v-if="combos.length" id="combo-shelf" class="v2-shelf v2-combos" aria-labelledby="v2-combo-heading">
-      <span class="v2-wordmark" aria-hidden="true">COMBO DUO</span>
+      <MotionTrack class="v2-wordmark" text="COMBO DUO" />
       <div class="v2-wrap">
         <div class="v2-section-head"><div><p class="v2-kicker">CHỌN THEO CẶP</p><h2 id="v2-combo-heading">DOP Combo</h2></div><RouterLink :to="{name:'catalog',query:{category:'combo'}}">Xem tất cả <ArrowRight :size="18" aria-hidden="true"/></RouterLink></div>
         <div class="v2-grid v2-two"><StageCard v-for="(p,i) in combos" :key="p.id" :product="p" kind="combo" :tone="duoTones[i]!" /></div>
