@@ -17,6 +17,7 @@ import PosStatusTag from "../components/common/PosStatusTag.vue";
 import PosPagination from "../components/common/PosPagination.vue";
 import { provideHeaderActions } from "../composables/useHeaderActions";
 import { useAdminHeaderSearch } from "../composables/useAdminHeaderSearch";
+import { useAdminEvents } from "../composables/useAdminEvents";
 import { orderChannel, orderItemName, orderItemNames, orderDateTime, orderTime, receiptUnit } from "../utils/orderDisplay";
 import { printOrderReceiptPaper } from "../utils/orderReceiptPrint";
 import { receiptFootStatusText, receiptDiscountReconciliation } from "../utils/orderReceiptPresentation";
@@ -527,25 +528,54 @@ function clearSearchAndChannel() {
   channelFilter.value = "all";
 }
 const ORDER_REFRESH_INTERVAL = 15_000;
+const ORDER_EVENT_BATCH_MS = 180;
+const subscribeEvents = useAdminEvents();
+let unsubscribeOrders: (() => void) | undefined;
 let orderRefreshTimer: number | undefined;
-function refreshOrdersWhenVisible() {
-  if (document.visibilityState === "visible") void load(true);
+let eventTimer: number | undefined;
+let refreshPending = false;
+
+function canRefreshOrders() {
+  return document.visibilityState === "visible" && !busy.value && !isRefreshing.value &&
+    !confirmOpen.value && !linkedOrderLoading.value;
 }
+
+function scheduleOrderRefresh() {
+  if (!refreshPending || eventTimer !== undefined || !canRefreshOrders()) return;
+  eventTimer = window.setTimeout(() => {
+    eventTimer = undefined;
+    if (!canRefreshOrders()) return; // The next idle/visible state will retry the read.
+    refreshPending = false;
+    void load(true); // A signal during this read queues a follow-up; no writes are retried.
+  }, ORDER_EVENT_BATCH_MS);
+}
+
+function refreshOrdersWhenVisible() {
+  refreshPending = true;
+  scheduleOrderRefresh();
+}
+
+watch([busy, isRefreshing, confirmOpen, linkedOrderLoading], scheduleOrderRefresh);
 onMounted(() => {
+  unsubscribeOrders = subscribeEvents(event => {
+    if (event === "dashboard-orders" || event === "dashboard-resync") refreshOrdersWhenVisible();
+  });
   void load();
-  orderRefreshTimer = window.setInterval(() => {
-    if (document.visibilityState === "visible") void load(true);
-  }, ORDER_REFRESH_INTERVAL);
+  orderRefreshTimer = window.setInterval(refreshOrdersWhenVisible, ORDER_REFRESH_INTERVAL);
   document.addEventListener("visibilitychange", refreshOrdersWhenVisible);
   window.addEventListener("focus", refreshOrdersWhenVisible);
+  window.addEventListener("online", refreshOrdersWhenVisible);
 });
 onUnmounted(() => {
   linkedOrderRequest++;
   generation++;
+  unsubscribeOrders?.();
   window.clearTimeout(searchTimer);
+  window.clearTimeout(eventTimer);
   if (orderRefreshTimer !== undefined) window.clearInterval(orderRefreshTimer);
   document.removeEventListener("visibilitychange", refreshOrdersWhenVisible);
   window.removeEventListener("focus", refreshOrdersWhenVisible);
+  window.removeEventListener("online", refreshOrdersWhenVisible);
 });
 </script>
 <template>
@@ -839,7 +869,7 @@ onUnmounted(() => {
           ✕
         </button>
       </div>
-      <div class="pos-panel-body" v-if="selectedOrder">
+      <div v-if="selectedOrder" class="pos-panel-body" tabindex="0" role="region" aria-label="Nội dung đơn và biên lai">
         <PosError v-if="mutationError" :message="mutationError" tone="coral" />
         <PosAlertBar v-if="conflictNotice" tone="sky" role="status">{{ conflictNotice }}</PosAlertBar>
         <PosAlertBar v-if="actionNotice?.id === selectedOrder.id" tone="neon" role="status">{{ actionNotice.text }}</PosAlertBar>
@@ -1103,7 +1133,7 @@ onUnmounted(() => {
 .order-items-cell { max-width: 20ch; white-space: normal; }
 .order-items-name, .mobile-order-items { overflow-wrap: anywhere; }
 .mobile-order-items { font-size: var(--fs-xs); color: var(--text-sub); }
-.pos-right-panel:focus-visible, .panel-head h2:focus-visible { outline-offset: -4px; }
+.pos-right-panel:focus-visible, .pos-panel-body:focus-visible, .panel-head h2:focus-visible { outline-offset: -4px; }
 @media (max-width: 860px) {
   .orders-empty { min-height: 132px; }
   .orders-empty .pos-btn { min-height: 44px; }
@@ -1391,13 +1421,14 @@ onUnmounted(() => {
   padding: 20px;
   display: flex;
   flex-direction: column;
-  overflow-y: auto;
+  overflow: hidden;
   transform: translateX(100%);
   transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .pos-drawer-backdrop.open .pos-right-panel { transform: translateX(0); }
 
 .pos-panel-head {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1416,7 +1447,10 @@ onUnmounted(() => {
   color: var(--neon);
 }
 .pos-panel-body {
-  flex: 1;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -1566,7 +1600,9 @@ onUnmounted(() => {
   gap: 4px;
 }
 .pos-panel-foot {
+  flex: 0 0 auto;
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 10px;
   padding-top: 14px;
@@ -1595,7 +1631,6 @@ onUnmounted(() => {
     transform: translateY(100%);
   }
   .pos-panel-head .act-btn { min-width: 44px; min-height: 44px; }
-  .pos-panel-foot { flex-wrap: wrap; }
   .pos-panel-foot > .pos-btn { flex: 1 1 auto; min-height: 44px; }
   .m-order-actions .act-btn,
   .order-panel-actions .act-btn { min-height: 44px; }

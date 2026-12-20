@@ -1,9 +1,10 @@
-import {Body,ConflictException,Controller,Get,NotFoundException,Param,Post,Req,UseGuards,BadRequestException} from '@nestjs/common';
+import {Body,ConflictException,Controller,Get,NotFoundException,Param,Post,Query,Req,UseGuards,BadRequestException} from '@nestjs/common';
 import {publishDashboardChanges} from './notification-events';
 import {PrismaService} from './prisma.service';
 import {StaffGuard,RequireRoles} from './auth';
 import {retailPriceFromCost} from './commerce-domain';
 import {receiptBaseSaleUnit,receiptWeightedCost} from './stock-receipt-pricing';
+import {loadStockReceiptWorklist} from './stock-receipt-worklist';
 
 const roles=['SUPER_ADMIN','STORE_MANAGER','WAREHOUSE_STAFF'];
 function text(v:unknown,max=200){if(typeof v!=='string'||!v.trim()||v.trim().length>max)throw new BadRequestException('Invalid text');return v.trim();}
@@ -13,6 +14,9 @@ function int(v:unknown,min=0,max=2147483647){if(typeof v!=='number'||!Number.isS
 export class StockReceiptsController {
  constructor(private db:PrismaService){}
  @Get() list(){return this.db.stockReceipt.findMany({include:{items:{include:{product:{select:{id:true,name:true,unit:true}}}}},orderBy:{createdAt:'desc'},take:100});}
+ @Get('worklist') worklist(@Query() query: Record<string,unknown>) {
+  return this.db.$transaction(tx => loadStockReceiptWorklist(tx, query), {isolationLevel:'RepeatableRead'});
+ }
  @Get(':id') async get(@Param('id') id:string){const row=await this.db.stockReceipt.findUnique({where:{id},include:{items:{include:{product:{select:{id:true,name:true,unit:true}}}}}});if(!row)throw new NotFoundException();return row;}
  @Post() async create(@Body() b:any,@Req() req:any){
   const reference=text(b?.reference,80),supplierName=text(b?.supplierName,160),notes=typeof b?.notes==='string'?b.notes.slice(0,1000):'';

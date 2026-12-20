@@ -1,9 +1,12 @@
 <script setup lang="ts">
-import { watchEffect } from "vue";
+import { watchEffect, nextTick } from "vue";
 import { ref, reactive, onMounted, onUnmounted, computed, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { useAdmin } from "../store";
+import { AdminRequestError } from "../auth";
+import { promotionTerms, promotionChanges, promotionDateValue, vietnamDateTimeInput } from "../utils/promotionEdit";
 import { money } from "../domain";
+import { printReceiptPaper } from "../utils/orderReceiptPrint";
 import ReceiptTicket from "../components/common/ReceiptTicket.vue";
 import KpiTicketCard from "../components/common/KpiTicketCard.vue";
 import PosSelect from "../components/common/PosSelect.vue";
@@ -116,8 +119,34 @@ const drawerOpen = ref(false);
 const drawerPanel = ref<HTMLElement | null>(null);
 useDialogFocus(drawerOpen, drawerPanel, { onClose: closeDrawer });
 const drawerTitle = ref<string>("");
+type PromoPrintSlip = {
+  title: string;
+  code: string;
+  name?: string;
+  status: string;
+  valueLabel: string;
+  value: string;
+  summary: string;
+  details: { label: string; value: string }[];
+  items?: ComboItem[];
+  note?: string;
+};
+const printSlip = ref<PromoPrintSlip | null>(null);
+const printPaper = ref<HTMLElement | null>(null);
 const drawerBody = ref<string>("");
 const drawerFoot = ref<string>("");
+const promoEditor = ref<Promotion | null>(null);
+const promoDraft = ref({
+  kind: "percent" as Promotion["kind"], value: "" as string | number,
+  minimum: "" as string | number, quantityLimit: "" as string | number,
+  active: false, startsAt: "", endsAt: "",
+});
+type PromoInput = "value" | "minimum" | "quantityLimit" | "startsAt" | "endsAt" | "active";
+const promoFieldError = ref<{field: PromoInput; message: string} | null>(null);
+const promoEditorError = ref("");
+const promoEditorConflict = ref(false);
+const promoEditorBusy = ref(false);
+
 
 
 const kpiLowVal = computed(
@@ -218,14 +247,6 @@ function fmtDate(iso: string | null): string {
   }
 }
 
-function toLocalDateTimeInput(iso: string | null): string {
-  if (!iso) return "";
-  const date = new Date(iso);
-  if (!Number.isFinite(date.getTime())) return "";
-  const localTime = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
-  return localTime.toISOString().slice(0, 16);
-}
-
 function mapPromotion(p: Promotion): PromoView {
   const isPercent = p.kind === "percent";
   const noShippingBenefit = p.kind === "shipping";
@@ -302,7 +323,10 @@ function goOrders() {
 }
 
 function closeDrawer() {
+  if (promoEditorBusy.value) return;
+  promoEditor.value = null;
   drawerOpen.value = false;
+  printSlip.value = null;
   drawerTitle.value = "";
   drawerBody.value = "";
   drawerFoot.value = "";
@@ -317,8 +341,15 @@ function handleDrawerAction(event: MouseEvent) {
   switch (button.dataset.drawerAction) {
     case 'close': closeDrawer(); break;
     case 'edit-promo': void editPromo(code); break;
-    case 'save-promo': void saveEditedPromo(code); break;
-    case 'print': if (drawerOpen.value) window.print(); break;
+    case 'print': {
+      if (!drawerOpen.value || promoEditor.value || !printPaper.value) return;
+      try {
+        printReceiptPaper(printPaper.value);
+      } catch {
+        showToast("Không mở được hộp thoại in. Vui lòng thử lại.", "coral");
+      }
+      break;
+    }
   }
 }
 
@@ -449,129 +480,104 @@ async function togglePromoStatus(code: string) {
   if (!current || promoWrites.value.has(code) || (current.kind === "shipping" && !current.active)) return;
   promoWrites.value.add(code);
   try {
-    await catalog.updatePromotion(code, {
-      kind: current.kind,
-      value: current.value,
-      minimum: current.minimum,
-      active: !current.active,
-      startsAt: current.startsAt,
-      endsAt: current.endsAt,
-      quantityLimit: current.quantityLimit,
-    });
-    await catalog.loadPromotions();
+    await catalog.updatePromotion(current, { active: !current.active });
     showToast(current.active ? `Đã tạm dừng ${code}` : `Đã bật ${code}. Hiệu lực theo thời hạn và lượt dùng.`, "neon");
-  } catch {
-    showToast("Không cập nhật được khuyến mãi", "coral");
+  } catch (error) {
+    if (error instanceof AdminRequestError && error.code === "PROMOTION_CHANGED") {
+      await catalog.loadPromotions().catch(() => {});
+      showToast("Mã đã thay đổi ở phiên khác. Kiểm tra lại trạng thái.", "amber");
+    } else showToast("Không cập nhật được khuyến mãi", "coral");
   } finally {
     promoWrites.value.delete(code);
   }
 }
 
-async function editPromo(code: string) {
+function editPromo(code: string) {
   const p = catalog.promotions.find((item) => item.code === code);
   if (!p) return;
-  const isPercent = p.kind === "percent";
-  drawerTitle.value = `CHỈNH SỬA KHUYẾN MÃI // ${p.code}`;
-  drawerBody.value = `
-    <div class="pos-field">
-      <label>Loại khuyến mãi</label>
-      <select class="pos-input" id="editPromoKind">
-        <option value="percent" ${p.kind === "percent" ? "selected" : ""}>Giảm phần trăm (%)</option>
-        <option value="fixed" ${p.kind === "fixed" ? "selected" : ""}>Giảm cố định (VNĐ)</option>
-        ${p.kind === "shipping" ? '<option value="shipping" selected>Mã vận chuyển cũ</option>' : ''}
-      </select>
-      ${p.kind === "shipping" ? "<small>Giao nội bộ đã miễn phí. Mã vận chuyển chỉ có thể lưu ở trạng thái ngừng hoạt động.</small>" : ""}
-    </div>
-    <div class="promo-edit-grid">
-      <div class="pos-field">
-        <label>Giá trị giảm</label>
-        <input type="number" class="pos-input mono" id="editPromoValue" value="${p.value}">
-      </div>
-      <div class="pos-field">
-        <label>Đơn tối thiểu (VNĐ)</label>
-        <input type="number" min="0" step="1" class="pos-input mono" id="editPromoMin" value="${p.minimum}">
-      </div>
-      <div class="pos-field">
-        <label>Giới hạn lượt sử dụng (0 = không giới hạn)</label>
-        <input type="number" min="0" step="1" class="pos-input mono" id="editPromoQuantityLimit" value="${p.quantityLimit}">
-      </div>
-    </div>
-    <div class="promo-edit-grid">
-      <div class="pos-field">
-        <label>Thời gian Start</label>
-        <input type="datetime-local" step="60" class="pos-input mono" id="editPromoStart" value="${toLocalDateTimeInput(p.startsAt)}">
-      </div>
-      <div class="pos-field">
-        <label>Thời gian End</label>
-        <input type="datetime-local" step="60" class="pos-input mono" id="editPromoEnd" value="${toLocalDateTimeInput(p.endsAt)}">
-      </div>
-    </div>
-    <div class="pos-field">
-      <label>Trạng thái</label>
-      <select class="pos-input" id="editPromoActive">
-        <option value="true" ${p.active && p.kind !== "shipping" ? "selected" : ""}>Hoạt động</option>
-        <option value="false" ${!p.active || p.kind === "shipping" ? "selected" : ""}>Ngừng hoạt động</option>
-      </select>
-    </div>
-  `;
-  drawerFoot.value = `
-    <button type="button" class="pos-btn" data-drawer-action="close">Hủy</button>
-    <button type="button" class="pos-btn pos-btn--neon" data-drawer-action="save-promo" data-code="${p.code}">Lưu thay đổi</button>
-  `;
+  promoEditor.value = { ...p };
+  promoDraft.value = {
+    ...promotionTerms(p),
+    startsAt: vietnamDateTimeInput(p.startsAt),
+    endsAt: vietnamDateTimeInput(p.endsAt),
+  };
+  promoFieldError.value = null;
+  promoEditorError.value = "";
+  promoEditorConflict.value = false;
+  drawerTitle.value = `Sửa mã ${p.code}`;
   drawerOpen.value = true;
 }
 
-async function saveEditedPromo(code: string) {
-  const p = catalog.promotions.find((item) => item.code === code);
-  if (!p) return;
-  const kindSelect = document.getElementById("editPromoKind") as HTMLSelectElement | null;
-  const valueInput = document.getElementById("editPromoValue") as HTMLInputElement | null;
-  const minInput = document.getElementById("editPromoMin") as HTMLInputElement | null;
-  const quantityLimitInput = document.getElementById("editPromoQuantityLimit") as HTMLInputElement | null;
-  const startInput = document.getElementById("editPromoStart") as HTMLInputElement | null;
-  const endInput = document.getElementById("editPromoEnd") as HTMLInputElement | null;
-  const activeSelect = document.getElementById("editPromoActive") as HTMLSelectElement | null;
-  const kind = (kindSelect?.value || p.kind) as "fixed" | "percent" | "shipping";
-  const value = Math.max(0, parseInt((valueInput?.value || "0"), 10) || p.value);
-  const minimum = Number(minInput?.value ?? p.minimum);
-  if (minInput?.value === "" || !Number.isSafeInteger(minimum) || minimum < 0) {
-    showToast("Đơn tối thiểu phải là số nguyên không âm", "coral");
-    return;
-  }
-  const quantityLimitRaw = quantityLimitInput?.value.trim() ?? String(p.quantityLimit);
-  const quantityLimit = Number(quantityLimitRaw);
-  if (quantityLimitRaw === "" || !Number.isSafeInteger(quantityLimit) || quantityLimit < 0) {
-    showToast("Giới hạn lượt sử dụng phải là số nguyên không âm", "coral");
-    return;
-  }
-  const startValue = (startInput?.value || "").trim();
-  const endValue = (endInput?.value || "").trim();
-  const startDate = startValue ? new Date(startValue) : null;
-  const endDate = endValue ? new Date(endValue) : null;
-  if ((startValue && (!startDate || !Number.isFinite(startDate.getTime()))) ||
-      (endValue && (!endDate || !Number.isFinite(endDate.getTime())))) {
-    showToast("Thời gian khuyến mãi không hợp lệ", "coral");
-    return;
-  }
-  if (startDate && endDate && startDate >= endDate) {
-    showToast("Thời gian kết thúc phải sau thời gian bắt đầu", "coral");
-    return;
-  }
-  const startsAt = startDate ? startDate.toISOString() : null;
-  const endsAt = endDate ? endDate.toISOString() : null;
-  const active = (activeSelect?.value || String(p.active)) === "true";
-  if (kind === "shipping" && active) {
-    showToast("Không thể kích hoạt mã vận chuyển vì giao nội bộ đã miễn phí.", "amber");
-    return;
-  }
+async function reloadPromoEditor() {
+  const p = promoEditor.value;
+  if (!p || promoEditorBusy.value) return;
+  promoEditorBusy.value = true;
   try {
-    await catalog.updatePromotion(code, { kind, value, minimum, quantityLimit, active, startsAt, endsAt });
     await catalog.loadPromotions();
-    closeDrawer();
-    showToast(`UPDATED_PROMO // ${code}`, "neon");
+    if (!catalog.promotions.some(item => item.id === p.id)) {
+      promoEditorError.value = "Không còn tìm thấy mã giảm giá này.";
+      return;
+    }
+    editPromo(p.code);
+    await nextTick();
+    drawerPanel.value?.focus({ preventScroll: true });
   } catch {
-    showToast("Không lưu được khuyến mãi", "coral");
+    promoEditorError.value = "Không tải lại được mã. Thử lại.";
+  } finally { promoEditorBusy.value = false; }
+}
+
+async function markPromoError(field: PromoInput, message: string) {
+  promoFieldError.value = {field, message};
+  await nextTick();
+  drawerPanel.value?.querySelector<HTMLElement>(`[name="${field}"]`)?.focus();
+}
+
+async function saveEditedPromo() {
+  const p = promoEditor.value;
+  if (!p || promoEditorBusy.value || promoEditorConflict.value || promoWrites.value.has(p.code)) return;
+  promoFieldError.value = null;
+  promoEditorError.value = "";
+  const draft = promoDraft.value;
+  const isPercent = draft.kind === "percent";
+  function numberInput(input: number | string, min: number, max: number) {
+    const raw = String(input).trim();
+    const value = Number(raw);
+    return /^\d+$/.test(raw) && Number.isSafeInteger(value) && value >= min && value <= max ? value : null;
   }
+  const value = numberInput(draft.value, 1, isPercent ? 100 : 100000000);
+  if (value === null) return markPromoError("value", isPercent ? "Nhập phần trăm nguyên từ 1 đến 100." : "Nhập số tiền nguyên từ 1 đến 100.000.000 ₫.");
+  const minimum = numberInput(draft.minimum, 0, 100000000);
+  if (minimum === null) return markPromoError("minimum", "Nhập số tiền nguyên từ 0 đến 100.000.000 ₫.");
+  const quantityLimit = numberInput(draft.quantityLimit, 0, 100000000);
+  if (quantityLimit === null) return markPromoError("quantityLimit", "Nhập số nguyên từ 0 đến 100.000.000.");
+  let startsAt: string | null, endsAt: string | null;
+  try { startsAt = promotionDateValue(draft.startsAt, p.startsAt); }
+  catch { return markPromoError("startsAt", "Thời gian bắt đầu không hợp lệ."); }
+  try { endsAt = promotionDateValue(draft.endsAt, p.endsAt); }
+  catch { return markPromoError("endsAt", "Thời gian kết thúc không hợp lệ."); }
+  if (startsAt && endsAt && Date.parse(startsAt) >= Date.parse(endsAt))
+    return markPromoError("endsAt", "Thời gian kết thúc phải sau thời gian bắt đầu.");
+  if (draft.kind === "shipping" && draft.active)
+    return markPromoError("active", "Không thể bật mã phí vận chuyển vì giao nội bộ đã miễn phí.");
+  const changes = promotionChanges(p, { ...draft, value, minimum, quantityLimit, startsAt, endsAt });
+  if (!Object.keys(changes).length) { closeDrawer(); return; }
+  promoEditorBusy.value = true;
+  promoWrites.value.add(p.code);
+  let saved = false;
+  try {
+    await catalog.updatePromotion(p, changes);
+    saved = true;
+    showToast(`Đã lưu mã ${p.code}`, "neon");
+  } catch (error) {
+    promoEditorConflict.value = error instanceof AdminRequestError && error.code === "PROMOTION_CHANGED";
+    promoEditorError.value = promoEditorConflict.value
+      ? "Mã đã thay đổi ở phiên khác. Tải lại để xem bản mới; các chỉnh sửa chưa lưu sẽ bị bỏ."
+      : error instanceof Error ? error.message : "Không lưu được mã. Thử lại.";
+  } finally {
+    promoEditorBusy.value = false;
+    promoWrites.value.delete(p.code);
+  }
+  if (saved) closeDrawer();
 }
 
 function openPromoCoupon(code: string) {
@@ -580,6 +586,21 @@ function openPromoCoupon(code: string) {
   const isActive = p.status === "active";
   const stampCls = isActive ? "r80-status-stamp--done" : p.status === "scheduled" ? "r80-status-stamp--go" : "r80-status-stamp--wait";
   const stampText = voucherStates[p.status].label.toLocaleUpperCase("vi");
+  printSlip.value = {
+    title: "PHIẾU KHUYẾN MÃI BÁN LẺ",
+    code: p.code,
+    status: stampText,
+    valueLabel: p.noShippingBenefit ? "VOUCHER VẬN CHUYỂN CŨ" : "MỨC GIẢM",
+    value: p.noShippingBenefit ? "Không áp dụng" : p.tag === "PERCENT" ? p.discountPct + "%" : formatVnd(p.maxDiscount),
+    summary: p.noShippingBenefit ? "Giao nội bộ đã miễn phí."
+      : p.minOrder > 0 ? "Đơn tối thiểu " + formatVnd(p.minOrder) : "Không yêu cầu giá trị đơn tối thiểu",
+    details: [
+      { label: "Bắt đầu", value: p.startDate || "Không giới hạn" },
+      { label: "Kết thúc", value: p.endDate || "Không hết hạn" },
+      { label: "Lượt đã dùng", value: String(p.usedCount ?? "—") },
+      { label: "Giới hạn sử dụng", value: p.quantityLimit > 0 ? p.quantityLimit + " lượt" : "Không giới hạn lượt" },
+    ],
+  };
   drawerTitle.value = `BIÊN LAI 80MM // ${p.code}`;
   drawerBody.value = `
     <div class="thermal-paper-wrap">
@@ -648,6 +669,25 @@ function openComboReceipt(code: string) {
   const isActive = c.status === "active";
   const stampCls = isActive ? "r80-status-stamp--done" : c.status === "scheduled" ? "r80-status-stamp--go" : "r80-status-stamp--wait";
   const stampText = c.statusDetails.label.toLocaleUpperCase("vi");
+  printSlip.value = {
+    title: "CHI TIẾT GÓI COMBO BÁN LẺ",
+    code: c.code,
+    name: c.name,
+    status: stampText,
+    valueLabel: "GIÁ BÁN COMBO",
+    value: formatVnd(calc.comboPrice),
+    summary: "Tiết kiệm " + formatVnd(calc.totalDiscount ?? 0) + " (" + (calc.savePct ?? 0) + "%)",
+    details: [
+      { label: "Bắt đầu", value: c.startDate || "Không giới hạn" },
+      { label: "Kết thúc", value: c.endDate || "Không hết hạn" },
+      { label: "Khung giờ bán", value: c.dailyHours || "Cả ngày" },
+      { label: "Suất khả dụng", value: calc.availableSets == null ? "—" : calc.availableSets + " suất" },
+      { label: "Tổng giá lẻ", value: formatVnd(calc.totalRetail ?? 0) },
+    ],
+    items: calc.itemsResolved ?? [],
+    note: comboGrossProfit === null ? "Chưa đủ dữ liệu giá vốn để tính lãi gộp"
+      : "Lãi gộp ước tính: " + formatVnd(comboGrossProfit) + " / suất",
+  };
   drawerTitle.value = `BILL_COMBO_80MM // ${c.code}`;
   drawerBody.value = `
     <div class="thermal-paper-wrap">
@@ -696,7 +736,7 @@ function openComboReceipt(code: string) {
     </div>
   `;
   drawerFoot.value = `
-    <button type="button" class="pos-btn" @click="closeDrawer">Đóng</button>
+    <button type="button" class="pos-btn" data-drawer-action="close">Đóng</button>
     <button type="button" class="pos-btn pos-btn--neon" data-drawer-action="print">In tem Combo 80mm</button>
   `;
   drawerOpen.value = true;
@@ -1149,16 +1189,126 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
       :class="{ open: drawerOpen }"
       @click.self="closeDrawer"
     >
-      <aside ref="drawerPanel" class="pos-right-panel" role="dialog" aria-modal="true" aria-labelledby="panelTitle" tabindex="-1">
+      <aside ref="drawerPanel" class="pos-right-panel" :class="{ 'pos-right-panel--voucher': promoEditor }" role="dialog" aria-modal="true" aria-labelledby="panelTitle" tabindex="-1">
         <div class="pos-panel-head">
           <h3 id="panelTitle">{{ drawerTitle }}</h3>
-          <button type="button" class="act-btn" aria-label="Đóng bảng" @click="closeDrawer">✕</button>
+          <button type="button" class="act-btn" aria-label="Đóng bảng" :disabled="promoEditorBusy" @click="closeDrawer">✕</button>
         </div>
-        <div class="pos-panel-body" v-html="drawerBody"></div>
-        <div class="pos-panel-foot" v-html="drawerFoot" @click="handleDrawerAction"></div>
+        <div v-if="promoEditor" class="pos-panel-body">
+          <form id="voucher-editor" class="promo-editor" novalidate @submit.prevent="saveEditedPromo" @input="promoFieldError = null">
+            <p v-if="promoEditorError" class="promo-form-error" role="alert">{{ promoEditorError }}</p>
+            <fieldset :disabled="promoEditorBusy || promoEditorConflict">
+              <div class="pos-field">
+                <label for="editPromoKind">Loại mã</label>
+                <select id="editPromoKind" v-model="promoDraft.kind" class="pos-input">
+                  <option value="percent">Giảm theo phần trăm</option>
+                  <option value="fixed">Giảm theo số tiền</option>
+                  <option v-if="promoEditor.kind === 'shipping'" value="shipping">Mã vận chuyển cũ</option>
+                </select>
+              </div>
+              <div class="promo-edit-grid promo-edit-grid--amounts">
+                <div class="pos-field">
+                  <label for="editPromoValue">{{ promoDraft.kind === 'percent' ? 'Mức giảm (%)' : 'Mức giảm (₫)' }}</label>
+                  <input id="editPromoValue" name="value" v-model="promoDraft.value" class="pos-input"
+                    type="number" inputmode="numeric" step="1"
+                    :aria-invalid="promoFieldError?.field === 'value'" :aria-describedby="promoFieldError?.field === 'value' ? 'promo-value-error' : undefined">
+                  <small v-if="promoFieldError?.field === 'value'" class="promo-form-error" id="promo-value-error" role="alert">{{ promoFieldError.message }}</small>
+                </div>
+                <div class="pos-field">
+                  <label for="editPromoMin">Đơn tối thiểu (₫)</label>
+                  <input id="editPromoMin" name="minimum" v-model="promoDraft.minimum" class="pos-input"
+                    type="number" inputmode="numeric" step="1"
+                    :aria-invalid="promoFieldError?.field === 'minimum'" :aria-describedby="promoFieldError?.field === 'minimum' ? 'promo-minimum-error' : undefined">
+                  <small v-if="promoFieldError?.field === 'minimum'" class="promo-form-error" id="promo-minimum-error" role="alert">{{ promoFieldError.message }}</small>
+                </div>
+                <div class="pos-field">
+                  <label for="editPromoQuantityLimit">Giới hạn lượt dùng</label>
+                  <input id="editPromoQuantityLimit" name="quantityLimit" v-model="promoDraft.quantityLimit" class="pos-input"
+                    type="number" inputmode="numeric" step="1"
+                    :aria-invalid="promoFieldError?.field === 'quantityLimit'" :aria-describedby="promoFieldError?.field === 'quantityLimit' ? 'promo-quantityLimit-error promo-limit-hint' : 'promo-limit-hint'">
+                  <small class="promo-form-hint" id="promo-limit-hint">0 = không giới hạn</small>
+                  <small v-if="promoFieldError?.field === 'quantityLimit'" class="promo-form-error" id="promo-quantityLimit-error" role="alert">{{ promoFieldError.message }}</small>
+                </div>
+              </div>
+              <p class="promo-form-hint" id="promo-schedule-hint">Lịch áp dụng · Giờ Việt Nam (UTC+7). Bỏ trống nếu không giới hạn.</p>
+              <div class="promo-edit-grid">
+                <div class="pos-field">
+                  <label for="editPromoStart">Bắt đầu</label>
+                  <input id="editPromoStart" name="startsAt" v-model="promoDraft.startsAt" class="pos-input"
+                    type="datetime-local" step="60"
+                    :aria-invalid="promoFieldError?.field === 'startsAt'" :aria-describedby="promoFieldError?.field === 'startsAt' ? 'promo-startsAt-error promo-schedule-hint' : 'promo-schedule-hint'">
+                  <small v-if="promoFieldError?.field === 'startsAt'" class="promo-form-error" id="promo-startsAt-error" role="alert">{{ promoFieldError.message }}</small>
+                </div>
+                <div class="pos-field">
+                  <label for="editPromoEnd">Kết thúc</label>
+                  <input id="editPromoEnd" name="endsAt" v-model="promoDraft.endsAt" class="pos-input"
+                    type="datetime-local" step="60"
+                    :aria-invalid="promoFieldError?.field === 'endsAt'" :aria-describedby="promoFieldError?.field === 'endsAt' ? 'promo-endsAt-error promo-schedule-hint' : 'promo-schedule-hint'">
+                  <small v-if="promoFieldError?.field === 'endsAt'" class="promo-form-error" id="promo-endsAt-error" role="alert">{{ promoFieldError.message }}</small>
+                </div>
+              </div>
+              <div class="pos-field">
+                <label for="editPromoActive">Trạng thái</label>
+                <select id="editPromoActive" name="active" v-model="promoDraft.active" class="pos-input"
+                  :aria-invalid="promoFieldError?.field === 'active'" :aria-describedby="promoFieldError?.field === 'active' ? 'promo-active-error' : undefined">
+                  <option :value="true">Đã bật</option>
+                  <option :value="false">Tạm dừng</option>
+                </select>
+                <small v-if="promoDraft.kind === 'shipping'" class="promo-form-hint">Giao nội bộ đã miễn phí. Không thể bật mã vận chuyển.</small>
+                <small v-if="promoFieldError?.field === 'active'" class="promo-form-error" id="promo-active-error" role="alert">{{ promoFieldError.message }}</small>
+              </div>
+            </fieldset>
+          </form>
+        </div>
+        <div v-else class="pos-panel-body" v-html="drawerBody"></div>
+        <div v-if="promoEditor" class="pos-panel-foot">
+          <button type="button" class="pos-btn" :disabled="promoEditorBusy" @click="closeDrawer">Hủy</button>
+          <button v-if="promoEditorConflict" type="button" class="pos-btn pos-btn--primary" :disabled="promoEditorBusy" @click="reloadPromoEditor">Tải lại mã</button>
+          <button v-else type="submit" form="voucher-editor" class="pos-btn pos-btn--primary" :disabled="promoEditorBusy">{{ promoEditorBusy ? "Đang lưu…" : "Lưu thay đổi" }}</button>
+        </div>
+        <div v-else class="pos-panel-foot" v-html="drawerFoot" @click="handleDrawerAction"></div>
       </aside>
     </div>
   </Teleport>
+
+  <!-- Only the isolated print renderer clones this template; the existing drawer is unchanged. -->
+  <div v-if="printSlip" hidden>
+    <article ref="printPaper" class="promo-print-paper">
+      <header class="promo-print-head">
+        <strong>DOP MART SYSTEM</strong>
+        <div>QUẦY POS_01 · 128 NGUYỄN TRÃI</div>
+      </header>
+      <div class="promo-print-identity">
+        <div class="promo-print-title">{{ printSlip.title }}</div>
+        <div class="promo-print-code">{{ printSlip.code }}</div>
+        <strong v-if="printSlip.name">{{ printSlip.name }}</strong>
+        <span class="promo-print-status">{{ printSlip.status }}</span>
+      </div>
+      <div class="promo-print-benefit">
+        <div class="promo-print-title">{{ printSlip.valueLabel }}</div>
+        <strong class="promo-print-value">{{ printSlip.value }}</strong>
+        <div>{{ printSlip.summary }}</div>
+      </div>
+      <dl class="promo-print-details">
+        <div v-for="detail in printSlip.details" :key="detail.label">
+          <dt>{{ detail.label }}</dt>
+          <dd>{{ detail.value }}</dd>
+        </div>
+      </dl>
+      <section v-if="printSlip.items?.length" class="promo-print-items">
+        <div class="promo-print-title">SẢN PHẨM TRONG COMBO</div>
+        <div v-for="(item, index) in printSlip.items" :key="index" class="promo-print-item">
+          <strong class="promo-print-item-name">{{ item.name }}</strong>
+          <div class="promo-print-item-price"><span>×{{ item.qty }}</span><strong>{{ formatVnd(item.lineNet) }}</strong></div>
+          <div class="promo-print-small">Giá gốc: {{ formatVnd(item.lineGross) }} · Giảm: {{ formatVnd(item.lineDiscount) }}</div>
+        </div>
+      </section>
+      <footer class="promo-print-foot">
+        <div v-if="printSlip.note" class="promo-print-small">{{ printSlip.note }}</div>
+        <strong>SMALL MONEY · BIG HAPPY</strong>
+      </footer>
+    </article>
+  </div>
 
   <!-- TOAST -->
   
@@ -1603,11 +1753,33 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
   margin-top: 16px;
   border-top: 1.5px dashed var(--line-crisp);
 }
-:deep(.promo-edit-grid) {
+.promo-edit-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
+
+.pos-right-panel--voucher { overflow: hidden; }
+.pos-right-panel--voucher > :is(.pos-panel-head, .pos-panel-foot) { flex-shrink: 0; }
+.pos-right-panel--voucher > .pos-panel-body {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.promo-editor fieldset {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+.promo-editor .pos-input { box-sizing: border-box; min-width: 0; min-height: 44px; }
+.promo-editor .pos-input[aria-invalid="true"] { border-color: var(--coral); }
+.promo-form-hint, .promo-form-error { margin: 4px 0 0; display: block; font-size: var(--fs-xs); }
+.promo-form-hint { color: var(--text-sub); }
+.promo-form-error { color: var(--coral); }
+.promo-editor > .promo-form-error { margin: 0 0 12px; }
 
 /* 80MM THERMAL RECEIPT */
 .thermal-paper-wrap {
@@ -1926,7 +2098,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
     flex: 1 1 auto;
     min-height: 44px;
   }
-  :deep(.pos-input),
+  .pos-input,
   :deep(.combo-qty-input) {
     min-height: 44px;
     font-size: 16px;
@@ -1967,22 +2139,10 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
   .pos-kpis .receipt-ticket {
     flex: 0 0 84%;
   }
-  :deep(.promo-edit-grid) {
+  .promo-edit-grid {
     grid-template-columns: minmax(0, 1fr);
   }
-}
-</style>
-
-<style scoped>
-@media print {
-  @page { size: 80mm auto; margin: 3mm; }
-  :global(html), :global(body) { background: #fff !important; margin: 0 !important; }
-  :global(body *) { visibility: hidden !important; }
-  :global(.pos-drawer-backdrop), :global(.pos-right-panel), :global(.pos-panel-body), :global(.thermal-paper-wrap), :global(.receipt-80mm), :global(.receipt-80mm *) { visibility: visible !important; }
-  :global(.pos-drawer-backdrop) { display: block !important; position: static !important; inset: auto !important; background: transparent !important; }
-  :global(.pos-right-panel) { display: block !important; position: static !important; width: auto !important; max-width: none !important; height: auto !important; max-height: none !important; padding: 0 !important; overflow: visible !important; transform: none !important; border: 0 !important; background: transparent !important; }
-  :global(.pos-panel-head), :global(.pos-panel-foot) { display: none !important; }
-  :global(.pos-panel-body), :global(.thermal-paper-wrap) { display: block !important; overflow: visible !important; }
-  :global(.receipt-80mm) { width: 80mm !important; max-width: 80mm !important; margin: 0 auto !important; padding: 3mm !important; box-shadow: none !important; border: 0 !important; break-inside: avoid; }
+  .promo-edit-grid--amounts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .promo-edit-grid--amounts > :last-child { grid-column: 1 / -1; }
 }
 </style>

@@ -27,3 +27,6 @@ Tài liệu đặc tả **Design System** cho màn hình **Quản lý Khách hà
 
 
 ````
+### Phân trang và cách tính hạng khách
+- Trang Khách hàng trả 20 hồ sơ mỗi trang. Tìm tên, email, mã hoặc số điện thoại trên toàn bộ danh sách; số dạng nội địa, +84 và 0084 được đối chiếu như nhau nếu cùng số. Bộ đếm bộ lọc tính theo kết quả tìm kiếm trước khi chọn hạng.
+- Tổng quan tính toàn bộ hồ sơ. Số đơn ghi nhận và lịch sử bao gồm mọi trạng thái. Số đơn đã giao dùng để xếp hạng: 0–2 đơn, Thân thiết từ 3, VIP từ 10. Đây là tiêu chí hiển thị, không phải cấp điểm.

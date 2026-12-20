@@ -43,3 +43,7 @@ export type RevenuePage = {
   page: number;
   pageSize: number;
 };
+
+export type RevenueWorkbookData = Omit<RevenuePage, 'rows'> & {
+  rows: (RevenueOrder & { shippingFee: number; shippingDiscount: number })[];
+};

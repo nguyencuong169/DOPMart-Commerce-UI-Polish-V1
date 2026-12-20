@@ -73,6 +73,56 @@ export function listAnnouncementCampaigns(db: PrismaService) {
   });
 }
 
+const WORKLIST_PAGE_SIZE = 20;
+const combiningMarks = Array.from({ length: 0x70 }, (_, i) => String.fromCharCode(0x300 + i)).join('');
+
+export async function getAnnouncementCampaign(db: PrismaService, id: string) {
+  const campaign = await db.announcementCampaign.findUnique({ where: { id }, select: campaignFields });
+  if (!campaign) throw missing();
+  return campaign;
+}
+
+export async function loadAnnouncementWorklist(db: PrismaService, query: Record<string, unknown>) {
+  const { q = '', page = '1' } = query;
+  if (typeof q !== 'string' || q.length > 200 || q.includes('\0') ||
+      typeof page !== 'string' || !/^\d{1,7}$/.test(page) || Number(page) < 1) {
+    throw new BadRequestException('Tham số danh sách bản tin không hợp lệ.');
+  }
+  const keyword = q.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .toLocaleLowerCase('vi').replace(/đ/g, 'd').trim();
+  const match = keyword ? Prisma.sql`WHERE strpos(
+    translate(lower(normalize(concat_ws(' ', title, body,
+      CASE kind WHEN 'news' THEN 'Tin DOP Mart' ELSE 'Khuyến mãi' END
+    ), NFD)), ${'đ' + combiningMarks}, 'd'), ${keyword}
+  ) > 0` : Prisma.empty;
+
+  // Search before paging; count and rows must agree even while another admin saves.
+  type Dates = { createdAt: string; updatedAt: string; publishedAt: string | null };
+  type Row = Omit<Prisma.AnnouncementCampaignGetPayload<{ select: typeof campaignFields }>, keyof Dates> & Dates;
+  const [result] = await db.$queryRaw<{ page: number; totalPages: number; rows: Row[] }[]>`
+    WITH filtered AS (
+      SELECT id, kind, title, body, revision, "recipientCount",
+        "createdAt" AT TIME ZONE 'UTC' AS "createdAt",
+        "updatedAt" AT TIME ZONE 'UTC' AS "updatedAt",
+        "publishedAt" AT TIME ZONE 'UTC' AS "publishedAt"
+      FROM "AnnouncementCampaign" ${match}
+    ), limits AS (
+      SELECT GREATEST(1, (count(*) + ${WORKLIST_PAGE_SIZE} - 1) / ${WORKLIST_PAGE_SIZE}) AS "totalPages"
+      FROM filtered
+    ), paging AS (
+      SELECT LEAST(${Number(page)}, "totalPages") AS page, "totalPages" FROM limits
+    ), page_rows AS (
+      SELECT * FROM filtered ORDER BY "updatedAt" DESC, id DESC
+      LIMIT ${WORKLIST_PAGE_SIZE} OFFSET (SELECT (page - 1) * ${WORKLIST_PAGE_SIZE} FROM paging)
+    )
+    SELECT page::integer, "totalPages"::integer,
+      COALESCE((SELECT jsonb_agg(to_jsonb(r) ORDER BY r."updatedAt" DESC, r.id DESC)
+        FROM page_rows r), '[]'::jsonb) AS rows
+    FROM paging
+  `;
+  return result;
+}
+
 export function createAnnouncementCampaign(db: PrismaService, staffId: string, raw: unknown) {
   return db.announcementCampaign.create({
     data: { ...draft(payload(raw)), createdById: staffId }, select: campaignFields,

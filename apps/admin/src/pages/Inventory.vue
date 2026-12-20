@@ -1,13 +1,16 @@
 <script setup lang="ts">
-import { watch, watchEffect, ref, onMounted, computed, nextTick } from 'vue';
+import { watch, watchEffect, ref, onMounted, onUnmounted, computed, nextTick } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { provideHeaderActions } from '../composables/useHeaderActions';
 import { useAdminHeaderSearch } from '../composables/useAdminHeaderSearch';
-import { inPeriod, type PeriodKey } from '../composables/periodFilter';
-import { adminRequest } from '../auth';
+import { vietnamPeriod, type PeriodKey } from '../composables/periodFilter';
+import { adminRequest, AdminRequestError, staff } from '../auth';
 import { useAdmin } from '../store';
 import PosButton from '../components/common/PosButton.vue';
 import PosError from '../components/common/PosError.vue';
+import PosAlertBar from '../components/common/PosAlertBar.vue';
+import PosPagination from '../components/common/PosPagination.vue';
+import { adjustmentOperationId, readPendingStockAdjustment, type PendingStockAdjustment } from '../utils/inventoryAdjustment';
 import PosModalSheet from '../components/common/PosModalSheet.vue';
 import PosSkeleton from '../components/common/PosSkeleton.vue';
 import type { AdminProduct } from '../domain';
@@ -58,14 +61,20 @@ function inventoryUnit(p: AdminProduct | undefined) {
   return p?.units?.find((unit) => unit.multiplier === 1)?.name?.trim() || p?.baseUnit?.trim() || p?.unit?.trim() || 'đơn vị';
 }
 
-const movements = ref<{
-  id: string;
-  productId: string;
-  delta: number;
-  reason: string;
-  staffId: string;
-  createdAt: string;
-}[]>([]);
+type Movement = { id:string; productId:string; delta:number; reason:string; staffId:string | null; createdAt:string };
+type MovementPage = { rows:Movement[]; total:number; page:number; pageSize:number; totalPages:number };
+const movementPage = ref<MovementPage | null>(null);
+const historySearch = computed(() => searchQuery.value.trim().slice(0,200));
+const historyScope = computed(() => new URLSearchParams({
+  q: historySearch.value,
+  period: quickPeriod.value,
+}).toString());
+const loadedHistoryScope = ref('');
+let historyRequest = 0;
+let searchTimer: ReturnType<typeof setTimeout> | undefined;
+const movements = computed(() => loadedHistoryScope.value === historyScope.value ? movementPage.value?.rows ?? [] : []);
+const historyVisiblePage = computed(() => loadedHistoryScope.value === historyScope.value ? movementPage.value : null);
+const historyHeading = ref<HTMLElement | null>(null);
 const productsById = computed(() => new Map(s.products.map((p) => [p.id, p])));
 const selectedProduct = computed(() => productsById.value.get(id.value));
 function stockPriority(stock: ReturnType<typeof stockSignals>) {
@@ -95,21 +104,19 @@ const adjustmentOptions = computed(() => s.products.filter(
   p => p.id === id.value || matchesAdminSearch(adjustmentQuery.value, p.id, p.sku, p.name),
 ));
 const receiptCreateRoute = computed(() => ({ path: '/receipts', query: { create: '1', sku: selectedProduct.value?.id } }));
-const filteredMovements = computed(() =>
-  movements.value.flatMap((m) => {
-    const product = productsById.value.get(m.productId);
-    const period = quickPeriod.value;
-    if (period !== 'all' && !inPeriod(m.createdAt, period)) return [];
-    const date = new Date(m.createdAt);
-    const time = Number.isFinite(+date) ? dateLabel.format(date) : '—';
-    if (!matchesAdminSearch(searchQuery.value, m.productId, product?.name, m.reason, m.staffId, m.delta, time)) return [];
-    return [{ ...m, product, time }];
-  }),
-);
-const emptyHistoryMessage = computed(() => {
-  if (!movements.value.length) return 'Chưa có giao dịch nhập/xuất.';
-  if (searchQuery.value.trim()) return 'Không có giao dịch khớp với bộ lọc.';
-  return 'Không có giao dịch trong thời gian đã chọn.';
+const filteredMovements = computed(() => movements.value.map(m => {
+  const product = productsById.value.get(m.productId);
+  const date = new Date(m.createdAt);
+  return { ...m, product, time: Number.isFinite(+date) ? dateLabel.format(date) : '—' };
+}));
+const emptyHistoryMessage = computed(() => historySearch.value.trim() ? 'Không có giao dịch khớp với bộ lọc.'
+  : quickPeriod.value === 'all' ? 'Chưa có giao dịch nhập/xuất.' : 'Không có giao dịch trong thời gian đã chọn.');
+const historyRange = computed(() => {
+  const page = historyVisiblePage.value;
+  if (!page || !page.total) return '0 giao dịch';
+  const first = (page.page - 1) * page.pageSize + 1;
+  const last = first + page.rows.length - 1;
+  return `${first === last ? first : first + '–' + last} / ${page.total} giao dịch`;
 });
 const stockError = ref('');
 const stockBusy = ref(false);
@@ -120,17 +127,66 @@ const adjustModalOpen = ref(false);
 const adjustError = ref('');
 const statusMessage = ref('');
 
-async function history() {
-  if (historyBusy.value) return;
+const pending = ref<PendingStockAdjustment | null>(null);
+const pendingStorageKey = computed(() => staff.value ? 'dopmart.inventory-pending:' + staff.value.id : '');
+function restorePending() {
+  if (!pendingStorageKey.value) return;
+  try { pending.value = readPendingStockAdjustment(sessionStorage.getItem(pendingStorageKey.value)); }
+  catch { /* If the store cannot be written, apply does not send a stock mutation. */ }
+}
+function persistPending(attempt: PendingStockAdjustment) {
+  if (!pendingStorageKey.value) throw new Error('Không xác định được phiên làm việc.');
+  sessionStorage.setItem(pendingStorageKey.value, JSON.stringify(attempt));
+  pending.value = attempt;
+}
+function clearPending() {
+  pending.value = null;
+  try { if (pendingStorageKey.value) sessionStorage.removeItem(pendingStorageKey.value); }
+  catch { /* An old key, if retained, can only replay the same ledger operation. */ }
+}
+
+async function history(page = historyVisiblePage.value?.page ?? 1) {
+  clearTimeout(searchTimer);
+  const request = ++historyRequest;
+  const scope = historyScope.value;
+  const params = new URLSearchParams(scope);
+  params.delete('period');
+  if (quickPeriod.value !== 'all') {
+    const { from, to } = vietnamPeriod(quickPeriod.value);
+    params.set('from', from);
+    params.set('to', to);
+  }
+  params.set('page', String(page));
   historyBusy.value = true;
   historyError.value = '';
   try {
-    movements.value = await adminRequest('/inventory/movements');
-  } catch (e) {
-    historyError.value = 'Không tải được lịch sử nhập xuất. Kiểm tra kết nối và nhấn Làm mới.';
+    const result = await adminRequest<MovementPage>('/inventory/movements/worklist?' + params);
+    if (request === historyRequest && historyScope.value === scope) {
+      loadedHistoryScope.value = scope;
+      movementPage.value = result;
+    }
+  } catch {
+    if (request === historyRequest) historyError.value = 'Không tải được lịch sử nhập xuất. Kiểm tra kết nối và nhấn Làm mới.';
   } finally {
-    historyBusy.value = false;
+    if (request === historyRequest) historyBusy.value = false;
   }
+}
+watch(historyScope, () => {
+  historyRequest++;
+  clearTimeout(searchTimer);
+  loadedHistoryScope.value = '';
+  historyError.value = '';
+  historyBusy.value = activeTab.value === 'history';
+  if (activeTab.value === 'history') searchTimer = setTimeout(() => { void history(1); }, 180);
+});
+watch(activeTab, tab => {
+  if (tab === 'history' && !historyVisiblePage.value && !historyBusy.value) void history(1);
+});
+async function changeHistoryPage(page: number) {
+  if (historyBusy.value) return;
+  await history(page);
+  await nextTick();
+  historyHeading.value?.focus();
 }
 async function loadStock() {
   if (stockBusy.value) return;
@@ -147,7 +203,8 @@ async function loadStock() {
 async function refreshInventory() {
   await Promise.all([loadStock(), history()]);
 }
-onMounted(refreshInventory);
+onMounted(() => { restorePending(); void refreshInventory(); });
+onUnmounted(() => { historyRequest++; clearTimeout(searchTimer); });
 const delta = ref<number | ''>('');
 const reason = ref('');
 const savingDelta = computed(() => typeof delta.value === 'number' && Number.isSafeInteger(delta.value) && delta.value !== 0
@@ -169,12 +226,16 @@ const adjustmentValidation = computed(() => {
   }
   return '';
 });
-const canApply = computed(() => !stockError.value && !stockBusy.value && !adjustmentValidation.value &&
-  !!adjustmentPreview.value && !!reason.value.trim());
+const canApply = computed(() => !!pending.value || (!stockError.value && !stockBusy.value && !adjustmentValidation.value &&
+  !!adjustmentPreview.value && !!reason.value.trim()));
 function openAdjustModal() {
   adjustError.value = '';
   const inFocus = filteredProducts.value.length === 1 && focusedSku.value ? filteredProducts.value[0].product : undefined;
-  if (inFocus) id.value = inFocus.id;
+  if (pending.value) {
+    id.value = pending.value.productId;
+    delta.value = pending.value.delta;
+    reason.value = pending.value.reason;
+  } else if (inFocus) id.value = inFocus.id;
   adjustModalOpen.value = true;
 }
 function closeAdjustModal() {
@@ -187,22 +248,47 @@ function closeAdjustModal() {
   reason.value = '';
 }
 async function apply() {
-  if (applying.value || !canApply.value || savingDelta.value === null) return;
+  if (applying.value || !canApply.value) return;
+  let attempt = pending.value;
   const p = selectedProduct.value;
-  if (!p) return;
+  if (!attempt) {
+    if (!p || savingDelta.value === null) return;
+    const stock = stockSignals(p);
+    try {
+      attempt = {
+        productId: p.id, operationId: adjustmentOperationId(), delta: savingDelta.value, reason: reason.value.trim(),
+        expected: { quantity: stock.physical, reservedQuantity: stock.reserved },
+      };
+      persistPending(attempt);
+    } catch {
+      adjustError.value = 'Trình duyệt chưa lưu được mã điều chỉnh. Chưa gửi yêu cầu cập nhật tồn kho.';
+      return;
+    }
+  }
+
   adjustError.value = '';
   statusMessage.value = '';
   applying.value = true;
   try {
-    await adminRequest('/inventory/' + encodeURIComponent(p.id) + '/movements', 'POST', {
-      delta: savingDelta.value, reason: reason.value.trim(),
-    });
-    statusMessage.value = `Đã cập nhật tồn kho cho ${p.name}.`;
+    const { productId, ...payload } = attempt;
+    await adminRequest('/inventory/' + encodeURIComponent(productId) + '/movements', 'POST', payload);
+    clearPending();
+    statusMessage.value = `Đã xác nhận điều chỉnh tồn kho cho ${p?.name ?? productId}.`;
     applying.value = false;
     closeAdjustModal();
     await refreshInventory();
-  } catch {
-    adjustError.value = `Chưa thể cập nhật tồn kho cho ${p.name}. Dữ liệu kho có thể vừa thay đổi. Kiểm tra lại số trước và sau rồi mới thử lại.`;
+  } catch (error) {
+    if (error instanceof AdminRequestError && error.code === 'ADJUSTMENT_KEY_CONFLICT') {
+      clearPending();
+      adjustError.value = 'Mã này đã gắn với một điều chỉnh khác. Hãy kiểm tra lịch sử và tồn kho trước khi tạo thao tác mới.';
+    } else if (error instanceof AdminRequestError && (error.code === 'INVENTORY_CHANGED' || error.status === 400 || error.status === 404)) {
+      clearPending();
+      adjustError.value = 'Chưa ghi điều chỉnh. Tồn kho, lượng giữ hoặc SKU đã thay đổi; hãy xem lại trước khi thao tác mới.';
+    } else {
+      // An error after commit cannot justify applying the same delta on top of the new count.
+      // Keep this exact operation across close/reload, and submit it only on explicit retry.
+      adjustError.value = 'Chưa xác nhận được kết quả. Thử lại cùng mã điều chỉnh, hệ thống không ghi sổ hai lần.';
+    }
     await loadStock();
   } finally {
     applying.value = false;
@@ -222,9 +308,9 @@ watchEffect(() =>
     },
     {
       type: 'button',
-      label: '+ Điều chỉnh tồn kho',
+      label: pending.value ? 'Đối chiếu điều chỉnh' : '+ Điều chỉnh tồn kho',
       variant: 'primary',
-      disabled: applying.value || stockBusy.value || !!stockError.value || !s.products.length,
+      disabled: applying.value || (!pending.value && (stockBusy.value || !!stockError.value || !s.products.length)),
       onClick: openAdjustModal,
     },
   ]),
@@ -232,6 +318,8 @@ watchEffect(() =>
 </script>
 <template>
   <div class="pos-workspace pos-simple-page pos-inventory-page">
+    <PosAlertBar v-if="pending && !adjustModalOpen" tone="amber" role="status"
+      message="Có điều chỉnh chưa xác nhận. Chọn Đối chiếu điều chỉnh để xử lý trước khi tạo thao tác mới." />
     <div ref="tabList" class="inventory-tabs" role="tablist" aria-label="Dữ liệu tồn kho">
       <button
         v-for="tab in inventoryTabs"
@@ -367,8 +455,8 @@ watchEffect(() =>
     >
       <div class="panel-head">
         <div>
-          <h2>Lịch sử nhập/xuất</h2>
-          <p><span aria-live="polite">{{ filteredMovements.length }} / {{ movements.length }} giao dịch</span> · Tối đa 100 giao dịch gần nhất</p>
+          <h2 ref="historyHeading" tabindex="-1">Lịch sử nhập/xuất</h2>
+          <p aria-live="polite">{{ historyBusy ? 'Đang tải…' : historyError ? (historyVisiblePage ? historyRange + ' · Dữ liệu cũ' : 'Chưa có dữ liệu') : historyRange }}</p>
         </div>
         <label class="inventory-period-filter">
           <span>Thời gian</span>
@@ -381,6 +469,8 @@ watchEffect(() =>
         </label>
       </div>
       <PosError :message="historyError" tone="coral" />
+      <PosPagination v-if="historyVisiblePage && historyVisiblePage.totalPages > 1" :page="historyVisiblePage.page"
+        :total-pages="historyVisiblePage.totalPages" label="Phân trang lịch sử tồn kho" @update:page="changeHistoryPage" />
       <PosSkeleton v-if="historyBusy && !movements.length" :lines="2" :blocks="1" />
       <template v-else-if="!historyError || movements.length">
       <div class="pos-table-wrap">
@@ -460,15 +550,17 @@ watchEffect(() =>
         Nhập hàng có giá vốn?
         <RouterLink :to="receiptCreateRoute" class="pos-btn pos-btn--ghost">Lập phiếu nhập</RouterLink>
       </p>
-      <PosError :message="adjustError || stockError" tone="coral" />
+      <PosAlertBar v-if="pending" tone="amber" role="status"
+        :message="adjustError || 'Đối chiếu thao tác trước. Thử lại không tạo lần điều chỉnh thứ hai.'" />
+      <PosError v-else :message="adjustError || stockError" tone="coral" />
       <form id="inventory-adjust-form" class="pos-admin-form inv-modal-form" @submit.prevent="apply" :aria-busy="applying">
         <label class="pos-admin-field">
           <span>Tìm sản phẩm</span>
-          <input v-model="adjustmentQuery" class="pos-search" type="search" placeholder="Tên sản phẩm hoặc mã SKU" :disabled="applying" />
+          <input v-model="adjustmentQuery" class="pos-search" type="search" placeholder="Tên sản phẩm hoặc mã SKU" :disabled="applying || !!pending" />
         </label>
         <label class="pos-admin-field">
           <span>Sản phẩm</span>
-          <select v-model="id" class="pos-filter-select" required :disabled="applying || !adjustmentOptions.length">
+          <select v-model="id" class="pos-filter-select" required :disabled="applying || !!pending || !adjustmentOptions.length">
             <option value="">{{ adjustmentOptions.length ? 'Chọn sản phẩm' : 'Không thấy sản phẩm phù hợp' }}</option>
             <option v-for="p in adjustmentOptions" :key="p.id" :value="p.id">
               {{ p.name }} · {{ p.sku || p.id }} · {{ inventoryUnit(p) }}
@@ -477,13 +569,13 @@ watchEffect(() =>
         </label>
         <label class="pos-admin-field">
           <span>Số lượng điều chỉnh<template v-if="selectedProduct"> · {{ inventoryUnit(selectedProduct) }}</template></span>
-          <input v-model.number="delta" class="pos-search" type="number" inputmode="decimal" step="1" min="-1000000" max="1000000" required :disabled="applying" placeholder="Ví dụ: −2" />
+          <input v-model.number="delta" class="pos-search" type="number" inputmode="decimal" step="1" min="-1000000" max="1000000" required :disabled="applying || !!pending" placeholder="Ví dụ: −2" />
         </label>
         <label class="pos-admin-field">
           <span>Lý do điều chỉnh</span>
-          <input v-model="reason" class="pos-search" required maxlength="500" placeholder="Ví dụ: Kiểm kê thực tế ca sáng" :disabled="applying" />
+          <input v-model="reason" class="pos-search" required maxlength="500" placeholder="Ví dụ: Kiểm kê thực tế ca sáng" :disabled="applying || !!pending" />
         </label>
-        <div v-if="adjustmentPreview && selectedProduct" class="inv-adjust-preview" aria-live="polite">
+        <div v-if="!pending && adjustmentPreview && selectedProduct" class="inv-adjust-preview" aria-live="polite">
           <strong>Trước → Sau <small>({{ inventoryUnit(selectedProduct) }})</small></strong>
           <p>Tồn vật lý: <b>{{ stockSignals(selectedProduct).physical }} → {{ adjustmentPreview.physical }}</b></p>
           <p>Khả dụng: <b>{{ stockSignals(selectedProduct).available }} → {{ adjustmentPreview.available }}</b> · Đang giữ: {{ adjustmentPreview.held }}</p>
@@ -492,12 +584,12 @@ watchEffect(() =>
             Tăng thủ công sẽ đánh dấu SKU thiếu giá vốn.
           </p>
         </div>
-        <PosError :message="adjustmentValidation" tone="coral" />
+        <PosError v-if="!pending" :message="adjustmentValidation" tone="coral" />
       </form>
       <template #footer>
-        <PosButton :disabled="applying" @click="closeAdjustModal">Hủy</PosButton>
+        <PosButton :disabled="applying" @click="closeAdjustModal">{{ pending ? 'Đóng' : 'Hủy' }}</PosButton>
         <PosButton tone="amber" type="submit" form="inventory-adjust-form" :loading="applying" :disabled="!canApply">
-          {{ applying ? 'Đang cập nhật…' : 'Cập nhật tồn kho' }}
+          {{ applying ? 'Đang cập nhật…' : pending ? 'Thử lại cùng điều chỉnh' : 'Cập nhật tồn kho' }}
         </PosButton>
       </template>
     </PosModalSheet>

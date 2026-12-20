@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { watchEffect } from "vue";
-import { ref, computed, nextTick, onMounted } from "vue";
+import { ref, computed, nextTick, onMounted, onUnmounted, watch, watchEffect } from "vue";
 import { adminRequest } from "../auth";
 import { money } from "../domain";
 import PosButton from "../components/common/PosButton.vue";
@@ -10,29 +9,52 @@ import PosStatusTag from "../components/common/PosStatusTag.vue";
 import PosRightPanel from "../components/common/PosRightPanel.vue";
 import { provideHeaderActions } from "../composables/useHeaderActions";
 import { useAdminHeaderSearch } from "../composables/useAdminHeaderSearch";
-import { matchesAdminSearch } from "../utils/adminSearch";
+import PosPagination from "../components/common/PosPagination.vue";
 
+type CustomerTier = "all" | "vip" | "reg" | "under3";
 type Customer = {
   id: string;
   name: string;
   email: string;
   phone: string | null;
-  _count: { orders: number };
+  orderCount: number;
+  completedCount: number;
+  tier: Exclude<CustomerTier, "all">;
 };
-
-const rows = ref<Customer[]>([]);
+type CustomerWorklist = {
+  rows: Customer[];
+  summary: { registered: number; regularOrVip: number; orderCount: number; completedCount: number; topCustomer: string | null };
+  tierCounts: Record<CustomerTier, number>;
+  total: number;
+  totalOrders: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+};
 const searchQuery = useAdminHeaderSearch();
+const normalizedSearch = computed(() => searchQuery.value.trim().slice(0, 200));
 const error = ref("");
-const busy = ref(false);
-type CustomerTier = "all" | "vip" | "reg" | "new";
+const busy = ref(true);
+const snapshot = ref<CustomerWorklist | null>(null);
 const activeTier = ref<CustomerTier>("all");
+const activePage = ref(1);
+const listHeading = ref<HTMLElement | null>(null);
+let searchTimer: ReturnType<typeof setTimeout> | undefined;
+let worklistRequest = 0;
 const tierOptions: { key: CustomerTier; label: string }[] = [
   { key: "all", label: "Tất cả" },
   { key: "vip", label: "VIP" },
   { key: "reg", label: "Thân thiết" },
-  { key: "new", label: "Mới" },
+  { key: "under3", label: "0–2 đơn" },
 ];
-const hasFilters = computed(() => activeTier.value !== "all" || !!searchQuery.value.trim());
+const hasFilters = computed(() => activeTier.value !== "all" || !!normalizedSearch.value);
+const filtered = computed(() => snapshot.value?.rows ?? []);
+const visibleRange = computed(() => {
+  const data = snapshot.value;
+  if (!data || !data.rows.length) return "0";
+  const offset = (data.page - 1) * data.pageSize;
+  return data.rows.length === 1 ? String(offset + 1) : `${offset + 1}–${offset + data.rows.length}`;
+});
 
 function clearFilters() {
   searchQuery.value = "";
@@ -63,63 +85,53 @@ const orderTime = new Intl.DateTimeFormat("vi-VN", {
   timeZone: "Asia/Ho_Chi_Minh", dateStyle: "short", timeStyle: "short",
 });
 
-function tierOf(orders: number): "vip" | "reg" | "new" {
-  if (orders >= 10) return "vip";
-  if (orders >= 3) return "reg";
-  return "new";
+function tierLabel(tier: Customer["tier"]) {
+  if (tier === "under3") return "0–2 đơn đã giao";
+  return tier === "vip" ? "VIP" : "Thân thiết";
 }
 
-function tierLabel(t: string) {
-  if (t === "vip") return "VIP";
-  if (t === "reg") return "Thân thiết";
-  return "Mới";
-}
-
-function tierTone(t: string) {
-  if (t === "vip") return "amber";
-  if (t === "reg") return "neon";
+function tierTone(tier: Customer["tier"]) {
+  if (tier === "vip") return "amber";
+  if (tier === "reg") return "neon";
   return "sky";
 }
 
-const searchMatches = computed(() => rows.value.filter((customer) =>
-  matchesAdminSearch(searchQuery.value, customer.id, customer.name, customer.email, customer.phone, tierLabel(tierOf(customer._count.orders))),
-));
-const filtered = computed(() => searchMatches.value.filter((customer) =>
-  activeTier.value === "all" || tierOf(customer._count.orders) === activeTier.value,
-));
-const tierCounts = computed(() => {
-  const counts = { all: searchMatches.value.length, vip: 0, reg: 0, new: 0 };
-  for (const customer of searchMatches.value) counts[tierOf(customer._count.orders)]++;
-  return counts;
-});
-
-const vipCount = computed(
-  () => rows.value.filter((x) => tierOf(x._count.orders) === "vip").length,
-);
-const regCount = computed(
-  () => rows.value.filter((x) => tierOf(x._count.orders) === "reg").length,
-);
-const totalOrders = computed(() =>
-  rows.value.reduce((s, x) => s + x._count.orders, 0),
-);
-const topCustomer = computed(() => {
-  const best = [...rows.value].sort(
-    (a, b) => b._count.orders - a._count.orders,
-  )[0];
-  return best ? best.name : "—";
-});
-
-async function load() {
+async function load(page = activePage.value) {
+  clearTimeout(searchTimer);
+  const request = ++worklistRequest;
+  const query = new URLSearchParams({ q: normalizedSearch.value, tier: activeTier.value, page: String(page) });
   busy.value = true;
   error.value = "";
+  snapshot.value = null;
   try {
-    rows.value = await adminRequest<Customer[]>("/customers");
-  } catch (e) {
-    error.value =
-      "Không tải được danh sách khách hàng. Kiểm tra kết nối và nhấn Làm mới.";
+    const result = await adminRequest<CustomerWorklist>("/customers/worklist?" + query);
+    if (request === worklistRequest) {
+      activePage.value = result.page;
+      snapshot.value = result;
+    }
+  } catch {
+    if (request === worklistRequest) error.value = "Không tải được danh sách khách hàng. Kiểm tra kết nối và nhấn Làm mới.";
   } finally {
-    busy.value = false;
+    if (request === worklistRequest) busy.value = false;
   }
+}
+
+watch([normalizedSearch, activeTier], ([query], [previousQuery]) => {
+  activePage.value = 1;
+  worklistRequest++;
+  clearTimeout(searchTimer);
+  snapshot.value = null;
+  error.value = "";
+  busy.value = true;
+  if (query !== previousQuery) searchTimer = setTimeout(() => { void load(1); }, 180);
+  else void load(1);
+});
+
+async function changePage(page: number) {
+  if (busy.value || page === activePage.value) return;
+  await load(page);
+  await nextTick();
+  listHeading.value?.focus();
 }
 
 function initials(name: string) {
@@ -167,8 +179,11 @@ watchEffect(() => shellActions.setActions([
   { type: "button", label: busy.value ? "Đang tải…" : "↻ Làm mới", variant: "filter", disabled: busy.value, onClick: () => { void load(); } },
 ]));
 
-onMounted(() => {
-  load();
+onMounted(() => { void load(); });
+onUnmounted(() => {
+  clearTimeout(searchTimer);
+  worklistRequest++;
+  historyRequest++;
 });
 </script>
 
@@ -177,16 +192,16 @@ onMounted(() => {
     <PosSkeleton v-if="busy" :lines="4" :blocks="1" />
     <PosError v-if="error && !busy" :message="error" tone="coral" />
 
-    <dl v-if="rows.length" class="customer-overview" aria-label="Tổng quan khách hàng">
-      <div><dt>Khách đã đăng ký</dt><dd>{{ rows.length }}</dd></div>
-      <div><dt>VIP &amp; thân thiết</dt><dd>{{ vipCount + regCount }}</dd></div>
-      <div><dt>Đơn hàng</dt><dd>{{ totalOrders }} <small>· TB {{ Math.round(totalOrders / Math.max(rows.length, 1)) }} đơn/khách</small></dd></div>
+    <dl v-if="snapshot" class="customer-overview" aria-label="Tổng quan khách hàng">
+      <div><dt>Khách đã đăng ký</dt><dd>{{ snapshot.summary.registered }}</dd></div>
+      <div><dt>VIP &amp; thân thiết</dt><dd>{{ snapshot.summary.regularOrVip }}</dd></div>
+      <div><dt>Đơn đã ghi nhận</dt><dd>{{ snapshot.summary.orderCount }} <small>· {{ snapshot.summary.completedCount }} đã giao</small></dd></div>
     </dl>
 
     <section class="receipt-ticket receipt-ticket--full-height" aria-labelledby="customers-list-title">
       <div class="panel-head">
-        <h2 id="customers-list-title">Danh sách khách hàng</h2>
-        <span class="tag-pos tag-pos--neon" aria-live="polite">Hiện {{ filtered.length }}/{{ rows.length }} khách</span>
+        <h2 id="customers-list-title" ref="listHeading" tabindex="-1">Danh sách khách hàng</h2>
+        <span class="tag-pos tag-pos--neon" aria-live="polite">{{ busy ? "Đang tải…" : snapshot ? `${visibleRange} / ${snapshot.total} khách` : "Chưa có dữ liệu" }}</span>
       </div>
 
       <div class="filter-toolbar">
@@ -198,17 +213,21 @@ onMounted(() => {
             type="button"
             class="pos-mini-tab"
             :class="{ active: activeTier === tier.key }"
+            :aria-label="tier.key === 'under3' ? `0–2 đơn đã giao${snapshot ? ` (${snapshot.tierCounts.under3})` : ''}` : undefined"
             :aria-pressed="activeTier === tier.key"
             @click="activeTier = tier.key"
-          >{{ tier.label }} ({{ tierCounts[tier.key] }})</button>
+          >{{ tier.label }} {{ snapshot ? `(${snapshot.tierCounts[tier.key]})` : "" }}</button>
         </div>
-        <span v-if="rows.length" class="customer-loyalty-note">Nhiều đơn nhất: <b>{{ topCustomer }}</b></span>
+        <span v-if="snapshot?.summary.topCustomer" class="customer-loyalty-note">Đã giao nhiều nhất: <b>{{ snapshot.summary.topCustomer }}</b></span>
+        <div v-if="snapshot && snapshot.totalPages > 1" class="customer-top-pagination">
+          <PosPagination :page="snapshot.page" :total-pages="snapshot.totalPages" label="Phân trang danh sách khách hàng" @update:page="changePage" />
+        </div>
       </div>
 
       <div v-if="!filtered.length && !busy && !error" class="customer-empty">
-        <h3>{{ hasFilters && rows.length ? 'Không tìm thấy khách phù hợp' : 'Chưa có khách hàng' }}</h3>
-        <p>{{ hasFilters && rows.length ? 'Thử tìm bằng tên, email hoặc bỏ lọc theo hạng.' : 'Khi có khách đăng ký, hồ sơ và đơn của họ sẽ xuất hiện tại đây.' }}</p>
-        <button v-if="hasFilters && rows.length" type="button" class="act-btn" @click="clearFilters">Bỏ bộ lọc</button>
+        <h3>{{ hasFilters && snapshot?.summary.registered ? 'Không tìm thấy khách phù hợp' : 'Chưa có khách hàng' }}</h3>
+        <p>{{ hasFilters && snapshot?.summary.registered ? 'Thử tìm bằng tên, email, số điện thoại hoặc bỏ lọc theo hạng.' : 'Khi có khách đăng ký, hồ sơ và đơn của họ sẽ xuất hiện tại đây.' }}</p>
+        <button v-if="hasFilters && snapshot?.summary.registered" type="button" class="act-btn" @click="clearFilters">Bỏ bộ lọc</button>
       </div>
 
       <div v-if="filtered.length" class="pos-table-wrap" role="region" aria-label="Bảng khách hàng" tabindex="0">
@@ -218,7 +237,7 @@ onMounted(() => {
               <th>Mã &amp; Khách hàng</th>
               <th>Email</th>
               <th>SĐT</th>
-              <th>Đơn hàng</th>
+              <th>Đơn ghi nhận</th>
               <th>Hạng</th>
               <th>Thao tác</th>
             </tr>
@@ -257,12 +276,12 @@ onMounted(() => {
                 {{ x.phone || "—" }}
               </td>
               <td class="mono" style="font-weight: 800; color: var(--text-ink)">
-                {{ x._count.orders }}
+                {{ x.orderCount }}<small class="customer-order-count">{{ x.completedCount }} đã giao</small>
               </td>
               <td>
                 <PosStatusTag
-                  :label="tierLabel(tierOf(x._count.orders))"
-                  :tone="tierTone(tierOf(x._count.orders))"
+                  :label="tierLabel(x.tier)"
+                  :tone="tierTone(x.tier)"
                 />
               </td>
               <td style="white-space: nowrap">
@@ -287,8 +306,8 @@ onMounted(() => {
               >{{ x.id }} • {{ x.name }}</span
             >
             <PosStatusTag
-              :label="tierLabel(tierOf(x._count.orders))"
-              :tone="tierTone(tierOf(x._count.orders))"
+              :label="tierLabel(x.tier)"
+              :tone="tierTone(x.tier)"
               size="sm"
             />
           </div>
@@ -297,7 +316,7 @@ onMounted(() => {
           </div>
           <div class="m-card-foot">
             <span class="mono" style="font-weight: 800; color: var(--neon)"
-              >{{ x._count.orders }} đơn</span
+              >{{ x.orderCount }} đơn · {{ x.completedCount }} đã giao</span
             >
             <PosButton tone="primary" @click="openPanel(x, 'orders')">Lịch sử đơn</PosButton>
             <PosButton @click="openPanel(x, 'profile')">Hồ sơ</PosButton>
@@ -305,14 +324,11 @@ onMounted(() => {
         </div>
       </div>
 
-      <div class="table-foot-summary">
-        <span>Hạng khách dựa trên số đơn đã ghi nhận.</span>
-        <span style="color: var(--neon)"
-          >Tổng đơn lọc:
-          <b
-            >{{ filtered.reduce((s, x) => s + x._count.orders, 0) }} đơn</b
-          ></span
-        >
+      <div v-if="snapshot" class="table-foot-summary">
+        <span>Xếp hạng theo số đơn đã giao: thân thiết từ 3, VIP từ 10.</span>
+        <span class="customer-filtered-orders">Đơn ghi nhận theo lọc: <b>{{ snapshot.totalOrders }} đơn</b></span>
+        <PosPagination v-if="snapshot.totalPages > 1" class="customer-footer-pagination" :page="snapshot.page" :total-pages="snapshot.totalPages"
+          label="Phân trang danh sách khách hàng" @update:page="changePage" />
       </div>
     </section>
 
@@ -358,8 +374,9 @@ onMounted(() => {
             <dl class="customer-history-list">
               <div class="customer-history-meta"><dt>Email</dt><dd>{{ selected.email || 'Chưa có' }}</dd></div>
               <div class="customer-history-meta"><dt>Số điện thoại</dt><dd>{{ selected.phone || 'Chưa có' }}</dd></div>
-              <div class="customer-history-meta"><dt>Số đơn</dt><dd>{{ selected._count.orders }}</dd></div>
-              <div class="customer-history-meta"><dt>Hạng</dt><dd>{{ tierLabel(tierOf(selected._count.orders)) }}</dd></div>
+              <div class="customer-history-meta"><dt>Đơn đã ghi nhận</dt><dd>{{ selected.orderCount }}</dd></div>
+              <div class="customer-history-meta"><dt>Đơn đã giao</dt><dd>{{ selected.completedCount }}</dd></div>
+              <div class="customer-history-meta"><dt>Hạng</dt><dd>{{ tierLabel(selected.tier) }}</dd></div>
             </dl>
             <p class="customer-profile-note">Hồ sơ chỉ đọc. Admin chưa hỗ trợ chỉnh hồ sơ hoặc cấp điểm tại đây.</p>
           </template>
@@ -371,6 +388,9 @@ onMounted(() => {
 </template>
 
 <style scoped>
+.customer-top-pagination { display: none; }
+.customer-order-count { display: block; color: var(--text-sub); white-space: nowrap; font-size: var(--fs-2xs); }
+.customer-filtered-orders { color: var(--neon); }
 .customer-panel-identity { display: grid; gap: 4px; overflow-wrap: anywhere; }
 .customer-panel-identity strong { color: var(--text-ink); font-size: var(--fs-md); }
 .customer-panel-identity span, .customer-profile-note { color: var(--text-sub); font-size: var(--fs-xs); }
@@ -553,6 +573,8 @@ onMounted(() => {
   overflow-y: hidden;
 }
 @media (max-width: 860px) {
+  .customer-top-pagination { display: block; width: 100%; }
+  .table-foot-summary :deep(.customer-footer-pagination) { display: none; }
   .pos-page-wrap {
     gap: 12px;
     height: auto;
@@ -593,7 +615,5 @@ onMounted(() => {
     min-height: 44px;
     flex: 0 0 auto;
   }
-}
-@media (max-width: 480px) {
 }
 </style>

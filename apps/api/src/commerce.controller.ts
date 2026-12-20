@@ -1720,6 +1720,57 @@ export class CommerceAdminController {
       return rows.map(row=>({...row,usedCount:usedCount.get(row.code)??0}));
     }, {isolationLevel:"RepeatableRead"});
   }
+  @Patch("promotions/:code") @RequireRoles(...managers) async patchPromotion(
+    @Param("code") raw: string,
+    @Body() body: any,
+    @Req() req: any,
+  ) {
+    const code = str(raw, 50).toUpperCase();
+    const changes = body?.changes;
+    const fields = ["kind", "value", "minimum", "quantityLimit", "active", "startsAt", "endsAt"] as const;
+    if (!changes || typeof changes !== "object" || Array.isArray(changes) ||
+        !Object.keys(changes).length || Object.keys(changes).some(key => !fields.some(field => field === key)))
+      throw new BadRequestException("Thay đổi voucher không hợp lệ.");
+    const stale = () => new ConflictException({
+      code: "PROMOTION_CHANGED", message: "Mã đã thay đổi ở phiên khác. Tải lại mã trước khi sửa tiếp.",
+    });
+    return this.db.$transaction(async tx => {
+      const current = await tx.promotion.findUnique({ where: { code } });
+      if (!current) throw new NotFoundException("Không tìm thấy mã giảm giá.");
+      const {id, kind, value, minimum, quantityLimit, active, startsAt, endsAt} = current;
+      const terms = {kind, value, minimum, quantityLimit, active, startsAt, endsAt};
+      const changed = (key: typeof fields[number]) => Object.prototype.hasOwnProperty.call(changes, key);
+      if (body.id !== id || fields.some(key => body.expected?.[key] !==
+          (terms[key] instanceof Date ? (terms[key] as Date).toISOString() : terms[key]))) throw stale();
+      const merged = { ...terms, ...changes };
+      if (!["fixed", "percent", "shipping"].includes(merged.kind) || typeof merged.active !== "boolean")
+        throw new BadRequestException("Loại mã hoặc trạng thái không hợp lệ.");
+      int(merged.value, 1, merged.kind === "percent" ? 100 : 100000000);
+      int(merged.minimum);
+      int(merged.quantityLimit);
+      if (merged.kind === "shipping" && merged.active)
+        throw new BadRequestException({code:"VOUCHER_NO_BENEFIT",message:"Giao nội bộ đã miễn phí. Không thể bật mã giảm phí vận chuyển."});
+      function dateField(key: "startsAt" | "endsAt") {
+        if (!changed(key)) return terms[key];
+        if (changes[key] === null) return null;
+        const iso = str(changes[key]);
+        const date = new Date(iso);
+        if (!Number.isFinite(+date) || date.toISOString() !== iso)
+          throw new BadRequestException("Thời gian khuyến mãi không hợp lệ.");
+        return date;
+      }
+      const start = dateField("startsAt"), end = dateField("endsAt");
+      if (start && end && start >= end) throw new BadRequestException("Thời gian kết thúc phải sau thời gian bắt đầu.");
+      const normalized = { ...merged, startsAt: start, endsAt: end };
+      const updated = await tx.promotion.updateMany({
+        where: { id, code, ...terms },
+        data: Object.fromEntries(fields.filter(changed).map(key => [key, normalized[key]])),
+      });
+      if (updated.count !== 1) throw stale();
+      await tx.auditLog.create({ data: { staffId: req.staff.id, action: "PROMOTION:" + code } });
+      return tx.promotion.findUniqueOrThrow({ where: { id } });
+    });
+  }
   @Put("promotions/:code") @RequireRoles(...managers) async promotion(
     @Param("code") raw: string,
     @Body() b: any,

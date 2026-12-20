@@ -1,12 +1,14 @@
 import {publishDashboardChanges} from './notification-events';
-import {Controller,Get,Post,Patch,Delete,Body,Param,Req,UseGuards,BadRequestException,ConflictException,NotFoundException,UploadedFile,UseInterceptors} from '@nestjs/common';
+import {Controller,Get,Post,Patch,Delete,Body,Param,Req,UseGuards,BadRequestException,ConflictException,NotFoundException,UploadedFile,UseInterceptors,Query} from '@nestjs/common';
 import {FileInterceptor} from '@nestjs/platform-express';
 import {ProductImageStorage} from './product-image-storage';
 import {CategoryImageStorage} from './category-image-storage';
 import {ApiBearerAuth,ApiTags} from '@nestjs/swagger';
 import {PrismaService} from './prisma.service';
+import type { Prisma } from '@prisma/client';
 import {StaffGuard,RequireRoles} from './auth';
 import {COMBO_PREFIX} from './combo-domain';
+import {loadStockMovementWorklist} from './admin-stock-movement-worklist';
 import {lockProductImportReceipt, productImportReceipt, saveProductImportReceipt, type ProductImportIntent} from './product-import-receipt';
 const managers=['SUPER_ADMIN','STORE_MANAGER','PRODUCT_MANAGER'];
 const warehouse=['SUPER_ADMIN','STORE_MANAGER','WAREHOUSE_STAFF'];
@@ -276,47 +278,174 @@ export class InventoryController {
   });
  }
  @Delete('products/:id') @RequireRoles(...managers) async archive(@Param('id') id:string,@Req() req:any){if(id.startsWith(COMBO_PREFIX))throw new BadRequestException('Managed combo');return this.db.$transaction(async tx=>{if(!await tx.product.findUnique({where:{id}}))throw new NotFoundException();await tx.product.update({where:{id},data:{active:false}});await tx.auditLog.create({data:{staffId:req.staff.id,action:'PRODUCT_ARCHIVE:'+id}});await publishDashboardChanges(tx,'stock');return {ok:true};});}
+ // Protect the reference check and unlink from a concurrent category linking
+ // the same managed path. Always reclaim after the row change has committed.
+ private async lockCategoryImages(tx: Prisma.TransactionClient) {
+  await tx.$queryRaw`SELECT 1::int AS locked FROM pg_advisory_xact_lock(742019, 3)`;
+ }
+ private async requireUploadedCategoryImage(path?: string) {
+  const uploaded = this.categoryImageStorage.uploadedPath(path);
+  if (uploaded && !await this.categoryImageStorage.exists(uploaded)) {
+   throw new BadRequestException('Ảnh tải lên không còn tồn tại. Hãy chọn ảnh khác.');
+  }
+ }
+ private async releaseCategoryImage(icon?: string | null) {
+  const path = this.categoryImageStorage.uploadedPath(icon);
+  if (!path) return;
+  try {
+   await this.db.$transaction(async tx => {
+    await this.lockCategoryImages(tx);
+    const icons = await tx.category.findMany({ where: { icon: { not: '' } }, select: { icon: true } });
+    const referenced = icons.some(row => this.categoryImageStorage.uploadedPath(row.icon)?.toLowerCase() === path.toLowerCase());
+    if (!referenced) await this.categoryImageStorage.removeUploaded(path);
+   });
+  } catch (error) {
+   // A cleanup failure must not misreport a committed edit as a failed write.
+   // Retain the file if the database cannot verify it is unreferenced.
+   console.warn('[category-image] cleanup incomplete', path, error);
+  }
+ }
+ private async writeCategoryImage(id: string, icon: string, action: string, staffId: string) {
+  return this.db.$transaction(async tx => {
+   await this.lockCategoryImages(tx);
+   const current = await tx.category.findUnique({ where: { id }, select: { icon: true } });
+   if (!current) throw new NotFoundException('Category not found');
+   if ((current.icon ?? '') === icon) return null;
+   await this.requireUploadedCategoryImage(icon);
+   await tx.category.update({ where: { id }, data: { icon } });
+   await tx.auditLog.create({ data: { staffId, action: action + ':' + id } });
+   return current.icon;
+  });
+ }
+
  @Post('categories/:id/images')
  @UseInterceptors(FileInterceptor('file',{limits:{fileSize:5*1024*1024}}))
  @RequireRoles(...managers)
- async uploadCategoryImage(@Param('id') id:string,@UploadedFile() file?:{buffer:Buffer},@Req() req?:any){
-  if(!file?.buffer)throw new BadRequestException('Image file is required');
-  const current=await this.db.category.findUnique({where:{id},select:{id:true,icon:true}});
-  if(!current)throw new NotFoundException('Category not found');
-  const nextPath=await this.categoryImageStorage.save(id,file.buffer);
+ async uploadCategoryImage(@Param('id') id:string,@UploadedFile() file?:{buffer:Buffer},@Req() req?:any) {
+  if (!file?.buffer) throw new BadRequestException('Image file is required');
+  if (!await this.db.category.findUnique({ where: { id }, select: { id: true } })) throw new NotFoundException('Category not found');
+  const nextPath = await this.categoryImageStorage.save(id, file.buffer);
   try {
-   await this.db.category.update({where:{id},data:{icon:nextPath}});
-  } catch(error) {
-   await this.categoryImageStorage.removeUploaded(nextPath).catch(()=>{});
+   const previous = await this.writeCategoryImage(id, nextPath, 'CATEGORY_IMAGE_UPLOAD', req.staff.id);
+   await this.releaseCategoryImage(previous);
+  } catch (error) {
+   // A transaction error may be ambiguous. Verify references before unlinking.
+   await this.releaseCategoryImage(nextPath);
    throw error;
   }
-  await this.db.auditLog.create({data:{staffId:req?.staff?.id,action:'CATEGORY_IMAGE_UPLOAD:'+id}})
-   .catch(error=>console.warn('[category-image] upload audit log deferred',id,error));
-  if(current.icon&&current.icon!==nextPath){
-   try {
-    if(!(await this.db.category.count({where:{icon:current.icon}})))await this.categoryImageStorage.removeUploaded(current.icon);
-   } catch(error) { console.warn('[category-image] old image cleanup deferred',current.icon,error); }
-  }
-  return {id,icon:nextPath};
+  return { id, icon: nextPath };
  }
+
  @Delete('categories/:id/images')
  @RequireRoles(...managers)
- async deleteCategoryImage(@Param('id') id:string,@Req() req:any){
-  const current=await this.db.category.findUnique({where:{id},select:{id:true,icon:true}});
-  if(!current)throw new NotFoundException('Category not found');
-  await this.db.category.update({where:{id},data:{icon:''}});
-  await this.db.auditLog.create({data:{staffId:req?.staff?.id,action:'CATEGORY_IMAGE_DELETE:'+id}})
-   .catch(error=>console.warn('[category-image] delete audit log deferred',id,error));
-  if(current.icon){
-   try {
-    if(!(await this.db.category.count({where:{icon:current.icon}})))await this.categoryImageStorage.removeUploaded(current.icon);
-   } catch(error) { console.warn('[category-image] deleted image cleanup deferred',current.icon,error); }
-  }
-  return {ok:true};
+ async deleteCategoryImage(@Param('id') id:string,@Req() req:any) {
+  const previous = await this.writeCategoryImage(id, '', 'CATEGORY_IMAGE_DELETE', req.staff.id);
+  await this.releaseCategoryImage(previous);
+  return { ok: true };
  }
- @Post('categories') @RequireRoles(...managers) async createCategory(@Body() b:any,@Req() req:any){const id=str(b?.id),name=str(b?.name);return this.db.$transaction(async tx=>{if(await tx.category.findUnique({where:{id}}))throw new ConflictException();const c=await tx.category.create({data:{id,name,...categoryMeta(b)}});await tx.auditLog.create({data:{staffId:req.staff.id,action:'CATEGORY_CREATE:'+id}});await publishDashboardChanges(tx,'stock');return c;});}
- @Patch('categories/:id') @RequireRoles(...managers) async rename(@Param('id') id:string,@Body() b:any,@Req() req:any){return this.db.$transaction(async tx=>{if(!await tx.category.findUnique({where:{id}}))throw new NotFoundException();const c=await tx.category.update({where:{id},data:{name:str(b?.name),...categoryMeta(b)}});await tx.auditLog.create({data:{staffId:req.staff.id,action:'CATEGORY_UPDATE:'+id}});await publishDashboardChanges(tx,'stock');return c;});}
- @Delete('categories/:id') @RequireRoles(...managers) async removeCategory(@Param('id') id:string,@Req() req:any){return this.db.$transaction(async tx=>{if(await tx.product.count({where:{category:id}}))throw new ConflictException('Category in use');if(!await tx.category.findUnique({where:{id}}))throw new NotFoundException();await tx.category.delete({where:{id}});await tx.auditLog.create({data:{staffId:req.staff.id,action:'CATEGORY_DELETE:'+id}});return {ok:true};});}
- @Post('inventory/:id/movements') @RequireRoles(...warehouse) async adjust(@Param('id') id:string,@Body() b:any,@Req() req:any){const delta=integer(b?.delta,-1000000,1000000),reason=str(b?.reason,500);if(!delta)throw new BadRequestException('Zero movement');return this.db.$transaction(async tx=>{const current=await tx.inventory.findUnique({where:{productId:id}});if(!current)throw new NotFoundException('Inventory not found');const next=current.quantity+delta;if(next<current.reservedQuantity||next<0||next>2147483647)throw new ConflictException('Insufficient available stock or quantity overflow');const changed=await tx.inventory.updateMany({where:{productId:id,quantity:current.quantity,reservedQuantity:current.reservedQuantity},data:{quantity:next}});if(changed.count!==1)throw new ConflictException('Inventory changed; reload and retry');if(delta>0)await tx.product.update({where:{id},data:{costKnown:false}});const movement=await tx.stockMovement.create({data:{productId:id,delta,reason,staffId:req.staff.id}});await tx.auditLog.create({data:{staffId:req.staff.id,action:'STOCK_ADJUST:'+id}});await publishDashboardChanges(tx,'stock');return movement;});}
+
+ @Post('categories')
+ @RequireRoles(...managers)
+ async createCategory(@Body() b:any,@Req() req:any) {
+  const id = str(b?.id), name = str(b?.name), meta = categoryMeta(b);
+  return this.db.$transaction(async tx => {
+   await this.lockCategoryImages(tx);
+   if (await tx.category.findUnique({ where: { id } })) throw new ConflictException();
+   await this.requireUploadedCategoryImage(meta.icon);
+   const category = await tx.category.create({ data: { id, name, ...meta } });
+   await tx.auditLog.create({ data: { staffId: req.staff.id, action: 'CATEGORY_CREATE:' + id } });
+   await publishDashboardChanges(tx,'stock');
+   return category;
+  });
+ }
+
+ @Patch('categories/:id')
+ @RequireRoles(...managers)
+ async rename(@Param('id') id:string,@Body() b:any,@Req() req:any) {
+  const name = str(b?.name), meta = categoryMeta(b);
+  const { category, previous } = await this.db.$transaction(async tx => {
+   await this.lockCategoryImages(tx);
+   const current = await tx.category.findUnique({ where: { id }, select: { icon: true } });
+   if (!current) throw new NotFoundException();
+   const iconChanged = meta.icon !== undefined && meta.icon !== current.icon;
+   if (iconChanged) await this.requireUploadedCategoryImage(meta.icon);
+   const category = await tx.category.update({ where: { id }, data: { name, ...meta } });
+   await tx.auditLog.create({ data: { staffId: req.staff.id, action: 'CATEGORY_UPDATE:' + id } });
+   await publishDashboardChanges(tx,'stock');
+   return { category, previous: iconChanged ? current.icon : null };
+  });
+  await this.releaseCategoryImage(previous);
+  return category;
+ }
+
+ @Delete('categories/:id')
+ @RequireRoles(...managers)
+ async removeCategory(@Param('id') id:string,@Req() req:any) {
+  const previous = await this.db.$transaction(async tx => {
+   await this.lockCategoryImages(tx);
+   if (await tx.product.count({ where: { category: id } })) throw new ConflictException('Category in use');
+   const current = await tx.category.findUnique({ where: { id }, select: { icon: true } });
+   if (!current) throw new NotFoundException();
+   await tx.category.delete({ where: { id } });
+   await tx.auditLog.create({ data: { staffId: req.staff.id, action: 'CATEGORY_DELETE:' + id } });
+   await publishDashboardChanges(tx,'stock');
+   return current.icon;
+  });
+  await this.releaseCategoryImage(previous);
+  return { ok: true };
+ }
+ @Post('inventory/:id/movements')
+ @RequireRoles(...warehouse)
+ async adjust(@Param('id') id:string,@Body() b:any,@Req() req:any) {
+  const delta = integer(b?.delta,-1000000,1000000), reason = str(b?.reason,500);
+  if (!delta) throw new BadRequestException('Zero movement');
+  const operationId: unknown = b?.operationId;
+  if (operationId !== undefined && (typeof operationId !== 'string' || !/^[a-f0-9]{32}$/.test(operationId))) {
+   throw new BadRequestException('Mã điều chỉnh tồn kho không hợp lệ');
+  }
+  const movementId = operationId === undefined ? undefined : 'inv-adjust:' + operationId;
+  const expected = b.expected === undefined ? undefined : {
+   quantity: integer(b.expected?.quantity), reservedQuantity: integer(b.expected?.reservedQuantity),
+  };
+  return this.db.$transaction(async tx => {
+   if (movementId) {
+    // Use the immutable ledger row as the durable receipt. Only one write
+    // can resolve a given operation, including retries from another connection.
+    await tx.$queryRaw`SELECT 1::int AS locked FROM pg_advisory_xact_lock(742021, hashtext(${movementId}))`;
+    const existing = await tx.stockMovement.findUnique({ where: { id: movementId } });
+    if (existing) {
+     if (existing.productId !== id || existing.delta !== delta || existing.reason !== reason || existing.staffId !== req.staff.id) {
+      throw new ConflictException({ code:'ADJUSTMENT_KEY_CONFLICT', message:'Mã điều chỉnh đã gắn với thao tác khác.' });
+     }
+     return existing;
+    }
+   }
+   const current = await tx.inventory.findUnique({ where: { productId: id } });
+   if (!current) throw new NotFoundException('Inventory not found');
+   const changedState = () => new ConflictException({
+    code:'INVENTORY_CHANGED', message:'Tồn kho hoặc lượng giữ đã thay đổi. Hãy xem lại trước khi điều chỉnh.',
+   });
+   if (expected && (expected.quantity !== current.quantity || expected.reservedQuantity !== current.reservedQuantity)) throw changedState();
+   const next = current.quantity + delta;
+   if (next < current.reservedQuantity || next < 0 || next > 2147483647) throw changedState();
+   const changed = await tx.inventory.updateMany({
+    where:{productId:id,quantity:current.quantity,reservedQuantity:current.reservedQuantity}, data:{quantity:next},
+   });
+   if (changed.count !== 1) throw changedState();
+   if (delta > 0) await tx.product.update({ where:{id}, data:{costKnown:false} });
+   const movement = await tx.stockMovement.create({
+    data:{id:movementId,productId:id,delta,reason,staffId:req.staff.id},
+   });
+   await tx.auditLog.create({ data:{staffId:req.staff.id,action:'STOCK_ADJUST:'+id} });
+   await publishDashboardChanges(tx,'stock');
+   return movement;
+  });
+ }
+
+ @Get('inventory/movements/worklist')
+ @RequireRoles(...warehouse)
+ movementWorklist(@Query() query: Record<string,unknown>) {
+  return this.db.$transaction(tx => loadStockMovementWorklist(tx, query), {isolationLevel:'RepeatableRead'});
+ }
  @Get('inventory/movements') @RequireRoles(...warehouse) movements(){return this.db.stockMovement.findMany({orderBy:{createdAt:'desc'},take:100});}
 }

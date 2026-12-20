@@ -1,8 +1,11 @@
 <script setup lang="ts">
-import { computed, nextTick, watchEffect, ref, onMounted } from 'vue';
+import { computed, nextTick, onBeforeUnmount, watchEffect, ref, onMounted } from 'vue';
+import { onBeforeRouteLeave } from 'vue-router';
 import { provideHeaderActions } from '../composables/useHeaderActions';
 import { useAdminHeaderSearch } from '../composables/useAdminHeaderSearch';
-import { adminRequest, staff } from '../auth';
+import { AdminRequestError, adminRequest, staff } from '../auth';
+import PosButton from '../components/common/PosButton.vue';
+import PosSelect from '../components/common/PosSelect.vue';
 import PosError from '../components/common/PosError.vue';
 import PosModalSheet from '../components/common/PosModalSheet.vue';
 import PosStatusTag from '../components/common/PosStatusTag.vue';
@@ -12,6 +15,7 @@ import { staffRoleLabels as roleLabels } from '../utils/staffRole';
 import { matchesAdminSearch } from '../utils/adminSearch';
 
 const roles = Object.keys(roleLabels);
+const roleOptions = roles.map(value => ({ value, label: roleLabels[value] }));
 const { showToast } = useToast();
 type Row = {
   id: string;
@@ -24,6 +28,9 @@ const rows = ref<Row[]>([]);
 const drafts = ref<Record<string, Pick<Row, 'role' | 'active'>>>({});
 const pending = ref<Row | null>(null);
 const saving = ref(false);
+const accessConflicts = ref(new Set<string>());
+const pendingConflict = computed(() => !!pending.value && accessConflicts.value.has(pending.value.id));
+const reloadAccessButton = ref<InstanceType<typeof PosButton> | null>(null);
 const saveError = ref('');
 const pendingDraft = computed(() => pending.value ? drafts.value[pending.value.id] : undefined);
 function changed(row: Row) {
@@ -36,18 +43,72 @@ const filteredRows = computed(() =>
 );
 const error = ref('');
 const createError = ref('');
+const emailError = ref('');
+const nameInput = ref<HTMLInputElement | null>(null);
+const emailInput = ref<HTMLInputElement | null>(null);
+const leaveOpen = ref(false);
+const listHeading = ref<HTMLElement | null>(null);
+let resolveLeave: ((allow: boolean) => void) | undefined;
+let leaveTrigger: HTMLElement | null = null;
 const busy = ref(false);
 const creating = ref(false);
 const createModalOpen = ref(false);
 const form = ref({ email: '', name: '', role: 'SALES_STAFF', password: '' });
+const dirtyRows = computed(() => rows.value.some(changed));
+const dirtyForm = computed(() => createModalOpen.value && (
+  form.value.email.trim() || form.value.name.trim() || form.value.password || form.value.role !== 'SALES_STAFF'
+));
+
+function finishLeave(allow: boolean) {
+  const resolve = resolveLeave;
+  resolveLeave = undefined;
+  const trigger = leaveTrigger;
+  leaveTrigger = null;
+  if (allow) {
+    // Intentionally discarding the form is covered by the confirmed navigation.
+    closeCreateModal();
+  }
+  leaveOpen.value = false;
+  resolve?.(allow);
+  if (!allow) void nextTick(async () => {
+    await nextTick();
+    const target = trigger?.isConnected && trigger.getClientRects().length && !trigger.matches(':disabled')
+      ? trigger
+      : createModalOpen.value ? nameInput.value : listHeading.value;
+    target?.focus({ preventScroll: true });
+  });
+}
+
+onBeforeRouteLeave(() => {
+  if (!staff.value) return true; // Logging out or a revoked session must not be held by a draft.
+  if (creating.value || saving.value || pending.value) return false;
+  if (!dirtyRows.value && !dirtyForm.value) return true;
+  // Vue Router allows a newer navigation to supersede an earlier one.
+  resolveLeave?.(false);
+  leaveTrigger = leaveOpen.value ? leaveTrigger : document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  return new Promise<boolean>(resolve => {
+    resolveLeave = resolve;
+    leaveOpen.value = true;
+  });
+});
+onBeforeUnmount(() => {
+  resolveLeave?.(false);
+  resolveLeave = undefined;
+  leaveTrigger = null;
+});
 
 function resetForm() {
   form.value = { email: '', name: '', role: 'SALES_STAFF', password: '' };
   createError.value = '';
+  emailError.value = '';
 }
 function openCreateModal() {
   resetForm();
   createModalOpen.value = true;
+  void nextTick(async () => {
+    await nextTick();
+    if (createModalOpen.value && !leaveOpen.value) nameInput.value?.focus();
+  });
 }
 function closeCreateModal() {
   if (creating.value) return;
@@ -63,10 +124,11 @@ async function load() {
     drafts.value = Object.fromEntries(incoming.map(row => {
       const old = persisted.get(row.id);
       // Preserve unsaved edits on unrelated rows; do not reuse drafts after another admin changes the same row.
-      const keep = old && old.role === row.role && old.active === row.active && changed(old);
+      const keep = old && old.role === row.role && old.active === row.active && changed(old) && !accessConflicts.value.has(row.id);
       return [row.id, keep ? drafts.value[row.id] : { role: row.role, active: row.active }];
     }));
     rows.value = incoming;
+    accessConflicts.value.clear();
   } catch (e) {
     error.value = 'Không tải được danh sách nhân viên. Kiểm tra kết nối và thử lại.';
   } finally {
@@ -74,7 +136,7 @@ async function load() {
   }
 }
 async function create() {
-  if (creating.value) return;
+  if (creating.value || emailError.value || leaveOpen.value) return;
   creating.value = true;
   createError.value = '';
   try {
@@ -83,37 +145,84 @@ async function create() {
     resetForm();
     await load();
   } catch (e) {
-    createError.value = 'Tạo tài khoản nhân viên thất bại. Kiểm tra email, mật khẩu và thử lại.';
+    if (e instanceof AdminRequestError && e.status === 409) {
+      // On POST /staff the conflict is the unique email check.
+      emailError.value = 'Email này đã có tài khoản. Hãy dùng email khác.';
+    } else if (e instanceof AdminRequestError && e.status === 400) {
+      createError.value = 'Thông tin chưa hợp lệ. Kiểm tra họ tên, email và mật khẩu.';
+    } else {
+      createError.value = 'Không tạo được tài khoản. Vui lòng thử lại.';
+    }
   } finally {
     creating.value = false;
   }
+  if (emailError.value && createModalOpen.value) {
+    await nextTick();
+    emailInput.value?.focus();
+  }
 }
 function requestSave(row: Row) {
-  if (busy.value || saving.value || row.id === staff.value?.id || !changed(row)) return;
+  if (busy.value || saving.value || row.id === staff.value?.id || (!changed(row) && !accessConflicts.value.has(row.id))) return;
   saveError.value = '';
   pending.value = row;
 }
-async function confirmSave() {
+
+function applySavedAccess(updated: Row) {
+  rows.value = rows.value.map(item => item.id === updated.id ? updated : item);
+  drafts.value[updated.id] = { role: updated.role, active: updated.active };
+  accessConflicts.value.delete(updated.id);
+  pending.value = null;
+}
+
+async function focusStaffRow(id: string) {
+  await nextTick();
+  const target = ['staff-name-' + id, 'staff-mobile-name-' + id]
+    .map(key => document.getElementById(key)).find(node => node?.getClientRects().length);
+  target?.focus();
+}
+
+async function reloadStaffAccess() {
   const row = pending.value;
-  const draft = pendingDraft.value;
-  if (!row || !draft || !changed(row) || saving.value || row.id === staff.value?.id) return;
+  if (!row || !pendingConflict.value || saving.value) return;
   saving.value = true;
   saveError.value = '';
   try {
-    const updated = await adminRequest<Row>('/staff/' + encodeURIComponent(row.id), 'PATCH', { ...draft });
-    rows.value = rows.value.map(item => item.id === updated.id ? updated : item);
-    drafts.value[updated.id] = { role: updated.role, active: updated.active };
-    pending.value = null;
-    showToast('Đã lưu quyền truy cập', 'neon');
-    await nextTick();
-    // The save trigger is now disabled; return focus to the updated row instead.
-    const target = [`staff-name-${updated.id}`, `staff-mobile-name-${updated.id}`]
-      .map(id => document.getElementById(id)).find(node => node?.getClientRects().length);
-    target?.focus();
+    const latest = await adminRequest<Row>('/staff/' + encodeURIComponent(row.id));
+    applySavedAccess(latest);
+    showToast('Đã tải quyền mới nhất. Kiểm tra trước khi sửa lại.', 'neon');
+    await focusStaffRow(row.id);
   } catch {
-    saveError.value = 'Không lưu được quyền truy cập. Thử lại hoặc làm mới danh sách để kiểm tra.';
+    saveError.value = 'Chưa tải được quyền mới nhất. Vui lòng thử lại.';
   } finally {
     saving.value = false;
+  }
+}
+
+async function confirmSave() {
+  const row = pending.value;
+  const draft = pendingDraft.value;
+  if (!row || !draft || !changed(row) || pendingConflict.value || saving.value || row.id === staff.value?.id) return;
+  saving.value = true;
+  saveError.value = '';
+  try {
+    const updated = await adminRequest<Row>('/staff/' + encodeURIComponent(row.id), 'PATCH', {
+      ...draft, expected: { role: row.role, active: row.active },
+    });
+    applySavedAccess(updated);
+    showToast('Đã lưu quyền truy cập', 'neon');
+    await focusStaffRow(updated.id);
+  } catch (e) {
+    if (e instanceof AdminRequestError && e.status === 409 && e.code === 'STAFF_ACCESS_CHANGED') {
+      accessConflicts.value.add(row.id);
+    } else {
+      saveError.value = 'Không lưu được quyền truy cập. Thử lại hoặc làm mới danh sách để kiểm tra.';
+    }
+  } finally {
+    saving.value = false;
+  }
+  if (pendingConflict.value) {
+    await nextTick();
+    (reloadAccessButton.value?.$el as HTMLButtonElement | undefined)?.focus();
   }
 }
 onMounted(load);
@@ -147,7 +256,7 @@ watchEffect(() =>
     <section v-if="!busy && !error" class="receipt-ticket pos-data-panel">
       <div class="panel-head">
         <div>
-          <h2>Danh sách nhân viên</h2>
+          <h2 ref="listHeading" tabindex="-1">Danh sách nhân viên</h2>
           <p>Mỗi dòng được lưu riêng. Bạn không thể tự đổi quyền của tài khoản đang đăng nhập.</p>
         </div>
         <div class="act-group">
@@ -171,13 +280,14 @@ watchEffect(() =>
                   <div class="staff-name-line">
                     <strong :id="`staff-name-${row.id}`" tabindex="-1">{{ row.name }}</strong>
                     <PosStatusTag v-if="row.id === staff?.id" label="Bạn" tone="sky" size="sm" />
-                    <PosStatusTag v-if="changed(row)" label="Chưa lưu" tone="amber" size="sm" />
+                    <PosStatusTag v-if="accessConflicts.has(row.id)" label="Cần tải lại" tone="amber" size="sm" />
+                    <PosStatusTag v-else-if="changed(row)" label="Chưa lưu" tone="amber" size="sm" />
                   </div>
                   <span class="mono">{{ row.email }}</span>
                 </div>
               </td>
               <td>
-                <select v-model="drafts[row.id].role" class="staff-role-select" :aria-label="`Vai trò của ${row.name}`" :disabled="busy || saving || row.id === staff?.id">
+                <select v-model="drafts[row.id].role" class="staff-role-select" :aria-label="`Vai trò của ${row.name}`" :disabled="busy || saving || row.id === staff?.id || accessConflicts.has(row.id)">
                   <option v-for="r in roles" :key="r" :value="r">{{ roleLabels[r] }}</option>
                 </select>
               </td>
@@ -186,7 +296,7 @@ watchEffect(() =>
                   <input
                     type="checkbox"
                     v-model="drafts[row.id].active"
-                    :disabled="busy || saving || row.id === staff?.id"
+                    :disabled="busy || saving || row.id === staff?.id || accessConflicts.has(row.id)"
                     :aria-label="`Quyền đăng nhập của ${row.name}`"
                   />
                   <span>{{ drafts[row.id].active ? 'Bật' : 'Khóa' }}</span>
@@ -196,11 +306,11 @@ watchEffect(() =>
                 <button
                   type="button"
                   class="act-btn act-btn--primary"
-                  :disabled="busy || saving || row.id === staff?.id || !changed(row)"
-                  :aria-label="`Lưu quyền của ${row.name}`"
+                  :disabled="busy || saving || row.id === staff?.id || (!changed(row) && !accessConflicts.has(row.id))"
+                  :aria-label="(accessConflicts.has(row.id) ? 'Xem xung đột quyền của ' : 'Lưu quyền của ') + row.name"
                   @click="requestSave(row)"
                 >
-                  Lưu
+                  {{ accessConflicts.has(row.id) ? 'Xem xung đột' : 'Lưu' }}
                 </button>
               </td>
             </tr>
@@ -223,7 +333,8 @@ watchEffect(() =>
               <div class="staff-name-line">
                 <div :id="`staff-mobile-name-${row.id}`" class="pos-mobile-card-title" tabindex="-1">{{ row.name }}</div>
                 <PosStatusTag v-if="row.id === staff?.id" label="Bạn" tone="sky" size="sm" />
-                <PosStatusTag v-if="changed(row)" label="Chưa lưu" tone="amber" size="sm" />
+                <PosStatusTag v-if="accessConflicts.has(row.id)" label="Cần tải lại" tone="amber" size="sm" />
+                <PosStatusTag v-else-if="changed(row)" label="Chưa lưu" tone="amber" size="sm" />
               </div>
               <div class="pos-mobile-card-sub mono">{{ row.email }}</div>
             </div>
@@ -233,7 +344,7 @@ watchEffect(() =>
           </div>
           <label class="staff-mobile-field">
             <span>Vai trò</span>
-            <select v-model="drafts[row.id].role" class="staff-role-select" :aria-label="`Vai trò của ${row.name}`" :disabled="busy || saving || row.id === staff?.id">
+            <select v-model="drafts[row.id].role" class="staff-role-select" :aria-label="`Vai trò của ${row.name}`" :disabled="busy || saving || row.id === staff?.id || accessConflicts.has(row.id)">
               <option v-for="r in roles" :key="r" :value="r">{{ roleLabels[r] }}</option>
             </select>
           </label>
@@ -242,7 +353,7 @@ watchEffect(() =>
               <input
                 type="checkbox"
                 v-model="drafts[row.id].active"
-                :disabled="busy || saving || row.id === staff?.id"
+                :disabled="busy || saving || row.id === staff?.id || accessConflicts.has(row.id)"
                 :aria-label="`Quyền đăng nhập của ${row.name}`"
               />
               <span>{{ drafts[row.id].active ? 'Bật tài khoản' : 'Khóa tài khoản' }}</span>
@@ -250,11 +361,11 @@ watchEffect(() =>
             <button
               type="button"
               class="act-btn act-btn--primary"
-              :disabled="busy || saving || row.id === staff?.id || !changed(row)"
-              :aria-label="`Lưu quyền của ${row.name}`"
+              :disabled="busy || saving || row.id === staff?.id || (!changed(row) && !accessConflicts.has(row.id))"
+              :aria-label="(accessConflicts.has(row.id) ? 'Xem xung đột quyền của ' : 'Lưu quyền của ') + row.name"
                   @click="requestSave(row)"
             >
-              Lưu
+              {{ accessConflicts.has(row.id) ? 'Xem xung đột' : 'Lưu' }}
             </button>
           </div>
         </div>
@@ -263,87 +374,123 @@ watchEffect(() =>
 
     <PosModalSheet
       :is-open="pending !== null"
-      :title="pendingDraft?.active === false && pending?.active ? 'Khóa quyền đăng nhập?' : 'Lưu quyền truy cập?'"
-      :tone="pendingDraft?.active === false && pending?.active ? 'coral' : 'amber'"
+      :title="pendingConflict ? 'Quyền truy cập đã thay đổi' : pendingDraft?.active === false && pending?.active ? 'Khóa quyền đăng nhập?' : 'Lưu quyền truy cập?'"
+      :tone="pendingConflict ? 'amber' : pendingDraft?.active === false && pending?.active ? 'coral' : 'amber'"
       :busy="saving"
       @update:is-open="open => { if (!open) pending = null; }"
-      @confirm="confirmSave"
     >
       <template v-if="pending && pendingDraft">
         <strong>{{ pending.name }}</strong><p class="staff-confirm-email">{{ pending.email }}</p>
-        <p v-if="pending.role !== pendingDraft.role">Vai trò: {{ roleLabels[pending.role] }} → {{ roleLabels[pendingDraft.role] }}</p>
-        <p v-if="pending.active !== pendingDraft.active">Tài khoản: {{ pending.active ? 'Đang bật' : 'Đã khóa' }} → {{ pendingDraft.active ? 'Đang bật' : 'Đã khóa' }}</p>
-        <p>Phiên đăng nhập hiện tại sẽ kết thúc. {{ pendingDraft.active ? 'Nhân viên cần đăng nhập lại.' : 'Tài khoản sẽ không đăng nhập được.' }}</p>
+        <p v-if="pendingConflict" role="status">Một phiên khác đã thay đổi quyền của tài khoản này. Thao tác vừa rồi không được lưu. Tải lại sẽ bỏ bản chỉnh sửa của dòng này để bạn xem quyền mới nhất.</p>
+        <p v-else-if="pending.role !== pendingDraft.role">Vai trò: {{ roleLabels[pending.role] }} → {{ roleLabels[pendingDraft.role] }}</p>
+        <p v-if="!pendingConflict && pending.active !== pendingDraft.active">Tài khoản: {{ pending.active ? 'Đang bật' : 'Đã khóa' }} → {{ pendingDraft.active ? 'Đang bật' : 'Đã khóa' }}</p>
+        <p v-if="!pendingConflict">Phiên đăng nhập hiện tại sẽ kết thúc. {{ pendingDraft.active ? 'Nhân viên cần đăng nhập lại.' : 'Tài khoản sẽ không đăng nhập được.' }}</p>
       </template>
       <PosError :message="saveError" tone="coral" />
+      <template #footer>
+        <PosButton :disabled="saving" @click="pending = null">Hủy</PosButton>
+        <PosButton v-if="pendingConflict" ref="reloadAccessButton" tone="amber" :loading="saving" @click="reloadStaffAccess">
+          {{ saving ? 'Đang tải…' : 'Tải lại quyền' }}
+        </PosButton>
+        <PosButton v-else :tone="pendingDraft?.active === false && pending?.active ? 'coral' : 'amber'"
+          :loading="saving" @click="confirmSave">{{ saving ? 'Đang xử lý…' : 'Xác nhận' }}</PosButton>
+      </template>
     </PosModalSheet>
 
     <PosModalSheet
-      :is-open="createModalOpen"
+      :is-open="createModalOpen && !leaveOpen"
       title="Tạo tài khoản nhân viên"
-      width="520px"
+      width="480px"
       tone="neon"
-      :footer-actions="false"
       :busy="creating"
-      @update:is-open="createModalOpen = $event"
-      @cancel="closeCreateModal"
+      @update:is-open="open => { if (!open) closeCreateModal(); }"
     >
-      <p class="staff-modal-sub">Phân quyền truy cập cổng quản trị DOP Mart theo vai trò</p>
-      <PosError :message="createError" tone="coral" />
-      <form class="pos-admin-form staff-modal-form" @submit.prevent="create" :aria-busy="creating">
-        <label class="pos-admin-field">
-          <span>Họ tên</span>
-          <input v-model="form.name" required maxlength="120" placeholder="Nguyễn Văn A" :disabled="creating" />
-        </label>
-        <label class="pos-admin-field">
-          <span>Email</span>
-          <input v-model="form.email" type="email" required placeholder="nhanvien@dopmart.vn" :disabled="creating" />
-        </label>
-        <label class="pos-admin-field">
-          <span>Vai trò</span>
-          <select v-model="form.role" :disabled="creating">
-            <option v-for="r in roles" :key="r" :value="r">{{ roleLabels[r] }}</option>
-          </select>
-        </label>
-        <label class="pos-admin-field">
-          <span>Mật khẩu (tối thiểu 12 ký tự)</span>
-          <input
-            v-model="form.password"
-            type="password"
-            minlength="12"
-            maxlength="256"
-            required
-            autocomplete="new-password"
-            placeholder="••••••••••••"
-            :disabled="creating"
-          />
-        </label>
-        <div class="pos-admin-form-actions staff-modal-actions">
-          <button type="button" class="pos-btn pos-btn--ghost" :disabled="creating" @click="closeCreateModal">Hủy</button>
-          <button type="submit" class="pos-btn pos-btn--neon" :disabled="creating">
-            {{ creating ? 'Đang tạo…' : 'Tạo tài khoản' }}
-          </button>
-        </div>
-      </form>
+      <template #body>
+        <PosError :message="createError" tone="coral" />
+        <form id="staff-create-form" class="staff-modal-form" @submit.prevent="create" :aria-busy="creating">
+          <label class="staff-form-field">
+            <span>Họ tên</span>
+            <input ref="nameInput" v-model="form.name" class="pos-input" name="name" autocomplete="name"
+              required maxlength="120" placeholder="Nguyễn Văn A" :disabled="creating" />
+          </label>
+          <div class="staff-form-field">
+            <label for="staff-create-email">Email</label>
+            <input id="staff-create-email" ref="emailInput" v-model="form.email" class="pos-input"
+              name="email" type="email" autocomplete="off" required maxlength="254"
+              placeholder="nhanvien@dopmart.vn" :disabled="creating" :aria-invalid="!!emailError"
+              :aria-describedby="emailError ? 'staff-create-email-error' : undefined" @input="emailError = ''" />
+            <p v-if="emailError" id="staff-create-email-error" class="staff-form-error" role="alert">{{ emailError }}</p>
+          </div>
+          <label class="staff-form-field">
+            <span>Vai trò</span>
+            <PosSelect v-model="form.role" :options="roleOptions" :disabled="creating" />
+          </label>
+          <div class="staff-form-field">
+            <label for="staff-create-password">Mật khẩu</label>
+            <input id="staff-create-password" v-model="form.password" class="pos-input"
+              type="password" minlength="12" maxlength="256" required autocomplete="new-password"
+              aria-describedby="staff-create-password-hint" :disabled="creating" />
+            <p id="staff-create-password-hint" class="staff-form-hint">Tối thiểu 12 ký tự.</p>
+          </div>
+        </form>
+      </template>
+      <template #footer>
+        <PosButton :disabled="creating" @click="closeCreateModal">Hủy</PosButton>
+        <PosButton tone="primary" type="submit" form="staff-create-form" :disabled="!!emailError" :loading="creating">
+          {{ creating ? 'Đang tạo…' : 'Tạo tài khoản' }}
+        </PosButton>
+      </template>
+    </PosModalSheet>
+
+    <PosModalSheet :is-open="leaveOpen" title="Bỏ thay đổi chưa lưu?" tone="amber"
+      @update:is-open="open => { if (!open) finishLeave(false); }">
+      <template #body>
+        <p>Các thay đổi chưa lưu sẽ bị bỏ. Dữ liệu đã lưu không thay đổi.</p>
+      </template>
+      <template #footer>
+        <PosButton @click="finishLeave(false)">Hủy</PosButton>
+        <PosButton tone="amber" @click="finishLeave(true)">Bỏ thay đổi</PosButton>
+      </template>
     </PosModalSheet>
   </div>
 </template>
 
 <style scoped>
-.staff-modal-sub {
-  margin: 0 0 12px;
-  font-size: var(--fs-xs);
-  color: var(--text-dim);
-}
 .staff-modal-form {
+  display: grid;
   grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
 }
-.staff-modal-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  flex-wrap: wrap;
+.staff-form-field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  color: var(--text-sub);
+  font: 600 var(--fs-sm)/1.4 var(--font-sans);
 }
+.staff-form-field .pos-input, .staff-form-field :deep(.pos-select) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+}
+.staff-form-field .pos-input {
+  padding: 8px 12px;
+  border: 1.5px solid var(--line-crisp);
+  border-radius: 8px;
+  background: var(--surface-pos);
+  color: var(--text-ink);
+  font: 600 var(--fs-sm)/1.4 var(--font-sans);
+}
+.staff-form-field .pos-input:focus {
+  outline: 2px solid var(--neon);
+  outline-offset: 1px;
+}
+.staff-form-field .pos-input[aria-invalid="true"] { border-color: var(--coral); outline-color: var(--coral); }
+.staff-form-error, .staff-form-hint { margin: 0; font-size: var(--fs-xs); }
+.staff-form-error { color: var(--coral); }
+.staff-form-hint { color: var(--text-sub); }
+@media (max-width: 860px) { .staff-form-field .pos-input { font-size: 16px; } }
 .staff-identity {
   display: flex;
   flex-direction: column;

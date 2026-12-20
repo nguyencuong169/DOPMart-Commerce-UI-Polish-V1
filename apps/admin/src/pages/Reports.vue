@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch, watchEffect } from "vue";
+import { computed, nextTick, onBeforeUnmount, ref, watch, watchEffect } from "vue";
 import { provideHeaderActions } from "../composables/useHeaderActions";
 import { useAdminHeaderSearch } from "../composables/useAdminHeaderSearch";
 import { useRoute, useRouter } from 'vue-router';
-import { adminRequest } from '../auth';
+import { adminRequest, staff } from '../auth';
 import { useAdmin } from '../store';
 import { money } from '../domain';
 import { isPeriodKey, latestRequest, vietnamDayKey, vietnamPeriod, type PeriodKey } from '../composables/periodFilter';
-import type { RevenuePage } from '../types/financialReport';
+import type { RevenuePage, RevenueWorkbookData } from '../types/financialReport';
 import PosButton from '../components/common/PosButton.vue';
 import PosAlertBar from '../components/common/PosAlertBar.vue';
 import PosPanelHead from '../components/common/PosPanelHead.vue';
@@ -49,6 +49,8 @@ const inventoryLoading = ref(true);
 const exportPending = ref(false);
 const error = ref('');
 const inventoryError = ref('');
+const inventoryExportError = ref('');
+const inventoryExportPending = ref(false);
 const exportError = ref('');
 const report = ref<RevenuePage | null>(null);
 const dashboardStats = computed(() => report.value?.summary ?? null);
@@ -58,12 +60,21 @@ const loadedRange = ref(vietnamPeriod(period.value));
 let requestedPeriod: PeriodKey | null = null;
 let inventoryStarted = false;
 const beginRequest = latestRequest();
+let exportScope = 0;
+function resetExportScope() {
+  ++exportScope;
+  exportPending.value = inventoryExportPending.value = false;
+  exportError.value = inventoryExportError.value = '';
+}
+watch([activeTab, period, () => staff.value?.id], resetExportScope, { flush: 'sync' });
+onBeforeUnmount(resetExportScope);
 
-function reportPath(range: ReturnType<typeof vietnamPeriod>, options: { page: string } | { format: 'csv' }) {
+function reportPath(range: ReturnType<typeof vietnamPeriod>, options: { page: string } | { format: 'workbook-data' }) {
   return `/reports/revenue?${new URLSearchParams({ from: range.from, to: range.to, ...options })}`;
 }
 
 async function refreshReport(targetPage = 1, reset = false) {
+  if (exportPending.value && !reset) return;
   requestedPeriod = period.value;
   const isLatest = beginRequest();
   const range = reset || targetPage === 1 ? vietnamPeriod(period.value) : loadedRange.value;
@@ -84,6 +95,7 @@ async function refreshReport(targetPage = 1, reset = false) {
 }
 
 async function refreshInventory() {
+  if (inventoryExportPending.value) return;
   inventoryStarted = true;
   inventoryLoading.value = true;
   inventoryError.value = '';
@@ -127,47 +139,86 @@ const totalCostValue = computed(() => totalUnknownCost.value ? null : filteredRo
 const totalRetailValue = computed(() => totalUnknownBasePrice.value ? null : filteredRows.value.reduce((n, r) => n + (r.retailValue ?? 0n), 0n));
 const totalPotentialProfit = computed(() => totalRetailValue.value === null || totalCostValue.value === null
   ? null : totalRetailValue.value - totalCostValue.value);
+const grossProfitStatus = computed(() => {
+  const stats = dashboardStats.value;
+  if (!stats) return { label: 'Lãi/lỗ gộp sau giảm giá', tone: 'neutral', detail: '' } as const;
+  const profit = stats.completedOrderNetProfit;
+  if (profit === null) return { label: 'Lãi/lỗ gộp sau giảm giá', tone: 'warning',
+    detail: stats.completedOrderCostComplete ? 'Cần đối chiếu tiền hàng' : 'Thiếu giá vốn' } as const;
+  if (profit < 0) return { label: 'Lỗ gộp sau giảm giá', tone: 'negative', detail: '' } as const;
+  if (profit > 0) return { label: 'Lãi gộp sau giảm giá', tone: 'positive', detail: '' } as const;
+  return { label: stats.completedOrders ? 'Hòa vốn sau giảm giá' : 'Lãi gộp sau giảm giá', tone: 'neutral', detail: '' } as const;
+});
 const netProfitMarginPct = computed(() => {
   const st = dashboardStats.value;
   if (!st?.completedOrderCostComplete || st.completedOrderNetProfit === null || st.completedOrderNetMerchandiseRevenue === null || st.completedOrderNetMerchandiseRevenue <= 0) return null;
   return Math.round((st.completedOrderNetProfit / st.completedOrderNetMerchandiseRevenue) * 1000) / 10;
 });
-function saveCsv(filename: string, csv: string) {
-  const url = URL.createObjectURL(new Blob(['\ufeff', csv], { type: 'text/csv;charset=utf-8' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+async function downloadInventory() {
+  if (inventoryExportPending.value || inventoryLoading.value || inventoryError.value || !filteredRows.value.length) return;
+  const scope = exportScope;
+  inventoryExportPending.value = true;
+  inventoryExportError.value = '';
+  try {
+    const { inventoryWorkbook, saveReportWorkbook } = await import('../utils/reportWorkbook');
+    if (scope !== exportScope) return;
+    const items = filteredRows.value.map(r => ({
+      name: r.name, count: r.count, cost: r.unknownCostCount ? null : r.value,
+      retail: r.retailValue, profit: r.potentialProfit,
+      unknownCostCount: r.unknownCostCount, unknownBasePriceCount: r.unknownBasePriceCount,
+    }));
+    if (!items.length) return;
+    const day = vietnamDayKey(new Date());
+    const bytes = inventoryWorkbook(items, {
+      name: 'Tổng cộng', count: totalProducts.value, cost: totalCostValue.value, retail: totalRetailValue.value,
+      profit: totalPotentialProfit.value, unknownCostCount: totalUnknownCost.value,
+      unknownBasePriceCount: totalUnknownBasePrice.value,
+    }, day);
+    saveReportWorkbook('ton-kho-' + (searchQuery.value.trim() ? 'theo-bo-loc-' : '') + day + '.xlsx', bytes);
+  } catch {
+    if (scope === exportScope) inventoryExportError.value = 'Không xuất được Excel tồn kho. Vui lòng thử lại.';
+  } finally {
+    if (scope === exportScope) inventoryExportPending.value = false;
+  }
 }
-function downloadInventory() {
-  const csv =
-    'Danh mục,Số sản phẩm,Giá trị tồn theo giá vốn,Giá trị tồn theo giá bán,Lãi gộp tiềm năng,SKU thiếu giá vốn,SKU thiếu giá bán cơ sở\r\n' +
-    filteredRows.value.map((r) => [
-      '"' + (/^[\t\n\r]|^\s*[=+@-]/.test(r.name) ? "'" : '') + r.name.replaceAll('"', '""') + '"',
-      r.count, r.unknownCostCount ? '' : r.value, r.retailValue ?? '', r.potentialProfit ?? '', r.unknownCostCount, r.unknownBasePriceCount,
-    ].join(',')).join('\r\n');
-  const day = vietnamDayKey(new Date());
-  saveCsv(`ton-kho-${searchQuery.value.trim() ? 'theo-bo-loc-' : ''}${day}.csv`, csv);
-}
+
 async function downloadRevenue() {
   if (exportPending.value || !report.value || loading.value || error.value) return;
   const range = loadedRange.value;
+  const scope = exportScope;
+  const currentPage = page.value;
   exportPending.value = true;
   exportError.value = '';
   try {
-    const { csv } = await adminRequest<{ csv: string }>(reportPath(range, { format: 'csv' }));
+    const [data, { revenueWorkbook, saveReportWorkbook }] = await Promise.all([
+      adminRequest<RevenueWorkbookData>(reportPath(range, { format: 'workbook-data' })),
+      import('../utils/reportWorkbook'),
+    ]);
+    if (scope !== exportScope) return;
+    if (!data.summary || !Array.isArray(data.rows) || data.rows.length !== data.total || data.pageSize < 1)
+      throw new Error('Incomplete revenue snapshot');
     const first = vietnamDayKey(new Date(range.from));
     const last = vietnamDayKey(new Date(+new Date(range.to) - 1));
-    saveCsv(`doanh-thu-${first}_${last}.csv`, csv);
-  } catch { exportError.value = 'Không xuất được CSV doanh thu. Vui lòng thử lại.'; }
-  finally { exportPending.value = false; }
+    const bytes = revenueWorkbook(data, first, last);
+    // The displayed page and every row in the file come from one PostgreSQL snapshot.
+    // Keep the current page when possible if the number of pages has changed.
+    const nextPage = Math.max(1, Math.min(currentPage, Math.ceil(data.total / data.pageSize)));
+    const start = (nextPage - 1) * data.pageSize;
+    report.value = { summary: data.summary, total: data.total, page: nextPage, pageSize: data.pageSize,
+      rows: data.rows.slice(start, start + data.pageSize) };
+    saveReportWorkbook('doanh-thu-' + first + '_' + last + '.xlsx', bytes);
+  } catch (error) {
+    if (scope === exportScope) exportError.value = error instanceof Error && error.message.startsWith('Quá nhiều dòng')
+      ? error.message : 'Không xuất được Excel doanh thu. Vui lòng thử lại.';
+  } finally {
+    if (scope === exportScope) exportPending.value = false;
+  }
 }
 const shellActions = provideHeaderActions();
 watchEffect(() => {
   if (activeTab.value === 'inventory') {
     shellActions.setActions([
-      { type: 'button', label: '↻ Làm mới', variant: 'filter', disabled: inventoryLoading.value, onClick: () => { void refreshInventory(); } },
+      { type: 'button', label: '↻ Làm mới', variant: 'filter', disabled: inventoryLoading.value || inventoryExportPending.value, onClick: () => { void refreshInventory(); } },
     ]);
     return;
   }
@@ -177,7 +228,7 @@ watchEffect(() => {
     ], activeValue: period.value, onChange: (value) => {
       if (isPeriodKey(value)) void router.replace({ path: route.path, query: { ...route.query, period: value } });
     } },
-    { type: 'button', label: '↻ Làm mới', variant: 'filter', disabled: loading.value, onClick: () => { void refreshReport(); } },
+    { type: 'button', label: '↻ Làm mới', variant: 'filter', disabled: loading.value || exportPending.value, onClick: () => { void refreshReport(); } },
   ]);
 });
 const rangeLabel = computed(() => {
@@ -200,7 +251,10 @@ const rangeLabel = computed(() => {
     <div v-show="activeTab === 'revenue'" id="reports-panel-revenue" class="report-tabpanel"
       role="tabpanel" aria-labelledby="reports-tab-revenue" tabindex="0">
     <div class="report-period-note">
-      <b>Kỳ báo cáo · {{ rangeLabel }}</b>
+      <div class="report-period-heading">
+        <b>Kỳ báo cáo · {{ rangeLabel }}</b>
+        <span v-if="dashboardStats && !loading && !error" class="report-delivered">{{ dashboardStats.completedOrders }} đơn đã giao</span>
+      </div>
       <span>Chỉ tính đơn đã giao trong kỳ theo giờ Việt Nam. Đơn cũ thiếu ngày hoàn thành dùng ngày tạo.</span>
     </div>
     <PosError v-if="error" :message="error" tone="coral" />
@@ -211,24 +265,34 @@ const rangeLabel = computed(() => {
       <div class="panel-head">
         <div>
           <h2>Doanh thu và lãi gộp</h2>
-          <p>{{ dashboardStats.completedOrders }} đơn đã giao · Không gồm phí giao trong doanh thu tiền hàng</p>
+          <p>Doanh thu tiền hàng không gồm phí giao</p>
         </div>
-        <button type="button" class="pos-btn report-export" :aria-label="`Xuất CSV doanh thu kỳ ${rangeLabel}`" :disabled="loading || exportPending" @click="downloadRevenue">
-          {{ exportPending ? 'Đang xuất…' : '↓ CSV kỳ này' }}
-        </button>
+        <PosButton tone="primary" class="report-export" :aria-label="`Xuất Excel doanh thu kỳ ${rangeLabel}`"
+          :disabled="loading" :loading="exportPending" @click="downloadRevenue">
+          {{ exportPending ? 'Đang xuất…' : 'Xuất Excel' }}
+        </PosButton>
       </div>
       <PosAlertBar v-if="dashboardStats.completedOrderUnreconciledCount" tone="amber" role="status">
         {{ dashboardStats.completedOrderUnreconciledCount }} đơn chưa tách được tiền hàng và phí giao. Tổng tiền đơn vẫn lấy theo số đã lưu.
       </PosAlertBar>
       <dl class="revenue-summary revenue-summary--key">
-        <div><dt>Doanh thu thuần tiền hàng</dt><dd>{{ optionalMoney(dashboardStats.completedOrderNetMerchandiseRevenue) }}</dd></div>
-        <div><dt>Voucher giảm tiền hàng</dt><dd>{{ reportMoney(-dashboardStats.completedOrderMerchandiseDiscount) }}</dd></div>
-        <div><dt>Lãi gộp sau giảm giá</dt><dd>
-          {{ optionalMoney(dashboardStats.completedOrderNetProfit) }}
-          <span v-if="netProfitMarginPct !== null"> ({{ netProfitMarginPct }}%)</span>
-        </dd></div>
+        <div><dt>Doanh thu thuần tiền hàng</dt>
+          <dd :class="dashboardStats.completedOrderNetMerchandiseRevenue === null
+            ? 'report-value--unknown report-tone--warning' : 'report-tone--info'">
+            {{ optionalMoney(dashboardStats.completedOrderNetMerchandiseRevenue) }}
+          </dd>
+        </div>
+        <div>
+          <dt>{{ grossProfitStatus.label }}</dt>
+          <dd :class="['report-tone--' + grossProfitStatus.tone, { 'report-value--unknown': dashboardStats.completedOrderNetProfit === null }]">
+            {{ optionalMoney(dashboardStats.completedOrderNetProfit) }}
+            <span v-if="netProfitMarginPct !== null" class="report-profit-margin">{{ netProfitMarginPct }}%</span>
+          </dd>
+          <p v-if="grossProfitStatus.detail" class="report-kpi-note">{{ grossProfitStatus.detail }}</p>
+        </div>
       </dl>
       <dl class="revenue-summary">
+        <div><dt>Voucher giảm tiền hàng</dt><dd>{{ reportMoney(-dashboardStats.completedOrderMerchandiseDiscount) }}</dd></div>
         <div><dt>Tiền hàng trước voucher</dt><dd>{{ reportMoney(dashboardStats.completedOrderSubtotal) }}</dd></div>
         <div v-if="dashboardStats.completedOrderUnclassifiedDiscount">
           <dt>Giảm chưa phân loại</dt><dd>{{ reportMoney(-dashboardStats.completedOrderUnclassifiedDiscount) }}</dd>
@@ -253,7 +317,7 @@ const rangeLabel = computed(() => {
             <th scope="col">Tổng tiền đơn</th><th scope="col">Giá vốn</th><th scope="col">Lãi gộp</th>
           </tr></thead>
           <tbody><tr v-for="order in report.rows" :key="order.id">
-            <th scope="row"><b>{{ order.id }}</b><br />{{ formatFinancialDate(order.recognizedAt) }}
+            <th scope="row"><b class="mono">{{ order.id }}</b><br />{{ formatFinancialDate(order.recognizedAt) }}
               <br v-if="order.usedCreatedAtFallback" /><small v-if="order.usedCreatedAtFallback">Theo ngày tạo</small>
             </th>
             <td>{{ order.promotionCode || '—' }}<br v-if="order.merchandiseDiscount" />
@@ -261,42 +325,42 @@ const rangeLabel = computed(() => {
               <small v-if="order.unclassifiedDiscount"><br />Giảm chưa phân loại: {{ reportMoney(-order.unclassifiedDiscount) }}</small>
               <small v-if="order.needsReconciliation"><br />Cần đối chiếu</small>
             </td>
-            <td class="mono">{{ optionalMoney(order.netMerchandiseRevenue) }}</td>
-            <td class="mono">{{ optionalMoney(order.shippingCollected) }}</td>
+            <td :class="{ mono: order.netMerchandiseRevenue !== null }">{{ optionalMoney(order.netMerchandiseRevenue) }}</td>
+            <td :class="{ mono: order.shippingCollected !== null }">{{ optionalMoney(order.shippingCollected) }}</td>
             <td class="mono">{{ reportMoney(order.total) }}</td>
-            <td class="mono">{{ optionalMoney(order.cogs) }}</td>
-            <td class="mono">{{ optionalMoney(order.grossProfit) }}</td>
+            <td :class="{ mono: order.cogs !== null }">{{ optionalMoney(order.cogs) }}</td>
+            <td :class="{ mono: order.grossProfit !== null }">{{ optionalMoney(order.grossProfit) }}</td>
           </tr></tbody>
         </table>
       </div>
       <div v-if="report.rows.length" class="pos-mobile-list" aria-label="Chi tiết doanh thu theo đơn">
         <article v-for="order in report.rows" :key="order.id" class="pos-mobile-card">
           <div class="pos-mobile-card-head">
-            <div class="pos-mobile-card-title">{{ order.id }}</div>
+            <div class="pos-mobile-card-title mono">{{ order.id }}</div>
             <small>{{ formatFinancialDate(order.recognizedAt) }}{{ order.usedCreatedAtFallback ? ' (ngày tạo)' : '' }}</small>
           </div>
           <div class="pos-mobile-card-meta">
             <div v-if="order.promotionCode || order.merchandiseDiscount" class="pos-mobile-card-kv">
-              <span>Voucher {{ order.promotionCode }}</span><b>{{ reportMoney(-order.merchandiseDiscount) }}</b>
+              <span>Voucher {{ order.promotionCode }}</span><b class="mono">{{ reportMoney(-order.merchandiseDiscount) }}</b>
             </div>
             <div v-if="order.unclassifiedDiscount" class="pos-mobile-card-kv">
-              <span>Giảm chưa phân loại</span><b>{{ reportMoney(-order.unclassifiedDiscount) }}</b>
+              <span>Giảm chưa phân loại</span><b class="mono">{{ reportMoney(-order.unclassifiedDiscount) }}</b>
             </div>
             <p v-if="order.needsReconciliation">Cần đối chiếu tiền hàng và phí giao.</p>
-            <div class="pos-mobile-card-kv"><span>Tiền hàng thuần</span><b>{{ optionalMoney(order.netMerchandiseRevenue) }}</b></div>
+            <div class="pos-mobile-card-kv"><span>Tiền hàng thuần</span><b :class="{ mono: order.netMerchandiseRevenue !== null }">{{ optionalMoney(order.netMerchandiseRevenue) }}</b></div>
             <div v-if="order.shippingCollected !== 0" class="pos-mobile-card-kv">
-              <span>Phí giao sau ưu đãi</span><b>{{ optionalMoney(order.shippingCollected) }}</b>
+              <span>Phí giao sau ưu đãi</span><b :class="{ mono: order.shippingCollected !== null }">{{ optionalMoney(order.shippingCollected) }}</b>
             </div>
-            <div class="pos-mobile-card-kv"><span>Tổng tiền đơn</span><b>{{ reportMoney(order.total) }}</b></div>
-            <div class="pos-mobile-card-kv"><span>Giá vốn</span><b>{{ optionalMoney(order.cogs) }}</b></div>
-            <div class="pos-mobile-card-kv"><span>Lãi gộp</span><b>{{ optionalMoney(order.grossProfit) }}</b></div>
+            <div class="pos-mobile-card-kv"><span>Tổng tiền đơn</span><b class="mono">{{ reportMoney(order.total) }}</b></div>
+            <div class="pos-mobile-card-kv"><span>Giá vốn</span><b :class="{ mono: order.cogs !== null }">{{ optionalMoney(order.cogs) }}</b></div>
+            <div class="pos-mobile-card-kv"><span>Lãi gộp</span><b :class="{ mono: order.grossProfit !== null }">{{ optionalMoney(order.grossProfit) }}</b></div>
           </div>
         </article>
       </div>
       <nav v-if="pageCount > 1 || page > 1" class="revenue-pages" aria-label="Phân trang đơn hàng ghi nhận doanh thu">
-        <PosButton :disabled="loading || page <= 1" @click="refreshReport(page - 1)">Trang trước</PosButton>
+        <PosButton :disabled="loading || exportPending || page <= 1" @click="refreshReport(page - 1)">Trang trước</PosButton>
         <span class="mono" aria-live="polite">Trang {{ page }} / {{ pageCount }}</span>
-        <PosButton :disabled="loading || page >= pageCount" @click="refreshReport(page + 1)">Trang sau</PosButton>
+        <PosButton :disabled="loading || exportPending || page >= pageCount" @click="refreshReport(page + 1)">Trang sau</PosButton>
       </nav>
     </section>
 
@@ -310,13 +374,18 @@ const rangeLabel = computed(() => {
           <h2>Giá trị tồn kho theo danh mục</h2>
           <p>Tồn kho hiện tại · {{ filteredRows.length }} / {{ rows.length }} danh mục</p>
         </div>
-        <button type="button" class="pos-btn report-export" :disabled="inventoryLoading || !!inventoryError || !filteredRows.length" @click="downloadInventory">{{ searchQuery.trim() ? '↓ CSV kết quả lọc' : '↓ CSV tồn hiện tại' }}</button>
+        <PosButton tone="primary" class="report-export"
+          :aria-label="searchQuery.trim() ? 'Xuất Excel kết quả lọc tồn kho' : 'Xuất Excel tồn hiện tại'"
+          :disabled="inventoryLoading || !!inventoryError || !filteredRows.length" :loading="inventoryExportPending" @click="downloadInventory">
+          {{ inventoryExportPending ? 'Đang xuất…' : searchQuery.trim() ? 'Xuất Excel theo lọc' : 'Xuất Excel' }}
+        </PosButton>
       </div>
       <details class="report-method">
         <summary>Cách tính giá trị tồn</summary>
         <p>Chỉ tính tồn vật lý của sản phẩm đang kinh doanh, gồm phần đang giữ. Dùng giá vốn bình quân và giá bán mỗi đơn vị cơ sở, không dùng giá của cả lốc. Chỉ hiện tổng tiền khi đủ giá tương ứng.</p>
       </details>
       <PosError v-if="inventoryError" :message="inventoryError" tone="coral" />
+      <PosError v-if="inventoryExportError" :message="inventoryExportError" tone="coral" />
       <PosSkeleton v-if="inventoryLoading" :lines="2" :blocks="1" />
       <div v-if="!inventoryLoading && !inventoryError" class="pos-table-wrap" role="region" aria-label="Giá trị tồn kho theo danh mục" tabindex="0">
         <table class="pos-table">
@@ -332,23 +401,25 @@ const rangeLabel = computed(() => {
             </tr>
           </thead>
           <tbody v-if="!inventoryLoading && !inventoryError">
+            <tr v-if="filteredRows.length" class="report-inventory-total">
+              <th scope="row">Tổng cộng</th>
+              <td>{{ totalProducts }}</td>
+              <td class="report-stock-capital" :class="totalCostValue === null ? 'report-tone--warning' : 'mono report-tone--info'">
+                {{ inventoryAmount(totalCostValue) }}
+              </td>
+              <td class="mono">{{ inventoryAmount(totalRetailValue) }}</td>
+              <td class="mono">{{ inventoryAmount(totalPotentialProfit) }}</td>
+              <td :class="{ 'report-tone--warning': totalUnknownCost }">{{ totalUnknownCost }}</td>
+              <td :class="{ 'report-tone--warning': totalUnknownBasePrice }">{{ totalUnknownBasePrice }}</td>
+            </tr>
             <tr v-for="r in filteredRows" :key="r.id">
               <td>{{ r.name }}</td>
               <td>{{ r.count }}</td>
               <td class="mono">{{ inventoryAmount(r.unknownCostCount ? null : r.value) }}</td>
               <td class="mono">{{ inventoryAmount(r.retailValue) }}</td>
               <td class="mono">{{ inventoryAmount(r.potentialProfit) }}</td>
-              <td>{{ r.unknownCostCount }}</td>
-              <td>{{ r.unknownBasePriceCount }}</td>
-            </tr>
-            <tr v-if="filteredRows.length > 0" style="font-weight: 800">
-              <td>Tổng cộng</td>
-              <td>{{ totalProducts }}</td>
-              <td class="mono">{{ inventoryAmount(totalCostValue) }}</td>
-              <td class="mono">{{ inventoryAmount(totalRetailValue) }}</td>
-              <td class="mono">{{ inventoryAmount(totalPotentialProfit) }}</td>
-              <td>{{ totalUnknownCost }}</td>
-              <td>{{ totalUnknownBasePrice }}</td>
+              <td :class="{ 'report-tone--warning': r.unknownCostCount }">{{ r.unknownCostCount }}</td>
+              <td :class="{ 'report-tone--warning': r.unknownBasePriceCount }">{{ r.unknownBasePriceCount }}</td>
             </tr>
             <tr v-if="filteredRows.length === 0">
               <td colspan="7" class="pos-empty-cell">{{ searchQuery.trim() ? 'Không có danh mục phù hợp.' : 'Chưa có dữ liệu báo cáo' }}</td>
@@ -365,14 +436,16 @@ const rangeLabel = computed(() => {
             <span class="tag-pos tag-pos--sky">{{ totalProducts }} SP</span>
           </div>
           <div class="pos-mobile-card-meta">
-            <div class="pos-mobile-card-kv"><span>Giá trị tồn (giá vốn)</span>
-              <b class="mono">{{ inventoryAmount(totalCostValue) }}</b></div>
+            <div class="pos-mobile-card-kv"><span>Vốn đang nằm trong kho</span>
+              <b class="report-stock-capital" :class="totalCostValue === null ? 'report-tone--warning' : 'mono report-tone--info'">{{ inventoryAmount(totalCostValue) }}</b></div>
             <div class="pos-mobile-card-kv"><span>Giá trị tồn (giá bán)</span>
-              <b class="mono">{{ inventoryAmount(totalRetailValue) }}</b></div>
+              <b :class="{ mono: totalRetailValue !== null }">{{ inventoryAmount(totalRetailValue) }}</b></div>
             <div class="pos-mobile-card-kv"><span>Lãi gộp tiềm năng</span>
-              <b class="mono">{{ inventoryAmount(totalPotentialProfit) }}</b></div>
-            <div class="pos-mobile-card-kv"><span>SKU thiếu giá vốn</span><b class="mono">{{ totalUnknownCost }}</b></div>
-            <div class="pos-mobile-card-kv"><span>SKU thiếu giá cơ sở</span><b class="mono">{{ totalUnknownBasePrice }}</b></div>
+              <b :class="{ mono: totalPotentialProfit !== null }">{{ inventoryAmount(totalPotentialProfit) }}</b></div>
+            <div v-if="totalUnknownCost || totalUnknownBasePrice" class="report-stock-warnings">
+              <span v-if="totalUnknownCost">{{ totalUnknownCost }} SKU thiếu giá vốn</span>
+              <span v-if="totalUnknownBasePrice">{{ totalUnknownBasePrice }} SKU thiếu giá cơ sở</span>
+            </div>
           </div>
         </div>
         <div
@@ -388,22 +461,19 @@ const rangeLabel = computed(() => {
           <div class="pos-mobile-card-meta">
             <div class="pos-mobile-card-kv">
               <span>Giá trị tồn (giá vốn)</span>
-              <b class="mono">{{ inventoryAmount(r.unknownCostCount ? null : r.value) }}</b>
+              <b :class="{ mono: !r.unknownCostCount }">{{ inventoryAmount(r.unknownCostCount ? null : r.value) }}</b>
             </div>
             <div class="pos-mobile-card-kv">
               <span>Giá trị tồn (giá bán)</span>
-              <b class="mono">{{ inventoryAmount(r.retailValue) }}</b>
+              <b :class="{ mono: r.retailValue !== null }">{{ inventoryAmount(r.retailValue) }}</b>
             </div>
             <div class="pos-mobile-card-kv">
               <span>Lãi gộp tiềm năng</span>
-              <b class="mono">{{ inventoryAmount(r.potentialProfit) }}</b>
+              <b :class="{ mono: r.potentialProfit !== null }">{{ inventoryAmount(r.potentialProfit) }}</b>
             </div>
-            <div class="pos-mobile-card-kv">
-              <span>SKU thiếu giá vốn</span>
-              <b class="mono">{{ r.unknownCostCount }}</b>
-            </div>
-            <div class="pos-mobile-card-kv">
-              <span>SKU thiếu giá cơ sở</span><b class="mono">{{ r.unknownBasePriceCount }}</b>
+            <div v-if="r.unknownCostCount || r.unknownBasePriceCount" class="report-stock-warnings">
+              <span v-if="r.unknownCostCount">{{ r.unknownCostCount }} SKU thiếu giá vốn</span>
+              <span v-if="r.unknownBasePriceCount">{{ r.unknownBasePriceCount }} SKU thiếu giá cơ sở</span>
             </div>
           </div>
         </div>
@@ -428,6 +498,8 @@ const rangeLabel = computed(() => {
 .report-method { margin: 0; padding: 10px 18px; color: var(--text-dim); font-size: var(--fs-xs); }
 .report-period-note { display: grid; gap: 4px; padding: 8px 12px; border-left: 2px solid var(--sky); color: var(--text-sub); font-size: var(--fs-xs); }
 .report-period-note b { color: var(--text-ink); }
+.report-period-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
+.report-delivered { font-weight: 700; }
 .report-method summary { cursor: pointer; width: fit-content; color: var(--text-sub); }
 .report-method p { margin: 5px 0 0; }
 .pos-report-page .pos-table td:nth-child(n+3), .pos-report-page .pos-table th:nth-child(n+3) { text-align: right; }
@@ -440,13 +512,43 @@ const rangeLabel = computed(() => {
   padding: 16px 18px;
 }
 .revenue-summary--key {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   background: var(--surface-elev);
   border-bottom: 1px dashed var(--line-crisp);
 }
-.revenue-summary--key dd { color: var(--text-ink); font-size: var(--fs-lg); }
-.revenue-summary dt { color: var(--text-dim); font-size: var(--fs-xs); }
-.revenue-summary dd { margin: 4px 0 0; font-family: var(--font-mono); font-weight: 800; }
+.pos-report-page :deep(.panel-head h2) {
+  font-family: var(--font-sans); letter-spacing: normal;
+}
+.revenue-summary dt { color: var(--text-sub); font-size: var(--fs-xs); }
+.revenue-summary dd {
+  margin: 4px 0 0; font-family: var(--font-mono); font-weight: 800;
+  font-size: var(--fs-sm); overflow-wrap: anywhere;
+}
+.revenue-summary--key dt { font-size: var(--fs-sm); font-weight: 600; }
+.revenue-summary--key dd {
+  color: var(--text-ink); font-size: var(--fs-xl); line-height: 1.2;
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px;
+}
+.revenue-summary--key .report-value--unknown { font-family: var(--font-sans); font-size: var(--fs-sm); }
+#reports-panel-inventory .report-tone--info, .revenue-summary--key .report-tone--info { color: var(--sky); }
+.revenue-summary--key .report-tone--positive { color: var(--neon); }
+.revenue-summary--key .report-tone--negative { color: var(--coral); }
+#reports-panel-inventory .report-tone--warning, .revenue-summary--key .report-tone--warning { color: var(--amber); }
+.report-kpi-note { margin: 4px 0 0; color: var(--text-sub); font-size: var(--fs-xs); }
+.report-inventory-total { background: var(--surface-elev); font-weight: 800; }
+.report-inventory-total td { border-bottom: 1px solid var(--line-crisp); }
+#reports-panel-inventory .report-stock-capital { font-weight: 800; }
+#reports-panel-inventory .report-stock-capital.report-tone--info { font-size: var(--fs-md); }
+.report-profit-margin { color: var(--text-sub); font-size: var(--fs-xs); }
+.report-stock-warnings {
+  display: flex; flex-wrap: wrap; gap: 4px 12px; padding-top: 6px;
+  border-top: 1px dashed var(--line-crisp); color: var(--amber); font-size: var(--fs-xs);
+}
+#reports-panel-inventory .pos-mobile-card-kv {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, max-content);
+  align-items: baseline; gap: 4px 10px;
+}
+#reports-panel-inventory .pos-mobile-card-kv b { text-align: right; overflow-wrap: anywhere; }
 .revenue-pages { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 12px 18px; }
 @media (max-width: 860px) {
   .revenue-summary, .revenue-pages, .report-method { padding: 12px 14px; }
@@ -454,7 +556,10 @@ const rangeLabel = computed(() => {
   .report-tabs button { flex: 1 1 0; min-width: 0; min-height: 44px; }
   .report-export { min-height: 44px; }
 }
-@media (max-width: 560px) { .revenue-summary, .revenue-pages { padding: 12px; } }
+@media (max-width: 560px) {
+  .revenue-summary, .revenue-pages { padding: 12px; }
+  .revenue-summary--key dd { font-size: var(--fs-lg); }
+}
 .revenue-pages :deep(button) { min-height: 44px; }
 .pos-report-page .pos-table th[scope="row"] {
   position: static; white-space: normal; overflow-wrap: anywhere;

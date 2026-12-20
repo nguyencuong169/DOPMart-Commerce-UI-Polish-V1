@@ -120,6 +120,14 @@ const legacyMarginPath = '/combos/' + marginCombo.id;
 const marginCartPath = '/commerce/cart/' + encodeURIComponent(marginOffer);
 await call(marginCartPath, 'PUT', { quantity: 1 }, token);
 await call('/admin/products/' + marginA, 'PATCH', {name:'QA margin A',category,price:120000,active:true}, staff);
+const renamedAfterPriceDrift = await call(marginPath, 'PUT', { name: 'QA rename without repricing' }, staff);
+assert.equal(renamedAfterPriceDrift.name, 'QA rename without repricing');
+assert.equal(renamedAfterPriceDrift.comboPrice, 150000);
+assert.equal(renamedAfterPriceDrift.quantitySold, 0);
+const savedComboLines = combo => combo.items.map(({id, productId, qty, discountPct}) => ({id, productId, qty, discountPct}))
+  .sort((a, b) => a.productId.localeCompare(b.productId));
+assert.deepEqual(savedComboLines(renamedAfterPriceDrift), savedComboLines(marginCombo));
+await call(marginPath, 'PUT', { desc: 'Không nhận phép ghi từ khách' }, token, 401);
 const reviewedBeforePause = await call('/commerce/quote','POST',{productIds:[marginOffer]},token);
 assert.equal(reviewedBeforePause.total, 150000);
 await call(sellingPath, 'PATCH', { status: 'paused' }, token, 401);

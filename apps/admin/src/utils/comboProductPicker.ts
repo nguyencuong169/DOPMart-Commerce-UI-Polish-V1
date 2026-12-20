@@ -1,7 +1,7 @@
 import type { AdminProduct } from '../domain';
 
 export type ComboPickerProduct = Pick<AdminProduct, 'id' | 'sku' | 'name' | 'unit' | 'variantLabel' | 'stock'>
-  & { catalogUnit?: string };
+  & { catalogUnit?: string; availableStock?: number; stockUnit?: string; multiplier?: number };
 
 export function comboProductPackage(product: ComboPickerProduct) {
   const saleUnit = product.unit?.trim();

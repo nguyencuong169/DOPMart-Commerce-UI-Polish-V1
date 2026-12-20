@@ -45,19 +45,26 @@ try {
     'SELECT count(*) FROM "AuditLog" WHERE action=$1', ['STAFF_ACCESS:' + staff.id],
   )).rows[0].count);
 
-  const noOp = await request(path, { method: 'PATCH', token, body: original });
+  const noOp = await request(path, { method: 'PATCH', token, body: { ...original, expected: original } });
   assert.deepEqual(noOp, staff);
   assert.equal(await auditCount(), 0);
   await request('/auth/session', { token: session });
 
   const next = { role: 'WAREHOUSE_STAFF', active: true };
-  const updated = await request(path, { method: 'PATCH', token, body: next });
+  await request(path, { method: 'PATCH', token, body: next, status: 400 });
+  const updated = await request(path, { method: 'PATCH', token, body: { ...next, expected: original } });
   assert.equal(updated.role, next.role);
   await request('/auth/session', { token: session, status: 401 });
   assert.equal(await auditCount(), 1);
 
-  await request(path, { method: 'PATCH', token, body: next });
-  assert.equal(await auditCount(), 1, 'replaying the update does not write another audit');
+  const stale = await request(path, {
+    method: 'PATCH', token, body: { ...original, expected: original }, status: 409,
+  });
+  assert.equal(stale.code, 'STAFF_ACCESS_CHANGED');
+  assert.deepEqual(await request(path, { token }), updated);
+  assert.equal(await auditCount(), 1, 'rejected stale changes do not write an audit');
+  await request(path, { method: 'PATCH', token, body: { ...next, expected: next } });
+  assert.equal(await auditCount(), 1, 'a reviewed no-op does not write another audit');
 } finally {
   await db.end();
 }

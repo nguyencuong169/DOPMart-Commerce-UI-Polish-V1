@@ -1,4 +1,4 @@
-// These styles are installed only for an active receipt, never for the worklist.
+// These styles are installed only for an active receipt or promotion slip, never for the worklist.
 const printLayout = `
 #order-receipt-print-root {
   box-sizing: border-box;
@@ -72,11 +72,41 @@ const printLayout = `
 }
 `;
 
+// Promotion slips share the 80 mm renderer, but use a single reading column for
+// product names and benefits. Compact metadata alone can sit side by side.
+const promotionPrintLayout = `
+.promo-print-paper { font: 10pt/1.35 Arial, "Liberation Sans", sans-serif; }
+.promo-print-paper .promo-print-head { text-align: center; padding-bottom: 2.5mm; border-bottom: 0.2mm dashed #333; }
+.promo-print-paper .promo-print-head strong { display: block; font-size: 11pt; margin-bottom: 0.8mm; }
+.promo-print-paper .promo-print-identity { padding: 3mm 0; }
+.promo-print-paper .promo-print-title { font-size: 9pt; font-weight: 700; letter-spacing: .04em; }
+.promo-print-paper .promo-print-code { font-size: 14pt; font-weight: 700; margin: 1mm 0; }
+.promo-print-paper .promo-print-status { display: block; margin-top: 1mm; font-size: 9pt; }
+.promo-print-paper .promo-print-benefit { border-block: 0.45mm solid #111; padding: 2.5mm 0; }
+.promo-print-paper .promo-print-value { display: block; font-size: 21pt; line-height: 1.15; margin: 0.9mm 0 1.2mm; }
+.promo-print-paper .promo-print-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2.1mm 4mm; margin: 0; padding: 3mm 0; }
+.promo-print-paper .promo-print-details dt, .promo-print-paper .promo-print-small { font-size: 9pt; line-height: 1.35; }
+.promo-print-paper .promo-print-details dd { margin: 0.5mm 0 0; font-weight: 700; }
+.promo-print-paper .promo-print-items { border-top: 0.2mm dashed #333; padding-top: 2.5mm; }
+.promo-print-paper .promo-print-item { padding: 1.7mm 0; border-bottom: 0.2mm dotted #333; }
+.promo-print-paper .promo-print-item-name { display: block; font-size: 10.5pt; text-wrap: pretty; }
+.promo-print-paper .promo-print-item-price { display: flex; justify-content: space-between; align-items: baseline; gap: 2mm; padding-block: 0.7mm; }
+.promo-print-paper .promo-print-item-price strong { flex-shrink: 0; white-space: nowrap; }
+.promo-print-paper .promo-print-foot { padding-top: 2.5mm; text-align: center; font-size: 9pt; }
+.promo-print-paper .promo-print-foot strong { display: block; margin-top: 1mm; }
+@media print {
+  .promo-print-paper .promo-print-head, .promo-print-paper .promo-print-identity,
+  .promo-print-paper .promo-print-benefit, .promo-print-paper .promo-print-details > div,
+  .promo-print-paper .promo-print-item, .promo-print-paper .promo-print-foot { break-inside: avoid; }
+  .promo-print-paper .promo-print-items > .promo-print-title { break-after: avoid; }
+}
+`;
+
 const marginMm = 3;
 const maxPageHeightMm = 275;
 let releaseActivePrint: (() => void) | undefined;
 
-export function printOrderReceiptPaper(source: HTMLElement) {
+export function printReceiptPaper(source: HTMLElement) {
   releaseActivePrint?.();
   const doc = source.ownerDocument;
   const view = doc.defaultView;
@@ -99,7 +129,7 @@ export function printOrderReceiptPaper(source: HTMLElement) {
   root.append(paper);
   const style = doc.createElement('style');
   const pageStyle = doc.createElement('style');
-  style.textContent = printLayout;
+  style.textContent = printLayout + (paper.classList.contains('promo-print-paper') ? promotionPrintLayout : '');
   doc.head.append(style, pageStyle);
   doc.body.append(root);
   doc.body.classList.add('order-receipt-printing');
@@ -127,3 +157,6 @@ export function printOrderReceiptPaper(source: HTMLElement) {
     throw error;
   }
 }
+
+// Keep the existing Orders entry point unchanged.
+export { printReceiptPaper as printOrderReceiptPaper };

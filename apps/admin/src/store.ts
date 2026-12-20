@@ -3,6 +3,7 @@ import { ref, computed } from "vue";
 import { validateProduct, type AdminProduct } from "./domain";
 import { adminRequest } from "./auth";
 import { productSavePayload, type ProductSaveOptions } from "./utils/productSavePayload";
+import { promotionTerms } from "./utils/promotionEdit";
 import type { Promotion, PromotionUpsert } from "./types/admin";
 
 type Row = Omit<AdminProduct, "stock"> & {
@@ -107,11 +108,12 @@ export const useAdmin = defineStore("admin", () => {
     }
   }
 
-  async function updatePromotion(code: string, data: PromotionUpsert) {
-    const res = await adminRequest<Promotion>(`/promotions/${encodeURIComponent(code)}`, "PUT", data);
-    const idx = promotions.value.findIndex((p) => p.code === code);
-    if (idx >= 0) promotions.value[idx] = res;
-    else promotions.value.unshift(res);
+  async function updatePromotion(current: Promotion, changes: Partial<PromotionUpsert>) {
+    const res = await adminRequest<Promotion>(`/promotions/${encodeURIComponent(current.code)}`, "PATCH", {
+      id: current.id, expected: promotionTerms(current), changes,
+    });
+    const idx = promotions.value.findIndex((p) => p.id === res.id);
+    if (idx >= 0) promotions.value[idx] = { ...promotions.value[idx], ...res };
     return res;
   }
 

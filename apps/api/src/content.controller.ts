@@ -1,7 +1,8 @@
 import { Body, Patch, Post, BadRequestException, Controller, Get, NotFoundException, Param, Query, Req, UseGuards } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { announcementAudience, createAnnouncementCampaign, listAnnouncementCampaigns, publishAnnouncementCampaign, updateAnnouncementCampaign } from './announcements';
+import { announcementAudience, createAnnouncementCampaign, getAnnouncementCampaign, listAnnouncementCampaigns, loadAnnouncementWorklist, publishAnnouncementCampaign, updateAnnouncementCampaign } from './announcements';
 import { PrismaService } from './prisma.service';
+import { loadAdminCustomerWorklist } from './admin-customer-worklist';
 import { StaffGuard, RequireRoles } from './auth';
 import { orderRevenueBreakdown, type SavedOrderAmounts } from './order-revenue-breakdown';
 
@@ -128,6 +129,14 @@ export class ContentAdminController {
   @RequireRoles('SUPER_ADMIN', 'STORE_MANAGER')
   listCampaigns() { return listAnnouncementCampaigns(this.db); }
 
+  @Get('announcement-campaigns/worklist')
+  @RequireRoles('SUPER_ADMIN', 'STORE_MANAGER')
+  campaignWorklist(@Query() query: Record<string, unknown>) { return loadAnnouncementWorklist(this.db, query); }
+
+  @Get('announcement-campaigns/:id')
+  @RequireRoles('SUPER_ADMIN', 'STORE_MANAGER')
+  getCampaign(@Param('id') id: string) { return getAnnouncementCampaign(this.db, id); }
+
   @Post('announcement-campaigns')
   @RequireRoles('SUPER_ADMIN', 'STORE_MANAGER')
   createCampaign(@Req() req: { staff: { id: string } }, @Body() body: unknown) {
@@ -157,6 +166,12 @@ export class ContentAdminController {
       select: { id: true, name: true, email: true, phone: true, _count: { select: { orders: true } } },
       take: 100, orderBy: { id: 'asc' },
     });
+  }
+
+  @Get('customers/worklist')
+  @RequireRoles('SUPER_ADMIN', 'STORE_MANAGER', 'SALES_STAFF')
+  customerWorklist(@Query() query: Record<string, unknown>) {
+    return loadAdminCustomerWorklist(this.db, query);
   }
 
   @Get('customers/:id/orders')
@@ -219,7 +234,7 @@ export class ContentAdminController {
   ) {
     const period = dateRange(from, to, 366);
     const page = pageRaw === undefined ? 1 : Number(pageRaw);
-    if (!Number.isSafeInteger(page) || page < 1 || page > 1_000_000 || (format !== undefined && format !== 'csv'))
+    if (!Number.isSafeInteger(page) || page < 1 || page > 1_000_000 || (format !== undefined && format !== 'csv' && format !== 'workbook-data'))
       throw new BadRequestException('Invalid report page or format');
     const pageSize = 20;
     // Match the same inclusive-start / exclusive-end and legacy fallback used by dashboard.
@@ -233,7 +248,7 @@ export class ContentAdminController {
           AND o."createdAt" < (${period.lt}::timestamptz AT TIME ZONE 'UTC'))
       )
     `;
-    const pagination = format === 'csv' ? Prisma.empty : Prisma.sql`LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}`;
+    const pagination = format !== undefined ? Prisma.empty : Prisma.sql`LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}`;
     const detailQuery = this.db.$queryRaw<ReportRow[]>`
       SELECT o.id, o."createdAt", o."completedAt", o."promotionCode",
              o.subtotal, o."merchandiseDiscount", o."shippingFee", o."shippingDiscount", o.total,

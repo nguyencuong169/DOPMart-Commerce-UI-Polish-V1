@@ -36,7 +36,7 @@ const searchPlaceholder = computed(() => {
   if (route.path === '/reports' && route.query.tab !== 'inventory') return '';
   const placeholders: Record<string, string> = {
     '/products': 'Tìm tên, mã SKU, thương hiệu, danh mục…',
-    '/combos': 'Tìm mã, tên Combo, SKU hoặc sản phẩm trong Combo…',
+    '/combos': 'Tìm combo, sản phẩm hoặc SKU…',
     '/orders': 'Tìm mã đơn, khách hàng, sản phẩm, kênh…',
     '/customers': 'Tìm mã khách, tên, email, số điện thoại…',
     '/categories': 'Tìm mã, tên hoặc ảnh danh mục…',

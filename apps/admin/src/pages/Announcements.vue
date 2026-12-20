@@ -1,17 +1,17 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
-import { useRouter } from 'vue-router';
+import { onBeforeRouteLeave, useRouter } from 'vue-router';
 import { AdminRequestError, adminRequest, staff } from '../auth';
 import PosButton from '../components/common/PosButton.vue';
 import PosError from '../components/common/PosError.vue';
 import PosModalSheet from '../components/common/PosModalSheet.vue';
+import PosPagination from '../components/common/PosPagination.vue';
 import PosPanelHead from '../components/common/PosPanelHead.vue';
 import PosSelect from '../components/common/PosSelect.vue';
 import PosSkeleton from '../components/common/PosSkeleton.vue';
 import PosStatusTag from '../components/common/PosStatusTag.vue';
 import { provideHeaderActions } from '../composables/useHeaderActions';
 import { useToast } from '../composables/useToast';
-import { matchesAdminSearch } from '../utils/adminSearch';
 import {
   ANNOUNCEMENT_BODY_LIMIT, ANNOUNCEMENT_TITLE_LIMIT, announcementDraftError,
   announcementKindLabel, canManageAnnouncements, trimAnnouncementDraft,
@@ -20,7 +20,7 @@ import {
 import { orderDateTime } from '../utils/orderDisplay';
 
 type Confirmation =
-  | { action: 'leave' | 'reload' }
+  | { action: 'leave' | 'reload' | 'route-leave' }
   | { action: 'publish'; id: string; title: string; kind: AnnouncementDraft['kind']; revision: number; recipientCount: number };
 
 const endpoint = '/announcement-campaigns';
@@ -29,7 +29,11 @@ const router = useRouter();
 const search = ref('');
 const header = provideHeaderActions();
 const { showToast } = useToast();
-const records = ref<AnnouncementCampaign[]>([]);
+type Worklist = { page: number; totalPages: number; rows: AnnouncementCampaign[] };
+const worklist = ref<Worklist>({ page: 1, totalPages: 1, rows: [] });
+let listRequest = 0;
+let searchTimer: ReturnType<typeof setTimeout> | undefined;
+let resolveRouteLeave: ((allow: boolean) => void) | undefined;
 const form = reactive<AnnouncementDraft>({ kind: 'news', title: '', body: '' });
 const listHeading = ref<HTMLElement | null>(null);
 const editorHeading = ref<HTMLElement | null>(null);
@@ -65,8 +69,6 @@ const canSave = computed(() => permitted.value && editing.value && !published.va
   !busy.value && !confirmation.value && !invalidDraft.value && (!selected.value || dirty.value));
 const canPrepare = computed(() => permitted.value && editing.value && !!selected.value && !published.value &&
   !dirty.value && !staleDraft.value && !busy.value && !confirmation.value);
-const visibleRecords = computed(() => records.value.filter(c =>
-  matchesAdminSearch(search.value, c.title, c.body, announcementKindLabel(c.kind))));
 const modalOpen = computed({
   get: () => confirmation.value !== null,
   set: open => { if (!open && !publishing.value) dismissConfirmation(); },
@@ -78,7 +80,14 @@ function showConfirmation(value: Confirmation, trigger = document.activeElement)
   confirmation.value = value;
 }
 
+function finishRouteLeave(allow: boolean) {
+  const resolve = resolveRouteLeave;
+  resolveRouteLeave = undefined;
+  resolve?.(allow);
+}
+
 function dismissConfirmation() {
+  if (confirmation.value?.action === 'route-leave') finishRouteLeave(false);
   const trigger = confirmTrigger;
   confirmTrigger = null;
   confirmation.value = null;
@@ -104,32 +113,47 @@ function setCampaign(campaign: AnnouncementCampaign | null) {
   draftSaved.value = false;
 }
 
-function updateRecord(campaign: AnnouncementCampaign) {
-  records.value = [campaign, ...records.value.filter(row => row.id !== campaign.id)];
-}
-
 function report(error: unknown, fallback: string) {
   return error instanceof AdminRequestError && (error.status === 401 || error.status === 403)
     ? 'Không còn quyền quản lý bản tin hoặc phiên đã hết hạn.'
     : fallback;
 }
 
-async function load() {
-  if (!active || !permitted.value || loading.value) return;
+async function load(page = worklist.value.page) {
+  if (!active || !permitted.value) return;
+  clearTimeout(searchTimer);
   const epoch = generation;
+  const request = ++listRequest;
+  const current = () => ownsSession(epoch) && request === listRequest;
   loading.value = true;
   listError.value = '';
   try {
-    const data = await adminRequest<AnnouncementCampaign[]>(endpoint);
-    if (ownsSession(epoch)) records.value = data;
+    const query = new URLSearchParams({ q: search.value.trim(), page: String(page) });
+    const data = await adminRequest<Worklist>(endpoint + '/worklist?' + query.toString());
+    if (current()) worklist.value = data;
   } catch (error) {
-    if (ownsSession(epoch)) {
-      if (error instanceof AdminRequestError && [401, 403].includes(error.status)) records.value = [];
+    if (current()) {
+      worklist.value = { page, totalPages: 1, rows: [] };
       listError.value = report(error, 'Không tải được danh sách bản tin. Vui lòng thử lại.');
     }
   } finally {
-    if (ownsSession(epoch)) loading.value = false;
+    if (current()) loading.value = false;
   }
+}
+
+watch(search, () => {
+  if (!active || !permitted.value || editing.value) return;
+  // Invalidate in-flight results immediately, even before the debounce expires.
+  ++listRequest;
+  clearTimeout(searchTimer);
+  loading.value = true;
+  listError.value = '';
+  worklist.value = { page: 1, totalPages: 1, rows: [] };
+  searchTimer = setTimeout(() => { void load(1); }, 220);
+});
+
+function changePage(page: number) {
+  if (!loading.value) void load(page);
 }
 
 async function openEditor(campaign: AnnouncementCampaign | null) {
@@ -147,6 +171,7 @@ async function leaveEditor() {
   editing.value = false;
   setCampaign(null);
   editorError.value = '';
+  void load();
   await nextTick();
   listHeading.value?.focus();
 }
@@ -171,7 +196,6 @@ async function saveDraft() {
       previous ? { ...fields, revision: previous.revision } : fields,
     );
     if (!ownsSession(epoch)) return;
-    updateRecord(saved);
     setCampaign(saved);
     draftSaved.value = true;
   } catch (error) {
@@ -187,23 +211,19 @@ async function saveDraft() {
   }
 }
 
-// The list is canonical and includes the latest 50 campaigns. Do not offer to
-// resend a stale draft or assume a failed request definitely did not publish.
+// Reconcile the exact draft regardless of the worklist's active search or page.
 async function reconcile(id: string, epoch: number) {
   staleDraft.value = true;
   try {
-    const data = await adminRequest<AnnouncementCampaign[]>(endpoint);
+    const latest = await adminRequest<AnnouncementCampaign>(endpoint + '/' + encodeURIComponent(id));
     if (!ownsSession(epoch)) return;
-    records.value = data;
-    const latest = data.find(row => row.id === id);
-    if (!latest) {
-      editorError.value = 'Không tìm thấy bản tin trong danh sách gần đây. Quay về danh sách để kiểm tra.';
-      return;
-    }
     setCampaign(latest);
     if (latest.publishedAt) editorError.value = '';
   } catch (error) {
-    if (ownsSession(epoch)) editorError.value = report(error, 'Chưa tải được bản tin mới nhất. Tải lại trước khi tiếp tục.');
+    if (!ownsSession(epoch)) return;
+    editorError.value = error instanceof AdminRequestError && error.status === 404
+      ? 'Không còn tìm thấy bản tin. Về danh sách để kiểm tra.'
+      : report(error, 'Chưa tải được bản tin mới nhất. Tải lại trước khi tiếp tục.');
   }
 }
 
@@ -258,6 +278,12 @@ async function preparePublish() {
 async function confirmAction() {
   const agreed = confirmation.value;
   if (!agreed || busy.value || !permitted.value) return;
+  if (agreed.action === 'route-leave') {
+    confirmation.value = null;
+    confirmTrigger = null;
+    finishRouteLeave(true);
+    return;
+  }
   if (agreed.action === 'leave') { await leaveEditor(); return; }
   if (agreed.action === 'reload') {
     dismissConfirmation();
@@ -276,7 +302,6 @@ async function confirmAction() {
       { revision: agreed.revision, recipientCount: agreed.recipientCount },
     );
     if (!ownsSession(epoch)) return;
-    updateRecord(saved);
     setCampaign(saved);
     showToast('Đã phát hành thông báo');
   } catch (error) {
@@ -308,7 +333,9 @@ watch([editing, loading, busy, permitted, confirmation], () => {
 }, { immediate: true });
 watch([() => staff.value?.id, permitted], () => {
   generation++;
-  records.value = [];
+  worklist.value = { page: 1, totalPages: 1, rows: [] };
+  clearTimeout(searchTimer);
+  finishRouteLeave(false);
   confirmation.value = null;
   confirmTrigger = null;
   search.value = '';
@@ -319,7 +346,20 @@ watch([() => staff.value?.id, permitted], () => {
   else void load();
 }, { flush: 'sync' });
 onMounted(() => { active = true; void load(); });
-onBeforeUnmount(() => { active = false; });
+onBeforeRouteLeave(() => {
+  if (!permitted.value || !editing.value) return true;
+  if (busy.value || confirmation.value) return false;
+  if (!dirty.value) return true;
+  return new Promise<boolean>(resolve => {
+    resolveRouteLeave = resolve;
+    showConfirmation({ action: 'route-leave' });
+  });
+});
+onBeforeUnmount(() => {
+  active = false;
+  clearTimeout(searchTimer);
+  finishRouteLeave(false);
+});
 </script>
 
 <template>
@@ -327,20 +367,20 @@ onBeforeUnmount(() => { active = false; });
     <section v-if="!editing" class="receipt-ticket announcement-panel" :aria-busy="loading">
       <div class="panel-head announcement-panel-head">
         <div>
-          <h2 ref="listHeading" tabindex="-1">Bản tin gần đây</h2>
+          <h2 ref="listHeading" tabindex="-1">Danh sách bản tin</h2>
           <p>Chỉ gửi trong ứng dụng cho khách hàng đã bật nhận theo loại tin.</p>
         </div>
-        <input v-if="records.length" v-model="search" type="search" class="pos-input announcement-search"
+        <input v-model="search" type="search" maxlength="200" class="pos-input announcement-search"
           aria-label="Tìm bản tin" placeholder="Tìm tiêu đề, nội dung…" />
       </div>
       <PosError :message="listError" />
-      <PosSkeleton v-if="loading && !records.length" :lines="0" :blocks="2" aria-hidden="true" />
-      <p v-if="loading && !records.length" class="announcement-hint" role="status">Đang tải bản tin…</p>
-      <p v-else-if="!visibleRecords.length && !listError" class="announcement-empty" role="status">
-        {{ records.length ? 'Không có bản tin phù hợp với tìm kiếm.' : 'Chưa có bản tin. Tạo thông báo để soạn bản nháp đầu tiên.' }}
+      <PosSkeleton v-if="loading && !worklist.rows.length" :lines="0" :blocks="2" aria-hidden="true" />
+      <p v-if="loading && !worklist.rows.length" class="announcement-hint" role="status">Đang tải bản tin…</p>
+      <p v-else-if="!worklist.rows.length && !listError" class="announcement-empty" role="status">
+        {{ search.trim() ? 'Không có bản tin phù hợp với tìm kiếm.' : 'Chưa có bản tin. Tạo thông báo để soạn bản nháp đầu tiên.' }}
       </p>
-      <ul v-if="visibleRecords.length" class="announcement-list" aria-label="Danh sách bản tin">
-        <li v-for="campaign in visibleRecords" :key="campaign.id" class="announcement-list-item">
+      <ul v-if="worklist.rows.length" class="announcement-list" aria-label="Danh sách bản tin">
+        <li v-for="campaign in worklist.rows" :key="campaign.id" class="announcement-list-item">
           <div class="announcement-list-text">
             <div class="announcement-meta">
               <PosStatusTag :label="campaign.publishedAt ? 'Đã phát hành' : 'Bản nháp'" :tone="campaign.publishedAt ? 'neon' : 'amber'" />
@@ -358,6 +398,8 @@ onBeforeUnmount(() => { active = false; });
           </div>
         </li>
       </ul>
+      <PosPagination v-if="worklist.totalPages > 1" :page="worklist.page" :total-pages="worklist.totalPages"
+        label="Phân trang bản tin" @update:page="changePage" />
     </section>
 
     <div v-else class="announcement-editor">

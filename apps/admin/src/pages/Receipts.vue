@@ -1,20 +1,21 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch, watchEffect } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, ref, watch, watchEffect } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import PosButton from '../components/common/PosButton.vue';
 import PosError from '../components/common/PosError.vue';
 import PosModalSheet from '../components/common/PosModalSheet.vue';
 import PosRightPanel from '../components/common/PosRightPanel.vue';
 import PosSkeleton from '../components/common/PosSkeleton.vue';
-import { inPeriod, type PeriodKey } from '../composables/periodFilter';
+import { vietnamPeriod, isPeriodKey, type PeriodKey } from '../composables/periodFilter';
 import { useAdminHeaderSearch } from '../composables/useAdminHeaderSearch';
 import { useConfirmDialog } from '../composables/useConfirmDialog';
 import { provideHeaderActions } from '../composables/useHeaderActions';
-import { adminRequest } from '../auth';
+import { adminRequest, AdminRequestError } from '../auth';
 import { money } from '../domain';
 import { receiptPricePreview } from '../utils/receiptPricePreview';
 import { useAdmin } from '../store';
-import { matchesAdminSearch } from '../utils/adminSearch';
+import PosPagination from '../components/common/PosPagination.vue';
+import PosAlertBar from '../components/common/PosAlertBar.vue';
 import { baseSaleUnit } from '../utils/baseSaleUnit';
 
 const { confirmOpen, confirmTitle, confirmMessage, confirmTone, askConfirm, finishConfirm } = useConfirmDialog();
@@ -22,7 +23,9 @@ const catalog = useAdmin();
 const route = useRoute();
 const router = useRouter();
 const searchQuery = useAdminHeaderSearch();
-const quickPeriod = ref<PeriodKey>('month');
+const quickPeriod = ref<PeriodKey | 'all'>('month');
+const queryText = computed(() => searchQuery.value.trim().slice(0, 200));
+
 
 type Line = { productId: string; quantity: number; unitCost: number; multiplier: number; unitName: string };
 type EnteredPrice = number | '';
@@ -56,9 +59,17 @@ function newLine(): DraftLine {
   };
 }
 
-const rows = ref<Receipt[]>([]);
+type ReceiptPage = { rows: Receipt[]; total: number; page: number; pageSize: number; totalPages: number };
+const receiptPage = ref<ReceiptPage | null>(null);
+const rows = computed(() => receiptPage.value?.rows ?? []);
+const receiptListHeading = ref<HTMLHeadingElement | null>(null);
+let listRequest = 0;
+let searchTimer: ReturnType<typeof setTimeout> | undefined;
+const pendingCheck = ref<{ id: string; reference: string } | null>(null);
+const checking = ref(false);
+
 const selectedReceipt = ref<Receipt | null>(null);
-const busy = ref(false);
+const busy = ref(true);
 const saving = ref(false);
 const loadError = ref('');
 const catalogError = ref('');
@@ -95,15 +106,16 @@ function persistedUnit(line: Receipt['items'][number]) {
 const selectedReceiptTotal = computed(() =>
   selectedReceipt.value?.items.reduce((sum, line) => sum + lineTotal(line), 0n) ?? 0n,
 );
-const filteredRows = computed(() => rows.value.filter(r =>
-  inPeriod(r.createdAt, quickPeriod.value) &&
-  matchesAdminSearch(searchQuery.value, r.id, r.reference, r.supplierName, r.notes, r.status,
-    r.items.map(item => `${item.productId} ${item.product?.name ?? ''}`), receiptDate(r.createdAt)),
-));
 const emptyMessage = computed(() => {
-  if (!rows.value.length) return 'Chưa có phiếu nhập kho.';
-  if (searchQuery.value.trim()) return 'Không có phiếu nhập khớp với từ khóa và thời gian đã chọn.';
-  return 'Không có phiếu nhập trong thời gian đã chọn.';
+  if (queryText.value) return 'Không có phiếu nhập khớp với từ khóa và thời gian đã chọn.';
+  return quickPeriod.value === 'all' ? 'Chưa có phiếu nhập kho.' : 'Không có phiếu nhập trong thời gian đã chọn.';
+});
+const receiptRange = computed(() => {
+  const result = receiptPage.value;
+  if (!result?.rows.length) return '0 phiếu';
+  const first = (result.page - 1) * result.pageSize + 1;
+  const last = first + result.rows.length - 1;
+  return `${first === last ? first : first + '–' + last} / ${result.total} phiếu`;
 });
 
 function getProductUnits(productId: string) {
@@ -185,18 +197,42 @@ function linePricePreview(line: DraftLine) {
 }
 const linePreviews = computed(() => lines.value.map(linePricePreview));
 
-async function load() {
-  if (busy.value) return;
+async function load(page = receiptPage.value?.page ?? 1) {
+  clearTimeout(searchTimer);
+  const request = ++listRequest;
+  const params = new URLSearchParams({ q: queryText.value, page: String(page) });
+  if (quickPeriod.value !== 'all') {
+    const { from, to } = vietnamPeriod(quickPeriod.value);
+    params.set('from', from);
+    params.set('to', to);
+  }
   busy.value = true;
   loadError.value = '';
   try {
-    rows.value = await adminRequest<Receipt[]>('/inventory/receipts');
+    const result = await adminRequest<ReceiptPage>('/inventory/receipts/worklist?' + params);
+    if (request === listRequest) receiptPage.value = result;
   } catch {
-    loadError.value = 'Không tải được dữ liệu phiếu nhập. Hãy thử làm mới.';
+    if (request === listRequest) loadError.value = 'Không tải được dữ liệu phiếu nhập. Hãy thử làm mới.';
   } finally {
-    busy.value = false;
+    if (request === listRequest) busy.value = false;
   }
-  await loadReceiptCatalog();
+}
+
+watch([queryText, quickPeriod], ([q], [previous]) => {
+  clearTimeout(searchTimer);
+  listRequest++;
+  receiptPage.value = null;
+  loadError.value = '';
+  busy.value = true;
+  if (q !== previous) searchTimer = setTimeout(() => { void load(1); }, 180);
+  else void load(1);
+});
+
+async function changeReceiptPage(page: number) {
+  if (busy.value || saving.value || checking.value) return;
+  await load(page);
+  await nextTick();
+  receiptListHeading.value?.focus({ preventScroll: true });
 }
 async function loadReceiptCatalog() {
   if (catalogBusy.value) return;
@@ -274,7 +310,7 @@ async function saveDraft() {
     lines.value = [newLine()];
     message.value = `Đã lưu phiếu nháp ${savedReference}. Tồn kho và giá bán chưa thay đổi.`;
     await openList();
-    await load();
+    await load(1);
   } catch (e) {
     actionError.value = e instanceof Error ? e.message : 'Không lưu được phiếu';
   } finally {
@@ -282,50 +318,107 @@ async function saveDraft() {
   }
 }
 
+function applyReceiptState(receipt: Pick<Receipt, 'id' | 'status' | 'confirmedAt'>) {
+  const row = rows.value.find(r => r.id === receipt.id);
+  if (row) {
+    row.status = receipt.status;
+    row.confirmedAt = receipt.confirmedAt;
+  }
+  if (selectedReceipt.value?.id === receipt.id) {
+    selectedReceipt.value.status = receipt.status;
+    selectedReceipt.value.confirmedAt = receipt.confirmedAt;
+  }
+}
+
+async function checkReceiptState(target: { id: string; reference: string }, originalError?: unknown) {
+  if (checking.value) return;
+  checking.value = true;
+  pendingCheck.value = target;
+  actionError.value = '';
+  try {
+    const current = await adminRequest<Receipt>('/inventory/receipts/' + encodeURIComponent(target.id));
+    if (current.id !== target.id || !['DRAFT', 'CONFIRMED'].includes(current.status)) throw new Error('Trạng thái phiếu không hợp lệ');
+    applyReceiptState(current);
+    pendingCheck.value = null;
+    if (current.status === 'CONFIRMED') {
+      message.value = `Đã đối chiếu: phiếu ${current.reference} đã ghi kho. Không cần xác nhận lại.`;
+      await Promise.all([load(), loadReceiptCatalog()]);
+    } else {
+      actionError.value = originalError instanceof AdminRequestError && originalError.status === 409
+        ? originalError.message
+        : `Máy chủ đang hiển thị phiếu ${current.reference} là Nháp. Hãy kiểm tra trước khi xác nhận lại.`;
+    }
+  } catch {
+    // Leave confirmation disabled until a read establishes the actual state.
+    // Never use the confirm endpoint just to check an unclear outcome.
+    actionError.value = '';
+  } finally {
+    checking.value = false;
+    await nextTick();
+    if (!pendingCheck.value && document.activeElement === document.body) receiptListHeading.value?.focus({ preventScroll: true });
+  }
+}
+
 async function confirmReceipt(row: Receipt) {
-  if (saving.value || !await askConfirm(
+  if (saving.value || checking.value || pendingCheck.value || row.status !== 'DRAFT' || !await askConfirm(
     'Xác nhận nhập kho',
     `Xác nhận phiếu ${row.reference}? Tồn kho sẽ tăng theo phiếu. Giá vốn và giá bán chỉ được tính lại khi đủ dữ liệu.`,
     'neon',
   ) || saving.value) return;
   saving.value = true;
   actionError.value = '';
+  message.value = '';
   try {
     const receipt = await adminRequest<Receipt>('/inventory/receipts/' + encodeURIComponent(row.id) + '/confirm', 'POST', {});
-    row.status = receipt.status;
-    row.confirmedAt = receipt.confirmedAt;
+    applyReceiptState(receipt);
     message.value = `Đã xác nhận phiếu ${row.reference} và ghi nhận vào tồn kho.`;
-    await load();
+    await Promise.all([load(), loadReceiptCatalog()]);
   } catch (e) {
-    actionError.value = e instanceof Error ? e.message : 'Xác nhận phiếu thất bại';
+    if (e instanceof AdminRequestError && [400,401,403,404].includes(e.status)) {
+      actionError.value = e.message;
+    } else {
+      await checkReceiptState({ id: row.id, reference: row.reference }, e);
+    }
   } finally {
     saving.value = false;
+    await nextTick();
+    if (document.activeElement === document.body) receiptListHeading.value?.focus({ preventScroll: true });
   }
 }
 
 watch(() => route.query.create, create => {
   if (create === '1' && !formOpen.value) void openForm();
 }, { immediate: true });
-onMounted(load);
+onMounted(() => { void Promise.all([load(), loadReceiptCatalog()]); });
+onUnmounted(() => { listRequest++; clearTimeout(searchTimer); });
 const shellActions = provideHeaderActions();
 watchEffect(() => shellActions.setActions(formOpen.value ? [] : [
   { type: 'period-group', periods: [
-    { label: 'Hôm nay', value: 'today' }, { label: '7 ngày', value: 'week' }, { label: 'Tháng này', value: 'month' },
-  ], activeValue: quickPeriod.value, onChange: v => { quickPeriod.value = v as PeriodKey; } },
+    { label: 'Hôm nay', value: 'today' }, { label: '7 ngày', value: 'week' }, { label: 'Tháng này', value: 'month' }, { label: 'Tất cả thời gian', value: 'all' },
+  ], activeValue: quickPeriod.value, onChange: v => { if (v === 'all' || isPeriodKey(v)) quickPeriod.value = v; } },
   { type: 'button', label: busy.value ? 'Đang tải…' : '↻ Làm mới', variant: 'filter',
-    disabled: busy.value || saving.value, onClick: () => { void load(); } },
+    disabled: busy.value || saving.value || checking.value, onClick: () => {
+      if (pendingCheck.value) void checkReceiptState(pendingCheck.value);
+      else void Promise.all([load(), loadReceiptCatalog()]);
+    } },
 ]));
 </script>
 <template>
   <div class="pos-workspace pos-simple-page receipts-page">
     <PosError :message="loadError || actionError" tone="coral" />
     <p v-if="message" role="status" class="receipt-message">{{ message }}</p>
+    <PosAlertBar v-if="pendingCheck" tone="amber" role="status"
+      :message="checking ? `Đang đọc lại phiếu ${pendingCheck.reference}…` : `Chưa xác minh được phiếu ${pendingCheck.reference}. Chưa gửi lại lệnh xác nhận.`">
+      <template #actions>
+        <PosButton :loading="checking" :disabled="saving" @click="checkReceiptState(pendingCheck)">Đọc lại trạng thái</PosButton>
+      </template>
+    </PosAlertBar>
 
     <section v-if="!formOpen" class="receipt-ticket pos-data-panel" aria-labelledby="receipt-list-title">
       <div class="panel-head">
         <div>
-          <h2 id="receipt-list-title">Danh sách phiếu nhập</h2>
-          <p aria-live="polite">{{ filteredRows.length }} / {{ rows.length }} phiếu · Lọc theo ngày tạo</p>
+          <h2 ref="receiptListHeading" tabindex="-1" id="receipt-list-title">Danh sách phiếu nhập</h2>
+          <p aria-live="polite">{{ busy ? 'Đang tải…' : loadError && !receiptPage ? 'Chưa có dữ liệu' : receiptRange }} · Theo ngày tạo</p>
           <p v-if="hasUnsavedDraft" class="receipt-pending">Còn phiếu đang nhập, chưa lưu.</p>
         </div>
         <button ref="createButton" type="button" class="pos-btn pos-btn--neon receipt-create-btn" @click="openForm">
@@ -335,6 +428,8 @@ watchEffect(() => shellActions.setActions(formOpen.value ? [] : [
 
       <PosSkeleton v-if="busy && !rows.length" :lines="2" :blocks="1" />
       <template v-else-if="!loadError || rows.length">
+        <PosPagination v-if="receiptPage && receiptPage.totalPages > 1" :page="receiptPage.page" :total-pages="receiptPage.totalPages"
+          label="Phân trang phiếu nhập" @update:page="changeReceiptPage" />
         <div class="pos-table-wrap">
           <table class="pos-table">
             <thead>
@@ -348,32 +443,32 @@ watchEffect(() => shellActions.setActions(formOpen.value ? [] : [
               </tr>
             </thead>
             <tbody>
-              <tr v-for="r in filteredRows" :key="r.id">
+              <tr v-for="r in rows" :key="r.id">
                 <td class="mono">{{ r.reference }}</td>
                 <td>{{ r.supplierName }}</td>
                 <td class="mono">{{ r.items.length }}</td>
-                <td><span class="tag-pos" :class="r.status === 'CONFIRMED' ? 'tag-pos--neon' : 'tag-pos--amber'">{{ r.status === 'CONFIRMED' ? 'Đã xác nhận' : 'Nháp' }}</span></td>
+                <td><span class="tag-pos" :class="r.status === 'CONFIRMED' ? 'tag-pos--neon' : 'tag-pos--amber'">{{ pendingCheck?.id === r.id ? 'Chờ đối chiếu' : r.status === 'CONFIRMED' ? 'Đã ghi kho' : 'Nháp' }}</span></td>
                 <td class="mono"><time :datetime="r.createdAt">{{ receiptDate(r.createdAt) }}</time></td>
                 <td>
                   <div class="receipt-row-actions">
                     <button type="button" class="act-btn act-btn--ghost" :aria-label="'Xem phiếu ' + r.reference" @click="selectedReceipt = r">Xem phiếu</button>
-                    <button v-if="r.status === 'DRAFT'" type="button" class="act-btn act-btn--go" :disabled="busy || saving || !!loadError" @click="confirmReceipt(r)">Xác nhận nhập</button>
+                    <button v-if="r.status === 'DRAFT'" type="button" class="act-btn act-btn--go" :disabled="busy || saving || checking || !!pendingCheck || !!loadError" @click="confirmReceipt(r)">Xác nhận nhập</button>
                   </div>
                 </td>
               </tr>
-              <tr v-if="!filteredRows.length"><td colspan="6" class="pos-empty-cell">{{ emptyMessage }}</td></tr>
+              <tr v-if="!rows.length"><td colspan="6" class="pos-empty-cell">{{ emptyMessage }}</td></tr>
             </tbody>
           </table>
         </div>
         <div class="pos-mobile-list" aria-label="Danh sách phiếu nhập kho">
-          <div v-if="!filteredRows.length" class="pos-mobile-empty">{{ emptyMessage }}</div>
-          <article v-for="r in filteredRows" :key="'m-' + r.id" class="pos-mobile-card" :class="r.status === 'CONFIRMED' ? '' : 'pos-mobile-card--amber'">
+          <div v-if="!rows.length" class="pos-mobile-empty">{{ emptyMessage }}</div>
+          <article v-for="r in rows" :key="'m-' + r.id" class="pos-mobile-card" :class="r.status === 'CONFIRMED' ? '' : 'pos-mobile-card--amber'">
             <div class="pos-mobile-card-head">
               <div>
                 <div class="pos-mobile-card-title mono">{{ r.reference }}</div>
                 <div class="pos-mobile-card-sub">{{ r.supplierName }}</div>
               </div>
-              <span class="tag-pos" :class="r.status === 'CONFIRMED' ? 'tag-pos--neon' : 'tag-pos--amber'">{{ r.status === 'CONFIRMED' ? 'Đã xác nhận' : 'Nháp' }}</span>
+              <span class="tag-pos" :class="r.status === 'CONFIRMED' ? 'tag-pos--neon' : 'tag-pos--amber'">{{ pendingCheck?.id === r.id ? 'Chờ đối chiếu' : r.status === 'CONFIRMED' ? 'Đã ghi kho' : 'Nháp' }}</span>
             </div>
             <div class="pos-mobile-card-meta">
               <div class="pos-mobile-card-kv"><span>Số dòng SKU</span><b class="mono">{{ r.items.length }} dòng</b></div>
@@ -381,7 +476,7 @@ watchEffect(() => shellActions.setActions(formOpen.value ? [] : [
             </div>
             <div class="pos-mobile-card-actions">
               <PosButton :aria-label="'Xem phiếu ' + r.reference" @click="selectedReceipt = r">Xem phiếu</PosButton>
-              <PosButton v-if="r.status === 'DRAFT'" tone="primary" :disabled="busy || saving || !!loadError" @click="confirmReceipt(r)">Xác nhận nhập</PosButton>
+              <PosButton v-if="r.status === 'DRAFT'" tone="primary" :disabled="busy || saving || checking || !!pendingCheck || !!loadError" @click="confirmReceipt(r)">Xác nhận nhập</PosButton>
             </div>
           </article>
         </div>
@@ -477,7 +572,7 @@ watchEffect(() => shellActions.setActions(formOpen.value ? [] : [
       <template v-if="selectedReceipt">
         <div class="receipt-detail-state">
           <span class="tag-pos" :class="selectedReceipt.status === 'CONFIRMED' ? 'tag-pos--neon' : 'tag-pos--amber'">
-            {{ selectedReceipt.status === 'CONFIRMED' ? 'Đã ghi kho' : 'Phiếu nháp · Chưa ghi kho' }}
+            {{ pendingCheck?.id === selectedReceipt.id ? 'Chờ đối chiếu' : selectedReceipt.status === 'CONFIRMED' ? 'Đã ghi kho' : 'Phiếu nháp · Chưa ghi kho' }}
           </span>
           <span>{{ selectedReceipt.items.length }} dòng hàng</span>
         </div>

@@ -12,9 +12,12 @@ import { adminRequest } from '../auth';
 import { resolveAdminCategoryImageUrl } from '../utils/productImage';
 import { matchesAdminSearch } from '../utils/adminSearch';
 import PosError from '../components/common/PosError.vue';
+import PosAlertBar from '../components/common/PosAlertBar.vue';
+import { useToast } from '../composables/useToast';
 import PosSkeleton from '../components/common/PosSkeleton.vue';
 
 const s = useAdmin();
+const { showToast } = useToast();
 const searchQuery = useAdminHeaderSearch();
 const filteredCategories = computed(() =>
   s.categories.filter((c) => matchesAdminSearch(searchQuery.value, c.id, c.name, c.icon)),
@@ -32,6 +35,7 @@ const deleteImpact = ref<{ name: string; count: number } | null>(null);
 const id = ref('');
 const name = ref('');
 const icon = ref('');
+const originalIcon = ref('');
 const sortOrder = ref(0);
 const editing = ref(false);
 const formOpen = ref(false);
@@ -42,6 +46,9 @@ const imageInput = ref<HTMLInputElement | null>(null);
 const pendingImageFile = ref<File | null>(null);
 const pendingPreviewUrl = ref('');
 const clearImageRequested = ref(false);
+const imageStage = ref<{ id: string; action: 'upload' | 'remove' } | null>(null);
+const imageError = ref('');
+
 
 const formImagePreview = computed(() => {
   if (clearImageRequested.value) return '';
@@ -96,48 +103,92 @@ function isMissingCategoryError(e: unknown) {
   const message = e instanceof Error ? e.message : String(e ?? '');
   return /\b404\b|not found|không tồn tại/i.test(message);
 }
+async function finishSavedCategory() {
+  formOpen.value = false;
+  resetForm();
+  formError.value = '';
+  error.value = '';
+  try {
+    await s.load();
+    showToast('Đã lưu danh mục', 'neon');
+  } catch {
+    error.value = 'Đã lưu danh mục nhưng chưa tải lại được danh sách. Nhấn Làm mới để kiểm tra.';
+  }
+}
+
+async function saveImageStage() {
+  const job = imageStage.value;
+  if (!job) return;
+  imageError.value = '';
+  try {
+    const path = '/categories/' + encodeURIComponent(job.id) + '/images';
+    if (job.action === 'upload') {
+      const file = pendingImageFile.value;
+      if (!file) {
+        imageError.value = 'Đã lưu thông tin danh mục. Hãy chọn ảnh để tải lên.';
+        return;
+      }
+      const body = new FormData();
+      body.append('file', file);
+      await adminRequest(path, 'POST', body);
+    } else {
+      await adminRequest(path, 'DELETE');
+    }
+  } catch (e) {
+    if (isMissingCategoryError(e)) {
+      formOpen.value = false;
+      resetForm();
+      await s.load().catch(() => undefined);
+      error.value = 'Danh mục không còn tồn tại. Không thể cập nhật ảnh.';
+      return;
+    }
+    imageError.value = job.action === 'upload'
+      ? 'Đã lưu thông tin danh mục. Chưa xác nhận được ảnh đã tải lên. Anh có thể thử lại riêng phần ảnh.'
+      : 'Đã lưu thông tin danh mục. Chưa xác nhận được ảnh đã xóa. Anh có thể thử lại riêng phần ảnh.';
+    await s.load().catch(() => undefined);
+    return;
+  }
+  await finishSavedCategory();
+}
+
 async function save() {
   if (busy.value) return;
   busy.value = true;
   formError.value = '';
   try {
-    const saved = await adminRequest<{ id: string }>(
-      '/categories' + (editing.value ? '/' + encodeURIComponent(id.value) : ''),
-      editing.value ? 'PATCH' : 'POST',
+    // Once metadata is acknowledged, this button can only retry the image request.
+    if (imageStage.value) {
+      await saveImageStage();
+      return;
+    }
+    const wasEditing = editing.value;
+    const action = pendingImageFile.value ? 'upload' : clearImageRequested.value && wasEditing ? 'remove' : null;
+    const saved = await adminRequest<{ id: string; icon?: string | null }>(
+      '/categories' + (wasEditing ? '/' + encodeURIComponent(id.value) : ''),
+      wasEditing ? 'PATCH' : 'POST',
       {
         id: id.value,
         name: name.value,
-        icon: clearImageRequested.value ? '' : icon.value,
+        ...(!action && (!wasEditing || icon.value !== originalIcon.value) ? { icon: icon.value } : {}),
         sortOrder: sortOrder.value,
       },
     );
-    const targetId = saved?.id || id.value.trim();
-    if (pendingImageFile.value) {
-      const form = new FormData();
-      form.append('file', pendingImageFile.value);
-      try {
-        await adminRequest('/categories/' + encodeURIComponent(targetId) + '/images', 'POST', form);
-      } catch (uploadError) {
-        id.value = targetId;
-        editing.value = true;
-        await s.load().catch(() => undefined);
-        throw uploadError;
-      }
-    } else if (clearImageRequested.value && editing.value) {
-      await adminRequest('/categories/' + encodeURIComponent(targetId) + '/images', 'DELETE');
+    if (action) {
+      id.value = saved.id;
+      editing.value = true;
+      imageStage.value = { id: saved.id, action };
+      await saveImageStage();
+    } else {
+      await finishSavedCategory();
     }
-    await s.load();
-    formOpen.value = false;
-    resetForm();
-    error.value = '';
   } catch (e) {
     if (editing.value && isMissingCategoryError(e)) {
       formOpen.value = false;
       resetForm();
-      try { await s.load(); } catch { /* Keep the missing-category message visible. */ }
+      await s.load().catch(() => undefined);
       error.value = 'Danh mục không tồn tại';
     } else {
-      formError.value = 'Lưu danh mục thất bại. Kiểm tra mã, tên và ảnh danh mục, sau đó thử lại.';
+      formError.value = 'Chưa xác nhận được thông tin danh mục đã lưu. Kiểm tra mã, tên và thử lại.';
     }
   } finally {
     busy.value = false;
@@ -147,6 +198,9 @@ function resetForm() {
   id.value = '';
   name.value = '';
   icon.value = '';
+  originalIcon.value = '';
+  imageStage.value = null;
+  imageError.value = '';
   sortOrder.value = 0;
   editing.value = false;
   revokePendingPreview();
@@ -209,6 +263,9 @@ function startEdit(c: { id: string; name: string; icon?: string; sortOrder?: num
   id.value = c.id;
   name.value = c.name;
   icon.value = c.icon ?? '';
+  originalIcon.value = icon.value;
+  imageStage.value = null;
+  imageError.value = '';
   sortOrder.value = c.sortOrder ?? 0;
   editing.value = true;
   revokePendingPreview();
@@ -309,6 +366,7 @@ watchEffect(() => shellActions.setActions([
     <PosRightPanel :is-open="formOpen" :title="editing ? 'Sửa danh mục' : 'Thêm danh mục'" width="560px" :busy="busy" @update:is-open="closeForm">
       <template #body>
         <PosError v-if="formError" :message="formError" tone="coral" />
+        <PosAlertBar v-if="imageError" :message="imageError" tone="amber" role="status" />
         <form id="category-edit-form" class="category-form" @submit.prevent="save">
           <p v-if="editing" class="category-linked-note">
             {{ linkedCount(id) }} sản phẩm liên kết. Đổi tên, ảnh hoặc thứ tự không chuyển các sản phẩm sang danh mục khác.
@@ -316,16 +374,16 @@ watchEffect(() => shellActions.setActions([
           <div class="category-form-grid">
             <label>
               <span>Tên danh mục</span>
-              <input v-model="name" :disabled="busy" placeholder="Ví dụ: Đồ uống" required />
+              <input v-model="name" :disabled="busy || !!imageStage" placeholder="Ví dụ: Đồ uống" required />
             </label>
             <label>
               <span>Mã danh mục</span>
-              <input v-model="id" :disabled="busy" :readonly="editing" placeholder="Ví dụ: drinks" required />
+              <input v-model="id" :disabled="busy || !!imageStage" :readonly="editing" placeholder="Ví dụ: drinks" required />
             </label>
           </div>
           <label>
             <span>Thứ tự hiển thị</span>
-            <input v-model.number="sortOrder" :disabled="busy" type="number" min="0" max="100000" required />
+            <input v-model.number="sortOrder" :disabled="busy || !!imageStage" type="number" min="0" max="100000" required />
           </label>
           <div class="category-image-field">
             <strong>Ảnh danh mục</strong>
@@ -335,10 +393,10 @@ watchEffect(() => shellActions.setActions([
                 <span v-else class="cat-thumb-empty">Chưa có ảnh</span>
               </div>
               <div class="cat-image-controls">
-                <input ref="imageInput" type="file" accept="image/jpeg,image/png,image/webp" class="cat-file-input" @change="chooseImage" />
+                <input ref="imageInput" type="file" accept="image/jpeg,image/png,image/webp" class="cat-file-input" :disabled="busy || imageStage?.action === 'remove'" @change="chooseImage" />
                 <div class="act-group">
-                  <button type="button" class="pos-btn" :disabled="busy" @click="imageInput?.click()">Chọn ảnh</button>
-                  <button v-if="formImagePreview" type="button" class="pos-btn pos-btn--coral" :disabled="busy" @click="clearFormImage">Xóa ảnh</button>
+                  <button type="button" class="pos-btn" :disabled="busy || imageStage?.action === 'remove'" @click="imageInput?.click()">Chọn ảnh</button>
+                  <button v-if="formImagePreview && !imageStage" type="button" class="pos-btn pos-btn--coral" :disabled="busy" @click="clearFormImage">Xóa ảnh</button>
                 </div>
                 <p class="cat-image-hint">JPEG, PNG hoặc WebP. Tối đa 5 MB.</p>
               </div>
@@ -348,14 +406,14 @@ watchEffect(() => shellActions.setActions([
             <summary>Đường dẫn ảnh hoặc icon</summary>
             <label>
               <span>Đường dẫn ảnh hoặc icon</span>
-              <input v-model="icon" :disabled="busy" maxlength="255" placeholder="uploads/categories/drinks.webp" @input="clearImageRequested = false" />
+              <input v-model="icon" :disabled="busy || !!imageStage" maxlength="255" placeholder="uploads/categories/drinks.webp" @input="clearImageRequested = false" />
             </label>
           </details>
         </form>
       </template>
       <template #foot>
-        <button type="button" class="pos-btn" :disabled="busy" @click="closeForm">Hủy</button>
-        <button type="submit" form="category-edit-form" class="pos-btn pos-btn--primary" :disabled="busy">{{ busy ? 'Đang lưu…' : 'Lưu danh mục' }}</button>
+        <button type="button" class="pos-btn" :disabled="busy" @click="closeForm">{{ imageStage ? 'Đóng' : 'Hủy' }}</button>
+        <button type="submit" form="category-edit-form" class="pos-btn pos-btn--primary" :disabled="busy">{{ busy ? 'Đang lưu…' : imageStage?.action === 'remove' ? 'Thử xóa ảnh lại' : imageStage ? 'Thử tải ảnh lại' : 'Lưu danh mục' }}</button>
       </template>
     </PosRightPanel>
   </Teleport>

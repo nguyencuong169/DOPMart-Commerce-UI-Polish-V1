@@ -227,3 +227,47 @@ Before marking work complete:
 - Dashboard, daily chart, revenue rows and CSV share the same saved-amount reconciliation. The persisted order total remains authoritative. If a positive unclassified reduction has no remaining delivery charge to allocate to, deduct it from net merchandise revenue without counting it as a classified voucher. If the merchandise/delivery split is not supportable, mark those amounts and affected margin unknown; do not show a partial period or day as an exact total. No historical writes or new migration are needed for this rule.
 - Product thumbnails on the screen-only bill are borderless with transparent backing over white paper; Dashboard thumbnails retain their normal surface. The screen bill uses a 13 px reading size, 12 px supporting text and 16 px totals at ordinary font settings, with a wider usable column on narrow phones. Keep those screen styles out of the thermal print layout. Dashboard recent orders open the exact ID in the Orders drawer regardless of the current date filter. Use this single drawer and print path to avoid displaying different channels, statuses, combo receipts, or totals for the same order.
 - For bill display with a complete saved monetary breakdown, derive an unclassified reduction from the saved total and the recorded components; do not show a stale aggregate discount in addition. If components cannot be reconciled, flag the split and keep the saved total. With missing components, show only saved amounts.
+
+### Orders realtime and receipt actions
+- Orders uses the existing authenticated Admin event stream. Treat order changes and reconnect as invalidations; batch reads of the active filters and the open order, retaining queued events during reads, status confirmation, mutations or a hidden tab. Preserve the 15-second fallback, exact reviewed status on writes, and stale-data guards.
+- On desktop and the mobile bottom sheet, only the receipt body scrolls; keep the order title and actions in view. Do not include the drawer header, controls or scroll container in the 80 mm print output.
+
+### Customer directory scope
+- Customers uses the server-paginated Admin worklist. Search runs before tier facets and pagination; Vietnamese phone formatting and country prefix match the same saved account without changing its phone number. Overview describes all registered customers, and the footer describes the active filters, never just one page of rows.
+- A customer's recorded order count and read-only history include all statuses. Tier counts use delivered orders only: 0–2 delivered, regular from 3, VIP from 10. This does not grant loyalty points or alter any saved order.
+
+### Category image changes
+- Save category details first without unlinking the current image if an upload or removal is pending. When the metadata write succeeded but the image request was not acknowledged, say so and retry only the image operation. A failure to reload the list is not a failed save.
+- A category image change may reclaim only a managed uploaded file after its last reference is gone and the database write committed. Recheck under the category-image lock; never reclaim seeded artwork, a shared file, or a file whose references cannot be verified.
+
+### Inventory adjustment recovery and movement history
+- Manual adjustments post the reviewed physical and reserved quantities and a stable operation ID. Persist the pending request before sending it. After a timeout or lost response, retry that same operation only; backend checks the ledger receipt before the current balance. No duplicate balance change, cost change, movement, or audit entry. If no receipt exists and stock or holds have changed, reject the stale operation and require review.
+- Movement history applies the Vietnam period and search on the server before pagination; use a stable newest-first order. A failed read of the same scope can retain clearly labeled old results, but a changed scope never presents results from the previous search.
+
+### Stock receipt worklist and confirmation recovery
+- The worklist searches and paginates on the server by creation date in Vietnam, with an explicit all-time scope. Old drafts and confirmed receipts remain discoverable. The legacy API list stays compatible.
+- A confirm timeout or conflict must trigger a read of the exact receipt, not a second confirm. If confirmed, sync its visible row and drawer; if unreadable, disable confirmation pending read-only reconciliation. Preserve the server's single stock movement, cost formula and confirmation transaction.
+
+## Phiếu chỉnh sửa voucher
+- Hiển thị và nhập lịch theo giờ Việt Nam (UTC+7); giữ timestamp gốc nếu ô lịch không đổi. Validation hiện tại ô và trả focus về ô sai.
+- Admin PATCH chỉ gửi điều khoản thay đổi, kèm ảnh chụp trạng thái ban đầu để máy chủ từ chối ghi đè khi phiên khác đã chỉnh sửa. Khi xung đột, yêu cầu tải lại trước khi chỉnh tiếp; không tự gửi lại. Lượt đã dùng là số liệu đọc, không thuộc nội dung form.
+- Không thay lịch, giá trị hay trạng thái khi chỉ sửa một trường khác. Giữ tuyến PUT tương thích cho các luồng hiện có.
+
+### Announcement draft history and navigation
+- Campaign search applies to full history, before pagination; keep the legacy list contract. Conflict and uncertain publish recovery read the exact campaign by ID, preserving revision checks and explicit audience confirmation. No automatic publication retry.
+- Leaving a dirty announcement through the editor, sidebar or browser Back uses the shared draft-discard confirmation. Cancelling keeps the editor and its unsaved text; confirming leaves server state unchanged.
+
+### Thermal print for vouchers and combos
+- Khuyến mãi prints the selected voucher/combo slip through the same isolated 80 mm renderer as Orders. Use a numeric, content-sized PDF height; print rules exist only until the browser closes the preview. Preserve the on-screen drawer and the existing slip data; never print the Admin shell.
+- On promo paper, keep the offer/price prominent, give item names a full-width row, and group only short metadata in two columns. Keep the existing on-screen slips and Orders print typography unchanged.
+
+### Admin Reports workbook
+- Doanh thu and Tồn kho download XLSX with a summary and detail sheet. Revenue refreshes the visible page and builds the file from the very same repeatable-read snapshot; retain the existing date range and preserve the current page when possible. A result from an abandoned tab/period must not download or overwrite another view.
+- Inventory exports the displayed filtered rows and totals. Record Vietnam dates and amounts as Excel dates/numbers; leave unknown amounts blank, and preserve identifiers and numbers beyond Excel's exact integer precision as text. Keep the legacy CSV API compatible, but do not offer it as an Admin report action.
+- In Báo cáo, **Xuất Excel** is the active panel’s primary action; **Làm mới** uses the shared secondary action. Retain navigation/period styles. Emphasize net revenue and gross profit over reconciliation details; on mobile show missing-price counts only when nonzero, without changing desktop/export values.
+- Report emphasis uses existing colors semantically: sky for net merchandise revenue and aggregate inventory at cost; green for profit, coral for loss, amber when a value cannot be shown. Display textual sign/reason and delivered-order count beside the period; colors are never the only cue. Show inventory totals before categories without adding a duplicate KPI panel.
+
+### Staff editor
+- Create staff with one-column labeled controls in the shared modal sheet. A duplicate-email conflict belongs to the email field; associate it with the control and return focus to that field, preserving the rest of the form.
+- Protect unsaved inline access edits and an unsaved create form on in-app navigation and browser Back via the shared discard confirmation. Cancelling keeps the drafts. Confirming a discard never saves changes or affects existing sessions.
+- Staff permission saves must send the access state the admin reviewed (role and enabled flag); the API compares it atomically before saving. A stale editor blocks further writes for that row until reloaded, targets that employee only, and leaves unrelated drafts, sessions and audit entries intact on conflict.

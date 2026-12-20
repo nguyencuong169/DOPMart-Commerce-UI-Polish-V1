@@ -82,11 +82,23 @@ export class CategoryImageStorage {
     }
   }
 
+  uploadedPath(path?: string | null): string | null {
+    const relative = path?.trim().replace(/^\//, '');
+    if (!relative?.startsWith('uploads/categories/')) return null;
+    let normalized: string;
+    try {
+      // Treat cache-query and URL-encoded aliases as references to the same file.
+      normalized = decodeURIComponent(relative.split(/[?#]/, 1)[0]).replace(/\/{2,}/g, '/');
+    } catch {
+      return null;
+    }
+    // Canonical seed images (uploads/categories/<id>.webp) are not uploads.
+    return UPLOADED_CATEGORY_IMAGE_RE.test(normalized) ? normalized : null;
+  }
+
   async removeUploaded(path?: string | null): Promise<void> {
-    if (!path) return;
-    const normalized = path.startsWith('/uploads/categories/') ? path.slice(1) : path;
-    // Never unlink canonical seeded category artwork (uploads/categories/<id>.webp).
-    if (!UPLOADED_CATEGORY_IMAGE_RE.test(normalized)) return;
+    const normalized = this.uploadedPath(path);
+    if (!normalized) return;
     const target = await this.safeFile(normalized);
     if (!target) return;
     await unlink(target).catch(error => {

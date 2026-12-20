@@ -70,3 +70,7 @@ Mỗi gói Combo hỗ trợ 2 lớp thời gian hoạt động đồng thời:
   \text{NetRevenue} = \text{GrossRevenue} - \text{TotalDiscount}
   $$
 * **Lợi nhuận gộp sau ưu đãi (`Gross Profit`):** $\text{NetRevenue} - \sum (C_i \times Q_i)$. Hệ thống tự động cảnh báo đỏ ngay trong trình tạo Combo/Voucher nếu giá bán sau giảm thấp hơn tổng giá vốn.
+## Combo editor: safe partial updates
+- A name or description edit must not rewrite component rows, published price, limits or the exact schedule timestamps. The form renders calendar days in Vietnam time and only serializes bounds the operator changed.
+- Keep a fixed-price offer on its original pricing model until the operator explicitly edits pricing or composition. Confirm the conversion with the old and new prices before sending the update. Current component prices may drift without blocking a metadata-only edit, but explicit pricing writes and enabling sales still validate against the catalog.
+- New offers start with two empty SKU slots. Present sellable pack size, its conversion and available base stock separately. Keep list actions to Detail and Edit; selling controls and archive stay in Detail.

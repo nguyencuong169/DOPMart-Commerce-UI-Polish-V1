@@ -18,8 +18,15 @@ const selectedCaption = computed(() => selected.value ? comboProductCaption(sele
 const input = ref('');
 const selectedDetails = computed(() => {
   if (!selected.value) return model.value ? 'SKU hiện không còn chọn được' : '';
-  return [selected.value.sku || selected.value.id, comboProductPackage(selected.value)].filter(Boolean).join(' · ');
+  return pickerDetails(selected.value);
 });
+
+function pickerDetails(product: ComboPickerProduct) {
+  const conversion = (product.multiplier ?? 1) > 1 && product.stockUnit
+    ? `1 đơn vị bán = ${product.multiplier} ${product.stockUnit}` : '';
+  const stock = `Còn ${product.availableStock ?? product.stock}${product.stockUnit ? ' ' + product.stockUnit : ''}`;
+  return [product.sku || product.id, comboProductPackage(product), conversion, stock].filter(Boolean).join(' · ');
+}
 
 function displayValue(value: unknown) {
   const product = props.products.find(product => product.id === value);
@@ -47,7 +54,7 @@ function closePickerOnEscape(event: KeyboardEvent) {
           v-model="input"
           :display-value="displayValue"
           :aria-describedby="selectedDetails ? `${id}-details` : undefined"
-          placeholder="Tìm theo tên, SKU hoặc dung tích"
+          placeholder="Tên, SKU hoặc dung tích"
           class="combo-picker-input"
           @keydown.enter.prevent
         />
@@ -64,7 +71,7 @@ function closePickerOnEscape(event: KeyboardEvent) {
           class="combo-picker-option"
         >
           <strong>{{ comboProductCaption(p) }}</strong>
-          <small>{{ p.sku || p.id }}<template v-if="comboProductPackage(p)"> · {{ comboProductPackage(p) }}</template> · Tồn {{ p.stock }}<template v-if="disabledIds.includes(p.id)"> · Đã chọn</template></small>
+          <small>{{ pickerDetails(p) }}<template v-if="disabledIds.includes(p.id)"> · Đã chọn</template></small>
         </ComboboxItem>
       </ComboboxContent>
     </ComboboxRoot>

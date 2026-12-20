@@ -206,18 +206,21 @@ export class ComboAdminController {
 
     }
 
-    const effectiveItems = data.items ?? await this.db.comboItem.findMany({
-      where: { comboId: id }, select: { productId: true, qty: true, discountPct: true },
-    });
-    if (effectiveItems.length && effectiveItems.every(item => item.discountPct != null)) {
-      const configuredItems = await Promise.all(effectiveItems.map(async item => ({
-        ...item,
-        product: await this.db.product.findUniqueOrThrow({
-          where: { id: item.productId },
-          include: { units: { orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] } },
-        }),
-      })));
-      assertConfiguredComboPrice(configuredItems, data.comboPrice ?? existing.comboPrice);
+    // Metadata and schedule edits must not revalidate published prices against today's catalog.
+    if (data.items !== undefined || data.comboPrice !== undefined || data.status === 'active' || data.isActive === true) {
+      const effectiveItems = data.items ?? await this.db.comboItem.findMany({
+        where: { comboId: id }, select: { productId: true, qty: true, discountPct: true },
+      });
+      if (effectiveItems.length && effectiveItems.every(item => item.discountPct != null)) {
+        const configuredItems = await Promise.all(effectiveItems.map(async item => ({
+          ...item,
+          product: await this.db.product.findUniqueOrThrow({
+            where: { id: item.productId },
+            include: { units: { orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] } },
+          }),
+        })));
+        assertConfiguredComboPrice(configuredItems, data.comboPrice ?? existing.comboPrice);
+      }
     }
 
     const combo = await this.db.combo.update({
