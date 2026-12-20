@@ -83,9 +83,41 @@ with sync_playwright() as pw:
             expect(page.locator(".v2-voucher-code")).to_have_text("OPENS",timeout=13000)
             assert len(calls) == 3
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+2")
+        # Color changes are on V2's continuous surface; the masthead and Mood stay fixed.
+        page.emulate_media(reduced_motion="reduce")
+        hero=page.locator("#hero-section")
+        arrows=hero.get_by_role("button",name="Slide sau",exact=True)
+        for _ in range(2):
+            if hero.get_attribute("data-theme")=="brand":
+                break
+            arrows.click()
+        layout=page.locator(".storefront-layout")
+        expect(layout).to_have_attribute("data-surface-ready","true")
+        heights=[]
+        for index,(theme,sample,label,accent) in enumerate((
+            ("brand","","Xem sản phẩm","rgb(255, 220, 73)"),
+            ("value","#de9804","Xem mì ly","rgb(255, 197, 49)"),
+            ("break","#016605","Xem đồ uống","rgb(181, 220, 195)"),
+        )):
+            if index: arrows.click()
+            expect(layout).to_have_attribute("data-home-theme",theme)
+            assert layout.evaluate("e=>getComputedStyle(e).getPropertyValue('--hero-tone-sample').trim()")==sample
+            expect(page.locator(".site-header")).to_have_css("background-color","rgb(168, 34, 45)")
+            expect(page.locator(".v2-mood")).to_have_css("background-color","rgb(242, 184, 26)")
+            expect(hero.locator(".campaign-title .campaign-accent")).to_have_css("color",accent)
+            mobile_cta=hero.locator(".campaign-mobile-cta")
+            if width<768:
+                expect(mobile_cta).to_be_visible()
+                expect(mobile_cta).to_have_text(label)
+                assert mobile_cta.evaluate("e=>e.getBoundingClientRect().height")>=44
+                heights.append(hero.locator(".campaign-banner").evaluate("e=>e.getBoundingClientRect().height"))
+            else:
+                expect(mobile_cta).to_be_hidden()
+        if heights: assert max(heights)-min(heights)<1,heights
         page.locator(".footer-design-link").click()
         expect(page.locator("html")).to_have_attribute("data-storefront-design","v1")
         expect(page.locator(".v2-stage-home")).to_have_count(0)
+        expect(page.locator(".campaign-mobile-rail")).to_have_count(0)
         expect(page.locator("#categories-bar")).to_be_visible()
         assert page.evaluate("()=>[...document.querySelectorAll('link[rel=stylesheet]')].every(e=>!e.href.includes('/assets-v2/'))")
         page.locator(".footer-design-link").click()

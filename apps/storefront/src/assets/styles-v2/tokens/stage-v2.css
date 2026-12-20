@@ -17,6 +17,9 @@
   --v2-stage-blush: #fff0ec;
   --v2-stage-green: #1f7a3a;
   --v2-stage-forest: #145a2a;
+  /* Sampled from the cans in the V2 hero artwork, not new commerce action colors. */
+  --v2-stage-red-bull-gold: #de9804;
+  --v2-stage-sprite-green: #016605;
   --v2-stage-mint: #eaf7ef;
   --v2-stage-mint-deep: #cdebd8;
   --v2-stage-olive: #9bbe6a;
