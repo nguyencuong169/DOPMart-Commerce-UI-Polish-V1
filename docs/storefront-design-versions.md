@@ -60,3 +60,13 @@ trạng thái thực của catalog thay vì gắn nhãn mood không có trong d�
 “Combo cùng kệ” chỉ xuất hiện trên trang đầu của một danh mục chưa lọc, khi có
 combo còn hàng với ít nhất hai món khác nhau thuộc danh mục đó. Số kết quả và
 phân trang chỉ tính sản phẩm trong bộ lọc, không cộng đề xuất combo.
+
+## Chi tiết sản phẩm V2
+
+Artboard Oishi bí đỏ là mẫu cho ảnh chủ đạo và cụm mua hàng. Kệ Snack dùng nền
+cam phẳng, kệ combo dùng bạc hà; các món còn lại dùng nền ấm nhẹ. Giá, phần
+trăm giảm, quy cách, ảnh theo quy cách và tồn lấy từ dữ liệu thật. Giữ nguyên
+luồng phóng ảnh, Mua ngay, giỏ cá nhân/giỏ nhóm, chọn món mua kèm và thành phần
+combo. Không thêm giờ hết ưu đãi hoặc mã mẫu từ thiết kế.
+Trong V2, “Mua ngay” chỉ chọn dòng của quy cách đang xem, nên lon lẻ và lốc
+cùng SKU không bị đưa chung vào checkout. Các dòng khác vẫn nằm trong giỏ.

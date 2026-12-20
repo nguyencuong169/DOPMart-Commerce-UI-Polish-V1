@@ -76,6 +76,7 @@ function onUnitKeydown(event: KeyboardEvent, index: number) {
 }
 
 const route = useRoute();
+const v2 = __STOREFRONT_DESIGN__ === 'v2';
 const currentProduct = ref<Product | null>(null);
 const p = computed(() => currentProduct.value);
 const loading = ref(true),
@@ -117,6 +118,11 @@ const { lines: basketLines, blocked: groupBlocked, route: basketRoute, add, forG
 const plan = computed(() =>
   purchasePlan(p.value, basketLines.value, qty.value, selectedUnit.value),
 );
+// Show the quantity used by the subtotal even if a cached product loads with the same stock.
+const visibleQuantity = computed({
+  get: () => v2 ? plan.value.addQuantity : qty.value,
+  set: (value: number) => { qty.value = value; },
+});
 const inCart = computed(() => plan.value.inCart);
 const maxQty = computed(() => plan.value.maxAdd);
 const soldOut = computed(() => plan.value.limit === 0);
@@ -220,7 +226,7 @@ const details = computed(() =>
   p.value
     ? [
         ["Thương hiệu", p.value.brand],
-        ["Quy cách", p.value.unit],
+        ["Quy cách", (v2 ? selectedUnit.value?.name : undefined) || p.value.unit],
         ["Xuất xứ", p.value.origin],
         ["Hạn sử dụng", p.value.shelfLife],
       ].filter(([, value]) => value?.trim())
@@ -312,6 +318,7 @@ watch([qty, target], () => {
 async function addProduct(buy = false) {
   const product = p.value,
     intent = plan.value,
+    unitId = selectedUnit.value?.id || "",
     seq = requestId, destination = target.value;
   if (!product || busy.value || (buy ? !!destination || !intent.canBuy : !intent.canAdd)) return;
   pending.value = true;
@@ -323,14 +330,15 @@ async function addProduct(buy = false) {
       !(await add(
         product.id,
         intent.addQuantity,
-        selectedUnit.value?.id || "",
+        unitId,
         destination,
       ))
     )
       return;
     if (seq !== requestId || target.value !== destination) return; // Do not redirect a customer who navigated to another item.
     if (buy) {
-      actions.selectOnlyCartItem(product.id);
+      // V2's buy total is for the selected sale unit, not every pack of this SKU.
+      actions.selectOnlyCartItem(v2 && unitId ? `${product.id}:${unitId}` : product.id);
       actions.proceedToCheckout();
     } else confirm();
   } finally {
@@ -369,7 +377,8 @@ void refreshComboContents();
   <main
     id="pdp-view"
     class="pdp-view active purchase-page pdp25"
-    :class="{ 'has-purchase-rail': p }"
+    :class="{ 'has-purchase-rail': p, 'v2-pdp': v2 }"
+    :data-v2-shelf="v2 && p ? p.category : undefined"
   >
     <div class="container">
       <BreadcrumbTrail :parents="detailParents"
@@ -401,6 +410,7 @@ void refreshComboContents();
       </div>
       <template v-else-if="p">
         <div class="pdp25-hero">
+          <span v-if="v2 && p.category === 'snacks'" class="v2-pdp-word" aria-hidden="true">GIÒN RỤM</span>
           <div class="pdp211-gallery">
             <nav v-if="comboNavigation.previous || comboNavigation.next" class="pdp-combo-navigation" aria-label="Điều hướng combo">
               <RouterLink v-if="comboNavigation.previous" :to="{name:'pdp',query:{id:comboNavigation.previous}}" aria-label="Combo trước"><ChevronLeft :size="20" aria-hidden="true"/></RouterLink>
@@ -411,6 +421,7 @@ void refreshComboContents();
               :class="{ 'pdp25-stage--combo': comboArt.length, 'has-product-floor': detailFloor }"
               :style="detailFloor">
               <span v-if="p.isNew" class="pdp25-new">Mới</span>
+              <span v-if="v2 && discount > 0" class="v2-pdp-sale" :aria-label="'Giảm ' + discount + ' phần trăm'">−{{ discount }}%</span>
               <ComboArtwork
                 v-if="comboArt.length"
                 :items="comboArt"
@@ -477,7 +488,7 @@ void refreshComboContents();
           </div>
           <div class="pdp25-info">
             <div class="pdp25-meta">
-              <span v-if="p.brand">{{ p.brand }}</span><span
+              <span v-if="p.brand">{{ p.brand }}</span><span v-if="v2 && cat" class="v2-pdp-category">{{ cat.name }}</span><span
                 v-if="p.inventory"
                 class="pdp25-stock"
                 :class="{ out: soldOut }"
@@ -491,7 +502,7 @@ void refreshComboContents();
                 <strong>{{ formatMoney(currentUnitPrice) }}</strong><del
                   v-if="currentUnitOldPrice && currentUnitOldPrice > currentUnitPrice"
                   >{{ formatMoney(currentUnitOldPrice) }}</del
-                ><span v-if="discount > 0" class="pdp211-discount"
+                ><span v-if="!v2 && discount > 0" class="pdp211-discount"
                   >−{{ discount }}%</span
                 >
               </div>
@@ -577,7 +588,7 @@ void refreshComboContents();
             <div class="pdp25-quantity-row">
               <span>Số lượng thêm</span
               ><QuantitySelector
-                v-model="qty"
+                v-model="visibleQuantity"
                 :max="maxQty"
                 :disabled="busy || !maxQty"
               />
@@ -611,7 +622,7 @@ void refreshComboContents();
             <div class="pdp25-actions purchase-mobile-rail">
               <div class="pdp211-mobile-price">
                 <span>{{
-                  forGroup ? "Tạm tính phần thêm" : !plan.canBuy
+                  forGroup || (v2 && plan.canAdd) ? "Tạm tính phần thêm" : !plan.canBuy
                     ? soldOut
                       ? "Hết hàng"
                       : "Kiểm tra giỏ hàng"
@@ -619,13 +630,13 @@ void refreshComboContents();
                       ? "Mua ngay · " + plan.checkoutQuantity + " món"
                       : "Tạm tính · " + plan.addQuantity + " món"
                 }}</span><strong>{{
-                  forGroup ? formatMoney(plan.addSubtotal) : plan.canBuy ? formatMoney(plan.checkoutSubtotal) : "—"
+                  forGroup || (v2 && plan.canAdd) ? formatMoney(plan.addSubtotal) : plan.canBuy ? formatMoney(plan.checkoutSubtotal) : "—"
                 }}</strong>
               </div>
               <button
                 type="button"
                 class="purchase-btn"
-                :class="{'purchase-btn-primary': forGroup, 'purchase-btn-outline': !forGroup, 'commerce233-confirmed': added }"
+                :class="{'purchase-btn-primary': forGroup || v2, 'purchase-btn-outline': !forGroup && !v2, 'commerce233-confirmed': added }"
                 :disabled="busy || !maxQty"
                 :aria-busy="pendingAction === 'add' || undefined"
                 @click="addProduct()"
@@ -652,7 +663,8 @@ void refreshComboContents();
               </RouterLink>
               <button v-else
                 type="button"
-                class="purchase-btn purchase-btn-primary"
+                class="purchase-btn"
+                :class="v2 ? 'purchase-btn-outline' : 'purchase-btn-primary'"
                 :disabled="busy || !plan.canBuy"
                 :aria-busy="pendingAction === 'buy' || undefined"
                 @click="addProduct(true)"
@@ -750,6 +762,11 @@ void refreshComboContents();
             <p>
               Chọn một món đi kèm, thêm cả hai vào giỏ chỉ với một thao tác.
             </p>
+          </div>
+          <div v-if="v2" class="v2-pdp-pair-preview" aria-hidden="true">
+            <div><ProductArtworkImage :product="p" alt="" /></div>
+            <Plus :size="21" />
+            <div><ProductArtworkImage :product="companion" alt="" /></div>
           </div>
           <div class="pdp211-bundle-layout">
             <div class="pdp211-pair-primary">
