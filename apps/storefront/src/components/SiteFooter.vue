@@ -39,8 +39,11 @@ onBeforeUnmount(()=>media?.removeEventListener('change',syncViewport));
   <div class="footer-inner">
     <div class="footer-brand-group">
       <RouterLink class="brand-logo" to="/" aria-label="DOP Mart – Trang chủ"><span class="brand-dop">DOP</span><span class="brand-mart">Mart</span></RouterLink>
-      <strong class="footer-slogan">Small Money. Big Happy.</strong>
-      <p>Ở nhà có vợ. Ở công ty có DOP.</p>
+      <strong v-if="design === 'v2' && route.name === 'pdp'" class="v2-pdp-footer-line">Ở nhà có vợ,<br><span>ở công ty có DOP.</span></strong>
+      <template v-else>
+        <strong class="footer-slogan">Small Money. Big Happy.</strong>
+        <p>Ở nhà có vợ. Ở công ty có DOP.</p>
+      </template>
     </div>
     <details class="footer-group" :open="desktop"><summary>Mua sắm <ChevronDown :size="16" aria-hidden="true"/></summary>
       <nav aria-label="Mua sắm"><RouterLink to="/products">Tất cả sản phẩm</RouterLink><RouterLink v-for="category in shopCategories" :key="category.id" :to="`/products?category=${encodeURIComponent(category.id)}`">{{ category.name }}</RouterLink></nav>

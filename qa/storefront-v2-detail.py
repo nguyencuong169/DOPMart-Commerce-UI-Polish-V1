@@ -44,6 +44,7 @@ with sync_playwright() as p:
     expect(control.locator(".v2-pdp")).to_have_count(0)
     expect(control.locator("#pdp211-details")).to_have_count(1)
     expect(control.get_by_role("button", name="Mua ngay")).to_have_class(re.compile("purchase-btn-primary"))
+    expect(control.locator(".top-strip")).to_have_count(1)
     control.close()
     print("PASS V1 unchanged")
 
@@ -56,6 +57,22 @@ with sync_playwright() as p:
         page.goto(v2 + snack,wait_until="domcontentloaded")
         expect(page.get_by_role("heading", name=re.compile("Oishi bí đỏ"), level=1)).to_be_visible(timeout=12000)
         expect(page.locator(".pdp25-hero")).to_have_css("background-image","none")
+        expect(page.locator(".pdp25-hero .breadcrumb-trail")).to_be_visible()
+        expect(page.locator(".top-strip")).to_have_count(0)
+        expect(page.locator(".site-header")).to_have_css("background-color","rgb(168, 34, 45)")
+        expect(page.locator(".site-footer")).to_have_css("background-color","rgb(168, 34, 45)")
+        title=page.locator(".v2-pdp-title")
+        expect(title).to_have_css("font-style","italic")
+        if width==1440:
+            expect(title).to_have_css("font-size","48px")
+            assert page.locator(".pdp25-hero").evaluate("e=>Math.abs(e.getBoundingClientRect().top+scrollY-72)<=8")
+            assert page.locator(".pdp25-hero").evaluate("e=>e.offsetHeight>=750")
+            add=page.get_by_role("button",name="Thêm vào giỏ",exact=True)
+            assert abs(add.evaluate("e=>e.getBoundingClientRect().top")-page.locator(".pdp25-quantity-row").evaluate("e=>e.getBoundingClientRect().top"))<=8
+        shelf=page.locator(".v2-pdp-shelf")
+        expect(shelf.get_by_role("heading",name="Cùng kệ Snack")).to_be_visible(timeout=12000)
+        expect(shelf.locator(".commerce-product-card")).to_have_count(4)
+        expect(page.get_by_role("link", name="Đặt hàng nhóm",exact=True)).to_have_attribute("href","/cart#cart-group-order")
         expect(page.locator(".v2-pdp-sale")).to_have_text("−10%")
         expect(page.locator(".pdp25-prices strong")).to_have_text(re.compile("7.290"))
         expect(page.locator(".pdp25-stage img")).to_have_css("mix-blend-mode","normal")
@@ -79,7 +96,7 @@ with sync_playwright() as p:
             facts.screenshot(path=shots/"DOP-Mart-V2-Thong-tin-Mo-rong-Mobile.png",animations="disabled")
         if width==1440:
             page.evaluate("()=>window.scrollTo(0,0)")
-            page.screenshot(path=shots/"DOP-Mart-V2-Thong-tin-Mo-rong-Desktop.png",animations="disabled")
+            page.screenshot(path=shots/"DOP-Mart-V2-Thong-tin-Mo-rong-Desktop.png",full_page=True,animations="disabled")
         page.keyboard.press("Space")
         expect(facts.locator(".v2-pdp-facts-body")).not_to_be_visible()
         zoom=page.get_by_role("button",name="Phóng to ảnh sản phẩm",exact=True)
@@ -91,9 +108,13 @@ with sync_playwright() as p:
         page.evaluate("async()=>{await document.fonts.ready;await Promise.allSettled([...document.images].map(i=>{i.loading='eager';return i.decode()}))}")
         if width!=320:
             page.evaluate("()=>window.scrollTo(0,0)")
-            page.screenshot(path=shots/f"DOP-Mart-V2-Chi-tiet-Oishi-{width}.png",full_page=(width==1440),animations="disabled")
+            page.screenshot(path=shots/f"DOP-Mart-V2-Chi-tiet-Oishi-{width}.png",full_page=True,animations="disabled")
         if width==1440:
-            pair=page.get_by_role("region",name="Gợi ý mua cùng")
+            pair=page.locator(".v2-pdp-pair")
+            expect(pair.get_by_role("heading",name="Giòn thì phải có lon lạnh.")).to_be_visible()
+            expect(pair.locator(".v2-pdp-pair-total")).to_have_text(re.compile("18.490"))
+            assert pair.locator(".v2-pdp-pair-story").evaluate("e=>e.getBoundingClientRect().right") < pair.locator(".v2-pdp-pair-card").evaluate("e=>e.getBoundingClientRect().left")
+            pair.get_by_text("Đổi món đi kèm",exact=True).click()
             expect(pair.locator(".v2-pdp-pair-preview img")).to_have_count(2)
             choices=pair.get_by_role("radio")
             if choices.count()>1 and choices.nth(1).is_enabled():

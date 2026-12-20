@@ -75,3 +75,10 @@ Thông tin sản phẩm V2 nằm trong panel mở rộng cùng cụm ảnh và m
 bên cạnh ảnh trên desktop, ngay dưới cụm mua trên mobile. Chỉ hiện dữ liệu thực
 và cập nhật quy cách theo lựa chọn. Panel đóng mặc định. V2 không còn dùng bản
 sao stylesheet Chi tiết của V1; style trang do `product-stage-v2.css` đảm nhiệm.
+
+V2 Detail: masthead đỏ một lớp, breadcrumb trong sân khấu, tiêu đề nghiêng
+48px ở màn desktop rộng, số lượng cạnh CTA có tạm tính, nút vào luồng nhóm
+riêng. “Mua ngay” và yêu thích vẫn có ở hàng phụ. Phần ghép món dùng thẻ hai
+ảnh và bộ chọn gập; Snack ưu tiên Red Bull Extra khi có hàng, giá là tổng
+quy cách mặc định thật. Kệ tiếp theo hiện tối đa 4 món còn hàng cùng danh mục.
+Masthead/footer đỏ áp dụng riêng Detail V2, không đổi Homepage hay V1.

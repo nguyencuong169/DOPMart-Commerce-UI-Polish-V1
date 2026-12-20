@@ -54,6 +54,7 @@ import { discovery, recordProductView, clearViewed } from "../stores/discovery";
 import { recommendations, resolveRecent } from "../utils/recommendations";
 import DiscoveryShelf from "../components/common/DiscoveryShelf.vue";
 import type { Product } from "../types";
+import { groupCartEntry } from "../utils/groupLifecycle";
 import { adjacentComboIds } from "../utils/comboNavigation";
 
 function handleRadioKeys(event: KeyboardEvent, index: number, ids: string[], select: (id: string) => void) {
@@ -137,31 +138,46 @@ const displayProduct = computed(() => {
   return { ...p.value, imagePath: imageForSaleUnit(p.value, selectedUnit.value) };
 });
 // Keep pair recommendations stable as the customer adds them; only availability changes.
-const pairChoices = computed(() =>
-  p.value
-    ? recommendations(products, { mode: "pair", anchor: [p.value], limit: 3 })
-    : [],
-);
+function defaultUnit(item:Product|null|undefined) {
+  return item?.units?.find(u=>u.isDefault) ?? item?.units?.[0];
+}
+function canPair(item:Product) {
+  return purchasePlan(item,basketLines.value,1,v2 ? defaultUnit(item) : undefined).canAdd;
+}
+function pairPrice(item:Product) {
+  return defaultUnit(item)?.price ?? item.price;
+}
+function pairArtwork(item:Product) {
+  return {...item, imagePath:imageForSaleUnit(item, defaultUnit(item))};
+}
+const pairChoices = computed(() => {
+  const item=p.value;
+  if (!item) return [];
+  const suggestions=recommendations(products,{mode:"pair",anchor:[item],limit:3});
+  if (!v2 || item.category!=='snacks') return suggestions;
+  const drink=products.find(x=>x.id==='sku-07617' && stockLimit(x)>0);
+  return drink ? [drink,...suggestions.filter(x=>x.id!==drink.id)].slice(0,3) : suggestions;
+});
 const selectedPairId = ref("");
 watch(pairChoices, (choices) => {
   if (!choices.some((item) => item.id === selectedPairId.value))
     selectedPairId.value =
       (
-        choices.find((item) => purchasePlan(item, basketLines.value, 1).canAdd) ??
+        choices.find(canPair) ??
         choices[0]
       )?.id ?? "";
 });
 const companion = computed(
   () =>
     pairChoices.value.find((item) => item.id === selectedPairId.value) ??
-    pairChoices.value.find(
-      (item) => purchasePlan(item, basketLines.value, 1).canAdd,
-    ) ??
+    pairChoices.value.find(canPair) ??
     pairChoices.value[0],
 );
-const bundle = computed(() =>
-  pairPlan(p.value, companion.value, basketLines.value),
-);
+const bundle = computed(() => {
+  const first=p.value, second=companion.value;
+  if (!v2 || !first || !second) return pairPlan(first,second,basketLines.value);
+  return {canAdd:first.id!==second.id && canPair(first) && canPair(second), subtotal:pairPrice(first)+pairPrice(second)};
+});
 const related = computed(() =>
   p.value
     ? recommendations(products, {
@@ -172,6 +188,16 @@ const related = computed(() =>
       })
     : [],
 );
+const sameShelf = computed(() => {
+  const item=p.value;
+  if (!v2 || !item) return [];
+  const nearby=[...new Map([...related.value,...products]
+    .filter(x=>x.id!==item.id && x.category===item.category && stockLimit(x)>0)
+    .map(x=>[x.id,x])).values()];
+  const snackEdit = item.id === 'sku-12880' ? ['sku-26122','sku-12255','sku-23352','sku-29031'] : [];
+  const featured = snackEdit.flatMap(id=>nearby.filter(x=>x.id===id));
+  return [...featured,...nearby.filter(x=>!snackEdit.includes(x.id))].slice(0,4);
+});
 const comboLines = computed(() =>
   p.value ? (comboComposition.value.get(p.value.id) ?? []) : [],
 );
@@ -353,8 +379,8 @@ async function addBundle() {
   pending.value = true;
   pendingAction.value = "bundle";
   try {
-    if (await add(product.id, 1, undefined, destination)) {
-      if (await add(other.id, 1, undefined, destination))
+    if (await add(product.id, 1, v2 ? defaultUnit(product)?.id : undefined, destination)) {
+      if (await add(other.id, 1, v2 ? defaultUnit(other)?.id : undefined, destination))
         actions.showToast("Đã thêm cả hai sản phẩm vào giỏ", "success");
       else
         actions.showToast(
@@ -381,10 +407,10 @@ void refreshComboContents();
     :data-v2-shelf="v2 && p ? p.category : undefined"
   >
     <div class="container">
-      <BreadcrumbTrail :parents="detailParents"
+      <BreadcrumbTrail v-if="!v2 || !p" :parents="detailParents"
         :current="p?.name || (loading ? 'Chi tiết sản phẩm' : unavailableTitle)" />
       <RouterLink
-        v-if="browseOrigin && browseOrigin.path !== '/products'"
+        v-if="(!v2 || !p) && browseOrigin && browseOrigin.path !== '/products'"
         :to="browseOrigin.path"
         class="commerce234-browse-return purchase-text-link"
         ><ArrowRight :size="16" aria-hidden="true" />{{
@@ -410,6 +436,12 @@ void refreshComboContents();
       </div>
       <template v-else-if="p">
         <div class="pdp25-hero">
+          <div v-if="v2" class="v2-pdp-crumbs">
+            <BreadcrumbTrail :parents="detailParents" :current="p.name" hide-home compact />
+            <RouterLink v-if="browseOrigin && browseOrigin.path !== '/products'" :to="browseOrigin.path" class="v2-pdp-return">
+              {{ browseOrigin.kind === 'deals' ? 'Quay lại ưu đãi' : 'Quay lại kết quả' }}
+            </RouterLink>
+          </div>
           <span v-if="v2 && p.category === 'snacks'" class="v2-pdp-word" aria-hidden="true">GIÒN RỤM</span>
           <div class="pdp211-gallery">
             <nav v-if="comboNavigation.previous || comboNavigation.next" class="pdp-combo-navigation" aria-label="Điều hướng combo">
@@ -495,9 +527,9 @@ void refreshComboContents();
                 >{{ soldOut ? "Hết hàng" : "Còn hàng" }}</span
               >
             </div>
-            <h1 class="commerce-page-title">{{ p.name }}</h1>
+            <h1 :class="v2 ? 'v2-pdp-title' : 'commerce-page-title'">{{ p.name }}</h1>
             <div class="pdp211-price-panel">
-              <span class="pdp211-price-label">Giá bán</span>
+              <span v-if="!v2" class="pdp211-price-label">Giá bán</span>
               <div class="pdp25-prices">
                 <strong>{{ formatMoney(currentUnitPrice) }}</strong><del
                   v-if="currentUnitOldPrice && currentUnitOldPrice > currentUnitPrice"
@@ -585,7 +617,7 @@ void refreshComboContents();
             >
               Xem thông tin sản phẩm <ChevronDown :size="15" />
             </button>
-            <div class="pdp25-quantity-row">
+            <div v-if="!v2" class="pdp25-quantity-row">
               <span>Số lượng thêm</span
               ><QuantitySelector
                 v-model="visibleQuantity"
@@ -611,7 +643,7 @@ void refreshComboContents();
               }}
               <RouterLink v-if="inCart" :to="basketRoute">{{ forGroup ? "Xem giỏ nhóm" : "Xem giỏ hàng" }}</RouterLink>
             </p>
-            <div v-if="plan.canAdd" class="pdp25-subtotal" aria-live="polite">
+            <div v-if="!v2 && plan.canAdd" class="pdp25-subtotal" aria-live="polite">
               <span>Tạm tính · {{ plan.addQuantity }} sản phẩm</span
               ><strong>{{ formatMoney(plan.addSubtotal) }}</strong>
             </div>
@@ -619,7 +651,38 @@ void refreshComboContents();
               Mua ngay sẽ thanh toán {{ plan.checkoutQuantity }} sản phẩm này ·
               {{ formatMoney(plan.checkoutSubtotal) }} (miễn phí giao hàng văn phòng).
             </p>
-            <div class="pdp25-actions purchase-mobile-rail">
+            <div v-if="v2" class="v2-pdp-purchase-row">
+              <div class="pdp25-quantity-row">
+                <QuantitySelector v-model="visibleQuantity" :max="maxQty" :disabled="busy || !maxQty"/>
+              </div>
+              <div class="v2-pdp-add-rail purchase-mobile-rail">
+                <button type="button" class="purchase-btn purchase-btn-primary v2-pdp-add"
+                  :class="{ 'commerce233-confirmed': added }" :disabled="busy || !maxQty"
+                  :aria-busy="pendingAction === 'add' || undefined"
+                  :aria-label="forGroup ? 'Thêm vào giỏ nhóm' : 'Thêm vào giỏ'" @click="addProduct()">
+                  <LoaderCircle v-if="pendingAction === 'add'" :size="18" class="commerce214-spinner" aria-hidden="true"/>
+                  <Check v-else-if="added" :size="18" aria-hidden="true"/>
+                  <span>{{ pendingAction === 'add' ? 'Đang thêm' : added ? 'Đã thêm' : forGroup ? 'Thêm vào giỏ nhóm' : 'Thêm vào giỏ' }}</span>
+                  <strong v-if="plan.canAdd && !added && pendingAction !== 'add'">{{ formatMoney(plan.addSubtotal) }}</strong>
+                </button>
+              </div>
+            </div>
+            <div v-if="v2" class="v2-pdp-alternatives">
+              <RouterLink class="v2-pdp-group-link" :to="forGroup ? basketRoute : groupCartEntry">
+                {{ forGroup ? 'Xem giỏ nhóm' : 'Đặt hàng nhóm' }}
+              </RouterLink>
+              <div class="v2-pdp-tools">
+                <button v-if="!forGroup" type="button" class="purchase-text-link"
+                  :disabled="busy || !plan.canBuy" :aria-busy="pendingAction === 'buy' || undefined"
+                  @click="addProduct(true)">{{ pendingAction === 'buy' ? 'Đang xử lý' : 'Mua ngay' }} <ArrowRight :size="16" aria-hidden="true"/></button>
+                <button type="button" class="pdp25-favorite" :aria-pressed="favorite"
+                  :aria-label="'Yêu thích ' + p.name" :disabled="busy || wishlistPending !== null" @click="actions.toggleWish(p.id)">
+                  <LoaderCircle v-if="wishing" :size="20" class="commerce214-spinner" aria-hidden="true"/>
+                  <Heart v-else :size="20" :fill="favorite ? 'currentColor' : 'none'" aria-hidden="true"/>
+                </button>
+              </div>
+            </div>
+            <div v-else class="pdp25-actions purchase-mobile-rail">
               <div class="pdp211-mobile-price">
                 <span>{{
                   forGroup || (v2 && plan.canAdd) ? "Tạm tính phần thêm" : !plan.canBuy
@@ -779,8 +842,46 @@ void refreshComboContents();
           </div>
         </div>
 
+        <section v-if="v2 && companion" class="v2-pdp-pair" aria-labelledby="bundle-heading">
+          <div class="v2-pdp-pair-story">
+            <p class="v2-pdp-kicker">Ăn kèm cho đủ bộ</p>
+            <h2 id="bundle-heading">{{ p.category === 'snacks' && companion.category === 'drinks' ? 'Giòn thì phải có lon lạnh.' : 'Gợi ý mua cùng' }}</h2>
+            <p>Thêm mỗi món một phần vào {{ forGroup ? 'giỏ nhóm' : 'giỏ hàng' }} chỉ với một thao tác.</p>
+            <details v-if="pairChoices.length > 1" class="v2-pdp-pair-options">
+              <summary>Đổi món đi kèm <ChevronDown :size="16" aria-hidden="true"/></summary>
+              <div role="group" aria-label="Chọn món mua cùng">
+                <label v-for="option in pairChoices" :key="option.id">
+                  <input type="radio" name="v2-pdp-pair" :value="option.id" :checked="companion.id === option.id"
+                    :disabled="busy || !canPair(option)" @change="selectedPairId = option.id"/>
+                  <span>{{ option.name }}</span><strong>{{ formatMoney(pairPrice(option)) }}</strong>
+                </label>
+              </div>
+            </details>
+          </div>
+          <div class="v2-pdp-pair-card">
+            <div class="v2-pdp-pair-preview" aria-hidden="true">
+              <div><ProductArtworkImage :product="pairArtwork(p)" alt=""/></div>
+              <Plus :size="21" />
+              <div><ProductArtworkImage :product="pairArtwork(companion)" alt=""/></div>
+            </div>
+            <div class="v2-pdp-pair-offer">
+              <span><strong>{{ p.name }} + {{ companion.name }}</strong>
+                <small>{{ formatMoney(pairPrice(p)) }} + {{ formatMoney(pairPrice(companion)) }}</small>
+              </span>
+              <strong class="v2-pdp-pair-total" aria-live="polite">{{ formatMoney(bundle.subtotal) }}</strong>
+              <button type="button" class="purchase-btn purchase-btn-primary"
+                :disabled="busy || !bundle.canAdd" :aria-busy="pendingAction === 'bundle' || undefined"
+                @click="addBundle">
+                <LoaderCircle v-if="pendingAction === 'bundle'" :size="16" class="commerce214-spinner" aria-hidden="true"/>
+                <Plus v-else :size="16" aria-hidden="true"/>
+                {{ pendingAction === 'bundle' ? 'Đang thêm' : forGroup ? 'Thêm cả hai vào giỏ nhóm' : 'Thêm cả hai' }}
+              </button>
+              <small v-if="!bundle.canAdd" role="status">Kiểm tra tồn hoặc chọn món khác.</small>
+            </div>
+          </div>
+        </section>
         <section
-          v-if="companion"
+          v-if="!v2 && companion"
           class="purchase-panel pdp25-bundle"
           aria-labelledby="bundle-heading"
         >
@@ -789,11 +890,6 @@ void refreshComboContents();
             <p>
               Chọn một món đi kèm, thêm cả hai vào giỏ chỉ với một thao tác.
             </p>
-          </div>
-          <div v-if="v2" class="v2-pdp-pair-preview" aria-hidden="true">
-            <div><ProductArtworkImage :product="p" alt="" /></div>
-            <Plus :size="21" />
-            <div><ProductArtworkImage :product="companion" alt="" /></div>
           </div>
           <div class="pdp211-bundle-layout">
             <div class="pdp211-pair-primary">
@@ -911,8 +1007,16 @@ void refreshComboContents();
             </div>
           </div>
         </section>
+        <section v-if="v2 && sameShelf.length" class="v2-pdp-shelf" aria-labelledby="v2-shelf-title">
+          <header><h2 id="v2-shelf-title">{{ cat ? 'Cùng kệ ' + cat.name : 'Cùng danh mục' }}</h2>
+            <RouterLink :to="{name:'catalog',query:{category:p.category}}">Xem cả kệ <ArrowRight :size="17" aria-hidden="true"/></RouterLink>
+          </header>
+          <div class="v2-pdp-shelf-grid">
+            <ProductCard v-for="item in sameShelf" :key="item.id" :product="item" @wish="actions.toggleWish"/>
+          </div>
+        </section>
         <section
-          v-if="related.length"
+          v-if="!v2 && related.length"
           class="purchase-panel pdp25-related"
           aria-label="Sản phẩm liên quan"
         >

@@ -213,7 +213,7 @@ watch([isHome,activeHeroTheme],refreshSurface,{flush:'post'});
   <div v-if="surface" class="campaign-surface-glow" :style="surface.glow"></div>
 </div>
 <a v-if="skipLink" class="skip-link" :href="skipLink.href" @click="skipToTarget">{{ skipLink.label }}</a>
-<TopStrip v-if="!standaloneGroupTask" :inert="drawerOpen" />
+<TopStrip v-if="!standaloneGroupTask && !(stageDesign === 'v2' && route.name === 'pdp')" :inert="drawerOpen" />
 <SiteHeader v-if="!standaloneGroupTask" :inert="drawerOpen" />
 <DrawerBackdrop />
 <MobileDrawer />
