@@ -13,9 +13,30 @@ import { calculateCartTotals } from '../utils/cartTotals';
 import * as customer from '../services/customer';
 import { router } from '../router';
 import type { CartItem } from '../types';
-import { watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { readGuestCart, writeGuestCart, stockLimit, mergeQuantity } from '../utils/guestCart';
 
+const v2 = typeof __STOREFRONT_DESIGN__ !== 'undefined' && __STOREFRONT_DESIGN__ === 'v2';
+const cartReadPhase = ref<'loading' | 'ready' | 'error' | 'stale'>('loading');
+let verifiedCart = false;
+let cartReadSequence = 0;
+let cartSessionRevision = 0;
+export const personalCartSession = () => cartSessionRevision;
+export const personalCartStatus = computed(() =>
+  !v2 || !customer.remote ? 'ready' :
+    !customer.sessionReady.value ? 'loading' :
+      customer.connected.value ? cartReadPhase.value : 'ready',
+);
+export function retryPersonalCart() {
+  if (!customer.connected.value || customer.busy.value || personalCartStatus.value === 'loading') return;
+  void reloadRemoteCart().catch(() => {});
+}
+function resetCartRead() {
+  cartReadSequence++;
+  cartSessionRevision++;
+  verifiedCart = false;
+  cartReadPhase.value = 'loading';
+}
 let navigationHandler: ((view:string,tab?:string,productId?:string)=>void)|undefined;
 function persist(){
   if(!customer.connected.value)writeGuestCart(localStorage,commerce.cart);
@@ -45,6 +66,10 @@ function product(id:string){return products.find(p=>p.id===id);}
 async function remoteMutation(id:string,qty:number,absolute=false,unitId=''){
   if(!customer.connected.value){switchView('login');return false;}
   if(customer.busy.value)return false;
+  if(v2 && personalCartStatus.value !== 'ready'){
+    showToast('Hãy tải lại giỏ hàng trước khi thay đổi sản phẩm.','info','cart');
+    return false;
+  }
   customer.busy.value=true;
   try {
     const lineKey = unitId ? `${id}:${unitId}` : id;
@@ -56,7 +81,18 @@ async function remoteMutation(id:string,qty:number,absolute=false,unitId=''){
     const desired=absolute?qty:old+qty;
     if(desired>stock&&desired>old){showToast('Đã đạt số lượng tồn kho','error');return false;}
     await customer.request('/commerce/cart/'+encodeURIComponent(id),'PUT',{quantity:Math.max(0,Math.min(99,desired)),unitId});
-    await reloadRemoteCart();return true;
+    try {
+      await reloadRemoteCart();
+    } catch (error) {
+      if (!v2) throw error;
+      if (!customer.connected.value) {
+        showToast('Phiên đăng nhập đã hết. Đăng nhập lại để xem giỏ của bạn.','info');
+      } else if (router.currentRoute.value.name !== 'cart') {
+        showToast('Đã gửi thay đổi. Tải lại giỏ để kiểm tra số lượng mới.','info','cart');
+      }
+      return false;
+    }
+    return true;
   }catch(e){showToast(cartErrorMessage(e),'error');return false;}finally{customer.busy.value=false;}
 }
 async function addToCart(id:string,qty=1,unitId=''){
@@ -177,7 +213,7 @@ function selectOnlyCartItem(id:string){commerce.cart.forEach(i=>i.checked=i.id==
 function toggleCartItemCheck(id:string){const item=commerce.cart.find(i=>i.id===id);if(item)item.checked=!item.checked;persist();}
 function toggleAllCartChecks(){const all=commerce.cart.every(i=>i.checked);commerce.cart.forEach(i=>i.checked=!all);persist();}
 function totals(){return calculateCartTotals(commerce.cart,products,checkoutState.coupon);}
-function proceedToCheckout(){if(!totals().selectedItems.length){showToast('Vui lòng chọn sản phẩm để thanh toán');return;}if(customer.remote&&!customer.connected.value){void router.push({name:'login',query:{redirect:'/checkout'}});return;}switchView('checkout');}
+function proceedToCheckout(){if(v2&&personalCartStatus.value!=='ready')return;if(!totals().selectedItems.length){showToast('Vui lòng chọn sản phẩm để thanh toán');return;}if(customer.remote&&!customer.connected.value){void router.push({name:'login',query:{redirect:'/checkout'}});return;}switchView('checkout');}
 function applyCouponCode(_code:string){showToast('Nhập voucher tại trang thanh toán');}
 function closeModal(_id?:string){modalState.active=null;modalState.mode=null;}
 
@@ -209,38 +245,61 @@ export function initializeStorefront(){
     });
   }
 }
-watch(customer.connected,(connected,previous)=>{if(!connected&&previous){commerce.cart=readGuestCart(localStorage);commerce.wishlist=[];checkoutState.coupon=null;clearCheckoutDraft();}else if(connected&&!previous){checkoutDraft.delivery=null;}},{flush:'sync'});
+watch(customer.connected,(connected,previous)=>{
+  if(v2) resetCartRead();
+  if(!connected&&previous){commerce.cart=readGuestCart(localStorage);commerce.wishlist=[];checkoutState.coupon=null;clearCheckoutDraft();}
+  else if(connected&&!previous){
+    if(v2) commerce.cart=[];
+    checkoutDraft.delivery=null;
+  }
+},{flush:'sync'});
 export function installHandlers(){}
 export function setNavigation(handler:typeof navigationHandler){navigationHandler=handler;}
 export function clearRemoteCart(){commerce.cart=readGuestCart(localStorage);commerce.wishlist=[];checkoutState.coupon=null;clearCheckoutDraft();}
 export function checkoutDefaults(){return {name:auth.profile.name||'',phone:auth.profile.phone||'',street:'',city:'Thành phố Hà Nội',ward:'',save:false};}
 export async function reloadRemoteCart(){
-  const rows=await customer.request<customer.ServerCart>('/commerce/cart');
-  if(!products.length)await loadProducts();
-  commerce.cart=rows.map(i=>{
-    const cached=product(i.productId);
-    const fresh=i.product;
-    const index=products.findIndex(p=>p.id===i.productId);
-    if(fresh?.active===true&&index>=0)products.splice(index,1,{...fresh,units:fresh.units??cached?.units,variants:fresh.variants??cached?.variants,inventory:fresh.inventory??cached?.inventory});
-    else if(fresh?.active===false&&index>=0)products.splice(index,1);
-    const current=fresh?{...fresh,units:fresh.units??cached?.units,variants:fresh.variants??cached?.variants,inventory:fresh.inventory??cached?.inventory}:cached;
-    const unitId = i.unitId || '';
-    const lineKey = unitId ? `${i.productId}:${unitId}` : i.productId;
-    const mult = i.unitMultiplier || 1;
-    const availableStock = i.availableUnitStock ?? (fresh?.active===false||!current?0:Math.floor(stockLimit(current)/mult));
-    return {
-      id: lineKey,
-      productId: i.productId,
-      unitId,
-      unitName: i.unitName,
-      unitMultiplier: mult,
-      unitPrice: i.unitPrice ?? current?.price,
-      qty: i.quantity,
-      checked: commerce.cart.find(x=>x.id===lineKey)?.checked??true,
-      stock: availableStock,
-      product: current
-    };
-  });
+  const sequence = v2 ? ++cartReadSequence : 0;
+  if (v2) cartReadPhase.value = 'loading';
+  try {
+    const rows = await customer.request<customer.ServerCart>(
+      '/commerce/cart', 'GET', undefined, v2 ? AbortSignal.timeout(12_000) : undefined,
+    );
+    if (!products.length) await loadProducts();
+    if (v2 && (sequence !== cartReadSequence || !customer.connected.value)) throw Error('Cart read superseded');
+    commerce.cart=rows.map(i=>{
+      const cached=product(i.productId);
+      const fresh=i.product;
+      const index=products.findIndex(p=>p.id===i.productId);
+      if(fresh?.active===true&&index>=0)products.splice(index,1,{...fresh,units:fresh.units??cached?.units,variants:fresh.variants??cached?.variants,inventory:fresh.inventory??cached?.inventory});
+      else if(fresh?.active===false&&index>=0)products.splice(index,1);
+      const current=fresh?{...fresh,units:fresh.units??cached?.units,variants:fresh.variants??cached?.variants,inventory:fresh.inventory??cached?.inventory}:cached;
+      const unitId = i.unitId || '';
+      const lineKey = unitId ? `${i.productId}:${unitId}` : i.productId;
+      const mult = i.unitMultiplier || 1;
+      const availableStock = i.availableUnitStock ?? (fresh?.active===false||!current?0:Math.floor(stockLimit(current)/mult));
+      return {
+        id: lineKey,
+        productId: i.productId,
+        unitId,
+        unitName: i.unitName,
+        unitMultiplier: mult,
+        unitPrice: i.unitPrice ?? current?.price,
+        qty: i.quantity,
+        checked: commerce.cart.find(x=>x.id===lineKey)?.checked??true,
+        stock: availableStock,
+        product: current
+      };
+    });
+    if (v2) {
+      verifiedCart = true;
+      cartReadPhase.value = 'ready';
+    }
+  } catch (error) {
+    if (v2 && sequence === cartReadSequence && customer.connected.value) {
+      cartReadPhase.value = verifiedCart && commerce.cart.length ? 'stale' : 'error';
+    }
+    throw error;
+  }
 }
 // Transfer guest quantities only after authentication; the server still enforces available stock.
 export async function claimGuestCart(reviewExistingCart=false){

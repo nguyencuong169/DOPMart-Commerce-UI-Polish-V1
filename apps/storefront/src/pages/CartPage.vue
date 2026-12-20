@@ -15,7 +15,8 @@ import {
   Plus,
   Check,
 } from "@lucide/vue";
-import { actions } from "../runtime/storefront";
+import { actions, personalCartSession, personalCartStatus, retryPersonalCart } from "../runtime/storefront";
+import CartReadNotice from "../components/common/CartReadNotice.vue";
 import { notify } from "../stores/feedback";
 import {
   products,
@@ -152,8 +153,9 @@ const unavailable = computed(() =>
   commerce.cart.filter((i) => !enriched.value.some((x) => x.id === i.id)),
 );
 const pending = ref(false);
-const busy = computed(() => pending.value || customer.busy.value);
-const totalLabel = computed(() => (customer.remote ? v2 ? "Tổng tạm tính" : "Tạm tính" : "Tổng cộng"));
+const busy = computed(() => pending.value || customer.busy.value || personalCartStatus.value !== "ready");
+const totalLabel = computed(() => personalCartStatus.value === "stale" ? "Tạm tính trước đó"
+  : customer.remote ? v2 ? "Tổng tạm tính" : "Tạm tính" : "Tổng cộng");
 const manualVoucher = ref(checkoutDraft.voucher ?? "");
 if (v2) watch(() => checkoutDraft.voucher, (code) => { manualVoucher.value = code ?? ""; });
 function keepVoucher() {
@@ -183,21 +185,32 @@ async function changeQty(id: string, old: number, next: number) {
 async function removeLines(ids: string[]) {
   if (busy.value || !ids.length) return;
   pending.value = true;
+  const session = personalCartSession();
   const snapshot = commerce.cart.filter((line) => ids.includes(line.id))
     .map((line) => ({ id: line.id, productId: line.productId || line.id.split(":")[0], unitId: line.unitId || "", qty: line.qty }));
   try {
-    for (const id of ids) await actions.removeCartItem(id);
+    for (const id of ids) {
+      if (v2 && (personalCartSession() !== session || personalCartStatus.value !== "ready")) break;
+      await actions.removeCartItem(id);
+    }
   } finally {
     pending.value = false;
   }
+  if (v2 && (personalCartSession() !== session || personalCartStatus.value !== "ready")) return;
   const removed = snapshot.filter((line) => !commerce.cart.some((item) => item.id === line.id));
   if (!removed.length) return;
   const count = removed.reduce((sum, line) => sum + line.qty, 0);
   notify(removed.length === 1 ? "Đã xóa " + count + " sản phẩm khỏi giỏ" : "Đã xóa " + removed.length + " dòng (" + count + " sản phẩm) khỏi giỏ", "success", null, async () => {
+    if (v2 && (personalCartSession() !== session || busy.value)) return;
     pending.value = true;
     try {
-      for (const line of removed) await actions.addToCart(line.productId, line.qty, line.unitId);
-      notify("Đã hoàn tác", "success");
+      let restored = true;
+      for (const line of removed) {
+        if (v2 && (personalCartSession() !== session || personalCartStatus.value !== "ready")) return;
+        const ok = await actions.addToCart(line.productId, line.qty, line.unitId);
+        restored = restored && ok;
+      }
+      if (!v2 || (restored && personalCartSession() === session)) notify("Đã hoàn tác", "success");
     } finally {
       pending.value = false;
     }
@@ -238,7 +251,10 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id));
         >
       </PurchasePageHeader>
       <CartGroupEntry v-if="!v2" />
-      <section v-if="v2 && !commerce.cart.length" class="purchase-panel v2-cart-empty" aria-labelledby="v2-cart-empty-heading">
+      <CartReadNotice v-if="v2 && personalCartStatus !== 'ready'"
+        :phase="personalCartStatus" :has-snapshot="commerce.cart.length > 0"
+        :disabled="customer.busy.value" @retry="retryPersonalCart" />
+      <section v-if="v2 && personalCartStatus === 'ready' && !commerce.cart.length" class="purchase-panel v2-cart-empty" aria-labelledby="v2-cart-empty-heading">
         <div class="v2-cart-empty-art" aria-hidden="true"><span>Giỏ trống</span></div>
         <h2 id="v2-cart-empty-heading">Giỏ đang trống</h2>
         <p>Chưa có món nào. Chọn theo mood hoặc ghé Deals xem món đang giảm giá.</p>
@@ -248,7 +264,7 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id));
         </div>
       </section>
       <EmptyState
-        v-else-if="!commerce.cart.length"
+        v-else-if="!v2 && !commerce.cart.length"
         class="purchase-panel purchase-empty cart-empty-panel"
         icon="cart"
         heading-level="h2"
@@ -262,7 +278,7 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id));
           </RouterLink>
         </template>
       </EmptyState>
-      <div v-else class="purchase-layout">
+      <div v-else-if="commerce.cart.length" class="purchase-layout">
         <div class="purchase-column">
           <section
             v-if="enriched.length"
@@ -647,7 +663,7 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id));
         </aside>
       </div>
       <section
-        v-if="enriched.length && cartSuggestions.length"
+        v-if="personalCartStatus === 'ready' && enriched.length && cartSuggestions.length"
         class="purchase-panel commerce224-cross-sell"
         aria-label="Chọn món mua kèm"
       >
@@ -683,13 +699,13 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id));
         </HorizontalCarousel>
       </section>
       <DiscoveryShelf
-        v-if="enriched.length && comboOffers.length"
+        v-if="personalCartStatus === 'ready' && enriched.length && comboOffers.length"
         :items="comboOffers"
         title="Combo đang ưu đãi"
         description="So sánh với giá gốc niêm yết của từng combo. Không tự thay thế sản phẩm trong giỏ."
       />
       <DiscoveryShelf
-        v-if="!enriched.length"
+        v-if="personalCartStatus === 'ready' && !enriched.length"
         :items="cartSuggestions"
         :title="
           enriched.length ? 'Mua kèm cho giờ nghỉ' : 'Món ngon dành cho bạn'

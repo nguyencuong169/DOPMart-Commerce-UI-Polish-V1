@@ -314,3 +314,16 @@
 
 .storefront-content #checkout-view.v2-checkout .purchase-summary .checkout25-heading { margin-bottom: 12px; }
 .storefront-content #checkout-view.v2-checkout .purchase-summary-foot { margin-top: 10px; }
+
+.storefront-content :is(#cart-view.v2-cart,#checkout-view.v2-checkout) .v2-cart-read {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  padding: clamp(16px, 2vw, 24px);
+  margin-bottom: 16px;
+}
+.storefront-content .v2-cart-read .purchase-panel-heading { margin: 0; }
+.storefront-content .v2-cart-read .purchase-panel-heading h2 { display: flex; align-items: center; gap: 8px; }
+.storefront-content .v2-cart-read .purchase-btn { min-height: 44px; }

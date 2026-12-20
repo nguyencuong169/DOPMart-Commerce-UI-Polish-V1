@@ -108,11 +108,12 @@ export type ServerOrder = {
   items: { productId: string; quantity: number; productNameAtSale?: string | null; unitPrice?: number; unitId?: string | null; unitName?: string | null; unitMultiplier?: number; sourceComboId?: string | null }[];
 };
 
-export async function request<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
+export async function request<T>(path: string, method = 'GET', body?: unknown, signal?: AbortSignal): Promise<T> {
   const sentToken = token;
   const authenticatedPath = path.startsWith('/commerce/');
   const r = await fetch(base + path, {
     method,
+    signal,
     headers: {
       'Content-Type': 'application/json',
       ...(sentToken ? { Authorization: 'Bearer ' + sentToken } : {}),

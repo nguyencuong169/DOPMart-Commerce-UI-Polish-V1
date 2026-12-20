@@ -24,6 +24,8 @@ import {
   actions,
   checkoutDefaults,
   reloadRemoteCart,
+  personalCartStatus,
+  retryPersonalCart,
 } from "../runtime/storefront";
 import { auth } from "../stores/auth";
 import { rememberServerOrder } from "../stores/orders";
@@ -51,6 +53,7 @@ import {
   type DeliveryErrors,
   type DeliveryFields,
 } from "../utils/checkoutValidation";
+import CartReadNotice from "../components/common/CartReadNotice.vue";
 import CheckoutSummary from "../components/common/CheckoutSummary.vue";
 
 const router = useRouter();
@@ -131,6 +134,7 @@ const totalAmount = computed(() => serverQuote.value?.total ?? totals.value.subt
 const totalLabel = computed(() => serverQuote.value ? "Tổng thanh toán" : "Tạm tính");
 const canOrder = computed(
   () =>
+    personalCartStatus.value === "ready" &&
     retryAllowed.value &&
     !voucherDirty.value &&
     !quoteFailure.value &&
@@ -193,6 +197,7 @@ function invalidateQuote() {
 }
 async function preview(code = appliedCode.value) {
   if (
+    personalCartStatus.value !== "ready" ||
     !selected.value.length ||
     reviewRequired.value ||
     submitting.value
@@ -229,7 +234,7 @@ async function preview(code = appliedCode.value) {
   }
 }
 watch(
-  signature,
+  [signature, personalCartStatus],
   () => {
     invalidateQuote();
     if (selected.value.length && !voucherDirty.value)
@@ -410,8 +415,10 @@ async function submit() {
           ></template
         >
       </PurchasePageHeader>
+      <CartReadNotice v-if="v2 && personalCartStatus !== 'ready'"
+        :phase="personalCartStatus" :disabled="customer.busy.value" @retry="retryPersonalCart" />
       <EmptyState
-        v-if="!selected.length"
+        v-else-if="!selected.length"
         class="purchase-panel purchase-empty"
         icon="checkout"
         heading-level="h2"
