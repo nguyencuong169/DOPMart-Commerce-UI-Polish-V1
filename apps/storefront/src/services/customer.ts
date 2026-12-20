@@ -10,10 +10,16 @@ const base = resolveApiBaseUrl(import.meta.env.VITE_API_BASE_URL);
 let token = (typeof localStorage !== 'undefined' ? localStorage.getItem(TOKEN_KEY) : null) || '';
 export const connected = ref(false);
 export const sessionReady = ref(false);
+/** False while a kept session still lacks its profile; forms must not save blanks over it. */
+export const profileReady = ref(false);
+const PROFILE_TIMEOUT_MS = 5_000;
+const PROFILE_RETRY_MS = 3_000;
+let profileTask: Promise<boolean> | null = null;
 let restorePromise: Promise<boolean> | null = null;
 
 function clearCustomerSessionState() {
   auth.signedIn = false;
+  profileReady.value = false;
   auth.addresses.splice(0);
   Object.assign(auth.profile, { name: '', email: '', phone: '', dob: '' });
 }
@@ -27,8 +33,34 @@ function expireUnauthorizedSession(sentToken: string) {
   restorePromise = null;
 }
 
+async function readProfile() {
+  const profile = await request<{ name?: string; email?: string; phone?: string | null }>(
+    '/commerce/profile', 'GET', undefined, AbortSignal.timeout(PROFILE_TIMEOUT_MS),
+  );
+  Object.assign(auth.profile, {
+    name: profile.name || '',
+    email: profile.email || '',
+    phone: profile.phone || '',
+  });
+  auth.signedIn = true;
+  profileReady.value = true;
+}
+
+/** Load a profile that failed earlier. Resolves false on failure; never rejects. */
+export function refreshProfile(): Promise<boolean> {
+  profileTask ??= readProfile().then(() => true, () => false).finally(() => { profileTask = null; });
+  return profileTask;
+}
+
+function retryMissingProfile() {
+  if (connected.value && !profileReady.value) void refreshProfile();
+}
+
 export function restoreSession(): Promise<boolean> {
-  if (restorePromise) return restorePromise;
+  if (restorePromise) {
+    retryMissingProfile();
+    return restorePromise;
+  }
   const restoringToken = token;
   restorePromise = (async () => {
     if (!restoringToken) {
@@ -38,22 +70,17 @@ export function restoreSession(): Promise<boolean> {
       return false;
     }
     try {
-      const profile = await request<{ name?: string; email?: string; phone?: string | null }>('/commerce/profile');
-      Object.assign(auth.profile, {
-        name: profile.name || '',
-        email: profile.email || '',
-        phone: profile.phone || '',
-      });
-      auth.signedIn = true;
+      await readProfile();
       connected.value = true;
       return true;
     } catch {
+      // A 401 already ended the session in request(); a newer login owns its own state.
       if (restoringToken !== token) return connected.value;
-      token = '';
-      if (typeof localStorage !== 'undefined') localStorage.removeItem(TOKEN_KEY);
-      connected.value = false;
-      clearCustomerSessionState();
-      return false;
+      // Anything else (5xx, 429, offline, timeout) says nothing about the token, so keep it.
+      auth.signedIn = true;
+      connected.value = true;
+      setTimeout(retryMissingProfile, PROFILE_RETRY_MS);
+      return true;
     } finally {
       sessionReady.value = true;
     }
@@ -143,6 +170,7 @@ export async function login(email: string, password: string, name?: string) {
     clearCustomerSessionState();
   }
   token = result.token;
+  profileReady.value = false;
   if (typeof localStorage !== 'undefined') localStorage.setItem(TOKEN_KEY, result.token);
   connected.value = true;
   sessionReady.value = true;

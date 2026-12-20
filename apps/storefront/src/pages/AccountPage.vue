@@ -256,6 +256,9 @@ function syncProfile() {
     dob: auth.profile.dob,
   });
 }
+watch(customer.profileReady, (ready) => {
+  if (ready) syncProfile();
+});
 watch(tab, () => {
   syncProfile();
   formError.value = "";
@@ -381,6 +384,13 @@ async function saveProfile() {
   }
   busy.value = true;
   try {
+    // The form is blank until the profile loads; saving it would erase the stored phone.
+    if (customer.remote && !customer.profileReady.value) {
+      profileError.value = (await customer.refreshProfile())
+        ? "Đã tải lại thông tin của bạn. Kiểm tra rồi lưu lại."
+        : "Chưa tải được thông tin của bạn nên chưa thể lưu. Vui lòng thử lại.";
+      return;
+    }
     const update = { name: draft.name.trim(), phone: draft.phone.trim() };
     if (customer.remote) {
       const saved = await customer.request<{

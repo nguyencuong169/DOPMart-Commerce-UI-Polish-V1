@@ -1,0 +1,101 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { CUSTOMER_ACCESS_TOKEN_KEY as KEY } from '../src/utils/customerSession';
+
+const store = new Map<string, string>();
+const reply = (status: number, body: unknown = {}) => new Response(JSON.stringify(body), { status });
+const profile = { name: 'Khách', email: 'khach@example.test', phone: '0900000000' };
+/** A server that accepts the connection and never answers; only an abort ends it. */
+const hang = (_url: string, init: RequestInit) => new Promise<Response>((_resolve, reject) => {
+  init.signal?.addEventListener('abort', () => reject(init.signal!.reason));
+});
+
+async function load(fetcher: (url: string, init: RequestInit) => Promise<Response>) {
+  const fetchMock = vi.fn(fetcher);
+  vi.stubGlobal('fetch', fetchMock);
+  const customer = await import('../src/services/customer');
+  const { auth } = await import('../src/stores/auth');
+  return { customer, auth, fetchMock };
+}
+
+describe('restoring a customer session', () => {
+  beforeEach(() => {
+    vi.resetModules();
+    vi.useFakeTimers();
+    // Node's own AbortSignal.timeout ignores fake timers.
+    vi.spyOn(AbortSignal, 'timeout').mockImplementation(ms => {
+      const controller = new AbortController();
+      setTimeout(() => controller.abort(new DOMException('Timed out', 'TimeoutError')), ms);
+      return controller.signal;
+    });
+    store.clear();
+    store.set(KEY, 'saved-token');
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+      removeItem: (k: string) => void store.delete(k),
+    });
+  });
+  afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+  it.each([
+    ['a 500', async () => reply(500)],
+    ['a 429', async () => reply(429)],
+    ['a dropped connection', async () => { throw new TypeError('Failed to fetch'); }],
+  ])('keeps the customer signed in after %s', async (_name, fetcher) => {
+    const { customer } = await load(fetcher);
+    expect(await customer.restoreSession()).toBe(true);
+    expect(store.get(KEY)).toBe('saved-token');
+    expect(customer.connected.value).toBe(true);
+    expect(customer.sessionReady.value).toBe(true);
+    expect(customer.profileReady.value).toBe(false);
+  });
+
+  it('ends the session on a 401', async () => {
+    const { customer, auth } = await load(async () => reply(401));
+    expect(await customer.restoreSession()).toBe(false);
+    expect(store.has(KEY)).toBe(false);
+    expect(customer.connected.value).toBe(false);
+    expect(auth.signedIn).toBe(false);
+    expect(customer.sessionReady.value).toBe(true);
+  });
+
+  it('stops waiting when the profile request never answers', async () => {
+    const { customer } = await load(hang);
+    let settled = false;
+    const restoring = customer.restoreSession().then(result => { settled = true; return result; });
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(settled).toBe(true);
+    expect(await restoring).toBe(true);
+    expect(store.get(KEY)).toBe('saved-token');
+  });
+
+  it('loads the missing profile in the background without blocking later navigation', async () => {
+    let online = false;
+    const { customer, auth } = await load(async () => online ? reply(200, profile) : reply(500));
+    await customer.restoreSession();
+    online = true;
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(customer.profileReady.value).toBe(true);
+    expect(auth.profile.phone).toBe(profile.phone);
+  });
+
+  it('retries on the next navigation, and a late 401 still ends the session', async () => {
+    let status = 500;
+    const { customer } = await load(async () => reply(status));
+    await customer.restoreSession();
+    status = 401;
+    expect(await customer.restoreSession()).toBe(true); // Resolves at once; the retry runs behind it.
+    await vi.advanceTimersByTimeAsync(0);
+    expect(customer.connected.value).toBe(false);
+    expect(store.has(KEY)).toBe(false);
+  });
+
+  it('asks for the profile once when it loads', async () => {
+    const { customer, fetchMock } = await load(async () => reply(200, profile));
+    await Promise.all([customer.restoreSession(), customer.restoreSession()]);
+    await customer.restoreSession();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(customer.profileReady.value).toBe(true);
+  });
+});

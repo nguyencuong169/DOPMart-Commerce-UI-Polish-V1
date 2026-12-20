@@ -390,9 +390,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/pages/AccountPage.vue": {
-    "mtime": 1797768104.9555266,
-    "seen": 1797768132.510381,
-    "ast_hash": "ca2bb9777f5b076d1ff17d66c7807c33",
+    "mtime": 1797777791.7809627,
+    "seen": 1797778003.5764089,
+    "ast_hash": "3f1955eeca0fc69775cf7225be8f80dd",
     "semantic_hash": ""
   },
   "apps/storefront/src/pages/CartPage.vue": {
@@ -474,9 +474,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/services/customer.ts": {
-    "mtime": 1797755724.951006,
-    "seen": 1797768132.5104134,
-    "ast_hash": "98abe625079dc52ef0a959281a0bdaed",
+    "mtime": 1797777791.7798264,
+    "seen": 1797778003.5764363,
+    "ast_hash": "9831848d3acbbfc532fa7603b23965c5",
     "semantic_hash": ""
   },
   "apps/storefront/src/services/http.ts": {
@@ -6375,6 +6375,12 @@
     "mtime": 1797776789.2449923,
     "seen": 1797776997.5386212,
     "ast_hash": "e9386e81fe5709d6aec6474f4bd00507",
+    "semantic_hash": ""
+  },
+  "apps/storefront/tests/customerSession.test.ts": {
+    "mtime": 1797777776.1346786,
+    "seen": 1797778003.5765474,
+    "ast_hash": "d9032ab86bdb5df12de630d9f86096d6",
     "semantic_hash": ""
   },
   "package-lock.json": {
