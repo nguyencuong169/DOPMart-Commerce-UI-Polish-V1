@@ -72,11 +72,16 @@ html:has(#viewport[data-view=shelf])::-webkit-scrollbar{display:none}
  color:var(--on-brand);font-weight:600;text-shadow:0 1px 2px var(--shelf-shadow)
 }
 .shelf-grid .price-line :is(.price-unit,.card-size,.saving){color:inherit;opacity:1}
-/* Packaging is the label on this shelf. If the image fails, ProductPack
-   swaps it for a generic icon, and the visible name automatically returns.
-   The detail button and held-stock announcement still carry the full name. */
-.shelf-grid .item.single-artwork:has(.main-pack img) .shop-card-link strong{display:none}
-.shelf-grid .item.single-artwork:has(.main-pack img) .price-line{margin-top:var(--art-gap)}
+/* Show concise 1-line product title above the price on the shelf so sibling
+   flavors (e.g. Nguyên chất vs Ít đường, Việt quất vs Chanh bạc hà) are clear
+   at rest on both desktop and touch devices while keeping floor reflections clear. */
+.shelf-grid .item.single-artwork:has(.main-pack img) .shop-card-link strong{
+ display:block;min-block-size:0;-webkit-line-clamp:unset;
+ max-inline-size:100%;padding-inline:.35em;margin:var(--art-gap) auto 2px;
+ font-size:clamp(.78rem,min(.94vw,1.8svh),.96rem);font-weight:600;line-height:1.28;
+ white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--on-brand)
+}
+.shelf-grid .item.single-artwork:has(.main-pack img) .price-line{margin-top:0}
 .shelf-grid .card-controls{bottom:5px}
 .shelf-grid .item:is(:hover,:focus-within){z-index:1}
 .shelf .pages{position:fixed;z-index:2;top:calc(var(--head-h) + var(--stage-height) / 2)}
@@ -141,6 +146,9 @@ html:has(#viewport[data-view=shelf])::-webkit-scrollbar{display:none}
  #viewport .shelf-grid .item .main-pack{transform:none!important}
  #viewport .shelf-grid .item .shade{translate:none;scale:1}
 }
+@media(max-width:800px),(max-width:1000px) and (max-aspect-ratio:11/10){
+ .screen.shelf{--stage-height:calc(100dvh - var(--head-h) - 82px - env(safe-area-inset-bottom))}
+}
 @media(max-width:740px),(max-aspect-ratio:11/10){
  #viewport[data-view=shelf]{--edge:5vw;--filter-h:76px}
  .shelf-heading{justify-content:space-between;flex-direction:column;gap:0}
@@ -156,9 +164,9 @@ html:has(#viewport[data-view=shelf])::-webkit-scrollbar{display:none}
  .shelf-links .active-member:empty{display:none}
  .shelf-grid{
   --rows:3;--cols:2;--pack-height:calc(var(--pack-limit) * var(--compact-scale));
-  --row-height:max(125px,calc(var(--stage-height) / var(--rows)));
-  --pack-limit:min(39.5vw,calc((var(--row-height) - 55px)*.837));
-  --art-gap:clamp(7px,calc(var(--pack-height)*.093),19px)
+  --row-height:max(134px,calc(var(--stage-height) / var(--rows)));
+  --pack-limit:min(38vw,calc((var(--row-height) - 68px)*.82));
+  --art-gap:clamp(6px,calc(var(--pack-height)*.082),16px)
  }
  .shelf-grid .item strong{font-size:clamp(.8rem,3.43vw,1.05rem);letter-spacing:-.02em;line-height:1.29;text-wrap:balance}
  .shelf-grid .price-line{font-size:clamp(.79rem,3.32vw,1rem)}

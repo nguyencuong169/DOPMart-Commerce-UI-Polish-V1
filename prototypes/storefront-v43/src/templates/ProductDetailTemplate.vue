@@ -2,7 +2,7 @@
 import QuantityControl from '../components/common/QuantityControl.vue'
 import PriceDisplay from '../components/common/PriceDisplay.vue'
 import { computed, ref, watch } from 'vue'
-import { catalog, itemFor, isDemoSize, itemCount, liveUnitOptions, productCategoryName, variantId, volumes, type ItemId } from '../domain/catalog'
+import { catalog, comboByKey, itemFor, isDemoSize, itemCount, liveUnitOptions, productCategoryName, variantId, volumes, type ItemId } from '../domain/catalog'
 import { money, reduction } from '../domain/format'
 import DetailBackButton from '../components/common/DetailBackButton.vue'
 import ChoiceGroup from '../components/common/ChoiceGroup.vue'
@@ -15,7 +15,7 @@ import ProductPack from '../components/ProductPack.vue'
 import { fitDepthPoster as vFitDepthPoster } from '../storefront/fitDepthPoster'
 import { fallbackGround, groundVars, type ArtworkBox, type ProductGround } from '../domain/productGround'
 
-const props = defineProps<{ limit: number; item: ItemId; size: number; selectedId?:ItemId; fromSearch: boolean; liveActions?:boolean; neighbors?: (number | undefined)[] }>()
+const props = defineProps<{ limit: number; item: ItemId; size: number; selectedId?:ItemId; fromSearch: boolean; liveActions?:boolean; neighbors?: (ItemId | undefined)[] }>()
 const emit = defineEmits<{ size: [index: number] }>()
 const base = computed(() => itemFor(props.item))
 const pricing = computed(() => base.value.parts ? comboPricing(base.value) : null)
@@ -56,8 +56,11 @@ const depthLines = computed(() => detailDepthLines(presentation.value.led))
 const intro = computed(() => combo.value ? base.value.desc : presentation.value.description)
 const desktopDescription = computed(() => combo.value ? '' : presentation.value.fullDescription || presentation.value.description)
 const hasNutrition = computed(() => !selected.value.parts && !!selected.value.facts?.length)
-const navLabels = computed(() => (props.neighbors??[]).map(id => id===undefined ? '' :
- adjacentLabel(catalog[id], Object.values(catalog).filter(product=>product.baseId===undefined))))
+const navLabels = computed(() => (props.neighbors??[]).map(id => {
+ if (id === undefined) return ''
+ if (typeof id === 'string') return comboByKey[id]?.name ?? ''
+ return adjacentLabel(catalog[id], Object.values(catalog).filter(product=>product.baseId===undefined))
+}))
 const amountLines = computed(() => {
  const unit = selected.value.unit.trim()
  const match = unit.match(/^(.+?)\s+(\d+(?:[.,]\d+)?\s*(?:ml|cl|lít|l|mg|kg|g))$/iu)
@@ -104,19 +107,20 @@ const directions = [{ action: 'prev', className: 'previous', label: 'trước' }
           <span>{{ amountLines[0] }}<template v-if="amountLines[1]"><br>{{ ' ' + amountLines[1] }}</template></span>
         </span>
       </div>
-      <component :is="combo ? 'div' : 'nav'" :class="combo ? 'combo-directions' : 'detail-switcher'"
-        :aria-label="combo ? undefined : 'Chuyển sản phẩm'">
+      <nav class="detail-switcher" :class="{ 'combo-switcher': combo }"
+        :aria-label="combo ? 'Chuyển combo' : 'Chuyển sản phẩm'">
         <button v-for="(direction, index) in directions" :key="direction.action" type="button" class="line-btn direction"
-          :class="direction.className" :data-act="direction.action" :title="navLabels[index] || noun + ' ' + direction.label"
+          :class="direction.className" :data-act="direction.action" :hidden="combo && !navLabels[index] ? true : undefined"
+          :title="navLabels[index] || noun + ' ' + direction.label"
           :aria-label="noun + ' ' + direction.label + (navLabels[index] ? ': ' + navLabels[index] : '')">
-          <svg class="step-arrow" aria-hidden="true" :viewBox="combo ? '0 0 46 22' : '0 0 68 20'"
+          <svg class="step-arrow" aria-hidden="true" viewBox="0 0 68 20"
             fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path :d="combo ? 'M2 11H44M34 2L44 11L34 20' : 'M2 10H66M58 2L66 10L58 18'" />
+            <path d="M2 10H66M58 2L66 10L58 18" />
           </svg>
           <span v-if="!combo" class="step-wait" aria-hidden="true">•••</span>
-          <span v-if="navLabels[index]" class="direction-name">{{ navLabels[index] }}</span>
+          <span class="direction-name">{{ navLabels[index] || (noun + ' ' + direction.label) }}</span>
         </button>
-      </component>
+      </nav>
     </div>
     <div class="purchase">
       <div v-if="pricing" class="combo-summary">

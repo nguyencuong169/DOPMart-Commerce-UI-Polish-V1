@@ -14,16 +14,16 @@ const bottleStyle={
 }
 const links = [
  {action:'group',style:'white',title:'Đặt hàng nhóm',copy:catalogState==='demo'?'Cùng đồng nghiệp chọn món, gộp một đơn và chia tiền theo từng người.':'Cùng chọn món, trưởng nhóm chốt và thanh toán khi nhận.'},
- {action:'ads',style:'black',title:'Rao vặt',copy:'Mua, bán hoặc tặng đồ cho đồng nghiệp.',soon:catalogState!=='demo'},
- {action:'stores',style:'blue',title:'Gian hàng liên kết',copy:'Thêm lựa chọn cho giờ nghỉ từ các cửa hàng đối tác.',soon:catalogState!=='demo'},
+ {action:'ads',style:'black',title:'Rao vặt',copy:'Mua, bán, trao đổi hoặc tặng đồ cùng đồng nghiệp.'},
+ {action:'stores',style:'blue',title:'Gian hàng liên kết',copy:'Khám phá các quầy món chuyên biệt, gom chung một đơn.'},
 ]
 </script>
 
 <template>
  <button v-for="link in links" :key="link.action" type="button" class="promo office-link" :class="link.style" :data-act="link.action"
-  :aria-label="link.soon ? link.title + ' – sắp có' : link.title" :aria-haspopup="link.action==='group' ? undefined : 'dialog'">
+  :aria-label="link.title" :aria-haspopup="link.action==='group' ? undefined : 'dialog'">
   <span class="tile-copy">
-   <em v-if="link.soon" class="soon-tag" aria-hidden="true">Sắp có</em><strong>{{ link.title }}</strong><span>{{ link.copy }}</span>
+   <strong>{{ link.title }}</strong><span>{{ link.copy }}</span>
    <AppIcon name="select-team" class="office-link-arrow" />
   </span>
   <i v-if="link.action==='group'" class="pack" :class="bottle.atlas" :style="bottleStyle" aria-hidden="true"></i>

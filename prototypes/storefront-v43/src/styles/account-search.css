@@ -6,16 +6,34 @@
  letter-spacing:normal;
 }
 .auth-page {
- --auth-width:398px;
+ --auth-width:424px;
  color-scheme:dark;
  align-content:safe center;
  row-gap:var(--space-3);
- padding-block:calc(var(--bar-height) + var(--space-6)) max(var(--space-6),env(safe-area-inset-bottom));
+ padding-block:calc(var(--bar-height) + var(--space-5)) max(var(--space-6),env(safe-area-inset-bottom));
 }
 .auth-page > * { width:min(100%,var(--auth-width)); }
 .auth-page .content-heading { text-align:center; }
+.auth-page .content-heading p {
+ margin:6px auto 0;
+ max-width:34ch;
+ color:var(--secondary);
+ font-size:.9rem;
+ line-height:1.45;
+ text-wrap:balance;
+}
 .auth-page .auth-note { text-align:center;color:var(--secondary);font-size:var(--label); }
-.auth-page .auth-card { gap:var(--space-4);margin-top:var(--space-4); }
+.auth-page .auth-card {
+ gap:var(--space-4);
+ margin-top:var(--space-2);
+ padding:clamp(22px,3vw,30px) clamp(20px,3vw,30px);
+ border-radius:22px;
+ border:1px solid rgba(203,230,255,.26);
+ background:linear-gradient(165deg, rgba(255,255,255,.115), rgba(255,255,255,.04));
+ box-shadow:0 18px 46px rgba(3,19,50,.26);
+ backdrop-filter:blur(16px);
+ -webkit-backdrop-filter:blur(16px);
+}
 .auth-page .validated-form { gap:var(--space-4); }
 .auth-page .field { gap:var(--space-2); }
 .auth-page .field input {
@@ -96,6 +114,15 @@
 }
 #drawer.search-drawer .result-title { font-size:var(--body);margin-block:var(--space-3) var(--space-1); }
 #drawer.search-drawer .search-item { min-height:var(--hit); }
+#drawer.search-drawer .search-item .photo {
+ flex:none;
+ width:46px;
+ height:46px;
+ padding:4px;
+ border-radius:11px;
+ background:radial-gradient(circle at 50% 38%, rgba(255,255,255,.2), rgba(255,255,255,.05));
+ border:1px solid rgba(203,230,255,.2);
+}
 .search-drawer .result-price { font-weight:600;color:var(--on-brand);font-variant-numeric:tabular-nums; }
 #drawer.search-drawer #results .btnadd { border-color:transparent;background:var(--control-fill); }
 #drawer.search-drawer .dialog-foot { padding-block-start:var(--space-2); }

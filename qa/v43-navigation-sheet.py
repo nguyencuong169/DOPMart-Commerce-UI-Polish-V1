@@ -158,15 +158,17 @@ with sync_playwright() as pw:
             page.goto(root + "/")
             for label, title in [
                 ("Voucher", "Voucher"), ("Đặt hàng nhóm", "Đặt hàng nhóm"),
-                ("Rao vặt văn phòng · Sắp có", "Rao vặt văn phòng"),
-                ("Gian hàng liên kết · Sắp có", "Gian hàng liên kết"),
+                ("Rao vặt văn phòng", "Rao vặt văn phòng"),
+                ("Gian hàng liên kết", "Gian hàng liên kết"),
                 ("Chia sẻ", "Chia sẻ"),
             ]:
                 select(label)
                 target = page.get_by_role("dialog", name=title, exact=True)
                 expect(target).to_be_visible()
-                if "· Sắp có" in label:
-                    expect(target.get_by_role("button", name="Mở demo")).to_be_visible()
+                if label == "Rao vặt văn phòng":
+                    expect(target.get_by_role("button", name="Đăng tin mới")).to_be_visible()
+                if label == "Gian hàng liên kết":
+                    expect(target.get_by_role("button", name="Xem Bếp Nhà Mây")).to_be_visible()
                 if label == "Chia sẻ":
                     expect(target.get_by_role("textbox", name="Nội dung chia sẻ")).to_have_value(
                         "Trang chủ · DOP Mart\n" + root + "/")

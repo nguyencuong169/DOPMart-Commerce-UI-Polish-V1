@@ -65,11 +65,9 @@
  #viewport .shelf-heading .shop-filters button:not([aria-pressed=true])>span{display:none}
 }
 
-/* (8) Dead-end tiles (Rao vặt, Gian hàng liên kết) read as secondary: an opaque mid-blue (so the hero art does not show through) with an inset outline,
-   no giant DOP letters and no ice art. Đặt hàng nhóm stays the only solid tile. Geometry is unchanged. */
-#viewport .office-link:is(.black,.blue){background:color-mix(in srgb,#0a2a5c 55%,#1e65b0);box-shadow:inset 0 0 0 1px #ffffff2e}
-#viewport .office-link.black::before{display:none}
-#viewport .office-link.blue .ice{display:none}
+/* (8) Live office strip tiles (Rao vặt, Gian hàng liên kết) keep their distinct obsidian and ice-blue surfaces. */
+#viewport .office-link.black{background:linear-gradient(160deg,#08142e,#040917);box-shadow:inset 0 1px 0 #ffffff1c}
+#viewport .office-link.blue{background:linear-gradient(160deg,#1e65b0,#164b8a);box-shadow:inset 0 1px 0 #ffffff26}
 
 /* (9) Header navigation is text only: the catalog chips below keep their icons, so the two levels
    no longer look alike. The track keeps the same outer height so the bar does not shift. */
@@ -83,6 +81,10 @@
 
 /* (11) 12px floor for the text that was still smaller on deals, detail, cart badge and the mobile menu. */
 #viewport .promo-list-grid .price-line :is(.price-unit,.card-size,.saving,.pack-count){font-size:max(.75rem,.8125em)}
+#viewport .promo-list-grid .price-line .saving{
+ padding:2px 8px;border-radius:999px;border-left:0;
+ background:rgba(169,243,208,.18);color:#bff7dc;font-weight:600
+}
 #viewport .detail-category{font-size:.75rem}
 #viewport .purchase .sale-unit-options button small{font-size:.75rem}
 #viewport .purchase .sale-unit-options button span{font-size:clamp(.75rem,1.22vw,.96rem)}
@@ -142,14 +144,15 @@
  .app-tabbar .ico{width:20px;height:20px;stroke-width:1.6}
  .app-tabbar button[aria-current=page]{background:#fff;color:#123a77;font-weight:600}
  .app-tabbar button:focus-visible{outline:2px solid #fff;outline-offset:2px}
- #viewport[data-view=shelf] .shelf-grid{padding-bottom:84px}
+ #viewport[data-view=shelf] .shelf-grid{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
  /* Deals: the last row ran past the bottom edge and could not be reached (also on master).
     Let the page scroll to it, with room for the tab bar after the last card. */
  #viewport[data-view=shop]:has(.promo-list-grid){height:auto;overflow-x:clip;overflow-y:visible}
  #viewport[data-view=shop] .screen.shop:has(.promo-list-grid){overflow-x:clip;overflow-y:visible}
  #viewport[data-view=shop] .promo-list-grid::after{content:"";flex:0 0 100%;block-size:96px}
  #viewport[data-view=shop] .combo-scroll{padding-bottom:96px}
- #viewport[data-view=home] #stage>.screen:last-child{padding-bottom:84px}
+ #viewport[data-view=home] #stage>.screen:last-child{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+ #viewport[data-view=home] .promos{padding-bottom:12px}
 }
 @media(prefers-reduced-motion:reduce){.app-tabbar{transition:none}#topbar{transition:none}}
 

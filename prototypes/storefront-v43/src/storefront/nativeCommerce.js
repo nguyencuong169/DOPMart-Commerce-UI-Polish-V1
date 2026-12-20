@@ -747,9 +747,20 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
     draft={name:draft.name??address?.recipient??profile.name??'',phone:draft.phone??address?.phone??profile.phone??'',office:draft.office??address?.address??'',note:draft.note??''}
     render('Thông tin nhận hàng',h('div',{class:'checkout-layout'},[
      h('section',{class:'stack delivery-info','aria-label':'Thông tin nhận hàng'},[
-      addresses.length>1?h('div',{class:'saved-places'},addresses.map(a=>button(a.address,()=>{
-       draft={...draft,name:a.recipient,phone:a.phone,office:a.address};checkout()
-      }))):null,
+      h('div',{class:'checkout-card-head'},[
+       h('h3','Người nhận & điểm giao'),
+       h('span',{class:'checkout-free-tag'},'Miễn phí văn phòng'),
+      ]),
+      addresses.length?h('div',{class:'saved-places live-saved-places',role:'group','aria-label':'Chọn nhanh từ Sổ địa chỉ'},[
+       h('small',{class:'saved-places-label'},'Sổ địa chỉ đã lưu:'),
+       h('div',{class:'saved-places-list'},addresses.map(a=>{
+        const isCurrent=draft.office===a.address&&draft.name===a.recipient
+        const chipTitle=[a.label||a.recipient,a.address].filter(Boolean).join(' · ')
+        return button(chipTitle,()=>{
+         draft={...draft,name:a.recipient,phone:a.phone,office:a.address};checkout()
+        },'light',{'aria-pressed':isCurrent?'true':'false',class:['saved-place-chip',{'is-selected':isCurrent}]})
+       })),
+      ]):null,
       h(CheckoutForm,{live:true,owner:'personal',team:false,places:[],draft,onInput:e=>{const field=e.target?.name;if(['name','phone','office','note'].includes(field))draft={...draft,[field]:e.target.value}},onValid:values=>{draft=values;showPayment()}}),
      ]),summary(),
     ]),[subtotalRow(),submitAction('checkout','Đến thanh toán')],'cart',{layer:'checkout'})
@@ -776,11 +787,11 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
    ]),groupReview(),
   ]):h(PaymentReviewTemplate,{
    recipient:draft.name,phone:draft.phone,address:draft.office,note:draft.note,pending:!!pending,
-   quantity:selected.reduce((n,r)=>n+r.quantity,0),extraLines:Math.max(0,selected.length-1),
+   quantity:selected.reduce((n,r)=>n+r.quantity,0),extraLines:Math.max(0,selected.length-3),
    onEditDelivery:()=>checkout(),
   },{
-   'first-item':()=>selected.length?purchaseItem(selected[0]):null,
-   'other-items':()=>selected.slice(1).map(purchaseItem),
+   'first-item':()=>selected.slice(0,3).map(purchaseItem),
+   'other-items':()=>selected.slice(3).map(purchaseItem),
    ...(quote?{costs:()=>totals(quote,code)}:{}),
    ...(!pending?{voucher:()=>h(PaymentVoucher,{
     activeCode:code,activeDiscount:quote?.discount,recommendation:quote?.voucherRecommendation,
@@ -877,8 +888,10 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
  }
  const orderDate=new Intl.DateTimeFormat('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',dateStyle:'medium'})
  function orderBody(o){
-  const itemNames=(o.items??[]).filter(i=>!i.sourceComboId).map(i=>pair(i.quantity+' × '+(i.productNameAtSale||findItem(i.productId)?.name||i.productId)+(i.unitName?' · '+i.unitName:''),money((i.unitPrice??0)*i.quantity)))
+  const standaloneItems=(o.items??[]).filter(i=>!i.sourceComboId)
+  const itemNames=standaloneItems.map(i=>pair(i.quantity+' × '+(i.productNameAtSale||findItem(i.productId)?.name||i.productId)+(i.unitName?' · '+i.unitName:''),money((i.unitPrice??0)*i.quantity)))
   const comboNames=(o.combos??[]).map(i=>pair(i.quantity+' × '+i.name,money(i.unitPrice*i.quantity)))
+  const orderedCount=(o.combos??[]).reduce((n,c)=>n+(c.quantity||0),0)+standaloneItems.reduce((n,i)=>n+(i.quantity||0),0)
   return stack([
    h('section',{class:'content-card stack customer-order-hero'},[
     h('div',{class:'customer-order-hero-top'},[h('h3',{'aria-live':'polite',class:'customer-status-pill','data-status-key':normalizeOrderStatus(o.status).key},stateLabel(o.status))]),
@@ -888,7 +901,12 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
     ]),
     orderTracking(o.status,true),h('p',{class:'customer-order-status-note'},orderStatusMessage(o.status)),
    ]),
-   h('section',{class:'content-card stack'},[h('h3','Sản phẩm đã đặt'),...comboNames,...itemNames,
+   h('section',{class:'content-card stack'},[
+    h('div',{class:'customer-order-items-head'},[
+     h('h3','Sản phẩm đã đặt'),
+     orderedCount?h('span',{class:'payment-count'},orderedCount+' món'):null,
+    ]),
+    ...comboNames,...itemNames,
     ...(o.items??[]).filter(i=>i.sourceComboId&&o.combos?.some(c=>c.comboId===i.sourceComboId)).map(i=>pair(i.quantity+' × '+(i.productNameAtSale||findItem(i.productId)?.name||i.productId)+(i.unitName?' · '+i.unitName:''),'Thành phần combo','price-row customer-combo-part')),
    ]),
    h('section',{class:'content-card stack'},[h('h3','Chi phí đơn hàng'),...(o.subtotal==null?[]:totals(o)),o.discount&&!o.merchandiseDiscount&&!o.shippingDiscount?pair('Ưu đãi','−'+money(o.discount)):null,pair(o.status==='cancelled'?'Giá trị đơn trước khi hủy':'Tổng cộng',money(o.total),'price-row grand')]),
@@ -1613,11 +1631,18 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
  const groupHistoryRows=(list,exclude,heading=true)=>list.filter(x=>x.id!==exclude).length?[heading?h('h3','Lịch sử đơn nhóm'):null,...list
   .filter(x=>x.id!==exclude).map(x=>h('button',{class:'history-row',type:'button',onClick:()=>openGroup(x.inviteCode)},[h('b',x.name),h('span',{'aria-live':'polite'},stateLabel(x.order?.status)),h('strong',money(x.order?.total??0))]))]:[]
  function joinByCode(){
-  return validated('v43-group-invite-form',[{name:'invite',label:'Link hoặc mã mời',required:true,maxLength:500,
-   rules:[value=>parseGroupInvite(value)?undefined:'Mã hoặc link chưa đúng. Hãy dán lại lời mời.']}],values=>{
-   const invite=parseGroupInvite(values.invite)
-   if(invite)void openGroup(invite)
-  },{},[action(undefined,'Xem nhóm','light',{type:'submit',form:'v43-group-invite-form'})])
+  const JoinInviteForm={setup(){
+   const typed=shallowRef('')
+   const ready=computed(()=>Boolean(parseGroupInvite(typed.value)))
+   return()=>h('div',{onInput:e=>{if(e.target?.name==='invite')typed.value=e.target.value}},[
+    validated('v43-group-invite-form',[{name:'invite',label:'Link hoặc mã mời',required:true,maxLength:500,
+     rules:[value=>parseGroupInvite(value)?undefined:'Mã hoặc link chưa đúng. Hãy dán lại lời mời.']}],values=>{
+     const invite=parseGroupInvite(values.invite)
+     if(invite)void openGroup(invite)
+    },{},[action(undefined,'Xem nhóm',ready.value?'main':'light',{type:'submit',form:'v43-group-invite-form'})]),
+   ])
+  }}
+  return h(JoinInviteForm)
  }
  function createGroupForm(){
   const creating=ref(false)
@@ -1880,7 +1905,10 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
        ])
       :button('Xóa khỏi nhóm',()=>{removeTarget=m.id;rosterOpen=true;drawGroup(selectedValue,'.group-remove-confirm p',true)},'light',{class:'group-exit-link'})):null,
     ]))),
-   ]):h('p','Mời đồng nghiệp để cùng chọn món.'),
+   ]):h('div',{class:'group-roster-empty'},[
+    h('p','Mời đồng nghiệp để cùng chọn món.'),
+    open?button('Sao chép link mời',()=>copy(roomLink(g)),'light',{class:'group-roster-copy'}):null,
+   ]),
   ]):null
   const selectedValue=groupCheckoutHost.querySelector('#live-group-product')?.value??selected
   showGroupRoomPage({code:g.inviteCode,title:g.name,review:reviewRoom,body:groupFlow([
@@ -1925,10 +1953,12 @@ export function createNativeCommerce({api,panel,go,notify,close,copy,refreshCoun
     button('Quay lại chọn món',()=>{readyConfirm=false;groupError='';drawGroup(selectedValue,undefined,true)}),
    ]):null,
      editable&&!readyConfirm&&!exitConfirm?h('div',{class:'cart-utilities group-room-tools'},[
-      button('Tiếp tục mua sắm',()=>shopForGroup(g),'main'),
+      button('Tiếp tục mua sắm',()=>shopForGroup(g),'light',{class:'group-shop-more'}),
      ]):null,
      !editable&&!terminal?button('Mua cá nhân',()=>{setShoppingMode('personal');void go('shelf',0)},'light',{class:'group-personal-link'}):null,
-     canExit&&!exitConfirm&&!readyConfirm?button(g.isOwner?'Hủy nhóm':'Rời nhóm',()=>{exitConfirm=true;drawGroup(selectedValue,'.group-exit-confirm h3',true)},'light',{class:'group-exit-link'}):null,
+     canExit&&!exitConfirm&&!readyConfirm?h('div',{class:'group-exit-row'},[
+      button(g.isOwner?'Hủy nhóm':'Rời nhóm',()=>{exitConfirm=true;drawGroup(selectedValue,'.group-exit-confirm h3',true)},'light',{class:'group-exit-link'}),
+     ]):null,
      canExit&&exitConfirm?h('section',{class:'stack group-exit-confirm',role:'group','aria-label':g.isOwner?'Xác nhận hủy nhóm':'Xác nhận rời nhóm'},[
       h('h3',{tabindex:-1},g.isOwner?'Hủy nhóm này?':'Rời nhóm này?'),
       h('p',g.isOwner?'Nhóm giải tán: món mọi người đã chọn trong nhóm sẽ bị xóa, không ai đặt đơn được nữa. Giỏ cá nhân giữ nguyên.':'Món bạn đã chọn trong nhóm sẽ bị bỏ. Bạn có thể vào lại bằng link mời khi nhóm còn mở.'),

@@ -296,13 +296,15 @@
 /* Shared work area for room, delivery and payment; never styles personal checkout. */
 #v43-group-checkout-page .group-page-header .icon-btn { margin:0; }
 #v43-group-checkout-page .group-page-header .line-mark { display:block; }
-#v43-group-checkout-page h1 { font-size:clamp(1.8rem,3vw,2.65rem); }
+#v43-group-checkout-page h1 { font-size:clamp(1.42rem,4.6vw,2.55rem); text-wrap:balance; }
 #v43-group-checkout-page .native-group-task,
 #v43-group-checkout-page .native-group-roster,
 #v43-group-checkout-page .group-review,
 #v43-group-checkout-page #v43-group-invite {
- border:1px solid var(--divider); background:var(--control-fill);
- padding:clamp(var(--space-3),2vw,20px); border-radius:14px;
+ border:1px solid rgba(203,230,255,.24);
+ background:linear-gradient(165deg, rgba(255,255,255,.105), rgba(255,255,255,.038));
+ box-shadow:0 14px 32px rgba(3,19,50,.18);
+ padding:clamp(var(--space-3),2vw,22px); border-radius:18px;
 }
 #v43-group-checkout-page .native-group-task,
 #v43-group-checkout-page .native-group-roster { gap:var(--space-3); }
@@ -327,10 +329,50 @@
 #v43-group-checkout-page .group-room-tools .group-personal-link { color:var(--secondary); border:0; }
 #v43-group-checkout-page .group-page-actions > :only-child { grid-column:1/-1; }
 #v43-group-checkout-page .cart-line {
- display:grid; grid-template-columns:clamp(36px,7vw,62px) minmax(0,1fr) auto;
- gap:var(--space-2); align-items:center; padding-block:var(--space-2); border-top:1px solid var(--divider);
+ display:grid; grid-template-columns:52px minmax(0,1fr) auto;
+ gap:var(--space-3); align-items:center; padding-block:var(--space-2); border-top:1px solid var(--divider);
 }
-#v43-group-checkout-page .cart-line .photo { width:100%; }
+#v43-group-checkout-page .cart-line .photo {
+ width:52px; height:52px; padding:4px; border-radius:12px;
+ background:radial-gradient(circle at 50% 38%, rgba(255,255,255,.2), rgba(255,255,255,.05));
+ border:1px solid rgba(203,230,255,.2);
+}
+#v43-group-checkout-page .group-shop-more {
+ border-radius:999px;
+ border:1px dashed rgba(203,230,255,.46);
+ background:rgba(255,255,255,.075);
+ color:var(--on-brand);
+ font-weight:600;
+ padding-inline:20px;
+}
+#v43-group-checkout-page .group-shop-more:hover {
+ border-style:solid;
+ border-color:rgba(203,230,255,.72);
+ background:rgba(255,255,255,.14);
+}
+#v43-group-checkout-page .group-exit-row {
+ display:flex;
+ align-items:center;
+ margin-top:6px;
+ padding-top:10px;
+ border-top:1px solid rgba(203,230,255,.16);
+}
+#v43-group-checkout-page .group-roster-empty {
+ display:flex;
+ flex-wrap:wrap;
+ align-items:center;
+ justify-content:space-between;
+ gap:10px 14px;
+}
+#v43-group-checkout-page .group-roster-empty p {
+ margin:0;
+ color:var(--secondary);
+}
+#v43-group-checkout-page .group-roster-copy {
+ min-height:44px;
+ border-radius:999px;
+ padding-inline:16px;
+}
 #v43-group-checkout-page .cart-line .line-text { min-width:0; overflow-wrap:anywhere; }
 #v43-group-checkout-page .cart-line .line-text small { color:var(--secondary); line-height:1.4; }
 #v43-group-checkout-page .cart-line .row-buttons { min-width:0; display:grid; justify-items:end; gap:var(--space-1); }

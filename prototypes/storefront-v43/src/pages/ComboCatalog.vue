@@ -46,8 +46,11 @@ onBeforeUnmount(() => observer?.disconnect())
 </script>
 
 <template>
- <div class="shop-heading">
-  <h1 class="signature-title">Combo</h1>
+ <div class="shop-heading combo-heading">
+  <div class="combo-heading-lead">
+   <h1 class="signature-title">Combo</h1>
+   <span v-if="items.length" class="combo-count-pill" :aria-label="items.length + ' combo hiện có'">{{ items.length }} combo</span>
+  </div>
   <button class="active-member shop-member" data-act="group" hidden></button>
  </div>
  <div class="combo-body">
@@ -58,13 +61,31 @@ onBeforeUnmount(() => observer?.disconnect())
     <ProductCard v-for="id in props.items" :key="id" :item="id" :shelf="false" :add="add" />
    </div>
   </div>
-  <nav class="combo-rail" aria-label="Trang combo">
-   <strong :aria-label="items.length+' combo'">{{ items.length }}</strong>
-   <template v-if="stops.length > 1">
-    <button v-for="(_,i) in stops" :key="i" :aria-label="'Trang '+(i+1)+' trên '+stops.length"
-     type="button" aria-controls="combo-scroll" :aria-current="i===page?'page':undefined" @click="move(i)"></button>
-   </template>
-   <span v-else class="combo-rail-full" aria-hidden="true"></span>
+  <nav v-if="stops.length > 1" class="combo-rail" aria-label="Trang combo">
+   <strong :aria-label="items.length+' combo'">{{ page + 1 }}/{{ stops.length }}</strong>
+   <button v-for="(_,i) in stops" :key="i" :aria-label="'Trang '+(i+1)+' trên '+stops.length"
+    type="button" aria-controls="combo-scroll" :aria-current="i===page?'page':undefined" @click="move(i)"></button>
   </nav>
  </div>
 </template>
+
+<style scoped>
+.combo-heading-lead {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+.combo-count-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(203, 230, 255, .26);
+  background: rgba(255, 255, 255, .09);
+  color: var(--on-brand);
+  font-size: .82rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+</style>

@@ -10,6 +10,11 @@ const props = defineProps<{ mode: 'login' | 'register'; authenticate?: (mode: st
 const demoUser = shallowRef<{ name: string; email: string }>()
 const registration = computed(() => props.mode === 'register')
 const title = computed(() => demoUser.value ? 'Tài khoản mẫu' : registration.value ? 'Đăng ký' : 'Đăng nhập')
+const subtitle = computed(() => demoUser.value
+  ? undefined
+  : registration.value
+    ? 'Tạo tài khoản nhanh để lưu điểm nhận văn phòng, gom đơn nhóm và nhận ưu đãi.'
+    : 'Lưu địa chỉ văn phòng, theo dõi đơn và dùng Ví voucher DOP Mart.')
 
 const busy=ref(false), failure=ref('')
 const fields=computed(()=>!registration.value?loginFields:!props.authenticate?registerFields:registerFields.map(field=>field.name==='password'?{...field,help:'Từ 12 đến 128 ký tự.',rules:[(value:string)=>value.length<12?'Nhập ít nhất 12 ký tự.':undefined]}:field))
@@ -26,7 +31,7 @@ async function complete(values: FormValues) {
 </script>
 
 <template>
-  <ContentPageTemplate class="auth-page" :title="title" narrow>
+  <ContentPageTemplate class="auth-page" :title="title" :description="subtitle" narrow>
     <p v-if="!authenticate" class="auth-note">{{ demoUser ? 'Bản thử DOP Mart' : 'Bản thử · Không dùng mật khẩu thật' }}</p>
     <p v-if="groupNotice" class="auth-note">{{ groupNotice }}</p>
     <section class="auth-card" :aria-label="title">

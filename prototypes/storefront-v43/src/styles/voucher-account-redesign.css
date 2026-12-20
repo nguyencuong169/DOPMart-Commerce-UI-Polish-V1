@@ -88,7 +88,7 @@
 .v43-voucher-page .v43-voucher-filter-bar {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: space-between;
   flex-wrap: wrap;
   gap: 10px 16px;
   min-width: 0;
@@ -249,8 +249,21 @@
   border: 1px solid rgba(203, 230, 255, .26);
   background: var(--va-glass);
   box-shadow: 0 10px 26px rgba(3, 19, 50, .18);
-  /* Retain the shared tear-seam and serrated-edge mask in templates.css. */
+  /* Clean 2-notch studio ticket mask without the legacy serrated right-edge teeth. */
+  -webkit-mask:
+    radial-gradient(circle var(--punch) at var(--stub) 0, transparent 97%, #000 103%) top / 100% 51% no-repeat,
+    radial-gradient(circle var(--punch) at var(--stub) 100%, transparent 97%, #000 103%) bottom / 100% 51% no-repeat;
+  mask:
+    radial-gradient(circle var(--punch) at var(--stub) 0, transparent 97%, #000 103%) top / 100% 51% no-repeat,
+    radial-gradient(circle var(--punch) at var(--stub) 100%, transparent 97%, #000 103%) bottom / 100% 51% no-repeat;
+  -webkit-mask-composite: source-over;
+  mask-composite: add;
   transition: transform var(--ui-fast, .18s) var(--ui-ease, ease), border-color var(--ui-fast, .18s) var(--ui-ease, ease), background-color var(--ui-fast, .18s) var(--ui-ease, ease);
+}
+
+.v43-voucher-page .v43-ticket::after {
+  content: none;
+  display: none;
 }
 
 

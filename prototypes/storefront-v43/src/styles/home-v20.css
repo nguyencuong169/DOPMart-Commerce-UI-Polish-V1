@@ -144,10 +144,23 @@
  #viewport[data-view=home] .promos .promo .tile-copy{top:14%}
 }
 
-/* The square controls end at the seam between Group and Classifieds. */
+/* The square controls end at the seam between Group and Classifieds,
+   and their top edge aligns flush with the top edge of Rao vặt (.promo.black). */
 .hero-switch{
  --hero-switch-size:clamp(44px,3.65vw,68px);
  position:absolute;right:50.7%;bottom:78.53%;z-index:2;display:flex
+}
+@media(min-aspect-ratio:11/10) and (min-width:741px) and (min-height:526px){
+ #viewport[data-view=home] .home-fold .promos{
+  --switch-step:clamp(44px,calc(var(--vh) * .3299 * .2147),74px)
+ }
+ #viewport[data-view=home] .promos .promo.white{
+  height:calc(100% - var(--switch-step))
+ }
+ #viewport[data-view=home] .promos .hero-switch{
+  --hero-switch-size:var(--switch-step);
+  bottom:calc(100% - var(--switch-step))
+ }
 }
 .hero-switch button{
  width:var(--hero-switch-size);height:var(--hero-switch-size);display:grid;place-items:center;

@@ -37,7 +37,7 @@
 .promo:hover .tile-copy{transform:translateY(-3px)}
 .blue:hover .ice{background-size:130% auto}
 
-.play{width:clamp(48px,5.1vw,80px);aspect-ratio:1;border-radius:50%;background:white;color:#164987;position:absolute;left:74.3%;top:0;translate:-50% -50%;display:grid;place-items:center}
+.play{width:clamp(48px,4.6vw,72px);aspect-ratio:1;border-radius:50%;background:white;color:#164987;position:absolute;right:clamp(24px,4.2vw,60px);left:auto;top:0;translate:0 -62%;display:grid;place-items:center;box-shadow:0 12px 28px rgba(4,16,46,.32)}
 .play .ico{width:38%;height:38%;margin-left:1px}
 .play:hover{transform:scale(1.06)}
 .playing #stage *{pointer-events:none}

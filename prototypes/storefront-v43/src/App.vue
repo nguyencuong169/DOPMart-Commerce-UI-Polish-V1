@@ -21,7 +21,10 @@ let fadeQueued = false
 const fadeAll = () => {
   if (fadeQueued) return
   fadeQueued = true
-  requestAnimationFrame(() => { fadeQueued = false; document.querySelectorAll(strips).forEach(fade) })
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    fadeQueued = false
+    document.querySelectorAll(strips).forEach(fade)
+  }))
 }
 const onStripScroll = (event: Event) => { if (event.target instanceof Element && event.target.matches(strips)) fade(event.target) }
 const stripObserver = new MutationObserver(fadeAll)
@@ -29,7 +32,7 @@ onMounted(() => {
   addEventListener('scroll', markScrolled, { passive: true }); markScrolled()
   document.addEventListener('scroll', onStripScroll, { capture: true, passive: true })
   addEventListener('resize', fadeAll)
-  stripObserver.observe(document.body, { childList: true, subtree: true })
+  stripObserver.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['open', 'hidden', 'data-view'] })
   fadeAll()
 })
 onBeforeUnmount(() => {
@@ -71,7 +74,7 @@ const isCurrent = (item: typeof navigation[number]) =>
   props.chrome.panel ? item.action === props.chrome.panel : item.section === props.chrome.department || item.views.includes(props.chrome.view)
 // Phone tab bar: top-level screens only; detail screens own the bottom edge.
 const footerNavigate=(path:string)=>{if(location.hash!=='#'+path)location.hash=path}
-const tabbarViews = ['home', 'shelf', 'shop', 'combo', 'group']
+const tabbarViews = ['home', 'shelf', 'shop', 'group']
 </script>
 
 <template>

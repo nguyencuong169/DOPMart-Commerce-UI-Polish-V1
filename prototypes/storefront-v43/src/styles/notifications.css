@@ -1,6 +1,14 @@
 #topbar .v43-inbox-trigger{position:relative;inline-size:var(--hit);block-size:var(--hit)}
 .v43-inbox-trigger .notification-count{position:absolute;inset:0 0 auto auto;min-inline-size:17px;padding-inline:3px;border-radius:14px;background:var(--on-brand);color:var(--base);font-size:.625rem;font-weight:800;line-height:17px}
-.v43-inbox{position:fixed;inset:auto 0 0;margin:0 auto;border:1px solid var(--divider);border-radius:22px 22px 0 0;padding:0;inline-size:min(100%,440px);max-inline-size:100%;max-block-size:80dvh;overflow:hidden;color:var(--on-brand);background:var(--mart);box-shadow:0 16px 52px var(--shelf-shadow)}
+.v43-inbox{
+ position:fixed;inset:auto 0 0;margin:0 auto;
+ border:1px solid rgba(203,230,255,.38);
+ border-radius:22px 22px 0 0;padding:0;inline-size:min(100%,440px);max-inline-size:100%;max-block-size:80dvh;
+ overflow:hidden;color:var(--on-brand);
+ background:linear-gradient(165deg, rgba(9,28,68,.96), rgba(5,17,45,.96));
+ backdrop-filter:blur(22px) saturate(1.25);-webkit-backdrop-filter:blur(22px) saturate(1.25);
+ box-shadow:0 24px 64px rgba(2,10,30,.64), 0 0 0 1px rgba(3,12,34,.48)
+}
 .v43-inbox:not([open]):not(:popover-open){display:none}
 .v43-inbox[popover]{margin:0;inset:var(--header-popover-top,64px) max(var(--header-popover-gutter,12px),calc(100% - var(--header-popover-end,100%))) auto auto;inline-size:min(418px,calc(100vw - 24px));max-block-size:min(600px,calc(100dvh - var(--header-popover-top,64px) - 12px));border-radius:16px}
 .v43-inbox::backdrop{background:color-mix(in srgb,var(--shelf-shadow) 58%,transparent)}

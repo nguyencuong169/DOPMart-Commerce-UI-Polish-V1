@@ -299,11 +299,13 @@ with sync_playwright() as p:
         cold=pane("orders","Đơn của tôi")
         expect(cold.get_by_role("button",name="Về tài khoản")).to_have_count(0)
 
-        for slug,layer,title in [("rao-vat","ads","Rao vặt văn phòng"),("gian-hang","stores","Gian hàng liên kết")]:
+        for slug,layer,title,cta in [
+            ("rao-vat","ads","Rao vặt văn phòng","Đăng tin mới"),
+            ("gian-hang","stores","Gian hàng liên kết","Xem sản phẩm"),
+        ]:
             go(slug)
             available=pane(layer,title)
-            expect(available.get_by_role("button",name="Mở demo")).to_be_visible()
-            expect(available.get_by_text("Chưa mở trong bản thật",exact=True)).to_be_visible()
+            expect(available.get_by_role("button",name=cta,exact=True)).to_be_visible()
         assert not errors,errors
         context.close()
     browser.close()

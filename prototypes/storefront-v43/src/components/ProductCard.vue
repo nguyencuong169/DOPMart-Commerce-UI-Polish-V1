@@ -74,7 +74,8 @@ function addSelection() {
     <div v-else class="price-line">
       <span v-if="product.parts" class="pack-count">{{ itemCount(product) }} món</span>
       <PriceDisplay :amount="product.price" :compact="!singleArtwork" />
-      <small v-if="size" class="card-size">· {{ size }}</small>
+      <del v-if="!shelf && !tour && !product.parts && percent && product.originalPrice" class="card-old-price">{{ money(product.originalPrice) }}</del>
+      <small v-if="size" class="card-size">/ {{ size }}</small>
       <small v-else-if="unitTag && !tour" class="price-unit">/ {{ unitTag }}</small>
       <span v-if="percent" class="saving">−{{ percent }}%</span>
       <span v-else-if="isNew" class="saving new-badge">Mới</span>
@@ -151,6 +152,7 @@ function addSelection() {
 #viewport .shop-card.stock-unavailable .shop-art{overflow:visible;scale:none;opacity:1}
 #viewport .shop-card.stock-unavailable .main-pack{scale:1;translate:none;transform:none}
 #viewport .shop-card.stock-unavailable .price-line.stock-spacer{min-height:1.32em}
+.card-old-price{font-size:.78em;font-weight:400;color:var(--secondary);opacity:.82;white-space:nowrap;font-variant-numeric:tabular-nums}
 .card-size{font-size:.72em;white-space:nowrap;color:var(--secondary)}
 .price-unit{font-size:.75em;opacity:.84;white-space:nowrap}
 @media(max-width:800px),(max-aspect-ratio:11/10),(max-width:950px) and (max-height:525px){
