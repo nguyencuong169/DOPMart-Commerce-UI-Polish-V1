@@ -1,11 +1,33 @@
 <script setup lang="ts">
 import { groupCartEntry } from '../utils/groupLifecycle';
 import { computed, onMounted, onBeforeUnmount, ref } from 'vue';
-import { RouterLink } from 'vue-router';
+import { RouterLink, useRoute } from 'vue-router';
 import { ChevronDown, Clock3, ShoppingBag, Truck } from '@lucide/vue';
 import { categories } from '../stores/catalog';
+import { checkoutDraft } from '../stores/checkoutDraft';
+import { commerce, checkoutState } from '../stores/commerce';
+import { connected } from '../services/customer';
 // Same names, order and ids as the header and drawer. "Ưu đãi" has its own link under Khách hàng.
 const shopCategories=computed(()=>[...categories].filter(c=>c.id!=='sale').sort((a,b)=>(a.sortOrder??0)-(b.sortOrder??0)));
+const route = useRoute();
+const canSwitch = document.querySelector('meta[name="dop-storefront-switch"][content="enabled"]') !== null;
+const design = __STOREFRONT_DESIGN__;
+const otherDesign = design === 'v1' ? 'v2' : 'v1';
+const switchBlock = computed(() => {
+  if (route.name === 'checkout' || checkoutDraft.delivery || checkoutDraft.voucher || checkoutDraft.attempt || checkoutState.coupon) {
+    return 'Hoàn tất thanh toán trước khi đổi giao diện.';
+  }
+  // Signed-in cart rows are saved, but their checkbox state lives in memory.
+  if (connected.value && commerce.cart.some(item => !item.checked)) {
+    return 'Giỏ đang chọn một phần. Chọn lại tất cả trước khi đổi giao diện.';
+  }
+  return '';
+});
+const switchUrl = computed(() => {
+  const target = new URL(window.location.origin + route.fullPath);
+  target.searchParams.set('ui', otherDesign);
+  return target.href;
+});
 const desktop=ref(false);
 let media:MediaQueryList|undefined;
 function syncViewport(){desktop.value=media?.matches??false;}
@@ -30,6 +52,13 @@ onBeforeUnmount(()=>media?.removeEventListener('change',syncViewport));
       <div class="footer-service-content"><p><Clock3/> 8:30 – 17:30</p><p><Truck/> Giao hàng tại văn phòng</p><p class="footer-perk"><ShoppingBag/><span><strong>Miễn phí giao hàng nội bộ</strong><small>Ưu đãi được xác nhận tại bước thanh toán.</small></span></p></div>
     </details>
   </div>
-  <div class="footer-bottom"><span>© 2026 DOP Mart Việt Nam</span><span>Siêu thị ăn vặt văn phòng</span></div>
+  <div class="footer-bottom">
+    <span>© 2026 DOP Mart Việt Nam</span><span>Siêu thị ăn vặt văn phòng</span>
+    <div v-if="canSwitch" class="footer-design-switch">
+      <span>Giao diện {{ design.toUpperCase() }}</span>
+      <a v-if="!switchBlock" class="footer-design-link" :href="switchUrl">Chuyển sang {{ otherDesign.toUpperCase() }}</a>
+      <span v-else>{{ switchBlock }}</span>
+    </div>
+  </div>
 </footer>
 </template>

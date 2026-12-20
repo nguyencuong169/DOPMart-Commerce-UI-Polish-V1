@@ -8,6 +8,7 @@
     "dev:v2": "vite --mode storefront-v2 --host 0.0.0.0 --port 5173",
     "build:v2": "vite build --mode storefront-v2",
     "preview:v2": "vite preview --mode storefront-v2 --host 0.0.0.0 --port 5173",
+    "preview:dual": "node scripts/assemble-dual-preview.mjs && vite preview --mode storefront-dual --host 127.0.0.1 --port 5173",
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0 --port 5173",
     "typecheck": "vue-tsc --noEmit",

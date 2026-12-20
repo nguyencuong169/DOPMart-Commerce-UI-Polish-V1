@@ -12,6 +12,21 @@ hiện có tiếp tục phục vụ V1. Có thể phục vụ V2 từ output ri�
 nghiệm, với SPA fallback và API như V1. Cả hai dùng chung API 3000, store, route và
 logic nghiệp vụ. Admin và prototype v43 không phụ thuộc hai build này.
 
+## Thử nút đổi phiên bản
+
+Chạy API ở cổng 3000, dừng Storefront đang chiếm 5173 rồi chạy:
+`npm run preview:storefront:dual`. Mở `http://127.0.0.1:5173`, tìm nút **Chuyển
+sang V2** hoặc **Chuyển sang V1** ở cuối footer. Có thể mở trực tiếp bằng
+`?ui=v2` hoặc `?ui=v1`.
+
+Preview này có cùng origin cho hai bản, nên vẫn dùng tài khoản, giỏ và dữ liệu
+phiên hiện có. Đổi bản giữ đường dẫn, bộ lọc và hash nhưng tải lại cả trang,
+không trộn CSS. Tài liệu được chọn trước khi app bắt đầu; lựa chọn được lưu
+bằng cookie chỉ chứa v1/v2. Phiên mới vẫn mặc định V1. Để không mất thao tác
+chưa lưu, không hiện nút đổi tại checkout, khi có bản nháp/mã đang dùng, hoặc
+khi giỏ đăng nhập đang bỏ chọn một số món. Hai lệnh dev riêng và bản triển khai
+hiện tại không thay đổi. Chưa bật V2 mặc định trước khi kiểm đủ nghiệp vụ V1.
+
 ## Ranh giới CSS
 
 - V1: `src/assets/styles/main.css` và scoped styles hiện hữu. V2:

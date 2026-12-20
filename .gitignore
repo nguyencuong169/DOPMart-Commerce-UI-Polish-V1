@@ -30,3 +30,4 @@ public/assets/aistudio/
 
 # Alternate Storefront build
 apps/storefront/dist-v2/
+apps/storefront/dist-dual/

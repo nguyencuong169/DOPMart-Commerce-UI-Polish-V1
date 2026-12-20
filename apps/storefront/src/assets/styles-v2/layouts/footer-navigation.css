@@ -803,3 +803,11 @@
     padding-bottom: calc(var(--commerce-rail-space, 82px) + 14px);
   }
 }
+
+/* The alternate-version selector only appears in the opt-in dual preview. */
+.commerce-footer .footer-design-switch { display:flex; align-items:center; flex-wrap:wrap; gap:4px 12px; }
+.commerce-footer .footer-design-link {
+  display:inline-flex; align-items:center; min-height:44px; padding:0 12px;
+  border:1px solid currentColor; border-radius:999px;
+  text-decoration:underline; text-underline-offset:.18em;
+}
