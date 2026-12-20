@@ -4,7 +4,7 @@ import BreadcrumbTrail from './BreadcrumbTrail.vue';
 import '@storefront-group-studio.css';
 import '@storefront-cart-workspace.css';
 
-const props=withDefaults(defineProps<{title:string; back:string; backLabel:string; backCrumb:string; kicker?:string; presentation?:'studio'|'commerce'}>(), {
+const props=withDefaults(defineProps<{title:string; back:string; backLabel:string; backCrumb:string; kicker?:string; stageRoom?:boolean; presentation?:'studio'|'commerce'}>(), {
   presentation:'studio',
 });
 const body=ref<HTMLElement>();
@@ -12,7 +12,7 @@ defineExpose({scrollTop:()=>props.presentation==='commerce'?window.scrollTo({top
 </script>
 
 <template>
-  <main class="group-studio" :class="{ 'container cart-workspace': presentation === 'commerce' }" :data-presentation="presentation">
+  <main class="group-studio" :class="{ 'container cart-workspace': presentation === 'commerce', 'gs-stage-room': stageRoom }" :data-presentation="presentation">
     <div v-if="presentation === 'commerce'" class="gs-page-breadcrumb">
       <BreadcrumbTrail current="Đặt hàng nhóm" :parents="[{ label: backCrumb, to: back, ariaLabel: backLabel }]" />
     </div>
@@ -23,8 +23,8 @@ defineExpose({scrollTop:()=>props.presentation==='commerce'?window.scrollTo({top
       <header class="gs-head">
         <div class="gs-intro">
           <p v-if="kicker" class="gs-kicker">{{ kicker }}</p>
-          <h1 class="commerce-page-title">{{ title }}</h1>
-          <p v-if="presentation === 'commerce'">Mỗi người chọn món. Trưởng nhóm đặt chung.</p>
+          <h1 :class="stageRoom ? 'gs-room-title' : 'commerce-page-title'">{{ title }}</h1>
+          <p v-if="presentation === 'commerce' && !stageRoom">Mỗi người chọn món. Trưởng nhóm đặt chung.</p>
         </div>
         <slot name="tools" />
       </header>
