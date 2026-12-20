@@ -148,3 +148,108 @@
   .v2-account-metrics a:hover { transform:translateY(-4px); }
 }
 @media (prefers-reduced-motion:reduce) { .v2-account-metrics a { transition:none; } }
+
+/* Editable views continue the Account.dc visual family. */
+#account-view.v2-account-subpage.customer26 {
+  --account-tab-accent:var(--v2-stage-navy);
+  --account-tab-soft:var(--v2-stage-cream);
+  background:var(--v2-stage-cream);
+  color:var(--v2-stage-cocoa);
+}
+#account-view.v2-account-subpage:is([data-account-section="addresses"],[data-account-section="payments"]) {
+  --account-tab-accent:var(--v2-stage-forest);
+  --account-tab-soft:var(--v2-stage-green-paper);
+}
+#account-view.v2-account-subpage[data-account-section="vouchers"] {
+  --account-tab-accent:var(--v2-stage-wine);
+  --account-tab-soft:var(--v2-stage-cream-dark);
+}
+#account-view.v2-account-subpage[data-account-section="wishlist"] { --account-tab-soft:var(--v2-stage-cream-dark); }
+.v2-account-subpage.customer26 > .container {
+  max-width:1344px;
+  padding-inline:clamp(14px,2.25vw,32px);
+}
+.v2-account-subpage .customer26-content,
+.v2-account-subpage .customer26-content > * { min-width:0; }
+.v2-account-subpage .customer26-sidebar { border-radius:24px; }
+.v2-account-subpage .customer26-nav a { border-radius:999px; }
+.v2-account-subpage .customer26-nav a[aria-current="page"],
+.v2-account-subpage .customer26-nav a[aria-current="page"]:hover {
+  border-color:transparent; background:var(--v2-stage-cocoa);
+  color:var(--v2-stage-cream); box-shadow:none;
+}
+.v2-account-subpage-heading { display:grid; gap:8px; padding-block:clamp(4px,.8vw,12px); }
+.v2-account-subpage-heading > p { margin:0; }
+.v2-account-subpage-heading > p:first-child {
+  color:var(--commerce-action); font:800 .75rem/1.4 var(--font-body);
+  letter-spacing:.18em; text-transform:uppercase;
+}
+.v2-account-subpage-heading h1 {
+  margin:0; color:var(--account-tab-accent);
+  font:italic 900 clamp(1.85rem,4.1vw,3.5rem)/1.06 var(--font-heading);
+  letter-spacing:-.035em; overflow-wrap:anywhere;
+}
+.v2-account-subpage-heading > p:last-child { color:var(--commerce-muted); line-height:1.5; }
+.v2-account-subpage .customer26-content > .purchase-panel {
+  padding:clamp(14px,2vw,26px); border:0;
+  border-radius:clamp(18px,2.25vw,28px); background:var(--commerce-paper);
+  box-shadow:0 20px 40px -32px color-mix(in srgb,var(--v2-stage-cocoa) 45%,transparent);
+}
+.v2-account-subpage .customer26-section-heading { gap:10px 16px; flex-wrap:wrap; }
+.v2-account-subpage .customer26-section-heading > div { min-width:0; }
+.v2-account-subpage .customer26-section-heading h2 {
+  margin:0; color:var(--v2-stage-cocoa);
+  font:italic 900 clamp(1.25rem,2.1vw,1.625rem)/1.16 var(--font-heading); letter-spacing:-.01em;
+}
+.v2-account-subpage .customer26-section-heading > svg { color:var(--account-tab-accent); }
+.v2-account-subpage .customer26-fields label { align-content:start; min-width:0; font-weight:750; }
+.v2-account-subpage .customer26-fields label > small {
+  color:var(--commerce-muted); font-size:.8125rem; font-weight:500; line-height:1.45;
+}
+.v2-account-subpage .customer26-fields .checkout-input {
+  min-height:48px; border:1px solid var(--v2-stage-line); border-radius:14px;
+  background:var(--commerce-paper); color:var(--v2-stage-cocoa); box-shadow:none;
+}
+.v2-account-subpage .customer26-fields input[readonly] { background:var(--account-tab-soft); opacity:1; }
+.v2-account-subpage :is(.customer26-address-actions button,.customer26-form-actions button) { min-height:44px; }
+.v2-account-subpage .customer26-fields .checkout-input:focus-visible,
+.v2-account-subpage :is(a,button):focus-visible { outline:2px solid var(--commerce-focus); outline-offset:2px; }
+.v2-account-subpage :is(.customer26-address,.customer26-inline-empty) {
+  margin-top:10px; padding:clamp(12px,1.5vw,18px);
+  border:1px solid color-mix(in srgb,var(--account-tab-accent) 20%,var(--commerce-paper));
+  border-radius:18px; background:var(--account-tab-soft);
+}
+.v2-account-subpage .customer26-address > svg { color:var(--account-tab-accent); }
+.v2-account-subpage .customer26-address-title strong { overflow-wrap:anywhere; }
+.v2-account-subpage .customer26-confirm { border-radius:14px; }
+.v2-account-subpage .customer26-form h3 { font:italic 900 1.125rem/1.25 var(--font-heading); }
+.v2-account-subpage .customer26-payment-panel .customer26-address { margin-top:0; align-items:center; }
+.v2-account-subpage .customer26-wishlist-heading .customer212-actions { flex-wrap:wrap; }
+.v2-account-subpage .customer26-filters button[aria-pressed="true"] {
+  border-color:transparent; background:var(--v2-stage-cocoa); color:var(--v2-stage-cream);
+}
+.v2-account-subpage .customer26-search { border-radius:14px; }
+.v2-account-subpage .customer212-voucher {
+  display:grid; grid-template-columns:44px minmax(0,1fr) auto; align-items:center;
+  gap:10px 14px; min-width:0; padding:12px 14px;
+  border:1px dashed var(--v2-stage-line); border-radius:18px; background:var(--account-tab-soft);
+}
+.v2-account-subpage .customer212-voucher > svg {
+  box-sizing:content-box; padding:10px; border-radius:14px;
+  background:var(--account-tab-accent); color:var(--commerce-paper);
+}
+.v2-account-subpage .customer212-voucher > div:first-of-type { min-width:0; }
+.v2-account-subpage .customer212-voucher > div:first-of-type strong { color:var(--account-tab-accent); overflow-wrap:anywhere; }
+.v2-account-subpage .customer216-voucher-actions .purchase-text-link { min-height:44px; }
+@media (min-width:1000px) {
+  .v2-account-subpage .customer26-layout { grid-template-columns:260px minmax(0,1fr); gap:32px; }
+}
+@media (max-width:600px) {
+  .v2-account-subpage .customer26-fields { grid-template-columns:minmax(0,1fr); }
+  .v2-account-subpage .customer26-fields .checkout-input,
+  .v2-account-subpage .customer26-search input { font-size:1rem; }
+  .v2-account-subpage .customer212-voucher { grid-template-columns:44px minmax(0,1fr); }
+  .v2-account-subpage .customer216-voucher-actions {
+    grid-column:1/-1; min-width:0; justify-content:flex-start; flex-wrap:wrap;
+  }
+}

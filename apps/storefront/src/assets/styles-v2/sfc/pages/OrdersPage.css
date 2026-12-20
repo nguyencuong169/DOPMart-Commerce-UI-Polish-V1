@@ -214,3 +214,53 @@
 .v2-order-detail-pane :deep(.customer26-timeline svg) { display:none; }
 .v2-order-detail-pane :deep(.customer26-timeline small) { font-size:clamp(10px,.98vw,14px); }
 .v2-order-detail-pane :deep(.customer212-tracking:has(.customer26-timeline) .customer212-tracking-message) { display:none; }
+
+/* The real purchase review continues the Orders artboard's palette and type. */
+#orders-view.v2-orders .v2-rebuy {
+  display:grid; gap:8px; box-sizing:border-box; min-width:0;
+  margin-top:12px; padding:clamp(12px,2vw,22px);
+  scroll-margin-block-start:calc(var(--commerce-sticky-height,64px) + 12px);
+  background:var(--v2-stage-cream); color:var(--v2-stage-cocoa);
+  border:1px solid var(--v2-stage-line); border-radius:clamp(18px,2.8vw,28px);
+}
+#orders-view.v2-orders .v2-rebuy .customer216-rebuy-head {
+  display:grid; grid-template-columns:minmax(0,1fr) auto; margin:0 0 4px; gap:8px 12px;
+}
+#orders-view.v2-orders .v2-rebuy .purchase-kicker { color:var(--v2-stage-wine); }
+#orders-view.v2-orders .v2-rebuy h3 {
+  margin:4px 0; color:var(--v2-stage-navy); overflow-wrap:anywhere;
+  font:italic 900 clamp(20px,2.5vw,34px)/1.13 var(--font-heading); letter-spacing:-.02em;
+  scroll-margin-block-start:calc(var(--commerce-sticky-height,64px) + 16px);
+}
+#orders-view.v2-orders .v2-rebuy .customer216-clear {
+  display:grid; place-items:center; width:44px; height:44px; padding:0; border-radius:50%;
+  color:var(--v2-stage-navy); background:var(--commerce-paper); border:1px solid var(--v2-stage-line);
+}
+#orders-view.v2-orders .v2-rebuy :is(button,input,h3):focus-visible { outline:2px solid var(--v2-stage-navy); outline-offset:2px; }
+#orders-view.v2-orders .v2-rebuy .customer216-rebuy-line {
+  box-sizing:border-box; grid-template-columns:20px 48px minmax(0,1fr) auto; gap:8px;
+  min-width:0; min-height:64px; padding:8px; background:var(--commerce-paper);
+  border:1px solid var(--v2-stage-line); border-radius:14px;
+}
+#orders-view.v2-orders .v2-rebuy .customer216-rebuy-line:has(input:checked) { border-color:var(--v2-stage-navy); }
+#orders-view.v2-orders .v2-rebuy .customer216-rebuy-line input { accent-color:var(--v2-stage-navy); margin:0; }
+#orders-view.v2-orders .v2-rebuy .customer216-rebuy-line.unavailable { opacity:1; background:var(--commerce-neutral); }
+#orders-view.v2-orders .v2-rebuy .v2-rebuy-art {
+  display:grid; place-items:center; min-width:0; aspect-ratio:1;
+  border-radius:10px; background:var(--v2-stage-cream);
+}
+#orders-view.v2-orders .v2-rebuy .v2-rebuy-art :deep(img) { max-width:100%; width:100%; height:auto; aspect-ratio:1; object-fit:contain; background:none; }
+#orders-view.v2-orders .v2-rebuy .customer216-rebuy-line > strong { color:var(--v2-stage-navy); font-variant-numeric:tabular-nums; }
+#orders-view.v2-orders .v2-rebuy .customer216-rebuy-total {
+  margin-top:4px; padding:12px; border:0; border-radius:16px; background:var(--v2-stage-cream-dark);
+}
+#orders-view.v2-orders .v2-rebuy .customer216-rebuy-total strong {
+  color:var(--v2-stage-cocoa); font:italic 900 clamp(22px,2.4vw,28px)/1.2 var(--font-heading);
+}
+#orders-view.v2-orders .v2-rebuy .customer216-rebuy-total .purchase-btn { min-width:0; min-height:44px; max-width:100%; border-radius:99px; white-space:normal; }
+@media (max-width:640px) {
+  #orders-view.v2-orders .v2-rebuy .customer216-rebuy-line { grid-template-columns:20px 40px minmax(0,1fr); gap:4px 8px; }
+  #orders-view.v2-orders .v2-rebuy .v2-rebuy-art { grid-column:2; grid-row:1 / span 2; }
+  #orders-view.v2-orders .v2-rebuy .customer216-rebuy-line > strong { grid-column:3; justify-self:start; }
+  #orders-view.v2-orders .v2-rebuy .customer216-rebuy-total .purchase-btn { width:100%; flex:0 0 100%; justify-content:center; }
+}

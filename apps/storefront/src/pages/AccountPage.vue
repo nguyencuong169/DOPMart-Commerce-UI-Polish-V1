@@ -87,6 +87,14 @@ const tab = computed(() =>
   Object.prototype.hasOwnProperty.call(titles, auth.tab) &&
   (auth.tab !== "notifications" || showNotificationPreferences.value) ? auth.tab : "overview",
 );
+const v2AccountSubpage = computed(() => v2 && tab.value !== "overview" && tab.value !== "notifications");
+const v2AccountDescriptions: Record<string, string> = {
+  profile: "Cập nhật thông tin liên hệ dùng khi nhận món.",
+  addresses: "Lưu nơi bạn thường nhận món để lần sau chọn nhanh.",
+  wishlist: "Gom các món bạn muốn nhớ cho lần sau.",
+  vouchers: "Xem lại những mã bạn đã lưu để dùng khi đặt món.",
+  payments: "Xem cách thanh toán cho đơn hàng tại DOP Mart.",
+};
 const wishes = computed(() =>
   products.filter((p) => commerce.wishlist.includes(p.id)),
 );
@@ -460,12 +468,13 @@ const repeatArt = computed(() => {
 </script>
 <template>
   <main id="account-view" class="account-view active customer26 purchase-page"
-    :class="{ 'v2-account-overview': v2 && tab === 'overview', 'v2-notifications-view': v2 && tab === 'notifications' }">
+    :class="{ 'v2-account-overview': v2 && tab === 'overview', 'v2-notifications-view': v2 && tab === 'notifications', 'v2-account-subpage': v2AccountSubpage }"
+    :data-account-section="v2AccountSubpage ? tab : undefined">
     <div class="container">
       <BreadcrumbTrail :parents="tab === 'overview' ? [] : [{ label: 'Tài khoản', to: '/account' }]"
         :current="tab === 'overview' ? 'Tài khoản' : titles[tab]" />
       <PurchasePageHeader
-        v-if="!v2 || (tab !== 'overview' && tab !== 'notifications')"
+        v-if="!v2"
         kicker="DOP MART · YOUR SPACE"
         :title="titles[tab]"
         description="Quản lý trải nghiệm mua sắm tại DOP Mart."
@@ -489,6 +498,11 @@ const repeatArt = computed(() => {
       <div class="customer26-layout">
         <CustomerNav v-if="!v2 || tab !== 'notifications'" :current="tab" :show-notification-preferences="showNotificationPreferences" />
         <div class="customer26-content">
+          <header v-if="v2AccountSubpage" class="v2-account-subpage-heading">
+            <p>Góc riêng của bạn</p>
+            <h1>{{ titles[tab] }}</h1>
+            <p>{{ v2AccountDescriptions[tab] }}</p>
+          </header>
           <template v-if="tab === 'overview'">
             <header v-if="v2" class="v2-account-greeting">
               <div>
@@ -1191,7 +1205,10 @@ const repeatArt = computed(() => {
                     v-model="draft.email"
                     type="email"
                     autocomplete="email"
-                    :readonly="customer.remote" /></label
+                    :aria-describedby="v2 && customer.remote ? 'v2-account-email-hint' : undefined"
+                    :readonly="customer.remote" />
+                  <small v-if="v2 && customer.remote" id="v2-account-email-hint">Email dùng để đăng nhập, không đổi được.</small>
+                </label
                 ><label v-if="!customer.remote"
                   >Ngày sinh<input
                     class="checkout-input"

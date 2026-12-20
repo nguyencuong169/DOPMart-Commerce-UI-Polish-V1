@@ -31,6 +31,18 @@ import { actions } from "../runtime/storefront";
 const catList = computed(() => categories.filter(c => c.id !== 'sale'));
 const route=useRoute(),router=useRouter();
 const v2 = __STOREFRONT_DESIGN__ === 'v2';
+// The V2 artboard reserves skeletons for a genuinely slow first load.
+const showV2CatalogSkeleton = ref(false);
+if (v2) {
+  watch(initialLoading, (pending, _previous, onCleanup) => {
+    showV2CatalogSkeleton.value = false;
+    if (!pending) return;
+    const timer = window.setTimeout(() => {
+      showV2CatalogSkeleton.value = initialLoading.value;
+    }, 1_000);
+    onCleanup(() => window.clearTimeout(timer));
+  }, { immediate: true, flush: 'sync' });
+}
 const ComboStage = v2 ? defineAsyncComponent(() => import('@storefront-combo-stage.vue')) : null;
 const isComboView=computed(()=>catalog.category==='combo');
 const v2Combo=computed(()=>v2 && isComboView.value);
@@ -440,7 +452,7 @@ function count(id: string) {
           </div>
           </div>
           <div id="catalog-results" class="catalog-results-surface purchase-panel commerce-grid-rail" tabindex="-1">
-            <div class="catalog213-results" :aria-busy="loading"><p v-if="error&&hasCatalogSnapshot" class="commerce214-stale" role="status">Chưa cập nhật được dữ liệu mới. Bạn đang xem dữ liệu gần nhất. <button class="purchase-text-link" @click="loadProducts">Thử lại</button></p><div v-if="initialLoading" class="product-grid commerce-adaptive-grid" :class="{ 'commerce-adaptive-grid--combo': isComboView }" aria-busy="true"><ProductGrid :items="[]" loading :skeleton-count="PAGE_SIZE"/></div>
+            <div class="catalog213-results" :aria-busy="loading"><p v-if="error&&hasCatalogSnapshot" class="commerce214-stale" role="status">Chưa cập nhật được dữ liệu mới. Bạn đang xem dữ liệu gần nhất. <button class="purchase-text-link" @click="loadProducts">Thử lại</button></p><div v-if="initialLoading" class="product-grid commerce-adaptive-grid" :class="{ 'commerce-adaptive-grid--combo': isComboView }" aria-busy="true"><ProductGrid v-if="!v2 || showV2CatalogSkeleton" :items="[]" loading :skeleton-count="PAGE_SIZE"/></div>
             <EmptyState v-else-if="error&&!hasCatalogSnapshot" variant="error" title="Chưa tải được sản phẩm" message="Kiểm tra kết nối và thử lại." action-label="Thử lại" @action="loadProducts"/>
             <div v-else-if="filtered.length" class="product-grid commerce-adaptive-grid" :class="{ 'commerce-adaptive-grid--combo': isComboView }">
                 <ProductGrid v-if="!v2Combo || comboResultItems.length"

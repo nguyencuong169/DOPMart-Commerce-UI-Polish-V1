@@ -48,9 +48,16 @@ const stage=computed(()=>{
   if(group.value?.status==="LOCKED"&&group.value.isOwner)return quote.value?"payment":"delivery";
   return "cart";
 });
-// Only the open, signed-in V2 room gets the artboard layout. Delivery, COD,
-// final/expired states and V1 keep the shared studio presentation.
+// V2 presentation only; the original stage still controls actions and permissions.
 const stageRoom=computed(()=>groupStage&&stage.value==="cart"&&isOpen.value&&!!group.value?.isMember);
+const stageFlow=computed(()=>groupStage&&!!group.value?.isMember&&(group.value.status==="LOCKED"||group.value.status==="ORDERED"));
+const progressStage=computed(()=>stageFlow.value&&stage.value==="cart"?"delivery":stage.value);
+const stageKicker=computed(()=>!groupStage?undefined:stageRoom.value?"PHÒNG NHÓM · BƯỚC 2":
+  stageFlow.value?progressStage.value==="order"?"PHÒNG NHÓM · BƯỚC 4":"PHÒNG NHÓM · BƯỚC 3":"PHÒNG NHÓM");
+const stageDescription=computed(()=>!stageFlow.value?undefined:
+  progressStage.value==="order"?"Theo dõi trạng thái giao hàng của cả nhóm.":
+  !group.value?.isOwner?"Giỏ nhóm đã khóa. Trưởng nhóm đặt đơn cho cả nhóm.":
+  stage.value==="payment"?"Kiểm tra thông tin và tổng tiền trước khi đặt.":"Nhập thông tin nhận hàng cho cả nhóm.");
 const roomMemberDetails=ref("");
 watch(code,()=>{roomMemberDetails.value="";});
 const memberItemCount=(member:GroupMember)=>member.items.reduce((sum,item)=>sum+item.quantity,0);
@@ -246,7 +253,7 @@ onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearI
 </script>
 
 <template>
-  <GroupStudioShell ref="shell" presentation="commerce" :stage-room="stageRoom" :kicker="groupStage ? 'PHÒNG NHÓM · BƯỚC 2' : undefined" :title="group?.name || 'Đặt hàng nhóm'" :back="groupStage ? groupStageEntry : '/cart'" :back-crumb="groupStage ? 'Đặt nhóm' : 'Giỏ hàng'" :back-label="groupStage ? 'Về trang Đặt nhóm' : 'Về giỏ hàng'">
+  <GroupStudioShell ref="shell" presentation="commerce" :stage-room="stageRoom" :stage-flow="stageFlow" :kicker="stageKicker" :description="stageDescription" :title="group?.name || 'Đặt hàng nhóm'" :back="groupStage ? groupStageEntry : '/cart'" :back-crumb="groupStage ? 'Đặt nhóm' : 'Giỏ hàng'" :back-label="groupStage ? 'Về trang Đặt nhóm' : 'Về giỏ hàng'">
     <template v-if="group?.isMember" #tools>
       <div v-if="stageRoom" class="gs-room-clock">
         <span>Chốt sau</span>
@@ -256,7 +263,7 @@ onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearI
           <span class="gs-room-wide">Gia hạn 30 phút</span><span class="gs-room-short">Gia hạn</span>
         </button>
       </div>
-      <div v-else class="gs-head-tools">
+      <div v-else class="gs-head-tools" :class="{'gs-flow-tools':stageFlow}">
         <RouterLink v-if="canEdit" :to="shoppingReturn" class="gs-button gs-head-action gs-continue-shopping">
           <ArrowLeft :size="16" aria-hidden="true"/> Tiếp tục mua sắm
         </RouterLink>
@@ -267,10 +274,10 @@ onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearI
     </template>
     <template v-if="group?.isMember" #progress>
       <ol class="gs-steps" aria-label="Các bước đặt nhóm">
-        <li v-if="groupStage" :data-complete="group.members.length>1||stage!=='cart'"><span aria-hidden="true"><Check v-if="group.members.length>1||stage!=='cart'" :size="15"/><template v-else>1</template></span>Mời thành viên</li>
-        <li :data-complete="stage!=='cart'" :aria-current="stage==='cart'?'step':undefined"><span aria-hidden="true"><Check v-if="stage!=='cart'" :size="15"/><template v-else>{{groupStage?2:1}}</template></span>Giỏ hàng nhóm</li>
-        <li :data-complete="stage==='order'" :aria-current="stage==='delivery'||stage==='payment'?'step':undefined"><span aria-hidden="true"><Check v-if="stage==='order'" :size="15"/><template v-else>{{groupStage?3:2}}</template></span>Thanh toán</li>
-        <li :data-complete="stage==='order'" :aria-current="stage==='order'?'step':undefined"><span aria-hidden="true"><Check v-if="stage==='order'" :size="15"/><template v-else>{{groupStage?4:3}}</template></span>Theo dõi đơn</li>
+        <li v-if="groupStage" :data-complete="group.members.length>1||progressStage!=='cart'"><span aria-hidden="true"><Check v-if="group.members.length>1||progressStage!=='cart'" :size="15"/><template v-else>1</template></span>Mời thành viên</li>
+        <li :data-complete="progressStage!=='cart'" :aria-current="progressStage==='cart'?'step':undefined"><span aria-hidden="true"><Check v-if="progressStage!=='cart'" :size="15"/><template v-else>{{groupStage?2:1}}</template></span>Giỏ hàng nhóm</li>
+        <li :data-complete="progressStage==='order'" :aria-current="progressStage==='delivery'||progressStage==='payment'?'step':undefined"><span aria-hidden="true"><Check v-if="progressStage==='order'" :size="15"/><template v-else>{{groupStage?3:2}}</template></span>Thanh toán</li>
+        <li :data-complete="progressStage==='order'" :aria-current="progressStage==='order'?'step':undefined"><span aria-hidden="true"><Check v-if="progressStage==='order'" :size="15"/><template v-else>{{groupStage?4:3}}</template></span>Theo dõi đơn</li>
       </ol>
     </template>
     <template v-if="group" #overview>
@@ -350,6 +357,7 @@ onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearI
           </section>
           <section v-if="stage==='delivery'" class="gs-desk" aria-label="Thông tin nhận hàng">
             <h2>Nhận hàng</h2>
+            <p v-if="stageFlow" class="gs-flow-lead">DOP giao chung một lần theo thông tin bên dưới.</p>
             <form id="group-delivery" class="gs-form group-order-checkout" @submit.prevent="previewQuote">
               <label>Người nhận<input v-model="delivery.recipient" class="gs-input" maxlength="200" autocomplete="name"/></label>
               <label>Số điện thoại<input v-model="delivery.phone" class="gs-input" maxlength="30" inputmode="tel" autocomplete="tel"/></label>
@@ -362,7 +370,7 @@ onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearI
           </section>
           <section v-if="stage==='payment'&&quote" class="gs-desk" data-testid="group-payment-panel">
             <h2>Thanh toán</h2>
-            <p>Trưởng nhóm thanh toán khi nhận hàng.</p>
+            <p :class="stageFlow?'gs-flow-cod':undefined">Trưởng nhóm thanh toán khi nhận hàng.</p>
             <div class="gs-compact-summary">
               <h3>Thông tin nhận</h3>
               <p class="gs-muted">{{delivery.recipient}} · {{delivery.phone}}<br/>{{delivery.address}}</p>

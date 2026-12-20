@@ -620,6 +620,8 @@ onUnmounted(() => {
               <section
                 v-if="rebuyId === o.id"
                 class="customer216-rebuy"
+                :class="{ 'v2-rebuy': v2 }"
+                :aria-busy="v2 && !!rebuying ? 'true' : undefined"
                 aria-labelledby="rebuy-heading"
               >
                 <div class="customer216-rebuy-head">
@@ -671,7 +673,10 @@ onUnmounted(() => {
                         )
                       "
                     />
-                    <CatalogProductArtwork :product="product(row.id)" alt="" />
+                    <span v-if="v2" class="v2-rebuy-art" aria-hidden="true">
+                      <CatalogProductArtwork :product="product(row.id)" alt="" />
+                    </span>
+                    <CatalogProductArtwork v-else :product="product(row.id)" alt="" />
                     <span
                       ><strong>{{ row.name }}</strong
                       ><small v-if="row.unitName">{{ row.unitName }}</small>

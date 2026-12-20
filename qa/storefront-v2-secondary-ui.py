@@ -1,0 +1,195 @@
+"""Storefront V2 continuity checks. Only use the disposable loopback fixture."""
+import json
+import os
+from pathlib import Path
+import re
+import time
+from urllib.request import Request, urlopen
+import uuid
+from playwright.sync_api import sync_playwright, expect
+
+assert os.environ.get("DOP_STOREFRONT_DESIGN_FIXTURE") == "1"
+assert re.fullmatch(r"postgresql://[^@]+@127\.0\.0\.1:\d+/dopmart_qa_[a-z_0-9]+", os.environ["DATABASE_URL"])
+BASE, API = "http://127.0.0.1:5178", "http://127.0.0.1:3000/api"
+shots = os.environ.get("DOP_V2_SECONDARY_SHOTS")
+if shots:
+    Path(shots).mkdir(parents=True, exist_ok=True)
+
+def api(path, method="GET", data=None, token=None):
+    headers = {"Content-Type": "application/json"}
+    if token:
+        headers["Authorization"] = "Bearer " + token
+    with urlopen(Request(API + path, method=method, headers=headers,
+                         data=json.dumps(data).encode() if data is not None else None), timeout=15) as resp:
+        return json.load(resp)
+
+def user(name):
+    data = {"name": name, "email": uuid.uuid4().hex + "@example.test", "password": uuid.uuid4().hex}
+    api("/customer/register", "POST", data)
+    return api("/customer/login", "POST", data)["token"]
+
+owner, member = user("Minh thử nghiệm"), user("Linh thử nghiệm")
+sku, unit = "sku-07617", "unit-07617-can"
+address = {"recipient":"Minh thử nghiệm", "phone":"0900000000", "address":"Tầng 5, khu thử nghiệm"}
+api("/commerce/addresses", "POST", address, owner)
+api("/commerce/wishlist/"+sku,"PUT",None,owner)
+api("/commerce/cart/"+sku,"PUT",{"unitId":unit,"quantity":1},owner)
+key = sku+":"+unit
+quote = api("/commerce/quote","POST",{"productIds":[key]},owner)
+order = api("/commerce/checkout","POST",dict(address,key=uuid.uuid4().hex,payment="cod",
+            productIds=[key],expectedTotal=quote["total"],reviewToken=quote["reviewToken"]),owner)
+room = api("/commerce/group-orders","POST",{"name":"Bữa xế · Team Design","durationMinutes":30},owner)
+group = "/commerce/group-orders/"+room["id"]
+group_route = "/group-order/"+room["inviteCode"]
+api("/commerce/group-orders/join","POST",{"inviteCode":room["inviteCode"]},member)
+api(group+"/items/"+sku,"PUT",{"unitId":unit,"quantity":1},owner)
+for token in (owner,member):
+    api(group+"/ready","POST",{},token)
+
+def visit(page, route, version):
+    page.goto(BASE+route+("&" if "?" in route else "?")+"ui="+version,wait_until="domcontentloaded")
+    expect(page.locator("html")).to_have_attribute("data-storefront-design",version)
+    prefix="/assets-v2/" if version=="v2" else "/assets/"
+    css=page.locator('link[rel="stylesheet"]').evaluate_all("nodes=>nodes.map(x=>new URL(x.href).pathname)")
+    assert css and all(value.startswith(prefix) for value in css),css
+
+def screenshot(page, name, element=None):
+    if not shots:
+        return
+    page.evaluate("document.fonts.ready")
+    (element if element else page).screenshot(path=f"{shots}/{name}.png",animations="disabled")
+
+def no_overflow(page):
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1")
+
+with sync_playwright() as p:
+    browser=p.chromium.launch(executable_path=os.environ["CHROME"],args=["--no-sandbox","--disable-dev-shm-usage","--disable-gpu"])
+    def tab(width,height,token=owner):
+        c=browser.new_context(viewport={"width":width,"height":height},has_touch=width<600,reduced_motion="reduce")
+        if token:
+            c.add_init_script("localStorage.setItem('dop_customer_access_token',"+json.dumps(token)+")")
+        return c,c.new_page()
+
+    for width,height in ((320,740),(390,844),(1440,900)):
+        ctx,page=tab(width,height)
+        for section in ("profile","addresses","wishlist","vouchers","payments"):
+            visit(page,"/account?tab="+section,"v2")
+            frame=page.locator(f'.v2-account-subpage[data-account-section="{section}"]')
+            heading=frame.locator("h1")
+            expect(heading).to_be_visible()
+            expect(heading).to_have_css("font-style","italic")
+            expect(frame).to_have_css("background-color","rgb(255, 246, 230)")
+            no_overflow(page)
+            if section=="profile":
+                expect(frame.locator('input[autocomplete="email"]')).to_have_attribute("readonly","")
+                expect(frame.get_by_text("Email dùng để đăng nhập, không đổi được.")).to_be_visible()
+                expect(frame.get_by_role("button",name="Lưu thay đổi")).to_be_visible()
+                if width==1440:screenshot(page,"account-profile-desktop")
+            if section=="addresses":
+                expect(frame.get_by_text(address["address"],exact=True)).to_be_visible()
+                if width==390:screenshot(page,"addresses-mobile")
+            if section=="payments":
+                expect(frame.get_by_text("Thanh toán khi nhận hàng (COD)",exact=True)).to_be_visible()
+
+        visit(page,"/orders?order="+order["id"]+"&rebuy=1","v2")
+        rebuy=page.locator(".v2-rebuy")
+        expect(rebuy.get_by_role("heading",name="Chọn món muốn mua lại")).to_have_css("font-style","italic")
+        checkbox=rebuy.get_by_role("checkbox",name=re.compile("Lon 250ml"))
+        submit=rebuy.get_by_role("button",name="Thêm món đã chọn")
+        expect(checkbox).to_be_checked()
+        checkbox.evaluate("(e)=>e.scrollIntoView({block:'center'})")
+        checkbox.uncheck()
+        expect(submit).to_be_disabled()
+        checkbox.check()
+        expect(submit).to_be_enabled()
+        expect(rebuy).to_contain_text("11.200đ")
+        no_overflow(page)
+        if width==390:screenshot(page,"rebuy-mobile",rebuy)
+
+        visit(page,group_route,"v2")
+        flow=page.locator(".gs-stage-flow")
+        expect(flow.locator(".gs-kicker")).to_have_text("PHÒNG NHÓM · BƯỚC 3")
+        expect(flow.locator(".gs-steps [aria-current=step]")).to_contain_text("Thanh toán")
+        expect(flow.locator("h1")).to_have_css("color","rgb(255, 255, 255)")
+        expect(flow.locator("h1")).to_have_css("font-style","italic")
+        form=flow.locator("#group-delivery")
+        if width<600:
+            sticky=flow.locator(".gs-foot")
+            expect(sticky).to_have_css("position","sticky")
+            layout=page.locator(".storefront-layout")
+            original=layout.get_attribute("data-keyboard-open")
+            layout.evaluate("(e)=>e.setAttribute('data-keyboard-open','true')")
+            expect(sticky).to_have_css("position","static")
+            layout.evaluate("(e,v)=>v===null?e.removeAttribute('data-keyboard-open'):e.setAttribute('data-keyboard-open',v)",original)
+        for label,value in [("Người nhận",address["recipient"]),("Số điện thoại",address["phone"]),("Địa chỉ giao hàng",address["address"])]:
+            field=form.get_by_label(label,exact=True)
+            field.evaluate("(e)=>e.scrollIntoView({block:'center'})")
+            field.fill(value)
+        button=flow.get_by_role("button",name="Kiểm tra tổng tiền",exact=True)
+        button.evaluate("(e)=>e.scrollIntoView({block:'center'})")
+        button.click()
+        panel=flow.get_by_test_id("group-payment-panel")
+        expect(panel).to_be_visible()
+        expect(panel.get_by_text(address["address"],exact=False)).to_be_visible()
+        expect(flow.get_by_role("button",name="Xác nhận đặt hàng (COD)",exact=True)).to_be_enabled()
+        no_overflow(page)
+        if width in (390,1440):
+            page.evaluate("window.scrollTo(0,0)")
+            screenshot(page,f"group-cod-{width}")
+        assert api(group,token=owner)["status"]=="LOCKED"
+        ctx.close()
+        print(f"PASS {width}px: account tabs, rebuy selection/units, group delivery to COD (no submission)",flush=True)
+
+    ctx,v1=tab(390,844)
+    for route,sel in [("/account?tab=profile",".v2-account-subpage"),(group_route,".gs-stage-flow"),
+                       ("/orders?order="+order["id"]+"&rebuy=1",".v2-rebuy")]:
+        visit(v1,route,"v1")
+        expect(v1.locator(sel)).to_have_count(0)
+    ctx.close()
+    ctx,guest=tab(390,844,None)
+    held=[]
+    guest.route(re.compile(r"/api/products(?:[?]|$)"),lambda r:held.append((r,time.monotonic())))
+    visit(guest,"/products?category=snacks","v2")
+    skeleton=guest.locator(".commerce27-card-skeleton").first
+    expect(skeleton).to_have_count(0)
+    expect(skeleton).to_be_visible(timeout=2600)
+    assert held and time.monotonic()-held[0][1] >= .9
+    held.pop()[0].fulfill(status=503,json={"message":"Fixture unavailable"})
+    expect(guest.get_by_role("heading",name="Chưa tải được sản phẩm")).to_be_visible()
+    expect(guest.get_by_role("button",name="Thử lại")).to_be_visible()
+    expect(skeleton).to_have_count(0)
+    ctx.close()
+    ctx,fast=tab(390,844,None)
+    fast.add_init_script("""window.dopSkeletonSeen=false;
+      new MutationObserver(()=>{if(document.querySelector('.commerce27-card-skeleton')) window.dopSkeletonSeen=true;})
+        .observe(document,{childList:true,subtree:true});""")
+    fast.route(re.compile(r"/api/products(?:[?]|$)"),lambda route:route.fulfill(json=[]))
+    visit(fast,"/products?category=snacks","v2")
+    expect(fast.get_by_role("heading",name="Chưa tìm thấy sản phẩm")).to_be_visible()
+    assert not fast.evaluate("window.dopSkeletonSeen")
+    ctx.close()
+    print("PASS legacy opt-out; V2 skeleton deferred, honest failure, no fast-load flash",flush=True)
+    # Submit exactly one order against the disposable DB to exercise the
+    # actual post-COD tracker and the member's view, not a mocked status.
+    ctx,host=tab(1440,900)
+    visit(host,group_route,"v2")
+    delivery=host.locator("#group-delivery")
+    for label,value in [("Người nhận",address["recipient"]),("Số điện thoại",address["phone"]),("Địa chỉ giao hàng",address["address"])]:
+        delivery.get_by_label(label,exact=True).fill(value)
+    host.get_by_role("button",name="Kiểm tra tổng tiền",exact=True).click()
+    final=host.get_by_role("button",name="Xác nhận đặt hàng (COD)",exact=True)
+    with host.expect_response(lambda r:r.request.method=="POST" and r.url.endswith("/checkout")) as placed:
+        final.click()
+    assert placed.value.ok
+    expect(host.locator(".gs-stage-flow .gs-kicker")).to_have_text("PHÒNG NHÓM · BƯỚC 4")
+    expect(host.locator(".gs-stage-flow .gs-steps [aria-current=step]")).to_contain_text("Theo dõi đơn")
+    assert api(group,token=owner)["status"]=="ORDERED"
+    assert len(api("/commerce/orders",token=owner))==2
+    peer_ctx,peer=tab(390,844,member)
+    visit(peer,group_route,"v2")
+    expect(peer.locator(".gs-stage-flow .gs-kicker")).to_have_text("PHÒNG NHÓM · BƯỚC 4")
+    expect(peer.get_by_role("button",name="Xác nhận đặt hàng (COD)",exact=True)).to_have_count(0)
+    ctx.close()
+    peer_ctx.close()
+    print("PASS fixture-only COD: one group order, real step 4, no submit action for member",flush=True)
+    browser.close()
