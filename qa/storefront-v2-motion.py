@@ -48,10 +48,10 @@ with sync_playwright() as p:
             )
             assert list(mood_rows.values()) == [2,2], mood_rows
         for selector, name, duration, pseudo in [
-            (".v2-mood-pack[data-active=true] .v2-mood-float","v2-stage-bob","4.6s",None),
-            (".v2-mood-pack[data-active=true]","v2-stage-breathe","4.6s","::before"),
-            (".v2-price-sticker","v2-stage-wobble","3.2s",None),
-            (".v2-mood .v2-motion-track-lap","v2-stage-scroll","26s",None),
+            (ART,"v2-zip-bob","4.6s",None),
+            (".v2-mood-pack[data-active=true] .breathe","v2-zip-breathe","4.6s",None),
+            (".v2-price-sticker","v2-zip-wobble","3.2s",None),
+            (".v2-mood-zip .track","v2-zip-slide","26s",None),
             (".v2-ribbon .v2-motion-track-lap","v2-stage-scroll","22s",None),
             (".v2-home-footer-word .v2-motion-track-lap","v2-stage-scroll","50s",None),
             (".v2-combos .v2-motion-track-lap","v2-stage-scroll","40s",None),
@@ -111,7 +111,10 @@ with sync_playwright() as p:
         expect(page.get_by_role("button",name="Buồn ngủ",exact=True)).to_have_attribute("aria-pressed","true")
         assert page.locator(".v2-mood").evaluate("e=>[e.offsetWidth,e.offsetHeight]") == floor_size
         assert page.locator('.v2-mood-tabs button').count() == buttons_before
-        page.wait_for_function("""()=>[...document.querySelectorAll('.v2-mood-backdrop')].every(el=>+getComputedStyle(el).opacity===0)""")
+        page.wait_for_function("""()=>getComputedStyle(document.querySelector('.v2-mood-zip')).backgroundColor==='rgb(242, 184, 26)'""")
+        if not reduced:
+            expect(page.locator(".v2-mood-zip")).to_have_css("transition-duration","0.3s, 0.3s")
+            expect(page.locator(".v2-mood-zip .swap").first).to_have_css("transition-timing-function","cubic-bezier(0.16, 1, 0.3, 1), cubic-bezier(0.16, 1, 0.3, 1)")
 
 
         page_ready(page, "/products?category=snacks", ".product-grid .commerce-product-card")

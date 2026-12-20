@@ -27,45 +27,15 @@
   color:var(--v2-stage-yellow); opacity:.1;
 }
 
-/* Layer positions are stable even without artwork; the mock swaps two already
-   mounted layers with opacity and the same vertical entry/exit curve. */
-.v2-mood-backdrop {
-  position:absolute; inset:0; z-index:-2; opacity:0; pointer-events:none;
-}
-.v2-mood-word[data-active="false"] { visibility:hidden; }
-.v2-mood-word[data-active="false"] .v2-motion-track-lap { animation-play-state:paused; }
-/* Equal-height copy slots avoid moving the pack or starting a full layout pass
-   when the new name has a different line length. */
+/* Equal-height copy slots around the ZIP-direct motion retain responsive layout. */
 .v2-mood-title,.v2-mood-description { display:grid; }
 .v2-mood-title > span,.v2-mood-description > span { grid-area:1 / 1; }
 .v2-mood-title > span[data-active="false"],.v2-mood-description > span[data-active="false"] { visibility:hidden; }
-@media (prefers-reduced-motion:no-preference) {
-  .v2-mood[data-stage-motion="live"] .v2-mood-pack { will-change:opacity,transform; }
-}
-.v2-mood-showcase { width:100%; min-height:var(--v2-pack-size); display:grid; place-items:center; isolation:isolate; }
-.v2-mood-pack {
-  position:relative; width:100%; min-height:inherit; grid-area:1 / 1;
-  display:grid; place-items:center; pointer-events:none;
-  opacity:0; transform:translateY(60px) scale(.92);
-  transition:opacity var(--v2-motion-swap) var(--v2-motion-ease), transform var(--v2-motion-swap) var(--v2-motion-ease);
-}
-.v2-mood-pack[data-active="true"] { z-index:1; opacity:1; transform:translateY(0) scale(1); }
-.v2-mood-float { display:grid; justify-items:center; min-inline-size:0; inline-size:100%; }
-@media (prefers-reduced-motion:no-preference) {
-  /* Keep the filtered pack still inside its own moving surface. */
-  .v2-mood-pack[data-active="true"] .v2-mood-float { will-change:transform; }
-}
-.v2-mood-pack:has(img)::before {
-  content:""; position:absolute; inset:auto 17% 0; height:9%;
-  background:radial-gradient(closest-side,color-mix(in srgb,var(--ink) 55%,transparent),transparent);
-  animation:v2-stage-breathe var(--v2-motion-float) ease-in-out infinite;
-}
-.v2-mood-float,
 #pdp-view.v2-pdp .pdp25-stage:not(.pdp25-stage--combo) > img { animation:v2-stage-bob var(--v2-motion-float) ease-in-out infinite; }
 #pdp-view.v2-pdp .pdp25-stage.has-product-floor:has(> img)::after { animation:v2-stage-breathe var(--v2-motion-float) ease-in-out infinite; }
 .v2-ensemble img { --v2-bob-rise:-10px; animation:v2-stage-bob var(--v2-motion-float) ease-in-out infinite; }
 .v2-ensemble > div:nth-child(even) img { animation-delay:-2.3s; }
-.v2-price-sticker,.v2-card-tag { animation:v2-stage-wobble 3.2s ease-in-out infinite; }
+.v2-card-tag { animation:v2-stage-wobble 3.2s ease-in-out infinite; }
 .v2-drop { position:relative; }
 .v2-drop::after {
   content:""; position:absolute; inset:-20% auto; left:-40%; width:30%; pointer-events:none;
@@ -134,14 +104,12 @@
 @keyframes v2-stage-shine { 0%,55% { transform:translateX(0) skewX(-18deg); } 100% { transform:translateX(567%) skewX(-18deg); } }
 
 @media (max-width:600px) {
-  .v2-mood-pack,#pdp-view.v2-pdp .pdp25-stage { --v2-bob-rise:-16px; }
+  #pdp-view.v2-pdp .pdp25-stage { --v2-bob-rise:-16px; }
 }
 @media (prefers-reduced-motion:reduce) {
   .v2-motion-track-lap,#pdp-view.v2-pdp .pdp25-stage:not(.pdp25-stage--combo) > img,
   #pdp-view.v2-pdp .pdp25-stage.has-product-floor:has(> img)::after,#pdp-view.v2-pdp .v2-pdp-sale { animation:none; }
-  .v2-mood,.v2-mood-pack,
   :is(#catalog-view.v2-catalog:not([data-view="list"]) .product-grid, #pdp-view.v2-pdp .v2-pdp-shelf-grid) :is(.commerce-product-card,.product-media img),
   :is(#catalog-view.v2-catalog:not([data-view="list"]) .product-grid, #pdp-view.v2-pdp .v2-pdp-shelf-grid) .product-media::after { transition:none; }
-  .v2-mood-backdrop,.v2-mood-pack:not([data-active="true"]) { display:none; }
   .v2-stage-home :is(.v2-act,.v2-pick):active:not(:disabled) { scale:none; }
 }

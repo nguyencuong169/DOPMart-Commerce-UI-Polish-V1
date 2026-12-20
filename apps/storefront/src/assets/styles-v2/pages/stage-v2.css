@@ -212,10 +212,6 @@
   width:auto; max-width:96%; height:calc(var(--v2-pack-size) * .84375); margin-block-end:var(--v2-mood-foot);
   filter:drop-shadow(0 clamp(18px,2.36vw,34px) clamp(13px,2.1vw,30px) color-mix(in srgb,var(--ink) 38%,transparent));
 }
-.v2-stage-home .v2-mood-pack:has(img)::before {
-  inset:auto 50% clamp(12px,1.53vw,22px) auto; translate:50% 0;
-  width:min(67%,360px); height:clamp(27px,3.75vw,54px); border-radius:50%; filter:blur(4px);
-}
 .v2-stage-home .v2-mood .v2-wordmark { font-size:clamp(140px,20.84vw,300px); inset-block-end:clamp(-96px,-6.67vw,-38px); line-height:.8; letter-spacing:-.06em; }
 .v2-stage-home .v2-price-sticker {
   inset:clamp(15px,3.89vw,56px) clamp(4px,1.95vw,28px) auto auto;
@@ -382,12 +378,9 @@
 .v2-stage-home .v2-office .v2-home-office-board:hover { background:var(--v2-stage-wine); }
 
 /* Offscreen animations resume where they stopped; transitions still use the mock timings. */
-.v2-stage-home [data-stage-motion="idle"] :is(.v2-motion-track-lap,.v2-price-sticker,.v2-card-tag,.v2-mood-float,.v2-ensemble img),
+.v2-stage-home [data-stage-motion="idle"] :is(.v2-motion-track-lap,.v2-price-sticker,.v2-card-tag,.v2-ensemble img),
 .v2-stage-home [data-stage-motion="idle"] .v2-drop::after,
-.v2-stage-home [data-stage-motion="idle"] .v2-mood-pack::before,
-.v2-stage-home .v2-deals[data-stage-motion="idle"]::before,
-.v2-stage-home .v2-mood-pack[data-active="false"] .v2-mood-float,
-.v2-stage-home .v2-mood-pack[data-active="false"]::before { animation-play-state:paused; }
+.v2-stage-home .v2-deals[data-stage-motion="idle"]::before { animation-play-state:paused; }
 
 @media(max-width:1150px) and (min-width:901px) {
   .v2-stage-home .v2-mood-tabs button { padding-inline:clamp(8px,calc((100vw - 900px) * .04),18px); }

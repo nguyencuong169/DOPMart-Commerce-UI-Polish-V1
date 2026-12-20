@@ -3,7 +3,6 @@ import { computed, onMounted, onBeforeUnmount, ref } from 'vue';
 import { ArrowRight } from '@lucide/vue';
 import { RouterLink } from 'vue-router';
 import ProductArtworkImage from '../components/common/ProductArtworkImage.vue';
-import MotionTrack from './MotionTrack.vue';
 import { useBrowseBasket } from '../composables/useBrowseBasket';
 import { formatMoney } from '../utils/formatMoney';
 import type { Product } from '../types';
@@ -12,10 +11,10 @@ const props=defineProps<{products:readonly Product[]}>();
 const basket=useBrowseBasket();
 const busy=ref(false);
 const scenes = [
-  { id:'sleepy', color:'yellow', label:'Buồn ngủ', title:'Đánh thức\nbuổi chiều.', word:'TỈNH TÁO', sku:'sku-07617', category:'drinks' },
-  { id:'deadline', color:'purple', label:'Chạy deadline', title:'Mát đầu,\ngõ tiếp.', word:'MÁT LẠNH', sku:'sku-00334', category:'candy' },
-  { id:'hungry', color:'orange', label:'Đói bụng', title:'Cứu đói\ntrước giờ trưa.', word:'GIÒN RỤM', sku:'sku-12880', category:'snacks' },
-  { id:'sweet', color:'sun', label:'Cần ngọt', title:'Một vốc dẻo,\nvui cả chiều.', word:'DẺO DẺO', sku:'sku-03188',category:'candy' },
+  { id:'sleepy', label:'Buồn ngủ', title:'Đánh thức\nbuổi chiều.', word:'TỈNH TÁO', sku:'sku-07617', category:'drinks' },
+  { id:'deadline', label:'Chạy deadline', title:'Mát đầu,\ngõ tiếp.', word:'MÁT LẠNH', sku:'sku-00334', category:'candy' },
+  { id:'hungry', label:'Đói bụng', title:'Cứu đói\ntrước giờ trưa.', word:'GIÒN RỤM', sku:'sku-12880', category:'snacks' },
+  { id:'sweet', label:'Cần ngọt', title:'Một vốc dẻo,\nvui cả chiều.', word:'DẺO DẺO', sku:'sku-03188',category:'candy' },
 ] as const;
 type MoodId = (typeof scenes)[number]['id'];
 const selected = ref<MoodId>('sleepy');
@@ -23,36 +22,6 @@ const moodSection = ref<HTMLElement>();
 const warmMoodArtwork = ref(false);
 const visitedMoods = ref(new Set<MoodId>([selected.value]));
 let warmObserver: IntersectionObserver | undefined;
-const backdrop = ref<HTMLElement>();
-let colorAnimation: Animation | undefined;
-let colorFlight: { from: string; to: string } | undefined;
-const sceneColor = (id:MoodId) => 'var(--v2-stage-'+scenes.find(scene=>scene.id===id)!.color+')';
-
-function fadeSceneColor(fromId: MoodId, toId: MoodId) {
-  const target=backdrop.value;
-  const next=sceneColor(toId);
-  let old=sceneColor(fromId);
-  const progress=colorAnimation?.effect?.getComputedTiming().progress ?? 0;
-  if (colorFlight) {
-    if (progress <= 0) old=colorFlight.from;
-    else if (progress < 1) {
-      const color='color-mix(in srgb, '+colorFlight.from+' '+(100-100*progress)+'%, '+colorFlight.to+')';
-      if (CSS.supports('background-color',color)) old=color;
-    }
-  }
-  colorAnimation?.cancel();
-  colorAnimation=undefined;
-  colorFlight=undefined;
-  if (!target || !target.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  // New stage is a solid CSS color below. Only the surface with the outgoing
-  // color fades out: no per-frame painting or blending of the entire section.
-  target.style.backgroundColor=old;
-  colorFlight={from:old,to:next};
-  const animation=target.animate([{opacity:1},{opacity:0}],{duration:300,easing:'cubic-bezier(.16,1,.3,1)'});
-  colorAnimation=animation;
-  animation.onfinish=()=>{if(colorAnimation===animation){colorAnimation=undefined;colorFlight=undefined;}};
-}
-
 const scene = computed(() => scenes.find(s=>s.id===selected.value)!);
 const moodLayers = computed(() => scenes.map(s => {
   const product = props.products.find(p=>p.id===s.sku)
@@ -68,7 +37,6 @@ const moodUnit = computed(() => moodPick.value.unit);
 const moodArtwork = computed(() => moodPick.value.artwork);
 function pickMood(id: MoodId) {
   if (selected.value === id) return;
-  fadeSceneColor(selected.value,id);
   visitedMoods.value.add(id);
   selected.value = id;
 }
@@ -95,13 +63,15 @@ async function addMood() {
   try { await basket.add(item.id,1,moodUnit.value?.id); } finally { busy.value=false; }
 }
 onMounted(scheduleMoodWarmup);
-onBeforeUnmount(()=>{warmObserver?.disconnect();colorAnimation?.cancel();});
+onBeforeUnmount(()=>warmObserver?.disconnect());
 </script>
 <template>
-    <section ref="moodSection" class="v2-mood" :data-tone="scene.id" aria-labelledby="v2-mood-title">
-      <span ref="backdrop" class="v2-mood-backdrop" aria-hidden="true" />
-      <MotionTrack v-for="item in scenes" :key="item.id" class="v2-wordmark v2-mood-word"
-        :data-active="selected===item.id" :text="item.word" />
+    <section ref="moodSection" class="v2-mood v2-mood-zip" :data-tone="scene.id" aria-labelledby="v2-mood-title">
+      <div class="v2-wordmark v2-zip-word" aria-hidden="true">
+        <div class="track">
+          <span v-for="copy in 2" :key="copy" class="giant">{{ scene.word }}</span>
+        </div>
+      </div>
       <div class="v2-wrap v2-mood-layout">
         <div class="v2-mood-copy">
           <p class="v2-kicker">SÂN KHẤU THEO MOOD · {{ scene.label }}</p>
@@ -124,14 +94,15 @@ onBeforeUnmount(()=>{warmObserver?.disconnect();colorAnimation?.cancel();});
         <div class="v2-mood-art">
           <div class="v2-mood-showcase" :role="moodArtwork ? 'img' : undefined" :aria-label="moodArtwork?.name">
             <!-- Keep the layers mounted, as in the mock: selection, opacity and movement change on the same frame. -->
-            <span v-for="item in moodLayers" :key="item.id" class="v2-mood-pack" :data-tone="item.id"
+            <span v-for="item in moodLayers" :key="item.id" class="v2-mood-pack swap" :data-tone="item.id"
               :data-active="item.id===selected" aria-hidden="true">
-              <span v-if="item.artwork && (warmMoodArtwork || visitedMoods.has(item.id))" class="v2-mood-float">
-                <ProductArtworkImage :product="item.artwork" alt="" eager @load="decodeMoodArtwork" />
-              </span>
+              <template v-if="item.artwork && (warmMoodArtwork || visitedMoods.has(item.id))">
+                <span class="breathe" />
+                <ProductArtworkImage class="bob" :product="item.artwork" alt="" eager @load="decodeMoodArtwork" />
+              </template>
             </span>
           </div>
-          <span v-if="moodProduct" class="v2-price-sticker"><strong>{{ moodPrice }}</strong><small>{{ moodUnit?.name || moodProduct.unit }}</small></span>
+          <span v-if="moodProduct" class="v2-price-sticker wobble"><strong>{{ moodPrice }}</strong><small>{{ moodUnit?.name || moodProduct.unit }}</small></span>
         </div>
       </div>
     </section>
