@@ -1,10 +1,25 @@
 /* V2 type floor. The shared commerce sheets were copied with 10-11px captions;
-   V2 labels never go below --v2-stage-label-size. Loaded last, V2 only. */
+   V2 labels never go below --v2-stage-label-size. Loaded last in the V3 bundle. */
 [data-storefront-design="v3"] .storefront-layout .commerce-product-card :is(.product-top .badge.badge, .price-col .price-was),
 [data-storefront-design="v3"] .storefront-layout #deals-view .commerce-product-card .product-top .badge.badge-sale,
 [data-storefront-design="v3"] .storefront-layout .commerce28-eyebrow,
 [data-storefront-design="v3"] .storefront-layout :is(.campaign-eyebrow, .campaign-note) {
   font-size: var(--v2-stage-label-size);
+}
+/* Fixed ticket ink/paper keeps the discount readable on any pack colour. */
+[data-storefront-design="v3"] .storefront-layout .commerce-product-card .product-top .badge.badge-sale,
+[data-storefront-design="v3"] .storefront-layout #v2-community-page .commerce-product-card .product-top .badge.badge-sale,
+[data-storefront-design="v3"] .storefront-layout #deals-view .commerce-product-card .product-top .badge.badge-sale,
+[data-storefront-design="v3"] .storefront-layout #catalog-view #catalog-results .commerce-product-card .product-top .badge.badge-sale {
+  background: var(--v2-stage-cream);
+  color: var(--v2-stage-wine);
+  border: 1px solid var(--v2-stage-wine);
+  font-size: clamp(.8125rem, 1.12vw, 1rem);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  padding-inline: .25em;
+  transform: none;
 }
 [data-storefront-design="v3"] .storefront-layout .mobile-bnav .bnav-label {
   font-size: var(--v2-stage-label-size);

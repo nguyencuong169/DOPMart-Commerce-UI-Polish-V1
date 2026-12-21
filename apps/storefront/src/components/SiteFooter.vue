@@ -28,7 +28,7 @@ const switchBlock = computed(() => {
   return '';
 });
 const switchLinks = computed(() => otherDesigns.map(name => {
-  const stageOnly = route.name === 'stage-community' || route.name === 'stage-news';
+  const stageOnly = route.name === 'stage-news';
   const target = new URL(window.location.origin + (name === 'v1' && stageOnly ? '/' : route.fullPath));
   target.searchParams.set('ui', name);
   return { name, href: target.href };
@@ -66,7 +66,7 @@ onBeforeUnmount(()=>media?.removeEventListener('change',syncViewport));
     </template>
     <template v-else>
     <details class="footer-group" :open="desktop"><summary>Mua sắm <ChevronDown :size="16" aria-hidden="true"/></summary>
-      <nav aria-label="Mua sắm"><RouterLink to="/products">Tất cả sản phẩm</RouterLink><RouterLink v-for="category in shopCategories" :key="category.id" :to="`/products?category=${encodeURIComponent(category.id)}`">{{ category.name }}</RouterLink></nav>
+      <nav aria-label="Mua sắm"><RouterLink to="/products">Tất cả sản phẩm</RouterLink><RouterLink to="/community">Gian hàng liên kết</RouterLink><RouterLink v-for="category in shopCategories" :key="category.id" :to="`/products?category=${encodeURIComponent(category.id)}`">{{ category.name }}</RouterLink></nav>
     </details>
     <details class="footer-group" :open="desktop"><summary>Khách hàng <ChevronDown :size="16" aria-hidden="true"/></summary>
       <nav aria-label="Hỗ trợ"><RouterLink  :to="groupCartEntry">Đặt nhóm</RouterLink><RouterLink to="/account">Tài khoản của tôi</RouterLink><RouterLink to="/orders">Theo dõi đơn hàng</RouterLink><RouterLink to="/cart">Giỏ hàng</RouterLink><RouterLink to="/deals">Ưu đãi</RouterLink></nav>

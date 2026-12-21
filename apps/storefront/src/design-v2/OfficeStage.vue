@@ -1,33 +1,10 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import {
-  ArrowRight,
-  Boxes,
-  Check,
-  Clock3,
-  MessageSquare,
-  Newspaper,
-  Plus,
-  Store,
-  UserRound,
-  UsersRound,
-} from '@lucide/vue';
+import { ArrowRight, Boxes, MessageSquare, Newspaper, Store, UsersRound } from '@lucide/vue';
 import { RouterLink, useRoute } from 'vue-router';
-import ProductArtworkImage from '../components/common/ProductArtworkImage.vue';
-import { useBrowseBasket } from '../composables/useBrowseBasket';
 import { connected, request, sessionReady } from '../services/customer';
-import {
-  hasPartnerStoresSnapshot,
-  loadPartnerStores,
-  partnerStores,
-  partnerStoresError,
-  partnerStoresLoading,
-} from '../stores/catalog';
-import type { PartnerStorePublic, Product } from '../types';
-import { formatMoney } from '../utils/formatMoney';
 import MotionTrack from './MotionTrack.vue';
-import { stageTone } from './packTone';
-import { stageArtwork, stageAvailable, stageBasketState, stageUnit } from './stageMerchandising';
+import PartnerMarket from '../components/PartnerMarket.vue';
 
 type NewsNotice = { id: string; title: string; body: string; createdAt: string };
 const route = useRoute();
@@ -44,50 +21,6 @@ const officeGuides = [
   { label: 'Combo', title: 'Xem các combo đang bán', icon: Store, to: '/products?category=combo', tone: 'combo' },
   { label: 'Hướng dẫn', title: 'Mua cùng đồng nghiệp', icon: UsersRound, to: '/group-orders', tone: 'group' },
 ] as const;
-
-const boothFilter = ref<'all' | 'open' | 'closed'>('all');
-const addingSku = ref<string | null>(null);
-const { add, lines: basketLines, blocked: groupBlocked, forGroup } = useBrowseBasket();
-
-const openBoothCount = computed(() => partnerStores.filter(st => st.isOpenNow).length);
-const closedBoothCount = computed(() => partnerStores.filter(st => !st.isOpenNow).length);
-const filteredBooths = computed(() =>
-  partnerStores.filter(st => {
-    if (boothFilter.value === 'open') return st.isOpenNow;
-    if (boothFilter.value === 'closed') return !st.isOpenNow;
-    return true;
-  }),
-);
-
-function boothStatusLabel(st: PartnerStorePublic) {
-  if (st.isOpenNow) return 'Đang nhận đơn';
-  if (st.availability === 'outside_hours') return 'Ngoài giờ mở bán';
-  return 'Đang tạm nghỉ';
-}
-
-function dishPrice(product: Product) {
-  return stageUnit(product)?.price ?? product.price;
-}
-
-function dishUnitName(product: Product) {
-  return stageUnit(product)?.name || product.unit || 'món';
-}
-
-function dishBasket(product: Product) {
-  return stageBasketState(product, basketLines.value);
-}
-
-async function quickAddDish(store: PartnerStorePublic, product: Product) {
-  if (!store.isOpenNow || !stageAvailable(product) || groupBlocked.value || addingSku.value) return;
-  const basket = dishBasket(product);
-  if (basket.atLimit) return;
-  addingSku.value = product.id;
-  try {
-    await add(product.id, 1, stageUnit(product)?.id);
-  } finally {
-    addingSku.value = null;
-  }
-}
 
 function displayDate(value: string) {
   const parsed = new Date(value);
@@ -118,11 +51,7 @@ watch([isNews, connected], () => {
   nextCursor.value = null;
   loading.value = false;
   failed.value = false;
-  if (isNews.value) {
-    void loadNews();
-  } else {
-    void loadPartnerStores();
-  }
+  if (isNews.value) void loadNews();
 }, { immediate: true, flush: 'sync' });
 </script>
 
@@ -179,14 +108,8 @@ watch([isNews, connected], () => {
     </div>
   </main>
   <main v-else id="v2-community-page" class="v2-office-stage" lang="vi">
-    <section class="v2-office-hero v2-office-hero--community" aria-labelledby="v2-community-title">
-      <MotionTrack class="v2-office-watermark" text="RAO VẶT" />
-      <div class="v2-office-wrap">
-        <p class="v2-office-kicker">Cộng đồng DOP</p>
-        <h1 id="v2-community-title">Rao vặt &amp;<br>gian hàng đồng nghiệp.</h1>
-      </div>
-    </section>
-    <div class="v2-office-wrap v2-office-body v2-office-community-content">
+    <PartnerMarket stage />
+    <div class="v2-office-wrap v2-office-body market-community-more">
       <div class="v2-office-community-grid">
         <section class="v2-office-box" aria-labelledby="v2-office-board">
           <span class="v2-office-badge"><MessageSquare :size="16" /> Rao vặt</span>
@@ -201,150 +124,6 @@ watch([isNews, connected], () => {
         </aside>
       </div>
 
-      <section id="v2-office-shops" aria-labelledby="v2-office-shops-title">
-        <div class="v2-office-row-head v2-office-shops-head">
-          <div>
-            <p class="v2-office-kicker v2-office-shops-kicker">SÂN KHẤU GIAN HÀNG LIÊN KẾT</p>
-            <h2 id="v2-office-shops-title">Gian hàng đồng nghiệp</h2>
-          </div>
-          <div v-if="partnerStores.length" class="v2-booth-filters" role="group" aria-label="Lọc trạng thái gian hàng">
-            <button
-              type="button"
-              :aria-pressed="boothFilter === 'all'"
-              @click="boothFilter = 'all'"
-            >
-              Tất cả · {{ partnerStores.length }}
-            </button>
-            <button
-              type="button"
-              :aria-pressed="boothFilter === 'open'"
-              @click="boothFilter = 'open'"
-            >
-              Đang nhận đơn · {{ openBoothCount }}
-            </button>
-            <button
-              v-if="closedBoothCount > 0"
-              type="button"
-              :aria-pressed="boothFilter === 'closed'"
-              @click="boothFilter = 'closed'"
-            >
-              Tạm nghỉ · {{ closedBoothCount }}
-            </button>
-          </div>
-        </div>
-
-        <div v-if="partnerStoresLoading && !hasPartnerStoresSnapshot" class="v2-office-box v2-office-shop-empty" role="status">
-          <Store :size="30" :stroke-width="1.5" aria-hidden="true" />
-          <p>Đang tải danh sách gian hàng liên kết…</p>
-        </div>
-        <div v-else-if="partnerStoresError && !partnerStores.length" class="v2-office-box v2-office-shop-empty">
-          <Store :size="30" :stroke-width="1.5" aria-hidden="true" />
-          <p>Chưa tải được danh sách gian hàng. Vui lòng thử lại.</p>
-          <button type="button" class="v2-office-action" @click="loadPartnerStores(true)">Thử lại</button>
-        </div>
-        <div v-else-if="!partnerStores.length" class="v2-office-box v2-office-shop-empty">
-          <Store :size="30" :stroke-width="1.5" aria-hidden="true" />
-          <p>Hiện chưa có gian hàng liên kết nào mở kệ.</p>
-        </div>
-        <div v-else-if="!filteredBooths.length" class="v2-office-box v2-office-shop-empty">
-          <Store :size="30" :stroke-width="1.5" aria-hidden="true" />
-          <p>Không có gian hàng nào trong nhóm trạng thái này.</p>
-          <button type="button" class="v2-office-action" @click="boothFilter = 'all'">Xem tất cả gian hàng</button>
-        </div>
-        <div v-else class="v2-partner-booth-list">
-          <article
-            v-for="st in filteredBooths"
-            :key="st.id"
-            class="v2-partner-booth"
-            :data-store-id="st.id"
-            :data-store-tone="st.themeTone"
-            :data-store-closed="!st.isOpenNow || undefined"
-          >
-            <span class="v2-booth-awning" aria-hidden="true"><i v-for="n in 9" :key="n" /></span>
-            <header class="v2-booth-header">
-              <div class="v2-booth-copy">
-                <div class="v2-booth-badges">
-                  <span class="v2-booth-status">{{ boothStatusLabel(st) }}</span>
-                  <span class="v2-booth-hours"><Clock3 :size="14" aria-hidden="true" /> {{ st.dailyHours || 'Mở xuyên ngày' }}</span>
-                  <span class="v2-booth-count">{{ st.activeProductCount }} món</span>
-                </div>
-                <h3>{{ st.name }}</h3>
-                <p v-if="st.tagline" class="v2-booth-tagline">{{ st.tagline }}</p>
-                <p v-if="st.description" class="v2-booth-desc">{{ st.description }}</p>
-                <div v-if="st.ownerName || st.contactInfo" class="v2-booth-owner">
-                  <span v-if="st.ownerName"><UserRound :size="14" aria-hidden="true" /> {{ st.ownerName }}</span>
-                  <span v-if="st.contactInfo">· {{ st.contactInfo }}</span>
-                </div>
-              </div>
-              <div class="v2-booth-cta">
-                <RouterLink
-                  class="v2-booth-visit"
-                  :to="{ name: 'catalog', query: { store: st.id } }"
-                >
-                  Xem kệ gian hàng <ArrowRight :size="17" aria-hidden="true" />
-                </RouterLink>
-              </div>
-            </header>
-
-            <div class="v2-booth-shelf">
-              <p v-if="!st.isOpenNow" class="v2-booth-paused-note" role="status">
-                {{
-                  st.availability === 'outside_hours'
-                    ? `Gian hàng nhận đơn trong khung giờ ${st.dailyHours} (giờ Việt Nam). Bạn vẫn có thể xem trước thực đơn.`
-                    : 'Gian hàng hiện đang tạm nghỉ nhận đơn mới. Các món bên dưới sẽ mở đặt lại ngay khi chủ quầy bật bán.'
-                }}
-              </p>
-
-              <div v-if="st.previewProducts.length" class="v2-booth-dishes">
-                <article
-                  v-for="prod in st.previewProducts"
-                  :key="prod.id"
-                  class="v2-booth-dish"
-                  :data-v2-tone="stageTone(stageArtwork(prod))"
-                >
-                  <RouterLink
-                    class="v2-booth-dish-art"
-                    :to="{ name: 'pdp', query: { id: prod.id } }"
-                    tabindex="-1"
-                    aria-hidden="true"
-                  >
-                    <ProductArtworkImage :product="stageArtwork(prod)" alt="" />
-                  </RouterLink>
-                  <div class="v2-booth-dish-body">
-                    <RouterLink class="v2-booth-dish-name" :to="{ name: 'pdp', query: { id: prod.id } }">
-                      {{ prod.name }}
-                    </RouterLink>
-                    <p class="v2-booth-dish-price">
-                      <strong>{{ formatMoney(dishPrice(prod)) }}</strong>
-                      <small>/ {{ dishUnitName(prod) }}</small>
-                    </p>
-                    <button
-                      type="button"
-                      class="v2-booth-pick"
-                      :data-in-basket="dishBasket(prod).quantity > 0 || undefined"
-                      :disabled="!st.isOpenNow || !stageAvailable(prod) || groupBlocked || addingSku === prod.id || dishBasket(prod).atLimit"
-                      :aria-busy="addingSku === prod.id || undefined"
-                      @click="quickAddDish(st, prod)"
-                    >
-                      <Check v-if="dishBasket(prod).quantity > 0 && st.isOpenNow" :size="15" aria-hidden="true" />
-                      <Plus v-else-if="st.isOpenNow && stageAvailable(prod) && !dishBasket(prod).atLimit" :size="16" aria-hidden="true" />
-                      <span v-if="!st.isOpenNow">{{ st.availability === 'outside_hours' ? 'Ngoài giờ' : 'Tạm nghỉ' }}</span>
-                      <span v-else-if="!stageAvailable(prod)">Hết hàng</span>
-                      <span v-else-if="dishBasket(prod).atLimit">Đã đủ</span>
-                      <span v-else-if="dishBasket(prod).quantity > 0">Trong giỏ · {{ dishBasket(prod).quantity }}</span>
-                      <span v-else>{{ forGroup ? 'Thêm nhóm' : 'Thêm vào giỏ' }}</span>
-                    </button>
-                  </div>
-                </article>
-              </div>
-              <div v-else class="v2-booth-empty-menu">
-                <Store :size="22" :stroke-width="1.6" aria-hidden="true" />
-                <span>Gian hàng đang cập nhật thực đơn cho đợt mở bán kế tiếp.</span>
-              </div>
-            </div>
-          </article>
-        </div>
-      </section>
     </div>
   </main>
 </template>

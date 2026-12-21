@@ -28,17 +28,18 @@ import { comboComposition, comboComponents } from '../stores/catalog';
 import { stageTone, stageTones } from '@storefront-pack-tone';
 import ComboArtwork from './common/ComboArtwork.vue';
 const props = withDefaults(
-  defineProps<{ product: Product; loading?: boolean; eager?: boolean; stageAdd?: boolean; smallestUnit?: boolean; shelfContext?: ShelfBadgeContext; searchTitle?: SearchCardTitle }>(),
+  defineProps<{ product: Product; loading?: boolean; eager?: boolean; stageAdd?: boolean; smallestUnit?: boolean; detailUnit?: ProductUnit; shelfContext?: ShelfBadgeContext; searchTitle?: SearchCardTitle }>(),
   { shelfContext: 'default' },
 );
 const emit = defineEmits<{ wish: [id: string] }>();
+defineSlots<{ purchase?(): unknown }>();
 const v2 = __STOREFRONT_DESIGN__ !== 'v1';
 const v3 = __STOREFRONT_DESIGN__ === 'v3';
 const cardEl = ref<HTMLElement | null>(null);
 const favorite = computed(() => commerce.wishlist.includes(props.product.id));
 const homeUnit = computed(() => !v2 && props.smallestUnit ? smallestHomeUnit(props.product) : undefined);
 const displayed = computed(() => homeUnit.value ? homeUnitDisplay(props.product, homeUnit.value) : props.product);
-const detailLink = computed(() => homeUnitDetailLink(props.product.id, homeUnit.value));
+const detailLink = computed(() => homeUnitDetailLink(props.product.id, props.detailUnit ?? homeUnit.value));
 const soldOut = computed(() => stockLimit(props.product, homeUnit.value?.multiplier) === 0);
 const badge = computed(() => resolveCardBadge(displayed.value, props.shelfContext));
 const priceUnitLabel = computed(() => homeUnit.value ? null : resolveCardPriceUnit(props.product));
@@ -200,7 +201,7 @@ onBeforeUnmount(() => {
     :data-v2-tone="paperTone && 'pack'"
     :data-combo-count="comboTones.length || undefined"
     :style="paperTone"
-    :class="{ loading, 'commerce-combo-card': product.category === 'combo', 'commerce-sold-out': soldOut && !loading, 'has-unit-picker-open': showUnitPicker }"
+    :class="{ loading, 'commerce-combo-card': product.category === 'combo', 'commerce-sold-out': soldOut && !loading && !$slots.purchase, 'has-unit-picker-open': showUnitPicker }"
     :aria-busy="loading || adding || stepping || wishing || undefined"
   >
     <span v-if="comboTones.length" class="v2-combo-columns" aria-hidden="true"><i v-for="(tone, i) in comboTones" :key="i" data-v2-tone="pack" :style="tone" /></span>
@@ -238,7 +239,7 @@ onBeforeUnmount(() => {
         <ComboArtwork v-if="components.length" :items="components" :eager="eager" floor />
         <ProductArtworkImage v-else-if="!isCombo" class="product-img" :product="displayed" :eager="eager" />
       </RouterLink>
-      <div v-if="soldOut && !loading" class="commerce-stock-ribbon">
+      <div v-if="soldOut && !loading && !$slots.purchase" class="commerce-stock-ribbon">
         <strong>{{ displayedStock > 0 ? 'Tạm hết hàng' : 'Hết hàng' }}</strong>
         <span>{{ displayedStock > 0 ? 'Số lượng đang được giữ cho các đơn khác' : 'Nhắn DOP để yêu cầu nhập lại' }}</span>
       </div>
@@ -268,6 +269,8 @@ onBeforeUnmount(() => {
     <div class="product-bottom">
       <PriceDisplay :price="displayed.price" :old-price="displayed.oldPrice" :unit-label="priceUnitLabel" />
 
+      <slot v-if="$slots.purchase" name="purchase" />
+      <template v-else>
       <!-- Inline Quantity Stepper (- qty +) when single-unit item is already in cart -->
       <div v-if="!hasUnits && inCart > 0 && !soldOut" class="card-qty-stepper" role="group" :aria-label="'Số lượng ' + product.name + ' trong giỏ'">
         <button
@@ -315,6 +318,7 @@ onBeforeUnmount(() => {
         <span v-if="hasUnits && inCart > 0 && !adding && !showAdded" class="cart-unit-badge-count" aria-hidden="true">{{ inCart }}</span>
         <span class="add-caption sr-only" aria-live="polite">{{ adding ? 'Đang thêm' : showAdded ? 'Đã thêm' : soldOut ? 'Hết hàng' : atLimit ? 'Đã đủ' : hasUnits && inCart > 0 ? `Chọn quy cách (${inCart})` : addLabel }}</span>
       </button>
+      </template>
     </div>
 
     <!-- Mobile Backdrop for Bottom-Sheet Unit Picker -->

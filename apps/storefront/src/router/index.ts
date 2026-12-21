@@ -35,7 +35,7 @@ const scrollBehavior:RouterScrollBehavior=async(to,from,savedPosition)=>{
     const target=document.getElementById(to.hash.slice(1));
     if(target)return {el:target,top:Number.parseFloat(getComputedStyle(target).scrollMarginTop)||0,behavior:'instant'};
   }
-  if(groupStage&&to.name==='stage-community'&&to.hash==='#v2-office-shops'){
+  if((to.name==='stage-community'||to.name==='partner-market')&&to.hash==='#v2-office-shops'){
     await nextTick();
     const target=document.getElementById('v2-office-shops');
     if(target && router.currentRoute.value.fullPath===to.fullPath) return {el:target,top:130,behavior:'instant'};
@@ -68,10 +68,13 @@ export const router = createRouter({ history: createWebHistory(routeBase),
   { name: 'catalog', path: '/products', component: CatalogPage },
   { name: 'pdp', path: '/product', component: ProductDetailPage },
   ...(__STOREFRONT_DESIGN__ !== 'v1' ? [
-    { name: 'stage-community', path: '/community', component: () => import('@storefront-stage/OfficeStage.vue') },
+    { name: 'stage-community', path: '/community', alias: '/partner-stores', component: () => import('@storefront-stage/OfficeStage.vue') },
     { name: 'stage-news', path: '/news', component: () => import('@storefront-stage/OfficeStage.vue') },
     { name: 'stage-not-found', path: '/:pathMatch(.*)*', component: () => import('@storefront-stage/NotFoundStage.vue') },
-  ] : [{ path: '/:pathMatch(.*)*', redirect: '/' }]),
+  ] : [
+    { name: 'partner-market', path: '/community', alias: '/partner-stores', component: () => import('../pages/PartnerMarketPage.vue') },
+    { path: '/:pathMatch(.*)*', redirect: '/' },
+  ]),
 ] });
 
 router.beforeEach(async to=>{

@@ -1,0 +1,325 @@
+<script setup lang="ts">
+import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { ArrowRight, Check, Clock3, Plus, Search, Store, UserRound } from '@lucide/vue';
+import { RouterLink } from 'vue-router';
+import ProductArtworkImage from './common/ProductArtworkImage.vue';
+import ProductCard from './ProductCard.vue';
+import { actions } from '../runtime/storefront';
+import { useBrowseBasket } from '../composables/useBrowseBasket';
+import { hasPartnerStoresSnapshot, loadPartnerStores, refreshProducts, partnerStores, partnerStoresError, partnerStoresLoading, products } from '../stores/catalog';
+import { connected } from '../services/customer';
+import type { PartnerStorePublic, Product } from '../types';
+import { formatMoney } from '../utils/formatMoney';
+import { normalizeSearch } from '../utils/smartSearch';
+import { homeUnitDetailLink } from '../utils/homeSaleUnit';
+import { sameStageOffer, stageArtwork, stageAvailable, stageBasketState, stageUnit } from '../utils/stageSalePresentation';
+
+defineProps<{ stage?: boolean }>();
+let active = false;
+let refreshTimer: number | undefined;
+function refreshVisibleMarket() {
+  if (!document.hidden) void loadPartnerStores();
+}
+onMounted(() => {
+  active = true;
+  refreshVisibleMarket();
+  document.addEventListener('visibilitychange', refreshVisibleMarket);
+  window.addEventListener('online', refreshVisibleMarket);
+  refreshTimer = window.setInterval(refreshVisibleMarket, 25_000);
+});
+onUnmounted(() => {
+  active = false;
+  window.clearInterval(refreshTimer);
+  document.removeEventListener('visibilitychange', refreshVisibleMarket);
+  window.removeEventListener('online', refreshVisibleMarket);
+});
+const boothFilter = ref<'all' | 'open' | 'closed'>('all');
+const shopQuery = ref('');
+const addingSku = ref<string | null>(null);
+const addFeedback = ref<{ storeId: string; message: string } | null>(null);
+const { add, lines: basketLines, blocked: groupBlocked, forGroup, target } = useBrowseBasket();
+
+const openBoothCount = computed(() => partnerStores.filter(st => st.isOpenNow).length);
+const closedBoothCount = computed(() => partnerStores.filter(st => !st.isOpenNow).length);
+const searchTerms = computed(() => normalizeSearch(shopQuery.value).trim().split(/\s+/).filter(Boolean));
+const filteredBooths = computed(() => partnerStores.filter(store => {
+  if (boothFilter.value === 'open' && !store.isOpenNow) return false;
+  if (boothFilter.value === 'closed' && store.isOpenNow) return false;
+  const text = normalizeSearch([store.name, store.tagline].filter(Boolean).join(' '));
+  return searchTerms.value.every(term => text.includes(term));
+}));
+function resetFilters() {
+  shopQuery.value = '';
+  boothFilter.value = 'all';
+}
+
+function boothStatusLabel(st: PartnerStorePublic) {
+  if (st.isOpenNow) return 'Đang nhận đơn';
+  if (st.availability === 'outside_hours') return 'Ngoài giờ mở bán';
+  return 'Đang tạm nghỉ';
+}
+
+function dishPrice(product: Product) {
+  return stageUnit(product)?.price ?? product.price;
+}
+
+function dishUnitName(product: Product) {
+  return stageUnit(product)?.name || product.unit || 'món';
+}
+
+function cardProduct(product: Product): Product {
+  const unit = stageUnit(product);
+  return unit ? {
+    ...stageArtwork(product), price: unit.price, oldPrice: unit.oldPrice,
+    unit: unit.name, units: [unit],
+  } : stageArtwork(product);
+}
+
+function dishBasket(product: Product) {
+  return stageBasketState(product, basketLines.value);
+}
+
+function dishUnavailable(store: PartnerStorePublic, product: Product) {
+  if (!store.isOpenNow) return store.availability === 'outside_hours' ? 'Ngoài giờ' : 'Tạm nghỉ';
+  if (partnerStoresError.value) return 'Chưa xác nhận';
+  if (!stageUnit(product)?.id) return 'Chưa có quy cách';
+  if (!stageAvailable(product)) return 'Hết hàng';
+  if (groupBlocked.value) return 'Giỏ nhóm đã khóa';
+  if (dishBasket(product).atLimit) return 'Đã đủ';
+  return '';
+}
+
+async function quickAddDish(store: PartnerStorePublic, product: Product) {
+  if (addingSku.value || dishUnavailable(store, product)) return;
+  const destination = target.value;
+  const wasSignedIn = connected.value;
+  addingSku.value = product.id;
+  addFeedback.value = null;
+  const report = (message: string) => { addFeedback.value = { storeId: store.id, message }; };
+  try {
+    await loadPartnerStores(true);
+    if (!active) return;
+    if (partnerStoresError.value) {
+      report('Chưa xác nhận được tình trạng của quầy. Vui lòng thử lại.');
+      return;
+    }
+    const freshStore = partnerStores.find(st => st.id === store.id);
+    if (!freshStore?.isOpenNow) {
+      report(freshStore ? boothStatusLabel(freshStore) + '. Chưa thêm món.' : 'Gian hàng không còn nhận đơn.');
+      return;
+    }
+    const freshDish = freshStore.previewProducts.find(dish => dish.id === product.id);
+    if (!freshDish || !sameStageOffer(product, freshDish)) {
+      report('Món, giá hoặc quy cách vừa thay đổi. Xem lại kệ trước khi thêm.');
+      return;
+    }
+    const reason = dishUnavailable(freshStore, freshDish);
+    if (reason) {
+      report(reason + '. Chưa thêm món.');
+      return;
+    }
+    // The existing basket action reads its product from the main catalogue.
+    const catalogHasOffer = () => {
+      const current = products.find(dish => dish.id === freshDish.id);
+      return current && sameStageOffer(freshDish, current) && stageAvailable(current);
+    };
+    if (!catalogHasOffer()) await refreshProducts();
+    if (!active) return;
+    if (destination !== target.value || wasSignedIn !== connected.value || groupBlocked.value) {
+      report('Giỏ đang chọn đã thay đổi. Vui lòng thử lại.');
+      return;
+    }
+    if (!catalogHasOffer()) {
+      report('Chưa đồng bộ được giá hoặc tồn kho của món. Vui lòng thử lại.');
+      return;
+    }
+    await add(freshDish.id, 1, stageUnit(freshDish)!.id, destination);
+  } finally {
+    addingSku.value = null;
+  }
+}
+
+</script>
+
+<template>
+      <section id="v2-office-shops" class="partner-market" :class="{ 'partner-market--stage': stage }" :aria-busy="partnerStoresLoading || undefined" :aria-labelledby="stage ? 'v2-community-title' : 'v2-office-shops-title'">
+        <header :class="stage ? 'market-banner' : undefined">
+          <div :class="stage ? 'market-banner-inner v2-office-wrap' : undefined">
+            <div v-if="stage" class="market-banner-story">
+              <div class="market-banner-copy">
+                <p class="v2-office-kicker market-banner-kicker">Cộng đồng DOP</p>
+                <h1 id="v2-community-title">Gian hàng liên kết</h1>
+                <p class="market-hero-lead">Xem món của đồng nghiệp, giờ nhận đơn và thêm vào giỏ cá nhân hoặc giỏ nhóm.</p>
+              </div>
+              <div class="market-banner-mark" aria-hidden="true">
+                <span class="market-banner-awning"><i v-for="n in 7" :key="n" /></span>
+                <Store :stroke-width="1.35" />
+              </div>
+            </div>
+            <div v-else class="v2-office-row-head v2-office-shops-head">
+              <div>
+                <p class="v2-office-kicker v2-office-shops-kicker">SÂN KHẤU GIAN HÀNG LIÊN KẾT</p>
+                <h2 id="v2-office-shops-title">Gian hàng đồng nghiệp</h2>
+              </div>
+            </div>
+        <div v-if="partnerStores.length" class="market-tools">
+          <div class="v2-booth-filters" role="group" aria-label="Lọc trạng thái gian hàng">
+            <button type="button" :aria-pressed="boothFilter === 'all'" @click="boothFilter = 'all'">Tất cả · {{ partnerStores.length }}</button>
+            <button type="button" :aria-pressed="boothFilter === 'open'" @click="boothFilter = 'open'">Đang nhận đơn · {{ openBoothCount }}</button>
+            <button type="button" :aria-pressed="boothFilter === 'closed'" @click="boothFilter = 'closed'">Chưa nhận đơn · {{ closedBoothCount }}</button>
+          </div>
+          <label class="market-search">
+            <Search :size="18" aria-hidden="true"/>
+            <input v-model="shopQuery" type="search" maxlength="100" aria-label="Tìm gian hàng" placeholder="Tìm gian hàng…">
+          </label>
+        </div>
+          </div>
+        </header>
+        <div :class="stage ? 'market-content v2-office-wrap' : undefined">
+        <p v-if="partnerStores.length" class="market-results" role="status">{{ filteredBooths.length }} / {{ partnerStores.length }} gian hàng</p>
+        <p v-if="addFeedback && !filteredBooths.some(st => st.id === addFeedback?.storeId)" class="market-preview-label" role="status">{{ addFeedback.message }}</p>
+        <p v-if="partnerStoresError && partnerStores.length" class="market-stale" role="status">
+          Chưa xác nhận được tình trạng của quầy. Bạn vẫn có thể xem thực đơn. <button type="button" @click="loadPartnerStores(true)">Thử lại</button>
+        </p>
+
+        <div v-if="partnerStoresLoading && !hasPartnerStoresSnapshot" class="v2-office-box v2-office-shop-empty" role="status">
+          <Store :size="30" :stroke-width="1.5" aria-hidden="true" />
+          <p>Đang tải danh sách gian hàng liên kết…</p>
+        </div>
+        <div v-else-if="partnerStoresError && !partnerStores.length" class="v2-office-box v2-office-shop-empty">
+          <Store :size="30" :stroke-width="1.5" aria-hidden="true" />
+          <p>Chưa tải được danh sách gian hàng. Vui lòng thử lại.</p>
+          <button type="button" class="v2-office-action" @click="loadPartnerStores(true)">Thử lại</button>
+        </div>
+        <div v-else-if="!partnerStores.length" class="v2-office-box v2-office-shop-empty">
+          <Store :size="30" :stroke-width="1.5" aria-hidden="true" />
+          <p>Hiện chưa có gian hàng liên kết nào mở kệ.</p>
+        </div>
+        <div v-else-if="!filteredBooths.length" class="v2-office-box v2-office-shop-empty">
+          <Store :size="30" :stroke-width="1.5" aria-hidden="true" />
+          <p>Không có gian hàng khớp với tìm kiếm hoặc bộ lọc.</p>
+          <button type="button" class="v2-office-action" @click="resetFilters">Xóa bộ lọc</button>
+        </div>
+        <div v-else class="v2-partner-booth-list">
+          <article
+            v-for="st in filteredBooths"
+            :key="st.id"
+            class="v2-partner-booth"
+            :data-store-id="st.id"
+            :data-store-tone="st.themeTone"
+            :data-store-closed="!st.isOpenNow || undefined"
+          >
+            <span class="v2-booth-awning" aria-hidden="true"><i v-for="n in 9" :key="n" /></span>
+            <header class="v2-booth-header">
+              <div class="v2-booth-copy">
+                <div class="v2-booth-badges">
+                  <span class="v2-booth-status">{{ boothStatusLabel(st) }}</span>
+                  <span class="v2-booth-hours"><Clock3 :size="14" aria-hidden="true" /> {{ st.dailyHours ? st.dailyHours + ' (giờ Việt Nam)' : 'Không giới hạn giờ' }}</span>
+                  <span class="v2-booth-count">{{ st.activeProductCount }} món<span v-if="st.isOpenNow && st.availableProductCount !== st.activeProductCount"> · {{ st.availableProductCount }} còn hàng</span></span>
+                </div>
+                <h3>{{ st.name }}</h3>
+                <p v-if="st.tagline" class="v2-booth-tagline">{{ st.tagline }}</p>
+                <details v-if="st.description || st.ownerName || st.contactInfo" class="market-booth-info">
+                  <summary>Thông tin gian hàng</summary>
+                  <p v-if="st.description" class="v2-booth-desc">{{ st.description }}</p>
+                  <div v-if="st.ownerName || st.contactInfo" class="v2-booth-owner">
+                  <span v-if="st.ownerName"><UserRound :size="14" aria-hidden="true" /> {{ st.ownerName }}</span>
+                  <span v-if="st.contactInfo">{{ st.contactInfo }}</span>
+                  </div>
+                </details>
+              </div>
+              <div class="v2-booth-cta">
+                <RouterLink
+                  v-if="st.activeProductCount" class="v2-booth-visit"
+                  :to="{ name: 'catalog', query: { store: st.id } }"
+                >
+                  Xem kệ gian hàng <ArrowRight :size="17" aria-hidden="true" />
+                </RouterLink>
+              </div>
+            </header>
+
+            <div class="v2-booth-shelf">
+              <p v-if="addFeedback?.storeId === st.id" class="market-preview-label" role="status">{{ addFeedback.message }}</p>
+              <p v-if="!st.isOpenNow" class="v2-booth-paused-note" role="status">
+                {{
+                  st.availability === 'outside_hours'
+                    ? `Gian hàng nhận đơn trong khung giờ ${st.dailyHours} (giờ Việt Nam). Bạn vẫn có thể xem trước thực đơn.`
+                    : 'Gian hàng hiện đang tạm nghỉ nhận đơn mới. Các món bên dưới sẽ mở đặt lại ngay khi chủ quầy bật bán.'
+                }}
+              </p>
+
+              <p v-if="st.previewProducts.length < st.activeProductCount && st.previewProducts.length" class="market-preview-label">Xem trước {{ st.previewProducts.length }} / {{ st.activeProductCount }} món</p>
+              <div v-if="stage && st.previewProducts.length" class="v2-booth-dishes market-cards product-grid">
+                <ProductCard
+                  v-for="prod in st.previewProducts" :key="prod.id"
+                  data-market-dish :product="cardProduct(prod)" :detail-unit="stageUnit(prod)"
+                  @wish="actions.toggleWish"
+                >
+                  <template #purchase>
+                    <button type="button" class="cart-add-btn market-card-add" data-market-pick
+                      :class="{ added: dishBasket(prod).quantity > 0 && !dishUnavailable(st, prod) }"
+                      :disabled="!!dishUnavailable(st, prod) || addingSku !== null"
+                      :aria-busy="addingSku === prod.id || undefined"
+                      :aria-label="addingSku === prod.id ? 'Đang kiểm tra: ' + prod.name : (dishUnavailable(st, prod) ? dishUnavailable(st, prod) + ': ' : forGroup ? 'Thêm vào giỏ nhóm: ' : 'Thêm vào giỏ: ') + prod.name"
+                      :title="dishUnavailable(st, prod) || (forGroup ? 'Thêm vào giỏ nhóm' : 'Thêm vào giỏ')"
+                      @click="quickAddDish(st, prod)">
+                      <span v-if="addingSku === prod.id" aria-hidden="true">…</span>
+                      <span v-else-if="dishUnavailable(st, prod)" class="market-card-state">{{ dishUnavailable(st, prod) }}</span>
+                      <Check v-else-if="dishBasket(prod).quantity > 0" :size="17" aria-hidden="true" />
+                      <Plus v-else :size="19" aria-hidden="true" />
+                      <span v-if="!dishUnavailable(st, prod) && dishBasket(prod).quantity > 0" class="sr-only">Trong giỏ · {{ dishBasket(prod).quantity }}</span>
+                    </button>
+                  </template>
+                </ProductCard>
+              </div>
+              <div v-else-if="st.previewProducts.length" class="v2-booth-dishes">
+                <article
+                  v-for="prod in st.previewProducts"
+                  :key="prod.id"
+                  class="v2-booth-dish" data-market-dish
+                >
+                  <RouterLink
+                    class="v2-booth-dish-art"
+                    :to="homeUnitDetailLink(prod.id, stageUnit(prod))"
+                    tabindex="-1"
+                    aria-hidden="true"
+                  >
+                    <ProductArtworkImage :product="stageArtwork(prod)" alt="" />
+                  </RouterLink>
+                  <div class="v2-booth-dish-body">
+                    <RouterLink class="v2-booth-dish-name" :to="homeUnitDetailLink(prod.id, stageUnit(prod))">
+                      {{ prod.name }}
+                    </RouterLink>
+                    <p class="v2-booth-dish-price">
+                      <strong>{{ formatMoney(dishPrice(prod)) }}</strong>
+                      <small>/ {{ dishUnitName(prod) }}</small>
+                    </p>
+                    <button
+                      type="button"
+                      class="v2-booth-pick" data-market-pick
+                      :data-in-basket="dishBasket(prod).quantity > 0 || undefined"
+                      :disabled="!!dishUnavailable(st, prod) || addingSku !== null"
+                      :aria-busy="addingSku === prod.id || undefined"
+                      :aria-label="addingSku === prod.id ? 'Đang kiểm tra: ' + prod.name : !dishUnavailable(st, prod) ? (forGroup ? 'Thêm vào giỏ nhóm: ' : 'Thêm vào giỏ: ') + prod.name : undefined"
+                      @click="quickAddDish(st, prod)"
+                    >
+                      <Check v-if="dishBasket(prod).quantity > 0 && !dishUnavailable(st, prod)" :size="15" aria-hidden="true" />
+                      <Plus v-else-if="!dishUnavailable(st, prod)" :size="16" aria-hidden="true" />
+                      <span v-if="addingSku === prod.id">Đang kiểm tra…</span>
+                      <span v-else-if="dishUnavailable(st, prod)">{{ dishUnavailable(st, prod) }}</span>
+                      <span v-else-if="dishBasket(prod).quantity > 0">Trong giỏ · {{ dishBasket(prod).quantity }}</span>
+                      <span v-else>{{ forGroup ? 'Thêm nhóm' : 'Thêm vào giỏ' }}</span>
+                    </button>
+                  </div>
+                </article>
+              </div>
+              <div v-else class="v2-booth-empty-menu">
+                <Store :size="22" :stroke-width="1.6" aria-hidden="true" />
+                <span>Gian hàng đang cập nhật thực đơn cho đợt mở bán kế tiếp.</span>
+              </div>
+            </div>
+          </article>
+        </div>
+        </div>
+      </section>
+</template>

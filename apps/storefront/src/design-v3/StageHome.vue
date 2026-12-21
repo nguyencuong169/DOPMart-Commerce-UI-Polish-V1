@@ -250,7 +250,7 @@ onBeforeUnmount(() => {
         </div>
         <div class="v2-stall">
           <span class="v2-stall-awning" aria-hidden="true"><i v-for="n in 7" :key="n" /></span>
-          <div class="v2-stall-counter"><Store :size="44" :stroke-width="1.5" aria-hidden="true"/><p>Gian hàng chưa mở đăng món.</p></div>
+          <div class="v2-stall-counter"><Store :size="44" :stroke-width="1.5" aria-hidden="true"/><p>Xem các gian hàng và giờ nhận đơn.</p></div>
         </div>
       </div>
     </section>

@@ -225,7 +225,7 @@ onBeforeUnmount(() => {
           <span class="v2-home-office-icon"><Store aria-hidden="true"/></span>
           <p class="v2-kicker">MÓN TỪ ĐỒNG NGHIỆP</p>
           <h2 id="v2-office-shops-heading">Gian hàng đồng nghiệp</h2>
-          <p class="v2-home-office-empty">Gian hàng chưa mở đăng món.</p>
+          <p class="v2-home-office-empty">Xem các gian hàng và giờ nhận đơn.</p>
           <RouterLink class="v2-act" to="/community#v2-office-shops">Xem gian hàng <ArrowRight :size="17" aria-hidden="true"/></RouterLink>
         </section>
         <section class="v2-home-office-card" aria-labelledby="v2-office-board-heading">

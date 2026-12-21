@@ -64,13 +64,15 @@ export function resetCatalog() {
 const productGate=createRequestGate(()=>catalogService.list(),5_000);
 const categoryGate=createRequestGate(()=>request<Category[]>('/categories'),60_000);
 const comboGate=createRequestGate(()=>request<ComboDefinition[]>('/combos'),5_000);
-const partnerStoreGate=createRequestGate(()=>request<PartnerStorePublic[]>('/partner-stores'),5_000);
+const partnerStoreGate=createRequestGate(()=>request<PartnerStorePublic[]>('/partner-stores','GET',undefined,AbortSignal.timeout(8000)),5_000);
 let productTask:Promise<void>|undefined, categoryTask:Promise<void>|undefined, comboTask:Promise<void>|undefined, partnerStoreTask:Promise<void>|undefined;
-export function loadProducts():Promise<void> {
+export function loadProducts():Promise<void> { return loadProductSnapshot(false); }
+export function refreshProducts():Promise<void> { return loadProductSnapshot(true); }
+function loadProductSnapshot(force: boolean):Promise<void> {
   if(productTask)return productTask;
-  if(productGate.fresh()&&!error.value)return Promise.resolve();
+  if(!force&&productGate.fresh()&&!error.value)return Promise.resolve();
   loading.value=true;error.value=null;
-  productTask=productGate.get().then(data=>{
+  productTask=productGate.get(force).then(data=>{
     products.splice(0,products.length,...data);
     hasCatalogSnapshot.value=true;
   }).catch(e=>{error.value=e instanceof Error?e.message:String(e);}).finally(()=>{loading.value=false;productTask=undefined;});

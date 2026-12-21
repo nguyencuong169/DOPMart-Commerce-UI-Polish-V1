@@ -4,6 +4,7 @@ export const taskRoutes = {
 
 export const contentRoutes = {
  about: { slug: 'gioi-thieu', title: 'Giới thiệu DOP Mart' },
+ partners: { slug: 'gian-hang', title: 'Gian hàng liên kết' },
  login: { slug: 'dang-nhap', title: 'Đăng nhập' },
  register: { slug: 'dang-ky', title: 'Đăng ký' },
 } as const
@@ -13,7 +14,7 @@ export type StorefrontView = ContentView | 'home' | 'shelf' | 'shop' | 'detail' 
 
 // Store links belong on flowing public pages, not focused checkout or full-bleed detail.
 export function usesStorefrontFooter(view: StorefrontView) {
- return view==='home'||view==='shelf'||view==='shop'||view==='group'||view==='about'
+ return view==='home'||view==='shelf'||view==='shop'||view==='group'||view==='about'||view==='partners'
 }
 
 export function isContentView(view: string): view is ContentView {

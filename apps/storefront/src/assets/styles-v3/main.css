@@ -52,3 +52,5 @@
 
 /* Legibility floor, after every page treatment. */
 @import "./components/stage-type-floor-v2.css";
+
+@import "./pages/partner-market.css";

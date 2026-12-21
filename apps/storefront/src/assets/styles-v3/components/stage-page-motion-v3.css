@@ -12,7 +12,7 @@
     .v2-catalog-stage-line > div > *, .v2-catalog-categories,
     .v2-combo-stage-layout > *,
     .v2-deals-stage-inner > :not(.v2-motion-track),
-    .v2-office-hero > .v2-office-wrap > *,
+    .v2-office-hero > .v2-office-wrap > *, .market-banner-inner > *,
     .v2-group-hero-grid > *,
     .v2-not-found-copy > *, .v2-not-found-art > span,
     .v2-purchase-intro > *, .v2-cart-empty > *,
@@ -27,17 +27,17 @@
     animation:v3-stage-rise var(--v2-stage-enter) var(--v2-stage-ease) calc(var(--v3-step) * var(--v3-order,0)) backwards;
   }
   :is(
-    .v2-catalog-stage-line > div, .v2-combo-stage-layout, .v2-deals-stage-inner, .v2-office-hero > .v2-office-wrap, .v2-group-hero-grid,
+    .v2-catalog-stage-line > div, .v2-combo-stage-layout, .v2-deals-stage-inner, .v2-office-hero > .v2-office-wrap, .market-banner-inner, .v2-group-hero-grid,
     .v2-not-found-copy, .v2-purchase-intro, .v2-cart-empty, .v2-auth-hero-copy, .v2-auth-form, #pdp-view.v2-pdp .pdp25-info,
     .v2-account-metrics, .v2-account-secondary, .v2-orders-board, .group-studio .gs-sections
   ) > :nth-child(2) { --v3-order:1; }
   :is(
-    .v2-catalog-stage-line > div, .v2-combo-stage-layout, .v2-deals-stage-inner, .v2-office-hero > .v2-office-wrap, .v2-group-hero-grid,
+    .v2-catalog-stage-line > div, .v2-combo-stage-layout, .v2-deals-stage-inner, .v2-office-hero > .v2-office-wrap, .market-banner-inner, .v2-group-hero-grid,
     .v2-not-found-copy, .v2-purchase-intro, .v2-cart-empty, .v2-auth-hero-copy, .v2-auth-form, #pdp-view.v2-pdp .pdp25-info,
     .v2-account-metrics, .v2-account-secondary, .v2-orders-board, .group-studio .gs-sections
   ) > :nth-child(3) { --v3-order:2; }
   :is(
-    .v2-catalog-stage-line > div, .v2-combo-stage-layout, .v2-deals-stage-inner, .v2-office-hero > .v2-office-wrap, .v2-group-hero-grid,
+    .v2-catalog-stage-line > div, .v2-combo-stage-layout, .v2-deals-stage-inner, .v2-office-hero > .v2-office-wrap, .market-banner-inner, .v2-group-hero-grid,
     .v2-not-found-copy, .v2-purchase-intro, .v2-cart-empty, .v2-auth-hero-copy, .v2-auth-form, #pdp-view.v2-pdp .pdp25-info,
     .v2-account-metrics, .v2-account-secondary, .v2-orders-board, .group-studio .gs-sections
   ) > :nth-child(n+4) { --v3-order:3; }
@@ -46,7 +46,7 @@
   #cart-view.v2-cart .cart25-row:nth-child(even) { --v3-order:1; }
 
   /* Cards join left to right, row by row, on first load and after a filter change. */
-  :is(#catalog-view.v2-catalog,#deals-view.v2-deals-view,#cart-view.v2-cart,#account-view.account-view,#pdp-view.v2-pdp) :is(.product-grid,.v2-pdp-shelf-grid) > .commerce-product-card:not(.loading),
+  :is(#catalog-view.v2-catalog,#deals-view.v2-deals-view,#cart-view.v2-cart,#account-view.account-view,#pdp-view.v2-pdp,#v2-community-page) :is(.product-grid,.v2-pdp-shelf-grid) > .commerce-product-card:not(.loading),
   .v2-deals-offer-list > li, .v2-office-card-grid > *, .v2-office-community-grid > * {
     animation:v3-stage-rise var(--v2-stage-enter) var(--v2-stage-ease) calc(var(--v3-step) * var(--v3-order,0)) backwards;
   }
@@ -61,13 +61,13 @@
       .v2-deals-wallet > .v2-wrap, .v2-deals-shelf-head, #deals-combos-sec .section-head,
       .v2-pdp-pair, .v2-pdp-shelf,
       #cart-view.v2-cart .commerce28-shelf, #cart-view.v2-cart .cart-group-entry,
-      .v2-office-body > section, .v2-group-hub-content > *,
+      .v2-office-body > section, #v2-community-page .v2-booth-header, .v2-group-hub-content > *,
       .storefront-layout .site-footer .footer-main
     ) {
       animation:v3-stage-settle linear both; animation-timeline:view(); animation-range:entry 0px entry 200px;
     }
     /* The pack rises onto its own shadow as the card arrives. */
-    :is(#catalog-view.v2-catalog:not([data-view="list"]),#deals-view.v2-deals-view,#cart-view.v2-cart,#account-view.account-view,#pdp-view.v2-pdp) :is(.product-grid,.v2-pdp-shelf-grid) > .commerce-product-card:not(.loading) .product-media {
+    :is(#catalog-view.v2-catalog:not([data-view="list"]),#deals-view.v2-deals-view,#cart-view.v2-cart,#account-view.account-view,#pdp-view.v2-pdp,#v2-community-page) :is(.product-grid,.v2-pdp-shelf-grid) > .commerce-product-card:not(.loading) .product-media {
       --v3-settle:34px;
       animation:v3-stage-settle linear both; animation-timeline:view(); animation-range:entry 0px entry 240px;
     }
@@ -79,13 +79,13 @@
   .v2-combo-spotlight .commerce223-combo-slot > img { animation:v3-stage-hover-float var(--v2-motion-float) ease-in-out infinite; }
   .v2-combo-spotlight .commerce223-combo-slot:nth-child(even) > img { animation-delay:-2.3s; }
 
-  :is(.v2-catalog-categories,.v2-catalog-quick,.v2-combo-facets,.v2-catalog-view-controls,.v2-catalog-tools,.deals-filter-pills,.customer26-filters,.v2-mood-tabs) button,
+  :is(.v2-catalog-categories,.v2-catalog-quick,.v2-combo-facets,.v2-catalog-view-controls,.v2-catalog-tools,.deals-filter-pills,.customer26-filters,.v2-mood-tabs,.v2-booth-filters) button,
   :is(.v2-act,.v2-group-hub-link,.v2-deals-stage-actions a,.v2-combo-all-products,.v2-office-card,.v2-deals-more-vouchers) {
     transition:background-color var(--v2-stage-exit) var(--v2-stage-ease), color var(--v2-stage-exit) var(--v2-stage-ease),
       border-color var(--v2-stage-exit) var(--v2-stage-ease), box-shadow var(--v2-stage-hover) var(--v2-stage-ease),
       transform var(--v2-stage-hover) var(--v2-stage-ease), scale var(--v2-stage-press) var(--v2-stage-ease);
   }
-  :is(.v2-catalog-categories,.v2-catalog-quick,.v2-combo-facets,.v2-catalog-view-controls,.v2-catalog-tools,.deals-filter-pills,.customer26-filters,.v2-mood-tabs) button:active:not(:disabled),
+  :is(.v2-catalog-categories,.v2-catalog-quick,.v2-combo-facets,.v2-catalog-view-controls,.v2-catalog-tools,.deals-filter-pills,.customer26-filters,.v2-mood-tabs,.v2-booth-filters) button:active:not(:disabled),
   :is(.v2-act,.v2-group-hub-link,.v2-deals-stage-actions a,.v2-combo-all-products,.v2-office-card,.v2-deals-more-vouchers):active:not(:disabled) { scale:.96; }
 }
 
