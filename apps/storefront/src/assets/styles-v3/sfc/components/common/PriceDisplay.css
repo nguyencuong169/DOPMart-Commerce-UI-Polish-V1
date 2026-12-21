@@ -12,8 +12,8 @@
   font-variant-numeric: tabular-nums;
 }
 .price-unit {
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--v2-stage-label-size);
+  font-weight: var(--v2-weight-regular);
   line-height: 1.2;
   color: var(--commerce-muted);
   white-space: nowrap;

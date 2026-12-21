@@ -23,7 +23,7 @@
 .site-footer > .v2-home-footer-word {
   --v2-track-time:50s;
   position:absolute; z-index:-1; inset:auto 0 -.1em; pointer-events:none;
-  font:italic 900 clamp(5rem,16vw,15rem)/.88 var(--font-heading); letter-spacing:-.09em;
+  font:italic var(--v2-weight-bold) clamp(5rem,16vw,15rem)/.88 var(--font-heading); letter-spacing:-.09em;
   color:var(--v2-stage-yellow); opacity:.1;
 }
 

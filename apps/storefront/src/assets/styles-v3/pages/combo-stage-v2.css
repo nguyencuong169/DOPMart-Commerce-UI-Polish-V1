@@ -15,12 +15,12 @@
   max-width: 36ch;
   margin-block: clamp(12px, 2vw, 25px) 12px;
   line-height: 1.55;
-  font-weight: 600;
+  font-weight: var(--v2-weight-semibold);
 }
 .v2-combo-stage-action, .v2-combo-all-products {
   display: inline-flex;
   align-items: center;
-  font-weight: 750;
+  font-weight: var(--v2-weight-bold);
   min-height: 44px;
   gap: 6px;
 }
@@ -43,7 +43,7 @@
   color: var(--v2-stage-forest);
   font-size: var(--v2-stage-label-size);
   line-height: 1.4;
-  font-weight: 900;
+  font-weight: var(--v2-weight-bold);
   letter-spacing: .13em;
   text-transform: uppercase;
 }
@@ -75,7 +75,7 @@
   min-height:44px; border-radius:var(--v2-stage-radius-pill); padding-inline:16px;
   color:var(--v2-stage-cocoa); background:var(--commerce-paper);
   border:1.5px solid var(--v2-stage-line,var(--commerce-line));
-  font-size:14px; font-weight:700;
+  font-size:var(--v2-text-secondary); font-weight:var(--v2-weight-bold);
 }
 #catalog-view.v2-catalog .v2-combo-facets button[aria-pressed="true"] {
   color:var(--commerce-paper); background:var(--v2-stage-green); border-color:var(--v2-stage-green);

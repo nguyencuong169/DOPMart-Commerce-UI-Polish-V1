@@ -1,7 +1,7 @@
 /* Shared V2 layout rules used outside the detail page. */
 @media (max-width: 767px) {
   .hero-section { padding: 22px 0 26px; }
-  .cat-label { font-size: 11px; }
+  .cat-label { font-size: var(--v2-stage-label-size); }
   .product-img { max-height: 82px; }
   .top-strip { display: none; }
   #cart-view, #checkout-view { max-width: 100%; overflow-x: hidden; }

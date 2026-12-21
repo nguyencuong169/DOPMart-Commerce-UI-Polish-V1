@@ -7,7 +7,7 @@
 
 .storefront-content :is(.commerce-page-title, .commerce218-page-heading h1, #catalog-view .catalog-compact .catalog-heading-group h1, #pdp-view .pdp25-info h1, #login-view .login-shell-card .login-card h1) {
   font: var(--commerce-page-title-font);
-  letter-spacing: -0.028em;
+  letter-spacing: -.02em;
   color: var(--commerce-ink);
   overflow-wrap: anywhere;
 }
@@ -19,7 +19,7 @@
   #deals-view :is(.commerce218-section-head h2, .coupon-strip-title)
 ) {
   font: var(--commerce-section-title-font);
-  letter-spacing: -0.025em;
+  letter-spacing: -.02em;
   overflow-wrap: anywhere;
 }
 
@@ -48,5 +48,5 @@
 /* These shelves are the one level above form panels, even in Account. */
 .storefront-content #account-view .customer26-content > section.purchase-panel:has(.customer26-grid > :is(.product-card,.customer212-wish-card)) .customer26-section-heading h2 {
   font: var(--commerce-section-title-font);
-  letter-spacing: -0.025em;
+  letter-spacing: -.02em;
 }

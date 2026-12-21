@@ -46,7 +46,7 @@
   grid-column: 1 / -1;
   padding-block: 3px;
   color: var(--commerce-ink);
-  font-size: 0.875rem;
+  font-size: var(--v2-text-secondary);
   line-height: 1.4;
   overflow-wrap: anywhere;
 }

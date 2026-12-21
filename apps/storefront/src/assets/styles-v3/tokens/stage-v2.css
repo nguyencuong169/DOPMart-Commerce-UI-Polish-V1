@@ -65,6 +65,14 @@
   /* Smallest readable label on any V2 surface (the logo wordmark is exempt). */
   --v2-stage-label-size: .75rem;
 
+  /* Type system: three weights, three UI sizes (meta 12 / secondary 14 / body 16).
+     Headings step up from 18px; display sizes stay fluid. Do not add another weight. */
+  --v2-weight-regular: 400;
+  --v2-weight-semibold: 600;
+  --v2-weight-bold: 700;
+  --v2-text-secondary: .875rem;
+  --v2-text-body: 1rem;
+
   /* Accent text, by the ground under it. Each pair clears 4.5:1; see
      tests/stageDesignSystem.test.ts. Pick the role, not a swatch. */
   --v2-accent-on-deep: var(--v2-stage-gold);      /* navy, purple, dop-red, deals, deep-red, wine, forest */

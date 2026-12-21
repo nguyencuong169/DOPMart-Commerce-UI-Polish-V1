@@ -35,7 +35,9 @@ Tokens live in `assets/styles-v3/tokens/stage-v2.css`. `tests/stageDesignSystem.
 Gold and yellow remain valid on green for display type of 24 px and up (3:1), such as the group headline.
 Body text is white on navy, purple, DOP red, deals, primary, green, forest, community and shelf leaf; it is pepper on yellow, sun, orange, gold, coral and cream. Never white on orange or yellow. Do not fade small text with `opacity`; it silently lowers contrast.
 
-**Labels** never go below `--v2-stage-label-size` (12 px). Exceptions: the logo wordmark, and the five-tab mobile bar under 360 px (11 px). `components/stage-type-floor-v2.css` applies the floor to captions on product cards, campaign and mobile navigation; the cart, checkout, account, order and group sheets set the token themselves, and so does any new V2 sheet.
+**Labels** never go below `--v2-stage-label-size` (12 px). Exception: the logo wordmark only. `components/stage-type-floor-v2.css` applies the floor to captions on product cards, campaign and mobile navigation; the cart, checkout, account, order and group sheets set the token themselves, and so does any new V2 sheet.
+
+**Type system (V3 only):** three weights, `--v2-weight-regular` 400, `--v2-weight-semibold` 600, `--v2-weight-bold` 700 (display, prices). Never 650/750/850 or above 700. UI sizes are `--v2-stage-label-size` 12 px (meta), `--v2-text-secondary` 14 px, `--v2-text-body` 16 px; headings step 18, 20, 24, 28 px, and display sizes stay fluid `clamp()` values from the artboards. Display lines keep `line-height` 1.1 or more (Vietnamese marks stack), tracking is never tighter than −0.02 em (the giant decorative words at 100 px and up are exempt), and mobile inputs are 16 px so iOS does not zoom. Primary content (names, prices, form values, buttons) is body or secondary, never 12 px. The PDP buys in this order: add to cart (filled), buy now (outlined), group order (text link).
 
 **Radius:** `input` 14, `panel` 20, `card` 28, `feature` 36, `floor` 48, `pill`. Fluid `clamp()` radii from the artboards stay as they are.
 

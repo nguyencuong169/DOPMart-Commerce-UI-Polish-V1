@@ -21,7 +21,7 @@
   color: var(--v2-stage-gold);
 }
 [data-storefront-design="v3"] .site-header.commerce-header .brand-dop { background: transparent; padding: 0; }
-[data-storefront-design="v3"] .site-header.commerce-header .brand-logo { font-style: italic; font-weight: 900; }
+[data-storefront-design="v3"] .site-header.commerce-header .brand-logo { font-style: italic; font-weight: var(--v2-weight-bold); }
 [data-storefront-design="v3"] .storefront-layout[data-stage-page] .site-header.commerce-header .header-actions .icon-btn {
   background: color-mix(in srgb, white 14%, transparent);
   border-color: transparent;
@@ -59,7 +59,7 @@
   border-radius: 0;
 }
 [data-storefront-design="v3"] .storefront-layout[data-stage-page] > .site-footer .v2-pdp-footer-line {
-  font: italic 900 clamp(1.6rem, 3vw, 2.375rem)/1.05 var(--font-heading);
+  font: italic var(--v2-weight-bold) clamp(1.6rem, 3vw, 2.375rem)/1.1 var(--font-heading);
   color: white;
 }
 [data-storefront-design="v3"] .storefront-layout[data-stage-page] > .site-footer .v2-pdp-footer-line span,
@@ -68,12 +68,12 @@
 }
 [data-storefront-design="v3"] .site-footer .footer-group summary {
   text-transform: uppercase;
-  font: 800 .75rem/1.5 var(--font-body);
+  font: var(--v2-weight-bold) .75rem/1.5 var(--font-body);
   letter-spacing: .16em;
 }
 [data-storefront-design="v3"] .site-footer .footer-group p { margin: 0; }
 @media (max-width: 1160px) and (min-width: 960px) {
-  [data-storefront-design="v3"] .site-header.commerce-header .commerce-primary-nav a { font-size: .75rem; }
+  [data-storefront-design="v3"] .site-header.commerce-header .commerce-primary-nav a { font-size: var(--v2-stage-label-size); }
 }
 
 /* Keep the original mobile surface. On the desktop red chrome, the

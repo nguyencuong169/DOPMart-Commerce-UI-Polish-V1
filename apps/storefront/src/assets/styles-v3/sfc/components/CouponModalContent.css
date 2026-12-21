@@ -22,7 +22,7 @@
   border-color: var(--primary);
   background-color: var(--primary-soft);
 }
-.coupon-chip-code { font-weight: 700; font-size: 13px; color: var(--primary); }
-.coupon-chip-desc { font-size: 12px; color: var(--text-muted); }
-.acc-action-link { margin-left: auto; font-size: 12px; color: var(--text-main); cursor: pointer; }
+.coupon-chip-code { font-weight: var(--v2-weight-bold); font-size: var(--v2-text-secondary); color: var(--primary); }
+.coupon-chip-desc { font-size: var(--v2-stage-label-size); color: var(--text-muted); }
+.acc-action-link { margin-left: auto; font-size: var(--v2-stage-label-size); color: var(--text-main); cursor: pointer; }
 .acc-action-link:hover { text-decoration: underline; }
