@@ -38,7 +38,7 @@
   .storefront-layout #deals-view.v2-deals-view .product-grid,
   .storefront-layout .commerce28-shelf[data-discovery="recent"]
 ) .commerce-product-card[data-v2-tone]:not(.loading,.commerce-combo-card) :is(.product-title,.price-now,.price-was,.price-unit,.commerce-card-subinfo,.commerce-units-tag,.commerce-stock-quantity),
-.v2-stage-home .v2-stage-card:is([data-kind="new"],[data-kind="deal"]) :is(.v2-card-name,.v2-card-price,.v2-card-price strong,.v2-card-price del,.v2-card-price small) {
+.v2-stage-home .v2-stage-card:is([data-kind="new"],[data-kind="deal"]) :is(.v2-card-name,.v2-card-price,.v2-card-price strong,.v2-card-price del,.v2-card-spec) {
   color:var(--commerce-paper);
   opacity:1;
   text-shadow:none;

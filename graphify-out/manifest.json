@@ -102,9 +102,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/components/ProductCard.vue": {
-    "mtime": 1797836212.6521344,
+    "mtime": 0,
     "seen": 1797836314.7952569,
-    "ast_hash": "967d1802be5f4fa2194b7fe46f421be8",
+    "ast_hash": "79583e33ef7ae1f75c5e0b3c23e9f0a2",
     "semantic_hash": ""
   },
   "apps/storefront/src/components/ProductGrid.vue": {
@@ -3564,9 +3564,9 @@
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/src/components/ProductCard.vue": {
-    "mtime": 1797836213.2787523,
+    "mtime": 0,
     "seen": 1797836314.7983387,
-    "ast_hash": "53f76583dd51099f013efcac7867f91c",
+    "ast_hash": "6bf1109f584b8e13bd875f7bd61ee1b9",
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/src/components/ProductPack.vue": {
@@ -6462,9 +6462,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/design-v3/StageCard.vue": {
-    "mtime": 1797836240.8232806,
+    "mtime": 0,
     "seen": 1797836314.7960987,
-    "ast_hash": "1ea8f601f2d3a6fb7d850d8ee6dca51c",
+    "ast_hash": "0500e0bd35108fe351b4ad5418c9fa0f",
     "semantic_hash": ""
   },
   "apps/storefront/src/design-v3/StageHome.vue": {
@@ -7194,9 +7194,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles-v3/pages/stage-v2.css": {
-    "mtime": 1797836212.6347425,
+    "mtime": 0,
     "seen": 1797836314.7941642,
-    "ast_hash": "3ef0a7fb3007ef092c44cc6357def238",
+    "ast_hash": "462a41ae24abcedd043a572ea0206b30",
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles-v3/sfc/components/CartListContent.css": {
@@ -7878,15 +7878,15 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles/pages/partner-market.css": {
-    "mtime": 1797836212.6475654,
+    "mtime": 0,
     "seen": 1797836314.7952123,
-    "ast_hash": "9262b4c2265a2c6bc480a28bf3e78fb2",
+    "ast_hash": "cfd7762150cabf65318e6b2d0119ee37",
     "semantic_hash": ""
   },
   "apps/storefront/src/components/PartnerMarket.vue": {
-    "mtime": 1797836212.6521344,
+    "mtime": 0,
     "seen": 1797836314.7952542,
-    "ast_hash": "d72cee402c532ad5c84f081ac4d6e239",
+    "ast_hash": "9bfe56771d54117dda591f344a75707e",
     "semantic_hash": ""
   },
   "apps/storefront/src/pages/PartnerMarketPage.vue": {
@@ -7902,9 +7902,9 @@
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/src/pages/LivePartnersPage.vue": {
-    "mtime": 1797836213.2865608,
+    "mtime": 0,
     "seen": 1797836314.8001006,
-    "ast_hash": "ec051e0285761de424d2f0d4448b1c9b",
+    "ast_hash": "62ca19632c605dc5d21b0790251b5d7b",
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/src/services/partnerStores.ts": {
@@ -8118,9 +8118,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles-v3/components/seller-discovery-v3.css": {
-    "mtime": 1797836212.6267424,
+    "mtime": 0,
     "seen": 1797836314.7940521,
-    "ast_hash": "c7768de426f782adaf22a5dde308f840",
+    "ast_hash": "a157e792e0c97c2506bcecfe94498584",
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles-v3/pages/market-checkout.css": {
@@ -8136,9 +8136,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles/pages/seller-commerce.css": {
-    "mtime": 1797836212.6507425,
+    "mtime": 0,
     "seen": 1797836314.7952168,
-    "ast_hash": "616b6159191bb49d89ce8838f397d76e",
+    "ast_hash": "a854e59dc16f5d4d5f404a781a6bac34",
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles/pages/seller-console.css": {
@@ -8166,9 +8166,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/design-v3/StageSellerIdentity.vue": {
-    "mtime": 1797836212.6627429,
+    "mtime": 0,
     "seen": 1797836314.7961159,
-    "ast_hash": "b3055e4f427f3e689cf185694d477b50",
+    "ast_hash": "a72a8463917e0f47371df57d945d7fdc",
     "semantic_hash": ""
   },
   "apps/storefront/src/pages/SellerConsolePage.vue": {
@@ -8262,9 +8262,9 @@
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/tests/ui/seller-live.py": {
-    "mtime": 1797836213.3067527,
+    "mtime": 0,
     "seen": 1797836314.8004673,
-    "ast_hash": "9804d5f3f15fa1c7a61271aae57ce65c",
+    "ast_hash": "10b57c7726c2b2fc9ab30221dbbc3fd9",
     "semantic_hash": ""
   },
   "qa/storefront-marketplace-inbox.py": {
@@ -8310,9 +8310,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles-v3/components/stage-card-ink-v3.css": {
-    "mtime": 1797836325.1260917,
+    "mtime": 0,
     "seen": 1797836355.6475172,
-    "ast_hash": "5cd996b86fbfb6976c55aed9fc3a103d",
+    "ast_hash": "0ad939fde3aaaf9eef19ca1557d231f2",
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles-v3/layouts/stage-banner-v3.css": {
@@ -8361,6 +8361,21 @@
     "mtime": 1797836212.7827446,
     "seen": 1797836314.8029907,
     "ast_hash": "5cc1d339a2a9da41f6e34c4922fcf445",
+    "semantic_hash": ""
+  },
+  "apps/commerce-seller-label.ts": {
+    "mtime": 0,
+    "ast_hash": "ce87919fc848125dfeeeb4758070326a",
+    "semantic_hash": ""
+  },
+  "apps/storefront/tests/commerceSellerLabel.test.ts": {
+    "mtime": 0,
+    "ast_hash": "579f99732ef2f426472ede2a2651cdb2",
+    "semantic_hash": ""
+  },
+  "qa/storefront-product-seller-label.py": {
+    "mtime": 0,
+    "ast_hash": "23ef425d0227d60fc5e653b43dc8e299",
     "semantic_hash": ""
   }
 }

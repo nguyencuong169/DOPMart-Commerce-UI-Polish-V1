@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { cardSellerLabel } from '../../../commerce-seller-label'
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { ArrowRight, Check, Clock3, Plus, Search, Store, UserRound } from '@lucide/vue';
 import { RouterLink, useRoute } from 'vue-router';
@@ -46,6 +47,7 @@ const addFeedback = ref<{ storeId: string; message: string } | null>(null);
 const { add, lines: basketLines, blocked: groupBlocked, forGroup, target } = useBrowseBasket();
 
 const v3 = __STOREFRONT_DESIGN__ === 'v3';
+const v1 = __STOREFRONT_DESIGN__ === 'v1';
 const openBoothCount = computed(() => partnerStores.filter(st => st.isOpenNow).length);
 const closedBoothCount = computed(() => partnerStores.filter(st => !st.isOpenNow).length);
 const searchTerms = computed(() => normalizeSearch(shopQuery.value).trim().split(/\s+/).filter(Boolean));
@@ -75,12 +77,16 @@ function dishUnitName(product: Product) {
   return stageUnit(product)?.name || product.unit || 'món';
 }
 
-function cardProduct(product: Product): Product {
+function cardProduct(store: PartnerStorePublic, product: Product): Product {
   const unit = stageUnit(product);
+  // The public menu returns product snapshots without the nested seller.
+  // The booth already owns the authoritative public identity for these cards.
+  const artwork = stageArtwork(product);
+  const listing = v3 ? { ...artwork, partnerStoreId: store.id, partnerStore: store } : artwork;
   return unit ? {
-    ...stageArtwork(product), price: unit.price, oldPrice: unit.oldPrice,
+    ...listing, price: unit.price, oldPrice: unit.oldPrice,
     unit: unit.name, units: [unit],
-  } : stageArtwork(product);
+  } : listing;
 }
 
 function dishBasket(product: Product) {
@@ -264,7 +270,7 @@ async function quickAddDish(store: PartnerStorePublic, product: Product) {
               <div v-if="stage && st.previewProducts.length" class="v2-booth-dishes market-cards product-grid">
                 <ProductCard
                   v-for="prod in st.previewProducts" :key="prod.id"
-                  data-market-dish :product="cardProduct(prod)" :detail-unit="stageUnit(prod)"
+                  data-market-dish :product="cardProduct(st, prod)" :detail-unit="stageUnit(prod)"
                   @wish="actions.toggleWish"
                 >
                   <template #purchase>
@@ -299,12 +305,14 @@ async function quickAddDish(store: PartnerStorePublic, product: Product) {
                     <ProductArtworkImage :product="stageArtwork(prod)" alt="" />
                   </RouterLink>
                   <div class="v2-booth-dish-body">
+                    <span v-if="v1" class="v1-seller-chip" :title="st.name"><Store :size="14" aria-hidden="true" /><span>{{ cardSellerLabel(st.name) }}</span></span>
                     <RouterLink class="v2-booth-dish-name" :to="homeUnitDetailLink(prod.id, stageUnit(prod))">
                       {{ prod.name }}
                     </RouterLink>
+                    <small v-if="v1" class="v1-market-dish-spec">{{ dishUnitName(prod) }}</small>
                     <p class="v2-booth-dish-price">
                       <strong>{{ formatMoney(dishPrice(prod)) }}</strong>
-                      <small>/ {{ dishUnitName(prod) }}</small>
+                      <small v-if="!v1">/ {{ dishUnitName(prod) }}</small>
                     </p>
                     <button
                       type="button"

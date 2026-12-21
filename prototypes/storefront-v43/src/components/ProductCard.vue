@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { cardSellerLabel } from '../../../../apps/commerce-seller-label'
 import { computed, ref } from 'vue'
 import type { ItemId } from '../domain/catalog'
 import { itemFor, newProducts, liveNew, itemCount, comboDisplayParts, cardStockState } from '../domain/catalog'
@@ -34,6 +35,7 @@ const percent = computed(() => reduction(product.value))
 const isNew = computed(() => !props.tour && typeof props.item === 'number' && (newProducts.includes(props.item)||liveNew.includes(props.item)))
 const unitTag=computed(()=>singleArtwork.value
  ?product.value.unit.split(/\s+/)[0]?.toLocaleLowerCase('vi'):undefined)
+const sellerSpec = computed(() => size.value || (!parts.value ? product.value.unit : ''))
 const addLabel = computed(() => 'Thêm ' + product.value.name +(unitTag.value?' · '+product.value.unit:'')+ ' ' + cartWord())
 // Combos say what is inside: "Red Bull · Xúc xích Ponnie" (quantity when more than one).
 const partsSummary = computed(() => product.value.parts ? product.value.parts.map((id, i) => {
@@ -56,14 +58,9 @@ function addSelection(event: MouseEvent) {
 </script>
 
 <template>
-  <article class="shop-card" :class="{ item: shelf, 'single-artwork': singleArtwork, 'stock-unavailable': unavailable, 'wide-pack': typeof item === 'number' && (item < 8 || product.parts === undefined && 'cat' in product && product.sourceId && product.theme === 5) }">
+  <article class="shop-card" :data-seller-line="!!sellerName || undefined" :class="{ item: shelf, 'single-artwork': singleArtwork, 'stock-unavailable': unavailable, 'wide-pack': typeof item === 'number' && (item < 8 || product.parts === undefined && 'cat' in product && product.sourceId && product.theme === 5) }">
     <component :is="unavailable ? 'div' : 'button'" class="shop-card-link" :type="unavailable ? undefined : 'button'" :data-act="unavailable ? undefined : product.parts ? 'combo-detail' : 'detail'" :data-id="item" :aria-label="unavailable ? undefined : description">
       <span class="shop-art">
-        <span v-if="sellerName" aria-hidden="true" class="seller-card-chip" :data-merchant="!!product.partnerStore" :title="sellerName">
-          <img v-if="product.partnerStore?.logo && failedLogo!==product.partnerStore.logo" :src="product.partnerStore.logo" alt=""
-            @error="failedLogo=product.partnerStore?.logo ?? ''">
-          <span>{{ sellerName }}</span>
-        </span>
         <span v-if="parts" class="ensemble" :class="'parts-' + parts.length" aria-hidden="true">
           <i class="shade"></i><ProductPack v-for="(part, i) in parts" :key="i" :sku="part" studio ground ensemble />
         </span>
@@ -80,16 +77,29 @@ function addSelection(event: MouseEvent) {
           </span>
         </span>
       </span>
-      <strong><span class="name-text">{{ displayName }}</span></strong>
+      <span v-if="sellerName" class="seller-card-copy">
+        <span v-if="sellerName" :aria-hidden="!unavailable || undefined" class="seller-card-chip" :data-merchant="!!product.partnerStore" :title="sellerName">
+          <img v-if="product.partnerStore?.logo && failedLogo!==product.partnerStore.logo" :src="product.partnerStore.logo" alt=""
+            @error="failedLogo=product.partnerStore?.logo ?? ''">
+          <AppIcon v-else name="store" />
+          <span>{{ cardSellerLabel(sellerName) }}</span>
+        </span>
+        <strong><span class="name-text">{{ displayName }}</span></strong>
         <small v-if="partsSummary" class="combo-parts" aria-hidden="true">{{ partsSummary }}</small>
+        <small v-else-if="sellerSpec" class="seller-card-spec">{{ sellerSpec }}</small>
+      </span>
+      <template v-else>
+        <strong><span class="name-text">{{ displayName }}</span></strong>
+        <small v-if="partsSummary" class="combo-parts" aria-hidden="true">{{ partsSummary }}</small>
+      </template>
     </component>
     <div v-if="unavailable" class="price-line stock-spacer" aria-hidden="true"></div>
     <div v-else class="price-line">
       <span v-if="product.parts" class="pack-count">{{ itemCount(product) }} món</span>
       <PriceDisplay :amount="product.price" :compact="!singleArtwork" />
       <del v-if="!shelf && !tour && !product.parts && percent && product.originalPrice" class="card-old-price">{{ money(product.originalPrice) }}</del>
-      <small v-if="size" class="card-size">/ {{ size }}</small>
-      <small v-else-if="unitTag && !tour" class="price-unit">/ {{ unitTag }}</small>
+      <small v-if="!sellerName && size" class="card-size">/ {{ size }}</small>
+      <small v-else-if="!sellerName && unitTag && !tour" class="price-unit">/ {{ unitTag }}</small>
       <span v-if="percent" class="saving">−{{ percent }}%</span>
       <span v-else-if="isNew" class="saving new-badge">Mới</span>
       <button type="button" class="icon-btn touch-cart" :aria-label="addLabel" :title="addLabel" data-act="quick-add" :data-id="item" :disabled="groupPaused">
@@ -165,10 +175,35 @@ function addSelection(event: MouseEvent) {
 #viewport .shop-card.stock-unavailable .shop-art{overflow:visible;scale:none;opacity:1}
 #viewport .shop-card.stock-unavailable .main-pack{scale:1;translate:none;transform:none}
 #viewport .shop-card.stock-unavailable .price-line.stock-spacer{min-height:1.32em}
-.seller-card-chip{position:absolute;z-index:2;inset-block-start:0;inset-inline-start:var(--space-1);max-inline-size:calc(100% - 2 * var(--space-1));display:inline-flex;align-items:center;gap:var(--space-1);overflow:hidden;padding:3px 7px;border-radius:999px;background:var(--shelf-shadow);color:var(--on-brand);font-size:clamp(.61rem,1.3vw,.73rem);line-height:1.3;font-weight:700}
-.seller-card-chip span{min-inline-size:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.seller-card-chip img{inline-size:1.15em;block-size:1.15em;object-fit:contain;border-radius:50%;flex:none}
-.seller-card-chip[data-merchant=true]{background:var(--on-brand);color:var(--reference-banner-ink)}
+#viewport .shop-card[data-seller-line] .seller-card-copy{
+ display:grid;justify-items:start;gap:2px;min-inline-size:0;padding-inline:var(--space-1);
+ margin-block-start:clamp(7px,1.3svh,14px);text-align:start;color:var(--on-brand)
+}
+#viewport .shop-card[data-seller-line] .seller-card-copy strong{
+ position:static;display:block;inline-size:100%;block-size:auto;min-block-size:0;clip-path:none;
+ margin:0;padding:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-wrap:initial;
+ text-align:start;line-height:1.26
+}
+.seller-card-chip{
+ display:inline-flex;align-items:center;gap:var(--space-1);max-inline-size:100%;min-inline-size:0;
+ color:var(--secondary);font-size:clamp(.69rem,1.3vw,.81rem);line-height:1.25;font-weight:700
+}
+.seller-card-chip > span,.seller-card-spec{min-inline-size:0;max-inline-size:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.seller-card-chip > :is(img,:deep(.ico)){inline-size:1.15em;block-size:1.15em;object-fit:contain;flex:none}
+.seller-card-chip > img{border-radius:50%}
+.seller-card-spec{font-size:clamp(.68rem,1.2vw,.8rem);color:var(--secondary);line-height:1.2}
+@media(max-width:800px),(max-aspect-ratio:11/10),(max-width:950px) and (max-height:525px){
+ #viewport[data-view=shelf] .shelf-grid .shop-card[data-seller-line] .shop-art{
+  --pack-height:min(44vw,max(44px,calc(var(--row-height) - 70px)))
+ }
+ #viewport[data-view=shop] .shop-inner>.shop-grid:not(.combo-grid)>.shop-card[data-seller-line] .shop-art{
+  --pack-height:min(44vw,max(44px,calc(var(--listing-row) - 76px)))
+ }
+ #viewport .shop-card[data-seller-line] .seller-card-copy{margin-block-start:5px}
+ #viewport[data-view] :is(.shop-grid,.shelf-grid) .shop-card[data-seller-line] .seller-card-copy strong{
+  position:static;inline-size:100%;block-size:auto;clip-path:none;font-size:clamp(.74rem,2.95vw,.92rem)
+ }
+}
 .seller-closed-message{position:absolute;inset:auto 0 8%;z-index:3;padding:4px;background:var(--shelf-shadow);color:var(--on-brand);border-radius:8px;font-size:.72rem;text-align:center}
 .card-old-price{font-size:.78em;font-weight:400;color:var(--secondary);opacity:.82;white-space:nowrap;font-variant-numeric:tabular-nums}
 .card-size{font-size:.72em;white-space:nowrap;color:var(--secondary)}
@@ -176,5 +211,13 @@ function addSelection(event: MouseEvent) {
 @media(max-width:800px),(max-aspect-ratio:11/10),(max-width:950px) and (max-height:525px){
  #viewport .shelf-grid .shop-card.single-artwork .price-line{flex-wrap:nowrap;gap:4px}
  #viewport .shelf-grid .shop-card.single-artwork .saving{display:none}
+}
+@media (max-width:767px){
+ #viewport .shop-card .shop-card-link strong,
+ #viewport .shop-card[data-seller-line] .shop-card-link .seller-card-copy strong,
+ #viewport[data-view] :is(.shop-grid,.shelf-grid) .shop-card .shop-card-link .seller-card-copy strong{
+  position:absolute;inline-size:1px;block-size:1px;min-block-size:0;
+  padding:0;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap
+ }
 }
 </style>

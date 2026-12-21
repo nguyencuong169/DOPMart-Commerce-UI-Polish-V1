@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { cardSellerLabel } from '../../../../apps/commerce-seller-label'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import AppIcon from '../components/AppIcon.vue'
 import ContentPageTemplate from '../templates/ContentPageTemplate.vue'
@@ -180,10 +181,12 @@ onUnmounted(() => {
          <img v-if="dish.image && !brokenImages[dish.image]" :src="dish.image" loading="lazy" alt="" @error="brokenImages[dish.image] = true">
          <AppIcon v-else name="bag"/>
         </span>
+        <span class="v43-market-seller" :title="store.name"><AppIcon name="store" /><span>{{ cardSellerLabel(store.name) }}</span></span>
         <span class="v43-market-name">{{ dish.name }}</span>
+        <small class="v43-market-spec">{{ dish.unit }}</small>
        </component>
        <div class="v43-market-dish-copy">
-        <p class="v43-market-price"><strong>{{ money(dish.price) }}</strong> <del v-if="dish.oldPrice">{{ money(dish.oldPrice) }}</del><small>{{ dish.unit }}</small></p>
+        <p class="v43-market-price"><strong>{{ money(dish.price) }}</strong> <del v-if="dish.oldPrice">{{ money(dish.oldPrice) }}</del></p>
         <button type="button" class="v43-market-add" :disabled="!!availability(store,dish) || !!writing"
          :aria-label="writing===dish.id ? 'Đang thêm ' + dish.name : availability(store,dish) || 'Thêm ' + dish.name + ' ' + cartWord()"
          :title="availability(store,dish) || 'Thêm ' + cartWord()" :aria-busy="writing===dish.id || undefined" @click="add(store,dish,$event)">
@@ -234,7 +237,10 @@ onUnmounted(() => {
 button.v43-market-product:hover .v43-market-name{text-decoration:underline;text-underline-offset:.18em}
 .v43-market-dish-copy{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--space-1) var(--space-2);padding:var(--space-1)}
 .v43-market-price{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 .4em;font-variant-numeric:tabular-nums;font-size:.92rem}
-.v43-market-price small{flex-basis:100%}
+.v43-market-seller{display:flex;align-items:center;gap:var(--space-1);padding-inline:var(--space-1);min-inline-size:0;color:var(--secondary);font-size:.78rem;font-weight:700;line-height:1.25}
+.v43-market-seller > span{min-inline-size:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.v43-market-seller :deep(.ico){inline-size:1.12em;block-size:1.12em;flex:none}
+.v43-market-spec{padding-inline:var(--space-1);color:var(--secondary);font-size:.78rem}
 .v43-market-dish-copy :is(small,del){color:var(--secondary);font-size:.78rem}
 .v43-market-dish-copy del,.v43-market-price strong{white-space:nowrap}
 .v43-market-availability{grid-column:1/-1}
@@ -249,5 +255,8 @@ button.v43-market-product:hover .v43-market-name{text-decoration:underline;text-
  .v43-market-query{inline-size:100%}
  .v43-market-art{aspect-ratio:1}
  .v43-market-name{font-size:.875rem}
+}
+@media (max-width:767px){
+ .v43-market-name{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);padding:0;white-space:nowrap}
 }
 </style>

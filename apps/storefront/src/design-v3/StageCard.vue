@@ -61,16 +61,14 @@ async function choose() {
       <span v-if="linked.length>4" class="v2-combo-more">+{{ linked.length-4 }} món</span>
     </RouterLink>
     <div class="v2-card-info">
-      <RouterLink v-if="kind==='deal'" class="v2-card-name" :to="detailLink">
-        {{ product.name }}<StageSellerIdentity :product="product" />
-      </RouterLink>
-      <div v-else>
-        <RouterLink v-if="kind==='combo'" class="v2-card-name" :to="detailLink">{{ product.name }}</RouterLink>
-        <StageSellerIdentity :product="product" />
-        <p v-if="kind==='combo'&&comboLine">{{ comboLine }}</p>
-        <p v-else-if="kind!=='combo'" class="v2-card-price"><strong>{{ formatMoney(price) }}</strong><small>{{ unit?.name || product.unit }}</small><del v-if="saving&&old">{{ formatMoney(old) }}</del></p>
+      <div class="v2-card-title-group">
+        <StageSellerIdentity :product="product" compact-card />
+        <RouterLink v-if="kind!=='new'" class="v2-card-name" :to="detailLink">{{ product.name }}</RouterLink>
+        <p v-if="kind==='combo' && comboLine">{{ comboLine }}</p>
+        <p v-else-if="kind!=='combo' && (unit?.name || product.unit)" class="v2-card-spec">{{ unit?.name || product.unit }}</p>
+        <p v-if="kind!=='deal' && kind!=='combo'" class="v2-card-price"><strong>{{ formatMoney(price) }}</strong><del v-if="saving&&old">{{ formatMoney(old) }}</del></p>
       </div>
-      <p v-if="kind==='deal'" class="v2-card-price"><strong>{{ formatMoney(price) }}</strong><small>{{ unit?.name || product.unit }}</small><del v-if="saving&&old">{{ formatMoney(old) }}</del></p>
+      <p v-if="kind==='deal'" class="v2-card-price"><strong>{{ formatMoney(price) }}</strong><del v-if="saving&&old">{{ formatMoney(old) }}</del></p>
       <p v-if="kind==='combo'" class="v2-card-price"><strong>{{ formatMoney(price) }}</strong><span v-if="saving&&old"><del>{{ formatMoney(old) }}</del> <span class="v2-card-saving">−{{ saving }}%</span></span></p>
       <button type="button" class="v2-pick" :data-in-basket="quantity > 0 || undefined" :disabled="soldOut||blocked||adding||atLimit" :aria-busy="adding"
         :aria-label="(soldOut?(closed || 'Hết hàng')+': ':atLimit?'Đã đạt giới hạn: ':'Thêm ')+product.name+' · '+(unit?.name || product.unit)+' vào '+(forGroup?'giỏ nhóm':'giỏ hàng')+(quantity?', đang có '+quantity:'')"

@@ -1,10 +1,11 @@
 <script setup lang="ts">
+import { cardSellerLabel } from '../../../commerce-seller-label'
 import { stageSellerClosedLabel } from "../utils/stageSellerDiscovery";
 import { productSeller } from "../utils/v1SellerDisplay";
 import { resolveProductImageUrl } from "../utils/productArtwork";
 import { defineAsyncComponent, computed, ref, watch, onBeforeUnmount } from 'vue';
 import { RouterLink } from 'vue-router';
-import { Heart, Plus, Minus, ShoppingCart, Check, LoaderCircle, X } from '@lucide/vue';
+import { Heart, Plus, Minus, ShoppingCart, Check, LoaderCircle, Store, X } from '@lucide/vue';
 import type { Product, ProductUnit } from '../types';
 import { productFloorStyle } from '../utils/productFloor';
 import { commerce, wishlistPending } from '../stores/commerce';
@@ -44,6 +45,7 @@ const StageSellerIdentity = __STOREFRONT_DESIGN__ === 'v3'
 const cardEl = ref<HTMLElement | null>(null);
 const seller = computed(() => productSeller(props.product));
 const stageClosed = computed(() => v3 ? stageSellerClosedLabel(props.product) : "");
+const failedSellerLogo = ref('');
 const sellerLogo = computed(() => !v2 ? resolveProductImageUrl(props.product.partnerStore?.logoPath) : "");
 const favorite = computed(() => commerce.wishlist.includes(props.product.id));
 const homeUnit = computed(() => !v2 && props.smallestUnit ? smallestHomeUnit(props.product) : undefined);
@@ -255,6 +257,12 @@ onBeforeUnmount(() => {
       </div>
     </div>
     <div class="commerce-card-copy">
+      <span v-if="!v2 && !loading" class="v1-seller-chip" :title="seller.name">
+        <img v-if="sellerLogo && sellerLogo !== failedSellerLogo" :key="sellerLogo" :src="sellerLogo" alt="" width="14" height="14" loading="lazy" @error="failedSellerLogo = sellerLogo" />
+        <Store v-else :size="14" aria-hidden="true" />
+        <span>{{ cardSellerLabel(seller.name) }}</span>
+      </span>
+      <StageSellerIdentity v-else-if="v3 && !loading" :product="product" compact-card />
       <RouterLink
         class="product-title"
         :class="{ 'product-title--search-variant': searchTitle }"
@@ -270,11 +278,6 @@ onBeforeUnmount(() => {
         </template>
         <template v-else>{{ product.name }}</template>
       </RouterLink>
-      <span v-if="!v2 && !loading" class="v1-seller-chip" :title="seller.name">
-        <img v-if="sellerLogo" :key="sellerLogo" :src="sellerLogo" alt="" width="14" height="14" loading="lazy" @error="($event.target as HTMLImageElement).hidden=true" />
-        <span>{{ seller.name }}</span>
-      </span>
-      <StageSellerIdentity v-else-if="v3 && !loading" :product="product" />
       <div v-if="specLine || (stockInfo.isLow && !soldOut)" class="commerce-card-subinfo">
         <span v-if="specLine" class="commerce-units-tag" :class="{ 'commerce-units-tag--contents': isCombo }" :title="specLine">{{ specLine }}</span>
         <!-- In-stock is the default, so only low stock is announced; sold-out has its own ribbon. -->
