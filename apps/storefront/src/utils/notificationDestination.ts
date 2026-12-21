@@ -16,10 +16,10 @@ export function sellerOrderNotificationId(href: unknown): string | null {
   return match?.[0] === href && href.startsWith('/my-store?order=') ? match[1] : null;
 }
 
-/** The notification API may link only to supported first-party order views or the deals page. */
+/** The notification API may link only to supported first-party order views the deals page or the classifieds board. */
 export function notificationDestination(href: unknown, supportsSellerOrders = true): string | null {
   if (typeof href !== 'string' || href.length > 512) return null;
-  if (href === '/deals') return href;
+  if (href === '/deals' || href === '/rao-vat') return href;
   if (supportsSellerOrders && sellerOrderNotificationId(href)) return href;
 
   const group = /^\/group-order\/([a-z\d_-]+)$/i.exec(href);

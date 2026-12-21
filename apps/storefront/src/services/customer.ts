@@ -138,11 +138,15 @@ export type ServerOrder = {
   items: { productId: string; quantity: number; productNameAtSale?: string | null; unitPrice?: number; unitId?: string | null; unitName?: string | null; unitMultiplier?: number; sourceComboId?: string | null; sellerOrderId?: string | null }[];
 };
 
+/** Absolute URL for an API-relative path, for things a plain <img> must load. */
+export const apiUrl = (path: string) => base + path;
+
 export async function request<T>(path: string, method = 'GET', body?: unknown, signal?: AbortSignal): Promise<T> {
   const sentToken = token;
   const sellerPath = path === '/seller' || path.startsWith('/seller/');
   const authenticatedPath = path.startsWith('/commerce/') || sellerPath;
-  const fileUpload = sellerPath && body instanceof FormData;
+  // Seller imports and board photos are the only multipart requests; everything else is JSON.
+  const fileUpload = (sellerPath || path.startsWith('/commerce/classifieds/')) && body instanceof FormData;
   const r = await fetch(base + path, {
     method,
     signal,

@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, reactive, shallowRef } from 'vue'
+import { computed, nextTick, reactive, shallowRef, useTemplateRef } from 'vue'
 import { plain } from '../domain/catalog'
-import { adTypes } from '../forms/validation'
+import { classifiedBodyParts, classifiedHotScore, classifiedTags } from '../../../../apps/storefront/src/utils/classifiedTrends.ts'
+import { adDetail, adTypes } from '../forms/validation'
 import AppIcon from '../components/AppIcon.vue'
 import BaseButton from '../components/common/BaseButton.vue'
 import IconButton from '../components/common/IconButton.vue'
@@ -14,6 +15,7 @@ export interface ClassifiedPost {
   title: string
   body: string
   contact: string
+  detail?: string | null
   created?: number
   until?: number
   ended?: boolean
@@ -21,10 +23,11 @@ export interface ClassifiedPost {
   likeCount?: number
   commentCount?: number
   liked?: boolean
+  images?: { id: string; url: string }[]
 }
 
-interface Comment { id: string; author: string; own: boolean; body: string; created: number }
-interface Thread { open: boolean; loaded: boolean; busy: boolean; items: Comment[]; text: string; error: string }
+interface Comment { id: string; author: string; own: boolean; body: string; created: number; parentId?: string | null; likeCount?: number; liked?: boolean }
+interface Thread { open: boolean; loaded: boolean; busy: boolean; items: Comment[]; text: string; error: string; replyTo: Comment | null }
 
 export interface ClassifiedEntry {
   key: string
@@ -46,17 +49,21 @@ const props = defineProps<{
   ownCount: number
   hiddenCount: number
   entries: ClassifiedEntry[]
+  imageBase?: string
   onSelectTab: (next: 'all' | 'mine') => void
   onCopyContact: (contact: string) => void
   onLike?: (post: ClassifiedPost) => Promise<{ liked: boolean; likeCount: number }>
   onLoadComments?: (id: string) => Promise<Comment[]>
-  onAddComment?: (id: string, body: string) => Promise<Comment>
+  onAddComment?: (id: string, body: string, parentId?: string) => Promise<Comment>
+  onLikeComment?: (id: string, commentId: string) => Promise<{ liked: boolean; likeCount: number }>
   onRemoveComment?: (id: string, commentId: string) => Promise<unknown>
 }>()
 
 const activeType = shallowRef<string>('Tất cả')
 const query = shallowRef('')
 const copiedKey = shallowRef('')
+const sortMode = shallowRef<'new' | 'hot'>('new')
+const activeTag = shallowRef('')
 
 const categoryFilters = computed(() => {
   const counts = new Map<string, number>()
@@ -69,15 +76,23 @@ const categoryFilters = computed(() => {
   ]
 })
 
+// Trending reads engagement and age; sample posts have neither, so they keep their saved order.
+const heat = (post: ClassifiedPost) => classifiedHotScore({ likeCount: post.likeCount ?? 0, commentCount: post.commentCount ?? 0, created: post.created ?? 0 })
+const hotIds = computed(() => new Set([...props.entries].filter(e => e.post.id && !e.expired && heat(e.post) > 0)
+  .sort((a, b) => heat(b.post) - heat(a.post)).slice(0, 3).map(e => e.post.id)))
+
 const filteredEntries = computed(() => {
   const terms = plain(query.value).split(/\s+/).filter(Boolean)
-  return props.entries.filter(entry => {
+  const rows = props.entries.filter(entry => {
     if (activeType.value !== 'Tất cả' && entry.post.type !== activeType.value) return false
+    if (activeTag.value && !classifiedTags(entry.post).includes(activeTag.value)) return false
     if (!terms.length) return true
-    const haystack = plain(`${entry.post.type} ${entry.post.title} ${entry.post.body} ${entry.post.contact}`)
+    const haystack = plain(`${entry.post.type} ${entry.post.title} ${entry.post.body} ${entry.post.contact} ${entry.post.detail ?? ''}`)
     return terms.every(t => haystack.includes(t))
   })
+  return sortMode.value === 'hot' ? [...rows].sort((a, b) => heat(b.post) - heat(a.post)) : rows
 })
+const pickTag = (tag: string) => { activeTag.value = activeTag.value === tag ? '' : tag }
 
 const TONES: Record<string, string> = {
   'Cần bán': 'is-sell', 'Cần mua': 'is-buy', 'Tặng đồ': 'is-gift', 'Trao đổi': 'is-swap',
@@ -90,7 +105,7 @@ const NO_CONTACT = 'Nhắn trong bình luận'
 const social = computed(() => Boolean(props.onLike && props.onLoadComments && props.onAddComment))
 const threads = reactive<Record<string, Thread>>({})
 const liking = new Set<string>()
-const thread = (id: string): Thread => (threads[id] ??= { open: false, loaded: false, busy: false, items: [], text: '', error: '' })
+const thread = (id: string): Thread => (threads[id] ??= { open: false, loaded: false, busy: false, items: [], text: '', error: '', replyTo: null })
 
 async function like(post: ClassifiedPost) {
   const id = post.id
@@ -133,8 +148,9 @@ async function sendComment(post: ClassifiedPost) {
   t.busy = true
   t.error = ''
   try {
-    t.items = [...t.items, await props.onAddComment(id, body)]
+    t.items = [...t.items, await props.onAddComment(id, body, t.replyTo?.id)]
     t.text = ''
+    t.replyTo = null
     post.commentCount = t.items.length
   } catch (error) {
     t.error = (error as { status?: number }).status === 429 ? 'Bạn đã bình luận khá nhiều trong tin này.' : 'Chưa gửi được bình luận. Thử lại.'
@@ -148,12 +164,52 @@ async function removeComment(post: ClassifiedPost, comment: Comment) {
   const t = thread(id)
   try {
     await props.onRemoveComment(id, comment.id)
-    t.items = t.items.filter(c => c.id !== comment.id)
+    t.items = t.items.filter(c => c.id !== comment.id && c.parentId !== comment.id)
+    if (t.replyTo && !t.items.some(c => c.id === t.replyTo!.id)) t.replyTo = null
     post.commentCount = t.items.length
   } catch {
     t.error = 'Chưa xóa được bình luận. Thử lại.'
   }
 }
+
+// Each comment is followed by its replies; a reply whose comment is gone stands on its own.
+function threadRows(id: string) {
+  const items = thread(id).items, ids = new Set(items.map(c => c.id))
+  return items.filter(c => !c.parentId || !ids.has(c.parentId)).flatMap(c => [{ c, reply: false }, ...items.filter(r => r.parentId === c.id).map(r => ({ c: r, reply: true }))])
+}
+const likingComment = new Set<string>()
+async function likeComment(post: ClassifiedPost, comment: Comment) {
+  const id = post.id
+  if (!id || !props.onLikeComment || likingComment.has(comment.id)) return
+  likingComment.add(comment.id)
+  const was = { liked: Boolean(comment.liked), count: comment.likeCount ?? 0 }
+  comment.liked = !was.liked
+  comment.likeCount = Math.max(0, was.count + (comment.liked ? 1 : -1))
+  try {
+    const result = await props.onLikeComment(id, comment.id)
+    comment.liked = result.liked
+    comment.likeCount = result.likeCount
+  } catch {
+    comment.liked = was.liked
+    comment.likeCount = was.count
+  } finally {
+    likingComment.delete(comment.id)
+  }
+}
+// Photos open in a native dialog; each post keeps its own index.
+const viewer = shallowRef<{ images: { id: string; url: string }[]; index: number; title: string } | null>(null)
+const viewerEl = useTemplateRef<HTMLDialogElement>('viewerEl')
+const imageSrc = (url: string) => (props.imageBase ?? '') + url
+function openPhoto(post: ClassifiedPost, index: number) {
+  viewer.value = { images: [...(post.images ?? [])], index, title: post.title }
+  void nextTick(() => { if (viewerEl.value && !viewerEl.value.open) viewerEl.value.showModal() })
+}
+function closePhoto() { viewerEl.value?.close() }
+function stepPhoto(by: number) {
+  const v = viewer.value
+  if (v) viewer.value = { ...v, index: (v.index + by + v.images.length) % v.images.length }
+}
+const detailLabel = (type: string) => adDetail[type]?.label ?? 'Chi tiết'
 
 function handleCopy(key: string, contact: string) {
   props.onCopyContact(contact)
@@ -195,6 +251,10 @@ function resetFilters() {
         </button>
       </div>
 
+      <button v-if="social" type="button" class="v43-classifieds-chip v43-classifieds-trend" :aria-pressed="sortMode === 'hot'" @click="sortMode = sortMode === 'hot' ? 'new' : 'hot'">
+        Xu hướng
+      </button>
+
       <label class="v43-classifieds-search">
         <AppIcon name="search" />
         <span class="sr">Tìm tin rao vặt</span>
@@ -217,6 +277,9 @@ function resetFilters() {
     </div>
 
     <div class="v43-classifieds-chips" role="group" aria-label="Lọc theo loại tin">
+      <button v-if="activeTag" type="button" class="v43-classifieds-chip" aria-pressed="true" :aria-label="'Bỏ lọc #' + activeTag" @click="activeTag = ''">
+        <span>#{{ activeTag }}</span><small>✕</small>
+      </button>
       <button
         v-for="cat in categoryFilters"
         :key="cat.label"
@@ -261,6 +324,7 @@ function resetFilters() {
         <header class="v43-ad-head">
           <div class="v43-ad-badges">
             <span class="v43-ad-type" :class="toneForType(item.post.type)">{{ item.post.type }}</span>
+            <span v-if="item.post.id && hotIds.has(item.post.id)" class="v43-ad-hot">Đang hot</span>
             <span v-if="item.own" class="v43-ad-owner-tag">Tin của bạn</span>
             <span v-else-if="item.post.author" class="v43-ad-owner-tag">{{ item.post.author }}</span>
             <span v-if="item.untilLabel" class="v43-ad-expiry" :class="{ 'is-ended': item.expired }">
@@ -286,7 +350,15 @@ function resetFilters() {
 
         <div class="v43-ad-main">
           <h3>{{ item.post.title }}</h3>
-          <p>{{ item.post.body }}</p>
+          <p v-if="item.post.detail" class="v43-ad-detail"><strong>{{ detailLabel(item.post.type) }}</strong> {{ item.post.detail }}</p>
+          <ul v-if="item.post.images?.length" class="v43-ad-gallery" :data-count="item.post.images.length">
+            <li v-for="(img, i) in item.post.images" :key="img.id">
+              <button type="button" :aria-label="`Xem ảnh ${i + 1} trên ${item.post.images.length}: ${item.post.title}`" @click="openPhoto(item.post, i)">
+                <img :src="imageSrc(img.url)" :alt="`Ảnh ${i + 1} của tin ${item.post.title}`" loading="lazy" decoding="async">
+              </button>
+            </li>
+          </ul>
+          <p><template v-for="(part, i) in classifiedBodyParts(item.post.body)" :key="i"><button v-if="part.tag" type="button" class="v43-ad-tag" @click="pickTag(part.tag)">{{ part.text }}</button><template v-else>{{ part.text }}</template></template></p>
         </div>
 
         <footer class="v43-ad-foot">
@@ -332,16 +404,21 @@ function resetFilters() {
           </div>
           <div v-if="thread(item.post.id).open" class="v43-ad-thread">
             <ul v-if="thread(item.post.id).items.length" class="v43-ad-comments">
-              <li v-for="c in thread(item.post.id).items" :key="c.id">
-                <strong>{{ c.own ? c.author + ' (bạn)' : c.author }}</strong>
-                <p>{{ c.body }}</p>
-                <button v-if="c.own || item.own" type="button" class="v43-ad-report" @click="removeComment(item.post, c)">Xóa</button>
+              <li v-for="row in threadRows(item.post.id)" :key="row.c.id" :class="{ 'is-reply': row.reply }">
+                <strong>{{ row.c.own ? row.c.author + ' (bạn)' : row.c.author }}</strong>
+                <p>{{ row.c.body }}</p>
+                <div class="v43-ad-cmeta">
+                  <button v-if="onLikeComment" type="button" class="v43-ad-report" :class="{ 'is-on': row.c.liked }" :aria-pressed="Boolean(row.c.liked)" @click="likeComment(item.post, row.c)">{{ row.c.liked ? 'Đã thích' : 'Thích' }}{{ row.c.likeCount ? ' · ' + row.c.likeCount : '' }}</button>
+                  <button type="button" class="v43-ad-report" @click="thread(item.post.id).replyTo = row.c">Trả lời</button>
+                  <button v-if="row.c.own || item.own" type="button" class="v43-ad-report" @click="removeComment(item.post, row.c)">Xóa</button>
+                </div>
               </li>
             </ul>
             <p v-else-if="thread(item.post.id).loaded" class="v43-ad-thread-note">Chưa có bình luận. Mở lời đi nào.</p>
             <p v-if="thread(item.post.id).error" class="v43-ad-thread-note" role="alert">{{ thread(item.post.id).error }}</p>
+ <p v-if="thread(item.post.id).replyTo" class="v43-ad-thread-note">Đang trả lời {{ thread(item.post.id).replyTo!.author }} · <button type="button" class="v43-ad-report" @click="thread(item.post.id).replyTo = null">Hủy</button></p>
             <form class="v43-ad-reply" @submit.prevent="sendComment(item.post)">
-              <input v-model="thread(item.post.id).text" maxlength="300" autocomplete="off" aria-label="Viết bình luận" placeholder="Viết bình luận…" :disabled="thread(item.post.id).busy" />
+              <input v-model="thread(item.post.id).text" maxlength="300" autocomplete="off" aria-label="Viết bình luận" :placeholder="thread(item.post.id).replyTo ? 'Trả lời ' + thread(item.post.id).replyTo!.author + '…' : 'Viết bình luận…'" :disabled="thread(item.post.id).busy" />
               <button type="submit" class="v43-ad-pill-btn" :disabled="thread(item.post.id).busy || !thread(item.post.id).text.trim()">Gửi</button>
             </form>
           </div>
@@ -364,6 +441,19 @@ function resetFilters() {
       </button>
     </div>
   </div>
+
+  <dialog ref="viewerEl" class="v43-photo-viewer" aria-label="Xem ảnh" @close="viewer = null" @click.self="closePhoto"
+    @keydown.left.prevent="stepPhoto(-1)" @keydown.right.prevent="stepPhoto(1)">
+    <template v-if="viewer">
+      <img :src="imageSrc(viewer.images[viewer.index]!.url)" :alt="`Ảnh ${viewer.index + 1} của tin ${viewer.title}`">
+      <button type="button" class="v43-photo-btn v43-photo-close" aria-label="Đóng ảnh" @click="closePhoto">×</button>
+      <template v-if="viewer.images.length > 1">
+        <button type="button" class="v43-photo-btn v43-photo-prev" aria-label="Ảnh trước" @click="stepPhoto(-1)">‹</button>
+        <button type="button" class="v43-photo-btn v43-photo-next" aria-label="Ảnh sau" @click="stepPhoto(1)">›</button>
+        <p class="v43-photo-count" role="status">{{ viewer.index + 1 }} / {{ viewer.images.length }}</p>
+      </template>
+    </template>
+  </dialog>
 </template>
 
 <style scoped>
@@ -510,6 +600,29 @@ function resetFilters() {
   border-color: rgba(203, 230, 255, .52);
   color: var(--on-brand);
 }
+
+.v43-ad-hot {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(255, 226, 154, .22);
+  color: #ffe29a;
+  font-size: .76rem;
+  font-weight: 800;
+}
+
+.v43-ad-tag {
+  display: inline;
+  min-block-size: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #cdeaff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.v43-ad-tag:hover { text-decoration: underline; }
 
 .v43-classifieds-note {
   margin: 0;
@@ -719,6 +832,10 @@ function resetFilters() {
 .v43-ad-comments li { display: grid; gap: 2px; padding: 8px 12px; border-radius: 12px; background: rgba(255, 255, 255, .07); }
 .v43-ad-comments strong { font-size: .8rem; color: var(--on-brand); }
 .v43-ad-comments p, .v43-ad-thread-note { margin: 0; color: #e3f0ff; font-size: .86rem; line-height: 1.45; overflow-wrap: anywhere; }
+.v43-ad-comments li.is-reply { margin-inline-start: 22px; background: rgba(255, 255, 255, .04); }
+.v43-ad-cmeta { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.v43-ad-cmeta .is-on { color: #ffd0d7; }
+.v43-ad-detail { margin: 6px 0 0; padding: 6px 12px; inline-size: fit-content; max-inline-size: 100%; border-radius: 10px; background: rgba(255, 255, 255, .1); color: var(--on-brand); font-size: .86rem; }
 .v43-ad-reply { display: flex; gap: 6px; }
 .v43-ad-reply input { flex: 1; min-inline-size: 0; min-block-size: var(--hit); padding: 0 14px; border-radius: 999px; border: 1px solid rgba(203, 230, 255, .24); background: rgba(7, 26, 66, .48); color: var(--on-brand); font: inherit; }
 
@@ -743,4 +860,24 @@ function resetFilters() {
     max-inline-size: none;
   }
 }
+.v43-ad-gallery { display: grid; inline-size: 100%; gap: 4px; margin: 8px 0 0; padding: 0; list-style: none; border-radius: 12px; overflow: hidden; aspect-ratio: 16 / 10; max-block-size: 360px; }
+.v43-ad-gallery li { min-inline-size: 0; min-block-size: 0; }
+.v43-ad-gallery[data-count="1"] { grid-template-columns: 1fr; }
+.v43-ad-gallery[data-count="2"], .v43-ad-gallery[data-count="4"] { grid-template-columns: 1fr 1fr; }
+.v43-ad-gallery[data-count="4"] { grid-template-rows: 1fr 1fr; }
+.v43-ad-gallery[data-count="3"] { grid-template-columns: 2fr 1fr; grid-template-rows: 1fr 1fr; }
+.v43-ad-gallery[data-count="3"] li:first-child { grid-row: span 2; }
+.v43-ad-gallery button { display: block; inline-size: 100%; block-size: 100%; padding: 0; border: 0; background: rgba(255, 255, 255, .08); cursor: zoom-in; }
+.v43-ad-gallery img { display: block; inline-size: 100%; block-size: 100%; object-fit: cover; }
+.v43-ad-gallery button:focus-visible { outline: 3px solid var(--on-brand); outline-offset: -3px; }
+.v43-photo-viewer { inline-size: 100vw; max-inline-size: 100vw; block-size: 100dvh; max-block-size: 100dvh; margin: 0; padding: 0; border: 0; background: transparent; color: var(--on-brand); }
+.v43-photo-viewer[open] { display: grid; place-items: center; }
+.v43-photo-viewer::backdrop { background: rgba(0, 0, 0, .86); }
+.v43-photo-viewer img { max-inline-size: min(94vw, 1280px); max-block-size: 88dvh; object-fit: contain; }
+.v43-photo-btn { position: absolute; display: grid; place-items: center; inline-size: 48px; block-size: 48px; padding: 0 0 4px; border: 0; border-radius: 50%; background: rgba(0, 0, 0, .6); color: inherit; font-size: 1.8rem; line-height: 1; cursor: pointer; }
+.v43-photo-btn:hover { background: rgba(0, 0, 0, .85); }
+.v43-photo-close { inset-block-start: 16px; inset-inline-end: 16px; }
+.v43-photo-prev { inset-inline-start: 16px; inset-block-start: 50%; transform: translateY(-50%); }
+.v43-photo-next { inset-inline-end: 16px; inset-block-start: 50%; transform: translateY(-50%); }
+.v43-photo-count { position: absolute; inset-block-end: 18px; inset-inline: 0; margin: 0; text-align: center; font-weight: 700; }
 </style>

@@ -6,7 +6,7 @@ import { BadRequestException } from '@nestjs/common';
 const MAX_BYTES = 5 * 1024 * 1024;
 const UPLOADED_CATEGORY_IMAGE_RE = /^uploads\/categories\/[a-f0-9]{32}\/[a-f0-9-]+\.(?:jpg|png|webp)$/i;
 
-function detectImage(buffer: Buffer): { extension: string } {
+export function detectImage(buffer: Buffer): { extension: string } {
   if (buffer.length >= 4 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff &&
       buffer[buffer.length - 2] === 0xff && buffer[buffer.length - 1] === 0xd9)
     return { extension: 'jpg' };

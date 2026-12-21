@@ -1,4 +1,35 @@
+import { createHmac, timingSafeEqual } from 'node:crypto';
+
 export const CLASSIFIED_TYPES = ['Cần bán', 'Cần mua', 'Trao đổi', 'Tặng đồ', 'Chia sẻ', 'Tìm đồ thất lạc', 'Âm nhạc', 'Ăn uống'] as const;
+/** At most this many photos on one post. */
+export const MAX_CLASSIFIED_IMAGES = 4;
+const IMAGE_URL_WINDOW_MS = 3_600_000;
+const imageSignature = (secret: string, imageId: string, customerId: string, bucket: number) =>
+  createHmac('sha256', secret).update(`classified-image:${imageId}:${customerId}:${bucket}`).digest('base64url');
+/**
+ * Photos are read with plain <img> tags, which cannot send a Bearer header, so each feed entry carries a link
+ * tied to the viewer and one clock hour. The link stays the same all hour, which keeps browser caching useful.
+ */
+export function classifiedImageLink(secret: string, imageId: string, customerId: string, now: Date) {
+  const bucket = Math.floor(now.getTime() / IMAGE_URL_WINDOW_MS);
+  return `/commerce/classifieds/images/${encodeURIComponent(imageId)}?c=${encodeURIComponent(customerId)}&b=${bucket}&s=${imageSignature(secret, imageId, customerId, bucket)}`;
+}
+/** A link works for the hour it was made in and the next one. */
+export function verifyClassifiedImageLink(secret: string, imageId: string, query: { c?: unknown; b?: unknown; s?: unknown }, now: Date) {
+  const { c, b, s } = query;
+  if (typeof c !== 'string' || typeof b !== 'string' || typeof s !== 'string' || !/^\d{1,10}$/.test(b) || s.length > 64 || c.length > 64) return false;
+  const current = Math.floor(now.getTime() / IMAGE_URL_WINDOW_MS), bucket = Number(b);
+  if (bucket > current || bucket < current - 1) return false;
+  const expected = Buffer.from(imageSignature(secret, imageId, c, bucket)), given = Buffer.from(s);
+  return expected.length === given.length && timingSafeEqual(expected, given);
+}
+
+/** One category-specific line: what it means differs per chuyên mục, and some chuyên mục need it. */
+export const CLASSIFIED_DETAIL_LIMIT = 80;
+export const CLASSIFIED_DETAIL: Readonly<Record<string, { required: boolean } | undefined>> = {
+  'Cần bán': { required: true }, 'Cần mua': { required: false }, 'Trao đổi': { required: true }, 'Tặng đồ': { required: false },
+  'Tìm đồ thất lạc': { required: true }, 'Âm nhạc': { required: false }, 'Ăn uống': { required: false },
+};
 /** Short replies under a post; a person may leave this many on one post. */
 export const MAX_COMMENTS_PER_AUTHOR = 30;
 export const REPORT_REASONS = ['Thông tin không chính xác', 'Tin trùng lặp', 'Nội dung không phù hợp'] as const;
@@ -23,17 +54,31 @@ export function classifiedVersion(value: unknown) {
 }
 export function classifiedDraft(value: unknown, create: boolean) {
   const b = input(value);
-  only(b, ['type', 'title', 'body', 'contact', create ? 'requestId' : 'version']);
+  only(b, ['type', 'title', 'body', 'contact', 'detail', create ? 'requestId' : 'version']);
   const type = text(b.type, 24);
   if (!CLASSIFIED_TYPES.some(t => t === type)) throw new Error('Invalid category');
-  const draft = { type, title: text(b.title, 70), body: text(b.body, 500), contact: text(b.contact, 85) };
-  return draft;
+  const spec = CLASSIFIED_DETAIL[type], raw = b.detail;
+  const blank = raw === undefined || raw === null || (typeof raw === 'string' && !raw.trim());
+  // Categories without a detail line (Chia sẻ) refuse one, so a forged payload cannot smuggle extra text in.
+  if (!spec && !blank) throw new Error('Unexpected detail');
+  if (spec?.required && blank) throw new Error('Detail required');
+  const detail = blank ? null : text(raw, CLASSIFIED_DETAIL_LIMIT);
+  return { type, title: text(b.title, 70), body: text(b.body, 500), contact: text(b.contact, 85), detail };
 }
 export function classifiedCommentBody(value: unknown) {
   const b = input(value);
-  only(b, ['body']);
+  only(b, ['body', 'parentId']);
   return text(b.body, 300);
 }
+/** A reply names the comment it answers; omitted or null means a new top-level comment. */
+export function classifiedCommentParent(value: unknown): string | null {
+  const id = input(value).parentId;
+  if (id === undefined || id === null) return null;
+  if (typeof id !== 'string' || !/^[a-zA-Z0-9_-]{1,64}$/.test(id)) throw new Error('Invalid parent');
+  return id;
+}
+/** Replies stay one level deep: answering a reply files it under the same top-level comment. */
+export const classifiedThreadRoot = (parent: { id: string; parentId: string | null }) => parent.parentId ?? parent.id;
 export function classifiedRequestId(value: unknown) {
   const id = input(value).requestId;
   if (typeof id !== 'string' || !/^[a-zA-Z0-9_-]{24,64}$/.test(id)) throw new Error('Invalid request ID');

@@ -19,6 +19,10 @@ BEGIN
      OR to_regclass('public."PartnerVoucher"') IS NULL
      OR to_regclass('public."ClassifiedPost"') IS NULL
      OR to_regclass('public."ClassifiedReport"') IS NULL
+     OR to_regclass('public."ClassifiedLike"') IS NULL
+     OR to_regclass('public."ClassifiedComment"') IS NULL
+     OR to_regclass('public."ClassifiedCommentLike"') IS NULL
+     OR to_regclass('public."ClassifiedImage"') IS NULL
      OR NOT EXISTS (
        SELECT 1 FROM information_schema.columns
        WHERE table_schema='public' AND table_name='Order' AND column_name='sourceChannel'
@@ -824,3 +828,42 @@ INSERT INTO "ClassifiedReport" ("postId","reporterId","reason","createdAt","hidd
 
 INSERT INTO "AuditLog" ("id","staffId","action","createdAt") VALUES
  ('demo-classified-remove-audit','seed-staff-1','CLASSIFIED_REMOVED:demo-classified-removed',NOW()-INTERVAL '6 hours');
+
+-- Office board social demo: community posts with hashtags, likes and replies from the seeded customers.
+INSERT INTO "ClassifiedPost" (
+  "id","ownerId","requestId","type","title","body","contact","detail",
+  "createdAt","updatedAt","expiresAt","endedAt","deletedAt","version"
+) VALUES
+ ('demo-classified-music','seed-customer-2','demo-classified-music-request','Âm nhạc',
+  '[Demo] Kèo hát acoustic chiều thứ Sáu','Phòng họp nhỏ tầng 5 sau 17h30, ai chơi guitar hoặc cajon thì rủ luôn nhé! #acoustic #chieuthusau','Nhắn trong bình luận','17h30 thứ Sáu · Phòng họp nhỏ tầng 5',
+  NOW()-INTERVAL '3 hours',NOW()-INTERVAL '3 hours',NOW()+INTERVAL '6 days 21 hours',NULL,NULL,1),
+ ('demo-classified-food','seed-customer-3','demo-classified-food-request','Ăn uống',
+  '[Demo] Rủ gọi chung bánh tráng trộn','Đặt chung 10 phần để được freeship, chốt đơn lúc 15h. #goichung #anvat','Nhắn trong bình luận','Chốt đơn 15h · Pantry tầng 3',
+  NOW()-INTERVAL '2 hours',NOW()-INTERVAL '2 hours',NOW()+INTERVAL '6 days 22 hours',NULL,NULL,1),
+ ('demo-classified-share','seed-customer-1','demo-classified-share-request','Chia sẻ',
+  '[Demo] Mẹo gom đơn DOP cho cả phòng','Dùng Đặt nhóm để chia hóa đơn, khỏi ngồi tính tiền từng người. #datnhom #meohay','Nhắn trong bình luận',NULL,
+  NOW()-INTERVAL '1 day',NOW()-INTERVAL '1 day',NOW()+INTERVAL '6 days',NULL,NULL,1),
+ ('demo-classified-lost','seed-customer-3','demo-classified-lost-request','Tìm đồ thất lạc',
+  '[Demo] Nhặt được thẻ xe màu xanh','Thẻ xe tầng hầm B1, đang để ở bàn lễ tân tầng 1. #thatlac','Lễ tân tầng 1','Hầm B1, đang để ở lễ tân tầng 1',
+  NOW()-INTERVAL '5 hours',NOW()-INTERVAL '5 hours',NOW()+INTERVAL '6 days 19 hours',NULL,NULL,1);
+
+INSERT INTO "ClassifiedLike" ("postId","customerId","createdAt") VALUES
+ ('demo-classified-music','seed-customer-1',NOW()-INTERVAL '2 hours'),
+ ('demo-classified-music','seed-customer-3',NOW()-INTERVAL '90 minutes'),
+ ('demo-classified-food','seed-customer-1',NOW()-INTERVAL '80 minutes'),
+ ('demo-classified-food','seed-customer-2',NOW()-INTERVAL '70 minutes'),
+ ('demo-classified-share','seed-customer-2',NOW()-INTERVAL '20 hours'),
+ ('demo-classified-share','seed-customer-3',NOW()-INTERVAL '18 hours'),
+ ('demo-classified-gift','seed-customer-2',NOW()-INTERVAL '2 days'),
+ ('demo-classified-lost','seed-customer-1',NOW()-INTERVAL '4 hours');
+
+INSERT INTO "ClassifiedComment" ("id","postId","authorId","body","parentId","createdAt") VALUES
+ ('demo-classified-comment-1','demo-classified-music','seed-customer-1','Mình mang guitar, mấy giờ bắt đầu vậy?',NULL,NOW()-INTERVAL '2 hours'),
+ ('demo-classified-comment-2','demo-classified-music','seed-customer-2','17h30 nhé, mình lo phòng họp.','demo-classified-comment-1',NOW()-INTERVAL '110 minutes'),
+ ('demo-classified-comment-3','demo-classified-food','seed-customer-1','Cho mình 2 phần, ít cay.',NULL,NOW()-INTERVAL '75 minutes'),
+ ('demo-classified-comment-4','demo-classified-share','seed-customer-3','Dùng thử rồi, tiện thật.',NULL,NOW()-INTERVAL '17 hours');
+
+INSERT INTO "ClassifiedCommentLike" ("commentId","customerId","createdAt") VALUES
+ ('demo-classified-comment-1','seed-customer-2',NOW()-INTERVAL '100 minutes'),
+ ('demo-classified-comment-3','seed-customer-3',NOW()-INTERVAL '60 minutes'),
+ ('demo-classified-comment-4','seed-customer-1',NOW()-INTERVAL '16 hours');

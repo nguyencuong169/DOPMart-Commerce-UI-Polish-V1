@@ -1,9 +1,10 @@
-export type ClassifiedDraft = { type: string; title: string; body: string; contact: string }
+export type ClassifiedDraft = { type: string; title: string; body: string; contact: string; detail?: string }
+export type ClassifiedImage = { id: string; url: string }
 export type LiveClassified = ClassifiedDraft & {
  id: string; own: boolean; expired: boolean; created: number; until: number; ended: boolean; version: number
- author: string; likeCount: number; commentCount: number; liked: boolean
+ author: string; likeCount: number; commentCount: number; liked: boolean; detail: string | null; images: ClassifiedImage[]
 }
-export type ClassifiedComment = { id: string; author: string; own: boolean; body: string; created: number }
+export type ClassifiedComment = { id: string; author: string; own: boolean; body: string; created: number; parentId: string | null; likeCount: number; liked: boolean }
 export type ClassifiedSnapshot = { entries: LiveClassified[]; mine: LiveClassified[]; hiddenCount: number }
 
 type SessionApi = {
@@ -35,10 +36,17 @@ export function createClassifiedsApi(api: SessionApi) {
   edit: (session: string, id: string, version: number, draft: ClassifiedDraft) => call(session, path(id), 'PATCH', { ...draft, version }),
   change: (session: string, id: string, version: number, action: 'finish'|'renew'|'delete') => call(session, path(id) + '/' + action, 'POST', { version }),
   report: (session: string, id: string, reason: string) => call(session, path(id) + '/report', 'POST', { reason }),
-  restore: (session: string) => call(session, '/restore', 'POST'),
+  addImage: (session: string, id: string, file: File) => {
+  const form = new FormData()
+  form.append('file', file)
+  return call<ClassifiedImage>(session, path(id) + '/images', 'POST', form)
+ },
+ removeImage: (session: string, id: string, imageId: string) => call(session, path(id) + '/images/' + encodeURIComponent(imageId) + '/delete', 'POST', {}),
+ restore: (session: string) => call(session, '/restore', 'POST'),
  like: (session: string, id: string) => call<{ liked: boolean; likeCount: number }>(session, path(id) + '/like', 'POST', {}),
  comments: (session: string, id: string) => call<{ comments: ClassifiedComment[] }>(session, path(id) + '/comments'),
- comment: (session: string, id: string, body: string) => call<ClassifiedComment>(session, path(id) + '/comments', 'POST', { body }),
+ comment: (session: string, id: string, body: string, parentId?: string) => call<ClassifiedComment>(session, path(id) + '/comments', 'POST', parentId ? { body, parentId } : { body }),
+ likeComment: (session: string, id: string, commentId: string) => call<{ liked: boolean; likeCount: number }>(session, path(id) + '/comments/' + encodeURIComponent(commentId) + '/like', 'POST', {}),
  removeComment: (session: string, id: string, commentId: string) => call(session, path(id) + '/comments/' + encodeURIComponent(commentId) + '/delete', 'POST', {}),
  }
 }

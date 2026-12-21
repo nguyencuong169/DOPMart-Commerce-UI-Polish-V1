@@ -105,6 +105,7 @@ model Customer {
   classifiedReports ClassifiedReport[]
   classifiedLikes ClassifiedLike[]
   classifiedComments ClassifiedComment[]
+  classifiedCommentLikes ClassifiedCommentLike[]
   partnerStore PartnerStore?
 }
 model Staff {
@@ -528,6 +529,7 @@ model ClassifiedPost {
   title String
   body String
   contact String
+  detail String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   expiresAt DateTime
@@ -537,6 +539,7 @@ model ClassifiedPost {
   reports ClassifiedReport[]
   likes ClassifiedLike[]
   comments ClassifiedComment[]
+  images ClassifiedImage[]
   @@unique([ownerId, requestId])
   @@index([ownerId, createdAt])
   @@index([deletedAt, endedAt, expiresAt])
@@ -572,8 +575,31 @@ model ClassifiedComment {
   authorId String
   author Customer @relation(fields: [authorId], references: [id], onDelete: Restrict)
   body String
+  parentId String?
+  parent ClassifiedComment? @relation("ClassifiedReplies", fields: [parentId], references: [id], onDelete: Restrict)
+  replies ClassifiedComment[] @relation("ClassifiedReplies")
+  likes ClassifiedCommentLike[]
   createdAt DateTime @default(now())
   deletedAt DateTime?
   @@index([postId, deletedAt, createdAt])
   @@index([authorId, createdAt])
+  @@index([parentId])
+}
+model ClassifiedImage {
+  id String @id @default(cuid())
+  postId String
+  post ClassifiedPost @relation(fields: [postId], references: [id], onDelete: Restrict)
+  path String
+  createdAt DateTime @default(now())
+  deletedAt DateTime?
+  @@index([postId, deletedAt, createdAt])
+}
+model ClassifiedCommentLike {
+  commentId String
+  comment ClassifiedComment @relation(fields: [commentId], references: [id], onDelete: Restrict)
+  customerId String
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  createdAt DateTime @default(now())
+  @@id([commentId, customerId])
+  @@index([customerId, createdAt])
 }

@@ -4,30 +4,32 @@
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch, type Component } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import {
-  Compass, Flame, Flag, Gift, Handshake, Headphones, Heart, ImagePlus, Megaphone, MessageCircle, Pencil, Repeat,
-  Search, Send, ShoppingBag, Sparkles, Tag, Trash, Utensils,
+  Banknote, ChevronLeft, ChevronRight, Compass, Flame, Flag, Gift, Handshake, Headphones, Heart, ImagePlus, MapPin, Megaphone, MessageCircle, Pencil, Repeat,
+  Reply, Search, Send, ShoppingBag, Sparkles, Tag, Trash, Utensils, X,
 } from '@lucide/vue';
 import { connected, sessionReady } from '../services/customer';
 import { auth } from '../stores/auth';
 import {
   CLASSIFIED_COMMENT_LIMIT, CLASSIFIED_LIMITS, CLASSIFIED_REPORT_REASONS, CLASSIFIED_TYPES, CONTACT_FALLBACK,
-  classifiedAgo, classifiedRemaining, classifiedState, classifiedsApi, draftError, needsContact, newClassifiedRequestId,
-  type Classified, type ClassifiedComment, type ClassifiedDraft, type ClassifiedSnapshot, type ClassifiedType,
+  classifiedAgo, classifiedBodyParts, commentThreads, detailSpec, classifiedHotScore, classifiedRemaining, classifiedState, classifiedTags,
+  BOARD_POINTS, classifiedImageSrc, classifiedsApi, draftError, leaderboard, needsContact, newClassifiedRequestId, recentAuthors, trendingTags,
+  type Classified, type ClassifiedComment, type ClassifiedImage, type ClassifiedDraft, type ClassifiedSnapshot, type ClassifiedType,
 } from '../services/classifieds';
 import { normalizeSearch } from '../utils/smartSearch';
+import { CLASSIFIED_IMAGE_BYTES, CLASSIFIED_IMAGE_MAX, imageProblem, prepareImage } from '../utils/classifiedImages';
 
 const route = useRoute();
 const POLL_MS = 10_000;
 
-const KINDS: Record<ClassifiedType, { key: string; icon: Component; hint: string }> = {
-  'Cần bán': { key: 'ban', icon: Tag, hint: 'Đồ còn dùng tốt, giá hợp lý' },
-  'Cần mua': { key: 'mua', icon: ShoppingBag, hint: 'Đang tìm món gì đó' },
-  'Trao đổi': { key: 'doi', icon: Repeat, hint: 'Đổi đồ lấy đồ' },
-  'Tặng đồ': { key: 'tang', icon: Gift, hint: 'Cho đi, ai cần thì nhận' },
-  'Chia sẻ': { key: 'chia-se', icon: Sparkles, hint: 'Chuyện vui, mẹo hay, tin nội bộ' },
-  'Tìm đồ thất lạc': { key: 'that-lac', icon: Compass, hint: 'Bỏ quên hoặc nhặt được' },
-  'Âm nhạc': { key: 'am-nhac', icon: Headphones, hint: 'Playlist, kèo hát, jam cuối tuần' },
-  'Ăn uống': { key: 'an-uong', icon: Utensils, hint: 'Rủ đi ăn, gọi chung, quán ngon' },
+const KINDS: Record<ClassifiedType, { key: string; icon: Component; hint: string; title: string; body: string }> = {
+  'Cần bán': { key: 'ban', icon: Tag, hint: 'Đồ còn dùng tốt, giá hợp lý', title: 'Bàn phím cơ còn mới 95%', body: 'Tình trạng, lý do bán, có thể xem hàng ở đâu' },
+  'Cần mua': { key: 'mua', icon: ShoppingBag, hint: 'Đang tìm món gì đó', title: 'Cần mua ghế công thái học cũ', body: 'Bạn cần gì, yêu cầu tối thiểu, lấy khi nào' },
+  'Trao đổi': { key: 'doi', icon: Repeat, hint: 'Đổi đồ lấy đồ', title: 'Đổi sách kỹ năng lấy sách tiểu thuyết', body: 'Bạn có gì, tình trạng ra sao' },
+  'Tặng đồ': { key: 'tang', icon: Gift, hint: 'Cho đi, ai cần thì nhận', title: 'Tặng khay hồ sơ 3 tầng', body: 'Món đồ, tình trạng, ai nhận trước thì lấy' },
+  'Chia sẻ': { key: 'chia-se', icon: Sparkles, hint: 'Chuyện vui, mẹo hay, tin nội bộ', title: 'Mẹo gom đơn cho cả phòng', body: 'Kể điều bạn muốn chia sẻ. Gắn #chủ-đề để mọi người dễ tìm' },
+  'Tìm đồ thất lạc': { key: 'that-lac', icon: Compass, hint: 'Bỏ quên hoặc nhặt được', title: 'Nhặt được thẻ xe màu xanh', body: 'Đặc điểm nhận dạng (không đăng thông tin cá nhân), đang giữ ở đâu' },
+  'Âm nhạc': { key: 'am-nhac', icon: Headphones, hint: 'Playlist, kèo hát, jam cuối tuần', title: 'Kèo hát acoustic chiều thứ Sáu', body: 'Thể loại, cần thêm nhạc cụ gì, ai tham gia được' },
+  'Ăn uống': { key: 'an-uong', icon: Utensils, hint: 'Rủ đi ăn, gọi chung, quán ngon', title: 'Rủ gọi chung bánh tráng trộn', body: 'Gọi món gì, cần bao nhiêu người, cách chia tiền' },
 };
 const kindOf = (type: string) => KINDS[type as ClassifiedType] ?? KINDS['Chia sẻ'];
 
@@ -35,28 +37,95 @@ const empty = (): ClassifiedSnapshot => ({ entries: [], mine: [], hiddenCount: 0
 const snapshot = ref<ClassifiedSnapshot>(empty());
 const loaded = ref(false);
 const loadFailed = ref(false);
-const tab = ref<'feed' | 'mine'>('feed');
-const sort = ref<'new' | 'hot'>('new');
+// One place for every way of narrowing the board: view, chuyên mục, chủ đề (#tag) and search.
+const view = ref<'new' | 'hot' | 'mine'>('new');
 const typeFilter = ref<'all' | ClassifiedType>('all');
+const tagFilter = ref('');
+const authorFilter = ref('');
 const query = ref('');
+const PAGE = 8;
+const visible = ref(PAGE);
 const notice = ref('');
 const busyId = ref('');
 const now = ref(Date.now());
 
 const formOpen = ref(false);
 const editing = ref<Classified | null>(null);
-const draft = reactive<ClassifiedDraft>({ type: 'Chia sẻ', title: '', body: '', contact: '' });
+const draft = reactive<ClassifiedDraft>({ type: 'Chia sẻ', title: '', body: '', contact: '', detail: '' });
 const formError = ref('');
 const saving = ref(false);
 let requestId = newClassifiedRequestId();
 const titleInput = ref<HTMLInputElement | null>(null);
 const composerButton = ref<HTMLButtonElement | null>(null);
 
+// Photos: ones already on the post (when editing) plus new picks that upload after the post is saved.
+interface Shot { key: string; file: File; preview: string }
+const shots = ref<Shot[]>([]);
+const keptImages = ref<ClassifiedImage[]>([]);
+const removedImages = ref<string[]>([]);
+const imageError = ref('');
+const progress = ref('');
+const fileInput = ref<HTMLInputElement | null>(null);
+const formImages = computed(() => [
+  ...keptImages.value.filter(i => !removedImages.value.includes(i.id)).map(i => ({ key: i.id, src: classifiedImageSrc(i), kept: true })),
+  ...shots.value.map(s => ({ key: s.key, src: s.preview, kept: false })),
+]);
+function clearShots() {
+  for (const s of shots.value) URL.revokeObjectURL(s.preview);
+  shots.value = [];
+}
+function pickFiles(event: Event) {
+  const input = event.target as HTMLInputElement;
+  imageError.value = '';
+  for (const file of Array.from(input.files ?? [])) {
+    if (formImages.value.length >= CLASSIFIED_IMAGE_MAX) { imageError.value = `Mỗi bài tối đa ${CLASSIFIED_IMAGE_MAX} ảnh.`; break; }
+    const problem = imageProblem(file);
+    // Phone photos are shrunk before upload, so only absurd sizes are refused up front.
+    if (problem || file.size > CLASSIFIED_IMAGE_BYTES * 8) { imageError.value = problem || 'Ảnh quá lớn.'; continue; }
+    shots.value = [...shots.value, { key: `${file.name}-${file.size}-${Date.now()}-${shots.value.length}`, file, preview: URL.createObjectURL(file) }];
+  }
+  input.value = '';
+}
+function dropImage(item: { key: string; kept: boolean }) {
+  imageError.value = '';
+  if (item.kept) removedImages.value = [...removedImages.value, item.key];
+  else {
+    const shot = shots.value.find(s => s.key === item.key);
+    if (shot) URL.revokeObjectURL(shot.preview);
+    shots.value = shots.value.filter(s => s.key !== item.key);
+  }
+}
+/** Applies the photo changes to a saved post. Returns how many photos could not be sent. */
+async function syncImages(id: string): Promise<number> {
+  let failed = 0;
+  for (const imageId of removedImages.value) await classifiedsApi.removeImage(id, imageId).catch(() => { failed++; });
+  const total = shots.value.length;
+  for (const [n, shot] of shots.value.entries()) {
+    progress.value = `Đang tải ảnh ${n + 1}/${total}…`;
+    try { await classifiedsApi.addImage(id, await prepareImage(shot.file)); } catch { failed++; }
+  }
+  progress.value = '';
+  return failed;
+}
+
+// Full-screen viewer for a post's photos.
+const lightbox = ref<{ images: ClassifiedImage[]; index: number; title: string } | null>(null);
+const lightboxEl = ref<HTMLDialogElement | null>(null);
+function openShot(post: Classified, index: number) {
+  lightbox.value = { images: [...post.images], index, title: post.title };
+  void nextTick(() => { if (lightboxEl.value && !lightboxEl.value.open) lightboxEl.value.showModal(); });
+}
+function closeShot() { lightboxEl.value?.close(); }
+function stepShot(by: number) {
+  const box = lightbox.value;
+  if (box) box.index = (box.index + by + box.images.length) % box.images.length;
+}
+
 const reportingId = ref('');
 const reportReason = ref<string>(CLASSIFIED_REPORT_REASONS[0]);
 const deletingId = ref('');
 
-interface Thread { items: ClassifiedComment[]; loaded: boolean; busy: boolean; text: string; error: string }
+interface Thread { items: ClassifiedComment[]; loaded: boolean; busy: boolean; text: string; error: string; replyTo: ClassifiedComment | null }
 const threads = reactive<Record<string, Thread>>({});
 const openThreads = ref<string[]>([]);
 
@@ -110,6 +179,7 @@ onMounted(() => {
   if (connected.value) start();
 });
 onUnmounted(() => {
+  clearShots();
   mounted = false;
   stop();
   document.removeEventListener('visibilitychange', visibleRefresh);
@@ -128,25 +198,32 @@ watch(connected, ok => {
   }
 });
 
-const source = computed(() => tab.value === 'mine' ? snapshot.value.mine : snapshot.value.entries);
+const source = computed(() => view.value === 'mine' ? snapshot.value.mine : snapshot.value.entries);
 const counts = computed(() => {
   const by: Record<string, number> = { all: source.value.length };
   for (const t of CLASSIFIED_TYPES) by[t] = source.value.filter(p => p.type === t).length;
   return by;
 });
+const score = (p: Classified) => classifiedHotScore(p, now.value);
 const shown = computed(() => {
   const q = normalizeSearch(query.value);
   const rows = source.value.filter(p => (typeFilter.value === 'all' || p.type === typeFilter.value)
-    && (!q || normalizeSearch(`${p.title} ${p.body} ${p.contact} ${p.type} ${p.author}`).includes(q)));
-  return sort.value === 'hot'
-    ? [...rows].sort((a, b) => (b.likeCount + b.commentCount * 2) - (a.likeCount + a.commentCount * 2) || b.created - a.created)
-    : rows;
+    && (!tagFilter.value || classifiedTags(p).includes(tagFilter.value))
+    && (!authorFilter.value || p.author === authorFilter.value)
+    && (!q || normalizeSearch(`${p.title} ${p.body} ${p.contact} ${p.detail ?? ''} ${p.type} ${p.author}`).includes(q)));
+  return view.value === 'hot' ? [...rows].sort((a, b) => score(b) - score(a) || b.created - a.created) : rows;
 });
-// Right rail: the three liveliest posts right now.
-const trending = computed(() => snapshot.value.entries
-  .filter(p => p.likeCount + p.commentCount > 0)
-  .sort((a, b) => (b.likeCount + b.commentCount * 2) - (a.likeCount + a.commentCount * 2))
-  .slice(0, 3));
+const page = computed(() => shown.value.slice(0, visible.value));
+const filtering = computed(() => typeFilter.value !== 'all' || !!tagFilter.value || !!authorFilter.value || !!query.value.trim());
+watch([view, typeFilter, tagFilter, authorFilter, query], () => { visible.value = PAGE; });
+function clearFilters() { typeFilter.value = 'all'; tagFilter.value = ''; authorFilter.value = ''; query.value = ''; }
+
+// Board-wide signals always read from the public feed, whatever the view.
+const ranked = computed(() => snapshot.value.entries.filter(p => score(p) > 0).sort((a, b) => score(b) - score(a) || b.created - a.created));
+const hotIds = computed(() => new Set(ranked.value.slice(0, 3).map(p => p.id)));
+const topics = computed(() => trendingTags(snapshot.value.entries, 8));
+const standings = computed(() => leaderboard(snapshot.value.entries, 5));
+const stories = computed(() => recentAuthors(snapshot.value.entries, now.value, 48, 8));
 const loginTarget = computed(() => ({ name: 'login', query: { redirect: route.fullPath } }));
 
 function fail(error: unknown, fallback: string) {
@@ -163,13 +240,18 @@ function openForm(post?: Classified) {
   editing.value = post ?? null;
   const fallbackType: ClassifiedType = typeFilter.value === 'all' ? 'Chia sẻ' : typeFilter.value;
   Object.assign(draft, post
-    ? { type: post.type, title: post.title, body: post.body, contact: post.contact === CONTACT_FALLBACK ? '' : post.contact }
-    : { type: fallbackType, title: '', body: '', contact: '' });
+    ? { type: post.type, title: post.title, body: post.body, contact: post.contact === CONTACT_FALLBACK ? '' : post.contact, detail: post.detail ?? '' }
+    : { type: fallbackType, title: '', body: '', contact: '', detail: '' });
   formError.value = '';
+  imageError.value = '';
+  clearShots();
+  keptImages.value = post?.images ? [...post.images] : [];
+  removedImages.value = [];
   formOpen.value = true;
   void nextTick(() => titleInput.value?.focus());
 }
 function closeForm() {
+  clearShots();
   formOpen.value = false;
   editing.value = null;
   formError.value = '';
@@ -181,16 +263,21 @@ async function submit() {
   if (formError.value) return;
   saving.value = true;
   try {
-    if (editing.value) await classifiedsApi.edit(editing.value.id, editing.value.version, draft);
-    else {
-      await classifiedsApi.create(draft, requestId);
+    let postId: string;
+    if (editing.value) {
+      postId = editing.value.id;
+      await classifiedsApi.edit(postId, editing.value.version, draft);
+    } else {
+      postId = (await classifiedsApi.create(draft, requestId)).id;
       requestId = newClassifiedRequestId();
     }
-    notice.value = editing.value ? 'Đã lưu bài.' : 'Đã đăng. Bài hiển thị 7 ngày.';
-    tab.value = 'feed';
-    typeFilter.value = 'all';
-    sort.value = 'new';
-    query.value = '';
+    // The post is saved at this point; photos follow and a failed photo never loses the post.
+    const failed = shots.value.length || removedImages.value.length ? await syncImages(postId) : 0;
+    notice.value = failed
+      ? `Đã lưu bài, nhưng ${failed} ảnh chưa cập nhật được. Bấm Sửa để thử lại.`
+      : editing.value ? 'Đã lưu bài.' : 'Đã đăng. Bài hiển thị 7 ngày.';
+    view.value = 'new';
+    clearFilters();
     closeForm();
     await load(false);
   } catch (error) {
@@ -204,6 +291,7 @@ async function submit() {
     else formError.value = 'Chưa lưu được bài. Kiểm tra kết nối rồi thử lại.';
   } finally {
     saving.value = false;
+    progress.value = '';
   }
 }
 async function change(post: Classified, action: 'finish' | 'renew' | 'delete') {
@@ -253,20 +341,20 @@ async function toggleLike(post: Classified) {
   const was = { liked: post.liked, likeCount: post.likeCount };
   post.liked = !was.liked;
   post.likeCount = Math.max(0, was.likeCount + (post.liked ? 1 : -1));
+  // A refresh may swap the snapshot while the request is out, so settle every copy of this post by id.
+  const copies = () => [...snapshot.value.entries, ...snapshot.value.mine].filter(p => p.id === post.id);
   try {
     const result = await classifiedsApi.like(post.id);
-    post.liked = result.liked;
-    post.likeCount = result.likeCount;
+    for (const p of [post, ...copies()]) { p.liked = result.liked; p.likeCount = result.likeCount; }
   } catch (error) {
-    post.liked = was.liked;
-    post.likeCount = was.likeCount;
+    for (const p of [post, ...copies()]) { p.liked = was.liked; p.likeCount = was.likeCount; }
     fail(error, 'Chưa thích được bài này. Thử lại sau.');
   } finally {
     liking.delete(post.id);
   }
 }
 
-const thread = (id: string): Thread => threads[id] ??= { items: [], loaded: false, busy: false, text: '', error: '' };
+const thread = (id: string): Thread => threads[id] ??= { items: [], loaded: false, busy: false, text: '', error: '', replyTo: null };
 async function loadThread(id: string, quiet = false) {
   const t = thread(id);
   try {
@@ -296,9 +384,10 @@ async function sendComment(post: Classified) {
   t.busy = true;
   t.error = '';
   try {
-    const created = await classifiedsApi.comment(post.id, text);
+    const created = await classifiedsApi.comment(post.id, text, t.replyTo?.id);
     t.items = [...t.items, created];
     t.text = '';
+    t.replyTo = null;
     post.commentCount = t.items.length;
   } catch (error) {
     t.error = (error as { status?: number })?.status === 429
@@ -311,20 +400,49 @@ async function removeComment(post: Classified, comment: ClassifiedComment) {
   const t = thread(post.id);
   try {
     await classifiedsApi.removeComment(post.id, comment.id);
-    t.items = t.items.filter(c => c.id !== comment.id);
+    // The server removes replies together with their comment.
+    t.items = t.items.filter(c => c.id !== comment.id && c.parentId !== comment.id);
+    if (t.replyTo && !t.items.some(c => c.id === t.replyTo!.id)) t.replyTo = null;
     post.commentCount = t.items.length;
   } catch {
     t.error = 'Chưa xóa được bình luận. Thử lại.';
   }
 }
 
-const stateLabel = (p: Classified) => ({ active: 'Đang hiển thị', ended: 'Đã kết thúc', expired: 'Hết hạn' })[classifiedState(p)];
-function jumpTo(id: string) {
-  tab.value = 'feed';
-  typeFilter.value = 'all';
-  query.value = '';
-  void nextTick(() => document.getElementById(`cf-post-${id}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+// A thread reads top to bottom: each comment followed by its replies.
+const threadRows = (id: string) => commentThreads(thread(id).items).flatMap(({ comment, replies }) => [
+  { c: comment, reply: false }, ...replies.map(c => ({ c, reply: true })),
+]);
+async function startReply(post: Classified, comment: ClassifiedComment) {
+  thread(post.id).replyTo = comment;
+  await nextTick();
+  document.getElementById(`cf-reply-${post.id}`)?.focus();
 }
+const likingComment = new Set<string>();
+async function toggleCommentLike(post: Classified, comment: ClassifiedComment) {
+  if (likingComment.has(comment.id)) return;
+  likingComment.add(comment.id);
+  const was = { liked: comment.liked, likeCount: comment.likeCount };
+  comment.liked = !was.liked;
+  comment.likeCount = Math.max(0, was.likeCount + (comment.liked ? 1 : -1));
+  // A refresh can swap the thread while the request is out, so settle the live copy by id too.
+  const live = () => thread(post.id).items.find(c => c.id === comment.id);
+  try {
+    const result = await classifiedsApi.likeComment(post.id, comment.id);
+    for (const c of [comment, live()]) if (c) { c.liked = result.liked; c.likeCount = result.likeCount; }
+  } catch {
+    for (const c of [comment, live()]) if (c) { c.liked = was.liked; c.likeCount = was.likeCount; }
+    thread(post.id).error = 'Chưa thích được bình luận. Thử lại.';
+  } finally {
+    likingComment.delete(comment.id);
+  }
+}
+const detailIcon = (type: string) => (type === 'Cần bán' || type === 'Cần mua' || type === 'Trao đổi' ? Banknote : MapPin);
+
+const stateLabel = (p: Classified) => ({ active: 'Đang hiển thị', ended: 'Đã kết thúc', expired: 'Hết hạn' })[classifiedState(p)];
+const canReact = (p: Classified) => classifiedState(p) === 'active';
+function pickAuthor(name: string) { authorFilter.value = authorFilter.value === name ? '' : name; view.value = 'new'; }
+function pickTag(tag: string) { tagFilter.value = tagFilter.value === tag ? '' : tag; }
 </script>
 
 <template>
@@ -343,40 +461,61 @@ function jumpTo(id: string) {
       <RouterLink class="cf-btn cf-btn--solid" :to="loginTarget">Đăng nhập</RouterLink>
     </div>
 
-    <div v-else class="cf-layout">
-      <!-- Chuyên mục -->
-      <nav class="cf-rail cf-rail--left" aria-label="Chuyên mục rao vặt">
-        <div class="cf-tabs" role="group" aria-label="Bảng tin hoặc bài của tôi">
-          <button type="button" :aria-pressed="tab === 'feed'" @click="tab = 'feed'">Bảng tin <span>{{ snapshot.entries.length }}</span></button>
-          <button type="button" :aria-pressed="tab === 'mine'" @click="tab = 'mine'">Bài của tôi <span>{{ snapshot.mine.length }}</span></button>
+    <template v-else>
+      <!-- Thanh menu ngang, tràn hết bề ngang: chế độ xem + tìm kiếm + đăng bài, bên dưới là chuyên mục. -->
+      <nav class="cf-bar" aria-label="Menu rao vặt">
+        <div class="cf-bar-inner">
+          <div class="cf-bar-row">
+            <div class="cf-views" role="group" aria-label="Chế độ xem">
+              <button type="button" :aria-pressed="view === 'new'" @click="view = 'new'">Mới nhất</button>
+              <button type="button" :aria-pressed="view === 'hot'" @click="view = 'hot'"><Flame :size="16" aria-hidden="true" />Xu hướng</button>
+              <button type="button" :aria-pressed="view === 'mine'" @click="view = 'mine'">Của tôi<span v-if="snapshot.mine.length">{{ snapshot.mine.length }}</span></button>
+            </div>
+            <div class="cf-bar-actions">
+              <label class="cf-search"><Search :size="18" aria-hidden="true" />
+                <input v-model="query" type="search" aria-label="Tìm bài rao vặt" placeholder="Tìm bài" />
+              </label>
+              <button type="button" class="cf-btn cf-btn--solid cf-bar-post" @click="openForm()"><ImagePlus :size="18" aria-hidden="true" /><span>Đăng bài</span></button>
+            </div>
+          </div>
+          <ul class="cf-cats" role="group" aria-label="Lọc theo chuyên mục">
+            <li v-if="tagFilter">
+              <button type="button" class="cf-cat cf-cat--tag" :aria-label="`Bỏ lọc #${tagFilter}`" @click="tagFilter = ''">#{{ tagFilter }}<X :size="14" aria-hidden="true" /></button>
+            </li>
+            <li v-if="authorFilter">
+              <button type="button" class="cf-cat cf-cat--tag" :aria-label="`Bỏ lọc ${authorFilter}`" @click="authorFilter = ''">{{ authorFilter }}<X :size="14" aria-hidden="true" /></button>
+            </li>
+            <li>
+              <button type="button" class="cf-cat" data-kind="all" :aria-pressed="typeFilter === 'all'" @click="typeFilter = 'all'">Tất cả</button>
+            </li>
+            <li v-for="t in CLASSIFIED_TYPES" :key="t">
+              <button type="button" class="cf-cat" :data-kind="kindOf(t).key" :aria-pressed="typeFilter === t" @click="typeFilter = t">
+                <component :is="kindOf(t).icon" :size="15" aria-hidden="true" />{{ t }}
+              </button>
+            </li>
+          </ul>
         </div>
-        <ul class="cf-cats" role="group" aria-label="Lọc theo chuyên mục">
-          <li>
-            <button type="button" class="cf-cat" data-kind="all" :aria-pressed="typeFilter === 'all'" @click="typeFilter = 'all'">
-              <span class="cf-cat-icon"><Megaphone :size="18" aria-hidden="true" /></span>
-              <span class="cf-cat-name">Tất cả</span>
-              <span class="cf-cat-count">{{ counts.all }}</span>
-            </button>
-          </li>
-          <li v-for="t in CLASSIFIED_TYPES" :key="t">
-            <button type="button" class="cf-cat" :data-kind="kindOf(t).key" :aria-pressed="typeFilter === t" @click="typeFilter = t">
-              <span class="cf-cat-icon"><component :is="kindOf(t).icon" :size="18" aria-hidden="true" /></span>
-              <span class="cf-cat-name">{{ t }}</span>
-              <span class="cf-cat-count">{{ counts[t] }}</span>
-            </button>
-          </li>
-        </ul>
       </nav>
 
-      <!-- Dòng thời gian -->
+    <div class="cf-layout">
       <div class="cf-main">
+        <section v-if="stories.length" class="cf-stories" aria-label="Đồng nghiệp vừa đăng bài">
+          <ul>
+            <li v-for="r in stories" :key="r.author">
+              <button type="button" class="cf-story" :aria-pressed="authorFilter === r.author" :aria-label="`Xem bài của ${r.author}`" @click="pickAuthor(r.author)">
+                <span class="cf-story-ring"><span class="cf-avatar">{{ initial(r.author) }}</span></span>
+                <span class="cf-story-name">{{ r.author }}</span>
+              </button>
+            </li>
+          </ul>
+        </section>
+
         <div class="cf-composer" :data-open="formOpen">
           <template v-if="!formOpen">
             <span class="cf-avatar" aria-hidden="true">{{ initial(myName) }}</span>
             <button ref="composerButton" type="button" class="cf-composer-prompt" @click="openForm()">
-              {{ myName }} ơi, bạn muốn rao gì hôm nay?
+              {{ typeFilter === 'all' ? `${myName} ơi, bạn muốn rao gì hôm nay?` : `Đăng bài ${typeFilter}: ${kindOf(typeFilter).hint.toLowerCase()}` }}
             </button>
-            <button type="button" class="cf-btn cf-btn--solid cf-composer-go" @click="openForm()"><ImagePlus :size="18" aria-hidden="true" />Đăng bài</button>
           </template>
           <form v-else class="cf-form" novalidate @submit.prevent="submit">
             <h2>{{ editing ? 'Sửa bài' : 'Đăng bài mới' }}</h2>
@@ -389,61 +528,82 @@ function jumpTo(id: string) {
             </fieldset>
             <p class="cf-kind-hint">{{ kindOf(draft.type).hint }}</p>
             <label>Tiêu đề
-              <input ref="titleInput" v-model="draft.title" :maxlength="CLASSIFIED_LIMITS.title" :disabled="saving" autocomplete="off" />
+              <input ref="titleInput" v-model="draft.title" :maxlength="CLASSIFIED_LIMITS.title" :placeholder="`Ví dụ: ${kindOf(draft.type).title}`" :disabled="saving" autocomplete="off" />
               <small>{{ draft.title.length }}/{{ CLASSIFIED_LIMITS.title }}</small>
             </label>
+            <label v-if="detailSpec(draft.type)">{{ detailSpec(draft.type)!.label }}<em v-if="!detailSpec(draft.type)!.required"> (không bắt buộc)</em>
+              <input v-model="draft.detail" :maxlength="CLASSIFIED_LIMITS.detail" :placeholder="detailSpec(draft.type)!.placeholder" :disabled="saving" autocomplete="off" />
+              <small>{{ draft.detail.length }}/{{ CLASSIFIED_LIMITS.detail }}</small>
+            </label>
             <label>Nội dung
-              <textarea v-model="draft.body" rows="4" :maxlength="CLASSIFIED_LIMITS.body" :disabled="saving"></textarea>
+              <textarea v-model="draft.body" rows="4" :maxlength="CLASSIFIED_LIMITS.body" :placeholder="kindOf(draft.type).body" :disabled="saving"></textarea>
               <small>{{ draft.body.length }}/{{ CLASSIFIED_LIMITS.body }}</small>
             </label>
+            <div class="cf-photos">
+              <span class="cf-photos-label">Ảnh <em>(không bắt buộc, tối đa {{ CLASSIFIED_IMAGE_MAX }})</em></span>
+              <ul class="cf-thumbs">
+                <li v-for="(img, i) in formImages" :key="img.key" class="cf-thumb">
+                  <img :src="img.src" :alt="`Ảnh ${i + 1}`" />
+                  <button type="button" class="cf-thumb-x" :aria-label="`Bỏ ảnh ${i + 1}`" :disabled="saving" @click="dropImage(img)"><X :size="14" aria-hidden="true" /></button>
+                </li>
+                <li v-if="formImages.length < CLASSIFIED_IMAGE_MAX">
+                  <button type="button" class="cf-thumb cf-thumb--add" :disabled="saving" @click="fileInput?.click()"><ImagePlus :size="20" aria-hidden="true" /><span>Thêm ảnh</span></button>
+                </li>
+              </ul>
+              <input ref="fileInput" type="file" class="cf-file" hidden multiple accept="image/jpeg,image/png,image/webp" aria-label="Chọn ảnh" @change="pickFiles" />
+              <p v-if="imageError" class="cf-error" role="alert">{{ imageError }}</p>
+            </div>
             <label v-if="needsContact(draft.type)">Liên hệ
               <input v-model="draft.contact" :maxlength="CLASSIFIED_LIMITS.contact" placeholder="Tầng, bàn hoặc Zalo" :disabled="saving" autocomplete="off" />
               <small>{{ draft.contact.length }}/{{ CLASSIFIED_LIMITS.contact }}</small>
             </label>
             <p v-if="formError" class="cf-error" role="alert">{{ formError }}</p>
             <div class="cf-row">
-              <button type="submit" class="cf-btn cf-btn--solid" :disabled="saving">{{ saving ? 'Đang lưu…' : editing ? 'Lưu bài' : 'Đăng bài' }}</button>
+              <button type="submit" class="cf-btn cf-btn--solid" :disabled="saving">{{ saving ? progress || 'Đang lưu…' : editing ? 'Lưu bài' : 'Đăng bài' }}</button>
               <button type="button" class="cf-btn" :disabled="saving" @click="closeForm">Hủy</button>
             </div>
           </form>
         </div>
 
-        <div class="cf-tools">
-          <label class="cf-search"><Search :size="18" aria-hidden="true" />
-            <input v-model="query" type="search" aria-label="Tìm bài rao vặt" placeholder="Tìm món đồ, người đăng, chuyên mục…" />
-          </label>
-          <div class="cf-sort" role="group" aria-label="Sắp xếp">
-            <button type="button" :aria-pressed="sort === 'new'" @click="sort = 'new'">Mới nhất</button>
-            <button type="button" :aria-pressed="sort === 'hot'" @click="sort = 'hot'"><Flame :size="16" aria-hidden="true" />Sôi nổi</button>
-          </div>
-        </div>
-
         <p v-if="notice" class="cf-notice" role="status">{{ notice }}</p>
-        <p v-if="snapshot.hiddenCount && tab === 'feed'" class="cf-hidden">
+        <p v-if="snapshot.hiddenCount && view !== 'mine'" class="cf-hidden">
           Bạn đã ẩn {{ snapshot.hiddenCount }} bài. <button type="button" class="cf-link" @click="restoreHidden">Hiện lại</button>
         </p>
 
-        <p v-if="!loaded && !loadFailed" class="cf-state" role="status">Đang tải bảng tin…</p>
+        <ul v-if="!loaded && !loadFailed" class="cf-feed cf-feed--loading" role="status" aria-label="Đang tải bảng tin">
+          <li v-for="n in 3" :key="n" class="cf-post cf-skeleton" aria-hidden="true"><i></i><i></i><i></i></li>
+        </ul>
         <p v-else-if="loadFailed && !loaded" class="cf-state" role="alert">
           Chưa tải được bảng tin. <button type="button" class="cf-link" @click="load(false)">Tải lại</button>
         </p>
-        <p v-else-if="!shown.length" class="cf-state" role="status">
-          {{ source.length ? 'Không có bài phù hợp. Thử đổi chuyên mục hoặc xóa từ khóa.' : tab === 'mine' ? 'Bạn chưa đăng bài nào.' : 'Bảng tin còn trống. Hãy là người đăng đầu tiên.' }}
-        </p>
+        <div v-else-if="!shown.length" class="cf-state" role="status">
+          <p>{{ source.length ? 'Không có bài phù hợp với bộ lọc này.' : view === 'mine' ? 'Bạn chưa đăng bài nào.' : 'Bảng tin còn trống. Hãy là người đăng đầu tiên.' }}</p>
+          <button v-if="filtering" type="button" class="cf-btn" @click="clearFilters">Xóa lọc</button>
+          <button v-else type="button" class="cf-btn cf-btn--solid" @click="openForm()">{{ typeFilter === 'all' ? 'Đăng bài đầu tiên' : `Đăng bài ${typeFilter}` }}</button>
+        </div>
 
         <ul v-else class="cf-feed">
-          <li v-for="p in shown" :id="`cf-post-${p.id}`" :key="p.id" class="cf-post" :data-kind="kindOf(p.type).key" :data-state="classifiedState(p)">
+          <li v-for="p in page" :id="`cf-post-${p.id}`" :key="p.id" class="cf-post" :data-kind="kindOf(p.type).key" :data-state="classifiedState(p)">
             <article :aria-labelledby="`cf-post-title-${p.id}`">
               <header class="cf-post-head">
                 <span class="cf-avatar" aria-hidden="true">{{ initial(p.author) }}</span>
                 <div class="cf-who">
                   <strong>{{ p.own ? `${p.author} (bạn)` : p.author }}</strong>
-                  <span>{{ classifiedAgo(p.created, now) }} · {{ tab === 'mine' ? stateLabel(p) + ' · ' : '' }}{{ classifiedRemaining(p, now) }}</span>
+                  <span>{{ classifiedAgo(p.created, now) }} · {{ view === 'mine' ? stateLabel(p) + ' · ' : '' }}{{ classifiedRemaining(p, now) }}</span>
                 </div>
+                <span v-if="hotIds.has(p.id)" class="cf-hotflag"><Flame :size="14" aria-hidden="true" />Hot</span>
                 <span class="cf-badge"><component :is="kindOf(p.type).icon" :size="15" aria-hidden="true" />{{ p.type }}</span>
               </header>
               <h3 :id="`cf-post-title-${p.id}`">{{ p.title }}</h3>
-              <p class="cf-body">{{ p.body }}</p>
+              <p class="cf-body"><template v-for="(part, i) in classifiedBodyParts(p.body)" :key="i"><button v-if="part.tag" type="button" class="cf-tag" @click="pickTag(part.tag)">{{ part.text }}</button><template v-else>{{ part.text }}</template></template></p>
+              <ul v-if="p.images?.length" class="cf-gallery" :data-count="p.images.length">
+                <li v-for="(img, i) in p.images" :key="img.id">
+                  <button type="button" class="cf-shot" :aria-label="`Xem ảnh ${i + 1} trên ${p.images.length} của bài ${p.title}`" @click="openShot(p, i)">
+                    <img :src="classifiedImageSrc(img)" :alt="`Ảnh ${i + 1} của bài ${p.title}`" loading="lazy" decoding="async" />
+                  </button>
+                </li>
+              </ul>
+              <p v-if="p.detail && detailSpec(p.type)" class="cf-detail"><component :is="detailIcon(p.type)" :size="16" aria-hidden="true" /><span>{{ detailSpec(p.type)!.label }}</span>{{ p.detail }}</p>
               <p v-if="needsContact(p.type) || p.contact !== CONTACT_FALLBACK" class="cf-contact"><span>Liên hệ</span>{{ p.contact }}</p>
 
               <div class="cf-counts" aria-live="polite">
@@ -451,11 +611,16 @@ function jumpTo(id: string) {
                 <button type="button" class="cf-link" @click="toggleThread(p)">{{ p.commentCount }} bình luận</button>
               </div>
               <div class="cf-actions">
-                <button type="button" class="cf-act" :class="{ 'is-on': p.liked }" :aria-pressed="p.liked" @click="toggleLike(p)">
-                  <Heart :size="18" aria-hidden="true" />{{ p.liked ? 'Đã thích' : 'Thích' }}
-                </button>
-                <button type="button" class="cf-act" :aria-expanded="openThreads.includes(p.id)" @click="toggleThread(p)">
-                  <MessageCircle :size="18" aria-hidden="true" />Bình luận
+                <template v-if="canReact(p)">
+                  <button type="button" class="cf-act" :class="{ 'is-on': p.liked }" :aria-pressed="p.liked" @click="toggleLike(p)">
+                    <Heart :size="18" aria-hidden="true" />{{ p.liked ? 'Đã thích' : 'Thích' }}
+                  </button>
+                  <button type="button" class="cf-act" :aria-expanded="openThreads.includes(p.id)" @click="toggleThread(p)">
+                    <MessageCircle :size="18" aria-hidden="true" />Bình luận
+                  </button>
+                </template>
+                <button v-else type="button" class="cf-act" :aria-expanded="openThreads.includes(p.id)" @click="toggleThread(p)">
+                  <MessageCircle :size="18" aria-hidden="true" />Xem bình luận
                 </button>
                 <template v-if="p.own">
                   <template v-if="deletingId === p.id">
@@ -487,54 +652,83 @@ function jumpTo(id: string) {
               <div v-if="openThreads.includes(p.id)" class="cf-thread">
                 <p v-if="!thread(p.id).loaded && !thread(p.id).error" class="cf-thread-note" role="status">Đang tải bình luận…</p>
                 <ul v-if="thread(p.id).items.length" class="cf-comments">
-                  <li v-for="c in thread(p.id).items" :key="c.id" class="cf-comment">
-                    <span class="cf-avatar cf-avatar--sm" aria-hidden="true">{{ initial(c.author) }}</span>
+                  <li v-for="row in threadRows(p.id)" :key="row.c.id" class="cf-comment" :class="{ 'is-reply': row.reply }">
+                    <span class="cf-avatar cf-avatar--sm" aria-hidden="true">{{ initial(row.c.author) }}</span>
                     <div class="cf-bubble">
-                      <strong>{{ c.own ? `${c.author} (bạn)` : c.author }}</strong>
-                      <p>{{ c.body }}</p>
-                      <span>{{ classifiedAgo(c.created, now) }}
-                        <button v-if="c.own || p.own" type="button" class="cf-link" @click="removeComment(p, c)">Xóa</button>
+                      <strong>{{ row.c.own ? `${row.c.author} (bạn)` : row.c.author }}</strong>
+                      <p>{{ row.c.body }}</p>
+                      <span class="cf-cmeta">{{ classifiedAgo(row.c.created, now) }}
+                        <template v-if="canReact(p)">
+                          <button type="button" class="cf-link cf-clike" :class="{ 'is-on': row.c.liked }" :aria-pressed="row.c.liked" @click="toggleCommentLike(p, row.c)">
+                            <Heart :size="13" aria-hidden="true" />{{ row.c.likeCount ? row.c.likeCount : 'Thích' }}
+                          </button>
+                          <button type="button" class="cf-link" @click="startReply(p, row.c)">Trả lời</button>
+                          <button v-if="row.c.own || p.own" type="button" class="cf-link" @click="removeComment(p, row.c)">Xóa</button>
+                        </template>
+                        <span v-else-if="row.c.likeCount" class="cf-clike"><Heart :size="13" aria-hidden="true" />{{ row.c.likeCount }}</span>
                       </span>
                     </div>
                   </li>
                 </ul>
-                <p v-else-if="thread(p.id).loaded" class="cf-thread-note">Chưa có bình luận. Mở lời đi nào.</p>
+                <p v-else-if="thread(p.id).loaded" class="cf-thread-note">{{ canReact(p) ? 'Chưa có bình luận. Mở lời đi nào.' : 'Bài này chưa có bình luận.' }}</p>
                 <p v-if="thread(p.id).error" class="cf-error" role="alert">{{ thread(p.id).error }}</p>
-                <form class="cf-reply" @submit.prevent="sendComment(p)">
+                <p v-if="thread(p.id).replyTo" class="cf-replying">
+                  <Reply :size="14" aria-hidden="true" />Đang trả lời {{ thread(p.id).replyTo!.author }}
+                  <button type="button" class="cf-link" aria-label="Hủy trả lời" @click="thread(p.id).replyTo = null"><X :size="14" aria-hidden="true" /></button>
+                </p>
+                <form v-if="canReact(p)" class="cf-reply" @submit.prevent="sendComment(p)">
                   <span class="cf-avatar cf-avatar--sm" aria-hidden="true">{{ initial(myName) }}</span>
                   <input :id="`cf-reply-${p.id}`" v-model="thread(p.id).text" :maxlength="CLASSIFIED_COMMENT_LIMIT" autocomplete="off"
-                    aria-label="Viết bình luận" placeholder="Viết bình luận…" :disabled="thread(p.id).busy" />
+                    :aria-label="thread(p.id).replyTo ? `Trả lời ${thread(p.id).replyTo!.author}` : 'Viết bình luận'" :placeholder="thread(p.id).replyTo ? `Trả lời ${thread(p.id).replyTo!.author}…` : 'Viết bình luận…'" :disabled="thread(p.id).busy" />
                   <button type="submit" class="cf-btn cf-btn--solid cf-send" :disabled="thread(p.id).busy || !thread(p.id).text.trim()" aria-label="Gửi bình luận"><Send :size="18" aria-hidden="true" /></button>
                 </form>
+                <p v-else class="cf-thread-note">Bài đã đóng nên không nhận thêm bình luận.</p>
               </div>
             </article>
           </li>
         </ul>
+        <button v-if="shown.length > page.length" type="button" class="cf-btn cf-more" @click="visible += PAGE">
+          Xem thêm {{ Math.min(PAGE, shown.length - page.length) }} bài <span>còn {{ shown.length - page.length }}</span>
+        </button>
       </div>
 
       <!-- Góc DOP -->
-      <aside class="cf-rail cf-rail--right" aria-label="Góc DOP">
-        <section class="cf-card">
-          <h2><Flame :size="18" aria-hidden="true" />Đang sôi nổi</h2>
-          <ol v-if="trending.length" class="cf-hot">
-            <li v-for="p in trending" :key="p.id">
-              <button type="button" class="cf-hot-item" :data-kind="kindOf(p.type).key" @click="jumpTo(p.id)">
-                <strong>{{ p.title }}</strong>
-                <span>{{ p.likeCount }} thích · {{ p.commentCount }} bình luận</span>
-              </button>
+      <aside class="cf-rail" aria-label="Góc DOP">
+        <section v-if="topics.length" class="cf-card">
+          <h2>Chủ đề đang hot</h2>
+          <ul class="cf-trends">
+            <li v-for="t in topics.slice(0, 5)" :key="t.tag">
+              <button type="button" :aria-pressed="tagFilter === t.tag" @click="pickTag(t.tag)"><strong>#{{ t.tag }}</strong><span>{{ t.count }} bài</span></button>
             </li>
-          </ol>
-          <p v-else class="cf-muted">Chưa có bài nào được thả tim hay bình luận.</p>
-        </section>
-        <section class="cf-card">
-          <h2>Quy tắc chung của DOP</h2>
-          <ul class="cf-rules">
-            <li>Tin hiển thị 7 ngày, tối đa 10 bài cùng lúc.</li>
-            <li>Giao dịch trực tiếp với đồng nghiệp, DOP Mart không giữ tiền.</li>
-            <li>Bài không phù hợp: bấm Báo cáo, quản lý sẽ xem và gỡ.</li>
           </ul>
         </section>
+        <section v-if="standings.length" class="cf-card">
+          <h2>Bảng vàng tuần này</h2>
+          <ol class="cf-board">
+            <li v-for="(a, i) in standings" :key="a.author" :data-rank="i + 1">
+              <span class="cf-rank" aria-hidden="true">{{ i + 1 }}</span>
+              <span class="cf-avatar cf-avatar--sm" aria-hidden="true">{{ initial(a.author) }}</span>
+              <div><strong>{{ a.author }}</strong><span>{{ a.posts }} bài · {{ a.hearts }} thích · {{ a.comments }} bình luận</span></div>
+              <b class="cf-points">{{ a.points }}<small>điểm</small></b>
+            </li>
+          </ol>
+          <p class="cf-rules">Mỗi bài {{ BOARD_POINTS.post }} điểm, mỗi lượt thích {{ BOARD_POINTS.like }}, mỗi bình luận nhận được {{ BOARD_POINTS.comment }}.</p>
+        </section>
+        <p class="cf-rules">Tin hiển thị 7 ngày, tối đa 10 bài cùng lúc. Giao dịch trực tiếp với đồng nghiệp, DOP Mart không giữ tiền. Bài không phù hợp: bấm Báo cáo.</p>
       </aside>
     </div>
+    <dialog ref="lightboxEl" class="cf-lightbox" aria-label="Xem ảnh" @close="lightbox = null" @click.self="closeShot"
+      @keydown.left.prevent="stepShot(-1)" @keydown.right.prevent="stepShot(1)">
+      <template v-if="lightbox">
+        <img :src="classifiedImageSrc(lightbox.images[lightbox.index]!)" :alt="`Ảnh ${lightbox.index + 1} của bài ${lightbox.title}`" />
+        <button type="button" class="cf-lb-btn cf-lb-close" aria-label="Đóng ảnh" @click="closeShot"><X :size="22" aria-hidden="true" /></button>
+        <template v-if="lightbox.images.length > 1">
+          <button type="button" class="cf-lb-btn cf-lb-prev" aria-label="Ảnh trước" @click="stepShot(-1)"><ChevronLeft :size="26" aria-hidden="true" /></button>
+          <button type="button" class="cf-lb-btn cf-lb-next" aria-label="Ảnh sau" @click="stepShot(1)"><ChevronRight :size="26" aria-hidden="true" /></button>
+          <p class="cf-lb-count" role="status">{{ lightbox.index + 1 }} / {{ lightbox.images.length }}</p>
+        </template>
+      </template>
+    </dialog>
+    </template>
   </section>
 </template>

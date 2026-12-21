@@ -62,8 +62,9 @@ const notices = computed(() => {
     const order = group || seller || destination?.startsWith('/orders?') || notice.kind.startsWith('order_');
     const typeLabel = notice.kind === 'announcement_promotions' ? 'Khuyến mãi'
       : notice.kind === 'announcement_news' ? 'Tin DOP Mart'
+      : notice.kind.startsWith('classified_') ? 'Rao vặt'
       : seller ? 'Gian hàng' : group ? 'Đơn nhóm' : order ? 'Đơn hàng' : '';
-    const actionLabel = seller ? 'Xem đơn của quầy' : group ? 'Vào nhóm' : destination === '/deals' ? 'Xem ưu đãi' : 'Xem đơn hàng';
+    const actionLabel = seller ? 'Xem đơn của quầy' : group ? 'Vào nhóm' : destination === '/deals' ? 'Xem ưu đãi' : destination === '/rao-vat' ? 'Xem bảng tin' : 'Xem đơn hàng';
     const tone = notice.kind === 'announcement_promotions' ? 'promotions'
       : notice.kind === 'announcement_news' ? 'news'
       : group ? 'group' : order ? 'order' : 'other';

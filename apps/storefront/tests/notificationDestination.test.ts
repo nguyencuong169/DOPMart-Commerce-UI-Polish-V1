@@ -4,6 +4,7 @@ import { notificationDestination, sellerOrderFromSearch, sellerOrderLinkId } fro
 describe('Storefront notification destination', () => {
   it('links only to supported order and group views and the deals page', () => {
     expect(notificationDestination('/deals')).toBe('/deals');
+    expect(notificationDestination('/rao-vat')).toBe('/rao-vat');
     expect(notificationDestination('/orders?order=order-123')).toBe('/orders?order=order-123');
     expect(notificationDestination('/orders?order=order%3A123')).toBe('/orders?order=order%3A123');
     expect(notificationDestination('/group-order/Office_1-new')).toBe('/group-order/Office_1-new');

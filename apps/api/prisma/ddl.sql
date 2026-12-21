@@ -410,6 +410,8 @@ CREATE TABLE "ClassifiedPost" (
   "title" TEXT NOT NULL CHECK (length(btrim("title")) BETWEEN 1 AND 70),
   "body" TEXT NOT NULL CHECK (length(btrim("body")) BETWEEN 1 AND 500),
   "contact" TEXT NOT NULL CHECK (length(btrim("contact")) BETWEEN 1 AND 85),
+  -- Category-specific line: price (Cần bán, Cần mua, Trao đổi) or place/time (Tặng đồ, Tìm đồ thất lạc, Âm nhạc, Ăn uống).
+  "detail" TEXT CHECK ("detail" IS NULL OR length(btrim("detail")) BETWEEN 1 AND 80),
   "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
   "updatedAt" TIMESTAMP(3) NOT NULL,
   "expiresAt" TIMESTAMP(3) NOT NULL,
@@ -447,11 +449,32 @@ CREATE TABLE "ClassifiedComment" (
   "postId" TEXT NOT NULL REFERENCES "ClassifiedPost"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
   "authorId" TEXT NOT NULL REFERENCES "Customer"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
   "body" TEXT NOT NULL CHECK (length(btrim("body")) BETWEEN 1 AND 300),
+  -- One level of replies: a reply points at a top-level comment of the same post.
+  "parentId" TEXT REFERENCES "ClassifiedComment"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
   "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
   "deletedAt" TIMESTAMP(3)
 );
 CREATE INDEX "ClassifiedComment_postId_deletedAt_createdAt_idx" ON "ClassifiedComment"("postId", "deletedAt", "createdAt");
 CREATE INDEX "ClassifiedComment_authorId_createdAt_idx" ON "ClassifiedComment"("authorId", "createdAt");
+CREATE INDEX "ClassifiedComment_parentId_idx" ON "ClassifiedComment"("parentId");
+
+CREATE TABLE "ClassifiedCommentLike" (
+  "commentId" TEXT NOT NULL REFERENCES "ClassifiedComment"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+  "customerId" TEXT NOT NULL REFERENCES "Customer"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+  "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY ("commentId", "customerId")
+);
+CREATE INDEX "ClassifiedCommentLike_customerId_createdAt_idx" ON "ClassifiedCommentLike"("customerId", "createdAt");
+
+-- Photos on board posts (at most four per post, enforced by the API). Files are never served statically.
+CREATE TABLE "ClassifiedImage" (
+  "id" TEXT PRIMARY KEY,
+  "postId" TEXT NOT NULL REFERENCES "ClassifiedPost"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+  "path" TEXT NOT NULL CHECK ("path" ~ '^uploads/classifieds/[a-f0-9]{32}/[a-f0-9-]{36}[.](jpg|png|webp)$'),
+  "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "deletedAt" TIMESTAMP(3)
+);
+CREATE INDEX "ClassifiedImage_postId_deletedAt_createdAt_idx" ON "ClassifiedImage"("postId", "deletedAt", "createdAt");
 
 -- Marketplace seller operations; additive parity with the existing database upgrade.
 -- AlterTable

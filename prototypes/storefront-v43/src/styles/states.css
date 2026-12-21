@@ -187,3 +187,13 @@ body:has(#drawer[open]) .case-exit{display:none}
 .v43-cart-flight {
  position:fixed;pointer-events:none;overflow:hidden;z-index:214;transform-origin:center;
 }
+
+/* Ad form photo picker */
+#drawer .ad-photos{display:grid;gap:8px}
+#drawer .ad-photos-label{font-weight:700}
+#drawer .ad-thumbs{display:flex;flex-wrap:wrap;gap:10px;margin:0;padding:0;list-style:none}
+#drawer .ad-thumb{position:relative;inline-size:84px;block-size:84px;margin:0;border-radius:12px;overflow:hidden;background:rgba(255,255,255,.1)}
+#drawer .ad-thumb img{inline-size:100%;block-size:100%;object-fit:cover;display:block}
+#drawer .ad-thumb-add{display:grid;place-content:center;padding:0;border:2px dashed rgba(255,255,255,.5);color:inherit;font:inherit;font-size:.82rem;font-weight:700;cursor:pointer}
+#drawer .ad-thumb-add:hover{background:rgba(255,255,255,.18)}
+#drawer .ad-thumb-x{position:absolute;inset-block-start:4px;inset-inline-end:4px;display:grid;place-items:center;inline-size:26px;block-size:26px;padding:0 0 2px;border:0;border-radius:50%;background:rgba(0,0,0,.65);color:inherit;font-size:1.1rem;line-height:1;cursor:pointer}

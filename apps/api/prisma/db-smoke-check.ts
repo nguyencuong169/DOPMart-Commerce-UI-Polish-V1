@@ -46,9 +46,13 @@ async function main(): Promise<void> {
     db.groupOrderItem.findMany({ take: 1 }),
     db.classifiedPost.findMany({ take: 1 }),
     db.classifiedReport.findMany({ take: 1 }),
+    db.classifiedLike.findMany({ take: 1 }),
+    db.classifiedComment.findMany({ take: 1, include: { likes: true, replies: true } }),
+    db.classifiedCommentLike.findMany({ take: 1 }),
+    db.classifiedImage.findMany({ take: 1 }),
   ]);
 
-  console.log('Prisma database contract OK: all 35 models are queryable.');
+  console.log('Prisma database contract OK: all 39 models are queryable.');
 }
 
 main()

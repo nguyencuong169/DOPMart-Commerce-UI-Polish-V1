@@ -1,38 +1,54 @@
-import { BadRequestException, Body, ConflictException, Controller, Get, Header, Headers, NotFoundException, HttpException, HttpStatus, Param, Patch, Post, Req, UnauthorizedException, UseGuards, Query } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, Get, Header, Headers, NotFoundException, HttpException, HttpStatus, Param, Patch, Post, Req, Res, UnauthorizedException, UploadedFile, UseGuards, UseInterceptors, Query } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from './prisma.service';
 import { digest } from './security';
 import { RequireRoles, StaffGuard } from './auth';
 import { publishCustomerInbox } from './notification-events';
-import { CLASSIFIED_REMOVED_ACTION, CLASSIFIED_RESTORED_ACTION, MAX_ACTIVE_CLASSIFIEDS, classifiedLimitReached, classifiedDraft, classifiedExpiry, classifiedStatus, removedByManagement, classifiedMutationVersion, classifiedReason, classifiedRequestId, isClassifiedActive, classifiedCommentBody, MAX_COMMENTS_PER_AUTHOR } from './classifieds-domain';
+import { CLASSIFIED_IMAGE_MAX_BYTES, ClassifiedImageStorage } from './classified-image-storage';
+import { CLASSIFIED_REMOVED_ACTION, CLASSIFIED_RESTORED_ACTION, MAX_ACTIVE_CLASSIFIEDS, classifiedLimitReached, classifiedDraft, classifiedExpiry, classifiedStatus, removedByManagement, classifiedMutationVersion, classifiedReason, classifiedRequestId, isClassifiedActive, classifiedCommentBody, classifiedCommentParent, classifiedThreadRoot, MAX_COMMENTS_PER_AUTHOR, MAX_CLASSIFIED_IMAGES, classifiedImageLink, verifyClassifiedImageLink } from './classifieds-domain';
 
+/** The office board is small; cap each list so one noisy week cannot make the feed heavy. */
+const FEED_LIMIT = 150;
+/** A thread shows its newest replies, oldest first. */
+const THREAD_LIMIT = 200;
 const read = <T>(fn: () => T): T => { try { return fn(); } catch { throw new BadRequestException('Invalid classifieds data'); } };
 const activeWhere = (now: Date): Prisma.ClassifiedPostWhereInput => ({ deletedAt: null, endedAt: null, expiresAt: { gt: now } });
-const publicSelect = { id: true, ownerId: true, type: true, title: true, body: true, contact: true, createdAt: true, expiresAt: true, endedAt: true, deletedAt: true, version: true } as const;
+const publicSelect = { id: true, ownerId: true, type: true, title: true, body: true, contact: true, detail: true, createdAt: true, expiresAt: true, endedAt: true, deletedAt: true, version: true } as const;
 // Social counters ride along with every listing: totals plus whether the caller already liked it.
 const feedSelect = (actor: string) => ({
   ...publicSelect,
   owner: { select: { name: true } },
   likes: { where: { customerId: actor }, select: { customerId: true } },
+  images: { where: { deletedAt: null }, select: { id: true }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] },
   _count: { select: { likes: true, comments: { where: { deletedAt: null } } } },
 }) satisfies Prisma.ClassifiedPostSelect;
 type Record = Prisma.ClassifiedPostGetPayload<{ select: typeof publicSelect }>;
 type FeedRecord = Prisma.ClassifiedPostGetPayload<{ select: ReturnType<typeof feedSelect> }>;
+const imageSecret = () => process.env.JWT_SECRET ?? '';
 function view(row: FeedRecord, actor: string, now: Date) {
   return {
-    id: row.id, own: row.ownerId === actor, author: row.owner.name, type: row.type, title: row.title, body: row.body, contact: row.contact,
+    id: row.id, own: row.ownerId === actor, author: row.owner.name, type: row.type, title: row.title, body: row.body, contact: row.contact, detail: row.detail,
     created: row.createdAt.getTime(), until: row.expiresAt.getTime(), ended: !!row.endedAt,
     expired: !isClassifiedActive(row, now), version: row.version,
     likeCount: row._count.likes, commentCount: row._count.comments, liked: row.likes.length > 0,
+    images: row.images.map(image => ({ id: image.id, url: classifiedImageLink(imageSecret(), image.id, actor, now) })),
   };
 }
-const commentSelect = { id: true, authorId: true, body: true, createdAt: true, author: { select: { name: true } } } as const;
-function commentView(row: Prisma.ClassifiedCommentGetPayload<{ select: typeof commentSelect }>, actor: string) {
-  return { id: row.id, author: row.author.name, own: row.authorId === actor, body: row.body, created: row.createdAt.getTime() };
+const commentSelect = (actor: string) => ({
+  id: true, authorId: true, body: true, parentId: true, createdAt: true, author: { select: { name: true } },
+  likes: { where: { customerId: actor }, select: { customerId: true } }, _count: { select: { likes: true } },
+}) satisfies Prisma.ClassifiedCommentSelect;
+function commentView(row: Prisma.ClassifiedCommentGetPayload<{ select: ReturnType<typeof commentSelect> }>, actor: string) {
+  return {
+    id: row.id, author: row.author.name, own: row.authorId === actor, body: row.body, created: row.createdAt.getTime(),
+    parentId: row.parentId, likeCount: row._count.likes, liked: row.likes.length > 0,
+  };
 }
 
 @Controller('commerce/classifieds')
 export class ClassifiedsController {
+  private readonly images = new ClassifiedImageStorage();
   constructor(private readonly db: PrismaService) {}
 
   // Same opaque customer-session contract as CommerceController; no client-supplied owner.
@@ -50,11 +66,11 @@ export class ClassifiedsController {
     return this.db.$transaction(async tx => {
       const visible = await tx.classifiedPost.findMany({
         where: { ...activeWhere(now), reports: { none: { reporterId: actor, hiddenAt: { not: null } } } },
-        select: feedSelect(actor), orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        select: feedSelect(actor), orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: FEED_LIMIT,
       });
       const mine = await tx.classifiedPost.findMany({
         where: { ownerId: actor, deletedAt: null }, select: feedSelect(actor),
-        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: FEED_LIMIT,
       });
       const hiddenCount = await tx.classifiedReport.count({ where: { reporterId: actor, hiddenAt: { not: null }, post: activeWhere(now) } });
       return { entries: visible.map(row => view(row, actor, now)), mine: mine.map(row => view(row, actor, now)), hiddenCount };
@@ -73,7 +89,7 @@ export class ClassifiedsController {
       await tx.classifiedPost.createMany({ data: { ...draft, ownerId, requestId, createdAt: now, expiresAt: classifiedExpiry(now) }, skipDuplicates: true });
       return tx.classifiedPost.findUniqueOrThrow({ where: { ownerId_requestId: { ownerId, requestId } }, select: feedSelect(ownerId) });
     });
-    if (row.deletedAt || row.type !== draft.type || row.title !== draft.title || row.body !== draft.body || row.contact !== draft.contact)
+    if (row.deletedAt || row.type !== draft.type || row.title !== draft.title || row.body !== draft.body || row.contact !== draft.contact || row.detail !== draft.detail)
       throw new ConflictException('Request already used; refresh classifieds');
     return view(row, ownerId, now);
   }
@@ -121,6 +137,54 @@ export class ClassifiedsController {
     return { ok: true };
   }
 
+  // Photos. Upload one file at a time; the poster can add up to four and remove any of them.
+  @Post(':id/images')
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: CLASSIFIED_IMAGE_MAX_BYTES, files: 1 } }))
+  async addImage(@Headers('authorization') header: string, @Param('id') postId: string, @UploadedFile() file?: { buffer: Buffer }) {
+    const actor = await this.actor(header), now = new Date();
+    if (!file?.buffer) throw new BadRequestException('Image required');
+    const post = await this.db.classifiedPost.findFirst({ where: { id: postId, ownerId: actor, deletedAt: null }, select: { id: true } });
+    if (!post) throw new NotFoundException('Listing not found');
+    // Validate and store first; the row only appears once the file is safely on disk.
+    const path = await this.images.save(postId, file.buffer);
+    try {
+      const row = await this.db.$transaction(async tx => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'classified-images:' + postId}))`;
+        if (await tx.classifiedImage.count({ where: { postId, deletedAt: null } }) >= MAX_CLASSIFIED_IMAGES)
+          throw new HttpException(`Mỗi bài tối đa ${MAX_CLASSIFIED_IMAGES} ảnh.`, HttpStatus.TOO_MANY_REQUESTS);
+        return tx.classifiedImage.create({ data: { postId, path, createdAt: now }, select: { id: true } });
+      });
+      return { id: row.id, url: classifiedImageLink(imageSecret(), row.id, actor, now) };
+    } catch (error) {
+      await this.images.remove(path).catch(() => {});
+      throw error;
+    }
+  }
+
+  @Post(':id/images/:imageId/delete')
+  async removeImage(@Headers('authorization') header: string, @Param('id') postId: string, @Param('imageId') imageId: string) {
+    const actor = await this.actor(header);
+    const image = await this.db.classifiedImage.findFirst({ where: { id: imageId, postId, deletedAt: null, post: { ownerId: actor, deletedAt: null } }, select: { id: true, path: true } });
+    if (!image) throw new NotFoundException('Image not found');
+    await this.db.classifiedImage.updateMany({ where: { id: image.id, deletedAt: null }, data: { deletedAt: new Date() } });
+    await this.images.remove(image.path).catch(error => console.warn('[classified-image] cleanup incomplete', image.id, error));
+    return { ok: true };
+  }
+
+  // The link in the feed is the credential (see classifiedImageLink). Photos of removed posts stop loading at once.
+  @Get('images/:imageId')
+  async image(@Param('imageId') imageId: string, @Query() query: { c?: unknown; b?: unknown; s?: unknown }, @Res() res: { setHeader(name: string, value: string): void; end(body: Buffer): void }) {
+    if (!verifyClassifiedImageLink(imageSecret(), imageId, query, new Date())) throw new NotFoundException('Image not found');
+    const row = await this.db.classifiedImage.findFirst({ where: { id: imageId, deletedAt: null, post: { deletedAt: null } }, select: { path: true } });
+    const file = row && await this.images.read(row.path);
+    if (!file) throw new NotFoundException('Image not found');
+    res.setHeader('Content-Type', file.type);
+    res.setHeader('Cache-Control', 'private, max-age=3600');
+    res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    res.end(file.buffer);
+  }
+
   // Like is a toggle so a double tap never double counts; the unique key makes parallel taps safe too.
   @Post(':id/like')
   async like(@Headers('authorization') header: string, @Param('id') postId: string) {
@@ -138,31 +202,58 @@ export class ClassifiedsController {
   @Header('Cache-Control', 'private, no-store')
   async comments(@Headers('authorization') header: string, @Param('id') postId: string) {
     const actor = await this.actor(header), now = new Date();
-    await this.visiblePost(this.db, postId, actor, now);
+    // The poster can still read replies after the listing ended or expired; everyone else only while it is online.
+    const own = await this.db.classifiedPost.findFirst({ where: { id: postId, ownerId: actor, deletedAt: null }, select: { id: true } });
+    if (!own) await this.visiblePost(this.db, postId, actor, now);
     const rows = await this.db.classifiedComment.findMany({
-      where: { postId, deletedAt: null }, select: commentSelect, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], take: 200,
+      where: { postId, deletedAt: null }, select: commentSelect(actor), orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: THREAD_LIMIT,
     });
-    return { comments: rows.map(row => commentView(row, actor)) };
+    return { comments: rows.reverse().map(row => commentView(row, actor)) };
   }
 
   @Post(':id/comments')
   async comment(@Headers('authorization') header: string, @Param('id') postId: string, @Body() body: unknown) {
-    const authorId = await this.actor(header), text = read(() => classifiedCommentBody(body)), now = new Date();
+    const authorId = await this.actor(header), text = read(() => classifiedCommentBody(body)), parentId = read(() => classifiedCommentParent(body)), now = new Date();
     return this.db.$transaction(async tx => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'classified-comment:' + authorId}))`;
       const post = await this.visiblePost(tx, postId, authorId, now);
+      // A reply must answer a live comment of this same post; deeper replies flatten under the thread's first comment.
+      let root: string | null = null, answered: { authorId: string } | null = null;
+      if (parentId) {
+        const parent = await tx.classifiedComment.findFirst({ where: { id: parentId, postId, deletedAt: null }, select: { id: true, parentId: true, authorId: true } });
+        if (!parent) throw new NotFoundException('Comment not found');
+        root = classifiedThreadRoot(parent);
+        answered = parent;
+      }
       const mine = await tx.classifiedComment.count({ where: { postId, authorId, deletedAt: null } });
       if (mine >= MAX_COMMENTS_PER_AUTHOR) throw new HttpException('Bạn đã bình luận nhiều lần trong tin này.', HttpStatus.TOO_MANY_REQUESTS);
-      const row = await tx.classifiedComment.create({ data: { postId, authorId, body: text, createdAt: now }, select: commentSelect });
-      // Tell the poster, but never about their own replies.
-      if (post.ownerId !== authorId) {
+      const row = await tx.classifiedComment.create({ data: { postId, authorId, body: text, parentId: root, createdAt: now }, select: commentSelect(authorId) });
+      // Tell the person being answered, then the poster, once each and never about their own replies.
+      const notify: { customerId: string; kind: string; title: string }[] = [];
+      if (answered && answered.authorId !== authorId) notify.push({ customerId: answered.authorId, kind: 'classified_reply', title: `${row.author.name} trả lời bình luận của bạn` });
+      if (post.ownerId !== authorId && post.ownerId !== answered?.authorId) notify.push({ customerId: post.ownerId, kind: 'classified_comment', title: `${row.author.name} bình luận tin của bạn` });
+      for (const n of notify) {
         await tx.customerNotification.create({ data: {
-          customerId: post.ownerId, kind: 'classified_comment', title: `${row.author.name} bình luận tin của bạn`,
-          body: `“${text.slice(0, 80)}” · ${post.title.slice(0, 50)}`, href: '/rao-vat',
+          ...n, body: `“${text.slice(0, 80)}” · ${post.title.slice(0, 50)}`, href: '/rao-vat',
         } });
-        await publishCustomerInbox(tx, [post.ownerId]);
       }
+      if (notify.length) await publishCustomerInbox(tx, notify.map(n => n.customerId));
       return commentView(row, authorId);
+    });
+  }
+
+  // Like on a comment is a toggle too; only comments of a post the caller can currently see accept it.
+  @Post(':id/comments/:commentId/like')
+  async likeComment(@Headers('authorization') header: string, @Param('id') postId: string, @Param('commentId') commentId: string) {
+    const customerId = await this.actor(header), now = new Date();
+    return this.db.$transaction(async tx => {
+      await this.visiblePost(tx, postId, customerId, now);
+      const comment = await tx.classifiedComment.findFirst({ where: { id: commentId, postId, deletedAt: null }, select: { id: true } });
+      if (!comment) throw new NotFoundException('Comment not found');
+      const removed = await tx.classifiedCommentLike.deleteMany({ where: { commentId, customerId } });
+      if (!removed.count) await tx.classifiedCommentLike.createMany({ data: { commentId, customerId }, skipDuplicates: true });
+      const likeCount = await tx.classifiedCommentLike.count({ where: { commentId } });
+      return { liked: !removed.count, likeCount };
     });
   }
 
@@ -170,11 +261,16 @@ export class ClassifiedsController {
   @Post(':id/comments/:commentId/delete')
   async removeComment(@Headers('authorization') header: string, @Param('id') postId: string, @Param('commentId') commentId: string) {
     const actor = await this.actor(header);
-    const result = await this.db.classifiedComment.updateMany({
-      where: { id: commentId, postId, deletedAt: null, OR: [{ authorId: actor }, { post: { ownerId: actor } }] },
-      data: { deletedAt: new Date() },
+    const now = new Date();
+    await this.db.$transaction(async tx => {
+      const result = await tx.classifiedComment.updateMany({
+        where: { id: commentId, postId, deletedAt: null, OR: [{ authorId: actor }, { post: { ownerId: actor } }] },
+        data: { deletedAt: now },
+      });
+      if (!result.count) throw new NotFoundException('Comment not found');
+      // Replies hang off their comment, so they go with it.
+      await tx.classifiedComment.updateMany({ where: { parentId: commentId, deletedAt: null }, data: { deletedAt: now } });
     });
-    if (!result.count) throw new NotFoundException('Comment not found');
     return { ok: true };
   }
 

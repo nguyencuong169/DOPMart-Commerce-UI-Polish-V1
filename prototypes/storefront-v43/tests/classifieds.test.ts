@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createClassifiedsApi } from '../src/services/classifieds.ts'
 
-const draft = {type:'Cần bán',title:'Bàn phím',body:'Còn mới',contact:'Hà - tầng 3'}
+const draft = {type:'Cần bán',title:'Bàn phím',body:'Còn mới',contact:'Hà - tầng 3',detail:'300.000đ'}
 test('all board operations use the authenticated API with opaque IDs and exact payloads', async () => {
  const calls: unknown[][] = []
  const api = createClassifiedsApi({ token:()=> 'user-a', expire:()=> assert.fail('not expired'),
@@ -13,10 +13,15 @@ test('all board operations use the authenticated API with opaque IDs and exact p
  await api.change('user-a','x/y',3,'renew')
  await api.report('user-a','x/y','Tin trùng lặp')
  await api.restore('user-a')
+ await api.comment('user-a','x/y','Mình lấy nhé')
+ await api.comment('user-a','x/y','Cảm ơn','c/1')
+ await api.likeComment('user-a','x/y','c/1')
  assert.deepEqual(calls,[
   ['/classifieds','GET',undefined], ['/classifieds','POST',{...draft,requestId:'draft-key'}],
   ['/classifieds/x%2Fy','PATCH',{...draft,version:2}], ['/classifieds/x%2Fy/renew','POST',{version:3}],
   ['/classifieds/x%2Fy/report','POST',{reason:'Tin trùng lặp'}], ['/classifieds/restore','POST',undefined],
+  ['/classifieds/x%2Fy/comments','POST',{body:'Mình lấy nhé'}], ['/classifieds/x%2Fy/comments','POST',{body:'Cảm ơn',parentId:'c/1'}],
+  ['/classifieds/x%2Fy/comments/c%2F1/like','POST',{}],
  ])
 })
 test('rejects stale sessions before write and discards responses after account switch', async () => {

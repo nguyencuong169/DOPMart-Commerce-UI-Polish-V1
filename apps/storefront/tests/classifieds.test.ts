@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { CLASSIFIED_TYPES, CONTACT_FALLBACK, classifiedAgo, classifiedRemaining, classifiedState, draftError, needsContact, newClassifiedRequestId, trimDraft } from '../src/services/classifieds';
+import { CLASSIFIED_DETAIL, CLASSIFIED_TYPES, commentThreads, detailSpec, CONTACT_FALLBACK, classifiedAgo, classifiedBodyParts, classifiedHotScore, classifiedRemaining, leaderboard, recentAuthors, classifiedState, draftError, needsContact, newClassifiedRequestId, topAuthors, trendingTags, trimDraft } from '../src/services/classifieds';
 
-const ok = { type: 'Cần bán', title: 'Bàn phím cơ', body: 'Còn mới 95%', contact: 'Tầng 3, bàn B02' };
+const ok = { type: 'Cần bán', title: 'Bàn phím cơ', body: 'Còn mới 95%', contact: 'Tầng 3, bàn B02', detail: '300.000đ' };
 
 describe('classifieds draft', () => {
   it('accepts a complete draft and trims it', () => {
@@ -45,10 +45,10 @@ describe('classifieds social feed', () => {
     for (const t of ['Chia sẻ', 'Âm nhạc', 'Ăn uống']) expect(needsContact(t)).toBe(false);
   });
   it('fills the contact fallback for social categories only', () => {
-    const social = { type: 'Âm nhạc', title: 'Hát acoustic', body: 'Chiều thứ Sáu', contact: '' };
+    const social = { type: 'Âm nhạc', title: 'Hát acoustic', body: 'Chiều thứ Sáu', contact: '', detail: '' };
     expect(trimDraft(social).contact).toBe(CONTACT_FALLBACK);
     expect(draftError(social)).toBe('');
-    expect(draftError({ ...social, type: 'Cần bán' })).toMatch(/liên hệ/);
+    expect(draftError({ ...social, type: 'Cần bán', detail: '90k' })).toMatch(/liên hệ/);
   });
   it('words the post age like a feed', () => {
     const now = Date.UTC(2026, 11, 20, 12);
@@ -57,5 +57,78 @@ describe('classifieds social feed', () => {
     expect(classifiedAgo(now - 2 * 3_600_000, now)).toBe('2 giờ trước');
     expect(classifiedAgo(now - 30 * 3_600_000, now)).toBe('Hôm qua');
     expect(classifiedAgo(now - 3 * 86_400_000, now)).toBe('3 ngày trước');
+  });
+});
+
+describe('classifieds trending', () => {
+  const now = Date.UTC(2026, 11, 20, 12);
+  const post = (likeCount: number, commentCount: number, hoursAgo: number) => ({ likeCount, commentCount, created: now - hoursAgo * 3_600_000 });
+  it('scores a reply above a heart and ignores quiet posts', () => {
+    expect(classifiedHotScore(post(0, 0, 1), now)).toBe(0);
+    expect(classifiedHotScore(post(0, 1, 1), now)).toBeGreaterThan(classifiedHotScore(post(1, 0, 1), now));
+  });
+  it('lets a fresh post overtake an older one with the same engagement', () => {
+    expect(classifiedHotScore(post(3, 1, 2), now)).toBeGreaterThan(classifiedHotScore(post(3, 1, 72), now));
+  });
+  it('reads tags without accents and ignores lone # or mid-word #', () => {
+    const rows = [
+      { title: 'Kèo hát', body: 'Rủ nhau #Acoustic và #chiềuthứsáu nhé' },
+      { title: 'Mẹo', body: '#acoustic lần nữa, mã#abc, C# và # trống' },
+    ];
+    expect(trendingTags(rows)).toEqual([{ tag: 'acoustic', count: 2 }, { tag: 'chieuthusau', count: 1 }]);
+  });
+  it('splits a body into text and tag parts that rebuild the original', () => {
+    const text = '#goichung chốt lúc 15h #anvat!';
+    const parts = classifiedBodyParts(text);
+    expect(parts.map(p => p.text).join('')).toBe(text);
+    expect(parts.filter(p => p.tag).map(p => p.tag)).toEqual(['goichung', 'anvat']);
+  });
+  it('ranks authors by engagement and leaves out quiet ones', () => {
+    const rows = [
+      { author: 'An', likeCount: 1, commentCount: 0 }, { author: 'Bình', likeCount: 0, commentCount: 3 },
+      { author: 'An', likeCount: 1, commentCount: 1 }, { author: 'Chi', likeCount: 0, commentCount: 0 },
+    ];
+    expect(topAuthors(rows)).toEqual([{ author: 'Bình', posts: 1, hearts: 0 }, { author: 'An', posts: 2, hearts: 2 }]);
+  });
+});
+
+describe('classifieds standings', () => {
+  it('awards 5 per post, 1 per like and 2 per reply, and keeps quiet posters on the board', () => {
+    const rows = [
+      { author: 'An', likeCount: 2, commentCount: 1 }, { author: 'An', likeCount: 0, commentCount: 0 },
+      { author: 'Bình', likeCount: 0, commentCount: 0 },
+    ];
+    expect(leaderboard(rows)).toEqual([
+      { author: 'An', posts: 2, hearts: 2, comments: 1, points: 5 + 2 + 2 + 5 },
+      { author: 'Bình', posts: 1, hearts: 0, comments: 0, points: 5 },
+    ]);
+  });
+  it('lists recent posters newest first and drops old ones', () => {
+    const now = Date.UTC(2026, 11, 20, 12), h = 3_600_000;
+    const rows = [{ author: 'An', created: now - 30 * h }, { author: 'Bình', created: now - 2 * h }, { author: 'An', created: now - 5 * h }, { author: 'Chi', created: now - 60 * h }];
+    expect(recentAuthors(rows, now)).toEqual([{ author: 'Bình', posts: 1, latest: now - 2 * h }, { author: 'An', posts: 2, latest: now - 5 * h }]);
+  });
+});
+
+describe('chuyên mục fields and comment threads', () => {
+  const base = { title: 'Tiêu đề', body: 'Nội dung', contact: 'Tầng 3', detail: '' };
+  it('requires the detail line only where the category needs it', () => {
+    for (const type of ['Cần bán', 'Trao đổi', 'Tìm đồ thất lạc']) expect(draftError({ ...base, type })).toMatch(/^Nhập /);
+    for (const type of ['Cần mua', 'Tặng đồ', 'Âm nhạc', 'Ăn uống', 'Chia sẻ']) expect(draftError({ ...base, type, contact: type === 'Chia sẻ' ? '' : 'Tầng 3' })).toBe('');
+    expect(draftError({ ...base, type: 'Cần bán', detail: 'Thương lượng' })).toBe('');
+    expect(draftError({ ...base, type: 'Cần bán', detail: 'a'.repeat(81) })).toMatch(/80/);
+  });
+  it('drops the detail line for a category that has none', () => {
+    expect(trimDraft({ ...base, type: 'Chia sẻ', detail: ' giá 1 triệu ' }).detail).toBe('');
+    expect(trimDraft({ ...base, type: 'Cần bán', detail: ' 90k ' }).detail).toBe('90k');
+  });
+  it('describes every category except the plain-talk one', () => {
+    for (const t of CLASSIFIED_TYPES) expect(!!detailSpec(t)).toBe(t !== 'Chia sẻ');
+    expect(Object.keys(CLASSIFIED_DETAIL)).toHaveLength(CLASSIFIED_TYPES.length - 1);
+  });
+  it('nests replies under their comment and keeps orphans visible', () => {
+    const c = (id: string, parentId: string | null) => ({ id, author: 'An', own: false, body: id, created: 0, parentId, likeCount: 0, liked: false });
+    const threads = commentThreads([c('a', null), c('b', 'a'), c('c', null), c('d', 'a'), c('e', 'gone')]);
+    expect(threads.map(t => [t.comment.id, t.replies.map(r => r.id)])).toEqual([['a', ['b', 'd']], ['c', []], ['e', []]]);
   });
 });
