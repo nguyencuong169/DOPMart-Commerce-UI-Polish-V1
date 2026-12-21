@@ -1,0 +1,19 @@
+/* Full-bleed browse stages share one content measure and the same gutters.
+   Task pages with no browse banner and the full-screen PDP keep their layouts. */
+[data-storefront-design="v3"] .storefront-layout {
+  --v3-banner-measure:1344px;
+  --v3-banner-gutter:clamp(16px,3.2vw,32px);
+}
+[data-storefront-design="v3"] .storefront-layout :is(
+  #deals-view.v2-deals-view .v2-deals-stage-inner,
+  #deals-view.v2-deals-view .v2-deals-wallet > .v2-wrap,
+  #v2-community-page .market-banner-inner,
+  .v2-office-hero > .v2-office-wrap,
+  .v2-group-hub-hero > .v2-group-hub-wrap
+) {
+  box-sizing:border-box;
+  inline-size:min(100%,var(--v3-banner-measure));
+  max-inline-size:none;
+  margin-inline:auto;
+  padding-inline:var(--v3-banner-gutter);
+}

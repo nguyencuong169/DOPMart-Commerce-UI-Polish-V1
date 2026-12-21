@@ -9,8 +9,11 @@ import { resolveProductImageUrl } from '../utils/productArtwork';
  * These are measurements of product photos, not palette swatches: interface colours stay in tokens.
  */
 export interface PackColor { hue: number; light: number }
-/** Inline custom properties read by every V2 card, combo column and tile. Empty for a colourless pack. */
-export type StagePaint = { '--v2-tone-paper'?: string; '--v2-tone-ink'?: string; '--v2-tone-glow'?: string; '--v2-pack-width'?: string };
+/** Inline paint properties. Missing or colourless photos use CSS fallback tokens. */
+export type StagePaint = {
+  '--v2-tone-paper'?: string; '--v2-tone-ink'?: string; '--v2-tone-glow'?: string; '--v2-pack-width'?: string;
+  '--v3-tone-base'?: string; '--v3-tone-light'?: string;
+};
 
 const toLinear = (value: number) => value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4;
 const toGamma = (value: number) => value <= .0031308 ? value * 12.92 : 1.055 * value ** (1 / 2.4) - .055;
@@ -143,6 +146,23 @@ function fullColor(light: number, hue: number) {
     .map(channel => Math.round(toGamma(Math.min(1, Math.max(0, channel))) * 255));
 }
 const toHex = (rgb: readonly number[]) => '#' + rgb.map(channel => channel.toString(16).padStart(2, '0')).join('');
+/** The brightest saturated tone that still gives white copy a small contrast
+ * margin. Search lightness, not a mix with black/brown: the hue stays intact. */
+function whiteInkStage(hue: number, light: number) {
+  let low = .32, high = .78;
+  let base = fullColor(low, hue);
+  for (let i = 0; i < 11; i++) {
+    const middle = (low + high) / 2;
+    const candidate = fullColor(middle, hue);
+    const y = candidate.reduce((sum, channel, i) => sum + toLinear(channel / 255) * [.2126, .7152, .0722][i]!, 0);
+    if (y > .164) high = middle;
+    else { low = middle; base = candidate; }
+  }
+  return {
+    '--v3-tone-base': toHex(base),
+    '--v3-tone-light': toHex(fullColor(Math.min(.91, Math.max(.73, light / 100 + .08)), hue)),
+  };
+}
 const paints = new Map<string, StagePaint>();
 /** Full-colour paper for one hue, with white or pepper ink, whichever clears 4.5:1. */
 export function packPaint({ hue, light }: PackColor): StagePaint {
@@ -166,6 +186,7 @@ export function packPaint({ hue, light }: PackColor): StagePaint {
       // The stage light is a brighter step of the same hue, not white, so the ground never greys out.
       '--v2-tone-glow': toHex(fullColor(Math.min(.95, lightness + (lightness > .74 ? .07 : .12)), hue)),
       '--v2-tone-ink': white >= 5 ? 'white' : 'var(--v2-stage-pepper)',
+      ...whiteInkStage(hue, light),
     };
     paints.set(key, paint);
     return paint;

@@ -1,0 +1,134 @@
+/* Saturated, hue-matched color under white copy; the brighter wash stays
+   behind the pack image. The text never crosses the wash or a dark strip. */
+:is(
+  .storefront-layout #deals-view.v2-deals-view .product-grid,
+  .storefront-layout .commerce28-shelf[data-discovery="recent"]
+) .commerce-product-card[data-v2-tone]:not(.loading,.commerce-combo-card),
+.v2-stage-home .v2-stage-card:is([data-kind="new"],[data-kind="deal"]) {
+  --v3-card-ground:var(--v3-tone-base,var(--v2-stage-cocoa));
+  --v3-art-wash:radial-gradient(73% 78% at 54% 16%,var(--v3-tone-light,var(--v2-stage-cocoa)),transparent 100%);
+  background:var(--v3-card-ground);
+  color:var(--commerce-paper);
+}
+:is(
+  .storefront-layout #deals-view.v2-deals-view .product-grid,
+  .storefront-layout .commerce28-shelf[data-discovery="recent"]
+) .commerce-product-card[data-v2-tone]:not(.loading,.commerce-combo-card) .commerce-card-visual {
+  position:relative;
+  isolation:isolate;
+}
+:is(
+  .storefront-layout #deals-view.v2-deals-view .product-grid,
+  .storefront-layout .commerce28-shelf[data-discovery="recent"]
+) .commerce-product-card[data-v2-tone]:not(.loading,.commerce-combo-card) .commerce-card-visual .product-media { background:transparent; }
+:is(
+  .storefront-layout #deals-view.v2-deals-view .product-grid,
+  .storefront-layout .commerce28-shelf[data-discovery="recent"]
+) .commerce-product-card[data-v2-tone]:not(.loading,.commerce-combo-card) .commerce-card-visual::before,
+.v2-stage-home .v2-stage-card:is([data-kind="new"],[data-kind="deal"]) .v2-card-stage::before {
+  content:"";
+  position:absolute;
+  z-index:-4;
+  pointer-events:none;
+  inset:calc(-1 * var(--v3-print-bleed,0px)) calc(-1 * var(--v3-print-bleed,0px)) 0;
+  background:var(--v3-art-wash);
+}
+
+:is(
+  .storefront-layout #deals-view.v2-deals-view .product-grid,
+  .storefront-layout .commerce28-shelf[data-discovery="recent"]
+) .commerce-product-card[data-v2-tone]:not(.loading,.commerce-combo-card) :is(.product-title,.price-now,.price-was,.price-unit,.commerce-card-subinfo,.commerce-units-tag,.commerce-stock-quantity),
+.v2-stage-home .v2-stage-card:is([data-kind="new"],[data-kind="deal"]) :is(.v2-card-name,.v2-card-price,.v2-card-price strong,.v2-card-price del,.v2-card-price small) {
+  color:var(--commerce-paper);
+  opacity:1;
+  text-shadow:none;
+}
+:is(
+  .storefront-layout #deals-view.v2-deals-view .product-grid,
+  .storefront-layout .commerce28-shelf[data-discovery="recent"]
+) .commerce-product-card[data-v2-tone]:not(.loading,.commerce-combo-card) .product-bottom > .cart-add-btn:not(:disabled):not(.added),
+.v2-stage-home .v2-stage-card:is([data-kind="new"],[data-kind="deal"]) .v2-pick:not(:disabled) {
+  --v3-cart-fill:color-mix(in srgb,var(--v2-stage-pepper) 27%,transparent);
+  background:var(--v3-cart-fill);
+  color:var(--commerce-paper);
+  border:1px solid color-mix(in srgb,var(--commerce-paper) 68%,transparent);
+}
+:is(
+  .storefront-layout #deals-view.v2-deals-view .product-grid,
+  .storefront-layout .commerce28-shelf[data-discovery="recent"]
+) .commerce-product-card[data-v2-tone]:not(.loading,.commerce-combo-card) .product-bottom > .cart-add-btn:not(:disabled):not(.added):is(:hover,:focus-visible),
+.v2-stage-home .v2-stage-card:is([data-kind="new"],[data-kind="deal"]) .v2-pick:not(:disabled):is(:hover,:focus-visible) {
+  background:color-mix(in srgb,var(--v2-stage-pepper) 64%,var(--v3-card-ground));
+  border-color:var(--commerce-paper);
+}
+:is(
+  .storefront-layout #deals-view.v2-deals-view .product-grid,
+  .storefront-layout .commerce28-shelf[data-discovery="recent"]
+) .commerce-product-card[data-v2-tone]:not(.loading,.commerce-combo-card) .product-bottom > .cart-add-btn:not(:disabled):not(.added) .cart-add-cart-icon {
+  color:inherit;
+}
+
+
+/* Same card height and responsive grid as the original shelf. Make the
+   larger foreground pack and its floor use the space freed by the name. */
+.v2-stage-home .v2-grid-three > .v2-stage-card[data-kind="new"] {
+  --v3-print-bleed:clamp(15px,1.95vw,28px);
+  padding:var(--v3-print-bleed);
+}
+.v2-stage-home .v2-grid-three > .v2-stage-card[data-kind="new"] .v2-card-stage {
+  margin-block-end:0;
+}
+.v2-stage-home .v2-grid-three > .v2-stage-card[data-kind="new"] .v2-card-photos {
+  --v2-pack-unit:calc(var(--v2-pack-feature) * 1.16);
+  inset-block-end:0;
+}
+.v2-stage-home .v2-grid-three > .v2-stage-card[data-kind="new"] .v2-card-info {
+  grid-template-rows:auto;
+  align-items:center;
+}
+/* Keep the seller name with the price on narrow cards, not in the cart column. */
+.v2-stage-home .v2-grid-three > .v2-stage-card[data-kind="new"] .v2-card-info > div {
+  display:block;
+  min-inline-size:0;
+}
+.v2-stage-home .v2-grid-three > .v2-stage-card[data-kind="new"] .v2-card-price { margin:0; }
+@media (max-width:600px) {
+  .v2-stage-home .v2-grid-three > .v2-stage-card[data-kind="new"] {
+    --v3-print-bleed:10px;
+    grid-template-rows:minmax(0,1fr) auto;
+  }
+  .v2-stage-home .v2-grid-three > .v2-stage-card[data-kind="new"] .v2-card-photos {
+    --v2-pack-unit:clamp(156px,45vw,195px);
+    inset-inline:-8px;
+  }
+}
+
+/* One quiet ingredient silhouette opposite the stage word. The product
+   photo remains the only detailed image, and the price row stays solid. */
+.v2-stage-home .v3-pack-ornament {
+  position:absolute;
+  z-index:-3;
+  overflow:hidden;
+  inset:calc(-1 * var(--v3-print-bleed)) calc(-1 * var(--v3-print-bleed)) 0;
+  pointer-events:none;
+  color:var(--commerce-paper);
+  mask-image:linear-gradient(to bottom,var(--v2-stage-pepper) 48%,transparent 86%);
+}
+.v2-stage-home .v3-pack-ornament svg {
+  position:absolute;
+  inset-block-start:6%;
+  inset-inline-end:-4%;
+  inline-size:72%;
+  height:auto;
+  opacity:.3;
+}
+.v2-stage-home .v2-stage-card[data-kind="new"] .v2-card-word {
+  color:color-mix(in srgb,var(--commerce-paper) 22%,transparent);
+}
+.v2-stage-home .v3-pack-ornament[data-motif="sky"] {
+  background:url("../artwork/th-cloud-sky.png") center / cover no-repeat;
+  opacity:.66;
+}
+@media (forced-colors:active) {
+  .v2-stage-home .v3-pack-ornament { display:none; }
+}

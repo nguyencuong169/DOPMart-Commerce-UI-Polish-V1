@@ -562,7 +562,7 @@
   }
 }
 
-/* Auth.dc.html: stage + two real forms, with a focused single form on narrow screens. */
+/* The V3 stage presents one current form on every viewport. */
 #login-view.v2-login.commerce-login.purchase-page {
   padding:0;
   background:var(--v2-stage-cream);
@@ -570,10 +570,10 @@
 }
 .v2-auth-stage {
   display:grid;
-  grid-template-columns:minmax(0,1.05fr) repeat(2,minmax(0,.95fr));
+  grid-template-columns:minmax(0,1fr) minmax(0,480px);
   gap:28px;
   align-items:start;
-  max-width:1440px;
+  max-width:1152px;
   margin-inline:auto;
   padding:32px;
 }
@@ -584,7 +584,7 @@
   display:flex;
   flex-direction:column;
   justify-content:space-between;
-  min-height:820px;
+  min-height:580px;
   padding:clamp(28px,3.1vw,44px);
   border-radius:40px;
   background:var(--v2-stage-yellow);

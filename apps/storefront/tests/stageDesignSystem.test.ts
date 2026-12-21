@@ -63,6 +63,18 @@ describe('V3 Color Stage design system', () => {
     }
   });
 
+  it('keeps the saturated V3 base readable with white ink and a brighter artwork color', () => {
+    for (let hue = 0; hue < 360; hue += 3) for (const light of [30, 60, 88]) {
+      const paint = packPaint({ hue, light });
+      const base = paint['--v3-tone-base']!;
+      const gleam = paint['--v3-tone-light']!;
+      expect(1.05 / (luminance(base) + .05), `white on hue ${hue}`).toBeGreaterThanOrEqual(4.9);
+      expect(luminance(gleam)).toBeGreaterThan(luminance(base) * 1.5);
+      const rgb = [1, 3, 5].map(i => parseInt(base.slice(i, i + 2), 16));
+      expect((Math.max(...rgb) - Math.min(...rgb)) / Math.max(...rgb), `RGB saturation at hue ${hue}`).toBeGreaterThan(.5);
+    }
+  });
+
   it('paints a card in the colour of its own pack and never two equal papers side by side', () => {
     const pack = (sku: string) => ({ imagePath: `uploads/products/${sku}/packshot.webp` });
     const families = { 'sku-00058': 'blue', 'sku-00334': 'purple', 'sku-00457': 'red', 'sku-03188': 'yellow', 'sku-23352': 'green', 'sku-26122': 'orange' };

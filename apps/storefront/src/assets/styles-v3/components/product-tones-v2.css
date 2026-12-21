@@ -123,3 +123,28 @@
   box-shadow:0 8px 16px -8px color-mix(in srgb,var(--v2-stage-cocoa) 45%,transparent); pointer-events:none;
 }
 @media (max-width:600px) { .v2-card-photos,.v2-pdp-pair-preview,.commerce223-combo-art { --v2-plus-size:26px; } }
+
+/* Recently viewed is a V3 shelf on both Product Detail and Account. */
+.storefront-layout .commerce28-shelf[data-discovery="recent"] {
+  padding-inline:0;
+  border:0;
+  background:transparent;
+  box-shadow:none;
+}
+.storefront-layout .commerce28-shelf[data-discovery="recent"] .commerce28-shelf-head h2 {
+  font-family:var(--font-heading);
+  font-style:italic;
+}
+.storefront-layout .commerce28-shelf[data-discovery="recent"] .commerce-product-card[data-v2-tone]:not(.loading) {
+  background:var(--v2-tone-ground);
+  border:0;
+  border-radius:var(--v2-stage-radius-card);
+  color:var(--v2-tone-ink);
+  box-shadow:none;
+}
+.storefront-layout .commerce28-shelf[data-discovery="recent"] .commerce-product-card[data-v2-tone]:not(.loading) .commerce-card-visual .product-media {
+  background:transparent;
+}
+.storefront-layout .commerce28-shelf[data-discovery="recent"] .commerce-product-card[data-v2-tone] :is(.product-title,.price-now,.price-was,.price-unit,.commerce-card-subinfo,.commerce-units-tag,.commerce-stock-quantity) {
+  color:inherit;
+}

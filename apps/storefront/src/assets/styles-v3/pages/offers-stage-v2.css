@@ -96,3 +96,36 @@
   #deals-view.v2-deals-view > .v2-deals-wallet { margin-block-start:-145px; }
   #deals-view.v2-deals-view .v2-deals-shelf-head h2 { font-size:2.75rem; }
 }
+
+/* A ticket is a quick decision: amount, qualification and one tap target. */
+#deals-view.v2-deals-view .v2-deals-wallet-head h2 {
+  font-size:clamp(1.5rem,2.5vw,2.25rem);
+}
+#deals-view.v2-deals-view .v2-deals-offer-list {
+  gap:clamp(8px,1vw,14px);
+}
+#deals-view.v2-deals-view .v2-deals-ticket {
+  grid-template-columns:clamp(72px,7.4vw,96px) minmax(0,1fr);
+  min-height:112px;
+  border-radius:var(--v2-stage-radius-panel);
+}
+#deals-view.v2-deals-view .v2-deals-ticket-stub {
+  gap:4px;
+  padding:8px 4px;
+}
+#deals-view.v2-deals-view .v2-deals-ticket-stub svg { width:16px; height:16px; }
+#deals-view.v2-deals-view .v2-deals-ticket-body {
+  min-height:0;
+  gap:3px;
+  padding:8px 12px;
+}
+#deals-view.v2-deals-view .v2-deals-ticket-body h3 {
+  font-size:clamp(14px,1.15vw,17px);
+}
+#deals-view.v2-deals-view .v2-deals-ticket-body p {
+  font-size:var(--v2-stage-label-size);
+  line-height:1.3;
+}
+#deals-view.v2-deals-view .v2-deals-ticket-stub strong {
+  font-size:clamp(14px,1.36vw,19px);
+}
