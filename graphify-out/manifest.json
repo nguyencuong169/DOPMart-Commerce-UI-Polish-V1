@@ -2682,9 +2682,9 @@
     "semantic_hash": ""
   },
   ".ui-craft/brief.md": {
-    "mtime": 1797836211.833094,
+    "mtime": 0,
     "seen": 1797836314.8009477,
-    "ast_hash": "5bb94947536957ddaa5f86835598ffbb",
+    "ast_hash": "c1d0b1d7f7ab0d246cb4d6d58911f0be",
     "semantic_hash": ""
   },
   ".ui-craft/decisions.md": {
@@ -6510,9 +6510,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/design-v3/COLOR-STAGE.md": {
-    "mtime": 1797836240.8274448,
+    "mtime": 0,
     "seen": 1797836314.8014653,
-    "ast_hash": "07f6fdb80e189ef4c946adbf4b6be9cc",
+    "ast_hash": "b7bca46e1e1fc8c745cf4945a0d4f07c",
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles-v2/media/th-cloud-sky.png": {
@@ -7152,9 +7152,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles-v3/pages/deals.css": {
-    "mtime": 1797836212.6322603,
+    "mtime": 0,
     "seen": 1797836314.794099,
-    "ast_hash": "38cdd4df4cf03a4dcce66e8a06e55f25",
+    "ast_hash": "86c5e0bf2b8c19cb2cbbdd9e43afaf98",
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles-v3/pages/group-studio.css": {
@@ -8312,7 +8312,7 @@
   "apps/storefront/src/assets/styles-v3/components/stage-card-ink-v3.css": {
     "mtime": 0,
     "seen": 1797836355.6475172,
-    "ast_hash": "0ad939fde3aaaf9eef19ca1557d231f2",
+    "ast_hash": "6d430068e8abb94d2de6aa811486c5fa",
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles-v3/layouts/stage-banner-v3.css": {
@@ -8376,6 +8376,11 @@
   "qa/storefront-product-seller-label.py": {
     "mtime": 0,
     "ast_hash": "23ef425d0227d60fc5e653b43dc8e299",
+    "semantic_hash": ""
+  },
+  "qa/storefront-v3-flat-deal-art.py": {
+    "mtime": 0,
+    "ast_hash": "4e113609210bac58c5d110d5e596d5ba",
     "semantic_hash": ""
   }
 }

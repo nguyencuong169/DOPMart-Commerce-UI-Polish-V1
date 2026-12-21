@@ -1,5 +1,4 @@
-/* Saturated, hue-matched color under white copy; the brighter wash stays
-   behind the pack image. The text never crosses the wash or a dark strip. */
+/* Saturated, hue-matched color under white copy. */
 :is(
   .storefront-layout #deals-view.v2-deals-view .product-grid,
   .storefront-layout .commerce28-shelf[data-discovery="recent"]
@@ -10,22 +9,16 @@
   background:var(--v3-card-ground);
   color:var(--commerce-paper);
 }
-:is(
-  .storefront-layout #deals-view.v2-deals-view .product-grid,
-  .storefront-layout .commerce28-shelf[data-discovery="recent"]
-) .commerce-product-card[data-v2-tone]:not(.loading,.commerce-combo-card) .commerce-card-visual {
+.storefront-layout .commerce28-shelf[data-discovery="recent"] .commerce-product-card[data-v2-tone]:not(.loading,.commerce-combo-card) .commerce-card-visual {
   position:relative;
   isolation:isolate;
 }
-:is(
-  .storefront-layout #deals-view.v2-deals-view .product-grid,
-  .storefront-layout .commerce28-shelf[data-discovery="recent"]
-) .commerce-product-card[data-v2-tone]:not(.loading,.commerce-combo-card) .commerce-card-visual .product-media { background:transparent; }
-:is(
-  .storefront-layout #deals-view.v2-deals-view .product-grid,
-  .storefront-layout .commerce28-shelf[data-discovery="recent"]
-) .commerce-product-card[data-v2-tone]:not(.loading,.commerce-combo-card) .commerce-card-visual::before,
-.v2-stage-home .v2-stage-card:is([data-kind="new"],[data-kind="deal"]) .v2-card-stage::before {
+.storefront-layout .commerce28-shelf[data-discovery="recent"] .commerce-product-card[data-v2-tone]:not(.loading,.commerce-combo-card) .product-media {
+  background:transparent;
+}
+/* Only the New showcase and recently viewed keep a spotlight behind the pack. */
+.storefront-layout .commerce28-shelf[data-discovery="recent"] .commerce-product-card[data-v2-tone]:not(.loading,.commerce-combo-card) .commerce-card-visual::before,
+.v2-stage-home .v2-stage-card[data-kind="new"] .v2-card-stage::before {
   content:"";
   position:absolute;
   z-index:-4;
@@ -68,6 +61,26 @@
   color:inherit;
 }
 
+
+/* V3 Deals: the card supplies the color. Do not paint a second tile, cast a
+   shadow or add a spotlight over the artwork. Keep badge and wish controls. */
+.storefront-layout #deals-view.v2-deals-view #deals-hot-shelf .product-grid .commerce-product-card:is([data-v2-tone],.commerce-combo-card):not(.loading) :is(.commerce-card-visual,.product-media,.commerce223-combo-art),
+.v2-stage-home .v2-stage-card[data-kind="deal"] :is(.v2-card-stage,.v2-card-photos,.v2-card-slot) {
+  background:transparent;
+  box-shadow:none;
+}
+.storefront-layout #deals-view.v2-deals-view #deals-hot-shelf .product-grid .commerce-product-card:is([data-v2-tone],.commerce-combo-card):not(.loading) :is(.product-media,.commerce223-combo-slot)::after,
+.v2-stage-home .v2-stage-card[data-kind="deal"] :is(.v2-card-stage,.v2-card-slot)::after {
+  content:none;
+}
+.storefront-layout #deals-view.v2-deals-view #deals-hot-shelf .product-grid .commerce-product-card:is([data-v2-tone],.commerce-combo-card):not(.loading) .product-media img,
+.v2-stage-home .v2-stage-card[data-kind="deal"] .v2-card-slot > img {
+  filter:none;
+}
+/* The plus signs and color columns convey which products make up a combo. */
+.storefront-layout #deals-view.v2-deals-view #deals-hot-shelf .product-grid .commerce-combo-card .commerce223-combo-slot {
+  background:var(--v2-tone-paper);
+}
 
 /* Same card height and responsive grid as the original shelf. Make the
    larger foreground pack and its floor use the space freed by the name. */

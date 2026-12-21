@@ -1736,9 +1736,4 @@
   }
 }
 
-/* Use the artboard's paper palette under real packshots without replacing cards or their sale controls. */
-#deals-view.v2-deals-view #deals-hot-shelf .product-card { --v2-deal-art: var(--v2-tone-paper, var(--v2-stage-cream-dark)); }
-#deals-view.v2-deals-view #deals-hot-shelf .product-card:not(.loading) .product-media {
-  background: var(--v2-tone-ground, var(--v2-deal-art));
-}
 #deals-view.v2-deals-view .product-grid .product-card.commerce-combo-card .product-media { height: calc(var(--v2-pack-unit) + 26px); aspect-ratio: auto; padding: 0; overflow: clip; }
