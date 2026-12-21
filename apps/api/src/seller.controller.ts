@@ -1,6 +1,6 @@
 import {
-  BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get,
-  Headers, NotFoundException, Param, Patch, Post, UnauthorizedException, UploadedFile, UseInterceptors,
+  BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, Header,
+  Headers, NotFoundException, Param, Patch, Post, Query, UnauthorizedException, UploadedFile, UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
@@ -8,6 +8,7 @@ import { Prisma } from '@prisma/client';
 import { createHash, randomUUID } from 'node:crypto';
 import { sanitizePublicProduct } from './commerce-domain';
 import { normalizePartnerStorePayload, validatePartnerStoreId } from './partner-store';
+import { partnerDeliveredProducts, partnerDeliveredVolumes, partnerRevenueNet, partnerRevenueRange, requirePartnerPeriod, requirePartnerReportPage } from './partner-store-revenue';
 import { PrismaService } from './prisma.service';
 import { ProductImageStorage } from './product-image-storage';
 import { digest } from './security';
@@ -238,6 +239,39 @@ export class SellerController {
       ]);
       return {store, products:products.map(sanitizePublicProduct), vouchers};
     }, { isolationLevel:'RepeatableRead' });
+  }
+
+  @Get('statistics')
+  @Header('Cache-Control', 'private, no-store')
+  async statistics(
+    @Headers('authorization') header: string, @Query('period') rawPeriod: unknown, @Query('page') rawPage: unknown,
+  ) {
+    const customerId = await requireSellerCustomer(this.db, header);
+    const period = requirePartnerPeriod(rawPeriod);
+    const page = requirePartnerReportPage(rawPage);
+    const now = new Date();
+    const { from, to } = partnerRevenueRange(period, now);
+    return this.db.$transaction(async tx => {
+      const store = await tx.partnerStore.findUnique({ where: { ownerCustomerId: customerId }, select: { id: true, status: true } });
+      if (!store) throw new NotFoundException('Bạn chưa đăng ký gian hàng.');
+      if (store.status === 'PENDING') throw new ForbiddenException('Gian hàng chưa được duyệt.');
+      const sales = await tx.sellerOrder.aggregate({
+        where: { partnerStoreId: store.id, managedBySeller: true, status: 'completed', completedAt: { gte: from, lt: to, lte: now } },
+        _count: { _all: true },
+        _sum: { subtotal: true, discount: true },
+      });
+      const volume = await partnerDeliveredVolumes(tx, from, to, now, store.id);
+      const products = await partnerDeliveredProducts(tx, store.id, from, to, now, page);
+      return {
+        from: from.toISOString(), to: to.toISOString(), period,
+        totals: {
+          completedOrders: sales._count._all,
+          baseUnits: volume.get(store.id) ?? 0,
+          netMerchandiseRevenue: partnerRevenueNet(sales._sum.subtotal, sales._sum.discount),
+        },
+        ...products,
+      };
+    }, { isolationLevel: 'RepeatableRead' });
   }
 
   @Post('register')

@@ -30,7 +30,7 @@ export type SellerPart = {
 
 export const sellerSections = [
   { id: 'profile', label: 'Hồ sơ' }, { id: 'products', label: 'Sản phẩm & tồn kho' },
-  { id: 'vouchers', label: 'Voucher' }, { id: 'orders', label: 'Đơn của quầy' },
+  { id: 'vouchers', label: 'Voucher' }, { id: 'orders', label: 'Đơn của quầy' }, { id: 'statistics', label: 'Thống kê' },
 ] as const;
 export const sellerStatus: Record<string, string> = {
   ACTIVE: 'Đang hoạt động', PAUSED: 'Tạm nghỉ', ARCHIVED: 'Đã lưu trữ', PENDING: 'Chờ duyệt',
@@ -193,7 +193,7 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
     openLinkedOrder(target);
   });
   function selectSection(section: typeof tab.value) {
-    if (section === tab.value || saving.value || (!canOperate.value && !(canSeeOrders.value && ['profile','orders'].includes(section)))) return;
+    if (section === tab.value || saving.value || (!canOperate.value && !(canSeeOrders.value && ['profile','orders','statistics'].includes(section)))) return;
     tab.value = section; clearDrafts(); notice.value = '';
     if(section!=='orders'){ focusedOrderId.value=null; revealOnLoad=false; }
     void load(section === 'profile').then(()=>pollQueue());

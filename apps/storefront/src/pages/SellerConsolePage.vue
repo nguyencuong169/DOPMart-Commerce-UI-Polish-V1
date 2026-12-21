@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useSellerStatistics, sellerReportPeriods, sellerCount, sellerReportUnit } from '../composables/useSellerStatistics';
 import BreadcrumbTrail from '../components/common/BreadcrumbTrail.vue';
 import CustomerNav from '../components/common/CustomerNav.vue';
 import PurchasePageHeader from '../components/common/PurchasePageHeader.vue';
@@ -17,6 +18,8 @@ const { importOpen, importText, importBusy, importError, importPreview, startImp
     data,categories,orders,queue,focusedOrderId,linkedOrderMissing,tab,loading,saving,error,notice,needsRefresh,shop,canOperate,canSeeOrders,ownerPaused,profile,productDraft,stockProduct,
     voucherDraft,orderAction,stock,load,clearDrafts,selectSection,saveProfile,editProduct,editStock,addUnit,
     saveProduct,saveStock,uploadImage,editVoucher,saveVoucher,confirmAction,saveOrder,freeStock } = useSellerConsole(request, undefined, () => route.name === 'seller' ? route.query.order : null);
+const { period:statsPeriod, report:statsReport, busy:statsBusy, error:statsError, load:loadStats, rangeLabel } =
+  useSellerStatistics(request, () => tab.value === 'statistics' && canSeeOrders.value);
 </script>
 
 <template>
@@ -42,7 +45,7 @@ const { importOpen, importText, importBusy, importError, importPreview, startImp
       <div><h2>{{ shop.name }}</h2><p>{{ shop.status === 'ACTIVE' && shop.ownerPaused ? 'Chủ quầy tạm ngưng bán' : sellerStatus[shop.status] || 'Chưa xác định' }}</p></div>
     </div>
     <nav v-if="canSeeOrders" class="seller-tabs" aria-label="Quản lý gian hàng">
-      <button type="button" class="purchase-btn purchase-btn-outline" v-for="section in sellerSections.filter(s => canOperate || ['profile','orders'].includes(s.id))" :key="section.id" :aria-pressed="tab === section.id"
+      <button type="button" class="purchase-btn purchase-btn-outline" v-for="section in sellerSections.filter(s => canOperate || ['profile','orders','statistics'].includes(s.id))" :key="section.id" :aria-pressed="tab === section.id"
         :disabled="saving" @click="selectSection(section.id)">{{ section.label }}<span v-if="section.id === 'orders' && queue?.pending"> ({{ queue.pending }} mới)</span></button>
     </nav>
 
@@ -175,6 +178,43 @@ const { importOpen, importText, importBusy, importError, importPreview, startImp
           </div>
         </li>
       </ul>
+    </section>
+
+    <section v-else-if="tab === 'statistics'" class="purchase-panel seller-panel seller-statistics" aria-labelledby="seller-stat-title" :aria-busy="statsBusy">
+      <div class="seller-heading">
+        <h2 id="seller-stat-title">Thống kê của quầy</h2>
+        <p>Tính lúc giao xong theo giờ Việt Nam. Tiền hàng sau giảm giá, không gồm phí giao.</p>
+      </div>
+      <div class="seller-controls" role="group" aria-label="Kỳ thống kê">
+        <button type="button" class="purchase-btn purchase-btn-outline" v-for="option in sellerReportPeriods" :key="option.id" :aria-pressed="statsPeriod === option.id" @click="statsPeriod = option.id">{{ option.label }}</button>
+      </div>
+      <p v-if="statsBusy" role="status">Đang tải thống kê…</p>
+      <template v-if="statsError">
+        <p class="seller-error" role="alert">{{ statsError }}</p>
+        <button type="button" class="purchase-btn purchase-btn-outline" :disabled="statsBusy" @click="loadStats(statsReport?.page ?? 1)">Thử lại</button>
+      </template>
+      <template v-if="statsReport && !statsError">
+        <p>{{ rangeLabel(statsReport.from, statsReport.to) }}</p>
+        <dl class="seller-stat-metrics">
+          <div><dt>Phần đơn đã giao</dt><dd>{{ sellerCount(statsReport.totals.completedOrders) }}</dd></div>
+          <div><dt>Đơn vị lẻ đã giao</dt><dd>{{ sellerCount(statsReport.totals.baseUnits) }}</dd></div>
+          <div><dt>Doanh thu tiền hàng</dt><dd>{{ sellerVnd(statsReport.totals.netMerchandiseRevenue) }}</dd></div>
+        </dl>
+        <h3>Đã giao theo sản phẩm</h3>
+        <p v-if="statsReport.products.length === 0">Chưa có sản phẩm đã giao trong kỳ.</p>
+        <ul v-else class="seller-list seller-stat-products" aria-label="Sản phẩm đã giao">
+          <li v-for="row in statsReport.products" :key="row.productId">
+            <div><strong>{{ row.name }}</strong><p>{{ row.productId }}</p></div>
+            <b>{{ sellerCount(row.baseUnits) }} đơn vị lẻ</b>
+            <p>{{ row.units.map(sellerReportUnit).join(' · ') }}</p>
+          </li>
+        </ul>
+        <nav v-if="statsReport.totalProducts > statsReport.pageSize" class="seller-controls" aria-label="Trang thống kê sản phẩm">
+          <button type="button" class="purchase-btn purchase-btn-outline" :disabled="statsBusy || statsReport.page <= 1" @click="loadStats(statsReport.page - 1)">Trang trước</button>
+          <span>Trang {{ statsReport.page }} / {{ Math.ceil(statsReport.totalProducts / statsReport.pageSize) }}</span>
+          <button type="button" class="purchase-btn purchase-btn-outline" :disabled="statsBusy || statsReport.page * statsReport.pageSize >= statsReport.totalProducts" @click="loadStats(statsReport.page + 1)">Trang sau</button>
+        </nav>
+      </template>
     </section>
 
     <section v-else-if="tab === 'vouchers'" class="purchase-panel seller-panel">

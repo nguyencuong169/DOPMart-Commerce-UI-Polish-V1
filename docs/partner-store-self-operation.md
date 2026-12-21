@@ -23,3 +23,10 @@
 - Xem trước tạo/cập nhật/không đổi/lỗi. Chỉ ghi khi cả bảng hợp lệ và dữ liệu mà chủ quầy đã xem trước vẫn khớp. Sản phẩm mới lưu ẩn với tồn 0. Sản phẩm đang bật bán bị từ chối, không tự ẩn hay sửa giá đang bán. Những dòng không sửa được cần chỉnh bảng rồi xem trước lại.
 - Giá bán/đơn vị cơ sở dùng đúng dữ liệu nhập; giữ ID của quy cách và các quy cách khác. Không đổi tồn hoặc chỗ giữ, ảnh, trạng thái bán; ô giá trước giảm, thương hiệu, mô tả trống giữ nguyên giá trị cũ khi cập nhật.
 - Nhập nhanh dùng mã sản phẩm hiện có, không thêm cột hay migration riêng. Chỉ cần các nâng cấp nền tảng gian hàng đã nêu ở trên; không chạy DDL/DML demo trên production.
+
+### Thống kê sau khi giao
+
+- Chủ quầy mở tab **Thống kê** trong **Gian hàng của tôi** trên V1, V3 hoặc V43. Bộ lọc Hôm nay / 7 ngày / Tháng này dùng ngày giờ Việt Nam. API xác định quầy theo phiên đăng nhập, không nhận mã gian hàng từ trình duyệt.
+- Báo cáo tính phần đơn tự vận hành đã giao theo thời điểm hoàn tất. Doanh thu lấy tiền hàng trừ giảm giá đã lưu, loại phí giao; không phải lợi nhuận, tiền đối soát hoặc phí sàn.
+- Sản lượng dùng số lượng và hệ số quy cách lúc đặt đơn. Ví dụ 2 lốc × 4 = 8 đơn vị lẻ. Loại phần hủy, đang giao, chưa xác nhận và phần tự doanh DOP.
+- Super Admin và Quản lý cửa hàng xem số đơn vị lẻ và danh sách theo SKU tại **Gian hàng → Doanh thu gian hàng tự vận hành**; không cần mở quyền sửa dữ liệu của chủ quầy.

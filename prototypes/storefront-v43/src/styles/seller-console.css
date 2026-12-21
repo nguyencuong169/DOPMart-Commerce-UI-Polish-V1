@@ -44,3 +44,11 @@
   color:var(--on-brand);
   font-weight:750;
 }
+
+#drawer[data-customer] .seller-stat-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:6px;margin:0}
+#drawer[data-customer] .seller-stat-metrics div{padding:8px 10px;border:1px solid var(--divider);border-radius:10px;background:var(--control-fill);min-width:0}
+#drawer[data-customer] .seller-stat-metrics dt,#drawer[data-customer] .seller-stat-products p{color:var(--secondary)}
+#drawer[data-customer] .seller-stat-metrics dd{margin:4px 0 0;font-size:1.08rem;font-weight:750;font-variant-numeric:tabular-nums}
+#drawer[data-customer] .seller-stat-products li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 7px;padding-block:8px;border-block-start:1px solid var(--divider)}
+#drawer[data-customer] .seller-stat-products li>p{grid-column:1/-1}
+#drawer[data-customer] .seller-statistics [aria-pressed=true]{border-color:var(--on-brand);font-weight:750}

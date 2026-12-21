@@ -27,7 +27,7 @@ import {
   publicPartnerStoreSummary,
   validatePartnerStoreId,
 } from './partner-store';
-import { PARTNER_REVENUE_PERIODS, partnerRevenueNet, partnerRevenueRange, type PartnerRevenuePeriod } from './partner-store-revenue';
+import { partnerDeliveredProducts, partnerDeliveredVolumes, partnerRevenueNet, partnerRevenueRange, requirePartnerPeriod, requirePartnerReportPage } from './partner-store-revenue';
 import { PrismaService } from './prisma.service';
 import { resolveSaleUnit, type SellableProduct } from './sale-unit';
 
@@ -200,12 +200,9 @@ export class PartnerStoreAdminController {
   @Header('Cache-Control', 'private, no-store')
   @RequireRoles(...REVENUE_READERS)
   async revenue(@Query('period') raw: unknown) {
-    const period = raw === undefined ? 'today' : raw;
-    if (!PARTNER_REVENUE_PERIODS.some(value => value === period)) {
-      throw new BadRequestException('Kỳ thống kê không hợp lệ.');
-    }
+    const period = requirePartnerPeriod(raw);
     const now = new Date();
-    const { from, to } = partnerRevenueRange(period as PartnerRevenuePeriod, now);
+    const { from, to } = partnerRevenueRange(period, now);
     const rows = await this.db.$transaction(async tx => {
       const report = await tx.sellerOrder.groupBy({
         by: ['partnerStoreId'],
@@ -226,6 +223,7 @@ export class PartnerStoreAdminController {
         select: { id: true, name: true },
         orderBy: [{ name: 'asc' }, { id: 'asc' }],
       });
+      const volumes = await partnerDeliveredVolumes(tx, from, to, now);
       const byStore = new Map(report.map(row => [row.partnerStoreId, row]));
       return stores.map(store => {
         const row = byStore.get(store.id);
@@ -233,6 +231,7 @@ export class PartnerStoreAdminController {
           partnerStoreId: store.id,
           name: store.name,
           completedOrders: row?._count._all ?? 0,
+          baseUnits: volumes.get(store.id) ?? 0,
           netMerchandiseRevenue: partnerRevenueNet(row?._sum.subtotal ?? null, row?._sum.discount ?? null),
         };
       }).sort((a, b) => b.netMerchandiseRevenue - a.netMerchandiseRevenue || b.completedOrders - a.completedOrders || a.name.localeCompare(b.name, 'vi'));
@@ -241,9 +240,28 @@ export class PartnerStoreAdminController {
       from: from.toISOString(), to: to.toISOString(), rows,
       totals: rows.reduce((totals, row) => ({
         completedOrders: totals.completedOrders + row.completedOrders,
+        baseUnits: totals.baseUnits + row.baseUnits,
         netMerchandiseRevenue: totals.netMerchandiseRevenue + row.netMerchandiseRevenue,
-      }), { completedOrders: 0, netMerchandiseRevenue: 0 }),
+      }), { completedOrders: 0, baseUnits: 0, netMerchandiseRevenue: 0 }),
     };
+  }
+
+  @Get('revenue/:id/products')
+  @Header('Cache-Control', 'private, no-store')
+  @RequireRoles(...REVENUE_READERS)
+  async revenueProducts(@Param('id') rawId: string, @Query('period') rawPeriod: unknown, @Query('page') rawPage: unknown) {
+    const id = validatePartnerStoreId(rawId);
+    const period = requirePartnerPeriod(rawPeriod);
+    const page = requirePartnerReportPage(rawPage);
+    const now = new Date();
+    const { from, to } = partnerRevenueRange(period, now);
+    return this.db.$transaction(async tx => {
+      const store = await tx.partnerStore.findUnique({ where: { id }, select: { ownerCustomerId: true, status: true } });
+      if (!store || store.status === 'PENDING' || (!store.ownerCustomerId && !await tx.sellerOrder.count({ where: { partnerStoreId: id, managedBySeller: true } }))) {
+        throw new NotFoundException('Không tìm thấy báo cáo gian hàng tự vận hành.');
+      }
+      return partnerDeliveredProducts(tx, id, from, to, now, page);
+    }, { isolationLevel: 'RepeatableRead' });
   }
 
   @Post()

@@ -223,3 +223,10 @@
   font-size:var(--v2-stage-label-size);
   font-weight:750;
 }
+
+.v2-seller-stage .v2-seller-stat-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr));gap:8px;margin:0}
+.v2-seller-stage .v2-seller-stat-metrics div{padding:12px 14px;border:1px solid currentColor;border-radius:16px;min-width:0}
+.v2-seller-stage .v2-seller-stat-metrics dd{margin:4px 0 0;font-size:clamp(1.1rem,2vw,1.5rem);font-weight:850;font-variant-numeric:tabular-nums}
+.v2-seller-stage .v2-seller-stat-products li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;padding:10px 0;border-block-start:1px dashed currentColor}
+.v2-seller-stage .v2-seller-stat-products li>p{grid-column:1/-1}
+.v2-seller-stage .v2-seller-statistics [aria-pressed=true]{outline:1px solid currentColor;outline-offset:-4px;font-weight:800}

@@ -45,3 +45,11 @@
   color:var(--commerce-action);
   font-weight:750;
 }
+
+.seller-page .seller-stat-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));gap:8px;margin:0}
+.seller-page .seller-stat-metrics div{border:1px solid var(--border-hairline);padding:12px;border-radius:12px;min-width:0}
+.seller-page .seller-stat-metrics dt,.seller-page .seller-stat-products p{color:var(--text-secondary)}
+.seller-page .seller-stat-metrics dd{margin:4px 0 0;font-size:1.2rem;font-weight:750;font-variant-numeric:tabular-nums}
+.seller-page .seller-stat-products li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 10px;border-block-start:1px solid var(--border-hairline);padding-block:10px}
+.seller-page .seller-stat-products li>p{grid-column:1/-1}
+.seller-page .seller-statistics [aria-pressed=true]{border-color:var(--commerce-action);font-weight:750}
