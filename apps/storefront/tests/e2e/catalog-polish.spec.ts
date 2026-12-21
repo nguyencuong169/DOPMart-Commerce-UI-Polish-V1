@@ -53,16 +53,16 @@ test('catalog names wrap to two lines and every card reserves the same title blo
   }
 });
 
-test('filter panel is a modal dialog below 768px and a plain panel above it', async ({ page }) => {
+test('one modal filter works on mobile and desktop', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/products');
-  const toggle = page.locator('.catalog-filter-toggle');
+  const toggle = page.locator('.v1-catalog-filter-toggle');
   const panel = page.locator('#catalog-filter-panel');
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
   await expect(panel).not.toHaveAttribute('role', 'dialog');
 
   await toggle.click();
-  const dialog = page.getByRole('dialog', { name: 'Lọc & sắp xếp' });
+  const dialog = page.getByRole('dialog', { name: 'Bộ lọc' });
   await expect(dialog).toBeVisible();
   await expect(dialog).toHaveAttribute('aria-modal', 'true');
   await expect(page.getByRole('button', { name: 'Đóng bộ lọc' })).toBeFocused();
@@ -95,9 +95,10 @@ test('filter panel is a modal dialog below 768px and a plain panel above it', as
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflow)).not.toBe('hidden');
 
   await page.setViewportSize({ width: 1280, height: 900 });
-  await expect(panel).toBeVisible();
-  await expect(panel).not.toHaveAttribute('role', 'dialog');
-  await expect(panel).not.toHaveAttribute('aria-modal', 'true');
+  await expect(panel).toBeHidden();
+  await toggle.click();
+  await expect(panel).toHaveAttribute('role', 'dialog');
+  await expect(panel).toHaveAttribute('aria-modal', 'true');
 });
 
 test('empty results name their cause and each recovery button changes only what it says', async ({ page }) => {

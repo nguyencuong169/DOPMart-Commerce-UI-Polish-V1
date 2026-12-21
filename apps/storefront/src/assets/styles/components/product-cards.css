@@ -2754,72 +2754,6 @@
   #storefront-view.commerce-home .commerce-product-card, #storefront-view.commerce-home .commerce-product-card img { transition:none; animation:none; }
 }
 
-/* Mobile combo shelves and catalog share a landscape product stage. */
-@media (max-width: 767px) {
-  :is(#catalog-view, #storefront-view, #deals-view) .product-grid .product-card.commerce-combo-card {
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-rows: auto 1fr 48px;
-    grid-template-areas: "visual visual" "copy copy" "price action";
-    padding: 8px 12px 10px;
-    gap: 8px;
-    background: var(--commerce-paper);
-    border: 1px solid var(--commerce-line);
-    border-radius: var(--commerce-panel-radius);
-
-    .commerce-card-visual {
-      position: relative;
-      margin-inline: -4px;
-      width: auto;
-      justify-self: stretch;
-    }
-    .product-top {
-      position: absolute;
-      inset: 8px 8px auto;
-      width: auto;
-      z-index: 1;
-      pointer-events: none;
-    }
-    .product-top .badge.badge-sale {
-      padding: 4px 8px;
-      font-size: 11px;
-      pointer-events: none;
-    }
-    .product-media {
-      height: clamp(144px, 42vw, 178px);
-      aspect-ratio: auto;
-      padding: 16px 12px 8px;
-    }
-    .commerce223-combo-art {
-      display: flex;
-      justify-content: center;
-      gap: 4px;
-    }
-    .commerce223-combo-slot {
-      max-width: 112px;
-      flex: 1;
-    }
-    .product-title {
-      font-size: 15px;
-      line-height: 1.35;
-      min-height: 0;
-      white-space: normal;
-      overflow-wrap: anywhere;
-    }
-    .commerce-card-subinfo {
-      min-height: 0;
-    }
-    .price-col, .cart-add-btn, .card-qty-stepper {
-      align-self: center;
-    }
-    .price-now {
-      font-size: 17px;
-    }
-    .card-qty-stepper {
-      justify-self: end;
-    }
-  }
-}
-
 .commerce-product-card:not(.commerce-combo-card) .product-media > img.product-img {
   position: relative;
   z-index: 1;
@@ -2831,4 +2765,14 @@
 .commerce-product-card.commerce-combo-card .product-media,
 .product-grid .commerce-product-card.commerce-combo-card .product-media {
   background: var(--commerce-media-bg);
+}
+
+/* A repeated pack must not look like two purchase sizes on a narrow V1 tile. */
+@container combo-stage (max-width:189px) {
+  .commerce-product-card .commerce223-combo-art[data-count="3"][data-repeated] > .commerce223-combo-slot:first-child {
+    grid-row:auto;
+  }
+  .commerce-product-card .commerce223-combo-art[data-count="3"][data-repeated] > .commerce223-combo-slot:last-child {
+    grid-column:1 / -1; inline-size:calc((100% - 4px) / 2); justify-self:center;
+  }
 }

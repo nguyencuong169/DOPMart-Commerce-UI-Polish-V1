@@ -8,7 +8,7 @@ import ProductArtworkImage from '../components/common/ProductArtworkImage.vue';
 import StageCard from './StageCard.vue';
 import StageMood from './StageMood.vue';
 import MotionTrack from './MotionTrack.vue';
-import { products, loadProducts, loadCategories, loadCombos, loading, error, hasCatalogSnapshot } from '../stores/catalog';
+import { products, comboCardArtwork, loadProducts, loadCategories, loadCombos, loading, error, hasCatalogSnapshot } from '../stores/catalog';
 import { formatMoney } from '../utils/formatMoney';
 import { connected, request } from '../services/customer';
 import { dealsState, saveVoucher } from '../stores/deals';
@@ -68,7 +68,7 @@ const deals = computed(() => ordinary.value.filter(stageOnSale).slice(0,5));
 const fresh = computed(() => pickVaried(ordinary.value.filter(p=>p.homeShelf==='new'||(p.homeShelf===undefined&&p.isNew&&!stageOnSale(p))),3));
 const comboColumns = useComboColumns();
 /** Products shown on a combo card. The card is that many columns wide, so packs stay one size. */
-const comboSize = (p: (typeof products)[number]) => Math.min(4, new Set((p.comboItems ?? []).map(line => line.productId)).size);
+const comboSize = (p: (typeof products)[number]) => Math.max(2, comboCardArtwork.value.get(p.id)?.items.length ?? 0);
 // Two full rows on a desktop: one combo of each size first, then whatever closes the rows.
 const combos = computed(() => {
   const available = products.filter(p => p.category==='combo' && stageAvailable(p) && p.id !== spotlight.value?.id);

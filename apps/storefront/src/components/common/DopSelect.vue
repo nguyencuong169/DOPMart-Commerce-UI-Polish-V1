@@ -127,6 +127,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', outside));
       :aria-expanded="open"
       @click="open ? close() : show()"
     >
+      <slot name="trigger-icon" />
       <span>{{ triggerText ?? selected?.label ?? '—' }}</span>
       <ChevronDown :size="15" aria-hidden="true" />
     </button>

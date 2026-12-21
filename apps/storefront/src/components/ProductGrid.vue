@@ -4,7 +4,7 @@ import ProductSkeleton from './common/ProductSkeleton.vue';
 import ProductCard from './ProductCard.vue';
 import { computed } from 'vue';
 import type { Product } from '../types';
-import { comboComponents } from '../stores/catalog';
+import { comboCardArtwork } from '../stores/catalog';
 import { fillComboRows } from '../utils/comboRows';
 import { useComboColumns } from '../composables/useComboColumns';
 import type { SearchCardTitle } from '../utils/searchCardTitle';
@@ -12,7 +12,7 @@ import type { ShelfBadgeContext } from '../utils/productCardDisplay';
 const props=withDefaults(defineProps<{items:Product[];keepOrder?:boolean;loading?:boolean;skeletonCount?:number;eagerCount?:number;stageAdd?:boolean;smallestUnit?:boolean;error?:boolean|string|null;emptyActionLabel?:string;emptyMessage?:string;shelfContext?:ShelfBadgeContext;searchCardTitles?:ReadonlyMap<string,SearchCardTitle>;allUnits?:boolean}>(),{loading:false,skeletonCount:4,eagerCount:0,emptyMessage:'Không có sản phẩm phù hợp.',shelfContext:'default'});
 // V3 combo cards are as wide as their product count; close the rows unless the shopper chose an order.
 const columns=useComboColumns();
-const size=(p:Product)=>Math.min(4,Math.max(2,comboComponents.value.get(p.id)?.length??2));
+const size=(p:Product)=>Math.min(4,Math.max(2,comboCardArtwork.value.get(p.id)?.items.length??2));
 const shown=computed(()=>{
   const combos=props.items.filter(p=>p.category==='combo').length;
   if (__STOREFRONT_DESIGN__ !== 'v3' || props.keepOrder || props.items.length<2 || !combos) return props.items;

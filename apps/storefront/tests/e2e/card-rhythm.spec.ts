@@ -113,11 +113,11 @@ test('responsive browsing grids reserve one fewer track for bundles', async ({pa
       expect(await columns(selector), label).toBe(Math.min(5, expected-Number(isCombo)));
       expect(await noOverflow(), label).toBe(true);
       if (width >= 1440) {
-        const sidebar = page.locator('#catalog-view .catalog-sidebar');
-        await expect(sidebar).toBeVisible();
-        const menu = (await sidebar.boundingBox())!;
+        const panel = page.locator('#catalog-view .v1-catalog-panel');
+        await expect(panel).toBeVisible();
+        const menu = (await panel.locator('.v1-catalog-toolbar').boundingBox())!;
         const tile = (await card.boundingBox())!;
-        expect(menu.x+menu.width, label+' sidebar').toBeLessThan(tile.x);
+        expect(menu.y+menu.height, label+' tools above results').toBeLessThan(tile.y);
         if (!isCombo) {
           const media = (await card.locator('.product-media').boundingBox())!;
           expect(Math.abs(media.width-media.height), label+' proportional packshot').toBeLessThan(2);

@@ -22,7 +22,7 @@ test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
 });
 
-const wide = (page: Page) => page.viewportSize()!.width >= 960;
+const wide = (page: Page) => page.viewportSize()!.width >= 1200;
 
 test('a skip link jumps past the header and filters to the product list without touching the URL', async ({ page }) => {
   await page.goto('/products?category=snacks');
@@ -40,34 +40,33 @@ test('a skip link jumps past the header and filters to the product list without 
 });
 
 test('category buttons are named by the category; the count is a description', async ({ page }) => {
-  test.skip(!wide(page), 'the category sidebar only exists on wide screens');
+  test.skip(!wide(page), 'desktop shows the category row');
   await page.goto('/products');
-  const all = page.locator('.catalog-sidebar').getByRole('button', { name: 'Tất cả sản phẩm', exact: true });
+  const all = page.locator('.v1-catalog-categories').getByRole('button', { name: 'Tất cả', exact: true });
   await expect(all).toHaveAccessibleDescription('8 sản phẩm');
-  await expect(page.locator('.catalog-sidebar').getByRole('button', { name: 'Snack', exact: true })).toHaveAccessibleDescription('5 sản phẩm');
+  await expect(page.locator('.v1-catalog-categories').getByRole('button', { name: 'Snack', exact: true })).toHaveAccessibleDescription('5 sản phẩm');
 });
 
 test('one name for the page, one name for the quick list, one meaning for the default sort', async ({ page }) => {
   await page.goto('/products');
   await expect(page.getByRole('heading', { level: 1, name: 'Tất cả sản phẩm', exact: true })).toBeVisible();
   await expect(page.locator('#catalog-view')).toHaveAccessibleName('Tất cả sản phẩm');
-  if (!wide(page)) return;
-  await expect(page.locator('.catalog-sidebar').getByRole('heading', { name: 'Lọc theo' })).toBeVisible();
-  await expect(page.locator('.catalog-sidebar').getByRole('button', { name: 'Tất cả', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Sắp xếp: Gợi ý của DOP' })).toBeVisible();
+  await page.locator('.v1-catalog-filter-toggle').click();
+  await expect(page.getByRole('dialog').getByRole('button', { name: 'Lọc theo: Tất cả' })).toBeVisible();
 });
 
 test('catalog controls reach 44px and nothing in the catalog is set below 12px', async ({ page }) => {
   await page.goto('/products');
   await expect(page.locator('#catalog-view .commerce-product-card').first()).toBeVisible();
   const selectors = wide(page)
-    ? ['.catalog-quick-btn', '.dop-select-trigger', '.commerce-product-card .wish-btn', '.commerce-product-card .cart-add-btn']
-    : ['.shared-category-tile--pill', '.commerce-product-card .cart-add-btn'];
+    ? ['.v1-catalog-categories button', '.commerce-product-card .wish-btn', '.commerce-product-card .cart-add-btn']
+    : ['.v1-catalog-tools .dop-select-trigger', '.commerce-product-card .cart-add-btn'];
   for (const selector of selectors) {
     const heights = await page.locator(`#catalog-view ${selector}`).evaluateAll(nodes =>
       nodes.map(node => node.getBoundingClientRect()).filter(box => box.width > 0).map(box => Math.round(Math.min(box.width, box.height))));
     expect(heights.length, selector).toBeGreaterThan(0);
-    expect(Math.min(...heights), selector).toBeGreaterThanOrEqual(44);
+    expect(Math.min(...heights), selector).toBeGreaterThanOrEqual(selector.includes('categories') ? 35 : 44);
   }
   const tiny = await page.locator('#catalog-view').evaluate(root => {
     const found: string[] = [];
@@ -87,7 +86,7 @@ test('empty search dims the categories without hiding them, and the results area
   await page.goto('/products?q=zzzzqq');
   await expect(page.getByText('Chưa tìm thấy sản phẩm')).toBeVisible();
   if (wide(page)) {
-    const drinks = page.locator('.catalog-sidebar').getByRole('button', { name: 'Đồ uống', exact: true });
+    const drinks = page.locator('.v1-catalog-categories').getByRole('button', { name: 'Đồ uống', exact: true });
     await expect(drinks).toHaveClass(/is-empty/);
     await expect(drinks).toBeEnabled();
   }

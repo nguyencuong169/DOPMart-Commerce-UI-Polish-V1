@@ -99,12 +99,13 @@ test('the last shelf leaves room before the footer, and nothing overflows sidewa
   }
 });
 
-test('combo card says what the combo contains, including how many of each item', async ({ page }) => {
+test('combo card shows one art slot per sold pack without listing the contents', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
   const card = page.locator('#combo-shelf .product-card', { hasText: 'Combo X' });
   await expect(card).toBeVisible();
-  await expect(card.locator('.commerce-units-tag--contents')).toHaveText('2× Snack A + Snack B');
+  await expect(card.locator('.commerce-units-tag--contents')).toHaveCount(0);
+  await expect(card.locator('.commerce223-combo-slot')).toHaveCount(3);
   // A regular product keeps its single-line pack-size spec.
   const regular = page.locator('#new-shelf .product-card', { hasText: 'Snack C' });
   await expect(regular.locator('.commerce-units-tag')).toHaveText('Gói');

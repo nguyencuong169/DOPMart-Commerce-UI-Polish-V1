@@ -4436,3 +4436,32 @@
   }
 }
 
+
+/* V1 saved products use one compact list header, not separate filter strips. */
+#account-view .v1-wish-listing .customer26-wishlist-heading {
+  display:flex; align-items:center; justify-content:space-between; gap:10px; min-width:0;
+}
+#account-view .v1-wish-listing .customer26-wishlist-heading > div:first-child { min-width:0; }
+#account-view .v1-wish-listing .v1-wish-tools { display:flex; flex:none; align-items:center; gap:6px; }
+#account-view .v1-wish-listing .v1-wish-tools .dop-select { width:auto; }
+#account-view .v1-wish-listing .v1-wish-tools .dop-select-trigger {
+  width:auto; min-height:40px; padding:0 9px; background:var(--commerce-paper);
+  border:1px solid var(--commerce-line); border-radius:8px; font-size:13px; white-space:nowrap;
+}
+#account-view .v1-wish-listing .v1-wish-tools .is-active .dop-select-trigger {
+  color:var(--commerce-action-hover); background:var(--commerce-action-soft);
+}
+#account-view .v1-wish-listing .v1-wish-search-actions {
+  display:flex; align-items:center; gap:8px; margin:8px 0 14px;
+}
+#account-view .v1-wish-listing .v1-wish-search-actions .customer212-actions { display:flex; flex:none; align-items:center; gap:6px; margin:0; }
+#account-view .v1-wish-listing .v1-wish-search-actions .purchase-btn { min-width:44px; min-height:44px; margin:0; padding-inline:9px; }
+@media (max-width:550px) {
+  #account-view .v1-wish-listing .customer26-wishlist-heading { gap:5px; margin-bottom:6px; }
+  #account-view .v1-wish-listing .customer26-wishlist-heading h2 { font-size:16px; }
+  #account-view .v1-wish-listing .customer26-wishlist-heading p { font-size:12px; }
+  #account-view .v1-wish-listing .v1-wish-tools .dop-select-trigger {
+    max-width:100px; min-width:44px; min-height:44px; padding-inline:5px; font-size:12px; gap:3px;
+  }
+  #account-view .v1-wish-listing .v1-wish-tools .dop-select-trigger svg { inline-size:12px; }
+}

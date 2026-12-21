@@ -12,7 +12,7 @@ test('clear search drafts without leaving home and clear committed terms without
   if(page.viewportSize()!.width<768)await page.getByRole('button',{name:'Mở tìm kiếm sản phẩm'}).click();
   await page.getByRole('button',{name:'Xóa tìm kiếm'}).click();
   await expect(page).toHaveURL(/category=snacks&maxPrice=30000&sort=price-asc$/);
-  if(page.viewportSize()!.width<960)await page.locator('.catalog-filter-toggle').click();
+  await page.locator('.v1-catalog-filter-toggle').click();
   await expect(page.getByRole('button',{name:/^Khoảng giá:.*30\.000/})).toBeVisible();
 });
 

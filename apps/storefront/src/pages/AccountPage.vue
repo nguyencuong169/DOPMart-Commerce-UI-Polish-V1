@@ -106,6 +106,15 @@ const wishFilters: [WishlistFilter, string][] = [
   ["available", "Có thể mua"],
   ["sale", "Đang giảm giá"],
 ];
+const wishSortOptions = [
+  { value: "saved", label: "Mới lưu" },
+  { value: "price-asc", label: "Giá tăng" },
+  { value: "price-desc", label: "Giá giảm" },
+];
+function setWishFilter(value: string | number) {
+  const option = wishFilters.find(([key]) => key === value);
+  if (option) wishFilter.value = option[0];
+}
 const selecting = ref(false),
   selectedIds = ref<string[]>([]),
   bulkBusy = ref(false),
@@ -823,7 +832,7 @@ const activeOrderArtwork = computed(() => {
               @clear="clearViewed"
             />
           </template>
-          <section v-else-if="tab === 'wishlist'" class="purchase-panel commerce-grid-rail">
+          <section v-else-if="tab === 'wishlist'" class="purchase-panel commerce-grid-rail" :class="{ 'v1-wish-listing': !v2 }">
             <div class="customer26-section-heading customer26-wishlist-heading">
               <div>
                 <h2>Danh sách đã lưu</h2>
@@ -832,7 +841,16 @@ const activeOrderArtwork = computed(() => {
                   giỏ bất cứ lúc nào.
                 </p>
               </div>
-              <div class="customer212-actions">
+              <div v-if="!v2 && wishes.length" class="v1-wish-tools" role="group" aria-label="Điều khiển danh sách yêu thích">
+                <DopSelect label="Lọc yêu thích" :show-label="false" :model-value="wishFilter"
+                  :options="wishFilters.map(([value, label]) => ({ value, label }))"
+                  :active="wishFilter !== 'all'" :trigger-text="wishFilter === 'all' ? 'Bộ lọc' : undefined"
+                  @change="setWishFilter" />
+                <DopSelect label="Sắp xếp yêu thích" :show-label="false" :model-value="sort"
+                  :options="wishSortOptions" :active="sort !== 'saved'" trigger-text="Sắp xếp"
+                  @change="sort = String($event)" />
+              </div>
+              <div v-if="v2" class="customer212-actions">
                 <button
                   v-if="customer.remote"
                   class="purchase-btn purchase-btn-outline"
@@ -864,7 +882,7 @@ const activeOrderArtwork = computed(() => {
               {{ wishError }}
             </p>
             <div
-              v-if="wishes.length"
+              v-if="v2 && wishes.length"
               class="customer26-filters"
               aria-label="Lọc món yêu thích"
             >
@@ -877,24 +895,26 @@ const activeOrderArtwork = computed(() => {
                 {{ label }}
               </button>
             </div>
-            <div v-if="commerce.wishlist.length" class="customer26-search-row">
+            <div v-if="commerce.wishlist.length" class="customer26-search-row" :class="{ 'v1-wish-search-actions': !v2 }">
               <label class="customer26-search"
                 ><Search :size="18" /><input
                   v-model="search"
                   aria-label="Tìm sản phẩm yêu thích"
                   placeholder="Tìm món" /></label
-              ><DopSelect
+              ><DopSelect v-if="v2"
                 :model-value="sort"
-                :options="[
-                  { value: 'saved', label: 'Mới lưu' },
-                  { value: 'price-asc', label: 'Giá tăng' },
-                  { value: 'price-desc', label: 'Giá giảm' },
-                ]"
+                :options="wishSortOptions"
                 label="Sắp xếp yêu thích"
                 :show-label="false"
                 size="lg"
                 @change="sort = String($event)"
               />
+              <div v-else class="customer212-actions">
+                <button v-if="customer.remote" type="button" class="purchase-btn purchase-btn-outline"
+                  :disabled="wishLoading" aria-label="Làm mới" @click="refreshWishes"><RefreshCw :size="16" aria-hidden="true" /></button>
+                <button v-if="wishes.length" type="button" class="purchase-btn purchase-btn-outline" :disabled="bulkBusy"
+                  @click="selecting ? stopSelecting() : (selecting = true)">{{ selecting ? "Hủy chọn" : "Chọn món" }}</button>
+              </div>
             </div>
             <div
               v-if="initialLoading"

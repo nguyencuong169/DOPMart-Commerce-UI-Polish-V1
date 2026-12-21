@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { comboCardPackshots } from '../../../../apps/combo-card-packshots'
 import { cardSellerLabel } from '../../../../apps/commerce-seller-label'
 import { computed, ref } from 'vue'
 import type { ItemId } from '../domain/catalog'
@@ -27,7 +28,13 @@ const cloudAnchor=computed(()=>({
 }))
 const quantity = ref(1)
 const ground=ref<ProductGround>(fallbackGround)
-const parts = computed(() => product.value.parts ? comboDisplayParts(product.value) : undefined)
+const comboArt = computed(() => {
+  const combo = product.value
+  return combo.parts ? comboCardPackshots(comboDisplayParts(combo).map((product, i) => ({
+    product, quantity: combo.quantities?.[i] ?? 1,
+  }))) : undefined
+})
+const parts = computed(() => comboArt.value?.items)
 const displayName = computed(() => showroomName(product.value))
 const size = computed(() => product.value.parts ? undefined : showroomSize(product.value))
 const singleArtwork = computed(() => !!product.value.sourceId&&!product.value.parts)
@@ -63,6 +70,7 @@ function addSelection(event: MouseEvent) {
       <span class="shop-art">
         <span v-if="parts" class="ensemble" :class="'parts-' + parts.length" aria-hidden="true">
           <i class="shade"></i><ProductPack v-for="(part, i) in parts" :key="i" :sku="part" studio ground ensemble />
+          <span v-if="comboArt && comboArt.remaining" class="combo-card-more">+{{ comboArt.remaining }} món</span>
         </span>
         <span v-else class="pair" :style="singleArtwork ? groundVars(ground) : undefined">
           <i class="shade"></i>
@@ -85,12 +93,10 @@ function addSelection(event: MouseEvent) {
           <span>{{ cardSellerLabel(sellerName) }}</span>
         </span>
         <strong><span class="name-text">{{ displayName }}</span></strong>
-        <small v-if="partsSummary" class="combo-parts" aria-hidden="true">{{ partsSummary }}</small>
-        <small v-else-if="sellerSpec" class="seller-card-spec">{{ sellerSpec }}</small>
+        <small v-if="sellerSpec" class="seller-card-spec">{{ sellerSpec }}</small>
       </span>
       <template v-else>
         <strong><span class="name-text">{{ displayName }}</span></strong>
-        <small v-if="partsSummary" class="combo-parts" aria-hidden="true">{{ partsSummary }}</small>
       </template>
     </component>
     <div v-if="unavailable" class="price-line stock-spacer" aria-hidden="true"></div>
@@ -116,6 +122,11 @@ function addSelection(event: MouseEvent) {
 </template>
 
 <style scoped>
+.combo-card-more {
+  position:absolute; z-index:4; inset:auto 0 0 auto; padding:3px 6px;
+  border-radius:8px; background:var(--shelf-shadow); color:var(--on-brand); font-size:.72rem; font-weight:650;
+}
+
 /* HTML packPair: the same product sits behind the foreground pack only on
    hover. The live API image uses a square canvas, so cap the offsets by
    the card's actual width rather than the transparent canvas width. */

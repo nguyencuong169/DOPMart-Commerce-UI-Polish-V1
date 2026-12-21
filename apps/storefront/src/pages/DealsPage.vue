@@ -294,7 +294,7 @@ const snackArtwork = contentArtwork("premium-snack-mobile.webp");
       class="section-block"
       aria-labelledby="deals-hot-heading"
     >
-      <div class="container commerce-grid-rail">
+      <div class="container commerce-grid-rail" :class="{'v1-deals-list-panel':!v2}">
         <div v-if="v2" class="v2-deals-shelf-head">
           <div>
             <p class="v2-deals-kicker">DOP DEALS</p>
@@ -310,16 +310,21 @@ const snackArtwork = contentArtwork("premium-snack-mobile.webp");
             </RouterLink>
           </div>
         </div>
-        <SectionHeader
-          v-else
-          title="Sản phẩm đang giảm giá"
-          description="Giá ưu đãi cập nhật theo từng danh mục."
-          heading-id="deals-hot-heading"
-          :action-label="`${forGroup ? 'Đến giỏ nhóm' : 'Đến giỏ hàng'} (${basketCount}) →`"
-          @action="router.push(basketRoute)"
-        />
-
-        <DealsFilter v-model="dealsState.category" />
+        <div v-else class="v1-deals-list-head">
+          <div>
+            <h2 id="deals-hot-heading" class="section-heading">Sản phẩm đang giảm giá</h2>
+            <p>Giá ưu đãi cập nhật theo từng danh mục.</p>
+          </div>
+          <div class="v1-deals-list-tools">
+            <DealsFilter v-model="dealsState.category" compact />
+            <button type="button" class="v1-deals-list-cart inline-link"
+              :aria-label="`${forGroup ? 'Đến giỏ nhóm' : 'Đến giỏ hàng'} (${basketCount})`"
+              @click="router.push(basketRoute)">
+              {{ forGroup ? 'Giỏ nhóm' : 'Giỏ hàng' }} <span>({{ basketCount }})</span><ArrowRight :size="15" aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+        <DealsFilter v-if="v2" v-model="dealsState.category" />
 
         <div
           id="deals-hot-grid"

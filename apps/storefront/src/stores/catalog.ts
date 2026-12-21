@@ -1,3 +1,4 @@
+import { comboCardPackshots } from '../../../combo-card-packshots';
 import { stockLimit } from '../utils/guestCart';
 import { defineStore } from 'pinia';
 import { reactive, computed, ref } from 'vue';
@@ -17,6 +18,7 @@ export const products = reactive<Product[]>([]);
 export const combos = reactive<ComboDefinition[]>([]);
 export const comboComposition = computed(()=>resolveComboComposition(products,combos));
 export const comboComponents = computed(()=>new Map([...comboComposition.value].map(([id,lines])=>[id,lines.map(line=>line.product)])));
+export const comboCardArtwork = computed(() => new Map([...comboComposition.value].map(([id, lines]) => [id, comboCardPackshots(lines)])));
 export const categories = reactive<Category[]>([]);
 export const partnerStores = reactive<PartnerStorePublic[]>([]);
 export const partnerStoresLoading = ref(false);

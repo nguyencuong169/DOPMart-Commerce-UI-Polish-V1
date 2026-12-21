@@ -3,13 +3,13 @@ import { computed, ref } from 'vue';
 import { ArrowUpRight, Plus, ShoppingCart, Check } from '@lucide/vue';
 import { RouterLink } from 'vue-router';
 import ProductArtworkImage from '../components/common/ProductArtworkImage.vue';
-import { products } from '../stores/catalog';
+import { comboCardArtwork } from '../stores/catalog';
 import { useBrowseBasket } from '../composables/useBrowseBasket';
 import { formatMoney } from '../utils/formatMoney';
 import { discountPercent } from '../utils/discountPercent';
 import { homeUnitDetailLink } from '../utils/homeSaleUnit';
 import type { Product } from '../types';
-import { comboPartArtwork, stageArtwork, stageAvailable, stageBasketState, stageUnit } from './stageMerchandising';
+import { stageArtwork, stageAvailable, stageBasketState, stageUnit } from './stageMerchandising';
 import StageOrnament from './StageOrnament.vue';
 import { stageOrnament } from './stageOrnament';
 import StageSellerIdentity from './StageSellerIdentity.vue';
@@ -24,14 +24,10 @@ const ornament = computed(() => props.kind === 'new' ? stageOrnament(props.produ
 const detailLink = computed(() => homeUnitDetailLink(props.product.id, unit.value));
 const soldOut = computed(() => !stageAvailable(props.product));
 const closed = computed(() => stageSellerClosedLabel(props.product));
-const linked = computed(() => [...new Set((props.product.comboItems ?? []).map(line => line.productId))].map(id => products.find(p=>p.id===id)).filter((p):p is Product=>!!p).map(comboPartArtwork));
-const shown = computed(() => linked.value.length > 1 ? linked.value.slice(0, 4) : []);
+const comboArt = computed(() => comboCardArtwork.value.get(props.product.id));
+const shown = computed(() => comboArt.value?.items ?? []);
 const columns = computed(() => stageTones(shown.value));
 const cardTone = computed(() => props.tone ?? stageTone(pack.value));
-const comboLine = computed(() => (props.product.comboItems ?? []).map(line => {
-  const item = products.find(p=>p.id===line.productId);
-  return item ? `${line.qty > 1 ? line.qty + '× ' : ''}${item.name}` : '';
-}).filter(Boolean).join(' + '));
 const price = computed(() => pack.value.price);
 const old = computed(() => pack.value.oldPrice);
 const saving = computed(() => discountPercent(price.value, old.value));
@@ -55,17 +51,16 @@ async function choose() {
       <span v-if="word" aria-hidden="true" class="v2-card-word">{{ word }}</span>
       <span v-if="kind==='new'||(saving&&(kind!=='combo'||spotlight))" class="v2-card-tag">{{ kind==='new'?'MỚI':'−'+saving+'%' }}</span>
       <span v-if="shown.length" class="v2-card-photos" data-pair :data-count="shown.length">
-        <span v-for="(p,i) in shown" :key="p.id" class="v2-card-slot" data-v2-tone="pack" :style="columns[i]"><ProductArtworkImage :product="p" alt="" /></span>
+        <span v-for="(p,i) in shown" :key="i+':'+p.id" class="v2-card-slot" data-v2-tone="pack" :style="columns[i]"><ProductArtworkImage :product="p" alt="" /></span>
       </span>
       <span v-else class="v2-card-photos"><span class="v2-card-slot"><ProductArtworkImage :product="pack" alt="" /></span></span>
-      <span v-if="linked.length>4" class="v2-combo-more">+{{ linked.length-4 }} món</span>
+      <span v-if="comboArt && comboArt.remaining" class="v2-combo-more">+{{ comboArt.remaining }} món</span>
     </RouterLink>
     <div class="v2-card-info">
       <div class="v2-card-title-group">
         <StageSellerIdentity :product="product" compact-card />
         <RouterLink v-if="kind!=='new'" class="v2-card-name" :to="detailLink">{{ product.name }}</RouterLink>
-        <p v-if="kind==='combo' && comboLine">{{ comboLine }}</p>
-        <p v-else-if="kind!=='combo' && (unit?.name || product.unit)" class="v2-card-spec">{{ unit?.name || product.unit }}</p>
+        <p v-if="kind!=='combo' && (unit?.name || product.unit)" class="v2-card-spec">{{ unit?.name || product.unit }}</p>
         <p v-if="kind!=='deal' && kind!=='combo'" class="v2-card-price"><strong>{{ formatMoney(price) }}</strong><del v-if="saving&&old">{{ formatMoney(old) }}</del></p>
       </div>
       <p v-if="kind==='deal'" class="v2-card-price"><strong>{{ formatMoney(price) }}</strong><del v-if="saving&&old">{{ formatMoney(old) }}</del></p>

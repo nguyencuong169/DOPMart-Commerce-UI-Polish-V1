@@ -61,37 +61,28 @@ test('homepage has one category navigation and a campaign-colored masthead that 
   await expect(header).toHaveCSS('background-color', 'rgb(255, 255, 255)');
 });
 
-test('catalog presents one category navigation, with compact filters on mobile', async ({ page }) => {
+test('catalog exposes one category control and one filter dialog at each width', async ({ page }) => {
   await page.goto('/products?category=drinks');
-  await expect(page.locator('.commerce-discovery')).toHaveCount(0);
   await expect(page.getByRole('heading', { level: 1, name: 'Đồ uống' })).toBeVisible();
-  const sidebar = page.locator('.catalog-sidebar');
-  const categories = page.locator('.catalog-mobile-pills');
-  const panel = page.locator('#catalog-filter-panel');
-  if (page.viewportSize()!.width >= 960) {
-    await expect(sidebar).toBeVisible();
-    await expect(categories).toBeHidden();
-    await expect(panel).toBeVisible();
-    await expect(sidebar.getByRole('button', { name: /Đồ uống/ })).toHaveAttribute('aria-pressed', 'true');
-    await sidebar.getByRole('button', { name: /Snack/ }).click();
+  const tools = page.locator('.v1-catalog-tools');
+  const tabs = tools.getByRole('group', { name: 'Danh mục sản phẩm' });
+  const panel = page.getByRole('dialog', { name: 'Bộ lọc' });
+  await expect(panel).toBeHidden();
+  await tools.getByRole('button', { name: 'Bộ lọc', exact:true }).click();
+  await panel.getByRole('button', { name: /^Khoảng giá:/ }).click();
+  await panel.getByRole('option', { name: /15\.000/ }).click();
+  await expect(page).toHaveURL(/maxPrice=15000/);
+  await panel.getByRole('button', { name: 'Xóa bộ lọc', exact:true }).click();
+  await expect(page).toHaveURL(/category=drinks$/);
+  await panel.getByRole('button', { name: 'Đóng bộ lọc' }).click();
+  if (await tabs.isVisible()) {
+    await expect(tabs.getByRole('button', { name:'Đồ uống' })).toHaveAttribute('aria-pressed','true');
+    await tabs.getByRole('button', { name:'Snack',exact:true }).click();
   } else {
-    await expect(sidebar).toBeHidden();
-    await expect(categories).toBeVisible();
-    await expect(panel).toBeHidden();
-    await expect(categories.getByRole('button', { name: 'Đồ uống', exact: true })).toHaveAttribute('aria-pressed', 'true');
-    await page.locator('.catalog-filter-toggle').click();
-    await expect(panel).toBeVisible();
-    await page.getByRole('button', { name: /^Khoảng giá:/ }).click();
-    await page.getByRole('option', { name: /15\.000/ }).click();
-    await expect(page).toHaveURL(/maxPrice=15000/);
-    await page.getByRole('button', { name: 'Xóa bộ lọc', exact: true }).click();
-    await expect(page).toHaveURL(/category=drinks$/);
-    const closeSheet = page.getByRole('button', { name: 'Đóng bộ lọc' });
-    if (await closeSheet.isVisible()) await closeSheet.click();
-    await categories.getByRole('button', { name: 'Snack', exact: true }).click();
+    await tools.getByRole('button', { name:'Danh mục: Đồ uống' }).click();
+    await tools.getByRole('option', { name:'Snack',exact:true }).click();
   }
   await expect(page).toHaveURL(/category=snacks/);
-  await expect(page.locator('.commerce-discovery')).toHaveCount(0);
 });
 
 for (const width of [960, 1024, 1280, 1440, 1920]) {

@@ -1,13 +1,12 @@
 <script setup lang="ts">
 import BreadcrumbTrail from "../components/common/BreadcrumbTrail.vue";
 import { computed, watch, ref, nextTick, onMounted, onBeforeUnmount, defineAsyncComponent } from "vue";
-import { SlidersHorizontal, X, Check, ChevronDown, ChevronRight, RotateCcw, LayoutGrid, List } from "@lucide/vue";
+import { SlidersHorizontal, X, Check, ChevronDown, ArrowDownUp, RotateCcw, LayoutGrid, List } from "@lucide/vue";
 import {
   catalog,
   filtered as storeFiltered,
   matchingProducts, availableBrands,
-  searchHits,
-  matchesCategory,
+  searchHits, matchesCategory,
   loading, error, loadProducts, loadCombos, hasCatalogSnapshot, refreshing, initialLoading,
   categories,
   products,
@@ -20,7 +19,6 @@ import type { CatalogSource } from "../utils/v1SellerDisplay";
 import EmptyState from "../components/common/EmptyState.vue";
 import ProductGrid from "../components/ProductGrid.vue";
 import ProductCard from "../components/ProductCard.vue";
-import CategoryTile from "../components/common/CategoryTile.vue";
 import DopSelect from "../components/common/DopSelect.vue";
 import { inertOutside, trapTab } from "../utils/modalFocus";
 import { describeEmptyCatalog, type CatalogEmptyAction } from "../utils/catalogEmpty";
@@ -116,7 +114,7 @@ const isSheetViewport=ref(v2 && typeof window !== 'undefined' && window.matchMed
 const v2Mobile = computed(() => v2 && isSheetViewport.value);
 // Re-enter the new shelf normally when its whole stage changes.
 watch(v2Combo, () => { if (v3 || v2Mobile.value) void closeFilters(); });
-const sheetActive=computed(()=>mobileFiltersOpen.value&&isSheetViewport.value);
+const sheetActive=computed(()=>mobileFiltersOpen.value&&(!v2||isSheetViewport.value));
 let sheetQuery:MediaQueryList|undefined;
 let releaseSheet:(()=>void)|undefined;
 const syncSheetViewport=()=>{isSheetViewport.value=!!sheetQuery?.matches;};
@@ -187,7 +185,7 @@ const extraFilterCount = computed(() => Number(!!catalog.brand) + Number(!!catal
 const v3FilterCount = computed(() => extraFilterCount.value
   + Number(catalog.quick !== 'all') + Number(!!comboFacet.value)
   + Number(sellerDiscovery && (catalog.source !== 'all' || !!catalog.store)));
-const activeFilterCount = computed(() => v3FilterCount.value + Number(!v3 && catalog.sort !== 'popular'));
+const activeFilterCount = computed(() => v3FilterCount.value + Number(v2 && !v3 && catalog.sort !== 'popular'));
 const v2DisclosureCount = computed(() => v2Mobile.value ? activeFilterCount.value :
   extraFilterCount.value + (v2Combo.value
     ? Number(catalog.sort !== 'popular') + Number(catalog.quick !== 'all') : 0));
@@ -231,7 +229,7 @@ function changeFilter(patch:Partial<CatalogFilters>){void navigate(patch);}
 // "Xóa bộ lọc" resets filters but preserves the search keyword and main category.
 const FILTER_RESET:Partial<CatalogFilters>={sort:DEFAULT_FILTERS.sort,quick:DEFAULT_FILTERS.quick,brand:DEFAULT_FILTERS.brand,maxPrice:DEFAULT_FILTERS.maxPrice,inStock:false,outOfStock:false};
 function clearFilters(){
-  const reset=v3 ? {...FILTER_RESET,sort:catalog.sort} : FILTER_RESET;
+  const reset=!v2 || v3 ? {...FILTER_RESET,sort:catalog.sort} : FILTER_RESET;
   void navigate(sellerDiscovery ? {...reset,source:'all',store:''} : reset,false,'');
 }
 // V1 and V3 show who runs the stall whenever the list is narrowed to one stall.
@@ -258,8 +256,6 @@ function runEmptyAction(action:CatalogEmptyAction){
   else void navigate({category:'all'});
 }
 async function resetSheetFilters(){clearFilters();await nextTick();sheetDone.value?.focus({preventScroll:true});}
-// The toolbar's own reset button disappears once the filters are gone, so focus moves to the results heading.
-async function resetToolbarFilters(){clearFilters();await nextTick();resultsHeading.value?.focus({preventScroll:true});}
 async function goToPage(page:number){
   if(page===catalog.page)return;
   await navigate({page},true);
@@ -385,17 +381,32 @@ async function selectRailCategory(id:string){
   if(toolbar)window.scrollBy({top:toolbar.getBoundingClientRect().top-stickyTop-rail.offsetHeight-4,behavior:'instant'});
 }
 function filter(id:string){void navigate({quick:id});}
-function count(id: string) {
-  return id === "all"
-    ? matchingProducts.value.length
-    : matchingProducts.value.filter((p) => matchesCategory(p, id)).length;
+const v1CategoryCounts = computed(() => Object.fromEntries([['all', matchingProducts.value.length],
+  ...catList.value.map(item => [item.id, matchingProducts.value.filter(product => matchesCategory(product, item.id)).length]),
+]));
+const v1AppliedFilters = computed(() => {
+  const out: { id: string; label: string; reset: Partial<CatalogFilters> }[] = [];
+  if (catalog.quick !== 'all') out.push({ id: 'quick', label: quick.find(q => q.id === catalog.quick)?.name ?? '', reset: { quick: 'all' } });
+  if (catalog.store || catalog.source !== 'all') {
+    const value = catalog.store ? 'store' : catalog.source;
+    out.push({ id: 'seller', label: sellerOptions.value.find(option => option.value === value)?.label ?? 'Bên bán', reset: { source:'all', store:'' } });
+  }
+  if (catalog.brand) out.push({ id: 'brand', label: catalog.brand, reset: { brand: '' } });
+  if (catalog.maxPrice) out.push({ id: 'price', label: 'Đến ' + formatMoney(catalog.maxPrice), reset: { maxPrice: 0 } });
+  if (catalog.inStock || catalog.outOfStock) out.push({ id: 'stock', label: catalog.inStock ? 'Còn hàng' : 'Hết hàng', reset: { inStock: false, outOfStock: false } });
+  return out;
+});
+async function removeV1Filter(change: Partial<CatalogFilters>) {
+  await navigate(change);
+  await nextTick();
+  filterToggle.value?.focus({ preventScroll: true });
 }
 </script>
 <template>
   <section
     id="catalog-view"
     class="catalog-view active"
-    :class="{ 'v2-catalog': v2, 'v2-combo-showroom': v2Combo }"
+    :class="{ 'v1-catalog-unified': !v2, 'v2-catalog': v2, 'v2-combo-showroom': v2Combo }"
     :data-view="v2 ? mode : undefined"
     :aria-label="v2 ? undefined : 'Tất cả sản phẩm'"
     :aria-labelledby="v2 ? 'v2-catalog-title' : undefined"
@@ -434,44 +445,7 @@ function count(id: string) {
       <BreadcrumbTrail v-if="!v2" :parents="currentCategory ? [{ label: 'Sản phẩm', to: '/products' }] : []"
         :current="currentCategory || 'Sản phẩm'" />
       <div class="catalog-layout" :class="{ 'catalog-combo-showroom': isComboView }">
-        <aside v-if="!v2" class="catalog-sidebar" aria-label="Danh mục và bộ lọc sản phẩm">
-          <div class="catalog-side-group">
-            <h2 class="catalog-side-heading">Danh mục sản phẩm</h2>
-            <CategoryTile
-              id="all"
-              name="Tất cả sản phẩm"
-              variant="row"
-              :count="count('all')"
-              :selected="catalog.category === 'all'"
-              @select="category('all')"
-            />
-            <CategoryTile
-              v-for="c in catList"
-              :key="c.id"
-              :id="c.id"
-              :name="c.name"
-              :icon="c.icon"
-              variant="row"
-              :count="count(c.id)"
-              :selected="catalog.category === c.id"
-              @select="category(c.id, true)"
-            />
-          </div>
-          <div class="catalog-side-group">
-            <h2 class="catalog-side-heading">Lọc theo</h2>
-            <button
-              v-for="q in quick"
-              :key="q.id"
-              class="catalog-cat-btn catalog-quick-btn"
-              :class="{ active: catalog.quick === q.id }"
-              :aria-pressed="catalog.quick === q.id"
-              @click="filter(q.id)"
-            >
-              {{ q.name }}
-            </button>
-          </div>
-        </aside>
-        <div class="catalog-main catalog-compact" :class="{ 'catalog-search-context': !!catalog.query }">
+        <div class="catalog-main catalog-compact" :class="{ 'catalog-search-context': !!catalog.query, 'v1-catalog-panel': !v2 }">
           <section v-if="activeStore" :class="v3 ? 'v3-store-banner' : 'v1-store-banner'" :data-store-tone="activeStore.themeTone" :data-store-closed="!activeStore.isOpenNow || undefined" aria-labelledby="v1-store-banner-title">
             <span class="store-banner-awning" aria-hidden="true"></span>
             <div class="store-banner-body">
@@ -490,31 +464,39 @@ function count(id: string) {
               <RouterLink class="store-banner-back" :to="v3 ? { name: 'stage-community', hash: '#v2-office-shops' } : { name: 'partner-market' }">Tất cả gian hàng</RouterLink>
             </div>
           </section>
-            <div class="catalog-toolbar-surface" :class="{'v3-catalog-toolbar':v3}"><div ref="resultsHeading" class="catalog-heading-group" tabindex="-1">
+            <div class="catalog-toolbar-surface" :class="{'v3-catalog-toolbar':v3,'v1-catalog-toolbar':!v2}"><div ref="resultsHeading" class="catalog-heading-group" tabindex="-1">
               <h1 v-if="!v2" class="commerce-page-title">{{ catalog.query ? `Kết quả cho “${catalog.query}”` : (selectedPartnerName || (isComboView ? 'Tất cả Combo' : (categories.find(c=>c.id===catalog.category)&&catalog.category!=='all' ? categories.find(c=>c.id===catalog.category)?.name : 'Tất cả sản phẩm'))) }}</h1>
               <p class="catalog-result-meta" aria-live="polite">{{ initialLoading ? 'Đang tải sản phẩm…' : error && !hasCatalogSnapshot ? 'Chưa tải được sản phẩm' : `${filtered.length} ${resultNoun}` }}</p>
-              <button v-if="!v2 && activeFilterCount" type="button" class="catalog-meta-reset" @click="resetToolbarFilters"><RotateCcw :size="13" aria-hidden="true"/> Xóa bộ lọc</button>
               <span v-if="refreshing" class="commerce214-refresh-label" role="status">Đang cập nhật…</span>
             </div>
-          <nav v-if="!v2" class="catalog-mobile-pills" aria-label="Danh mục sản phẩm">
-            <CategoryTile
-              id="all"
-              name="Tất cả"
-              variant="pill"
-              :selected="catalog.category === 'all'"
-              @select="category('all')"
-            />
-            <CategoryTile
-              v-for="c in catList"
-              :key="c.id"
-              :id="c.id"
-              :name="c.name"
-              :icon="c.icon"
-              variant="pill"
-              :selected="catalog.category === c.id"
-              @select="category(c.id, true)"
-            />
-          </nav>
+          <div v-if="!v2" class="v1-catalog-tools">
+            <div class="v1-catalog-categories" role="group" aria-label="Danh mục sản phẩm">
+              <button type="button" :aria-pressed="catalog.category === 'all'" :aria-description="v1CategoryCounts.all+' sản phẩm'" @click="category('all')">Tất cả</button>
+              <button v-for="item in catList" :key="item.id" type="button"
+                :aria-pressed="catalog.category === item.id" :aria-description="v1CategoryCounts[item.id]+' sản phẩm'"
+                :class="{'is-empty': !v1CategoryCounts[item.id]}" @click="category(item.id)">{{ item.name }}</button>
+            </div>
+            <DopSelect class="v1-catalog-category-menu" label="Danh mục" trigger-text="Danh mục" :show-label="false"
+              :model-value="catalog.category" :options="categorySelectOptions" @change="category(String($event))" />
+            <div class="v1-catalog-controls">
+              <DopSelect class="v1-catalog-sort" label="Sắp xếp" trigger-text="Sắp xếp" :show-label="false"
+                :model-value="catalog.sort" :options="sortSelectOptions" :active="catalog.sort !== 'popular'"
+                @change="changeFilter({ sort: String($event) })">
+                <template #trigger-icon><ArrowDownUp :size="15" aria-hidden="true" /></template>
+              </DopSelect>
+              <button ref="filterToggle" type="button" class="v1-catalog-filter-toggle"
+                :aria-label="v1AppliedFilters.length ? 'Bộ lọc, '+v1AppliedFilters.length+' đang dùng' : 'Bộ lọc'"
+                :aria-expanded="mobileFiltersOpen" aria-haspopup="dialog" aria-controls="catalog-filter-panel"
+                @click="mobileFiltersOpen ? closeFilters() : mobileFiltersOpen = true">
+                <SlidersHorizontal :size="16" aria-hidden="true" /><span>Bộ lọc</span>
+                <small v-if="v1AppliedFilters.length" aria-hidden="true">{{ v1AppliedFilters.length }}</small>
+              </button>
+            </div>
+          </div>
+          <div v-if="!v2 && v1AppliedFilters.length" class="v1-catalog-applied" role="group" aria-label="Bộ lọc đang dùng">
+            <button v-for="item in v1AppliedFilters" :key="item.id" type="button" :aria-label="'Bỏ lọc '+item.label"
+              @click="removeV1Filter(item.reset)">{{ item.label }} <X :size="13" aria-hidden="true" /></button>
+          </div>
           <div v-if="v3" class="v3-catalog-actions" @keydown.esc="onV2FilterEscape">
             <DopSelect label="Sắp xếp" trigger-text="Sắp xếp" :show-label="false" :active="catalog.sort !== 'popular'"
               :model-value="catalog.sort" :options="sortSelectOptions" @change="changeFilter({sort:String($event)})" />
@@ -569,18 +551,7 @@ function count(id: string) {
             Có thêm {{ hiddenCombos }} combo phù hợp. <button type="button" class="purchase-text-link" @click="category('combo')">Xem combo</button>
           </p>
           <p v-if="approximate" class="commerce28-match-note">Bao gồm kết quả gần đúng theo từ khóa của bạn.</p>
-          <div v-show="!v2 || mobileFiltersOpen" class="catalog-controls-row" @keydown.esc="onV2FilterEscape">
-            <template v-if="!v2">
-              <span class="catalog-mobile-count" aria-live="polite">{{ initialLoading ? 'Đang tải…' : error && !hasCatalogSnapshot ? '0 sản phẩm' : `${filtered.length} sản phẩm` }}</span>
-              <button ref="filterToggle" type="button" class="catalog-filter-toggle" :aria-expanded="mobileFiltersOpen"
-                :aria-haspopup="isSheetViewport?'dialog':undefined" aria-controls="catalog-filter-panel" @click="mobileFiltersOpen=!mobileFiltersOpen">
-                <SlidersHorizontal :size="15" aria-hidden="true"/>
-                <span class="filter-label-desktop">Bộ lọc</span>
-                <span class="filter-label-mobile">Lọc &amp; sắp xếp</span>
-                <span v-if="activeFilterCount" class="catalog-filter-count">{{activeFilterCount}}</span>
-                <ChevronRight class="filter-chevron-mobile" :size="14" aria-hidden="true"/>
-              </button>
-            </template>
+          <div v-show="mobileFiltersOpen" class="catalog-controls-row" @keydown.esc="onV2FilterEscape">
           <div v-if="mobileFiltersOpen && (!v3 || sheetActive)" class="catalog-sheet-backdrop" aria-hidden="true" @click="closeFilters()"></div>
           <div id="catalog-filter-panel" ref="sheetPanel" class="catalog-extra-filters" :class="{'mobile-open':mobileFiltersOpen,'v3-catalog-filter-panel':v3,'v3-catalog-popup-above':desktopFilterOpen&&popupAbove}"
             :style="desktopFilterOpen ? {maxHeight:popupMaxHeight+'px'} : undefined"
@@ -589,7 +560,7 @@ function count(id: string) {
               <div class="catalog-sheet-header">
                 <span class="catalog-sheet-handle" aria-hidden="true"></span>
                 <div class="catalog-sheet-title-row">
-                  <strong id="catalog-sheet-title">{{ v3 ? 'Bộ lọc' : v2Combo ? 'Bộ lọc combo' : v2 ? 'Bộ lọc sản phẩm' : 'Lọc & sắp xếp' }}</strong>
+                  <strong id="catalog-sheet-title">{{ v3 ? 'Bộ lọc' : v2Combo ? 'Bộ lọc combo' : v2 ? 'Bộ lọc sản phẩm' : 'Bộ lọc' }}</strong>
                   <button ref="sheetClose" type="button" class="catalog-sheet-close" aria-label="Đóng bộ lọc" @click="closeFilters()"><X :size="18" aria-hidden="true"/></button>
                 </div>
               </div>
@@ -605,7 +576,7 @@ function count(id: string) {
                 <DopSelect label="Bên bán" :model-value="catalog.store ? 'store' : catalog.source"
                   :options="sellerOptions" @change="chooseSource" />
               </div>
-              <div v-if="!v3 && (!v2 || v2Combo || v2Mobile)" class="catalog-filter-field catalog-sort-wrap">
+              <div v-if="!v3 && (v2Combo || v2Mobile)" class="catalog-filter-field catalog-sort-wrap">
                 <DopSelect
                   label="Sắp xếp"
                   :model-value="catalog.sort"

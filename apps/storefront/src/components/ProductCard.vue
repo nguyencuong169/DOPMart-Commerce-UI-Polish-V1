@@ -28,7 +28,7 @@ import {
   type ShelfBadgeContext,
 } from '../utils/productCardDisplay';
 
-import { comboComposition, comboComponents } from '../stores/catalog';
+import { comboComposition, comboComponents, comboCardArtwork } from '../stores/catalog';
 import { stageTone, stageTones } from '@storefront-pack-tone';
 import ComboArtwork from './common/ComboArtwork.vue';
 const props = withDefaults(
@@ -94,11 +94,11 @@ const buyName = computed(() => v2 && isCombo.value && !/^combo\b/i.test(props.pr
 const floorShadowStyle = computed(() =>
   isCombo.value || props.loading ? undefined : productFloorStyle(displayed.value.imagePath),
 );
-// A combo lists what it contains; anything else shows its pack size or volume.
+// V1 and V3 let the packshots show the combo. V2 retains its original contents line.
 // Listings show only the default (smallest) unit; search results (`allUnits`) also list the other units.
 const specLine = computed(() =>
   isCombo.value
-    ? resolveComboContents(comboComposition.value.get(props.product.id) ?? [])
+    ? (__STOREFRONT_DESIGN__ === 'v2' ? resolveComboContents(comboComposition.value.get(props.product.id) ?? []) : '')
     : homeUnit.value?.name ?? (props.allUnits ? resolveCardSpec(props.product) : props.product.unit?.trim() ?? ''),
 );
 // Accessible names carry the spec, so same-name products stay distinguishable.
@@ -148,7 +148,8 @@ watch([() => props.product.id, () => homeUnit.value?.id, target], () => {
   closeUnitPicker();
 });
 
-const components = computed(() => comboComponents.value.get(props.product.id) ?? []);
+const cardArtwork = computed(() => __STOREFRONT_DESIGN__ === 'v2' ? undefined : comboCardArtwork.value.get(props.product.id));
+const components = computed(() => cardArtwork.value?.items ?? comboComponents.value.get(props.product.id) ?? []);
 // V3 papers follow the pack colour: one per card, or one column per combo item.
 const paperTone = computed(() => v3 && !props.loading && !isCombo.value ? stageTone(props.product) : undefined);
 const comboTones = computed(() => v3 && isCombo.value ? stageTones(components.value.slice(0, 4)) : []);
@@ -248,7 +249,7 @@ onBeforeUnmount(() => {
         @click="loading && $event.preventDefault()"
       >
         <span v-if="loading" class="skeleton-row" aria-hidden="true"></span>
-        <ComboArtwork v-if="components.length" :items="components" :eager="eager" floor />
+        <ComboArtwork v-if="components.length" :items="components" :remaining="cardArtwork?.remaining" :eager="eager" floor />
         <ProductArtworkImage v-else-if="!isCombo" class="product-img" :product="displayed" :eager="eager" />
       </RouterLink>
       <div v-if="soldOut && !loading && !$slots.purchase" class="commerce-stock-ribbon">

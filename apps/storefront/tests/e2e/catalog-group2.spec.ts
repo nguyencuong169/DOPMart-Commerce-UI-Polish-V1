@@ -84,7 +84,7 @@ test('below 960px the reset stays in the filter panel instead of the toolbar', a
   await page.setViewportSize({ width: 390, height: 800 });
   await page.goto('/products?quick=sale');
   await expect(page.locator('.catalog-meta-reset')).toBeHidden();
-  await page.getByRole('button', { name: /Lọc & sắp xếp/ }).first().click();
+  await page.getByRole('button', { name: /^Bộ lọc/ }).first().click();
   await expect(page.getByRole('dialog').getByRole('button', { name: 'Xóa bộ lọc' })).toBeVisible();
 });
 
@@ -94,10 +94,10 @@ test('Ưu đãi is one destination: not a category, and old category links open 
     await page.goto('/products?category=sale');
     await expect(page).toHaveURL(/\/products\?quick=sale$/);
     await expect.poll(async () => (await titles(page)).sort()).toEqual(['Bánh gạo Ichi', 'Kẹo dẻo Boom đào']);
-    const lists = page.locator(width >= 960 ? '.catalog-sidebar .catalog-side-group' : '.catalog-mobile-pills');
-    await expect(lists.first()).toBeVisible();
-    await expect(lists.first()).not.toContainText('Ưu đãi');
-    await expect(page.locator('.catalog-quick-btn.active')).toHaveText('Đang giảm giá');
+    const tools=page.locator('.v1-catalog-tools');
+    await expect(tools).toBeVisible();
+    await expect(tools.getByRole('button',{name:'Ưu đãi',exact:true})).toHaveCount(0);
+    await expect(page.getByRole('button',{name:'Bỏ lọc Đang giảm giá'})).toBeVisible();
   }
 });
 
@@ -116,18 +116,9 @@ test('All products adapts its columns but keeps a stable 12-product page', async
     await page.goto('/products');
     await expect(page.locator('#catalog-view .commerce-product-card')).toHaveCount(12);
     expect(await columns(page), `columns at ${width}px`).toBe(expectedColumns);
-    if (width >= 768) {
-      const box = await page.locator('#catalog-filter-panel').evaluate(panel => {
-        const visible = [...panel.querySelectorAll('.catalog-filter-field')]
-          .filter(field => getComputedStyle(field).display !== 'none')
-          .map(field => field.getBoundingClientRect());
-        return { count: visible.length, tops: [...new Set(visible.map(rect => Math.round(rect.top)))],
-          within: visible.every(rect => rect.right <= panel.getBoundingClientRect().right + 1) };
-      });
-      expect(box.count).toBe(width < 960 ? 5 : 4);
-      expect(box.tops).toHaveLength(1);
-      expect(box.within).toBe(true);
-    }
+    await expect(page.locator('#catalog-filter-panel')).toBeHidden();
+    await expect(page.locator('.v1-catalog-filter-toggle')).toBeVisible();
+
 
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
