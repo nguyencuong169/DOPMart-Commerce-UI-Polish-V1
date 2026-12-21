@@ -2034,7 +2034,7 @@
 }
 
 .commerce-product-card.commerce-sold-out :is(.commerce-card-copy,.product-bottom) {
-  opacity: .8;
+  opacity: 1; /* text stays at full contrast; the media and ribbon carry the sold-out state */
 }
 
 .commerce-product-card.commerce-sold-out .commerce-card-visual {

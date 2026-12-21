@@ -59,8 +59,9 @@
 .v2-section-head a:hover { text-decoration:underline; }
 .v2-new { background:var(--v2-stage-navy); color:white; }
 .v2-new .v2-kicker,.v2-deals .v2-kicker { color:var(--v2-accent-on-deep); }
+.v2-stage-home .v2-deals .v2-kicker { color:var(--v2-stage-cream); } /* gold fell to 4.1:1 where the beam lightens the red */
 .v2-group .v2-kicker { color:var(--v2-accent-on-vivid); }
-.v2-group em { color:var(--v2-stage-yellow); }
+.v2-group em { color:var(--v2-stage-sun); } /* 3.7:1 on the green stage; --v2-stage-yellow was 2.9:1 */
 .v2-deals { background:radial-gradient(125% 95% at 50% 0%,var(--v2-stage-beam),var(--v2-stage-deals) 52%,var(--v2-stage-wine)); color:white; }
 .v2-deals::before { content:""; position:absolute; z-index:-1; inset:-45% 30%; background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--v2-stage-cream-dark) 18%,transparent),transparent); animation:v2-beam 9s ease-in-out infinite alternate; }
 .v2-combos { background:linear-gradient(var(--v2-stage-mint),var(--v2-stage-mint-deep)); color:var(--v2-stage-forest); }
@@ -258,6 +259,7 @@
 .v2-stage-home .v2-voucher-save { min-height:50px; }
 .v2-stage-home :is(.v2-voucher-save,.v2-group-create):hover:not(:disabled) { background:var(--v2-stage-sun); }
 .v2-stage-home :is(.v2-new,.v2-deals) .v2-section-head a { color:var(--v2-stage-gold,var(--v2-stage-yellow)); }
+.v2-stage-home .v2-deals .v2-section-head a { color:var(--v2-stage-cream); }
 .v2-stage-home .v2-new { padding-block-end:clamp(56px,7.23vw,104px); }
 .v2-stage-home :is(.v2-new,.v2-deals,.v2-combos) .v2-section-head h2 { font-size:clamp(2.3rem,4.45vw,4rem); line-height:1.1; }
 .v2-stage-home .v2-grid-three { gap:22px; }

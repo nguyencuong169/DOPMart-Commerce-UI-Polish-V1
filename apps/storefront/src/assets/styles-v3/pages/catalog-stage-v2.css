@@ -158,9 +158,12 @@
      Unlike fixed grid fractions, the row leaves the chips their natural width on desktop. */
   display:flex; justify-content:space-between; align-items:flex-end;
   gap:24px; margin-block-start:18px;
+  /* A title too long to share the row (search results, "Tất cả sản phẩm") gets the full width and the chips drop below it,
+     instead of the title being squeezed into a narrow column of five lines. */
+  flex-wrap:wrap; row-gap:16px;
 }
 #catalog-view.v2-catalog .v2-catalog-stage-line > div:first-child {
-  flex:0 1 auto; min-inline-size:0;
+  flex:1 1 auto; min-inline-size:0;
 }
 #catalog-view.v2-catalog .v2-catalog-kicker { margin:0 0 8px; font-size:var(--v2-text-secondary); letter-spacing:.24em; }
 @media (min-width: 901px) and (pointer: fine) {
@@ -178,7 +181,8 @@
   #catalog-view.v2-catalog:not(.v2-combo-showroom) .v2-catalog-kicker { line-height:16px; }
 }
 
-#catalog-view.v2-catalog #v2-catalog-title { font-size:clamp(40px,6.55vw,84px); line-height:1.1; }
+/* 64px max keeps "Snack giòn / cứu đói." on two lines beside the category chips (84px wrapped to three). */
+#catalog-view.v2-catalog #v2-catalog-title { font-size:clamp(40px,4.6vw,64px); line-height:1.1; }
 #catalog-view.v2-catalog .v2-catalog-word {
   bottom:clamp(-70px,-5.4vw,-26px); color:var(--v2-stage-shelf-word,var(--v2-stage-pepper));
   opacity:1; font-size:clamp(98px,20.3vw,260px); line-height:.8; letter-spacing:-.06em;
@@ -335,7 +339,6 @@
 /* Give the live seventh category room without pushing it below the heading. */
 @media (min-width: 901px) and (max-width: 1179px) {
   #catalog-view.v2-catalog .v2-catalog-stage-line { gap:16px; }
-  #catalog-view.v2-catalog #v2-catalog-title { font-size:clamp(46px,5.7vw,68px); }
   #catalog-view.v2-catalog .v2-catalog-categories { gap:6px; }
   #catalog-view.v2-catalog .v2-catalog-categories button { padding-inline:10px; font-size:var(--v2-text-secondary); }
 }
