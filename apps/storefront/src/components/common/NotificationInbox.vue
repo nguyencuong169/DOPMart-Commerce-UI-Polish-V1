@@ -209,6 +209,9 @@ function close(restoreFocus = true) {
   opened.value = false;
 }
 
+// Sibling header disclosures dismiss the inbox without redirecting focus.
+defineExpose({ dismiss: () => { if (anchored.value && opened.value) close(false); } });
+
 function onClose() {
   opened.value = false;
   if (connected.value && !disposed) trigger.value?.focus({ preventScroll: true });

@@ -1,0 +1,147 @@
+/* V1 and V3 share the navigation hierarchy, not the masthead palette. */
+.saas-header {
+  --saas-panel-paper:var(--commerce-paper);
+  --saas-panel-ink:var(--commerce-ink);
+  --saas-panel-muted:var(--commerce-muted);
+  --saas-panel-accent:var(--commerce-action);
+  --saas-panel-soft:var(--commerce-action-soft);
+  --saas-search-paper:var(--commerce-neutral);
+  --saas-header-active:var(--commerce-action-soft);
+  --saas-header-active-ink:var(--commerce-action);
+  --saas-header-focus:var(--commerce-focus);
+  --saas-nav-radius:var(--commerce-control-radius);
+  --saas-panel-radius:var(--commerce-card-radius);
+  --saas-cart-paper:var(--commerce-action);
+  --saas-cart-hover:var(--commerce-action-hover);
+  --saas-cart-ink:var(--commerce-paper);
+  --saas-nav-size:14px;
+}
+[data-storefront-design="v3"] .saas-header {
+  --saas-panel-accent:var(--v2-accent-on-paper);
+  --saas-search-paper:var(--v2-stage-cream);
+  --saas-header-active:color-mix(in srgb,var(--commerce-paper) 16%,transparent);
+  --saas-header-active-ink:var(--commerce-paper);
+  --saas-header-focus:var(--v2-stage-gold);
+  --saas-nav-radius:var(--v2-stage-radius-pill);
+  --saas-panel-radius:var(--v2-stage-radius-panel);
+  --saas-cart-paper:var(--v2-stage-gold);
+  --saas-cart-hover:color-mix(in srgb,var(--v2-stage-gold) 85%,var(--commerce-paper));
+  --saas-cart-ink:var(--v2-stage-cocoa);
+  --saas-nav-size:var(--v2-stage-label-size);
+}
+.saas-account { display:contents; }
+.saas-cart-divider { display:none; }
+
+@media (max-width:767px) {
+  .site-header.saas-header .header-actions #hdr-cart-btn { display:none !important; }
+  .site-header.saas-header .header-left {
+    grid-template-columns:44px minmax(0,1fr) 44px;
+  }
+}
+@media (min-width:960px) {
+  .site-header.commerce-header.saas-header .header-actions { gap:4px; }
+  .saas-header .saas-community,
+  .saas-header .saas-account { display:flex; align-items:center; position:relative; flex:none; }
+
+  .saas-header .saas-community-button {
+    display:inline-flex; align-items:center; justify-content:center; gap:5px;
+    min-block-size:44px; padding-inline:10px; border:0; border-radius:var(--saas-nav-radius);
+    background:transparent; color:inherit; font:650 var(--saas-nav-size)/1.2 var(--font-body);
+    white-space:nowrap; cursor:pointer;
+  }
+  .saas-header .saas-community-button:is(:hover,[aria-expanded="true"],[data-active]) {
+    background:var(--saas-header-active);
+    color:var(--saas-header-active-ink);
+  }
+  .saas-community-button[aria-expanded="true"] svg { transform:rotate(180deg); }
+
+  .saas-header .saas-links {
+    position:absolute; z-index:5; inset-block-start:calc(100% + 6px); inset-inline-start:0;
+    inline-size:308px; max-block-size:min(420px,65dvh); overflow-y:auto; overscroll-behavior:contain;
+    padding:8px; border:1px solid var(--commerce-line);
+    border-radius:var(--saas-panel-radius); background:var(--saas-panel-paper); color:var(--saas-panel-ink);
+    box-shadow:0 10px 26px color-mix(in srgb,var(--saas-panel-ink) 14%,transparent);
+  }
+  .saas-header .saas-account-links { inset-inline:auto 0; inline-size:256px; }
+  .saas-header .saas-links > p {
+    margin:0 0 4px; padding:7px 10px 8px; border-block-end:1px solid var(--commerce-line);
+    color:var(--saas-panel-muted); font:750 12px/1.4 var(--font-body); text-transform:uppercase; letter-spacing:.06em;
+  }
+  .site-header.saas-header.commerce-header .saas-links > a {
+    display:flex; align-items:center; justify-content:flex-start; gap:10px;
+    inline-size:100%; block-size:auto; min-block-size:44px; padding:8px 10px; border:0;
+    border-radius:var(--commerce-control-radius); background:transparent;
+    color:var(--saas-panel-ink) !important; text-align:start; text-decoration:none;
+    font:650 max(14px,var(--saas-nav-size))/1.35 var(--font-body); white-space:normal;
+  }
+  .site-header.saas-header.commerce-header .saas-links > a:is(:hover,[aria-current="page"]) {
+    background:var(--commerce-neutral) !important;
+    color:var(--saas-panel-accent) !important;
+  }
+  .saas-links strong, .saas-links small { display:block; }
+  .saas-links small { margin-block-start:2px; color:var(--saas-panel-muted); font-size:max(12px,var(--saas-nav-size)); font-weight:500; }
+  .saas-links svg { flex:none; color:var(--saas-panel-accent); }
+  .saas-link-icon {
+    display:grid; place-items:center; inline-size:36px; block-size:36px; flex:none;
+    border-radius:var(--commerce-control-radius); background:var(--saas-panel-soft);
+  }
+  .saas-wishlist-count {
+    margin-inline-start:auto; padding:2px 8px; border-radius:999px;
+    background:var(--commerce-neutral); font-size:12px;
+  }
+
+  .site-header.saas-header .commerce-notification-trigger,
+  .site-header.saas-header .header-actions #hdr-account-btn {
+    background:transparent !important; border-color:transparent !important; box-shadow:none;
+    border-radius:var(--saas-nav-radius); color:inherit;
+  }
+  .site-header.saas-header .commerce-notification-trigger:is(:hover,[aria-expanded="true"]),
+  .site-header.saas-header .header-actions #hdr-account-btn:is(:hover,[aria-expanded="true"],[data-active]) {
+    background:var(--saas-header-active) !important; color:var(--saas-header-active-ink);
+  }
+  .site-header.saas-header .header-actions #hdr-account-btn .commerce-account-icon { color:inherit !important; }
+  .site-header.saas-header .header-actions #hdr-account-btn[aria-expanded="true"]::after { display:none; }
+  .saas-header .saas-cart-divider {
+    display:block; align-self:center; flex:none; inline-size:1px; block-size:26px; margin-inline:5px;
+    background:color-mix(in srgb,currentColor 18%,transparent);
+  }
+  .site-header.saas-header .header-actions #hdr-cart-btn.commerce-cart-link {
+    display:inline-flex; justify-content:center; align-items:center; gap:7px; block-size:40px; inline-size:auto;
+    padding-inline:11px; border:1px solid transparent !important; border-radius:var(--saas-nav-radius);
+    background:var(--saas-cart-paper) !important; color:var(--saas-cart-ink) !important; white-space:nowrap;
+  }
+  .site-header.saas-header .header-actions #hdr-cart-btn.commerce-cart-link:hover { background:var(--saas-cart-hover) !important; }
+  .site-header.saas-header .header-actions #hdr-cart-btn .cart-link-label {
+    display:inline; font:750 max(13px,var(--saas-nav-size))/1.2 var(--font-body); color:inherit;
+  }
+  .site-header.saas-header .header-actions #hdr-cart-btn .badge-dot.show {
+    position:static; inset:auto; transform:none; margin:0; inline-size:auto; min-inline-size:19px; block-size:19px;
+    padding-inline:4px; border:0; border-radius:999px; background:var(--saas-cart-ink) !important;
+    color:var(--saas-cart-paper) !important; line-height:19px;
+  }
+  .site-header.commerce-header.saas-header .commerce-search .commerce-search-icon { display:none; }
+  .site-header.commerce-header.saas-header .commerce-search .search-field {
+    inline-size:100%; min-inline-size:0; box-sizing:border-box; padding-inline:12px 40px; background:var(--saas-search-paper); color:var(--saas-panel-ink);
+  }
+  .site-header.commerce-header.saas-header .commerce-search:has(.commerce-clear) .search-field { padding-inline-end:66px; }
+  .site-header.commerce-header.saas-header .commerce-search .commerce-clear { inset-inline-end:40px; width:24px; color:var(--saas-panel-ink); }
+  .site-header.commerce-header.saas-header .commerce-search .commerce-search-submit {
+    display:grid; place-items:center; inline-size:34px; block-size:34px; inset-inline-end:4px; padding:0;
+    background:transparent; color:var(--saas-panel-ink); border:0; box-shadow:none;
+  }
+  .site-header.commerce-header.saas-header .commerce-search .commerce-search-submit:hover { background:var(--saas-panel-paper); }
+  .site-header.commerce-header.saas-header .commerce-search-submit-label { display:none; }
+  .site-header.commerce-header.saas-header .commerce-search-submit-icon { display:block; }
+  .site-header.saas-header :is(.saas-community-button,.header-actions .icon-btn):focus-visible { outline:2px solid var(--saas-header-focus); outline-offset:2px; }
+  .site-header.commerce-header.saas-header .commerce-search-submit:focus-visible { outline:2px solid var(--commerce-focus); outline-offset:2px; }
+  .site-header.saas-header .saas-links > a:focus-visible { outline:2px solid var(--commerce-focus); outline-offset:-2px; }
+}
+@media (min-width:960px) and (max-width:1100px) {
+  .site-header.saas-header .header-search { min-inline-size:150px; }
+  .site-header.saas-header .commerce-primary-nav > a,
+  .site-header.saas-header .saas-community-button { padding-inline:6px; }
+  .site-header.saas-header .header-actions:has(#hdr-group-cart-btn) #hdr-cart-btn .cart-link-label { display:none; }
+}
+
+.mobile-drawer .drawer-community-title { color:var(--commerce-action); }
+[data-storefront-design="v3"] .mobile-drawer .drawer-community-title { color:var(--v2-accent-on-paper); }

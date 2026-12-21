@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import { groupStageEntry, groupCartEntry, groupCartEntryHash } from '../utils/groupLifecycle';
+import { groupStageEntry, groupCartEntryHash } from '../utils/groupLifecycle';
 import { computed, nextTick, onMounted, onBeforeUnmount, ref, watch } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
-import { LayoutGrid, Boxes, Tag, Heart, Package, UsersRound, Info, Newspaper, MessageSquare, Megaphone, Store, X } from '@lucide/vue';
+import { LayoutGrid, Boxes, Tag, Heart, Package, UsersRound, Info, Newspaper, MessageSquare, X } from '@lucide/vue';
 import { actions } from '../runtime/storefront';
 import { drawerOpen, setDrawerOpen } from '../stores/mobileUi';
 import { wishlistCount } from '../stores/commerce';
 import { categories, loadCategories } from '../stores/catalog';
+import { communityNav, hasSaasHeader } from '../utils/storefrontCommunityNav';
 
 const route = useRoute();
 const drawer = ref<HTMLElement | null>(null);
@@ -37,18 +38,15 @@ const categoryLinks = computed(() => {
   ];
 });
 
-const utilityLinks = [
-  { to: __STOREFRONT_DESIGN__ !== 'v1' ? groupStageEntry : groupCartEntry, label: 'Đặt nhóm', icon: UsersRound, badge: () => 0, active: () => (route.name === 'cart' && route.hash === groupCartEntryHash) || ['group-orders', 'group-order'].includes(String(route.name)) },
+const personalLinks = [
   { to: '/account?tab=wishlist', label: 'Sản phẩm yêu thích', icon: Heart, badge: () => wishlistCount.value, active: () => route.name === 'account' && route.query.tab === 'wishlist' },
   { to: '/orders', label: 'Đơn hàng của tôi', icon: Package, badge: () => 0, active: () => route.name === 'orders' },
-  ...(__STOREFRONT_DESIGN__ !== 'v1' ? [
-    { to: '/community', label: 'Cộng đồng', icon: MessageSquare, badge: () => 0, active: () => route.name === 'stage-community' },
-    ...(__STOREFRONT_DESIGN__ === 'v3' ? [{ to: '/rao-vat', label: 'Rao vặt', icon: Megaphone, badge: () => 0, active: () => route.name === 'stage-classifieds' }] : []),
-    { to: '/news', label: 'DOP News', icon: Newspaper, badge: () => 0, active: () => route.name === 'stage-news' },
-  ] : [
-    { to: '/partner-stores', label: 'Gian hàng liên kết', icon: Store, badge: () => 0, active: () => route.name === 'partner-market' },
-    { to: '/rao-vat', label: 'Rao vặt', icon: Megaphone, badge: () => 0, active: () => route.name === 'classifieds' },
-  ]),
+];
+const utilityLinks = hasSaasHeader ? personalLinks : [
+  { to: groupStageEntry, label: 'Đặt nhóm', icon: UsersRound, badge: () => 0, active: () => (route.name === 'cart' && route.hash === groupCartEntryHash) || ['group-orders', 'group-order'].includes(String(route.name)) },
+  ...personalLinks,
+  { to: '/community', label: 'Cộng đồng', icon: MessageSquare, badge: () => 0, active: () => route.name === 'stage-community' },
+  { to: '/news', label: 'DOP News', icon: Newspaper, badge: () => 0, active: () => route.name === 'stage-news' },
 ];
 
 watch(drawerOpen, async (open) => {
@@ -103,11 +101,19 @@ function openAbout() { setDrawerOpen(false); void actions.openStorefrontSection(
         </RouterLink>
       </div>
 
+      <section v-if="hasSaasHeader" aria-labelledby="drawer-community-title">
+        <h2 id="drawer-community-title" class="drawer-section-label drawer-section-label--spaced drawer-community-title">Cộng đồng DOP</h2>
+        <RouterLink v-for="item in communityNav" :key="item.to" :to="item.to" class="drawer-link"
+          :aria-current="item.active(route) ? 'page' : undefined" @click="setDrawerOpen(false)">
+          <component :is="item.icon" :size="18" aria-hidden="true" /><span>{{ item.label }}</span>
+        </RouterLink>
+      </section>
+
       <p class="drawer-section-label drawer-section-label--spaced">Tiện ích & Hỗ trợ</p>
       <RouterLink v-for="item in utilityLinks" :key="item.to" :to="item.to" class="drawer-link" :aria-current="item.active() ? 'page' : undefined" @click="setDrawerOpen(false)">
         <component :is="item.icon" :size="18" aria-hidden="true"/><span>{{ item.label }}</span><span v-if="item.badge() > 0" class="commerce231-drawer-count">{{ item.badge() > 99 ? '99+' : item.badge() }}</span>
       </RouterLink>
-      <button type="button" class="drawer-link" @click="openAbout"><Info :size="18" aria-hidden="true"/><span>Về DOP Mart</span></button>
+      <button v-if="!hasSaasHeader" type="button" class="drawer-link" @click="openAbout"><Info :size="18" aria-hidden="true"/><span>Về DOP Mart</span></button>
     </nav>
   </aside>
 </template>
