@@ -51,7 +51,6 @@ import { formatMoney } from "../utils/formatMoney";
 import { useComboColumns } from '../composables/useComboColumns';
 import { fillComboRows } from '../utils/comboRows';
 import ProductCard from "../components/ProductCard.vue";
-import HorizontalCarousel from "../components/common/HorizontalCarousel.vue";
 import SectionHeader from "../components/common/SectionHeader.vue";
 import QuantitySelector from "../components/common/QuantitySelector.vue";
 import { discovery, recordProductView, clearViewed } from "../stores/discovery";
@@ -260,16 +259,10 @@ function closeZoom() {
   zoomOpen.value = false;
   if (zoomDialog.value?.open) zoomDialog.value.close();
 }
-function jumpDetails() {
-  document.getElementById("pdp211-details")?.scrollIntoView({
-    behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
-      ? "auto"
-      : "smooth",
-    block: "start",
-  });
-}
+// V1 lists as many recent products as the home shelves (one full row, up to six).
+const RELATED_LIMIT = 6;
 const recentlyViewed = computed(() =>
-  resolveRecent(products, discovery.viewed, p.value?.id, 5),
+  resolveRecent(products, discovery.viewed, p.value?.id, v2 ? 5 : RELATED_LIMIT),
 );
 const details = computed(() =>
   p.value
@@ -649,16 +642,6 @@ void refreshComboContents();
                 </button>
               </div>
             </div>
-            <p v-if="!v2" class="pdp25-desc">
-              {{ p.desc || "Thông tin chi tiết đang được cập nhật." }}
-            </p>
-            <button
-              v-if="!v2" class="purchase-text-link pdp211-details-link"
-              type="button"
-              @click="jumpDetails"
-            >
-              Xem thông tin sản phẩm <ChevronDown :size="15" />
-            </button>
             <div v-if="!v2" class="pdp25-quantity-row">
               <span>Số lượng thêm</span
               ><QuantitySelector
@@ -881,6 +864,38 @@ void refreshComboContents();
                 >
               </div>
             </div>
+            <!-- Everything about the product lives beside its photo, after the price and the buy buttons. -->
+            <section v-if="!v2" :key="p.id" id="pdp211-details" class="pdp-info" aria-labelledby="details-heading">
+              <h2 id="details-heading" class="pdp-info-title">Thông tin sản phẩm</h2>
+              <details name="pdp-info" class="pdp-info-item" open>
+                <summary><span>Mô tả</span><ChevronDown :size="18" aria-hidden="true" /></summary>
+                <div class="pdp-info-body">
+                  <p>{{ p.desc || "Thông tin chi tiết đang được cập nhật." }}</p>
+                </div>
+              </details>
+              <details v-if="details.length" name="pdp-info" class="pdp-info-item">
+                <summary><span>Thông tin trên sản phẩm</span><ChevronDown :size="18" aria-hidden="true" /></summary>
+                <div class="pdp-info-body">
+                  <dl>
+                    <div v-for="[label, value] in details" :key="label">
+                      <dt>{{ label }}</dt>
+                      <dd>{{ value }}</dd>
+                    </div>
+                  </dl>
+                </div>
+              </details>
+              <details v-if="nutrition.length" name="pdp-info" class="pdp-info-item">
+                <summary><span>Thông tin dinh dưỡng</span><ChevronDown :size="18" aria-hidden="true" /></summary>
+                <div class="pdp-info-body">
+                  <dl>
+                    <div v-for="[label, value] in nutrition" :key="label">
+                      <dt>{{ label }}</dt>
+                      <dd>{{ value }}</dd>
+                    </div>
+                  </dl>
+                </div>
+              </details>
+            </section>
           </div>
         </div>
 
@@ -930,75 +945,45 @@ void refreshComboContents();
         </section>
         <section
           v-if="!v2 && companion"
-          class="purchase-panel pdp25-bundle"
+          class="purchase-panel pdp25-bundle pdp-pair"
           aria-labelledby="bundle-heading"
         >
           <div class="purchase-panel-heading">
             <h2 id="bundle-heading">Gợi ý mua cùng</h2>
-            <p>
-              Chọn một món đi kèm, thêm cả hai vào giỏ chỉ với một thao tác.
-            </p>
+            <p>Ghép với một món đi kèm, thêm cả hai vào giỏ chỉ với một thao tác.</p>
           </div>
-          <div class="pdp211-bundle-layout">
-            <div class="pdp211-pair-primary">
-              <p class="pdp211-pair-label">Sản phẩm đang xem</p>
-              <div class="pdp25-bundle-item">
-                <ProductArtworkImage :product="p" />
-                <div>
-                  <strong>{{ p.name }}</strong><small>{{
-                    formatMoney(p.price)
-                  }}</small>
+          <div class="pdp-pair-board">
+            <div class="pdp-pair-stage">
+              <figure class="pdp-pair-item">
+                <div class="pdp-pair-photo">
+                  <ComboArtwork v-if="comboArt.length" :items="comboArt" />
+                  <ProductArtworkImage v-else :product="p" alt="" />
                 </div>
-              </div>
+                <figcaption>
+                  <span class="pdp-pair-tag">Đang xem</span>
+                  <strong>{{ p.name }}</strong>
+                  <small>{{ formatMoney(p.price) }}</small>
+                </figcaption>
+              </figure>
+              <span class="pdp-pair-plus" aria-hidden="true"><Plus :size="22" /></span>
+              <figure class="pdp-pair-item pdp-pair-item--pick">
+                <RouterLink
+                  :to="{ name: 'pdp', query: { id: companion.id } }"
+                  class="pdp-pair-photo"
+                  :aria-label="'Xem ' + companion.name"
+                ><ProductArtworkImage :product="companion" alt="" /></RouterLink>
+                <figcaption>
+                  <span class="pdp-pair-tag pdp-pair-tag--pick">Món đi kèm</span>
+                  <strong>{{ companion.name }}</strong>
+                  <small>{{ formatMoney(companion.price) }}</small>
+                </figcaption>
+              </figure>
             </div>
-            <div
-              class="pdp211-pair-choices"
-              role="group"
-              aria-label="Chọn món mua cùng"
-            >
-              <p class="pdp211-pair-label">Chọn 1 món đi kèm</p>
-              <div
-                v-for="option in pairChoices"
-                :key="option.id"
-                class="pdp211-pair-option"
-                :class="{
-                  selected: companion?.id === option.id,
-                  unavailable: !purchasePlan(option, basketLines, 1).canAdd,
-                }"
-              >
-                <label>
-                  <input
-                    type="radio"
-                    name="pdp-pair"
-                    :aria-label="option.name"
-                    :value="option.id"
-                    :checked="companion?.id === option.id"
-                    :disabled="
-                      busy || !purchasePlan(option, basketLines, 1).canAdd
-                    "
-                    @change="selectedPairId = option.id"
-                  />
-                  <ProductArtworkImage :product="option" alt="" /><span
-                    ><strong>{{ option.name }}</strong
-                    ><small>{{ formatMoney(option.price) }}</small
-                    ><small
-                      v-if="!purchasePlan(option, basketLines, 1).canAdd"
-                      >Không thể thêm</small
-                    ></span
-                  > </label
-                ><RouterLink
-                  :to="{ name: 'pdp', query: { id: option.id } }"
-                  class="pdp211-pair-link"
-                  :aria-label="'Xem ' + option.name"
-                  ><ChevronRight :size="18"
-                /></RouterLink>
-              </div>
-            </div>
-            <div class="pdp211-bundle-summary">
-              <span>Tổng 2 sản phẩm</span
-              ><strong>{{ formatMoney(bundle.subtotal) }}</strong>
+            <div class="pdp-pair-summary">
+              <span>Tổng 2 sản phẩm</span>
+              <strong aria-live="polite">{{ formatMoney(bundle.subtotal) }}</strong>
               <p>Giá bán hiện tại · mỗi loại 1 sản phẩm</p>
-              <p v-if="!bundle.canAdd" class="pdp211-pair-warning">
+              <p v-if="!bundle.canAdd" class="pdp-pair-warning">
                 Kiểm tra số lượng trong giỏ hoặc chọn món khác.
               </p>
               <button
@@ -1014,45 +999,40 @@ void refreshComboContents();
                   class="commerce214-spinner"
                   :size="16"
                   aria-hidden="true"
-                /><Plus v-else :size="16" aria-hidden="true" /></button
-              ><RouterLink :to="basketRoute" class="purchase-text-link"
-                >{{ forGroup ? "Xem giỏ nhóm" : "Xem giỏ hàng" }} <ArrowRight :size="15"
+                /><Plus v-else :size="16" aria-hidden="true" />
+              </button>
+              <RouterLink :to="basketRoute" class="purchase-text-link"
+                >{{ forGroup ? "Xem giỏ nhóm" : "Xem giỏ hàng" }} <ArrowRight :size="15" aria-hidden="true"
               /></RouterLink>
             </div>
           </div>
-        </section>
-
-        <section
-          v-if="!v2" id="pdp211-details"
-          class="purchase-panel pdp25-details"
-          aria-labelledby="details-heading"
-        >
-          <div class="purchase-panel-heading">
-            <h2 id="details-heading">Thông tin sản phẩm</h2>
-          </div>
-          <div class="pdp25-detail-grid">
-            <div>
-              <h3>Mô tả sản phẩm</h3>
-              <p>{{ p.desc || "Thông tin đang được cập nhật." }}</p>
-              <div v-if="nutrition.length" class="pdp211-nutrition">
-                <h3>Thông tin dinh dưỡng</h3>
-                <dl>
-                  <div v-for="[label, value] in nutrition" :key="label">
-                    <dt>{{ label }}</dt>
-                    <dd>{{ value }}</dd>
-                  </div>
-                </dl>
-              </div>
-            </div>
-            <div v-if="details.length">
-              <h3>Thông tin trên sản phẩm</h3>
-              <dl>
-                <div v-for="[label, value] in details" :key="label">
-                  <dt>{{ label }}</dt>
-                  <dd>{{ value }}</dd>
-                </div>
-              </dl>
-            </div>
+          <div v-if="pairChoices.length > 1" class="pdp-pair-picker" role="radiogroup" aria-label="Chọn món mua cùng">
+            <p class="pdp-pair-picker-label">Đổi món đi kèm</p>
+            <label
+              v-for="option in pairChoices"
+              :key="option.id"
+              class="pdp-pair-choice"
+              :class="{
+                selected: companion.id === option.id,
+                unavailable: !purchasePlan(option, basketLines, 1).canAdd,
+              }"
+            >
+              <input
+                type="radio"
+                name="pdp-pair"
+                :value="option.id"
+                :checked="companion.id === option.id"
+                :disabled="busy || !purchasePlan(option, basketLines, 1).canAdd"
+                @change="selectedPairId = option.id"
+              />
+              <span class="pdp-pair-thumb"><ProductArtworkImage :product="option" alt="" /></span>
+              <span class="pdp-pair-choice-copy">
+                <strong>{{ option.name }}</strong>
+                <small>{{ formatMoney(option.price) }}</small>
+                <small v-if="!purchasePlan(option, basketLines, 1).canAdd">Không thể thêm</small>
+              </span>
+              <Check class="pdp-pair-check" :size="16" aria-hidden="true" />
+            </label>
           </div>
         </section>
         <section v-if="v2 && sameShelf.length" class="v2-pdp-shelf" aria-labelledby="v2-shelf-title">
@@ -1065,7 +1045,7 @@ void refreshComboContents();
         </section>
         <section
           v-if="!v2 && related.length"
-          class="purchase-panel pdp25-related"
+          class="purchase-panel pdp25-related commerce-grid-rail"
           aria-label="Sản phẩm liên quan"
         >
           <SectionHeader
@@ -1074,19 +1054,15 @@ void refreshComboContents();
             actionLabel="Xem tất cả →"
             @action="actions.openCatalogCategory(p.category)"
           />
-          <HorizontalCarousel
-            label="Sản phẩm gợi ý tương tự"
-            class="pdp-related-carousel"
-            track-class="pdp211-related-carousel"
-            item-variant="product"
-          >
+          <!-- The same grid as the home shelves: one full row, six on wide screens. -->
+          <div class="product-grid commerce-shelf-grid commerce-adaptive-grid commerce-adaptive-grid--home pdp-related-grid">
             <ProductCard
-              v-for="item in related"
+              v-for="item in related.slice(0, RELATED_LIMIT)"
               :key="item.id"
               :product="item"
               @wish="actions.toggleWish"
             />
-          </HorizontalCarousel>
+          </div>
         </section>
       </template>
       <component :is="NotFoundStage" v-else-if="missingStage" product />
@@ -1122,6 +1098,7 @@ void refreshComboContents();
         title="Sản phẩm đã xem gần đây"
         description="Quay lại các món bạn vừa khám phá."
         kind="recent"
+        :home-row="!v2"
         clearable
         @clear="clearViewed"
       />
