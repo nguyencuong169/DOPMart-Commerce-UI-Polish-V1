@@ -1468,3 +1468,20 @@
   #deals-view .v1-deals-list-tools .dop-select-trigger { padding-inline:6px; }
   #deals-view .v1-deals-list-cart svg { display:none; }
 }
+
+#deals-view .deals-hero-actions .purchase-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+@media (max-width: 359px) {
+  #deals-view .deals-hero-card .deals-hero-grid {
+    grid-template-columns: minmax(0, 1fr) 80px;
+    gap: 8px;
+  }
+  #deals-view .deals-hero-visual { width: 80px; height: 80px; }
+  #deals-view .deals-hero-visual img { max-height: 68px; }
+  #deals-view .deals-hero-actions .purchase-btn-primary { padding-inline: 10px; }
+}

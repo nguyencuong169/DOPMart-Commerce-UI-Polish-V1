@@ -176,7 +176,10 @@ async function navigateSuggestions(event:KeyboardEvent){
       <Search class="commerce-search-icon" :size="19" aria-hidden="true"/>
       <input ref="searchInput" id="desktop-search" v-model="query" class="search-field" type="search" enterkeyhint="search" aria-label="Tìm sản phẩm" placeholder="Tìm sản phẩm..." autocomplete="off" @focus="focused=true" @click="focused=true" @input="focused=true" :aria-controls="showSuggestions?'commerce28-search-suggestions':undefined" maxlength="120"/>
       <button v-if="query" type="button" class="commerce-clear" aria-label="Xóa tìm kiếm" @click="clearQuery"><X :size="17"/></button>
-      <button type="submit" class="commerce-search-submit">Tìm</button>
+      <button type="submit" class="commerce-search-submit" aria-label="Tìm">
+        <span class="commerce-search-submit-label">Tìm</span>
+        <Search v-if="!v2" class="commerce-search-submit-icon" :size="17" aria-hidden="true"/>
+      </button>
       <div v-if="showSuggestions" id="commerce28-search-suggestions" class="commerce-suggestions commerce28-search-results">
         <template v-if="!query.trim()">
           <div class="commerce28-search-head">

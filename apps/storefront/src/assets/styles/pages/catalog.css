@@ -2048,3 +2048,13 @@
 @media (prefers-reduced-motion:reduce) {
   #catalog-view.v1-catalog-unified .v1-catalog-toolbar .catalog-extra-filters.mobile-open { animation:none; }
 }
+
+/* Lift the single row of packshots on phone-sized Combo listings, shadow included. */
+@media (max-width: 599px) {
+  @container combo-stage (min-width: 190px) {
+    #catalog-view .catalog-combo-showroom .commerce-product-card
+      .commerce223-combo-art[data-count="3"]:not(:has(.commerce223-combo-more)) {
+      padding-block-end: clamp(16px, 8vw, 32px);
+    }
+  }
+}

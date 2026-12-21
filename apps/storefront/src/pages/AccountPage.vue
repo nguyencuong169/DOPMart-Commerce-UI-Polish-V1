@@ -47,6 +47,7 @@ import {
 } from "../stores/catalog";
 import { validateDelivery } from "../utils/checkoutValidation";
 import { formatMoney } from "../utils/formatMoney";
+import { homeUnitDisplay } from "../utils/homeSaleUnit";
 import type { Address } from "../types";
 import ProductGrid from "../components/ProductGrid.vue";
 import { discovery, clearViewed, clearDiscovery } from "../stores/discovery";
@@ -96,7 +97,11 @@ const v2AccountDescriptions: Record<string, string> = {
   payments: "Xem cách thanh toán cho đơn hàng tại DOP Mart.",
 };
 const wishes = computed(() =>
-  products.filter((p) => commerce.wishlist.includes(p.id)),
+  products.filter((p) => commerce.wishlist.includes(p.id)).map(p => {
+    // V1 saved cards advertise the same unit that "Thêm món đã chọn" purchases.
+    const unit = v2 ? undefined : wishlistDefaultUnit(p);
+    return unit ? homeUnitDisplay(p, unit) : p;
+  }),
 );
 const search = ref(""),
   sort = ref("saved"),
@@ -998,7 +1003,7 @@ const activeOrderArtwork = computed(() => {
                       )
                     "
                   />{{ eligible(p.id) ? "Chọn món" : "Không thể thêm" }}</label
-                ><ProductCard :product="p" @wish="actions.toggleWish" />
+                ><ProductCard :product="p" :detail-unit="v2 ? undefined : wishlistDefaultUnit(p)" @wish="actions.toggleWish" />
               </div>
             </div>
             <div v-if="selecting" class="customer212-selection">

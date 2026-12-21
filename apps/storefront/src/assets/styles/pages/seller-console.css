@@ -53,3 +53,18 @@
 .seller-page .seller-stat-products li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 10px;border-block-start:1px solid var(--border-hairline);padding-block:10px}
 .seller-page .seller-stat-products li>p{grid-column:1/-1}
 .seller-page .seller-statistics [aria-pressed=true]{border-color:var(--commerce-action);font-weight:750}
+
+/* V1 seller forms use the same visible control boundary as checkout.
+   Help text in one column must not stretch the neighboring empty field. */
+.seller-page .seller-fields label:not(.seller-check) { align-content: start; }
+.seller-page :is(.seller-fields,.seller-controls) :is(input:not([type=checkbox],[type=radio],[type=file]),select,textarea) {
+  padding: 9px 12px;
+  border: 1px solid var(--commerce-field-line);
+  border-radius: var(--commerce-control-radius);
+  background: var(--commerce-paper);
+  color: var(--commerce-ink);
+}
+.seller-page :is(.seller-fields,.seller-controls) :is(input,select,textarea):disabled {
+  background: var(--commerce-disabled-bg);
+  color: var(--commerce-disabled-ink);
+}

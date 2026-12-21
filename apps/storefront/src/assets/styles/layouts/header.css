@@ -1428,3 +1428,14 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
   .site-header.commerce-header .commerce-primary-nav a { font-size: 13px; padding-inline: 4px; }
   .site-header.commerce-header .commerce-header-logo, .site-header.commerce-header .brand { transform: none; }
 }
+
+.commerce-search-submit .commerce-search-submit-icon { display: none; }
+@media (min-width: 960px) and (max-width: 1099px) {
+  .commerce-header .commerce-search .commerce-search-icon { display: none; }
+  .commerce-header .commerce-search .search-field { padding-inline: 12px 44px; }
+  .commerce-header .commerce-search:has(.commerce-clear) .search-field { padding-inline-end: 70px; }
+  .commerce-header .commerce-search-submit { display: grid; place-items: center; width: 38px; }
+  .commerce-header .commerce-search-submit-label { display: none; }
+  .commerce-header .commerce-search-submit .commerce-search-submit-icon { display: block; }
+  .commerce-header .commerce-search .commerce-clear { inset-inline-end: 42px; width: 26px; }
+}

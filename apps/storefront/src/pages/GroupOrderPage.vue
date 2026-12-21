@@ -26,6 +26,7 @@ const code=computed(()=>String(route.params.code||""));
 const inviteLink=computed(()=>new URL(router.resolve({name:"group-order",params:{code:code.value}}).href,window.location.origin).href);
 const inviteInput=ref<HTMLInputElement|null>(null);
 const group=ref<Group|null>(null),loading=ref(true),busy=ref(false),failure=ref("");
+const inviteUnavailable=ref(false);
 const voucher=ref(""),quote=ref<Quote|null>(null);
 const partnerVoucherInput = ref<Record<string,string>>(Object.create(null));
 let reviewedVoucherPayload: { code?: string; sellerVoucherCodes?: Record<string,string> } = {};
@@ -174,22 +175,27 @@ function acceptSnapshot(next:Group,select=!group.value?.isMember){
 const checkoutKey=ref(createId());
 const fulfillmentLabels:Record<string,string>={pending:"Chờ duyệt",confirmed:"Đã xác nhận",shipping:"Đang giao",completed:"Đã giao",cancelled:"Đã hủy"};
 async function loadGroup(silent=false):Promise<void>{
-  if(!code.value||disposed)return;
+  if(!code.value||disposed||(silent&&inviteUnavailable.value))return;
   if(inFlight)await inFlight;
   if(disposed)return;
   if(inFlight)return loadGroup(silent);
   const requestedCode=code.value;
   const task=async()=>{
     if(!group.value)loading.value=true;
-    if(!silent)failure.value="";
+    if(!silent){failure.value="";inviteUnavailable.value=false;}
     try{
       const preview=await customer.request<Group>("/commerce/group-orders/invite/"+encodeURIComponent(requestedCode));
       if(requestedCode===code.value&&!disposed){acceptSnapshot(preview);synchronized.value=true;lastSnapshot=Date.now();}
-    }catch{
+    }catch(error){
       if(requestedCode!==code.value||disposed)return;
       synchronized.value=false;
       if(customer.remote&&!customer.connected.value){void router.push({name:"login",query:{redirect:route.fullPath}});return;}
-      if(!silent)failure.value="Không tải được nhóm. Hãy kiểm tra kết nối và thử lại.";
+      if(!silent){
+        inviteUnavailable.value=!groupStage&&!group.value&&(error as {status?:number})?.status===404;
+        failure.value=inviteUnavailable.value
+          ? "Không tìm thấy nhóm. Hãy kiểm tra mã hoặc xin link mời mới."
+          : "Không tải được nhóm. Hãy kiểm tra kết nối và thử lại.";
+      }
     }finally{if(requestedCode===code.value)loading.value=false;}
   };
   inFlight=task();
@@ -374,7 +380,11 @@ onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearI
       </div>
     </template>
     <p v-if="loading" role="status">Đang tải nhóm…</p>
-    <div v-else-if="failure&&!group" role="alert" class="gs-actions">{{failure}} <button class="gs-button" @click="loadGroup()">Thử lại</button></div>
+    <div v-else-if="failure&&!group" class="gs-actions">
+      <span role="alert">{{failure}}</span>
+      <RouterLink v-if="inviteUnavailable" class="gs-button" :to="{name:'group-orders', hash:'#cart-group-order'}">Về Nhóm của tôi</RouterLink>
+      <button v-else type="button" class="gs-button" @click="loadGroup()">Thử lại</button>
+    </div>
     <template v-else-if="group">
       <div v-if="!stageRoom&&isOpen&&group.isMember" v-show="inviteOpen" id="group-invite" class="gs-form">
         <label for="group-invite-url">Link mời tham gia nhóm</label>

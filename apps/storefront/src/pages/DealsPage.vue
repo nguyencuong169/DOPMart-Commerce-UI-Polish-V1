@@ -207,7 +207,7 @@ const snackArtwork = contentArtwork("premium-snack-mobile.webp");
               </p>
               <div class="deals-hero-actions">
                 <button type="button" class="purchase-btn purchase-btn-primary" @click="pick('all')">
-                  Xem món giảm giá →
+                  <span>Xem món giảm giá</span><span aria-hidden="true">→</span>
                 </button>
                 <a class="purchase-text-link deals-voucher-jump" href="#deals-vouchers">Mã ưu đãi</a>
               </div>
