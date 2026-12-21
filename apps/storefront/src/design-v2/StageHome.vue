@@ -13,6 +13,7 @@ import { formatMoney } from '../utils/formatMoney';
 import { connected, request } from '../services/customer';
 import { dealsState, saveVoucher } from '../stores/deals';
 import { pickHeadlineOffer, pickSpotlightCombo, comboDealsOf, maxComboSaving } from '../utils/promoSpotlight';
+import { homeUnitDisplay } from '../utils/homeSaleUnit';
 import { discountPercent } from '../utils/discountPercent';
 import { offerAvailable, stageAvailable, stageComboShelf, stageUnit, type HomeOffer } from './stageMerchandising';
 
@@ -61,12 +62,16 @@ const timeLeft = computed(() => {
   ];
 });
 const ordinary = computed(() => products.filter(p=>p.category!=='combo' && stageAvailable(p)));
-const deals = computed(() => ordinary.value.filter(p=>p.homeShelf==='sale'||(p.homeShelf===undefined&&stageDiscount(p)>0)).slice(0,5));
+const deals = computed(() => ordinary.value.filter(p=>(p.homeShelf==='sale'||p.homeShelf===undefined)&&stageHasDiscount(p)).slice(0,5));
 const fresh = computed(() => ordinary.value.filter(p=>p.homeShelf==='new'||(p.homeShelf===undefined&&p.isNew&&!deals.value.includes(p))).slice(0,3));
 const combos = computed(() => stageComboShelf(products.filter(p=>p.category==='combo' && stageAvailable(p)).slice(0,4)));
 const comboDeals = computed(() => comboDealsOf(products.filter(stageAvailable)));
 const spotlight = computed(() => pickSpotlightCombo(comboDeals.value));
 const comboSaving = computed(() => maxComboSaving(comboDeals.value));
+function stageHasDiscount(p: (typeof products)[number]) {
+  const {price, oldPrice} = homeUnitDisplay(p);
+  return oldPrice != null && oldPrice > price;
+}
 function stageDiscount(p: (typeof products)[number]) {
   const unit = stageUnit(p);
   return discountPercent(unit?.price ?? p.price, unit ? unit.oldPrice : p.oldPrice);

@@ -6,6 +6,7 @@ import * as customer from '../../services/customer';
 import { actions } from '../../runtime/storefront';
 import { products } from '../../stores/catalog';
 import { getProductArtwork } from '../../utils/productArtwork';
+import { smallestHomeUnit, homeUnitDisplay, homeUnitDetailLink } from '../../utils/homeSaleUnit';
 import { stockLimit } from '../../utils/guestCart';
 import { resolveCardPriceUnit } from '../../utils/productCardDisplay';
 import { groupCartEntry, groupCreateNotice, parseGroupInvite, type CreatedGroup } from '../../utils/groupLifecycle';
@@ -14,7 +15,7 @@ import { pickGroupProducts } from '../../utils/groupPicks';
 import DopSelect from '../common/DopSelect.vue';
 
 // Ids of the products already on the page's shelves, so the suggestions here are new to the shopper.
-const props = defineProps<{ excludeIds?: readonly string[] }>();
+const props = defineProps<{ excludeIds?: readonly string[]; smallestUnit?: boolean }>();
 const router = useRouter();
 const duration = ref(30);
 const durationOptions = [
@@ -74,10 +75,20 @@ function handleJoinByCode() {
 }
 
 const failedImages = ref(new Set<string>());
+function unitFor(product: (typeof products)[number]) {
+  return props.smallestUnit ? smallestHomeUnit(product) : undefined;
+}
+function displayFor(product: (typeof products)[number]) {
+  const unit = unitFor(product);
+  return unit ? homeUnitDisplay(product, unit) : product;
+}
+function imageFor(product: (typeof products)[number]) {
+  return getProductArtwork(displayFor(product));
+}
 const groupPicks = computed(() => {
   const available = products.filter(product =>
-    product.category !== 'combo' && stockLimit(product) > 0 &&
-    getProductArtwork(product) && !failedImages.value.has(getProductArtwork(product)),
+    product.category !== 'combo' && stockLimit(product, unitFor(product)?.multiplier) > 0 &&
+    imageFor(product) && !failedImages.value.has(imageFor(product)),
   );
   return pickGroupProducts(available, new Set(props.excludeIds ?? []));
 });
@@ -158,22 +169,22 @@ const groupPicks = computed(() => {
             v-for="product in groupPicks"
             :key="product.id"
             class="group-pick"
-            :to="{ name: 'pdp', query: { id: product.id } }"
+            :to="homeUnitDetailLink(product.id, unitFor(product))"
           >
             <span class="group-pick-stage has-product-floor">
               <img
-                :src="getProductArtwork(product)"
+                :src="imageFor(product)"
                 width="200"
                 height="200"
                 alt=""
                 loading="lazy"
                 decoding="async"
-                @error="failedImages.add(getProductArtwork(product))"
+                @error="failedImages.add(imageFor(product))"
               />
             </span>
             <span>{{ product.name }}</span>
-            <small>{{ resolveCardPriceUnit(product) || product.unit }}</small>
-            <strong>{{ formatMoney(product.price) }}</strong>
+            <small>{{ unitFor(product)?.name || resolveCardPriceUnit(product) || product.unit }}</small>
+            <strong>{{ formatMoney(displayFor(product).price) }}</strong>
           </RouterLink>
         </nav>
       </div>

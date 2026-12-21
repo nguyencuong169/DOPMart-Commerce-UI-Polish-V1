@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { productFloorStyle } from '../utils/productFloor';
+import { useDetailProductFloor } from '../composables/useDetailProductFloor';
 import { stageTones } from '@storefront-pack-tone';
 import BreadcrumbTrail from "../components/common/BreadcrumbTrail.vue";
 import EmptyState from "../components/common/EmptyState.vue";
@@ -43,6 +43,7 @@ import { catalogService } from "../services/catalog";
 import ComboArtwork from "../components/common/ComboArtwork.vue";
 import ProductArtworkImage from "../components/common/ProductArtworkImage.vue";
 import { getProductArtwork, imageForSaleUnit, NO_PRODUCT_ARTWORK } from "../utils/productArtwork";
+import { smallestHomeUnit } from "../utils/homeSaleUnit";
 import { purchasePlan, pairPlan } from "../utils/productPurchase";
 import { stockLimit } from "../utils/guestCart";
 import { discountPercent } from "../utils/discountPercent";
@@ -111,11 +112,14 @@ const detailParents = computed(() => [
 const favorite = computed(
   () => !!p.value && commerce.wishlist.includes(p.value.id),
 );
+// Home cards send an explicit initial choice; ordinary detail links retain their defaults.
+const homeUnitId = computed(() => typeof route.query.homeUnit === "string" ? route.query.homeUnit : "");
 const selectedUnitId = ref<string>("");
 const selectedUnit = computed(() => {
   if (!p.value?.units?.length) return null;
   return (
     p.value.units.find((u) => u.id === selectedUnitId.value) ||
+    (homeUnitId.value ? smallestHomeUnit(p.value) : undefined) ||
     p.value.units.find((u) => u.isDefault) ||
     p.value.units[0]
   );
@@ -124,7 +128,9 @@ const currentUnitPrice = computed(
   () => selectedUnit.value?.price ?? p.value?.price ?? 0,
 );
 const currentUnitOldPrice = computed(
-  () => selectedUnit.value?.oldPrice ?? p.value?.oldPrice ?? null,
+  () => homeUnitId.value && selectedUnit.value
+    ? selectedUnit.value.oldPrice ?? null
+    : selectedUnit.value?.oldPrice ?? p.value?.oldPrice ?? null,
 );
 const { lines: basketLines, blocked: groupBlocked, route: basketRoute, add, forGroup, target } = useBrowseBasket();
 const plan = computed(() =>
@@ -226,10 +232,10 @@ const comboNavigation = computed(() => {
     : products.slice().sort((a,b)=>Number(b.isFeatured)-Number(a.isFeatured));
   return adjacentComboIds(source,p.value.id);
 });
-// A static ambient color wash uses the actual component photography; no generated palette or extra API.
-const detailFloor = computed(() =>
-  comboArt.value.length ? undefined : productFloorStyle(displayProduct.value?.imagePath),
-);
+const detailStage = ref<HTMLElement | null>(null);
+const detailFloor = useDetailProductFloor(detailStage,
+  computed(() => comboArt.value.length ? undefined : displayProduct.value?.imagePath));
+
 const comboContentsLoading = ref(false);
 async function refreshComboContents(){
   if(comboContentsLoading.value)return;
@@ -269,7 +275,7 @@ const details = computed(() =>
   p.value
     ? [
         ["Thương hiệu", p.value.brand],
-        ["Quy cách", (v2 ? selectedUnit.value?.name : undefined) || p.value.unit],
+        ["Quy cách", ((v2 || homeUnitId.value) ? selectedUnit.value?.name : undefined) || p.value.unit],
         ["Xuất xứ", p.value.origin],
         ["Hạn sử dụng", p.value.shelfLife],
       ].filter(([, value]) => value?.trim())
@@ -306,15 +312,17 @@ async function loadProduct() {
     if (v2) loadError.value = false;
     return;
   }
+  const requestedUnit = homeUnitId.value;
   const cached = products.find((item) => item.id === id);
   // Never leave a previous SKU purchasable under a new, uncached URL.
-  if (v2 && !cached && currentProduct.value?.id !== id) currentProduct.value = null;
+  if ((v2 || requestedUnit) && !cached && currentProduct.value?.id !== id) currentProduct.value = null;
   if (cached && currentProduct.value?.id !== id) {
     const currentUnitName = selectedUnit.value?.name;
     currentProduct.value = cached;
     const match = cached.units?.find((u) => u.name === currentUnitName);
     selectedUnitId.value = match ? match.id : (cached.units?.find((u) => u.isDefault) || cached.units?.[0])?.id || "";
   }
+  if (requestedUnit) selectedUnitId.value = requestedUnit;
   if (!currentProduct.value) {
     loading.value = true;
   }
@@ -327,10 +335,13 @@ async function loadProduct() {
     const snapshot = loadProducts();
     const result = await catalogService.detail(id);
     if (seq !== requestId) return;
+    const pendingUnitId = selectedUnitId.value;
     currentProduct.value = result;
     if (result) {
       const currentUnitName = selectedUnit.value?.name;
-      const match = result.units?.find((u) => u.name === currentUnitName);
+      const match = requestedUnit
+        ? result.units?.find((u) => u.id === pendingUnitId) ?? smallestHomeUnit(result)
+        : result.units?.find((u) => u.name === currentUnitName);
       selectedUnitId.value = match ? match.id : (result.units?.find((u) => u.isDefault) || result.units?.[0])?.id || "";
       const upsert = () => {
         const index = products.findIndex((item) => item.id === result.id);
@@ -350,7 +361,10 @@ async function loadProduct() {
     if (seq === requestId) loading.value = false;
   }
 }
-watch(() => route.query.id, loadProduct, { immediate: true });
+watch([() => route.query.id, homeUnitId], ([id, unit], [previousId, previousUnit]) => {
+  if (id === previousId && previousUnit && !unit) selectedUnitId.value = "";
+  void loadProduct();
+}, { immediate: true });
 onBeforeUnmount(() => {
   requestId++;
   closeZoom();
@@ -383,8 +397,8 @@ async function addProduct(buy = false) {
       return;
     if (seq !== requestId || target.value !== destination) return; // Do not redirect a customer who navigated to another item.
     if (buy) {
-      // V2's buy total is for the selected sale unit, not every pack of this SKU.
-      actions.selectOnlyCartItem(v2 && unitId ? `${product.id}:${unitId}` : product.id);
+      // With an explicit unit, buy only that line, not every pack of the SKU.
+      actions.selectOnlyCartItem((v2 || homeUnitId.value) && unitId ? `${product.id}:${unitId}` : product.id);
       actions.proceedToCheckout();
     } else confirm();
   } finally {
@@ -472,7 +486,7 @@ void refreshComboContents();
               <span v-else aria-hidden="true"></span>
               <RouterLink v-if="comboNavigation.next" :to="{name:'pdp',query:{id:comboNavigation.next}}" aria-label="Combo tiếp theo"><ChevronRight :size="20" aria-hidden="true"/></RouterLink>
             </nav>
-            <div class="pdp25-stage"
+            <div ref="detailStage" class="pdp25-stage"
               :class="{ 'pdp25-stage--combo': comboArt.length, 'has-product-floor': detailFloor }"
               :style="detailFloor">
               <span v-if="p.isNew" class="pdp25-new">Mới</span>
@@ -509,7 +523,7 @@ void refreshComboContents();
               </button>
             </div>
             <div v-if="!v2" class="pdp211-quick-facts">
-              <span v-if="p.unit"><PackageCheck :size="17" />{{ p.unit }}</span
+              <span v-if="p.unit || (homeUnitId && selectedUnit?.name)"><PackageCheck :size="17" />{{ (homeUnitId && selectedUnit?.name) || p.unit }}</span
               ><span v-if="p.origin"><Info :size="17" />{{ p.origin }}</span>
             </div>
             <dialog
