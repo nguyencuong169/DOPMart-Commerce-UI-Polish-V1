@@ -65,6 +65,8 @@ Paint the floor with `.product-media::after` on singles and `.commerce223-combo-
 
 **Category navigation.** V3 catalog and combo shelves share one strip immediately below the hero. It pins below the masthead (and the group-shopping signal when present); filters remain in the document flow. On narrow screens the strip scrolls horizontally to keep the selected category visible without scrolling the page.
 
+**Short desktop catalog.** From 1024 CSS pixels wide up to 820 CSS pixels high, trim the banner’s vertical padding and move its smaller decorative word to the right. The category rail, heading type, cards, mobile and dedicated Combo hero retain their own sizing.
+
 **Catalog tools.** Above the results, show the result count once, then Sắp xếp and Lọc. Lọc opens a nonmodal anchored panel on desktop or a modal sheet on mobile. Keep quick filter, stock, price, brand, combo ingredients when available, and display mode in the panel. Count only actual filters; clearing them preserves sort. Other screens keep direct access to their distinct task or status controls (Orders, Wishlist, Notifications, Partner Market).
 
 **Page motion** has three moves, all in `components/stage-page-motion-v3.css`:
