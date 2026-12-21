@@ -9,7 +9,7 @@
   [data-storefront-design="v3"] { --v3-rise:20px; --v3-step:45ms; }
 
   :is(
-    .v2-catalog-stage-line > div > *, .v2-catalog-categories,
+    .v2-catalog-stage-line > div > *,
     .v2-combo-stage-layout > *,
     .v2-deals-stage-inner > :not(.v2-motion-track),
     .v2-office-hero > .v2-office-wrap > *, .market-banner-inner > *,
@@ -41,7 +41,7 @@
     .v2-not-found-copy, .v2-purchase-intro, .v2-cart-empty, .v2-auth-hero-copy, .v2-auth-form, #pdp-view.v2-pdp .pdp25-info,
     .v2-account-metrics, .v2-account-secondary, .v2-orders-board, .group-studio .gs-sections
   ) > :nth-child(n+4) { --v3-order:3; }
-  .v2-catalog-categories, .v2-account-order-board, .v2-orders .customer26-orders-filter { --v3-order:2; }
+  .v2-account-order-board, .v2-orders .customer26-orders-filter { --v3-order:2; }
   .v2-not-found-art > span { --v3-order:3; }
   #cart-view.v2-cart .cart25-row:nth-child(even) { --v3-order:1; }
 

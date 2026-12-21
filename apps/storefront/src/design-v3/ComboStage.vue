@@ -1,7 +1,5 @@
 <script setup lang="ts">
 import { ArrowDown } from '@lucide/vue';
-import { RouterLink } from 'vue-router';
-import BreadcrumbTrail from '../components/common/BreadcrumbTrail.vue';
 import ProductCard from '../components/ProductCard.vue';
 import MotionTrack from './MotionTrack.vue';
 import type { Product } from '../types';
@@ -28,8 +26,4 @@ const emit = defineEmits<{ wish: [id: string] }>();
       </div>
     </div>
   </header>
-  <div class="v2-wrap v2-combo-navigation">
-    <BreadcrumbTrail :parents="[{ label: 'Sản phẩm', to: '/products' }]" current="Combo" />
-    <RouterLink class="v2-combo-all-products" to="/products">Xem tất cả sản phẩm</RouterLink>
-  </div>
 </template>

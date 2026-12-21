@@ -42,6 +42,14 @@ rẽ nhánh bằng `__STOREFRONT_DESIGN__ === 'v3'`; V2 giữ nguyên markup và
 nhánh chung, rồi bỏ mode `storefront-v3`. **Nếu bỏ V3:** xóa `design-v3/`, `styles-v3/`, mode
 `storefront-v3` và các nhánh `v3`. Cả hai cách đều không đụng tới V1.
 
+## Cổng kiểm tra trước khi kết thúc V2
+
+- V3 là đích cho thay đổi mới của **Sân khấu màu**; V2 vẫn là mốc đối chiếu. Bản mặc định V1 và prototype V43 không thuộc đợt chuyển này.
+- Tìm kiếm có từ khóa phải hiện cả món lẻ lẫn combo phù hợp, tách nhóm và dùng chung phân trang. Không báo rỗng nếu chỉ khớp combo. Duyệt danh mục không từ khóa vẫn tách khu Combo.
+- Trước khi bỏ bản build V2, chạy lại trên V3 với dữ liệu thử: tìm/lọc/sắp xếp và Back, ảnh và giá đúng quy cách, chọn giỏ cá nhân/nhóm, áp/xóa/áp lại voucher, review và COD một lần, thành viên/chủ nhóm qua các bước chốt và theo dõi.
+- Khi được duyệt bỏ V2, giữ `?ui=v2` và lựa chọn V2 cũ tương thích bằng cách ánh xạ sang bản Sân khấu đang giữ, không đổi đường dẫn, bộ lọc/hash, giỏ hay phiên. Không xoá thẳng artifact: `apps/api/src/storefront-documents.ts` hiện dùng sự tồn tại của `index-v2.html` để bật bộ đổi giao diện, còn `assemble-dual-preview.mjs` yêu cầu đủ artifact V2. Tách các phụ thuộc đó trước, rà cả selector dev/preview/production, rồi kiểm tra truy cập trực tiếp và tải lại.
+- Giữ một mốc Git đã kiểm chứng để quay lại nếu checkout, link nhóm hoặc đường dẫn cũ lỗi. Không xoá V2 chỉ dựa vào kiểm tra hình ảnh.
+
 ## Ranh giới CSS
 
 - V1: `src/assets/styles/main.css` và scoped styles hiện hữu. V2:

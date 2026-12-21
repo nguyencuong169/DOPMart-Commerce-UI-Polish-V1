@@ -61,7 +61,11 @@ Keep text out of the glow. It is centred on the pack (34% from the top) and ends
 
 Paint the floor with `.product-media::after` on singles and `.commerce223-combo-slot::after` on combos. The older product-card sheet hides `::after`, so the rule must keep `display:block`. A clipped slot needs room under the pack: set `--v2-slot-foot`, which the ellipse uses as its ground line.
 
-**Product screens show singles.** The catalogue, its filters and search, and the suggestion shelves in the cart and the account list single products. When a search or filter also matches combos, one line links to them. Combos live at `/products?category=combo`, on the home and deals stages, and on shelves whose title says combo.
+**Browse shelves show singles.** The catalogue without a keyword and the suggestion shelves in the cart and account list single products. Filter-only browsing may link to matching combos. A keyword search includes both products and combos, under separate headings on the same page, with one count and pagination. Combos live at `/products?category=combo`, on the home and deals stages, and on shelves whose title says combo.
+
+**Category navigation.** V3 catalog and combo shelves share one strip immediately below the hero. It pins below the masthead (and the group-shopping signal when present); filters remain in the document flow. On narrow screens the strip scrolls horizontally to keep the selected category visible without scrolling the page.
+
+**Catalog tools.** Above the results, show the result count once, then Sắp xếp and Lọc. Lọc opens a nonmodal anchored panel on desktop or a modal sheet on mobile. Keep quick filter, stock, price, brand, combo ingredients when available, and display mode in the panel. Count only actual filters; clearing them preserves sort. Other screens keep direct access to their distinct task or status controls (Orders, Wishlist, Notifications, Partner Market).
 
 **Page motion** has three moves, all in `components/stage-page-motion-v3.css`:
 

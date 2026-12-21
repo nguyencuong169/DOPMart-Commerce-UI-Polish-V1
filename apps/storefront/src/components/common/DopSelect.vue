@@ -9,6 +9,7 @@ const props = withDefaults(
     label: string;
     disabled?: boolean;
     showLabel?: boolean;
+    triggerText?: string;
     active?: boolean;
     variant?: 'default' | 'inverse';
     size?: 'md' | 'lg';
@@ -126,7 +127,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', outside));
       :aria-expanded="open"
       @click="open ? close() : show()"
     >
-      <span>{{ selected?.label ?? '—' }}</span>
+      <span>{{ triggerText ?? selected?.label ?? '—' }}</span>
       <ChevronDown :size="15" aria-hidden="true" />
     </button>
     <div

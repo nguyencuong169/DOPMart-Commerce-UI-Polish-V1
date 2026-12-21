@@ -39,6 +39,7 @@ const addingSku = ref<string | null>(null);
 const addFeedback = ref<{ storeId: string; message: string } | null>(null);
 const { add, lines: basketLines, blocked: groupBlocked, forGroup, target } = useBrowseBasket();
 
+const v3 = __STOREFRONT_DESIGN__ === 'v3';
 const openBoothCount = computed(() => partnerStores.filter(st => st.isOpenNow).length);
 const closedBoothCount = computed(() => partnerStores.filter(st => !st.isOpenNow).length);
 const searchTerms = computed(() => normalizeSearch(shopQuery.value).trim().split(/\s+/).filter(Boolean));
@@ -176,7 +177,8 @@ async function quickAddDish(store: PartnerStorePublic, product: Product) {
           </div>
         </header>
         <div :class="stage ? 'market-content v2-office-wrap' : undefined">
-        <p v-if="partnerStores.length" class="market-results" role="status">{{ filteredBooths.length }} / {{ partnerStores.length }} gian hàng</p>
+        <p v-if="partnerStores.length && (!v3 || boothFilter !== 'all' || searchTerms.length)"
+          class="market-results" role="status">{{ filteredBooths.length }} / {{ partnerStores.length }} gian hàng</p>
         <p v-if="addFeedback && !filteredBooths.some(st => st.id === addFeedback?.storeId)" class="market-preview-label" role="status">{{ addFeedback.message }}</p>
         <p v-if="partnerStoresError && partnerStores.length" class="market-stale" role="status">
           Chưa xác nhận được tình trạng của quầy. Bạn vẫn có thể xem thực đơn. <button type="button" @click="loadPartnerStores(true)">Thử lại</button>

@@ -28,6 +28,7 @@ import * as customer from "../services/customer";
 
 const router = useRouter();
 const v2 = __STOREFRONT_DESIGN__ !== "v1";
+const v3 = __STOREFRONT_DESIGN__ === "v3";
 const { lines: basketLines, forGroup, route: basketRoute } = useBrowseBasket();
 const basketCount = computed(() => basketLines.value.reduce((sum, line) => sum + line.qty, 0));
 type StageVoucherStatus = "available" | "expired" | "exhausted" | "scheduled" | "paused" | "archived";
@@ -301,7 +302,7 @@ const snackArtwork = contentArtwork("premium-snack-mobile.webp");
             <p>Giá ưu đãi cập nhật theo từng danh mục.</p>
           </div>
           <div class="v2-deals-shelf-links">
-            <RouterLink class="inline-link" :to="{ name: 'catalog', query: { category: 'combo', quick: 'sale' } }">
+            <RouterLink v-if="!v3" class="inline-link" :to="{ name: 'catalog', query: { category: 'combo', quick: 'sale' } }">
               Xem combo đang giảm <ArrowRight :size="17" aria-hidden="true" />
             </RouterLink>
             <RouterLink class="inline-link" :to="basketRoute">
