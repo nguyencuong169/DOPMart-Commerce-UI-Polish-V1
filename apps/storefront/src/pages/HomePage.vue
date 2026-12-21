@@ -45,18 +45,6 @@ const personalized = computed(
     commerce.wishlist.length > 0 ||
     commerce.cart.length > 0,
 );
-const recommended = computed(() =>
-  recommendations(
-    products.filter((p) => p.category !== "combo"),
-    {
-      mode: "personal",
-      viewed: discovery.viewed,
-      wishlist: commerce.wishlist,
-      cart: commerce.cart,
-      limit: HOME_SHELF_LIMIT,
-    },
-  ),
-);
 // Managed combo offers and ordinary SKUs use the same catalog API.
 const comboItems = computed(() =>
   products.filter((p) => p.category === "combo"),
@@ -64,7 +52,7 @@ const comboItems = computed(() =>
 function isDiscounted(product: Pick<(typeof products)[number], "price" | "oldPrice">) {
   return product.oldPrice != null && product.oldPrice > product.price;
 }
-const shelves = computed(() => {
+const editorialShelves = computed(() => {
   const ordinary = products.filter((p) => p.category !== "combo");
   const deals = ordinary.filter((p) => (p.homeShelf === "sale" || p.homeShelf === undefined) && isDiscounted(homeUnitDisplay(p)));
   const dealIds = new Set(deals.map(p=>p.id));
@@ -77,13 +65,25 @@ const shelves = computed(() => {
     { id: "sale", mode: "sale", title: "DOP Deals", items: deals },
     { id: "combo", mode: "combo", title: "DOP Combo", items: comboItems.value },
     { id: "best", mode: "best", title: "DOP Best Seller", items: best },
-    ...(personalized.value && recommended.value.length
-      ? [{ id: "personal", mode: "all", title: "Dành cho bạn", items: recommended.value }]
-      : []),
   ].map((shelf) => {
     const limit = shelf.id === "combo" ? HOME_COMBO_LIMIT : shelf.id === "sale" ? HOME_DEALS_LIMIT : HOME_SHELF_LIMIT;
     return { ...shelf, limit, items: shelf.items.slice(0, limit) };
   });
+});
+// Recommendations add something different rather than repeat the shelves above.
+const shelves = computed(() => {
+  if (!personalized.value) return editorialShelves.value;
+  const items = recommendations(products.filter((p) => p.category !== "combo"), {
+    mode: "personal",
+    viewed: discovery.viewed,
+    wishlist: commerce.wishlist,
+    cart: commerce.cart,
+    exclude: editorialShelves.value.flatMap((shelf) => shelf.items.map((item) => item.id)),
+    limit: HOME_SHELF_LIMIT,
+  });
+  return items.length
+    ? [...editorialShelves.value, { id: "personal", mode: "all", title: "Gợi ý cho bạn", items, limit: HOME_SHELF_LIMIT }]
+    : editorialShelves.value;
 });
 // Same rounding as the card badge, and sold-out combos never drive the headline.
 const comboSaving = computed(() => maxComboSaving(comboDealsOf(products)));
@@ -229,7 +229,7 @@ onMounted(loadHome);
             :title="shelf.title"
             compact
             :heading-id="shelf.id + '-heading'"
-            action-label="Xem tất cả"
+            :action-label="shelf.id === 'personal' ? undefined : 'Xem tất cả'"
             @action="actions.openCollection(shelf.title, shelf.mode)"
           />
           <div

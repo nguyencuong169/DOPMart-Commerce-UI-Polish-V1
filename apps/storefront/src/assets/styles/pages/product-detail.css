@@ -1664,3 +1664,50 @@
 #pdp-view .pdp-related-grid {
   margin-top: clamp(14px, 1.6vw, 20px);
 }
+
+/* A short shelf keeps ordinary card widths without an empty full-width panel. */
+#pdp-view .pdp25-related.pdp25-related--short {
+  width: min(100%, 35rem);
+  margin-inline: 0 auto;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+}
+
+.storefront-layout #pdp-view .pdp25-related--short .pdp-related-grid.product-grid.commerce-adaptive-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+#pdp-view .pdp25-related--short .commerce-product-card {
+  display: grid;
+  grid-template-columns: clamp(90px, 23vw, 132px) minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  grid-template-areas: "visual copy" "visual price";
+  align-items: center;
+  min-block-size: 0;
+  gap: 6px clamp(8px, 2vw, 16px);
+}
+
+#pdp-view .pdp25-related--short .commerce-card-visual { grid-area: visual; }
+#pdp-view .pdp25-related--short .commerce-card-copy { grid-area: copy; align-self: end; }
+#pdp-view .pdp25-related--short .product-title {
+  min-block-size: 0;
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#pdp-view .pdp25-related--short .product-bottom {
+  grid-area: price;
+  display: flex;
+  align-self: start;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px 8px;
+}
+#pdp-view .pdp25-related--short .product-media {
+  min-block-size: 0;
+  height: auto;
+  aspect-ratio: 1;
+}

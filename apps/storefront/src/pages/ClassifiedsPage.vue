@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { RouterLink } from 'vue-router';
+import BreadcrumbTrail from '../components/common/BreadcrumbTrail.vue';
 import ClassifiedFeed from '../components/ClassifiedFeed.vue';
 </script>
 
 <template>
-  <main class="cf-page container">
-    <nav aria-label="Đường dẫn" class="cf-crumbs"><RouterLink to="/">Trang chủ</RouterLink> / Rao vặt</nav>
+  <main class="cf-page container commerce-community-page">
+    <BreadcrumbTrail current="Rao vặt" />
     <ClassifiedFeed />
   </main>
 </template>

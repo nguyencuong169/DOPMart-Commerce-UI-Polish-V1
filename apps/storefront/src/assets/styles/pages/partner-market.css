@@ -1,12 +1,9 @@
 /* V1 partner directory: each stall is one row. Stall card on the left, its shelf on the right. */
-.market-v1 { padding-block:24px 112px; color:var(--commerce-ink); }
-.market-v1-crumbs { color:var(--commerce-muted); font-size:var(--commerce-breadcrumb-size); }
-.market-v1-crumbs a { color:inherit; }
 
 /* Hero: an awning over the title, the way the stalls themselves are drawn below. */
 .market-v1-hero {
   position:relative; display:flex; align-items:center; justify-content:space-between; gap:24px;
-  margin-block:14px 20px; padding:42px clamp(18px,3vw,36px) 26px;
+  padding:42px clamp(18px,3vw,36px) 26px;
   border:1px solid var(--commerce-line); border-radius:var(--commerce-panel-radius); overflow:hidden;
   background:var(--commerce-action-soft);
 }
@@ -15,7 +12,7 @@
   background:repeating-linear-gradient(90deg,var(--commerce-action) 0 28px,var(--commerce-paper) 28px 56px);
 }
 .market-v1-hero-copy { max-inline-size:62ch; }
-.market-v1-hero h1 { margin:0 0 8px; font:var(--commerce-page-title-font); font-size:clamp(1.8rem,4vw,2.7rem); }
+.market-v1-hero h1 { margin:0 0 8px; }
 .market-v1-hero p { margin:0; color:var(--commerce-muted); font-size:1rem; line-height:1.55; }
 .market-v1-hero-mark { flex:none; color:var(--commerce-action); }
 @media (max-width:640px) { .market-v1-hero-mark { display:none; } }
@@ -114,3 +111,19 @@
 .v1-store-banner .store-banner-back { grid-column:1 / -1; justify-self:start; display:inline-flex; align-items:center; min-block-size:44px; color:inherit; font-weight:800; text-decoration:underline; }
 .v1-store-banner :focus-visible { outline:2px solid var(--stall-ink); outline-offset:2px; }
 @media (max-width:760px) { .v1-store-banner .store-banner-body { grid-template-columns:minmax(0,1fr); } }
+
+@media (max-width: 767px) {
+  .market-v1 .market-tools { gap: 10px; }
+  .market-v1 .v2-booth-filters {
+    flex: 1 1 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    padding: 4px;
+    margin-inline: -4px;
+    scrollbar-width: thin;
+  }
+  .market-v1 .v2-booth-filters button { flex: none; }
+  .market-v1 .market-search { flex: 1 1 100%; }
+  .market-v1 .market-search input { flex: 1; }
+}

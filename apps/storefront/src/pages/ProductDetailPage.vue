@@ -201,12 +201,20 @@ const bundle = computed(() => {
   if (!v2 || !first || !second) return pairPlan(first,second,basketLines.value);
   return {canAdd:first.id!==second.id && canPair(first) && canPair(second), subtotal:pairPrice(first)+pairPrice(second)};
 });
+// V1 lists as many recent products as the home shelves (one full row, up to six).
+const RELATED_LIMIT = 6;
+const recentlyViewed = computed(() =>
+  resolveRecent(products, discovery.viewed, p.value?.id, v2 ? 5 : RELATED_LIMIT),
+);
 const related = computed(() =>
   p.value
     ? recommendations(products, {
         mode: "related",
         anchor: [p.value],
-        exclude: pairChoices.value.map((item) => item.id),
+        exclude: [
+          ...pairChoices.value.map((item) => item.id),
+          ...(!v2 ? recentlyViewed.value.map((item) => item.id) : []),
+        ],
         limit: 10,
       })
     : [],
@@ -264,11 +272,6 @@ function closeZoom() {
   zoomOpen.value = false;
   if (zoomDialog.value?.open) zoomDialog.value.close();
 }
-// V1 lists as many recent products as the home shelves (one full row, up to six).
-const RELATED_LIMIT = 6;
-const recentlyViewed = computed(() =>
-  resolveRecent(products, discovery.viewed, p.value?.id, v2 ? 5 : RELATED_LIMIT),
-);
 const details = computed(() =>
   p.value
     ? [
@@ -1062,12 +1065,13 @@ void refreshComboContents();
         <section
           v-if="!v2 && related.length"
           class="purchase-panel pdp25-related commerce-grid-rail"
+          :class="{ 'pdp25-related--short': related.length <= 2 }"
           aria-label="Sản phẩm liên quan"
         >
           <SectionHeader
             title="Có thể bạn cũng thích"
-            description="Những lựa chọn tương tự phù hợp với khẩu vị của bạn."
-            actionLabel="Xem tất cả →"
+            compact
+            action-label="Xem cùng danh mục"
             @action="actions.openCatalogCategory(p.category)"
           />
           <!-- The same grid as the home shelves: one full row, six on wide screens. -->
