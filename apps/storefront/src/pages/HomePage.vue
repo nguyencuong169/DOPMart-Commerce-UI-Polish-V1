@@ -140,6 +140,7 @@ onMounted(loadHome);
         <div class="container commerce-grid-rail" data-reveal>
           <div class="home-band-head">
             <div class="home-band-copy">
+              <span class="home-shelf-kicker">ĐANG GIẢM GIÁ</span>
               <h2 id="sale-heading" class="section-heading">{{ shelf.title }}</h2>
               <p>{{ dealSaving > 0 ? `Giảm đến ${dealSaving}% hôm nay.` : 'Hàng đang giảm giá tại DOP Mart.' }}</p>
             </div>
@@ -226,7 +227,11 @@ onMounted(loadHome);
             :heading-id="shelf.id + '-heading'"
             :action-label="shelf.id === 'personal' ? undefined : 'Xem tất cả'"
             @action="actions.openCollection(shelf.title, shelf.mode)"
-          />
+          >
+            <template v-if="shelf.id === 'new' || shelf.id === 'best'" #before-title>
+              <span class="home-shelf-kicker">{{ shelf.id === 'new' ? 'MỚI LÊN KỆ' : 'ĐƯỢC MUA NHIỀU' }}</span>
+            </template>
+          </SectionHeader>
           <div
             class="product-grid commerce-shelf-grid commerce-adaptive-grid commerce-adaptive-grid--home"
             :aria-busy="loading"

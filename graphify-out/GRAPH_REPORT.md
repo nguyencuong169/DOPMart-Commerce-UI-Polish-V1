@@ -1,7 +1,7 @@
 # Graph Report - src  (2026-12-21)
 
 ## Corpus Check
-- 1060 files · ~873,896 words
+- 1060 files · ~874,176 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 55 file(s) not represented in the graph (top: .woff2 33, .woff 6, (none) 5)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `ce28d077`
+- Built from commit: `af920d53`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -327,14 +327,14 @@
 ## Surprising Connections (you probably didn't know these)
 - `3. Buttons, forms and layout` --references--> `provideHeaderActions()`  [INFERRED]
   .ui-craft/brief.md → apps/admin/src/composables/useHeaderActions.ts
-- `AdminShell action and period controls` --references--> `provideHeaderActions()`  [INFERRED]
-  .ui-craft/brief.md → apps/admin/src/composables/useHeaderActions.ts
 - `Admin action-state and drawer audit addendum (2026-12-07)` --references--> `useConfirmDialog()`  [INFERRED]
   .ui-craft/brief.md → apps/admin/src/composables/useConfirmDialog.ts
 - `Admin button audit addendum (2026-12-07)` --references--> `useConfirmDialog()`  [INFERRED]
   .ui-craft/brief.md → apps/admin/src/composables/useConfirmDialog.ts
-- `useAdmin` --indirect_call--> `save()`  [INFERRED]
-  apps/admin/src/store.ts → prototypes/storefront-v43/src/storefront/controller.js
+- `AdminShell action and period controls` --references--> `provideHeaderActions()`  [INFERRED]
+  .ui-craft/brief.md → apps/admin/src/composables/useHeaderActions.ts
+- `useShoppingStore` --indirect_call--> `persist()`  [INFERRED]
+  prototypes/storefront-v43/src/stores/storefront.ts → apps/storefront/src/runtime/storefront.ts
 
 ## Import Cycles
 - 2-file cycle: `apps/storefront/src/services/customer.ts -> apps/storefront/src/stores/auth.ts -> apps/storefront/src/services/customer.ts`
@@ -1458,7 +1458,7 @@ Nodes (6): scripts, build, dev, preview, test, typecheck
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `document()` connect `checkoutDraft.ts` to `index-aiVaTCEW.js`?**
-  _High betweenness centrality (0.156) - this node is a cross-community bridge._
+  _High betweenness centrality (0.173) - this node is a cross-community bridge._
 - **Are the 14 inferred relationships involving `startStorefront()` (e.g. with `addedToCart()` and `adSessionChanged()`) actually correct?**
   _`startStorefront()` has 14 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `RFC-4122`, `storefrontVersions` to the rest of the system?**
@@ -1466,7 +1466,7 @@ _Questions this graph is uniquely positioned to answer:_
 - **Should `index-aiVaTCEW.js` be split into smaller, more focused modules?**
   _Cohesion score 0.011523596780484346 - nodes in this community are weakly interconnected._
 - **Why does `useAdmin` connect `PartnerStores.vue` to `stores/catalog.ts`, `app.module.ts`, `OrdersPage.vue`, `startStorefront`, `Inventory.vue`, `PosStockInModal.vue`, `ref_vue`, `AccountPage.vue`, `Receipts.vue`, `Reports.vue`, `AdminNotifications.vue`, `Staff.vue`, `RecordsPage.vue`, `Categories.vue`, `load`?**
-  _High betweenness centrality (0.029) - this node is a cross-community bridge._
+  _High betweenness centrality (0.032) - this node is a cross-community bridge._
 - **Are the 10 inferred relationships involving `createNativeCommerce()` (e.g. with `authenticate()` and `buyNow()`) actually correct?**
   _`createNativeCommerce()` has 10 INFERRED edges - model-reasoned connections that need verification._
 - **Should `CheckoutPage-m46QRk39.js` be split into smaller, more focused modules?**

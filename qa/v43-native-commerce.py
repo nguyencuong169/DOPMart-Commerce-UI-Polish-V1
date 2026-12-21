@@ -70,7 +70,7 @@ with sync_playwright() as p:
     assert api("/commerce/saved-vouchers",token=token)==[{"promotionCode":code, "status":"available"}]
     save("vouchers")
     nav("vi-voucher")
-    expect(page.get_by_text(code,exact=True)).to_be_visible()
+    expect(page.locator(".customer-wallet-card").get_by_text(code,exact=True)).to_be_visible()
     save("wallet")
     nav("combo")
     page.locator("#topbar [data-act=find]:visible").click()

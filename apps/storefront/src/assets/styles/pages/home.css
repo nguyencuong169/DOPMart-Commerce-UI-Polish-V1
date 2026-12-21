@@ -779,7 +779,18 @@
 }
 
 #storefront-view.commerce-home {
-  --home-butter: color-mix(in srgb, var(--commerce-promo-gold) 55%, var(--commerce-paper));
+  /* Same color stops, reversed above the team banner. No scroll or carousel dependency. */
+  --home-ground: color-mix(in srgb, var(--accent) 9%, var(--commerce-paper));
+  --home-waterfall-gold: color-mix(in srgb, var(--accent) 58%, var(--commerce-paper));
+  --home-waterfall-edge: color-mix(in srgb, var(--accent) 87%, var(--commerce-paper));
+  --home-waterfall-stops: var(--home-ground) 0%,
+    color-mix(in srgb, var(--accent) 24%, var(--commerce-paper)) 32%,
+    color-mix(in srgb, var(--accent) 42%, var(--commerce-paper)) 66%,
+    var(--home-waterfall-gold) 100%;
+  --home-waterfall-cap: var(--home-waterfall-gold) 0%, var(--home-waterfall-edge) 100%;
+  --home-footer-warm: color-mix(in srgb, var(--commerce-promo-gold) 28%, var(--commerce-neutral));
+  --home-footer-end: color-mix(in srgb, var(--commerce-promo-gold) 48%, var(--commerce-control-line));
+  background: var(--home-ground);
   --home-mint: color-mix(in srgb, var(--pantry-green) 15%, var(--commerce-paper));
   --home-curve: clamp(6px, 1.2vw, 22px);
   --home-space: clamp(16px, 1.8vw, 22px);
@@ -927,7 +938,7 @@
 #storefront-view.commerce-home > #categories-bar.commerce-categories:not(#hero-section) {
   position: relative;
   padding-top: clamp(24px, 2.5vw, 34px);
-  background: linear-gradient(var(--home-butter), transparent);
+  background: linear-gradient(0deg, var(--home-waterfall-cap));
 }
 
 #storefront-view.commerce-home > #categories-bar::before {
@@ -936,8 +947,16 @@
   inset: auto 0 100%;
   height: var(--home-curve);
   border-radius: 50% 50% 0 0 / 100% 100% 0 0;
-  background: var(--home-butter);
+  background: var(--home-waterfall-edge);
   pointer-events: none;
+}
+
+#storefront-view.commerce-home > #new-shelf {
+  background: linear-gradient(0deg, var(--home-waterfall-stops));
+}
+
+#storefront-view.commerce-home > #group-order-banner {
+  background: var(--home-ground);
 }
 
 /* #sale-shelf and #combo-shelf paint their own bands in home-deals.css. */
@@ -1068,12 +1087,13 @@
   content: "";
   display: block;
   block-size: calc(clamp(14px, 1.25vw, 18px) + var(--home-curve));
-  background: var(--v1-home-tail, transparent);
+  background: linear-gradient(var(--v1-home-tail, var(--home-ground)), var(--home-footer-end));
 }
 
+#storefront-view.commerce-home:has(> #best-shelf:last-child) { --v1-home-tail: var(--home-footer-warm); }
 #storefront-view.commerce-home:has(> #personal-shelf:last-child) { --v1-home-tail: var(--home-mint); }
-#storefront-view.commerce-home:has(> #combo-shelf:last-child) { --v1-home-tail: var(--home-butter); }
-#storefront-view.commerce-home:has(> #sale-shelf:last-child) { --v1-home-tail: var(--commerce-action); }
+#storefront-view.commerce-home:has(> #combo-shelf:last-child) { --v1-home-tail: var(--commerce-action); }
+#storefront-view.commerce-home:has(> #sale-shelf:last-child) { --v1-home-tail: var(--home-waterfall-gold); }
 
 .storefront-layout:not([data-stage-page]):has(> .storefront-content > #storefront-view.commerce-home) > .site-footer.commerce-footer {
   position: relative;

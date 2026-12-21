@@ -7,6 +7,7 @@ const emit=defineEmits<{action:[]}>();
   <div class="section-head commerce218-section-head" :class="{ 'section-head--compact': compact }">
     <div class="commerce218-heading-copy">
       <p v-if="kicker && !compact" class="section-kicker">{{kicker}}</p>
+      <slot name="before-title" />
       <h2 :class="['section-heading',{'section-heading--icon':$slots.icon}]" :id="headingId"><slot name="icon"/>{{title}}</h2>
       <p v-if="description && !compact" class="section-eyebrow shelf-description">{{description}}</p>
       <div v-else-if="$slots.eyebrow && !compact" class="section-eyebrow"><slot name="eyebrow"/></div>
