@@ -115,6 +115,17 @@
   }
   .v2-card-slot:first-child:not(:last-child) img { transform:rotate(var(--v2-duo-tilt,0deg)) translateX(var(--v2-duo-shift,0px)); }
   .v2-card-slot:last-child:not(:first-child) img { transform:rotate(calc(-1 * var(--v2-duo-tilt,0deg))) translateX(calc(-1 * var(--v2-duo-shift,0px))); }
+  /* For three packs, lift the middle one as the other two lean in. */
+  .v2-card-photos[data-count="3"] > .v2-card-slot:nth-child(2) > img {
+    transform:translateY(calc(-.55 * var(--v2-duo-shift,0px)));
+  }
+  /* Four packs answer in two pairs: 1 ↔ 2 and 3 ↔ 4. */
+  .v2-card-photos[data-count="4"] > .v2-card-slot > img {
+    --v2-pair-direction:1;
+    transform:translateX(calc(var(--v2-pair-direction) * min(var(--v2-duo-shift,0px),12%)))
+      rotate(calc(var(--v2-pair-direction) * var(--v2-duo-tilt,0deg)));
+  }
+  .v2-card-photos[data-count="4"] > .v2-card-slot:nth-child(even) > img { --v2-pair-direction:-1; }
 }
 .v2-stage-home :is(.v2-act,.v2-pick):active:not(:disabled) { scale:.97; }
 
