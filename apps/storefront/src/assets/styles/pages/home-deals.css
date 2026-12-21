@@ -1,7 +1,7 @@
 /*
  * Home · DOP Deals and DOP Combo.
- * Deals: shared product cards on a red band, then a full-bleed voucher link.
- * Combo: a cream band with the shared combo cards in one grid, closed by an "all combos" cell.
+ * Deals resumes the golden waterfall at the team banner and ends at the voucher.
+ * Combo owns the full red band. Product cards keep their original paper and artwork.
  * Loaded last so these shelf layouts win over the shared card grids.
  */
 
@@ -9,8 +9,8 @@
 #storefront-view.commerce-home > #sale-shelf.home-deals:not(#hero-section) {
   --deals-ink: var(--commerce-ink);
   padding-block: clamp(22px, 3vw, 40px);
-  background: var(--commerce-action);
-  color: var(--commerce-paper);
+  background: linear-gradient(180deg, var(--home-waterfall-stops));
+  color: var(--commerce-ink);
 }
 
 #storefront-view.commerce-home > #sale-shelf.home-deals::before,
@@ -49,8 +49,8 @@
   outline-offset: 2px;
 }
 
-#storefront-view.commerce-home #sale-shelf .home-band-head :is(.section-heading, p) {
-  color: var(--commerce-paper);
+#storefront-view.commerce-home #sale-shelf .home-band-head .section-heading {
+  color: var(--commerce-action-hover);
 }
 
 #storefront-view.commerce-home #sale-shelf .home-band-head .section-heading::before {
@@ -64,33 +64,33 @@
   gap: 10px;
 }
 
-/* The shared cards sit on the red band as they are; the grid adds no outer margin. */
+/* The grid adds no outer margin. */
 #storefront-view.commerce-home #sale-shelf .home-deals-tiles {
   margin: 0;
 }
 
-/* On red, the action is a white pill with red text. */
+/* The action uses the regular red commerce accent on the light band. */
 #storefront-view.commerce-home #sale-shelf .home-band-action {
   border-color: transparent;
-  background: var(--commerce-paper);
-  color: var(--commerce-action-hover);
+  background: var(--commerce-action-hover);
+  color: var(--commerce-paper);
 }
 
 #storefront-view.commerce-home #sale-shelf .home-band-action:is(:hover, :active) {
-  background: var(--accent);
-  color: var(--commerce-ink);
+  background: color-mix(in srgb, var(--commerce-action-hover) 75%, var(--gray-700));
+  color: var(--commerce-paper);
 }
 
 #storefront-view.commerce-home #sale-shelf .home-band-action:focus-visible {
-  outline-color: var(--accent);
+  outline-color: var(--commerce-focus);
 }
 
 /* Full-bleed entry to the voucher section, with content on the same rail. */
 #storefront-view.commerce-home > #home-voucher-break {
-  background: var(--accent);
+  background: linear-gradient(180deg, var(--home-waterfall-cap));
   color: var(--commerce-ink);
 }
-#storefront-view.commerce-home:has(> #home-voucher-break:last-child) { --v1-home-tail: var(--accent); }
+#storefront-view.commerce-home:has(> #home-voucher-break:last-child) { --v1-home-tail: var(--home-waterfall-edge); }
 #home-voucher-break .deals-voucher-inner {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
@@ -151,7 +151,7 @@
 /* ── DOP Combo ─────────────────────────────────────────────── */
 #storefront-view.commerce-home > #combo-shelf.home-combos:not(#hero-section) {
   padding-block: clamp(22px, 3vw, 40px);
-  background: var(--home-butter);
+  background: var(--commerce-action);
 }
 
 #storefront-view.commerce-home > #combo-shelf.home-combos::before,
@@ -160,16 +160,25 @@
 }
 
 #storefront-view.commerce-home #combo-shelf .home-band-head :is(.section-heading, p) {
-  color: var(--commerce-ink);
+  color: var(--commerce-paper);
 }
 
 #storefront-view.commerce-home #combo-shelf .home-band-head p strong {
-  color: var(--commerce-action-hover);
+  color: var(--commerce-paper);
   font-weight: 700;
 }
 
+#storefront-view.commerce-home #combo-shelf .home-band-action {
+  background: var(--home-ground);
+  border-color: transparent;
+  color: var(--commerce-action-hover);
+}
 #storefront-view.commerce-home #combo-shelf .home-band-action:is(:hover, :active) {
-  background: var(--commerce-action-hover);
+  background: var(--accent);
+  color: var(--commerce-ink);
+}
+#storefront-view.commerce-home #combo-shelf .home-band-action:focus-visible {
+  outline-color: var(--accent);
 }
 
 /* The "all combos" cell spans the columns the last row leaves empty.
@@ -184,10 +193,10 @@
   gap: 10px;
   min-height: 64px;
   padding: 18px;
-  border: 2px dashed color-mix(in srgb, var(--commerce-action) 45%, transparent);
+  border: 2px dashed color-mix(in srgb, var(--home-ground) 85%, var(--commerce-action));
   border-radius: var(--commerce-card-radius);
-  background: color-mix(in srgb, var(--commerce-paper) 55%, transparent);
-  color: var(--commerce-action-hover);
+  background: var(--commerce-action-hover);
+  color: var(--home-ground);
   font: italic 900 clamp(18px, 1.6vw, 24px)/1.2 var(--font-heading);
   letter-spacing: -0.02em;
   cursor: pointer;
@@ -200,7 +209,7 @@
 }
 
 #storefront-view.commerce-home #combo-shelf .home-combo-more--grid:focus-visible {
-  outline: 2px solid var(--commerce-focus);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -259,4 +268,53 @@
     grid-column: auto;
     justify-self: stretch;
   }
+}
+
+
+/* Small labels distinguish the three editorial shelves without duplicating other headers. */
+#storefront-view.commerce-home > #new-shelf {
+  --home-shelf-ink: var(--commerce-action-hover);
+  --home-kicker-paper: var(--home-ground);
+}
+#storefront-view.commerce-home > #sale-shelf {
+  --home-shelf-ink: var(--commerce-action-hover);
+  --home-kicker-paper: var(--home-waterfall-gold);
+}
+#storefront-view.commerce-home > #best-shelf {
+  --home-shelf-ink: color-mix(in srgb, var(--pantry-green) 70%, var(--gray-700));
+  --home-kicker-paper: color-mix(in srgb, var(--pantry-green) 23%, var(--commerce-paper));
+  background:
+    radial-gradient(ellipse at 83% 12%, var(--home-kicker-paper), transparent 74%),
+    linear-gradient(var(--home-mint), var(--home-ground) 74%, var(--home-footer-warm));
+}
+#storefront-view.commerce-home .home-shelf-kicker {
+  display: table;
+  margin: 0 0 6px;
+  padding: 4px 8px;
+  border-radius: 5px;
+  background: var(--home-kicker-paper);
+  color: var(--home-shelf-ink);
+  font: 800 11px/1.2 var(--font-body);
+  letter-spacing: .065em;
+}
+#storefront-view.commerce-home > :is(#new-shelf, #best-shelf) .section-head .section-heading {
+  margin: 0;
+  color: var(--home-shelf-ink);
+  font: italic 900 clamp(24px, 2.6vw, 38px)/1.1 var(--font-heading);
+  letter-spacing: -.03em;
+}
+#storefront-view.commerce-home > :is(#new-shelf, #sale-shelf, #best-shelf) .section-head .section-heading::before {
+  background: var(--home-shelf-ink);
+}
+#storefront-view.commerce-home > #sale-shelf .home-band-head .section-heading::before {
+  background: var(--home-shelf-ink);
+}
+#storefront-view.commerce-home > :is(#new-shelf, #best-shelf) .section-head .inline-link {
+  color: var(--home-shelf-ink);
+}
+#storefront-view.commerce-home > :is(#new-shelf, #best-shelf) .section-head .inline-link:focus-visible {
+  outline-color: var(--home-shelf-ink);
+}
+#storefront-view.commerce-home > #combo-shelf .home-band-head .section-heading::before {
+  background: var(--accent);
 }
