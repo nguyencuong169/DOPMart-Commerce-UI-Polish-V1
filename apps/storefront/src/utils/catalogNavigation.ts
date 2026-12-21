@@ -1,12 +1,14 @@
+import type { CatalogSource } from './v1SellerDisplay';
+
 // All catalog navigation state is shareable in the URL, including the result page.
 export interface CatalogFilters {
-  category: string; quick: string; query: string; brand: string; store: string;
+  category: string; quick: string; query: string; brand: string; store: string; source: CatalogSource;
   maxPrice: number; inStock: boolean; outOfStock: boolean; sort: string; page: number;
 }
 // Keep page boundaries stable as the responsive grid changes column count.
 export const PAGE_SIZE = 12;
 export const DEFAULT_FILTERS: CatalogFilters = {
-  category:'all', quick:'all', query:'', brand:'', store:'', maxPrice:0, inStock:false, outOfStock:false, sort:'popular', page:1,
+  category:'all', quick:'all', query:'', brand:'', store:'', source:'all', maxPrice:0, inStock:false, outOfStock:false, sort:'popular', page:1,
 };
 const stringOf = (value: unknown) => typeof value === 'string' ? value.trim() : '';
 const integerOf = (value: unknown, fallback: number) => {
@@ -27,6 +29,7 @@ export function readCatalogQuery(query: Record<string, unknown>): CatalogFilters
     query: stringOf(query.q).slice(0,120),
     brand: stringOf(query.brand),
     store,
+    source: query.source === 'dop' || query.source === 'partner' ? query.source : 'all',
     maxPrice: integerOf(query.maxPrice,0),
     inStock: query.inStock === '1',
     outOfStock: query.inStock === '0',
@@ -41,6 +44,7 @@ export function writeCatalogQuery(filters: CatalogFilters): Record<string,string
     ...(filters.query ? {q:filters.query}:{}),
     ...(filters.brand ? {brand:filters.brand}:{}),
     ...(filters.store ? {store:filters.store}:{}),
+    ...(filters.source !== 'all' ? {source:filters.source}:{}),
     ...(filters.maxPrice ? {maxPrice:String(filters.maxPrice)}:{}),
     ...(filters.inStock ? {inStock:'1'}:filters.outOfStock?{inStock:'0'}:{}),
     ...(filters.sort !== 'popular' ? {sort:filters.sort}:{}),

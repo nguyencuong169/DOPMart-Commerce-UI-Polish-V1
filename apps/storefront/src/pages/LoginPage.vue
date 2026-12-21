@@ -45,6 +45,8 @@ const authModes = [
   { key: "signin", title: "Chào mừng trở lại", register: false },
   { key: "signup", title: "Tạo tài khoản", register: true },
 ] as const;
+const v3 = __STOREFRONT_DESIGN__ === "v3";
+const visibleAuthModes = computed(() => v3 ? authModes.filter((mode) => mode.register === isReg.value) : authModes);
 type AuthMode = typeof authModes[number]["key"];
 const stageForms = reactive({
   signin: { name: "", contact: "", password: "", failure: "", visible: false },
@@ -144,7 +146,7 @@ function changeMode(register = !isReg.value) {
         </div>
         <div aria-hidden="true" class="v2-auth-art"><span></span></div>
       </section>
-      <form v-for="mode in authModes" :key="mode.key" class="v2-auth-form"
+      <form v-for="mode in visibleAuthModes" :key="mode.key" class="v2-auth-form"
         :data-current="isReg === mode.register" :aria-labelledby="`v2-${mode.key}-heading`"
         :aria-busy="customer.busy.value || undefined" @submit.prevent="submit(mode.key)">
         <div class="v2-auth-choices" role="group" aria-label="Đăng nhập hoặc đăng ký">

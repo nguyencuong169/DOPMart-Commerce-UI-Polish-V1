@@ -21,7 +21,7 @@
   background-color: var(--bg-page);
   color: var(--text-primary);
   font-size: var(--text-lg);
-  font-weight: 600;
+  font-weight: var(--v2-weight-semibold);
   line-height: 1;
   display: inline-flex;
   align-items: center;
@@ -76,7 +76,7 @@
 
 .modal-title {
   font-size: var(--text-md);
-  font-weight: 700;
+  font-weight: var(--v2-weight-bold);
   margin: 0;
 }
 
@@ -87,7 +87,7 @@
 .form-label {
   display: block;
   font-size: var(--text-xs);
-  font-weight: 600;
+  font-weight: var(--v2-weight-semibold);
   margin-bottom: var(--space-1-25);
   color: var(--text-primary);
 }
@@ -120,7 +120,7 @@
   padding: var(--space-2-5) var(--space-4-5);
   border-radius: var(--radius-pill);
   font-size: var(--text-sm);
-  font-weight: 600;
+  font-weight: var(--v2-weight-semibold);
   box-shadow: var(--shadow-float);
   opacity: 0;
   pointer-events: none;
@@ -229,8 +229,8 @@
   color: var(--commerce-paper);
   border: 1px solid color-mix(in srgb, var(--commerce-paper) 14%, transparent);
   box-shadow: 0 12px 28px color-mix(in srgb, var(--commerce-ink) 28%, transparent);
-  font-size: 13px;
-  font-weight: 600;
+  font-size: var(--v2-text-secondary);
+  font-weight: var(--v2-weight-semibold);
   line-height: 1.55;
   bottom: calc(22px + env(safe-area-inset-bottom));
 }
@@ -369,8 +369,8 @@
 }
 
 .pdp211-dialog-inner p {
-  font-weight: 650;
-  font-size: 14px;
+  font-weight: var(--v2-weight-semibold);
+  font-size: var(--v2-text-secondary);
   padding: 8px 40px 4px;
   overflow-wrap: anywhere;
 }
@@ -392,7 +392,7 @@
   padding: 10px 12px;
   border: 1px solid var(--commerce-action);
   border-radius: 8px;
-  font-size: 12px;
+  font-size: var(--v2-stage-label-size);
   line-height: 1.5;
   margin: 0 0 14px;
 }
@@ -400,7 +400,7 @@
 .commerce214-stale .purchase-text-link {
   min-height: 32px;
   color: var(--commerce-action-hover);
-  font-weight: 700;
+  font-weight: var(--v2-weight-bold);
 }
 
 @media (max-width: 767px) {
@@ -423,7 +423,7 @@
   background: var(--commerce-paper);
   color: var(--commerce-action-hover);
   border-radius: 8px;
-  font-weight: 750;
+  font-weight: var(--v2-weight-bold);
   text-decoration: none;
   white-space: nowrap;
 }
@@ -442,7 +442,7 @@
   background: var(--commerce-paper);
   color: var(--commerce-action-hover);
   font: inherit;
-  font-weight: 750;
+  font-weight: var(--v2-weight-bold);
   cursor: pointer;
 }
 .commerce27-toast button.commerce215-toast-action:hover {
@@ -682,7 +682,7 @@
     max-width: 460px;
     padding: 8px 10px 8px 12px;
     border-radius: 12px;
-    font-size: 12.5px;
+    font-size: var(--v2-stage-label-size);
     line-height: 1.35;
     top: 58px;
     bottom: auto;
@@ -710,8 +710,8 @@
     min-height: 40px;
     height: 40px;
     padding: 0 12px;
-    font-size: 12px;
-    font-weight: 700;
+    font-size: var(--v2-stage-label-size);
+    font-weight: var(--v2-weight-bold);
     white-space: nowrap;
     border-radius: 8px;
     background: var(--commerce-paper);

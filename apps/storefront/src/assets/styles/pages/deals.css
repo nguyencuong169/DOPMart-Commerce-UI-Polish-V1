@@ -1056,7 +1056,7 @@
 }
 
 #deals-view .deals-hero-visual {
-  background: transparent;
+  background: var(--commerce-media-bg);
   border: 0;
   border-radius: 0;
   padding: clamp(4px, 1vw, 12px);
@@ -1304,7 +1304,7 @@
     padding: 6px;
     border: 0;
     border-radius: 16px;
-    background: color-mix(in srgb, var(--commerce-neutral) 70%, var(--commerce-paper));
+    background: var(--commerce-media-bg);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1437,3 +1437,51 @@
 }
 
 
+
+/* Same V1 listing hierarchy as Catalog, without duplicating its filter controls. */
+#deals-view #deals-hot-shelf:has(.v1-deals-list-panel) { background:transparent; }
+#deals-view .v1-deals-list-panel {
+  border:1px solid var(--commerce-line); border-radius:15px;
+  background:var(--commerce-paper); padding:0 clamp(8px,1.3vw,19px) 16px; width:100%;
+}
+#deals-view .v1-deals-list-head {
+  display:flex; justify-content:space-between; align-items:center; gap:12px; min-height:70px;
+  border-bottom:1px solid var(--commerce-line); margin:0 0 16px; padding-block:8px;
+}
+#deals-view .v1-deals-list-head .section-heading {
+  font-size:clamp(17px,1.65vw,25px); margin:0; line-height:1.18;
+}
+#deals-view .v1-deals-list-head p { font-size:12px; color:var(--commerce-muted); margin:4px 0 0; }
+#deals-view .v1-deals-list-tools { flex:none; display:flex; gap:10px; align-items:center; }
+#deals-view .v1-deals-list-tools :is(.dop-select-trigger,.v1-deals-list-cart) {
+  min-height:38px; white-space:nowrap; font-size:13px;
+}
+#deals-view .v1-deals-list-tools .v1-deals-list-cart {
+  display:inline-flex; align-items:center; gap:4px; padding:0 4px; color:var(--commerce-action-hover);
+}
+@media (max-width:600px) {
+  #deals-view .v1-deals-list-head { gap:7px; margin-bottom:9px; }
+  #deals-view .v1-deals-list-head .section-heading { font-size:16px; }
+  #deals-view .v1-deals-list-head p { display:none; }
+  #deals-view .v1-deals-list-tools { gap:5px; }
+  #deals-view .v1-deals-list-tools :is(.dop-select-trigger,.v1-deals-list-cart) { font-size:11px; min-height:44px; }
+  #deals-view .v1-deals-list-tools .dop-select-trigger { padding-inline:6px; }
+  #deals-view .v1-deals-list-cart svg { display:none; }
+}
+
+#deals-view .deals-hero-actions .purchase-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+@media (max-width: 359px) {
+  #deals-view .deals-hero-card .deals-hero-grid {
+    grid-template-columns: minmax(0, 1fr) 80px;
+    gap: 8px;
+  }
+  #deals-view .deals-hero-visual { width: 80px; height: 80px; }
+  #deals-view .deals-hero-visual img { max-height: 68px; }
+  #deals-view .deals-hero-actions .purchase-btn-primary { padding-inline: 10px; }
+}

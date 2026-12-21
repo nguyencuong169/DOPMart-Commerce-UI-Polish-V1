@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, reactive, ref, watchEffect } from "vue";
 import { useRouter } from "vue-router";
+import PartnerRevenuePanel from "../components/PartnerRevenuePanel.vue";
 import KpiTicketCard from "../components/common/KpiTicketCard.vue";
 import PosAlertBar from "../components/common/PosAlertBar.vue";
 import PosButton from "../components/common/PosButton.vue";
@@ -43,6 +44,9 @@ const {
 const mayManage = computed(() =>
   ["SUPER_ADMIN", "STORE_MANAGER", "PRODUCT_MANAGER"].includes(staff.value?.role ?? ""),
 );
+
+const maySeeRevenue = computed(() => ["SUPER_ADMIN", "STORE_MANAGER"].includes(staff.value?.role ?? ""));
+const revenueRefresh = ref(0);
 
 type StatusFilter = "ALL" | PartnerStoreStatus;
 const statusFilter = ref<StatusFilter>("ALL");
@@ -189,7 +193,7 @@ const kpiItems = computed<KpiMetricItem[]>(() => [
   },
   {
     id: "SKUS",
-    code: "Ký gửi",
+    code: "Liên kết",
     tag: "SKU",
     label: "Sản phẩm gắn gian hàng",
     value: `${totalLinkedSkus.value}`,
@@ -212,6 +216,7 @@ function handleKpiSelect(id: string) {
 
 const statusTabs = computed(() => [
   { value: "ALL" as const, label: "Tất cả", count: s.partnerStores.length },
+  { value: "PENDING" as const, label: "Chờ duyệt", count: s.partnerStores.filter(st => st.status === "PENDING").length },
   {
     value: "ACTIVE" as const,
     label: "Đang hoạt động",
@@ -249,11 +254,17 @@ function availabilityMeta(store: PartnerStoreAdmin): {
   tone: "neon" | "amber" | "coral" | "sky";
   sub: string;
 } {
+  if (store.status === "PENDING") {
+    return { label: "Chờ duyệt hồ sơ", tone: "amber", sub: "Chưa hiển thị cho khách" };
+  }
   if (store.status === "ARCHIVED") {
     return { label: "Đã lưu trữ", tone: "sky", sub: "Ẩn khỏi Storefront" };
   }
   if (store.status === "PAUSED") {
     return { label: "Đang tạm nghỉ", tone: "amber", sub: "Khóa thêm giỏ & đặt mua" };
+  }
+  if (store.status === "ACTIVE" && store.availability === "paused") {
+    return { label: "Chủ quầy tạm nghỉ", tone: "amber", sub: "Chủ quầy có thể mở bán lại" };
   }
   if (!store.isOpenNow) {
     return { label: "Ngoài giờ mở bán", tone: "amber", sub: "Tự mở lại theo khung giờ" };
@@ -273,6 +284,7 @@ async function refreshAll(notify = false) {
   if (!s.partnerStores.length) loadingInitial.value = true;
   error.value = "";
   conflictNotice.value = "";
+  if (notify) revenueRefresh.value++;
   try {
     await Promise.all([s.loadPartnerStores(), s.load()]);
     if (notify) showToast("Đã cập nhật danh sách gian hàng & SKU liên kết", "neon");
@@ -335,7 +347,7 @@ function startCreate() {
 }
 
 function startEdit(store: PartnerStoreAdmin) {
-  if (!mayManage.value || busy.value) return;
+  if (!mayManage.value || busy.value || store.selfManaged) return;
   clearFieldErrors();
   editing.value = true;
   selectedId.value = store.id;
@@ -460,7 +472,13 @@ async function toggleStoreStatus(store: PartnerStoreAdmin, targetStatus: Partner
   if (!mayManage.value || busy.value || confirmOpen.value) return;
   const count = effectiveTotalProducts(store);
   const meta =
-    targetStatus === "PAUSED"
+    store.status === "PENDING" && targetStatus === "ACTIVE"
+      ? {
+          title: "Duyệt mở gian hàng?",
+          message: `Cho phép “${store.name}” mở gian hàng. Chủ gian hàng tự quản lý hàng hóa, tồn kho, voucher và giao đơn.`,
+          tone: "neon" as const,
+        }
+      : targetStatus === "PAUSED"
       ? {
           title: "Tạm nghỉ nhận đơn?",
           message: `Tạm nghỉ gian hàng “${store.name}”? ${count} SKU liên kết (và các combo chứa món của quầy) sẽ ngừng nhận đơn mới ngay lập tức trên Storefront, tồn kho vật lý được giữ nguyên.`,
@@ -490,7 +508,7 @@ async function toggleStoreStatus(store: PartnerStoreAdmin, targetStatus: Partner
     }
     showToast(
       targetStatus === "ACTIVE"
-        ? `Đã mở nhận đơn // ${updated.name}`
+        ? (store.status === "PENDING" ? `Đã duyệt mở gian hàng // ${updated.name}` : `Đã mở nhận đơn // ${updated.name}`)
         : targetStatus === "PAUSED"
           ? `Đã tạm nghỉ // ${updated.name}`
           : `Đã lưu trữ // ${updated.name}`,
@@ -509,7 +527,7 @@ async function toggleStoreStatus(store: PartnerStoreAdmin, targetStatus: Partner
 }
 
 async function requestDeleteStore(store: PartnerStoreAdmin) {
-  if (!mayManage.value || busy.value || confirmOpen.value || deleteImpact.value) return;
+  if (!mayManage.value || busy.value || confirmOpen.value || deleteImpact.value || store.selfManaged) return;
   const count = effectiveTotalProducts(store);
   if (count > 0) {
     deleteImpact.value = {
@@ -600,6 +618,8 @@ watchEffect(() =>
       />
     </section>
 
+    <PartnerRevenuePanel v-if="maySeeRevenue" :refresh-key="revenueRefresh" />
+
     <section
       v-if="!loadingInitial || s.partnerStores.length"
       class="receipt-ticket pos-data-panel"
@@ -609,14 +629,14 @@ watchEffect(() =>
       <div class="panel-head partner-panel-head">
         <div>
           <h2>Danh sách gian hàng liên kết</h2>
-          <p>Kiểm soát trạng thái nhận đơn, khung giờ mở bán (giờ Việt Nam) và danh mục SKU ký gửi của từng quầy.</p>
+          <p>Duyệt hồ sơ và theo dõi trạng thái nhận đơn. Quầy tự vận hành tự quản hàng hóa, tồn kho và giao đơn.</p>
         </div>
         <div class="act-group">
           <span class="tag-pos tag-pos--sky">{{ filteredStores.length }} / {{ s.partnerStores.length }} QUẦY</span>
         </div>
       </div>
 
-      <div class="partner-filter-bar" role="tablist" aria-label="Lọc trạng thái gian hàng">
+      <div class="partner-filter-bar" role="group" aria-label="Lọc trạng thái gian hàng">
         <button
           v-for="tab in statusTabs"
           :key="tab.value"
@@ -663,6 +683,7 @@ watchEffect(() =>
                     </button>
                     <div class="partner-sub-row">
                       <span class="mono partner-slug">{{ st.id }}</span>
+                      <span v-if="st.selfManaged" class="tag-pos tag-pos--sky">Tự vận hành</span>
                       <span v-if="st.tagline" class="partner-tagline">· {{ st.tagline }}</span>
                     </div>
                   </div>
@@ -670,7 +691,7 @@ watchEffect(() =>
               </td>
               <td>
                 <div class="partner-contact">
-                  <strong>{{ st.ownerName || "Chưa gán chủ quầy" }}</strong>
+                  <strong>{{ st.ownerName || (st.selfManaged ? "Có tài khoản chủ quầy" : "Chưa gán chủ quầy") }}</strong>
                   <small>{{ st.contactInfo || "Chưa có thông tin liên hệ" }}</small>
                 </div>
               </td>
@@ -686,7 +707,8 @@ watchEffect(() =>
               </td>
               <td>
                 <div class="partner-sku-cell">
-                  <button
+                  <small v-if="st.selfManaged">{{ st.activeProducts }} đang bán / {{ effectiveTotalProducts(st) }} SKU</small>
+                  <button v-else
                     type="button"
                     class="act-btn partner-sku-link"
                     :aria-label="`Xem ${effectiveTotalProducts(st)} SKU của ${st.name}`"
@@ -694,10 +716,10 @@ watchEffect(() =>
                   >
                     {{ st.activeProducts }} đang bán / {{ effectiveTotalProducts(st) }} SKU ›
                   </button>
-                  <small v-if="st.outOfStockProducts > 0" class="partner-stock-warn partner-stock-warn--coral">
+                  <small v-if="!st.selfManaged && st.outOfStockProducts > 0" class="partner-stock-warn partner-stock-warn--coral">
                     {{ st.outOfStockProducts }} mã hết hàng
                   </small>
-                  <small v-else-if="st.lowStockProducts > 0" class="partner-stock-warn partner-stock-warn--amber">
+                  <small v-else-if="!st.selfManaged && st.lowStockProducts > 0" class="partner-stock-warn partner-stock-warn--amber">
                     {{ st.lowStockProducts }} mã dưới định mức
                   </small>
                 </div>
@@ -720,10 +742,10 @@ watchEffect(() =>
                     :disabled="busy"
                     @click="toggleStoreStatus(st, 'ACTIVE')"
                   >
-                    Mở bán
+                    {{ st.status === "PENDING" ? "Duyệt mở" : "Mở bán" }}
                   </button>
                   <button
-                    v-if="mayManage"
+                    v-if="mayManage && !st.selfManaged"
                     type="button"
                     class="act-btn act-btn--primary"
                     :disabled="busy"
@@ -733,7 +755,7 @@ watchEffect(() =>
                     Sửa
                   </button>
                   <button
-                    v-if="mayManage"
+                    v-if="mayManage && !st.selfManaged"
                     type="button"
                     class="act-btn act-btn--coral"
                     :disabled="busy"
@@ -787,6 +809,7 @@ watchEffect(() =>
               <div>
                 <div class="pos-mobile-card-title">{{ st.name }}</div>
                 <div class="pos-mobile-card-sub mono">{{ st.id }}</div>
+                <span v-if="st.selfManaged" class="tag-pos tag-pos--sky">Tự vận hành</span>
               </div>
             </div>
             <PosStatusTag
@@ -811,8 +834,9 @@ watchEffect(() =>
             </div>
           </div>
           <div class="pos-mobile-card-actions partner-mobile-actions" @click.stop>
+            <button v-if="st.selfManaged" type="button" class="act-btn" :data-admin-row-focus="`partner-store:view:${st.id}`" @click="openDetail(st)">Xem hồ sơ</button>
             <button
-              type="button"
+              v-else type="button"
               class="act-btn"
               @click="goToStoreProducts(st.id)"
             >
@@ -834,10 +858,10 @@ watchEffect(() =>
               :disabled="busy"
               @click="toggleStoreStatus(st, 'ACTIVE')"
             >
-              Mở bán
+              {{ st.status === "PENDING" ? "Duyệt mở" : "Mở bán" }}
             </button>
             <button
-              v-if="mayManage"
+              v-if="mayManage && !st.selfManaged"
               type="button"
               class="act-btn act-btn--primary"
               :disabled="busy"
@@ -846,7 +870,7 @@ watchEffect(() =>
               Sửa
             </button>
             <button
-              v-if="mayManage"
+              v-if="mayManage && !st.selfManaged"
               type="button"
               class="act-btn act-btn--coral"
               :disabled="busy"
@@ -890,6 +914,7 @@ watchEffect(() =>
                 <span class="tone-swatch" :class="`tone-swatch--${selectedStore.themeTone}`" />
                 Sân khấu: {{ toneLabel(selectedStore.themeTone) }}
               </span>
+              <span v-if="selectedStore.selfManaged" class="tag-pos tag-pos--sky">Tự vận hành</span>
               <span class="mono partner-detail-id">Mã: {{ selectedStore.id }}</span>
             </div>
             <p v-if="selectedStore.tagline" class="partner-detail-tagline">{{ selectedStore.tagline }}</p>
@@ -901,8 +926,12 @@ watchEffect(() =>
                 <dd>{{ selectedStore.ownerName || "Chưa cập nhật" }}</dd>
               </div>
               <div>
-                <dt>Liên hệ nội bộ</dt>
+                <dt>Liên hệ công khai</dt>
                 <dd>{{ selectedStore.contactInfo || "Chưa cập nhật" }}</dd>
+              </div>
+              <div v-if="selectedStore.operationsContact">
+                <dt>Liên hệ vận hành (không công khai)</dt>
+                <dd>{{ selectedStore.operationsContact }}</dd>
               </div>
               <div>
                 <dt>Khung giờ nhận đơn (UTC+7)</dt>
@@ -915,7 +944,10 @@ watchEffect(() =>
             </dl>
           </section>
 
-          <section class="partner-detail-skus" aria-labelledby="partner-skus-heading">
+          <PosAlertBar v-if="selectedStore.selfManaged" tone="sky">
+            Chủ quầy trực tiếp nhập hàng, quản lý sản phẩm, voucher và giao đơn. DOP chỉ duyệt hồ sơ và theo dõi doanh thu.
+          </PosAlertBar>
+          <section v-else class="partner-detail-skus" aria-labelledby="partner-skus-heading">
             <div class="partner-detail-skus-head">
               <div>
                 <h3 id="partner-skus-heading">
@@ -1133,10 +1165,19 @@ watchEffect(() =>
             :disabled="busy"
             @click="toggleStoreStatus(selectedStore, 'ACTIVE')"
           >
-            Mở bán lại
+            {{ selectedStore.status === "PENDING" ? "Duyệt mở gian hàng" : "Mở bán lại" }}
           </button>
           <button
-            v-if="mayManage"
+            v-if="mayManage && selectedStore.selfManaged && selectedStore.status !== 'ARCHIVED'"
+            type="button"
+            class="pos-btn pos-btn--coral"
+            :disabled="busy"
+            @click="toggleStoreStatus(selectedStore, 'ARCHIVED')"
+          >
+            Lưu trữ
+          </button>
+          <button
+            v-if="mayManage && !selectedStore.selfManaged"
             type="button"
             class="pos-btn pos-btn--primary"
             :disabled="busy"

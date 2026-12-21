@@ -2,7 +2,7 @@
 .breadcrumb-trail {
   margin-block: 0 var(--commerce-breadcrumb-gap);
   color: var(--commerce-muted);
-  font: 500 var(--commerce-breadcrumb-size)/1.5 var(--font-body);
+  font: var(--v2-weight-regular) var(--commerce-breadcrumb-size)/1.5 var(--font-body);
 }
 ol {
   display: flex;
@@ -21,11 +21,11 @@ a, [aria-current] { min-width: 0; overflow-wrap: anywhere; }
 a { color: inherit; text-decoration: none; padding-block: 8px; }
 a:hover { color: var(--commerce-action); text-decoration: underline; text-underline-offset: 3px; }
 a:focus-visible { outline: 2px solid var(--commerce-focus); outline-offset: 3px; border-radius: 2px; }
-[aria-current] { color: var(--commerce-ink); font-weight: 700; }
+[aria-current] { color: var(--commerce-ink); font-weight: var(--v2-weight-bold); }
 @media (max-width: 767px) {
   ol, li { column-gap: 6px; }
 }
-.breadcrumb-trail--compact { margin: 0; font-size: 12px; }
+.breadcrumb-trail--compact { margin: 0; font-size: var(--v2-stage-label-size); }
 .breadcrumb-trail--compact ol { align-items: center; gap: 0 6px; }
 .breadcrumb-trail--compact li { align-items: center; gap: 5px; }
 .breadcrumb-trail--compact svg { width: 11px; height: 11px; }

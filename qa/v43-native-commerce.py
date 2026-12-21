@@ -50,7 +50,7 @@ with sync_playwright() as p:
     expect(drawer.get_by_role("heading",name="Tài khoản",exact=True)).to_be_visible()
     token=page.evaluate("localStorage.getItem('dop_customer_access_token')")
     assert api("/commerce/profile",token=token)["email"]==email
-    drawer.get_by_role("button",name="Thông tin cá nhân",exact=True).click()
+    nav("ho-so")
     drawer.get_by_label("Điện thoại").fill("0900000000")
     drawer.get_by_role("button",name="Lưu thay đổi").click()
     expect(drawer.get_by_label("Điện thoại")).to_have_value("0900000000")
@@ -65,12 +65,12 @@ with sync_playwright() as p:
     assert api("/commerce/addresses",token=token)[0]["phone"]=="0900000000"
     save("address")
     nav("voucher")
-    drawer.get_by_role("button",name="Lưu mã "+code,exact=True).click()
-    expect(drawer.get_by_role("button",name="Bỏ lưu "+code,exact=True)).to_be_visible()
-    assert api("/commerce/saved-vouchers",token=token)==[{"promotionCode":code}]
+    page.get_by_role("button",name="Lưu mã "+code,exact=True).click()
+    expect(page.get_by_role("button",name="Bỏ lưu "+code,exact=True)).to_be_visible()
+    assert api("/commerce/saved-vouchers",token=token)==[{"promotionCode":code, "status":"available"}]
     save("vouchers")
     nav("vi-voucher")
-    expect(drawer.get_by_text(code,exact=True)).to_be_visible()
+    expect(page.get_by_text(code,exact=True)).to_be_visible()
     save("wallet")
     nav("combo")
     page.locator("#topbar [data-act=find]:visible").click()
@@ -93,10 +93,12 @@ with sync_playwright() as p:
     save("delivery")
     drawer.get_by_role("button",name="Đến thanh toán").click()
     expect(drawer.get_by_text("Thanh toán khi nhận hàng",exact=True)).to_be_visible()
+    drawer.get_by_text("Xem mã khác",exact=True).click()
+    drawer.get_by_text("Xem mã hiện có",exact=True).click()
     drawer.get_by_role("button",name="Áp dụng "+code,exact=True).click()
     expect(drawer.get_by_role("button",name="Gỡ mã "+code,exact=True)).to_be_visible()
     save("payment")
-    summary=drawer.locator(".order-summary")
+    summary=drawer.get_by_role("region",name="Đơn của bạn",exact=True)
     toggle=summary.locator(".order-toggle")
     if toggle.count():
         toggle.click()

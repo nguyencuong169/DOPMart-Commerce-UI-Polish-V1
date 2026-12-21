@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed,onMounted,ref } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
-import { ArrowRight, Clock3, Link, ShoppingBag, UsersRound } from '@lucide/vue';
-import GroupStudioShell from '../components/common/GroupStudioShell.vue';
+import { ArrowLeft, ArrowRight, Clock3, Link, ShoppingBag, UsersRound } from '@lucide/vue';
+import BreadcrumbTrail from '../components/common/BreadcrumbTrail.vue';
+import CartGroupEntry from '../components/common/CartGroupEntry.vue';
+import EmptyState from '../components/common/EmptyState.vue';
 import { activeGroup,groupHistory,refreshGroupHistory,refreshGroup,restoreGroup,shoppingMode,setShoppingMode,canAddGroup } from '../stores/groupShopping';
 import { formatMoney } from '../utils/formatMoney';
 import * as customer from '../services/customer';
@@ -163,29 +165,48 @@ const labels:Record<string,string>={pending:'Chờ duyệt',confirmed:'Đã xác
       <RouterLink to="/products" class="v2-group-hub-link" @click="setShoppingMode('personal')">Mua cá nhân <ArrowRight :size="16" aria-hidden="true" /></RouterLink>
     </div>
   </main>
-  <GroupStudioShell v-else title="Nhóm của tôi" back="/cart" back-crumb="Giỏ hàng" back-label="Về giỏ hàng">
-    <div class="group-history-page gs-desk">
-      <section v-if="activeGroup" class="gs-desk" aria-label="Giỏ nhóm đang hoạt động">
-        <h2>Nhóm đang hoạt động</h2>
-        <RouterLink class="gs-history-item" :to="{name:'group-order',params:{code:activeGroup.inviteCode}}">
-          <span><strong>{{activeGroup.name}}</strong><small>{{activeGroup.status==='OPEN'?'Đang chọn món':activeGroup.status==='LOCKED'?'Đã khóa':'Đã đặt hàng'}}</small></span>
-          <span>Xem nhóm</span><ArrowRight :size="16" aria-hidden="true"/>
+  <main v-else id="group-orders-view" class="purchase-page group-history-page">
+    <div class="container v1-group-page">
+      <BreadcrumbTrail current="Nhóm của tôi" :parents="[{ label:'Giỏ hàng', to:'/cart' }]" />
+      <header class="v1-group-header">
+        <h1 class="commerce-page-title">Nhóm của tôi</h1>
+        <RouterLink v-if="!current" to="/products" class="purchase-text-link" @click="setShoppingMode('personal')">Tiếp tục mua sắm <ArrowRight :size="16" aria-hidden="true" /></RouterLink>
+        <RouterLink v-else to="/cart" class="purchase-text-link"><ArrowLeft :size="16" aria-hidden="true" /> Về giỏ hàng</RouterLink>
+      </header>
+
+      <section v-if="current" class="purchase-panel v1-group-panel" aria-labelledby="group-active-title">
+        <div class="purchase-panel-heading"><h2 id="group-active-title">Nhóm đang hoạt động</h2></div>
+        <RouterLink class="v1-group-list-row" :to="{name:'group-order',params:{code:current.inviteCode}}">
+          <UsersRound class="v1-group-icon" :size="22" aria-hidden="true" />
+          <span class="v1-group-list-copy"><strong>{{ current.name }}</strong><small>{{ current.members.length }} người · {{ current.isOwner ? 'Trưởng nhóm' : 'Thành viên' }}</small></span>
+          <span class="v1-group-state"><Clock3 :size="15" aria-hidden="true" /> {{ currentNote }}</span>
+          <ArrowRight :size="18" aria-hidden="true"/>
         </RouterLink>
-        <div v-if="activeGroup.status==='OPEN'" class="gs-actions">
-          <button class="gs-button" :aria-pressed="shoppingMode==='personal'" @click="setShoppingMode('personal')">Mua cá nhân</button>
-          <RouterLink v-if="canAddGroup()" class="gs-button" :to="{name:'catalog'}" @click="setShoppingMode('group')">Tiếp tục mua nhóm</RouterLink>
+        <div v-if="current.status==='OPEN'" class="v1-group-actions">
+          <button type="button" class="purchase-btn purchase-btn-outline" :aria-pressed="shoppingMode==='personal'" @click="setShoppingMode('personal')">Mua cá nhân</button>
+          <RouterLink v-if="canAddGroup()" class="purchase-btn purchase-btn-primary" :to="{name:'catalog'}" @click="setShoppingMode('group')">Tiếp tục mua nhóm</RouterLink>
         </div>
       </section>
-      <section v-if="history.length" class="gs-desk" aria-label="Lịch sử đơn nhóm">
-        <h2>Lịch sử đơn nhóm</h2>
-        <RouterLink v-for="g in history" :key="g.id" :to="{name:'group-order',params:{code:g.inviteCode}}" class="gs-history-item">
-          <span><strong>{{g.name}}</strong><small>{{labels[g.order?.status??'']||'Đã đặt hàng'}}</small></span>
-          <strong>{{formatMoney(g.order?.total??0)}}</strong><ArrowRight :size="18" aria-hidden="true"/>
+      <p v-else-if="loading" class="purchase-panel" role="status">Đang tải nhóm…</p>
+      <template v-else>
+        <CartGroupEntry group-hub />
+        <EmptyState v-if="!history.length" class="purchase-panel v1-group-empty" heading-level="h2" icon="cart"
+          :title="signedIn ? 'Chưa có nhóm đang hoạt động' : 'Bạn chưa đăng nhập'"
+          :message="signedIn ? 'Tạo nhóm hoặc dùng mã mời ở trên để bắt đầu.' : 'Đăng nhập để xem nhóm và lịch sử đặt hàng của bạn.'">
+          <template v-if="!signedIn" #actions>
+            <RouterLink :to="{ name:'login', query:{ redirect:'/group-orders' } }" class="purchase-btn purchase-btn-outline">Đăng nhập</RouterLink>
+          </template>
+        </EmptyState>
+      </template>
+
+      <section v-if="history.length" class="purchase-panel v1-group-panel" aria-labelledby="group-history-title">
+        <div class="purchase-panel-heading"><h2 id="group-history-title">Lịch sử đơn nhóm</h2></div>
+        <RouterLink v-for="g in history" :key="g.id" :to="{name:'group-order',params:{code:g.inviteCode}}" class="v1-group-list-row">
+          <UsersRound class="v1-group-icon" :size="21" aria-hidden="true"/>
+          <span class="v1-group-list-copy"><strong>{{g.name}}</strong><small>{{labels[g.order?.status??'']||'Đã đặt hàng'}}</small></span>
+          <strong v-if="g.order" class="v1-group-total">{{formatMoney(g.order.total)}}</strong><ArrowRight :size="18" aria-hidden="true"/>
         </RouterLink>
       </section>
-      <p v-if="loading" class="gs-muted">Đang tải…</p>
-      <p v-else-if="!activeGroup&&!history.length" class="gs-muted">Bạn chưa có đơn nhóm đang hoạt động.</p>
     </div>
-    <template #footer><RouterLink to="/products" class="gs-button gs-primary" @click="setShoppingMode('personal')">Mua cá nhân</RouterLink></template>
-  </GroupStudioShell>
+  </main>
 </template>

@@ -10,6 +10,8 @@ async function main(): Promise<void> {
   await Promise.all([
     db.category.findMany({ take: 1 }),
     db.partnerStore.findMany({ take: 1 }),
+    db.partnerVoucher.findMany({ take: 1 }),
+    db.sellerOrder.findMany({ take: 1 }),
     db.product.findMany({ take: 1, include: { inventory: true, units: true, partnerStore: true } }),
     db.productUnit.findMany({ take: 1 }),
     db.inventory.findMany({ take: 1 }),
@@ -42,9 +44,15 @@ async function main(): Promise<void> {
     db.groupOrder.findMany({ take: 1, include: { members: true, items: true } }),
     db.groupOrderMember.findMany({ take: 1 }),
     db.groupOrderItem.findMany({ take: 1 }),
+    db.classifiedPost.findMany({ take: 1 }),
+    db.classifiedReport.findMany({ take: 1 }),
+    db.classifiedLike.findMany({ take: 1 }),
+    db.classifiedComment.findMany({ take: 1, include: { likes: true, replies: true } }),
+    db.classifiedCommentLike.findMany({ take: 1 }),
+    db.classifiedImage.findMany({ take: 1 }),
   ]);
 
-  console.log('Prisma database contract OK: all 30 models are queryable.');
+  console.log('Prisma database contract OK: all 39 models are queryable.');
 }
 
 main()

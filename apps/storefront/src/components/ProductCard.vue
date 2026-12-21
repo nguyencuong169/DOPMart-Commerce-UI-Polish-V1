@@ -1,7 +1,11 @@
 <script setup lang="ts">
-import { computed, ref, watch, onBeforeUnmount } from 'vue';
+import { cardSellerLabel } from '../../../commerce-seller-label'
+import { stageSellerClosedLabel } from "../utils/stageSellerDiscovery";
+import { productSeller } from "../utils/v1SellerDisplay";
+import { resolveProductImageUrl } from "../utils/productArtwork";
+import { defineAsyncComponent, computed, ref, watch, onBeforeUnmount } from 'vue';
 import { RouterLink } from 'vue-router';
-import { Heart, Plus, Minus, ShoppingCart, Check, LoaderCircle, X } from '@lucide/vue';
+import { Heart, Plus, Minus, ShoppingCart, Check, LoaderCircle, Store, X } from '@lucide/vue';
 import type { Product, ProductUnit } from '../types';
 import { productFloorStyle } from '../utils/productFloor';
 import { commerce, wishlistPending } from '../stores/commerce';
@@ -24,19 +28,29 @@ import {
   type ShelfBadgeContext,
 } from '../utils/productCardDisplay';
 
-import { comboComposition, comboComponents } from '../stores/catalog';
+import { comboComposition, comboComponents, comboCardArtwork } from '../stores/catalog';
 import { stageTone, stageTones } from '@storefront-pack-tone';
 import ComboArtwork from './common/ComboArtwork.vue';
 const props = withDefaults(
-  defineProps<{ product: Product; loading?: boolean; eager?: boolean; stageAdd?: boolean; smallestUnit?: boolean; shelfContext?: ShelfBadgeContext; searchTitle?: SearchCardTitle }>(),
+  defineProps<{ product: Product; loading?: boolean; eager?: boolean; stageAdd?: boolean; smallestUnit?: boolean; detailUnit?: ProductUnit; shelfContext?: ShelfBadgeContext; searchTitle?: SearchCardTitle; allUnits?: boolean }>(),
   { shelfContext: 'default' },
 );
 const emit = defineEmits<{ wish: [id: string] }>();
+defineSlots<{ purchase?(): unknown }>();
 const v2 = __STOREFRONT_DESIGN__ !== 'v1';
 const v3 = __STOREFRONT_DESIGN__ === 'v3';
+const StageSellerIdentity = __STOREFRONT_DESIGN__ === 'v3'
+  ? defineAsyncComponent(() => import('../design-v3/StageSellerIdentity.vue'))
+  : null;
 const cardEl = ref<HTMLElement | null>(null);
+const seller = computed(() => productSeller(props.product));
+const stageClosed = computed(() => v3 ? stageSellerClosedLabel(props.product) : "");
+const failedSellerLogo = ref('');
+const sellerLogo = computed(() => !v2 ? resolveProductImageUrl(props.product.partnerStore?.logoPath) : "");
 const favorite = computed(() => commerce.wishlist.includes(props.product.id));
-const homeUnit = computed(() => !v2 && props.smallestUnit ? smallestHomeUnit(props.product) : undefined);
+// Explicit offers (wishlist) bind presentation, detail and purchase to one unit.
+// The smallest-unit catalog behavior remains V1-only.
+const homeUnit = computed(() => props.detailUnit ?? (!v2 && props.smallestUnit ? smallestHomeUnit(props.product) : undefined));
 const displayed = computed(() => homeUnit.value ? homeUnitDisplay(props.product, homeUnit.value) : props.product);
 const detailLink = computed(() => homeUnitDetailLink(props.product.id, homeUnit.value));
 const soldOut = computed(() => stockLimit(props.product, homeUnit.value?.multiplier) === 0);
@@ -82,11 +96,12 @@ const buyName = computed(() => v2 && isCombo.value && !/^combo\b/i.test(props.pr
 const floorShadowStyle = computed(() =>
   isCombo.value || props.loading ? undefined : productFloorStyle(displayed.value.imagePath),
 );
-// A combo lists what it contains; anything else shows its pack size or volume.
+// V1 and V3 let the packshots show the combo. V2 retains its original contents line.
+// Listings show only the default (smallest) unit; search results (`allUnits`) also list the other units.
 const specLine = computed(() =>
   isCombo.value
-    ? resolveComboContents(comboComposition.value.get(props.product.id) ?? [])
-    : homeUnit.value?.name ?? resolveCardSpec(props.product),
+    ? (__STOREFRONT_DESIGN__ === 'v2' ? resolveComboContents(comboComposition.value.get(props.product.id) ?? []) : '')
+    : homeUnit.value?.name ?? (props.allUnits ? resolveCardSpec(props.product) : props.product.unit?.trim() ?? ''),
 );
 // Accessible names carry the spec, so same-name products stay distinguishable.
 const titleLabel = computed(() => {
@@ -135,9 +150,10 @@ watch([() => props.product.id, () => homeUnit.value?.id, target], () => {
   closeUnitPicker();
 });
 
-const components = computed(() => comboComponents.value.get(props.product.id) ?? []);
+const cardArtwork = computed(() => __STOREFRONT_DESIGN__ === 'v2' ? undefined : comboCardArtwork.value.get(props.product.id));
+const components = computed(() => cardArtwork.value?.items ?? comboComponents.value.get(props.product.id) ?? []);
 // V3 papers follow the pack colour: one per card, or one column per combo item.
-const paperTone = computed(() => v3 && !props.loading && !isCombo.value ? stageTone(props.product) : undefined);
+const paperTone = computed(() => v3 && !props.loading && !isCombo.value ? stageTone(displayed.value) : undefined);
 const comboTones = computed(() => v3 && isCombo.value ? stageTones(components.value.slice(0, 4)) : []);
 function unitInCartQty(unitId: string) {
   return cartLines.value.find(i => i.unitId === unitId)?.qty ?? 0;
@@ -200,7 +216,7 @@ onBeforeUnmount(() => {
     :data-v2-tone="paperTone && 'pack'"
     :data-combo-count="comboTones.length || undefined"
     :style="paperTone"
-    :class="{ loading, 'commerce-combo-card': product.category === 'combo', 'commerce-sold-out': soldOut && !loading, 'has-unit-picker-open': showUnitPicker }"
+    :class="{ loading, 'commerce-combo-card': product.category === 'combo', 'commerce-sold-out': soldOut && !loading && !$slots.purchase, 'has-unit-picker-open': showUnitPicker }"
     :aria-busy="loading || adding || stepping || wishing || undefined"
   >
     <span v-if="comboTones.length" class="v2-combo-columns" aria-hidden="true"><i v-for="(tone, i) in comboTones" :key="i" data-v2-tone="pack" :style="tone" /></span>
@@ -235,15 +251,21 @@ onBeforeUnmount(() => {
         @click="loading && $event.preventDefault()"
       >
         <span v-if="loading" class="skeleton-row" aria-hidden="true"></span>
-        <ComboArtwork v-if="components.length" :items="components" :eager="eager" floor />
+        <ComboArtwork v-if="components.length" :items="components" :remaining="cardArtwork?.remaining" :eager="eager" floor />
         <ProductArtworkImage v-else-if="!isCombo" class="product-img" :product="displayed" :eager="eager" />
       </RouterLink>
-      <div v-if="soldOut && !loading" class="commerce-stock-ribbon">
-        <strong>{{ displayedStock > 0 ? 'Tạm hết hàng' : 'Hết hàng' }}</strong>
-        <span>{{ displayedStock > 0 ? 'Số lượng đang được giữ cho các đơn khác' : 'Nhắn DOP để yêu cầu nhập lại' }}</span>
+      <div v-if="soldOut && !loading && !$slots.purchase" class="commerce-stock-ribbon">
+        <strong>{{ stageClosed || (!v2 && product.partnerStore?.isOpenNow === false ? 'Quầy tạm nghỉ' : displayedStock > 0 ? 'Tạm hết hàng' : 'Hết hàng') }}</strong>
+        <span>{{ stageClosed || (!v2 && product.partnerStore?.isOpenNow === false) ? 'Gian hàng chưa nhận đơn' : displayedStock > 0 ? 'Số lượng đang được giữ cho các đơn khác' : (!v2 || v3) && seller.storeId ? 'Gian hàng sẽ cập nhật khi có hàng' : 'Nhắn DOP để yêu cầu nhập lại' }}</span>
       </div>
     </div>
     <div class="commerce-card-copy">
+      <span v-if="!v2 && !loading" class="v1-seller-chip" :title="seller.name">
+        <img v-if="sellerLogo && sellerLogo !== failedSellerLogo" :key="sellerLogo" :src="sellerLogo" alt="" width="14" height="14" loading="lazy" @error="failedSellerLogo = sellerLogo" />
+        <Store v-else :size="14" aria-hidden="true" />
+        <span>{{ cardSellerLabel(seller.name) }}</span>
+      </span>
+      <StageSellerIdentity v-else-if="v3 && !loading" :product="product" compact-card />
       <RouterLink
         class="product-title"
         :class="{ 'product-title--search-variant': searchTitle }"
@@ -268,6 +290,8 @@ onBeforeUnmount(() => {
     <div class="product-bottom">
       <PriceDisplay :price="displayed.price" :old-price="displayed.oldPrice" :unit-label="priceUnitLabel" />
 
+      <slot v-if="$slots.purchase" name="purchase" />
+      <template v-else>
       <!-- Inline Quantity Stepper (- qty +) when single-unit item is already in cart -->
       <div v-if="!hasUnits && inCart > 0 && !soldOut" class="card-qty-stepper" role="group" :aria-label="'Số lượng ' + product.name + ' trong giỏ'">
         <button
@@ -315,6 +339,7 @@ onBeforeUnmount(() => {
         <span v-if="hasUnits && inCart > 0 && !adding && !showAdded" class="cart-unit-badge-count" aria-hidden="true">{{ inCart }}</span>
         <span class="add-caption sr-only" aria-live="polite">{{ adding ? 'Đang thêm' : showAdded ? 'Đã thêm' : soldOut ? 'Hết hàng' : atLimit ? 'Đã đủ' : hasUnits && inCart > 0 ? `Chọn quy cách (${inCart})` : addLabel }}</span>
       </button>
+      </template>
     </div>
 
     <!-- Mobile Backdrop for Bottom-Sheet Unit Picker -->

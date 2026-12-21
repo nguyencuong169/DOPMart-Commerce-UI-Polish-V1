@@ -1,6 +1,7 @@
 import { createMemoryHistory, createRouter, type RouteRecordRaw } from 'vue-router'
 import { newFilter, newPath } from '../domain/shelf.ts'
 import { categories, plain, shopSections, combos, ids, volumes, liveIds, liveCombos, liveCategories, isDemoSize, liveUnitOptions } from '../domain/catalog.ts'
+import { sellerHref, validSellerId } from '../domain/seller.ts'
 import { contentRoutes, type StorefrontView } from './routes.ts'
 
 // Retain shared #mon-8?ml=... links. Browser history also contains same-URL drawer
@@ -29,13 +30,14 @@ export function registerLiveRoutes(){
  for(const c of liveCategories)router.addRoute({path:'/san-pham/loai-'+c.value,name:'shelf-'+c.value,meta:{view:'shelf',i:c.value},component:{render:()=>null}})
 }
 export function hashFor(view:StorefrontView,i:Target['i']=0){
+ if(view==='partners'&&validSellerId(i))return sellerHref(i)
  if(view==='shelf'&&i===newFilter)return '#'+newPath
  return '#'+router.resolve({name:view+'-'+i}).path.slice(1)
 }
 export function resolvePage(raw:string){
  const route=router.resolve('/'+raw)
  const {view='home',i:base=0}=route.meta as Partial<Target>
- const i=view==='shelf'&&base===0&&route.query.loc==='moi'?newFilter:base
+ const i=view==='partners'&&validSellerId(route.query.quay)?route.query.quay:view==='shelf'&&base===0&&route.query.loc==='moi'?newFilter:base
  const ml=route.query.ml
  const index=volumes.indexOf(Number(ml))
  const unit=route.query.unit
@@ -45,6 +47,7 @@ export function resolvePage(raw:string){
   (ml!==undefined&&(index<0||!isDemoSize(i)))||(unit!==undefined&&!validUnit))}
 }
 export function syncPage(view:StorefrontView,i:Target['i'],size:number){
+ if(view==='partners')return router.replace({name:'partners-0',query:validSellerId(i)?{quay:i}:{}})
  if(view==='shelf'&&i===newFilter)return router.replace('/'+newPath)
  const query=view==='detail'&&isDemoSize(i)&&size!==1?{ml:String(volumes[size])}
   :view==='detail'&&size!==i&&liveUnitOptions(i).includes(size)?{unit:String(size)}:{}

@@ -270,7 +270,7 @@ test('carts, checkout and group history follow the Storefront content edges', as
     await expect(page.getByRole('region',{name:'Giỏ hàng đồng nghiệp'})).toBeVisible();
     const group = await contentEdges('.group-studio .gs-overview');
     await page.goto('/group-orders');
-    const history = await contentEdges('.group-studio .group-history-page');
+    const history = await contentEdges('#group-orders-view > .container', true);
     await page.goto('/cart');
     const cart = await contentEdges('#cart-view > .container', true);
     await page.goto('/checkout');

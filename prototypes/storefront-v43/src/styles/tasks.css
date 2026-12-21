@@ -169,8 +169,21 @@
 #drawer[data-customer] .customer-address-toolbar{display:flex;justify-content:flex-start}
 #drawer[data-customer] .customer-address-toolbar .btn{min-block-size:var(--hit)}
 
-#drawer:is([data-page=stores],[data-page=ads]) .dialog-head h2[data-drawer-title] {
+#drawer[data-page=stores] .dialog-head h2[data-drawer-title] {
  font:700 clamp(1.3rem,2.6vw,2.2rem)/1.22 Be,Arial,sans-serif;
  letter-spacing:-.025em;overflow-wrap:anywhere;
 }
-#drawer:is([data-page=stores],[data-page=ads]) .dialog-head h2[data-drawer-title]::after { content:none; }
+#drawer[data-page=stores] .dialog-head h2[data-drawer-title]::after { content:none; }
+#drawer[data-page=ads] .dialog-head h2[data-drawer-title] {
+ position:absolute;inline-size:1px;block-size:1px;margin:0;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;
+}
+
+/* Rao vặt opens as a page: the shared top bar stays on top and the board fills the screen below it. */
+body:has(#drawer[data-presentation=page]) .drawer-overlay{display:none}
+/* The viewport is its own stacking layer, so it is lifted above the drawer, emptied, and only the top bar is left clickable. */
+body:has(#drawer[data-presentation=page]) #viewport{z-index:95;background:transparent;pointer-events:none}
+body:has(#drawer[data-presentation=page]) #stage{visibility:hidden}
+body:has(#drawer[data-presentation=page]) #topbar{position:fixed;pointer-events:auto;background:rgba(14,44,98,.9);backdrop-filter:blur(10px)}
+#drawer[data-presentation=page]{inset:0;inline-size:100%;max-inline-size:100%;box-shadow:none}
+#drawer[data-presentation=page] .dialog-head{position:absolute;inline-size:1px;block-size:1px;padding:0;border:0;overflow:hidden;clip-path:inset(50%)}
+#drawer[data-presentation=page] .dialog-content{padding-block-start:calc(var(--bar-height) + clamp(10px,1.4vw,18px))}

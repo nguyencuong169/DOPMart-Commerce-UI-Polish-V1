@@ -65,9 +65,33 @@
   /* Smallest readable label on any V2 surface (the logo wordmark is exempt). */
   --v2-stage-label-size: .75rem;
 
+  /* Type system: three weights, three UI sizes (meta 12 / secondary 14 / body 16).
+     Headings step up from 18px; display sizes stay fluid. Do not add another weight. */
+  --v2-weight-regular: 400;
+  --v2-weight-semibold: 600;
+  --v2-weight-bold: 700;
+  --v2-text-secondary: .875rem;
+  --v2-text-body: 1rem;
+
   /* Accent text, by the ground under it. Each pair clears 4.5:1; see
      tests/stageDesignSystem.test.ts. Pick the role, not a swatch. */
   --v2-accent-on-deep: var(--v2-stage-gold);      /* navy, purple, dop-red, deals, deep-red, wine, forest */
   --v2-accent-on-vivid: var(--v2-stage-cream);    /* primary, green, community */
   --v2-accent-on-paper: var(--v2-stage-primary);  /* white, cream, mint, blush and the route papers */
+}
+
+/* V3 reading roles. Keep the established artboard/display sizes separate
+   from UI text so a one-off hero never becomes another body size. */
+:root {
+  --v3-type-caption: var(--v2-stage-label-size);
+  --v3-type-ui: .875rem;
+  --v3-type-body: 1rem;
+  --v3-type-panel: 1.25rem;
+  --v3-type-section: clamp(1.5rem, 2.5vw, 2.5rem);
+  --v3-type-task: clamp(1.875rem, 4vw, 3.5rem);
+  --v3-leading-label: 1.3;
+  --v3-leading-reading: 1.55;
+  --v3-leading-display: 1.1;
+  --v3-tracking-label: .065em;
+  --v3-tracking-display: -.025em;
 }

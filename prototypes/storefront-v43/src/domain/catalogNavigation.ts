@@ -1,7 +1,9 @@
+import { parseSellerSource, type SellerSource } from './seller.ts';
+
 // All catalog navigation state is shareable in the URL, including the result page.
 export interface CatalogFilters {
   category: string; quick: string; query: string; brand: string;
-  maxPrice: number; sort: string; page: number;
+  maxPrice: number; sort: string; page: number; source?:SellerSource;
 }
 export const PAGE_SIZE = 15;
 export const DEFAULT_FILTERS: CatalogFilters = {
@@ -24,6 +26,7 @@ export function readCatalogQuery(query: Record<string, unknown>): CatalogFilters
     maxPrice: integerOf(query.maxPrice,0),
     sort: ['new','price-asc','price-desc','discount-desc'].includes(sort) ? sort : 'popular',
     page: integerOf(query.page,1),
+    ...(parseSellerSource(query.source)!=='all'?{source:parseSellerSource(query.source)}:{}),
   };
 }
 export function writeCatalogQuery(filters: CatalogFilters): Record<string,string> {
@@ -34,6 +37,7 @@ export function writeCatalogQuery(filters: CatalogFilters): Record<string,string
     ...(filters.brand ? {brand:filters.brand}:{}),
     ...(filters.maxPrice ? {maxPrice:String(filters.maxPrice)}:{}),
     ...(filters.sort !== 'popular' ? {sort:filters.sort}:{}),
+    ...(filters.source&&filters.source!=='all'?{source:filters.source}:{}),
     ...(filters.page > 1 ? {page:String(filters.page)}:{}),
   };
 }

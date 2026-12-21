@@ -40,7 +40,7 @@
   --commerce-body-size: 14px;
   --commerce-caption-size: 12px;
   --commerce-body-leading: 1.55;
-  --commerce-panel-heading-size: clamp(17px, 1.45vw, 20px);
+  --commerce-panel-heading-size: clamp(18px, 1.45vw, 20px);
   --commerce-card-leading: 1.38;
   --commerce-card-title-height: calc(var(--commerce-card-title) * var(--commerce-card-leading) * 2);
   --commerce-state-height: clamp(216px, 24vw, 272px);
@@ -52,18 +52,18 @@
   --commerce-panel-shadow: var(--shadow-card);
   --commerce-control-radius: 10px;
   --commerce-media-radius: 10px;
-  --commerce-title-size: clamp(22px, 2.25vw, 28px);
+  --commerce-title-size: clamp(24px, 2.25vw, 28px);
   --commerce-campaign-title-size: clamp(34px, 3.6vw, 46px);
-  --commerce-heading-weight: 800;
-  --commerce-decision-label-size: 0.8125rem;
+  --commerce-heading-weight: var(--v2-weight-bold);
+  --commerce-decision-label-size: var(--v2-text-secondary);
   --commerce-page-title-font: var(--commerce-heading-weight) var(--commerce-title-size)/1.2 var(--font-heading);
   --commerce-section-title-font: var(--commerce-heading-weight) var(--commerce-section-size)/1.25 var(--font-heading);
   --commerce-panel-title-font: var(--commerce-heading-weight) var(--commerce-panel-heading-size)/1.3 var(--font-heading);
   --commerce-page-entry-space: 20px;
   --commerce-page-end-space: 44px;
-  --commerce-breadcrumb-size: 13px;
+  --commerce-breadcrumb-size: 14px;
   --commerce-breadcrumb-gap: 14px;
-  --commerce-section-size: clamp(20px, 1.9vw, 26px);
+  --commerce-section-size: clamp(20px, 1.9vw, 24px);
 }
 
 @media (max-width: 767px) {
@@ -77,12 +77,12 @@
     --commerce-page-gutter: 14px;
     --commerce-section-gap: 14px;
     --commerce-title-size: 20px;
-    --commerce-campaign-title-size: 21px;
+    --commerce-campaign-title-size: 20px;
     --commerce-page-entry-space: 12px;
     --commerce-page-end-space: 24px;
     --commerce-breadcrumb-size: 12px;
     --commerce-breadcrumb-gap: 10px;
-    --commerce-section-size: 17px;
+    --commerce-section-size: 18px;
     --commerce-panel-heading-size: 16px;
     --home-gutter: 14px;
   }

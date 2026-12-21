@@ -1,0 +1,409 @@
+import { BadRequestException, Body, ConflictException, Controller, Get, Header, Headers, NotFoundException, HttpException, HttpStatus, Param, Patch, Post, Req, Res, UnauthorizedException, UploadedFile, UseGuards, UseInterceptors, Query } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { Prisma } from '@prisma/client';
+import { PrismaService } from './prisma.service';
+import { digest } from './security';
+import { RequireRoles, StaffGuard } from './auth';
+import { publishCustomerInbox } from './notification-events';
+import { CLASSIFIED_IMAGE_MAX_BYTES, ClassifiedImageStorage } from './classified-image-storage';
+import { CLASSIFIED_REMOVED_ACTION, CLASSIFIED_RESTORED_ACTION, classifiedReaction, classifiedReactionCounts, MAX_ACTIVE_CLASSIFIEDS, classifiedLimitReached, classifiedDraft, classifiedExpiry, classifiedStatus, removedByManagement, classifiedMutationVersion, classifiedReason, classifiedRequestId, isClassifiedActive, classifiedCommentBody, classifiedCommentParent, classifiedThreadRoot, MAX_COMMENTS_PER_AUTHOR, MAX_CLASSIFIED_IMAGES, classifiedImageLink, verifyClassifiedImageLink } from './classifieds-domain';
+
+/** The office board is small; cap each list so one noisy week cannot make the feed heavy. */
+const FEED_LIMIT = 150;
+/** A thread shows its newest replies, oldest first. */
+const THREAD_LIMIT = 200;
+const read = <T>(fn: () => T): T => { try { return fn(); } catch { throw new BadRequestException('Invalid classifieds data'); } };
+const activeWhere = (now: Date): Prisma.ClassifiedPostWhereInput => ({ deletedAt: null, endedAt: null, expiresAt: { gt: now } });
+const publicSelect = { id: true, ownerId: true, type: true, title: true, body: true, contact: true, detail: true, createdAt: true, expiresAt: true, endedAt: true, deletedAt: true, version: true } as const;
+// Social counters ride along with every listing: totals plus whether the caller already liked it.
+const feedSelect = (actor: string) => ({
+  ...publicSelect,
+  owner: { select: { name: true } },
+  likes: { select: { customerId: true, reaction: true } },
+  images: { where: { deletedAt: null }, select: { id: true }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] },
+  _count: { select: { comments: { where: { deletedAt: null } } } },
+}) satisfies Prisma.ClassifiedPostSelect;
+type Record = Prisma.ClassifiedPostGetPayload<{ select: typeof publicSelect }>;
+type FeedRecord = Prisma.ClassifiedPostGetPayload<{ select: ReturnType<typeof feedSelect> }>;
+const imageSecret = () => process.env.JWT_SECRET ?? '';
+function view(row: FeedRecord, actor: string, now: Date) {
+  return {
+    id: row.id, own: row.ownerId === actor, author: row.owner.name, type: row.type, title: row.title, body: row.body, contact: row.contact, detail: row.detail,
+    created: row.createdAt.getTime(), until: row.expiresAt.getTime(), ended: !!row.endedAt,
+    expired: !isClassifiedActive(row, now), version: row.version,
+    likeCount: row.likes.length, commentCount: row._count.comments, liked: row.likes.some(l => l.customerId === actor),
+    reaction: row.likes.find(l => l.customerId === actor)?.reaction ?? null, reactions: classifiedReactionCounts(row.likes),
+    images: row.images.map(image => ({ id: image.id, url: classifiedImageLink(imageSecret(), image.id, actor, now) })),
+  };
+}
+const commentSelect = (actor: string) => ({
+  id: true, authorId: true, body: true, parentId: true, createdAt: true, author: { select: { name: true } },
+  likes: { where: { customerId: actor }, select: { customerId: true } }, _count: { select: { likes: true } },
+}) satisfies Prisma.ClassifiedCommentSelect;
+function commentView(row: Prisma.ClassifiedCommentGetPayload<{ select: ReturnType<typeof commentSelect> }>, actor: string) {
+  return {
+    id: row.id, author: row.author.name, own: row.authorId === actor, body: row.body, created: row.createdAt.getTime(),
+    parentId: row.parentId, likeCount: row._count.likes, liked: row.likes.length > 0,
+  };
+}
+
+@Controller('commerce/classifieds')
+export class ClassifiedsController {
+  private readonly images = new ClassifiedImageStorage();
+  constructor(private readonly db: PrismaService) {}
+
+  // Same opaque customer-session contract as CommerceController; no client-supplied owner.
+  private async actor(header?: string) {
+    if (!header?.startsWith('Bearer ') || header.length > 200) throw new UnauthorizedException();
+    const session = await this.db.customerSession.findUnique({ where: { hash: digest(header.slice(7)) } });
+    if (!session || session.expiresAt <= new Date()) throw new UnauthorizedException();
+    return session.customerId;
+  }
+
+  @Get()
+  @Header('Cache-Control', 'private, no-store')
+  async list(@Headers('authorization') header?: string) {
+    const actor = await this.actor(header), now = new Date();
+    return this.db.$transaction(async tx => {
+      const visible = await tx.classifiedPost.findMany({
+        where: { ...activeWhere(now), reports: { none: { reporterId: actor, hiddenAt: { not: null } } } },
+        select: feedSelect(actor), orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: FEED_LIMIT,
+      });
+      const mine = await tx.classifiedPost.findMany({
+        where: { ownerId: actor, deletedAt: null }, select: feedSelect(actor),
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: FEED_LIMIT,
+      });
+      const hiddenCount = await tx.classifiedReport.count({ where: { reporterId: actor, hiddenAt: { not: null }, post: activeWhere(now) } });
+      return { entries: visible.map(row => view(row, actor, now)), mine: mine.map(row => view(row, actor, now)), hiddenCount };
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+  }
+
+  @Post()
+  async create(@Headers('authorization') header: string, @Body() body: unknown) {
+    const ownerId = await this.actor(header);
+    const draft = read(() => classifiedDraft(body, true)), requestId = read(() => classifiedRequestId(body));
+    const now = new Date();
+    // Retry with the original key never creates a second listing (including after soft deletion).
+    const row = await this.db.$transaction(async tx => {
+      const existing = await tx.classifiedPost.findUnique({ where: { ownerId_requestId: { ownerId, requestId } }, select: { id: true } });
+      if (!existing) await this.assertRoom(tx, ownerId, now);
+      await tx.classifiedPost.createMany({ data: { ...draft, ownerId, requestId, createdAt: now, expiresAt: classifiedExpiry(now) }, skipDuplicates: true });
+      return tx.classifiedPost.findUniqueOrThrow({ where: { ownerId_requestId: { ownerId, requestId } }, select: feedSelect(ownerId) });
+    });
+    if (row.deletedAt || row.type !== draft.type || row.title !== draft.title || row.body !== draft.body || row.contact !== draft.contact || row.detail !== draft.detail)
+      throw new ConflictException('Request already used; refresh classifieds');
+    return view(row, ownerId, now);
+  }
+
+  @Patch(':id')
+  async edit(@Headers('authorization') header: string, @Param('id') id: string, @Body() body: unknown) {
+    const actor = await this.actor(header), draft = read(() => classifiedDraft(body, false));
+    return this.mutate(actor, id, read(() => classifiedMutationVersion(body, true)), 'edit', draft);
+  }
+  @Post(':id/finish')
+  async finish(@Headers('authorization') header: string, @Param('id') id: string, @Body() body: unknown) {
+    return this.mutate(await this.actor(header), id, read(() => classifiedMutationVersion(body)), 'finish');
+  }
+  @Post(':id/renew')
+  async renew(@Headers('authorization') header: string, @Param('id') id: string, @Body() body: unknown) {
+    return this.mutate(await this.actor(header), id, read(() => classifiedMutationVersion(body)), 'renew');
+  }
+  @Post(':id/delete')
+  async remove(@Headers('authorization') header: string, @Param('id') id: string, @Body() body: unknown) {
+    return this.mutate(await this.actor(header), id, read(() => classifiedMutationVersion(body)), 'delete');
+  }
+  private async assertRoom(tx: Prisma.TransactionClient, ownerId: string, now: Date) {
+    // Serialize per owner so two parallel posts cannot both slip under the limit.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'classifieds:' + ownerId}))`;
+    const active = await tx.classifiedPost.count({ where: { ownerId, ...activeWhere(now) } });
+    if (classifiedLimitReached(active))
+      throw new HttpException(`Bạn đang có ${MAX_ACTIVE_CLASSIFIEDS} tin hiển thị. Kết thúc hoặc xóa bớt tin trước khi đăng thêm.`, HttpStatus.TOO_MANY_REQUESTS);
+  }
+  private async mutate(actor: string, id: string, version: number, action: 'edit'|'finish'|'renew'|'delete', draft?: ReturnType<typeof classifiedDraft>) {
+    const now = new Date();
+    const base = { id, ownerId: actor, deletedAt: null, version };
+    const condition = action === 'finish' ? activeWhere(now) : action === 'renew'
+      ? { OR: [{ endedAt: { not: null } }, { expiresAt: { lte: now } }] } : {};
+    const data = action === 'finish' ? { endedAt: now } : action === 'renew' ? { endedAt: null, expiresAt: classifiedExpiry(now) }
+      : action === 'delete' ? { deletedAt: now } : draft!;
+    const result = await this.db.$transaction(async tx => {
+      if (action === 'renew') await this.assertRoom(tx, actor, now);
+      return tx.classifiedPost.updateMany({ where: { ...base, ...condition }, data: { ...data, version: { increment: 1 } } });
+    });
+    if (!result.count) {
+      const owned = await this.db.classifiedPost.findFirst({ where: { id, ownerId: actor, deletedAt: null }, select: { id: true } });
+      if (!owned) throw new NotFoundException('Listing not found');
+      throw new ConflictException('Listing changed or action no longer available');
+    }
+    return { ok: true };
+  }
+
+  // Photos. Upload one file at a time; the poster can add up to four and remove any of them.
+  @Post(':id/images')
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: CLASSIFIED_IMAGE_MAX_BYTES, files: 1 } }))
+  async addImage(@Headers('authorization') header: string, @Param('id') postId: string, @UploadedFile() file?: { buffer: Buffer }) {
+    const actor = await this.actor(header), now = new Date();
+    if (!file?.buffer) throw new BadRequestException('Image required');
+    const post = await this.db.classifiedPost.findFirst({ where: { id: postId, ownerId: actor, deletedAt: null }, select: { id: true } });
+    if (!post) throw new NotFoundException('Listing not found');
+    // Validate and store first; the row only appears once the file is safely on disk.
+    const path = await this.images.save(postId, file.buffer);
+    try {
+      const row = await this.db.$transaction(async tx => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'classified-images:' + postId}))`;
+        if (await tx.classifiedImage.count({ where: { postId, deletedAt: null } }) >= MAX_CLASSIFIED_IMAGES)
+          throw new HttpException(`Mỗi bài tối đa ${MAX_CLASSIFIED_IMAGES} ảnh.`, HttpStatus.TOO_MANY_REQUESTS);
+        return tx.classifiedImage.create({ data: { postId, path, createdAt: now }, select: { id: true } });
+      });
+      return { id: row.id, url: classifiedImageLink(imageSecret(), row.id, actor, now) };
+    } catch (error) {
+      await this.images.remove(path).catch(() => {});
+      throw error;
+    }
+  }
+
+  @Post(':id/images/:imageId/delete')
+  async removeImage(@Headers('authorization') header: string, @Param('id') postId: string, @Param('imageId') imageId: string) {
+    const actor = await this.actor(header);
+    const image = await this.db.classifiedImage.findFirst({ where: { id: imageId, postId, deletedAt: null, post: { ownerId: actor, deletedAt: null } }, select: { id: true, path: true } });
+    if (!image) throw new NotFoundException('Image not found');
+    await this.db.classifiedImage.updateMany({ where: { id: image.id, deletedAt: null }, data: { deletedAt: new Date() } });
+    await this.images.remove(image.path).catch(error => console.warn('[classified-image] cleanup incomplete', image.id, error));
+    return { ok: true };
+  }
+
+  // The link in the feed is the credential (see classifiedImageLink). Photos of removed posts stop loading at once.
+  @Get('images/:imageId')
+  async image(@Param('imageId') imageId: string, @Query() query: { c?: unknown; b?: unknown; s?: unknown }, @Res() res: { setHeader(name: string, value: string): void; end(body: Buffer): void }) {
+    if (!verifyClassifiedImageLink(imageSecret(), imageId, query, new Date())) throw new NotFoundException('Image not found');
+    const row = await this.db.classifiedImage.findFirst({ where: { id: imageId, deletedAt: null, post: { deletedAt: null } }, select: { path: true } });
+    const file = row && await this.images.read(row.path);
+    if (!file) throw new NotFoundException('Image not found');
+    res.setHeader('Content-Type', file.type);
+    res.setHeader('Cache-Control', 'private, max-age=3600');
+    res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    res.end(file.buffer);
+  }
+
+  // One reaction per person: the same one again removes it, another one swaps it. The composite key makes parallel taps safe.
+  @Post(':id/like')
+  async like(@Headers('authorization') header: string, @Param('id') postId: string, @Body() body: { reaction?: unknown } | undefined) {
+    const customerId = await this.actor(header), now = new Date();
+    const reaction = read(() => classifiedReaction(body?.reaction));
+    return this.db.$transaction(async tx => {
+      await this.visiblePost(tx, postId, customerId, now);
+      const current = await tx.classifiedLike.findUnique({ where: { postId_customerId: { postId, customerId } }, select: { reaction: true } });
+      if (current?.reaction === reaction) await tx.classifiedLike.deleteMany({ where: { postId, customerId } });
+      else await tx.classifiedLike.upsert({ where: { postId_customerId: { postId, customerId } }, create: { postId, customerId, reaction }, update: { reaction } });
+      const rows = await tx.classifiedLike.findMany({ where: { postId }, select: { reaction: true } });
+      const mine = current?.reaction === reaction ? null : reaction;
+      return { liked: mine !== null, reaction: mine, likeCount: rows.length, reactions: classifiedReactionCounts(rows) };
+    });
+  }
+
+  @Get(':id/comments')
+  @Header('Cache-Control', 'private, no-store')
+  async comments(@Headers('authorization') header: string, @Param('id') postId: string) {
+    const actor = await this.actor(header), now = new Date();
+    // The poster can still read replies after the listing ended or expired; everyone else only while it is online.
+    const own = await this.db.classifiedPost.findFirst({ where: { id: postId, ownerId: actor, deletedAt: null }, select: { id: true } });
+    if (!own) await this.visiblePost(this.db, postId, actor, now);
+    const rows = await this.db.classifiedComment.findMany({
+      where: { postId, deletedAt: null }, select: commentSelect(actor), orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: THREAD_LIMIT,
+    });
+    return { comments: rows.reverse().map(row => commentView(row, actor)) };
+  }
+
+  @Post(':id/comments')
+  async comment(@Headers('authorization') header: string, @Param('id') postId: string, @Body() body: unknown) {
+    const authorId = await this.actor(header), text = read(() => classifiedCommentBody(body)), parentId = read(() => classifiedCommentParent(body)), now = new Date();
+    return this.db.$transaction(async tx => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'classified-comment:' + authorId}))`;
+      const post = await this.visiblePost(tx, postId, authorId, now);
+      // A reply must answer a live comment of this same post; deeper replies flatten under the thread's first comment.
+      let root: string | null = null, answered: { authorId: string } | null = null;
+      if (parentId) {
+        const parent = await tx.classifiedComment.findFirst({ where: { id: parentId, postId, deletedAt: null }, select: { id: true, parentId: true, authorId: true } });
+        if (!parent) throw new NotFoundException('Comment not found');
+        root = classifiedThreadRoot(parent);
+        answered = parent;
+      }
+      const mine = await tx.classifiedComment.count({ where: { postId, authorId, deletedAt: null } });
+      if (mine >= MAX_COMMENTS_PER_AUTHOR) throw new HttpException('Bạn đã bình luận nhiều lần trong tin này.', HttpStatus.TOO_MANY_REQUESTS);
+      const row = await tx.classifiedComment.create({ data: { postId, authorId, body: text, parentId: root, createdAt: now }, select: commentSelect(authorId) });
+      // Tell the person being answered, then the poster, once each and never about their own replies.
+      const notify: { customerId: string; kind: string; title: string }[] = [];
+      if (answered && answered.authorId !== authorId) notify.push({ customerId: answered.authorId, kind: 'classified_reply', title: `${row.author.name} trả lời bình luận của bạn` });
+      if (post.ownerId !== authorId && post.ownerId !== answered?.authorId) notify.push({ customerId: post.ownerId, kind: 'classified_comment', title: `${row.author.name} bình luận tin của bạn` });
+      for (const n of notify) {
+        await tx.customerNotification.create({ data: {
+          ...n, body: `“${text.slice(0, 80)}” · ${post.title.slice(0, 50)}`, href: '/rao-vat',
+        } });
+      }
+      if (notify.length) await publishCustomerInbox(tx, notify.map(n => n.customerId));
+      return commentView(row, authorId);
+    });
+  }
+
+  // Like on a comment is a toggle too; only comments of a post the caller can currently see accept it.
+  @Post(':id/comments/:commentId/like')
+  async likeComment(@Headers('authorization') header: string, @Param('id') postId: string, @Param('commentId') commentId: string) {
+    const customerId = await this.actor(header), now = new Date();
+    return this.db.$transaction(async tx => {
+      await this.visiblePost(tx, postId, customerId, now);
+      const comment = await tx.classifiedComment.findFirst({ where: { id: commentId, postId, deletedAt: null }, select: { id: true } });
+      if (!comment) throw new NotFoundException('Comment not found');
+      const removed = await tx.classifiedCommentLike.deleteMany({ where: { commentId, customerId } });
+      if (!removed.count) await tx.classifiedCommentLike.createMany({ data: { commentId, customerId }, skipDuplicates: true });
+      const likeCount = await tx.classifiedCommentLike.count({ where: { commentId } });
+      return { liked: !removed.count, likeCount };
+    });
+  }
+
+  // The commenter or the poster may delete a comment (soft delete, same as listings).
+  @Post(':id/comments/:commentId/delete')
+  async removeComment(@Headers('authorization') header: string, @Param('id') postId: string, @Param('commentId') commentId: string) {
+    const actor = await this.actor(header);
+    const now = new Date();
+    await this.db.$transaction(async tx => {
+      const result = await tx.classifiedComment.updateMany({
+        where: { id: commentId, postId, deletedAt: null, OR: [{ authorId: actor }, { post: { ownerId: actor } }] },
+        data: { deletedAt: now },
+      });
+      if (!result.count) throw new NotFoundException('Comment not found');
+      // Replies hang off their comment, so they go with it.
+      await tx.classifiedComment.updateMany({ where: { parentId: commentId, deletedAt: null }, data: { deletedAt: now } });
+    });
+    return { ok: true };
+  }
+
+  // Only listings the caller can currently see (online, not hidden by their own report) accept reactions.
+  private async visiblePost(tx: Prisma.TransactionClient | PrismaService, postId: string, actor: string, now: Date) {
+    const post = await tx.classifiedPost.findFirst({
+      where: { id: postId, ...activeWhere(now), reports: { none: { reporterId: actor, hiddenAt: { not: null } } } },
+      select: { id: true, ownerId: true, title: true },
+    });
+    if (!post) throw new NotFoundException('Listing not found');
+    return post;
+  }
+
+  @Post(':id/report')
+  async report(@Headers('authorization') header: string, @Param('id') postId: string, @Body() body: unknown) {
+    const reporterId = await this.actor(header), reason = read(() => classifiedReason(body)), now = new Date();
+    await this.db.$transaction(async tx => {
+      const post = await tx.classifiedPost.findFirst({ where: { id: postId, ownerId: { not: reporterId }, ...activeWhere(now) }, select: { id: true } });
+      if (!post) throw new NotFoundException('Listing not found');
+      // Keep the first report as evidence. Restore clears only the reporter's hide flag.
+      await tx.classifiedReport.createMany({ data: { postId, reporterId, reason, createdAt: now, hiddenAt: now }, skipDuplicates: true });
+      await tx.classifiedReport.updateMany({ where: { postId, reporterId }, data: { hiddenAt: now } });
+    });
+    return { ok: true };
+  }
+
+  @Post('restore')
+  async restore(@Headers('authorization') header: string) {
+    const reporterId = await this.actor(header);
+    await this.db.classifiedReport.updateMany({ where: { reporterId, hiddenAt: { not: null } }, data: { hiddenAt: null } });
+    return { ok: true };
+  }
+}
+
+// Reports are persisted and reviewable by authorized management, never exposed to colleagues.
+@Controller('admin/classifieds')
+@UseGuards(StaffGuard)
+export class ClassifiedsAdminController {
+  constructor(private readonly db: PrismaService) {}
+  @Get('reports')
+  @Header('Cache-Control', 'private, no-store')
+  @RequireRoles('SUPER_ADMIN', 'STORE_MANAGER')
+  reports(@Query('page') page = '1') {
+    if (!/^\d{1,6}$/.test(page) || Number(page) < 1) throw new BadRequestException('Invalid page');
+    return this.db.classifiedReport.findMany({
+      skip: (Number(page) - 1) * 50, take: 50, orderBy: [{ createdAt: 'desc' }, { postId: 'desc' }, { reporterId: 'desc' }],
+      select: { postId: true, reporterId: true, reason: true, createdAt: true, post: { select: { title: true, body: true, ownerId: true, deletedAt: true, endedAt: true, expiresAt: true } } },
+    });
+  }
+
+  // One row per reported listing for the moderation screen. `view=open` (default) hides listings already
+  // removed; either way, listings still online come first, then the most reported.
+  @Get()
+  @Header('Cache-Control', 'private, no-store')
+  @RequireRoles('SUPER_ADMIN', 'STORE_MANAGER')
+  async moderation(@Query('page') page = '1', @Query('view') view = 'open') {
+    if (!/^\d{1,6}$/.test(page) || Number(page) < 1 || !['open', 'all'].includes(view)) throw new BadRequestException('Invalid query');
+    const now = new Date(), size = 50;
+    const rows = await this.db.classifiedPost.findMany({
+      where: { reports: { some: {} }, ...(view === 'open' ? { deletedAt: null } : {}) },
+      skip: (Number(page) - 1) * size, take: size + 1,
+      orderBy: [{ deletedAt: { sort: 'asc', nulls: 'first' } }, { reports: { _count: 'desc' } }, { createdAt: 'desc' }, { id: 'desc' }],
+      select: {
+        ...publicSelect, owner: { select: { name: true } },
+        reports: { select: { reason: true, createdAt: true }, orderBy: { createdAt: 'desc' } },
+      },
+    });
+    const pageRows = rows.slice(0, size);
+    const removedIds = pageRows.filter(row => row.deletedAt).map(row => row.id);
+    const audits = removedIds.length ? await this.db.auditLog.findMany({
+      where: { action: { in: removedIds.flatMap(id => [CLASSIFIED_REMOVED_ACTION + id, CLASSIFIED_RESTORED_ACTION + id]) } },
+      select: { action: true }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    }) : [];
+    const actions = audits.map(a => a.action);
+    const items = pageRows.map(row => {
+      const reasons = new Map<string, number>();
+      for (const report of row.reports) reasons.set(report.reason, (reasons.get(report.reason) ?? 0) + 1);
+      return {
+        id: row.id, type: row.type, title: row.title, body: row.body, contact: row.contact, ownerName: row.owner.name,
+        created: row.createdAt.getTime(), until: row.expiresAt.getTime(), status: classifiedStatus(row, now),
+        // Only management removals can be undone; an owner's own delete is final.
+        removedBy: row.deletedAt ? (removedByManagement(actions, row.id) ? 'management' : 'owner') : null,
+        reportCount: row.reports.length, lastReported: row.reports[0].createdAt.getTime(),
+        reasons: [...reasons].map(([reason, count]) => ({ reason, count })),
+      };
+    });
+    return { items, page: Number(page), hasMore: rows.length > size };
+  }
+
+  // Removes the listing for everyone (soft delete, same flag an owner delete sets), records who did it
+  // and tells the owner in their inbox.
+  @Post(':id/remove')
+  @RequireRoles('SUPER_ADMIN', 'STORE_MANAGER')
+  async remove(@Param('id') id: string, @Req() req: { staff: { id: string } }) {
+    await this.db.$transaction(async tx => {
+      const post = await tx.classifiedPost.findFirst({ where: { id, deletedAt: null }, select: { ownerId: true, title: true } });
+      if (!post) throw new NotFoundException('Listing not found');
+      const result = await tx.classifiedPost.updateMany({ where: { id, deletedAt: null }, data: { deletedAt: new Date(), version: { increment: 1 } } });
+      if (!result.count) throw new NotFoundException('Listing not found');
+      await tx.auditLog.create({ data: { staffId: req.staff.id, action: CLASSIFIED_REMOVED_ACTION + id } });
+      await tx.customerNotification.create({ data: {
+        customerId: post.ownerId, kind: 'classified_removed', title: 'Tin rao vặt đã bị gỡ',
+        body: `Tin "${post.title.slice(0, 60)}" đã bị quản lý gỡ khỏi bảng tin văn phòng.`,
+      } });
+      await publishCustomerInbox(tx, [post.ownerId]);
+    });
+    return { ok: true };
+  }
+
+  // Undo a management removal only. Listings the owner deleted themselves stay deleted.
+  @Post(':id/restore')
+  @RequireRoles('SUPER_ADMIN', 'STORE_MANAGER')
+  async restore(@Param('id') id: string, @Req() req: { staff: { id: string } }) {
+    await this.db.$transaction(async tx => {
+      const post = await tx.classifiedPost.findFirst({ where: { id, deletedAt: { not: null } }, select: { ownerId: true, title: true } });
+      if (!post) throw new NotFoundException('Listing not found');
+      const latest = await tx.auditLog.findMany({
+        where: { action: { in: [CLASSIFIED_REMOVED_ACTION + id, CLASSIFIED_RESTORED_ACTION + id] } },
+        select: { action: true }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 1,
+      });
+      if (!removedByManagement(latest.map(a => a.action), id)) throw new ConflictException('Listing was not removed by management');
+      await tx.classifiedPost.update({ where: { id }, data: { deletedAt: null, version: { increment: 1 } } });
+      await tx.auditLog.create({ data: { staffId: req.staff.id, action: CLASSIFIED_RESTORED_ACTION + id } });
+      await tx.customerNotification.create({ data: {
+        customerId: post.ownerId, kind: 'classified_restored', title: 'Tin rao vặt đã hiện lại',
+        body: `Tin "${post.title.slice(0, 60)}" đã được khôi phục trên bảng tin văn phòng.`,
+      } });
+      await publishCustomerInbox(tx, [post.ownerId]);
+    });
+    return { ok: true };
+  }
+}

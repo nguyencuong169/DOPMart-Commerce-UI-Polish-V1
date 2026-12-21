@@ -26,6 +26,13 @@ model PartnerStore {
   createdAt DateTime @default(now())
   updatedAt DateTime @default(now()) @updatedAt
   products Product[]
+  ownerCustomerId String? @unique
+  ownerPaused Boolean @default(false)
+  ownerCustomer Customer? @relation(fields: [ownerCustomerId], references: [id], onDelete: Restrict)
+  operationsContact String?
+  logoPath String?
+  vouchers PartnerVoucher[]
+  sellerOrders SellerOrder[]
   @@index([status, sortOrder])
 }
 model Product {
@@ -94,6 +101,12 @@ model Customer {
   notificationPreference CustomerNotificationPreference?
   ownedGroupOrders GroupOrder[] @relation("GroupOrderOwner")
   groupMemberships GroupOrderMember[]
+  classifiedPosts ClassifiedPost[]
+  classifiedReports ClassifiedReport[]
+  classifiedLikes ClassifiedLike[]
+  classifiedComments ClassifiedComment[]
+  classifiedCommentLikes ClassifiedCommentLike[]
+  partnerStore PartnerStore?
 }
 model Staff {
   id String @id @default(cuid())
@@ -135,6 +148,7 @@ model Order {
   items OrderItem[]
   combos OrderCombo[]
   groupOrder GroupOrder?
+  sellerOrders SellerOrder[]
   @@unique([customerId, checkoutKey])
   @@index([customerId, createdAt])
   @@index([status, createdAt])
@@ -157,9 +171,51 @@ model OrderItem {
   unitMultiplier Int @default(1)
   unitId String?
   unit ProductUnit? @relation(fields: [unitId], references: [id], onDelete: SetNull)
+  sellerOrderId String?
+  sellerOrder SellerOrder? @relation(fields: [sellerOrderId], references: [id], onDelete: Restrict)
+  @@index([sellerOrderId])
   @@index([orderId])
   @@index([productId])
 }
+// Physical fulfillment and seller-specific money snapshots. Order remains the checkout receipt.
+model SellerOrder {
+  id String @id @default(cuid())
+  orderId String
+  order Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  sellerKey String
+  partnerStoreId String?
+  partnerStore PartnerStore? @relation(fields: [partnerStoreId], references: [id], onDelete: Restrict)
+  sellerName String
+  managedBySeller Boolean @default(false)
+  status String @default("pending")
+  subtotal Int
+  shippingFee Int @default(0)
+  discount Int @default(0)
+  total Int
+  voucherCode String?
+  createdAt DateTime @default(now())
+  completedAt DateTime?
+  items OrderItem[]
+  @@unique([orderId, sellerKey])
+  @@index([partnerStoreId, status, completedAt])
+  @@index([partnerStoreId, voucherCode, status])
+}
+
+model PartnerVoucher {
+  id String @id @default(cuid())
+  partnerStoreId String
+  partnerStore PartnerStore @relation(fields: [partnerStoreId], references: [id], onDelete: Restrict)
+  code String
+  kind String
+  value Int
+  minimum Int @default(0)
+  quantityLimit Int @default(0)
+  active Boolean @default(false)
+  startsAt DateTime?
+  endsAt DateTime?
+  @@unique([partnerStoreId, code])
+}
+
 model Promotion {
   id String @id @default(cuid())
   code String @unique
@@ -268,12 +324,15 @@ model StockMovement {
  staffId String?
  staff Staff? @relation(fields: [staffId], references: [id], onDelete: SetNull)
  receiptId String?
+ sellerCustomerId String?
+ sellerOperationKey String?
  createdAt DateTime @default(now())
  product Product @relation(fields: [productId], references: [id])
  receipt StockReceipt? @relation(fields: [receiptId], references: [id])
  @@index([productId, createdAt])
  @@index([receiptId])
  @@index([staffId, createdAt])
+ @@unique([sellerCustomerId, sellerOperationKey])
 }
 
 model CustomerSession {
@@ -459,4 +518,89 @@ model AnnouncementCampaign {
   notifications CustomerNotification[]
 
   @@index([updatedAt, id])
+}
+
+model ClassifiedPost {
+  id String @id @default(cuid())
+  ownerId String
+  owner Customer @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  requestId String
+  type String
+  title String
+  body String
+  contact String
+  detail String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  expiresAt DateTime
+  endedAt DateTime?
+  deletedAt DateTime?
+  version Int @default(1)
+  reports ClassifiedReport[]
+  likes ClassifiedLike[]
+  comments ClassifiedComment[]
+  images ClassifiedImage[]
+  @@unique([ownerId, requestId])
+  @@index([ownerId, createdAt])
+  @@index([deletedAt, endedAt, expiresAt])
+}
+
+model ClassifiedReport {
+  postId String
+  post ClassifiedPost @relation(fields: [postId], references: [id], onDelete: Restrict)
+  reporterId String
+  reporter Customer @relation(fields: [reporterId], references: [id], onDelete: Restrict)
+  reason String
+  createdAt DateTime @default(now())
+  hiddenAt DateTime?
+  @@id([postId, reporterId])
+  @@index([reporterId, hiddenAt])
+  @@index([createdAt])
+}
+
+model ClassifiedLike {
+  postId String
+  post ClassifiedPost @relation(fields: [postId], references: [id], onDelete: Restrict)
+  customerId String
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  reaction String @default("heart")
+  createdAt DateTime @default(now())
+  @@id([postId, customerId])
+  @@index([customerId, createdAt])
+}
+
+model ClassifiedComment {
+  id String @id @default(cuid())
+  postId String
+  post ClassifiedPost @relation(fields: [postId], references: [id], onDelete: Restrict)
+  authorId String
+  author Customer @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  body String
+  parentId String?
+  parent ClassifiedComment? @relation("ClassifiedReplies", fields: [parentId], references: [id], onDelete: Restrict)
+  replies ClassifiedComment[] @relation("ClassifiedReplies")
+  likes ClassifiedCommentLike[]
+  createdAt DateTime @default(now())
+  deletedAt DateTime?
+  @@index([postId, deletedAt, createdAt])
+  @@index([authorId, createdAt])
+  @@index([parentId])
+}
+model ClassifiedImage {
+  id String @id @default(cuid())
+  postId String
+  post ClassifiedPost @relation(fields: [postId], references: [id], onDelete: Restrict)
+  path String
+  createdAt DateTime @default(now())
+  deletedAt DateTime?
+  @@index([postId, deletedAt, createdAt])
+}
+model ClassifiedCommentLike {
+  commentId String
+  comment ClassifiedComment @relation(fields: [commentId], references: [id], onDelete: Restrict)
+  customerId String
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  createdAt DateTime @default(now())
+  @@id([commentId, customerId])
+  @@index([customerId, createdAt])
 }

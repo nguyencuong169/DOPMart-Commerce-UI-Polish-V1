@@ -2,7 +2,10 @@ import { promotionQuotaAvailable } from './commerce-domain.ts';
 
 import type { Prisma } from '@prisma/client';
 
-export const effectivePromotionUsage = {status:{not:"cancelled"},discount:{gt:0}} satisfies Prisma.OrderWhereInput;
+export const effectivePromotionUsage = {status:{not:"cancelled"},discount:{gt:0},AND:[{OR:[
+  {sellerOrders:{none:{}}},
+  {sellerOrders:{some:{sellerKey:"DOP",status:{not:"cancelled"},discount:{gt:0}}}},
+]}]} satisfies Prisma.OrderWhereInput;
 
 export async function voucherUsage(db: Pick<Prisma.TransactionClient, "order">, offers: VoucherOffer[]) {
  const limited = offers.filter(p => p.quantityLimit > 0).map(p => p.code);

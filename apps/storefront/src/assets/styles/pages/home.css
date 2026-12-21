@@ -620,11 +620,11 @@
 }
 
 #storefront-view.commerce-home #new-shelf .product-media {
-  background: color-mix(in srgb, var(--commerce-promo-warm) 48%, var(--commerce-paper));
+  background: var(--commerce-media-bg);
 }
 
 #storefront-view.commerce-home #featured-shelf .product-media {
-  background: color-mix(in srgb, var(--pantry-green) 7%, var(--commerce-paper));
+  background: var(--commerce-media-bg);
 }
 
 .home-banner {
@@ -785,10 +785,6 @@
   --home-space: clamp(16px, 1.8vw, 22px);
 }
 
-/* The last shelf used to sit 22px above the footer, tighter than any other gap on the page. */
-#storefront-view.commerce-home {
-  padding-bottom: clamp(16px, 2.2vw, 26px);
-}
 
 #storefront-view.commerce-home .section-kicker,
 #storefront-view.commerce-home .inline-link {
@@ -1060,4 +1056,26 @@
 }
 @media(min-width:960px){
   .storefront-layout #hero-section .campaign-art { width:100%; max-width:660px; margin-inline:0; justify-self:end; }
+}
+
+/* Continue the final shelf color under the rounded footer, including without
+   recommendations. The hero and other routes retain their own backgrounds. */
+.storefront-layout:not([data-stage-page]):has(> .storefront-content > #storefront-view.commerce-home) {
+  --v1-footer-curve: clamp(6px, 1.2vw, 22px);
+}
+
+#storefront-view.commerce-home::after {
+  content: "";
+  display: block;
+  block-size: calc(clamp(14px, 1.25vw, 18px) + var(--home-curve));
+  background: var(--v1-home-tail, transparent);
+}
+
+#storefront-view.commerce-home:has(> #personal-shelf:last-child) { --v1-home-tail: var(--home-mint); }
+#storefront-view.commerce-home:has(> #combo-shelf:last-child) { --v1-home-tail: var(--home-butter); }
+#storefront-view.commerce-home:has(> #sale-shelf:last-child) { --v1-home-tail: var(--commerce-action); }
+
+.storefront-layout:not([data-stage-page]):has(> .storefront-content > #storefront-view.commerce-home) > .site-footer.commerce-footer {
+  position: relative;
+  margin-block-start: calc(-1 * var(--v1-footer-curve));
 }

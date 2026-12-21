@@ -98,11 +98,20 @@ export function voucherField(codes: readonly string[]): FormFieldSpec {
   requiredMessage: 'Vui lòng nhập mã giảm giá.',
   rules: [value => codes.includes(value.toUpperCase()) ? undefined : 'Mã voucher không hợp lệ.'] }
 }
-export const adTypes = ['Cần bán', 'Cần mua', 'Trao đổi', 'Tặng đồ'] as const
+export const adTypes = ['Cần bán', 'Cần mua', 'Trao đổi', 'Tặng đồ', 'Chia sẻ', 'Tìm đồ thất lạc', 'Âm nhạc', 'Ăn uống'] as const
+/** One extra line per chuyên mục (price, or place and time). Chia sẻ has none. `required` ones the API refuses to save without. */
+export const adDetail: Readonly<Record<string, { label: string; required: boolean } | undefined>> = {
+ 'Cần bán': { label: 'Giá bán', required: true }, 'Cần mua': { label: 'Ngân sách', required: false },
+ 'Trao đổi': { label: 'Muốn đổi lấy', required: true }, 'Tặng đồ': { label: 'Nhận ở đâu', required: false },
+ 'Tìm đồ thất lạc': { label: 'Mất hoặc nhặt ở đâu', required: true }, 'Âm nhạc': { label: 'Thời gian và địa điểm', required: false },
+ 'Ăn uống': { label: 'Giờ chốt và địa điểm', required: false },
+}
 export const reportReasons = ['Thông tin không chính xác', 'Tin trùng lặp', 'Nội dung không phù hợp'] as const
 export const adFields: readonly FormFieldSpec[] = [
  { name: 'type', label: 'Loại tin', type: 'select', options: adTypes, required: true },
- { name: 'title', label: 'Tiêu đề', maxLength: 70, required: true, placeholder: 'Bạn muốn mua, bán hay trao đổi gì?' },
+ { name: 'title', label: 'Tiêu đề', maxLength: 70, required: true, placeholder: 'Bạn muốn rao, chia sẻ hay rủ rê gì?' },
+ { name: 'detail', label: 'Giá hoặc địa điểm (tùy loại tin)', maxLength: 80, placeholder: 'Cần bán: giá · Trao đổi: muốn đổi lấy · Thất lạc: mất ở đâu · Âm nhạc, Ăn uống: giờ và nơi',
+   help: 'Bắt buộc với Cần bán, Trao đổi và Tìm đồ thất lạc. Chia sẻ không cần.' },
  { name: 'body', label: 'Nội dung', type: 'textarea', maxLength: 500, required: true, placeholder: 'Mô tả ngắn, tình trạng và giá nếu có' },
  { name: 'contact', label: 'Liên hệ trong công ty', requiredMessage: 'Vui lòng nhập thông tin liên hệ.', maxLength: 85, required: true, placeholder: 'Trang · Phòng Kế toán, tầng 3' },
 ]

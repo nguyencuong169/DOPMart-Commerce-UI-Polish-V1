@@ -1,7 +1,26 @@
-/** The notification API may link only to existing Storefront order views or the deals page. */
-export function notificationDestination(href: unknown): string | null {
+/** Strictly validate the seller suborder ID, not the customer order ID. */
+export function sellerOrderLinkId(value: unknown): string | null {
+  return typeof value === 'string' && /^[a-z0-9_-]{1,100}$/i.test(value) && !/\s/.test(value)
+    ? value : null;
+}
+
+export function sellerOrderFromSearch(query: string | undefined): string | null {
+  const search = new URLSearchParams(query);
+  const values = search.getAll('order');
+  return values.length === 1 && [...search].length === 1 ? sellerOrderLinkId(values[0]) : null;
+}
+
+export function sellerOrderNotificationId(href: unknown): string | null {
+  if (typeof href !== 'string') return null;
+  const match = /^\/my-store\?order=([a-z0-9_-]{1,100})$/i.exec(href);
+  return match?.[0] === href && href.startsWith('/my-store?order=') ? match[1] : null;
+}
+
+/** The notification API may link only to supported first-party order views the deals page or the classifieds board. */
+export function notificationDestination(href: unknown, supportsSellerOrders = true): string | null {
   if (typeof href !== 'string' || href.length > 512) return null;
-  if (href === '/deals') return href;
+  if (href === '/deals' || href === '/rao-vat') return href;
+  if (supportsSellerOrders && sellerOrderNotificationId(href)) return href;
 
   const group = /^\/group-order\/([a-z\d_-]+)$/i.exec(href);
   if (group && group[0] === href) return `/group-order/${group[1]}`;

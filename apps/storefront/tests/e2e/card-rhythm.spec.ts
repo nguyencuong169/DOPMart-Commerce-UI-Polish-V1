@@ -75,20 +75,15 @@ test('responsive browsing grids reserve one fewer track for bundles', async ({pa
   await page.route('**/api/promotions', route => route.fulfill({json:[]}));
   const columns = (selector: string) => page.locator(selector).evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length);
   const noOverflow = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
-  const matrix = [[390,2],[768,3],[1280,4],[1440,5],[2048,6],[2560,6]] as const;
-  // Home has its own layouts: two wide deal cards over three small ones (a swipe row
-  // on phones), and one combo per row.
+  const matrix = [[390,2],[768,3],[1280,4],[1366,5],[1440,6],[2048,6],[2560,6]] as const;
+  // Home deals use the shared adaptive grid; combos reserve one track fewer (phones swipe sideways).
   await page.goto('/');
-  await expect(page.locator('#sale-shelf .home-deals-grid--wide .commerce-product-card').first()).toBeVisible();
-  for (const [width, wide, small] of [[390,1,0],[768,2,3],[1280,2,3],[1440,2,3],[2048,2,3]] as const) {
+  await expect(page.locator('#sale-shelf .home-deals-tiles .commerce-product-card').first()).toBeVisible();
+  for (const [width, deals, combo] of [[390,2,0],[768,3,2],[1280,4,3],[1366,5,4],[1440,6,5],[2048,6,5]] as const) {
     await page.setViewportSize({width,height:900});
-    expect(await columns('#sale-shelf .home-deals-grid--wide'), 'home wide deals at '+width).toBe(wide);
-    const row = page.locator('#sale-shelf .home-deals-grid--small');
-    if (small) expect(await columns('#sale-shelf .home-deals-grid--small'), 'home small deals at '+width).toBe(small);
-    else expect(await row.evaluate(el => getComputedStyle(el).display === 'flex' && el.scrollWidth > el.clientWidth)).toBe(true);
-    expect(await columns('#combo-shelf .home-combo-list'), 'home combo at '+width).toBe(width >= 1200 ? 2 : 1);
-    // Phones show three combos and a link to the rest.
-    if (width <= 640) expect(await page.locator('#combo-shelf .home-combo-list > .commerce-combo-card:visible').count()).toBeLessThanOrEqual(3);
+    expect(await columns('#sale-shelf .home-deals-tiles'), 'home deals at '+width).toBe(deals);
+    await expect(page.locator('#sale-shelf .home-deals-tiles .commerce-product-card:visible')).toHaveCount(6);
+    if (combo) expect(await columns('#combo-shelf .commerce-combo-grid'), 'home combo at '+width).toBe(combo);
     expect(await noOverflow()).toBe(true);
   }
   for (const [path, productGrid, comboGrid] of [
@@ -104,7 +99,8 @@ test('responsive browsing grids reserve one fewer track for bundles', async ({pa
       expect(await noOverflow()).toBe(true);
     }
   }
-  await page.getByRole('button',{name:'Combo',exact:true}).click();
+  await page.locator('#deals-hot-shelf').getByRole('button',{name:/^Danh mục ưu đãi:/}).click();
+  await page.getByRole('option',{name:'Combo',exact:true}).click();
   await expect(page.locator('#deals-hot-grid .commerce-combo-card')).toHaveCount(7);
   expect(await columns('#deals-hot-grid')).toBe(5);
   for (const [suffix, isCombo] of [['',false],['?category=snacks',false],['?category=combo',true]] as const) {
@@ -116,14 +112,14 @@ test('responsive browsing grids reserve one fewer track for bundles', async ({pa
     for (const [width, expected] of matrix) {
       await page.setViewportSize({width,height:900});
       const label = (suffix || 'all products')+' at '+width;
-      expect(await columns(selector), label).toBe(Math.min(5, expected-Number(isCombo)));
+      expect(await columns(selector), label).toBe(expected-Number(isCombo));
       expect(await noOverflow(), label).toBe(true);
       if (width >= 1440) {
-        const sidebar = page.locator('#catalog-view .catalog-sidebar');
-        await expect(sidebar).toBeVisible();
-        const menu = (await sidebar.boundingBox())!;
+        const panel = page.locator('#catalog-view .v1-catalog-panel');
+        await expect(panel).toBeVisible();
+        const menu = (await panel.locator('.v1-catalog-toolbar').boundingBox())!;
         const tile = (await card.boundingBox())!;
-        expect(menu.x+menu.width, label+' sidebar').toBeLessThan(tile.x);
+        expect(menu.y+menu.height, label+' tools above results').toBeLessThan(tile.y);
         if (!isCombo) {
           const media = (await card.locator('.product-media').boundingBox())!;
           expect(Math.abs(media.width-media.height), label+' proportional packshot').toBeLessThan(2);

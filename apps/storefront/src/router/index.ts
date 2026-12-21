@@ -35,10 +35,10 @@ const scrollBehavior:RouterScrollBehavior=async(to,from,savedPosition)=>{
     const target=document.getElementById(to.hash.slice(1));
     if(target)return {el:target,top:Number.parseFloat(getComputedStyle(target).scrollMarginTop)||0,behavior:'instant'};
   }
-  if(groupStage&&to.name==='stage-community'&&to.hash==='#v2-office-shops'){
+  if((to.name==='stage-community'||to.name==='partner-market')&&['#v2-office-shops','#v2-office-board','#rao-vat'].includes(to.hash)){
     await nextTick();
-    const target=document.getElementById('v2-office-shops');
-    if(target && router.currentRoute.value.fullPath===to.fullPath) return {el:target,top:130,behavior:'instant'};
+    const target=document.getElementById(to.hash.slice(1));
+    if(target && router.currentRoute.value.fullPath===to.fullPath) return {el:target,top:to.hash==='#rao-vat'?90:130,behavior:'instant'};
   }
   if(to.name==='deals'&&to.hash==='#deals-vouchers'){
     // Only V1 has the asynchronous deals grid above the voucher shelf.
@@ -67,11 +67,23 @@ export const router = createRouter({ history: createWebHistory(routeBase),
   { name: 'deals', path: '/deals', component: DealsPage },
   { name: 'catalog', path: '/products', component: CatalogPage },
   { name: 'pdp', path: '/product', component: ProductDetailPage },
+  ...(__STOREFRONT_DESIGN__ !== 'v2' ? [{
+    name: 'seller', path: '/my-store',
+    component: __STOREFRONT_DESIGN__ === 'v3' ? () => import('../design-v3/StageSellerConsole.vue')
+      : () => import('../pages/SellerConsolePage.vue'),
+  }] : []),
+  ...(__STOREFRONT_DESIGN__ === 'v3' ? [
+    { name: 'stage-classifieds', path: '/rao-vat', component: () => import('../design-v3/ClassifiedsStage.vue') },
+  ] : []),
   ...(__STOREFRONT_DESIGN__ !== 'v1' ? [
-    { name: 'stage-community', path: '/community', component: () => import('@storefront-stage/OfficeStage.vue') },
+    { name: 'stage-community', path: '/community', alias: '/partner-stores', component: () => import('@storefront-stage/OfficeStage.vue') },
     { name: 'stage-news', path: '/news', component: () => import('@storefront-stage/OfficeStage.vue') },
     { name: 'stage-not-found', path: '/:pathMatch(.*)*', component: () => import('@storefront-stage/NotFoundStage.vue') },
-  ] : [{ path: '/:pathMatch(.*)*', redirect: '/' }]),
+  ] : [
+    { name: 'partner-market', path: '/partner-stores', alias: '/community', component: () => import('../pages/PartnerMarketPage.vue') },
+    { name: 'classifieds', path: '/rao-vat', component: () => import('../pages/ClassifiedsPage.vue') },
+    { path: '/:pathMatch(.*)*', redirect: '/' },
+  ]),
 ] });
 
 router.beforeEach(async to=>{
@@ -80,7 +92,7 @@ router.beforeEach(async to=>{
     return false;
   }
   if(remote)await restoreSession();
-  const customerOnly=['account','orders','checkout','group-order'].includes(String(to.name))
+  const customerOnly=['account','orders','checkout','group-order','seller'].includes(String(to.name))
     || (!groupStage && to.name==='group-orders');
   return remote&&customerOnly&&!connected.value?{name:'login',query:{redirect:to.fullPath}}:true;
 });

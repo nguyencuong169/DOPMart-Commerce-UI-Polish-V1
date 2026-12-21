@@ -17,10 +17,13 @@ test("Promotion.quantityLimit is represented in Prisma schema and the database b
   const promotionTable = ddl.match(/CREATE TABLE "Promotion"\s*\(([\s\S]*?)\n\);/)?.[1] ?? "";
   assert.match(promotionTable, /"quantityLimit"\s+INTEGER\s+NOT NULL\s+DEFAULT\s+0\s+CONSTRAINT\s+"Promotion_quantityLimit_nonnegative"\s+CHECK\s*\("quantityLimit"\s*>=\s*0\)/i);
   assert.match(controller, /async function ensurePromotionQuota/);
-  assert.match(await readFile(new URL("../src/voucher-catalog.ts", import.meta.url), "utf8"), /effectivePromotionUsage = \{status:\{not:"cancelled"\},discount:\{gt:0\}\}/);
+  const catalog = await readFile(new URL("../src/voucher-catalog.ts", import.meta.url), "utf8");
+  assert.match(catalog, /effectivePromotionUsage = \{status:\{not:"cancelled"\},discount:\{gt:0\}/);
   assert.match(controller, /db\.order\.count\([\s\S]*promotionCode:[^}]+\.\.\.effectivePromotionUsage/);
   assert.match(controller, /await ensurePromotionQuota\(db,promotion\);\s*return totals;/,
     "the shared checkout quote helper must enforce quota before returning a valid quote");
-  assert.equal((controller.match(/await checkoutTotals\((?:this\.db|tx),plan\.subtotal,promotion\)/g) ?? []).length, 4,
+  assert.match(controller, /checkoutTotals\(db,dopSubtotal,promotion\)/);
+  assert.match(catalog, /sellerKey:"DOP",status:\{not:"cancelled"\},discount:\{gt:0\}/);
+  assert.equal((controller.match(/await checkoutBySeller\((?:this\.db|tx),plan,b\)/g) ?? []).length, 4,
     "regular and group quote/checkout must all enforce the quota via the shared helper");
 });

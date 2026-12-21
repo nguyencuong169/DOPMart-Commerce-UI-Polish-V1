@@ -8,6 +8,7 @@ defineProps<{
   shippingDiscount: number;
   couponDiscount: number;
   couponCode?: string | null;
+  couponLabel?: string;
   totalLabel?: string;
   grandTotal: number;
 }>()
@@ -25,9 +26,9 @@ defineProps<{
     <span class="commerce218-summary-savings">Ưu đãi vận chuyển</span>
     <span class="commerce218-summary-savings commerce218-summary-value">-{{ formatMoney(shippingDiscount) }}</span>
   </div>
-  <template v-if="couponDiscount > 0 && couponCode">
+  <template v-if="couponDiscount > 0 && (couponCode || couponLabel)">
     <div class="summary-row">
-      <span class="commerce218-summary-savings">Mã {{ couponCode }}</span>
+      <span class="commerce218-summary-savings">{{ couponLabel || ('Mã ' + couponCode) }}</span>
       <span class="commerce218-summary-savings commerce218-summary-value">-{{ formatMoney(couponDiscount) }}</span>
     </div>
   </template>

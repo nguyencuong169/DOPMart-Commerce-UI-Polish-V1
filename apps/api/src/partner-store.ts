@@ -10,10 +10,11 @@ export type PartnerStoreTone = (typeof PARTNER_STORE_TONES)[number];
 export const PARTNER_STORE_STATUSES = ['ACTIVE', 'PAUSED', 'ARCHIVED'] as const;
 export type PartnerStoreStatus = (typeof PARTNER_STORE_STATUSES)[number];
 
-export type PartnerStoreAvailability = 'open' | 'paused' | 'outside_hours' | 'archived';
+export type PartnerStoreAvailability = 'open' | 'paused' | 'outside_hours' | 'archived' | 'pending';
 
 export interface PartnerStoreStateLike {
   id: string;
+  logoPath?: string | null;
   name: string;
   tagline: string;
   description: string;
@@ -23,6 +24,8 @@ export interface PartnerStoreStateLike {
   status: string;
   dailyHours?: string | null;
   sortOrder: number;
+  ownerCustomerId?: string | null;
+  ownerPaused?: boolean;
 }
 
 export function withinPartnerStoreHours(hours: string | null | undefined, now = new Date()): boolean {
@@ -38,18 +41,19 @@ export function withinPartnerStoreHours(hours: string | null | undefined, now = 
 }
 
 export function partnerStoreAvailability(
-  store: Pick<PartnerStoreStateLike, 'status' | 'dailyHours'> | null | undefined,
+  store: Pick<PartnerStoreStateLike, 'status' | 'dailyHours' | 'ownerPaused'> | null | undefined,
   now = new Date(),
 ): PartnerStoreAvailability {
   if (!store) return 'open';
   if (store.status === 'ARCHIVED') return 'archived';
-  if (store.status !== 'ACTIVE') return 'paused';
+  if (store.status === 'PENDING') return 'pending';
+  if (store.status !== 'ACTIVE' || store.ownerPaused) return 'paused';
   if (!withinPartnerStoreHours(store.dailyHours, now)) return 'outside_hours';
   return 'open';
 }
 
 export function partnerStoreIsOpen(
-  store: Pick<PartnerStoreStateLike, 'status' | 'dailyHours'> | null | undefined,
+  store: Pick<PartnerStoreStateLike, 'status' | 'dailyHours' | 'ownerPaused'> | null | undefined,
   now = new Date(),
 ): boolean {
   return partnerStoreAvailability(store, now) === 'open';
@@ -60,6 +64,9 @@ export function publicPartnerStoreSummary(store: PartnerStoreStateLike, now = ne
   return {
     id: store.id,
     name: store.name,
+    logoPath: store.logoPath ?? null,
+    selfFulfilled: !!store.ownerCustomerId,
+    voucherEligible: !!store.ownerCustomerId,
     tagline: store.tagline,
     description: store.description,
     ownerName: store.ownerName,

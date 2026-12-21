@@ -291,20 +291,12 @@ const groupPicks = computed(() => {
   padding: 8px 8px 14px;
   gap: 2px;
   border-radius: 50% 50% 16px 16px / 45% 45% 16px 16px;
-  background: var(--commerce-promo-gold);
+  background: var(--commerce-media-bg);
   color: var(--commerce-ink);
   text-decoration: none;
   text-align: center;
   font: 700 14px/1.35 var(--font-body);
   overflow-wrap: anywhere;
-}
-
-.group-pick:nth-child(2) {
-  background: color-mix(in srgb, var(--commerce-action) 21%, var(--commerce-paper));
-}
-
-.group-pick:nth-child(3) {
-  background: color-mix(in srgb, var(--pantry-green) 22%, var(--commerce-paper));
 }
 
 .group-pick-stage {

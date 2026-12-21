@@ -11,7 +11,7 @@ with sync_playwright() as p:
   page=b.new_page(viewport={'width':width,'height':900 if width>800 else 844},timezone_id=timezone)
   page.goto(base+'/login')
   page.locator('input[type=email]').fill(email or os.environ['DOP_QA_STAFF_EMAIL'])
-  page.locator('input[type=password]').fill(os.environ['DOP_QA_STAFF_PASSWORD'])
+  page.locator('input[type=password]').fill(os.getenv('DOP_QA_SECOND_STAFF_PASSWORD', os.environ['DOP_QA_STAFF_PASSWORD']) if email else os.environ['DOP_QA_STAFF_PASSWORD'])
   page.locator('button[type=submit]').click()
   page.wait_for_url(base+'/')
   return page

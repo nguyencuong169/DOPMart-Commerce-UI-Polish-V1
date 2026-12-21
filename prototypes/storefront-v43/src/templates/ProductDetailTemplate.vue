@@ -3,6 +3,7 @@ import QuantityControl from '../components/common/QuantityControl.vue'
 import PriceDisplay from '../components/common/PriceDisplay.vue'
 import { computed, ref, watch } from 'vue'
 import { catalog, comboByKey, itemFor, isDemoSize, itemCount, liveUnitOptions, productCategoryName, variantId, volumes, type ItemId } from '../domain/catalog'
+import { DOP_MART, sellerHref } from '../domain/seller'
 import { money, reduction } from '../domain/format'
 import DetailBackButton from '../components/common/DetailBackButton.vue'
 import ChoiceGroup from '../components/common/ChoiceGroup.vue'
@@ -87,6 +88,11 @@ const directions = [{ action: 'prev', className: 'previous', label: 'trước' }
       <h1>{{ base.name }}</h1>
       <button v-if="!combo" type="button" class="detail-intro-info" :data-act="'product-info'"
         :aria-label="base.sourceId ? 'Thông tin sản phẩm' : 'Thông tin dinh dưỡng'"><AppIcon name="info" /></button>
+      <div v-if="base.sourceId" class="detail-seller"><span>{{ !base.partnerStore || base.partnerStore.selfFulfilled ? 'Bán và giao bởi' : 'Bán bởi' }}</span>
+        <a v-if="base.partnerStore" :href="sellerHref(base.partnerStore.id)" data-act="partner-seller" :data-seller="base.partnerStore.id">{{ base.partnerStore.name }}</a>
+        <strong v-else>{{ DOP_MART }}</strong>
+        <span v-if="base.partnerStore && !base.partnerStore.selfFulfilled">· Giao bởi {{ DOP_MART }}</span>
+      </div>
       <p v-if="intro" :class="{ 'detail-short-description': !combo }">{{ intro }}</p>
       <p v-if="desktopDescription" class="detail-full-description">{{ desktopDescription }}</p>
     </div>

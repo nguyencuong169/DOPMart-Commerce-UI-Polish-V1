@@ -56,7 +56,7 @@
 
 .cat-label {
   font-size: var(--text-sm);
-  font-weight: 600;
+  font-weight: var(--v2-weight-semibold);
   color: var(--text-primary);
   text-align: center;
   white-space: nowrap;
@@ -76,7 +76,7 @@
   margin-right: -10px;
   color: var(--primary);
   font-size: var(--text-sm);
-  font-weight: 700;
+  font-weight: var(--v2-weight-bold);
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
@@ -112,7 +112,7 @@
 
 .section-heading {
   font-size: var(--text-xl);
-  font-weight: 800;
+  font-weight: var(--v2-weight-bold);
   color: var(--text-primary);
   margin: 0;
   display: inline-flex;
@@ -138,7 +138,7 @@
 .section-heading {
   font-family: var(--font-heading);
   line-height: 1.25;
-  letter-spacing: -0.025em;
+  letter-spacing: -.02em;
   text-wrap: balance;
 }
 
@@ -165,7 +165,7 @@
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-float);
   font-size: var(--text-sm);
-  font-weight: 700;
+  font-weight: var(--v2-weight-bold);
   text-decoration: none;
 }
 
@@ -284,8 +284,8 @@
 
 #storefront-view .section-heading {
   font-family: var(--font-heading);
-  font-weight: 800;
-  letter-spacing: -.03em;
+  font-weight: var(--v2-weight-bold);
+  letter-spacing: -.02em;
   text-wrap: balance;
   font-size: clamp(var(--text-md), 2vw, var(--text-xl));
 }
@@ -400,22 +400,22 @@
   clip-path: none;
   padding: 0;
   color: var(--primary);
-  font: 700 11px/1.5 var(--font-body);
+  font: var(--v2-weight-bold) 11px/1.5 var(--font-body);
   letter-spacing: .11em;
   margin: 0 0 3px;
 }
 
 #storefront-view.commerce-home .section-heading {
-  font: 750 var(--commerce-section-size)/1.25 var(--font-heading);
-  letter-spacing: -.025em;
+  font: var(--v2-weight-bold) var(--commerce-section-size)/1.25 var(--font-heading);
+  letter-spacing: -.02em;
   color: var(--text-main);
   margin: 0;
 }
 
 #storefront-view.commerce-home .inline-link {
   color: var(--commerce-action);
-  font-size: 13.5px;
-  font-weight: 700;
+  font-size: var(--v2-text-secondary);
+  font-weight: var(--v2-weight-bold);
   white-space: nowrap;
   background: transparent;
   border: 0;
@@ -432,7 +432,7 @@
 }
 
 #categories-bar.commerce-categories .cat-label {
-  font-weight: 650;
+  font-weight: var(--v2-weight-semibold);
   white-space: normal;
   text-align: center;
   color: var(--text-main);
@@ -449,7 +449,7 @@
     font-size: var(--commerce-section-size);
   }
   #storefront-view.commerce-home .inline-link {
-    font-size: 12.5px;
+    font-size: var(--v2-stage-label-size);
   }
 }
 
@@ -589,7 +589,7 @@
 
 #categories-bar.commerce-categories .cat-label {
   line-height: 1.35;
-  font-size: 14px;
+  font-size: var(--v2-text-secondary);
 }
 
 #storefront-view.commerce-home .shelf-description {
@@ -637,8 +637,8 @@
 
 .home-banner-title {
   margin: 0;
-  font: italic 900 clamp(26px, 3vw, 46px)/1.09 var(--font-heading);
-  letter-spacing: -0.04em;
+  font: italic var(--v2-weight-bold) clamp(26px, 3vw, 46px)/1.1 var(--font-heading);
+  letter-spacing: -.02em;
   color: inherit;
   text-wrap: balance;
 }
@@ -651,7 +651,7 @@
 .home-banner-description {
   margin: 0;
   color: inherit;
-  font: 500 14px/1.5 var(--font-body);
+  font: var(--v2-weight-regular) 14px/1.5 var(--font-body);
   text-wrap: pretty;
 }
 
@@ -677,7 +677,7 @@
   gap: 7px;
   min-height: 44px;
   border-radius: var(--commerce-btn-radius);
-  font: 700 13px/1.3 var(--font-body);
+  font: var(--v2-weight-bold) 13px/1.3 var(--font-body);
   cursor: pointer;
 }
 
@@ -746,7 +746,7 @@
 
 @media (max-width: 767px) {
   #categories-bar.commerce-categories .cat-label {
-    font-size: 12px;
+    font-size: var(--v2-stage-label-size);
   }
 }
 
@@ -762,13 +762,13 @@
 .customer26-section-heading h2 {
   font-size: clamp(18px,2vw,22px);
   color: var(--text-main);
-  font-weight: 750;
+  font-weight: var(--v2-weight-bold);
   line-height: 1.35;
-  letter-spacing: -.025em;
+  letter-spacing: -.02em;
 }
 
 .customer26-section-heading p {
-  font-size: 13px;
+  font-size: var(--v2-text-secondary);
   color: var(--text-secondary);
   line-height: 1.5;
   margin-top: 4px;
@@ -822,7 +822,7 @@
   clip-path: none;
   background: none;
   color: var(--commerce-action);
-  font: 750 11px/1.5 var(--font-body);
+  font: var(--v2-weight-bold) 11px/1.5 var(--font-body);
   letter-spacing: .08em;
   margin: 0 0 5px;
 }
@@ -835,7 +835,7 @@
 }
 
 .customer26 .customer26-section-heading h2 {
-  font: 750 var(--commerce-panel-heading-size)/1.35 var(--font-heading);
+  font: var(--v2-weight-bold) var(--commerce-panel-heading-size)/1.35 var(--font-heading);
 }
 
 .customer26 .customer26-section-heading p {
@@ -1001,13 +1001,13 @@
   }
   #storefront-view.commerce-home .section-head.commerce218-section-head h2.section-heading {
     font-size: var(--commerce-section-size);
-    font-weight: 800;
-    letter-spacing: -0.025em;
+    font-weight: var(--v2-weight-bold);
+    letter-spacing: -.02em;
     margin: 0;
   }
   #storefront-view.commerce-home .section-head.commerce218-section-head .inline-link {
-    font-size: 12.5px;
-    font-weight: 650;
+    font-size: var(--v2-stage-label-size);
+    font-weight: var(--v2-weight-semibold);
     color: var(--commerce-muted);
     white-space: nowrap;
     min-height: 44px;
@@ -1036,8 +1036,8 @@
     text-align: center;
   }
   #storefront-view.commerce-home #categories-bar .cat-label {
-    font-size: 13px;
-    font-weight: 700;
+    font-size: var(--v2-text-secondary);
+    font-weight: var(--v2-weight-bold);
     line-height: 1.25;
     color: var(--commerce-ink);
   }
@@ -1046,7 +1046,7 @@
 .customer26 .customer26-section-heading h2 {
   font-family: var(--font-heading);
   font-size: var(--commerce-panel-heading-size);
-  font-weight: 750;
+  font-weight: var(--v2-weight-bold);
   line-height: 1.3;
   letter-spacing: -0.02em;
 }

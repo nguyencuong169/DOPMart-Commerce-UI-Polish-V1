@@ -1,0 +1,192 @@
+// Opt-in only. Requires a disposable loopback PostgreSQL and matching running Nest API.
+// Never run against the operational database.
+import assert from 'node:assert/strict';
+import { randomUUID, randomBytes, createHash } from 'node:crypto';
+import { Client } from 'pg';
+assert.equal(process.env.DOP_CLASSIFIEDS_FIXTURE, '1');
+const database = new URL(process.env.DATABASE_URL);
+assert.equal(database.hostname, '127.0.0.1');
+assert.match(database.pathname, /^\/dopmart_qa_[a-z0-9_]+$/);
+const base = new URL(process.env.DOP_CLASSIFIEDS_API);
+assert.equal(base.hostname, '127.0.0.1');
+assert.equal(base.pathname.replace(/\/$/, ''), '/api');
+const route = '/commerce/classifieds';
+const db = new Client({connectionString:database.href});
+await db.connect();
+const {rows:[marker]} = await db.query("SELECT current_database() AS name, obj_description(to_regnamespace('public'),'pg_namespace') AS marker");
+assert.equal(marker.name, database.pathname.slice(1));
+assert.equal(marker.marker, 'DOP Mart disposable demo database');
+async function call(token, path=route, method='GET', body) {
+ const response=await fetch(base.href.replace(/\/$/,'')+path,{method,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:body===undefined?undefined:JSON.stringify(body)});
+ return {status:response.status,data:await response.json().catch(()=>null)};
+}
+async function ok(token,path,method,body){
+ const result=await call(token,path,method,body);assert.ok(result.status>=200&&result.status<300,JSON.stringify(result));return result.data;
+}
+// Smallest PNG the server accepts: signature, 1x1 IHDR, IEND.
+const png=Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),Buffer.from([0,0,0,13]),Buffer.from('IHDR'),Buffer.from([0,0,0,1,0,0,0,1,8,2,0,0,0]),Buffer.alloc(4),Buffer.from([0,0,0,0]),Buffer.from('IEND'),Buffer.alloc(4)]);
+async function upload(token,path,bytes,name='a.png',type='image/png'){
+ const form=new FormData();if(bytes)form.append('file',new Blob([bytes],{type}),name);
+ const response=await fetch(base.href.replace(/\/$/,'')+path,{method:'POST',headers:token?{Authorization:'Bearer '+token}:{},body:form});
+ return {status:response.status,data:await response.json().catch(()=>null)};
+}
+const fetchImage=url=>fetch(base.href.replace(/\/$/,'')+url);
+async function customer(){
+ const c={name:'QA classifieds',email:randomUUID()+'@example.test',password:'Fixture-'+randomUUID()};
+ await ok(null,'/customer/register','POST',c);
+ return (await ok(null,'/customer/login','POST',c)).token;
+}
+try {
+ // Verify the API actually uses the selected disposable DB before any API write.
+ const {rows:[seed]}=await db.query('SELECT id FROM "Customer" LIMIT 1');
+ assert.ok(seed,'use a db:setup QA database');
+ const probe=randomBytes(32).toString('base64url'), hash=createHash('sha256').update(probe).digest('hex');
+ await db.query('INSERT INTO "CustomerSession"(hash,"customerId","expiresAt") VALUES($1,$2,$3)',[hash,seed.id,new Date(Date.now()+60000).toISOString()]);
+ try {
+  assert.equal((await ok(probe,'/commerce/profile')).id,seed.id,'API must point to the marked QA DB');
+ } finally {
+  await db.query('DELETE FROM "CustomerSession" WHERE hash=$1',[hash]);
+ }
+ const a=await customer(), b=await customer(), c=await customer();
+ assert.equal((await call(null)).status,401);
+ assert.equal((await call('invalid')).status,401);
+ const draft={type:'Cần bán',title:'QA '+randomUUID(),body:'Test listing',contact:'QA desk',detail:'150.000đ',requestId:randomUUID()};
+ assert.equal((await call(a,route,'POST',{...draft,ownerId:'forged'})).status,400);
+ assert.equal((await call(a,route,'POST',{...draft,title:'a'.repeat(71)})).status,400);
+ // Category fields: price is required for Cần bán, Chia sẻ takes no detail line, and the saved detail reads back.
+ const {detail:_omit,...noDetail}=draft;
+ assert.equal((await call(a,route,'POST',{...noDetail,requestId:randomUUID()})).status,400);
+ assert.equal((await call(a,route,'POST',{...draft,type:'Chia sẻ',requestId:randomUUID()})).status,400);
+ assert.equal((await call(a,route,'POST',{...draft,detail:'x'.repeat(81),requestId:randomUUID()})).status,400);
+ const lost=await ok(a,route,'POST',{type:'Tìm đồ thất lạc',title:'QA lost '+randomUUID(),body:'Thẻ xe',contact:'Lễ tân',detail:'Hầm B1',requestId:randomUUID()});
+ assert.equal(lost.detail,'Hầm B1');
+ const music=await ok(a,route,'POST',{type:'Âm nhạc',title:'QA music '+randomUUID(),body:'Jam',contact:'Nhắn trong bình luận',requestId:randomUUID()});
+ assert.equal(music.detail,null);
+ for(const x of [lost,music]) await ok(a,route+'/'+x.id+'/delete','POST',{version:x.version});
+ const before=Date.now();
+ const [p,duplicate]=await Promise.all([ok(a,route,'POST',draft),ok(a,route,'POST',draft)]);
+ assert.equal(p.id,duplicate.id);
+ assert.equal(p.until-p.created,7*86400000);
+ assert.ok(p.created>=before-1000&&p.created<=Date.now()+1000);
+ const item=route+'/'+p.id;
+ const fromB=(await ok(b,route)).entries.find(x=>x.id===p.id);
+ assert.equal(fromB.own,false);assert.equal(fromB.ownerId,undefined);
+ assert.equal((await ok(b,route)).mine.some(x=>x.id===p.id),false);
+ const update={type:'Cần bán',title:'Updated '+draft.title,body:draft.body,contact:draft.contact,detail:draft.detail,version:1};
+ for(const [path,method,body] of [[item,'PATCH',update],[item+'/finish','POST',{version:1}],[item+'/renew','POST',{version:1}],[item+'/delete','POST',{version:1}]])
+  assert.equal((await call(b,path,method,body)).status,404);
+ // Social layer: like toggles per person, comments are short, notify the poster and can be removed by author or poster.
+ let liked=await ok(b,item+'/like','POST');assert.deepEqual(liked,{liked:true,reaction:'heart',likeCount:1,reactions:{heart:1,haha:0,wow:0,sad:0}});
+ liked=await ok(c,item+'/like','POST');assert.equal(liked.likeCount,2);
+ liked=await ok(b,item+'/like','POST');assert.deepEqual(liked,{liked:false,reaction:null,likeCount:1,reactions:{heart:1,haha:0,wow:0,sad:0}});
+ // Reactions: one per person, another kind swaps it, the same kind again removes it, unknown kinds are refused.
+ liked=await ok(b,item+'/like','POST',{reaction:'haha'});assert.deepEqual(liked,{liked:true,reaction:'haha',likeCount:2,reactions:{heart:1,haha:1,wow:0,sad:0}});
+ liked=await ok(b,item+'/like','POST',{reaction:'wow'});assert.deepEqual(liked.reactions,{heart:1,haha:0,wow:1,sad:0});assert.equal(liked.likeCount,2);
+ assert.equal((await call(b,item+'/like','POST',{reaction:'angry'})).status,400);
+ let myPost=(await ok(b,route,'GET')).entries.find(x=>x.id===p.id);assert.equal(myPost.reaction,'wow');assert.deepEqual(myPost.reactions,{heart:1,haha:0,wow:1,sad:0});
+ liked=await ok(b,item+'/like','POST',{reaction:'wow'});assert.equal(liked.reaction,null);assert.equal(liked.likeCount,1);
+ liked=await ok(b,item+'/like','POST');assert.equal(liked.reaction,'heart');liked=await ok(b,item+'/like','POST');assert.equal(liked.liked,false);
+ const social=(await ok(c,route)).entries.find(x=>x.id===p.id);
+ assert.equal(social.liked,true);assert.equal(social.likeCount,1);assert.equal(social.commentCount,0);assert.equal(typeof social.author,'string');
+ assert.equal((await call(b,item+'/comments','POST',{body:' '})).status,400);
+ assert.equal((await call(b,item+'/comments','POST',{body:'x',authorId:'forged'})).status,400);
+ assert.equal((await call(null,item+'/like','POST')).status,401);
+ const reply=await ok(b,item+'/comments','POST',{body:'Mình lấy nhé'});
+ assert.equal(reply.own,true);assert.equal((await ok(c,item+'/comments')).comments[0].own,false);
+ assert.equal((await ok(a,route)).mine.find(x=>x.id===p.id).commentCount,1);
+ // Colleagues interact with each other: replies thread under one comment, comments can be liked, the person answered is told.
+ assert.equal(reply.parentId,null);assert.equal(reply.likeCount,0);assert.equal(reply.liked,false);
+ const answer=await ok(c,item+'/comments','POST',{body:'Mình còn 1 cái nữa',parentId:reply.id});
+ assert.equal(answer.parentId,reply.id);
+ const deeper=await ok(a,item+'/comments','POST',{body:'Cảm ơn bạn',parentId:answer.id});
+ assert.equal(deeper.parentId,reply.id,'replies flatten under the first comment');
+ assert.equal((await call(c,item+'/comments','POST',{body:'x',parentId:'missing'})).status,404);
+ assert.equal((await call(c,item+'/comments','POST',{body:'x',parentId:{}})).status,400);
+ assert.equal((await call(c,item+'/comments','POST',{body:'x',parentId:'bad id!'})).status,400);
+ let cl=await ok(a,item+'/comments/'+reply.id+'/like','POST');assert.deepEqual(cl,{liked:true,likeCount:1});
+ cl=await ok(c,item+'/comments/'+reply.id+'/like','POST');assert.equal(cl.likeCount,2);
+ cl=await ok(c,item+'/comments/'+reply.id+'/like','POST');assert.deepEqual(cl,{liked:false,likeCount:1});
+ assert.equal((await call(a,item+'/comments/missing/like','POST')).status,404);
+ assert.equal((await call(null,item+'/comments/'+reply.id+'/like','POST')).status,401);
+ const thread=(await ok(a,item+'/comments')).comments;
+ assert.equal(thread.length,3);
+ assert.equal(thread.find(x=>x.id===reply.id).liked,true);assert.equal(thread.find(x=>x.id===answer.id).parentId,reply.id);
+ const notified=async(kind,text)=>(await db.query('SELECT count(*)::int AS n FROM "CustomerNotification" WHERE kind=$1 AND body LIKE $2',[kind,'%'+text+'%'])).rows[0].n;
+ assert.equal(await notified('classified_reply','Mình còn 1 cái nữa'),1,'answered commenter hears about the reply');
+ assert.equal(await notified('classified_comment','Mình còn 1 cái nữa'),1,'poster hears about the comment');
+ assert.equal(await notified('classified_reply','Cảm ơn bạn'),1);
+ assert.equal(await notified('classified_comment','Cảm ơn bạn'),0,'poster is never told about their own reply');
+ assert.equal((await call(c,item+'/comments/'+reply.id+'/delete','POST')).status,404);
+ await ok(a,item+'/comments/'+reply.id+'/delete','POST');
+ assert.equal((await ok(a,item+'/comments')).comments.length,0,'replies go with their comment');
+ assert.equal((await call(b,item+'/comments/'+reply.id+'/like','POST')).status,404);
+ assert.equal((await call(b,item+'/comments/'+reply.id+'/delete','POST')).status,404);
+ assert.equal((await call(a,item+'/report','POST',{reason:'Tin trùng lặp'})).status,404);
+ assert.equal((await call(b,item+'/report','POST',{reason:'bogus'})).status,400);
+ await Promise.all([ok(b,item+'/report','POST',{reason:'Tin trùng lặp'}),ok(b,item+'/report','POST',{reason:'Tin trùng lặp'})]);
+ assert.equal((await ok(b,route)).entries.some(x=>x.id===p.id),false);
+ assert.equal((await ok(b,route)).hiddenCount,1);
+ assert.equal((await ok(c,route)).entries.some(x=>x.id===p.id),true);
+ assert.equal((await call(b,'/admin/classifieds/reports')).status,401);
+ await ok(b,route+'/restore','POST');
+ assert.equal((await ok(b,route)).entries.some(x=>x.id===p.id),true);
+ const {rows:[report]}=await db.query('SELECT count(*)::int AS count FROM "ClassifiedReport" WHERE "postId"=$1 AND "hiddenAt" IS NULL',[p.id]);
+ assert.equal(report.count,1);
+ // Photos: owner-only upload, content sniffing, four at most, links tied to the viewer, gone with the post.
+
+ assert.equal((await upload(b,item+'/images',png)).status,404,'only the poster adds photos');
+ assert.equal((await upload(null,item+'/images',png)).status,401);
+ assert.equal((await upload(a,item+'/images',null)).status,400,'file required');
+ assert.equal((await upload(a,item+'/images',Buffer.from('<html>not an image</html>'),'x.png')).status,400,'content must be a real image');
+ assert.equal((await upload(a,item+'/images',Buffer.alloc(5*1024*1024+1,1))).status,413,'size limit');
+ const shots=[];for(let i=0;i<4;i++){const r=await upload(a,item+'/images',png);assert.equal(r.status,201,JSON.stringify(r));shots.push(r.data);}
+ assert.equal((await upload(a,item+'/images',png)).status,429,'fifth photo is refused');
+ const asOwner=(await ok(a,route)).mine.find(x=>x.id===p.id);assert.equal(asOwner.images.length,4);
+ const asB=(await ok(b,route)).entries.find(x=>x.id===p.id);assert.equal(asB.images.length,4);
+ assert.notEqual(asB.images[0].url,asOwner.images[0].url,'links are per viewer');
+ const served=await fetchImage(asB.images[0].url);
+ assert.equal(served.status,200);assert.equal(served.headers.get('content-type'),'image/png');assert.deepEqual(Buffer.from(await served.arrayBuffer()),png);
+ assert.equal((await fetchImage(asB.images[0].url.replace(/s=./,'s=x'))).status,404,'tampered signature');
+ assert.equal((await fetchImage(asB.images[0].url.replace(/b=\d+/,'b=1'))).status,404,'expired bucket');
+ assert.equal((await fetchImage(asB.images[0].url.replace(/c=[^&]+/,'c=someone-else'))).status,404,'link is bound to its viewer');
+ assert.equal((await fetchImage('/commerce/classifieds/images/'+shots[0].id)).status,404,'bare id is not a link');
+ assert.equal((await call(b,item+'/images/'+shots[0].id+'/delete','POST')).status,404,'only the poster removes photos');
+ await ok(a,item+'/images/'+shots[0].id+'/delete','POST');
+ assert.equal((await fetchImage(asOwner.images[0].url)).status,404,'removed photo stops loading');
+ assert.equal((await ok(a,route)).mine.find(x=>x.id===p.id).images.length,3);
+ assert.equal((await upload(a,item+'/images',png)).status,201,'a freed slot can be used again');
+ // Concurrent edits have a single winner.
+ const edits=await Promise.all([call(a,item,'PATCH',update),call(a,item,'PATCH',{...update,title:'Other update'})]);
+ assert.deepEqual(edits.map(x=>x.status).sort(),[200,409]);
+ let mine=(await ok(a,route)).mine.find(x=>x.id===p.id);
+ assert.equal(mine.until,p.until,'edit must not renew');
+ assert.equal((await call(a,item+'/renew','POST',{version:mine.version})).status,409,'cannot renew active');
+ await ok(a,item+'/finish','POST',{version:mine.version});
+ assert.equal((await ok(c,route)).entries.some(x=>x.id===p.id),false);
+ mine=(await ok(a,route)).mine.find(x=>x.id===p.id);assert.ok(mine.expired);
+ await ok(a,item+'/renew','POST',{version:mine.version});
+ assert.equal((await ok(c,route)).entries.some(x=>x.id===p.id),true);
+ // Simulate server time passing using only the disposable fixture row.
+ await db.query('UPDATE "ClassifiedPost" SET "createdAt"=(CURRENT_TIMESTAMP AT TIME ZONE \'UTC\')-INTERVAL \'8 days\', "expiresAt"=(CURRENT_TIMESTAMP AT TIME ZONE \'UTC\')-INTERVAL \'1 second\' WHERE id=$1',[p.id]);
+ assert.equal((await ok(b,route)).entries.some(x=>x.id===p.id),false);
+ mine=(await ok(a,route)).mine.find(x=>x.id===p.id);assert.ok(mine.expired);
+ await ok(a,item+'/renew','POST',{version:mine.version});
+ mine=(await ok(a,route)).mine.find(x=>x.id===p.id);assert.equal(mine.expired,false);
+ await ok(a,item+'/delete','POST',{version:mine.version});
+ assert.equal((await ok(a,route)).mine.some(x=>x.id===p.id),false);
+ assert.equal((await ok(b,route)).entries.some(x=>x.id===p.id),false);
+ const {rows:[deleted]}=await db.query('SELECT "deletedAt" FROM "ClassifiedPost" WHERE id=$1',[p.id]);assert.ok(deleted.deletedAt);
+ assert.equal((await fetchImage(asB.images[1].url)).status,404,'photos of a deleted post stop loading');
+ const {rows:[reports]}=await db.query('SELECT count(*)::int AS count FROM "ClassifiedReport" WHERE "postId"=$1',[p.id]);assert.equal(reports.count,1);
+ await ok(a,'/commerce/logout','POST');assert.equal((await call(a)).status,401);
+ // PostgreSQL stores Prisma timestamps without timezone; use UTC explicitly.
+ const expiredSession=await db.query('UPDATE "CustomerSession" SET "expiresAt"=(CURRENT_TIMESTAMP AT TIME ZONE \'UTC\')-INTERVAL \'1 minute\' WHERE hash=$1',[createHash('sha256').update(c).digest('hex')]);
+ assert.equal(expiredSession.rowCount,1);
+ assert.equal((await call(c)).status,401,'expired customer session');
+ if(process.env.DOP_CLASSIFIEDS_ADMIN_EMAIL && process.env.DOP_CLASSIFIEDS_ADMIN_PASSWORD){
+  const admin=await ok(null,'/auth/login','POST',{email:process.env.DOP_CLASSIFIEDS_ADMIN_EMAIL,password:process.env.DOP_CLASSIFIEDS_ADMIN_PASSWORD});
+  const review=await ok(admin.accessToken,'/admin/classifieds/reports?page=1');
+  assert.ok(review.some(r=>r.postId===p.id&&r.reason==='Tin trùng lặp'));
+ } else console.log('Authorized staff report review not tested (optional QA staff credentials absent).');
+ console.log('Classifieds PostgreSQL integration: passed');
+} finally { await db.end(); }

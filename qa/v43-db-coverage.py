@@ -111,9 +111,9 @@ with sync_playwright() as p:
     expect(page).to_have_url(root+"/live/deals#deals-vouchers")
     page.get_by_role("button",name="Lưu mã "+code,exact=True).click()
     expect(page.get_by_role("button",name="Đã lưu "+code,exact=True)).to_be_disabled()
-    assert call("/commerce/saved-vouchers",token=token)==[{"promotionCode":code}]
+    assert call("/commerce/saved-vouchers",token=token)==[{"promotionCode":code, "status":"available"}]
     call("/commerce/saved-vouchers/"+code,token=token,method="PUT")
-    assert call("/commerce/saved-vouchers",token=token)==[{"promotionCode":code}]
+    assert call("/commerce/saved-vouchers",token=token)==[{"promotionCode":code, "status":"available"}]
     call("/commerce/saved-vouchers/INVALID-"+code,token=token,method="PUT",error=404)
     assert call("/commerce/saved-vouchers",token=other_token)==[]
 
@@ -189,6 +189,6 @@ with sync_playwright() as p:
     expect(page).to_have_url(re.compile(r"/live/account(?:\?tab=overview)?$"))
     page.evaluate("document.querySelector('#app').__vue_app__.config.globalProperties.$router.push('/account?tab=vouchers')")
     expect(page.get_by_text("Chưa có mã đã lưu")).to_be_visible()
-    assert call("/commerce/saved-vouchers",token=token)==[{"promotionCode":code}]
+    assert call("/commerce/saved-vouchers",token=token)==[{"promotionCode":code, "status":"available"}]
     assert not errors,errors
     print(f"PASS {width}×{height}: UI registration/login, profile and address CRUD across reload, real combo/search, isolated cross-browser voucher wallet, voucher checkout and staff-to-customer order status.")

@@ -70,7 +70,7 @@
 }
 
 /* Audited packshot palette for V2 Home; these colors are not action/status tokens. */
-.v2-stage-home {
+.v2-stage-home, .partner-market {
   --v2-stage-pack-can-gold-top: #ffc234;
   --v2-stage-pack-can-gold-base: #e59008;
   --v2-stage-pack-tomato-top: #ea4a39;

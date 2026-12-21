@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { displayedSellerGroups, productSeller } from '../utils/v1SellerDisplay';
 import { computed, onMounted, ref } from 'vue';
 import { Truck, ArrowRight, Tag } from '@lucide/vue';
 import type { CartItem } from '../types';
@@ -56,9 +57,16 @@ const total = computed(() =>
   props.items.reduce((sum, it) => sum + itemUnitPrice(it) * it.qty, 0)
 );
 
+const showSeller = __STOREFRONT_DESIGN__ !== 'v2';
+const itemGroups = computed(() => displayedSellerGroups(props.items, itemProduct, showSeller));
+const hasPartner = computed(() => itemGroups.value.some(group => group.storeId));
+const hasSelfFulfilled = computed(() => itemGroups.value.some(group => group.selfFulfilled));
+const dopSubtotal = computed(() => hasPartner.value
+  ? props.items.filter(item => !productSeller(itemProduct(item)).storeId).reduce((sum, item) => sum + itemUnitPrice(item) * item.qty, 0)
+  : total.value);
 const voucherProgress = computed(() =>
-  props.items.length
-    ? computeVoucherProgress(total.value, availablePromos.value)
+  dopSubtotal.value > 0
+    ? computeVoucherProgress(dopSubtotal.value, availablePromos.value)
     : null
 );
 
@@ -70,7 +78,7 @@ function placeOrder() { emit('order'); }
   <div v-if="props.items.length" class="cart-list-content">
     <div class="cart-freeship reached">
       <Truck :size="15" aria-hidden="true" />
-      <span>Miễn phí giao hàng nội bộ văn phòng</span>
+      <span>{{ hasSelfFulfilled ? 'Quầy tự vận hành giao phần của mình' : 'Miễn phí giao hàng nội bộ văn phòng' }}</span>
     </div>
     <div
       v-if="voucherProgress"
@@ -90,7 +98,9 @@ function placeOrder() { emit('order'); }
       </div>
     </div>
     <div class="cart-rows">
-      <div v-for="item in props.items" :key="item.id" class="cart-row">
+      <template v-for="sellerGroup in itemGroups" :key="sellerGroup.storeId ? 'seller:' + sellerGroup.storeId : 'dop'">
+      <h4 v-if="sellerGroup.name" class="market-seller-group">{{ sellerGroup.name }}</h4>
+      <div v-for="item in sellerGroup.lines" :key="item.id" class="cart-row">
         <div v-if="itemProduct(item)" class="cart-thumb">
           <CatalogProductArtwork :product="itemProduct(item)!" eager />
         </div>
@@ -107,6 +117,7 @@ function placeOrder() { emit('order'); }
           <button type="button" :aria-label="'Tăng ' + itemDisplayName(item)" @click="change(item.id, 1)">+</button>
         </div>
       </div>
+      </template>
     </div>
     <div class="cart-total">
       <span>Tạm tính</span>

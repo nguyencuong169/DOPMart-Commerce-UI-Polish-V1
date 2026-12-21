@@ -15,35 +15,16 @@ function fixture(cost = 32_000) {
     cost: cost === null ? null : BigInt(cost * 2),
   };
   const calls = { completed: [], transactions: [], sql: [] };
-  const read = (where) => {
-    if (where.status !== 'completed') return false;
-    calls.completed.push(where);
-    return true;
-  };
   const db = {
     $transaction: (ops, options) => {
       calls.transactions.push(options.isolationLevel);
       return Promise.all(ops);
     },
     product: { count: async () => 1 }, customer: { count: async () => 1 },
-    order: {
-      count: async ({ where }) => read(where) ? 1 : 0,
-      aggregate: async ({ where }) => {
-        assert(read(where));
-        return { _sum: next };
-      },
-      findMany: async ({ where }) => {
-        assert(read(where));
-        return [next];
-      },
-    },
-    orderItem: { findMany: async ({ where }) => {
-      assert(read(where.order));
-      return [{ orderId: next.id, unitCostAtSale: cost, quantity: 2 }];
-    } },
-    $queryRaw: async (_strings, ...args) => {
+    $queryRaw: async (strings, ...args) => {
       calls.sql.push(args);
-      return [next];
+      for (const arg of args) if (arg && typeof arg === 'object' && "sql" in arg && arg.sql.startsWith("o.status='completed'")) calls.completed.push(arg);
+      return strings[0].includes('SELECT count(*)::int') ? [{count:0}] : [next];
     },
   };
   return { api: new ContentAdminController(db), calls };
@@ -63,8 +44,9 @@ test('completed-date revenue, COGS and chart reconcile independently of order cr
     createdAt: completion.toISOString(), total: 85_000, netMerchandiseRevenue: 80_000,
   }]);
   assert.deepEqual(calls.transactions, ['RepeatableRead']);
-  assert(calls.completed.every(where => where.OR[1].completedAt === null
-    && where.OR[0].completedAt.gte.toISOString() === from && where.OR[1].createdAt.lt.toISOString() === to));
+  assert.equal(calls.completed.length, 2);
+  assert(calls.completed.every(where => where.sql.includes('COALESCE(o."completedAt",o."createdAt")')
+    && where.values[0].toISOString() === from && where.values[1].toISOString() === to));
 });
 
 test('financial drilldown and CSV expose exact row totals and preserve unknown cost', async () => {
@@ -80,11 +62,11 @@ test('financial drilldown and CSV expose exact row totals and preserve unknown c
   assert.equal(data.summary.completedOrderCostComplete, false);
   assert.equal(data.summary.completedOrderCogs, null);
   assert.deepEqual(calls.transactions, ['RepeatableRead']);
-  assert.deepEqual(calls.sql[0].at(-1).values, [20, 20]);
+  assert.deepEqual(calls.sql[0].find(arg=>arg?.sql?.startsWith("LIMIT")).values, [20, 20]);
   const { csv } = await api.revenueReport(from, to, undefined, 'csv');
   assert(csv.includes('"2026-12-16 00:05:00"'));
   assert(csv.includes('"\'=unsafe,code",100000,20000,80000,15000,10000,5000,85000,,'));
-  assert.deepEqual(calls.sql[1].at(-1).values, []);
+  assert.deepEqual(calls.sql.at(-1).some(arg=>arg?.sql?.startsWith("LIMIT")), false);
 });
 
 test('requires explicit valid date bounds, a valid page, and manager role metadata', async () => {

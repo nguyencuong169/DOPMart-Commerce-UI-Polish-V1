@@ -1,0 +1,110 @@
+/* V3 high-contrast support. Last sheet in the cascade; V3 only.
+   Windows High Contrast / forced colors replaces every author color with the
+   system palette and drops backgrounds, gradients and shadows, so anything that
+   was told apart by fill alone (selected, current, primary, card edge) needs a
+   shape or a system-color cue. prefers-contrast: more keeps the stage palette
+   and swaps faint tokens for the strongest ones already declared. */
+
+@media (forced-colors: active) {
+  /* Decorative stage layers paint as solid text and cover content. */
+  .v2-motion-track,
+  .v2-card-word,
+  .v2-stage-home :is(.v2-deals, .v2-new, .v2-group)::before,
+  .v2-stage-home :is(.v2-deals, .v2-new, .v2-group)::after {
+    display: none;
+  }
+
+  /* Edges: fills vanish, so named boxes that had no border get a 1px outline inside.
+     Last-class suffixes keep it to the box itself, not every wrapper inside it. */
+  .storefront-layout :is(
+    .product-card, .commerce-product-card, .v2-stage-card, .v2-drop, .purchase-panel, .pdp25-info,
+    .pdp25-stock, .pdp25-new, .v2-pdp-facts, .v2-pdp-delivery, .v2-pdp-pair-card, .v2-pdp-pair-offer,
+    .v2-cart-voucher, .v2-auth-form, .v2-auth-choices, .commerce223-combo-slot, .v2-price-sticker,
+    .v2-card-tag, .v2-spotlight-label, .v2-office-badge, .v2-booth-status,
+    [class$="-card"], [class$="-box"], [class$="-badge"], [class$="-note"]
+  ):not(img, svg, path) {
+    outline: 1px solid CanvasText;
+    outline-offset: -1px;
+  }
+
+  /* Selected, current and pressed need more than a tint. System colors and !important so the
+     stage rules that paint a tint cannot win and leave HighlightText on a light fill. */
+  .storefront-layout :is(a, button, label, summary, [role="tab"], [role="radio"], [role="option"], [role="button"]):is(
+    [aria-current="page"], [aria-current="step"], [aria-pressed="true"], [aria-selected="true"],
+    [aria-checked="true"], [data-active="true"], [data-selected="true"], .active, .is-active,
+    .selected, .is-selected, .router-link-exact-active
+  ):not([class*="brand"], [class*="logo"]) {
+    background: Highlight !important;
+    color: HighlightText !important;
+    border-color: HighlightText !important;
+    outline: 2px solid HighlightText !important;
+    outline-offset: -4px;
+    forced-color-adjust: none; /* otherwise Chrome paints a Canvas backplate behind the label */
+  }
+  .storefront-layout :is(a, button, label, summary, [role="tab"], [role="radio"], [role="option"], [role="button"]):is(
+    [aria-current="page"], [aria-current="step"], [aria-pressed="true"], [aria-selected="true"],
+    [aria-checked="true"], [data-active="true"], [data-selected="true"], .active, .is-active,
+    .selected, .is-selected, .router-link-exact-active
+  ):not([class*="brand"], [class*="logo"]) :where(*) {
+    color: HighlightText !important;
+    background: transparent !important; /* inner spans keep a Canvas fill otherwise and hide their own label */
+    forced-color-adjust: none;
+  }
+
+  /* Nav and pager links also underline, so the current one is not told apart by fill alone. */
+  .storefront-layout :is(a, li, span, div):is([aria-current="step"], [aria-current="page"], .router-link-exact-active):not([class*="brand"]) {
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+  }
+
+  /* Primary actions keep their rank: filled with the text color, label in the page color. */
+  .storefront-layout :is(.purchase-btn, .cart-add-btn, .btn-pill-primary, .commerce-auth-submit, .cart-group-cta, .v2-pick):not([disabled], [aria-disabled="true"]) {
+    background: ButtonText !important;
+    color: ButtonFace !important;
+    border-color: ButtonText !important;
+    forced-color-adjust: none;
+  }
+  .storefront-layout :is(.purchase-btn, .cart-add-btn, .btn-pill-primary, .commerce-auth-submit, .cart-group-cta, .v2-pick):not([disabled], [aria-disabled="true"]) :where(*) {
+    color: ButtonFace !important;
+    background: transparent !important;
+    forced-color-adjust: none;
+  }
+
+  /* Disabled stays legible and reads as disabled. */
+  .storefront-layout :is([disabled], [aria-disabled="true"]) {
+    color: GrayText;
+    border-color: GrayText;
+    outline-color: GrayText;
+  }
+
+  /* Links inside running text lose their color; keep the underline. */
+  .storefront-layout :is(p, li, dd, td) a { text-decoration: underline; }
+
+  .storefront-layout :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 3px solid Highlight;
+    outline-offset: 3px;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --text-secondary: var(--text-primary);
+    --text-tertiary: var(--text-primary);
+    --text-placeholder: var(--commerce-disabled-ink);
+    --border-hairline: var(--commerce-field-line);
+    --border-strong: var(--commerce-field-line);
+  }
+
+  .storefront-layout :is(p, li, dd, td) a { text-decoration: underline; }
+
+  .storefront-layout :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 3px solid var(--commerce-focus);
+    outline-offset: 3px;
+  }
+
+  /* Decorative stage layers add noise behind text. */
+  .v2-motion-track,
+  .v2-card-word {
+    display: none;
+  }
+}

@@ -61,10 +61,10 @@
   z-index: 4;
 }
 .campaign-header { display: flex; align-items: center; gap: 14px; }
-.campaign-series { font-size: 10px; font-weight: 700; line-height: 1.16; letter-spacing: .09em; text-transform: uppercase; color: var(--campaign-muted); }
+.campaign-series { font-size: var(--v2-stage-label-size); font-weight: var(--v2-weight-bold); line-height: 1.16; letter-spacing: .09em; text-transform: uppercase; color: var(--campaign-muted); }
 .campaign-eyebrow {
-  font-size: 12px;
-  font-weight: 800;
+  font-size: var(--v2-stage-label-size);
+  font-weight: var(--v2-weight-bold);
   letter-spacing: .08em;
   font-kerning: normal;
   margin-bottom: 16px;
@@ -76,7 +76,7 @@
   font-size: clamp(30px, 3.8vw, 66px);
   font-size: clamp(20px, 12.4cqi, 76px);
   line-height: 1.2;
-  font-weight: 900;
+  font-weight: var(--v2-weight-bold);
   font-kerning: normal;
   letter-spacing: normal;
   color: #fff;
@@ -92,7 +92,7 @@
   max-width: 39ch;
   margin: 16px 0 20px;
   color: var(--campaign-muted);
-  font-weight: 500;
+  font-weight: var(--v2-weight-regular);
   text-wrap: pretty;
   animation: campaign-copy-enter 340ms var(--ease-out) 90ms both;
 }
@@ -107,8 +107,8 @@
   border-radius: 999px;
   background: var(--commerce-paper);
   color: var(--commerce-action);
-  font-size: 14px;
-  font-weight: 700;
+  font-size: var(--v2-text-secondary);
+  font-weight: var(--v2-weight-bold);
   box-shadow: 0 8px 20px #22112129;
   cursor: pointer;
   transition: background-color 180ms var(--ease-out), color 180ms var(--ease-out), transform 180ms var(--ease-out), box-shadow 180ms var(--ease-out);
@@ -127,7 +127,7 @@
   gap: 5px;
   animation: campaign-copy-enter 340ms var(--ease-out) 175ms both;
 }
-.campaign-note { margin: 0; color: var(--campaign-muted); font-size: 11px; line-height: 1.4; }
+.campaign-note { margin: 0; color: var(--campaign-muted); font-size: var(--v2-stage-label-size); line-height: 1.4; }
 .campaign-philosophy {
   display: flex;
   align-items: baseline;
@@ -136,10 +136,10 @@
   margin: 0;
   color: var(--campaign-muted);
   font-size: clamp(11px, 1.1vw, 15px);
-  font-weight: 650;
+  font-weight: var(--v2-weight-semibold);
   line-height: 1.35;
 }
-.campaign-philosophy strong { color: var(--campaign-accent); font-weight: 850; }
+.campaign-philosophy strong { color: var(--campaign-accent); font-weight: var(--v2-weight-bold); }
 .campaign-philosophy-separator { color: var(--campaign-accent); }
 .campaign-art {
   position: relative;
@@ -363,11 +363,11 @@
     background: linear-gradient(165deg, var(--campaign-deep) 0%, #bb480a 34%, var(--campaign-mid) 73%, #ffb62a 100%) !important;
   }
   .campaign-copy { padding: 0; gap: 6px; }
-  .campaign-series { font-size: 9px; }
-  .campaign-eyebrow { font-size: 10px; margin-bottom: 8px; }
+  .campaign-series { font-size: var(--v2-stage-label-size); }
+  .campaign-eyebrow { font-size: var(--v2-stage-label-size); margin-bottom: 8px; }
   .campaign-title { font-size: clamp(30px, 10vw, 52px); font-size: clamp(20px, 12.2cqi, 52px); }
   .campaign-description { margin: 6px 0 8px; min-block-size: 2.8em; max-width: 48ch; }
-  .campaign-philosophy { font-size: 12px; }
+  .campaign-philosophy { font-size: var(--v2-stage-label-size); }
   /* On slides 2 and 3 the backdrop turns peach and pale gold right under the CTA, so the
      slogan carries its own dark tint (masthead ink token) and stays above 4.5:1 everywhere. */
   .campaign-signature {
@@ -397,7 +397,7 @@
     place-items: center;
     min-width: 34px;
     color: currentColor;
-    font: 700 12px/1 var(--font-body, system-ui);
+    font: var(--v2-weight-bold) 12px/1 var(--font-body, system-ui);
     font-variant-numeric: tabular-nums;
   }
 }
@@ -420,7 +420,7 @@
   .campaign-title {
     font-size:clamp(30px,3.8vw,60px);
     font-size:clamp(20px,12.4cqi,60px);
-    line-height:1.02;
+    line-height:1.1;
   }
 }
 
@@ -437,12 +437,12 @@
   #hero-section .campaign-copy,
   #hero-section .campaign-art { grid-column: 1 / -1; }
   #hero-section .campaign-copy { padding: 0; gap: 0; }
-  #hero-section .campaign-eyebrow { font-size: 10px; letter-spacing: .075em; margin: 0 0 7px; line-height: 1.3; }
+  #hero-section .campaign-eyebrow { font-size: var(--v2-stage-label-size); letter-spacing: .075em; margin: 0 0 7px; line-height: 1.3; }
   .campaign-desktop-label { display: none; }
   .campaign-mobile-label { display: inline; }
-  #hero-section .campaign-title { font-size: clamp(29px, 9.2vw, 42px); line-height: 1.06; }
+  #hero-section .campaign-title { font-size: clamp(29px, 9.2vw, 42px); line-height: 1.1; }
   #hero-section .campaign-description {
-    font-size: 14px; line-height: 1.39; margin: 7px 0 0; min-block-size: 2.78em; max-width: 45ch;
+    font-size: var(--v2-text-secondary); line-height: 1.39; margin: 7px 0 0; min-block-size: 2.78em; max-width: 45ch;
   }
   #hero-section .campaign-signature,
   #hero-section .campaign-message > .campaign-cta { display: none; }
@@ -465,7 +465,7 @@
   }
   #hero-section .campaign-mobile-rail .campaign-mobile-cta {
     background: transparent; color: var(--commerce-paper); border: 0;
-    font: 800 13px/1.25 var(--font-body); letter-spacing: 0;
+    font: var(--v2-weight-bold) 13px/1.25 var(--font-body); letter-spacing: 0;
     display: inline-flex; align-items: center; justify-content: flex-start; gap: 6px;
     min-block-size: 44px; padding: 0 4px 0 0; box-shadow: none; white-space: nowrap;
     max-inline-size: 100%;
@@ -480,5 +480,5 @@
     background: color-mix(in srgb, var(--commerce-ink) 15%, transparent); border-radius: 999px;
   }
   #hero-section .campaign-pagination { padding: 0; gap: 0; }
-  #hero-section .campaign-counter { min-width: 25px; color: var(--commerce-paper); font-size: 11px; }
+  #hero-section .campaign-counter { min-width: 25px; color: var(--commerce-paper); font-size: var(--v2-stage-label-size); }
 }

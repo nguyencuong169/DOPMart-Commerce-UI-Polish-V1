@@ -5,10 +5,12 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
   NotFoundException,
   Param,
   Patch,
   Post,
+  Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
@@ -25,10 +27,12 @@ import {
   publicPartnerStoreSummary,
   validatePartnerStoreId,
 } from './partner-store';
+import { partnerDeliveredProducts, partnerDeliveredVolumes, partnerRevenueNet, partnerRevenueRange, requirePartnerPeriod, requirePartnerReportPage } from './partner-store-revenue';
 import { PrismaService } from './prisma.service';
 import { resolveSaleUnit, type SellableProduct } from './sale-unit';
 
 const MANAGERS = ['SUPER_ADMIN', 'STORE_MANAGER', 'PRODUCT_MANAGER'] as const;
+const REVENUE_READERS = ['SUPER_ADMIN', 'STORE_MANAGER'] as const;
 const READERS = ['SUPER_ADMIN', 'STORE_MANAGER', 'PRODUCT_MANAGER', 'WAREHOUSE_STAFF', 'SALES_STAFF'] as const;
 
 function publicPreviewListing(
@@ -92,7 +96,7 @@ export class PartnerStoreController {
         activeProductCount: store.products.length,
         inStockProductCount: inStockCount,
         availableProductCount: summary.isOpenNow ? inStockCount : 0,
-        previewProducts: store.products.slice(0, 4).map((p) => publicPreviewListing(p, summary.isOpenNow)),
+        previewProducts: store.products.slice(0, 6).map((p) => publicPreviewListing(p, summary.isOpenNow)),
       };
     });
   }
@@ -146,6 +150,7 @@ export class PartnerStoreAdminController {
       include: { products: { select: { id: true; active: true; target: true; inventory: true } } };
     }>,
     now = new Date(),
+    showOperationsContact = false,
   ) {
     const summary = publicPartnerStoreSummary(store, now);
     const totalProducts = store.products.length;
@@ -163,6 +168,8 @@ export class PartnerStoreAdminController {
     }
     return {
       ...summary,
+      selfManaged: !!store.ownerCustomerId,
+      ...(showOperationsContact ? { operationsContact: store.operationsContact } : {}),
       createdAt: store.createdAt.toISOString(),
       updatedAt: store.updatedAt.toISOString(),
       totalProducts,
@@ -174,7 +181,7 @@ export class PartnerStoreAdminController {
 
   @Get()
   @RequireRoles(...READERS)
-  async listAdmin() {
+  async listAdmin(@Req() req: { staff: { role: string } }) {
     const now = new Date();
     const rows = await this.db.partnerStore.findMany({
       include: {
@@ -185,7 +192,76 @@ export class PartnerStoreAdminController {
       },
       orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
     });
-    return rows.map((row) => this.formatAdminStore(row, now));
+    const showOperationsContact = MANAGERS.some(role => role === req.staff.role);
+    return rows.map((row) => this.formatAdminStore(row, now, showOperationsContact));
+  }
+
+  @Get('revenue')
+  @Header('Cache-Control', 'private, no-store')
+  @RequireRoles(...REVENUE_READERS)
+  async revenue(@Query('period') raw: unknown) {
+    const period = requirePartnerPeriod(raw);
+    const now = new Date();
+    const { from, to } = partnerRevenueRange(period, now);
+    const rows = await this.db.$transaction(async tx => {
+      const report = await tx.sellerOrder.groupBy({
+        by: ['partnerStoreId'],
+        where: {
+          managedBySeller: true,
+          partnerStoreId: { not: null },
+          status: 'completed',
+          completedAt: { gte: from, lt: to, lte: now },
+        },
+        _count: { _all: true },
+        _sum: { subtotal: true, discount: true },
+      });
+      const stores = await tx.partnerStore.findMany({
+        where: { OR: [
+          { ownerCustomerId: { not: null }, status: { not: 'PENDING' } },
+          { id: { in: report.flatMap(row => row.partnerStoreId ? [row.partnerStoreId] : []) } },
+        ] },
+        select: { id: true, name: true },
+        orderBy: [{ name: 'asc' }, { id: 'asc' }],
+      });
+      const volumes = await partnerDeliveredVolumes(tx, from, to, now);
+      const byStore = new Map(report.map(row => [row.partnerStoreId, row]));
+      return stores.map(store => {
+        const row = byStore.get(store.id);
+        return {
+          partnerStoreId: store.id,
+          name: store.name,
+          completedOrders: row?._count._all ?? 0,
+          baseUnits: volumes.get(store.id) ?? 0,
+          netMerchandiseRevenue: partnerRevenueNet(row?._sum.subtotal ?? null, row?._sum.discount ?? null),
+        };
+      }).sort((a, b) => b.netMerchandiseRevenue - a.netMerchandiseRevenue || b.completedOrders - a.completedOrders || a.name.localeCompare(b.name, 'vi'));
+    }, { isolationLevel: 'RepeatableRead' });
+    return {
+      from: from.toISOString(), to: to.toISOString(), rows,
+      totals: rows.reduce((totals, row) => ({
+        completedOrders: totals.completedOrders + row.completedOrders,
+        baseUnits: totals.baseUnits + row.baseUnits,
+        netMerchandiseRevenue: totals.netMerchandiseRevenue + row.netMerchandiseRevenue,
+      }), { completedOrders: 0, baseUnits: 0, netMerchandiseRevenue: 0 }),
+    };
+  }
+
+  @Get('revenue/:id/products')
+  @Header('Cache-Control', 'private, no-store')
+  @RequireRoles(...REVENUE_READERS)
+  async revenueProducts(@Param('id') rawId: string, @Query('period') rawPeriod: unknown, @Query('page') rawPage: unknown) {
+    const id = validatePartnerStoreId(rawId);
+    const period = requirePartnerPeriod(rawPeriod);
+    const page = requirePartnerReportPage(rawPage);
+    const now = new Date();
+    const { from, to } = partnerRevenueRange(period, now);
+    return this.db.$transaction(async tx => {
+      const store = await tx.partnerStore.findUnique({ where: { id }, select: { ownerCustomerId: true, status: true } });
+      if (!store || store.status === 'PENDING' || (!store.ownerCustomerId && !await tx.sellerOrder.count({ where: { partnerStoreId: id, managedBySeller: true } }))) {
+        throw new NotFoundException('Không tìm thấy báo cáo gian hàng tự vận hành.');
+      }
+      return partnerDeliveredProducts(tx, id, from, to, now, page);
+    }, { isolationLevel: 'RepeatableRead' });
   }
 
   @Post()
@@ -237,6 +313,9 @@ export class PartnerStoreAdminController {
     const updated = await this.db.$transaction(async (tx) => {
       const existing = await tx.partnerStore.findUnique({ where: { id } });
       if (!existing) throw new NotFoundException('Không tìm thấy gian hàng.');
+      if (existing.ownerCustomerId) {
+        throw new ConflictException('Gian hàng tự vận hành: chủ quầy tự cập nhật hồ sơ. DOP chỉ duyệt hoặc quản lý trạng thái.');
+      }
       if (expectedStatus && existing.status !== expectedStatus) {
         throw new ConflictException('Trạng thái gian hàng vừa được thay đổi ở phiên khác. Vui lòng tải lại trước khi lưu.');
       }
@@ -273,12 +352,21 @@ export class PartnerStoreAdminController {
     const updated = await this.db.$transaction(async (tx) => {
       const existing = await tx.partnerStore.findUnique({ where: { id } });
       if (!existing) throw new NotFoundException('Không tìm thấy gian hàng.');
-      if (expectedStatus && existing.status !== expectedStatus) {
+      if ((expectedStatus && existing.status !== expectedStatus) ||
+          (existing.status === 'PENDING' && expectedStatus !== 'PENDING')) {
         throw new ConflictException('Trạng thái gian hàng vừa thay đổi. Vui lòng tải lại danh sách rồi thử lại.');
       }
-      const row = await tx.partnerStore.update({
+      if (existing.status === 'PENDING' && !(existing.ownerCustomerId && (nextStatus === 'ACTIVE' || nextStatus === 'ARCHIVED'))) {
+        throw new BadRequestException('Đơn chờ duyệt chỉ có thể duyệt mở gian hàng hoặc lưu trữ.');
+      }
+      const changed = await tx.partnerStore.updateMany({
+        where: { id, status: existing.status }, data: { status: nextStatus },
+      });
+      if (changed.count !== 1) {
+        throw new ConflictException('Trạng thái gian hàng vừa thay đổi. Vui lòng tải lại danh sách rồi thử lại.');
+      }
+      const row = await tx.partnerStore.findUniqueOrThrow({
         where: { id },
-        data: { status: nextStatus },
         include: {
           products: {
             where: { NOT: { id: { startsWith: COMBO_PREFIX } } },
@@ -287,12 +375,13 @@ export class PartnerStoreAdminController {
         },
       });
       await tx.auditLog.create({
-        data: { staffId: req.staff.id, action: `PARTNER_STORE_STATUS:${id}:${nextStatus}` },
+        data: { staffId: req.staff.id, action: existing.status === 'PENDING' && nextStatus === 'ACTIVE'
+          ? `PARTNER_STORE_APPROVE:${id}` : `PARTNER_STORE_STATUS:${id}:${nextStatus}` },
       });
       await publishDashboardChanges(tx, 'stock');
       return row;
     });
-    return this.formatAdminStore(updated);
+    return this.formatAdminStore(updated, new Date(), true);
   }
 
   @Delete(':id')
@@ -303,6 +392,10 @@ export class PartnerStoreAdminController {
       async (tx) => {
         const existing = await tx.partnerStore.findUnique({ where: { id } });
         if (!existing) throw new NotFoundException('Không tìm thấy gian hàng.');
+        if (existing.ownerCustomerId || await tx.sellerOrder.count({ where: { partnerStoreId: id } }) ||
+            await tx.partnerVoucher.count({ where: { partnerStoreId: id } })) {
+          throw new ConflictException('Không thể xóa gian hàng đã gắn tài khoản hoặc phát sinh lịch sử. Hãy lưu trữ gian hàng.');
+        }
         const linked = await tx.product.count({ where: { partnerStoreId: id } });
         if (linked > 0) {
           throw new ConflictException(

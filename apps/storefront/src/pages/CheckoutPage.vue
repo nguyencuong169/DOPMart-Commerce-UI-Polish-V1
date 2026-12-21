@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { displayedSellerGroups, hasMatchingSellerBreakdown, productSeller, selectedSellerVoucherCodes } from "../utils/v1SellerDisplay";
 import { stageTone } from '@storefront-pack-tone';
 import BreadcrumbTrail from "../components/common/BreadcrumbTrail.vue";
 import EmptyState from "../components/common/EmptyState.vue";
@@ -60,11 +61,24 @@ import CheckoutSummary from "../components/common/CheckoutSummary.vue";
 const router = useRouter();
 const v2 = __STOREFRONT_DESIGN__ !== "v1";
 const v3 = __STOREFRONT_DESIGN__ === "v3";
+const sellerCommerce = !v2 || v3;
 const reviewSnapshot = ref<{ fingerprint: string; quote: customer.Quote } | null>(null);
 const reviewTitle = ref<HTMLElement>();
 const reviewButton = ref<HTMLButtonElement>();
 const totals = useCartTotals();
 const selected = computed(() => totals.value.selectedItems);
+const sellerGroups = computed(() => displayedSellerGroups(selected.value, row => row.product, sellerCommerce));
+const partnerSellers = computed(() => sellerGroups.value.filter(group => !!group.storeId));
+const hasPartner = computed(() => partnerSellers.value.length > 0);
+const hasSelfFulfilled = computed(() => partnerSellers.value.some(seller => seller.selfFulfilled));
+const acceptsDopVoucher = computed(() => !hasPartner.value || sellerGroups.value.some(group => group.storeId === null));
+const voucherSellers = computed(() => partnerSellers.value.filter(seller => seller.voucherEligible !== false));
+const selectedSellerIds = computed(() => voucherSellers.value.map(seller => seller.storeId));
+const sellerVoucherInput = ref<Record<string,string>>(Object.assign(Object.create(null), checkoutDraft.sellerVouchers));
+const typedSellerVouchers = computed(() => selectedSellerVoucherCodes(selectedSellerIds.value, sellerVoucherInput.value));
+const appliedSellerVouchers = computed(() => selectedSellerVoucherCodes(selectedSellerIds.value, checkoutDraft.sellerVouchers ?? {}));
+const sellerVoucherDirty = computed(() => JSON.stringify(typedSellerVouchers.value) !== JSON.stringify(appliedSellerVouchers.value));
+
 const reviewRequired = computed(() =>
   selected.value.some((i) =>
     needsCartQuantityReview(
@@ -97,7 +111,7 @@ const fieldErrors = ref<DeliveryErrors>({});
 const voucher = ref(checkoutDraft.voucher ?? checkoutState.coupon?.code ?? "");
 const appliedCode = ref(checkoutState.coupon?.code || "");
 const voucherDirty = computed(
-  () => normalizeVoucher(voucher.value) !== appliedCode.value,
+  () => (acceptsDopVoucher.value && normalizeVoucher(voucher.value) !== appliedCode.value) || sellerVoucherDirty.value,
 );
 const savedCodes = computed(() =>
   dealsState.saved.filter((code) => code !== appliedCode.value),
@@ -123,11 +137,14 @@ const signature = computed(() =>
       i.unitPrice ?? i.product.price,
       commerce.cart.find((x) => x.id === i.id)?.qty,
       i.stock,
+      ...(sellerCommerce ? [productSeller(i.product).storeId] : []),
     ]),
   ),
 );
 const fingerprint = computed(() =>
-  checkoutFingerprint(form, appliedCode.value, signature.value),
+  checkoutFingerprint(form, acceptsDopVoucher.value ? appliedCode.value : "", hasPartner.value
+    ? JSON.stringify([signature.value, appliedSellerVouchers.value])
+    : signature.value),
 );
 const retryAllowed = computed(() =>
   canRetryCheckout(checkoutDraft.attempt, fingerprint.value),
@@ -197,7 +214,8 @@ function invalidateQuote() {
   quoteBusy.value = false;
   quoteFailure.value = "";
 }
-async function preview(code = appliedCode.value) {
+async function preview(requestedCode = appliedCode.value, sellerVoucherCodes = appliedSellerVouchers.value) {
+  const code = acceptsDopVoucher.value ? requestedCode : "";
   if (
     personalCartStatus.value !== "ready" ||
     !selected.value.length ||
@@ -205,7 +223,7 @@ async function preview(code = appliedCode.value) {
     submitting.value
   )
     return;
-  const key = JSON.stringify([signature.value, code]);
+  const key = JSON.stringify([signature.value, code, sellerVoucherCodes]);
   if (quoteBusy.value && activeQuoteKey === key) return;
   activeQuoteKey = key;
   const seq = ++quoteSequence;
@@ -217,15 +235,22 @@ async function preview(code = appliedCode.value) {
     const result = await customer.request<customer.Quote>(
       "/commerce/quote",
       "POST",
-      { productIds: ids, code: code || undefined },
+      { productIds: ids, code: code || undefined,
+        ...(Object.keys(sellerVoucherCodes).length ? {sellerVoucherCodes} : {}) },
     );
     if (seq === quoteSequence) {
+      if (hasPartner.value && !hasMatchingSellerBreakdown(result, sellerGroups.value.map(group => group.storeId))) {
+        quoteFailure.value = "Chưa xác nhận được tổng tiền theo từng bên bán. Chưa thể đặt đơn có gian hàng liên kết.";
+        return;
+      }
       serverQuote.value = result;
-      appliedCode.value = code;
+      if (acceptsDopVoucher.value) appliedCode.value = code;
+      if (Object.keys(sellerVoucherCodes).length) checkoutDraft.sellerVouchers = sellerVoucherCodes;
+      else delete checkoutDraft.sellerVouchers;
     }
   } catch (e) {
     if (seq === quoteSequence)
-      quoteFailure.value = (e as {customerMessage?: string})?.customerMessage || (code
+      quoteFailure.value = (e as {customerMessage?: string})?.customerMessage || (code || Object.keys(sellerVoucherCodes).length
         ? "Chưa áp dụng được mã ưu đãi. Kiểm tra mã hoặc xóa mã và thử lại."
          : "Chưa tính được tổng tiền. Vui lòng thử lại.");
   } finally {
@@ -252,6 +277,16 @@ watch(
     if (!voucherDirty.value) void preview(code);
   },
 );
+watch(() => JSON.stringify(typedSellerVouchers.value), () => {
+  invalidateQuote();
+  if (!voucherDirty.value) void preview();
+});
+function applySellerVouchers(event?: KeyboardEvent) {
+  if (event?.isComposing) return;
+  event?.preventDefault();
+  if (submitting.value || quoteBusy.value || reviewRequired.value) return;
+  void preview(appliedCode.value, typedSellerVouchers.value);
+}
 onUnmounted(() => {
   quoteSequence++;
 });
@@ -353,7 +388,8 @@ async function submit() {
         address: form.street.trim(),
         payment: "cod",
         productIds: selected.value.map((i) => i.id),
-        code: appliedCode.value || undefined,
+        code: acceptsDopVoucher.value ? (appliedCode.value || undefined) : undefined,
+        ...(Object.keys(appliedSellerVouchers.value).length ? {sellerVoucherCodes: appliedSellerVouchers.value} : {}),
         expectedTotal: attempt.expectedTotal ?? serverQuote.value.total,
         reviewToken: attempt.reviewToken ?? serverQuote.value.reviewToken,
       },
@@ -362,7 +398,8 @@ async function submit() {
     serverQuote.value = null;
     checkoutState.coupon = null;
     clearCheckoutDraft();
-    actions.showToast("Đã tạo đơn " + order.id);
+    const fulfilmentCount = sellerCommerce ? order.sellerOrders?.length ?? 0 : 0;
+    actions.showToast(fulfilmentCount > 1 ? `Đã tạo đơn · ${fulfilmentCount} bên giao` : "Đã tạo đơn " + order.id);
     // The order is already committed; a cart refresh failure must not offer a duplicate order.
     try {
       await reloadRemoteCart();
@@ -449,7 +486,7 @@ async function submit() {
               <div><dt>Số điện thoại</dt><dd>{{ form.phone.trim() }}</dd></div>
               <div><dt>Địa chỉ giao</dt><dd>{{ form.street.trim() }}</dd></div>
               <div><dt>Thanh toán</dt><dd>Khi nhận hàng (COD)</dd></div>
-              <div v-if="appliedCode"><dt>Mã ưu đãi</dt><dd>{{ appliedCode }}</dd></div>
+              <div v-if="appliedCode && acceptsDopVoucher"><dt>{{ hasPartner ? 'Voucher DOP Mart' : 'Mã ưu đãi' }}</dt><dd>{{ appliedCode }}</dd></div>
             </dl>
             <button type="button" class="purchase-btn purchase-btn-outline" :disabled="submitting" @click="editCheckout">
               <ArrowLeft :size="16" aria-hidden="true" /> Chỉnh sửa thông tin
@@ -588,10 +625,12 @@ async function submit() {
                 >
               </div>
             </div>
-            <p v-if="v2" class="v2-checkout-delivery-note">Ghi rõ tầng, bàn hoặc phòng để DOP giao tận nơi.</p>
+            <p v-if="v2" class="v2-checkout-delivery-note">{{ hasSelfFulfilled
+              ? 'Ghi rõ tầng, bàn hoặc phòng. Quầy tự vận hành giao phần của mình.'
+              : 'Ghi rõ tầng, bàn hoặc phòng để DOP giao tận nơi.' }}</p>
             <p v-else class="purchase-note">
-              <Clock3 :size="18" aria-hidden="true" /> Giờ phục vụ: 8:30 –
-              17:30.
+              <Clock3 :size="18" aria-hidden="true" />
+              {{ hasSelfFulfilled ? 'Quầy tự vận hành giao phần của mình theo giờ của gian hàng.' : 'Giờ phục vụ: 8:30 – 17:30.' }}
             </p>
           </section>
           <section v-show="!reviewSnapshot" class="purchase-panel">
@@ -623,10 +662,11 @@ async function submit() {
               <Ticket :size="23" aria-hidden="true" />
               <div>
                 <h2>Mã ưu đãi</h2>
-                <p>Nếu có mã giảm giá, nhập mã để kiểm tra đơn hàng.</p>
+                <p>{{ hasPartner ? 'Mỗi mã chỉ áp dụng cho món của bên phát hành.' : 'Nếu có mã giảm giá, nhập mã để kiểm tra đơn hàng.' }}</p>
               </div>
             </div>
-            <div v-if="savedCodes.length" class="checkout210-saved">
+            <p v-if="v3 && hasPartner" class="purchase-note market-voucher-help">Mỗi voucher chỉ áp dụng cho món của bên phát hành.</p>
+            <div v-if="acceptsDopVoucher && savedCodes.length" class="checkout210-saved">
               <p>Mã bạn đã lưu</p>
               <div>
                 <button
@@ -642,10 +682,11 @@ async function submit() {
                 </button>
               </div>
             </div>
-            <div class="checkout25-voucher">
+            <label v-if="hasPartner && acceptsDopVoucher" class="market-seller-voucher-label" for="checkout-voucher">Voucher DOP Mart</label>
+            <div v-if="acceptsDopVoucher" class="checkout25-voucher">
               <input
                 id="checkout-voucher"
-                aria-label="Mã ưu đãi"
+                :aria-label="hasPartner ? 'Voucher DOP Mart' : 'Mã ưu đãi'"
                 class="checkout-input"
                 v-model="voucher"
                 placeholder="Nhập mã ưu đãi"
@@ -663,12 +704,12 @@ async function submit() {
               </button>
             </div>
             <div
-              v-if="voucher || checkoutState.coupon"
+              v-if="acceptsDopVoucher && (voucher || checkoutState.coupon)"
               class="checkout25-voucher-status"
             >
               <span
                 v-if="
-                  !voucherDirty &&
+                  normalizeVoucher(voucher) === appliedCode &&
                   appliedCode &&
                   serverQuote
                 "
@@ -686,6 +727,21 @@ async function submit() {
                 Xóa mã
               </button>
             </div>
+            <div v-for="seller in voucherSellers" :key="seller.storeId!" class="market-seller-voucher-slot">
+              <label class="market-seller-voucher-label" :for="'v1-voucher-' + seller.storeId">Voucher · {{ seller.name }}</label>
+              <div class="checkout25-voucher">
+                <input
+                  :id="'v1-voucher-' + seller.storeId" v-model="sellerVoucherInput[seller.storeId!]"
+                  class="checkout-input" type="text" placeholder="Nhập mã của gian hàng" maxlength="50"
+                  autocapitalize="characters" :disabled="quoteBusy || submitting" @keydown.enter="applySellerVouchers"
+                />
+              </div>
+              <small v-if="serverQuote?.sellerOrders?.some(part => part.partnerStoreId === seller.storeId && part.voucherCode && part.discount > 0)"
+                class="checkout25-voucher-status" role="status">Đã áp dụng</small>
+            </div>
+            <button v-if="voucherSellers.length" class="purchase-btn purchase-btn-outline market-seller-voucher-slot" type="button"
+              :disabled="quoteBusy || submitting || reviewRequired || !sellerVoucherDirty" @click="applySellerVouchers()"
+            >Kiểm tra voucher gian hàng</button>
             <p v-if="quoteFailure" class="checkout25-error" role="alert">
               {{ quoteFailure }}
             </p>
@@ -704,8 +760,12 @@ async function submit() {
             </div>
           </div>
           <div class="checkout25-order-list">
+            <template v-for="sellerGroup in sellerGroups" :key="sellerGroup.storeId ? 'seller:' + sellerGroup.storeId : 'dop'">
+              <h3 v-if="sellerGroup.name" class="market-seller-group" :data-store-id="sellerGroup.storeId ?? ''">
+                {{ sellerGroup.name }} <small>{{ sellerGroup.selfFulfilled ? 'Gian hàng tự giao' : 'DOP Mart giao' }}</small>
+              </h3>
             <div
-              v-for="item in selected"
+              v-for="item in sellerGroup.lines"
               :key="item.id"
               class="checkout25-order-item"
             >
@@ -723,6 +783,7 @@ async function submit() {
                 formatMoney(item.lineTotal)
               }}</strong>
             </div>
+            </template>
           </div>
           <div v-if="v2" id="v2-checkout-voucher-slot"></div>
           <p
@@ -743,7 +804,8 @@ async function submit() {
             :shipping-fee="serverQuote.shippingFee"
             :shipping-discount="serverQuote.shippingDiscount"
             :coupon-discount="serverQuote.merchandiseDiscount"
-            :coupon-code="serverQuote.merchandiseDiscount > 0 ? (appliedCode || 'ưu đãi') : undefined"
+            :coupon-code="serverQuote.merchandiseDiscount > 0 && !hasPartner ? (appliedCode || 'ưu đãi') : undefined"
+            :coupon-label="hasPartner ? 'Tổng ưu đãi' : undefined"
             :grand-total="serverQuote.total"
             total-label="Tổng thanh toán"
           />

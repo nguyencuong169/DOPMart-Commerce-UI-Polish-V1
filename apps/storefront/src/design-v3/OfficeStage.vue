@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
-import { ArrowRight, Boxes, MessageSquare, Newspaper, Store, UsersRound } from '@lucide/vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { ArrowRight, Boxes, Newspaper, Store, UsersRound } from '@lucide/vue';
 import { RouterLink, useRoute } from 'vue-router';
 import { connected, request, sessionReady } from '../services/customer';
 import MotionTrack from './MotionTrack.vue';
+import PartnerMarket from '../components/PartnerMarket.vue';
+import { holdAnchor } from '../utils/holdAnchor';
 
 type NewsNotice = { id: string; title: string; body: string; createdAt: string };
 const route = useRoute();
@@ -43,6 +45,13 @@ async function loadNews() {
     if (owner === revision) loading.value = false;
   }
 }
+
+let releaseAnchor = () => {};
+onMounted(() => {
+  // The shop list above the board loads after the route scroll; keep the board in view until it settles.
+  if (!isNews.value && route.hash === '#v2-office-board') releaseAnchor = holdAnchor('v2-office-board', 130, document.getElementById('v2-community-page'));
+});
+onBeforeUnmount(() => releaseAnchor());
 
 watch([isNews, connected], () => {
   ++revision;
@@ -107,31 +116,22 @@ watch([isNews, connected], () => {
     </div>
   </main>
   <main v-else id="v2-community-page" class="v2-office-stage" lang="vi">
-    <section class="v2-office-hero v2-office-hero--community" aria-labelledby="v2-community-title">
-      <MotionTrack class="v2-office-watermark" text="RAO VẶT" />
-      <div class="v2-office-wrap">
-        <p class="v2-office-kicker">Cộng đồng DOP</p>
-        <h1 id="v2-community-title">Rao vặt &amp;<br>gian hàng đồng nghiệp.</h1>
-      </div>
-    </section>
-    <div class="v2-office-wrap v2-office-body v2-office-community-content">
+    <PartnerMarket stage />
+    <div class="v2-office-wrap v2-office-body market-community-more">
       <div class="v2-office-community-grid">
-        <section class="v2-office-box" aria-labelledby="v2-office-board">
-          <span class="v2-office-badge"><MessageSquare :size="16" /> Rao vặt</span>
-          <h2 id="v2-office-board">Chưa mở đăng tin</h2>
-          <p>Nơi chia sẻ, tìm đồ thất lạc và giới thiệu món ngon của đồng nghiệp.</p>
-        </section>
+        <div id="v2-office-board" class="v2-office-box v2-office-box--board">
+          <p class="v2-office-kicker">Rao vặt DOP</p>
+          <h2>Bảng tin của cả văn phòng</h2>
+          <p>Mua bán, tặng đồ, tìm đồ rơi, rủ nhau ăn uống và nghe nhạc. Thả tim, bình luận như ở một mạng xã hội thu nhỏ.</p>
+          <RouterLink class="v2-office-action" to="/rao-vat">Vào Rao vặt <ArrowRight :size="17" /></RouterLink>
+        </div>
         <aside class="v2-office-box v2-office-box--aside">
           <p class="v2-office-kicker">Ở công ty có DOP</p>
           <h2>Mua cùng cả team</h2>
-          <p>Trong lúc chờ gian hàng mở, nhóm bạn vẫn có thể chọn món và chốt đơn chung.</p>
+          <p>Gom món từ các gian hàng đồng nghiệp và kệ DOP chung một giỏ nhóm để giao tận bàn.</p>
           <RouterLink class="v2-office-action" to="/group-orders">Đặt hàng nhóm <ArrowRight :size="17" /></RouterLink>
         </aside>
       </div>
-      <section id="v2-office-shops" aria-labelledby="v2-office-shops-title">
-        <div class="v2-office-row-head"><h2 id="v2-office-shops-title">Gian hàng đồng nghiệp</h2></div>
-        <div class="v2-office-box v2-office-shop-empty"><Store :size="30" :stroke-width="1.5" /><p>Gian hàng đồng nghiệp chưa mở nhận đăng ký hay đặt món.</p></div>
-      </section>
     </div>
   </main>
 </template>

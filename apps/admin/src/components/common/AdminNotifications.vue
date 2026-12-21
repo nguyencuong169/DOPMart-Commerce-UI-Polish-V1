@@ -207,7 +207,7 @@ onUnmounted(() => {
         <div v-else-if="!items.length && !loadError" class="notification-empty">
           <Bell :size="24" aria-hidden="true" />
           <strong>Chưa có thông báo</strong>
-          <span>Đơn mua cá nhân và đơn nhóm mới sẽ hiện tại đây.</span>
+          <span>Thông báo đơn cần xử lý và đơn gian hàng liên kết cần theo dõi sẽ hiện tại đây.</span>
         </div>
         <ul v-if="entries.length" class="notification-list" aria-label="Thông báo gần đây">
           <li v-for="{ item, to } in entries" :key="item.id" class="notification-item" tabindex="-1" :class="{ 'notification-item--new': !item.readAt }">

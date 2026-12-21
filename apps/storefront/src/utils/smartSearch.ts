@@ -43,7 +43,9 @@ function oneTypo(a:string,b:string){
 // Two letters are too short to be a word prefix: "mi" (noodles) would otherwise match every "milk".
 const MIN_PREFIX=3;
 export type SearchHit={product:Product;score:number;approximate:boolean};
-export function rankProducts(products:readonly Product[],query:string,categories:readonly {id:string;name:string}[]=[]):SearchHit[]{
+export function rankProducts(products:readonly Product[],query:string,categories:readonly {id:string;name:string}[]=[],
+  extraTerms?: (product: Product) => string,
+):SearchHit[]{
   const q=searchTokens(query).slice(0,120).trim();
   if(!q)return query.trim()?[]:products.map(product=>({product,score:0,approximate:false}));
   const tokens=[...new Set(q.split(' '))];
@@ -52,14 +54,15 @@ export function rankProducts(products:readonly Product[],query:string,categories
     const name=searchTokens(product.name),brand=searchTokens(product.brand),unit=searchTokens(product.unit);
     const category=searchTokens((categories.find(c=>c.id===product.category)?.name??'')+' '+(categoryAliases[product.category]??product.category));
     const alias=productAliases(product);
+    const additional = extraTerms ? searchTokens(extraTerms(product)) : '';
     const core=new Set((name+' '+brand+' '+unit+' '+alias).split(' '));
-    const terms=new Set((category+' '+name+' '+brand+' '+unit+' '+alias).split(' '));
+    const terms=new Set((category+' '+name+' '+brand+' '+unit+' '+alias+' '+additional).split(' '));
     let score=0,approximate=false,miss=false;
     for(const token of tokens){
       if(core.has(token))score+=12;
       else if(terms.has(token))score+=7;
       else if(token.length>=MIN_PREFIX&&/^[a-z]+$/.test(token)&&[...core].some(word=>word.startsWith(token)))score+=5;
-      else if(token.length>=3&&/^[a-z]+$/.test(token)&&category.split(' ').some(word=>word.startsWith(token)))score+=3;
+      else if(token.length>=3&&/^[a-z]+$/.test(token)&&(category+' '+additional).split(' ').some(word=>word.startsWith(token)))score+=3;
       else if([...core].some(word=>oneTypo(token,word))){score+=2;approximate=true;}
       else if(tokens.length===1&&token.length>=4&&/^[a-z]+$/.test(token)&&name.replace(/ /g,'').includes(token)){score+=9;}
       else{miss=true;break;}

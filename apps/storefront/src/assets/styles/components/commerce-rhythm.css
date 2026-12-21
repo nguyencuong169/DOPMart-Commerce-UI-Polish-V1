@@ -1,3 +1,13 @@
+/* Community pages share the storefront rail and entry rhythm, not campaign art. */
+.storefront-content > .commerce-community-page {
+  padding-block: var(--commerce-page-entry-space) var(--commerce-page-end-space);
+  color: var(--commerce-ink);
+}
+
+.storefront-content > .commerce-community-page :is(.market-v1-hero, .cf-masthead) {
+  margin-block: 0 var(--commerce-section-gap);
+}
+
 /* Storefront content roles. Marketing artwork, product names, and numeric prices
    retain their distinct treatments; these rules cover page/section headings. */
 .storefront-content :is(#catalog-view, #pdp-view, #cart-view, #checkout-view, #account-view, #orders-view, #deals-view, #login-view) {

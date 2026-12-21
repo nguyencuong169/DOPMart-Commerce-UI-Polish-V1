@@ -4,6 +4,7 @@ import {PrismaService} from './prisma.service';
 import {StaffGuard,RequireRoles} from './auth';
 import {retailPriceFromCost} from './commerce-domain';
 import {receiptBaseSaleUnit,receiptWeightedCost} from './stock-receipt-pricing';
+import {adminManagedStock, requireAdminManagedStock} from './admin-managed-stock';
 import {loadStockReceiptWorklist} from './stock-receipt-worklist';
 
 const roles=['SUPER_ADMIN','STORE_MANAGER','WAREHOUSE_STAFF'];
@@ -32,7 +33,7 @@ export class StockReceiptsController {
    seen.add(productId);
    return {productId,quantity,unitCost,multiplier,unitName};
   });
-  try{return await this.db.$transaction(async tx=>{const products=await tx.product.findMany({where:{id:{in:items.map((x:any)=>x.productId)},active:true},select:{id:true}});if(products.length!==items.length)throw new BadRequestException('Product missing or inactive');const receipt=await tx.stockReceipt.create({data:{reference,supplierName,notes,createdBy:req.staff.id,items:{create:items}},include:{items:true}});await tx.auditLog.create({data:{staffId:req.staff.id,action:'STOCK_RECEIPT_DRAFT:'+receipt.id}});return receipt;});}catch(e:any){if(e.code==='P2002')throw new ConflictException('Receipt reference already exists');throw e;}
+  try{return await this.db.$transaction(async tx=>{const products=await tx.product.findMany({where:{id:{in:items.map((x:any)=>x.productId)},active:true,...adminManagedStock},select:{id:true}});if(products.length!==items.length)throw new BadRequestException('SKU không tồn tại, ngừng bán hoặc do gian hàng tự vận hành.');const receipt=await tx.stockReceipt.create({data:{reference,supplierName,notes,createdBy:req.staff.id,items:{create:items}},include:{items:true}});await tx.auditLog.create({data:{staffId:req.staff.id,action:'STOCK_RECEIPT_DRAFT:'+receipt.id}});return receipt;});}catch(e:any){if(e.code==='P2002')throw new ConflictException('Receipt reference already exists');throw e;}
  }
  @Post(':id/confirm') async confirm(@Param('id') id:string,@Req() req:any){
   try {
@@ -43,6 +44,7 @@ export class StockReceiptsController {
     const changed=await tx.stockReceipt.updateMany({where:{id,status:'DRAFT'},data:{status:'CONFIRMED',confirmedAt:new Date()}});
     if(changed.count!==1)throw new ConflictException('Receipt already processed');
     for(const line of receipt.items){
+     await requireAdminManagedStock(tx,line.productId);
      const mult=line.multiplier&&line.multiplier>0?line.multiplier:1;
      const baseAddedQty=line.quantity*mult;
      const current=await tx.inventory.findUnique({

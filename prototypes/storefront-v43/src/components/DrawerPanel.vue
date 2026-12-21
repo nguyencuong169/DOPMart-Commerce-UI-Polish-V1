@@ -24,6 +24,10 @@ function onEscape(event:KeyboardEvent){
   event.preventDefault()
   more.open=false
   more.querySelector('summary')?.focus({preventScroll:true})
+ }else if(props.back==='return-ads'&&!props.localBack&&!props.busy){
+  // Rao vặt dialogs (editor, report, delete) step back to the board instead of dropping the user on Home.
+  event.preventDefault()
+  event.target instanceof HTMLElement&&event.target.closest('#drawer')?.querySelector<HTMLButtonElement>('.dialog-head .back')?.click()
  }else if(props.busy||props.localBack){
   event.preventDefault()
   if(!props.busy)props.localBack?.()
@@ -33,7 +37,7 @@ const emit = defineEmits<{ close: [] }>()
 </script>
 
 <template>
-  <DialogRoot :open="true" @update:open="open => { if (!open && !busy) emit('close') }">
+  <DialogRoot :open="true" :modal="presentation !== 'page'" @update:open="open => { if (!open && !busy) emit('close') }">
     <DialogOverlay class="drawer-overlay" :class="{ 'search-overlay': search, 'menu-overlay': menu }" />
     <DialogContent id="drawer" open :data-page="page||undefined" :data-presentation="presentation" :data-customer="customer?'':undefined" :class="{ continuing:!initial, left, 'has-notice': notice, 'search-drawer': search, 'navigation-panel': menu }"
       @open-auto-focus.prevent @close-auto-focus.prevent

@@ -39,9 +39,9 @@
 .preference-copy { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .preference-copy strong,
 .preference-copy small { display: block; }
-.preference-copy strong { font-size: 14px; font-weight: 700; }
+.preference-copy strong { font-size: var(--v2-text-secondary); font-weight: var(--v2-weight-bold); }
 .preference-copy small,
-.preference-indicator small { color: var(--commerce-muted); font-size: 12px; }
+.preference-indicator small { color: var(--commerce-muted); font-size: var(--v2-stage-label-size); }
 .preference-indicator {
   display: grid;
   flex-shrink: 0;
@@ -78,6 +78,6 @@
   flex-wrap: wrap;
   margin: 10px 0 0;
   color: var(--commerce-muted);
-  font-size: 13px;
+  font-size: var(--v2-text-secondary);
 }
 .preference-feedback--error { color: var(--commerce-action-hover); }

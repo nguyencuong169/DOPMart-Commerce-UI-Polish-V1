@@ -75,7 +75,7 @@ const isCurrent = (item: typeof navigation[number]) =>
 const currentTab = computed(() => navigation.findIndex(isCurrent))
 // Phone tab bar: top-level screens only; detail screens own the bottom edge.
 const footerNavigate=(path:string)=>{if(location.hash!=='#'+path)location.hash=path}
-const tabbarViews = ['home', 'shelf', 'shop', 'group']
+const tabbarViews = ['home', 'shelf', 'shop', 'group', 'partners']
 const promotionsOpen = ref(false)
 const promotionSlug = ref('')
 const promotionTrigger = () => document.querySelector<HTMLButtonElement>('.app-tabbar [aria-controls="tab-promotions"]')

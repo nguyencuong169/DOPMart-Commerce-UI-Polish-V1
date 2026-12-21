@@ -8,7 +8,7 @@ import ProductArtworkImage from '../components/common/ProductArtworkImage.vue';
 import StageCard from './StageCard.vue';
 import StageMood from './StageMood.vue';
 import MotionTrack from './MotionTrack.vue';
-import { products, loadProducts, loadCategories, loadCombos, loading, error, hasCatalogSnapshot } from '../stores/catalog';
+import { products, comboCardArtwork, loadProducts, loadCategories, loadCombos, loading, error, hasCatalogSnapshot } from '../stores/catalog';
 import { formatMoney } from '../utils/formatMoney';
 import { connected, request } from '../services/customer';
 import { dealsState, saveVoucher } from '../stores/deals';
@@ -68,7 +68,7 @@ const deals = computed(() => ordinary.value.filter(stageOnSale).slice(0,5));
 const fresh = computed(() => pickVaried(ordinary.value.filter(p=>p.homeShelf==='new'||(p.homeShelf===undefined&&p.isNew&&!stageOnSale(p))),3));
 const comboColumns = useComboColumns();
 /** Products shown on a combo card. The card is that many columns wide, so packs stay one size. */
-const comboSize = (p: (typeof products)[number]) => Math.min(4, new Set((p.comboItems ?? []).map(line => line.productId)).size);
+const comboSize = (p: (typeof products)[number]) => Math.max(2, comboCardArtwork.value.get(p.id)?.items.length ?? 0);
 // Two full rows on a desktop: one combo of each size first, then whatever closes the rows.
 const combos = computed(() => {
   const available = products.filter(p => p.category==='combo' && stageAvailable(p) && p.id !== spotlight.value?.id);
@@ -250,7 +250,7 @@ onBeforeUnmount(() => {
         </div>
         <div class="v2-stall">
           <span class="v2-stall-awning" aria-hidden="true"><i v-for="n in 7" :key="n" /></span>
-          <div class="v2-stall-counter"><Store :size="44" :stroke-width="1.5" aria-hidden="true"/><p>Gian hàng chưa mở đăng món.</p></div>
+          <div class="v2-stall-counter"><Store :size="44" :stroke-width="1.5" aria-hidden="true"/><p>Xem các gian hàng và giờ nhận đơn.</p></div>
         </div>
       </div>
     </section>
@@ -259,8 +259,8 @@ onBeforeUnmount(() => {
         <div class="v2-board-copy">
           <p class="v2-kicker">RAO VẶT</p>
           <h2 id="v2-board-heading">Bảng tin của cả công ty</h2>
-          <p>Nhắn cho đồng nghiệp ở mọi tầng. Chưa mở đăng tin rao vặt.</p>
-          <RouterLink class="v2-act v2-board-link" to="/community#v2-office-board">Xem rao vặt <ArrowRight :size="17" aria-hidden="true"/></RouterLink>
+          <p>Đăng tin mua bán, trao đổi hoặc tặng đồ cho đồng nghiệp ở mọi tầng.</p>
+          <RouterLink class="v2-act v2-board-link" to="/rao-vat">Xem rao vặt <ArrowRight :size="17" aria-hidden="true"/></RouterLink>
         </div>
         <ul class="v2-board-notes"><li v-for="topic in boardTopics" :key="topic.title"><component :is="topic.icon" :size="30" :stroke-width="1.6" aria-hidden="true"/><strong>{{ topic.title }}</strong></li></ul>
       </div>

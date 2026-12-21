@@ -212,3 +212,11 @@ html:has(#viewport[data-view=shelf])::-webkit-scrollbar{display:none}
  #viewport .shelf-grid .item .pair > .shade{translate:none;scale:1;transition:none}
  .shelf-grid .item .miniature{display:none}
 }
+
+/* The source picker shares the existing shelf toolbar without resizing the stage. */
+.v43-shelf-filter-set{display:flex;align-items:center;justify-content:flex-end;gap:var(--space-2);min-inline-size:0;max-inline-size:100%}
+.v43-shelf-filter-set .shop-filters{min-inline-size:0}
+@media(max-width:800px) and (orientation:portrait){
+ #viewport .v43-shelf-filter-set{gap:var(--space-1)}
+ #viewport .v43-shelf-filter-set .shelf-filter-trigger{min-inline-size:auto;padding-inline:var(--space-1)}
+}

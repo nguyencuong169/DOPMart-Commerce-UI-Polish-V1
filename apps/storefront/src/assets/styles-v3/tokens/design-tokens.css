@@ -46,7 +46,7 @@
   --section-mobile-gap: 26px;
   --hero-mobile-btn-height: 40px;
   --hero-mobile-btn-padding-inline: 15px;
-  --hero-mobile-btn-font-size: 12.5px;
+  --hero-mobile-btn-font-size: 14px;
   --filter-shadow-soft: drop-shadow(0 16px 18px rgba(66, 47, 25, 0.12));
   --hero-decoration-size: 330px;
   --hero-decoration-right: -110px;
@@ -61,12 +61,12 @@
   --error: #DC2626;
   --font-body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-heading: 'Be Vietnam Pro', 'Inter', sans-serif;
-  --text-xs: 13px;
-  --text-sm: 15px;
+  --text-xs: 12px;
+  --text-sm: 14px;
   --text-base: 16px;
   --text-md: 18px;
-  --text-lg: 21px;
-  --text-xl: 25px;
+  --text-lg: 20px;
+  --text-xl: 24px;
   --text-2xl: 32px;
   --text-3xl: 55px;
   --line-tight: 1.2;

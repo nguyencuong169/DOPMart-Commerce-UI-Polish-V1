@@ -1,6 +1,7 @@
 import { ref } from 'vue';
 import { subscribeNotificationEvents } from '../../../realtime-notifications';
 import type { Product } from '../types';
+import type { SellerQuote, SellerOrderSummary } from '../utils/v1SellerDisplay';
 import { resolveApiBaseUrl } from '../utils/apiBase';
 import { auth } from '../stores/auth';
 import { CUSTOMER_ACCESS_TOKEN_KEY as TOKEN_KEY } from '../utils/customerSession';
@@ -92,6 +93,7 @@ export const busy = ref(false);
 export const error = ref('');
 
 export type Quote = {
+  sellerOrders?: SellerQuote[];
   reviewToken: string;
   subtotal: number;
   shippingFee: number;
@@ -113,6 +115,7 @@ export type ServerCart = {
 }[];
 
 export type ServerOrder = {
+  sellerOrders?: SellerOrderSummary[];
   id: string;
   checkoutKey?: string | null;
   createdAt: string;
@@ -132,29 +135,37 @@ export type ServerOrder = {
   shippingDiscount?: number;
   combos?: { comboId: string; name: string; quantity: number; unitPrice: number }[];
   groupOrder?: { id: string; name: string } | null;
-  items: { productId: string; quantity: number; productNameAtSale?: string | null; unitPrice?: number; unitId?: string | null; unitName?: string | null; unitMultiplier?: number; sourceComboId?: string | null }[];
+  items: { productId: string; quantity: number; productNameAtSale?: string | null; unitPrice?: number; unitId?: string | null; unitName?: string | null; unitMultiplier?: number; sourceComboId?: string | null; sellerOrderId?: string | null }[];
 };
+
+/** Absolute URL for an API-relative path, for things a plain <img> must load. */
+export const apiUrl = (path: string) => base + path;
 
 export async function request<T>(path: string, method = 'GET', body?: unknown, signal?: AbortSignal): Promise<T> {
   const sentToken = token;
-  const authenticatedPath = path.startsWith('/commerce/');
+  const sellerPath = path === '/seller' || path.startsWith('/seller/');
+  const authenticatedPath = path.startsWith('/commerce/') || sellerPath;
+  // Seller imports and board photos are the only multipart requests; everything else is JSON.
+  const fileUpload = (sellerPath || path.startsWith('/commerce/classifieds/')) && body instanceof FormData;
   const r = await fetch(base + path, {
     method,
     signal,
     headers: {
-      'Content-Type': 'application/json',
+      ...(!fileUpload ? {'Content-Type': 'application/json'} : {}),
       ...(sentToken ? { Authorization: 'Bearer ' + sentToken } : {}),
     },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: body === undefined ? undefined : fileUpload ? body : JSON.stringify(body),
   });
   if (authenticatedPath && token !== sentToken) throw Error('Session changed');
   if (!r.ok) {
     if (r.status === 401 && authenticatedPath) expireUnauthorizedSession(sentToken);
-    const detail = r.status === 400 || r.status === 409
+    const detail = (sellerPath && [400,403,404,409,413].includes(r.status)) || r.status === 400 || r.status === 409
       ? await r.json().catch(() => null) : null;
     throw Object.assign(Error('API ' + r.status), {
+      status: r.status,
       reason: detail?.code,
-      customerMessage: detail?.code === 'VOUCHER_NO_BENEFIT' ? detail.message : undefined,
+      customerMessage: sellerPath && typeof detail?.message === 'string' ? detail.message
+        : detail?.code === 'VOUCHER_NO_BENEFIT' ? detail.message : undefined,
     });
   }
   const result = await r.json() as T;

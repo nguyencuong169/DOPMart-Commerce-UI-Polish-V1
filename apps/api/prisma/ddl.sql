@@ -29,7 +29,7 @@ CREATE TABLE "PartnerStore" (
   "ownerName" TEXT NOT NULL DEFAULT '',
   "contactInfo" TEXT NOT NULL DEFAULT '',
   "themeTone" TEXT NOT NULL DEFAULT 'orange' CHECK ("themeTone" IN ('orange','navy','green','purple','community')),
-  "status" TEXT NOT NULL DEFAULT 'ACTIVE' CHECK ("status" IN ('ACTIVE','PAUSED','ARCHIVED')),
+  "status" TEXT NOT NULL DEFAULT 'ACTIVE' CHECK ("status" IN ('ACTIVE','PAUSED','ARCHIVED','PENDING')),
   "dailyHours" TEXT,
   "sortOrder" INTEGER NOT NULL DEFAULT 0,
   "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -400,3 +400,165 @@ CREATE TABLE "CustomerNotificationPreference" (
 
 CREATE UNIQUE INDEX "CustomerNotification_customerId_campaignId_key" ON "CustomerNotification"("customerId","campaignId");
 CREATE INDEX "CustomerNotification_campaignId_idx" ON "CustomerNotification"("campaignId");
+
+-- Additive office board storage; never seed live listings from browser samples.
+CREATE TABLE "ClassifiedPost" (
+  "id" TEXT PRIMARY KEY,
+  "ownerId" TEXT NOT NULL REFERENCES "Customer"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+  "requestId" TEXT NOT NULL CHECK (length("requestId") BETWEEN 24 AND 64),
+  "type" TEXT NOT NULL CHECK ("type" IN ('Cần bán', 'Cần mua', 'Trao đổi', 'Tặng đồ', 'Chia sẻ', 'Tìm đồ thất lạc', 'Âm nhạc', 'Ăn uống')),
+  "title" TEXT NOT NULL CHECK (length(btrim("title")) BETWEEN 1 AND 70),
+  "body" TEXT NOT NULL CHECK (length(btrim("body")) BETWEEN 1 AND 500),
+  "contact" TEXT NOT NULL CHECK (length(btrim("contact")) BETWEEN 1 AND 85),
+  -- Category-specific line: price (Cần bán, Cần mua, Trao đổi) or place/time (Tặng đồ, Tìm đồ thất lạc, Âm nhạc, Ăn uống).
+  "detail" TEXT CHECK ("detail" IS NULL OR length(btrim("detail")) BETWEEN 1 AND 80),
+  "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "updatedAt" TIMESTAMP(3) NOT NULL,
+  "expiresAt" TIMESTAMP(3) NOT NULL,
+  "endedAt" TIMESTAMP(3),
+  "deletedAt" TIMESTAMP(3),
+  "version" INTEGER NOT NULL DEFAULT 1 CHECK ("version" > 0),
+  CHECK ("expiresAt" > "createdAt")
+);
+CREATE UNIQUE INDEX "ClassifiedPost_ownerId_requestId_key" ON "ClassifiedPost"("ownerId", "requestId");
+CREATE INDEX "ClassifiedPost_ownerId_createdAt_idx" ON "ClassifiedPost"("ownerId", "createdAt");
+CREATE INDEX "ClassifiedPost_deletedAt_endedAt_expiresAt_idx" ON "ClassifiedPost"("deletedAt", "endedAt", "expiresAt");
+
+CREATE TABLE "ClassifiedReport" (
+  "postId" TEXT NOT NULL REFERENCES "ClassifiedPost"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+  "reporterId" TEXT NOT NULL REFERENCES "Customer"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+  "reason" TEXT NOT NULL CHECK ("reason" IN ('Thông tin không chính xác', 'Tin trùng lặp', 'Nội dung không phù hợp')),
+  "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "hiddenAt" TIMESTAMP(3),
+  PRIMARY KEY ("postId", "reporterId")
+);
+CREATE INDEX "ClassifiedReport_reporterId_hiddenAt_idx" ON "ClassifiedReport"("reporterId", "hiddenAt");
+CREATE INDEX "ClassifiedReport_createdAt_idx" ON "ClassifiedReport"("createdAt");
+
+-- Social layer of the office board: one reaction (heart, haha, wow, sad) per customer per post, short comments (soft-deleted).
+CREATE TABLE "ClassifiedLike" (
+  "postId" TEXT NOT NULL REFERENCES "ClassifiedPost"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+  "customerId" TEXT NOT NULL REFERENCES "Customer"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+  "reaction" TEXT NOT NULL DEFAULT 'heart' CHECK ("reaction" IN ('heart','haha','wow','sad')),
+  "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY ("postId", "customerId")
+);
+CREATE INDEX "ClassifiedLike_customerId_createdAt_idx" ON "ClassifiedLike"("customerId", "createdAt");
+
+CREATE TABLE "ClassifiedComment" (
+  "id" TEXT PRIMARY KEY,
+  "postId" TEXT NOT NULL REFERENCES "ClassifiedPost"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+  "authorId" TEXT NOT NULL REFERENCES "Customer"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+  "body" TEXT NOT NULL CHECK (length(btrim("body")) BETWEEN 1 AND 300),
+  -- One level of replies: a reply points at a top-level comment of the same post.
+  "parentId" TEXT REFERENCES "ClassifiedComment"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+  "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "deletedAt" TIMESTAMP(3)
+);
+CREATE INDEX "ClassifiedComment_postId_deletedAt_createdAt_idx" ON "ClassifiedComment"("postId", "deletedAt", "createdAt");
+CREATE INDEX "ClassifiedComment_authorId_createdAt_idx" ON "ClassifiedComment"("authorId", "createdAt");
+CREATE INDEX "ClassifiedComment_parentId_idx" ON "ClassifiedComment"("parentId");
+
+CREATE TABLE "ClassifiedCommentLike" (
+  "commentId" TEXT NOT NULL REFERENCES "ClassifiedComment"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+  "customerId" TEXT NOT NULL REFERENCES "Customer"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+  "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY ("commentId", "customerId")
+);
+CREATE INDEX "ClassifiedCommentLike_customerId_createdAt_idx" ON "ClassifiedCommentLike"("customerId", "createdAt");
+
+-- Photos on board posts (at most four per post, enforced by the API). Files are never served statically.
+CREATE TABLE "ClassifiedImage" (
+  "id" TEXT PRIMARY KEY,
+  "postId" TEXT NOT NULL REFERENCES "ClassifiedPost"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+  "path" TEXT NOT NULL CHECK ("path" ~ '^uploads/classifieds/[a-f0-9]{32}/[a-f0-9-]{36}[.](jpg|png|webp)$'),
+  "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "deletedAt" TIMESTAMP(3)
+);
+CREATE INDEX "ClassifiedImage_postId_deletedAt_createdAt_idx" ON "ClassifiedImage"("postId", "deletedAt", "createdAt");
+
+-- Marketplace seller operations; additive parity with the existing database upgrade.
+-- AlterTable
+ALTER TABLE "PartnerStore" ADD COLUMN     "logoPath" TEXT,
+ADD COLUMN     "operationsContact" TEXT,
+ADD COLUMN     "ownerCustomerId" TEXT,
+ADD COLUMN     "ownerPaused" BOOLEAN NOT NULL DEFAULT false;
+
+-- AlterTable
+ALTER TABLE "OrderItem" ADD COLUMN     "sellerOrderId" TEXT;
+
+-- AlterTable
+ALTER TABLE "StockMovement" ADD COLUMN     "sellerCustomerId" TEXT,
+ADD COLUMN     "sellerOperationKey" TEXT;
+
+-- CreateTable
+CREATE TABLE "SellerOrder" (
+    "id" TEXT NOT NULL,
+    "orderId" TEXT NOT NULL,
+    "sellerKey" TEXT NOT NULL,
+    "partnerStoreId" TEXT,
+    "sellerName" TEXT NOT NULL,
+    "managedBySeller" BOOLEAN NOT NULL DEFAULT false,
+    "status" TEXT NOT NULL DEFAULT 'pending',
+    "subtotal" INTEGER NOT NULL,
+    "shippingFee" INTEGER NOT NULL DEFAULT 0,
+    "discount" INTEGER NOT NULL DEFAULT 0,
+    "total" INTEGER NOT NULL,
+    "voucherCode" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "completedAt" TIMESTAMP(3),
+
+    CONSTRAINT "SellerOrder_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "PartnerVoucher" (
+    "id" TEXT NOT NULL,
+    "partnerStoreId" TEXT NOT NULL,
+    "code" TEXT NOT NULL,
+    "kind" TEXT NOT NULL,
+    "value" INTEGER NOT NULL,
+    "minimum" INTEGER NOT NULL DEFAULT 0,
+    "quantityLimit" INTEGER NOT NULL DEFAULT 0,
+    "active" BOOLEAN NOT NULL DEFAULT false,
+    "startsAt" TIMESTAMP(3),
+    "endsAt" TIMESTAMP(3),
+
+    CONSTRAINT "PartnerVoucher_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateIndex
+CREATE INDEX "SellerOrder_partnerStoreId_status_completedAt_idx" ON "SellerOrder"("partnerStoreId", "status", "completedAt");
+
+-- CreateIndex
+CREATE INDEX "SellerOrder_partnerStoreId_voucherCode_status_idx" ON "SellerOrder"("partnerStoreId", "voucherCode", "status");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "SellerOrder_orderId_sellerKey_key" ON "SellerOrder"("orderId", "sellerKey");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "PartnerVoucher_partnerStoreId_code_key" ON "PartnerVoucher"("partnerStoreId", "code");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "PartnerStore_ownerCustomerId_key" ON "PartnerStore"("ownerCustomerId");
+
+-- CreateIndex
+CREATE INDEX "OrderItem_sellerOrderId_idx" ON "OrderItem"("sellerOrderId");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "StockMovement_sellerCustomerId_sellerOperationKey_key" ON "StockMovement"("sellerCustomerId", "sellerOperationKey");
+
+-- AddForeignKey
+ALTER TABLE "PartnerStore" ADD CONSTRAINT "PartnerStore_ownerCustomerId_fkey" FOREIGN KEY ("ownerCustomerId") REFERENCES "Customer"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "OrderItem" ADD CONSTRAINT "OrderItem_sellerOrderId_fkey" FOREIGN KEY ("sellerOrderId") REFERENCES "SellerOrder"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "SellerOrder" ADD CONSTRAINT "SellerOrder_orderId_fkey" FOREIGN KEY ("orderId") REFERENCES "Order"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "SellerOrder" ADD CONSTRAINT "SellerOrder_partnerStoreId_fkey" FOREIGN KEY ("partnerStoreId") REFERENCES "PartnerStore"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "PartnerVoucher" ADD CONSTRAINT "PartnerVoucher_partnerStoreId_fkey" FOREIGN KEY ("partnerStoreId") REFERENCES "PartnerStore"("id") ON DELETE RESTRICT ON UPDATE CASCADE;

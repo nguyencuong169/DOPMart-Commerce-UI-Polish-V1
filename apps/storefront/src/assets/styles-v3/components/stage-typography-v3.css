@@ -1,0 +1,165 @@
+/* Type only. Imported by the isolated V3 bundle after its stage treatments.
+   Don't select decorative pack words, wordmarks, compact navigation or badges
+   as headings: their proportions are part of the artwork and shell. */
+
+/* Marketing and browse headings retain their stage-specific display size.
+   Extra leading makes room for Vietnamese accents on stacked italic lines. */
+[data-storefront-design="v3"] .storefront-layout :is(
+  #hero-section .campaign-title, .v2-stage-home .v2-mood-title,
+  .v2-stage-home .v2-section-head h2, .v2-stage-home #v2-group-heading,
+  .v2-stage-home #v2-shops-heading, .v2-stage-home #v2-board-heading,
+  #catalog-view.v2-catalog #v2-catalog-title,
+  #deals-view.v2-deals-view #deals-hero-heading,
+  #group-orders-view .v2-group-hub-intro h1,
+  #v2-community-page h1, #v2-news-page h1, #v2-not-found-title,
+  #login-view .v2-auth-hero h1,
+  #pdp-view.v2-pdp h1.v2-pdp-title
+) {
+  line-height: var(--v3-leading-display);
+  letter-spacing: var(--v3-tracking-display);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+/* The campaign's 3 compositions were laid out around deliberate line breaks.
+   Don't add a new line to their constrained hero boxes. */
+[data-storefront-design="v3"] .storefront-layout #hero-section .campaign-title {
+  line-height: 1.06;
+  overflow-wrap: normal;
+  text-wrap: wrap;
+}
+
+/* Search isn’t an artboard headline: user-entered queries can be long.
+   Let the heading use the whole row rather than competing with category chips. */
+[data-storefront-design="v3"] .storefront-layout #catalog-view.v2-catalog:has(.catalog-search-context) .v2-catalog-stage-line {
+  display: grid;
+  gap: 12px;
+}
+[data-storefront-design="v3"] .storefront-layout #catalog-view.v2-catalog:has(.catalog-search-context) #v2-catalog-title {
+  font-size: var(--v3-type-section);
+  text-wrap: pretty;
+}
+[data-storefront-design="v3"] .storefront-layout #catalog-view.v2-catalog:has(.catalog-search-context) .v2-catalog-categories {
+  justify-content: flex-start;
+  max-inline-size: 100%;
+}
+
+/* Work pages: actions/data are the focus, not poster-scale headings. */
+[data-storefront-design="v3"] .storefront-layout :is(
+  #cart-view.v2-cart .v2-cart-intro h1,
+  #checkout-view.v2-checkout h1,
+  #account-view:is(.v2-account-overview, .v2-notifications-view) h1,
+  #orders-view.v2-orders .v2-order-page-heading h1
+) {
+  font: italic 900 var(--v3-type-task)/var(--v3-leading-display) var(--font-heading);
+  letter-spacing: var(--v3-tracking-display);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+[data-storefront-design="v3"] .storefront-layout #account-view.v2-account-subpage .v2-account-subpage-heading h1 {
+  font: italic 900 var(--v3-type-section)/var(--v3-leading-display) var(--font-heading);
+  letter-spacing: var(--v3-tracking-display);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+[data-storefront-design="v3"] .storefront-layout :is(
+  #login-view .v2-auth-form h2, #checkout-view #v2-checkout-review-heading,
+  #deals-view.v2-deals-view .v2-deals-wallet-head h2, #deals-view.v2-deals-view .v2-deals-shelf-head h2,
+  #pdp-view #v2-shelf-title, #pdp-view #bundle-heading,
+  #v2-community-page .v2-office-row-head h2, #v2-news-page .v2-office-row-head h2
+) {
+  font-size: var(--v3-type-section);
+  line-height: var(--v3-leading-display);
+  letter-spacing: var(--v3-tracking-display);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+[data-storefront-design="v3"] .storefront-layout :is(
+  #cart-view.v2-cart .purchase-summary h2, #checkout-view.v2-checkout .purchase-summary h2,
+  #checkout-view.v2-checkout .checkout25-fields h2, #group-orders-view .v2-group-hub-panel h2,
+  #account-view.v2-notifications-view h2, #orders-view .customer26-detail h3,
+  .group-studio.gs-stage-room .gs-roster h2, .group-studio.gs-stage-room .gs-desk h2
+) {
+  font-size: var(--v3-type-panel);
+  line-height: 1.2;
+  letter-spacing: -.015em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+/* A live room's title shares a row with the clock and controls. Keep its
+   existing adaptive size, but let the title wrap rather than break the row. */
+[data-storefront-design="v3"] .storefront-layout[data-stage-page="group-order"] .group-studio:is(.gs-stage-room, .gs-stage-flow)[data-presentation="commerce"] .gs-overview .gs-room-title {
+  line-height: 1.15;
+  letter-spacing: var(--v3-tracking-display);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+/* One caption role for section labels, not wider tracking for long captions. */
+[data-storefront-design="v3"] .storefront-layout :is(
+  .v2-stage-home .v2-kicker, #catalog-view .v2-catalog-kicker,
+  #deals-view .v2-deals-kicker, #group-orders-view .v2-group-kicker,
+  .group-studio .gs-intro .gs-kicker, #pdp-view .v2-pdp-kicker,
+  .v2-office-stage .v2-office-kicker, #login-view .v2-auth-kicker,
+  .v2-not-found-kicker, :is(#cart-view, #checkout-view, #orders-view, #account-view) .purchase-kicker
+) {
+  font: 700 var(--v3-type-caption)/var(--v3-leading-label) var(--font-body);
+  letter-spacing: var(--v3-tracking-label);
+  text-transform: uppercase;
+}
+[data-storefront-design="v3"] .storefront-layout :is(
+  #account-view .v2-account-subpage-heading p:last-child, #cart-view .v2-cart-intro p, #login-view .v2-auth-hero p, #login-view .v2-auth-form > p,
+  #group-orders-view .v2-group-hub-intro p:not(.v2-group-kicker),
+  #catalog-view .v2-combo-hero-copy > p:not(.v2-catalog-kicker),
+  #deals-view .v2-deals-ticket-body p, .v2-office-stage .v2-office-news-body,
+  .v2-office-stage .v2-office-feature-copy p:not(.v2-office-kicker),
+  .v2-stage-home .v2-mood-copy > p:not(.v2-kicker), .v2-not-found-note
+) {
+  font-size: var(--v3-type-body);
+  line-height: var(--v3-leading-reading);
+  letter-spacing: normal;
+  text-wrap: pretty;
+}
+[data-storefront-design="v3"] .storefront-layout :is(
+  #cart-view .cart25-item-unit-badge, #checkout-view .v2-checkout-delivery-note,
+  #checkout-view .checkout25-fields label, #login-view .v2-auth-form label,
+  #group-orders-view .v2-group-room-link small, .group-studio .gs-form label,
+  #orders-view .customer26-order-head p, .v2-office-stage time
+) {
+  font-size: var(--v3-type-ui);
+  line-height: 1.4;
+}
+
+/* Numeric comparisons in the same column don't shift as amounts change. */
+[data-storefront-design="v3"] .storefront-layout :is(
+  .v2-stage-home .v2-card-price, .v2-stage-home .v2-price-sticker,
+  .commerce-product-card .price-col, #pdp-view .pdp25-prices,
+  #pdp-view .v2-pdp-pair-total, #deals-view .v2-deals-ticket-stub,
+  #cart-view .cart25-line-total, #cart-view .v2-cart-subtotal, #cart-view .v2-cart-total,
+  #checkout-view .checkout25-order-price, #checkout-view .purchase-summary .summary-row,
+  #checkout-view .summary-total-amount, .group-studio .gs-line-price,
+  .group-studio .gs-room-clock strong, .group-studio .gs-room-summary-value,
+  #orders-view .customer212-total, #orders-view .commerce226-confirm-total,
+  #account-view .v2-account-metrics, .v2-office-stage time
+) {
+  font-variant-numeric: tabular-nums;
+}
+
+/* The text of interactive controls is not an eyebrow. Match normal case
+   without altering button sizes or the tight five-slot mobile navigation. */
+[data-storefront-design="v3"] .storefront-layout :is(
+  .site-header.commerce-header .commerce-primary-nav a,
+  #pdp-view .v2-pdp-facts summary,
+  #catalog-view .v2-catalog-categories button,
+  .v2-stage-home .v2-section-head > a
+) {
+  letter-spacing: normal;
+  text-transform: none;
+}
+
+
+[data-storefront-design="v3"] .storefront-layout .site-footer .footer-group summary {
+  font: 700 var(--v3-type-ui)/var(--v3-leading-label) var(--font-body);
+  letter-spacing: normal;
+  text-transform: none;
+}

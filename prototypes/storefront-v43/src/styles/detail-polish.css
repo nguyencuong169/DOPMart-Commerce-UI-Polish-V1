@@ -306,3 +306,7 @@
 #drawer .detail-pair-choices input{flex:none;accent-color:var(--secondary)}
 #drawer .detail-pair-footer{display:grid;width:100%;gap:var(--space-2)}
 #drawer .detail-pair-footer>.btn{width:100%}
+
+.detail-seller{display:flex;align-items:center;flex-wrap:wrap;column-gap:var(--space-1);font-size:.8rem;color:var(--detail-muted,var(--secondary));line-height:1.25}
+.detail-seller :is(a,strong){color:var(--detail-ink,var(--on-brand));font-weight:700}
+.detail-seller a{display:inline-flex;align-items:center;min-block-size:var(--hit);text-underline-offset:.25em;overflow-wrap:anywhere}

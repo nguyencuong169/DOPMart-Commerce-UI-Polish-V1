@@ -1,3 +1,4 @@
+import { dopOrderSource } from './dop-order-scope';
 import { BadRequestException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
@@ -23,6 +24,7 @@ export const adminOrderIncludes = {
     } } },
   },
   combos: true,
+  sellerOrders:true,
   groupOrder: { select: { id: true } },
   customer: { select: { name: true, email: true } },
 } satisfies Prisma.OrderInclude;
@@ -107,8 +109,8 @@ export async function loadAdminOrderWorklist(tx: Prisma.TransactionClient, input
     : Prisma.sql`AND FALSE`;
 
   const orderTable = q
-    ? Prisma.sql`"Order" o JOIN "Customer" buyer ON buyer.id = o."customerId"`
-    : Prisma.sql`"Order" o`;
+    ? Prisma.sql`${dopOrderSource} o JOIN "Customer" buyer ON buyer.id = o."customerId"`
+    : Prisma.sql`${dopOrderSource} o`;
   const phoneMatch = phone ? Prisma.sql`OR strpos(${storedPhone(Prisma.sql`o.phone`)}, ${phone}) > 0
     OR strpos(${storedPhone(Prisma.sql`buyer.phone`)}, ${phone}) > 0` : Prisma.empty;
   const keywordScope = q ? Prisma.sql`AND (strpos(
@@ -117,7 +119,7 @@ export async function loadAdminOrderWorklist(tx: Prisma.TransactionClient, input
       btrim(buyer.name), btrim(buyer.email), btrim(buyer.phone),
       COALESCE(btrim(o."promotionCode"), ''), ${statusLabel},
       (SELECT string_agg(oi."productId" || ' ' || COALESCE(NULLIF(btrim(oi."productNameAtSale"), ''), oi."productId"), ' ' ORDER BY oi.id)
-        FROM "OrderItem" oi WHERE oi."orderId" = o.id),
+        FROM "OrderItem" oi WHERE oi."orderId" = o.id AND NOT EXISTS (SELECT 1 FROM "SellerOrder" sp WHERE sp.id=oi."sellerOrderId" AND sp."managedBySeller")),
       (SELECT string_agg(btrim(oc.name), ' ' ORDER BY oc."comboId") FROM "OrderCombo" oc WHERE oc."orderId" = o.id)
     ), NFD)), ${'đ' + combiningMarks}, 'd'), ${q}
   ) > 0 ${phoneMatch})` : Prisma.empty;

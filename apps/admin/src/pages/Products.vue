@@ -84,7 +84,7 @@ function partnerStoreName(id?: string | null, fallbackName?: string | null) {
   return partnerStoreNames.value.get(id) ?? fallbackName ?? id;
 }
 const selectablePartnerStores = computed(() =>
-  catalog.partnerStores.filter((st) => st.status !== "ARCHIVED" || st.id === draft.value?.partnerStoreId),
+  catalog.partnerStores.filter((st) => !st.selfManaged && (st.status === "ACTIVE" || st.status === "PAUSED" || st.id === draft.value?.partnerStoreId)),
 );
 const baseUnit = stockUnitName;
 const basePrice = (product: AdminProduct) => baseSaleUnit(product)?.price ?? null;
@@ -522,7 +522,7 @@ function edit(p?: AdminProduct) {
           storeFilter.value !== "all" &&
           storeFilter.value !== "dop_direct" &&
           storeFilter.value !== "partner_all" &&
-          catalog.partnerStores.some((st) => st.id === storeFilter.value && st.status !== "ARCHIVED")
+          selectablePartnerStores.value.some((st) => st.id === storeFilter.value)
             ? storeFilter.value
             : null,
         price: 0,
@@ -1088,7 +1088,7 @@ watchEffect(() => shellActions.setActions([
                 { label: 'Tất cả nguồn hàng', value: 'all' },
                 { label: 'Tự doanh DOP Mart', value: 'dop_direct' },
                 { label: 'Mọi gian hàng liên kết', value: 'partner_all' },
-                ...catalog.partnerStores.map((st) => ({ label: `Quầy: ${st.name}`, value: st.id })),
+                ...catalog.partnerStores.filter(st => !st.selfManaged && st.status !== 'PENDING').map((st) => ({ label: `Quầy: ${st.name}`, value: st.id })),
               ]"
               @update:model-value="handleStoreChange"
             />

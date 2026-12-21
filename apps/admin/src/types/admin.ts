@@ -93,10 +93,12 @@ export interface PromotionUpsert {
 }
 
 export type PartnerStoreTone = 'orange' | 'navy' | 'green' | 'purple' | 'community';
-export type PartnerStoreStatus = 'ACTIVE' | 'PAUSED' | 'ARCHIVED';
-export type PartnerStoreAvailability = 'open' | 'paused' | 'outside_hours' | 'archived';
+export type PartnerStoreStatus = 'ACTIVE' | 'PAUSED' | 'ARCHIVED' | 'PENDING';
+export type PartnerStoreAvailability = 'open' | 'paused' | 'outside_hours' | 'archived' | 'pending';
 
 export interface PartnerStoreAdmin {
+  selfManaged?: boolean;
+  operationsContact?: string | null;
   id: string;
   name: string;
   tagline: string;

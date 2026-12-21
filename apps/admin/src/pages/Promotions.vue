@@ -501,7 +501,11 @@ function editPromo(code?: string) {
     active: false, startsAt: null, endsAt: null,
   } : catalog.promotions.find((item) => item.code === code);
   if (!p) return;
-  creatingPromo.value = code === undefined;
+  populatePromoEditor(p, code === undefined);
+}
+
+function populatePromoEditor(p: Promotion, creating: boolean) {
+  creatingPromo.value = creating;
   newCode.value = "";
   promoEditor.value = { ...p };
   promoDraft.value = {
@@ -523,11 +527,12 @@ async function reloadPromoEditor() {
   promoEditorBusy.value = true;
   try {
     await catalog.loadPromotions();
-    if (!catalog.promotions.some(item => item.id === p.id)) {
+    const latest = catalog.promotions.find(item => item.id === p.id);
+    if (!latest) {
       promoEditorError.value = "Không còn tìm thấy mã giảm giá này.";
       return;
     }
-    editPromo(p.code);
+    populatePromoEditor(latest, false);
     await nextTick();
     drawerPanel.value?.focus({ preventScroll: true });
   } catch {
@@ -587,7 +592,7 @@ async function saveEditedPromo() {
       return markPromoError("code", "Mã đã tồn tại. Hãy chọn mã khác.");
     promoEditorConflict.value = error instanceof AdminRequestError && error.code === "PROMOTION_CHANGED";
     promoEditorError.value = promoEditorConflict.value
-      ? "Mã đã thay đổi ở phiên khác. Tải lại để xem bản mới; các chỉnh sửa chưa lưu sẽ bị bỏ."
+      ? "Mã đã thay đổi ở phiên khác. Tải lại để xem bản mới. Các chỉnh sửa chưa lưu sẽ bị bỏ."
       : error instanceof Error ? error.message : "Không lưu được mã. Thử lại.";
   } finally {
     promoEditorBusy.value = false;
@@ -1218,13 +1223,15 @@ watchEffect(()=>shellActions.setActions([
           <form id="voucher-editor" class="promo-editor" novalidate @submit.prevent="saveEditedPromo" @input="promoFieldError = null">
             <p v-if="promoEditorError" class="promo-form-error" role="alert">{{ promoEditorError }}</p>
             <fieldset :disabled="promoEditorBusy || promoEditorConflict">
+              <div v-if="creatingPromo" class="pos-field">
+                <label for="voucher-code">Mã voucher</label>
+                <input id="voucher-code" name="code" v-model="newCode" class="pos-input" maxlength="50"
+                  autocomplete="off" autocapitalize="characters" spellcheck="false"
+                  aria-describedby="voucher-code-help" :aria-invalid="promoFieldError?.field === 'code'">
+                <small id="voucher-code-help" class="promo-form-hint">Tối đa 50 ký tự A–Z, 0–9, dấu gạch ngang hoặc gạch dưới. Mã sẽ được lưu in hoa.</small>
+                <small v-if="promoFieldError?.field === 'code'" class="promo-form-error" role="alert">{{ promoFieldError.message }}</small>
+              </div>
               <div class="pos-field">
-                <template v-if="creatingPromo">
-                  <label for="voucher-code">Mã voucher</label>
-                  <input id="voucher-code" name="code" v-model="newCode" class="pos-input" maxlength="50"
-                    autocomplete="off" :aria-invalid="promoFieldError?.field === 'code'">
-                  <small v-if="promoFieldError?.field === 'code'" class="promo-form-error" role="alert">{{ promoFieldError.message }}</small>
-                </template>
                 <label for="editPromoKind">Loại mã</label>
                 <select id="editPromoKind" v-model="promoDraft.kind" class="pos-input">
                   <option value="percent">Giảm theo phần trăm</option>
@@ -1289,7 +1296,7 @@ watchEffect(()=>shellActions.setActions([
         <div v-else class="pos-panel-body" v-html="drawerBody"></div>
         <div v-if="promoEditor" class="pos-panel-foot">
           <button type="button" class="pos-btn" :disabled="promoEditorBusy" @click="closeDrawer">Hủy</button>
-          <button v-if="promoEditorConflict" type="button" class="pos-btn pos-btn--primary" :disabled="promoEditorBusy" @click="reloadPromoEditor">Tải lại mã</button>
+          <button v-if="promoEditorConflict" type="button" class="pos-btn pos-btn--primary" :disabled="promoEditorBusy" @click="reloadPromoEditor">{{ promoEditorBusy ? 'Đang tải…' : 'Tải lại mã' }}</button>
           <button v-else type="submit" form="voucher-editor" class="pos-btn pos-btn--primary" :disabled="promoEditorBusy">{{ promoEditorBusy ? "Đang lưu…" : creatingPromo ? "Tạo voucher" : "Lưu thay đổi" }}</button>
         </div>
         <div v-else class="pos-panel-foot" v-html="drawerFoot" @click="handleDrawerAction"></div>

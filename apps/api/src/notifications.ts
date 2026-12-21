@@ -50,27 +50,89 @@ async function notifyOrderCustomers(
   await publishCustomerInbox(tx, customerIds);
 }
 
-export async function notifyOrderPlaced(tx: Prisma.TransactionClient, order: OrderAudience, group: GroupAudience | null = null) {
-  await tx.staffNotification.create({
-    data: {
-      kind: "order_placed",
-      title: group ? "Có đơn đặt nhóm mới" : "Có đơn hàng mới",
-      body: withOrderReference("Mở đơn để kiểm tra và xác nhận.", order.id),
-      href: orderHref(order.id),
-    },
+async function notifySellerOwners(tx:Prisma.TransactionClient,orderId:string) {
+  const parts=await tx.sellerOrder.findMany({
+    where:{orderId,managedBySeller:true},
+    select:{id:true,partnerStore:{select:{ownerCustomerId:true}}},
   });
-  await publishStaffInbox(tx);
-  await publishDashboardChanges(tx, "orders", "stock");
+  const notices=parts.flatMap(part=>part.partnerStore?.ownerCustomerId?[{
+    customerId:part.partnerStore.ownerCustomerId,
+    kind:"seller_order_placed",
+    title:"Gian hàng có đơn mới",
+    body:"Mở Đơn của quầy để kiểm tra và xác nhận phần bạn phụ trách.",
+    href:"/my-store?order="+encodeURIComponent(part.id),
+  }]:[]);
+  if(!notices.length)return;
+  await tx.customerNotification.createMany({data:notices});
+  await publishCustomerInbox(tx,notices.map(notice=>notice.customerId));
+}
+
+export async function notifyOrderPlaced(tx: Prisma.TransactionClient, order: OrderAudience, group: GroupAudience | null = null, fulfillment = { managed:false, staff:true }) {
+  if (fulfillment.staff) {
+    await tx.staffNotification.create({
+      data: {
+        kind: "order_placed",
+        title: group ? "Có đơn đặt nhóm mới" : "Có đơn hàng mới",
+        body: withOrderReference(fulfillment.managed ? "Có phần đơn DOP Mart cần xác nhận." : "Mở đơn để kiểm tra và xác nhận.", order.id),
+        href: orderHref(order.id),
+      },
+    });
+    await publishStaffInbox(tx);
+    await publishDashboardChanges(tx, "orders", "stock");
+  } else if (fulfillment.managed) {
+    await tx.staffNotification.create({
+      data: {
+        kind: "partner_order_placed",
+        title: group ? "Gian hàng liên kết có đơn nhóm mới" : "Gian hàng liên kết có đơn mới",
+        body: withOrderReference("Đơn chỉ có món từ gian hàng liên kết. Chủ gian hàng tự xử lý; DOP Mart chỉ theo dõi.", order.id),
+        href: null,
+      },
+    });
+    await publishStaffInbox(tx);
+  }
+  if(fulfillment.managed)await notifySellerOwners(tx,order.id);
   await notifyOrderCustomers(
-    tx, order, group, "order_placed",
+    tx,order,group,"order_placed",
     group ? "Đã đặt đơn nhóm" : "Đã đặt hàng",
-    group ? "Đơn nhóm đang chờ DOP Mart xác nhận." : "Đơn của bạn đang chờ DOP Mart xác nhận.",
+    fulfillment.managed ? "Đặt hàng thành công. Từng bên bán sẽ xác nhận và giao phần của mình."
+      : group ? "Đơn nhóm đang chờ DOP Mart xác nhận." : "Đơn của bạn đang chờ DOP Mart xác nhận.",
   );
 }
 
-export async function notifyOrderStatus(tx: Prisma.TransactionClient, order: OrderAudience, status: string, group: GroupAudience | null) {
+/** Status comes from a just-committed transition in the surrounding transaction, not from the storefront. */
+export async function notifyFulfillmentShipping(tx:Prisma.TransactionClient,order:OrderAudience,group:GroupAudience|null,sellerName:string) {
+  await notifyOrderCustomers(
+    tx,order,group,"order_fulfillment_shipping",
+    sellerName+" đang giao",
+    "Phần của "+sellerName+" đã bắt đầu giao. Xem chi tiết trong đơn hàng.",
+  );
+}
+
+export async function notifyFulfillmentCancelled(
+  tx: Prisma.TransactionClient,
+  order: OrderAudience,
+  group: GroupAudience | null,
+  sellerName: string,
+  completed: boolean,
+) {
+  await notifyOrderCustomers(
+    tx, order, group, "order_fulfillment_cancelled",
+    "Đã hủy một phần đơn hàng",
+    "Phần của " + sellerName + " đã hủy và không thu tiền. " +
+      (completed ? "Các phần còn lại đã giao. Xem chi tiết đơn hàng."
+        : "Xem phần còn lại và số tiền cập nhật trong chi tiết đơn hàng."),
+  );
+}
+
+export async function notifyOrderStatus(tx: Prisma.TransactionClient, order: OrderAudience, status: string, group: GroupAudience | null, split=false) {
   if (!Object.hasOwn(statusCopy, status)) return;
-  const copy = statusCopy[status as keyof typeof statusCopy];
+  // For split orders the seller-level departure is the only shipping alert.
+  if(split && status==="shipping") return;
+  const copy=split&&status==="completed"
+    ? ["Đơn hàng đã kết thúc","Tất cả các phần đã giao hoặc đã hủy. Xem chi tiết từng phần trong đơn."]
+    : split&&status==="confirmed"
+      ? ["Đơn hàng đã xác nhận","Các phần còn hiệu lực đang được bên bán chuẩn bị."]
+      : statusCopy[status as keyof typeof statusCopy];
   await notifyOrderCustomers(tx, order, group, "order_" + status, copy[0], copy[1]);
 }
 
@@ -89,7 +151,7 @@ const historyPageSize = 20;
 const historyKinds = {
   group: { href: { startsWith: "/group-order/" } },
   order: { AND: [
-    { OR: [{ kind: { startsWith: "order_" } }, { href: { startsWith: "/orders?order=" } }] },
+    { OR: [{ kind: { startsWith: "order_" } }, { kind: "seller_order_placed" }, { href: { startsWith: "/orders?order=" } }] },
     { OR: [{ href: null }, { NOT: { href: { startsWith: "/group-order/" } } }] },
   ] },
   promotions: { kind: "announcement_promotions" },

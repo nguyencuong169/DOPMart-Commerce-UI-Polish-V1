@@ -13,7 +13,8 @@ Mốc: Storefront `7c43874`. Đây là đối chiếu luồng thao tác, không 
 | Yêu thích | Xem/bỏ lưu từng món | Tìm, lọc còn hàng, sắp xếp giá, chọn nhiều và thêm đúng giỏ đang mua |
 | Đã xem gần đây | Chỉ nhớ truy vấn tìm kiếm | Mục tài khoản hiển thị tối đa bốn món từ lịch sử phiên, có xóa |
 | Tóm tắt tài khoản | Lối vào hồ sơ, sổ địa chỉ, voucher, yêu thích và đơn | Thêm đơn đang xử lý/đơn gần đây và gợi ý theo lượt xem, yêu thích và giỏ API |
-| Rao vặt/gian hàng đối tác | Demo hoặc sắp có | Không giả lập dữ liệu backend, không thuộc đợt đồng bộ này |
+| Rao vặt | API thật khi đã đăng nhập; demo dùng dữ liệu mẫu | Đã nối `/api/commerce/classifieds`, gồm báo cáo và ẩn tin |
+| Gian hàng đối tác | Demo hoặc sắp có | Không giả lập dữ liệu backend, không thuộc đợt đồng bộ này |
 
 Không đổi API, DB schema, Storefront 5173 hoặc Admin 5174. V43 đọc API thông báo của bản master; các bảng thông báo nằm trong DDL chuẩn của API.
 
@@ -41,7 +42,7 @@ Không đổi API, DB schema, Storefront 5173 hoặc Admin 5174. V43 đọc API 
 | Đơn của tôi, chi tiết và mua lại | Cùng khung tài khoản | Trạng thái, tổng tiền và món đặt hiện trước; mã đầy đủ có thể tìm, xem và sao chép; chi tiết đơn có một CTA chính |
 | Tìm kiếm, phiếu voucher, giỏ, nhận hàng, thanh toán, menu, thông báo | `DrawerPanel` hoặc bảng thông báo neo chuông | Contextual overlay cho tác vụ nhanh, toàn trang cho luồng mua; không bắt buộc dùng `ContentPageTemplate` |
 | Phòng nhóm và nhận hàng nhóm | `GroupCheckoutPage` và các thành phần giỏ/nhận hàng | Workspace riêng để giữ quy trình thành viên/trưởng nhóm |
-| Rao vặt và gian hàng liên kết | Khung V43, demo hoặc “Sắp có” trong chế độ live | Ngoại lệ về chức năng, không coi là đã nối API |
+| Gian hàng liên kết | Khung V43, demo hoặc “Sắp có” trong chế độ live | Ngoại lệ về chức năng, không coi là đã nối API (Rao vặt đã nối API) |
 
 Tổng quan đưa đơn đang xử lý lên trước phần số liệu, thay viền nút dày bằng lối tắt compact. Danh sách không còn nút “Xem sản phẩm” cố định khi đã có đơn. Chi tiết dùng tiêu đề tiếng Việt thay mã kỹ thuật, giữ thông tin mã và sao chép cạnh ngày đặt. Bảo toàn tìm kiếm đầy đủ, lọc, quay lại, mua lại và dữ liệu API.
 
