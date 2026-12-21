@@ -17,6 +17,8 @@ BEGIN
      OR to_regclass('public."PartnerStore"') IS NULL
      OR to_regclass('public."SellerOrder"') IS NULL
      OR to_regclass('public."PartnerVoucher"') IS NULL
+     OR to_regclass('public."ClassifiedPost"') IS NULL
+     OR to_regclass('public."ClassifiedReport"') IS NULL
      OR NOT EXISTS (
        SELECT 1 FROM information_schema.columns
        WHERE table_schema='public' AND table_name='Order' AND column_name='sourceChannel'
@@ -787,3 +789,38 @@ INSERT INTO "StockMovement" ("id","productId","delta","reason","sellerCustomerId
 VALUES ('demo-seller-opening','demo-seller-poca-68',24,'SELLER_DEMO_OPENING','seed-customer-3','demo-seller-opening');
 INSERT INTO "PartnerVoucher" ("id","partnerStoreId","code","kind","value","minimum","quantityLimit","active")
 VALUES ('demo-seller-voucher','gian-hang-demo-tu-giao','XECHIEU2K','fixed',2000,9000,20,true);
+
+-- Office classifieds demo. Use only synthetic contacts and the seeded customers.
+-- Match the seven-day posting window and seed moderation history without sending notifications.
+INSERT INTO "ClassifiedPost" (
+  "id","ownerId","requestId","type","title","body","contact",
+  "createdAt","updatedAt","expiresAt","endedAt","deletedAt","version"
+) VALUES
+ ('demo-classified-sell','seed-customer-1','demo-classified-sell-request','Cần bán',
+  '[Demo] Giá đỡ laptop','Giá gập để bàn, có thể xem tại pantry. Tin kiểm thử.','Liên hệ tài khoản demo 01',
+  NOW()-INTERVAL '4 hours',NOW()-INTERVAL '4 hours',NOW()+INTERVAL '6 days 20 hours',NULL,NULL,1),
+ ('demo-classified-buy','seed-customer-2','demo-classified-buy-request','Cần mua',
+  '[Demo] Tìm bàn phím nhỏ gọn','Ưu tiên bàn phím có dây, dùng tại văn phòng. Tin kiểm thử.','Liên hệ tài khoản demo 02',
+  NOW()-INTERVAL '1 day',NOW()-INTERVAL '1 day',NOW()+INTERVAL '6 days',NULL,NULL,1),
+ ('demo-classified-swap','seed-customer-3','demo-classified-swap-request','Trao đổi',
+  '[Demo] Đổi sách lấy cây để bàn','Có một cuốn sách còn mới, muốn đổi cây nhỏ. Tin kiểm thử.','Liên hệ tài khoản demo 03',
+  NOW()-INTERVAL '2 days',NOW()-INTERVAL '2 days',NOW()+INTERVAL '5 days',NULL,NULL,1),
+ ('demo-classified-gift','seed-customer-1','demo-classified-gift-request','Tặng đồ',
+  '[Demo] Tặng sổ tay','Có hai cuốn sổ trống, nhận tại pantry. Tin kiểm thử.','Liên hệ tài khoản demo 01',
+  NOW()-INTERVAL '3 days',NOW()-INTERVAL '3 days',NOW()+INTERVAL '4 days',NULL,NULL,1),
+ ('demo-classified-ended','seed-customer-2','demo-classified-ended-request','Cần bán',
+  '[Demo] Chuột có dây đã bán','Tin kiểm thử trạng thái đã kết thúc.','Liên hệ tài khoản demo 02',
+  NOW()-INTERVAL '4 days',NOW()-INTERVAL '2 days',NOW()+INTERVAL '3 days',NOW()-INTERVAL '2 days',NULL,2),
+ ('demo-classified-expired','seed-customer-3','demo-classified-expired-request','Cần mua',
+  '[Demo] Tìm cáp sạc đã hết hạn','Tin kiểm thử thao tác đăng lại sau khi hết hạn.','Liên hệ tài khoản demo 03',
+  NOW()-INTERVAL '9 days',NOW()-INTERVAL '9 days',NOW()-INTERVAL '2 days',NULL,NULL,1),
+ ('demo-classified-removed','seed-customer-3','demo-classified-removed-request','Tặng đồ',
+  '[Demo] Tin tặng khay hồ sơ đã bị gỡ','Tin kiểm thử lịch sử kiểm duyệt và khôi phục.','Liên hệ tài khoản demo 03',
+  NOW()-INTERVAL '2 days',NOW()-INTERVAL '6 hours',NOW()+INTERVAL '5 days',NULL,NOW()-INTERVAL '6 hours',2);
+
+INSERT INTO "ClassifiedReport" ("postId","reporterId","reason","createdAt","hiddenAt") VALUES
+ ('demo-classified-swap','seed-customer-2','Thông tin không chính xác',NOW()-INTERVAL '12 hours',NOW()-INTERVAL '12 hours'),
+ ('demo-classified-removed','seed-customer-1','Tin trùng lặp',NOW()-INTERVAL '8 hours',NOW()-INTERVAL '8 hours');
+
+INSERT INTO "AuditLog" ("id","staffId","action","createdAt") VALUES
+ ('demo-classified-remove-audit','seed-staff-1','CLASSIFIED_REMOVED:demo-classified-removed',NOW()-INTERVAL '6 hours');
