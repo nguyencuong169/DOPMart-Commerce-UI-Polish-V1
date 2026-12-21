@@ -119,8 +119,8 @@
 }
 
 .shared-category-tile--row .cat-label {
-  font-size: 13.5px;
-  font-weight: 600;
+  font-size: var(--v2-text-secondary);
+  font-weight: var(--v2-weight-semibold);
   line-height: 1.3;
   color: inherit;
   text-align: left;
@@ -133,8 +133,8 @@
   flex: none;
   min-width: 22px;
   text-align: right;
-  font-size: 12px;
-  font-weight: 650;
+  font-size: var(--v2-stage-label-size);
+  font-weight: var(--v2-weight-semibold);
   font-variant-numeric: tabular-nums;
   color: var(--commerce-muted);
 }
@@ -163,7 +163,7 @@
 }
 
 .shared-category-tile--row[aria-pressed="true"] .cat-label {
-  font-weight: 700;
+  font-weight: var(--v2-weight-bold);
 }
 
 .shared-category-tile--row[aria-pressed="true"] .cat-art {
@@ -178,7 +178,7 @@
 
 .shared-category-tile--row[aria-pressed="true"] .catalog-count {
   color: var(--commerce-action);
-  font-weight: 750;
+  font-weight: var(--v2-weight-bold);
 }
 
 /* Compact horizontal pill variant for Catalog mobile category strip */
@@ -222,8 +222,8 @@
 }
 
 .shared-category-tile--pill .cat-label {
-  font-size: 13px;
-  font-weight: 600;
+  font-size: var(--v2-text-secondary);
+  font-weight: var(--v2-weight-semibold);
   line-height: 1;
   color: inherit;
   white-space: nowrap;
@@ -237,7 +237,7 @@
 }
 
 .shared-category-tile--pill[aria-pressed="true"] .cat-label {
-  font-weight: 700;
+  font-weight: var(--v2-weight-bold);
 }
 
 .shared-category-tile--pill[aria-pressed="true"] .cat-art:not(.cat-art--image) {

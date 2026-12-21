@@ -119,7 +119,7 @@
 :is(#catalog-view.v2-catalog:not([data-view="list"]),#deals-view.v2-deals-view,#pdp-view.v2-pdp,#cart-view.v2-cart,#account-view.account-view) .commerce-combo-card .commerce-card-visual .commerce223-combo-slot + .commerce223-combo-slot::before {
   content:"+"; position:absolute; z-index:2; inset:50% auto auto 0; translate:-50% -50%;
   display:grid; place-items:center; inline-size:var(--v2-plus-size,40px); aspect-ratio:1; border-radius:50%;
-  background:var(--commerce-paper); color:var(--v2-stage-primary); font:900 calc(var(--v2-plus-size,40px) * .54)/1 var(--font-heading);
+  background:var(--commerce-paper); color:var(--v2-stage-primary); font:var(--v2-weight-bold) calc(var(--v2-plus-size,40px) * .54)/1 var(--font-heading);
   box-shadow:0 8px 16px -8px color-mix(in srgb,var(--v2-stage-cocoa) 45%,transparent); pointer-events:none;
 }
 @media (max-width:600px) { .v2-card-photos,.v2-pdp-pair-preview,.commerce223-combo-art { --v2-plus-size:26px; } }

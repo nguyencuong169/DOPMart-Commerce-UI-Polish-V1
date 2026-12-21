@@ -122,7 +122,7 @@ describe('V3 Color Stage design system', () => {
         const px = size ? Number(size[1]) * (size[2] === 'rem' ? 16 : 1) : 12;
         return px < 12 ? [`${name}: ${px}px`] : [];
       }));
-    // The five-tab mobile bar at 320px is the single documented exception.
-    expect(small).toEqual(['components/stage-type-floor-v2.css: 11px']);
+    // No exception: the five-tab mobile bar also keeps the 12px floor.
+    expect(small).toEqual([]);
   });
 });

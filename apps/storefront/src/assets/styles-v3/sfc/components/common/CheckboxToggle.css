@@ -6,8 +6,8 @@
   border: 1.5px solid #cfc8ba;
   background-color: var(--bg-surface);
   color: var(--bg-surface);
-  font-size: 12px;
-  font-weight: 800;
+  font-size: var(--v2-stage-label-size);
+  font-weight: var(--v2-weight-bold);
   display: inline-flex;
   align-items: center;
   justify-content: center;

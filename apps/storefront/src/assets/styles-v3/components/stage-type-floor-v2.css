@@ -15,7 +15,7 @@
   color: var(--v2-stage-wine);
   border: 1px solid var(--v2-stage-wine);
   font-size: clamp(.8125rem, 1.12vw, 1rem);
-  font-weight: 900;
+  font-weight: var(--v2-weight-bold);
   font-variant-numeric: tabular-nums;
   line-height: 1;
   padding-inline: .25em;
@@ -25,7 +25,7 @@
   font-size: var(--v2-stage-label-size);
   letter-spacing: -.01em;
 }
-/* Five tabs share 320px: 11px is the largest size that keeps "Đăng nhập" whole. */
+/* Five tabs share 320px: 12px is the floor; check "Tài khoản" stays whole at 320px. */
 @media (max-width: 359px) {
-  [data-storefront-design="v3"] .storefront-layout .mobile-bnav .bnav-label { font-size: .6875rem; }
+  [data-storefront-design="v3"] .storefront-layout .mobile-bnav .bnav-label { font-size: var(--v2-stage-label-size); }
 }

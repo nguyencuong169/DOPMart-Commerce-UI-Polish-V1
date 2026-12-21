@@ -27,10 +27,10 @@
   display: block;
   width: 100%;
   min-width: 0;
-  font-size: 12px;
+  font-size: var(--v2-stage-label-size);
   line-height: 1.32;
   color: var(--commerce-muted);
-  font-weight: 500;
+  font-weight: var(--v2-weight-regular);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -47,7 +47,7 @@
   display: block;
   width: 100%;
   min-width: 0;
-  font-size: 12px;
+  font-size: var(--v2-stage-label-size);
   line-height: 1.32;
   color: var(--commerce-muted);
   font-variant-numeric: tabular-nums;
@@ -57,7 +57,7 @@
 }
 .commerce-stock-quantity[data-low="true"] {
   color: var(--commerce-status-warning);
-  font-weight: 600;
+  font-weight: var(--v2-weight-semibold);
 }
 .badge-spacer {
   flex: 1;
@@ -100,15 +100,15 @@
   flex: 1;
 }
 .card-unit-title {
-  font-size: 12px;
-  font-weight: 700;
+  font-size: var(--v2-stage-label-size);
+  font-weight: var(--v2-weight-bold);
   letter-spacing: 0.01em;
   color: var(--commerce-ink);
 }
 .card-unit-product {
   display: none;
-  font-size: 12.5px;
-  font-weight: 500;
+  font-size: var(--v2-stage-label-size);
+  font-weight: var(--v2-weight-regular);
   color: var(--commerce-muted);
   white-space: nowrap;
   overflow: hidden;
@@ -174,8 +174,8 @@
   flex: 1;
 }
 .card-unit-name {
-  font-size: 12.5px;
-  font-weight: 600;
+  font-size: var(--v2-stage-label-size);
+  font-weight: var(--v2-weight-semibold);
   color: var(--commerce-ink);
   white-space: nowrap;
   overflow: hidden;
@@ -183,15 +183,15 @@
   min-width: 0;
 }
 .card-unit-in-cart {
-  font-size: 12px;
-  font-weight: 600;
+  font-size: var(--v2-stage-label-size);
+  font-weight: var(--v2-weight-semibold);
   color: var(--commerce-action);
   white-space: nowrap;
   flex-shrink: 0;
 }
 .card-unit-price {
-  font-size: 12.5px;
-  font-weight: 750;
+  font-size: var(--v2-stage-label-size);
+  font-weight: var(--v2-weight-bold);
   font-variant-numeric: tabular-nums;
   color: var(--commerce-ink);
   white-space: nowrap;
@@ -208,8 +208,8 @@
   background: var(--commerce-ink);
   color: var(--commerce-paper);
   border: 1.5px solid var(--commerce-paper);
-  font-size: 10px;
-  font-weight: 750;
+  font-size: var(--v2-stage-label-size);
+  font-weight: var(--v2-weight-bold);
   font-variant-numeric: tabular-nums;
   display: flex;
   align-items: center;
@@ -252,7 +252,7 @@
     padding: 0;
   }
   .card-unit-title {
-    font-size: 14px;
+    font-size: var(--v2-text-secondary);
   }
   .card-unit-product {
     display: block;
@@ -274,10 +274,10 @@
   }
   .card-unit-name,
   .card-unit-price {
-    font-size: 14px;
+    font-size: var(--v2-text-secondary);
   }
   .card-unit-in-cart {
-    font-size: 12px;
+    font-size: var(--v2-stage-label-size);
   }
   .commerce-card-subinfo {
     min-height: 16px;

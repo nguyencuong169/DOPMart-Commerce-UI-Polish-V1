@@ -14,7 +14,7 @@ body {
 
 @media (min-width: 768px) {
   body {
-    font-size: 16px;
+    font-size: var(--v2-text-body);
   }
 }
 
@@ -83,7 +83,17 @@ a:focus-visible {
 }
 
 body {
-  font-size: 15px;
+  font-size: var(--v2-text-body);
+}
+
+/* `bolder` inside a 700 parent resolves to 900; keep emphasis on the 700 weight. */
+strong,
+b { font-weight: var(--v2-weight-bold); }
+
+@media (max-width: 768px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea { font-size: var(--v2-text-body); }
 }
 
 .container {

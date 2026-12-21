@@ -16,7 +16,7 @@
   border-radius: 999px;
   background: var(--commerce-action);
   color: var(--commerce-paper);
-  font: 750 10px/1.5 var(--font-body);
+  font: var(--v2-weight-bold) 10px/1.5 var(--font-body);
   text-align: center;
 }
 .storefront-notifications {
@@ -33,7 +33,7 @@
   background: var(--commerce-paper);
   color: var(--commerce-ink);
   box-shadow: 0 18px 64px color-mix(in srgb, var(--commerce-ink) 22%, transparent);
-  font: 400 14px/1.45 var(--font-body);
+  font: var(--v2-weight-regular) 14px/1.45 var(--font-body);
 }
 .storefront-notifications[popover] {
   inset: var(--header-popover-top) auto auto max(var(--header-popover-gutter), calc(var(--header-popover-end) - 432px));
@@ -65,7 +65,7 @@
 .notification-heading { min-width: 0; }
 .notification-head h2 {
   margin: 0;
-  font: 750 23px/1.25 var(--font-heading);
+  font: var(--v2-weight-bold) 23px/1.25 var(--font-heading);
 }
 .notification-subtitle {
   margin: 2px 0 0;
@@ -101,7 +101,7 @@
   border-radius: var(--commerce-control-radius);
   background: transparent;
   color: var(--commerce-action);
-  font: 650 13px/1.3 var(--font-body);
+  font: var(--v2-weight-semibold) 13px/1.3 var(--font-body);
   text-align: start;
   text-decoration: none;
   cursor: pointer;
@@ -162,13 +162,13 @@
 .notification-row-copy { min-width: 0; overflow-wrap: anywhere; }
 .notification-row-copy strong { display: block; }
 .notification-row-copy p { margin: 3px 0 0; color: var(--commerce-muted); }
-.notification-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; font-size: 12px; }
-.notification-type { font-weight: 650; }
+.notification-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; font-size: var(--v2-stage-label-size); }
+.notification-type { font-weight: var(--v2-weight-semibold); }
 .notification-meta time { color: var(--commerce-muted); }
 .notification-unread-label {
   color: var(--commerce-action);
-  font-size: 12px;
-  font-weight: 700;
+  font-size: var(--v2-stage-label-size);
+  font-weight: var(--v2-weight-bold);
 }
 .notification-row .notification-action { margin-inline-start: -6px; }
 @media (max-width: 767px) {
@@ -192,13 +192,13 @@
 .v2-notification-page .notification-head { padding-inline:0; }
 .v2-notification-page :is(.notification-toolbar,.notification-list) { padding-inline:0; }
 .v2-notification-page .notification-heading h1 {
-  font:italic 900 clamp(1.6rem,3.2vw,2.65rem)/1.05 var(--font-heading);
-  letter-spacing:-.045em; color:var(--v2-stage-navy);
+  font:italic var(--v2-weight-bold) clamp(1.6rem,3.2vw,2.65rem)/1.1 var(--font-heading);
+  letter-spacing:-.02em; color:var(--v2-stage-navy);
 }
 .v2-notification-filters { display:flex; flex-wrap:wrap; gap:6px; padding-block:8px; }
 .v2-notification-filters button {
   min-height:44px; padding-inline:12px; border-radius:100vw; border:1px solid var(--commerce-line);
-  color:var(--v2-stage-navy); font-weight:750; background:var(--v2-stage-cream);
+  color:var(--v2-stage-navy); font-weight:var(--v2-weight-bold); background:var(--v2-stage-cream);
 }
 .v2-notification-filters [aria-pressed="true"] { background:var(--v2-stage-navy); color:var(--v2-stage-cream); }
 
@@ -225,7 +225,7 @@
 .v2-notification-page .notification-heading h1 {
   color:var(--v2-stage-cocoa);
   margin:0;
-  font:italic 900 clamp(32px,4.2vw,56px)/1 var(--font-heading);
+  font:italic var(--v2-weight-bold) clamp(32px,4.2vw,56px)/1.1 var(--font-heading);
   letter-spacing:-.01em;
 }
 .v2-notification-page .notification-head { margin-bottom:12px; }
@@ -241,7 +241,7 @@
 .v2-notice-day h3 {
   margin:14px 0 2px;
   color:var(--commerce-muted);
-  font:800 12px/1.4 var(--font-body);
+  font:var(--v2-weight-bold) 12px/1.4 var(--font-body);
   text-transform:uppercase;
   letter-spacing:.22em;
 }
@@ -270,9 +270,9 @@
   background:var(--notice-ink);
   color:var(--commerce-paper);
 }
-:is(.v2-notification-page,.v2-notification-popup) .notification-type { color:var(--notice-ink); font-weight:800; letter-spacing:.07em; text-transform:uppercase; }
+:is(.v2-notification-page,.v2-notification-popup) .notification-type { color:var(--notice-ink); font-weight:var(--v2-weight-bold); letter-spacing:.07em; text-transform:uppercase; }
 .v2-notification-popup.storefront-notifications { border-radius:26px; }
-.v2-notification-popup .notification-head h2 { font:italic 900 24px/1.1 var(--font-heading); }
+.v2-notification-popup .notification-head h2 { font:italic var(--v2-weight-bold) 24px/1.1 var(--font-heading); }
 .v2-notification-popup .notification-list { display:grid; gap:6px; padding:10px; }
 .v2-notification-popup .notification-row { padding:10px; gap:8px; }
 .v2-notification-popup .notification-footer .notification-action { justify-content:center; width:100%; }

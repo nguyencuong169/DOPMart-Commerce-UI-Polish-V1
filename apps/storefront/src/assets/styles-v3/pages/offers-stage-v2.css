@@ -7,12 +7,12 @@
 #catalog-view.v2-combo-showroom .v2-combo-stage > .v2-wrap { width: min(100%,1280px); position: relative; padding-inline:clamp(16px,3vw,32px); }
 #catalog-view.v2-combo-showroom .v2-combo-stage-layout { grid-template-columns:repeat(2,minmax(0,1fr)); gap:32px; padding-block:48px 110px; }
 #catalog-view.v2-combo-showroom .v2-combo-stage-layout--solo { grid-template-columns:minmax(0,1fr); }
-#catalog-view.v2-combo-showroom .v2-combo-stage #v2-catalog-title { color:white; font-size:clamp(2.7rem,6vw,5.25rem); line-height:.95; letter-spacing:var(--v2-stage-display-tracking); text-wrap:initial; }
+#catalog-view.v2-combo-showroom .v2-combo-stage #v2-catalog-title { color:white; font-size:clamp(2.7rem,6vw,5.25rem); line-height:1.1; letter-spacing:var(--v2-stage-display-tracking); text-wrap:initial; }
 #catalog-view.v2-combo-showroom .v2-combo-stage .v2-catalog-kicker { color:var(--v2-accent-on-vivid); }
 #catalog-view.v2-combo-showroom .v2-combo-stage :is(.breadcrumb,.breadcrumb-trail,.v2-combo-all-products) { color:white; }
 #catalog-view.v2-combo-showroom .v2-combo-word {
   position:absolute; z-index:-1; inset:auto 0 clamp(-64px,-4vw,-20px); pointer-events:none;
-  font:italic 900 clamp(6rem,18vw,16.25rem)/.8 var(--font-heading); letter-spacing:-.06em;
+  font:italic var(--v2-weight-bold) clamp(6rem,18vw,16.25rem)/.8 var(--font-heading); letter-spacing:-.06em;
   color:color-mix(in srgb,var(--v2-stage-green) 72%,var(--v2-stage-forest));
 }
 #catalog-view.v2-combo-showroom .v2-combo-stage-action { background:var(--commerce-paper); color:var(--v2-stage-forest); }
@@ -53,7 +53,7 @@
 }
 #deals-view.v2-deals-view > .v2-deals-stage { background:var(--v2-stage-deals); border-radius:0 0 48px 48px; }
 #deals-view.v2-deals-view .v2-deals-stage-inner { padding-block:clamp(32px,4vw,48px) clamp(128px,12vw,146px); }
-#deals-view.v2-deals-view .v2-deals-stage h1 { font-size:clamp(2.85rem,7vw,5.25rem); line-height:.95; }
+#deals-view.v2-deals-view .v2-deals-stage h1 { font-size:clamp(2.85rem,7vw,5.25rem); line-height:1.1; }
 #deals-view.v2-deals-view .v2-deals-stage-word {
   inset-inline:0; inset-block-end:clamp(-64px,-4vw,-20px); font-size:clamp(6rem,18vw,16.25rem);
   line-height:.8; letter-spacing:-.06em; color:color-mix(in srgb,var(--v2-stage-deals) 55%,var(--v2-stage-wine));

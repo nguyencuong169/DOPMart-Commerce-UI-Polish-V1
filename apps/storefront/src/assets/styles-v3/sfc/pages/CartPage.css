@@ -5,7 +5,7 @@
   justify-self: start;
   align-self: flex-start;
   font-size: var(--v2-stage-label-size);
-  font-weight: 600;
+  font-weight: var(--v2-weight-semibold);
   padding: 1px 7px;
   border-radius: 4px;
   background: color-mix(in srgb, var(--commerce-action) 12%, transparent);
@@ -31,9 +31,9 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
-  font-size: 12.5px;
+  font-size: var(--v2-stage-label-size);
   line-height: 1.4;
-  font-weight: 600;
+  font-weight: var(--v2-weight-semibold);
   color: var(--commerce-ink);
   font-variant-numeric: tabular-nums;
 }
@@ -42,7 +42,7 @@
 }
 .cart-voucher-quick-pick {
   flex-shrink: 0;
-  font-size: 12px;
+  font-size: var(--v2-stage-label-size);
 }
 .cart-voucher-track {
   width: 100%;

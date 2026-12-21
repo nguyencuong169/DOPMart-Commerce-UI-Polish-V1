@@ -2,8 +2,8 @@
 .top-strip {
   background-color: var(--primary);
   color: var(--bg-surface);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: var(--v2-stage-label-size);
+  font-weight: var(--v2-weight-regular);
   padding: 6px 0;
   text-align: center;
 }
@@ -100,7 +100,7 @@
   min-height: 40px;
   gap: var(--space-1-5);
   font-family: var(--font-heading);
-  font-weight: 800;
+  font-weight: var(--v2-weight-bold);
   line-height: 1;
   flex-shrink: 0;
 }
@@ -109,7 +109,7 @@
   background-color: var(--primary);
   color: var(--bg-surface);
   font-size: var(--text-base);
-  font-weight: 800;
+  font-weight: var(--v2-weight-bold);
   padding: var(--space-1) var(--space-2-5);
   border-radius: var(--radius-pill);
   letter-spacing: -0.02em;
@@ -119,8 +119,8 @@
 .brand-mart {
   color: var(--text-main);
   font-size: var(--text-xl);
-  font-weight: 800;
-  letter-spacing: -0.025em;
+  font-weight: var(--v2-weight-bold);
+  letter-spacing: -.02em;
 }
 
 .brand-sparks {
@@ -157,7 +157,7 @@
 
 .site-header .search-field::placeholder {
   color: var(--text-placeholder);
-  font-weight: 500;
+  font-weight: var(--v2-weight-regular);
 }
 
 .site-header .search-field:focus {
@@ -230,7 +230,7 @@
   padding: var(--space-2-5) var(--space-3);
   border-radius: var(--space-3);
   font-size: var(--text-base);
-  font-weight: 600;
+  font-weight: var(--v2-weight-semibold);
   color: var(--text-primary);
   display: flex;
   align-items: center;
@@ -288,7 +288,7 @@
   background: var(--commerce-canvas);
   border-radius: var(--commerce-control-radius);
   padding: 0 94px 0 40px;
-  font-size: 13.5px;
+  font-size: var(--v2-text-secondary);
 }
 
 .commerce-search .search-field::-webkit-search-cancel-button {
@@ -305,8 +305,8 @@
   border: 0;
   border-radius: 7px;
   padding: 0 16px;
-  font-weight: 650;
-  font-size: 13px;
+  font-weight: var(--v2-weight-semibold);
+  font-size: var(--v2-text-secondary);
   cursor: pointer;
   transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out), transform 140ms var(--ease-out);
 }
@@ -327,7 +327,7 @@
 .top-strip {
   background: var(--primary);
   color: var(--commerce-paper);
-  font-size: 12px;
+  font-size: var(--v2-stage-label-size);
   line-height: 18px;
   padding: 6px 0;
 }
@@ -385,7 +385,7 @@
 
 @media (max-width: 767px) {
   .top-strip-inner {
-      font-size: 11px;
+      font-size: var(--v2-stage-label-size);
       gap: 6px;
     }
 }
@@ -436,8 +436,8 @@
   gap: 7px;
   background: var(--commerce-paper);
   color: var(--commerce-ink);
-  font-weight: 650;
-  font-size: 13.5px;
+  font-weight: var(--v2-weight-semibold);
+  font-size: var(--v2-text-secondary);
 }
 
 .commerce-cart-link .badge-dot {
@@ -541,7 +541,7 @@
   .commerce-header .commerce-search .search-field {
     padding-left: 36px;
     padding-right: 82px;
-    font-size: 13px;
+    font-size: var(--v2-text-secondary);
   }
   .commerce-header .commerce-search-icon {
     left: 11px;
@@ -554,14 +554,14 @@
 /* Standard & campaign header action states are unified below. */
 
 .mobile-drawer .drawer-link {
-  font-weight: 650;
+  font-weight: var(--v2-weight-semibold);
   transition: background-color .15s,color .15s,border-color .15s;
 }
 
 .mobile-drawer .drawer-link[aria-current=page] {
   border-color: var(--commerce-action);
   box-shadow: none;
-  font-weight: 650;
+  font-weight: var(--v2-weight-semibold);
 }
 
 .mobile-drawer {
@@ -633,7 +633,7 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
   border-radius: 10px;
   background: var(--commerce-neutral);
   color: var(--commerce-ink);
-  font: 650 13px/1.25 var(--font-body);
+  font: var(--v2-weight-semibold) 13px/1.25 var(--font-body);
   text-align: left;
   transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
 }
@@ -660,7 +660,7 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
   background: var(--commerce-action);
   border-color: var(--commerce-action);
   color: var(--commerce-paper);
-  font-weight: 700;
+  font-weight: var(--v2-weight-bold);
 }
 
 .mobile-drawer .drawer-quick-btn[aria-current="page"] svg {
@@ -679,7 +679,7 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
   border-radius: var(--commerce-control-radius);
   background: transparent;
   color: var(--commerce-ink);
-  font: 650 13.5px/1.35 var(--font-body);
+  font: var(--v2-weight-semibold) 13.5px/1.35 var(--font-body);
   transition: background-color 140ms ease, color 140ms ease;
 }
 
@@ -710,7 +710,7 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
 .mobile-drawer .drawer-link[aria-current="page"] {
   background: var(--commerce-action-soft);
   color: var(--commerce-action-hover);
-  font-weight: 700;
+  font-weight: var(--v2-weight-bold);
 }
 
 .mobile-drawer .drawer-link[aria-current="page"] > svg {
@@ -723,8 +723,8 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
   border-radius: 9999px;
   background: color-mix(in srgb, var(--commerce-action) 12%, transparent);
   color: var(--commerce-action);
-  font-size: 11px;
-  font-weight: 750;
+  font-size: var(--v2-stage-label-size);
+  font-weight: var(--v2-weight-bold);
 }
 
 .mobile-drawer .drawer-link[aria-current="page"] .commerce231-drawer-count {
@@ -746,7 +746,7 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
 @media (max-width: 959px) {
   .commerce-header .commerce-search .search-field {
     height: 48px;
-    font-size: 16px;
+    font-size: var(--v2-text-body);
     padding-right: 108px;
   }
   .commerce-header .commerce-search-submit {
@@ -778,8 +778,8 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
 @media (max-width: 959px) {
   .mobile-drawer .drawer-section-label {
     margin: 6px 10px 2px;
-    font-size: 11px;
-    font-weight: 750;
+    font-size: var(--v2-stage-label-size);
+    font-weight: var(--v2-weight-bold);
     letter-spacing: 0.06em;
     text-transform: uppercase;
     color: var(--commerce-muted);
@@ -887,21 +887,21 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
     color: var(--commerce-paper);
   }
   .site-header.commerce-header .brand-dop {
-    font-size: 11.5px;
+    font-size: var(--v2-stage-label-size);
     padding: 3px 7px;
     border-radius: 7px;
   }
   .site-header.commerce-header .brand-mart {
     font-size: 18px;
-    letter-spacing: -0.03em;
+    letter-spacing: -.02em;
   }
   .site-header.commerce-header .header-actions {
     display: none;
   }
   .mobile-drawer .drawer-section-label {
     margin: 4px 10px 2px;
-    font-size: 11px;
-    font-weight: 750;
+    font-size: var(--v2-stage-label-size);
+    font-weight: var(--v2-weight-bold);
     letter-spacing: 0.06em;
     text-transform: uppercase;
     color: var(--commerce-muted);
@@ -942,7 +942,7 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
     height: 40px;
     min-height: 40px;
     border-radius: 10px;
-    font-size: 13.5px;
+    font-size: var(--v2-text-secondary);
     padding-left: 32px;
     padding-right: 40px;
     background: var(--commerce-neutral);
@@ -1081,7 +1081,7 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
   background: transparent;
   white-space: nowrap;
   font-size: clamp(13px, 1.02vw, 14px);
-  font-weight: 650;
+  font-weight: var(--v2-weight-semibold);
   line-height: 1;
   text-decoration: none;
   transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out), border-color 160ms var(--ease-out), transform 140ms var(--ease-out);
@@ -1110,7 +1110,7 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
   background: var(--commerce-action-soft);
   border-color: transparent;
   color: var(--commerce-action);
-  font-weight: 750;
+  font-weight: var(--v2-weight-bold);
 }
 
 .storefront-layout[data-header-mode="standard"] .commerce-header .commerce-primary-nav a[aria-current="page"]:hover {
@@ -1141,7 +1141,7 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
   background: color-mix(in srgb, var(--commerce-paper) 22%, transparent);
   border-color: color-mix(in srgb, var(--commerce-paper) 34%, transparent);
   color: var(--commerce-paper);
-  font-weight: 750;
+  font-weight: var(--v2-weight-bold);
 }
 
 .commerce-header .commerce-suggestions button:hover {
@@ -1152,7 +1152,7 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
 .commerce-header .commerce-primary-nav a,
 .customer26 .customer26-nav a,
 .customer26 .customer26-filters button {
-  font-weight: 650;
+  font-weight: var(--v2-weight-semibold);
   transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out), border-color 160ms var(--ease-out);
 }
 
@@ -1367,7 +1367,7 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
   background: var(--commerce-paper);
   border: 1px solid var(--commerce-line);
   color: var(--commerce-ink);
-  font-weight: 650;
+  font-weight: var(--v2-weight-semibold);
 }
 
 .storefront-layout[data-header-mode="standard"] .commerce-header .commerce-cart-link:hover {

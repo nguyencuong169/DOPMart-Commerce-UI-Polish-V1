@@ -74,7 +74,7 @@
   border-radius: var(--commerce-btn-radius);
   background: var(--commerce-paper);
   color: var(--commerce-ink);
-  font: 550 14px/1.3 var(--font-body);
+  font: var(--v2-weight-regular) 14px/1.3 var(--font-body);
 }
 
 .group-invite-input::placeholder {
@@ -101,7 +101,7 @@
   color: var(--commerce-ink);
   text-decoration: none;
   text-align: center;
-  font: 700 14px/1.35 var(--font-body);
+  font: var(--v2-weight-bold) 14px/1.35 var(--font-body);
   overflow-wrap: anywhere;
 }
 
@@ -139,14 +139,14 @@
 }
 
 .group-pick small {
-  font: 500 12px/1.4 var(--font-body);
+  font: var(--v2-weight-regular) 12px/1.4 var(--font-body);
   margin-top: 2px;
 }
 
 .group-pick strong {
   margin-top: 3px;
   color: var(--commerce-action-hover);
-  font: 800 18px/1.2 var(--font-heading);
+  font: var(--v2-weight-bold) 18px/1.2 var(--font-heading);
 }
 
 .group-pick:is(:hover, :focus-visible) span {
