@@ -94,6 +94,8 @@ model Customer {
   notificationPreference CustomerNotificationPreference?
   ownedGroupOrders GroupOrder[] @relation("GroupOrderOwner")
   groupMemberships GroupOrderMember[]
+  classifiedPosts ClassifiedPost[]
+  classifiedReports ClassifiedReport[]
 }
 model Staff {
   id String @id @default(cuid())
@@ -459,4 +461,38 @@ model AnnouncementCampaign {
   notifications CustomerNotification[]
 
   @@index([updatedAt, id])
+}
+
+model ClassifiedPost {
+  id String @id @default(cuid())
+  ownerId String
+  owner Customer @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  requestId String
+  type String
+  title String
+  body String
+  contact String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  expiresAt DateTime
+  endedAt DateTime?
+  deletedAt DateTime?
+  version Int @default(1)
+  reports ClassifiedReport[]
+  @@unique([ownerId, requestId])
+  @@index([ownerId, createdAt])
+  @@index([deletedAt, endedAt, expiresAt])
+}
+
+model ClassifiedReport {
+  postId String
+  post ClassifiedPost @relation(fields: [postId], references: [id], onDelete: Restrict)
+  reporterId String
+  reporter Customer @relation(fields: [reporterId], references: [id], onDelete: Restrict)
+  reason String
+  createdAt DateTime @default(now())
+  hiddenAt DateTime?
+  @@id([postId, reporterId])
+  @@index([reporterId, hiddenAt])
+  @@index([createdAt])
 }

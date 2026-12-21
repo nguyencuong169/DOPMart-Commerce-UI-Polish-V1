@@ -1,4 +1,6 @@
 import { captureCartArt, flyIntoCart } from './cartProductFlight'
+import { createClassifiedsApi } from '../services/classifieds'
+import { liveSessionEvent } from '../services/liveCommerce'
 import { rememberRecentView } from '../domain/recentViews.ts'
 import { createNativeCommerce } from './nativeCommerce'
 import { promotionSections, taskRoutes } from './routes'
@@ -2340,19 +2342,12 @@ function groupAction(action,b){
 
 
 let adTab='all'
-for(const p of state.posts)if(!p.id){p.id=makeId();p.created=Date.now();p.until=p.created+7*day}
-const liveClassifiedSeeds=[
- {type:'Cần bán',title:'Giá đỡ laptop nhôm gấp gọn',body:'Đổi góc làm việc nên để lại giá đỡ nhôm 6 nấc còn mới 95%, tặng kèm túi nhung. Giá 80.000đ, xem trực tiếp giờ nghỉ trưa.',contact:'Hà · Phòng Thiết kế, tầng 3'},
- {type:'Tặng đồ',title:'Tặng 2 chậu trầu bà để bàn đã ra rễ',body:'Cây khỏe, bình thủy sinh nhỏ gọn hợp đặt cạnh màn hình. Bạn nào yêu cây ghé bàn mình nhận trước 17:30 nhé.',contact:'An · Phòng Kế toán, tầng 5'},
- {type:'Cần mua',title:'Tìm mua vợt cầu lông nhẹ cho người mới',body:'Mình tham gia CLB cầu lông công ty tối thứ 5 nên cần tìm 1 cây vợt 4U dễ đánh, ngân sách khoảng 300.000đ–450.000đ.',contact:'Nam · Phòng Kỹ thuật, tầng 2'},
- {type:'Trao đổi',title:'Đổi bình giữ nhiệt Lock&Lock 500ml lấy cốc sứ có nắp',body:'Bình mới nguyên hộp màu xanh navy được tặng sự kiện, muốn đổi sang cốc sứ giữ ấm pha trà tại bàn.',contact:'Linh · Phòng Nhân sự, tầng 4'},
- {type:'Cần bán',title:'Bàn phím cơ không dây 75% switch êm văn phòng',body:'Keychron K2 Pro đã lót foam êm không ồn đồng nghiệp, đầy đủ cáp USB-C và keycap puller. Để lại 1.150.000đ.',contact:'Minh · Team Sản phẩm, tầng 5'},
- {type:'Tặng đồ',title:'Tặng sách Thiết kế lấy người dùng làm trung tâm',body:'Sách giữ kỹ không gãy gáy, mình đọc xong muốn chia sẻ lại cho bạn nào đang làm Product / UX trong công ty.',contact:'Trang · Phòng Marketing, tầng 3'},
-]
+if(!live)for(const p of state.posts)if(!p.id){p.id=makeId();p.created=Date.now();p.until=p.created+7*day}
 
 function showAds(tab='all',message=''){
  adTab=tab
- const communitySource=live?liveClassifiedSeeds:samples
+ if(live)return showLiveAds(tab,message)
+ const communitySource=samples
  const own=state.posts.map((post,i)=>({
   key:'own-'+(post.id||i),
   index:i,
@@ -2394,13 +2389,14 @@ function showAds(tab='all',message=''){
   '',false,false,{layer:'ads'})
 }
 function newAd(index=-1){
+ if(live)return openLiveAdEditor(index===-1?null:findLiveAd(String(index)))
  const post=state.posts[index]
  const initialValues={type:adTypes[0],title:'',body:'',contact:'',...post}
- const saveLabel=post?'Lưu thay đổi':live?'Đăng tin lên bảng':'Lưu tin mẫu'
+ const saveLabel=post?'Lưu thay đổi':'Lưu tin mẫu'
  const feedback=reactive({error:'',label:saveLabel})
  const feedbackBody={setup:()=>()=>feedback.error?h('p',{class:'form-error',role:'alert'},feedback.error):null}
  const footer={setup:()=>()=>submitAction('new-ad',feedback.label)}
- panel(post?'Sửa tin của tôi':live?'Đăng tin rao vặt':'Tạo tin mẫu',
+ panel(post?'Sửa tin của tôi':'Tạo tin mẫu',
   validated('new-ad',adFields,data=>{
    if(scenario==='ad-error'){
     scenario=''
@@ -2411,35 +2407,28 @@ function newAd(index=-1){
    }
    if(!post)state.posts.unshift({...data,id:makeId(),created:Date.now(),until:Date.now()+day*7})
    else Object.assign(post,data)
-   save();showAds('mine',post?'Đã cập nhật tin.':live?'Đã đăng tin lên bảng tin văn phòng.':'Đã tạo tin mẫu.')
+   save();showAds('mine',post?'Đã cập nhật tin.':'Đã tạo tin mẫu.')
   },{initialValues},[
-   h('span',{class:'help'},live?'Tin hiển thị trên bảng tin thiết bị trong 7 ngày; bạn có thể sửa hoặc kết thúc bất cứ lúc nào.':'Dùng thông tin mẫu. Chỉ bạn mới thấy và sửa được tin trên thiết bị này.'),
+   h('span',{class:'help'},'Dùng thông tin mẫu. Chỉ bạn mới thấy và sửa được tin trên thiết bị này.'),
    h(feedbackBody),
   ]),h(footer),'return-ads')
- if(!post&&live&&commerce?.token()){
-  void commerce.account('/profile').then(profile=>{
-   const contactInput=$('#new-ad [name=contact]',drawer)
-   if(contactInput&&!contactInput.value.trim()&&profile?.name){
-    contactInput.value=[profile.name,profile.phone].filter(Boolean).join(' · ')
-    contactInput.dispatchEvent(new Event('input',{bubbles:true}))
-   }
-  }).catch(()=>{})
- }
+
 }
 function reportAd(index){
- const communitySource=live?liveClassifiedSeeds:samples
+ const communitySource=samples
  const post=communitySource[index]
  if(!post)return
  const fields=[{name:'reason',label:'Lý do',type:'select',options:reportReasons,required:true}]
- panel(live?'Báo cáo & ẩn tin rao':'Báo cáo tin mẫu',stack([h('h3',post.title),
+ panel('Báo cáo tin mẫu',stack([h('h3',post.title),
   validated('report-ad',fields,()=>{
    if(!state.hiddenAds.includes(index))state.hiddenAds.push(index)
    save();showAds('all','Đã ẩn tin trên thiết bị này.')
   },{initialValues:{reason:reportReasons[0]}}),
-  h('p',live?'Tin sẽ được ẩn khỏi bảng tin của bạn ngay lập tức.':'Thao tác này mô phỏng báo cáo và ẩn tin trên thiết bị của bạn.'),
+  h('p','Thao tác này mô phỏng báo cáo và ẩn tin trên thiết bị của bạn.'),
  ]),submitAction('report-ad','Báo cáo và ẩn'),'ads')
 }
 function adAction(action,b){
+ if(live)return liveAdAction(action,b)
  const i=Number(b.dataset.id),p=state.posts[i]
  switch(action){
  case 'my-ads':showAds('mine');break
@@ -2458,6 +2447,167 @@ function adAction(action,b){
  default:return false
  }
  return true
+}
+
+
+// The board's server snapshot is memory-only and scoped to the current customer.
+// Only the open board polls; forms keep their draft and reviewed version.
+const classifieds=live&&commerce?createClassifiedsApi(commerce):null
+const board=reactive({status:'loading',error:'',message:'',busy:false,entries:[],mine:[],hiddenCount:0,tab:'all'})
+let adPanelVersion=-1, adSession=null, adRead=0, adReading=false
+const onAdBoard=()=>drawerOpen&&adPanelVersion===panelVersion&&layers.current==='ads'&&Boolean($('.v43-classifieds',drawer))
+const onAdPanel=()=>drawerOpen&&adPanelVersion===panelVersion
+function clearAdSnapshot(){
+ ++adRead;adReading=false
+ Object.assign(board,{entries:[],mine:[],hiddenCount:0,error:'',message:'',busy:false,status:'loading'})
+}
+function adSessionChanged(){
+ const current=commerce?.token()??null
+ if(current===adSession)return
+ clearAdSnapshot();adSession=current
+ if(onAdPanel())showLiveAds('all')
+}
+async function refreshAds(){
+ if(!onAdBoard()||board.busy||adReading||document.hidden)return
+ const session=commerce?.token()??null
+ if(session!==adSession){adSessionChanged();return}
+ if(!session){board.status='guest';return}
+ const version=++adRead;adReading=true
+ if(board.status!=='ready'){board.status='loading';board.error=''}
+ try{
+  const result=await classifieds.list(session)
+  if(version!==adRead||!onAdBoard()||session!==commerce.token())return
+  Object.assign(board,result,{status:'ready',error:''})
+ }catch(e){
+  if(version!==adRead||!onAdBoard()||session!==commerce.token())return
+  Object.assign(board,{entries:[],mine:[],hiddenCount:0,status:'error',error:e.message||'Chưa tải được bảng tin.'})
+ }finally{if(version===adRead)adReading=false}
+}
+function showLiveAds(tab='all',message=''){
+ clearAdSnapshot();adSession=commerce?.token()??null
+ board.tab=tab;board.message=message;board.status=adSession?'loading':'guest'
+ const entries=()=> (board.tab==='mine'?board.mine:board.entries).map(post=>({
+  key:post.id,index:post.id,own:post.own,expired:post.expired,
+  untilLabel:post.ended?'Đã kết thúc':post.expired?'Đã hết hạn':'Đến '+localTime(post.until),post,
+ }))
+ const View={setup:()=>()=>h(ClassifiedsPage,{tab:board.tab,live:true,saved:true,status:board.status,error:board.error,
+  message:board.message,busy:board.busy,ownCount:board.mine.length,hiddenCount:board.hiddenCount,entries:entries(),
+  onSelectTab:value=>{board.tab=adTab=value;board.message=''},
+  onCopyContact:contact=>{void copyText(contact);notify('Đã sao chép thông tin liên hệ')},
+ })}
+ const Footer={setup:()=>()=>board.status==='ready'?uiAction('publish','Đăng tin mới','main',{disabled:board.busy}):null}
+ panel('Rao vặt văn phòng',h(View),h(Footer),'',false,false,{layer:'ads'})
+ adPanelVersion=panelVersion
+ nextTick(()=>void refreshAds())
+}
+const findLiveAd=id=>[...board.mine,...board.entries].find(row=>row.id===id)
+function startAdDialog(title,content,foot,back='return-ads'){
+ ++adRead;adReading=false
+ panel(title,content,foot,back,false,false,{headerAction:'ads'})
+ adPanelVersion=panelVersion
+ return {session:adSession,version:panelVersion}
+}
+function stillAdDialog(ctx){return onAdPanel()&&panelVersion===ctx.version&&commerce.token()===ctx.session}
+function openLiveAdEditor(post){
+ if(!adSession||adSession!==commerce.token()||post&&!post.own)return
+ const requestId=makeId()
+ const feedback=reactive({busy:false,error:''})
+ const ErrorView={setup:()=>()=>feedback.error?h('p',{class:'form-error',role:'alert'},feedback.error):null}
+ const label=post?'Lưu thay đổi':'Đăng tin lên bảng'
+ const Footer={setup:()=>()=>submitAction('new-ad',feedback.busy?'Đang lưu…':label,feedback.busy)}
+ let ctx
+ const form=validated('new-ad',adFields,async data=>{
+  if(feedback.busy||!stillAdDialog(ctx))return
+  feedback.busy=true;feedback.error=''
+  try{
+   if(post)await classifieds.edit(ctx.session,post.id,post.version,data)
+   else await classifieds.create(ctx.session,data,requestId)
+   if(stillAdDialog(ctx))showAds('mine',post?'Đã cập nhật tin.':'Đã đăng tin lên bảng tin văn phòng.')
+  }catch(e){if(stillAdDialog(ctx))feedback.error=e.message+' Nội dung vẫn ở đây. Nếu tin đã thay đổi, quay lại bảng tin để kiểm tra.'}
+  finally{feedback.busy=false}
+ },{initialValues:{type:adTypes[0],title:'',body:'',contact:'',...post}},[
+  h('span',{class:'help'},'Tin hiển thị trong 7 ngày; bạn có thể sửa hoặc kết thúc bất cứ lúc nào.'),h(ErrorView)
+ ])
+ ctx=startAdDialog(post?'Sửa tin của tôi':'Đăng tin rao vặt',form,h(Footer))
+ if(!post)void commerce.account('/profile').then(profile=>{
+  if(!stillAdDialog(ctx))return
+  const input=$('#new-ad [name=contact]',drawer)
+  if(input&&!input.value.trim()&&profile?.name){
+   input.value=[profile.name,profile.phone].filter(Boolean).join(' · ').slice(0,85)
+   input.dispatchEvent(new Event('input',{bubbles:true}))
+  }
+ }).catch(()=>{})
+}
+function openLiveReport(post){
+ if(!post||post.own||post.expired)return
+ const feedback=reactive({busy:false,error:''})
+ const ErrorView={setup:()=>()=>feedback.error?h('p',{class:'form-error',role:'alert'},feedback.error):null}
+ const Footer={setup:()=>()=>submitAction('report-ad',feedback.busy?'Đang gửi…':'Báo cáo và ẩn',feedback.busy)}
+ let ctx
+ const form=validated('report-ad',[{name:'reason',label:'Lý do',type:'select',options:reportReasons,required:true}],async values=>{
+  if(feedback.busy||!stillAdDialog(ctx))return
+  feedback.busy=true;feedback.error=''
+  try{
+   await classifieds.report(ctx.session,post.id,values.reason)
+   if(stillAdDialog(ctx))showAds('all','Đã gửi báo cáo và ẩn tin khỏi bảng tin của bạn.')
+  }catch(e){if(stillAdDialog(ctx))feedback.error=e.message}
+  finally{feedback.busy=false}
+ },{initialValues:{reason:reportReasons[0]}})
+ ctx=startAdDialog('Báo cáo & ẩn tin rao',stack([h('h3',post.title),form,
+  h('p','Báo cáo được lưu trên hệ thống; tin chỉ ẩn đối với tài khoản của bạn.'),h(ErrorView)
+ ]),h(Footer))
+}
+async function changeLiveAd(post,action,ctx,feedback=board){
+ if(feedback.busy||!stillAdDialog(ctx))return
+ ++adRead;adReading=false;feedback.busy=true;feedback.error=''
+ try{
+  if(action==='restore')await classifieds.restore(ctx.session)
+  else await classifieds.change(ctx.session,post.id,post.version,action)
+  if(stillAdDialog(ctx))showAds(action==='restore'?'all':'mine',({
+   delete:'Đã xóa tin.',finish:'Tin đã ẩn khỏi bảng tin.',renew:'Đã đăng lại trong 7 ngày.',restore:'Đã hiện lại các tin đã ẩn.'
+  })[action])
+ }catch(e){
+  if(stillAdDialog(ctx))feedback.error=e.message+' Hãy quay lại bảng tin hoặc tải lại để kiểm tra.'
+ }finally{feedback.busy=false}
+}
+function liveAdAction(action,b){
+ if(action==='ads-login'){native.requireUser(()=>showAds());return true}
+ if(action==='return-ads'||action==='my-ads'||action==='ads-retry'){
+  showAds(action==='my-ads'?'mine':adTab);return true
+ }
+ const supported=['publish','edit-ad','delete-ad','confirm-delete','renew-ad','finish-ad','report-ad','show-hidden']
+ if(!supported.includes(action))return false
+ if(!onAdBoard()||board.status!=='ready'||board.busy||adSession!==commerce.token())return true
+ const post=findLiveAd(b.dataset.id)
+ const ctx={session:adSession,version:panelVersion}
+ switch(action){
+ case 'publish':openLiveAdEditor(null);break
+ case 'edit-ad':if(post?.own)openLiveAdEditor(post);break
+ case 'report-ad':openLiveReport(post);break
+ case 'show-hidden':void changeLiveAd(null,'restore',ctx);break
+ case 'renew-ad':case 'finish-ad':
+  if(post?.own)void changeLiveAd(post,action==='renew-ad'?'renew':'finish',ctx);break
+ case 'delete-ad':
+  if(post?.own){
+   const feedback=reactive({busy:false,error:''})
+   const ErrorView={setup:()=>()=>feedback.error?h('p',{class:'form-error',role:'alert'},feedback.error):null}
+   let confirmation
+   const Footer={setup:()=>()=>[
+    uiAction(undefined,feedback.busy?'Đang xóa…':'Xóa tin','main',{disabled:feedback.busy,onClick:()=>void changeLiveAd(post,'delete',confirmation,feedback)}),
+    uiAction('return-ads','Giữ lại','light',{disabled:feedback.busy})
+   ]}
+   confirmation=startAdDialog('Xóa tin',[h('h3','Xóa tin “'+post.title+'”?'),h('p','Tin sẽ được gỡ khỏi bảng tin ngay sau khi xác nhận.'),h(ErrorView)],h(Footer))
+  }break
+ }
+ return true
+}
+if(classifieds){
+ window.setInterval(()=>void refreshAds(),10000)
+ window.addEventListener('focus',()=>void refreshAds())
+ window.addEventListener('online',()=>void refreshAds())
+ document.addEventListener('visibilitychange',()=>void refreshAds())
+ window.addEventListener(liveSessionEvent,adSessionChanged)
+ window.addEventListener('storage',adSessionChanged)
 }
 
 function showStores(){

@@ -1958,7 +1958,7 @@
   "apps/api/prisma/db-smoke-check.ts": {
     "mtime": 1797814758.2913399,
     "seen": 1797814777.1043723,
-    "ast_hash": "33451aef52f69a6b1c581bbe6fd7c702",
+    "ast_hash": "6e6c906114e6eaa0e1bb1398af582a42",
     "semantic_hash": ""
   },
   "apps/api/prisma/types.ts": {
@@ -1970,7 +1970,7 @@
   "apps/api/src/app.module.ts": {
     "mtime": 1797814758.2934296,
     "seen": 1797814777.1043925,
-    "ast_hash": "c90dd6fcbeab4c870a19e5d76e71b8f2",
+    "ast_hash": "bc9484bc95b72443771b410bce9fe8a0",
     "semantic_hash": ""
   },
   "apps/api/src/auth.ts": {
@@ -2852,7 +2852,7 @@
   "docs/database-workflow.md": {
     "mtime": 1797814758.888717,
     "seen": 1797814777.1058285,
-    "ast_hash": "d96b89dc15d6d8420b866bdb1cf6540f",
+    "ast_hash": "c456b06397bc3cefb6a95a99966e3a6f",
     "semantic_hash": ""
   },
   "docs/group-order-realtime.md": {
@@ -3746,7 +3746,7 @@
   "prototypes/storefront-v43/src/domain/session.ts": {
     "mtime": 1797814759.4874597,
     "seen": 1797814777.1052964,
-    "ast_hash": "d13ad0c8b47fc281f0218b22bfdd61e9",
+    "ast_hash": "6289e65cd22934d2d18b7d63ff2ef008",
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/src/domain/shelf.ts": {
@@ -3830,7 +3830,7 @@
   "prototypes/storefront-v43/src/storefront/controller.js": {
     "mtime": 1797814759.493372,
     "seen": 1797814777.1053283,
-    "ast_hash": "f361c9ad8e6c524ccd2581783b8d220a",
+    "ast_hash": "6fb9667c7118ff0a264dc6666f1304b9",
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/src/storefront/drawerViews.ts": {
@@ -4346,7 +4346,7 @@
   "apps/api/prisma/ddl.sql": {
     "mtime": 1797814758.291441,
     "seen": 1797814777.104374,
-    "ast_hash": "60d648d3bcc9146c363f9f70de2864e2",
+    "ast_hash": "f914c2e32dbda6c44ac3ed606cbb38a7",
     "semantic_hash": ""
   },
   "apps/api/prisma/dml.sql": {
@@ -4448,7 +4448,7 @@
   "docs/v43-live-commerce.md": {
     "mtime": 1797814758.888717,
     "seen": 1797814777.1058342,
-    "ast_hash": "493bd2f5fc8bd2128415057ab376f7df",
+    "ast_hash": "e765b100a7422569b06d6382bf79a299",
     "semantic_hash": ""
   },
   "apps/api/uploads/content/v43-reference-bottles.webp": {
@@ -4568,7 +4568,7 @@
   "prototypes/storefront-v43/src/storefront/nativeCommerce.js": {
     "mtime": 1797814759.4954598,
     "seen": 1797814777.1053433,
-    "ast_hash": "1df3813df5a177896d05a1337115ab01",
+    "ast_hash": "ed16c2c6673825dd81ff03de08827ff7",
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/tests/group-commerce.test.ts": {
@@ -6326,7 +6326,7 @@
   "prototypes/storefront-v43/src/pages/ClassifiedsPage.vue": {
     "mtime": 1797814759.4907732,
     "seen": 1797814777.1053126,
-    "ast_hash": "b80b62c5b8517aa08a0728b031a442a5",
+    "ast_hash": "c5f062738c221258c0b6505333578f38",
     "semantic_hash": ""
   },
   "qa/storefront-v2-mock-states.py": {
@@ -7918,5 +7918,35 @@
   },
   "qa/storefront-partner-flow.py": {
     "ast_hash": "00602f784983f9e07b7c929e4b5cdc93"
+  },
+  "apps/api/prisma/migrations/20261220133000_classifieds/migration.sql": {
+    "ast_hash": "769f9c0ad904fd2a5b8b63db00619bb0"
+  },
+  "apps/api/prisma/schema.prisma": {
+    "ast_hash": "805bdf15705d23f9c0b676fc8f11b62f"
+  },
+  "apps/api/src/classifieds-domain.ts": {
+    "ast_hash": "880de3a3f439bed75ce06f2dc886623d"
+  },
+  "apps/api/src/classifieds.controller.ts": {
+    "ast_hash": "0d6b52a5b54ed087585c636ae4ca0a47"
+  },
+  "apps/api/tests/classifieds.integration.mjs": {
+    "ast_hash": "4bce9fd21598fc372638105fe4bc6a2c"
+  },
+  "apps/api/tests/classifieds.test.mjs": {
+    "ast_hash": "d93f21b199d390aa7f63a94e2d8bf9e5"
+  },
+  "prototypes/storefront-v43/src/services/classifieds.ts": {
+    "ast_hash": "039a7c147377190f501504e5af916ba2"
+  },
+  "prototypes/storefront-v43/tests/classifieds.test.ts": {
+    "ast_hash": "1242313545bb6a7b9e9f6b40dbf85adb"
+  },
+  "prototypes/storefront-v43/tests/ui/classifieds-live.cjs": {
+    "ast_hash": "9db45a98a511d0a1736e2595d3b789b4"
+  },
+  "prototypes/storefront-v43/tests/ui/classifieds-mock.cjs": {
+    "ast_hash": "b69cab099952e5c6161ef3bb385bca2e"
   }
 }

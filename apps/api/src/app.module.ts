@@ -1,3 +1,4 @@
+import { ClassifiedsController, ClassifiedsAdminController } from './classifieds.controller';
 import {StaffController} from './staff.controller';
 import {ContentController,ContentAdminController} from './content.controller';
 import {CustomerController,CommerceController,CommerceAdminController} from './commerce.controller';
@@ -17,5 +18,5 @@ class HealthController {
   constructor(private readonly db:PrismaService){}
   @Get() async check(){await this.db.$queryRaw`SELECT 1`;return {status:'ok',database:'connected'};}
 }
-@Module({imports:[ConfigModule.forRoot({isGlobal:true})],controllers:[StaffController,ContentController,ContentAdminController,CustomerController,CommerceController,CommerceAdminController,InventoryController,StockReceiptsController,HealthController,CatalogController,AuthController,AdminSecurityController,ComboController,ComboAdminController,PartnerStoreController,PartnerStoreAdminController],providers:[PrismaService,AuthService,StaffGuard,NotificationEvents]})
+@Module({imports:[ConfigModule.forRoot({isGlobal:true})],controllers:[ClassifiedsController,ClassifiedsAdminController,StaffController,ContentController,ContentAdminController,CustomerController,CommerceController,CommerceAdminController,InventoryController,StockReceiptsController,HealthController,CatalogController,AuthController,AdminSecurityController,ComboController,ComboAdminController,PartnerStoreController,PartnerStoreAdminController],providers:[PrismaService,AuthService,StaffGuard,NotificationEvents]})
 export class AppModule {}

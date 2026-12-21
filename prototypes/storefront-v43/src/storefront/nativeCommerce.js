@@ -1983,7 +1983,7 @@ export function createNativeCommerce({api,panel,go,notify,addedToCart,close,copy
   },'main',{disabled:!g.itemCount}):g.isOwner&&g.status==='LOCKED'?
    button('Đến nhận hàng',()=>openGroup(g.inviteCode,{checkoutStep:'receiving'}),'main',{disabled:!groupFresh||!canCheckoutGroup(g)}):null],focus,preserve})
  }
- return {buyNow,addPair,recheckCartLine,authenticate,authNotice,cart,checkout,payment:()=>showPayment(),
+ return {buyNow,addPair,recheckCartLine,authenticate,authNotice,requireUser,cart,checkout,payment:()=>showPayment(),
   orders,vouchers,voucherPage,account,beginGroup,groupPage,openGroup,invalidate,restoreShopping,setShoppingMode,shoppingForGroup,addToGroupBasket,
   groupEntry:async()=>{await cart();document.getElementById('cart-group-order')?.scrollIntoView({block:'start'});document.getElementById('cart-group-duration')?.focus({preventScroll:true})},
   keepGroupCurrent:()=>{if(shortcutSession&&shortcutSession!==api.token())publishShortcut();if(!busy&&!shoppingWatch&&active!=='group'&&active!=='group-checkout'&&shopping&&document.visibilityState==='visible')void restoreShopping()},

@@ -1,0 +1,40 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { classifiedDraft, classifiedExpiry, classifiedMutationVersion, classifiedReason, classifiedRequestId, isClassifiedActive } from '../src/classifieds-domain.ts';
+
+const draft = { type: 'Cần bán', title: ' Bàn phím ', body: ' Còn mới ', contact: ' Hà - tầng 3 ' };
+const key = 'request_1234567890123456789012';
+test('validates, normalizes and rejects forged owner, expiry and status', () => {
+  assert.deepEqual(classifiedDraft({ ...draft, requestId: key }, true), { type: 'Cần bán', title: 'Bàn phím', body: 'Còn mới', contact: 'Hà - tầng 3' });
+  for (const change of [{ownerId:'someone'}, {expiresAt:Date.now()}, {endedAt:null}, {contact:' '}, {title:'a'.repeat(71)}, {body:'a'.repeat(501)}, {type:'unknown'}, {contact:'a\0b'}])
+    assert.throws(() => classifiedDraft({...draft, requestId:key, ...change}, true));
+  assert.equal(classifiedRequestId({requestId:key}), key);
+  assert.throws(() => classifiedRequestId({requestId:'short'}));
+});
+test('server deadline is exactly seven days and boundary is exclusive', () => {
+  const now = new Date('2026-12-20T12:00:00Z'), expiresAt = classifiedExpiry(now);
+  assert.equal(expiresAt.toISOString(), '2026-12-27T12:00:00.000Z');
+  const post = {expiresAt, endedAt:null, deletedAt:null};
+  assert.equal(isClassifiedActive(post, new Date(+expiresAt-1)), true);
+  assert.equal(isClassifiedActive(post, expiresAt), false);
+  assert.equal(isClassifiedActive({...post, endedAt:now}, now), false);
+  assert.equal(isClassifiedActive({...post, deletedAt:now}, now), false);
+});
+test('strict version and report reason validation', () => {
+  assert.equal(classifiedMutationVersion({version:1}), 1);
+  for (const version of [0, -1, 1.5, '1', undefined, Infinity]) assert.throws(() => classifiedMutationVersion({version}));
+  assert.throws(() => classifiedMutationVersion({version:1, ownerId:'fake'}));
+  assert.equal(classifiedReason({reason:'Tin trùng lặp'}), 'Tin trùng lặp');
+  assert.throws(() => classifiedReason({reason:'foo'}));
+  assert.throws(() => classifiedReason({reason:'Tin trùng lặp',reporterId:'fake'}));
+});
+test('additive migration exactly matches baseline tables and never resets data', () => {
+  const ddl = readFileSync(new URL('../prisma/ddl.sql', import.meta.url), 'utf8');
+  const migration = readFileSync(new URL('../prisma/migrations/20261220133000_classifieds/migration.sql', import.meta.url), 'utf8');
+  const tables = migration.slice(migration.indexOf('-- Additive office board'), migration.lastIndexOf('COMMIT;')).trim();
+  assert.ok(ddl.trim().endsWith(tables));
+  assert.doesNotMatch(migration, /\b(?:DROP|TRUNCATE|DELETE FROM|INSERT INTO)\b/i);
+  assert.match(migration, /PRIMARY KEY \("postId", "reporterId"\)/);
+  assert.match(migration, /UNIQUE INDEX "ClassifiedPost_ownerId_requestId_key"/);
+});

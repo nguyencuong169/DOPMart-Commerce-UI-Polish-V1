@@ -94,10 +94,10 @@ export function decodeSession(value: unknown): Session {
   otherGroups: Array.isArray(saved.otherGroups) ? saved.otherGroups.map(value=>group(value,migrateUnits)).filter(g => g !== null) : [],
   group: current,
   inGroup: Boolean(current && saved.inGroup === true),
-  posts: Array.isArray(saved.posts) ? saved.posts.filter(p =>
+  posts: catalogState==='demo' && Array.isArray(saved.posts) ? saved.posts.filter(p =>
    record(p) && typeof p.title === 'string' && typeof p.type === 'string'
     && typeof p.body === 'string' && typeof p.contact === 'string') as Post[] : [],
-  hiddenAds: Array.isArray(saved.hiddenAds) ? saved.hiddenAds.filter(Number.isInteger) as number[] : [],
+  hiddenAds: catalogState==='demo' && Array.isArray(saved.hiddenAds) ? saved.hiddenAds.filter(Number.isInteger) as number[] : [],
   orders: Array.isArray(saved.orders) ? saved.orders.filter(o => record(o) && typeof o.id === 'string'
    && /^DOP-[0-9A-F]{8}$/.test(o.id) && Array.isArray(o.splits) && Array.isArray(o.shops)) as Order[] : [],
   ordered: record(saved.ordered) ? Object.fromEntries(Object.entries(saved.ordered)

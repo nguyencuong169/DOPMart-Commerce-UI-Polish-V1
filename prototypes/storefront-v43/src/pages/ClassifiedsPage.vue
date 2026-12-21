@@ -21,7 +21,7 @@ export interface ClassifiedPost {
 
 export interface ClassifiedEntry {
   key: string
-  index: number
+  index: number | string
   own: boolean
   expired: boolean
   untilLabel?: string
@@ -33,6 +33,9 @@ const props = defineProps<{
   live: boolean
   saved: boolean
   message: string
+  status?: 'loading' | 'ready' | 'error' | 'guest'
+  error?: string
+  busy?: boolean
   ownCount: number
   hiddenCount: number
   entries: ClassifiedEntry[]
@@ -149,9 +152,10 @@ function resetFilters() {
 
     <StatusMessage v-if="message" tone="success">{{ message }}</StatusMessage>
 
+    <StatusMessage v-if="error && status === 'ready'" tone="error">{{ error }}</StatusMessage>
     <p class="v43-classifieds-note">
       {{
-        !saved
+        !live && !saved
           ? 'Trình duyệt đang tắt bộ nhớ cục bộ; tin vừa đăng chỉ lưu trong phiên mở hiện tại.'
           : live
             ? 'Bảng tin nội bộ dành cho đồng nghiệp trao đổi đồ dùng cá nhân, sách và phụ kiện bàn làm việc. Mỗi tin hiển thị trong 7 ngày.'
@@ -159,7 +163,15 @@ function resetFilters() {
       }}
     </p>
 
-    <div v-if="filteredEntries.length" class="v43-ad-grid">
+    <EmptyState v-if="status === 'guest'" icon="board" title="Đăng nhập để xem bảng tin" description="Tin rao và báo cáo được lưu theo tài khoản của bạn.">
+      <BaseButton action="ads-login">Đăng nhập</BaseButton>
+    </EmptyState>
+    <StatusMessage v-else-if="status === 'loading'" tone="info">Đang tải bảng tin…</StatusMessage>
+    <div v-else-if="status === 'error'" class="stack">
+      <StatusMessage tone="error">{{ error }}</StatusMessage>
+      <BaseButton action="ads-retry" variant="light">Thử lại</BaseButton>
+    </div>
+    <div v-else-if="filteredEntries.length" class="v43-ad-grid">
       <article
         v-for="item in filteredEntries"
         :key="item.key"
@@ -176,8 +188,8 @@ function resetFilters() {
           </div>
 
           <div v-if="item.own" class="v43-ad-actions">
-            <IconButton action="edit-ad" icon="edit" label="Sửa tin của bạn" :data-id="item.index" />
-            <IconButton action="delete-ad" icon="trash" label="Xóa tin của bạn" :data-id="item.index" />
+            <IconButton action="edit-ad" icon="edit" label="Sửa tin của bạn" :data-id="item.index" :disabled="busy" />
+            <IconButton action="delete-ad" icon="trash" label="Xóa tin của bạn" :data-id="item.index" :disabled="busy" />
           </div>
           <button
             v-else
@@ -185,6 +197,7 @@ function resetFilters() {
             class="v43-ad-report"
             data-act="report-ad"
             :data-id="item.index"
+            :disabled="busy"
           >
             Ẩn / Báo cáo
           </button>
@@ -208,6 +221,7 @@ function resetFilters() {
               class="v43-ad-pill-btn"
               :data-act="item.expired ? 'renew-ad' : 'finish-ad'"
               :data-id="item.index"
+            :disabled="busy"
             >
               {{ item.expired ? 'Đăng lại 7 ngày' : 'Kết thúc tin' }}
             </button>
@@ -234,8 +248,8 @@ function resetFilters() {
       <BaseButton v-if="entries.length" variant="light" @click="resetFilters">Xóa bộ lọc</BaseButton>
     </EmptyState>
 
-    <div v-if="tab === 'all' && hiddenCount > 0" class="v43-classifieds-restore">
-      <button type="button" class="v43-ad-pill-btn" data-act="show-hidden">
+    <div v-if="tab === 'all' && hiddenCount > 0 && (!live || status === 'ready')" class="v43-classifieds-restore">
+      <button type="button" class="v43-ad-pill-btn" data-act="show-hidden" :disabled="busy">
         Hiện lại {{ hiddenCount }} tin đã ẩn
       </button>
     </div>
