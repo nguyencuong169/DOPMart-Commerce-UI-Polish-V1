@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import { computed, ref, watch, onBeforeUnmount } from 'vue';
+import { stageSellerClosedLabel } from "../utils/stageSellerDiscovery";
+import { productSeller } from "../utils/v1SellerDisplay";
+import { resolveProductImageUrl } from "../utils/productArtwork";
+import { defineAsyncComponent, computed, ref, watch, onBeforeUnmount } from 'vue';
 import { RouterLink } from 'vue-router';
 import { Heart, Plus, Minus, ShoppingCart, Check, LoaderCircle, X } from '@lucide/vue';
 import type { Product, ProductUnit } from '../types';
@@ -35,7 +38,13 @@ const emit = defineEmits<{ wish: [id: string] }>();
 defineSlots<{ purchase?(): unknown }>();
 const v2 = __STOREFRONT_DESIGN__ !== 'v1';
 const v3 = __STOREFRONT_DESIGN__ === 'v3';
+const StageSellerIdentity = __STOREFRONT_DESIGN__ === 'v3'
+  ? defineAsyncComponent(() => import('../design-v3/StageSellerIdentity.vue'))
+  : null;
 const cardEl = ref<HTMLElement | null>(null);
+const seller = computed(() => productSeller(props.product));
+const stageClosed = computed(() => v3 ? stageSellerClosedLabel(props.product) : "");
+const sellerLogo = computed(() => !v2 ? resolveProductImageUrl(props.product.partnerStore?.logoPath) : "");
 const favorite = computed(() => commerce.wishlist.includes(props.product.id));
 const homeUnit = computed(() => !v2 && props.smallestUnit ? smallestHomeUnit(props.product) : undefined);
 const displayed = computed(() => homeUnit.value ? homeUnitDisplay(props.product, homeUnit.value) : props.product);
@@ -240,8 +249,8 @@ onBeforeUnmount(() => {
         <ProductArtworkImage v-else-if="!isCombo" class="product-img" :product="displayed" :eager="eager" />
       </RouterLink>
       <div v-if="soldOut && !loading && !$slots.purchase" class="commerce-stock-ribbon">
-        <strong>{{ displayedStock > 0 ? 'Tạm hết hàng' : 'Hết hàng' }}</strong>
-        <span>{{ displayedStock > 0 ? 'Số lượng đang được giữ cho các đơn khác' : 'Nhắn DOP để yêu cầu nhập lại' }}</span>
+        <strong>{{ stageClosed || (!v2 && product.partnerStore?.isOpenNow === false ? 'Quầy tạm nghỉ' : displayedStock > 0 ? 'Tạm hết hàng' : 'Hết hàng') }}</strong>
+        <span>{{ stageClosed || (!v2 && product.partnerStore?.isOpenNow === false) ? 'Gian hàng chưa nhận đơn' : displayedStock > 0 ? 'Số lượng đang được giữ cho các đơn khác' : (!v2 || v3) && seller.storeId ? 'Gian hàng sẽ cập nhật khi có hàng' : 'Nhắn DOP để yêu cầu nhập lại' }}</span>
       </div>
     </div>
     <div class="commerce-card-copy">
@@ -260,6 +269,11 @@ onBeforeUnmount(() => {
         </template>
         <template v-else>{{ product.name }}</template>
       </RouterLink>
+      <span v-if="!v2 && !loading" class="v1-seller-chip" :title="seller.name">
+        <img v-if="sellerLogo" :key="sellerLogo" :src="sellerLogo" alt="" width="14" height="14" loading="lazy" @error="($event.target as HTMLImageElement).hidden=true" />
+        <span>{{ seller.name }}</span>
+      </span>
+      <StageSellerIdentity v-else-if="v3 && !loading" :product="product" />
       <div v-if="specLine || (stockInfo.isLow && !soldOut)" class="commerce-card-subinfo">
         <span v-if="specLine" class="commerce-units-tag" :class="{ 'commerce-units-tag--contents': isCombo }" :title="specLine">{{ specLine }}</span>
         <!-- In-stock is the default, so only low stock is announced; sold-out has its own ribbon. -->

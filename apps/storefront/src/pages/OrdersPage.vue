@@ -39,8 +39,10 @@ import { commerce, checkoutState } from "../stores/commerce";
 import CatalogProductArtwork from "../components/common/CatalogProductArtwork.vue";
 import { actions, reloadRemoteCart } from "../runtime/storefront";
 import { formatMoney } from "../utils/formatMoney";
+import { nonCancelledSellerTotal } from "../utils/v1SellerDisplay";
 import {
   orderStatuses,
+  normalizeOrderStatus,
   matchesOrderStatus,
   planRebuy,
   orderRebuyItems,
@@ -52,6 +54,13 @@ import { busy, remote, connected } from "../services/customer";
 import CustomerNav from "../components/common/CustomerNav.vue";
 import OrderTracking from "../components/common/OrderTracking.vue";
 const v2 = __STOREFRONT_DESIGN__ !== "v1";
+const sellerCommerce = __STOREFRONT_DESIGN__ !== "v2";
+const nonCancelledTotals = computed(() => new Map(
+  sellerCommerce ? orderState.orders.flatMap(order => {
+    const total = order.statusKey === "cancelled" ? null : nonCancelledSellerTotal(order.sellerOrders);
+    return total === null ? [] : [[order.id, total] as const];
+  }) : [],
+));
 const tabs = v2
   ? [["all", "Tất cả"], ["active", "Đang xử lý"], ["delivered", "Đã nhận"], ["cancelled", "Đã hủy"]]
   : [["all", "Tất cả"], ...orderStatuses];
@@ -247,6 +256,17 @@ watch(pages, (n) => (page.value = Math.min(page.value, n)));
 watch(page, () => closeRebuy());
 const count = (key: string) =>
   orderState.orders.filter((o) => matchesOrderStatus(o.statusKey, key)).length;
+function orderedItemGroups(order: Order) {
+  if(!sellerCommerce || !order.sellerOrders?.length) return [{id:'default',name:'',items:order.items}];
+  const groupIds = new Set(order.sellerOrders.map(seller=>seller.id));
+  const result = order.sellerOrders.map(seller=>({
+    id:seller.id,name:seller.sellerName,
+    items:order.items.filter(item=>item.sellerOrderId===seller.id)
+  })).filter(group=>group.items.length);
+  const unattributed = order.items.filter(item=>!item.sellerOrderId||!groupIds.has(item.sellerOrderId));
+  if(unattributed.length) result.push({id:'unattributed',name:'',items:unattributed});
+  return result;
+}
 const quantity = (o: Order) => o.items.reduce((sum, i) => sum + i.qty, 0);
 const deliveryStreet = (o: Order) =>
   typeof o.delivery?.street === "string" ? o.delivery.street.trim() : "";
@@ -740,6 +760,16 @@ onUnmounted(() => {
                 </header>
                 <h3>Trạng thái đơn hàng</h3>
                 <OrderTracking :status="o.statusKey" />
+                <template v-if="sellerCommerce && o.sellerOrders?.length">
+                  <h3>Phần đơn theo từng bên bán</h3>
+                  <ul class="market-seller-quote" aria-label="Trạng thái và số tiền theo từng bên bán">
+                    <li v-for="seller in o.sellerOrders" :key="seller.id">
+                      <span>{{ seller.sellerName }}</span>
+                      <strong>{{ seller.status === 'cancelled' ? 'Không thu tiền' : formatMoney(seller.total) }}</strong>
+                      <small>{{ normalizeOrderStatus(seller.status).label }}<template v-if="seller.voucherCode && seller.discount"> · Đã giảm {{ formatMoney(seller.discount) }} ({{ seller.voucherCode }})</template></small>
+                    </li>
+                  </ul>
+                </template>
                 <p v-if="o.statusNote" class="customer26-muted">
                   {{ o.statusNote }}
                 </p>
@@ -751,8 +781,10 @@ onUnmounted(() => {
                   <div v-for="c in o.combos" :key="c.comboId">{{ c.name }} × {{ c.quantity }} · {{ formatMoney(c.unitPrice * c.quantity) }}</div>
                   <small>Giá combo đã tính trong tổng đơn. Sản phẩm thành phần không tính thêm.</small>
                 </div>
+                <template v-for="sellerGroup in orderedItemGroups(o)" :key="sellerGroup.id">
+                <h4 v-if="sellerGroup.name" class="market-seller-group">{{ sellerGroup.name }}</h4>
                 <div
-                  v-for="(it,index) in o.items"
+                  v-for="(it,index) in sellerGroup.items"
                   :key="it.id+':'+index"
                   class="customer26-detail-line"
                 >
@@ -764,6 +796,7 @@ onUnmounted(() => {
                   ><small v-if="o.combos?.some(c => c.comboId === it.sourceComboId)">Thành phần combo · không tính thêm</small>
                   <strong v-else-if="it.unitPrice != null">{{ formatMoney(it.unitPrice * it.qty) }}</strong>
                 </div>
+                </template>
                 </div>
                 <div :class="v2 ? 'v2-order-side' : undefined" :style="!v2 ? { display: 'contents' } : undefined">
                 <div :class="v2 ? 'v2-order-cost' : undefined" :style="!v2 ? { display: 'contents' } : undefined">
@@ -792,8 +825,12 @@ onUnmounted(() => {
                   </div></template
                 >
                 <div class="customer26-detail-line customer212-total">
-                  <span>{{ o.statusKey === "cancelled" ? "Giá trị đơn trước khi hủy" : "Tổng thanh toán" }}</span>
+                  <span>{{ o.statusKey === "cancelled" ? "Giá trị đơn trước khi hủy" : sellerCommerce && o.sellerOrders?.some(seller => seller.status === "cancelled") ? "Tổng lúc đặt" : "Tổng thanh toán" }}</span>
                   <strong>{{ formatMoney(o.total) }}</strong>
+                </div>
+                <div v-if="nonCancelledTotals.has(o.id)" class="customer26-detail-line" data-testid="order-non-cancelled-total">
+                  <span>Tổng phần đơn không hủy</span>
+                  <strong>{{ formatMoney(nonCancelledTotals.get(o.id) ?? 0) }}</strong>
                 </div>
                 </div>
                 <div v-if="v2 && (delivery(o) || o.payment || o.statusKey === 'cancelled')" class="v2-order-receive">

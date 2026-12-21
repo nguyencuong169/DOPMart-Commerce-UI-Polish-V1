@@ -69,6 +69,8 @@ Paint the floor with `.product-media::after` on singles and `.commerce223-combo-
 
 **Catalog tools.** Above the results, show the result count once, then Sắp xếp and Lọc. Lọc opens a nonmodal anchored panel on desktop or a modal sheet on mobile. Keep quick filter, stock, price, brand, combo ingredients when available, and display mode in the panel. Count only actual filters; clearing them preserves sort. Other screens keep direct access to their distinct task or status controls (Orders, Wishlist, Notifications, Partner Market).
 
+**Seller discovery (V3 only).** Keep the seller identity with the product copy on the shelf, stage cards and shared header search, using the inherited card ink and caption role, never a new color. A missing or invalid logo uses the native store icon, not another seller’s artwork. The source control composes with the catalog keyword and category; the header preserves an explicitly chosen seller scope when it sends a new query. On product detail the linked seller opens its own booth in the existing community market (`/community?shop=<id>#v2-office-shops`), not the general product list. The “Mọi gian hàng” link restores the market list. Closed hours and out-of-stock are distinct, and the backend remains the source of purchase availability.
+
 **Page motion** has three moves, all in `components/stage-page-motion-v3.css`:
 
 1. The stage opens: header copy, panels and cards rise 20 px and appear once, in steps of 45 ms, at most four steps.

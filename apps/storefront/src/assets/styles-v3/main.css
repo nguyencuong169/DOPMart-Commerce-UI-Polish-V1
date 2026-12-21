@@ -58,5 +58,9 @@
 /* V3 role-based type, after the version-specific stage and market styles. */
 @import "./components/stage-typography-v3.css";
 
+@import "./pages/market-checkout.css";
+
+@import "./components/seller-discovery-v3.css";
+
 /* High-contrast and forced-colors support, after every other sheet. */
 @import "./base/high-contrast.css";

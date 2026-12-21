@@ -37,10 +37,11 @@ export function createLiveCommerce(base:string, storage:Storage, request=fetch) 
  }
  function expire(key:string|null){if(key&&key===token())setToken(null)}
  async function requestJson<T>(path:string,method='GET',body?:unknown,key=token()):Promise<T>{
+  const fileUpload=body instanceof FormData
   const res=await request(base+path,{
    method,cache:'no-store',redirect:'error',
-   headers:{Accept:'application/json',...(key?{Authorization:'Bearer '+key}:{}),...(body===undefined?{}:{'Content-Type':'application/json'})},
-   body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(8000),
+   headers:{Accept:'application/json',...(key?{Authorization:'Bearer '+key}:{}),...(body===undefined||fileUpload?{}:{'Content-Type':'application/json'})},
+   body:body===undefined?undefined:fileUpload?body:JSON.stringify(body),signal:AbortSignal.timeout(8000),
   })
   if(!res.ok){
    const detail=await res.json().catch(()=>null)
@@ -62,6 +63,22 @@ export function createLiveCommerce(base:string, storage:Storage, request=fetch) 
   const key=token()
   if(!key)throw Object.assign(Error('Vui lòng đăng nhập.'),{status:401})
   return api<any>(path,key,method,body)
+ }
+ async function sellerRequest<T>(path:string,method='GET',body?:unknown):Promise<T>{
+  const key=token()
+  if(!key)throw Object.assign(Error('Vui lòng đăng nhập.'),{status:401})
+  try{
+   const result=await requestJson<T>(path,method,body,key)
+   if(token()!==key)throw Error('Phiên đăng nhập đã thay đổi.')
+   return result
+  }catch(e){
+   const error=e as Error&{status?:number;detail?:unknown}
+   if(error.status===401)expire(key)
+   if(typeof error.detail==='string'&&[400,403,404,409,413].includes(error.status??0)){
+    throw Object.assign(new Error(error.detail),{status:error.status})
+   }
+   throw e
+  }
  }
  async function authenticate(mode:string,body:{name?:string;email:string;password:string}){
   if (mode==='register')await requestJson('/customer/register','POST',body,null)
@@ -215,5 +232,5 @@ export function createLiveCommerce(base:string, storage:Storage, request=fetch) 
    return response
   },onChange)
  }
- return {count,add,favorite,voucherCatalog:()=>requestJson<VoucherCatalog>('/commerce/voucher-catalog'),rebuySnapshot,addRebuyLine,token,expire,inboxRequest,inboxEvents,authenticate,logout,account,cartRows,setGuestCartChecks,setQuantity,groupEvents,promotions:()=>requestJson<any[]>('/promotions').then(rows=>rows.filter(row=>row.kind!=='shipping'))}
+ return {count,add,favorite,sellerRequest,sellerBase:base,voucherCatalog:()=>requestJson<VoucherCatalog>('/commerce/voucher-catalog'),rebuySnapshot,addRebuyLine,token,expire,inboxRequest,inboxEvents,authenticate,logout,account,cartRows,setGuestCartChecks,setQuantity,groupEvents,promotions:()=>requestJson<any[]>('/promotions').then(rows=>rows.filter(row=>row.kind!=='shipping'))}
 }

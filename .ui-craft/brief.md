@@ -241,7 +241,7 @@ Before marking work complete:
 
 ### Customer directory scope
 - Customers uses the server-paginated Admin worklist. Search runs before tier facets and pagination; Vietnamese phone formatting and country prefix match the same saved account without changing its phone number. Overview describes all registered customers, and the footer describes the active filters, never just one page of rows.
-- A customer's recorded order count and read-only history include all statuses. Tier counts use delivered orders only: 0–2 delivered, regular from 3, VIP from 10. This does not grant loyalty points or alter any saved order.
+- A customer's recorded order count and read-only history include all DOP-fulfilled statuses. Mixed orders are shown using only the DOP scope; seller-only orders are excluded. Tier counts use delivered DOP orders only: 0–2 delivered, regular from 3, VIP from 10. This does not grant loyalty points or alter any saved order.
 
 ### Category image changes
 - Save category details first without unlinking the current image if an upload or removal is pending. When the metadata write succeeded but the image request was not acknowledged, say so and retry only the image operation. A failure to reload the list is not a failed save.
@@ -278,3 +278,10 @@ Before marking work complete:
 - Create staff with one-column labeled controls in the shared modal sheet. A duplicate-email conflict belongs to the email field; associate it with the control and return focus to that field, preserving the rest of the form.
 - Protect unsaved inline access edits and an unsaved create form on in-app navigation and browser Back via the shared discard confirmation. Cancelling keeps the drafts. Confirming a discard never saves changes or affects existing sessions.
 - Staff permission saves must send the access state the admin reviewed (role and enabled flag); the API compares it atomically before saving. A stale editor blocks further writes for that row until reloaded, targets that employee only, and leaves unrelated drafts, sessions and audit entries intact on conflict.
+
+### Gian hàng liên kết tự vận hành
+
+- Gian hàng mới gắn tài khoản chủ quầy và chờ DOP duyệt. DOP duyệt hoặc đổi trạng thái nhận đơn; không sửa hồ sơ, sản phẩm, tồn kho, giá hay voucher của chủ quầy. Gian hàng chưa gắn tài khoản giữ luồng quản trị cũ.
+- Danh mục kho DOP và API ghi sản phẩm, hình ảnh, điều chỉnh tồn, phiếu nhập và cấu hình Combo phải loại SKU do chủ gian hàng tự vận hành. Chủ gian hàng theo dõi tồn và giao hàng trên phần đơn của mình. Không ghi phiếu nhập hay tính giá vốn thay chủ quầy.
+- Màn Đơn hàng, chuông quản trị, lịch sử giao dịch khách hàng và biên lai 80mm chỉ có phần do DOP xử lý. Đơn gộp được đánh dấu phạm vi DOP; tổng tiền, trạng thái và nút thao tác không đại diện phần do gian hàng tự giao.
+- Bảng doanh thu riêng của gian hàng liên kết chỉ cấp cho Super Admin và Quản lý cửa hàng. Dùng các phần đơn đã giao thuộc quầy tự vận hành, theo `completedAt` và khung giờ Việt Nam, tính tiền hàng sau giảm giá, không tính phí giao. Dùng số đã lưu lúc đặt đơn, không ghép lại qua giá hiện hành. Không hiển thị thông tin người nhận ở bảng tổng hợp và chưa thu phí sàn.

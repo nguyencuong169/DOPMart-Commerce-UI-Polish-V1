@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { notificationDestination } from '../src/utils/notificationDestination';
+import { notificationDestination, sellerOrderFromSearch, sellerOrderLinkId } from '../src/utils/notificationDestination';
 
 describe('Storefront notification destination', () => {
   it('links only to supported order and group views and the deals page', () => {
@@ -8,10 +8,21 @@ describe('Storefront notification destination', () => {
     expect(notificationDestination('/orders?order=order%3A123')).toBe('/orders?order=order%3A123');
     expect(notificationDestination('/group-order/Office_1-new')).toBe('/group-order/Office_1-new');
   });
+  it('allows the canonical seller destination only on versions with seller workspace support',()=>{
+    const path='/my-store?order=seller-part_42';
+    expect(notificationDestination(path)).toBe(path);
+    expect(notificationDestination(path,false)).toBeNull();
+    expect(sellerOrderFromSearch('order=seller-part_42')).toBe('seller-part_42');
+    expect(sellerOrderFromSearch('order=a&order=b')).toBeNull();
+    expect(sellerOrderFromSearch('order=a&next=a')).toBeNull();
+    expect(sellerOrderLinkId(['part1'])).toBeNull();
+  });
   it.each([
     null, {}, '', '/deals?outside=1', '/deals#details', '/deals\n', 'https://example.com/orders?order=1', '//example.com/path',
     '/\\example.com/orders?order=1', '/orders?order=1&rebuy=1', '/orders?order=1#order',
     '/orders?order=a%0A', '/orders?order=a%2F..', '/orders?order=x%', '/orders?order=',
     '/orders?order=1\n', '/group-order/ABC\n', '/group-order/ABC?ignored=1', '/account',
+    '/my-store', '/my-store?order=', '/my-store?order=a&order=b', '/my-store?order=a#seller',
+    '/my-store?order=a%2Fb', '/my-store?order=a%0A', '/my-store?order=a\n', '/my-store?order='+'a'.repeat(101),
   ])('rejects invalid or unrelated destination %s', href => expect(notificationDestination(href)).toBeNull());
 });

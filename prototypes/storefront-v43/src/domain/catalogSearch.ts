@@ -1,6 +1,6 @@
 // Search behavior mirrored from apps/storefront/src/utils/smartSearch.ts.
 interface SearchProduct {
-  name:string; brand:string; unit:string; category:string; isFeatured:boolean; keywords?:string;
+  name:string; brand:string; unit:string; category:string; isFeatured:boolean; keywords?:string; sellerName?:string;
   inventory?:{availableQuantity?:number; quantity?:number};
 }
 
@@ -43,11 +43,13 @@ export function rankProducts<T extends SearchProduct>(products:readonly T[],quer
     const alias=brandAliases(product);
     const keywords=new Set(searchTokens(product.keywords??'').split(' ').filter(word=>/^[a-z]+$/.test(word)));
     const core=new Set((name+' '+brand+' '+unit+' '+alias).split(' '));
+    const seller=searchTokens(product.sellerName??'').split(' ');
     const terms=new Set((category+' '+name+' '+brand+' '+unit+' '+alias).split(' '));
     let score=0,approximate=false,miss=false;
     for(const token of tokens){
       if(core.has(token))score+=12;
       else if(terms.has(token))score+=7;
+      else if(seller.includes(token))score+=6;
       else if(token.length>=2&&/^[a-z]+$/.test(token)&&[...core].some(word=>word.startsWith(token)))score+=5;
       else if(token.length>=3&&/^[a-z]+$/.test(token)&&category.split(' ').some(word=>word.startsWith(token)))score+=3;
       else if(keywords.has(token))score+=3;

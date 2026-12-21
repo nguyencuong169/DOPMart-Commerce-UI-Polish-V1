@@ -62,7 +62,7 @@ function zipFiles(files: Record<string, string>) {
   return output;
 }
 
-function sheetXml(rows: unknown[][], validation = false) {
+function sheetXml(rows: unknown[][], firstDataRow = 0) {
   const rowXml = rows.map((row, rowIndex) => {
     const cells = row.map((value, colIndex) => {
       const ref = columnName(colIndex) + (rowIndex + 1);
@@ -71,8 +71,8 @@ function sheetXml(rows: unknown[][], validation = false) {
     }).join("");
     return `<row r="${rowIndex + 1}">${cells}</row>`;
   }).join("");
-  const validationXml = validation
-    ? '<dataValidations count="1"><dataValidation type="list" allowBlank="1" showErrorMessage="1" errorTitle="Danh mục không hợp lệ" error="Hãy chọn danh mục trong danh sách" sqref="C3:C502"><formula1>CategoryOptions</formula1></dataValidation></dataValidations>'
+  const validationXml = firstDataRow
+    ? `<dataValidations count="1"><dataValidation type="list" allowBlank="1" showErrorMessage="1" errorTitle="Danh mục không hợp lệ" error="Hãy chọn danh mục trong danh sách" sqref="C${firstDataRow}:C502"><formula1>CategoryOptions</formula1></dataValidation></dataValidations>`
     : "";
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetViews><sheetView showGridLines="1" workbookViewId="0"/></sheetViews><sheetFormatPr defaultRowHeight="20"/><sheetData>${rowXml}</sheetData>${validationXml}</worksheet>`;
 }
@@ -105,13 +105,29 @@ export function buildProductImportTemplate(categories: TemplateCategory[]) {
     ["Lưu ý", "", "Nhập trực tiếp tệp .xlsx, chỉ đọc sheet Nhap san pham. Tối đa 500 dòng sản phẩm và 5 MB.", ""],
     ["Lưu ý", "", "Giữ nguyên tiêu đề cột. Dán giá trị thay cho công thức; ô tùy chọn bỏ trống sẽ giữ dữ liệu của SKU hiện có.", ""],
   ];
-  const workbook = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView/></bookViews><sheets><sheet name="${PRODUCT_IMPORT_SHEET}" sheetId="1" r:id="rId1"/><sheet name="Danh muc" sheetId="2" r:id="rId2"/><sheet name="Huong dan" sheetId="3" r:id="rId3"/></sheets><definedNames><definedName name="CategoryOptions">'Danh muc'!$A$2:$A$${Math.max(2, activeCategories.length + 1)}</definedName></definedNames></workbook>`;
+  return encodeImportTemplate(inputRows, categoryRows, guideRows);
+}
+
+export function buildSellerProductImportTemplate(categories: TemplateCategory[], columns: string[], drafts?: unknown[][]) {
+  const categoryRows=[['Tên danh mục','Mã danh mục'],
+    ...categories.filter(c=>c.id && c.id!=='combo').map(c=>[c.name,c.id])];
+  return encodeImportTemplate([columns,...(drafts??[])],categoryRows,[
+    ['Mỗi tệp tối đa 100 sản phẩm. Giữ nguyên tên và thứ tự các cột.'],
+    [drafts?'Không sửa hoặc xóa mã hệ thống đã điền sẵn. Chỉ sửa thông tin của dòng cần cập nhật.':'Để trống cột mã hệ thống. Mã được cấp tự động sau khi lưu.'],
+    ['Dòng mới được lưu ẩn với tồn bằng 0. Chỉ cập nhật sản phẩm đang ẩn.'],
+    ['Ô giá gốc, thương hiệu, mô tả để trống sẽ giữ lại giá trị cũ. Giá nhập bằng số nguyên VND, không dấu phân cách.'],
+    ['Không ghi số tồn hay ảnh trong bảng. Cập nhật riêng sau khi lưu.'],
+  ],2);
+}
+
+function encodeImportTemplate(inputRows: unknown[][], categoryRows: unknown[][], guideRows: unknown[][], firstDataRow=3) {
+  const workbook = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView/></bookViews><sheets><sheet name="${PRODUCT_IMPORT_SHEET}" sheetId="1" r:id="rId1"/><sheet name="Danh muc" sheetId="2" r:id="rId2"/><sheet name="Huong dan" sheetId="3" r:id="rId3"/></sheets><definedNames><definedName name="CategoryOptions">'Danh muc'!$A$2:$A$${Math.max(2, categoryRows.length)}</definedName></definedNames></workbook>`;
   const files: Record<string, string> = {
     "[Content_Types].xml": '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet3.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
     "_rels/.rels": '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>',
     "xl/workbook.xml": workbook,
     "xl/_rels/workbook.xml.rels": '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet3.xml"/></Relationships>',
-    "xl/worksheets/sheet1.xml": sheetXml(inputRows, true),
+    "xl/worksheets/sheet1.xml": sheetXml(inputRows, firstDataRow),
     "xl/worksheets/sheet2.xml": sheetXml(categoryRows),
     "xl/worksheets/sheet3.xml": sheetXml(guideRows),
   };

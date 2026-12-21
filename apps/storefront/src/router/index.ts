@@ -67,6 +67,11 @@ export const router = createRouter({ history: createWebHistory(routeBase),
   { name: 'deals', path: '/deals', component: DealsPage },
   { name: 'catalog', path: '/products', component: CatalogPage },
   { name: 'pdp', path: '/product', component: ProductDetailPage },
+  ...(__STOREFRONT_DESIGN__ !== 'v2' ? [{
+    name: 'seller', path: '/my-store',
+    component: __STOREFRONT_DESIGN__ === 'v3' ? () => import('../design-v3/StageSellerConsole.vue')
+      : () => import('../pages/SellerConsolePage.vue'),
+  }] : []),
   ...(__STOREFRONT_DESIGN__ !== 'v1' ? [
     { name: 'stage-community', path: '/community', alias: '/partner-stores', component: () => import('@storefront-stage/OfficeStage.vue') },
     { name: 'stage-news', path: '/news', component: () => import('@storefront-stage/OfficeStage.vue') },
@@ -83,7 +88,7 @@ router.beforeEach(async to=>{
     return false;
   }
   if(remote)await restoreSession();
-  const customerOnly=['account','orders','checkout','group-order'].includes(String(to.name))
+  const customerOnly=['account','orders','checkout','group-order','seller'].includes(String(to.name))
     || (!groupStage && to.name==='group-orders');
   return remote&&customerOnly&&!connected.value?{name:'login',query:{redirect:to.fullPath}}:true;
 });

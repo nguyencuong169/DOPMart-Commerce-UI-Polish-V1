@@ -15,11 +15,16 @@ BEGIN
      OR to_regclass('public."CustomerNotificationPreference"') IS NULL
      OR to_regclass('public."AnnouncementCampaign"') IS NULL
      OR to_regclass('public."PartnerStore"') IS NULL
+     OR to_regclass('public."SellerOrder"') IS NULL
+     OR to_regclass('public."PartnerVoucher"') IS NULL
      OR NOT EXISTS (
        SELECT 1 FROM information_schema.columns
        WHERE table_schema='public' AND table_name='Order' AND column_name='sourceChannel'
      ) THEN
     RAISE EXCEPTION 'Demo DML requires current ddl.sql in the same transaction; do not seed an existing shop DB.';
+  END IF;
+  IF EXISTS (SELECT 1 FROM "Staff") OR EXISTS (SELECT 1 FROM "Customer") OR EXISTS (SELECT 1 FROM "Order") THEN
+    RAISE EXCEPTION 'Demo DML requires an empty demo schema; no data inserted.';
   END IF;
 END
 $demo_schema$;
@@ -763,3 +768,20 @@ INSERT INTO "CustomerNotificationPreference"("customerId",news,promotions,"updat
 VALUES ('seed-customer-2',false,false,NOW()-INTERVAL '1 day');
 INSERT INTO "StaffNotificationRead"("notificationId","staffId")
 VALUES ('demo-staff-notification-order','seed-staff-2');
+
+-- Synthetic marketplace fixture only. Existing catalogue/combos remain unchanged.
+INSERT INTO "PartnerStore" ("id","name","tagline","description","status","ownerCustomerId","operationsContact","sortOrder","updatedAt")
+VALUES ('gian-hang-demo-tu-giao','Quầy Xế Chiều Demo','Gian hàng tự giao','Dữ liệu thử: chủ quầy quản lý hàng và giao riêng.','ACTIVE','seed-customer-3','Liên hệ vận hành thử',4,NOW());
+
+INSERT INTO "Product" ("id","name","unit","baseUnit","brand","origin","shelfLife","calories","sugar","sodium","protein","category","badge","desc","price","active","imagePath","partnerStoreId")
+VALUES ('demo-seller-poca-68','Đậu phộng Poca cốt dừa','Gói 68g','Gói 68g','Poca','Việt Nam','6 tháng','','','','','dry','','Gói 68g bán và giao trực tiếp bởi Quầy Xế Chiều Demo.',9000,true,'uploads/products/sku-22348/packshot.webp','gian-hang-demo-tu-giao');
+
+INSERT INTO "ProductUnit" ("id","productId","name","multiplier","price","imagePath","isDefault")
+VALUES ('demo-seller-poca-68-unit','demo-seller-poca-68','Gói 68g',1,9000,'uploads/products/sku-22348/packshot.webp',true);
+
+INSERT INTO "Inventory" ("productId","quantity","reservedQuantity","updatedAt")
+VALUES ('demo-seller-poca-68',24,0,NOW());
+INSERT INTO "StockMovement" ("id","productId","delta","reason","sellerCustomerId","sellerOperationKey")
+VALUES ('demo-seller-opening','demo-seller-poca-68',24,'SELLER_DEMO_OPENING','seed-customer-3','demo-seller-opening');
+INSERT INTO "PartnerVoucher" ("id","partnerStoreId","code","kind","value","minimum","quantityLimit","active")
+VALUES ('demo-seller-voucher','gian-hang-demo-tu-giao','XECHIEU2K','fixed',2000,9000,20,true);

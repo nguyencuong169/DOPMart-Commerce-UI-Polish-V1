@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { displayedSellerGroups, productSeller } from "../utils/v1SellerDisplay";
 import { stageTone } from '@storefront-pack-tone';
 import BreadcrumbTrail from "../components/common/BreadcrumbTrail.vue";
 import EmptyState from "../components/common/EmptyState.vue";
@@ -59,6 +60,7 @@ import CartGroupEntry from "../components/common/CartGroupEntry.vue";
 setShoppingMode("personal");
 const v2 = __STOREFRONT_DESIGN__ !== "v1";
 const v3 = __STOREFRONT_DESIGN__ === "v3";
+const sellerCommerce = !v2 || v3;
 const cartTitle = computed(() => groupMenuVisible.value ? "Giỏ cá nhân" : "Giỏ hàng");
 const budgetOptions = [
   { value: 0, label: "Mọi mức giá" },
@@ -84,6 +86,15 @@ const comboOffers = computed(() =>
 );
 const enriched = computed(() => totals.value.enriched);
 const selected = computed(() => totals.value.selectedItems);
+const sellerCartGroups = computed(() => displayedSellerGroups(enriched.value, row => row.product, sellerCommerce));
+const hasPartnerSelection = computed(() => sellerCommerce && selected.value.some(row => productSeller(row.product).storeId));
+const hasSelfFulfilledSelection = computed(() => sellerCommerce && selected.value.some(row => productSeller(row.product).selfFulfilled));
+const promotionSubtotal = computed(() => hasPartnerSelection.value
+  ? selected.value.filter(row => !productSeller(row.product).storeId).reduce((sum, row) => sum + row.lineTotal, 0)
+  : totals.value.subtotal);
+
+const acceptsDopVoucher = computed(() => !hasPartnerSelection.value || promotionSubtotal.value > 0);
+
 const rawQty = (id: string) => commerce.cart.find((i) => i.id === id)?.qty ?? 0;
 const quantityNeedsReview = (id: string, stock: number) =>
   needsCartQuantityReview(rawQty(id), stock);
@@ -141,8 +152,8 @@ onMounted(async () => {
   }
 });
 const voucherProgress = computed(() =>
-  selected.value.length
-    ? computeVoucherProgress(totals.value.subtotal, availablePromos.value)
+  promotionSubtotal.value > 0
+    ? computeVoucherProgress(promotionSubtotal.value, availablePromos.value)
     : null,
 );
 const allChecked = computed(
@@ -161,7 +172,7 @@ const totalLabel = computed(() => personalCartStatus.value === "stale" ? "Tạm 
 const manualVoucher = ref(checkoutDraft.voucher ?? "");
 if (v2) watch(() => checkoutDraft.voucher, (code) => { manualVoucher.value = code ?? ""; });
 function keepVoucher() {
-  if (!selected.value.length || busy.value) return;
+  if (!selected.value.length || busy.value || !acceptsDopVoucher.value) return;
   const code = manualVoucher.value.trim().toUpperCase();
   if (!code) return;
   checkoutDraft.voucher = code;
@@ -312,7 +323,12 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id));
               <span>Sản phẩm</span><span>Đơn giá</span><span>Số lượng</span
               ><span>Thành tiền</span><span></span>
             </div>
-            <article v-for="item in enriched" :key="item.id" class="cart25-row">
+            <template v-for="sellerGroup in sellerCartGroups" :key="sellerGroup.storeId ? 'seller:' + sellerGroup.storeId : 'dop'">
+              <h3 v-if="sellerGroup.name" class="market-seller-group" :data-store-id="sellerGroup.storeId ?? ''">
+                {{ sellerGroup.name }}
+                <small>{{ sellerGroup.lines.length }} mặt hàng · {{ sellerGroup.selfFulfilled ? 'Gian hàng tự giao' : 'DOP Mart giao' }}</small>
+              </h3>
+            <article v-for="item in sellerGroup.lines" :key="item.id" class="cart25-row">
               <div class="cart25-product">
                 <label class="purchase-check cart25-item-check"
                   ><input
@@ -395,6 +411,7 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id));
                 <Trash2 :size="19" aria-hidden="true" />
               </button>
             </article>
+            </template>
             <div class="cart25-selection" :class="{ 'sr-only': v2 }" aria-live="polite">
               Đã chọn <strong>{{ selectedCount }}</strong> sản phẩm
               <span v-if="!selectedCount">· Chọn sản phẩm để thanh toán</span
@@ -488,8 +505,9 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id));
             :coupon-code="checkoutState.coupon?.code"
             :grand-total="totals.grandTotal"
           />
-          <p v-if="customer.remote && !v2" class="purchase-note">
-            <Truck :size="18" aria-hidden="true" /> Miễn phí giao hàng nội bộ văn phòng. Ưu đãi được xác nhận tại bước thanh toán.
+          <p v-if="customer.remote && (!v2 || (v3 && hasPartnerSelection))" class="purchase-note">
+            <Truck :size="18" aria-hidden="true" />
+            {{ hasSelfFulfilledSelection ? 'Quầy tự vận hành sẽ giao phần của mình. Phí giao (nếu có) và ưu đãi được xác nhận tại bước thanh toán.' : hasPartnerSelection ? 'DOP Mart giao hàng. Ưu đãi kiểm tra riêng theo bên bán ở bước thanh toán.' : 'Miễn phí giao hàng nội bộ văn phòng. Ưu đãi được xác nhận tại bước thanh toán.' }}
           </p>
           <div v-else-if="!customer.remote" class="cart25-voucher">
             <button
@@ -510,14 +528,14 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id));
               Bỏ mã
             </button>
           </div>
-          <div v-if="v2 && customer.remote" class="v2-cart-voucher">
-            <input v-model="manualVoucher" class="checkout-input" type="text" aria-label="Mã ưu đãi"
-              placeholder="Nhập mã ưu đãi" maxlength="50" autocapitalize="characters"
+          <div v-if="v2 && customer.remote && acceptsDopVoucher" class="v2-cart-voucher">
+            <input v-model="manualVoucher" class="checkout-input" type="text" :aria-label="hasPartnerSelection ? 'Voucher DOP Mart' : 'Mã ưu đãi'"
+              :placeholder="hasPartnerSelection ? 'Voucher DOP Mart' : 'Nhập mã ưu đãi'" maxlength="50" autocapitalize="characters"
               :disabled="busy || !selected.length" @keydown.enter.prevent="keepVoucher" />
             <button type="button" class="purchase-btn" :disabled="busy || !selected.length || !manualVoucher.trim()"
               @click="keepVoucher">Chọn mã</button>
           </div>
-          <div v-if="v2 && customer.remote" class="v2-cart-voucher-meta">
+          <div v-if="v2 && customer.remote && acceptsDopVoucher" class="v2-cart-voucher-meta">
             <p v-if="voucherProgress && (!checkoutDraft.voucher || checkoutDraft.voucher === voucherProgress.code)" class="v2-cart-voucher-hint">
               {{ voucherProgress.unlocked ? 'Đã đạt mức tối thiểu cho mã ' + voucherProgress.code + '.' : voucherProgress.label }}
             </p>

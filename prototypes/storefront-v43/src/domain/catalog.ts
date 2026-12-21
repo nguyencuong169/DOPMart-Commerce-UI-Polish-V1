@@ -1,6 +1,7 @@
 import { shallowRef } from 'vue'
 import type { LiveCatalog, LiveCatalogState } from '../services/liveCatalog.ts'
 import { rankProducts } from './catalogSearch.ts'
+import { sellerSourceMatches, type SellerSource, type SellerSummary } from './seller.ts'
 import { unitArtwork } from './catalogArtwork.ts'
 
 export type ItemId = number | string
@@ -21,6 +22,7 @@ export interface Product extends ProductSeed {
  amount: string
  originalPrice?: number
  brand?: string
+ partnerStore?: SellerSummary
  sourceId?: string
  image?: string
  basePrice?: number
@@ -47,6 +49,7 @@ export interface Combo extends ComboSeed {
  price: number
  originalPrice: number
  brand?: string
+ partnerStore?: SellerSummary
  sourceId?: string
  available?: number
  isFeatured?: boolean
@@ -205,10 +208,11 @@ function stableKey(value:string):number {
 // unit is reserved or released. Physical stock is not a sellable quantity.
 const liveStockRevision=shallowRef(0)
 const retainedCatalogStock=new Set<number>()
-export function cardStockState(id:ItemId):'held'|'sold-out'|null{
+export function cardStockState(id:ItemId):'held'|'sold-out'|'seller-closed'|null{
  void liveStockRevision.value
  if(typeof id!=='number')return null
  const p=catalog[id]
+ if(p?.partnerStore?.isOpenNow===false)return 'seller-closed'
  if(!p?.sourceId || (p.available??0)>0)return null
  return (p.physicalStock??0)>=(p.multiplier??1)?'held':'sold-out'
 }
@@ -223,6 +227,7 @@ export function refreshCatalogStock(data:LiveCatalog){
   }
   for(const key of [id,...liveUnitOptions(id).slice(1)]){
    const p=catalog[key]
+   if(row)p.partnerStore=row.partnerStore
    p.onHand=row?.onHand??0
    p.physicalStock=row?.physicalStock
    p.available=Math.floor(p.onHand/(p.multiplier??1))
@@ -245,7 +250,7 @@ export function activateLiveCatalog(data:LiveCatalog|null){
  if(!data)return
  const types=new Map<string,number>()
  const names=new Map(data.categories.map(c=>[c.id,c.name]))
- const usedCategories=new Set(data.products.filter(p=>!p.components&&(p.available>0||(p.physicalStock??0)>=p.multiplier)).map(p=>p.category))
+ const usedCategories=new Set(data.products.filter(p=>!p.components&&p.partnerStore?.isOpenNow!==false&&(p.available>0||(p.physicalStock??0)>=p.multiplier)).map(p=>p.category))
  for(const id of [...new Set([...names.keys(),...usedCategories])]){
   if(!usedCategories.has(id))continue
   const key=stableKey(id)
@@ -264,7 +269,7 @@ export function activateLiveCatalog(data:LiveCatalog|null){
   liveItemKeys.set(row.id,id)
   catalog[id]={id,name:row.name,unit:row.unit,price:row.price,desc:cleanLiveDescription(row.desc),cat:types.get(row.category)??0,
    shop:liveShopForCategory(row.category),theme:row.category==='drinks'?0:5,facts:[],amount:row.unit,originalPrice:row.oldPrice,
-   sourceId:row.id,brand:row.brand,baseUnit:row.baseUnit,basePrice:row.basePrice,onHand:row.onHand,physicalStock:row.physicalStock,multiplier:row.multiplier,image:row.image,available:row.available,
+   sourceId:row.id,brand:row.brand,partnerStore:row.partnerStore,baseUnit:row.baseUnit,basePrice:row.basePrice,onHand:row.onHand,physicalStock:row.physicalStock,multiplier:row.multiplier,image:row.image,available:row.available,
    unitKey:row.saleUnits[0]?.id,defaultSale:row.saleUnits.find(u=>u.isDefault)??row.saleUnits.find(u=>u.multiplier===1)}
   if(row.saleUnits.length>1){
    const keys=[id]
@@ -301,7 +306,7 @@ export function activateLiveCatalog(data:LiveCatalog|null){
   const quantities=row.components.map(p=>p.qty)
   const combo={key,name:row.name,unit:row.unit,price:row.price,desc:cleanLiveDescription(row.desc),parts,quantities,
    displayParts:parts.map(id=>defaultArtIds.get(id)??id),
-   originalPrice:row.oldPrice??row.price,sourceId:row.id,brand:row.brand,isFeatured:row.isFeatured,isNew:row.isNew,available:row.available}
+   originalPrice:row.oldPrice??row.price,sourceId:row.id,brand:row.brand,partnerStore:row.partnerStore,isFeatured:row.isFeatured,isNew:row.isNew,available:row.available}
   liveItemKeys.set(row.id,key)
   comboByKey[key]=combo
   liveCombos.push(combo)
@@ -336,20 +341,20 @@ export function commerceRowItemId(row:{
 export const comboDisplayParts=(item:Pick<Combo,'parts'|'displayParts'>)=>item.displayParts??item.parts
 export const itemCount=(item:Product|Combo)=>item.parts?(item.quantities??item.parts.map(()=>1)).reduce((a,b)=>a+b,0):1
 
-export function findCatalog(query: string, category: number, store: number | null) {
+export function findCatalog(query: string, category: number, store: number | null, source:SellerSource='all') {
  if(catalogState!=='demo'){
   const categoryIds=new Map(liveCategories.map(c=>[c.value,c.id]))
   const tags=liveCategories.map(c=>({id:c.id,name:c.label}))
   const featured=new Set(liveFeatured)
   const products=category===categories.length?[]:rankProducts(browseProductIds(store)
-   .filter(id=>!category||catalog[id].cat===category)
+   .filter(id=>(!category||catalog[id].cat===category)&&sellerSourceMatches(source,catalog[id].partnerStore))
    .map(id=>{
     const p=catalog[id]
-    return {id,name:p.name,brand:p.brand??'',keywords:p.desc,unit:[p.unit,p.baseUnit].filter(Boolean).join(' '),category:categoryIds.get(p.cat)??'',
+    return {id,name:p.name,brand:p.brand??'',sellerName:p.partnerStore?.name,keywords:p.desc,unit:[p.unit,p.baseUnit].filter(Boolean).join(' '),category:categoryIds.get(p.cat)??'',
      inventory:{availableQuantity:p.available??0},isFeatured:featured.has(id)}
    }),query,tags).map(hit=>hit.product.id)
-  const sets=store===null&&(!category||category===categories.length)?rankProducts(browseCombos().map(c=>({
-   key:c.key,name:c.name,brand:c.brand??'',keywords:c.desc,unit:[c.unit,...c.parts.map(id=>catalog[id].name)].join(' '),
+  const sets=store===null&&(!category||category===categories.length)?rankProducts(browseCombos().filter(c=>sellerSourceMatches(source,c.partnerStore)).map(c=>({
+   key:c.key,name:c.name,brand:c.brand??'',sellerName:c.partnerStore?.name,keywords:c.desc,unit:[c.unit,...c.parts.map(id=>catalog[id].name)].join(' '),
    category:'combo',isFeatured:!!c.isFeatured,inventory:{availableQuantity:c.available??0},
   })),query).map(hit=>hit.product.key):[]
   return {products,sets}

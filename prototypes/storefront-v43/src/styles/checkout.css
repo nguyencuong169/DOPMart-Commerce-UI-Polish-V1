@@ -82,3 +82,14 @@
  .shop-sections.more-before{--alpha-l:0}
  .shop-sections.more-after{--alpha-r:0}
 }
+
+/* Seller grouping stays inside the native V43 cart and review surfaces. */
+.v43-seller-groups,.v43-seller-breakdown{display:grid;min-inline-size:0;gap:var(--space-3)}
+.v43-seller-group{min-inline-size:0;padding-block-start:var(--space-2);border-block-start:1px solid var(--divider)}
+.v43-seller-heading{
+ display:flex;align-items:baseline;justify-content:space-between;gap:var(--space-2);margin:0;
+ color:var(--on-brand);font-size:var(--label);font-weight:700;overflow-wrap:anywhere
+}
+.v43-seller-heading small{color:var(--secondary);font-size:.72rem}
+.v43-seller-breakdown .price-row{min-block-size:0;margin:0}
+.v43-seller-breakdown h3,.v43-seller-breakdown p{margin:0}

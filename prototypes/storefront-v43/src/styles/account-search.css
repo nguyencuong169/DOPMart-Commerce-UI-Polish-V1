@@ -149,3 +149,5 @@
 }
 .auth-page .content-heading h1::after,
 #drawer.search-drawer .dialog-head h2[data-drawer-title]::after {content:none}
+
+#results .search-item .search-seller-name{font-weight:700;color:var(--on-brand)}

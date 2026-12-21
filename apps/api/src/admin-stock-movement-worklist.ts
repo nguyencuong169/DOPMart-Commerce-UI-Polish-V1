@@ -34,7 +34,10 @@ export async function loadStockMovementWorklist(tx: Prisma.TransactionClient, qu
     m.id, m."productId", p.name, m.reason, m."staffId", staff.name, m.delta::text,
     to_char(${localDate}, 'HH24:MI DD/MM/YYYY'), to_char(${localDate}, 'DD/MM/YYYY HH24:MI')
   ), NFD)), ${'đ' + marks}, 'd'), ${search}) > 0` : Prisma.empty;
-  const where = Prisma.sql`WHERE TRUE ${period} ${keyword}`;
+  const where = Prisma.sql`WHERE NOT EXISTS (
+    SELECT 1 FROM "Product" item JOIN "PartnerStore" seller ON seller.id=item."partnerStoreId"
+    WHERE item.id=m."productId" AND seller."ownerCustomerId" IS NOT NULL
+  ) ${period} ${keyword}`;
   const [{total}] = await tx.$queryRaw<{total:bigint}[]>`SELECT count(*) AS total FROM ${sources} ${where}`;
   const count = Number(total);
   const totalPages = Math.max(1, Math.ceil(count / limit));

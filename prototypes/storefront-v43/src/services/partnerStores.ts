@@ -24,6 +24,7 @@ export interface PartnerStore {
  dailyHours?: string
  availability: PartnerAvailability
  isOpenNow: boolean
+ selfFulfilled?: boolean
  activeProductCount: number
  availableProductCount: number
  menu: PartnerDish[]
@@ -42,7 +43,7 @@ export function readPartnerStore(raw: unknown, base = '/api'): PartnerStore {
  return {
   id: text(raw.id), name: text(raw.name), tagline: text(raw.tagline), description: text(raw.description),
   ownerName: text(raw.ownerName), contactInfo: text(raw.contactInfo), dailyHours: text(raw.dailyHours) || undefined,
-  availability, isOpenNow, activeProductCount: count(raw.activeProductCount),
+  availability, isOpenNow, selfFulfilled:raw.selfFulfilled===true, activeProductCount: count(raw.activeProductCount),
   availableProductCount: isOpenNow ? count(raw.availableProductCount) : 0,
   menu: parseLiveCatalog(raw.previewProducts, [], base).products.filter(p => p.category !== 'combo').map(p => ({
    id: p.id, name: p.name, unit: p.unit, unitId: p.saleUnits[0]?.id, price: p.price, oldPrice: p.oldPrice, image: p.image,

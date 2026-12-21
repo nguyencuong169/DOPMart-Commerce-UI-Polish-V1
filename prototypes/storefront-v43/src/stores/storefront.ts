@@ -3,11 +3,12 @@ import { defineStore } from 'pinia'
 import { reactive, watch } from 'vue'
 import { localStorefront, bestSellers } from '../services/storefront'
 import { catalogState } from '../domain/catalog'
+import type { SellerSource } from '../domain/seller'
 import type { Chrome } from '../App.vue'
 
 export const useShellStore=defineStore('shell',()=>{
  const chrome=reactive<Chrome>({view:'home', department:-1, panel:'', count:0,group:false,locked:false,member:'',groupShortcut:null,groupMode:null})
- const search=reactive({category:0,query:''})
+ const search=reactive({category:0,query:'',source:'all' as SellerSource})
  return {chrome,search}
 })
 export const useShoppingStore=defineStore('shopping',()=>{

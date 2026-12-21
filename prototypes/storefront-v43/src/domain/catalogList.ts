@@ -1,10 +1,11 @@
 import { browseCombos, catalog, liveCategories, liveFeatured, liveIds, liveNew, showCatalogProduct, type ItemId } from './catalog.ts'
 import { clampPage, DEFAULT_FILTERS, PAGE_SIZE, readCatalogQuery, writeCatalogQuery, type CatalogFilters } from './catalogNavigation.ts'
 import { rankProducts } from './catalogSearch.ts'
+import { sellerSourceMatches, type SellerSummary } from './seller.ts'
 import { newFilter } from './shelf.ts'
 
 export interface CatalogListItem {
- id:ItemId; name:string; brand:string; unit:string; category:string; keywords?:string;
+ id:ItemId; name:string; brand:string; unit:string; category:string; keywords?:string; partnerStore?:SellerSummary;
  price:number; oldPrice?:number; inStock:boolean; isNew:boolean; isFeatured:boolean
 }
 export interface CatalogListCategory { id:string; name:string; icon?:string }
@@ -18,7 +19,7 @@ const matchesCategory=(p:CatalogListItem,id:string)=>id==='all'||(id==='sale'
  ?(p.oldPrice??0)>p.price:p.category===id)
 
 export function filterCatalogList(products:readonly CatalogListItem[],categories:readonly CatalogListCategory[],filters:CatalogFilters){
- const hits=rankProducts(products.filter(p=>p.inStock).map(p=>({...p,inventory:{availableQuantity:1}})),filters.query,categories)
+ const hits=rankProducts(products.filter(p=>p.inStock&&sellerSourceMatches(filters.source,p.partnerStore)).map(p=>({...p,sellerName:p.partnerStore?.name,inventory:{availableQuantity:1}})),filters.query,categories)
  const withoutBrand=hits.filter(({product:p})=>
   (filters.quick!=='featured'||p.isFeatured)&&(filters.quick!=='new'||p.isNew)&&
   (filters.quick!=='sale'||(p.oldPrice??0)>p.price)&&(!filters.maxPrice||p.price<=filters.maxPrice))
@@ -48,12 +49,12 @@ export function liveCatalogList(filters:CatalogFilters){
  const newItems=new Set(liveNew),featured=new Set(liveFeatured)
  const rows:CatalogListItem[]=liveIds.map(id=>{
   const p=catalog[id]
-  return {id,name:p.name,brand:p.brand??'',keywords:p.desc,unit:[p.unit,p.baseUnit].filter(Boolean).join(' '),category:foundCategory.get(p.cat)??'',
+  return {id,name:p.name,brand:p.brand??'',partnerStore:p.partnerStore,keywords:p.desc,unit:[p.unit,p.baseUnit].filter(Boolean).join(' '),category:foundCategory.get(p.cat)??'',
    price:p.price,oldPrice:p.originalPrice,inStock:showCatalogProduct(id),isNew:newItems.has(id),isFeatured:featured.has(id)}
  })
  for(const c of filters.category==='combo'?browseCombos():[]){
   if(!c.sourceId)continue
-  rows.push({id:c.key,name:c.name,brand:c.brand??'',unit:c.unit,category:'combo',
+  rows.push({id:c.key,name:c.name,brand:c.brand??'',partnerStore:c.partnerStore,unit:c.unit,category:'combo',
    price:c.price,oldPrice:c.originalPrice,inStock:(c.available??0)>0,isNew:!!c.isNew,isFeatured:!!c.isFeatured})
  }
  const result=filterCatalogList(rows,catalogListCategories(),filters)

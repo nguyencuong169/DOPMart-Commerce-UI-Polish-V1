@@ -12,9 +12,14 @@ export async function rankCatalogSales(db: Pick<PrismaClient | Prisma.Transactio
  // No order/customer data (or absolute sales volumes) leave the public API.
  const ranked = await db.$queryRaw<{id:string}[]>`
   SELECT i."productId" AS id FROM "OrderItem" i JOIN "Order" o ON o.id=i."orderId"
-  WHERE o.status='completed'
-    AND COALESCE(o."completedAt", o."createdAt") >= (CURRENT_TIMESTAMP AT TIME ZONE 'UTC') - INTERVAL '30 days'
-    AND COALESCE(o."completedAt", o."createdAt") <= (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')
+  LEFT JOIN "SellerOrder" part ON part.id=i."sellerOrderId" AND part."orderId"=o.id
+  CROSS JOIN LATERAL (VALUES (
+    CASE WHEN i."sellerOrderId" IS NULL THEN o.status ELSE part.status END,
+    CASE WHEN i."sellerOrderId" IS NULL THEN COALESCE(o."completedAt",o."createdAt") ELSE part."completedAt" END
+  )) delivered(status, recognized_at)
+  WHERE delivered.status='completed'
+    AND delivered.recognized_at >= (CURRENT_TIMESTAMP AT TIME ZONE 'UTC') - INTERVAL '30 days'
+    AND delivered.recognized_at <= (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')
   GROUP BY i."productId" HAVING SUM(i.quantity::bigint*i."unitMultiplier")>0
   ORDER BY SUM(i.quantity::bigint*i."unitMultiplier") DESC, i."productId" ASC
  `;

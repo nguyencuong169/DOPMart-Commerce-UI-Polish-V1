@@ -5,6 +5,7 @@ import { comboAvailable, comboHoursValid, comboAvailabilityReason } from './comb
 import { PrismaService } from './prisma.service';
 import { assertConfiguredComboPrice, readComboSellingStatus, setComboSellingStatus } from './combo-selling';
 import { StaffGuard, RequireRoles } from './auth';
+import { requireAdminManagedStock } from './admin-managed-stock';
 
 const managers = ['SUPER_ADMIN', 'STORE_MANAGER', 'PRODUCT_MANAGER'];
 
@@ -108,6 +109,7 @@ export class ComboAdminController {
     }
 
     for (const item of items) {
+      await requireAdminManagedStock(this.db, item.productId);
       const product = await this.db.product.findUnique({ where: { id: item.productId }, include:{units:{orderBy:[{sortOrder:"asc"},{id:"asc"}]}} });
       if (!product) throw new BadRequestException(`Sản phẩm ${item.productId} không tồn tại`);
       if (!product.active || product.category==='combo') throw new BadRequestException(`Sản phẩm ${product.name} không hoạt động`);
@@ -211,6 +213,7 @@ export class ComboAdminController {
       const effectiveItems = data.items ?? await this.db.comboItem.findMany({
         where: { comboId: id }, select: { productId: true, qty: true, discountPct: true },
       });
+      for (const { productId } of effectiveItems) await requireAdminManagedStock(this.db, productId);
       if (effectiveItems.length && effectiveItems.every(item => item.discountPct != null)) {
         const configuredItems = await Promise.all(effectiveItems.map(async item => ({
           ...item,

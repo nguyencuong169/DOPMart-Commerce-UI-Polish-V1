@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { groupStageEntry, groupCartEntry, groupCartEntryHash } from '../utils/groupLifecycle';
-import { computed, ref, watch, nextTick, onMounted, onBeforeUnmount } from 'vue';
+import { defineAsyncComponent, computed, ref, watch, nextTick, onMounted, onBeforeUnmount } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { Search, Menu, Heart, UserRound, ShoppingCart, UsersRound, X, Clock3, ArrowRight, Check, Info } from '@lucide/vue';
 import { cartCount, wishlistCount } from '../stores/commerce';
@@ -8,6 +8,10 @@ import { activeGroup, groupCount, groupMenuVisible, setShoppingMode } from '../s
 import { drawerOpen } from '../stores/mobileUi';
 import { products, categories, loading as catalogLoading, error as catalogError, hasCatalogSnapshot } from '../stores/catalog';
 import { clearCatalogSearch } from '../utils/catalogNavigation';
+import { stageSellerClosedLabel, stageSellerSearchText } from '../utils/stageSellerDiscovery';
+import { matchesCatalogSource } from '../utils/v1SellerDisplay';
+import { readCatalogQuery } from '../utils/catalogNavigation';
+import { productSeller } from '../utils/v1SellerDisplay';
 import { rankProducts } from '../utils/smartSearch';
 import { discovery, recordSearch, clearSearchHistory } from '../stores/discovery';
 import { formatMoney } from '../utils/formatMoney';
@@ -30,6 +34,10 @@ const mobileSearchToggle=ref<HTMLButtonElement|null>(null);
 const headerEl=ref<HTMLElement|null>(null);
 const searchForm=ref<HTMLFormElement|null>(null), searchInput=ref<HTMLInputElement|null>(null);
 const v2 = __STOREFRONT_DESIGN__ !== 'v1';
+const v3 = __STOREFRONT_DESIGN__ === 'v3';
+const StageSellerIdentity = __STOREFRONT_DESIGN__ === 'v3'
+  ? defineAsyncComponent(() => import('../design-v3/StageSellerIdentity.vue'))
+  : null;
 const commerceLinks = [
   { label: 'Sản phẩm', to: '/products', active: () => route.name === 'pdp' || (route.name === 'catalog' && route.query.category !== 'combo') },
   { label: 'Combo', to: '/products?category=combo', active: () => route.name === 'catalog' && route.query.category === 'combo' },
@@ -78,7 +86,15 @@ watch(()=>route.fullPath,()=>{
   focused.value=false;
   mobileSearchOpen.value=false;
 },{immediate:true});
-const hits = computed(() => query.value.trim() ? rankProducts(products, query.value, categories) : []);
+const searchScope = computed(() => v3 && route.name === 'catalog' ? readCatalogQuery(route.query) : null);
+const hits = computed(() => {
+  if (!query.value.trim()) return [];
+  const scope = searchScope.value;
+  const searchable = scope ? products.filter(product =>
+    matchesCatalogSource(product, scope.source) && (!scope.store || productSeller(product).storeId === scope.store),
+  ) : products;
+  return rankProducts(searchable, query.value, categories, v3 ? stageSellerSearchText : undefined);
+});
 const suggestions = computed(() => hits.value.slice(0, 5));
 const showSuggestions = computed(() => focused.value);
 async function search(value=query.value){
@@ -89,7 +105,12 @@ async function search(value=query.value){
   mobileSearchOpen.value=false;
   // Dismiss the software keyboard on submit/select, not while navigating suggestions.
   if(searchForm.value?.contains(document.activeElement)) (document.activeElement as HTMLElement)?.blur();
-  await router.push({name:'catalog',query:{...(term ? { q: term } : {})}});
+  const scope = searchScope.value;
+  await router.push({name:'catalog',query:{
+    ...(term ? { q: term } : {}),
+    ...(scope && scope.source !== 'all' ? { source: scope.source } : {}),
+    ...(scope?.store ? { store: scope.store } : {}),
+  }});
   if(wasCatalog&&route.name==='catalog'){
     await nextTick();
     const heading=document.querySelector<HTMLElement>('#catalog-view .catalog-heading-group');
@@ -157,12 +178,12 @@ async function navigateSuggestions(event:KeyboardEvent){
             <strong>{{ discovery.queries.length ? 'Tìm kiếm gần đây' : 'Tìm nhanh sản phẩm' }}</strong>
             <button v-if="discovery.queries.length" type="button" aria-label="Xóa lịch sử tìm kiếm" @click="clearHistory">Xóa</button>
           </div>
-          <p v-if="!discovery.queries.length" class="commerce28-search-note">Nhập tên món hoặc thương hiệu bạn muốn tìm.</p>
+          <p v-if="!discovery.queries.length" class="commerce28-search-note">{{ v3 ? 'Nhập tên món, thương hiệu hoặc gian hàng.' : 'Nhập tên món hoặc thương hiệu bạn muốn tìm.' }}</p>
           <button v-for="term in discovery.queries" :key="term" type="button" class="commerce28-history-row" @click="search(term)"><Clock3 :size="17" aria-hidden="true"/><span>{{term}}</span><ArrowRight :size="15" aria-hidden="true"/></button>
         </template>
         <template v-else>
           <div class="commerce28-search-head"><strong>{{catalogLoading&&!hasCatalogSnapshot?'Đang tải sản phẩm…':catalogError&&!hasCatalogSnapshot?'Chưa tải được sản phẩm':hits.length?'Sản phẩm phù hợp':'Chưa tìm thấy sản phẩm'}}</strong><small v-if="hits.length">{{hits.length}} kết quả</small></div>
-          <button v-for="hit in suggestions" :key="hit.product.id" class="commerce28-search-product" type="button" @click="select(hit.product.id)"><ProductArtworkImage :product="hit.product" alt=""/><span><strong>{{hit.product.name}}</strong><small v-if="(hit.product.inventory?.availableQuantity??hit.product.inventory?.quantity??0)===0" class="commerce230-search-stock">Hết hàng</small><small v-else-if="hit.approximate">Kết quả gần đúng</small></span><b>{{formatMoney(hit.product.price)}}</b></button>
+          <button v-for="hit in suggestions" :key="hit.product.id" class="commerce28-search-product" type="button" @click="select(hit.product.id)"><ProductArtworkImage :product="hit.product" alt=""/><span><strong>{{hit.product.name}}</strong><small v-if="!v2" class="v1-seller-chip" :title="productSeller(hit.product).name"><span>{{ productSeller(hit.product).name }}</span></small><StageSellerIdentity v-else-if="v3" :product="hit.product"/><small v-if="v3 && stageSellerClosedLabel(hit.product)" class="commerce230-search-stock">{{ stageSellerClosedLabel(hit.product) }}</small><small v-else-if="(hit.product.inventory?.availableQuantity??hit.product.inventory?.quantity??0)===0" class="commerce230-search-stock">Hết hàng</small><small v-else-if="hit.approximate">Kết quả gần đúng</small></span><b>{{formatMoney(hit.product.price)}}</b></button>
           <p v-if="!hits.length&&!catalogLoading&&!catalogError" class="commerce28-search-note">Thử tên thương hiệu hoặc danh mục như “bim bim”, “mì ly”.</p>
           <p v-if="catalogError&&!hasCatalogSnapshot" class="commerce28-search-note">Mở trang sản phẩm để thử tải lại danh mục.</p>
           <button v-if="hits.length" type="submit" class="commerce28-search-all">Xem tất cả kết quả <ArrowRight :size="16" aria-hidden="true"/></button>

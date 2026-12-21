@@ -9,6 +9,7 @@ import { liveApiBase } from '../services/liveCommerce'
 import { fetchPartnerStore, fetchPartnerStores, samePartnerOffer, type PartnerDish, type PartnerStore } from '../services/partnerStores'
 
 const props = defineProps<{
+ storeId?: string
  addDish: (dish: PartnerDish, target: HTMLElement | null) => Promise<boolean>
  openDish: (id: number) => void
  captureDestination: () => () => boolean
@@ -44,14 +45,14 @@ const visible = computed(() => {
   terms.every(term => plain(s.name + ' ' + s.tagline).includes(term))
  )
 })
-const featured = (s: PartnerStore) => expanded.value[s.id] ? s.menu : s.menu.slice(0, 4)
+const featured = (s: PartnerStore) => props.storeId || expanded.value[s.id] ? s.menu : s.menu.slice(0, 4)
 async function refresh() {
  if (loading.value) return
  lastFetch = Date.now()
  loading.value = true
  error.value = ''
  try {
-  const items = await fetchPartnerStores(base)
+  const items = props.storeId ? [await fetchPartnerStore(base, props.storeId)] : await fetchPartnerStores(base)
   if (!alive) return
   // Only keep a menu if it still belongs to this exact list state. Refresh open menus in the background.
   menus.value = {}
@@ -103,7 +104,7 @@ async function add(store: PartnerStore, dish: PartnerDish, event: MouseEvent) {
   const fresh = await fetchPartnerStore(base, store.id)
   if (!alive) return
   menus.value[store.id] = fresh
-  stores.value = stores.value.map(s => s.id === store.id ? { ...s, ...fresh, menu: fresh.menu.slice(0, 4) } : s)
+  stores.value = stores.value.map(s => s.id === store.id ? { ...s, ...fresh, menu: props.storeId ? fresh.menu : fresh.menu.slice(0, 4) } : s)
   if (!stillCurrent()) { feedback.value = 'Giỏ đang chọn đã thay đổi. Hãy thử lại.'; return }
   const current = fresh.menu.find(item => item.id === dish.id)
   if (!fresh.isOpenNow) { feedback.value = statusText(fresh) + '. Chưa thêm món.'; return }
@@ -136,9 +137,10 @@ onUnmounted(() => {
 </script>
 
 <template>
- <ContentPageTemplate title="Gian hàng liên kết" description="Xem hôm nay quầy nào nhận đơn, chọn món và gom cùng đơn DOP Mart.">
+ <ContentPageTemplate :title="storeId ? 'Mua tại gian hàng' : 'Gian hàng liên kết'" description="Chọn món theo quầy, xem bên giao và giờ nhận đơn.">
+   <template v-if="storeId" #heading-actions><a href="#gian-hang" data-act="partner-hub" class="v43-market-back">← Tất cả gian hàng</a></template>
    <section class="v43-market" aria-label="Các gian hàng liên kết">
-    <div class="v43-market-tools">
+    <div v-if="!storeId" class="v43-market-tools">
      <div class="v43-market-filters" role="group" aria-label="Lọc trạng thái gian hàng">
       <button v-for="choice in filters" :key="choice.value" type="button" :aria-pressed="filter===choice.value" @click="filter=choice.value">{{ choice.title }}<span v-if="initialized"> · {{ choice.count }}</span></button>
      </div>
@@ -147,7 +149,7 @@ onUnmounted(() => {
     <div role="status" class="v43-market-result">
      <span v-if="loading && !initialized">Đang tải gian hàng…</span>
      <span v-else-if="feedback">{{ feedback }}</span>
-     <span v-else-if="initialized">{{ visible.length }} / {{ stores.length }} gian hàng</span>
+     <span v-else-if="initialized && !storeId">{{ visible.length }} / {{ stores.length }} gian hàng</span>
     </div>
     <div v-if="error" class="v43-market-empty content-card"><p>{{ error }}<template v-if="initialized"> Danh sách cũ chỉ để tham khảo.</template></p><button type="button" class="btn light" @click="refresh">Thử lại</button></div>
     <div v-else-if="initialized && !visible.length" class="v43-market-empty content-card"><p>{{ stores.length ? 'Không có gian hàng phù hợp với bộ lọc.' : 'Hiện chưa có gian hàng liên kết.' }}</p><button v-if="stores.length" type="button" class="btn light" @click="query=''; filter='all'">Xóa bộ lọc</button></div>
@@ -159,6 +161,7 @@ onUnmounted(() => {
        <span>{{ store.activeProductCount }} món<template v-if="store.isOpenNow && store.availableProductCount < store.activeProductCount"> · {{ store.availableProductCount }} còn hàng</template></span>
       </div>
       <h2>{{ store.name }}</h2><p v-if="store.tagline">{{ store.tagline }}</p>
+      <p class="v43-market-preview">{{ store.selfFulfilled ? 'Gian hàng tự giao' : 'DOP Mart giao' }}</p>
       <details v-if="store.description || store.ownerName || store.contactInfo" class="v43-market-info">
        <summary>Thông tin gian hàng</summary>
        <p v-if="store.description">{{ store.description }}</p>
@@ -191,7 +194,7 @@ onUnmounted(() => {
       </article>
      </div>
      <p v-if="menuErrors[store.id] && expanded[store.id]" role="status" class="v43-market-preview">{{ menuErrors[store.id] }}</p>
-     <button v-if="store.activeProductCount>4" type="button" class="btn light v43-market-menu" :disabled="menuBusy[store.id]" :aria-expanded="!!expanded[store.id]" @click="toggleMenu(store)">
+     <button v-if="!storeId && store.activeProductCount>4" type="button" class="btn light v43-market-menu" :disabled="menuBusy[store.id]" :aria-expanded="!!expanded[store.id]" @click="toggleMenu(store)">
       {{ menuBusy[store.id] ? 'Đang tải thực đơn…' : expanded[store.id] ? 'Thu gọn thực đơn' : 'Xem thêm món' }}
      </button>
     </article>
@@ -200,6 +203,7 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
+.v43-market-back{display:inline-flex;align-items:center;min-height:var(--hit);color:var(--on-brand);text-underline-offset:.25em}
 .v43-market{display:grid;gap:var(--space-3,16px);min-width:0;overflow-wrap:anywhere}
 .v43-market-tools{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .v43-market-filters{display:flex;gap:6px;flex-wrap:wrap}

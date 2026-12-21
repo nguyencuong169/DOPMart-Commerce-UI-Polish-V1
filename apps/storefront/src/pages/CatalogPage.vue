@@ -13,7 +13,8 @@ import {
   products,
   loadCategories, comboComposition,
 } from "../stores/catalog";
-import { useRoute, useRouter } from "vue-router";
+import { RouterLink, useRoute, useRouter } from "vue-router";
+import type { CatalogSource } from "../utils/v1SellerDisplay";
 import EmptyState from "../components/common/EmptyState.vue";
 import ProductGrid from "../components/ProductGrid.vue";
 import ProductCard from "../components/ProductCard.vue";
@@ -32,6 +33,10 @@ const catList = computed(() => categories.filter(c => c.id !== 'sale'));
 const route=useRoute(),router=useRouter();
 const v2 = __STOREFRONT_DESIGN__ !== 'v1';
 const v3 = __STOREFRONT_DESIGN__ === 'v3';
+const StageSellerFilter = __STOREFRONT_DESIGN__ === 'v3'
+  ? defineAsyncComponent(() => import('../design-v3/StageSellerFilter.vue'))
+  : null;
+const sellerDiscovery = !v2 || v3;
 // The V2 artboard reserves skeletons for a genuinely slow first load.
 const showV2CatalogSkeleton = ref(false);
 if (v2) {
@@ -178,7 +183,8 @@ watch(desktopFilterOpen,async(open,_old,onCleanup)=>{
 const extraFilterCount = computed(() => Number(!!catalog.brand) + Number(!!catalog.maxPrice)
   + Number(catalog.inStock || catalog.outOfStock));
 const v3FilterCount = computed(() => extraFilterCount.value
-  + Number(catalog.quick !== 'all') + Number(!!comboFacet.value));
+  + Number(catalog.quick !== 'all') + Number(!!comboFacet.value)
+  + Number(sellerDiscovery && (catalog.source !== 'all' || !!catalog.store)));
 const activeFilterCount = computed(() => v3FilterCount.value + Number(!v3 && catalog.sort !== 'popular'));
 const v2DisclosureCount = computed(() => v2Mobile.value ? activeFilterCount.value :
   extraFilterCount.value + (v2Combo.value
@@ -197,6 +203,7 @@ void loadCombos();
 function readRoute(){
   if(route.name!=='catalog')return;
   const state=readCatalogQuery(route.query);
+  if(!sellerDiscovery)state.source='all';
   Object.assign(catalog,state);
   if(state.category==='combo')void loadCombos();
   if(hasCatalogSnapshot.value||(!loading.value&&!error.value)){
@@ -221,7 +228,20 @@ async function navigate(patch:Partial<CatalogFilters>,pageChange=false,facet=req
 function changeFilter(patch:Partial<CatalogFilters>){void navigate(patch);}
 // "Xóa bộ lọc" resets filters but preserves the search keyword and main category.
 const FILTER_RESET:Partial<CatalogFilters>={sort:DEFAULT_FILTERS.sort,quick:DEFAULT_FILTERS.quick,brand:DEFAULT_FILTERS.brand,maxPrice:DEFAULT_FILTERS.maxPrice,inStock:false,outOfStock:false};
-function clearFilters(){void navigate(v3 ? {...FILTER_RESET,sort:catalog.sort} : FILTER_RESET,false,'');}
+function clearFilters(){
+  const reset=v3 ? {...FILTER_RESET,sort:catalog.sort} : FILTER_RESET;
+  void navigate(sellerDiscovery ? {...reset,source:'all',store:''} : reset,false,'');
+}
+const selectedPartnerName = computed(() => products.find(product => product.partnerStoreId === catalog.store)?.partnerStore?.name || '');
+const sellerOptions = computed(() => [
+  { value: 'all', label: 'Tất cả' },
+  { value: 'dop', label: 'DOP Mart' },
+  { value: 'partner', label: 'Gian hàng liên kết' },
+  ...(catalog.store ? [{ value: 'store', label: selectedPartnerName.value || 'Quầy đang xem' }] : []),
+]);
+function chooseSource(value: string | number) {
+  if(value==='all' || value==='dop' || value==='partner') changeFilter({source:value as CatalogSource,store:''});
+}
 function runEmptyAction(action:CatalogEmptyAction){
   if(action==='clear-query')void navigate({query:''});
   else if(action==='clear-filters')clearFilters();
@@ -283,7 +303,7 @@ const stockSelectOptions = [
 const stockFilterValue = computed(() =>
   catalog.inStock ? "in" : catalog.outOfStock ? "out" : "all",
 );
-const hasActiveFilters=computed(()=>catalog.quick!=='all'||!!catalog.brand||!!catalog.maxPrice||catalog.inStock||catalog.outOfStock||!!comboFacet.value);
+const hasActiveFilters=computed(()=>catalog.quick!=='all'||!!catalog.brand||!!catalog.maxPrice||catalog.inStock||catalog.outOfStock||!!comboFacet.value||(sellerDiscovery&&(catalog.source!=='all'||!!catalog.store)));
 const comboSpotlight=computed(()=>{
   if(!v2Combo.value || catalog.query.trim() || hasActiveFilters.value || catalog.sort!=='popular'
     || catalog.page!==1 || mode.value!=='grid') return undefined;
@@ -307,6 +327,7 @@ const start = computed(() =>
 );
 const end = computed(() => Math.min(catalog.page * PAGE_SIZE, filtered.value.length));
 const stageTitle = computed(() => catalog.query.trim() ? `Kết quả cho “${catalog.query}”`
+  : v3 && catalog.store && !v2Combo.value ? selectedPartnerName.value || 'Kệ gian hàng'
   : v2Combo.value ? 'Ghép sẵn, rẻ hơn mua lẻ.'
   : catalog.category === 'snacks' ? 'Snack giòn cứu đói.'
   : catalog.category === 'all' ? 'Tất cả sản phẩm'
@@ -378,7 +399,7 @@ function count(id: string) {
         <div class="v2-catalog-stage-line">
           <div>
             <p class="v2-catalog-kicker">{{ currentCategory ? 'Kệ '+currentCategory : 'Sân khấu sản phẩm' }}{{ v3 ? '' : stageCount }}</p>
-            <h1 id="v2-catalog-title"><template v-if="catalog.category === 'snacks' && !catalog.query.trim()">Snack giòn<br>cứu đói.</template><template v-else>{{ stageTitle }}</template></h1>
+            <h1 id="v2-catalog-title"><template v-if="catalog.category === 'snacks' && !catalog.query.trim() && !(v3 && catalog.store)">Snack giòn<br>cứu đói.</template><template v-else>{{ stageTitle }}</template></h1>
           </div>
           <nav v-if="!v3 && !v2Mobile" class="v2-catalog-categories" aria-label="Danh mục sản phẩm">
             <button type="button" :aria-pressed="catalog.category === 'all'" @click="category('all')">Tất cả</button>
@@ -442,7 +463,7 @@ function count(id: string) {
         </aside>
         <div class="catalog-main catalog-compact" :class="{ 'catalog-search-context': !!catalog.query }">
             <div class="catalog-toolbar-surface" :class="{'v3-catalog-toolbar':v3}"><div ref="resultsHeading" class="catalog-heading-group" tabindex="-1">
-              <h1 v-if="!v2" class="commerce-page-title">{{ catalog.query ? `Kết quả cho “${catalog.query}”` : (isComboView ? 'Tất cả Combo' : (categories.find(c=>c.id===catalog.category)&&catalog.category!=='all' ? categories.find(c=>c.id===catalog.category)?.name : 'Tất cả sản phẩm')) }}</h1>
+              <h1 v-if="!v2" class="commerce-page-title">{{ catalog.query ? `Kết quả cho “${catalog.query}”` : (selectedPartnerName || (isComboView ? 'Tất cả Combo' : (categories.find(c=>c.id===catalog.category)&&catalog.category!=='all' ? categories.find(c=>c.id===catalog.category)?.name : 'Tất cả sản phẩm'))) }}</h1>
               <p class="catalog-result-meta" aria-live="polite">{{ initialLoading ? 'Đang tải sản phẩm…' : error && !hasCatalogSnapshot ? 'Chưa tải được sản phẩm' : `${filtered.length} ${resultNoun}` }}</p>
               <button v-if="!v2 && activeFilterCount" type="button" class="catalog-meta-reset" @click="resetToolbarFilters"><RotateCcw :size="13" aria-hidden="true"/> Xóa bộ lọc</button>
               <span v-if="refreshing" class="commerce214-refresh-label" role="status">Đang cập nhật…</span>
@@ -466,6 +487,13 @@ function count(id: string) {
               @select="category(c.id, true)"
             />
           </nav>
+          <div v-if="!v2" class="v1-seller-toolbar">
+            <DopSelect class="v1-seller-select" label="Bên bán" :model-value="catalog.store ? 'store' : catalog.source"
+              :options="sellerOptions" @change="chooseSource" />
+            <RouterLink :to="{ name: 'partner-market' }" class="purchase-text-link">
+              Xem gian hàng <ChevronRight :size="15" aria-hidden="true" />
+            </RouterLink>
+          </div>
           <div v-if="v3" class="v3-catalog-actions" @keydown.esc="onV2FilterEscape">
             <DopSelect label="Sắp xếp" trigger-text="Sắp xếp" :show-label="false" :active="catalog.sort !== 'popular'"
               :model-value="catalog.sort" :options="sortSelectOptions" @change="changeFilter({sort:String($event)})" />
@@ -514,6 +542,8 @@ function count(id: string) {
               </button>
             </div>
           </div>
+          <StageSellerFilter v-if="v3" :model-value="catalog.store ? 'store' : catalog.source"
+            :options="sellerOptions" @change="chooseSource" />
           <p v-if="hiddenCombos && (catalog.query.trim() || hasActiveFilters)" class="commerce28-match-note">
             Có thêm {{ hiddenCombos }} combo phù hợp. <button type="button" class="purchase-text-link" @click="category('combo')">Xem combo</button>
           </p>

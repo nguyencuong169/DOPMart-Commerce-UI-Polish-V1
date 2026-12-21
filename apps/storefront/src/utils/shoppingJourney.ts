@@ -1,3 +1,4 @@
+import { sellerOrderNotificationId } from './notificationDestination';
 export interface JourneyRoute {name?:unknown;fullPath:string}
 export interface BrowseOrigin {path:string;top:number;kind:'catalog'|'deals'}
 const isBrowse=(route:JourneyRoute)=>route.name==='catalog'||route.name==='deals';
@@ -16,6 +17,7 @@ export function resumeBrowseScroll(origin:BrowseOrigin|null,from:JourneyRoute,to
 /** Explicit internal destinations only; never accept external or unknown redirect URLs. */
 export function isSafeJourneyRedirect(path:unknown):path is string{
   return typeof path==='string'&&(
+    path==='/my-store' || sellerOrderNotificationId(path)!==null ||
     /^\/(?:products|product|deals|account|orders|checkout|cart|group-start|group-orders)?(?:[?#]|$)/.test(path) ||
     /^\/group-order\/[A-Za-z0-9_-]{1,200}(?:[?#]|$)/.test(path)
   );

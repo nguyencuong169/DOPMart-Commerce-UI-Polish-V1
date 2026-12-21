@@ -57,4 +57,5 @@ export const customerSections = [
  {id:'wishlist',slug:'yeu-thich',title:'Yêu thích',icon:'heart'},
  {id:'payments',slug:'phuong-thuc-thanh-toan',title:'Phương thức thanh toán',icon:'bag'},
  {id:'notifications',slug:'cai-dat-thong-bao',title:'Cài đặt thông báo',icon:'bell'},
+ {id:'seller',slug:'gian-hang-cua-toi',title:'Gian hàng của tôi',icon:'bag'},
 ] as const

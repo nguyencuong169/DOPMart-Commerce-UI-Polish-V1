@@ -5,6 +5,7 @@ import BaseButton from './common/BaseButton.vue'
 import EmptyState from './common/EmptyState.vue'
 import ItemPhoto from './ItemPhoto.vue'
 import { itemFor, type ItemId } from '../domain/catalog'
+import { DOP_MART } from '../domain/seller'
 import { money, reduction } from '../domain/format'
 import { cartWord, groupPaused } from '../domain/addTarget'
 
@@ -24,6 +25,7 @@ const sections = computed(() => [
         <ItemPhoto :item="id" />
         <span class="line-text">
           <b>{{ product.name }}</b>
+          <small v-if="product.sourceId" class="search-seller-name">{{ product.partnerStore?.name ?? DOP_MART }}</small>
           <small>{{ product.parts ? product.parts.length + ' món' : product.unit }} · <span class="result-price">{{ money(product.price) }}</span><template v-if="product.originalPrice && reduction(product)"> <del>{{ money(product.originalPrice) }}</del></template></small>
         </span>
       </button>

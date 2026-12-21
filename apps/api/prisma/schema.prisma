@@ -26,6 +26,13 @@ model PartnerStore {
   createdAt DateTime @default(now())
   updatedAt DateTime @default(now()) @updatedAt
   products Product[]
+  ownerCustomerId String? @unique
+  ownerPaused Boolean @default(false)
+  ownerCustomer Customer? @relation(fields: [ownerCustomerId], references: [id], onDelete: Restrict)
+  operationsContact String?
+  logoPath String?
+  vouchers PartnerVoucher[]
+  sellerOrders SellerOrder[]
   @@index([status, sortOrder])
 }
 model Product {
@@ -96,6 +103,7 @@ model Customer {
   groupMemberships GroupOrderMember[]
   classifiedPosts ClassifiedPost[]
   classifiedReports ClassifiedReport[]
+  partnerStore PartnerStore?
 }
 model Staff {
   id String @id @default(cuid())
@@ -137,6 +145,7 @@ model Order {
   items OrderItem[]
   combos OrderCombo[]
   groupOrder GroupOrder?
+  sellerOrders SellerOrder[]
   @@unique([customerId, checkoutKey])
   @@index([customerId, createdAt])
   @@index([status, createdAt])
@@ -159,9 +168,51 @@ model OrderItem {
   unitMultiplier Int @default(1)
   unitId String?
   unit ProductUnit? @relation(fields: [unitId], references: [id], onDelete: SetNull)
+  sellerOrderId String?
+  sellerOrder SellerOrder? @relation(fields: [sellerOrderId], references: [id], onDelete: Restrict)
+  @@index([sellerOrderId])
   @@index([orderId])
   @@index([productId])
 }
+// Physical fulfillment and seller-specific money snapshots. Order remains the checkout receipt.
+model SellerOrder {
+  id String @id @default(cuid())
+  orderId String
+  order Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  sellerKey String
+  partnerStoreId String?
+  partnerStore PartnerStore? @relation(fields: [partnerStoreId], references: [id], onDelete: Restrict)
+  sellerName String
+  managedBySeller Boolean @default(false)
+  status String @default("pending")
+  subtotal Int
+  shippingFee Int @default(0)
+  discount Int @default(0)
+  total Int
+  voucherCode String?
+  createdAt DateTime @default(now())
+  completedAt DateTime?
+  items OrderItem[]
+  @@unique([orderId, sellerKey])
+  @@index([partnerStoreId, status, completedAt])
+  @@index([partnerStoreId, voucherCode, status])
+}
+
+model PartnerVoucher {
+  id String @id @default(cuid())
+  partnerStoreId String
+  partnerStore PartnerStore @relation(fields: [partnerStoreId], references: [id], onDelete: Restrict)
+  code String
+  kind String
+  value Int
+  minimum Int @default(0)
+  quantityLimit Int @default(0)
+  active Boolean @default(false)
+  startsAt DateTime?
+  endsAt DateTime?
+  @@unique([partnerStoreId, code])
+}
+
 model Promotion {
   id String @id @default(cuid())
   code String @unique
@@ -270,12 +321,15 @@ model StockMovement {
  staffId String?
  staff Staff? @relation(fields: [staffId], references: [id], onDelete: SetNull)
  receiptId String?
+ sellerCustomerId String?
+ sellerOperationKey String?
  createdAt DateTime @default(now())
  product Product @relation(fields: [productId], references: [id])
  receipt StockReceipt? @relation(fields: [receiptId], references: [id])
  @@index([productId, createdAt])
  @@index([receiptId])
  @@index([staffId, createdAt])
+ @@unique([sellerCustomerId, sellerOperationKey])
 }
 
 model CustomerSession {

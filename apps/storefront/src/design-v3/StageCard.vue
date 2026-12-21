@@ -10,6 +10,8 @@ import { discountPercent } from '../utils/discountPercent';
 import { homeUnitDetailLink } from '../utils/homeSaleUnit';
 import type { Product } from '../types';
 import { comboPartArtwork, stageArtwork, stageAvailable, stageBasketState, stageUnit } from './stageMerchandising';
+import StageSellerIdentity from './StageSellerIdentity.vue';
+import { stageSellerClosedLabel } from '../utils/stageSellerDiscovery';
 import { stageTone, stageTones, type StagePaint } from './packTone';
 const props = defineProps<{ product: Product; kind?: 'new' | 'deal' | 'combo'; tone?: StagePaint; word?: string; spotlight?: boolean }>();
 const { add, lines, blocked, forGroup } = useBrowseBasket();
@@ -18,6 +20,7 @@ const unit = computed(() => stageUnit(props.product));
 const pack = computed(() => stageArtwork(props.product));
 const detailLink = computed(() => homeUnitDetailLink(props.product.id, unit.value));
 const soldOut = computed(() => !stageAvailable(props.product));
+const closed = computed(() => stageSellerClosedLabel(props.product));
 const linked = computed(() => [...new Set((props.product.comboItems ?? []).map(line => line.productId))].map(id => products.find(p=>p.id===id)).filter((p):p is Product=>!!p).map(comboPartArtwork));
 const shown = computed(() => linked.value.length > 1 ? linked.value.slice(0, 4) : []);
 const columns = computed(() => stageTones(shown.value));
@@ -54,20 +57,23 @@ async function choose() {
       <span v-if="linked.length>4" class="v2-combo-more">+{{ linked.length-4 }} món</span>
     </RouterLink>
     <div class="v2-card-info">
-      <RouterLink v-if="kind==='deal'" class="v2-card-name" :to="detailLink">{{ product.name }}</RouterLink>
+      <RouterLink v-if="kind==='deal'" class="v2-card-name" :to="detailLink">
+        {{ product.name }}<StageSellerIdentity :product="product" />
+      </RouterLink>
       <div v-else>
         <RouterLink class="v2-card-name" :to="detailLink">{{ product.name }}</RouterLink>
+        <StageSellerIdentity :product="product" />
         <p v-if="kind==='combo'&&comboLine">{{ comboLine }}</p>
         <p v-else-if="kind!=='combo'" class="v2-card-price"><strong>{{ formatMoney(price) }}</strong><small>{{ unit?.name || product.unit }}</small><del v-if="saving&&old">{{ formatMoney(old) }}</del></p>
       </div>
       <p v-if="kind==='deal'" class="v2-card-price"><strong>{{ formatMoney(price) }}</strong><small>{{ unit?.name || product.unit }}</small><del v-if="saving&&old">{{ formatMoney(old) }}</del></p>
       <p v-if="kind==='combo'" class="v2-card-price"><strong>{{ formatMoney(price) }}</strong><span v-if="saving&&old"><del>{{ formatMoney(old) }}</del> <span class="v2-card-saving">−{{ saving }}%</span></span></p>
       <button type="button" class="v2-pick" :data-in-basket="quantity > 0 || undefined" :disabled="soldOut||blocked||adding||atLimit" :aria-busy="adding"
-        :aria-label="(soldOut?'Hết hàng: ':atLimit?'Đã đạt giới hạn: ':'Thêm ')+product.name+' · '+(unit?.name || product.unit)+' vào '+(forGroup?'giỏ nhóm':'giỏ hàng')+(quantity?', đang có '+quantity:'')"
+        :aria-label="(soldOut?(closed || 'Hết hàng')+': ':atLimit?'Đã đạt giới hạn: ':'Thêm ')+product.name+' · '+(unit?.name || product.unit)+' vào '+(forGroup?'giỏ nhóm':'giỏ hàng')+(quantity?', đang có '+quantity:'')"
         @click="choose">
         <Check v-if="quantity" :size="17" aria-hidden="true"/>
         <Plus v-else :size="19" aria-hidden="true"/>
-        <span v-if="soldOut">Hết hàng</span><span v-else-if="atLimit">Đủ</span><span v-else-if="quantity">{{ kind==='combo'?'Trong giỏ · ':'' }}{{ quantity }}</span>
+        <span v-if="soldOut">{{ closed || 'Hết hàng' }}</span><span v-else-if="atLimit">Đủ</span><span v-else-if="quantity">{{ kind==='combo'?'Trong giỏ · ':'' }}{{ quantity }}</span>
         <span v-else-if="kind==='combo'">Thêm combo</span>
       </button>
       <ArrowUpRight class="v2-card-linkmark" :size="17" aria-hidden="true"/>

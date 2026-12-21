@@ -8,12 +8,15 @@ import QuantityControl from './common/QuantityControl.vue'
 import PriceDisplay from './common/PriceDisplay.vue'
 import ProductPack from './ProductPack.vue'
 import StockCloud from './StockCloud.vue'
+import { DOP_MART } from '../domain/seller'
 import { showroomName, showroomSize } from '../domain/showroomName'
 import { cartWord, groupPaused } from '../domain/addTarget'
 import { fallbackGround, groundVars, type ProductGround, type ArtworkBox } from '../domain/productGround'
 
 const props = defineProps<{ item: ItemId; shelf: boolean; tour?: boolean; add: (id: ItemId, count: number, origin?: Element) => void }>()
 const product = computed(() => itemFor(props.item))
+const failedLogo=ref('')
+const sellerName=computed(()=>product.value.partnerStore?.name??(product.value.sourceId?DOP_MART:undefined))
 const stockState = computed(() => cardStockState(props.item))
 const unavailable = computed(() => stockState.value !== null)
 const artwork=ref<ArtworkBox>({left:0,top:.17,width:1,height:.83})
@@ -39,6 +42,7 @@ const partsSummary = computed(() => product.value.parts ? product.value.parts.ma
 }).join(' · ') : '')
 const description = computed(() => product.value.name + (product.value.parts ? ', ' + itemCount(product.value) + ' món: ' + partsSummary.value : '')
   + (product.value.sourceId && !product.value.parts ? ', ' + unitCaption(product.value.unit,product.value.baseUnit) : '')
+  + (sellerName.value ? ', Bên bán: '+sellerName.value : '')
   + (isNew.value ? ', mới' : '') + ', ' + money(product.value.price)
   + (percent.value ? ', giảm ' + percent.value + '%' : '')
   + (!props.shelf && !props.tour && !product.value.parts && percent.value && product.value.originalPrice
@@ -55,6 +59,11 @@ function addSelection(event: MouseEvent) {
   <article class="shop-card" :class="{ item: shelf, 'single-artwork': singleArtwork, 'stock-unavailable': unavailable, 'wide-pack': typeof item === 'number' && (item < 8 || product.parts === undefined && 'cat' in product && product.sourceId && product.theme === 5) }">
     <component :is="unavailable ? 'div' : 'button'" class="shop-card-link" :type="unavailable ? undefined : 'button'" :data-act="unavailable ? undefined : product.parts ? 'combo-detail' : 'detail'" :data-id="item" :aria-label="unavailable ? undefined : description">
       <span class="shop-art">
+        <span v-if="sellerName" aria-hidden="true" class="seller-card-chip" :data-merchant="!!product.partnerStore" :title="sellerName">
+          <img v-if="product.partnerStore?.logo && failedLogo!==product.partnerStore.logo" :src="product.partnerStore.logo" alt=""
+            @error="failedLogo=product.partnerStore?.logo ?? ''">
+          <span>{{ sellerName }}</span>
+        </span>
         <span v-if="parts" class="ensemble" :class="'parts-' + parts.length" aria-hidden="true">
           <i class="shade"></i><ProductPack v-for="(part, i) in parts" :key="i" :sku="part" studio ground ensemble />
         </span>
@@ -66,7 +75,8 @@ function addSelection(event: MouseEvent) {
           </span>
           <span class="main-pack">
             <ProductPack :sku="Number(item)" :studio="singleArtwork || shelf || tour" ground @floor="ground=$event" @artwork="artwork=$event" />
-            <StockCloud v-if="unavailable" :held="stockState === 'held'" :product-name="product.name" :style="cloudAnchor" />
+            <span v-if="stockState === 'seller-closed'" class="seller-closed-message">Quầy chưa nhận đơn</span>
+            <StockCloud v-else-if="unavailable" :held="stockState === 'held'" :product-name="product.name" :style="cloudAnchor" />
           </span>
         </span>
       </span>
@@ -155,6 +165,11 @@ function addSelection(event: MouseEvent) {
 #viewport .shop-card.stock-unavailable .shop-art{overflow:visible;scale:none;opacity:1}
 #viewport .shop-card.stock-unavailable .main-pack{scale:1;translate:none;transform:none}
 #viewport .shop-card.stock-unavailable .price-line.stock-spacer{min-height:1.32em}
+.seller-card-chip{position:absolute;z-index:2;inset-block-start:0;inset-inline-start:var(--space-1);max-inline-size:calc(100% - 2 * var(--space-1));display:inline-flex;align-items:center;gap:var(--space-1);overflow:hidden;padding:3px 7px;border-radius:999px;background:var(--shelf-shadow);color:var(--on-brand);font-size:clamp(.61rem,1.3vw,.73rem);line-height:1.3;font-weight:700}
+.seller-card-chip span{min-inline-size:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.seller-card-chip img{inline-size:1.15em;block-size:1.15em;object-fit:contain;border-radius:50%;flex:none}
+.seller-card-chip[data-merchant=true]{background:var(--on-brand);color:var(--reference-banner-ink)}
+.seller-closed-message{position:absolute;inset:auto 0 8%;z-index:3;padding:4px;background:var(--shelf-shadow);color:var(--on-brand);border-radius:8px;font-size:.72rem;text-align:center}
 .card-old-price{font-size:.78em;font-weight:400;color:var(--secondary);opacity:.82;white-space:nowrap;font-variant-numeric:tabular-nums}
 .card-size{font-size:.72em;white-space:nowrap;color:var(--secondary)}
 .price-unit{font-size:.75em;opacity:.84;white-space:nowrap}

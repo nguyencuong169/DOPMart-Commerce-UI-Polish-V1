@@ -2,7 +2,7 @@ export type ViewName = 'storefront' | 'account' | 'cart' | 'checkout' | 'orders'
 export interface Category { id:string; name:string; icon?:string; sortOrder?:number }
 
 export type PartnerStoreTone = 'orange' | 'navy' | 'green' | 'purple' | 'community';
-export type PartnerStoreAvailability = 'open' | 'paused' | 'outside_hours' | 'archived';
+export type PartnerStoreAvailability = 'open' | 'paused' | 'outside_hours' | 'archived' | 'pending';
 
 export interface PartnerStoreSummary {
   id: string;
@@ -17,6 +17,9 @@ export interface PartnerStoreSummary {
   sortOrder: number;
   availability: PartnerStoreAvailability;
   isOpenNow: boolean;
+  voucherEligible?: boolean;
+  selfFulfilled?: boolean;
+  logoPath?: string | null;
 }
 
 export interface PartnerStorePublic extends PartnerStoreSummary {

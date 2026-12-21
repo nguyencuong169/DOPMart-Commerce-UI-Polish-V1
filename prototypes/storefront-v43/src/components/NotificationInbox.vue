@@ -47,11 +47,12 @@ const notices = computed(() => {
   const recent = (snapshot.value?.items ?? []).map(notice => {
     const destination = notificationTarget(notice.href);
     const group = destination?.type === 'group';
-    const order = group || destination?.type === 'order' || notice.kind.startsWith('order_');
+    const seller = destination?.type === 'seller' || notice.kind === 'seller_order_placed';
+    const order = group || seller || destination?.type === 'order' || notice.kind.startsWith('order_');
     const typeLabel = notice.kind === 'announcement_promotions' ? 'Khuyến mãi'
       : notice.kind === 'announcement_news' ? 'Tin DOP Mart'
-      : group ? 'Đơn nhóm' : order ? 'Đơn hàng' : '';
-    const actionLabel = group ? 'Vào nhóm' : destination?.type === 'offer' ? 'Xem ưu đãi' : 'Xem đơn hàng';
+      : seller ? 'Gian hàng' : group ? 'Đơn nhóm' : order ? 'Đơn hàng' : '';
+    const actionLabel = seller ? 'Xem đơn của quầy' : group ? 'Vào nhóm' : destination?.type === 'offer' ? 'Xem ưu đãi' : 'Xem đơn hàng';
     return { ...notice, destination, typeLabel, actionLabel, priority: !notice.readAt && order ? 0 : 1 };
   });
   // Prioritize unread order activity without changing the server's recent window

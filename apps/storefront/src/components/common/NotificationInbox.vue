@@ -4,10 +4,11 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } fro
 import { useHeaderPopover } from '../../../../use-header-popover';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { connected, request, subscribeCustomerNotifications } from '../../services/customer';
-import { notificationDestination } from '../../utils/notificationDestination';
+import { notificationDestination, sellerOrderNotificationId } from '../../utils/notificationDestination';
 
 const props = defineProps<{ expandedPage?: boolean }>();
 const v2 = __STOREFRONT_DESIGN__ !== 'v1';
+const supportsSellerOrders = __STOREFRONT_DESIGN__ !== 'v2';
 const filters = [
   { key:'all', title:'Tất cả' }, { key:'unread', title:'Chưa đọc' },
   { key:'order', title:'Đơn hàng' }, { key:'group', title:'Đặt nhóm' },
@@ -55,13 +56,14 @@ const unread = computed(() => snapshot.value?.unreadCount ?? 0);
 const triggerLabel = computed(() => unread.value ? `Thông báo, ${unread.value} chưa đọc` : 'Thông báo');
 const notices = computed(() => {
   const recent = (snapshot.value?.items ?? []).map(notice => {
-    const destination = notificationDestination(notice.href);
+    const destination = notificationDestination(notice.href, supportsSellerOrders);
+    const seller = supportsSellerOrders && (sellerOrderNotificationId(destination) !== null || notice.kind === 'seller_order_placed');
     const group = destination?.startsWith('/group-order/') ?? false;
-    const order = group || destination?.startsWith('/orders?') || notice.kind.startsWith('order_');
+    const order = group || seller || destination?.startsWith('/orders?') || notice.kind.startsWith('order_');
     const typeLabel = notice.kind === 'announcement_promotions' ? 'Khuyến mãi'
       : notice.kind === 'announcement_news' ? 'Tin DOP Mart'
-      : group ? 'Đơn nhóm' : order ? 'Đơn hàng' : '';
-    const actionLabel = group ? 'Vào nhóm' : destination === '/deals' ? 'Xem ưu đãi' : 'Xem đơn hàng';
+      : seller ? 'Gian hàng' : group ? 'Đơn nhóm' : order ? 'Đơn hàng' : '';
+    const actionLabel = seller ? 'Xem đơn của quầy' : group ? 'Vào nhóm' : destination === '/deals' ? 'Xem ưu đãi' : 'Xem đơn hàng';
     const tone = notice.kind === 'announcement_promotions' ? 'promotions'
       : notice.kind === 'announcement_news' ? 'news'
       : group ? 'group' : order ? 'order' : 'other';
@@ -288,7 +290,9 @@ function visit(event: MouseEvent, notice: Notice, destination: string) {
   // and leave unread state intact if the server cannot save it.
   if (!notice.readAt) void markRead(notice.id);
   close();
-  void router.push(destination);
+  if (sellerOrderNotificationId(destination) && router.resolve(destination).fullPath === route.fullPath) {
+    window.dispatchEvent(new Event('dop:seller-order-open'));
+  } else void router.push(destination);
 }
 
 watch(() => route.fullPath, () => close());

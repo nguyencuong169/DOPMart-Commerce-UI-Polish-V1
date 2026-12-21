@@ -1,0 +1,103 @@
+// Local marked demo only. Checkout and stock must remain independent of import.
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+import pg from 'pg';
+
+const env=new URL(process.env.DATABASE_URL??'https://invalid.example');
+assert.equal(process.env.DOP_MARKETPLACE_NOTIFICATIONS_FIXTURE,'1');
+assert.equal(env.hostname,'127.0.0.1');
+assert.match(env.pathname,/^\/dopmart_qa_/);
+const db=new pg.Client(env.href);
+await db.connect();
+const sql=(text,args=[])=>db.query(text,args).then(result=>result.rows);
+const [fixture]=await sql("SELECT current_database() AS db,obj_description(to_regnamespace('public'),'pg_namespace') AS marker");
+assert.equal(fixture.marker,'DOP Mart disposable demo database');
+const root='http://127.0.0.1:3000/api';
+async function api(path,token,method='GET',value,status){
+  const res=await fetch(root+path,{method,headers:{'content-type':'application/json',...(token?{authorization:'Bearer '+token}:{})},body:value===undefined?undefined:JSON.stringify(value)});
+  const body=await res.json();
+  if(status)assert.equal(res.status,status,JSON.stringify(body));
+  else assert(res.ok,JSON.stringify(body));
+  return body;
+}
+const email='customer03@dopmart.vn';
+const accountReport=readFileSync(process.env.DOP_DEMO_ACCOUNT_REPORT,'utf8');
+assert(accountReport.includes('DB: '+fixture.db+'.'));
+const password=accountReport.split('\n').find(line=>line.includes('`'+email+'`')).split('`')[3];
+const goods={name:'Trà mơ',category:'drinks',unit:'Chai',price:19000,brand:'Mẫu'};
+const preview=(token,rows)=>api('/seller/products/import/preview',token,'POST',{rows});
+const commit=(token,rows,reviewToken,status)=>api('/seller/products/import/commit',token,'POST',{rows,reviewToken},status);
+const stored=(token,name=goods.name)=>api('/seller',token).then(data=>data.products.find(row=>row.name===name));
+try {
+  const owner=(await api('/customer/login',null,'POST',{email,password})).token;
+  const registration={email:randomUUID()+'@example.test',name:'Quầy khác QA',password:'QA-'+randomUUID()};
+  await api('/customer/register',null,'POST',registration);
+  const other=(await api('/customer/login',null,'POST',registration)).token;
+  const staff=(await api('/auth/login',null,'POST',{email:process.env.ADMIN_EMAIL,password:process.env.ADMIN_PASSWORD})).accessToken;
+  const shopId='qa-import-'+randomUUID().slice(0,8);
+  await api('/seller/register',other,'POST',{id:shopId,name:'Quầy QA nhập nhanh',operationsContact:'Liên hệ thử'});
+  await api('/seller/products/import/preview',other,'POST',{rows:[goods]},403);
+  await api('/admin/partner-stores/'+shopId+'/status',staff,'PATCH',{status:'ACTIVE',expectedStatus:'PENDING'});
+
+  const invalid=await preview(owner,[{...goods,productId:'MANUAL'},{...goods,active:true},{...goods,price:-1}]);
+  assert.equal(invalid.reviewToken,null);
+  assert.deepEqual(invalid.rows.map(row=>row.action),['error','error','error']);
+  assert.equal(await stored(owner),undefined);
+  const manual={...goods,name:'Nước thử tạo tay'};
+  await api('/seller/products',owner,'POST',{...manual,sku:'USER-CODE'},400);
+  const manualSaved=await api('/seller/products',owner,'POST',manual);
+  assert.match(manualSaved.id,/^SELLER-[0-9a-f-]{36}$/);
+  await api('/seller/products/'+manualSaved.id,owner,'PATCH',{id:'USER-CODE'},400);
+  await api('/seller/products/'+manualSaved.id,owner,'PATCH',{sku:'USER-CODE'},400);
+
+  const freshTwo=[goods,{...goods,name:'Trà thứ hai'}];
+  const a=await preview(owner,freshTwo);
+  const b=await preview(other,[goods]);
+  assert.deepEqual(a.rows.map(row=>row.action),['create','create']);
+  assert.equal(a.rows[0].productId,'');
+  assert.equal(a.rows[0].createId,undefined);
+  assert.notEqual(a.reviewToken,b.reviewToken);
+  await commit(other,freshTwo,a.reviewToken,409);
+  await commit(owner,[{...goods,price:7000},freshTwo[1]],a.reviewToken,409);
+  assert.equal(await stored(owner),undefined);
+  assert.deepEqual(await commit(owner,freshTwo,a.reviewToken),{created:2,updated:0});
+  await commit(owner,freshTwo,a.reviewToken,409);
+  assert.deepEqual(await commit(other,[goods],b.reviewToken),{created:1,updated:0});
+  const [first,second,another]=await Promise.all([stored(owner),stored(other),stored(owner,'Trà thứ hai')]);
+  assert.equal(new Set([first.id,second.id,another.id,manualSaved.id]).size,4);
+  assert.match(first.id,/^SELLER-[a-f0-9]{32}$/);
+  assert.equal(first.inventory.quantity,0);
+  assert.equal(first.active,false);
+  assert.equal(first.units[0].name,'Chai');
+  const reference={...goods,productId:first.id};
+  assert.equal((await preview(owner,[reference])).rows[0].action,'unchanged');
+  assert.equal((await preview(other,[reference])).rows[0].action,'error');
+  assert.deepEqual((await preview(owner,[reference,reference])).rows.map(row=>row.action),['error','error']);
+
+  await api('/seller/products/'+first.id+'/stock',owner,'POST',{key:randomUUID(),delta:8,reason:'Dữ liệu thử'});
+  const changed={...reference,name:'Trà mơ mới',price:21000};
+  const reviewed=await preview(owner,[changed]);
+  assert.equal(reviewed.rows[0].before.price,19000);
+  assert.equal(reviewed.rows[0].action,'update');
+  await api('/seller/products/'+first.id,owner,'PATCH',{description:'Mô tả sửa riêng'});
+  await commit(owner,[changed],reviewed.reviewToken,409);
+  assert.deepEqual(await commit(owner,[changed],(await preview(owner,[changed])).reviewToken),{created:0,updated:1});
+  const refreshed=await stored(owner,changed.name);
+  assert.equal(refreshed.id,first.id);
+  assert.equal(refreshed.inventory.quantity,8);
+  assert.equal(refreshed.desc,'Mô tả sửa riêng');
+  assert.equal(refreshed.units[0].id,first.units[0].id);
+  assert.equal(refreshed.units[0].price,21000);
+  assert.equal((await stored(other)).price,19000);
+  await api('/seller/products/'+first.id,other,'PATCH',{name:'Không được đổi'},404);
+  await api('/seller/products/'+first.id,owner,'PATCH',{sku:'CHANGED'},400);
+  await api('/seller/products/'+first.id,owner,'PATCH',{active:true});
+  assert.equal((await preview(owner,[changed])).rows[0].action,'error');
+  const listed=await api('/products/'+first.id);
+  assert.equal(listed.id,first.id);
+  const rows=await sql('SELECT id, "partnerStoreId" FROM "Product" WHERE id IN ($1,$2,$3)',[first.id,second.id,another.id]);
+  assert.equal(rows.length,3);
+  assert.equal((await api('/seller',owner)).products.filter(row=>['Trà mơ mới','Trà thứ hai'].includes(row.name)).length,2);
+  console.log('PASS system-generated immutable SKU; scoped update references, draft-only, retry-safe, no inventory changes');
+} finally {await db.end();}

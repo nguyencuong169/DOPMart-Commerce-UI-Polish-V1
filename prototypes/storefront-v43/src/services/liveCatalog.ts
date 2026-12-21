@@ -1,3 +1,4 @@
+import { readSellerSummary, type SellerSummary } from '../domain/seller.ts';
 import { productDisplayPath } from '../../../../apps/product-image-path.ts';
 export interface LiveSaleUnit {
  id:string; name:string; price:number; multiplier:number; oldPrice?:number; image?:string; isDefault:boolean
@@ -7,6 +8,7 @@ export interface LiveProduct {
  category: string
  name: string
  brand?: string
+ partnerStore?: SellerSummary
  desc: string
  unit: string
  baseUnit?: string
@@ -69,8 +71,10 @@ export function parseLiveCatalog(raw:unknown, rawCategories:unknown, apiBase='/a
   const selectedUnit=saleUnits[0]
   const price=selectedUnit?.price??value.price
   const previous=selectedUnit?selectedUnit.oldPrice:value.oldPrice
+  const partnerStore=readSellerSummary(value.partnerStore)
+  if(partnerStore&&record(value.partnerStore))partnerStore.logo=artworkUrl(value.partnerStore.logoPath,apiBase)
   const stock=record(value.inventory)?value.inventory.availableQuantity??value.inventory.quantity:0
-  const onHand=integer(stock)?stock:0
+  const onHand=partnerStore?.isOpenNow===false?0:integer(stock)?stock:0
   const rawQuantity=record(value.inventory)?value.inventory.quantity:undefined
   const physicalStock=integer(rawQuantity)?rawQuantity:undefined
   const multiplier=selectedUnit?.multiplier??1
@@ -82,7 +86,7 @@ export function parseLiveCatalog(raw:unknown, rawCategories:unknown, apiBase='/a
   if(combo&&(!components||components.length<2||components.length!==sourceParts.length))continue
   rows.set(value.id,{
    id:value.id,category:value.category,name:value.name,
-   brand:typeof value.brand==='string'?value.brand.trim():undefined,
+   brand:typeof value.brand==='string'?value.brand.trim():undefined,partnerStore,
    desc:typeof value.desc==='string'?value.desc:'',
    unit:selectedUnit?.name??(typeof value.unit==='string'?value.unit:''),
    baseUnit:typeof value.unit==='string'?value.unit:undefined,price,basePrice:value.price,

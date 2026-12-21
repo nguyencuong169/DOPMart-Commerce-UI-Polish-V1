@@ -1,3 +1,6 @@
+import { dopOrderScope } from './dop-order-scope';
+import { advanceSellerOrder, refreshParentOrder } from './seller-fulfillment';
+import { combinedSellerStatus, buildSellerBuckets, sellerKeyOf, type SellerIdentity } from './seller-checkout-domain';
 import { publicVoucherCard } from './voucher-catalog';
 import { lineIdentity, resolveSaleUnit, type SellableProduct } from './sale-unit';
 import { merge, of, interval, filter, map, takeUntil, timer, concatMap, takeWhile } from "rxjs";
@@ -119,7 +122,10 @@ function assertCheckoutReview(body:any,total:number,reviewToken:string) {
       (body.reviewToken!==undefined && body.reviewToken!==reviewToken))
     throw new ConflictException({code:"CHECKOUT_REVIEW_REQUIRED",message:"Giỏ hàng hoặc ưu đãi đã thay đổi. Kiểm tra lại tổng tiền trước khi xác nhận."});
 }
-const effectivePromotionUsage = {status:{not:"cancelled"},discount:{gt:0}} satisfies Prisma.OrderWhereInput;
+const effectivePromotionUsage = {status:{not:"cancelled"},discount:{gt:0},AND:[{OR:[
+  {sellerOrders:{none:{}}},
+  {sellerOrders:{some:{sellerKey:"DOP",status:{not:"cancelled"},discount:{gt:0}}}},
+]}]} satisfies Prisma.OrderWhereInput;
 
 async function ensurePromotionQuota(
   db: Pick<Prisma.TransactionClient, "order">,
@@ -132,6 +138,82 @@ async function ensurePromotionQuota(
   if (!promotionQuotaAvailable(promotion.quantityLimit, usedCount))
     throw new ConflictException("Voucher usage limit reached");
 }
+type SellerPlan = { lines: Omit<Prisma.OrderItemCreateManyInput, 'orderId' | 'sellerOrderId'>[]; subtotal: number };
+const sellerOrderSelect = {
+  id: true, partnerStoreId: true, sellerName: true, subtotal: true, shippingFee: true,
+  discount: true, total: true, voucherCode: true, status: true, completedAt: true, createdAt: true,
+} as const;
+const customerCheckoutInclude = { items: true, combos: true, sellerOrders: { select: sellerOrderSelect, orderBy: { sellerKey: 'asc' } } } satisfies Prisma.OrderInclude;
+
+async function checkoutBySeller(db: Prisma.TransactionClient, plan: SellerPlan, body: any) {
+  const products = await db.product.findMany({
+    where: { id: { in: [...new Set(plan.lines.map(line => line.productId))] } },
+    select: { id: true, partnerStore: { select: { id: true, name: true, ownerCustomerId: true } } },
+  });
+  const storeByItem = new Map<string,SellerIdentity|null>(products.map(p => [p.id, p.partnerStore]));
+  let buckets: ReturnType<typeof buildSellerBuckets>;
+  try { buckets = buildSellerBuckets(plan.lines,storeByItem); }
+  catch { throw new ConflictException('Combo DOP không bán kèm sản phẩm của gian hàng tự vận hành.'); }
+  const dopSubtotal = buckets.find(b => !b.partnerStoreId)?.subtotal ?? 0;
+  const promotion = body?.code ? await db.promotion.findUnique({ where: { code: str(body.code, 80).toUpperCase() } }) : null;
+  if (body?.code && !promotion) throw new BadRequestException('Không tìm thấy voucher DOP Mart.');
+  const rawCodes = body?.sellerVoucherCodes;
+  if (rawCodes !== undefined && (!rawCodes || typeof rawCodes !== 'object' || Array.isArray(rawCodes) || Object.keys(rawCodes).length > 30))
+    throw new BadRequestException('Danh sách voucher gian hàng không hợp lệ.');
+  const codes = new Map<string,string>(Object.entries(rawCodes ?? {}).map(([id, value]) => [id, str(value, 80).toUpperCase()]));
+  for (const id of codes.keys()) {
+    if (!buckets.some(b => b.partnerStoreId === id && b.managedBySeller)) throw new BadRequestException('Voucher không thuộc gian hàng trong phần đang thanh toán.');
+  }
+  if (promotion && !dopSubtotal) throw new BadRequestException('Voucher DOP Mart chỉ áp dụng cho món DOP Mart.');
+  const dopTotals = await checkoutTotals(db,dopSubtotal,promotion);
+  const specs = [];
+  for (const bucket of buckets) {
+    let values = bucket.partnerStoreId ? quote(bucket.subtotal, null) : dopTotals;
+    const code = bucket.partnerStoreId ? codes.get(bucket.partnerStoreId) ?? null : promotion?.code ?? null;
+    if (bucket.partnerStoreId && code) {
+      const partnerVoucher = await db.partnerVoucher.findUnique({
+        where: { partnerStoreId_code: { partnerStoreId: bucket.partnerStoreId, code } },
+      });
+      if (!partnerVoucher) throw new BadRequestException('Không tìm thấy voucher của ' + bucket.sellerName + '.');
+      if (partnerVoucher.quantityLimit && await db.sellerOrder.count({
+        where: { partnerStoreId: bucket.partnerStoreId, voucherCode: code, status: { not: 'cancelled' }, discount: { gt: 0 } },
+      }) >= partnerVoucher.quantityLimit) throw new ConflictException('Voucher của ' + bucket.sellerName + ' đã hết lượt.');
+      try { values = quote(bucket.subtotal, partnerVoucher); }
+      catch (error) {
+        if (error instanceof VoucherMinimumError) throw new BadRequestException(
+          'Voucher của ' + bucket.sellerName + ' yêu cầu mua từ ' + voucherCurrency.format(error.minimum) + 'đ tại quầy này.',
+        );
+        throw new BadRequestException('Voucher của ' + bucket.sellerName + ' không áp dụng được.');
+      }
+    }
+    specs.push({ ...bucket, shippingFee: values.shippingFee, discount: values.discount, total: values.total, voucherCode: code });
+  }
+  const totals = quote(plan.subtotal, null);
+  const discount = specs.reduce((sum,p) => sum+p.discount,0);
+  totals.discount = discount; totals.merchandiseDiscount = discount; totals.total -= discount;
+  // Keep compatibility for ordinary DOP checkouts. Seller allocation/order status is new only for baskets with partner goods.
+  const split = specs.some(b => b.partnerStoreId !== null);
+  const publicGroups = split ? specs.map(({ sellerKey: _key, managedBySeller: _managed, ...part }) => ({...part,voucherEligible:!part.partnerStoreId||_managed})) : [];
+  const reviewCode = split ? JSON.stringify(specs.map(p => [p.sellerKey,p.sellerName,p.managedBySeller,p.voucherCode,p.subtotal,p.discount])) : promotion?.code ?? null;
+  return { totals, promotion, specs: split ? specs : [], publicGroups, reviewCode, dopSubtotal, storeByItem };
+}
+
+async function createCustomerOrder(tx:Prisma.TransactionClient, data:Prisma.OrderUncheckedCreateInput, plan:SellerPlan, seller:Awaited<ReturnType<typeof checkoutBySeller>>) {
+  if (!seller.specs.length) return tx.order.create({
+    data:{...data,items:{create:plan.lines}}, include: customerCheckoutInclude,
+  });
+  const order = await tx.order.create({
+    data:{...data,sellerOrders:{create:seller.specs}}, include:{sellerOrders:true},
+  });
+  const partIds = new Map(order.sellerOrders.map(part => [part.sellerKey,part.id]));
+  await tx.orderItem.createMany({
+    data:plan.lines.map(line => ({
+      ...line, orderId:order.id, sellerOrderId:partIds.get(sellerKeyOf(seller.storeByItem.get(line.productId),line))!,
+    })),
+  });
+  return tx.order.findUniqueOrThrow({where:{id:order.id},include:customerCheckoutInclude});
+}
+
 async function reserveInventory(tx: Prisma.TransactionClient, deductions: Map<string, number>) {
   for (const [productId, quantity] of deductions) {
     const current = await tx.inventory.findUnique({ where: { productId } });
@@ -477,21 +559,17 @@ export class CommerceController {
     @Body() b: any,
   ) {
     const customerId = await this.customer(h);
-    const plan = await this.planOrder(this.db, customerId, b);
-    const promotion = b?.code
-      ? await this.db.promotion.findUnique({
-          where: { code: str(b.code).toUpperCase() },
-        })
-      : null;
-    if (b?.code && !promotion) throw new BadRequestException("Unknown voucher");
-    const totals = await checkoutTotals(this.db,plan.subtotal,promotion);
-    const reviewToken=checkoutReviewToken(customerId,plan,promotion?.code??null,totals);
-    if(b?.includeVoucherRecommendation===true&&!promotion) {
-      // Suggestion availability must not block a valid checkout quote.
-      try {return {...totals,reviewToken,voucherRecommendation:await this.recommendMerchandiseVoucher(plan.subtotal)};}
-      catch { /* Keep the valid base quote and the manual voucher flow. */ }
+    const {seller,reviewToken}=await this.db.$transaction(async tx=>{
+      const plan=await this.planOrder(tx,customerId,b);
+      const seller=await checkoutBySeller(tx,plan,b);
+      return {seller,reviewToken:checkoutReviewToken(customerId,plan,seller.reviewCode,seller.totals)};
+    },{isolationLevel:"RepeatableRead"});
+    const {totals,promotion,publicGroups,dopSubtotal}=seller;
+    if(b?.includeVoucherRecommendation===true&&!promotion&&dopSubtotal>0) {
+      try {return {...totals,reviewToken,sellerOrders:publicGroups,voucherRecommendation:await this.recommendMerchandiseVoucher(dopSubtotal)};}
+      catch { /* Suggestions never block checkout. */ }
     }
-    return {...totals,reviewToken};
+    return {...totals,reviewToken,sellerOrders:publicGroups};
   }
   @Get("cart") async cart(@Headers("authorization") h?: string) {
     const now = new Date();
@@ -741,7 +819,7 @@ export class CommerceController {
     const group = await this.db.groupOrder.findUnique({
       where: { id },
       include: {
-        order: { select: { id:true,status:true,total:true,subtotal:true,shippingFee:true,merchandiseDiscount:true,shippingDiscount:true } },
+        order: { select: { id:true,status:true,total:true,subtotal:true,shippingFee:true,merchandiseDiscount:true,shippingDiscount:true,sellerOrders:customerCheckoutInclude.sellerOrders } },
         owner: { select: { id: true, name: true } },
         members: {
           include: {
@@ -1303,21 +1381,16 @@ export class CommerceController {
     @Param("id") id: string,
     @Body() b: any,
   ) {
-    const customerId = await this.customer(h),
-      group = await this.db.groupOrder.findUnique({ where: { id } });
-    if (!group) throw new NotFoundException();
-    if (group.ownerId !== customerId) throw new UnauthorizedException();
-    if (!groupCanCheckout(group.status, true))
-      throw new ConflictException("Close the group before checkout");
-    const plan = await this.planGroupOrder(this.db, id);
-    const promotion = b?.code
-      ? await this.db.promotion.findUnique({
-          where: { code: str(b.code).toUpperCase() },
-        })
-      : null;
-    if (b?.code && !promotion) throw new BadRequestException("Unknown voucher");
-    const totals = await checkoutTotals(this.db,plan.subtotal,promotion);
-    return {...totals,reviewToken:checkoutReviewToken(id,plan,promotion?.code??null,totals)};
+    const customerId=await this.customer(h);
+    return this.db.$transaction(async tx=>{
+      const group=await tx.groupOrder.findUnique({where:{id},select:{ownerId:true,status:true}});
+      if(!group)throw new NotFoundException();
+      if(group.ownerId!==customerId)throw new UnauthorizedException();
+      if(!groupCanCheckout(group.status,true))throw new ConflictException("Close the group before checkout");
+      const plan=await this.planGroupOrder(tx,id);
+      const seller=await checkoutBySeller(tx,plan,b);
+      return {...seller.totals,sellerOrders:seller.publicGroups,reviewToken:checkoutReviewToken(id,plan,seller.reviewCode,seller.totals)};
+    },{isolationLevel:"RepeatableRead"});
   }
   @Post("group-orders/:id/checkout") async checkoutGroupOrder(
     @Headers("authorization") h: string,
@@ -1384,7 +1457,7 @@ export class CommerceController {
           if (group.status === "ORDERED" && group.orderId) {
             const done = await tx.order.findUnique({
               where: { id: group.orderId },
-              include: { items: true, combos: true },
+              include: customerCheckoutInclude,
             });
             if (done) {
               return sanitizeCustomerOrder(done);
@@ -1395,7 +1468,7 @@ export class CommerceController {
           const checkoutKey = "GROUP:" + id + ":" + key;
           const existing = await tx.order.findUnique({
             where: { customerId_checkoutKey: { customerId, checkoutKey } },
-            include: { items: true, combos: true },
+            include: customerCheckoutInclude,
           });
           if (existing) {
             await clearUnchangedOwnerCartItems();
@@ -1406,33 +1479,22 @@ export class CommerceController {
             return sanitizeCustomerOrder(existing);
           }
           const plan = await this.planGroupOrder(tx, id);
-          const promotion = b?.code
-            ? await tx.promotion.findUnique({
-                where: { code: str(b.code).toUpperCase() },
-              })
-            : null;
-          if (b?.code && !promotion)
-            throw new BadRequestException("Unknown voucher");
-          const totals = await checkoutTotals(tx,plan.subtotal,promotion);
-          assertCheckoutReview(b,totals.total,checkoutReviewToken(id,plan,promotion?.code??null,totals));
-          const order = await tx.order.create({
-            data: {
-              customerId,
-              checkoutKey,
-              sourceChannel: DOP_APP_ORDER_SOURCE,
-              address,
-              phone,
-              recipient,
-              payment: "cod",
-              ...totals,
-              promotionCode: promotion?.code ?? null,
-              promotionKind: promotion?.kind ?? null,
-              promotionValue: promotion?.value ?? null,
-              items: { create: plan.lines },
-              combos: { create: plan.snapshots },
-            },
-            include: { items: true, combos: true },
-          });
+          const seller=await checkoutBySeller(tx,plan,b);
+          const {totals,promotion,reviewCode}=seller;
+          if(seller.specs.some(p=>p.managedBySeller)&&typeof b?.reviewToken!=='string')
+            throw new ConflictException({code:"CHECKOUT_REVIEW_REQUIRED",message:"Vui lòng kiểm tra phần đơn của từng gian hàng."});
+          assertCheckoutReview(b,totals.total,checkoutReviewToken(id,plan,reviewCode,totals));
+          const order=await createCustomerOrder(tx,{
+            customerId,
+            checkoutKey,
+            sourceChannel: DOP_APP_ORDER_SOURCE,
+            address,phone,recipient,payment:"cod",
+            ...totals,
+            promotionCode: promotion?.code ?? null,
+            promotionKind: promotion?.kind ?? null,
+            promotionValue: promotion?.value ?? null,
+            combos: {create:plan.snapshots},
+          },plan,seller);
           for (const [comboId, quantity] of plan.managed)
             await tx.combo.update({
               where: { id: comboId },
@@ -1449,7 +1511,7 @@ export class CommerceController {
               closedAt: new Date(),
             },
           });
-          await notifyOrderPlaced(tx, order, group);
+          await notifyOrderPlaced(tx, order, group, {managed:seller.specs.some(p=>p.managedBySeller),staff:seller.specs.length===0||seller.specs.some(p=>!p.managedBySeller)});
           return sanitizeCustomerOrder(order);
         },
         { isolationLevel: "Serializable" },
@@ -1463,7 +1525,7 @@ export class CommerceController {
         if (group?.ownerId === customerId && group.orderId) {
           const order = await this.db.order.findUnique({
             where: { id: group.orderId },
-            include: { items: true, combos: true },
+            include: customerCheckoutInclude,
           });
           if (order) { invalidateGroup(id); return sanitizeCustomerOrder(order); }
         }
@@ -1482,6 +1544,7 @@ export class CommerceController {
       include: {
         items: true,
         combos: true,
+        sellerOrders: customerCheckoutInclude.sellerOrders,
         groupOrder: { select: { id: true, name: true } },
       },
       orderBy: { createdAt: "desc" },
@@ -1503,37 +1566,26 @@ export class CommerceController {
         async (tx) => {
           const existing = await tx.order.findUnique({
             where: { customerId_checkoutKey: { customerId, checkoutKey: key } },
-            include: { items: true, combos: true },
+            include: customerCheckoutInclude,
           });
           if (existing) return sanitizeCustomerOrder(existing);
           const plan = await this.planOrder(tx, customerId, b);
-          const promotion = b.code
-            ? await tx.promotion.findUnique({
-                where: { code: str(b.code).toUpperCase() },
-              })
-            : null;
-          if (b.code && !promotion)
-            throw new BadRequestException("Unknown voucher");
-          const totals = await checkoutTotals(tx,plan.subtotal,promotion);
-          assertCheckoutReview(b,totals.total,checkoutReviewToken(customerId,plan,promotion?.code??null,totals));
-          const order = await tx.order.create({
-            data: {
-              customerId,
-              checkoutKey: key,
-              sourceChannel: DOP_APP_ORDER_SOURCE,
-              address,
-              phone,
-              recipient,
-              payment: "cod",
-              ...totals,
-              promotionCode: promotion?.code ?? null,
-              promotionKind: promotion?.kind ?? null,
-              promotionValue: promotion?.value ?? null,
-              items: { create: plan.lines },
-              combos: { create: plan.snapshots },
-            },
-            include: { items: true, combos: true },
-          });
+          const seller=await checkoutBySeller(tx,plan,b);
+          const {totals,promotion,reviewCode}=seller;
+          if(seller.specs.some(p=>p.managedBySeller)&&typeof b?.reviewToken!=='string')
+            throw new ConflictException({code:"CHECKOUT_REVIEW_REQUIRED",message:"Vui lòng kiểm tra phần đơn của từng gian hàng."});
+          assertCheckoutReview(b,totals.total,checkoutReviewToken(customerId,plan,reviewCode,totals));
+          const order=await createCustomerOrder(tx,{
+            customerId,
+            checkoutKey: key,
+            sourceChannel: DOP_APP_ORDER_SOURCE,
+            address,phone,recipient,payment:"cod",
+            ...totals,
+            promotionCode: promotion?.code ?? null,
+            promotionKind: promotion?.kind ?? null,
+            promotionValue: promotion?.value ?? null,
+            combos: {create:plan.snapshots},
+          },plan,seller);
           for (const [id, qty] of plan.managed)
             await tx.combo.update({
               where: { id },
@@ -1549,7 +1601,7 @@ export class CommerceController {
               },
             });
           }
-          await notifyOrderPlaced(tx, order);
+          await notifyOrderPlaced(tx, order, null, {managed:seller.specs.some(p=>p.managedBySeller),staff:seller.specs.length===0||seller.specs.some(p=>!p.managedBySeller)});
           return sanitizeCustomerOrder(order);
         },
         { isolationLevel: "Serializable" },
@@ -1559,7 +1611,7 @@ export class CommerceController {
       if (code === "P2002" || code === "P2034") {
         const existing = await this.db.order.findUnique({
           where: { customerId_checkoutKey: { customerId, checkoutKey: key } },
-          include: { items: true, combos: true },
+          include: customerCheckoutInclude,
         });
         if (existing) return sanitizeCustomerOrder(existing);
         if (code === "P2034")
@@ -1599,7 +1651,7 @@ export class CommerceAdminController {
   @Get("orders") @RequireRoles(...sales) async orders() {
     // Keep the existing latest-orders contract for Dashboard and prior consumers.
     return this.withOrderHistory(this.db, await this.db.order.findMany({
-      include: adminOrderIncludes,
+      where: dopOrderScope, include: adminOrderIncludes,
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: 100,
     }));
@@ -1612,7 +1664,7 @@ export class CommerceAdminController {
   }
   @Get("orders/:id") @RequireRoles(...sales) async orderDetails(@Param("id") id: string) {
     return this.db.$transaction(async tx => {
-      const order = await tx.order.findUnique({ where: { id }, include: adminOrderIncludes });
+      const order = await tx.order.findFirst({ where: { id, ...dopOrderScope }, include: adminOrderIncludes });
       if (!order) throw new NotFoundException();
       return (await this.withOrderHistory(tx, [order]))[0];
     }, { isolationLevel: "RepeatableRead" });
@@ -1662,9 +1714,23 @@ export class CommerceAdminController {
       });
       histories.set(orderId, history);
     }
-    return orders.map(({ groupOrder, sourceChannel, items, ...order }) => ({
-      ...order,
-      items: items.map(({ product, ...item }) => ({
+    return orders.map(({ groupOrder, sourceChannel, items, sellerOrders, ...order }) => {
+      const parts=sellerOrders.filter(p=>!p.managedBySeller);
+      const ids=new Set(parts.map(p=>p.id));
+      const ops=sellerOrders.length ? {
+        status:combinedSellerStatus(parts.map(p=>p.status)),
+        completedAt:parts.map(p=>p.completedAt).filter((d):d is Date=>!!d).sort((a,b)=>+b-+a)[0]??null,
+        subtotal:parts.reduce((n,p)=>n+p.subtotal,0),
+        shippingFee:parts.reduce((n,p)=>n+p.shippingFee,0),
+        discount:parts.reduce((n,p)=>n+p.discount,0),
+        merchandiseDiscount:parts.reduce((n,p)=>n+p.discount,0),
+        shippingDiscount:0,
+        total:parts.reduce((n,p)=>n+p.total,0),
+      }: {};
+      return {
+      ...order,...ops,
+      partialFulfillment:sellerOrders.some(p=>p.managedBySeller),
+      items: items.filter(item=>!sellerOrders.length||ids.has(item.sellerOrderId??'')).map(({ product, ...item }) => ({
         ...item,
         imagePath: orderItemImage({ ...item, product }),
         partnerStore: product?.partnerStore ?? null,
@@ -1672,7 +1738,7 @@ export class CommerceAdminController {
       // A persisted checkout source or a legacy linked room proves an app sale.
       channel: sourceChannel === DOP_APP_ORDER_SOURCE || (sourceChannel === null && groupOrder) ? "DOP App" : null,
       statusHistory: histories.get(order.id) ?? [],
-    }));
+    };});
   }
   @Patch("orders/:id") @RequireRoles(...sales) async status(
     @Param("id") id: string,
@@ -1691,10 +1757,27 @@ export class CommerceAdminController {
       async (tx) => {
         const o = await tx.order.findUnique({
           where: { id },
-          include: { items: true, combos: true },
+          include: { items: true, combos: true, sellerOrders:{include:{items:true}} },
         });
         if (!o) throw new NotFoundException();
         const status = str(b?.status);
+        if(o.sellerOrders.length) {
+          const parts=o.sellerOrders.filter(p=>!p.managedBySeller);
+          if(!parts.length)throw new NotFoundException('Đơn do gian hàng tự giao.');
+          const staffStatus=combinedSellerStatus(parts.map(p=>p.status));
+          if(expectedStatus!==undefined&&expectedStatus!==staffStatus)throw orderChanged();
+          for(const part of parts) await advanceSellerOrder(tx,part,status,{staffId:req.staff.id},false);
+          const staffLines=parts.flatMap(part=>part.items);
+          if(status==='cancelled')await releaseReservedInventory(tx,staffLines);
+          if(status==='completed')await deliverReservedInventory(tx,staffLines,id,req.staff.id);
+          if(status==='cancelled') for (const combo of o.combos) {
+            const restored=await tx.combo.updateMany({where:{id:combo.comboId,quantitySold:{gte:combo.quantity}},data:{quantitySold:{decrement:combo.quantity}}});
+            if(restored.count!==1)throw new ConflictException("Cannot restore combo quota");
+          }
+          await tx.auditLog.create({data:{staffId:req.staff.id,action:"ORDER:"+id+":"+status}});
+          const event=status==='shipping'||status==='cancelled' ? {kind:status,sellerName:'DOP Mart'} as const : undefined;
+          return {ok:true,groupId:await refreshParentOrder(tx,id,event)};
+        }
         if ((expectedStatus !== undefined && o.status !== expectedStatus) || !transition(o.status, status))
           throw orderChanged();
         const r = await tx.order.updateMany({

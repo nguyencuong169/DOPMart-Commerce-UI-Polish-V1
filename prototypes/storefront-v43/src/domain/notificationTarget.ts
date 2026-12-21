@@ -1,9 +1,11 @@
-import { notificationDestination } from '../../../../apps/storefront/src/utils/notificationDestination.ts'
+import { notificationDestination, sellerOrderNotificationId } from '../../../../apps/storefront/src/utils/notificationDestination.ts'
 
-type Target = ({ type:'order'; id:string } | { type:'group'; code:string } | {type:'offer'}) & {href:string}
+type Target = ({ type:'order'; id:string } | { type:'group'; code:string } | {type:'offer'} | {type:'seller';id:string}) & {href:string}
 export function notificationTarget(value:unknown):Target|null{
  const destination=notificationDestination(value)
  if(!destination)return null
+ const sellerId=sellerOrderNotificationId(destination)
+ if(sellerId)return {type:'seller',id:sellerId,href:'#gian-hang-cua-toi?order='+sellerId}
  if(destination==='/deals')return {type:'offer',href:'#khuyen-mai'}
  if(destination.startsWith('/group-order/')){
   const code=destination.slice('/group-order/'.length)

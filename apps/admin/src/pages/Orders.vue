@@ -25,6 +25,7 @@ import { receiptFootStatusText, receiptDiscountReconciliation } from "../utils/o
 type StatusEvent = {id:string;status:string;staffId:string|null;staffName:string|null;createdAt:string};
 type Order = {
   statusHistory?: StatusEvent[];
+  partialFulfillment?: boolean;
   id: string;
   status: string;
   subtotal?: number;
@@ -409,7 +410,12 @@ async function change(order: Order, status: string, event: MouseEvent) {
   if (stepNeedsConfirmation(status)) {
     const step = stepConfirmations[status];
     reviewedStep.value = { order, status };
-    const accepted = await askConfirm(step.title, step.detail, step.tone);
+    const scoped = order.partialFulfillment ? {
+      shipping: { title: "Chuyển phần DOP Mart sang đang giao?", detail: "Sau bước này, không thể hủy phần DOP Mart trên màn Đơn hàng. Tồn chưa bị trừ." },
+      completed: { title: "Xác nhận đã giao phần DOP Mart?", detail: "Chỉ ghi nhận giao hàng, trừ tồn và tính doanh thu cho phần DOP Mart. Không thể hoàn tác tại đây." },
+      cancelled: { title: "Hủy phần đơn DOP Mart?", detail: "Chỉ giải phóng hàng giữ và hủy thanh toán cho phần DOP Mart. Các phần tự giao không thay đổi." },
+    }[status] : step;
+    const accepted = await askConfirm(scoped.title, scoped.detail, step.tone);
     reviewedStep.value = null;
     if (!accepted) return;
   }
@@ -422,7 +428,7 @@ async function change(order: Order, status: string, event: MouseEvent) {
   try {
     await adminRequest("/orders/" + encodeURIComponent(id), "PATCH", { status, expectedStatus });
     await load();
-    actionNotice.value = { id, text: `Đã cập nhật đơn ${id}: ${statusLabels[status].label}.` };
+    actionNotice.value = { id, text: `Đã cập nhật ${order.partialFulfillment ? "phần DOP Mart của đơn" : "đơn"} ${id}: ${statusLabels[status].label}.` };
   } catch (err) {
     if (err instanceof AdminRequestError && err.status === 409 && err.code === "ORDER_STATE_CHANGED") {
       const refreshed = await load();
@@ -764,6 +770,7 @@ onUnmounted(() => {
               <td>{{ orderChannel(o.channel) }}</td>
               <td class="mono" style="font-weight: 800; color: var(--text-ink)">
                 {{ o.total.toLocaleString("vi-VN") }}₫
+                <small v-if="o.partialFulfillment" class="order-actor">Phần DOP Mart</small>
               </td>
               <td>
                 <PosStatusTag
@@ -829,7 +836,7 @@ onUnmounted(() => {
           </div>
           <small v-if="buyer" class="order-actor">Tài khoản đặt: {{ buyer }}</small>
           <small v-if="o.status!=='pending'" class="order-actor">{{ latestActor(o) }}</small>
-          <small class="order-actor">{{ orderChannel(o.channel) }} · <time :datetime="o.createdAt">{{ displayOrderTime(o.createdAt) }}</time></small>
+          <small class="order-actor">{{ orderChannel(o.channel) }} · <time :datetime="o.createdAt">{{ displayOrderTime(o.createdAt) }}</time><template v-if="o.partialFulfillment"> · Phần DOP Mart</template></small>
           <div class="mobile-order-items">
             <span>{{ itemNames[0] || "Chưa có sản phẩm" }}</span>
             <small v-if="itemNames.length > 1" class="order-actor">+{{ itemNames.length - 1 }} mục</small>
@@ -901,6 +908,10 @@ onUnmounted(() => {
             <PosButton tone="ghost" :loading="isRefreshing" :disabled="mutating" @click="refreshReceipt">Làm mới chi tiết</PosButton>
           </template>
         </PosAlertBar>
+        <PosAlertBar v-if="selectedOrder.partialFulfillment" tone="sky" data-testid="dop-order-partial">
+          <strong>Phần DOP Mart xử lý</strong>
+          <span>Trạng thái, sản phẩm và thanh toán bên dưới chỉ thuộc phần DOP Mart. Thao tác tại đây không đổi phần tự giao.</span>
+        </PosAlertBar>
         <section class="order-history" aria-label="Lịch sử xử lý đơn hàng">
           <h3>Lịch sử xử lý đơn hàng</h3>
           <p v-if="!selectedOrder.statusHistory?.length" class="order-actor">Chưa có lịch sử xử lý được ghi nhận.</p>
@@ -939,7 +950,7 @@ onUnmounted(() => {
               {{ orderChannel(selectedOrder.channel) }}
             </div>
           </div>
-          <div class="r80-title">PHIẾU THANH TOÁN BÁN LẺ</div>
+          <div class="r80-title">{{ selectedOrder.partialFulfillment ? "PHIẾU THANH TOÁN PHẦN DOP MART" : "PHIẾU THANH TOÁN BÁN LẺ" }}</div>
           <div
             class="r80-status-stamp"
             :class="
@@ -1078,6 +1089,7 @@ onUnmounted(() => {
     <template #body>
       <dl v-if="reviewedStep" class="order-confirm-summary">
         <div><dt>Mã đơn</dt><dd>{{ reviewedStep.order.id }}</dd></div>
+        <div v-if="reviewedStep.order.partialFulfillment"><dt>Phạm vi</dt><dd>Phần DOP Mart xử lý</dd></div>
         <div><dt>Người nhận</dt><dd>{{ reviewedStep.order.recipient?.trim() || "Chưa có thông tin" }}</dd></div>
         <div>
           <dt>{{ reviewedStep.status !== "cancelled" && reviewedStep.order.payment === "cod" ? "Tiền COD" : "Giá trị đơn" }}</dt>

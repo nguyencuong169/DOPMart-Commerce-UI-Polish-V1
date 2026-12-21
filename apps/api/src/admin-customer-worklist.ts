@@ -1,5 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { dopOrderSource } from './dop-order-scope';
 
 const PAGE_SIZE = 20;
 const THRESHOLD_VIP = 10;
@@ -49,11 +50,11 @@ export async function loadAdminCustomerWorklist(db: Prisma.TransactionClient, in
   const tierFilter = tier === 'all' ? Prisma.empty : Prisma.sql`WHERE s.tier = ${tier}`;
 
   // One SELECT keeps overall KPIs, search facets, pagination and tiers in the same snapshot.
-  // Only the requested page leaves PostgreSQL; legacy history keeps every saved status.
+  // Only the requested page and DOP-fulfilled history leave PostgreSQL.
   const [result] = await db.$queryRaw<Worklist[]>`
     WITH order_counts AS (
       SELECT "customerId", count(*) AS total, count(*) FILTER (WHERE status = 'completed') AS completed
-      FROM "Order"
+      FROM ${dopOrderSource} scoped_orders
       GROUP BY "customerId"
     ), customers AS (
       SELECT c.id, c.name, c.email, c.phone,

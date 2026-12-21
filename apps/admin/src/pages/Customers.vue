@@ -325,7 +325,7 @@ onUnmounted(() => {
       </div>
 
       <div v-if="snapshot" class="table-foot-summary">
-        <span>Xếp hạng theo số đơn đã giao: thân thiết từ 3, VIP từ 10.</span>
+        <span>Xếp hạng theo số đơn do DOP Mart giao: thân thiết từ 3, VIP từ 10.</span>
         <span class="customer-filtered-orders">Đơn ghi nhận theo lọc: <b>{{ snapshot.totalOrders }} đơn</b></span>
         <PosPagination v-if="snapshot.totalPages > 1" class="customer-footer-pagination" :page="snapshot.page" :total-pages="snapshot.totalPages"
           label="Phân trang danh sách khách hàng" @update:page="changePage" />
@@ -334,7 +334,7 @@ onUnmounted(() => {
 
     <PosRightPanel
       :is-open="panelOpen"
-      :title="panelMode === 'orders' ? 'Lịch sử đơn' : 'Hồ sơ khách hàng'"
+      :title="panelMode === 'orders' ? 'Lịch sử đơn DOP Mart' : 'Hồ sơ khách hàng'"
       tone="neon"
       width="480px"
       @update:is-open="open => { if (!open) closePanel(); }"
@@ -350,7 +350,7 @@ onUnmounted(() => {
               <PosError :message="historyError" tone="coral" />
               <PosButton v-if="historyError" @click="loadHistory(history?.page ?? 1)">Thử lại</PosButton>
               <PosSkeleton v-if="historyBusy && !history" :lines="3" :blocks="1" />
-              <p v-else-if="history && !history.rows.length">Khách hàng này chưa có đơn hàng.</p>
+              <p v-else-if="history && !history.rows.length">Khách hàng này chưa có đơn do DOP Mart xử lý.</p>
               <ol v-else-if="history" class="customer-history-list">
                 <li v-for="order in history.rows" :key="order.id">
                   <div class="customer-history-top">

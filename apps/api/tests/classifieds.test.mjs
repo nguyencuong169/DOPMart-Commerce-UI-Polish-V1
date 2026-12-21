@@ -33,7 +33,7 @@ test('additive migration exactly matches baseline tables and never resets data',
   const ddl = readFileSync(new URL('../prisma/ddl.sql', import.meta.url), 'utf8');
   const migration = readFileSync(new URL('../prisma/migrations/20261220133000_classifieds/migration.sql', import.meta.url), 'utf8');
   const tables = migration.slice(migration.indexOf('-- Additive office board'), migration.lastIndexOf('COMMIT;')).trim();
-  assert.ok(ddl.trim().endsWith(tables));
+  assert.ok(ddl.includes(tables));
   assert.doesNotMatch(migration, /\b(?:DROP|TRUNCATE|DELETE FROM|INSERT INTO)\b/i);
   assert.match(migration, /PRIMARY KEY \("postId", "reporterId"\)/);
   assert.match(migration, /UNIQUE INDEX "ClassifiedPost_ownerId_requestId_key"/);

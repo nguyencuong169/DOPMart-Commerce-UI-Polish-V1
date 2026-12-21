@@ -8,6 +8,7 @@ import {PrismaService} from './prisma.service';
 import type { Prisma } from '@prisma/client';
 import {StaffGuard,RequireRoles} from './auth';
 import {COMBO_PREFIX} from './combo-domain';
+import {adminManagedStock, requireAdminManagedStock, requireLegacyPartnerTarget} from './admin-managed-stock';
 import {validatePartnerStoreId} from './partner-store';
 import {loadStockMovementWorklist} from './admin-stock-movement-worklist';
 import {lockProductImportReceipt, productImportReceipt, saveProductImportReceipt, type ProductImportIntent} from './product-import-receipt';
@@ -99,6 +100,7 @@ export class InventoryController {
  async uploadProductImage(@Param('id') id:string,@UploadedFile() file?:{buffer:Buffer},@Req() req?:any){
   if(id.startsWith(COMBO_PREFIX))throw new BadRequestException('Combo images are derived from component products');
   if(!file?.buffer)throw new BadRequestException('Image file is required');
+  await requireAdminManagedStock(this.db,id);
   const nextPath=await this.imageStorage.save(id,file.buffer);
   let previous: (string|null)[];
   try {
@@ -131,6 +133,7 @@ export class InventoryController {
     SELECT "category","imagePath" FROM "Product" WHERE "id"=${id} FOR UPDATE
    `;
    if(!product||product.category==='combo')throw new NotFoundException('Product not found');
+   await requireAdminManagedStock(tx,id);
    const defaults=await tx.productUnit.findMany({where:{productId:id,isDefault:true},select:{imagePath:true}});
    await tx.product.update({where:{id},data:{imagePath}});
    await tx.productUnit.updateMany({where:{productId:id,isDefault:true},data:{imagePath}});
@@ -151,7 +154,7 @@ export class InventoryController {
    }catch(error){console.warn('[product-image] old image cleanup deferred',previous,error);}
   }
  }
- @Get('products') async list(){const rows=await this.db.product.findMany({where:{NOT:{id:{startsWith:COMBO_PREFIX}}},include:{inventory:true,partnerStore:{select:{id:true,name:true,status:true,dailyHours:true,themeTone:true}},units:{orderBy:[{sortOrder:'asc'},{multiplier:'asc'}]}},orderBy:{id:'asc'}});return rows;}
+ @Get('products') async list(){const rows=await this.db.product.findMany({where:{NOT:{id:{startsWith:COMBO_PREFIX}}, ...adminManagedStock},include:{inventory:true,partnerStore:{select:{id:true,name:true,status:true,dailyHours:true,themeTone:true}},units:{orderBy:[{sortOrder:'asc'},{multiplier:'asc'}]}},orderBy:{id:'asc'}});return rows;}
  @Get('categories') categories(){return this.db.category.findMany({orderBy:[{sortOrder:'asc'},{name:'asc'}]});}
  @Post('products/import-row') @RequireRoles(...managers)
  async importRow(@Body() b:any,@Req() req:any){
@@ -201,10 +204,7 @@ export class InventoryController {
     id='SKU-ID'+String(max+1n).padStart(2,'0');
    }
    if(!await tx.category.findUnique({where:{id:data.category}}))throw new BadRequestException('Unknown category');
-   if(data.partnerStoreId){
-    const ps=await tx.partnerStore.findUnique({where:{id:data.partnerStoreId},select:{status:true}});
-    if(!ps||ps.status==='ARCHIVED')throw new BadRequestException('Gian hàng liên kết không tồn tại hoặc đã lưu trữ.');
-   }
+   if(data.partnerStoreId)await requireLegacyPartnerTarget(tx,data.partnerStoreId);
    if(await tx.product.findUnique({where:{id}}))throw new ConflictException('Duplicate ID');
    const p=await tx.product.create({data:{id,unit:'',brand:'',origin:'',shelfLife:'',calories:'',sugar:'',sodium:'',protein:'',badge:'',desc:'',...data,costKnown:data.costPrice!==undefined&&data.costPrice>0,inventory:{create:{quantity:initialStock}}}});
    if(units)await syncProductUnits(tx,id,units);
@@ -253,15 +253,13 @@ export class InventoryController {
     if(saved)return saved;
    }
    if(!await tx.category.findUnique({where:{id:data.category}}))throw new BadRequestException('Unknown category');
-   if(data.partnerStoreId){
-    const ps=await tx.partnerStore.findUnique({where:{id:data.partnerStoreId},select:{status:true}});
-    if(!ps||ps.status==='ARCHIVED')throw new BadRequestException('Gian hàng liên kết không tồn tại hoặc đã lưu trữ.');
-   }
+   if(data.partnerStoreId)await requireLegacyPartnerTarget(tx,data.partnerStoreId);
    // Both explicit unit edits and image writes serialize on the product row.
    const [current]=await tx.$queryRaw<{category:string}[]>`
     SELECT "category" FROM "Product" WHERE "id"=${id} FOR UPDATE
    `;
    if(!current)throw new NotFoundException();
+   await requireAdminManagedStock(tx,id);
    if(current.category==='combo')throw new BadRequestException('Managed combo');
    if(writeMode==='base-only'){
     const currentUnits=await tx.productUnit.findMany({where:{productId:id},select:{id:true,name:true,multiplier:true}});
@@ -286,7 +284,7 @@ export class InventoryController {
    return receipt ? saveProductImportReceipt(tx,receipt,req.staff.id,id) : p;
   });
  }
- @Delete('products/:id') @RequireRoles(...managers) async archive(@Param('id') id:string,@Req() req:any){if(id.startsWith(COMBO_PREFIX))throw new BadRequestException('Managed combo');return this.db.$transaction(async tx=>{if(!await tx.product.findUnique({where:{id}}))throw new NotFoundException();await tx.product.update({where:{id},data:{active:false}});await tx.auditLog.create({data:{staffId:req.staff.id,action:'PRODUCT_ARCHIVE:'+id}});await publishDashboardChanges(tx,'stock');return {ok:true};});}
+ @Delete('products/:id') @RequireRoles(...managers) async archive(@Param('id') id:string,@Req() req:any){if(id.startsWith(COMBO_PREFIX))throw new BadRequestException('Managed combo');return this.db.$transaction(async tx=>{if(!await tx.product.findUnique({where:{id}}))throw new NotFoundException();await requireAdminManagedStock(tx,id);await tx.product.update({where:{id},data:{active:false}});await tx.auditLog.create({data:{staffId:req.staff.id,action:'PRODUCT_ARCHIVE:'+id}});await publishDashboardChanges(tx,'stock');return {ok:true};});}
  // Protect the reference check and unlink from a concurrent category linking
  // the same managed path. Always reclaim after the row change has committed.
  private async lockCategoryImages(tx: Prisma.TransactionClient) {
@@ -429,6 +427,7 @@ export class InventoryController {
      return existing;
     }
    }
+   await requireAdminManagedStock(tx,id);
    const current = await tx.inventory.findUnique({ where: { productId: id } });
    if (!current) throw new NotFoundException('Inventory not found');
    const changedState = () => new ConflictException({
@@ -456,5 +455,5 @@ export class InventoryController {
  movementWorklist(@Query() query: Record<string,unknown>) {
   return this.db.$transaction(tx => loadStockMovementWorklist(tx, query), {isolationLevel:'RepeatableRead'});
  }
- @Get('inventory/movements') @RequireRoles(...warehouse) movements(){return this.db.stockMovement.findMany({orderBy:{createdAt:'desc'},take:100});}
+ @Get('inventory/movements') @RequireRoles(...warehouse) movements(){return this.db.stockMovement.findMany({where:{product:adminManagedStock},orderBy:{createdAt:'desc'},take:100});}
 }

@@ -10,6 +10,8 @@ import type { Category, PartnerStorePublic, Product } from '../types';
 import { resolveComboComposition, type ComboDefinition } from '../utils/comboComponents';
 import { discountPercent } from '../utils/discountPercent';
 import { DEFAULT_FILTERS, PAGE_SIZE } from '../utils/catalogNavigation';
+import { matchesCatalogSource } from '../utils/v1SellerDisplay';
+import { stageSellerSearchText } from '../utils/stageSellerDiscovery';
 
 export const products = reactive<Product[]>([]);
 export const combos = reactive<ComboDefinition[]>([]);
@@ -28,11 +30,13 @@ export const initialLoading=computed(()=>loading.value&&!hasCatalogSnapshot.valu
 
 export const catalog = reactive({...DEFAULT_FILTERS});
 
-export const searchHits=computed(()=>rankProducts(products,catalog.query,categories));
+export const searchHits=computed(()=>rankProducts(products,catalog.query,categories,
+  typeof __STOREFRONT_DESIGN__ !== 'undefined' && __STOREFRONT_DESIGN__ === 'v3' ? stageSellerSearchText : undefined));
 // Facet counts and the result set use the same predicates. Brand options
 // depend on the other active filters, but keep the selected value removable.
 const matchingWithoutBrand = computed(() => searchHits.value.map(hit=>hit.product).filter(p =>
   (!catalog.store || p.partnerStoreId === catalog.store) &&
+  matchesCatalogSource(p,catalog.source) &&
   (catalog.quick !== 'featured' || p.isFeatured) &&
   (catalog.quick !== 'new' || (p.homeShelf === undefined ? p.isNew && !(p.oldPrice != null && p.oldPrice > p.price) : p.homeShelf === 'new')) &&
   (catalog.quick !== 'best' || p.homeShelf === 'best') &&

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { ArrowRight, Check, Clock3, Plus, Search, Store, UserRound } from '@lucide/vue';
-import { RouterLink } from 'vue-router';
+import { RouterLink, useRoute } from 'vue-router';
+import { readStageMarketShop, stageMarketLink } from '../utils/stageSellerDiscovery';
 import ProductArtworkImage from './common/ProductArtworkImage.vue';
 import ProductCard from './ProductCard.vue';
 import { actions } from '../runtime/storefront';
@@ -35,6 +36,11 @@ onUnmounted(() => {
 });
 const boothFilter = ref<'all' | 'open' | 'closed'>('all');
 const shopQuery = ref('');
+const route = useRoute();
+const requestedShop = computed(() => __STOREFRONT_DESIGN__ === 'v3' && route.name === 'stage-community'
+  ? readStageMarketShop(route.query.shop)
+  : '');
+
 const addingSku = ref<string | null>(null);
 const addFeedback = ref<{ storeId: string; message: string } | null>(null);
 const { add, lines: basketLines, blocked: groupBlocked, forGroup, target } = useBrowseBasket();
@@ -44,6 +50,7 @@ const openBoothCount = computed(() => partnerStores.filter(st => st.isOpenNow).l
 const closedBoothCount = computed(() => partnerStores.filter(st => !st.isOpenNow).length);
 const searchTerms = computed(() => normalizeSearch(shopQuery.value).trim().split(/\s+/).filter(Boolean));
 const filteredBooths = computed(() => partnerStores.filter(store => {
+  if (requestedShop.value) return store.id === requestedShop.value;
   if (boothFilter.value === 'open' && !store.isOpenNow) return false;
   if (boothFilter.value === 'closed' && store.isOpenNow) return false;
   const text = normalizeSearch([store.name, store.tagline].filter(Boolean).join(' '));
@@ -163,7 +170,7 @@ async function quickAddDish(store: PartnerStorePublic, product: Product) {
                 <h2 id="v2-office-shops-title">Gian hàng đồng nghiệp</h2>
               </div>
             </div>
-        <div v-if="partnerStores.length" class="market-tools">
+        <div v-if="partnerStores.length && !requestedShop" class="market-tools">
           <div class="v2-booth-filters" role="group" aria-label="Lọc trạng thái gian hàng">
             <button type="button" :aria-pressed="boothFilter === 'all'" @click="boothFilter = 'all'">Tất cả · {{ partnerStores.length }}</button>
             <button type="button" :aria-pressed="boothFilter === 'open'" @click="boothFilter = 'open'">Đang nhận đơn · {{ openBoothCount }}</button>
@@ -177,7 +184,10 @@ async function quickAddDish(store: PartnerStorePublic, product: Product) {
           </div>
         </header>
         <div :class="stage ? 'market-content v2-office-wrap' : undefined">
-        <p v-if="partnerStores.length && (!v3 || boothFilter !== 'all' || searchTerms.length)"
+        <div v-if="requestedShop" class="v2-seller-market-return">
+          <RouterLink :to="stageMarketLink()">Mọi gian hàng <ArrowRight :size="16" aria-hidden="true" /></RouterLink>
+        </div>
+        <p v-if="partnerStores.length && !requestedShop && (!v3 || boothFilter !== 'all' || searchTerms.length)"
           class="market-results" role="status">{{ filteredBooths.length }} / {{ partnerStores.length }} gian hàng</p>
         <p v-if="addFeedback && !filteredBooths.some(st => st.id === addFeedback?.storeId)" class="market-preview-label" role="status">{{ addFeedback.message }}</p>
         <p v-if="partnerStoresError && partnerStores.length" class="market-stale" role="status">
@@ -199,8 +209,8 @@ async function quickAddDish(store: PartnerStorePublic, product: Product) {
         </div>
         <div v-else-if="!filteredBooths.length" class="v2-office-box v2-office-shop-empty">
           <Store :size="30" :stroke-width="1.5" aria-hidden="true" />
-          <p>Không có gian hàng khớp với tìm kiếm hoặc bộ lọc.</p>
-          <button type="button" class="v2-office-action" @click="resetFilters">Xóa bộ lọc</button>
+          <p>{{ requestedShop ? 'Gian hàng này không còn hiển thị.' : 'Không có gian hàng khớp với tìm kiếm hoặc bộ lọc.' }}</p>
+          <button v-if="!requestedShop" type="button" class="v2-office-action" @click="resetFilters">Xóa bộ lọc</button>
         </div>
         <div v-else class="v2-partner-booth-list">
           <article

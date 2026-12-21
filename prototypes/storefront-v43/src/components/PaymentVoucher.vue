@@ -5,12 +5,14 @@ import BaseButton from './common/BaseButton.vue'
 import { money } from '../domain/format'
 type Suggestion = { code:string; discount:number; total:number }
 
-const props=defineProps<{
+const props=withDefaults(defineProps<{
   activeCode: string
   activeDiscount?: number
   recommendation?: Suggestion | null
   applying: boolean
-}>()
+  scopeLabel?: string
+  showDiscount?: boolean
+}>(),{scopeLabel:'Mã ưu đãi',showDiscount:true})
 defineEmits<{ apply:[code:string]; remove:[] }>()
 const manual=ref<HTMLDetailsElement>()
 watch(()=>props.activeCode,()=>{if(manual.value)manual.value.open=false})
@@ -19,19 +21,19 @@ watch(()=>props.activeCode,()=>{if(manual.value)manual.value.open=false})
 <template>
   <section class="payment-review-card payment-voucher" aria-labelledby="payment-voucher-title">
     <header class="payment-voucher-heading">
-      <AppIcon name="ticket" /><h3 id="payment-voucher-title">Mã ưu đãi</h3>
+      <AppIcon name="ticket" /><h3 id="payment-voucher-title">{{ scopeLabel }}</h3>
     </header>
     <div v-if="activeCode" class="payment-voucher-choice">
       <div id="payment-voucher-state" class="payment-voucher-description" role="status" tabindex="-1">
         <strong>{{ activeCode }}</strong>
-        <span v-if="activeDiscount">Đã giảm {{ money(activeDiscount) }}</span>
+        <span v-if="showDiscount && activeDiscount">Đã giảm {{ money(activeDiscount) }}</span>
       </div>
       <BaseButton variant="light" :disabled="applying" :aria-label="'Gỡ mã '+activeCode" @click="$emit('remove')">Gỡ</BaseButton>
     </div>
     <div v-else-if="recommendation" class="payment-voucher-choice">
       <div id="payment-voucher-state" class="payment-voucher-description" tabindex="-1">
         <strong>{{ recommendation.code }}</strong>
-        <span>Giảm {{ money(recommendation.discount) }}</span>
+        <span v-if="showDiscount">Giảm {{ money(recommendation.discount) }}</span>
       </div>
       <BaseButton variant="light" :disabled="applying" :aria-label="'Áp mã tốt nhất '+recommendation.code"
         @click="$emit('apply',recommendation.code)">{{ applying ? 'Đang áp…' : 'Áp dụng' }}</BaseButton>

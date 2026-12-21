@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { stageSellerClosedLabel } from "../utils/stageSellerDiscovery";
+import { productSeller } from "../utils/v1SellerDisplay";
 import { useDetailProductFloor } from '../composables/useDetailProductFloor';
 import { stageTones } from '@storefront-pack-tone';
 import BreadcrumbTrail from "../components/common/BreadcrumbTrail.vue";
@@ -82,6 +84,9 @@ function onUnitKeydown(event: KeyboardEvent, index: number) {
 const route = useRoute();
 const v2 = __STOREFRONT_DESIGN__ !== 'v1';
 const v3 = __STOREFRONT_DESIGN__ === 'v3';
+const StageSellerIdentity = __STOREFRONT_DESIGN__ === 'v3'
+  ? defineAsyncComponent(() => import('../design-v3/StageSellerIdentity.vue'))
+  : null;
 const NotFoundStage = __STOREFRONT_DESIGN__ !== 'v1'
   ? defineAsyncComponent(() => import('@storefront-stage/NotFoundStage.vue'))
   : null;
@@ -554,10 +559,19 @@ void refreshComboContents();
                 v-if="p.inventory"
                 class="pdp25-stock"
                 :class="{ out: soldOut }"
-                >{{ soldOut ? "Hết hàng" : "Còn hàng" }}</span
+                >{{ v3 && stageSellerClosedLabel(p) ? stageSellerClosedLabel(p) : !v2 && p.partnerStore?.isOpenNow === false ? "Quầy chưa nhận đơn" : soldOut ? "Hết hàng" : "Còn hàng" }}</span
               >
             </div>
             <h1 :class="v2 ? 'v2-pdp-title' : 'commerce-page-title'">{{ p.name }}</h1>
+            <p v-if="!v2" class="v1-seller-byline">
+              <span>{{ productSeller(p).storeId && !productSeller(p).selfFulfilled ? 'Bán bởi' : 'Bán và giao bởi' }}</span>
+              <RouterLink v-if="productSeller(p).storeId"
+                :to="{ name: 'catalog', query: { store: productSeller(p).storeId } }" class="purchase-text-link"
+              >{{ productSeller(p).name }}</RouterLink>
+              <strong v-else>DOP Mart</strong>
+              <span v-if="productSeller(p).storeId && !productSeller(p).selfFulfilled">· DOP Mart giao</span>
+            </p>
+            <StageSellerIdentity v-else-if="v3" :product="p" detail />
             <div class="pdp211-price-panel">
               <span v-if="!v2" class="pdp211-price-label">Giá bán</span>
               <div class="pdp25-prices">
@@ -660,7 +674,9 @@ void refreshComboContents();
             </div>
             <p v-if="!maxQty" class="pdp25-unavailable">
               {{
-                soldOut
+                (!v2 || v3) && p.partnerStore?.isOpenNow === false
+                  ? "Gian hàng chưa nhận đơn. Vui lòng quay lại trong giờ mở bán."
+                  : soldOut
                   ? "Sản phẩm hiện đã hết hàng."
                   : inCart > plan.limit
                     ? "Số lượng trong giỏ vượt tồn kho. Vui lòng kiểm tra lại."

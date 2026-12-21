@@ -54,7 +54,7 @@ const pageSubtitle = computed(() => {
   const subtitles: Record<string, string> = {
     '/orders': 'Duyệt đơn, theo dõi giao hàng và in biên lai',
     '/products': 'Quản lý sản phẩm & tồn kho tại quầy',
-    '/partner-stores': 'Quản lý gian hàng liên kết, giờ mở bán & sản phẩm ký gửi',
+    '/partner-stores': 'Duyệt hồ sơ và theo dõi doanh thu gian hàng',
     '/combos': 'Quản lý combo bán như một sản phẩm',
     '/customers': 'Danh sách khách hàng & lịch sử mua hàng',
     '/categories': 'Quản lý danh mục và phân loại sản phẩm',

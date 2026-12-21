@@ -17,7 +17,7 @@ export class CatalogController {
   if(availableOnly==='1')return this.availableListings();
   const now=new Date();
   const [products,combos,ranks]=await Promise.all([
-   this.db.product.findMany({where:{active:true,category:{not:'combo'},NOT:{id:{startsWith:COMBO_PREFIX}},OR:[{partnerStoreId:null},{partnerStore:{status:{not:'ARCHIVED'}}}]},include:{inventory:true,partnerStore:true,units:{orderBy:{sortOrder:'asc'}}},orderBy:{id:'asc'}}),
+   this.db.product.findMany({where:{active:true,category:{not:'combo'},NOT:{id:{startsWith:COMBO_PREFIX}},OR:[{partnerStoreId:null},{partnerStore:{status:{in:['ACTIVE','PAUSED']}}}]},include:{inventory:true,partnerStore:true,units:{orderBy:{sortOrder:'asc'}}},orderBy:{id:'asc'}}),
    listComboProducts(this.db),
    rankCatalogSales(this.db),
   ]);
@@ -43,7 +43,7 @@ export class CatalogController {
      ) sale ON true
      WHERE p.active AND p.category <> 'combo'
        AND p.id NOT LIKE ${COMBO_PREFIX+'%'}
-       AND (ps.id IS NULL OR ps.status = 'ACTIVE')
+       AND (ps.id IS NULL OR (ps.status = 'ACTIVE' AND NOT ps."ownerPaused"))
        AND i.quantity - i."reservedQuantity" >= COALESCE(sale.multiplier, 1)
     `,
     listComboProducts(tx),
@@ -74,7 +74,7 @@ export class CatalogController {
  async detail(@Param('id') id:string){
   const comboId=managedComboId(id);
   if(comboId!==null){const c=await findCombo(this.db,comboId);if(c&&comboIsVisible(c))return comboProduct(c);throw new NotFoundException('Combo not found');}
-  const p=await this.db.product.findFirst({where:{id,active:true,category:{not:'combo'},OR:[{partnerStoreId:null},{partnerStore:{status:{not:'ARCHIVED'}}}]},include:{inventory:true,partnerStore:true,units:{orderBy:{sortOrder:'asc'}}}});
+  const p=await this.db.product.findFirst({where:{id,active:true,category:{not:'combo'},OR:[{partnerStoreId:null},{partnerStore:{status:{in:['ACTIVE','PAUSED']}}}]},include:{inventory:true,partnerStore:true,units:{orderBy:{sortOrder:'asc'}}}});
   if(!p)throw new NotFoundException('Product not found');return publicListing(p);
  }
  @Get('categories') async categories(){
