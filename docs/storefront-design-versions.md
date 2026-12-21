@@ -75,8 +75,9 @@ Tab Danh mục thuộc trang Sản phẩm (`Products.dc.html`). Banner phủ nga
 Sản phẩm, Combo và Ưu đãi nối sát header như mock; đệm bên trong banner
 và khoảng lùi ở trang form vẫn giữ nguyên. Tồn, giá, combo
 và mã lấy từ API; không dựng mã giảm giá, hạn chót hay đơn giả. Artwork packshot
-dùng chính asset đang khai báo của sản phẩm. Gian hàng đồng nghiệp và Rao vặt
-là minh họa trong mockup, chưa có nghiệp vụ nên được ghi rõ. Các route không có
+dùng chính asset đang khai báo của sản phẩm. Gian hàng đồng nghiệp lấy từ API. Rao vặt
+dùng API `/api/commerce/classifieds` ở V1 và V3 (trang Cộng đồng): đăng, sửa, kết thúc, gia hạn, xóa và báo cáo tin; tối đa 10 tin đang hiển thị mỗi tài khoản;
+V2 vẫn giữ trạng thái "Chưa mở đăng tin". Các route không có
 artboard trong ZIP dùng palette/surface/typography V2 và giữ cấu trúc thao tác
 hiện có; không coi đó là bản sao một mockup chưa cung cấp.
 

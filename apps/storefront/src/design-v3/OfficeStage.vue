@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
-import { ArrowRight, Boxes, MessageSquare, Newspaper, Store, UsersRound } from '@lucide/vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { ArrowRight, Boxes, Newspaper, Store, UsersRound } from '@lucide/vue';
 import { RouterLink, useRoute } from 'vue-router';
 import { connected, request, sessionReady } from '../services/customer';
 import MotionTrack from './MotionTrack.vue';
+import ClassifiedBoard from '../components/ClassifiedBoard.vue';
 import PartnerMarket from '../components/PartnerMarket.vue';
+import { holdAnchor } from '../utils/holdAnchor';
 
 type NewsNotice = { id: string; title: string; body: string; createdAt: string };
 const route = useRoute();
@@ -44,6 +46,13 @@ async function loadNews() {
     if (owner === revision) loading.value = false;
   }
 }
+
+let releaseAnchor = () => {};
+onMounted(() => {
+  // The shop list above the board loads after the route scroll; keep the board in view until it settles.
+  if (!isNews.value && route.hash === '#v2-office-board') releaseAnchor = holdAnchor('v2-office-board', 130, document.getElementById('v2-community-page'));
+});
+onBeforeUnmount(() => releaseAnchor());
 
 watch([isNews, connected], () => {
   ++revision;
@@ -111,11 +120,9 @@ watch([isNews, connected], () => {
     <PartnerMarket stage />
     <div class="v2-office-wrap v2-office-body market-community-more">
       <div class="v2-office-community-grid">
-        <section class="v2-office-box" aria-labelledby="v2-office-board">
-          <span class="v2-office-badge"><MessageSquare :size="16" /> Rao vặt</span>
-          <h2 id="v2-office-board">Chưa mở đăng tin</h2>
-          <p>Nơi chia sẻ, tìm đồ thất lạc và giới thiệu món ngon của đồng nghiệp.</p>
-        </section>
+        <div id="v2-office-board" class="v2-office-box v2-office-box--board">
+          <ClassifiedBoard />
+        </div>
         <aside class="v2-office-box v2-office-box--aside">
           <p class="v2-office-kicker">Ở công ty có DOP</p>
           <h2>Mua cùng cả team</h2>

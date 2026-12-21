@@ -259,7 +259,7 @@ onBeforeUnmount(() => {
         <div class="v2-board-copy">
           <p class="v2-kicker">RAO VẶT</p>
           <h2 id="v2-board-heading">Bảng tin của cả công ty</h2>
-          <p>Nhắn cho đồng nghiệp ở mọi tầng. Chưa mở đăng tin rao vặt.</p>
+          <p>Đăng tin mua bán, trao đổi hoặc tặng đồ cho đồng nghiệp ở mọi tầng.</p>
           <RouterLink class="v2-act v2-board-link" to="/community#v2-office-board">Xem rao vặt <ArrowRight :size="17" aria-hidden="true"/></RouterLink>
         </div>
         <ul class="v2-board-notes"><li v-for="topic in boardTopics" :key="topic.title"><component :is="topic.icon" :size="30" :stroke-width="1.6" aria-hidden="true"/><strong>{{ topic.title }}</strong></li></ul>

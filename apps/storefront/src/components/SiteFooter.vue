@@ -58,7 +58,7 @@ onBeforeUnmount(()=>media?.removeEventListener('change',syncViewport));
         <nav aria-label="Mua sắm"><RouterLink to="/products">Sản phẩm</RouterLink><RouterLink to="/deals">Khuyến mãi</RouterLink><RouterLink to="/products?category=combo">Combo</RouterLink></nav>
       </details>
       <details class="footer-group" :open="desktop"><summary>Cùng nhau <ChevronDown :size="16" aria-hidden="true"/></summary>
-        <nav aria-label="Cùng nhau"><RouterLink :to="groupStageEntry">Đặt nhóm</RouterLink><RouterLink to="/community">Rao vặt</RouterLink><RouterLink to="/community#v2-office-shops">Gian hàng</RouterLink><RouterLink to="/news">DOP News</RouterLink></nav>
+        <nav aria-label="Cùng nhau"><RouterLink :to="groupStageEntry">Đặt nhóm</RouterLink><RouterLink to="/community#v2-office-board">Rao vặt</RouterLink><RouterLink to="/community#v2-office-shops">Gian hàng</RouterLink><RouterLink to="/news">DOP News</RouterLink></nav>
       </details>
       <details class="footer-group" :open="desktop"><summary>Hỗ trợ <ChevronDown :size="16" aria-hidden="true"/></summary>
         <nav aria-label="Hỗ trợ"><RouterLink to="/orders">Đơn hàng của tôi</RouterLink><RouterLink to="/account">Tài khoản</RouterLink><p>Giờ giao 8:30 – 17:30</p></nav>

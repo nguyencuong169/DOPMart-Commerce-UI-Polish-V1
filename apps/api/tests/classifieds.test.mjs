@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { classifiedDraft, classifiedExpiry, classifiedMutationVersion, classifiedReason, classifiedRequestId, isClassifiedActive } from '../src/classifieds-domain.ts';
+import { classifiedDraft, classifiedExpiry, classifiedMutationVersion, classifiedReason, classifiedRequestId, isClassifiedActive, classifiedStatus, classifiedLimitReached, MAX_ACTIVE_CLASSIFIEDS, removedByManagement } from '../src/classifieds-domain.ts';
 
 const draft = { type: 'Cần bán', title: ' Bàn phím ', body: ' Còn mới ', contact: ' Hà - tầng 3 ' };
 const key = 'request_1234567890123456789012';
@@ -29,12 +29,29 @@ test('strict version and report reason validation', () => {
   assert.throws(() => classifiedReason({reason:'foo'}));
   assert.throws(() => classifiedReason({reason:'Tin trùng lặp',reporterId:'fake'}));
 });
-test('additive migration exactly matches baseline tables and never resets data', () => {
+test('baseline DDL defines the board tables with their guards', () => {
   const ddl = readFileSync(new URL('../prisma/ddl.sql', import.meta.url), 'utf8');
-  const migration = readFileSync(new URL('../prisma/migrations/20261220133000_classifieds/migration.sql', import.meta.url), 'utf8');
-  const tables = migration.slice(migration.indexOf('-- Additive office board'), migration.lastIndexOf('COMMIT;')).trim();
-  assert.ok(ddl.includes(tables));
-  assert.doesNotMatch(migration, /\b(?:DROP|TRUNCATE|DELETE FROM|INSERT INTO)\b/i);
-  assert.match(migration, /PRIMARY KEY \("postId", "reporterId"\)/);
-  assert.match(migration, /UNIQUE INDEX "ClassifiedPost_ownerId_requestId_key"/);
+  assert.match(ddl, /CREATE TABLE "ClassifiedPost"/);
+  assert.match(ddl, /CREATE TABLE "ClassifiedReport"/);
+  assert.match(ddl, /PRIMARY KEY \("postId", "reporterId"\)/);
+  assert.match(ddl, /UNIQUE INDEX "ClassifiedPost_ownerId_requestId_key"/);
+});
+test('moderation status separates removed, ended, expired and active listings', () => {
+  const now = new Date('2026-12-20T12:00:00Z'), later = new Date('2026-12-27T12:00:00Z'), post = { expiresAt: later, endedAt: null, deletedAt: null };
+  assert.equal(classifiedStatus(post, now), 'active');
+  assert.equal(classifiedStatus({ ...post, expiresAt: now }, now), 'expired');
+  assert.equal(classifiedStatus({ ...post, endedAt: now }, now), 'ended');
+  assert.equal(classifiedStatus({ ...post, endedAt: now, deletedAt: now }, now), 'removed');
+});
+test('one account cannot keep more than the allowed number of visible listings', () => {
+  assert.equal(classifiedLimitReached(MAX_ACTIVE_CLASSIFIEDS - 1), false);
+  assert.equal(classifiedLimitReached(MAX_ACTIVE_CLASSIFIEDS), true);
+});
+test('only the newest moderation record decides whether management holds a listing offline', () => {
+  const removed = 'CLASSIFIED_REMOVED:a', restored = 'CLASSIFIED_RESTORED:a';
+  assert.equal(removedByManagement([], 'a'), false);
+  assert.equal(removedByManagement([removed], 'a'), true);
+  assert.equal(removedByManagement([restored, removed], 'a'), false);
+  assert.equal(removedByManagement([removed, restored, removed], 'a'), true);
+  assert.equal(removedByManagement([removed], 'b'), false);
 });

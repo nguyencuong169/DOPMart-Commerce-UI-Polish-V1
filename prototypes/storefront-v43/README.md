@@ -25,7 +25,7 @@ Vite chuyển tiếp `/api` và `/uploads/products` đến API cổng `3000`. Kh
 
 **Mặc định (`:5175`) là chế độ thật.** Trình duyệt chỉ tải giao diện và stylesheet V43. Đăng nhập, tài khoản, địa chỉ, đơn hàng, giỏ, voucher và đặt nhóm gọi API, không nhúng ứng dụng `apps/storefront` hay chuyển sang `:5173`. Giỏ khách lưu cục bộ và đồng bộ chính xác theo SKU/quy cách khi đăng nhập. Giỏ nhóm giữ mã quy cách đã chọn; tồn kho quy đổi về đơn vị cơ sở. Chủ nhóm thanh toán COD. Link mời mới có dạng `/#tham-gia/<mã>`.
 
-Mở `http://localhost:5175/?demo=1` nếu muốn thử luồng mô phỏng. Demo không ghi vào giỏ thật hay tạo đơn thật. Rao vặt và gian hàng liên kết chưa có API và vẫn chỉ mở ở chế độ demo.
+Mở `http://localhost:5175/?demo=1` nếu muốn thử luồng mô phỏng. Demo không ghi vào giỏ thật hay tạo đơn thật. Rao vặt dùng API thật khi đã đăng nhập (xem `docs/v43-live-commerce.md`); chế độ demo vẫn dùng dữ liệu mẫu. Gian hàng liên kết chưa có API trong V43 và chỉ mở ở chế độ demo.
 
 Build tĩnh chỉ có `dist/index.html` và tài nguyên V43; không còn `dist/live/`. Đường dẫn tác vụ dùng hash nên host tĩnh không cần rewrite SPA cho từng màn hình. Vite dev/preview chuyển hướng các link `/live/*` cũ nhận diện được sang route V43; nếu host tĩnh cần hỗ trợ bookmark cũ, thiết lập chuyển hướng tương đương, không phục hồi bundle cũ. Giữ `/api` và `/uploads` nối đến API, tách khỏi file tĩnh.
 

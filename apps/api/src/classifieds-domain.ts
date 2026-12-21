@@ -1,6 +1,8 @@
 export const CLASSIFIED_TYPES = ['Cần bán', 'Cần mua', 'Trao đổi', 'Tặng đồ'] as const;
 export const REPORT_REASONS = ['Thông tin không chính xác', 'Tin trùng lặp', 'Nội dung không phù hợp'] as const;
 export const CLASSIFIED_LIFETIME_MS = 7 * 86_400_000;
+/** Listings one customer may keep visible at once; stops a single account from flooding the board. */
+export const MAX_ACTIVE_CLASSIFIEDS = 10;
 
 function input(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid body');
@@ -47,4 +49,19 @@ export function isClassifiedActive(post: Lifetime, now: Date) {
 }
 export function classifiedExpiry(now: Date) {
   return new Date(now.getTime() + CLASSIFIED_LIFETIME_MS);
+}
+export type ClassifiedStatus = 'active' | 'ended' | 'expired' | 'removed';
+export function classifiedStatus(post: Lifetime, now: Date): ClassifiedStatus {
+  if (post.deletedAt) return 'removed';
+  if (post.endedAt) return 'ended';
+  return post.expiresAt > now ? 'active' : 'expired';
+}
+export const classifiedLimitReached = (activeCount: number) => activeCount >= MAX_ACTIVE_CLASSIFIEDS;
+/** Moderation actions are recorded in the audit log; the newest entry says who currently holds the listing offline. */
+export const CLASSIFIED_REMOVED_ACTION = 'CLASSIFIED_REMOVED:';
+export const CLASSIFIED_RESTORED_ACTION = 'CLASSIFIED_RESTORED:';
+export function removedByManagement(actions: readonly string[], id: string) {
+  // `actions` is newest first.
+  const latest = actions.find(a => a === CLASSIFIED_REMOVED_ACTION + id || a === CLASSIFIED_RESTORED_ACTION + id);
+  return latest === CLASSIFIED_REMOVED_ACTION + id;
 }

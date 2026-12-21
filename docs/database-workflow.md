@@ -45,9 +45,6 @@ Cần `pg_dump` cùng major version hoặc mới hơn PostgreSQL server, trong P
 
 Xem diff với DDL đã commit và kiểm tra tương thích `schema.prisma` trước khi cập nhật baseline chung. Không commit bản xuất chứa giá vốn/dữ liệu kinh doanh nếu chưa duyệt; không ghi đè các file đã theo dõi bằng một dump chưa kiểm thử. Script từ chối ghi đè thư mục export cũ; lưu riêng bản đó trước khi xuất lại. Để chạy clone trên máy khác, cấp volume ảnh có đúng các path mà DB đã lưu.
 
+## Thay đổi schema
 
-## Rao vặt V43 — bổ sung cho DB đã có (chỉ sau phê duyệt)
-
-Bản SQL `apps/api/prisma/migrations/20261220133000_classifieds/migration.sql` là bổ sung một lần, chứa riêng hai bảng mới, khóa ngoại, kiểm tra và index. Không chạy `db:setup` trên DB đang sử dụng. Không tự chạy migration khi khởi động API, không nạp tin mẫu. Bản SQL cố ý báo lỗi nếu bảng đã tồn tại; không đoán schema hay ghi đè dữ liệu.
-
-Sau khi duyệt, DBA xác nhận đúng DATABASE_URL/schema public, sao lưu, chạy SQL trong giao dịch trên DB QA tách biệt trước; kiểm tra đủ hai model, sau đó mới xin duyệt áp dụng DB đang sử dụng. Chạy `npm run db:generate`, build API/V43 và kiểm thử hai tài khoản. Nếu chưa áp dụng SQL, bảng tin live hiển thị lỗi API thay vì tin giả. Khi rollback ứng dụng, giữ nguyên các bảng/dữ liệu đã nhận; không tự xóa bảng.
+Không tạo migration hay script SQL rời. Mọi thay đổi schema nằm trong `apps/api/prisma/ddl.sql`, dữ liệu mẫu trong `apps/api/prisma/dml.sql`, và phải khớp `schema.prisma`. Kiểm tra bằng `npx prisma migrate diff --from-url <DB demo> --to-schema-datamodel prisma/schema.prisma --script` sau `db:setup`; kết quả phải là "empty migration". Không chạy `db:setup` trên DB đang vận hành; việc nâng cấp DB đó do DBA thực hiện từ chênh lệch của `ddl.sql`.

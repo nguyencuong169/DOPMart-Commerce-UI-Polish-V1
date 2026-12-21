@@ -26,7 +26,7 @@ const cashierName = computed(() => staff.value?.name?.trim() || staff.value?.ema
 const cashierRole = computed(() => staff.value?.role ? (staffRoleLabels[staff.value.role] ?? 'Nhân viên') : '');
 
 const searchPlaceholder = computed(() => {
-  if (route.path === '/announcements') return '';
+  if (route.path === '/announcements' || route.path === '/classifieds') return '';
   if (route.path === '/') {
     const orders = canVisit('/orders');
     const inventory = canVisit('/inventory');
@@ -63,6 +63,7 @@ const pageSubtitle = computed(() => {
     '/reports': 'Đối soát doanh thu theo kỳ và giá trị tồn kho',
     '/promotions': 'Quản lý voucher và chương trình ưu đãi',
     '/announcements': 'Soạn và gửi thông báo trong ứng dụng',
+    '/classifieds': 'Xem báo cáo và gỡ tin rao vặt của đồng nghiệp',
     '/staff': 'Quản lý tài khoản nhân viên & phân quyền trạm POS',
     '/': 'Việc cần xử lý tại quầy',
   };
@@ -81,12 +82,13 @@ const allNavItems: NavItemConfig[] = [
   { key: '/receipts', label: 'Phiếu nhập kho', mobileLabel: 'Nhập kho', to: '/receipts' },
   { key: '/promotions', label: 'Khuyến mãi', mobileLabel: 'Khuyến mãi', to: '/promotions' },
   { key: '/announcements', label: 'Tin DOP Mart', to: '/announcements' },
+  { key: '/classifieds', label: 'Rao vặt', mobileLabel: 'Rao vặt', to: '/classifieds' },
   { key: '/reports', label: 'Báo cáo', mobileLabel: 'Báo cáo', to: '/reports' },
   { key: '/staff', label: 'Nhân viên', mobileLabel: 'Nhân viên', to: '/staff' },
 ];
 
 const navItems = computed(() =>
-  allNavItems.filter((item) => item.to === '/announcements' ? canVisit(item.to) : !staff.value || canVisit(item.to))
+  allNavItems.filter((item) => ['/announcements', '/classifieds'].includes(item.to) ? canVisit(item.to) : !staff.value || canVisit(item.to))
 );
 
 const todayLabel = computed(() =>

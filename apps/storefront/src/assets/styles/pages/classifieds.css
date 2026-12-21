@@ -1,0 +1,48 @@
+/* V1 office classifieds board: V1 commerce tokens only. */
+.classified-board { margin-block:40px 0; color:var(--commerce-ink); scroll-margin-top:90px; }
+.classified-board :is(h2,h3,p) { margin:0; }
+.classified-board .cb-head { display:flex; flex-wrap:wrap; align-items:end; justify-content:space-between; gap:12px; margin-block-end:16px; }
+.classified-board .cb-head h2 { font-size:1.3rem; }
+.classified-board .cb-head p { margin-block-start:6px; color:var(--commerce-muted); max-inline-size:60ch; }
+.classified-board :is(.cb-primary,.cb-quiet,.cb-danger,.cb-tabs button,.cb-types button) {
+  display:inline-flex; align-items:center; justify-content:center; gap:6px; min-block-size:var(--commerce-btn-height); padding-inline:14px;
+  border:1px solid var(--commerce-line); border-radius:var(--commerce-control-radius); background:var(--commerce-paper); color:var(--commerce-ink);
+  font:inherit; font-weight:700; cursor:pointer; text-decoration:none;
+}
+.classified-board .cb-primary { background:var(--commerce-action); border-color:var(--commerce-action); color:var(--commerce-paper); }
+.classified-board .cb-primary:hover { background:var(--commerce-action-hover); border-color:var(--commerce-action-hover); }
+.classified-board .cb-danger { border-color:var(--commerce-action); color:var(--commerce-action); }
+.classified-board :is(.cb-tabs,.cb-types) button[aria-pressed=true] { background:var(--commerce-action); border-color:var(--commerce-action); color:var(--commerce-paper); }
+.classified-board :is(.cb-tabs,.cb-types) button span { opacity:.8; font-weight:600; }
+.classified-board button:disabled { background:var(--commerce-disabled-bg); border-color:var(--commerce-line); color:var(--commerce-disabled-ink); cursor:not-allowed; }
+.classified-board :is(button,a,input,select,textarea):focus-visible { outline:2px solid var(--commerce-focus); outline-offset:2px; }
+.classified-board .cb-link { padding:0; border:0; background:none; color:var(--commerce-action); font:inherit; font-weight:700; text-decoration:underline; cursor:pointer; min-block-size:44px; }
+.classified-board .cb-notice { margin-block-end:12px; padding:10px 14px; border-radius:var(--commerce-control-radius); background:var(--commerce-action-soft); }
+.classified-board .cb-error { color:var(--commerce-action); font-weight:650; }
+.classified-board .cb-state { display:grid; justify-items:center; gap:8px; padding:36px 16px; text-align:center; border:1px dashed var(--commerce-line); border-radius:var(--commerce-card-radius); color:var(--commerce-muted); }
+.classified-board .cb-form { display:grid; gap:12px; margin-block-end:20px; padding:clamp(14px,2vw,22px); border:1px solid var(--commerce-line); border-radius:var(--commerce-card-radius); background:var(--commerce-paper); }
+.classified-board .cb-form h3 { font-size:1.05rem; }
+.classified-board .cb-form label { display:grid; gap:6px; font-weight:700; }
+.classified-board .cb-form :is(input,select,textarea),.classified-board .cb-search { inline-size:100%; min-block-size:var(--commerce-btn-height); padding:8px 12px; border:1px solid var(--commerce-field-line); border-radius:var(--commerce-control-radius); background:var(--commerce-paper); color:var(--commerce-ink); font:inherit; font-weight:400; }
+.classified-board .cb-form small { color:var(--commerce-muted); font-weight:400; justify-self:end; }
+.classified-board .cb-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-block-start:12px; }
+.classified-board .cb-tabs { display:flex; flex-wrap:wrap; gap:8px; margin-block-end:12px; }
+.classified-board .cb-tools { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-block-end:12px; }
+.classified-board .cb-types { display:flex; flex-wrap:wrap; gap:8px; }
+.classified-board .cb-search { max-inline-size:340px; }
+.classified-board .cb-hidden { margin-block-end:10px; color:var(--commerce-muted); }
+.classified-board .cb-list { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr)); gap:14px; margin:0; padding:0; list-style:none; }
+.classified-board .cb-card { display:flex; flex-direction:column; min-inline-size:0; padding:16px; border:1px solid var(--commerce-line); border-radius:var(--commerce-card-radius); background:var(--commerce-paper); overflow-wrap:anywhere; }
+.classified-board .cb-card[data-state=ended],.classified-board .cb-card[data-state=expired] { background:var(--commerce-neutral); color:var(--commerce-muted); }
+.classified-board .cb-meta { display:flex; flex-wrap:wrap; justify-content:space-between; gap:6px; margin-block-end:8px; font-size:var(--commerce-caption-size); }
+.classified-board .cb-type { padding:2px 8px; border-radius:6px; background:var(--commerce-action-soft); color:var(--commerce-action); font-weight:800; }
+.classified-board .cb-time { color:var(--commerce-muted); }
+.classified-board .cb-card h3 { font-size:1.02rem; line-height:1.35; }
+.classified-board .cb-body { margin-block-start:6px; line-height:var(--commerce-body-leading); white-space:pre-line; }
+.classified-board .cb-contact { margin-block-start:10px; font-weight:700; }
+.classified-board .cb-contact span { color:var(--commerce-muted); font-weight:600; margin-inline-end:4px; }
+.classified-board .cb-card .cb-actions { margin-block-start:auto; padding-block-start:12px; }
+.classified-board .cb-reason { display:grid; gap:4px; font-size:var(--commerce-caption-size); font-weight:700; }
+.classified-board .cb-reason select { min-block-size:var(--commerce-btn-height); border:1px solid var(--commerce-field-line); border-radius:var(--commerce-control-radius); background:var(--commerce-paper); color:var(--commerce-ink); font:inherit; padding-inline:8px; }
+.market-v1 .market-v1-tabs { display:flex; flex-wrap:wrap; gap:8px; margin-block:0 16px; }
+.market-v1 .market-v1-tabs a { display:inline-flex; align-items:center; min-block-size:44px; padding-inline:14px; border:1px solid var(--commerce-line); border-radius:var(--commerce-control-radius); background:var(--commerce-paper); color:var(--commerce-ink); font-weight:700; text-decoration:none; }

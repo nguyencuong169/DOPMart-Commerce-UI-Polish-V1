@@ -17,7 +17,10 @@ export function createClassifiedsApi(api: SessionApi) {
    if (session !== api.token()) throw Error('Phiên đăng nhập đã thay đổi.')
    return result as T
   } catch (error) {
-   if ((error as {status?: number}).status === 401) api.expire(session)
+   const failure = error as {status?: number; detail?: unknown}
+   if (failure.status === 401) api.expire(session)
+   // The per-account limit (429) carries its own message; other 429s are plain rate limits.
+   if (failure.status === 429 && typeof failure.detail === 'string' && failure.detail.includes('tin hiển thị')) throw Object.assign(Error(failure.detail), { status: 429 })
    throw error
   }
  }

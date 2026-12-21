@@ -39,3 +39,10 @@ test('401 expires only the captured session; outages never fabricate a board', a
  await assert.rejects(api.list('A'), /offline/)
  assert.deepEqual(expired,['A'])
 })
+test('the per-account listing limit keeps its own message, plain rate limits stay generic', async () => {
+ const limit = Object.assign(Error('Thử lại sau ít phút.'),{status:429,detail:'Bạn đang có 10 tin hiển thị. Kết thúc hoặc xóa bớt tin trước khi đăng thêm.'})
+ const rate = Object.assign(Error('Thử lại sau ít phút.'),{status:429,detail:'ThrottlerException: Too Many Requests'})
+ const make = (failure: Error) => createClassifiedsApi({token:()=> 'user-a',expire:()=>{},account:async()=>{throw failure}})
+ await assert.rejects(make(limit).create('user-a',draft,'k'),(error: Error & {status?: number})=>error.status===429&&/10 tin hiển thị/.test(error.message))
+ await assert.rejects(make(rate).create('user-a',draft,'k'),(error: Error)=>error.message==='Thử lại sau ít phút.')
+})

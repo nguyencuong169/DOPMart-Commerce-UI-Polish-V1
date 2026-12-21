@@ -1,9 +1,10 @@
-import { BadRequestException, Body, ConflictException, Controller, Get, Header, Headers, NotFoundException, Param, Patch, Post, UnauthorizedException, UseGuards, Query } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, Get, Header, Headers, NotFoundException, HttpException, HttpStatus, Param, Patch, Post, Req, UnauthorizedException, UseGuards, Query } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from './prisma.service';
 import { digest } from './security';
 import { RequireRoles, StaffGuard } from './auth';
-import { classifiedDraft, classifiedExpiry, classifiedMutationVersion, classifiedReason, classifiedRequestId, isClassifiedActive } from './classifieds-domain';
+import { publishCustomerInbox } from './notification-events';
+import { CLASSIFIED_REMOVED_ACTION, CLASSIFIED_RESTORED_ACTION, MAX_ACTIVE_CLASSIFIEDS, classifiedLimitReached, classifiedDraft, classifiedExpiry, classifiedStatus, removedByManagement, classifiedMutationVersion, classifiedReason, classifiedRequestId, isClassifiedActive } from './classifieds-domain';
 
 const read = <T>(fn: () => T): T => { try { return fn(); } catch { throw new BadRequestException('Invalid classifieds data'); } };
 const activeWhere = (now: Date): Prisma.ClassifiedPostWhereInput => ({ deletedAt: null, endedAt: null, expiresAt: { gt: now } });
@@ -54,6 +55,8 @@ export class ClassifiedsController {
     const now = new Date();
     // Retry with the original key never creates a second listing (including after soft deletion).
     const row = await this.db.$transaction(async tx => {
+      const existing = await tx.classifiedPost.findUnique({ where: { ownerId_requestId: { ownerId, requestId } }, select: { id: true } });
+      if (!existing) await this.assertRoom(tx, ownerId, now);
       await tx.classifiedPost.createMany({ data: { ...draft, ownerId, requestId, createdAt: now, expiresAt: classifiedExpiry(now) }, skipDuplicates: true });
       return tx.classifiedPost.findUniqueOrThrow({ where: { ownerId_requestId: { ownerId, requestId } } });
     });
@@ -79,6 +82,13 @@ export class ClassifiedsController {
   async remove(@Headers('authorization') header: string, @Param('id') id: string, @Body() body: unknown) {
     return this.mutate(await this.actor(header), id, read(() => classifiedMutationVersion(body)), 'delete');
   }
+  private async assertRoom(tx: Prisma.TransactionClient, ownerId: string, now: Date) {
+    // Serialize per owner so two parallel posts cannot both slip under the limit.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'classifieds:' + ownerId}))`;
+    const active = await tx.classifiedPost.count({ where: { ownerId, ...activeWhere(now) } });
+    if (classifiedLimitReached(active))
+      throw new HttpException(`Bạn đang có ${MAX_ACTIVE_CLASSIFIEDS} tin hiển thị. Kết thúc hoặc xóa bớt tin trước khi đăng thêm.`, HttpStatus.TOO_MANY_REQUESTS);
+  }
   private async mutate(actor: string, id: string, version: number, action: 'edit'|'finish'|'renew'|'delete', draft?: ReturnType<typeof classifiedDraft>) {
     const now = new Date();
     const base = { id, ownerId: actor, deletedAt: null, version };
@@ -86,8 +96,9 @@ export class ClassifiedsController {
       ? { OR: [{ endedAt: { not: null } }, { expiresAt: { lte: now } }] } : {};
     const data = action === 'finish' ? { endedAt: now } : action === 'renew' ? { endedAt: null, expiresAt: classifiedExpiry(now) }
       : action === 'delete' ? { deletedAt: now } : draft!;
-    const result = await this.db.classifiedPost.updateMany({
-      where: { ...base, ...condition }, data: { ...data, version: { increment: 1 } },
+    const result = await this.db.$transaction(async tx => {
+      if (action === 'renew') await this.assertRoom(tx, actor, now);
+      return tx.classifiedPost.updateMany({ where: { ...base, ...condition }, data: { ...data, version: { increment: 1 } } });
     });
     if (!result.count) {
       const owned = await this.db.classifiedPost.findFirst({ where: { id, ownerId: actor, deletedAt: null }, select: { id: true } });
@@ -132,5 +143,87 @@ export class ClassifiedsAdminController {
       skip: (Number(page) - 1) * 50, take: 50, orderBy: [{ createdAt: 'desc' }, { postId: 'desc' }, { reporterId: 'desc' }],
       select: { postId: true, reporterId: true, reason: true, createdAt: true, post: { select: { title: true, body: true, ownerId: true, deletedAt: true, endedAt: true, expiresAt: true } } },
     });
+  }
+
+  // One row per reported listing for the moderation screen. `view=open` (default) hides listings already
+  // removed; either way, listings still online come first, then the most reported.
+  @Get()
+  @Header('Cache-Control', 'private, no-store')
+  @RequireRoles('SUPER_ADMIN', 'STORE_MANAGER')
+  async moderation(@Query('page') page = '1', @Query('view') view = 'open') {
+    if (!/^\d{1,6}$/.test(page) || Number(page) < 1 || !['open', 'all'].includes(view)) throw new BadRequestException('Invalid query');
+    const now = new Date(), size = 50;
+    const rows = await this.db.classifiedPost.findMany({
+      where: { reports: { some: {} }, ...(view === 'open' ? { deletedAt: null } : {}) },
+      skip: (Number(page) - 1) * size, take: size + 1,
+      orderBy: [{ deletedAt: { sort: 'asc', nulls: 'first' } }, { reports: { _count: 'desc' } }, { createdAt: 'desc' }, { id: 'desc' }],
+      select: {
+        ...publicSelect, owner: { select: { name: true } },
+        reports: { select: { reason: true, createdAt: true }, orderBy: { createdAt: 'desc' } },
+      },
+    });
+    const pageRows = rows.slice(0, size);
+    const removedIds = pageRows.filter(row => row.deletedAt).map(row => row.id);
+    const audits = removedIds.length ? await this.db.auditLog.findMany({
+      where: { action: { in: removedIds.flatMap(id => [CLASSIFIED_REMOVED_ACTION + id, CLASSIFIED_RESTORED_ACTION + id]) } },
+      select: { action: true }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    }) : [];
+    const actions = audits.map(a => a.action);
+    const items = pageRows.map(row => {
+      const reasons = new Map<string, number>();
+      for (const report of row.reports) reasons.set(report.reason, (reasons.get(report.reason) ?? 0) + 1);
+      return {
+        id: row.id, type: row.type, title: row.title, body: row.body, contact: row.contact, ownerName: row.owner.name,
+        created: row.createdAt.getTime(), until: row.expiresAt.getTime(), status: classifiedStatus(row, now),
+        // Only management removals can be undone; an owner's own delete is final.
+        removedBy: row.deletedAt ? (removedByManagement(actions, row.id) ? 'management' : 'owner') : null,
+        reportCount: row.reports.length, lastReported: row.reports[0].createdAt.getTime(),
+        reasons: [...reasons].map(([reason, count]) => ({ reason, count })),
+      };
+    });
+    return { items, page: Number(page), hasMore: rows.length > size };
+  }
+
+  // Removes the listing for everyone (soft delete, same flag an owner delete sets), records who did it
+  // and tells the owner in their inbox.
+  @Post(':id/remove')
+  @RequireRoles('SUPER_ADMIN', 'STORE_MANAGER')
+  async remove(@Param('id') id: string, @Req() req: { staff: { id: string } }) {
+    await this.db.$transaction(async tx => {
+      const post = await tx.classifiedPost.findFirst({ where: { id, deletedAt: null }, select: { ownerId: true, title: true } });
+      if (!post) throw new NotFoundException('Listing not found');
+      const result = await tx.classifiedPost.updateMany({ where: { id, deletedAt: null }, data: { deletedAt: new Date(), version: { increment: 1 } } });
+      if (!result.count) throw new NotFoundException('Listing not found');
+      await tx.auditLog.create({ data: { staffId: req.staff.id, action: CLASSIFIED_REMOVED_ACTION + id } });
+      await tx.customerNotification.create({ data: {
+        customerId: post.ownerId, kind: 'classified_removed', title: 'Tin rao vặt đã bị gỡ',
+        body: `Tin "${post.title.slice(0, 60)}" đã bị quản lý gỡ khỏi bảng tin văn phòng.`,
+      } });
+      await publishCustomerInbox(tx, [post.ownerId]);
+    });
+    return { ok: true };
+  }
+
+  // Undo a management removal only. Listings the owner deleted themselves stay deleted.
+  @Post(':id/restore')
+  @RequireRoles('SUPER_ADMIN', 'STORE_MANAGER')
+  async restore(@Param('id') id: string, @Req() req: { staff: { id: string } }) {
+    await this.db.$transaction(async tx => {
+      const post = await tx.classifiedPost.findFirst({ where: { id, deletedAt: { not: null } }, select: { ownerId: true, title: true } });
+      if (!post) throw new NotFoundException('Listing not found');
+      const latest = await tx.auditLog.findMany({
+        where: { action: { in: [CLASSIFIED_REMOVED_ACTION + id, CLASSIFIED_RESTORED_ACTION + id] } },
+        select: { action: true }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 1,
+      });
+      if (!removedByManagement(latest.map(a => a.action), id)) throw new ConflictException('Listing was not removed by management');
+      await tx.classifiedPost.update({ where: { id }, data: { deletedAt: null, version: { increment: 1 } } });
+      await tx.auditLog.create({ data: { staffId: req.staff.id, action: CLASSIFIED_RESTORED_ACTION + id } });
+      await tx.customerNotification.create({ data: {
+        customerId: post.ownerId, kind: 'classified_restored', title: 'Tin rao vặt đã hiện lại',
+        body: `Tin "${post.title.slice(0, 60)}" đã được khôi phục trên bảng tin văn phòng.`,
+      } });
+      await publishCustomerInbox(tx, [post.ownerId]);
+    });
+    return { ok: true };
   }
 }

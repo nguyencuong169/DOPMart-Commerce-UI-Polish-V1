@@ -35,10 +35,10 @@ const scrollBehavior:RouterScrollBehavior=async(to,from,savedPosition)=>{
     const target=document.getElementById(to.hash.slice(1));
     if(target)return {el:target,top:Number.parseFloat(getComputedStyle(target).scrollMarginTop)||0,behavior:'instant'};
   }
-  if((to.name==='stage-community'||to.name==='partner-market')&&to.hash==='#v2-office-shops'){
+  if((to.name==='stage-community'||to.name==='partner-market')&&['#v2-office-shops','#v2-office-board','#rao-vat'].includes(to.hash)){
     await nextTick();
-    const target=document.getElementById('v2-office-shops');
-    if(target && router.currentRoute.value.fullPath===to.fullPath) return {el:target,top:130,behavior:'instant'};
+    const target=document.getElementById(to.hash.slice(1));
+    if(target && router.currentRoute.value.fullPath===to.fullPath) return {el:target,top:to.hash==='#rao-vat'?90:130,behavior:'instant'};
   }
   if(to.name==='deals'&&to.hash==='#deals-vouchers'){
     // Only V1 has the asynchronous deals grid above the voucher shelf.
