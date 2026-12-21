@@ -54,3 +54,6 @@
 @import "./components/stage-type-floor-v2.css";
 
 @import "./pages/partner-market.css";
+
+/* V3 role-based type, after the version-specific stage and market styles. */
+@import "./components/stage-typography-v3.css";

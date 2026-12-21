@@ -71,3 +71,19 @@
   --v2-accent-on-vivid: var(--v2-stage-cream);    /* primary, green, community */
   --v2-accent-on-paper: var(--v2-stage-primary);  /* white, cream, mint, blush and the route papers */
 }
+
+/* V3 reading roles. Keep the established artboard/display sizes separate
+   from UI text so a one-off hero never becomes another body size. */
+:root {
+  --v3-type-caption: var(--v2-stage-label-size);
+  --v3-type-ui: .875rem;
+  --v3-type-body: 1rem;
+  --v3-type-panel: 1.25rem;
+  --v3-type-section: clamp(1.5rem, 2.5vw, 2.5rem);
+  --v3-type-task: clamp(1.875rem, 4vw, 3.5rem);
+  --v3-leading-label: 1.3;
+  --v3-leading-reading: 1.55;
+  --v3-leading-display: 1.1;
+  --v3-tracking-label: .065em;
+  --v3-tracking-display: -.025em;
+}
