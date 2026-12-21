@@ -68,7 +68,7 @@ const addressFields=[{...nameField,name:'recipient',label:'Người nhận'},pho
 const groupPath=id=>'/group-orders/'+esc(id)
 
 export function createNativeCommerce({api,panel,go,notify,addedToCart,close,copy,refreshCount,isOpen,drawer,makeId,showGroupRoomPage,showGroupCheckoutPage,leaveGroupCheckoutPage,isGroupReviewEntry,groupCheckoutHost,onGroupShortcut,onGroupMode=()=>{}}){
- let afterLogin=null, view=0, active='', rows=[], offers=[], saved=[], code='', quote=null,draft={},pending=null
+ let afterLogin=null, view=0, active='', rows=[], offers=[], code='', quote=null,draft={},pending=null
  let orderFilters=null,orderFilterOwner=null,rebuyDraft=null
  let unchecked=new Set(),cartSelectionOwner=undefined,cartUndo=null
  const cartKey=row=>idOf(row.productId,row.unitId)
@@ -193,7 +193,7 @@ export function createNativeCommerce({api,panel,go,notify,addedToCart,close,copy
   const session=api.token()
   let unverified=false
   try{await api.logout()}catch(e){unverified=e.status!==401;api.expire(session)}
-  invalidate();rows=[];draft={};pending=null;code='';quote=null;group=null;checkoutScope='';readyConfirm=false;inviteOpen=false;saved=[];afterLogin=null;groupKeys.clear();saveShopping(null)
+  invalidate();rows=[];draft={};pending=null;code='';quote=null;group=null;checkoutScope='';readyConfirm=false;inviteOpen=false;afterLogin=null;groupKeys.clear();saveShopping(null)
   shoppingSnapshot.value=null;publishShortcut();savePendingInvite(null);clearRecentViews(sessionStorage);setAccountResume('');rememberReceipt(null);unchecked.clear();cartUndo=null;cartSelectionOwner=undefined;orderFilters=null;orderFilterOwner=null
   await refreshCount().catch(()=>{});close()
   notify(unverified?'Đã đăng xuất trên thiết bị. Chưa xác nhận được với máy chủ.':'Đã đăng xuất')
@@ -235,7 +235,7 @@ export function createNativeCommerce({api,panel,go,notify,addedToCart,close,copy
   if(view===origin&&active==='cart')await cart()
  }
  function syncOfferData(){
-  return Promise.all([api.promotions(),api.token()?api.account('/saved-vouchers').catch(()=>null):[]]).then(([all,mine])=>{offers=all;saved=mine??[]})
+  return api.promotions().then(all=>{offers=all})
  }
  function voucherError(place){return voucherFeedback.value&&quickVoucherFeedback.value===(place==='quick')?h(StatusMessage,{id:'live-voucher-error',tone:'error'},()=>voucherFeedback.value):null}
  function voucherUI(compactPayment=false){

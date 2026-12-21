@@ -1,3 +1,5 @@
+import { voucherUsage } from './voucher-catalog';
+import { promotionQuotaAvailable } from './commerce-domain';
 import { Body, Patch, Post, BadRequestException, Controller, Get, NotFoundException, Param, Query, Req, UseGuards } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { announcementAudience, createAnnouncementCampaign, getAnnouncementCampaign, listAnnouncementCampaigns, loadAnnouncementWorklist, publishAnnouncementCampaign, updateAnnouncementCampaign } from './announcements';
@@ -111,12 +113,14 @@ function financialSummary(
 @Controller()
 export class ContentController {
   constructor(private db: PrismaService) {}
-  @Get('promotions') promotions() {
+  @Get('promotions') async promotions() {
     const now = new Date();
-    return this.db.promotion.findMany({ where: {
+    const rows = await this.db.promotion.findMany({ where: {
       active: true, kind: { not: 'shipping' },
       AND: [{ OR: [{ startsAt: null }, { startsAt: { lte: now } }] }, { OR: [{ endsAt: null }, { endsAt: { gt: now } }] }],
     } });
+    const usage = await voucherUsage(this.db, rows);
+    return rows.filter(p => promotionQuotaAvailable(p.quantityLimit, usage.get(p.code) ?? 0));
   }
 }
 

@@ -185,7 +185,12 @@ async function removeVoucher(code: string) {
   if (checkoutDraft.voucher === code) checkoutDraft.voucher = null;
   actions.showToast("Đã bỏ lưu mã " + code);
 }
+const walletLabels: Record<string,string> = {
+  paused: "Tạm dừng", scheduled: "Sắp diễn ra", expired: "Hết hạn",
+  exhausted: "Hết lượt", unsupported: "Không áp dụng",
+};
 function chooseVoucher(code: string) {
+  if (dealsState.status.get(code) !== "available") return;
   checkoutDraft.voucher = code;
   void router.push("/cart");
 }
@@ -1073,10 +1078,11 @@ const activeOrderArtwork = computed(() => {
                   <button
                     class="purchase-btn purchase-btn-primary"
                     type="button"
+                    :disabled="dealsState.status.get(code) !== 'available'"
                     :aria-label="'Chọn mã ' + code"
                     @click="chooseVoucher(code)"
                   >
-                    Chọn mã</button
+                    {{ dealsState.status.get(code) === 'available' ? 'Chọn mã' : walletLabels[dealsState.status.get(code) ?? ''] ?? 'Chưa xác minh' }}</button
                   ><button
                     class="purchase-text-link"
                     :aria-label="'Bỏ lưu ' + code"

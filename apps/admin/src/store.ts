@@ -178,6 +178,11 @@ export const useAdmin = defineStore("admin", () => {
     }
   }
 
+  async function createPromotion(code: string, terms: PromotionUpsert) {
+    const created = await adminRequest<Promotion>("/promotions", "POST", { code, ...terms });
+    promotions.value = [{ ...created, usedCount: 0 }, ...promotions.value.filter(p => p.id !== created.id)];
+  }
+
   async function updatePromotion(current: Promotion, changes: Partial<PromotionUpsert>) {
     const res = await adminRequest<Promotion>(`/promotions/${encodeURIComponent(current.code)}`, "PATCH", {
       id: current.id, expected: promotionTerms(current), changes,
@@ -301,6 +306,7 @@ export const useAdmin = defineStore("admin", () => {
     saveCombo,
     updateCombo,
     updateComboSellingStatus,
+    createPromotion,
     updatePromotion,
     removeCombo,
     save,

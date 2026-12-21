@@ -8,6 +8,7 @@ export { products, loading, error, loadProducts };
 export const dealsState = reactive({
   category: 'all',
   saved: [] as string[],
+  status: new Map<string, string>(),
   walletLoading: false,
   walletError: '',
   walletBusy: false,
@@ -23,8 +24,9 @@ export async function loadSavedVouchers() {
   dealsState.walletLoading = true;
   dealsState.walletError = '';
   try {
-    const rows = await customer.request<{ promotionCode: string }[]>('/commerce/saved-vouchers');
+    const rows = await customer.request<{ promotionCode: string; status: string }[]>('/commerce/saved-vouchers');
     if (epoch === sessionEpoch && sequence === requestSequence) {
+      dealsState.status = new Map(rows.map(row => [row.promotionCode, row.status]));
       dealsState.saved = rows.map(row => row.promotionCode);
     }
   } catch {
@@ -38,6 +40,7 @@ export async function loadSavedVouchers() {
 
 watch(customer.connected, connected => {
   sessionEpoch++;
+  dealsState.status.clear();
   dealsState.saved = [];
   dealsState.walletLoading = false;
   dealsState.walletBusy = false;
@@ -55,7 +58,7 @@ async function mutateSavedVoucher(raw: string, method: 'PUT' | 'DELETE') {
     if (epoch !== sessionEpoch) return false;
     dealsState.saved = method === 'DELETE'
       ? dealsState.saved.filter(value => value !== code)
-      : [code, ...dealsState.saved.filter(value => value !== code)].slice(0, 30);
+      : [code, ...dealsState.saved.filter(value => value !== code)];
     await loadSavedVouchers();
     return epoch === sessionEpoch;
   } catch {

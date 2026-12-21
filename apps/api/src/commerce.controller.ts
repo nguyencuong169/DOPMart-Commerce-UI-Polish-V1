@@ -1,4 +1,4 @@
-import { publicVoucherCard } from './voucher-catalog';
+import { publicVoucherCard, effectivePromotionUsage, voucherUsage } from './voucher-catalog';
 import { lineIdentity, resolveSaleUnit, type SellableProduct } from './sale-unit';
 import { merge, of, interval, filter, map, takeUntil, timer, concatMap, takeWhile } from "rxjs";
 import { invalidateGroup, groupInvalidations } from "./group-order-events";
@@ -119,7 +119,7 @@ function assertCheckoutReview(body:any,total:number,reviewToken:string) {
       (body.reviewToken!==undefined && body.reviewToken!==reviewToken))
     throw new ConflictException({code:"CHECKOUT_REVIEW_REQUIRED",message:"Giỏ hàng hoặc ưu đãi đã thay đổi. Kiểm tra lại tổng tiền trước khi xác nhận."});
 }
-const effectivePromotionUsage = {status:{not:"cancelled"},discount:{gt:0}} satisfies Prisma.OrderWhereInput;
+
 
 async function ensurePromotionQuota(
   db: Pick<Prisma.TransactionClient, "order">,
@@ -400,11 +400,7 @@ export class CommerceController {
       select:{code:true,kind:true,value:true,minimum:true,quantityLimit:true,active:true,startsAt:true,endsAt:true},
       orderBy:[{startsAt:{sort:"desc",nulls:"last"}},{code:"asc"}],
     });
-    const limited = promotions.filter(p=>p.quantityLimit>0).map(p=>p.code);
-    const usage = limited.length ? await this.db.order.groupBy({
-      by:["promotionCode"],where:{promotionCode:{in:limited},...effectivePromotionUsage},_count:{_all:true},
-    }) : [];
-    const currentUsage = new Map(usage.map(r=>[r.promotionCode,r._count._all]));
+    const currentUsage = await voucherUsage(this.db, promotions);
     const live = promotions.map(p=>publicVoucherCard(p,currentUsage.get(p.code)??0,customerId?(own.get(p.code)??0):null,saved.has(p.code),now));
     const currentCodes = new Set(live.map(p=>p.code));
     const old = customerId ? [...own.keys()].filter(code=>!currentCodes.has(code)) : [];
@@ -419,12 +415,18 @@ export class CommerceController {
     }))]};
   }
   @Get("saved-vouchers") async savedVouchers(@Headers("authorization") h: string) {
-    return this.db.savedVoucher.findMany({
+    const rows = await this.db.savedVoucher.findMany({
       where: { customerId: await this.customer(h) },
-      select: { promotionCode: true },
+      select: { promotion: true },
       orderBy: [{ savedAt: "desc" }, { promotionCode: "asc" }],
-      take: 30,
     });
+    const usage = await voucherUsage(this.db, rows.map(r => r.promotion));
+    const now = new Date();
+    return rows.map(({promotion: p}) => ({
+      promotionCode: p.code,
+      status: p.kind === "shipping" ? "unsupported" :
+        publicVoucherCard(p, usage.get(p.code) ?? 0, null, true, now).status,
+    }));
   }
   @Put("saved-vouchers/:code") async saveVoucher(
     @Headers("authorization") h: string,
@@ -439,9 +441,10 @@ export class CommerceController {
         { OR: [{ startsAt: null }, { startsAt: { lte: now } }] },
         { OR: [{ endsAt: null }, { endsAt: { gt: now } }] },
       ] },
-      select: { code: true },
+      select: { code: true, quantityLimit: true },
     });
     if (!promotion) throw new NotFoundException("Voucher unavailable");
+    await ensurePromotionQuota(this.db, promotion);
     await this.db.savedVoucher.createMany({ data: { customerId, promotionCode }, skipDuplicates: true });
     return { ok: true };
   }
@@ -1802,11 +1805,22 @@ export class CommerceAdminController {
       return tx.promotion.findUniqueOrThrow({ where: { id } });
     });
   }
+  @Post("promotions") @RequireRoles(...managers) async createPromotion(
+    @Body() body: any, @Req() req: any,
+  ) {
+    const code = str(body?.code, 50).toUpperCase();
+    if (!/^[A-Z0-9_-]{1,50}$/.test(code))
+      throw new BadRequestException("Mã chỉ gồm chữ cái A-Z, số, gạch ngang và gạch dưới.");
+    return this.writePromotion(code, body, req, true);
+  }
   @Put("promotions/:code") @RequireRoles(...managers) async promotion(
     @Param("code") raw: string,
     @Body() b: any,
     @Req() req: any,
   ) {
+    return this.writePromotion(raw, b, req, false);
+  }
+  private async writePromotion(raw: string, b: any, req: any, createOnly: boolean) {
     const code = str(raw, 50).toUpperCase(),
       kind = str(b?.kind),
       value = int(b?.value, 1, kind === "percent" ? 100 : 100000000),
@@ -1837,9 +1851,14 @@ export class CommerceAdminController {
       endsAt,
     };
     return this.db.$transaction(async (tx) => {
-      const p = await tx.promotion.upsert({
+      const create = { code, ...data, quantityLimit: quantityLimit ?? 0 };
+      const p = createOnly ? await tx.promotion.create({ data: create }).catch(error => {
+        if (error.code === "P2002")
+          throw new ConflictException({code:"PROMOTION_EXISTS", message:"Mã đã tồn tại. Hãy chọn mã khác."});
+        throw error;
+      }) : await tx.promotion.upsert({
         where: { code },
-        create: { code, ...data, quantityLimit: quantityLimit ?? 0 },
+        create,
         update: data,
       });
       await tx.auditLog.create({

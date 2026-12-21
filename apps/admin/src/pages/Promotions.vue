@@ -141,7 +141,9 @@ const promoDraft = ref({
   minimum: "" as string | number, quantityLimit: "" as string | number,
   active: false, startsAt: "", endsAt: "",
 });
-type PromoInput = "value" | "minimum" | "quantityLimit" | "startsAt" | "endsAt" | "active";
+const creatingPromo = ref(false);
+const newCode = ref("");
+type PromoInput = "code" | "value" | "minimum" | "quantityLimit" | "startsAt" | "endsAt" | "active";
 const promoFieldError = ref<{field: PromoInput; message: string} | null>(null);
 const promoEditorError = ref("");
 const promoEditorConflict = ref(false);
@@ -492,9 +494,15 @@ async function togglePromoStatus(code: string) {
   }
 }
 
-function editPromo(code: string) {
-  const p = catalog.promotions.find((item) => item.code === code);
+function editPromo(code?: string) {
+  if (promoEditorBusy.value) return;
+  const p: Promotion | undefined = code === undefined ? {
+    id: "", code: "", kind: "percent", value: 0, minimum: 0, quantityLimit: 0,
+    active: false, startsAt: null, endsAt: null,
+  } : catalog.promotions.find((item) => item.code === code);
   if (!p) return;
+  creatingPromo.value = code === undefined;
+  newCode.value = "";
   promoEditor.value = { ...p };
   promoDraft.value = {
     ...promotionTerms(p),
@@ -504,7 +512,8 @@ function editPromo(code: string) {
   promoFieldError.value = null;
   promoEditorError.value = "";
   promoEditorConflict.value = false;
-  drawerTitle.value = `Sửa mã ${p.code}`;
+  if (creatingPromo.value) promoDraft.value.value = "";
+  drawerTitle.value = creatingPromo.value ? "Tạo voucher" : `Sửa mã ${p.code}`;
   drawerOpen.value = true;
 }
 
@@ -537,6 +546,9 @@ async function saveEditedPromo() {
   if (!p || promoEditorBusy.value || promoEditorConflict.value || promoWrites.value.has(p.code)) return;
   promoFieldError.value = null;
   promoEditorError.value = "";
+  const code = creatingPromo.value ? newCode.value.trim().toUpperCase() : p.code;
+  if (creatingPromo.value && !/^[A-Z0-9_-]{1,50}$/.test(code))
+    return markPromoError("code", "Nhập 1–50 ký tự A–Z, số, gạch ngang hoặc gạch dưới.");
   const draft = promoDraft.value;
   const isPercent = draft.kind === "percent";
   function numberInput(input: number | string, min: number, max: number) {
@@ -559,16 +571,20 @@ async function saveEditedPromo() {
     return markPromoError("endsAt", "Thời gian kết thúc phải sau thời gian bắt đầu.");
   if (draft.kind === "shipping" && draft.active)
     return markPromoError("active", "Không thể bật mã phí vận chuyển vì giao nội bộ đã miễn phí.");
-  const changes = promotionChanges(p, { ...draft, value, minimum, quantityLimit, startsAt, endsAt });
+  const terms = { ...draft, value, minimum, quantityLimit, startsAt, endsAt };
+  const changes = promotionChanges(p, terms);
   if (!Object.keys(changes).length) { closeDrawer(); return; }
   promoEditorBusy.value = true;
   promoWrites.value.add(p.code);
   let saved = false;
   try {
-    await catalog.updatePromotion(p, changes);
+    if (creatingPromo.value) await catalog.createPromotion(code, terms);
+    else await catalog.updatePromotion(p, changes);
     saved = true;
-    showToast(`Đã lưu mã ${p.code}`, "neon");
+    showToast(`Đã lưu mã ${code}`, "neon");
   } catch (error) {
+    if (error instanceof AdminRequestError && error.code === "PROMOTION_EXISTS")
+      return markPromoError("code", "Mã đã tồn tại. Hãy chọn mã khác.");
     promoEditorConflict.value = error instanceof AdminRequestError && error.code === "PROMOTION_CHANGED";
     promoEditorError.value = promoEditorConflict.value
       ? "Mã đã thay đổi ở phiên khác. Tải lại để xem bản mới; các chỉnh sửa chưa lưu sẽ bị bỏ."
@@ -766,7 +782,9 @@ onMounted(() => {
   loadPromotions();
 });
 const shellActions=provideHeaderActions();
-watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'Đang tải…':'↻ Làm mới',variant:'filter',disabled:refreshing.value,onClick:()=>{void loadPromotions(true);}}]));
+watchEffect(()=>shellActions.setActions([
+  {type:'module', id:'create-voucher', label:'Tạo voucher', primary:true, onClick:()=>editPromo()},
+  {type:'button',label:refreshing.value?'Đang tải…':'↻ Làm mới',variant:'filter',disabled:refreshing.value,onClick:()=>{void loadPromotions(true);}}]));
 </script>
 <template>
 
@@ -1201,6 +1219,12 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
             <p v-if="promoEditorError" class="promo-form-error" role="alert">{{ promoEditorError }}</p>
             <fieldset :disabled="promoEditorBusy || promoEditorConflict">
               <div class="pos-field">
+                <template v-if="creatingPromo">
+                  <label for="voucher-code">Mã voucher</label>
+                  <input id="voucher-code" name="code" v-model="newCode" class="pos-input" maxlength="50"
+                    autocomplete="off" :aria-invalid="promoFieldError?.field === 'code'">
+                  <small v-if="promoFieldError?.field === 'code'" class="promo-form-error" role="alert">{{ promoFieldError.message }}</small>
+                </template>
                 <label for="editPromoKind">Loại mã</label>
                 <select id="editPromoKind" v-model="promoDraft.kind" class="pos-input">
                   <option value="percent">Giảm theo phần trăm</option>
@@ -1266,7 +1290,7 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
         <div v-if="promoEditor" class="pos-panel-foot">
           <button type="button" class="pos-btn" :disabled="promoEditorBusy" @click="closeDrawer">Hủy</button>
           <button v-if="promoEditorConflict" type="button" class="pos-btn pos-btn--primary" :disabled="promoEditorBusy" @click="reloadPromoEditor">Tải lại mã</button>
-          <button v-else type="submit" form="voucher-editor" class="pos-btn pos-btn--primary" :disabled="promoEditorBusy">{{ promoEditorBusy ? "Đang lưu…" : "Lưu thay đổi" }}</button>
+          <button v-else type="submit" form="voucher-editor" class="pos-btn pos-btn--primary" :disabled="promoEditorBusy">{{ promoEditorBusy ? "Đang lưu…" : creatingPromo ? "Tạo voucher" : "Lưu thay đổi" }}</button>
         </div>
         <div v-else class="pos-panel-foot" v-html="drawerFoot" @click="handleDrawerAction"></div>
       </aside>
