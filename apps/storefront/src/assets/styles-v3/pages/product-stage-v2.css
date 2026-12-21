@@ -349,8 +349,7 @@
   filter:drop-shadow(0 34px 28px color-mix(in srgb,var(--v2-stage-pepper) 42%,transparent));
 }
 #pdp-view.v2-pdp[data-v2-shelf="snacks"] .pdp25-stage.has-product-floor:has(> img)::after {
-  inset:auto auto 30px 50%;
-  width:min(340px,72%); height:52px; translate:-50% 0; filter:blur(4px);
+  filter:blur(4px);
   background:radial-gradient(closest-side,color-mix(in srgb,var(--v2-stage-pepper) 55%,transparent),transparent);
 }
 #pdp-view.v2-pdp[data-v2-shelf="snacks"] .v2-pdp-word {
@@ -412,9 +411,6 @@
   #pdp-view.v2-pdp[data-v2-shelf="snacks"] .pdp25-stage { height:clamp(234px,67vw,470px); }
   #pdp-view.v2-pdp[data-v2-shelf="snacks"] .pdp25-stage:not(.pdp25-stage--combo) > img {
     height:88%; margin-block-end:clamp(24px,6vw,50px);
-  }
-  #pdp-view.v2-pdp[data-v2-shelf="snacks"] .pdp25-stage.has-product-floor:has(> img)::after {
-    bottom:16px; width:min(260px,55%); height:clamp(14px,8vw,36px);
   }
   #pdp-view.v2-pdp[data-v2-shelf="snacks"] .v2-pdp-word {
     top:clamp(148px,40vw,360px); bottom:auto; font-size:clamp(78px,18vw,170px);

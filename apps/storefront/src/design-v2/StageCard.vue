@@ -6,6 +6,7 @@ import ProductArtworkImage from '../components/common/ProductArtworkImage.vue';
 import { products } from '../stores/catalog';
 import { useBrowseBasket } from '../composables/useBrowseBasket';
 import { formatMoney } from '../utils/formatMoney';
+import { homeUnitDetailLink } from '../utils/homeSaleUnit';
 import { discountPercent } from '../utils/discountPercent';
 import type { Product } from '../types';
 import { stageArtwork, stageAvailable, stageBasketState, stageComboProductIds, stageUnit, stageWord } from './stageMerchandising';
@@ -14,6 +15,7 @@ const props = defineProps<{ product: Product; kind: 'new' | 'deal' | 'combo'; sp
 const { add, lines, blocked, forGroup } = useBrowseBasket();
 const adding = ref(false);
 const unit = computed(() => stageUnit(props.product));
+const detailLink = computed(() => homeUnitDetailLink(props.product.id, unit.value));
 const pack = computed(() => stageArtwork(props.product));
 const soldOut = computed(() => !stageAvailable(props.product));
 const linked = computed(() => stageComboProductIds(props.product)
@@ -56,7 +58,7 @@ async function choose() {
     :data-kind="kind" :data-cloud="cloud" :data-spotlight="spotlight || undefined"
     :data-pack-count="kind === 'combo' ? visiblePacks.length : undefined">
     <span v-if="spotlight" class="v2-spotlight-label">COMBO NỔI BẬT</span>
-    <RouterLink class="v2-card-stage" :to="{name:'pdp',query:{id:product.id}}" :aria-label="'Xem '+product.name">
+    <RouterLink class="v2-card-stage" :to="detailLink" :aria-label="'Xem '+product.name">
       <span v-if="word" aria-hidden="true" class="v2-card-word">{{ word }}</span>
       <span v-if="kind==='new'||(saving&&(kind!=='combo'||spotlight))" class="v2-card-tag">{{ kind==='new'?'MỚI':'−'+saving+'%' }}</span>
       <span v-if="isMulti" class="v2-card-photos v2-combo-photos" :style="{ '--stage-pack-count': visiblePacks.length }">
@@ -71,9 +73,9 @@ async function choose() {
       <span v-if="linked.length>4" class="v2-combo-more">+{{ linked.length-4 }} món</span>
     </RouterLink>
     <div class="v2-card-info">
-      <RouterLink v-if="kind==='deal'" class="v2-card-name" :to="{name:'pdp',query:{id:product.id}}">{{ product.name }}</RouterLink>
+      <RouterLink v-if="kind==='deal'" class="v2-card-name" :to="detailLink">{{ product.name }}</RouterLink>
       <div v-else-if="kind==='combo'">
-        <RouterLink class="v2-card-name" :to="{name:'pdp',query:{id:product.id}}">{{ product.name }}</RouterLink>
+        <RouterLink class="v2-card-name" :to="detailLink">{{ product.name }}</RouterLink>
         <p v-if="comboLine">{{ comboLine }}</p>
       </div>
       <p v-if="kind!=='combo'" class="v2-card-price"><strong>{{ formatMoney(price) }}</strong><small>{{ unit?.name || product.unit }}</small><del v-if="saving&&old">{{ formatMoney(old) }}</del></p>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Product, ProductUnit, CartItem } from '../src/types';
-import { stageAvailable, stageArtwork, stageBasketState, stageUnit, pickMoodProduct, stageWord, offerAvailable, comboPartArtwork, pickVaried } from '../src/design-v3/stageMerchandising';
+import { stageAvailable, stageArtwork, stageBasketState, stageOnSale, stageUnit, pickMoodProduct, stageWord, offerAvailable, comboPartArtwork, pickVaried } from '../src/design-v3/stageMerchandising';
 
 const unit = (id: string, multiplier: number, extra: Partial<ProductUnit> = {}): ProductUnit => ({
   id, productId: 'sku', multiplier, price: 10000 * multiplier, oldPrice: null, name: id,
@@ -14,16 +14,29 @@ const product = (id: string, extra: Partial<Product> = {}): Product => ({
 });
 const line = (extra: Partial<CartItem> = {}): CartItem => ({id:'sku:bulk',productId:'sku',unitId:'bulk',qty:1,checked:true,stock:8,...extra});
 
-describe('V2 stage merchandising — isolated from V1 default unit', () => {
+describe('V3 stage merchandising — isolated from default product unit', () => {
   it('uses the smallest pack and its price/artwork even when default is bulk', () => {
     const p=product('sku');
     expect(stageUnit(p)?.id).toBe('single');
     expect(stageUnit(p)?.price).toBe(10000);
-    expect(stageArtwork(p).imagePath).toBe('uploads/products/single.webp');
+    expect(stageArtwork(p)).toMatchObject({ imagePath:'uploads/products/single.webp', unit:'single', price:10000, oldPrice:null });
     expect(p.units?.[0].id).toBe('bulk');
   });
   it('does not substitute a bulk photo when the smallest unit has no photo', () => {
     expect(stageArtwork(product('sku',{units:[unit('single',1,{imagePath:null})]})).imagePath).toBeNull();
+  });
+  it('does not use bulk-pack discounts on the home card or on Deals', () => {
+    const bulk = unit('bulk',6,{isDefault:true,oldPrice:70000});
+    const single = unit('single',1);
+    expect(stageOnSale(product('sku',{homeShelf:'sale',units:[bulk,single]}))).toBe(false);
+    expect(stageOnSale(product('sku',{units:[bulk,single]}))).toBe(false);
+    const example = product('sku',{homeShelf:'sale',units:[bulk,{...single,oldPrice:12000}]});
+    expect(stageOnSale(example)).toBe(true);
+    expect(stageArtwork(example).oldPrice).toBe(12000);
+  });
+  it('preserves combo identity and ignores invalid units when selecting a home pack', () => {
+    expect(stageUnit(product('sku',{category:'combo'}))).toBeUndefined();
+    expect(stageUnit(product('sku',{units:[unit('bad',0),unit('invalid',1,{price:-1}),unit('valid',4)]}))?.id).toBe('valid');
   });
   it('uses available stock and smallest multiplier, including reserved/absent inventory', () => {
     expect(stageAvailable(product('a',{inventory:{quantity:50,availableQuantity:0}}))).toBe(false);

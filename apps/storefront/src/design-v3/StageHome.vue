@@ -14,7 +14,7 @@ import { connected, request } from '../services/customer';
 import { dealsState, saveVoucher } from '../stores/deals';
 import { pickHeadlineOffer, pickSpotlightCombo, comboDealsOf, maxComboSaving } from '../utils/promoSpotlight';
 import { discountPercent } from '../utils/discountPercent';
-import { offerAvailable, pickVaried, stageArtwork, stageAvailable, stageUnit, stageWord, type HomeOffer } from './stageMerchandising';
+import { offerAvailable, pickVaried, stageArtwork, stageAvailable, stageOnSale, stageWord, type HomeOffer } from './stageMerchandising';
 import { stageTones } from './packTone';
 import { fillComboRows } from '../utils/comboRows';
 import { useComboColumns } from '../composables/useComboColumns';
@@ -64,8 +64,8 @@ const timeLeft = computed(() => {
   ];
 });
 const ordinary = computed(() => products.filter(p=>p.category!=='combo' && stageAvailable(p)));
-const deals = computed(() => ordinary.value.filter(p=>p.homeShelf==='sale'||(p.homeShelf===undefined&&stageDiscount(p)>0)).slice(0,5));
-const fresh = computed(() => pickVaried(ordinary.value.filter(p=>p.homeShelf==='new'||(p.homeShelf===undefined&&p.isNew&&!deals.value.includes(p))),3));
+const deals = computed(() => ordinary.value.filter(stageOnSale).slice(0,5));
+const fresh = computed(() => pickVaried(ordinary.value.filter(p=>p.homeShelf==='new'||(p.homeShelf===undefined&&p.isNew&&!stageOnSale(p))),3));
 const comboColumns = useComboColumns();
 /** Products shown on a combo card. The card is that many columns wide, so packs stay one size. */
 const comboSize = (p: (typeof products)[number]) => Math.min(4, new Set((p.comboItems ?? []).map(line => line.productId)).size);
@@ -83,8 +83,8 @@ const comboDeals = computed(() => comboDealsOf(products.filter(stageAvailable)))
 const spotlight = computed(() => pickSpotlightCombo(comboDeals.value));
 const comboSaving = computed(() => maxComboSaving(comboDeals.value));
 function stageDiscount(p: (typeof products)[number]) {
-  const unit = stageUnit(p);
-  return discountPercent(unit?.price ?? p.price, unit ? unit.oldPrice : p.oldPrice);
+  const { price, oldPrice } = stageArtwork(p);
+  return discountPercent(price, oldPrice);
 }
 const dealSaving = computed(() => Math.max(0,...deals.value.map(stageDiscount)));
 // Card papers follow the pack printed on the photo, never the card's position.

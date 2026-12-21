@@ -27,6 +27,7 @@ import SectionHeader from "../components/common/SectionHeader.vue";
 import { RouterLink } from "vue-router";
 import { ArrowRight } from "@lucide/vue";
 import { comboDealsOf, maxComboSaving } from "../utils/promoSpotlight";
+import { homeUnitDisplay } from "../utils/homeSaleUnit";
 import { discountPercent } from "../utils/discountPercent";
 const HOME_SHELF_LIMIT = 6;
 const HOME_COMBO_LIMIT = 5;
@@ -61,14 +62,16 @@ const recommended = computed(() =>
 const comboItems = computed(() =>
   products.filter((p) => p.category === "combo"),
 );
+function isDiscounted(product: Pick<(typeof products)[number], "price" | "oldPrice">) {
+  return product.oldPrice != null && product.oldPrice > product.price;
+}
 const shelves = computed(() => {
   const ordinary = products.filter((p) => p.category !== "combo");
-  const deals = ordinary.filter((p) => p.homeShelf === "sale" ||
-    (p.homeShelf === undefined && p.oldPrice != null && p.oldPrice > p.price));
+  const deals = ordinary.filter((p) => (p.homeShelf === "sale" || p.homeShelf === undefined) && isDiscounted(homeUnitDisplay(p)));
   const dealIds = new Set(deals.map(p=>p.id));
   const fresh = ordinary.filter((p) => p.homeShelf === "new" ||
-    (p.homeShelf === undefined && p.isNew && !dealIds.has(p.id)));
-  const best = ordinary.filter((p) => p.homeShelf === "best")
+    (p.homeShelf === undefined && p.isNew)).filter((p) => !dealIds.has(p.id));
+  const best = ordinary.filter((p) => p.homeShelf === "best" && !dealIds.has(p.id))
     .sort((a,b)=>(a.bestSellerRank ?? Infinity)-(b.bestSellerRank ?? Infinity));
   return [
     { id: "new", mode: "new", title: "DOP New", items: fresh },
@@ -107,7 +110,10 @@ function rememberView(key: string, value: ShelfView) {
 watch(dealsView, (value) => rememberView(VIEW_KEYS.deals, value));
 watch(comboView, (value) => rememberView(VIEW_KEYS.combo, value));
 const dealsShelf = computed(() => shelves.value.find((shelf) => shelf.id === "sale")?.items ?? []);
-const dealSaving = computed(() => Math.max(0, ...dealsShelf.value.map((p) => discountPercent(p.price, p.oldPrice))));
+const dealSaving = computed(() => Math.max(0, ...dealsShelf.value.map(p => {
+  const { price, oldPrice } = homeUnitDisplay(p);
+  return discountPercent(price, oldPrice);
+})));
 // Products already on a shelf; the group-order banner suggests others.
 const shelfProductIds = computed(() => shelves.value.flatMap((shelf) => shelf.items.map((item) => item.id)));
 function loadHome() {
@@ -180,6 +186,7 @@ onMounted(loadHome);
                 :loading="loading"
                 :skeleton-count="shelf.limit"
                 shelf-context="deals"
+                smallest-unit
                 @wish="actions.toggleWish"
               />
             </div>
@@ -190,6 +197,7 @@ onMounted(loadHome);
                 :loading="loading"
                 :skeleton-count="2"
                 shelf-context="deals"
+                smallest-unit
                 @wish="actions.toggleWish"
               />
             </div>
@@ -199,6 +207,7 @@ onMounted(loadHome);
                 :loading="loading"
                 :skeleton-count="3"
                 shelf-context="deals"
+                smallest-unit
                 @wish="actions.toggleWish"
               />
             </div>
@@ -303,6 +312,7 @@ onMounted(loadHome);
               :skeleton-count="shelf.limit"
               :eager-count="shelves.find((item) => item.items.length)?.id === shelf.id ? 4 : 0"
               :shelf-context="shelf.id === 'new' ? 'new' : 'default'"
+              smallest-unit
               :empty-action-label="'Khám phá sản phẩm'"
               @empty-action="actions.openCollection(shelf.title, shelf.mode)"
               @wish="actions.toggleWish"
@@ -311,7 +321,7 @@ onMounted(loadHome);
         </div>
       </section>
       <!-- Group ordering is the main reason to pick DOP, so it follows the first shelf. -->
-      <GroupOrderBanner v-if="shelf.id === 'new' && (hasCatalogItems || initialLoading)" :exclude-ids="shelfProductIds" />
+      <GroupOrderBanner v-if="shelf.id === 'new' && (hasCatalogItems || initialLoading)" :exclude-ids="shelfProductIds" smallest-unit />
     </template>
     <section v-if="!hasCatalogItems && !initialLoading && !showEmptyCatalog" class="section-block home-voucher-fallback">
       <div class="container">
@@ -326,6 +336,7 @@ onMounted(loadHome);
         title="Đã xem gần đây"
         description=""
         kind="recent"
+        smallest-unit
         clearable
         @clear="clearViewed"
       />

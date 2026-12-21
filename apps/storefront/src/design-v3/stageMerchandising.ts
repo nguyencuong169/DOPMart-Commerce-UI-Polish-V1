@@ -1,19 +1,11 @@
-import type { CartItem, Product, ProductUnit } from '../types';
+import type { CartItem, Product } from '../types';
 import { imageForSaleUnit, getProductArtwork } from '../utils/productArtwork';
+import { homeUnitDisplay, smallestHomeUnit } from '../utils/homeSaleUnit';
 import type { Promotion } from '../utils/promoSpotlight';
 import { packFamily } from './packTone';
 
 /** Showcase the smallest actual purchasable pack, not the default bulk pack. */
-export function stageUnit(product: Product): ProductUnit | undefined {
-  let smallest: ProductUnit | undefined;
-  for (const unit of product.units ?? []) {
-    if (!smallest || (unit.multiplier - smallest.multiplier ||
-        Number(smallest.isDefault) - Number(unit.isDefault) || unit.sortOrder - smallest.sortOrder) < 0) {
-      smallest = unit;
-    }
-  }
-  return smallest;
-}
+export const stageUnit = smallestHomeUnit;
 export function stageStock(product: Product) {
   return Math.max(0, product.inventory?.availableQuantity ?? product.inventory?.quantity ?? 0);
 }
@@ -21,7 +13,12 @@ export function stageAvailable(product: Product) {
   return stageStock(product) >= (stageUnit(product)?.multiplier ?? 1);
 }
 export function stageArtwork(product: Product): Product {
-  return { ...product, imagePath: imageForSaleUnit(product, stageUnit(product)) };
+  return homeUnitDisplay(product);
+}
+export function stageOnSale(product: Product) {
+  if (product.homeShelf !== undefined && product.homeShelf !== 'sale') return false;
+  const card = stageArtwork(product);
+  return card.oldPrice != null && card.oldPrice > card.price;
 }
 /** A combo contains the default pack of each product, so show that pack, not a single unit. */
 export function comboPartArtwork(product: Product): Product {

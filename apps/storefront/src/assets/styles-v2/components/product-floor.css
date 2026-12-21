@@ -6,9 +6,9 @@
   content: "";
   display: block;
   position: absolute;
-  inset: var(--product-floor-position, 76%) auto auto 50%;
-  width: var(--product-floor-width, 68%);
-  height: var(--product-floor-height, clamp(8px, 7%, 13px));
+  inset: var(--detail-floor-top, var(--product-floor-position, 76%)) auto auto var(--detail-floor-left, 50%);
+  width: var(--detail-floor-width, var(--product-floor-width, 68%));
+  height: var(--detail-floor-height, var(--product-floor-height, clamp(8px, 7%, 13px)));
   margin: 0;
   border-radius: 50%;
   translate: -50% -50%;
@@ -19,6 +19,15 @@
   opacity: 1;
   z-index: 0;
   pointer-events: none;
+}
+
+/* Detail shows the pack at a larger scale: give the contact a defined core,
+   without widening the floor or casting any shadow around the silhouette. */
+#pdp-view .pdp25-stage.has-product-floor:has(> img)::after {
+  background: radial-gradient(closest-side,
+    color-mix(in srgb, var(--commerce-ink) 54%, transparent) 16%,
+    color-mix(in srgb, var(--commerce-ink) 26%, transparent) 54%,
+    transparent 100%);
 }
 
 /* Combos: each pack stands on its own small shadow, all on one baseline. A single
@@ -45,10 +54,6 @@
   z-index: 1;
 }
 
-#pdp-view .pdp25-stage.has-product-floor {
-  --product-floor-width: 51%;
-  --product-floor-height: clamp(9px, 4%, 22px);
-}
 #pdp-view .pdp25-stage.has-product-floor > img {
   z-index: 1;
 }

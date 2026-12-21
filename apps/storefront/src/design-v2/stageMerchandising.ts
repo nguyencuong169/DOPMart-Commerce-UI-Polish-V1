@@ -1,17 +1,11 @@
 import type { CartItem, Product, ProductUnit } from '../types';
+import { smallestHomeUnit } from '../utils/homeSaleUnit';
 import { imageForSaleUnit, getProductArtwork } from '../utils/productArtwork';
 import type { Promotion } from '../utils/promoSpotlight';
 
 /** Showcase the smallest actual purchasable pack, not the default bulk pack. */
 export function stageUnit(product: Product): ProductUnit | undefined {
-  let smallest: ProductUnit | undefined;
-  for (const unit of product.units ?? []) {
-    if (!smallest || (unit.multiplier - smallest.multiplier ||
-        Number(smallest.isDefault) - Number(unit.isDefault) || unit.sortOrder - smallest.sortOrder) < 0) {
-      smallest = unit;
-    }
-  }
-  return smallest;
+  return smallestHomeUnit(product);
 }
 export function stageStock(product: Product) {
   return Math.max(0, product.inventory?.availableQuantity ?? product.inventory?.quantity ?? 0);

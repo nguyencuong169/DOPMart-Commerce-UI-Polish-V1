@@ -330,7 +330,11 @@
 .v2-stage-home .v2-group {
   background:radial-gradient(120% 140% at 75% 40%,var(--v2-stage-group-light,var(--v2-stage-green)),var(--v2-stage-green) 45%,var(--v2-stage-forest));
 }
-.v2-stage-home .v2-group .v2-two { width:min(calc(100% - clamp(32px,4.45vw,64px)),1180px); gap:clamp(20px,3.34vw,48px); }
+/* Use the same content edges as the neighbouring home shelves. */
+.v2-stage-home .v2-group .v2-two { gap:clamp(20px,3.34vw,48px); }
+@media (min-width:901px) {
+  .v2-stage-home .v2-group .v2-two { grid-template-columns:minmax(0,.94fr) minmax(0,1.06fr); }
+}
 .v2-stage-home .v2-group h2 { font-size:clamp(2.3rem,4.31vw,3.875rem); line-height:.98; text-wrap:initial; }
 .v2-group-entry-actions { display:flex; flex-wrap:wrap; gap:10px; margin-block-start:24px; }
 .v2-group-entry-actions .v2-act { min-height:52px; padding-inline:clamp(14px,1.81vw,26px); }
@@ -570,6 +574,11 @@
 .v2-stage-home #combo-shelf .v2-card-info p { line-height:1.28; }
 .v2-stage-home .v2-ensemble > div { grid-template-rows:clamp(66px,8vw,110px) auto auto; }
 .v2-stage-home .v2-ensemble img { height:100%; object-position:center bottom; align-self:end; }
+/* ProductArtworkImage supplies the calibrated pack scale. These two V2
+   surfaces use bare images, so apply it here without changing their card boxes. */
+.v2-stage-home :is(.v2-stage-card[data-kind="deal"] .v2-card-photos,.v2-ensemble) img {
+  scale:var(--photo-scale,1); transform-origin:center bottom;
+}
 @media(min-width:1024px) {
   .v2-stage-home #combo-shelf .v2-grid { grid-template-columns:repeat(6,minmax(0,1fr)); gap:clamp(14px,1.45vw,22px); }
   .v2-stage-home #combo-shelf .v2-stage-card { grid-column:span var(--combo-span); width:100%; }
