@@ -1056,7 +1056,7 @@
 }
 
 #deals-view .deals-hero-visual {
-  background: transparent;
+  background: var(--commerce-media-bg);
   border: 0;
   border-radius: 0;
   padding: clamp(4px, 1vw, 12px);
@@ -1304,7 +1304,7 @@
     padding: 6px;
     border: 0;
     border-radius: 16px;
-    background: color-mix(in srgb, var(--commerce-neutral) 70%, var(--commerce-paper));
+    background: var(--commerce-media-bg);
     display: flex;
     align-items: center;
     justify-content: center;

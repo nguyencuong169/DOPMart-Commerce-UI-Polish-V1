@@ -76,19 +76,13 @@ test('responsive browsing grids reserve one fewer track for bundles', async ({pa
   const columns = (selector: string) => page.locator(selector).evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length);
   const noOverflow = () => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
   const matrix = [[390,2],[768,3],[1280,4],[1440,5],[2048,6],[2560,6]] as const;
-  // Home has its own layouts: two wide deal cards over three small ones (a swipe row
-  // on phones), and one combo per row.
+  // Home deals use the shared adaptive grid; combos reserve one track fewer (phones swipe sideways).
   await page.goto('/');
-  await expect(page.locator('#sale-shelf .home-deals-grid--wide .commerce-product-card').first()).toBeVisible();
-  for (const [width, wide, small] of [[390,1,0],[768,2,3],[1280,2,3],[1440,2,3],[2048,2,3]] as const) {
+  await expect(page.locator('#sale-shelf .home-deals-tiles .commerce-product-card').first()).toBeVisible();
+  for (const [width, deals, combo] of [[390,2,0],[768,3,2],[1280,4,3],[1440,5,4],[2048,6,5]] as const) {
     await page.setViewportSize({width,height:900});
-    expect(await columns('#sale-shelf .home-deals-grid--wide'), 'home wide deals at '+width).toBe(wide);
-    const row = page.locator('#sale-shelf .home-deals-grid--small');
-    if (small) expect(await columns('#sale-shelf .home-deals-grid--small'), 'home small deals at '+width).toBe(small);
-    else expect(await row.evaluate(el => getComputedStyle(el).display === 'flex' && el.scrollWidth > el.clientWidth)).toBe(true);
-    expect(await columns('#combo-shelf .home-combo-list'), 'home combo at '+width).toBe(width >= 1200 ? 2 : 1);
-    // Phones show three combos and a link to the rest.
-    if (width <= 640) expect(await page.locator('#combo-shelf .home-combo-list > .commerce-combo-card:visible').count()).toBeLessThanOrEqual(3);
+    expect(await columns('#sale-shelf .home-deals-tiles'), 'home deals at '+width).toBe(deals);
+    if (combo) expect(await columns('#combo-shelf .commerce-combo-grid'), 'home combo at '+width).toBe(combo);
     expect(await noOverflow()).toBe(true);
   }
   for (const [path, productGrid, comboGrid] of [

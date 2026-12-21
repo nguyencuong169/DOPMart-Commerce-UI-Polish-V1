@@ -30,7 +30,7 @@
 .market-v1 .v2-booth-shelf { padding:clamp(8px,2vw,16px); }
 .market-v1 .v2-booth-dishes { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; }
 .market-v1 .v2-booth-dish { display:grid; grid-template-rows:auto 1fr; border:1px solid var(--commerce-line); border-radius:var(--commerce-control-radius); overflow:hidden; }
-.market-v1 .v2-booth-dish-art { display:grid; place-items:center; aspect-ratio:1.4; background:var(--commerce-neutral); }
+.market-v1 .v2-booth-dish-art { display:grid; place-items:center; aspect-ratio:1.4; background: var(--commerce-media-bg); }
 .market-v1 .v2-booth-dish-art img { inline-size:100%; block-size:100%; max-block-size:148px; object-fit:contain; }
 .market-v1 .v2-booth-dish-body { padding:8px; display:grid; grid-template-rows:1fr auto auto; gap:5px; min-inline-size:0; }
 .market-v1 .v2-booth-dish-name { font-weight:750; overflow-wrap:anywhere; }

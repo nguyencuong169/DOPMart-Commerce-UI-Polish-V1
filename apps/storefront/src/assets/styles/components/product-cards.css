@@ -1937,7 +1937,7 @@
 }
 
 .commerce28-search-product img {
-  background: var(--commerce-neutral);
+  background: var(--commerce-media-bg);
   mix-blend-mode: normal;
 }
 
@@ -2280,7 +2280,7 @@
   .commerce-product-card.commerce-combo-card .product-media {
     padding: 8px;
     border-radius: 13px;
-    background: color-mix(in srgb, var(--commerce-neutral) 40%, var(--commerce-paper));
+    background: var(--commerce-media-bg);
     border: 0;
     height: auto;
     min-height: 0;
@@ -2538,7 +2538,7 @@
   .commerce-product-card .product-media,
   .commerce-product-card.commerce-combo-card .product-media {
     padding: 14px;
-    background: color-mix(in srgb, var(--commerce-neutral) 58%, var(--commerce-paper));
+    background: var(--commerce-media-bg);
     border: 0;
     border-radius: var(--commerce-media-radius);
   }
@@ -2711,7 +2711,7 @@
 
 /* Use the standard product card frame and hover states on every combo grid. */
 .product-grid .commerce-product-card.commerce-combo-card .product-media {
-  background: linear-gradient(145deg, var(--commerce-promo-warm), var(--commerce-paper));
+  background: var(--commerce-media-bg);
 }
 
 /* Keep mobile product information single-line, contained, and paired with the centered cart icon. */
@@ -2823,4 +2823,12 @@
 .commerce-product-card:not(.commerce-combo-card) .product-media > img.product-img {
   position: relative;
   z-index: 1;
+}
+
+/* One media tone for every card, combo and breakpoint. Earlier rules tinted combos peach, new items
+   warm and mobile lighter; the pack should sit on the same ground wherever it is listed. */
+.commerce-product-card .product-media,
+.commerce-product-card.commerce-combo-card .product-media,
+.product-grid .commerce-product-card.commerce-combo-card .product-media {
+  background: var(--commerce-media-bg);
 }

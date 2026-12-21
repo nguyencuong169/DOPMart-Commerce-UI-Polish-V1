@@ -482,7 +482,7 @@
 
 .commerce27-card-skeleton .commerce27-skeleton-media {
   border-radius: var(--commerce-media-radius);
-  background: var(--commerce-neutral);
+  background: var(--commerce-media-bg);
   aspect-ratio: 1;
   padding: 0;
 }

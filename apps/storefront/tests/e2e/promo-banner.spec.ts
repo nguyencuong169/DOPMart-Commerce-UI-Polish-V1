@@ -42,10 +42,8 @@ test('combo header and deals voucher state concrete savings and how the code sta
     // Matches the card badge (rounded down) and ignores the sold-out 50% combo.
     await expect(combo.locator('.home-combos-head')).toContainText('Tiết kiệm đến 14%.');
     await expect(combo.getByRole('button', { name: 'Xem combo' })).toBeVisible();
-    // Three combos in two columns leave one cell; it leads to every combo, and only exists on wide screens.
-    const more = combo.getByRole('button', { name: 'Xem tất cả combo' });
-    if (width >= 1200) await expect(more).toBeVisible();
-    else await expect(more).toBeHidden();
+    // The grid's last cell leads to every combo, on every screen size.
+    await expect(combo.getByRole('button', { name: 'Xem tất cả combo' })).toBeVisible();
 
     // Both bands share one head: title, the biggest saving, a pill action.
     const deals = page.locator('#sale-shelf .home-band-head');
@@ -80,35 +78,15 @@ test('deals voucher falls back when there is no percent code', async ({ page }) 
   await expect(voucher).toContainText('Xem các mã giảm giá đang có tại DOP Mart.');
 });
 
-test('deals and combo switch between list and grid, and remember the choice', async ({ page }) => {
+test('deals and combo show one grid of shared cards, with no view switch', async ({ page }) => {
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/');
-    await page.evaluate(() => localStorage.clear());
-    await page.reload();
-    for (const [shelf, list, grid] of [
-      ['#sale-shelf', '.home-deals-grid--wide', '.home-deals-tiles'],
-      ['#combo-shelf', '.home-combo-list', '.commerce-combo-grid'],
-    ] as const) {
-      const section = page.locator(shelf);
-      const toList = section.getByRole('button', { name: 'Xem dạng danh sách' });
-      const toGrid = section.getByRole('button', { name: 'Xem dạng lưới' });
-      // List is the default design.
-      await expect(toList).toHaveAttribute('aria-pressed', 'true');
-      await expect(section.locator(list)).toBeVisible();
-      await toGrid.click();
-      await expect(toGrid).toHaveAttribute('aria-pressed', 'true');
-      await expect(section.locator(grid)).toBeVisible();
-      await expect(section.locator(list)).toHaveCount(0);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    }
-    await page.reload();
     await expect(page.locator('#sale-shelf .home-deals-tiles')).toBeVisible();
     await expect(page.locator('#combo-shelf .commerce-combo-grid')).toBeVisible();
+    await expect(page.locator('.shelf-view-switch')).toHaveCount(0);
     // The grid's last row is closed by the link to every combo.
     await expect(page.locator('#combo-shelf .commerce-combo-grid').getByRole('button', { name: 'Xem tất cả combo' })).toBeVisible();
-    await page.locator('#sale-shelf').getByRole('button', { name: 'Xem dạng danh sách' }).click();
-    await expect(page.locator('#sale-shelf .home-deals-grid--wide')).toBeVisible();
-    await page.evaluate(() => localStorage.clear());
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   }
 });

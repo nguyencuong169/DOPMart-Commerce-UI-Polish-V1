@@ -165,7 +165,7 @@
 .group-studio .gs-roster .gs-line .gs-photo {
   border:1px solid var(--commerce-line);
   border-radius:var(--commerce-media-radius);
-  background:var(--commerce-neutral);
+  background: var(--commerce-media-bg);
 }
 .group-studio .gs-roster .gs-line .gs-photo img { filter:none; }
 
@@ -379,7 +379,7 @@
 .group-studio[data-presentation="commerce"] .gs-sections .gs-line .gs-photo {
   border:1px solid var(--commerce-line);
   border-radius:var(--commerce-media-radius);
-  background:var(--commerce-neutral);
+  background: var(--commerce-media-bg);
 }
 .group-studio[data-presentation="commerce"] .gs-ready-progress {
   height:5px;

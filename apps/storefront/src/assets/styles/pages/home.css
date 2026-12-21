@@ -620,11 +620,11 @@
 }
 
 #storefront-view.commerce-home #new-shelf .product-media {
-  background: color-mix(in srgb, var(--commerce-promo-warm) 48%, var(--commerce-paper));
+  background: var(--commerce-media-bg);
 }
 
 #storefront-view.commerce-home #featured-shelf .product-media {
-  background: color-mix(in srgb, var(--pantry-green) 7%, var(--commerce-paper));
+  background: var(--commerce-media-bg);
 }
 
 .home-banner {

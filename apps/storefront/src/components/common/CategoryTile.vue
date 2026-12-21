@@ -162,7 +162,7 @@ watch(categoryImage, () => {
   gap: 10px;
   cursor: pointer;
   text-align: left;
-  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
 }
 
 .shared-category-tile--row .cat-art {
@@ -176,10 +176,15 @@ watch(categoryImage, () => {
   place-items: center;
   overflow: hidden;
   border: 1px solid color-mix(in srgb, var(--commerce-line) 80%, transparent);
+  transition: border-color 150ms ease, background-color 150ms ease, color 150ms ease;
 }
 
 .shared-category-tile--row .cat-art.cat-art--image {
   padding: 0;
+}
+
+.shared-category-tile--row .cat-art :deep(img) {
+  transition: transform 180ms ease;
 }
 
 .shared-category-tile--row .cat-art :deep(svg) {
@@ -207,21 +212,36 @@ watch(categoryImage, () => {
 
 .shared-category-tile--row .catalog-count {
   flex: none;
-  min-width: 22px;
-  text-align: right;
+  display: inline-grid;
+  place-items: center;
+  min-width: 26px;
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--commerce-neutral);
   font-size: 12px;
   font-weight: 650;
   font-variant-numeric: tabular-nums;
   color: var(--commerce-muted);
+  transition: background-color 150ms ease, color 150ms ease;
 }
 
+/* Hover only lifts the row: the label keeps its ink colour, so red always means "selected". */
 .shared-category-tile--row:hover {
   background: var(--commerce-neutral);
-  color: var(--commerce-action);
+}
+
+.shared-category-tile--row:hover .cat-art :deep(img) {
+  transform: scale(1.06);
 }
 
 .shared-category-tile--row:hover .cat-art:not(.cat-art--image) {
-  color: var(--commerce-action);
+  color: var(--commerce-ink);
+}
+
+.shared-category-tile--row:hover .catalog-count {
+  background: var(--commerce-paper);
+  color: var(--commerce-ink);
 }
 
 .shared-category-tile--row.is-empty:not([aria-pressed="true"]) {
@@ -234,7 +254,8 @@ watch(categoryImage, () => {
 
 .shared-category-tile--row[aria-pressed="true"] {
   background: var(--commerce-action-soft);
-  border-color: color-mix(in srgb, var(--commerce-action) 28%, var(--commerce-line));
+  border-color: transparent;
+  box-shadow: inset 3px 0 0 var(--commerce-action);
   color: var(--commerce-action-hover);
 }
 
@@ -253,8 +274,9 @@ watch(categoryImage, () => {
 }
 
 .shared-category-tile--row[aria-pressed="true"] .catalog-count {
-  color: var(--commerce-action);
-  font-weight: 750;
+  background: var(--commerce-action);
+  color: var(--commerce-paper);
+  font-weight: 700;
 }
 
 /* Compact horizontal pill variant for Catalog mobile category strip */

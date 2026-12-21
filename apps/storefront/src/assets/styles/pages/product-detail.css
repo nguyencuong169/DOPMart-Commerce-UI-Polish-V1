@@ -59,7 +59,7 @@
 }
 
 .pdp25-stage {
-  background: radial-gradient(ellipse at 50% 50%, var(--commerce-paper) 3%, var(--commerce-paper) 80%);
+  background: var(--commerce-media-bg);
   border-radius: 14px;
   aspect-ratio: 1;
   min-width: 0;
@@ -293,7 +293,7 @@ button.pdp25-bundle-item:hover {
   height: 86px;
   border-radius: 8px;
   object-fit: contain;
-  background: var(--commerce-neutral);
+  background: var(--commerce-media-bg);
   flex: none;
 }
 
@@ -485,7 +485,7 @@ button.pdp25-bundle-item:hover {
 
 #pdp-view .pdp25-stage {
   aspect-ratio: 1.12;
-  background: radial-gradient(ellipse at 50% 44%,var(--commerce-paper) 6%,var(--commerce-neutral) 90%);
+  background: var(--commerce-media-bg);
   border: 1px solid var(--commerce-neutral);
 }
 
@@ -776,7 +776,7 @@ button.pdp25-bundle-item:hover {
   width: 52px;
   height: 52px;
   object-fit: contain;
-  background: var(--commerce-neutral);
+  background: var(--commerce-media-bg);
   border-radius: 7px;
 }
 
@@ -1061,7 +1061,7 @@ button.pdp25-bundle-item:hover {
   height: 64px;
   object-fit: contain;
   padding: 3px;
-  background: var(--commerce-neutral);
+  background: var(--commerce-media-bg);
   border-radius: 8px;
 }
 
@@ -1103,7 +1103,7 @@ button.pdp25-bundle-item:hover {
 .pdp25-stage,
 .pdp211-pair-option img,
 .pdp25-bundle-item img {
-  background: var(--commerce-neutral);
+  background: var(--commerce-media-bg);
 }
 
 .pdp25-favorite[aria-pressed=false] {
@@ -1264,7 +1264,7 @@ button.pdp25-bundle-item:hover {
     aspect-ratio: 4 / 3;
     max-height: 244px;
     margin-inline: auto;
-    background: transparent;
+    background: var(--commerce-media-bg);
     border: 0;
     border-radius: 0;
     padding: 4px;

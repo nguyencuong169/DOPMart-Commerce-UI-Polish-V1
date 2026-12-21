@@ -1831,3 +1831,64 @@
 .storefront-layout[data-group-signal] #catalog-results {
   scroll-margin-top: calc(var(--commerce-sticky-height, 74px) + var(--group-signal-height, 0px) + 12px);
 }
+
+/* ── Catalog sidebar: quick filters ─────────────────────────────
+   Categories navigate (tinted row + accent bar); quick filters are a single choice, so they
+   read as radio rows. The dot lines up under the category pictures, the labels under theirs. */
+@media (min-width: 960px) {
+  #catalog-view .catalog-sidebar .catalog-quick-btn {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: 7px 10px 7px 16px;
+    border-color: transparent;
+    background: transparent;
+    color: var(--commerce-ink);
+    font-weight: 600;
+    text-align: left;
+    box-shadow: none;
+  }
+
+  #catalog-view .catalog-sidebar .catalog-quick-btn::before {
+    content: "";
+    flex: none;
+    box-sizing: border-box;
+    width: 16px;
+    height: 16px;
+    border: 2px solid color-mix(in srgb, var(--commerce-muted) 55%, transparent);
+    border-radius: 50%;
+    background: var(--commerce-paper);
+    transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
+  }
+
+  #catalog-view .catalog-sidebar .catalog-quick-btn:hover {
+    background: var(--commerce-neutral);
+    color: var(--commerce-ink);
+  }
+
+  #catalog-view .catalog-sidebar .catalog-quick-btn:hover::before {
+    border-color: var(--commerce-muted);
+  }
+
+  #catalog-view .catalog-sidebar .catalog-quick-btn.active {
+    background: transparent;
+    border-color: transparent;
+    color: var(--commerce-action-hover);
+    font-weight: 700;
+  }
+
+  #catalog-view .catalog-sidebar .catalog-quick-btn.active:hover {
+    background: var(--commerce-neutral);
+  }
+
+  #catalog-view .catalog-sidebar .catalog-quick-btn.active::before {
+    border-color: var(--commerce-action);
+    background: var(--commerce-action);
+    box-shadow: inset 0 0 0 2px var(--commerce-paper);
+  }
+
+  #catalog-view .catalog-sidebar .catalog-quick-btn:focus-visible {
+    outline: 2px solid var(--commerce-focus);
+    outline-offset: 2px;
+  }
+}
