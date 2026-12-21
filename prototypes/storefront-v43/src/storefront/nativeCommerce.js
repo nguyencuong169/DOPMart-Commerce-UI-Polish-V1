@@ -8,7 +8,7 @@ import { recommendations } from '../../../../apps/storefront/src/utils/recommend
 import { liveLine } from '../services/liveCommerce'
 import { watchOrderUpdates } from '../services/orderUpdates'
 import { normalizeOrderStatus, orderProgress, orderStatusMessage } from '../../../../apps/storefront/src/utils/customerOrders.ts'
-import { catalog, comboByKey, commerceRowItemId, itemFor, liveCombos, liveNew, liveFeatured, liveCategories, liveUnitOptions } from '../domain/catalog'
+import { catalog, comboByKey, commerceRowItemId, wishlistItemId, knownItem, itemFor, liveCombos, liveNew, liveFeatured, liveCategories, liveUnitOptions } from '../domain/catalog'
 import { artworkUrl } from '../services/liveCatalog'
 import { acceptsGroupSnapshot,canCheckoutGroup,canEditGroup,groupBrowseLabel,groupDeliveryPhone,groupClock,groupIsOpen,isGroupFinished,readGroupShopping,writeGroupShopping,parseGroupInvite } from '../domain/groupCommerce'
 import { clearRecentViews, readRecentViews } from '../domain/recentViews.ts'
@@ -1490,10 +1490,11 @@ export function createNativeCommerce({api,panel,go,notify,addedToCart,close,copy
     if(tab==='wishlist'){
      const rows=await api.account('/wishlist');if(!current()||api.token()!==owner)return
      const mapped=rows.map(row=>{
-      const entry=findEntry(row.productId)
-      const item=entry?.[1]
-      return {id:row.productId,item:entry?(item.parts?entry[0]:Number(entry[0])):null,name:item?.name??label(row),
-       brand:item?.brand,unit:item?.unit,price:item?.price??null,available:Boolean((item?.available??0)>0)}
+      const key=wishlistItemId(row.productId)
+      const item=key===undefined?undefined:itemFor(key)
+      return {id:row.productId,item:key??null,name:item?.name??label(row),
+       brand:item?.brand,unit:item?.unit,price:item?.price??null,unitKey:item?.unitKey,multiplier:item?.multiplier,
+       available:Boolean((item?.available??0)>0&&item?.partnerStore?.isOpenNow!==false&&!item?.unitKey?.startsWith('legacy-'))}
      })
      const favorites=shallowRef(mapped)
      const basket=shoppingForGroup()?shopping?.code:null,epoch=shoppingEpoch
@@ -1507,8 +1508,13 @@ export function createNativeCommerce({api,panel,go,notify,addedToCart,close,copy
       const done=[]
       for(const id of ids){
        if(!valid())break
-       const item=findItem(id)
-       if(!item||!favorites.value.some(row=>row.id===id&&row.available))continue
+       const row=favorites.value.find(row=>row.id===id&&row.available)
+       if(!row||row.item===null||!knownItem(String(row.item)))continue
+       const item=itemFor(row.item)
+       // A refreshed catalog must not silently substitute a different pack or price.
+       if(item.sourceId!==id||wishlistItemId(id)!==row.item||item.unitKey!==row.unitKey||
+         item.multiplier!==row.multiplier||item.unit!==row.unit||item.price!==row.price||
+         (item.available??0)<1||item.partnerStore?.isOpenNow===false)continue
        if(basket){
         const result=await addToGroupBasket(item,1)
         if(result.ok)done.push(id)

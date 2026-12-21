@@ -48,9 +48,11 @@ const stageClosed = computed(() => v3 ? stageSellerClosedLabel(props.product) : 
 const failedSellerLogo = ref('');
 const sellerLogo = computed(() => !v2 ? resolveProductImageUrl(props.product.partnerStore?.logoPath) : "");
 const favorite = computed(() => commerce.wishlist.includes(props.product.id));
-const homeUnit = computed(() => !v2 && props.smallestUnit ? smallestHomeUnit(props.product) : undefined);
+// Explicit offers (wishlist) bind presentation, detail and purchase to one unit.
+// The smallest-unit catalog behavior remains V1-only.
+const homeUnit = computed(() => props.detailUnit ?? (!v2 && props.smallestUnit ? smallestHomeUnit(props.product) : undefined));
 const displayed = computed(() => homeUnit.value ? homeUnitDisplay(props.product, homeUnit.value) : props.product);
-const detailLink = computed(() => homeUnitDetailLink(props.product.id, props.detailUnit ?? homeUnit.value));
+const detailLink = computed(() => homeUnitDetailLink(props.product.id, homeUnit.value));
 const soldOut = computed(() => stockLimit(props.product, homeUnit.value?.multiplier) === 0);
 const badge = computed(() => resolveCardBadge(displayed.value, props.shelfContext));
 const priceUnitLabel = computed(() => homeUnit.value ? null : resolveCardPriceUnit(props.product));
@@ -151,7 +153,7 @@ watch([() => props.product.id, () => homeUnit.value?.id, target], () => {
 const cardArtwork = computed(() => __STOREFRONT_DESIGN__ === 'v2' ? undefined : comboCardArtwork.value.get(props.product.id));
 const components = computed(() => cardArtwork.value?.items ?? comboComponents.value.get(props.product.id) ?? []);
 // V3 papers follow the pack colour: one per card, or one column per combo item.
-const paperTone = computed(() => v3 && !props.loading && !isCombo.value ? stageTone(props.product) : undefined);
+const paperTone = computed(() => v3 && !props.loading && !isCombo.value ? stageTone(displayed.value) : undefined);
 const comboTones = computed(() => v3 && isCombo.value ? stageTones(components.value.slice(0, 4)) : []);
 function unitInCartQty(unitId: string) {
   return cartLines.value.find(i => i.unitId === unitId)?.qty ?? 0;

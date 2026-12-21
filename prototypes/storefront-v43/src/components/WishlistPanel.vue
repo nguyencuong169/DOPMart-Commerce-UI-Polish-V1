@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed,ref } from 'vue'
-import { plain,type ItemId } from '../domain/catalog'
+import { plain,wishlistDetailTarget,type ItemId } from '../domain/catalog'
 import { money } from '../domain/format'
 import ItemPhoto from './ItemPhoto.vue'
 import AppIcon from './AppIcon.vue'
@@ -55,7 +55,7 @@ async function remove(id:string){
       <small v-if="!row.available" class="v43-wish-stock">Chưa có hàng</small></span>
     </label>
     <div class="v43-wish-actions">
-     <button v-if="row.item!==null" type="button" class="icon-btn" :data-act="typeof row.item==='number'?'detail':'combo-detail'" :data-id="row.item" :aria-label="'Xem '+row.name" title="Xem món"><AppIcon name="search" /></button>
+     <button v-if="row.item!==null" type="button" class="icon-btn" :data-act="typeof row.item==='number'?'detail':'combo-detail'" :data-id="wishlistDetailTarget(row.item).item" :data-unit="wishlistDetailTarget(row.item).unit" :aria-label="'Xem '+row.name" title="Xem món"><AppIcon name="search" /></button>
      <button type="button" class="icon-btn" :disabled="busy" :aria-label="'Bỏ lưu '+row.name" title="Bỏ lưu" @click="remove(row.id)"><AppIcon name="trash" /></button>
     </div>
    </div>

@@ -728,7 +728,7 @@ function routeHash(view,i,filters){
  if(view==='shelf'&&filters&&listHash(filters)!==listHash(readListFilters({},i)))return listHash(filters)
  return hashFor(view,i)
 }
-function linkTo(view,i,replace,filters){
+function linkTo(view,i,replace,filters,size=1){
  const item=view==='detail'||view==='combo'
  let info=replace&&item?history.state||{}:{}
  if(item&&!replace){
@@ -737,7 +737,7 @@ function linkTo(view,i,replace,filters){
   remembered.set(token,{origin:{...route},scroll:listPosition(),search:searchReturn})
   if(remembered.size>80)remembered.delete(remembered.keys().next().value)
  }
- try{history[replace?'replaceState':'pushState'](info,'',routeHash(view,i,filters))}catch{}
+ try{history[replace?'replaceState':'pushState'](info,'',view==='detail'?variantHash(i,size):routeHash(view,i,filters))}catch{}
 }
 function focusReturnedCard(screen,ids){
  const barBottom=$('#topbar').getBoundingClientRect().bottom
@@ -808,7 +808,10 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
  const side=from===view&&(view==='detail'||view==='combo')&&!!before
  const first=mode==='initial'||mode==='replay'
  if(!first&&before&&view===route.view&&i===route.i&&(!filters||listHash(filters)===listHash(route.filters))&&!before.inert&&scroll!=='legacy'&&!(searchReturn&&mode==='push'&&side)){
-  if(view==='detail'&&(isDemoSize(i)||liveUnitOptions(i).length)&&mode==='history')chooseSize(size,false)
+  if(view==='detail'&&(isDemoSize(i)||liveUnitOptions(i).length)){
+   if(mode==='history')chooseSize(size,false)
+   else if(mode==='push'&&serve!==size)chooseSize(size)
+  }
   if(view==='detail'&&searchReturn)detailIds=detailSequence(i,shopOrigin)
   const list=$('.combo-scroll',before)
   if(list)list.scrollTop=scroll
@@ -874,7 +877,7 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
   if(from==='home'&&view!=='home'){
    try{history.replaceState({homeY:window.scrollY},'')}catch{}
   }
-  linkTo(view,i,view===from&&view!=='shop'&&view!=='partners'&&!(live&&view==='group')&&!filters,filters)
+  linkTo(view,i,view===from&&view!=='shop'&&view!=='partners'&&!(live&&view==='group')&&!filters,filters,size)
  }
  if(view==='combo'&&from!=='combo'&&mode==='push'){
   comboOrigin=['home','shop','shelf'].includes(from)?{...route,scroll:listPosition()}:null

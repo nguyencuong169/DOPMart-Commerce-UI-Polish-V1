@@ -338,6 +338,17 @@ export function commerceRowItemId(row:{
  if(row.unitMultiplier!=null&&row.unitMultiplier!==multiplier)return
  return id
 }
+// Wishlist entries are saved by product ID, not by the currently viewed shelf unit.
+export function wishlistItemId(productId:string):ItemId|undefined {
+ const base=liveItemKeys.get(productId)
+ if(base===undefined)return
+ return commerceRowItemId({productId})??base
+}
+export function wishlistDetailTarget(id:ItemId){
+ if(typeof id==='string')return {item:id}
+ const base=catalog[id]?.baseId??id
+ return {item:base,unit:base!==id?id:undefined}
+}
 export const comboDisplayParts=(item:Pick<Combo,'parts'|'displayParts'>)=>item.displayParts??item.parts
 export const itemCount=(item:Product|Combo)=>item.parts?(item.quantities??item.parts.map(()=>1)).reduce((a,b)=>a+b,0):1
 
