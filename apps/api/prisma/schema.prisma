@@ -103,6 +103,8 @@ model Customer {
   groupMemberships GroupOrderMember[]
   classifiedPosts ClassifiedPost[]
   classifiedReports ClassifiedReport[]
+  classifiedLikes ClassifiedLike[]
+  classifiedComments ClassifiedComment[]
   partnerStore PartnerStore?
 }
 model Staff {
@@ -533,6 +535,8 @@ model ClassifiedPost {
   deletedAt DateTime?
   version Int @default(1)
   reports ClassifiedReport[]
+  likes ClassifiedLike[]
+  comments ClassifiedComment[]
   @@unique([ownerId, requestId])
   @@index([ownerId, createdAt])
   @@index([deletedAt, endedAt, expiresAt])
@@ -549,4 +553,27 @@ model ClassifiedReport {
   @@id([postId, reporterId])
   @@index([reporterId, hiddenAt])
   @@index([createdAt])
+}
+
+model ClassifiedLike {
+  postId String
+  post ClassifiedPost @relation(fields: [postId], references: [id], onDelete: Restrict)
+  customerId String
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  createdAt DateTime @default(now())
+  @@id([postId, customerId])
+  @@index([customerId, createdAt])
+}
+
+model ClassifiedComment {
+  id String @id @default(cuid())
+  postId String
+  post ClassifiedPost @relation(fields: [postId], references: [id], onDelete: Restrict)
+  authorId String
+  author Customer @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  body String
+  createdAt DateTime @default(now())
+  deletedAt DateTime?
+  @@index([postId, deletedAt, createdAt])
+  @@index([authorId, createdAt])
 }

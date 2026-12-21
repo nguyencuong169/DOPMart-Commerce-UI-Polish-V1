@@ -57,6 +57,22 @@ try {
  const update={type:'Cần bán',title:'Updated '+draft.title,body:draft.body,contact:draft.contact,version:1};
  for(const [path,method,body] of [[item,'PATCH',update],[item+'/finish','POST',{version:1}],[item+'/renew','POST',{version:1}],[item+'/delete','POST',{version:1}]])
   assert.equal((await call(b,path,method,body)).status,404);
+ // Social layer: like toggles per person, comments are short, notify the poster and can be removed by author or poster.
+ let liked=await ok(b,item+'/like','POST');assert.deepEqual(liked,{liked:true,likeCount:1});
+ liked=await ok(c,item+'/like','POST');assert.equal(liked.likeCount,2);
+ liked=await ok(b,item+'/like','POST');assert.deepEqual(liked,{liked:false,likeCount:1});
+ const social=(await ok(c,route)).entries.find(x=>x.id===p.id);
+ assert.equal(social.liked,true);assert.equal(social.likeCount,1);assert.equal(social.commentCount,0);assert.equal(typeof social.author,'string');
+ assert.equal((await call(b,item+'/comments','POST',{body:' '})).status,400);
+ assert.equal((await call(b,item+'/comments','POST',{body:'x',authorId:'forged'})).status,400);
+ assert.equal((await call(null,item+'/like','POST')).status,401);
+ const reply=await ok(b,item+'/comments','POST',{body:'Mình lấy nhé'});
+ assert.equal(reply.own,true);assert.equal((await ok(c,item+'/comments')).comments[0].own,false);
+ assert.equal((await ok(a,route)).mine.find(x=>x.id===p.id).commentCount,1);
+ assert.equal((await call(c,item+'/comments/'+reply.id+'/delete','POST')).status,404);
+ await ok(a,item+'/comments/'+reply.id+'/delete','POST');
+ assert.equal((await ok(a,item+'/comments')).comments.length,0);
+ assert.equal((await call(b,item+'/comments/'+reply.id+'/delete','POST')).status,404);
  assert.equal((await call(a,item+'/report','POST',{reason:'Tin trùng lặp'})).status,404);
  assert.equal((await call(b,item+'/report','POST',{reason:'bogus'})).status,400);
  await Promise.all([ok(b,item+'/report','POST',{reason:'Tin trùng lặp'}),ok(b,item+'/report','POST',{reason:'Tin trùng lặp'})]);

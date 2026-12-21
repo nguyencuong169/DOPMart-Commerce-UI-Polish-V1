@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { classifiedDraft, classifiedExpiry, classifiedMutationVersion, classifiedReason, classifiedRequestId, isClassifiedActive, classifiedStatus, classifiedLimitReached, MAX_ACTIVE_CLASSIFIEDS, removedByManagement } from '../src/classifieds-domain.ts';
+import { classifiedDraft, classifiedCommentBody, CLASSIFIED_TYPES, classifiedExpiry, classifiedMutationVersion, classifiedReason, classifiedRequestId, isClassifiedActive, classifiedStatus, classifiedLimitReached, MAX_ACTIVE_CLASSIFIEDS, removedByManagement } from '../src/classifieds-domain.ts';
 
 const draft = { type: 'Cần bán', title: ' Bàn phím ', body: ' Còn mới ', contact: ' Hà - tầng 3 ' };
 const key = 'request_1234567890123456789012';
@@ -54,4 +54,15 @@ test('only the newest moderation record decides whether management holds a listi
   assert.equal(removedByManagement([restored, removed], 'a'), false);
   assert.equal(removedByManagement([removed, restored, removed], 'a'), true);
   assert.equal(removedByManagement([removed], 'b'), false);
+});
+
+test('board has the eight categories and accepts every one of them', () => {
+  assert.deepEqual([...CLASSIFIED_TYPES], ['Cần bán', 'Cần mua', 'Trao đổi', 'Tặng đồ', 'Chia sẻ', 'Tìm đồ thất lạc', 'Âm nhạc', 'Ăn uống']);
+  for (const type of CLASSIFIED_TYPES) assert.equal(classifiedDraft({ ...draft, type, requestId: key }, true).type, type);
+  assert.match(readFileSync(new URL('../prisma/ddl.sql', import.meta.url), 'utf8'), /'Tìm đồ thất lạc', 'Âm nhạc', 'Ăn uống'\)/);
+});
+test('comment text is trimmed, bounded and accepts nothing else', () => {
+  assert.equal(classifiedCommentBody({ body: '  Mình lấy nhé  ' }), 'Mình lấy nhé');
+  for (const bad of [{ body: ' ' }, { body: 'a'.repeat(301) }, { body: 'a\0b' }, { body: 'ok', authorId: 'fake' }, {}, null])
+    assert.throws(() => classifiedCommentBody(bad));
 });

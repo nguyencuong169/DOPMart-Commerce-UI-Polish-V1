@@ -58,7 +58,7 @@ onBeforeUnmount(()=>media?.removeEventListener('change',syncViewport));
         <nav aria-label="Mua sắm"><RouterLink to="/products">Sản phẩm</RouterLink><RouterLink to="/deals">Khuyến mãi</RouterLink><RouterLink to="/products?category=combo">Combo</RouterLink></nav>
       </details>
       <details class="footer-group" :open="desktop"><summary>Cùng nhau <ChevronDown :size="16" aria-hidden="true"/></summary>
-        <nav aria-label="Cùng nhau"><RouterLink :to="groupStageEntry">Đặt nhóm</RouterLink><RouterLink to="/community#v2-office-board">Rao vặt</RouterLink><RouterLink to="/community#v2-office-shops">Gian hàng</RouterLink><RouterLink to="/news">DOP News</RouterLink></nav>
+        <nav aria-label="Cùng nhau"><RouterLink :to="groupStageEntry">Đặt nhóm</RouterLink><RouterLink :to="design === 'v3' ? '/rao-vat' : '/community#v2-office-board'">Rao vặt</RouterLink><RouterLink to="/community#v2-office-shops">Gian hàng</RouterLink><RouterLink to="/news">DOP News</RouterLink></nav>
       </details>
       <details class="footer-group" :open="desktop"><summary>Hỗ trợ <ChevronDown :size="16" aria-hidden="true"/></summary>
         <nav aria-label="Hỗ trợ"><RouterLink to="/orders">Đơn hàng của tôi</RouterLink><RouterLink to="/account">Tài khoản</RouterLink><p>Giờ giao 8:30 – 17:30</p></nav>
@@ -66,7 +66,7 @@ onBeforeUnmount(()=>media?.removeEventListener('change',syncViewport));
     </template>
     <template v-else>
     <details class="footer-group" :open="desktop"><summary>Mua sắm <ChevronDown :size="16" aria-hidden="true"/></summary>
-      <nav aria-label="Mua sắm"><RouterLink to="/products">Tất cả sản phẩm</RouterLink><RouterLink to="/community">Gian hàng liên kết</RouterLink><RouterLink v-for="category in shopCategories" :key="category.id" :to="`/products?category=${encodeURIComponent(category.id)}`">{{ category.name }}</RouterLink></nav>
+      <nav aria-label="Mua sắm"><RouterLink to="/products">Tất cả sản phẩm</RouterLink><RouterLink to="/partner-stores">Gian hàng liên kết</RouterLink><RouterLink to="/rao-vat">Rao vặt</RouterLink><RouterLink v-for="category in shopCategories" :key="category.id" :to="`/products?category=${encodeURIComponent(category.id)}`">{{ category.name }}</RouterLink></nav>
     </details>
     <details class="footer-group" :open="desktop"><summary>Khách hàng <ChevronDown :size="16" aria-hidden="true"/></summary>
       <nav aria-label="Hỗ trợ"><RouterLink  :to="groupCartEntry">Đặt nhóm</RouterLink><RouterLink to="/account">Tài khoản của tôi</RouterLink><RouterLink to="/orders">Theo dõi đơn hàng</RouterLink><RouterLink to="/cart">Giỏ hàng</RouterLink><RouterLink to="/deals">Ưu đãi</RouterLink></nav>

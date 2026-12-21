@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, shallowRef } from 'vue'
+import { computed, reactive, shallowRef } from 'vue'
 import { plain } from '../domain/catalog'
 import { adTypes } from '../forms/validation'
 import AppIcon from '../components/AppIcon.vue'
@@ -17,7 +17,14 @@ export interface ClassifiedPost {
   created?: number
   until?: number
   ended?: boolean
+  author?: string
+  likeCount?: number
+  commentCount?: number
+  liked?: boolean
 }
+
+interface Comment { id: string; author: string; own: boolean; body: string; created: number }
+interface Thread { open: boolean; loaded: boolean; busy: boolean; items: Comment[]; text: string; error: string }
 
 export interface ClassifiedEntry {
   key: string
@@ -41,6 +48,10 @@ const props = defineProps<{
   entries: ClassifiedEntry[]
   onSelectTab: (next: 'all' | 'mine') => void
   onCopyContact: (contact: string) => void
+  onLike?: (post: ClassifiedPost) => Promise<{ liked: boolean; likeCount: number }>
+  onLoadComments?: (id: string) => Promise<Comment[]>
+  onAddComment?: (id: string, body: string) => Promise<Comment>
+  onRemoveComment?: (id: string, commentId: string) => Promise<unknown>
 }>()
 
 const activeType = shallowRef<string>('Tất cả')
@@ -68,11 +79,80 @@ const filteredEntries = computed(() => {
   })
 })
 
-function toneForType(type: string): string {
-  if (type === 'Cần bán') return 'is-sell'
-  if (type === 'Cần mua') return 'is-buy'
-  if (type === 'Tặng đồ') return 'is-gift'
-  return 'is-swap'
+const TONES: Record<string, string> = {
+  'Cần bán': 'is-sell', 'Cần mua': 'is-buy', 'Tặng đồ': 'is-gift', 'Trao đổi': 'is-swap',
+  'Chia sẻ': 'is-share', 'Tìm đồ thất lạc': 'is-lost', 'Âm nhạc': 'is-music', 'Ăn uống': 'is-food',
+}
+const toneForType = (type: string) => TONES[type] ?? 'is-swap'
+const NO_CONTACT = 'Nhắn trong bình luận'
+
+// Likes and comments only exist on the live board (the sample board has no server to ask).
+const social = computed(() => Boolean(props.onLike && props.onLoadComments && props.onAddComment))
+const threads = reactive<Record<string, Thread>>({})
+const liking = new Set<string>()
+const thread = (id: string): Thread => (threads[id] ??= { open: false, loaded: false, busy: false, items: [], text: '', error: '' })
+
+async function like(post: ClassifiedPost) {
+  const id = post.id
+  if (!id || !props.onLike || liking.has(id)) return
+  liking.add(id)
+  const was = { liked: Boolean(post.liked), count: post.likeCount ?? 0 }
+  post.liked = !was.liked
+  post.likeCount = Math.max(0, was.count + (post.liked ? 1 : -1))
+  try {
+    const result = await props.onLike(post)
+    post.liked = result.liked
+    post.likeCount = result.likeCount
+  } catch {
+    post.liked = was.liked
+    post.likeCount = was.count
+  } finally {
+    liking.delete(id)
+  }
+}
+async function toggleThread(post: ClassifiedPost) {
+  const id = post.id
+  if (!id || !props.onLoadComments) return
+  const t = thread(id)
+  t.open = !t.open
+  if (!t.open || t.loaded) return
+  try {
+    t.items = await props.onLoadComments(id)
+    t.loaded = true
+    t.error = ''
+    post.commentCount = t.items.length
+  } catch {
+    t.error = 'Chưa tải được bình luận.'
+  }
+}
+async function sendComment(post: ClassifiedPost) {
+  const id = post.id
+  const t = id ? thread(id) : undefined
+  const body = t?.text.trim()
+  if (!id || !t || !body || t.busy || !props.onAddComment) return
+  t.busy = true
+  t.error = ''
+  try {
+    t.items = [...t.items, await props.onAddComment(id, body)]
+    t.text = ''
+    post.commentCount = t.items.length
+  } catch (error) {
+    t.error = (error as { status?: number }).status === 429 ? 'Bạn đã bình luận khá nhiều trong tin này.' : 'Chưa gửi được bình luận. Thử lại.'
+  } finally {
+    t.busy = false
+  }
+}
+async function removeComment(post: ClassifiedPost, comment: Comment) {
+  const id = post.id
+  if (!id || !props.onRemoveComment) return
+  const t = thread(id)
+  try {
+    await props.onRemoveComment(id, comment.id)
+    t.items = t.items.filter(c => c.id !== comment.id)
+    post.commentCount = t.items.length
+  } catch {
+    t.error = 'Chưa xóa được bình luận. Thử lại.'
+  }
 }
 
 function handleCopy(key: string, contact: string) {
@@ -158,7 +238,7 @@ function resetFilters() {
         !live && !saved
           ? 'Trình duyệt đang tắt bộ nhớ cục bộ; tin vừa đăng chỉ lưu trong phiên mở hiện tại.'
           : live
-            ? 'Bảng tin nội bộ dành cho đồng nghiệp trao đổi đồ dùng cá nhân, sách và phụ kiện bàn làm việc. Mỗi tin hiển thị trong 7 ngày.'
+            ? 'Bảng tin nội bộ của đồng nghiệp: mua bán, tặng đồ, tìm đồ thất lạc, chia sẻ, âm nhạc và ăn uống. Mỗi tin hiển thị trong 7 ngày.'
             : 'Tin mẫu lưu trên trình duyệt này và hiển thị trong 7 ngày.'
       }}
     </p>
@@ -182,6 +262,7 @@ function resetFilters() {
           <div class="v43-ad-badges">
             <span class="v43-ad-type" :class="toneForType(item.post.type)">{{ item.post.type }}</span>
             <span v-if="item.own" class="v43-ad-owner-tag">Tin của bạn</span>
+            <span v-else-if="item.post.author" class="v43-ad-owner-tag">{{ item.post.author }}</span>
             <span v-if="item.untilLabel" class="v43-ad-expiry" :class="{ 'is-ended': item.expired }">
               {{ item.untilLabel }}
             </span>
@@ -209,10 +290,11 @@ function resetFilters() {
         </div>
 
         <footer class="v43-ad-foot">
-          <div class="v43-ad-contact">
+          <div v-if="item.post.contact !== NO_CONTACT" class="v43-ad-contact">
             <AppIcon name="person" />
             <span>{{ item.post.contact }}</span>
           </div>
+          <span v-else class="v43-ad-contact">Nhắn trong bình luận</span>
 
           <div class="v43-ad-foot-tools">
             <button
@@ -226,6 +308,7 @@ function resetFilters() {
               {{ item.expired ? 'Đăng lại 7 ngày' : 'Kết thúc tin' }}
             </button>
             <button
+              v-if="item.post.contact !== NO_CONTACT"
               type="button"
               class="v43-ad-copy-btn"
               :aria-label="'Sao chép liên hệ ' + item.post.contact"
@@ -236,6 +319,33 @@ function resetFilters() {
             </button>
           </div>
         </footer>
+
+        <div v-if="social && item.post.id" class="v43-ad-social">
+          <div class="v43-ad-social-bar">
+            <button type="button" class="v43-ad-pill-btn v43-ad-like" :class="{ 'is-on': item.post.liked }" :aria-pressed="Boolean(item.post.liked)" @click="like(item.post)">
+              <AppIcon name="heart" />
+              <span>{{ item.post.liked ? 'Đã thích' : 'Thích' }} · {{ item.post.likeCount ?? 0 }}</span>
+            </button>
+            <button type="button" class="v43-ad-pill-btn" :aria-expanded="thread(item.post.id).open" @click="toggleThread(item.post)">
+              <span>Bình luận · {{ item.post.commentCount ?? 0 }}</span>
+            </button>
+          </div>
+          <div v-if="thread(item.post.id).open" class="v43-ad-thread">
+            <ul v-if="thread(item.post.id).items.length" class="v43-ad-comments">
+              <li v-for="c in thread(item.post.id).items" :key="c.id">
+                <strong>{{ c.own ? c.author + ' (bạn)' : c.author }}</strong>
+                <p>{{ c.body }}</p>
+                <button v-if="c.own || item.own" type="button" class="v43-ad-report" @click="removeComment(item.post, c)">Xóa</button>
+              </li>
+            </ul>
+            <p v-else-if="thread(item.post.id).loaded" class="v43-ad-thread-note">Chưa có bình luận. Mở lời đi nào.</p>
+            <p v-if="thread(item.post.id).error" class="v43-ad-thread-note" role="alert">{{ thread(item.post.id).error }}</p>
+            <form class="v43-ad-reply" @submit.prevent="sendComment(item.post)">
+              <input v-model="thread(item.post.id).text" maxlength="300" autocomplete="off" aria-label="Viết bình luận" placeholder="Viết bình luận…" :disabled="thread(item.post.id).busy" />
+              <button type="submit" class="v43-ad-pill-btn" :disabled="thread(item.post.id).busy || !thread(item.post.id).text.trim()">Gửi</button>
+            </form>
+          </div>
+        </div>
       </article>
     </div>
 
@@ -471,6 +581,26 @@ function resetFilters() {
   color: #e4d7ff;
 }
 
+.v43-ad-type.is-share {
+  background: rgba(255, 197, 49, .2);
+  color: #ffe08a;
+}
+
+.v43-ad-type.is-lost {
+  background: rgba(255, 160, 110, .2);
+  color: #ffd2b8;
+}
+
+.v43-ad-type.is-music {
+  background: rgba(240, 160, 255, .2);
+  color: #f6d3ff;
+}
+
+.v43-ad-type.is-food {
+  background: rgba(255, 150, 150, .2);
+  color: #ffd0d0;
+}
+
 .v43-ad-owner-tag,
 .v43-ad-expiry {
   padding: 3px 9px;
@@ -577,6 +707,20 @@ function resetFilters() {
   inline-size: 15px;
   block-size: 15px;
 }
+
+/* Social row: like + comment toggle, then the thread. */
+.v43-ad-social { display: grid; gap: 10px; padding-top: 10px; border-top: 1px solid rgba(203, 230, 255, .16); }
+.v43-ad-social-bar { display: flex; flex-wrap: wrap; gap: 6px; }
+.v43-ad-like :deep(.ico) { inline-size: 15px; block-size: 15px; }
+.v43-ad-like.is-on { border-color: rgba(255, 160, 178, .6); background: rgba(255, 160, 178, .18); color: #ffd0d7; }
+.v43-ad-like.is-on :deep(.ico) { fill: currentColor; }
+.v43-ad-thread { display: grid; gap: 8px; }
+.v43-ad-comments { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.v43-ad-comments li { display: grid; gap: 2px; padding: 8px 12px; border-radius: 12px; background: rgba(255, 255, 255, .07); }
+.v43-ad-comments strong { font-size: .8rem; color: var(--on-brand); }
+.v43-ad-comments p, .v43-ad-thread-note { margin: 0; color: #e3f0ff; font-size: .86rem; line-height: 1.45; overflow-wrap: anywhere; }
+.v43-ad-reply { display: flex; gap: 6px; }
+.v43-ad-reply input { flex: 1; min-inline-size: 0; min-block-size: var(--hit); padding: 0 14px; border-radius: 999px; border: 1px solid rgba(203, 230, 255, .24); background: rgba(7, 26, 66, .48); color: var(--on-brand); font: inherit; }
 
 @media (hover: hover) and (pointer: fine) {
   .v43-ad-copy-btn:hover,

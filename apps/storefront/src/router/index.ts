@@ -72,12 +72,16 @@ export const router = createRouter({ history: createWebHistory(routeBase),
     component: __STOREFRONT_DESIGN__ === 'v3' ? () => import('../design-v3/StageSellerConsole.vue')
       : () => import('../pages/SellerConsolePage.vue'),
   }] : []),
+  ...(__STOREFRONT_DESIGN__ === 'v3' ? [
+    { name: 'stage-classifieds', path: '/rao-vat', component: () => import('../design-v3/ClassifiedsStage.vue') },
+  ] : []),
   ...(__STOREFRONT_DESIGN__ !== 'v1' ? [
     { name: 'stage-community', path: '/community', alias: '/partner-stores', component: () => import('@storefront-stage/OfficeStage.vue') },
     { name: 'stage-news', path: '/news', component: () => import('@storefront-stage/OfficeStage.vue') },
     { name: 'stage-not-found', path: '/:pathMatch(.*)*', component: () => import('@storefront-stage/NotFoundStage.vue') },
   ] : [
-    { name: 'partner-market', path: '/community', alias: '/partner-stores', component: () => import('../pages/PartnerMarketPage.vue') },
+    { name: 'partner-market', path: '/partner-stores', alias: '/community', component: () => import('../pages/PartnerMarketPage.vue') },
+    { name: 'classifieds', path: '/rao-vat', component: () => import('../pages/ClassifiedsPage.vue') },
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ]),
 ] });

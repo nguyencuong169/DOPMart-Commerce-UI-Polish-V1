@@ -82,7 +82,7 @@ function cardProduct(store: PartnerStorePublic, product: Product): Product {
   // The public menu returns product snapshots without the nested seller.
   // The booth already owns the authoritative public identity for these cards.
   const artwork = stageArtwork(product);
-  const listing = v3 ? { ...artwork, partnerStoreId: store.id, partnerStore: store } : artwork;
+  const listing = (v3 || v1) ? { ...artwork, partnerStoreId: store.id, partnerStore: store } : artwork;
   return unit ? {
     ...listing, price: unit.price, oldPrice: unit.oldPrice,
     unit: unit.name, units: [unit],
@@ -170,7 +170,7 @@ async function quickAddDish(store: PartnerStorePublic, product: Product) {
                 <Store :stroke-width="1.35" />
               </div>
             </div>
-            <div v-else class="v2-office-row-head v2-office-shops-head">
+            <div v-else-if="!v1" class="v2-office-row-head v2-office-shops-head">
               <div>
                 <p class="v2-office-kicker v2-office-shops-kicker">SÂN KHẤU GIAN HÀNG LIÊN KẾT</p>
                 <h2 id="v2-office-shops-title">Gian hàng đồng nghiệp</h2>
@@ -217,6 +217,63 @@ async function quickAddDish(store: PartnerStorePublic, product: Product) {
           <Store :size="30" :stroke-width="1.5" aria-hidden="true" />
           <p>{{ requestedShop ? 'Gian hàng này không còn hiển thị.' : 'Không có gian hàng khớp với tìm kiếm hoặc bộ lọc.' }}</p>
           <button v-if="!requestedShop" type="button" class="v2-office-action" @click="resetFilters">Xóa bộ lọc</button>
+        </div>
+        <div v-else-if="v1" class="pm1-list">
+          <article
+            v-for="st in filteredBooths" :key="st.id" class="pm1-row"
+            :data-store-id="st.id" :data-store-tone="st.themeTone" :data-store-closed="!st.isOpenNow || undefined"
+          >
+            <div class="pm1-stall">
+              <span class="pm1-awning" aria-hidden="true"></span>
+              <div class="pm1-stall-body">
+                <span class="pm1-status">{{ boothStatusLabel(st) }}</span>
+                <h3>{{ st.name }}</h3>
+                <p v-if="st.tagline" class="pm1-tagline">{{ st.tagline }}</p>
+                <ul class="pm1-facts">
+                  <li><Clock3 :size="15" aria-hidden="true" /><span>{{ st.dailyHours ? st.dailyHours + ' (giờ Việt Nam)' : 'Không giới hạn giờ' }}</span></li>
+                  <li><Store :size="15" aria-hidden="true" /><span>{{ st.activeProductCount }} món<template v-if="st.isOpenNow && st.availableProductCount !== st.activeProductCount"> · {{ st.availableProductCount }} còn hàng</template></span></li>
+                  <li v-if="st.ownerName"><UserRound :size="15" aria-hidden="true" /><span>{{ st.ownerName }}</span></li>
+                </ul>
+                <RouterLink v-if="st.activeProductCount" class="pm1-visit" :to="{ name: 'catalog', query: { store: st.id } }">
+                  Khám phá gian hàng <ArrowRight :size="16" aria-hidden="true" />
+                </RouterLink>
+                <span v-else class="pm1-visit pm1-visit--idle">Đang cập nhật kệ</span>
+              </div>
+            </div>
+            <div class="pm1-shelf">
+              <p v-if="addFeedback?.storeId === st.id" class="market-preview-label" role="status">{{ addFeedback.message }}</p>
+              <p v-if="!st.isOpenNow" class="pm1-note" role="status">
+                {{ st.availability === 'outside_hours' ? `Nhận đơn trong khung giờ ${st.dailyHours} (giờ Việt Nam). Bạn vẫn xem trước được kệ.` : 'Gian hàng đang tạm nghỉ nhận đơn mới.' }}
+              </p>
+              <div v-if="st.previewProducts.length" class="pm1-cards product-grid">
+                <ProductCard
+                  v-for="prod in st.previewProducts" :key="prod.id"
+                  data-market-dish :product="cardProduct(st, prod)" :detail-unit="stageUnit(prod)"
+                  @wish="actions.toggleWish"
+                >
+                  <template #purchase>
+                    <button type="button" class="cart-add-btn market-card-add" data-market-pick
+                      :class="{ added: dishBasket(prod).quantity > 0 && !dishUnavailable(st, prod) }"
+                      :disabled="!!dishUnavailable(st, prod) || addingSku !== null"
+                      :aria-busy="addingSku === prod.id || undefined"
+                      :aria-label="addingSku === prod.id ? 'Đang kiểm tra: ' + prod.name : (dishUnavailable(st, prod) ? dishUnavailable(st, prod) + ': ' : forGroup ? 'Thêm vào giỏ nhóm: ' : 'Thêm vào giỏ: ') + prod.name"
+                      :title="dishUnavailable(st, prod) || (forGroup ? 'Thêm vào giỏ nhóm' : 'Thêm vào giỏ')"
+                      @click="quickAddDish(st, prod)">
+                      <span v-if="addingSku === prod.id" aria-hidden="true">…</span>
+                      <span v-else-if="dishUnavailable(st, prod)" class="market-card-state">{{ dishUnavailable(st, prod) }}</span>
+                      <Check v-else-if="dishBasket(prod).quantity > 0" :size="17" aria-hidden="true" />
+                      <Plus v-else :size="19" aria-hidden="true" />
+                      <span v-if="!dishUnavailable(st, prod) && dishBasket(prod).quantity > 0" class="sr-only">Trong giỏ · {{ dishBasket(prod).quantity }}</span>
+                    </button>
+                  </template>
+                </ProductCard>
+              </div>
+              <div v-else class="v2-booth-empty-menu">
+                <Store :size="22" :stroke-width="1.6" aria-hidden="true" />
+                <span>Gian hàng đang cập nhật thực đơn cho đợt mở bán kế tiếp.</span>
+              </div>
+            </div>
+          </article>
         </div>
         <div v-else class="v2-partner-booth-list">
           <article
@@ -266,10 +323,10 @@ async function quickAddDish(store: PartnerStorePublic, product: Product) {
                 }}
               </p>
 
-              <p v-if="st.previewProducts.length < st.activeProductCount && st.previewProducts.length" class="market-preview-label">Xem trước {{ st.previewProducts.length }} / {{ st.activeProductCount }} món</p>
+              <p v-if="st.previewProducts.length < st.activeProductCount && st.previewProducts.length" class="market-preview-label">Xem trước {{ st.previewProducts.slice(0, 4).length }} / {{ st.activeProductCount }} món</p>
               <div v-if="stage && st.previewProducts.length" class="v2-booth-dishes market-cards product-grid">
                 <ProductCard
-                  v-for="prod in st.previewProducts" :key="prod.id"
+                  v-for="prod in st.previewProducts.slice(0, 4)" :key="prod.id"
                   data-market-dish :product="cardProduct(st, prod)" :detail-unit="stageUnit(prod)"
                   @wish="actions.toggleWish"
                 >
@@ -292,7 +349,7 @@ async function quickAddDish(store: PartnerStorePublic, product: Product) {
               </div>
               <div v-else-if="st.previewProducts.length" class="v2-booth-dishes">
                 <article
-                  v-for="prod in st.previewProducts"
+                  v-for="prod in st.previewProducts.slice(0, 4)"
                   :key="prod.id"
                   class="v2-booth-dish" data-market-dish
                 >

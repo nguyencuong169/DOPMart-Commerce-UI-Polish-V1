@@ -12,8 +12,10 @@ import {
   categories,
   products,
   loadCategories, comboComposition,
+  partnerStores, loadPartnerStores,
 } from "../stores/catalog";
 import { RouterLink, useRoute, useRouter } from "vue-router";
+import { Clock3, Store as StoreIcon, UserRound, Phone } from "@lucide/vue";
 import type { CatalogSource } from "../utils/v1SellerDisplay";
 import EmptyState from "../components/common/EmptyState.vue";
 import ProductGrid from "../components/ProductGrid.vue";
@@ -231,6 +233,14 @@ const FILTER_RESET:Partial<CatalogFilters>={sort:DEFAULT_FILTERS.sort,quick:DEFA
 function clearFilters(){
   const reset=v3 ? {...FILTER_RESET,sort:catalog.sort} : FILTER_RESET;
   void navigate(sellerDiscovery ? {...reset,source:'all',store:''} : reset,false,'');
+}
+// V1 and V3 show who runs the stall whenever the list is narrowed to one stall.
+const showStoreBanner = __STOREFRONT_DESIGN__ !== 'v2';
+const activeStore = computed(() => showStoreBanner ? partnerStores.find(store => store.id === catalog.store) : undefined);
+watch(() => catalog.store, store => { if (store && showStoreBanner) void loadPartnerStores(); }, { immediate: true });
+function storeStatus(store: NonNullable<typeof activeStore.value>) {
+  if (store.isOpenNow) return 'Đang nhận đơn';
+  return store.availability === 'outside_hours' ? 'Ngoài giờ mở bán' : 'Đang tạm nghỉ';
 }
 const selectedPartnerName = computed(() => products.find(product => product.partnerStoreId === catalog.store)?.partnerStore?.name || '');
 const sellerOptions = computed(() => [
@@ -462,6 +472,24 @@ function count(id: string) {
           </div>
         </aside>
         <div class="catalog-main catalog-compact" :class="{ 'catalog-search-context': !!catalog.query }">
+          <section v-if="activeStore" :class="v3 ? 'v3-store-banner' : 'v1-store-banner'" :data-store-tone="activeStore.themeTone" :data-store-closed="!activeStore.isOpenNow || undefined" aria-labelledby="v1-store-banner-title">
+            <span class="store-banner-awning" aria-hidden="true"></span>
+            <div class="store-banner-body">
+              <div class="store-banner-copy">
+                <span class="store-banner-status">{{ storeStatus(activeStore) }}</span>
+                <h2 id="v1-store-banner-title">{{ activeStore.name }}</h2>
+                <p v-if="activeStore.tagline" class="store-banner-tagline">{{ activeStore.tagline }}</p>
+                <p v-if="activeStore.description" class="store-banner-desc">{{ activeStore.description }}</p>
+              </div>
+              <ul class="store-banner-facts">
+                <li><Clock3 :size="15" aria-hidden="true" /><span>{{ activeStore.dailyHours ? activeStore.dailyHours + ' (giờ Việt Nam)' : 'Không giới hạn giờ' }}</span></li>
+                <li><StoreIcon :size="15" aria-hidden="true" /><span>{{ activeStore.activeProductCount }} món</span></li>
+                <li v-if="activeStore.ownerName"><UserRound :size="15" aria-hidden="true" /><span>{{ activeStore.ownerName }}</span></li>
+                <li v-if="activeStore.contactInfo"><Phone :size="15" aria-hidden="true" /><span>{{ activeStore.contactInfo }}</span></li>
+              </ul>
+              <RouterLink class="store-banner-back" :to="v3 ? { name: 'stage-community', hash: '#v2-office-shops' } : { name: 'partner-market' }">Tất cả gian hàng</RouterLink>
+            </div>
+          </section>
             <div class="catalog-toolbar-surface" :class="{'v3-catalog-toolbar':v3}"><div ref="resultsHeading" class="catalog-heading-group" tabindex="-1">
               <h1 v-if="!v2" class="commerce-page-title">{{ catalog.query ? `Kết quả cho “${catalog.query}”` : (selectedPartnerName || (isComboView ? 'Tất cả Combo' : (categories.find(c=>c.id===catalog.category)&&catalog.category!=='all' ? categories.find(c=>c.id===catalog.category)?.name : 'Tất cả sản phẩm'))) }}</h1>
               <p class="catalog-result-meta" aria-live="polite">{{ initialLoading ? 'Đang tải sản phẩm…' : error && !hasCatalogSnapshot ? 'Chưa tải được sản phẩm' : `${filtered.length} ${resultNoun}` }}</p>
@@ -487,13 +515,6 @@ function count(id: string) {
               @select="category(c.id, true)"
             />
           </nav>
-          <div v-if="!v2" class="v1-seller-toolbar">
-            <DopSelect class="v1-seller-select" label="Bên bán" :model-value="catalog.store ? 'store' : catalog.source"
-              :options="sellerOptions" @change="chooseSource" />
-            <RouterLink :to="{ name: 'partner-market' }" class="purchase-text-link">
-              Xem gian hàng <ChevronRight :size="15" aria-hidden="true" />
-            </RouterLink>
-          </div>
           <div v-if="v3" class="v3-catalog-actions" @keydown.esc="onV2FilterEscape">
             <DopSelect label="Sắp xếp" trigger-text="Sắp xếp" :show-label="false" :active="catalog.sort !== 'popular'"
               :model-value="catalog.sort" :options="sortSelectOptions" @change="changeFilter({sort:String($event)})" />
@@ -579,6 +600,10 @@ function count(id: string) {
               <div v-if="(v3 || v2Mobile) && v2Combo && comboFacets.length" class="catalog-filter-field v3-catalog-facet-field">
                 <DopSelect label="Thành phần combo" :model-value="comboFacet" :options="comboFacetSelectOptions"
                   :active="!!comboFacet" @change="selectComboFacet(String($event))" />
+              </div>
+              <div v-if="!v2" class="catalog-filter-field catalog-seller-field">
+                <DopSelect label="Bên bán" :model-value="catalog.store ? 'store' : catalog.source"
+                  :options="sellerOptions" @change="chooseSource" />
               </div>
               <div v-if="!v3 && (!v2 || v2Combo || v2Mobile)" class="catalog-filter-field catalog-sort-wrap">
                 <DopSelect

@@ -4,7 +4,6 @@ import { ArrowRight, Boxes, Newspaper, Store, UsersRound } from '@lucide/vue';
 import { RouterLink, useRoute } from 'vue-router';
 import { connected, request, sessionReady } from '../services/customer';
 import MotionTrack from './MotionTrack.vue';
-import ClassifiedBoard from '../components/ClassifiedBoard.vue';
 import PartnerMarket from '../components/PartnerMarket.vue';
 import { holdAnchor } from '../utils/holdAnchor';
 
@@ -121,7 +120,10 @@ watch([isNews, connected], () => {
     <div class="v2-office-wrap v2-office-body market-community-more">
       <div class="v2-office-community-grid">
         <div id="v2-office-board" class="v2-office-box v2-office-box--board">
-          <ClassifiedBoard />
+          <p class="v2-office-kicker">Rao vặt DOP</p>
+          <h2>Bảng tin của cả văn phòng</h2>
+          <p>Mua bán, tặng đồ, tìm đồ rơi, rủ nhau ăn uống và nghe nhạc. Thả tim, bình luận như ở một mạng xã hội thu nhỏ.</p>
+          <RouterLink class="v2-office-action" to="/rao-vat">Vào Rao vặt <ArrowRight :size="17" /></RouterLink>
         </div>
         <aside class="v2-office-box v2-office-box--aside">
           <p class="v2-office-kicker">Ở công ty có DOP</p>

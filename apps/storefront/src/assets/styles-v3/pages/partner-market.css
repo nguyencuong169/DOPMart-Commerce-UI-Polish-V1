@@ -108,3 +108,29 @@
   #v2-community-page .market-content { padding-inline:12px; }
   #v2-community-page .v2-booth-shelf { padding-inline:5px; }
 }
+
+/* Product list narrowed to one stall: a stage-lit sign above the grid. V3 stage tokens only. */
+.v3-store-banner {
+  --stall:var(--v2-stage-orange); --stall-ink:var(--v2-stage-pepper);
+  grid-column:1 / -1; display:flex; flex-direction:column; margin-block-end:18px; overflow:hidden;
+  border-radius:var(--v2-stage-radius-card); background:var(--stall); color:var(--stall-ink);
+}
+.v3-store-banner[data-store-tone=navy] { --stall:var(--v2-stage-navy); --stall-ink:white; }
+.v3-store-banner[data-store-tone=green] { --stall:var(--v2-stage-forest); --stall-ink:white; }
+.v3-store-banner[data-store-tone=purple] { --stall:var(--v2-stage-purple); --stall-ink:white; }
+.v3-store-banner[data-store-tone=community] { --stall:var(--v2-stage-wine); --stall-ink:white; }
+.v3-store-banner .store-banner-awning {
+  flex:none; block-size:22px;
+  background:repeating-linear-gradient(90deg, var(--v2-stage-gold) 0 34px, var(--v2-stage-cream) 34px 68px);
+}
+.v3-store-banner .store-banner-body { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:12px 32px; align-items:end; padding:clamp(16px,2.4vw,28px); overflow-wrap:anywhere; }
+.v3-store-banner .store-banner-copy { display:grid; gap:8px; justify-items:start; }
+.v3-store-banner h2 { margin:0; color:inherit; font:italic var(--v2-weight-bold) clamp(1.7rem,3.4vw,2.6rem)/1.1 var(--font-heading); }
+.v3-store-banner p { margin:0; max-inline-size:62ch; line-height:1.5; font-weight:var(--v2-weight-semibold); }
+.v3-store-banner .store-banner-status { padding:4px 12px; border-radius:var(--v2-stage-radius-pill); background:var(--v2-stage-cream); color:var(--v2-stage-pepper); font-size:.82rem; font-weight:var(--v2-weight-bold); }
+.v3-store-banner .store-banner-facts { display:grid; gap:8px; margin:0; padding:0; list-style:none; font-weight:var(--v2-weight-semibold); }
+.v3-store-banner .store-banner-facts li { display:flex; align-items:center; gap:8px; }
+.v3-store-banner .store-banner-facts svg { flex:none; }
+.v3-store-banner .store-banner-back { grid-column:1 / -1; justify-self:start; display:inline-flex; align-items:center; min-block-size:44px; padding-inline:18px; border-radius:var(--v2-stage-radius-pill); background:var(--v2-stage-cream); color:var(--v2-stage-pepper); font-weight:var(--v2-weight-bold); text-decoration:none; }
+.v3-store-banner :focus-visible { outline:3px solid var(--stall-ink); outline-offset:2px; }
+@media (max-width:760px) { .v3-store-banner .store-banner-body { grid-template-columns:minmax(0,1fr); } }

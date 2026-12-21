@@ -1,4 +1,6 @@
-export const CLASSIFIED_TYPES = ['Cần bán', 'Cần mua', 'Trao đổi', 'Tặng đồ'] as const;
+export const CLASSIFIED_TYPES = ['Cần bán', 'Cần mua', 'Trao đổi', 'Tặng đồ', 'Chia sẻ', 'Tìm đồ thất lạc', 'Âm nhạc', 'Ăn uống'] as const;
+/** Short replies under a post; a person may leave this many on one post. */
+export const MAX_COMMENTS_PER_AUTHOR = 30;
 export const REPORT_REASONS = ['Thông tin không chính xác', 'Tin trùng lặp', 'Nội dung không phù hợp'] as const;
 export const CLASSIFIED_LIFETIME_MS = 7 * 86_400_000;
 /** Listings one customer may keep visible at once; stops a single account from flooding the board. */
@@ -22,10 +24,15 @@ export function classifiedVersion(value: unknown) {
 export function classifiedDraft(value: unknown, create: boolean) {
   const b = input(value);
   only(b, ['type', 'title', 'body', 'contact', create ? 'requestId' : 'version']);
-  const type = text(b.type, 20);
+  const type = text(b.type, 24);
   if (!CLASSIFIED_TYPES.some(t => t === type)) throw new Error('Invalid category');
   const draft = { type, title: text(b.title, 70), body: text(b.body, 500), contact: text(b.contact, 85) };
   return draft;
+}
+export function classifiedCommentBody(value: unknown) {
+  const b = input(value);
+  only(b, ['body']);
+  return text(b.body, 300);
 }
 export function classifiedRequestId(value: unknown) {
   const id = input(value).requestId;

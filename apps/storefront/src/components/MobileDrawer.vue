@@ -2,7 +2,7 @@
 import { groupStageEntry, groupCartEntry, groupCartEntryHash } from '../utils/groupLifecycle';
 import { computed, nextTick, onMounted, onBeforeUnmount, ref, watch } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
-import { LayoutGrid, Boxes, Tag, Heart, Package, UsersRound, Info, Newspaper, MessageSquare, X } from '@lucide/vue';
+import { LayoutGrid, Boxes, Tag, Heart, Package, UsersRound, Info, Newspaper, MessageSquare, Megaphone, Store, X } from '@lucide/vue';
 import { actions } from '../runtime/storefront';
 import { drawerOpen, setDrawerOpen } from '../stores/mobileUi';
 import { wishlistCount } from '../stores/commerce';
@@ -43,8 +43,12 @@ const utilityLinks = [
   { to: '/orders', label: 'Đơn hàng của tôi', icon: Package, badge: () => 0, active: () => route.name === 'orders' },
   ...(__STOREFRONT_DESIGN__ !== 'v1' ? [
     { to: '/community', label: 'Cộng đồng', icon: MessageSquare, badge: () => 0, active: () => route.name === 'stage-community' },
+    ...(__STOREFRONT_DESIGN__ === 'v3' ? [{ to: '/rao-vat', label: 'Rao vặt', icon: Megaphone, badge: () => 0, active: () => route.name === 'stage-classifieds' }] : []),
     { to: '/news', label: 'DOP News', icon: Newspaper, badge: () => 0, active: () => route.name === 'stage-news' },
-  ] : []),
+  ] : [
+    { to: '/partner-stores', label: 'Gian hàng liên kết', icon: Store, badge: () => 0, active: () => route.name === 'partner-market' },
+    { to: '/rao-vat', label: 'Rao vặt', icon: Megaphone, badge: () => 0, active: () => route.name === 'classifieds' },
+  ]),
 ];
 
 watch(drawerOpen, async (open) => {

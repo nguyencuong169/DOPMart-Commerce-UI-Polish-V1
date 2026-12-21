@@ -4,18 +4,31 @@ import { PrismaService } from './prisma.service';
 import { digest } from './security';
 import { RequireRoles, StaffGuard } from './auth';
 import { publishCustomerInbox } from './notification-events';
-import { CLASSIFIED_REMOVED_ACTION, CLASSIFIED_RESTORED_ACTION, MAX_ACTIVE_CLASSIFIEDS, classifiedLimitReached, classifiedDraft, classifiedExpiry, classifiedStatus, removedByManagement, classifiedMutationVersion, classifiedReason, classifiedRequestId, isClassifiedActive } from './classifieds-domain';
+import { CLASSIFIED_REMOVED_ACTION, CLASSIFIED_RESTORED_ACTION, MAX_ACTIVE_CLASSIFIEDS, classifiedLimitReached, classifiedDraft, classifiedExpiry, classifiedStatus, removedByManagement, classifiedMutationVersion, classifiedReason, classifiedRequestId, isClassifiedActive, classifiedCommentBody, MAX_COMMENTS_PER_AUTHOR } from './classifieds-domain';
 
 const read = <T>(fn: () => T): T => { try { return fn(); } catch { throw new BadRequestException('Invalid classifieds data'); } };
 const activeWhere = (now: Date): Prisma.ClassifiedPostWhereInput => ({ deletedAt: null, endedAt: null, expiresAt: { gt: now } });
 const publicSelect = { id: true, ownerId: true, type: true, title: true, body: true, contact: true, createdAt: true, expiresAt: true, endedAt: true, deletedAt: true, version: true } as const;
+// Social counters ride along with every listing: totals plus whether the caller already liked it.
+const feedSelect = (actor: string) => ({
+  ...publicSelect,
+  owner: { select: { name: true } },
+  likes: { where: { customerId: actor }, select: { customerId: true } },
+  _count: { select: { likes: true, comments: { where: { deletedAt: null } } } },
+}) satisfies Prisma.ClassifiedPostSelect;
 type Record = Prisma.ClassifiedPostGetPayload<{ select: typeof publicSelect }>;
-function view(row: Record, actor: string, now: Date) {
+type FeedRecord = Prisma.ClassifiedPostGetPayload<{ select: ReturnType<typeof feedSelect> }>;
+function view(row: FeedRecord, actor: string, now: Date) {
   return {
-    id: row.id, own: row.ownerId === actor, type: row.type, title: row.title, body: row.body, contact: row.contact,
+    id: row.id, own: row.ownerId === actor, author: row.owner.name, type: row.type, title: row.title, body: row.body, contact: row.contact,
     created: row.createdAt.getTime(), until: row.expiresAt.getTime(), ended: !!row.endedAt,
     expired: !isClassifiedActive(row, now), version: row.version,
+    likeCount: row._count.likes, commentCount: row._count.comments, liked: row.likes.length > 0,
   };
+}
+const commentSelect = { id: true, authorId: true, body: true, createdAt: true, author: { select: { name: true } } } as const;
+function commentView(row: Prisma.ClassifiedCommentGetPayload<{ select: typeof commentSelect }>, actor: string) {
+  return { id: row.id, author: row.author.name, own: row.authorId === actor, body: row.body, created: row.createdAt.getTime() };
 }
 
 @Controller('commerce/classifieds')
@@ -37,10 +50,10 @@ export class ClassifiedsController {
     return this.db.$transaction(async tx => {
       const visible = await tx.classifiedPost.findMany({
         where: { ...activeWhere(now), reports: { none: { reporterId: actor, hiddenAt: { not: null } } } },
-        select: publicSelect, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        select: feedSelect(actor), orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       });
       const mine = await tx.classifiedPost.findMany({
-        where: { ownerId: actor, deletedAt: null }, select: publicSelect,
+        where: { ownerId: actor, deletedAt: null }, select: feedSelect(actor),
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       });
       const hiddenCount = await tx.classifiedReport.count({ where: { reporterId: actor, hiddenAt: { not: null }, post: activeWhere(now) } });
@@ -58,7 +71,7 @@ export class ClassifiedsController {
       const existing = await tx.classifiedPost.findUnique({ where: { ownerId_requestId: { ownerId, requestId } }, select: { id: true } });
       if (!existing) await this.assertRoom(tx, ownerId, now);
       await tx.classifiedPost.createMany({ data: { ...draft, ownerId, requestId, createdAt: now, expiresAt: classifiedExpiry(now) }, skipDuplicates: true });
-      return tx.classifiedPost.findUniqueOrThrow({ where: { ownerId_requestId: { ownerId, requestId } } });
+      return tx.classifiedPost.findUniqueOrThrow({ where: { ownerId_requestId: { ownerId, requestId } }, select: feedSelect(ownerId) });
     });
     if (row.deletedAt || row.type !== draft.type || row.title !== draft.title || row.body !== draft.body || row.contact !== draft.contact)
       throw new ConflictException('Request already used; refresh classifieds');
@@ -106,6 +119,73 @@ export class ClassifiedsController {
       throw new ConflictException('Listing changed or action no longer available');
     }
     return { ok: true };
+  }
+
+  // Like is a toggle so a double tap never double counts; the unique key makes parallel taps safe too.
+  @Post(':id/like')
+  async like(@Headers('authorization') header: string, @Param('id') postId: string) {
+    const customerId = await this.actor(header), now = new Date();
+    return this.db.$transaction(async tx => {
+      await this.visiblePost(tx, postId, customerId, now);
+      const removed = await tx.classifiedLike.deleteMany({ where: { postId, customerId } });
+      if (!removed.count) await tx.classifiedLike.createMany({ data: { postId, customerId }, skipDuplicates: true });
+      const likeCount = await tx.classifiedLike.count({ where: { postId } });
+      return { liked: !removed.count, likeCount };
+    });
+  }
+
+  @Get(':id/comments')
+  @Header('Cache-Control', 'private, no-store')
+  async comments(@Headers('authorization') header: string, @Param('id') postId: string) {
+    const actor = await this.actor(header), now = new Date();
+    await this.visiblePost(this.db, postId, actor, now);
+    const rows = await this.db.classifiedComment.findMany({
+      where: { postId, deletedAt: null }, select: commentSelect, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], take: 200,
+    });
+    return { comments: rows.map(row => commentView(row, actor)) };
+  }
+
+  @Post(':id/comments')
+  async comment(@Headers('authorization') header: string, @Param('id') postId: string, @Body() body: unknown) {
+    const authorId = await this.actor(header), text = read(() => classifiedCommentBody(body)), now = new Date();
+    return this.db.$transaction(async tx => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'classified-comment:' + authorId}))`;
+      const post = await this.visiblePost(tx, postId, authorId, now);
+      const mine = await tx.classifiedComment.count({ where: { postId, authorId, deletedAt: null } });
+      if (mine >= MAX_COMMENTS_PER_AUTHOR) throw new HttpException('Bạn đã bình luận nhiều lần trong tin này.', HttpStatus.TOO_MANY_REQUESTS);
+      const row = await tx.classifiedComment.create({ data: { postId, authorId, body: text, createdAt: now }, select: commentSelect });
+      // Tell the poster, but never about their own replies.
+      if (post.ownerId !== authorId) {
+        await tx.customerNotification.create({ data: {
+          customerId: post.ownerId, kind: 'classified_comment', title: `${row.author.name} bình luận tin của bạn`,
+          body: `“${text.slice(0, 80)}” · ${post.title.slice(0, 50)}`, href: '/rao-vat',
+        } });
+        await publishCustomerInbox(tx, [post.ownerId]);
+      }
+      return commentView(row, authorId);
+    });
+  }
+
+  // The commenter or the poster may delete a comment (soft delete, same as listings).
+  @Post(':id/comments/:commentId/delete')
+  async removeComment(@Headers('authorization') header: string, @Param('id') postId: string, @Param('commentId') commentId: string) {
+    const actor = await this.actor(header);
+    const result = await this.db.classifiedComment.updateMany({
+      where: { id: commentId, postId, deletedAt: null, OR: [{ authorId: actor }, { post: { ownerId: actor } }] },
+      data: { deletedAt: new Date() },
+    });
+    if (!result.count) throw new NotFoundException('Comment not found');
+    return { ok: true };
+  }
+
+  // Only listings the caller can currently see (online, not hidden by their own report) accept reactions.
+  private async visiblePost(tx: Prisma.TransactionClient | PrismaService, postId: string, actor: string, now: Date) {
+    const post = await tx.classifiedPost.findFirst({
+      where: { id: postId, ...activeWhere(now), reports: { none: { reporterId: actor, hiddenAt: { not: null } } } },
+      select: { id: true, ownerId: true, title: true },
+    });
+    if (!post) throw new NotFoundException('Listing not found');
+    return post;
   }
 
   @Post(':id/report')

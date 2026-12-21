@@ -96,7 +96,7 @@ export class PartnerStoreController {
         activeProductCount: store.products.length,
         inStockProductCount: inStockCount,
         availableProductCount: summary.isOpenNow ? inStockCount : 0,
-        previewProducts: store.products.slice(0, 4).map((p) => publicPreviewListing(p, summary.isOpenNow)),
+        previewProducts: store.products.slice(0, 6).map((p) => publicPreviewListing(p, summary.isOpenNow)),
       };
     });
   }

@@ -1,5 +1,9 @@
 export type ClassifiedDraft = { type: string; title: string; body: string; contact: string }
-export type LiveClassified = ClassifiedDraft & { id: string; own: boolean; expired: boolean; created: number; until: number; ended: boolean; version: number }
+export type LiveClassified = ClassifiedDraft & {
+ id: string; own: boolean; expired: boolean; created: number; until: number; ended: boolean; version: number
+ author: string; likeCount: number; commentCount: number; liked: boolean
+}
+export type ClassifiedComment = { id: string; author: string; own: boolean; body: string; created: number }
 export type ClassifiedSnapshot = { entries: LiveClassified[]; mine: LiveClassified[]; hiddenCount: number }
 
 type SessionApi = {
@@ -32,5 +36,9 @@ export function createClassifiedsApi(api: SessionApi) {
   change: (session: string, id: string, version: number, action: 'finish'|'renew'|'delete') => call(session, path(id) + '/' + action, 'POST', { version }),
   report: (session: string, id: string, reason: string) => call(session, path(id) + '/report', 'POST', { reason }),
   restore: (session: string) => call(session, '/restore', 'POST'),
+ like: (session: string, id: string) => call<{ liked: boolean; likeCount: number }>(session, path(id) + '/like', 'POST', {}),
+ comments: (session: string, id: string) => call<{ comments: ClassifiedComment[] }>(session, path(id) + '/comments'),
+ comment: (session: string, id: string, body: string) => call<ClassifiedComment>(session, path(id) + '/comments', 'POST', { body }),
+ removeComment: (session: string, id: string, commentId: string) => call(session, path(id) + '/comments/' + encodeURIComponent(commentId) + '/delete', 'POST', {}),
  }
 }

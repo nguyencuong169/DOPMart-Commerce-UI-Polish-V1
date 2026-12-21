@@ -406,7 +406,7 @@ CREATE TABLE "ClassifiedPost" (
   "id" TEXT PRIMARY KEY,
   "ownerId" TEXT NOT NULL REFERENCES "Customer"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
   "requestId" TEXT NOT NULL CHECK (length("requestId") BETWEEN 24 AND 64),
-  "type" TEXT NOT NULL CHECK ("type" IN ('Cần bán', 'Cần mua', 'Trao đổi', 'Tặng đồ')),
+  "type" TEXT NOT NULL CHECK ("type" IN ('Cần bán', 'Cần mua', 'Trao đổi', 'Tặng đồ', 'Chia sẻ', 'Tìm đồ thất lạc', 'Âm nhạc', 'Ăn uống')),
   "title" TEXT NOT NULL CHECK (length(btrim("title")) BETWEEN 1 AND 70),
   "body" TEXT NOT NULL CHECK (length(btrim("body")) BETWEEN 1 AND 500),
   "contact" TEXT NOT NULL CHECK (length(btrim("contact")) BETWEEN 1 AND 85),
@@ -432,6 +432,26 @@ CREATE TABLE "ClassifiedReport" (
 );
 CREATE INDEX "ClassifiedReport_reporterId_hiddenAt_idx" ON "ClassifiedReport"("reporterId", "hiddenAt");
 CREATE INDEX "ClassifiedReport_createdAt_idx" ON "ClassifiedReport"("createdAt");
+
+-- Social layer of the office board: one like per customer per post, short comments (soft-deleted).
+CREATE TABLE "ClassifiedLike" (
+  "postId" TEXT NOT NULL REFERENCES "ClassifiedPost"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+  "customerId" TEXT NOT NULL REFERENCES "Customer"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+  "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY ("postId", "customerId")
+);
+CREATE INDEX "ClassifiedLike_customerId_createdAt_idx" ON "ClassifiedLike"("customerId", "createdAt");
+
+CREATE TABLE "ClassifiedComment" (
+  "id" TEXT PRIMARY KEY,
+  "postId" TEXT NOT NULL REFERENCES "ClassifiedPost"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+  "authorId" TEXT NOT NULL REFERENCES "Customer"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+  "body" TEXT NOT NULL CHECK (length(btrim("body")) BETWEEN 1 AND 300),
+  "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "deletedAt" TIMESTAMP(3)
+);
+CREATE INDEX "ClassifiedComment_postId_deletedAt_createdAt_idx" ON "ClassifiedComment"("postId", "deletedAt", "createdAt");
+CREATE INDEX "ClassifiedComment_authorId_createdAt_idx" ON "ClassifiedComment"("authorId", "createdAt");
 
 -- Marketplace seller operations; additive parity with the existing database upgrade.
 -- AlterTable

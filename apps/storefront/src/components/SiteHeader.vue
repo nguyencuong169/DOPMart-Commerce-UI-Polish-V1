@@ -47,8 +47,13 @@ const commerceLinks = [
 const primaryLinks = v2 ? [
   commerceLinks[0]!, commerceLinks[2]!, commerceLinks[1]!, commerceLinks[3]!,
   { label: 'Cộng đồng', to: '/community', active: () => route.name === 'stage-community' },
+  ...(v3 ? [{ label: 'Rao vặt', to: '/rao-vat', active: () => route.name === 'stage-classifieds' }] : []),
   { label: 'DOP News', to: '/news', active: () => route.name === 'stage-news' },
-] : commerceLinks;
+] : [
+  ...commerceLinks,
+  { label: 'Gian hàng liên kết', to: '/partner-stores', active: () => route.name === 'partner-market' },
+  { label: 'Rao vặt', to: '/rao-vat', active: () => route.name === 'classifieds' },
+];
 function openAbout(event: MouseEvent) {
   if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
   event.preventDefault();

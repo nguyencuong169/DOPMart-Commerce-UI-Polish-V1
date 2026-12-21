@@ -1892,3 +1892,26 @@
     outline-offset: 2px;
   }
 }
+
+/* Product list filters: heading on its own row, filters in a 3-column grid (two rows). */
+@media (min-width: 768px) {
+  #catalog-view .catalog-compact .catalog-toolbar-surface .catalog-heading-group { flex: 1 1 100%; }
+  #catalog-view .catalog-compact .catalog-toolbar-surface .catalog-controls-row {
+    flex: 1 1 100%;
+    grid-column: 1 / -1;
+    grid-row: auto;
+    align-self: stretch;
+  }
+  #catalog-view .catalog-compact .catalog-toolbar-surface .catalog-controls-row .catalog-extra-filters {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: end;
+    gap: 12px 16px;
+    width: 100%;
+  }
+  #catalog-view .catalog-compact .catalog-toolbar-surface .catalog-extra-filters .catalog-filter-field,
+  #catalog-view .catalog-compact .catalog-toolbar-surface .catalog-extra-filters .catalog-sort-wrap { min-width: 0; order: 0; }
+  #catalog-view .catalog-compact .catalog-toolbar-surface .catalog-extra-filters .catalog-seller-field { order: 1; }
+  #catalog-view .catalog-compact .catalog-toolbar-surface .catalog-extra-filters .catalog-filter-field:not(.catalog-seller-field):not(.catalog-sort-wrap):not(.catalog-mobile-quick) { order: 2; }
+  #catalog-view .catalog-compact .catalog-toolbar-surface .catalog-extra-filters .catalog-sort-wrap { order: 3; }
+}
