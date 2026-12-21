@@ -30,8 +30,7 @@ import { homeUnitDisplay } from "../utils/homeSaleUnit";
 import { discountPercent } from "../utils/discountPercent";
 const HOME_SHELF_LIMIT = 6;
 const HOME_COMBO_LIMIT = 5;
-// Deals sit in a bento: two wide cards over three small ones.
-const HOME_DEALS_LIMIT = 5;
+const HOME_DEALS_LIMIT = 6;
 const homeRoot = ref<HTMLElement | null>(null);
 useScrollReveal(homeRoot);
 const recent = computed(() => resolveRecent(products, discovery.viewed, "", HOME_SHELF_LIMIT));
@@ -131,43 +130,39 @@ onMounted(loadHome);
       />
     </div>
     <template v-for="shelf in shelves" :key="shelf.id">
-      <!-- DOP Deals: red band, one grid of deal cards, then the order-wide voucher. -->
+      <!-- Discounted products; the voucher is a separate band between shelves. -->
       <section
-        v-if="shelf.id === 'sale' && (shelf.items.length || initialLoading || hasCatalogItems)"
+        v-if="shelf.id === 'sale' && (shelf.items.length || initialLoading)"
         id="sale-shelf"
         class="section-block commerce-shelf home-deals"
         aria-labelledby="sale-heading"
       >
         <div class="container commerce-grid-rail" data-reveal>
-          <template v-if="shelf.items.length || initialLoading">
-            <div class="home-band-head">
-              <div class="home-band-copy">
-                <h2 id="sale-heading" class="section-heading">{{ shelf.title }}</h2>
-                <p>{{ dealSaving > 0 ? `Giảm đến ${dealSaving}% hôm nay.` : 'Hàng đang giảm giá tại DOP Mart.' }}</p>
-              </div>
-              <div class="home-band-tools">
-                <button type="button" class="home-banner-button home-band-action" @click="actions.openCollection(shelf.title, shelf.mode)">
-                  Xem tất cả <ArrowRight :size="16" aria-hidden="true" />
-                </button>
-              </div>
+          <div class="home-band-head">
+            <div class="home-band-copy">
+              <h2 id="sale-heading" class="section-heading">{{ shelf.title }}</h2>
+              <p>{{ dealSaving > 0 ? `Giảm đến ${dealSaving}% hôm nay.` : 'Hàng đang giảm giá tại DOP Mart.' }}</p>
             </div>
-            <!-- The shared picture cards, one size for every deal. -->
-            <div
-              class="product-grid commerce-shelf-grid commerce-adaptive-grid commerce-adaptive-grid--home home-deals-tiles"
-              :aria-busy="loading"
-            >
-              <ProductGrid
-                :items="shelf.items"
-                :loading="loading"
-                :skeleton-count="shelf.limit"
-                shelf-context="deals"
-                smallest-unit
-                @wish="actions.toggleWish"
-              />
+            <div class="home-band-tools">
+              <button type="button" class="home-banner-button home-band-action" @click="actions.openCollection(shelf.title, shelf.mode)">
+                Xem tất cả <ArrowRight :size="16" aria-hidden="true" />
+              </button>
             </div>
-          </template>
-          <h2 v-else id="sale-heading" class="commerce27-sr-only">{{ shelf.title }}</h2>
-          <DealsVoucherBar />
+          </div>
+          <!-- The shared picture cards, one size for every deal. -->
+          <div
+            class="product-grid commerce-shelf-grid commerce-adaptive-grid home-deals-tiles"
+            :aria-busy="loading"
+          >
+            <ProductGrid
+              :items="shelf.items"
+              :loading="loading"
+              :skeleton-count="shelf.limit"
+              shelf-context="deals"
+              smallest-unit
+              @wish="actions.toggleWish"
+            />
+          </div>
         </div>
       </section>
       <!-- DOP Combo: cream band, one grid of combo cards closed by a link to every combo. -->
@@ -250,6 +245,7 @@ onMounted(loadHome);
           </div>
         </div>
       </section>
+      <DealsVoucherBar v-if="shelf.id === 'sale' && hasCatalogItems" />
       <!-- Group ordering is the main reason to pick DOP, so it follows the first shelf. -->
       <GroupOrderBanner v-if="shelf.id === 'new' && (hasCatalogItems || initialLoading)" :exclude-ids="shelfProductIds" smallest-unit />
     </template>

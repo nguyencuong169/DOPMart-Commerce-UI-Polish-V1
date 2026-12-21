@@ -7,6 +7,7 @@ import { actions } from '../../runtime/storefront';
 import { groupCartEntry, groupCreateNotice, parseGroupInvite, type CreatedGroup } from '../../utils/groupLifecycle';
 import DopSelect from './DopSelect.vue';
 
+const props = defineProps<{ groupHub?: boolean }>();
 const router = useRouter();
 const duration = ref(30);
 const options = [15, 30, 60].map(value => ({ value, label: `${value} phút` }));
@@ -32,7 +33,7 @@ async function createGroup() {
     return;
   }
   if (!customer.connected.value) {
-    void router.push({ name: 'login', query: { redirect: groupCartEntry } });
+    void router.push({ name: 'login', query: { redirect: props.groupHub ? '/group-orders#cart-group-order' : groupCartEntry } });
     return;
   }
   busy.value = true;
@@ -72,14 +73,14 @@ function joinGroup() {
       <div class="cart-group-controls">
         <DopSelect :model-value="duration" :options="options" label="Thời gian mở nhóm"
           :show-label="false" size="lg" :disabled="busy" @change="duration = Number($event)" />
-        <button type="button" class="purchase-btn purchase-btn-outline cart-group-cta" :disabled="busy" @click="createGroup">
+        <button type="button" class="purchase-btn purchase-btn-outline cart-group-cta" :class="{ 'cart-group-cta--hub': groupHub }" :disabled="busy" @click="createGroup">
           {{ busy ? 'Đang tạo nhóm…' : 'Tạo nhóm' }}
         </button>
       </div>
       <div class="cart-group-links">
         <button ref="inviteToggle" type="button" class="purchase-text-link" :aria-expanded="inviteOpen"
           aria-controls="cart-group-invite" @click="toggleInvite"><Link :size="15" aria-hidden="true" /> {{ inviteOpen ? 'Đóng nhập mã' : 'Nhập mã mời' }}</button>
-        <RouterLink to="/group-orders" class="purchase-text-link">Nhóm của tôi <ArrowRight :size="15" aria-hidden="true" /></RouterLink>
+        <RouterLink v-if="!groupHub" to="/group-orders" class="purchase-text-link">Nhóm của tôi <ArrowRight :size="15" aria-hidden="true" /></RouterLink>
       </div>
       <form id="cart-group-invite" v-show="inviteOpen" class="cart-group-invite" @submit.prevent="joinGroup" @keydown.esc.prevent="toggleInvite">
         <label for="cart-group-code">Mã mời hoặc link nhóm</label>
@@ -102,6 +103,10 @@ function joinGroup() {
 .cart-group-controls :deep(.dop-select-trigger) { min-height:44px; height:44px; }
 .cart-group-entry .cart-group-controls .cart-group-cta { margin:0; min-height:44px; white-space:nowrap; padding-inline:12px; background:var(--commerce-paper); color:var(--commerce-action); border-color:var(--commerce-action); }
 .cart-group-entry .cart-group-controls .cart-group-cta:hover:not(:disabled) { background:var(--commerce-action-soft); }
+.cart-group-entry .cart-group-controls .cart-group-cta--hub:not(:disabled) {
+  background:var(--commerce-action); color:var(--commerce-paper);
+}
+.cart-group-entry .cart-group-controls .cart-group-cta--hub:hover:not(:disabled) { background:var(--commerce-action-hover); }
 .cart-group-entry .cart-group-controls .cart-group-cta:disabled { background:var(--commerce-disabled-bg); color:var(--commerce-disabled-ink); border-color:var(--commerce-line); }
 .cart-group-links { display:flex; align-items:center; flex-wrap:wrap; gap:2px 14px; }
 .cart-group-links .purchase-text-link { min-height:44px; }

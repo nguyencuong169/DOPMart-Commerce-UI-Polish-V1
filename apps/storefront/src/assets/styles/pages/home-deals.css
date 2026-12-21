@@ -1,7 +1,6 @@
 /*
  * Home · DOP Deals and DOP Combo.
- * Deals: a red band with the shared product cards in one grid, and the order-wide
- * voucher bar under them.
+ * Deals: shared product cards on a red band, then a full-bleed voucher link.
  * Combo: a cream band with the shared combo cards in one grid, closed by an "all combos" cell.
  * Loaded last so these shelf layouts win over the shared card grids.
  */
@@ -86,20 +85,21 @@
   outline-color: var(--accent);
 }
 
-/* Order-wide voucher bar. */
-#storefront-view.commerce-home #sale-shelf .deals-voucher {
+/* Full-bleed entry to the voucher section, with content on the same rail. */
+#storefront-view.commerce-home > #home-voucher-break {
+  background: var(--accent);
+  color: var(--commerce-ink);
+}
+#storefront-view.commerce-home:has(> #home-voucher-break:last-child) { --v1-home-tail: var(--accent); }
+#home-voucher-break .deals-voucher-inner {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: clamp(12px, 2vw, 28px);
-  margin-top: clamp(12px, 1.4vw, 18px);
-  padding: clamp(12px, 1.4vw, 18px) clamp(14px, 2vw, 28px);
-  border-radius: var(--commerce-card-radius);
-  background: var(--accent);
-  color: var(--commerce-ink);
+  padding-block: clamp(16px, 2vw, 26px);
 }
 
-#storefront-view.commerce-home #sale-shelf .deals-voucher-ticket {
+#home-voucher-break .deals-voucher-ticket {
   display: grid;
   justify-items: center;
   min-width: 92px;
@@ -108,42 +108,42 @@
   color: var(--commerce-action);
 }
 
-#storefront-view.commerce-home #sale-shelf .deals-voucher-ticket strong {
+#home-voucher-break .deals-voucher-ticket strong {
   font: italic 900 clamp(24px, 2.7vw, 40px)/1 var(--font-heading);
   letter-spacing: -0.05em;
 }
 
-#storefront-view.commerce-home #sale-shelf .deals-voucher-ticket span {
+#home-voucher-break .deals-voucher-ticket span {
   margin-top: 4px;
   font: 800 12px/1.2 var(--font-body);
   letter-spacing: 0.08em;
   color: var(--commerce-action-hover);
 }
 
-#storefront-view.commerce-home #sale-shelf .deals-voucher-copy h3 {
+#home-voucher-break .deals-voucher-copy h2 {
   margin: 0 0 4px;
   color: var(--commerce-action-hover);
   font: italic 900 clamp(19px, 2vw, 28px)/1.1 var(--font-heading);
   letter-spacing: -0.03em;
 }
 
-#storefront-view.commerce-home #sale-shelf .deals-voucher-copy p {
+#home-voucher-break .deals-voucher-copy p {
   margin: 0;
   font: 500 14px/1.45 var(--font-body);
   color: var(--commerce-ink);
 }
 
-#storefront-view.commerce-home #sale-shelf .deals-voucher-action {
+#home-voucher-break .deals-voucher-action {
   white-space: nowrap;
   border-radius: 999px;
   padding-inline: 18px;
 }
 
-#storefront-view.commerce-home #sale-shelf .deals-voucher-action:is(:hover, :active) {
+#home-voucher-break .deals-voucher-action:is(:hover, :active) {
   background: var(--commerce-action-hover);
 }
 
-#storefront-view.commerce-home #sale-shelf .deals-voucher-action:focus-visible {
+#home-voucher-break .deals-voucher-action:focus-visible {
   outline: 2px solid var(--commerce-action-hover);
   outline-offset: 2px;
 }
@@ -214,11 +214,11 @@
 }
 
 @media (max-width: 900px) {
-  #storefront-view.commerce-home #sale-shelf .deals-voucher {
+  #home-voucher-break .deals-voucher-inner {
     grid-template-columns: auto minmax(0, 1fr);
   }
 
-  #storefront-view.commerce-home #sale-shelf .deals-voucher-action {
+  #home-voucher-break .deals-voucher-action {
     grid-column: 1 / -1;
     justify-self: start;
   }
@@ -240,12 +240,12 @@
     padding-inline: 14px;
   }
 
-  #storefront-view.commerce-home #sale-shelf .deals-voucher {
+  #home-voucher-break .deals-voucher-inner {
     grid-template-columns: minmax(0, 1fr);
     gap: 10px;
   }
 
-  #storefront-view.commerce-home #sale-shelf .deals-voucher-ticket {
+  #home-voucher-break .deals-voucher-ticket {
     grid-auto-flow: column;
     align-items: baseline;
     justify-content: start;
@@ -255,7 +255,7 @@
     border-bottom: 2px dashed color-mix(in srgb, var(--commerce-action-hover) 45%, transparent);
   }
 
-  #storefront-view.commerce-home #sale-shelf .deals-voucher-action {
+  #home-voucher-break .deals-voucher-action {
     grid-column: auto;
     justify-self: stretch;
   }

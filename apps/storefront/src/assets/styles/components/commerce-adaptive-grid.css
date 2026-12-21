@@ -14,32 +14,26 @@
   --commerce-column-offset: 1;
 }
 
+/* Use the actual content rail as well as the screen width: an account or
+   sidebar rail does not squeeze in the same number of cards as a full page. */
 @media (min-width: 768px) {
-  @container commerce-card-rail (min-width: 450px) {
-    .commerce-adaptive-grid {
-      --commerce-product-columns: 3;
-    }
+  @container commerce-card-rail (min-width: 520px) {
+    .commerce-adaptive-grid { --commerce-product-columns: 3; }
   }
 }
-@media (min-width: 1100px) {
-  @container commerce-card-rail (min-width: 700px) {
-    .commerce-adaptive-grid {
-      --commerce-product-columns: 4;
-    }
+@media (min-width: 960px) {
+  @container commerce-card-rail (min-width: 810px) {
+    .commerce-adaptive-grid { --commerce-product-columns: 4; }
   }
 }
 @media (min-width: 1360px) {
-  @container commerce-card-rail (min-width: 816px) {
-    .commerce-adaptive-grid {
-      --commerce-product-columns: 5;
-    }
+  @container commerce-card-rail (min-width: 1180px) {
+    .commerce-adaptive-grid { --commerce-product-columns: 5; }
   }
 }
-@media (min-width: 1720px) {
-  @container commerce-card-rail (min-width: 1048px) {
-    .commerce-adaptive-grid {
-      --commerce-product-columns: 6;
-    }
+@media (min-width: 1440px) {
+  @container commerce-card-rail (min-width: 1280px) {
+    .commerce-adaptive-grid { --commerce-product-columns: 6; }
   }
 }
 
@@ -66,14 +60,26 @@
   }
 }
 
-@media (min-width: 1100px) and (max-width: 1359px) {
-  .commerce-adaptive-grid--home:not(.commerce-adaptive-grid--combo) > .product-card:nth-child(n+5) {
-    display: none;
+/* The one-row home previews follow the same rail breakpoints. The DOP
+   Deals grid has no preview class, so all six offers remain visible. */
+@media (960px <= width < 1360px) {
+  @container commerce-card-rail (width >= 810px) {
+    .commerce-adaptive-grid--home:not(.commerce-adaptive-grid--combo) > .product-card:nth-child(n+5) { display:none; }
   }
 }
-@media (min-width: 1360px) and (max-width: 1719px) {
-  .commerce-adaptive-grid--home:not(.commerce-adaptive-grid--combo) > .product-card:nth-child(n+6) {
-    display: none;
+@media (min-width: 1360px) {
+  @container commerce-card-rail (810px <= width < 1180px) {
+    .commerce-adaptive-grid--home:not(.commerce-adaptive-grid--combo) > .product-card:nth-child(n+5) { display:none; }
+  }
+}
+@media (1360px <= width < 1440px) {
+  @container commerce-card-rail (width >= 1180px) {
+    .commerce-adaptive-grid--home:not(.commerce-adaptive-grid--combo) > .product-card:nth-child(n+6) { display:none; }
+  }
+}
+@media (min-width: 1440px) {
+  @container commerce-card-rail (1180px <= width < 1280px) {
+    .commerce-adaptive-grid--home:not(.commerce-adaptive-grid--combo) > .product-card:nth-child(n+6) { display:none; }
   }
 }
 

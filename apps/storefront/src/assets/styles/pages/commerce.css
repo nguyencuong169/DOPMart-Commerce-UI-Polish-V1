@@ -4465,3 +4465,44 @@
   }
   #account-view .v1-wish-listing .v1-wish-tools .dop-select-trigger svg { inline-size:12px; }
 }
+
+/* Keep the desktop order list and summary aligned without stretching rows. */
+@media (min-width: 960px) {
+  #cart-view:not(.v2-cart) .purchase-layout > .purchase-column {
+    align-self: stretch;
+    display: flex;
+    flex-direction: column;
+  }
+  #cart-view:not(.v2-cart) .cart25-items {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+  }
+  #cart-view:not(.v2-cart) .cart25-selection { margin-block-start: auto; }
+}
+
+/* V1 group overview uses the shared storefront shell and purchase controls. */
+.v1-group-page { display:grid; gap:var(--commerce-section-gap); padding-block:var(--commerce-page-entry-space) var(--commerce-page-end-space); }
+.v1-group-page > .breadcrumb-trail { margin-block-end:calc(var(--commerce-breadcrumb-gap) - var(--commerce-section-gap)); }
+.v1-group-header { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 16px; }
+.v1-group-header h1 { margin:0; }
+.v1-group-header .purchase-text-link { min-block-size:44px; }
+.v1-group-panel { display:grid; gap:12px; }
+.v1-group-panel .purchase-panel-heading { margin:0; }
+.v1-group-list-row {
+  display:grid; grid-template-columns:auto minmax(0,1fr) auto auto; gap:8px 12px; align-items:center;
+  border:1px solid var(--commerce-line); border-radius:var(--commerce-control-radius);
+  min-block-size:58px; padding:10px 12px; color:var(--commerce-ink); text-decoration:none;
+}
+.v1-group-list-row:hover { border-color:var(--commerce-action); background:var(--commerce-action-soft); }
+.v1-group-icon { color:var(--commerce-action); }
+.v1-group-list-copy { display:grid; gap:3px; min-inline-size:0; overflow-wrap:anywhere; }
+.v1-group-list-copy small, .v1-group-state { color:var(--commerce-muted); }
+.v1-group-state { display:inline-flex; align-items:center; gap:4px; font-size:.82rem; }
+.v1-group-total { white-space:nowrap; color:var(--commerce-action); }
+.v1-group-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; }
+@media (max-width:767px) {
+  .v1-group-list-row { grid-template-columns:auto minmax(0,1fr) auto; }
+  .v1-group-list-row > :last-child { grid-column:3; grid-row:1; }
+  .v1-group-list-row :is(.v1-group-state,.v1-group-total) { grid-column:2 / -1; }
+}

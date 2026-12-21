@@ -51,13 +51,13 @@ test('combo header and deals voucher state concrete savings and how the code sta
     await expect(deals).toContainText('Giảm đến 20% hôm nay.');
     await expect(deals.getByRole('button', { name: 'Xem tất cả' })).toBeVisible();
 
-    const voucher = page.locator('#sale-shelf .deals-voucher');
+    const voucher = page.locator('#home-voucher-break');
     await expect(voucher.getByRole('heading', { name: 'Giảm thêm cho cả đơn' })).toBeVisible();
     // The lowest-minimum percent code is shown even though it is last in the API response.
     await expect(voucher).toContainText('Giảm 10% cho đơn từ 50.000đ.');
     await expect(voucher).toContainText('Dùng cùng hàng giảm giá và combo, mỗi đơn 1 mã.');
     await expect(voucher.locator('.deals-voucher-ticket')).toContainText('DOP10');
-    await expect(voucher.getByRole('link', { name: 'Xem mã giảm giá' })).toHaveAttribute('href', '/deals');
+    await expect(voucher.getByRole('link', { name: 'Xem mã giảm giá' })).toHaveAttribute('href', '/deals#deals-vouchers');
 
     // The old standalone banner is gone, and retired slogans must not come back.
     await expect(page.locator('#promo-banners')).toHaveCount(0);
@@ -73,7 +73,7 @@ test('deals voucher falls back when there is no percent code', async ({ page }) 
   await page.route('**/api/promotions', route => route.fulfill({ json: [promotions[1]] }));
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
-  const voucher = page.locator('#sale-shelf .deals-voucher');
+  const voucher = page.locator('#home-voucher-break');
   await expect(voucher.getByRole('heading', { name: 'Mã giảm giá tại DOP Mart' })).toBeVisible();
   await expect(voucher).toContainText('Xem các mã giảm giá đang có tại DOP Mart.');
 });
@@ -88,5 +88,30 @@ test('deals and combo show one grid of shared cards, with no view switch', async
     // The grid's last row is closed by the link to every combo.
     await expect(page.locator('#combo-shelf .commerce-combo-grid').getByRole('button', { name: 'Xem tất cả combo' })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  }
+});
+
+test('V1 shopping rails use 4, 5, or 6 columns and keep all six home deals', async ({page}) => {
+  const saleItems = Array.from({length: 12}, (_, k) =>
+    base('sku-qa-sale-'+k, 'Ưu đãi '+k, {homeShelf:'sale', isNew:false, oldPrice:15000}));
+  await page.route('**/api/products', route => route.fulfill({ json: [...saleItems, ...products.filter(p=>p.category==='combo')] }));
+  for (const [width, count] of [[390,2],[1280,4],[1366,5],[1440,6],[1920,6]]) {
+    await page.setViewportSize({width,height:900});
+    for (const [url, selector, columns] of [
+      ['/products','#catalog-results .product-grid',count],
+      ['/products?category=combo','#catalog-results .product-grid',Math.max(1,count-1)],
+      ['/deals','#deals-hot-grid',count],
+      ['/','#sale-shelf .home-deals-tiles',count],
+    ] as const) {
+      await page.goto(url);
+      const grid=page.locator(selector).first();
+      await expect(grid.locator('.product-card:not(.loading)').first()).toBeVisible();
+      expect(await grid.evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length),url+' @ '+width).toBe(columns);
+      if (url==='/') {
+        await expect(grid.locator('.product-card:visible')).toHaveCount(6);
+        const band=page.locator('#home-voucher-break');
+        expect(await band.evaluate(e=>e.clientWidth===e.parentElement?.clientWidth)).toBe(true);
+      }
+    }
   }
 });

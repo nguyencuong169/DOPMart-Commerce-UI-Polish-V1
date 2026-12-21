@@ -70,7 +70,7 @@ test('group banner follows the first shelf; deals carry the voucher and precede 
   await page.goto('/');
   await expect(page.locator('#group-order-banner')).toHaveCount(1);
   await expect(page.locator('#promo-banners')).toHaveCount(0);
-  await expect(page.locator('#sale-shelf .deals-voucher')).toHaveCount(1);
+  await expect(page.locator('#home-voucher-break')).toHaveCount(1);
   const ids = await page.locator('#storefront-view > *').evaluateAll(els => els.map(el => el.id).filter(Boolean));
   const at = (id: string) => ids.indexOf(id);
   const shelves = ids.filter(value => value.endsWith('-shelf'));
@@ -80,6 +80,9 @@ test('group banner follows the first shelf; deals carry the voucher and precede 
   for (const id of shelves.filter(value => value !== 'new-shelf')) {
     expect(at(id)).toBeGreaterThan(at('group-order-banner'));
   }
-  // The red deals band sits right before the cream combo band.
-  if (at('combo-shelf') >= 0 && at('sale-shelf') >= 0) expect(at('combo-shelf')).toBe(at('sale-shelf') + 1);
+  // The voucher spans the break between the red deals and cream combo bands.
+  if (at('combo-shelf') >= 0 && at('sale-shelf') >= 0) {
+    expect(at('home-voucher-break')).toBe(at('sale-shelf') + 1);
+    expect(at('combo-shelf')).toBe(at('home-voucher-break') + 1);
+  }
 });

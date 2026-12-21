@@ -1239,8 +1239,6 @@
 }
 
 #catalog-view .catalog-results-surface.purchase-panel {
-  /* Keep five cards per row so the packs have room to read. */
-  --commerce-max-columns: 5;
   padding: clamp(14px, 1.8vw, 22px);
 }
 
