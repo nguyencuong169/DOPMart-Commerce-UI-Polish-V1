@@ -847,15 +847,15 @@ INSERT INTO "ClassifiedPost" (
   '[Demo] Nhặt được thẻ xe màu xanh','Thẻ xe tầng hầm B1, đang để ở bàn lễ tân tầng 1. #thatlac','Lễ tân tầng 1','Hầm B1, đang để ở lễ tân tầng 1',
   NOW()-INTERVAL '5 hours',NOW()-INTERVAL '5 hours',NOW()+INTERVAL '6 days 19 hours',NULL,NULL,1);
 
-INSERT INTO "ClassifiedLike" ("postId","customerId","createdAt") VALUES
- ('demo-classified-music','seed-customer-1',NOW()-INTERVAL '2 hours'),
- ('demo-classified-music','seed-customer-3',NOW()-INTERVAL '90 minutes'),
- ('demo-classified-food','seed-customer-1',NOW()-INTERVAL '80 minutes'),
- ('demo-classified-food','seed-customer-2',NOW()-INTERVAL '70 minutes'),
- ('demo-classified-share','seed-customer-2',NOW()-INTERVAL '20 hours'),
- ('demo-classified-share','seed-customer-3',NOW()-INTERVAL '18 hours'),
- ('demo-classified-gift','seed-customer-2',NOW()-INTERVAL '2 days'),
- ('demo-classified-lost','seed-customer-1',NOW()-INTERVAL '4 hours');
+INSERT INTO "ClassifiedLike" ("postId","customerId","reaction","createdAt") VALUES
+ ('demo-classified-music','seed-customer-1','heart',NOW()-INTERVAL '2 hours'),
+ ('demo-classified-music','seed-customer-3','wow',NOW()-INTERVAL '90 minutes'),
+ ('demo-classified-food','seed-customer-1','haha',NOW()-INTERVAL '80 minutes'),
+ ('demo-classified-food','seed-customer-2','heart',NOW()-INTERVAL '70 minutes'),
+ ('demo-classified-share','seed-customer-2','heart',NOW()-INTERVAL '20 hours'),
+ ('demo-classified-share','seed-customer-3','heart',NOW()-INTERVAL '18 hours'),
+ ('demo-classified-gift','seed-customer-2','heart',NOW()-INTERVAL '2 days'),
+ ('demo-classified-lost','seed-customer-1','sad',NOW()-INTERVAL '4 hours');
 
 INSERT INTO "ClassifiedComment" ("id","postId","authorId","body","parentId","createdAt") VALUES
  ('demo-classified-comment-1','demo-classified-music','seed-customer-1','Mình mang guitar, mấy giờ bắt đầu vậy?',NULL,NOW()-INTERVAL '2 hours'),

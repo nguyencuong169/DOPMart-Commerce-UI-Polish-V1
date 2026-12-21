@@ -42,6 +42,10 @@
  <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
  <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
  <symbol id="minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+ <symbol id="flag" viewBox="0 0 24 24"><path d="M5 21V4m0 0h12l-2.5 4 2.5 4H5"/></symbol>
+ <symbol id="comment" viewBox="0 0 24 24"><path d="M4 5h16v11H10l-5 4v-4H4Z"/></symbol>
+ <symbol id="reply" viewBox="0 0 24 24"><path d="m9 7-5 5 5 5M4 12h10a6 6 0 0 1 6 6v1"/></symbol>
+ <symbol id="send" viewBox="0 0 24 24"><path d="M3 11 21 3l-8 18-2-8Z"/></symbol>
  <symbol id="tick" viewBox="0 0 24 24"><path d="m4 12 5 5 11-11"/></symbol>
  <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15.5 4.2A2.5 2.5 0 0 0 13 3H6a3 3 0 0 0-3 3v7a2.5 2.5 0 0 0 2 2.5"/></symbol>
  <symbol id="trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M5 6l1 13.2A2 2 0 0 0 8 21h8a2 2 0 0 0 2-1.8L19 6M10 10v7m4-7v7"/></symbol>

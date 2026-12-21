@@ -435,10 +435,11 @@ CREATE TABLE "ClassifiedReport" (
 CREATE INDEX "ClassifiedReport_reporterId_hiddenAt_idx" ON "ClassifiedReport"("reporterId", "hiddenAt");
 CREATE INDEX "ClassifiedReport_createdAt_idx" ON "ClassifiedReport"("createdAt");
 
--- Social layer of the office board: one like per customer per post, short comments (soft-deleted).
+-- Social layer of the office board: one reaction (heart, haha, wow, sad) per customer per post, short comments (soft-deleted).
 CREATE TABLE "ClassifiedLike" (
   "postId" TEXT NOT NULL REFERENCES "ClassifiedPost"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
   "customerId" TEXT NOT NULL REFERENCES "Customer"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+  "reaction" TEXT NOT NULL DEFAULT 'heart' CHECK ("reaction" IN ('heart','haha','wow','sad')),
   "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY ("postId", "customerId")
 );

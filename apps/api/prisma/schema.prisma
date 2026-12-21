@@ -563,6 +563,7 @@ model ClassifiedLike {
   post ClassifiedPost @relation(fields: [postId], references: [id], onDelete: Restrict)
   customerId String
   customer Customer @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  reaction String @default("heart")
   createdAt DateTime @default(now())
   @@id([postId, customerId])
   @@index([customerId, createdAt])

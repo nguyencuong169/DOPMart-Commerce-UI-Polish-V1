@@ -2511,14 +2511,14 @@ function showLiveAds(tab='all',message=''){
   onSelectTab:value=>{board.tab=adTab=value;board.message=''},
   onCopyContact:contact=>{void copyText(contact);notify('Đã sao chép thông tin liên hệ')},
   // Social layer: each call is tied to the session that opened the board.
-  onLike:post=>{const s=adSession;if(!s||s!==commerce.token())return Promise.reject(Error('Phiên đăng nhập đã thay đổi.'));return classifieds.like(s,post.id)},
+  onLike:(post,kind)=>{const s=adSession;if(!s||s!==commerce.token())return Promise.reject(Error('Phiên đăng nhập đã thay đổi.'));return classifieds.like(s,post.id,kind)},
   onLoadComments:id=>{const s=adSession;if(!s||s!==commerce.token())return Promise.reject(Error('Phiên đăng nhập đã thay đổi.'));return classifieds.comments(s,id).then(r=>r.comments)},
   onAddComment:(id,body,parentId)=>{const s=adSession;if(!s||s!==commerce.token())return Promise.reject(Error('Phiên đăng nhập đã thay đổi.'));return classifieds.comment(s,id,body,parentId)},
   onLikeComment:(id,commentId)=>{const s=adSession;if(!s||s!==commerce.token())return Promise.reject(Error('Phiên đăng nhập đã thay đổi.'));return classifieds.likeComment(s,id,commentId)},
   onRemoveComment:(id,commentId)=>{const s=adSession;if(!s||s!==commerce.token())return Promise.reject(Error('Phiên đăng nhập đã thay đổi.'));return classifieds.removeComment(s,id,commentId)},
  })}
- const Footer={setup:()=>()=>board.status==='ready'?uiAction('publish','Đăng tin mới','main',{disabled:board.busy}):null}
- panel('Rao vặt văn phòng',h(View),h(Footer),'',false,false,{layer:'ads'})
+ // The publish button lives in the page heading, like the other content pages.
+ panel('Rao vặt văn phòng',h(View),null,'',false,false,{layer:'ads',presentation:'page'})
  adPanelVersion=panelVersion
  nextTick(()=>void refreshAds())
 }

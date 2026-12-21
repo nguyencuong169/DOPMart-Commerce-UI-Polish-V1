@@ -21,10 +21,10 @@
 /* Masthead: a marquee sign. Gold bulbs run along its lower edge. */
 /* Full-bleed bands: the marquee and the menu bar run edge to edge; their content keeps the page measure. */
 body:has(.v3-classifieds) { overflow-x:clip; }
-.v3-classifieds .cf { --cf-measure:1072px; --cf-pad:max(20px, calc((100vw - var(--cf-measure)) / 2)); }
+.v3-classifieds .cf { --cf-measure:1600px; --cf-pad:max(clamp(16px, 3vw, 48px), calc((100vw - var(--cf-measure)) / 2)); }
 .v3-classifieds { padding-block-start:0; }
 .v3-classifieds .cf-masthead {
-  position:relative; inline-size:100vw; margin:0 calc(50% - 50vw); padding:clamp(24px,4vw,44px) var(--cf-pad) clamp(40px,5vw,56px);
+  position:relative; inline-size:100vw; margin:0 calc(50% - 50vw); padding:clamp(16px,2.4vw,24px) var(--cf-pad) clamp(34px,3.6vw,40px);
   background:var(--v2-stage-community); color:white; overflow:hidden;
   --v2-route-ink:white; /* the stage's route rule inks every page h1 navy; this sign sits on red */
 }
@@ -32,16 +32,17 @@ body:has(.v3-classifieds) { overflow-x:clip; }
   content:""; position:absolute; inset:auto 0 14px 0; block-size:14px;
   background:radial-gradient(circle at 14px 7px, var(--v2-stage-gold) 0 5px, transparent 5.5px) 0 0/34px 14px repeat-x;
 }
-.v3-classifieds .cf-masthead-copy { display:grid; gap:10px; max-inline-size:58ch; }
-.v3-classifieds .cf-masthead h1 { color:white; display:flex; align-items:center; gap:14px; font:italic var(--v2-weight-bold) clamp(2rem,5vw,3.4rem)/1.05 var(--font-heading); }
+.v3-classifieds .cf-masthead-copy { display:grid; gap:4px; max-inline-size:none; }
+.v3-classifieds .cf-masthead h1 { color:white; display:flex; align-items:center; gap:14px; font:italic var(--v2-weight-bold) clamp(1.7rem,3.4vw,2.2rem)/1.1 var(--font-heading); }
 .v3-classifieds .cf-masthead h1 svg { flex:none; color:var(--v2-stage-gold); }
-.v3-classifieds .cf-masthead p { font-weight:var(--v2-weight-semibold); line-height:1.55; }
+.v3-classifieds .cf-masthead p { font-size:.95rem; font-weight:var(--v2-weight-semibold); line-height:1.5; }
 
-.v3-classifieds .cf-layout { display:grid; grid-template-columns:minmax(0,740px) 300px; justify-content:center; gap:clamp(20px,3vw,32px); align-items:start; }
+.v3-classifieds .cf-layout { display:grid; grid-template-columns:minmax(0,1fr) 320px; gap:clamp(20px,3vw,32px); align-items:start; box-sizing:border-box; inline-size:100vw; margin-inline:calc(50% - 50vw); padding-inline:var(--cf-pad); }
+.v3-classifieds .cf-layout.is-solo { grid-template-columns:minmax(0,1fr); }
 .v3-classifieds .cf-rail { display:grid; gap:14px; min-inline-size:0; position:sticky; top:calc(var(--header-height-lg, 64px) + 16px); }
 .v3-classifieds .cf-main { display:grid; gap:16px; min-inline-size:0; }
 @media (max-width:999px) {
-  .v3-classifieds .cf-layout { grid-template-columns:minmax(0,740px); }
+  .v3-classifieds .cf-layout { grid-template-columns:minmax(0,1fr); }
   .v3-classifieds .cf-rail { position:static; }
 }
 
@@ -52,7 +53,7 @@ body:has(.v3-classifieds) { overflow-x:clip; }
 .v3-classifieds .cf-bar-actions { display:flex; align-items:center; gap:10px; }
 .v3-classifieds .cf-bar-post { min-block-size:48px; }
 .v3-classifieds .cf-bar .cf-cats { padding-block:8px 4px; }
-.v3-classifieds .cf-bar .cf-cat { background:var(--v2-stage-cream); min-block-size:40px; padding-inline:13px; gap:6px; }
+.v3-classifieds .cf-bar .cf-cat { background:var(--v2-stage-cream); min-block-size:40px; padding-inline:11px; gap:5px; }
 .v3-classifieds .cf-bar .cf-cat:hover { background:var(--v2-stage-cream-dark); }
 .v3-classifieds .cf-bar .cf-search { background:var(--v2-stage-cream); }
 .v3-classifieds .cf-views { display:flex; gap:22px; }
@@ -119,8 +120,8 @@ body:has(.v3-classifieds) { overflow-x:clip; }
 .v3-classifieds .cf-badge { display:inline-flex; align-items:center; gap:6px; flex:none; padding:5px 12px; border-radius:var(--v2-stage-radius-pill); background:var(--tone); color:var(--tone-ink); font-size:.82rem; font-weight:var(--v2-weight-bold); }
 .v3-classifieds .cf-post h3 { font:italic var(--v2-weight-bold) 1.3rem/1.25 var(--font-heading); }
 .v3-classifieds .cf-post[data-state=ended] article, .v3-classifieds .cf-post[data-state=expired] article { filter:grayscale(1); opacity:.8; }
-.v3-classifieds .cf-body { margin-block-start:8px; line-height:1.6; white-space:pre-line; }
-.v3-classifieds .cf-contact { display:flex; inline-size:fit-content; max-inline-size:100%; flex-wrap:wrap; gap:4px 8px; margin-block-start:12px; padding:8px 14px; border-radius:var(--v2-stage-radius-input); background:var(--v2-stage-cream); font-weight:var(--v2-weight-bold); }
+.v3-classifieds .cf .cf-body { margin-block-start:8px; line-height:1.6; white-space:pre-line; }
+.v3-classifieds .cf .cf-contact { display:flex; inline-size:fit-content; max-inline-size:100%; flex-wrap:wrap; gap:4px 8px; margin-block-start:12px; padding:8px 14px; border-radius:var(--v2-stage-radius-input); background:var(--v2-stage-cream); font-weight:var(--v2-weight-bold); }
 .v3-classifieds .cf-contact span { font-weight:var(--v2-weight-semibold); }
 .v3-classifieds .cf-counts { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-block-start:14px; font-size:.9rem; }
 .v3-classifieds .cf-counts span { display:inline-flex; align-items:center; gap:6px; }
@@ -218,7 +219,7 @@ body:has(.v3-classifieds) { overflow-x:clip; }
 
 /* Chuyên mục detail line (price or place) and comment interactions. */
 .v3-classifieds .cf-form label em { font-style:normal; font-weight:var(--v2-weight-regular); }
-.v3-classifieds .cf-detail { display:flex; inline-size:fit-content; max-inline-size:100%; align-items:center; flex-wrap:wrap; gap:6px 8px; margin-block-start:12px; padding:8px 14px; border-radius:var(--v2-stage-radius-input); background:color-mix(in srgb, var(--v2-stage-gold) 45%, white); font-weight:var(--v2-weight-bold); }
+.v3-classifieds .cf .cf-detail { display:flex; inline-size:fit-content; max-inline-size:100%; align-items:center; flex-wrap:wrap; gap:6px 8px; margin-block-start:12px; padding:8px 14px; border-radius:var(--v2-stage-radius-input); background:color-mix(in srgb, var(--v2-stage-gold) 45%, white); font-weight:var(--v2-weight-bold); }
 .v3-classifieds .cf-detail span { font-weight:var(--v2-weight-semibold); }
 .v3-classifieds .cf-comment.is-reply { margin-inline-start:44px; }
 .v3-classifieds .cf-comment.is-reply .cf-avatar { background:var(--v2-stage-orange); }
@@ -262,3 +263,50 @@ body:has(.v3-classifieds) { overflow-x:clip; }
 .v3-classifieds .cf-lb-next { inset-inline-end:16px; inset-block-start:50%; transform:translateY(-50%); }
 .v3-classifieds .cf-lb-count { position:absolute; inset-block-end:18px; inset-inline:0; margin:0; text-align:center; font-weight:var(--v2-weight-bold); }
 @media (max-width:519px) { .v3-classifieds .cf-thumb { inline-size:76px; block-size:76px; } .v3-classifieds .cf-gallery { aspect-ratio:4 / 3; } }
+
+/* Posts lead the page: white cards on cream with a clear title, one colour per colleague and a lighter action row. */
+.v3-classifieds .cf-feed { gap:16px; }
+.v3-classifieds .cf-post { box-shadow:0 2px 0 color-mix(in srgb, var(--v2-stage-cocoa) 12%, transparent), 0 10px 24px color-mix(in srgb, var(--v2-stage-cocoa) 8%, transparent); border:2px solid var(--v2-stage-line); }
+.v3-classifieds .cf-post-head { padding-block-start:16px; margin-block-end:10px; }
+.v3-classifieds .cf-post .cf-who strong { font-size:1rem; }
+.v3-classifieds .cf .cf-post h3 { font-size:1.45rem; line-height:1.2; }
+.v3-classifieds .cf .cf-post .cf-body { margin-block-start:6px; font-size:1rem; line-height:1.6; }
+.v3-classifieds .cf-act { min-block-size:42px; }
+.v3-classifieds .cf-stories { padding:12px 16px 10px; border-radius:var(--v2-stage-radius-card); background:white; }
+.v3-classifieds .cf-stories ul { gap:12px; }
+.v3-classifieds .cf-story { inline-size:66px; gap:4px; }
+.v3-classifieds .cf-story-ring { inline-size:56px; block-size:56px; }
+.v3-classifieds .cf-story-ring .cf-avatar { inline-size:48px; block-size:48px; font-size:1.05rem; border-width:2px; }
+.v3-classifieds .cf-post .cf-avatar[data-tone="0"], .v3-classifieds .cf-comment .cf-avatar[data-tone="0"], .v3-classifieds .cf-story-ring .cf-avatar[data-tone="0"] { background:var(--v2-stage-community); color:white; }
+.v3-classifieds .cf-post .cf-avatar[data-tone="1"], .v3-classifieds .cf-comment .cf-avatar[data-tone="1"], .v3-classifieds .cf-story-ring .cf-avatar[data-tone="1"] { background:var(--v2-stage-navy); color:white; }
+.v3-classifieds .cf-post .cf-avatar[data-tone="2"], .v3-classifieds .cf-comment .cf-avatar[data-tone="2"], .v3-classifieds .cf-story-ring .cf-avatar[data-tone="2"] { background:var(--v2-stage-sprite-green); color:white; }
+.v3-classifieds .cf-post .cf-avatar[data-tone="3"], .v3-classifieds .cf-comment .cf-avatar[data-tone="3"], .v3-classifieds .cf-story-ring .cf-avatar[data-tone="3"] { background:var(--v2-stage-purple); color:white; }
+.v3-classifieds .cf-post .cf-avatar[data-tone="4"], .v3-classifieds .cf-comment .cf-avatar[data-tone="4"], .v3-classifieds .cf-story-ring .cf-avatar[data-tone="4"] { background:var(--v2-stage-orange); color:var(--v2-stage-cocoa); }
+.v3-classifieds .cf-post .cf-avatar[data-tone="5"], .v3-classifieds .cf-comment .cf-avatar[data-tone="5"], .v3-classifieds .cf-story-ring .cf-avatar[data-tone="5"] { background:var(--v2-stage-forest); color:white; }
+
+/* Stories and the composer read as one "what's new" card above the first post. */
+.v3-classifieds .cf-stories:has(+ .cf-composer) { margin-block-end:-16px; padding-block-end:6px; border-end-start-radius:0; border-end-end-radius:0; }
+.v3-classifieds .cf-stories + .cf-composer { border-start-start-radius:0; border-start-end-radius:0; }
+.v3-classifieds .cf-story-ring { inline-size:52px; block-size:52px; }
+.v3-classifieds .cf-story-ring .cf-avatar { inline-size:44px; block-size:44px; font-size:1rem; }
+
+/* Rail: titled, explained, and hideable. */
+.v3-classifieds .cf-card h2 { display:flex; align-items:center; gap:8px; }
+.v3-classifieds .cf-card h2 svg { flex:none; color:var(--v2-stage-community-shadow); }
+.v3-classifieds .cf-hint { font-size:.82rem; font-weight:var(--v2-weight-semibold); line-height:1.45; margin-block-end:6px; opacity:.75; }
+.v3-classifieds .cf-rail-toggle { display:inline-grid; place-items:center; flex:none; inline-size:48px; block-size:48px; border:0; border-radius:var(--v2-stage-radius-pill); background:var(--v2-stage-cream); color:var(--v2-stage-cocoa); cursor:pointer; }
+.v3-classifieds .cf-rail-toggle:hover { background:white; box-shadow:inset 0 0 0 2px var(--v2-stage-cocoa); }
+.v3-classifieds .cf-rail-toggle:focus-visible { outline:3px solid var(--v2-stage-cocoa); outline-offset:2px; }
+.v3-classifieds .cf-rail-toggle[aria-pressed=false] { opacity:.7; }
+@media (max-width:999px) { .v3-classifieds .cf-rail-toggle { display:none; } .v3-classifieds .cf-rail { display:grid !important; } }
+
+/* Reactions: four emoji under every post, one per colleague. */
+.v3-classifieds .cf-reacted { display:inline-flex; align-items:center; gap:10px; font-weight:var(--v2-weight-bold); }
+.v3-classifieds .cf-reacted-item { display:inline-flex; align-items:center; gap:4px; }
+.v3-classifieds .cf-reacted--none { font-weight:var(--v2-weight-semibold); opacity:.65; }
+.v3-classifieds .cf-react { display:inline-flex; align-items:center; gap:2px; }
+.v3-classifieds .cf-react-btn { display:inline-grid; place-items:center; inline-size:46px; block-size:46px; padding:0; border:0; border-radius:var(--v2-stage-radius-pill); background:transparent; font-size:1.35rem; line-height:1; cursor:pointer; filter:grayscale(.85); opacity:.75; transition:transform 120ms ease-out, filter 120ms ease-out, opacity 120ms ease-out; }
+.v3-classifieds .cf-react-btn:hover { background:var(--v2-stage-cream); filter:none; opacity:1; transform:scale(1.12); }
+.v3-classifieds .cf-react-btn:focus-visible { outline:3px solid var(--v2-stage-cocoa); outline-offset:2px; }
+.v3-classifieds .cf-react-btn.is-on { background:var(--v2-stage-cream); filter:none; opacity:1; box-shadow:inset 0 0 0 2px var(--v2-stage-cocoa); }
+@media (prefers-reduced-motion:reduce) { .v3-classifieds .cf-react-btn { transition:none; } .v3-classifieds .cf-react-btn:hover { transform:none; } }

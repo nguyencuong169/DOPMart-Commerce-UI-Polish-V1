@@ -30,8 +30,17 @@ export interface Classified extends Omit<ClassifiedDraft, 'detail'> {
   /** Null for older posts and for chuyên mục without a detail line. */
   detail: string | null;
   id: string; own: boolean; created: number; until: number; ended: boolean; expired: boolean; version: number;
-  author: string; likeCount: number; commentCount: number; liked: boolean; images: ClassifiedImage[];
+  author: string; likeCount: number; commentCount: number; liked: boolean; reaction: ClassifiedReactionKind | null; reactions: ClassifiedReactionCounts; images: ClassifiedImage[];
 }
+export type ClassifiedReactionKind = 'heart' | 'haha' | 'wow' | 'sad';
+/** One reaction per colleague per post; the same one again takes it back. */
+export const CLASSIFIED_REACTIONS: readonly { kind: ClassifiedReactionKind; emoji: string; label: string }[] = [
+  { kind: 'heart', emoji: '❤️', label: 'Thả tim' },
+  { kind: 'haha', emoji: '😆', label: 'Haha' },
+  { kind: 'wow', emoji: '😮', label: 'Wow' },
+  { kind: 'sad', emoji: '😢', label: 'Buồn' },
+];
+export type ClassifiedReactionCounts = Record<ClassifiedReactionKind, number>;
 export interface ClassifiedImage { id: string; url: string }
 export interface ClassifiedComment {
   id: string; author: string; own: boolean; body: string; created: number;
@@ -122,8 +131,8 @@ export const classifiedsApi = {
     request<{ ok: true }>(`/commerce/classifieds/${encodeURIComponent(id)}/${action}`, 'POST', { version }),
   report: (id: string, reason: string) =>
     request<{ ok: true }>(`/commerce/classifieds/${encodeURIComponent(id)}/report`, 'POST', { reason }),
-  like: (id: string) =>
-    request<{ liked: boolean; likeCount: number }>(`/commerce/classifieds/${encodeURIComponent(id)}/like`, 'POST', {}),
+  react: (id: string, reaction: ClassifiedReactionKind) =>
+    request<{ liked: boolean; reaction: ClassifiedReactionKind | null; likeCount: number; reactions: ClassifiedReactionCounts }>(`/commerce/classifieds/${encodeURIComponent(id)}/like`, 'POST', { reaction }),
   comments: (id: string) =>
     request<{ comments: ClassifiedComment[] }>(`/commerce/classifieds/${encodeURIComponent(id)}/comments`),
   comment: (id: string, body: string, parentId?: string) =>

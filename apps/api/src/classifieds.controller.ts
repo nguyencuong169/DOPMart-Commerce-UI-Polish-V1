@@ -6,7 +6,7 @@ import { digest } from './security';
 import { RequireRoles, StaffGuard } from './auth';
 import { publishCustomerInbox } from './notification-events';
 import { CLASSIFIED_IMAGE_MAX_BYTES, ClassifiedImageStorage } from './classified-image-storage';
-import { CLASSIFIED_REMOVED_ACTION, CLASSIFIED_RESTORED_ACTION, MAX_ACTIVE_CLASSIFIEDS, classifiedLimitReached, classifiedDraft, classifiedExpiry, classifiedStatus, removedByManagement, classifiedMutationVersion, classifiedReason, classifiedRequestId, isClassifiedActive, classifiedCommentBody, classifiedCommentParent, classifiedThreadRoot, MAX_COMMENTS_PER_AUTHOR, MAX_CLASSIFIED_IMAGES, classifiedImageLink, verifyClassifiedImageLink } from './classifieds-domain';
+import { CLASSIFIED_REMOVED_ACTION, CLASSIFIED_RESTORED_ACTION, classifiedReaction, classifiedReactionCounts, MAX_ACTIVE_CLASSIFIEDS, classifiedLimitReached, classifiedDraft, classifiedExpiry, classifiedStatus, removedByManagement, classifiedMutationVersion, classifiedReason, classifiedRequestId, isClassifiedActive, classifiedCommentBody, classifiedCommentParent, classifiedThreadRoot, MAX_COMMENTS_PER_AUTHOR, MAX_CLASSIFIED_IMAGES, classifiedImageLink, verifyClassifiedImageLink } from './classifieds-domain';
 
 /** The office board is small; cap each list so one noisy week cannot make the feed heavy. */
 const FEED_LIMIT = 150;
@@ -19,9 +19,9 @@ const publicSelect = { id: true, ownerId: true, type: true, title: true, body: t
 const feedSelect = (actor: string) => ({
   ...publicSelect,
   owner: { select: { name: true } },
-  likes: { where: { customerId: actor }, select: { customerId: true } },
+  likes: { select: { customerId: true, reaction: true } },
   images: { where: { deletedAt: null }, select: { id: true }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] },
-  _count: { select: { likes: true, comments: { where: { deletedAt: null } } } },
+  _count: { select: { comments: { where: { deletedAt: null } } } },
 }) satisfies Prisma.ClassifiedPostSelect;
 type Record = Prisma.ClassifiedPostGetPayload<{ select: typeof publicSelect }>;
 type FeedRecord = Prisma.ClassifiedPostGetPayload<{ select: ReturnType<typeof feedSelect> }>;
@@ -31,7 +31,8 @@ function view(row: FeedRecord, actor: string, now: Date) {
     id: row.id, own: row.ownerId === actor, author: row.owner.name, type: row.type, title: row.title, body: row.body, contact: row.contact, detail: row.detail,
     created: row.createdAt.getTime(), until: row.expiresAt.getTime(), ended: !!row.endedAt,
     expired: !isClassifiedActive(row, now), version: row.version,
-    likeCount: row._count.likes, commentCount: row._count.comments, liked: row.likes.length > 0,
+    likeCount: row.likes.length, commentCount: row._count.comments, liked: row.likes.some(l => l.customerId === actor),
+    reaction: row.likes.find(l => l.customerId === actor)?.reaction ?? null, reactions: classifiedReactionCounts(row.likes),
     images: row.images.map(image => ({ id: image.id, url: classifiedImageLink(imageSecret(), image.id, actor, now) })),
   };
 }
@@ -185,16 +186,19 @@ export class ClassifiedsController {
     res.end(file.buffer);
   }
 
-  // Like is a toggle so a double tap never double counts; the unique key makes parallel taps safe too.
+  // One reaction per person: the same one again removes it, another one swaps it. The composite key makes parallel taps safe.
   @Post(':id/like')
-  async like(@Headers('authorization') header: string, @Param('id') postId: string) {
+  async like(@Headers('authorization') header: string, @Param('id') postId: string, @Body() body: { reaction?: unknown } | undefined) {
     const customerId = await this.actor(header), now = new Date();
+    const reaction = read(() => classifiedReaction(body?.reaction));
     return this.db.$transaction(async tx => {
       await this.visiblePost(tx, postId, customerId, now);
-      const removed = await tx.classifiedLike.deleteMany({ where: { postId, customerId } });
-      if (!removed.count) await tx.classifiedLike.createMany({ data: { postId, customerId }, skipDuplicates: true });
-      const likeCount = await tx.classifiedLike.count({ where: { postId } });
-      return { liked: !removed.count, likeCount };
+      const current = await tx.classifiedLike.findUnique({ where: { postId_customerId: { postId, customerId } }, select: { reaction: true } });
+      if (current?.reaction === reaction) await tx.classifiedLike.deleteMany({ where: { postId, customerId } });
+      else await tx.classifiedLike.upsert({ where: { postId_customerId: { postId, customerId } }, create: { postId, customerId, reaction }, update: { reaction } });
+      const rows = await tx.classifiedLike.findMany({ where: { postId }, select: { reaction: true } });
+      const mine = current?.reaction === reaction ? null : reaction;
+      return { liked: mine !== null, reaction: mine, likeCount: rows.length, reactions: classifiedReactionCounts(rows) };
     });
   }
 

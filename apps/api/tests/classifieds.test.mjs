@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { classifiedImageLink, verifyClassifiedImageLink, MAX_CLASSIFIED_IMAGES, classifiedDraft, classifiedCommentBody, classifiedCommentParent, classifiedThreadRoot, CLASSIFIED_DETAIL, CLASSIFIED_TYPES, classifiedExpiry, classifiedMutationVersion, classifiedReason, classifiedRequestId, isClassifiedActive, classifiedStatus, classifiedLimitReached, MAX_ACTIVE_CLASSIFIEDS, removedByManagement } from '../src/classifieds-domain.ts';
+import { classifiedReaction, classifiedReactionCounts, classifiedImageLink, verifyClassifiedImageLink, MAX_CLASSIFIED_IMAGES, classifiedDraft, classifiedCommentBody, classifiedCommentParent, classifiedThreadRoot, CLASSIFIED_DETAIL, CLASSIFIED_TYPES, classifiedExpiry, classifiedMutationVersion, classifiedReason, classifiedRequestId, isClassifiedActive, classifiedStatus, classifiedLimitReached, MAX_ACTIVE_CLASSIFIEDS, removedByManagement } from '../src/classifieds-domain.ts';
 
 const draft = { type: 'Cần bán', title: ' Bàn phím ', body: ' Còn mới ', contact: ' Hà - tầng 3 ', detail: ' 150.000đ ' };
 const key = 'request_1234567890123456789012';
@@ -121,4 +121,11 @@ test('baseline DDL stores photo paths with a strict shape', () => {
   const ddl = readFileSync(new URL('../prisma/ddl.sql', import.meta.url), 'utf8');
   assert.match(ddl, /CREATE TABLE "ClassifiedImage"/);
   assert.match(ddl, /uploads\/classifieds\/\[a-f0-9\]\{32\}/);
+});
+
+test('reactions default to heart, accept the four kinds and count per kind', () => {
+  assert.equal(classifiedReaction(undefined), 'heart');
+  for (const kind of ['heart', 'haha', 'wow', 'sad']) assert.equal(classifiedReaction(kind), kind);
+  for (const bad of ['angry', '', 5, {}, ['haha']]) assert.throws(() => classifiedReaction(bad));
+  assert.deepEqual(classifiedReactionCounts([{ reaction: 'haha' }, { reaction: 'haha' }, { reaction: 'sad' }, { reaction: 'other' }]), { heart: 0, haha: 2, wow: 0, sad: 1 });
 });

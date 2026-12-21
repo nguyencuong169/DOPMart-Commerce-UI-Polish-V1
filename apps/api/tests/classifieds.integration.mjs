@@ -76,9 +76,16 @@ try {
  for(const [path,method,body] of [[item,'PATCH',update],[item+'/finish','POST',{version:1}],[item+'/renew','POST',{version:1}],[item+'/delete','POST',{version:1}]])
   assert.equal((await call(b,path,method,body)).status,404);
  // Social layer: like toggles per person, comments are short, notify the poster and can be removed by author or poster.
- let liked=await ok(b,item+'/like','POST');assert.deepEqual(liked,{liked:true,likeCount:1});
+ let liked=await ok(b,item+'/like','POST');assert.deepEqual(liked,{liked:true,reaction:'heart',likeCount:1,reactions:{heart:1,haha:0,wow:0,sad:0}});
  liked=await ok(c,item+'/like','POST');assert.equal(liked.likeCount,2);
- liked=await ok(b,item+'/like','POST');assert.deepEqual(liked,{liked:false,likeCount:1});
+ liked=await ok(b,item+'/like','POST');assert.deepEqual(liked,{liked:false,reaction:null,likeCount:1,reactions:{heart:1,haha:0,wow:0,sad:0}});
+ // Reactions: one per person, another kind swaps it, the same kind again removes it, unknown kinds are refused.
+ liked=await ok(b,item+'/like','POST',{reaction:'haha'});assert.deepEqual(liked,{liked:true,reaction:'haha',likeCount:2,reactions:{heart:1,haha:1,wow:0,sad:0}});
+ liked=await ok(b,item+'/like','POST',{reaction:'wow'});assert.deepEqual(liked.reactions,{heart:1,haha:0,wow:1,sad:0});assert.equal(liked.likeCount,2);
+ assert.equal((await call(b,item+'/like','POST',{reaction:'angry'})).status,400);
+ let myPost=(await ok(b,route,'GET')).entries.find(x=>x.id===p.id);assert.equal(myPost.reaction,'wow');assert.deepEqual(myPost.reactions,{heart:1,haha:0,wow:1,sad:0});
+ liked=await ok(b,item+'/like','POST',{reaction:'wow'});assert.equal(liked.reaction,null);assert.equal(liked.likeCount,1);
+ liked=await ok(b,item+'/like','POST');assert.equal(liked.reaction,'heart');liked=await ok(b,item+'/like','POST');assert.equal(liked.liked,false);
  const social=(await ok(c,route)).entries.find(x=>x.id===p.id);
  assert.equal(social.liked,true);assert.equal(social.likeCount,1);assert.equal(social.commentCount,0);assert.equal(typeof social.author,'string');
  assert.equal((await call(b,item+'/comments','POST',{body:' '})).status,400);

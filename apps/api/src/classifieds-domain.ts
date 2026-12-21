@@ -31,6 +31,20 @@ export const CLASSIFIED_DETAIL: Readonly<Record<string, { required: boolean } | 
   'Tìm đồ thất lạc': { required: true }, 'Âm nhạc': { required: false }, 'Ăn uống': { required: false },
 };
 /** Short replies under a post; a person may leave this many on one post. */
+/** A colleague reacts to a post with one of these; one reaction per person, tapping the same one again removes it. */
+export const CLASSIFIED_REACTIONS = ['heart', 'haha', 'wow', 'sad'] as const;
+export type ClassifiedReaction = (typeof CLASSIFIED_REACTIONS)[number];
+export function classifiedReaction(value: unknown): ClassifiedReaction {
+  if (value === undefined || value === null) return 'heart';
+  if (typeof value !== 'string' || !(CLASSIFIED_REACTIONS as readonly string[]).includes(value)) throw new Error('Invalid reaction');
+  return value as ClassifiedReaction;
+}
+/** Per-kind totals for the reaction strip under a post. */
+export function classifiedReactionCounts(rows: readonly { reaction: string }[]): Record<ClassifiedReaction, number> {
+  const counts = { heart: 0, haha: 0, wow: 0, sad: 0 };
+  for (const row of rows) if (row.reaction in counts) counts[row.reaction as ClassifiedReaction] += 1;
+  return counts;
+}
 export const MAX_COMMENTS_PER_AUTHOR = 30;
 export const REPORT_REASONS = ['Thông tin không chính xác', 'Tin trùng lặp', 'Nội dung không phù hợp'] as const;
 export const CLASSIFIED_LIFETIME_MS = 7 * 86_400_000;

@@ -5,15 +5,15 @@ import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch, type 
 import { RouterLink, useRoute } from 'vue-router';
 import {
   Banknote, ChevronLeft, ChevronRight, Compass, Flame, Flag, Gift, Handshake, Headphones, Heart, ImagePlus, MapPin, Megaphone, MessageCircle, Pencil, Repeat,
-  Reply, Search, Send, ShoppingBag, Sparkles, Tag, Trash, Utensils, X,
+  PanelRightClose, PanelRightOpen, Reply, Search, Send, ShoppingBag, Sparkles, Tag, Trash, Trophy, Utensils, X,
 } from '@lucide/vue';
 import { connected, sessionReady } from '../services/customer';
 import { auth } from '../stores/auth';
 import {
   CLASSIFIED_COMMENT_LIMIT, CLASSIFIED_LIMITS, CLASSIFIED_REPORT_REASONS, CLASSIFIED_TYPES, CONTACT_FALLBACK,
   classifiedAgo, classifiedBodyParts, commentThreads, detailSpec, classifiedHotScore, classifiedRemaining, classifiedState, classifiedTags,
-  BOARD_POINTS, classifiedImageSrc, classifiedsApi, draftError, leaderboard, needsContact, newClassifiedRequestId, recentAuthors, trendingTags,
-  type Classified, type ClassifiedComment, type ClassifiedImage, type ClassifiedDraft, type ClassifiedSnapshot, type ClassifiedType,
+  BOARD_POINTS, CLASSIFIED_REACTIONS, classifiedImageSrc, classifiedsApi, draftError, leaderboard, needsContact, newClassifiedRequestId, recentAuthors, trendingTags,
+  type Classified, type ClassifiedComment, type ClassifiedImage, type ClassifiedDraft, type ClassifiedReactionKind, type ClassifiedSnapshot, type ClassifiedType,
 } from '../services/classifieds';
 import { normalizeSearch } from '../utils/smartSearch';
 import { CLASSIFIED_IMAGE_BYTES, CLASSIFIED_IMAGE_MAX, imageProblem, prepareImage } from '../utils/classifiedImages';
@@ -35,6 +35,15 @@ const kindOf = (type: string) => KINDS[type as ClassifiedType] ?? KINDS['Chia s�
 
 const empty = (): ClassifiedSnapshot => ({ entries: [], mine: [], hiddenCount: 0 });
 const snapshot = ref<ClassifiedSnapshot>(empty());
+const RAIL_KEY = 'dop_classifieds_rail';
+function readRail(): boolean {
+  try { return localStorage.getItem(RAIL_KEY) !== 'hidden'; } catch { return true; }
+}
+const railOpen = ref(readRail());
+function toggleRail() {
+  railOpen.value = !railOpen.value;
+  try { localStorage.setItem(RAIL_KEY, railOpen.value ? 'shown' : 'hidden'); } catch { /* storage may be blocked */ }
+}
 const loaded = ref(false);
 const loadFailed = ref(false);
 // One place for every way of narrowing the board: view, chuyên mục, chủ đề (#tag) and search.
@@ -57,6 +66,13 @@ const saving = ref(false);
 let requestId = newClassifiedRequestId();
 const titleInput = ref<HTMLInputElement | null>(null);
 const composerButton = ref<HTMLButtonElement | null>(null);
+
+/** Vietnamese names are called by the given name (the last word); a trailing number keeps its word, e.g. "thử 01". */
+function storyName(full: string) {
+  const words = full.trim().split(/\s+/);
+  const last = words[words.length - 1] ?? full;
+  return /^\d+$/.test(last) && words.length > 1 ? `${words[words.length - 2]} ${last}` : last;
+}
 
 // Photos: ones already on the post (when editing) plus new picks that upload after the post is saved.
 interface Shot { key: string; file: File; preview: string }
@@ -135,6 +151,13 @@ let mounted = false;
 
 const myName = computed(() => auth.profile.name || 'Bạn');
 // Vietnamese names lead with the family name, so the avatar uses the given (last) name's letter.
+// Six fixed tones so the same colleague always wears the same colour; each version paints them from its own tokens.
+function authorTone(name: string) {
+  let sum = 0
+  for (const ch of name) sum += ch.codePointAt(0) ?? 0
+  return String(sum % 6)
+}
+
 function initial(name: string) {
   const words = name.trim().split(/\s+/);
   const word = /\p{L}/u.test(words[words.length - 1] ?? '') ? words[words.length - 1]! : (words[0] ?? '?');
@@ -333,24 +356,28 @@ async function restoreHidden() {
   }
 }
 
-// Likes are optimistic: the heart answers the tap at once and rolls back if the server refuses.
-const liking = new Set<string>();
-async function toggleLike(post: Classified) {
-  if (liking.has(post.id)) return;
-  liking.add(post.id);
-  const was = { liked: post.liked, likeCount: post.likeCount };
-  post.liked = !was.liked;
-  post.likeCount = Math.max(0, was.likeCount + (post.liked ? 1 : -1));
+// Reactions are optimistic: the emoji answers the tap at once and rolls back if the server refuses.
+const reacting = new Set<string>();
+const hasReactions = (p: Classified) => p.likeCount > 0;
+async function react(post: Classified, kind: ClassifiedReactionKind) {
+  if (reacting.has(post.id)) return;
+  reacting.add(post.id);
+  const was = { liked: post.liked, likeCount: post.likeCount, reaction: post.reaction, reactions: { ...post.reactions } };
+  const apply = (p: Classified, next: typeof was) => { p.liked = next.liked; p.likeCount = next.likeCount; p.reaction = next.reaction; p.reactions = { ...next.reactions }; };
+  const optimistic = { liked: was.reaction !== kind, likeCount: was.likeCount, reaction: was.reaction === kind ? null : kind, reactions: { ...was.reactions } };
+  if (was.reaction) { optimistic.reactions[was.reaction] = Math.max(0, optimistic.reactions[was.reaction] - 1); optimistic.likeCount -= 1; }
+  if (optimistic.reaction) { optimistic.reactions[optimistic.reaction] += 1; optimistic.likeCount += 1; }
+  apply(post, optimistic);
   // A refresh may swap the snapshot while the request is out, so settle every copy of this post by id.
   const copies = () => [...snapshot.value.entries, ...snapshot.value.mine].filter(p => p.id === post.id);
   try {
-    const result = await classifiedsApi.like(post.id);
-    for (const p of [post, ...copies()]) { p.liked = result.liked; p.likeCount = result.likeCount; }
+    const result = await classifiedsApi.react(post.id, kind);
+    for (const p of [post, ...copies()]) apply(p, result);
   } catch (error) {
-    for (const p of [post, ...copies()]) { p.liked = was.liked; p.likeCount = was.likeCount; }
-    fail(error, 'Chưa thích được bài này. Thử lại sau.');
+    for (const p of [post, ...copies()]) apply(p, was);
+    fail(error, 'Chưa gửi được cảm xúc. Thử lại sau.');
   } finally {
-    liking.delete(post.id);
+    reacting.delete(post.id);
   }
 }
 
@@ -475,6 +502,9 @@ function pickTag(tag: string) { tagFilter.value = tagFilter.value === tag ? '' :
               <label class="cf-search"><Search :size="18" aria-hidden="true" />
                 <input v-model="query" type="search" aria-label="Tìm bài rao vặt" placeholder="Tìm bài" />
               </label>
+              <button type="button" class="cf-rail-toggle" :aria-pressed="railOpen" :aria-label="railOpen ? 'Ẩn bảng Góc DOP' : 'Hiện bảng Góc DOP'" :title="railOpen ? 'Ẩn bảng Góc DOP' : 'Hiện bảng Góc DOP'" @click="toggleRail">
+                <component :is="railOpen ? PanelRightClose : PanelRightOpen" :size="20" aria-hidden="true" />
+              </button>
               <button type="button" class="cf-btn cf-btn--solid cf-bar-post" @click="openForm()"><ImagePlus :size="18" aria-hidden="true" /><span>Đăng bài</span></button>
             </div>
           </div>
@@ -497,14 +527,14 @@ function pickTag(tag: string) { tagFilter.value = tagFilter.value === tag ? '' :
         </div>
       </nav>
 
-    <div class="cf-layout">
+    <div class="cf-layout" :class="{ 'is-solo': !railOpen }">
       <div class="cf-main">
         <section v-if="stories.length" class="cf-stories" aria-label="Đồng nghiệp vừa đăng bài">
           <ul>
             <li v-for="r in stories" :key="r.author">
               <button type="button" class="cf-story" :aria-pressed="authorFilter === r.author" :aria-label="`Xem bài của ${r.author}`" @click="pickAuthor(r.author)">
-                <span class="cf-story-ring"><span class="cf-avatar">{{ initial(r.author) }}</span></span>
-                <span class="cf-story-name">{{ r.author }}</span>
+                <span class="cf-story-ring"><span class="cf-avatar" :data-tone="authorTone(r.author)">{{ initial(r.author) }}</span></span>
+                <span class="cf-story-name" :title="r.author">{{ storyName(r.author) }}</span>
               </button>
             </li>
           </ul>
@@ -586,7 +616,7 @@ function pickTag(tag: string) { tagFilter.value = tagFilter.value === tag ? '' :
           <li v-for="p in page" :id="`cf-post-${p.id}`" :key="p.id" class="cf-post" :data-kind="kindOf(p.type).key" :data-state="classifiedState(p)">
             <article :aria-labelledby="`cf-post-title-${p.id}`">
               <header class="cf-post-head">
-                <span class="cf-avatar" aria-hidden="true">{{ initial(p.author) }}</span>
+                <span class="cf-avatar" :data-tone="authorTone(p.author)" aria-hidden="true">{{ initial(p.author) }}</span>
                 <div class="cf-who">
                   <strong>{{ p.own ? `${p.author} (bạn)` : p.author }}</strong>
                   <span>{{ classifiedAgo(p.created, now) }} · {{ view === 'mine' ? stateLabel(p) + ' · ' : '' }}{{ classifiedRemaining(p, now) }}</span>
@@ -607,14 +637,19 @@ function pickTag(tag: string) { tagFilter.value = tagFilter.value === tag ? '' :
               <p v-if="needsContact(p.type) || p.contact !== CONTACT_FALLBACK" class="cf-contact"><span>Liên hệ</span>{{ p.contact }}</p>
 
               <div class="cf-counts" aria-live="polite">
-                <span><Heart :size="15" aria-hidden="true" />{{ p.likeCount }} lượt thích</span>
+                <span v-if="hasReactions(p)" class="cf-reacted" :aria-label="`${p.likeCount} cảm xúc`">
+                  <template v-for="r in CLASSIFIED_REACTIONS" :key="r.kind"><span v-if="p.reactions[r.kind]" class="cf-reacted-item"><span aria-hidden="true">{{ r.emoji }}</span>{{ p.reactions[r.kind] }}</span></template>
+                </span>
+                <span v-else class="cf-reacted cf-reacted--none">Chưa có cảm xúc</span>
                 <button type="button" class="cf-link" @click="toggleThread(p)">{{ p.commentCount }} bình luận</button>
               </div>
               <div class="cf-actions">
                 <template v-if="canReact(p)">
-                  <button type="button" class="cf-act" :class="{ 'is-on': p.liked }" :aria-pressed="p.liked" @click="toggleLike(p)">
-                    <Heart :size="18" aria-hidden="true" />{{ p.liked ? 'Đã thích' : 'Thích' }}
-                  </button>
+                  <div class="cf-react" role="group" aria-label="Thả cảm xúc">
+                    <button v-for="r in CLASSIFIED_REACTIONS" :key="r.kind" type="button" class="cf-react-btn" :class="{ 'is-on': p.reaction === r.kind }" :aria-pressed="p.reaction === r.kind" :aria-label="r.label" :title="r.label" @click="react(p, r.kind)">
+                      <span aria-hidden="true">{{ r.emoji }}</span>
+                    </button>
+                  </div>
                   <button type="button" class="cf-act" :aria-expanded="openThreads.includes(p.id)" @click="toggleThread(p)">
                     <MessageCircle :size="18" aria-hidden="true" />Bình luận
                   </button>
@@ -653,7 +688,7 @@ function pickTag(tag: string) { tagFilter.value = tagFilter.value === tag ? '' :
                 <p v-if="!thread(p.id).loaded && !thread(p.id).error" class="cf-thread-note" role="status">Đang tải bình luận…</p>
                 <ul v-if="thread(p.id).items.length" class="cf-comments">
                   <li v-for="row in threadRows(p.id)" :key="row.c.id" class="cf-comment" :class="{ 'is-reply': row.reply }">
-                    <span class="cf-avatar cf-avatar--sm" aria-hidden="true">{{ initial(row.c.author) }}</span>
+                    <span class="cf-avatar cf-avatar--sm" :data-tone="authorTone(row.c.author)" aria-hidden="true">{{ initial(row.c.author) }}</span>
                     <div class="cf-bubble">
                       <strong>{{ row.c.own ? `${row.c.author} (bạn)` : row.c.author }}</strong>
                       <p>{{ row.c.body }}</p>
@@ -693,9 +728,10 @@ function pickTag(tag: string) { tagFilter.value = tagFilter.value === tag ? '' :
       </div>
 
       <!-- Góc DOP -->
-      <aside class="cf-rail" aria-label="Góc DOP">
+      <aside v-show="railOpen" class="cf-rail" aria-label="Góc DOP">
         <section v-if="topics.length" class="cf-card">
-          <h2>Chủ đề đang hot</h2>
+          <h2><Flame :size="18" aria-hidden="true" />Chủ đề đang hot</h2>
+          <p class="cf-hint">Hashtag được nhắc nhiều nhất. Bấm để lọc bài.</p>
           <ul class="cf-trends">
             <li v-for="t in topics.slice(0, 5)" :key="t.tag">
               <button type="button" :aria-pressed="tagFilter === t.tag" @click="pickTag(t.tag)"><strong>#{{ t.tag }}</strong><span>{{ t.count }} bài</span></button>
@@ -703,7 +739,8 @@ function pickTag(tag: string) { tagFilter.value = tagFilter.value === tag ? '' :
           </ul>
         </section>
         <section v-if="standings.length" class="cf-card">
-          <h2>Bảng vàng tuần này</h2>
+          <h2><Trophy :size="18" aria-hidden="true" />Bảng vàng tuần này</h2>
+          <p class="cf-hint">Đồng nghiệp sôi nổi nhất 7 ngày qua, xếp theo điểm.</p>
           <ol class="cf-board">
             <li v-for="(a, i) in standings" :key="a.author" :data-rank="i + 1">
               <span class="cf-rank" aria-hidden="true">{{ i + 1 }}</span>
