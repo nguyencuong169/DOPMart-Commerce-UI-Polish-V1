@@ -31,7 +31,7 @@ import { comboComposition, comboComponents } from '../stores/catalog';
 import { stageTone, stageTones } from '@storefront-pack-tone';
 import ComboArtwork from './common/ComboArtwork.vue';
 const props = withDefaults(
-  defineProps<{ product: Product; loading?: boolean; eager?: boolean; stageAdd?: boolean; smallestUnit?: boolean; detailUnit?: ProductUnit; shelfContext?: ShelfBadgeContext; searchTitle?: SearchCardTitle }>(),
+  defineProps<{ product: Product; loading?: boolean; eager?: boolean; stageAdd?: boolean; smallestUnit?: boolean; detailUnit?: ProductUnit; shelfContext?: ShelfBadgeContext; searchTitle?: SearchCardTitle; allUnits?: boolean }>(),
   { shelfContext: 'default' },
 );
 const emit = defineEmits<{ wish: [id: string] }>();
@@ -93,10 +93,11 @@ const floorShadowStyle = computed(() =>
   isCombo.value || props.loading ? undefined : productFloorStyle(displayed.value.imagePath),
 );
 // A combo lists what it contains; anything else shows its pack size or volume.
+// Listings show only the default (smallest) unit; search results (`allUnits`) also list the other units.
 const specLine = computed(() =>
   isCombo.value
     ? resolveComboContents(comboComposition.value.get(props.product.id) ?? [])
-    : homeUnit.value?.name ?? resolveCardSpec(props.product),
+    : homeUnit.value?.name ?? (props.allUnits ? resolveCardSpec(props.product) : props.product.unit?.trim() ?? ''),
 );
 // Accessible names carry the spec, so same-name products stay distinguishable.
 const titleLabel = computed(() => {

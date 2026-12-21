@@ -201,33 +201,35 @@ INSERT INTO "StockMovement" ("id","productId","delta","reason","staffId","receip
 SELECT 'sm-latest-'||i."productId",i."productId",i.quantity,'OPENING_STOCK_RECEIPT',r."createdBy",r.id,r."confirmedAt"
 FROM receipt_lines i JOIN "StockReceipt" r ON r.id=i."receiptId";
 
--- Synchronized multi-unit packaging & per-unit studio packshots for drink/dairy SKUs
+-- Synchronized multi-unit packaging & per-unit studio packshots for drink/dairy SKUs.
+-- The smallest unit (multiplier 1) is the default: lists, cards and combos show it,
+-- and larger packs are only chosen on the product page.
 INSERT INTO "ProductUnit" (
   "id", "productId", "name", "multiplier", "price", "oldPrice", "imagePath", "isDefault", "sortOrder"
 ) VALUES
   -- sku-00362: TH true Milk ít đường 110ml
-  ('unit-00362-box',    'sku-00362', 'Hộp 110ml',     1,   7000,  NULL, 'uploads/products/sku-00362/box.webp',       false, 0),
-  ('unit-00362-pack',   'sku-00362', 'Lốc 4 hộp',     4,  27400,  NULL, 'uploads/products/sku-00362/packshot.webp', true,  1),
+  ('unit-00362-box',    'sku-00362', 'Hộp 110ml',     1,   7000,  NULL, 'uploads/products/sku-00362/box.webp', true,  0),
+  ('unit-00362-pack',   'sku-00362', 'Lốc 4 hộp',     4,  27400,  NULL, 'uploads/products/sku-00362/packshot.webp', false, 1),
 
   -- sku-00058: TH true Milk không đường 180ml
-  ('unit-00058-box',    'sku-00058', 'Hộp 180ml',     1,  11500,  NULL, 'uploads/products/sku-00058/box.webp',       false, 0),
-  ('unit-00058-pack',   'sku-00058', 'Lốc 4 hộp',     4,  43700,  NULL, 'uploads/products/sku-00058/packshot.webp',     true,  1),
+  ('unit-00058-box',    'sku-00058', 'Hộp 180ml',     1,  11500,  NULL, 'uploads/products/sku-00058/box.webp', true,  0),
+  ('unit-00058-pack',   'sku-00058', 'Lốc 4 hộp',     4,  43700,  NULL, 'uploads/products/sku-00058/packshot.webp', false, 1),
 
   -- sku-00355: TH true Milk ít đường 180ml
-  ('unit-00355-box',    'sku-00355', 'Hộp 180ml',     1,  11500,  NULL, 'uploads/products/sku-00355/box.webp',       false, 0),
-  ('unit-00355-pack',   'sku-00355', 'Lốc 4 hộp',     4,  43700,  NULL, 'uploads/products/sku-00355/packshot.webp',      true,  1),
+  ('unit-00355-box',    'sku-00355', 'Hộp 180ml',     1,  11500,  NULL, 'uploads/products/sku-00355/box.webp', true,  0),
+  ('unit-00355-pack',   'sku-00355', 'Lốc 4 hộp',     4,  43700,  NULL, 'uploads/products/sku-00355/packshot.webp', false, 1),
 
   -- sku-05823: Sữa chua Vinamilk không đường 100g
-  ('unit-05823-cup',    'sku-05823', 'Hộp 100g',      1,   7000,  NULL, 'uploads/products/sku-05823/studio-cup.webp',       false, 0),
-  ('unit-05823-pack',   'sku-05823', 'Lốc 4 hộp',     4,  26100,  NULL, 'uploads/products/sku-05823/studio-product.webp', true,  1),
+  ('unit-05823-cup',    'sku-05823', 'Hộp 100g',      1,   7000,  NULL, 'uploads/products/sku-05823/studio-cup.webp', true,  0),
+  ('unit-05823-pack',   'sku-05823', 'Lốc 4 hộp',     4,  26100,  NULL, 'uploads/products/sku-05823/studio-product.webp', false, 1),
 
   -- sku-13828: Sữa chua Vinamilk ít đường 100g
-  ('unit-13828-cup',    'sku-13828', 'Hộp 100g',      1,   7000,  NULL, 'uploads/products/sku-13828/studio-cup.webp',       false, 0),
-  ('unit-13828-pack',   'sku-13828', 'Lốc 4 hộp',     4,  26100,  NULL, 'uploads/products/sku-13828/studio-product.webp', true,  1),
+  ('unit-13828-cup',    'sku-13828', 'Hộp 100g',      1,   7000,  NULL, 'uploads/products/sku-13828/studio-cup.webp', true,  0),
+  ('unit-13828-pack',   'sku-13828', 'Lốc 4 hộp',     4,  26100,  NULL, 'uploads/products/sku-13828/studio-product.webp', false, 1),
 
   -- sku-04990: Nước tăng lực Red Bull lon 250ml
-  ('unit-04990-can',    'sku-04990', 'Lon 250ml',     1,  12500,  NULL, 'uploads/products/sku-04990/can.webp',       false, 0),
-  ('unit-04990-pack',   'sku-04990', 'Lốc 6 lon',     6,  70700,  NULL, 'uploads/products/sku-04990/packshot.webp',     true,  1),
+  ('unit-04990-can',    'sku-04990', 'Lon 250ml',     1,  12500,  NULL, 'uploads/products/sku-04990/can.webp', true,  0),
+  ('unit-04990-pack',   'sku-04990', 'Lốc 6 lon',     6,  70700,  NULL, 'uploads/products/sku-04990/packshot.webp', false, 1),
 
   -- sku-07617: Nước tăng lực Red Bull Extra lon 250ml
   ('unit-07617-can',    'sku-07617', 'Lon 250ml',     1,  11200,  NULL, 'uploads/products/sku-07617/packshot.webp',      true,  0),
@@ -279,13 +281,13 @@ INSERT INTO "Combo" (
     'combo-demo-sang-sua',
     'CB-SANG-SUA-2',
     'Combo Bữa Sáng Sữa & Bánh Gạo',
-    '1 lốc 4 hộp TH true Milk ít đường 180ml + 1 gói Bánh gạo Ichi 100g. Áp dụng khung giờ sáng 07:30–11:30 hằng ngày.',
+    '1 hộp TH true Milk ít đường 180ml + 1 gói Bánh gạo Ichi 100g. Áp dụng khung giờ sáng 07:30–11:30 hằng ngày.',
     'active',
     0, 0,
     CURRENT_TIMESTAMP - INTERVAL '1 day',
     CURRENT_TIMESTAMP + INTERVAL '30 days',
     '07:30-11:30',
-    59900, 10, true
+    29900, 10, true
   ),
   -- 3. 3 sản phẩm | Kết thúc theo khung giờ nghỉ chiều (13:30-17:30 VN) + ngày
   (
@@ -305,26 +307,26 @@ INSERT INTO "Combo" (
     'combo-demo-healthy-sl',
     'CB-FLASH-SL-3',
     'Combo Healthy Sữa Chua & Bánh',
-    '1 lốc 4 Sữa chua Vinamilk ít đường + 1 Bánh gạo Orion An tảo biển + 1 Kẹo dẻo Zoo Jelly. Giới hạn 20 suất ưu đãi.',
+    '1 hộp Sữa chua Vinamilk ít đường 100g + 1 Bánh gạo Orion An tảo biển + 1 Kẹo dẻo Zoo Jelly. Giới hạn 20 suất ưu đãi.',
     'active',
     20, 0,
     CURRENT_TIMESTAMP - INTERVAL '1 day',
     CURRENT_TIMESTAMP + INTERVAL '30 days',
     NULL,
-    46900, 14, true
+    30500, 14, true
   ),
   -- 5. 3 sản phẩm | Kết thúc theo khung giờ hành chính (08:30-17:30) + giới hạn 15 suất
   (
     'combo-demo-deadline',
     'CB-DEADLINE-3',
     'Combo Chạy Deadline Tỉnh Táo',
-    '1 lốc 6 Red Bull 250ml + 1 Xúc xích Ponnie heo + 1 hũ Gum Xylitol Lime Mint. Giới hạn 15 suất trong giờ hành chính 08:30–17:30.',
+    '1 lon Red Bull 250ml + 1 Xúc xích Ponnie heo + 1 hũ Gum Xylitol Lime Mint. Giới hạn 15 suất trong giờ hành chính 08:30–17:30.',
     'active',
     15, 0,
     CURRENT_TIMESTAMP - INTERVAL '1 day',
     CURRENT_TIMESTAMP + INTERVAL '30 days',
     '08:30-17:30',
-    118700, 15, true
+    69200, 15, true
   ),
   -- 6. 3 sản phẩm | Kết thúc sớm theo đợt Noel (14/12 -> 25/12)
   (
@@ -357,13 +359,13 @@ INSERT INTO "Combo" (
     'combo-demo-pantry-4',
     'CB-PANTRY-4',
     'Combo Pantry Nhóm Đủ Vị',
-    '1 lốc 4 TH true Milk không đường 180ml + 1 Xúc xích Ponnie + 1 Snack pho mát Oishi + 1 Đậu phộng Poca cốt dừa. Giới hạn 10 suất khung 08:00–18:00.',
+    '1 hộp TH true Milk không đường 180ml + 1 Xúc xích Ponnie + 1 Snack pho mát Oishi + 1 Đậu phộng Poca cốt dừa. Giới hạn 10 suất khung 08:00–18:00.',
     'active',
     10, 0,
     CURRENT_TIMESTAMP - INTERVAL '1 day',
     CURRENT_TIMESTAMP + INTERVAL '30 days',
     '08:00-18:00',
-    86100, 15, true
+    58400, 15, true
   )
 ON CONFLICT ("id") DO UPDATE SET
   "code" = EXCLUDED."code",
@@ -546,7 +548,7 @@ FROM history h CROSS JOIN demo_order_lines l WHERE l.order_id='demo-order-1';
 WITH picked AS (
  SELECT p.id,p.name,p."costPrice",p."costKnown",u.id AS unit_id,u.name AS unit_name,u.price,u.multiplier
  FROM "Product" p JOIN "Inventory" i ON i."productId"=p.id
- JOIN "ProductUnit" u ON u."productId"=p.id AND u."isDefault"
+ JOIN "ProductUnit" u ON u."productId"=p.id
  WHERE p.active AND p.category<>'combo' AND i.quantity-i."reservedQuantity">=u.multiplier*6
  ORDER BY (u.multiplier>1) DESC,i.quantity DESC,p.id LIMIT 1
 ), header AS (
@@ -561,15 +563,15 @@ SELECT 'line-'||h.id,h.id,p.id,p.name,1,p.price,
  CASE WHEN p."costKnown" THEN p."costPrice"*p.multiplier END,p.unit_name,p.multiplier,p.unit_id,NULL
 FROM header h CROSS JOIN picked p;
 
--- One fulfilled limited combo, including a default multi-pack. Use current
+-- One fulfilled limited combo, priced from each component's default (smallest) unit. Use current
 -- component prices as weights, and split a line only for whole-VND rounding.
 WITH picked AS (
  SELECT c.id,c."comboPrice"
  FROM "Combo" c WHERE c.id='combo-demo-healthy-sl' AND c."isActive" AND c.status='active'
-  AND c."quantityLimit">=2 AND EXISTS (SELECT 1 FROM "Promotion" WHERE code='DEMOHETLUOT')
+  AND c."quantityLimit">=3 AND EXISTS (SELECT 1 FROM "Promotion" WHERE code='DEMOHETLUOT')
 ), header AS (
  INSERT INTO demo_order_headers VALUES
- ('demo-order-combo','completed',2,0,'DEMOHETLUOT',(SELECT id FROM picked),2)
+ ('demo-order-combo','completed',2,0,'DEMOHETLUOT',(SELECT id FROM picked),3)
  RETURNING *
 ), components AS (
  SELECT h.id AS order_id,c.id AS combo_id,c."comboPrice"*h.combo_qty AS total,

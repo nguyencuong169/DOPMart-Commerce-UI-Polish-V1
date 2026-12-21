@@ -655,14 +655,14 @@ function count(id: string) {
                 <div class="product-grid commerce-adaptive-grid"
                   :class="{ 'commerce-adaptive-grid--combo': section.id === 'combos' }">
                   <ProductGrid :items="section.items" :keep-order="mode === 'list' || catalog.sort !== 'popular'"
-                    :stage-add="section.id === 'singles'" :eager-count="4" :search-card-titles="searchCardTitles"
+                    :stage-add="section.id === 'singles'" :eager-count="4" :search-card-titles="searchCardTitles" :all-units="!!catalog.query.trim()"
                     @wish="actions.toggleWish" />
                 </div>
               </section>
             </div>
             <div v-else-if="filtered.length" class="product-grid commerce-adaptive-grid" :class="{ 'commerce-adaptive-grid--combo': isComboView }">
                 <ProductGrid v-if="!v2Combo || comboResultItems.length"
-                  :items="v2Combo ? comboResultItems : pageItems.slice(0, comboSplit)" :keep-order="mode === 'list' || catalog.sort !== 'popular'" :stage-add="v2 && !v2Combo" :eager-count="4" :search-card-titles="searchCardTitles"
+                  :items="v2Combo ? comboResultItems : pageItems.slice(0, comboSplit)" :keep-order="mode === 'list' || catalog.sort !== 'popular'" :stage-add="v2 && !v2Combo" :eager-count="4" :search-card-titles="searchCardTitles" :all-units="!!catalog.query.trim()"
                   @wish="actions.toggleWish"
                 />
                 <section v-if="shelfCombo" class="v2-catalog-shelf-combo" aria-label="Combo cùng kệ">
@@ -670,7 +670,7 @@ function count(id: string) {
                   <ProductCard :product="shelfCombo" @wish="actions.toggleWish" />
                 </section>
                 <ProductGrid v-if="pageItems.length > comboSplit" :items="pageItems.slice(comboSplit)" :stage-add="v2"
-                  :search-card-titles="searchCardTitles" @wish="actions.toggleWish" />
+                  :search-card-titles="searchCardTitles" :all-units="!!catalog.query.trim()" @wish="actions.toggleWish" />
               </div>
               <EmptyState v-else variant="search" title="Chưa tìm thấy sản phẩm" :message="emptyCopy.message">
                 <template v-if="emptyCopy.actions.length" #actions>
