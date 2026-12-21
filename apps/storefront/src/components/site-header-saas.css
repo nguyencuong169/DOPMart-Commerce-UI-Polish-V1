@@ -70,14 +70,20 @@
   .site-header.saas-header.commerce-header .saas-links > a {
     display:flex; align-items:center; justify-content:flex-start; gap:10px;
     inline-size:100%; block-size:auto; min-block-size:44px; padding:8px 10px; border:0;
-    border-radius:var(--commerce-control-radius); background:transparent;
+    /* V3 applies the stage pill radius to links; dropdown rows use a smaller corner. */
+    border-radius:6px !important; background:transparent;
     color:var(--saas-panel-ink) !important; text-align:start; text-decoration:none;
     font:650 max(14px,var(--saas-nav-size))/1.35 var(--font-body); white-space:normal;
   }
-  .site-header.saas-header.commerce-header .saas-links > a:is(:hover,[aria-current="page"]) {
-    background:var(--commerce-neutral) !important;
-    color:var(--saas-panel-accent) !important;
+  .site-header.saas-header.commerce-header .saas-links > a:hover:not([aria-current="page"]) {
+    background:color-mix(in srgb,var(--saas-panel-accent) 5%,var(--saas-panel-paper)) !important;
   }
+  .site-header.saas-header.commerce-header .saas-links > a[aria-current="page"] {
+    background:color-mix(in srgb,var(--saas-panel-accent) 12%,var(--saas-panel-paper)) !important;
+    color:var(--saas-panel-accent) !important;
+    font-weight:750;
+  }
+  .site-header.saas-header.commerce-header .saas-links > a[aria-current="page"] strong { font-weight:750; }
   .saas-links strong, .saas-links small { display:block; }
   .saas-links small { margin-block-start:2px; color:var(--saas-panel-muted); font-size:max(12px,var(--saas-nav-size)); font-weight:500; }
   .saas-links svg { flex:none; color:var(--saas-panel-accent); }

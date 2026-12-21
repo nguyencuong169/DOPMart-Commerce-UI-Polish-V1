@@ -8466,9 +8466,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/components/site-header-saas.css": {
-    "mtime": 1797871184.849928,
-    "seen": 1797871190.3998334,
-    "ast_hash": "c45247e3caa586245eaa95420d0ffb51",
+    "mtime": 1797873137.6298993,
+    "seen": 1797873142.6432784,
+    "ast_hash": "8e2dd8ffd83e0e7c0f1a41c0a0937c27",
     "semantic_hash": ""
   },
   "apps/storefront/src/utils/storefrontCommunityNav.ts": {
