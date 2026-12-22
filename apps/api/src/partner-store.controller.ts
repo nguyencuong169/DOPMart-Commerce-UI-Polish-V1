@@ -58,6 +58,14 @@ function publicPreviewListing(
   };
 }
 
+// An SKU is available if at least one listed sale unit fits the unreserved stock.
+function hasAvailablePartnerUnit(p: SellableProduct & {
+  inventory: { quantity: number; reservedQuantity: number } | null;
+}) {
+  const available = Math.max(0, (p.inventory?.quantity ?? 0) - (p.inventory?.reservedQuantity ?? 0));
+  return p.units?.length ? p.units.some(unit => unit.multiplier > 0 && unit.multiplier <= available) : available > 0;
+}
+
 @ApiTags('Partner Stores')
 @Controller('partner-stores')
 export class PartnerStoreController {
@@ -84,13 +92,7 @@ export class PartnerStoreController {
 
     return stores.map((store) => {
       const summary = publicPartnerStoreSummary(store, now);
-      let inStockCount = 0;
-      for (const p of store.products) {
-        const sale = resolveSaleUnit(p);
-        const mult = sale?.multiplier ?? 1;
-        const avail = Math.max(0, (p.inventory?.quantity ?? 0) - (p.inventory?.reservedQuantity ?? 0));
-        if (avail >= mult) inStockCount++;
-      }
+      const inStockCount = store.products.filter(hasAvailablePartnerUnit).length;
       return {
         ...summary,
         activeProductCount: store.products.length,
@@ -102,8 +104,8 @@ export class PartnerStoreController {
   }
 
   @Get(':id')
-  @ApiOperation({ summary: 'Get single public partner store detail' })
-  async detailPublic(@Param('id') rawId: string) {
+  @ApiOperation({ summary: 'Get a public partner store; fullMenu=1 includes every listed product' })
+  async detailPublic(@Param('id') rawId: string, @Query('fullMenu') fullMenu?: string) {
     const id = validatePartnerStoreId(rawId);
     const now = new Date();
     const store = await this.db.partnerStore.findFirst({
@@ -121,19 +123,14 @@ export class PartnerStoreController {
     });
     if (!store) throw new NotFoundException('Gian hàng không tồn tại hoặc đã ngừng hoạt động.');
     const summary = publicPartnerStoreSummary(store, now);
-    let inStockCount = 0;
-    for (const p of store.products) {
-      const sale = resolveSaleUnit(p);
-      const mult = sale?.multiplier ?? 1;
-      const avail = Math.max(0, (p.inventory?.quantity ?? 0) - (p.inventory?.reservedQuantity ?? 0));
-      if (avail >= mult) inStockCount++;
-    }
+    const inStockCount = store.products.filter(hasAvailablePartnerUnit).length;
     return {
       ...summary,
       activeProductCount: store.products.length,
       inStockProductCount: inStockCount,
       availableProductCount: summary.isOpenNow ? inStockCount : 0,
-      previewProducts: store.products.slice(0, 8).map((p) => publicPreviewListing(p, summary.isOpenNow)),
+      previewProducts: (fullMenu === '1' ? store.products : store.products.slice(0, 8))
+        .map((p) => publicPreviewListing(p, summary.isOpenNow)),
     };
   }
 }

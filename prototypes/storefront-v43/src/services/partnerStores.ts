@@ -66,7 +66,13 @@ export async function fetchPartnerStores(base: string, request = fetch): Promise
  return raw.map(row => readPartnerStore(row, base)).filter(store => store.availability !== 'archived')
 }
 export async function fetchPartnerStore(base: string, id: string, request = fetch): Promise<PartnerStore> {
- const store = readPartnerStore(await getPartnerData(base, '/' + encodeURIComponent(id), request), base)
+ return readPartnerStoreDetail(base, id, false, request)
+}
+export async function fetchPartnerMenu(base: string, id: string, request = fetch): Promise<PartnerStore> {
+ return readPartnerStoreDetail(base, id, true, request)
+}
+async function readPartnerStoreDetail(base: string, id: string, fullMenu: boolean, request: typeof fetch): Promise<PartnerStore> {
+ const store = readPartnerStore(await getPartnerData(base, '/' + encodeURIComponent(id) + (fullMenu ? '?fullMenu=1' : ''), request), base)
  if (store.id !== id || store.availability === 'archived') throw Error('Gian hàng không còn hoạt động.')
  return store
 }

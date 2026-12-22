@@ -7,7 +7,7 @@ import { catalog, liveIds, plain } from '../domain/catalog'
 import { money } from '../domain/format'
 import { cartWord, groupPaused } from '../domain/addTarget'
 import { liveApiBase } from '../services/liveCommerce'
-import { fetchPartnerStore, fetchPartnerStores, samePartnerOffer, type PartnerDish, type PartnerStore } from '../services/partnerStores'
+import { fetchPartnerMenu, fetchPartnerStore, fetchPartnerStores, samePartnerOffer, type PartnerDish, type PartnerStore } from '../services/partnerStores'
 
 const props = defineProps<{
  storeId?: string
@@ -53,7 +53,7 @@ async function refresh() {
  loading.value = true
  error.value = ''
  try {
-  const items = props.storeId ? [await fetchPartnerStore(base, props.storeId)] : await fetchPartnerStores(base)
+  const items = props.storeId ? [await fetchPartnerMenu(base, props.storeId)] : await fetchPartnerStores(base)
   if (!alive) return
   // Only keep a menu if it still belongs to this exact list state. Refresh open menus in the background.
   menus.value = {}
@@ -71,7 +71,7 @@ async function loadMenu(id: string) {
  menuBusy.value[id] = true
  menuErrors.value[id] = ''
  try {
-  const found = await fetchPartnerStore(base, id)
+  const found = await fetchPartnerMenu(base, id)
   if (alive) {
    menus.value[id] = found
    stores.value = stores.value.map(s => s.id === id ? { ...s, ...found, menu: found.menu.slice(0, 4) } : s)
@@ -102,9 +102,10 @@ async function add(store: PartnerStore, dish: PartnerDish, event: MouseEvent) {
  feedback.value = ''
  try {
   // Revalidate the offer before touching either basket; the order API enforces it again.
-  const fresh = await fetchPartnerStore(base, store.id)
+  const fullMenu = !!props.storeId || !!expanded.value[store.id]
+  const fresh = await (fullMenu ? fetchPartnerMenu : fetchPartnerStore)(base, store.id)
   if (!alive) return
-  menus.value[store.id] = fresh
+  if (fullMenu) menus.value[store.id] = fresh
   stores.value = stores.value.map(s => s.id === store.id ? { ...s, ...fresh, menu: props.storeId ? fresh.menu : fresh.menu.slice(0, 4) } : s)
   if (!stillCurrent()) { feedback.value = 'Giỏ đang chọn đã thay đổi. Hãy thử lại.'; return }
   const current = fresh.menu.find(item => item.id === dish.id)

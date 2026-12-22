@@ -116,14 +116,14 @@
   .market-v1 .market-tools { gap: 10px; }
   .market-v1 .v2-booth-filters {
     flex: 1 1 100%;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    overscroll-behavior-inline: contain;
-    padding: 4px;
-    margin-inline: -4px;
-    scrollbar-width: thin;
+    flex-wrap: wrap;
+    min-inline-size: 0;
+    gap: 6px;
   }
-  .market-v1 .v2-booth-filters button { flex: none; }
+  .market-v1 .v2-booth-filters button {
+    flex: 0 0 auto;
+    padding-inline: 9px;
+  }
   .market-v1 .market-search { flex: 1 1 100%; }
   .market-v1 .market-search input { flex: 1; }
 }

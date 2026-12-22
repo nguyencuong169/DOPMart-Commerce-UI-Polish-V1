@@ -399,7 +399,7 @@ async function addProduct(buy = false) {
     if (seq !== requestId || target.value !== destination) return; // Do not redirect a customer who navigated to another item.
     if (buy) {
       // With an explicit unit, buy only that line, not every pack of the SKU.
-      actions.selectOnlyCartItem((v2 || homeUnitId.value) && unitId ? `${product.id}:${unitId}` : product.id);
+      actions.selectOnlyCartItem((v2 || homeUnitId.value || product.partnerStoreId) && unitId ? `${product.id}:${unitId}` : product.id);
       actions.proceedToCheckout();
     } else confirm();
   } finally {

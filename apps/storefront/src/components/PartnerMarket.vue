@@ -48,6 +48,16 @@ const { add, lines: basketLines, blocked: groupBlocked, forGroup, target } = use
 
 const v3 = __STOREFRONT_DESIGN__ === 'v3';
 const v1 = __STOREFRONT_DESIGN__ === 'v1';
+const stagePreviewLimit = 4;
+function visiblePreviewProducts(store: PartnerStorePublic) {
+  return v1 ? store.previewProducts : store.previewProducts.slice(0, stagePreviewLimit);
+}
+function hasMorePreviewProducts(store: PartnerStorePublic) {
+  const shown = visiblePreviewProducts(store).length;
+  // The preview label must describe rendered cards, not the API snapshot length.
+  return shown > 0 && (v1 || v3 ? shown : store.previewProducts.length) < store.activeProductCount;
+}
+
 const openBoothCount = computed(() => partnerStores.filter(st => st.isOpenNow).length);
 const closedBoothCount = computed(() => partnerStores.filter(st => !st.isOpenNow).length);
 const searchTerms = computed(() => normalizeSearch(shopQuery.value).trim().split(/\s+/).filter(Boolean));
@@ -156,7 +166,7 @@ async function quickAddDish(store: PartnerStorePublic, product: Product) {
 </script>
 
 <template>
-      <section id="v2-office-shops" class="partner-market" :class="{ 'partner-market--stage': stage }" :aria-busy="partnerStoresLoading || undefined" :aria-labelledby="stage ? 'v2-community-title' : 'v2-office-shops-title'">
+      <section id="v2-office-shops" class="partner-market" :class="{ 'partner-market--stage': stage }" :aria-busy="partnerStoresLoading || undefined" :aria-labelledby="stage ? 'v2-community-title' : v1 ? 'market-v1-title' : 'v2-office-shops-title'">
         <header :class="stage ? 'market-banner' : undefined">
           <div :class="stage ? 'market-banner-inner v2-office-wrap' : undefined">
             <div v-if="stage" class="market-banner-story">
@@ -245,9 +255,10 @@ async function quickAddDish(store: PartnerStorePublic, product: Product) {
               <p v-if="!st.isOpenNow" class="pm1-note" role="status">
                 {{ st.availability === 'outside_hours' ? `Nhận đơn trong khung giờ ${st.dailyHours} (giờ Việt Nam). Bạn vẫn xem trước được kệ.` : 'Gian hàng đang tạm nghỉ nhận đơn mới.' }}
               </p>
+              <p v-if="hasMorePreviewProducts(st)" class="market-preview-label">Xem trước {{ visiblePreviewProducts(st).length }} / {{ st.activeProductCount }} món</p>
               <div v-if="st.previewProducts.length" class="pm1-cards product-grid">
                 <ProductCard
-                  v-for="prod in st.previewProducts" :key="prod.id"
+                  v-for="prod in visiblePreviewProducts(st)" :key="prod.id"
                   data-market-dish :product="cardProduct(st, prod)" :detail-unit="stageUnit(prod)"
                   @wish="actions.toggleWish"
                 >
@@ -323,10 +334,10 @@ async function quickAddDish(store: PartnerStorePublic, product: Product) {
                 }}
               </p>
 
-              <p v-if="st.previewProducts.length < st.activeProductCount && st.previewProducts.length" class="market-preview-label">Xem trước {{ st.previewProducts.slice(0, 4).length }} / {{ st.activeProductCount }} món</p>
+              <p v-if="hasMorePreviewProducts(st)" class="market-preview-label">Xem trước {{ visiblePreviewProducts(st).length }} / {{ st.activeProductCount }} món</p>
               <div v-if="stage && st.previewProducts.length" class="v2-booth-dishes market-cards product-grid">
                 <ProductCard
-                  v-for="prod in st.previewProducts.slice(0, 4)" :key="prod.id"
+                  v-for="prod in visiblePreviewProducts(st)" :key="prod.id"
                   data-market-dish :product="cardProduct(st, prod)" :detail-unit="stageUnit(prod)"
                   @wish="actions.toggleWish"
                 >
@@ -349,7 +360,7 @@ async function quickAddDish(store: PartnerStorePublic, product: Product) {
               </div>
               <div v-else-if="st.previewProducts.length" class="v2-booth-dishes">
                 <article
-                  v-for="prod in st.previewProducts.slice(0, 4)"
+                  v-for="prod in visiblePreviewProducts(st)"
                   :key="prod.id"
                   class="v2-booth-dish" data-market-dish
                 >

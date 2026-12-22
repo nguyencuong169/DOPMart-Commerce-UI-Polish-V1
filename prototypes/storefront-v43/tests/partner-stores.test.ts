@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { fetchPartnerStore, fetchPartnerStores, readPartnerStore, samePartnerOffer } from '../src/services/partnerStores.ts'
+import { fetchPartnerMenu, fetchPartnerStore, fetchPartnerStores, readPartnerStore, samePartnerOffer } from '../src/services/partnerStores.ts'
 
 const meal = {
  id: 'bep-banh', name: 'Bánh nhà làm', category: 'snacks', price: 54000,
@@ -56,4 +56,15 @@ test('live partner endpoints preserve empty, closed and failure states without d
  await assert.rejects(fetchPartnerStores('/api', async () => Response.json({rows:[booth]})), /chưa hợp lệ/)
  await assert.rejects(fetchPartnerStore('/api', 'wrong', async () => Response.json(booth)), /không còn hoạt động/)
  await assert.rejects(fetchPartnerStore('/api', booth.id, async () => new Response(null,{status:404})), /không còn hoạt động/)
+})
+
+test('full partner menu requests all products from the selected shop and preserves the ninth exact unit', async () => {
+ const products = Array.from({length: 9}, (_, index) => ({...meal, id:'meal-'+index}))
+ const menu = await fetchPartnerMenu('/api', booth.id, async input => {
+  assert.equal(input, '/api/partner-stores/bep%2Fnha?fullMenu=1')
+  return Response.json({...booth,activeProductCount:9,availableProductCount:9,previewProducts:products})
+ })
+ assert.equal(menu.menu.length,9)
+ assert.equal(menu.menu[8].id,'meal-8')
+ assert.equal(menu.menu[8].unitId,'single')
 })
