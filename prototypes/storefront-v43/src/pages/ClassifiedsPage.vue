@@ -503,7 +503,7 @@ function resetFilters() {
   </ContentPageTemplate>
 
   <dialog ref="viewerEl" class="v43-photo-viewer" aria-label="Xem ảnh" @close="viewer = null" @click.self="closePhoto"
-    @keydown.left.prevent="stepPhoto(-1)" @keydown.right.prevent="stepPhoto(1)">
+    @keydown.esc.stop.prevent="closePhoto" @keydown.left.prevent="stepPhoto(-1)" @keydown.right.prevent="stepPhoto(1)">
     <template v-if="viewer">
       <img :src="imageSrc(viewer.images[viewer.index]!.url)" :alt="`Ảnh ${viewer.index + 1} của tin ${viewer.title}`">
       <button type="button" class="v43-photo-btn v43-photo-close" aria-label="Đóng ảnh" @click="closePhoto">×</button>

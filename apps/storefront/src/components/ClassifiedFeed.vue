@@ -658,7 +658,7 @@ function pickTag(tag: string) { tagFilter.value = tagFilter.value === tag ? '' :
                 <span class="cf-avatar" :data-tone="authorTone(p.author)" aria-hidden="true">{{ initial(p.author) }}</span>
                 <div class="cf-who">
                   <strong>{{ p.own ? `${p.author} (bạn)` : p.author }}</strong>
-                  <span>{{ classifiedAgo(p.created, now) }} · {{ view === 'mine' ? stateLabel(p) + ' · ' : '' }}{{ classifiedRemaining(p, now) }}</span>
+                  <span>{{ classifiedAgo(p.created, now) }} · {{ view === 'mine' && classifiedState(p) === 'active' ? stateLabel(p) + ' · ' : '' }}{{ classifiedRemaining(p, now) }}</span>
                 </div>
                 <span v-if="hotIds.has(p.id)" class="cf-hotflag"><Flame :size="14" aria-hidden="true" />Hot</span>
                 <span class="cf-badge"><component :is="kindOf(p.type).icon" :size="15" aria-hidden="true" />{{ p.type }}</span>
@@ -715,15 +715,15 @@ function pickTag(tag: string) { tagFilter.value = tagFilter.value === tag ? '' :
                   </template>
                 </template>
                 <template v-else>
-                  <template v-if="reportingId === p.id">
-                    <label class="cf-reason">Lý do
+                  <div v-if="reportingId === p.id" class="cf-report">
+                    <label class="cf-reason">Lý do báo cáo
                       <select v-model="reportReason" :disabled="!!busyId">
                         <option v-for="r in CLASSIFIED_REPORT_REASONS" :key="r" :value="r">{{ r }}</option>
                       </select>
                     </label>
                     <button type="button" class="cf-act cf-act--danger" :disabled="!!busyId" @click="sendReport(p)">Gửi báo cáo</button>
                     <button type="button" class="cf-act" @click="reportingId = ''">Hủy</button>
-                  </template>
+                  </div>
                   <button v-else type="button" class="cf-act cf-act--quiet" @click="reportingId = p.id; reportReason = CLASSIFIED_REPORT_REASONS[0]"><Flag :size="18" aria-hidden="true" />Báo cáo</button>
                 </template>
               </div>

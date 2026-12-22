@@ -57,7 +57,7 @@ body:has(.cf) { overflow-x:clip; background:var(--commerce-neutral); }
 .cf-views button:hover { color:var(--commerce-ink); }
 .cf-views button[aria-pressed=true] { color:var(--commerce-ink); border-block-end-color:var(--commerce-action); }
 .cf-views button span { padding:0 7px; border-radius:999px; background:var(--commerce-neutral); font-size:var(--commerce-caption-size); }
-.cf-search { display:flex; min-inline-size:112px; align-items:center; gap:8px; flex:0 1 220px; min-block-size:40px; margin-block:4px; padding-inline:12px; border-radius:999px; background:var(--commerce-neutral); color:var(--commerce-muted); }
+.cf-search { display:flex; inline-size:220px; min-inline-size:112px; align-items:center; gap:8px; flex:0 1 220px; min-block-size:40px; margin-block:4px; padding-inline:12px; border-radius:999px; background:var(--commerce-neutral); color:var(--commerce-muted); }
 .cf-search input { flex:1; inline-size:0; min-inline-size:0; min-block-size:36px; border:0; outline:0; background:transparent; color:var(--commerce-ink); font:inherit; }
 .cf-search:focus-within { outline:2px solid var(--commerce-focus); outline-offset:2px; }
 
@@ -347,3 +347,10 @@ button.cf-reacted:focus-visible { outline:2px solid var(--commerce-focus); outli
 .cf-mentions li { display:flex; align-items:center; gap:10px; min-block-size:40px; padding-inline:8px; border-radius:var(--commerce-control-radius); cursor:pointer; }
 .cf-mentions li.is-on, .cf-mentions li:hover { background:var(--commerce-neutral); }
 .cf-mentions .cf-avatar { inline-size:28px; block-size:28px; font-size:.8rem; flex:none; }
+
+/* Report tray: reason + actions share one full-width row under the reactions, with a filled send button. */
+.cf-report { display:flex; flex:1 1 100%; flex-wrap:wrap; align-items:flex-end; gap:8px; padding:6px 8px 8px; }
+.cf-report .cf-reason { flex:1 1 220px; padding-inline:0; }
+.cf-report .cf-reason select { inline-size:100%; }
+.cf-report .cf-act--danger { background:var(--commerce-action); color:var(--commerce-paper); }
+.cf-report .cf-act--danger:hover:not(:disabled) { background:var(--commerce-action-hover); }

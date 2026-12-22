@@ -61,7 +61,7 @@ body:has(.v3-classifieds) { overflow-x:clip; }
 .v3-classifieds .cf-views button:hover { color:var(--v2-stage-cocoa); }
 .v3-classifieds .cf-views button span { padding:0 8px; border-radius:var(--v2-stage-radius-pill); background:var(--v2-stage-cream-dark); font-size:var(--v2-stage-label-size); }
 .v3-classifieds .cf-views button[aria-pressed=true] { color:var(--v2-stage-cocoa); border-block-end-color:var(--v2-stage-community); }
-.v3-classifieds .cf-search { display:flex; min-inline-size:112px; align-items:center; gap:8px; flex:0 1 220px; min-block-size:48px; padding-inline:16px; border-radius:var(--v2-stage-radius-pill); background:white; }
+.v3-classifieds .cf-search { display:flex; inline-size:220px; min-inline-size:112px; align-items:center; gap:8px; flex:0 1 220px; min-block-size:48px; padding-inline:16px; border-radius:var(--v2-stage-radius-pill); background:white; }
 .v3-classifieds .cf-search input { flex:1; inline-size:0; min-inline-size:0; min-block-size:44px; border:0; outline:0; background:transparent; color:var(--v2-stage-cocoa); font:inherit; }
 .v3-classifieds .cf-search:focus-within { outline:3px solid var(--v2-stage-cocoa); outline-offset:2px; }
 
@@ -74,7 +74,11 @@ body:has(.v3-classifieds) { overflow-x:clip; }
 .v3-classifieds .cf-cat[aria-pressed=true] { background:var(--tone); color:var(--tone-ink); }
 .v3-classifieds .cf-cat[aria-pressed=true] svg { color:inherit; }
 .v3-classifieds .cf-cat--tag { background:var(--v2-stage-cocoa); color:var(--v2-stage-cream); }
-.v3-classifieds .cf-cat--tag:hover { background:var(--v2-stage-cocoa); }
+.v3-classifieds .cf-cat--tag:hover,
+.v3-classifieds .cf-bar .cf-cat--tag,
+.v3-classifieds .cf-bar .cf-cat--tag:hover { background:var(--v2-stage-cocoa); color:var(--v2-stage-cream); }
+.v3-classifieds .cf-cat[aria-pressed=true]:hover,
+.v3-classifieds .cf-bar .cf-cat[aria-pressed=true]:hover { background:var(--tone); }
 .v3-classifieds .cf-chip { display:inline-flex; align-items:center; gap:6px; min-block-size:40px; padding-inline:14px; border:0; border-radius:var(--v2-stage-radius-pill); background:var(--v2-stage-cream); color:var(--v2-stage-cocoa); font-weight:var(--v2-weight-bold); cursor:pointer; }
 
 .v3-classifieds .cf-btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-block-size:48px; padding-inline:20px; border:2px solid var(--v2-stage-cocoa); border-radius:var(--v2-stage-radius-pill); background:white; color:var(--v2-stage-cocoa); font-weight:var(--v2-weight-bold); text-decoration:none; cursor:pointer; }
@@ -332,3 +336,10 @@ body:has(.v3-classifieds) { overflow-x:clip; }
 
 /* Ground: Rao vặt belongs to the Community family, so the route paper is the Community blush. */
 [data-storefront-design="v3"] .storefront-layout[data-stage-page="stage-classifieds"] { --v2-route-paper:var(--v2-stage-community-paper); --v2-route-tint:var(--v2-stage-community-paper); }
+
+/* Report tray: reason + actions share one full-width row under the reactions, with a filled send button. */
+.v3-classifieds .cf-report { display:flex; flex:1 1 100%; flex-wrap:wrap; align-items:flex-end; gap:8px; padding:6px 8px 8px; }
+.v3-classifieds .cf-report .cf-reason { flex:1 1 220px; padding-inline:0; }
+.v3-classifieds .cf-report .cf-reason select { inline-size:100%; }
+.v3-classifieds .cf-report .cf-act--danger { background:var(--v2-stage-community); color:var(--v2-accent-on-vivid); }
+.v3-classifieds .cf-report .cf-act--danger:hover:not(:disabled) { background:var(--v2-stage-community-shadow); }
