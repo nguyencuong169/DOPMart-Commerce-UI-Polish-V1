@@ -40,7 +40,8 @@ body:has(.v3-classifieds) { overflow-x:clip; }
 .v3-classifieds .cf-layout { display:grid; grid-template-columns:minmax(0,1fr) 320px; gap:clamp(20px,3vw,32px); align-items:start; box-sizing:border-box; inline-size:100vw; margin-inline:calc(50% - 50vw); padding-inline:var(--cf-pad); }
 .v3-classifieds .cf-layout.is-solo { grid-template-columns:minmax(0,1fr); }
 .v3-classifieds .cf-rail { display:grid; gap:14px; min-inline-size:0; position:sticky; top:calc(var(--header-height-lg, 64px) + 16px); }
-.v3-classifieds .cf-main { display:grid; gap:16px; min-inline-size:0; }
+/* Keep the stories rail scrollable without letting its intrinsic width widen every feed row. */
+.v3-classifieds .cf-main { display:grid; grid-template-columns:minmax(0,1fr); gap:16px; min-inline-size:0; }
 @media (max-width:999px) {
   .v3-classifieds .cf-layout { grid-template-columns:minmax(0,1fr); }
   .v3-classifieds .cf-rail { position:static; }

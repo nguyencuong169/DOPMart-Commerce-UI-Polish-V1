@@ -8382,9 +8382,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles-v3/pages/classified-feed.css": {
-    "mtime": 1797920251.437534,
-    "seen": 1797920266.8843634,
-    "ast_hash": "ad1dc92c3b19c511e262f1cd995af1d9",
+    "mtime": 1797920789.4965634,
+    "seen": 1797920799.8805938,
+    "ast_hash": "c76f6f7e4e959d8a9b23b1ac2684faf6",
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles/pages/classified-feed.css": {
@@ -8601,6 +8601,12 @@
     "mtime": 1797920251.4628072,
     "seen": 1797920266.8850224,
     "ast_hash": "2318ad03fc8a4be2d1f0311372801693",
+    "semantic_hash": ""
+  },
+  "apps/storefront/tests/e2e/classified-feed-layout.spec.ts": {
+    "mtime": 1797920789.4965634,
+    "seen": 1797920799.8809729,
+    "ast_hash": "6a2eb9b7804fe38c98745facdd0011e5",
     "semantic_hash": ""
   },
   "package-lock.json": {
