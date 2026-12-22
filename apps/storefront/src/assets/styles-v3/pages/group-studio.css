@@ -1211,3 +1211,13 @@
   .group-studio.gs-room-workspace[data-presentation="commerce"] .gs-room-summary--checkout { grid-template-columns:minmax(0,1fr); }
   .group-studio.gs-room-workspace[data-presentation="commerce"] .gs-room-summary--checkout > .gs-button { width:100%; }
 }
+
+/* Each photo stands on its own pack colour, as in the cart (GroupOrderPage wraps it in .gs-photo-tile). */
+.group-studio .gs-line .gs-photo-tile {
+  display:grid; place-items:center; align-self:center; overflow:hidden;
+  border-radius:var(--v2-stage-radius-input); background:var(--v2-tone-ground,var(--commerce-neutral));
+}
+.group-studio .gs-line .gs-photo-tile > .gs-photo,
+.group-studio[data-presentation="commerce"] .gs-sections .gs-line .gs-photo-tile > .gs-photo,
+.group-studio .gs-roster .gs-line .gs-photo-tile > .gs-photo { border:0; border-radius:0; background:transparent; }
+@media (max-width: 640px) { .group-studio .gs-line-edit .gs-photo-tile { grid-area:1 / 1 / 3; } }
