@@ -8112,9 +8112,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles-v3/pages/seller-console.css": {
-    "mtime": 1797915025.200399,
-    "seen": 1797915036.3341427,
-    "ast_hash": "8681c41815cfe158a555597326989a84",
+    "mtime": 1797915436.7193825,
+    "seen": 1797915480.7620702,
+    "ast_hash": "2546f02d82f143beda08a4481f5da283",
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles/pages/seller-commerce.css": {
@@ -8124,21 +8124,21 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles/pages/seller-console.css": {
-    "mtime": 1797915025.200399,
-    "seen": 1797915036.334304,
-    "ast_hash": "f2be8fe6fa6bd8a783771a95fc47f001",
+    "mtime": 1797915436.7187421,
+    "seen": 1797915480.7621665,
+    "ast_hash": "8dcc94e74a2077066cf83cfa20975e21",
     "semantic_hash": ""
   },
   "apps/storefront/src/composables/useSellerConsole.ts": {
-    "mtime": 1797915025.2005599,
-    "seen": 1797915036.3345032,
-    "ast_hash": "32a69082a910a4f2fdf76ce2bf013593",
+    "mtime": 1797915436.7167294,
+    "seen": 1797915480.7622657,
+    "ast_hash": "cdd882815be2f77e7f607f3c645a4d1c",
     "semantic_hash": ""
   },
   "apps/storefront/src/design-v3/StageSellerConsole.vue": {
-    "mtime": 1797915025.2005599,
-    "seen": 1797915036.3345594,
-    "ast_hash": "f22bea8e250b82af4784527270611deb",
+    "mtime": 1797915436.717822,
+    "seen": 1797915480.7622974,
+    "ast_hash": "eb0eaf398227341b220473e95736bf0b",
     "semantic_hash": ""
   },
   "apps/storefront/src/design-v3/StageSellerFilter.vue": {
@@ -8154,9 +8154,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/pages/SellerConsolePage.vue": {
-    "mtime": 1797915025.2005599,
-    "seen": 1797915036.3346093,
-    "ast_hash": "6559a556e90605a35efcf298acafb91e",
+    "mtime": 1797915436.717368,
+    "seen": 1797915480.7623234,
+    "ast_hash": "01dcc69d78bd8aca5a0ab253b1473130",
     "semantic_hash": ""
   },
   "apps/storefront/src/utils/sellerArtwork.ts": {
@@ -8208,9 +8208,9 @@
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/src/components/SellerConsole.vue": {
-    "mtime": 1797915025.2005599,
-    "seen": 1797915036.3353167,
-    "ast_hash": "5a60dab2916eaf1d4a7fdd4fb501f78a",
+    "mtime": 1797915436.7183022,
+    "seen": 1797915480.762563,
+    "ast_hash": "b4bc88e60363a447fba509eb1c5c38fb",
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/src/components/SellerSourceFilter.vue": {
@@ -8232,9 +8232,9 @@
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/src/styles/seller-console.css": {
-    "mtime": 1797915025.2005599,
-    "seen": 1797915036.335832,
-    "ast_hash": "4ac0904a67aa7a586d6759b48833a7c3",
+    "mtime": 1797915436.7196236,
+    "seen": 1797915480.762739,
+    "ast_hash": "6e734655457d0e7f3ec6da6dcfc7dcc2",
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/tests/seller-discovery.test.ts": {
@@ -8520,9 +8520,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/tests/sellerConsole.test.ts": {
-    "mtime": 1797915025.2005599,
-    "seen": 1797915036.3349638,
-    "ast_hash": "0da4f7db084fda54f9b8f16e9917f8a4",
+    "mtime": 1797915447.62451,
+    "seen": 1797915480.7624912,
+    "ast_hash": "e3716319a635031f335b8d3ba267f279",
     "semantic_hash": ""
   },
   "apps/storefront/src/utils/classifiedRules.ts": {
@@ -8577,6 +8577,24 @@
     "mtime": 1797915024.376352,
     "seen": 1797915036.334706,
     "ast_hash": "5354c89154ff5739106df3f779f41177",
+    "semantic_hash": ""
+  },
+  "apps/storefront/src/components/seller/SellerDiscardDialog.vue": {
+    "mtime": 1797915422.2986429,
+    "seen": 1797915480.762247,
+    "ast_hash": "4776957f887d01b81e659a62ea050e72",
+    "semantic_hash": ""
+  },
+  "apps/storefront/src/components/seller/SellerVoucherList.vue": {
+    "mtime": 1797915422.304698,
+    "seen": 1797915480.7622533,
+    "ast_hash": "c058b94a2eeb16fed40a8c94b5b38e1d",
+    "semantic_hash": ""
+  },
+  "apps/storefront/src/utils/sellerVoucherState.ts": {
+    "mtime": 1797915422.30335,
+    "seen": 1797915480.7623966,
+    "ast_hash": "c1c23935a2ee8a966784644050d1fd76",
     "semantic_hash": ""
   },
   "package-lock.json": {

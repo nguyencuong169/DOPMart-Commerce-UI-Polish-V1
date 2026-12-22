@@ -1,4 +1,4 @@
-import { computed, nextTick, onMounted, onScopeDispose, reactive, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, onScopeDispose, reactive, ref, shallowRef, watch } from 'vue';
 import { sellerOrderLinkId } from '../utils/notificationDestination';
 import { parseSellerProductFile, parseSellerProductPaste, saveSellerImportTemplate, type SellerImportPreview, type SellerImportRow } from '../utils/sellerProductImport';
 export { importActionLabels } from '../utils/sellerProductImport';
@@ -28,10 +28,11 @@ export function sellerProductStatus(row: Product): SellerProductStatus {
   if (!row.active) return 'hidden';
   return freeStock(row) > 0 ? 'active' : 'outOfStock';
 }
-type Voucher = {
+export type SellerVoucher = {
   id: string; code: string; kind: 'fixed' | 'percent'; value: number; minimum: number;
   quantityLimit: number; startsAt?: string | null; endsAt?: string | null; active: boolean;
 };
+type Voucher = SellerVoucher;
 type SellerData = { store: Shop | null; products?: Product[]; vouchers?: Voucher[] };
 type Category = { id: string; name: string };
 export type SellerPart = {
@@ -145,6 +146,30 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
   let importEpoch=0;
   const orderAction = ref<{ order: SellerPart; status: string } | null>(null);
   const stock = reactive({ delta: 0, reason: '' });
+  const profileSnapshot = () => JSON.stringify([profile.id, profile.name, profile.tagline, profile.description,
+    profile.contactInfo, profile.operationsContact, profile.dailyHours, ownerPaused.value]);
+  const savedProfile = ref(profileSnapshot());
+  const profileDirty = computed(() => profileSnapshot() !== savedProfile.value);
+  const editorSnapshot = () => JSON.stringify([productDraft.value, stockProduct.value ? stock : null, voucherDraft.value]);
+  const savedEditor = ref(editorSnapshot());
+  const editorDirty = computed(() => editorSnapshot() !== savedEditor.value ||
+    Boolean(importOpen.value && (importText.value.trim() || importBusy.value || importPreview.value)));
+  const discardAction = shallowRef<(() => void) | null>(null);
+  function withDraftConfirmation(action: () => void, leavingSection = false) {
+    if (discardAction.value || saving.value) return;
+    if (editorDirty.value || (leavingSection && tab.value === 'profile' && profileDirty.value)) {
+      discardAction.value = action;
+    } else action();
+  }
+  function keepDraft() { discardAction.value = null; }
+  function discardDraft() {
+    const action = discardAction.value;
+    discardAction.value = null;
+    action?.();
+  }
+  function requestCloseDraft() { withDraftConfirmation(clearDrafts); }
+  function reloadSeller() { return load(!profileDirty.value); }
+
   const requests = new Map<string,string>();
   let alive = true, revision = 0;
   let revealOnLoad = Boolean(focusedOrderId.value), lastRouteTarget = focusedOrderId.value, reopenRequested = false;
@@ -225,9 +250,10 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
     missingOrderId.value=linked.missing;
   }
 
-  function hydrateProfile(row: Shop) {
-    ownerPaused.value = Boolean(row.ownerPaused);
-    for (const key of Object.keys(profile) as (keyof typeof profile)[]) profile[key] = row[key] ?? '';
+  function hydrateProfile(row: Shop | null) {
+    ownerPaused.value = Boolean(row?.ownerPaused);
+    for (const key of Object.keys(profile) as (keyof typeof profile)[]) profile[key] = row?.[key] ?? '';
+    savedProfile.value = profileSnapshot();
   }
   async function load(hydrate = false) {
     const current = ++revision;
@@ -255,7 +281,7 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
         applyOrders([],{extra:null,missing:null}); history.value=null; historyRevision++; historyBusy.value=false;
         if (tab.value === 'orders') tab.value = 'profile';
       }
-      if (hydrate && view.store) hydrateProfile(view.store);
+      if (hydrate) hydrateProfile(view.store);
       needsRefresh.value = false;
       return true;
     } catch (e) {
@@ -278,6 +304,7 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
   function clearDrafts() {
     productDraft.value = null; stockProduct.value = null; voucherDraft.value = null; orderAction.value = null;
     closeImport();
+    savedEditor.value = editorSnapshot();
   }
   // The URL is a selection hint only; ownership is decided by the auth-scoped API.
   async function revealLinkedOrder(current: number) {
@@ -290,12 +317,17 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
     target?.scrollIntoView({block:'nearest',inline:'nearest',behavior:'instant'});
   }
   function openLinkedOrder(id: string|null) {
-    focusedOrderId.value=id;
-    linkedExtra.value=null; missingOrderId.value=null;
-    revealOnLoad=Boolean(id);
-    if(!id)return;
-    tab.value='orders'; orderPane.value='open'; clearDrafts(); notice.value='';
-    void load(true).then(()=>pollQueue());
+    const navigate = () => {
+      focusedOrderId.value=id;
+      linkedExtra.value=null; missingOrderId.value=null;
+      revealOnLoad=Boolean(id);
+      if(!id)return;
+      if (tab.value === 'profile') hydrateProfile(shop.value);
+      tab.value='orders'; orderPane.value='open'; clearDrafts(); notice.value='';
+      void load(true).then(()=>pollQueue());
+    };
+    if (id) withDraftConfirmation(navigate, true);
+    else navigate();
   }
   function reopenLinkedOrder() {
     if(!alive)return;
@@ -309,11 +341,14 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
   });
   function selectSection(section: typeof tab.value) {
     if (section === tab.value || saving.value || (!canOperate.value && !(canSeeOrders.value && ['profile','orders','statistics'].includes(section)))) return;
-    tab.value = section;
-    if (section === 'orders') orderPane.value = 'open';
-    clearDrafts(); notice.value = '';
-    if(section!=='orders'){ focusedOrderId.value=null; linkedExtra.value=null; missingOrderId.value=null; revealOnLoad=false; historyRevision++; historyBusy.value=false; }
-    void load(section === 'profile').then(()=>pollQueue());
+    withDraftConfirmation(() => {
+      if (tab.value === 'profile') hydrateProfile(shop.value);
+      tab.value = section;
+      if (section === 'orders') orderPane.value = 'open';
+      clearDrafts(); notice.value = '';
+      if(section!=='orders'){ focusedOrderId.value=null; linkedExtra.value=null; missingOrderId.value=null; revealOnLoad=false; historyRevision++; historyBusy.value=false; }
+      void load(section === 'profile').then(()=>pollQueue());
+    }, true);
   }
   async function mutate(path: string, method: string, body: unknown, done: string, dismiss?: () => void) {
     if (!alive || loading.value || saving.value || needsRefresh.value) return;
@@ -321,8 +356,9 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
     try {
       await request(path, method, body);
       if (!alive) return;
+      if (path === '/seller/profile' || path === '/seller/register') savedProfile.value = profileSnapshot();
       dismiss?.();
-      const refreshed = await load(tab.value === 'profile');
+      const refreshed = await load(tab.value === 'profile' && path !== '/seller/logo');
       if (alive) notice.value = refreshed ? done : done + ' Chưa tải lại được dữ liệu.';
     } catch (e) {
       if (!alive) return;
@@ -342,13 +378,19 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
   }
   async function focusEditor(id: string) { await nextTick(); if(alive) document.getElementById(id)?.focus(); }
   function editProduct(row?: Product) {
-    clearDrafts();
-    productDraft.value = row ? {...row,units:(row.units ?? []).map(u => ({...u}))} : {...blankProduct(),category:categories.value[0]?.id ?? ''};
-    void focusEditor('seller-product-name');
+    withDraftConfirmation(() => {
+      clearDrafts();
+      productDraft.value = row ? {...row,units:(row.units ?? []).map(u => ({...u}))} : {...blankProduct(),category:categories.value[0]?.id ?? ''};
+      savedEditor.value = editorSnapshot();
+      void focusEditor('seller-product-name');
+    });
   }
   function editStock(row: Product) {
-    clearDrafts(); stockProduct.value = row;
-    Object.assign(stock,{delta:0,reason:''}); void focusEditor('seller-stock-delta');
+    withDraftConfirmation(() => {
+      clearDrafts(); stockProduct.value = row;
+      Object.assign(stock,{delta:0,reason:''}); savedEditor.value = editorSnapshot();
+      void focusEditor('seller-stock-delta');
+    });
   }
   function addUnit() { productDraft.value?.units?.push({name:'',multiplier:2,price:0,isDefault:false}); }
   function saleUnits(row: Product) {
@@ -368,7 +410,11 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
   }
   function resetImportReview() { importEpoch++; importBusy.value=false; importPreview.value=null; importRows.value=[]; importError.value=''; }
   function closeImport() { resetImportReview(); importOpen.value=false; importText.value=''; }
-  function startImport() { clearDrafts(); draftExportPart.value=1; importOpen.value=true; void focusEditor('seller-import-paste'); }
+  function startImport() {
+    withDraftConfirmation(() => {
+      clearDrafts(); draftExportPart.value=1; importOpen.value=true; void focusEditor('seller-import-paste');
+    });
+  }
   async function downloadImportTemplate() {
     try { await saveSellerImportTemplate(categories.value); }
     catch(e) { if(alive&&importOpen.value)importError.value=messageFor(e); }
@@ -445,9 +491,12 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
       productId?'Đã cập nhật ảnh sản phẩm.':'Đã cập nhật logo.');
   }
   function editVoucher(row?: Voucher) {
-    clearDrafts();
-    voucherDraft.value = row ? {...row,startsAt:toLocal(row.startsAt),endsAt:toLocal(row.endsAt)} : blankVoucher();
-    void focusEditor('seller-voucher-code');
+    withDraftConfirmation(() => {
+      clearDrafts();
+      voucherDraft.value = row ? {...row,startsAt:toLocal(row.startsAt),endsAt:toLocal(row.endsAt)} : blankVoucher();
+      savedEditor.value = editorSnapshot();
+      void focusEditor('seller-voucher-code');
+    });
   }
   function readSchedule(field: 'startsAt'|'endsAt', row: Voucher) {
     const saved = data.value?.vouchers?.find(v => v.id === row.id)?.[field];
@@ -472,7 +521,7 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
     return mutate('/seller/orders/'+encodeURIComponent(action.order.id),'PATCH',{status:action.status,expectedStatus:action.order.status},
       'Đã cập nhật trạng thái đơn.',clearDrafts);
   }
-  return { importOpen, importText, importBusy, importError, importPreview, startImport, closeImport, downloadImportTemplate, downloadImportDrafts, draftExportPart, draftExportParts, importTextChanged, previewImportPaste, previewImportFile, commitImport,
+  return { discardAction, discardDraft, keepDraft, requestCloseDraft, reloadSeller, importOpen, importText, importBusy, importError, importPreview, startImport, closeImport, downloadImportTemplate, downloadImportDrafts, draftExportPart, draftExportParts, importTextChanged, previewImportPaste, previewImportFile, commitImport,
     data,categories,openOrders,historyOrders,linkedSettledOrder,orderPane,orderGroups,selectOrderPane,productSearch,productState,filteredProducts,history,historyPages,historyBusy,historyError,historySearch,historyQuery,loadHistory,searchHistory,queue,focusedOrderId,linkedOrderMissing,tab,loading,saving,error,notice,needsRefresh,shop,canOperate,canSeeOrders,ownerPaused,profile,productDraft,stockProduct,
     voucherDraft,orderAction,stock,load,clearDrafts,selectSection,saveProfile,editProduct,editStock,addUnit,
     saveProduct,saveStock,uploadImage,editVoucher,saveVoucher,confirmAction,saveOrder,freeStock };

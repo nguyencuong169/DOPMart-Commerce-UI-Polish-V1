@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import SellerDiscardDialog from '../../../../apps/storefront/src/components/seller/SellerDiscardDialog.vue';
+import SellerVoucherList from '../../../../apps/storefront/src/components/seller/SellerVoucherList.vue';
 import SellerWorkspaceHeader from '../../../../apps/storefront/src/components/seller/SellerWorkspaceHeader.vue';
 import SellerProductTools from '../../../../apps/storefront/src/components/seller/SellerProductTools.vue';
 import SellerProductList from '../../../../apps/storefront/src/components/seller/SellerProductList.vue';
@@ -13,7 +15,7 @@ import '../styles/seller-console.css';
 const props = defineProps<{ request: SellerRequest; apiBase: string; linkedOrder?: string | null }>();
 const emit = defineEmits<{ expired: [] }>();
 const imageUrl = (raw: unknown, kind: 'logo' | 'product') => sellerArtworkUrl(raw,kind,props.apiBase);
-const { importOpen, importText, importBusy, importError, importPreview, startImport, closeImport, downloadImportTemplate, downloadImportDrafts, draftExportPart, draftExportParts, importTextChanged, previewImportPaste, previewImportFile, commitImport,
+const { discardAction, keepDraft, discardDraft, requestCloseDraft, reloadSeller, importOpen, importText, importBusy, importError, importPreview, startImport, downloadImportTemplate, downloadImportDrafts, draftExportPart, draftExportParts, importTextChanged, previewImportPaste, previewImportFile, commitImport,
     data,categories,orderPane,orderGroups,selectOrderPane,productSearch,productState,filteredProducts,history,historyPages,historyBusy,historyError,historySearch,historyQuery,loadHistory,searchHistory,queue,focusedOrderId,linkedOrderMissing,tab,loading,saving,error,notice,needsRefresh,shop,canOperate,canSeeOrders,ownerPaused,profile,productDraft,stockProduct,
     voucherDraft,orderAction,stock,load,clearDrafts,selectSection,saveProfile,editProduct,editStock,addUnit,
     saveProduct,saveStock,uploadImage,editVoucher,saveVoucher,confirmAction,saveOrder,freeStock } = useSellerConsole(props.request, () => emit('expired'), () => props.linkedOrder);
@@ -23,12 +25,13 @@ const { period:statsPeriod, report:statsReport, busy:statsBusy, error:statsError
 
 <template>
 <div class="seller-console" :aria-busy="loading || saving">
+    <SellerDiscardDialog :open="Boolean(discardAction)" @keep="keepDraft" @discard="discardDraft" />
   <StatusMessage v-if="error" tone="error">{{ error }}</StatusMessage>
   <StatusMessage v-if="notice" tone="success">{{ notice }}</StatusMessage>
   <p v-if="linkedOrderMissing" id="seller-order-link-fallback" class="seller-order-link" tabindex="-1" role="status">Không tìm thấy đơn được liên kết trong danh sách của bạn.</p>
   <div v-if="loading" class="seller-controls" role="status">Đang tải gian hàng…</div>
   <div v-else-if="needsRefresh" class="seller-controls">
-    <BaseButton variant="light" :disabled="saving" @click="load(true)">Tải lại dữ liệu</BaseButton>
+    <BaseButton variant="light" :disabled="saving" @click="reloadSeller">Tải lại dữ liệu</BaseButton>
   </div>
 
   <template v-if="data">
@@ -92,7 +95,7 @@ const { period:statsPeriod, report:statsReport, busy:statsBusy, error:statsError
           </label>
           <div class="seller-controls seller-wide">
             <BaseButton type="button" :disabled="!importText.trim()" @click="previewImportPaste">Xem trước</BaseButton>
-            <BaseButton type="button" variant="light" @click="closeImport">Đóng</BaseButton>
+            <BaseButton type="button" variant="light" @click="requestCloseDraft">Đóng</BaseButton>
           </div>
         </fieldset>
         <p v-if="importBusy" role="status">Đang kiểm tra các dòng…</p>
@@ -147,7 +150,7 @@ const { period:statsPeriod, report:statsReport, busy:statsBusy, error:statsError
           </div>
         </fieldset>
         <div class="seller-controls seller-product-actions">
-          <BaseButton type="button" variant="light" :disabled="loading || saving || needsRefresh" @click="clearDrafts">Đóng</BaseButton>
+          <BaseButton type="button" variant="light" :disabled="loading || saving || needsRefresh" @click="requestCloseDraft">Đóng</BaseButton>
           <BaseButton type="submit" :disabled="loading || saving || needsRefresh">Lưu sản phẩm</BaseButton>
         </div>
       </form>
@@ -157,7 +160,7 @@ const { period:statsPeriod, report:statsReport, busy:statsBusy, error:statsError
         <fieldset class="seller-fields" :disabled="loading || saving || needsRefresh">
           <label>Số lượng thay đổi <input id="seller-stock-delta" v-model.number="stock.delta" type="number" step="1" required :min="-freeStock(stockProduct)" /><small>Số dương để nhập, số âm để giảm tồn khả dụng.</small></label>
           <label>Lý do <input v-model.trim="stock.reason" required maxlength="180" /></label>
-          <div class="seller-controls seller-wide"><BaseButton type="submit" :disabled="!stock.delta">Xác nhận cập nhật tồn</BaseButton><BaseButton variant="light" @click="clearDrafts">Đóng</BaseButton></div>
+          <div class="seller-controls seller-wide"><BaseButton type="submit" :disabled="!stock.delta">Xác nhận cập nhật tồn</BaseButton><BaseButton variant="light" @click="requestCloseDraft">Đóng</BaseButton></div>
         </fieldset>
       </form>
       <SellerProductList :items="filteredProducts" :has-products="Boolean(data.products?.length)"
@@ -218,18 +221,11 @@ const { period:statsPeriod, report:statsReport, busy:statsBusy, error:statsError
           <label class="seller-check"><input v-model="voucherDraft.active" type="checkbox" /> Bật voucher</label>
           <label>Bắt đầu (giờ Việt Nam) <input v-model="voucherDraft.startsAt" type="datetime-local" /></label>
           <label>Kết thúc (giờ Việt Nam) <input v-model="voucherDraft.endsAt" type="datetime-local" /></label>
-          <div class="seller-controls seller-wide"><BaseButton type="submit">Lưu voucher</BaseButton><BaseButton variant="light" @click="clearDrafts">Đóng</BaseButton></div>
+          <div class="seller-controls seller-wide"><BaseButton type="submit">Lưu voucher</BaseButton><BaseButton variant="light" @click="requestCloseDraft">Đóng</BaseButton></div>
         </fieldset>
       </form>
       <p v-if="!data.vouchers?.length && !voucherDraft" class="seller-empty">Quầy chưa có voucher.</p>
-      <ul class="seller-list">
-        <li v-for="voucher in data.vouchers" :key="voucher.id" class="seller-row seller-voucher-row">
-          <span class="seller-voucher-value">−{{ voucher.kind === 'percent' ? voucher.value + '%' : sellerVnd(voucher.value) }}</span>
-          <div><strong>{{ voucher.code }}</strong><p>Đơn quầy từ {{ sellerVnd(voucher.minimum) }} <span v-if="voucher.endsAt">· Đến {{ sellerDate(voucher.endsAt) }}</span></p></div>
-          <span class="seller-voucher-state" :data-active="voucher.active">{{ voucher.active ? 'Đã bật' : 'Đã tắt' }}</span>
-          <BaseButton variant="light" :disabled="loading || saving || needsRefresh" @click="editVoucher(voucher)">Sửa</BaseButton>
-        </li>
-      </ul>
+      <SellerVoucherList :items="data.vouchers ?? []" :busy="loading || saving || needsRefresh" @edit="editVoucher" />
     </section>
 
     <section v-else class="content-card seller-panel">

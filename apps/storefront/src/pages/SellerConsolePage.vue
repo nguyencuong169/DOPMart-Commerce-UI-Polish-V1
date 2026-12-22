@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import SellerDiscardDialog from '../components/seller/SellerDiscardDialog.vue';
+import SellerVoucherList from '../components/seller/SellerVoucherList.vue';
 import SellerWorkspaceHeader from '../components/seller/SellerWorkspaceHeader.vue';
 import SellerProductTools from '../components/seller/SellerProductTools.vue';
 import SellerProductList from '../components/seller/SellerProductList.vue';
@@ -17,7 +19,7 @@ import '../assets/styles/pages/seller-console.css';
 const router=useRouter(), route=useRoute();
 watch(connected,value=>{if(!value)void router.replace({name:'login',query:{redirect:route.fullPath}});});
 const imageUrl = (raw: unknown, kind: 'logo' | 'product') => sellerArtworkUrl(raw, kind, resolveApiBaseUrl(import.meta.env.VITE_API_BASE_URL));
-const { importOpen, importText, importBusy, importError, importPreview, startImport, closeImport, downloadImportTemplate, downloadImportDrafts, draftExportPart, draftExportParts, importTextChanged, previewImportPaste, previewImportFile, commitImport,
+const { discardAction, keepDraft, discardDraft, requestCloseDraft, reloadSeller, importOpen, importText, importBusy, importError, importPreview, startImport, downloadImportTemplate, downloadImportDrafts, draftExportPart, draftExportParts, importTextChanged, previewImportPaste, previewImportFile, commitImport,
     data,categories,orderPane,orderGroups,selectOrderPane,productSearch,productState,filteredProducts,history,historyPages,historyBusy,historyError,historySearch,historyQuery,loadHistory,searchHistory,queue,focusedOrderId,linkedOrderMissing,tab,loading,saving,error,notice,needsRefresh,shop,canOperate,canSeeOrders,ownerPaused,profile,productDraft,stockProduct,
     voucherDraft,orderAction,stock,load,clearDrafts,selectSection,saveProfile,editProduct,editStock,addUnit,
     saveProduct,saveStock,uploadImage,editVoucher,saveVoucher,confirmAction,saveOrder,freeStock } = useSellerConsole(request, undefined, () => route.name === 'seller' ? route.query.order : null);
@@ -32,6 +34,7 @@ const { period:statsPeriod, report:statsReport, busy:statsBusy, error:statsError
       <div class="customer26-layout">
         <CustomerNav current="seller" />
 <div class="seller-console" :aria-busy="loading || saving">
+    <SellerDiscardDialog :open="Boolean(discardAction)" @keep="keepDraft" @discard="discardDraft" />
     <SellerWorkspaceHeader :name="shop?.name" :logo="imageUrl(shop?.logoPath, 'logo')"
       :status="shop?.status" :paused="shop?.ownerPaused" :can-operate="canOperate" :can-see-orders="canSeeOrders"
       :saving="saving" :active="tab" :pending="queue?.pending ?? 0" @navigate="selectSection" />
@@ -40,7 +43,7 @@ const { period:statsPeriod, report:statsReport, busy:statsBusy, error:statsError
   <p v-if="linkedOrderMissing" id="seller-order-link-fallback" class="seller-order-link" tabindex="-1" role="status">Không tìm thấy đơn được liên kết trong danh sách của bạn.</p>
   <div v-if="loading" class="seller-controls" role="status">Đang tải gian hàng…</div>
   <div v-else-if="needsRefresh" class="seller-controls">
-    <button type="button" class="purchase-btn purchase-btn-outline" :disabled="saving" @click="load(true)">Tải lại dữ liệu</button>
+    <button type="button" class="purchase-btn purchase-btn-outline" :disabled="saving" @click="reloadSeller">Tải lại dữ liệu</button>
   </div>
 
   <template v-if="data">
@@ -102,7 +105,7 @@ const { period:statsPeriod, report:statsReport, busy:statsBusy, error:statsError
           </label>
           <div class="seller-controls seller-wide">
             <button type="button" class="purchase-btn purchase-btn-primary" :disabled="!importText.trim()" @click="previewImportPaste">Xem trước</button>
-            <button type="button" class="purchase-btn purchase-btn-outline" @click="closeImport">Đóng</button>
+            <button type="button" class="purchase-btn purchase-btn-outline" @click="requestCloseDraft">Đóng</button>
           </div>
         </fieldset>
         <p v-if="importBusy" role="status">Đang kiểm tra các dòng…</p>
@@ -155,7 +158,7 @@ const { period:statsPeriod, report:statsReport, busy:statsBusy, error:statsError
             </div>
             <button type="button" class="purchase-btn purchase-btn-outline" :disabled="(productDraft.units?.length ?? 0) >= 11" @click="addUnit">Thêm quy cách</button>
           </div>
-          <div class="seller-controls seller-wide"><button class="purchase-btn purchase-btn-primary" type="submit">Lưu sản phẩm</button><button type="button" class="purchase-btn purchase-btn-outline" @click="clearDrafts">Đóng</button></div>
+          <div class="seller-controls seller-wide"><button class="purchase-btn purchase-btn-primary" type="submit">Lưu sản phẩm</button><button type="button" class="purchase-btn purchase-btn-outline" @click="requestCloseDraft">Đóng</button></div>
         </fieldset>
       </form>
       <form v-if="stockProduct" class="seller-editor" @submit.prevent="saveStock">
@@ -164,7 +167,7 @@ const { period:statsPeriod, report:statsReport, busy:statsBusy, error:statsError
         <fieldset class="seller-fields" :disabled="loading || saving || needsRefresh">
           <label>Số lượng thay đổi <input id="seller-stock-delta" v-model.number="stock.delta" type="number" step="1" required :min="-freeStock(stockProduct)" /><small>Số dương để nhập, số âm để giảm tồn khả dụng.</small></label>
           <label>Lý do <input v-model.trim="stock.reason" required maxlength="180" /></label>
-          <div class="seller-controls seller-wide"><button class="purchase-btn purchase-btn-primary" type="submit" :disabled="!stock.delta">Xác nhận cập nhật tồn</button><button type="button" class="purchase-btn purchase-btn-outline" @click="clearDrafts">Đóng</button></div>
+          <div class="seller-controls seller-wide"><button class="purchase-btn purchase-btn-primary" type="submit" :disabled="!stock.delta">Xác nhận cập nhật tồn</button><button type="button" class="purchase-btn purchase-btn-outline" @click="requestCloseDraft">Đóng</button></div>
         </fieldset>
       </form>
       <SellerProductList :items="filteredProducts" :has-products="Boolean(data.products?.length)"
@@ -225,18 +228,11 @@ const { period:statsPeriod, report:statsReport, busy:statsBusy, error:statsError
           <label class="seller-check"><input v-model="voucherDraft.active" type="checkbox" /> Bật voucher</label>
           <label>Bắt đầu (giờ Việt Nam) <input v-model="voucherDraft.startsAt" type="datetime-local" /></label>
           <label>Kết thúc (giờ Việt Nam) <input v-model="voucherDraft.endsAt" type="datetime-local" /></label>
-          <div class="seller-controls seller-wide"><button class="purchase-btn purchase-btn-primary" type="submit">Lưu voucher</button><button type="button" class="purchase-btn purchase-btn-outline" @click="clearDrafts">Đóng</button></div>
+          <div class="seller-controls seller-wide"><button class="purchase-btn purchase-btn-primary" type="submit">Lưu voucher</button><button type="button" class="purchase-btn purchase-btn-outline" @click="requestCloseDraft">Đóng</button></div>
         </fieldset>
       </form>
       <p v-if="!data.vouchers?.length && !voucherDraft" class="seller-empty">Quầy chưa có voucher.</p>
-      <ul class="seller-list">
-        <li v-for="voucher in data.vouchers" :key="voucher.id" class="seller-row seller-voucher-row">
-          <span class="seller-voucher-value">−{{ voucher.kind === 'percent' ? voucher.value + '%' : sellerVnd(voucher.value) }}</span>
-          <div><strong>{{ voucher.code }}</strong><p>Đơn quầy từ {{ sellerVnd(voucher.minimum) }} <span v-if="voucher.endsAt">· Đến {{ sellerDate(voucher.endsAt) }}</span></p></div>
-          <span class="seller-voucher-state" :data-active="voucher.active">{{ voucher.active ? 'Đã bật' : 'Đã tắt' }}</span>
-          <button type="button" class="purchase-btn purchase-btn-outline" :disabled="loading || saving || needsRefresh" @click="editVoucher(voucher)">Sửa</button>
-        </li>
-      </ul>
+      <SellerVoucherList :items="data.vouchers ?? []" :busy="loading || saving || needsRefresh" @edit="editVoucher" />
     </section>
 
     <section v-else class="purchase-panel seller-panel">

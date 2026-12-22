@@ -1,5 +1,6 @@
 import { createRenderer, h, nextTick } from 'vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { nextSellerVoucherBoundary, sellerVoucherState } from '../src/utils/sellerVoucherState';
 import { sellerProductStatus, sellerProductStatuses, useSellerConsole, type SellerPart, type SellerRequest } from '../src/composables/useSellerConsole';
 
 const order: SellerPart = {
@@ -83,6 +84,61 @@ describe('seller console shared by V1, V3 and V43',()=>{
     expect(ui.orderGroups.value).toEqual([{kind:'history',rows:[cancelled]}]);
     ui.selectOrderPane('open');
     expect(ui.orderGroups.value).toEqual([{kind:'linked',rows:[cancelled]},{kind:'open',rows:[]}]);
+  });
+
+  it('keeps dirty product fields unless the owner confirms switching tabs or closing',async()=>{
+    const calls=vi.fn((path:string)=>path==='/seller'?seller:path==='/categories'?[]:{pending:0,open:0});
+    const {ui}=mount(async<T>(path:string)=>calls(path) as T);
+    await vi.waitFor(()=>expect(ui.loading.value).toBe(false));
+    ui.selectSection('products');
+    await vi.waitFor(()=>expect(ui.loading.value).toBe(false));
+    ui.editProduct();
+    ui.productDraft.value!.name='Chưa lưu';
+    calls.mockClear();
+    ui.selectSection('vouchers');
+    expect(ui.discardAction.value).not.toBeNull();
+    expect(ui.tab.value).toBe('products');
+    ui.keepDraft();
+    expect(ui.productDraft.value?.name).toBe('Chưa lưu');
+    expect(calls).not.toHaveBeenCalled();
+
+    ui.requestCloseDraft();
+    ui.keepDraft();
+    expect(ui.productDraft.value?.name).toBe('Chưa lưu');
+    ui.selectSection('vouchers');
+    ui.discardDraft();
+    await vi.waitFor(()=>expect(ui.loading.value).toBe(false));
+    expect(ui.tab.value).toBe('vouchers');
+    expect(ui.productDraft.value).toBeNull();
+    expect(calls).toHaveBeenCalledWith('/seller');
+
+    ui.editVoucher(voucher);
+    ui.voucherDraft.value!.value=2500;
+    ui.voucherDraft.value!.value=voucher.value;
+    ui.selectSection('profile');
+    expect(ui.discardAction.value).toBeNull();
+    await vi.waitFor(()=>expect(ui.loading.value).toBe(false));
+    ui.profile.name='Chủ quầy đang sửa';
+    ui.selectSection('products');
+    ui.keepDraft();
+    expect(ui.profile.name).toBe('Chủ quầy đang sửa');
+    ui.selectSection('products');
+    ui.discardDraft();
+    expect(ui.profile.name).toBe(seller.store.name);
+  });
+
+  it('classifies voucher dates at the exact checkout boundaries',()=>{
+    const start=Date.parse('2026-12-22T05:00:00Z'), end=start+60_000;
+    const item={active:true,startsAt:new Date(start).toISOString(),endsAt:new Date(end).toISOString()};
+    expect(sellerVoucherState(item,start-1)).toBe('scheduled');
+    expect(sellerVoucherState(item,start)).toBe('active');
+    expect(sellerVoucherState(item,end-1)).toBe('active');
+    expect(sellerVoucherState(item,end)).toBe('expired');
+    expect(sellerVoucherState({...item,active:false},end)).toBe('disabled');
+    expect(sellerVoucherState({active:true},end)).toBe('active');
+    expect(nextSellerVoucherBoundary([item],start-1)).toBe(start);
+    expect(nextSellerVoucherBoundary([item],start)).toBe(end);
+    expect(nextSellerVoucherBoundary([item],end)).toBeNull();
   });
 
   it('saves explicit voucher fields, preserving the code, owner and unchanged timestamp',async()=>{

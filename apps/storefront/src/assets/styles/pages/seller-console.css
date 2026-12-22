@@ -266,3 +266,18 @@
 @container seller-workspace (max-width:610px) {
   .seller-page .seller-console .seller-profile-grid { grid-template-columns:minmax(0,1fr); }
 }
+
+.seller-page .seller-console .seller-discard-dialog {
+  width:min(25rem,calc(100% - 28px)); max-height:calc(100% - 28px); overflow:auto;
+  border:1px solid var(--seller-field); margin:auto; padding:clamp(14px,3vw,22px);
+  border-radius:14px; background:var(--seller-paper); color:var(--seller-ink);
+}
+.seller-page .seller-console .seller-discard-dialog::backdrop { background:color-mix(in srgb, var(--commerce-ink) 58%, transparent); }
+.seller-page .seller-console .seller-discard-dialog h2 { color:var(--seller-ink); font-size:1.18rem; margin:0; }
+.seller-page .seller-console .seller-discard-dialog p { margin:6px 0 16px; color:var(--seller-muted); line-height:1.45; }
+.seller-page .seller-console .seller-discard-actions { display:flex; justify-content:flex-end; gap:8px; flex-wrap:wrap; }
+.seller-page .seller-console .seller-voucher-list { list-style:none; margin:0; padding:0; }
+.seller-page .seller-console .seller-voucher-list li { padding-block:8px; border-block-start:1px solid var(--seller-line); }
+.seller-page .seller-console .seller-voucher-copy { min-width:0; overflow-wrap:anywhere; }
+.seller-page .seller-console .seller-voucher-copy small { display:block; margin-top:2px; color:var(--seller-muted); font-size:.78rem; }
+.seller-page .seller-console .seller-voucher-state:is([data-state=expired],[data-state=scheduled]) { border-color:var(--seller-field); }
