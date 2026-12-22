@@ -82,7 +82,7 @@
   color: #fff;
   margin: 0;
   text-shadow: 0 3px 28px #0002;
-  animation: campaign-copy-enter 340ms var(--ease-out) 45ms both;
+  animation: campaign-copy-enter var(--v2-stage-enter) var(--ease-out) 45ms both;
 }
 .campaign-title span { display: block; white-space: nowrap; }
 .campaign-accent { color: var(--campaign-accent); }
@@ -94,7 +94,7 @@
   color: var(--campaign-muted);
   font-weight: var(--v2-weight-regular);
   text-wrap: pretty;
-  animation: campaign-copy-enter 340ms var(--ease-out) 90ms both;
+  animation: campaign-copy-enter var(--v2-stage-enter) var(--ease-out) var(--v2-stage-press) both;
 }
 .campaign-cta {
   display: inline-flex;
@@ -104,18 +104,18 @@
   min-height: 52px;
   padding: 11px 18px 11px 22px;
   border: 1px solid transparent;
-  border-radius: 999px;
+  border-radius: var(--v2-stage-radius-pill);
   background: var(--commerce-paper);
   color: var(--commerce-action);
   font-size: var(--v2-text-secondary);
   font-weight: var(--v2-weight-bold);
   box-shadow: 0 8px 20px #22112129;
   cursor: pointer;
-  transition: background-color 180ms var(--ease-out), color 180ms var(--ease-out), transform 180ms var(--ease-out), box-shadow 180ms var(--ease-out);
-  animation: campaign-copy-enter 340ms var(--ease-out) 135ms both;
+  transition: background-color var(--v2-stage-hover) var(--ease-out), color var(--v2-stage-hover) var(--ease-out), transform var(--v2-stage-hover) var(--ease-out), box-shadow var(--v2-stage-hover) var(--ease-out);
+  animation: campaign-copy-enter var(--v2-stage-enter) var(--ease-out) var(--v2-stage-press) both;
 }
 .campaign-cta svg {
-  transition: transform 180ms var(--ease-out);
+  transition: transform var(--v2-stage-hover) var(--ease-out);
 }
 @media (hover: hover) and (pointer: fine) {
   .campaign-cta:hover { background: var(--commerce-neutral); color: var(--commerce-action-hover); transform: translateY(-2px); }
@@ -125,7 +125,7 @@
 .campaign-signature {
   display: grid;
   gap: 5px;
-  animation: campaign-copy-enter 340ms var(--ease-out) 175ms both;
+  animation: campaign-copy-enter var(--v2-stage-enter) var(--ease-out) var(--v2-stage-hover) both;
 }
 .campaign-note { margin: 0; color: var(--campaign-muted); font-size: var(--v2-stage-label-size); line-height: 1.4; }
 .campaign-philosophy {
@@ -150,7 +150,7 @@
   pointer-events: none;
   overflow: visible;
   margin-left: -2%;
-  animation: campaign-art-enter 380ms var(--ease-out) both;
+  animation: campaign-art-enter var(--v2-stage-enter) var(--ease-out) both;
 }
 .campaign-glow {
   position: absolute;
@@ -290,7 +290,7 @@
 }
 .campaign-pagination {
   display: flex; align-items: center; gap: 0; padding: 2px 4px;
-  border-radius: 40px; background: #00193255; border: 1px solid #fff4;
+  border-radius: var(--v2-stage-radius-feature); background: #00193255; border: 1px solid #fff4;
   -webkit-backdrop-filter: blur(7px); backdrop-filter: blur(7px);
 }
 .campaign-navigation button {
@@ -374,7 +374,7 @@
     align-self: flex-start;
     margin-inline-start: -9px;
     padding: 5px 9px;
-    border-radius: 10px;
+    border-radius: var(--v2-stage-radius-input);
     background: color-mix(in srgb, var(--campaign-masthead-ink, var(--commerce-action-hover)) 88%, transparent);
   }
   .campaign-note { display: none; }
@@ -477,7 +477,7 @@
   #hero-section .campaign-navigation {
     grid-area: 3 / 2; position: static; inset: auto; justify-self: end; align-self: start;
     display: flex; gap: 0; margin-top: 3px;
-    background: color-mix(in srgb, var(--commerce-ink) 15%, transparent); border-radius: 999px;
+    background: color-mix(in srgb, var(--commerce-ink) 15%, transparent); border-radius: var(--v2-stage-radius-pill);
   }
   #hero-section .campaign-pagination { padding: 0; gap: 0; }
   #hero-section .campaign-counter { min-width: 25px; color: var(--commerce-paper); font-size: var(--v2-stage-label-size); }

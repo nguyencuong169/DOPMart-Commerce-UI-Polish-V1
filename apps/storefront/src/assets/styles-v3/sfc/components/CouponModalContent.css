@@ -12,7 +12,7 @@
   gap: 10px;
   padding: 10px 12px;
   border: 1px solid var(--border-hairline);
-  border-radius: 12px;
+  border-radius: var(--v2-stage-radius-input);
   background-color: var(--bg-page);
   cursor: pointer;
   text-align: left;

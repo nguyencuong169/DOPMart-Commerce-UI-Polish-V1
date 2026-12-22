@@ -420,7 +420,7 @@ h6 {
   text-align: center;
   text-decoration: none;
   cursor: pointer;
-  transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out), border-color 160ms var(--ease-out), transform 160ms var(--ease-out), box-shadow 160ms var(--ease-out);
+  transition: background-color var(--v2-stage-hover) var(--ease-out), color var(--v2-stage-hover) var(--ease-out), border-color var(--v2-stage-hover) var(--ease-out), transform var(--v2-stage-hover) var(--ease-out), box-shadow var(--v2-stage-hover) var(--ease-out);
 }
 
 .purchase-btn svg,
@@ -516,7 +516,7 @@ h6 {
   grid-template-columns: 44px 30px 44px;
   align-items: stretch;
   border: 1px solid var(--commerce-line);
-  border-radius: 9px;
+  border-radius: var(--v2-stage-radius-input);
   background: var(--commerce-paper);
   min-width: 0;
   width: fit-content;
@@ -1211,19 +1211,19 @@ h6 {
 .purchase-summary :is(.summary-total-row, .purchase-estimate) {
   background: var(--commerce-neutral);
   border: 1px solid var(--commerce-line);
-  border-radius: 12px;
+  border-radius: var(--v2-stage-radius-input);
   padding: 12px 14px;
   margin-top: 14px;
 }
 
 .storefront-content .purchase-text-link {
-  border-radius: 8px;
+  border-radius: var(--v2-stage-radius-input);
   padding: 5px 10px;
   margin-inline: -6px;
   font-size: var(--v2-text-secondary);
   font-weight: var(--v2-weight-bold);
   text-decoration: none;
-  transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out);
+  transition: background-color var(--v2-stage-hover) var(--ease-out), color var(--v2-stage-hover) var(--ease-out);
 }
 
 @media (hover: hover) {

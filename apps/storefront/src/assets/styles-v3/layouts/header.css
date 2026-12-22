@@ -308,7 +308,7 @@
   font-weight: var(--v2-weight-semibold);
   font-size: var(--v2-text-secondary);
   cursor: pointer;
-  transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out), transform 140ms var(--ease-out);
+  transition: background-color 150ms var(--ease-out), color 150ms var(--ease-out), transform var(--v2-stage-press) var(--ease-out);
 }
 
 .commerce-search-submit:hover {
@@ -354,9 +354,9 @@
   backdrop-filter: blur(14px) saturate(1.15);
   z-index: var(--z-sticky);
   transition:
-    background-color 220ms var(--ease-out),
-    border-color 220ms var(--ease-out),
-    box-shadow 220ms var(--ease-out);
+    background-color var(--v2-stage-hover) var(--ease-out),
+    border-color var(--v2-stage-hover) var(--ease-out),
+    box-shadow var(--v2-stage-hover) var(--ease-out);
 }
 
 .commerce-clear {
@@ -376,7 +376,7 @@
   box-shadow: none;
   border-radius: var(--commerce-control-radius);
   color: var(--commerce-ink);
-  transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out), border-color 160ms var(--ease-out), transform 140ms var(--ease-out);
+  transition: background-color var(--v2-stage-hover) var(--ease-out), color var(--v2-stage-hover) var(--ease-out), border-color var(--v2-stage-hover) var(--ease-out), transform var(--v2-stage-press) var(--ease-out);
 }
 
 .commerce-header .icon-btn:active {
@@ -443,7 +443,7 @@
 .commerce-cart-link .badge-dot {
   background: var(--commerce-action);
   color: var(--commerce-paper);
-  transition: background-color 160ms ease, color 160ms ease;
+  transition: background-color var(--v2-stage-hover) ease, color var(--v2-stage-hover) ease;
 }
 
 @media (max-width: 959px) {
@@ -593,7 +593,7 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
   background: var(--commerce-paper);
   gap: 12px;
   overscroll-behavior: contain;
-  transition: transform var(--motion-normal) var(--ease-out),visibility 0s linear .25s;
+  transition: transform var(--motion-normal) var(--ease-out),visibility 0s linear var(--v2-stage-enter);
 }
 
 .mobile-drawer.open {
@@ -630,12 +630,12 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
   min-height: 44px;
   padding: 8px 10px;
   border: 1px solid var(--commerce-line);
-  border-radius: 10px;
+  border-radius: var(--v2-stage-radius-input);
   background: var(--commerce-neutral);
   color: var(--commerce-ink);
   font: var(--v2-weight-semibold) 13px/1.25 var(--font-body);
   text-align: left;
-  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+  transition: background-color var(--v2-stage-press) ease, border-color var(--v2-stage-press) ease, color var(--v2-stage-press) ease;
 }
 
 .mobile-drawer .drawer-quick-btn svg {
@@ -680,7 +680,7 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
   background: transparent;
   color: var(--commerce-ink);
   font: var(--v2-weight-semibold) 13.5px/1.35 var(--font-body);
-  transition: background-color 140ms ease, color 140ms ease;
+  transition: background-color var(--v2-stage-press) ease, color var(--v2-stage-press) ease;
 }
 
 .mobile-drawer .drawer-link > svg {
@@ -720,7 +720,7 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
 .commerce231-drawer-count {
   margin-left: auto;
   padding: 2px 7px;
-  border-radius: 9999px;
+  border-radius: var(--v2-stage-radius-pill);
   background: color-mix(in srgb, var(--commerce-action) 12%, transparent);
   color: var(--commerce-action);
   font-size: var(--v2-stage-label-size);
@@ -819,8 +819,8 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
     height: 44px;
     min-width: 44px;
     min-height: 44px;
-    border-radius: 10px;
-    transition: opacity 150ms ease, transform 180ms ease;
+    border-radius: var(--v2-stage-radius-input);
+    transition: opacity 150ms ease, transform var(--v2-stage-hover) ease;
   }
   .site-header.commerce-header.mobile-search-active .mobile-menu-btn {
     display: none;
@@ -850,7 +850,7 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
     min-width: 44px;
     min-height: 44px;
     padding: 0;
-    border-radius: 10px;
+    border-radius: var(--v2-stage-radius-input);
     border: 1px solid transparent;
     background: transparent;
     color: var(--commerce-ink);
@@ -867,7 +867,7 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
     right: 6px;
     width: 7px;
     height: 7px;
-    border-radius: 9999px;
+    border-radius: var(--v2-stage-radius-pill);
     background: var(--commerce-action);
     box-shadow: 0 0 0 1.5px var(--commerce-paper);
   }
@@ -928,20 +928,20 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
-    transition: left 220ms cubic-bezier(0.16, 1, 0.3, 1), opacity 160ms ease, visibility 0s linear 220ms;
+    transition: left var(--v2-stage-hover) cubic-bezier(0.16, 1, 0.3, 1), opacity var(--v2-stage-hover) ease, visibility 0s linear var(--v2-stage-hover);
   }
   .site-header.commerce-header .header-search.commerce-search.mobile-search-open {
     left: 118px;
     opacity: 1;
     visibility: visible;
     pointer-events: auto;
-    transition: left 220ms cubic-bezier(0.16, 1, 0.3, 1), opacity 160ms ease, visibility 0s linear 0s;
+    transition: left var(--v2-stage-hover) cubic-bezier(0.16, 1, 0.3, 1), opacity var(--v2-stage-hover) ease, visibility 0s linear 0s;
   }
   .commerce-header .commerce-search .search-field {
     width: 100%;
     height: 40px;
     min-height: 40px;
-    border-radius: 10px;
+    border-radius: var(--v2-stage-radius-input);
     font-size: var(--v2-text-secondary);
     padding-left: 32px;
     padding-right: 40px;
@@ -1084,7 +1084,7 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
   font-weight: var(--v2-weight-semibold);
   line-height: 1;
   text-decoration: none;
-  transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out), border-color 160ms var(--ease-out), transform 140ms var(--ease-out);
+  transition: background-color var(--v2-stage-hover) var(--ease-out), color var(--v2-stage-hover) var(--ease-out), border-color var(--v2-stage-hover) var(--ease-out), transform var(--v2-stage-press) var(--ease-out);
 }
 
 .commerce-header .commerce-primary-nav a:active {
@@ -1153,7 +1153,7 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
 .customer26 .customer26-nav a,
 .customer26 .customer26-filters button {
   font-weight: var(--v2-weight-semibold);
-  transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out), border-color 160ms var(--ease-out);
+  transition: background-color var(--v2-stage-hover) var(--ease-out), color var(--v2-stage-hover) var(--ease-out), border-color var(--v2-stage-hover) var(--ease-out);
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -167,7 +167,7 @@
 .purchase-skeleton-line {
   height: 44px;
   margin: 14px 0;
-  border-radius: 8px;
+  border-radius: var(--v2-stage-radius-input);
 }
 
 .commerce-product-card.commerce27-card-skeleton {
@@ -178,7 +178,7 @@
 .commerce27-skeleton-media {
   width: 100%;
   aspect-ratio: 1;
-  border-radius: 10px;
+  border-radius: var(--v2-stage-radius-input);
 }
 
 .commerce27-skeleton-copy {
@@ -205,7 +205,7 @@
 .commerce27-skeleton-button {
   height: 44px;
   margin: 0 3px;
-  border-radius: 8px;
+  border-radius: var(--v2-stage-radius-input);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -224,7 +224,7 @@
   padding: 10px 10px 10px 14px;
   white-space: normal;
   overflow: visible;
-  border-radius: 13px;
+  border-radius: var(--v2-stage-radius-input);
   background: var(--commerce-ink);
   color: var(--commerce-paper);
   border: 1px solid color-mix(in srgb, var(--commerce-paper) 14%, transparent);
@@ -273,7 +273,7 @@
   display: grid;
   place-items: center;
   color: var(--commerce-paper);
-  border-radius: 8px;
+  border-radius: var(--v2-stage-radius-input);
   background: color-mix(in srgb, var(--commerce-paper) 9%, transparent);
 }
 
@@ -357,7 +357,7 @@
 .pdp211-dialog-inner {
   position: relative;
   background: var(--commerce-canvas);
-  border-radius: 14px;
+  border-radius: var(--v2-stage-radius-input);
   padding: 14px;
   text-align: center;
 }
@@ -391,7 +391,7 @@
   color: var(--commerce-action-hover);
   padding: 10px 12px;
   border: 1px solid var(--commerce-action);
-  border-radius: 8px;
+  border-radius: var(--v2-stage-radius-input);
   font-size: var(--v2-stage-label-size);
   line-height: 1.5;
   margin: 0 0 14px;
@@ -422,7 +422,7 @@
   padding: 0 11px;
   background: var(--commerce-paper);
   color: var(--commerce-action-hover);
-  border-radius: 8px;
+  border-radius: var(--v2-stage-radius-input);
   font-weight: var(--v2-weight-bold);
   text-decoration: none;
   white-space: nowrap;
@@ -629,10 +629,10 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .commerce233-count.show {
-    animation: commerce233-count-in 240ms var(--ease-out) both;
+    animation: commerce233-count-in var(--v2-stage-enter) var(--ease-out) both;
   }
   #pdp-view .commerce233-confirmed svg {
-    animation: commerce233-confirm-in 210ms var(--ease-out) both;
+    animation: commerce233-confirm-in var(--v2-stage-hover) var(--ease-out) both;
   }
 }
 
@@ -671,7 +671,7 @@
     inset: 0;
     background: color-mix(in srgb, var(--commerce-ink) 46%, transparent);
     z-index: calc(var(--z-drawer) + 1);
-    animation: commerceFadeIn 160ms ease;
+    animation: commerceFadeIn var(--v2-stage-hover) ease;
   }
   .commerce27-toast.toast-msg,
   .commerce27-toast.toast-msg:has(.commerce215-toast-action) {
@@ -681,7 +681,7 @@
     width: calc(100vw - 24px);
     max-width: 460px;
     padding: 8px 10px 8px 12px;
-    border-radius: 12px;
+    border-radius: var(--v2-stage-radius-input);
     font-size: var(--v2-stage-label-size);
     line-height: 1.35;
     top: 58px;
@@ -713,7 +713,7 @@
     font-size: var(--v2-stage-label-size);
     font-weight: var(--v2-weight-bold);
     white-space: nowrap;
-    border-radius: 8px;
+    border-radius: var(--v2-stage-radius-input);
     background: var(--commerce-paper);
     color: var(--commerce-ink);
   }
@@ -723,7 +723,7 @@
     height: 40px;
     min-width: 40px;
     min-height: 40px;
-    border-radius: 8px;
+    border-radius: var(--v2-stage-radius-input);
   }
 }
 

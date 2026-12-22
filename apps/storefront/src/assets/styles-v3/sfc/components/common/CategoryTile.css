@@ -23,7 +23,7 @@
   pointer-events: none;
   user-select: none;
   -webkit-user-drag: none;
-  transition: transform 240ms cubic-bezier(.22, 1, .36, 1);
+  transition: transform var(--v2-stage-enter) cubic-bezier(.22, 1, .36, 1);
 }
 
 @media (hover: hover) {
@@ -51,7 +51,7 @@
   white-space: normal;
   overflow-wrap: anywhere;
   line-height: 1.35;
-  transition: color 160ms var(--ease-out);
+  transition: color var(--v2-stage-hover) var(--ease-out);
 }
 
 .shared-category-tile .category-tile-arrow {
@@ -78,7 +78,7 @@
   min-height: 44px;
   padding: 5px 10px 5px 6px;
   border: 1px solid transparent;
-  border-radius: 10px;
+  border-radius: var(--v2-stage-radius-input);
   background: transparent;
   color: var(--commerce-ink);
   display: flex;
@@ -93,7 +93,7 @@
   width: 34px;
   height: 34px;
   flex: none;
-  border-radius: 8px;
+  border-radius: var(--v2-stage-radius-input);
   background: var(--commerce-neutral);
   color: var(--commerce-muted);
   display: grid;
@@ -187,7 +187,7 @@
   height: 38px;
   padding: 4px 12px 4px 5px;
   border: 1px solid var(--commerce-line);
-  border-radius: 9999px;
+  border-radius: var(--v2-stage-radius-pill);
   background: var(--commerce-paper);
   color: var(--commerce-ink);
   display: inline-flex;
@@ -203,7 +203,7 @@
   width: 28px;
   height: 28px;
   flex: none;
-  border-radius: 9999px;
+  border-radius: var(--v2-stage-radius-pill);
   background: var(--commerce-neutral);
   color: var(--commerce-muted);
   display: grid;

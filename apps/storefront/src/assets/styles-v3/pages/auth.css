@@ -31,7 +31,7 @@
 .login-card {
   background-color: var(--bg-surface);
   border: 1px solid var(--border-hairline);
-  border-radius: 26px;
+  border-radius: var(--v2-stage-radius-card);
   padding: 26px 24px;
   box-shadow: 0 18px 42px color-mix(in srgb, var(--commerce-action-hover) 8%, transparent);
   max-width: 470px;
@@ -56,7 +56,7 @@
   width: 100%;
   height: 46px;
   padding: 0 42px 0 42px;
-  border-radius: 14px;
+  border-radius: var(--v2-stage-radius-input);
   border: 1px solid var(--border-hairline);
   background-color: var(--commerce-canvas);
   font-size: var(--v2-text-secondary);
@@ -82,7 +82,7 @@
 .register-callout-box {
   margin-top: 18px;
   padding: 12px 14px;
-  border-radius: 14px;
+  border-radius: var(--v2-stage-radius-input);
   background-color: var(--commerce-paper);
   border: 1px solid var(--commerce-neutral);
   display: flex;
@@ -96,7 +96,7 @@
 
 .login-card {
   transition-property: background-color, border-color, box-shadow, transform;
-  transition-duration: 160ms;
+  transition-duration: var(--v2-stage-hover);
   transition-timing-function: ease;
 }
 
@@ -188,7 +188,7 @@
 
 .commerce-login .login-input {
   padding: 0 14px;
-  border-radius: 8px;
+  border-radius: var(--v2-stage-radius-input);
   height: 46px;
   background: var(--commerce-paper);
 }
@@ -212,7 +212,7 @@
   align-items: center;
   justify-content: center;
   gap: 10px;
-  border-radius: 8px;
+  border-radius: var(--v2-stage-radius-input);
   min-height: 46px;
 }
 
@@ -252,10 +252,10 @@
   background: var(--commerce-action);
   color: var(--commerce-paper);
   border: 1px solid transparent;
-  border-radius: var(--commerce-btn-radius, 10px);
+  border-radius: var(--commerce-btn-radius, var(--v2-stage-radius-input));
   font-weight: var(--v2-weight-bold);
   cursor: pointer;
-  transition: background-color 160ms var(--ease-out), box-shadow 160ms var(--ease-out), transform 120ms var(--ease-out);
+  transition: background-color var(--v2-stage-hover) var(--ease-out), box-shadow var(--v2-stage-hover) var(--ease-out), transform 120ms var(--ease-out);
 }
 
 .commerce-login .commerce-auth-submit:not(:disabled):hover {
@@ -303,7 +303,7 @@
   align-self: center;
   min-height: 42px;
   padding: 0 14px;
-  border-radius: 9px;
+  border-radius: var(--v2-stage-radius-input);
   font-size: var(--v2-text-secondary);
   font-weight: var(--v2-weight-bold);
   text-align: center;
@@ -458,7 +458,7 @@
   }
   .commerce-login .login-brand-mark .brand-dop {
     padding: 5px 12px;
-    border-radius: 10px;
+    border-radius: var(--v2-stage-radius-input);
     font-size: 18px;
     line-height: 1.05;
     box-shadow: 0 6px 16px color-mix(in srgb, var(--commerce-action) 26%, transparent);
@@ -500,7 +500,7 @@
   #login-view.commerce-login .login-input-wrap .login-input {
     height: 48px;
     min-height: 48px;
-    border-radius: 14px;
+    border-radius: var(--v2-stage-radius-input);
     border: 1px solid color-mix(in srgb, var(--commerce-ink) 10%, transparent);
     background: color-mix(in srgb, var(--commerce-neutral) 75%, var(--commerce-paper));
     padding-inline: 14px;
@@ -515,7 +515,7 @@
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--commerce-action) 14%, transparent);
   }
   .commerce-login .commerce-auth-submit {
-    border-radius: 9999px;
+    border-radius: var(--v2-stage-radius-pill);
     min-height: 48px;
     height: 48px;
     font-size: var(--v2-text-body);
@@ -586,7 +586,7 @@
   justify-content:space-between;
   min-height:580px;
   padding:clamp(28px,3.1vw,44px);
-  border-radius:40px;
+  border-radius:var(--v2-stage-radius-feature);
   background:var(--v2-stage-yellow);
   color:var(--v2-stage-navy);
 }
@@ -636,7 +636,7 @@
 .v2-auth-form {
   min-width:0;
   padding:clamp(22px,2.6vw,36px);
-  border-radius:36px;
+  border-radius:var(--v2-stage-radius-feature);
   background:var(--commerce-paper);
   box-shadow:0 20px 40px -32px color-mix(in srgb,var(--v2-stage-cocoa) 45%,transparent);
 }
@@ -645,10 +645,10 @@
   grid-template-columns:repeat(2,minmax(0,1fr));
   gap:2px;
   padding:5px;
-  border-radius:99px;
+  border-radius:var(--v2-stage-radius-pill);
   background:var(--v2-stage-cream-dark);
 }
-.v2-auth-choices button { min-height:46px; padding:4px; border:0; border-radius:99px; color:var(--v2-stage-cocoa); font:var(--v2-weight-bold) 15px/1.2 var(--font-body); }
+.v2-auth-choices button { min-height:46px; padding:4px; border:0; border-radius:var(--v2-stage-radius-pill); color:var(--v2-stage-cocoa); font:var(--v2-weight-bold) 15px/1.2 var(--font-body); }
 .v2-auth-choices [aria-pressed="true"] { background:var(--commerce-paper); box-shadow:0 6px 14px -8px color-mix(in srgb,var(--v2-stage-cocoa) 50%,transparent); }
 .v2-auth-form h2 { margin:26px 0 6px; font:italic var(--v2-weight-bold) clamp(25px,2.6vw,36px)/1.1 var(--font-heading); letter-spacing:-.01em; }
 .v2-auth-form > p { margin:0 0 22px; color:var(--commerce-muted); font:var(--v2-weight-regular) 15px/1.45 var(--font-body); }
@@ -661,7 +661,7 @@
   margin-top:6px;
   padding:0 16px;
   border:1.5px solid var(--commerce-line);
-  border-radius:14px;
+  border-radius:var(--v2-stage-radius-input);
   background:var(--commerce-paper);
   color:var(--v2-stage-cocoa);
   font:var(--v2-weight-regular) 16px/1.4 var(--font-body);
@@ -677,19 +677,19 @@
   height:44px;
   place-items:center;
   border:0;
-  border-radius:12px;
+  border-radius:var(--v2-stage-radius-input);
   color:var(--commerce-muted);
 }
 .v2-auth-fields :is(small,.commerce-auth-error) { display:block; margin:6px 0 0; font:var(--v2-weight-semibold) 13px/1.4 var(--font-body); }
 .v2-auth-fields small { color:var(--commerce-muted); }
 .v2-auth-length { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; }
-.v2-auth-length span { height:6px; border-radius:9px; background:var(--commerce-line); }
+.v2-auth-length span { height:6px; border-radius:var(--v2-stage-radius-input); background:var(--commerce-line); }
 .v2-auth-length [data-ready="true"] { background:var(--commerce-action); }
 .v2-auth-submit {
   width:100%;
   min-height:56px;
   margin-top:22px;
-  border-radius:99px;
+  border-radius:var(--v2-stage-radius-pill);
   box-shadow:0 12px 24px -14px color-mix(in srgb,var(--commerce-action) 70%,transparent);
   transition:transform 150ms var(--v2-motion-ease),background-color 200ms;
 }
@@ -705,7 +705,7 @@
 }
 @media (max-width:700px) {
   .v2-auth-stage { grid-template-columns:minmax(0,1fr); gap:16px; padding:16px; }
-  .v2-auth-hero { min-height:220px; padding:24px; border-radius:26px; }
+  .v2-auth-hero { min-height:220px; padding:24px; border-radius:var(--v2-stage-radius-card); }
   .v2-auth-hero-copy { max-width:72%; }
   .v2-auth-wordmark { font-size:24px; }
   .v2-auth-hero h1 { margin-top:15px; font-size:clamp(24px,6vw,39px); }
@@ -714,7 +714,7 @@
   .v2-auth-art::before { bottom:4px; height:22px; }
   .v2-auth-art > span { height:120px; margin-bottom:8px; }
   .v2-auth-marquee { bottom:-14px; font-size:80px; }
-  .v2-auth-form { border-radius:26px; }
+  .v2-auth-form { border-radius:var(--v2-stage-radius-card); }
 }
 @media (prefers-reduced-motion:reduce) {
   .v2-auth-stage :is(.v2-motion-track-lap,.v2-auth-art > span),.v2-auth-art::before { animation:none; }

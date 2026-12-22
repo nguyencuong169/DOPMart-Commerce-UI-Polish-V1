@@ -27,7 +27,7 @@
   min-height: 40px;
   padding: 7px 11px 7px 12px;
   border: 1px solid var(--commerce-line);
-  border-radius: 10px;
+  border-radius: var(--v2-stage-radius-input);
   background: var(--commerce-neutral);
   color: var(--commerce-ink);
   font: inherit;
@@ -61,7 +61,7 @@
 .dop-select-trigger svg {
   flex: none;
   color: var(--commerce-muted);
-  transition: transform 160ms ease, color 150ms ease;
+  transition: transform var(--v2-stage-hover) ease, color 150ms ease;
 }
 
 .dop-select.is-active .dop-select-trigger svg,
@@ -135,7 +135,7 @@
   box-sizing: border-box;
   padding: 5px;
   border: 1px solid var(--commerce-line);
-  border-radius: 12px;
+  border-radius: var(--v2-stage-radius-input);
   background: var(--commerce-paper);
   box-shadow: 0 12px 28px color-mix(in srgb, var(--commerce-ink) 14%, transparent);
   display: grid;
@@ -161,7 +161,7 @@
   min-height: 38px;
   padding: 7px 10px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--v2-stage-radius-input);
   background: transparent;
   color: var(--commerce-ink);
   font: inherit;

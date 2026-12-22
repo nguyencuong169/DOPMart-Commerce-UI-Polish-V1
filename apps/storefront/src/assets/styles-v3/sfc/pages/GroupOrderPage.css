@@ -4,7 +4,7 @@
 .gs-member-head { display:flex; justify-content:space-between; align-items:center; gap:8px; }
 .gs-name { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 8px; min-width:0; overflow-wrap:anywhere; }
 .gs-name small { color:var(--gs-muted); font-size:var(--v2-stage-label-size); }
-.gs-ready { display:inline-flex; align-items:center; gap:5px; padding:3px 8px; border-radius:24px; background:var(--gs-control); font-size:var(--v2-stage-label-size); white-space:nowrap; }
+.gs-ready { display:inline-flex; align-items:center; gap:5px; padding:3px 8px; border-radius:var(--v2-stage-radius-card); background:var(--gs-control); font-size:var(--v2-stage-label-size); white-space:nowrap; }
 .gs-ready-on { background:var(--gs-selected); }
 .gs-line { display:grid; grid-template-columns:64px minmax(0,1fr) max-content; align-items:center; gap:10px; min-width:0; }
 .gs-line .gs-photo { width:64px; height:64px; }

@@ -79,7 +79,7 @@
   bottom: 8px;
   background: var(--commerce-paper);
   border: 1px solid var(--commerce-line);
-  border-radius: 12px;
+  border-radius: var(--v2-stage-radius-input);
   padding: 8px;
   box-shadow: 0 10px 28px color-mix(in srgb, var(--commerce-ink) 18%, transparent);
   z-index: 30;
@@ -123,13 +123,13 @@
   min-width: 36px;
   min-height: 36px;
   margin: -4px -4px -4px 0;
-  border-radius: 9999px;
+  border-radius: var(--v2-stage-radius-pill);
   border: 1px solid transparent;
   background: var(--commerce-neutral);
   color: var(--commerce-ink);
   cursor: pointer;
   flex-shrink: 0;
-  transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out);
+  transition: background-color var(--v2-stage-press) var(--ease-out), color var(--v2-stage-press) var(--ease-out);
 }
 .card-unit-close:hover {
   background: var(--commerce-action-soft);
@@ -151,12 +151,12 @@
   gap: 10px;
   min-height: 40px;
   padding: 7px 10px;
-  border-radius: 8px;
+  border-radius: var(--v2-stage-radius-input);
   border: 1px solid var(--commerce-line);
   background: var(--commerce-canvas);
   cursor: pointer;
   text-align: left;
-  transition: border-color 140ms var(--ease-out), background-color 140ms var(--ease-out);
+  transition: border-color var(--v2-stage-press) var(--ease-out), background-color var(--v2-stage-press) var(--ease-out);
 }
 .card-unit-option:hover {
   border-color: var(--commerce-action);
@@ -204,7 +204,7 @@
   min-width: 18px;
   height: 18px;
   padding: 0 4px;
-  border-radius: 9999px;
+  border-radius: var(--v2-stage-radius-pill);
   background: var(--commerce-ink);
   color: var(--commerce-paper);
   border: 1.5px solid var(--commerce-paper);
@@ -243,7 +243,7 @@
     max-height: min(70dvh, 520px);
     overflow-y: auto;
     padding: 12px;
-    border-radius: 16px;
+    border-radius: var(--v2-stage-radius-panel);
     z-index: 80;
     box-shadow: 0 18px 42px color-mix(in srgb, var(--commerce-ink) 28%, transparent);
   }
@@ -270,7 +270,7 @@
   .card-unit-option {
     min-height: 44px;
     padding: 8px 12px;
-    border-radius: 10px;
+    border-radius: var(--v2-stage-radius-input);
   }
   .card-unit-name,
   .card-unit-price {

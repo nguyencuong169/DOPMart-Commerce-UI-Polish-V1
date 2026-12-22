@@ -31,7 +31,7 @@
   --commerce-red: var(--commerce-action);
   --commerce-btn-height: 44px;
   --commerce-btn-height-sm: 36px;
-  --commerce-btn-radius: 10px;
+  --commerce-btn-radius: var(--v2-stage-radius-input);
   --commerce-sticky-height: 64px;
   --commerce-card-title: 14px;
   --commerce-nav-space: 0px;
@@ -47,11 +47,11 @@
   --commerce-compact-gap: 8px;
   --commerce-compact-stack: 12px;
   --commerce-compact-panel-padding: clamp(14px, 1.5vw, 22px);
-  --commerce-panel-radius: 16px;
-  --commerce-card-radius: 16px;
+  --commerce-panel-radius: var(--v2-stage-radius-panel);
+  --commerce-card-radius: var(--v2-stage-radius-card);
   --commerce-panel-shadow: var(--shadow-card);
-  --commerce-control-radius: 10px;
-  --commerce-media-radius: 10px;
+  --commerce-control-radius: var(--v2-stage-radius-input);
+  --commerce-media-radius: var(--v2-stage-radius-input);
   --commerce-title-size: clamp(24px, 2.25vw, 28px);
   --commerce-campaign-title-size: clamp(34px, 3.6vw, 46px);
   --commerce-heading-weight: var(--v2-weight-bold);

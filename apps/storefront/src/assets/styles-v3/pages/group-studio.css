@@ -208,7 +208,7 @@
   text-align:center;
   text-decoration:none;
   cursor:pointer;
-  transition:background-color 150ms ease-out,border-color 150ms ease-out,transform 100ms ease-out;
+  transition:background-color 150ms ease-out,border-color 150ms ease-out,transform var(--v2-stage-press) ease-out;
 }
 .group-studio .gs-primary {
   background:var(--commerce-action);
@@ -391,7 +391,7 @@
   display:block;
   height:100%;
   background:var(--commerce-success);
-  transition:width 180ms ease-out;
+  transition:width var(--v2-stage-hover) ease-out;
 }
 .group-studio[data-presentation="commerce"] .gs-own-cart > .gs-button { justify-self:start; }
 .group-studio[data-presentation="commerce"] .gs-checkout-footer { display:grid; gap:6px; }
@@ -576,7 +576,7 @@
   width:48px;
   height:48px;
   place-items:center;
-  border-radius:15px;
+  border-radius:var(--v2-stage-radius-input);
   background:var(--v2-stage-green);
   color:white;
 }
@@ -831,7 +831,7 @@
   gap:4px 12px;
   margin-top:clamp(2px,1.2vw,14px);
   padding:8px 8px 8px 14px;
-  border-radius:18px;
+  border-radius:var(--v2-stage-radius-panel);
   background:var(--gs-room-chip);
   color:white;
 }
@@ -1063,7 +1063,7 @@
   color:white;
   background:var(--gs-room-chip);
   border:0;
-  border-radius:18px;
+  border-radius:var(--v2-stage-radius-panel);
 }
 .group-studio.gs-stage-flow[data-presentation="commerce"] .gs-meta .gs-flow-description {
   min-width:0;
@@ -1092,14 +1092,14 @@
 .group-studio.gs-stage-flow[data-presentation="commerce"] :is(.gs-flow-cod,.gs-flow-lead) { margin:0; }
 .group-studio.gs-stage-flow[data-presentation="commerce"] .gs-flow-cod {
   padding:10px 12px;
-  border-radius:12px;
+  border-radius:var(--v2-stage-radius-input);
   background:var(--gs-flow-tint);
   color:var(--gs-flow-accent);
 }
 .group-studio.gs-stage-flow[data-presentation="commerce"] .gs-input {
   min-height:46px;
   border-color:color-mix(in srgb,var(--gs-flow-accent) 60%,var(--gs-flow-tint));
-  border-radius:12px;
+  border-radius:var(--v2-stage-radius-input);
 }
 .group-studio.gs-stage-flow[data-presentation="commerce"] .gs-ready-progress span { background:var(--v2-stage-forest); }
 .group-studio.gs-stage-flow[data-presentation="commerce"] > .gs-foot {
@@ -1195,7 +1195,7 @@
 .group-studio.gs-stage-flow[data-presentation="commerce"] .group-order-checkout details {
   padding:6px 10px;
   border:1px solid var(--gs-flow-line);
-  border-radius:12px;
+  border-radius:var(--v2-stage-radius-input);
   background:var(--gs-flow-tint);
 }
 .group-studio.gs-stage-flow[data-presentation="commerce"] .group-order-checkout details summary { color:var(--gs-flow-accent); }

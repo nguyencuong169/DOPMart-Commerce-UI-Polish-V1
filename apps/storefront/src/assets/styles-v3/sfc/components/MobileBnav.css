@@ -12,9 +12,9 @@
   justify-content: center;
   width: 44px;
   height: 28px;
-  border-radius: 9999px;
+  border-radius: var(--v2-stage-radius-pill);
   background: transparent;
-  transition: background-color 160ms ease, color 160ms ease, transform 160ms ease;
+  transition: background-color var(--v2-stage-hover) ease, color var(--v2-stage-hover) ease, transform var(--v2-stage-hover) ease;
 }
 
 .bnav-item.active .bnav-icon-wrap {
@@ -32,7 +32,7 @@
   background: var(--commerce-action);
   color: var(--commerce-paper);
   box-sizing: content-box;
-  transition: background-color 160ms ease, color 160ms ease;
+  transition: background-color var(--v2-stage-hover) ease, color var(--v2-stage-hover) ease;
 }
 
 .bnav-account-icon.is-signed-in {
@@ -48,7 +48,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   line-height: 1.2;
-  transition: color 160ms ease;
+  transition: color var(--v2-stage-hover) ease;
 }
 
 @media (prefers-reduced-motion: reduce) {

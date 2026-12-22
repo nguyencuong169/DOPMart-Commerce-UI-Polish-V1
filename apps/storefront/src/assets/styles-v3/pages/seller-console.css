@@ -136,7 +136,7 @@
 }
 
 .v2-seller-stage .v2-seller-stat-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr));gap:8px;margin:0}
-.v2-seller-stage .v2-seller-stat-metrics div{padding:12px 14px;border:1px solid currentColor;border-radius:16px;min-width:0}
+.v2-seller-stage .v2-seller-stat-metrics div{padding:12px 14px;border:1px solid currentColor;border-radius:var(--v2-stage-radius-panel);min-width:0}
 .v2-seller-stage .v2-seller-stat-metrics dd{margin:4px 0 0;font-size:clamp(1.1rem,2vw,1.5rem);font-weight:var(--v2-weight-bold);font-variant-numeric:tabular-nums}
 .v2-seller-stage .v2-seller-stat-products li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;padding:10px 0;border-block-start:1px dashed currentColor}
 .v2-seller-stage .v2-seller-stat-products li>p{grid-column:1/-1}
@@ -181,7 +181,7 @@
 .v2-seller-stage .v2-seller-board :is(.seller-mast-status,.seller-product-status,.seller-voucher-state) {
   display:inline-flex; align-items:center; gap:5px; justify-self:start;
   background:var(--seller-soft); color:var(--seller-ink); border:1px solid var(--seller-line);
-  padding:3px 7px; border-radius:999px; font-weight:var(--v2-weight-semibold); font-size:.76rem; line-height:1.2;
+  padding:3px 7px; border-radius:var(--v2-stage-radius-pill); font-weight:var(--v2-weight-semibold); font-size:.76rem; line-height:1.2;
 }
 .v2-seller-stage .v2-seller-board .seller-mast-status { justify-self:end; text-align:start; flex:none; }
 .v2-seller-stage .v2-seller-board .seller-mast-status > span { inline-size:6px; block-size:6px; border-radius:50%; background:currentColor; flex:none; }
@@ -198,7 +198,7 @@
 }
 .v2-seller-stage .v2-seller-board .seller-workspace-tabs button[aria-pressed=true] { color:var(--seller-accent); border-block-end-color:currentColor; }
 .v2-seller-stage .v2-seller-board .seller-workspace-tabs small {
-  display:inline-block; margin-inline-start:3px; padding:0 4px; border-radius:999px;
+  display:inline-block; margin-inline-start:3px; padding:0 4px; border-radius:var(--v2-stage-radius-pill);
   color:var(--seller-accent); background:var(--seller-soft); font-size:.72em; vertical-align:baseline;
 }
 .v2-seller-stage .v2-seller-board .seller-product-toolbar {

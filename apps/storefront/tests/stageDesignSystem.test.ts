@@ -151,3 +151,24 @@ describe('V3 type scale guard', () => {
     expect(Number(value)).toBeGreaterThanOrEqual(-0.02);
   });
 });
+
+describe('V3 radius and motion tokens', () => {
+  const vueStyles = walk(join(src, 'design-v3'), /\.vue$/).map(file => ({
+    name: relative(src, file).replaceAll('\\', '/'),
+    css: stripComments([...readFileSync(file, 'utf8').matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].map(m => m[1]).join('\n')),
+  }));
+  const all = [...sheets.filter(s => s.name !== 'base/storefront-fonts.css'), ...vueStyles];
+  it('takes every radius of 8px or more from the radius scale (fluid clamp() and elliptical radii excepted)', () => {
+    const raw = all.flatMap(s => [...s.css.matchAll(/(?<![\w-])border(?:-[a-z-]+)?-radius\s*:\s*([^;}{]+)/g)]
+      .filter(m => !/clamp\(|calc\(|min\(|max\(|\//.test(m[1]) && [...m[1].matchAll(/(?<![\w.-])(\d+(?:\.\d+)?)px/g)].some(n => +n[1] >= 8))
+      .map(m => `${s.name}: ${m[0].trim()}`));
+    expect(raw).toEqual([]);
+  });
+  it('keeps UI transitions on 120/150/200/300 ms', () => {
+    const ok = new Set([0, 0.01, 45, 120, 150, 200, 300]);
+    const raw = all.flatMap(s => [...s.css.matchAll(/(?<![\w-])(?:transition|animation)(?:-duration)?\s*:\s*([^;}{]+)/g)]
+      .flatMap(m => [...m[1].matchAll(/(?<![\w.(-])(\d*\.?\d+)(ms|s)\b/g)].map(d => ({ ms: d[2] === 'ms' ? +d[1] : +d[1] * 1000, text: `${s.name}: ${m[0].trim()}` })))
+      .filter(d => d.ms <= 400 && !ok.has(Math.round(d.ms * 100) / 100)).map(d => d.text));
+    expect(raw).toEqual([]);
+  });
+});

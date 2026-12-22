@@ -1,7 +1,7 @@
 /* Exact page families and key composition from Combos, Deals, and Group exports. */
 .storefront-layout #catalog-view.v2-catalog.v2-combo-showroom { background: var(--v2-stage-green-paper); }
 #catalog-view.v2-catalog.v2-combo-showroom .v2-combo-stage {
-  background: var(--v2-stage-green); color: white; border-radius: 0 0 48px 48px;
+  background: var(--v2-stage-green); color: white; border-radius: 0 0 var(--v2-stage-radius-floor) var(--v2-stage-radius-floor);
   position: relative; overflow: clip; isolation: isolate; padding-block:0; margin-block-end:0;
 }
 #catalog-view.v2-combo-showroom .v2-combo-stage > .v2-wrap { width: min(100%,1280px); position: relative; padding-inline:clamp(16px,3vw,32px); }
@@ -18,7 +18,7 @@
 #catalog-view.v2-combo-showroom .v2-combo-stage-action { background:var(--commerce-paper); color:var(--v2-stage-forest); }
 #catalog-view.v2-combo-showroom .v2-combo-stage a:focus-visible { outline:2px solid var(--v2-stage-gold); outline-offset:3px; }
 #catalog-view.v2-combo-showroom .v2-combo-spotlight {
-  padding:0; border-radius:32px; background:transparent;
+  padding:0; border-radius:var(--v2-stage-radius-feature); background:transparent;
 }
 #catalog-view.v2-combo-showroom .v2-combo-spotlight > h2 {
   position:absolute; z-index:3; inset:18px auto auto 18px; display:inline-flex; margin:0; padding:5px 8px; border-radius:var(--v2-stage-radius-pill); background:var(--commerce-paper); color:var(--v2-stage-forest);
@@ -30,14 +30,14 @@
 #catalog-view.v2-catalog.v2-combo-showroom .v2-combo-spotlight .commerce-product-card {
   --v2-combo-pad:clamp(14px,2vw,22px);
   position:relative; isolation:isolate; min-block-size:0; display:grid; grid-template-columns:minmax(0,1fr) auto; gap:0;
-  padding:52px var(--v2-combo-pad) var(--v2-combo-pad); border-radius:32px; overflow:clip; background:transparent;
+  padding:52px var(--v2-combo-pad) var(--v2-combo-pad); border-radius:var(--v2-stage-radius-feature); overflow:clip; background:transparent;
 }
 #catalog-view.v2-combo-showroom .v2-combo-spotlight .commerce-card-visual { grid-column:1/-1; position:relative; min-height:0; }
 #catalog-view.v2-combo-showroom .v2-combo-spotlight .product-top { position:absolute; inset:0 0 auto; z-index:3; }
 #catalog-view.v2-combo-showroom .v2-combo-spotlight .product-media { height:calc(var(--v2-pack-unit) + 26px); padding-block-end:14px; background:transparent; }
 #catalog-view.v2-combo-showroom .v2-combo-spotlight :is(.commerce-card-copy,.product-bottom) { background:var(--commerce-paper); margin:0; padding:12px 14px; min-width:0; }
-#catalog-view.v2-combo-showroom .v2-combo-spotlight .commerce-card-copy { border-radius:20px 0 0 20px; display:grid; align-content:center; }
-#catalog-view.v2-combo-showroom .v2-combo-spotlight .product-bottom { border-radius:0 20px 20px 0; gap:10px; }
+#catalog-view.v2-combo-showroom .v2-combo-spotlight .commerce-card-copy { border-radius:var(--v2-stage-radius-panel) 0 0 var(--v2-stage-radius-panel); display:grid; align-content:center; }
+#catalog-view.v2-combo-showroom .v2-combo-spotlight .product-bottom { border-radius:0 var(--v2-stage-radius-panel) var(--v2-stage-radius-panel) 0; gap:10px; }
 #catalog-view.v2-combo-showroom .v2-combo-spotlight .commerce-card-copy > .v2-seller-identity { color:var(--commerce-ink); }
 #catalog-view.v2-combo-showroom .v2-combo-spotlight .commerce223-combo-art {
   position:relative; display:flex; gap:0; padding:0; block-size:100%; inline-size:calc(100% + 2 * var(--v2-combo-pad)); max-inline-size:none;
@@ -52,7 +52,7 @@
   background:var(--v2-stage-deals-paper); color:var(--v2-stage-cocoa);
   --v2-deals-gutter:clamp(16px,3vw,32px);
 }
-#deals-view.v2-deals-view > .v2-deals-stage { background:var(--v2-stage-deals); border-radius:0 0 48px 48px; }
+#deals-view.v2-deals-view > .v2-deals-stage { background:var(--v2-stage-deals); border-radius:0 0 var(--v2-stage-radius-floor) var(--v2-stage-radius-floor); }
 #deals-view.v2-deals-view .v2-deals-stage-inner { padding-block:clamp(32px,4vw,48px) clamp(128px,12vw,146px); }
 #deals-view.v2-deals-view .v2-deals-stage h1 { font-size:clamp(2.85rem,7vw,5.25rem); line-height:1.1; }
 #deals-view.v2-deals-view .v2-deals-stage-word {
@@ -63,7 +63,7 @@
 #deals-view.v2-deals-view #deals-vouchers .v2-deals-wallet-head :is(h2,p,a) { color:white; }
 #deals-view.v2-deals-view .v2-deals-wallet-head .v2-deals-kicker { color:var(--v2-accent-on-deep); }
 #deals-view.v2-deals-view .v2-deals-wallet-head h2 { font-size:clamp(1.5rem,3.5vw,2.75rem); }
-#deals-view.v2-deals-view .v2-deals-ticket { grid-template-columns:minmax(82px,120px) minmax(0,1fr); min-height:150px; border-radius:24px; }
+#deals-view.v2-deals-view .v2-deals-ticket { grid-template-columns:minmax(82px,120px) minmax(0,1fr); min-height:150px; border-radius:var(--v2-stage-radius-card); }
 #deals-view.v2-deals-view .v2-deals-ticket[data-status="available"] {
   --v2-ticket-paper:var(--v2-stage-deals); --v2-ticket-stub:var(--v2-stage-wine); --v2-ticket-stub-ink:var(--v2-stage-gold); color:white;
 }
@@ -79,8 +79,8 @@
 @media (max-width:767px) {
   #catalog-view.v2-combo-showroom .v2-combo-stage-layout { padding-block:28px 46px; }
   #catalog-view.v2-catalog.v2-combo-showroom .v2-combo-spotlight .commerce-product-card { grid-template-columns:minmax(0,1fr); }
-  #catalog-view.v2-combo-showroom .v2-combo-spotlight .commerce-card-copy { border-radius:20px 20px 0 0; }
-  #catalog-view.v2-combo-showroom .v2-combo-spotlight .product-bottom { display:flex; justify-content:space-between; align-items:center; border-radius:0 0 20px 20px; }
+  #catalog-view.v2-combo-showroom .v2-combo-spotlight .commerce-card-copy { border-radius:var(--v2-stage-radius-panel) var(--v2-stage-radius-panel) 0 0; }
+  #catalog-view.v2-combo-showroom .v2-combo-spotlight .product-bottom { display:flex; justify-content:space-between; align-items:center; border-radius:0 0 var(--v2-stage-radius-panel) var(--v2-stage-radius-panel); }
 }
 @media (max-width:767px) {
   #catalog-view.v2-combo-showroom .v2-combo-stage-layout { grid-template-columns:minmax(0,1fr); gap:18px; }
