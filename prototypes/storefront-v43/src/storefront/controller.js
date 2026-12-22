@@ -16,7 +16,7 @@ import SearchResults from '../components/SearchResults.vue'
 import OrderReview from '../components/OrderReview.vue'
 import TeamSession from '../components/TeamSession.vue'
 import { createPanelHistory, writeStorefrontHistory } from './panelHistory'
-import { Fragment, h, nextTick, reactive, render } from 'vue'
+import { Fragment, h, nextTick, reactive, render, watch } from 'vue'
 import { useProductTour } from '../composables/useProductTour'
 import { newFilter, currentShelfOptions, shelfLabel } from '../domain/shelf'
 import { listHash, liveCatalogList, quickFilters, readListFilters } from '../domain/catalogList'
@@ -67,7 +67,7 @@ import { action as uiAction, iconAction, glyph, submitAction, smallAction, stack
 import { adTypes, adDetail, adFields, reportReasons, memberField, teamNameField, voucherField } from '../forms/validation'
 import { trimDraft } from '../../../../apps/storefront/src/utils/classifiedRules.ts'
 import { catalog, stores, samples, themes, volumes, labels, variantId, ids,
- combos, comboByKey, itemFor, vouchers, shopSections, newProducts, suggestedBest, promotions, plain, knownItem, catalogState, isDemoSize, browseCombos, liveCategories, liveNew, itemCount, liveStockProblem, stockUnits, liveUnitOptions } from '../domain/catalog'
+ combos, comboByKey, itemFor, vouchers, shopSections, newProducts, suggestedBest, promotions, plain, knownItem, catalogState, isDemoSize, browseCombos, liveCategories, liveNew, itemCount, liveStockProblem, stockUnits, liveUnitOptions, liveStockRevision } from '../domain/catalog'
 import { packStyle } from '../domain/artwork'
 import { money, reduction } from '../domain/format'
 import { allocations, total } from '../domain/cart'
@@ -561,7 +561,7 @@ function mountDetail(screen){
   :route.view==='combo'
    ?(()=>{const keys=comboKeys(),idx=keys.indexOf(route.i);return keys.length>1&&idx>=0?[-1,1].map(d=>keys[(idx+keys.length+d)%keys.length]):[]})()
    :[]
- render(h(ProductDetailTemplate,{limit:Math.max(1,limit),item:route.i,size:serve,selectedId:id,liveActions:live&&catalogState==='ready'&&!!itemFor(id).sourceId,neighbors,fromSearch:Boolean(searchReturn),onSize:chooseSize}),$('.detail-outlet',screen))
+ render(h(ProductDetailTemplate,{limit:Math.max(1,limit),stockRevision:liveStockRevision.value,item:route.i,size:serve,selectedId:id,liveActions:live&&catalogState==='ready'&&!!itemFor(id).sourceId,neighbors,fromSearch:Boolean(searchReturn),onSize:chooseSize}),$('.detail-outlet',screen))
 }
 // Adjacent packs warm in idle time. A cold navigation holds the current
 // product briefly rather than changing the visible buy controls too soon.
@@ -3398,6 +3398,14 @@ const native=commerce?createNativeCommerce({api:commerce,panel,go,registerSeller
  refreshCount:refreshLiveCount,isOpen:()=>drawerOpen||!groupCheckoutHost.hidden,drawer,makeId,
  showGroupRoomPage,showGroupCheckoutPage,leaveGroupCheckoutPage,isGroupReviewEntry,groupCheckoutHost,onGroupShortcut:entry=>{chrome.groupShortcut=entry},onGroupMode:mode=>{chrome.groupMode=mode;addsToGroup.value=!!mode;groupPaused.value=!!mode?.blocked}}):null
 if(live){
+ watch(liveStockRevision,()=>{
+  if(route.view!=='detail'||!itemFor(currentId()).partnerStore)return
+  const screen=stage.lastElementChild
+  if(!screen?.querySelector('.detail-outlet'))return
+  // Update the mounted detail rather than replaying the shelf transition.
+  mountDetail(screen)
+  syncProducts()
+ })
  void native.restoreShopping().then(refreshLiveCount)
  window.addEventListener('pageshow',()=>void native.restoreShopping().then(refreshLiveCount))
  window.addEventListener('online',native.keepGroupCurrent)

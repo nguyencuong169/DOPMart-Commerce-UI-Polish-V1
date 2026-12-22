@@ -16,7 +16,7 @@ import ProductPack from '../components/ProductPack.vue'
 import { fitDepthPoster as vFitDepthPoster } from '../storefront/fitDepthPoster'
 import { fallbackGround, groundVars, type ArtworkBox, type ProductGround } from '../domain/productGround'
 
-const props = defineProps<{ limit: number; item: ItemId; size: number; selectedId?:ItemId; fromSearch: boolean; liveActions?:boolean; neighbors?: (ItemId | undefined)[] }>()
+const props = defineProps<{ limit: number; stockRevision: number; item: ItemId; size: number; selectedId?:ItemId; fromSearch: boolean; liveActions?:boolean; neighbors?: (ItemId | undefined)[] }>()
 const emit = defineEmits<{ size: [index: number] }>()
 const base = computed(() => itemFor(props.item))
 const pricing = computed(() => base.value.parts ? comboPricing(base.value) : null)
@@ -24,11 +24,15 @@ const combo = computed(() => Boolean(pricing.value))
 const drink = computed(() => !combo.value && isDemoSize(props.item))
 const sku = computed(() => drink.value ? variantId(Number(props.item), props.size) : Number(props.selectedId??props.item))
 const selected = computed(() => combo.value ? base.value : itemFor(sku.value))
-const sellOptions = computed(()=>(liveUnitOptions(props.item).length ? liveUnitOptions(props.item) : [sku.value]).map(id=>{
+const selectedAvailable = computed(() => { void props.stockRevision; return selected.value.available })
+const sellOptions = computed(()=>{
+ void props.stockRevision
+ return (liveUnitOptions(props.item).length ? liveUnitOptions(props.item) : [sku.value]).map(id=>{
  const unit=itemFor(id)
  return {value:id,label:unit.unit+' · '+money(unit.price),text:unit.unit,detail:money(unit.price),
   disabled:unit.available===0 && id!==sku.value, note:unit.available===0?'Chưa đủ tồn':undefined}
-}))
+ })
+})
 // Phones: a compact dropdown instead of option cards, so the product image keeps the space.
 const unitChoices = computed(()=>!combo.value && !drink.value && selected.value.unit && sellOptions.value.length>1 ? sellOptions.value.map(option=>{
  const unit=itemFor(option.value)
@@ -49,7 +53,11 @@ const compactJar=computed(()=>{
  return /^hũ(?:\s|$)/iu.test(selected.value.unit.trim().normalize('NFC')) && ratio >= .55 && ratio < .98
 })
 watch(sku,()=>{quantity.value=1;ground.value=fallbackGround;artwork.value=undefined})
-watch(()=>props.limit,()=>{quantity.value=Math.min(quantity.value,props.limit)})
+watch(()=>props.limit,()=>{
+ const item=selected.value
+ if(!item.parts&&item.partnerStore?.isOpenNow===false)return
+ quantity.value=Math.min(quantity.value,props.limit)
+})
 const noun = computed(() => combo.value ? 'Combo' : 'Sản phẩm')
 const backDestination = computed(() => props.fromSearch ? 'kết quả tìm kiếm' : 'danh sách ' + noun.value.toLocaleLowerCase('vi'))
 const presentation = computed(() => detailPresentation({name: selected.value.name, desc: selected.value.desc ?? ''}))
@@ -180,7 +188,7 @@ const directions = [{ action: 'prev', className: 'previous', label: 'trước' }
           <span class="purchase-cta-label">Thêm {{ cartWord() }} · {{ money(selected.price * quantity) }}</span><span class="purchase-state-label" hidden></span>
         </template></button>
         <div v-if="liveActions && !combo" class="detail-purchase-links">
-          <button type="button" data-act="buy-now" :data-count="quantity" :disabled="selected.available===0">Mua ngay</button>
+          <button type="button" data-act="buy-now" :data-count="quantity" :disabled="selectedAvailable===0">Mua ngay</button>
           <button type="button" data-act="detail-pair">Mua kèm</button>
         </div>
         <button type="button" class="active-member" data-act="group"></button>

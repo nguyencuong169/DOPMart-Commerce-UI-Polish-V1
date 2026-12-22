@@ -1810,7 +1810,11 @@ export function createNativeCommerce({api,panel,go,registerSellerLeave,deferSell
    }catch(e){
     if(!current())return
     if(e.status===401){api.expire(owner);publishShortcut();savePendingInvite(code,checkoutStep);return requireUser(()=>openGroup(code,{checkoutStep}))}
-    if(checkoutStep){
+    if(e.status===404){
+     showGroupRoomPage({code,title:'Không tìm thấy nhóm',
+      body:message('Không tìm thấy nhóm. Hãy kiểm tra mã hoặc xin link mời mới.','attention'),
+      foot:button('Về đặt hàng nhóm',()=>beginGroup())})
+    }else if(checkoutStep){
      showGroupCheckoutPage({title:'Không tải được nhóm',code,step:'receiving',
       body:notice(e,()=>openGroup(code,{checkoutStep:'receiving'})),back:()=>leaveGroupCheckoutPage(code)})
     }else showGroupRoomPage({code,title:'Đặt hàng nhóm',body:notice(e,()=>openGroup(code))})
@@ -1968,7 +1972,7 @@ export function createNativeCommerce({api,panel,go,registerSellerLeave,deferSell
   const set=(productId,quantity,expectedQuantity,unitId='')=>mutateGroup('/items/'+esc(productId),'PUT',{quantity,expectedQuantity,unitId})
   if(!editable||!g.itemCount)readyConfirm=false
   if(!g.isMember)return showGroupRoomPage({code:g.inviteCode,title:g.name,
-   body:groupFlow([h('section',{class:'stack native-group-task'},[message(stateLabel(g.status)),
+   body:groupFlow([h('section',{class:'stack native-group-task'},[message(stateLabel(g.status==='OPEN'&&!open?'EXPIRED':g.status)),
     h('h3',open?(g.owner?.name??'Trưởng nhóm')+' mời bạn tham gia':'Nhóm không nhận thêm thành viên'),
     open?h('p','Nhóm mở đến '+new Intl.DateTimeFormat('vi-VN',{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Ho_Chi_Minh'}).format(new Date(g.expiresAt))+'. Bạn chọn món, trưởng nhóm đặt đơn.'):h('p','Hãy nhờ trưởng nhóm gửi lời mời mới.')])]),
    foot:open?button('Tham gia nhóm',async()=>{

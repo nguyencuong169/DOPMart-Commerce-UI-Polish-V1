@@ -253,3 +253,27 @@ test('a held listing stays in its slot until the last unit is released; never-in
  assert.deepEqual(liveCatalogList(filters).items,[id])
  assert.equal(cardStockState(id),'sold-out')
 })
+
+test('linked-store refresh distinguishes pause from stock and retains the exact unit',()=>{
+ const store={id:'fixture-shop',name:'Gian hàng thử',isOpenNow:true}
+ const product={...rows[0],partnerStore:store,units:[
+  {id:'single',isDefault:true,name:'Một lon',price:10000,multiplier:1},
+  {id:'pack',isDefault:false,name:'Lốc 4 lon',price:36000,multiplier:4},
+ ]}
+ const read=(isOpenNow:boolean,availableQuantity:number)=>parseLiveCatalog([{
+  ...product,partnerStore:{...store,isOpenNow},inventory:{quantity:20,availableQuantity},
+ }],categories)
+ activateLiveCatalog(read(true,8))
+ const [base]=browseProductIds()
+ const [,pack]=liveUnitOptions(base)
+ assert.equal(itemFor(pack).available,2)
+ refreshCatalogStock(read(false,0))
+ assert.equal(cardStockState(base),'seller-closed')
+ assert.match(liveStockProblem(pack,[],1),/Gian hàng thử tạm đóng, chưa nhận đơn/)
+ refreshCatalogStock(read(true,8))
+ assert.deepEqual(liveUnitOptions(base),[base,pack])
+ assert.equal(itemFor(pack).available,2)
+ assert.equal(liveStockProblem(pack,[],1),'')
+ refreshCatalogStock(read(true,0))
+ assert.match(liveStockProblem(pack,[],1),/đã hết hàng/)
+})

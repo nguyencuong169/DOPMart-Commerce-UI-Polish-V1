@@ -206,7 +206,7 @@ function stableKey(value:string):number {
 }
 // Refresh in place so a visible product does not change slots when its last
 // unit is reserved or released. Physical stock is not a sellable quantity.
-const liveStockRevision=shallowRef(0)
+export const liveStockRevision=shallowRef(0)
 const retainedCatalogStock=new Set<number>()
 export function cardStockState(id:ItemId):'held'|'sold-out'|'seller-closed'|null{
  void liveStockRevision.value
@@ -409,6 +409,7 @@ export function liveStockProblem(id:ItemId, basket:ReadonlyArray<[ItemId,number]
  const item=itemFor(id)
  if(!item.sourceId)return ''
  const same=basket.reduce((n,[key,qty])=>n+(String(key)===String(id)?qty:0),0)
+ if(!item.parts&&item.partnerStore?.isOpenNow===false)return item.partnerStore.name+' tạm đóng, chưa nhận đơn.'
  if(!item.available)return item.name+' đã hết hàng.'
  if(same+increment>item.available)return item.name+' chỉ còn '+item.available+' phần.'
  const used=new Map<number,number>()

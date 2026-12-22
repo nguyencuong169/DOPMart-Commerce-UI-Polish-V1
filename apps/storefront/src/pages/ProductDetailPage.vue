@@ -5,7 +5,7 @@ import { useDetailProductFloor } from '../composables/useDetailProductFloor';
 import { stageTones } from '@storefront-pack-tone';
 import BreadcrumbTrail from "../components/common/BreadcrumbTrail.vue";
 import EmptyState from "../components/common/EmptyState.vue";
-import { computed, defineAsyncComponent, ref, watch, onBeforeUnmount } from "vue";
+import { computed, defineAsyncComponent, ref, watch, onBeforeUnmount, onMounted } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 import {
   ArrowRight,
@@ -296,6 +296,26 @@ const nutrition = computed(() =>
     : [],
 );
 let requestId = 0;
+let confirmedDetailRequest = 0;
+let refreshRequest = 0;
+let lastRefreshAt = 0;
+async function refreshLinkedProduct() {
+  const id = typeof route.query.id === "string" ? route.query.id : "";
+  const seq = requestId;
+  if (document.hidden || route.name !== "pdp" || !id || currentProduct.value?.id !== id
+    || !(currentProduct.value.partnerStoreId || currentProduct.value.partnerStore?.id)
+    || confirmedDetailRequest !== seq || refreshRequest === seq || Date.now() - lastRefreshAt < 250) return;
+  refreshRequest = seq;
+  lastRefreshAt = Date.now();
+  try {
+    const next = await catalogService.detail(id);
+    if (seq === requestId && route.name === "pdp" && route.query.id === id) currentProduct.value = next;
+  } catch {
+    // Retain the last confirmed view during a temporary connection failure.
+  } finally {
+    if (refreshRequest === seq) refreshRequest = 0;
+  }
+}
 function switchVariant(targetId: string) {
   if (targetId === p.value?.id) return;
   const currentUnitName = selectedUnit.value?.name;
@@ -341,6 +361,7 @@ async function loadProduct() {
     if (seq !== requestId) return;
     const pendingUnitId = selectedUnitId.value;
     currentProduct.value = result;
+    confirmedDetailRequest = seq;
     if (result) {
       const currentUnitName = selectedUnit.value?.name;
       const match = requestedUnit
@@ -369,11 +390,20 @@ watch([() => route.query.id, homeUnitId], ([id, unit], [previousId, previousUnit
   if (id === previousId && previousUnit && !unit) selectedUnitId.value = "";
   void loadProduct();
 }, { immediate: true });
+onMounted(() => {
+  window.addEventListener("focus", refreshLinkedProduct);
+  window.addEventListener("pageshow", refreshLinkedProduct);
+  document.addEventListener("visibilitychange", refreshLinkedProduct);
+});
 onBeforeUnmount(() => {
   requestId++;
+  window.removeEventListener("focus", refreshLinkedProduct);
+  window.removeEventListener("pageshow", refreshLinkedProduct);
+  document.removeEventListener("visibilitychange", refreshLinkedProduct);
   closeZoom();
 });
 watch(maxQty, (max) => {
+  if (!max && p.value?.partnerStore?.isOpenNow === false) return;
   qty.value = max ? Math.max(1, Math.min(qty.value, max)) : 0;
 });
 watch([qty, target], () => {

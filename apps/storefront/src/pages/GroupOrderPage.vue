@@ -42,6 +42,11 @@ let ticker:number|undefined,poller:number|undefined;
 const remaining=computed(()=>Math.max(0,new Date(group.value?.expiresAt||0).getTime()-now.value));
 const remainingLabel=computed(()=>{const seconds=Math.ceil(remaining.value/1000);return Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0");});
 const isOpen=computed(()=>group.value?.status==="OPEN"&&remaining.value>0);
+const inviteStatus=computed(()=>group.value?.status==="OPEN"&&!isOpen.value?"EXPIRED":group.value?.status);
+const closedInviteTitle=computed(()=>({
+  EXPIRED:"Lời mời đã hết hạn",LOCKED:"Nhóm đã chốt món",CANCELLED:"Nhóm đã bị hủy",ORDERED:"Nhóm đã đặt hàng",
+} as Record<string,string>)[inviteStatus.value??""]??"Nhóm không nhận thêm thành viên");
+const inviteHub={name:"group-orders",hash:groupStage?"":"#cart-group-order"};
 const finished=computed(()=>!!group.value&&isGroupFinished(group.value));
 const myMember=computed(()=>group.value?.members?.find(m=>m.isMe));
 const canEdit=computed(()=>synchronized.value&&isOpen.value&&!!myMember.value&&!myMember.value.readyAt);
@@ -137,7 +142,7 @@ const myItems=computed(()=>myMember.value?.items||[]);
 const groupTotal=computed(()=>group.value?.items?.reduce((sum,i)=>sum+i.quantity*i.product.price,0)||0);
 const groupQuantity=computed(()=>group.value?.items?.reduce((sum,i)=>sum+i.quantity,0)||0);
 const statusLabels:Record<string,string>={OPEN:"Đang mở",LOCKED:"Đã chốt nhóm",ORDERED:"Đã đặt hàng",EXPIRED:"Đã hết thời gian",CANCELLED:"Đã hủy nhóm"};
-const statusLabel=computed(()=>statusLabels[group.value?.status||""]||"Không xác định");
+const statusLabel=computed(()=>statusLabels[(group.value?.isMember?group.value?.status:inviteStatus.value)||""]||"Không xác định");
 let inFlight:Promise<void>|null=null;
 let disposed=false;
 const realtime=ref(false);
@@ -196,7 +201,7 @@ async function loadGroup(silent=false):Promise<void>{
       synchronized.value=false;
       if(customer.remote&&!customer.connected.value){void router.push({name:"login",query:{redirect:route.fullPath}});return;}
       if(!silent){
-        inviteUnavailable.value=!groupStage&&!group.value&&(error as {status?:number})?.status===404;
+        inviteUnavailable.value=!group.value&&(error as {status?:number})?.status===404;
         failure.value=inviteUnavailable.value
           ? "Không tìm thấy nhóm. Hãy kiểm tra mã hoặc xin link mời mới."
           : "Không tải được nhóm. Hãy kiểm tra kết nối và thử lại.";
@@ -374,7 +379,7 @@ onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearI
         <small v-if="!synchronized" role="status">Đang kết nối lại</small>
       </div>
       <div v-else class="gs-meta">
-        <strong class="group-order-state" :data-status="group.status">{{statusLabel}}</strong>
+        <strong class="group-order-state" :data-status="group.isMember?group.status:inviteStatus">{{statusLabel}}</strong>
         <span v-if="stageFlow" class="gs-flow-description">{{stageDescription}}</span>
         <span v-if="isOpen"><Clock3 :size="14" aria-hidden="true"/> Còn <strong>{{remainingLabel}}</strong></span>
         <span v-if="group.isMember" role="status">{{ !synchronized ? 'Đang kết nối lại' : realtime ? 'Đồng bộ trực tiếp' : 'Đồng bộ định kỳ' }}</span>
@@ -387,7 +392,7 @@ onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearI
     <p v-if="loading" role="status">Đang tải nhóm…</p>
     <div v-else-if="failure&&!group" class="gs-actions">
       <span role="alert">{{failure}}</span>
-      <RouterLink v-if="inviteUnavailable" class="gs-button" :to="{name:'group-orders', hash:'#cart-group-order'}">Về Nhóm của tôi</RouterLink>
+      <RouterLink v-if="inviteUnavailable" class="gs-button" :to="inviteHub">Về Nhóm của tôi</RouterLink>
       <button v-else type="button" class="gs-button" @click="loadGroup()">Thử lại</button>
     </div>
     <template v-else-if="group">
@@ -399,8 +404,15 @@ onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearI
         </div>
       </div>
       <section v-if="!group.isMember" class="gs-desk">
-        <h2>{{group.owner?.name || 'Chủ nhóm'}} mời bạn tham gia</h2>
-        <p class="gs-muted">Bạn chọn và chốt phần của mình. Trưởng nhóm đặt cho cả nhóm.</p>
+        <template v-if="isOpen">
+          <h2>{{group.owner?.name || 'Chủ nhóm'}} mời bạn tham gia</h2>
+          <p class="gs-muted">Bạn chọn và chốt phần của mình. Trưởng nhóm đặt cho cả nhóm.</p>
+        </template>
+        <template v-else>
+          <h2>{{closedInviteTitle}}</h2>
+          <p class="gs-muted">Bạn không thể tham gia bằng link này. Hãy nhờ trưởng nhóm gửi lời mời mới.</p>
+          <RouterLink class="gs-button" :to="inviteHub">Về Nhóm của tôi</RouterLink>
+        </template>
       </section>
       <div v-else class="gs-sections">
         <div class="gs-desk">
@@ -530,7 +542,7 @@ onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearI
               </div>
             </template>
             <div v-if="group.isOwner" class="gs-actions">
-              <RouterLink to="/orders" class="gs-link">Xem đơn hàng</RouterLink>
+              <RouterLink :to="{name:'orders', query:{order:group.orderId || group.order?.id || undefined}}" class="gs-link">Xem đơn hàng</RouterLink>
             </div>
           </section>
           <section v-if="group.status==='EXPIRED'" class="gs-desk"><h2>Nhóm đã hết giờ</h2><p class="gs-muted">Không có đơn được tạo. Hãy nhờ trưởng nhóm mở phiên mới.</p></section>
@@ -656,7 +668,7 @@ onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearI
         </section>
       </div>
     </template>
-    <template v-if="group && !roomWorkspace && (!finished || group.isOwner) && (!group.isMember || stage!=='cart')" #footer>
+    <template v-if="group && !roomWorkspace && (!finished || group.isOwner) && (!group.isMember ? isOpen : stage!=='cart')" #footer>
       <div v-if="group.isMember&&!finished&&stage!=='cart'" class="gs-foot-total"><span>{{stage==='payment'?'Tổng thanh toán (COD)':recordedSellerCancellation?'Tổng lúc đặt':'Tổng đơn nhóm'}}</span><strong>{{formatMoney(group.order?.total??quote?.total??groupTotal)}}</strong></div>
       <button v-if="!group.isMember" type="button" class="gs-button gs-primary" :disabled="busy||!synchronized||!isOpen" @click="joinGroup">Tham gia nhóm</button>
       <button v-else-if="canEdit&&stage!=='cart'" type="button" class="gs-button gs-primary" :disabled="busy||!groupQuantity" @click="closeGroup"><LockKeyhole :size="16" aria-hidden="true"/>{{readyConfirm?'Xác nhận chốt':'Chốt phần của tôi'}}</button>
