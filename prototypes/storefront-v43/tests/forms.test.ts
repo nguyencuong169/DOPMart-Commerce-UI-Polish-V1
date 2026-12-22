@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { draftErrors } from '../../../apps/storefront/src/utils/classifiedRules.ts'
 import { adFields, checkoutFields, loginFields, memberField, registerFields, teamNameField, validateForm, voucherField } from '../src/forms/validation.ts'
 import { contentViewForSlug, isContentView } from '../src/storefront/routes.ts'
 
@@ -54,9 +55,9 @@ test('group forms reject duplicate names across case, Unicode normalization, and
 
 test('classified form preserves valid post text and rejects unknown categories and blank fields', () => {
  const bad = validateForm(adFields, { type: 'Sai loại', title: 'Tin thử', body: '  ', contact: '   ' })
- assert.deepEqual(Object.keys(bad.errors), ['type', 'body', 'contact'])
+ assert.deepEqual(Object.keys(bad.errors), ['type', 'body'])
  const good = validateForm(adFields, {
-  type: 'Trao đổi', title: '  Tin thử ', body: 'Mô tả\nDòng thứ hai', contact: 'Tầng 3',
+  type: 'Trao đổi', title: '  Tin thử ', body: 'Mô tả\nDòng thứ hai', detail: 'Sách hay', contact: 'Tầng 3',
  })
  assert.deepEqual(good.errors, {})
  assert.equal(good.values.body, 'Mô tả\nDòng thứ hai')
@@ -65,7 +66,19 @@ test('classified form preserves valid post text and rejects unknown categories a
 test('empty fields explain the correct action without repeating button or input labels', () => {
  assert.equal(validateForm([voucherField(['DOP10'])], { code: '  ' }).errors.code, 'Vui lòng nhập mã giảm giá.')
  assert.equal(validateForm(registerFields, {}).errors.confirm, 'Vui lòng nhập lại mật khẩu.')
- assert.equal(validateForm(adFields, {}).errors.type, 'Vui lòng chọn loại tin.')
+ assert.equal(validateForm(adFields, {}).errors.type, 'Chọn loại tin.')
  assert.equal(validateForm([teamNameField([])], {}).errors.name, 'Vui lòng nhập tên nhóm.')
  assert.equal(validateForm(checkoutFields(), {}).errors.name, 'Vui lòng nhập tên người nhận.')
+})
+
+test('V43 post form gives exactly the shared post rules and messages', () => {
+ const drafts = [
+  { type: 'Cần bán', title: '', body: '', contact: '', detail: '' },
+  { type: 'Cần bán', title: 'Ghế', body: 'Còn tốt', contact: 'Tầng 3', detail: '' },
+  { type: 'Trao đổi', title: 'a'.repeat(71), body: 'b'.repeat(501), contact: 'c'.repeat(86), detail: 'd'.repeat(81) },
+  { type: 'Chia sẻ', title: 'Mẹo gom đơn', body: 'Nhắn mình nhé', contact: '', detail: '' },
+  { type: 'Sai loại', title: 'x', body: 'y', contact: 'z', detail: '' },
+ ]
+ for (const draft of drafts) assert.deepEqual(validateForm(adFields, draft).errors, draftErrors(draft))
+ assert.equal(validateForm(adFields, { type: 'Chia sẻ', title: 'Mẹo', body: 'Hay', contact: '' }).errors.contact, undefined)
 })

@@ -64,6 +64,7 @@
  <symbol id="spark" viewBox="0 0 24 24"><path d="M12 2c0 6-4 10-10 10 6 0 10 4 10 10 0-6 4-10 10-10-6 0-10-4-10-10Z"/></symbol>
  <symbol id="discount" viewBox="0 0 24 24"><path d="M18 6 6 18"/><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/></symbol>
  <symbol id="flame" viewBox="0 0 24 24"><path d="M12 2c2 4 6 6 6 10 1-1 2-2 2-3 2 4 2 7-1 10a9 9 0 0 1-14-1c-2-4 0-7 3-10 0 3 1 3 2 4 0-4 3-6 2-10Z"/></symbol>
+ <symbol id="trophy" viewBox="0 0 24 24"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6m12 5h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16m-10-7.34V17c0 .55-.47.98-1.97 1.21C7.85 18.75 7 20.24 7 22m7-7.34V17c0 .55.47.98 1.97 1.21C16.15 18.75 17 20.24 17 22M18 2H6v7a6 6 0 0 0 12 0V2Z"/></symbol>
  <symbol id="bundle" viewBox="0 0 24 24"><path d="m3 7 9-4 9 4v10l-9 4-9-4V7Zm0 0 9 4 9-4M12 11v10m-4.5-16 9 4v5"/></symbol>
  <symbol id="snack" viewBox="0 0 24 24"><path d="M4 3h16l-1.5 5v8l1.5 5H4l1.5-5V8ZM5 6h14M5 18h14"/><ellipse cx="12" cy="12" rx="2.6" ry="3.4" transform="rotate(32 12 12)"/></symbol>
  <symbol id="cake" viewBox="0 0 24 24"><path d="M3 10h18v10H3Zm0 0 12.5-6L21 10M3 14c3 3 6-3 9 0s6-3 9 0"/></symbol>

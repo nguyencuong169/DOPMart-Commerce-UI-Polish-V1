@@ -1,3 +1,5 @@
+import { CLASSIFIED_DETAIL, CLASSIFIED_LIMITS, CLASSIFIED_REPORT_REASONS, CLASSIFIED_TYPES, draftErrors, type DraftField } from '../../../../apps/storefront/src/utils/classifiedRules.ts'
+
 export interface FormValues {
  [name: string]: string
 }
@@ -19,6 +21,8 @@ export interface FormFieldSpec {
  requiredMessage?: string
  maxLength?: number
  rules?: readonly Rule[]
+ /** When set it replaces the generic required, length and rules checks for this field (used for the shared post rules). */
+ validate?: Rule
 }
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -66,7 +70,10 @@ export function validateForm(fields: readonly FormFieldSpec[], input: FormValues
  const errors: FormErrors = {}
  for (const field of fields) {
   const value = values[field.name]
-  if (field.required && (!value || !value.trim())) {
+  if (field.validate) {
+   const error = field.validate(value, values)
+   if (error) errors[field.name] = error
+  } else if (field.required && (!value || !value.trim())) {
    const action = field.type === 'select' ? 'chọn' : 'nhập'
    errors[field.name] = field.requiredMessage ?? `Vui lòng ${action} ${field.label.toLocaleLowerCase('vi')}.`
   } else if (field.maxLength && value.length > field.maxLength) {
@@ -98,20 +105,20 @@ export function voucherField(codes: readonly string[]): FormFieldSpec {
   requiredMessage: 'Vui lòng nhập mã giảm giá.',
   rules: [value => codes.includes(value.toUpperCase()) ? undefined : 'Mã voucher không hợp lệ.'] }
 }
-export const adTypes = ['Cần bán', 'Cần mua', 'Trao đổi', 'Tặng đồ', 'Chia sẻ', 'Tìm đồ thất lạc', 'Âm nhạc', 'Ăn uống'] as const
-/** One extra line per chuyên mục (price, or place and time). Chia sẻ has none. `required` ones the API refuses to save without. */
-export const adDetail: Readonly<Record<string, { label: string; required: boolean } | undefined>> = {
- 'Cần bán': { label: 'Giá bán', required: true }, 'Cần mua': { label: 'Ngân sách', required: false },
- 'Trao đổi': { label: 'Muốn đổi lấy', required: true }, 'Tặng đồ': { label: 'Nhận ở đâu', required: false },
- 'Tìm đồ thất lạc': { label: 'Mất hoặc nhặt ở đâu', required: true }, 'Âm nhạc': { label: 'Thời gian và địa điểm', required: false },
- 'Ăn uống': { label: 'Giờ chốt và địa điểm', required: false },
-}
-export const reportReasons = ['Thông tin không chính xác', 'Tin trùng lặp', 'Nội dung không phù hợp'] as const
+// Post rules and messages come from the module V1 and V3 use too, so all three versions accept and refuse the same posts.
+export const adTypes = CLASSIFIED_TYPES
+export const adDetail = CLASSIFIED_DETAIL
+export const reportReasons = CLASSIFIED_REPORT_REASONS
+const adRule = (name: DraftField): Rule => (_value, values) => draftErrors({
+ type: values.type ?? '', title: values.title ?? '', body: values.body ?? '', contact: values.contact ?? '', detail: values.detail ?? '',
+})[name]
 export const adFields: readonly FormFieldSpec[] = [
- { name: 'type', label: 'Loại tin', type: 'select', options: adTypes, required: true },
- { name: 'title', label: 'Tiêu đề', maxLength: 70, required: true, placeholder: 'Bạn muốn rao, chia sẻ hay rủ rê gì?' },
- { name: 'detail', label: 'Giá hoặc địa điểm (tùy loại tin)', maxLength: 80, placeholder: 'Cần bán: giá · Trao đổi: muốn đổi lấy · Thất lạc: mất ở đâu · Âm nhạc, Ăn uống: giờ và nơi',
+ { name: 'type', label: 'Loại tin', type: 'select', options: adTypes, required: true, validate: adRule('type') },
+ { name: 'title', label: 'Tiêu đề', maxLength: CLASSIFIED_LIMITS.title, required: true, placeholder: 'Bạn muốn rao, chia sẻ hay rủ rê gì?', validate: adRule('title') },
+ { name: 'detail', label: 'Giá hoặc địa điểm (tùy loại tin)', maxLength: CLASSIFIED_LIMITS.detail, validate: adRule('detail'),
+   placeholder: 'Cần bán: giá · Trao đổi: muốn đổi lấy · Thất lạc: mất ở đâu · Âm nhạc, Ăn uống: giờ và nơi',
    help: 'Bắt buộc với Cần bán, Trao đổi và Tìm đồ thất lạc. Chia sẻ không cần.' },
- { name: 'body', label: 'Nội dung', type: 'textarea', maxLength: 500, required: true, placeholder: 'Mô tả ngắn, tình trạng và giá nếu có' },
- { name: 'contact', label: 'Liên hệ trong công ty', requiredMessage: 'Vui lòng nhập thông tin liên hệ.', maxLength: 85, required: true, placeholder: 'Trang · Phòng Kế toán, tầng 3' },
+ { name: 'body', label: 'Nội dung', type: 'textarea', maxLength: CLASSIFIED_LIMITS.body, required: true, placeholder: 'Mô tả ngắn, tình trạng và giá nếu có', validate: adRule('body') },
+ { name: 'contact', label: 'Liên hệ trong công ty', maxLength: CLASSIFIED_LIMITS.contact, placeholder: 'Trang · Phòng Kế toán, tầng 3', validate: adRule('contact'),
+   help: 'Bắt buộc với tin mua bán, tặng, trao đổi và tìm đồ. Tin chia sẻ, âm nhạc, ăn uống có thể để trống.' },
 ]

@@ -64,6 +64,7 @@ import LoadingState from '../components/common/LoadingState.vue'
 import { TabsContent } from 'reka-ui'
 import { action as uiAction, iconAction, glyph, submitAction, smallAction, stack, emptyState, message as uiMessage, line as uiLine, pair, validated } from './drawerViews'
 import { adTypes, adDetail, adFields, reportReasons, memberField, teamNameField, voucherField } from '../forms/validation'
+import { trimDraft } from '../../../../apps/storefront/src/utils/classifiedRules.ts'
 import { catalog, stores, samples, themes, volumes, labels, variantId, ids,
  combos, comboByKey, itemFor, vouchers, shopSections, newProducts, suggestedBest, promotions, plain, knownItem, catalogState, isDemoSize, browseCombos, liveCategories, liveNew, itemCount, liveStockProblem, stockUnits, liveUnitOptions } from '../domain/catalog'
 import { packStyle } from '../domain/artwork'
@@ -2421,8 +2422,9 @@ function newAd(index=-1){
     nextTick(()=>$('.form-error',drawer)?.scrollIntoView({block:'nearest'}))
     return
    }
-   if(!post)state.posts.unshift({...data,id:makeId(),created:Date.now(),until:Date.now()+day*7})
-   else Object.assign(post,data)
+   const clean=trimDraft({type:String(data.type||''),title:String(data.title||''),body:String(data.body||''),contact:String(data.contact||''),detail:String(data.detail||'')})
+   if(!post)state.posts.unshift({...data,...clean,id:makeId(),created:Date.now(),until:Date.now()+day*7})
+   else Object.assign(post,data,clean)
    save();showAds('mine',post?'Đã cập nhật tin.':'Đã tạo tin mẫu.')
   },{initialValues},[
    h('span',{class:'help'},'Dùng thông tin mẫu. Chỉ bạn mới thấy và sửa được tin trên thiết bị này.'),
@@ -2591,10 +2593,8 @@ function openLiveAdEditor(post){
  let ctx
  const form=validated('new-ad',adFields,async data=>{
   if(feedback.busy||!stillAdDialog(ctx))return
-  // Chia sẻ has no detail line; Cần bán, Trao đổi and Tìm đồ thất lạc cannot be saved without one.
-  const spec=adDetail[data.type],detail=spec?String(data.detail||'').trim():''
-  if(spec?.required&&!detail){feedback.error='Nhập '+spec.label.toLowerCase()+' cho tin '+data.type+'.';return}
-  const payload={...data,detail}
+  // The shared rules already refused invalid drafts; trimming also drops the detail line a chuyên mục does not use and fills Nhắn trong bình luận for social posts.
+  const payload=trimDraft({type:String(data.type||''),title:String(data.title||''),body:String(data.body||''),contact:String(data.contact||''),detail:String(data.detail||'')})
   feedback.busy=true;feedback.error=''
   try{
    const saved=post?post:await classifieds.create(ctx.session,payload,requestId)

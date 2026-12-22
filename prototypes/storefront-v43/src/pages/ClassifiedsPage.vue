@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, nextTick, reactive, shallowRef, useTemplateRef } from 'vue'
+import { computed, nextTick, reactive, shallowRef, useTemplateRef, watch } from 'vue'
 import { plain } from '../domain/catalog'
-import { classifiedBodyParts, classifiedHotScore, classifiedTags } from '../../../../apps/storefront/src/utils/classifiedTrends.ts'
+import { BOARD_POINTS, classifiedBodyParts, classifiedHotScore, classifiedTags, leaderboard, recentAuthors, trendingTags } from '../../../../apps/storefront/src/utils/classifiedTrends.ts'
 import { applyMention, mentionMatches, mentionParts, mentionQuery } from '../../../../apps/storefront/src/utils/classifiedMentions.ts'
 import { adDetail, adTypes } from '../forms/validation'
+import { CLASSIFIED_COMMENT_LIMIT } from '../../../../apps/storefront/src/utils/classifiedRules.ts'
 import ContentPageTemplate from '../templates/ContentPageTemplate.vue'
 import AppIcon from '../components/AppIcon.vue'
 import FormSelect from '../components/common/FormSelect.vue'
@@ -68,6 +69,7 @@ const props = defineProps<{
 
 const activeType = shallowRef<string>('Tất cả')
 const query = shallowRef('')
+const activeAuthor = shallowRef('')
 const copiedKey = shallowRef('')
 const sortMode = shallowRef<'new' | 'hot'>('new')
 const activeTag = shallowRef('')
@@ -113,6 +115,7 @@ const filteredEntries = computed(() => {
   const rows = props.entries.filter(entry => {
     if (activeType.value !== 'Tất cả' && entry.post.type !== activeType.value) return false
     if (activeTag.value && !classifiedTags(entry.post).includes(activeTag.value)) return false
+    if (activeAuthor.value && entry.post.author !== activeAuthor.value) return false
     if (!terms.length) return true
     const haystack = plain(`${entry.post.type} ${entry.post.title} ${entry.post.body} ${entry.post.contact} ${entry.post.detail ?? ''}`)
     return terms.every(t => haystack.includes(t))
@@ -120,6 +123,21 @@ const filteredEntries = computed(() => {
   return sortMode.value === 'hot' ? [...rows].sort((a, b) => heat(b.post) - heat(a.post)) : rows
 })
 const pickTag = (tag: string) => { activeTag.value = activeTag.value === tag ? '' : tag }
+const pickAuthor = (name: string) => { activeAuthor.value = activeAuthor.value === name ? '' : name }
+watch(() => props.tab, () => { activeAuthor.value = '' })
+
+// "Góc DOP": hot hashtags, who posted lately and the weekly board, from the same helpers V1/V3 use.
+const boardPosts = computed(() => props.entries
+  .filter(e => e.post.id && !e.expired && !e.post.ended && e.post.author)
+  .map(e => ({ author: e.post.author!, title: e.post.title, body: e.post.body, created: e.post.created ?? 0, likeCount: e.post.likeCount ?? 0, commentCount: e.post.commentCount ?? 0 })))
+const showPulse = computed(() => props.tab === 'all' && props.status === 'ready' && boardPosts.value.length > 0)
+const topics = computed(() => trendingTags(boardPosts.value, 5))
+const recent = computed(() => recentAuthors(boardPosts.value, Date.now(), 48, 6))
+const standings = computed(() => leaderboard(boardPosts.value, 3))
+const shortName = (full: string) => {
+  const words = full.trim().split(/\s+/), last = words[words.length - 1] ?? full
+  return /^\d+$/.test(last) && words.length > 1 ? `${words[words.length - 2]} ${last}` : last
+}
 
 const TONES: Record<string, string> = {
   'Cần bán': 'is-sell', 'Cần mua': 'is-buy', 'Tặng đồ': 'is-gift', 'Trao đổi': 'is-swap',
@@ -346,6 +364,9 @@ function resetFilters() {
       </div>
 
       <div class="v43-ads-pick">
+        <button v-if="activeAuthor" type="button" class="v43-ads-tag" :aria-label="'Bỏ lọc ' + activeAuthor" @click="activeAuthor = ''">
+          <span>{{ shortName(activeAuthor) }}</span><AppIcon name="close" />
+        </button>
         <button v-if="activeTag" type="button" class="v43-ads-tag" :aria-label="'Bỏ lọc #' + activeTag" @click="activeTag = ''">
           <span>#{{ activeTag }}</span><AppIcon name="close" />
         </button>
@@ -353,6 +374,41 @@ function resetFilters() {
         <div class="v43-ads-select"><FormSelect id="ads-cat" :key="categoryFilters.map(c => c.count).join()" v-model="activeType" name="loai-tin" :options="categoryFilters.map(c => c.label)" :option-labels="categoryLabels" /></div>
       </div>
       <span class="v43-ads-total" role="status" :title="lead">{{ filteredEntries.length }} / {{ entries.length }} tin</span>
+    </section>
+
+    <section v-if="showPulse" class="v43-ads-pulse" aria-label="Góc DOP">
+      <div v-if="topics.length" class="v43-pulse-block">
+        <h3><AppIcon name="flame" />Chủ đề đang hot</h3>
+        <ul class="v43-pulse-tags">
+          <li v-for="t in topics" :key="t.tag">
+            <button type="button" :aria-pressed="activeTag === t.tag" @click="pickTag(t.tag)">#{{ t.tag }}<span>{{ t.count }}</span></button>
+          </li>
+        </ul>
+      </div>
+      <div v-if="recent.length" class="v43-pulse-block">
+        <h3><AppIcon name="person" />Vừa đăng</h3>
+        <ul class="v43-pulse-people">
+          <li v-for="r in recent" :key="r.author">
+            <button type="button" :aria-pressed="activeAuthor === r.author" :aria-label="'Xem tin của ' + r.author" :title="r.author" @click="pickAuthor(r.author)">
+              <span class="v43-ad-avatar v43-ad-avatar--sm" :data-tone="authorTone(r.author)" aria-hidden="true">{{ r.author.trim().charAt(0).toUpperCase() }}</span>
+              <span>{{ shortName(r.author) }}</span>
+            </button>
+          </li>
+        </ul>
+      </div>
+      <div v-if="standings.length" class="v43-pulse-block v43-pulse-board">
+        <h3><AppIcon name="trophy" />Bảng vàng tuần này</h3>
+        <ol>
+          <li v-for="(a, i) in standings" :key="a.author">
+            <button type="button" :aria-pressed="activeAuthor === a.author" :aria-label="'Xem tin của ' + a.author" @click="pickAuthor(a.author)">
+              <b class="v43-pulse-rank" aria-hidden="true">{{ i + 1 }}</b>
+              <span class="v43-pulse-name">{{ shortName(a.author) }}</span>
+              <span class="v43-pulse-pts">{{ a.points }} điểm</span>
+            </button>
+          </li>
+        </ol>
+        <p>Mỗi bài {{ BOARD_POINTS.post }} điểm, mỗi lượt thích {{ BOARD_POINTS.like }}, mỗi bình luận {{ BOARD_POINTS.comment }}.</p>
+      </div>
     </section>
 
     <StatusMessage v-if="message" tone="success">{{ message }}</StatusMessage>
@@ -472,7 +528,7 @@ function resetFilters() {
             <p v-if="thread(item.post.id).error" class="v43-ad-thread-note" role="alert">{{ thread(item.post.id).error }}</p>
  <p v-if="thread(item.post.id).replyTo" class="v43-ad-thread-note">Đang trả lời {{ thread(item.post.id).replyTo!.author }} · <button type="button" class="v43-ad-ghost v43-ad-ghost--sm" aria-label="Hủy trả lời" title="Hủy trả lời" @click="thread(item.post.id).replyTo = null"><AppIcon name="close" /></button></p>
             <form class="v43-ad-reply" @submit.prevent="sendComment(item.post)">
-              <input v-model="thread(item.post.id).text" maxlength="300" autocomplete="off" role="combobox" aria-autocomplete="list" :aria-expanded="mentionOptions(item.post).length > 0" :aria-controls="'v43-mentions-' + item.post.id" @keydown="mentionKey(item.post, $event)" aria-label="Viết bình luận" :placeholder="thread(item.post.id).replyTo ? 'Trả lời ' + thread(item.post.id).replyTo!.author + '…' : 'Viết bình luận…'" :disabled="thread(item.post.id).busy" />
+              <input v-model="thread(item.post.id).text" :maxlength="CLASSIFIED_COMMENT_LIMIT" autocomplete="off" role="combobox" aria-autocomplete="list" :aria-expanded="mentionOptions(item.post).length > 0" :aria-controls="'v43-mentions-' + item.post.id" @keydown="mentionKey(item.post, $event)" aria-label="Viết bình luận" :placeholder="thread(item.post.id).replyTo ? 'Trả lời ' + thread(item.post.id).replyTo!.author + '…' : 'Viết bình luận…'" :disabled="thread(item.post.id).busy" />
               <ul v-if="mentionOptions(item.post).length" :id="'v43-mentions-' + item.post.id" class="v43-ad-mentions" role="listbox" aria-label="Nhắc đồng nghiệp">
                 <li v-for="(name, i) in mentionOptions(item.post)" :key="name" role="option" :aria-selected="i === (mentionPick[item.post.id!] ?? 0)" :class="{ 'is-on': i === (mentionPick[item.post.id!] ?? 0) }" @mousedown.prevent="pickMention(item.post, name, ($event.currentTarget as HTMLElement).closest('form')?.querySelector('input'))">
                   <span class="v43-ad-avatar v43-ad-avatar--sm" :data-tone="authorTone(name)" aria-hidden="true">{{ name.trim().charAt(0).toUpperCase() }}</span>{{ name }}
@@ -678,6 +734,55 @@ function resetFilters() {
 .v43-ads-tag :deep(.ico) { inline-size: 14px; block-size: 14px; }
 
 .v43-ads-total { color: var(--secondary); font-size: .8rem; white-space: nowrap; }
+
+.v43-ads-pulse {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 12px;
+  margin-block: 14px 4px;
+  padding: 12px 14px;
+  border: 1px solid rgba(203, 230, 255, .22);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, .06);
+}
+.v43-pulse-block { display: grid; align-content: start; gap: 8px; min-inline-size: 0; }
+#drawer .v43-ads-pulse .v43-pulse-block h3 { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--on-brand); font: inherit; font-size: .9rem; font-weight: 800; line-height: 1.3; letter-spacing: 0; }
+.v43-pulse-block h3 :deep(.ico) { inline-size: 16px; block-size: 16px; }
+#drawer .v43-ads-pulse .v43-pulse-block p { margin: 0; color: var(--secondary); font-size: .75rem; line-height: 1.4; }
+.v43-pulse-block ul, .v43-pulse-block ol { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.v43-pulse-block button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: var(--hit);
+  padding: 4px 10px;
+  border: 1px solid rgba(203, 230, 255, .3);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .08);
+  color: var(--on-brand);
+  font: inherit;
+  font-size: .84rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.v43-pulse-block button:hover { background: rgba(255, 255, 255, .16); }
+.v43-pulse-block button[aria-pressed=true] { background: var(--on-brand); border-color: var(--on-brand); color: var(--brand-ink, #123a77); }
+.v43-pulse-tags span { padding-inline: 6px; border-radius: 999px; background: rgba(255, 255, 255, .16); font-size: .75rem; }
+.v43-pulse-tags button[aria-pressed=true] span { background: rgba(11, 42, 91, .12); }
+.v43-pulse-people .v43-ad-avatar--sm { inline-size: 26px; block-size: 26px; font-size: .78rem; }
+.v43-pulse-board ol { display: grid; gap: 4px; }
+.v43-pulse-board button { inline-size: 100%; justify-content: flex-start; min-block-size: 36px; padding-block: 2px; }
+.v43-pulse-rank { display: grid; place-items: center; inline-size: 22px; block-size: 22px; border-radius: 50%; background: rgba(255, 255, 255, .16); font-size: .78rem; }
+.v43-pulse-name { flex: 1; text-align: start; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v43-pulse-pts { color: var(--secondary); font-size: .78rem; font-weight: 700; }
+.v43-pulse-board button[aria-pressed=true] .v43-pulse-pts { color: inherit; }
+@media (max-width: 900px) {
+  .v43-ads-pulse { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 10px 12px; }
+  .v43-pulse-tags, .v43-pulse-people { flex-wrap: nowrap !important; overflow-x: auto; padding-block-end: 2px; scrollbar-width: none; }
+  .v43-pulse-tags::-webkit-scrollbar, .v43-pulse-people::-webkit-scrollbar { display: none; }
+  .v43-pulse-tags li, .v43-pulse-people li { flex: none; }
+  #drawer .v43-ads-pulse .v43-pulse-board p { display: none; }
+}
 
 @media (max-width: 760px) {
   .v43-ads-views { inline-size: 100%; justify-content: space-between; }

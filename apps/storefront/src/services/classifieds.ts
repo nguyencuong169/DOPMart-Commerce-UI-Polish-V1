@@ -1,31 +1,17 @@
 import { apiUrl, request } from './customer';
 
-export const CLASSIFIED_TYPES = ['Cần bán', 'Cần mua', 'Trao đổi', 'Tặng đồ', 'Chia sẻ', 'Tìm đồ thất lạc', 'Âm nhạc', 'Ăn uống'] as const;
-export type ClassifiedType = (typeof CLASSIFIED_TYPES)[number];
-/** Trade and lost-and-found posts need a way to reach the poster; social posts talk in the comments. */
-export const CONTACT_TYPES: readonly string[] = ['Cần bán', 'Cần mua', 'Trao đổi', 'Tặng đồ', 'Tìm đồ thất lạc'];
-export const CONTACT_FALLBACK = 'Nhắn trong bình luận';
-export const needsContact = (type: string) => CONTACT_TYPES.includes(type);
-export const CLASSIFIED_COMMENT_LIMIT = 300;
-/**
- * Each chuyên mục has one extra line that makes the post useful on its own: a price for trade posts,
- * a place or time for the rest. Chia sẻ is plain talk and has none.
- */
-export interface DetailSpec { label: string; placeholder: string; required: boolean }
-export const CLASSIFIED_DETAIL: Readonly<Record<string, DetailSpec | undefined>> = {
-  'Cần bán': { label: 'Giá bán', placeholder: '150.000đ hoặc Thương lượng', required: true },
-  'Cần mua': { label: 'Ngân sách', placeholder: 'Tối đa 200.000đ', required: false },
-  'Trao đổi': { label: 'Muốn đổi lấy', placeholder: 'Ví dụ: tai nghe, sách', required: true },
-  'Tặng đồ': { label: 'Nhận ở đâu', placeholder: 'Tầng 3, bàn lễ tân', required: false },
-  'Tìm đồ thất lạc': { label: 'Mất hoặc nhặt ở đâu', placeholder: 'Pantry tầng 2', required: true },
-  'Âm nhạc': { label: 'Thời gian và địa điểm', placeholder: '17h30 thứ Sáu, phòng họp nhỏ', required: false },
-  'Ăn uống': { label: 'Giờ chốt và địa điểm', placeholder: 'Chốt 15h, pantry tầng 3', required: false },
-};
-export const detailSpec = (type: string): DetailSpec | undefined => CLASSIFIED_DETAIL[type];
-export const CLASSIFIED_REPORT_REASONS = ['Thông tin không chính xác', 'Tin trùng lặp', 'Nội dung không phù hợp'] as const;
-export const CLASSIFIED_LIMITS = { title: 70, body: 500, contact: 85, detail: 80 } as const;
+import {
+  CLASSIFIED_COMMENT_LIMIT, CLASSIFIED_DETAIL, CLASSIFIED_LIMITS, CLASSIFIED_REPORT_REASONS, CLASSIFIED_TYPES, CONTACT_FALLBACK, CONTACT_TYPES,
+  detailSpec, draftError, draftErrors, needsContact, trimDraft, type ClassifiedDraft,
+} from '../utils/classifiedRules';
 
-export interface ClassifiedDraft { type: string; title: string; body: string; contact: string; detail: string }
+// The post rules and their messages live in one place so V1, V3 and V43 cannot drift apart.
+export {
+  CLASSIFIED_COMMENT_LIMIT, CLASSIFIED_DETAIL, CLASSIFIED_LIMITS, CLASSIFIED_REPORT_REASONS, CLASSIFIED_TYPES, CONTACT_FALLBACK, CONTACT_TYPES,
+  detailSpec, draftError, draftErrors, needsContact, trimDraft,
+};
+export type { ClassifiedDraft, ClassifiedType, DetailSpec, DraftField } from '../utils/classifiedRules';
+
 export interface Classified extends Omit<ClassifiedDraft, 'detail'> {
   /** Null for older posts and for chuyên mục without a detail line. */
   detail: string | null;
@@ -57,30 +43,6 @@ export function newClassifiedRequestId(): string {
   const bytes = new Uint8Array(18);
   crypto.getRandomValues(bytes);
   return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
-}
-
-export function trimDraft(draft: ClassifiedDraft): ClassifiedDraft {
-  const contact = draft.contact.trim();
-  return {
-    type: draft.type, title: draft.title.trim(), body: draft.body.trim(), contact: contact || (needsContact(draft.type) ? '' : CONTACT_FALLBACK),
-    detail: detailSpec(draft.type) ? draft.detail.trim() : '',
-  };
-}
-
-/** Returns a Vietnamese message for the first invalid field, or '' when the draft can be sent. */
-export function draftError(draft: ClassifiedDraft): string {
-  const d = trimDraft(draft);
-  if (!CLASSIFIED_TYPES.some(t => t === d.type)) return 'Chọn loại tin.';
-  if (!d.title) return 'Nhập tiêu đề.';
-  if (d.title.length > CLASSIFIED_LIMITS.title) return `Tiêu đề tối đa ${CLASSIFIED_LIMITS.title} ký tự.`;
-  if (!d.body) return 'Nhập nội dung.';
-  if (d.body.length > CLASSIFIED_LIMITS.body) return `Nội dung tối đa ${CLASSIFIED_LIMITS.body} ký tự.`;
-  const spec = detailSpec(d.type);
-  if (spec?.required && !d.detail) return `Nhập ${spec.label.toLowerCase()}.`;
-  if (d.detail.length > CLASSIFIED_LIMITS.detail) return `${spec?.label ?? 'Chi tiết'} tối đa ${CLASSIFIED_LIMITS.detail} ký tự.`;
-  if (!d.contact) return 'Nhập cách liên hệ, ví dụ tầng và bàn hoặc Zalo.';
-  if (d.contact.length > CLASSIFIED_LIMITS.contact) return `Liên hệ tối đa ${CLASSIFIED_LIMITS.contact} ký tự.`;
-  return '';
 }
 
 export function classifiedState(post: Pick<Classified, 'ended' | 'expired'>): 'active' | 'ended' | 'expired' {
