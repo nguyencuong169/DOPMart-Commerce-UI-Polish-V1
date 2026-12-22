@@ -6,6 +6,9 @@ import { ArrowLeft, ArrowRight, Clock3, Link, ShoppingBag, UsersRound } from '@l
 import BreadcrumbTrail from '../components/common/BreadcrumbTrail.vue';
 import CartGroupEntry from '../components/common/CartGroupEntry.vue';
 import EmptyState from '../components/common/EmptyState.vue';
+// The stage hub (V2/V3) is styled by group-studio.css. It used to arrive through
+// GroupStudioShell; import it here so the hub keeps its styles without the shell.
+import '@storefront-group-studio.css';
 import { activeGroup,groupHistory,refreshGroupHistory,refreshGroup,restoreGroup,shoppingMode,setShoppingMode,canAddGroup } from '../stores/groupShopping';
 import { formatMoney } from '../utils/formatMoney';
 import * as customer from '../services/customer';
