@@ -623,7 +623,7 @@ function resetFilters() {
   min-inline-size: 20px;
   padding: 1px 6px;
   border-radius: 8px;
-  background: rgba(255, 255, 255, .14);
+  background: rgba(7, 26, 66, .4);
   color: var(--on-brand);
   font-size: .74rem;
   font-weight: 700;
@@ -754,14 +754,14 @@ function resetFilters() {
 }
 .v43-pulse-block button:hover { background: rgba(255, 255, 255, .16); }
 .v43-pulse-block button[aria-pressed=true] { background: var(--on-brand); border-color: var(--on-brand); color: var(--brand-ink, #123a77); }
-.v43-pulse-tags span { padding-inline: 6px; border-radius: 999px; background: rgba(255, 255, 255, .16); font-size: .75rem; }
+.v43-pulse-tags span { padding-inline: 6px; border-radius: 999px; background: rgba(7, 26, 66, .4); font-size: .75rem; }
 .v43-pulse-tags button[aria-pressed=true] span { background: rgba(11, 42, 91, .12); }
 .v43-pulse-people .v43-ad-avatar--sm { inline-size: 26px; block-size: 26px; font-size: .78rem; }
 .v43-pulse-board ol { display: grid; gap: 4px; }
 .v43-pulse-board button { inline-size: 100%; justify-content: flex-start; min-block-size: 36px; padding-block: 2px; }
 .v43-pulse-rank { display: grid; place-items: center; inline-size: 22px; block-size: 22px; border-radius: 50%; background: rgba(255, 255, 255, .16); font-size: .78rem; }
 .v43-pulse-name { flex: 1; text-align: start; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.v43-pulse-pts { color: var(--secondary); font-size: .78rem; font-weight: 700; }
+.v43-pulse-pts { color: var(--on-brand); font-size: .78rem; font-weight: 700; }
 .v43-pulse-board button[aria-pressed=true] .v43-pulse-pts { color: inherit; }
 @media (max-width: 900px) {
   .v43-ads-pulse { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 10px 12px; }
