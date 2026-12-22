@@ -167,3 +167,12 @@
     background: transparent !important; border: 0 !important; backdrop-filter: none; opacity: 1;
   }
 }
+
+/* Touch targets: every tappable link in the drawer and footer is at least 44px tall. */
+[data-storefront-design="v3"] :is(.drawer213-heading,.footer-brand-group) > .brand-logo { min-height: 44px; }
+[data-storefront-design="v3"] .mobile-drawer .drawer-link { min-height: 44px; }
+
+/* The shared header sets 650/750; V3 keeps to 400/600/700. */
+[data-storefront-design="v3"] .site-header.saas-header .saas-community-button,
+[data-storefront-design="v3"] .site-header.saas-header .header-actions #hdr-cart-btn .cart-link-label,
+[data-storefront-design="v3"] .site-header .commerce-account-label { font-weight: var(--v2-weight-semibold); }

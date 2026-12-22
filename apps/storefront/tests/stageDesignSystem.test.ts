@@ -138,3 +138,16 @@ describe('V3 Color Stage design system', () => {
     expect(small).toEqual([]);
   });
 });
+
+describe('V3 type scale guard', () => {
+  it('uses only the 400/600/700 weights outside @font-face', () => {
+    const offScale = sheets.filter(s => s.name !== 'base/storefront-fonts.css').flatMap(s =>
+      [...s.css.matchAll(/(?:font-weight\s*:\s*|font\s*:\s*(?:italic\s+)?)(\d{3})\b/g)]
+        .filter(m => !['400', '600', '700'].includes(m[1])).map(m => `${s.name}: ${m[0]}`));
+    expect(offScale).toEqual([]);
+  });
+  it('keeps display tracking at -0.02em or looser', () => {
+    const value = /--v3-tracking-display\s*:\s*(-?\.?\d*\.?\d+)em/.exec(stageTokens)?.[1];
+    expect(Number(value)).toBeGreaterThanOrEqual(-0.02);
+  });
+});

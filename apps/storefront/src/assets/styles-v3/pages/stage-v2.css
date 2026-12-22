@@ -258,6 +258,7 @@
 .v2-stage-home .v2-voucher-save,.v2-stage-home .v2-group-create { background:var(--v2-stage-gold,var(--v2-stage-yellow)); color:var(--v2-stage-cocoa); }
 .v2-stage-home .v2-voucher-save { min-height:50px; }
 .v2-stage-home :is(.v2-voucher-save,.v2-group-create):hover:not(:disabled) { background:var(--v2-stage-sun); }
+.v2-stage-home .v2-voucher-save.is-saved:disabled { opacity:1; cursor:default; background:transparent; color:inherit; box-shadow:inset 0 0 0 1.5px currentColor; }
 .v2-stage-home :is(.v2-new,.v2-deals) .v2-section-head a { color:var(--v2-stage-gold,var(--v2-stage-yellow)); }
 .v2-stage-home .v2-deals .v2-section-head a { color:var(--v2-stage-cream); }
 .v2-stage-home .v2-new { padding-block-end:clamp(56px,7.23vw,104px); }

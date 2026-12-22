@@ -359,7 +359,7 @@ body:has(.v3-classifieds) { overflow-x:clip; }
 .v3-classifieds .cf .cf-report-note { flex:0 1 100%; padding-inline:0; color:var(--v2-stage-cocoa); font-size:.875rem; line-height:1.45; }
 .v3-classifieds .cf-masthead .cf-masthead-mobile, .v3-classifieds .cf .cf-mobile-rail-toggle, .v3-classifieds .cf .cf-mobile-stories { display:none; }
 @media (max-width:767px) {
-  .v3-classifieds .cf-masthead { padding-block:16px 12px; }
+  .v3-classifieds .cf-masthead { padding-block:16px 34px; /* room for the dot row under the copy */ }
   .v3-classifieds .cf-masthead .cf-masthead-mobile { display:block; }
   .v3-classifieds .cf-masthead .cf-masthead-desktop, .v3-classifieds .cf .cf-desktop-stories { display:none; }
   .v3-classifieds .cf .cf-layout { gap:12px; }
