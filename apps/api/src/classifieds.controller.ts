@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import { BadRequestException, Body, ConflictException, Controller, Get, Header, Headers, NotFoundException, HttpException, HttpStatus, Param, Patch, Post, Req, Res, UnauthorizedException, UploadedFile, UseGuards, UseInterceptors, Query } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { Prisma } from '@prisma/client';
@@ -6,7 +7,7 @@ import { digest } from './security';
 import { RequireRoles, StaffGuard } from './auth';
 import { publishCustomerInbox } from './notification-events';
 import { CLASSIFIED_IMAGE_MAX_BYTES, ClassifiedImageStorage } from './classified-image-storage';
-import { CLASSIFIED_REMOVED_ACTION, CLASSIFIED_RESTORED_ACTION, classifiedReaction, classifiedReactionCounts, classifiedMentions, MAX_ACTIVE_CLASSIFIEDS, classifiedLimitReached, classifiedDraft, classifiedExpiry, classifiedStatus, removedByManagement, classifiedMutationVersion, classifiedReason, classifiedRequestId, isClassifiedActive, classifiedCommentBody, classifiedCommentParent, classifiedThreadRoot, MAX_COMMENTS_PER_AUTHOR, MAX_CLASSIFIED_IMAGES, classifiedImageLink, verifyClassifiedImageLink } from './classifieds-domain';
+import { CLASSIFIED_REMOVED_ACTION, CLASSIFIED_RESTORED_ACTION, classifiedReaction, classifiedReactionCounts, classifiedMentions, classifiedMentionRefs, MAX_ACTIVE_CLASSIFIEDS, classifiedLimitReached, classifiedDraft, classifiedExpiry, classifiedStatus, removedByManagement, classifiedMutationVersion, classifiedReason, classifiedRequestId, isClassifiedActive, classifiedCommentBody, classifiedCommentParent, classifiedThreadRoot, MAX_COMMENTS_PER_AUTHOR, MAX_CLASSIFIED_IMAGES, classifiedImageLink, verifyClassifiedImageLink } from './classifieds-domain';
 
 /** The office board is small; cap each list so one noisy week cannot make the feed heavy. */
 const FEED_LIMIT = 150;
@@ -26,9 +27,12 @@ const feedSelect = (actor: string) => ({
 type Record = Prisma.ClassifiedPostGetPayload<{ select: typeof publicSelect }>;
 type FeedRecord = Prisma.ClassifiedPostGetPayload<{ select: ReturnType<typeof feedSelect> }>;
 const imageSecret = () => process.env.JWT_SECRET ?? '';
+// Post-scoped references distinguish colleagues without exposing customer IDs.
+const mentionRef = (postId: string, customerId: string) =>
+  createHmac('sha256', imageSecret()).update(JSON.stringify(['classified-mention', postId, customerId])).digest('hex').slice(0, 24);
 function view(row: FeedRecord, actor: string, now: Date) {
   return {
-    id: row.id, own: row.ownerId === actor, author: row.owner.name, type: row.type, title: row.title, body: row.body, contact: row.contact, detail: row.detail,
+    id: row.id, own: row.ownerId === actor, author: row.owner.name, mentionRef: mentionRef(row.id, row.ownerId), type: row.type, title: row.title, body: row.body, contact: row.contact, detail: row.detail,
     created: row.createdAt.getTime(), until: row.expiresAt.getTime(), ended: !!row.endedAt,
     expired: !isClassifiedActive(row, now), version: row.version,
     likeCount: row.likes.length, commentCount: row._count.comments, liked: row.likes.some(l => l.customerId === actor),
@@ -37,12 +41,12 @@ function view(row: FeedRecord, actor: string, now: Date) {
   };
 }
 const commentSelect = (actor: string) => ({
-  id: true, authorId: true, body: true, parentId: true, createdAt: true, author: { select: { name: true } },
+  id: true, postId: true, authorId: true, body: true, parentId: true, createdAt: true, author: { select: { name: true } },
   likes: { where: { customerId: actor }, select: { customerId: true } }, _count: { select: { likes: true } },
 }) satisfies Prisma.ClassifiedCommentSelect;
 function commentView(row: Prisma.ClassifiedCommentGetPayload<{ select: ReturnType<typeof commentSelect> }>, actor: string) {
   return {
-    id: row.id, author: row.author.name, own: row.authorId === actor, body: row.body, created: row.createdAt.getTime(),
+    id: row.id, author: row.author.name, mentionRef: mentionRef(row.postId, row.authorId), own: row.authorId === actor, body: row.body, created: row.createdAt.getTime(),
     parentId: row.parentId, likeCount: row._count.likes, liked: row.likes.length > 0,
   };
 }
@@ -84,7 +88,10 @@ export class ClassifiedsController {
   async detail(@Headers('authorization') header: string, @Param('id') id: string) {
     const actor = await this.actor(header), now = new Date();
     const row = await this.db.classifiedPost.findFirst({
-      where: { id, ...activeWhere(now), reports: { none: { reporterId: actor, hiddenAt: { not: null } } } },
+      where: { id, deletedAt: null, OR: [
+        { ownerId: actor },
+        { ...activeWhere(now), reports: { none: { reporterId: actor, hiddenAt: { not: null } } } },
+      ] },
       select: feedSelect(actor),
     });
     if (!row) throw new NotFoundException('Listing not found');
@@ -235,7 +242,7 @@ export class ClassifiedsController {
       where: { postId }, orderBy: [{ createdAt: 'desc' }, { customerId: 'asc' }], take: 100,
       select: { customerId: true, reaction: true, customer: { select: { name: true } } },
     });
-    return { reactions: rows.map(row => ({ author: row.customer.name, reaction: row.reaction, own: row.customerId === actor })) };
+    return { reactions: rows.map(row => ({ author: row.customer.name, mentionRef: mentionRef(postId, row.customerId), reaction: row.reaction, own: row.customerId === actor })) };
   }
 
   @Get(':id/comments')
@@ -267,7 +274,7 @@ export class ClassifiedsController {
 
   @Post(':id/comments')
   async comment(@Headers('authorization') header: string, @Param('id') postId: string, @Body() body: unknown) {
-    const authorId = await this.actor(header), text = read(() => classifiedCommentBody(body)), parentId = read(() => classifiedCommentParent(body)), now = new Date();
+    const authorId = await this.actor(header), text = read(() => classifiedCommentBody(body)), parentId = read(() => classifiedCommentParent(body)), refs = read(() => classifiedMentionRefs(body)), now = new Date();
     return this.db.$transaction(async tx => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'classified-comment:' + authorId}))`;
       const post = await this.visiblePost(tx, postId, authorId, now);
@@ -295,9 +302,21 @@ export class ClassifiedsController {
         ]);
         const inPost = new Set([post.ownerId, ...commenters.map(c => c.authorId), ...reactors.map(r => r.customerId)]);
         inPost.delete(authorId);
-        const already = new Set(notify.map(n => n.customerId));
-        const people = await tx.customer.findMany({ where: { name: { in: names }, id: { in: [...inPost] } }, select: { id: true } });
-        for (const person of people) if (!already.has(person.id)) notify.push({ customerId: person.id, kind: 'classified_mention', title: `${row.author.name} nhắc đến bạn trong một bình luận` });
+        const already = new Set([authorId, ...notify.map(n => n.customerId)]);
+        const people = await tx.customer.findMany({ where: { name: { in: names }, id: { in: [...inPost] } }, select: { id: true, name: true } });
+        const selected = new Set(refs);
+        for (const name of names) {
+          const matching = people.filter(person => person.name === name);
+          const explicit = matching.filter(person => selected.has(mentionRef(postId, person.id)));
+          // Old or manually typed mentions only resolve when the name is unambiguous.
+          // A stale selection must never fall through to a different account with the same name.
+          const recipients = explicit.length ? explicit : !refs.length && matching.length === 1 ? matching : [];
+          for (const person of recipients) {
+            if (already.has(person.id)) continue;
+            already.add(person.id);
+            notify.push({ customerId: person.id, kind: 'classified_mention', title: `${row.author.name} nhắc đến bạn trong một bình luận` });
+          }
+        }
       }
       for (const n of notify) {
         await tx.customerNotification.create({ data: {

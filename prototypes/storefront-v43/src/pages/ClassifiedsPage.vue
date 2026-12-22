@@ -27,8 +27,10 @@ export interface ClassifiedPost {
   detail?: string | null
   created?: number
   until?: number
+  expired?: boolean
   ended?: boolean
   author?: string
+  mentionRef?: string
   likeCount?: number
   commentCount?: number
   liked?: boolean
@@ -37,7 +39,7 @@ export interface ClassifiedPost {
   images?: { id: string; url: string }[]
 }
 
-interface Comment { id: string; author: string; own: boolean; body: string; created: number; parentId?: string | null; likeCount?: number; liked?: boolean }
+interface Comment { id: string; author: string; mentionRef?: string; own: boolean; body: string; created: number; parentId?: string | null; likeCount?: number; liked?: boolean }
 interface Thread { open: boolean; loaded: boolean; busy: boolean; items: Comment[]; text: string; error: string; replyTo: Comment | null }
 
 export interface ClassifiedEntry {
@@ -69,7 +71,7 @@ const props = defineProps<{
   onLike?: (post: ClassifiedPost, kind: ReactionKind) => Promise<ReactionResult>
   onReactors?: (post: ClassifiedPost) => Promise<{ author: string; reaction: ReactionKind; own: boolean }[]>
   onLoadComments?: (id: string, focus?: string) => Promise<Comment[]>
-  onAddComment?: (id: string, body: string, parentId?: string) => Promise<Comment>
+  onAddComment?: (id: string, body: string, parentId?: string, mentionRefs?: string[]) => Promise<Comment>
   onLikeComment?: (id: string, commentId: string) => Promise<{ liked: boolean; likeCount: number }>
   onRemoveComment?: (id: string, commentId: string) => Promise<unknown>
 }>()
@@ -140,6 +142,8 @@ const toneForType = (type: string) => TONES[type] ?? 'is-swap'
 const NO_CONTACT = 'Nhắn trong bình luận'
 
 // Likes and comments only exist on the live board (the sample board has no server to ask).
+const canReact = (post: ClassifiedPost) => !post.expired && !post.ended && (!post.until || post.until > Date.now())
+const archivedLink = (item: ClassifiedEntry) => Boolean(item.own && !canReact(item.post) && props.linkedTarget?.postId === item.post.id)
 const social = computed(() => Boolean(props.onLike && props.onLoadComments && props.onAddComment))
 const threads = reactive<Record<string, Thread>>({})
 const liking = new Set<string>()
@@ -158,7 +162,7 @@ const REACTIONS: readonly { kind: ReactionKind; emoji: string; label: string }[]
 const reactionCount = (post: ClassifiedPost, kind: ReactionKind) => post.reactions?.[kind] ?? 0
 async function react(post: ClassifiedPost, kind: ReactionKind) {
   const id = post.id
-  if (!id || !props.onLike || liking.has(id)) return
+  if (!id || !canReact(post) || !props.onLike || liking.has(id)) return
   liking.add(id)
   const was = { liked: Boolean(post.liked), likeCount: post.likeCount ?? 0, reaction: post.reaction ?? null, reactions: { heart: 0, haha: 0, wow: 0, sad: 0, ...post.reactions } as ReactionCounts }
   const apply = (next: { liked: boolean; likeCount: number; reaction: ReactionKind | null; reactions: ReactionCounts }) => {
@@ -212,6 +216,7 @@ watch([() => props.status, () => props.linkedTarget, linkedEntry, () => props.li
   const post = props.entries.find(e => e.post.id === target.postId)?.post
   if (!post) return
   presentedLink = key
+  resetFilters()
   linkedCommentMessage.value = ''
   if (target.commentId) {
     await toggleThread(post, target.commentId)
@@ -227,11 +232,12 @@ async function sendComment(post: ClassifiedPost) {
   const id = post.id
   const t = id ? thread(id) : undefined
   const body = t?.text.trim()
-  if (!id || !t || !body || t.busy || !props.onAddComment) return
+  if (!id || !canReact(post) || !t || !body || t.busy || !props.onAddComment) return
   t.busy = true
   t.error = ''
   try {
-    t.items = [...t.items, await props.onAddComment(id, body, t.replyTo?.id)]
+    t.items = [...t.items, await props.onAddComment(id, body, t.replyTo?.id, selectedMentionRefs(post))]
+    clearMentionDraft(post)
     t.text = ''
     t.replyTo = null
     post.commentCount = t.items.length
@@ -242,26 +248,25 @@ async function sendComment(post: ClassifiedPost) {
   }
 }
 // The reactor list and the mention picker share one post-local lookup.
-interface Reactor { author: string; reaction: ReactionKind; own: boolean }
+interface Reactor { author: string; mentionRef?: string; reaction: ReactionKind; own: boolean }
 const { reactorsOf, toggleReactors, prime, people } = useClassifiedReactors<ClassifiedPost, Reactor>(
   post => post.id ?? '', post => post.likeCount ?? 0, post => props.onReactors?.(post) ?? Promise.resolve([]),
 )
 const emojiOf = (kind: ReactionKind) => REACTIONS.find(r => r.kind === kind)?.emoji ?? ''
 const ownPosts = computed(() => new Set(props.entries.filter(e => e.own).map(e => e.post.id)))
-const { mentionOptions, mentionIndex, mentionListId, mentionOptionId, mentionActiveId, mentionFocus, mentionBlur, mentionInput, mentionKey, pickMention } = useClassifiedMentionPicker<ClassifiedPost>({
+const { selectedMentionRefs, clearMentionDraft, mentionOptions, mentionIndex, mentionListId, mentionOptionId, mentionActiveId, mentionFocus, mentionBlur, mentionBeforeInput, mentionInput, mentionKey, pickMention } = useClassifiedMentionPicker<ClassifiedPost>({
   prefix: 'v43-mentions', key: post => post.id ?? '',
   text: post => thread(post.id!).text, write: (post, text) => { thread(post.id!).text = text }, prime,
-  names: post => {
-    const comments = thread(post.id!).items, reactors = people(post)
-    const mine = new Set([...comments, ...reactors].filter(row => row.own).map(row => row.author))
-    if (ownPosts.value.has(post.id) && post.author) mine.add(post.author)
-    return [post.author ?? '', ...comments.map(row => row.author), ...reactors.map(row => row.author)].filter(name => name && !mine.has(name))
-  },
+  names: post => [
+    ...(!ownPosts.value.has(post.id) && post.author ? [{ name: post.author, ref: post.mentionRef, source: 'Người đăng' }] : []),
+    ...thread(post.id!).items.filter(row => !row.own).map(row => ({ name: row.author, ref: row.mentionRef, source: 'Đã bình luận' })),
+    ...people(post).filter(row => !row.own).map(row => ({ name: row.author, ref: row.mentionRef, source: 'Đã thả cảm xúc' })),
+  ],
 })
 
 async function removeComment(post: ClassifiedPost, comment: Comment) {
   const id = post.id
-  if (!id || !props.onRemoveComment) return
+  if (!id || !canReact(post) || !props.onRemoveComment) return
   const t = thread(id)
   try {
     await props.onRemoveComment(id, comment.id)
@@ -281,7 +286,7 @@ function threadRows(id: string) {
 const likingComment = new Set<string>()
 async function likeComment(post: ClassifiedPost, comment: Comment) {
   const id = post.id
-  if (!id || !props.onLikeComment || likingComment.has(comment.id)) return
+  if (!id || !canReact(post) || !props.onLikeComment || likingComment.has(comment.id)) return
   likingComment.add(comment.id)
   const was = { liked: Boolean(comment.liked), count: comment.likeCount ?? 0 }
   comment.liked = !was.liked
@@ -416,7 +421,10 @@ function resetFilters() {
       <BaseButton v-if="linkedRetry" action="ads-retry" variant="light">Thử lại</BaseButton>
     </div>
 
-    <StatusMessage v-if="error && status === 'ready'" tone="error">{{ error }}</StatusMessage>
+    <div v-if="error && status === 'ready'" class="stack">
+      <StatusMessage tone="error">{{ error }}</StatusMessage>
+      <BaseButton action="ads-retry" variant="light">Thử lại bảng tin</BaseButton>
+    </div>
 
     <EmptyState v-if="status === 'guest'" icon="board" title="Đăng nhập để xem bảng tin" description="Tin rao và báo cáo được lưu theo tài khoản của bạn.">
       <BaseButton action="ads-login">Đăng nhập</BaseButton>
@@ -445,7 +453,8 @@ function resetFilters() {
           </div>
           <span class="v43-ad-type" :class="toneForType(item.post.type)">{{ item.post.type }}</span>
 
-          <div v-if="item.own" class="v43-ad-actions">
+          <span v-if="archivedLink(item)">Chỉ xem</span>
+          <div v-else-if="item.own" class="v43-ad-actions">
             <IconButton action="edit-ad" icon="edit" label="Sửa tin của bạn" :data-id="item.index" :disabled="busy" />
             <IconButton action="delete-ad" icon="trash" label="Xóa tin của bạn" :data-id="item.index" :disabled="busy" />
           </div>
@@ -474,7 +483,7 @@ function resetFilters() {
 
           <div class="v43-ad-foot-tools">
             <button
-              v-if="item.own"
+              v-if="item.own && !archivedLink(item)"
               type="button"
               class="v43-ad-ico"
               :data-act="item.expired ? 'renew-ad' : 'finish-ad'"
@@ -500,17 +509,17 @@ function resetFilters() {
 
         <div v-if="social && item.post.id" class="v43-ad-social">
           <div class="v43-ad-social-bar">
-            <div class="v43-ad-react" role="group" aria-label="Thả cảm xúc">
+            <div v-if="canReact(item.post)" class="v43-ad-react" role="group" aria-label="Thả cảm xúc">
               <button v-for="r in REACTIONS" :key="r.kind" type="button" class="v43-ad-ghost v43-ad-emoji" :class="{ 'is-on': item.post.reaction === r.kind }" :aria-pressed="item.post.reaction === r.kind" :aria-label="r.label + ' · ' + reactionCount(item.post, r.kind)" :title="r.label" @click="react(item.post, r.kind)">
                 <span aria-hidden="true">{{ r.emoji }}</span><span v-if="reactionCount(item.post, r.kind)" class="v43-ad-emoji-n">{{ reactionCount(item.post, r.kind) }}</span>
               </button>
             </div>
-            <button v-if="onReactors && (item.post.likeCount ?? 0) > 0" type="button" class="v43-ad-ghost v43-ad-ghost--sm" :aria-expanded="reactorsOf(item.post.id).open" aria-label="Ai đã thả cảm xúc" title="Ai đã thả cảm xúc" @click="toggleReactors(item.post)"><AppIcon name="person" /></button>
-            <button type="button" class="v43-ad-ghost" :aria-expanded="thread(item.post.id).open" :aria-label="'Bình luận · ' + (item.post.commentCount ?? 0)" title="Bình luận" @click="toggleThread(item.post)">
+            <button v-if="canReact(item.post) && onReactors && (item.post.likeCount ?? 0) > 0" type="button" class="v43-ad-ghost v43-ad-ghost--sm" :aria-expanded="reactorsOf(item.post.id).open" aria-label="Ai đã thả cảm xúc" title="Ai đã thả cảm xúc" @click="toggleReactors(item.post)"><AppIcon name="person" /></button>
+            <button type="button" class="v43-ad-ghost" :aria-expanded="thread(item.post.id).open" :aria-label="(canReact(item.post) ? 'Bình luận · ' : 'Xem bình luận · ') + (item.post.commentCount ?? 0)" :title="canReact(item.post) ? 'Bình luận' : 'Xem bình luận'" @click="toggleThread(item.post)">
               <AppIcon name="comment" /><span>{{ item.post.commentCount ?? 0 }}</span>
             </button>
           </div>
-          <div v-if="item.post.id && reactorsOf(item.post.id).open && (item.post.likeCount ?? 0) > 0" class="v43-ad-reactors">
+          <div v-if="canReact(item.post) && item.post.id && reactorsOf(item.post.id).open && (item.post.likeCount ?? 0) > 0" class="v43-ad-reactors">
             <p v-if="reactorsOf(item.post.id).loading" class="v43-ad-thread-note" role="status">Đang tải…</p>
             <p v-else-if="reactorsOf(item.post.id).error" class="v43-ad-thread-note" role="alert">Chưa tải được danh sách.</p>
             <ul v-else><li v-for="(who, i) in reactorsOf(item.post.id).items" :key="i"><span aria-hidden="true">{{ emojiOf(who.reaction) }}</span>{{ who.own ? who.author + ' (bạn)' : who.author }}</li></ul>
@@ -521,25 +530,26 @@ function resetFilters() {
                 <strong>{{ row.c.own ? row.c.author + ' (bạn)' : row.c.author }}</strong>
                 <p><template v-for="(part, i) in mentionParts(row.c.body)" :key="i"><span v-if="part.mention" class="v43-ad-mention">{{ part.text }}</span><template v-else>{{ part.text }}</template></template></p>
                 <div class="v43-ad-cmeta">
-                  <button v-if="onLikeComment" type="button" class="v43-ad-ghost v43-ad-ghost--sm v43-ad-like" :class="{ 'is-on': row.c.liked }" :aria-pressed="Boolean(row.c.liked)" :aria-label="(row.c.liked ? 'Đã thích' : 'Thích') + (row.c.likeCount ? ' · ' + row.c.likeCount : '')" :title="row.c.liked ? 'Bỏ thích' : 'Thích'" @click="likeComment(item.post, row.c)"><AppIcon name="heart" /><span v-if="row.c.likeCount">{{ row.c.likeCount }}</span></button>
-                  <button type="button" class="v43-ad-ghost v43-ad-ghost--sm" aria-label="Trả lời" title="Trả lời" @click="thread(item.post.id).replyTo = row.c"><AppIcon name="reply" /></button>
-                  <button v-if="row.c.own || item.own" type="button" class="v43-ad-ghost v43-ad-ghost--sm" aria-label="Xóa bình luận" title="Xóa bình luận" @click="removeComment(item.post, row.c)"><AppIcon name="trash" /></button>
+                  <button v-if="canReact(item.post) && onLikeComment" type="button" class="v43-ad-ghost v43-ad-ghost--sm v43-ad-like" :class="{ 'is-on': row.c.liked }" :aria-pressed="Boolean(row.c.liked)" :aria-label="(row.c.liked ? 'Đã thích' : 'Thích') + (row.c.likeCount ? ' · ' + row.c.likeCount : '')" :title="row.c.liked ? 'Bỏ thích' : 'Thích'" @click="likeComment(item.post, row.c)"><AppIcon name="heart" /><span v-if="row.c.likeCount">{{ row.c.likeCount }}</span></button>
+                  <button v-if="canReact(item.post)" type="button" class="v43-ad-ghost v43-ad-ghost--sm" aria-label="Trả lời" title="Trả lời" @click="thread(item.post.id).replyTo = row.c"><AppIcon name="reply" /></button>
+                  <button v-if="canReact(item.post) && (row.c.own || item.own)" type="button" class="v43-ad-ghost v43-ad-ghost--sm" aria-label="Xóa bình luận" title="Xóa bình luận" @click="removeComment(item.post, row.c)"><AppIcon name="trash" /></button>
                 </div>
               </li>
             </ul>
             <p v-else-if="thread(item.post.id).loaded" class="v43-ad-thread-note">Chưa có bình luận. Mở lời đi nào.</p>
             <p v-if="linkedTarget?.postId === item.post.id && linkedCommentMessage" class="v43-ad-thread-note" role="status">{{ linkedCommentMessage }}</p>
             <p v-if="thread(item.post.id).error" class="v43-ad-thread-note" role="alert">{{ thread(item.post.id).error }}</p>
- <p v-if="thread(item.post.id).replyTo" class="v43-ad-thread-note">Đang trả lời {{ thread(item.post.id).replyTo!.author }} · <button type="button" class="v43-ad-ghost v43-ad-ghost--sm" aria-label="Hủy trả lời" title="Hủy trả lời" @click="thread(item.post.id).replyTo = null"><AppIcon name="close" /></button></p>
-            <form class="v43-ad-reply" @submit.prevent="sendComment(item.post)">
-              <input v-model="thread(item.post.id).text" :maxlength="CLASSIFIED_COMMENT_LIMIT" autocomplete="off" role="combobox" aria-autocomplete="list" :aria-expanded="mentionOptions(item.post).length > 0" :aria-controls="mentionActiveId(item.post) ? mentionListId(item.post) : undefined" :aria-activedescendant="mentionActiveId(item.post)" @focus="mentionFocus(item.post, $event)" @blur="mentionBlur(item.post)" @input="mentionInput(item.post, $event)" @keydown="mentionKey(item.post, $event)" aria-label="Viết bình luận" :placeholder="thread(item.post.id).replyTo ? 'Trả lời ' + thread(item.post.id).replyTo!.author + '…' : 'Viết bình luận…'" :disabled="thread(item.post.id).busy" />
+ <p v-if="canReact(item.post) && thread(item.post.id).replyTo" class="v43-ad-thread-note">Đang trả lời {{ thread(item.post.id).replyTo!.author }} · <button type="button" class="v43-ad-ghost v43-ad-ghost--sm" aria-label="Hủy trả lời" title="Hủy trả lời" @click="thread(item.post.id).replyTo = null"><AppIcon name="close" /></button></p>
+            <form v-if="canReact(item.post)" class="v43-ad-reply" @submit.prevent="sendComment(item.post)">
+              <input v-model="thread(item.post.id).text" :maxlength="CLASSIFIED_COMMENT_LIMIT" autocomplete="off" role="combobox" aria-autocomplete="list" :aria-expanded="mentionOptions(item.post).length > 0" :aria-controls="mentionActiveId(item.post) ? mentionListId(item.post) : undefined" :aria-activedescendant="mentionActiveId(item.post)" @focus="mentionFocus(item.post, $event)" @blur="mentionBlur(item.post)" @beforeinput="mentionBeforeInput(item.post, $event)" @input="mentionInput(item.post, $event)" @keydown="mentionKey(item.post, $event)" aria-label="Viết bình luận" :placeholder="thread(item.post.id).replyTo ? 'Trả lời ' + thread(item.post.id).replyTo!.author + '…' : 'Viết bình luận…'" :disabled="thread(item.post.id).busy" />
               <ul v-if="mentionOptions(item.post).length" :id="mentionListId(item.post)" class="v43-ad-mentions" role="listbox" aria-label="Nhắc đồng nghiệp">
-                <li v-for="(name, i) in mentionOptions(item.post)" :id="mentionOptionId(item.post, i)" :key="name" role="option" :aria-selected="i === mentionIndex(item.post)" :class="{ 'is-on': i === mentionIndex(item.post) }" @mousedown.prevent @click="pickMention(item.post, name, ($event.currentTarget as HTMLElement).closest('form')?.querySelector('input'))">
-                  <span class="v43-ad-avatar v43-ad-avatar--sm" :data-tone="authorTone(name)" aria-hidden="true">{{ name.trim().charAt(0).toUpperCase() }}</span>{{ name }}
+                <li v-for="(person, i) in mentionOptions(item.post)" :id="mentionOptionId(item.post, i)" :key="person.key" role="option" :aria-selected="i === mentionIndex(item.post)" :class="{ 'is-on': i === mentionIndex(item.post) }" @mousedown.prevent @click="pickMention(item.post, person, ($event.currentTarget as HTMLElement).closest('form')?.querySelector('input'))">
+                  <span class="v43-ad-avatar v43-ad-avatar--sm" :data-tone="authorTone(person.name)" aria-hidden="true">{{ person.name.charAt(0).toUpperCase() }}</span><span>{{ person.name }}<small v-if="person.hint" class="v43-mention-hint">{{ person.hint }}</small></span>
                 </li>
               </ul>
               <button type="submit" class="v43-ad-send" aria-label="Gửi" title="Gửi" :disabled="thread(item.post.id).busy || !thread(item.post.id).text.trim()"><AppIcon name="send" /></button>
             </form>
+            <p v-else class="v43-ad-thread-note">Bài đã đóng nên không nhận thêm bình luận.</p>
           </div>
         </div>
       </article>
@@ -1141,6 +1151,7 @@ function resetFilters() {
 .v43-ad-reactors ul { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; padding: 0; list-style: none; }
 .v43-ad-reactors li { display: inline-flex; align-items: center; gap: 6px; font-size: .84rem; color: #e3f0ff; }
 .v43-ad-reply { position: relative; }
+.v43-mention-hint { display: block; font-size: .75em; margin-block-start: 2px; }
 .v43-ad-mentions { position: absolute; inset-inline: 0 48px; inset-block-end: calc(100% + 6px); z-index: 5; display: grid; margin: 0; padding: 4px; list-style: none; border: 1px solid rgba(160, 200, 255, .35); border-radius: 12px; background: rgba(10, 36, 88, .97); box-shadow: 0 10px 28px rgba(0, 0, 0, .35); }
 .v43-ad-mentions li { display: flex; align-items: center; gap: 10px; min-block-size: 38px; padding-inline: 8px; border-radius: 8px; color: #e3f0ff; font-size: .88rem; cursor: pointer; }
 .v43-ad-mentions li.is-on, .v43-ad-mentions li:hover { background: rgba(255, 255, 255, .12); }

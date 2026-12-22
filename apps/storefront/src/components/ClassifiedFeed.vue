@@ -241,11 +241,15 @@ watch(connected, ok => {
   }
 });
 
+const isArchivedLink = (post: Classified) => post.own && (post.ended || post.expired) && linkedTarget.value?.postId === post.id;
 const source = computed(() => {
-  if (view.value === 'mine') return snapshot.value.mine;
   const post = linkedPost.value;
-  if (!post || view.value !== 'new' || linkedTarget.value?.postId !== post.id) return snapshot.value.entries;
-  return [snapshot.value.entries.find(p => p.id === post.id) ?? post, ...snapshot.value.entries.filter(p => p.id !== post.id)];
+  const mine = view.value === 'mine';
+  const rows = mine ? snapshot.value.mine : snapshot.value.entries;
+  if (!post || linkedTarget.value?.postId !== post.id) return rows;
+  if (isArchivedLink(post)) return mine ? [post, ...rows.filter(p => p.id !== post.id)] : rows.filter(p => p.id !== post.id);
+  if (view.value !== 'new') return rows;
+  return [rows.find(p => p.id === post.id) ?? post, ...rows.filter(p => p.id !== post.id)];
 });
 const counts = computed(() => {
   const by: Record<string, number> = { all: source.value.length };
@@ -273,6 +277,7 @@ function forgetLinked(id: string) {
   linkedMessage.value = unavailableClassified;
   linkedRetry.value = false;
   snapshot.value.entries = snapshot.value.entries.filter(post => post.id !== id);
+  snapshot.value.mine = snapshot.value.mine.filter(post => post.id !== id);
   openThreads.value = openThreads.value.filter(open => open !== id);
 }
 async function recheckLinked() {
@@ -281,7 +286,10 @@ async function recheckLinked() {
   linkedChecking = true;
   try {
     const next = await classifiedsApi.detail(post.id);
-    if (mounted && linkedRevision === revision && next.id === post.id) linkedPost.value = next;
+    if (mounted && linkedRevision === revision && next.id === post.id) {
+      if (view.value === 'new' && !isArchivedLink(post) && isArchivedLink(next)) view.value = 'mine';
+      linkedPost.value = next;
+    }
   } catch (error) {
     if (mounted && linkedRevision === revision && (error as { status?: number }).status === 404) forgetLinked(post.id);
   } finally {
@@ -302,7 +310,7 @@ async function openLinked() {
     const post = await classifiedsApi.detail(target.postId);
     if (!current()) return;
     if (post?.id !== target.postId) throw new Error('Invalid classified post');
-    view.value = 'new';
+    view.value = isArchivedLink(post) ? 'mine' : 'new';
     clearFilters();
     linkedPost.value = post;
     if (target.commentId) {
@@ -404,7 +412,7 @@ async function change(post: Classified, action: 'finish' | 'renew' | 'delete') {
   busyId.value = post.id;
   try {
     await classifiedsApi.change(post.id, post.version, action);
-    if (action !== 'renew') forgetLinked(post.id);
+    if (action === 'delete') forgetLinked(post.id);
     notice.value = action === 'finish' ? 'Đã kết thúc bài.' : action === 'renew' ? 'Đã gia hạn thêm 7 ngày.' : 'Đã xóa bài.';
     deletingId.value = '';
     await load(false);
@@ -413,6 +421,7 @@ async function change(post: Classified, action: 'finish' | 'renew' | 'delete') {
     else fail(error, 'Chưa thực hiện được. Thử lại sau.');
   } finally {
     busyId.value = '';
+    void recheckLinked();
   }
 }
 async function sendReport(post: Classified) {
@@ -470,11 +479,14 @@ const { reactorsOf, toggleReactors, prime, people, clear: clearReactors } = useC
   post => post.id, post => post.likeCount, async post => (await classifiedsApi.reactors(post.id)).reactions,
 );
 const emojiOf = (kind: ClassifiedReactionKind) => CLASSIFIED_REACTIONS.find(r => r.kind === kind)?.emoji ?? '';
-const { mentionOptions, mentionIndex, mentionListId, mentionOptionId, mentionActiveId, mentionFocus, mentionBlur, mentionInput, mentionKey, pickMention, clear: clearMentions } = useClassifiedMentionPicker<Classified>({
+const { selectedMentionRefs, clearMentionDraft, mentionOptions, mentionIndex, mentionListId, mentionOptionId, mentionActiveId, mentionFocus, mentionBlur, mentionBeforeInput, mentionInput, mentionKey, pickMention, clear: clearMentions } = useClassifiedMentionPicker<Classified>({
   prefix: 'cf-mentions', key: post => post.id,
   text: post => thread(post.id).text, write: (post, text) => { thread(post.id).text = text; }, prime,
-  names: post => [post.author, ...thread(post.id).items.map(c => c.author), ...people(post).filter(r => !r.own).map(r => r.author)]
-    .filter(name => name && name !== myName.value),
+  names: post => [
+    ...(!post.own ? [{ name: post.author, ref: post.mentionRef, source: 'Người đăng' }] : []),
+    ...thread(post.id).items.filter(c => !c.own).map(c => ({ name: c.author, ref: c.mentionRef, source: 'Đã bình luận' })),
+    ...people(post).filter(r => !r.own).map(r => ({ name: r.author, ref: r.mentionRef, source: 'Đã thả cảm xúc' })),
+  ],
 });
 
 function thread(id: string): Thread {
@@ -511,7 +523,8 @@ async function sendComment(post: Classified) {
   t.busy = true;
   t.error = '';
   try {
-    const created = await classifiedsApi.comment(post.id, text, t.replyTo?.id);
+    const created = await classifiedsApi.comment(post.id, text, t.replyTo?.id, selectedMentionRefs(post));
+    clearMentionDraft(post);
     t.items = [...t.items, created];
     t.text = '';
     t.replyTo = null;
@@ -765,7 +778,8 @@ function pickTag(tag: string) { tagFilter.value = tagFilter.value === tag ? '' :
                 <button v-else type="button" class="cf-act" :aria-expanded="openThreads.includes(p.id)" @click="toggleThread(p)">
                   <MessageCircle :size="18" aria-hidden="true" />Xem bình luận
                 </button>
-                <template v-if="p.own">
+                <template v-if="isArchivedLink(p)"><span class="cf-thread-note">Chỉ xem</span></template>
+                <template v-else-if="p.own">
                   <template v-if="deletingId === p.id">
                     <span class="cf-ask">Xóa bài này?</span>
                     <button type="button" class="cf-act cf-act--danger" :disabled="!!busyId" @click="change(p, 'delete')"><Trash :size="18" aria-hidden="true" />Xóa bài</button>
@@ -822,11 +836,11 @@ function pickTag(tag: string) { tagFilter.value = tagFilter.value === tag ? '' :
                 </p>
                 <form v-if="canReact(p)" class="cf-reply" @submit.prevent="sendComment(p)">
                   <span class="cf-avatar cf-avatar--sm" aria-hidden="true">{{ initial(myName) }}</span>
-                  <input :id="`cf-reply-${p.id}`" v-model="thread(p.id).text" :maxlength="CLASSIFIED_COMMENT_LIMIT" autocomplete="off" role="combobox" aria-autocomplete="list" :aria-expanded="mentionOptions(p).length > 0" :aria-controls="mentionActiveId(p) ? mentionListId(p) : undefined" :aria-activedescendant="mentionActiveId(p)" @focus="mentionFocus(p, $event)" @blur="mentionBlur(p)" @input="mentionInput(p, $event)" @keydown="mentionKey(p, $event)"
+                  <input :id="`cf-reply-${p.id}`" v-model="thread(p.id).text" :maxlength="CLASSIFIED_COMMENT_LIMIT" autocomplete="off" role="combobox" aria-autocomplete="list" :aria-expanded="mentionOptions(p).length > 0" :aria-controls="mentionActiveId(p) ? mentionListId(p) : undefined" :aria-activedescendant="mentionActiveId(p)" @focus="mentionFocus(p, $event)" @blur="mentionBlur(p)" @beforeinput="mentionBeforeInput(p, $event)" @input="mentionInput(p, $event)" @keydown="mentionKey(p, $event)"
                     :aria-label="thread(p.id).replyTo ? `Trả lời ${thread(p.id).replyTo!.author}` : 'Viết bình luận'" :placeholder="thread(p.id).replyTo ? `Trả lời ${thread(p.id).replyTo!.author}…` : 'Viết bình luận…'" :disabled="thread(p.id).busy" />
                   <ul v-if="mentionOptions(p).length" :id="mentionListId(p)" class="cf-mentions" role="listbox" aria-label="Nhắc đồng nghiệp">
-                    <li v-for="(name, i) in mentionOptions(p)" :id="mentionOptionId(p, i)" :key="name" role="option" :aria-selected="i === mentionIndex(p)" :class="{ 'is-on': i === mentionIndex(p) }" @mousedown.prevent @click="pickMention(p, name, ($event.currentTarget as HTMLElement).closest('form')?.querySelector('input'))">
-                      <span class="cf-avatar cf-avatar--sm" :data-tone="authorTone(name)" aria-hidden="true">{{ initial(name) }}</span>{{ name }}
+                    <li v-for="(person, i) in mentionOptions(p)" :id="mentionOptionId(p, i)" :key="person.key" role="option" :aria-selected="i === mentionIndex(p)" :class="{ 'is-on': i === mentionIndex(p) }" @mousedown.prevent @click="pickMention(p, person, ($event.currentTarget as HTMLElement).closest('form')?.querySelector('input'))">
+                      <span class="cf-avatar cf-avatar--sm" :data-tone="authorTone(person.name)" aria-hidden="true">{{ initial(person.name) }}</span><span>{{ person.name }}<small v-if="person.hint" class="cf-mention-hint">{{ person.hint }}</small></span>
                     </li>
                   </ul>
                   <button type="submit" class="cf-btn cf-btn--solid cf-send" :disabled="thread(p.id).busy || !thread(p.id).text.trim()" aria-label="Gửi bình luận"><Send :size="18" aria-hidden="true" /></button>

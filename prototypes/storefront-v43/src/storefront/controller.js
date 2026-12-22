@@ -2533,13 +2533,13 @@ function adAction(action,b){
 // The board's server snapshot is memory-only and scoped to the current customer.
 // Only the open board polls; forms keep their draft and reviewed version.
 const classifieds=live&&commerce?createClassifiedsApi(commerce):null
-const board=reactive({status:'loading',error:'',message:'',busy:false,entries:[],mine:[],hiddenCount:0,tab:'all',focus:null,linkMessage:'',linkRetry:false})
+const board=reactive({status:'loading',error:'',message:'',busy:false,entries:[],mine:[],hiddenCount:0,tab:'all',focus:null,linkedPost:null,linkMessage:'',linkRetry:false})
 let adPanelVersion=-1, adSession=null, adRead=0, adReading=false
 const onAdBoard=()=>drawerOpen&&adPanelVersion===panelVersion&&layers.current==='ads'&&Boolean($('.v43-classifieds',drawer))
 const onAdPanel=()=>drawerOpen&&adPanelVersion===panelVersion
 function clearAdSnapshot(){
  ++adRead;adReading=false
- Object.assign(board,{entries:[],mine:[],hiddenCount:0,error:'',message:'',busy:false,status:'loading',focus:null,linkMessage:'',linkRetry:false})
+ Object.assign(board,{entries:[],mine:[],hiddenCount:0,error:'',message:'',busy:false,status:'loading',focus:null,linkedPost:null,linkMessage:'',linkRetry:false})
 }
 function adSessionChanged(){
  const current=commerce?.token()??null
@@ -2556,30 +2556,47 @@ async function refreshAds(){
  if(board.status!=='ready'){board.status='loading';board.error=''}
  try{
   const focus=board.focus
-  const [result, linked]=await Promise.all([classifieds.list(session),focus
-   ? classifieds.detail(session,focus.postId).then(post=>({post}),error=>({error}))
-   : null])
+  const [feed, linked]=await Promise.allSettled([classifieds.list(session),focus ? classifieds.detail(session,focus.postId) : null])
   if(version!==adRead||!onAdBoard()||session!==commerce.token())return
-  if(focus&&linked){
-   result.entries=result.entries.filter(post=>post.id!==focus.postId)
-   if(linked.post?.id===focus.postId)result.entries.unshift(linked.post)
-   board.linkMessage=linked.post?.id===focus.postId?'':linked.error?.status===404
-    ? unavailableClassified : 'Chưa mở được tin từ thông báo.'
-   board.linkRetry=Boolean(board.linkMessage&&linked.error?.status!==404)
+  const post=linked.status==='fulfilled'&&linked.value?.id===focus?.postId?linked.value:null
+  const oldPost=board.linkedPost
+  board.linkedPost=post
+  const archived=post?.own&&(post.ended||post.expired)
+  if(archived&&(!oldPost?.own||!(oldPost.ended||oldPost.expired)))board.tab='mine'
+  board.linkMessage=focus&&!post?(linked.status==='rejected'&&linked.reason?.status===404
+    ? unavailableClassified : 'Chưa mở được tin từ thông báo.'):''
+  board.linkRetry=Boolean(board.linkMessage&&!(linked.status==='rejected'&&linked.reason?.status===404))
+  if(feed.status==='fulfilled'){
+   const result=feed.value
+   if(focus&&(post||linked.status==='rejected'&&linked.reason?.status===404)){
+    result.entries=result.entries.filter(row=>row.id!==focus.postId)
+    if(!post)result.mine=result.mine.filter(row=>row.id!==focus.postId)
+   }
+   Object.assign(board,result,{status:'ready',error:''})
+  }else if(post){
+   // A failure of the catalogue of posts must not block an independently loaded notification target.
+   Object.assign(board,{status:'ready',error:'Chưa tải được các tin khác trên bảng tin.'})
+  }else{
+   Object.assign(board,{entries:[],mine:[],hiddenCount:0,status:'error',error:feed.reason?.message||'Chưa tải được bảng tin.'})
   }
-  Object.assign(board,result,{status:'ready',error:''})
- }catch(e){
-  if(version!==adRead||!onAdBoard()||session!==commerce.token())return
-  Object.assign(board,{entries:[],mine:[],hiddenCount:0,status:'error',error:e.message||'Chưa tải được bảng tin.'})
  }finally{if(version===adRead)adReading=false}
 }
 function showLiveAds(tab='all',message='',focus=null){
  clearAdSnapshot();adSession=commerce?.token()??null
  board.tab=tab;board.message=message;board.focus=focus;board.status=adSession?'loading':'guest'
- const entries=()=> (board.tab==='mine'?board.mine:board.entries).map(post=>({
+ const row=post=>({
   key:post.id,index:post.id,own:post.own,expired:post.expired,
   untilLabel:post.ended?'Đã kết thúc':post.expired?'Đã hết hạn':'Đến '+localTime(post.until),post,
- }))
+ })
+ const entries=()=> {
+  const post=board.linkedPost
+  const mine=board.tab==='mine'
+  const rows=mine?board.mine:board.entries
+  if(!post)return rows.map(row)
+  const archived=post.own&&(post.ended||post.expired)
+  if(archived!==mine)return (archived?rows.filter(item=>item.id!==post.id):rows).map(row)
+  return [post,...rows.filter(item=>item.id!==post.id)].map(row)
+ }
  const View={setup:()=>()=>h(ClassifiedsPage,{tab:board.tab,live:true,saved:true,status:board.status,error:board.error,
   message:board.message,linkedTarget:board.focus,linkedMessage:board.linkMessage,linkedRetry:board.linkRetry,busy:board.busy,ownCount:board.mine.length,hiddenCount:board.hiddenCount,entries:entries(),imageBase:commerce.sellerBase,
   onSelectTab:value=>{board.tab=adTab=value;board.message=''},
@@ -2588,7 +2605,7 @@ function showLiveAds(tab='all',message='',focus=null){
   onLike:(post,kind)=>{const s=adSession;if(!s||s!==commerce.token())return Promise.reject(Error('Phiên đăng nhập đã thay đổi.'));return classifieds.like(s,post.id,kind)},
   onReactors:post=>{const s=adSession;if(!s||s!==commerce.token())return Promise.reject(Error('Phiên đăng nhập đã thay đổi.'));return classifieds.reactors(s,post.id).then(r=>r.reactions)},
   onLoadComments:(id,focus)=>{const s=adSession;if(!s||s!==commerce.token())return Promise.reject(Error('Phiên đăng nhập đã thay đổi.'));return classifieds.comments(s,id,focus).then(r=>r.comments)},
-  onAddComment:(id,body,parentId)=>{const s=adSession;if(!s||s!==commerce.token())return Promise.reject(Error('Phiên đăng nhập đã thay đổi.'));return classifieds.comment(s,id,body,parentId)},
+  onAddComment:(id,body,parentId,mentionRefs)=>{const s=adSession;if(!s||s!==commerce.token())return Promise.reject(Error('Phiên đăng nhập đã thay đổi.'));return classifieds.comment(s,id,body,parentId,mentionRefs)},
   onLikeComment:(id,commentId)=>{const s=adSession;if(!s||s!==commerce.token())return Promise.reject(Error('Phiên đăng nhập đã thay đổi.'));return classifieds.likeComment(s,id,commentId)},
   onRemoveComment:(id,commentId)=>{const s=adSession;if(!s||s!==commerce.token())return Promise.reject(Error('Phiên đăng nhập đã thay đổi.'));return classifieds.removeComment(s,id,commentId)},
  })}
@@ -2597,7 +2614,7 @@ function showLiveAds(tab='all',message='',focus=null){
  adPanelVersion=panelVersion
  nextTick(()=>void refreshAds())
 }
-const findLiveAd=id=>[...board.mine,...board.entries].find(row=>row.id===id)
+const findLiveAd=id=>[...board.mine,...board.entries].find(row=>row.id===id)??(board.linkedPost?.id===id?board.linkedPost:null)
 function startAdDialog(title,content,foot,back='return-ads'){
  ++adRead;adReading=false
  panel(title,content,foot,back,false,false,{headerAction:'ads'})
@@ -2723,6 +2740,7 @@ async function changeLiveAd(post,action,ctx,feedback=board){
 }
 function liveAdAction(action,b){
  if(action==='ads-login'){const focus=board.focus;native.requireUser(()=>showAds('all','',focus));return true}
+ if(action==='ads-retry'&&onAdBoard()){void refreshAds();return true}
  if(action==='return-ads'||action==='my-ads'||action==='ads-retry'){
   showAds(action==='my-ads'?'mine':adTab);return true
  }

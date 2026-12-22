@@ -24,7 +24,7 @@ describe('classified mentions', () => {
     const post = { id: 'p', text: 'Hẹn bạn @ha' };
     const picker = useClassifiedMentionPicker<typeof post>({
       prefix: 'qa', key: p => p.id, text: p => p.text,
-      write: (p, value) => { p.text = value; }, names: () => ['Hà Linh', 'Hà Lan'], prime: async () => {},
+      write: (p, value) => { p.text = value; }, names: () => [{ name: 'Hà Linh' }, { name: 'Hà Lan' }], prime: async () => {},
     });
     const input = { value: post.text, focus: vi.fn() };
     const keyboard = (key: string) => ({
@@ -49,4 +49,31 @@ describe('classified mentions', () => {
     picker.mentionKey(post, submit);
     expect(submit.preventDefault).not.toHaveBeenCalled();
   });
+  it('keeps distinct references for identical visible names and removes only the edited token', () => {
+    const post = { id: 'same-post', text: '@mai' };
+    const names = [
+      { name: 'Quỳnh Mai', ref: 'a'.repeat(24), source: 'Đã bình luận' },
+      { name: 'Quỳnh Mai', ref: 'b'.repeat(24), source: 'Đã thả cảm xúc' },
+    ];
+    const picker = useClassifiedMentionPicker<typeof post>({
+      prefix: 'qa', key: p => p.id, text: p => p.text,
+      write: (p, value) => { p.text = value; }, names: () => names, prime: async () => {},
+    });
+    const input = (target: Record<string, unknown>) => ({ target } as unknown as InputEvent);
+    picker.mentionFocus(post, input({ value: post.text }));
+    const choices = picker.mentionOptions(post);
+    expect(choices.map(x => x.hint)).toEqual(['Đã bình luận', 'Đã thả cảm xúc']);
+    picker.pickMention(post, choices[0]!);
+    post.text += '@mai';
+    picker.mentionInput(post, input({ value: post.text }));
+    picker.pickMention(post, choices[1]!);
+    expect(picker.selectedMentionRefs(post)).toEqual(names.map(x => x.ref));
+    const boundary = post.text.indexOf('@', 1);
+    picker.mentionBeforeInput(post, { ...input({ selectionStart: 0, selectionEnd: boundary }), inputType: 'deleteContentBackward' });
+    post.text = post.text.slice(boundary);
+    picker.mentionInput(post, input({ value: post.text }));
+    expect(post.text).toBe('@[Quỳnh Mai] ');
+    expect(picker.selectedMentionRefs(post)).toEqual([names[1]!.ref]);
+  });
+
 });

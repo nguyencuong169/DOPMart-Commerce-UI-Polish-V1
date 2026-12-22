@@ -17,7 +17,7 @@ export interface Classified extends Omit<ClassifiedDraft, 'detail'> {
   /** Null for older posts and for chuyên mục without a detail line. */
   detail: string | null;
   id: string; own: boolean; created: number; until: number; ended: boolean; expired: boolean; version: number;
-  author: string; likeCount: number; commentCount: number; liked: boolean; reaction: ClassifiedReactionKind | null; reactions: ClassifiedReactionCounts; images: ClassifiedImage[];
+  author: string; mentionRef?: string; likeCount: number; commentCount: number; liked: boolean; reaction: ClassifiedReactionKind | null; reactions: ClassifiedReactionCounts; images: ClassifiedImage[];
 }
 export type ClassifiedReactionKind = 'heart' | 'haha' | 'wow' | 'sad';
 /** One reaction per colleague per post; the same one again takes it back. */
@@ -28,10 +28,10 @@ export const CLASSIFIED_REACTIONS: readonly { kind: ClassifiedReactionKind; emoj
   { kind: 'sad', emoji: '😢', label: 'Buồn' },
 ];
 export type ClassifiedReactionCounts = Record<ClassifiedReactionKind, number>;
-export interface ClassifiedReactor { author: string; reaction: ClassifiedReactionKind; own: boolean }
+export interface ClassifiedReactor { author: string; mentionRef?: string; reaction: ClassifiedReactionKind; own: boolean }
 export interface ClassifiedImage { id: string; url: string }
 export interface ClassifiedComment {
-  id: string; author: string; own: boolean; body: string; created: number;
+  id: string; author: string; mentionRef?: string; own: boolean; body: string; created: number;
   /** Set on replies: the top-level comment they answer. */
   parentId: string | null; likeCount: number; liked: boolean;
 }
@@ -78,8 +78,8 @@ export const classifiedsApi = {
     request<{ reactions: ClassifiedReactor[] }>(`/commerce/classifieds/${encodeURIComponent(id)}/reactions`),
   comments: (id: string, focus?: string) =>
     request<{ comments: ClassifiedComment[] }>(`/commerce/classifieds/${encodeURIComponent(id)}/comments${focus ? '?focus=' + encodeURIComponent(focus) : ''}`),
-  comment: (id: string, body: string, parentId?: string) =>
-    request<ClassifiedComment>(`/commerce/classifieds/${encodeURIComponent(id)}/comments`, 'POST', { body: body.trim(), ...(parentId ? { parentId } : {}) }),
+  comment: (id: string, body: string, parentId?: string, mentionRefs?: string[]) =>
+    request<ClassifiedComment>(`/commerce/classifieds/${encodeURIComponent(id)}/comments`, 'POST', { body: body.trim(), ...(parentId ? { parentId } : {}), ...(mentionRefs?.length ? { mentionRefs } : {}) }),
   likeComment: (id: string, commentId: string) =>
     request<{ liked: boolean; likeCount: number }>(`/commerce/classifieds/${encodeURIComponent(id)}/comments/${encodeURIComponent(commentId)}/like`, 'POST', {}),
   removeComment: (id: string, commentId: string) =>

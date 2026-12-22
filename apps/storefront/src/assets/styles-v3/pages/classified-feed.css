@@ -332,6 +332,7 @@ body:has(.v3-classifieds) { overflow-x:clip; }
 .v3-classifieds .cf-reactors li { display:inline-flex; align-items:center; gap:6px; font-size:var(--v2-text-secondary); font-weight:var(--v2-weight-semibold); }
 .v3-classifieds .cf-mention { color:var(--v2-stage-community-shadow); font-weight:var(--v2-weight-bold); }
 .v3-classifieds .cf-reply { position:relative; }
+.v3-classifieds .cf-mention-hint { display:block; font-size:.75em; margin-block-start:2px; }
 .v3-classifieds .cf-mentions { position:absolute; inset-inline:44px 54px; inset-block-end:calc(100% + 6px); z-index:5; display:grid; padding:6px; border-radius:var(--v2-stage-radius-panel); background:white; box-shadow:0 10px 24px color-mix(in srgb, var(--v2-stage-cocoa) 18%, transparent); }
 .v3-classifieds .cf-mentions li { display:flex; align-items:center; gap:10px; min-block-size:44px; padding-inline:10px; border-radius:var(--v2-stage-radius-pill); font-weight:var(--v2-weight-semibold); cursor:pointer; transition:background-color var(--v2-stage-press) var(--v2-stage-ease); }
 .v3-classifieds .cf-mentions li.is-on, .v3-classifieds .cf-mentions li:hover { background:var(--v2-stage-cream); }

@@ -81,11 +81,18 @@ export function classifiedDraft(value: unknown, create: boolean) {
 }
 export function classifiedCommentBody(value: unknown) {
   const b = input(value);
-  only(b, ['body', 'parentId']);
+  only(b, ['body', 'parentId', 'mentionRefs']);
   return text(b.body, 300);
 }
 /** A comment mentions colleagues as @[Full name]; at most three distinct names count. */
 export const CLASSIFIED_MAX_MENTIONS = 3;
+export function classifiedMentionRefs(value: unknown): string[] {
+  const refs = input(value).mentionRefs;
+  if (refs === undefined) return [];
+  if (!Array.isArray(refs) || refs.length > CLASSIFIED_MAX_MENTIONS ||
+      refs.some(ref => typeof ref !== 'string' || !/^[0-9a-f]{24}$/.test(ref))) throw new Error('Invalid mention references');
+  return [...new Set<string>(refs)];
+}
 export function classifiedMentions(body: string): string[] {
   const names = new Set<string>();
   for (const m of body.matchAll(/@\[([^\[\]\n]{1,60})\]/g)) { const name = m[1]!.trim(); if (name) names.add(name); if (names.size >= CLASSIFIED_MAX_MENTIONS) break; }
