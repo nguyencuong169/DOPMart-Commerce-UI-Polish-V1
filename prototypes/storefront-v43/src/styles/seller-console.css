@@ -21,6 +21,14 @@
 #drawer[data-customer] .seller-console .seller-unit-editor{display:grid;justify-items:start;gap:7px}
 #drawer[data-customer] .seller-console .seller-unit-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:100%}
 #drawer[data-customer] .seller-console .seller-editor{padding:12px;border:1px solid var(--divider);background:var(--va-glass-soft,var(--control-fill));border-radius:12px;display:grid;gap:8px}
+/* The V43 drawer scrolls, not the page. Keep the product controls inside that scrollport. */
+#drawer[data-customer] .dialog-content:has(.seller-product-editor){scroll-padding-block-end:calc(var(--hit) + 48px + env(safe-area-inset-bottom))}
+#drawer[data-customer] .seller-console .seller-product-actions{
+  position:sticky;inset-block-end:env(safe-area-inset-bottom,0px);z-index:1;
+  justify-content:flex-end;flex-wrap:nowrap;padding:6px 8px;
+  border:1px solid var(--divider);border-radius:11px;background:var(--base);
+}
+#drawer[data-customer] .seller-console .seller-product-actions .btn{min-block-size:var(--hit);min-inline-size:0}
 #drawer[data-customer] .seller-console :is(.seller-list,.seller-lines){display:grid;gap:6px;list-style:none;margin:0;padding:0}
 #drawer[data-customer] .seller-console .seller-row{border-block-start:1px solid var(--divider);padding-block:9px}
 #drawer[data-customer] .seller-console .seller-orders .seller-row{display:grid;gap:9px}
@@ -52,3 +60,31 @@
 #drawer[data-customer] .seller-stat-products li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 7px;padding-block:8px;border-block-start:1px solid var(--divider)}
 #drawer[data-customer] .seller-stat-products li>p{grid-column:1/-1}
 #drawer[data-customer] .seller-statistics [aria-pressed=true]{border-color:var(--on-brand);font-weight:750}
+
+#drawer[data-customer] .seller-console .seller-workspace {
+ display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:6px 12px;
+ padding:0 0 5px; border-block-end:1px solid var(--divider);
+}
+#drawer[data-customer] .seller-console .seller-workspace .seller-identity img { width:32px; height:32px; }
+#drawer[data-customer] .seller-console .seller-identity p { font-size:.8rem; color:var(--secondary); }
+#drawer[data-customer] .seller-console .seller-tabs { background:transparent; border:0; padding:0; justify-content:flex-end; }
+#drawer[data-customer] .seller-console .seller-tabs .btn { flex:0 0 auto; min-inline-size:0; padding-inline:8px; }
+#drawer[data-customer] .seller-console :is(.seller-filter-bar,.seller-history-tools) {
+ display:flex; flex-wrap:wrap; align-items:end; gap:7px 10px; min-width:0;
+}
+#drawer[data-customer] .seller-console .seller-history-tools { justify-content:space-between; }
+#drawer[data-customer] .seller-console .seller-filter-bar label { display:grid; gap:3px; font-weight:650; min-width:0; }
+#drawer[data-customer] .seller-console .seller-filter-bar label:first-child { flex:1 1 10rem; }
+#drawer[data-customer] .seller-console :is(.seller-filter-label,.seller-queue-badge) { font-size:.82rem; }
+#drawer[data-customer] .seller-console .seller-filter-bar small { color:var(--secondary); padding-block:10px; }
+#drawer[data-customer] .seller-console .seller-history-search.seller-fields { grid-template-columns:minmax(0,1fr) auto; align-items:end; }
+#drawer[data-customer] .seller-console .seller-orders:empty { display:none; }
+#drawer[data-customer] .seller-console .seller-controls .seller-file { min-width:0; max-width:100%; }
+@media(max-width:700px) {
+ #drawer[data-customer] .seller-console .seller-workspace { grid-template-columns:1fr; }
+ #drawer[data-customer] .seller-console .seller-tabs { justify-content:flex-start; gap:2px; }
+ #drawer[data-customer] .seller-console .seller-tabs .btn { padding-inline:6px; }
+ #drawer[data-customer] .seller-console .seller-filter-bar label:first-child { flex-basis:7rem; }
+ #drawer[data-customer] .seller-console .seller-filter-bar small { flex-basis:100%; padding:0; }
+ #drawer[data-customer] .seller-console .seller-history-search.seller-fields { grid-template-columns:minmax(0,1fr); width:100%; }
+}

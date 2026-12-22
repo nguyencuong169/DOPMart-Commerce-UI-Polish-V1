@@ -28,6 +28,9 @@ export type SellerPart = {
   items: { id?: string; productId: string; productNameAtSale?: string | null; quantity: number; unitName?: string | null; unitPrice: number }[];
 };
 
+type SellerHistory = {page:number;pageSize:number;total:number;items:SellerPart[]};
+const settled = (row:SellerPart) => row.status==='completed'||row.status==='cancelled';
+
 export const sellerSections = [
   { id: 'profile', label: 'Hồ sơ' }, { id: 'products', label: 'Sản phẩm & tồn kho' },
   { id: 'vouchers', label: 'Voucher' }, { id: 'orders', label: 'Đơn của quầy' }, { id: 'statistics', label: 'Thống kê' },
@@ -71,8 +74,33 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
   const ownerPaused = ref(false);
   const queue = ref<{pending:number;open:number}|null>(null);
   const canSeeOrders = computed(() => ['ACTIVE','PAUSED','ARCHIVED'].includes(shop.value?.status ?? ''));
+  const linkedExtra=ref<SellerPart|null>(null);
+  const history=ref<SellerHistory|null>(null), historySearch=ref(''), historyQuery=ref('');
+  const historyBusy=ref(false), historyError=ref('');
+  let historyRevision=0, historyRequestedPage=1;
+  const missingOrderId=ref<string|null>(null);
+  const openOrders=computed(()=>linkedExtra.value&&!settled(linkedExtra.value)&&
+    !orders.value.some(row=>row.id===linkedExtra.value?.id)?[linkedExtra.value,...orders.value]:orders.value);
+  const historyOrders=computed(()=>{
+    const rows=history.value?.items??[];
+    const extra=linkedExtra.value;
+    return extra&&settled(extra)?rows.map(row=>row.id===extra.id?extra:row):rows;
+  });
+  const linkedSettledOrder=computed(()=>{
+    const extra=linkedExtra.value;
+    return extra&&settled(extra)&&!historyOrders.value.some(row=>row.id===extra.id)?extra:null;
+  });
+  const productSearch=ref(''), productState=ref<'all'|'active'|'hidden'>('all');
+  const normalize=(value:string)=>value.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/đ/g,'d');
+  const filteredProducts=computed(()=>{
+    const query=normalize(productSearch.value.trim());
+    return (data.value?.products??[]).filter(row=>
+      (productState.value==='all'||row.active===(productState.value==='active'))&&
+      (!query||normalize(row.name).includes(query)||normalize(row.id).includes(query)));
+  });
+  const historyPages=computed(()=>Math.max(1,Math.ceil((history.value?.total??0)/(history.value?.pageSize??20))));
   const linkedOrderMissing = computed(() => Boolean(focusedOrderId.value && data.value && !loading.value &&
-    !needsRefresh.value && !orders.value.some(order=>order.id===focusedOrderId.value)));
+    !needsRefresh.value && missingOrderId.value===focusedOrderId.value));
   const profile = reactive({ id:'', name:'', tagline:'', description:'', contactInfo:'', operationsContact:'', dailyHours:'', logoPath:'' });
   const productDraft = ref<Product | null>(null), stockProduct = ref<Product | null>(null), voucherDraft = ref<Voucher | null>(null);
   const importOpen=ref(false), importText=ref(''), importBusy=ref(false), importError=ref('');
@@ -89,12 +117,36 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
   let revealOnLoad = Boolean(focusedOrderId.value), lastRouteTarget = focusedOrderId.value, reopenRequested = false;
   let queueTimer:number|undefined, polling=false;
   onScopeDispose(() => {
-    alive=false; revision++;
+    alive=false; revision++; historyRevision++;
     if(queueTimer!==undefined) window.clearInterval(queueTimer);
     window.removeEventListener('focus',pollQueue);
     window.removeEventListener('dop:seller-order-open',reopenLinkedOrder);
     document.removeEventListener('visibilitychange',pollQueue);
   });
+  async function loadHistory(page = history.value?.page ?? 1) {
+    if(!alive||!canSeeOrders.value||tab.value!=='orders')return;
+    historyRequestedPage=page;
+    const rev=++historyRevision;
+    historyBusy.value=true; historyError.value='';
+    const params=new URLSearchParams({page:String(page)});
+    if(historyQuery.value)params.set('q',historyQuery.value);
+    try {
+      const result=await request<SellerHistory>('/seller/orders/history?'+params);
+      if(alive&&rev===historyRevision&&tab.value==='orders') history.value=result;
+    } catch(e) {
+      if(alive&&rev===historyRevision&&tab.value==='orders') {
+        historyError.value='Không tải được lịch sử đơn. Thử lại.';
+        if(statusOf(e)===401)expire?.();
+      }
+    } finally { if(alive&&rev===historyRevision)historyBusy.value=false; }
+  }
+  function searchHistory(clear=false) {
+    if(clear)historySearch.value='';
+    const q=historySearch.value.trim().slice(0,80);
+    if(q!==historyQuery.value)history.value=null;
+    historyQuery.value=q;
+    void loadHistory(1);
+  }
   async function pollQueue(force: boolean|Event=false) {
     if(!alive||!canSeeOrders.value||document.hidden||loading.value||saving.value||polling||orderAction.value) return;
     const snapshot=revision;
@@ -104,9 +156,14 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
       const changed=!queue.value||queue.value.pending!==next.pending||queue.value.open!==next.open;
       if(!alive||revision!==snapshot||saving.value||orderAction.value)return;
       if(tab.value==='orders'&&(changed||force!==false)) {
-        const latest=await request<SellerPart[]>('/seller/orders');
+        const latest=await request<SellerPart[]>('/seller/orders?scope=open');
         if(!alive||revision!==snapshot||saving.value||orderAction.value||tab.value!=='orders')return;
-        orders.value=latest;
+        const target=focusedOrderId.value;
+        const wasOpen=Boolean(target&&orders.value.some(row=>row.id===target));
+        const linked=await resolveLinkedOrder(target,latest);
+        if(!alive||revision!==snapshot||saving.value||orderAction.value||tab.value!=='orders'||focusedOrderId.value!==target)return;
+        applyOrders(latest,linked);
+        if(changed||(wasOpen&&linked.extra&&settled(linked.extra)))void loadHistory(historyRequestedPage);
       }
       queue.value=next;
     } catch(e) {
@@ -117,6 +174,22 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
 
   function statusOf(error: unknown) {
     return error && typeof error === 'object' && 'status' in error ? error.status : undefined;
+  }
+
+  // The scoped detail also contains settled parts that have left the open queue.
+  async function resolveLinkedOrder(target: string|null, rows: SellerPart[]) {
+    if(!target||rows.some(row=>row.id===target)) return {extra:null,missing:null};
+    try {
+      return {extra:await request<SellerPart>('/seller/orders/'+encodeURIComponent(target)),missing:null};
+    } catch(e) {
+      if(statusOf(e)!==404)throw e;
+      return {extra:null,missing:target};
+    }
+  }
+  function applyOrders(rows: SellerPart[], linked: Awaited<ReturnType<typeof resolveLinkedOrder>>) {
+    orders.value=rows;
+    linkedExtra.value=linked.extra;
+    missingOrderId.value=linked.missing;
   }
 
   function hydrateProfile(row: Shop) {
@@ -131,14 +204,22 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
       const can = ['ACTIVE','PAUSED'].includes(view.store?.status ?? '');
       const canSee = can || view.store?.status === 'ARCHIVED';
       let newCategories: Category[] | undefined, newOrders: SellerPart[] | undefined;
+      const target=focusedOrderId.value;
+      let linked:Awaited<ReturnType<typeof resolveLinkedOrder>>={extra:null,missing:null};
       if (can && tab.value === 'products') newCategories = await request<Category[]>('/categories');
-      if (canSee && tab.value === 'orders') newOrders = await request<SellerPart[]>('/seller/orders');
+      if (canSee && tab.value === 'orders') {
+        newOrders=await request<SellerPart[]>('/seller/orders?scope=open');
+        linked=await resolveLinkedOrder(target,newOrders);
+      }
       if (!alive || current !== revision) return false;
       data.value = view;
       if (newCategories) categories.value = newCategories.filter(row => row.id !== 'combo');
-      if (newOrders) orders.value = newOrders;
+      if (newOrders) {
+        applyOrders(newOrders,focusedOrderId.value===target?linked:{extra:null,missing:null});
+        void loadHistory();
+      }
       if (!canSee) {
-        orders.value = [];
+        applyOrders([],{extra:null,missing:null}); history.value=null; historyRevision++; historyBusy.value=false;
         if (tab.value === 'orders') tab.value = 'profile';
       }
       if (hydrate && view.store) hydrateProfile(view.store);
@@ -177,6 +258,7 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
   }
   function openLinkedOrder(id: string|null) {
     focusedOrderId.value=id;
+    linkedExtra.value=null; missingOrderId.value=null;
     revealOnLoad=Boolean(id);
     if(!id)return;
     tab.value='orders'; clearDrafts(); notice.value='';
@@ -195,7 +277,7 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
   function selectSection(section: typeof tab.value) {
     if (section === tab.value || saving.value || (!canOperate.value && !(canSeeOrders.value && ['profile','orders','statistics'].includes(section)))) return;
     tab.value = section; clearDrafts(); notice.value = '';
-    if(section!=='orders'){ focusedOrderId.value=null; revealOnLoad=false; }
+    if(section!=='orders'){ focusedOrderId.value=null; linkedExtra.value=null; missingOrderId.value=null; revealOnLoad=false; historyRevision++; historyBusy.value=false; }
     void load(section === 'profile').then(()=>pollQueue());
   }
   async function mutate(path: string, method: string, body: unknown, done: string, dismiss?: () => void) {
@@ -334,12 +416,13 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
   }
   function saveVoucher() {
     const row = voucherDraft.value; if (!row) return;
-    const { id, startsAt, endsAt, ...fields } = row;
-    if(startsAt && endsAt && startsAt >= endsAt) {
+    const { id, code, kind, value, minimum, quantityLimit, active } = row;
+    const startsAt=readSchedule('startsAt',row), endsAt=readSchedule('endsAt',row);
+    if(startsAt && endsAt && Date.parse(startsAt) >= Date.parse(endsAt)) {
       error.value = 'Thời điểm kết thúc phải sau thời điểm bắt đầu.'; return;
     }
     return mutate('/seller/vouchers'+(id?'/'+encodeURIComponent(id):''),id?'PATCH':'POST',
-      {...fields,startsAt:readSchedule('startsAt',row),endsAt:readSchedule('endsAt',row)},
+      { ...(id?{}:{code}), kind,value,minimum,quantityLimit,active,startsAt,endsAt },
       id?'Đã lưu voucher.':'Đã tạo voucher.',clearDrafts);
   }
   function confirmAction(order: SellerPart, status: string) {
@@ -352,7 +435,7 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
   }
   const freeStock = (row: Product) => Math.max(0,(row.inventory?.quantity ?? 0) - (row.inventory?.reservedQuantity ?? 0));
   return { importOpen, importText, importBusy, importError, importPreview, startImport, closeImport, downloadImportTemplate, downloadImportDrafts, draftExportPart, draftExportParts, importTextChanged, previewImportPaste, previewImportFile, commitImport,
-    data,categories,orders,queue,focusedOrderId,linkedOrderMissing,tab,loading,saving,error,notice,needsRefresh,shop,canOperate,canSeeOrders,ownerPaused,profile,productDraft,stockProduct,
+    data,categories,openOrders,historyOrders,linkedSettledOrder,productSearch,productState,filteredProducts,history,historyPages,historyBusy,historyError,historySearch,historyQuery,loadHistory,searchHistory,queue,focusedOrderId,linkedOrderMissing,tab,loading,saving,error,notice,needsRefresh,shop,canOperate,canSeeOrders,ownerPaused,profile,productDraft,stockProduct,
     voucherDraft,orderAction,stock,load,clearDrafts,selectSection,saveProfile,editProduct,editStock,addUnit,
     saveProduct,saveStock,uploadImage,editVoucher,saveVoucher,confirmAction,saveOrder,freeStock };
 }

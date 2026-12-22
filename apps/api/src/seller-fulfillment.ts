@@ -1,4 +1,4 @@
-import { BadRequestException, Body, ConflictException, Controller, Get, Header, Headers, NotFoundException, Param, Patch } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, Get, Header, Headers, NotFoundException, Param, Patch, Query } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { transition } from './commerce-domain';
 import { combinedSellerStatus } from './seller-checkout-domain';
@@ -13,7 +13,14 @@ const include = {
   order: { select:{ recipient:true,address:true,phone:true } },
 } satisfies Prisma.SellerOrderInclude;
 const active = ['pending','confirmed','shipping'];
-const states = [...active,'completed','cancelled'];
+const terminal = ['completed','cancelled'];
+const states = [...active,...terminal];
+const historyPageSize = 20;
+type SellerOrderRow = Prisma.SellerOrderGetPayload<{include:typeof include}>;
+function ownerOrderRow({order,sellerKey:_key,managedBySeller:_managed,...row}:SellerOrderRow) {
+  // Keep the accounting snapshot, never return contact data for a settled part.
+  return {...row,...(terminal.includes(row.status)?{recipient:null,address:null,phone:null}:order)};
+}
 const ownerScope = (customerId:string) => ({managedBySeller:true,partnerStore:{ownerCustomerId:customerId}});
 export const sellerStateChanged = () => new ConflictException({code:'ORDER_STATE_CHANGED',message:'Đơn vừa thay đổi hoặc thao tác không hợp lệ. Hãy tải lại.'});
 export const sellerWriteConflict = (e:unknown) => {
@@ -78,18 +85,35 @@ export class SellerFulfillmentController {
 
   @Get()
   @Header('Cache-Control','private, no-store')
-  async list(@Headers('authorization') header?:string) {
+  async list(@Headers('authorization') header?:string,@Query('scope') mode?:string) {
     const customerId=await requireSellerCustomer(this.db,header);
     const scope=ownerScope(customerId);
+    if(mode==='open')return (await this.db.sellerOrder.findMany({where:{...scope,status:{in:active}},include,orderBy:[{createdAt:'asc'},{id:'asc'}],take:100})).map(ownerOrderRow);
     const [open,history]=await this.db.$transaction([
       this.db.sellerOrder.findMany({where:{...scope,status:{in:active}},include,orderBy:[{createdAt:'asc'},{id:'asc'}],take:100}),
       this.db.sellerOrder.findMany({where:{...scope,status:{notIn:active}},include,orderBy:[{createdAt:'desc'},{id:'desc'}],take:100}),
     ],{isolationLevel:'RepeatableRead'});
-    return [...open,...history].map(({order,sellerKey:_key,managedBySeller:_managed,...row})=>({
-      ...row,
-      // After a delivery ends, retain the accounting snapshot but not the delivery address/phone.
-      ...(['completed','cancelled'].includes(row.status)?{recipient:null,address:null,phone:null}:order),
-    }));
+    return [...open,...history].map(ownerOrderRow);
+  }
+
+  @Get('history')
+  @Header('Cache-Control','private, no-store')
+  async history(@Headers('authorization') header?:string,@Query('q') rawQuery?:string,@Query('page') rawPage?:string) {
+    const customerId=await requireSellerCustomer(this.db,header);
+    const q=typeof rawQuery==='string'?rawQuery.trim().slice(0,80):'';
+    const parsed=Number(rawPage);
+    const requested=Number.isSafeInteger(parsed)&&parsed>0?parsed:1;
+    // IDs are literal input, not wildcard patterns. Keep contact details out of search.
+    const needle=q.replace(/[\\%_]/g,'\\$&');
+    const where:Prisma.SellerOrderWhereInput={...ownerScope(customerId),status:{in:terminal},
+      ...(q?{OR:[{orderId:{contains:needle,mode:'insensitive'}},{id:{contains:needle,mode:'insensitive'}}]}:{})};
+    return this.db.$transaction(async tx=>{
+      const total=await tx.sellerOrder.count({where});
+      const page=Math.min(requested,Math.max(1,Math.ceil(total/historyPageSize)));
+      const rows=await tx.sellerOrder.findMany({where,include,orderBy:[{createdAt:'desc'},{id:'desc'}],
+        skip:(page-1)*historyPageSize,take:historyPageSize});
+      return {page,pageSize:historyPageSize,total,items:rows.map(ownerOrderRow)};
+    },{isolationLevel:'RepeatableRead'});
   }
 
   @Get('queue')
@@ -101,6 +125,15 @@ export class SellerFulfillmentController {
       by:['status'],where:{...scope,status:{in:active}},_count:{_all:true},
     });
     return {pending:counts.find(row=>row.status==='pending')?._count._all??0,open:counts.reduce((n,row)=>n+row._count._all,0)};
+  }
+
+  @Get(':id')
+  @Header('Cache-Control','private, no-store')
+  async detail(@Param('id') id:string,@Headers('authorization') header?:string) {
+    const customerId=await requireSellerCustomer(this.db,header);
+    const row=await this.db.sellerOrder.findFirst({where:{...ownerScope(customerId),id},include});
+    if(!row)throw new NotFoundException('Không tìm thấy phần đơn của gian hàng.');
+    return ownerOrderRow(row);
   }
 
   @Patch(':id')

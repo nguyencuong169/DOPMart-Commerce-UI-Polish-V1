@@ -10,7 +10,7 @@ const props = defineProps<{ request: SellerRequest; apiBase: string; linkedOrder
 const emit = defineEmits<{ expired: [] }>();
 const imageUrl = (raw: unknown, kind: 'logo' | 'product') => sellerArtworkUrl(raw,kind,props.apiBase);
 const { importOpen, importText, importBusy, importError, importPreview, startImport, closeImport, downloadImportTemplate, downloadImportDrafts, draftExportPart, draftExportParts, importTextChanged, previewImportPaste, previewImportFile, commitImport,
-    data,categories,orders,queue,focusedOrderId,linkedOrderMissing,tab,loading,saving,error,notice,needsRefresh,shop,canOperate,canSeeOrders,ownerPaused,profile,productDraft,stockProduct,
+    data,categories,openOrders,historyOrders,linkedSettledOrder,productSearch,productState,filteredProducts,history,historyPages,historyBusy,historyError,historySearch,historyQuery,loadHistory,searchHistory,queue,focusedOrderId,linkedOrderMissing,tab,loading,saving,error,notice,needsRefresh,shop,canOperate,canSeeOrders,ownerPaused,profile,productDraft,stockProduct,
     voucherDraft,orderAction,stock,load,clearDrafts,selectSection,saveProfile,editProduct,editStock,addUnit,
     saveProduct,saveStock,uploadImage,editVoucher,saveVoucher,confirmAction,saveOrder,freeStock } = useSellerConsole(props.request, () => emit('expired'), () => props.linkedOrder);
 const { period:statsPeriod, report:statsReport, busy:statsBusy, error:statsError, load:loadStats, rangeLabel } =
@@ -28,14 +28,16 @@ const { period:statsPeriod, report:statsReport, busy:statsBusy, error:statsError
   </div>
 
   <template v-if="data">
+    <header class="seller-workspace" v-if="shop">
     <div v-if="shop" class="seller-identity">
       <img v-if="imageUrl(shop.logoPath, 'logo')" :src="imageUrl(shop.logoPath, 'logo')" alt="" width="48" height="48" />
-      <div><h2>{{ shop.name }}</h2><p>{{ shop.status === 'ACTIVE' && shop.ownerPaused ? 'Chủ quầy tạm ngưng bán' : sellerStatus[shop.status] || 'Chưa xác định' }}</p></div>
+      <div><strong>{{ shop.name }}</strong><p>{{ shop.status === 'ACTIVE' && shop.ownerPaused ? 'Chủ quầy tạm ngưng bán' : sellerStatus[shop.status] || 'Chưa xác định' }}</p></div>
     </div>
     <nav v-if="canSeeOrders" class="seller-tabs" aria-label="Quản lý gian hàng">
       <BaseButton variant="light" v-for="section in sellerSections.filter(s => canOperate || ['profile','orders','statistics'].includes(s.id))" :key="section.id" :aria-pressed="tab === section.id"
-        :disabled="saving" @click="selectSection(section.id)">{{ section.label }}<span v-if="section.id === 'orders' && queue?.pending"> ({{ queue.pending }} mới)</span></BaseButton>
+        :disabled="saving" @click="selectSection(section.id)">{{ section.label }}<span v-if="section.id === 'orders' && queue?.pending" class="seller-queue-badge"> ({{ queue.pending }} mới)</span></BaseButton>
     </nav>
+    </header>
 
     <section v-if="tab === 'profile'" class="content-card seller-panel">
       <div class="seller-heading">
@@ -69,6 +71,13 @@ const { period:statsPeriod, report:statsReport, busy:statsBusy, error:statsError
           <BaseButton :disabled="loading || saving || needsRefresh" @click="editProduct()">Thêm sản phẩm</BaseButton>
         </div>
       </header>
+      <div v-if="data.products?.length" class="seller-filter-bar" role="group" aria-label="Lọc sản phẩm của gian hàng">
+        <label><span class="seller-filter-label">Tìm sản phẩm</span><input v-model="productSearch" type="search" placeholder="Tên hoặc mã sản phẩm" /></label>
+        <label><span class="seller-filter-label">Trạng thái</span><select v-model="productState" aria-label="Trạng thái sản phẩm">
+          <option value="all">Tất cả</option><option value="active">Đang bán</option><option value="hidden">Đang ẩn</option>
+        </select></label>
+        <small role="status">{{ filteredProducts.length }} / {{ data.products.length }} sản phẩm</small>
+      </div>
       <section v-if="importOpen" class="seller-editor" aria-labelledby="seller-import-heading" :aria-busy="importBusy || saving">
         <h3 id="seller-import-heading">Nhập nhanh sản phẩm</h3>
         <p>Mã do hệ thống cấp. Mẫu tạo mới để trống mã; tệp cập nhật đã điền mã của sản phẩm đang ẩn. Không đổi tồn, ảnh hay trạng thái bán.</p>
@@ -116,8 +125,8 @@ const { period:statsPeriod, report:statsReport, busy:statsBusy, error:statsError
           <BaseButton type="button" :disabled="!importPreview.reviewToken || saving || loading || needsRefresh" @click="commitImport">Xác nhận lưu nháp</BaseButton>
         </template>
       </section>
-      <form v-if="productDraft" class="seller-editor" @submit.prevent="saveProduct">
-        <h3>{{ productDraft.id ? 'Sửa sản phẩm' : 'Sản phẩm mới' }}</h3>
+      <form v-if="productDraft" class="seller-editor seller-product-editor" aria-labelledby="seller-product-editor-title" @submit.prevent="saveProduct">
+        <h3 id="seller-product-editor-title">{{ productDraft.id ? 'Sửa sản phẩm' : 'Sản phẩm mới' }}</h3>
         <fieldset class="seller-fields" :disabled="loading || saving || needsRefresh">
           <label>Tên sản phẩm <input id="seller-product-name" v-model.trim="productDraft.name" required maxlength="160" /></label>
           <label>Danh mục <select v-model="productDraft.category" required><option disabled value="">Chọn danh mục</option><option v-for="category in categories" :key="category.id" :value="category.id">{{ category.name }}</option></select></label>
@@ -139,8 +148,11 @@ const { period:statsPeriod, report:statsReport, busy:statsBusy, error:statsError
             </div>
             <BaseButton variant="light" :disabled="(productDraft.units?.length ?? 0) >= 11" @click="addUnit">Thêm quy cách</BaseButton>
           </div>
-          <div class="seller-controls seller-wide"><BaseButton type="submit">Lưu sản phẩm</BaseButton><BaseButton variant="light" @click="clearDrafts">Đóng</BaseButton></div>
         </fieldset>
+        <div class="seller-controls seller-product-actions">
+          <BaseButton type="button" variant="light" :disabled="loading || saving || needsRefresh" @click="clearDrafts">Đóng</BaseButton>
+          <BaseButton type="submit" :disabled="loading || saving || needsRefresh">Lưu sản phẩm</BaseButton>
+        </div>
       </form>
       <form v-if="stockProduct" class="seller-editor" @submit.prevent="saveStock">
         <h3>Điều chỉnh tồn: {{ stockProduct.name }}</h3>
@@ -152,8 +164,9 @@ const { period:statsPeriod, report:statsReport, busy:statsBusy, error:statsError
         </fieldset>
       </form>
       <p v-if="!data.products?.length && !productDraft" class="seller-empty">Quầy chưa có sản phẩm.</p>
+      <p v-else-if="data.products?.length && !filteredProducts.length" class="seller-empty" role="status">Không có sản phẩm phù hợp.</p>
       <ul class="seller-list">
-        <li v-for="item in data.products" :key="item.id" class="seller-row">
+        <li v-for="item in filteredProducts" :key="item.id" class="seller-row">
           <div class="seller-item">
             <img v-if="imageUrl(item.imagePath, 'product')" :src="imageUrl(item.imagePath, 'product')" alt="" width="48" height="48" />
             <div><strong>{{ item.name }}</strong><p>Mã hệ thống: {{ item.id }}</p><p>{{ item.active ? 'Đang bán' : 'Đang ẩn' }} · {{ sellerVnd(item.price) }} / {{ item.unit }}</p></div>
@@ -239,10 +252,28 @@ const { period:statsPeriod, report:statsReport, busy:statsBusy, error:statsError
         <div><h2>Đơn của quầy</h2><p>Chỉ có các món gian hàng của bạn cần xử lý và giao.</p><p v-if="queue" role="status">{{ queue.open }} đơn chưa xong · {{ queue.pending }} chờ xác nhận</p><p v-if="queue && queue.open > 100">Hiện 100 đơn cần xử lý cũ nhất trước.</p></div>
         <BaseButton variant="light" :disabled="loading || saving" @click="load()">Làm mới</BaseButton>
       </header>
-      <p v-if="!orders.length && !loading && !needsRefresh" class="seller-empty">Chưa có đơn hàng cho quầy này.</p>
-      <ol class="seller-list seller-orders">
-        <li v-for="order in orders" :key="order.id" :id="'seller-part-'+order.id"
-    :aria-current="focusedOrderId === order.id ? 'true' : undefined" :tabindex="focusedOrderId === order.id ? -1 : undefined" class="seller-row">
+      <template v-for="group in [{kind:'open', rows:openOrders}, ...(linkedSettledOrder ? [{kind:'linked', rows:[linkedSettledOrder]}] : []), {kind:'history', rows:historyOrders}]" :key="group.kind">
+        <h3 v-if="group.kind==='open'">Cần xử lý</h3>
+        <template v-else-if="group.kind==='history'">
+          <div class="seller-history-tools">
+          <h3>Lịch sử đơn</h3>
+          <form class="seller-fields seller-history-search" role="search" aria-label="Tìm trong lịch sử đơn của quầy" @submit.prevent="searchHistory()">
+            <label>Mã đơn hoặc mã phần đơn <input v-model="historySearch" type="search" maxlength="80" /></label>
+            <div class="seller-controls">
+              <BaseButton variant="light" type="submit" :disabled="historyBusy">Tìm đơn</BaseButton>
+              <BaseButton variant="light" v-if="historyQuery || historySearch" type="button" :disabled="historyBusy" @click="searchHistory(true)">Xóa tìm kiếm</BaseButton>
+            </div>
+          </form>
+          </div>
+          <p v-if="historyBusy" role="status">Đang tải lịch sử…</p>
+          <p v-if="historyError" role="alert">{{ historyError }} <BaseButton variant="light" type="button" @click="loadHistory()">Thử lại</BaseButton></p>
+          <p v-if="history && !historyBusy && !historyError" role="status">{{ history.total }} đơn đã kết thúc</p>
+        </template>
+        <p v-if="!group.rows.length && !loading && !needsRefresh && (group.kind==='open' || (history && !historyBusy && !historyError))"
+          class="seller-empty">{{ group.kind==='open' ? 'Không có đơn cần xử lý.' : historyQuery ? 'Không tìm thấy đơn phù hợp.' : 'Chưa có đơn đã kết thúc.' }}</p>
+        <ol class="seller-list seller-orders" :aria-label="group.kind==='linked' ? 'Đơn từ thông báo' : group.kind==='history' ? 'Kết quả lịch sử đơn' : 'Đơn cần xử lý'">
+        <li v-for="order in group.rows" :key="order.id" :id="'seller-part-'+order.id"
+          :aria-current="focusedOrderId === order.id ? 'true' : undefined" :tabindex="focusedOrderId === order.id ? -1 : undefined" class="seller-row">
           <div class="seller-head-row">
             <div><strong>Đơn {{ order.orderId }}</strong><small v-if="focusedOrderId === order.id" class="seller-order-link">Đơn từ thông báo</small><p>{{ sellerDate(order.createdAt) }} · {{ sellerStatus[order.status] || order.status }}</p></div>
             <strong>{{ sellerVnd(order.total) }}</strong>
@@ -268,6 +299,12 @@ const { period:statsPeriod, report:statsReport, busy:statsBusy, error:statsError
           </div>
         </li>
       </ol>
+        <nav v-if="group.kind==='history' && history && historyPages>1" class="seller-controls" aria-label="Phân trang lịch sử đơn">
+          <BaseButton variant="light" type="button" :disabled="historyBusy || history.page<=1" @click="loadHistory(history.page-1)">Trang trước</BaseButton>
+          <span>Trang {{ history.page }} / {{ historyPages }}</span>
+          <BaseButton variant="light" type="button" :disabled="historyBusy || history.page>=historyPages" @click="loadHistory(history.page+1)">Trang sau</BaseButton>
+        </nav>
+      </template>
     </section>
   </template>
 </div>
