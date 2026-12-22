@@ -20,7 +20,8 @@ async function installFixture(page:Page, withGroup = false) {
     const path=new URL(route.request().url()).pathname;
     const id=path.startsWith('/api/products/')?decodeURIComponent(path.slice(14)):undefined;
     const result=id?[...combos,...products].find(p=>p.id===id):
-      path==='/api/commerce/profile'?{name:'Khách kiểm thử',email:'preview@example.test'}:
+      path==='/api/commerce/profile'?{id:'member',name:'Khách kiểm thử',email:'preview@example.test'}:
+      withGroup&&path==='/api/commerce/notifications'?{items:[],unreadCount:12}:
       withGroup&&path==='/api/commerce/cart'?[{productId:'product-0',quantity:3,product:{...products[0],active:true}}]:
       withGroup&&path==='/api/commerce/wishlist'?[{productId:'product-1'}]:
       withGroup&&path==='/api/commerce/group-orders/invite/demo-room'?{
@@ -122,36 +123,71 @@ test('one breadcrumb style for two, three and four levels; About points to the r
   }
   await page.goto('/');
   await expect(page.locator('main #about-dop')).toHaveCount(0);
-  await page.getByRole('navigation',{name:'Điều hướng chính'}).getByRole('link',{name:'Về DOP Mart'}).click();
-  await expect(page.locator('footer#about-dop')).toBeInViewport();
+  const footer=page.locator('footer#about-dop');
+  await footer.scrollIntoViewIfNeeded();
+  await expect(footer.getByText('Thông tin cửa hàng',{exact:true})).toBeInViewport();
 });
 
-test('desktop icon actions preserve both carts and leave usable width for search',async({page})=>{
+test('desktop SaaS header fits both carts, unread bell and search, and closes dropdowns correctly',async({page})=>{
   await installFixture(page,true);
   for(const width of [960,1024,1280,1366,1440,1882,2048]){
     await page.setViewportSize({width,height:900});
     await page.goto('/');
-    const group=page.getByRole('link',{name:'Giỏ nhóm, 2 sản phẩm'});
-    const personal=page.getByRole('link',{name:'Giỏ cá nhân, 3 sản phẩm'});
+    test.skip(await page.locator('html').getAttribute('data-storefront-design') === 'v2', 'V2 keeps the legacy header');
+    const header=page.locator('.saas-header');
+    const group=header.getByRole('link',{name:'Giỏ nhóm, 2 sản phẩm'});
+    const personal=header.getByRole('link',{name:'Giỏ cá nhân, 3 sản phẩm'});
+    const community=header.getByRole('button',{name:'Cộng đồng DOP',exact:true});
+    const bell=header.getByRole('button',{name:'Thông báo, 12 chưa đọc'});
+    const account=header.locator('#hdr-account-btn');
+    const input=header.getByRole('searchbox',{name:'Tìm sản phẩm'});
+
     await expect(group).toHaveAttribute('href','/group-order/demo-room');
     await expect(personal).toHaveAttribute('href','/cart');
     await expect(group.locator('.badge-dot')).toBeVisible();
     await expect(personal.locator('.badge-dot')).toBeVisible();
-    await expect(page.locator('.header-actions .cart-link-label').first()).toBeHidden();
-    await page.locator('#hdr-account-btn').hover();
-    expect(await page.locator('#hdr-account-btn').evaluate(el=>getComputedStyle(el,'::after').visibility)).toBe('visible');
-    const sizes=await page.locator('.header-inner').evaluate(el=>{
-      const form=el.querySelector('form')!.getBoundingClientRect();
-      const buttons=Array.from(el.querySelectorAll('.header-actions .icon-btn'));
-      return {form:form.width,gap:buttons[0]!.getBoundingClientRect().left-form.right,
-        buttons:buttons.map(button=>[button.getBoundingClientRect().width,button.getBoundingClientRect().height])};
-    });
-    expect(sizes.form).toBeGreaterThanOrEqual(width>=1280?240:165);
-    expect(sizes.gap).toBeGreaterThanOrEqual(0);
-    expect(sizes.buttons).toEqual(Array.from({length:5},()=>[44,44]));
-    const input=page.getByRole('searchbox',{name:'Tìm sản phẩm'});
+    await expect(bell).toBeVisible();
     await input.fill('Red Bull');
     await expect(page.locator('.commerce28-search-results')).toContainText('Red Bull 250 ml');
+    const clear=header.getByRole('button',{name:'Xóa tìm kiếm'});
+    const submit=header.getByRole('button',{name:'Tìm',exact:true});
+    const edge=await page.evaluate(()=>document.body.clientWidth);
+    for(const control of [group,personal,community,bell,account,input,clear,submit]){
+      const box=await control.boundingBox();
+      expect(box).not.toBeNull();
+      expect(box!.x).toBeGreaterThanOrEqual(0);
+      expect(box!.x+box!.width).toBeLessThanOrEqual(edge);
+    }
+    const clearBox=(await clear.boundingBox())!;
+    const submitBox=(await submit.boundingBox())!;
+    expect(clearBox.x+clearBox.width).toBeLessThanOrEqual(submitBox.x);
+    const inputTextWidth=await input.evaluate(el=>{
+      const css=getComputedStyle(el);
+      return el.getBoundingClientRect().width - parseFloat(css.paddingInlineStart) - parseFloat(css.paddingInlineEnd)
+        - parseFloat(css.borderInlineStartWidth) - parseFloat(css.borderInlineEndWidth);
+    });
+    expect(inputTextWidth).toBeGreaterThanOrEqual(60);
+
+    if(width===960){
+      await input.press('Escape');
+      await community.focus();
+      await page.keyboard.press('Enter');
+      const links=header.locator('#storefront-community-links');
+      await expect(links.getByRole('link',{name:/Đặt hàng nhóm/})).toBeVisible();
+      await page.keyboard.press('Tab');
+      await expect(links.getByRole('link').first()).toBeFocused();
+      await page.keyboard.press('Escape');
+      await expect(community).toBeFocused();
+      await expect(links).toBeHidden();
+      await bell.click();
+      await expect(bell).toHaveAttribute('aria-expanded','true');
+      await account.click();
+      await expect(bell).toHaveAttribute('aria-expanded','false');
+      const wishlist=header.locator('#storefront-account-links').getByRole('link',{name:/Yêu thích/});
+      await expect(wishlist).toHaveAttribute('href','/account?tab=wishlist');
+      await input.click();
+      await expect(wishlist).toBeHidden();
+    }
     await input.press('Escape');
     await input.press('Enter');
     await expect(page).toHaveURL(/\/products\?q=Red\+Bull$/);

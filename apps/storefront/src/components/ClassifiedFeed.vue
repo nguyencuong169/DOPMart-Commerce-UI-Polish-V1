@@ -505,7 +505,7 @@ function pickTag(tag: string) { tagFilter.value = tagFilter.value === tag ? '' :
               <button type="button" class="cf-rail-toggle" :aria-pressed="railOpen" :aria-label="railOpen ? 'Ẩn bảng Góc DOP' : 'Hiện bảng Góc DOP'" :title="railOpen ? 'Ẩn bảng Góc DOP' : 'Hiện bảng Góc DOP'" @click="toggleRail">
                 <component :is="railOpen ? PanelRightClose : PanelRightOpen" :size="20" aria-hidden="true" />
               </button>
-              <button type="button" class="cf-btn cf-btn--solid cf-bar-post" @click="openForm()"><ImagePlus :size="18" aria-hidden="true" /><span>Đăng bài</span></button>
+              <button type="button" class="cf-btn cf-btn--solid cf-bar-post" aria-label="Đăng bài" @click="openForm()"><ImagePlus :size="18" aria-hidden="true" /><span>Đăng bài</span></button>
             </div>
           </div>
           <ul class="cf-cats" role="group" aria-label="Lọc theo chuyên mục">
@@ -694,7 +694,7 @@ function pickTag(tag: string) { tagFilter.value = tagFilter.value === tag ? '' :
                       <p>{{ row.c.body }}</p>
                       <span class="cf-cmeta">{{ classifiedAgo(row.c.created, now) }}
                         <template v-if="canReact(p)">
-                          <button type="button" class="cf-link cf-clike" :class="{ 'is-on': row.c.liked }" :aria-pressed="row.c.liked" @click="toggleCommentLike(p, row.c)">
+                          <button type="button" class="cf-link cf-clike" :class="{ 'is-on': row.c.liked }" :aria-pressed="row.c.liked" :aria-label="row.c.likeCount ? `Thích, ${row.c.likeCount} lượt thích` : 'Thích'" @click="toggleCommentLike(p, row.c)">
                             <Heart :size="13" aria-hidden="true" />{{ row.c.likeCount ? row.c.likeCount : 'Thích' }}
                           </button>
                           <button type="button" class="cf-link" @click="startReply(p, row.c)">Trả lời</button>

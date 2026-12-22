@@ -46,10 +46,10 @@ body:has(.cf) { overflow-x:clip; background:var(--commerce-neutral); }
 
 /* Two controls on one line (view + search), one row of chuyên mục underneath. */
 .cf-bar { inline-size:100vw; margin:0 calc(50% - 50vw) 18px; background:var(--commerce-paper); border-block-end:1px solid var(--commerce-line); }
-.cf-bar-inner { display:grid; gap:2px; padding-inline:var(--cf-pad); }
+.cf-bar-inner { display:grid; grid-template-columns:minmax(0,1fr); gap:2px; padding-inline:var(--cf-pad); }
 .cf-bar-row { display:flex; align-items:center; justify-content:space-between; gap:12px; border-block-end:1px solid var(--commerce-line); }
-.cf-bar-actions { display:flex; align-items:center; gap:10px; }
-.cf-bar-post { min-block-size:40px; padding-inline:16px; }
+.cf-bar-actions { display:flex; min-inline-size:0; align-items:center; gap:10px; }
+.cf-bar-post { flex:none; min-block-size:40px; padding-inline:16px; }
 .cf-bar .cf-cats { padding-block:10px 8px; }
 .cf-bar .cf-cat { gap:5px; padding-inline:11px; }
 .cf-views { display:flex; gap:20px; }
@@ -57,8 +57,8 @@ body:has(.cf) { overflow-x:clip; background:var(--commerce-neutral); }
 .cf-views button:hover { color:var(--commerce-ink); }
 .cf-views button[aria-pressed=true] { color:var(--commerce-ink); border-block-end-color:var(--commerce-action); }
 .cf-views button span { padding:0 7px; border-radius:999px; background:var(--commerce-neutral); font-size:var(--commerce-caption-size); }
-.cf-search { display:flex; align-items:center; gap:8px; flex:0 1 220px; min-block-size:40px; margin-block:4px; padding-inline:12px; border-radius:999px; background:var(--commerce-neutral); color:var(--commerce-muted); }
-.cf-search input { flex:1; min-inline-size:0; min-block-size:36px; border:0; outline:0; background:transparent; color:var(--commerce-ink); font:inherit; }
+.cf-search { display:flex; min-inline-size:112px; align-items:center; gap:8px; flex:0 1 220px; min-block-size:40px; margin-block:4px; padding-inline:12px; border-radius:999px; background:var(--commerce-neutral); color:var(--commerce-muted); }
+.cf-search input { flex:1; inline-size:0; min-inline-size:0; min-block-size:36px; border:0; outline:0; background:transparent; color:var(--commerce-ink); font:inherit; }
 .cf-search:focus-within { outline:2px solid var(--commerce-focus); outline-offset:2px; }
 
 .cf-cats { display:flex; gap:8px; overflow-x:auto; padding-block-end:4px; scroll-snap-type:x proximity; scrollbar-width:none; }
@@ -148,7 +148,7 @@ body:has(.cf) { overflow-x:clip; background:var(--commerce-neutral); }
 @media (prefers-reduced-motion:reduce) { .cf-act.is-on svg { animation:none; } }
 
 /* Comments */
-.cf-thread { display:grid; gap:10px; margin-inline:-20px -16px; padding:12px 16px 14px 20px; border-block-start:1px solid var(--commerce-line); background:var(--commerce-neutral); }
+.cf-thread { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; margin-inline:-20px -16px; padding:12px 16px 14px 20px; border-block-start:1px solid var(--commerce-line); background:var(--commerce-neutral); }
 .cf-comments { display:grid; gap:10px; }
 .cf-comment { display:flex; align-items:flex-start; gap:10px; }
 .cf-comment .cf-avatar { background:var(--commerce-ink); color:var(--commerce-paper); }
@@ -156,8 +156,8 @@ body:has(.cf) { overflow-x:clip; background:var(--commerce-neutral); }
 .cf-bubble p { line-height:1.45; }
 .cf-bubble > span { display:flex; align-items:center; gap:12px; color:var(--commerce-muted); font-size:var(--commerce-caption-size); }
 .cf-bubble .cf-link { min-block-size:32px; font-size:var(--commerce-caption-size); }
-.cf-reply { display:flex; align-items:center; gap:10px; }
-.cf-reply input { flex:1; min-inline-size:0; min-block-size:var(--commerce-btn-height); padding:0 16px; border:1px solid var(--commerce-field-line); border-radius:999px; background:var(--commerce-paper); color:var(--commerce-ink); }
+.cf-reply { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:10px; }
+.cf-reply input { inline-size:100%; max-inline-size:100%; box-sizing:border-box; min-inline-size:0; min-block-size:var(--commerce-btn-height); padding:0 16px; border:1px solid var(--commerce-field-line); border-radius:999px; background:var(--commerce-paper); color:var(--commerce-ink); }
 .cf-send { inline-size:44px; padding:0; border-radius:50%; }
 
 .cf-hotflag { display:inline-flex; align-items:center; gap:3px; flex:none; padding:3px 8px; border-radius:999px; background:var(--commerce-action); color:var(--commerce-paper); font-size:var(--commerce-caption-size); font-weight:800; }
@@ -193,9 +193,8 @@ body:has(.cf) { overflow-x:clip; background:var(--commerce-neutral); }
   .cf-who { flex:1 1 calc(100% - 70px); }
   .cf-post-head > :is(.cf-hotflag,.cf-badge) { margin-inline-start:56px; }
   .cf-post-head > .cf-hotflag + .cf-badge { margin-inline-start:0; }
-  .cf-bar-row { flex-wrap:wrap; }
-  .cf-bar-actions { inline-size:100%; padding-block-end:8px; }
-  .cf-search { flex:1 1 0; }
+
+
   .cf-bar-post span { display:none; }
   .cf-bar-post { inline-size:44px; padding:0; }
 }
@@ -235,7 +234,7 @@ body:has(.cf) { overflow-x:clip; background:var(--commerce-neutral); }
 .cf-clike { display:inline-flex; align-items:center; gap:4px; }
 .cf-clike.is-on { color:var(--commerce-action); font-weight:700; }
 .cf-clike.is-on svg { fill:currentColor; }
-.cf-replying { display:flex; align-items:center; gap:6px; color:var(--commerce-muted); font-size:var(--commerce-caption-size); }
+.cf-replying { display:flex; flex-wrap:wrap; overflow-wrap:anywhere; align-items:center; gap:6px; color:var(--commerce-muted); font-size:var(--commerce-caption-size); }
 
 /* Photos: picker in the form, gallery on the card, full-screen viewer. */
 .cf-photos { display:grid; gap:8px; }
@@ -328,3 +327,10 @@ body:has(.cf) { overflow-x:clip; background:var(--commerce-neutral); }
 .cf-react-btn:focus-visible { outline:2px solid var(--commerce-focus); outline-offset:2px; }
 .cf-react-btn.is-on { background:var(--commerce-neutral); filter:none; opacity:1; box-shadow:inset 0 0 0 2px var(--commerce-action); }
 @media (prefers-reduced-motion:reduce) { .cf-react-btn { transition:none; } .cf-react-btn:hover { transform:none; } }
+
+/* Stack the two control groups before their labels compete for width. */
+@media (max-width:639px) {
+  .cf-bar-row { flex-wrap:wrap; gap:4px 12px; }
+  .cf-bar-actions { inline-size:100%; padding-block-end:8px; }
+  .cf-search { flex:1 1 0; }
+}
