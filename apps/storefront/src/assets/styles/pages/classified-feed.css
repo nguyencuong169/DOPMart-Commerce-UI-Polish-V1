@@ -333,7 +333,8 @@ body:has(.cf) { overflow-x:clip; background:var(--commerce-neutral); }
 @media (max-width:639px) {
   .cf-bar-row { flex-wrap:wrap; gap:4px 12px; }
   .cf-bar-actions { inline-size:100%; padding-block-end:8px; }
-  .cf-search { flex:1 1 0; }
+  .cf-search { flex:1 1 0; min-block-size:44px; }
+  .cf-search input { min-block-size:40px; }
 }
 /* Who reacted, and @mentions in comments. */
 button.cf-reacted { padding:6px 8px; margin-inline-start:-8px; border:0; border-radius:var(--commerce-control-radius); background:transparent; font:inherit; font-weight:650; cursor:pointer; min-block-size:36px; }
@@ -355,3 +356,8 @@ button.cf-reacted:focus-visible { outline:2px solid var(--commerce-focus); outli
 .cf-report .cf-reason select { inline-size:100%; }
 .cf-report .cf-act--danger { background:var(--commerce-action); color:var(--commerce-paper); }
 .cf-report .cf-act--danger:hover:not(:disabled) { background:var(--commerce-action-hover); }
+
+/* Touch widths: every control is a 44px target (last, so it wins over the compact desktop sizes above). */
+@media (max-width:639px) {
+  .cf-bar .cf-cat, .cf-cat, .cf-kind, .cf-act, .cf-bar-post, button.cf-reacted { min-block-size:44px; }
+}

@@ -320,7 +320,8 @@ body:has(.v3-classifieds) { overflow-x:clip; }
 @media (max-width:639px) {
   .v3-classifieds .cf-bar-row { flex-wrap:wrap; gap:4px 12px; }
   .v3-classifieds .cf-bar-actions { inline-size:100%; }
-  .v3-classifieds .cf-search { flex:1 1 0; }
+  .v3-classifieds .cf-search { flex:1 1 0; min-block-size:44px; }
+  .v3-classifieds .cf-search input { min-block-size:40px; }
 }
 /* Who reacted, and @mentions in comments. */
 .v3-classifieds button.cf-reacted { padding:6px 10px; margin-inline-start:-10px; border:0; border-radius:var(--v2-stage-radius-pill); background:transparent; color:inherit; font:inherit; font-weight:var(--v2-weight-bold); cursor:pointer; min-block-size:38px; }
@@ -345,3 +346,8 @@ body:has(.v3-classifieds) { overflow-x:clip; }
 .v3-classifieds .cf-report .cf-reason select { inline-size:100%; }
 .v3-classifieds .cf-report .cf-act--danger { background:var(--v2-stage-community); color:var(--v2-accent-on-vivid); }
 .v3-classifieds .cf-report .cf-act--danger:hover:not(:disabled) { background:var(--v2-stage-community-shadow); }
+
+/* Touch widths: every control is a 44px target (last, so it wins over the compact desktop sizes above). */
+@media (max-width:639px) {
+  .v3-classifieds .cf-bar .cf-cat, .v3-classifieds .cf-cat, .v3-classifieds .cf-kind, .v3-classifieds .cf-act, .v3-classifieds .cf-bar-post, .v3-classifieds button.cf-reacted { min-block-size:44px; }
+}

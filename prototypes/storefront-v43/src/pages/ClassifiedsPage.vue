@@ -1128,4 +1128,12 @@ function resetFilters() {
 .v43-ad-mentions li { display: flex; align-items: center; gap: 10px; min-block-size: 38px; padding-inline: 8px; border-radius: 8px; color: #e3f0ff; font-size: .88rem; cursor: pointer; }
 .v43-ad-mentions li.is-on, .v43-ad-mentions li:hover { background: rgba(255, 255, 255, .12); }
 .v43-ad-avatar--sm { inline-size: 26px; block-size: 26px; font-size: .78rem; }
+
+/* Touch widths: every control is a 44px target (these sit last so they win over the base sizes above). */
+@media (max-width: 760px) {
+  .v43-ads-sort { padding: 0; }
+  .v43-ads-sort button { inline-size: var(--hit); block-size: var(--hit); }
+  .v43-pulse-board button { min-block-size: var(--hit); }
+  .v43-ad-ghost--sm { min-block-size: var(--hit); min-inline-size: var(--hit); }
+}
 </style>
