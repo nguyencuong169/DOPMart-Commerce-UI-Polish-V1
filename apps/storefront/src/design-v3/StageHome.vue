@@ -197,7 +197,7 @@ onBeforeUnmount(() => {
             <div v-else-if="offerPhase==='error'" class="v2-voucher-actions"><p role="status">Chưa tải được voucher.</p><button class="v2-act" type="button" @click="loadHomeOffer">Thử lại</button></div>
             <div v-else-if="offer" class="v2-voucher-actions">
               <span class="v2-voucher-code">{{ offer.code }}</span>
-              <button class="v2-act v2-voucher-save" type="button" :disabled="offerSaved||dealsState.walletBusy" @click="saveHomeOffer">{{ offerSaved ? 'Đã lưu mã' : 'Lưu mã' }}</button>
+              <button class="v2-act v2-voucher-save" :class="{ 'is-saved': offerSaved }" type="button" :disabled="offerSaved||dealsState.walletBusy" @click="saveHomeOffer">{{ offerSaved ? 'Đã lưu mã' : 'Lưu mã' }}</button>
             </div>
             <RouterLink v-else class="v2-act v2-voucher-save" :to="{name:'deals',hash:'#deals-vouchers'}">Xem voucher <ArrowRight :size="17" aria-hidden="true"/></RouterLink>
             <RouterLink v-if="offer&&eligibleOffers.length>1" class="v2-voucher-all" :to="{name:'deals',hash:'#deals-vouchers'}">Xem cả {{ eligibleOffers.length }} mã đang có <ArrowRight :size="16" aria-hidden="true"/></RouterLink>

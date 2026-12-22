@@ -326,3 +326,15 @@
 /* A narrow account card cannot hold the price and the stepper side by side. */
 .storefront-content #account-view.account-view .product-bottom:has(.card-qty-stepper) { grid-template-columns:minmax(0,1fr); row-gap:8px; }
 .storefront-content #account-view.account-view .product-bottom:has(.card-qty-stepper) .price-now { white-space:nowrap; }
+
+/* Touch targets. Small links keep their look and line height; an invisible
+   44px band around each one takes the tap. Nothing interactive sits inside the band. */
+.storefront-content :is(#cart-view.v2-cart,#checkout-view.v2-checkout) :is(.purchase-steps > a,.purchase-stepped-action .purchase-text-link,.cart25-product-name),
+.storefront-content #cart-view.v2-cart .cart25-item-check { position:relative; }
+.storefront-content :is(#cart-view.v2-cart,#checkout-view.v2-checkout) :is(.purchase-steps > a,.purchase-stepped-action .purchase-text-link,.cart25-product-name)::after {
+  content:""; position:absolute; inset-inline:0; inset-block-start:50%; block-size:44px; translate:0 -50%;
+}
+/* The check column is 22px wide; the band reaches into the row padding, not over the photo link. */
+.storefront-content #cart-view.v2-cart .cart25-item-check::after {
+  content:""; position:absolute; inset-block:0; inset-inline:-14px -8px;
+}

@@ -51,13 +51,13 @@
   #account-view:is(.v2-account-overview, .v2-notifications-view) h1,
   #orders-view.v2-orders .v2-order-page-heading h1
 ) {
-  font: italic 900 var(--v3-type-task)/var(--v3-leading-display) var(--font-heading);
+  font: italic var(--v2-weight-bold) var(--v3-type-task)/var(--v3-leading-display) var(--font-heading);
   letter-spacing: var(--v3-tracking-display);
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
 [data-storefront-design="v3"] .storefront-layout #account-view.v2-account-subpage .v2-account-subpage-heading h1 {
-  font: italic 900 var(--v3-type-section)/var(--v3-leading-display) var(--font-heading);
+  font: italic var(--v2-weight-bold) var(--v3-type-section)/var(--v3-leading-display) var(--font-heading);
   letter-spacing: var(--v3-tracking-display);
   overflow-wrap: anywhere;
   text-wrap: balance;

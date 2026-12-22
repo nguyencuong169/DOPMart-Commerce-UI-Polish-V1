@@ -11,12 +11,12 @@
   background: var(--v2-stage-cream-dark);
   color: var(--v2-stage-cocoa);
   border-radius: var(--v2-stage-radius-input);
-  font: 800 var(--v3-type-ui)/var(--v3-leading-label) var(--font-body);
+  font: var(--v2-weight-bold) var(--v3-type-ui)/var(--v3-leading-label) var(--font-body);
   overflow-wrap: anywhere;
 }
 :root[data-storefront-design="v3"] .market-seller-group small {
   color: var(--v2-accent-on-paper);
-  font: 650 var(--v3-type-caption)/var(--v3-leading-label) var(--font-body);
+  font: var(--v2-weight-semibold) var(--v3-type-caption)/var(--v3-leading-label) var(--font-body);
 }
 :root[data-storefront-design="v3"] .group-studio .market-seller-chip {
   display: inline-flex;
@@ -47,7 +47,7 @@
   display: block;
   margin-block: 0 5px;
   color: var(--v2-stage-cocoa);
-  font: 750 var(--v3-type-caption)/var(--v3-leading-reading) var(--font-body);
+  font: var(--v2-weight-bold) var(--v3-type-caption)/var(--v3-leading-reading) var(--font-body);
 }
 :root[data-storefront-design="v3"] #checkout-view .market-seller-voucher-slot .checkout25-voucher {
   grid-template-columns: minmax(0,1fr);
@@ -63,7 +63,7 @@
   border-radius: var(--v2-stage-radius-input);
   background: var(--v2-stage-cream);
   color: var(--v2-stage-cocoa);
-  font: 650 var(--v3-type-ui)/var(--v3-leading-reading) var(--font-body);
+  font: var(--v2-weight-semibold) var(--v3-type-ui)/var(--v3-leading-reading) var(--font-body);
 }
 :root[data-storefront-design="v3"] .market-seller-quote li {
   display: grid;
@@ -86,7 +86,7 @@
   grid-column: 1 / -1;
   color: var(--v2-stage-cocoa);
   font-size: var(--v3-type-caption);
-  font-weight: 500;
+  font-weight:var(--v2-weight-regular);
 }
 :root[data-storefront-design="v3"] .group-studio .gs-desk .market-seller-quote {
   background: var(--v2-stage-green-paper);

@@ -355,7 +355,7 @@
 .v3-catalog-search-sections h2 {
   margin:0 0 12px;
   color:var(--v2-stage-cocoa);
-  font:800 var(--v3-type-panel)/var(--v3-leading-display) var(--font-heading);
+  font:var(--v2-weight-bold) var(--v3-type-panel)/var(--v3-leading-display) var(--font-heading);
 }
 
 /* A single category row owns the sticky position; the hero and filters scroll away. */
@@ -421,12 +421,12 @@
 }
 #catalog-view.v2-catalog .v3-catalog-toolbar .catalog-result-meta {
   display:block; margin:0; font-size:var(--v2-stage-label-size);
-  font-weight:750; color:var(--v2-stage-pepper);
+  font-weight:var(--v2-weight-bold); color:var(--v2-stage-pepper);
 }
 .v3-catalog-actions { grid-column:2; grid-row:1; justify-self:end; display:flex; align-items:center; gap:6px; min-inline-size:0; }
 #catalog-view.v2-catalog .v3-catalog-actions :is(.dop-select-trigger,.v2-catalog-filter-toggle) {
   min-block-size:44px; padding:0 clamp(10px,1vw,14px); border:1px solid var(--commerce-line);
-  border-radius:var(--v2-stage-radius-pill); font-size:var(--v2-stage-label-size); font-weight:750;
+  border-radius:var(--v2-stage-radius-pill); font-size:var(--v2-stage-label-size); font-weight:var(--v2-weight-bold);
 }
 #catalog-view.v2-catalog .v3-catalog-actions .dop-select-trigger { background:var(--commerce-paper); }
 #catalog-view.v2-catalog .v3-catalog-actions .dop-select.is-active .dop-select-trigger {
@@ -451,14 +451,14 @@
   display:flex; align-items:center; justify-content:space-between; gap:10px;
 }
 #catalog-view.v2-catalog .v3-catalog-filter-panel .catalog-sheet-title-row strong {
-  font:800 20px/1.15 var(--font-heading); color:var(--v2-stage-pepper);
+  font:var(--v2-weight-bold) 20px/1.15 var(--font-heading); color:var(--v2-stage-pepper);
 }
 #catalog-view.v2-catalog .v3-catalog-filter-panel .catalog-sheet-close {
   display:grid; place-items:center; inline-size:44px; block-size:44px;
   border:1px solid var(--commerce-line); border-radius:var(--v2-stage-radius-pill);
   background:var(--commerce-paper); color:var(--v2-stage-pepper);
 }
-.v3-catalog-view-label { margin-inline-end:auto; font-size:var(--v2-stage-label-size); font-weight:750; }
+.v3-catalog-view-label { margin-inline-end:auto; font-size:var(--v2-stage-label-size); font-weight:var(--v2-weight-bold); }
 #catalog-view.v2-catalog .v3-catalog-filter-panel .catalog-sheet-actions .commerce225-filter-done { flex:1; }
 #catalog-view.v2-catalog .v3-catalog-filter-panel .dop-select-list {
   position:static; inline-size:100%; min-inline-size:0; max-inline-size:none; max-block-size:min(185px,36dvh);

@@ -64,21 +64,21 @@
 
 /* V3 Deals: the card supplies the color. Do not paint a second tile, cast a
    shadow or add a spotlight over the artwork. Keep badge and wish controls. */
-.storefront-layout #deals-view.v2-deals-view #deals-hot-shelf .product-grid .commerce-product-card:is([data-v2-tone],.commerce-combo-card):not(.loading) :is(.commerce-card-visual,.product-media,.commerce223-combo-art),
+.storefront-layout #deals-view.v2-deals-view :is(#deals-hot-shelf,#deals-combos-sec) .product-grid .commerce-product-card:is([data-v2-tone],.commerce-combo-card):not(.loading) :is(.commerce-card-visual,.product-media,.commerce223-combo-art),
 .v2-stage-home .v2-stage-card[data-kind="deal"] :is(.v2-card-stage,.v2-card-photos,.v2-card-slot) {
   background:transparent;
   box-shadow:none;
 }
-.storefront-layout #deals-view.v2-deals-view #deals-hot-shelf .product-grid .commerce-product-card:is([data-v2-tone],.commerce-combo-card):not(.loading) :is(.product-media,.commerce223-combo-slot)::after,
+.storefront-layout #deals-view.v2-deals-view :is(#deals-hot-shelf,#deals-combos-sec) .product-grid .commerce-product-card:is([data-v2-tone],.commerce-combo-card):not(.loading) :is(.product-media,.commerce223-combo-slot)::after,
 .v2-stage-home .v2-stage-card[data-kind="deal"] :is(.v2-card-stage,.v2-card-slot)::after {
   content:none;
 }
-.storefront-layout #deals-view.v2-deals-view #deals-hot-shelf .product-grid .commerce-product-card:is([data-v2-tone],.commerce-combo-card):not(.loading) .product-media img,
+.storefront-layout #deals-view.v2-deals-view :is(#deals-hot-shelf,#deals-combos-sec) .product-grid .commerce-product-card:is([data-v2-tone],.commerce-combo-card):not(.loading) :is(.product-media img,.commerce223-combo-slot > img),
 .v2-stage-home .v2-stage-card[data-kind="deal"] .v2-card-slot > img {
   filter:none;
 }
 /* The plus signs and color columns convey which products make up a combo. */
-.storefront-layout #deals-view.v2-deals-view #deals-hot-shelf .product-grid .commerce-combo-card .commerce223-combo-slot {
+.storefront-layout #deals-view.v2-deals-view :is(#deals-hot-shelf,#deals-combos-sec) .product-grid .commerce-combo-card .commerce223-combo-slot {
   background:var(--v2-tone-paper);
 }
 

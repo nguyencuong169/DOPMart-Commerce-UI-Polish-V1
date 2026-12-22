@@ -1,7 +1,7 @@
 /* V3 buyer identity. Cards inherit their own measured ink on each pack paper. */
 [data-storefront-design="v3"] .v2-seller-identity {
   display:inline-flex; align-items:center; gap:5px; max-inline-size:100%; min-inline-size:0;
-  color:inherit; font:650 var(--v3-type-caption)/var(--v3-leading-label) var(--font-body);
+  color:inherit; font:var(--v2-weight-semibold) var(--v3-type-caption)/var(--v3-leading-label) var(--font-body);
 }
 [data-storefront-design="v3"] .v2-seller-identity > :is(img,svg) { flex:none; }
 [data-storefront-design="v3"] .v2-seller-identity > img {
@@ -28,12 +28,12 @@
   display:flex; flex-wrap:wrap; align-items:baseline; column-gap:6px; row-gap:3px; overflow-wrap:anywhere;
 }
 [data-storefront-design="v3"] .v2-seller-identity-copy a {
-  color:var(--v2-accent-on-paper); font-weight:850; text-decoration:underline; text-underline-offset:3px;
+  color:var(--v2-accent-on-paper); font-weight:var(--v2-weight-bold); text-decoration:underline; text-underline-offset:3px;
 }
 
 [data-storefront-design="v3"] .v2-seller-filter {
   display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; min-inline-size:0; margin-block:5px 8px;
-  font-size:var(--v3-type-caption); font-weight:750; color:var(--commerce-ink);
+  font-size:var(--v3-type-caption); font-weight:var(--v2-weight-bold); color:var(--commerce-ink);
 }
 [data-storefront-design="v3"] .v2-seller-filter-label {
   display:flex; align-items:center; gap:6px; min-inline-size:0;
@@ -46,7 +46,7 @@
 }
 [data-storefront-design="v3"] :is(.v2-seller-filter > a,.v2-seller-market-return a) {
   display:inline-flex; align-items:center; gap:5px; min-block-size:44px; padding-inline:8px;
-  color:var(--v2-accent-on-paper); font-size:var(--v3-type-caption); font-weight:800;
+  color:var(--v2-accent-on-paper); font-size:var(--v3-type-caption); font-weight:var(--v2-weight-bold);
 }
 [data-storefront-design="v3"] :is(.v2-seller-filter :is(a,select),.v2-seller-market-return a,.v2-seller-identity-copy a):focus-visible {
   outline:2px solid var(--commerce-focus); outline-offset:2px;

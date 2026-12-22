@@ -135,7 +135,7 @@
   gap: 3px 6px;
   margin: 0;
   color: var(--campaign-muted);
-  font-size: clamp(11px, 1.1vw, 15px);
+  font-size: clamp(12px, 1.1vw, 15px);
   font-weight: var(--v2-weight-semibold);
   line-height: 1.35;
 }
