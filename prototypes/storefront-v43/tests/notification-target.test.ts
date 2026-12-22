@@ -7,6 +7,9 @@ test('translates canonical actions to native V43 routes',()=>{
  assert.deepEqual(notificationTarget('/group-order/c_42'),{type:'group',code:'c_42',href:'#tham-gia/c_42'})
  assert.deepEqual(notificationTarget('/deals'),{type:'offer',href:'#khuyen-mai'})
  assert.deepEqual(notificationTarget('/rao-vat'),{type:'ads',href:'#rao-vat'})
+ assert.deepEqual(notificationTarget('/rao-vat?post=old&comment=reply'),{
+  type:'ads',href:'#rao-vat?post=old&comment=reply',focus:{postId:'old',commentId:'reply'},
+ })
  assert.deepEqual(notificationTarget('/my-store?order=seller-part_42'),{type:'seller',id:'seller-part_42',href:'#gian-hang-cua-toi?order=seller-part_42'})
 })
 test('links cannot leave the storefront or open a nonallowlisted route',()=>{

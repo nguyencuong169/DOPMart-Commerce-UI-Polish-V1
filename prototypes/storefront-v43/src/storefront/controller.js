@@ -1,4 +1,5 @@
-import { sellerOrderFromSearch } from '../../../../apps/storefront/src/utils/notificationDestination.ts'
+import { unavailableClassified } from '../../../../apps/storefront/src/utils/classifiedDestination.ts'
+import { classifiedDestination, sellerOrderFromSearch } from '../../../../apps/storefront/src/utils/notificationDestination.ts'
 import { captureCartArt, flyIntoCart } from './cartProductFlight'
 import { createClassifiedsApi } from '../services/classifieds'
 import { CLASSIFIED_IMAGE_MAX, imageProblem, prepareImage } from '../../../../apps/storefront/src/utils/classifiedImages.ts'
@@ -1167,7 +1168,7 @@ function openHash(initial=false,url=location){
    return initial?go('home',0,'initial').then(task):task()
   }
   const direct={'gio-hang':cart,'nhan-hang':checkout,'thanh-toan':checkout,'don-hang':()=>native.orders(undefined,params==='trang-thai=dang-xu-ly'?'active':'all'),
-   'rao-vat':showAds,
+   'rao-vat':()=>showAds('all','',classifiedDestination('/'+raw)),
    'tai-khoan':()=>native.account(),'so-dia-chi':()=>native.account('addresses'),'vi-voucher':()=>native.account('wallet'),
    'ho-so':()=>native.account('profile'),'yeu-thich':()=>native.account('wishlist'),
    'phuong-thuc-thanh-toan':()=>native.account('payments'),
@@ -2362,9 +2363,9 @@ function groupAction(action,b){
 let adTab='all'
 if(!live)for(const p of state.posts)if(!p.id){p.id=makeId();p.created=Date.now();p.until=p.created+7*day}
 
-function showAds(tab='all',message=''){
+function showAds(tab='all',message='',focus=null){
  adTab=tab
- if(live)return showLiveAds(tab,message)
+ if(live)return showLiveAds(tab,message,focus)
  const communitySource=samples
  const own=state.posts.map((post,i)=>({
   key:'own-'+(post.id||i),
@@ -2472,19 +2473,19 @@ function adAction(action,b){
 // The board's server snapshot is memory-only and scoped to the current customer.
 // Only the open board polls; forms keep their draft and reviewed version.
 const classifieds=live&&commerce?createClassifiedsApi(commerce):null
-const board=reactive({status:'loading',error:'',message:'',busy:false,entries:[],mine:[],hiddenCount:0,tab:'all'})
+const board=reactive({status:'loading',error:'',message:'',busy:false,entries:[],mine:[],hiddenCount:0,tab:'all',focus:null,linkMessage:'',linkRetry:false})
 let adPanelVersion=-1, adSession=null, adRead=0, adReading=false
 const onAdBoard=()=>drawerOpen&&adPanelVersion===panelVersion&&layers.current==='ads'&&Boolean($('.v43-classifieds',drawer))
 const onAdPanel=()=>drawerOpen&&adPanelVersion===panelVersion
 function clearAdSnapshot(){
  ++adRead;adReading=false
- Object.assign(board,{entries:[],mine:[],hiddenCount:0,error:'',message:'',busy:false,status:'loading'})
+ Object.assign(board,{entries:[],mine:[],hiddenCount:0,error:'',message:'',busy:false,status:'loading',focus:null,linkMessage:'',linkRetry:false})
 }
 function adSessionChanged(){
  const current=commerce?.token()??null
  if(current===adSession)return
  clearAdSnapshot();adSession=current
- if(onAdPanel())showLiveAds('all')
+ if(onAdPanel())showLiveAds('all','',classifiedDestination('/'+location.hash.slice(1)))
 }
 async function refreshAds(){
  if(!onAdBoard()||board.busy||adReading||document.hidden)return
@@ -2494,35 +2495,45 @@ async function refreshAds(){
  const version=++adRead;adReading=true
  if(board.status!=='ready'){board.status='loading';board.error=''}
  try{
-  const result=await classifieds.list(session)
+  const focus=board.focus
+  const [result, linked]=await Promise.all([classifieds.list(session),focus
+   ? classifieds.detail(session,focus.postId).then(post=>({post}),error=>({error}))
+   : null])
   if(version!==adRead||!onAdBoard()||session!==commerce.token())return
+  if(focus&&linked){
+   result.entries=result.entries.filter(post=>post.id!==focus.postId)
+   if(linked.post?.id===focus.postId)result.entries.unshift(linked.post)
+   board.linkMessage=linked.post?.id===focus.postId?'':linked.error?.status===404
+    ? unavailableClassified : 'Chưa mở được tin từ thông báo.'
+   board.linkRetry=Boolean(board.linkMessage&&linked.error?.status!==404)
+  }
   Object.assign(board,result,{status:'ready',error:''})
  }catch(e){
   if(version!==adRead||!onAdBoard()||session!==commerce.token())return
   Object.assign(board,{entries:[],mine:[],hiddenCount:0,status:'error',error:e.message||'Chưa tải được bảng tin.'})
  }finally{if(version===adRead)adReading=false}
 }
-function showLiveAds(tab='all',message=''){
+function showLiveAds(tab='all',message='',focus=null){
  clearAdSnapshot();adSession=commerce?.token()??null
- board.tab=tab;board.message=message;board.status=adSession?'loading':'guest'
+ board.tab=tab;board.message=message;board.focus=focus;board.status=adSession?'loading':'guest'
  const entries=()=> (board.tab==='mine'?board.mine:board.entries).map(post=>({
   key:post.id,index:post.id,own:post.own,expired:post.expired,
   untilLabel:post.ended?'Đã kết thúc':post.expired?'Đã hết hạn':'Đến '+localTime(post.until),post,
  }))
  const View={setup:()=>()=>h(ClassifiedsPage,{tab:board.tab,live:true,saved:true,status:board.status,error:board.error,
-  message:board.message,busy:board.busy,ownCount:board.mine.length,hiddenCount:board.hiddenCount,entries:entries(),imageBase:commerce.sellerBase,
+  message:board.message,linkedTarget:board.focus,linkedMessage:board.linkMessage,linkedRetry:board.linkRetry,busy:board.busy,ownCount:board.mine.length,hiddenCount:board.hiddenCount,entries:entries(),imageBase:commerce.sellerBase,
   onSelectTab:value=>{board.tab=adTab=value;board.message=''},
   onCopyContact:contact=>{void copyText(contact);notify('Đã sao chép thông tin liên hệ')},
   // Social layer: each call is tied to the session that opened the board.
   onLike:(post,kind)=>{const s=adSession;if(!s||s!==commerce.token())return Promise.reject(Error('Phiên đăng nhập đã thay đổi.'));return classifieds.like(s,post.id,kind)},
   onReactors:post=>{const s=adSession;if(!s||s!==commerce.token())return Promise.reject(Error('Phiên đăng nhập đã thay đổi.'));return classifieds.reactors(s,post.id).then(r=>r.reactions)},
-  onLoadComments:id=>{const s=adSession;if(!s||s!==commerce.token())return Promise.reject(Error('Phiên đăng nhập đã thay đổi.'));return classifieds.comments(s,id).then(r=>r.comments)},
+  onLoadComments:(id,focus)=>{const s=adSession;if(!s||s!==commerce.token())return Promise.reject(Error('Phiên đăng nhập đã thay đổi.'));return classifieds.comments(s,id,focus).then(r=>r.comments)},
   onAddComment:(id,body,parentId)=>{const s=adSession;if(!s||s!==commerce.token())return Promise.reject(Error('Phiên đăng nhập đã thay đổi.'));return classifieds.comment(s,id,body,parentId)},
   onLikeComment:(id,commentId)=>{const s=adSession;if(!s||s!==commerce.token())return Promise.reject(Error('Phiên đăng nhập đã thay đổi.'));return classifieds.likeComment(s,id,commentId)},
   onRemoveComment:(id,commentId)=>{const s=adSession;if(!s||s!==commerce.token())return Promise.reject(Error('Phiên đăng nhập đã thay đổi.'));return classifieds.removeComment(s,id,commentId)},
  })}
  // The publish button lives in the page heading, like the other content pages.
- panel('Rao vặt văn phòng',h(View),null,'',false,false,{layer:'ads',presentation:'page'})
+ panel('Rao vặt văn phòng',h(View),null,'',false,false,{layer:'ads',presentation:'page',hash:focus?'rao-vat?post='+focus.postId+(focus.commentId?'&comment='+focus.commentId:''):undefined})
  adPanelVersion=panelVersion
  nextTick(()=>void refreshAds())
 }
@@ -2651,7 +2662,7 @@ async function changeLiveAd(post,action,ctx,feedback=board){
  }finally{feedback.busy=false}
 }
 function liveAdAction(action,b){
- if(action==='ads-login'){native.requireUser(()=>showAds());return true}
+ if(action==='ads-login'){const focus=board.focus;native.requireUser(()=>showAds('all','',focus));return true}
  if(action==='return-ads'||action==='my-ads'||action==='ads-retry'){
   showAds(action==='my-ads'?'mine':adTab);return true
  }
@@ -3007,7 +3018,7 @@ window.addEventListener('dop-v43-notification-open',event=>{
  const target=event.detail
  if(!live||!target||submission)return
  if(target.type==='offer')void go('shop',2)
- else if(target.type==='ads')showAds()
+ else if(target.type==='ads')showAds('all','',target.focus??null)
  else if(target.type==='group')void native.openGroup(target.code)
  else if(target.type==='order')void native.orders(target.id)
  else if(target.type==='seller')void native.account('seller',target.id)
@@ -3015,7 +3026,7 @@ window.addEventListener('dop-v43-notification-open',event=>{
 window.addEventListener('popstate',()=>{
  if(submission){history.forward();return}
  if(!groupCheckoutHost.hidden){clearGroupCheckoutPage();native.invalidate()}
- if(layers.pop({close:()=>closeDrawer(true),cart,checkout,payment:reviewPayment,account:()=>openHash(),rebuy:()=>openHash(),orders:()=>live?openHash():orders(),ads:()=>showAds(),stores:showStores,
+ if(layers.pop({close:()=>closeDrawer(true),cart,checkout,payment:reviewPayment,account:()=>openHash(),rebuy:()=>openHash(),orders:()=>live?openHash():orders(),ads:()=>showAds('all','',classifiedDestination('/'+location.hash.slice(1))),stores:showStores,
   vouchers:()=>{layers.detach();openHash()},groupHome:()=>{layers.detach();openHash()},groupHistory:()=>{layers.detach();openHash()},
   order:()=>live?native.orders(location.hash.split('/')[1]):orderPage(state.orders.find(o=>location.hash==='#don-hang/'+o.id)),dialog:()=>live&&location.hash.startsWith('#tham-gia/')?openHash():layers.close()}))return
  if(!returnEntry&&searchReturn&&['detail','combo'].includes(route.view)&&!/^#(mon-|combo-)/.test(location.hash))returnEntry=searchReturn&&{origin:searchReturn,search:searchReturn,scroll:searchReturn.scroll}

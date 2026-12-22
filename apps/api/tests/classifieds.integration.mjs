@@ -69,6 +69,8 @@ try {
  assert.equal(p.until-p.created,7*86400000);
  assert.ok(p.created>=before-1000&&p.created<=Date.now()+1000);
  const item=route+'/'+p.id;
+ assert.equal((await call(null,item)).status,401);
+ assert.equal((await ok(b,item)).id,p.id);
  const fromB=(await ok(b,route)).entries.find(x=>x.id===p.id);
  assert.equal(fromB.own,false);assert.equal(fromB.ownerId,undefined);
  assert.equal((await ok(b,route)).mine.some(x=>x.id===p.id),false);
@@ -130,6 +132,12 @@ try {
  const ping=await ok(b,item+'/comments','POST',{body:'Nhờ @[QA second] xem giúp mình'});
  assert.equal(await notified('classified_mention','Nhờ @QA second'),1,'only people not already told by comment/reply are pinged, never the author');
  assert.equal(await notified('classified_comment','Nhờ @QA second'),1);
+ const cNotes=(await ok(c,'/commerce/notifications')).items;
+ assert.ok(cNotes.some(n=>n.kind==='classified_mention'&&n.href===`/rao-vat?post=${p.id}&comment=${ping.id}`));
+ const bNotes=(await ok(b,'/commerce/notifications')).items;
+ assert.ok(bNotes.some(n=>n.kind==='classified_reply'&&n.href===`/rao-vat?post=${p.id}&comment=${answer.id}`));
+ const aNotes=(await ok(a,'/commerce/notifications')).items;
+ assert.ok(aNotes.some(n=>n.kind==='classified_reaction'&&n.href===`/rao-vat?post=${p.id}`));
  const ping2=await ok(b,item+'/comments','POST',{body:'Gửi @[Người lạ không tồn tại] và @[a'});
  assert.equal(await notified('classified_mention','Người lạ'),0);
  for(const x of [ping,ping2]) await ok(a,item+'/comments/'+x.id+'/delete','POST');
@@ -138,11 +146,26 @@ try {
  assert.equal((await ok(a,item+'/comments')).comments.length,0,'replies go with their comment');
  assert.equal((await call(b,item+'/comments/'+reply.id+'/like','POST')).status,404);
  assert.equal((await call(b,item+'/comments/'+reply.id+'/delete','POST')).status,404);
+ const oldPost=await ok(a,route,'POST',{...draft,title:'Old thread '+randomUUID(),requestId:randomUUID()});
+ const oldItem=route+'/'+oldPost.id;
+ const oldRoot=await ok(b,oldItem+'/comments','POST',{body:'Old root'});
+ const oldChild=await ok(c,oldItem+'/comments','POST',{body:'Old reply',parentId:oldRoot.id});
+ const actorId=(await ok(a,'/commerce/profile')).id;
+ await db.query(`INSERT INTO "ClassifiedComment"(id,"postId","authorId",body,"createdAt")
+   SELECT $1||'-'||n,$1,$2,'Newer comments',(CURRENT_TIMESTAMP AT TIME ZONE 'UTC')+interval '1 minute'
+   FROM generate_series(1,200) AS n`,[oldPost.id,actorId]);
+ assert.ok(!(await ok(a,oldItem+'/comments')).comments.some(row=>row.id===oldChild.id));
+ const focused=(await ok(a,oldItem+'/comments?focus='+oldChild.id)).comments;
+ assert.deepEqual(focused.slice(0,2).map(row=>row.id),[oldRoot.id,oldChild.id]);
+ assert.equal((await ok(a,oldItem+'/comments?focus='+reply.id)).comments.length,200,'another post cannot be exposed');
+ assert.equal((await call(a,oldItem+'/comments?focus=bad%20id')).status,400);
+ await ok(a,oldItem+'/delete','POST',{version:oldPost.version});
  assert.equal((await call(a,item+'/report','POST',{reason:'Tin trùng lặp'})).status,404);
  assert.equal((await call(b,item+'/report','POST',{reason:'bogus'})).status,400);
  await Promise.all([ok(b,item+'/report','POST',{reason:'Tin trùng lặp'}),ok(b,item+'/report','POST',{reason:'Tin trùng lặp'})]);
  assert.equal((await ok(b,route)).entries.some(x=>x.id===p.id),false);
  assert.equal((await ok(b,route)).hiddenCount,1);
+ assert.equal((await call(b,item)).status,404,'exact link must not bypass reader hide');
  assert.equal((await ok(c,route)).entries.some(x=>x.id===p.id),true);
  assert.equal((await call(b,'/admin/classifieds/reports')).status,401);
  await ok(b,route+'/restore','POST');
@@ -191,6 +214,7 @@ try {
  mine=(await ok(a,route)).mine.find(x=>x.id===p.id);assert.equal(mine.expired,false);
  await ok(a,item+'/delete','POST',{version:mine.version});
  assert.equal((await ok(a,route)).mine.some(x=>x.id===p.id),false);
+ assert.equal((await call(a,item)).status,404,'exact link must not expose deleted posts');
  assert.equal((await ok(b,route)).entries.some(x=>x.id===p.id),false);
  const {rows:[deleted]}=await db.query('SELECT "deletedAt" FROM "ClassifiedPost" WHERE id=$1',[p.id]);assert.ok(deleted.deletedAt);
  assert.equal((await fetchImage(asB.images[1].url)).status,404,'photos of a deleted post stop loading');
@@ -204,6 +228,27 @@ try {
   const admin=await ok(null,'/auth/login','POST',{email:process.env.DOP_CLASSIFIEDS_ADMIN_EMAIL,password:process.env.DOP_CLASSIFIEDS_ADMIN_PASSWORD});
   const review=await ok(admin.accessToken,'/admin/classifieds/reports?page=1');
   assert.ok(review.some(r=>r.postId===p.id&&r.reason==='Tin trùng lặp'));
+  assert.equal((await call(admin.accessToken,'/admin/classifieds/'+p.id+'/restore','POST')).status,409,'owner deletion stays final');
+  for (const state of ['active','expired','ended']) {
+   const post=await ok(b,route,'POST',{...draft,title:'QA restore '+state+' '+randomUUID(),requestId:randomUUID()});
+   const listing=route+'/'+post.id, staffRoute='/admin/classifieds/'+post.id;
+   if(state==='ended') await ok(b,listing+'/finish','POST',{version:post.version});
+   await ok(admin.accessToken,staffRoute+'/remove','POST');
+   assert.equal((await call(b,listing)).status,404);
+   if(state==='expired') await db.query("UPDATE \"ClassifiedPost\" SET \"createdAt\"='2000-01-01', \"expiresAt\"='2000-01-08' WHERE id=$1",[post.id]);
+   const lifetime=async()=>(await db.query('SELECT "expiresAt","endedAt","deletedAt" FROM "ClassifiedPost" WHERE id=$1',[post.id])).rows[0];
+   const before=await lifetime();
+   const results=await Promise.all(Array.from({length:state==='active'?2:1},()=>call(admin.accessToken,staffRoute+'/restore','POST')));
+   const saved=results.find(r=>r.status===201);
+   assert.deepEqual(saved?.data,{ok:true,status:state});
+   if(state==='active')assert.deepEqual(results.map(r=>r.status).sort(),[201,404]);
+   assert.deepEqual(await lifetime(),{...before,deletedAt:null});
+   assert.equal((await call(b,listing)).status,state==='active'?200:404);
+   const restoreNotes=(await ok(b,'/commerce/notifications')).items.filter(n=>n.kind==='classified_restored'&&n.body.includes(post.title.slice(0,60)));
+   assert.equal(restoreNotes.length,1);
+   assert.equal(restoreNotes[0].title,state==='active'?'Tin rao vặt đã hiện lại':'Đã hoàn tác gỡ tin rao vặt');
+   if(state!=='active')assert.ok(restoreNotes[0].body.includes(state==='ended'?'đã kết thúc':'đã hết hạn'));
+  }
  } else console.log('Authorized staff report review not tested (optional QA staff credentials absent).');
  console.log('Classifieds PostgreSQL integration: passed');
 } finally { await db.end(); }

@@ -35,6 +35,7 @@ export function createClassifiedsApi(api: SessionApi) {
  const path = (id: string) => '/' + encodeURIComponent(id)
  return {
   list: (session: string) => call<ClassifiedSnapshot>(session),
+  detail: (session: string, id: string) => call<LiveClassified>(session, path(id)),
   create: (session: string, draft: ClassifiedDraft, requestId: string) => call<LiveClassified>(session, '', 'POST', { ...draft, requestId }),
   edit: (session: string, id: string, version: number, draft: ClassifiedDraft) => call(session, path(id), 'PATCH', { ...draft, version }),
   change: (session: string, id: string, version: number, action: 'finish'|'renew'|'delete') => call(session, path(id) + '/' + action, 'POST', { version }),
@@ -48,7 +49,7 @@ export function createClassifiedsApi(api: SessionApi) {
  restore: (session: string) => call(session, '/restore', 'POST'),
  like: (session: string, id: string, reaction: ReactionKind = 'heart') => call<ReactionResult>(session, path(id) + '/like', 'POST', { reaction }),
  reactors: (session: string, id: string) => call<{ reactions: { author: string; reaction: ReactionKind; own: boolean }[] }>(session, path(id) + '/reactions'),
- comments: (session: string, id: string) => call<{ comments: ClassifiedComment[] }>(session, path(id) + '/comments'),
+ comments: (session: string, id: string, focus?: string) => call<{ comments: ClassifiedComment[] }>(session, path(id) + '/comments' + (focus ? '?focus=' + encodeURIComponent(focus) : '')),
  comment: (session: string, id: string, body: string, parentId?: string) => call<ClassifiedComment>(session, path(id) + '/comments', 'POST', parentId ? { body, parentId } : { body }),
  likeComment: (session: string, id: string, commentId: string) => call<{ liked: boolean; likeCount: number }>(session, path(id) + '/comments/' + encodeURIComponent(commentId) + '/like', 'POST', {}),
  removeComment: (session: string, id: string, commentId: string) => call(session, path(id) + '/comments/' + encodeURIComponent(commentId) + '/delete', 'POST', {}),

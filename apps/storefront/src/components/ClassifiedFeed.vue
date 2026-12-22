@@ -16,10 +16,21 @@ import {
   type Classified, type ClassifiedComment, type ClassifiedImage, type ClassifiedDraft, type ClassifiedReactionKind, type ClassifiedReactor, type ClassifiedSnapshot, type ClassifiedType,
 } from '../services/classifieds';
 import { normalizeSearch } from '../utils/smartSearch';
-import { applyMention, mentionMatches, mentionParts, mentionQuery } from '../utils/classifiedMentions';
+import { mentionParts } from '../utils/classifiedMentions';
+import { useClassifiedMentionPicker, useClassifiedReactors } from '../composables/useClassifiedMentions';
 import { CLASSIFIED_IMAGE_BYTES, CLASSIFIED_IMAGE_MAX, imageProblem, prepareImage } from '../utils/classifiedImages';
 
+import { classifiedDestination } from '../utils/notificationDestination';
+import { focusClassifiedItem, missingClassifiedComment, unavailableClassified } from '../utils/classifiedDestination';
+
 const route = useRoute();
+const linkedTarget = computed(() => classifiedDestination(route.fullPath));
+const linkedPost = ref<Classified | null>(null);
+const linkedMessage = ref('');
+const linkedCommentMissing = ref(false);
+const linkedRetry = ref(false);
+let linkedRevision = 0;
+let linkedChecking = false;
 const POLL_MS = 10_000;
 
 const KINDS: Record<ClassifiedType, { key: string; icon: Component; hint: string; title: string; body: string }> = {
@@ -183,6 +194,7 @@ async function load(quiet = true) {
 function visibleRefresh() {
   if (document.hidden) return;
   void load();
+  void recheckLinked();
   for (const id of openThreads.value) void loadThread(id, true);
 }
 function start() {
@@ -201,9 +213,13 @@ onMounted(() => {
   window.addEventListener('online', visibleRefresh);
   window.addEventListener('focus', visibleRefresh);
   if (connected.value) start();
+  window.addEventListener('dop:classified-notification-open', reopenLinked);
+  void openLinked();
 });
 onUnmounted(() => {
   clearShots();
+  window.removeEventListener('dop:classified-notification-open', reopenLinked);
+  linkedRevision++;
   mounted = false;
   stop();
   document.removeEventListener('visibilitychange', visibleRefresh);
@@ -218,11 +234,19 @@ watch(connected, ok => {
     snapshot.value = empty();
     loaded.value = false;
     openThreads.value = [];
+    for (const id of Object.keys(threads)) delete threads[id];
+    clearReactors();
+    clearMentions();
     closeForm();
   }
 });
 
-const source = computed(() => view.value === 'mine' ? snapshot.value.mine : snapshot.value.entries);
+const source = computed(() => {
+  if (view.value === 'mine') return snapshot.value.mine;
+  const post = linkedPost.value;
+  if (!post || view.value !== 'new' || linkedTarget.value?.postId !== post.id) return snapshot.value.entries;
+  return [snapshot.value.entries.find(p => p.id === post.id) ?? post, ...snapshot.value.entries.filter(p => p.id !== post.id)];
+});
 const counts = computed(() => {
   const by: Record<string, number> = { all: source.value.length };
   for (const t of CLASSIFIED_TYPES) by[t] = source.value.filter(p => p.type === t).length;
@@ -241,6 +265,63 @@ const page = computed(() => shown.value.slice(0, visible.value));
 const filtering = computed(() => typeFilter.value !== 'all' || !!tagFilter.value || !!authorFilter.value || !!query.value.trim());
 watch([view, typeFilter, tagFilter, authorFilter, query], () => { visible.value = PAGE; });
 function clearFilters() { typeFilter.value = 'all'; tagFilter.value = ''; authorFilter.value = ''; query.value = ''; }
+
+function forgetLinked(id: string) {
+  if (linkedTarget.value?.postId !== id) return;
+  linkedRevision++;
+  linkedPost.value = null;
+  linkedMessage.value = unavailableClassified;
+  linkedRetry.value = false;
+  snapshot.value.entries = snapshot.value.entries.filter(post => post.id !== id);
+  openThreads.value = openThreads.value.filter(open => open !== id);
+}
+async function recheckLinked() {
+  const post = linkedPost.value, revision = linkedRevision;
+  if (!post || linkedChecking || !connected.value || busyId.value || threads[post.id]?.busy) return;
+  linkedChecking = true;
+  try {
+    const next = await classifiedsApi.detail(post.id);
+    if (mounted && linkedRevision === revision && next.id === post.id) linkedPost.value = next;
+  } catch (error) {
+    if (mounted && linkedRevision === revision && (error as { status?: number }).status === 404) forgetLinked(post.id);
+  } finally {
+    linkedChecking = false;
+  }
+}
+function reopenLinked() { void openLinked(); }
+watch([connected, linkedTarget], () => { if (mounted) void openLinked(); });
+async function openLinked() {
+  const revision = ++linkedRevision, target = linkedTarget.value;
+  const current = () => mounted && connected.value && linkedRevision === revision;
+  linkedPost.value = null;
+  linkedMessage.value = '';
+  linkedCommentMissing.value = false;
+  linkedRetry.value = false;
+  if (!target || !connected.value) return;
+  try {
+    const post = await classifiedsApi.detail(target.postId);
+    if (!current()) return;
+    if (post?.id !== target.postId) throw new Error('Invalid classified post');
+    view.value = 'new';
+    clearFilters();
+    linkedPost.value = post;
+    if (target.commentId) {
+      if (!openThreads.value.includes(post.id)) openThreads.value = [...openThreads.value, post.id];
+      await loadThread(post.id);
+      if (!current()) return;
+      if (thread(post.id).loaded && !thread(post.id).items.some(c => c.id === target.commentId)) linkedCommentMissing.value = true;
+    }
+    await nextTick();
+    if (!current()) return;
+    if (!target.commentId || !focusClassifiedItem(`cf-comment-${target.commentId}`)) focusClassifiedItem(`cf-post-title-${post.id}`);
+  } catch (error) {
+    if (!current()) return;
+    linkedRetry.value = (error as { status?: number }).status !== 404;
+    linkedMessage.value = linkedRetry.value ? 'Chưa mở được tin từ thông báo.' : unavailableClassified;
+    await nextTick();
+    if (current()) focusClassifiedItem('cf-linked-message');
+  }
+}
 
 // Board-wide signals always read from the public feed, whatever the view.
 const ranked = computed(() => snapshot.value.entries.filter(p => score(p) > 0).sort((a, b) => score(b) - score(a) || b.created - a.created));
@@ -323,6 +404,7 @@ async function change(post: Classified, action: 'finish' | 'renew' | 'delete') {
   busyId.value = post.id;
   try {
     await classifiedsApi.change(post.id, post.version, action);
+    if (action !== 'renew') forgetLinked(post.id);
     notice.value = action === 'finish' ? 'Đã kết thúc bài.' : action === 'renew' ? 'Đã gia hạn thêm 7 ngày.' : 'Đã xóa bài.';
     deletingId.value = '';
     await load(false);
@@ -338,6 +420,7 @@ async function sendReport(post: Classified) {
   busyId.value = post.id;
   try {
     await classifiedsApi.report(post.id, reportReason.value);
+    forgetLinked(post.id);
     reportingId.value = '';
     notice.value = 'Đã báo cáo và ẩn bài khỏi bảng tin của bạn.';
     await load(false);
@@ -382,54 +465,32 @@ async function react(post: Classified, kind: ClassifiedReactionKind) {
   }
 }
 
-// Who reacted: loaded on demand when someone opens the summary under a post.
-interface Reactors { open: boolean; loading: boolean; items: ClassifiedReactor[]; error: string }
-const reactors = reactive<Record<string, Reactors>>({});
-const reactorsOf = (id: string): Reactors => reactors[id] ??= { open: false, loading: false, items: [], error: '' };
+// The reactor list and the mention picker share one post-local lookup.
+const { reactorsOf, toggleReactors, prime, people, clear: clearReactors } = useClassifiedReactors<Classified, ClassifiedReactor>(
+  post => post.id, post => post.likeCount, async post => (await classifiedsApi.reactors(post.id)).reactions,
+);
 const emojiOf = (kind: ClassifiedReactionKind) => CLASSIFIED_REACTIONS.find(r => r.kind === kind)?.emoji ?? '';
-async function toggleReactors(post: Classified) {
-  const r = reactorsOf(post.id);
-  r.open = !r.open;
-  if (!r.open) return;
-  r.loading = true;
-  r.error = '';
-  try { r.items = (await classifiedsApi.reactors(post.id)).reactions; } catch { r.error = 'Chưa tải được danh sách.'; } finally { r.loading = false; }
-}
+const { mentionOptions, mentionIndex, mentionListId, mentionOptionId, mentionActiveId, mentionFocus, mentionBlur, mentionInput, mentionKey, pickMention, clear: clearMentions } = useClassifiedMentionPicker<Classified>({
+  prefix: 'cf-mentions', key: post => post.id,
+  text: post => thread(post.id).text, write: (post, text) => { thread(post.id).text = text; }, prime,
+  names: post => [post.author, ...thread(post.id).items.map(c => c.author), ...people(post).filter(r => !r.own).map(r => r.author)]
+    .filter(name => name && name !== myName.value),
+});
 
-// @mentions: suggest colleagues already in this post (poster, commenters, people who reacted).
-const mentionPick = reactive<Record<string, number>>({});
-function mentionOptions(post: Classified): string[] {
-  const query = mentionQuery(thread(post.id).text);
-  if (query === null) return [];
-  const names = [post.author, ...thread(post.id).items.map(c => c.author), ...(reactors[post.id]?.items.map(r => r.author) ?? [])];
-  return mentionMatches(names.filter(n => n && n !== myName.value), query);
+function thread(id: string): Thread {
+  if (!threads[id]) threads[id] = { items: [], loaded: false, busy: false, text: '', error: '', replyTo: null }
+  return threads[id]!
 }
-function pickMention(post: Classified, name: string) {
-  const t = thread(post.id);
-  t.text = applyMention(t.text, name);
-  mentionPick[post.id] = 0;
-  document.getElementById(`cf-reply-${post.id}`)?.focus();
-}
-function mentionKey(post: Classified, event: KeyboardEvent) {
-  const options = mentionOptions(post);
-  if (!options.length) return;
-  const at = mentionPick[post.id] ?? 0;
-  if (event.key === 'ArrowDown') { event.preventDefault(); mentionPick[post.id] = (at + 1) % options.length; }
-  else if (event.key === 'ArrowUp') { event.preventDefault(); mentionPick[post.id] = (at - 1 + options.length) % options.length; }
-  else if (event.key === 'Enter' || event.key === 'Tab') { event.preventDefault(); pickMention(post, options[at] ?? options[0]!); }
-  else if (event.key === 'Escape') { event.preventDefault(); thread(post.id).text = thread(post.id).text.replace(/@[^@]*$/, ''); }
-}
-
-const thread = (id: string): Thread => threads[id] ??= { items: [], loaded: false, busy: false, text: '', error: '', replyTo: null };
 async function loadThread(id: string, quiet = false) {
   const t = thread(id);
   try {
-    const { comments } = await classifiedsApi.comments(id);
+    const focus = linkedTarget.value?.postId === id ? linkedTarget.value.commentId : undefined;
+    const { comments } = await classifiedsApi.comments(id, focus);
     t.items = comments;
     t.loaded = true;
     t.error = '';
     const post = [...snapshot.value.entries, ...snapshot.value.mine].find(p => p.id === id);
-    if (post) post.commentCount = comments.length;
+    if (post && !focus) post.commentCount = comments.length;
   } catch {
     if (!quiet) t.error = 'Chưa tải được bình luận.';
   }
@@ -639,10 +700,13 @@ function pickTag(tag: string) { tagFilter.value = tagFilter.value === tag ? '' :
           Bạn đã ẩn {{ snapshot.hiddenCount }} bài. <button type="button" class="cf-link" @click="restoreHidden">Hiện lại</button>
         </p>
 
-        <ul v-if="!loaded && !loadFailed" class="cf-feed cf-feed--loading" role="status" aria-label="Đang tải bảng tin">
+        <p v-if="linkedMessage" id="cf-linked-message" class="cf-thread-note" role="status" tabindex="-1">
+          {{ linkedMessage }} <button v-if="linkedRetry" type="button" class="cf-link" @click="openLinked">Thử lại</button>
+        </p>
+        <ul v-if="!loaded && !loadFailed && !linkedPost" class="cf-feed cf-feed--loading" role="status" aria-label="Đang tải bảng tin">
           <li v-for="n in 3" :key="n" class="cf-post cf-skeleton" aria-hidden="true"><i></i><i></i><i></i></li>
         </ul>
-        <p v-else-if="loadFailed && !loaded" class="cf-state" role="alert">
+        <p v-else-if="loadFailed && !loaded && !linkedPost" class="cf-state" role="alert">
           Chưa tải được bảng tin. <button type="button" class="cf-link" @click="load(false)">Tải lại</button>
         </p>
         <div v-else-if="!shown.length" class="cf-state" role="status">
@@ -663,7 +727,7 @@ function pickTag(tag: string) { tagFilter.value = tagFilter.value === tag ? '' :
                 <span v-if="hotIds.has(p.id)" class="cf-hotflag"><Flame :size="14" aria-hidden="true" />Hot</span>
                 <span class="cf-badge"><component :is="kindOf(p.type).icon" :size="15" aria-hidden="true" />{{ p.type }}</span>
               </header>
-              <h3 :id="`cf-post-title-${p.id}`">{{ p.title }}</h3>
+              <h3 :id="`cf-post-title-${p.id}`" tabindex="-1">{{ p.title }}</h3>
               <p class="cf-body"><template v-for="(part, i) in classifiedBodyParts(p.body)" :key="i"><button v-if="part.tag" type="button" class="cf-tag" @click="pickTag(part.tag)">{{ part.text }}</button><template v-else>{{ part.text }}</template></template></p>
               <ul v-if="p.images?.length" class="cf-gallery" :data-count="p.images.length">
                 <li v-for="(img, i) in p.images" :key="img.id">
@@ -684,7 +748,7 @@ function pickTag(tag: string) { tagFilter.value = tagFilter.value === tag ? '' :
               </div>
               <div v-if="hasReactions(p) && reactorsOf(p.id).open" class="cf-reactors">
                 <p v-if="reactorsOf(p.id).loading" class="cf-thread-note" role="status">Đang tải…</p>
-                <p v-else-if="reactorsOf(p.id).error" class="cf-error" role="alert">{{ reactorsOf(p.id).error }}</p>
+                <p v-else-if="reactorsOf(p.id).error" class="cf-error" role="alert">Chưa tải được danh sách.</p>
                 <ul v-else><li v-for="(who, i) in reactorsOf(p.id).items" :key="i"><span aria-hidden="true">{{ emojiOf(who.reaction) }}</span>{{ who.own ? `${who.author} (bạn)` : who.author }}</li></ul>
               </div>
               <div class="cf-actions">
@@ -729,9 +793,10 @@ function pickTag(tag: string) { tagFilter.value = tagFilter.value === tag ? '' :
               </div>
 
               <div v-if="openThreads.includes(p.id)" class="cf-thread">
+                <p v-if="linkedTarget?.postId === p.id && linkedCommentMissing" class="cf-thread-note" role="status">{{ missingClassifiedComment }}</p>
                 <p v-if="!thread(p.id).loaded && !thread(p.id).error" class="cf-thread-note" role="status">Đang tải bình luận…</p>
                 <ul v-if="thread(p.id).items.length" class="cf-comments">
-                  <li v-for="row in threadRows(p.id)" :key="row.c.id" class="cf-comment" :class="{ 'is-reply': row.reply }">
+                  <li v-for="row in threadRows(p.id)" :id="`cf-comment-${row.c.id}`" :key="row.c.id" tabindex="-1" class="cf-comment" :class="{ 'is-reply': row.reply }">
                     <span class="cf-avatar cf-avatar--sm" :data-tone="authorTone(row.c.author)" aria-hidden="true">{{ initial(row.c.author) }}</span>
                     <div class="cf-bubble">
                       <strong>{{ row.c.own ? `${row.c.author} (bạn)` : row.c.author }}</strong>
@@ -757,10 +822,10 @@ function pickTag(tag: string) { tagFilter.value = tagFilter.value === tag ? '' :
                 </p>
                 <form v-if="canReact(p)" class="cf-reply" @submit.prevent="sendComment(p)">
                   <span class="cf-avatar cf-avatar--sm" aria-hidden="true">{{ initial(myName) }}</span>
-                  <input :id="`cf-reply-${p.id}`" v-model="thread(p.id).text" :maxlength="CLASSIFIED_COMMENT_LIMIT" autocomplete="off" role="combobox" aria-autocomplete="list" :aria-expanded="mentionOptions(p).length > 0" :aria-controls="`cf-mentions-${p.id}`" @keydown="mentionKey(p, $event)"
+                  <input :id="`cf-reply-${p.id}`" v-model="thread(p.id).text" :maxlength="CLASSIFIED_COMMENT_LIMIT" autocomplete="off" role="combobox" aria-autocomplete="list" :aria-expanded="mentionOptions(p).length > 0" :aria-controls="mentionActiveId(p) ? mentionListId(p) : undefined" :aria-activedescendant="mentionActiveId(p)" @focus="mentionFocus(p, $event)" @blur="mentionBlur(p)" @input="mentionInput(p, $event)" @keydown="mentionKey(p, $event)"
                     :aria-label="thread(p.id).replyTo ? `Trả lời ${thread(p.id).replyTo!.author}` : 'Viết bình luận'" :placeholder="thread(p.id).replyTo ? `Trả lời ${thread(p.id).replyTo!.author}…` : 'Viết bình luận…'" :disabled="thread(p.id).busy" />
-                  <ul v-if="mentionOptions(p).length" :id="`cf-mentions-${p.id}`" class="cf-mentions" role="listbox" aria-label="Nhắc đồng nghiệp">
-                    <li v-for="(name, i) in mentionOptions(p)" :key="name" role="option" :aria-selected="i === (mentionPick[p.id] ?? 0)" :class="{ 'is-on': i === (mentionPick[p.id] ?? 0) }" @mousedown.prevent="pickMention(p, name)">
+                  <ul v-if="mentionOptions(p).length" :id="mentionListId(p)" class="cf-mentions" role="listbox" aria-label="Nhắc đồng nghiệp">
+                    <li v-for="(name, i) in mentionOptions(p)" :id="mentionOptionId(p, i)" :key="name" role="option" :aria-selected="i === mentionIndex(p)" :class="{ 'is-on': i === mentionIndex(p) }" @mousedown.prevent @click="pickMention(p, name, ($event.currentTarget as HTMLElement).closest('form')?.querySelector('input'))">
                       <span class="cf-avatar cf-avatar--sm" :data-tone="authorTone(name)" aria-hidden="true">{{ initial(name) }}</span>{{ name }}
                     </li>
                   </ul>

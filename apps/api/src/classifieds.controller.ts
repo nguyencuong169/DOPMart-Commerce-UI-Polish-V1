@@ -78,6 +78,19 @@ export class ClassifiedsController {
     }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
   }
 
+  // A notification can point beyond the capped feed. Use the same access rule for exact lookup.
+  @Get(':id')
+  @Header('Cache-Control', 'private, no-store')
+  async detail(@Headers('authorization') header: string, @Param('id') id: string) {
+    const actor = await this.actor(header), now = new Date();
+    const row = await this.db.classifiedPost.findFirst({
+      where: { id, ...activeWhere(now), reports: { none: { reporterId: actor, hiddenAt: { not: null } } } },
+      select: feedSelect(actor),
+    });
+    if (!row) throw new NotFoundException('Listing not found');
+    return view(row, actor, now);
+  }
+
   @Post()
   async create(@Headers('authorization') header: string, @Body() body: unknown) {
     const ownerId = await this.actor(header);
@@ -204,7 +217,7 @@ export class ClassifiedsController {
         const body = post.title.slice(0, 50), lead = `${who?.name ?? 'Một đồng nghiệp'} thả cảm xúc`;
         const seen = await tx.customerNotification.findFirst({ where: { customerId: post.ownerId, kind: 'classified_reaction', body, title: { startsWith: lead } }, select: { id: true } });
         if (!seen) {
-          await tx.customerNotification.create({ data: { customerId: post.ownerId, kind: 'classified_reaction', title: `${lead} cho tin của bạn`, body, href: '/rao-vat' } });
+          await tx.customerNotification.create({ data: { customerId: post.ownerId, kind: 'classified_reaction', title: `${lead} cho tin của bạn`, body, href: `/rao-vat?post=${postId}` } });
           await publishCustomerInbox(tx, [post.ownerId]);
         }
       }
@@ -227,7 +240,8 @@ export class ClassifiedsController {
 
   @Get(':id/comments')
   @Header('Cache-Control', 'private, no-store')
-  async comments(@Headers('authorization') header: string, @Param('id') postId: string) {
+  async comments(@Headers('authorization') header: string, @Param('id') postId: string, @Query('focus') focus?: string) {
+    if (focus !== undefined && (typeof focus !== 'string' || !/^[a-zA-Z0-9_-]{1,100}$/.test(focus) || /\s/.test(focus))) throw new BadRequestException('Invalid comment');
     const actor = await this.actor(header), now = new Date();
     // The poster can still read replies after the listing ended or expired; everyone else only while it is online.
     const own = await this.db.classifiedPost.findFirst({ where: { id: postId, ownerId: actor, deletedAt: null }, select: { id: true } });
@@ -235,7 +249,20 @@ export class ClassifiedsController {
     const rows = await this.db.classifiedComment.findMany({
       where: { postId, deletedAt: null }, select: commentSelect(actor), orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: THREAD_LIMIT,
     });
-    return { comments: rows.reverse().map(row => commentView(row, actor)) };
+    if (focus) {
+      const focusRow = rows.find(row => row.id === focus) ?? await this.db.classifiedComment.findFirst({
+        where: { id: focus, postId, deletedAt: null }, select: commentSelect(actor),
+      });
+      if (focusRow && !rows.some(row => row.id === focusRow.id)) rows.push(focusRow);
+      if (focusRow?.parentId && !rows.some(row => row.id === focusRow.parentId)) {
+        const parent = await this.db.classifiedComment.findFirst({
+          where: { id: focusRow.parentId, postId, deletedAt: null }, select: commentSelect(actor),
+        });
+        if (parent) rows.push(parent);
+      }
+      rows.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    } else rows.reverse();
+    return { comments: rows.map(row => commentView(row, actor)) };
   }
 
   @Post(':id/comments')
@@ -274,7 +301,7 @@ export class ClassifiedsController {
       }
       for (const n of notify) {
         await tx.customerNotification.create({ data: {
-          ...n, body: `“${text.replace(/@\[([^\[\]\n]{1,60})\]/g, '@$1').slice(0, 80)}” · ${post.title.slice(0, 50)}`, href: '/rao-vat',
+          ...n, body: `“${text.replace(/@\[([^\[\]\n]{1,60})\]/g, '@$1').slice(0, 80)}” · ${post.title.slice(0, 50)}`, href: `/rao-vat?post=${postId}&comment=${row.id}`,
         } });
       }
       if (notify.length) await publishCustomerInbox(tx, notify.map(n => n.customerId));
@@ -425,22 +452,32 @@ export class ClassifiedsAdminController {
   @Post(':id/restore')
   @RequireRoles('SUPER_ADMIN', 'STORE_MANAGER')
   async restore(@Param('id') id: string, @Req() req: { staff: { id: string } }) {
-    await this.db.$transaction(async tx => {
-      const post = await tx.classifiedPost.findFirst({ where: { id, deletedAt: { not: null } }, select: { ownerId: true, title: true } });
+    return this.db.$transaction(async tx => {
+      const post = await tx.classifiedPost.findFirst({
+        where: { id, deletedAt: { not: null } },
+        select: { ownerId: true, title: true, deletedAt: true, endedAt: true, expiresAt: true, version: true },
+      });
       if (!post) throw new NotFoundException('Listing not found');
       const latest = await tx.auditLog.findMany({
         where: { action: { in: [CLASSIFIED_REMOVED_ACTION + id, CLASSIFIED_RESTORED_ACTION + id] } },
         select: { action: true }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 1,
       });
       if (!removedByManagement(latest.map(a => a.action), id)) throw new ConflictException('Listing was not removed by management');
-      await tx.classifiedPost.update({ where: { id }, data: { deletedAt: null, version: { increment: 1 } } });
+      const updated = await tx.classifiedPost.updateMany({
+        where: { id, deletedAt: post.deletedAt, version: post.version },
+        data: { deletedAt: null, version: { increment: 1 } },
+      });
+      if (!updated.count) throw new NotFoundException('Listing not found');
+      const status = classifiedStatus({ ...post, deletedAt: null }, new Date());
       await tx.auditLog.create({ data: { staffId: req.staff.id, action: CLASSIFIED_RESTORED_ACTION + id } });
       await tx.customerNotification.create({ data: {
-        customerId: post.ownerId, kind: 'classified_restored', title: 'Tin rao vặt đã hiện lại',
-        body: `Tin "${post.title.slice(0, 60)}" đã được khôi phục trên bảng tin văn phòng.`,
+        customerId: post.ownerId, kind: 'classified_restored',
+        title: status === 'active' ? 'Tin rao vặt đã hiện lại' : 'Đã hoàn tác gỡ tin rao vặt',
+        body: status === 'active' ? `Tin "${post.title.slice(0, 60)}" đã được khôi phục trên bảng tin văn phòng.`
+          : `Quản lý đã hoàn tác việc gỡ tin "${post.title.slice(0, 60)}". Tin vẫn không hiển thị vì ${status === 'ended' ? 'đã kết thúc' : 'đã hết hạn'}.`,
       } });
       await publishCustomerInbox(tx, [post.ownerId]);
+      return { ok: true, status };
     });
-    return { ok: true };
   }
 }

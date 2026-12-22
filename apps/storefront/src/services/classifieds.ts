@@ -63,6 +63,7 @@ export const classifiedImageSrc = (image: ClassifiedImage) => apiUrl(image.url);
 
 export const classifiedsApi = {
   list: () => request<ClassifiedSnapshot>('/commerce/classifieds'),
+  detail: (id: string) => request<Classified>(`/commerce/classifieds/${encodeURIComponent(id)}`),
   create: (draft: ClassifiedDraft, requestId: string) =>
     request<Classified>('/commerce/classifieds', 'POST', { ...trimDraft(draft), requestId }),
   edit: (id: string, version: number, draft: ClassifiedDraft) =>
@@ -75,8 +76,8 @@ export const classifiedsApi = {
     request<{ liked: boolean; reaction: ClassifiedReactionKind | null; likeCount: number; reactions: ClassifiedReactionCounts }>(`/commerce/classifieds/${encodeURIComponent(id)}/like`, 'POST', { reaction }),
   reactors: (id: string) =>
     request<{ reactions: ClassifiedReactor[] }>(`/commerce/classifieds/${encodeURIComponent(id)}/reactions`),
-  comments: (id: string) =>
-    request<{ comments: ClassifiedComment[] }>(`/commerce/classifieds/${encodeURIComponent(id)}/comments`),
+  comments: (id: string, focus?: string) =>
+    request<{ comments: ClassifiedComment[] }>(`/commerce/classifieds/${encodeURIComponent(id)}/comments${focus ? '?focus=' + encodeURIComponent(focus) : ''}`),
   comment: (id: string, body: string, parentId?: string) =>
     request<ClassifiedComment>(`/commerce/classifieds/${encodeURIComponent(id)}/comments`, 'POST', { body: body.trim(), ...(parentId ? { parentId } : {}) }),
   likeComment: (id: string, commentId: string) =>

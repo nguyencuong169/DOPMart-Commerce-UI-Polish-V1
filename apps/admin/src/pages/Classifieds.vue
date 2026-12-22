@@ -54,8 +54,11 @@ async function restore(post: ReportedPost) {
   if (restoringId.value) return;
   restoringId.value = post.id;
   try {
-    await adminRequest(`/classifieds/${encodeURIComponent(post.id)}/restore`, 'POST');
-    showToast('Đã khôi phục tin');
+    const result = await adminRequest<{ ok: true; status?: Exclude<Status, 'removed'> }>(`/classifieds/${encodeURIComponent(post.id)}/restore`, 'POST');
+    showToast(result.status === 'active' ? 'Đã hiển thị lại tin'
+      : result.status === 'expired' ? 'Đã hoàn tác gỡ tin. Tin vẫn hết hạn.'
+        : result.status === 'ended' ? 'Đã hoàn tác gỡ tin. Tin đã kết thúc và chưa hiển thị lại.'
+          : 'Đã hoàn tác gỡ tin');
   } catch (e) {
     showToast(e instanceof AdminRequestError && e.status === 409 ? 'Tin do người đăng tự xóa, không khôi phục được' : 'Chưa khôi phục được tin. Thử lại sau.', 'coral');
   } finally {

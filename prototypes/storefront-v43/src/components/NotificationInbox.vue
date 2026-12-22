@@ -53,7 +53,7 @@ const notices = computed(() => {
       : notice.kind === 'announcement_news' ? 'Tin DOP Mart'
       : notice.kind.startsWith('classified_') ? 'Rao vặt'
       : seller ? 'Gian hàng' : group ? 'Đơn nhóm' : order ? 'Đơn hàng' : '';
-    const actionLabel = seller ? 'Xem đơn của quầy' : group ? 'Vào nhóm' : destination?.type === 'offer' ? 'Xem ưu đãi' : destination?.type === 'ads' ? 'Xem bảng tin' : 'Xem đơn hàng';
+    const actionLabel = seller ? 'Xem đơn của quầy' : group ? 'Vào nhóm' : destination?.type === 'offer' ? 'Xem ưu đãi' : destination?.type === 'ads' ? (destination.focus?.commentId ? 'Xem bình luận' : destination.focus ? 'Xem tin' : 'Xem bảng tin') : 'Xem đơn hàng';
     return { ...notice, destination, typeLabel, actionLabel, priority: !notice.readAt && order ? 0 : 1 };
   });
   // Prioritize unread order activity without changing the server's recent window

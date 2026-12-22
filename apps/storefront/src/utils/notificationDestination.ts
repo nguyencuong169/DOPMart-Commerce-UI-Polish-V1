@@ -1,3 +1,12 @@
+export type ClassifiedDestination = { postId: string; commentId?: string };
+
+export function classifiedDestination(value: unknown): ClassifiedDestination | null {
+  if (typeof value !== 'string') return null;
+  const match = /^\/rao-vat\?post=([a-zA-Z0-9_-]{1,100})(?:&comment=([a-zA-Z0-9_-]{1,100}))?$/.exec(value);
+  if (!match || match[0] !== value) return null;
+  return { postId: match[1]!, ...(match[2] ? { commentId: match[2] } : {}) };
+}
+
 /** Strictly validate the seller suborder ID, not the customer order ID. */
 export function sellerOrderLinkId(value: unknown): string | null {
   return typeof value === 'string' && /^[a-z0-9_-]{1,100}$/i.test(value) && !/\s/.test(value)
@@ -19,7 +28,7 @@ export function sellerOrderNotificationId(href: unknown): string | null {
 /** The notification API may link only to supported first-party order views the deals page or the classifieds board. */
 export function notificationDestination(href: unknown, supportsSellerOrders = true): string | null {
   if (typeof href !== 'string' || href.length > 512) return null;
-  if (href === '/deals' || href === '/rao-vat') return href;
+  if (href === '/deals' || href === '/rao-vat' || classifiedDestination(href)) return href;
   if (supportsSellerOrders && sellerOrderNotificationId(href)) return href;
 
   const group = /^\/group-order\/([a-z\d_-]+)$/i.exec(href);

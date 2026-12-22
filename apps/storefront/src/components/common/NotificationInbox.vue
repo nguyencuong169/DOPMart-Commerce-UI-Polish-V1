@@ -4,7 +4,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } fro
 import { useHeaderPopover } from '../../../../use-header-popover';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { connected, request, subscribeCustomerNotifications } from '../../services/customer';
-import { notificationDestination, sellerOrderNotificationId } from '../../utils/notificationDestination';
+import { classifiedDestination, notificationDestination, sellerOrderNotificationId } from '../../utils/notificationDestination';
 
 const props = defineProps<{ expandedPage?: boolean }>();
 const v2 = __STOREFRONT_DESIGN__ !== 'v1';
@@ -64,7 +64,7 @@ const notices = computed(() => {
       : notice.kind === 'announcement_news' ? 'Tin DOP Mart'
       : notice.kind.startsWith('classified_') ? 'Rao vặt'
       : seller ? 'Gian hàng' : group ? 'Đơn nhóm' : order ? 'Đơn hàng' : '';
-    const actionLabel = seller ? 'Xem đơn của quầy' : group ? 'Vào nhóm' : destination === '/deals' ? 'Xem ưu đãi' : destination === '/rao-vat' ? 'Xem bảng tin' : 'Xem đơn hàng';
+    const actionLabel = seller ? 'Xem đơn của quầy' : group ? 'Vào nhóm' : destination === '/deals' ? 'Xem ưu đãi' : classifiedDestination(destination)?.commentId ? 'Xem bình luận' : classifiedDestination(destination) ? 'Xem tin' : destination === '/rao-vat' ? 'Xem bảng tin' : 'Xem đơn hàng';
     const tone = notice.kind === 'announcement_promotions' ? 'promotions'
       : notice.kind === 'announcement_news' ? 'news'
       : group ? 'group' : order ? 'order' : 'other';
@@ -296,6 +296,8 @@ function visit(event: MouseEvent, notice: Notice, destination: string) {
   close();
   if (sellerOrderNotificationId(destination) && router.resolve(destination).fullPath === route.fullPath) {
     window.dispatchEvent(new Event('dop:seller-order-open'));
+  } else if (classifiedDestination(destination) && route.fullPath === destination) {
+    window.dispatchEvent(new Event('dop:classified-notification-open'));
   } else void router.push(destination);
 }
 

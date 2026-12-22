@@ -2,7 +2,8 @@
 import { computed, nextTick, reactive, shallowRef, useTemplateRef, watch } from 'vue'
 import { plain } from '../domain/catalog'
 import { BOARD_POINTS, classifiedBodyParts, classifiedHotScore, classifiedTags, leaderboard, recentAuthors, trendingTags } from '../../../../apps/storefront/src/utils/classifiedTrends.ts'
-import { applyMention, mentionMatches, mentionParts, mentionQuery } from '../../../../apps/storefront/src/utils/classifiedMentions.ts'
+import { mentionParts } from '../../../../apps/storefront/src/utils/classifiedMentions.ts'
+import { useClassifiedMentionPicker, useClassifiedReactors } from '../../../../apps/storefront/src/composables/useClassifiedMentions.ts'
 import { adDetail, adTypes } from '../forms/validation'
 import { CLASSIFIED_COMMENT_LIMIT } from '../../../../apps/storefront/src/utils/classifiedRules.ts'
 import { classifiedAgo, classifiedRemaining, classifiedShortName } from '../../../../apps/storefront/src/utils/classifiedTime.ts'
@@ -13,6 +14,8 @@ import BaseButton from '../components/common/BaseButton.vue'
 import IconButton from '../components/common/IconButton.vue'
 import EmptyState from '../components/common/EmptyState.vue'
 import StatusMessage from '../components/common/StatusMessage.vue'
+import { focusClassifiedItem, missingClassifiedComment } from '../../../../apps/storefront/src/utils/classifiedDestination.ts'
+import type { ClassifiedDestination } from '../../../../apps/storefront/src/utils/notificationDestination.ts'
 import type { ReactionCounts, ReactionKind, ReactionResult } from '../services/classifieds'
 
 export interface ClassifiedPost {
@@ -51,6 +54,9 @@ const props = defineProps<{
   live: boolean
   saved: boolean
   message: string
+  linkedTarget?: ClassifiedDestination | null
+  linkedMessage?: string
+  linkedRetry?: boolean
   status?: 'loading' | 'ready' | 'error' | 'guest'
   error?: string
   busy?: boolean
@@ -62,7 +68,7 @@ const props = defineProps<{
   onCopyContact: (contact: string) => void
   onLike?: (post: ClassifiedPost, kind: ReactionKind) => Promise<ReactionResult>
   onReactors?: (post: ClassifiedPost) => Promise<{ author: string; reaction: ReactionKind; own: boolean }[]>
-  onLoadComments?: (id: string) => Promise<Comment[]>
+  onLoadComments?: (id: string, focus?: string) => Promise<Comment[]>
   onAddComment?: (id: string, body: string, parentId?: string) => Promise<Comment>
   onLikeComment?: (id: string, commentId: string) => Promise<{ liked: boolean; likeCount: number }>
   onRemoveComment?: (id: string, commentId: string) => Promise<unknown>
@@ -137,7 +143,10 @@ const NO_CONTACT = 'Nhắn trong bình luận'
 const social = computed(() => Boolean(props.onLike && props.onLoadComments && props.onAddComment))
 const threads = reactive<Record<string, Thread>>({})
 const liking = new Set<string>()
-const thread = (id: string): Thread => (threads[id] ??= { open: false, loaded: false, busy: false, items: [], text: '', error: '', replyTo: null })
+function thread(id: string): Thread {
+  if (!threads[id]) threads[id] = { open: false, loaded: false, busy: false, items: [], text: '', error: '', replyTo: null }
+  return threads[id]!
+}
 
 // One reaction per colleague; the emoji answers the tap at once and rolls back if the server refuses.
 const REACTIONS: readonly { kind: ReactionKind; emoji: string; label: string }[] = [
@@ -170,21 +179,50 @@ async function react(post: ClassifiedPost, kind: ReactionKind) {
     liking.delete(id)
   }
 }
-async function toggleThread(post: ClassifiedPost) {
+async function toggleThread(post: ClassifiedPost, focus?: string) {
   const id = post.id
   if (!id || !props.onLoadComments) return
   const t = thread(id)
-  t.open = !t.open
-  if (!t.open || t.loaded) return
+  t.open = focus ? true : !t.open
+  if (!t.open || (t.loaded && !focus)) return
   try {
-    t.items = await props.onLoadComments(id)
+    t.items = await props.onLoadComments(id, focus)
     t.loaded = true
     t.error = ''
-    post.commentCount = t.items.length
+    if (!focus) post.commentCount = t.items.length
   } catch {
     t.error = 'Chưa tải được bình luận.'
   }
 }
+const linkedCommentMessage = shallowRef('')
+const linkedEntry = computed(() => props.entries.find(e => e.post.id === props.linkedTarget?.postId)?.post.id ?? null)
+let presentedLink = ''
+watch([() => props.status, () => props.linkedTarget, linkedEntry, () => props.linkedMessage], async () => {
+  const target = props.linkedTarget
+  if (!target || props.status !== 'ready') return
+  const key = target.postId + ':' + (target.commentId ?? '')
+  if (props.linkedMessage && !linkedEntry.value) {
+    if (presentedLink === key + ':missing') return
+    presentedLink = key + ':missing'
+    await nextTick()
+    focusClassifiedItem('v43-linked-message')
+    return
+  }
+  if (!linkedEntry.value || presentedLink === key) return
+  const post = props.entries.find(e => e.post.id === target.postId)?.post
+  if (!post) return
+  presentedLink = key
+  linkedCommentMessage.value = ''
+  if (target.commentId) {
+    await toggleThread(post, target.commentId)
+    if (props.linkedTarget !== target || linkedEntry.value !== target.postId) return
+    if (thread(target.postId).loaded && !thread(target.postId).items.some(c => c.id === target.commentId)) linkedCommentMessage.value = missingClassifiedComment
+  }
+  await nextTick()
+  if (props.linkedTarget !== target || linkedEntry.value !== target.postId) return
+  if (!target.commentId || !focusClassifiedItem(`v43-comment-${target.commentId}`)) focusClassifiedItem(`v43-post-title-${target.postId}`)
+}, { immediate: true })
+
 async function sendComment(post: ClassifiedPost) {
   const id = post.id
   const t = id ? thread(id) : undefined
@@ -203,49 +241,23 @@ async function sendComment(post: ClassifiedPost) {
     t.busy = false
   }
 }
-// Who reacted: loaded on demand from the people button next to the emoji.
+// The reactor list and the mention picker share one post-local lookup.
 interface Reactor { author: string; reaction: ReactionKind; own: boolean }
-const reactors = reactive<Record<string, { open: boolean; loading: boolean; items: Reactor[]; error: boolean }>>({})
-const reactorsOf = (id: string) => (reactors[id] ??= { open: false, loading: false, items: [], error: false })
+const { reactorsOf, toggleReactors, prime, people } = useClassifiedReactors<ClassifiedPost, Reactor>(
+  post => post.id ?? '', post => post.likeCount ?? 0, post => props.onReactors?.(post) ?? Promise.resolve([]),
+)
 const emojiOf = (kind: ReactionKind) => REACTIONS.find(r => r.kind === kind)?.emoji ?? ''
-async function toggleReactors(post: ClassifiedPost) {
-  const id = post.id
-  if (!id || !props.onReactors) return
-  const r = reactorsOf(id)
-  r.open = !r.open
-  if (!r.open) return
-  r.loading = true
-  r.error = false
-  try { r.items = await props.onReactors(post) } catch { r.error = true } finally { r.loading = false }
-}
-
-// @mentions: suggest colleagues already in this post (poster, commenters, people who reacted), never yourself.
-const mentionPick = reactive<Record<string, number>>({})
-function mentionOptions(post: ClassifiedPost): string[] {
-  const id = post.id
-  const q = id ? mentionQuery(thread(id).text) : null
-  if (!id || q === null) return []
-  const mine = new Set(thread(id).items.filter(c => c.own).map(c => c.author))
-  const names = [post.author ?? '', ...thread(id).items.map(c => c.author), ...(reactors[id]?.items.map(r => r.author) ?? [])]
-  return mentionMatches(names.filter(n => n && !mine.has(n)), q)
-}
-function pickMention(post: ClassifiedPost, name: string, input?: HTMLInputElement | null) {
-  const id = post.id
-  if (!id) return
-  thread(id).text = applyMention(thread(id).text, name)
-  mentionPick[id] = 0
-  input?.focus()
-}
-function mentionKey(post: ClassifiedPost, event: KeyboardEvent) {
-  const id = post.id
-  const options = mentionOptions(post)
-  if (!id || !options.length) return
-  const at = mentionPick[id] ?? 0
-  if (event.key === 'ArrowDown') { event.preventDefault(); mentionPick[id] = (at + 1) % options.length }
-  else if (event.key === 'ArrowUp') { event.preventDefault(); mentionPick[id] = (at - 1 + options.length) % options.length }
-  else if (event.key === 'Enter' || event.key === 'Tab') { event.preventDefault(); pickMention(post, options[at] ?? options[0]!, event.target as HTMLInputElement) }
-  else if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); thread(id).text = thread(id).text.replace(/@[^@]*$/, '') }
-}
+const ownPosts = computed(() => new Set(props.entries.filter(e => e.own).map(e => e.post.id)))
+const { mentionOptions, mentionIndex, mentionListId, mentionOptionId, mentionActiveId, mentionFocus, mentionBlur, mentionInput, mentionKey, pickMention } = useClassifiedMentionPicker<ClassifiedPost>({
+  prefix: 'v43-mentions', key: post => post.id ?? '',
+  text: post => thread(post.id!).text, write: (post, text) => { thread(post.id!).text = text }, prime,
+  names: post => {
+    const comments = thread(post.id!).items, reactors = people(post)
+    const mine = new Set([...comments, ...reactors].filter(row => row.own).map(row => row.author))
+    if (ownPosts.value.has(post.id) && post.author) mine.add(post.author)
+    return [post.author ?? '', ...comments.map(row => row.author), ...reactors.map(row => row.author)].filter(name => name && !mine.has(name))
+  },
+})
 
 async function removeComment(post: ClassifiedPost, comment: Comment) {
   const id = post.id
@@ -399,6 +411,10 @@ function resetFilters() {
     </section>
 
     <StatusMessage v-if="message" tone="success">{{ message }}</StatusMessage>
+    <div v-if="linkedMessage" id="v43-linked-message" tabindex="-1">
+      <StatusMessage tone="info">{{ linkedMessage }}</StatusMessage>
+      <BaseButton v-if="linkedRetry" action="ads-retry" variant="light">Thử lại</BaseButton>
+    </div>
 
     <StatusMessage v-if="error && status === 'ready'" tone="error">{{ error }}</StatusMessage>
 
@@ -437,7 +453,7 @@ function resetFilters() {
         </header>
 
         <div class="v43-ad-main">
-          <h3>{{ item.post.title }}</h3>
+          <h3 :id="`v43-post-title-${item.post.id}`" tabindex="-1">{{ item.post.title }}</h3>
           <p v-if="item.post.detail" class="v43-ad-detail"><strong>{{ detailLabel(item.post.type) }}</strong> {{ item.post.detail }}</p>
           <p><template v-for="(part, i) in classifiedBodyParts(item.post.body)" :key="i"><button v-if="part.tag" type="button" class="v43-ad-tag" @click="pickTag(part.tag)">{{ part.text }}</button><template v-else>{{ part.text }}</template></template></p>
           <ul v-if="item.post.images?.length" class="v43-ad-gallery" :data-count="item.post.images.length">
@@ -501,7 +517,7 @@ function resetFilters() {
           </div>
           <div v-if="thread(item.post.id).open" class="v43-ad-thread">
             <ul v-if="thread(item.post.id).items.length" class="v43-ad-comments">
-              <li v-for="row in threadRows(item.post.id)" :key="row.c.id" :class="{ 'is-reply': row.reply }">
+              <li v-for="row in threadRows(item.post.id)" :id="`v43-comment-${row.c.id}`" :key="row.c.id" tabindex="-1" :class="{ 'is-reply': row.reply }">
                 <strong>{{ row.c.own ? row.c.author + ' (bạn)' : row.c.author }}</strong>
                 <p><template v-for="(part, i) in mentionParts(row.c.body)" :key="i"><span v-if="part.mention" class="v43-ad-mention">{{ part.text }}</span><template v-else>{{ part.text }}</template></template></p>
                 <div class="v43-ad-cmeta">
@@ -512,12 +528,13 @@ function resetFilters() {
               </li>
             </ul>
             <p v-else-if="thread(item.post.id).loaded" class="v43-ad-thread-note">Chưa có bình luận. Mở lời đi nào.</p>
+            <p v-if="linkedTarget?.postId === item.post.id && linkedCommentMessage" class="v43-ad-thread-note" role="status">{{ linkedCommentMessage }}</p>
             <p v-if="thread(item.post.id).error" class="v43-ad-thread-note" role="alert">{{ thread(item.post.id).error }}</p>
  <p v-if="thread(item.post.id).replyTo" class="v43-ad-thread-note">Đang trả lời {{ thread(item.post.id).replyTo!.author }} · <button type="button" class="v43-ad-ghost v43-ad-ghost--sm" aria-label="Hủy trả lời" title="Hủy trả lời" @click="thread(item.post.id).replyTo = null"><AppIcon name="close" /></button></p>
             <form class="v43-ad-reply" @submit.prevent="sendComment(item.post)">
-              <input v-model="thread(item.post.id).text" :maxlength="CLASSIFIED_COMMENT_LIMIT" autocomplete="off" role="combobox" aria-autocomplete="list" :aria-expanded="mentionOptions(item.post).length > 0" :aria-controls="'v43-mentions-' + item.post.id" @keydown="mentionKey(item.post, $event)" aria-label="Viết bình luận" :placeholder="thread(item.post.id).replyTo ? 'Trả lời ' + thread(item.post.id).replyTo!.author + '…' : 'Viết bình luận…'" :disabled="thread(item.post.id).busy" />
-              <ul v-if="mentionOptions(item.post).length" :id="'v43-mentions-' + item.post.id" class="v43-ad-mentions" role="listbox" aria-label="Nhắc đồng nghiệp">
-                <li v-for="(name, i) in mentionOptions(item.post)" :key="name" role="option" :aria-selected="i === (mentionPick[item.post.id!] ?? 0)" :class="{ 'is-on': i === (mentionPick[item.post.id!] ?? 0) }" @mousedown.prevent="pickMention(item.post, name, ($event.currentTarget as HTMLElement).closest('form')?.querySelector('input'))">
+              <input v-model="thread(item.post.id).text" :maxlength="CLASSIFIED_COMMENT_LIMIT" autocomplete="off" role="combobox" aria-autocomplete="list" :aria-expanded="mentionOptions(item.post).length > 0" :aria-controls="mentionActiveId(item.post) ? mentionListId(item.post) : undefined" :aria-activedescendant="mentionActiveId(item.post)" @focus="mentionFocus(item.post, $event)" @blur="mentionBlur(item.post)" @input="mentionInput(item.post, $event)" @keydown="mentionKey(item.post, $event)" aria-label="Viết bình luận" :placeholder="thread(item.post.id).replyTo ? 'Trả lời ' + thread(item.post.id).replyTo!.author + '…' : 'Viết bình luận…'" :disabled="thread(item.post.id).busy" />
+              <ul v-if="mentionOptions(item.post).length" :id="mentionListId(item.post)" class="v43-ad-mentions" role="listbox" aria-label="Nhắc đồng nghiệp">
+                <li v-for="(name, i) in mentionOptions(item.post)" :id="mentionOptionId(item.post, i)" :key="name" role="option" :aria-selected="i === mentionIndex(item.post)" :class="{ 'is-on': i === mentionIndex(item.post) }" @mousedown.prevent @click="pickMention(item.post, name, ($event.currentTarget as HTMLElement).closest('form')?.querySelector('input'))">
                   <span class="v43-ad-avatar v43-ad-avatar--sm" :data-tone="authorTone(name)" aria-hidden="true">{{ name.trim().charAt(0).toUpperCase() }}</span>{{ name }}
                 </li>
               </ul>

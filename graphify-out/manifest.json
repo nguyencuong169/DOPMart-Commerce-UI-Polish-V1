@@ -3828,9 +3828,9 @@
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/src/storefront/controller.js": {
-    "mtime": 1797920251.906818,
-    "seen": 1797920266.8857274,
-    "ast_hash": "9ca9ef294843a95c984dd9b4c07e20b5",
+    "mtime": 1797923997.0018926,
+    "seen": 1797924013.6863286,
+    "ast_hash": "3331884e6f317445ed32c2d35ecc7d7a",
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/src/storefront/drawerViews.ts": {
@@ -5520,15 +5520,15 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/components/common/NotificationInbox.vue": {
-    "mtime": 1797920251.448099,
-    "seen": 1797920266.8846955,
-    "ast_hash": "e4df987a15790addca01bae366c60557",
+    "mtime": 1797923997.0018926,
+    "seen": 1797924013.6856112,
+    "ast_hash": "298e9f2f45f8d4cdff2b2269e3606958",
     "semantic_hash": ""
   },
   "apps/storefront/src/utils/notificationDestination.ts": {
-    "mtime": 1797920251.4628072,
-    "seen": 1797920266.884996,
-    "ast_hash": "da88e1238689f7f4f72a2b9da1622f1e",
+    "mtime": 1797923997.0018926,
+    "seen": 1797924013.6858578,
+    "ast_hash": "3427072f95f0ef98701ababdb344a8cc",
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/notifications.spec.ts": {
@@ -5706,9 +5706,9 @@
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/src/components/NotificationInbox.vue": {
-    "mtime": 1797920251.899763,
-    "seen": 1797920266.8853474,
-    "ast_hash": "a012702860e6b67310e0a70297d473be",
+    "mtime": 1797923997.0018926,
+    "seen": 1797924013.6860628,
+    "ast_hash": "d5c0b13f9a187e5923fc2c5624f5e232",
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/src/components/NotificationPreferences.vue": {
@@ -5730,9 +5730,9 @@
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/src/domain/notificationTarget.ts": {
-    "mtime": 1797920251.902818,
-    "seen": 1797920266.8856568,
-    "ast_hash": "4887ec310a68e332bc338e58a57e3d9d",
+    "mtime": 1797923997.0018926,
+    "seen": 1797924013.6862535,
+    "ast_hash": "c427849c21a093bcf0105c96aa0a0d70",
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/src/domain/recentViews.ts": {
@@ -5742,9 +5742,9 @@
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/tests/notification-target.test.ts": {
-    "mtime": 1797920251.9151828,
-    "seen": 1797920266.8858936,
-    "ast_hash": "0af1b15ea829fdaafce07575cc1cfe67",
+    "mtime": 1797923997.0018926,
+    "seen": 1797924013.6864452,
+    "ast_hash": "83c220f32377f0f6c5d6b0151bcaff3b",
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/tests/recent-views.test.ts": {
@@ -6318,9 +6318,9 @@
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/src/pages/ClassifiedsPage.vue": {
-    "mtime": 1797921655.8271544,
-    "seen": 1797921671.847754,
-    "ast_hash": "92b45bbdb2cbff21eff3c80d9d2b3cc0",
+    "mtime": 1797924089.2475395,
+    "seen": 1797924125.9864829,
+    "ast_hash": "3666f85567ef13b3b8a742f882545c1f",
     "semantic_hash": ""
   },
   "qa/storefront-v2-mock-states.py": {
@@ -7932,15 +7932,15 @@
     "semantic_hash": ""
   },
   "apps/api/src/classifieds.controller.ts": {
-    "mtime": 1797920251.039273,
-    "seen": 1797920266.8838832,
-    "ast_hash": "1592a5a7ef1fa8f0d46be6348e2fbc29",
+    "mtime": 1797923997.0018926,
+    "seen": 1797924013.68488,
+    "ast_hash": "d6fba8f835ee087eea0b1b290853b6ae",
     "semantic_hash": ""
   },
   "apps/api/tests/classifieds.integration.mjs": {
-    "mtime": 1797920251.0435004,
-    "seen": 1797920266.8839967,
-    "ast_hash": "d6a733ff1eb1f035f6672a93a77af27a",
+    "mtime": 1797923997.0018926,
+    "seen": 1797924013.6849859,
+    "ast_hash": "99b8e769f010f488b95ed4d08df216a7",
     "semantic_hash": ""
   },
   "apps/api/tests/classifieds.test.mjs": {
@@ -7950,9 +7950,9 @@
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/src/services/classifieds.ts": {
-    "mtime": 1797920251.9045947,
-    "seen": 1797920266.8857086,
-    "ast_hash": "dee50b71c61b5fed718dd03658c09812",
+    "mtime": 1797923997.0018926,
+    "seen": 1797924013.6863074,
+    "ast_hash": "c9129716bd3d34de4a8767feef92c20e",
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/tests/classifieds.test.ts": {
@@ -8358,15 +8358,15 @@
     "semantic_hash": ""
   },
   "apps/admin/src/pages/Classifieds.vue": {
-    "mtime": 1797920251.0294735,
-    "seen": 1797920266.883584,
-    "ast_hash": "05e830379e55bec4ea47a8ae688604f0",
+    "mtime": 1797923997.0018926,
+    "seen": 1797924013.6845937,
+    "ast_hash": "fe2c1fbfbe3285b70cec227cf3cc516d",
     "semantic_hash": ""
   },
   "apps/storefront/src/services/classifieds.ts": {
-    "mtime": 1797920251.4603455,
-    "seen": 1797920266.884894,
-    "ast_hash": "cc5f5f57954aa00f6cc3e9184eacd802",
+    "mtime": 1797923997.0018926,
+    "seen": 1797924013.685788,
+    "ast_hash": "3e1868794c73e428adff0298e9d08227",
     "semantic_hash": ""
   },
   "apps/storefront/src/utils/holdAnchor.ts": {
@@ -8394,9 +8394,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/components/ClassifiedFeed.vue": {
-    "mtime": 1797920251.4459784,
-    "seen": 1797920266.884562,
-    "ast_hash": "a661e608955291417d5560f33a7d0b47",
+    "mtime": 1797923997.0018926,
+    "seen": 1797924013.6855567,
+    "ast_hash": "e7fde54e29c70c6529a7fcca7e313b9f",
     "semantic_hash": ""
   },
   "apps/storefront/src/design-v3/ClassifiedsStage.vue": {
@@ -8607,6 +8607,36 @@
     "mtime": 1797920789.4965634,
     "seen": 1797920799.8809729,
     "ast_hash": "6a2eb9b7804fe38c98745facdd0011e5",
+    "semantic_hash": ""
+  },
+  "apps/storefront/src/composables/useClassifiedMentions.ts": {
+    "mtime": 1797923997.0018926,
+    "seen": 1797924013.6857028,
+    "ast_hash": "a589391b0832e405030bdef022c527a1",
+    "semantic_hash": ""
+  },
+  "apps/storefront/src/utils/classifiedDestination.ts": {
+    "mtime": 1797923997.0018926,
+    "seen": 1797924013.6858249,
+    "ast_hash": "b9e766a42b91cdee734fd9bb4e2d0ecb",
+    "semantic_hash": ""
+  },
+  "apps/storefront/tests/classifiedDestination.test.ts": {
+    "mtime": 1797923997.0018926,
+    "seen": 1797924013.6859057,
+    "ast_hash": "5f69fe34aa2cdf02eb4235a39abd13cd",
+    "semantic_hash": ""
+  },
+  "apps/storefront/tests/classifiedMentionPicker.test.ts": {
+    "mtime": 1797923997.0018926,
+    "seen": 1797924013.6859088,
+    "ast_hash": "f3370fc969cd9e96886f99461f17e065",
+    "semantic_hash": ""
+  },
+  "apps/storefront/tests/e2e/classified-notification-target.spec.ts": {
+    "mtime": 1797923997.0018926,
+    "seen": 1797924013.6859372,
+    "ast_hash": "6df39cdd607a235c2b19cf5eb4e8c899",
     "semantic_hash": ""
   },
   "package-lock.json": {
