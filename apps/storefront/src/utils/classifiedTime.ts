@@ -1,0 +1,31 @@
+/** Time wording for a Rao vặt post, shared by V1, V3 and V43 so a post reads the same on every version. */
+const MINUTE = 60_000, HOUR = 3_600_000, DAY = 86_400_000;
+
+interface Lifespan { ended?: boolean | undefined; expired?: boolean | undefined }
+
+export function classifiedState(post: Lifespan): 'active' | 'ended' | 'expired' {
+  return post.ended ? 'ended' : post.expired ? 'expired' : 'active';
+}
+
+/** "Còn 3 ngày", "Còn 5 giờ", "Còn dưới 1 giờ" or a closed state. */
+export function classifiedRemaining(post: Lifespan & { until: number }, now = Date.now()): string {
+  const state = classifiedState(post);
+  if (state === 'ended') return 'Đã kết thúc';
+  if (state === 'expired') return 'Đã hết hạn';
+  const left = post.until - now;
+  const days = Math.floor(left / DAY);
+  if (days >= 1) return `Còn ${days} ngày`;
+  const hours = Math.floor(left / HOUR);
+  return hours >= 1 ? `Còn ${hours} giờ` : 'Còn dưới 1 giờ';
+}
+
+/** Feed-style age: "Vừa xong", "5 phút trước", "2 giờ trước", "Hôm qua", "3 ngày trước". */
+export function classifiedAgo(created: number, now = Date.now()): string {
+  const minutes = Math.floor((now - created) / MINUTE);
+  if (minutes < 1) return 'Vừa xong';
+  if (minutes < 60) return `${minutes} phút trước`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} giờ trước`;
+  const days = Math.floor(hours / 24);
+  return days === 1 ? 'Hôm qua' : `${days} ngày trước`;
+}

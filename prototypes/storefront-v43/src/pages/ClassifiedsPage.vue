@@ -5,6 +5,7 @@ import { BOARD_POINTS, classifiedBodyParts, classifiedHotScore, classifiedTags, 
 import { applyMention, mentionMatches, mentionParts, mentionQuery } from '../../../../apps/storefront/src/utils/classifiedMentions.ts'
 import { adDetail, adTypes } from '../forms/validation'
 import { CLASSIFIED_COMMENT_LIMIT } from '../../../../apps/storefront/src/utils/classifiedRules.ts'
+import { classifiedAgo, classifiedRemaining } from '../../../../apps/storefront/src/utils/classifiedTime.ts'
 import ContentPageTemplate from '../templates/ContentPageTemplate.vue'
 import AppIcon from '../components/AppIcon.vue'
 import FormSelect from '../components/common/FormSelect.vue'
@@ -86,20 +87,9 @@ const categoryFilters = computed(() => {
 })
 
 // Trending reads engagement and age; sample posts have neither, so they keep their saved order.
-const ago = (ms: number) => {
-  const m = Math.max(0, Math.floor((Date.now() - ms) / 60000))
-  if (m < 1) return 'Vừa xong'
-  if (m < 60) return `${m} phút trước`
-  if (m < 1440) return `${Math.floor(m / 60)} giờ trước`
-  return `${Math.floor(m / 1440)} ngày trước`
-}
-const remaining = (item: ClassifiedEntry) => {
-  if (item.expired || item.post.ended || !item.post.until) return item.untilLabel ?? ''
-  const m = Math.max(0, Math.floor((item.post.until - Date.now()) / 60000))
-  if (m < 60) return `còn ${m} phút`
-  if (m < 1440) return `còn ${Math.floor(m / 60)} giờ`
-  return `còn ${Math.floor(m / 1440)} ngày`
-}
+const ago = (ms: number) => classifiedAgo(ms)
+const remaining = (item: ClassifiedEntry) =>
+  item.post.until ? classifiedRemaining({ ended: item.post.ended, expired: item.expired, until: item.post.until }) : (item.untilLabel ?? '')
 const authorOf = (item: { post: { author?: string } }) => item.post.author || 'Đồng nghiệp'
 const authorTone = (name: string) => {
   let sum = 0
@@ -452,6 +442,7 @@ function resetFilters() {
         <div class="v43-ad-main">
           <h3>{{ item.post.title }}</h3>
           <p v-if="item.post.detail" class="v43-ad-detail"><strong>{{ detailLabel(item.post.type) }}</strong> {{ item.post.detail }}</p>
+          <p><template v-for="(part, i) in classifiedBodyParts(item.post.body)" :key="i"><button v-if="part.tag" type="button" class="v43-ad-tag" @click="pickTag(part.tag)">{{ part.text }}</button><template v-else>{{ part.text }}</template></template></p>
           <ul v-if="item.post.images?.length" class="v43-ad-gallery" :data-count="item.post.images.length">
             <li v-for="(img, i) in item.post.images" :key="img.id">
               <button type="button" :aria-label="`Xem ảnh ${i + 1} trên ${item.post.images.length}: ${item.post.title}`" @click="openPhoto(item.post, i)">
@@ -459,7 +450,6 @@ function resetFilters() {
               </button>
             </li>
           </ul>
-          <p><template v-for="(part, i) in classifiedBodyParts(item.post.body)" :key="i"><button v-if="part.tag" type="button" class="v43-ad-tag" @click="pickTag(part.tag)">{{ part.text }}</button><template v-else>{{ part.text }}</template></template></p>
         </div>
 
         <footer class="v43-ad-foot">

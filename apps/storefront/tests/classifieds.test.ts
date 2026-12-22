@@ -32,7 +32,8 @@ describe('classifieds lifetime', () => {
   });
   it('counts whole days left', () => {
     expect(classifiedRemaining({ ended: false, expired: false, until: now + 3 * 86_400_000 + 5 }, now)).toBe('Còn 3 ngày');
-    expect(classifiedRemaining({ ended: false, expired: false, until: now + 3_600_000 }, now)).toBe('Còn dưới 1 ngày');
+    expect(classifiedRemaining({ ended: false, expired: false, until: now + 5 * 3_600_000 + 5 }, now)).toBe('Còn 5 giờ');
+    expect(classifiedRemaining({ ended: false, expired: false, until: now + 30 * 60_000 }, now)).toBe('Còn dưới 1 giờ');
   });
 });
 

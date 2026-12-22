@@ -4,6 +4,7 @@ import {
   CLASSIFIED_COMMENT_LIMIT, CLASSIFIED_DETAIL, CLASSIFIED_LIMITS, CLASSIFIED_REPORT_REASONS, CLASSIFIED_TYPES, CONTACT_FALLBACK, CONTACT_TYPES,
   detailSpec, draftError, draftErrors, needsContact, trimDraft, type ClassifiedDraft,
 } from '../utils/classifiedRules';
+export { classifiedAgo, classifiedRemaining, classifiedState } from '../utils/classifiedTime';
 
 // The post rules and their messages live in one place so V1, V3 and V43 cannot drift apart.
 export {
@@ -36,17 +37,12 @@ export interface ClassifiedComment {
 }
 export interface ClassifiedSnapshot { entries: Classified[]; mine: Classified[]; hiddenCount: number }
 
-const DAY = 86_400_000;
 
 /** Same shape the API accepts for a creation key: 24–64 URL-safe characters. */
 export function newClassifiedRequestId(): string {
   const bytes = new Uint8Array(18);
   crypto.getRandomValues(bytes);
   return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
-}
-
-export function classifiedState(post: Pick<Classified, 'ended' | 'expired'>): 'active' | 'ended' | 'expired' {
-  return post.ended ? 'ended' : post.expired ? 'expired' : 'active';
 }
 
 /** Top-level comments oldest first, each with its replies; a reply whose parent is gone is shown as its own comment. */
@@ -56,25 +52,6 @@ export function commentThreads(items: readonly ClassifiedComment[]): { comment: 
   return roots.map(comment => ({ comment, replies: items.filter(c => c.parentId === comment.id) }));
 }
 
-/** "Còn 3 ngày", "Còn dưới 1 ngày" or a closed state. */
-export function classifiedRemaining(post: Pick<Classified, 'ended' | 'expired' | 'until'>, now = Date.now()): string {
-  const state = classifiedState(post);
-  if (state === 'ended') return 'Đã kết thúc';
-  if (state === 'expired') return 'Đã hết hạn';
-  const days = Math.floor((post.until - now) / DAY);
-  return days >= 1 ? `Còn ${days} ngày` : 'Còn dưới 1 ngày';
-}
-
-/** Feed-style age: "Vừa xong", "5 phút trước", "2 giờ trước", "Hôm qua", "3 ngày trước". */
-export function classifiedAgo(created: number, now = Date.now()): string {
-  const minutes = Math.floor((now - created) / 60_000);
-  if (minutes < 1) return 'Vừa xong';
-  if (minutes < 60) return `${minutes} phút trước`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} giờ trước`;
-  const days = Math.floor(hours / 24);
-  return days === 1 ? 'Hôm qua' : `${days} ngày trước`;
-}
 
 export {
   BOARD_POINTS, classifiedBodyParts, classifiedEngagement, classifiedHotScore, classifiedTags, leaderboard, recentAuthors, topAuthors, trendingTags,
