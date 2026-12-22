@@ -107,3 +107,41 @@ test('App history positions preserve Back and Forward offsets across panel and p
  assert.equal(entries.length,3)
  assert.equal(entries[i]!.state.dopPosition,2)
 })
+
+test('A cold seller deep link closes to home, preserves order and query, and reopens only on Forward', async () => {
+ const home='https://example.test/?campaign=office#trang-chu'
+ const seller='gian-hang-cua-toi?order=part-123'
+ const href=new URL('#'+seller,home).href
+ for(const legacy of [false,true]){
+  const location=new URL(href)
+  const entries:Array<{url:string;state:object}>=[{url:href,state:legacy
+   ?{dopPanel:{layer:'account',depth:1,url:href,base:href},dopPosition:1}
+   :{}}]
+  let i=0
+  Object.assign(globalThis,{location,history:{
+   get state(){return entries[i]!.state},
+   pushState(state:object,_:string,url:string){entries.splice(++i,entries.length,{state,url});location.href=url},
+   replaceState(state:object,_:string,url:string){const href=new URL(url,location.href).href;entries[i]={state,url:href};location.href=href},
+   go(n:number){i+=n;location.href=entries[i]!.url},
+  }})
+  const direct=createPanelHistory()
+  assert.equal(direct.restoreTask(),false)
+  direct.enter('account',seller)
+  assert.equal(location.href,href)
+  assert.equal(entries[0]!.url,home)
+  const refresh=createPanelHistory()
+  assert.equal(refresh.restoreTask(),true)
+  refresh.enter('account',seller)
+  assert.equal(entries.length,2)
+  const handlers={cart:()=>{},checkout:()=>{},payment:()=>{},close:()=>{},dialog:()=>{},ads:()=>{},stores:()=>{},order:()=>{},orders:()=>{},account:()=>{},vouchers:()=>{},groupHome:()=>{},groupHistory:()=>{},rebuy:()=>{}}
+  const closing=refresh.close()
+  assert.equal(refresh.pop(handlers),true)
+  await closing
+  assert.equal(location.href,home)
+  assert.equal(createPanelHistory().restoreTask(),false)
+  history.go(1)
+  assert.equal(refresh.pop(handlers),true)
+  assert.equal(refresh.current,'account')
+  assert.equal(location.href,href)
+ }
+})

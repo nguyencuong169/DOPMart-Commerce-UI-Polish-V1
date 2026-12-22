@@ -13,7 +13,7 @@ const emit = defineEmits<{ create: []; import: [] }>();
     <div v-if="total" class="seller-product-tools" role="group" aria-label="Lọc sản phẩm của gian hàng">
       <label class="seller-search-field">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/></svg>
-        <input v-model="query" aria-label="Tìm sản phẩm" type="search" placeholder="Tên hoặc mã sản phẩm" />
+        <input v-model="query" aria-label="Tìm sản phẩm của gian hàng" type="search" placeholder="Tên hoặc mã sản phẩm" />
       </label>
       <select id="seller-stock-filter" v-model="state" aria-label="Trạng thái sản phẩm">
         <option value="all">Tất cả</option>

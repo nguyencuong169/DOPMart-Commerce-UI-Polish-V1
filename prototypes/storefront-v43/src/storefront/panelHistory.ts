@@ -1,5 +1,6 @@
 import { customerSections, taskRoutes } from './routes.ts'
 export type Layer = 'dialog' | 'cart' | 'checkout' | 'payment' | 'orders' | 'order' | 'account' | 'vouchers' | 'groupHome' | 'groupHistory' | 'rebuy' | 'ads' | 'stores'
+const isSellerHash=(hash:string)=>/^#?\/?gian-hang-cua-toi(?:\?|$)/.test(hash)
 type Entry = { layer: Layer; parent?: Layer; depth: number; url: string; base: string }
 // Same-document Back/Forward has no standard delta in PopStateEvent. Keep
 // a position on app entries so cancelling a draft exit can restore the
@@ -53,12 +54,18 @@ export function createPanelHistory(){
   try{
    const base=new URL(entry.base,location.href), current=new URL(location.href)
    if(base.origin!==current.origin||base.pathname!==current.pathname||base.search!==current.search)return false
+   // Older builds pushed a seller link on top of itself; that is not a valid base.
+   if(entry.layer==='account'&&isSellerHash(current.hash)&&isSellerHash(base.hash))return false
   }catch{return false}
   active=entry
   return true
  }
  function enter(layer:Layer, hash?:string){
   if (pending) return
+  // A cold seller link already has the drawer hash, but no page underneath it.
+  // Keep the order deep link in the new panel entry and the real search in the base.
+  if(!active&&layer==='account'&&hash&&isSellerHash(hash)&&isSellerHash(location.hash))
+   writeStorefrontHistory({},'','#trang-chu')
   const base=active?.base ?? location.href
   const url=hash ? new URL('#'+hash,base).href : base
   if(active?.layer===layer && active.url === url)return

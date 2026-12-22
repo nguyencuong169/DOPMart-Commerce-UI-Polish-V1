@@ -3840,9 +3840,9 @@
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/src/storefront/panelHistory.ts": {
-    "mtime": 1797924701.2530851,
-    "seen": 1797924754.5913174,
-    "ast_hash": "e67a96c37cc57bc4b42516f979dfbc64",
+    "mtime": 1797926415.928583,
+    "seen": 1797926429.9893165,
+    "ast_hash": "7d5cc2fbd13480dfa72d642da9b4bde5",
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/src/storefront/productEntry.ts": {
@@ -3912,9 +3912,9 @@
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/tests/navigation.test.ts": {
-    "mtime": 1797924719.9758124,
-    "seen": 1797924754.591405,
-    "ast_hash": "84dc269cf3f6330c3c9bc99d8b5b5554",
+    "mtime": 1797926434.228541,
+    "seen": 1797926467.1311922,
+    "ast_hash": "6340e2e330da87ab15d9679bb311d732",
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/tests/product-studio.test.ts": {
@@ -8580,9 +8580,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/components/seller/SellerProductTools.vue": {
-    "mtime": 1797920251.4508474,
-    "seen": 1797920266.8847537,
-    "ast_hash": "402b0122816b82c5bc2f28289bb87459",
+    "mtime": 1797926415.9290006,
+    "seen": 1797926429.9886725,
+    "ast_hash": "c6613a490c37a0bd272cdd1a4c23a18c",
     "semantic_hash": ""
   },
   "apps/storefront/src/components/seller/SellerVoucherList.vue": {
