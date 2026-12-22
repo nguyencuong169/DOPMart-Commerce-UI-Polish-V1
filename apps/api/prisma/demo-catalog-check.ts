@@ -81,20 +81,17 @@ export async function verifyDemoCatalog(db: Client) {
     GROUP BY i."productId" HAVING sum(i.quantity::bigint*i."unitMultiplier")>0
     ORDER BY sum(i.quantity::bigint*i."unitMultiplier") DESC,i."productId"`);
   const ranked=new Map<string,number>(ranks.map((r,i)=>[r.id,i+1]));
-  const {rows: shelfProducts}=await db.query(`SELECT p.id,p."isNew",p."isFeatured",p.price,p."oldPrice",
+  const {rows: shelfProducts}=await db.query(`SELECT p.id,p."createdAt",p.price,p."oldPrice",
     json_build_object('quantity',i.quantity,'reservedQuantity',i."reservedQuantity") AS inventory,
     (SELECT json_agg(u) FROM "ProductUnit" u WHERE u."productId"=p.id) AS units
     FROM "Product" p JOIN "Inventory" i ON i."productId"=p.id WHERE p.active AND p.category<>'combo'`);
   const shelves={saleProducts:0,newProducts:0,bestSellers:0,hotProducts:0};
   for (const p of shelfProducts) {
-    const {homeShelf}=catalogShelf({...p,units:p.units??[]},ranked);
+    const {homeShelf,isFeatured}=catalogShelf({...p,units:p.units??[]},ranked);
     if (homeShelf==='sale') shelves.saleProducts++;
     if (homeShelf==='new') shelves.newProducts++;
     if (homeShelf==='best') shelves.bestSellers++;
-    if (p.isFeatured) {
-      if (homeShelf) throw new Error('Demo hot item overlaps another showcase shelf: '+p.id);
-      shelves.hotProducts++;
-    }
+    if (isFeatured) shelves.hotProducts++; // top sellers of the last 30 days, never hand-set
   }
   if (Object.values(shelves).some(n=>n===0)) throw new Error('Missing populated demo shelf: '+JSON.stringify(shelves));
   const { rows: malformed } = await db.query(`

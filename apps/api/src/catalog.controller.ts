@@ -75,7 +75,7 @@ export class CatalogController {
   const comboId=managedComboId(id);
   if(comboId!==null){const c=await findCombo(this.db,comboId);if(c&&comboIsVisible(c))return comboProduct(c);throw new NotFoundException('Combo not found');}
   const p=await this.db.product.findFirst({where:{id,active:true,category:{not:'combo'},OR:[{partnerStoreId:null},{partnerStore:{status:{in:['ACTIVE','PAUSED']}}}]},include:{inventory:true,partnerStore:true,units:{orderBy:{sortOrder:'asc'}}}});
-  if(!p)throw new NotFoundException('Product not found');return publicListing(p);
+  if(!p)throw new NotFoundException('Product not found');const ranks=await rankCatalogSales(this.db);return {...publicListing(p),...catalogShelf(p,ranks)};
  }
  @Get('categories') async categories(){
   const rows=await this.db.category.findMany({orderBy:[{sortOrder:'asc'},{name:'asc'}]});

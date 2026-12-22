@@ -10,10 +10,24 @@ export function retailPriceFromCost(costPrice: number): number {
   return rounded > 0 ? rounded : Math.ceil((costPrice * 115) / 100);
 }
 
-/** Strip internal cost fields before returning products to public or customer endpoints. */
-export function sanitizePublicProduct<T extends Record<string, any>>(product: T): Omit<T, 'costPrice' | 'costKnown'> {
-  const { costPrice: _costPrice, costKnown: _costKnown, ...rest } = product;
-  return rest;
+/** A product counts as "new" for this many days after it is created in the catalog. */
+export const NEW_PRODUCT_DAYS = 14;
+
+/** "New" is automatic: it follows the creation date, never a hand-set flag. */
+export function isNewProduct(createdAt: Date | string | null | undefined, now = new Date()): boolean {
+  if (!createdAt) return false;
+  const created = +new Date(createdAt);
+  return Number.isFinite(created) && created <= +now && +now - created < NEW_PRODUCT_DAYS * 86_400_000;
+}
+
+/**
+ * Strip internal cost fields before returning products to public or customer endpoints.
+ * `isNew` is derived from `createdAt`; `isFeatured` needs sales ranking, so it is false
+ * here and set by the catalog endpoints that load the ranking (see catalog-shelves.ts).
+ */
+export function sanitizePublicProduct<T extends Record<string, any>>(product: T): Omit<T, 'costPrice' | 'costKnown' | 'isNew' | 'isFeatured'> & { isNew: boolean; isFeatured: boolean } {
+  const { costPrice: _costPrice, costKnown: _costKnown, isNew: _isNew, isFeatured: _isFeatured, ...rest } = product;
+  return { ...rest, isNew: isNewProduct(rest.createdAt as Date | string | undefined), isFeatured: false };
 }
 
 /** Keep internal provenance and cost snapshots out of customer-facing payloads. */

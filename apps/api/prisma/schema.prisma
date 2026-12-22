@@ -55,9 +55,8 @@ model Product {
   target Int @default(10)
   imagePath String?
   oldPrice Int?
-  isNew Boolean @default(false)
-  isFeatured Boolean @default(false)
   active Boolean @default(true)
+  createdAt DateTime @default(now())
   variantGroup String?
   variantLabel String?
   baseUnit String?

@@ -304,16 +304,20 @@ export function activateLiveCatalog(data:LiveCatalog|null){
  }
  const defaultArtIds=new Map<number,number>()
  const bestRanks=new Map<number,number>()
+ // Shelf order is by merit, not by SKU: newest first, deepest markdown first, best seller rank first.
+ const newRows:{id:number;at:number}[]=[],promoRows:{id:number;pct:number}[]=[]
  for(const row of data.products){
   if(row.components)continue
   const id=registerLiveProduct(row, types.get(row.category)??0, defaultArtIds)
   if(row.available>0){
-   if(row.homeShelf==='sale'||(row.homeShelf===undefined&&row.oldPrice))livePromo.push(id)
-   else if(row.homeShelf==='new'||(row.homeShelf===undefined&&row.isNew))liveNew.push(id)
+   if(row.homeShelf==='sale'||(row.homeShelf===undefined&&row.oldPrice))promoRows.push({id,pct:row.oldPrice?(row.oldPrice-row.price)/row.oldPrice:0})
+   else if(row.homeShelf==='new'||(row.homeShelf===undefined&&row.isNew))newRows.push({id,at:row.createdAt??0})
    else if(row.homeShelf==='best'&&row.bestSellerRank!==undefined)bestRanks.set(id,row.bestSellerRank)
    if(row.isFeatured)liveFeatured.push(id)
   }
  }
+ livePromo.push(...promoRows.sort((a,b)=>b.pct-a.pct).map(r=>r.id))
+ liveNew.push(...newRows.sort((a,b)=>b.at-a.at).map(r=>r.id))
  liveBest.push(...[...bestRanks].sort((a,b)=>a[1]-b[1]).map(([id])=>id))
  for(const row of data.products){
   if(!row.components)continue

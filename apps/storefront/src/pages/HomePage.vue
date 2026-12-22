@@ -28,6 +28,7 @@ import { ArrowRight } from "@lucide/vue";
 import { comboDealsOf, maxComboSaving } from "../utils/promoSpotlight";
 import { homeUnitDisplay } from "../utils/homeSaleUnit";
 import { discountPercent } from "../utils/discountPercent";
+import { deepestDiscountFirst, newestFirst } from "../utils/homeShelfOrder";
 const HOME_SHELF_LIMIT = 6;
 const HOME_COMBO_LIMIT = 5;
 const HOME_DEALS_LIMIT = 6;
@@ -53,10 +54,11 @@ function isDiscounted(product: Pick<(typeof products)[number], "price" | "oldPri
 }
 const editorialShelves = computed(() => {
   const ordinary = products.filter((p) => p.category !== "combo");
-  const deals = ordinary.filter((p) => (p.homeShelf === "sale" || p.homeShelf === undefined) && isDiscounted(homeUnitDisplay(p)));
+  const deals = ordinary.filter((p) => (p.homeShelf === "sale" || p.homeShelf === undefined) && isDiscounted(homeUnitDisplay(p)))
+    .sort((a, b) => deepestDiscountFirst(homeUnitDisplay(a), homeUnitDisplay(b)));
   const dealIds = new Set(deals.map(p=>p.id));
   const fresh = ordinary.filter((p) => p.homeShelf === "new" ||
-    (p.homeShelf === undefined && p.isNew)).filter((p) => !dealIds.has(p.id));
+    (p.homeShelf === undefined && p.isNew)).filter((p) => !dealIds.has(p.id)).sort(newestFirst);
   const best = ordinary.filter((p) => p.homeShelf === "best" && !dealIds.has(p.id))
     .sort((a,b)=>(a.bestSellerRank ?? Infinity)-(b.bestSellerRank ?? Infinity));
   return [

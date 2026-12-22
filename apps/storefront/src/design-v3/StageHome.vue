@@ -14,6 +14,7 @@ import { connected, request } from '../services/customer';
 import { dealsState, saveVoucher } from '../stores/deals';
 import { pickHeadlineOffer, pickSpotlightCombo, comboDealsOf, maxComboSaving } from '../utils/promoSpotlight';
 import { discountPercent } from '../utils/discountPercent';
+import { deepestDiscountFirst, newestFirst } from '../utils/homeShelfOrder';
 import { offerAvailable, pickVaried, stageArtwork, stageAvailable, stageOnSale, stageWord, type HomeOffer } from './stageMerchandising';
 import { stageTones } from './packTone';
 import { fillComboRows } from '../utils/comboRows';
@@ -64,8 +65,8 @@ const timeLeft = computed(() => {
   ];
 });
 const ordinary = computed(() => products.filter(p=>p.category!=='combo' && stageAvailable(p)));
-const deals = computed(() => ordinary.value.filter(stageOnSale).slice(0,5));
-const fresh = computed(() => pickVaried(ordinary.value.filter(p=>p.homeShelf==='new'||(p.homeShelf===undefined&&p.isNew&&!stageOnSale(p))),3));
+const deals = computed(() => ordinary.value.filter(stageOnSale).sort((a,b)=>deepestDiscountFirst(stageArtwork(a),stageArtwork(b))).slice(0,5));
+const fresh = computed(() => pickVaried(ordinary.value.filter(p=>p.homeShelf==='new'||(p.homeShelf===undefined&&p.isNew&&!stageOnSale(p))).sort(newestFirst),3));
 const comboColumns = useComboColumns();
 /** Products shown on a combo card. The card is that many columns wide, so packs stay one size. */
 const comboSize = (p: (typeof products)[number]) => Math.max(2, comboCardArtwork.value.get(p.id)?.items.length ?? 0);

@@ -29,8 +29,6 @@ const db = new PrismaClient();
         desc: 'Combo tiết kiệm gồm 1 lon Red Bull 250ml và 1 lon Coca-Cola 330ml, giảm 15% so với mua lẻ.',
         price,
         oldPrice: retail,
-        isNew: true,
-        isFeatured: true,
         active: true,
       },
     });

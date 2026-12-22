@@ -88,46 +88,46 @@ INSERT INTO "Product" (
   "id", "name", "unit", "brand", "origin", "shelfLife",
   "calories", "sugar", "sodium", "protein",
   "category", "badge", "desc", "price", "costPrice", "costKnown",
-  "target", "imagePath", "oldPrice", "isNew", "isFeatured", "active"
+  "target", "imagePath", "oldPrice", "active", "createdAt"
 ) VALUES
   -- Đồ uống (drinks — 7 SKUs, 18 units)
-  ('sku-00362', 'TH true MILK ít đường', 'Lốc 4 hộp 110ml', 'TH true Milk', 'Việt Nam', '6 tháng', '', '', '', '', 'drinks', 'Mới', 'Sữa tươi tiệt trùng TH true Milk ít đường hộp nhỏ tiện lợi 110ml, lốc 4 hộp.', 27400, 5950, true, 6, 'uploads/products/sku-00362/packshot.webp', NULL, true, false, true),
-  ('sku-00058', 'TH true MILK không đường', 'Lốc 4 hộp 180ml', 'TH true Milk', 'Việt Nam', '6 tháng', '', '', '', '', 'drinks', 'Mới', 'Sữa tươi tiệt trùng TH true Milk không đường nguyên chất hộp 180ml, lốc 4 hộp.', 43700, 9500, true, 6, 'uploads/products/sku-00058/packshot.webp', NULL, true, false, true),
-  ('sku-00355', 'TH true MILK ít đường', 'Lốc 4 hộp 180ml', 'TH true Milk', 'Việt Nam', '6 tháng', '', '', '', '', 'drinks', 'Mới', 'Sữa tươi tiệt trùng TH true Milk ít đường thanh nhẹ hộp 180ml, lốc 4 hộp.', 43700, 9500, true, 6, 'uploads/products/sku-00355/packshot.webp', NULL, true, false, true),
-  ('sku-05823', 'Sữa chua Vinamilk không đường', 'Lốc 4 hộp 100g', 'Vinamilk', 'Việt Nam', '45 ngày', '', '', '', '', 'drinks', 'Mới', 'Sữa chua ăn Vinamilk không đường lên men tự nhiên, mịn mát, lốc 4 hộp x 100g.', 26100, 5675, true, 6, 'uploads/products/sku-05823/studio-product.webp', NULL, true, false, true),
-  ('sku-13828', 'Sữa chua Vinamilk ít đường', 'Lốc 4 hộp 100g', 'Vinamilk', 'Việt Nam', '45 ngày', '', '', '', '', 'drinks', '', 'Sữa chua ăn Vinamilk ít đường dịu nhẹ, hỗ trợ tiêu hóa, lốc 4 hộp x 100g.', 26100, 5675, true, 6, 'uploads/products/sku-13828/studio-product.webp', NULL, false, false, true),
-  ('sku-04990', 'Red Bull', 'Lốc 6 lon 250ml', 'Red Bull', 'Thái Lan / Việt Nam', '12 tháng', '', '', '', '', 'drinks', 'Nổi bật', 'Lốc 6 lon nước tăng lực Red Bull 250ml tiếp năng lượng tỉnh táo cho giờ làm việc.', 70700, 10250, true, 6, 'uploads/products/sku-04990/packshot.webp', NULL, false, true, true),
-  ('sku-07617', 'Red Bull Extra', 'Lon 250ml', 'Red Bull', 'Việt Nam', '12 tháng', '', '', '', '', 'drinks', 'Nổi bật', 'Nước tăng lực Red Bull Extra lon 250ml giàu vitamin B giúp bừng tỉnh tức thì.', 11200, 9700, true, 12, 'uploads/products/sku-07617/packshot.webp', NULL, false, true, true),
+  ('sku-00362', 'TH true MILK ít đường', 'Lốc 4 hộp 110ml', 'TH true Milk', 'Việt Nam', '6 tháng', '', '', '', '', 'drinks', 'Mới', 'Sữa tươi tiệt trùng TH true Milk ít đường hộp nhỏ tiện lợi 110ml, lốc 4 hộp.', 27400, 5950, true, 6, 'uploads/products/sku-00362/packshot.webp', NULL, true, CURRENT_TIMESTAMP - INTERVAL '3 days'),
+  ('sku-00058', 'TH true MILK không đường', 'Lốc 4 hộp 180ml', 'TH true Milk', 'Việt Nam', '6 tháng', '', '', '', '', 'drinks', 'Mới', 'Sữa tươi tiệt trùng TH true Milk không đường nguyên chất hộp 180ml, lốc 4 hộp.', 43700, 9500, true, 6, 'uploads/products/sku-00058/packshot.webp', NULL, true, CURRENT_TIMESTAMP - INTERVAL '3 days'),
+  ('sku-00355', 'TH true MILK ít đường', 'Lốc 4 hộp 180ml', 'TH true Milk', 'Việt Nam', '6 tháng', '', '', '', '', 'drinks', 'Mới', 'Sữa tươi tiệt trùng TH true Milk ít đường thanh nhẹ hộp 180ml, lốc 4 hộp.', 43700, 9500, true, 6, 'uploads/products/sku-00355/packshot.webp', NULL, true, CURRENT_TIMESTAMP - INTERVAL '3 days'),
+  ('sku-05823', 'Sữa chua Vinamilk không đường', 'Lốc 4 hộp 100g', 'Vinamilk', 'Việt Nam', '45 ngày', '', '', '', '', 'drinks', 'Mới', 'Sữa chua ăn Vinamilk không đường lên men tự nhiên, mịn mát, lốc 4 hộp x 100g.', 26100, 5675, true, 6, 'uploads/products/sku-05823/studio-product.webp', NULL, true, CURRENT_TIMESTAMP - INTERVAL '3 days'),
+  ('sku-13828', 'Sữa chua Vinamilk ít đường', 'Lốc 4 hộp 100g', 'Vinamilk', 'Việt Nam', '45 ngày', '', '', '', '', 'drinks', '', 'Sữa chua ăn Vinamilk ít đường dịu nhẹ, hỗ trợ tiêu hóa, lốc 4 hộp x 100g.', 26100, 5675, true, 6, 'uploads/products/sku-13828/studio-product.webp', NULL, true, CURRENT_TIMESTAMP - INTERVAL '90 days'),
+  ('sku-04990', 'Red Bull', 'Lốc 6 lon 250ml', 'Red Bull', 'Thái Lan / Việt Nam', '12 tháng', '', '', '', '', 'drinks', 'Nổi bật', 'Lốc 6 lon nước tăng lực Red Bull 250ml tiếp năng lượng tỉnh táo cho giờ làm việc.', 70700, 10250, true, 6, 'uploads/products/sku-04990/packshot.webp', NULL, true, CURRENT_TIMESTAMP - INTERVAL '90 days'),
+  ('sku-07617', 'Red Bull Extra', 'Lon 250ml', 'Red Bull', 'Việt Nam', '12 tháng', '', '', '', '', 'drinks', 'Nổi bật', 'Nước tăng lực Red Bull Extra lon 250ml giàu vitamin B giúp bừng tỉnh tức thì.', 11200, 9700, true, 12, 'uploads/products/sku-07617/packshot.webp', NULL, true, CURRENT_TIMESTAMP - INTERVAL '90 days'),
 
   -- Snack (snacks — 8 SKUs, 28 units)
-  ('sku-42276', 'Snack Oishi tôm cay đặc biệt', 'Gói 68g', 'Oishi', 'Việt Nam', '6 tháng', '', '', '', '', 'snacks', 'Nổi bật', 'Snack Oishi Tôm Cay đặc biệt giòn tan, đậm vị tôm cay nồng hấp dẫn.', 8500, 7350, true, 10, 'uploads/products/sku-42276/packshot.webp', NULL, false, true, true),
-  ('sku-26078', 'Snack Oishi bắp ngọt', 'Gói 68g', 'Oishi', 'Việt Nam', '6 tháng', '', '', '', '', 'snacks', 'Nổi bật', 'Snack Oishi Bắp ngọt thơm bơ bắp tự nhiên, giòn rụm dễ ăn.', 8500, 7350, true, 10, 'uploads/products/sku-26078/packshot.webp', NULL, false, true, true),
-  ('sku-12880', 'Snack Oishi bí đỏ bò nướng', 'Gói 68g', 'Oishi', 'Việt Nam', '6 tháng', '', '', '', '', 'snacks', '', 'Snack Oishi bí đỏ vị bò nướng thơm lừng, giòn xốp đậm đà.', 8100, 7050, true, 10, 'uploads/products/sku-12880/packshot.webp', NULL, false, false, true),
-  ('sku-12255', 'Snack Oishi tôm cay', 'Gói 68g', 'Oishi', 'Việt Nam', '6 tháng', '', '', '', '', 'snacks', 'Nổi bật', 'Snack Oishi tôm cay truyền thống giòn ngon, cay nhẹ kích thích vị giác.', 8500, 7350, true, 10, 'uploads/products/sku-12255/packshot.webp', NULL, false, true, true),
-  ('sku-26122', 'Snack Oishi phô mai', 'Gói 68g', 'Oishi', 'Việt Nam', '6 tháng', '', '', '', '', 'snacks', '', 'Snack Oishi pho mát miếng béo ngậy, thơm nồng vị phô mai.', 10800, 9400, true, 8, 'uploads/products/sku-26122/packshot.webp', NULL, false, false, true),
-  ('sku-29031', 'Marine Boy King tảo biển', 'Gói 56g', 'Orion', 'Việt Nam', '6 tháng', '', '', '', '', 'snacks', '', 'Bánh cá nướng giòn Orion Marine Boy King phủ vị tảo biển nori thơm mặn.', 13900, 12100, true, 8, 'uploads/products/sku-29031/packshot.webp', NULL, false, false, true),
-  ('sku-23352', 'Snack Poca bắp xóc bơ', 'Gói 60g', 'Poca', 'Việt Nam', '6 tháng', '', '', '', '', 'snacks', 'Mới', 'Snack Poca bắp ngọt xóc bơ giòn rụm, thơm lừng vị bơ bắp.', 7700, 6733, true, 8, 'uploads/products/sku-23352/packshot.webp', NULL, true, false, true),
-  ('sku-24908', 'Snack cua Poca tảo biển', 'Gói 60g', 'Poca', 'Việt Nam', '6 tháng', '', '', '', '', 'snacks', 'Mới', 'Snack hình cua Poca vị tảo biển giòn tan, vui miệng cho giờ nghỉ.', 7600, 6600, true, 8, 'uploads/products/sku-24908/packshot.webp', NULL, true, false, true),
+  ('sku-42276', 'Snack Oishi tôm cay đặc biệt', 'Gói 68g', 'Oishi', 'Việt Nam', '6 tháng', '', '', '', '', 'snacks', 'Nổi bật', 'Snack Oishi Tôm Cay đặc biệt giòn tan, đậm vị tôm cay nồng hấp dẫn.', 8500, 7350, true, 10, 'uploads/products/sku-42276/packshot.webp', NULL, true, CURRENT_TIMESTAMP - INTERVAL '90 days'),
+  ('sku-26078', 'Snack Oishi bắp ngọt', 'Gói 68g', 'Oishi', 'Việt Nam', '6 tháng', '', '', '', '', 'snacks', 'Nổi bật', 'Snack Oishi Bắp ngọt thơm bơ bắp tự nhiên, giòn rụm dễ ăn.', 8500, 7350, true, 10, 'uploads/products/sku-26078/packshot.webp', NULL, true, CURRENT_TIMESTAMP - INTERVAL '90 days'),
+  ('sku-12880', 'Snack Oishi bí đỏ bò nướng', 'Gói 68g', 'Oishi', 'Việt Nam', '6 tháng', '', '', '', '', 'snacks', '', 'Snack Oishi bí đỏ vị bò nướng thơm lừng, giòn xốp đậm đà.', 8100, 7050, true, 10, 'uploads/products/sku-12880/packshot.webp', NULL, true, CURRENT_TIMESTAMP - INTERVAL '90 days'),
+  ('sku-12255', 'Snack Oishi tôm cay', 'Gói 68g', 'Oishi', 'Việt Nam', '6 tháng', '', '', '', '', 'snacks', 'Nổi bật', 'Snack Oishi tôm cay truyền thống giòn ngon, cay nhẹ kích thích vị giác.', 8500, 7350, true, 10, 'uploads/products/sku-12255/packshot.webp', NULL, true, CURRENT_TIMESTAMP - INTERVAL '90 days'),
+  ('sku-26122', 'Snack Oishi phô mai', 'Gói 68g', 'Oishi', 'Việt Nam', '6 tháng', '', '', '', '', 'snacks', '', 'Snack Oishi pho mát miếng béo ngậy, thơm nồng vị phô mai.', 10800, 9400, true, 8, 'uploads/products/sku-26122/packshot.webp', NULL, true, CURRENT_TIMESTAMP - INTERVAL '90 days'),
+  ('sku-29031', 'Marine Boy King tảo biển', 'Gói 56g', 'Orion', 'Việt Nam', '6 tháng', '', '', '', '', 'snacks', '', 'Bánh cá nướng giòn Orion Marine Boy King phủ vị tảo biển nori thơm mặn.', 13900, 12100, true, 8, 'uploads/products/sku-29031/packshot.webp', NULL, true, CURRENT_TIMESTAMP - INTERVAL '90 days'),
+  ('sku-23352', 'Snack Poca bắp xóc bơ', 'Gói 60g', 'Poca', 'Việt Nam', '6 tháng', '', '', '', '', 'snacks', 'Mới', 'Snack Poca bắp ngọt xóc bơ giòn rụm, thơm lừng vị bơ bắp.', 7700, 6733, true, 8, 'uploads/products/sku-23352/packshot.webp', NULL, true, CURRENT_TIMESTAMP - INTERVAL '3 days'),
+  ('sku-24908', 'Snack cua Poca tảo biển', 'Gói 60g', 'Poca', 'Việt Nam', '6 tháng', '', '', '', '', 'snacks', 'Mới', 'Snack hình cua Poca vị tảo biển giòn tan, vui miệng cho giờ nghỉ.', 7600, 6600, true, 8, 'uploads/products/sku-24908/packshot.webp', NULL, true, CURRENT_TIMESTAMP - INTERVAL '3 days'),
 
   -- Mì & Ăn liền (noodles — 1 SKU, 5 units)
-  ('sku-75708', 'Xúc xích heo Ponnie', 'Gói 4 cây x 70g', 'Ponnie', 'Việt Nam', '4 tháng', '', '', '', '', 'noodles', 'Nổi bật', 'Xúc xích tiệt trùng Ponnie thịt heo thơm ngon ăn liền, gói lớn 4 cây x 70g.', 38300, 33300, true, 8, 'uploads/products/sku-75708/packshot.webp', NULL, false, true, true),
+  ('sku-75708', 'Xúc xích heo Ponnie', 'Gói 4 cây x 70g', 'Ponnie', 'Việt Nam', '4 tháng', '', '', '', '', 'noodles', 'Nổi bật', 'Xúc xích tiệt trùng Ponnie thịt heo thơm ngon ăn liền, gói lớn 4 cây x 70g.', 38300, 33300, true, 8, 'uploads/products/sku-75708/packshot.webp', NULL, true, CURRENT_TIMESTAMP - INTERVAL '90 days'),
 
   -- Bánh kẹo (candy — 11 SKUs, 29 units)
-  ('sku-03188', 'Kẹo dẻo Zoo Jelly', 'Gói 100g', 'Orion', 'Việt Nam', '12 tháng', '', '', '', '', 'candy', 'Mới', 'Kẹo dẻo Orion Zoo Jelly hình thú ngộ nghĩnh vị trái cây chua ngọt gói 100g.', 10700, 9300, true, 8, 'uploads/products/sku-03188/packshot.webp', NULL, true, false, true),
-  ('sku-27976', 'Kẹo dẻo Boom đào', 'Gói 52.5g', 'Orion', 'Việt Nam', '12 tháng', '', '', '', '', 'candy', 'Mới', 'Kẹo dẻo Orion Boom Jelly UP! vị đào thơm ngọt mềm dẻo chứa 30% nước ép.', 10300, 8925, true, 8, 'uploads/products/sku-27976/studio-product.webp', NULL, true, false, true),
-  ('sku-27990', 'Kẹo dẻo Boom dâu', 'Gói 52.5g', 'Orion', 'Việt Nam', '12 tháng', '', '', '', '', 'candy', 'Mới', 'Kẹo dẻo Orion Boom Jelly UP! vị dâu tây chua ngọt tươi mát gói 52.5g.', 10300, 8925, true, 8, 'uploads/products/sku-27990/studio-product.webp', NULL, true, false, true),
-  ('sku-27983', 'Kẹo dẻo Boom nho', 'Gói 52.5g', 'Orion', 'Việt Nam', '12 tháng', '', '', '', '', 'candy', 'Mới', 'Kẹo dẻo Orion Boom Jelly UP! vị nho đậm đà thơm dịu gói 52.5g.', 10300, 8925, true, 8, 'uploads/products/sku-27983/studio-product.webp', NULL, true, false, true),
-  ('sku-26191', 'Bánh gạo Orion An tảo biển', 'Gói 111.3g', 'Orion', 'Việt Nam', '8 tháng', '', '', '', '', 'candy', '', 'Bánh gạo nướng giòn Orion An phủ tảo biển mặn ngọt hài hòa gói 111.3g.', 17700, 15400, true, 6, 'uploads/products/sku-26191/packshot.webp', NULL, false, false, true),
-  ('sku-09943', 'Bánh gạo Ichi', 'Gói 100g', 'Ichi', 'Việt Nam', '8 tháng', '', '', '', '', 'candy', '', 'Bánh gạo nướng Nhật Bản Ichi giòn tan vị mật ong nước tương gói 100g.', 22900, 19900, true, 6, 'uploads/products/sku-09943/studio-product.webp', NULL, false, false, true),
-  ('sku-00341', 'Lotte Xylitol chanh bạc hà', 'Hũ 55.1g', 'Lotte Xylitol', 'Việt Nam', '18 tháng', '', '', '', '', 'candy', '', 'Kẹo gum không đường Lotte Xylitol hương chanh bạc hà the mát hũ 55.1g.', 30600, 26600, true, 6, 'uploads/products/sku-00341/studio-product.webp', NULL, false, false, true),
-  ('sku-00334', 'Lotte Xylitol việt quất', 'Hũ 55.1g', 'Lotte Xylitol', 'Việt Nam', '18 tháng', '', '', '', '', 'candy', '', 'Kẹo gum không đường Lotte Xylitol hương việt quất thơm mát hũ 55.1g.', 27400, 23800, true, 6, 'uploads/products/sku-00334/studio-product.webp', NULL, false, false, true),
-  ('sku-00457', 'Lotte Xylitol dâu bạc hà', 'Hũ 55.1g', 'Lotte Xylitol', 'Việt Nam', '18 tháng', '', '', '', '', 'candy', '', 'Kẹo gum không đường Lotte Xylitol hương dâu bạc hà thanh mát hũ 55.1g.', 27400, 23800, true, 6, 'uploads/products/sku-00457/studio-product.webp', NULL, false, false, true),
-  ('sku-20219', 'Lotte Xylitol Cool', 'Hũ 55.1g', 'Lotte Xylitol', 'Việt Nam', '18 tháng', '', '', '', '', 'candy', '', 'Kẹo gum không đường Lotte Xylitol Cool bạc hà mát lạnh sảng khoái hũ 55.1g.', 27400, 23800, true, 6, 'uploads/products/sku-20219/studio-product.webp', NULL, false, false, true),
-  ('sku-80022', 'Cool Air bạc hà khuynh diệp', 'Hũ 55.4g', 'Cool Air', 'Thái Lan / Việt Nam', '18 tháng', '', '', '', '', 'candy', '', 'Kẹo gum Cool Air bạc hà khuynh diệp thông cổ mát họng hũ 55.4g.', 29000, 25200, true, 6, 'uploads/products/sku-80022/studio-product.webp', NULL, false, false, true),
+  ('sku-03188', 'Kẹo dẻo Zoo Jelly', 'Gói 100g', 'Orion', 'Việt Nam', '12 tháng', '', '', '', '', 'candy', 'Mới', 'Kẹo dẻo Orion Zoo Jelly hình thú ngộ nghĩnh vị trái cây chua ngọt gói 100g.', 10700, 9300, true, 8, 'uploads/products/sku-03188/packshot.webp', NULL, true, CURRENT_TIMESTAMP - INTERVAL '3 days'),
+  ('sku-27976', 'Kẹo dẻo Boom đào', 'Gói 52.5g', 'Orion', 'Việt Nam', '12 tháng', '', '', '', '', 'candy', 'Mới', 'Kẹo dẻo Orion Boom Jelly UP! vị đào thơm ngọt mềm dẻo chứa 30% nước ép.', 10300, 8925, true, 8, 'uploads/products/sku-27976/studio-product.webp', NULL, true, CURRENT_TIMESTAMP - INTERVAL '3 days'),
+  ('sku-27990', 'Kẹo dẻo Boom dâu', 'Gói 52.5g', 'Orion', 'Việt Nam', '12 tháng', '', '', '', '', 'candy', 'Mới', 'Kẹo dẻo Orion Boom Jelly UP! vị dâu tây chua ngọt tươi mát gói 52.5g.', 10300, 8925, true, 8, 'uploads/products/sku-27990/studio-product.webp', NULL, true, CURRENT_TIMESTAMP - INTERVAL '3 days'),
+  ('sku-27983', 'Kẹo dẻo Boom nho', 'Gói 52.5g', 'Orion', 'Việt Nam', '12 tháng', '', '', '', '', 'candy', 'Mới', 'Kẹo dẻo Orion Boom Jelly UP! vị nho đậm đà thơm dịu gói 52.5g.', 10300, 8925, true, 8, 'uploads/products/sku-27983/studio-product.webp', NULL, true, CURRENT_TIMESTAMP - INTERVAL '3 days'),
+  ('sku-26191', 'Bánh gạo Orion An tảo biển', 'Gói 111.3g', 'Orion', 'Việt Nam', '8 tháng', '', '', '', '', 'candy', '', 'Bánh gạo nướng giòn Orion An phủ tảo biển mặn ngọt hài hòa gói 111.3g.', 17700, 15400, true, 6, 'uploads/products/sku-26191/packshot.webp', NULL, true, CURRENT_TIMESTAMP - INTERVAL '90 days'),
+  ('sku-09943', 'Bánh gạo Ichi', 'Gói 100g', 'Ichi', 'Việt Nam', '8 tháng', '', '', '', '', 'candy', '', 'Bánh gạo nướng Nhật Bản Ichi giòn tan vị mật ong nước tương gói 100g.', 22900, 19900, true, 6, 'uploads/products/sku-09943/studio-product.webp', NULL, true, CURRENT_TIMESTAMP - INTERVAL '90 days'),
+  ('sku-00341', 'Lotte Xylitol chanh bạc hà', 'Hũ 55.1g', 'Lotte Xylitol', 'Việt Nam', '18 tháng', '', '', '', '', 'candy', '', 'Kẹo gum không đường Lotte Xylitol hương chanh bạc hà the mát hũ 55.1g.', 30600, 26600, true, 6, 'uploads/products/sku-00341/studio-product.webp', NULL, true, CURRENT_TIMESTAMP - INTERVAL '90 days'),
+  ('sku-00334', 'Lotte Xylitol việt quất', 'Hũ 55.1g', 'Lotte Xylitol', 'Việt Nam', '18 tháng', '', '', '', '', 'candy', '', 'Kẹo gum không đường Lotte Xylitol hương việt quất thơm mát hũ 55.1g.', 27400, 23800, true, 6, 'uploads/products/sku-00334/studio-product.webp', NULL, true, CURRENT_TIMESTAMP - INTERVAL '90 days'),
+  ('sku-00457', 'Lotte Xylitol dâu bạc hà', 'Hũ 55.1g', 'Lotte Xylitol', 'Việt Nam', '18 tháng', '', '', '', '', 'candy', '', 'Kẹo gum không đường Lotte Xylitol hương dâu bạc hà thanh mát hũ 55.1g.', 27400, 23800, true, 6, 'uploads/products/sku-00457/studio-product.webp', NULL, true, CURRENT_TIMESTAMP - INTERVAL '90 days'),
+  ('sku-20219', 'Lotte Xylitol Cool', 'Hũ 55.1g', 'Lotte Xylitol', 'Việt Nam', '18 tháng', '', '', '', '', 'candy', '', 'Kẹo gum không đường Lotte Xylitol Cool bạc hà mát lạnh sảng khoái hũ 55.1g.', 27400, 23800, true, 6, 'uploads/products/sku-20219/studio-product.webp', NULL, true, CURRENT_TIMESTAMP - INTERVAL '90 days'),
+  ('sku-80022', 'Cool Air bạc hà khuynh diệp', 'Hũ 55.4g', 'Cool Air', 'Thái Lan / Việt Nam', '18 tháng', '', '', '', '', 'candy', '', 'Kẹo gum Cool Air bạc hà khuynh diệp thông cổ mát họng hũ 55.4g.', 29000, 25200, true, 6, 'uploads/products/sku-80022/studio-product.webp', NULL, true, CURRENT_TIMESTAMP - INTERVAL '90 days'),
 
   -- Đồ khô (dry — 2 SKUs, 8 units)
-  ('sku-23291', 'Đậu phộng Poca mực cay', 'Gói 68g', 'Poca', 'Việt Nam', '6 tháng', '', '', '', '', 'dry', 'Nổi bật', 'Đậu phộng da cá Poca giòn rụm phủ vị mực nướng cay đậm đà gói 68g.', 8500, 7425, true, 8, 'uploads/products/sku-23291/packshot.webp', NULL, false, true, true),
-  ('sku-22348', 'Đậu phộng Poca cốt dừa', 'Gói 68g', 'Poca', 'Việt Nam', '6 tháng', '', '', '', '', 'dry', 'Mới', 'Đậu phộng da cá Poca thơm béo vị nước cốt dừa giòn bùi gói 68g.', 8500, 7425, true, 8, 'uploads/products/sku-22348/packshot.webp', NULL, true, false, true)
+  ('sku-23291', 'Đậu phộng Poca mực cay', 'Gói 68g', 'Poca', 'Việt Nam', '6 tháng', '', '', '', '', 'dry', 'Nổi bật', 'Đậu phộng da cá Poca giòn rụm phủ vị mực nướng cay đậm đà gói 68g.', 8500, 7425, true, 8, 'uploads/products/sku-23291/packshot.webp', NULL, true, CURRENT_TIMESTAMP - INTERVAL '90 days'),
+  ('sku-22348', 'Đậu phộng Poca cốt dừa', 'Gói 68g', 'Poca', 'Việt Nam', '6 tháng', '', '', '', '', 'dry', 'Mới', 'Đậu phộng da cá Poca thơm béo vị nước cốt dừa giòn bùi gói 68g.', 8500, 7425, true, 8, 'uploads/products/sku-22348/packshot.webp', NULL, true, CURRENT_TIMESTAMP - INTERVAL '3 days')
 ON CONFLICT ("id") DO UPDATE SET
   "name" = EXCLUDED."name",
   "unit" = EXCLUDED."unit",
@@ -143,9 +143,8 @@ ON CONFLICT ("id") DO UPDATE SET
   "target" = EXCLUDED."target",
   "imagePath" = EXCLUDED."imagePath",
   "oldPrice" = EXCLUDED."oldPrice",
-  "isNew" = EXCLUDED."isNew",
-  "isFeatured" = EXCLUDED."isFeatured",
-  "active" = EXCLUDED."active";
+  "active" = EXCLUDED."active",
+  "createdAt" = EXCLUDED."createdAt";
 
 UPDATE "Product" SET "partnerStoreId" = 'bep-nha-may'
 WHERE "id" IN ('sku-23291','sku-22348','sku-09943','sku-26191','sku-75708');
@@ -487,7 +486,7 @@ ON CONFLICT ("comboId","productId") DO NOTHING;
 -- Product sale prices for the demo shelves
 WITH pick AS (
  SELECT p.id FROM "Product" p JOIN "Inventory" i ON i."productId"=p.id
- WHERE p.active AND p.category <> 'combo' AND NOT p."isNew" AND NOT p."isFeatured"
+ WHERE p.active AND p.category <> 'combo' AND p."createdAt" < CURRENT_TIMESTAMP - INTERVAL '14 days'
    AND i.quantity>0 AND p.id IN ('sku-12880','sku-26122','sku-29031','sku-09943','sku-20219','sku-80022')
    AND (p."oldPrice" IS NULL OR p."oldPrice"<=p.price)
    AND EXISTS (SELECT 1 FROM "ProductUnit" u WHERE u."productId"=p.id AND u.multiplier=1 AND u."isDefault")
@@ -522,11 +521,11 @@ CREATE TEMP TABLE demo_order_lines (
 WITH candidates AS (
  SELECT p.id,p.name,p."costPrice",p."costKnown",u.id AS unit_id,u.name AS unit_name,u.price,
    i.quantity-i."reservedQuantity" AS stock,
-   row_number() OVER(ORDER BY p."isFeatured" DESC,p.id)::int AS n
+   row_number() OVER(ORDER BY p.id)::int AS n
  FROM "Product" p JOIN "Inventory" i ON i."productId"=p.id
  JOIN LATERAL (SELECT id,name,price,"oldPrice",multiplier FROM "ProductUnit" u
   WHERE u."productId"=p.id ORDER BY multiplier,"isDefault" DESC,"sortOrder",id LIMIT 1) u ON true
- WHERE p.active AND p.category<>'combo' AND NOT p."isNew" AND i.quantity-i."reservedQuantity">0
+ WHERE p.active AND p.category<>'combo' AND p."createdAt" < CURRENT_TIMESTAMP - INTERVAL '14 days' AND i.quantity-i."reservedQuantity">0
   AND u.multiplier=1 AND u.price>0 AND COALESCE(u."oldPrice",0)<=u.price
 ), header AS (
  INSERT INTO demo_order_headers (id,status,customer_no,days_ago)
@@ -703,24 +702,10 @@ JOIN LATERAL (
  ORDER BY "isDefault" DESC,"sortOrder",id LIMIT 1
 ) u ON true;
 
--- Hot is curated, not a substitute for fulfilled sales. Leave featured SKUs
--- distinct from the New, Sale and actual Best Seller fixtures.
-WITH featured AS (
- SELECT p.id FROM "Product" p JOIN "Inventory" i ON i."productId"=p.id
- JOIN LATERAL (SELECT u.price,u."oldPrice" FROM "ProductUnit" u WHERE u."productId"=p.id
-  ORDER BY multiplier,"isDefault" DESC,"sortOrder",id LIMIT 1) s ON true
- WHERE p.active AND p.category<>'combo' AND NOT p."isNew" AND i.quantity>i."reservedQuantity"
-  AND COALESCE(s."oldPrice",0)<=s.price
-  AND NOT EXISTS (SELECT 1 FROM "OrderItem" l JOIN "Order" o ON o.id=l."orderId"
-    WHERE l."productId"=p.id AND o.status='completed')
- ORDER BY p."isFeatured" DESC,p.id LIMIT 2
-)
-UPDATE "Product" p SET "isFeatured"=(p.id IN (SELECT id FROM featured));
-
 -- A real out-of-stock case, without changing the catalog or erasing its stock ledger.
 WITH chosen AS (
  SELECT p.id,i.quantity FROM "Product" p JOIN "Inventory" i ON i."productId"=p.id
- WHERE p.active AND NOT p."isNew" AND NOT p."isFeatured" AND p."oldPrice" IS NULL
+ WHERE p.active AND p."oldPrice" IS NULL
   AND i.quantity>0 AND i."reservedQuantity"=0
   AND NOT EXISTS (SELECT 1 FROM "OrderItem" l WHERE l."productId"=p.id)
   AND NOT EXISTS (SELECT 1 FROM "ComboItem" l WHERE l."productId"=p.id)

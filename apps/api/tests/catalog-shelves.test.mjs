@@ -4,11 +4,16 @@ import { catalogShelf } from '../src/catalog-shelves.ts';
 import { assertDemoTarget } from '../prisma/demo-target.ts';
 
 const ranks=new Map([['p',2]]);
-const base={id:'p',isNew:false,price:10000,oldPrice:null,units:[],inventory:{quantity:5,reservedQuantity:0}};
-test('sales order ranks are independent of Featured; a SKU appears on at most one home shelf', () => {
- assert.deepEqual(catalogShelf(base,ranks),{homeShelf:'best',bestSellerRank:2});
- assert.equal(catalogShelf({...base,isNew:true},ranks).homeShelf,'new');
- assert.equal(catalogShelf({...base,isNew:true,oldPrice:11000},ranks).homeShelf,'sale');
+const OLD=new Date(Date.now()-90*864e5),FRESH=new Date(Date.now()-3*864e5);
+const base={id:'p',createdAt:OLD,price:10000,oldPrice:null,units:[],inventory:{quantity:5,reservedQuantity:0}};
+test('New follows the creation date, Featured and Best follow delivered sales; a SKU appears on at most one home shelf', () => {
+ assert.deepEqual(catalogShelf(base,ranks),{homeShelf:'best',bestSellerRank:2,isNew:false,isFeatured:true});
+ assert.equal(catalogShelf(base,new Map([['p',6]])).isFeatured,false);
+ assert.equal(catalogShelf(base,new Map()).isFeatured,false);
+ assert.equal(catalogShelf({...base,createdAt:new Date(Date.now()-15*864e5)},ranks).isNew,false);
+ assert.equal(catalogShelf({...base,createdAt:new Date(Date.now()-13*864e5)},ranks).isNew,true);
+ assert.equal(catalogShelf({...base,createdAt:FRESH},ranks).homeShelf,'new');
+ assert.equal(catalogShelf({...base,createdAt:FRESH,oldPrice:11000},ranks).homeShelf,'sale');
  assert.equal(catalogShelf({...base,inventory:{quantity:5,reservedQuantity:5}},ranks).homeShelf,null);
 });
 test('pack-only discounts do not make the single-unit card a sale', () => {

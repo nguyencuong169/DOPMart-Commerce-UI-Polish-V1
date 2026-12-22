@@ -16,7 +16,7 @@ const managers=['SUPER_ADMIN','STORE_MANAGER','PRODUCT_MANAGER'];
 const warehouse=['SUPER_ADMIN','STORE_MANAGER','WAREHOUSE_STAFF'];
 function str(v:unknown,max=200){if(typeof v!=='string'||!v.trim()||v.length>max)throw new BadRequestException('Invalid text');return v.trim();}
 function integer(v:unknown,min=0,max=2147483647){if(typeof v!=='number'||!Number.isInteger(v)||v<min||v>max)throw new BadRequestException('Invalid integer');return v;}
-function product(b:any){if(!b||typeof b.active!=='boolean')throw new BadRequestException();const data:any={name:str(b.name),category:str(b.category),price:integer(b.price),active:b.active};if(data.category==='combo')throw new BadRequestException('Combo category is reserved for managed combos');if(b.costPrice!==undefined)data.costPrice=integer(b.costPrice);const extra:Record<string,string|number|boolean|null>={};for(const k of ['unit','brand','origin','shelfLife','calories','sugar','sodium','protein','badge','desc'])if(b[k]!==undefined){if(typeof b[k]!=='string'||b[k].length>(k==='desc'?5000:500))throw new BadRequestException('Invalid '+k);extra[k]=b[k];}for(const k of ['isNew','isFeatured'])if(b[k]!==undefined){if(typeof b[k]!=='boolean')throw new BadRequestException('Invalid '+k);extra[k]=b[k];}if(b.target!==undefined)extra.target=integer(b.target,1,1000000);if(b.imagePath!==undefined)throw new BadRequestException('Use the product image upload endpoint');if(b.oldPrice!==undefined)extra.oldPrice=b.oldPrice===null?null:integer(b.oldPrice);if(b.partnerStoreId!==undefined)extra.partnerStoreId=b.partnerStoreId===null||b.partnerStoreId===''?null:validatePartnerStoreId(b.partnerStoreId);return {...data,...extra};}
+function product(b:any){if(!b||typeof b.active!=='boolean')throw new BadRequestException();const data:any={name:str(b.name),category:str(b.category),price:integer(b.price),active:b.active};if(data.category==='combo')throw new BadRequestException('Combo category is reserved for managed combos');if(b.costPrice!==undefined)data.costPrice=integer(b.costPrice);const extra:Record<string,string|number|boolean|null>={};for(const k of ['unit','brand','origin','shelfLife','calories','sugar','sodium','protein','badge','desc'])if(b[k]!==undefined){if(typeof b[k]!=='string'||b[k].length>(k==='desc'?5000:500))throw new BadRequestException('Invalid '+k);extra[k]=b[k];}if(b.target!==undefined)extra.target=integer(b.target,1,1000000);if(b.imagePath!==undefined)throw new BadRequestException('Use the product image upload endpoint');if(b.oldPrice!==undefined)extra.oldPrice=b.oldPrice===null?null:integer(b.oldPrice);if(b.partnerStoreId!==undefined)extra.partnerStoreId=b.partnerStoreId===null||b.partnerStoreId===''?null:validatePartnerStoreId(b.partnerStoreId);return {...data,...extra};}
 function categoryMeta(b:any){const data:{icon?:string,sortOrder?:number}={};if(b.icon!==undefined){if(typeof b.icon!=='string'||b.icon.length>255)throw new BadRequestException('Invalid icon');const trimmed=b.icon.trim();if(trimmed.startsWith('uploads/')&&(trimmed.includes('\\')||trimmed.split('/').includes('..')||!trimmed.startsWith('uploads/categories/')))throw new BadRequestException('Invalid icon path');data.icon=trimmed;}if(b.sortOrder!==undefined)data.sortOrder=integer(b.sortOrder,0,100000);return data;}
 
 type NormalizedProductUnit = {
@@ -42,9 +42,11 @@ function normalizeProductUnits(raw: unknown): NormalizedProductUnit[] {
   seen.add(key);
   const multiplier = integer(item.multiplier, 1, 100000);
   const price = integer(item.price, 0, 2147483647);
-  const oldPrice = item.oldPrice === undefined || item.oldPrice === null || item.oldPrice === ''
+  // A markdown only exists while the original price is above the selling price.
+  const rawOldPrice = item.oldPrice === undefined || item.oldPrice === null || item.oldPrice === ''
    ? null
    : integer(item.oldPrice, 0, 2147483647);
+  const oldPrice = rawOldPrice !== null && rawOldPrice > price ? rawOldPrice : null;
   const isDefault = Boolean(item.isDefault);
   const sortOrder = item.sortOrder === undefined ? index : integer(item.sortOrder, 0, 1000);
   const id = typeof item.id === 'string' && item.id.trim() ? item.id.trim() : undefined;
@@ -182,6 +184,7 @@ export class InventoryController {
    const baseUnit=units.find(u=>u.multiplier===1)!;
    data.unit=baseUnit.name;
    data.price=baseUnit.price;
+   data.oldPrice=baseUnit.oldPrice;
   }
   const initialStock=b.initialStock===undefined?0:integer(b.initialStock,0,1000000);
   const requestedId=b.id===undefined||b.id===''?null:str(b.id);
@@ -233,7 +236,7 @@ export class InventoryController {
    // Only explicit bulk-import fields are writable. Do not replay status, markdown or flags
    // from the preview snapshot; import is not an activation or inventory operation.
    delete data.active;
-   for(const key of ['oldPrice','isNew','isFeatured','shelfLife','calories','sugar','sodium','protein','badge']) delete data[key];
+   for(const key of ['oldPrice','shelfLife','calories','sugar','sodium','protein','badge']) delete data[key];
    if(data.unit!==undefined) data.unit=str(data.unit,80);
   }else if(writeMode==='preserve'){
    delete data.unit;
@@ -245,6 +248,7 @@ export class InventoryController {
    const baseUnit=units.find(u=>u.multiplier===1)!;
    data.unit=baseUnit.name;
    data.price=baseUnit.price;
+   data.oldPrice=baseUnit.oldPrice;
   }
   const receipt=intent&&productImportReceipt(intent,['update',id,data]);
   return this.db.$transaction(async tx=>{

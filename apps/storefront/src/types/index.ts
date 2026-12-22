@@ -56,6 +56,7 @@ export interface Product {
   badge: string;
   isNew: boolean;
   isFeatured: boolean;
+  createdAt?: string;
   homeShelf?: 'new' | 'sale' | 'best' | null;
   bestSellerRank?: number | null;
   desc: string;

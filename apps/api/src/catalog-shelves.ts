@@ -1,7 +1,11 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
+import { isNewProduct } from './commerce-domain.ts';
+
+/** "Nổi bật" = the top sellers of the last 30 days, by physical pieces delivered. */
+export const FEATURED_TOP_SELLERS = 5;
 
 type ShelfProduct = {
- id:string; isNew:boolean; price:number; oldPrice:number|null;
+ id:string; createdAt:Date; price:number; oldPrice:number|null;
  units:{id:string; multiplier:number; price:number; oldPrice:number|null; isDefault:boolean; sortOrder:number}[];
  inventory:{quantity:number; reservedQuantity:number}|null;
 };
@@ -26,7 +30,8 @@ export async function rankCatalogSales(db: Pick<PrismaClient | Prisma.Transactio
  return new Map(ranked.map(({id},i)=>[id,i+1]));
 }
 
-export function catalogShelf(p: ShelfProduct, ranks: ReadonlyMap<string, number>) {
+export function catalogShelf(p: ShelfProduct, ranks: ReadonlyMap<string, number>, now = new Date()) {
+ const isNew = isNewProduct(p.createdAt, now);
  const smallest = p.units.filter(u=>u.multiplier>0&&u.price>=0).sort((a,b)=>
   a.multiplier-b.multiplier || Number(b.isDefault)-Number(a.isDefault) || a.sortOrder-b.sortOrder ||
   (a.id===b.id?0:a.id<b.id?-1:1))[0];
@@ -35,6 +40,6 @@ export function catalogShelf(p: ShelfProduct, ranks: ReadonlyMap<string, number>
  const rank = ranks.get(p.id);
  // Shelf precedence is shared across both storefronts.
  const homeShelf: Shelf|null = stock < (smallest?.multiplier??1) ? null :
-  old!==null && old>price ? 'sale' : p.isNew ? 'new' : rank!==undefined ? 'best' : null;
- return {homeShelf,bestSellerRank:homeShelf==='best'?rank!:null};
+  old!==null && old>price ? 'sale' : isNew ? 'new' : rank!==undefined ? 'best' : null;
+ return {homeShelf,bestSellerRank:homeShelf==='best'?rank!:null,isNew,isFeatured:rank!==undefined&&rank<=FEATURED_TOP_SELLERS};
 }

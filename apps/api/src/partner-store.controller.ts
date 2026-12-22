@@ -84,7 +84,7 @@ export class PartnerStoreController {
             inventory: true,
             units: { orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] },
           },
-          orderBy: [{ isFeatured: 'desc' }, { isNew: 'desc' }, { id: 'asc' }],
+          orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
         },
       },
       orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
@@ -117,7 +117,7 @@ export class PartnerStoreController {
             inventory: true,
             units: { orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] },
           },
-          orderBy: [{ isFeatured: 'desc' }, { isNew: 'desc' }, { id: 'asc' }],
+          orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
         },
       },
     });

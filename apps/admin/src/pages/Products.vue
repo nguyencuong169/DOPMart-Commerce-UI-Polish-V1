@@ -101,7 +101,34 @@ function draftUnits(product: AdminProduct) {
     : { name: product.baseUnit ?? "", multiplier: 1, price: NaN, isDefault: units.length === 0, sortOrder: 0 }, ...units];
 }
 
+// Browser validation bubbles are English by default; keep the form in Vietnamese.
+function vietnameseInvalid(event: Event) {
+  const field = event.target as HTMLInputElement | HTMLSelectElement | null;
+  if (!field?.validity) return;
+  const v = field.validity;
+  field.setCustomValidity(
+    v.valueMissing ? (field instanceof HTMLSelectElement ? "Vui lòng chọn một mục." : "Vui lòng nhập thông tin này.")
+    : v.rangeUnderflow || v.rangeOverflow ? "Giá trị nằm ngoài khoảng cho phép."
+    : v.stepMismatch || v.badInput ? "Vui lòng nhập số nguyên hợp lệ."
+    : v.tooLong ? "Nội dung quá dài." : "Giá trị chưa hợp lệ.",
+  );
+}
+function clearInvalid(event: Event) {
+  (event.target as HTMLInputElement | null)?.setCustomValidity?.("");
+}
+// An emptied number input yields "" – treat it as "no markdown".
+function cleanOldPrice(value: unknown): number | null {
+  if (value === null || value === undefined || value === "") return null;
+  return typeof value === "number" ? value : Number(value);
+}
 const draft = ref<AdminProduct | null>(null);
+const baseOldPrice = computed<number | "">({
+  get: () => draft.value?.units?.find((unit) => unit.multiplier === 1)?.oldPrice ?? "",
+  set: (value) => {
+    const base = draft.value?.units?.find((unit) => unit.multiplier === 1);
+    if (base) base.oldPrice = cleanOldPrice(value);
+  },
+});
 const editingId = ref<string | null>(null);
 let initialUnitSignature = "";
 const unitSignature = (units: NonNullable<AdminProduct["units"]>) => JSON.stringify(units.map(({ name, multiplier, price, oldPrice, isDefault }) => [name.trim(), multiplier, price, oldPrice ?? null, !!isDefault]));
@@ -315,6 +342,7 @@ async function save() {
   ).map((unit, idx) => ({
     ...unit,
     name: unit.name.trim(),
+    oldPrice: cleanOldPrice(unit.oldPrice),
     sortOrder: idx,
   }));
   const baseUnit = normalizedUnits.find((unit) => unit.multiplier === 1);
@@ -336,6 +364,13 @@ async function save() {
       "Mỗi sản phẩm cần đơn vị cơ sở (hệ số 1) và các đơn vị có tên không trùng, hệ số quy đổi >= 1, giá hợp lệ.";
     return;
   }
+  const badMarkdown = normalizedUnits.find(
+    (unit) => Number.isNaN(unit.oldPrice) || (unit.oldPrice !== null && (!Number.isSafeInteger(unit.oldPrice) || unit.oldPrice <= unit.price)),
+  );
+  if (badMarkdown) {
+    error.value = `Giá gốc của "${badMarkdown.name}" phải là số nguyên cao hơn giá bán. Để trống nếu không giảm giá.`;
+    return;
+  }
   const payload = {
     ...draft.value,
     id: draft.value.id.trim(),
@@ -343,6 +378,7 @@ async function save() {
     active: draft.value.selling,
     unit: baseUnit.name,
     price: baseUnit.price,
+    oldPrice: baseUnit.oldPrice,
     units: normalizedUnits,
   };
   if (
@@ -541,8 +577,6 @@ function edit(p?: AdminProduct) {
         sku: "",
         active: true,
         oldPrice: null,
-        isNew: false,
-        isFeatured: false,
         desc: "",
         unit: "",
         units: [
@@ -1561,6 +1595,8 @@ watchEffect(() => shellActions.setActions([
             <form
               :key="editingId ?? 'new-product'"
               @submit.prevent="save"
+              @invalid.capture="vietnameseInvalid"
+              @input="clearInvalid"
               id="product-edit-form"
               class="pos-form-grid"
             >
@@ -1613,6 +1649,18 @@ watchEffect(() => shellActions.setActions([
                       Gian hàng: {{ st.name }}{{ st.status === "PAUSED" ? " (Đang tạm nghỉ)" : st.status === "ARCHIVED" ? " (Đã lưu trữ)" : "" }}
                     </option>
                   </select>
+                </div>
+                <div class="pos-field">
+                  <label for="product-brand">Thương hiệu</label>
+                  <input id="product-brand" v-model="draft.brand" type="text" maxlength="500" class="pos-input" placeholder="Ví dụ: Vinamilk" />
+                </div>
+                <div class="pos-field">
+                  <label for="product-origin">Xuất xứ</label>
+                  <input id="product-origin" v-model="draft.origin" type="text" maxlength="500" class="pos-input" placeholder="Ví dụ: Việt Nam" />
+                </div>
+                <div class="pos-field full">
+                  <label for="product-desc">Mô tả</label>
+                  <textarea id="product-desc" v-model="draft.desc" rows="3" maxlength="5000" class="pos-input" placeholder="Mô tả ngắn hiển thị ở trang chi tiết sản phẩm"></textarea>
                 </div>
               </fieldset>
               <fieldset class="product-form-section product-price-section">
@@ -1670,6 +1718,22 @@ watchEffect(() => shellActions.setActions([
                     >Tự tính từ phiếu nhập kho.</small
                   >
                 </div>
+                <div class="pos-field">
+                  <label for="product-old-price">Giá gốc trước giảm <small>(đ)</small></label>
+                  <input
+                    type="number"
+                    id="product-old-price"
+                    v-model.number="baseOldPrice"
+                    min="0"
+                    step="1"
+                    class="pos-input mono"
+                    placeholder="Để trống nếu không giảm giá"
+                  />
+                  <small v-if="baseOldPrice !== '' && Number(baseOldPrice) > draft.price" class="text-dim">
+                    Đang giảm {{ Math.round((1 - draft.price / Number(baseOldPrice)) * 100) }}% · hiện ở kệ Khuyến mãi.
+                  </small>
+                  <small v-else-if="baseOldPrice !== ''" class="product-price-warning">Giá gốc phải cao hơn giá bán.</small>
+                </div>
                 <div class="pos-field full">
                   <label for="product-unit">Đơn vị cơ sở</label>
                   <input
@@ -1714,6 +1778,18 @@ watchEffect(() => shellActions.setActions([
                         min="0"
                         step="1"
                         class="pos-input mono"
+                      />
+                    </label>
+                    <label class="uom-admin-field">
+                      <span>Giá gốc (đ)</span>
+                      <input
+                        :value="unit.oldPrice ?? ''"
+                        type="number"
+                        min="0"
+                        step="1"
+                        class="pos-input mono"
+                        placeholder="Không giảm"
+                        @input="unit.oldPrice = cleanOldPrice(($event.target as HTMLInputElement).value)"
                       />
                     </label>
                     <button
@@ -1779,6 +1855,7 @@ watchEffect(() => shellActions.setActions([
                     <option value="0">Ngừng bán</option>
                   </select>
                 </div>
+                <small class="pos-field full text-dim">Nhãn "Mới" tự gắn 14 ngày sau khi tạo. "Bán chạy" và "Nổi bật" tự tính theo số lượng đã giao 30 ngày, không cần chọn tay.</small>
               </fieldset>
               <fieldset class="product-form-section">
                 <legend>Ảnh sản phẩm</legend>
@@ -3184,7 +3261,7 @@ tbody tr:hover td {
 .product-unit-editor-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
 .uom-admin-row {
   display: grid;
-  grid-template-columns: minmax(128px, 1.35fr) minmax(80px, .68fr) minmax(100px, 1fr) auto;
+  grid-template-columns: minmax(128px, 1.35fr) minmax(80px, .68fr) minmax(100px, 1fr) minmax(100px, 1fr) auto;
   gap: 7px;
   align-items: end;
   padding: 8px;
