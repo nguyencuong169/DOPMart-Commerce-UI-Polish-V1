@@ -83,6 +83,7 @@ const svg = (id,c='') => `<svg class="ico ${c}" aria-hidden="true"><use href="#$
 const btn = (act,label,style='main',attrs='') => `<button class="btn ${style}" data-act="${act}" ${attrs}>${label}</button>`
 const icon = (act,label,name,id='',cls='') => `<button type="button" class="icon-btn ${cls}" aria-label="${html(label)}" title="${html(label)}" data-act="${act}" data-id="${id}">${svg(name)}</button>`
 const viewport=$('#viewport'),stage=$('#stage'),drawer=$('#drawer-host'),groupCheckoutHost=$('#group-checkout-host'),toast=$('#toast')
+const showFormError=(feedback,message)=>{feedback.error=message;nextTick(()=>$('.form-error',drawer)?.scrollIntoView({block:'nearest'}))}
 const compactHeader=matchMedia('(max-width:800px),(max-width:1000px) and (max-aspect-ratio:11/10),(orientation:landscape) and (max-height:525px)')
 const mobile=matchMedia('(max-width:740px),(max-aspect-ratio:11/10)')
 const reduce=matchMedia('(prefers-reduced-motion:reduce)')
@@ -2602,7 +2603,7 @@ function openLiveAdEditor(post){
    const failed=photos.dirty()?await photos.sync(ctx.session,saved.id,text=>{feedback.step=text}):0
    photos.release()
    if(stillAdDialog(ctx))showAds('mine',failed?'Đã lưu tin, nhưng '+failed+' ảnh chưa cập nhật được. Bấm Sửa để thử lại.':post?'Đã cập nhật tin.':'Đã đăng tin lên bảng tin văn phòng.')
-  }catch(e){if(stillAdDialog(ctx))feedback.error=e.message+' Nội dung vẫn ở đây. Nếu tin đã thay đổi, quay lại bảng tin để kiểm tra.'}
+  }catch(e){if(stillAdDialog(ctx))showFormError(feedback,e.message+' Nội dung vẫn ở đây. Nếu tin đã thay đổi, quay lại bảng tin để kiểm tra.')}
   finally{feedback.busy=false;feedback.step=''}
  },{initialValues:{type:adTypes[0],title:'',body:'',contact:'',...post,detail:post?.detail??''}},[
   h(photos.View),h('span',{class:'help'},'Tin hiển thị trong 7 ngày; bạn có thể sửa hoặc kết thúc bất cứ lúc nào.'),h(ErrorView)
@@ -2629,7 +2630,7 @@ function openLiveReport(post){
   try{
    await classifieds.report(ctx.session,post.id,values.reason)
    if(stillAdDialog(ctx))showAds('all','Đã gửi báo cáo và ẩn tin khỏi bảng tin của bạn.')
-  }catch(e){if(stillAdDialog(ctx))feedback.error=e.message}
+  }catch(e){if(stillAdDialog(ctx))showFormError(feedback,e.message)}
   finally{feedback.busy=false}
  },{initialValues:{reason:reportReasons[0]}})
  ctx=startAdDialog('Báo cáo & ẩn tin rao',stack([h('h3',post.title),form,
@@ -2646,7 +2647,7 @@ async function changeLiveAd(post,action,ctx,feedback=board){
    delete:'Đã xóa tin.',finish:'Tin đã ẩn khỏi bảng tin.',renew:'Đã đăng lại trong 7 ngày.',restore:'Đã hiện lại các tin đã ẩn.'
   })[action])
  }catch(e){
-  if(stillAdDialog(ctx))feedback.error=e.message+' Hãy quay lại bảng tin hoặc tải lại để kiểm tra.'
+  if(stillAdDialog(ctx))showFormError(feedback,e.message+' Hãy quay lại bảng tin hoặc tải lại để kiểm tra.')
  }finally{feedback.busy=false}
 }
 function liveAdAction(action,b){
