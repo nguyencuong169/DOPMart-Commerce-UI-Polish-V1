@@ -1,6 +1,6 @@
 import { checkSession, staff } from './auth';
 import { canManageAnnouncements } from './utils/announcementCampaign';
-import { createRouter, createWebHistory } from 'vue-router';
+import { createMemoryHistory, createRouter, createWebHistory } from 'vue-router';
 
 export const sections = [
   { path: '/', name: 'Tổng quan' },
@@ -20,7 +20,7 @@ export const sections = [
 ];
 
 const router = createRouter({
-  history: createWebHistory(),
+  history: typeof window === 'undefined' ? createMemoryHistory() : createWebHistory(),
   routes: [
     { path: '/login', component: () => import('./pages/Login.vue') },
     ...sections.map((s, i) => ({
@@ -55,6 +55,16 @@ const permissions: Record<string, string[]> = {
   STAFF: ['/'],
 };
 
+export function safeRedirectTarget(raw: unknown): string {
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  if (typeof value !== 'string') return '/';
+  const trimmed = value.trim();
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.startsWith('/\\')) return '/';
+  const pathname = trimmed.split(/[?#]/, 1)[0];
+  if (!sections.some(section => section.path === pathname)) return '/';
+  return trimmed;
+}
+
 export function canVisit(path: string) {
   if (path === '/announcements') return canManageAnnouncements(staff.value?.role);
   return staff.value?.role === 'SUPER_ADMIN' || (permissions[staff.value?.role || ''] || []).includes(path);
@@ -62,9 +72,18 @@ export function canVisit(path: string) {
 
 router.beforeEach(async (to) => {
   if (to.path === '/login') {
-    return staff.value && await checkSession() ? '/' : true;
+    if (staff.value && await checkSession()) {
+      const target = safeRedirectTarget(to.query.redirect);
+      const pathname = target.split(/[?#]/, 1)[0];
+      return canVisit(pathname) ? target : '/';
+    }
+    return true;
   }
-  if (!await checkSession()) return '/login';
+  if (!await checkSession()) {
+    return to.fullPath && to.fullPath !== '/'
+      ? { path: '/login', query: { redirect: to.fullPath } }
+      : '/login';
+  }
   return canVisit(to.path) ? true : '/';
 });
 

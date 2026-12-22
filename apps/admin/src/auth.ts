@@ -48,10 +48,10 @@ function clearSession() {
   removeStorageItem('dopmart_staff');
 }
 
-async function request(path: string, body?: unknown, useAuth = true) {
+async function request(path: string, body?: unknown, token = access) {
   const headers: Record<string, string> = {};
   if (!(body instanceof FormData)) headers['Content-Type'] = 'application/json';
-  if (useAuth && access) headers.Authorization = 'Bearer ' + access;
+  if (token) headers.Authorization = 'Bearer ' + token;
   const r = await fetch(base + path, {
     method: body === undefined ? 'GET' : 'POST',
     headers,
@@ -61,16 +61,27 @@ async function request(path: string, body?: unknown, useAuth = true) {
   return r.json();
 }
 
-export async function login(email: string, password: string) {
-  const t = await request('/auth/login', { email, password }, false);
-  sessionEpoch++;
-  access = t.accessToken;
-  refresh = t.refreshToken;
+function sessionChanged() {
+  return new AdminRequestError('Phiên đăng nhập đã thay đổi', 401);
+}
+
+function useVerifiedSession(tokens: { accessToken: string; refreshToken: string }, profile: NonNullable<typeof staff.value>) {
+  access = tokens.accessToken;
+  refresh = tokens.refreshToken;
+  sessionVerifiedAt = Date.now();
   setStorageItem('dopmart_access', access);
   setStorageItem('dopmart_refresh', refresh);
-  staff.value = await request('/auth/session');
-  sessionVerifiedAt = Date.now();
-  setStorageItem('dopmart_staff', JSON.stringify(staff.value));
+  setStorageItem('dopmart_staff', JSON.stringify(profile));
+  staff.value = profile;
+}
+
+export async function login(email: string, password: string) {
+  const epoch = ++sessionEpoch;
+  const tokens = await request('/auth/login', { email, password }, '');
+  if (epoch !== sessionEpoch) throw sessionChanged();
+  const profile = await request('/auth/session', undefined, tokens.accessToken);
+  if (epoch !== sessionEpoch) throw sessionChanged();
+  useVerifiedSession(tokens, profile);
 }
 
 function refreshSession(): Promise<boolean> {
@@ -83,15 +94,11 @@ function refreshSession(): Promise<boolean> {
   }
   refreshTask = (async () => {
     try {
-      const t = await request('/auth/refresh', { refreshToken: token }, false);
-      if (epoch !== sessionEpoch) return Boolean(access && staff.value);
-      access = t.accessToken;
-      refresh = t.refreshToken;
-      setStorageItem('dopmart_access', access);
-      setStorageItem('dopmart_refresh', refresh);
-      staff.value = await request('/auth/session');
-      sessionVerifiedAt = Date.now();
-      setStorageItem('dopmart_staff', JSON.stringify(staff.value));
+      const tokens = await request('/auth/refresh', { refreshToken: token }, '');
+      if (epoch !== sessionEpoch) return false;
+      const profile = await request('/auth/session', undefined, tokens.accessToken);
+      if (epoch !== sessionEpoch) return false;
+      useVerifiedSession(tokens, profile);
       return true;
     } catch {
       if (epoch === sessionEpoch) clearSession();
@@ -130,17 +137,17 @@ export async function checkSession(force = false): Promise<boolean> {
 }
 
 export async function logout() {
-  try {
-    if (access) await request('/auth/logout', {});
-  } finally {
-    clearSession();
-  }
+  const token = access;
+  clearSession();
+  if (token) await request('/auth/logout', {}, token);
 }
 
 /** Connect with the current staff token. Refreshes once on 401 so idle streams recover cleanly. */
 export async function connectAdminNotificationEvents(staffId: string, signal: AbortSignal): Promise<Response> {
   signal.throwIfAborted();
   if (!access || staff.value?.id !== staffId) throw new DOMException('Phiên đã thay đổi', 'AbortError');
+  const epoch = sessionEpoch;
+  const original = access;
   const open = () => fetch(base + '/admin/notifications/events', {
     headers: { Accept: 'text/event-stream', Authorization: 'Bearer ' + access },
     cache: 'no-store',
@@ -150,9 +157,11 @@ export async function connectAdminNotificationEvents(staffId: string, signal: Ab
   const response = await open();
   if (response.status !== 401) return response;
   await response.body?.cancel().catch(() => undefined);
-  const refreshed = await refreshSession();
   signal.throwIfAborted();
-  if (!refreshed || !access || staff.value?.id !== staffId) {
+  if (epoch !== sessionEpoch) return response;
+  const refreshed = access !== original || await refreshSession();
+  signal.throwIfAborted();
+  if (!refreshed || epoch !== sessionEpoch || !access || staff.value?.id !== staffId) {
     throw new DOMException('Phiên đã thay đổi', 'AbortError');
   }
   return open();
@@ -178,9 +187,16 @@ async function parseAdminError(r: Response): Promise<AdminRequestError> {
 }
 
 export async function adminRequest<T>(path: string, method = 'GET', body?: unknown, signal?: AbortSignal): Promise<T> {
+  const epoch = sessionEpoch;
+  const assertCurrent = () => {
+    signal?.throwIfAborted();
+    if (epoch !== sessionEpoch) throw sessionChanged();
+  };
   if (!access && !await checkSession()) {
-    throw new AdminRequestError('Ph\u00ean \u0111\u0103ng nh\u1eadp h\u1ebft h\u1ea1n', 401);
+    throw new AdminRequestError('Phiên đăng nhập hết hạn', 401);
   }
+  assertCurrent();
+  const sentToken = access;
   const send = () => fetch(base + '/admin' + path, {
     method,
     signal,
@@ -188,11 +204,18 @@ export async function adminRequest<T>(path: string, method = 'GET', body?: unkno
     body: body === undefined ? undefined : body instanceof FormData ? body : JSON.stringify(body),
   });
   let r = await send();
+  assertCurrent();
   if (r.status === 401) {
-    const refreshed = await refreshSession();
-    if (!refreshed) throw new AdminRequestError('Ph\u00ean \u0111\u0103ng nh\u1eadp h\u1ebft h\u1ea1n', 401);
+    await r.body?.cancel().catch(() => undefined);
+    assertCurrent();
+    const refreshed = access !== sentToken || await refreshSession();
+    if (!refreshed) throw new AdminRequestError('Phiên đăng nhập hết hạn', 401);
+    assertCurrent();
     r = await send();
+    assertCurrent();
   }
   if (!r.ok) throw await parseAdminError(r);
-  return r.json() as Promise<T>;
+  const result = await r.json() as T;
+  assertCurrent();
+  return result;
 }

@@ -2,7 +2,7 @@
 import AdminNotifications from './components/common/AdminNotifications.vue';
 import PosToast from './components/common/PosToast.vue';
 import { useRoute } from 'vue-router';
-import { computed, provide, ref, watch } from 'vue';
+import { computed, onMounted, onUnmounted, provide, ref, watch } from 'vue';
 import { provideAdminEvents } from './composables/useAdminEvents';
 import { provideHeaderRoot } from './composables/useHeaderActions';
 import AdminShell, { type NavItemConfig } from './components/common/AdminShell.vue';
@@ -91,13 +91,22 @@ const navItems = computed(() =>
   allNavItems.filter((item) => ['/announcements', '/classifieds'].includes(item.to) ? canVisit(item.to) : !staff.value || canVisit(item.to))
 );
 
+const todayTick = ref(Date.now());
+let todayTimer: ReturnType<typeof setInterval> | undefined;
+onMounted(() => {
+  todayTimer = setInterval(() => { todayTick.value = Date.now(); }, 60_000);
+});
+onUnmounted(() => {
+  clearInterval(todayTimer);
+});
+
 const todayLabel = computed(() =>
   new Intl.DateTimeFormat('vi-VN', {
     timeZone: 'Asia/Ho_Chi_Minh',
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
-  }).format(new Date())
+  }).format(new Date(todayTick.value))
 );
 </script>
 

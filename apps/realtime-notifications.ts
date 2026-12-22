@@ -4,6 +4,7 @@ export function subscribeNotificationEvents(
   connect: (signal: AbortSignal) => Promise<Response>,
   onChange: () => void,
   onSignal?: (kind: string) => void,
+  options: { stopOnAuthError?: boolean } = {},
 ): () => void {
   const idleMs = 40_000;
   const maxDelay = 30_000;
@@ -24,6 +25,11 @@ export function subscribeNotificationEvents(
     armIdle();
     try {
       const response = await connect(attempt.signal);
+      if (options.stopOnAuthError && (response.status === 401 || response.status === 403)) {
+        stopped = true;
+        await response.body?.cancel().catch(() => undefined);
+        return;
+      }
       if (!response.ok || !response.body || !response.headers.get('content-type')?.includes('text/event-stream')) {
         await response.body?.cancel();
         return;

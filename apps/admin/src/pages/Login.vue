@@ -3,8 +3,9 @@ import { nextTick, ref } from "vue";
 import PosModalSheet from "../components/common/PosModalSheet.vue";
 import {useToast} from "../composables/useToast";
 const {showToast}=useToast();
-import { useRouter } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import { login } from "../auth";
+import { safeRedirectTarget } from "../router";
 
 const email = ref("");
 const password = ref("");
@@ -20,6 +21,7 @@ const emailField = ref<HTMLInputElement | null>(null);
 const passwordField = ref<HTMLInputElement | null>(null);
 const alertBanner = ref<HTMLElement | null>(null);
 
+const route = useRoute();
 const router = useRouter();
 
 const emailErr = ref(false);
@@ -93,7 +95,7 @@ async function submit() {
   try {
     await login(e, p);
     showToast("Đã đăng nhập");
-    await router.replace("/");
+    await router.replace(safeRedirectTarget(route.query.redirect));
   } catch (error: unknown) {
     triggerShake();
     const status = error instanceof Error ? error.message.match(/\((\d{3})\)$/)?.[1] : undefined;

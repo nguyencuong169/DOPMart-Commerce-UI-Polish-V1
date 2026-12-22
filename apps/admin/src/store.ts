@@ -1,7 +1,7 @@
 import { defineStore } from "pinia";
-import { ref, computed } from "vue";
+import { ref, computed, watch } from "vue";
 import { validateProduct, type AdminProduct } from "./domain";
-import { adminRequest } from "./auth";
+import { adminRequest, staff } from "./auth";
 import { productSavePayload, type ProductSaveOptions } from "./utils/productSavePayload";
 import { promotionTerms } from "./utils/promotionEdit";
 import type {
@@ -62,6 +62,20 @@ export const useAdmin = defineStore("admin", () => {
 
   const lowStock = computed(() => products.value.filter((p) => p.active && p.stock < p.target).length),
     activeCount = computed(() => products.value.filter((p) => p.active).length);
+
+  function reset() {
+    products.value = [];
+    categories.value = [];
+    combos.value = [];
+    comboError.value = "";
+    promotions.value = [];
+    promotionError.value = "";
+    partnerStores.value = [];
+    partnerStoreError.value = "";
+    error.value = "";
+  }
+
+  watch([() => staff.value?.id, () => staff.value?.role], reset, { flush: "sync" });
 
   async function load(options?: { skipPartnerStores?: boolean }) {
     try {
@@ -208,7 +222,7 @@ export const useAdmin = defineStore("admin", () => {
   }
 
   async function updateCombo(id: string, data: Partial<Combo>) {
-    const res = await adminRequest<Combo>(`/combos/${id}`, "PUT", data);
+    const res = await adminRequest<Combo>(`/combos/${encodeURIComponent(id)}`, "PUT", data);
     const idx = combos.value.findIndex((c) => c.id === id);
     if (idx >= 0) combos.value[idx] = res;
     return res;
@@ -222,7 +236,7 @@ export const useAdmin = defineStore("admin", () => {
   }
 
   async function removeCombo(id: string) {
-    await adminRequest(`/combos/${id}`, "DELETE");
+    await adminRequest(`/combos/${encodeURIComponent(id)}`, "DELETE");
     combos.value = combos.value.filter((c) => c.id !== id);
   }
 
@@ -292,6 +306,7 @@ export const useAdmin = defineStore("admin", () => {
     error,
     lowStock,
     activeCount,
+    reset,
     load,
     loadPartnerStores,
     createPartnerStore,

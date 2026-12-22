@@ -123,3 +123,64 @@ describe('Admin auth single-flight refresh and 401 retry', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('Admin session boundaries', () => {
+  const oldStaff = { id: 'a', name: 'QA A', email: 'a@example.invalid', role: 'SUPER_ADMIN' };
+  const newStaff = { id: 'b', name: 'QA B', email: 'b@example.invalid', role: 'SALES_STAFF' };
+
+  it('does not replay a previous session write after a different staff member logs in', async () => {
+    const storage = createMemoryStorage({
+      dopmart_access: 'old-access', dopmart_refresh: 'old-refresh', dopmart_staff: JSON.stringify(oldStaff),
+    });
+    vi.stubGlobal('localStorage', storage);
+    let finish!: (value: Response) => void;
+    const delayed = new Promise<Response>(resolve => { finish = resolve; });
+    const writeTokens: unknown[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (input, init) => {
+      const auth = init?.headers?.Authorization;
+      switch (String(input)) {
+        case '/api/admin/products': writeTokens.push(auth); return delayed;
+        case '/api/auth/login': return jsonResponse({ accessToken: 'new-access', refreshToken: 'new-refresh' });
+        case '/api/auth/session': return jsonResponse(newStaff);
+        default: return jsonResponse({}, 500);
+      }
+    }));
+    const { adminRequest, login, staff } = await import('../src/auth');
+    const write = adminRequest('/products', 'POST', {});
+    const rejected = expect(write).rejects.toMatchObject({ status: 401 });
+    await login('b@example.invalid', 'fixture-password');
+    finish(jsonResponse({}, 401));
+    await rejected;
+    expect(writeTokens).toEqual(['Bearer old-access']);
+    expect(staff.value?.id).toBe('b');
+  });
+
+  it('cannot restore the staff profile if logout happens during refresh verification', async () => {
+    const storage = createMemoryStorage({
+      dopmart_access: 'old-access', dopmart_refresh: 'old-refresh', dopmart_staff: JSON.stringify(oldStaff),
+    });
+    vi.stubGlobal('localStorage', storage);
+    let finish!: (value: Response) => void;
+    const delayed = new Promise<Response>(resolve => { finish = resolve; });
+    const fetchMock = vi.fn(async input => {
+      switch (String(input)) {
+        case '/api/admin/products': return jsonResponse({}, 401);
+        case '/api/auth/refresh': return jsonResponse({ accessToken: 'rotated-access', refreshToken: 'rotated-refresh' });
+        case '/api/auth/session': return delayed;
+        case '/api/auth/logout': return jsonResponse({});
+        default: return jsonResponse({}, 500);
+      }
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const { adminRequest, logout, staff } = await import('../src/auth');
+    const read = adminRequest('/products');
+    const rejected = expect(read).rejects.toMatchObject({ status: 401 });
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/auth/session', expect.anything()));
+    await logout();
+    finish(jsonResponse(oldStaff));
+    await rejected;
+    expect(staff.value).toBeNull();
+    expect(storage.getItem('dopmart_staff')).toBeNull();
+    expect(storage.getItem('dopmart_access')).toBeNull();
+  });
+});

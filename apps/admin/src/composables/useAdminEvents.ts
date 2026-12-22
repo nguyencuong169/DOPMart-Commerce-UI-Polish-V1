@@ -23,6 +23,7 @@ export function provideAdminEvents(session: () => { id: string; role: string } |
         if (event === "dashboard-resync" || event === "dashboard-orders" ||
           event === "dashboard-stock" || event === "dashboard-finance") emit(event);
       },
+      { stopOnAuthError: true },
     );
     onCleanup(close);
   }, { immediate: true, flush: "sync" });

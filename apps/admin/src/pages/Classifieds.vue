@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { AdminRequestError, adminRequest, staff } from '../auth';
+import { latestRequest } from '../composables/periodFilter';
 import PosButton from '../components/common/PosButton.vue';
 import PosError from '../components/common/PosError.vue';
 import PosModalSheet from '../components/common/PosModalSheet.vue';
@@ -33,21 +34,35 @@ const modalOpen = ref(false);
 const removing = ref(false);
 const restoringId = ref('');
 const when = (ms: number) => orderDateTime(new Date(ms).toISOString());
+const nextRequest = latestRequest();
 
 async function load(page = data.value.page) {
+  const isLatest = nextRequest();
   loading.value = true;
   error.value = '';
   try {
-    data.value = await adminRequest<Page>(`/classifieds?page=${page}&view=${view.value}`);
+    const result = await adminRequest<Page>(`/classifieds?page=${page}&view=${view.value}`);
+    if (!isLatest()) return;
+    if (result.items.length === 0 && page > 1) {
+      await load(page - 1);
+      return;
+    }
+    data.value = result;
   } catch (e) {
+    if (!isLatest()) return;
     error.value = e instanceof AdminRequestError && e.status === 403 ? 'Bạn không có quyền xem báo cáo rao vặt.' : 'Chưa tải được báo cáo. Thử lại sau.';
   } finally {
-    loading.value = false;
+    if (isLatest()) loading.value = false;
   }
 }
+
+watch(modalOpen, (open) => {
+  if (!open && !removing.value) target.value = null;
+});
 function setView(next: View) {
   if (view.value === next) return;
   view.value = next;
+  data.value = { items: [], page: 1, hasMore: false };
   void load(1);
 }
 async function restore(post: ReportedPost) {
@@ -85,9 +100,11 @@ async function confirmRemove() {
     await load();
   } finally {
     removing.value = false;
+    if (!modalOpen.value) target.value = null;
   }
 }
 onMounted(() => { if (permitted.value) void load(1); });
+onUnmounted(() => { nextRequest(); });
 </script>
 
 <template>

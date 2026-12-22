@@ -62,12 +62,9 @@ function restoreAttempt() {
   } catch { /* Storage may be disabled. */ }
 }
 
-watch(attemptKey, () => {
-  pending.value = null;
-  restoreAttempt();
-});
-
 const error = ref('');
+const userEditedCost = ref(false);
+let productsLoadGeneration = 0;
 
 const emptyForm = () => ({
   productId: '',
@@ -98,8 +95,14 @@ const projectedCost = computed(() => preview.value?.nextCost ?? null);
 const projectedRetailPrice = computed(() => preview.value?.nextPrice ?? null);
 
 async function loadProducts() {
+  const gen = ++productsLoadGeneration;
+  const key = attemptKey.value;
+  if (catalog.products.length && !products.value.length) {
+    products.value = catalog.products.map((x) => ({ ...x }));
+  }
   try {
     const p = await adminRequest<any[]>('/products');
+    if (gen !== productsLoadGeneration || !props.isOpen || attemptKey.value !== key) return;
     products.value = p.map((x) => ({
       ...x,
       stock: x.inventory?.quantity ?? x.stock ?? 0,
@@ -107,15 +110,19 @@ async function loadProducts() {
       costKnown: x.costKnown ?? false,
     }));
     const current = products.value.find((x) => x.id === form.value.productId);
-    if (!locked.value && form.value.unitCost === 0 && current?.costKnown) form.value.unitCost = current.costPrice ?? 0;
+    if (!locked.value && !userEditedCost.value && form.value.unitCost === 0 && current?.costKnown) {
+      form.value.unitCost = current.costPrice ?? 0;
+    }
   } catch {
-    if (!error.value) error.value = 'Không tải được danh sách sản phẩm';
+    if (gen !== productsLoadGeneration || !props.isOpen) return;
+    if (!error.value && !products.value.length) error.value = 'Không tải được danh sách sản phẩm';
   }
 }
 
 watch(
   () => form.value.productId,
   (nextId) => {
+    userEditedCost.value = false;
     const current = products.value.find((x) => x.id === nextId);
     if (!locked.value) form.value.unitCost = current?.costKnown ? current.costPrice ?? 0 : 0;
   },
@@ -124,7 +131,11 @@ watch(
 watch(
   () => props.isOpen,
   (open) => {
-    if (!open) return;
+    if (!open) {
+      productsLoadGeneration++;
+      return;
+    }
+    userEditedCost.value = false;
     restoreAttempt();
     const draft = pending.value?.draft;
     if (draft) {
@@ -149,6 +160,14 @@ watch(
   },
   { immediate: true },
 );
+
+watch(attemptKey, () => {
+  productsLoadGeneration++;
+  products.value = [];
+  pending.value = null;
+  restoreAttempt();
+  if (props.isOpen) emit('update:isOpen', false);
+}, { flush: 'sync' });
 
 async function handleConfirm() {
   if (loading.value) return;
@@ -266,6 +285,7 @@ function handleCancel() {
               type="number"
               :id="`${fieldId}-unit-cost`"
               v-model.number="form.unitCost"
+              @input="userEditedCost = true"
               :disabled="locked"
               min="0"
               step="1"
