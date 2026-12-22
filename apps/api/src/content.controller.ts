@@ -1,3 +1,4 @@
+import { availablePublicVouchers, voucherUsage } from './voucher-catalog';
 import { adminManagedStock } from './admin-managed-stock';
 import { dopOrderScope, dopOrderSource, dopOrderItemFilter } from './dop-order-scope';
 import { Body, Patch, Post, BadRequestException, Controller, Get, NotFoundException, Param, Query, Req, UseGuards } from '@nestjs/common';
@@ -113,12 +114,13 @@ function financialSummary(revenue:(SavedOrderAmounts & {cost:bigint|null})[]) {
 @Controller()
 export class ContentController {
   constructor(private db: PrismaService) {}
-  @Get('promotions') promotions() {
+  @Get('promotions') async promotions() {
     const now = new Date();
-    return this.db.promotion.findMany({ where: {
+    const rows = await this.db.promotion.findMany({ where: {
       active: true, kind: { not: 'shipping' },
       AND: [{ OR: [{ startsAt: null }, { startsAt: { lte: now } }] }, { OR: [{ endsAt: null }, { endsAt: { gt: now } }] }],
     } });
+    return availablePublicVouchers(rows, await voucherUsage(this.db, rows), now);
   }
 }
 

@@ -11,7 +11,7 @@
   --cart-border: rgba(203, 230, 255, .22);
   --cart-border-strong: rgba(203, 230, 255, .36);
   --cart-pedestal: radial-gradient(circle at 50% 38%, rgba(255, 255, 255, .18), rgba(255, 255, 255, .055));
-  --cart-gold: #ffe29a;
+  --cart-gold: var(--offer-gold);
   --cart-mint: #a9f3d0;
 }
 

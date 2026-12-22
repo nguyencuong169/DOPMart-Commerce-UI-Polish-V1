@@ -29,18 +29,18 @@ defineEmits<{ editDelivery: [] }>()
     <div class="delivery-info payment-review-side">
       <section class="payment-review-card payment-review-delivery" aria-labelledby="payment-delivery-title">
         <header class="payment-review-heading">
-          <h3 id="payment-delivery-title">Nhận hàng</h3>
+          <h3 id="payment-delivery-title"><span class="payment-delivery-icon"><AppIcon name="home-icon" /></span>Nhận hàng</h3>
           <button v-if="!pending" type="button" class="btn light payment-edit" aria-label="Sửa thông tin nhận hàng"
             @click="$emit('editDelivery')"><AppIcon name="edit" /> Sửa</button>
         </header>
-        <div class="payment-recipient">
-          <strong>{{ recipient }}</strong><span>{{ phone }}</span>
+        <div class="payment-delivery-details">
+          <p class="payment-recipient"><strong>{{ recipient }}</strong><span>{{ phone }}</span></p>
+          <p class="payment-address">{{ address }}</p>
+          <p v-if="note" class="payment-note">{{ note }}</p>
         </div>
-        <p>{{ address }}</p>
-        <p v-if="note" class="payment-note">{{ note }}</p>
         <div class="payment-cod">
           <AppIcon name="bag" />
-          <span>Thanh toán khi nhận hàng</span><span class="payment-cod-label">COD</span>
+          <span>Thanh toán khi nhận hàng</span>
         </div>
       </section>
       <slot name="voucher" />

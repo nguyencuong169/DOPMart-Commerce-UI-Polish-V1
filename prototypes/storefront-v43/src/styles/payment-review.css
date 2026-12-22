@@ -7,7 +7,7 @@
 }
 #drawer .payment-review-heading{display:flex;align-items:center;justify-content:space-between;gap:var(--space-2)}
 #drawer .payment-review-heading>h3{font-size:clamp(1rem,1.7vw,1.26rem);margin:0;color:var(--on-brand)}
-#drawer .payment-count,#drawer .payment-cod-label{
+#drawer .payment-count{
  flex:none;border-radius:99px;background:var(--wash);padding:3px 8px;
  color:var(--on-brand);font-size:var(--label);font-weight:600;
 }
@@ -40,7 +40,6 @@
  margin-top:var(--space-3);border-top:1px solid var(--divider);font-size:var(--label);
 }
 #drawer .payment-cod>.ico,#drawer .payment-voucher>summary>.ico{width:18px;height:18px;flex:none}
-#drawer .payment-cod-label{margin-inline-start:auto}
 #drawer .payment-voucher{padding-block:var(--space-3) var(--space-1)}
 #drawer .payment-voucher-heading{display:flex;align-items:center;gap:var(--space-2);margin-bottom:var(--space-2)}
 #drawer .payment-voucher-heading h3{font-size:var(--body);margin:0;color:var(--on-brand)}
@@ -104,4 +103,116 @@
  #drawer[data-page=payment] .payment-items .purchase-summary-item{padding-block:4px}
  #drawer[data-page=payment] .payment-review-costs{gap:0;margin-top:4px;padding-top:4px}
  #drawer[data-page=payment] .payment-cod{margin-top:var(--space-2)}
+}
+
+/* The review shows only one quiet offers row; its controls stay nested on demand. */
+#drawer .checkout-offers .payment-voucher{border:0;border-radius:0;background:transparent;padding:0}
+#drawer .checkout-offers .payment-voucher-heading{margin-bottom:var(--space-1)}
+#drawer .checkout-offers .payment-voucher-heading>.ico{display:none}
+#drawer .checkout-offers .payment-voucher-heading h3{font-size:var(--label)}
+#drawer[data-page=payment] .payment-cod{margin-top:var(--space-2);padding-top:var(--space-2)}
+
+/* Personal payment only. Inherit the original V43 drawer gradient and palette. */
+#drawer[data-page=payment]:has(.payment-review){
+ --review-order:color-mix(in srgb,var(--base) 83%,var(--shelf-shadow));
+ --review-footer:color-mix(in srgb,var(--base) 92%,var(--shelf-shadow));
+ --review-ticket:color-mix(in srgb,var(--reference-banner-ink) 92%,var(--offer-gold));
+ --review-ticket-line:color-mix(in srgb,var(--offer-gold) 56%,transparent);
+}
+#drawer[data-page=payment]:has(.payment-review) .dialog-head h2{
+ font:700 clamp(1.375rem,4vw,2.375rem)/1.16 Be,sans-serif;
+ letter-spacing:-.04em;
+}
+#drawer[data-page=payment] .payment-review-order{
+ background:var(--review-order);border-color:var(--divider);
+ padding:clamp(12px,2vw,24px);
+}
+#drawer[data-page=payment] .payment-review-heading>h3{
+ letter-spacing:-.025em;
+}
+#drawer[data-page=payment] .payment-review-order .v43-seller-group:first-child{
+ border-top:0;
+}
+#drawer[data-page=payment] .payment-items .item-photo{
+ height:clamp(58px,8vw,82px);border:0;background:var(--wash);border-radius:12px;
+}
+#drawer[data-page=payment] .payment-items .purchase-summary-item{
+ grid-template-columns:clamp(54px,8vw,82px) minmax(0,1fr) auto;
+ line-height:1.35;
+}
+#drawer[data-page=payment] .payment-items .purchase-summary-item>strong{
+ color:var(--on-brand);font-weight:650;white-space:nowrap;
+}
+#drawer[data-page=payment] .payment-review-order .v43-seller-heading{
+ margin-block-end:1px;color:var(--secondary);font-size:var(--label);font-weight:600;
+}
+#drawer[data-page=payment] .payment-review-costs>.summary-line{
+ padding-block:2px;
+}
+#drawer[data-page=payment] .payment-review-delivery{
+ border:0;border-radius:0;background:transparent;padding:0 1px;
+}
+#drawer[data-page=payment] .payment-review-delivery h3{
+ display:flex;align-items:center;gap:var(--space-2);font-size:var(--body);
+}
+#drawer[data-page=payment] .payment-delivery-icon{
+ inline-size:32px;block-size:32px;display:grid;place-items:center;flex:none;
+ background:var(--wash);color:var(--on-brand);border-radius:9px;
+}
+#drawer[data-page=payment] .payment-delivery-icon>.ico{inline-size:17px;block-size:17px}
+#drawer[data-page=payment] .payment-delivery-details{
+ display:grid;gap:3px;padding-inline-start:40px;font-size:var(--label);line-height:1.45;
+}
+#drawer[data-page=payment] .payment-address,
+#drawer[data-page=payment] .payment-note{color:var(--secondary)}
+#drawer[data-page=payment] .payment-recipient{font-size:inherit}
+#drawer[data-page=payment] .payment-review-delivery .payment-recipient strong{color:var(--on-brand)}
+#drawer[data-page=payment] .payment-edit{
+ border:0;color:var(--on-brand);background:transparent;padding-inline:var(--space-2);
+}
+#drawer[data-page=payment] .payment-edit:hover{background:var(--wash)}
+#drawer[data-page=payment] .payment-cod{
+ margin:var(--space-2) 0 0 40px;padding:0;border:0;color:var(--secondary);
+}
+#drawer[data-page=payment] .payment-cod>.ico{inline-size:15px;block-size:15px}
+#drawer[data-page=payment] .checkout-offers{
+ background:var(--review-ticket);border:1px dashed var(--review-ticket-line);
+ border-radius:12px;padding-inline:var(--space-3);
+}
+#drawer[data-page=payment] .checkout-offers>summary{
+ padding-block:var(--space-2);min-height:46px;
+}
+#drawer[data-page=payment] .checkout-offers>summary>.ico,
+#drawer[data-page=payment] .checkout-offers>summary span[data-attention=true]{
+ color:var(--offer-gold);
+}
+#drawer[data-page=payment] .checkout-offers .checkout-offers-content{
+ border-top:1px solid var(--divider);padding-block:var(--space-3);
+}
+#drawer[data-page=payment] .checkout-offers .v43-seller-voucher>h3{font-size:var(--label);font-weight:700}
+#drawer[data-page=payment] .checkout-offers :is(input,.validated-form input){
+ color:var(--on-brand);background:var(--review-order);border:1px solid var(--divider);
+}
+#drawer[data-page=payment] .checkout-offers .btn.light{
+ min-height:var(--hit);border-color:var(--divider);
+}
+#drawer[data-page=payment] .checkout-offers .seller-code-discard{border-color:transparent}
+#drawer[data-page=payment] .checkout-offers :is(.v43-seller-voucher-error,#live-voucher-error){
+ color:var(--offer-gold);font-weight:650;
+}
+#drawer[data-page=payment]:has(.payment-review) .dialog-foot{
+ background:var(--review-footer);border-color:var(--divider);
+}
+#drawer[data-page=payment]:has(.payment-review) .dialog-foot .grand{color:var(--secondary)}
+#drawer[data-page=payment]:has(.payment-review) .dialog-foot .grand :is(strong,b){
+ color:var(--on-brand);font-size:clamp(1.35rem,2.2vw,1.7rem);letter-spacing:-.025em;font-weight:800;
+}
+@media(min-width:901px) and (min-height:640px){
+ #drawer[data-page=payment]:has(.payment-review) .dialog-foot{
+  padding-inline:var(--space-4);border-radius:0 0 12px 12px;
+ }
+}
+@media(max-width:360px){
+ #drawer[data-page=payment] .payment-items .purchase-summary-item{grid-template-columns:44px minmax(0,1fr) auto;gap:6px}
+ #drawer[data-page=payment] .payment-items .purchase-summary-item>strong{font-size:var(--label)}
 }

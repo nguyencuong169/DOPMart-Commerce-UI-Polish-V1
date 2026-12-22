@@ -6,7 +6,7 @@ import * as customer from '../services/customer';
 
 export { products, loading, error, loadProducts };
 type WalletOffer = { code: string; status: VoucherStatus; endsAt: string | null };
-const v1 = __STOREFRONT_DESIGN__ === 'v1';
+const verifiesWallet = __STOREFRONT_DESIGN__ !== 'v2';
 export const dealsState = reactive({
   category: 'all',
   saved: [] as string[],
@@ -26,7 +26,7 @@ function trackExpiry() {
   if (ends.length) expiryTimer = setTimeout(trackExpiry, Math.min(2147483647, Math.min(...ends) - now.value + 1));
 }
 export function voucherIssue(code: string) {
-  if (!v1) return '';
+  if (!verifiesWallet) return '';
   const offer = dealsState.offers.get(code);
   if (!offer) return dealsState.saved.includes(code) ? 'Không còn khả dụng' : '';
   if (offer.endsAt && Date.parse(offer.endsAt) <= now.value) return voucherStatus.expired;
@@ -45,7 +45,7 @@ export async function loadSavedVouchers() {
   dealsState.walletError = '';
   try {
     const rows = await customer.request<{ promotionCode: string }[]>('/commerce/saved-vouchers');
-    const catalog = v1 && rows.length
+    const catalog = verifiesWallet && rows.length
       ? await customer.request<{offers: WalletOffer[]}>('/commerce/voucher-catalog')
       : { offers: [] };
     if (epoch === sessionEpoch && sequence === requestSequence) {

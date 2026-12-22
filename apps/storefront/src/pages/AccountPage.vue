@@ -270,6 +270,11 @@ function syncProfile() {
 watch(customer.profileReady, (ready) => {
   if (ready) syncProfile();
 });
+if (__STOREFRONT_DESIGN__ !== 'v2') {
+  watch(tab, (current) => {
+    if (current === 'vouchers' && !dealsState.walletLoading) void loadSavedVouchers();
+  }, { immediate: true });
+}
 watch(tab, () => {
   syncProfile();
   formError.value = "";

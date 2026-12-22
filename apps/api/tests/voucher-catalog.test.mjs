@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { publicVoucherCard } from '../src/voucher-catalog.ts';
+import * as catalog from '../src/voucher-catalog.ts';
+const {publicVoucherCard}=catalog;
 
 const now = new Date('2026-12-19T08:00:00Z');
 const row = {code:'TEST',kind:'fixed',value:5000,minimum:50000,quantityLimit:2,active:true,startsAt:new Date('2026-12-16T08:00:00Z'),endsAt:null};
@@ -18,4 +19,13 @@ test('voucher catalog uses real sale dates and checkout quota, independently of 
  assert.equal(publicVoucherCard({...row,active:false},0,0,true,now).status,'paused');
  assert.doesNotThrow(()=>JSON.stringify(fresh));
  assert.equal('usedCount' in fresh,false);
+});
+
+test('public discovery removes a limited voucher at its last use, and shows it when that use is released', () => {
+  const offer = {code:'ONCE',kind:'fixed',value:1000,minimum:0,quantityLimit:1,active:true,startsAt:null,endsAt:null};
+  const now = new Date('2026-12-22T00:00:00Z');
+  assert.equal(typeof catalog.availablePublicVouchers, 'function', 'public discovery must enforce voucher availability');
+  assert.deepEqual(catalog.availablePublicVouchers([offer], new Map([['ONCE',1]]), now), []);
+  assert.deepEqual(catalog.availablePublicVouchers([offer], new Map([['ONCE',0]]), now), [offer]);
+  assert.deepEqual(catalog.availablePublicVouchers([{...offer,active:false}], new Map(), now), []);
 });

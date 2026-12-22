@@ -1,34 +1,46 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
 import type { SellerOrderSummary } from '../domain/seller'
+
 const props=defineProps<{
- orders:SellerOrderSummary[]; codes:Record<string,string>; busy:boolean; error:string
+  orders:SellerOrderSummary[]; codes:Record<string,string>; draft:Record<string,string>;
+  busy:boolean; error:string; dirty:boolean
 }>()
-const emit=defineEmits<{apply:[codes:Record<string,string>]}>()
-const draft=ref<Record<string,string>>({})
-watch(()=>props.codes,codes=>{draft.value={...codes}},{immediate:true})
+const emit=defineEmits<{ edit:[draft:Record<string,string>]; apply:[]; discard:[] }>()
+function edit(id:string,event:Event){
+  emit('edit',{...props.draft,[id]:(event.currentTarget as HTMLInputElement).value})
+}
 </script>
 
 <template>
- <form class="v43-seller-voucher stack" aria-label="Voucher gian hàng"
-   :aria-busy="busy || undefined" @submit.prevent="emit('apply',{...draft})">
-  <h3>Voucher gian hàng</h3>
-  <p class="help">Mỗi mã chỉ giảm món của đúng gian hàng. Có thể dùng cùng mã DOP Mart.</p>
-  <div v-for="store in orders" :key="store.partnerStoreId!" class="field">
-   <label :for="'voucher-seller-'+store.partnerStoreId">{{ store.sellerName }}</label>
-   <input :id="'voucher-seller-'+store.partnerStoreId" v-model="draft[store.partnerStoreId!]" maxlength="50"
-     autocomplete="off" autocapitalize="characters" placeholder="Nhập mã của gian hàng" :disabled="busy">
-   <small v-if="codes[store.partnerStoreId!]">Đang áp dụng: {{ codes[store.partnerStoreId!] }}. Xóa mã rồi áp dụng để gỡ.</small>
-  </div>
-  <p v-if="error" role="alert" class="help v43-seller-voucher-error">{{ error }}</p>
-  <button type="submit" class="btn light" :disabled="busy">{{ busy ? 'Đang kiểm tra…' : 'Áp dụng mã gian hàng' }}</button>
- </form>
+  <form class="v43-seller-voucher" aria-label="Mã gian hàng"
+    :aria-busy="busy || undefined" @submit.prevent="emit('apply')">
+    <h3>Mã gian hàng</h3>
+    <div v-for="store in orders" :key="store.partnerStoreId!" class="field seller-code-row">
+      <label :for="'voucher-seller-'+store.partnerStoreId">{{ store.sellerName }}</label>
+      <input :id="'voucher-seller-'+store.partnerStoreId" :value="draft[store.partnerStoreId!] ?? ''" maxlength="50"
+        autocomplete="off" autocapitalize="characters" placeholder="Nhập mã" :disabled="busy"
+        @input="edit(store.partnerStoreId!,$event)">
+      <small v-if="codes[store.partnerStoreId!] && !dirty" class="seller-code-applied">Đã áp dụng</small>
+    </div>
+    <p v-if="error" id="checkout-seller-code-error" role="alert" class="v43-seller-voucher-error">{{ error }}</p>
+    <div class="seller-code-actions">
+      <button v-if="dirty || error" type="button" class="btn light seller-code-discard" :disabled="busy" @click="emit('discard')">Bỏ thay đổi</button>
+      <button type="submit" class="btn light" aria-label="Áp dụng mã gian hàng"
+        :disabled="busy || (!dirty && !error)">{{ busy ? 'Đang kiểm tra…' : 'Áp dụng' }}</button>
+    </div>
+  </form>
 </template>
 
 <style scoped>
-.v43-seller-voucher{padding:var(--space-4);border:1px solid var(--divider);border-radius:16px;background:var(--control-fill)}
-.v43-seller-voucher h3,.v43-seller-voucher p{margin:0}
-.v43-seller-voucher select,.v43-seller-voucher input,.v43-seller-voucher button{min-block-size:var(--hit)}
-.v43-seller-voucher input{min-width:0}
-.v43-seller-voucher-error{font-weight:700}
+.v43-seller-voucher{display:grid;gap:var(--space-2);min-width:0}
+.v43-seller-voucher>h3{margin:0;font-size:var(--label);font-weight:650}
+.seller-code-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(112px,1fr);gap:var(--space-1) var(--space-2);align-items:center}
+.seller-code-row label{overflow-wrap:anywhere}
+.seller-code-row input,.seller-code-actions .btn{min-height:var(--hit)}
+.seller-code-row input{min-width:0;width:100%}
+.seller-code-applied{grid-column:2;color:var(--secondary);font-size:var(--label)}
+.seller-code-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:var(--space-2)}
+.seller-code-actions .btn{font-size:var(--label);padding-inline:var(--space-3)}
+.seller-code-discard{background:transparent}
+.v43-seller-voucher-error{margin:0;color:var(--control-error);font-size:var(--label);line-height:1.45}
 </style>
