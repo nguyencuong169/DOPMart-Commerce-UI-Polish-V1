@@ -6,6 +6,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch, watchEffect } f
 import { onBeforeRouteLeave, useRoute, useRouter, RouterLink } from "vue-router";
 import { ArrowLeft, Check, ChevronDown, Clock3, Copy, Link, LockKeyhole, ShoppingBag, UsersRound } from "@lucide/vue";
 import CatalogProductArtwork from "../components/common/CatalogProductArtwork.vue";
+import { stageTone } from '@storefront-pack-tone';
 import QuantitySelector from "../components/common/QuantitySelector.vue";
 import GroupStudioShell from "../components/common/GroupStudioShell.vue";
 import * as customer from "../services/customer";
@@ -23,6 +24,9 @@ type Quote = customer.Quote;
 const route=useRoute(),router=useRouter();
 const groupStage=__STOREFRONT_DESIGN__ !== 'v1';
 const sellerCommerce=__STOREFRONT_DESIGN__ !== 'v2';
+// V3 paints each photo on its own pack colour, as in the cart. V1/V2 keep the bare photo (the frame has display: contents).
+const packTones=__STOREFRONT_DESIGN__ === 'v3';
+const photoFrame=(product:{id:string;imagePath?:string|null})=>!packTones?{display:'contents'}:product.id.startsWith('combo:')?undefined:stageTone(product);
 const code=computed(()=>String(route.params.code||""));
 const inviteLink=computed(()=>new URL(router.resolve({name:"group-order",params:{code:code.value}}).href,window.location.origin).href);
 const inviteInput=ref<HTMLInputElement|null>(null);
@@ -423,7 +427,7 @@ onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearI
                 <span class="gs-ready" :class="{'gs-ready-on':myMember.readyAt}"><Check v-if="myMember.readyAt" :size="14" aria-hidden="true"/>{{myMember.readyAt?'Đã chốt':'Đang chọn'}}</span>
               </div>
               <div v-for="item in myMember.items" :key="item.id" class="gs-line" :class="{'gs-line-edit':canEdit}">
-                <CatalogProductArtwork class="gs-photo" :product="item.product"/>
+                <span class="gs-photo-tile" :data-v2-tone="packTones ? 'pack' : undefined" :style="photoFrame(item.product)"><CatalogProductArtwork class="gs-photo" :product="item.product"/></span>
                 <div class="gs-item-name"><strong>{{item.product.name}}</strong><span class="gs-muted">{{item.product.unit}}<template v-if="!canEdit"> · SL {{item.quantity}}</template></span><span v-if="hasPartnerSale" class="market-seller-chip">{{ productSeller(item.product).name }}</span></div>
                 <strong class="gs-line-price">{{formatMoney(item.quantity*item.product.price)}}</strong>
                 <QuantitySelector v-if="canEdit" class="gs-qty" :model-value="item.quantity" :min="0" :max="99" :disabled="busy"
@@ -581,7 +585,7 @@ onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearI
                 :style="roomWorkspace?undefined:{display:'contents'}"
                 :hidden="roomWorkspace&&(member.isMe||roomMemberDetails!==member.id)">
               <div v-for="item in member.items" :key="item.id" class="gs-line">
-                <CatalogProductArtwork class="gs-photo" :product="item.product"/>
+                <span class="gs-photo-tile" :data-v2-tone="packTones ? 'pack' : undefined" :style="photoFrame(item.product)"><CatalogProductArtwork class="gs-photo" :product="item.product"/></span>
                 <div class="gs-item-name"><strong>{{item.product.name}}</strong><span class="gs-muted">{{item.product.unit}} · SL {{item.quantity}}</span><span v-if="hasPartnerSale" class="market-seller-chip">{{ productSeller(item.product).name }}</span></div>
                 <strong class="gs-line-price">{{formatMoney(item.quantity*item.product.price)}}</strong>
               </div>
