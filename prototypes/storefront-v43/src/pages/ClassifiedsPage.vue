@@ -1011,9 +1011,9 @@ function resetFilters() {
 .v43-ad-hot :deep(.ico) { inline-size: 13px; block-size: 13px; }
 @media (max-width: 640px) {
   .v43-hot-txt { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
-  .v43-ad-who > span { flex-wrap: wrap; }
+  .v43-ad-who > span { flex-wrap: nowrap; column-gap: 8px; }
   .v43-ad-who > span > span { white-space: nowrap; }
-  .v43-ad-who > span { column-gap: 10px; }
+  .v43-ad-who > span > .v43-ad-hot { margin-inline-start: 0; padding: 3px 6px; }
   .v43-ad-who > span > span + span::before { content: none; }
   .v43-ad-who strong { white-space: normal; }
 }

@@ -128,8 +128,8 @@ try {
  assert.equal((await call(null,item+'/reactions')).status,401);
  // Mentions: @[Full name] pings colleagues already in the post, once, and never the author.
  const ping=await ok(b,item+'/comments','POST',{body:'Nhờ @[QA second] xem giúp mình'});
- assert.equal(await notified('classified_mention','Nhờ @[QA second]'),1,'only people not already told by comment/reply are pinged, never the author');
- assert.equal(await notified('classified_comment','Nhờ @[QA second]'),1);
+ assert.equal(await notified('classified_mention','Nhờ @QA second'),1,'only people not already told by comment/reply are pinged, never the author');
+ assert.equal(await notified('classified_comment','Nhờ @QA second'),1);
  const ping2=await ok(b,item+'/comments','POST',{body:'Gửi @[Người lạ không tồn tại] và @[a'});
  assert.equal(await notified('classified_mention','Người lạ'),0);
  for(const x of [ping,ping2]) await ok(a,item+'/comments/'+x.id+'/delete','POST');

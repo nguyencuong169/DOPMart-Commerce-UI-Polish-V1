@@ -274,7 +274,7 @@ export class ClassifiedsController {
       }
       for (const n of notify) {
         await tx.customerNotification.create({ data: {
-          ...n, body: `“${text.slice(0, 80)}” · ${post.title.slice(0, 50)}`, href: '/rao-vat',
+          ...n, body: `“${text.replace(/@\[([^\[\]\n]{1,60})\]/g, '@$1').slice(0, 80)}” · ${post.title.slice(0, 50)}`, href: '/rao-vat',
         } });
       }
       if (notify.length) await publishCustomerInbox(tx, notify.map(n => n.customerId));
@@ -376,6 +376,7 @@ export class ClassifiedsAdminController {
       select: {
         ...publicSelect, owner: { select: { name: true } },
         reports: { select: { reason: true, createdAt: true }, orderBy: { createdAt: 'desc' } },
+        _count: { select: { images: { where: { deletedAt: null } } } },
       },
     });
     const pageRows = rows.slice(0, size);
@@ -389,7 +390,7 @@ export class ClassifiedsAdminController {
       const reasons = new Map<string, number>();
       for (const report of row.reports) reasons.set(report.reason, (reasons.get(report.reason) ?? 0) + 1);
       return {
-        id: row.id, type: row.type, title: row.title, body: row.body, contact: row.contact, ownerName: row.owner.name,
+        id: row.id, type: row.type, title: row.title, body: row.body, contact: row.contact, detail: row.detail, imageCount: row._count.images, ownerName: row.owner.name,
         created: row.createdAt.getTime(), until: row.expiresAt.getTime(), status: classifiedStatus(row, now),
         // Only management removals can be undone; an owner's own delete is final.
         removedBy: row.deletedAt ? (removedByManagement(actions, row.id) ? 'management' : 'owner') : null,

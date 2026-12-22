@@ -12,7 +12,7 @@ import { orderDateTime } from '../utils/orderDisplay';
 
 type Status = 'active' | 'ended' | 'expired' | 'removed';
 interface ReportedPost {
-  id: string; type: string; title: string; body: string; contact: string; ownerName: string;
+  id: string; type: string; title: string; body: string; contact: string; detail: string | null; imageCount: number; ownerName: string;
   created: number; until: number; status: Status; removedBy: 'management' | 'owner' | null; reportCount: number; lastReported: number;
   reasons: { reason: string; count: number }[];
 }
@@ -112,7 +112,8 @@ onMounted(() => { if (permitted.value) void load(1); });
             </div>
             <strong>{{ post.title }}</strong>
             <p>{{ post.body }}</p>
-            <p>Liên hệ: {{ post.contact }}</p>
+            <p v-if="post.detail">Giá hoặc địa điểm: {{ post.detail }}</p>
+            <p>Liên hệ: {{ post.contact }}<template v-if="post.imageCount"> · Kèm {{ post.imageCount }} ảnh</template></p>
             <p>
               <template v-for="(r, i) in post.reasons" :key="r.reason"><template v-if="i"> · </template>{{ r.reason }} ({{ r.count }})</template>
             </p>
