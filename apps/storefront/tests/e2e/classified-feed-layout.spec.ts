@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Classified, ClassifiedComment } from '../../src/services/classifieds';
 
-test('recent-author rail stays local and photo-thread actions remain inside the viewport', async ({ page }) => {
+test('classifieds keep optional community content, photo-thread actions and field feedback usable', async ({ page }) => {
   const now = Date.now();
   const comment: ClassifiedComment = {
     id: 'first', author: 'Hà Linh', own: false, body: 'Cho mình xem thêm ảnh nhé.',
@@ -43,13 +43,26 @@ test('recent-author rail stays local and photo-thread actions remain inside the 
   await page.goto('/rao-vat');
   const feed = page.locator('.cf-feed');
   const post = feed.locator('.cf-post').filter({ hasText: 'Bàn phím cơ còn mới' });
-  const rail = page.locator('.cf-stories ul');
-  await expect(rail.locator('li')).toHaveCount(8);
+  const mobile = (page.viewportSize()?.width ?? 1440) <= 767;
+  const community = page.getByRole('button', { name: 'Góc DOP', exact: true });
+  const authors = page.getByRole('region', { name: 'Đồng nghiệp vừa đăng bài' });
+  if (mobile) {
+    await expect(community).toHaveAttribute('aria-expanded', 'false');
+    await expect(authors).toHaveCount(0);
+    await community.click();
+    await expect(community).toHaveAttribute('aria-expanded', 'true');
+  }
+  await expect(authors.getByRole('button')).toHaveCount(8);
+  if (mobile) {
+    await authors.getByRole('button', { name: 'Xem bài của Minh Anh' }).click();
+    const clear = page.getByRole('button', { name: 'Bỏ lọc Minh Anh' });
+    await expect(clear).toBeFocused();
+    await expect(community).toHaveCount(0);
+    await clear.click();
+  }
   await expect(post.locator('.cf-gallery img')).toHaveCount(2);
   await post.locator('.cf-gallery img').evaluateAll(images =>
     Promise.all(images.map(image => (image as HTMLImageElement).decode())));
-  const railSize = await rail.evaluate(el => ({ width: el.clientWidth, scroll: el.scrollWidth, vw: innerWidth }));
-  if (railSize.vw <= 390) expect(railSize.scroll).toBeGreaterThan(railSize.width);
 
   await post.getByRole('button', { name: 'Bình luận', exact: true }).click();
   const input = post.locator('.cf-reply input');
@@ -66,4 +79,18 @@ test('recent-author rail stays local and photo-thread actions remain inside the 
   await send.click();
   await expect(post.getByText('Bình luận kiểm thử', { exact: true })).toBeVisible();
   expect(submitted).toEqual([{ body: 'Bình luận kiểm thử' }]);
+
+  await post.getByRole('button', { name: 'Báo cáo', exact: true }).click();
+  await expect(post.getByText('Báo cáo được gửi để xem xét. Tin chỉ ẩn với tài khoản của bạn.')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Đăng bài', exact: true }).click();
+  const form = page.locator('.cf-form');
+  const title = form.getByRole('textbox', { name: /Tiêu đề/ });
+  await form.getByRole('button', { name: 'Đăng bài', exact: true }).click();
+  await expect(title).toBeFocused();
+  await expect(title).toHaveAccessibleDescription('Nhập tiêu đề.');
+  await title.fill('Tin thử');
+  await expect(title).not.toHaveAttribute('aria-invalid', 'true');
+  await form.getByRole('button', { name: 'Đăng bài', exact: true }).click();
+  await expect(form.getByRole('textbox', { name: /Nội dung/ })).toBeFocused();
 });

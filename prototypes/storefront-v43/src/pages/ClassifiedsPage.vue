@@ -120,8 +120,32 @@ const filteredEntries = computed(() => {
   })
   return sortMode.value === 'hot' ? [...rows].sort((a, b) => heat(b.post) - heat(a.post)) : rows
 })
-const pickTag = (tag: string) => { activeTag.value = activeTag.value === tag ? '' : tag }
-const pickAuthor = (name: string) => { activeAuthor.value = activeAuthor.value === name ? '' : name }
+const pulseExpanded = shallowRef(false)
+const pulseFiltered = computed(() => Boolean(query.value.trim() || activeType.value !== 'Tất cả' || activeAuthor.value || activeTag.value))
+function focusVisibleFilterChip(id: string) {
+  if (!window.matchMedia('(max-width: 760px)').matches) return
+  void nextTick(() => {
+    const chip = document.getElementById(id)
+    chip?.focus({ preventScroll: true })
+    chip?.scrollIntoView({ block: 'center', behavior: 'instant' })
+  })
+}
+function pickTag(tag: string) {
+  activeTag.value = activeTag.value === tag ? '' : tag
+  if (activeTag.value) focusVisibleFilterChip('v43-ads-tag-filter')
+}
+function pickAuthor(name: string) {
+  activeAuthor.value = activeAuthor.value === name ? '' : name
+  if (activeAuthor.value) focusVisibleFilterChip('v43-ads-author-filter')
+}
+function clearPulseFilter(kind: 'author' | 'tag') {
+  if (kind === 'author') activeAuthor.value = ''
+  else activeTag.value = ''
+  void nextTick(() => {
+    const toggle = document.getElementById('v43-ads-pulse-toggle')
+    if (toggle?.getClientRects().length) toggle.focus({ preventScroll: true })
+  })
+}
 watch(() => props.tab, () => { activeAuthor.value = '' })
 
 // "Góc DOP": hot hashtags, who posted lately and the weekly board, from the same helpers V1/V3 use.
@@ -333,6 +357,8 @@ function handleCopy(key: string, contact: string) {
 
 function resetFilters() {
   activeType.value = 'Tất cả'
+  activeAuthor.value = ''
+  activeTag.value = ''
   query.value = ''
 }
 </script>
@@ -368,10 +394,10 @@ function resetFilters() {
       </div>
 
       <div class="v43-ads-pick">
-        <button v-if="activeAuthor" type="button" class="v43-ads-tag" :aria-label="'Bỏ lọc ' + activeAuthor" @click="activeAuthor = ''">
+        <button v-if="activeAuthor" id="v43-ads-author-filter" type="button" class="v43-ads-tag" :aria-label="'Bỏ lọc ' + activeAuthor" @click="clearPulseFilter('author')">
           <span>{{ shortName(activeAuthor) }}</span><AppIcon name="close" />
         </button>
-        <button v-if="activeTag" type="button" class="v43-ads-tag" :aria-label="'Bỏ lọc #' + activeTag" @click="activeTag = ''">
+        <button v-if="activeTag" id="v43-ads-tag-filter" type="button" class="v43-ads-tag" :aria-label="'Bỏ lọc #' + activeTag" @click="clearPulseFilter('tag')">
           <span>#{{ activeTag }}</span><AppIcon name="close" />
         </button>
         <span id="ads-cat-label" class="sr">Loại tin</span>
@@ -380,38 +406,43 @@ function resetFilters() {
       <span class="v43-ads-total" role="status" :title="lead">{{ filteredEntries.length }} / {{ entries.length }} tin</span>
     </section>
 
-    <section v-if="showPulse" class="v43-ads-pulse" aria-label="Góc DOP">
-      <div v-if="topics.length" class="v43-pulse-block">
-        <h3><AppIcon name="flame" />Chủ đề đang hot</h3>
-        <ul class="v43-pulse-tags">
-          <li v-for="t in topics" :key="t.tag">
-            <button type="button" :aria-pressed="activeTag === t.tag" @click="pickTag(t.tag)">#{{ t.tag }}<span>{{ t.count }}</span></button>
-          </li>
-        </ul>
-      </div>
-      <div v-if="recent.length" class="v43-pulse-block">
-        <h3><AppIcon name="person" />Vừa đăng</h3>
-        <ul class="v43-pulse-people">
-          <li v-for="r in recent" :key="r.author">
-            <button type="button" :aria-pressed="activeAuthor === r.author" :aria-label="'Xem tin của ' + r.author" :title="r.author" @click="pickAuthor(r.author)">
-              <span class="v43-ad-avatar v43-ad-avatar--sm" :data-tone="authorTone(r.author)" aria-hidden="true">{{ r.author.trim().charAt(0).toUpperCase() }}</span>
-              <span>{{ shortName(r.author) }}</span>
-            </button>
-          </li>
-        </ul>
-      </div>
-      <div v-if="standings.length" class="v43-pulse-block v43-pulse-board">
-        <h3><AppIcon name="trophy" />Bảng vàng tuần này</h3>
-        <ol>
-          <li v-for="(a, i) in standings" :key="a.author">
-            <button type="button" :aria-pressed="activeAuthor === a.author" :aria-label="'Xem tin của ' + a.author" @click="pickAuthor(a.author)">
-              <b class="v43-pulse-rank" aria-hidden="true">{{ i + 1 }}</b>
-              <span class="v43-pulse-name">{{ shortName(a.author) }}</span>
-              <span class="v43-pulse-pts">{{ a.points }} điểm</span>
-            </button>
-          </li>
-        </ol>
-        <p>Mỗi bài {{ BOARD_POINTS.post }} điểm, mỗi lượt thích {{ BOARD_POINTS.like }}, mỗi bình luận {{ BOARD_POINTS.comment }}.</p>
+    <section v-if="showPulse" class="v43-ads-pulse" :class="{ 'is-filtered': pulseFiltered }" aria-label="Góc DOP">
+      <button id="v43-ads-pulse-toggle" class="v43-pulse-toggle" type="button" :aria-expanded="pulseExpanded" aria-controls="v43-ads-pulse-content" @click="pulseExpanded = !pulseExpanded">
+        <AppIcon name="flame" /><span>Góc DOP</span>
+      </button>
+      <div id="v43-ads-pulse-content" class="v43-pulse-content">
+        <div v-if="topics.length" class="v43-pulse-block">
+          <h3><AppIcon name="flame" />Chủ đề đang hot</h3>
+          <ul class="v43-pulse-tags">
+            <li v-for="t in topics" :key="t.tag">
+              <button type="button" :aria-pressed="activeTag === t.tag" @click="pickTag(t.tag)">#{{ t.tag }}<span>{{ t.count }}</span></button>
+            </li>
+          </ul>
+        </div>
+        <div v-if="recent.length" class="v43-pulse-block">
+          <h3><AppIcon name="person" />Vừa đăng</h3>
+          <ul class="v43-pulse-people">
+            <li v-for="r in recent" :key="r.author">
+              <button type="button" :aria-pressed="activeAuthor === r.author" :aria-label="'Xem tin của ' + r.author" :title="r.author" @click="pickAuthor(r.author)">
+                <span class="v43-ad-avatar v43-ad-avatar--sm" :data-tone="authorTone(r.author)" aria-hidden="true">{{ r.author.trim().charAt(0).toUpperCase() }}</span>
+                <span>{{ shortName(r.author) }}</span>
+              </button>
+            </li>
+          </ul>
+        </div>
+        <div v-if="standings.length" class="v43-pulse-block v43-pulse-board">
+          <h3><AppIcon name="trophy" />Bảng vàng tuần này</h3>
+          <ol>
+            <li v-for="(a, i) in standings" :key="a.author">
+              <button type="button" :aria-pressed="activeAuthor === a.author" :aria-label="'Xem tin của ' + a.author" @click="pickAuthor(a.author)">
+                <b class="v43-pulse-rank" aria-hidden="true">{{ i + 1 }}</b>
+                <span class="v43-pulse-name">{{ shortName(a.author) }}</span>
+                <span class="v43-pulse-pts">{{ a.points }} điểm</span>
+              </button>
+            </li>
+          </ol>
+          <p>Mỗi bài {{ BOARD_POINTS.post }} điểm, mỗi lượt thích {{ BOARD_POINTS.like }}, mỗi bình luận {{ BOARD_POINTS.comment }}.</p>
+        </div>
       </div>
     </section>
 
@@ -759,6 +790,8 @@ function resetFilters() {
   border-radius: 14px;
   background: rgba(255, 255, 255, .06);
 }
+.v43-pulse-toggle { display: none; }
+.v43-pulse-content { display: contents; }
 .v43-pulse-block { display: grid; align-content: start; gap: 8px; min-inline-size: 0; }
 #drawer .v43-ads-pulse .v43-pulse-block h3 { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--on-brand); font: inherit; font-size: .9rem; font-weight: 800; line-height: 1.3; letter-spacing: 0; }
 .v43-pulse-block h3 :deep(.ico) { inline-size: 16px; block-size: 16px; }
@@ -1159,6 +1192,28 @@ function resetFilters() {
 
 /* Touch widths: every control is a 44px target (these sit last so they win over the base sizes above). */
 @media (max-width: 760px) {
+  .v43-classifieds, .v43-ad-social, .v43-ad-thread, .v43-ad-comments, .v43-ad-comments > li { grid-template-columns: minmax(0, 1fr); min-inline-size: 0; }
+  #drawer[data-page=ads] .v43-ad-card { min-inline-size: 0; }
+  .v43-ad-comments li.is-reply { margin-inline-start: clamp(10px, 4vw, 22px); }
+  .v43-ad-comments strong, .v43-ad-mentions li > span:last-child { overflow-wrap: anywhere; }
+  .v43-ad-reply { display: grid; grid-template-columns: minmax(0, 1fr) var(--hit); min-inline-size: 0; }
+  .v43-ad-reply input { box-sizing: border-box; inline-size: 100%; }
+  .v43-ads-pick { flex-wrap: wrap; min-inline-size: 0; }
+  .v43-ads-tag { min-inline-size: 0; max-inline-size: 100%; }
+  .v43-ads-tag span { overflow: hidden; text-overflow: ellipsis; }
+  .v43-ads-tag :deep(.ico) { flex: none; }
+  .v43-ads-pulse { padding: 0 12px; margin-block: 0; gap: 0; }
+  .v43-ads-pulse.is-filtered { display: none; }
+  .v43-pulse-toggle {
+    display: flex; align-items: center; gap: 8px; min-block-size: var(--hit);
+    inline-size: 100%; padding: 0; border: 0; background: none; color: var(--on-brand);
+    font: inherit; font-weight: 700; text-align: start;
+  }
+  .v43-pulse-toggle :deep(.ico) { inline-size: 18px; block-size: 18px; }
+  .v43-pulse-toggle::after { content: ''; margin-inline-start: auto; margin-inline-end: 3px; inline-size: 7px; block-size: 7px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+  .v43-pulse-toggle[aria-expanded=true]::after { transform: rotate(225deg); }
+  .v43-pulse-content { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding-block-end: 12px; }
+  .v43-pulse-toggle[aria-expanded=false] + .v43-pulse-content { display: none; }
   .v43-ads-sort { padding: 0; }
   .v43-ads-sort button { inline-size: var(--hit); block-size: var(--hit); }
   .v43-pulse-board button { min-block-size: var(--hit); }

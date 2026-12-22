@@ -4,7 +4,7 @@
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch, type Component } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import {
-  Banknote, ChevronLeft, ChevronRight, Compass, Flame, Flag, Gift, Handshake, Headphones, Heart, ImagePlus, MapPin, Megaphone, MessageCircle, Pencil, Repeat,
+  Banknote, ChevronDown, ChevronLeft, ChevronRight, Compass, Flame, Flag, Gift, Handshake, Headphones, Heart, ImagePlus, MapPin, Megaphone, MessageCircle, Pencil, Repeat,
   PanelRightClose, PanelRightOpen, Reply, Search, Send, ShoppingBag, Sparkles, Tag, Trash, Trophy, Utensils, X,
 } from '@lucide/vue';
 import { connected, sessionReady } from '../services/customer';
@@ -12,7 +12,7 @@ import { auth } from '../stores/auth';
 import {
   CLASSIFIED_COMMENT_LIMIT, CLASSIFIED_LIMITS, CLASSIFIED_REPORT_REASONS, CLASSIFIED_TYPES, CONTACT_FALLBACK,
   classifiedAgo, classifiedBodyParts, classifiedShortName, commentThreads, detailSpec, classifiedHotScore, classifiedRemaining, classifiedState, classifiedTags,
-  BOARD_POINTS, CLASSIFIED_REACTIONS, classifiedImageSrc, classifiedsApi, draftError, leaderboard, needsContact, newClassifiedRequestId, recentAuthors, trendingTags,
+  BOARD_POINTS, CLASSIFIED_REACTIONS, classifiedImageSrc, classifiedsApi, draftErrors, leaderboard, needsContact, newClassifiedRequestId, recentAuthors, trendingTags,
   type Classified, type ClassifiedComment, type ClassifiedImage, type ClassifiedDraft, type ClassifiedReactionKind, type ClassifiedReactor, type ClassifiedSnapshot, type ClassifiedType,
 } from '../services/classifieds';
 import { normalizeSearch } from '../utils/smartSearch';
@@ -52,6 +52,7 @@ function readRail(): boolean {
   try { return localStorage.getItem(RAIL_KEY) !== 'hidden'; } catch { return true; }
 }
 const railOpen = ref(readRail());
+const mobileRailOpen = ref(false);
 function toggleRail() {
   railOpen.value = !railOpen.value;
   try { localStorage.setItem(RAIL_KEY, railOpen.value ? 'shown' : 'hidden'); } catch { /* storage may be blocked */ }
@@ -64,6 +65,7 @@ const typeFilter = ref<'all' | ClassifiedType>('all');
 const tagFilter = ref('');
 const authorFilter = ref('');
 const query = ref('');
+const boardSearch = ref<HTMLInputElement | null>(null);
 const PAGE = 8;
 const visible = ref(PAGE);
 const notice = ref('');
@@ -74,6 +76,9 @@ const formOpen = ref(false);
 const editing = ref<Classified | null>(null);
 const draft = reactive<ClassifiedDraft>({ type: 'Chia sẻ', title: '', body: '', contact: '', detail: '' });
 const formError = ref('');
+const formSubmitted = ref(false);
+const fieldErrors = computed(() => formSubmitted.value ? draftErrors(draft) : {});
+const formEl = ref<HTMLFormElement | null>(null);
 const saving = ref(false);
 let requestId = newClassifiedRequestId();
 const titleInput = ref<HTMLInputElement | null>(null);
@@ -356,6 +361,7 @@ function openForm(post?: Classified) {
     ? { type: post.type, title: post.title, body: post.body, contact: post.contact === CONTACT_FALLBACK ? '' : post.contact, detail: post.detail ?? '' }
     : { type: fallbackType, title: '', body: '', contact: '', detail: '' });
   formError.value = '';
+  formSubmitted.value = false;
   imageError.value = '';
   clearShots();
   keptImages.value = post?.images ? [...post.images] : [];
@@ -368,12 +374,20 @@ function closeForm() {
   formOpen.value = false;
   editing.value = null;
   formError.value = '';
+  formSubmitted.value = false;
   void nextTick(() => composerButton.value?.focus());
 }
 async function submit() {
   if (saving.value) return;
-  formError.value = draftError(draft);
-  if (formError.value) return;
+  formError.value = '';
+  formSubmitted.value = true;
+  if (Object.keys(fieldErrors.value).length) {
+    await nextTick();
+    const firstInvalid = formEl.value?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    firstInvalid?.focus({ preventScroll: true });
+    firstInvalid?.scrollIntoView({ block: 'center', behavior: 'instant' });
+    return;
+  }
   saving.value = true;
   try {
     let postId: string;
@@ -553,6 +567,20 @@ async function removeComment(post: Classified, comment: ClassifiedComment) {
 const threadRows = (id: string) => commentThreads(thread(id).items).flatMap(({ comment, replies }) => [
   { c: comment, reply: false }, ...replies.map(c => ({ c, reply: true })),
 ]);
+// Browser focus scroll can place a focused control behind the fixed mobile dock.
+function keepReplyInView(event: Event) {
+  const form = (event.currentTarget as HTMLElement).closest('.cf-reply');
+  if (!form || !window.matchMedia('(max-width: 767px)').matches) return;
+  void nextTick(() => requestAnimationFrame(() => {
+    if (!form.contains(document.activeElement)) return;
+    const viewport = window.visualViewport;
+    const viewportBottom = viewport ? viewport.offsetTop + viewport.height : window.innerHeight;
+    const dock = document.querySelector<HTMLElement>('.mobile-bnav')?.getBoundingClientRect();
+    const safeBottom = Math.min(viewportBottom, dock?.height ? dock.top : viewportBottom) - 12;
+    const overlap = form.getBoundingClientRect().bottom - safeBottom;
+    if (overlap > 0) window.scrollBy({ top: Math.ceil(overlap), behavior: 'instant' });
+  }));
+}
 async function startReply(post: Classified, comment: ClassifiedComment) {
   thread(post.id).replyTo = comment;
   await nextTick();
@@ -583,14 +611,24 @@ const stateLabel = (p: Classified) => ({ active: 'Đang hiển thị', ended: '�
 const canReact = (p: Classified) => classifiedState(p) === 'active';
 function pickAuthor(name: string) { authorFilter.value = authorFilter.value === name ? '' : name; view.value = 'new'; }
 function pickTag(tag: string) { tagFilter.value = tagFilter.value === tag ? '' : tag; }
+function filterFromRail(apply: () => void) {
+  apply();
+  if (!window.matchMedia('(max-width: 767px)').matches) return;
+  void nextTick(() => {
+    boardSearch.value?.scrollIntoView({ block: 'center', behavior: 'instant' });
+    // Don't force the on-screen keyboard open when moving from a browse-only filter.
+    document.querySelector<HTMLElement>('.cf-cats button[aria-label^="Bỏ lọc"]')?.focus({ preventScroll: true });
+  });
+}
 </script>
 
 <template>
-  <section class="cf" aria-labelledby="cf-title">
+  <section class="cf" :class="{ 'cf-is-filtered': filtering || view === 'mine' }" aria-labelledby="cf-title">
     <header class="cf-masthead">
       <div class="cf-masthead-copy">
         <h1 id="cf-title"><Megaphone :size="30" aria-hidden="true" />Rao vặt DOP</h1>
-        <p>Bảng tin của cả văn phòng: mua bán, tặng đồ, tìm đồ rơi, rủ nhau ăn uống và nghe nhạc. Mỗi bài hiển thị 7 ngày.</p>
+        <p class="cf-masthead-desktop">Bảng tin của cả văn phòng: mua bán, tặng đồ, tìm đồ rơi, rủ nhau ăn uống và nghe nhạc. Mỗi bài hiển thị 7 ngày.</p>
+        <p class="cf-masthead-mobile">Mua, bán và chia sẻ cùng đồng nghiệp. Tin hiển thị 7 ngày.</p>
       </div>
     </header>
 
@@ -613,7 +651,7 @@ function pickTag(tag: string) { tagFilter.value = tagFilter.value === tag ? '' :
             </div>
             <div class="cf-bar-actions">
               <label class="cf-search"><Search :size="18" aria-hidden="true" />
-                <input v-model="query" type="search" aria-label="Tìm bài rao vặt" placeholder="Tìm bài" />
+                <input ref="boardSearch" v-model="query" type="search" aria-label="Tìm bài rao vặt" placeholder="Tìm bài" />
               </label>
               <button type="button" class="cf-rail-toggle" :aria-pressed="railOpen" :aria-label="railOpen ? 'Ẩn bảng Góc DOP' : 'Hiện bảng Góc DOP'" :title="railOpen ? 'Ẩn bảng Góc DOP' : 'Hiện bảng Góc DOP'" @click="toggleRail">
                 <component :is="railOpen ? PanelRightClose : PanelRightOpen" :size="20" aria-hidden="true" />
@@ -642,7 +680,7 @@ function pickTag(tag: string) { tagFilter.value = tagFilter.value === tag ? '' :
 
     <div class="cf-layout" :class="{ 'is-solo': !railOpen }">
       <div class="cf-main">
-        <section v-if="stories.length" class="cf-stories" aria-label="Đồng nghiệp vừa đăng bài">
+        <section v-if="stories.length" class="cf-stories cf-desktop-stories" aria-label="Đồng nghiệp vừa đăng bài">
           <ul>
             <li v-for="r in stories" :key="r.author">
               <button type="button" class="cf-story" :aria-pressed="authorFilter === r.author" :aria-label="`Xem bài của ${r.author}`" @click="pickAuthor(r.author)">
@@ -660,7 +698,7 @@ function pickTag(tag: string) { tagFilter.value = tagFilter.value === tag ? '' :
               {{ typeFilter === 'all' ? `${myName} ơi, bạn muốn rao gì hôm nay?` : `Đăng bài ${typeFilter}: ${kindOf(typeFilter).hint.toLowerCase()}` }}
             </button>
           </template>
-          <form v-else class="cf-form" novalidate @submit.prevent="submit">
+          <form v-else ref="formEl" class="cf-form" novalidate @submit.prevent="submit">
             <h2>{{ editing ? 'Sửa bài' : 'Đăng bài mới' }}</h2>
             <fieldset class="cf-kinds">
               <legend>Chuyên mục</legend>
@@ -671,15 +709,18 @@ function pickTag(tag: string) { tagFilter.value = tagFilter.value === tag ? '' :
             </fieldset>
             <p class="cf-kind-hint">{{ kindOf(draft.type).hint }}</p>
             <label>Tiêu đề
-              <input ref="titleInput" v-model="draft.title" :maxlength="CLASSIFIED_LIMITS.title" :placeholder="`Ví dụ: ${kindOf(draft.type).title}`" :disabled="saving" autocomplete="off" />
+              <input ref="titleInput" v-model="draft.title" :aria-invalid="fieldErrors.title ? 'true' : undefined" :aria-describedby="fieldErrors.title ? 'cf-error-title' : undefined" :maxlength="CLASSIFIED_LIMITS.title" :placeholder="`Ví dụ: ${kindOf(draft.type).title}`" :disabled="saving" autocomplete="off" />
+              <span v-if="fieldErrors.title" id="cf-error-title" class="cf-error cf-field-error">{{ fieldErrors.title }}</span>
               <small>{{ draft.title.length }}/{{ CLASSIFIED_LIMITS.title }}</small>
             </label>
             <label v-if="detailSpec(draft.type)">{{ detailSpec(draft.type)!.label }}<em v-if="!detailSpec(draft.type)!.required"> (không bắt buộc)</em>
-              <input v-model="draft.detail" :maxlength="CLASSIFIED_LIMITS.detail" :placeholder="detailSpec(draft.type)!.placeholder" :disabled="saving" autocomplete="off" />
+              <input v-model="draft.detail" :aria-invalid="fieldErrors.detail ? 'true' : undefined" :aria-describedby="fieldErrors.detail ? 'cf-error-detail' : undefined" :maxlength="CLASSIFIED_LIMITS.detail" :placeholder="detailSpec(draft.type)!.placeholder" :disabled="saving" autocomplete="off" />
+              <span v-if="fieldErrors.detail" id="cf-error-detail" class="cf-error cf-field-error">{{ fieldErrors.detail }}</span>
               <small>{{ draft.detail.length }}/{{ CLASSIFIED_LIMITS.detail }}</small>
             </label>
             <label>Nội dung
-              <textarea v-model="draft.body" rows="4" :maxlength="CLASSIFIED_LIMITS.body" :placeholder="kindOf(draft.type).body" :disabled="saving"></textarea>
+              <textarea v-model="draft.body" :aria-invalid="fieldErrors.body ? 'true' : undefined" :aria-describedby="fieldErrors.body ? 'cf-error-body' : undefined" rows="4" :maxlength="CLASSIFIED_LIMITS.body" :placeholder="kindOf(draft.type).body" :disabled="saving"></textarea>
+              <span v-if="fieldErrors.body" id="cf-error-body" class="cf-error cf-field-error">{{ fieldErrors.body }}</span>
               <small>{{ draft.body.length }}/{{ CLASSIFIED_LIMITS.body }}</small>
             </label>
             <div class="cf-photos">
@@ -697,7 +738,8 @@ function pickTag(tag: string) { tagFilter.value = tagFilter.value === tag ? '' :
               <p v-if="imageError" class="cf-error" role="alert">{{ imageError }}</p>
             </div>
             <label v-if="needsContact(draft.type)">Liên hệ
-              <input v-model="draft.contact" :maxlength="CLASSIFIED_LIMITS.contact" placeholder="Tầng, bàn hoặc Zalo" :disabled="saving" autocomplete="off" />
+              <input v-model="draft.contact" :aria-invalid="fieldErrors.contact ? 'true' : undefined" :aria-describedby="fieldErrors.contact ? 'cf-error-contact' : undefined" :maxlength="CLASSIFIED_LIMITS.contact" placeholder="Tầng, bàn hoặc Zalo" :disabled="saving" autocomplete="off" />
+              <span v-if="fieldErrors.contact" id="cf-error-contact" class="cf-error cf-field-error">{{ fieldErrors.contact }}</span>
               <small>{{ draft.contact.length }}/{{ CLASSIFIED_LIMITS.contact }}</small>
             </label>
             <p v-if="formError" class="cf-error" role="alert">{{ formError }}</p>
@@ -794,6 +836,7 @@ function pickTag(tag: string) { tagFilter.value = tagFilter.value === tag ? '' :
                 </template>
                 <template v-else>
                   <div v-if="reportingId === p.id" class="cf-report">
+                    <p class="cf-report-note">Báo cáo được gửi để xem xét. Tin chỉ ẩn với tài khoản của bạn.</p>
                     <label class="cf-reason">Lý do báo cáo
                       <select v-model="reportReason" :disabled="!!busyId">
                         <option v-for="r in CLASSIFIED_REPORT_REASONS" :key="r" :value="r">{{ r }}</option>
@@ -834,7 +877,7 @@ function pickTag(tag: string) { tagFilter.value = tagFilter.value === tag ? '' :
                   <Reply :size="14" aria-hidden="true" />Đang trả lời {{ thread(p.id).replyTo!.author }}
                   <button type="button" class="cf-link" aria-label="Hủy trả lời" @click="thread(p.id).replyTo = null"><X :size="14" aria-hidden="true" /></button>
                 </p>
-                <form v-if="canReact(p)" class="cf-reply" @submit.prevent="sendComment(p)">
+                <form v-if="canReact(p)" class="cf-reply" @focusin="keepReplyInView" @input="keepReplyInView" @submit.prevent="sendComment(p)">
                   <span class="cf-avatar cf-avatar--sm" aria-hidden="true">{{ initial(myName) }}</span>
                   <input :id="`cf-reply-${p.id}`" v-model="thread(p.id).text" :maxlength="CLASSIFIED_COMMENT_LIMIT" autocomplete="off" role="combobox" aria-autocomplete="list" :aria-expanded="mentionOptions(p).length > 0" :aria-controls="mentionActiveId(p) ? mentionListId(p) : undefined" :aria-activedescendant="mentionActiveId(p)" @focus="mentionFocus(p, $event)" @blur="mentionBlur(p)" @beforeinput="mentionBeforeInput(p, $event)" @input="mentionInput(p, $event)" @keydown="mentionKey(p, $event)"
                     :aria-label="thread(p.id).replyTo ? `Trả lời ${thread(p.id).replyTo!.author}` : 'Viết bình luận'" :placeholder="thread(p.id).replyTo ? `Trả lời ${thread(p.id).replyTo!.author}…` : 'Viết bình luận…'" :disabled="thread(p.id).busy" />
@@ -856,13 +899,22 @@ function pickTag(tag: string) { tagFilter.value = tagFilter.value === tag ? '' :
       </div>
 
       <!-- Góc DOP -->
-      <aside v-show="railOpen" class="cf-rail" aria-label="Góc DOP">
+      <button type="button" class="cf-mobile-rail-toggle cf-btn" :aria-expanded="mobileRailOpen" aria-controls="cf-rail" @click="mobileRailOpen = !mobileRailOpen">
+        Góc DOP <ChevronDown :size="17" aria-hidden="true" />
+      </button>
+      <aside id="cf-rail" v-show="railOpen" class="cf-rail" :data-mobile-open="mobileRailOpen" aria-label="Góc DOP">
+        <section v-if="stories.length" class="cf-mobile-stories cf-card" aria-label="Đồng nghiệp vừa đăng bài">
+          <h2><Sparkles :size="18" aria-hidden="true" />Vừa đăng</h2>
+          <div class="cf-mobile-authors">
+            <button v-for="r in stories" :key="r.author" type="button" class="cf-btn" :aria-label="`Xem bài của ${r.author}`" @click="filterFromRail(() => pickAuthor(r.author))">{{ storyName(r.author) }}</button>
+          </div>
+        </section>
         <section v-if="topics.length" class="cf-card">
           <h2><Flame :size="18" aria-hidden="true" />Chủ đề đang hot</h2>
           <p class="cf-hint">Hashtag được nhắc nhiều nhất. Bấm để lọc bài.</p>
           <ul class="cf-trends">
             <li v-for="t in topics.slice(0, 5)" :key="t.tag">
-              <button type="button" :aria-pressed="tagFilter === t.tag" @click="pickTag(t.tag)"><strong>#{{ t.tag }}</strong><span>{{ t.count }} bài</span></button>
+              <button type="button" :aria-pressed="tagFilter === t.tag" @click="filterFromRail(() => pickTag(t.tag))"><strong>#{{ t.tag }}</strong><span>{{ t.count }} bài</span></button>
             </li>
           </ul>
         </section>

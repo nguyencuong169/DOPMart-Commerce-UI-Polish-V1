@@ -352,3 +352,28 @@ body:has(.v3-classifieds) { overflow-x:clip; }
 @media (max-width:639px) {
   .v3-classifieds .cf-bar .cf-cat, .v3-classifieds .cf-cat, .v3-classifieds .cf-kind, .v3-classifieds .cf-act, .v3-classifieds .cf-bar-post, .v3-classifieds button.cf-reacted { min-block-size:44px; }
 }
+
+/* Keep field feedback with its control and community content secondary on mobile. */
+.v3-classifieds .cf-form [aria-invalid=true] { border-color:var(--v2-stage-community-shadow); }
+.v3-classifieds .cf-form .cf-field-error { font-size:.875rem; line-height:1.4; }
+.v3-classifieds .cf .cf-report-note { flex:0 1 100%; padding-inline:0; color:var(--v2-stage-cocoa); font-size:.875rem; line-height:1.45; }
+.v3-classifieds .cf-masthead .cf-masthead-mobile, .v3-classifieds .cf .cf-mobile-rail-toggle, .v3-classifieds .cf .cf-mobile-stories { display:none; }
+@media (max-width:767px) {
+  .v3-classifieds .cf-masthead { padding-block:16px 12px; }
+  .v3-classifieds .cf-masthead .cf-masthead-mobile { display:block; }
+  .v3-classifieds .cf-masthead .cf-masthead-desktop, .v3-classifieds .cf .cf-desktop-stories { display:none; }
+  .v3-classifieds .cf .cf-layout { gap:12px; }
+  .v3-classifieds .cf .cf-mobile-rail-toggle { display:flex; min-block-size:44px; gap:8px; align-items:center; justify-content:center; }
+  .v3-classifieds .cf .cf-mobile-rail-toggle[aria-expanded=true] svg { transform:rotate(180deg); }
+  .v3-classifieds .cf .cf-rail[data-mobile-open=false], .v3-classifieds .cf-is-filtered .cf-rail { display:none !important; }
+  .v3-classifieds .cf .cf-rail[data-mobile-open=true] { display:grid !important; }
+  .v3-classifieds .cf-is-filtered .cf-rail[data-mobile-open=true] { display:none !important; }
+  .v3-classifieds .cf-is-filtered .cf-mobile-rail-toggle, .v3-classifieds .cf-is-filtered .cf-composer[data-open=false] { display:none; }
+  .v3-classifieds .cf .cf-mobile-stories { display:grid; gap:8px; }
+  .v3-classifieds .cf .cf-mobile-authors { display:flex; gap:6px; flex-wrap:wrap; }
+  .v3-classifieds .cf .cf-mobile-authors .cf-btn { min-block-size:44px; }
+  .v3-classifieds .cf .cf-reply { grid-template-columns:minmax(0,1fr) auto; gap:8px; }
+  .v3-classifieds .cf .cf-reply > .cf-avatar { display:none; }
+  .v3-classifieds .cf .cf-mentions { inset-inline-start:0; }
+  .v3-classifieds .cf :is(.cf-reply input,.cf-send) { scroll-margin-block-end:calc(72px + env(safe-area-inset-bottom, 0px)); }
+}
