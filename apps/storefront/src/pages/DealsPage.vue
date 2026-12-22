@@ -31,7 +31,7 @@ const v2 = __STOREFRONT_DESIGN__ !== "v1";
 const v3 = __STOREFRONT_DESIGN__ === "v3";
 const { lines: basketLines, forGroup, route: basketRoute } = useBrowseBasket();
 const basketCount = computed(() => basketLines.value.reduce((sum, line) => sum + line.qty, 0));
-type StageVoucherStatus = "available" | "expired" | "exhausted" | "scheduled" | "paused" | "archived";
+import { voucherStatus, type VoucherStatus as StageVoucherStatus } from "../utils/savedVouchers";
 type StageVoucher = {
   code: string;
   kind: string | null;
@@ -53,13 +53,6 @@ const discountLabel = (offer: StageVoucher) => {
   if (offer.kind === "percent") return "−" + offer.value + "%";
   if (offer.kind === "fixed") return "−" + formatMoney(offer.value);
   return "Ưu đãi";
-};
-const voucherStatus: Record<Exclude<StageVoucherStatus, "available">, string> = {
-  expired: "Đã hết hạn",
-  exhausted: "Đã hết lượt",
-  scheduled: "Chưa mở",
-  paused: "Đã tạm dừng",
-  archived: "Đã lưu trữ",
 };
 const voucherDate = new Intl.DateTimeFormat("vi-VN", {
   dateStyle: "short", timeStyle: "short", timeZone: "Asia/Ho_Chi_Minh",

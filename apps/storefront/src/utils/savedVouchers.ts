@@ -10,3 +10,12 @@ export function readSavedVouchers(storage:Pick<Storage,'getItem'>):string[]{
 export function writeSavedVouchers(storage:Pick<Storage,'setItem'>,codes:string[]){
   try{storage.setItem(KEY,JSON.stringify(codes.slice(0,30)));}catch{}
 }
+
+export type VoucherStatus = "available" | "expired" | "exhausted" | "scheduled" | "paused" | "archived";
+export const voucherStatus: Record<Exclude<VoucherStatus, "available">, string> = {
+  expired: "Đã hết hạn",
+  exhausted: "Đã hết lượt",
+  scheduled: "Chưa mở",
+  paused: "Đã tạm dừng",
+  archived: "Đã lưu trữ",
+};

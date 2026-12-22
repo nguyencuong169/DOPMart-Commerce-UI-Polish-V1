@@ -1,17 +1,38 @@
 import { defineStore } from 'pinia';
-import { reactive, computed, watch } from 'vue';
+import { reactive, computed, ref, watch } from 'vue';
 import { products, loading, error, loadProducts } from './catalog';
-import { normalizeVoucher } from '../utils/savedVouchers';
+import { normalizeVoucher, voucherStatus, type VoucherStatus } from '../utils/savedVouchers';
 import * as customer from '../services/customer';
 
 export { products, loading, error, loadProducts };
+type WalletOffer = { code: string; status: VoucherStatus; endsAt: string | null };
+const v1 = __STOREFRONT_DESIGN__ === 'v1';
 export const dealsState = reactive({
   category: 'all',
   saved: [] as string[],
+  offers: new Map<string, WalletOffer>(),
   walletLoading: false,
   walletError: '',
   walletBusy: false,
 });
+
+// Saved codes keep their order. The account catalog supplies availability, never the final quote.
+const now = ref(Date.now());
+let expiryTimer: ReturnType<typeof setTimeout> | undefined;
+function trackExpiry() {
+  clearTimeout(expiryTimer);
+  now.value = Date.now();
+  const ends = [...dealsState.offers.values()].map(o => Date.parse(o.endsAt || '')).filter(t => t > now.value);
+  if (ends.length) expiryTimer = setTimeout(trackExpiry, Math.min(2147483647, Math.min(...ends) - now.value + 1));
+}
+export function voucherIssue(code: string) {
+  if (!v1) return '';
+  const offer = dealsState.offers.get(code);
+  if (!offer) return dealsState.saved.includes(code) ? 'Không còn khả dụng' : '';
+  if (offer.endsAt && Date.parse(offer.endsAt) <= now.value) return voucherStatus.expired;
+  return offer.status === 'available' ? '' : voucherStatus[offer.status];
+}
+export const usableSavedCodes = computed(() => dealsState.saved.filter(code => !voucherIssue(code)));
 
 let sessionEpoch = 0;
 let requestSequence = 0;
@@ -24,7 +45,12 @@ export async function loadSavedVouchers() {
   dealsState.walletError = '';
   try {
     const rows = await customer.request<{ promotionCode: string }[]>('/commerce/saved-vouchers');
+    const catalog = v1 && rows.length
+      ? await customer.request<{offers: WalletOffer[]}>('/commerce/voucher-catalog')
+      : { offers: [] };
     if (epoch === sessionEpoch && sequence === requestSequence) {
+      dealsState.offers = new Map(catalog.offers.map(offer => [offer.code, offer]));
+      trackExpiry();
       dealsState.saved = rows.map(row => row.promotionCode);
     }
   } catch {
@@ -39,6 +65,8 @@ export async function loadSavedVouchers() {
 watch(customer.connected, connected => {
   sessionEpoch++;
   dealsState.saved = [];
+  dealsState.offers.clear();
+  clearTimeout(expiryTimer);
   dealsState.walletLoading = false;
   dealsState.walletBusy = false;
   dealsState.walletError = '';

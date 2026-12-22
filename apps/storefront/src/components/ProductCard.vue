@@ -260,12 +260,7 @@ onBeforeUnmount(() => {
       </div>
     </div>
     <div class="commerce-card-copy">
-      <span v-if="!v2 && !loading" class="v1-seller-chip" :title="seller.name">
-        <img v-if="sellerLogo && sellerLogo !== failedSellerLogo" :key="sellerLogo" :src="sellerLogo" alt="" width="14" height="14" loading="lazy" @error="failedSellerLogo = sellerLogo" />
-        <Store v-else :size="14" aria-hidden="true" />
-        <span>{{ cardSellerLabel(seller.name) }}</span>
-      </span>
-      <StageSellerIdentity v-else-if="v3 && !loading" :product="product" compact-card />
+      <StageSellerIdentity v-if="v3 && !loading" :product="product" compact-card />
       <RouterLink
         class="product-title"
         :class="{ 'product-title--search-variant': searchTitle }"
@@ -281,6 +276,11 @@ onBeforeUnmount(() => {
         </template>
         <template v-else>{{ product.name }}</template>
       </RouterLink>
+      <span v-if="!v2 && !loading" class="v1-seller-chip" :title="seller.name">
+        <img v-if="sellerLogo && sellerLogo !== failedSellerLogo" :key="sellerLogo" :src="sellerLogo" alt="" width="14" height="14" loading="lazy" @error="failedSellerLogo = sellerLogo" />
+        <Store v-else :size="14" aria-hidden="true" />
+        <span>{{ cardSellerLabel(seller.name) }}</span>
+      </span>
       <div v-if="specLine || (stockInfo.isLow && !soldOut)" class="commerce-card-subinfo">
         <span v-if="specLine" class="commerce-units-tag" :class="{ 'commerce-units-tag--contents': isCombo }" :title="specLine">{{ specLine }}</span>
         <!-- In-stock is the default, so only low stock is announced; sold-out has its own ribbon. -->

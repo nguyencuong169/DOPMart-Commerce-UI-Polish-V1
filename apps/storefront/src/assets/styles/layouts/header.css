@@ -604,6 +604,11 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
   transition-delay: 0s;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  /* Inherited visibility must update before the drawer moves keyboard focus. */
+  .mobile-drawer, .mobile-drawer * { transition: none !important; }
+}
+
 .mobile-drawer .drawer213-heading {
   gap: 12px;
   padding: 0 4px 12px;

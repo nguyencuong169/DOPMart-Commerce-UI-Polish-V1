@@ -30,8 +30,12 @@ describe('classifieds lifetime', () => {
     expect(classifiedRemaining({ ended: false, expired: true, until: now - 1 }, now)).toBe('Đã hết hạn');
     expect(classifiedRemaining({ ended: true, expired: false, until: now + 9e9 }, now)).toBe('Đã kết thúc');
   });
-  it('counts whole days left', () => {
-    expect(classifiedRemaining({ ended: false, expired: false, until: now + 3 * 86_400_000 + 5 }, now)).toBe('Còn 3 ngày');
+  it('counts a partial day until the last 24 hours, including a newly published post', () => {
+    expect(classifiedRemaining({ until: now + 7 * 86_400_000 - 1 }, now)).toBe('Còn 7 ngày');
+    expect(classifiedRemaining({ until: now + 3 * 86_400_000 }, now)).toBe('Còn 3 ngày');
+    expect(classifiedRemaining({ until: now + 86_400_000 }, now)).toBe('Còn 24 giờ');
+    expect(classifiedRemaining({ until: now }, now)).toBe('Đã hết hạn');
+    expect(classifiedRemaining({ ended: false, expired: false, until: now + 3 * 86_400_000 + 5 }, now)).toBe('Còn 4 ngày');
     expect(classifiedRemaining({ ended: false, expired: false, until: now + 5 * 3_600_000 + 5 }, now)).toBe('Còn 5 giờ');
     expect(classifiedRemaining({ ended: false, expired: false, until: now + 30 * 60_000 }, now)).toBe('Còn dưới 1 giờ');
   });

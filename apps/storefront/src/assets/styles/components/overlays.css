@@ -281,12 +281,6 @@
   background: color-mix(in srgb, var(--commerce-paper) 16%, transparent);
 }
 
-@media (max-width: 767px) {
-  .commerce27-toast.toast-msg {
-    bottom: calc(76px + env(safe-area-inset-bottom));
-  }
-}
-
 .commerce27-order-skeleton {
   display: grid;
   gap: 14px;
@@ -517,12 +511,6 @@
   padding: 24px 8px;
 }
 
-@media (max-width: 767px) {
-  .storefront-layout .commerce27-toast.toast-msg {
-    bottom: calc(var(--commerce-bottom-space) + 12px);
-  }
-}
-
 .product-card.commerce-product-card:not(.commerce27-card-skeleton):hover {
   border-color: var(--commerce-control-line);
 }
@@ -578,12 +566,6 @@
 @media (min-width: 960px) {
   .drawer-backdrop {
     display: none !important;
-  }
-}
-
-@media (max-width: 767px) {
-  .storefront-layout[data-keyboard-open=true] .commerce27-toast.toast-msg {
-    bottom: calc(var(--commerce-keyboard-inset,0px) + 12px);
   }
 }
 

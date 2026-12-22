@@ -15,6 +15,7 @@ test.beforeEach(async ({page}) => {
   await page.route('**/api/**', async route => {
     const path = new URL(route.request().url()).pathname;
     const result = path === '/api/products' ? [pack]
+      : path === '/api/products/red' ? pack
       : path === '/api/commerce/wishlist' ? [{productId: pack.id}]
       : path === '/api/commerce/profile' ? {id: 'customer', name: 'Người mua', email: 'fixture@example.test'}
       : [];
@@ -72,4 +73,57 @@ test('V1 narrow Deals CTA keeps its label and arrow on the same row', async ({pa
   expect(Math.abs(label.y-arrow.y)).toBeLessThan(2);
   expect(arrow.left).toBeGreaterThan(label.right);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('V1 narrow card shows the product and seller, then opens at quantity one', async ({page}) => {
+  await page.setViewportSize({width: 320, height: 760});
+  await page.goto('/products?ui=v1');
+  const card = page.locator('#catalog-results .commerce-product-card').first();
+  const title = card.locator('.product-title');
+  await expect(title).toContainText(pack.name);
+  expect(await title.evaluate(el => el.clientWidth)).toBeGreaterThan(60);
+  await expect(title).toHaveCSS('clip-path', 'none');
+  await expect(card.locator('.v1-seller-chip')).toHaveCSS('font-size', '12px');
+  await card.locator('a.product-media').click();
+  await expect(page.locator('.pdp25-quantity-row output')).toHaveText('1');
+});
+
+test('V1 pair subtotal follows the selected pack and changes back for a can', async ({page}) => {
+  const snack = {...pack, id: 'snack', category: 'snacks', name: 'Bánh', unit: 'Gói', price: 12510, units: []};
+  await page.route('**/api/products', route => route.fulfill({json: [pack, snack]}));
+  await page.goto('/product?id=red&ui=v1');
+  await page.getByRole('radio', {name: /Lốc 6 lon/}).click();
+  const pair = page.locator('.pdp-pair');
+  await expect(pair).toContainText('Lốc 6 lon');
+  await expect(pair.locator('.pdp-pair-summary')).toContainText('83.210đ');
+  await page.getByRole('radio', {name: /Lon 250ml/}).click();
+  await expect(pair.locator('.pdp-pair-summary')).toContainText('25.010đ');
+});
+
+test('V1 wallet prevents selecting expired codes and keeps valid codes usable', async ({page}) => {
+  await page.route('**/api/commerce/saved-vouchers', route => route.fulfill({
+    json: [{promotionCode: 'OLD'}, {promotionCode: 'OK'}],
+  }));
+  await page.route('**/api/commerce/voucher-catalog', route => route.fulfill({
+    json: {offers: [{code: 'OLD', status: 'expired'}, {code: 'OK', status: 'available'}]},
+  }));
+  await page.goto('/account?tab=vouchers&ui=v1');
+  const expired = page.locator('.customer212-voucher').filter({hasText: 'OLD'});
+  await expect(expired).toContainText('Đã hết hạn');
+  await expect(expired.getByRole('button', {name: /Chọn mã/})).toHaveCount(0);
+  await expect(page.getByRole('button', {name: 'Chọn mã OK'})).toBeEnabled();
+});
+
+test('V1 recovers a joined room on a second device and distinguishes failure from an empty list', async ({page}) => {
+  let attempts = 0;
+  await page.route('**/api/commerce/group-orders/active', route => ++attempts === 1
+    ? route.fulfill({status: 503, json: {}})
+    : route.fulfill({json: [{id: 'g', inviteCode: 'tea', name: 'Trà chiều', status: 'OPEN', isOwner: false, memberCount: 2}]}));
+  await page.goto('/group-orders?ui=v1');
+  await expect(page.getByText('Chưa tải được danh sách nhóm')).toBeVisible();
+  await expect(page.getByText('Chưa có nhóm đang hoạt động')).toHaveCount(0);
+  await page.getByRole('button', {name: 'Thử lại'}).click();
+  const room = page.getByRole('link', {name: /Trà chiều/});
+  await expect(room).toContainText('Thành viên');
+  await expect(room).toHaveAttribute('href', /group-order\/tea/);
 });

@@ -1000,6 +1000,29 @@ export class CommerceController {
     });
     if(expired.count)invalidateGroup(id);
   }
+  // A fresh browser has no saved invite. Only return rooms this customer belongs to.
+  @Get("group-orders/active")
+  async activeGroupOrders(@Headers("authorization") h?: string) {
+    const customerId = await this.customer(h);
+    const rooms = await this.db.groupOrder.findMany({
+      where: {
+        members: { some: { customerId } },
+        OR: [
+          { status: "OPEN", expiresAt: { gt: new Date() } },
+          { status: "LOCKED" },
+          { status: "ORDERED", order: { status: { in: ["pending", "confirmed", "shipping"] } } },
+        ],
+      },
+      select: {
+        id: true, inviteCode: true, name: true, status: true, ownerId: true,
+        _count: { select: { members: true } },
+      },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    });
+    return rooms.map(({ ownerId, _count, ...room }) => ({
+      ...room, isOwner: ownerId === customerId, memberCount: _count.members,
+    }));
+  }
   @Get("group-orders") async groupOrderHistory(@Headers("authorization") h?: string) {
     const ownerId = await this.customer(h);
     const rows = await this.db.groupOrder.findMany({

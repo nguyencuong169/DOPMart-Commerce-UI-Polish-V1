@@ -28,7 +28,7 @@ import {
   Ticket,
   RefreshCw,
 } from "@lucide/vue";
-import { auth } from "../stores/auth";
+import { auth, showNotificationPreferences } from "../stores/auth";
 import {
   orderState,
   loadOrders,
@@ -66,14 +66,13 @@ import {
   wishlistDisplay,
   type WishlistFilter,
 } from "../utils/wishlistSelection";
-import { dealsState, loadSavedVouchers, removeSavedVoucher } from "../stores/deals";
+import { dealsState, loadSavedVouchers, removeSavedVoucher, voucherIssue } from "../stores/deals";
 import { checkoutDraft } from "../stores/checkoutDraft";
 import { useBrowseBasket } from "../composables/useBrowseBasket";
 const v2NotificationInbox = __STOREFRONT_DESIGN__ !== "v1";
 const router = useRouter();
 const v2 = __STOREFRONT_DESIGN__ !== "v1";
 const isSignedIn = computed(() => customer.connected.value);
-const showNotificationPreferences = computed(() => isSignedIn.value && import.meta.env.BASE_URL !== "/live/");
 import { contentArtwork } from "../utils/productArtwork";
 const titles: Record<string, string> = {
   overview: "Tài khoản của tôi",
@@ -196,6 +195,7 @@ async function removeVoucher(code: string) {
   actions.showToast("Đã bỏ lưu mã " + code);
 }
 function chooseVoucher(code: string) {
+  if (voucherIssue(code)) return;
   checkoutDraft.voucher = code;
   void router.push("/cart");
 }
@@ -307,6 +307,10 @@ async function loadAddresses() {
   } finally {
     addressLoading.value = false;
   }
+}
+function addressContact(a: Address) {
+  const name = !v2 && a.recipient === a.label ? "" : a.recipient;
+  return [name, a.phone].filter(Boolean).join(" · ");
 }
 function openAddress(a?: Address) {
   editing.value = a?.id || "";
@@ -1045,7 +1049,7 @@ const activeOrderArtwork = computed(() => {
               <div>
                 <h2>Kho mã ưu đãi</h2>
                 <p>
-                  Mã đã lưu trên thiết bị. Điều kiện và hiệu lực được kiểm tra
+                  Mã được lưu theo tài khoản. Điều kiện và hiệu lực được kiểm tra
                   khi thanh toán.
                 </p>
               </div>
@@ -1088,10 +1092,10 @@ const activeOrderArtwork = computed(() => {
               >
                 <Ticket :size="24" />
                 <div>
-                  <small>MÃ ĐÃ LƯU</small><strong>{{ code }}</strong>
+                  <small>{{ voucherIssue(code) || "MÃ ĐÃ LƯU" }}</small><strong>{{ code }}</strong>
                 </div>
                 <div class="customer216-voucher-actions">
-                  <button
+                  <button v-if="!voucherIssue(code)"
                     class="purchase-btn purchase-btn-primary"
                     type="button"
                     :aria-label="'Chọn mã ' + code"
@@ -1151,9 +1155,7 @@ const activeOrderArtwork = computed(() => {
                 <div class="customer26-address-title">
                   <strong>{{ a.label }}</strong>
                 </div>
-                <p v-if="a.recipient || a.phone">
-                  {{ [a.recipient, a.phone].filter(Boolean).join(" · ") }}
-                </p>
+                <p v-if="addressContact(a)">{{ addressContact(a) }}</p>
                 <p>{{ a.detail }}</p>
                 <div class="customer26-address-actions">
                   <button

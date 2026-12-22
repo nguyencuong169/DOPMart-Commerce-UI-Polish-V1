@@ -31,7 +31,7 @@ import {
 } from "../runtime/storefront";
 import { auth } from "../stores/auth";
 import { rememberServerOrder } from "../stores/orders";
-import { dealsState } from "../stores/deals";
+import { usableSavedCodes, voucherIssue } from "../stores/deals";
 import { normalizeVoucher } from "../utils/savedVouchers";
 import { commerce, checkoutState } from "../stores/commerce";
 import {
@@ -114,7 +114,7 @@ const voucherDirty = computed(
   () => (acceptsDopVoucher.value && normalizeVoucher(voucher.value) !== appliedCode.value) || sellerVoucherDirty.value,
 );
 const savedCodes = computed(() =>
-  dealsState.saved.filter((code) => code !== appliedCode.value),
+  usableSavedCodes.value.filter((code) => code !== appliedCode.value),
 );
 const serverQuote = ref<customer.Quote | null>(null);
 const quoteBusy = ref(false),
@@ -249,10 +249,17 @@ async function preview(requestedCode = appliedCode.value, sellerVoucherCodes = a
       else delete checkoutDraft.sellerVouchers;
     }
   } catch (e) {
-    if (seq === quoteSequence)
-      quoteFailure.value = (e as {customerMessage?: string})?.customerMessage || (code || Object.keys(sellerVoucherCodes).length
+    if (seq !== quoteSequence) return;
+    const error = e as {status?: number; customerMessage?: string};
+    if (!v2 && (!error.status || error.status >= 500)) {
+      quoteFailure.value = "Chưa kết nối được để kiểm tra tổng tiền. Vui lòng thử lại.";
+    } else if (code && error.status === 400 && voucherIssue(code)) {
+      quoteFailure.value = `Mã ${code} · ${voucherIssue(code)}. Hãy xóa mã hoặc chọn mã khác.`;
+    } else {
+      quoteFailure.value = error.customerMessage || (code || Object.keys(sellerVoucherCodes).length
         ? "Chưa áp dụng được mã ưu đãi. Kiểm tra mã hoặc xóa mã và thử lại."
          : "Chưa tính được tổng tiền. Vui lòng thử lại.");
+    }
   } finally {
     if (seq === quoteSequence) {
       quoteBusy.value = false;

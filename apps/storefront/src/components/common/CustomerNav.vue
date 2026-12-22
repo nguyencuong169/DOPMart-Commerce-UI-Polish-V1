@@ -3,7 +3,7 @@ import { computed, ref, watch, onMounted, nextTick } from 'vue';
 import { RouterLink } from 'vue-router';
 import { LayoutDashboard, Package, Heart, MapPin, UserRound, Banknote, Settings, Bell, ChevronRight, Ticket, UsersRound, Store } from '@lucide/vue';
 import { remote } from '../../services/customer';
-import { auth } from '../../stores/auth';
+import { auth, showNotificationPreferences } from '../../stores/auth';
 const v2=__STOREFRONT_DESIGN__ !== "v1";
 const props=defineProps<{current:string;showNotificationPreferences?:boolean}>();
 const nav=ref<HTMLElement|null>(null);
@@ -22,7 +22,7 @@ const links=computed(()=>[
  {key:'orders',label:'Đơn hàng',icon:Package},
  ...(v2?[{key:'group-orders',label:'Đơn nhóm',icon:UsersRound}]:[]),
  ...(__STOREFRONT_DESIGN__!=='v2'?[{key:'seller',label:'Gian hàng của tôi',icon:Store}]:[]),
- ...(props.showNotificationPreferences?[{key:'notifications',label:'Thông báo',icon:Bell}]:[]),
+ ...((v2 ? props.showNotificationPreferences : showNotificationPreferences.value) ? [{key:'notifications',label:'Thông báo',icon:Bell}]:[]),
  {key:'wishlist',label:'Yêu thích',icon:Heart},
  {key:'vouchers',label:'Mã ưu đãi',icon:Ticket},
  {key:'addresses',label:'Sổ địa chỉ',icon:MapPin},

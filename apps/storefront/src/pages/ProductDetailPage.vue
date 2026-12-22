@@ -142,7 +142,7 @@ const plan = computed(() =>
 );
 // Show the quantity used by the subtotal even if a cached product loads with the same stock.
 const visibleQuantity = computed({
-  get: () => v2 ? plan.value.addQuantity : qty.value,
+  get: () => plan.value.addQuantity,
   set: (value: number) => { qty.value = value; },
 });
 const inCart = computed(() => plan.value.inCart);
@@ -162,14 +162,17 @@ const displayProduct = computed(() => {
 function defaultUnit(item:Product|null|undefined) {
   return item?.units?.find(u=>u.isDefault) ?? item?.units?.[0];
 }
+function pairUnit(item: Product) {
+  return !v2 && item.id === p.value?.id ? selectedUnit.value : defaultUnit(item);
+}
 function canPair(item:Product) {
-  return purchasePlan(item,basketLines.value,1,v2 ? defaultUnit(item) : undefined).canAdd;
+  return purchasePlan(item,basketLines.value,1,pairUnit(item)).canAdd;
 }
 function pairPrice(item:Product) {
-  return defaultUnit(item)?.price ?? item.price;
+  return pairUnit(item)?.price ?? item.price;
 }
 function pairArtwork(item:Product) {
-  return {...item, imagePath:imageForSaleUnit(item, defaultUnit(item))};
+  return {...item, imagePath:imageForSaleUnit(item, pairUnit(item))};
 }
 const pairChoices = computed(() => {
   const item=p.value;
@@ -198,7 +201,7 @@ const pairItems = computed(() => p.value && companion.value ? [p.value, companio
 const pairTones = computed(() => stageTones(pairItems.value));
 const bundle = computed(() => {
   const first=p.value, second=companion.value;
-  if (!v2 || !first || !second) return pairPlan(first,second,basketLines.value);
+  if (!first || !second) return pairPlan(first,second,basketLines.value);
   return {canAdd:first.id!==second.id && canPair(first) && canPair(second), subtotal:pairPrice(first)+pairPrice(second)};
 });
 // V1 lists as many recent products as the home shelves (one full row, up to six).
@@ -399,7 +402,7 @@ async function addProduct(buy = false) {
     if (seq !== requestId || target.value !== destination) return; // Do not redirect a customer who navigated to another item.
     if (buy) {
       // With an explicit unit, buy only that line, not every pack of the SKU.
-      actions.selectOnlyCartItem((v2 || homeUnitId.value || product.partnerStoreId) && unitId ? `${product.id}:${unitId}` : product.id);
+      actions.selectOnlyCartItem(unitId ? `${product.id}:${unitId}` : product.id);
       actions.proceedToCheckout();
     } else confirm();
   } finally {
@@ -414,8 +417,8 @@ async function addBundle() {
   pending.value = true;
   pendingAction.value = "bundle";
   try {
-    if (await add(product.id, 1, v2 ? defaultUnit(product)?.id : undefined, destination)) {
-      if (await add(other.id, 1, v2 ? defaultUnit(other)?.id : undefined, destination))
+    if (await add(product.id, 1, pairUnit(product)?.id, destination)) {
+      if (await add(other.id, 1, pairUnit(other)?.id, destination))
         actions.showToast("Đã thêm cả hai sản phẩm vào giỏ", "success");
       else
         actions.showToast(
@@ -976,12 +979,12 @@ void refreshComboContents();
               <figure class="pdp-pair-item">
                 <div class="pdp-pair-photo">
                   <ComboArtwork v-if="comboArt.length" :items="comboArt" />
-                  <ProductArtworkImage v-else :product="p" alt="" />
+                  <ProductArtworkImage v-else :product="pairArtwork(p)" alt="" />
                 </div>
                 <figcaption>
                   <span class="pdp-pair-tag">Đang xem</span>
                   <strong>{{ p.name }}</strong>
-                  <small>{{ formatMoney(p.price) }}</small>
+                  <small>{{ pairUnit(p)?.name ? pairUnit(p)?.name + " · " : "" }}{{ formatMoney(pairPrice(p)) }}</small>
                 </figcaption>
               </figure>
               <span class="pdp-pair-plus" aria-hidden="true"><Plus :size="22" /></span>
@@ -990,11 +993,11 @@ void refreshComboContents();
                   :to="{ name: 'pdp', query: { id: companion.id } }"
                   class="pdp-pair-photo"
                   :aria-label="'Xem ' + companion.name"
-                ><ProductArtworkImage :product="companion" alt="" /></RouterLink>
+                ><ProductArtworkImage :product="pairArtwork(companion)" alt="" /></RouterLink>
                 <figcaption>
                   <span class="pdp-pair-tag pdp-pair-tag--pick">Món đi kèm</span>
                   <strong>{{ companion.name }}</strong>
-                  <small>{{ formatMoney(companion.price) }}</small>
+                  <small>{{ pairUnit(companion)?.name ? pairUnit(companion)?.name + " · " : "" }}{{ formatMoney(pairPrice(companion)) }}</small>
                 </figcaption>
               </figure>
             </div>
@@ -1033,7 +1036,7 @@ void refreshComboContents();
               class="pdp-pair-choice"
               :class="{
                 selected: companion.id === option.id,
-                unavailable: !purchasePlan(option, basketLines, 1).canAdd,
+                unavailable: !canPair(option),
               }"
             >
               <input
@@ -1041,14 +1044,14 @@ void refreshComboContents();
                 name="pdp-pair"
                 :value="option.id"
                 :checked="companion.id === option.id"
-                :disabled="busy || !purchasePlan(option, basketLines, 1).canAdd"
+                :disabled="busy || !canPair(option)"
                 @change="selectedPairId = option.id"
               />
-              <span class="pdp-pair-thumb"><ProductArtworkImage :product="option" alt="" /></span>
+              <span class="pdp-pair-thumb"><ProductArtworkImage :product="pairArtwork(option)" alt="" /></span>
               <span class="pdp-pair-choice-copy">
                 <strong>{{ option.name }}</strong>
-                <small>{{ formatMoney(option.price) }}</small>
-                <small v-if="!purchasePlan(option, basketLines, 1).canAdd">Không thể thêm</small>
+                <small>{{ pairUnit(option)?.name ? pairUnit(option)?.name + " · " : "" }}{{ formatMoney(pairPrice(option)) }}</small>
+                <small v-if="!canPair(option)">Không thể thêm</small>
               </span>
               <Check class="pdp-pair-check" :size="16" aria-hidden="true" />
             </label>

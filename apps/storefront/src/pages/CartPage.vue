@@ -31,7 +31,7 @@ import { recommendations } from "../utils/recommendations";
 import DiscoveryShelf from "../components/common/DiscoveryShelf.vue";
 import { commerce, checkoutState } from "../stores/commerce";
 import { checkoutDraft } from "../stores/checkoutDraft";
-import { dealsState } from "../stores/deals";
+import { usableSavedCodes } from "../stores/deals";
 import * as customer from "../services/customer";
 import CartProductName from "../components/common/CartProductName.vue";
 import CatalogProductArtwork from "../components/common/CatalogProductArtwork.vue";
@@ -138,7 +138,7 @@ const unselectedCount = computed(
   () => enriched.value.filter((i) => !i.checked).length,
 );
 const savedCodes = computed(() =>
-  dealsState.saved
+  usableSavedCodes.value
     .filter((code) => code !== checkoutState.coupon?.code)
     .slice(0, 3),
 );
