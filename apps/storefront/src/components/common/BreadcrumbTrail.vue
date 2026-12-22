@@ -2,11 +2,14 @@
 import { RouterLink, type RouteLocationRaw } from "vue-router";
 import { ChevronRight } from "@lucide/vue";
 
+// V3 has no breadcrumb navigation, including in shared pages.
+const showBreadcrumb = __STOREFRONT_DESIGN__ !== "v3";
+
 defineProps<{ parents?: readonly { label: string; to: RouteLocationRaw; ariaLabel?: string }[]; current: string; compact?: boolean; hideHome?: boolean }>();
 </script>
 
 <template>
-  <nav class="breadcrumb-trail" :class="{ 'breadcrumb-trail--compact': compact }" aria-label="Đường dẫn">
+  <nav v-if="showBreadcrumb" class="breadcrumb-trail" :class="{ 'breadcrumb-trail--compact': compact }" aria-label="Đường dẫn">
     <ol role="list">
       <li v-if="!hideHome"><RouterLink to="/">Trang chủ</RouterLink></li>
       <li v-for="(parent, i) in parents" :key="i">

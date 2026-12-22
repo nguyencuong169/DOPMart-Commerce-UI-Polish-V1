@@ -6,7 +6,6 @@ import SellerProductTools from '../components/seller/SellerProductTools.vue';
 import SellerProductList from '../components/seller/SellerProductList.vue';
 import SellerImagePicker from '../components/seller/SellerImagePicker.vue';
 import { useSellerStatistics, sellerReportPeriods, sellerCount, sellerReportUnit } from '../composables/useSellerStatistics';
-import BreadcrumbTrail from '../components/common/BreadcrumbTrail.vue';
 import CustomerNav from '../components/common/CustomerNav.vue';
 import { request, connected } from '../services/customer';
 import { RouterLink, onBeforeRouteLeave, useRouter, useRoute } from 'vue-router';
@@ -32,7 +31,6 @@ const { period:statsPeriod, report:statsReport, busy:statsBusy, error:statsError
 <template>
   <main id="account-view" class="account-view active customer26 purchase-page v2-account-subpage v2-seller-stage" data-account-section="seller">
     <div class="container">
-      <BreadcrumbTrail :parents="[{label:'Tài khoản',to:'/account'}]" current="Gian hàng của tôi" />
       <div class="customer26-layout">
         <CustomerNav current="seller" />
         <div class="customer26-content">

@@ -415,7 +415,7 @@ async function removeV1Filter(change: Partial<CatalogFilters>) {
       :has-shelf-items="comboResultItems.length > 0" @wish="actions.toggleWish" />
     <header v-else-if="v2" class="v2-catalog-stage">
       <div class="v2-wrap">
-        <BreadcrumbTrail :parents="currentCategory ? [{ label: 'Sản phẩm', to: '/products' }] : []"
+        <BreadcrumbTrail v-if="!v3" :parents="currentCategory ? [{ label: 'Sản phẩm', to: '/products' }] : []"
           :current="currentCategory || 'Sản phẩm'" />
         <div class="v2-catalog-stage-line">
           <div>
@@ -441,7 +441,6 @@ async function removeV1Filter(change: Partial<CatalogFilters>) {
       </div>
     </nav>
     <div class="container">
-      <BreadcrumbTrail v-if="v3 && v2Combo" :parents="[{ label: 'Sản phẩm', to: '/products' }]" current="Combo" />
       <BreadcrumbTrail v-if="!v2" :parents="currentCategory ? [{ label: 'Sản phẩm', to: '/products' }] : []"
         :current="currentCategory || 'Sản phẩm'" />
       <div class="catalog-layout" :class="{ 'catalog-combo-showroom': isComboView }">

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue';
+import { RouterLink } from 'vue-router';
 import BreadcrumbTrail from './BreadcrumbTrail.vue';
 import '@storefront-group-studio.css';
 import '@storefront-cart-workspace.css';
@@ -7,17 +8,20 @@ import '@storefront-cart-workspace.css';
 const props=withDefaults(defineProps<{title:string; back:string; backLabel:string; backCrumb:string; kicker?:string; stageRoom?:boolean; stageFlow?:boolean; description?:string; presentation?:'studio'|'commerce'}>(), {
   presentation:'studio',
 });
+const v3 = __STOREFRONT_DESIGN__ === 'v3';
 const body=ref<HTMLElement>();
 defineExpose({scrollTop:()=>props.presentation==='commerce'?window.scrollTo({top:0,behavior:'instant'}):body.value?.scrollTo({top:0,behavior:'instant'})});
 </script>
 
 <template>
   <main class="group-studio" :class="{ 'container cart-workspace': presentation === 'commerce', 'gs-stage-room': stageRoom, 'gs-stage-flow': stageFlow }" :data-presentation="presentation">
-    <div v-if="presentation === 'commerce'" class="gs-page-breadcrumb">
+    <RouterLink v-if="v3 && presentation === 'commerce'" :to="back" class="gs-link gs-route-return">{{ backLabel }}</RouterLink>
+    <div v-else-if="presentation === 'commerce'" class="gs-page-breadcrumb">
       <BreadcrumbTrail current="Đặt hàng nhóm" :parents="[{ label: backCrumb, to: back, ariaLabel: backLabel }]" />
     </div>
     <div :class="presentation === 'commerce' ? 'gs-overview' : 'gs-shell-heading'">
-      <div v-if="presentation === 'studio'" class="gs-page-breadcrumb">
+      <RouterLink v-if="v3 && presentation === 'studio'" :to="back" class="gs-link gs-route-return">{{ backLabel }}</RouterLink>
+      <div v-else-if="presentation === 'studio'" class="gs-page-breadcrumb">
         <BreadcrumbTrail :current="title" :parents="[{ label: backCrumb, to: back, ariaLabel: backLabel }]" />
       </div>
       <header class="gs-head">

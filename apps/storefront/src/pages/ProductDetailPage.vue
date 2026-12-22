@@ -475,7 +475,7 @@ void refreshComboContents();
     :data-v2-shelf="v2 && p ? p.category : undefined"
   >
     <div class="container">
-      <BreadcrumbTrail v-if="!v2 || (!p && !missingStage)" :parents="detailParents"
+      <BreadcrumbTrail v-if="!v3 && (!v2 || (!p && !missingStage))" :parents="detailParents"
         :current="p?.name || (loading ? 'Chi tiết sản phẩm' : unavailableTitle)" />
       <RouterLink
         v-if="(!v2 || (!p && !missingStage)) && browseOrigin && browseOrigin.path !== '/products'"
@@ -508,8 +508,9 @@ void refreshComboContents();
             <span v-for="copy in 4" :key="copy" class="v2-motion-track-lap">GIÒN RỤM</span>
           </span>
           <div class="pdp211-gallery">
-            <div v-if="v2" class="v2-pdp-crumbs">
-              <BreadcrumbTrail :parents="detailParents" :current="p.name" hide-home compact />
+            <div v-if="v2 && (!v3 || (browseOrigin && browseOrigin.path !== '/products'))"
+              :class="v3 ? 'v3-pdp-return-row' : 'v2-pdp-crumbs'">
+              <BreadcrumbTrail v-if="!v3" :parents="detailParents" :current="p.name" hide-home compact />
               <RouterLink v-if="browseOrigin && browseOrigin.path !== '/products'" :to="browseOrigin.path" class="v2-pdp-return">
                 {{ browseOrigin.kind === 'deals' ? 'Quay lại ưu đãi' : 'Quay lại kết quả' }}
               </RouterLink>

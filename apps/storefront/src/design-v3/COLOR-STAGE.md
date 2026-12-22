@@ -89,6 +89,10 @@ Do not put a transform on an element that holds a fixed sheet. All motion is off
 
 **Home rhythm:** mood (yellow) → week (light blue) → new (navy) → deals (red) → combos (mint) → group (green) → colleague stalls (cream) → notice board (Community red panel on its own paper) → footer. Two touching sections never share a ground, and a saturated stage is followed by a paper where the order allows it. Colleague stalls and the notice board are separate subjects and stay separate blocks.
 
+**Navigation (V3 only).** Do not render breadcrumbs, including in shared routes. Keep a single task-specific return link where it protects the user’s place (the group-room hub or the product’s browsing origin). Never reserve a breadcrumb row when no link is available.
+
+**Gian hàng của tôi (V3 only).** Use a compact wine mast, cream working surface, and a gold selected tab. Keep fulfillment and editing controls on paper with the canonical action token. Keep inventory rows compact with real packshots. Give vouchers a blush amount stub and reports distinct green/blue metric surfaces. Do not add a campaign hero to this working screen. Seller controls and business logic are shared; styling belongs exclusively to the matching version. Keep the shared seller controls stylesheet-free so V43 styles them natively.
+
 ## Mood motion and measurement
 
 `StageMood.vue` owns the active mood. The copy keeps its layout footprint while artwork transitions independently. Only opacity/transform change frame-to-frame on the artwork and stage color; avoid full-surface blend modes and live backdrop blur behind the solid V2 bars. Loops outside the active stage can pause when off-screen. Respect reduced motion and retain the explicit real-SKU/quantity action.

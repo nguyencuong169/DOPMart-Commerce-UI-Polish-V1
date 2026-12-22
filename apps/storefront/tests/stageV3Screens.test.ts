@@ -5,6 +5,22 @@ const read = (path: string) => readFileSync(new URL('../src/' + path, import.met
 const css = (path: string) => read('assets/styles-v3/' + path).replace(/\/\*[\s\S]*?\*\//g, '');
 
 describe('V3 screens', () => {
+  it('does not render breadcrumbs anywhere in V3, including shared routes', () => {
+    const shared = read('components/common/BreadcrumbTrail.vue');
+    expect(shared).toMatch(/const showBreadcrumb = __STOREFRONT_DESIGN__ !== ["']v3["']/);
+    expect(shared).toContain('<nav v-if="showBreadcrumb"');
+    expect(read('pages/CatalogPage.vue')).not.toContain('v-if="v3 && v2Combo" :parents');
+    expect(read('components/common/GroupStudioShell.vue')).toContain('class="gs-link gs-route-return">{{ backLabel }}');
+    expect(read('pages/ProductDetailPage.vue')).toContain('v3-pdp-return-row');
+  });
+
+  it('keeps the V3 seller workspace breadcrumb-free without changing V1', () => {
+    const v3 = read('design-v3/StageSellerConsole.vue');
+    expect(v3).not.toContain('BreadcrumbTrail');
+    expect(v3).toContain('<CustomerNav current="seller"');
+    expect(read('pages/SellerConsolePage.vue')).toMatch(/<BreadcrumbTrail[^>]+current="Gian hàng của tôi"/);
+  });
+
   it('keeps the floor shadow painted on single packs', () => {
     // product-cards.css hides .product-media::after, so the V3 rule has to show it again.
     const floors = [...css('components/product-tones-v2.css').matchAll(/([^{}]*::after[^{}]*)\{([^}]*--v2-pack-floor[^}]*)\}/g)];
