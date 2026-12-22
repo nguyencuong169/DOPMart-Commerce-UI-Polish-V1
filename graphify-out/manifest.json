@@ -2022,9 +2022,9 @@
     "semantic_hash": ""
   },
   "apps/api/src/commerce.controller.ts": {
-    "mtime": 1797912818.6914334,
-    "seen": 1797913805.3931117,
-    "ast_hash": "2c763f38e624ad36fdb962e8a97a8006",
+    "mtime": 1797915788.5576053,
+    "seen": 1797915832.8177626,
+    "ast_hash": "faefb98a5821042db611b73769aaa19e",
     "semantic_hash": ""
   },
   "apps/api/src/content.controller.ts": {
@@ -8052,9 +8052,9 @@
     "semantic_hash": ""
   },
   "apps/api/src/seller.controller.ts": {
-    "mtime": 1797912818.6915073,
-    "seen": 1797913805.3933315,
-    "ast_hash": "550dd0c36b3fc65b75580ffbeab77321",
+    "mtime": 1797915788.5586326,
+    "seen": 1797915832.8178678,
+    "ast_hash": "ae547aaf14c6512592239c613445ba53",
     "semantic_hash": ""
   },
   "apps/api/tests/marketplace-admin.integration.mjs": {
@@ -8082,9 +8082,9 @@
     "semantic_hash": ""
   },
   "apps/api/tests/seller-checkout.integration.mjs": {
-    "mtime": 1797912818.6949065,
-    "seen": 1797913805.3933923,
-    "ast_hash": "53dfb82558a62cf857aa22ce9b41d51c",
+    "mtime": 1797915804.6488385,
+    "seen": 1797915832.8179312,
+    "ast_hash": "c6698da4a073c4f7626caec96248a5df",
     "semantic_hash": ""
   },
   "apps/api/tests/seller-console.integration.mjs": {
@@ -8112,9 +8112,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles-v3/pages/seller-console.css": {
-    "mtime": 1797915436.7193825,
-    "seen": 1797915480.7620702,
-    "ast_hash": "2546f02d82f143beda08a4481f5da283",
+    "mtime": 1797915788.560319,
+    "seen": 1797915832.818139,
+    "ast_hash": "296d05e721d244b7bddc3c44eabb2a97",
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles/pages/seller-commerce.css": {
@@ -8124,15 +8124,15 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles/pages/seller-console.css": {
-    "mtime": 1797915436.7187421,
-    "seen": 1797915480.7621665,
-    "ast_hash": "8dcc94e74a2077066cf83cfa20975e21",
+    "mtime": 1797915788.5599341,
+    "seen": 1797915832.8182287,
+    "ast_hash": "1ead4bfd17dcf476e0c7e1cbe9949032",
     "semantic_hash": ""
   },
   "apps/storefront/src/composables/useSellerConsole.ts": {
-    "mtime": 1797915436.7167294,
-    "seen": 1797915480.7622657,
-    "ast_hash": "cdd882815be2f77e7f607f3c645a4d1c",
+    "mtime": 1797915788.559194,
+    "seen": 1797915832.818379,
+    "ast_hash": "4b269199dda45e34d8d5e0dd0a120892",
     "semantic_hash": ""
   },
   "apps/storefront/src/design-v3/StageSellerConsole.vue": {
@@ -8232,9 +8232,9 @@
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/src/styles/seller-console.css": {
-    "mtime": 1797915436.7196236,
-    "seen": 1797915480.762739,
-    "ast_hash": "6e734655457d0e7f3ec6da6dcfc7dcc2",
+    "mtime": 1797915788.5606773,
+    "seen": 1797915832.8193114,
+    "ast_hash": "321f2eaec06a6cd6e834cf950e523b84",
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/tests/seller-discovery.test.ts": {
@@ -8520,9 +8520,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/tests/sellerConsole.test.ts": {
-    "mtime": 1797915447.62451,
-    "seen": 1797915480.7624912,
-    "ast_hash": "e3716319a635031f335b8d3ba267f279",
+    "mtime": 1797915804.6495695,
+    "seen": 1797915832.8189487,
+    "ast_hash": "3c1c1797834642a70260c5cfa2e79060",
     "semantic_hash": ""
   },
   "apps/storefront/src/utils/classifiedRules.ts": {
@@ -8586,15 +8586,21 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/components/seller/SellerVoucherList.vue": {
-    "mtime": 1797915422.304698,
-    "seen": 1797915480.7622533,
-    "ast_hash": "c058b94a2eeb16fed40a8c94b5b38e1d",
+    "mtime": 1797915788.5598314,
+    "seen": 1797915832.818366,
+    "ast_hash": "41d476f129effd088a4a9ebede7eb9c7",
     "semantic_hash": ""
   },
   "apps/storefront/src/utils/sellerVoucherState.ts": {
-    "mtime": 1797915422.30335,
-    "seen": 1797915480.7623966,
-    "ast_hash": "c1c23935a2ee8a966784644050d1fd76",
+    "mtime": 1797915788.559364,
+    "seen": 1797915832.818542,
+    "ast_hash": "2318ad03fc8a4be2d1f0311372801693",
+    "semantic_hash": ""
+  },
+  "apps/api/src/seller-voucher-usage.ts": {
+    "mtime": 1797915788.5151124,
+    "seen": 1797915832.8178647,
+    "ast_hash": "f24c7a11708211c15044d413e78ecbd5",
     "semantic_hash": ""
   },
   "package-lock.json": {

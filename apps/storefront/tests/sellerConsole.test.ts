@@ -1,6 +1,6 @@
 import { createRenderer, h, nextTick } from 'vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { nextSellerVoucherBoundary, sellerVoucherState } from '../src/utils/sellerVoucherState';
+import { nextSellerVoucherBoundary, sellerVoucherRemaining, sellerVoucherState } from '../src/utils/sellerVoucherState';
 import { sellerProductStatus, sellerProductStatuses, useSellerConsole, type SellerPart, type SellerRequest } from '../src/composables/useSellerConsole';
 
 const order: SellerPart = {
@@ -139,6 +139,19 @@ describe('seller console shared by V1, V3 and V43',()=>{
     expect(nextSellerVoucherBoundary([item],start-1)).toBe(start);
     expect(nextSellerVoucherBoundary([item],start)).toBe(end);
     expect(nextSellerVoucherBoundary([item],end)).toBeNull();
+  });
+
+  it('never reports available uses for an unknown count and respects expiry and cancellation',()=>{
+    const capped={active:true, quantityLimit:1};
+    expect(sellerVoucherRemaining(capped)).toBeNull();
+    expect(sellerVoucherRemaining({...capped,usedCount:1})).toBe(0);
+    expect(sellerVoucherRemaining({...capped,usedCount:2})).toBe(0);
+    expect(sellerVoucherRemaining({...capped,usedCount:0})).toBe(1);
+    expect(sellerVoucherRemaining({quantityLimit:0,usedCount:8})).toBeNull();
+    expect(sellerVoucherState({...capped,usedCount:1},0)).toBe('exhausted');
+    expect(sellerVoucherState({...capped,usedCount:0},0)).toBe('active');
+    expect(sellerVoucherState({...capped,usedCount:1,endsAt:'1970-01-01T00:00:00Z'},0)).toBe('expired');
+    expect(sellerVoucherState({...capped,usedCount:1,active:false},0)).toBe('disabled');
   });
 
   it('saves explicit voucher fields, preserving the code, owner and unchanged timestamp',async()=>{

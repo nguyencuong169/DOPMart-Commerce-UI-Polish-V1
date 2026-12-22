@@ -1,3 +1,4 @@
+import { sellerVoucherUsesWhere } from './seller-voucher-usage';
 import {
   BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, Header,
   Headers, NotFoundException, Param, Patch, Post, Query, UnauthorizedException, UploadedFile, UseInterceptors,
@@ -237,7 +238,20 @@ export class SellerController {
         }),
         tx.partnerVoucher.findMany({where:{partnerStoreId:store.id},orderBy:{code:'asc'}}),
       ]);
-      return {store, products:products.map(sanitizePublicProduct), vouchers};
+      const capped = vouchers.filter(voucher => voucher.quantityLimit > 0).map(voucher => voucher.code);
+      const usage = capped.length ? await tx.sellerOrder.groupBy({
+        by: ['voucherCode'],
+        where: { ...sellerVoucherUsesWhere(store.id), voucherCode: { in: capped } },
+        _count: { _all: true },
+      }) : [];
+      const byCode = new Map(usage.map(row => [row.voucherCode, row._count._all]));
+      return {
+        store,
+        products: products.map(sanitizePublicProduct),
+        vouchers: vouchers.map(voucher => voucher.quantityLimit > 0
+          ? { ...voucher, usedCount: byCode.get(voucher.code) ?? 0 }
+          : voucher),
+      };
     }, { isolationLevel:'RepeatableRead' });
   }
 

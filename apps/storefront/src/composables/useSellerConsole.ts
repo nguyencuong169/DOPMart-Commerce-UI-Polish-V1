@@ -30,7 +30,7 @@ export function sellerProductStatus(row: Product): SellerProductStatus {
 }
 export type SellerVoucher = {
   id: string; code: string; kind: 'fixed' | 'percent'; value: number; minimum: number;
-  quantityLimit: number; startsAt?: string | null; endsAt?: string | null; active: boolean;
+  quantityLimit: number; usedCount?: number; startsAt?: string | null; endsAt?: string | null; active: boolean;
 };
 type Voucher = SellerVoucher;
 type SellerData = { store: Shop | null; products?: Product[]; vouchers?: Voucher[] };

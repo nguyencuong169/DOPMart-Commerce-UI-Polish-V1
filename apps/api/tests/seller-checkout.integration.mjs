@@ -36,6 +36,9 @@ try {
   const set=(p,unitId,n)=>api('/commerce/cart/'+p,'PUT',{unitId:unitId??'',quantity:n},buyer);
   await api('/seller/products/'+product.id+'/stock','POST',{delta:12,reason:'Nhập thử',key:randomUUID()},owner);
   await api('/seller/vouchers','POST',{code:'QUAY4K',kind:'fixed',value:4000,minimum:40000,quantityLimit:1,active:true},owner);
+  const uses=async (token,code)=>(await api('/seller','GET',undefined,token)).vouchers.find(row=>row.code===code)?.usedCount;
+  assert.equal(await uses(owner,'QUAY4K'),0);
+  assert.equal(await uses(other,'QUAY4K'),undefined);
   const publicProduct=await api('/products/'+product.id);
   assert.equal(publicProduct.partnerStore.id,store);
   assert.equal(publicProduct.partnerStore.selfFulfilled,true);
@@ -60,6 +63,7 @@ try {
   assert.equal((await api('/commerce/checkout','POST',data,buyer)).id,order.id);
   assert.equal(order.sellerOrders.length,2);
   const part=order.sellerOrders.find(p=>p.partnerStoreId===store).id;
+  assert.equal(await uses(owner,'QUAY4K'),1);
   assert.equal((await api('/seller/orders','GET',undefined,other)).length,0);
   await api('/seller/orders/'+part,'PATCH',{status:'confirmed',expectedStatus:'pending'},other,404);
   const visible=(await api('/seller/orders','GET',undefined,owner)).find(p=>p.id===part);
@@ -89,6 +93,7 @@ try {
   assert.deepEqual((await api('/commerce/orders','GET',undefined,buyer)).find(o=>o.id===order.id).sellerOrders.map(p=>p.status),['completed','completed']);
   await set(product.id,unit,1);
   await api('/commerce/quote','POST',{sellerVoucherCodes:opts.sellerVoucherCodes},buyer,409);
+  assert.equal(await uses(owner,'QUAY4K'),1);
   await set(product.id,unit,0);
   console.log('PASS personal COD: voucher scopes, exact split, repeat request, permissions, DOP finance, physical stock and seller quota.');
   const group=await api('/commerce/group-orders','POST',{name:'QA hai bên bán',durationMinutes:30},buyer);
@@ -151,8 +156,8 @@ try {
     units:[{name:'Gói',multiplier:1,price:15000,isDefault:true}],
   },other);
   await api('/seller/products/'+goodsB.id+'/stock','POST',{delta:5,reason:'Nhập thử quầy B',key:randomUUID()},other);
-  await api('/seller/vouchers','POST',{code:'TRUNGMA',kind:'fixed',value:1000,active:true},owner);
-  await api('/seller/vouchers','POST',{code:'TRUNGMA',kind:'fixed',value:2500,active:true},other);
+  await api('/seller/vouchers','POST',{code:'TRUNGMA',kind:'fixed',value:1000,quantityLimit:2,active:true},owner);
+  await api('/seller/vouchers','POST',{code:'TRUNGMA',kind:'fixed',value:2500,quantityLimit:1,active:true},other);
   await set(product.id,unit,1);
   await set(goodsB.id,goodsB.units[0].id,1);
   const sameCodes={sellerVoucherCodes:{[store]:'TRUNGMA',[shopB]:'TRUNGMA'}};
@@ -167,7 +172,13 @@ try {
   assert.equal(saved.total,51500);
   assert.equal((await api('/seller/orders','GET',undefined,owner)).find(row=>row.orderId===saved.id).total,39000);
   assert.equal((await api('/seller/orders','GET',undefined,other)).find(row=>row.orderId===saved.id).total,12500);
-  console.log('PASS two self-operated sellers: same code string remains separate, pause invalidates review, both parts read back.');
+  assert.equal(await uses(owner,'TRUNGMA'),1);
+  assert.equal(await uses(other,'TRUNGMA'),1);
+  const partB=saved.sellerOrders.find(row=>row.partnerStoreId===shopB);
+  await end(other,saved.id,partB.id,'cancelled','pending');
+  assert.equal(await uses(owner,'TRUNGMA'),1);
+  assert.equal(await uses(other,'TRUNGMA'),0);
+  console.log('PASS two self-operated sellers: same code usage stays scoped, and cancellation restores one use to its own shop.');
 
   // Both carts can review the last unit, but only one transaction may reserve it.
   const scarce=await api('/seller/products','POST',{

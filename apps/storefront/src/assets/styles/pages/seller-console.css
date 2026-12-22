@@ -280,4 +280,4 @@
 .seller-page .seller-console .seller-voucher-list li { padding-block:8px; border-block-start:1px solid var(--seller-line); }
 .seller-page .seller-console .seller-voucher-copy { min-width:0; overflow-wrap:anywhere; }
 .seller-page .seller-console .seller-voucher-copy small { display:block; margin-top:2px; color:var(--seller-muted); font-size:.78rem; }
-.seller-page .seller-console .seller-voucher-state:is([data-state=expired],[data-state=scheduled]) { border-color:var(--seller-field); }
+.seller-page .seller-console .seller-voucher-state:is([data-state=expired],[data-state=scheduled],[data-state=exhausted]) { border-color:var(--seller-field); }

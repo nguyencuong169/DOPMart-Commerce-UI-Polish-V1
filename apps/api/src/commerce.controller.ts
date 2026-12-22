@@ -1,3 +1,4 @@
+import { sellerVoucherUsesWhere } from './seller-voucher-usage';
 import { dopOrderScope } from './dop-order-scope';
 import { advanceSellerOrder, refreshParentOrder } from './seller-fulfillment';
 import { combinedSellerStatus, buildSellerBuckets, sellerKeyOf, type SellerIdentity } from './seller-checkout-domain';
@@ -176,7 +177,7 @@ async function checkoutBySeller(db: Prisma.TransactionClient, plan: SellerPlan, 
       });
       if (!partnerVoucher) throw new BadRequestException('Không tìm thấy voucher của ' + bucket.sellerName + '.');
       if (partnerVoucher.quantityLimit && await db.sellerOrder.count({
-        where: { partnerStoreId: bucket.partnerStoreId, voucherCode: code, status: { not: 'cancelled' }, discount: { gt: 0 } },
+        where: { ...sellerVoucherUsesWhere(bucket.partnerStoreId), voucherCode: code },
       }) >= partnerVoucher.quantityLimit) throw new ConflictException('Voucher của ' + bucket.sellerName + ' đã hết lượt.');
       try { values = quote(bucket.subtotal, partnerVoucher); }
       catch (error) {

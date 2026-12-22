@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref, watch } from 'vue';
 import { sellerDate, sellerVnd, type SellerVoucher } from '../../composables/useSellerConsole';
-import { nextSellerVoucherBoundary, sellerVoucherState, sellerVoucherStateLabels } from '../../utils/sellerVoucherState';
+import { nextSellerVoucherBoundary, sellerVoucherRemaining, sellerVoucherState, sellerVoucherStateLabels } from '../../utils/sellerVoucherState';
 
 const props = defineProps<{ items: SellerVoucher[]; busy: boolean }>();
 const emit = defineEmits<{ edit: [item: SellerVoucher] }>();
@@ -33,6 +33,7 @@ watch(() => props.items, updateClock);
       <div class="seller-voucher-copy">
         <strong>{{ voucher.code }}</strong>
         <small>Đơn quầy từ {{ sellerVnd(voucher.minimum) }}</small>
+        <small v-if="sellerVoucherRemaining(voucher) !== null">Còn {{ sellerVoucherRemaining(voucher) }} / {{ voucher.quantityLimit }} lượt</small>
         <small v-if="voucher.startsAt">Từ <time :datetime="voucher.startsAt">{{ sellerDate(voucher.startsAt) }}</time></small>
         <small v-if="voucher.endsAt">Đến <time :datetime="voucher.endsAt">{{ sellerDate(voucher.endsAt) }}</time></small>
       </div>
