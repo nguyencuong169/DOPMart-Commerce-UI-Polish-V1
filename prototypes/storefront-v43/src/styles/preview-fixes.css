@@ -535,22 +535,19 @@
 
 }
 
-/* Promotion destinations: a quiet right-aligned row, not two secondary pills. */
+/* Promotion shelf destinations: a quiet right-aligned row. */
 #viewport .shop-inner:has(>.promo-list-grid) .shop-heading{
  display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--space-1) var(--space-2);align-items:center;
 }
 #viewport .shop-heading .promo-nav-outlet{justify-self:end;max-inline-size:100%}
 #viewport .shop-heading .promo-nav-outlet .v43-section-nav{justify-content:flex-end;gap:var(--space-1)}
-#viewport .shop-heading .promo-nav-outlet .v43-section-nav a,
-#viewport .v43-voucher-toolbar .btn{
+#viewport .shop-heading .promo-nav-outlet .v43-section-nav a{
  background:transparent;box-shadow:none;border:0;border-radius:8px;padding-inline:var(--space-2);
  color:var(--secondary);text-decoration:none;white-space:nowrap;
 }
-#viewport .shop-heading .promo-nav-outlet a[aria-current=page],
-#viewport .v43-voucher-toolbar .v43-voucher-offers-link{color:var(--on-brand)}
+#viewport .shop-heading .promo-nav-outlet a[aria-current=page]{color:var(--on-brand)}
 @media(hover:hover){
- #viewport .shop-heading .promo-nav-outlet .v43-section-nav a:hover,
- #viewport .v43-voucher-toolbar .btn:hover{color:var(--on-brand);background:var(--control-fill)}
+ #viewport .shop-heading .promo-nav-outlet .v43-section-nav a:hover{color:var(--on-brand);background:var(--control-fill)}
 }
 @media(max-width:560px) and (orientation:portrait){
  #viewport :is(.shop-inner:has(>.promo-list-grid),.combo-catalog .shop-inner) .shop-heading .signature-title{

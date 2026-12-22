@@ -54,30 +54,39 @@
   gap: 8px;
 }
 
-.v43-voucher-page .v43-voucher-toolbar .btn {
+#viewport .v43-voucher-page .v43-voucher-toolbar .btn {
   min-height: var(--hit);
+  min-inline-size: var(--hit);
   padding-inline: 15px;
   border-radius: 99px;
-  border: 1px solid var(--va-border);
+  border: 1px solid var(--va-border-strong);
   background: var(--va-glass-soft);
+  box-shadow: none;
+  color: var(--on-brand);
   font-size: .86rem;
   font-weight: 600;
   text-decoration: none;
-}
-
-.v43-voucher-page .v43-voucher-toolbar .btn:last-child {
-  border-color: var(--va-border-strong);
-  background: rgba(255, 255, 255, .1);
+  white-space: nowrap;
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .v43-voucher-page .v43-voucher-toolbar .btn:hover {
-    border-color: var(--va-border-strong);
-    background: rgba(255, 255, 255, .15);
+  #viewport .v43-voucher-page .v43-voucher-toolbar .btn:hover {
+    border-color: var(--on-brand);
+    background: var(--control-fill);
   }
 }
 
-/* Filter Bar — Segmented capsule rail, aligned to the existing end gutter */
+#viewport .v43-voucher-page .v43-voucher-toolbar .btn:active {
+  background: var(--va-glass-hover);
+  border-color: var(--on-brand);
+}
+
+#viewport .v43-voucher-page .v43-voucher-toolbar .btn:focus-visible {
+  outline: 2px solid var(--on-brand);
+  outline-offset: 2px;
+}
+
+/* Filter bar — compact segmented rail aligned to the voucher grid. */
 .v43-voucher-page .v43-voucher-filters {
   display: grid;
   gap: 8px;
@@ -2228,3 +2237,9 @@
 #drawer[data-customer] .customer-wallet-notice .btn{min-height:var(--hit);flex:none}
 #drawer[data-customer] .customer-overview-recent{box-shadow:none}
 #drawer[data-customer] .customer-order-meta> b{font-size:clamp(1rem,1.4vw,1.25rem)}
+
+@media (max-width: 420px) {
+  .v43-voucher-page .v43-voucher-chips:has(> button:nth-child(5)) {
+    inline-size: 100%;
+  }
+}
