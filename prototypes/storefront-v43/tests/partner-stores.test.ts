@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { fetchPartnerMenu, fetchPartnerStore, fetchPartnerStores, readPartnerStore, samePartnerOffer } from '../src/services/partnerStores.ts'
+import { activateLiveCatalog, catalog, liveIds, liveUnitOptions, registerLivePartnerProduct } from "../src/domain/catalog.ts"
+import { fetchPartnerProduct, fetchPartnerMenu, fetchPartnerStore, fetchPartnerStores, readPartnerStore, samePartnerOffer } from '../src/services/partnerStores.ts'
 
 const meal = {
  id: 'bep-banh', name: 'Bánh nhà làm', category: 'snacks', price: 54000,
@@ -67,4 +68,31 @@ test('full partner menu requests all products from the selected shop and preserv
  assert.equal(menu.menu.length,9)
  assert.equal(menu.menu[8].id,'meal-8')
  assert.equal(menu.menu[8].unitId,'single')
+})
+
+test('partner detail lookup verifies exact seller and preserves its units in an open catalog', async () => {
+ const seller = { id:'bep-nha', name:'Bếp nhà', isOpenNow:true }
+ const existing = {...meal,id:'already-on-shelf',partnerStore:seller}
+ const newRaw = {...meal,id:'late-item',partnerStore:seller}
+ const read = (raw:unknown) => async () => Response.json(raw)
+ await assert.rejects(fetchPartnerProduct('/api','other','late-item',read(newRaw)),/không còn thuộc/)
+ await assert.rejects(fetchPartnerProduct('/api',seller.id,'wrong-id',read(newRaw)),/không còn thuộc/)
+ await assert.rejects(fetchPartnerProduct('/api',seller.id,'late-item',read({...newRaw,partnerStore:{...seller,isOpenNow:false}})),/chưa nhận đơn/)
+ const known = await fetchPartnerProduct('/api',seller.id,existing.id,read(existing))
+ const listed = await fetchPartnerProduct('/api',seller.id,'late-item',async (input,init) => {
+  assert.equal(input,'/api/products/late-item')
+  assert.equal(init?.cache,'no-store')
+  return Response.json(newRaw)
+ })
+ activateLiveCatalog({products:[known],categories:[{id:'snacks',name:'Snack'}]})
+ try {
+  const previous = [...liveIds]
+  assert.equal(registerLivePartnerProduct(listed,'other'),null)
+  const id = registerLivePartnerProduct(listed,seller.id)
+  assert.notEqual(id,null)
+  assert.deepEqual(liveIds,[...previous,id])
+  assert.equal(registerLivePartnerProduct(listed,seller.id),id)
+  assert.deepEqual(liveUnitOptions(id!).map(k=>catalog[k].unitKey),['single','box-six'])
+  assert.equal(catalog[previous[0]].sourceId,existing.id)
+ } finally { activateLiveCatalog(null) }
 })

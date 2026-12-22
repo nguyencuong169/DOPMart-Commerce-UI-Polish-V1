@@ -1,5 +1,5 @@
 import { shallowRef } from 'vue'
-import type { LiveCatalog, LiveCatalogState } from '../services/liveCatalog.ts'
+import type { LiveCatalog, LiveCatalogState, LiveProduct } from '../services/liveCatalog.ts'
 import { rankProducts } from './catalogSearch.ts'
 import { sellerSourceMatches, type SellerSource, type SellerSummary } from './seller.ts'
 import { unitArtwork } from './catalogArtwork.ts'
@@ -236,6 +236,48 @@ export function refreshCatalogStock(data:LiveCatalog){
  }
  liveStockRevision.value++
 }
+function registerLiveProduct(row:LiveProduct,category:number,defaultArtIds?:Map<number,number>){
+ const id=stableKey(row.id)
+ const extraUnits=row.saleUnits.slice(1)
+ const variantKeys=extraUnits.map(unit=>2**33+stableKey(JSON.stringify([row.id,unit.id])))
+ if(new Set(variantKeys).size!==variantKeys.length||variantKeys.some(key=>catalog[key]))throw Error('Duplicate unit key')
+ if(catalog[id])throw Error('Duplicate product key')
+ liveItemKeys.set(row.id,id)
+ catalog[id]={id,name:row.name,unit:row.unit,price:row.price,desc:cleanLiveDescription(row.desc),cat:category,
+  shop:liveShopForCategory(row.category),theme:row.category==='drinks'?0:5,facts:[],amount:row.unit,originalPrice:row.oldPrice,
+  sourceId:row.id,brand:row.brand,partnerStore:row.partnerStore,baseUnit:row.baseUnit,basePrice:row.basePrice,onHand:row.onHand,physicalStock:row.physicalStock,multiplier:row.multiplier,image:row.image,available:row.available,
+  unitKey:row.saleUnits[0]?.id,defaultSale:row.saleUnits.find(u=>u.isDefault)??row.saleUnits.find(u=>u.multiplier===1)}
+ if(row.saleUnits.length>1){
+  const keys=[id]
+  for(const [index,unit] of extraUnits.entries()){
+   const variantKey=variantKeys[index]!
+   catalog[variantKey]={...catalog[id],id:variantKey,baseId:id,unitKey:unit.id,unit:unit.name,amount:unit.name,price:unit.price,
+    originalPrice:unit.oldPrice,available:Math.floor(row.onHand/unit.multiplier),multiplier:unit.multiplier,image:unitArtwork(row.id,unit.image??(unit.isDefault?row.defaultImage:undefined))}
+   keys.push(variantKey)
+   if(unit.isDefault&&catalog[id].multiplier!==unit.multiplier){
+    legacyUnitIds.set(id,variantKey)
+    // The current ComboItem contract uses each product’s default sale unit.
+    defaultArtIds?.set(id,variantKey)
+   }
+  }
+  variationIds.set(id,keys)
+ }
+ liveIds.push(id)
+ if(row.available>0||cardStockState(id)==='held')retainedCatalogStock.add(id)
+ return id
+}
+
+// Load a newly listed partner SKU into the current session without resetting
+// routes, existing products, reservations, or either basket.
+export function registerLivePartnerProduct(row:LiveProduct,sellerId:string):number|null {
+ if(catalogState!=='ready'||row.components||row.category==='combo'||row.partnerStore?.id!==sellerId||row.partnerStore.isOpenNow!==true)return null
+ const known=liveItemKeys.get(row.id)
+ if(typeof known==='number')return catalog[known]?.partnerStore?.id===sellerId?known:null
+ if(known!==undefined)return null
+ const id=registerLiveProduct(row,liveCategories.find(item=>item.id===row.category)?.value??0)
+ liveStockRevision.value++
+ return id
+}
 export function activateLiveCatalog(data:LiveCatalog|null){
  retainedCatalogStock.clear()
  for(const id of liveIds)delete catalog[id]
@@ -264,31 +306,7 @@ export function activateLiveCatalog(data:LiveCatalog|null){
  const bestRanks=new Map<number,number>()
  for(const row of data.products){
   if(row.components)continue
-  const id=stableKey(row.id)
-  if(catalog[id])throw Error('Duplicate product key')
-  liveItemKeys.set(row.id,id)
-  catalog[id]={id,name:row.name,unit:row.unit,price:row.price,desc:cleanLiveDescription(row.desc),cat:types.get(row.category)??0,
-   shop:liveShopForCategory(row.category),theme:row.category==='drinks'?0:5,facts:[],amount:row.unit,originalPrice:row.oldPrice,
-   sourceId:row.id,brand:row.brand,partnerStore:row.partnerStore,baseUnit:row.baseUnit,basePrice:row.basePrice,onHand:row.onHand,physicalStock:row.physicalStock,multiplier:row.multiplier,image:row.image,available:row.available,
-   unitKey:row.saleUnits[0]?.id,defaultSale:row.saleUnits.find(u=>u.isDefault)??row.saleUnits.find(u=>u.multiplier===1)}
-  if(row.saleUnits.length>1){
-   const keys=[id]
-   for(const unit of row.saleUnits.slice(1)){
-    const variantKey=2**33+stableKey(JSON.stringify([row.id,unit.id]))
-    if(catalog[variantKey])throw Error('Duplicate unit key')
-    catalog[variantKey]={...catalog[id],id:variantKey,baseId:id,unitKey:unit.id,unit:unit.name,amount:unit.name,price:unit.price,
-     originalPrice:unit.oldPrice,available:Math.floor(row.onHand/unit.multiplier),multiplier:unit.multiplier,image:unitArtwork(row.id,unit.image??(unit.isDefault?row.defaultImage:undefined))}
-    keys.push(variantKey)
-    if(unit.isDefault&&catalog[id].multiplier!==unit.multiplier){
-     legacyUnitIds.set(id,variantKey)
-     // The current ComboItem contract uses each product’s default sale unit.
-     defaultArtIds.set(id,variantKey)
-    }
-   }
-   variationIds.set(id,keys)
-  }
-  liveIds.push(id)
-  if(row.available>0||cardStockState(id)==='held')retainedCatalogStock.add(id)
+  const id=registerLiveProduct(row, types.get(row.category)??0, defaultArtIds)
   if(row.available>0){
    if(row.homeShelf==='sale'||(row.homeShelf===undefined&&row.oldPrice))livePromo.push(id)
    else if(row.homeShelf==='new'||(row.homeShelf===undefined&&row.isNew))liveNew.push(id)

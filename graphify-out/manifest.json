@@ -3696,9 +3696,9 @@
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/src/domain/catalog.ts": {
-    "mtime": 1797876665.4833286,
-    "seen": 1797876736.5129347,
-    "ast_hash": "4e9aa7dadb94d5285bc45e907de2c0f9",
+    "mtime": 1797880552.8244338,
+    "seen": 1797880606.2560284,
+    "ast_hash": "04c7a87d2b88164a74cd0b0b01add992",
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/src/domain/catalogArtwork.ts": {
@@ -3852,9 +3852,9 @@
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/src/storefront/router.ts": {
-    "mtime": 1797871185.3532336,
-    "seen": 1797871248.0256515,
-    "ast_hash": "b14224ebef091cb8210336b0d0a22ef0",
+    "mtime": 1797880619.0689678,
+    "seen": 1797880634.5796878,
+    "ast_hash": "b0c38b947ce35e2f41f361a9063a2278",
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/src/storefront/routes.ts": {
@@ -7896,21 +7896,21 @@
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/src/pages/LivePartnersPage.vue": {
-    "mtime": 1797877417.9661,
-    "seen": 1797877588.6644404,
-    "ast_hash": "b0b4fb5c5e063b697f16e47a15c219bf",
+    "mtime": 1797880619.070992,
+    "seen": 1797880634.5796387,
+    "ast_hash": "270fea9037d405b154d1fae2a544013e",
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/src/services/partnerStores.ts": {
-    "mtime": 1797877417.9658425,
-    "seen": 1797877588.6644506,
-    "ast_hash": "830b4f0104fe1bc6328f2f29cc0919eb",
+    "mtime": 1797880532.8542385,
+    "seen": 1797880606.2560887,
+    "ast_hash": "4d49b009c15898d2a2053d01678de6fa",
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/tests/partner-stores.test.ts": {
-    "mtime": 1797877417.9662068,
-    "seen": 1797877588.6645412,
-    "ast_hash": "5d1cdcb739bc007144b06384b16a5d38",
+    "mtime": 1797880552.824601,
+    "seen": 1797880606.256197,
+    "ast_hash": "b2b14eb73239d2f0269c646334d58be7",
     "semantic_hash": ""
   },
   "qa/storefront-deals-visual.py": {
@@ -8502,9 +8502,9 @@
     "semantic_hash": ""
   },
   "qa/storefront-marketplace-menu.py": {
-    "mtime": 1797877552.6323495,
-    "seen": 1797877588.6646402,
-    "ast_hash": "89bffbb376a8ad55e247f4bcf8e0c002",
+    "mtime": 1797880667.12132,
+    "seen": 1797880680.2087216,
+    "ast_hash": "e54947652b08e01e349504ebd00fae13",
     "semantic_hash": ""
   },
   "package-lock.json": {

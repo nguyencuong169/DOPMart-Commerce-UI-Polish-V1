@@ -50,6 +50,14 @@ with sync_playwright() as p:
         dialog.get_by_role('button', name='Xác nhận', exact=True).click()
     action('Duyệt mở', 'Duyệt mở gian hàng?')
     expect(row.get_by_role('button',name='Tạm nghỉ',exact=True)).to_be_visible()
+    # This browser has loaded the catalog before the seller publishes any product.
+    old_v43 = browser.new_page(viewport={'width':390,'height':850},reduced_motion='reduce')
+    old_v43.add_init_script("localStorage.setItem('dop_customer_access_token',"+json.dumps(buyer)+")")
+    old_v43.goto(ui['V43']+'/#gian-hang')
+    expect(old_v43.locator(f'[data-store="{seller_id}"]')).to_contain_text('Chưa có món được niêm yết.')
+    start_time = old_v43.evaluate('performance.timeOrigin')
+    old_v43.evaluate("location.hash='trang-chu'")
+    expect(old_v43).to_have_url(re.compile('#trang-chu'))
     created = {}
     for i in range(9):
         obj = api('seller/products', 'POST', dict(name=f'Món QA {i+1:02}', category='dry', active=True, units=[
@@ -68,9 +76,13 @@ with sync_playwright() as p:
     paths = {'V1':'/partner-stores','V3':'/community?tab=shops','V43':'/#gian-hang'}
     views = {}
     for version, path in paths.items():
-        page = browser.new_page(viewport={'width':390,'height':850},reduced_motion='reduce')
-        page.add_init_script("localStorage.setItem('dop_customer_access_token',"+json.dumps(buyer)+")")
-        page.goto(ui[version]+path)
+        if version == 'V43':
+            page = old_v43
+            page.evaluate("location.hash='gian-hang'")
+        else:
+            page = browser.new_page(viewport={'width':390,'height':850},reduced_motion='reduce')
+            page.add_init_script("localStorage.setItem('dop_customer_access_token',"+json.dumps(buyer)+")")
+            page.goto(ui[version]+path)
         booth = page.locator(f'[data-store="{seller_id}"], [data-store-id="{seller_id}"]').first
         expect(booth).to_be_visible(timeout=20000)
         if version == 'V43':
@@ -88,6 +100,17 @@ with sync_playwright() as p:
             expect(booth).to_contain_text(f'Xem trước {shown} / 9 món')
             if version=='V1':
                 assert page.locator('#'+page.locator('#v2-office-shops').get_attribute('aria-labelledby')).count()==1
+            if version=='V1':
+                assert page.get_by_role('group',name='Lọc trạng thái gian hàng').evaluate('e=>e.scrollWidth<=e.clientWidth+1')
+        if version == 'V43':
+            with page.expect_response(lambda r: '/api/products/'+ninth['id'] in r.url and r.ok):
+                dish.locator('.v43-market-product').click()
+            expect(page.get_by_role('heading',name=ninth['name'],exact=True)).to_be_visible()
+            expect(page.locator('.sale-unit-select select')).to_contain_text('Lốc QA 6 gói')
+            assert page.evaluate('performance.timeOrigin')==start_time
+            print('PASS V43 opens a newly listed exact product without reloading the shell.',flush=True)
+            page.evaluate("location.hash='gian-hang'")
+            expect(booth).to_be_visible()
         views[version]=(page,booth)
     action('Tạm nghỉ','Tạm nghỉ nhận đơn?')
     expect(row.get_by_role('button',name='Mở bán',exact=True)).to_be_visible()

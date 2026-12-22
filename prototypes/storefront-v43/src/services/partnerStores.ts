@@ -1,4 +1,4 @@
-import { parseLiveCatalog } from './liveCatalog.ts'
+import { parseLiveCatalog, type LiveProduct } from './liveCatalog.ts'
 
 export type PartnerAvailability = 'open' | 'paused' | 'outside_hours' | 'archived'
 export interface PartnerDish {
@@ -79,4 +79,16 @@ async function readPartnerStoreDetail(base: string, id: string, fullMenu: boolea
 export function samePartnerOffer(current: PartnerDish, previous: PartnerDish): boolean {
  return current.id === previous.id && current.unitId === previous.unitId && current.unit === previous.unit
   && current.multiplier === previous.multiplier && current.price === previous.price
+}
+
+export async function fetchPartnerProduct(base: string, storeId: string, productId: string, request = fetch): Promise<LiveProduct> {
+ const response = await request(base.replace(/\/$/,'') + '/products/' + encodeURIComponent(productId), {
+  headers: { Accept: 'application/json' }, cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(6000),
+ })
+ if (!response.ok) throw Error(response.status === 404 ? 'Món không còn được niêm yết.' : 'Chưa mở được chi tiết món. Hãy thử lại.')
+ const [product] = parseLiveCatalog([await response.json()], [], base).products
+ if (!product || product.id !== productId || product.category === 'combo' || product.partnerStore?.id !== storeId)
+  throw Error('Món không còn thuộc gian hàng này.')
+ if (product.partnerStore.isOpenNow !== true) throw Error('Gian hàng chưa nhận đơn.')
+ return product
 }

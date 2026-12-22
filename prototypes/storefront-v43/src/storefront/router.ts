@@ -24,8 +24,12 @@ ids.forEach(i=>page('detail',i,'mon-'+i))
 for(const [view,{slug}] of Object.entries(contentRoutes))page(view as StorefrontView,0,slug)
 records.push({path:'/:pathMatch(.*)*',redirect:'/trang-chu'})
 export const router=createRouter({history:createMemoryHistory(),routes:records})
+export function registerLiveDetailRoute(i:number){
+ const name='detail-'+i
+ if(!router.hasRoute(name))router.addRoute({path:'/mon-db-'+i,name,meta:{view:'detail',i},component:{render:()=>null}})
+}
 export function registerLiveRoutes(){
- for(const i of liveIds)router.addRoute({path:'/mon-db-'+i,name:'detail-'+i,meta:{view:'detail',i},component:{render:()=>null}})
+ for(const i of liveIds)registerLiveDetailRoute(i)
  for(const c of liveCombos)router.addRoute({path:'/'+c.key,name:'combo-'+c.key,meta:{view:'combo',i:c.key},component:{render:()=>null}})
  for(const c of liveCategories)router.addRoute({path:'/san-pham/loai-'+c.value,name:'shelf-'+c.value,meta:{view:'shelf',i:c.value},component:{render:()=>null}})
 }

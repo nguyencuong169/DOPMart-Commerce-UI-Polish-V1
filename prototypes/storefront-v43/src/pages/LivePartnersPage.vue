@@ -3,11 +3,12 @@ import { cardSellerLabel } from '../../../../apps/commerce-seller-label'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import AppIcon from '../components/AppIcon.vue'
 import ContentPageTemplate from '../templates/ContentPageTemplate.vue'
-import { catalog, liveIds, plain } from '../domain/catalog'
+import { catalog, liveIds, plain, registerLivePartnerProduct } from '../domain/catalog'
 import { money } from '../domain/format'
 import { cartWord, groupPaused } from '../domain/addTarget'
+import { registerLiveDetailRoute } from '../storefront/router'
 import { liveApiBase } from '../services/liveCommerce'
-import { fetchPartnerMenu, fetchPartnerStore, fetchPartnerStores, samePartnerOffer, type PartnerDish, type PartnerStore } from '../services/partnerStores'
+import { fetchPartnerMenu, fetchPartnerProduct, fetchPartnerStore, fetchPartnerStores, samePartnerOffer, type PartnerDish, type PartnerStore } from '../services/partnerStores'
 
 const props = defineProps<{
  storeId?: string
@@ -27,6 +28,7 @@ const loading = ref(false)
 const error = ref('')
 const feedback = ref('')
 const writing = ref('')
+const opening = ref('')
 const filter = ref<'all'|'open'|'closed'>('all')
 const query = ref('')
 let alive = true
@@ -93,6 +95,25 @@ function availability(store: PartnerStore, dish: PartnerDish) {
  if (!dish.unitId || dish.unitId.startsWith('legacy-')) return 'Chưa rõ quy cách'
  if (groupPaused.value) return 'Giỏ nhóm đã chốt'
  return ''
+}
+async function openProduct(store: PartnerStore, dish: PartnerDish) {
+ if (!store.isOpenNow || opening.value) return
+ const current = liveProductId(dish.id)
+ if (current !== undefined) { props.openDish(current); return }
+ opening.value = dish.id
+ feedback.value = ''
+ try {
+  const product = await fetchPartnerProduct(base, store.id, dish.id)
+  if (!alive) return
+  const id = registerLivePartnerProduct(product, store.id)
+  if (id === null) { feedback.value = 'Chưa mở được chi tiết món. Hãy thử lại.'; return }
+  registerLiveDetailRoute(id)
+  props.openDish(id)
+ } catch (e) {
+  if (alive) feedback.value = e instanceof Error ? e.message : 'Chưa mở được chi tiết món.'
+ } finally {
+  if (alive) opening.value = ''
+ }
 }
 async function add(store: PartnerStore, dish: PartnerDish, event: MouseEvent) {
  if (writing.value || availability(store,dish)) return
@@ -175,9 +196,9 @@ onUnmounted(() => {
      <p v-if="!store.menu.length" class="v43-market-preview">Chưa có món được niêm yết.</p>
      <div v-else class="v43-market-dishes">
       <article v-for="dish in featured(store)" :key="dish.id" class="v43-market-dish">
-       <component :is="store.isOpenNow && liveProductId(dish.id)!==undefined ? 'button' : 'div'"
-        class="v43-market-product" :type="store.isOpenNow && liveProductId(dish.id)!==undefined ? 'button' : undefined"
-        @click="store.isOpenNow && liveProductId(dish.id)!==undefined && openDish(liveProductId(dish.id)!)">
+       <component :is="store.isOpenNow ? 'button' : 'div'"
+        class="v43-market-product" :type="store.isOpenNow ? 'button' : undefined"
+        :aria-busy="opening===dish.id || undefined" @click="openProduct(store,dish)">
         <span class="v43-market-art" aria-hidden="true">
          <img v-if="dish.image && !brokenImages[dish.image]" :src="dish.image" loading="lazy" alt="" @error="brokenImages[dish.image] = true">
          <AppIcon v-else name="bag"/>
