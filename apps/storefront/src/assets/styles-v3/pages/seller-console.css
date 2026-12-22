@@ -294,7 +294,7 @@
 }
 @container seller-workspace (max-width:610px) {
   .v2-seller-stage .v2-seller-board .seller-workspace-tabs { gap:2px; padding-inline:var(--seller-pad); justify-content:space-between; }
-  .v2-seller-stage .v2-seller-board .seller-workspace-tabs button { min-width:0; padding-inline:2px; font-size:clamp(.68rem,3.2cqi,.81rem); }
+  .v2-seller-stage .v2-seller-board .seller-workspace-tabs button { min-width:44px; padding-inline:4px; font-size:clamp(.75rem,3.2cqi,.81rem); }
   .v2-seller-stage .v2-seller-board .seller-add-label { display:none; }
   .v2-seller-stage .v2-seller-board .seller-workspace-tabs small { margin-inline-start:2px; padding-inline:2px; }
   .v2-seller-stage .v2-seller-board .seller-mast-status { max-inline-size:42%; white-space:normal; flex-shrink:1; }
@@ -359,3 +359,6 @@
 .v2-seller-stage .v2-seller-board .seller-voucher-copy { min-width:0; overflow-wrap:anywhere; }
 .v2-seller-stage .v2-seller-board .seller-voucher-copy small { display:block; margin-top:2px; color:var(--seller-muted); font-size:.78rem; }
 .v2-seller-stage .v2-seller-board .seller-voucher-state:is([data-state=expired],[data-state=scheduled],[data-state=exhausted]) { border-color:var(--seller-field); }
+
+/* Link to the public booth: a real 44px target in the stage palette. */
+.v2-seller-stage .v2-seller-board .v2-seller-public-link { display:inline-flex; align-items:center; min-block-size:44px; padding-inline:8px; color:var(--seller-accent); font-weight:600; text-underline-offset:.2em; }

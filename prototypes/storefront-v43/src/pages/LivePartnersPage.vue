@@ -279,6 +279,6 @@ button.v43-market-product:hover .v43-market-name{text-decoration:underline;text-
  .v43-market-name{font-size:.875rem}
 }
 @media (max-width:767px){
- .v43-market-name{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);padding:0;white-space:nowrap}
+ .v43-market-name{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
 }
 </style>

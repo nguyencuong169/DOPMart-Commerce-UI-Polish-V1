@@ -213,7 +213,7 @@
 }
 @container seller-workspace (max-width:610px) {
   #drawer[data-customer] .seller-console .seller-workspace-tabs { gap:2px; padding-inline:var(--seller-pad); justify-content:space-between; }
-  #drawer[data-customer] .seller-console .seller-workspace-tabs button { min-width:0; padding-inline:2px; font-size:clamp(.68rem,3.2cqi,.81rem); }
+  #drawer[data-customer] .seller-console .seller-workspace-tabs button { min-width:44px; padding-inline:4px; font-size:clamp(.75rem,3.2cqi,.81rem); }
   #drawer[data-customer] .seller-console .seller-add-label { display:none; }
   #drawer[data-customer] .seller-console .seller-workspace-tabs small { margin-inline-start:2px; padding-inline:2px; }
   #drawer[data-customer] .seller-console .seller-mast-status { max-inline-size:42%; white-space:normal; flex-shrink:1; }
