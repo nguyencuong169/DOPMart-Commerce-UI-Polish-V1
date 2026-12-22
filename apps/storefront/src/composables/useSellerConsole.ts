@@ -10,11 +10,24 @@ type Shop = {
   operationsContact?: string | null; logoPath?: string | null; ownerPaused?: boolean;
 };
 type Unit = { id?: string; name: string; multiplier: number; price: number; oldPrice?: number | null; isDefault: boolean };
-type Product = {
+export type SellerProduct = {
   id: string; name: string; category: string; unit: string; price: number;
   oldPrice?: number | null; brand?: string; desc?: string; imagePath?: string | null; active: boolean;
   units?: Unit[]; inventory?: { quantity: number; reservedQuantity: number } | null;
 };
+type Product = SellerProduct;
+export const sellerProductStatuses = {
+  active: 'Đang bán',
+  outOfStock: 'Hết hàng',
+  hidden: 'Đang ẩn',
+} as const;
+export type SellerProductStatus = keyof typeof sellerProductStatuses;
+const freeStock = (row: Product) => Math.max(0, (row.inventory?.quantity ?? 0) - (row.inventory?.reservedQuantity ?? 0));
+// A hidden product stays hidden even when there is stock. Reserved units cannot be sold again.
+export function sellerProductStatus(row: Product): SellerProductStatus {
+  if (!row.active) return 'hidden';
+  return freeStock(row) > 0 ? 'active' : 'outOfStock';
+}
 type Voucher = {
   id: string; code: string; kind: 'fixed' | 'percent'; value: number; minimum: number;
   quantityLimit: number; startsAt?: string | null; endsAt?: string | null; active: boolean;
@@ -32,8 +45,11 @@ type SellerHistory = {page:number;pageSize:number;total:number;items:SellerPart[
 const settled = (row:SellerPart) => row.status==='completed'||row.status==='cancelled';
 
 export const sellerSections = [
-  { id: 'profile', label: 'Hồ sơ' }, { id: 'products', label: 'Sản phẩm & tồn kho' },
-  { id: 'vouchers', label: 'Voucher' }, { id: 'orders', label: 'Đơn của quầy' }, { id: 'statistics', label: 'Thống kê' },
+  { id: 'profile', label: 'Hồ sơ', compact: 'Hồ sơ' },
+  { id: 'products', label: 'Sản phẩm & tồn kho', compact: 'Sản phẩm' },
+  { id: 'orders', label: 'Đơn của quầy', compact: 'Đơn hàng' },
+  { id: 'vouchers', label: 'Voucher', compact: 'Voucher' },
+  { id: 'statistics', label: 'Thống kê', compact: 'Thống kê' },
 ] as const;
 export const sellerStatus: Record<string, string> = {
   ACTIVE: 'Đang hoạt động', PAUSED: 'Tạm nghỉ', ARCHIVED: 'Đã lưu trữ', PENDING: 'Chờ duyệt',
@@ -90,12 +106,29 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
     const extra=linkedExtra.value;
     return extra&&settled(extra)&&!historyOrders.value.some(row=>row.id===extra.id)?extra:null;
   });
-  const productSearch=ref(''), productState=ref<'all'|'active'|'hidden'>('all');
+  const orderPane = ref<'open' | 'history'>('open');
+  const orderGroups = computed(() => {
+    const focusedId = focusedOrderId.value;
+    const selected = focusedId && (openOrders.value.find(row => row.id === focusedId) ||
+      linkedSettledOrder.value || historyOrders.value.find(row => row.id === focusedId));
+    const groups: Array<{ kind: 'linked' | 'open' | 'history'; rows: SellerPart[] }> = [];
+    // A notification stays visible even when its order settles or is off the current history page.
+    const rows = orderPane.value === 'open' ? openOrders.value : historyOrders.value;
+    if (selected && !rows.some(row => row.id === selected.id)) groups.push({ kind: 'linked', rows: [selected] });
+    groups.push({ kind: orderPane.value, rows });
+    return groups;
+  });
+  function selectOrderPane(pane: typeof orderPane.value) {
+    if (saving.value || pane === orderPane.value) return;
+    orderAction.value = null;
+    orderPane.value = pane;
+  }
+  const productSearch=ref(''), productState=ref<'all' | SellerProductStatus>('all');
   const normalize=(value:string)=>value.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/đ/g,'d');
   const filteredProducts=computed(()=>{
     const query=normalize(productSearch.value.trim());
     return (data.value?.products??[]).filter(row=>
-      (productState.value==='all'||row.active===(productState.value==='active'))&&
+      (productState.value==='all'||sellerProductStatus(row)===productState.value)&&
       (!query||normalize(row.name).includes(query)||normalize(row.id).includes(query)));
   });
   const historyPages=computed(()=>Math.max(1,Math.ceil((history.value?.total??0)/(history.value?.pageSize??20))));
@@ -261,7 +294,7 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
     linkedExtra.value=null; missingOrderId.value=null;
     revealOnLoad=Boolean(id);
     if(!id)return;
-    tab.value='orders'; clearDrafts(); notice.value='';
+    tab.value='orders'; orderPane.value='open'; clearDrafts(); notice.value='';
     void load(true).then(()=>pollQueue());
   }
   function reopenLinkedOrder() {
@@ -276,7 +309,9 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
   });
   function selectSection(section: typeof tab.value) {
     if (section === tab.value || saving.value || (!canOperate.value && !(canSeeOrders.value && ['profile','orders','statistics'].includes(section)))) return;
-    tab.value = section; clearDrafts(); notice.value = '';
+    tab.value = section;
+    if (section === 'orders') orderPane.value = 'open';
+    clearDrafts(); notice.value = '';
     if(section!=='orders'){ focusedOrderId.value=null; linkedExtra.value=null; missingOrderId.value=null; revealOnLoad=false; historyRevision++; historyBusy.value=false; }
     void load(section === 'profile').then(()=>pollQueue());
   }
@@ -384,14 +419,18 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
     resetImportReview();
     await mutate('/seller/products/import/commit','POST',{rows,reviewToken},'Đã lưu sản phẩm nháp.',closeImport);
   }
-  function saveStock() {
+  async function saveStock() {
     const row = stockProduct.value; if (!row || !stock.delta) return;
     const attempt = {...stock,expectedQuantity:row.inventory?.quantity ?? 0,expectedReservedQuantity:row.inventory?.reservedQuantity ?? 0};
     const fingerprint = JSON.stringify([row.id,attempt]);
     if(!requests.has(fingerprint)) requests.set(fingerprint,crypto.randomUUID());
-    return mutate('/seller/products/'+encodeURIComponent(row.id)+'/stock','POST',
+    await mutate('/seller/products/'+encodeURIComponent(row.id)+'/stock','POST',
       {...attempt,key:requests.get(fingerprint)!},
       'Đã cập nhật số lượng.',()=>{ requests.delete(fingerprint);clearDrafts(); });
+    if (alive && !needsRefresh.value && !stockProduct.value && tab.value === 'products') {
+      await focusEditor('seller-stock-filter');
+    }
+
   }
   function uploadImage(event: Event, productId?: string) {
     const input = event.target as HTMLInputElement;
@@ -433,9 +472,8 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
     return mutate('/seller/orders/'+encodeURIComponent(action.order.id),'PATCH',{status:action.status,expectedStatus:action.order.status},
       'Đã cập nhật trạng thái đơn.',clearDrafts);
   }
-  const freeStock = (row: Product) => Math.max(0,(row.inventory?.quantity ?? 0) - (row.inventory?.reservedQuantity ?? 0));
   return { importOpen, importText, importBusy, importError, importPreview, startImport, closeImport, downloadImportTemplate, downloadImportDrafts, draftExportPart, draftExportParts, importTextChanged, previewImportPaste, previewImportFile, commitImport,
-    data,categories,openOrders,historyOrders,linkedSettledOrder,productSearch,productState,filteredProducts,history,historyPages,historyBusy,historyError,historySearch,historyQuery,loadHistory,searchHistory,queue,focusedOrderId,linkedOrderMissing,tab,loading,saving,error,notice,needsRefresh,shop,canOperate,canSeeOrders,ownerPaused,profile,productDraft,stockProduct,
+    data,categories,openOrders,historyOrders,linkedSettledOrder,orderPane,orderGroups,selectOrderPane,productSearch,productState,filteredProducts,history,historyPages,historyBusy,historyError,historySearch,historyQuery,loadHistory,searchHistory,queue,focusedOrderId,linkedOrderMissing,tab,loading,saving,error,notice,needsRefresh,shop,canOperate,canSeeOrders,ownerPaused,profile,productDraft,stockProduct,
     voucherDraft,orderAction,stock,load,clearDrafts,selectSection,saveProfile,editProduct,editStock,addUnit,
     saveProduct,saveStock,uploadImage,editVoucher,saveVoucher,confirmAction,saveOrder,freeStock };
 }

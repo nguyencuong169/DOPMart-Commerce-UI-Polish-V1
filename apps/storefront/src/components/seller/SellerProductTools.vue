@@ -1,0 +1,34 @@
+<script setup lang="ts">
+import SellerActionMenu from './SellerActionMenu.vue';
+import { sellerProductStatuses, type SellerProductStatus } from '../../composables/useSellerConsole';
+defineProps<{ total: number; shown: number; busy: boolean }>();
+const query = defineModel<string>('query', { required: true });
+const state = defineModel<'all' | SellerProductStatus>('state', { required: true });
+const emit = defineEmits<{ create: []; import: [] }>();
+</script>
+
+<template>
+  <header class="seller-product-toolbar">
+    <h2>Sản phẩm &amp; tồn kho</h2>
+    <div v-if="total" class="seller-product-tools" role="group" aria-label="Lọc sản phẩm của gian hàng">
+      <label class="seller-search-field">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/></svg>
+        <input v-model="query" aria-label="Tìm sản phẩm" type="search" placeholder="Tên hoặc mã sản phẩm" />
+      </label>
+      <select id="seller-stock-filter" v-model="state" aria-label="Trạng thái sản phẩm">
+        <option value="all">Tất cả</option>
+        <option v-for="(label, key) in sellerProductStatuses" :key="key" :value="key">{{ label }}</option>
+      </select>
+      <span class="seller-result-count" role="status">{{ shown }} / {{ total }} sản phẩm</span>
+    </div>
+    <div class="seller-toolbar-actions">
+      <button class="seller-use-button seller-wide-action" type="button" :disabled="busy" @click="emit('import')">Nhập nhanh</button>
+      <button class="seller-use-button seller-primary" aria-label="Thêm sản phẩm" type="button" :disabled="busy" @click="emit('create')">
+        <span aria-hidden="true">+ Thêm<span class="seller-add-label"> sản phẩm</span></span>
+      </button>
+      <SellerActionMenu class="seller-narrow-action" label="Tác vụ sản phẩm khác" :disabled="busy">
+        <button type="button" :disabled="busy" @click="emit('import')">Nhập nhanh</button>
+      </SellerActionMenu>
+    </div>
+  </header>
+</template>

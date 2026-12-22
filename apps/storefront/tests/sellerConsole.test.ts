@@ -1,6 +1,6 @@
 import { createRenderer, h, nextTick } from 'vue';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { useSellerConsole, type SellerPart, type SellerRequest } from '../src/composables/useSellerConsole';
+import { sellerProductStatus, sellerProductStatuses, useSellerConsole, type SellerPart, type SellerRequest } from '../src/composables/useSellerConsole';
 
 const order: SellerPart = {
   id:'part-1', orderId:'order-1', sellerName:'Quầy QA', status:'pending',
@@ -31,6 +31,60 @@ function mount(request: SellerRequest, link?:string) {
 afterEach(()=>{cleanup?.();cleanup=undefined;vi.unstubAllGlobals();});
 
 describe('seller console shared by V1, V3 and V43',()=>{
+  it('uses available stock for both the label and the search/status filters',async()=>{
+    const sample={name:'Trà mơ',category:'drinks',unit:'chai',price:9000,active:true};
+    const products=[
+      {...sample,id:'available',inventory:{quantity:5,reservedQuantity:2}},
+      {...sample,id:'reserved',inventory:{quantity:5,reservedQuantity:5}},
+      {...sample,id:'empty',inventory:{quantity:0,reservedQuantity:0}},
+      {...sample,id:'missing'},
+      {...sample,id:'hidden',active:false,inventory:{quantity:5,reservedQuantity:0}},
+    ];
+    const {ui}=mount(async<T>(path:string)=>(
+      path==='/seller'?{...seller,products}:{pending:0,open:0}
+    ) as T);
+    await vi.waitFor(()=>expect(ui.loading.value).toBe(false));
+    const ids=()=>ui.filteredProducts.value.map(row=>row.id);
+    expect(ids()).toEqual(['available','reserved','empty','missing','hidden']);
+    expect(ui.filteredProducts.value.map(row=>sellerProductStatuses[sellerProductStatus(row)]))
+      .toEqual(['Đang bán','Hết hàng','Hết hàng','Hết hàng','Đang ẩn']);
+    ui.productSearch.value='tra mo';
+    ui.productState.value='active';
+    expect(ids()).toEqual(['available']);
+    ui.productState.value='hidden';
+    expect(ids()).toEqual(['hidden']);
+    ui.productState.value='outOfStock';
+    expect(ids()).toEqual(['reserved','empty','missing']);
+    ui.productSearch.value='reserved';
+    expect(ids()).toEqual(['reserved']);
+    ui.data.value!.products![1]!.inventory!.reservedQuantity=4;
+    expect(ids()).toEqual([]);
+    ui.productState.value='active';
+    expect(ids()).toEqual(['reserved']);
+  });
+
+  it('keeps a linked order visible when switching panels without duplicating history matches', async()=>{
+    const cancelled = {...order,status:'cancelled'};
+    let historyRows: SellerPart[] = [];
+    const {ui}=mount(async<T>(path:string)=>{
+      if(path==='/seller') return seller as T;
+      if(path==='/seller/orders?scope=open') return [] as T;
+      if(path==='/seller/orders/queue') return {pending:0,open:0} as T;
+      if(path==='/seller/orders/'+order.id) return cancelled as T;
+      if(path.startsWith('/seller/orders/history?')) return {page:1,pageSize:20,total:historyRows.length,items:historyRows} as T;
+      throw Error(path);
+    },order.id);
+    await vi.waitFor(()=>expect(ui.loading.value).toBe(false));
+    expect(ui.orderGroups.value).toEqual([{kind:'linked',rows:[cancelled]},{kind:'open',rows:[]}]);
+    ui.selectOrderPane('history');
+    expect(ui.orderGroups.value).toEqual([{kind:'linked',rows:[cancelled]},{kind:'history',rows:[]}]);
+    historyRows = [cancelled];
+    await ui.loadHistory();
+    expect(ui.orderGroups.value).toEqual([{kind:'history',rows:[cancelled]}]);
+    ui.selectOrderPane('open');
+    expect(ui.orderGroups.value).toEqual([{kind:'linked',rows:[cancelled]},{kind:'open',rows:[]}]);
+  });
+
   it('saves explicit voucher fields, preserving the code, owner and unchanged timestamp',async()=>{
     const calls=vi.fn((path:string,_method?:string,_body?:unknown)=> {
       if(path==='/seller')return seller;
