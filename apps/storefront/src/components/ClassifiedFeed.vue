@@ -11,7 +11,7 @@ import { connected, sessionReady } from '../services/customer';
 import { auth } from '../stores/auth';
 import {
   CLASSIFIED_COMMENT_LIMIT, CLASSIFIED_LIMITS, CLASSIFIED_REPORT_REASONS, CLASSIFIED_TYPES, CONTACT_FALLBACK,
-  classifiedAgo, classifiedBodyParts, commentThreads, detailSpec, classifiedHotScore, classifiedRemaining, classifiedState, classifiedTags,
+  classifiedAgo, classifiedBodyParts, classifiedShortName, commentThreads, detailSpec, classifiedHotScore, classifiedRemaining, classifiedState, classifiedTags,
   BOARD_POINTS, CLASSIFIED_REACTIONS, classifiedImageSrc, classifiedsApi, draftError, leaderboard, needsContact, newClassifiedRequestId, recentAuthors, trendingTags,
   type Classified, type ClassifiedComment, type ClassifiedImage, type ClassifiedDraft, type ClassifiedReactionKind, type ClassifiedReactor, type ClassifiedSnapshot, type ClassifiedType,
 } from '../services/classifieds';
@@ -794,7 +794,7 @@ function pickTag(tag: string) { tagFilter.value = tagFilter.value === tag ? '' :
             <li v-for="(a, i) in standings" :key="a.author" :data-rank="i + 1">
               <span class="cf-rank" aria-hidden="true">{{ i + 1 }}</span>
               <span class="cf-avatar cf-avatar--sm" aria-hidden="true">{{ initial(a.author) }}</span>
-              <div><strong>{{ a.author }}</strong><span>{{ a.posts }} bài · {{ a.hearts }} thích · {{ a.comments }} bình luận</span></div>
+              <div><strong :title="a.author">{{ classifiedShortName(a.author) }}</strong><span>{{ a.posts }} bài · {{ a.hearts }} thích · {{ a.comments }} bình luận</span></div>
               <b class="cf-points">{{ a.points }}<small>điểm</small></b>
             </li>
           </ol>

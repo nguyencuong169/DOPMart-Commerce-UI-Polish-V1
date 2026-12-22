@@ -5,7 +5,7 @@ import { BOARD_POINTS, classifiedBodyParts, classifiedHotScore, classifiedTags, 
 import { applyMention, mentionMatches, mentionParts, mentionQuery } from '../../../../apps/storefront/src/utils/classifiedMentions.ts'
 import { adDetail, adTypes } from '../forms/validation'
 import { CLASSIFIED_COMMENT_LIMIT } from '../../../../apps/storefront/src/utils/classifiedRules.ts'
-import { classifiedAgo, classifiedRemaining } from '../../../../apps/storefront/src/utils/classifiedTime.ts'
+import { classifiedAgo, classifiedRemaining, classifiedShortName } from '../../../../apps/storefront/src/utils/classifiedTime.ts'
 import ContentPageTemplate from '../templates/ContentPageTemplate.vue'
 import AppIcon from '../components/AppIcon.vue'
 import FormSelect from '../components/common/FormSelect.vue'
@@ -124,10 +124,7 @@ const showPulse = computed(() => props.tab === 'all' && props.status === 'ready'
 const topics = computed(() => trendingTags(boardPosts.value, 5))
 const recent = computed(() => recentAuthors(boardPosts.value, Date.now(), 48, 6))
 const standings = computed(() => leaderboard(boardPosts.value, 3))
-const shortName = (full: string) => {
-  const words = full.trim().split(/\s+/), last = words[words.length - 1] ?? full
-  return /^\d+$/.test(last) && words.length > 1 ? `${words[words.length - 2]} ${last}` : last
-}
+const shortName = classifiedShortName
 
 const TONES: Record<string, string> = {
   'Cần bán': 'is-sell', 'Cần mua': 'is-buy', 'Tặng đồ': 'is-gift', 'Trao đổi': 'is-swap',

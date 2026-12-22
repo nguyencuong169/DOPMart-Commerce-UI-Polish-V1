@@ -211,6 +211,7 @@ body:has(.v3-classifieds) { overflow-x:clip; }
 .v3-classifieds .cf-board { display:grid; gap:4px; }
 .v3-classifieds .cf-board li { display:grid; grid-template-columns:28px 34px minmax(0,1fr) auto; align-items:center; gap:10px; padding-block:6px; }
 .v3-classifieds .cf-board div { display:grid; min-inline-size:0; }
+.v3-classifieds .cf-board div strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .v3-classifieds .cf-board div span { font-size:var(--v2-text-secondary); }
 .v3-classifieds .cf-board .cf-avatar { background:var(--v2-stage-cream-dark); color:var(--v2-stage-cocoa); }
 .v3-classifieds .cf-rank { display:grid; place-items:center; inline-size:28px; block-size:28px; border-radius:50%; background:var(--v2-stage-cream); font:italic var(--v2-weight-bold) var(--v2-text-secondary)/1 var(--font-heading); }

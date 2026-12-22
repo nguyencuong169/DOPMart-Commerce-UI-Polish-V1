@@ -4,7 +4,7 @@ import {
   CLASSIFIED_COMMENT_LIMIT, CLASSIFIED_DETAIL, CLASSIFIED_LIMITS, CLASSIFIED_REPORT_REASONS, CLASSIFIED_TYPES, CONTACT_FALLBACK, CONTACT_TYPES,
   detailSpec, draftError, draftErrors, needsContact, trimDraft, type ClassifiedDraft,
 } from '../utils/classifiedRules';
-export { classifiedAgo, classifiedRemaining, classifiedState } from '../utils/classifiedTime';
+export { classifiedAgo, classifiedRemaining, classifiedShortName, classifiedState } from '../utils/classifiedTime';
 
 // The post rules and their messages live in one place so V1, V3 and V43 cannot drift apart.
 export {

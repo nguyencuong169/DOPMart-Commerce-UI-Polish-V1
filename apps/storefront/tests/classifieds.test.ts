@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CLASSIFIED_DETAIL, CLASSIFIED_TYPES, commentThreads, detailSpec, CONTACT_FALLBACK, classifiedAgo, classifiedBodyParts, classifiedHotScore, classifiedRemaining, leaderboard, recentAuthors, classifiedState, draftError, needsContact, newClassifiedRequestId, topAuthors, trendingTags, trimDraft } from '../src/services/classifieds';
+import { CLASSIFIED_DETAIL, CLASSIFIED_TYPES, commentThreads, detailSpec, CONTACT_FALLBACK, classifiedAgo, classifiedShortName, classifiedBodyParts, classifiedHotScore, classifiedRemaining, leaderboard, recentAuthors, classifiedState, draftError, needsContact, newClassifiedRequestId, topAuthors, trendingTags, trimDraft } from '../src/services/classifieds';
 
 const ok = { type: 'Cần bán', title: 'Bàn phím cơ', body: 'Còn mới 95%', contact: 'Tầng 3, bàn B02', detail: '300.000đ' };
 
@@ -131,5 +131,11 @@ describe('chuyên mục fields and comment threads', () => {
     const c = (id: string, parentId: string | null) => ({ id, author: 'An', own: false, body: id, created: 0, parentId, likeCount: 0, liked: false });
     const threads = commentThreads([c('a', null), c('b', 'a'), c('c', null), c('d', 'a'), c('e', 'gone')]);
     expect(threads.map(t => [t.comment.id, t.replies.map(r => r.id)])).toEqual([['a', ['b', 'd']], ['c', []], ['e', []]]);
+  });
+
+  it('shortens names for tight rows', () => {
+    expect(classifiedShortName('Khách hàng kiểm thử 01')).toBe('thử 01');
+    expect(classifiedShortName('Nguyễn Văn An')).toBe('An');
+    expect(classifiedShortName('An')).toBe('An');
   });
 });

@@ -215,6 +215,7 @@ body:has(.cf) { overflow-x:clip; background:var(--commerce-neutral); }
 .cf-board { display:grid; gap:4px; }
 .cf-board li { display:grid; grid-template-columns:26px 32px minmax(0,1fr) auto; align-items:center; gap:10px; padding-block:6px; }
 .cf-board div { display:grid; min-inline-size:0; }
+.cf-board div strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .cf-board div span { color:var(--commerce-muted); font-size:var(--commerce-caption-size); }
 .cf-board .cf-avatar { background:var(--commerce-neutral); color:var(--commerce-ink); }
 .cf-rank { display:grid; place-items:center; inline-size:26px; block-size:26px; border-radius:50%; background:var(--commerce-neutral); font-size:var(--commerce-caption-size); font-weight:800; }

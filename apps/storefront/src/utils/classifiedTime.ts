@@ -29,3 +29,9 @@ export function classifiedAgo(created: number, now = Date.now()): string {
   const days = Math.floor(hours / 24);
   return days === 1 ? 'Hôm qua' : `${days} ngày trước`;
 }
+
+/** Compact name for tight rows ("Khách hàng kiểm thử 01" → "thử 01", "Nguyễn Văn An" → "An"); callers keep the full name in a title. */
+export function classifiedShortName(full: string): string {
+  const words = full.trim().split(/\s+/), last = words[words.length - 1] ?? full;
+  return /^\d+$/.test(last) && words.length > 1 ? `${words[words.length - 2]} ${last}` : last;
+}
