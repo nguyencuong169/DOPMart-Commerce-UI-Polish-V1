@@ -149,7 +149,7 @@ const snackArtwork = contentArtwork("premium-snack-mobile.webp");
 </script>
 
 <template>
-  <section
+  <section role="main"
     aria-label="Ưu đãi và khuyến mãi DOP Mart"
     class="deals-view active"
     :class="{ 'v2-deals-view': v2 }"

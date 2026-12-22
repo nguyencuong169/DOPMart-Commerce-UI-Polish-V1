@@ -200,6 +200,7 @@ async function quickAddDish(store: PartnerStorePublic, product: Product) {
           </div>
         </header>
         <div :class="stage ? 'market-content v2-office-wrap' : undefined">
+        <h2 v-if="stage" class="commerce27-sr-only">Danh sách gian hàng</h2>
         <div v-if="requestedShop" class="v2-seller-market-return">
           <RouterLink :to="stageMarketLink()">Mọi gian hàng <ArrowRight :size="16" aria-hidden="true" /></RouterLink>
         </div>

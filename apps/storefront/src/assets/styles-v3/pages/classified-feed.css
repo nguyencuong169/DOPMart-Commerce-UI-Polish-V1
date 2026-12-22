@@ -60,7 +60,7 @@ body:has(.v3-classifieds) { overflow-x:clip; }
 .v3-classifieds .cf-views { display:flex; gap:22px; }
 .v3-classifieds .cf-views button { display:inline-flex; align-items:center; gap:7px; min-block-size:52px; padding:0; border:0; border-block-end:4px solid transparent; background:transparent; color:color-mix(in srgb, var(--v2-stage-cocoa) 62%, var(--v2-stage-cream)); font-weight:var(--v2-weight-bold); white-space:nowrap; cursor:pointer; }
 .v3-classifieds .cf-views button:hover { color:var(--v2-stage-cocoa); }
-.v3-classifieds .cf-views button span { padding:0 8px; border-radius:var(--v2-stage-radius-pill); background:var(--v2-stage-cream-dark); font-size:var(--v2-stage-label-size); }
+.v3-classifieds .cf-views button span { padding:0 8px; border-radius:var(--v2-stage-radius-pill); background:var(--v2-stage-cream-dark); color:var(--v2-stage-cocoa); font-size:var(--v2-stage-label-size); }
 .v3-classifieds .cf-views button[aria-pressed=true] { color:var(--v2-stage-cocoa); border-block-end-color:var(--v2-stage-community); }
 .v3-classifieds .cf-search { display:flex; inline-size:220px; min-inline-size:112px; align-items:center; gap:8px; flex:0 1 220px; min-block-size:48px; padding-inline:16px; border-radius:var(--v2-stage-radius-pill); background:white; }
 .v3-classifieds .cf-search input { flex:1; inline-size:0; min-inline-size:0; min-block-size:44px; border:0; outline:0; background:transparent; color:var(--v2-stage-cocoa); font:inherit; }

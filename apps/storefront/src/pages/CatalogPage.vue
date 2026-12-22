@@ -403,7 +403,7 @@ async function removeV1Filter(change: Partial<CatalogFilters>) {
 }
 </script>
 <template>
-  <section
+  <section role="main"
     id="catalog-view"
     class="catalog-view active"
     :class="{ 'v1-catalog-unified': !v2, 'v2-catalog': v2, 'v2-combo-showroom': v2Combo }"
