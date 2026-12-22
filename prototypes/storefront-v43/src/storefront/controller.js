@@ -2512,6 +2512,7 @@ function showLiveAds(tab='all',message=''){
   onCopyContact:contact=>{void copyText(contact);notify('Đã sao chép thông tin liên hệ')},
   // Social layer: each call is tied to the session that opened the board.
   onLike:(post,kind)=>{const s=adSession;if(!s||s!==commerce.token())return Promise.reject(Error('Phiên đăng nhập đã thay đổi.'));return classifieds.like(s,post.id,kind)},
+  onReactors:post=>{const s=adSession;if(!s||s!==commerce.token())return Promise.reject(Error('Phiên đăng nhập đã thay đổi.'));return classifieds.reactors(s,post.id).then(r=>r.reactions)},
   onLoadComments:id=>{const s=adSession;if(!s||s!==commerce.token())return Promise.reject(Error('Phiên đăng nhập đã thay đổi.'));return classifieds.comments(s,id).then(r=>r.comments)},
   onAddComment:(id,body,parentId)=>{const s=adSession;if(!s||s!==commerce.token())return Promise.reject(Error('Phiên đăng nhập đã thay đổi.'));return classifieds.comment(s,id,body,parentId)},
   onLikeComment:(id,commentId)=>{const s=adSession;if(!s||s!==commerce.token())return Promise.reject(Error('Phiên đăng nhập đã thay đổi.'));return classifieds.likeComment(s,id,commentId)},

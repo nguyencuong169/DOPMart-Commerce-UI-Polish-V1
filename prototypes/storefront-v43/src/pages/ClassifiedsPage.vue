@@ -2,6 +2,7 @@
 import { computed, nextTick, reactive, shallowRef, useTemplateRef } from 'vue'
 import { plain } from '../domain/catalog'
 import { classifiedBodyParts, classifiedHotScore, classifiedTags } from '../../../../apps/storefront/src/utils/classifiedTrends.ts'
+import { applyMention, mentionMatches, mentionParts, mentionQuery } from '../../../../apps/storefront/src/utils/classifiedMentions.ts'
 import { adDetail, adTypes } from '../forms/validation'
 import ContentPageTemplate from '../templates/ContentPageTemplate.vue'
 import AppIcon from '../components/AppIcon.vue'
@@ -58,6 +59,7 @@ const props = defineProps<{
   onSelectTab: (next: 'all' | 'mine') => void
   onCopyContact: (contact: string) => void
   onLike?: (post: ClassifiedPost, kind: ReactionKind) => Promise<ReactionResult>
+  onReactors?: (post: ClassifiedPost) => Promise<{ author: string; reaction: ReactionKind; own: boolean }[]>
   onLoadComments?: (id: string) => Promise<Comment[]>
   onAddComment?: (id: string, body: string, parentId?: string) => Promise<Comment>
   onLikeComment?: (id: string, commentId: string) => Promise<{ liked: boolean; likeCount: number }>
@@ -196,6 +198,50 @@ async function sendComment(post: ClassifiedPost) {
     t.busy = false
   }
 }
+// Who reacted: loaded on demand from the people button next to the emoji.
+interface Reactor { author: string; reaction: ReactionKind; own: boolean }
+const reactors = reactive<Record<string, { open: boolean; loading: boolean; items: Reactor[]; error: boolean }>>({})
+const reactorsOf = (id: string) => (reactors[id] ??= { open: false, loading: false, items: [], error: false })
+const emojiOf = (kind: ReactionKind) => REACTIONS.find(r => r.kind === kind)?.emoji ?? ''
+async function toggleReactors(post: ClassifiedPost) {
+  const id = post.id
+  if (!id || !props.onReactors) return
+  const r = reactorsOf(id)
+  r.open = !r.open
+  if (!r.open) return
+  r.loading = true
+  r.error = false
+  try { r.items = await props.onReactors(post) } catch { r.error = true } finally { r.loading = false }
+}
+
+// @mentions: suggest colleagues already in this post (poster, commenters, people who reacted), never yourself.
+const mentionPick = reactive<Record<string, number>>({})
+function mentionOptions(post: ClassifiedPost): string[] {
+  const id = post.id
+  const q = id ? mentionQuery(thread(id).text) : null
+  if (!id || q === null) return []
+  const mine = new Set(thread(id).items.filter(c => c.own).map(c => c.author))
+  const names = [post.author ?? '', ...thread(id).items.map(c => c.author), ...(reactors[id]?.items.map(r => r.author) ?? [])]
+  return mentionMatches(names.filter(n => n && !mine.has(n)), q)
+}
+function pickMention(post: ClassifiedPost, name: string, input?: HTMLInputElement | null) {
+  const id = post.id
+  if (!id) return
+  thread(id).text = applyMention(thread(id).text, name)
+  mentionPick[id] = 0
+  input?.focus()
+}
+function mentionKey(post: ClassifiedPost, event: KeyboardEvent) {
+  const id = post.id
+  const options = mentionOptions(post)
+  if (!id || !options.length) return
+  const at = mentionPick[id] ?? 0
+  if (event.key === 'ArrowDown') { event.preventDefault(); mentionPick[id] = (at + 1) % options.length }
+  else if (event.key === 'ArrowUp') { event.preventDefault(); mentionPick[id] = (at - 1 + options.length) % options.length }
+  else if (event.key === 'Enter' || event.key === 'Tab') { event.preventDefault(); pickMention(post, options[at] ?? options[0]!, event.target as HTMLInputElement) }
+  else if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); thread(id).text = thread(id).text.replace(/@[^@]*$/, '') }
+}
+
 async function removeComment(post: ClassifiedPost, comment: Comment) {
   const id = post.id
   if (!id || !props.onRemoveComment) return
@@ -400,15 +446,21 @@ function resetFilters() {
                 <span aria-hidden="true">{{ r.emoji }}</span><span v-if="reactionCount(item.post, r.kind)" class="v43-ad-emoji-n">{{ reactionCount(item.post, r.kind) }}</span>
               </button>
             </div>
+            <button v-if="onReactors && (item.post.likeCount ?? 0) > 0" type="button" class="v43-ad-ghost v43-ad-ghost--sm" :aria-expanded="reactorsOf(item.post.id).open" aria-label="Ai đã thả cảm xúc" title="Ai đã thả cảm xúc" @click="toggleReactors(item.post)"><AppIcon name="person" /></button>
             <button type="button" class="v43-ad-ghost" :aria-expanded="thread(item.post.id).open" :aria-label="'Bình luận · ' + (item.post.commentCount ?? 0)" title="Bình luận" @click="toggleThread(item.post)">
               <AppIcon name="comment" /><span>{{ item.post.commentCount ?? 0 }}</span>
             </button>
+          </div>
+          <div v-if="item.post.id && reactorsOf(item.post.id).open && (item.post.likeCount ?? 0) > 0" class="v43-ad-reactors">
+            <p v-if="reactorsOf(item.post.id).loading" class="v43-ad-thread-note" role="status">Đang tải…</p>
+            <p v-else-if="reactorsOf(item.post.id).error" class="v43-ad-thread-note" role="alert">Chưa tải được danh sách.</p>
+            <ul v-else><li v-for="(who, i) in reactorsOf(item.post.id).items" :key="i"><span aria-hidden="true">{{ emojiOf(who.reaction) }}</span>{{ who.own ? who.author + ' (bạn)' : who.author }}</li></ul>
           </div>
           <div v-if="thread(item.post.id).open" class="v43-ad-thread">
             <ul v-if="thread(item.post.id).items.length" class="v43-ad-comments">
               <li v-for="row in threadRows(item.post.id)" :key="row.c.id" :class="{ 'is-reply': row.reply }">
                 <strong>{{ row.c.own ? row.c.author + ' (bạn)' : row.c.author }}</strong>
-                <p>{{ row.c.body }}</p>
+                <p><template v-for="(part, i) in mentionParts(row.c.body)" :key="i"><span v-if="part.mention" class="v43-ad-mention">{{ part.text }}</span><template v-else>{{ part.text }}</template></template></p>
                 <div class="v43-ad-cmeta">
                   <button v-if="onLikeComment" type="button" class="v43-ad-ghost v43-ad-ghost--sm v43-ad-like" :class="{ 'is-on': row.c.liked }" :aria-pressed="Boolean(row.c.liked)" :aria-label="(row.c.liked ? 'Đã thích' : 'Thích') + (row.c.likeCount ? ' · ' + row.c.likeCount : '')" :title="row.c.liked ? 'Bỏ thích' : 'Thích'" @click="likeComment(item.post, row.c)"><AppIcon name="heart" /><span v-if="row.c.likeCount">{{ row.c.likeCount }}</span></button>
                   <button type="button" class="v43-ad-ghost v43-ad-ghost--sm" aria-label="Trả lời" title="Trả lời" @click="thread(item.post.id).replyTo = row.c"><AppIcon name="reply" /></button>
@@ -420,7 +472,12 @@ function resetFilters() {
             <p v-if="thread(item.post.id).error" class="v43-ad-thread-note" role="alert">{{ thread(item.post.id).error }}</p>
  <p v-if="thread(item.post.id).replyTo" class="v43-ad-thread-note">Đang trả lời {{ thread(item.post.id).replyTo!.author }} · <button type="button" class="v43-ad-ghost v43-ad-ghost--sm" aria-label="Hủy trả lời" title="Hủy trả lời" @click="thread(item.post.id).replyTo = null"><AppIcon name="close" /></button></p>
             <form class="v43-ad-reply" @submit.prevent="sendComment(item.post)">
-              <input v-model="thread(item.post.id).text" maxlength="300" autocomplete="off" aria-label="Viết bình luận" :placeholder="thread(item.post.id).replyTo ? 'Trả lời ' + thread(item.post.id).replyTo!.author + '…' : 'Viết bình luận…'" :disabled="thread(item.post.id).busy" />
+              <input v-model="thread(item.post.id).text" maxlength="300" autocomplete="off" role="combobox" aria-autocomplete="list" :aria-expanded="mentionOptions(item.post).length > 0" :aria-controls="'v43-mentions-' + item.post.id" @keydown="mentionKey(item.post, $event)" aria-label="Viết bình luận" :placeholder="thread(item.post.id).replyTo ? 'Trả lời ' + thread(item.post.id).replyTo!.author + '…' : 'Viết bình luận…'" :disabled="thread(item.post.id).busy" />
+              <ul v-if="mentionOptions(item.post).length" :id="'v43-mentions-' + item.post.id" class="v43-ad-mentions" role="listbox" aria-label="Nhắc đồng nghiệp">
+                <li v-for="(name, i) in mentionOptions(item.post)" :key="name" role="option" :aria-selected="i === (mentionPick[item.post.id!] ?? 0)" :class="{ 'is-on': i === (mentionPick[item.post.id!] ?? 0) }" @mousedown.prevent="pickMention(item.post, name, ($event.currentTarget as HTMLElement).closest('form')?.querySelector('input'))">
+                  <span class="v43-ad-avatar v43-ad-avatar--sm" :data-tone="authorTone(name)" aria-hidden="true">{{ name.trim().charAt(0).toUpperCase() }}</span>{{ name }}
+                </li>
+              </ul>
               <button type="submit" class="v43-ad-send" aria-label="Gửi" title="Gửi" :disabled="thread(item.post.id).busy || !thread(item.post.id).text.trim()"><AppIcon name="send" /></button>
             </form>
           </div>
@@ -969,4 +1026,14 @@ function resetFilters() {
 .v43-ad-emoji.is-on > span:first-child { filter: none; opacity: 1; }
 .v43-ad-emoji-n { font-size: .8rem; font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: reduce) { .v43-ad-emoji > span:first-child { transition: none; } .v43-ad-emoji:hover > span:first-child { transform: none; } }
+
+.v43-ad-mention { color: #9fd0ff; font-weight: 700; }
+.v43-ad-reactors { padding: 8px 12px; border-radius: 12px; background: rgba(255, 255, 255, .07); }
+.v43-ad-reactors ul { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; padding: 0; list-style: none; }
+.v43-ad-reactors li { display: inline-flex; align-items: center; gap: 6px; font-size: .84rem; color: #e3f0ff; }
+.v43-ad-reply { position: relative; }
+.v43-ad-mentions { position: absolute; inset-inline: 0 48px; inset-block-end: calc(100% + 6px); z-index: 5; display: grid; margin: 0; padding: 4px; list-style: none; border: 1px solid rgba(160, 200, 255, .35); border-radius: 12px; background: rgba(10, 36, 88, .97); box-shadow: 0 10px 28px rgba(0, 0, 0, .35); }
+.v43-ad-mentions li { display: flex; align-items: center; gap: 10px; min-block-size: 38px; padding-inline: 8px; border-radius: 8px; color: #e3f0ff; font-size: .88rem; cursor: pointer; }
+.v43-ad-mentions li.is-on, .v43-ad-mentions li:hover { background: rgba(255, 255, 255, .12); }
+.v43-ad-avatar--sm { inline-size: 26px; block-size: 26px; font-size: .78rem; }
 </style>

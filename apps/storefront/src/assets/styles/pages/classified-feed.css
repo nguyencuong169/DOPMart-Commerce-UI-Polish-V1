@@ -334,3 +334,16 @@ body:has(.cf) { overflow-x:clip; background:var(--commerce-neutral); }
   .cf-bar-actions { inline-size:100%; padding-block-end:8px; }
   .cf-search { flex:1 1 0; }
 }
+/* Who reacted, and @mentions in comments. */
+button.cf-reacted { padding:6px 8px; margin-inline-start:-8px; border:0; border-radius:var(--commerce-control-radius); background:transparent; font:inherit; font-weight:650; cursor:pointer; min-block-size:36px; }
+button.cf-reacted:hover, button.cf-reacted[aria-expanded=true] { background:var(--commerce-neutral); }
+button.cf-reacted:focus-visible { outline:2px solid var(--commerce-focus); outline-offset:2px; }
+.cf-reactors { margin-block-start:6px; padding:8px 12px; border:1px solid var(--commerce-line); border-radius:var(--commerce-control-radius); background:var(--commerce-neutral); }
+.cf-reactors ul { display:flex; flex-wrap:wrap; gap:6px 16px; }
+.cf-reactors li { display:inline-flex; align-items:center; gap:6px; font-size:.875rem; }
+.cf-mention { color:var(--commerce-action); font-weight:650; }
+.cf-reply { position:relative; }
+.cf-mentions { position:absolute; inset-inline:44px 54px; inset-block-end:calc(100% + 6px); z-index:5; display:grid; padding:4px; border:1px solid var(--commerce-line); border-radius:var(--commerce-control-radius); background:var(--commerce-paper); box-shadow:0 8px 24px color-mix(in srgb, var(--commerce-ink) 14%, transparent); }
+.cf-mentions li { display:flex; align-items:center; gap:10px; min-block-size:40px; padding-inline:8px; border-radius:var(--commerce-control-radius); cursor:pointer; }
+.cf-mentions li.is-on, .cf-mentions li:hover { background:var(--commerce-neutral); }
+.cf-mentions .cf-avatar { inline-size:28px; block-size:28px; font-size:.8rem; flex:none; }

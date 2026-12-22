@@ -6,7 +6,7 @@ import { digest } from './security';
 import { RequireRoles, StaffGuard } from './auth';
 import { publishCustomerInbox } from './notification-events';
 import { CLASSIFIED_IMAGE_MAX_BYTES, ClassifiedImageStorage } from './classified-image-storage';
-import { CLASSIFIED_REMOVED_ACTION, CLASSIFIED_RESTORED_ACTION, classifiedReaction, classifiedReactionCounts, MAX_ACTIVE_CLASSIFIEDS, classifiedLimitReached, classifiedDraft, classifiedExpiry, classifiedStatus, removedByManagement, classifiedMutationVersion, classifiedReason, classifiedRequestId, isClassifiedActive, classifiedCommentBody, classifiedCommentParent, classifiedThreadRoot, MAX_COMMENTS_PER_AUTHOR, MAX_CLASSIFIED_IMAGES, classifiedImageLink, verifyClassifiedImageLink } from './classifieds-domain';
+import { CLASSIFIED_REMOVED_ACTION, CLASSIFIED_RESTORED_ACTION, classifiedReaction, classifiedReactionCounts, classifiedMentions, MAX_ACTIVE_CLASSIFIEDS, classifiedLimitReached, classifiedDraft, classifiedExpiry, classifiedStatus, removedByManagement, classifiedMutationVersion, classifiedReason, classifiedRequestId, isClassifiedActive, classifiedCommentBody, classifiedCommentParent, classifiedThreadRoot, MAX_COMMENTS_PER_AUTHOR, MAX_CLASSIFIED_IMAGES, classifiedImageLink, verifyClassifiedImageLink } from './classifieds-domain';
 
 /** The office board is small; cap each list so one noisy week cannot make the feed heavy. */
 const FEED_LIMIT = 150;
@@ -192,14 +192,37 @@ export class ClassifiedsController {
     const customerId = await this.actor(header), now = new Date();
     const reaction = read(() => classifiedReaction(body?.reaction));
     return this.db.$transaction(async tx => {
-      await this.visiblePost(tx, postId, customerId, now);
+      const post = await this.visiblePost(tx, postId, customerId, now);
       const current = await tx.classifiedLike.findUnique({ where: { postId_customerId: { postId, customerId } }, select: { reaction: true } });
       if (current?.reaction === reaction) await tx.classifiedLike.deleteMany({ where: { postId, customerId } });
       else await tx.classifiedLike.upsert({ where: { postId_customerId: { postId, customerId } }, create: { postId, customerId, reaction }, update: { reaction } });
       const rows = await tx.classifiedLike.findMany({ where: { postId }, select: { reaction: true } });
       const mine = current?.reaction === reaction ? null : reaction;
+      // Tell the poster once per colleague and post, so changing a reaction back and forth never floods the inbox.
+      if (mine && post.ownerId !== customerId) {
+        const who = await tx.customer.findUnique({ where: { id: customerId }, select: { name: true } });
+        const body = post.title.slice(0, 50), lead = `${who?.name ?? 'Một đồng nghiệp'} thả cảm xúc`;
+        const seen = await tx.customerNotification.findFirst({ where: { customerId: post.ownerId, kind: 'classified_reaction', body, title: { startsWith: lead } }, select: { id: true } });
+        if (!seen) {
+          await tx.customerNotification.create({ data: { customerId: post.ownerId, kind: 'classified_reaction', title: `${lead} cho tin của bạn`, body, href: '/rao-vat' } });
+          await publishCustomerInbox(tx, [post.ownerId]);
+        }
+      }
       return { liked: mine !== null, reaction: mine, likeCount: rows.length, reactions: classifiedReactionCounts(rows) };
     });
+  }
+
+  // Who reacted: names and kinds only, newest first, for the "xem ai đã thả cảm xúc" list.
+  @Get(':id/reactions')
+  @Header('Cache-Control', 'private, no-store')
+  async reactions(@Headers('authorization') header: string, @Param('id') postId: string) {
+    const actor = await this.actor(header);
+    await this.visiblePost(this.db, postId, actor, new Date());
+    const rows = await this.db.classifiedLike.findMany({
+      where: { postId }, orderBy: [{ createdAt: 'desc' }, { customerId: 'asc' }], take: 100,
+      select: { customerId: true, reaction: true, customer: { select: { name: true } } },
+    });
+    return { reactions: rows.map(row => ({ author: row.customer.name, reaction: row.reaction, own: row.customerId === actor })) };
   }
 
   @Get(':id/comments')
@@ -236,6 +259,19 @@ export class ClassifiedsController {
       const notify: { customerId: string; kind: string; title: string }[] = [];
       if (answered && answered.authorId !== authorId) notify.push({ customerId: answered.authorId, kind: 'classified_reply', title: `${row.author.name} trả lời bình luận của bạn` });
       if (post.ownerId !== authorId && post.ownerId !== answered?.authorId) notify.push({ customerId: post.ownerId, kind: 'classified_comment', title: `${row.author.name} bình luận tin của bạn` });
+      // @[Name] pings colleagues who already take part in this post (poster, commenters, reactors), never the author.
+      const names = classifiedMentions(text);
+      if (names.length) {
+        const [commenters, reactors] = await Promise.all([
+          tx.classifiedComment.findMany({ where: { postId, deletedAt: null }, select: { authorId: true } }),
+          tx.classifiedLike.findMany({ where: { postId }, select: { customerId: true } }),
+        ]);
+        const inPost = new Set([post.ownerId, ...commenters.map(c => c.authorId), ...reactors.map(r => r.customerId)]);
+        inPost.delete(authorId);
+        const already = new Set(notify.map(n => n.customerId));
+        const people = await tx.customer.findMany({ where: { name: { in: names }, id: { in: [...inPost] } }, select: { id: true } });
+        for (const person of people) if (!already.has(person.id)) notify.push({ customerId: person.id, kind: 'classified_mention', title: `${row.author.name} nhắc đến bạn trong một bình luận` });
+      }
       for (const n of notify) {
         await tx.customerNotification.create({ data: {
           ...n, body: `“${text.slice(0, 80)}” · ${post.title.slice(0, 50)}`, href: '/rao-vat',

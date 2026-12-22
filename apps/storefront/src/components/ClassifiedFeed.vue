@@ -13,9 +13,10 @@ import {
   CLASSIFIED_COMMENT_LIMIT, CLASSIFIED_LIMITS, CLASSIFIED_REPORT_REASONS, CLASSIFIED_TYPES, CONTACT_FALLBACK,
   classifiedAgo, classifiedBodyParts, commentThreads, detailSpec, classifiedHotScore, classifiedRemaining, classifiedState, classifiedTags,
   BOARD_POINTS, CLASSIFIED_REACTIONS, classifiedImageSrc, classifiedsApi, draftError, leaderboard, needsContact, newClassifiedRequestId, recentAuthors, trendingTags,
-  type Classified, type ClassifiedComment, type ClassifiedImage, type ClassifiedDraft, type ClassifiedReactionKind, type ClassifiedSnapshot, type ClassifiedType,
+  type Classified, type ClassifiedComment, type ClassifiedImage, type ClassifiedDraft, type ClassifiedReactionKind, type ClassifiedReactor, type ClassifiedSnapshot, type ClassifiedType,
 } from '../services/classifieds';
 import { normalizeSearch } from '../utils/smartSearch';
+import { applyMention, mentionMatches, mentionParts, mentionQuery } from '../utils/classifiedMentions';
 import { CLASSIFIED_IMAGE_BYTES, CLASSIFIED_IMAGE_MAX, imageProblem, prepareImage } from '../utils/classifiedImages';
 
 const route = useRoute();
@@ -381,6 +382,44 @@ async function react(post: Classified, kind: ClassifiedReactionKind) {
   }
 }
 
+// Who reacted: loaded on demand when someone opens the summary under a post.
+interface Reactors { open: boolean; loading: boolean; items: ClassifiedReactor[]; error: string }
+const reactors = reactive<Record<string, Reactors>>({});
+const reactorsOf = (id: string): Reactors => reactors[id] ??= { open: false, loading: false, items: [], error: '' };
+const emojiOf = (kind: ClassifiedReactionKind) => CLASSIFIED_REACTIONS.find(r => r.kind === kind)?.emoji ?? '';
+async function toggleReactors(post: Classified) {
+  const r = reactorsOf(post.id);
+  r.open = !r.open;
+  if (!r.open) return;
+  r.loading = true;
+  r.error = '';
+  try { r.items = (await classifiedsApi.reactors(post.id)).reactions; } catch { r.error = 'Chưa tải được danh sách.'; } finally { r.loading = false; }
+}
+
+// @mentions: suggest colleagues already in this post (poster, commenters, people who reacted).
+const mentionPick = reactive<Record<string, number>>({});
+function mentionOptions(post: Classified): string[] {
+  const query = mentionQuery(thread(post.id).text);
+  if (query === null) return [];
+  const names = [post.author, ...thread(post.id).items.map(c => c.author), ...(reactors[post.id]?.items.map(r => r.author) ?? [])];
+  return mentionMatches(names.filter(n => n && n !== myName.value), query);
+}
+function pickMention(post: Classified, name: string) {
+  const t = thread(post.id);
+  t.text = applyMention(t.text, name);
+  mentionPick[post.id] = 0;
+  document.getElementById(`cf-reply-${post.id}`)?.focus();
+}
+function mentionKey(post: Classified, event: KeyboardEvent) {
+  const options = mentionOptions(post);
+  if (!options.length) return;
+  const at = mentionPick[post.id] ?? 0;
+  if (event.key === 'ArrowDown') { event.preventDefault(); mentionPick[post.id] = (at + 1) % options.length; }
+  else if (event.key === 'ArrowUp') { event.preventDefault(); mentionPick[post.id] = (at - 1 + options.length) % options.length; }
+  else if (event.key === 'Enter' || event.key === 'Tab') { event.preventDefault(); pickMention(post, options[at] ?? options[0]!); }
+  else if (event.key === 'Escape') { event.preventDefault(); thread(post.id).text = thread(post.id).text.replace(/@[^@]*$/, ''); }
+}
+
 const thread = (id: string): Thread => threads[id] ??= { items: [], loaded: false, busy: false, text: '', error: '', replyTo: null };
 async function loadThread(id: string, quiet = false) {
   const t = thread(id);
@@ -637,11 +676,16 @@ function pickTag(tag: string) { tagFilter.value = tagFilter.value === tag ? '' :
               <p v-if="needsContact(p.type) || p.contact !== CONTACT_FALLBACK" class="cf-contact"><span>Liên hệ</span>{{ p.contact }}</p>
 
               <div class="cf-counts" aria-live="polite">
-                <span v-if="hasReactions(p)" class="cf-reacted" :aria-label="`${p.likeCount} cảm xúc`">
+                <button v-if="hasReactions(p)" type="button" class="cf-reacted" :aria-label="`${p.likeCount} cảm xúc`" :aria-expanded="reactorsOf(p.id).open" title="Xem ai đã thả cảm xúc" @click="toggleReactors(p)">
                   <template v-for="r in CLASSIFIED_REACTIONS" :key="r.kind"><span v-if="p.reactions[r.kind]" class="cf-reacted-item"><span aria-hidden="true">{{ r.emoji }}</span>{{ p.reactions[r.kind] }}</span></template>
-                </span>
+                </button>
                 <span v-else class="cf-reacted cf-reacted--none">Chưa có cảm xúc</span>
                 <button type="button" class="cf-link" @click="toggleThread(p)">{{ p.commentCount }} bình luận</button>
+              </div>
+              <div v-if="hasReactions(p) && reactorsOf(p.id).open" class="cf-reactors">
+                <p v-if="reactorsOf(p.id).loading" class="cf-thread-note" role="status">Đang tải…</p>
+                <p v-else-if="reactorsOf(p.id).error" class="cf-error" role="alert">{{ reactorsOf(p.id).error }}</p>
+                <ul v-else><li v-for="(who, i) in reactorsOf(p.id).items" :key="i"><span aria-hidden="true">{{ emojiOf(who.reaction) }}</span>{{ who.own ? `${who.author} (bạn)` : who.author }}</li></ul>
               </div>
               <div class="cf-actions">
                 <template v-if="canReact(p)">
@@ -691,7 +735,7 @@ function pickTag(tag: string) { tagFilter.value = tagFilter.value === tag ? '' :
                     <span class="cf-avatar cf-avatar--sm" :data-tone="authorTone(row.c.author)" aria-hidden="true">{{ initial(row.c.author) }}</span>
                     <div class="cf-bubble">
                       <strong>{{ row.c.own ? `${row.c.author} (bạn)` : row.c.author }}</strong>
-                      <p>{{ row.c.body }}</p>
+                      <p><template v-for="(part, i) in mentionParts(row.c.body)" :key="i"><span v-if="part.mention" class="cf-mention">{{ part.text }}</span><template v-else>{{ part.text }}</template></template></p>
                       <span class="cf-cmeta">{{ classifiedAgo(row.c.created, now) }}
                         <template v-if="canReact(p)">
                           <button type="button" class="cf-link cf-clike" :class="{ 'is-on': row.c.liked }" :aria-pressed="row.c.liked" :aria-label="row.c.likeCount ? `Thích, ${row.c.likeCount} lượt thích` : 'Thích'" @click="toggleCommentLike(p, row.c)">
@@ -713,8 +757,13 @@ function pickTag(tag: string) { tagFilter.value = tagFilter.value === tag ? '' :
                 </p>
                 <form v-if="canReact(p)" class="cf-reply" @submit.prevent="sendComment(p)">
                   <span class="cf-avatar cf-avatar--sm" aria-hidden="true">{{ initial(myName) }}</span>
-                  <input :id="`cf-reply-${p.id}`" v-model="thread(p.id).text" :maxlength="CLASSIFIED_COMMENT_LIMIT" autocomplete="off"
+                  <input :id="`cf-reply-${p.id}`" v-model="thread(p.id).text" :maxlength="CLASSIFIED_COMMENT_LIMIT" autocomplete="off" role="combobox" aria-autocomplete="list" :aria-expanded="mentionOptions(p).length > 0" :aria-controls="`cf-mentions-${p.id}`" @keydown="mentionKey(p, $event)"
                     :aria-label="thread(p.id).replyTo ? `Trả lời ${thread(p.id).replyTo!.author}` : 'Viết bình luận'" :placeholder="thread(p.id).replyTo ? `Trả lời ${thread(p.id).replyTo!.author}…` : 'Viết bình luận…'" :disabled="thread(p.id).busy" />
+                  <ul v-if="mentionOptions(p).length" :id="`cf-mentions-${p.id}`" class="cf-mentions" role="listbox" aria-label="Nhắc đồng nghiệp">
+                    <li v-for="(name, i) in mentionOptions(p)" :key="name" role="option" :aria-selected="i === (mentionPick[p.id] ?? 0)" :class="{ 'is-on': i === (mentionPick[p.id] ?? 0) }" @mousedown.prevent="pickMention(p, name)">
+                      <span class="cf-avatar cf-avatar--sm" :data-tone="authorTone(name)" aria-hidden="true">{{ initial(name) }}</span>{{ name }}
+                    </li>
+                  </ul>
                   <button type="submit" class="cf-btn cf-btn--solid cf-send" :disabled="thread(p.id).busy || !thread(p.id).text.trim()" aria-label="Gửi bình luận"><Send :size="18" aria-hidden="true" /></button>
                 </form>
                 <p v-else class="cf-thread-note">Bài đã đóng nên không nhận thêm bình luận.</p>

@@ -41,6 +41,7 @@ export const CLASSIFIED_REACTIONS: readonly { kind: ClassifiedReactionKind; emoj
   { kind: 'sad', emoji: '😢', label: 'Buồn' },
 ];
 export type ClassifiedReactionCounts = Record<ClassifiedReactionKind, number>;
+export interface ClassifiedReactor { author: string; reaction: ClassifiedReactionKind; own: boolean }
 export interface ClassifiedImage { id: string; url: string }
 export interface ClassifiedComment {
   id: string; author: string; own: boolean; body: string; created: number;
@@ -133,6 +134,8 @@ export const classifiedsApi = {
     request<{ ok: true }>(`/commerce/classifieds/${encodeURIComponent(id)}/report`, 'POST', { reason }),
   react: (id: string, reaction: ClassifiedReactionKind) =>
     request<{ liked: boolean; reaction: ClassifiedReactionKind | null; likeCount: number; reactions: ClassifiedReactionCounts }>(`/commerce/classifieds/${encodeURIComponent(id)}/like`, 'POST', { reaction }),
+  reactors: (id: string) =>
+    request<{ reactions: ClassifiedReactor[] }>(`/commerce/classifieds/${encodeURIComponent(id)}/reactions`),
   comments: (id: string) =>
     request<{ comments: ClassifiedComment[] }>(`/commerce/classifieds/${encodeURIComponent(id)}/comments`),
   comment: (id: string, body: string, parentId?: string) =>

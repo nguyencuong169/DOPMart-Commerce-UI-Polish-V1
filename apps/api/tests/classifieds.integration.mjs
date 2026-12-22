@@ -31,8 +31,8 @@ async function upload(token,path,bytes,name='a.png',type='image/png'){
  return {status:response.status,data:await response.json().catch(()=>null)};
 }
 const fetchImage=url=>fetch(base.href.replace(/\/$/,'')+url);
-async function customer(){
- const c={name:'QA classifieds',email:randomUUID()+'@example.test',password:'Fixture-'+randomUUID()};
+async function customer(name='QA classifieds'){
+ const c={name,email:randomUUID()+'@example.test',password:'Fixture-'+randomUUID()};
  await ok(null,'/customer/register','POST',c);
  return (await ok(null,'/customer/login','POST',c)).token;
 }
@@ -47,7 +47,7 @@ try {
  } finally {
   await db.query('DELETE FROM "CustomerSession" WHERE hash=$1',[hash]);
  }
- const a=await customer(), b=await customer(), c=await customer();
+ const a=await customer(), b=await customer(), c=await customer('QA second');
  assert.equal((await call(null)).status,401);
  assert.equal((await call('invalid')).status,401);
  const draft={type:'Cần bán',title:'QA '+randomUUID(),body:'Test listing',contact:'QA desk',detail:'150.000đ',requestId:randomUUID()};
@@ -116,6 +116,23 @@ try {
  assert.equal(await notified('classified_comment','Mình còn 1 cái nữa'),1,'poster hears about the comment');
  assert.equal(await notified('classified_reply','Cảm ơn bạn'),1);
  assert.equal(await notified('classified_comment','Cảm ơn bạn'),0,'poster is never told about their own reply');
+ // Reactions notify the poster once per colleague and post, however often the reaction changes; own reactions never do.
+ const since=new Date(before-1000).toISOString();
+ const reactNotes=async()=>(await db.query('SELECT count(*)::int AS n FROM "CustomerNotification" WHERE kind=$1 AND "createdAt">$2 AND body=$3',['classified_reaction',since,p.title.slice(0,50)])).rows[0].n;
+ assert.equal(await reactNotes(),2,'B changed reaction several times and C reacted once: one notification each');
+ await ok(c,item+'/like','POST',{reaction:'wow'});
+ await ok(a,item+'/like','POST',{reaction:'haha'});
+ assert.equal(await reactNotes(),2,'C swapping reaction adds nothing, the poster reacting to their own post adds none');
+ const who=(await ok(a,item+'/reactions')).reactions;
+ assert.equal(who.length,2);assert.ok(who.every(x=>typeof x.author==='string'&&['heart','haha','wow','sad'].includes(x.reaction)));assert.equal(who.filter(x=>x.own).length,1);
+ assert.equal((await call(null,item+'/reactions')).status,401);
+ // Mentions: @[Full name] pings colleagues already in the post, once, and never the author.
+ const ping=await ok(b,item+'/comments','POST',{body:'Nhờ @[QA second] xem giúp mình'});
+ assert.equal(await notified('classified_mention','Nhờ @[QA second]'),1,'only people not already told by comment/reply are pinged, never the author');
+ assert.equal(await notified('classified_comment','Nhờ @[QA second]'),1);
+ const ping2=await ok(b,item+'/comments','POST',{body:'Gửi @[Người lạ không tồn tại] và @[a'});
+ assert.equal(await notified('classified_mention','Người lạ'),0);
+ for(const x of [ping,ping2]) await ok(a,item+'/comments/'+x.id+'/delete','POST');
  assert.equal((await call(c,item+'/comments/'+reply.id+'/delete','POST')).status,404);
  await ok(a,item+'/comments/'+reply.id+'/delete','POST');
  assert.equal((await ok(a,item+'/comments')).comments.length,0,'replies go with their comment');

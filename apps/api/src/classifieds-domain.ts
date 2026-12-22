@@ -84,6 +84,13 @@ export function classifiedCommentBody(value: unknown) {
   only(b, ['body', 'parentId']);
   return text(b.body, 300);
 }
+/** A comment mentions colleagues as @[Full name]; at most three distinct names count. */
+export const CLASSIFIED_MAX_MENTIONS = 3;
+export function classifiedMentions(body: string): string[] {
+  const names = new Set<string>();
+  for (const m of body.matchAll(/@\[([^\[\]\n]{1,60})\]/g)) { const name = m[1]!.trim(); if (name) names.add(name); if (names.size >= CLASSIFIED_MAX_MENTIONS) break; }
+  return [...names];
+}
 /** A reply names the comment it answers; omitted or null means a new top-level comment. */
 export function classifiedCommentParent(value: unknown): string | null {
   const id = input(value).parentId;

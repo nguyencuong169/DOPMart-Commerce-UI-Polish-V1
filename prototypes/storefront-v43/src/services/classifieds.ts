@@ -47,6 +47,7 @@ export function createClassifiedsApi(api: SessionApi) {
  removeImage: (session: string, id: string, imageId: string) => call(session, path(id) + '/images/' + encodeURIComponent(imageId) + '/delete', 'POST', {}),
  restore: (session: string) => call(session, '/restore', 'POST'),
  like: (session: string, id: string, reaction: ReactionKind = 'heart') => call<ReactionResult>(session, path(id) + '/like', 'POST', { reaction }),
+ reactors: (session: string, id: string) => call<{ reactions: { author: string; reaction: ReactionKind; own: boolean }[] }>(session, path(id) + '/reactions'),
  comments: (session: string, id: string) => call<{ comments: ClassifiedComment[] }>(session, path(id) + '/comments'),
  comment: (session: string, id: string, body: string, parentId?: string) => call<ClassifiedComment>(session, path(id) + '/comments', 'POST', parentId ? { body, parentId } : { body }),
  likeComment: (session: string, id: string, commentId: string) => call<{ liked: boolean; likeCount: number }>(session, path(id) + '/comments/' + encodeURIComponent(commentId) + '/like', 'POST', {}),
