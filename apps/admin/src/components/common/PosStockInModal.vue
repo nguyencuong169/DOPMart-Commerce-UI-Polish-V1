@@ -64,6 +64,7 @@ function restoreAttempt() {
 
 const error = ref('');
 const userEditedCost = ref(false);
+const catalogState = ref<'loading' | 'ready' | 'error'>('loading');
 let productsLoadGeneration = 0;
 
 const emptyForm = () => ({
@@ -86,6 +87,18 @@ const selectedProduct = computed(() =>
   products.value.find((p) => p.id === form.value.productId),
 );
 
+const waitingForCost = computed(() => !pending.value && (
+  catalogState.value === 'loading' || (Boolean(selectedProduct.value) && !userEditedCost.value &&
+    (catalogState.value === 'error' || !selectedProduct.value?.costKnown))
+));
+const costHint = computed(() => {
+  if (pending.value) return '';
+  if (catalogState.value === 'loading') return 'Đang cập nhật dữ liệu sản phẩm…';
+  if (catalogState.value === 'error') return 'Chưa tải được giá vốn mới nhất. Nhập đơn giá trên phiếu giao hàng hoặc thử tải lại.';
+  if (selectedProduct.value && !selectedProduct.value.costKnown && !userEditedCost.value) return 'Chưa có giá vốn gợi ý. Nhập đơn giá trên phiếu giao hàng, kể cả khi là 0 đ.';
+  return '';
+});
+
 const preview = computed(() => {
   const p = selectedProduct.value;
   if (!p || !Number.isSafeInteger(form.value.quantity) || form.value.quantity <= 0 || !Number.isSafeInteger(form.value.unitCost) || form.value.unitCost < 0) return null;
@@ -97,6 +110,7 @@ const projectedRetailPrice = computed(() => preview.value?.nextPrice ?? null);
 async function loadProducts() {
   const gen = ++productsLoadGeneration;
   const key = attemptKey.value;
+  catalogState.value = 'loading';
   if (catalog.products.length && !products.value.length) {
     products.value = catalog.products.map((x) => ({ ...x }));
   }
@@ -110,12 +124,13 @@ async function loadProducts() {
       costKnown: x.costKnown ?? false,
     }));
     const current = products.value.find((x) => x.id === form.value.productId);
-    if (!locked.value && !userEditedCost.value && form.value.unitCost === 0 && current?.costKnown) {
-      form.value.unitCost = current.costPrice ?? 0;
+    if (!locked.value && !userEditedCost.value) {
+      form.value.unitCost = current?.costKnown ? current.costPrice ?? 0 : 0;
     }
+    catalogState.value = 'ready';
   } catch {
-    if (gen !== productsLoadGeneration || !props.isOpen) return;
-    if (!error.value && !products.value.length) error.value = 'Không tải được danh sách sản phẩm';
+    if (gen !== productsLoadGeneration || !props.isOpen || attemptKey.value !== key) return;
+    catalogState.value = 'error';
   }
 }
 
@@ -170,7 +185,7 @@ watch(attemptKey, () => {
 }, { flush: 'sync' });
 
 async function handleConfirm() {
-  if (loading.value) return;
+  if (loading.value || waitingForCost.value) return;
   const key = attemptKey.value;
   let attempt = pending.value;
   const firstAttempt = !attempt;
@@ -286,6 +301,7 @@ function handleCancel() {
               :id="`${fieldId}-unit-cost`"
               v-model.number="form.unitCost"
               @input="userEditedCost = true"
+              :aria-describedby="costHint ? `${fieldId}-cost-hint` : undefined"
               :disabled="locked"
               min="0"
               step="1"
@@ -293,6 +309,11 @@ function handleCancel() {
               class="pos-input stock-in-qty"
             />
           </div>
+        </div>
+
+        <div v-if="costHint">
+          <p :id="`${fieldId}-cost-hint`" role="status">{{ costHint }}</p>
+          <button v-if="catalogState === 'error'" type="button" class="pos-btn" @click="loadProducts">Tải lại dữ liệu sản phẩm</button>
         </div>
 
         <div class="stock-in-field">
@@ -331,7 +352,7 @@ function handleCancel() {
 
     <template #footer>
       <button type="button" class="pos-btn" :disabled="loading" @click="handleCancel">{{ pending ? 'Đóng' : 'Hủy' }}</button>
-      <button type="button" class="pos-btn pos-btn--neon" :disabled="loading" @click="handleConfirm">{{ loading ? 'Đang xử lý…' : pending ? 'Kiểm tra và thử lại' : 'Xác nhận nhập' }}</button>
+      <button type="button" class="pos-btn pos-btn--neon" :disabled="loading || waitingForCost" @click="handleConfirm">{{ loading ? 'Đang xử lý…' : pending ? 'Kiểm tra và thử lại' : 'Xác nhận nhập' }}</button>
     </template>
   </PosModalSheet>
 </template>
