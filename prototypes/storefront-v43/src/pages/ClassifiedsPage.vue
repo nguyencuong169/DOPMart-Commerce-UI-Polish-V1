@@ -1157,7 +1157,8 @@ function resetFilters() {
 @media (max-width: 640px) {
   .v43-ad-head { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 6px 12px; }
   .v43-ad-type { grid-column: 2; grid-row: 2; justify-self: start; }
-  .v43-ad-head > :last-child:not(.v43-ad-type) { grid-column: 3; grid-row: 1; }
+  .v43-ad-head > :last-child:not(.v43-ad-type) { grid-column: 3; grid-row: 2; align-self: center; }
+  .v43-ad-who { grid-column: 2 / 4; grid-row: 1; }
 }
 
 .v43-ad-hot :deep(.ico) { inline-size: 13px; block-size: 13px; }
