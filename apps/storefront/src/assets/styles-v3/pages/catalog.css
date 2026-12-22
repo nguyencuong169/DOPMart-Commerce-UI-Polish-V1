@@ -1173,16 +1173,28 @@
   white-space: normal;
 }
 
+/* Same pill as the Sort and Filter buttons beside it. The chevron is two
+   diagonal strokes drawn in the text colour, so it follows every state. */
 #catalog-view .catalog-toolbar-surface select {
-  height: 40px;
+  height: 44px;
   min-width: 0;
   max-width: 100%;
-  border: 1px solid var(--commerce-field-line);
-  border-radius: var(--v2-stage-radius-input);
+  appearance: none;
+  -webkit-appearance: none;
+  border: 1px solid var(--v2-stage-shelf-line, var(--commerce-line));
+  border-radius: var(--v2-stage-radius-pill);
   background-color: var(--commerce-paper);
-  color: var(--commerce-ink);
+  background-image:
+    linear-gradient(45deg, transparent calc(50% - .6px), currentColor calc(50% - .6px) calc(50% + .6px), transparent calc(50% + .6px)),
+    linear-gradient(-45deg, transparent calc(50% - .6px), currentColor calc(50% - .6px) calc(50% + .6px), transparent calc(50% + .6px));
+  background-position: calc(100% - 21px) 50%, calc(100% - 15px) 50%;
+  background-size: 6px 6px;
+  background-repeat: no-repeat;
+  color: var(--v2-stage-pepper, var(--commerce-ink));
   font: inherit;
-  padding-inline: 10px 24px;
+  font-size: var(--v2-text-secondary);
+  padding-inline: 14px 36px;
+  cursor: pointer;
 }
 
 #catalog-view .catalog-toolbar-surface select option {

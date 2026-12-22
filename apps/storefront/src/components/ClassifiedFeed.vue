@@ -770,7 +770,9 @@ function filterFromRail(apply: () => void) {
           <button v-else type="button" class="cf-btn cf-btn--solid" @click="openForm()">{{ typeFilter === 'all' ? 'Đăng bài đầu tiên' : `Đăng bài ${typeFilter}` }}</button>
         </div>
 
-        <ul v-else class="cf-feed">
+        <template v-else>
+        <h2 class="commerce27-sr-only">Bài đăng</h2>
+        <ul class="cf-feed">
           <li v-for="p in page" :id="`cf-post-${p.id}`" :key="p.id" class="cf-post" :data-kind="kindOf(p.type).key" :data-state="classifiedState(p)">
             <article :aria-labelledby="`cf-post-title-${p.id}`">
               <header class="cf-post-head">
@@ -893,6 +895,7 @@ function filterFromRail(apply: () => void) {
             </article>
           </li>
         </ul>
+        </template>
         <button v-if="shown.length > page.length" type="button" class="cf-btn cf-more" @click="visible += PAGE">
           Xem thêm {{ Math.min(PAGE, shown.length - page.length) }} bài <span>còn {{ shown.length - page.length }}</span>
         </button>

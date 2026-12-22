@@ -39,10 +39,7 @@
   display:flex; align-items:center; gap:6px; min-inline-size:0;
 }
 [data-storefront-design="v3"] .v2-seller-filter select {
-  inline-size:clamp(132px,20vw,210px); max-inline-size:100%; min-block-size:44px;
-  border:1px solid var(--v2-stage-shelf-line); border-radius:var(--v2-stage-radius-input);
-  background:var(--commerce-paper); color:var(--commerce-ink); padding-inline:7px;
-  font:inherit; text-overflow:ellipsis;
+  inline-size:clamp(132px,20vw,210px); max-inline-size:100%; min-block-size:44px; text-overflow:ellipsis;
 }
 [data-storefront-design="v3"] :is(.v2-seller-filter > a,.v2-seller-market-return a) {
   display:inline-flex; align-items:center; gap:5px; min-block-size:44px; padding-inline:8px;
