@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { normalizeOrderStatus } from "../utils/customerOrders";
 import { computed,onMounted,ref } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
 import { ArrowLeft, ArrowRight, Clock3, Link, ShoppingBag, UsersRound } from '@lucide/vue';
@@ -60,9 +61,34 @@ function enterInvite(){
     inviteInput.value?.focus();
   }
 }
-const history=computed(()=>groupHistory.value.filter(g=>g.isOwner&&g.status==='ORDERED'&&g.id!==activeGroup.value?.id));
-onMounted(async()=>{try{await Promise.all([refreshGroupHistory(),activeGroup.value?refreshGroup():restoreGroup()]);}finally{loading.value=false;}});
-const labels:Record<string,string>={pending:'Chờ duyệt',confirmed:'Đã xác nhận',shipping:'Đang giao',completed:'Đã giao',cancelled:'Đã hủy'};
+type ActiveRoom = {
+  id: string; inviteCode: string; name: string; isOwner: boolean;
+  status: 'OPEN' | 'LOCKED' | 'ORDERED'; memberCount: number;
+};
+const rooms = ref<ActiveRoom[]>([]);
+const roomsError = ref(false);
+const otherRooms = computed(() => rooms.value.filter(room => room.id !== current.value?.id));
+const history = computed(() => groupHistory.value.filter(g =>
+  g.isOwner && g.status === 'ORDERED' && g.id !== activeGroup.value?.id &&
+  !otherRooms.value.some(room => room.id === g.id)
+));
+async function loadGroups() {
+  loading.value = true;
+  roomsError.value = false;
+  try {
+    const [active] = await Promise.all([
+      !v2 && signedIn.value ? customer.request<ActiveRoom[]>('/commerce/group-orders/active') : [],
+      refreshGroupHistory(), activeGroup.value ? refreshGroup() : restoreGroup(),
+    ]);
+    rooms.value = active;
+  } catch {
+    roomsError.value = true;
+  } finally {
+    loading.value = false;
+  }
+}
+onMounted(loadGroups);
+const labels:Record<string,string>={pending:v2?"Chờ duyệt":normalizeOrderStatus("pending").label,confirmed:'Đã xác nhận',shipping:'Đang giao',completed:'Đã giao',cancelled:'Đã hủy'};
 </script>
 
 <template>
@@ -174,23 +200,34 @@ const labels:Record<string,string>={pending:'Chờ duyệt',confirmed:'Đã xác
         <RouterLink v-else to="/cart" class="purchase-text-link"><ArrowLeft :size="16" aria-hidden="true" /> Về giỏ hàng</RouterLink>
       </header>
 
-      <section v-if="current" class="purchase-panel v1-group-panel" aria-labelledby="group-active-title">
+      <section v-if="current || otherRooms.length" class="purchase-panel v1-group-panel" aria-labelledby="group-active-title">
         <div class="purchase-panel-heading"><h2 id="group-active-title">Nhóm đang hoạt động</h2></div>
-        <RouterLink class="v1-group-list-row" :to="{name:'group-order',params:{code:current.inviteCode}}">
+        <RouterLink v-if="current" class="v1-group-list-row" :to="{name:'group-order',params:{code:current.inviteCode}}">
           <UsersRound class="v1-group-icon" :size="22" aria-hidden="true" />
           <span class="v1-group-list-copy"><strong>{{ current.name }}</strong><small>{{ current.members.length }} người · {{ current.isOwner ? 'Trưởng nhóm' : 'Thành viên' }}</small></span>
           <span class="v1-group-state"><Clock3 :size="15" aria-hidden="true" /> {{ currentNote }}</span>
           <ArrowRight :size="18" aria-hidden="true"/>
         </RouterLink>
-        <div v-if="current.status==='OPEN'" class="v1-group-actions">
+        <div v-if="current?.status==='OPEN'" class="v1-group-actions">
           <button type="button" class="purchase-btn purchase-btn-outline" :aria-pressed="shoppingMode==='personal'" @click="setShoppingMode('personal')">Mua cá nhân</button>
           <RouterLink v-if="canAddGroup()" class="purchase-btn purchase-btn-primary" :to="{name:'catalog'}" @click="setShoppingMode('group')">Tiếp tục mua nhóm</RouterLink>
         </div>
+        <RouterLink v-for="room in otherRooms" :key="room.id" class="v1-group-list-row"
+          :to="{name:'group-order',params:{code:room.inviteCode}}">
+          <UsersRound class="v1-group-icon" :size="22" aria-hidden="true" />
+          <span class="v1-group-list-copy"><strong>{{ room.name }}</strong>
+            <small>{{ room.memberCount }} người · {{ room.isOwner ? 'Trưởng nhóm' : 'Thành viên' }}</small>
+          </span>
+          <span class="v1-group-state">{{ room.status === 'LOCKED' ? 'Đã chốt nhóm' : room.status === 'ORDERED' ? 'Đang theo dõi đơn' : 'Đang mở' }}</span>
+          <ArrowRight :size="18" aria-hidden="true" />
+        </RouterLink>
       </section>
+      <EmptyState v-if="roomsError" variant="error" title="Chưa tải được danh sách nhóm"
+        message="Kiểm tra kết nối và thử lại." action-label="Thử lại" @action="loadGroups" />
       <p v-else-if="loading" class="purchase-panel" role="status">Đang tải nhóm…</p>
-      <template v-else>
+      <template v-else-if="!current">
         <CartGroupEntry group-hub />
-        <EmptyState v-if="!history.length" class="purchase-panel v1-group-empty" heading-level="h2" icon="cart"
+        <EmptyState v-if="!history.length && !otherRooms.length" class="purchase-panel v1-group-empty" heading-level="h2" icon="cart"
           :title="signedIn ? 'Chưa có nhóm đang hoạt động' : 'Bạn chưa đăng nhập'"
           :message="signedIn ? 'Tạo nhóm hoặc dùng mã mời ở trên để bắt đầu.' : 'Đăng nhập để xem nhóm và lịch sử đặt hàng của bạn.'">
           <template v-if="!signedIn" #actions>

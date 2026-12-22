@@ -54,13 +54,13 @@
     repeating-linear-gradient(90deg, var(--a) 0 28px, var(--b) 28px 56px) 0 0/100% 14px no-repeat;
 }
 .market-v1 .pm1-stall-body { display:flex; flex:1; flex-direction:column; gap:8px; padding:18px 20px 20px; min-inline-size:0; overflow-wrap:anywhere; }
-.market-v1 .pm1-stall h3 { margin:0; font:var(--commerce-panel-title-font); font-size:1.4rem; line-height:1.2; }
+.market-v1 .pm1-stall h3 { color:var(--stall-ink); margin:0; font:var(--commerce-panel-title-font); font-size:1.4rem; line-height:1.2; }
 .market-v1 .pm1-tagline { margin:0; opacity:.9; line-height:1.45; }
 .market-v1 .pm1-status {
   align-self:flex-start; padding:3px 10px; border-radius:999px; font-size:.78rem; font-weight:800;
   background:var(--stall-ink); color:var(--stall);
 }
-.market-v1 .pm1-row[data-store-closed] .pm1-status { background:color-mix(in srgb, var(--stall-ink) 24%, transparent); color:var(--stall-ink); }
+.market-v1 .pm1-row[data-store-closed] .pm1-status { background:color-mix(in srgb, var(--stall-ink) 8%, transparent); color:var(--stall-ink); }
 .market-v1 .pm1-facts { display:grid; gap:6px; margin:6px 0 auto; padding:0; list-style:none; font-size:.86rem; }
 .market-v1 .pm1-facts li { display:flex; align-items:center; gap:7px; }
 .market-v1 .pm1-facts svg { flex:none; }
@@ -69,8 +69,8 @@
   min-block-size:var(--commerce-btn-height); padding-inline:14px; border-radius:var(--commerce-control-radius);
   background:var(--stall-ink); color:var(--stall); font-weight:800; text-decoration:none;
 }
-.market-v1 .pm1-visit:hover { background:color-mix(in srgb, var(--stall-ink) 90%, var(--stall)); }
-.market-v1 .pm1-visit--idle { background:color-mix(in srgb, var(--stall-ink) 20%, transparent); color:var(--stall-ink); }
+.market-v1 .pm1-visit:not(.pm1-visit--idle):hover { background:color-mix(in srgb, var(--stall-ink) 90%, var(--stall)); }
+.market-v1 .pm1-visit--idle { background:color-mix(in srgb, var(--stall-ink) 8%, transparent); color:var(--stall-ink); }
 .market-v1 .pm1-stall :focus-visible { outline-color:var(--stall-ink); }
 
 .market-v1 .pm1-shelf { container-type:inline-size; min-inline-size:0; padding:16px; display:grid; align-content:start; gap:10px; }
@@ -100,11 +100,11 @@
 }
 .v1-store-banner .store-banner-body { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px 28px; align-items:end; padding:14px clamp(16px,2vw,24px) 18px; overflow-wrap:anywhere; }
 .v1-store-banner .store-banner-copy { display:grid; gap:6px; justify-items:start; }
-.v1-store-banner h2 { margin:0; font:var(--commerce-panel-title-font); font-size:1.5rem; }
+.v1-store-banner h2 { color:var(--stall-ink); margin:0; font:var(--commerce-panel-title-font); font-size:1.5rem; }
 .v1-store-banner p { margin:0; line-height:1.45; max-inline-size:68ch; }
 .v1-store-banner .store-banner-desc { opacity:.9; font-size:.92rem; }
 .v1-store-banner .store-banner-status { padding:3px 10px; border-radius:999px; font-size:.78rem; font-weight:800; background:var(--stall-ink); color:var(--stall); }
-.v1-store-banner[data-store-closed] .store-banner-status { background:color-mix(in srgb, var(--stall-ink) 24%, transparent); color:var(--stall-ink); }
+.v1-store-banner[data-store-closed] .store-banner-status { background:color-mix(in srgb, var(--stall-ink) 8%, transparent); color:var(--stall-ink); }
 .v1-store-banner .store-banner-facts { display:grid; gap:6px; margin:0; padding:0; list-style:none; font-size:.86rem; }
 .v1-store-banner .store-banner-facts li { display:flex; align-items:center; gap:7px; }
 .v1-store-banner .store-banner-facts svg { flex:none; }

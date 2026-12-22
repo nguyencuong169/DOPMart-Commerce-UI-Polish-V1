@@ -38,7 +38,7 @@ body:has(.cf) { overflow-x:clip; background:var(--commerce-neutral); }
 .cf-layout { display:grid; grid-template-columns:minmax(0,1fr) 320px; gap:28px; align-items:start; box-sizing:border-box; inline-size:100vw; margin-inline:calc(50% - 50vw); padding-inline:var(--cf-pad); }
 .cf-layout.is-solo { grid-template-columns:minmax(0,1fr); }
 .cf-rail { display:grid; gap:14px; min-inline-size:0; position:sticky; top:104px; }
-.cf-main { display:grid; gap:14px; min-inline-size:0; }
+.cf-main { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; min-inline-size:0; }
 @media (max-width:999px) {
   .cf-layout { grid-template-columns:minmax(0,1fr); }
   .cf-rail { position:static; }
@@ -114,7 +114,7 @@ body:has(.cf) { overflow-x:clip; background:var(--commerce-neutral); }
 .cf-state h2 { color:var(--commerce-ink); font:var(--commerce-panel-title-font); }
 
 /* Posts: a coloured tab on the leading edge says which chuyên mục it belongs to. */
-.cf-feed { display:grid; gap:14px; }
+.cf-feed { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; }
 .cf-post { min-inline-size:0; border:1px solid var(--commerce-line); border-radius:var(--commerce-card-radius); background:var(--commerce-paper); overflow:hidden; overflow-wrap:anywhere; scroll-margin-top:110px; }
 .cf-post article { padding:16px 16px 6px 20px; border-inline-start:6px solid var(--tone); }
 .cf-post[data-state=ended], .cf-post[data-state=expired] { background:var(--commerce-neutral); }

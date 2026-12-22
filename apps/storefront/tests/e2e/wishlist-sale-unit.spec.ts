@@ -121,3 +121,18 @@ for(const ui of ['v1','v2','v3'] as const) {
     });
   });
 }
+
+test('V1 buy now from a direct link quotes only the selected can while retaining the pack', async ({page}) => {
+  const api = await fixture(page);
+  await page.goto('/product?id=drink&ui=v1');
+  await page.getByRole('radio', {name: /Lốc 6 lon/}).click();
+  await page.getByRole('button', {name: 'Thêm vào giỏ', exact: true}).click();
+  await expect.poll(() => api.personalWrites.map(row => row.unitId)).toEqual(['pack']);
+  await page.getByRole('radio', {name: /Lon 250ml/}).click();
+  await page.getByRole('button', {name: 'Mua ngay', exact: true}).click();
+  await expect(page.locator('.checkout25-order-item')).toHaveCount(1);
+  await expect(page.locator('.checkout25-order-item')).toContainText('12.500đ');
+  await expect.poll(() => api.personalQuotes.at(-1)).toEqual(['drink:can']);
+  await page.goto('/cart');
+  await expect(page.locator('.cart25-row')).toHaveCount(2);
+});

@@ -165,7 +165,7 @@ export async function request<T>(path: string, method = 'GET', body?: unknown, s
       status: r.status,
       reason: detail?.code,
       customerMessage: sellerPath && typeof detail?.message === 'string' ? detail.message
-        : detail?.code === 'VOUCHER_NO_BENEFIT' ? detail.message : undefined,
+        : detail?.code === 'VOUCHER_NO_BENEFIT' || detail?.code === 'VOUCHER_MINIMUM_NOT_MET' ? detail.message : undefined,
     });
   }
   const result = await r.json() as T;

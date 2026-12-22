@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { normalizeOrderStatus } from "../utils/customerOrders";
 import { displayedSellerGroups, hasMatchingSellerBreakdown, nonCancelledSellerTotal, productSeller, selectedSellerVoucherCodes, type SellerOrderSummary } from "../utils/v1SellerDisplay";
 import type { Product } from "../types";
 import { computed, nextTick, onMounted, onUnmounted, ref, watch, watchEffect } from "vue";
@@ -173,7 +174,7 @@ function acceptSnapshot(next:Group,select=!group.value?.isMember){
   }
 }
 const checkoutKey=ref(createId());
-const fulfillmentLabels:Record<string,string>={pending:"Chờ duyệt",confirmed:"Đã xác nhận",shipping:"Đang giao",completed:"Đã giao",cancelled:"Đã hủy"};
+const fulfillmentLabels:Record<string,string>={pending:groupStage?"Chờ duyệt":normalizeOrderStatus("pending").label,confirmed:"Đã xác nhận",shipping:"Đang giao",completed:"Đã giao",cancelled:"Đã hủy"};
 async function loadGroup(silent=false):Promise<void>{
   if(!code.value||disposed||(silent&&inviteUnavailable.value))return;
   if(inFlight)await inFlight;
@@ -599,7 +600,7 @@ onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearI
             </div>
             <p v-if="!roomWorkspace&&group.members.length<=1" class="gs-muted">Chưa có đồng nghiệp tham gia.</p>
           </div>
-          <div v-if="!roomWorkspace&&!reviewInline&&!reviewing" class="gs-foot-total"><span>{{ recordedSellerCancellation ? 'Tổng lúc đặt' : 'Tổng đơn nhóm' }}</span><strong>{{formatMoney(group.order?.total??groupTotal)}}</strong></div>
+          <div v-if="!roomWorkspace&&!reviewInline&&!reviewing&&(groupStage||stage==='cart'||!group.isMember)" class="gs-foot-total"><span>{{ recordedSellerCancellation ? 'Tổng lúc đặt' : 'Tổng đơn nhóm' }}</span><strong>{{formatMoney(group.order?.total??groupTotal)}}</strong></div>
           <div v-if="!roomWorkspace&&group.isOwner&&stage==='cart'" class="gs-checkout-footer">
             <span>Thanh toán sau khi cả nhóm chốt.</span>
             <button type="button" class="gs-button gs-primary" disabled>Tiếp tục thanh toán</button>

@@ -13,8 +13,8 @@ export function classifiedRemaining(post: Lifespan & { until: number }, now = Da
   if (state === 'ended') return 'Đã kết thúc';
   if (state === 'expired') return 'Đã hết hạn';
   const left = post.until - now;
-  const days = Math.floor(left / DAY);
-  if (days >= 1) return `Còn ${days} ngày`;
+  if (left <= 0) return 'Đã hết hạn';
+  if (left > DAY) return `Còn ${Math.ceil(left / DAY)} ngày`;
   const hours = Math.floor(left / HOUR);
   return hours >= 1 ? `Còn ${hours} giờ` : 'Còn dưới 1 giờ';
 }
