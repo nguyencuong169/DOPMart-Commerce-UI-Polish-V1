@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { watchEffect, nextTick } from "vue";
 import { ref, reactive, onMounted, onUnmounted, computed, watch } from "vue";
-import { useRoute, useRouter } from "vue-router";
+import { useRoute } from "vue-router";
 import { useAdmin } from "../store";
 import { AdminRequestError } from "../auth";
 import { promotionTerms, promotionChanges, promotionDateValue, vietnamDateTimeInput } from "../utils/promotionEdit";
@@ -23,10 +23,7 @@ import { matchesAdminSearch } from "../utils/adminSearch";
 import { comboSellingToggle, comboStatusDetails, type ComboStatusGroup } from "../utils/comboStatus";
 import { voucherStates, voucherStatus } from "../utils/voucherStatus";
 import type {
-  ProductStatusFilter,
-  ProductSortMode,
   KpiMetricItem,
-  NavItemConfig,
   Promotion,
   PromotionUpsert,
 } from "../types/admin";
@@ -99,7 +96,6 @@ declare global {
 }
 
 const route = useRoute();
-const router = useRouter();
 const catalog = useAdmin();
 const { showToast } = useToast();
 
@@ -133,8 +129,10 @@ type PromoPrintSlip = {
 };
 const printSlip = ref<PromoPrintSlip | null>(null);
 const printPaper = ref<HTMLElement | null>(null);
-const drawerBody = ref<string>("");
-const drawerFoot = ref<string>("");
+type DrawerReceiptState =
+  | { kind: "promo"; promo: PromoView; stampCls: string; stampText: string }
+  | { kind: "combo"; combo: Combo; calc: Combo; comboGrossProfit: number | null; stampCls: string; stampText: string };
+const drawerReceipt = ref<DrawerReceiptState | null>(null);
 const promoEditor = ref<Promotion | null>(null);
 const promoDraft = ref({
   kind: "percent" as Promotion["kind"], value: "" as string | number,
@@ -148,14 +146,6 @@ const promoEditorConflict = ref(false);
 const promoEditorBusy = ref(false);
 
 
-
-const kpiLowVal = computed(
-  () => catalog.products.filter((p) => p.stock < 10 && p.stock > 0).length,
-);
-const kpiOutVal = computed(
-  () => catalog.products.filter((p) => p.stock === 0).length,
-);
-const urgentCount = computed(() => kpiLowVal.value + kpiOutVal.value);
 
 const kpiItems = computed<KpiMetricItem[]>(() => {
   const activePromotions = activePromoCount.value;
@@ -197,24 +187,6 @@ const kpiItems = computed<KpiMetricItem[]>(() => {
     },
   ];
 });
-
-const navItems = computed(() => [
-  { key: "/", label: "Tổng quan", to: "/" },
-  {
-    key: "/products",
-    label: "Sản phẩm & Kho",
-    to: "/products",
-    badge: urgentCount.value,
-  },
-  { key: "/orders", label: "Đơn hàng", to: "/orders" },
-  {
-    key: "/promotions",
-    label: "Khuyến mãi & Combo",
-    to: "/promotions",
-    badge: urgentCount.value,
-  },
-  { key: "/reports", label: "Báo cáo", to: "/reports" },
-]);
 
 // ── Combo builder dùng catalog sản phẩm thật từ API ──
 const posProductsCatalog = computed(() =>
@@ -318,38 +290,21 @@ function formatVnd(amount: number): string {
   return money(amount);
 }
 
-function goOrders() {
-  router.push("/orders");
-}
-
 function closeDrawer() {
   if (promoEditorBusy.value) return;
   promoEditor.value = null;
+  drawerReceipt.value = null;
   drawerOpen.value = false;
   printSlip.value = null;
   drawerTitle.value = "";
-  drawerBody.value = "";
-  drawerFoot.value = "";
 }
 
-function handleDrawerAction(event: MouseEvent) {
-  const target = event.target;
-  if (!(target instanceof HTMLElement)) return;
-  const button = target.closest<HTMLButtonElement>('button[data-drawer-action]');
-  if (!button || button.disabled) return;
-  const code = button.dataset.code || '';
-  switch (button.dataset.drawerAction) {
-    case 'close': closeDrawer(); break;
-    case 'edit-promo': void editPromo(code); break;
-    case 'print': {
-      if (!drawerOpen.value || promoEditor.value || !printPaper.value) return;
-      try {
-        printReceiptPaper(printPaper.value);
-      } catch {
-        showToast("Không mở được hộp thoại in. Vui lòng thử lại.", "coral");
-      }
-      break;
-    }
+function printDrawerReceipt() {
+  if (!drawerOpen.value || promoEditor.value || !printPaper.value) return;
+  try {
+    printReceiptPaper(printPaper.value);
+  } catch {
+    showToast("Không mở được hộp thoại in. Vui lòng thử lại.", "coral");
   }
 }
 
@@ -601,44 +556,9 @@ function openPromoCoupon(code: string) {
       { label: "Giới hạn sử dụng", value: p.quantityLimit > 0 ? p.quantityLimit + " lượt" : "Không giới hạn lượt" },
     ],
   };
+  promoEditor.value = null;
   drawerTitle.value = `BIÊN LAI 80MM // ${p.code}`;
-  drawerBody.value = `
-    <div class="thermal-paper-wrap">
-      <div class="receipt-80mm">
-        <div class="r80-store-head">
-          <div class="r80-logo-badge">DOP MART SYSTEM</div>
-          <div class="r80-store-sub">QUẦY POS_01 (80MM) • 128 NGUYỄN TRÃI</div>
-        </div>
-        <div class="r80-title">PHIẾU KHUYẾN MÃI BÁN LẺ</div>
-        <div class="r80-status-stamp ${stampCls}">
-          <span>TRẠNG THÁI MÃ</span>
-          <span>${stampText}</span>
-        </div>
-        <div class="r80-meta-grid">
-          <div class="r80-meta-row"><span>Mã voucher:</span><b>${p.code} (${p.occasion})</b></div>
-          <div class="r80-meta-row"><span>Bắt đầu:</span><b>${p.startDate}</b></div>
-          <div class="r80-meta-row"><span>Kết thúc:</span><b>${p.endDate}</b></div>
-          <div class="r80-meta-row"><span>Lượt đã dùng:</span><b>${p.usedCount ?? "—"}${p.quantityLimit > 0 ? ` / ${p.quantityLimit}` : ""}</b></div>
-        </div>
-        <div class="r80-item">
-          <span>${p.name}<br><small style="color:#475569;">${p.scope}</small></span>
-          <b>${p.benefit}</b>
-        </div>
-        <div class="r80-grand-total">
-          <span>ĐIỀU KIỆN ÁP DỤNG</span>
-          <span>${p.firstOrderOnly ? "ĐƠN ĐẦU TV MỚI" : p.minQty > 1 ? `SL ≥ ${p.minQty} • ${formatVnd(p.minOrder)}` : formatVnd(p.minOrder)}</span>
-        </div>
-        <div class="r80-foot-note">
-          <span>★ SMALL MONEY - BIG HAPPY ★</span>
-        </div>
-      </div>
-    </div>
-  `;
-  drawerFoot.value = `
-    <button type="button" class="pos-btn" data-drawer-action="edit-promo" data-code="${p.code}">Sửa mã</button>
-    <button type="button" class="pos-btn" data-drawer-action="close">Đóng</button>
-    <button type="button" class="pos-btn pos-btn--neon" data-drawer-action="print">In tem 80mm</button>
-  `;
+  drawerReceipt.value = { kind: "promo", promo: p, stampCls, stampText };
   drawerOpen.value = true;
 }
 
@@ -688,57 +608,9 @@ function openComboReceipt(code: string) {
     note: comboGrossProfit === null ? "Chưa đủ dữ liệu giá vốn để tính lãi gộp"
       : "Lãi gộp ước tính: " + formatVnd(comboGrossProfit) + " / suất",
   };
+  promoEditor.value = null;
   drawerTitle.value = `BILL_COMBO_80MM // ${c.code}`;
-  drawerBody.value = `
-    <div class="thermal-paper-wrap">
-      <div class="receipt-80mm">
-        <div class="r80-store-head">
-          <div class="r80-logo-badge">DOP MART SYSTEM</div>
-          <div class="r80-store-sub">QUẦY POS_01 (80MM) • 128 NGUYỄN TRÃI</div>
-        </div>
-        <div class="r80-title">CHI TIẾT GÓI COMBO BÁN LẺ</div>
-        <div class="r80-status-stamp ${stampCls}">
-          <span>TRẠNG THÁI COMBO</span>
-          <span>${stampText}</span>
-        </div>
-        <div class="r80-meta-grid">
-          <div class="r80-meta-row"><span>Mã / Tên gói:</span><b>${c.code}</b></div>
-          <div class="r80-meta-row"><span>Khung giờ bán:</span><b>${c.dailyHours}</b></div>
-          <div class="r80-meta-row"><span>Hiệu lực ngày:</span><b>${c.startDate} → ${c.endDate}</b></div>
-          <div class="r80-meta-row"><span>Suất khả dụng kho:</span><b>${calc.availableSets} suất</b></div>
-        </div>
-        ${calc.itemsResolved?.map((l) => `
-          <div class="r80-item">
-            <span>
-              <b>${l.name}</b> (x${l.qty})<br>
-              <small style="color:#475569;">Gốc: ${formatVnd(l.lineGross)} • Giảm món: -${formatVnd(l.lineDiscount)}</small>
-            </span>
-            <b>${formatVnd(l.lineNet)}</b>
-          </div>
-        `).join("")}
-        <div class="r80-item" style="border-bottom:none;padding-bottom:2px;">
-          <span>Tổng giá lẻ gốc:</span>
-          <span>${formatVnd(calc.totalRetail ?? 0)}</span>
-        </div>
-        <div class="r80-item" style="padding-top:2px;">
-          <span>Tiết kiệm gói Combo (-${calc.savePct ?? 0}%):</span>
-          <b>-${formatVnd(calc.totalDiscount ?? 0)}</b>
-        </div>
-        <div class="r80-grand-total">
-          <span>GIÁ BÁN COMBO</span>
-          <span>${formatVnd(calc.comboPrice)}</span>
-        </div>
-        <div class="r80-foot-note">
-          <span style="font-size:10px;color:#475569;">${comboGrossProfit === null ? "Chưa đủ dữ liệu giá vốn để tính lãi gộp" : `Lãi gộp ước tính: ${formatVnd(comboGrossProfit)} / suất`}</span>
-          <span>★ SMALL MONEY - BIG HAPPY ★</span>
-        </div>
-      </div>
-    </div>
-  `;
-  drawerFoot.value = `
-    <button type="button" class="pos-btn" data-drawer-action="close">Đóng</button>
-    <button type="button" class="pos-btn pos-btn--neon" data-drawer-action="print">In tem Combo 80mm</button>
-  `;
+  drawerReceipt.value = { kind: "combo", combo: c, calc, comboGrossProfit, stampCls, stampText };
   drawerOpen.value = true;
 }
 
@@ -748,9 +620,7 @@ async function loadPromotions(notify = false) {
   if (refreshing.value) return;
   refreshing.value = true;
   try {
-    await catalog.load();
-    await catalog.loadCombos();
-    await catalog.loadPromotions();
+    await Promise.all([catalog.load(), catalog.loadCombos(), catalog.loadPromotions()]);
     if (notify) showToast("Đã làm mới khuyến mãi và combo", "neon");
   } catch {
     showToast("Không tải được danh sách khuyến mãi", "coral");
@@ -1262,13 +1132,88 @@ watchEffect(()=>shellActions.setActions([{type:'button',label:refreshing.value?'
             </fieldset>
           </form>
         </div>
-        <div v-else class="pos-panel-body" v-html="drawerBody"></div>
+        <div v-else-if="drawerReceipt" class="pos-panel-body">
+          <div class="thermal-paper-wrap">
+            <div v-if="drawerReceipt.kind === 'promo'" class="receipt-80mm">
+              <div class="r80-store-head">
+                <div class="r80-logo-badge">DOP MART SYSTEM</div>
+                <div class="r80-store-sub">QUẦY POS_01 (80MM)</div>
+              </div>
+              <div class="r80-title">PHIẾU KHUYẾN MÃI BÁN LẺ</div>
+              <div class="r80-status-stamp" :class="drawerReceipt.stampCls">
+                <span>TRẠNG THÁI MÃ</span>
+                <span>{{ drawerReceipt.stampText }}</span>
+              </div>
+              <div class="r80-meta-grid">
+                <div class="r80-meta-row"><span>Mã voucher:</span><b>{{ drawerReceipt.promo.code }} ({{ drawerReceipt.promo.occasion }})</b></div>
+                <div class="r80-meta-row"><span>Bắt đầu:</span><b>{{ drawerReceipt.promo.startDate }}</b></div>
+                <div class="r80-meta-row"><span>Kết thúc:</span><b>{{ drawerReceipt.promo.endDate }}</b></div>
+                <div class="r80-meta-row"><span>Lượt đã dùng:</span><b>{{ drawerReceipt.promo.usedCount ?? "—" }}<template v-if="drawerReceipt.promo.quantityLimit > 0"> / {{ drawerReceipt.promo.quantityLimit }}</template></b></div>
+              </div>
+              <div class="r80-item">
+                <span>{{ drawerReceipt.promo.name }}<br><small style="color:#475569;">{{ drawerReceipt.promo.scope }}</small></span>
+                <b>{{ drawerReceipt.promo.benefit }}</b>
+              </div>
+              <div class="r80-grand-total">
+                <span>ĐIỀU KIỆN ÁP DỤNG</span>
+                <span>{{ drawerReceipt.promo.firstOrderOnly ? "ĐƠN ĐẦU TV MỚI" : drawerReceipt.promo.minQty > 1 ? `SL ≥ ${drawerReceipt.promo.minQty} • ${formatVnd(drawerReceipt.promo.minOrder)}` : formatVnd(drawerReceipt.promo.minOrder) }}</span>
+              </div>
+              <div class="r80-foot-note">
+                <span>★ SMALL MONEY - BIG HAPPY ★</span>
+              </div>
+            </div>
+            <div v-else class="receipt-80mm">
+              <div class="r80-store-head">
+                <div class="r80-logo-badge">DOP MART SYSTEM</div>
+                <div class="r80-store-sub">QUẦY POS_01 (80MM)</div>
+              </div>
+              <div class="r80-title">CHI TIẾT GÓI COMBO BÁN LẺ</div>
+              <div class="r80-status-stamp" :class="drawerReceipt.stampCls">
+                <span>TRẠNG THÁI COMBO</span>
+                <span>{{ drawerReceipt.stampText }}</span>
+              </div>
+              <div class="r80-meta-grid">
+                <div class="r80-meta-row"><span>Mã / Tên gói:</span><b>{{ drawerReceipt.combo.code }}</b></div>
+                <div class="r80-meta-row"><span>Khung giờ bán:</span><b>{{ drawerReceipt.combo.dailyHours }}</b></div>
+                <div class="r80-meta-row"><span>Hiệu lực ngày:</span><b>{{ drawerReceipt.combo.startDate }} → {{ drawerReceipt.combo.endDate }}</b></div>
+                <div class="r80-meta-row"><span>Suất khả dụng kho:</span><b>{{ drawerReceipt.calc.availableSets }} suất</b></div>
+              </div>
+              <div v-for="(l, idx) in drawerReceipt.calc.itemsResolved ?? []" :key="idx" class="r80-item">
+                <span>
+                  <b>{{ l.name }}</b> (x{{ l.qty }})<br>
+                  <small style="color:#475569;">Gốc: {{ formatVnd(l.lineGross) }} • Giảm món: -{{ formatVnd(l.lineDiscount) }}</small>
+                </span>
+                <b>{{ formatVnd(l.lineNet) }}</b>
+              </div>
+              <div class="r80-item" style="border-bottom:none;padding-bottom:2px;">
+                <span>Tổng giá lẻ gốc:</span>
+                <span>{{ formatVnd(drawerReceipt.calc.totalRetail ?? 0) }}</span>
+              </div>
+              <div class="r80-item" style="padding-top:2px;">
+                <span>Tiết kiệm gói Combo (-{{ drawerReceipt.calc.savePct ?? 0 }}%):</span>
+                <b>-{{ formatVnd(drawerReceipt.calc.totalDiscount ?? 0) }}</b>
+              </div>
+              <div class="r80-grand-total">
+                <span>GIÁ BÁN COMBO</span>
+                <span>{{ formatVnd(drawerReceipt.calc.comboPrice) }}</span>
+              </div>
+              <div class="r80-foot-note">
+                <span style="font-size:10px;color:#475569;">{{ drawerReceipt.comboGrossProfit === null ? "Chưa đủ dữ liệu giá vốn để tính lãi gộp" : `Lãi gộp ước tính: ${formatVnd(drawerReceipt.comboGrossProfit)} / suất` }}</span>
+                <span>★ SMALL MONEY - BIG HAPPY ★</span>
+              </div>
+            </div>
+          </div>
+        </div>
         <div v-if="promoEditor" class="pos-panel-foot">
           <button type="button" class="pos-btn" :disabled="promoEditorBusy" @click="closeDrawer">Hủy</button>
           <button v-if="promoEditorConflict" type="button" class="pos-btn pos-btn--primary" :disabled="promoEditorBusy" @click="reloadPromoEditor">Tải lại mã</button>
           <button v-else type="submit" form="voucher-editor" class="pos-btn pos-btn--primary" :disabled="promoEditorBusy">{{ promoEditorBusy ? "Đang lưu…" : "Lưu thay đổi" }}</button>
         </div>
-        <div v-else class="pos-panel-foot" v-html="drawerFoot" @click="handleDrawerAction"></div>
+        <div v-else-if="drawerReceipt" class="pos-panel-foot">
+          <button v-if="drawerReceipt.kind === 'promo'" type="button" class="pos-btn" @click="editPromo(drawerReceipt.promo.code)">Sửa mã</button>
+          <button type="button" class="pos-btn" @click="closeDrawer">Đóng</button>
+          <button type="button" class="pos-btn pos-btn--neon" @click="printDrawerReceipt">{{ drawerReceipt.kind === 'promo' ? 'In tem 80mm' : 'In tem Combo 80mm' }}</button>
+        </div>
       </aside>
     </div>
   </Teleport>

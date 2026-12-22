@@ -30,7 +30,7 @@ withDefaults(
     </div>
     <div v-if="actions || $slots.actions" class="alert-actions">
       <slot name="actions">
-        <span v-if="actions" v-html="actions"></span>
+        <span v-if="actions">{{ actions }}</span>
       </slot>
     </div>
   </div>

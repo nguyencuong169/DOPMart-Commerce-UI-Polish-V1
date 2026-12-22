@@ -278,15 +278,15 @@ function productPriceText(product: AdminProduct): string {
   return `${money(price)} / ${stockUnitName(product)}`;
 }
 
-async function refreshAll(notify = false) {
-  if (busy.value) return;
+async function refreshAll(notify = false, force = false) {
+  if (!force && busy.value) return;
   busy.value = true;
   if (!s.partnerStores.length) loadingInitial.value = true;
   error.value = "";
   conflictNotice.value = "";
   if (notify) revenueRefresh.value++;
   try {
-    await Promise.all([s.loadPartnerStores(), s.load()]);
+    await Promise.all([s.loadPartnerStores(), s.load({ skipPartnerStores: true })]);
     if (notify) showToast("Đã cập nhật danh sách gian hàng & SKU liên kết", "neon");
   } catch (e) {
     error.value =
@@ -458,7 +458,7 @@ async function saveForm() {
     }
   } catch (e) {
     if (e instanceof AdminRequestError && e.status === 409) {
-      await refreshAll(false).catch(() => undefined);
+      await refreshAll(false, true).catch(() => undefined);
       formError.value = e.message;
     } else {
       formError.value = e instanceof Error ? e.message : "Lưu thông tin gian hàng thất bại.";

@@ -63,14 +63,16 @@ export const useAdmin = defineStore("admin", () => {
   const lowStock = computed(() => products.value.filter((p) => p.active && p.stock < p.target).length),
     activeCount = computed(() => products.value.filter((p) => p.active).length);
 
-  async function load() {
+  async function load(options?: { skipPartnerStores?: boolean }) {
     try {
       const [p, c, ps] = await Promise.all([
         adminRequest<Row[]>("/products"),
         adminRequest<
           { id: string; name: string; icon?: string; sortOrder?: number }[]
         >("/categories"),
-        adminRequest<PartnerStoreAdmin[]>("/partner-stores").catch(() => null),
+        options?.skipPartnerStores
+          ? Promise.resolve(null)
+          : adminRequest<PartnerStoreAdmin[]>("/partner-stores").catch(() => null),
       ]);
       products.value = p.map((x) => {
         const stock = x.inventory?.quantity ?? 0;

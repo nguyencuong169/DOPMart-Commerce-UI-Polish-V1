@@ -154,8 +154,8 @@ export class InventoryController {
    }catch(error){console.warn('[product-image] old image cleanup deferred',previous,error);}
   }
  }
- @Get('products') async list(){const rows=await this.db.product.findMany({where:{NOT:{id:{startsWith:COMBO_PREFIX}}, ...adminManagedStock},include:{inventory:true,partnerStore:{select:{id:true,name:true,status:true,dailyHours:true,themeTone:true}},units:{orderBy:[{sortOrder:'asc'},{multiplier:'asc'}]}},orderBy:{id:'asc'}});return rows;}
- @Get('categories') categories(){return this.db.category.findMany({orderBy:[{sortOrder:'asc'},{name:'asc'}]});}
+ @Get('products') @RequireRoles(...managers, 'WAREHOUSE_STAFF') async list(){const rows=await this.db.product.findMany({where:{NOT:{id:{startsWith:COMBO_PREFIX}}, ...adminManagedStock},include:{inventory:true,partnerStore:{select:{id:true,name:true,status:true,dailyHours:true,themeTone:true}},units:{orderBy:[{sortOrder:'asc'},{multiplier:'asc'}]}},orderBy:{id:'asc'}});return rows;}
+ @Get('categories') @RequireRoles(...managers, 'WAREHOUSE_STAFF') categories(){return this.db.category.findMany({orderBy:[{sortOrder:'asc'},{name:'asc'}]});}
  @Post('products/import-row') @RequireRoles(...managers)
  async importRow(@Body() b:any,@Req() req:any){
   if(typeof b?.fileHash!=='string'||!/^[0-9a-f]{64}$/.test(b.fileHash))

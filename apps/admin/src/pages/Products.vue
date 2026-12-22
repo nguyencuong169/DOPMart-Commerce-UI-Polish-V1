@@ -245,10 +245,12 @@ const filteredProducts = computed<AdminProduct[]>(() => {
 
   return [...list].sort((a, b) => {
     if (sortMode.value === "urgent_first") {
-      const sa = b.stock === 0 ? 2 : b.stock < b.target ? 1 : 0;
-      const sb = a.stock === 0 ? 2 : a.stock < a.target ? 1 : 0;
-      if (sa !== sb) return sa - sb;
-      return a.stock - b.stock;
+      const sigA = stockSignals(a);
+      const sigB = stockSignals(b);
+      const scoreA = sigA.saleState === "unavailable" ? 2 : sigA.needsRestock ? 1 : 0;
+      const scoreB = sigB.saleState === "unavailable" ? 2 : sigB.needsRestock ? 1 : 0;
+      if (scoreA !== scoreB) return scoreB - scoreA;
+      return sigA.available - sigB.available || sigA.physical - sigB.physical;
     }
     if (sortMode.value === "stock_asc") return a.stock - b.stock;
     if (sortMode.value === "price_desc") return (basePrice(b) ?? -1) - (basePrice(a) ?? -1);
@@ -473,6 +475,7 @@ async function receiveFromDetail(product: AdminProduct) {
   adjustStock(product, getStockMeta(product).suggestAdd);
 }
 
+let lastAutoRetailPrice: number | null = null;
 watch(
   () => draft.value?.costPrice,
   (nextCost) => {
@@ -480,16 +483,21 @@ watch(
       editingId.value === null &&
       draft.value &&
       Number.isSafeInteger(nextCost) &&
-      (nextCost ?? 0) > 0
+      (nextCost ?? 0) > 0 &&
+      (draft.value.price === 0 || draft.value.price === lastAutoRetailPrice)
     ) {
-      draft.value.price = retailPriceFromCost(nextCost!);
+      const recommended = retailPriceFromCost(nextCost!);
+      draft.value.price = recommended;
+      lastAutoRetailPrice = recommended;
     }
   },
 );
 
 function applyRecommendedRetailPrice() {
   if (!draft.value || !Number.isSafeInteger(draft.value.costPrice) || (draft.value.costPrice ?? 0) <= 0) return;
-  draft.value.price = retailPriceFromCost(draft.value.costPrice!);
+  const recommended = retailPriceFromCost(draft.value.costPrice!);
+  draft.value.price = recommended;
+  lastAutoRetailPrice = recommended;
 }
 
 function edit(p?: AdminProduct) {
@@ -502,6 +510,7 @@ function edit(p?: AdminProduct) {
   pendingImageFile.value = null;
   clearImageRequested.value = false;
   editingId.value = p?.id ?? null;
+  lastAutoRetailPrice = null;
   initialUnitSignature = p ? unitSignature(draftUnits(p)) : "";
   draft.value = p
     ? {
