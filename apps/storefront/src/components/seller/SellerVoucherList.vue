@@ -3,8 +3,8 @@ import { onMounted, onUnmounted, ref, watch } from 'vue';
 import { sellerDate, sellerVnd, type SellerVoucher } from '../../composables/useSellerConsole';
 import { nextSellerVoucherBoundary, sellerVoucherRemaining, sellerVoucherState, sellerVoucherStateLabels } from '../../utils/sellerVoucherState';
 
-const props = defineProps<{ items: SellerVoucher[]; busy: boolean }>();
-const emit = defineEmits<{ edit: [item: SellerVoucher] }>();
+const props = defineProps<{ items: SellerVoucher[]; busy: boolean; usageFailed: boolean; usageBusy: boolean }>();
+const emit = defineEmits<{ edit: [item: SellerVoucher]; retryUsage: [] }>();
 const now = ref(Date.now());
 let timer: number | undefined;
 function updateClock() {
@@ -27,6 +27,10 @@ watch(() => props.items, updateClock);
 </script>
 
 <template>
+  <p v-if="usageFailed" class="seller-note" role="status">Chưa cập nhật được số lượt. Đang giữ số liệu lần trước.</p>
+  <button v-if="usageFailed" type="button" class="seller-use-button" :disabled="busy || usageBusy" @click="emit('retryUsage')">
+    Thử cập nhật số lượt
+  </button>
   <ul v-if="items.length" class="seller-voucher-list" aria-label="Voucher của gian hàng">
     <li v-for="voucher in items" :key="voucher.id" class="seller-voucher-row">
       <span class="seller-voucher-value">−{{ voucher.kind === 'percent' ? voucher.value + '%' : sellerVnd(voucher.value) }}</span>

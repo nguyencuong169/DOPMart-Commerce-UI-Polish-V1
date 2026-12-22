@@ -1,4 +1,4 @@
-import { sellerVoucherUsesWhere } from './seller-voucher-usage';
+import { sellerVoucherUsage } from './seller-voucher-usage';
 import {
   BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, Header,
   Headers, NotFoundException, Param, Patch, Post, Query, UnauthorizedException, UploadedFile, UseInterceptors,
@@ -238,21 +238,31 @@ export class SellerController {
         }),
         tx.partnerVoucher.findMany({where:{partnerStoreId:store.id},orderBy:{code:'asc'}}),
       ]);
-      const capped = vouchers.filter(voucher => voucher.quantityLimit > 0).map(voucher => voucher.code);
-      const usage = capped.length ? await tx.sellerOrder.groupBy({
-        by: ['voucherCode'],
-        where: { ...sellerVoucherUsesWhere(store.id), voucherCode: { in: capped } },
-        _count: { _all: true },
-      }) : [];
-      const byCode = new Map(usage.map(row => [row.voucherCode, row._count._all]));
+      const usage = await sellerVoucherUsage(tx, store.id, vouchers);
+      const byId = new Map(usage.map(row => [row.id, row.usedCount]));
       return {
         store,
         products: products.map(sanitizePublicProduct),
         vouchers: vouchers.map(voucher => voucher.quantityLimit > 0
-          ? { ...voucher, usedCount: byCode.get(voucher.code) ?? 0 }
+          ? { ...voucher, usedCount: byId.get(voucher.id) ?? 0 }
           : voucher),
       };
     }, { isolationLevel:'RepeatableRead' });
+  }
+
+  @Get('vouchers/usage')
+  @Header('Cache-Control', 'private, no-store')
+  async voucherUsage(@Headers('authorization') header?: string) {
+    const actor = await requireSellerCustomer(this.db, header);
+    return this.db.$transaction(async tx => {
+      const store = await tx.partnerStore.findUnique({ where: { ownerCustomerId: actor }, select: { id: true } });
+      if (!store) return { usage: [] };
+      const vouchers = await tx.partnerVoucher.findMany({
+        where: { partnerStoreId: store.id, quantityLimit: { gt: 0 } },
+        select: { id: true, code: true, quantityLimit: true },
+      });
+      return { usage: await sellerVoucherUsage(tx, store.id, vouchers) };
+    }, { isolationLevel: 'RepeatableRead' });
   }
 
   @Get('statistics')

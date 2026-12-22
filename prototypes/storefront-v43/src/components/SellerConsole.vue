@@ -15,7 +15,7 @@ import '../styles/seller-console.css';
 const props = defineProps<{ request: SellerRequest; apiBase: string; linkedOrder?: string | null }>();
 const emit = defineEmits<{ expired: [] }>();
 const imageUrl = (raw: unknown, kind: 'logo' | 'product') => sellerArtworkUrl(raw,kind,props.apiBase);
-const { discardAction, keepDraft, discardDraft, requestCloseDraft, reloadSeller, importOpen, importText, importBusy, importError, importPreview, startImport, downloadImportTemplate, downloadImportDrafts, draftExportPart, draftExportParts, importTextChanged, previewImportPaste, previewImportFile, commitImport,
+const { refreshVoucherUsage, voucherUsageBusy, voucherUsageFailed, discardAction, keepDraft, discardDraft, requestCloseDraft, reloadSeller, importOpen, importText, importBusy, importError, importPreview, startImport, downloadImportTemplate, downloadImportDrafts, draftExportPart, draftExportParts, importTextChanged, previewImportPaste, previewImportFile, commitImport,
     data,categories,orderPane,orderGroups,selectOrderPane,productSearch,productState,filteredProducts,history,historyPages,historyBusy,historyError,historySearch,historyQuery,loadHistory,searchHistory,queue,focusedOrderId,linkedOrderMissing,tab,loading,saving,error,notice,needsRefresh,shop,canOperate,canSeeOrders,ownerPaused,profile,productDraft,stockProduct,
     voucherDraft,orderAction,stock,load,clearDrafts,selectSection,saveProfile,editProduct,editStock,addUnit,
     saveProduct,saveStock,uploadImage,editVoucher,saveVoucher,confirmAction,saveOrder,freeStock } = useSellerConsole(props.request, () => emit('expired'), () => props.linkedOrder);
@@ -225,7 +225,8 @@ const { period:statsPeriod, report:statsReport, busy:statsBusy, error:statsError
         </fieldset>
       </form>
       <p v-if="!data.vouchers?.length && !voucherDraft" class="seller-empty">Quầy chưa có voucher.</p>
-      <SellerVoucherList :items="data.vouchers ?? []" :busy="loading || saving || needsRefresh" @edit="editVoucher" />
+      <SellerVoucherList :items="data.vouchers ?? []" :busy="loading || saving || needsRefresh"
+        :usage-failed="voucherUsageFailed" :usage-busy="voucherUsageBusy" @retry-usage="refreshVoucherUsage(true)" @edit="editVoucher" />
     </section>
 
     <section v-else class="content-card seller-panel">

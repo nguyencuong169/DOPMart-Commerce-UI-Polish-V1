@@ -64,6 +64,11 @@ try {
   assert.equal(order.sellerOrders.length,2);
   const part=order.sellerOrders.find(p=>p.partnerStoreId===store).id;
   assert.equal(await uses(owner,'QUAY4K'),1);
+  const quotaBefore = (await api('/seller/vouchers/usage','GET',undefined,owner)).usage;
+  assert.deepEqual(quotaBefore.map(row=>row.usedCount),[1]);
+  assert.ok(quotaBefore.every(row=>Object.keys(row).sort().join(',')==='id,usedCount'));
+  assert.deepEqual((await api('/seller/vouchers/usage','GET',undefined,other)).usage,[]);
+  await api('/seller/vouchers/usage','GET',undefined,undefined,401);
   assert.equal((await api('/seller/orders','GET',undefined,other)).length,0);
   await api('/seller/orders/'+part,'PATCH',{status:'confirmed',expectedStatus:'pending'},other,404);
   const visible=(await api('/seller/orders','GET',undefined,owner)).find(p=>p.id===part);
@@ -178,6 +183,8 @@ try {
   await end(other,saved.id,partB.id,'cancelled','pending');
   assert.equal(await uses(owner,'TRUNGMA'),1);
   assert.equal(await uses(other,'TRUNGMA'),0);
+  assert.deepEqual((await api('/seller/vouchers/usage','GET',undefined,other)).usage.map(row=>row.usedCount),[0]);
+  assert.deepEqual((await api('/seller/vouchers/usage','GET',undefined,owner)).usage.map(row=>row.usedCount).sort(),[1,1]);
   console.log('PASS two self-operated sellers: same code usage stays scoped, and cancellation restores one use to its own shop.');
 
   // Both carts can review the last unit, but only one transaction may reserve it.

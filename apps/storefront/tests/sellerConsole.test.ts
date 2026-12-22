@@ -21,13 +21,14 @@ const renderer=createRenderer({
 let cleanup: (()=>void)|undefined;
 function mount(request: SellerRequest, link?:string) {
   const win=new EventTarget();
-  vi.stubGlobal('window',Object.assign(win,{setInterval:()=>1,clearInterval:()=>{}}));
+  let tick=()=>{};
+  vi.stubGlobal('window',Object.assign(win,{setInterval:(callback:()=>void)=>{tick=callback;return 1;},clearInterval:()=>{}}));
   vi.stubGlobal('document',Object.assign(new EventTarget(),{hidden:false,getElementById:()=>null}));
   let ui!:ReturnType<typeof useSellerConsole>;
   const app=renderer.createApp({setup() {ui=useSellerConsole(request,undefined,()=>link);return ()=>h('div');}});
   app.mount({});
   cleanup=()=>app.unmount();
-  return {ui,win};
+  return {ui,win,poll:()=>tick()};
 }
 afterEach(()=>{cleanup?.();cleanup=undefined;vi.unstubAllGlobals();});
 
@@ -125,6 +126,91 @@ describe('seller console shared by V1, V3 and V43',()=>{
     ui.selectSection('products');
     ui.discardDraft();
     expect(ui.profile.name).toBe(seller.store.name);
+  });
+
+  it('refreshes voucher counts without touching an edit or reloading the workspace',async()=>{
+    const capped={...voucher,quantityLimit:1,usedCount:0};
+    const calls=vi.fn(async (path:string)=>{
+      if(path==='/seller')return {...seller,vouchers:[capped]};
+      if(path==='/seller/orders/queue')return {pending:0,open:0};
+      if(path==='/seller/vouchers/usage')return {usage:[{id:capped.id,usedCount:1}]};
+      throw Error(path);
+    });
+    const {ui}=mount(async<T>(path:string)=>await calls(path) as T);
+    await vi.waitFor(()=>expect(ui.loading.value).toBe(false));
+    await ui.refreshVoucherUsage(true);
+    expect(calls).not.toHaveBeenCalledWith('/seller/vouchers/usage');
+    ui.selectSection('vouchers');
+    await vi.waitFor(()=>expect(ui.loading.value).toBe(false));
+    ui.editVoucher(capped);
+    ui.voucherDraft.value!.value=1234;
+    const before=ui.voucherDraft.value;
+    calls.mockClear();
+    await Promise.all([ui.refreshVoucherUsage(true),ui.refreshVoucherUsage(true)]);
+    expect(calls.mock.calls).toEqual([['/seller/vouchers/usage']]);
+    expect(ui.data.value!.vouchers![0]!.usedCount).toBe(1);
+    expect(ui.voucherDraft.value).toBe(before);
+    expect(ui.voucherDraft.value!.value).toBe(1234);
+    expect(ui.voucherUsageFailed.value).toBe(false);
+  });
+
+  it('polls only a visible capped voucher view once the snapshot ages',async()=>{
+    let clock=1000;
+    const now=vi.spyOn(Date,'now').mockImplementation(()=>clock);
+    try {
+      const capped={...voucher,quantityLimit:2,usedCount:0};
+      const calls=vi.fn(async(path:string)=>{
+        if(path==='/seller')return {...seller,vouchers:[capped]};
+        if(path==='/seller/orders/queue')return {pending:0,open:0};
+        if(path==='/seller/vouchers/usage')return {usage:[{id:capped.id,usedCount:1}]};
+        throw Error(path);
+      });
+      const {ui,poll}=mount(async<T>(path:string)=>await calls(path) as T);
+      await vi.waitFor(()=>expect(ui.loading.value).toBe(false));
+      ui.selectSection('vouchers');
+      await vi.waitFor(()=>expect(ui.loading.value).toBe(false));
+      clock+=29_999;
+      poll();
+      expect(calls).not.toHaveBeenCalledWith('/seller/vouchers/usage');
+      Object.assign(document,{hidden:true});
+      clock+=1;
+      poll();
+      expect(calls).not.toHaveBeenCalledWith('/seller/vouchers/usage');
+      Object.assign(document,{hidden:false});
+      poll();
+      await vi.waitFor(()=>expect(ui.data.value!.vouchers![0]!.usedCount).toBe(1));
+    } finally { now.mockRestore(); }
+  });
+
+  it('ignores a stale voucher response after navigation and retains counts when refresh fails',async()=>{
+    const capped={...voucher,quantityLimit:1,usedCount:0};
+    let resolve!:(value:unknown)=>void;
+    let fail=false;
+    const {ui}=mount(async<T>(path:string)=>{
+      if(path==='/seller')return {...seller,vouchers:[capped]} as T;
+      if(path==='/seller/orders/queue')return {pending:0,open:0} as T;
+      if(path==='/seller/vouchers/usage') {
+        if(fail)throw Error('Network');
+        return await new Promise(ok=>{resolve=ok;}) as T;
+      }
+      throw Error(path);
+    });
+    await vi.waitFor(()=>expect(ui.loading.value).toBe(false));
+    ui.selectSection('vouchers');
+    await vi.waitFor(()=>expect(ui.loading.value).toBe(false));
+    const stale=ui.refreshVoucherUsage(true);
+    ui.selectSection('profile');
+    await vi.waitFor(()=>expect(ui.loading.value).toBe(false));
+    resolve({usage:[{id:capped.id,usedCount:1}]});
+    await stale;
+    expect(ui.data.value!.vouchers![0]!.usedCount).toBe(0);
+    ui.selectSection('vouchers');
+    await vi.waitFor(()=>expect(ui.loading.value).toBe(false));
+    fail=true;
+    await ui.refreshVoucherUsage(true);
+    expect(ui.voucherUsageBusy.value).toBe(false);
+    expect(ui.voucherUsageFailed.value).toBe(true);
+    expect(ui.data.value!.vouchers![0]!.usedCount).toBe(0);
   });
 
   it('classifies voucher dates at the exact checkout boundaries',()=>{

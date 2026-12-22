@@ -170,6 +170,43 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
   function requestCloseDraft() { withDraftConfirmation(clearDrafts); }
   function reloadSeller() { return load(!profileDirty.value); }
 
+  const voucherUsageBusy = ref(false);
+  const voucherUsageFailed = ref(false);
+  let lastVoucherUsageCheck = -Infinity;
+  async function refreshVoucherUsage(force = false) {
+    const current = data.value;
+    if (!alive || tab.value !== 'vouchers' || document.hidden || loading.value || saving.value ||
+      needsRefresh.value || voucherUsageBusy.value || !current?.store ||
+      !current.vouchers?.some(voucher => voucher.quantityLimit > 0)) return;
+    if (!force && Date.now() - lastVoucherUsageCheck < 1_500) return;
+    const snapshot = revision;
+    const stillCurrent = () => alive && revision === snapshot && !saving.value && !needsRefresh.value && tab.value === 'vouchers';
+    lastVoucherUsageCheck = Date.now();
+    voucherUsageBusy.value = true;
+    try {
+      const { usage } = await request<{ usage: { id: string; usedCount: number }[] }>('/seller/vouchers/usage');
+      if (!stillCurrent()) return;
+      const byId = new Map(usage.map(row => [row.id, row.usedCount]));
+      // Never rehydrate the editor or merge changing voucher terms from a background refresh.
+      let changed = false;
+      const vouchers = current.vouchers?.map(voucher => {
+        const usedCount = byId.get(voucher.id);
+        if (usedCount === undefined || usedCount === voucher.usedCount) return voucher;
+        changed = true;
+        return { ...voucher, usedCount };
+      });
+      if (changed) data.value = { ...current, vouchers };
+      voucherUsageFailed.value = false;
+    } catch (e) {
+      if (!stillCurrent()) return;
+      if (statusOf(e) === 401) expire?.();
+      else voucherUsageFailed.value = true;
+    } finally {
+      if (alive) voucherUsageBusy.value = false;
+    }
+  }
+  function onVoucherFocus() { void refreshVoucherUsage(); }
+
   const requests = new Map<string,string>();
   let alive = true, revision = 0;
   let revealOnLoad = Boolean(focusedOrderId.value), lastRouteTarget = focusedOrderId.value, reopenRequested = false;
@@ -178,6 +215,8 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
     alive=false; revision++; historyRevision++;
     if(queueTimer!==undefined) window.clearInterval(queueTimer);
     window.removeEventListener('focus',pollQueue);
+    window.removeEventListener('focus',onVoucherFocus);
+    document.removeEventListener('visibilitychange',onVoucherFocus);
     window.removeEventListener('dop:seller-order-open',reopenLinkedOrder);
     document.removeEventListener('visibilitychange',pollQueue);
   });
@@ -272,6 +311,8 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
       }
       if (!alive || current !== revision) return false;
       data.value = view;
+      lastVoucherUsageCheck = Date.now();
+      voucherUsageFailed.value = false;
       if (newCategories) categories.value = newCategories.filter(row => row.id !== 'combo');
       if (newOrders) {
         applyOrders(newOrders,focusedOrderId.value===target?linked:{extra:null,missing:null});
@@ -296,8 +337,13 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
   }
   onMounted(() => {
     void load(true).then(()=>pollQueue(true));
-    queueTimer=window.setInterval(()=>{void pollQueue(tab.value==='orders');},15_000);
+    queueTimer=window.setInterval(()=>{
+      void pollQueue(tab.value==='orders');
+      if (Date.now() - lastVoucherUsageCheck >= 30_000) void refreshVoucherUsage();
+    },15_000);
     window.addEventListener('focus',pollQueue);
+    window.addEventListener('focus',onVoucherFocus);
+    document.addEventListener('visibilitychange',onVoucherFocus);
     if(linkedOrder) window.addEventListener('dop:seller-order-open',reopenLinkedOrder);
     document.addEventListener('visibilitychange',pollQueue);
   });
@@ -521,7 +567,7 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
     return mutate('/seller/orders/'+encodeURIComponent(action.order.id),'PATCH',{status:action.status,expectedStatus:action.order.status},
       'Đã cập nhật trạng thái đơn.',clearDrafts);
   }
-  return { discardAction, discardDraft, keepDraft, requestCloseDraft, reloadSeller, importOpen, importText, importBusy, importError, importPreview, startImport, closeImport, downloadImportTemplate, downloadImportDrafts, draftExportPart, draftExportParts, importTextChanged, previewImportPaste, previewImportFile, commitImport,
+  return { refreshVoucherUsage, voucherUsageBusy, voucherUsageFailed, discardAction, discardDraft, keepDraft, requestCloseDraft, reloadSeller, importOpen, importText, importBusy, importError, importPreview, startImport, closeImport, downloadImportTemplate, downloadImportDrafts, draftExportPart, draftExportParts, importTextChanged, previewImportPaste, previewImportFile, commitImport,
     data,categories,openOrders,historyOrders,linkedSettledOrder,orderPane,orderGroups,selectOrderPane,productSearch,productState,filteredProducts,history,historyPages,historyBusy,historyError,historySearch,historyQuery,loadHistory,searchHistory,queue,focusedOrderId,linkedOrderMissing,tab,loading,saving,error,notice,needsRefresh,shop,canOperate,canSeeOrders,ownerPaused,profile,productDraft,stockProduct,
     voucherDraft,orderAction,stock,load,clearDrafts,selectSection,saveProfile,editProduct,editStock,addUnit,
     saveProduct,saveStock,uploadImage,editVoucher,saveVoucher,confirmAction,saveOrder,freeStock };
