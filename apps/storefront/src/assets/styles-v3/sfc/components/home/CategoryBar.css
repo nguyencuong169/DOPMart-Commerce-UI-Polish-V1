@@ -5,7 +5,7 @@
   align-items: center;
   gap: 8px;
   padding: 0 0 10px;
-  border-radius: 14px;
+  border-radius: var(--v2-stage-radius-input);
   border: 1px solid color-mix(in srgb, var(--commerce-line) 75%, transparent);
   background: var(--commerce-paper);
   overflow: hidden;

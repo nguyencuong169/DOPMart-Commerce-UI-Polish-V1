@@ -74,7 +74,7 @@
   min-width: 0;
   display: flex;
   justify-content: center;
-  animation: fade-in var(--motion-page) var(--ease-out) 0.1s both;
+  animation: fade-in var(--motion-page) var(--ease-out) var(--v2-stage-press) both;
 }
 
 .coupon-strip-card {
@@ -87,7 +87,7 @@
   display: grid;
   grid-template-columns: 1fr;
   gap: var(--space-4);
-  animation: slide-up var(--motion-slow) var(--ease-out) 0.1s both;
+  animation: slide-up var(--motion-slow) var(--ease-out) var(--v2-stage-press) both;
 }
 
 @media (min-width: 1024px) {
@@ -272,7 +272,7 @@
   cursor: pointer;
   padding: 6px 10px;
   margin-right: -10px;
-  border-radius: 9px;
+  border-radius: var(--v2-stage-radius-input);
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -290,7 +290,7 @@
 .inline-link:focus-visible {
   outline: 2px solid var(--commerce-focus);
   outline-offset: 2px;
-  border-radius: 9px;
+  border-radius: var(--v2-stage-radius-input);
 }
 
 .skip-link {
@@ -493,7 +493,7 @@
 #deals-view .coupon-strip-card {
   background: var(--commerce-paper);
   border: 1px solid var(--border-hairline);
-  border-radius: 14px;
+  border-radius: var(--v2-stage-radius-input);
   box-shadow: none;
 }
 
@@ -590,7 +590,7 @@
   background: var(--commerce-action);
   color: var(--commerce-paper);
   min-height: 44px;
-  border-radius: 9px;
+  border-radius: var(--v2-stage-radius-input);
 }
 
 #deals-view .coupon-strip-card {
@@ -722,7 +722,7 @@
   padding: 15px;
   border: 1px dashed var(--commerce-action);
   background: var(--commerce-paper);
-  border-radius: 10px;
+  border-radius: var(--v2-stage-radius-input);
   color: var(--commerce-action-hover);
 }
 
@@ -868,7 +868,7 @@
   max-width: none;
   padding: 6px 10px;
   margin-right: -10px;
-  border-radius: 9px;
+  border-radius: var(--v2-stage-radius-input);
   text-decoration: none;
   transition: color 150ms var(--ease-out), background-color 150ms var(--ease-out);
 }
@@ -1303,7 +1303,7 @@
     height: 92px;
     padding: 6px;
     border: 0;
-    border-radius: 16px;
+    border-radius: var(--v2-stage-radius-panel);
     background: color-mix(in srgb, var(--commerce-neutral) 70%, var(--commerce-paper));
     display: flex;
     align-items: center;
@@ -1324,7 +1324,7 @@
     height: 44px;
     padding: 0 18px;
     font-size: var(--v2-text-secondary);
-    border-radius: 9999px;
+    border-radius: var(--v2-stage-radius-pill);
   }
   #deals-view .deals-filter-pills {
     flex-wrap: nowrap;
@@ -1349,7 +1349,7 @@
     font-size: var(--v2-text-secondary);
     font-weight: var(--v2-weight-semibold);
     border: 0;
-    border-radius: 9999px;
+    border-radius: var(--v2-stage-radius-pill);
     background: var(--commerce-paper);
     box-shadow: 0 1px 4px color-mix(in srgb, var(--commerce-ink) 6%, transparent);
   }
@@ -1363,7 +1363,7 @@
     min-height: 44px;
     height: 44px;
     padding-inline: 14px;
-    border-radius: 9999px;
+    border-radius: var(--v2-stage-radius-pill);
     white-space: nowrap;
   }
 }
@@ -1388,7 +1388,7 @@
 #deals-view .coupon-strip-empty {
   background: var(--commerce-neutral);
   border: 1px dashed var(--commerce-control-line);
-  border-radius: 12px;
+  border-radius: var(--v2-stage-radius-input);
   padding: 12px 16px;
   margin: 0;
   font-size: var(--v2-text-secondary);
@@ -1682,7 +1682,7 @@
   margin: 0;
   padding: 1em 1.3em;
   border: 1px dashed var(--commerce-control-line);
-  border-radius: 14px;
+  border-radius: var(--v2-stage-radius-input);
   background: var(--commerce-paper);
 }
 

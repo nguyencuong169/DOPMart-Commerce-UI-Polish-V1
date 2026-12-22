@@ -18,7 +18,7 @@
   gap: 7px;
   padding: 10px 12px;
   margin-bottom: 10px;
-  border-radius: 10px;
+  border-radius: var(--v2-stage-radius-input);
   background: var(--commerce-neutral);
   border: 1px solid var(--commerce-line);
 }
@@ -47,7 +47,7 @@
 .cart-voucher-track {
   width: 100%;
   height: 6px;
-  border-radius: 9999px;
+  border-radius: var(--v2-stage-radius-pill);
   background: color-mix(in srgb, var(--commerce-ink) 10%, transparent);
   overflow: hidden;
 }
@@ -56,7 +56,7 @@
   height: 100%;
   border-radius: inherit;
   background: var(--commerce-action);
-  transition: width 220ms var(--ease-out);
+  transition: width var(--v2-stage-hover) var(--ease-out);
 }
 .cart-voucher-progress.is-unlocked .cart-voucher-fill {
   background: var(--commerce-success);

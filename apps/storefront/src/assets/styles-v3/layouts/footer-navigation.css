@@ -542,7 +542,7 @@
   .mobile-bnav .bnav-item:focus-visible {
     outline: 2px solid var(--commerce-focus);
     outline-offset: -3px;
-    border-radius: 8px;
+    border-radius: var(--v2-stage-radius-input);
   }
   .purchase-page .purchase-mobile-rail .purchase-btn {
     min-height: 48px;
@@ -640,7 +640,7 @@
     font-weight: var(--v2-weight-semibold);
     line-height: 1.15;
     transform: none;
-    transition: color 150ms ease, background-color 150ms ease, transform 140ms ease;
+    transition: color 150ms ease, background-color 150ms ease, transform var(--v2-stage-press) ease;
   }
   .mobile-bnav .bnav-item .bnav-icon-wrap {
     width: auto;
@@ -680,7 +680,7 @@
     min-width: 17px;
     height: 17px;
     padding: 0 4px;
-    border-radius: 9999px;
+    border-radius: var(--v2-stage-radius-pill);
     background: var(--commerce-action);
     color: var(--commerce-paper);
     border: 1.5px solid var(--commerce-paper);
@@ -700,7 +700,7 @@
     max-width: none;
     margin-inline: 0;
     bottom: 0;
-    border-radius: 16px 16px 0 0;
+    border-radius: var(--v2-stage-radius-panel) var(--v2-stage-radius-panel) 0 0;
     border: 0;
     border-top: 1px solid color-mix(in srgb, var(--commerce-line) 85%, transparent);
     background: color-mix(in srgb, var(--commerce-paper) 97%, transparent);
@@ -716,7 +716,7 @@
     height: 44px;
     font-size: var(--v2-text-secondary);
     font-weight: var(--v2-weight-bold);
-    border-radius: 12px;
+    border-radius: var(--v2-stage-radius-input);
     white-space: nowrap;
     overflow-wrap: normal;
   }
@@ -752,7 +752,7 @@
     line-height: 1;
     white-space: nowrap;
     overflow-wrap: normal;
-    border-radius: 12px;
+    border-radius: var(--v2-stage-radius-input);
   }
   #pdp-view .pdp25-actions.purchase-mobile-rail .purchase-btn svg {
     width: 16px;
@@ -762,7 +762,7 @@
     width: 44px;
     height: 44px;
     padding: 0;
-    border-radius: 12px;
+    border-radius: var(--v2-stage-radius-input);
   }
   .storefront-layout[data-keyboard-open="true"] .purchase-mobile-rail {
     position: static;
@@ -808,6 +808,6 @@
 .commerce-footer .footer-design-switch { display:flex; align-items:center; flex-wrap:wrap; gap:4px 12px; }
 .commerce-footer .footer-design-link {
   display:inline-flex; align-items:center; min-height:44px; padding:0 12px;
-  border:1px solid currentColor; border-radius:999px;
+  border:1px solid currentColor; border-radius:var(--v2-stage-radius-pill);
   text-decoration:underline; text-underline-offset:.18em;
 }

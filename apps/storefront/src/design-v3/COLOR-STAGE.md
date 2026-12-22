@@ -39,9 +39,9 @@ Body text is white on navy, purple, DOP red, deals, primary, green, forest, comm
 
 **Type system (V3 only):** three weights, `--v2-weight-regular` 400, `--v2-weight-semibold` 600, `--v2-weight-bold` 700 (display, prices). Never 650/750/850 or above 700. UI sizes are `--v2-stage-label-size` 12 px (meta), `--v2-text-secondary` 14 px, `--v2-text-body` 16 px; headings step 18, 20, 24, 28 px, and display sizes stay fluid `clamp()` values from the artboards. Display lines keep `line-height` 1.1 or more (Vietnamese marks stack), tracking is never tighter than −0.02 em (the giant decorative words at 100 px and up are exempt), and mobile inputs are 16 px so iOS does not zoom. Primary content (names, prices, form values, buttons) is body or secondary, never 12 px. The PDP buys in this order: add to cart (filled), buy now (outlined), group order (text link).
 
-**Radius:** `input` 14, `panel` 20, `card` 28, `feature` 36, `floor` 48, `pill`. Fluid `clamp()` radii from the artboards stay as they are.
+**Radius:** `input` 14, `panel` 20, `card` 28, `feature` 36, `floor` 48, `pill`. Fluid `clamp()` radii from the artboards stay as they are. The legacy aliases (`--commerce-*-radius`, `--radius-*`) point at this scale; a raw radius of 8 px or more fails `stageDesignSystem.test.ts`.
 
-**Motion:** `--v2-stage-press` 120 ms, `hover` 200 ms, `enter` 300 ms, `exit` 150 ms, with `--v2-stage-ease`. `--v2-motion-*` are aliases of these for the shared motion sheet.
+**Motion:** `--v2-stage-press` 120 ms, `hover` 200 ms, `enter` 300 ms, `exit` 150 ms, with `--v2-stage-ease`. `--v2-motion-*` and `--motion-fast` are aliases of these. Loops and decorative ambient motion longer than 400 ms are outside this scale.
 
 **Product card tones** set `--v2-shelf-art` and `--v2-shelf-ink` together. Text inside the card inherits the ink, including unit and stock lines. The default tone is wrapped in `:where()` so that a per-product tone wins.
 

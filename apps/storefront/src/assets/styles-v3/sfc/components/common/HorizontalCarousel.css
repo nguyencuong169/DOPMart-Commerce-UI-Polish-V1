@@ -81,7 +81,7 @@
   z-index: 4;
   width: 40px;
   height: 40px;
-  border-radius: 9999px;
+  border-radius: var(--v2-stage-radius-pill);
   border: 1px solid var(--commerce-line);
   background: color-mix(in srgb, var(--commerce-paper) 94%, transparent);
   color: var(--commerce-ink);

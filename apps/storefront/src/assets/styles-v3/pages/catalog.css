@@ -42,7 +42,7 @@
 .catalog-side-group {
   background-color: var(--surface-sidebar);
   border: 1px solid var(--border-hairline);
-  border-radius: 18px;
+  border-radius: var(--v2-stage-radius-panel);
   padding: 16px 14px;
   box-shadow: var(--shadow-card);
   display: flex;
@@ -77,7 +77,7 @@
     flex: 0 0 auto;
     height: 34px;
     padding: 0 14px;
-    border-radius: 999px;
+    border-radius: var(--v2-stage-radius-pill);
     border: 1px solid var(--border-hairline);
     background-color: var(--bg-surface);
     color: var(--text-main);
@@ -130,7 +130,7 @@
   height: 38px;
   padding: 0 12px;
   border: none;
-  border-radius: 11px;
+  border-radius: var(--v2-stage-radius-input);
   background: transparent;
   color: var(--text-primary);
   font-size: var(--v2-text-secondary);
@@ -160,7 +160,7 @@
   width: 100%;
   height: 38px;
   padding: 0 12px;
-  border-radius: 11px;
+  border-radius: var(--v2-stage-radius-input);
   border: none;
   background: transparent;
   color: var(--text-primary);
@@ -223,7 +223,7 @@
 .catalog-sort-select {
   min-width: 190px;
   height: 42px;
-  border-radius: 12px;
+  border-radius: var(--v2-stage-radius-input);
   border: 1px solid var(--border-hairline);
   background: var(--bg-surface);
   color: var(--text-main);
@@ -271,7 +271,7 @@
   height: 36px;
   padding: 0 10px;
   border: 1px solid var(--border-hairline);
-  border-radius: 11px;
+  border-radius: var(--v2-stage-radius-input);
   background: var(--bg-surface);
   color: var(--text-primary);
   font-size: var(--v2-text-secondary);
@@ -320,7 +320,7 @@
     min-height: 36px;
     padding: 0 13px;
     border: 1px solid var(--border-hairline);
-    border-radius: 999px;
+    border-radius: var(--v2-stage-radius-pill);
     background: var(--bg-surface);
     color: var(--text-primary);
     font-size: var(--v2-stage-label-size);
@@ -389,7 +389,7 @@
   padding: 12px;
   background: white;
   border: 1px solid var(--border-hairline);
-  border-radius: 12px;
+  border-radius: var(--v2-stage-radius-input);
 }
 
 .catalog-extra-filters label {
@@ -406,7 +406,7 @@
   width: 180px;
   height: 40px;
   border: 1px solid var(--border-hairline);
-  border-radius: 8px;
+  border-radius: var(--v2-stage-radius-input);
   padding: 0 8px;
   background: var(--commerce-paper);
   color: var(--text-main);
@@ -449,7 +449,7 @@
 
 #catalog-view .catalog-side-group {
   background: var(--commerce-paper);
-  border-radius: 12px;
+  border-radius: var(--v2-stage-radius-input);
   box-shadow: none;
   padding: 14px 12px;
 }
@@ -464,7 +464,7 @@
 #catalog-view .catalog-mchip,
 #catalog-view .catalog-cat-btn {
   min-height: 42px;
-  border-radius: 8px;
+  border-radius: var(--v2-stage-radius-input);
 }
 
 #catalog-view .catalog-cat-btn.active {
@@ -500,7 +500,7 @@
     min-height: 42px;
     flex: 0 0 auto;
     padding: 0 14px;
-    border-radius: 999px;
+    border-radius: var(--v2-stage-radius-pill);
   }
   .catalog-filter-toggle {
     min-height: 44px;
@@ -509,7 +509,7 @@
     gap: 8px;
     padding: 0 14px;
     border: 1px solid var(--border-hairline);
-    border-radius: 8px;
+    border-radius: var(--v2-stage-radius-input);
     background: var(--commerce-paper);
     font-size: var(--v2-text-secondary);
     font-weight: var(--v2-weight-semibold);
@@ -628,7 +628,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   :is(.purchase-page .purchase-heading,.catalog-heading-group,.customer26-content) {
-    animation: commerce27-enter 180ms var(--ease-out) both;
+    animation: commerce27-enter var(--v2-stage-hover) var(--ease-out) both;
   }
 }
 
@@ -657,7 +657,7 @@
   padding: 12px 14px;
   margin-bottom: 20px;
   border: 1px solid var(--commerce-line);
-  border-radius: 12px;
+  border-radius: var(--v2-stage-radius-input);
   background: var(--commerce-paper);
 }
 
@@ -666,7 +666,7 @@
   place-items: center;
   width: 42px;
   height: 42px;
-  border-radius: 10px;
+  border-radius: var(--v2-stage-radius-input);
   color: var(--commerce-action-hover);
   background: var(--commerce-neutral);
 }
@@ -697,7 +697,7 @@
   gap: 7px;
   min-height: 44px;
   padding: 0 14px;
-  border-radius: 8px;
+  border-radius: var(--v2-stage-radius-input);
   background: var(--commerce-action);
   color: white;
   font-size: var(--v2-text-secondary);
@@ -714,7 +714,7 @@
 #catalog-view .catalog-page-btn {
   min-width: 44px;
   height: 44px;
-  border-radius: 8px;
+  border-radius: var(--v2-stage-radius-input);
 }
 
 #catalog-view .catalog-page-btn.active {
@@ -1178,7 +1178,7 @@
   min-width: 0;
   max-width: 100%;
   border: 1px solid var(--commerce-field-line);
-  border-radius: 8px;
+  border-radius: var(--v2-stage-radius-input);
   background-color: var(--commerce-paper);
   color: var(--commerce-ink);
   font: inherit;
@@ -1364,7 +1364,7 @@
     padding: 0 16px;
     font-size: var(--v2-text-secondary);
     font-weight: var(--v2-weight-semibold);
-    border-radius: 9999px;
+    border-radius: var(--v2-stage-radius-pill);
     background: var(--commerce-paper);
     border: 0;
     color: var(--commerce-ink);
@@ -1400,7 +1400,7 @@
     height: 44px;
     padding: 0 8px;
     margin-right: -8px;
-    border-radius: 9999px;
+    border-radius: var(--v2-stage-radius-pill);
     font-size: var(--v2-text-secondary);
     font-weight: var(--v2-weight-semibold);
     background: transparent;
@@ -1437,11 +1437,11 @@
     background: var(--commerce-paper);
     border: 0;
     border-top: 1px solid var(--commerce-line);
-    border-radius: 20px 20px 0 0;
+    border-radius: var(--v2-stage-radius-panel) var(--v2-stage-radius-panel) 0 0;
     box-shadow: 0 -12px 32px color-mix(in srgb, var(--commerce-ink) 20%, transparent);
     max-height: 82dvh;
     overflow-y: auto;
-    animation: commerceSheetSlideUp 180ms cubic-bezier(0.22, 1, 0.36, 1);
+    animation: commerceSheetSlideUp var(--v2-stage-hover) cubic-bezier(0.22, 1, 0.36, 1);
   }
   .catalog-sheet-header {
     display: grid;
@@ -1452,7 +1452,7 @@
   .catalog-sheet-handle {
     width: 38px;
     height: 4px;
-    border-radius: 9999px;
+    border-radius: var(--v2-stage-radius-pill);
     background: var(--commerce-control-line);
     margin: 0 auto 4px;
   }
@@ -1473,7 +1473,7 @@
     height: 44px;
     min-width: 44px;
     min-height: 44px;
-    border-radius: 9999px;
+    border-radius: var(--v2-stage-radius-pill);
     border: 1px solid var(--commerce-line);
     background: var(--commerce-neutral);
     color: var(--commerce-ink);
@@ -1508,7 +1508,7 @@
     min-height: 44px;
     font-size: var(--v2-text-secondary);
     padding-inline: 12px 28px;
-    border-radius: 10px;
+    border-radius: var(--v2-stage-radius-input);
     background-color: var(--commerce-neutral);
     border: 1px solid var(--commerce-line);
   }
@@ -1523,14 +1523,14 @@
     min-height: 44px;
     height: 44px;
     padding-inline: 16px;
-    border-radius: 12px;
+    border-radius: var(--v2-stage-radius-input);
     font-size: var(--v2-text-secondary);
   }
   #catalog-view .catalog-compact .catalog-extra-filters.mobile-open .commerce225-filter-done {
     flex: 1 1 auto;
     min-height: 44px;
     height: 44px;
-    border-radius: 12px;
+    border-radius: var(--v2-stage-radius-input);
     font-size: var(--v2-text-secondary);
     font-weight: var(--v2-weight-bold);
   }
@@ -1548,7 +1548,7 @@
 }
 
 #catalog-view .catalog-sidebar :is(.catalog-mchip, .catalog-cat-btn) {
-  border-radius: 10px;
+  border-radius: var(--v2-stage-radius-input);
   border: 1px solid transparent;
   transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
 }

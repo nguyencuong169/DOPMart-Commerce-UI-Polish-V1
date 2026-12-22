@@ -13,7 +13,7 @@
   inset-inline-end: 0;
   min-width: 17px;
   padding: 1px 4px;
-  border-radius: 999px;
+  border-radius: var(--v2-stage-radius-pill);
   background: var(--commerce-action);
   color: var(--commerce-paper);
   font: var(--v2-weight-bold) 10px/1.5 var(--font-body);
@@ -29,7 +29,7 @@
   padding: 0;
   overflow: hidden;
   border: 1px solid var(--commerce-line);
-  border-radius: var(--commerce-panel-radius, 18px);
+  border-radius: var(--commerce-panel-radius, var(--v2-stage-radius-panel));
   background: var(--commerce-paper);
   color: var(--commerce-ink);
   box-shadow: 0 18px 64px color-mix(in srgb, var(--commerce-ink) 22%, transparent);
@@ -233,7 +233,7 @@
 .v2-notification-page .notification-list { display:grid; gap:8px; }
 .v2-notification-filters button {
   min-height:44px;
-  border-radius:99px;
+  border-radius:var(--v2-stage-radius-pill);
   background:var(--commerce-paper);
   color:var(--v2-stage-cocoa);
 }
@@ -254,7 +254,7 @@
   padding:16px;
   border:1px solid var(--v2-stage-line);
   border-inline-start:4px solid transparent;
-  border-radius:18px;
+  border-radius:var(--v2-stage-radius-panel);
   background:var(--commerce-paper);
 }
 :is(.v2-notification-page,.v2-notification-popup) .notification-row--unread { background:var(--notice-paper); border-inline-start-color:var(--notice-ink); }
@@ -266,17 +266,17 @@
   width:44px;
   height:44px;
   place-items:center;
-  border-radius:12px;
+  border-radius:var(--v2-stage-radius-input);
   background:var(--notice-ink);
   color:var(--commerce-paper);
 }
 :is(.v2-notification-page,.v2-notification-popup) .notification-type { color:var(--notice-ink); font-weight:var(--v2-weight-bold); letter-spacing:.07em; text-transform:uppercase; }
-.v2-notification-popup.storefront-notifications { border-radius:26px; }
+.v2-notification-popup.storefront-notifications { border-radius:var(--v2-stage-radius-card); }
 .v2-notification-popup .notification-head h2 { font:italic var(--v2-weight-bold) 24px/1.1 var(--font-heading); }
 .v2-notification-popup .notification-list { display:grid; gap:6px; padding:10px; }
 .v2-notification-popup .notification-row { padding:10px; gap:8px; }
 .v2-notification-popup .notification-footer .notification-action { justify-content:center; width:100%; }
 @media (max-width:480px) {
   :is(.v2-notification-page,.v2-notification-popup) .notification-row { gap:8px; padding:12px; }
-  .v2-notice-icon { width:32px; height:36px; border-radius:9px; }
+  .v2-notice-icon { width:32px; height:36px; border-radius:var(--v2-stage-radius-input); }
 }

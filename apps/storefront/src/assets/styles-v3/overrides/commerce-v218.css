@@ -31,7 +31,7 @@ body::-webkit-scrollbar-track,
 .storefront-layout::-webkit-scrollbar-track,
 .storefront-layout *::-webkit-scrollbar-track {
   background: transparent;
-  border-radius: 9999px;
+  border-radius: var(--v2-stage-radius-pill);
 }
 
 html::-webkit-scrollbar-thumb,
@@ -39,7 +39,7 @@ body::-webkit-scrollbar-thumb,
 .storefront-layout::-webkit-scrollbar-thumb,
 .storefront-layout *::-webkit-scrollbar-thumb {
   background: var(--commerce-control-line);
-  border-radius: 9999px;
+  border-radius: var(--v2-stage-radius-pill);
 }
 
 html::-webkit-scrollbar-thumb:hover,

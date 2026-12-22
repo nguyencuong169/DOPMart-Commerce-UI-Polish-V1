@@ -1,6 +1,6 @@
 
 :deep([data-reveal]) {
-  transition: opacity 250ms var(--ease-out), transform 250ms var(--ease-out);
+  transition: opacity var(--v2-stage-enter) var(--ease-out), transform var(--v2-stage-enter) var(--ease-out);
 }
 :deep([data-reveal][data-reveal-state="hidden"]) {
   opacity: 0;
