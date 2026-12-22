@@ -1,6 +1,16 @@
 import { customerSections, taskRoutes } from './routes.ts'
 export type Layer = 'dialog' | 'cart' | 'checkout' | 'payment' | 'orders' | 'order' | 'account' | 'vouchers' | 'groupHome' | 'groupHistory' | 'rebuy' | 'ads' | 'stores'
 type Entry = { layer: Layer; parent?: Layer; depth: number; url: string; base: string }
+// Same-document Back/Forward has no standard delta in PopStateEvent. Keep
+// a position on app entries so cancelling a draft exit can restore the
+// original entry, not push a duplicate or delete the Forward destination.
+export function writeStorefrontHistory(state: object | null, title: string, url?: string | URL | null, push = false) {
+ const here = history.state?.dopPosition
+ const dopPosition = (Number.isSafeInteger(here) ? here : 0) + Number(push)
+ const next = {...state,dopPosition}
+ if(push)history.pushState(next,title,url)
+ else history.replaceState(next,title,url)
+}
 export function createPanelHistory(){
  let active: Entry | null = null
  let resolveClose: (()=>void) | undefined
@@ -61,7 +71,7 @@ export function createPanelHistory(){
   const depth=(active?.depth||0)+Number(push)
   const parent=push?active?.layer:active?.parent
   const entry: Entry={layer,depth,url,base,parent}
-  history[push?'pushState':'replaceState']({...history.state,dopPanel:entry},'',url)
+  writeStorefrontHistory({...history.state,dopPanel:entry},'',url,push)
   active=entry
  }
  function close(){

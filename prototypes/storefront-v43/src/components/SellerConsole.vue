@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { onMounted, onBeforeUnmount } from 'vue';
 import SellerDiscardDialog from '../../../../apps/storefront/src/components/seller/SellerDiscardDialog.vue';
 import SellerVoucherList from '../../../../apps/storefront/src/components/seller/SellerVoucherList.vue';
 import SellerWorkspaceHeader from '../../../../apps/storefront/src/components/seller/SellerWorkspaceHeader.vue';
@@ -12,15 +13,25 @@ import { sellerArtworkUrl } from '../../../../apps/storefront/src/utils/sellerAr
 import { useSellerConsole, sellerStatus, sellerOrderActions, sellerVnd, sellerDate, importActionLabels, type SellerRequest } from '../../../../apps/storefront/src/composables/useSellerConsole';
 import '../styles/seller-console.css';
 
-const props = defineProps<{ request: SellerRequest; apiBase: string; linkedOrder?: string | null }>();
+type SellerLeave = { confirm: () => boolean | Promise<boolean>; discard: () => void };
+const props = defineProps<{ request: SellerRequest; apiBase: string; linkedOrder?: string | null; registerLeave?: (leave: SellerLeave) => () => void }>();
 const emit = defineEmits<{ expired: [] }>();
 const imageUrl = (raw: unknown, kind: 'logo' | 'product') => sellerArtworkUrl(raw,kind,props.apiBase);
-const { refreshVoucherUsage, voucherUsageBusy, voucherUsageFailed, discardAction, keepDraft, discardDraft, requestCloseDraft, reloadSeller, importOpen, importText, importBusy, importError, importPreview, startImport, downloadImportTemplate, downloadImportDrafts, draftExportPart, draftExportParts, importTextChanged, previewImportPaste, previewImportFile, commitImport,
+const { confirmLeave, discardConsoleDrafts, refreshVoucherUsage, voucherUsageBusy, voucherUsageFailed, discardAction, keepDraft, discardDraft, requestCloseDraft, reloadSeller, importOpen, importText, importBusy, importError, importPreview, startImport, downloadImportTemplate, downloadImportDrafts, draftExportPart, draftExportParts, importTextChanged, previewImportPaste, previewImportFile, commitImport,
     data,categories,orderPane,orderGroups,selectOrderPane,productSearch,productState,filteredProducts,history,historyPages,historyBusy,historyError,historySearch,historyQuery,loadHistory,searchHistory,queue,focusedOrderId,linkedOrderMissing,tab,loading,saving,error,notice,needsRefresh,shop,canOperate,canSeeOrders,ownerPaused,profile,productDraft,stockProduct,
     voucherDraft,orderAction,stock,load,clearDrafts,selectSection,saveProfile,editProduct,editStock,addUnit,
-    saveProduct,saveStock,uploadImage,editVoucher,saveVoucher,confirmAction,saveOrder,freeStock } = useSellerConsole(props.request, () => emit('expired'), () => props.linkedOrder);
+    saveProduct,saveStock,uploadImage,editVoucher,saveVoucher,confirmAction,saveOrder,freeStock } = useSellerConsole(props.request, expire, () => props.linkedOrder);
+let unregisterLeave: (() => void) | undefined;
+function expire() {
+  unregisterLeave?.();
+  emit('expired');
+}
+onMounted(() => {
+  unregisterLeave = props.registerLeave?.({ confirm: confirmLeave, discard: discardConsoleDrafts });
+});
+onBeforeUnmount(() => unregisterLeave?.());
 const { period:statsPeriod, report:statsReport, busy:statsBusy, error:statsError, load:loadStats, rangeLabel } =
-  useSellerStatistics(props.request, () => tab.value === 'statistics' && canSeeOrders.value, () => emit('expired'));
+  useSellerStatistics(props.request, () => tab.value === 'statistics' && canSeeOrders.value, expire);
 </script>
 
 <template>

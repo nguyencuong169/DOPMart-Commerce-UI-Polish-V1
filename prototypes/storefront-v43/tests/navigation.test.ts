@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readDrafts } from '../src/services/drafts.ts'
-import { createPanelHistory } from '../src/storefront/panelHistory.ts'
+import { createPanelHistory, writeStorefrontHistory } from '../src/storefront/panelHistory.ts'
 
 test('Drafts are limited to known fields and isolated by basket', () => {
  const m = readDrafts(JSON.stringify([['personal',{office:'Tầng 3',password:'ignored'}],['team',{office:'Quầy',name:'Linh'}]]))
@@ -83,4 +83,27 @@ test('Native task refresh retains its valid parent without adding an entry', () 
  cold=false
  location.hash='#thanh-toan'
  assert.equal(direct.restoreTask(),false)
+})
+
+test('App history positions preserve Back and Forward offsets across panel and page writes', () => {
+ const location=new URL('https://example.test/#trang-chu')
+ const entries:Array<{state:{dopPosition?:number};url:string}>=[{state:{},url:location.href}]
+ let i=0
+ Object.assign(globalThis,{location,history:{
+  get state(){return entries[i]!.state},
+  pushState(state:object,_:string,url:string){entries.splice(++i,entries.length,{state,url});location.href=url},
+  replaceState(state:object,_:string,url=location.href){entries[i]={state,url};location.href=url},
+ }})
+ const layers=createPanelHistory()
+ writeStorefrontHistory({homeY:120},'')
+ layers.enter('account','tai-khoan')
+ layers.enter('account','gian-hang-cua-toi')
+ assert.equal(i,2)
+ assert.deepEqual(entries.map(entry=>entry.state.dopPosition),[0,1,2])
+ const sellerPos=entries[i]!.state.dopPosition
+ i=1
+ assert.equal(sellerPos!-entries[i]!.state.dopPosition!,1)
+ writeStorefrontHistory({},'',new URL('#san-pham',location).href,true)
+ assert.equal(entries.length,3)
+ assert.equal(entries[i]!.state.dopPosition,2)
 })

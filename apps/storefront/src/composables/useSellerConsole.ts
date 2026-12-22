@@ -155,15 +155,35 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
   const editorDirty = computed(() => editorSnapshot() !== savedEditor.value ||
     Boolean(importOpen.value && (importText.value.trim() || importBusy.value || importPreview.value)));
   const discardAction = shallowRef<(() => void) | null>(null);
+  let cancelLeave: (() => void) | undefined;
+  // A router can wait for the existing dialog without destroying the form.
+  // Clean exits remain synchronous and saves cannot be interrupted mid-flight.
+  function confirmLeave(): boolean | Promise<boolean> {
+    if (discardAction.value || saving.value) return false;
+    if (!editorDirty.value && !profileDirty.value) return true;
+    return new Promise(resolve => {
+      cancelLeave = () => resolve(false);
+      discardAction.value = () => resolve(true);
+    });
+  }
+  function discardConsoleDrafts() {
+    clearDrafts();
+    hydrateProfile(shop.value);
+  }
   function withDraftConfirmation(action: () => void, leavingSection = false) {
     if (discardAction.value || saving.value) return;
     if (editorDirty.value || (leavingSection && tab.value === 'profile' && profileDirty.value)) {
       discardAction.value = action;
     } else action();
   }
-  function keepDraft() { discardAction.value = null; }
+  function keepDraft() {
+    discardAction.value = null;
+    cancelLeave?.();
+    cancelLeave = undefined;
+  }
   function discardDraft() {
     const action = discardAction.value;
+    cancelLeave = undefined;
     discardAction.value = null;
     action?.();
   }
@@ -213,6 +233,7 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
   let queueTimer:number|undefined, polling=false;
   onScopeDispose(() => {
     alive=false; revision++; historyRevision++;
+    keepDraft();
     if(queueTimer!==undefined) window.clearInterval(queueTimer);
     window.removeEventListener('focus',pollQueue);
     window.removeEventListener('focus',onVoucherFocus);
@@ -567,7 +588,7 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
     return mutate('/seller/orders/'+encodeURIComponent(action.order.id),'PATCH',{status:action.status,expectedStatus:action.order.status},
       'Đã cập nhật trạng thái đơn.',clearDrafts);
   }
-  return { refreshVoucherUsage, voucherUsageBusy, voucherUsageFailed, discardAction, discardDraft, keepDraft, requestCloseDraft, reloadSeller, importOpen, importText, importBusy, importError, importPreview, startImport, closeImport, downloadImportTemplate, downloadImportDrafts, draftExportPart, draftExportParts, importTextChanged, previewImportPaste, previewImportFile, commitImport,
+  return { confirmLeave, discardConsoleDrafts, refreshVoucherUsage, voucherUsageBusy, voucherUsageFailed, discardAction, discardDraft, keepDraft, requestCloseDraft, reloadSeller, importOpen, importText, importBusy, importError, importPreview, startImport, closeImport, downloadImportTemplate, downloadImportDrafts, draftExportPart, draftExportParts, importTextChanged, previewImportPaste, previewImportFile, commitImport,
     data,categories,openOrders,historyOrders,linkedSettledOrder,orderPane,orderGroups,selectOrderPane,productSearch,productState,filteredProducts,history,historyPages,historyBusy,historyError,historySearch,historyQuery,loadHistory,searchHistory,queue,focusedOrderId,linkedOrderMissing,tab,loading,saving,error,notice,needsRefresh,shop,canOperate,canSeeOrders,ownerPaused,profile,productDraft,stockProduct,
     voucherDraft,orderAction,stock,load,clearDrafts,selectSection,saveProfile,editProduct,editStock,addUnit,
     saveProduct,saveStock,uploadImage,editVoucher,saveVoucher,confirmAction,saveOrder,freeStock };

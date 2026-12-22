@@ -85,7 +85,7 @@ const nameField={name:'name',label:'Họ và tên',required:true,maxLength:200,a
 const addressFields=[{...nameField,name:'recipient',label:'Người nhận'},phoneField,{name:'address',label:'Địa chỉ chi tiết',required:true,maxLength:500}]
 const groupPath=id=>'/group-orders/'+esc(id)
 
-export function createNativeCommerce({api,panel,go,notify,addedToCart,close,copy,refreshCount,isOpen,drawer,makeId,showGroupRoomPage,showGroupCheckoutPage,leaveGroupCheckoutPage,isGroupReviewEntry,groupCheckoutHost,onGroupShortcut,onGroupMode=()=>{}}){
+export function createNativeCommerce({api,panel,go,registerSellerLeave,deferSellerExit,notify,addedToCart,close,copy,refreshCount,isOpen,drawer,makeId,showGroupRoomPage,showGroupCheckoutPage,leaveGroupCheckoutPage,isGroupReviewEntry,groupCheckoutHost,onGroupShortcut,onGroupMode=()=>{}}){
  let afterLogin=null, view=0, active='', rows=[], offers=[], saved=[], code='', quote=null,draft={},pending=null
  const sellerCodes=shallowRef({})
  const sellerVoucherBusy=ref(false), sellerVoucherError=ref('')
@@ -160,8 +160,12 @@ export function createNativeCommerce({api,panel,go,notify,addedToCart,close,copy
  const errorText=e=>e instanceof Error?e.message:'Chưa kết nối được API.'
  const render=(title,body,foot=null,back='menu',options={})=>panel(title,body,foot,back,false,false,{headerAction:/^group(?:-|$)/.test(active)?'group':'',signature:['group','group-start','vouchers','account'].includes(active),...options,nativePanel:true})
  const customerPage=(section,title,body,foot=null,back='account-back',options={})=>{
+  const navigate=id=>{
+   if(id===section||deferSellerExit(()=>navigate(id)))return
+   return id==='orders'?orders():account(id)
+  }
   const route=customerSections.find(row=>row.id===section)
-  return render(title,h(CustomerWorkspace,{current:section,onNavigate:id=>id==='orders'?(active==='orders'?null:orders()):id===section?null:account(id)},{default:()=>body}),
+  return render(title,h(CustomerWorkspace,{current:section,onNavigate:navigate},{default:()=>body}),
    foot,back,{customer:true,signature:true,layer:section==='orders'?'orders':'account',hash:route.slug,...options})
  }
  const fail=e=>notify(errorText(e))
@@ -1357,7 +1361,7 @@ export function createNativeCommerce({api,panel,go,notify,addedToCart,close,copy
     ]),
    ]))
    if(tab==='seller')return customerPage(tab,'Gian hàng của tôi',h(SellerConsole,{
-    key:linked?view:undefined,request:api.sellerRequest,apiBase:api.sellerBase,linkedOrder:linked,
+    key:linked?view:undefined,registerLeave:registerSellerLeave,request:api.sellerRequest,apiBase:api.sellerBase,linkedOrder:linked,
     onExpired:()=>account('seller',linked),
    }),null,'account-back',{hash:accountHash})
    if(tab==='notifications')return customerPage(tab,'Cài đặt thông báo',h(NotificationPreferences,{commerce:api}))

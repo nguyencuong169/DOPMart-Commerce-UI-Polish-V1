@@ -15,7 +15,7 @@ import SearchFooter from '../components/SearchFooter.vue'
 import SearchResults from '../components/SearchResults.vue'
 import OrderReview from '../components/OrderReview.vue'
 import TeamSession from '../components/TeamSession.vue'
-import { createPanelHistory } from './panelHistory'
+import { createPanelHistory, writeStorefrontHistory } from './panelHistory'
 import { Fragment, h, nextTick, reactive, render } from 'vue'
 import { useProductTour } from '../composables/useProductTour'
 import { newFilter, currentShelfOptions, shelfLabel } from '../domain/shelf'
@@ -638,7 +638,7 @@ function chooseSize(i,write=true){
  backdrop.show(active,product)
  settleDetailUnit($('.detail-stage .feature',active))
  syncPage(route.view,route.i,serve)
- if(write)try{history.replaceState(history.state,'',variantHash(route.i,serve))}catch{}
+ if(write)try{writeStorefrontHistory(history.state,'',variantHash(route.i,serve))}catch{}
  syncProducts()
  $('#live').textContent=product.amount+' · '+money(product.price)
 }
@@ -740,7 +740,7 @@ function linkTo(view,i,replace,filters,size=1){
   remembered.set(token,{origin:{...route},scroll:listPosition(),search:searchReturn})
   if(remembered.size>80)remembered.delete(remembered.keys().next().value)
  }
- try{history[replace?'replaceState':'pushState'](info,'',view==='detail'?variantHash(i,size):routeHash(view,i,filters))}catch{}
+ try{writeStorefrontHistory(info,'',view==='detail'?variantHash(i,size):routeHash(view,i,filters),!replace)}catch{}
 }
 function focusReturnedCard(screen,ids){
  const barBottom=$('#topbar').getBoundingClientRect().bottom
@@ -756,6 +756,7 @@ function focusReturnedCard(screen,ids){
  return false
 }
 async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilters){
+ if(deferSellerExit(()=>go(view,i,mode,scroll,size,direction,requestedFilters)))return
  if(!groupCheckoutHost.hidden){clearGroupCheckoutPage();layers.detach();native.invalidate()}
  if(mode==='push'&&viewport.classList.contains('spatial-page-busy'))return
  retireShelfInput()
@@ -788,7 +789,7 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
  }
  if(filters&&before&&from==='shelf'&&!before.inert&&shelfEvents&&mode!=='initial'&&listHash(filters)!==listHash(route.filters)){
   if(mode==='push'){
-   try{history.replaceState({...history.state,shelfY:window.scrollY},'')}catch{}
+   try{writeStorefrontHistory({...history.state,shelfY:window.scrollY},'')}catch{}
    linkTo(view,i,false,filters)
   }
   route={view,i,filters}
@@ -869,16 +870,16 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
  if(pagePair)viewport.classList.add('spatial-page-busy')
  if(mode==='push'){
   if(from==='shop'&&route.i===4){
-   try{history.replaceState({comboY:listPosition()},'')}catch{}
+   try{writeStorefrontHistory({comboY:listPosition()},'')}catch{}
   }
   if(from==='shelf'){
-   try{history.replaceState({...history.state,shelfY:window.scrollY},'')}catch{}
+   try{writeStorefrontHistory({...history.state,shelfY:window.scrollY},'')}catch{}
   }
   if(from==='partners'&&view!=='partners'){
-   try{history.replaceState({...history.state,partnersY:window.scrollY},'')}catch{}
+   try{writeStorefrontHistory({...history.state,partnersY:window.scrollY},'')}catch{}
   }
   if(from==='home'&&view!=='home'){
-   try{history.replaceState({homeY:window.scrollY},'')}catch{}
+   try{writeStorefrontHistory({homeY:window.scrollY},'')}catch{}
   }
   linkTo(view,i,view===from&&view!=='shop'&&view!=='partners'&&!(live&&view==='group')&&!filters,filters,size)
  }
@@ -1188,7 +1189,7 @@ function openHash(initial=false,url=location){
   return go(back.origin.view,back.origin.i,'history',back.scroll,1,1,back.origin.filters).then(()=>restoreSearch(back.search))
  }
  if(hash==='nhom'){
-  try{history.replaceState({},'','#dat-hang-nhom')}catch{}
+  try{writeStorefrontHistory({},'','#dat-hang-nhom')}catch{}
   stopReel()
   return go('group',0,initial?'initial':'history')
  }
@@ -1198,7 +1199,7 @@ function openHash(initial=false,url=location){
   stopReel()
   return go('home',0,initial?'initial':'history').then(()=>{
    const action={'phan-hoi':()=>receiveReply(params),'nhan-hang':()=>{cart();checkout()},'thanh-toan':()=>{cart();checkout()},'don-hang':()=>{orders();if(receipt)orderPage(state.orders.find(o=>o.id===receipt))},'tinh-huong':casesPanel,'rao-vat':showAds,'gian-hang':showStores,'gio-hang':cart,'tham-gia':()=>invited(params),'gop-mon':()=>receive(params)}
-   try{history.replaceState({},'','#trang-chu')}catch{}
+   try{writeStorefrontHistory({},'','#trang-chu')}catch{}
    action[destination]()
   })
  }
@@ -1231,10 +1232,61 @@ function step(d){
 
 // A single Reka dialog is kept alive while moving between drawers.
 const layers=createPanelHistory()
+if(!Number.isSafeInteger(history.state?.dopPosition))writeStorefrontHistory(history.state,'')
 let leavingGroupCheckout=false,groupPageScroll=null
 let panelVersion=0,drawerOpen=false,drawerOpener=null,stepMotion=null
 const copyState=reactive({status:'',fallback:''})
+let sellerLeave=null, sellerHistoryPending=false
+const browserPosition=()=>window.navigation?.currentEntry?.index
+function registerSellerLeave(guard){
+ const entry={...guard,url:location.href,state:history.state,position:browserPosition()}
+ sellerLeave=entry
+ return ()=>{if(sellerLeave===entry)sellerLeave=null}
+}
+// Buttons, links and drawer dismissal use the same leave decision. Don't
+// invalidate the active panel or change its history until the user agrees.
+function deferSellerExit(resume){
+ const guard=sellerLeave
+ const decision=guard?.confirm()??true
+ if(decision===true)return false
+ if(decision!==false)void decision.then(leave=>{
+  if(!leave||sellerLeave!==guard)return
+  guard.discard()
+  return resume()
+ })
+ return true
+}
+function restoreSellerEntry(guard){
+ const current=browserPosition(), position=history.state?.dopPosition
+ const delta=Number.isSafeInteger(current)&&Number.isSafeInteger(guard.position)
+  ?guard.position-current
+  :Number.isSafeInteger(position)&&Number.isSafeInteger(guard.state?.dopPosition)
+   ?guard.state.dopPosition-position:0
+ if(delta)history.go(delta)
+ // A manually typed hash or an entry from an old build can lack a position.
+ // Preserve the draft and its URL even when there is no safe delta to replay.
+ else if(location.href!==guard.url)history.replaceState(guard.state,'',guard.url)
+}
+function deferSellerHistory(resume){
+ const guard=sellerLeave
+ if(!guard)return false
+ if(location.href===guard.url&&history.state?.dopPosition===guard.state?.dopPosition)return true
+ if(sellerHistoryPending)return true
+ const decision=guard.confirm()
+ if(decision===true)return false
+ sellerHistoryPending=true
+ void Promise.resolve(decision).then(leave=>{
+  sellerHistoryPending=false
+  if(sellerLeave!==guard)return
+  if(location.href===guard.url&&history.state?.dopPosition===guard.state?.dopPosition)return
+  if(!leave){restoreSellerEntry(guard);return}
+  guard.discard()
+  resume()
+ })
+ return true
+}
 function closeDrawer(fromHistory=false,keepNative=false){
+ if(deferSellerExit(()=>closeDrawer(fromHistory,keepNative)))return
  if(live&&!keepNative)native.invalidate()
  if(!drawerOpen||submission)return
  captureDraft()
@@ -1265,19 +1317,21 @@ function closeGroupRoomPage(){
  native.invalidate()
  if(entry?.base===location.href){
   layers.detach()
-  history.replaceState({},'','#trang-chu')
+  writeStorefrontHistory({},'','#trang-chu')
  }else layers.close()
  nextTick(()=>$('#stage',viewport)?.focus({preventScroll:true}))
 }
-function showGroupRoomPage({code,title,body,foot,focus,preserve=false,review=false}){
+function showGroupRoomPage(args){
+ if(deferSellerExit(()=>showGroupRoomPage(args)))return
+ const {code,title,body,foot,focus,preserve=false,review=false}=args
  retireShelfInput()
  const hash='tham-gia/'+code
  const keep=preserve&&Boolean($('[data-stage=room]',groupCheckoutHost))&&location.hash==='#'+hash
  const focused=keep?document.activeElement:null
  if(drawerOpen)closeDrawer(true,true)
- if(!layers.current&&location.hash==='#'+hash&&!layers.restoreRoom())history.replaceState({},'','#trang-chu')
+ if(!layers.current&&location.hash==='#'+hash&&!layers.restoreRoom())writeStorefrontHistory({},'','#trang-chu')
  layers.enter('dialog',hash)
- if(review&&!isGroupReviewEntry(code))history.replaceState({...history.state,dopGroupReview:code},'')
+ if(review&&!isGroupReviewEntry(code))writeStorefrontHistory({...history.state,dopGroupReview:code},'')
  if(groupCheckoutHost.hidden)groupPageScroll={x:window.scrollX,y:window.scrollY}
  viewport.hidden=true
  groupCheckoutHost.hidden=false
@@ -1295,7 +1349,9 @@ function showGroupRoomPage({code,title,body,foot,focus,preserve=false,review=fal
 function isGroupReviewEntry(code){
  return location.hash==='#tham-gia/'+code&&history.state?.dopGroupReview===code
 }
-function showGroupCheckoutPage({code,step,groupName,title,body,foot,back,busy}){
+function showGroupCheckoutPage(args){
+ if(deferSellerExit(()=>showGroupCheckoutPage(args)))return
+ const {code,step,groupName,title,body,foot,back,busy}=args
  retireShelfInput()
  const before=readGroupCheckoutPath(location.hash)
  const roomHash='#tham-gia/'+code
@@ -1304,13 +1360,13 @@ function showGroupCheckoutPage({code,step,groupName,title,body,foot,back,busy}){
   location.hash===roomHash&&priorPanel?.url===location.href
  if(drawerOpen)closeDrawer(true,true)
  // Mark the room entry beneath checkout so Back is a deliberate review, not a redirect loop.
- if(!before&&roomBack&&!isGroupReviewEntry(code))history.replaceState({...history.state,dopGroupReview:code},'')
+ if(!before&&roomBack&&!isGroupReviewEntry(code))writeStorefrontHistory({...history.state,dopGroupReview:code},'')
  layers.detach()
  // One history entry per checkout. The in-page Back action changes payment to receiving
  // without creating a duplicate room entry. Browser Back returns to the quick cart.
  const target='#'+groupCheckoutPath(code,step)
  if(!before||location.hash!==target||history.state?.dopGroupCheckout?.roomBack!==roomBack){
-  history[before?'replaceState':'pushState']({dopGroupCheckout:{code,roomBack}},'',target)
+  writeStorefrontHistory({dopGroupCheckout:{code,roomBack}},'',target,!before)
  }
  if(groupCheckoutHost.hidden)groupPageScroll={x:window.scrollX,y:window.scrollY}
  viewport.hidden=true
@@ -1334,11 +1390,15 @@ function leaveGroupCheckoutPage(code){
  }
  clearGroupCheckoutPage()
  // A direct deep link has no prior room; replace it before opening the room once.
- history.replaceState({},'',location.pathname+location.search)
+ writeStorefrontHistory({},'',location.pathname+location.search)
  return native.openGroup(code,{review:true})
 }
 
-function panel(title,content=null,foot=null,back='',left=false,notice=false,
+function panel(...args){
+ if(deferSellerExit(()=>panel(...args)))return
+ return drawPanel(...args)
+}
+function drawPanel(title,content=null,foot=null,back='',left=false,notice=false,
  {search=false,customer=false,focus='[data-drawer-title]',layer='dialog',orderId='',hash,nativePanel=false,preserve=false,headerAction='',menu=false,signature=false,presentation,localBack,localBackLabel}={}){
  retireShelfInput()
  if(live&&!nativePanel)native.invalidate()
@@ -2783,7 +2843,7 @@ function exitExample(){
  priceNotice=deletedLine=undoAddition=searchReturn=null
  stockNotice=checkoutNotice=''
  $('.case-exit')?.remove()
- try{history.replaceState({},'','#trang-chu')}catch{}
+ try{writeStorefrontHistory({},'','#trang-chu')}catch{}
  go('home',0,'initial').then(()=>notify('Đã về giỏ và dữ liệu của bạn'))
 }
 const closedStore=id=>scenario==='closed'&&id===2
@@ -3023,15 +3083,17 @@ window.addEventListener('dop-v43-notification-open',event=>{
  else if(target.type==='order')void native.orders(target.id)
  else if(target.type==='seller')void native.account('seller',target.id)
 })
-window.addEventListener('popstate',()=>{
+window.addEventListener('popstate',handlePanelHistory)
+function handlePanelHistory(){
  if(submission){history.forward();return}
+ if(deferSellerHistory(handlePanelHistory))return
  if(!groupCheckoutHost.hidden){clearGroupCheckoutPage();native.invalidate()}
  if(layers.pop({close:()=>closeDrawer(true),cart,checkout,payment:reviewPayment,account:()=>openHash(),rebuy:()=>openHash(),orders:()=>live?openHash():orders(),ads:()=>showAds('all','',classifiedDestination('/'+location.hash.slice(1))),stores:showStores,
   vouchers:()=>{layers.detach();openHash()},groupHome:()=>{layers.detach();openHash()},groupHistory:()=>{layers.detach();openHash()},
   order:()=>live?native.orders(location.hash.split('/')[1]):orderPage(state.orders.find(o=>location.hash==='#don-hang/'+o.id)),dialog:()=>live&&location.hash.startsWith('#tham-gia/')?openHash():layers.close()}))return
  if(!returnEntry&&searchReturn&&['detail','combo'].includes(route.view)&&!/^#(mon-|combo-)/.test(location.hash))returnEntry=searchReturn&&{origin:searchReturn,search:searchReturn,scroll:searchReturn.scroll}
  openHash()
-})
+}
 window.addEventListener('keydown',e=>{
  if(e.defaultPrevented||document.querySelector('.v43-inbox[open],.v43-inbox[data-open=true]')||!groupCheckoutHost.hidden||drawerOpen||e.ctrlKey||e.altKey||e.metaKey||!(e.target instanceof Element))return
  if(playing){stopReel();if(e.key==='Escape')return}
@@ -3314,7 +3376,7 @@ function enforceDeadline(){
 window.setInterval(enforceDeadline,3000)
 window.addEventListener('focus',enforceDeadline)
 enforceDeadline()
-const native=commerce?createNativeCommerce({api:commerce,panel,go,notify,addedToCart,close:closeDrawer,copy:copyText,
+const native=commerce?createNativeCommerce({api:commerce,panel,go,registerSellerLeave,deferSellerExit,notify,addedToCart,close:closeDrawer,copy:copyText,
  refreshCount:refreshLiveCount,isOpen:()=>drawerOpen||!groupCheckoutHost.hidden,drawer,makeId,
  showGroupRoomPage,showGroupCheckoutPage,leaveGroupCheckoutPage,isGroupReviewEntry,groupCheckoutHost,onGroupShortcut:entry=>{chrome.groupShortcut=entry},onGroupMode:mode=>{chrome.groupMode=mode;addsToGroup.value=!!mode;groupPaused.value=!!mode?.blocked}}):null
 if(live){

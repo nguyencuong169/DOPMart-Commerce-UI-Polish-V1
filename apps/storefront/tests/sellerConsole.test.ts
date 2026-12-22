@@ -128,6 +128,47 @@ describe('seller console shared by V1, V3 and V43',()=>{
     expect(ui.profile.name).toBe(seller.store.name);
   });
 
+  it('guards leaving the workspace without saving or resetting a preview on Keep', async()=>{
+    const calls=vi.fn((path:string)=>path==='/seller'?seller:path==='/categories'?[]:{pending:0,open:0});
+    const {ui}=mount(async<T>(path:string)=>calls(path) as T);
+    await vi.waitFor(()=>expect(ui.loading.value).toBe(false));
+    expect(ui.confirmLeave()).toBe(true);
+    ui.selectSection('products');
+    await vi.waitFor(()=>expect(ui.loading.value).toBe(false));
+    ui.startImport();
+    expect(ui.confirmLeave()).toBe(true);
+    ui.importText.value='Nội dung Excel chưa lưu';
+    ui.importPreview.value={rows:[],reviewToken:'preview'} as NonNullable<typeof ui.importPreview.value>;
+    calls.mockClear();
+    const kept=ui.confirmLeave();
+    expect(ui.confirmLeave()).toBe(false);
+    ui.keepDraft();
+    await expect(kept).resolves.toBe(false);
+    expect(ui.importText.value).toBe('Nội dung Excel chưa lưu');
+    expect(ui.importPreview.value?.reviewToken).toBe('preview');
+    const abandoned=ui.confirmLeave();
+    ui.discardDraft();
+    await expect(abandoned).resolves.toBe(true);
+    ui.discardConsoleDrafts();
+    expect(ui.importPreview.value).toBeNull();
+    expect(ui.confirmLeave()).toBe(true);
+    expect(calls).not.toHaveBeenCalled();
+  });
+
+  it('does not leave during a save and settles pending confirmation on unmount', async()=>{
+    const {ui}=mount(async<T>(path:string)=>(path==='/seller'?seller:{pending:0,open:0}) as T);
+    await vi.waitFor(()=>expect(ui.loading.value).toBe(false));
+    ui.profile.name='Hồ sơ chưa lưu';
+    ui.saving.value=true;
+    expect(ui.confirmLeave()).toBe(false);
+    expect(ui.discardAction.value).toBeNull();
+    ui.saving.value=false;
+    const blocked=ui.confirmLeave();
+    cleanup?.();
+    cleanup=undefined;
+    await expect(blocked).resolves.toBe(false);
+  });
+
   it('refreshes voucher counts without touching an edit or reloading the workspace',async()=>{
     const capped={...voucher,quantityLimit:1,usedCount:0};
     const calls=vi.fn(async (path:string)=>{
