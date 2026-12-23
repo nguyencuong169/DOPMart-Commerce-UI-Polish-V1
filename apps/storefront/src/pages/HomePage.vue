@@ -147,14 +147,15 @@ onMounted(loadHome);
               <p>{{ dealSaving > 0 ? `Giảm đến ${dealSaving}% hôm nay.` : 'Hàng đang giảm giá tại DOP Mart.' }}</p>
             </div>
             <div class="home-band-tools">
-              <button type="button" class="home-banner-button home-band-action" @click="actions.openCollection(shelf.title, shelf.mode)">
-                Xem tất cả <ArrowRight :size="16" aria-hidden="true" />
+              <button type="button" class="inline-link home-band-link" @click="actions.openCollection(shelf.title, shelf.mode)">
+                Xem tất cả <ArrowRight :size="18" aria-hidden="true" />
               </button>
             </div>
           </div>
-          <!-- The shared picture cards, one size for every deal. -->
+          <!-- The shared picture cards, one size for every deal. Like the other
+               home previews it shows whole rows; "Xem tất cả" opens every offer. -->
           <div
-            class="product-grid commerce-shelf-grid commerce-adaptive-grid home-deals-tiles"
+            class="product-grid commerce-shelf-grid commerce-adaptive-grid commerce-adaptive-grid--home home-deals-tiles"
             :aria-busy="loading"
           >
             <ProductGrid
@@ -185,8 +186,8 @@ onMounted(loadHome);
               </p>
             </div>
             <div class="home-band-tools">
-              <button type="button" class="home-banner-button home-banner-button--primary home-band-action" @click="actions.openCollection(shelf.title, shelf.mode)">
-                Xem combo <ArrowRight :size="16" aria-hidden="true" />
+              <button type="button" class="inline-link home-band-link" @click="actions.openCollection(shelf.title, shelf.mode)">
+                Xem tất cả <ArrowRight :size="18" aria-hidden="true" />
               </button>
             </div>
           </div>

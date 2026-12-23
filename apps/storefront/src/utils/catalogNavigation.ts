@@ -6,7 +6,10 @@ export interface CatalogFilters {
   maxPrice: number; inStock: boolean; outOfStock: boolean; sort: string; page: number;
 }
 // Keep page boundaries stable as the responsive grid changes column count.
-export const PAGE_SIZE = 12;
+// V1 pages hold 24: full rows at 2, 3, 4 and 6 columns and one short card at 5
+// (twelve left two cards alone at 5). Unit tests run without the build define.
+const design = typeof __STOREFRONT_DESIGN__ === 'undefined' ? 'v1' : __STOREFRONT_DESIGN__;
+export const PAGE_SIZE = design === 'v1' ? 24 : 12;
 export const DEFAULT_FILTERS: CatalogFilters = {
   category:'all', quick:'all', query:'', brand:'', store:'', source:'all', maxPrice:0, inStock:false, outOfStock:false, sort:'popular', page:1,
 };

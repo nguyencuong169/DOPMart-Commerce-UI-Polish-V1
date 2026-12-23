@@ -60,8 +60,8 @@
   }
 }
 
-/* The one-row home previews follow the same rail breakpoints. The DOP
-   Deals grid has no preview class, so all six offers remain visible. */
+/* The one-row home previews follow the same rail breakpoints. DOP Deals is
+   a preview too: a lone sixth offer at five columns read as a broken grid. */
 @media (960px <= width < 1360px) {
   @container commerce-card-rail (width >= 810px) {
     .commerce-adaptive-grid--home:not(.commerce-adaptive-grid--combo) > .product-card:nth-child(n+5) { display:none; }

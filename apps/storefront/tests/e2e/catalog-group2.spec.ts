@@ -6,9 +6,9 @@ const product = (id: string, name: string, extra: Partial<Product> = {}): Produc
   brand: 'DOP', origin: '', shelfLife: '', calories: '', sugar: '', sodium: '', protein: '',
   inventory: { quantity: 20 }, imagePath: null, ...extra,
 });
-// 14 products: one full page of 12 and a second page of 2.
+// 26 products: one full page of 24 and a second page of 2.
 const products = [
-  ...Array.from({ length: 8 }, (_, i) => product(`poca-${i + 1}`, `Snack Poca vị ${i + 1}`, { isFeatured: true })),
+  ...Array.from({ length: 20 }, (_, i) => product(`poca-${i + 1}`, `Snack Poca vị ${i + 1}`, { isFeatured: true })),
   product('milk-a', 'TH true MILK không đường', { category: 'drinks', brand: 'TH true Milk' }),
   product('milk-b', 'TH true MILK ít đường', { category: 'drinks', brand: 'TH true Milk' }),
   product('gum', 'Lotte Xylitol chanh bạc hà', { category: 'candy', brand: 'Lotte Xylitol' }),
@@ -110,11 +110,11 @@ test('the home category tile for Ưu đãi opens the deals page', async ({ page 
   await expect(page).toHaveURL(/\/deals$/);
 });
 
-test('All products adapts its columns but keeps a stable 12-product page', async ({ page }) => {
+test('All products adapts its columns but keeps a stable 24-product page', async ({ page }) => {
   for (const [width, expectedColumns] of [[390, 2], [768, 3], [1100, 4], [1279, 4], [1280, 4], [1440, 5], [1720, 5], [2048, 5], [2560, 5]] as const) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/products');
-    await expect(page.locator('#catalog-view .commerce-product-card')).toHaveCount(12);
+    await expect(page.locator('#catalog-view .commerce-product-card')).toHaveCount(24);
     expect(await columns(page), `columns at ${width}px`).toBe(expectedColumns);
     await expect(page.locator('#catalog-filter-panel')).toBeHidden();
     await expect(page.locator('.v1-catalog-filter-toggle')).toBeVisible();
@@ -124,7 +124,7 @@ test('All products adapts its columns but keeps a stable 12-product page', async
   }
   await page.goto('/products?page=2');
   await expect(page.locator('#catalog-view .commerce-product-card')).toHaveCount(2);
-  await expect(page.locator('.catalog-page-summary')).toHaveText('13–14 / 14');
+  await expect(page.locator('.catalog-page-summary')).toHaveText('25–26 / 26');
 });
 
 test('the loading skeleton shows one page of placeholders', async ({ page }) => {
@@ -134,6 +134,6 @@ test('the loading skeleton shows one page of placeholders', async ({ page }) => 
   });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/products');
-  await expect(page.locator('#catalog-view .commerce27-card-skeleton')).toHaveCount(12);
+  await expect(page.locator('#catalog-view .commerce27-card-skeleton')).toHaveCount(24);
   await expect(page.locator('#catalog-view .commerce-product-card:not(.commerce27-card-skeleton)').first()).toBeVisible();
 });

@@ -1,20 +1,25 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { Package } from '@lucide/vue';
 import { productPhotoSize } from '../../../../product-photo-size';
 import type { Product } from '../../types';
 import { resolveProductImageUrl } from '../../utils/productArtwork';
 const props=withDefaults(defineProps<{product?:Pick<Product,'id'|'name'|'unit'|'imagePath'>|null;priority?:boolean;eager?:boolean;alt?:string}>(),{priority:false});
 const failed=ref(false);
+// Marks a decoded photo so a stage can show its wait state and floor only around a real pack.
+const loaded=ref(false);
+const photo=ref<HTMLImageElement|null>(null);
 const source = computed(() => resolveProductImageUrl(props.product?.imagePath));
 const size = computed(() => {
   const photo = productPhotoSize(source.value);
   return photo && { '--photo-scale': photo.scale, '--photo-foot': photo.foot };
 });
-watch(source,()=>{failed.value=false;});
+watch(source,()=>{failed.value=false;loaded.value=false;});
+// A cached photo can finish before the load listener matters.
+onMounted(()=>{ if (photo.value?.complete && photo.value.naturalWidth) loaded.value=true; });
 </script>
 <template>
-  <img v-if="source && !failed" :src="source" :style="size" :alt="alt??product?.name??'Sản phẩm'" width="240" height="240" :loading="priority || eager ? 'eager' : 'lazy'" decoding="async" :fetchpriority="priority?'high':'auto'" @error="failed=true"/>
+  <img v-if="source && !failed" ref="photo" :src="source" :style="size" :alt="alt??product?.name??'Sản phẩm'" width="240" height="240" :loading="priority || eager ? 'eager' : 'lazy'" decoding="async" :fetchpriority="priority?'high':'auto'" :data-loaded="loaded || undefined" @load="loaded=true" @error="failed=true"/>
   <span v-else-if="product?.id" class="artwork-empty" role="img" :aria-label="alt??product?.name??'Sản phẩm chưa có ảnh'"><Package :size="40" :stroke-width="1.5" aria-hidden="true"/></span>
 </template>
 

@@ -164,6 +164,26 @@
   }
 }
 
+/* Photo wait: until the pack decodes, the stage reads as loading rather than empty.
+   The stage keeps its own paper; only a soft paper sweep moves across it. */
+.commerce-product-card .product-media:has(img:not([data-loaded])),
+#pdp-view .pdp25-stage:has(> img:not([data-loaded])) {
+  background-image: linear-gradient(100deg,
+    transparent 20%,
+    color-mix(in srgb, var(--commerce-paper) 72%, transparent) 50%,
+    transparent 80%);
+  background-repeat: no-repeat;
+  background-size: 220% 100%;
+  background-position: 100% 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .commerce-product-card .product-media:has(img:not([data-loaded])),
+  #pdp-view .pdp25-stage:has(> img:not([data-loaded])) {
+    animation: commerce-photo-wait 1.6s var(--ease-out) infinite;
+  }
+}
+
 .purchase-skeleton-line {
   height: 44px;
   margin: 14px 0;
@@ -732,6 +752,8 @@
     }
 
 @keyframes commerce27-shimmer { from { transform:translateX(-100%); opacity:.6; } to { transform:translateX(100%); opacity:.6; } }
+
+@keyframes commerce-photo-wait { from { background-position: 100% 0; } to { background-position: 0 0; } }
 
 @keyframes commerce27-check-in { from { transform:scale(.78); } to { transform:scale(1); } }
 

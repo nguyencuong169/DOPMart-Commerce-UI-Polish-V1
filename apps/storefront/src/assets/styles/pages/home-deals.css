@@ -18,7 +18,8 @@
   display: none;
 }
 
-/* Shared head for both bands: title, one line of savings, a pill action. */
+/* Shared head for both bands: title, one line of savings, and the same
+   "Xem tất cả" text link every home shelf uses. */
 #storefront-view.commerce-home .home-band-head {
   display: flex;
   align-items: flex-end;
@@ -38,13 +39,12 @@
   font: 500 14px/1.45 var(--font-body);
 }
 
-#storefront-view.commerce-home .home-band-action {
+#storefront-view.commerce-home .home-band-link {
   flex-shrink: 0;
-  border-radius: 999px;
-  padding-inline: 18px;
+  min-height: 44px;
 }
 
-#storefront-view.commerce-home .home-band-action:focus-visible {
+#storefront-view.commerce-home .home-band-link:focus-visible {
   outline: 2px solid var(--commerce-focus);
   outline-offset: 2px;
 }
@@ -67,22 +67,6 @@
 /* The grid adds no outer margin. */
 #storefront-view.commerce-home #sale-shelf .home-deals-tiles {
   margin: 0;
-}
-
-/* The action uses the regular red commerce accent on the light band. */
-#storefront-view.commerce-home #sale-shelf .home-band-action {
-  border-color: transparent;
-  background: var(--commerce-action-hover);
-  color: var(--commerce-paper);
-}
-
-#storefront-view.commerce-home #sale-shelf .home-band-action:is(:hover, :active) {
-  background: color-mix(in srgb, var(--commerce-action-hover) 75%, var(--gray-700));
-  color: var(--commerce-paper);
-}
-
-#storefront-view.commerce-home #sale-shelf .home-band-action:focus-visible {
-  outline-color: var(--commerce-focus);
 }
 
 /* Full-bleed entry to the voucher section, with content on the same rail. */
@@ -168,16 +152,15 @@
   font-weight: 700;
 }
 
-#storefront-view.commerce-home #combo-shelf .home-band-action {
-  background: var(--home-ground);
-  border-color: transparent;
-  color: var(--commerce-action-hover);
+/* Same link on the red band: paper text, a faint paper wash on hover. */
+#storefront-view.commerce-home #combo-shelf .home-band-link {
+  color: var(--commerce-paper);
 }
-#storefront-view.commerce-home #combo-shelf .home-band-action:is(:hover, :active) {
-  background: var(--accent);
-  color: var(--commerce-ink);
+#storefront-view.commerce-home #combo-shelf .home-band-link:is(:hover, :active) {
+  background: color-mix(in srgb, var(--commerce-paper) 16%, transparent);
+  color: var(--commerce-paper);
 }
-#storefront-view.commerce-home #combo-shelf .home-band-action:focus-visible {
+#storefront-view.commerce-home #combo-shelf .home-band-link:focus-visible {
   outline-color: var(--accent);
 }
 
@@ -234,7 +217,7 @@
 }
 
 @media (max-width: 640px) {
-  /* Title and savings keep one line each; the pill drops below when the row is too narrow. */
+  /* Title and savings keep one line each; the link drops below when the row is too narrow. */
   #storefront-view.commerce-home .home-band-head {
     flex-wrap: wrap;
     align-items: center;
@@ -242,11 +225,6 @@
 
   #storefront-view.commerce-home .home-band-copy {
     flex: 1 1 210px;
-  }
-
-  #storefront-view.commerce-home .home-band-action {
-    min-height: 40px;
-    padding-inline: 14px;
   }
 
   #home-voucher-break .deals-voucher-inner {

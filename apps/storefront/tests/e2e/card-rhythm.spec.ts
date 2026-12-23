@@ -79,10 +79,11 @@ test('responsive browsing grids reserve one fewer track for bundles', async ({pa
   // Home deals use the shared adaptive grid; combos reserve one track fewer (phones swipe sideways).
   await page.goto('/');
   await expect(page.locator('#sale-shelf .home-deals-tiles .commerce-product-card').first()).toBeVisible();
-  for (const [width, deals, combo] of [[390,2,0],[768,3,2],[1280,4,3],[1366,5,4],[1440,6,5],[2048,6,5]] as const) {
+  // Home deals preview whole rows only: never a lone offer on a second row.
+  for (const [width, deals, combo, visible] of [[390,2,0,4],[768,3,2,6],[1280,4,3,4],[1366,5,4,5],[1440,6,5,6],[2048,6,5,6]] as const) {
     await page.setViewportSize({width,height:900});
     expect(await columns('#sale-shelf .home-deals-tiles'), 'home deals at '+width).toBe(deals);
-    await expect(page.locator('#sale-shelf .home-deals-tiles .commerce-product-card:visible')).toHaveCount(6);
+    await expect(page.locator('#sale-shelf .home-deals-tiles .commerce-product-card:visible')).toHaveCount(visible);
     if (combo) expect(await columns('#combo-shelf .commerce-combo-grid'), 'home combo at '+width).toBe(combo);
     expect(await noOverflow()).toBe(true);
   }

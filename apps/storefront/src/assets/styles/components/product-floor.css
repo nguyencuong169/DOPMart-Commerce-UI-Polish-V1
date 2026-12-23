@@ -1,8 +1,9 @@
 /* One floor treatment: a soft, light contact shadow centred under the pack.
    No long cast: on light cards a dark streak reads as dirt, not depth.
-   Opt in on artwork stages only, never on thumbnails or campaign illustrations. */
-.has-product-floor:has(> img)::after,
-.combo-has-floor > .commerce223-combo-slot:has(> img)::after {
+   Opt in on artwork stages only, never on thumbnails or campaign illustrations.
+   The floor waits for the decoded pack: an empty stage must not show a lone shadow. */
+.has-product-floor:has(> img[data-loaded])::after,
+.combo-has-floor > .commerce223-combo-slot:has(> img[data-loaded])::after {
   content: "";
   display: block;
   position: absolute;
@@ -23,7 +24,7 @@
 
 /* Detail shows the pack at a larger scale: give the contact a defined core,
    without widening the floor or casting any shadow around the silhouette. */
-#pdp-view .pdp25-stage.has-product-floor:has(> img)::after {
+#pdp-view .pdp25-stage.has-product-floor:has(> img[data-loaded])::after {
   background: radial-gradient(closest-side,
     color-mix(in srgb, var(--commerce-ink) 54%, transparent) 16%,
     color-mix(in srgb, var(--commerce-ink) 26%, transparent) 54%,
@@ -44,7 +45,7 @@
   z-index: 1;
   object-position: center bottom;
 }
-.combo-has-floor > .commerce223-combo-slot:has(> img)::after {
+.combo-has-floor > .commerce223-combo-slot:has(> img[data-loaded])::after {
   inset: auto auto 0 50%;
   width: 78%;
   height: clamp(6px, 9%, 11px);

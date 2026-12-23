@@ -41,11 +41,11 @@ test('combo header and deals voucher state concrete savings and how the code sta
     await expect(combo.locator('.home-combos-head')).toContainText('Combo ăn vặt, rẻ hơn mua lẻ.');
     // Matches the card badge (rounded down) and ignores the sold-out 50% combo.
     await expect(combo.locator('.home-combos-head')).toContainText('Tiết kiệm đến 14%.');
-    await expect(combo.getByRole('button', { name: 'Xem combo' })).toBeVisible();
+    await expect(combo.locator('.home-combos-head').getByRole('button', { name: 'Xem tất cả', exact: true })).toBeVisible();
     // The grid's last cell leads to every combo, on every screen size.
     await expect(combo.getByRole('button', { name: 'Xem tất cả combo' })).toBeVisible();
 
-    // Both bands share one head: title, the biggest saving, a pill action.
+    // Both bands share one head: title, the biggest saving, the shelves' "Xem tất cả" link.
     const deals = page.locator('#sale-shelf .home-band-head');
     await expect(deals.getByRole('heading', { name: 'DOP Deals' })).toBeVisible();
     await expect(deals).toContainText('Giảm đến 20% hôm nay.');
@@ -91,7 +91,7 @@ test('deals and combo show one grid of shared cards, with no view switch', async
   }
 });
 
-test('V1 shopping rails use 4, 5, or 6 columns and keep all six home deals', async ({page}) => {
+test('V1 shopping rails use 4, 5, or 6 columns and home deals preview whole rows', async ({page}) => {
   const saleItems = Array.from({length: 12}, (_, k) =>
     base('sku-qa-sale-'+k, 'Ưu đãi '+k, {homeShelf:'sale', isNew:false, oldPrice:15000}));
   await page.route('**/api/products', route => route.fulfill({ json: [...saleItems, ...products.filter(p=>p.category==='combo')] }));
@@ -108,7 +108,8 @@ test('V1 shopping rails use 4, 5, or 6 columns and keep all six home deals', asy
       await expect(grid.locator('.product-card:not(.loading)').first()).toBeVisible();
       expect(await grid.evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length),url+' @ '+width).toBe(columns);
       if (url==='/') {
-        await expect(grid.locator('.product-card:visible')).toHaveCount(6);
+        // One full row (two rows of two on phones), never a lone offer below.
+        await expect(grid.locator('.product-card:visible')).toHaveCount(count === 2 ? 4 : count);
         const band=page.locator('#home-voucher-break');
         expect(await band.evaluate(e=>e.clientWidth===e.parentElement?.clientWidth)).toBe(true);
       }

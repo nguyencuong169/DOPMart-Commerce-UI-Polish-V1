@@ -22,7 +22,5 @@ const emit=defineEmits<{action:[]}>();
 .section-head--compact .section-heading { margin:0; font-size:clamp(18px,2vw,30px); line-height:1.2; overflow-wrap:anywhere; }
 .section-head--compact .commerce218-section-action { display:inline-flex; align-items:center; justify-content:center; gap:5px; min-width:44px; min-height:44px; padding:0 6px; flex-shrink:0; }
 .section-head--compact .commerce218-section-action:focus-visible { outline:2px solid var(--commerce-focus); outline-offset:2px; }
-@media (max-width:767px) {
-  .section-head--compact .commerce218-section-action > span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
-}
+/* The label stays visible on phones: every shelf says "Xem tất cả", never a bare arrow. */
 </style>

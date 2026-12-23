@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { Product } from '../../src/types';
 
-const products:Product[] = Array.from({length:17},(_,i)=>({
+const products:Product[] = Array.from({length:25},(_,i)=>({
   id:'product-'+i, name:i===0?'Red Bull 250 ml':`Món ăn văn phòng ${i}`, price:15000, oldPrice:null,
   category:'snacks', badge:'', isNew:i===1, isFeatured:false, desc:'', unit:'Gói',
   brand:'DOP', origin:'', shelfLife:'', calories:'', sugar:'', sodium:'', protein:'',
@@ -68,7 +68,7 @@ test('homepage combo shelf, six wide catalog columns and a balanced masthead on 
   }
   await page.goto('/products');
   const grid=page.locator('.catalog213-results > .product-grid');
-  await expect(grid.locator('.product-card')).toHaveCount(12);
+  await expect(grid.locator('.product-card')).toHaveCount(24);
   expect(await grid.evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(6);
   await expect(page.getByRole('button',{name:'Trang 2'})).toBeVisible();
 });
