@@ -996,36 +996,54 @@ button.pdp25-bundle-item:hover {
   }
 }
 
-#pdp-view .pdp25-stage .commerce223-combo-art {
-  width: 94%;
-  height: 94%;
-  padding: 24px 12px;
+#pdp-view :is(.pdp25-stage, .pdp211-dialog-inner) .commerce223-combo-art {
+  width: 100%;
+  height: 100%;
+  padding: 20px 20px 28px;
+  gap: 8px 12px;
 }
 
-#pdp-view .pdp25-stage .commerce223-combo-art img {
+#pdp-view :is(.pdp25-stage, .pdp211-dialog-inner) .commerce223-combo-art img {
   width: 100%;
   height: 100%;
   min-height: 0;
   object-fit: contain;
 }
 
-/* The stage has room: every pack side by side at one scale, on one baseline in the
-   middle band of the stage (not stretched to its full height). */
-#pdp-view .pdp25-stage .commerce223-combo-art:is([data-count="2"], [data-count="3"], [data-count="4"]) {
-  grid-template-rows: minmax(0, 64%);
-  align-content: center;
+/* Packs are laid out by how many there are, each in the biggest cell the stage can give it:
+   2 = two columns, 3 = a triangle (one on top, two below), 4 = four equal quarters. */
+#pdp-view :is(.pdp25-stage, .pdp211-dialog-inner) .commerce223-combo-art:is([data-count="2"], [data-count="3"], [data-count="4"]) {
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  align-content: stretch;
+  align-items: stretch;
 }
 
-#pdp-view .pdp25-stage .commerce223-combo-art[data-count="3"] {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+#pdp-view :is(.pdp25-stage, .pdp211-dialog-inner) .commerce223-combo-art[data-count="2"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
 }
 
-#pdp-view .pdp25-stage .commerce223-combo-art[data-count="4"] {
+#pdp-view :is(.pdp25-stage, .pdp211-dialog-inner) .commerce223-combo-art[data-count="3"] {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
-#pdp-view .pdp25-stage .commerce223-combo-art[data-count="3"] > .commerce223-combo-slot:first-child {
-  grid-row: auto;
+#pdp-view :is(.pdp25-stage, .pdp211-dialog-inner) .commerce223-combo-art[data-count="3"] > .commerce223-combo-slot:nth-child(1) {
+  grid-column: 2 / 4;
+  grid-row: 1;
+}
+
+#pdp-view :is(.pdp25-stage, .pdp211-dialog-inner) .commerce223-combo-art[data-count="3"] > .commerce223-combo-slot:nth-child(2) {
+  grid-column: 1 / 3;
+  grid-row: 2;
+}
+
+#pdp-view :is(.pdp25-stage, .pdp211-dialog-inner) .commerce223-combo-art[data-count="3"] > .commerce223-combo-slot:nth-child(3) {
+  grid-column: 3 / 5;
+  grid-row: 2;
+}
+
+#pdp-view :is(.pdp25-stage, .pdp211-dialog-inner) .commerce223-combo-art[data-count="4"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .commerce225-combo {
@@ -1085,8 +1103,9 @@ button.pdp25-bundle-item:hover {
 }
 
 @media (max-width: 480px) {
-  #pdp-view .pdp25-stage .commerce223-combo-art {
-    padding: 14px 6px;
+  #pdp-view :is(.pdp25-stage, .pdp211-dialog-inner) .commerce223-combo-art {
+    padding: 14px 10px 24px;
+    gap: 6px 8px;
   }
 }
 
@@ -1268,6 +1287,11 @@ button.pdp25-bundle-item:hover {
     border: 0;
     border-radius: 0;
     padding: 4px;
+  }
+  /* Three or four packs need a squarer stage than a lone pack to stay readable. */
+  #pdp-view .pdp25-stage--combo:has(> .commerce223-combo-art:is([data-count="3"], [data-count="4"])) {
+    aspect-ratio: 1;
+    max-height: min(92vw, 360px);
   }
   #pdp-view .pdp25-stage .pdp25-new {
     display: none;

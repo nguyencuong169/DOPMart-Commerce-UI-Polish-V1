@@ -919,8 +919,9 @@ void refreshComboContents();
           </div>
         </section>
 
+            <!-- A combo's contents panel above already says what is inside; its description only repeats that. -->
             <section
-              v-if="!v2" id="pdp211-details"
+              v-if="!v2 && p.category !== 'combo'" id="pdp211-details"
               class="purchase-panel pdp25-details"
               aria-labelledby="details-heading"
             >
