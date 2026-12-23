@@ -936,8 +936,8 @@ function filterFromRail(apply: () => void) {
                       <span aria-hidden="true">{{ r.emoji }}</span>
                     </button>
                   </div>
-                  <button type="button" class="cf-act" :aria-expanded="openThreads.includes(p.id)" @click="toggleThread(p)">
-                    <MessageCircle :size="18" aria-hidden="true" />Bình luận
+                  <button type="button" class="cf-act cf-act--comment" aria-label="Bình luận" title="Bình luận" :aria-expanded="openThreads.includes(p.id)" @click="toggleThread(p)">
+                    <MessageCircle :size="18" aria-hidden="true" /><span class="cf-act-label">Bình luận</span>
                   </button>
                 </template>
                 <button v-else type="button" class="cf-act" :aria-expanded="openThreads.includes(p.id)" @click="toggleThread(p)">
@@ -968,7 +968,7 @@ function filterFromRail(apply: () => void) {
                     <button type="button" class="cf-act cf-act--danger" :disabled="!!busyId" @click="sendReport(p)">Gửi báo cáo</button>
                     <button type="button" class="cf-act" @click="reportingId = ''">Hủy</button>
                   </div>
-                  <button v-else type="button" class="cf-act cf-act--quiet" @click="reportingId = p.id; reportReason = CLASSIFIED_REPORT_REASONS[0]"><Flag :size="18" aria-hidden="true" />Báo cáo</button>
+                  <button v-else type="button" class="cf-act cf-act--quiet" aria-label="Báo cáo" title="Báo cáo" @click="reportingId = p.id; reportReason = CLASSIFIED_REPORT_REASONS[0]"><Flag :size="18" aria-hidden="true" /><span class="cf-act-label">Báo cáo</span></button>
                 </template>
               </div>
 

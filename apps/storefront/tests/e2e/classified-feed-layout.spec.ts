@@ -246,7 +246,24 @@ for (const ui of ['v1', 'v3']) {
       await mobileToggle.click();
       await expect(rail).toBeHidden();
       await assertFullBleed();
-      if (process.env.CF_PREVIEW_DIR && width === 390) await page.screenshot({path:`${process.env.CF_PREVIEW_DIR}/${ui}-${width}-closed.png`});
+      if (width <= 479) {
+        const actions = page.locator('#cf-post-wide-1 .cf-actions');
+        const controls = actions.locator('.cf-react-btn, .cf-act--comment, .cf-act--quiet');
+        await expect(controls).toHaveCount(6);
+        const geometry = await controls.evaluateAll(buttons => buttons.map(button => {
+          const { width, height, top, left, right } = button.getBoundingClientRect();
+          return { width, height, top, left, right };
+        }));
+        expect(geometry.every(b => b.width >= 43.5 && b.height >= 43.5)).toBe(true);
+        expect(Math.max(...geometry.map(b => b.top)) - Math.min(...geometry.map(b => b.top))).toBeLessThan(2);
+        await expect(actions.getByRole('button', { name: 'Bình luận', exact: true })).toBeVisible();
+        await expect(actions.getByRole('button', { name: 'Báo cáo', exact: true })).toBeVisible();
+      }
+      if (process.env.CF_PREVIEW_DIR && width === 390) {
+        await page.screenshot({path:`${process.env.CF_PREVIEW_DIR}/${ui}-${width}-closed.png`});
+        await page.evaluate(() => window.scrollTo({top:0, behavior:'instant'}));
+        await page.screenshot({path:`${process.env.CF_PREVIEW_DIR}/${ui}-${width}-top.png`});
+      }
     }
   });
 }
