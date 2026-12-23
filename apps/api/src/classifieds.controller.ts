@@ -522,6 +522,7 @@ export class ClassifiedsAdminController {
       await tx.auditLog.create({ data: { staffId: req.staff.id, action: CLASSIFIED_RESTORED_ACTION + id } });
       await tx.customerNotification.create({ data: {
         customerId: post.ownerId, kind: 'classified_restored',
+        href: status === 'active' ? `/rao-vat?post=${id}` : null,
         title: status === 'active' ? 'Tin rao vặt đã hiện lại' : 'Đã hoàn tác gỡ tin rao vặt',
         body: status === 'active' ? `Tin "${post.title.slice(0, 60)}" đã được khôi phục trên bảng tin văn phòng.`
           : `Quản lý đã hoàn tác việc gỡ tin "${post.title.slice(0, 60)}". Tin vẫn không hiển thị vì ${status === 'ended' ? 'đã kết thúc' : 'đã hết hạn'}.`,

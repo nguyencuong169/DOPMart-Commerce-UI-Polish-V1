@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowRight, Bell, Check, CheckCheck, Newspaper, Package, Settings, Tag, UsersRound, X } from '@lucide/vue';
+import { ArrowRight, Bell, Check, CheckCheck, CreditCard, Newspaper, Package, Settings, Tag, UsersRound, X } from '@lucide/vue';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import { useHeaderPopover } from '../../../../use-header-popover';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
@@ -9,6 +9,8 @@ import { classifiedDestination, notificationDestination, sellerOrderNotification
 const props = defineProps<{ expandedPage?: boolean }>();
 const v2 = __STOREFRONT_DESIGN__ !== 'v1';
 const supportsSellerOrders = __STOREFRONT_DESIGN__ !== 'v2';
+// V2 is being retired and keeps its previous popup chrome; V1 and V3 get the tabbed inbox.
+const smartPopup = __STOREFRONT_DESIGN__ !== 'v2';
 const filters = [
   { key:'all', title:'Tất cả' }, { key:'unread', title:'Chưa đọc' },
   { key:'order', title:'Đơn hàng' }, { key:'group', title:'Đặt nhóm' },
@@ -60,24 +62,44 @@ const notices = computed(() => {
     const seller = supportsSellerOrders && (sellerOrderNotificationId(destination) !== null || notice.kind === 'seller_order_placed');
     const group = destination?.startsWith('/group-order/') ?? false;
     const order = group || seller || destination?.startsWith('/orders?') || notice.kind.startsWith('order_');
+    const prepaid = destination === '/prepaid';
     const typeLabel = notice.kind === 'announcement_promotions' ? 'Khuyến mãi'
       : notice.kind === 'announcement_news' ? 'Tin DOP Mart'
       : notice.kind.startsWith('classified_') ? 'Rao vặt'
+      : prepaid ? 'Thẻ trả trước'
       : seller ? 'Gian hàng' : group ? 'Đơn nhóm' : order ? 'Đơn hàng' : '';
-    const actionLabel = seller ? 'Xem đơn của quầy' : group ? 'Vào nhóm' : destination === '/deals' ? 'Xem ưu đãi' : classifiedDestination(destination)?.commentId ? 'Xem bình luận' : classifiedDestination(destination) ? 'Xem tin' : destination === '/rao-vat' ? 'Xem bảng tin' : 'Xem đơn hàng';
+    const actionLabel = prepaid ? 'Mở thẻ trả trước'
+      : seller ? 'Xem đơn của quầy' : group ? 'Vào nhóm' : destination === '/deals' ? 'Xem ưu đãi'
+      : classifiedDestination(destination)?.commentId ? 'Xem bình luận'
+      : classifiedDestination(destination) ? 'Xem tin' : destination === '/rao-vat' ? 'Xem bảng tin' : 'Xem đơn hàng';
     const tone = notice.kind === 'announcement_promotions' ? 'promotions'
       : notice.kind === 'announcement_news' ? 'news'
+      : prepaid ? 'wallet'
       : group ? 'group' : order ? 'order' : 'other';
-    const icon = tone === 'promotions' ? Tag : tone === 'news' ? Newspaper
+    const icon = tone === 'promotions' ? Tag : tone === 'news' ? Newspaper : tone === 'wallet' ? CreditCard
       : tone === 'group' ? UsersRound : tone === 'order' ? Package : Bell;
-    return { ...notice, destination, typeLabel, actionLabel, tone, icon, priority: !notice.readAt && order ? 0 : 1 };
+    return { ...notice, destination, typeLabel, actionLabel, tone, icon, priority: notice.readAt ? 2 : order ? 0 : 1 };
   });
   // Prioritize unread order activity without changing the server's recent window
   // or the relative order of notices inside either bucket.
   return props.expandedPage ? recent : recent.sort((a, b) => a.priority - b.priority);
 });
-const visibleNotices = computed(() => props.expandedPage && filter.value === 'unread'
+// The bell popup has its own two-way switch; the full page keeps the server-side topic filters.
+const popupTab = ref<'all' | 'unread'>('all');
+const visibleNotices = computed(() => (props.expandedPage ? filter.value === 'unread' : smartPopup && popupTab.value === 'unread')
   ? notices.value.filter(notice => !notice.readAt) : notices.value);
+const now = ref(Date.now());
+function formatAgo(value: string) {
+  const time = new Date(value).valueOf();
+  if (!Number.isFinite(time)) return '';
+  const minutes = Math.floor((now.value - time) / 60_000);
+  if (minutes < 1) return 'Vừa xong';
+  if (minutes < 60) return `${minutes} phút trước`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} giờ trước`;
+  const days = Math.floor(hours / 24);
+  return days < 7 ? `${days} ngày trước` : dateFormat.format(time).split(' ').at(-1) ?? '';
+}
 const dateFormat = new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'short', timeStyle: 'short' });
 const dayKeyFormat = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' });
 const dayTitleFormat = new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'long' });
@@ -95,6 +117,7 @@ let refreshQueued = false;
 let stopEvents: (() => void) | undefined;
 const isActive = (owner: number) => !disposed && connected.value && session === owner;
 
+function tick() { now.value = Date.now(); }
 function formatDate(value: string) {
   const date = new Date(value);
   return Number.isFinite(date.valueOf()) ? dateFormat.format(date) : '';
@@ -326,7 +349,7 @@ watch(connected, active => {
 onMounted(() => {
   refreshVisible();
   startEvents();
-  timer = window.setInterval(refreshVisible, refreshInterval);
+  timer = window.setInterval(() => { tick(); refreshVisible(); }, refreshInterval);
   document.addEventListener('visibilitychange', refreshVisible);
   window.addEventListener('online', refreshVisible);
   if (v2 && !props.expandedPage) window.addEventListener(receiptEvent, requestLiveRefresh);
@@ -374,8 +397,19 @@ onBeforeUnmount(() => {
             :aria-pressed="filter===option.key" :disabled="saving" @click="pickFilter(option.key)">{{ option.title }}</button>
         </div>
 
-        <div v-if="unread" class="notification-toolbar">
-          <button type="button" class="notification-action" :aria-disabled="saving || undefined" @click="markWithFocus($event)">
+        <div v-if="smartPopup && !expandedPage && snapshot?.items.length" class="notification-toolbar">
+          <div class="notification-tabs" role="group" aria-label="Lọc thông báo">
+            <button type="button" :aria-pressed="popupTab === 'all'" @click="popupTab = 'all'">Tất cả</button>
+            <button type="button" :aria-pressed="popupTab === 'unread'" @click="popupTab = 'unread'">
+              Chưa đọc<span v-if="unread" class="notification-tab-count" aria-hidden="true">{{ unread > 99 ? '99+' : unread }}</span>
+            </button>
+          </div>
+          <button v-if="unread" type="button" class="notification-action notification-read-all" :aria-disabled="saving || undefined" @click="markWithFocus($event)">
+            <CheckCheck :size="16" aria-hidden="true" /> Đánh dấu tất cả đã đọc
+          </button>
+        </div>
+        <div v-else-if="unread" class="notification-toolbar">
+          <button type="button" class="notification-action notification-read-all" :aria-disabled="saving || undefined" @click="markWithFocus($event)">
             <CheckCheck :size="16" aria-hidden="true" /> Đánh dấu tất cả đã đọc
           </button>
         </div>
@@ -389,22 +423,22 @@ onBeforeUnmount(() => {
           <div v-if="loading && !snapshot" class="notification-state" role="status">Đang tải thông báo…</div>
           <div v-else-if="snapshot && visibleNotices.length === 0" class="notification-state">
             <Bell :size="24" aria-hidden="true" />
-            <strong>{{ expandedPage && pageNumber > 1 ? 'Không còn thông báo ở trang này' : expandedPage && filter === 'unread' ? 'Không còn thông báo chưa đọc' : expandedPage && filter !== 'all' ? 'Không có thông báo trong mục này' : 'Chưa có thông báo' }}</strong>
+            <strong>{{ !expandedPage && popupTab === 'unread' ? 'Bạn đã đọc hết thông báo' : expandedPage && pageNumber > 1 ? 'Không còn thông báo ở trang này' : expandedPage && filter === 'unread' ? 'Không còn thông báo chưa đọc' : expandedPage && filter !== 'all' ? 'Không có thông báo trong mục này' : 'Chưa có thông báo' }}</strong>
             <span v-if="expandedPage && filter === 'news' && pageNumber === 1">Tin DOP Mart đã gửi đến tài khoản của bạn sẽ xuất hiện ở đây.</span>
-            <span v-else-if="!expandedPage || (filter === 'all' && pageNumber === 1)">Cập nhật đơn hàng và tin bạn đăng ký sẽ xuất hiện ở đây.</span>
+            <span v-else-if="!expandedPage ? popupTab === 'all' : (filter === 'all' && pageNumber === 1)">Cập nhật đơn hàng và tin bạn đăng ký sẽ xuất hiện ở đây.</span>
           </div>
           <ol v-else-if="visibleNotices.length" class="notification-list" :aria-label="expandedPage ? 'Lịch sử thông báo' : 'Thông báo gần đây'">
             <template v-for="(notice, index) in visibleNotices" :key="notice.id">
             <li v-if="v2 && expandedPage && formatDay(notice.createdAt) && (index === 0 || formatDay(visibleNotices[index-1].createdAt) !== formatDay(notice.createdAt))" class="v2-notice-day">
               <h3>{{ formatDay(notice.createdAt) }}</h3>
             </li>
-            <li class="notification-row" :class="{ 'notification-row--unread': !notice.readAt }" :data-v2-tone="v2 ? notice.tone : undefined">
-              <span v-if="v2" class="v2-notice-icon" aria-hidden="true"><component :is="notice.icon" :size="20" /></span>
+            <li class="notification-row" :class="{ 'notification-row--unread': !notice.readAt }" :data-tone="notice.tone" :data-v2-tone="v2 ? notice.tone : undefined">
+              <span class="notification-icon" :class="{ 'v2-notice-icon': v2 }" aria-hidden="true"><component :is="notice.icon" :size="20" /></span>
               <div class="notification-row-copy">
                 <div class="notification-meta">
                   <span v-if="notice.typeLabel" class="notification-type">{{ notice.typeLabel }}</span>
+                  <time v-if="formatDate(notice.createdAt)" :datetime="notice.createdAt" :title="formatDate(notice.createdAt)">{{ expandedPage || !smartPopup ? formatDate(notice.createdAt) : formatAgo(notice.createdAt) }}</time>
                   <span v-if="!notice.readAt" class="notification-unread-label">Chưa đọc</span>
-                  <time v-if="formatDate(notice.createdAt)" :datetime="notice.createdAt">{{ formatDate(notice.createdAt) }}</time>
                 </div>
                 <strong>{{ notice.title }}</strong>
                 <p>{{ notice.body }}</p>
@@ -500,32 +534,76 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 14px 18px 10px;
+  padding: 16px 16px 10px 18px;
 }
 .notification-heading { min-width: 0; }
 .notification-head h2 {
   margin: 0;
-  font: 750 23px/1.25 var(--font-heading);
+  font: 800 20px/1.25 var(--font-heading);
 }
 .notification-subtitle {
-  margin: 2px 0 0;
+  margin: 1px 0 0;
   color: var(--commerce-muted);
+  font-size: 13px;
 }
 .notification-close,
 .notification-read {
   display: grid;
   flex-shrink: 0;
-  width: 44px;
-  height: 44px;
+  width: 36px;
+  height: 36px;
   padding: 0;
   place-items: center;
-  border: 1px solid var(--commerce-line);
+  border: 1px solid transparent;
   border-radius: var(--commerce-control-radius);
-  background: var(--commerce-paper);
+  background: transparent;
   color: var(--commerce-ink);
   cursor: pointer;
 }
-.notification-toolbar { padding: 0 18px; }
+.notification-read { border-color: var(--commerce-line); color: var(--commerce-muted); }
+.notification-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  padding: 0 14px 10px 18px;
+}
+.notification-tabs {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--commerce-control-radius);
+  background: var(--commerce-neutral);
+}
+.notification-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: calc(var(--commerce-control-radius) - 3px);
+  background: transparent;
+  color: var(--commerce-muted);
+  font: 650 13px/1.2 var(--font-body);
+  cursor: pointer;
+}
+.notification-tabs button[aria-pressed='true'] {
+  border-color: var(--commerce-line);
+  background: var(--commerce-paper);
+  color: var(--commerce-ink);
+}
+.notification-tabs button:focus-visible { outline: 2px solid var(--commerce-focus); outline-offset: 1px; }
+.notification-tab-count {
+  min-width: 18px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: var(--commerce-action);
+  color: var(--commerce-paper);
+  font: 700 12px/1.3 var(--font-body);
+  text-align: center;
+}
 .notification-footer {
   flex-shrink: 0;
   padding: 3px 12px;
@@ -534,8 +612,8 @@ onBeforeUnmount(() => {
 .notification-action {
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
-  padding: 0 6px;
+  min-height: 36px;
+  padding: 0 8px;
   gap: 6px;
   border: 0;
   border-radius: var(--commerce-control-radius);
@@ -546,6 +624,7 @@ onBeforeUnmount(() => {
   text-decoration: none;
   cursor: pointer;
 }
+.notification-footer .notification-action { width: 100%; justify-content: center; }
 .notification-action:hover,
 .notification-close:hover,
 .notification-read:hover {
@@ -590,27 +669,77 @@ onBeforeUnmount(() => {
   list-style: none;
 }
 .notification-row {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 11px 18px;
+  position: relative;
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px;
+  padding: 12px 14px 12px 18px;
   border-block-end: 1px solid var(--commerce-line);
 }
 .notification-row:last-child { border-block-end: 0; }
-.notification-row--unread { background: var(--commerce-neutral); }
+.notification-row--unread {
+  background: color-mix(in srgb, var(--commerce-action) 5%, var(--commerce-paper));
+}
+.notification-row--unread::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 3px;
+  background: var(--commerce-action);
+}
+.notification-icon {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--commerce-neutral);
+  color: var(--commerce-muted);
+}
+.notification-row--unread .notification-icon { color: var(--commerce-ink); }
+.notification-row[data-tone='order'] .notification-icon,
+.notification-row[data-tone='promotions'] .notification-icon {
+  background: var(--commerce-action-soft);
+  color: var(--commerce-action);
+}
+.notification-row[data-tone='group'] .notification-icon {
+  background: var(--commerce-success-bg);
+  color: var(--commerce-success);
+}
 .notification-row-copy { min-width: 0; overflow-wrap: anywhere; }
-.notification-row-copy strong { display: block; }
-.notification-row-copy p { margin: 3px 0 0; color: var(--commerce-muted); }
-.notification-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; font-size: 12px; }
-.notification-type { font-weight: 650; }
+.notification-row-copy strong { display: block; font-weight: 650; line-height: 1.35; }
+.notification-row--unread .notification-row-copy strong { font-weight: 800; }
+.notification-row-copy p {
+  display: -webkit-box;
+  margin: 2px 0 0;
+  overflow: hidden;
+  color: var(--commerce-muted);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+.notification-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+  margin-block-end: 1px;
+  font-size: 12px;
+}
+.notification-type { color: var(--commerce-ink); font-weight: 650; }
 .notification-meta time { color: var(--commerce-muted); }
 .notification-unread-label {
-  color: var(--commerce-action);
-  font-size: 12px;
-  font-weight: 700;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
-.notification-row .notification-action { margin-inline-start: -6px; }
+.notification-row .notification-action { margin-block-start: 2px; margin-inline-start: -8px; }
+.notification-row .notification-read { margin-block-start: -2px; }
 @media (max-width: 767px) {
   .storefront-notifications {
     inset: auto 0 0;
@@ -623,5 +752,11 @@ onBeforeUnmount(() => {
     max-height: min(calc(100dvh - 16px), 640px);
     padding-block-end: env(safe-area-inset-bottom, 0px);
   }
+  .notification-close,
+  .notification-read { width: 44px; height: 44px; }
+  .notification-tabs button,
+  .notification-action { min-height: 44px; }
+  .notification-row { gap: 10px; padding-inline: 14px 8px; }
+  .notification-toolbar { padding-inline: 14px 8px; }
 }
 </style>
