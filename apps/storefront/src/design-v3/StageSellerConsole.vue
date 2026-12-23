@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useSellerDesktopWorkspace } from '../composables/useSellerDesktopWorkspace';
 import SellerDiscardDialog from '../components/seller/SellerDiscardDialog.vue';
 import SellerVoucherList from '../components/seller/SellerVoucherList.vue';
 import SellerWorkspaceHeader from '../components/seller/SellerWorkspaceHeader.vue';
@@ -9,76 +10,30 @@ import { useSellerStatistics, sellerReportPeriods, sellerCount, sellerReportUnit
 import CustomerNav from '../components/common/CustomerNav.vue';
 import { request, connected } from '../services/customer';
 import { RouterLink, onBeforeRouteLeave, useRouter, useRoute } from 'vue-router';
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { watch } from 'vue';
 import { auth } from '../stores/auth';
 import { sellerArtworkUrl } from '../utils/sellerArtwork';
 import { resolveApiBaseUrl } from '../utils/apiBase';
-import { useSellerConsole, sellerStatus, sellerOrderActions, sellerVnd, sellerDate, sellerSections, importActionLabels } from '../composables/useSellerConsole';
+import { useSellerConsole, sellerStatus, sellerOrderActions, sellerVnd, sellerDate, importActionLabels } from '../composables/useSellerConsole';
 import '../assets/styles-v3/pages/seller-console.css';
 
 const router=useRouter(), route=useRoute();
 watch(connected,value=>{if(!value)void router.replace({name:'login',query:{redirect:route.fullPath}});});
 const imageUrl = (raw: unknown, kind: 'logo' | 'product') => sellerArtworkUrl(raw, kind, resolveApiBaseUrl(import.meta.env.VITE_API_BASE_URL));
+const seller = useSellerConsole(request, undefined, () => route.name === 'seller' ? route.query.order : null);
 const { confirmLeave, refreshVoucherUsage, voucherUsageBusy, voucherUsageFailed, discardAction, keepDraft, discardDraft, requestCloseDraft, reloadSeller, importOpen, importText, importBusy, importError, importPreview, startImport, downloadImportTemplate, downloadImportDrafts, draftExportPart, draftExportParts, importTextChanged, previewImportPaste, previewImportFile, commitImport,
     data,categories,orderPane,orderGroups,selectOrderPane,productSearch,productState,filteredProducts,history,historyPages,historyBusy,historyError,historySearch,historyQuery,loadHistory,searchHistory,queue,focusedOrderId,linkedOrderMissing,tab,loading,saving,error,notice,needsRefresh,shop,canOperate,canSeeOrders,ownerPaused,profile,productDraft,stockProduct,
     voucherDraft,orderAction,stock,load,clearDrafts,selectSection,saveProfile,editProduct,editStock,addUnit,
-    saveProduct,saveStock,uploadImage,editVoucher,saveVoucher,confirmAction,saveOrder,freeStock } = useSellerConsole(request, undefined, () => route.name === 'seller' ? route.query.order : null);
+    saveProduct,uploadImage,editVoucher,saveVoucher,confirmAction,saveOrder,freeStock } = seller;
 onBeforeRouteLeave(() => !connected.value || confirmLeave());
 const { period:statsPeriod, report:statsReport, busy:statsBusy, error:statsError, load:loadStats, rangeLabel } =
   useSellerStatistics(request, () => tab.value === 'statistics' && canSeeOrders.value);
-// Desktop presentation only. Drafts, mutations and the discard guard stay in the shared console.
-const desktopQuery = window.matchMedia('(min-width: 1024px)');
-const desktop = ref(desktopQuery.matches);
-function updateViewport() { desktop.value = desktopQuery.matches; }
-onMounted(() => desktopQuery.addEventListener('change', updateViewport));
-onBeforeUnmount(() => desktopQuery.removeEventListener('change', updateViewport));
-
-const preferenceKey = computed(() => shop.value && auth.profile.email
-  ? 'dop-v3-seller-tab:' + JSON.stringify([auth.profile.email, shop.value.id])
-  : null);
-let initialTabResolved = false;
-watch([loading, canOperate, data], ([busy, operating, view]) => {
-  if (busy || !view || initialTabResolved) return;
-  initialTabResolved = true;
-  if (!desktop.value || !operating || route.query.order || tab.value !== 'profile') return;
-  let preferred: string | null = null;
-  try {
-    if (preferenceKey.value) preferred = localStorage.getItem(preferenceKey.value);
-  } catch { /* Storage is optional. */ }
-  selectSection(sellerSections.find(section => section.id === preferred)?.id ?? 'products');
-}, { flush: 'post' });
-watch(tab, (section) => {
-  if (!desktop.value || !canOperate.value || !preferenceKey.value || route.query.order) return;
-  try { localStorage.setItem(preferenceKey.value, section); } catch { /* Storage is optional. */ }
+const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openStock, submitStock } = useSellerDesktopWorkspace(seller, {
+  preferenceKey: () => shop.value && auth.profile.email
+    ? 'dop-v3-seller-tab:' + JSON.stringify([auth.profile.email, shop.value.id]) : null,
+  hasOrderLink: () => Boolean(route.query.order),
+  reloadButtonId: 'v3-seller-refresh',
 });
-
-const editorActive = computed(() => Boolean(productDraft.value || stockProduct.value));
-const editorSurface = ref<HTMLElement | null>(null);
-const desktopEditor = computed(() => desktop.value && editorActive.value);
-let returnFocus: HTMLElement | null = null;
-function openProduct(row?: Parameters<typeof editProduct>[0]) {
-  returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-  editProduct(row);
-}
-function openStock(row: Parameters<typeof editStock>[0]) {
-  returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-  editStock(row);
-}
-watch(editorSurface, (surface) => {
-  if (surface instanceof HTMLDialogElement && !surface.open) surface.showModal();
-}, { flush: 'post' });
-watch([editorActive, saving, loading, discardAction], async ([active, writing, busy, confirming]) => {
-  if (active || writing || busy || confirming || !returnFocus) return;
-  const trigger = returnFocus;
-  returnFocus = null;
-  // Both native dialogs must leave the top layer before the table can receive focus.
-  await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
-  if (!desktop.value || tab.value !== 'products' || editorActive.value || discardAction.value) return;
-  const visible = trigger !== document.body && trigger.isConnected && trigger.getClientRects().length
-    && !trigger.matches(':disabled,[aria-disabled="true"]');
-  const fallback = document.getElementById(needsRefresh.value ? 'v3-seller-refresh' : 'seller-stock-filter');
-  (visible ? trigger : fallback)?.focus({ preventScroll: true });
-}, { flush: 'post' });
 </script>
 
 
@@ -230,7 +185,7 @@ watch([editorActive, saving, loading, discardAction], async ([active, writing, b
                     <div class="v2-seller-controls v2-seller-wide"><button class="purchase-btn purchase-btn-primary" type="submit">Lưu sản phẩm</button><button v-if="!desktop" type="button" class="purchase-btn purchase-btn-outline" @click="requestCloseDraft">Đóng</button></div>
                   </fieldset>
                 </form>
-                <form v-if="stockProduct" class="v2-seller-editor" @submit.prevent="saveStock">
+                <form v-if="stockProduct" class="v2-seller-editor" @submit.prevent="submitStock">
                   <h3 v-if="!desktop">Điều chỉnh tồn: {{ stockProduct.name }}</h3>
                   <p>Hiện có {{ stockProduct.inventory?.quantity ?? 0 }}, giữ chỗ {{ stockProduct.inventory?.reservedQuantity ?? 0 }}, khả dụng {{ freeStock(stockProduct) }} {{ stockProduct.unit }}.</p>
                   <fieldset class="v2-seller-fields" :disabled="loading || saving || needsRefresh">

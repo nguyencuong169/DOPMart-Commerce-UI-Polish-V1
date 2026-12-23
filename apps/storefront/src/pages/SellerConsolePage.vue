@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useSellerDesktopWorkspace } from '../composables/useSellerDesktopWorkspace';
 import SellerDiscardDialog from '../components/seller/SellerDiscardDialog.vue';
 import SellerVoucherList from '../components/seller/SellerVoucherList.vue';
 import SellerWorkspaceHeader from '../components/seller/SellerWorkspaceHeader.vue';
@@ -11,6 +12,7 @@ import CustomerNav from '../components/common/CustomerNav.vue';
 import { request, connected } from '../services/customer';
 import { onBeforeRouteLeave, useRouter, useRoute } from 'vue-router';
 import { watch } from 'vue';
+import { auth } from '../stores/auth';
 import { sellerArtworkUrl } from '../utils/sellerArtwork';
 import { resolveApiBaseUrl } from '../utils/apiBase';
 import { useSellerConsole, sellerStatus, sellerOrderActions, sellerVnd, sellerDate, importActionLabels } from '../composables/useSellerConsole';
@@ -19,13 +21,20 @@ import '../assets/styles/pages/seller-console.css';
 const router=useRouter(), route=useRoute();
 watch(connected,value=>{if(!value)void router.replace({name:'login',query:{redirect:route.fullPath}});});
 const imageUrl = (raw: unknown, kind: 'logo' | 'product') => sellerArtworkUrl(raw, kind, resolveApiBaseUrl(import.meta.env.VITE_API_BASE_URL));
+const seller = useSellerConsole(request, undefined, () => route.name === 'seller' ? route.query.order : null);
 const { confirmLeave, refreshVoucherUsage, voucherUsageBusy, voucherUsageFailed, discardAction, keepDraft, discardDraft, requestCloseDraft, reloadSeller, importOpen, importText, importBusy, importError, importPreview, startImport, downloadImportTemplate, downloadImportDrafts, draftExportPart, draftExportParts, importTextChanged, previewImportPaste, previewImportFile, commitImport,
     data,categories,orderPane,orderGroups,selectOrderPane,productSearch,productState,filteredProducts,history,historyPages,historyBusy,historyError,historySearch,historyQuery,loadHistory,searchHistory,queue,focusedOrderId,linkedOrderMissing,tab,loading,saving,error,notice,needsRefresh,shop,canOperate,canSeeOrders,ownerPaused,profile,productDraft,stockProduct,
     voucherDraft,orderAction,stock,load,clearDrafts,selectSection,saveProfile,editProduct,editStock,addUnit,
-    saveProduct,saveStock,uploadImage,editVoucher,saveVoucher,confirmAction,saveOrder,freeStock } = useSellerConsole(request, undefined, () => route.name === 'seller' ? route.query.order : null);
+    saveProduct,uploadImage,editVoucher,saveVoucher,confirmAction,saveOrder,freeStock } = seller;
 onBeforeRouteLeave(() => !connected.value || confirmLeave());
 const { period:statsPeriod, report:statsReport, busy:statsBusy, error:statsError, load:loadStats, rangeLabel } =
   useSellerStatistics(request, () => tab.value === 'statistics' && canSeeOrders.value);
+const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openStock, submitStock } = useSellerDesktopWorkspace(seller, {
+  preferenceKey: () => shop.value && auth.profile.email
+    ? 'dop-v1-seller-tab:' + JSON.stringify([auth.profile.email, shop.value.id]) : null,
+  hasOrderLink: () => Boolean(route.query.order),
+  reloadButtonId: 'v1-seller-refresh',
+});
 </script>
 
 <template>
@@ -39,12 +48,12 @@ const { period:statsPeriod, report:statsReport, busy:statsBusy, error:statsError
     <SellerWorkspaceHeader :name="shop?.name" :logo="imageUrl(shop?.logoPath, 'logo')"
       :status="shop?.status" :paused="shop?.ownerPaused" :can-operate="canOperate" :can-see-orders="canSeeOrders"
       :saving="saving" :active="tab" :pending="queue?.pending ?? 0" @navigate="selectSection" />
-  <p v-if="error" class="seller-error" role="alert">{{ error }}</p>
+  <p v-if="error && !desktopEditor" class="seller-error" role="alert">{{ error }}</p>
   <p v-if="notice" class="seller-note" role="status">{{ notice }}</p>
   <p v-if="linkedOrderMissing" id="seller-order-link-fallback" class="seller-order-link" tabindex="-1" role="status">Không tìm thấy đơn được liên kết trong danh sách của bạn.</p>
   <div v-if="loading" class="seller-controls" role="status">Đang tải gian hàng…</div>
   <div v-else-if="needsRefresh" class="seller-controls">
-    <button type="button" class="purchase-btn purchase-btn-outline" :disabled="saving" @click="reloadSeller">Tải lại dữ liệu</button>
+    <button id="v1-seller-refresh" type="button" class="purchase-btn purchase-btn-outline" :disabled="saving" @click="reloadSeller">Tải lại dữ liệu</button>
   </div>
 
   <template v-if="data">
@@ -88,7 +97,7 @@ const { period:statsPeriod, report:statsReport, busy:statsBusy, error:statsError
     <section v-else-if="tab === 'products'" class="purchase-panel seller-panel seller-products-panel">
       <SellerProductTools v-model:query="productSearch" v-model:state="productState"
         :total="data.products?.length ?? 0" :shown="filteredProducts.length" :busy="loading || saving || needsRefresh"
-        @create="editProduct()" @import="startImport" />
+        @create="openProduct()" @import="startImport" />
       <section v-if="importOpen" class="seller-editor" aria-labelledby="seller-import-heading" :aria-busy="importBusy || saving">
         <h3 id="seller-import-heading">Nhập nhanh sản phẩm</h3>
         <p>Mã do hệ thống cấp. Mẫu tạo mới để trống mã; tệp cập nhật đã điền mã của sản phẩm đang ẩn. Không đổi tồn, ảnh hay trạng thái bán.</p>
@@ -136,44 +145,57 @@ const { period:statsPeriod, report:statsReport, busy:statsBusy, error:statsError
           <button type="button" class="purchase-btn purchase-btn-primary" :disabled="!importPreview.reviewToken || saving || loading || needsRefresh" @click="commitImport">Xác nhận lưu nháp</button>
         </template>
       </section>
-      <form v-if="productDraft" class="seller-editor" @submit.prevent="saveProduct">
-        <h3>{{ productDraft.id ? 'Sửa sản phẩm' : 'Sản phẩm mới' }}</h3>
-        <fieldset class="seller-fields" :disabled="loading || saving || needsRefresh">
-          <label>Tên sản phẩm <input id="seller-product-name" v-model.trim="productDraft.name" required maxlength="160" /></label>
-          <label>Danh mục <select v-model="productDraft.category" required><option disabled value="">Chọn danh mục</option><option v-for="category in categories" :key="category.id" :value="category.id">{{ category.name }}</option></select></label>
-          <label>Đơn vị cơ sở <input v-model.trim="productDraft.unit" required maxlength="40" /></label>
-          <label>Giá đơn vị cơ sở (đ) <input v-model.number="productDraft.price" type="number" min="1" max="100000000" step="1" required /></label>
-          <label>Giá trước giảm (đ, tùy chọn) <input v-model.number="productDraft.oldPrice" type="number" min="1" max="100000000" step="1" /></label>
-          <label>Thương hiệu <input v-model.trim="productDraft.brand" maxlength="100" /></label>
-          <label class="seller-check"><input v-model="productDraft.active" type="checkbox" /> Hiển thị để bán khi có hàng</label>
-          <label class="seller-wide">Mô tả sản phẩm <textarea v-model.trim="productDraft.desc" rows="2" maxlength="1500" /></label>
-          <div class="seller-wide seller-unit-editor">
-            <h4>Quy cách bán</h4>
-            <p>Đơn vị cơ sở dùng giá ở trên. Thêm lốc hoặc gói nhiều món tại đây; hệ số đã lưu không thể thay đổi.</p>
-            <div v-for="(unit, i) in productDraft.units" :key="unit.id ?? i" class="seller-unit-row" v-show="!unit.id || unit.multiplier !== 1">
-              <label>Tên quy cách <input v-model.trim="unit.name" required maxlength="40" /></label>
-              <label>Số đơn vị <input v-model.number="unit.multiplier" type="number" :min="unit.id && unit.multiplier === 1 ? 1 : 2" max="10000" step="1" required :readonly="Boolean(unit.id)" /></label>
-              <label>Giá (đ) <input v-model.number="unit.price" type="number" min="1" max="100000000" step="1" required /></label>
-              <label>Giá trước giảm (đ) <input v-model.number="unit.oldPrice" type="number" min="1" max="100000000" step="1" /></label>
-              <button type="button" class="purchase-btn purchase-btn-outline" v-if="!unit.id" @click="productDraft.units?.splice(i, 1)">Bỏ quy cách</button>
-            </div>
-            <button type="button" class="purchase-btn purchase-btn-outline" :disabled="(productDraft.units?.length ?? 0) >= 11" @click="addUnit">Thêm quy cách</button>
+      <component v-if="editorActive" :is="desktop ? 'dialog' : 'div'" ref="editorSurface"
+        class="seller-desktop-editor" :aria-labelledby="desktop ? 'seller-desktop-editor-title' : undefined"
+        :aria-busy="desktop && saving ? true : undefined" @keydown.esc.stop @cancel.prevent="requestCloseDraft">
+        <header v-if="desktop" class="seller-desktop-editor-head">
+          <div>
+            <p>Sản phẩm &amp; tồn kho</p>
+            <h2 id="seller-desktop-editor-title">{{ stockProduct ? 'Điều chỉnh tồn' : productDraft?.id ? 'Sửa sản phẩm' : 'Sản phẩm mới' }}</h2>
+            <p v-if="stockProduct || productDraft?.id">{{ stockProduct?.name ?? productDraft?.name }}</p>
           </div>
-          <div class="seller-controls seller-wide"><button class="purchase-btn purchase-btn-primary" type="submit">Lưu sản phẩm</button><button type="button" class="purchase-btn purchase-btn-outline" @click="requestCloseDraft">Đóng</button></div>
-        </fieldset>
-      </form>
-      <form v-if="stockProduct" class="seller-editor" @submit.prevent="saveStock">
-        <h3>Điều chỉnh tồn: {{ stockProduct.name }}</h3>
-        <p>Hiện có {{ stockProduct.inventory?.quantity ?? 0 }}, giữ chỗ {{ stockProduct.inventory?.reservedQuantity ?? 0 }}, khả dụng {{ freeStock(stockProduct) }} {{ stockProduct.unit }}.</p>
-        <fieldset class="seller-fields" :disabled="loading || saving || needsRefresh">
-          <label>Số lượng thay đổi <input id="seller-stock-delta" v-model.number="stock.delta" type="number" step="1" required :min="-freeStock(stockProduct)" /><small>Số dương để nhập, số âm để giảm tồn khả dụng.</small></label>
-          <label>Lý do <input v-model.trim="stock.reason" required maxlength="180" /></label>
-          <div class="seller-controls seller-wide"><button class="purchase-btn purchase-btn-primary" type="submit" :disabled="!stock.delta">Xác nhận cập nhật tồn</button><button type="button" class="purchase-btn purchase-btn-outline" @click="requestCloseDraft">Đóng</button></div>
-        </fieldset>
-      </form>
-      <SellerProductList :items="filteredProducts" :has-products="Boolean(data.products?.length)"
+          <button type="button" class="purchase-btn purchase-btn-outline" :disabled="saving" @click="requestCloseDraft">Đóng</button>
+        </header>
+        <p v-if="desktop && error" class="seller-error" role="alert">{{ error }}</p>
+        <form v-if="productDraft" class="seller-editor" @submit.prevent="saveProduct">
+          <h3 v-if="!desktop">{{ productDraft.id ? 'Sửa sản phẩm' : 'Sản phẩm mới' }}</h3>
+          <fieldset class="seller-fields" :disabled="loading || saving || needsRefresh">
+            <label>Tên sản phẩm <input id="seller-product-name" v-model.trim="productDraft.name" required maxlength="160" /></label>
+            <label>Danh mục <select v-model="productDraft.category" required><option disabled value="">Chọn danh mục</option><option v-for="category in categories" :key="category.id" :value="category.id">{{ category.name }}</option></select></label>
+            <label>Đơn vị cơ sở <input v-model.trim="productDraft.unit" required maxlength="40" /></label>
+            <label>Giá đơn vị cơ sở (đ) <input v-model.number="productDraft.price" type="number" min="1" max="100000000" step="1" required /></label>
+            <label>Giá trước giảm (đ, tùy chọn) <input v-model.number="productDraft.oldPrice" type="number" min="1" max="100000000" step="1" /></label>
+            <label>Thương hiệu <input v-model.trim="productDraft.brand" maxlength="100" /></label>
+            <label class="seller-check"><input v-model="productDraft.active" type="checkbox" /> Hiển thị để bán khi có hàng</label>
+            <label class="seller-wide">Mô tả sản phẩm <textarea v-model.trim="productDraft.desc" rows="2" maxlength="1500" /></label>
+            <div class="seller-wide seller-unit-editor">
+              <h4>Quy cách bán</h4>
+              <p>Đơn vị cơ sở dùng giá ở trên. Thêm lốc hoặc gói nhiều món tại đây; hệ số đã lưu không thể thay đổi.</p>
+              <div v-for="(unit, i) in productDraft.units" :key="unit.id ?? i" class="seller-unit-row" v-show="!unit.id || unit.multiplier !== 1">
+                <label>Tên quy cách <input v-model.trim="unit.name" required maxlength="40" /></label>
+                <label>Số đơn vị <input v-model.number="unit.multiplier" type="number" :min="unit.id && unit.multiplier === 1 ? 1 : 2" max="10000" step="1" required :readonly="Boolean(unit.id)" /></label>
+                <label>Giá (đ) <input v-model.number="unit.price" type="number" min="1" max="100000000" step="1" required /></label>
+                <label>Giá trước giảm (đ) <input v-model.number="unit.oldPrice" type="number" min="1" max="100000000" step="1" /></label>
+                <button type="button" class="purchase-btn purchase-btn-outline" v-if="!unit.id" @click="productDraft.units?.splice(i, 1)">Bỏ quy cách</button>
+              </div>
+              <button type="button" class="purchase-btn purchase-btn-outline" :disabled="(productDraft.units?.length ?? 0) >= 11" @click="addUnit">Thêm quy cách</button>
+            </div>
+            <div class="seller-controls seller-wide"><button class="purchase-btn purchase-btn-primary" type="submit">Lưu sản phẩm</button><button v-if="!desktop" type="button" class="purchase-btn purchase-btn-outline" @click="requestCloseDraft">Đóng</button></div>
+          </fieldset>
+        </form>
+        <form v-if="stockProduct" class="seller-editor" @submit.prevent="submitStock">
+          <h3 v-if="!desktop">Điều chỉnh tồn: {{ stockProduct.name }}</h3>
+          <p>Hiện có {{ stockProduct.inventory?.quantity ?? 0 }}, giữ chỗ {{ stockProduct.inventory?.reservedQuantity ?? 0 }}, khả dụng {{ freeStock(stockProduct) }} {{ stockProduct.unit }}.</p>
+          <fieldset class="seller-fields" :disabled="loading || saving || needsRefresh">
+            <label>Số lượng thay đổi <input id="seller-stock-delta" v-model.number="stock.delta" type="number" step="1" required :min="-freeStock(stockProduct)" /><small>Số dương để nhập, số âm để giảm tồn khả dụng.</small></label>
+            <label>Lý do <input v-model.trim="stock.reason" required maxlength="180" /></label>
+            <div class="seller-controls seller-wide"><button class="purchase-btn purchase-btn-primary" type="submit" :disabled="!stock.delta">Xác nhận cập nhật tồn</button><button v-if="!desktop" type="button" class="purchase-btn purchase-btn-outline" @click="requestCloseDraft">Đóng</button></div>
+          </fieldset>
+        </form>
+      </component>
+      <SellerProductList :desktop-stock-action="desktop" :items="filteredProducts" :has-products="Boolean(data.products?.length)"
         :busy="loading || saving || needsRefresh" :editing="Boolean(productDraft)" :free-stock="freeStock"
-        :photo="(path) => imageUrl(path, 'product')" @edit="editProduct" @stock="editStock" @photo="uploadImage" />
+        :photo="(path) => imageUrl(path, 'product')" @edit="openProduct" @stock="openStock" @photo="uploadImage" />
     </section>
 
     <section v-else-if="tab === 'statistics'" class="purchase-panel seller-panel seller-statistics" aria-labelledby="seller-stat-title" :aria-busy="statsBusy">
@@ -290,7 +312,7 @@ const { period:statsPeriod, report:statsReport, busy:statsBusy, error:statsError
             <h3 id="seller-order-review" tabindex="-1">Xác nhận: {{ sellerOrderActions[order.status]?.[orderAction.status] }}</h3>
             <p v-if="orderAction.status === 'cancelled'">Hủy phần đơn của quầy và giải phóng hàng đang giữ cho phần đơn này.</p>
             <p v-else-if="orderAction.status === 'completed'">Xác nhận chỉ khi khách đã nhận hàng. Tồn thực sẽ giảm theo các món đã giao.</p>
-            <div class="seller-controls"><button type="button" class="purchase-btn purchase-btn-primary" :disabled="loading || saving || needsRefresh" @click="saveOrder">Xác nhận</button><button type="button" class="purchase-btn purchase-btn-outline" :disabled="saving" @click="clearDrafts">Quay lại</button></div>
+            <div class="seller-controls"><button type="button" class="purchase-btn purchase-btn-primary" :disabled="loading || saving || needsRefresh" :class="{ 'seller-confirm-cancel': desktop && orderAction.status === 'cancelled' }" @click="saveOrder">{{ desktop && orderAction.status === 'cancelled' ? 'Hủy phần đơn' : 'Xác nhận' }}</button><button type="button" class="purchase-btn purchase-btn-outline" :disabled="saving" @click="clearDrafts">Quay lại</button></div>
           </div>
           <div v-else class="seller-controls">
             <button type="button" class="purchase-btn" :class="status === 'cancelled' ? 'purchase-btn-outline' : 'purchase-btn-primary'" v-for="(label,status) in sellerOrderActions[order.status]" :key="status"

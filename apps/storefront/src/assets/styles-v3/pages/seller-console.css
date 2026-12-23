@@ -505,21 +505,21 @@
     .v2-seller-stage .v2-seller-board :is(.seller-product-columns,.seller-product-row) {
       grid-template-columns:minmax(0,1.6fr) minmax(5.7rem,.75fr) minmax(7rem,1fr) minmax(5.25rem,.65fr) 12.75rem;
     }
-    .v2-seller-stage .v2-seller-board .seller-action-pop .v3-seller-stock-in-menu { display:none; }
+    .v2-seller-stage .v2-seller-board .seller-action-pop .seller-stock-overflow { display:none; }
     .v2-seller-stage .v2-seller-board .seller-product-row-actions .seller-use-button { font-size:var(--v2-stage-label-size); }
     .v2-seller-stage .v2-seller-board .seller-product-price { white-space:normal; overflow-wrap:anywhere; }
     .v2-seller-stage .v2-seller-board .seller-product-price small { display:block; line-height:1.3; }
-    .v2-seller-stage .v2-seller-board :is(.seller-price-separator,.v3-seller-stock-short) { display:none; }
+    .v2-seller-stage .v2-seller-board :is(.seller-price-separator,.seller-stock-short) { display:none; }
   }
   @container seller-workspace (650px <= width < 800px) {
     .v2-seller-stage .v2-seller-board :is(.seller-product-columns,.seller-product-row) {
       grid-template-columns:minmax(0,1.6fr) minmax(5.25rem,.75fr) minmax(6.4rem,1fr) minmax(5.25rem,.65fr) 10.25rem;
       column-gap:9px;
     }
-    .v2-seller-stage .v2-seller-board .v3-seller-stock-long { display:none; }
-    .v2-seller-stage .v2-seller-board .v3-seller-stock-short { display:inline; }
+    .v2-seller-stage .v2-seller-board .seller-stock-long { display:none; }
+    .v2-seller-stage .v2-seller-board .seller-stock-short { display:inline; }
   }
   @container seller-workspace (max-width:649px) {
-    .v2-seller-stage .v2-seller-board .seller-product-row-actions .v3-seller-stock-action { display:none; }
+    .v2-seller-stage .v2-seller-board .seller-product-row-actions .seller-stock-quick { display:none; }
   }
 }

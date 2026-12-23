@@ -532,7 +532,7 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
     resetImportReview();
     await mutate('/seller/products/import/commit','POST',{rows,reviewToken},'Đã lưu sản phẩm nháp.',closeImport);
   }
-  async function saveStock() {
+  async function saveStock({ restoreFilterFocus = true } = {}) {
     const row = stockProduct.value; if (!row || !stock.delta) return;
     const attempt = {...stock,expectedQuantity:row.inventory?.quantity ?? 0,expectedReservedQuantity:row.inventory?.reservedQuantity ?? 0};
     const fingerprint = JSON.stringify([row.id,attempt]);
@@ -540,7 +540,7 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
     await mutate('/seller/products/'+encodeURIComponent(row.id)+'/stock','POST',
       {...attempt,key:requests.get(fingerprint)!},
       'Đã cập nhật số lượng.',()=>{ requests.delete(fingerprint);clearDrafts(); });
-    if (alive && !needsRefresh.value && !stockProduct.value && tab.value === 'products') {
+    if (restoreFilterFocus && alive && !needsRefresh.value && !stockProduct.value && tab.value === 'products') {
       await focusEditor('seller-stock-filter');
     }
 

@@ -38,13 +38,13 @@ const emit = defineEmits<{
         <span class="seller-product-status" :data-status="sellerProductStatus(item)">{{ sellerProductStatuses[sellerProductStatus(item)] }}</span>
         <div class="seller-product-row-actions">
           <button class="seller-use-button seller-wide-action" type="button" :disabled="busy" @click="emit('edit', item)">Sửa</button>
-          <button v-if="desktopStockAction" class="seller-use-button seller-wide-action v3-seller-stock-action" type="button"
+          <button v-if="desktopStockAction" class="seller-use-button seller-wide-action seller-stock-quick" type="button"
             :disabled="busy" aria-label="Điều chỉnh tồn" @click="emit('stock', item)">
-            <span class="v3-seller-stock-long">Điều chỉnh tồn</span><span class="v3-seller-stock-short">Chỉnh tồn</span>
+            <span class="seller-stock-long">Điều chỉnh tồn</span><span class="seller-stock-short">Chỉnh tồn</span>
           </button>
           <SellerActionMenu :label="'Thao tác ' + item.name" :disabled="busy">
             <button class="seller-narrow-action" type="button" :disabled="busy" @click="emit('edit', item)">Sửa</button>
-            <button type="button" :class="{ 'v3-seller-stock-in-menu': desktopStockAction }" :disabled="busy" @click="emit('stock', item)">Điều chỉnh tồn</button>
+            <button type="button" :class="{ 'seller-stock-overflow': desktopStockAction }" :disabled="busy" @click="emit('stock', item)">Điều chỉnh tồn</button>
             <SellerImagePicker :label="'Đổi ảnh ' + item.name" :disabled="busy" @select="emit('photo', $event, item.id)" />
           </SellerActionMenu>
         </div>
