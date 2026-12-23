@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { packCardMotif, packCardWord, packCardPaint, packComboStagePaint } from '../src/design-v3/packCardDesign';
+import { packCardMotif, packCardWord, packCardPaint, packComboStagePaint, arrangeComboCardPacks } from '../src/design-v3/packCardDesign';
 import { packFamily, stageTone } from '../src/design-v3/packTone';
 
 const product = (id:string, file:string, name='Sản phẩm', category='drinks') => ({
@@ -55,5 +55,30 @@ describe('V3 common pack stage', () => {
     // path; neither instance may inherit the old SKU's yellow.
     expect(packFamily(product('sku-04990','new-artwork.webp'))).toBe('neutral');
     expect(stageTone(product('sku-04990','new-artwork.webp'))['--v3-tone-base']).toBeUndefined();
+  });
+});
+
+describe('V3 combo card color adjacency', () => {
+  const yellow = product('sku-04990','can.webp');
+  const red = product('sku-12255','packshot.webp');
+  const blue = product('sku-00058','box.webp');
+  it('alternates two color families diagonally for four packs', () => {
+    expect(arrangeComboCardPacks([yellow,yellow,red,red])).toEqual([yellow,red,red,yellow]);
+    expect(arrangeComboCardPacks([red,yellow,yellow,red])).toEqual([red,yellow,yellow,red]);
+  });
+  it('puts the distinct color between same-family packs for three', () => {
+    expect(arrangeComboCardPacks([red,red,yellow])).toEqual([red,yellow,red]);
+    expect(arrangeComboCardPacks([yellow,red,red])).toEqual([red,yellow,red]);
+    expect(arrangeComboCardPacks([yellow,red,blue])).toEqual([yellow,red,blue]);
+  });
+  it('keeps all packs and deterministic stable order when repeats cannot be separated', () => {
+    const source = [red,red,red,yellow,blue];
+    const output = arrangeComboCardPacks(source);
+    expect(output.slice(0,4).filter(p=>p===red)).toHaveLength(3);
+    expect(output[4]).toBe(blue);
+    expect(arrangeComboCardPacks(source)).toEqual(output);
+    expect(arrangeComboCardPacks([red,red,red,red])).toEqual([red,red,red,red]);
+    expect(arrangeComboCardPacks([red,yellow])).toEqual([red,yellow]);
+    expect(source).toEqual([red,red,red,yellow,blue]);
   });
 });

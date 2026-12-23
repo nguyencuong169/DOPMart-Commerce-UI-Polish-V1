@@ -1,0 +1,99 @@
+/* Keep the shared V3 masthead; the offer stage starts immediately below it. */
+#deals-view.v3-deals-refresh { background: var(--v2-stage-cream); --v2-deals-gutter: clamp(14px,4vw,54px); }
+#deals-view.v2-deals-view.v3-deals-refresh > .v2-deals-stage {
+  position: relative; isolation: isolate; margin: 0; border-radius: 0; color: var(--v2-stage-wine);
+  background: radial-gradient(ellipse at 76% 20%,var(--v2-stage-deals-paper),transparent 55%),
+              linear-gradient(112deg,var(--v2-stage-blush),var(--v2-stage-coral));
+}
+#deals-view.v3-deals-refresh .v2-deals-stage-inner,
+#deals-view.v3-deals-refresh .v2-deals-wallet > .v2-wrap,
+#deals-view.v2-deals-view.v3-deals-refresh #deals-hot-shelf { inline-size: min(100%,1720px); max-inline-size: none; padding-inline: var(--v2-deals-gutter); margin-inline: auto; }
+#deals-view.v2-deals-view.v3-deals-refresh .v2-deals-stage-inner {
+  position: relative; padding-block: clamp(1.35rem,3.8vw,3.5rem); display: grid;
+  grid-template-columns: minmax(0,1.12fr) minmax(0,.88fr); justify-items:start; column-gap: clamp(.75rem,3vw,3rem);
+}
+#deals-view.v3-deals-refresh .v2-deals-stage-inner > :not(.v3-deals-hero-art) { grid-column: 1; }
+#deals-view.v3-deals-refresh .v2-deals-stage-inner .v2-deals-kicker { color: var(--v2-accent-on-paper); }
+#deals-view.v2-deals-view.v3-deals-refresh #deals-hero-heading {
+  color: var(--v2-stage-wine); font-size:clamp(2.4rem,5.35vw,5.6rem); line-height: .98; margin: .4rem 0 .7rem;
+  letter-spacing: -.04em; text-wrap: balance;
+}
+#deals-view.v2-deals-view.v3-deals-refresh .v2-deals-stage-desc { color: var(--v2-stage-cocoa); max-width: none; margin: 0 0 .65rem; }
+#deals-view.v2-deals-view.v3-deals-refresh .v2-deals-stage-actions { gap: .4rem 1rem; margin-block-start: .4rem; }
+#deals-view.v3-deals-refresh .v2-deals-stage-actions .v2-act-light {
+  min-height: 44px; color: var(--v2-stage-cream); background: var(--v2-stage-wine);
+}
+#deals-view.v3-deals-refresh .v2-deals-stage-link { min-height: 44px; color: var(--v2-stage-wine); text-decoration: none; }
+#deals-view.v3-deals-refresh .v3-deals-hero-art {
+  grid-column: 2; grid-row: 1 / span 4; align-self: stretch; justify-self: stretch;
+  position: relative; display: grid; place-items: center; min-block-size: 8.5rem; pointer-events: none;
+}
+#deals-view.v3-deals-refresh .v3-deals-hero-loop {
+  position: absolute; width: min(82%,25rem); height: 76%; border: 2px solid color-mix(in srgb,var(--v2-stage-wine) 24%,transparent);
+  border-radius: 50%; rotate: -16deg;
+}
+#deals-view.v3-deals-refresh .v3-deals-hero-loop--echo { rotate: 20deg; border-color: color-mix(in srgb,var(--v2-stage-orange) 52%,transparent); }
+#deals-view.v3-deals-refresh .v3-deals-hero-flyer {
+  grid-area: 1/1; display: grid; justify-items: center; align-content: center; gap: .32rem;
+  width: clamp(8.2rem,15vw,13rem); aspect-ratio: 2; rotate: -12deg;
+  border-radius: var(--v2-stage-radius-input); background: linear-gradient(132deg,var(--v2-stage-gold),var(--v2-stage-deals-paper));
+  color: var(--v2-stage-wine); font-family: var(--font-heading); font-weight: var(--v2-weight-bold); letter-spacing: .06em;
+  box-shadow: 0 .65rem 1.2rem color-mix(in srgb,var(--v2-stage-wine) 18%,transparent);
+}
+#deals-view.v3-deals-refresh .v3-deals-hero-flyer--back {
+  rotate: 14deg; translate: 24% -10%; background: var(--v2-stage-community);
+  color: var(--v2-accent-on-vivid); justify-items: end; padding-inline: .55rem;
+}
+
+#deals-view.v2-deals-view.v3-deals-refresh > .v2-deals-wallet {
+  margin: 0; padding-block: clamp(1rem,2.2vw,1.85rem); background: var(--v2-stage-blush);
+}
+#deals-view.v2-deals-view.v3-deals-refresh .v2-deals-wallet-head { margin: 0 0 .75rem; gap: .45rem 1rem; flex-wrap: wrap; }
+#deals-view.v2-deals-view.v3-deals-refresh #deals-vouchers .v2-deals-wallet-head :is(h2,a) { color: var(--v2-stage-wine); }
+#deals-view.v2-deals-view.v3-deals-refresh #deals-vouchers .v2-deals-wallet-head p { color: var(--v2-stage-cocoa); }
+#deals-view.v2-deals-view.v3-deals-refresh #deals-vouchers .v2-deals-wallet-head .v2-deals-kicker { color: var(--v2-accent-on-paper); }
+#deals-view.v3-deals-refresh .v3-deals-wallet-tools { display: flex; align-items: center; flex-wrap: wrap; gap: .2rem .9rem; }
+#deals-view.v3-deals-refresh .v3-deals-wallet-tools a { display: inline-flex; align-items: center; gap: .3rem; min-block-size: 44px; text-decoration: none; }
+#deals-view.v2-deals-view.v3-deals-refresh .v2-deals-offer-list { margin: 0; gap: clamp(.45rem,1.1vw,.9rem); }
+#deals-view.v2-deals-view.v3-deals-refresh #deals-vouchers .v2-deals-ticket {
+  --v2-ticket-paper:var(--commerce-paper); --v2-ticket-stub:var(--v2-stage-deals-paper); --v2-ticket-stub-ink:var(--v2-stage-wine);
+  grid-template-columns: clamp(6.3rem,9vw,8.65rem) minmax(0,1fr); min-block-size: 6.9rem;
+  border-radius: var(--v2-stage-radius-input); color: var(--v2-stage-cocoa); overflow: hidden;
+}
+#deals-view.v2-deals-view.v3-deals-refresh #deals-vouchers .v2-deals-ticket[data-kind="fixed"] { --v2-ticket-stub: var(--v2-stage-community-paper); }
+#deals-view.v2-deals-view.v3-deals-refresh #deals-vouchers .v2-deals-ticket[data-kind="shipping"] { --v2-ticket-stub: var(--v2-stage-green-paper); --v2-ticket-stub-ink:var(--v2-stage-forest); }
+#deals-view.v2-deals-view.v3-deals-refresh #deals-vouchers .v2-deals-ticket .v2-deals-ticket-stub { padding: .45rem .24rem; }
+#deals-view.v2-deals-view.v3-deals-refresh #deals-vouchers .v2-deals-ticket-body { padding: .54rem .68rem; min-block-size: 0; }
+#deals-view.v2-deals-view.v3-deals-refresh #deals-vouchers .v2-deals-ticket .v2-deals-ticket-body :is(h3,p,time) { color:var(--v2-stage-cocoa); overflow-wrap:anywhere; }
+#deals-view.v3-deals-refresh .v3-deals-stub-kind { font-size: var(--v2-stage-label-size); font-weight: var(--v2-weight-bold); }
+#deals-view.v2-deals-view.v3-deals-refresh #deals-vouchers .v2-deals-ticket-action {
+  min-block-size: 44px; border-radius: var(--v2-stage-radius-pill); background: var(--v2-stage-wine); color: var(--v2-stage-cream);
+}
+#deals-view.v2-deals-view.v3-deals-refresh #deals-vouchers .v2-deals-ticket[data-saved="true"] .v2-deals-ticket-action {
+  background: var(--v2-stage-green-paper); color: var(--v2-stage-forest); box-shadow: none;
+}
+#deals-view.v3-deals-refresh .v2-deals-more-vouchers { min-block-size:44px; margin-block: .28rem 0; }
+
+#deals-view.v3-deals-refresh #deals-hot-shelf { padding-block: clamp(1rem,2.45vw,2.2rem); }
+#deals-view.v3-deals-refresh #deals-hot-grid > .commerce-product-card:not(.commerce-combo-card) {
+  --deal-media-height: clamp(205px,16vw,274px);
+  min-inline-size: 0; min-block-size: 0; block-size: auto;
+  grid-template-rows: subgrid; grid-row: span 3;
+}
+#deals-view.v3-deals-refresh #deals-hot-grid > .commerce-product-card:not(.commerce-combo-card) .product-media {
+  block-size: var(--deal-media-height); min-block-size: var(--deal-media-height);
+}
+#deals-view.v3-deals-refresh #deals-hot-grid > .commerce-product-card:not(.commerce-combo-card) .product-title {
+  min-block-size: 2.35em; overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;
+}
+#deals-view.v3-deals-refresh .v3-deals-combo-heading {
+  display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:.22rem 1rem; margin-block:clamp(1rem,2.6vw,2rem) .55rem;
+}
+#deals-view.v3-deals-refresh .v3-deals-combo-heading h3 { margin:0; font-size:var(--v3-type-panel); color:var(--v2-stage-wine); }
+#deals-view.v3-deals-refresh .v3-deals-combo-heading a { min-block-size:44px; }
+@media (max-width: 620px) {
+  #deals-view.v2-deals-view.v3-deals-refresh .v2-deals-stage-inner { grid-template-columns:minmax(0,1fr); }
+  #deals-view.v3-deals-refresh .v3-deals-hero-art { display:none; }
+  #deals-view.v2-deals-view.v3-deals-refresh #deals-hero-heading { text-wrap: initial; font-size:clamp(2.15rem,8.6vw,3.55rem); }
+  #deals-view.v3-deals-refresh #deals-hot-grid > .commerce-product-card:not(.commerce-combo-card) { --deal-media-height: clamp(146px,45vw,198px); }
+}

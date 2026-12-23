@@ -11,7 +11,7 @@ import { homeUnitDetailLink } from '../utils/homeSaleUnit';
 import type { Product } from '../types';
 import { stageArtwork, stageAvailable, stageBasketState, stageUnit } from './stageMerchandising';
 import PackStageCard from './PackStageCard.vue';
-import { packCardMotif, packCardPaint } from './packCardDesign';
+import { arrangeComboCardPacks, packCardMotif, packCardPaint } from './packCardDesign';
 import StageSellerIdentity from './StageSellerIdentity.vue';
 import { stageSellerClosedLabel } from '../utils/stageSellerDiscovery';
 const props = defineProps<{ product: Product; kind?: 'new' | 'deal' | 'combo'; spotlight?: boolean }>();
@@ -23,7 +23,7 @@ const detailLink = computed(() => homeUnitDetailLink(props.product.id, unit.valu
 const soldOut = computed(() => !stageAvailable(props.product));
 const closed = computed(() => stageSellerClosedLabel(props.product));
 const comboArt = computed(() => comboCardArtwork.value.get(props.product.id));
-const shown = computed(() => comboArt.value?.items ?? []);
+const shown = computed(() => arrangeComboCardPacks(comboArt.value?.items ?? []));
 const columns = computed(() => shown.value.map(p => packCardPaint(p)));
 const price = computed(() => pack.value.price);
 const old = computed(() => pack.value.oldPrice);
@@ -52,7 +52,7 @@ async function choose() {
     </RouterLink>
     <div class="v2-card-info">
       <div class="v2-card-title-group">
-        <StageSellerIdentity :product="product" compact-card />
+        <StageSellerIdentity v-if="product.category !== 'combo'" :product="product" compact-card />
         <RouterLink v-if="kind!=='new'" class="v2-card-name" :to="detailLink">{{ product.name }}</RouterLink>
         <p v-if="kind!=='combo' && (unit?.name || product.unit)" class="v2-card-spec">{{ unit?.name || product.unit }}</p>
         <p v-if="kind!=='deal' && kind!=='combo'" class="v2-card-price"><strong>{{ formatMoney(price) }}</strong><del v-if="saving&&old">{{ formatMoney(old) }}</del></p>

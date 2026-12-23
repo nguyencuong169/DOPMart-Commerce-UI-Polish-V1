@@ -1735,5 +1735,3 @@
     gap: .2rem .9rem;
   }
 }
-
-#deals-view.v2-deals-view .product-grid .product-card.commerce-combo-card .product-media { height: calc(var(--v2-pack-unit) + 26px); aspect-ratio: auto; padding: 0; overflow: clip; }

@@ -52,8 +52,6 @@ import { purchasePlan, pairPlan } from "../utils/productPurchase";
 import { stockLimit } from "../utils/guestCart";
 import { discountPercent } from "../utils/discountPercent";
 import { formatMoney } from "../utils/formatMoney";
-import { useComboColumns } from '../composables/useComboColumns';
-import { fillComboRows } from '../utils/comboRows';
 import ProductCard from "../components/ProductCard.vue";
 import HorizontalCarousel from "../components/common/HorizontalCarousel.vue";
 import SectionHeader from "../components/common/SectionHeader.vue";
@@ -234,7 +232,6 @@ const related = computed(() =>
       })
     : [],
 );
-const comboColumns = useComboColumns();
 const sameShelf = computed(() => {
   const item=p.value;
   if (!v2 || !item) return [];
@@ -244,9 +241,7 @@ const sameShelf = computed(() => {
   const snackEdit = item.id === 'sku-12880' ? ['sku-26122','sku-12255','sku-23352','sku-29031'] : [];
   const featured = snackEdit.flatMap(id=>nearby.filter(x=>x.id===id));
   const shelf = [...featured,...nearby.filter(x=>!snackEdit.includes(x.id))];
-  return (v3 && item.category === 'combo'
-    ? fillComboRows(shelf, x => Math.min(4, comboComposition.value.get(x.id)?.length ?? 2), comboColumns.value)
-    : shelf).slice(0,4);
+  return shelf.slice(0,4);
 });
 const comboLines = computed(() =>
   p.value ? (comboComposition.value.get(p.value.id) ?? []) : [],
@@ -1119,7 +1114,7 @@ void refreshComboContents();
           <header><h2 id="v2-shelf-title">{{ cat ? 'Cùng kệ ' + cat.name : 'Cùng danh mục' }}</h2>
             <RouterLink :to="{name:'catalog',query:{category:p.category}}">Xem cả kệ <ArrowRight :size="17" aria-hidden="true"/></RouterLink>
           </header>
-          <div class="v2-pdp-shelf-grid">
+          <div class="v2-pdp-shelf-grid" :class="v3 && p.category === 'combo' ? 'v3-pdp-equal-combos commerce-adaptive-grid--combo' : undefined">
             <ProductCard v-for="item in sameShelf" :key="item.id" :product="item" stage-add @wish="actions.toggleWish"/>
           </div>
         </section>

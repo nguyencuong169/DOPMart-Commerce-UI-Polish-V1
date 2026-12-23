@@ -30,6 +30,7 @@ import {
 
 import { comboComposition, comboComponents, comboCardArtwork } from '../stores/catalog';
 import PackStageCard from '@storefront-pack-card';
+import { arrangeComboCardPacks } from '@storefront-pack-design';
 import ComboArtwork from './common/ComboArtwork.vue';
 const props = withDefaults(
   defineProps<{ product: Product; loading?: boolean; eager?: boolean; stageAdd?: boolean; smallestUnit?: boolean; detailUnit?: ProductUnit; shelfContext?: ShelfBadgeContext; searchTitle?: SearchCardTitle; allUnits?: boolean }>(),
@@ -194,7 +195,10 @@ watch([() => props.product.id, () => homeUnit.value?.id, target], () => {
 });
 
 const cardArtwork = computed(() => __STOREFRONT_DESIGN__ === 'v2' ? undefined : comboCardArtwork.value.get(props.product.id));
-const components = computed(() => cardArtwork.value?.items ?? comboComponents.value.get(props.product.id) ?? []);
+const components = computed(() => {
+  const items = cardArtwork.value?.items ?? comboComponents.value.get(props.product.id) ?? [];
+  return v3 ? arrangeComboCardPacks(items) : items;
+});
 // V3 shares a single paint/backdrop shell with the homepage. Other designs retain the article.
 function unitInCartQty(unitId: string) {
   return cartLines.value.find(i => i.unitId === unitId)?.qty ?? 0;
@@ -306,7 +310,7 @@ onBeforeUnmount(() => {
       </div>
     </div>
     <div ref="copyEl" class="commerce-card-copy">
-      <StageSellerIdentity v-if="v3 && !loading" :product="product" compact-card />
+      <StageSellerIdentity v-if="v3 && !loading && !isCombo" :product="product" compact-card />
       <RouterLink
         class="product-title"
         :class="{ 'product-title--search-variant': searchTitle }"

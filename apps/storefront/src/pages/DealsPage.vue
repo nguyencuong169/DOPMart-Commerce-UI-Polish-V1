@@ -52,7 +52,7 @@ const visibleStageVouchers = computed(() => showAllVouchers.value
 const discountLabel = (offer: StageVoucher) => {
   if (offer.value === null) return "Ưu đãi";
   if (offer.kind === "percent") return "−" + offer.value + "%";
-  if (offer.kind === "fixed") return "−" + formatMoney(offer.value);
+  if (offer.kind === "fixed" || (v3 && offer.kind === "shipping")) return "−" + formatMoney(offer.value);
   return "Ưu đãi";
 };
 const voucherDate = new Intl.DateTimeFormat("vi-VN", {
@@ -153,7 +153,7 @@ const snackArtwork = contentArtwork("premium-snack-mobile.webp");
   <section role="main"
     aria-label="Ưu đãi và khuyến mãi DOP Mart"
     class="deals-view active"
-    :class="{ 'v2-deals-view': v2 }"
+    :class="{ 'v2-deals-view': v2, 'v3-deals-refresh': v3 }"
     id="deals-view"
     lang="vi"
   >
@@ -166,11 +166,16 @@ const snackArtwork = contentArtwork("premium-snack-mobile.webp");
 
     <!-- V2 keeps document and tab order identical: hero → voucher shelf → deals. -->
     <section v-if="v2" class="v2-deals-stage" id="deals-hero" aria-labelledby="deals-hero-heading">
-      <span class="v2-deals-stage-word v2-motion-track" aria-hidden="true"><span v-for="copy in 4" :key="copy" class="v2-motion-track-lap">GIÁ HỜI</span></span>
+      <span v-if="!v3" class="v2-deals-stage-word v2-motion-track" aria-hidden="true"><span v-for="copy in 4" :key="copy" class="v2-motion-track-lap">GIÁ HỜI</span></span>
       <div class="v2-wrap v2-deals-stage-inner">
         <p class="v2-deals-kicker">KHUYẾN MÃI</p>
-        <h1 id="deals-hero-heading">Giá hời<br />cho giờ nghỉ.</h1>
-        <p class="v2-deals-stage-desc">Ghé kho mã và chọn món đang giảm giá cho giờ nghỉ văn phòng.</p>
+        <h1 id="deals-hero-heading"><template v-if="v3">Giờ nghỉ giá hời.</template><template v-else>Giá hời<br />cho giờ nghỉ.</template></h1>
+        <p class="v2-deals-stage-desc">{{ v3 ? "Lưu mã cho đơn tới hoặc tìm ngay món đang giảm." : "Ghé kho mã và chọn món đang giảm giá cho giờ nghỉ văn phòng." }}</p>
+        <div v-if="v3" class="v3-deals-hero-art" aria-hidden="true">
+          <span class="v3-deals-hero-loop"></span><span class="v3-deals-hero-loop v3-deals-hero-loop--echo"></span>
+          <span class="v3-deals-hero-flyer v3-deals-hero-flyer--back"><Gift :size="34" :stroke-width="1.5" /></span>
+          <span class="v3-deals-hero-flyer"><Ticket :size="32" :stroke-width="1.55" /><b>DOP DEALS</b></span>
+        </div>
         <div class="v2-deals-stage-actions">
           <a class="v2-act v2-act-light deals-voucher-jump" href="#deals-vouchers">
             Xem kho mã <ArrowDown :size="17" aria-hidden="true" />
@@ -227,16 +232,20 @@ const snackArtwork = contentArtwork("premium-snack-mobile.webp");
         <div class="v2-deals-wallet-head">
           <div>
             <p class="v2-deals-kicker">KHO MÃ</p>
-            <h2 id="deals-vouchers-heading">Lưu mã cho đơn tiếp theo.</h2>
-            <p>Lưu mã vào tài khoản và chọn mã phù hợp khi thanh toán.</p>
+            <h2 id="deals-vouchers-heading">{{ v3 ? "Chọn mã ưu đãi" : "Lưu mã cho đơn tiếp theo." }}</h2>
+            <p>{{ v3 ? "Lưu mã ngay, chọn khi thanh toán." : "Lưu mã vào tài khoản và chọn mã phù hợp khi thanh toán." }}</p>
           </div>
-          <RouterLink v-if="customer.connected.value" class="inline-link"
+          <div v-if="v3" class="v3-deals-wallet-tools">
+            <RouterLink class="purchase-text-link" to="/prepaid"><Gift :size="16" aria-hidden="true" /> Thẻ trả trước <ArrowRight :size="15" aria-hidden="true" /></RouterLink>
+            <RouterLink v-if="customer.connected.value" class="inline-link" :to="{ name: 'account', query: { tab: 'vouchers' } }">Mã đã lưu <ArrowRight :size="15" aria-hidden="true" /></RouterLink>
+          </div>
+          <RouterLink v-else-if="customer.connected.value" class="inline-link"
             :to="{ name: 'account', query: { tab: 'vouchers' } }">
             Mã đã lưu <ArrowRight :size="17" aria-hidden="true" />
           </RouterLink>
         </div>
 
-        <RouterLink v-if="showPrepaidCards" class="purchase-text-link" to="/prepaid">Thẻ trả trước DOP Mart <ArrowRight :size="16" aria-hidden="true" /></RouterLink>
+        <RouterLink v-if="!v3 && showPrepaidCards" class="purchase-text-link" to="/prepaid">Thẻ trả trước DOP Mart <ArrowRight :size="16" aria-hidden="true" /></RouterLink>
         <div v-if="vouchersLoading" class="commerce27-voucher-loading" role="status">
           <span class="commerce27-placeholder"></span><span class="commerce27-placeholder"></span>
           <span class="commerce27-placeholder"></span><span class="commerce27-sr-only">Đang tải mã ưu đãi</span>
@@ -246,9 +255,10 @@ const snackArtwork = contentArtwork("premium-snack-mobile.webp");
         <template v-else-if="stageVouchers.length">
           <ul id="v2-deals-offer-list" class="v2-deals-offer-list" aria-label="Mã ưu đãi">
             <li v-for="offer in visibleStageVouchers" :key="offer.code" class="v2-deals-ticket"
-              :data-status="offer.status" :data-saved="isVoucherSaved(offer) || undefined">
+              :data-status="offer.status" :data-kind="v3 ? offer.kind : undefined" :data-saved="isVoucherSaved(offer) || undefined">
               <div class="v2-deals-ticket-stub">
                 <Ticket :size="21" aria-hidden="true" />
+                <span v-if="v3" class="v3-deals-stub-kind">{{ offer.kind === "shipping" ? "Phí giao" : "Giảm giá" }}</span>
                 <strong :class="{ 'voucher-value-long': discountLabel(offer).length > 8 }">{{ discountLabel(offer) }}</strong>
               </div>
               <div class="v2-deals-ticket-body">
@@ -293,7 +303,7 @@ const snackArtwork = contentArtwork("premium-snack-mobile.webp");
         <div v-if="v2" class="v2-deals-shelf-head">
           <div>
             <p class="v2-deals-kicker">DOP DEALS</p>
-            <h2 id="deals-hot-heading">Món đang giảm giá.</h2>
+            <h2 id="deals-hot-heading">{{ v3 && comboOnlyDeals ? "Combo đang giảm giá" : "Món đang giảm giá." }}</h2>
             <p>Giá ưu đãi cập nhật theo từng danh mục.</p>
           </div>
           <div class="v2-deals-shelf-links">
@@ -337,6 +347,10 @@ const snackArtwork = contentArtwork("premium-snack-mobile.webp");
             @retry="loadProducts"
             @wish="actions.toggleWish"
           />
+        </div>
+        <div v-if="v3 && !comboOnlyDeals && filteredDealCombos.length" class="v3-deals-combo-heading">
+          <h3>Combo đang giảm giá</h3>
+          <RouterLink :to="{ name: 'catalog', query: { category: 'combo', quick: 'sale' } }" class="inline-link">Xem tất cả combo <ArrowRight :size="16" aria-hidden="true" /></RouterLink>
         </div>
         <div
           v-if="!comboOnlyDeals && filteredDealCombos.length"
@@ -427,7 +441,7 @@ const snackArtwork = contentArtwork("premium-snack-mobile.webp");
 
     <!-- Combo ưu đãi -->
     <section
-      v-if="comboDeals.length || initialLoading || (error && !hasCatalogSnapshot)"
+      v-if="(!v3 || (!comboOnlyDeals && !filteredDealCombos.length)) && (comboDeals.length || (!v3 && (initialLoading || (error && !hasCatalogSnapshot))))"
       id="deals-combos-sec"
       class="section-block"
       aria-labelledby="deals-combos-heading"

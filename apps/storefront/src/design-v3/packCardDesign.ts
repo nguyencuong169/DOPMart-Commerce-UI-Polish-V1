@@ -1,7 +1,7 @@
 import type { Product } from '../types';
 import { productPhotoSize } from '../../../product-photo-size';
 import { stageWord } from './stageMerchandising';
-import { packPaint, stageTone, type StagePaint } from './packTone';
+import { packPaint, packPaintFamily, stageTone, type StagePaint } from './packTone';
 
 type PackProduct = Pick<Product, 'id' | 'name' | 'category' | 'imagePath'>;
 // Each theme corresponds to a packaging visual (not the store or catalog position).
@@ -113,4 +113,29 @@ export function packComboStagePaint(items: readonly PackProduct[]): StagePaint &
   const stops = bases.map((base, index) => `${base} ${index * 100 / bases.length}% ${(index + 1) * 100 / bases.length}%`);
   return { '--v3-tone-base': bases[bases.length - 1], '--v3-combo-ground': `linear-gradient(90deg,${stops.join(',')})`,
     ...(bases.length === 4 ? { '--v3-combo-tail': `linear-gradient(90deg,${bases[2]} 0% 50%,${bases[3]} 50% 100%)` } : {}) };
+}
+
+/** Presentation only. Keep every occurrence and its original paint together;
+ * minimize same-color edges, then minimize index displacement. With at most
+ * four visible packs there are only 24 permutations. No random reordering. */
+export function arrangeComboCardPacks<T extends PackProduct>(items: readonly T[]): T[] {
+  const visible = items.slice(0,4);
+  const count = visible.length;
+  if (count < 3) return [...items];
+  const families = visible.map(item => packPaintFamily(packCardPaint(item)));
+  const edges = count === 4 ? [[0,1],[0,2],[1,3],[2,3]] : [[0,1],[1,2]];
+  let best = visible.map((_, index) => index);
+  let bestCost = Infinity;
+  function visit(order: number[], remaining: number[]) {
+    if (remaining.length) {
+      for (const index of remaining) visit([...order,index],remaining.filter(i => i !== index));
+      return;
+    }
+    const collisions = edges.filter(([a,b]) => families[order[a!]!] === families[order[b!]!]).length;
+    const displacement = order.reduce((sum,index,position) => sum+Math.abs(index-position),0);
+    const cost = collisions * 16 + displacement;
+    if (cost < bestCost) { best=order; bestCost=cost; }
+  }
+  visit([],best);
+  return [...best.map(index => visible[index]!), ...items.slice(4)];
 }

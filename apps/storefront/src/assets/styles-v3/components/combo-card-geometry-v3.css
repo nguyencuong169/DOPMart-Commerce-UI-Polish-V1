@@ -1,5 +1,5 @@
 /* V3 Color Stage: a combo keeps one packaging-derived paper per actual
-   pack, within its own panel. Three packs make a triangle; four occupy
+   pack, within its own panel. Three packs stand in three columns; four occupy
    four corners. The card's existing variable-width columns and white
    information panel are unchanged. Only card art is affected, not PDP. */
 :is(.v2-stage-card, .commerce-combo-card)[data-combo-count] {
@@ -38,37 +38,43 @@
 #catalog-view.v2-catalog .v2-catalog-shelf-combo .commerce-combo-card {
   --v3-combo-seam:calc(56px + (var(--v3-combo-art-height) - 16px)/2);
 }
-:is(.v2-stage-card,.commerce-combo-card):is([data-combo-count="3"],[data-combo-count="4"]) > .v2-combo-columns {
+:is(.v2-stage-card,.commerce-combo-card)[data-combo-count="4"] > .v2-combo-columns {
   grid-auto-flow:row;
   grid-template-columns:repeat(2,minmax(0,1fr));
   grid-template-rows:var(--v3-combo-seam) minmax(0,1fr);
 }
-/* Explicit tracks are essential: an auto-row spanning the whole width can
-   otherwise be placed before the two narrow cells and swap the printed grounds. */
-:is(.v2-stage-card,.commerce-combo-card)[data-combo-count="3"] > .v2-combo-columns > i:nth-child(1) {grid-area:1 / 1;}
-:is(.v2-stage-card,.commerce-combo-card)[data-combo-count="3"] > .v2-combo-columns > i:nth-child(2) {grid-area:1 / 2;}
-:is(.v2-stage-card,.commerce-combo-card)[data-combo-count="3"] > .v2-combo-columns > i:nth-child(3) {grid-area:2 / 1 / 3 / -1;}
-
-.v2-stage-card .v2-card-photos:is([data-count="3"],[data-count="4"]),
+/* Colour panels and artwork follow the same geometry. */
+:is(.v2-stage-card,.commerce-combo-card)[data-combo-count="3"] > .v2-combo-columns {
+  grid-auto-flow:row;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  grid-template-rows:minmax(0,1fr);
+}
+.v2-stage-card .v2-card-photos[data-count="4"],
 .storefront-layout :is(#catalog-view.v2-catalog:not([data-view="list"]),#deals-view.v2-deals-view,#pdp-view.v2-pdp,#cart-view.v2-cart,#account-view.account-view,#v2-community-page)
-.commerce-product-card.commerce-combo-card .commerce-card-visual .commerce223-combo-art:is([data-count="3"],[data-count="4"]) {
+.commerce-product-card.commerce-combo-card .commerce-card-visual .commerce223-combo-art[data-count="4"] {
   display:grid;
   grid-template-columns:repeat(2,minmax(0,1fr));
   grid-template-rows:repeat(2,minmax(0,1fr));
   gap:0;
 }
-.v2-stage-card .v2-card-photos[data-count="3"] > .v2-card-slot:nth-child(3),
-.storefront-layout .commerce-combo-card .commerce223-combo-art[data-count="3"] > .commerce223-combo-slot:nth-child(3) {
-  grid-column:1 / -1;
+.v2-stage-card .v2-card-photos[data-count="3"],
+.storefront-layout :is(#catalog-view.v2-catalog:not([data-view="list"]),#deals-view.v2-deals-view,#pdp-view.v2-pdp,#cart-view.v2-cart,#account-view.account-view,#v2-community-page)
+.commerce-product-card.commerce-combo-card .commerce-card-visual .commerce223-combo-art[data-count="3"] {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  grid-template-rows:minmax(0,1fr);
+  gap:0;
 }
 .v2-stage-card .v2-card-photos:is([data-count="3"],[data-count="4"]) > .v2-card-slot,
 .storefront-layout :is(#catalog-view.v2-catalog:not([data-view="list"]),#deals-view.v2-deals-view,#pdp-view.v2-pdp,#cart-view.v2-cart,#account-view.account-view,#v2-community-page)
 .commerce-product-card.commerce-combo-card .commerce-card-visual .commerce223-combo-art:is([data-count="3"],[data-count="4"]) > .commerce223-combo-slot {
   inline-size:100%;
+  max-inline-size:none;
   block-size:100%;
+  min-inline-size:0;
   padding:4px 0;
   box-sizing:border-box;
-  grid-row:auto;
+  grid-area:auto;
   place-items:center;
 }
 
@@ -91,19 +97,13 @@
   justify-self:center;
   align-self:center;
 }
-.v2-stage-card .v2-card-photos[data-count="3"] > .v2-card-slot:nth-child(3) > img,
+/* Side-by-side packs are width-limited; keep safe space for the seam markers
+   without shrinking all three to half-height geometry. */
+.v2-stage-card .v2-card-photos[data-count="3"] > .v2-card-slot > img,
 .storefront-layout :is(#catalog-view.v2-catalog:not([data-view="list"]),#deals-view.v2-deals-view,#pdp-view.v2-pdp,#cart-view.v2-cart,#account-view.account-view,#v2-community-page)
-.commerce-product-card.commerce-combo-card .commerce-card-visual .commerce223-combo-art[data-count="3"] > .commerce223-combo-slot:nth-child(3) > img {
-  --pack-side:min(calc(var(--v2-pack-unit)*1.35),calc((100cqb - 12px)/var(--fit-edge)),calc((50cqi - 28px)/var(--fit-width)));
+.commerce-product-card.commerce-combo-card .commerce-card-visual .commerce223-combo-art[data-count="3"] > .commerce223-combo-slot > img {
+  --pack-side:min(calc(var(--v2-pack-unit)*1.35),calc((100cqb - 12px)/var(--fit-edge)),calc((100cqi - 16px)/var(--fit-width)));
 }
-/* The third separator moves to the row boundary, rather than covering
-   the left edge of a lower-row pack. Existing plus-pill styling stays. */
-.v2-stage-card .v2-card-photos:is([data-count="3"],[data-count="4"]) > .v2-card-slot:nth-child(3)::before,
-.storefront-layout :is(#catalog-view.v2-catalog:not([data-view="list"]),#deals-view.v2-deals-view,#pdp-view.v2-pdp,#cart-view.v2-cart,#account-view.account-view,#v2-community-page)
-.commerce-product-card.commerce-combo-card .commerce-card-visual .commerce223-combo-art:is([data-count="3"],[data-count="4"]) > .commerce223-combo-slot:nth-child(3)::before {
-  inset:0 auto auto 50%;
-}
-
 @media (max-width:767px) {
   :is(.v2-stage-card, .commerce-combo-card)[data-combo-count] {
     --v3-combo-art-height:clamp(216px,61vw,252px);
@@ -145,26 +145,18 @@
   justify-content:stretch;
   align-content:center;
 }
-@media (min-width:768px) {
-  /* Identical title allowance on every catalog row, not just adjacent cards. */
-  #catalog-view.v2-catalog.v2-combo-showroom:not([data-view="list"]) .product-grid .commerce-combo-card .commerce-card-copy {
-    block-size:76px;
-    min-block-size:76px;
-    max-block-size:76px;
-  }
-  #catalog-view.v2-catalog.v2-combo-showroom:not([data-view="list"]) .product-grid .commerce-combo-card .product-title {
-    display:-webkit-box;
-    -webkit-box-orient:vertical;
-    -webkit-line-clamp:2;
-    overflow:hidden;
-  }
-}
-
-/* On a four-pack stage, the third join belongs at the centre crossing. */
-.v2-stage-card .v2-card-photos[data-count="4"] > .v2-card-slot:nth-child(3)::before,
+/* Four packs meet at a single point. Anchor the decorative plus to the
+   top-left corner of the lower-right cell so it stays at the crossing. */
+.v2-stage-card .v2-card-photos[data-count="4"] > .v2-card-slot:is(:nth-child(2),:nth-child(3))::before,
 .storefront-layout :is(#catalog-view.v2-catalog:not([data-view="list"]),#deals-view.v2-deals-view,#pdp-view.v2-pdp,#cart-view.v2-cart,#account-view.account-view,#v2-community-page)
-.commerce-combo-card .commerce-card-visual .commerce223-combo-art[data-count="4"] > .commerce223-combo-slot:nth-child(3)::before {
-  inset-inline-start:100%;
+.commerce-product-card.commerce-combo-card .commerce-card-visual .commerce223-combo-art[data-count="4"] > .commerce223-combo-slot:is(:nth-child(2),:nth-child(3))::before {
+  content:none;
+  display:none;
+}
+.v2-stage-card .v2-card-photos[data-count="4"] > .v2-card-slot:nth-child(4)::before,
+.storefront-layout :is(#catalog-view.v2-catalog:not([data-view="list"]),#deals-view.v2-deals-view,#pdp-view.v2-pdp,#cart-view.v2-cart,#account-view.account-view,#v2-community-page)
+.commerce-product-card.commerce-combo-card .commerce-card-visual .commerce223-combo-art[data-count="4"] > .commerce223-combo-slot:nth-child(4)::before {
+  inset:0 auto auto 0;
 }
 
 @media (prefers-reduced-motion:no-preference) {
@@ -172,4 +164,92 @@
   .commerce-combo-card .commerce-card-visual .commerce223-combo-art > .commerce223-combo-slot > img {
     animation:none;
   }
+}
+
+/* Dedicated V3 combo layouts share one card on Deals, catalog/search, the
+   detail shelf and the wishlist. Home editorial spans and compact list rows stay separate. */
+.storefront-layout :is(#catalog-view.v2-catalog:not([data-view="list"]),#deals-view.v2-deals-view,#account-view.account-view,#pdp-view.v2-pdp,#cart-view.v2-cart)
+.commerce-adaptive-grid--combo > .customer212-wish-card { grid-column: span 1; min-inline-size: 0; }
+
+.storefront-layout #pdp-view.v2-pdp .v3-pdp-equal-combos {
+  display: grid; grid-template-columns:repeat(3,minmax(0,1fr));
+}
+.storefront-layout #pdp-view.v2-pdp .v3-pdp-equal-combos > .commerce-combo-card {grid-column:span 1;}
+@media (max-width:1000px) {
+  .storefront-layout #pdp-view.v2-pdp .v3-pdp-equal-combos {grid-template-columns: repeat(2,minmax(0,1fr));}
+}
+@media (max-width:600px) {
+  .storefront-layout #pdp-view.v2-pdp .v3-pdp-equal-combos {grid-template-columns:minmax(0,1fr);}
+}
+
+.storefront-layout :is(#catalog-view.v2-catalog:not([data-view="list"]),#deals-view.v2-deals-view,#pdp-view.v2-pdp,#cart-view.v2-cart,#account-view.account-view)
+:is(.commerce-adaptive-grid,.v3-pdp-equal-combos) .commerce-product-card.commerce-combo-card[data-v3-pack-surface="combo"] {
+  --v3-combo-card-inset: clamp(.7rem,1.2vw,1rem);
+  position:relative; isolation:isolate; min-inline-size:0; min-block-size:0; overflow:clip;
+  display:flex; flex-direction:column; gap:0; padding:0;
+  background:var(--commerce-paper); border-radius:var(--v2-stage-radius-card);
+}
+.storefront-layout :is(#catalog-view.v2-catalog:not([data-view="list"]),#deals-view.v2-deals-view,#pdp-view.v2-pdp,#cart-view.v2-cart,#account-view.account-view)
+:is(.commerce-adaptive-grid,.v3-pdp-equal-combos) .commerce-product-card.commerce-combo-card[data-v3-pack-surface="combo"] > .v2-combo-columns {
+  position:absolute; display:grid; inset:0 0 auto; height:var(--v3-combo-art-height);
+  z-index:-1; pointer-events:none; --v3-combo-seam:50%;
+  grid-template-columns:repeat(2,minmax(0,1fr)); grid-auto-flow:row;
+}
+.storefront-layout :is(#catalog-view.v2-catalog:not([data-view="list"]),#deals-view.v2-deals-view,#pdp-view.v2-pdp,#cart-view.v2-cart,#account-view.account-view)
+:is(.commerce-adaptive-grid,.v3-pdp-equal-combos) .commerce-product-card.commerce-combo-card[data-combo-count="3"] > .v2-combo-columns {
+  grid-template-columns:repeat(3,minmax(0,1fr)); grid-template-rows:minmax(0,1fr);
+}
+.storefront-layout :is(#catalog-view.v2-catalog:not([data-view="list"]),#deals-view.v2-deals-view,#pdp-view.v2-pdp,#cart-view.v2-cart,#account-view.account-view)
+:is(.commerce-adaptive-grid,.v3-pdp-equal-combos) .commerce-product-card.commerce-combo-card[data-v3-pack-surface="combo"] .commerce-card-visual {
+  position:relative; margin:0; padding:0; inline-size:100%; background:transparent; overflow:clip;
+}
+.storefront-layout :is(#catalog-view.v2-catalog:not([data-view="list"]),#deals-view.v2-deals-view,#pdp-view.v2-pdp,#cart-view.v2-cart,#account-view.account-view)
+:is(.commerce-adaptive-grid,.v3-pdp-equal-combos) .commerce-product-card.commerce-combo-card[data-v3-pack-surface="combo"] .product-top {
+  position:absolute; inset:0 0 auto; padding:var(--v3-combo-card-inset); z-index:2;
+}
+.storefront-layout :is(#catalog-view.v2-catalog:not([data-view="list"]),#deals-view.v2-deals-view,#pdp-view.v2-pdp,#cart-view.v2-cart,#account-view.account-view)
+:is(.commerce-adaptive-grid,.v3-pdp-equal-combos) .commerce-product-card.commerce-combo-card[data-v3-pack-surface="combo"] .product-media {
+  height:var(--v3-combo-art-height); block-size:var(--v3-combo-art-height);
+  min-block-size:var(--v3-combo-art-height); margin:0; padding:0; background:transparent; aspect-ratio:auto; overflow:clip;
+}
+.storefront-layout :is(#catalog-view.v2-catalog:not([data-view="list"]),#deals-view.v2-deals-view,#pdp-view.v2-pdp,#cart-view.v2-cart,#account-view.account-view)
+:is(.commerce-adaptive-grid,.v3-pdp-equal-combos) .commerce-product-card.commerce-combo-card[data-v3-pack-surface="combo"] .commerce223-combo-art {
+  inline-size:100%; block-size:100%; margin:0; padding:0; max-inline-size:none;
+}
+.storefront-layout :is(#catalog-view.v2-catalog:not([data-view="list"]),#deals-view.v2-deals-view,#pdp-view.v2-pdp,#cart-view.v2-cart,#account-view.account-view)
+:is(.commerce-adaptive-grid,.v3-pdp-equal-combos) .commerce-product-card.commerce-combo-card[data-v3-pack-surface="combo"] .commerce223-combo-slot[data-v2-tone] {background:transparent;}
+.storefront-layout :is(#catalog-view.v2-catalog:not([data-view="list"]),#deals-view.v2-deals-view,#pdp-view.v2-pdp,#cart-view.v2-cart,#account-view.account-view)
+:is(.commerce-adaptive-grid,.v3-pdp-equal-combos) .commerce-product-card.commerce-combo-card[data-v3-pack-surface="combo"] :is(.commerce-card-copy,.product-bottom) {
+  inline-size:100%; margin:0; border-radius:0; background:var(--commerce-paper);
+  padding-inline:var(--v3-combo-card-inset);
+}
+.storefront-layout :is(#catalog-view.v2-catalog:not([data-view="list"]),#deals-view.v2-deals-view,#pdp-view.v2-pdp,#cart-view.v2-cart,#account-view.account-view)
+:is(.commerce-adaptive-grid,.v3-pdp-equal-combos) .commerce-product-card.commerce-combo-card[data-v3-pack-surface="combo"] .commerce-card-copy {
+  display:flex; flex-direction:column; justify-content:flex-start; align-items:stretch;
+  gap:.3rem; padding-block: .85rem .25rem; min-block-size:4.1rem; block-size:auto; max-block-size:none; flex: 1 0 auto;
+}
+.storefront-layout :is(#catalog-view.v2-catalog:not([data-view="list"]),#deals-view.v2-deals-view,#pdp-view.v2-pdp,#cart-view.v2-cart,#account-view.account-view)
+:is(.commerce-adaptive-grid,.v3-pdp-equal-combos) .commerce-product-card.commerce-combo-card[data-v3-pack-surface="combo"] .product-title {
+  display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2;
+  position:static; inline-size:auto; block-size:auto; min-block-size:0; max-block-size:none;
+  clip-path:none; overflow:hidden; white-space:normal; overflow-wrap:anywhere;
+  font-size:clamp(.96rem,1.15vw,1.12rem); font-weight:var(--v2-weight-bold); line-height:1.4; text-align:start;
+}
+.storefront-layout :is(#catalog-view.v2-catalog:not([data-view="list"]),#deals-view.v2-deals-view,#pdp-view.v2-pdp,#cart-view.v2-cart,#account-view.account-view)
+:is(.commerce-adaptive-grid,.v3-pdp-equal-combos) .commerce-product-card.commerce-combo-card[data-v3-pack-surface="combo"] .product-bottom {
+  display:flex; justify-content:space-between; align-items:center; gap:.75rem; padding-block:.25rem .85rem;
+}
+.storefront-layout :is(#catalog-view.v2-catalog:not([data-view="list"]),#deals-view.v2-deals-view,#pdp-view.v2-pdp,#cart-view.v2-cart,#account-view.account-view)
+:is(.commerce-adaptive-grid,.v3-pdp-equal-combos) .commerce-product-card.commerce-combo-card[data-v3-pack-surface="combo"] .product-bottom .price-col {
+  align-items:flex-start; justify-items:start; text-align:start; min-block-size:0; margin:0; padding:0;
+}
+
+/* Editorial homepage cards retain their own layout, but display the combo
+   name on mobile too. No separate merchant label pushes down the price. */
+.v2-stage-home .v2-stage-card[data-kind="combo"] .v2-card-title-group > .v2-card-name {
+  display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2;
+  overflow:hidden; white-space:normal; overflow-wrap:anywhere; line-height:1.35;
+}
+.v2-stage-home .v2-stage-card[data-kind="combo"] .v2-card-info > .v2-card-title-group {
+  padding-block-end:.5rem;
 }
