@@ -20,7 +20,7 @@ import { useAdminHeaderSearch } from "../composables/useAdminHeaderSearch";
 import { useAdminEvents } from "../composables/useAdminEvents";
 import { orderChannel, orderItemName, orderItemNames, orderDateTime, orderTime, receiptUnit } from "../utils/orderDisplay";
 import { printOrderReceiptPaper } from "../utils/orderReceiptPrint";
-import { receiptFootStatusText, receiptDiscountReconciliation } from "../utils/orderReceiptPresentation";
+import { receiptFootStatusText, receiptDiscountReconciliation, receiptTender } from "../utils/orderReceiptPresentation";
 
 type StatusEvent = {id:string;status:string;staffId:string|null;staffName:string|null;createdAt:string};
 type Order = {
@@ -35,6 +35,8 @@ type Order = {
   shippingDiscount?: number;
   promotionCode?: string | null;
   total: number;
+  prepaidAmount?: number | null;
+  amountDue?: number | null;
   recipient: string;
   customer?: { name?: string | null } | null;
   address: string;
@@ -90,6 +92,14 @@ const selectedDataStale = ref(false);
 const currentPage = ref(1);
 const panelOpen = ref(false);
 const selectedOrder = ref<Order | null>(null);
+const selectedTender = computed(() => selectedOrder.value ? receiptTender(selectedOrder.value) : null);
+function collectionLabel(order: Order) {
+  const tender = receiptTender(order);
+  if (tender && order.status !== 'cancelled' && order.status !== 'completed') {
+    return tender.due === null ? 'Chưa đối soát số tiền cần thu' : tender.due === 0 ? 'Không cần thu thêm' : 'Còn thu ' + tender.due.toLocaleString('vi-VN') + 'đ';
+  }
+  return '';
+}
 const selectedDiscount = computed(() => selectedOrder.value ? receiptDiscountReconciliation(selectedOrder.value) : null);
 const selectedOrderPartnerGroups = computed(() => {
   const order = selectedOrder.value;
@@ -771,6 +781,7 @@ onUnmounted(() => {
               <td class="mono" style="font-weight: 800; color: var(--text-ink)">
                 {{ o.total.toLocaleString("vi-VN") }}₫
                 <small v-if="o.partialFulfillment" class="order-actor">Phần DOP Mart</small>
+                <small v-if="collectionLabel(o)" class="order-actor">{{ collectionLabel(o) }}</small>
               </td>
               <td>
                 <PosStatusTag
@@ -844,6 +855,7 @@ onUnmounted(() => {
           <div class="m-order-foot">
             <span class="mono" style="font-weight: 800; color: var(--neon)">
               {{ o.total.toLocaleString("vi-VN") }}₫
+              <small v-if="collectionLabel(o)" class="order-actor">{{ collectionLabel(o) }}</small>
             </span>
             <div class="m-order-actions" @click.stop>
               <button
@@ -1038,14 +1050,22 @@ onUnmounted(() => {
             <span>Ưu đãi chưa phân loại{{ selectedOrder.promotionCode ? ` (${selectedOrder.promotionCode})` : "" }}:</span>
             <b>-{{ selectedDiscount.unclassifiedDiscount.toLocaleString("vi-VN") }}đ</b>
           </div>
-          <div class="r80-grand-total">
+          <div v-if="selectedTender && selectedTender.prepaid !== null && selectedTender.prepaid > 0" class="r80-item">
+            <span>{{ selectedOrder.status === "cancelled" ? "Đã dùng thẻ trước khi hủy:" : "Đã trả bằng thẻ:" }}</span>
+            <b>{{ selectedTender.prepaid.toLocaleString("vi-VN") }}đ</b>
+          </div>
+          <div v-if="selectedTender && selectedOrder.status !== 'cancelled'" class="r80-grand-total">
+            <span>{{ selectedOrder.status === 'completed' ? 'PHẦN THANH TOÁN NGOÀI THẺ' : 'CÒN THU' }}</span>
+            <span>{{ selectedTender.due === null ? "Chưa đối soát" : selectedTender.due.toLocaleString("vi-VN") + "đ" }}</span>
+          </div>
+          <div v-else class="r80-grand-total">
             <span>{{ selectedOrder.status === "cancelled" ? "GIÁ TRỊ TRƯỚC KHI HỦY" : "TỔNG CỘNG" }}</span>
             <span>{{ selectedOrder.total.toLocaleString("vi-VN") }}đ</span>
           </div>
           <div class="r80-foot-note">
             <span v-if="selectedDiscount?.needsReconciliation">Cần đối chiếu chi tiết tiền hàng và phí giao. Tổng tiền theo đơn đã lưu.</span>
             <span class="r80-foot-status">
-              {{ receiptFootStatusText(selectedOrder.status, selectedOrder.payment) }}
+              {{ receiptFootStatusText(selectedOrder.status, selectedOrder.payment, selectedTender ? selectedTender.due : undefined) }}
             </span>
             <span>★ SMALL MONEY - BIG HAPPY ★</span>
           </div>
@@ -1092,8 +1112,11 @@ onUnmounted(() => {
         <div v-if="reviewedStep.order.partialFulfillment"><dt>Phạm vi</dt><dd>Phần DOP Mart xử lý</dd></div>
         <div><dt>Người nhận</dt><dd>{{ reviewedStep.order.recipient?.trim() || "Chưa có thông tin" }}</dd></div>
         <div>
-          <dt>{{ reviewedStep.status !== "cancelled" && reviewedStep.order.payment === "cod" ? "Tiền COD" : "Giá trị đơn" }}</dt>
+          <dt>{{ !receiptTender(reviewedStep.order) && reviewedStep.status !== "cancelled" && reviewedStep.order.payment === "cod" ? "Tiền COD" : "Giá trị đơn" }}</dt>
           <dd>{{ reviewedStep.order.total.toLocaleString("vi-VN") }}đ</dd>
+        </div>
+        <div v-if="reviewedStep.status !== 'cancelled' && collectionLabel(reviewedStep.order)">
+          <dt>Thanh toán</dt><dd>{{ collectionLabel(reviewedStep.order) }}</dd>
         </div>
       </dl>
       <p class="pos-confirm-desc">{{ confirmMessage }}</p>

@@ -40,6 +40,7 @@ import CatalogProductArtwork from "../components/common/CatalogProductArtwork.vu
 import { actions, reloadRemoteCart } from "../runtime/storefront";
 import { formatMoney } from "../utils/formatMoney";
 import { nonCancelledSellerTotal } from "../utils/v1SellerDisplay";
+import { prepaidPaymentLabel } from "../utils/prepaidCards";
 import {
   orderStatuses,
   normalizeOrderStatus,
@@ -399,8 +400,9 @@ onUnmounted(() => {
           </div>
         </div>
         <div class="commerce226-confirm-total">
-          <span>{{ quantity(justCreated) }} sản phẩm · Tổng thanh toán</span
-          ><strong>{{ formatMoney(justCreated.total) }}</strong
+          <span>{{ quantity(justCreated) }} sản phẩm · {{ justCreated.prepaidAmount ? 'Còn phải trả' : 'Tổng thanh toán' }}</span
+          ><strong>{{ formatMoney(justCreated.remainingAmountDue ?? justCreated.amountDue ?? justCreated.total) }}</strong
+          ><span v-if="justCreated.prepaidAmount">{{ prepaidPaymentLabel(justCreated) }}</span
           ><button v-if="v2" type="button" class="purchase-btn purchase-btn-primary" @click="trackCreated(justCreated)">
             Theo dõi đơn <ArrowRight :size="16" aria-hidden="true" />
           </button><RouterLink
@@ -828,6 +830,18 @@ onUnmounted(() => {
                   <span>{{ o.statusKey === "cancelled" ? "Giá trị đơn trước khi hủy" : sellerCommerce && o.sellerOrders?.some(seller => seller.status === "cancelled") ? "Tổng lúc đặt" : "Tổng thanh toán" }}</span>
                   <strong>{{ formatMoney(o.total) }}</strong>
                 </div>
+                <template v-if="o.prepaidAmount">
+                  <div class="customer26-detail-line">
+                    <span>Thanh toán bằng thẻ{{ o.sellerOrders?.some(seller => seller.status === 'cancelled') || o.statusKey === 'cancelled' ? ' lúc đặt' : '' }}</span>
+                    <strong>−{{ formatMoney(o.prepaidAmount) }}</strong>
+                  </div>
+                  <div v-if="o.prepaidRefunded" class="customer26-detail-line">
+                    <span>Đã hoàn về số dư thẻ</span><strong>{{ formatMoney(o.prepaidRefunded) }}</strong>
+                  </div>
+                  <div v-if="o.statusKey !== 'cancelled'" class="customer26-detail-line">
+                    <span>Còn phải trả</span><strong>{{ formatMoney(o.remainingAmountDue ?? o.amountDue ?? Math.max(0, o.total - o.prepaidAmount)) }}</strong>
+                  </div>
+                </template>
                 <div v-if="nonCancelledTotals.has(o.id)" class="customer26-detail-line" data-testid="order-non-cancelled-total">
                   <span>Tổng phần đơn không hủy</span>
                   <strong>{{ formatMoney(nonCancelledTotals.get(o.id) ?? 0) }}</strong>
@@ -838,14 +852,14 @@ onUnmounted(() => {
                   <p v-if="delivery(o)">{{ delivery(o) }}</p>
                   <h3 v-if="o.payment || o.statusKey === 'cancelled'">Thanh toán</h3>
                   <p v-if="o.statusKey === 'cancelled'">Không cần thanh toán.</p>
-                  <p v-else-if="o.payment">{{ o.payment === "cod" ? "Khi nhận hàng (COD)" : o.payment }}</p>
+                  <p v-else-if="o.payment">{{ prepaidPaymentLabel(o) }}</p>
                 </div>
                 <template v-else-if="!v2">
                   <div v-if="delivery(o)" class="purchase-note"><Truck :size="18" /> {{ delivery(o) }}</div>
                   <p v-if="o.statusKey === 'cancelled'" class="customer26-muted">Không cần thanh toán.</p>
                   <p v-else-if="o.payment" class="customer26-muted">
                     Thanh toán:
-                    {{ o.payment === "cod" ? "Khi nhận hàng (COD)" : o.payment }}
+                    {{ prepaidPaymentLabel(o) }}
                   </p>
                 </template>
                 </div>

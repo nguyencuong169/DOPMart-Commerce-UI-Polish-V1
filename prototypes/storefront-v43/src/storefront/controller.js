@@ -1158,7 +1158,7 @@ function playReel(){
  })
 }
 function openHash(initial=false,url=location){
- const raw=url.hash.slice(1).replace(/^\//,'')||
+ const raw=(live&&url.hash.startsWith('#claim=')?'nhan-the?'+new URLSearchParams({ma:new URLSearchParams(url.hash.slice(1)).get('claim')??''}):url.hash.slice(1).replace(/^\//,''))||
   (catalogState!=='demo'&&/\/(?:products|catalog)\/?$/.test(url.pathname)?'products'+url.search:'')
  const [hash,params]=raw.split('?')
  if(live){
@@ -1170,6 +1170,7 @@ function openHash(initial=false,url=location){
   }
   const direct={'gio-hang':cart,'nhan-hang':checkout,'thanh-toan':checkout,'don-hang':()=>native.orders(undefined,params==='trang-thai=dang-xu-ly'?'active':'all'),
    'rao-vat':()=>showAds('all','',classifiedDestination('/'+raw)),
+   'the-tra-truoc':()=>native.prepaid(), 'nhan-the':()=>native.prepaid({claim:true,code:new URLSearchParams(params).get('ma')}),
    'tai-khoan':()=>native.account(),'so-dia-chi':()=>native.account('addresses'),'vi-voucher':()=>native.account('wallet'),
    'ho-so':()=>native.account('profile'),'yeu-thich':()=>native.account('wishlist'),
    'phuong-thuc-thanh-toan':()=>native.account('payments'),
@@ -1177,6 +1178,9 @@ function openHash(initial=false,url=location){
    'gian-hang-cua-toi':()=>native.account('seller',sellerOrderFromSearch(params))}
   const task=direct[hash]??(hash.startsWith('don-hang/')?()=>native.orders(hash.split('/')[1],'all',hash.split('/')[2]==='mua-lai'):
    hash.startsWith('tham-gia/')?()=>native.openGroup(hash.split('/')[1]):null)
+  if(hash==='nhan-the'&&params){
+   writeStorefrontHistory(history.state,'','#nhan-the')
+  }
   if(task)return initial?go('home',0,'initial').then(task):task()
   if(hash==='tinh-huong')return go('home',0,'initial').then(()=>demoOnly('Tình huống mẫu','tinh-huong'))
  }
@@ -3106,7 +3110,7 @@ function handlePanelHistory(){
  if(submission){history.forward();return}
  if(deferSellerHistory(handlePanelHistory))return
  if(!groupCheckoutHost.hidden){clearGroupCheckoutPage();native.invalidate()}
- if(layers.pop({close:()=>closeDrawer(true),cart,checkout,payment:reviewPayment,account:()=>openHash(),rebuy:()=>openHash(),orders:()=>live?openHash():orders(),ads:()=>showAds('all','',classifiedDestination('/'+location.hash.slice(1))),stores:showStores,
+ if(layers.pop({close:()=>closeDrawer(true),cart,checkout,payment:reviewPayment,account:()=>openHash(),prepaid:()=>openHash(),rebuy:()=>openHash(),orders:()=>live?openHash():orders(),ads:()=>showAds('all','',classifiedDestination('/'+location.hash.slice(1))),stores:showStores,
   vouchers:()=>{layers.detach();openHash()},groupHome:()=>{layers.detach();openHash()},groupHistory:()=>{layers.detach();openHash()},
   order:()=>live?native.orders(location.hash.split('/')[1]):orderPage(state.orders.find(o=>location.hash==='#don-hang/'+o.id)),dialog:()=>live&&location.hash.startsWith('#tham-gia/')?openHash():layers.close()}))return
  if(!returnEntry&&searchReturn&&['detail','combo'].includes(route.view)&&!/^#(mon-|combo-)/.test(location.hash))returnEntry=searchReturn&&{origin:searchReturn,search:searchReturn,scroll:searchReturn.scroll}
@@ -3266,6 +3270,7 @@ document.addEventListener('click',e=>{
   case 'login':case 'register':go(action);break
   case 'account':if(live)native.account();break
   case 'account-back':if(layers.parent==='account')history.back();else if(live)native.account();break
+  case 'prepaid-back':if(layers.parent==='prepaid'||layers.parent==='account')history.back();else closeDrawer();break
   case 'addresses':if(live)native.account('addresses');break
   case 'share':share();break
   case 'copy-share':copyText($('.summary-copy',drawer).value);break

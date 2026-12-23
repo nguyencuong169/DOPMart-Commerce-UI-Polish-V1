@@ -116,18 +116,19 @@ with sync_playwright() as pw:
             else:
                 expect(mobile_cta).to_be_hidden()
         if heights: assert max(heights)-min(heights)<1,heights
-        page.locator(".footer-design-link").click()
+        page.get_by_role("link",name="Chuyển sang V1",exact=True).click()
         expect(page.locator("html")).to_have_attribute("data-storefront-design","v1")
         expect(page.locator(".v2-stage-home")).to_have_count(0)
         expect(page.locator(".campaign-mobile-rail")).to_have_count(0)
         expect(page.locator("#categories-bar")).to_be_visible()
         assert page.evaluate("()=>[...document.querySelectorAll('link[rel=stylesheet]')].every(e=>!e.href.includes('/assets-v2/'))")
-        page.locator(".footer-design-link").click()
+        expect(page.locator(".footer-design-switch").get_by_role("link")).to_have_text(["Chuyển sang V3"])
+        page.goto(origin+"/?ui=v2",wait_until="domcontentloaded")
         expect(page.locator("html")).to_have_attribute("data-storefront-design","v2")
         page.goto(origin+"/products?category=snacks&ui=v2",wait_until="domcontentloaded")
         expect(page.locator(".v2-catalog-filter-toggle")).to_be_visible()
         assert not errors, errors
-        print(f"PASS {width}: stock, smallest unit, voucher, mock section order, catalog tabs, pause, footer V1↔V2",flush=True)
+        print(f"PASS {width}: stock, smallest unit, voucher, mock section order, catalog tabs, pause, V2 legacy URL and footer exit to V1",flush=True)
         context.close()
     # No route stubs: exercise the actual homepage mutation on the seeded DB.
     context=browser.new_context(viewport={"width":390,"height":844},has_touch=True,reduced_motion="reduce")

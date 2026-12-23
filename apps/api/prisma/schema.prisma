@@ -106,6 +106,8 @@ model Customer {
   classifiedComments ClassifiedComment[]
   classifiedCommentLikes ClassifiedCommentLike[]
   partnerStore PartnerStore?
+  prepaidPurchases PrepaidPurchase[]
+  prepaidCards PrepaidCard[]
 }
 model Staff {
   id String @id @default(cuid())
@@ -121,6 +123,7 @@ model Staff {
   notificationReads StaffNotificationRead[]
   createdAnnouncements AnnouncementCampaign[] @relation("AnnouncementCreator")
   publishedAnnouncements AnnouncementCampaign[] @relation("AnnouncementPublisher")
+  confirmedPrepaidPurchases PrepaidPurchase[]
 }
 model Order {
   id String @id @default(cuid())
@@ -141,6 +144,8 @@ model Order {
   promotionValue Int?
   merchandiseDiscount Int @default(0)
   shippingDiscount Int @default(0)
+  prepaidAmount Int @default(0)
+  prepaidEntries PrepaidEntry[]
   total Int
   createdAt DateTime @default(now())
   completedAt DateTime?
@@ -602,4 +607,69 @@ model ClassifiedCommentLike {
   createdAt DateTime @default(now())
   @@id([commentId, customerId])
   @@index([customerId, createdAt])
+}
+
+
+model PrepaidPlan {
+  id        String   @id @default(cuid())
+  name      String
+  faceValue Int
+  price     Int
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  purchases PrepaidPurchase[]
+}
+
+model PrepaidPurchase {
+  id                  String      @id @default(cuid())
+  planId              String
+  plan                PrepaidPlan @relation(fields: [planId], references: [id], onDelete: Restrict)
+  buyerCustomerId     String
+  buyer               Customer    @relation(fields: [buyerCustomerId], references: [id], onDelete: Restrict)
+  key                 String
+  name                String
+  faceValue           Int
+  price               Int
+  mode                String
+  status              String      @default("PENDING")
+  paymentReference    String?     @unique
+  confirmedAt         DateTime?
+  confirmedByStaffId  String?
+  confirmedBy         Staff?      @relation(fields: [confirmedByStaffId], references: [id], onDelete: Restrict)
+  createdAt           DateTime    @default(now())
+  card                PrepaidCard?
+
+  @@unique([buyerCustomerId, key])
+  @@index([buyerCustomerId, createdAt])
+  @@index([status, createdAt])
+}
+
+model PrepaidCard {
+  id              String          @id @default(cuid())
+  purchaseId      String          @unique
+  purchase        PrepaidPurchase @relation(fields: [purchaseId], references: [id], onDelete: Restrict)
+  ownerCustomerId String?
+  owner           Customer?       @relation(fields: [ownerCustomerId], references: [id], onDelete: Restrict)
+  faceValue       Int
+  balance         Int
+  createdAt       DateTime        @default(now())
+  claimedAt       DateTime?
+  entries         PrepaidEntry[]
+
+  @@index([ownerCustomerId, createdAt])
+}
+
+model PrepaidEntry {
+  id        String      @id @default(cuid())
+  cardId    String
+  card      PrepaidCard @relation(fields: [cardId], references: [id], onDelete: Restrict)
+  orderId   String?
+  order     Order?      @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  kind      String
+  amount    Int
+  createdAt DateTime    @default(now())
+
+  @@unique([cardId, orderId, kind])
+  @@index([cardId, createdAt])
+  @@index([orderId])
 }

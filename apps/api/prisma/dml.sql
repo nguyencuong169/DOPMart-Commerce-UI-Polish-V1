@@ -852,3 +852,11 @@ INSERT INTO "ClassifiedCommentLike" ("commentId","customerId","createdAt") VALUE
  ('demo-classified-comment-1','seed-customer-2',NOW()-INTERVAL '100 minutes'),
  ('demo-classified-comment-3','seed-customer-3',NOW()-INTERVAL '60 minutes'),
  ('demo-classified-comment-4','seed-customer-1',NOW()-INTERVAL '16 hours');
+
+-- BEGIN PREPAID_CARD_DEMO_DML
+-- Demo offers only. Do not create paid purchases or card credit as fixture side effects.
+INSERT INTO "PrepaidPlan" ("id","name","faceValue","price","active") VALUES
+ ('demo-prepaid-200','Thẻ trả trước 200.000đ',200000,190000,true),
+ ('demo-prepaid-300','Thẻ trả trước 300.000đ',300000,280000,true)
+ON CONFLICT ("id") DO NOTHING;
+-- END PREPAID_CARD_DEMO_DML

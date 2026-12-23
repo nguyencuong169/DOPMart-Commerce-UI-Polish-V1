@@ -1,3 +1,4 @@
+import type { PrepaidCard, PrepaidPlan, PrepaidPurchase, PrepaidSelection, PrepaidWallet } from '../domain/prepaid.ts'
 import type { VoucherCatalog } from '../domain/voucherCatalog.ts'
 import { subscribeNotificationEvents } from '../../../../apps/realtime-notifications.ts'
 import { readGuestCart, writeGuestCart } from '../../../../apps/storefront/src/utils/guestCart.ts'
@@ -233,5 +234,25 @@ export function createLiveCommerce(base:string, storage:Storage, request=fetch) 
    return response
   },onChange)
  }
- return {count,add,favorite,sellerRequest,sellerBase:base,voucherCatalog:()=>requestJson<VoucherCatalog>('/commerce/voucher-catalog'),rebuySnapshot,addRebuyLine,token,expire,inboxRequest,inboxEvents,authenticate,logout,account,cartRows,setGuestCartChecks,setQuantity,groupEvents,promotions:()=>requestJson<any[]>('/promotions').then(rows=>rows.filter(row=>row.kind!=='shipping'))}
+ // Claim preview is public, sends the token in a no-store POST body, not a URL.
+ const prepaidPlans=()=>requestJson<PrepaidPlan[]>('/commerce/prepaid/plans','GET',undefined,null)
+ const prepaidClaimPreview=(code:string)=>requestJson<{faceValue:number}>('/commerce/prepaid/claim-preview','POST',{code},null)
+ async function prepaidRequest<T>(path:string,method='GET',body?:unknown){
+  const key=token()
+  if(!key)throw Object.assign(Error('Vui lòng đăng nhập.'),{status:401})
+  try{
+   const result=await api<T>('/prepaid'+path,key,method,body)
+   if(key!==token())throw Error('Phiên đăng nhập đã thay đổi.')
+   return result
+  }catch(e){
+   const error=e as Error&{status?:number;detail?:unknown}
+   if(error.status===401)expire(key)
+   if(typeof error.detail==='string'&&[400,404,409,422].includes(error.status??0))throw Object.assign(new Error(error.detail),{status:error.status})
+   throw e
+  }
+ }
+ const prepaidWallet=()=>prepaidRequest<PrepaidWallet>('')
+ const prepaidBuy=(purchase:PrepaidSelection&{key:string})=>prepaidRequest<PrepaidPurchase>('/purchases','POST',purchase)
+ const prepaidClaim=(code:string)=>prepaidRequest<PrepaidCard>('/claim','POST',{code})
+ return {count,add,favorite,prepaidPlans,prepaidClaimPreview,prepaidWallet,prepaidBuy,prepaidClaim,sellerRequest,sellerBase:base,voucherCatalog:()=>requestJson<VoucherCatalog>('/commerce/voucher-catalog'),rebuySnapshot,addRebuyLine,token,expire,inboxRequest,inboxEvents,authenticate,logout,account,cartRows,setGuestCartChecks,setQuantity,groupEvents,promotions:()=>requestJson<any[]>('/promotions').then(rows=>rows.filter(row=>row.kind!=='shipping'))}
 }

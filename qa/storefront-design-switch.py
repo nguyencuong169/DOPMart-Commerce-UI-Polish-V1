@@ -69,7 +69,8 @@ with sync_playwright() as p:
 
         start = "/products?category=drinks#catalog-view"
         go(start, "v1")
-        switch("v2")
+        expect(page.locator(".footer-design-switch").get_by_role("link")).to_have_text(["Chuyển sang V3"])
+        go("/products?category=drinks&ui=v2#catalog-view", "v2")
         assert urlsplit(page.url).path == "/products"
         assert urlsplit(page.url).fragment == "catalog-view"
         assert parse_qs(urlsplit(page.url).query) == {"category":["drinks"], "ui":["v2"]}
@@ -156,7 +157,7 @@ with sync_playwright() as p:
     v1_host.goto(origin+room+"?ui=v1", wait_until="domcontentloaded")
     expect(v1_host.locator("#group-delivery")).to_be_visible()
     expect(v1_host.locator(".footer-design-switch")).to_contain_text("Hoàn tất thanh toán nhóm")
-    expect(v1_host.get_by_role("link",name="Chuyển sang V2",exact=True)).to_have_count(0)
+    expect(v1_host.locator(".footer-design-switch").get_by_role("link")).to_have_count(0)
     v1_host.close()
 
     # A locked-room teammate has no local checkout draft to protect.

@@ -1,5 +1,6 @@
 import { customerSections, taskRoutes } from './routes.ts'
-export type Layer = 'dialog' | 'cart' | 'checkout' | 'payment' | 'orders' | 'order' | 'account' | 'vouchers' | 'groupHome' | 'groupHistory' | 'rebuy' | 'ads' | 'stores'
+export type Layer = 'dialog' | 'cart' | 'checkout' | 'payment' | 'orders' | 'order' | 'account' | 'vouchers' | 'groupHome' | 'groupHistory' | 'rebuy' | 'ads' | 'stores' | 'prepaid'
+const isPrepaidHash=(hash:string)=>/^#?\/?(?:the-tra-truoc|nhan-the)(?:\?|$)/.test(hash)
 const isSellerHash=(hash:string)=>/^#?\/?gian-hang-cua-toi(?:\?|$)/.test(hash)
 type Entry = { layer: Layer; parent?: Layer; depth: number; url: string; base: string }
 // Same-document Back/Forward has no standard delta in PopStateEvent. Keep
@@ -45,7 +46,7 @@ export function createPanelHistory(){
   if(!entry||entry.url!==location.href||!Number.isSafeInteger(entry.depth)||entry.depth<1||
      entry.depth>32||typeof entry.base!=='string')return false
   const hash=location.hash.slice(1).split('?')[0]
-  const valid=entry.layer==='account'?customerSections.some(section=>section.id!=='orders'&&section.slug===hash):
+  const valid=entry.layer==='prepaid'?isPrepaidHash(hash):entry.layer==='account'?customerSections.some(section=>section.id!=='orders'&&section.slug===hash):
    entry.layer==='rebuy'?/^don-hang\/[A-Za-z0-9_-]{1,100}\/mua-lai$/.test(hash):
    entry.layer==='order'?/^don-hang\/[A-Za-z0-9_-]{1,100}(?:\/mua-lai)?$/.test(hash):
    (['orders','ads','stores'] as const)
@@ -56,6 +57,7 @@ export function createPanelHistory(){
    if(base.origin!==current.origin||base.pathname!==current.pathname||base.search!==current.search)return false
    // Older builds pushed a seller link on top of itself; that is not a valid base.
    if(entry.layer==='account'&&isSellerHash(current.hash)&&isSellerHash(base.hash))return false
+   if(entry.layer==='prepaid'&&isPrepaidHash(base.hash))return false
   }catch{return false}
   active=entry
   return true
@@ -64,14 +66,16 @@ export function createPanelHistory(){
   if (pending) return
   // A cold seller link already has the drawer hash, but no page underneath it.
   // Keep the order deep link in the new panel entry and the real search in the base.
-  if(!active&&layer==='account'&&hash&&isSellerHash(hash)&&isSellerHash(location.hash))
+  if(!active&&hash&&((layer==='account'&&isSellerHash(hash)&&isSellerHash(location.hash))||
+   (layer==='prepaid'&&isPrepaidHash(location.hash))))
    writeStorefrontHistory({},'','#trang-chu')
   const base=active?.base ?? location.href
   const url=hash ? new URL('#'+hash,base).href : base
   if(active?.layer===layer && active.url === url)return
   const push=!active || (active.layer==='cart' && layer==='checkout') ||
    (active.layer==='checkout' && layer==='payment') ||
-   (active.layer==='account'&&['orders','order','rebuy'].includes(layer)) ||
+   (active.layer==='account'&&['orders','order','rebuy','prepaid'].includes(layer)) ||
+   (active.layer==='prepaid'&&layer==='prepaid'&&active.url!==url) ||
    (active.layer==='account'&&layer==='account'&&active.url!==url) ||
    (active.layer==='order'&&layer==='rebuy') ||
    (active.layer==='orders'&&layer==='order') || (active.layer==='stores'&&layer==='dialog')

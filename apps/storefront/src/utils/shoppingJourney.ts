@@ -18,7 +18,7 @@ export function resumeBrowseScroll(origin:BrowseOrigin|null,from:JourneyRoute,to
 export function isSafeJourneyRedirect(path:unknown):path is string{
   return typeof path==='string'&&(
     path==='/my-store' || sellerOrderNotificationId(path)!==null ||
-    /^\/(?:products|product|deals|account|orders|checkout|cart|group-start|group-orders)?(?:[?#]|$)/.test(path) ||
+    /^\/(?:products|product|deals|account|orders|checkout|cart|group-start|group-orders|prepaid)?(?:[?#]|$)/.test(path) ||
     /^\/group-order\/[A-Za-z0-9_-]{1,200}(?:[?#]|$)/.test(path)
   );
 }

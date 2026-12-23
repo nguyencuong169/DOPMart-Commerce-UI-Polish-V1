@@ -11,6 +11,7 @@ const props=defineProps<{
  toggle:(code:string,saved:boolean)=>Promise<boolean>
  use:(code:string)=>void
  wallet:()=>void
+ prepaid:()=>void
  signIn:()=>void
  browseOffers:()=>void
 }>()
@@ -70,6 +71,7 @@ const saving=(o:VoucherCatalogOffer)=>o.value===null?'—':o.kind==='percent'?o.
         <BaseButton variant="light" class="v43-voucher-offers-link" icon="discount" href="#khuyen-mai"
           @click.left.exact.prevent="browseOffers">Món giảm giá</BaseButton>
         <BaseButton variant="light" icon="ticket" @click="wallet">Ví voucher</BaseButton>
+        <BaseButton variant="light" @click="prepaid">Thẻ trả trước</BaseButton>
       </div>
     </template>
     <p class="sr" role="status">{{ status }}</p>

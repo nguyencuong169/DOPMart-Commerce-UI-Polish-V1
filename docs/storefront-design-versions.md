@@ -6,7 +6,7 @@
 | V2 | Sân khấu màu đã duyệt trên master | `?ui=v2` | `design-v2/`, `assets/styles-v2/` | `dist-v2/assets-v2` |
 | V3 | Bản thử để chủ dự án đánh giá | `?ui=v3` | `design-v3/`, `assets/styles-v3/` | `dist-v3/assets-v3` |
 
-V1 là mặc định cho trình duyệt mới. Footer có nút chuyển sang hai bản còn lại, khi chạy Storefront bình thường, không cần mở một chế độ preview riêng.
+V1 là mặc định cho trình duyệt mới. Footer chỉ chuyển giữa V1 và V3 khi chạy Storefront bình thường; không còn nút chuyển sang V2. URL V2 cũ vẫn dùng được. V43 chạy ở cổng riêng và không thuộc bộ đổi giao diện này.
 
 - **Phát triển:** chạy `npm run dev:storefront` như trước và mở `http://localhost:5173`.
   Có thể dùng `npm run dev` để chạy luôn API và Admin. Ba bản dùng cùng port nhưng
@@ -24,8 +24,7 @@ V1 là mặc định cho trình duyệt mới. Footer có nút chuyển sang hai
 Có thể mở trực tiếp `?ui=v1`, `?ui=v2` hoặc `?ui=v3`. Máy chủ chọn đúng tài liệu
 trước khi tải CSS/JS, ghi nhớ lựa chọn bằng cookie trong 30 ngày và giữ đường dẫn,
 bộ lọc, hash, tài khoản và giỏ. Đổi bản tải lại trang. Không hiện nút khi có
-thao tác checkout cá nhân/nhóm hoặc lựa chọn giỏ chưa lưu. Link chỉ có ở V2 và V3
-chuyển về trang chủ khi chọn V1.
+thao tác checkout cá nhân/nhóm hoặc lựa chọn giỏ chưa lưu. Khi trở về V1 từ màn riêng của sân khấu màu, nút chuyển đưa người dùng về trang chủ.
 
 ## V3 khác V2 ở đâu
 

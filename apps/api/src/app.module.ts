@@ -1,3 +1,4 @@
+import { PrepaidCardController, PrepaidCardAdminController } from './prepaid-card.controller';
 import { SellerController } from './seller.controller';
 import { SellerFulfillmentController } from './seller-fulfillment';
 import { ClassifiedsController, ClassifiedsAdminController } from './classifieds.controller';
@@ -20,5 +21,5 @@ class HealthController {
   constructor(private readonly db:PrismaService){}
   @Get() async check(){await this.db.$queryRaw`SELECT 1`;return {status:'ok',database:'connected'};}
 }
-@Module({imports:[ConfigModule.forRoot({isGlobal:true})],controllers:[SellerController,SellerFulfillmentController,ClassifiedsController,ClassifiedsAdminController,StaffController,ContentController,ContentAdminController,CustomerController,CommerceController,CommerceAdminController,InventoryController,StockReceiptsController,HealthController,CatalogController,AuthController,AdminSecurityController,ComboController,ComboAdminController,PartnerStoreController,PartnerStoreAdminController],providers:[PrismaService,AuthService,StaffGuard,NotificationEvents]})
+@Module({imports:[ConfigModule.forRoot({isGlobal:true})],controllers:[PrepaidCardController,PrepaidCardAdminController,SellerController,SellerFulfillmentController,ClassifiedsController,ClassifiedsAdminController,StaffController,ContentController,ContentAdminController,CustomerController,CommerceController,CommerceAdminController,InventoryController,StockReceiptsController,HealthController,CatalogController,AuthController,AdminSecurityController,ComboController,ComboAdminController,PartnerStoreController,PartnerStoreAdminController],providers:[PrismaService,AuthService,StaffGuard,NotificationEvents]})
 export class AppModule {}

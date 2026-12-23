@@ -10,6 +10,7 @@ defineProps<{
   couponCode?: string | null;
   couponLabel?: string;
   totalLabel?: string;
+  prepaidAmount?: number;
   grandTotal: number;
 }>()
 </script>
@@ -32,6 +33,10 @@ defineProps<{
       <span class="commerce218-summary-savings commerce218-summary-value">-{{ formatMoney(couponDiscount) }}</span>
     </div>
   </template>
+  <div v-if="prepaidAmount != null && prepaidAmount > 0" class="summary-row" data-testid="prepaid-applied">
+    <span class="commerce218-summary-label">Thanh toán bằng thẻ</span>
+    <span class="commerce218-summary-value">−{{ formatMoney(prepaidAmount) }}</span>
+  </div>
   <div class="summary-total-row">
     <span class="commerce218-summary-total-label">{{ totalLabel || 'Tổng cộng' }}</span>
     <span class="summary-total-amount">{{ formatMoney(grandTotal) }}</span>

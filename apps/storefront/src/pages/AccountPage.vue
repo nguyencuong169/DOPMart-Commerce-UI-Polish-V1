@@ -72,6 +72,7 @@ import { useBrowseBasket } from "../composables/useBrowseBasket";
 const v2NotificationInbox = __STOREFRONT_DESIGN__ !== "v1";
 const router = useRouter();
 const v2 = __STOREFRONT_DESIGN__ !== "v1";
+const showPrepaidCards = __STOREFRONT_DESIGN__ !== "v2";
 const isSignedIn = computed(() => customer.connected.value);
 import { contentArtwork } from "../utils/productArtwork";
 const titles: Record<string, string> = {
@@ -1065,6 +1066,9 @@ const activeOrderArtwork = computed(() => {
                 >Khám phá ưu đãi <ArrowRight :size="16"
               /></RouterLink>
             </div>
+            <RouterLink v-if="showPrepaidCards" to="/prepaid" class="purchase-btn purchase-btn-outline">
+              Thẻ trả trước DOP Mart <ArrowRight :size="16" aria-hidden="true" />
+            </RouterLink>
             <p v-if="dealsState.walletLoading" role="status">Đang tải ưu đãi đã lưu…</p>
             <EmptyState
               v-else-if="dealsState.walletError"

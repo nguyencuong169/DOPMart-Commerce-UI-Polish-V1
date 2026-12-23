@@ -1,4 +1,6 @@
 import { ref } from 'vue';
+import type { PrepaidQuote } from '../../../prepaid-commerce';
+export type { PrepaidQuote } from '../../../prepaid-commerce';
 import { subscribeNotificationEvents } from '../../../realtime-notifications';
 import type { Product } from '../types';
 import type { SellerQuote, SellerOrderSummary } from '../utils/v1SellerDisplay';
@@ -93,6 +95,8 @@ export const busy = ref(false);
 export const error = ref('');
 
 export type Quote = {
+  prepaid?: PrepaidQuote;
+  amountDue?: number;
   sellerOrders?: SellerQuote[];
   reviewToken: string;
   appliedVoucherCode?: string | null;
@@ -123,6 +127,10 @@ export type ServerOrder = {
   status: string;
   total: number;
   payment: string;
+  prepaidAmount?: number;
+  amountDue?: number;
+  remainingAmountDue?: number;
+  prepaidRefunded?: number;
   recipient?: string;
   phone?: string;
   address?: string;
@@ -145,6 +153,7 @@ export const apiUrl = (path: string) => base + path;
 export async function request<T>(path: string, method = 'GET', body?: unknown, signal?: AbortSignal): Promise<T> {
   const sentToken = token;
   const sellerPath = path === '/seller' || path.startsWith('/seller/');
+  const prepaidPath = path === '/commerce/prepaid' || path.startsWith('/commerce/prepaid/');
   const authenticatedPath = path.startsWith('/commerce/') || sellerPath;
   // Seller imports and board photos are the only multipart requests; everything else is JSON.
   const fileUpload = (sellerPath || path.startsWith('/commerce/classifieds/')) && body instanceof FormData;
@@ -160,12 +169,12 @@ export async function request<T>(path: string, method = 'GET', body?: unknown, s
   if (authenticatedPath && token !== sentToken) throw Error('Session changed');
   if (!r.ok) {
     if (r.status === 401 && authenticatedPath) expireUnauthorizedSession(sentToken);
-    const detail = (sellerPath && [400,403,404,409,413].includes(r.status)) || r.status === 400 || r.status === 409
+    const detail = ((sellerPath || prepaidPath) && [400,403,404,409,413,429].includes(r.status)) || r.status === 400 || r.status === 409
       ? await r.json().catch(() => null) : null;
     throw Object.assign(Error('API ' + r.status), {
       status: r.status,
       reason: detail?.code,
-      customerMessage: sellerPath && typeof detail?.message === 'string' ? detail.message
+      customerMessage: (sellerPath || prepaidPath) && typeof detail?.message === 'string' ? detail.message
         : ['VOUCHER_NO_BENEFIT','VOUCHER_MINIMUM_NOT_MET','VOUCHER_NOT_FOUND','VOUCHER_PAUSED','VOUCHER_NOT_STARTED','VOUCHER_EXPIRED','VOUCHER_EXHAUSTED','VOUCHER_SCOPE'].includes(detail?.code) && typeof detail?.message === 'string' ? detail.message : undefined,
     });
   }

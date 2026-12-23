@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { readPrepaidQuote } from "../../../prepaid-commerce";
 import { displayedSellerGroups, hasMatchingSellerBreakdown, productSeller, selectedSellerVoucherCodes } from "../utils/v1SellerDisplay";
 import { stageTone } from '@storefront-pack-tone';
 import BreadcrumbTrail from "../components/common/BreadcrumbTrail.vue";
@@ -62,6 +63,9 @@ const router = useRouter();
 const v2 = __STOREFRONT_DESIGN__ !== "v1";
 const v3 = __STOREFRONT_DESIGN__ === "v3";
 const sellerCommerce = !v2 || v3;
+const supportsPrepaid = __STOREFRONT_DESIGN__ !== "v2";
+const usePrepaid = ref(checkoutDraft.usePrepaid ?? true);
+const prepaidOffer = ref<customer.PrepaidQuote>();
 const reviewSnapshot = ref<{ fingerprint: string; quote: customer.Quote } | null>(null);
 const reviewTitle = ref<HTMLElement>();
 const reviewButton = ref<HTMLButtonElement>();
@@ -151,14 +155,18 @@ const signature = computed(() =>
 );
 const fingerprint = computed(() =>
   checkoutFingerprint(form, acceptsDopVoucher.value ? appliedCode.value : "", hasPartner.value
-    ? JSON.stringify([signature.value, appliedSellerVouchers.value])
-    : signature.value),
+    ? JSON.stringify([signature.value, appliedSellerVouchers.value, supportsPrepaid ? usePrepaid.value : null])
+    : supportsPrepaid ? JSON.stringify([signature.value, usePrepaid.value]) : signature.value),
 );
 const retryAllowed = computed(() =>
   canRetryCheckout(checkoutDraft.attempt, fingerprint.value),
 );
-const totalAmount = computed(() => serverQuote.value?.total ?? totals.value.subtotal);
-const totalLabel = computed(() => serverQuote.value ? "Tổng thanh toán" : "Tạm tính");
+const appliedPrepaid = computed(() => serverQuote.value?.prepaid?.applied ?? 0);
+const prepaidFullyCovers = computed(() => appliedPrepaid.value > 0 && serverQuote.value?.amountDue === 0);
+const totalAmount = computed(() => serverQuote.value?.amountDue ?? serverQuote.value?.total ?? totals.value.subtotal);
+const totalLabel = computed(() => serverQuote.value
+  ? appliedPrepaid.value > 0 ? "Còn phải trả" : "Tổng thanh toán"
+  : "Tạm tính");
 const canOrder = computed(
   () =>
     personalCartStatus.value === "ready" &&
@@ -232,7 +240,8 @@ async function preview(requestedCode = appliedCode.value, sellerVoucherCodes = a
     submitting.value
   )
     return;
-  const key = JSON.stringify([signature.value, code, automatic, sellerVoucherCodes]);
+  const prepaid = supportsPrepaid ? usePrepaid.value : undefined;
+  const key = JSON.stringify([signature.value, code, automatic, sellerVoucherCodes, prepaid]);
   if (quoteBusy.value && activeQuoteKey === key) return;
   activeQuoteKey = key;
   const seq = ++quoteSequence;
@@ -245,14 +254,22 @@ async function preview(requestedCode = appliedCode.value, sellerVoucherCodes = a
       "/commerce/quote",
       "POST",
       { productIds: ids, code: code || undefined, autoVoucher: automatic,
-        ...(Object.keys(sellerVoucherCodes).length ? {sellerVoucherCodes} : {}) },
+        ...(Object.keys(sellerVoucherCodes).length ? {sellerVoucherCodes} : {}),
+        ...(prepaid === undefined ? {} : {usePrepaid: prepaid}) },
     );
     if (seq === quoteSequence) {
       if (hasPartner.value && !hasMatchingSellerBreakdown(result, sellerGroups.value.map(group => group.storeId))) {
         quoteFailure.value = "Chưa xác nhận được tổng tiền theo từng bên bán. Chưa thể đặt đơn có gian hàng liên kết.";
         return;
       }
+      // Do not show a tender a mixed-basket quote could not independently reconcile.
+      const reviewedPrepaid = readPrepaidQuote(result);
+      if ((result.prepaid !== undefined || result.amountDue !== undefined) && !reviewedPrepaid) {
+        quoteFailure.value = "Chưa xác nhận được số tiền thanh toán bằng thẻ. Hãy kiểm tra lại.";
+        return;
+      }
       serverQuote.value = result;
+      prepaidOffer.value = reviewedPrepaid ?? undefined;
       if (acceptsDopVoucher.value) {
         appliedCode.value = result.appliedVoucherCode ?? code;
         reflectingQuote = true;
@@ -283,9 +300,21 @@ async function preview(requestedCode = appliedCode.value, sellerVoucherCodes = a
     }
   }
 }
+function changePrepaid(event: Event) {
+  const input = event.currentTarget as HTMLInputElement;
+  if (!supportsPrepaid || submitting.value || voucherDirty.value || checkoutDraft.attempt) {
+    input.checked = usePrepaid.value;
+    return;
+  }
+  usePrepaid.value = input.checked;
+  checkoutDraft.usePrepaid = input.checked;
+  invalidateQuote();
+  void preview();
+}
 watch(
   [signature, personalCartStatus],
-  () => {
+  ([nextSignature], previous) => {
+    if (previous && previous[0] !== nextSignature) prepaidOffer.value = undefined;
     invalidateQuote();
     if (selected.value.length && !voucherDirty.value)
       void preview();
@@ -413,6 +442,13 @@ async function submit() {
     fingerprint: fingerprint.value,
     expectedTotal: serverQuote.value.total,
     reviewToken: serverQuote.value.reviewToken,
+    ...(supportsPrepaid && serverQuote.value.prepaid && serverQuote.value.amountDue !== undefined ? {
+      prepaid: {
+        usePrepaid: usePrepaid.value,
+        expectedPrepaidAmount: serverQuote.value.prepaid.applied,
+        expectedAmountDue: serverQuote.value.amountDue,
+      },
+    } : {}),
   };
   checkoutDraft.attempt = attempt;
   try {
@@ -430,6 +466,7 @@ async function submit() {
         ...(Object.keys(appliedSellerVouchers.value).length ? {sellerVoucherCodes: appliedSellerVouchers.value} : {}),
         expectedTotal: attempt.expectedTotal ?? serverQuote.value.total,
         reviewToken: attempt.reviewToken ?? serverQuote.value.reviewToken,
+        ...(attempt.prepaid ?? {}),
       },
     );
     rememberServerOrder(order);
@@ -523,8 +560,9 @@ async function submit() {
               <div><dt>Người nhận</dt><dd>{{ form.name.trim() }}</dd></div>
               <div><dt>Số điện thoại</dt><dd>{{ form.phone.trim() }}</dd></div>
               <div><dt>Địa chỉ giao</dt><dd>{{ form.street.trim() }}</dd></div>
-              <div><dt>Thanh toán</dt><dd>Khi nhận hàng (COD)</dd></div>
+              <div><dt>Thanh toán</dt><dd>{{ prepaidFullyCovers ? 'Thẻ trả trước · Không thu COD' : appliedPrepaid > 0 ? 'Thẻ trả trước + COD' : 'Khi nhận hàng (COD)' }}</dd></div>
               <div v-if="appliedCode && acceptsDopVoucher"><dt>{{ hasPartner ? 'Voucher DOP Mart' : 'Mã ưu đãi' }}</dt><dd>{{ appliedCode }}</dd></div>
+              <div v-if="reviewSnapshot.quote.prepaid?.applied"><dt>Thanh toán bằng thẻ</dt><dd>{{ formatMoney(reviewSnapshot.quote.prepaid.applied) }}</dd></div>
             </dl>
             <button type="button" class="purchase-btn purchase-btn-outline" :disabled="submitting" @click="editCheckout">
               <ArrowLeft :size="16" aria-hidden="true" /> Chỉnh sửa thông tin
@@ -685,14 +723,14 @@ async function submit() {
                 name="payment-method"
                 value="cod"
                 checked /><Banknote :size="27" aria-hidden="true" /><span
-                ><strong>Thanh toán khi nhận hàng (COD)</strong
-                ><small>{{ v2 ? 'Trả tiền khi nhận món tại bàn.' : 'Thanh toán cho đơn hàng khi nhận sản phẩm.' }}</small></span
+                ><strong>{{ prepaidFullyCovers ? "Thanh toán bằng thẻ trả trước" : appliedPrepaid > 0 ? "Thẻ trả trước và COD" : "Thanh toán khi nhận hàng (COD)" }}</strong
+                ><small>{{ prepaidFullyCovers ? "Không cần trả thêm khi nhận hàng." : appliedPrepaid > 0 ? "Chỉ trả phần còn lại khi nhận hàng." : v2 ? 'Trả tiền khi nhận món tại bàn.' : 'Thanh toán cho đơn hàng khi nhận sản phẩm.' }}</small></span
               ><Check
                 :size="20"
                 class="checkout25-payment-check"
                 aria-hidden="true"
             /></label>
-            <p v-if="v2" class="v2-checkout-delivery-note">Hiện DOP Mart chỉ hỗ trợ COD.</p>
+            <p v-if="v2 && !appliedPrepaid" class="v2-checkout-delivery-note">Thanh toán phần còn lại khi nhận hàng.</p>
           </section>
           <Teleport :disabled="!v2" defer :to="v2 ? '#v2-checkout-voucher-slot' : 'body'">
           <section v-show="!reviewSnapshot" :class="v2 ? 'v2-checkout-vouchers' : 'purchase-panel'">
@@ -839,6 +877,14 @@ async function submit() {
             Giá sản phẩm vừa được cập nhật. Tổng thanh toán bên dưới được tính
             theo hệ thống.
           </p>
+          <div v-if="supportsPrepaid && prepaidOffer && prepaidOffer.balance > 0 && prepaidOffer.eligible > 0 && !reviewSnapshot" class="checkout-prepaid-choice">
+            <label>
+              <input type="checkbox" :checked="usePrepaid" :disabled="submitting || voucherDirty || !!checkoutDraft.attempt" aria-describedby="checkout-prepaid-help" @change="changePrepaid" />
+              <span>Dùng số dư Thẻ DOP Mart</span>
+            </label>
+            <p id="checkout-prepaid-help">Khả dụng {{ formatMoney(prepaidOffer.balance) }} · Chỉ dùng cho món DOP Mart sau mã giảm giá.</p>
+            <p v-if="appliedPrepaid > 0 && serverQuote?.prepaid" role="status">Số dư dự kiến {{ formatMoney(serverQuote.prepaid.remaining) }}.{{ serverQuote.prepaid.remaining === 0 ? " Số dư thẻ sẽ được dùng hết." : "" }}</p>
+          </div>
           <CheckoutSummary
             v-if="customer.remote && serverQuote"
             :subtotal="serverQuote.subtotal"
@@ -847,8 +893,9 @@ async function submit() {
             :coupon-discount="serverQuote.merchandiseDiscount"
             :coupon-code="serverQuote.merchandiseDiscount > 0 && !hasPartner ? (appliedCode || 'ưu đãi') : undefined"
             :coupon-label="hasPartner ? 'Tổng ưu đãi' : undefined"
-            :grand-total="serverQuote.total"
-            total-label="Tổng thanh toán"
+            :grand-total="totalAmount"
+            :prepaid-amount="appliedPrepaid"
+            :total-label="totalLabel"
           />
           <template v-else-if="customer.remote">
             <div class="purchase-estimate">

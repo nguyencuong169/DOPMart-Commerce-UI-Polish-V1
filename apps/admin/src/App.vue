@@ -44,6 +44,7 @@ const searchPlaceholder = computed(() => {
     '/inventory': 'Tìm SKU, sản phẩm, lý do hoặc nhân viên…',
     '/receipts': 'Tìm mã phiếu, nhà cung cấp hoặc sản phẩm…',
     '/promotions': 'Tìm mã, combo, sản phẩm…',
+    '/prepaid': 'Tìm mã hoặc tên trong danh sách đang xem…',
     '/reports': 'Tìm danh mục trong báo cáo tồn kho…',
     '/staff': 'Tìm tên, email hoặc vai trò nhân viên…',
   };
@@ -62,6 +63,7 @@ const pageSubtitle = computed(() => {
     '/receipts': 'Lập phiếu nhập kho & xác nhận cộng tồn',
     '/reports': 'Đối soát doanh thu theo kỳ và giá trị tồn kho',
     '/promotions': 'Quản lý voucher và chương trình ưu đãi',
+    '/prepaid': 'Đối soát tiền mua thẻ, phát hành và theo dõi số dư',
     '/announcements': 'Soạn và gửi thông báo trong ứng dụng',
     '/classifieds': 'Xem báo cáo và gỡ tin rao vặt của đồng nghiệp',
     '/staff': 'Quản lý tài khoản nhân viên & phân quyền trạm POS',
@@ -81,6 +83,7 @@ const allNavItems: NavItemConfig[] = [
   { key: '/inventory', label: 'Tồn kho', mobileLabel: 'Tồn kho', to: '/inventory' },
   { key: '/receipts', label: 'Phiếu nhập kho', mobileLabel: 'Nhập kho', to: '/receipts' },
   { key: '/promotions', label: 'Khuyến mãi', mobileLabel: 'Khuyến mãi', to: '/promotions' },
+  { key: '/prepaid', label: 'Thẻ trả trước', mobileLabel: 'Thẻ trả trước', to: '/prepaid' },
   { key: '/announcements', label: 'Tin DOP Mart', to: '/announcements' },
   { key: '/classifieds', label: 'Rao vặt', mobileLabel: 'Rao vặt', to: '/classifieds' },
   { key: '/reports', label: 'Báo cáo', mobileLabel: 'Báo cáo', to: '/reports' },
@@ -88,7 +91,7 @@ const allNavItems: NavItemConfig[] = [
 ];
 
 const navItems = computed(() =>
-  allNavItems.filter((item) => ['/announcements', '/classifieds'].includes(item.to) ? canVisit(item.to) : !staff.value || canVisit(item.to))
+  allNavItems.filter((item) => ['/announcements', '/classifieds', '/prepaid'].includes(item.to) ? canVisit(item.to) : !staff.value || canVisit(item.to))
 );
 
 const todayTick = ref(Date.now());

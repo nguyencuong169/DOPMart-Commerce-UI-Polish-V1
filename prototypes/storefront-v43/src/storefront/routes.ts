@@ -1,5 +1,5 @@
 export const taskRoutes = {
- checkout:'nhan-hang', payment:'thanh-toan', orders:'don-hang', order:'don-hang', account:'tai-khoan', vouchers:'voucher', groupHome:'dat-hang-nhom', groupHistory:'lich-su-nhom', stores:'gian-hang',ads:'rao-vat',
+ checkout:'nhan-hang', payment:'thanh-toan', orders:'don-hang', order:'don-hang', account:'tai-khoan', prepaid:'the-tra-truoc', vouchers:'voucher', groupHome:'dat-hang-nhom', groupHistory:'lich-su-nhom', stores:'gian-hang',ads:'rao-vat',
 } as const
 
 export const contentRoutes = {

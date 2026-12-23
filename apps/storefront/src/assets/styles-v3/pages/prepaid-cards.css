@@ -1,0 +1,76 @@
+/* Storefront V3: branded stage only, no V1 layer. */
+[data-storefront-design="v3"] .prepaid-page { color: var(--v2-stage-cocoa); background: var(--v2-stage-deals-paper); }
+[data-storefront-design="v3"] .prepaid-shell { max-inline-size: 74rem; padding-block: var(--v2-stage-space-8) var(--v2-stage-space-12); }
+[data-storefront-design="v3"] .prepaid-hero {
+  border-radius: var(--v2-stage-radius-feature) var(--v2-stage-radius-feature) var(--v2-stage-radius-panel) var(--v2-stage-radius-panel);
+  display: flex; align-items: end; justify-content: space-between; gap: 1.25rem;
+  margin-block-end: 1.2rem; padding: clamp(1.25rem, 5vw, 2.8rem);
+  background: var(--v2-stage-wine); color: var(--v2-stage-cream);
+}
+[data-storefront-design="v3"] .prepaid-hero h1 { font-size: var(--v3-type-task); line-height: var(--v3-leading-display); font-style: italic; margin: .35rem 0 .6rem; letter-spacing: -.04em; }
+[data-storefront-design="v3"] .prepaid-page h2 { font-size: var(--v3-type-panel); margin: 0; line-height: var(--v3-leading-display); }
+[data-storefront-design="v3"] .prepaid-page h3 { font-size: var(--v3-type-body); margin: .7rem 0 0; }
+[data-storefront-design="v3"] .prepaid-page p { margin: 0; }
+[data-storefront-design="v3"] .prepaid-kicker { display: flex; align-items: center; gap: .42rem; color: var(--v2-accent-on-paper); font-size: var(--v2-stage-label-size); letter-spacing: .095em; font-weight: var(--v2-weight-bold); }
+[data-storefront-design="v3"] .prepaid-hero .prepaid-kicker, [data-storefront-design="v3"] .prepaid-hero .prepaid-back { color: var(--v2-accent-on-deep); }
+[data-storefront-design="v3"] .prepaid-back { display: inline-flex; align-items: center; gap: .35rem; min-block-size: 44px; justify-self: start; }
+[data-storefront-design="v3"] .prepaid-workspace { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: 1rem; align-items: start; }
+[data-storefront-design="v3"] .prepaid-workspace:has([data-claim-first]) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.75fr); }
+[data-storefront-design="v3"] .prepaid-shop { grid-column: 1; grid-row: 1; }
+[data-storefront-design="v3"] .prepaid-claim { grid-column: 2; grid-row: 1; scroll-margin-block-start: 8rem; }
+[data-storefront-design="v3"] .prepaid-claim[data-claim-first] { grid-column: 1; }
+[data-storefront-design="v3"] .prepaid-workspace:has([data-claim-first]) .prepaid-shop { grid-column: 2; }
+[data-storefront-design="v3"] .prepaid-panel { display: grid; align-content: start; gap: .8rem; min-inline-size: 0; padding: clamp(1rem, 3vw, 1.65rem); background: var(--v2-stage-cream); border: 1px solid var(--v2-stage-line); border-radius: var(--v2-stage-radius-panel); }
+[data-storefront-design="v3"] .prepaid-muted { font-size: var(--v3-type-ui); color: var(--v2-stage-cocoa); overflow-wrap: anywhere; }
+[data-storefront-design="v3"] .prepaid-page fieldset { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
+[data-storefront-design="v3"] .prepaid-plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr)); gap: .75rem; }
+[data-storefront-design="v3"] .prepaid-ticket {
+  position: relative; display: grid; align-content: start; gap: .25rem; padding: .9rem 1.05rem .95rem;
+  min-inline-size: 0; cursor: pointer; border: 2px solid var(--v2-stage-line); border-radius: var(--v2-stage-radius-panel);
+  background: var(--v2-stage-cream-dark); color: var(--v2-stage-cocoa);
+}
+[data-storefront-design="v3"] .prepaid-ticket[data-current="true"] { background: var(--v2-stage-wine); color: var(--v2-stage-cream); border-color: var(--v2-stage-wine); }
+[data-storefront-design="v3"] .prepaid-ticket-label { padding-inline-end: 1rem; font-size: var(--v3-type-ui); font-weight: var(--v2-weight-bold); overflow-wrap: anywhere; }
+[data-storefront-design="v3"] .prepaid-ticket input { position: absolute; inset-block-start: .9rem; inset-inline-end: .85rem; accent-color: var(--v2-stage-primary); }
+[data-storefront-design="v3"] .prepaid-ticket[data-current="true"] input { accent-color: var(--v2-stage-gold); }
+[data-storefront-design="v3"] .prepaid-ticket strong { font-size: clamp(1.5rem, 3.2vw, 2.25rem); font-weight: var(--v2-weight-bold); font-style: italic; font-variant-numeric: tabular-nums; line-height: 1.12; }
+[data-storefront-design="v3"] .prepaid-ticket small { font-size: var(--v2-stage-label-size); font-weight: var(--v2-weight-bold); }
+[data-storefront-design="v3"] .prepaid-ticket[data-current="true"] small { color: var(--v2-accent-on-deep); }
+[data-storefront-design="v3"] .prepaid-mode { display: flex; flex-wrap: wrap; gap: 0 .8rem; margin-block: 1.1rem .25rem; }
+[data-storefront-design="v3"] .prepaid-mode legend { font-size: var(--v3-type-ui); font-weight: var(--v2-weight-bold); }
+[data-storefront-design="v3"] .prepaid-mode label { display: flex; align-items: center; gap: .4rem; min-block-size: 44px; cursor: pointer; }
+[data-storefront-design="v3"] .prepaid-mode input { accent-color: var(--v2-stage-primary); }
+[data-storefront-design="v3"] .prepaid-actions, [data-storefront-design="v3"] .prepaid-claim-form, [data-storefront-design="v3"] .prepaid-share { display: grid; gap: .65rem; }
+[data-storefront-design="v3"] .prepaid-actions a { text-align: center; white-space: normal; }
+[data-storefront-design="v3"] .prepaid-page .prepaid-small { margin-block-start: .65rem; }
+[data-storefront-design="v3"] .prepaid-error { font-weight: var(--v2-weight-bold); color: var(--v2-stage-wine); }
+[data-storefront-design="v3"] .prepaid-notice, [data-storefront-design="v3"] .prepaid-gift-value { padding: .65rem .85rem; background: var(--v2-stage-cream-dark); color: var(--v2-stage-wine); border-radius: var(--v2-stage-radius-input); }
+[data-storefront-design="v3"] .prepaid-wallet { margin-block-start: 1rem; }
+[data-storefront-design="v3"] .prepaid-wallet-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
+[data-storefront-design="v3"] .prepaid-wallet-balance { display: grid; gap: .15rem; color: var(--v2-stage-wine); }
+[data-storefront-design="v3"] .prepaid-wallet-balance span { font-size: var(--v2-stage-label-size); font-weight: var(--v2-weight-bold); }
+[data-storefront-design="v3"] .prepaid-wallet-balance strong { font-size: var(--v3-type-section); font-variant-numeric: tabular-nums; line-height: 1.07; }
+[data-storefront-design="v3"] .prepaid-filters { display: flex; flex-wrap: wrap; gap: .4rem; }
+[data-storefront-design="v3"] .prepaid-filters button { padding-inline: .85rem; min-block-size: 44px; border: 1px solid var(--v2-stage-line); border-radius: var(--v2-stage-radius-pill); background: var(--v2-stage-cream); color: var(--v2-stage-cocoa); }
+[data-storefront-design="v3"] .prepaid-filters button[aria-pressed="true"] { color: var(--v2-stage-cream); background: var(--v2-stage-wine); border-color: var(--v2-stage-wine); font-weight: var(--v2-weight-bold); }
+[data-storefront-design="v3"] .prepaid-records, [data-storefront-design="v3"] .prepaid-history { list-style: none; padding: 0; margin: 0; }
+[data-storefront-design="v3"] .prepaid-records > li { border-block-start: 1px solid var(--v2-stage-line); padding-block: .68rem; overflow-wrap: anywhere; }
+[data-storefront-design="v3"] .prepaid-records summary { cursor: pointer; display: flex; justify-content: space-between; gap: .75rem; min-block-size: 44px; align-items: center; }
+[data-storefront-design="v3"] .prepaid-history li, [data-storefront-design="v3"] .prepaid-request-row { display: flex; justify-content: space-between; gap: .75rem; padding-block: .25rem; }
+[data-storefront-design="v3"] .prepaid-history li strong, [data-storefront-design="v3"] .prepaid-request-row b { white-space: nowrap; }
+[data-storefront-design="v3"] .prepaid-request-row small { display: block; font-size: var(--v2-stage-label-size); }
+[data-storefront-design="v3"] .prepaid-share { margin-block-start: .65rem; max-inline-size: 37rem; }
+[data-storefront-design="v3"] .prepaid-page :is(button, a, input, label, summary, [tabindex]):focus-visible, [data-storefront-design="v3"] .prepaid-ticket:focus-within { outline: 2px solid var(--v2-stage-primary); outline-offset: 2px; }
+[data-storefront-design="v3"] .prepaid-page .prepaid-hero :focus-visible { outline-color: var(--v2-accent-on-deep); }
+[data-storefront-design="v3"] .checkout-prepaid-choice { border: 1px solid var(--v2-stage-line); border-radius: var(--v2-stage-radius-input); padding: .45rem .75rem .75rem; margin-block: .65rem; background: var(--v2-stage-deals-paper); }
+[data-storefront-design="v3"] .checkout-prepaid-choice label { display: flex; align-items: center; gap: .55rem; font-weight: var(--v2-weight-bold); min-block-size: 44px; cursor: pointer; color: var(--v2-stage-wine); }
+[data-storefront-design="v3"] .checkout-prepaid-choice input { accent-color: var(--v2-stage-primary); }
+[data-storefront-design="v3"] .checkout-prepaid-choice p { margin: .2rem 0 0; font-size: var(--v3-type-ui); color: var(--v2-stage-cocoa); }
+@media (max-width: 48rem) {
+  [data-storefront-design="v3"] .prepaid-hero { flex-direction: column; align-items: start; gap: .4rem; }
+  [data-storefront-design="v3"] .prepaid-workspace, [data-storefront-design="v3"] .prepaid-workspace:has([data-claim-first]) { grid-template-columns: minmax(0, 1fr); }
+  [data-storefront-design="v3"] .prepaid-shop, [data-storefront-design="v3"] .prepaid-claim, [data-storefront-design="v3"] .prepaid-workspace:has([data-claim-first]) .prepaid-shop, [data-storefront-design="v3"] .prepaid-claim[data-claim-first] { grid-column: 1; grid-row: auto; }
+  [data-storefront-design="v3"] .prepaid-shop { order: -1; }
+  [data-storefront-design="v3"] .prepaid-claim[data-claim-first] { order: -2; }
+  [data-storefront-design="v3"] .prepaid-page button, [data-storefront-design="v3"] .prepaid-actions a { min-block-size: 44px; white-space: normal; }
+}

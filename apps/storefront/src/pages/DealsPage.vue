@@ -28,6 +28,7 @@ import * as customer from "../services/customer";
 
 const router = useRouter();
 const v2 = __STOREFRONT_DESIGN__ !== "v1";
+const showPrepaidCards = __STOREFRONT_DESIGN__ !== "v2";
 const v3 = __STOREFRONT_DESIGN__ === "v3";
 const { lines: basketLines, forGroup, route: basketRoute } = useBrowseBasket();
 const basketCount = computed(() => basketLines.value.reduce((sum, line) => sum + line.qty, 0));
@@ -235,6 +236,7 @@ const snackArtwork = contentArtwork("premium-snack-mobile.webp");
           </RouterLink>
         </div>
 
+        <RouterLink v-if="showPrepaidCards" class="purchase-text-link" to="/prepaid">Thẻ trả trước DOP Mart <ArrowRight :size="16" aria-hidden="true" /></RouterLink>
         <div v-if="vouchersLoading" class="commerce27-voucher-loading" role="status">
           <span class="commerce27-placeholder"></span><span class="commerce27-placeholder"></span>
           <span class="commerce27-placeholder"></span><span class="commerce27-sr-only">Đang tải mã ưu đãi</span>
@@ -381,6 +383,7 @@ const snackArtwork = contentArtwork("premium-snack-mobile.webp");
             </div>
           </div>
 
+          <RouterLink v-if="showPrepaidCards" class="purchase-text-link" to="/prepaid">Thẻ trả trước DOP Mart <ArrowRight :size="16" aria-hidden="true" /></RouterLink>
           <div
             v-if="vouchersLoading"
             class="commerce27-voucher-loading"

@@ -13,7 +13,8 @@ const shopCategories=computed(()=>[...categories].filter(c=>c.id!=='sale').sort(
 const route = useRoute();
 const canSwitch = document.querySelector('meta[name="dop-storefront-switch"][content="enabled"]') !== null;
 const design = __STOREFRONT_DESIGN__;
-const otherDesigns = (['v1', 'v2', 'v3'] as const).filter(name => name !== design);
+// V2 remains available only by a legacy direct link. V43 runs separately.
+const otherDesigns = (['v1', 'v3'] as const).filter(name => name !== design);
 const switchBlock = computed(() => {
   if (route.name === 'group-order' && groupCheckoutRoom.value === route.params.code) {
     return 'Hoàn tất thanh toán nhóm trước khi đổi giao diện.';

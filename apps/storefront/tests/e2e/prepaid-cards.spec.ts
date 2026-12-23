@@ -1,0 +1,159 @@
+import { expect, test, type Page } from '@playwright/test';
+
+const plans = [
+  { id: 'plan-200', name: 'Thẻ 200.000đ', faceValue: 200_000, price: 190_000, active: true },
+  { id: 'plan-300', name: 'Thẻ 300.000đ', faceValue: 300_000, price: 280_000, active: true },
+];
+const giftCode = 'gift0123.' + 'X'.repeat(43);
+const includesV3 = process.env.DOP_PREPAID_V3_ORIGIN;
+const includesV1 = process.env.DOP_PREPAID_V1_ORIGIN;
+const widths = [390, 1440] as const;
+const fixtureHeaders = { 'Content-Type': 'application/json' };
+
+for (const [design, explicitOrigin] of [['v1', includesV1], ['v3', includesV3]] as const) {
+  test.describe('prepaid ' + design, () => {
+    test.beforeEach(({ viewport }) => {
+      test.skip(!!viewport && !widths.includes(viewport.width as typeof widths[number]));
+    });
+    const address = (path: string) => explicitOrigin ? explicitOrigin + path : path + (path.includes('?') ? '&' : '?') + 'ui=' + design;
+    const enter = async (page: Page, path: string) => {
+      await page.goto(address(path));
+      await expect(page.locator('html')).toHaveAttribute('data-storefront-design', design);
+    };
+    const setup = (page: Page, signedIn = true) => page.addInitScript(({ initialToken }) => {
+      if (initialToken) localStorage.setItem('dop_customer_access_token', 'synthetic-token');
+    }, { initialToken: signedIn });
+
+    test('creates a pending request and only shows a gift link after payment confirmation', async ({ page }) => {
+      await setup(page);
+      let purchase: Record<string, unknown> | null = null;
+      let requestCount = 0;
+      let pending = true;
+      await page.route('**/api/**', async route => {
+        const path = new URL(route.request().url()).pathname;
+        let json: unknown = [];
+        if (path === '/api/commerce/profile') json = { name: 'Bạn thử', email: 'fixture@example.test' };
+        if (path === '/api/commerce/prepaid/plans') json = plans;
+        if (path === '/api/commerce/prepaid/purchases') {
+          const form = route.request().postDataJSON();
+          expect(form).toMatchObject({ planId: 'plan-300', mode: 'gift', key: expect.any(String) });
+          requestCount++;
+          purchase = { id: 'request-310', planId: 'plan-300', name: 'Thẻ 300.000đ', mode: 'gift', status: 'PENDING', faceValue: 300_000, price: 280_000, claimed: false };
+          json = purchase;
+        }
+        if (path === '/api/commerce/prepaid') json = { cards: [], entries: [], purchases: purchase ? [pending ? purchase : { ...purchase, status: 'CONFIRMED', claimCode: giftCode }] : [] };
+        await route.fulfill({ headers: fixtureHeaders, json });
+      });
+      await enter(page, '/prepaid');
+      await page.getByRole('radio', { name: /Thẻ 300.000đ/ }).check();
+      await page.getByRole('radio', { name: 'Gửi tặng' }).check();
+      await page.getByRole('button', { name: 'Tạo yêu cầu mua · 280.000đ' }).click();
+      await expect(page.getByText('request-310', { exact: true })).toBeVisible();
+      await expect(page.getByText(/Đưa mã yêu cầu này tại quầy DOP Mart/)).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Mở liên kết tặng thẻ' })).toHaveCount(0);
+      pending = false;
+      await page.getByRole('button', { name: 'Làm mới' }).click();
+      await page.getByRole('button', { name: 'Mở liên kết tặng thẻ' }).click();
+      await expect(page.getByLabel('Chỉ gửi liên kết này cho người nhận.')).toHaveValue(/\/prepaid#claim=gift0123\./);
+      expect(requestCount).toBe(1);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    });
+
+    test('preserves an incoming gift through registration without putting its code into login URL', async ({ page }) => {
+      await setup(page, false);
+      let claims = 0;
+      let signedUp = 0;
+      const headers = fixtureHeaders;
+      await page.route('**/api/**', async route => {
+        const path = new URL(route.request().url()).pathname;
+        let json: unknown = [];
+        if (path === '/api/commerce/profile') json = { name: 'Người nhận thử', email: 'fixture@example.test' };
+        if (path === '/api/customer/register') { signedUp++; json = {}; }
+        if (path === '/api/customer/login') json = { token: 'fixture-prepaid-recipient' };
+        if (path === '/api/commerce/prepaid/plans') json = plans;
+        if (path === '/api/commerce/prepaid/claim-preview') {
+          expect(route.request().postDataJSON()).toEqual({ code: giftCode });
+          json = { faceValue: 300_000 };
+        }
+        if (path === '/api/commerce/prepaid/claim') {
+          expect(route.request().postDataJSON()).toEqual({ code: giftCode });
+          claims++;
+          json = { id: 'preview-gift-card' };
+        }
+        if (path === '/api/commerce/prepaid') json = {
+          cards: claims > 0 ? [{ id:'preview-gift-card',name:'Thẻ 300.000đ',status:'ACTIVE',faceValue:300_000,balance:300_000 }] : [],
+          purchases: [], entries: [],
+        };
+        await route.fulfill({ headers, json });
+      });
+      const url = address('/prepaid') + '#claim=' + giftCode;
+      await page.goto(url);
+      await expect(page.locator('html')).toHaveAttribute('data-storefront-design', design);
+      await expect(page).toHaveURL(/\/prepaid#nhan-the$/);
+      await expect(page.getByText('300.000đ', { exact: true }).first()).toBeVisible();
+      await page.getByRole('link', { name: 'Tạo tài khoản để nhận thẻ' }).click();
+      await expect(page).toHaveURL(/\/login\?/);
+      expect(page.url()).not.toContain(giftCode);
+      await page.getByLabel('Họ và tên').fill('Người nhận thử');
+      await page.getByLabel('Email').fill('fixture@example.test');
+      await page.getByLabel('Mật khẩu', { exact: true }).fill('prepaid-test-password-1234');
+      await page.getByRole('button', { name: 'Tạo tài khoản', exact: true }).click();
+      await expect(page).toHaveURL(/\/prepaid#nhan-the$/);
+      expect(claims).toBe(0);
+      await page.getByRole('button', { name: 'Nhận thẻ vào tài khoản này' }).click();
+      await expect(page.getByText('Thẻ đã được lưu vào tài khoản của bạn.')).toBeVisible();
+      expect(claims).toBe(1);
+      expect(signedUp).toBe(1);
+      await expect(page.locator('.prepaid-wallet-balance strong')).toHaveText('300.000đ');
+    });
+
+    test('opts out of default prepaid, opts back in, and writes one fully covered checkout', async ({ page }) => {
+      await setup(page);
+      const totals = { subtotal:60_000, shippingFee:0, shippingDiscount:0, merchandiseDiscount:0, discount:0, total:60_000 };
+      const product = { id:'sku-a', name:'Snack', category:'snack', price:60_000, unit:'Gói', brand:'DOP', active:true, inventory:{ quantity:12, availableQuantity:12 } };
+      let postCount = 0, checkedQuotes = 0, uncheckedQuotes = 0;
+      await page.route('**/api/**', async route => {
+        const path = new URL(route.request().url()).pathname;
+        let json: unknown = [];
+        if (path === '/api/commerce/profile') json = { name:'Người mua',email:'fixture@example.test',phone:'0900000000' };
+        if (path === '/api/products') json = [product];
+        if (path === '/api/categories') json = [{id:'snack',name:'Snack'}];
+        if (path === '/api/commerce/cart') json = postCount ? [] : [{productId:product.id,quantity:1,unitPrice:60_000,availableUnitStock:12,product}];
+        if (path === '/api/commerce/quote') {
+          const body = route.request().postDataJSON();
+          expect(typeof body.usePrepaid).toBe('boolean');
+          body.usePrepaid ? checkedQuotes++ : uncheckedQuotes++;
+          json = {...totals,reviewToken:body.usePrepaid ? 'use-card' : 'no-card', amountDue:body.usePrepaid ? 0 : 60_000,
+            prepaid:{ balance:100_000, eligible:60_000, applied:body.usePrepaid ? 60_000 : 0, remaining:body.usePrepaid ? 40_000 : 100_000 }};
+        }
+        const order = { id:'fixture-order',createdAt:'2026-12-23T03:00:00Z',status:'pending',items:[],total:60_000,payment:'prepaid',prepaidAmount:60_000,amountDue:0,remainingAmountDue:0 };
+        if (path === '/api/commerce/checkout') {
+          const body = route.request().postDataJSON();
+          expect(body).toMatchObject({payment:'cod',usePrepaid:true,expectedTotal:60_000,expectedPrepaidAmount:60_000,expectedAmountDue:0,reviewToken:'use-card'});
+          postCount++;
+          json = order;
+        }
+        if (path === '/api/commerce/orders') json = postCount ? [order] : [];
+        await route.fulfill({ headers: fixtureHeaders, json });
+      });
+      await enter(page, '/checkout');
+      const option = page.getByRole('checkbox', { name:'Dùng số dư Thẻ DOP Mart' });
+      await expect(option).toBeChecked();
+      await expect(page.locator('.purchase-rail-amount strong')).toHaveText('0đ');
+      await option.uncheck();
+      await expect(page.locator('.purchase-rail-amount strong')).toHaveText('60.000đ');
+      await option.check();
+      await expect(page.locator('.purchase-rail-amount strong')).toHaveText('0đ');
+      await page.locator('#chk-name').fill('Người mua');
+      await page.locator('#chk-phone').fill('0900000000');
+      await page.locator('#chk-street').fill('Bàn A12 Tầng 3');
+      if (design === 'v3') await page.getByRole('button', { name:'Kiểm tra đơn hàng',exact:true }).click();
+      await page.getByRole('button', { name:'Xác nhận đặt hàng',exact:true }).click();
+      await expect(page).toHaveURL(/\/orders/);
+      await expect(page.getByText('Đã thanh toán bằng thẻ trả trước', { exact:true }).first()).toBeVisible();
+      expect(checkedQuotes).toBeGreaterThanOrEqual(2);
+      expect(uncheckedQuotes).toBeGreaterThanOrEqual(1);
+      expect(postCount).toBe(1);
+    });
+  });
+}

@@ -1,3 +1,5 @@
+import { prepaidOrderAmounts } from './prepaid-domain';
+import { debitPrepaid, preparePrepaid, prepaidReviewRequired, refundPrepaid } from './prepaid-settlement';
 import { sellerVoucherUsesWhere } from './seller-voucher-usage';
 import { dopOrderScope } from './dop-order-scope';
 import { advanceSellerOrder, refreshParentOrder } from './seller-fulfillment';
@@ -219,7 +221,25 @@ async function checkoutBySeller(db: Prisma.TransactionClient, plan: SellerPlan, 
   const split = specs.some(b => b.partnerStoreId !== null);
   const publicGroups = split ? specs.map(({ sellerKey: _key, managedBySeller: _managed, ...part }) => ({...part,voucherEligible:!part.partnerStoreId||_managed})) : [];
   const reviewCode = split ? JSON.stringify(specs.map(p => [p.sellerKey,p.sellerName,p.managedBySeller,p.voucherCode,p.subtotal,p.discount])) : promotion?.code ?? null;
-  return { totals, promotion, specs: split ? specs : [], publicGroups, reviewCode, dopSubtotal, storeByItem };
+  return { totals, promotion, specs: split ? specs : [], publicGroups, reviewCode, dopSubtotal, storeByItem,
+    prepaidEligible: Math.max(0,dopSubtotal-dopTotals.merchandiseDiscount) };
+}
+
+type SellerCheckout = Awaited<ReturnType<typeof checkoutBySeller>>;
+function personalReviewToken(customerId:string, plan: Parameters<typeof checkoutReviewToken>[1], seller:SellerCheckout,
+  credit?:{applied:number;eligible:number;remaining:number}){
+  const scope = credit
+    ? JSON.stringify(['prepaid',seller.reviewCode,credit.eligible,credit.applied,credit.remaining])
+    : seller.reviewCode;
+  return checkoutReviewToken(customerId,plan,scope,seller.totals);
+}
+function showPersonalOrder<T extends Parameters<typeof prepaidOrderAmounts>[0] & Parameters<typeof sanitizeCustomerOrder>[0]>(order:T){
+  return {...sanitizeCustomerOrder(order),...prepaidOrderAmounts(order)};
+}
+function prepaidPreference(body:{usePrepaid?:unknown}|null|undefined){
+  const use=body?.usePrepaid;
+  if(use!==undefined&&typeof use!=='boolean')throw new BadRequestException('Lựa chọn dùng thẻ không hợp lệ.');
+  return use;
 }
 
 async function createCustomerOrder(tx:Prisma.TransactionClient, data:Prisma.OrderUncheckedCreateInput, plan:SellerPlan, seller:Awaited<ReturnType<typeof checkoutBySeller>>) {
@@ -569,7 +589,13 @@ export class CommerceController {
       const {totals, promotion, publicGroups, dopSubtotal} = seller;
       const recommendation = b?.includeVoucherRecommendation === true && !promotion && dopSubtotal > 0
         ? (await recommendMerchandiseVoucher(tx, dopSubtotal)).recommendation : null;
-      return {...totals, reviewToken: checkoutReviewToken(customerId, plan, seller.reviewCode, totals),
+      const preference=prepaidPreference(b);
+      const calculation=preference===undefined?undefined:
+        await preparePrepaid(tx,customerId,seller.prepaidEligible,preference);
+      const credit=calculation && {balance:calculation.balance,eligible:calculation.eligible,
+        applied:calculation.applied,remaining:calculation.remaining};
+      return {...totals, reviewToken: personalReviewToken(customerId, plan, seller, credit),
+        ...(credit?{prepaid:credit,amountDue:totals.total-credit.applied}:{}),
         sellerOrders: publicGroups, appliedVoucherCode: promotion?.code ?? null,
         ...(b?.includeVoucherRecommendation === true ? { voucherRecommendation: recommendation } : {})};
     }, {isolationLevel: "RepeatableRead"});
@@ -1408,6 +1434,7 @@ export class CommerceController {
     @Body() b: any,
   ) {
     const customerId=await this.customer(h);
+    if(prepaidPreference(b)===true)throw new BadRequestException('Thẻ trả trước chỉ dùng cho đơn cá nhân.');
     return this.db.$transaction(async tx=>{
       const group=await tx.groupOrder.findUnique({where:{id},select:{ownerId:true,status:true}});
       if(!group)throw new NotFoundException();
@@ -1428,6 +1455,7 @@ export class CommerceController {
       address = str(b?.address, 500),
       phone = str(b?.phone, 30),
       recipient = str(b?.recipient, 200);
+    if(prepaidPreference(b)===true)throw new BadRequestException('Thẻ trả trước chỉ dùng cho đơn cá nhân.');
     if (b?.payment !== "cod") throw new BadRequestException("COD only");
     const before=await this.db.groupOrder.findUnique({where:{id},select:{ownerId:true,status:true}});
     if(!before)throw new NotFoundException();
@@ -1575,7 +1603,7 @@ export class CommerceController {
       },
       orderBy: { createdAt: "desc" },
     });
-    return rows.map((row) => sanitizeCustomerOrder(row));
+    return rows.map(showPersonalOrder);
   }
   @Post("checkout") async checkout(
     @Headers("authorization") h: string,
@@ -1587,6 +1615,7 @@ export class CommerceController {
       phone = str(b?.phone, 30),
       recipient = str(b?.recipient, 200);
     if (b?.payment !== "cod") throw new BadRequestException("COD only");
+    const preference=prepaidPreference(b);
     try {
       return await this.db.$transaction(
         async (tx) => {
@@ -1594,24 +1623,30 @@ export class CommerceController {
             where: { customerId_checkoutKey: { customerId, checkoutKey: key } },
             include: customerCheckoutInclude,
           });
-          if (existing) return sanitizeCustomerOrder(existing);
+          if (existing) return showPersonalOrder(existing);
           const plan = await this.planOrder(tx, customerId, b);
           const seller=await checkoutBySeller(tx,plan,b);
-          const {totals,promotion,reviewCode}=seller;
+          const {totals,promotion}=seller;
+          const credit=preference===undefined?undefined:await preparePrepaid(tx,customerId,seller.prepaidEligible,preference);
+          const applied=credit?.applied??0, amountDue=totals.total-applied;
+          if(credit&&(typeof b?.reviewToken!=='string'||b.expectedPrepaidAmount!==applied||b.expectedAmountDue!==amountDue))
+            throw prepaidReviewRequired();
           if(seller.specs.some(p=>p.managedBySeller)&&typeof b?.reviewToken!=='string')
             throw new ConflictException({code:"CHECKOUT_REVIEW_REQUIRED",message:"Vui lòng kiểm tra phần đơn của từng gian hàng."});
-          assertCheckoutReview(b,totals.total,checkoutReviewToken(customerId,plan,reviewCode,totals));
+          assertCheckoutReview(b,totals.total,personalReviewToken(customerId,plan,seller,credit));
           const order=await createCustomerOrder(tx,{
             customerId,
             checkoutKey: key,
             sourceChannel: DOP_APP_ORDER_SOURCE,
-            address,phone,recipient,payment:"cod",
+            address,phone,recipient,payment:applied>0&&amountDue===0?"prepaid":"cod",
+            prepaidAmount:applied,
             ...totals,
             promotionCode: promotion?.code ?? null,
             promotionKind: promotion?.kind ?? null,
             promotionValue: promotion?.value ?? null,
             combos: {create:plan.snapshots},
           },plan,seller);
+          if(credit?.applied)await debitPrepaid(tx,customerId,order.id,credit.debits);
           for (const [id, qty] of plan.managed)
             await tx.combo.update({
               where: { id },
@@ -1628,7 +1663,7 @@ export class CommerceController {
             });
           }
           await notifyOrderPlaced(tx, order, null, {managed:seller.specs.some(p=>p.managedBySeller),staff:seller.specs.length===0||seller.specs.some(p=>!p.managedBySeller)});
-          return sanitizeCustomerOrder(order);
+          return showPersonalOrder(order);
         },
         { isolationLevel: "Serializable" },
       );
@@ -1639,7 +1674,7 @@ export class CommerceController {
           where: { customerId_checkoutKey: { customerId, checkoutKey: key } },
           include: customerCheckoutInclude,
         });
-        if (existing) return sanitizeCustomerOrder(existing);
+        if (existing) return showPersonalOrder(existing);
         if (code === "P2034")
           throw new ConflictException("Cart changed; retry");
       }
@@ -1755,6 +1790,8 @@ export class CommerceAdminController {
       }: {};
       return {
       ...order,...ops,
+      amountDue: (('status' in ops?ops.status:order.status)==='cancelled')
+        ?0:Math.max(0,(ops.total??order.total)-order.prepaidAmount),
       partialFulfillment:sellerOrders.some(p=>p.managedBySeller),
       items: items.filter(item=>!sellerOrders.length||ids.has(item.sellerOrderId??'')).map(({ product, ...item }) => ({
         ...item,
@@ -1794,7 +1831,10 @@ export class CommerceAdminController {
           if(expectedStatus!==undefined&&expectedStatus!==staffStatus)throw orderChanged();
           for(const part of parts) await advanceSellerOrder(tx,part,status,{staffId:req.staff.id},false);
           const staffLines=parts.flatMap(part=>part.items);
-          if(status==='cancelled')await releaseReservedInventory(tx,staffLines);
+          if(status==='cancelled'){
+            await releaseReservedInventory(tx,staffLines);
+            if(parts.some(part=>part.partnerStoreId===null))await refundPrepaid(tx,o.id,o.prepaidAmount);
+          }
           if(status==='completed')await deliverReservedInventory(tx,staffLines,id,req.staff.id);
           if(status==='cancelled') for (const combo of o.combos) {
             const restored=await tx.combo.updateMany({where:{id:combo.comboId,quantitySold:{gte:combo.quantity}},data:{quantitySold:{decrement:combo.quantity}}});
@@ -1823,8 +1863,10 @@ export class CommerceAdminController {
             if (restored.count !== 1)
               throw new ConflictException("Cannot restore combo quota");
           }
-        if (status === "cancelled")
+        if (status === "cancelled"){
           await releaseReservedInventory(tx, o.items);
+          await refundPrepaid(tx,o.id,o.prepaidAmount);
+        }
         if (status === "completed")
           await deliverReservedInventory(tx, o.items, id, req.staff.id);
         await tx.auditLog.create({
