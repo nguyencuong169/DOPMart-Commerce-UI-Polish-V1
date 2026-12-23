@@ -29,7 +29,7 @@ async function intercept(route){
  if(method==='GET')return json(feed(actor))
  if(path==='/commerce/classifieds'){
   let p=posts.find(p=>p.owner===actor&&p.requestId===body.requestId)
-  if(!p){p={...body,id:'opaque_'+posts.length,owner:actor,created:Date.now(),until:Date.now()+7*86400000,version:1,ended:false};posts.push(p)}
+  if(!p){p={...body,id:'opaque_'+posts.length,owner:actor,author:'QA',created:Date.now(),until:Date.now()+7*86400000,version:1,ended:false};posts.push(p)}
   if(loseCreate){loseCreate=false;return route.abort()}
   return json(p,201)
  }
@@ -68,6 +68,7 @@ async function intercept(route){
   await a.locator('#new-ad [name=title]').fill(title)
   await a.locator('#new-ad [name=body]').fill('Nội dung QA')
   await a.locator('#new-ad [name=contact]').fill('QA tầng 3')
+  await a.locator('#new-ad [name=detail]').fill('250.000đ')
   loseCreate=true
   await button(a,'Đăng tin lên bảng').click()
   await a.locator('.form-error').waitFor()
@@ -75,6 +76,18 @@ async function intercept(route){
   await button(a,'Đăng tin lên bảng').click()
   await a.getByText(title,{exact:true}).waitFor()
   assert.equal(posts.length,1,'retry reuses request ID')
+  await a.getByRole('tab',{name:/Tin của tôi/}).press('Home')
+  assert.equal(await a.getByRole('tab',{name:/Bảng tin/}).getAttribute('aria-selected'),'true')
+  const community = button(a,'Góc DOP')
+  assert.equal(await community.getAttribute('aria-expanded'),'false')
+  await community.click()
+  assert.equal(await community.getAttribute('aria-expanded'),'true')
+  await community.click()
+  const search = a.getByRole('searchbox',{name:'Tìm tin rao vặt'})
+  await search.fill('bàn phím')
+  await button(a,'Xóa từ khóa tìm tin').click()
+  assert.equal(await search.inputValue(),'')
+  assert.ok(await search.evaluate(input=>document.activeElement===input))
   assert.equal(requests.filter(r=>r.actor==='A'&&r.path==='/commerce/classifieds'&&r.method==='POST').length,2)
   await b.evaluate(()=>window.dispatchEvent(new Event('focus')))
   await b.getByText(title,{exact:true}).waitFor()
@@ -127,6 +140,7 @@ async function intercept(route){
   await demo.locator('#new-ad [name=title]').fill('Demo QA')
   await demo.locator('#new-ad [name=body]').fill('Demo body')
   await demo.locator('#new-ad [name=contact]').fill('Demo contact')
+  await demo.locator('#new-ad [name=detail]').fill('250.000đ')
   await button(demo,'Lưu tin mẫu').click()
   await demo.getByText('Demo QA',{exact:true}).waitFor()
   assert.deepEqual(errors,[])

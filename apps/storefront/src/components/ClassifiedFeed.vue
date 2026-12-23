@@ -83,6 +83,10 @@ const saving = ref(false);
 let requestId = newClassifiedRequestId();
 const titleInput = ref<HTMLInputElement | null>(null);
 const composerButton = ref<HTMLButtonElement | null>(null);
+const primaryPostButton = ref<HTMLButtonElement | null>(null);
+const redesignedBoard = __STOREFRONT_DESIGN__ !== 'v2';
+const stageBoard = __STOREFRONT_DESIGN__ === 'v3';
+let composerTrigger: HTMLElement | null = null;
 
 /** Vietnamese names are called by the given name (the last word); a trailing number keeps its word, e.g. "thử 01". */
 function storyName(full: string) {
@@ -355,6 +359,9 @@ function fail(error: unknown, fallback: string) {
 }
 
 function openForm(post?: Classified) {
+  if (redesignedBoard && !formOpen.value) {
+    composerTrigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  }
   editing.value = post ?? null;
   const fallbackType: ClassifiedType = typeFilter.value === 'all' ? 'Chia sẻ' : typeFilter.value;
   Object.assign(draft, post
@@ -375,7 +382,11 @@ function closeForm() {
   editing.value = null;
   formError.value = '';
   formSubmitted.value = false;
-  void nextTick(() => composerButton.value?.focus());
+  void nextTick(() => {
+    const trigger = composerTrigger?.isConnected ? composerTrigger : primaryPostButton.value;
+    (redesignedBoard ? trigger : composerButton.value)?.focus();
+    composerTrigger = null;
+  });
 }
 async function submit() {
   if (saving.value) return;
@@ -626,9 +637,15 @@ function filterFromRail(apply: () => void) {
   <section class="cf" :class="{ 'cf-is-filtered': filtering || view === 'mine' }" aria-labelledby="cf-title">
     <header class="cf-masthead">
       <div class="cf-masthead-copy">
-        <h1 id="cf-title"><Megaphone :size="30" aria-hidden="true" />Rao vặt DOP</h1>
-        <p class="cf-masthead-desktop">Bảng tin của cả văn phòng: mua bán, tặng đồ, tìm đồ rơi, rủ nhau ăn uống và nghe nhạc. Mỗi bài hiển thị 7 ngày.</p>
-        <p class="cf-masthead-mobile">Mua, bán và chia sẻ cùng đồng nghiệp. Tin hiển thị 7 ngày.</p>
+        <template v-if="redesignedBoard && !stageBoard">
+          <h1 id="cf-title">Rao vặt</h1>
+          <p class="cf-board-meta"><span>Mua bán và trao đổi cùng đồng nghiệp</span><span>Tin hiển thị 7 ngày</span></p>
+        </template>
+        <template v-else>
+          <h1 id="cf-title"><Megaphone :size="30" aria-hidden="true" />Rao vặt DOP</h1>
+          <p class="cf-masthead-desktop">Bảng tin của cả văn phòng: mua bán, tặng đồ, tìm đồ rơi, rủ nhau ăn uống và nghe nhạc. Mỗi bài hiển thị 7 ngày.</p>
+          <p class="cf-masthead-mobile">Mua, bán và chia sẻ cùng đồng nghiệp. Tin hiển thị 7 ngày.</p>
+        </template>
       </div>
     </header>
 
@@ -656,7 +673,7 @@ function filterFromRail(apply: () => void) {
               <button type="button" class="cf-rail-toggle" :aria-pressed="railOpen" :aria-label="railOpen ? 'Ẩn bảng Góc DOP' : 'Hiện bảng Góc DOP'" :title="railOpen ? 'Ẩn bảng Góc DOP' : 'Hiện bảng Góc DOP'" @click="toggleRail">
                 <component :is="railOpen ? PanelRightClose : PanelRightOpen" :size="20" aria-hidden="true" />
               </button>
-              <button type="button" class="cf-btn cf-btn--solid cf-bar-post" aria-label="Đăng bài" @click="openForm()"><ImagePlus :size="18" aria-hidden="true" /><span>Đăng bài</span></button>
+              <button ref="primaryPostButton" type="button" class="cf-btn cf-btn--solid cf-bar-post" aria-label="Đăng bài" @click="openForm()"><ImagePlus :size="18" aria-hidden="true" /><span>Đăng bài</span></button>
             </div>
           </div>
           <ul class="cf-cats" role="group" aria-label="Lọc theo chuyên mục">
@@ -691,7 +708,7 @@ function filterFromRail(apply: () => void) {
           </ul>
         </section>
 
-        <div class="cf-composer" :data-open="formOpen">
+        <div v-if="formOpen || !redesignedBoard" class="cf-composer" :data-open="formOpen">
           <template v-if="!formOpen">
             <span class="cf-avatar" aria-hidden="true">{{ initial(myName) }}</span>
             <button ref="composerButton" type="button" class="cf-composer-prompt" @click="openForm()">

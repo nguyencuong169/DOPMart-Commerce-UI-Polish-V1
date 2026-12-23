@@ -120,7 +120,20 @@ const filteredEntries = computed(() => {
   })
   return sortMode.value === 'hot' ? [...rows].sort((a, b) => heat(b.post) - heat(a.post)) : rows
 })
+function navigateBoardTabs(event: KeyboardEvent) {
+  const tab = event.key === 'Home' ? 'all' : event.key === 'End' ? 'mine'
+    : event.key === 'ArrowRight' || event.key === 'ArrowLeft' ? (props.tab === 'all' ? 'mine' : 'all') : undefined
+  if (!tab) return
+  event.preventDefault()
+  props.onSelectTab(tab)
+  void nextTick(() => document.getElementById('v43-ads-tab-' + tab)?.focus())
+}
 const pulseExpanded = shallowRef(false)
+const boardSearch = shallowRef<HTMLInputElement | null>(null)
+function clearSearch() {
+  query.value = ''
+  boardSearch.value?.focus()
+}
 const pulseFiltered = computed(() => Boolean(query.value.trim() || activeType.value !== 'Tất cả' || activeAuthor.value || activeTag.value))
 function focusVisibleFilterChip(id: string) {
   if (!window.matchMedia('(max-width: 760px)').matches) return
@@ -364,29 +377,28 @@ function resetFilters() {
 </script>
 
 <template>
-  <ContentPageTemplate title="Rao vặt văn phòng" class="v43-classifieds-page">
+  <ContentPageTemplate title="Rao vặt" class="v43-classifieds-page">
     <template v-if="live && status === 'ready'" #heading-actions>
       <BaseButton action="publish" :disabled="busy"><AppIcon name="plus" />Đăng tin mới</BaseButton>
     </template>
   <div class="v43-classifieds">
     <section class="v43-ads-filters" aria-label="Lọc tin rao vặt">
-      <div class="v43-ads-views" role="tablist" aria-label="Bảng tin văn phòng">
-        <button type="button" role="tab" :aria-selected="tab === 'all'" @click="onSelectTab('all')">
+      <div class="v43-ads-views" role="tablist" aria-label="Bảng tin văn phòng" @keydown="navigateBoardTabs">
+        <button id="v43-ads-tab-all" type="button" role="tab" :aria-selected="tab === 'all'" :tabindex="tab === 'all' ? 0 : -1" aria-controls="v43-ads-panel" @click="onSelectTab('all')">
           <AppIcon name="board" /><span>Bảng tin</span><span class="v43-ads-count">{{ tab === 'all' ? entries.length : undefined }}</span>
         </button>
-        <button type="button" role="tab" :aria-selected="tab === 'mine'" @click="onSelectTab('mine')">
+        <button id="v43-ads-tab-mine" type="button" role="tab" :aria-selected="tab === 'mine'" :tabindex="tab === 'mine' ? 0 : -1" aria-controls="v43-ads-panel" @click="onSelectTab('mine')">
           <AppIcon name="person" /><span>Tin của tôi</span><span class="v43-ads-count">{{ ownCount }}</span>
         </button>
       </div>
 
-      <label class="v43-ads-search">
+      <div class="v43-ads-search" role="search">
         <AppIcon name="search" />
-        <span class="sr">Tìm tin rao vặt</span>
-        <input v-model="query" type="search" maxlength="80" placeholder="Tìm món đồ, phòng ban, tầng…" />
-        <button v-if="query" type="button" class="v43-search-reset" aria-label="Xóa từ khóa tìm tin" @click="query = ''">
+        <input ref="boardSearch" v-model="query" type="search" maxlength="80" aria-label="Tìm tin rao vặt" placeholder="Tìm tin rao vặt…" />
+        <button v-if="query" type="button" class="v43-search-reset" aria-label="Xóa từ khóa tìm tin" @click="clearSearch">
           <AppIcon name="close" />
         </button>
-      </label>
+      </div>
 
       <div v-if="social" class="v43-ads-sort" role="group" aria-label="Sắp xếp tin">
         <button type="button" aria-label="Mới nhất" title="Mới nhất" :aria-pressed="sortMode === 'new'" @click="sortMode = 'new'"><AppIcon name="clock" /></button>
@@ -406,11 +418,12 @@ function resetFilters() {
       <span class="v43-ads-total" role="status" :title="lead">{{ filteredEntries.length }} / {{ entries.length }} tin</span>
     </section>
 
+    <div id="v43-ads-panel" class="v43-ads-panel" role="tabpanel" :aria-labelledby="'v43-ads-tab-' + tab">
     <section v-if="showPulse" class="v43-ads-pulse" :class="{ 'is-filtered': pulseFiltered }" aria-label="Góc DOP">
       <button id="v43-ads-pulse-toggle" class="v43-pulse-toggle" type="button" :aria-expanded="pulseExpanded" aria-controls="v43-ads-pulse-content" @click="pulseExpanded = !pulseExpanded">
         <AppIcon name="flame" /><span>Góc DOP</span>
       </button>
-      <div id="v43-ads-pulse-content" class="v43-pulse-content">
+      <div v-show="pulseExpanded" id="v43-ads-pulse-content" class="v43-pulse-content">
         <div v-if="topics.length" class="v43-pulse-block">
           <h3><AppIcon name="flame" />Chủ đề đang hot</h3>
           <ul class="v43-pulse-tags">
@@ -600,6 +613,7 @@ function resetFilters() {
         Hiện lại {{ hiddenCount }} tin đã ẩn
       </button>
     </div>
+    </div>
   </div>
   </ContentPageTemplate>
 
@@ -618,8 +632,9 @@ function resetFilters() {
 </template>
 
 <style scoped>
-.v43-classifieds {
+.v43-classifieds, .v43-ads-panel {
   display: grid;
+  min-inline-size: 0;
   gap: 14px;
 }
 
@@ -640,8 +655,13 @@ function resetFilters() {
 
 .v43-classifieds-page :deep(.signature-title) {
   margin: 0;
-  font-size: clamp(1.7rem, 2.8vw, 2.3rem);
-  line-height: 1.1;
+  font-family: inherit;
+  font-style: normal;
+  font-size: clamp(1.65rem, 3vw, 2.75rem);
+  font-weight: 750;
+  letter-spacing: -.035em;
+  line-height: 1.05;
+  text-shadow: none;
 }
 
 .v43-classifieds-page :deep(.signature-title)::after { display: none; }
@@ -651,6 +671,8 @@ function resetFilters() {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 12px;
+  padding-block-end: 10px;
+  border-block-end: 1px solid color-mix(in srgb, var(--on-brand) 20%, transparent);
 }
 
 .v43-ads-views {
@@ -713,13 +735,14 @@ function resetFilters() {
   font: inherit;
   font-size: .92rem;
 }
+.v43-ads-search input::-webkit-search-cancel-button { display: none; }
 .v43-ads-search input::placeholder { color: var(--secondary); }
 
 .v43-search-reset {
   display: grid;
   place-items: center;
-  inline-size: 28px;
-  block-size: 28px;
+  inline-size: var(--hit);
+  block-size: var(--hit);
   border: 0;
   border-radius: 8px;
   background: none;
@@ -781,17 +804,44 @@ function resetFilters() {
 .v43-ads-total { color: var(--secondary); font-size: .8rem; white-space: nowrap; }
 
 .v43-ads-pulse {
-  display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.3fr) minmax(0, 1fr);
-  gap: 12px;
-  margin-block: 14px 4px;
-  padding: 12px 14px;
-  border: 1px solid rgba(203, 230, 255, .22);
-  border-radius: 14px;
-  background: rgba(255, 255, 255, .06);
+  min-inline-size: 0;
+  padding-inline: 12px;
+  border-block: 1px solid color-mix(in srgb, var(--on-brand) 22%, transparent);
+  background: color-mix(in srgb, var(--on-brand) 5%, transparent);
 }
-.v43-pulse-toggle { display: none; }
-.v43-pulse-content { display: contents; }
+
+.v43-pulse-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: var(--hit);
+  inline-size: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--on-brand);
+  font: inherit;
+  font-weight: 700;
+  text-align: start;
+}
+.v43-pulse-toggle :deep(.ico) { inline-size: 18px; block-size: 18px; }
+.v43-pulse-toggle::after {
+  content: '';
+  margin-inline-start: auto;
+  margin-inline-end: 3px;
+  inline-size: 7px;
+  block-size: 7px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.v43-pulse-toggle[aria-expanded=true]::after { transform: rotate(225deg); }
+.v43-pulse-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 16px;
+  padding-block: 4px 14px;
+}
 .v43-pulse-block { display: grid; align-content: start; gap: 8px; min-inline-size: 0; }
 #drawer .v43-ads-pulse .v43-pulse-block h3 { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--on-brand); font: inherit; font-size: .9rem; font-weight: 800; line-height: 1.3; letter-spacing: 0; }
 .v43-pulse-block h3 :deep(.ico) { inline-size: 16px; block-size: 16px; }
@@ -824,7 +874,7 @@ function resetFilters() {
 .v43-pulse-pts { color: var(--on-brand); font-size: .78rem; font-weight: 700; }
 .v43-pulse-board button[aria-pressed=true] .v43-pulse-pts { color: inherit; }
 @media (max-width: 900px) {
-  .v43-ads-pulse { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 10px 12px; }
+  .v43-pulse-content { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .v43-pulse-tags, .v43-pulse-people { flex-wrap: nowrap !important; overflow-x: auto; padding-block-end: 2px; scrollbar-width: none; }
   .v43-pulse-tags::-webkit-scrollbar, .v43-pulse-people::-webkit-scrollbar { display: none; }
   .v43-pulse-tags li, .v43-pulse-people li { flex: none; }
@@ -913,9 +963,9 @@ function resetFilters() {
   align-self: start;
   padding: 20px 22px;
   border-radius: 20px;
-  border: 1px solid rgba(203, 230, 255, .38);
-  background: linear-gradient(165deg, rgba(10, 36, 88, .78), rgba(12, 42, 98, .62));
-  box-shadow: 0 16px 34px rgba(3, 19, 50, .34), inset 0 1px 0 rgba(255, 255, 255, .14);
+  border: 1px solid color-mix(in srgb, var(--on-brand) 27%, transparent);
+  background: color-mix(in srgb, var(--reference-banner-ink) 82%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--on-brand) 11%, transparent);
 }
 
 #drawer[data-page=ads] .v43-ad-card.is-expired {
@@ -1155,7 +1205,9 @@ function resetFilters() {
 .v43-photo-count { position: absolute; inset-block-end: 18px; inset-inline: 0; margin: 0; text-align: center; font-weight: 700; }
 
 @media (max-width: 640px) {
-  .v43-ad-head { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 6px 12px; }
+  .v43-ad-head { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 2px 10px; }
+  #drawer[data-page=ads] .v43-ad-card { padding: 14px; gap: 10px; }
+  .v43-ad-head > .v43-ad-avatar { inline-size: 40px; block-size: 40px; }
   .v43-ad-type { grid-column: 2; grid-row: 2; justify-self: start; }
   .v43-ad-head > :last-child:not(.v43-ad-type) { grid-column: 3; grid-row: 2; align-self: center; }
   .v43-ad-who { grid-column: 2 / 4; grid-row: 1; }
@@ -1164,7 +1216,7 @@ function resetFilters() {
 .v43-ad-hot :deep(.ico) { inline-size: 13px; block-size: 13px; }
 @media (max-width: 640px) {
   .v43-hot-txt { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
-  .v43-ad-who > span { flex-wrap: nowrap; column-gap: 8px; }
+  .v43-ad-who > span { flex-wrap: wrap; column-gap: 8px; }
   .v43-ad-who > span > span { white-space: nowrap; }
   .v43-ad-who > span > .v43-ad-hot { margin-inline-start: 0; padding: 3px 6px; }
   .v43-ad-who > span > span + span::before { content: none; }
@@ -1203,18 +1255,7 @@ function resetFilters() {
   .v43-ads-tag { min-inline-size: 0; max-inline-size: 100%; }
   .v43-ads-tag span { overflow: hidden; text-overflow: ellipsis; }
   .v43-ads-tag :deep(.ico) { flex: none; }
-  .v43-ads-pulse { padding: 0 12px; margin-block: 0; gap: 0; }
   .v43-ads-pulse.is-filtered { display: none; }
-  .v43-pulse-toggle {
-    display: flex; align-items: center; gap: 8px; min-block-size: var(--hit);
-    inline-size: 100%; padding: 0; border: 0; background: none; color: var(--on-brand);
-    font: inherit; font-weight: 700; text-align: start;
-  }
-  .v43-pulse-toggle :deep(.ico) { inline-size: 18px; block-size: 18px; }
-  .v43-pulse-toggle::after { content: ''; margin-inline-start: auto; margin-inline-end: 3px; inline-size: 7px; block-size: 7px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
-  .v43-pulse-toggle[aria-expanded=true]::after { transform: rotate(225deg); }
-  .v43-pulse-content { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding-block-end: 12px; }
-  .v43-pulse-toggle[aria-expanded=false] + .v43-pulse-content { display: none; }
   .v43-ads-sort { padding: 0; }
   .v43-ads-sort button { inline-size: var(--hit); block-size: var(--hit); }
   .v43-pulse-board button { min-block-size: var(--hit); }

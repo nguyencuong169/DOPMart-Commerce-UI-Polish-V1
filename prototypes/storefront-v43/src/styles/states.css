@@ -189,6 +189,12 @@ body:has(#drawer[open]) .case-exit{display:none}
 }
 
 /* Ad form photo picker */
+/* Classifieds retain the standard panel; the editor, like its board, uses the app typeface. */
+#drawer:has(#new-ad) > .dialog-head [data-drawer-title] {
+ font-family:inherit;font-style:normal;font-size:clamp(1.2rem,2.2vw,1.65rem);font-weight:750;
+ letter-spacing:-.025em;line-height:1.15;text-shadow:none
+}
+#drawer:has(#new-ad) > .dialog-head [data-drawer-title]::after { display:none }
 #drawer .ad-photos{display:grid;gap:8px}
 #drawer .ad-photos-label{font-weight:700}
 #drawer .ad-thumbs{display:flex;flex-wrap:wrap;gap:10px;margin:0;padding:0;list-style:none}

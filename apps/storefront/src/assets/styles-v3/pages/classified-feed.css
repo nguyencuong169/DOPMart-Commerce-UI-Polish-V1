@@ -37,9 +37,9 @@ body:has(.v3-classifieds) { overflow-x:clip; }
 .v3-classifieds .cf-masthead h1 svg { flex:none; color:var(--v2-stage-gold); }
 .v3-classifieds .cf-masthead p { font-size:var(--v2-text-body); font-weight:var(--v2-weight-semibold); line-height:1.5; }
 
-.v3-classifieds .cf-layout { display:grid; grid-template-columns:minmax(0,1fr) 320px; gap:clamp(20px,3vw,32px); align-items:start; box-sizing:border-box; inline-size:100vw; margin-inline:calc(50% - 50vw); padding-inline:var(--cf-pad); }
+.v3-classifieds .cf-layout { display:grid; grid-template-columns:minmax(0,1fr); gap:clamp(20px,3vw,32px); align-items:start; box-sizing:border-box; inline-size:100vw; margin-inline:calc(50% - 50vw); padding-inline:var(--cf-pad); }
 .v3-classifieds .cf-layout.is-solo { grid-template-columns:minmax(0,1fr); }
-.v3-classifieds .cf-rail { display:grid; gap:14px; min-inline-size:0; position:sticky; top:calc(var(--header-height-lg, 64px) + 16px); }
+.v3-classifieds .cf-rail { display:grid; gap:14px; min-inline-size:0; position:static; }
 /* Keep the stories rail scrollable without letting its intrinsic width widen every feed row. */
 .v3-classifieds .cf-main { display:grid; grid-template-columns:minmax(0,1fr); gap:16px; min-inline-size:0; }
 @media (max-width:999px) {
@@ -189,8 +189,6 @@ body:has(.v3-classifieds) { overflow-x:clip; }
   .v3-classifieds .cf-post-head > :is(.cf-hotflag,.cf-badge) { margin-inline-start:58px; }
   .v3-classifieds .cf-post-head > .cf-hotflag + .cf-badge { margin-inline-start:0; }
 
-  .v3-classifieds .cf-bar-post span { display:none; }
-  .v3-classifieds .cf-bar-post { inline-size:48px; padding:0; }
   .v3-classifieds .cf-views { inline-size:100%; }
   .v3-classifieds .cf-views { justify-content:space-between; }
 
@@ -290,8 +288,7 @@ body:has(.v3-classifieds) { overflow-x:clip; }
 .v3-classifieds .cf-post .cf-avatar[data-tone="5"], .v3-classifieds .cf-comment .cf-avatar[data-tone="5"], .v3-classifieds .cf-story-ring .cf-avatar[data-tone="5"] { background:var(--v2-stage-forest); color:white; }
 
 /* Stories and the composer read as one "what's new" card above the first post. */
-.v3-classifieds .cf-stories:has(+ .cf-composer) { margin-block-end:-16px; padding-block-end:6px; border-end-start-radius:0; border-end-end-radius:0; }
-.v3-classifieds .cf-stories + .cf-composer { border-start-start-radius:0; border-start-end-radius:0; }
+
 .v3-classifieds .cf-story-ring { inline-size:52px; block-size:52px; }
 .v3-classifieds .cf-story-ring .cf-avatar { inline-size:44px; block-size:44px; font-size:1rem; }
 
@@ -376,4 +373,22 @@ body:has(.v3-classifieds) { overflow-x:clip; }
   .v3-classifieds .cf .cf-reply > .cf-avatar { display:none; }
   .v3-classifieds .cf .cf-mentions { inset-inline-start:0; }
   .v3-classifieds .cf :is(.cf-reply input,.cf-send) { scroll-margin-block-end:calc(72px + env(safe-area-inset-bottom, 0px)); }
+}
+
+
+/* V3 feed keeps its editorial stage beneath the original marquee. */
+.v3-classifieds .cf-rail-toggle { inline-size:auto; min-inline-size:48px; padding-inline:12px; }
+.v3-classifieds .cf-desktop-stories { background:transparent; border:0; padding-inline:0; }
+.v3-classifieds .cf-cat:focus-visible { outline-offset:-3px; }
+.v3-classifieds .cf-post { justify-self:stretch; align-self:start; }
+@media (min-width:1000px) {
+  .v3-classifieds .cf-feed { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .v3-classifieds .cf-post:first-child:has(.cf-gallery) { grid-column:1 / -1; }
+  .v3-classifieds .cf-post:first-child:has(.cf-gallery) .cf-gallery { max-block-size:360px; }
+  .v3-classifieds .cf-rail { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .v3-classifieds .cf-rail > .cf-rules { grid-column:1 / -1; }
+}
+@media (max-width:639px) {
+  .v3-classifieds .cf-bar { margin-block-end:12px; }
+  .v3-classifieds .cf-bar-post { inline-size:auto; padding-inline:12px; white-space:nowrap; }
 }

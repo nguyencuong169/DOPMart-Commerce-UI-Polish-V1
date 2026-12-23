@@ -1,5 +1,5 @@
 /* V1 "Rao vặt DOP": the office board as a small social feed. V1 commerce tokens only; V3 has its own sheet. */
-.cf-page { padding-block:24px 112px; color:var(--commerce-ink); }
+.cf-page { padding-block:12px 112px; color:var(--commerce-ink); }
 .cf :is(h1,h2,h3,p,ul,ol) { margin:0; padding:0; }
 .cf :is(ul,ol) { list-style:none; }
 .cf button:not(.cf-btn) { font:inherit; }
@@ -17,25 +17,20 @@
 .cf [data-kind=am-nhac] { --tone:color-mix(in srgb, var(--commerce-action) 50%, var(--commerce-status-info)); --tone-ink:color-mix(in srgb, var(--commerce-action) 50%, var(--commerce-status-info)); }
 .cf [data-kind=an-uong] { --tone:var(--commerce-promo-gold); --tone-ink:var(--commerce-ink); }
 
-/* Masthead: a yellow notice board with pinholes along the top. */
-/* Full-bleed bands: the masthead and the menu bar run edge to edge; their content keeps the page measure. */
+/* V1 uses the marketplace shell: a quiet page title above one white command bar. */
 body:has(.cf) { overflow-x:clip; background:var(--commerce-neutral); }
-.cf { --cf-measure:1600px; --cf-pad:max(clamp(16px, 3vw, 48px), calc((100vw - var(--cf-measure)) / 2)); }
+.cf { --cf-measure:1240px; --cf-pad:max(clamp(16px, 3vw, 48px), calc((100vw - var(--cf-measure)) / 2)); }
 .cf-masthead {
-  position:relative; inline-size:100vw; margin:8px calc(50% - 50vw) 0; padding:24px var(--cf-pad) 14px;
-  border-block:1px solid var(--commerce-ink); overflow:hidden;
-  background:var(--accent); color:var(--commerce-ink);
+  inline-size:100vw; margin:0 calc(50% - 50vw); padding:14px var(--cf-pad) 16px;
+  border-block-end:1px solid var(--commerce-line);
+  background:var(--commerce-paper); color:var(--commerce-ink);
 }
-.cf-masthead::before {
-  content:""; position:absolute; inset:0 0 auto 0; block-size:14px;
-  background:radial-gradient(circle at 12px 7px, var(--commerce-ink) 0 3px, transparent 3.5px) 0 0/28px 14px repeat-x;
-}
-.cf-masthead-copy { display:grid; gap:4px; max-inline-size:none; }
-.cf-masthead h1 { display:flex; align-items:center; gap:10px; font:var(--commerce-page-title-font); font-size:clamp(1.5rem,3vw,1.9rem); letter-spacing:-.028em; overflow-wrap:anywhere; }
-.cf-masthead p { font-size:.95rem; line-height:1.5; }
-
+.cf-masthead-copy { display:grid; gap:6px; border-inline-start:3px solid var(--commerce-action); padding-inline-start:12px; }
+.cf-masthead h1 { font:var(--commerce-page-title-font); font-size:clamp(1.65rem,3.1vw,2.25rem); letter-spacing:-.035em; }
+.cf-masthead .cf-board-meta { display:flex; flex-wrap:wrap; align-items:baseline; column-gap:16px; row-gap:2px; color:var(--commerce-muted); font-size:var(--commerce-caption-size); line-height:1.5; }
+.cf-masthead .cf-board-meta span:first-child { color:var(--commerce-ink); }
 /* A centred feed with one quiet rail: nothing competes with the posts. */
-.cf-layout { display:grid; grid-template-columns:minmax(0,1fr) 320px; gap:28px; align-items:start; box-sizing:border-box; inline-size:100vw; margin-inline:calc(50% - 50vw); padding-inline:var(--cf-pad); }
+.cf-layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(250px,300px); gap:24px; align-items:start; box-sizing:border-box; inline-size:100vw; margin-inline:calc(50% - 50vw); padding-inline:var(--cf-pad); }
 .cf-layout.is-solo { grid-template-columns:minmax(0,1fr); }
 .cf-rail { display:grid; gap:14px; min-inline-size:0; position:sticky; top:104px; }
 .cf-main { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; min-inline-size:0; }
@@ -191,12 +186,11 @@ body:has(.cf) { overflow-x:clip; background:var(--commerce-neutral); }
 @media (max-width:519px) {
   .cf-post-head { flex-wrap:wrap; }
   .cf-who { flex:1 1 calc(100% - 70px); }
-  .cf-post-head > :is(.cf-hotflag,.cf-badge) { margin-inline-start:56px; }
+  .cf-post-head > :is(.cf-hotflag,.cf-badge) { margin-inline-start:0; }
   .cf-post-head > .cf-hotflag + .cf-badge { margin-inline-start:0; }
 
 
-  .cf-bar-post span { display:none; }
-  .cf-bar-post { inline-size:44px; padding:0; }
+  .cf-bar-post { inline-size:auto; padding-inline:12px; white-space:nowrap; }
 }
 
 /* Masthead and feed share one measure; chuyên mục wrap on wide screens and scroll on phones. */
@@ -275,7 +269,7 @@ body:has(.cf) { overflow-x:clip; background:var(--commerce-neutral); }
 /* Posts stand out from the page: a lifted white card, a bolder title and a calmer action row. */
 .cf-feed { gap:16px; }
 .cf-post { border-color:color-mix(in srgb, var(--commerce-ink) 14%, var(--commerce-line)); box-shadow:0 1px 3px color-mix(in srgb, var(--commerce-ink) 10%, transparent), 0 6px 16px color-mix(in srgb, var(--commerce-ink) 5%, transparent); }
-.cf-post article { padding:18px 20px 6px 22px; border-inline-start-width:5px; }
+.cf-post article { padding:18px 20px 8px; border-inline-start-width:2px; }
 .cf-post-head { gap:12px; margin-block-end:12px; }
 .cf-post .cf-avatar { inline-size:46px; block-size:46px; }
 .cf-who strong { font-size:1rem; font-weight:800; }
@@ -303,8 +297,7 @@ body:has(.cf) { overflow-x:clip; background:var(--commerce-neutral); }
 .cf-post .cf-avatar[data-tone="5"], .cf-comment .cf-avatar[data-tone="5"], .cf-story-ring .cf-avatar[data-tone="5"] { background:var(--commerce-promo-gold); color:var(--commerce-ink); }
 
 /* Stories and the composer read as one "what's new" card above the first post. */
-.cf-stories:has(+ .cf-composer) { margin-block-end:-14px; padding-block-end:6px; border-block-end:0; border-end-start-radius:0; border-end-end-radius:0; }
-.cf-stories + .cf-composer { border-start-start-radius:0; border-start-end-radius:0; }
+
 .cf-story-ring { inline-size:50px; block-size:50px; }
 .cf-story-ring .cf-avatar { inline-size:42px; block-size:42px; font-size:1rem; }
 
@@ -386,4 +379,18 @@ button.cf-reacted:focus-visible { outline:2px solid var(--commerce-focus); outli
   .cf .cf-reply > .cf-avatar { display:none; }
   .cf .cf-mentions { inset-inline-start:0; }
   .cf :is(.cf-reply input,.cf-send) { scroll-margin-block-end:calc(72px + env(safe-area-inset-bottom, 0px)); }
+}
+
+
+/* V1 is a readable notice-board column, with a compact utility rail on desktop. */
+.cf-page .cf-desktop-stories { background:transparent; border:0; padding-inline:0; }
+.cf-page .cf-story-ring { background:transparent; box-shadow:inset 0 0 0 1px var(--commerce-line); }
+.cf-page .cf-bar .cf-cat:focus-visible { outline-offset:-3px; }
+.cf-page .cf-feed .cf-gallery { max-block-size:380px; }
+.cf-page .cf-bar-post span { display:inline; }
+@media (max-width:767px) {
+  .cf-page .cf-bar { margin-block-end:12px; }
+  .cf-page .cf-post-head { column-gap:8px; row-gap:6px; }
+  .cf-page .cf-post-head .cf-who { flex-basis:calc(100% - 58px); }
+  .cf-page .cf .cf-post h3 { line-height:1.24; }
 }

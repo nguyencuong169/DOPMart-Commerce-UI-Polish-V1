@@ -16,6 +16,7 @@ test('classifieds keep optional community content, photo-thread actions and fiel
     reactions: { heart: 0, haha: 0, wow: 0, sad: 0 },
     images: i ? [] : [0, 1].map(n => ({ id: `photo-${n}`, url: `/uploads/qa-rao/${n}.svg` })),
   }));
+  entries[1]!.own = true;
   const submitted: unknown[] = [];
   await page.addInitScript(() => localStorage.setItem('dop_customer_access_token', 'mock-browser-test'));
   await page.route('**/api/**', async route => {
@@ -34,7 +35,7 @@ test('classifieds keep optional community content, photo-thread actions and fiel
       return route.fulfill({ json: { comments: [comment] } });
     }
     if (req.method() !== 'GET') return route.fulfill({ status: 405, json: {} });
-    const json = path.endsWith('/classifieds') ? { entries, mine: [], hiddenCount: 0 }
+    const json = path.endsWith('/classifieds') ? { entries, mine: [entries[1]], hiddenCount: 0 }
       : path.endsWith('/profile') ? { id: 'qa', name: 'Khánh Vy', email: 'preview@example.test' }
         : path.endsWith('/notifications') ? { items: [], unreadCount: 0 } : [];
     return route.fulfill({ json });
@@ -83,7 +84,10 @@ test('classifieds keep optional community content, photo-thread actions and fiel
   await post.getByRole('button', { name: 'Báo cáo', exact: true }).click();
   await expect(post.getByText('Báo cáo được gửi để xem xét. Tin chỉ ẩn với tài khoản của bạn.')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Đăng bài', exact: true }).click();
+  const compose = page.getByRole('button', { name: 'Đăng bài', exact: true });
+  await expect(compose.locator('span')).toBeVisible();
+  await expect(page.locator('.cf-composer-prompt')).toHaveCount(0);
+  await compose.click();
   const form = page.locator('.cf-form');
   const title = form.getByRole('textbox', { name: /Tiêu đề/ });
   await form.getByRole('button', { name: 'Đăng bài', exact: true }).click();
@@ -93,4 +97,18 @@ test('classifieds keep optional community content, photo-thread actions and fiel
   await expect(title).not.toHaveAttribute('aria-invalid', 'true');
   await form.getByRole('button', { name: 'Đăng bài', exact: true }).click();
   await expect(form.getByRole('textbox', { name: /Nội dung/ })).toBeFocused();
+  await form.getByRole('button', { name: 'Hủy', exact: true }).click();
+  await expect(compose).toBeFocused();
+  const search = page.getByRole('searchbox', { name: 'Tìm bài rao vặt' });
+  await search.fill('bàn phím');
+  await compose.click();
+  await form.getByRole('button', { name: 'Hủy', exact: true }).click();
+  await expect(compose).toBeFocused();
+  await search.fill('');
+  await page.getByRole('button', { name: /^Của tôi/ }).click();
+  const edit = feed.locator('.cf-post').filter({ hasText: 'Tin thử 1' }).getByRole('button', { name: 'Sửa', exact: true });
+  await edit.click();
+  await expect(form.getByRole('textbox', { name: /Tiêu đề/ })).toBeFocused();
+  await form.getByRole('button', { name: 'Hủy', exact: true }).click();
+  await expect(edit).toBeFocused();
 });
