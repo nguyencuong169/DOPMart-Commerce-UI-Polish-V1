@@ -1,4 +1,4 @@
-import { browseCombos, catalog, liveCategories, liveCreatedAt, liveFeatured, liveFresh, liveIds, liveSalesRank, showCatalogProduct, type ItemId } from './catalog.ts'
+import { browseCombos, cardStockState, catalog, liveCategories, liveCreatedAt, liveFeatured, liveFresh, liveIds, liveSalesRank, showCatalogProduct, type ItemId } from './catalog.ts'
 import { clampPage, DEFAULT_FILTERS, PAGE_SIZE, readCatalogQuery, writeCatalogQuery, type CatalogFilters } from './catalogNavigation.ts'
 import { rankProducts } from './catalogSearch.ts'
 import { sellerSourceMatches, type SellerSummary } from './seller.ts'
@@ -6,7 +6,7 @@ import { newFilter } from './shelf.ts'
 
 export interface CatalogListItem {
  id:ItemId; name:string; brand:string; unit:string; category:string; keywords?:string; partnerStore?:SellerSummary;
- price:number; oldPrice?:number; inStock:boolean; isNew:boolean; isFeatured:boolean; salesRank?:number; createdAt?:number
+ price:number; oldPrice?:number; inStock:boolean; listed?:boolean; isNew:boolean; isFeatured:boolean; salesRank?:number; createdAt?:number
 }
 export interface CatalogListCategory { id:string; name:string; icon?:string }
 
@@ -19,7 +19,7 @@ const matchesCategory=(p:CatalogListItem,id:string)=>id==='all'||(id==='sale'
  ?(p.oldPrice??0)>p.price:p.category===id)
 
 export function filterCatalogList(products:readonly CatalogListItem[],categories:readonly CatalogListCategory[],filters:CatalogFilters){
- const hits=rankProducts(products.filter(p=>p.inStock&&sellerSourceMatches(filters.source,p.partnerStore)).map(p=>({...p,sellerName:p.partnerStore?.name,inventory:{availableQuantity:1}})),filters.query,categories)
+ const hits=rankProducts(products.filter(p=>p.listed!==false&&sellerSourceMatches(filters.source,p.partnerStore)).map(p=>({...p,sellerName:p.partnerStore?.name,inventory:{availableQuantity:1}})),filters.query,categories)
  const withoutBrand=hits.filter(({product:p})=>
   (filters.quick!=='featured'||p.isFeatured)&&(filters.quick!=='new'||p.isNew)&&
   (filters.quick!=='sale'||(p.oldPrice??0)>p.price)&&(!filters.maxPrice||p.price<=filters.maxPrice))
@@ -35,7 +35,7 @@ export function filterCatalogList(products:readonly CatalogListItem[],categories
  else if(filters.sort==='price-asc')items.sort((a,b)=>a.price-b.price)
  else if(filters.sort==='price-desc')items.sort((a,b)=>b.price-a.price)
  else if(filters.sort==='new')items.sort((a,b)=>(b.createdAt??0)-(a.createdAt??0))
- else if(!filters.query.trim())items.sort((a,b)=>(a.salesRank??Infinity)-(b.salesRank??Infinity)||(b.createdAt??0)-(a.createdAt??0))
+ else if(!filters.query.trim())items.sort((a,b)=>Number(b.inStock)-Number(a.inStock)||(a.salesRank??Infinity)-(b.salesRank??Infinity)||(b.createdAt??0)-(a.createdAt??0))
  const total=items.length, pages=Math.max(1,Math.ceil(total/PAGE_SIZE)), page=clampPage(filters.page,pages)
  return {items:items.map(p=>p.id),pageItems:items.slice((page-1)*PAGE_SIZE,page*PAGE_SIZE).map(p=>p.id),total,pages,page,brands,counts,
   approximate:scoped.some(hit=>hit.approximate)}
@@ -50,7 +50,7 @@ export function liveCatalogList(filters:CatalogFilters){
  const rows:CatalogListItem[]=liveIds.map(id=>{
   const p=catalog[id]
   return {id,name:p.name,brand:p.brand??'',partnerStore:p.partnerStore,keywords:p.desc,unit:[p.unit,p.baseUnit].filter(Boolean).join(' '),category:foundCategory.get(p.cat)??'',
-   price:p.price,oldPrice:p.originalPrice,inStock:showCatalogProduct(id),isNew:liveFresh.has(id),isFeatured:featured.has(id),salesRank:liveSalesRank.get(id),createdAt:liveCreatedAt.get(id)}
+   price:p.price,oldPrice:p.originalPrice,inStock:showCatalogProduct(id),listed:showCatalogProduct(id)||cardStockState(id)==='sold-out',isNew:liveFresh.has(id),isFeatured:featured.has(id),salesRank:liveSalesRank.get(id),createdAt:liveCreatedAt.get(id)}
  })
  for(const c of filters.category==='combo'?browseCombos():[]){
   if(!c.sourceId)continue

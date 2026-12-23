@@ -2034,39 +2034,65 @@
 }
 
 .commerce-product-card.commerce-sold-out .product-media {
-  opacity: .65;
-  filter: saturate(.65);
+  filter: grayscale(.4);
+  opacity: .7;
+  cursor: default;
 }
 
+/* Unavailable: name, seller, size, price and cart stay in the layout (rows keep their height) but are hidden, and the card cannot be opened. */
 .commerce-product-card.commerce-sold-out :is(.commerce-card-copy,.product-bottom) {
-  opacity: .8;
+  visibility: hidden;
 }
 
-.commerce-product-card.commerce-sold-out .commerce-card-visual {
-  position: relative;
-}
-
-.commerce-product-card .commerce-stock-ribbon {
+/* The notice takes their place; the card sets its top and height to match what it hides. */
+.commerce-product-card .commerce-stock-notice {
   position: absolute;
-  inset: auto 0 12px;
+  inset-inline: 10px;
+  inset-block-end: 10px;
   z-index: 2;
+  box-sizing: border-box;
   display: grid;
-  gap: 3px;
-  padding: 8px 6px;
-  background: var(--commerce-action);
-  color: var(--commerce-paper);
-  text-align: center;
+  grid-template-columns: auto minmax(0,1fr);
+  align-items: center;
+  column-gap: 10px;
+  min-block-size: 64px;
+  padding: 8px 12px;
+  background: var(--commerce-neutral);
+  border: 1px solid var(--commerce-line);
+  border-radius: 10px;
+  color: var(--commerce-ink);
   line-height: 1.3;
-  pointer-events: none;
   overflow-wrap: anywhere;
 }
 
-.commerce-stock-ribbon strong {
-  font-size: clamp(10px,1vw,13px);
+.commerce-stock-notice .commerce-stock-icon {
+  color: var(--commerce-action);
 }
 
-.commerce-stock-ribbon span {
-  font-size: clamp(10px,.9vw,12px);
+.commerce-stock-notice[data-state="held"] .commerce-stock-icon {
+  color: var(--commerce-status-warning);
+}
+
+.commerce-stock-notice[data-state="closed"] .commerce-stock-icon {
+  color: var(--commerce-disabled-ink);
+}
+
+.commerce-stock-notice__text {
+  display: grid;
+  gap: 2px;
+  min-inline-size: 0;
+}
+
+.commerce-stock-notice__text strong {
+  font-size: clamp(13px,1.1vw,14px);
+  font-weight: 700;
+  color: var(--commerce-ink);
+}
+
+.commerce-stock-notice__text > span:not(.sr-only) {
+  font-size: 12px;
+  color: var(--commerce-muted);
+  text-wrap: balance;
 }
 
 .storefront-layout .storefront-content #storefront-view.commerce-home > :is(.section-block,.commerce28-home-recent) {

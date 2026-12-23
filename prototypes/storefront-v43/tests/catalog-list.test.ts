@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { activateLiveCatalog, liveCategories, liveIds } from '../src/domain/catalog.ts'
+import { activateLiveCatalog, cardStockState, liveCategories, liveIds } from '../src/domain/catalog.ts'
 import { catalogListCategories, filterCatalogList, listHash, liveCatalogList, readListFilters, type CatalogListItem } from '../src/domain/catalogList.ts'
 import { DEFAULT_FILTERS, readCatalogQuery } from '../src/domain/catalogNavigation.ts'
 import { newFilter } from '../src/domain/shelf.ts'
@@ -23,9 +23,10 @@ test('counts and brands apply the relevant filters, even with zero results',()=>
  ]
  const s=query(products,{quick:'sale',brand:'TH'})
  assert.deepEqual(s.items,[1]);assert.equal(s.counts.drinks,1);assert.equal(s.counts.snacks,0)
- assert.deepEqual(s.brands,['TH'])
- assert.deepEqual(query(products,{query:'Coca Cola'}).items,[])
- assert.equal(query(products,{}).total,3)
+ assert.deepEqual(s.brands,['Coca-Cola','TH'],'the sold-out Coca-Cola is on sale too, so its brand stays selectable')
+ assert.deepEqual(query(products,{query:'Coca Cola'}).items,[2],'a sold-out product is still found')
+ assert.equal(query(products,{}).total,4)
+ assert.equal(query(products,{}).items.at(-1),2,'sold-out products come last in the default order')
  assert.deepEqual(query(products,{category:'snacks',brand:'TH'}).brands,['Lay’s','TH'].sort((a,b)=>a.localeCompare(b,'vi')))
  assert.deepEqual(query(products,{category:'combo'}).items,[4])
  assert.deepEqual(query(products,{maxPrice:20000,category:'combo'}).items,[])
@@ -73,7 +74,10 @@ test('live catalog uses API brand, stock and default prices without changing the
  activateLiveCatalog(data)
  assert.deepEqual(catalogListCategories().map(c=>c.id),['drinks','combo'])
  assert.deepEqual(liveCatalogList({...DEFAULT_FILTERS,brand:'TH true Milk'}).items,[liveIds[0]])
- assert.deepEqual(liveCatalogList({...DEFAULT_FILTERS,maxPrice:20000}).items,[])
+ assert.deepEqual(liveCatalogList({...DEFAULT_FILTERS,maxPrice:20000}).items,[liveIds[1]],'only the sold-out 12.000đ snack is under the cap')
  assert.equal(readListFilters({},liveCategories[0].value).category,'drinks')
- assert.equal(liveCatalogList(DEFAULT_FILTERS).total,1)
+ // A sold-out product stays listed (the card says so) but never ahead of what can be bought.
+ assert.equal(liveCatalogList(DEFAULT_FILTERS).total,2)
+ assert.deepEqual(liveCatalogList(DEFAULT_FILTERS).items,[liveIds[0],liveIds[1]])
+ assert.equal(cardStockState(liveIds[1]),'sold-out')
 })

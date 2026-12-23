@@ -234,7 +234,7 @@ test('the TH 180 ml four-pack and its combo use the transparent cover without re
 })
 
 
-test('a held listing stays in its slot until the last unit is released; never-in-stock items are hidden',()=>{
+test('a held listing stays in its slot until the last unit is released; a sold-out product is listed after what can be bought',()=>{
  const held={...rows[0],inventory:{quantity:2,availableQuantity:0}}
  const empty={...rows[1],inventory:{quantity:0,availableQuantity:0}}
  const released={...held,inventory:{quantity:2,availableQuantity:1}}
@@ -242,15 +242,16 @@ test('a held listing stays in its slot until the last unit is released; never-in
  const filters=readListFilters()
  const [id]=liveCatalogList(filters).items
  assert.ok(id)
- assert.equal(liveCatalogList(filters).total,1)
+ assert.equal(liveCatalogList(filters).total,2)
  assert.equal(cardStockState(id),'held')
  assert.match(liveStockProblem(id,[],1),/đã hết hàng/)
  refreshCatalogStock(parseLiveCatalog([released,empty],categories))
- assert.deepEqual(liveCatalogList(filters).items,[id])
+ assert.equal(liveCatalogList(filters).items[0],id)
  assert.equal(cardStockState(id),null)
  assert.equal(liveStockProblem(id,[],1),'')
  refreshCatalogStock(parseLiveCatalog([{...held,inventory:{quantity:0,availableQuantity:0}},empty],categories))
- assert.deepEqual(liveCatalogList(filters).items,[id])
+ assert.equal(liveCatalogList(filters).total,2)
+ assert.ok(liveCatalogList(filters).items.includes(id))
  assert.equal(cardStockState(id),'sold-out')
 })
 
