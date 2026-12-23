@@ -85,6 +85,8 @@ export default defineConfig(({ mode }) => {
     '@storefront-group-studio.css': path.resolve(__dirname, styleRoot, 'pages/group-studio.css'),
     '@storefront-home.vue': path.resolve(__dirname, design === 'v1' ? 'src/pages/HomePage.vue' : stage + '/StageHome.vue'),
     '@storefront-combo-stage.vue': path.resolve(__dirname, design === 'v1' ? 'src/components/common/InactiveComboStage.vue' : stage + '/ComboStage.vue'),
+    '@storefront-pack-card': path.resolve(__dirname, design === 'v3' ? 'src/design-v3/PackStageCard.vue' : 'src/utils/inactivePackCard.ts'),
+    '@storefront-pack-design': path.resolve(__dirname, design === 'v3' ? 'src/design-v3/packCardDesign.ts' : 'src/utils/inactivePackCardDesign.ts'),
     '@storefront-pack-tone': path.resolve(__dirname, design === 'v3' ? 'src/design-v3/packTone.ts' : 'src/utils/inactivePackTone.ts'),
     '@storefront-stage': path.resolve(__dirname, stage),
   } },

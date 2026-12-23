@@ -3,6 +3,7 @@ import { stageSellerClosedLabel } from "../utils/stageSellerDiscovery";
 import { productSeller } from "../utils/v1SellerDisplay";
 import { useDetailProductFloor } from '../composables/useDetailProductFloor';
 import { stageTones } from '@storefront-pack-tone';
+import { packCardPaint, packCardMotif, packCardWord, packComboStagePaint } from '@storefront-pack-design';
 import BreadcrumbTrail from "../components/common/BreadcrumbTrail.vue";
 import EmptyState from "../components/common/EmptyState.vue";
 import { computed, defineAsyncComponent, ref, watch, onBeforeUnmount, onMounted } from "vue";
@@ -37,6 +38,7 @@ import {
   loadProducts,
   loadCategories,
   comboComposition,
+  comboCardArtwork,
   catalog,
   filtered,
   loadCombos,
@@ -249,7 +251,8 @@ const sameShelf = computed(() => {
 const comboLines = computed(() =>
   p.value ? (comboComposition.value.get(p.value.id) ?? []) : [],
 );
-const comboArt = computed(() => comboLines.value.map((line) => line.product));
+const detailComboArtwork = computed(() => v3 && p.value ? comboCardArtwork.value.get(p.value.id) : undefined);
+const comboArt = computed(() => detailComboArtwork.value?.items ?? comboLines.value.map((line) => line.product));
 const comboNavigation = computed(() => {
   if(p.value?.category!=='combo') return { previous: undefined, next: undefined };
   const source = browseOrigin.value?.kind==='catalog' && catalog.category==='combo'
@@ -257,9 +260,17 @@ const comboNavigation = computed(() => {
     : products.slice().sort((a,b)=>Number(b.isFeatured)-Number(a.isFeatured));
   return adjacentComboIds(source,p.value.id);
 });
+// V3: derive the same stage as the catalog from the currently selected packshot.
+const detailPaint = computed(() => !v3 ? undefined : p.value?.category === 'combo'
+  ? packComboStagePaint(comboArt.value) : packCardPaint(displayProduct.value));
+const detailMotif = computed(() => v3 ? packCardMotif(displayProduct.value) : undefined);
+const detailSurface = computed(() => !v3 ? undefined : p.value?.category === 'combo' ? 'combo'
+  : detailPaint.value?.['--v3-tone-base'] ? 'color' : 'neutral');
+const detailWord = computed(() => detailSurface.value === 'color' && !soldOut.value
+  ? packCardWord(displayProduct.value) : undefined);
 const detailStage = ref<HTMLElement | null>(null);
 const detailFloor = useDetailProductFloor(detailStage,
-  computed(() => comboArt.value.length ? undefined : displayProduct.value?.imagePath));
+  computed(() => v3 || comboArt.value.length ? undefined : displayProduct.value?.imagePath));
 
 const comboContentsLoading = ref(false);
 async function refreshComboContents(){
@@ -513,8 +524,9 @@ void refreshComboContents();
         </div>
       </div>
       <template v-else-if="p">
-        <div class="pdp25-hero">
-          <span v-if="v2 && p.category === 'snacks'" class="v2-pdp-word v2-motion-track" aria-hidden="true">
+        <div class="pdp25-hero"
+          :data-v3-pack-surface="detailSurface" :data-v3-pack-motif="detailMotif" :style="detailPaint">
+          <span v-if="v2 && !v3 && p.category === 'snacks'" class="v2-pdp-word v2-motion-track" aria-hidden="true">
             <span v-for="copy in 4" :key="copy" class="v2-motion-track-lap">GIÒN RỤM</span>
           </span>
           <div class="pdp211-gallery">
@@ -532,14 +544,15 @@ void refreshComboContents();
               <RouterLink v-if="comboNavigation.next" :to="{name:'pdp',query:{id:comboNavigation.next}}" aria-label="Combo tiếp theo"><ChevronRight :size="20" aria-hidden="true"/></RouterLink>
             </nav>
             <div ref="detailStage" class="pdp25-stage"
-              :class="{ 'pdp25-stage--combo': comboArt.length, 'has-product-floor': detailFloor }"
-              :style="detailFloor">
+              :class="{ 'pdp25-stage--combo': comboArt.length, 'has-product-floor': !v3 && detailFloor }"
+              :style="v3 ? undefined : detailFloor">
+              <span v-if="detailWord" class="v3-pdp-pack-word" aria-hidden="true">{{ detailWord }}</span>
               <span v-if="p.isNew" class="pdp25-new">Mới</span>
               <span v-if="v2 && discount > 0" class="v2-pdp-sale" :aria-label="'Giảm ' + discount + ' phần trăm'">−{{ discount }}%</span>
               <ComboArtwork
                 v-if="comboArt.length"
-                :items="comboArt"
-                eager floor
+                :items="comboArt" :remaining="detailComboArtwork?.remaining"
+                eager :floor="!v3"
               /><ProductArtworkImage v-else :product="displayProduct" priority />
               <button
                 v-if="hasArtwork"
@@ -589,7 +602,7 @@ void refreshComboContents();
                   <X :size="22" /></button
                 ><ComboArtwork
                   v-if="zoomOpen && comboArt.length"
-                  :items="comboArt"
+                  :items="comboArt" :remaining="detailComboArtwork?.remaining"
                   priority
                 /><ProductArtworkImage
                   v-else-if="zoomOpen"

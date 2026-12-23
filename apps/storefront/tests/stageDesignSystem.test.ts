@@ -76,7 +76,7 @@ describe('V3 Color Stage design system', () => {
   });
 
   it('paints a card in the colour of its own pack and never two equal papers side by side', () => {
-    const pack = (sku: string) => ({ imagePath: `uploads/products/${sku}/packshot.webp` });
+    const pack = (sku: string) => ({ imagePath: `uploads/products/${sku}/${['sku-00334','sku-00457'].includes(sku) ? 'studio-product' : 'packshot'}.webp` });
     const families = { 'sku-00058': 'blue', 'sku-00334': 'purple', 'sku-00457': 'red', 'sku-03188': 'yellow', 'sku-23352': 'green', 'sku-26122': 'orange' };
     for (const [sku, family] of Object.entries(families)) expect(packFamily(pack(sku))).toBe(family);
     const papers = stageTones(['sku-12255', 'sku-12880', 'sku-42276', 'sku-00058'].map(pack)).map(paint => paint['--v2-tone-paper']);

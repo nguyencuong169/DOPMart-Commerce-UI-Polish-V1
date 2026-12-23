@@ -3,7 +3,7 @@ import { cardSellerLabel } from '../../../commerce-seller-label'
 import { stageSellerClosedLabel } from "../utils/stageSellerDiscovery";
 import { productSeller } from "../utils/v1SellerDisplay";
 import { resolveProductImageUrl } from "../utils/productArtwork";
-import { defineAsyncComponent, computed, ref, watch, nextTick, onMounted, onBeforeUnmount, useSlots } from 'vue';
+import { defineAsyncComponent, computed, ref, watch, nextTick, onMounted, onBeforeUnmount, useSlots, type ComponentPublicInstance } from 'vue';
 import { RouterLink } from 'vue-router';
 import { Heart, Plus, Minus, ShoppingCart, Check, LoaderCircle, Store, X, PackageX, Hourglass, Clock } from '@lucide/vue';
 import type { Product, ProductUnit } from '../types';
@@ -29,7 +29,7 @@ import {
 } from '../utils/productCardDisplay';
 
 import { comboComposition, comboComponents, comboCardArtwork } from '../stores/catalog';
-import { stageTone, stageTones } from '@storefront-pack-tone';
+import PackStageCard from '@storefront-pack-card';
 import ComboArtwork from './common/ComboArtwork.vue';
 const props = withDefaults(
   defineProps<{ product: Product; loading?: boolean; eager?: boolean; stageAdd?: boolean; smallestUnit?: boolean; detailUnit?: ProductUnit; shelfContext?: ShelfBadgeContext; searchTitle?: SearchCardTitle; allUnits?: boolean }>(),
@@ -42,7 +42,12 @@ const v3 = __STOREFRONT_DESIGN__ === 'v3';
 const StageSellerIdentity = __STOREFRONT_DESIGN__ === 'v3'
   ? defineAsyncComponent(() => import('../design-v3/StageSellerIdentity.vue'))
   : null;
+const CardRoot = v3 ? PackStageCard : 'article';
 const cardEl = ref<HTMLElement | null>(null);
+function bindCardRoot(el: Element | ComponentPublicInstance | null) {
+  const root = el && '$el' in el ? el.$el : el;
+  cardEl.value = root instanceof HTMLElement ? root : null;
+}
 const copyEl = ref<HTMLElement | null>(null);
 const bottomEl = ref<HTMLElement | null>(null);
 const slots = useSlots();
@@ -190,9 +195,7 @@ watch([() => props.product.id, () => homeUnit.value?.id, target], () => {
 
 const cardArtwork = computed(() => __STOREFRONT_DESIGN__ === 'v2' ? undefined : comboCardArtwork.value.get(props.product.id));
 const components = computed(() => cardArtwork.value?.items ?? comboComponents.value.get(props.product.id) ?? []);
-// V3 papers follow the pack colour: one per card, or one column per combo item.
-const paperTone = computed(() => v3 && !props.loading && !isCombo.value ? stageTone(displayed.value) : undefined);
-const comboTones = computed(() => v3 && isCombo.value ? stageTones(components.value.slice(0, 4)) : []);
+// V3 shares a single paint/backdrop shell with the homepage. Other designs retain the article.
 function unitInCartQty(unitId: string) {
   return cartLines.value.find(i => i.unitId === unitId)?.qty ?? 0;
 }
@@ -248,17 +251,15 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <article
-    ref="cardEl"
+  <component
+    :is="CardRoot"
+    :ref="bindCardRoot"
+    v-bind="v3 ? { product: displayed, items: isCombo ? components : [], loading, unavailable } : {}"
     class="product-card commerce-product-card"
     :data-v2-shelf-sku="v2 ? product.id : undefined"
-    :data-v2-tone="paperTone && 'pack'"
-    :data-combo-count="comboTones.length || undefined"
-    :style="paperTone"
     :class="{ loading, 'commerce-combo-card': product.category === 'combo', 'commerce-sold-out': soldOut && !loading && !$slots.purchase, 'has-unit-picker-open': showUnitPicker }"
     :aria-busy="loading || adding || stepping || wishing || undefined"
   >
-    <span v-if="comboTones.length" class="v2-combo-columns" aria-hidden="true"><i v-for="(tone, i) in comboTones" :key="i" data-v2-tone="pack" :style="tone" /></span>
     <div class="commerce-card-visual">
       <div class="product-top">
         <span v-if="badge" class="badge" :class="'badge-' + badge.kind">{{ badge.label }}</span>
@@ -438,7 +439,7 @@ onBeforeUnmount(() => {
         </button>
       </div>
     </div>
-  </article>
+  </component>
 </template>
 <style scoped>
 .product-title {

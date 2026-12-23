@@ -10,24 +10,21 @@ import { discountPercent } from '../utils/discountPercent';
 import { homeUnitDetailLink } from '../utils/homeSaleUnit';
 import type { Product } from '../types';
 import { stageArtwork, stageAvailable, stageBasketState, stageUnit } from './stageMerchandising';
-import StageOrnament from './StageOrnament.vue';
-import { stageOrnament } from './stageOrnament';
+import PackStageCard from './PackStageCard.vue';
+import { packCardMotif, packCardPaint } from './packCardDesign';
 import StageSellerIdentity from './StageSellerIdentity.vue';
 import { stageSellerClosedLabel } from '../utils/stageSellerDiscovery';
-import { stageTone, stageTones, type StagePaint } from './packTone';
-const props = defineProps<{ product: Product; kind?: 'new' | 'deal' | 'combo'; tone?: StagePaint; word?: string; spotlight?: boolean }>();
+const props = defineProps<{ product: Product; kind?: 'new' | 'deal' | 'combo'; spotlight?: boolean }>();
 const { add, lines, blocked, forGroup } = useBrowseBasket();
 const adding = ref(false);
 const unit = computed(() => stageUnit(props.product));
 const pack = computed(() => stageArtwork(props.product));
-const ornament = computed(() => props.kind === 'new' ? stageOrnament(props.product) : null);
 const detailLink = computed(() => homeUnitDetailLink(props.product.id, unit.value));
 const soldOut = computed(() => !stageAvailable(props.product));
 const closed = computed(() => stageSellerClosedLabel(props.product));
 const comboArt = computed(() => comboCardArtwork.value.get(props.product.id));
 const shown = computed(() => comboArt.value?.items ?? []);
-const columns = computed(() => stageTones(shown.value));
-const cardTone = computed(() => props.tone ?? stageTone(pack.value));
+const columns = computed(() => shown.value.map(p => packCardPaint(p)));
 const price = computed(() => pack.value.price);
 const old = computed(() => pack.value.oldPrice);
 const saving = computed(() => discountPercent(price.value, old.value));
@@ -43,15 +40,12 @@ async function choose() {
 </script>
 
 <template>
-  <article class="v2-stage-card" data-v2-tone="pack" :style="cardTone" :data-kind="kind" :data-stage-scene="ornament==='sky' ? 'milk-sky' : undefined" :data-combo-count="shown.length || undefined" :data-spotlight="spotlight || undefined">
-    <span v-if="shown.length" class="v2-combo-columns" aria-hidden="true"><i v-for="(t,i) in columns" :key="i" data-v2-tone="pack" :style="t" /></span>
+  <PackStageCard class="v2-stage-card" :product="pack" :items="shown" :featured="kind==='new'" :unavailable="soldOut" :data-kind="kind" :data-spotlight="spotlight || undefined">
     <span v-if="spotlight" class="v2-spotlight-label">COMBO NỔI BẬT</span>
     <RouterLink class="v2-card-stage" :to="detailLink" :aria-label="'Xem '+product.name">
-      <StageOrnament v-if="ornament" :motif="ornament" />
-      <span v-if="word" aria-hidden="true" class="v2-card-word">{{ word }}</span>
       <span v-if="kind==='new'||(saving&&(kind!=='combo'||spotlight))" class="v2-card-tag">{{ kind==='new'?'MỚI':'−'+saving+'%' }}</span>
       <span v-if="shown.length" class="v2-card-photos" data-pair :data-count="shown.length">
-        <span v-for="(p,i) in shown" :key="i+':'+p.id" class="v2-card-slot" data-v2-tone="pack" :style="columns[i]"><ProductArtworkImage :product="p" alt="" /></span>
+        <span v-for="(p,i) in shown" :key="i+':'+p.id" class="v2-card-slot" data-v2-tone="pack" :data-v3-pack-motif="packCardMotif(p)" :style="columns[i]"><ProductArtworkImage :product="p" alt="" /></span>
       </span>
       <span v-else class="v2-card-photos"><span class="v2-card-slot"><ProductArtworkImage :product="pack" alt="" /></span></span>
       <span v-if="comboArt && comboArt.remaining" class="v2-combo-more">+{{ comboArt.remaining }} món</span>
@@ -76,5 +70,5 @@ async function choose() {
       </button>
       <ArrowUpRight class="v2-card-linkmark" :size="17" aria-hidden="true"/>
     </div>
-  </article>
+  </PackStageCard>
 </template>

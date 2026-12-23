@@ -77,7 +77,7 @@ const stageWords: readonly [RegExp, string][] = [
   [/xúc xích/i, 'ĐẬM'],
 ];
 /** One word for how the product feels: by name when the category is too broad, then by category. */
-export function stageWord(product: Product) {
+export function stageWord(product: Pick<Product, 'name'|'category'>) {
   return stageWords.find(([name]) => name.test(product.name))?.[1]
     ?? ({ drinks: 'MÁT', snacks: 'GIÒN', candy: 'DẺO', nuts: 'BÙI', dry: 'BÙI', noodles: 'NÓNG', bakery: 'THƠM' } as Record<string,string>)[product.category] ?? 'MỚI';
 }

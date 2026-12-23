@@ -1,147 +1,176 @@
-/* Saturated, hue-matched color under white copy. */
-:is(
-  .storefront-layout #deals-view.v2-deals-view .product-grid,
-  .storefront-layout .commerce28-shelf[data-discovery="recent"]
-) .commerce-product-card[data-v2-tone]:not(.loading,.commerce-combo-card),
-.v2-stage-home .v2-stage-card:is([data-kind="new"],[data-kind="deal"]) {
-  --v3-card-ground:var(--v3-tone-base,var(--v2-stage-cocoa));
-  --v3-art-wash:radial-gradient(73% 78% at 54% 16%,var(--v3-tone-light,var(--v2-stage-cocoa)),transparent 100%);
-  background:var(--v3-card-ground);
-  color:var(--commerce-paper);
+/* V3 only. One card ground with one expanded package-derived background, never a second
+   photo tile or a texture on top of the product. All ink and controls take
+   established tokens; the pack itself supplies the sampled paper colors. */
+:where([data-v3-pack-surface], [data-v3-pack-motif], .v2-combo-columns > i[data-v2-tone], .commerce223-combo-slot[data-v2-tone]) {
+  --v3-pack-print:none;
+  --v3-pack-base:var(--v3-tone-base,var(--v2-tone-paper,var(--v2-stage-cream)));
+  --v3-pack-light:var(--v3-tone-light,var(--v2-tone-paper,var(--v2-stage-cream)));
+  --v3-pack-wash:radial-gradient(82% 48% at 51% 14%,var(--v3-pack-light),transparent 100%);
+  --v3-pack-ground:linear-gradient(180deg,transparent 20%,transparent 34%,var(--v3-pack-base) 62%),
+    var(--v3-pack-print) center top / 100% auto no-repeat,
+    var(--v3-pack-wash),linear-gradient(180deg,var(--v2-tone-paper,var(--v2-stage-cream)) 0%,var(--v2-tone-paper,var(--v2-stage-cream)) 26%,var(--v3-pack-base) 62%);
 }
-.storefront-layout .commerce28-shelf[data-discovery="recent"] .commerce-product-card[data-v2-tone]:not(.loading,.commerce-combo-card) .commerce-card-visual {
-  position:relative;
-  isolation:isolate;
+[data-v3-pack-motif="sky"] {
+  --v3-pack-print:url("../artwork/th-cloud-sky.png");
+  --v3-pack-ground:linear-gradient(180deg,transparent 4%,color-mix(in srgb,var(--v3-pack-base) 18%,transparent) 30%,var(--v3-pack-base) 62%),
+    var(--v3-pack-print) center top / cover no-repeat,var(--v3-pack-base);
 }
-.storefront-layout .commerce28-shelf[data-discovery="recent"] .commerce-product-card[data-v2-tone]:not(.loading,.commerce-combo-card) .product-media {
-  background:transparent;
-}
-/* Only the New showcase and recently viewed keep a spotlight behind the pack. */
-.storefront-layout .commerce28-shelf[data-discovery="recent"] .commerce-product-card[data-v2-tone]:not(.loading,.commerce-combo-card) .commerce-card-visual::before,
-.v2-stage-home .v2-stage-card[data-kind="new"] .v2-card-stage::before {
-  content:"";
-  position:absolute;
-  z-index:-4;
-  pointer-events:none;
-  inset:calc(-1 * var(--v3-print-bleed,0px)) calc(-1 * var(--v3-print-bleed,0px)) 0;
-  background:var(--v3-art-wash);
+[data-v3-pack-motif="an-seaweed"] { --v3-pack-print:url("../artwork/pack-motifs/an-seaweed.webp"); }
+[data-v3-pack-motif="berry"] { --v3-pack-print:url("../artwork/pack-motifs/berry.webp"); }
+[data-v3-pack-motif="cheese"] { --v3-pack-print:url("../artwork/pack-motifs/cheese.webp"); }
+[data-v3-pack-motif="cool-air"] { --v3-pack-print:url("../artwork/pack-motifs/cool-air.webp"); }
+[data-v3-pack-motif="corn-white"] { --v3-pack-print:url("../artwork/pack-motifs/corn-white.webp"); }
+[data-v3-pack-motif="corn"] { --v3-pack-print:url("../artwork/pack-motifs/corn.webp"); }
+[data-v3-pack-motif="crab"] { --v3-pack-print:url("../artwork/pack-motifs/crab.webp"); }
+[data-v3-pack-motif="extra"] { --v3-pack-print:url("../artwork/pack-motifs/extra.webp"); }
+[data-v3-pack-motif="flame"] { --v3-pack-print:url("../artwork/pack-motifs/flame.webp"); }
+[data-v3-pack-motif="gold"] { --v3-pack-print:url("../artwork/pack-motifs/gold.webp"); }
+[data-v3-pack-motif="grape"] { --v3-pack-print:url("../artwork/pack-motifs/grape.webp"); }
+[data-v3-pack-motif="haohao"] { --v3-pack-print:url("../artwork/pack-motifs/haohao.webp"); }
+[data-v3-pack-motif="ice"] { --v3-pack-print:url("../artwork/pack-motifs/ice.webp"); }
+[data-v3-pack-motif="jelly"] { --v3-pack-print:url("../artwork/pack-motifs/jelly.webp"); }
+[data-v3-pack-motif="lays-shrimp"] { --v3-pack-print:url("../artwork/pack-motifs/lays-shrimp.webp"); }
+[data-v3-pack-motif="lays-texas"] { --v3-pack-print:url("../artwork/pack-motifs/lays-texas.webp"); }
+[data-v3-pack-motif="lime"] { --v3-pack-print:url("../artwork/pack-motifs/lime.webp"); }
+[data-v3-pack-motif="milk-silk"] { --v3-pack-print:url("../artwork/pack-motifs/milk-silk.webp"); }
+[data-v3-pack-motif="milo"] { --v3-pack-print:url("../artwork/pack-motifs/milo.webp"); }
+[data-v3-pack-motif="ocean"] { --v3-pack-print:url("../artwork/pack-motifs/ocean.webp"); }
+[data-v3-pack-motif="peach"] { --v3-pack-print:url("../artwork/pack-motifs/peach.webp"); }
+[data-v3-pack-motif="pillows-cookies"] { --v3-pack-print:url("../artwork/pack-motifs/pillows-cookies.webp"); }
+[data-v3-pack-motif="pillows-milk"] { --v3-pack-print:url("../artwork/pack-motifs/pillows-milk.webp"); }
+[data-v3-pack-motif="pinattsu-bbq"] { --v3-pack-print:url("../artwork/pack-motifs/pinattsu-bbq.webp"); }
+[data-v3-pack-motif="pinattsu-coconut"] { --v3-pack-print:url("../artwork/pack-motifs/pinattsu-coconut.webp"); }
+[data-v3-pack-motif="poca-cheese"] { --v3-pack-print:url("../artwork/pack-motifs/poca-cheese.webp"); }
+[data-v3-pack-motif="poca-coconut"] { --v3-pack-print:url("../artwork/pack-motifs/poca-coconut.webp"); }
+[data-v3-pack-motif="poca-squid"] { --v3-pack-print:url("../artwork/pack-motifs/poca-squid.webp"); }
+[data-v3-pack-motif="ponnie"] { --v3-pack-print:url("../artwork/pack-motifs/ponnie.webp"); }
+[data-v3-pack-motif="pumpkin"] { --v3-pack-print:url("../artwork/pack-motifs/pumpkin.webp"); }
+[data-v3-pack-motif="rice"] { --v3-pack-print:url("../artwork/pack-motifs/rice.webp"); }
+[data-v3-pack-motif="shrimp-special"] { --v3-pack-print:url("../artwork/pack-motifs/shrimp-special.webp"); }
+[data-v3-pack-motif="strawberry"] { --v3-pack-print:url("../artwork/pack-motifs/strawberry.webp"); }
+[data-v3-pack-motif="vifon-black"] { --v3-pack-print:url("../artwork/pack-motifs/vifon-black.webp"); }
+[data-v3-pack-motif="vifon-red"] { --v3-pack-print:url("../artwork/pack-motifs/vifon-red.webp"); }
+
+/* Actual package-inspired scene plates come through clearly in the top
+   art zone. Fade the plate edge into the measured lower print field.
+   No texture is ever drawn over the transparent product photo. */
+[data-v3-pack-motif]:not([data-v3-pack-motif="sky"]) {
+  --v3-pack-ground:linear-gradient(180deg,transparent 32%,color-mix(in srgb,var(--v3-pack-base) 12%,transparent) 42%,var(--v3-pack-base) 68%),
+    var(--v3-pack-print) center top / 100% 68% no-repeat, var(--v3-pack-base);
 }
 
-:is(
-  .storefront-layout #deals-view.v2-deals-view .product-grid,
-  .storefront-layout .commerce28-shelf[data-discovery="recent"]
-) .commerce-product-card[data-v2-tone]:not(.loading,.commerce-combo-card) :is(.product-title,.price-now,.price-was,.price-unit,.commerce-card-subinfo,.commerce-units-tag,.commerce-stock-quantity),
-.v2-stage-home .v2-stage-card:is([data-kind="new"],[data-kind="deal"]) :is(.v2-card-name,.v2-card-price,.v2-card-price strong,.v2-card-price del,.v2-card-spec) {
-  color:var(--commerce-paper);
-  opacity:1;
-  text-shadow:none;
+/* A full-scale gingham print can camouflage the matching pack edges.
+   Keep the pattern at the edges; soften only the central background,
+   as part of the same continuous scene, not a tile around the photo. */
+[data-v3-pack-motif^="pillows-"] {
+  --v3-pack-ground:radial-gradient(ellipse 45% 29% at 50% 38%,color-mix(in srgb,var(--v3-pack-base) 62%,transparent) 0%,transparent 100%),
+    linear-gradient(180deg,transparent 32%,color-mix(in srgb,var(--v3-pack-base) 12%,transparent) 42%,var(--v3-pack-base) 68%),
+    var(--v3-pack-print) center top / 100% 68% no-repeat,var(--v3-pack-base);
 }
-:is(
-  .storefront-layout #deals-view.v2-deals-view .product-grid,
-  .storefront-layout .commerce28-shelf[data-discovery="recent"]
-) .commerce-product-card[data-v2-tone]:not(.loading,.commerce-combo-card) .product-bottom > .cart-add-btn:not(:disabled):not(.added),
-.v2-stage-home .v2-stage-card:is([data-kind="new"],[data-kind="deal"]) .v2-pick:not(:disabled) {
-  --v3-cart-fill:color-mix(in srgb,var(--v2-stage-pepper) 27%,transparent);
-  background:var(--v3-cart-fill);
+
+/* Native compact list rows and loading states keep their own presentation. */
+.storefront-layout :is(#catalog-view,#deals-view,#pdp-view,#cart-view,#account-view,#v2-community-page,.v2-stage-home) :is(.commerce-product-card,.v2-stage-card)[data-v3-pack-surface="color"]:not(#catalog-view[data-view="list"] *) {
+  background:var(--v3-pack-ground);
+  color:var(--commerce-paper);
+  isolation:isolate;
+  box-shadow:none;
+}
+.storefront-layout :is(#catalog-view,#deals-view,#pdp-view,#cart-view,#account-view,#v2-community-page,.v2-stage-home) :is(.commerce-product-card,.v2-stage-card)[data-v3-pack-surface="neutral"]:not(#catalog-view[data-view="list"] *) {
+  background:var(--commerce-paper);
+  color:var(--v2-stage-pepper);
+  isolation:isolate;
+}
+.storefront-layout :is(#catalog-view,#deals-view,#pdp-view,#cart-view,#account-view,#v2-community-page,.v2-stage-home) :is(.commerce-product-card,.v2-stage-card)[data-v3-pack-surface="color"]:not(#catalog-view[data-view="list"] *) :is(.commerce-card-visual,.product-media,.v2-card-stage,.v2-card-slot,.v2-card-photos),
+.storefront-layout :is(#catalog-view,#deals-view,#pdp-view,#cart-view,#account-view,#v2-community-page,.v2-stage-home) :is(.commerce-product-card,.v2-stage-card)[data-v3-pack-surface="neutral"]:not(#catalog-view[data-view="list"] *) :is(.commerce-card-visual,.product-media,.v2-card-stage,.v2-card-slot,.v2-card-photos) {
+  background:transparent; box-shadow:none;
+}
+.storefront-layout :is(#catalog-view,#deals-view,#pdp-view,#cart-view,#account-view,#v2-community-page,.v2-stage-home) :is(.commerce-product-card,.v2-stage-card):is([data-v3-pack-surface="color"],[data-v3-pack-surface="neutral"]):not(#catalog-view[data-view="list"] *) :is(.product-media,.v2-card-stage,.v2-card-slot)::after {
+  content:none;
+}
+.storefront-layout :is(#catalog-view,#deals-view,#pdp-view,#cart-view,#account-view,#v2-community-page,.v2-stage-home) :is(.commerce-product-card,.v2-stage-card):is([data-v3-pack-surface="color"],[data-v3-pack-surface="neutral"]):not(#catalog-view[data-view="list"] *) :is(.product-media img,.v2-card-slot > img) {
+  filter:none;
+}
+.storefront-layout :is(#catalog-view,#deals-view,#pdp-view,#cart-view,#account-view,#v2-community-page,.v2-stage-home) :is(.commerce-product-card,.v2-stage-card):is([data-v3-pack-surface="color"],[data-v3-pack-surface="neutral"]):not(#catalog-view[data-view="list"] *) :is(.product-title,.price-now,.price-was,.price-unit,.commerce-card-subinfo,.commerce-units-tag,.commerce-stock-quantity,.v2-card-name,.v2-card-price,.v2-card-price strong,.v2-card-price del,.v2-card-spec,.v2-seller-identity) {
+  color:inherit; opacity:1; text-shadow:none;
+}
+.storefront-layout :is(#catalog-view,#deals-view,#pdp-view,#cart-view,#account-view,#v2-community-page,.v2-stage-home) :is(.commerce-product-card,.v2-stage-card)[data-v3-pack-surface="color"]:not(#catalog-view[data-view="list"] *) :is(.cart-add-btn:not(:disabled):not(.added):not(.has-unit-cart),.v2-pick:not(:disabled)) {
+  background:color-mix(in srgb,var(--v2-stage-pepper) 27%,transparent);
   color:var(--commerce-paper);
   border:1px solid color-mix(in srgb,var(--commerce-paper) 68%,transparent);
 }
-:is(
-  .storefront-layout #deals-view.v2-deals-view .product-grid,
-  .storefront-layout .commerce28-shelf[data-discovery="recent"]
-) .commerce-product-card[data-v2-tone]:not(.loading,.commerce-combo-card) .product-bottom > .cart-add-btn:not(:disabled):not(.added):is(:hover,:focus-visible),
-.v2-stage-home .v2-stage-card:is([data-kind="new"],[data-kind="deal"]) .v2-pick:not(:disabled):is(:hover,:focus-visible) {
-  background:color-mix(in srgb,var(--v2-stage-pepper) 64%,var(--v3-card-ground));
+.storefront-layout :is(#catalog-view,#deals-view,#pdp-view,#cart-view,#account-view,#v2-community-page,.v2-stage-home) :is(.commerce-product-card,.v2-stage-card)[data-v3-pack-surface="color"]:not(#catalog-view[data-view="list"] *) :is(.cart-add-btn:not(:disabled):not(.added):not(.has-unit-cart),.v2-pick:not(:disabled)):is(:hover,:focus-visible) {
+  background:color-mix(in srgb,var(--v2-stage-pepper) 64%,var(--v3-pack-base));
   border-color:var(--commerce-paper);
 }
-:is(
-  .storefront-layout #deals-view.v2-deals-view .product-grid,
-  .storefront-layout .commerce28-shelf[data-discovery="recent"]
-) .commerce-product-card[data-v2-tone]:not(.loading,.commerce-combo-card) .product-bottom > .cart-add-btn:not(:disabled):not(.added) .cart-add-cart-icon {
-  color:inherit;
+.storefront-layout :is(#catalog-view,#deals-view,#pdp-view,#cart-view,#account-view,#v2-community-page,.v2-stage-home) .commerce-product-card[data-v3-pack-surface="color"]:not(#catalog-view[data-view="list"] *) .cart-add-btn:not(:disabled):not(.added) .cart-add-cart-icon { color:inherit; }
+
+/* Decorative lettering is part of the artwork, never the click target or
+   information row. It is omitted when no verified motif/attribute exists. */
+.v3-pack-card-word {
+  position:absolute; z-index:-1; inset:clamp(50px,4.8vw,74px) auto auto 5%;
+  writing-mode:vertical-rl; rotate:180deg;
+  white-space:nowrap; pointer-events:none; user-select:none;
+  font:italic var(--v2-weight-bold) clamp(35px,3.6vw,60px)/1.1 var(--font-heading);
+  color:color-mix(in srgb,var(--commerce-paper) 18%,transparent);
+}
+.v3-pack-card-word[data-long] { font-size:clamp(22px,2.05vw,32px); }
+#catalog-view[data-view="list"] .v3-pack-card-word {display:none;}
+:is(#account-view,#cart-view,#pdp-view,#v2-community-page) .commerce-product-card .v3-pack-card-word {
+  font-size:clamp(24px,2.8vw,38px);
+}
+:is(#account-view,#cart-view,#pdp-view,#v2-community-page) .commerce-product-card .v3-pack-card-word[data-long] {
+  font-size:clamp(17px,1.6vw,24px);
+}
+.v2-stage-card[data-v3-pack-feature] .v3-pack-card-word {
+  inset:clamp(18px,3vw,42px) auto auto 2%;
+  font-size:clamp(70px,8vw,122px);
+}
+.v2-stage-card[data-v3-pack-feature] .v3-pack-card-word[data-long] { font-size:clamp(28px,4vw,58px); }
+.v2-stage-card:not([data-v3-pack-feature]) .v3-pack-card-word { inset:clamp(22px,3vw,55px) auto auto 4%; font-size:clamp(24px,3vw,44px); }
+.v2-stage-card:not([data-v3-pack-feature]) .v3-pack-card-word[data-long] {font-size:clamp(18px,2vw,28px);}
+@media (max-width:700px) {
+  .v3-pack-card-word {font-size:clamp(26px,8vw,36px);inset:46px auto auto 3%;}
+  .v3-pack-card-word[data-long] {font-size:clamp(19px,5.6vw,24px);}
+  .v2-stage-card[data-v3-pack-feature] .v3-pack-card-word {font-size:clamp(40px,10vw,64px);}
+  .v2-stage-card[data-v3-pack-feature] .v3-pack-card-word[data-long] {font-size:clamp(22px,5vw,32px);}
 }
 
+/* Combo columns have independent pack grounds. When the columns fill the
+   article, their corresponding slots are transparent (no visible seam).
+   Standalone combo art keeps its local slot background instead. */
+.v2-combo-columns > i[data-v2-tone],
+.storefront-layout :is(#catalog-view.v2-catalog:not([data-view="list"]),#deals-view.v2-deals-view,#pdp-view.v2-pdp,#cart-view.v2-cart,#account-view.account-view,#v2-community-page) .commerce-combo-card[data-v3-pack-surface="combo"] .commerce-card-visual .commerce223-combo-slot[data-v2-tone] {background:var(--v3-pack-ground);}
+.v2-stage-card[data-v3-pack-surface="combo"] .v2-card-slot,
+ .storefront-layout :is(#catalog-view.v2-catalog.v2-combo-showroom:not([data-view="list"]) .product-grid,#catalog-view.v2-catalog .v2-combo-spotlight,#catalog-view.v2-catalog:not([data-view="list"]) .v2-catalog-shelf-combo) .commerce-combo-card[data-v3-pack-surface="combo"] .commerce-card-visual .commerce223-combo-slot[data-v2-tone] {background:transparent;}
+.storefront-layout [data-v3-pack-surface="combo"] .v2-card-slot::after,
+.storefront-layout :is(#catalog-view.v2-catalog:not([data-view="list"]),#deals-view.v2-deals-view,#pdp-view.v2-pdp,#cart-view.v2-cart,#account-view.account-view,#v2-community-page) .commerce-combo-card[data-v3-pack-surface="combo"] .commerce-card-visual .commerce223-combo-slot:has(> img)::after {content:none;}
+.storefront-layout [data-v3-pack-surface="combo"] .v2-card-slot>img,
+.storefront-layout :is(#catalog-view.v2-catalog:not([data-view="list"]),#deals-view.v2-deals-view,#pdp-view.v2-pdp,#cart-view.v2-cart,#account-view.account-view,#v2-community-page) .commerce-combo-card[data-v3-pack-surface="combo"] .commerce-card-visual .commerce223-combo-slot>img {filter:none;}
 
-/* V3 Deals: the card supplies the color. Do not paint a second tile, cast a
-   shadow or add a spotlight over the artwork. Keep badge and wish controls. */
-.storefront-layout #deals-view.v2-deals-view :is(#deals-hot-shelf,#deals-combos-sec) .product-grid .commerce-product-card:is([data-v2-tone],.commerce-combo-card):not(.loading) :is(.commerce-card-visual,.product-media,.commerce223-combo-art),
-.v2-stage-home .v2-stage-card[data-kind="deal"] :is(.v2-card-stage,.v2-card-photos,.v2-card-slot) {
-  background:transparent;
-  box-shadow:none;
-}
-.storefront-layout #deals-view.v2-deals-view :is(#deals-hot-shelf,#deals-combos-sec) .product-grid .commerce-product-card:is([data-v2-tone],.commerce-combo-card):not(.loading) :is(.product-media,.commerce223-combo-slot)::after,
-.v2-stage-home .v2-stage-card[data-kind="deal"] :is(.v2-card-stage,.v2-card-slot)::after {
-  content:none;
-}
-.storefront-layout #deals-view.v2-deals-view :is(#deals-hot-shelf,#deals-combos-sec) .product-grid .commerce-product-card:is([data-v2-tone],.commerce-combo-card):not(.loading) :is(.product-media img,.commerce223-combo-slot > img),
-.v2-stage-home .v2-stage-card[data-kind="deal"] .v2-card-slot > img {
-  filter:none;
-}
-/* The plus signs and color columns convey which products make up a combo. */
-.storefront-layout #deals-view.v2-deals-view :is(#deals-hot-shelf,#deals-combos-sec) .product-grid .commerce-combo-card .commerce223-combo-slot {
-  background:var(--v2-tone-paper);
-}
-
-/* Same card height and responsive grid as the original shelf. Make the
-   larger foreground pack and its floor use the space freed by the name. */
+/* Homepage New is the hero treatment, retaining its original pack ratios
+   and responsive geometry rather than resizing the dense catalog grid. */
 .v2-stage-home .v2-grid-three > .v2-stage-card[data-kind="new"] {
   --v3-print-bleed:clamp(15px,1.95vw,28px);
   padding:var(--v3-print-bleed);
 }
-.v2-stage-home .v2-grid-three > .v2-stage-card[data-kind="new"] .v2-card-stage {
-  margin-block-end:0;
-}
+.v2-stage-home .v2-grid-three > .v2-stage-card[data-kind="new"] .v2-card-stage {margin-block-end:0;}
 .v2-stage-home .v2-grid-three > .v2-stage-card[data-kind="new"] .v2-card-photos {
   --v2-pack-unit:calc(var(--v2-pack-feature) * 1.16);
   inset-block-end:0;
 }
-.v2-stage-home .v2-grid-three > .v2-stage-card[data-kind="new"] .v2-card-info {
-  grid-template-rows:auto;
-  align-items:center;
-}
-/* Keep the seller name with the price on narrow cards, not in the cart column. */
-.v2-stage-home .v2-grid-three > .v2-stage-card[data-kind="new"] .v2-card-info > div {
-  display:block;
-  min-inline-size:0;
-}
-.v2-stage-home .v2-grid-three > .v2-stage-card[data-kind="new"] .v2-card-price { margin:0; }
+.v2-stage-home .v2-grid-three > .v2-stage-card[data-kind="new"] .v2-card-info {grid-template-rows:auto;align-items:center;}
+.v2-stage-home .v2-grid-three > .v2-stage-card[data-kind="new"] .v2-card-info > div {display:block;min-inline-size:0;}
+.v2-stage-home .v2-grid-three > .v2-stage-card[data-kind="new"] .v2-card-price {margin:0;}
 @media (max-width:600px) {
   .v2-stage-home .v2-grid-three > .v2-stage-card[data-kind="new"] {
-    --v3-print-bleed:10px;
-    grid-template-rows:minmax(0,1fr) auto;
+    --v3-print-bleed:10px;grid-template-rows:minmax(0,1fr) auto;
   }
   .v2-stage-home .v2-grid-three > .v2-stage-card[data-kind="new"] .v2-card-photos {
-    --v2-pack-unit:clamp(156px,45vw,195px);
-    inset-inline:-8px;
+    --v2-pack-unit:clamp(156px,45vw,195px);inset-inline:-8px;
   }
 }
-
-/* One quiet ingredient silhouette opposite the stage word. The product
-   photo remains the only detailed image, and the price row stays solid. */
-.v2-stage-home .v3-pack-ornament {
-  position:absolute;
-  z-index:-3;
-  overflow:hidden;
-  inset:calc(-1 * var(--v3-print-bleed)) calc(-1 * var(--v3-print-bleed)) 0;
-  pointer-events:none;
-  color:var(--commerce-paper);
-  mask-image:linear-gradient(to bottom,var(--v2-stage-pepper) 48%,transparent 86%);
-}
-.v2-stage-home .v3-pack-ornament svg {
-  position:absolute;
-  inset-block-start:6%;
-  inset-inline-end:-4%;
-  inline-size:72%;
-  height:auto;
-  opacity:.3;
-}
-.v2-stage-home .v2-stage-card[data-kind="new"] .v2-card-word {
-  color:color-mix(in srgb,var(--commerce-paper) 22%,transparent);
-}
-.v2-stage-home .v3-pack-ornament[data-motif="sky"] {
-  background:url("../artwork/th-cloud-sky.png") center / cover no-repeat;
-  opacity:.66;
-}
 @media (forced-colors:active) {
-  .v2-stage-home .v3-pack-ornament { display:none; }
+  [data-v3-pack-surface] .v3-pack-card-word {display:none;}
+  .storefront-layout :is(#catalog-view,#deals-view,#pdp-view,#cart-view,#account-view,#v2-community-page,.v2-stage-home) :is(.commerce-product-card,.v2-stage-card)[data-v3-pack-surface]:not(#catalog-view[data-view="list"] *) {background:Canvas;color:CanvasText;}
+  :is(.v2-combo-columns > i,.commerce223-combo-slot)[data-v2-tone] {background:Canvas;}
 }

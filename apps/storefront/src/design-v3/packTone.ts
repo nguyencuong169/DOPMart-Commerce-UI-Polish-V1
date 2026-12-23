@@ -124,7 +124,7 @@ export function packColor(product?: Pictured | null): PackColor | undefined {
   const src = resolveProductImageUrl(product?.imagePath);
   if (!src) return undefined;
   const [, file = '', folder = ''] = /uploads\/products\/((sku-\d+)\/[\w-]+\.webp)$/.exec(src) ?? [];
-  const known = audited[file] ?? audited[folder];
+  const known = audited[file] ?? (productPhotoSize(src) ? audited[folder] : undefined);
   if (known) return { hue: known[0], light: known[1] };
   const read = sampled.get(src);
   if (read === undefined) sample(src);
