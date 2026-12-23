@@ -67,7 +67,7 @@ import {
   type WishlistFilter,
 } from "../utils/wishlistSelection";
 import { dealsState, loadSavedVouchers, removeSavedVoucher, voucherIssue } from "../stores/deals";
-import { checkoutDraft } from "../stores/checkoutDraft";
+import { chooseCheckoutVoucher, checkoutDraft } from "../stores/checkoutDraft";
 import { useBrowseBasket } from "../composables/useBrowseBasket";
 const v2NotificationInbox = __STOREFRONT_DESIGN__ !== "v1";
 const router = useRouter();
@@ -191,12 +191,12 @@ async function removeVoucher(code: string) {
     actions.showToast("Chưa bỏ lưu được mã. Vui lòng thử lại.", "error");
     return;
   }
-  if (checkoutDraft.voucher === code) checkoutDraft.voucher = null;
+  if (checkoutDraft.voucher === code) chooseCheckoutVoucher(null);
   actions.showToast("Đã bỏ lưu mã " + code);
 }
 function chooseVoucher(code: string) {
   if (voucherIssue(code)) return;
-  checkoutDraft.voucher = code;
+  chooseCheckoutVoucher(code);
   void router.push("/cart");
 }
 

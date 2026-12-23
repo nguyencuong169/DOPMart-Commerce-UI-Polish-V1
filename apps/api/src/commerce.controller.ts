@@ -92,7 +92,30 @@ function int(v: unknown, min = 0, max = 100000000) {
 }
 type CheckoutPromotion = NonNullable<Parameters<typeof quote>[1]> & {code:string; quantityLimit:number};
 const voucherCurrency = new Intl.NumberFormat("vi-VN");
+function voucherError(code: string, message: string, exhausted = false): never {
+  const detail = { code, message };
+  if (exhausted) throw new ConflictException(detail);
+  throw new BadRequestException(detail);
+}
+function assertVoucherActive(p: Pick<CheckoutPromotion, "active"|"startsAt"|"endsAt">, now = new Date()) {
+  if (!p.active) voucherError("VOUCHER_PAUSED", "Mã ưu đãi đang tạm dừng.");
+  if (p.startsAt && p.startsAt > now) voucherError("VOUCHER_NOT_STARTED", "Mã ưu đãi chưa đến thời gian sử dụng.");
+  if (p.endsAt && p.endsAt <= now) voucherError("VOUCHER_EXPIRED", "Mã ưu đãi đã hết hạn.");
+}
+async function recommendMerchandiseVoucher(db: Prisma.TransactionClient, subtotal: number) {
+  const now = new Date();
+  const rows = await db.promotion.findMany({
+    where: { active: true, minimum: { lte: subtotal }, kind: { in: ["fixed", "percent"] }, AND: [
+      { OR: [{ startsAt: null }, { startsAt: { lte: now } }] },
+      { OR: [{ endsAt: null }, { endsAt: { gt: now } }] },
+    ] },
+  });
+  const used = await voucherUsage(db, rows);
+  const recommendation = bestVoucherRecommendation(subtotal, rows.map(p => ({...p, used: used.get(p.code) ?? 0})), now);
+  return { recommendation, promotion: rows.find(p => p.code === recommendation?.code) ?? null };
+}
 async function checkoutTotals(db: Pick<Prisma.TransactionClient, "order">,subtotal:number,promotion:CheckoutPromotion|null) {
+  if (promotion) assertVoucherActive(promotion);
   let totals: ReturnType<typeof quote>;
   try { totals = quote(subtotal,promotion); }
   catch (error) {
@@ -132,7 +155,7 @@ async function ensurePromotionQuota(
     where: { promotionCode: promotion.code, ...effectivePromotionUsage },
   });
   if (!promotionQuotaAvailable(promotion.quantityLimit, usedCount))
-    throw new ConflictException("Voucher usage limit reached");
+    voucherError("VOUCHER_EXHAUSTED", "Mã ưu đãi đã hết lượt sử dụng.", true);
 }
 type SellerPlan = { lines: Omit<Prisma.OrderItemCreateManyInput, 'orderId' | 'sellerOrderId'>[]; subtotal: number };
 const sellerOrderSelect = {
@@ -141,7 +164,7 @@ const sellerOrderSelect = {
 } as const;
 const customerCheckoutInclude = { items: true, combos: true, sellerOrders: { select: sellerOrderSelect, orderBy: { sellerKey: 'asc' } } } satisfies Prisma.OrderInclude;
 
-async function checkoutBySeller(db: Prisma.TransactionClient, plan: SellerPlan, body: any) {
+async function checkoutBySeller(db: Prisma.TransactionClient, plan: SellerPlan, body: any, autoVoucher = false) {
   const products = await db.product.findMany({
     where: { id: { in: [...new Set(plan.lines.map(line => line.productId))] } },
     select: { id: true, partnerStore: { select: { id: true, name: true, ownerCustomerId: true } } },
@@ -151,16 +174,18 @@ async function checkoutBySeller(db: Prisma.TransactionClient, plan: SellerPlan, 
   try { buckets = buildSellerBuckets(plan.lines,storeByItem); }
   catch { throw new ConflictException('Combo DOP không bán kèm sản phẩm của gian hàng tự vận hành.'); }
   const dopSubtotal = buckets.find(b => !b.partnerStoreId)?.subtotal ?? 0;
-  const promotion = body?.code ? await db.promotion.findUnique({ where: { code: str(body.code, 80).toUpperCase() } }) : null;
-  if (body?.code && !promotion) throw new BadRequestException('Không tìm thấy voucher DOP Mart.');
+  const promotion = body?.code
+    ? await db.promotion.findUnique({ where: { code: str(body.code, 80).trim().toUpperCase() } })
+    : autoVoucher && dopSubtotal > 0 ? (await recommendMerchandiseVoucher(db, dopSubtotal)).promotion : null;
+  if (body?.code && !promotion) voucherError("VOUCHER_NOT_FOUND", "Không tìm thấy voucher DOP Mart.");
   const rawCodes = body?.sellerVoucherCodes;
   if (rawCodes !== undefined && (!rawCodes || typeof rawCodes !== 'object' || Array.isArray(rawCodes) || Object.keys(rawCodes).length > 30))
     throw new BadRequestException('Danh sách voucher gian hàng không hợp lệ.');
   const codes = new Map<string,string>(Object.entries(rawCodes ?? {}).map(([id, value]) => [id, str(value, 80).toUpperCase()]));
   for (const id of codes.keys()) {
-    if (!buckets.some(b => b.partnerStoreId === id && b.managedBySeller)) throw new BadRequestException('Voucher không thuộc gian hàng trong phần đang thanh toán.');
+    if (!buckets.some(b => b.partnerStoreId === id && b.managedBySeller)) voucherError("VOUCHER_SCOPE", "Voucher không thuộc gian hàng trong phần đang thanh toán.");
   }
-  if (promotion && !dopSubtotal) throw new BadRequestException('Voucher DOP Mart chỉ áp dụng cho món DOP Mart.');
+  if (promotion && !dopSubtotal) voucherError("VOUCHER_SCOPE", "Voucher DOP Mart chỉ áp dụng cho món DOP Mart.");
   const dopTotals = await checkoutTotals(db,dopSubtotal,promotion);
   const specs = [];
   for (const bucket of buckets) {
@@ -170,16 +195,19 @@ async function checkoutBySeller(db: Prisma.TransactionClient, plan: SellerPlan, 
       const partnerVoucher = await db.partnerVoucher.findUnique({
         where: { partnerStoreId_code: { partnerStoreId: bucket.partnerStoreId, code } },
       });
-      if (!partnerVoucher) throw new BadRequestException('Không tìm thấy voucher của ' + bucket.sellerName + '.');
+      if (!partnerVoucher) voucherError('VOUCHER_NOT_FOUND', 'Không tìm thấy voucher của ' + bucket.sellerName + '.');
+      assertVoucherActive(partnerVoucher);
       if (partnerVoucher.quantityLimit && await db.sellerOrder.count({
         where: { ...sellerVoucherUsesWhere(bucket.partnerStoreId), voucherCode: code },
-      }) >= partnerVoucher.quantityLimit) throw new ConflictException('Voucher của ' + bucket.sellerName + ' đã hết lượt.');
+      }) >= partnerVoucher.quantityLimit) voucherError('VOUCHER_EXHAUSTED', 'Voucher của ' + bucket.sellerName + ' đã hết lượt.', true);
       try { values = quote(bucket.subtotal, partnerVoucher); }
       catch (error) {
-        if (error instanceof VoucherMinimumError) throw new BadRequestException(
-          'Voucher của ' + bucket.sellerName + ' yêu cầu mua từ ' + voucherCurrency.format(error.minimum) + 'đ tại quầy này.',
-        );
-        throw new BadRequestException('Voucher của ' + bucket.sellerName + ' không áp dụng được.');
+        if (error instanceof VoucherMinimumError) throw new BadRequestException({
+          code: "VOUCHER_MINIMUM_NOT_MET",
+          minimumSubtotal: error.minimum, eligibleSubtotal: error.subtotal, shortfall: error.shortfall,
+          message: 'Voucher của ' + bucket.sellerName + ' yêu cầu mua từ ' + voucherCurrency.format(error.minimum) + 'đ; còn thiếu ' + voucherCurrency.format(error.shortfall) + 'đ tại quầy này.',
+        });
+        voucherError("VOUCHER_NO_BENEFIT", 'Voucher của ' + bucket.sellerName + ' không giảm tiền cho đơn này.');
       }
     }
     specs.push({ ...bucket, shippingFee: values.shippingFee, discount: values.discount, total: values.total, voucherCode: code });
@@ -530,39 +558,21 @@ export class CommerceController {
     await this.db.savedVoucher.deleteMany({ where: { customerId, promotionCode } });
     return { ok: true };
   }
-  private async recommendMerchandiseVoucher(subtotal: number) {
-    const now=new Date();
-    const rows=await this.db.promotion.findMany({
-      where:{active:true,minimum:{lte:subtotal},kind:{in:["fixed","percent"]},AND:[
-        {OR:[{startsAt:null},{startsAt:{lte:now}}]},
-        {OR:[{endsAt:null},{endsAt:{gt:now}}]},
-      ]},
-      select:{code:true,kind:true,value:true,minimum:true,quantityLimit:true,active:true,startsAt:true,endsAt:true},
-    });
-    const capped=rows.filter(p=>p.quantityLimit>0).map(p=>p.code);
-    const counts=capped.length?await this.db.order.groupBy({
-      by:["promotionCode"],where:{promotionCode:{in:capped},...effectivePromotionUsage},_count:{_all:true},
-    }):[];
-    const used=new Map(counts.map(r=>[r.promotionCode,r._count._all]));
-    return bestVoucherRecommendation(subtotal,rows.map(p=>({...p,used:used.get(p.code)??0})),now);
-  }
-
   @Post("quote") async preview(
     @Headers("authorization") h: string,
     @Body() b: any,
   ) {
     const customerId = await this.customer(h);
-    const {seller,reviewToken}=await this.db.$transaction(async tx=>{
-      const plan=await this.planOrder(tx,customerId,b);
-      const seller=await checkoutBySeller(tx,plan,b);
-      return {seller,reviewToken:checkoutReviewToken(customerId,plan,seller.reviewCode,seller.totals)};
-    },{isolationLevel:"RepeatableRead"});
-    const {totals,promotion,publicGroups,dopSubtotal}=seller;
-    if(b?.includeVoucherRecommendation===true&&!promotion&&dopSubtotal>0) {
-      try {return {...totals,reviewToken,sellerOrders:publicGroups,voucherRecommendation:await this.recommendMerchandiseVoucher(dopSubtotal)};}
-      catch { /* Suggestions never block checkout. */ }
-    }
-    return {...totals,reviewToken,sellerOrders:publicGroups};
+    return this.db.$transaction(async tx => {
+      const plan = await this.planOrder(tx, customerId, b);
+      const seller = await checkoutBySeller(tx, plan, b, b?.autoVoucher === true);
+      const {totals, promotion, publicGroups, dopSubtotal} = seller;
+      const recommendation = b?.includeVoucherRecommendation === true && !promotion && dopSubtotal > 0
+        ? (await recommendMerchandiseVoucher(tx, dopSubtotal)).recommendation : null;
+      return {...totals, reviewToken: checkoutReviewToken(customerId, plan, seller.reviewCode, totals),
+        sellerOrders: publicGroups, appliedVoucherCode: promotion?.code ?? null,
+        ...(b?.includeVoucherRecommendation === true ? { voucherRecommendation: recommendation } : {})};
+    }, {isolationLevel: "RepeatableRead"});
   }
   @Get("cart") async cart(@Headers("authorization") h?: string) {
     const now = new Date();
@@ -1404,8 +1414,8 @@ export class CommerceController {
       if(group.ownerId!==customerId)throw new UnauthorizedException();
       if(!groupCanCheckout(group.status,true))throw new ConflictException("Close the group before checkout");
       const plan=await this.planGroupOrder(tx,id);
-      const seller=await checkoutBySeller(tx,plan,b);
-      return {...seller.totals,sellerOrders:seller.publicGroups,reviewToken:checkoutReviewToken(id,plan,seller.reviewCode,seller.totals)};
+      const seller=await checkoutBySeller(tx,plan,b,b?.autoVoucher===true);
+      return {...seller.totals,appliedVoucherCode:seller.promotion?.code??null,sellerOrders:seller.publicGroups,reviewToken:checkoutReviewToken(id,plan,seller.reviewCode,seller.totals)};
     },{isolationLevel:"RepeatableRead"});
   }
   @Post("group-orders/:id/checkout") async checkoutGroupOrder(

@@ -45,7 +45,8 @@ export function createLiveCommerce(base:string, storage:Storage, request=fetch) 
   })
   if(!res.ok){
    const detail=await res.json().catch(()=>null)
-   const message=res.status===401?'Thông tin đăng nhập không hợp lệ hoặc phiên đã hết hạn.':
+   const voucherMessage=['VOUCHER_NO_BENEFIT','VOUCHER_MINIMUM_NOT_MET','VOUCHER_NOT_FOUND','VOUCHER_PAUSED','VOUCHER_NOT_STARTED','VOUCHER_EXPIRED','VOUCHER_EXHAUSTED','VOUCHER_SCOPE'].includes(detail?.code)&&typeof detail?.message==='string'
+   const message=voucherMessage?detail.message:res.status===401?'Thông tin đăng nhập không hợp lệ hoặc phiên đã hết hạn.':
     res.status===429?'Thử lại sau ít phút.':res.status===409?'Dữ liệu đã thay đổi hoặc thao tác chưa thực hiện được.':
     res.status===400?(
      ['VOUCHER_NO_BENEFIT','VOUCHER_MINIMUM_NOT_MET'].includes(detail?.code)&&typeof detail.message==='string'

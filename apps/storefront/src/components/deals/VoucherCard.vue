@@ -26,7 +26,7 @@
                       <div style="min-width: 0;">
                         <div style="font-family: 'Be Vietnam Pro', 'Inter', sans-serif; font-size: 15px; font-weight: 800; color: var(--text-main);">{{ v.title }}</div>
                         <span v-if="v.title !== v.code" class="voucher-code">{{v.code}}</span>
-                        <div class="voucher-ticket-description">{{ v.desc }}</div>
+                        <div class="voucher-ticket-description">{{ v.desc.split(" ·")[0].split(" ").slice(0,-1).join(" ") }} <span class="voucher-ticket-value">{{ v.desc.split(" ·")[0].split(" ").at(-1) }}</span>{{ v.desc.includes(" ·") ? " ·" + v.desc.split(" ·").slice(1).join(" ·") : "" }}</div>
                       </div>
                     </div>
                     <button class="btn-save-code" :class="{saved:isSaved}" :disabled="isSaved || busy" :aria-label="(isSaved ? 'Đã lưu ' : 'Lưu mã ') + v.code" @click="emit('save',v.code,v.amount)">
@@ -34,3 +34,6 @@
                     </button>
                   </div>
                 </template>
+<style scoped>
+.voucher-ticket-value { display: inline-block; white-space: nowrap; overflow-wrap: normal; font-variant-numeric: tabular-nums; }
+</style>

@@ -344,7 +344,7 @@
 }
 .v43-ticket-usage[data-used=true]{color:var(--ticket-ink);background:#e4ebf7;border-color:transparent;font-weight:750}
 .v43-ticket--amount .v43-ticket-stub strong{font-size:clamp(1.19rem,2vw,1.82rem);white-space:nowrap}
-.v43-ticket--amount .v43-ticket-stub strong.v43-ticket-long{font-size:.86rem;white-space:normal}
+.v43-ticket--amount .v43-ticket-stub strong.v43-ticket-long{font-size:.86rem;white-space:nowrap;overflow-wrap:normal}
 .v43-ticket-unavailable{
  --ticket-paper:#c5cfde;--ticket-accent:var(--ticket-paper);--ticket-stub-ink:var(--ticket-ink);
  background:var(--soft)

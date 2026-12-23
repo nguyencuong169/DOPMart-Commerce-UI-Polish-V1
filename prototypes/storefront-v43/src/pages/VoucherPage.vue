@@ -78,7 +78,7 @@ const saving=(o:VoucherCatalogOffer)=>o.value===null?'—':o.kind==='percent'?o.
     </div>
     <div v-else-if="!snapshot" class="content-card v43-voucher-state" role="status">Đang tải voucher…</div>
     <template v-else>
-      <section class="v43-voucher-filters" aria-label="Lọc voucher">
+      <section v-if="offers.length" class="v43-voucher-filters" aria-label="Lọc voucher">
         <div class="v43-voucher-filter-bar">
           <div class="v43-voucher-chips" role="group" aria-label="Trạng thái voucher">
             <button v-for="item in filters" :key="item.id" type="button" :aria-pressed="filter===item.id" @click="filter=item.id">
@@ -94,8 +94,9 @@ const saving=(o:VoucherCatalogOffer)=>o.value===null?'—':o.kind==='percent'?o.
       </section>
       <div v-if="!selectedOffers.length" class="content-card v43-voucher-state v43-voucher-empty">
         <span class="v43-voucher-empty-icon" aria-hidden="true"><AppIcon name="ticket" /></span>
-        <h2>{{ filter==='used'?'Bạn chưa dùng voucher nào':'Không có voucher trong mục này' }}</h2>
-        <p>{{ filter==='new'?'Chưa có mã mới mở trong 7 ngày qua.':'Bạn có thể chọn mục khác để xem.' }}</p>
+        <h2>{{ !offers.length?'Hiện chưa có voucher':filter==='used'?'Bạn chưa dùng voucher nào':'Không có voucher trong mục này' }}</h2>
+        <BaseButton v-if="!offers.length" @click="browseOffers">Xem sản phẩm giảm giá</BaseButton>
+        <p v-else>{{ filter==='new'?'Chưa có mã mới mở trong 7 ngày qua.':'Bạn có thể chọn mục khác để xem.' }}</p>
       </div>
       <ul v-else class="v43-ticket-grid" aria-label="Danh sách voucher">
         <li v-for="offer in selectedOffers" :key="offer.code" class="v43-ticket"

@@ -109,7 +109,15 @@ watch(
 );
 const fieldErrors = ref<DeliveryErrors>({});
 const voucher = ref(checkoutDraft.voucher ?? checkoutState.coupon?.code ?? "");
-const appliedCode = ref(checkoutState.coupon?.code || "");
+const voucherMode = ref(checkoutDraft.voucherMode ?? (voucher.value ? "manual" : "auto"));
+if (voucherMode.value !== "manual") voucher.value = "";
+const appliedCode = ref(normalizeVoucher(voucher.value));
+let reflectingQuote = false;
+function setVoucherMode(mode: "auto"|"manual"|"none", code = "") {
+  voucherMode.value = mode;
+  checkoutDraft.voucherMode = mode;
+  checkoutDraft.voucher = mode === "manual" ? code : null;
+}
 const voucherDirty = computed(
   () => (acceptsDopVoucher.value && normalizeVoucher(voucher.value) !== appliedCode.value) || sellerVoucherDirty.value,
 );
@@ -215,7 +223,8 @@ function invalidateQuote() {
   quoteFailure.value = "";
 }
 async function preview(requestedCode = appliedCode.value, sellerVoucherCodes = appliedSellerVouchers.value) {
-  const code = acceptsDopVoucher.value ? requestedCode : "";
+  const automatic = acceptsDopVoucher.value && voucherMode.value === "auto";
+  const code = acceptsDopVoucher.value && !automatic ? requestedCode : "";
   if (
     personalCartStatus.value !== "ready" ||
     !selected.value.length ||
@@ -223,7 +232,7 @@ async function preview(requestedCode = appliedCode.value, sellerVoucherCodes = a
     submitting.value
   )
     return;
-  const key = JSON.stringify([signature.value, code, sellerVoucherCodes]);
+  const key = JSON.stringify([signature.value, code, automatic, sellerVoucherCodes]);
   if (quoteBusy.value && activeQuoteKey === key) return;
   activeQuoteKey = key;
   const seq = ++quoteSequence;
@@ -235,7 +244,7 @@ async function preview(requestedCode = appliedCode.value, sellerVoucherCodes = a
     const result = await customer.request<customer.Quote>(
       "/commerce/quote",
       "POST",
-      { productIds: ids, code: code || undefined,
+      { productIds: ids, code: code || undefined, autoVoucher: automatic,
         ...(Object.keys(sellerVoucherCodes).length ? {sellerVoucherCodes} : {}) },
     );
     if (seq === quoteSequence) {
@@ -244,7 +253,12 @@ async function preview(requestedCode = appliedCode.value, sellerVoucherCodes = a
         return;
       }
       serverQuote.value = result;
-      if (acceptsDopVoucher.value) appliedCode.value = code;
+      if (acceptsDopVoucher.value) {
+        appliedCode.value = result.appliedVoucherCode ?? code;
+        reflectingQuote = true;
+        voucher.value = appliedCode.value;
+        reflectingQuote = false;
+      }
       if (Object.keys(sellerVoucherCodes).length) checkoutDraft.sellerVouchers = sellerVoucherCodes;
       else delete checkoutDraft.sellerVouchers;
     }
@@ -253,6 +267,8 @@ async function preview(requestedCode = appliedCode.value, sellerVoucherCodes = a
     const error = e as {status?: number; customerMessage?: string};
     if (!v2 && (!error.status || error.status >= 500)) {
       quoteFailure.value = "Chưa kết nối được để kiểm tra tổng tiền. Vui lòng thử lại.";
+    } else if (error.customerMessage) {
+      quoteFailure.value = error.customerMessage;
     } else if (code && error.status === 400 && voucherIssue(code)) {
       quoteFailure.value = `Mã ${code} · ${voucherIssue(code)}. Hãy xóa mã hoặc chọn mã khác.`;
     } else {
@@ -279,10 +295,12 @@ watch(
 watch(
   () => normalizeVoucher(voucher.value),
   (code) => {
-    checkoutDraft.voucher = code;
+    if (reflectingQuote) return;
+    setVoucherMode(code ? "manual" : "none", code);
     invalidateQuote();
     if (!voucherDirty.value) void preview(code);
   },
+  { flush: "sync" },
 );
 watch(() => JSON.stringify(typedSellerVouchers.value), () => {
   invalidateQuote();
@@ -301,6 +319,7 @@ async function applyVoucher() {
   if (submitting.value || quoteBusy.value || reviewRequired.value) return;
   const code = normalizeVoucher(voucher.value);
   voucher.value = code;
+  setVoucherMode(code ? "manual" : "none", code);
   await nextTick();
   void preview(code);
 }
@@ -310,10 +329,22 @@ async function useSaved(code: string) {
   void applyVoucher();
 }
 async function removeVoucher() {
+  setVoucherMode("none");
+  reflectingQuote = true;
   voucher.value = "";
   appliedCode.value = "";
-  await nextTick();
-  if (!quoteBusy.value) void preview("");
+  reflectingQuote = false;
+  invalidateQuote();
+  await preview("");
+}
+async function restoreAutomaticVoucher() {
+  setVoucherMode("auto");
+  reflectingQuote = true;
+  voucher.value = "";
+  appliedCode.value = "";
+  reflectingQuote = false;
+  invalidateQuote();
+  await preview("");
 }
 function validateField(field: keyof DeliveryFields) {
   touched.add(field);
@@ -427,7 +458,7 @@ async function submit() {
       await reloadRemoteCart().catch(() => {});
       submitting.value = false;
       if (!voucherDirty.value) await preview();
-      failure.value =
+      failure.value = (e as {customerMessage?:string})?.customerMessage ||
         "Đơn chưa được tạo. Kiểm tra lại giá và ưu đãi, rồi xác nhận lại.";
     } else
       failure.value =
@@ -720,7 +751,7 @@ async function submit() {
                   appliedCode &&
                   serverQuote
                 "
-                >Đã áp dụng {{ appliedCode }}</span
+                >{{ voucherMode === "auto" ? "Tự động áp dụng" : "Đã áp dụng" }} {{ appliedCode }}</span
               ><span
                 v-else-if="voucherDirty && !quoteFailure"
                 class="checkout210-pending"
@@ -734,6 +765,9 @@ async function submit() {
                 Xóa mã
               </button>
             </div>
+            <p v-if="acceptsDopVoucher && voucherMode === 'auto' && serverQuote && !appliedCode" class="checkout25-voucher-status">Chưa có mã phù hợp cho đơn này.</p>
+            <button v-if="acceptsDopVoucher && voucherMode !== 'auto'" class="purchase-text-link" type="button"
+              :disabled="quoteBusy || submitting || reviewRequired" @click="restoreAutomaticVoucher">Tự động chọn mã tốt nhất</button>
             <div v-for="seller in voucherSellers" :key="seller.storeId!" class="market-seller-voucher-slot">
               <label class="market-seller-voucher-label" :for="'v1-voucher-' + seller.storeId">Voucher · {{ seller.name }}</label>
               <div class="checkout25-voucher">

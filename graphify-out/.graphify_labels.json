@@ -9,7 +9,6 @@
   "15": "Dashboard.vue",
   "25": "SiteHeader.vue",
   "30": "AccountPage.vue",
-  "32": "router/index.ts",
   "35": "DefaultLayout.vue",
   "52": "Customers.vue",
   "62": "UI Review & Critique",

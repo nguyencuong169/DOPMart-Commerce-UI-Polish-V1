@@ -95,6 +95,7 @@ export const error = ref('');
 export type Quote = {
   sellerOrders?: SellerQuote[];
   reviewToken: string;
+  appliedVoucherCode?: string | null;
   subtotal: number;
   shippingFee: number;
   discount: number;
@@ -165,7 +166,7 @@ export async function request<T>(path: string, method = 'GET', body?: unknown, s
       status: r.status,
       reason: detail?.code,
       customerMessage: sellerPath && typeof detail?.message === 'string' ? detail.message
-        : detail?.code === 'VOUCHER_NO_BENEFIT' || detail?.code === 'VOUCHER_MINIMUM_NOT_MET' ? detail.message : undefined,
+        : ['VOUCHER_NO_BENEFIT','VOUCHER_MINIMUM_NOT_MET','VOUCHER_NOT_FOUND','VOUCHER_PAUSED','VOUCHER_NOT_STARTED','VOUCHER_EXPIRED','VOUCHER_EXHAUSTED','VOUCHER_SCOPE'].includes(detail?.code) && typeof detail?.message === 'string' ? detail.message : undefined,
     });
   }
   const result = await r.json() as T;

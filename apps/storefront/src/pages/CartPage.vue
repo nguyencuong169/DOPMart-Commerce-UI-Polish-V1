@@ -30,7 +30,7 @@ import { discovery } from "../stores/discovery";
 import { recommendations } from "../utils/recommendations";
 import DiscoveryShelf from "../components/common/DiscoveryShelf.vue";
 import { commerce, checkoutState } from "../stores/commerce";
-import { checkoutDraft } from "../stores/checkoutDraft";
+import { chooseCheckoutVoucher, checkoutDraft } from "../stores/checkoutDraft";
 import { usableSavedCodes } from "../stores/deals";
 import * as customer from "../services/customer";
 import CartProductName from "../components/common/CartProductName.vue";
@@ -175,7 +175,7 @@ function keepVoucher() {
   if (!selected.value.length || busy.value || !acceptsDopVoucher.value) return;
   const code = manualVoucher.value.trim().toUpperCase();
   if (!code) return;
-  checkoutDraft.voucher = code;
+  chooseCheckoutVoucher(code);
 }
 const totalAmount = computed(() =>
   customer.remote ? totals.value.subtotal : totals.value.grandTotal,
@@ -541,16 +541,16 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id));
             </p>
             <div v-if="checkoutDraft.voucher" class="v2-cart-voucher-picked" role="status">
               <span>Đã chọn {{ checkoutDraft.voucher }}. Kiểm tra mã tại thanh toán.</span>
-              <button type="button" class="purchase-text-link" @click="checkoutDraft.voucher = null">Bỏ chọn</button>
+              <button type="button" class="purchase-text-link" @click="chooseCheckoutVoucher(null)">Bỏ chọn</button>
             </div>
             <details v-if="savedCodes.length || voucherProgress?.unlocked" class="v2-cart-voucher-wallet">
               <summary>Ưu đãi của bạn</summary>
               <div class="cart215-code-list">
                 <button v-if="voucherProgress?.unlocked && !savedCodes.includes(voucherProgress.code)"
                   type="button" :aria-pressed="checkoutDraft.voucher === voucherProgress.code" :disabled="busy"
-                  @click="checkoutDraft.voucher = checkoutDraft.voucher === voucherProgress.code ? null : voucherProgress.code">{{ voucherProgress.code }}</button>
+                  @click="chooseCheckoutVoucher(checkoutDraft.voucher === voucherProgress.code ? null : voucherProgress.code)">{{ voucherProgress.code }}</button>
                 <button v-for="code in savedCodes" :key="code" type="button" :aria-pressed="checkoutDraft.voucher === code" :disabled="busy"
-                  @click="checkoutDraft.voucher = checkoutDraft.voucher === code ? null : code">{{ code }}</button>
+                  @click="chooseCheckoutVoucher(checkoutDraft.voucher === code ? null : code)">{{ code }}</button>
               </div>
               <RouterLink to="/deals" class="purchase-text-link">Xem ưu đãi</RouterLink>
             </details>
@@ -576,7 +576,7 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id));
                   type="button"
                   class="purchase-text-link cart-voucher-quick-pick"
                   :disabled="busy"
-                  @click="checkoutDraft.voucher = voucherProgress.code"
+                  @click="chooseCheckoutVoucher(voucherProgress.code)"
                 >
                   Chọn mã
                 </button>
@@ -596,8 +596,7 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id));
                 :aria-pressed="checkoutDraft.voucher === code"
                 :disabled="busy"
                 @click="
-                  checkoutDraft.voucher =
-                    checkoutDraft.voucher === code ? null : code
+                  chooseCheckoutVoucher(checkoutDraft.voucher === code ? null : code)
                 "
               >
                 {{ code }}
@@ -617,7 +616,7 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id));
               ><button
                 class="purchase-text-link"
                 type="button"
-                @click="checkoutDraft.voucher = null"
+                @click="chooseCheckoutVoucher(null)"
               >
                 Bỏ chọn
               </button>

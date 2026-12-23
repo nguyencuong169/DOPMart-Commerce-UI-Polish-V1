@@ -130,3 +130,10 @@
 #deals-view.v2-deals-view .v2-deals-ticket-stub strong {
   font-size:clamp(14px,1.36vw,19px);
 }
+
+/* Keep a monetary value together, even inside the smallest ticket stub. */
+#deals-view.v2-deals-view .v2-deals-ticket-stub { container-type: inline-size; }
+#deals-view.v2-deals-view .v2-deals-ticket-stub strong { white-space: nowrap; overflow-wrap: normal; font-variant-numeric: tabular-nums; }
+#deals-view.v2-deals-view .v2-deals-ticket-stub strong.voucher-value-long { font-size: clamp(12px, 12cqi, 19px); letter-spacing: -.025em; }
+
+#deals-view.v2-deals-view .v2-deals-ticket { grid-template-columns: minmax(108px, 1fr) minmax(0, 2fr); }

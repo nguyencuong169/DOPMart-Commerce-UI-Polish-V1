@@ -247,7 +247,7 @@ const snackArtwork = contentArtwork("premium-snack-mobile.webp");
               :data-status="offer.status" :data-saved="isVoucherSaved(offer) || undefined">
               <div class="v2-deals-ticket-stub">
                 <Ticket :size="21" aria-hidden="true" />
-                <strong>{{ discountLabel(offer) }}</strong>
+                <strong :class="{ 'voucher-value-long': discountLabel(offer).length > 8 }">{{ discountLabel(offer) }}</strong>
               </div>
               <div class="v2-deals-ticket-body">
                 <h3>{{ offer.code }}</h3>
@@ -277,7 +277,7 @@ const snackArtwork = contentArtwork("premium-snack-mobile.webp");
             {{ showAllVouchers ? 'Thu gọn kho mã' : 'Xem thêm mã (' + (stageVouchers.length - 3) + ')' }}
           </button>
         </template>
-        <p v-else class="v2-deals-wallet-empty">Hiện chưa có mã ưu đãi nào.</p>
+        <div v-else class="v2-deals-wallet-empty"><p>Hiện chưa có voucher.</p><a href="#deals-hot-shelf" class="purchase-text-link">Xem sản phẩm giảm giá</a></div>
       </div>
     </section>
 
@@ -408,9 +408,9 @@ const snackArtwork = contentArtwork("premium-snack-mobile.webp");
               @save="saveVoucher"
             />
           </div>
-          <p v-else class="coupon-strip-empty">
-            Hiện chưa có mã ưu đãi nào.
-          </p>
+          <div v-else class="coupon-strip-empty">
+            <p>Hiện chưa có voucher.</p><a href="#deals-hot-shelf" class="purchase-text-link">Xem sản phẩm giảm giá</a>
+          </div>
         </div>
       </div>
     </section>

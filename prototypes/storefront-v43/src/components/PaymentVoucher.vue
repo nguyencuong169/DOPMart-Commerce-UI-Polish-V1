@@ -7,13 +7,14 @@ type Suggestion = { code:string; discount:number; total:number }
 
 const props=withDefaults(defineProps<{
   activeCode: string
+  automatic?: boolean
   activeDiscount?: number
   recommendation?: Suggestion | null
   applying: boolean
   scopeLabel?: string
   showDiscount?: boolean
 }>(),{scopeLabel:'Mã ưu đãi',showDiscount:true})
-defineEmits<{ apply:[code:string]; remove:[] }>()
+defineEmits<{ apply:[code:string]; remove:[]; auto:[] }>()
 const manual=ref<HTMLDetailsElement>()
 watch(()=>props.activeCode,()=>{if(manual.value)manual.value.open=false})
 </script>
@@ -26,7 +27,7 @@ watch(()=>props.activeCode,()=>{if(manual.value)manual.value.open=false})
     <div v-if="activeCode" class="payment-voucher-choice">
       <div id="payment-voucher-state" class="payment-voucher-description" role="status" tabindex="-1">
         <strong>{{ activeCode }}</strong>
-        <span v-if="showDiscount && activeDiscount">Đã giảm {{ money(activeDiscount) }}</span>
+        <span v-if="showDiscount && activeDiscount">{{ automatic ? "Tự động giảm" : "Đã giảm" }} {{ money(activeDiscount) }}</span>
       </div>
       <BaseButton variant="light" :disabled="applying" :aria-label="'Gỡ mã '+activeCode" @click="$emit('remove')">Gỡ</BaseButton>
     </div>
@@ -38,7 +39,8 @@ watch(()=>props.activeCode,()=>{if(manual.value)manual.value.open=false})
       <BaseButton variant="light" :disabled="applying" :aria-label="'Áp mã tốt nhất '+recommendation.code"
         @click="$emit('apply',recommendation.code)">{{ applying ? 'Đang áp…' : 'Áp dụng' }}</BaseButton>
     </div>
-    <p v-else-if="recommendation===null" id="payment-voucher-state" class="payment-voucher-empty" tabindex="-1">Chưa có mã phù hợp cho đơn này.</p>
+    <p v-else-if="recommendation===null || automatic" id="payment-voucher-state" class="payment-voucher-empty" tabindex="-1">Chưa có mã phù hợp cho đơn này.</p>
+    <BaseButton v-if="!automatic" variant="light" :disabled="applying" @click="$emit('auto')">Tự động chọn mã tốt nhất</BaseButton>
     <slot name="quick-feedback" />
     <details ref="manual" class="payment-more payment-voucher-manual">
       <summary>{{ activeCode ? 'Đổi mã' : 'Xem mã khác' }}</summary>

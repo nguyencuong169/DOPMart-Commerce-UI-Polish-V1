@@ -24,6 +24,6 @@ test("Promotion.quantityLimit is represented in Prisma schema and the database b
     "the shared checkout quote helper must enforce quota before returning a valid quote");
   assert.match(controller, /checkoutTotals\(db,dopSubtotal,promotion\)/);
   assert.match(catalog, /sellerKey:"DOP",status:\{not:"cancelled"\},discount:\{gt:0\}/);
-  assert.equal((controller.match(/await checkoutBySeller\((?:this\.db|tx),plan,b\)/g) ?? []).length, 4,
+  assert.equal((controller.match(/await checkoutBySeller\((?:this\.db|tx),\s*plan,\s*b(?:,\s*b\?\.autoVoucher\s*===\s*true)?\)/g) ?? []).length, 4,
     "regular and group quote/checkout must all enforce the quota via the shared helper");
 });
