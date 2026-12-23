@@ -561,3 +561,95 @@ ALTER TABLE "SellerOrder" ADD CONSTRAINT "SellerOrder_partnerStoreId_fkey" FOREI
 
 -- AddForeignKey
 ALTER TABLE "PartnerVoucher" ADD CONSTRAINT "PartnerVoucher_partnerStoreId_fkey" FOREIGN KEY ("partnerStoreId") REFERENCES "PartnerStore"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- BEGIN PREPAID_CARD_ADDITIVE_DDL
+-- Thẻ trả trước: additive DDL. Existing commerce Orders default to no prepaid usage.
+ALTER TABLE "Order" ADD COLUMN "prepaidAmount" INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE "Order" ADD CONSTRAINT "Order_prepaidAmount_bounds" CHECK ("prepaidAmount" >= 0 AND ("prepaidAmount" = 0 OR "prepaidAmount" <= "total"));
+
+CREATE TABLE "PrepaidPlan" (
+    "id" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
+    "faceValue" INTEGER NOT NULL,
+    "price" INTEGER NOT NULL,
+    "active" BOOLEAN NOT NULL DEFAULT true,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "PrepaidPlan_pkey" PRIMARY KEY ("id"),
+    CONSTRAINT "PrepaidPlan_amounts" CHECK ("faceValue" > 0 AND "price" > 0 AND "price" <= "faceValue")
+);
+
+CREATE TABLE "PrepaidPurchase" (
+    "recipientId" TEXT,
+    "expiresAt" TIMESTAMP(3),
+    "id" TEXT NOT NULL,
+    "planId" TEXT NOT NULL,
+    "buyerCustomerId" TEXT NOT NULL,
+    "key" TEXT NOT NULL,
+    "name" TEXT NOT NULL,
+    "faceValue" INTEGER NOT NULL,
+    "price" INTEGER NOT NULL,
+    "mode" TEXT NOT NULL,
+    "status" TEXT NOT NULL DEFAULT 'PENDING',
+    "paymentReference" TEXT,
+    "confirmedAt" TIMESTAMP(3),
+    "confirmedByStaffId" TEXT,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "PrepaidPurchase_pkey" PRIMARY KEY ("id"),
+    CONSTRAINT "PrepaidPurchase_amounts" CHECK ("faceValue" > 0 AND "price" > 0 AND "price" <= "faceValue"),
+    CONSTRAINT "PrepaidPurchase_mode" CHECK ("mode" IN ('self','gift')),
+    CONSTRAINT "PrepaidPurchase_confirmation" CHECK (
+        ("status" IN ('PENDING','CANCELLED','EXPIRED') AND "paymentReference" IS NULL AND "confirmedAt" IS NULL AND "confirmedByStaffId" IS NULL)
+        OR ("status" = 'CONFIRMED' AND "paymentReference" IS NOT NULL AND "confirmedAt" IS NOT NULL AND "confirmedByStaffId" IS NOT NULL)
+    ),
+    CONSTRAINT "PrepaidPurchase_planId_fkey" FOREIGN KEY ("planId") REFERENCES "PrepaidPlan"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "PrepaidPurchase_buyerCustomerId_fkey" FOREIGN KEY ("buyerCustomerId") REFERENCES "Customer"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "PrepaidPurchase_confirmedByStaffId_fkey" FOREIGN KEY ("confirmedByStaffId") REFERENCES "Staff"("id") ON DELETE RESTRICT ON UPDATE CASCADE
+);
+CREATE UNIQUE INDEX "PrepaidPurchase_paymentReference_key" ON "PrepaidPurchase"("paymentReference");
+CREATE UNIQUE INDEX "PrepaidPurchase_buyerCustomerId_key_key" ON "PrepaidPurchase"("buyerCustomerId","key");
+CREATE INDEX "PrepaidPurchase_buyerCustomerId_createdAt_idx" ON "PrepaidPurchase"("buyerCustomerId","createdAt");
+CREATE INDEX "PrepaidPurchase_status_createdAt_idx" ON "PrepaidPurchase"("status","createdAt");
+
+CREATE TABLE "PrepaidCard" (
+    "linkIssuedAt" TIMESTAMP(3),
+    "revision" INTEGER NOT NULL DEFAULT 0,
+    "suspended" BOOLEAN NOT NULL DEFAULT FALSE,
+    "reversed" BOOLEAN NOT NULL DEFAULT FALSE,
+    "id" TEXT NOT NULL,
+    "purchaseId" TEXT NOT NULL,
+    "ownerCustomerId" TEXT,
+    "faceValue" INTEGER NOT NULL,
+    "balance" INTEGER NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "claimedAt" TIMESTAMP(3),
+    CONSTRAINT "PrepaidCard_pkey" PRIMARY KEY ("id"),
+    CONSTRAINT "PrepaidCard_balance_bounds" CHECK ("faceValue" > 0 AND "balance" >= 0 AND "balance" <= "faceValue"),
+    CONSTRAINT "PrepaidCard_claim" CHECK (("claimedAt" IS NULL) = ("ownerCustomerId" IS NULL)),
+    CONSTRAINT "PrepaidCard_purchaseId_fkey" FOREIGN KEY ("purchaseId") REFERENCES "PrepaidPurchase"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "PrepaidCard_ownerCustomerId_fkey" FOREIGN KEY ("ownerCustomerId") REFERENCES "Customer"("id") ON DELETE RESTRICT ON UPDATE CASCADE
+);
+CREATE UNIQUE INDEX "PrepaidCard_purchaseId_key" ON "PrepaidCard"("purchaseId");
+CREATE INDEX "PrepaidCard_ownerCustomerId_createdAt_idx" ON "PrepaidCard"("ownerCustomerId","createdAt");
+
+CREATE TABLE "PrepaidEntry" (
+    "id" TEXT NOT NULL,
+    "cardId" TEXT NOT NULL,
+    "orderId" TEXT,
+    "kind" TEXT NOT NULL,
+    "amount" INTEGER NOT NULL,
+    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT "PrepaidEntry_pkey" PRIMARY KEY ("id"),
+    CONSTRAINT "PrepaidEntry_kind_amount" CHECK (
+        ("kind" = 'REVERSAL' AND "orderId" IS NULL AND "amount" < 0)
+        OR ("kind" = 'ISSUE' AND "orderId" IS NULL AND "amount" > 0)
+        OR ("kind" = 'DEBIT' AND "orderId" IS NOT NULL AND "amount" < 0)
+        OR ("kind" = 'REFUND' AND "orderId" IS NOT NULL AND "amount" > 0)
+    ),
+    CONSTRAINT "PrepaidEntry_cardId_fkey" FOREIGN KEY ("cardId") REFERENCES "PrepaidCard"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    CONSTRAINT "PrepaidEntry_orderId_fkey" FOREIGN KEY ("orderId") REFERENCES "Order"("id") ON DELETE RESTRICT ON UPDATE CASCADE
+);
+CREATE UNIQUE INDEX "PrepaidEntry_cardId_orderId_kind_key" ON "PrepaidEntry"("cardId","orderId","kind");
+CREATE UNIQUE INDEX "PrepaidEntry_one_issue_per_card" ON "PrepaidEntry"("cardId") WHERE "kind" = 'ISSUE';
+CREATE INDEX "PrepaidEntry_cardId_createdAt_idx" ON "PrepaidEntry"("cardId","createdAt");
+CREATE INDEX "PrepaidEntry_orderId_idx" ON "PrepaidEntry"("orderId");
+-- END PREPAID_CARD_ADDITIVE_DDL

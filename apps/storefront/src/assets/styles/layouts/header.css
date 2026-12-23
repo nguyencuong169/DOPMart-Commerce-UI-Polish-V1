@@ -387,7 +387,7 @@
 
 @media (max-width: 767px) {
   .top-strip-inner {
-      font-size: 11px;
+      font-size: 12px;
       gap: 6px;
     }
 }
@@ -730,7 +730,7 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
   border-radius: 9999px;
   background: color-mix(in srgb, var(--commerce-action) 12%, transparent);
   color: var(--commerce-action);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 750;
 }
 
@@ -785,7 +785,7 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
 @media (max-width: 959px) {
   .mobile-drawer .drawer-section-label {
     margin: 6px 10px 2px;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 750;
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -894,7 +894,7 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
     color: var(--commerce-paper);
   }
   .site-header.commerce-header .brand-dop {
-    font-size: 11.5px;
+    font-size: 12px;
     padding: 3px 7px;
     border-radius: 7px;
   }
@@ -907,7 +907,7 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
   }
   .mobile-drawer .drawer-section-label {
     margin: 4px 10px 2px;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 750;
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -1421,8 +1421,16 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
 /* V1 nav now carries Gian hàng liên kết + Rao vặt: keep the search usable on mid-width desktops. */
 @media (min-width: 960px) {
   .site-header.commerce-header .header-search { min-width: 220px; }
-  .site-header.commerce-header .commerce-primary-nav { gap: 0; }
+  .site-header.commerce-header .commerce-primary-nav { gap: 4px; }
   .site-header.commerce-header .commerce-primary-nav a { padding-inline: clamp(5px, 0.55vw, 9px); }
+  /* The community trigger is a button, so give it the same 40px pill as its sibling links. */
+  .site-header.commerce-header .commerce-primary-nav .saas-community-button {
+    block-size: 40px;
+    min-block-size: 40px;
+    padding-inline: clamp(5px, 0.55vw, 9px);
+    font-size: clamp(13px, 1.02vw, 14px);
+    line-height: 1;
+  }
 }
 @media (min-width: 960px) and (max-width: 1279px) {
   .site-header.commerce-header .commerce-about-link { display: none; }
@@ -1430,7 +1438,9 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
 }
 @media (min-width: 960px) and (max-width: 1099px) {
   .site-header.commerce-header .header-search { min-width: 150px; }
-  .site-header.commerce-header .commerce-primary-nav a { font-size: 13px; padding-inline: 4px; }
+  .site-header.commerce-header .commerce-primary-nav { gap: 2px; }
+  .site-header.commerce-header .commerce-primary-nav a,
+  .site-header.commerce-header .commerce-primary-nav .saas-community-button { font-size: 13px; padding-inline: 4px; }
   .site-header.commerce-header .commerce-header-logo, .site-header.commerce-header .brand { transform: none; }
 }
 
@@ -1443,4 +1453,13 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
   .commerce-header .commerce-search-submit-label { display: none; }
   .commerce-header .commerce-search-submit .commerce-search-submit-icon { display: block; }
   .commerce-header .commerce-search .commerce-clear { inset-inline-end: 42px; width: 26px; }
+}
+
+/* V1 campaign masthead uses a light search field, including on focus. */
+.storefront-layout[data-header-mode="campaign"] .site-header.commerce-header.saas-header .commerce-search .search-field {
+  color:var(--commerce-ink);
+  background:var(--commerce-paper);
+}
+.storefront-layout[data-header-mode="campaign"] .site-header.commerce-header.saas-header .commerce-search .search-field::placeholder {
+  color:var(--commerce-muted); opacity:1;
 }

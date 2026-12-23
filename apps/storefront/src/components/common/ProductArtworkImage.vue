@@ -10,16 +10,17 @@ const failed=ref(false);
 const loaded=ref(false);
 const photo=ref<HTMLImageElement|null>(null);
 const source = computed(() => resolveProductImageUrl(props.product?.imagePath));
+const calibration = computed(() => productPhotoSize(source.value));
 const size = computed(() => {
-  const photo = productPhotoSize(source.value);
-  return photo && { '--photo-scale': photo.scale, '--photo-foot': photo.foot };
+  const photo = calibration.value;
+  return photo && { '--photo-scale': photo.scale, '--photo-foot': photo.foot, '--photo-width': photo.width, '--photo-edge': photo.edge };
 });
 watch(source,()=>{failed.value=false;loaded.value=false;});
 // A cached photo can finish before the load listener matters.
 onMounted(()=>{ if (photo.value?.complete && photo.value.naturalWidth) loaded.value=true; });
 </script>
 <template>
-  <img v-if="source && !failed" ref="photo" :src="source" :style="size" :alt="alt??product?.name??'Sản phẩm'" width="240" height="240" :loading="priority || eager ? 'eager' : 'lazy'" decoding="async" :fetchpriority="priority?'high':'auto'" :data-loaded="loaded || undefined" @load="loaded=true" @error="failed=true"/>
+  <img v-if="source && !failed" ref="photo" :src="source" :style="size" :alt="alt??product?.name??'Sản phẩm'" width="240" height="240" :loading="priority || eager ? 'eager' : 'lazy'" decoding="async" :fetchpriority="priority?'high':'auto'" :data-loaded="loaded || undefined" :data-photo-calibrated="!!calibration || undefined" :data-photo-bag="calibration?.bag || undefined" @load="loaded=true" @error="failed=true"/>
   <span v-else-if="product?.id" class="artwork-empty" role="img" :aria-label="alt??product?.name??'Sản phẩm chưa có ảnh'"><Package :size="40" :stroke-width="1.5" aria-hidden="true"/></span>
 </template>
 

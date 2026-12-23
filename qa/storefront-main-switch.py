@@ -43,21 +43,23 @@ with sync_playwright() as p:
             assert response and response.ok and "no-store" in response.headers["cache-control"]
             expect(page.locator("html")).to_have_attribute("data-storefront-design","v1",timeout=35000)
             expect(page.locator(".footer-design-switch")).to_contain_text("Giao diện V1")
+            expect(page.locator(".footer-design-switch").get_by_role("link")).to_have_text(["Chuyển sang V3"])
             requests.clear()
             with page.expect_navigation(wait_until="domcontentloaded"):
-                page.locator(".footer-design-switch").get_by_role("link",name="Chuyển sang V2").click()
-            expect(page.locator("html")).to_have_attribute("data-storefront-design","v2",timeout=35000)
-            expect(page.locator(".footer-design-switch")).to_contain_text("Giao diện V2")
+                page.locator(".footer-design-switch").get_by_role("link",name="Chuyển sang V3").click()
+            expect(page.locator("html")).to_have_attribute("data-storefront-design","v3",timeout=35000)
+            expect(page.locator(".footer-design-switch")).to_contain_text("Giao diện V3")
+            expect(page.locator(".footer-design-switch").get_by_role("link")).to_have_text(["Chuyển sang V1"])
             address = urlsplit(page.url)
             assert address.path == "/products" and address.fragment == "catalog-view"
-            assert parse_qs(address.query) == {"category":["drinks"],"ui":["v2"]}
-            good, wrong = (("/__storefront/v2/","/__storefront/v1/") if entry=="dev"
-                           else ("/assets-v2/","/assets/"))
+            assert parse_qs(address.query) == {"category":["drinks"],"ui":["v3"]}
+            good, wrong = (("/__storefront/v3/","/__storefront/v1/") if entry=="dev"
+                           else ("/assets-v3/","/assets/"))
             assert any(path.startswith(good) for path in requests), requests[:35]
-            assert not any(path.startswith(wrong) for path in requests), requests[:35]
+            assert not any(path.startswith((wrong, "/__storefront/v2/", "/assets-v2/")) for path in requests), requests[:35]
             assert page.evaluate("() => document.documentElement.scrollWidth <= innerWidth + 2")
             page.goto(base+"/cart",wait_until="domcontentloaded")
-            expect(page.locator("html")).to_have_attribute("data-storefront-design","v2",timeout=35000)
+            expect(page.locator("html")).to_have_attribute("data-storefront-design","v3",timeout=35000)
             assert page.evaluate("() => !!getComputedStyle(document.documentElement).getPropertyValue('--v2-stage-yellow').trim()")
             expect(page.locator(".cart25-row")).to_have_count(1,timeout=15000)
             expect(page.locator(".cart25-row")).to_contain_text("Red Bull Extra")
@@ -71,13 +73,14 @@ with sync_playwright() as p:
                 page.locator(".footer-design-switch").get_by_role("link",name="Chuyển sang V1").click()
             expect(page.locator("html")).to_have_attribute("data-storefront-design","v1",timeout=35000)
             expect(page.locator(".footer-design-switch")).to_contain_text("Giao diện V1")
+            expect(page.locator(".footer-design-switch").get_by_role("link")).to_have_text(["Chuyển sang V3"])
             assert "/cart" == urlsplit(page.url).path
             expect(page.locator(".cart25-row")).to_have_count(1,timeout=15000)
             expect(page.locator(".cart25-row")).to_contain_text("Red Bull Extra")
             assert page.evaluate("localStorage.getItem('dop_customer_access_token')") == token
             typ = context.request.get(base+"/api/products").headers["content-type"]
             assert "application/json" in typ
-            missing = context.request.get(base+"/assets-v2/not-present.css",headers={"Accept":"text/html"})
+            missing = context.request.get(base+"/assets-v3/not-present.css",headers={"Accept":"text/html"})
             assert missing.status == 404
             assert not errors, errors
             context.close()

@@ -59,6 +59,8 @@ export interface Product {
   createdAt?: string;
   homeShelf?: 'new' | 'sale' | 'best' | null;
   bestSellerRank?: number | null;
+  /** Real 30-day sales rank (1 = best), independent of which home shelf the product sits on. */
+  salesRank?: number | null;
   desc: string;
   unit: string;
   brand: string;

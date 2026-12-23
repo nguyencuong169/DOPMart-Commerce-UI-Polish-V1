@@ -17,6 +17,7 @@ export const sections = [
   { path: '/staff', name: 'Nhân viên' },
   { path: '/announcements', name: 'Tin DOP Mart' },
   { path: '/classifieds', name: 'Rao vặt' },
+  { path: '/prepaid', name: 'Thẻ trả trước' },
 ];
 
 const router = createRouter({
@@ -41,6 +42,7 @@ const router = createRouter({
         () => import('./pages/Staff.vue'),
         () => import('./pages/Announcements.vue'),
         () => import('./pages/Classifieds.vue'),
+        () => import('./pages/PrepaidCards.vue'),
       ][i],
     })),
     { path: '/:pathMatch(.*)*', redirect: '/' },
@@ -51,7 +53,7 @@ const permissions: Record<string, string[]> = {
   PRODUCT_MANAGER: ['/', '/products', '/partner-stores', '/combos', '/categories', '/promotions'],
   WAREHOUSE_STAFF: ['/', '/inventory', '/receipts', '/products'],
   SALES_STAFF: ['/', '/orders', '/customers'],
-  STORE_MANAGER: ['/', '/products', '/partner-stores', '/combos', '/categories', '/inventory', '/receipts', '/orders', '/customers', '/promotions', '/reports', '/classifieds'],
+  STORE_MANAGER: ['/', '/products', '/partner-stores', '/combos', '/categories', '/inventory', '/receipts', '/orders', '/customers', '/promotions', '/reports', '/classifieds', '/prepaid'],
   STAFF: ['/'],
 };
 

@@ -456,7 +456,7 @@ onBeforeUnmount(() => {
   border-radius: 999px;
   background: var(--commerce-action);
   color: var(--commerce-paper);
-  font: 750 10px/1.5 var(--font-body);
+  font: 750 12px/1.5 var(--font-body);
   text-align: center;
 }
 .storefront-notifications {

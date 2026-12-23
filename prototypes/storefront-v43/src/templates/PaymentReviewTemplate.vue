@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import AppIcon from '../components/AppIcon.vue'
 
-defineProps<{ recipient: string; phone: string; address: string; note?: string; pending: boolean; quantity: number; extraLines: number }>()
+defineProps<{ recipient: string; phone: string; address: string; note?: string; pending: boolean; quantity: number; extraLines: number; coveredByPrepaid?:boolean }>()
 defineEmits<{ editDelivery: [] }>()
 </script>
 
@@ -40,10 +40,11 @@ defineEmits<{ editDelivery: [] }>()
         </div>
         <div class="payment-cod">
           <AppIcon name="bag" />
-          <span>Thanh toán khi nhận hàng</span>
+          <span>{{ coveredByPrepaid?'Đã đủ số dư thẻ · Không thu khi giao':'Thanh toán khi nhận hàng' }}</span>
         </div>
       </section>
       <slot name="voucher" />
+      <slot name="prepaid" />
       <slot name="state" />
     </div>
   </div>

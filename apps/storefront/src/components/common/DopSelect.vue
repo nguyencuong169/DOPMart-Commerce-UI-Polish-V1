@@ -167,7 +167,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', outside));
 }
 
 .dop-select-label {
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.02em;
   color: var(--commerce-muted);
@@ -364,7 +364,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', outside));
     padding: 9px 12px;
   }
   .dop-select-list button {
-    min-height: 42px;
+    min-height: 44px;
     font-size: 14px;
   }
 }

@@ -627,7 +627,7 @@
 
 #deals-view .voucher-code {
   display: inline-block;
-  font: 700 11px/1.2 var(--font-body);
+  font: 700 12px/1.2 var(--font-body);
   letter-spacing: .07em;
   margin: 5px 0;
 }
@@ -732,7 +732,7 @@
 
 .customer212-voucher small {
   display: block;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: .06em;
 }
@@ -1464,7 +1464,7 @@
   #deals-view .v1-deals-list-head .section-heading { font-size:16px; }
   #deals-view .v1-deals-list-head p { display:none; }
   #deals-view .v1-deals-list-tools { gap:5px; }
-  #deals-view .v1-deals-list-tools :is(.dop-select-trigger,.v1-deals-list-cart) { font-size:11px; min-height:44px; }
+  #deals-view .v1-deals-list-tools :is(.dop-select-trigger,.v1-deals-list-cart) { font-size:12px; min-height:44px; }
   #deals-view .v1-deals-list-tools .dop-select-trigger { padding-inline:6px; }
   #deals-view .v1-deals-list-cart svg { display:none; }
 }
@@ -1484,4 +1484,61 @@
   #deals-view .deals-hero-visual { width: 80px; height: 80px; }
   #deals-view .deals-hero-visual img { max-height: 68px; }
   #deals-view .deals-hero-actions .purchase-btn-primary { padding-inline: 10px; }
+}
+
+/* V1 voucher shelf */
+#deals-view .deals-wallet-shelf #deals-vouchers {
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  overflow: visible;
+}
+#deals-view .deals-wallet-shelf .voucher-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr));
+  min-width: 0;
+  padding: 0;
+  overflow: visible;
+}
+#deals-view .deals-wallet-shelf .voucher-ticket {
+  min-width: 0;
+  width: 100%;
+  gap: 10px;
+  padding: 14px;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+#deals-view .deals-wallet-shelf .btn-save-code {
+  flex: none;
+  white-space: nowrap;
+}
+.deals-prepaid {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: clamp(16px, 2vw, 24px);
+  border-radius: var(--commerce-panel-radius);
+  background: linear-gradient(115deg, var(--commerce-action-hover), var(--commerce-action));
+  color: var(--commerce-paper);
+  text-decoration: none;
+}
+.deals-prepaid strong { font-size: 1.125rem; }
+.deals-prepaid small { display: block; margin-top: 4px; line-height: 1.5; }
+.deals-prepaid-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 18px;
+  border-radius: var(--commerce-control-radius);
+  background: var(--commerce-paper);
+  color: var(--commerce-action-hover);
+  font-weight: 700;
+}
+.deals-prepaid:is(:hover, :focus-visible) .deals-prepaid-action { text-decoration: underline; }
+@media (max-width: 40rem) {
+  .deals-prepaid { grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 10px; }
+  .deals-prepaid-action { grid-column: 2; justify-self: start; }
+  #deals-view .deals-wallet-shelf .voucher-icon-box { display: none; }
 }

@@ -84,10 +84,10 @@ export const classifiedsApi = {
     request<{ liked: boolean; likeCount: number }>(`/commerce/classifieds/${encodeURIComponent(id)}/comments/${encodeURIComponent(commentId)}/like`, 'POST', {}),
   removeComment: (id: string, commentId: string) =>
     request<{ ok: true }>(`/commerce/classifieds/${encodeURIComponent(id)}/comments/${encodeURIComponent(commentId)}/delete`, 'POST', {}),
-  addImage: (id: string, file: File) => {
+  addImage: (id: string, file: File, replaceId?: string) => {
     const form = new FormData();
     form.append('file', file);
-    return request<ClassifiedImage>(`/commerce/classifieds/${encodeURIComponent(id)}/images`, 'POST', form);
+    return request<ClassifiedImage>(`/commerce/classifieds/${encodeURIComponent(id)}/images${replaceId ? '?replace=' + encodeURIComponent(replaceId) : ''}`, 'POST', form);
   },
   removeImage: (id: string, imageId: string) =>
     request<{ ok: true }>(`/commerce/classifieds/${encodeURIComponent(id)}/images/${encodeURIComponent(imageId)}/delete`, 'POST', {}),

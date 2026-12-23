@@ -15,7 +15,7 @@ import { dealsState, saveVoucher } from '../stores/deals';
 import { pickHeadlineOffer, pickSpotlightCombo, comboDealsOf, maxComboSaving } from '../utils/promoSpotlight';
 import { discountPercent } from '../utils/discountPercent';
 import { deepestDiscountFirst, newestFirst } from '../utils/homeShelfOrder';
-import { offerAvailable, pickVaried, stageArtwork, stageAvailable, stageOnSale, stageWord, type HomeOffer } from './stageMerchandising';
+import { offerAvailable, pickVaried, stageArtwork, stageAvailable, stageOnSale, type HomeOffer } from './stageMerchandising';
 import { stageTones } from './packTone';
 import { fillComboRows } from '../utils/comboRows';
 import { useComboColumns } from '../composables/useComboColumns';
@@ -89,8 +89,6 @@ function stageDiscount(p: (typeof products)[number]) {
 }
 const dealSaving = computed(() => Math.max(0,...deals.value.map(stageDiscount)));
 // Card papers follow the pack printed on the photo, never the card's position.
-const freshTones = computed(() => stageTones(fresh.value.map(stageArtwork)));
-const dealTones = computed(() => stageTones(deals.value.map(stageArtwork)));
 const groupPacks = computed(() => pickVaried(ordinary.value, groupSteps.length).map(stageArtwork));
 const groupTones = computed(() => stageTones(groupPacks.value));
 const groupSteps = [
@@ -213,13 +211,13 @@ onBeforeUnmount(() => {
     <section v-if="fresh.length" id="new-shelf" class="v2-shelf v2-new" aria-labelledby="v2-new-heading">
       <div class="v2-wrap">
         <div class="v2-section-head"><div><p class="v2-kicker">TIẾT MỤC MỚI</p><h2 id="v2-new-heading">Vừa lên sân khấu</h2></div><RouterLink :to="{name:'catalog',query:{quick:'new'}}">Xem cả chương trình <ArrowRight :size="18" aria-hidden="true"/></RouterLink></div>
-        <div class="v2-grid v2-grid-three"><StageCard v-for="(p,i) in fresh" :key="p.id" :product="p" kind="new" :tone="freshTones[i]!" :word="stageWord(p)" /></div>
+        <div class="v2-grid v2-grid-three"><StageCard v-for="p in fresh" :key="p.id" :product="p" kind="new" /></div>
       </div>
     </section>
     <section v-if="deals.length" v-stage-motion id="sale-shelf" class="v2-shelf v2-deals" aria-labelledby="v2-deals-heading">
       <div class="v2-wrap">
         <div class="v2-section-head"><div><p class="v2-kicker">{{ dealSaving ? 'GIẢM ĐẾN '+dealSaving+'%' : 'MÓN ĐANG GIẢM GIÁ' }}</p><h2 id="v2-deals-heading">DOP Deals</h2></div><RouterLink :to="{name:'deals'}">Xem tất cả <ArrowRight :size="18" aria-hidden="true"/></RouterLink></div>
-        <div class="v2-grid v2-grid-five"><StageCard v-for="(p,i) in deals" :key="p.id" :product="p" kind="deal" :tone="dealTones[i]!" /></div>
+        <div class="v2-grid v2-grid-five"><StageCard v-for="p in deals" :key="p.id" :product="p" kind="deal" /></div>
       </div>
     </section>
     <section v-if="combos.length" v-stage-motion id="combo-shelf" class="v2-shelf v2-combos" aria-labelledby="v2-combo-heading">

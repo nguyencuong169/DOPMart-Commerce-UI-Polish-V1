@@ -36,7 +36,7 @@ function readEnvMap(content: string): Record<string, string> {
 function upsertEnvValue(content: string, key: string, value: string): string {
   const regex = new RegExp(`^(${key}\\s*=).*$`, 'm');
   if (regex.test(content)) {
-    return content.replace(regex, `${key}=${value}`);
+    return content.replace(regex, () => `${key}=${value}`);
   }
   const suffix = content.endsWith('\n') || content.length === 0 ? '' : '\n';
   return `${content}${suffix}${key}=${value}\n`;
@@ -96,6 +96,8 @@ function main() {
     || (currentUrl && currentDb !== PROD_DB_NAME ? currentUrl : swapDbName(baseUrl, DEFAULT_LOCAL_DB_NAME));
   const savedProdUrl = env.DATABASE_URL_PRODUCTION || swapDbName(baseUrl, PROD_DB_NAME);
 
+  if (getDbName(savedProdUrl) !== PROD_DB_NAME || getDbName(savedLocalUrl) === PROD_DB_NAME)
+    throw new Error('DATABASE_URL_LOCAL và DATABASE_URL_PRODUCTION phải là hai database riêng biệt; URL production phải trỏ đúng dopmart-production.');
   const nextUrl = target === 'production' ? savedProdUrl : savedLocalUrl;
   const nextDb = getDbName(nextUrl);
 

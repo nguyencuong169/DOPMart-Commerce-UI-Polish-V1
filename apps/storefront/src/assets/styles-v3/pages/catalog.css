@@ -1818,14 +1818,6 @@
   font-size: var(--v2-stage-label-size);
 }
 
-#catalog-view .commerce-stock-ribbon strong {
-  font-size: clamp(12px, 1vw, 13px);
-}
-
-#catalog-view .commerce-stock-ribbon span {
-  font-size: var(--v2-stage-label-size);
-}
-
 #catalog-view #catalog-results:focus {
   outline: none;
 }

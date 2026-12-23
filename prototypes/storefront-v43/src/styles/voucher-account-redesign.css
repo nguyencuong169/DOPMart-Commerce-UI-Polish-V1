@@ -2243,3 +2243,13 @@
     inline-size: 100%;
   }
 }
+
+/* Monetary values are indivisible; fit them to the actual stub width. */
+.v43-voucher-page .v43-ticket-stub { container-type: inline-size; }
+.v43-voucher-page .v43-ticket-value { min-width: 0; max-width: 100%; width: 100%; }
+.v43-voucher-page .v43-ticket--amount .v43-ticket-stub strong {
+  white-space: nowrap; overflow-wrap: normal; font-variant-numeric: tabular-nums;
+}
+.v43-voucher-page .v43-ticket--amount .v43-ticket-stub strong.v43-ticket-long {
+  font-size: clamp(11px, 12cqi, 24px); letter-spacing: -.035em;
+}

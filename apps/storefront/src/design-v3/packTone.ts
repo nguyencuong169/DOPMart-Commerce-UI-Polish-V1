@@ -124,7 +124,7 @@ export function packColor(product?: Pictured | null): PackColor | undefined {
   const src = resolveProductImageUrl(product?.imagePath);
   if (!src) return undefined;
   const [, file = '', folder = ''] = /uploads\/products\/((sku-\d+)\/[\w-]+\.webp)$/.exec(src) ?? [];
-  const known = audited[file] ?? audited[folder];
+  const known = audited[file] ?? (productPhotoSize(src) ? audited[folder] : undefined);
   if (known) return { hue: known[0], light: known[1] };
   const read = sampled.get(src);
   if (read === undefined) sample(src);
@@ -135,9 +135,21 @@ export function packColor(product?: Pictured | null): PackColor | undefined {
 const families: readonly [number, string][] = [
   [40, 'red'], [65, 'orange'], [106, 'yellow'], [200, 'green'], [285, 'blue'], [345, 'purple'], [360, 'red'],
 ];
+function hueFamily(hue: number): string {
+  return families.find(([limit]) => hue <= limit)![1];
+}
 export function packFamily(product?: Pictured | null): string {
   const color = packColor(product);
-  return color ? families.find(([limit]) => color.hue <= limit)![1] : 'neutral';
+  return color ? hueFamily(color.hue) : 'neutral';
+}
+
+/** Group the actual painted ground, after any motif-specific color correction. */
+export function packPaintFamily(paint: StagePaint): string {
+  const base = paint['--v3-tone-base'];
+  if (!base || !/^#[0-9a-f]{6}$/i.test(base)) return 'neutral';
+  const rgb = [1,3,5].map(offset => parseInt(base.slice(offset, offset+2),16));
+  const {hue,chroma} = toOklch(rgb[0]!,rgb[1]!,rgb[2]!);
+  return chroma < .045 ? 'neutral' : hueFamily(hue);
 }
 
 /** Channels 0-255 of the fullest colour this hue has at one lightness. */

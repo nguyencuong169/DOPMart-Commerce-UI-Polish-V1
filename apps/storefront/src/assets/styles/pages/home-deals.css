@@ -272,7 +272,7 @@
   border-radius: 5px;
   background: var(--home-kicker-paper);
   color: var(--home-shelf-ink);
-  font: 800 11px/1.2 var(--font-body);
+  font: 800 12px/1.2 var(--font-body);
   letter-spacing: .065em;
 }
 #storefront-view.commerce-home > :is(#new-shelf, #best-shelf) .section-head .section-heading {

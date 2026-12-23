@@ -14,3 +14,7 @@ export const newestFirst = (a: Dated, b: Dated) => time(b.createdAt) - time(a.cr
 /** "DOP Deals": the deepest markdown first. */
 export const deepestDiscountFirst = (a: Priced, b: Priced) =>
   discountPercent(b.price, b.oldPrice) - discountPercent(a.price, a.oldPrice) || newestFirst(a, b);
+
+/** Default catalog order: real 30-day sales rank first, then the newest products. */
+export const popularFirst = (a: Dated & { salesRank?: number | null; bestSellerRank?: number | null }, b: Dated & { salesRank?: number | null; bestSellerRank?: number | null }) =>
+  (a.salesRank ?? a.bestSellerRank ?? Infinity) - (b.salesRank ?? b.bestSellerRank ?? Infinity) || newestFirst(a, b);

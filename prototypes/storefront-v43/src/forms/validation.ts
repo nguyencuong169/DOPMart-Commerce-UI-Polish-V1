@@ -115,10 +115,10 @@ const adRule = (name: DraftField): Rule => (_value, values) => draftErrors({
 export const adFields: readonly FormFieldSpec[] = [
  { name: 'type', label: 'Loại tin', type: 'select', options: adTypes, required: true, validate: adRule('type') },
  { name: 'title', label: 'Tiêu đề', maxLength: CLASSIFIED_LIMITS.title, required: true, placeholder: 'Bạn muốn rao, chia sẻ hay rủ rê gì?', validate: adRule('title') },
- { name: 'detail', label: 'Giá hoặc địa điểm (tùy loại tin)', maxLength: CLASSIFIED_LIMITS.detail, validate: adRule('detail'),
-   placeholder: 'Cần bán: giá · Trao đổi: muốn đổi lấy · Thất lạc: mất ở đâu · Âm nhạc, Ăn uống: giờ và nơi',
+ { name: 'detail', label: 'Chi tiết theo loại tin', maxLength: CLASSIFIED_LIMITS.detail, validate: adRule('detail'),
+   placeholder: 'Giá, món muốn đổi hoặc địa điểm',
    help: 'Bắt buộc với Cần bán, Trao đổi và Tìm đồ thất lạc. Chia sẻ không cần.' },
- { name: 'body', label: 'Nội dung', type: 'textarea', maxLength: CLASSIFIED_LIMITS.body, required: true, placeholder: 'Mô tả ngắn, tình trạng và giá nếu có', validate: adRule('body') },
+ { name: 'body', label: 'Nội dung', type: 'textarea', maxLength: CLASSIFIED_LIMITS.body, required: true, placeholder: 'Mô tả món đồ hoặc nội dung muốn chia sẻ', validate: adRule('body') },
  { name: 'contact', label: 'Liên hệ trong công ty', maxLength: CLASSIFIED_LIMITS.contact, placeholder: 'Trang · Phòng Kế toán, tầng 3', validate: adRule('contact'),
    help: 'Bắt buộc với tin mua bán, tặng, trao đổi và tìm đồ. Tin chia sẻ, âm nhạc, ăn uống có thể để trống.' },
 ]

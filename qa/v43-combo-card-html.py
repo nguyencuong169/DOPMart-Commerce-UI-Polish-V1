@@ -107,10 +107,20 @@ with sync_playwright() as pw:
                     if label=="before":continue
                     for part,(edge,point,height,z) in zip(data[-1]["parts"],slots):
                         resolved=(part["left"]+100-part["right"])/2 if edge=="center" else part[edge]
-                        assert abs(resolved-point)<.9 and abs(part["base"]-height)<.9 and part["z"]==z,(w,kind,label,i,part,slots)
+                        if label=="html":
+                            assert abs(resolved-point)<.9 and abs(part["base"]-height)<.9 and part["z"]==z,(w,kind,label,i,part,slots)
                         if label=="after":
+                            assert min(part["left"],part["right"],part["base"])>-1,(w,kind,i,part)
+                            assert part["left"]+part["right"]<90,(w,kind,i,part)
                             assert abs(part["ratio"]-part["cssRatio"])<.025,(w,kind,i,part)
                             assert "/uploads/products/" in part["src"] and abs(part["natural"]-part["drawRatio"])<.04,(w,kind,i,part)
+                    if label=="after":
+                        parts=data[-1]["parts"]
+                        centers=[(part["left"]+100-part["right"])/2 for part in parts]
+                        assert centers[0]<50<centers[1],(w,kind,i,centers)
+                        if len(parts)==3:assert abs(centers[2]-50)<1
+                        if len(parts)==4:assert centers[2]<50<centers[3]
+                        if len(parts)>=3:assert min(parts[0]["base"],parts[1]["base"])>max(part["base"] for part in parts[2:])
                     assert data[-1]["shadow"]=="none"
                 p.mouse.move(0,0)
                 if w in (1440,390) and kind=="home":
@@ -119,9 +129,9 @@ with sync_playwright() as pw:
                     p.emulate_media(reduced_motion="no-preference")
                     card=panel.locator(".shop-card").first
                     card.locator(".shop-card-link").hover()
-                    expect(card.locator(".ensemble")).to_have_css("scale","1.075")
-                    expect(card.locator(".ensemble > .pack").nth(0)).to_have_css("translate","-5%")
-                    expect(card.locator(".ensemble > .pack").nth(1)).to_have_css("translate","0px -4%")
+                    expect(card.locator(".ensemble")).to_have_css("scale","1")
+                    expect(card.locator(".ensemble > .pack").nth(0)).to_have_css("translate","none")
+                    expect(card.locator(".ensemble > .pack").nth(1)).to_have_css("translate","none")
                 p.close()
             print(f"PASS {w}×{h} {kind}: all 2/3/4 slots, pack aspect, contact shadow",flush=True)
         samples={}

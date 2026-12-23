@@ -30,6 +30,8 @@ const redirectPath = computed(() =>
   isSafeJourneyRedirect(route.query.redirect) ? route.query.redirect : null,
 );
 const purchaseLogin = computed(() => redirectPath.value === "/checkout");
+const prepaidLogin = computed(() => (route.query.intent === "prepaid-claim" || route.query.intent === "prepaid-purchase") &&
+  !!redirectPath.value && /^\/prepaid(?:[?#]|$)/.test(redirectPath.value));
 const wishlistLogin = computed(
   () => route.query.intent === "wishlist" && !!redirectPath.value,
 );
@@ -106,7 +108,7 @@ async function submit(eventOrMode?: Event | AuthMode) {
       );
     if (stage) stage.password = "";
     else password.value = "";
-    if (results[0].status === "rejected" || results[0].value === false) {
+    if (!prepaidLogin.value && (results[0].status === "rejected" || results[0].value === false)) {
       actions.showToast(
         "Vui lòng kiểm tra giỏ hàng sau khi đồng bộ trước khi đặt hàng.",
       );
@@ -155,6 +157,7 @@ function changeMode(register = !isReg.value) {
         </div>
         <h2 :id="`v2-${mode.key}-heading`" tabindex="-1">{{ mode.title }}</h2>
         <p>{{ purchaseLogin ? "Đăng nhập để tiếp tục thanh toán. Giỏ hàng được giữ lại."
+          : prepaidLogin ? "Sau khi đăng nhập, bạn sẽ quay lại trang thẻ trả trước."
           : wishlistLogin ? "Sau khi đăng nhập, bạn sẽ quay lại sản phẩm đang xem."
           : mode.register ? "Dùng email công ty để đồng nghiệp mời bạn vào đơn nhóm."
           : "Đăng nhập để xem giỏ, đơn và mã đã lưu." }}</p>
@@ -233,7 +236,9 @@ function changeMode(register = !isReg.value) {
               {{
                 purchaseLogin
                   ? "Đăng nhập để tiếp tục thanh toán. Giỏ hàng được giữ lại."
-                  : wishlistLogin
+                  : prepaidLogin
+                    ? "Sau khi đăng nhập, bạn sẽ quay lại trang thẻ trả trước."
+                    : wishlistLogin
                     ? "Đăng nhập để lưu món yêu thích, sau đó quay lại trang đang xem."
                     : isReg
                       ? "Tham gia DOP Mart ngay hôm nay."

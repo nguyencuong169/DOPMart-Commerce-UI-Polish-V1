@@ -60,6 +60,7 @@ const ensembleStyle=computed(()=>{
  return {
   // Normalize against a common square before the front/back row limits.
   '--pack-width':size.value?size.value.edge*Math.min(1,b.width/b.height):undefined,
+  '--pack-edge':size.value?.edge,
   '--art-ratio':b.width/b.height,aspectRatio:String(b.width/b.height),
   '--floor-y':'100%',
  }

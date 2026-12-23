@@ -4,7 +4,7 @@ import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import { PrismaService } from './prisma.service';
 import { COMBO_PREFIX, comboIsVisible, comboProduct, managedComboId } from './combo-domain';
 import { sanitizePublicProduct } from './commerce-domain';
-import { catalogShelf, rankCatalogSales } from './catalog-shelves';
+import { assignCatalogShelves, catalogShelf, rankCatalogSales } from './catalog-shelves';
 import { findCombo, listComboProducts } from './combo-offers';
 import { partnerStoreIsOpen, publicPartnerStoreSummary, type PartnerStoreStateLike } from './partner-store';
 import { resolveSaleUnit, type SellableProduct } from './sale-unit';
@@ -21,7 +21,13 @@ export class CatalogController {
    listComboProducts(this.db),
    rankCatalogSales(this.db),
   ]);
-  return [...combos,...products.map(p=>({...publicListing(p,now),...catalogShelf(p,ranks)}))];
+  // Keep closed partner products browsable, but do not let them occupy a home slot.
+  const openProducts=products.filter(p=>!p.partnerStore||partnerStoreIsOpen(p.partnerStore,now));
+  const shelves=assignCatalogShelves(openProducts,ranks,now);
+  return [...combos,...products.map(p=>({
+   ...publicListing(p,now),
+   ...(shelves.get(p.id)??{...catalogShelf(p,ranks,now),homeShelf:null,bestSellerRank:null,isFeatured:false}),
+  }))];
  }
  private availableListings(){
   // Keep the public default and Admin inventory unchanged. Stock and pack sizes
@@ -63,10 +69,12 @@ export class CatalogController {
      .map(p=>p.id),
    );
    const parts=new Map(products.map(p=>[p.id,publicListing(p,now)]));
+   const sellableProducts=products.filter(p=>sellable.has(p.id));
+   const shelves=assignCatalogShelves(sellableProducts,ranks,now);
    return [
     ...availableCombos.map(c=>({...c,comboComponents:c.comboItems
      .filter(p=>!sellable.has(p.productId)).map(p=>parts.get(p.productId)!)})),
-    ...products.filter(p=>sellable.has(p.id)).map(p=>({...publicListing(p,now),...catalogShelf(p,ranks)})),
+    ...sellableProducts.map(p=>({...publicListing(p,now),...shelves.get(p.id)!})),
    ];
   },{isolationLevel:Prisma.TransactionIsolationLevel.RepeatableRead});
  }

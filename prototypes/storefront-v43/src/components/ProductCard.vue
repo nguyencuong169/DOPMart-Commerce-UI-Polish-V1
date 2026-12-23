@@ -21,6 +21,12 @@ const failedLogo=ref('')
 const sellerName=computed(()=>product.value.partnerStore?.name??(product.value.sourceId?DOP_MART:undefined))
 const stockState = computed(() => cardStockState(props.item))
 const unavailable = computed(() => stockState.value !== null)
+// Same wording as V1/V3: what is wrong, then why and what to do.
+const stockNote = computed(() => {
+  if (stockState.value === 'held') return { title: 'Đang giữ chỗ', reason: 'Số lượng đang được giữ cho các đơn khác' }
+  if (stockState.value === 'seller-closed') return { title: 'Quầy tạm nghỉ', reason: 'Gian hàng chưa nhận đơn' }
+  return { title: 'Tạm hết hàng', reason: product.value.partnerStore ? 'Gian hàng sẽ cập nhật khi có hàng' : 'Nhắn DOP để yêu cầu nhập lại' }
+})
 const artwork=ref<ArtworkBox>({left:0,top:.17,width:1,height:.83})
 const cloudAnchor=computed(()=>({
  '--cloud-x':(artwork.value.left+artwork.value.width/2)*100+'%',
@@ -94,12 +100,27 @@ function addSelection(event: MouseEvent) {
         </span>
         <strong><span class="name-text">{{ displayName }}</span></strong>
         <small v-if="sellerSpec" class="seller-card-spec">{{ sellerSpec }}</small>
+        <template v-if="unavailable">
+          <span class="price-line stock-spacer-in" aria-hidden="true">
+            <span class="stock-spacer-size" aria-hidden="true">
+              <PriceDisplay :amount="product.price" :compact="!singleArtwork" />
+              <span class="icon-btn touch-cart"><AppIcon name="add-cart" /></span>
+            </span>
+          </span>
+          <span class="stock-banner" role="status" :data-state="stockState"><b>{{ stockNote.title }}</b><small>{{ stockNote.reason }}</small></span>
+        </template>
       </span>
       <template v-else>
         <strong><span class="name-text">{{ displayName }}</span></strong>
       </template>
     </component>
-    <div v-if="unavailable" class="price-line stock-spacer" aria-hidden="true"></div>
+    <div v-if="unavailable" class="price-line stock-spacer">
+      <span class="stock-spacer-size" aria-hidden="true">
+        <PriceDisplay :amount="product.price" :compact="!singleArtwork" />
+        <span class="icon-btn touch-cart"><AppIcon name="add-cart" /></span>
+      </span>
+      <span class="stock-banner" role="status" :data-state="stockState"><b>{{ stockNote.title }}</b><small>{{ stockNote.reason }}</small></span>
+    </div>
     <div v-else class="price-line">
       <span v-if="product.parts" class="pack-count">{{ itemCount(product) }} món</span>
       <PriceDisplay :amount="product.price" :compact="!singleArtwork" />
@@ -185,7 +206,37 @@ function addSelection(event: MouseEvent) {
 #viewport .shop-card.stock-unavailable .shop-card-link{cursor:default;opacity:1}
 #viewport .shop-card.stock-unavailable .shop-art{overflow:visible;scale:none;opacity:1}
 #viewport .shop-card.stock-unavailable .main-pack{scale:1;translate:none;transform:none}
-#viewport .shop-card.stock-unavailable .price-line.stock-spacer{min-height:1.32em}
+/* Same content as a real price line, only invisible, so a sold-out card is exactly as tall as an available one. */
+#viewport .shop-card.stock-unavailable .price-line.stock-spacer{display:grid;justify-items:center;align-items:center}
+#viewport .shop-card.stock-unavailable .stock-spacer-size{grid-area:1/1;display:inline-flex;align-items:center;gap:5px;visibility:hidden}
+/* Product list: no cloud and no overlay on the pack. The seller / size / price block is replaced by a banner of the same size, so every row keeps its height and its lines. */
+.stock-banner,.stock-spacer-in{display:none}
+#viewport #shop-grid .shop-card.stock-unavailable .stock-cloud,
+#viewport #shop-grid .shop-card.stock-unavailable .seller-closed-message{display:none}
+#viewport #shop-grid .shop-card.stock-unavailable .main-pack{filter:grayscale(.45);opacity:.68}
+#viewport #shop-grid .shop-card.stock-unavailable .seller-card-copy,
+#viewport #shop-grid .shop-card.stock-unavailable .price-line.stock-spacer{position:relative}
+#viewport #shop-grid .shop-card.stock-unavailable .seller-card-copy > :not(.stock-banner){visibility:hidden}
+#viewport #shop-grid .shop-card.stock-unavailable .seller-card-copy > .stock-spacer-in{display:flex;margin:-6px 0 0}
+#viewport #shop-grid .shop-card.stock-unavailable:has(.seller-card-copy) > .price-line.stock-spacer{display:none}
+#viewport #shop-grid .shop-card.stock-unavailable .stock-banner{
+ position:absolute;inset:0 10px auto 0;min-block-size:100%;z-index:2;display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:.65em;align-items:center;
+ padding:.4em .8em;border-radius:12px;border:1px solid rgba(255,255,255,.3);visibility:visible;
+ background:linear-gradient(180deg,rgba(255,255,255,.17),rgba(255,255,255,.06));
+ color:var(--on-brand);text-align:start;pointer-events:none
+}
+#viewport #shop-grid .shop-card.stock-unavailable .stock-banner::before{
+ content:"";grid-row:1 / span 2;inline-size:1.55rem;block-size:1.55rem;border-radius:50%;border:1.5px solid currentColor;
+ background:linear-gradient(135deg,transparent calc(50% - .75px),currentColor calc(50% - .75px) calc(50% + .75px),transparent calc(50% + .75px));opacity:.9
+}
+#viewport #shop-grid .shop-card.stock-unavailable .stock-banner b{
+ font-size:clamp(.8rem,.74rem + .3vw,.94rem);font-weight:700;line-height:1.2;white-space:nowrap
+}
+#viewport #shop-grid .shop-card.stock-unavailable .stock-banner small{
+ font-size:clamp(.64rem,.6rem + .2vw,.74rem);font-weight:500;line-height:1.22;opacity:.9;text-wrap:balance
+}
+#viewport #shop-grid .shop-card.stock-unavailable .stock-banner[data-state=held]{color:#ffe2a8}
+#viewport #shop-grid .shop-card.stock-unavailable .stock-banner[data-state=seller-closed]{color:#ffc9c0}
 #viewport .shop-card[data-seller-line] .seller-card-copy{
  display:grid;justify-items:start;gap:2px;min-inline-size:0;padding-inline:var(--space-1);
  margin-block-start:clamp(7px,1.3svh,14px);text-align:start;color:var(--on-brand)
@@ -230,5 +281,62 @@ function addSelection(event: MouseEvent) {
   position:absolute;inline-size:1px;block-size:1px;min-block-size:0;
   padding:0;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap
  }
+}
+/* Product list, every screen size: only size and price under the pack. Name and seller are on the detail page. */
+#viewport #shop-grid .shop-card .shop-card-link strong{
+ position:absolute;inline-size:1px;block-size:1px;min-block-size:0;
+ padding:0;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap
+}
+#viewport #shop-grid .shop-card .seller-card-chip{display:none}
+/* Product list, the row under the pack: a size chip over the price and its tag, both centred under the pack. */
+#viewport #shop-grid .shop-card .seller-card-copy{justify-items:center;gap:6px;margin-block-start:clamp(8px,1.4svh,14px)}
+#viewport #shop-grid .shop-card .seller-card-spec{
+ padding:.2em .75em;border-radius:999px;border:1px solid rgba(255,255,255,.26);background:rgba(255,255,255,.1);
+ color:var(--on-brand);font-size:.76rem;font-weight:600;line-height:1.25;letter-spacing:.01em
+}
+#viewport #shop-grid .shop-card .price-line{justify-content:center;align-items:center;gap:8px}
+#viewport #shop-grid .shop-card .price-line .shop-price{font-size:clamp(1.02rem,.94rem + .4vw,1.22rem);font-weight:700;letter-spacing:-.01em}
+#viewport #shop-grid .shop-card .price-line .saving{
+ border:0;padding:.24em .6em;border-radius:999px;font-size:.72rem;font-weight:700;line-height:1.1;
+ background:rgba(255,128,102,.26);color:#ffe0d9
+}
+#viewport #shop-grid .shop-card .price-line .saving.new-badge{background:rgba(112,226,176,.22);color:#d6fff0}
+@media(max-width:740px),(max-aspect-ratio:11/10),(hover:none),(pointer:coarse),(max-height:525px){
+ #viewport #shop-grid .shop-card .price-line{box-sizing:border-box;block-size:40px;min-block-size:40px}
+}
+
+/* The combo is a single composition rather than four tiny absolute
+   sprites at the outside edges. Fill the available stage, then fit the
+   actual silhouette into each half/quadrant. No other card or PDP changes. */
+#viewport .shop-card .shop-art .ensemble{
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr);
+ width:94%;max-width:none;height:100%;gap:6px;align-items:center;justify-items:center;
+}
+#viewport .shop-card .shop-art .ensemble:is(.parts-3,.parts-4){
+ grid-template-rows:repeat(2,minmax(0,1fr));
+ width:min(94%,calc(var(--pack-height)*1.02));
+}
+#viewport .shop-card .shop-art .ensemble > :deep(.pack){
+ position:relative;inset:auto;margin:0;z-index:2;
+ --combo-cell-height:calc(100cqh - 10px);
+ --combo-ratio:var(--art-ratio,1);
+ width:min(calc(50cqw - 10px),calc(var(--combo-ratio)*var(--combo-cell-height)*max(.76,var(--pack-edge,1))));
+ max-width:none;max-height:none;height:auto;aspect-ratio:var(--combo-ratio);
+ translate:none;transform:none;scale:1;
+}
+#viewport .shop-card .shop-art .ensemble:is(.parts-3,.parts-4) > :deep(.pack){
+ --combo-cell-height:calc(50cqh - 7px);
+}
+#viewport .shop-card .shop-art .ensemble.parts-3 > :deep(.pack:nth-child(3 of .pack)){
+ grid-column:1/-1;
+}
+#viewport .shop-card .shop-art .ensemble > .shade{
+ position:absolute;inset:auto 8% 0;width:84%;height:8%;transform:none;pointer-events:none;
+}
+#viewport :is(.shop-grid,.tour-window) .shop-card:is(:hover,:has(:focus-visible)) .shop-art .ensemble{
+ scale:1;
+}
+#viewport :is(.shop-grid,.tour-window) .shop-card:is(:hover,:has(:focus-visible)) .shop-art .ensemble > :deep(.pack){
+ translate:none;
 }
 </style>

@@ -16,6 +16,8 @@
       "@/*": ["./src/*"],
       "@storefront-home.vue": ["./src/pages/HomePage.vue"],
       "@storefront-combo-stage.vue": ["./src/design-v3/ComboStage.vue"],
+      "@storefront-pack-card": ["./src/design-v3/PackStageCard.vue"],
+      "@storefront-pack-design": ["./src/design-v3/packCardDesign.ts"],
       "@storefront-pack-tone": ["./src/design-v3/packTone.ts"],
       "@storefront-stage/*": ["./src/design-v3/*"]
     },

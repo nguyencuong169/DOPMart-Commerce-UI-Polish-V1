@@ -40,6 +40,7 @@ import CatalogProductArtwork from "../components/common/CatalogProductArtwork.vu
 import { actions, reloadRemoteCart } from "../runtime/storefront";
 import { formatMoney } from "../utils/formatMoney";
 import { nonCancelledSellerTotal } from "../utils/v1SellerDisplay";
+import { prepaidPaymentLabel } from "../utils/prepaidCards";
 import {
   orderStatuses,
   normalizeOrderStatus,
@@ -53,7 +54,19 @@ import {
 import { busy, remote, connected } from "../services/customer";
 import CustomerNav from "../components/common/CustomerNav.vue";
 import OrderTracking from "../components/common/OrderTracking.vue";
+import { stageTone } from "@storefront-pack-tone";
 const v2 = __STOREFRONT_DESIGN__ !== "v1";
+const v3 = __STOREFRONT_DESIGN__ === "v3";
+function itemTone(id: string) {
+  if (!v3) return undefined;
+  const item = product(id);
+  return item && item.category !== "combo" ? stageTone(item) : undefined;
+}
+function orderStageTone(statusKey: string): "active" | "delivered" | "cancelled" {
+  if (statusKey === "delivered" || statusKey === "completed") return "delivered";
+  if (statusKey === "cancelled") return "cancelled";
+  return "active";
+}
 const sellerCommerce = __STOREFRONT_DESIGN__ !== "v2";
 const nonCancelledTotals = computed(() => new Map(
   sellerCommerce ? orderState.orders.flatMap(order => {
@@ -399,8 +412,9 @@ onUnmounted(() => {
           </div>
         </div>
         <div class="commerce226-confirm-total">
-          <span>{{ quantity(justCreated) }} sản phẩm · Tổng thanh toán</span
-          ><strong>{{ formatMoney(justCreated.total) }}</strong
+          <span>{{ quantity(justCreated) }} sản phẩm · {{ justCreated.prepaidAmount ? 'Còn phải trả' : 'Tổng thanh toán' }}</span
+          ><strong>{{ formatMoney(justCreated.remainingAmountDue ?? justCreated.amountDue ?? justCreated.total) }}</strong
+          ><span v-if="justCreated.prepaidAmount">{{ prepaidPaymentLabel(justCreated) }}</span
           ><button v-if="v2" type="button" class="purchase-btn purchase-btn-primary" @click="trackCreated(justCreated)">
             Theo dõi đơn <ArrowRight :size="16" aria-hidden="true" />
           </button><RouterLink
@@ -419,7 +433,17 @@ onUnmounted(() => {
       <div class="customer26-layout">
         <CustomerNav current="orders" />
         <div class="customer26-content">
-          <header v-if="v2" class="v2-order-page-heading"><h1>Đơn hàng</h1></header>
+          <header v-if="v3" class="v2-order-page-heading v3-orders-mast">
+            <div>
+              <p class="purchase-kicker">DOP MART · ĐƠN HÀNG</p>
+              <h1>Đơn hàng</h1>
+            </div>
+            <div v-if="orderState.orders.length" class="v3-orders-mast-stats" aria-label="Tóm tắt đơn hàng">
+              <span class="v3-mast-stat"><strong>{{ count('active') }}</strong> Đang xử lý</span>
+              <span class="v3-mast-stat"><strong>{{ count('delivered') }}</strong> Đã nhận</span>
+            </div>
+          </header>
+          <header v-else-if="v2" class="v2-order-page-heading"><h1>Đơn hàng</h1></header>
           <section class="purchase-panel customer26-orders-filter">
             <div class="customer26-filters" aria-label="Lọc trạng thái đơn">
               <button
@@ -613,6 +637,16 @@ onUnmounted(() => {
                   >+{{ o.items.length - 3 }} loại sản phẩm khác</span
                 >
               </div>
+              <div v-if="v3 && splitOrders && o.items.length" class="v3-order-card-packs" aria-hidden="true">
+                <span
+                  v-for="(it, index) in o.items.slice(0, 3)"
+                  :key="it.id + ':thumb:' + index"
+                  class="v3-order-card-thumb"
+                  :data-v2-tone="product(it.id) && product(it.id)?.category !== 'combo' ? 'pack' : undefined"
+                  :style="itemTone(it.id)"
+                ><CatalogProductArtwork :product="product(it.id)" alt="" /></span>
+                <span v-if="o.items.length > 3" class="v3-order-card-more">+{{ o.items.length - 3 }}</span>
+              </div>
               <div class="customer26-order-footer">
                 <div>
                   <small>{{ quantity(o) }} sản phẩm · {{ o.statusKey === "cancelled" ? "Giá trị trước khi hủy" : "Tổng thanh toán" }}</small
@@ -700,7 +734,13 @@ onUnmounted(() => {
                         )
                       "
                     />
-                    <span v-if="v2" class="v2-rebuy-art" aria-hidden="true">
+                    <span
+                      v-if="v2"
+                      class="v2-rebuy-art"
+                      :data-v2-tone="v3 && product(row.id) && product(row.id)?.category !== 'combo' ? 'pack' : undefined"
+                      :style="itemTone(row.id)"
+                      aria-hidden="true"
+                    >
                       <CatalogProductArtwork :product="product(row.id)" alt="" />
                     </span>
                     <CatalogProductArtwork v-else :product="product(row.id)" alt="" />
@@ -746,10 +786,15 @@ onUnmounted(() => {
               </section>
               <div v-if="selectedOrderId === o.id" :id="v2 ? `order-detail-${o.id}` : undefined"
                 class="customer26-order-detail" :tabindex="v2 ? -1 : undefined">
-                <header v-if="splitOrders" class="v2-order-detail-head">
+                <header v-if="splitOrders" class="v2-order-detail-head" :data-v3-stage="v3 ? orderStageTone(o.statusKey) : undefined">
                   <div>
-                    <p class="purchase-kicker">ĐƠN #{{ o.id }}</p>
+                    <div v-if="v3" class="v3-detail-meta">
+                      <p class="purchase-kicker">ĐƠN #{{ o.id }}</p>
+                      <span class="v3-stage-pill">{{ o.status }}</span>
+                    </div>
+                    <p v-else class="purchase-kicker">ĐƠN #{{ o.id }}</p>
                     <h2>{{ orderStatusMessage(o.statusKey) }}</h2>
+                    <p v-if="v3" class="v3-detail-date">{{ o.dateLabel }} · {{ quantity(o) }} sản phẩm</p>
                   </div>
                   <button type="button" class="purchase-btn purchase-btn-primary"
                     :disabled="!!rebuying || busy || catalogLoading || !!catalogError"
@@ -787,14 +832,35 @@ onUnmounted(() => {
                   v-for="(it,index) in sellerGroup.items"
                   :key="it.id+':'+index"
                   class="customer26-detail-line"
+                  :class="{ 'v3-order-item-row': v3 }"
                 >
-                  <component
-                    :is="splitOrders && product(it.id) ? RouterLink : 'span'"
-                    :to="splitOrders && product(it.id) ? { name: 'pdp', query: { id: it.id } } : undefined"
-                    >{{ it.nameAtSale || product(it.id)?.name || "Sản phẩm không còn bán" }}<template v-if="it.unitName"> ({{ it.unitName }})</template> ×
-                    {{ it.qty }}</component
-                  ><small v-if="o.combos?.some(c => c.comboId === it.sourceComboId)">Thành phần combo · không tính thêm</small>
-                  <strong v-else-if="it.unitPrice != null">{{ formatMoney(it.unitPrice * it.qty) }}</strong>
+                  <span
+                    v-if="v3"
+                    class="v3-order-item-art"
+                    :data-v2-tone="product(it.id) && product(it.id)?.category !== 'combo' ? 'pack' : undefined"
+                    :style="itemTone(it.id)"
+                    aria-hidden="true"
+                  ><CatalogProductArtwork :product="product(it.id)" alt="" /></span>
+                  <div v-if="v3" class="v3-order-item-copy">
+                    <component
+                      :is="product(it.id) ? RouterLink : 'span'"
+                      :to="product(it.id) ? { name: 'pdp', query: { id: it.id } } : undefined"
+                      class="v3-order-item-name"
+                    >{{ it.nameAtSale || product(it.id)?.name || "Sản phẩm không còn bán" }}</component>
+                    <small class="v3-order-item-meta">
+                      <template v-if="it.unitName">{{ it.unitName }} · </template>SL: {{ it.qty }}
+                      <template v-if="o.combos?.some(c => c.comboId === it.sourceComboId)"> · Thành phần combo, không tính thêm</template>
+                    </small>
+                  </div>
+                  <template v-else>
+                    <component
+                      :is="splitOrders && product(it.id) ? RouterLink : 'span'"
+                      :to="splitOrders && product(it.id) ? { name: 'pdp', query: { id: it.id } } : undefined"
+                      >{{ it.nameAtSale || product(it.id)?.name || "Sản phẩm không còn bán" }}<template v-if="it.unitName"> ({{ it.unitName }})</template> ×
+                      {{ it.qty }}</component
+                    ><small v-if="o.combos?.some(c => c.comboId === it.sourceComboId)">Thành phần combo · không tính thêm</small>
+                  </template>
+                  <strong v-if="!o.combos?.some(c => c.comboId === it.sourceComboId) && it.unitPrice != null" :class="v3 ? 'v3-order-item-price' : undefined">{{ formatMoney(it.unitPrice * it.qty) }}</strong>
                 </div>
                 </template>
                 </div>
@@ -828,6 +894,18 @@ onUnmounted(() => {
                   <span>{{ o.statusKey === "cancelled" ? "Giá trị đơn trước khi hủy" : sellerCommerce && o.sellerOrders?.some(seller => seller.status === "cancelled") ? "Tổng lúc đặt" : "Tổng thanh toán" }}</span>
                   <strong>{{ formatMoney(o.total) }}</strong>
                 </div>
+                <template v-if="o.prepaidAmount">
+                  <div class="customer26-detail-line">
+                    <span>Thanh toán bằng thẻ{{ o.sellerOrders?.some(seller => seller.status === 'cancelled') || o.statusKey === 'cancelled' ? ' lúc đặt' : '' }}</span>
+                    <strong>−{{ formatMoney(o.prepaidAmount) }}</strong>
+                  </div>
+                  <div v-if="o.prepaidRefunded" class="customer26-detail-line">
+                    <span>Đã hoàn về số dư thẻ</span><strong>{{ formatMoney(o.prepaidRefunded) }}</strong>
+                  </div>
+                  <div v-if="o.statusKey !== 'cancelled'" class="customer26-detail-line">
+                    <span>Còn phải trả</span><strong>{{ formatMoney(o.remainingAmountDue ?? o.amountDue ?? Math.max(0, o.total - o.prepaidAmount)) }}</strong>
+                  </div>
+                </template>
                 <div v-if="nonCancelledTotals.has(o.id)" class="customer26-detail-line" data-testid="order-non-cancelled-total">
                   <span>Tổng phần đơn không hủy</span>
                   <strong>{{ formatMoney(nonCancelledTotals.get(o.id) ?? 0) }}</strong>
@@ -838,14 +916,14 @@ onUnmounted(() => {
                   <p v-if="delivery(o)">{{ delivery(o) }}</p>
                   <h3 v-if="o.payment || o.statusKey === 'cancelled'">Thanh toán</h3>
                   <p v-if="o.statusKey === 'cancelled'">Không cần thanh toán.</p>
-                  <p v-else-if="o.payment">{{ o.payment === "cod" ? "Khi nhận hàng (COD)" : o.payment }}</p>
+                  <p v-else-if="o.payment">{{ prepaidPaymentLabel(o) }}</p>
                 </div>
                 <template v-else-if="!v2">
                   <div v-if="delivery(o)" class="purchase-note"><Truck :size="18" /> {{ delivery(o) }}</div>
                   <p v-if="o.statusKey === 'cancelled'" class="customer26-muted">Không cần thanh toán.</p>
                   <p v-else-if="o.payment" class="customer26-muted">
                     Thanh toán:
-                    {{ o.payment === "cod" ? "Khi nhận hàng (COD)" : o.payment }}
+                    {{ prepaidPaymentLabel(o) }}
                   </p>
                 </template>
                 </div>
@@ -887,5 +965,5 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-.customer26-group-order-tag{display:inline-flex;align-items:center;width:max-content;max-width:100%;margin-top:5px;padding:4px 8px;border-radius:6px;background:var(--commerce-action-soft);color:var(--commerce-action);font-size:11px;font-weight:750;overflow-wrap:anywhere}
+.customer26-group-order-tag{display:inline-flex;align-items:center;width:max-content;max-width:100%;margin-top:5px;padding:4px 8px;border-radius:6px;background:var(--commerce-action-soft);color:var(--commerce-action);font-size:12px;font-weight:750;overflow-wrap:anywhere}
 </style>

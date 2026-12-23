@@ -90,7 +90,10 @@ async function main(){
  await expectedStock(beforeCancel,{[id]:4},'cancelled');
  assert.equal((await query('SELECT delta FROM "StockMovement" WHERE reason=$1',['ORDER_DELIVERED:'+cancel.id])).length,0);
  console.log('PASS cancellation releases 4 held units without changing physical stock.');
- await set(id,carton,1);
+ // The cart refuses to grow past what is on the shelf; a line that outgrew stock afterwards is
+ // simulated with a direct row so checkout's own stock check is still exercised.
+ await api('/commerce/cart/'+encodeURIComponent(id),{method:'PUT',token:a.token,status:409,body:{unitId:carton,quantity:1}});
+ await query('INSERT INTO "CartItem"("customerId","productId","unitId",quantity) VALUES ($1,$2,$3,1) ON CONFLICT DO NOTHING',[a.id,id,carton]);
  const shortBefore=await stock([id]),ordersBefore=(await api('/commerce/orders',{token:a.token})).length;
  await api('/commerce/checkout',{method:'POST',token:a.token,status:409,body:{...person,expectedTotal:0,key:randomUUID(),productIds:[line(id,carton)]}});
  assert.deepEqual(await stock([id]),shortBefore);

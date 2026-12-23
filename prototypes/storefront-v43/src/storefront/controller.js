@@ -1158,7 +1158,7 @@ function playReel(){
  })
 }
 function openHash(initial=false,url=location){
- const raw=url.hash.slice(1).replace(/^\//,'')||
+ const raw=(live&&url.hash.startsWith('#claim=')?'nhan-the?'+new URLSearchParams({ma:new URLSearchParams(url.hash.slice(1)).get('claim')??''}):url.hash.slice(1).replace(/^\//,''))||
   (catalogState!=='demo'&&/\/(?:products|catalog)\/?$/.test(url.pathname)?'products'+url.search:'')
  const [hash,params]=raw.split('?')
  if(live){
@@ -1170,6 +1170,7 @@ function openHash(initial=false,url=location){
   }
   const direct={'gio-hang':cart,'nhan-hang':checkout,'thanh-toan':checkout,'don-hang':()=>native.orders(undefined,params==='trang-thai=dang-xu-ly'?'active':'all'),
    'rao-vat':()=>showAds('all','',classifiedDestination('/'+raw)),
+   'the-tra-truoc':()=>native.prepaid(), 'nhan-the':()=>native.prepaid({claim:true,code:new URLSearchParams(params).get('ma')}),
    'tai-khoan':()=>native.account(),'so-dia-chi':()=>native.account('addresses'),'vi-voucher':()=>native.account('wallet'),
    'ho-so':()=>native.account('profile'),'yeu-thich':()=>native.account('wishlist'),
    'phuong-thuc-thanh-toan':()=>native.account('payments'),
@@ -1177,6 +1178,9 @@ function openHash(initial=false,url=location){
    'gian-hang-cua-toi':()=>native.account('seller',sellerOrderFromSearch(params))}
   const task=direct[hash]??(hash.startsWith('don-hang/')?()=>native.orders(hash.split('/')[1],'all',hash.split('/')[2]==='mua-lai'):
    hash.startsWith('tham-gia/')?()=>native.openGroup(hash.split('/')[1]):null)
+  if(hash==='nhan-the'&&params){
+   writeStorefrontHistory(history.state,'','#nhan-the')
+  }
   if(task)return initial?go('home',0,'initial').then(task):task()
   if(hash==='tinh-huong')return go('home',0,'initial').then(()=>demoOnly('Tình huống mẫu','tinh-huong'))
  }
@@ -1484,8 +1488,10 @@ function itemAttributes(p){
  const percent=reduction(p)
  const statuses=itemStatus(p,bestSellers())
  const rows=[['Quy cách',p.unit],['Giá bán',money(p.price)]]
+ if(p.brand)rows.unshift(['Thương hiệu',p.brand])
  if(percent)rows.push([p.parts?'Giá mua lẻ':'Giá gốc',money(p.originalPrice)],['Khuyến mãi','−'+percent+'%'])
  if(statuses.length)rows.push(['Trạng thái',statuses.join(' · ')])
+ if(p.details?.length)rows.push(...p.details)
  return h('dl',{class:'product-attributes'},rows.map(([name,value])=>h('div',[h('dt',name),h('dd',value)])))
 }
 function showComboInfo(){
@@ -2623,7 +2629,7 @@ function startAdDialog(title,content,foot,back='return-ads'){
 }
 function stillAdDialog(ctx){return onAdPanel()&&panelVersion===ctx.version&&commerce.token()===ctx.session}
 // Photo picker for the ad form. Picks upload after the ad is saved; a failed photo never loses the ad.
-function adPhotoPicker(post){
+function adPhotoPicker(post,locked=()=>false){
  const state=reactive({kept:[...(post?.images||[])],removed:[],shots:[],error:''})
  const visible=()=>[
   ...state.kept.filter(i=>!state.removed.includes(i.id)).map(i=>({key:i.id,src:commerce.sellerBase+i.url,kept:true})),
@@ -2632,6 +2638,7 @@ function adPhotoPicker(post){
  const release=()=>{for(const s of state.shots)URL.revokeObjectURL(s.preview);state.shots=[]}
  let input
  const pick=event=>{
+  if(locked())return
   state.error=''
   for(const file of Array.from(event.target.files||[])){
    if(visible().length>=CLASSIFIED_IMAGE_MAX){state.error='Mỗi tin tối đa '+CLASSIFIED_IMAGE_MAX+' ảnh.';break}
@@ -2642,6 +2649,7 @@ function adPhotoPicker(post){
   event.target.value=''
  }
  const drop=item=>{
+  if(locked())return
   state.error=''
   if(item.kept)state.removed.push(item.key)
   else{const shot=state.shots.find(s=>s.key===item.key);if(shot)URL.revokeObjectURL(shot.preview);state.shots=state.shots.filter(s=>s.key!==item.key)}
@@ -2651,9 +2659,9 @@ function adPhotoPicker(post){
   h('ul',{class:'ad-thumbs'},[
    ...visible().map((item,i)=>h('li',{key:item.key,class:'ad-thumb'},[
     h('img',{src:item.src,alt:'Ảnh '+(i+1)}),
-    h('button',{type:'button',class:'ad-thumb-x','aria-label':'Bỏ ảnh '+(i+1),onClick:()=>drop(item)},'×'),
+    h('button',{type:'button',class:'ad-thumb-x','aria-label':'Bỏ ảnh '+(i+1),disabled:locked(),onClick:()=>drop(item)},'×'),
    ])),
-   visible().length<CLASSIFIED_IMAGE_MAX?h('li',{key:'add'},h('button',{type:'button',class:'ad-thumb ad-thumb-add',onClick:()=>input?.click()},'+ Thêm ảnh')):null,
+   visible().length<CLASSIFIED_IMAGE_MAX?h('li',{key:'add'},h('button',{type:'button',class:'ad-thumb ad-thumb-add',disabled:locked(),onClick:()=>input?.click()},'+ Thêm ảnh')):null,
   ]),
   h('input',{type:'file',hidden:true,multiple:true,accept:'image/jpeg,image/png,image/webp','aria-label':'Chọn ảnh',ref:el=>{input=el},onChange:pick}),
   state.error?h('p',{class:'form-error',role:'alert'},state.error):null,
@@ -2661,38 +2669,96 @@ function adPhotoPicker(post){
  // Applies the changes to a saved ad and returns how many photos failed.
  async function sync(session,id,progress){
   let failed=0
-  for(const imageId of state.removed)await classifieds.removeImage(session,id,imageId).catch(()=>{failed++})
   const total=state.shots.length
   for(const [n,shot] of state.shots.entries()){
    progress('Đang tải ảnh '+(n+1)+'/'+total+'…')
-   try{await classifieds.addImage(session,id,await prepareImage(shot.file))}catch{failed++}
+   try{await classifieds.addImage(session,id,await prepareImage(shot.file),state.removed[n])}catch{failed++}
   }
+  const extraRemovals=state.removed.slice(total)
+  if(failed)failed+=extraRemovals.length
+  else for(const imageId of extraRemovals)await classifieds.removeImage(session,id,imageId).catch(()=>{failed++})
   return failed
  }
- return {View,sync,release,dirty:()=>state.shots.length>0||state.removed.length>0}
+ function rebase(images){
+  state.kept=[...(images||[])]
+  state.removed=state.removed.filter(id=>state.kept.some(image=>image.id===id))
+ }
+ return {View,sync,release,rebase,count:()=>visible().length,dirty:()=>state.shots.length>0||state.removed.length>0}
 }
 function openLiveAdEditor(post){
  if(!adSession||adSession!==commerce.token()||post&&!post.own)return
  const requestId=makeId()
- const feedback=reactive({busy:false,error:'',step:''})
- const photos=adPhotoPicker(post)
- const ErrorView={setup:()=>()=>feedback.error?h('p',{class:'form-error',role:'alert'},feedback.error):null}
+ const feedback=reactive({busy:false,error:'',step:'',conflict:false,latest:null,loadingLatest:false})
+ const photos=adPhotoPicker(post,()=>feedback.busy)
+ let current=post,ctx,conflictArea
+ const focusConflict=()=>nextTick(()=>{
+  if(stillAdDialog(ctx))conflictArea?.focus()
+ })
+ const loadLatest=async()=>{
+  if(!current||feedback.loadingLatest||!stillAdDialog(ctx))return
+  feedback.loadingLatest=true
+  feedback.error=''
+  try{
+   const latest=await classifieds.detail(ctx.session,current.id)
+   if(!stillAdDialog(ctx))return
+   if(!latest.own||latest.ended||latest.expired){
+    showFormError(feedback,'Tin không còn mở để sửa. Bản nháp vẫn ở đây.')
+    return
+   }
+   feedback.latest=latest
+   focusConflict()
+  }catch{if(stillAdDialog(ctx))showFormError(feedback,'Chưa tải được bản mới. Bản nháp vẫn ở đây.')}
+  finally{feedback.loadingLatest=false}
+ }
+ const continueWithDraft=()=>{
+  if(!feedback.latest||!stillAdDialog(ctx))return
+  current=feedback.latest
+  photos.rebase(current.images)
+  feedback.latest=null
+  feedback.conflict=false
+  feedback.error=''
+  nextTick(()=>{if(stillAdDialog(ctx))$('#new-ad [name=title]',drawer)?.focus()})
+ }
+ const ErrorView={setup:()=>()=>h(Fragment,null,[
+  feedback.conflict?h('section',{ref:el=>{conflictArea=el},tabindex:-1,'aria-label':'Đối chiếu bản mới'},[
+   h('p',{class:'form-error',role:'alert'},'Tin đã thay đổi ở phiên khác. Bản nháp của bạn vẫn ở đây.'),
+   feedback.latest?h('div',{class:'help'},[
+    h('strong','Bản đang đăng: '+feedback.latest.title),
+    h('p',feedback.latest.body),
+    h('p',[feedback.latest.type,feedback.latest.detail||'Không có chi tiết',feedback.latest.contact].join(' · ')),
+    h('p','Đối chiếu xong, tiếp tục chỉnh bản nháp. Khi bấm Lưu thay đổi, nội dung trong form sẽ thay bản đang đăng.'),
+    h('button',{type:'button',class:'btn light',onClick:continueWithDraft},'Tiếp tục với bản nháp'),
+   ]):h('button',{type:'button',class:'btn light',disabled:feedback.loadingLatest,onClick:loadLatest},feedback.loadingLatest?'Đang tải…':'Tải bản mới để đối chiếu'),
+  ]):null,
+  feedback.error?h('p',{class:'form-error',role:'alert'},feedback.error):null,
+ ])}
  const label=post?'Lưu thay đổi':'Đăng tin lên bảng'
- const Footer={setup:()=>()=>submitAction('new-ad',feedback.busy?(feedback.step||'Đang lưu…'):label,feedback.busy)}
- let ctx
+ const Footer={setup:()=>()=>submitAction('new-ad',feedback.busy?(feedback.step||'Đang lưu…'):label,feedback.busy||feedback.conflict)}
  const form=validated('new-ad',adFields,async data=>{
-  if(feedback.busy||!stillAdDialog(ctx))return
+  if(feedback.busy||feedback.conflict||!stillAdDialog(ctx))return
+  if(photos.count()>CLASSIFIED_IMAGE_MAX){
+   showFormError(feedback,'Tin đã có thêm ảnh. Chọn lại để còn tối đa '+CLASSIFIED_IMAGE_MAX+' ảnh.')
+   return
+  }
   // The shared rules already refused invalid drafts; trimming also drops the detail line a chuyên mục does not use and fills Nhắn trong bình luận for social posts.
   const payload=trimDraft({type:String(data.type||''),title:String(data.title||''),body:String(data.body||''),contact:String(data.contact||''),detail:String(data.detail||'')})
   feedback.busy=true;feedback.error=''
   try{
-   const saved=post?post:await classifieds.create(ctx.session,payload,requestId)
-   if(post)await classifieds.edit(ctx.session,post.id,post.version,payload)
+   const saved=current||await classifieds.create(ctx.session,payload,requestId)
+   if(current)await classifieds.edit(ctx.session,current.id,current.version,payload)
    const failed=photos.dirty()?await photos.sync(ctx.session,saved.id,text=>{feedback.step=text}):0
    photos.release()
    if(stillAdDialog(ctx))showAds('mine',failed?'Đã lưu tin, nhưng '+failed+' ảnh chưa cập nhật được. Bấm Sửa để thử lại.':post?'Đã cập nhật tin.':'Đã đăng tin lên bảng tin văn phòng.')
-  }catch(e){if(stillAdDialog(ctx))showFormError(feedback,e.message+' Nội dung vẫn ở đây. Nếu tin đã thay đổi, quay lại bảng tin để kiểm tra.')}
-  finally{feedback.busy=false;feedback.step=''}
+  }catch(e){
+   if(stillAdDialog(ctx)){
+    if(current&&(e?.status===409||e?.status===404)){
+     feedback.conflict=true
+     feedback.latest=null
+     if(e.status===404)feedback.error='Không tìm thấy tin để lưu. Bản nháp vẫn ở đây.'
+     focusConflict()
+    }else showFormError(feedback,e.message+' Nội dung vẫn ở đây.')
+   }
+  }finally{feedback.busy=false;feedback.step=''}
  },{initialValues:{type:adTypes[0],title:'',body:'',contact:'',...post,detail:post?.detail??''}},[
   h(photos.View),h('span',{class:'help'},'Tin hiển thị trong 7 ngày; bạn có thể sửa hoặc kết thúc bất cứ lúc nào.'),h(ErrorView)
  ])
@@ -3106,7 +3172,7 @@ function handlePanelHistory(){
  if(submission){history.forward();return}
  if(deferSellerHistory(handlePanelHistory))return
  if(!groupCheckoutHost.hidden){clearGroupCheckoutPage();native.invalidate()}
- if(layers.pop({close:()=>closeDrawer(true),cart,checkout,payment:reviewPayment,account:()=>openHash(),rebuy:()=>openHash(),orders:()=>live?openHash():orders(),ads:()=>showAds('all','',classifiedDestination('/'+location.hash.slice(1))),stores:showStores,
+ if(layers.pop({close:()=>closeDrawer(true),cart,checkout,payment:reviewPayment,account:()=>openHash(),prepaid:()=>openHash(),rebuy:()=>openHash(),orders:()=>live?openHash():orders(),ads:()=>showAds('all','',classifiedDestination('/'+location.hash.slice(1))),stores:showStores,
   vouchers:()=>{layers.detach();openHash()},groupHome:()=>{layers.detach();openHash()},groupHistory:()=>{layers.detach();openHash()},
   order:()=>live?native.orders(location.hash.split('/')[1]):orderPage(state.orders.find(o=>location.hash==='#don-hang/'+o.id)),dialog:()=>live&&location.hash.startsWith('#tham-gia/')?openHash():layers.close()}))return
  if(!returnEntry&&searchReturn&&['detail','combo'].includes(route.view)&&!/^#(mon-|combo-)/.test(location.hash))returnEntry=searchReturn&&{origin:searchReturn,search:searchReturn,scroll:searchReturn.scroll}
@@ -3266,6 +3332,7 @@ document.addEventListener('click',e=>{
   case 'login':case 'register':go(action);break
   case 'account':if(live)native.account();break
   case 'account-back':if(layers.parent==='account')history.back();else if(live)native.account();break
+  case 'prepaid-back':if(layers.parent==='prepaid'||layers.parent==='account')history.back();else closeDrawer();break
   case 'addresses':if(live)native.account('addresses');break
   case 'share':share();break
   case 'copy-share':copyText($('.summary-copy',drawer).value);break

@@ -67,11 +67,12 @@ import {
   type WishlistFilter,
 } from "../utils/wishlistSelection";
 import { dealsState, loadSavedVouchers, removeSavedVoucher, voucherIssue } from "../stores/deals";
-import { checkoutDraft } from "../stores/checkoutDraft";
+import { chooseCheckoutVoucher, checkoutDraft } from "../stores/checkoutDraft";
 import { useBrowseBasket } from "../composables/useBrowseBasket";
 const v2NotificationInbox = __STOREFRONT_DESIGN__ !== "v1";
 const router = useRouter();
 const v2 = __STOREFRONT_DESIGN__ !== "v1";
+const showPrepaidCards = __STOREFRONT_DESIGN__ !== "v2";
 const isSignedIn = computed(() => customer.connected.value);
 import { contentArtwork } from "../utils/productArtwork";
 const titles: Record<string, string> = {
@@ -191,12 +192,12 @@ async function removeVoucher(code: string) {
     actions.showToast("Chưa bỏ lưu được mã. Vui lòng thử lại.", "error");
     return;
   }
-  if (checkoutDraft.voucher === code) checkoutDraft.voucher = null;
+  if (checkoutDraft.voucher === code) chooseCheckoutVoucher(null);
   actions.showToast("Đã bỏ lưu mã " + code);
 }
 function chooseVoucher(code: string) {
   if (voucherIssue(code)) return;
-  checkoutDraft.voucher = code;
+  chooseCheckoutVoucher(code);
   void router.push("/cart");
 }
 
@@ -219,11 +220,16 @@ const filteredWishes = computed(() => {
             commerce.wishlist.indexOf(b.id) - commerce.wishlist.indexOf(a.id),
         );
 });
-const recent = computed(() =>
-  [...orderState.orders]
-    .sort((a, b) => b.isoDate.localeCompare(a.isoDate))
-    .slice(0, 3),
-);
+// V1 overview shows long generated ids by their last 8 characters (the leading ones are time-based and repeat); the full id stays in the title and on the order page.
+const orderRef = (id: string) => (v2 || id.length <= 20 ? id : `…${id.slice(-8)}`);
+// V1 overview: the order being tracked has its own card, so the recent list skips it.
+const recentOrders = computed(() => {
+  const trackedId = v2 ? undefined : activeOrders.value[0]?.id;
+  return [...orderState.orders]
+    .filter((o) => o.id !== trackedId)
+    .sort((x, y) => y.isoDate.localeCompare(x.isoDate))
+    .slice(0, 3);
+});
 const latestDelivered = computed(
   () =>
     [...orderState.orders]
@@ -489,6 +495,12 @@ const overviewMetrics = computed(() => [
   { key:"addresses", icon:MapPin, title:"Địa chỉ đã lưu", action:"Quản lý địa chỉ", to:{ name:"account", query:{ tab:"addresses" } },
     count:addressLoading.value ? "…" : addressError.value ? "—" : auth.addresses.length },
 ]);
+// Same four shortcuts as the sidebar, in the sidebar's order.
+const glanceMetrics = computed(() =>
+  ["orders", "wishlist", "vouchers", "addresses"]
+    .map((key) => overviewMetrics.value.find((metric) => metric.key === key))
+    .filter((metric): metric is NonNullable<typeof metric> => !!metric),
+);
 const repeatCards = computed(() => v2 ? accountRebuyCards(orderState.orders, products, commerce.cart) : []);
 const activeOrderArtwork = computed(() => {
   if (!v2 || !activeOrders.value[0]) return [];
@@ -511,21 +523,13 @@ const activeOrderArtwork = computed(() => {
       <BreadcrumbTrail :parents="tab === 'overview' ? [] : [{ label: 'Tài khoản', to: '/account' }]"
         :current="tab === 'overview' ? 'Tài khoản' : titles[tab]" />
       <PurchasePageHeader
-        v-if="!v2"
+        v-if="!v2 && tab !== 'overview'"
         kicker="DOP MART · YOUR SPACE"
         :title="titles[tab]"
         description="Quản lý trải nghiệm mua sắm tại DOP Mart."
       >
-        <template v-if="!isSignedIn || tab === 'overview'" #action
-          ><button
-            v-if="isSignedIn"
-            class="purchase-btn purchase-btn-outline"
-            :disabled="busy"
-            @click="logout"
-          >
-            <LogOut :size="17" /> {{ busy ? "Đang đăng xuất…" : "Đăng xuất" }}</button
+        <template v-if="!isSignedIn" #action
           ><RouterLink
-            v-else
             class="purchase-btn purchase-btn-outline"
             to="/login"
             ><UserRound :size="17" /> Đăng nhập</RouterLink
@@ -533,7 +537,13 @@ const activeOrderArtwork = computed(() => {
         >
       </PurchasePageHeader>
       <div class="customer26-layout">
-        <CustomerNav v-if="!v2 || tab !== 'notifications'" :current="tab" :show-notification-preferences="showNotificationPreferences" />
+        <CustomerNav v-if="!v2 || tab !== 'notifications'" :current="tab" :show-notification-preferences="showNotificationPreferences">
+          <template v-if="!v2 && isSignedIn" #footer>
+            <button type="button" class="acct-logout" :disabled="busy" @click="logout">
+              <LogOut :size="19" aria-hidden="true" /><span>{{ busy ? "Đang đăng xuất…" : "Đăng xuất" }}</span>
+            </button>
+          </template>
+        </CustomerNav>
         <div class="customer26-content">
           <header v-if="v2AccountSubpage" class="v2-account-subpage-heading">
             <p>Góc riêng của bạn</p>
@@ -551,31 +561,19 @@ const activeOrderArtwork = computed(() => {
               </button>
               <RouterLink v-else class="purchase-btn purchase-btn-outline" to="/login"><UserRound :size="17" aria-hidden="true" /> Đăng nhập</RouterLink>
             </header>
-            <section v-else class="customer26-welcome">
-              <div>
-                <p>GÓC RIÊNG CỦA BẠN</p>
-                <h2>
-                  {{
-                    isSignedIn
-                      ? "Xin chào, " + auth.profile.name + "!"
-                      : "Chào mừng đến DOP Mart!"
-                  }}
-                </h2>
+            <section v-else class="acct-greeting">
+              <div class="acct-greeting-copy">
+                <h1>{{ isSignedIn ? "Xin chào, " + auth.profile.name + "!" : "Chào mừng đến DOP Mart!" }}</h1>
                 <p>Ở nhà có vợ – Ở công ty có DOP.</p>
-               <RouterLink
-                  class="purchase-btn customer26-welcome-cta"
-                  to="/products"
-                  >Khám phá món ngon <ArrowRight :size="17"
-                /></RouterLink>
+                <div class="acct-greeting-actions">
+                  <RouterLink class="purchase-btn acct-greeting-cta" to="/products">Khám phá món ngon <ArrowRight :size="17" aria-hidden="true" /></RouterLink>
+                  <RouterLink v-if="!isSignedIn" class="purchase-btn acct-greeting-ghost" to="/login">Đăng nhập</RouterLink>
+                </div>
               </div>
-              <img
-                class="customer212-welcome-art"
-                :src="snackArtwork"
-                alt=""
-                width="768"
-                height="576"
-                decoding="async"
-              />
+              <img class="acct-greeting-art" :src="snackArtwork" alt="" width="768" height="576" decoding="async" />
+              <button v-if="isSignedIn" type="button" class="acct-greeting-logout" :disabled="busy" @click="logout">
+                <LogOut :size="16" aria-hidden="true" /> {{ busy ? "Đang đăng xuất…" : "Đăng xuất" }}
+              </button>
             </section>
             <div v-if="v2" class="v2-account-metrics" aria-label="Tổng quan tài khoản">
               <RouterLink v-for="metric in overviewMetrics" :key="metric.key" :to="metric.to" :data-metric="metric.key">
@@ -584,36 +582,13 @@ const activeOrderArtwork = computed(() => {
                 <span class="v2-account-metric-action">{{ metric.action }} <ArrowRight :size="14" aria-hidden="true" /></span>
               </RouterLink>
             </div>
-            <div v-else class="customer26-stats">
-              <RouterLink to="/orders?status=active"
-                ><Package :size="25" /><strong>{{
-                  ordersLoading ? "…" : ordersError ? "—" : activeOrders.length
-                }}</strong
-                ><span>Đơn đang xử lý</span><ChevronRight :size="16"
-              /></RouterLink>
-              <RouterLink :to="{ name: 'account', query: { tab: 'wishlist' } }"
-                ><Heart :size="25" /><strong>{{
-                  commerce.wishlist.length
-                }}</strong
-                ><span>Món yêu thích</span><ChevronRight :size="16"
-              /></RouterLink>
-              <RouterLink :to="{ name: 'account', query: { tab: 'addresses' } }"
-                ><MapPin :size="25" /><strong>{{
-                  addressLoading
-                    ? "…"
-                    : addressError
-                      ? "—"
-                      : auth.addresses.length
-                }}</strong
-                ><span>Địa chỉ đã lưu</span><ChevronRight :size="16"
-              /></RouterLink>
-              <RouterLink :to="{ name: 'account', query: { tab: 'vouchers' } }"
-                ><Ticket :size="25" /><strong>{{
-                  dealsState.saved.length
-                }}</strong
-                ><span>Mã ưu đãi đã lưu</span><ChevronRight :size="16"
-              /></RouterLink>
-            </div>
+            <nav v-else class="acct-glance" aria-label="Tổng quan tài khoản">
+              <RouterLink v-for="metric in glanceMetrics" :key="metric.key" :to="metric.to" :data-metric="metric.key">
+                <span class="acct-glance-icon"><component :is="metric.icon" :size="20" aria-hidden="true" /></span>
+                <strong>{{ metric.count }}</strong>
+                <span class="acct-glance-label">{{ metric.title }}</span>
+              </RouterLink>
+            </nav>
             <div v-if="v2 && isSignedIn" class="v2-account-order-board">
               <section aria-labelledby="account-active-order-title">
                 <h2 id="account-active-order-title">Đơn đang xử lý</h2>
@@ -674,54 +649,45 @@ const activeOrderArtwork = computed(() => {
                 </template>
               </section>
             </div>
-            <section
-              v-if="!v2 && !ordersLoading && !ordersError && activeOrders.length"
-              class="purchase-panel customer212-active-order"
+            <div
+              v-if="!v2 && !ordersLoading && !ordersError && (activeOrders.length || latestDelivered)"
+              class="acct-focus"
+              :class="{ 'is-single': !(activeOrders.length && latestDelivered) }"
             >
-              <div class="customer26-section-heading">
-                <div>
-                  <p class="purchase-kicker">ĐANG XỬ LÝ</p>
-                  <h2>Đơn hàng của bạn</h2>
-                  <p>
-                    #{{ activeOrders[0].id }} · {{ activeOrders[0].dateLabel }}
-                  </p>
+              <section v-if="activeOrders.length" class="purchase-panel acct-active" aria-labelledby="acct-active-title">
+                <div class="acct-active-head">
+                  <div>
+                    <h2 id="acct-active-title">Đơn đang xử lý</h2>
+                    <p class="acct-active-meta">
+                      <span class="acct-order-id" :title="activeOrders[0].id">#{{ orderRef(activeOrders[0].id) }}</span>
+                      <span>{{ activeOrders[0].dateLabel }} · {{ activeOrders[0].items.reduce((sum, item) => sum + item.qty, 0) }} món</span>
+                    </p>
+                  </div>
+                  <span class="customer26-status" :data-status="activeOrders[0].statusKey">{{ activeOrders[0].status }}</span>
                 </div>
-                <span
-                  class="customer26-status"
-                  :data-status="activeOrders[0].statusKey"
-                  >{{ activeOrders[0].status }}</span
-                >
-              </div>
-              <OrderTracking :status="activeOrders[0].statusKey" />
-              <RouterLink
-                :to="{ name: 'orders', query: { order: activeOrders[0].id } }"
-                class="purchase-text-link"
-                >Xem chi tiết đơn hàng <ArrowRight :size="16"
-              /></RouterLink>
-            </section>
-            <section
-              v-if="!v2 && !ordersLoading && !ordersError && latestDelivered"
-              class="purchase-panel customer216-repeat-card"
-            >
-              <div class="customer216-repeat-icon">
-                <ShoppingBag :size="26" aria-hidden="true" />
-              </div>
-              <div>
-                <h2>Món quen, đặt lại nhanh</h2>
-                <p>
-                  Chọn lại món từ đơn #{{ latestDelivered.id }} với giá và tồn
-                  kho hiện tại.
-                </p>
-              </div>
-              <RouterLink
-                :to="{
-                  name: 'orders',
-                  query: { order: latestDelivered.id, rebuy: '1' },
-                }"
-                class="purchase-btn purchase-btn-primary"
-                >Chọn món mua lại <ArrowRight :size="16"
-              /></RouterLink>
-            </section>
+                <OrderTracking :status="activeOrders[0].statusKey" compact />
+                <div class="acct-active-links">
+                  <RouterLink :to="{ name: 'orders', query: { order: activeOrders[0].id } }" class="purchase-text-link">
+                    Xem chi tiết đơn hàng <ArrowRight :size="16" aria-hidden="true" />
+                  </RouterLink>
+                  <RouterLink v-if="activeOrders.length > 1" :to="{ name: 'orders', query: { status: 'active' } }" class="purchase-text-link">
+                    Cả {{ activeOrders.length }} đơn đang xử lý <ArrowRight :size="16" aria-hidden="true" />
+                  </RouterLink>
+                </div>
+              </section>
+              <section v-if="latestDelivered" class="purchase-panel acct-reorder" aria-labelledby="acct-reorder-title">
+                <span class="acct-reorder-icon" aria-hidden="true"><ShoppingBag :size="22" /></span>
+                <div class="acct-reorder-copy">
+                  <h2 id="acct-reorder-title">Món quen, đặt lại nhanh</h2>
+                  <p>Chọn lại món từ đơn đã nhận gần nhất, theo giá và tồn kho hiện tại.</p>
+                </div>
+                <RouterLink
+                  :to="{ name: 'orders', query: { order: latestDelivered.id, rebuy: '1' } }"
+                  class="purchase-btn purchase-btn-primary"
+                  >Chọn món mua lại <ArrowRight :size="16" aria-hidden="true"
+                /></RouterLink>
+              </section>
+            </div>
             <div v-if="v2 && isSignedIn" class="v2-account-secondary">
               <section class="purchase-panel">
                 <div class="v2-account-tile-heading">
@@ -751,14 +717,14 @@ const activeOrderArtwork = computed(() => {
                 </ul>
               </section>
             </div>
-            <section class="purchase-panel">
+            <section v-if="v2 || ordersLoading || ordersError || recentOrders.length || !orderState.orders.length" class="purchase-panel">
               <div class="customer26-section-heading">
                 <div>
                   <h2>Đơn hàng gần đây</h2>
-                  <p>Theo dõi những đơn bạn vừa đặt.</p>
+                  <p v-if="v2">Theo dõi những đơn bạn vừa đặt.</p>
                 </div>
                 <RouterLink
-                  v-if="recent.length"
+                  v-if="recentOrders.length"
                   class="purchase-text-link"
                   to="/orders"
                   >Xem tất cả <ArrowRight :size="16"
@@ -773,7 +739,7 @@ const activeOrderArtwork = computed(() => {
                   Thử lại
                 </button>
               </p>
-              <div v-else-if="!recent.length" class="customer26-inline-empty">
+              <div v-else-if="!recentOrders.length" class="customer26-inline-empty">
                 <span class="customer26-inline-empty-icon" aria-hidden="true"
                   ><Package :size="22"
                 /></span>
@@ -783,7 +749,7 @@ const activeOrderArtwork = computed(() => {
                 /></RouterLink>
               </div>
               <RouterLink
-                v-for="o in recent"
+                v-for="o in recentOrders"
                 :key="o.id"
                 :to="{ name: 'orders', query: { order: o.id } }"
                 class="customer26-recent"
@@ -791,7 +757,7 @@ const activeOrderArtwork = computed(() => {
                   ><Package :size="20"
                 /></span>
                 <div>
-                  <strong>#{{ o.id }}</strong
+                  <strong :title="o.id">#{{ orderRef(o.id) }}</strong
                   ><small>{{ o.dateLabel }}</small>
                 </div>
                 <span class="customer26-status" :data-status="o.statusKey">{{
@@ -1065,6 +1031,9 @@ const activeOrderArtwork = computed(() => {
                 >Khám phá ưu đãi <ArrowRight :size="16"
               /></RouterLink>
             </div>
+            <RouterLink v-if="showPrepaidCards" to="/prepaid" class="purchase-btn purchase-btn-outline">
+              Thẻ trả trước DOP Mart <ArrowRight :size="16" aria-hidden="true" />
+            </RouterLink>
             <p v-if="dealsState.walletLoading" role="status">Đang tải ưu đãi đã lưu…</p>
             <EmptyState
               v-else-if="dealsState.walletError"

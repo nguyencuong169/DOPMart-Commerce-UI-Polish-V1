@@ -20,7 +20,7 @@ export function assertDemoTarget(value: string | undefined, confirmLocalReset?: 
       throw new Error('Local dopmart is protected. Only if it contains test data, set DOPMART_CONFIRM_LOCAL_RESET=dopmart to erase its public schema.');
     return name;
   }
-  if (name.length > 63 || !/^dopmart_(?:test|demo|qa)(?:_[a-z0-9]+)*$/.test(name))
+  if (name.length > 63 || (name !== "dopmart-local" && !/^dopmart_(?:test|demo|qa)(?:_[a-z0-9]+)*$/.test(name)))
     throw new Error('Use a local demo database name such as dopmart_demo.');
   return name;
 }

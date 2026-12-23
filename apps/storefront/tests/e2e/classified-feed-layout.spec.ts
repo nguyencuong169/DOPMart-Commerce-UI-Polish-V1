@@ -16,6 +16,7 @@ test('classifieds keep optional community content, photo-thread actions and fiel
     reactions: { heart: 0, haha: 0, wow: 0, sad: 0 },
     images: i ? [] : [0, 1].map(n => ({ id: `photo-${n}`, url: `/uploads/qa-rao/${n}.svg` })),
   }));
+  entries[1]!.own = true;
   const submitted: unknown[] = [];
   await page.addInitScript(() => localStorage.setItem('dop_customer_access_token', 'mock-browser-test'));
   await page.route('**/api/**', async route => {
@@ -34,13 +35,13 @@ test('classifieds keep optional community content, photo-thread actions and fiel
       return route.fulfill({ json: { comments: [comment] } });
     }
     if (req.method() !== 'GET') return route.fulfill({ status: 405, json: {} });
-    const json = path.endsWith('/classifieds') ? { entries, mine: [], hiddenCount: 0 }
+    const json = path.endsWith('/classifieds') ? { entries, mine: [entries[1]], hiddenCount: 0 }
       : path.endsWith('/profile') ? { id: 'qa', name: 'Khánh Vy', email: 'preview@example.test' }
         : path.endsWith('/notifications') ? { items: [], unreadCount: 0 } : [];
     return route.fulfill({ json });
   });
 
-  await page.goto('/rao-vat');
+  await page.goto(process.env.QA_UI ? `/rao-vat?ui=${process.env.QA_UI}` : '/rao-vat');
   const feed = page.locator('.cf-feed');
   const post = feed.locator('.cf-post').filter({ hasText: 'Bàn phím cơ còn mới' });
   const mobile = (page.viewportSize()?.width ?? 1440) <= 767;
@@ -83,7 +84,10 @@ test('classifieds keep optional community content, photo-thread actions and fiel
   await post.getByRole('button', { name: 'Báo cáo', exact: true }).click();
   await expect(post.getByText('Báo cáo được gửi để xem xét. Tin chỉ ẩn với tài khoản của bạn.')).toBeVisible();
 
-  await page.getByRole('button', { name: 'Đăng bài', exact: true }).click();
+  const compose = page.getByRole('button', { name: 'Đăng bài', exact: true });
+  await expect(compose.locator('span')).toBeVisible();
+  await expect(page.locator('.cf-composer-prompt')).toHaveCount(0);
+  await compose.click();
   const form = page.locator('.cf-form');
   const title = form.getByRole('textbox', { name: /Tiêu đề/ });
   await form.getByRole('button', { name: 'Đăng bài', exact: true }).click();
@@ -93,4 +97,173 @@ test('classifieds keep optional community content, photo-thread actions and fiel
   await expect(title).not.toHaveAttribute('aria-invalid', 'true');
   await form.getByRole('button', { name: 'Đăng bài', exact: true }).click();
   await expect(form.getByRole('textbox', { name: /Nội dung/ })).toBeFocused();
+  await form.getByRole('button', { name: 'Hủy', exact: true }).click();
+  await expect(compose).toBeFocused();
+  const search = page.getByRole('searchbox', { name: 'Tìm bài rao vặt' });
+  await search.fill('bàn phím');
+  await compose.click();
+  await form.getByRole('button', { name: 'Hủy', exact: true }).click();
+  await expect(compose).toBeFocused();
+  await search.fill('');
+  await page.getByRole('button', { name: /^Của tôi/ }).click();
+  const edit = feed.locator('.cf-post').filter({ hasText: 'Tin thử 1' }).getByRole('button', { name: 'Sửa', exact: true });
+  await edit.click();
+  await expect(form.getByRole('textbox', { name: /Tiêu đề/ })).toBeFocused();
+  await form.getByRole('button', { name: 'Hủy', exact: true }).click();
+  await expect(edit).toBeFocused();
 });
+
+test('V3 photo tiles show complete portrait and landscape images for each album size', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('dop_customer_access_token', 'mock-browser-test'));
+  await page.route('**/api/**', async route => {
+    const path = new URL(route.request().url()).pathname;
+    const photo = path.match(/\/uploads\/qa-gallery\/(portrait|landscape)\.svg$/);
+    if (photo) {
+      const [w, h] = photo[1] === 'portrait' ? [400, 1200] : [1600, 400];
+      return route.fulfill({ contentType: 'image/svg+xml', body:
+        `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="${w}" height="${h}" fill="white" stroke="red" stroke-width="24"/></svg>` });
+    }
+    const created = Date.now();
+    const entries: Classified[] = [1, 2, 3, 4].map(count => ({
+      id: `album-${count}`, title: `Album ${count}`, author: 'Minh Anh', type: 'Cần bán',
+      body: 'Ảnh kiểm thử', contact: 'Nhắn mình', detail: '100.000đ',
+      created: created - count * 60_000, until: created + 86_400_000,
+      own: false, ended: false, expired: false, version: 1, likeCount: 0, commentCount: 0,
+      liked: false, reaction: null, reactions: { heart: 0, haha: 0, wow: 0, sad: 0 },
+      images: Array.from({ length: count }, (_, i) => ({
+        id: `album-${count}-photo-${i}`, url: `/uploads/qa-gallery/${i % 2 ? 'landscape' : 'portrait'}.svg`,
+      })),
+    }));
+    return route.fulfill({ json: path.endsWith('/classifieds') ? { entries, mine: [], hiddenCount: 0 }
+      : path.endsWith('/profile') ? { id: 'qa', name: 'Khánh Vy', email: 'preview@example.test' }
+        : path.endsWith('/notifications') ? { items: [], unreadCount: 0 } : [] });
+  });
+  await page.goto(process.env.QA_UI ? `/rao-vat?ui=${process.env.QA_UI}` : '/rao-vat');
+  const galleries = page.locator('.v3-classifieds .cf-feed .cf-gallery');
+  await expect(page.locator('.cf-page, .v3-classifieds')).toBeVisible();
+  test.skip(!await page.locator('.v3-classifieds').count(), 'V3-only styling');
+  await expect(galleries).toHaveCount(4);
+  for (const count of [1, 2, 3, 4]) {
+    const gallery = galleries.and(page.locator(`[data-count="${count}"]`));
+    const photos = gallery.locator('.cf-shot img');
+    await expect(photos).toHaveCount(count);
+    for (const img of await photos.all()) {
+      await img.scrollIntoViewIfNeeded();
+      await img.evaluate(image => (image as HTMLImageElement).decode());
+      expect(await img.evaluate(node => {
+        const image = node as HTMLImageElement;
+        const { width, height, left, right, top, bottom } = image.getBoundingClientRect();
+        const gallery = image.closest('.cf-gallery')!.getBoundingClientRect();
+        return getComputedStyle(image).objectFit === 'contain' && width > 0 && height > 0 &&
+          left >= gallery.left - 0.5 && right <= gallery.right + 0.5 &&
+          top >= gallery.top - 0.5 && bottom <= gallery.bottom + 0.5 &&
+          document.documentElement.scrollWidth <= innerWidth;
+      })).toBe(true);
+    }
+  }
+  const opener = galleries.first().locator('.cf-shot').first();
+  const source = await opener.locator('img').getAttribute('src');
+  await opener.focus();
+  await opener.press('Enter');
+  const lightbox = page.getByRole('dialog', { name: 'Xem ảnh' });
+  await expect(lightbox).toBeVisible();
+  await expect(lightbox.locator('img')).toHaveAttribute('src', source!);
+  await page.keyboard.press('Escape');
+  await expect(lightbox).not.toBeVisible();
+  await expect(opener).toBeFocused();
+});
+
+for (const ui of ['v1', 'v3']) {
+  test(`${ui}: full bleed board releases the entire rail track when collapsed`, async ({ page }) => {
+    const now = Date.now();
+    const entries: Classified[] = [0, 1, 2].map(i => ({
+      id: `wide-${i}`, author: `Đồng nghiệp ${i + 1}`,
+      title: ['Bàn phím cơ còn mới', 'Tìm sách tiếng Anh', 'Rủ gọi đồ ăn chiều'][i]!,
+      type: i === 1 ? 'Cần mua' : 'Cần bán', body: 'Trao đổi cùng đồng nghiệp tại văn phòng. #congdong',
+      contact: 'Nhắn mình', detail: '100.000đ', created: now - i * 60000, until: now + 86400000,
+      own: i === 0, ended: false, expired: false, version: 1, likeCount: 0, commentCount: 0,
+      liked: false, reaction: null, reactions: { heart: 0, haha: 0, wow: 0, sad: 0 }, images: [],
+    }));
+    await page.addInitScript(() => localStorage.setItem('dop_customer_access_token', 'mock-browser-test'));
+    await page.route('**/api/**', route => {
+      const path = new URL(route.request().url()).pathname;
+      return route.fulfill({ json: path.endsWith('/classifieds') ? { entries, mine: [entries[0]], hiddenCount: 0 }
+        : path.endsWith('/profile') ? { id: 'qa', name: 'Khánh Vy', email: 'preview@example.test' }
+          : path.endsWith('/notifications') ? { items: [], unreadCount: 0 } : [] });
+    });
+    await page.goto(`/rao-vat?ui=${ui}`);
+    await expect(page.locator(ui === 'v3' ? '.v3-classifieds' : '.cf-page')).toBeVisible();
+    await expect(page.locator('.cf-feed .cf-post')).toHaveCount(3);
+    const width = page.viewportSize()!.width;
+    const toggle = page.locator('.cf-rail-toggle');
+    const rail = page.locator('#cf-rail');
+    const metrics = () => page.locator('.cf-layout').evaluate(layout => {
+      const rect = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+      const l = layout.getBoundingClientRect(), bar = rect('.cf-bar'), main = rect('.cf-main'), feed = rect('.cf-feed');
+      const shell = rect('.storefront-content');
+      return { left:l.left, right:l.right, width:l.width, barLeft:bar.left, barRight:bar.right,
+        mainWidth:main.width, mainRight:main.right, feedWidth:feed.width, scroll:document.documentElement.scrollWidth, viewport:document.documentElement.clientWidth, shellLeft:shell.left, shellRight:shell.right };
+    });
+    const assertFullBleed = async () => {
+      const m = await metrics();
+      expect(m.left - m.shellLeft).toBeLessThanOrEqual(33);
+      expect(m.shellRight - m.right).toBeLessThanOrEqual(33);
+      expect(m.shellRight - m.shellLeft).toBeGreaterThanOrEqual(m.viewport - 16);
+      expect(Math.abs(m.left-m.barLeft)).toBeLessThan(2);
+      expect(Math.abs(m.right-m.barRight)).toBeLessThan(2);
+      expect(m.scroll).toBeLessThanOrEqual(m.viewport + 1);
+      return m;
+    };
+    const before = await assertFullBleed();
+    if (width >= 768) {
+      await expect(rail).toBeVisible();
+      if (width >= 1000) expect(before.mainWidth).toBeLessThan(before.width - 220);
+      if (process.env.CF_PREVIEW_DIR && width >= 1440) await page.screenshot({path:`${process.env.CF_PREVIEW_DIR}/${ui}-${width}-open.png`});
+      await toggle.focus();
+      await toggle.press('Enter');
+      await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+      await expect(rail).toBeHidden();
+      const after = await assertFullBleed();
+      expect(Math.abs(after.width-after.mainWidth)).toBeLessThan(2);
+      expect(Math.abs(after.width-after.feedWidth)).toBeLessThan(2);
+      if (process.env.CF_PREVIEW_DIR && width >= 1440) await page.screenshot({path:`${process.env.CF_PREVIEW_DIR}/${ui}-${width}-closed.png`});
+      await page.getByRole('button', { name: 'Cần mua', exact: true }).click();
+      const sole = page.locator('.cf-feed .cf-post');
+      await expect(sole).toHaveCount(1);
+      expect(await sole.evaluate(post => Math.abs(post.getBoundingClientRect().width - post.parentElement!.getBoundingClientRect().width))).toBeLessThan(2);
+      await page.reload();
+      await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+      await expect(page.locator('.cf-feed .cf-post')).toHaveCount(3);
+      await expect(rail).toBeHidden();
+      await toggle.click();
+      await expect(rail).toBeVisible();
+    } else {
+      await expect(rail).toBeHidden();
+      expect(Math.abs(before.width-before.mainWidth)).toBeLessThan(2);
+      const mobileToggle = page.getByRole('button', { name: 'Góc DOP', exact: true });
+      await mobileToggle.click();
+      await expect(rail).toBeVisible();
+      await mobileToggle.click();
+      await expect(rail).toBeHidden();
+      await assertFullBleed();
+      if (width <= 479) {
+        const actions = page.locator('#cf-post-wide-1 .cf-actions');
+        const controls = actions.locator('.cf-react-btn, .cf-act--comment, .cf-act--quiet');
+        await expect(controls).toHaveCount(6);
+        const geometry = await controls.evaluateAll(buttons => buttons.map(button => {
+          const { width, height, top, left, right } = button.getBoundingClientRect();
+          return { width, height, top, left, right };
+        }));
+        expect(geometry.every(b => b.width >= 43.5 && b.height >= 43.5)).toBe(true);
+        expect(Math.max(...geometry.map(b => b.top)) - Math.min(...geometry.map(b => b.top))).toBeLessThan(2);
+        await expect(actions.getByRole('button', { name: 'Bình luận', exact: true })).toBeVisible();
+        await expect(actions.getByRole('button', { name: 'Báo cáo', exact: true })).toBeVisible();
+      }
+      if (process.env.CF_PREVIEW_DIR && width === 390) {
+        await page.screenshot({path:`${process.env.CF_PREVIEW_DIR}/${ui}-${width}-closed.png`});
+        await page.evaluate(() => window.scrollTo({top:0, behavior:'instant'}));
+        await page.screenshot({path:`${process.env.CF_PREVIEW_DIR}/${ui}-${width}-top.png`});
+      }
+    }
+  });
+}

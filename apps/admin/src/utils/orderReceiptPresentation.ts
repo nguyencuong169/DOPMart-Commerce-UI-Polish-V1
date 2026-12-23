@@ -28,7 +28,23 @@ export function receiptDiscountReconciliation(order: ReceiptDiscount) {
   };
 }
 
-export function receiptFootStatusText(status: string, payment?: string | null) {
+export function receiptTender(order: {
+  total: number; status: string; prepaidAmount?: number | null; amountDue?: number | null;
+}): { prepaid: number | null; due: number | null } | null {
+  // Keep older receipts intact. A malformed new tender must not default to collecting the full total.
+  if ((order.prepaidAmount == null || order.prepaidAmount === 0)
+      && (order.amountDue == null || order.amountDue === order.total)) return null;
+  const prepaid = order.prepaidAmount;
+  if (prepaid == null || !Number.isSafeInteger(prepaid) || prepaid < 0
+      || !Number.isSafeInteger(order.total) || prepaid > order.total) {
+    return { prepaid: null, due: order.status === 'cancelled' ? 0 : null };
+  }
+  if (order.status === 'cancelled') return { prepaid, due: 0 };
+  const due = order.total - prepaid;
+  if (order.amountDue != null && order.amountDue !== due) return { prepaid, due: null };
+  return { prepaid, due };
+}
+export function receiptFootStatusText(status: string, payment?: string | null, amountDue?: number | null) {
   if (status === 'completed') return 'Đã giao · Đơn đã hoàn tất.';
   if (status === 'cancelled') return 'Đã hủy. Không cần thanh toán.';
   const labels: Record<string, string> = {
@@ -37,5 +53,7 @@ export function receiptFootStatusText(status: string, payment?: string | null) {
     shipping: 'Đơn đang giao.',
   };
   const label = labels[status] ?? 'Chưa xác định trạng thái đơn.';
+  if (amountDue === null) return label + ' Chưa xác nhận số tiền cần thu; đối soát trước khi thu.';
+  if (amountDue === 0 && labels[status]) return label + ' Không cần thu thêm khi giao.';
   return payment?.toLowerCase() === 'cod' && labels[status] ? label + ' Thanh toán COD khi nhận hàng.' : label;
 }

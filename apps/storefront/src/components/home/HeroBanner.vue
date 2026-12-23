@@ -333,9 +333,9 @@ onUnmounted(() => {
   z-index: 4;
 }
 .campaign-header { display: flex; align-items: center; gap: 14px; }
-.campaign-series { font-size: 10px; font-weight: 700; line-height: 1.16; letter-spacing: .09em; text-transform: uppercase; color: var(--campaign-muted); }
+.campaign-series { font-size: 12px; font-weight: 700; line-height: 1.16; letter-spacing: .09em; text-transform: uppercase; color: var(--campaign-muted); }
 .campaign-eyebrow {
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
   letter-spacing: .08em;
   font-kerning: normal;
@@ -399,7 +399,7 @@ onUnmounted(() => {
   gap: 5px;
   animation: campaign-copy-enter 340ms var(--ease-out) 175ms both;
 }
-.campaign-note { margin: 0; color: var(--campaign-muted); font-size: 11px; line-height: 1.4; }
+.campaign-note { margin: 0; color: var(--campaign-muted); font-size: 12px; line-height: 1.4; }
 .campaign-philosophy {
   display: flex;
   align-items: baseline;
@@ -407,7 +407,7 @@ onUnmounted(() => {
   gap: 3px 6px;
   margin: 0;
   color: var(--campaign-muted);
-  font-size: clamp(11px, 1.1vw, 15px);
+  font-size: clamp(12px, 1.1vw, 15px);
   font-weight: 650;
   line-height: 1.35;
 }
@@ -635,8 +635,8 @@ onUnmounted(() => {
     background: linear-gradient(165deg, var(--campaign-deep) 0%, #bb480a 34%, var(--campaign-mid) 73%, #ffb62a 100%) !important;
   }
   .campaign-copy { padding: 0; gap: 6px; }
-  .campaign-series { font-size: 9px; }
-  .campaign-eyebrow { font-size: 10px; margin-bottom: 8px; }
+  .campaign-series { font-size: 12px; }
+  .campaign-eyebrow { font-size: 12px; margin-bottom: 8px; }
   .campaign-title { font-size: clamp(30px, 10vw, 52px); font-size: clamp(20px, 12.2cqi, 52px); }
   .campaign-description { margin: 6px 0 8px; min-block-size: 2.8em; max-width: 48ch; }
   .campaign-philosophy { font-size: 12px; }

@@ -5,6 +5,7 @@ import {remote,connected,restoreSession} from '../services/customer';
 import {browseOrigin} from '../stores/shoppingJourney';
 import {captureBrowseOrigin,resumeBrowseScroll} from '../utils/shoppingJourney';
 import {groupCartEntryHash} from '../utils/groupLifecycle';
+import {parsePrepaidGiftFragment,prepaidGiftPath} from '../utils/prepaidCards';
 const HomePage = () => import('@storefront-home.vue');
 const AccountPage = () => import('../pages/AccountPage.vue');
 const CartPage = () => import('../pages/CartPage.vue');
@@ -65,6 +66,9 @@ export const router = createRouter({ history: createWebHistory(routeBase),
   { name: 'orders', path: '/orders', component: OrdersPage },
   { name: 'login', path: '/login', component: LoginPage },
   { name: 'deals', path: '/deals', component: DealsPage },
+  ...((__STOREFRONT_DESIGN__ !== 'v2' || import.meta.env.VITE_PREVIEW_PREPAID_V2 === '1') ? [{
+    name: 'prepaid', path: '/prepaid', component: () => import('../pages/PrepaidCardsPage.vue'),
+  }] : []),
   { name: 'combos', path: '/combos', redirect: to => ({
     name: 'catalog', query: { ...to.query, category: 'combo' },
   }) },
@@ -90,6 +94,10 @@ export const router = createRouter({ history: createWebHistory(routeBase),
 ] });
 
 router.beforeEach(async to=>{
+  if((__STOREFRONT_DESIGN__ !== 'v2' || import.meta.env.VITE_PREVIEW_PREPAID_V2 === '1') && to.name === 'storefront' && to.hash.startsWith('#nhan-the?')){
+    const code = parsePrepaidGiftFragment(to.hash);
+    if(code) return prepaidGiftPath(code)!;
+  }
   if(fromV43 && (to.name==='storefront'||(to.name==='catalog'&&!Object.keys(to.query).length))){
     window.location.replace(to.name==='storefront'?'/':'/#san-pham');
     return false;

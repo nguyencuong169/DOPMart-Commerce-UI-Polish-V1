@@ -10,13 +10,13 @@ import { useComboColumns } from '../composables/useComboColumns';
 import type { SearchCardTitle } from '../utils/searchCardTitle';
 import type { ShelfBadgeContext } from '../utils/productCardDisplay';
 const props=withDefaults(defineProps<{items:Product[];keepOrder?:boolean;loading?:boolean;skeletonCount?:number;eagerCount?:number;stageAdd?:boolean;smallestUnit?:boolean;error?:boolean|string|null;emptyActionLabel?:string;emptyMessage?:string;shelfContext?:ShelfBadgeContext;searchCardTitles?:ReadonlyMap<string,SearchCardTitle>;allUnits?:boolean}>(),{loading:false,skeletonCount:4,eagerCount:0,emptyMessage:'Không có sản phẩm phù hợp.',shelfContext:'default'});
-// V3 combo cards are as wide as their product count; close the rows unless the shopper chose an order.
+// Only mixed V3 shelves have variable-width combo tracks; dedicated combo shelves preserve the source order.
 const columns=useComboColumns();
 const size=(p:Product)=>Math.min(4,Math.max(2,comboCardArtwork.value.get(p.id)?.items.length??2));
 const shown=computed(()=>{
   const combos=props.items.filter(p=>p.category==='combo').length;
   if (__STOREFRONT_DESIGN__ !== 'v3' || props.keepOrder || props.items.length<2 || !combos) return props.items;
-  if (combos===props.items.length) return fillComboRows(props.items,size,columns.value);
+  if (combos===props.items.length) return props.items;
   // A mixed shelf has twelve tracks on a wide screen: a single pack takes three, a combo two per product.
   const wide=columns.value===6;
   return fillComboRows(props.items,p=>p.category==='combo'?(wide?size(p)*2:size(p)):(wide?3:2),wide?12:4);

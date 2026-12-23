@@ -13,7 +13,8 @@ const shopCategories=computed(()=>[...categories].filter(c=>c.id!=='sale').sort(
 const route = useRoute();
 const canSwitch = document.querySelector('meta[name="dop-storefront-switch"][content="enabled"]') !== null;
 const design = __STOREFRONT_DESIGN__;
-const otherDesigns = (['v1', 'v2', 'v3'] as const).filter(name => name !== design);
+// V2 remains available only by a legacy direct link. V43 runs separately.
+const otherDesigns = (['v1', 'v3'] as const).filter(name => name !== design);
 const switchBlock = computed(() => {
   if (route.name === 'group-order' && groupCheckoutRoom.value === route.params.code) {
     return 'Hoàn tất thanh toán nhóm trước khi đổi giao diện.';
@@ -40,7 +41,7 @@ onMounted(()=>{media=window.matchMedia('(min-width: 960px)');syncViewport();medi
 onBeforeUnmount(()=>media?.removeEventListener('change',syncViewport));
 </script>
 <template>
-<footer id="about-dop" class="site-footer commerce-footer">
+<footer id="about-dop" class="site-footer commerce-footer" :class="{'v1-footer-compact': design === 'v1'}">
   <span v-if="design !== 'v1' && route.name === 'storefront'" class="v2-home-footer-word v2-motion-track" aria-hidden="true">
     <span v-for="copy in 4" :key="copy" class="v2-motion-track-lap">DOP MART</span>
   </span>
@@ -65,7 +66,7 @@ onBeforeUnmount(()=>media?.removeEventListener('change',syncViewport));
       </details>
     </template>
     <template v-else>
-    <details class="footer-group" :open="desktop"><summary>Mua sắm <ChevronDown :size="16" aria-hidden="true"/></summary>
+    <details class="footer-group footer-shop" :open="desktop"><summary>Mua sắm <ChevronDown :size="16" aria-hidden="true"/></summary>
       <nav aria-label="Mua sắm"><RouterLink to="/products">Tất cả sản phẩm</RouterLink><RouterLink to="/partner-stores">Gian hàng liên kết</RouterLink><RouterLink to="/rao-vat">Rao vặt</RouterLink><RouterLink v-for="category in shopCategories" :key="category.id" :to="`/products?category=${encodeURIComponent(category.id)}`">{{ category.name }}</RouterLink></nav>
     </details>
     <details class="footer-group" :open="desktop"><summary>Khách hàng <ChevronDown :size="16" aria-hidden="true"/></summary>

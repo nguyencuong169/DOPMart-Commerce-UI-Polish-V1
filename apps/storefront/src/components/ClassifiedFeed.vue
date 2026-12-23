@@ -4,7 +4,7 @@
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch, type Component } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import {
-  Banknote, ChevronDown, ChevronLeft, ChevronRight, Compass, Flame, Flag, Gift, Handshake, Headphones, Heart, ImagePlus, MapPin, Megaphone, MessageCircle, Pencil, Repeat,
+  ArrowRight, Banknote, ChevronDown, ChevronLeft, ChevronRight, Compass, Flame, Flag, Gift, Handshake, Headphones, Heart, ImagePlus, MapPin, Megaphone, MessageCircle, Pencil, Repeat, ShieldCheck,
   PanelRightClose, PanelRightOpen, Reply, Search, Send, ShoppingBag, Sparkles, Tag, Trash, Trophy, Utensils, X,
 } from '@lucide/vue';
 import { connected, sessionReady } from '../services/customer';
@@ -76,6 +76,10 @@ const formOpen = ref(false);
 const editing = ref<Classified | null>(null);
 const draft = reactive<ClassifiedDraft>({ type: 'Chia sẻ', title: '', body: '', contact: '', detail: '' });
 const formError = ref('');
+const editConflict = ref(false);
+const latestEdit = ref<Classified | null>(null);
+const loadingLatest = ref(false);
+const conflictArea = ref<HTMLElement | null>(null);
 const formSubmitted = ref(false);
 const fieldErrors = computed(() => formSubmitted.value ? draftErrors(draft) : {});
 const formEl = ref<HTMLFormElement | null>(null);
@@ -83,6 +87,10 @@ const saving = ref(false);
 let requestId = newClassifiedRequestId();
 const titleInput = ref<HTMLInputElement | null>(null);
 const composerButton = ref<HTMLButtonElement | null>(null);
+const primaryPostButton = ref<HTMLButtonElement | null>(null);
+const redesignedBoard = __STOREFRONT_DESIGN__ !== 'v2';
+const stageBoard = __STOREFRONT_DESIGN__ === 'v3';
+let composerTrigger: HTMLElement | null = null;
 
 /** Vietnamese names are called by the given name (the last word); a trailing number keeps its word, e.g. "thử 01". */
 function storyName(full: string) {
@@ -131,12 +139,15 @@ function dropImage(item: { key: string; kept: boolean }) {
 /** Applies the photo changes to a saved post. Returns how many photos could not be sent. */
 async function syncImages(id: string): Promise<number> {
   let failed = 0;
-  for (const imageId of removedImages.value) await classifiedsApi.removeImage(id, imageId).catch(() => { failed++; });
   const total = shots.value.length;
   for (const [n, shot] of shots.value.entries()) {
     progress.value = `Đang tải ảnh ${n + 1}/${total}…`;
-    try { await classifiedsApi.addImage(id, await prepareImage(shot.file)); } catch { failed++; }
+    try { await classifiedsApi.addImage(id, await prepareImage(shot.file), removedImages.value[n]); } catch { failed++; }
   }
+  // Unpaired removals are deliberate. Do not apply them when another photo operation failed.
+  const extraRemovals = removedImages.value.slice(total);
+  if (failed) failed += extraRemovals.length;
+  else for (const imageId of extraRemovals) await classifiedsApi.removeImage(id, imageId).catch(() => { failed++; });
   progress.value = '';
   return failed;
 }
@@ -355,6 +366,12 @@ function fail(error: unknown, fallback: string) {
 }
 
 function openForm(post?: Classified) {
+  if (saving.value || loadingLatest.value) return;
+  editConflict.value = false;
+  latestEdit.value = null;
+  if (redesignedBoard && !formOpen.value) {
+    composerTrigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  }
   editing.value = post ?? null;
   const fallbackType: ClassifiedType = typeFilter.value === 'all' ? 'Chia sẻ' : typeFilter.value;
   Object.assign(draft, post
@@ -373,12 +390,49 @@ function closeForm() {
   clearShots();
   formOpen.value = false;
   editing.value = null;
+  editConflict.value = false;
+  latestEdit.value = null;
   formError.value = '';
   formSubmitted.value = false;
-  void nextTick(() => composerButton.value?.focus());
+  void nextTick(() => {
+    const trigger = composerTrigger?.isConnected ? composerTrigger : primaryPostButton.value;
+    (redesignedBoard ? trigger : composerButton.value)?.focus();
+    composerTrigger = null;
+  });
+}
+async function loadLatestEdit() {
+  const current = editing.value;
+  if (!current || loadingLatest.value) return;
+  loadingLatest.value = true;
+  formError.value = '';
+  try {
+    const latest = await classifiedsApi.detail(current.id);
+    if (editing.value !== current) return;
+    if (!latest.own || classifiedState(latest) !== 'active') {
+      formError.value = 'Bài không còn mở để sửa. Bản nháp vẫn ở đây.';
+      return;
+    }
+    latestEdit.value = latest;
+    void nextTick(() => conflictArea.value?.focus());
+  } catch {
+    if (editing.value === current) formError.value = 'Chưa tải được bản mới. Bản nháp vẫn ở đây.';
+  } finally {
+    loadingLatest.value = false;
+  }
+}
+function continueWithDraft() {
+  const latest = latestEdit.value;
+  if (!latest || loadingLatest.value) return;
+  editing.value = latest;
+  keptImages.value = [...(latest.images ?? [])];
+  removedImages.value = removedImages.value.filter(id => keptImages.value.some(image => image.id === id));
+  editConflict.value = false;
+  latestEdit.value = null;
+  formError.value = '';
+  void nextTick(() => titleInput.value?.focus());
 }
 async function submit() {
-  if (saving.value) return;
+  if (saving.value || editConflict.value) return;
   formError.value = '';
   formSubmitted.value = true;
   if (Object.keys(fieldErrors.value).length) {
@@ -386,6 +440,10 @@ async function submit() {
     const firstInvalid = formEl.value?.querySelector<HTMLElement>('[aria-invalid="true"]');
     firstInvalid?.focus({ preventScroll: true });
     firstInvalid?.scrollIntoView({ block: 'center', behavior: 'instant' });
+    return;
+  }
+  if (formImages.value.length > CLASSIFIED_IMAGE_MAX) {
+    formError.value = `Bài đã có thêm ảnh. Chọn lại để còn tối đa ${CLASSIFIED_IMAGE_MAX} ảnh.`;
     return;
   }
   saving.value = true;
@@ -414,7 +472,15 @@ async function submit() {
     else if (status === 409 && !editing.value) {
       requestId = newClassifiedRequestId();
       formError.value = 'Không đăng được bài này. Thử lại.';
-    } else if (status === 409 || status === 404) { closeForm(); fail(error, ''); }
+    } else if (status === 409 && editing.value) {
+      editConflict.value = true;
+      latestEdit.value = null;
+      void nextTick(() => conflictArea.value?.focus());
+    } else if (status === 404 && editing.value) {
+      editConflict.value = true;
+      formError.value = 'Không tìm thấy bài để lưu. Bản nháp vẫn ở đây.';
+      void nextTick(() => conflictArea.value?.focus());
+    }
     else formError.value = 'Chưa lưu được bài. Kiểm tra kết nối rồi thử lại.';
   } finally {
     saving.value = false;
@@ -623,16 +689,55 @@ function filterFromRail(apply: () => void) {
 </script>
 
 <template>
-  <section class="cf" :class="{ 'cf-is-filtered': filtering || view === 'mine' }" aria-labelledby="cf-title">
+  <section class="cf" :class="{ 'cf-is-filtered': filtering || view === 'mine', 'cf-is-guest': redesignedBoard && sessionReady && !connected }" aria-labelledby="cf-title">
     <header class="cf-masthead">
       <div class="cf-masthead-copy">
-        <h1 id="cf-title"><Megaphone :size="30" aria-hidden="true" />Rao vặt DOP</h1>
-        <p class="cf-masthead-desktop">Bảng tin của cả văn phòng: mua bán, tặng đồ, tìm đồ rơi, rủ nhau ăn uống và nghe nhạc. Mỗi bài hiển thị 7 ngày.</p>
-        <p class="cf-masthead-mobile">Mua, bán và chia sẻ cùng đồng nghiệp. Tin hiển thị 7 ngày.</p>
+        <template v-if="redesignedBoard && !stageBoard">
+          <p class="cf-eyebrow"><Megaphone :size="16" aria-hidden="true" />Cộng đồng DOP</p>
+          <h1 id="cf-title">Rao vặt</h1>
+          <p class="cf-board-meta"><span>Mua bán, trao đổi và chia sẻ cùng đồng nghiệp.</span></p>
+        </template>
+        <template v-else-if="stageBoard">
+          <p class="cf-eyebrow"><Megaphone :size="16" aria-hidden="true" />Cộng đồng DOP</p>
+          <h1 id="cf-title">Rao vặt DOP</h1>
+          <p>Đồ hay, chuyện vui, kết nối đồng nghiệp.</p>
+        </template>
+        <template v-else>
+          <h1 id="cf-title"><Megaphone :size="30" aria-hidden="true" />Rao vặt DOP</h1>
+          <p class="cf-masthead-desktop">Bảng tin của cả văn phòng: mua bán, tặng đồ, tìm đồ rơi, rủ nhau ăn uống và nghe nhạc. Mỗi bài hiển thị 7 ngày.</p>
+          <p class="cf-masthead-mobile">Mua, bán và chia sẻ cùng đồng nghiệp. Tin hiển thị 7 ngày.</p>
+        </template>
       </div>
+      <span v-if="stageBoard" class="cf-stage-word" aria-hidden="true">KẾT NỐI</span>
     </header>
 
     <div v-if="!sessionReady" class="cf-state" role="status">Đang kiểm tra đăng nhập…</div>
+    <div v-else-if="!connected && redesignedBoard" class="cf-welcome">
+      <section class="cf-welcome-intro" aria-labelledby="cf-welcome-title">
+        <span class="cf-welcome-icon" aria-hidden="true"><MessageCircle :size="36" :stroke-width="1.8" /></span>
+        <div class="cf-welcome-copy">
+          <p class="cf-welcome-label">Bảng tin nội bộ</p>
+          <h2 id="cf-welcome-title">Chợ nhỏ, kết nối lớn.</h2>
+          <p>Một nơi để đồng nghiệp tìm đồ cần mua, trao lại món đồ còn tốt, hoặc chia sẻ những điều thú vị mỗi ngày.</p>
+          <RouterLink class="cf-btn cf-btn--solid cf-welcome-login" :to="loginTarget">Đăng nhập để vào bảng tin <ArrowRight :size="18" aria-hidden="true" /></RouterLink>
+          <p class="cf-welcome-caption"><ShieldCheck :size="16" aria-hidden="true" />Bài đăng và tương tác gắn với tài khoản của bạn.</p>
+        </div>
+      </section>
+      <section class="cf-directory" aria-labelledby="cf-directory-title">
+        <h2 id="cf-directory-title">Khám phá chuyên mục</h2>
+        <p>Đăng nhập để xem tin và tham gia.</p>
+        <ul class="cf-directory-list">
+          <li v-for="t in CLASSIFIED_TYPES" :key="t" :data-kind="kindOf(t).key">
+            <span class="cf-directory-icon"><component :is="kindOf(t).icon" :size="21" aria-hidden="true" /></span>
+            <span class="cf-directory-copy"><strong>{{ t }}</strong><small>{{ kindOf(t).hint }}</small></span>
+          </li>
+        </ul>
+      </section>
+      <div class="cf-community-note">
+        <ShieldCheck :size="20" aria-hidden="true" />
+        <p><strong>Trao đổi trực tiếp, an toàn.</strong> Tin hiển thị 7 ngày. DOP Mart không giữ tiền giao dịch giữa đồng nghiệp.</p>
+      </div>
+    </div>
     <div v-else-if="!connected" class="cf-state">
       <h2>Đăng nhập để vào bảng tin</h2>
       <p>Bài đăng, lượt thích và bình luận được lưu theo tài khoản của bạn.</p>
@@ -653,10 +758,10 @@ function filterFromRail(apply: () => void) {
               <label class="cf-search"><Search :size="18" aria-hidden="true" />
                 <input ref="boardSearch" v-model="query" type="search" aria-label="Tìm bài rao vặt" placeholder="Tìm bài" />
               </label>
-              <button type="button" class="cf-rail-toggle" :aria-pressed="railOpen" :aria-label="railOpen ? 'Ẩn bảng Góc DOP' : 'Hiện bảng Góc DOP'" :title="railOpen ? 'Ẩn bảng Góc DOP' : 'Hiện bảng Góc DOP'" @click="toggleRail">
+              <button type="button" class="cf-rail-toggle" aria-controls="cf-rail" :aria-pressed="railOpen" :aria-label="railOpen ? 'Ẩn bảng Góc DOP' : 'Hiện bảng Góc DOP'" :title="railOpen ? 'Ẩn bảng Góc DOP' : 'Hiện bảng Góc DOP'" @click="toggleRail">
                 <component :is="railOpen ? PanelRightClose : PanelRightOpen" :size="20" aria-hidden="true" />
               </button>
-              <button type="button" class="cf-btn cf-btn--solid cf-bar-post" aria-label="Đăng bài" @click="openForm()"><ImagePlus :size="18" aria-hidden="true" /><span>Đăng bài</span></button>
+              <button ref="primaryPostButton" type="button" class="cf-btn cf-btn--solid cf-bar-post" aria-label="Đăng bài" @click="openForm()"><ImagePlus :size="18" aria-hidden="true" /><span>Đăng bài</span></button>
             </div>
           </div>
           <ul class="cf-cats" role="group" aria-label="Lọc theo chuyên mục">
@@ -691,7 +796,7 @@ function filterFromRail(apply: () => void) {
           </ul>
         </section>
 
-        <div class="cf-composer" :data-open="formOpen">
+        <div v-if="formOpen || !redesignedBoard" class="cf-composer" :data-open="formOpen">
           <template v-if="!formOpen">
             <span class="cf-avatar" aria-hidden="true">{{ initial(myName) }}</span>
             <button ref="composerButton" type="button" class="cf-composer-prompt" @click="openForm()">
@@ -742,10 +847,21 @@ function filterFromRail(apply: () => void) {
               <span v-if="fieldErrors.contact" id="cf-error-contact" class="cf-error cf-field-error">{{ fieldErrors.contact }}</span>
               <small>{{ draft.contact.length }}/{{ CLASSIFIED_LIMITS.contact }}</small>
             </label>
+            <section v-if="editConflict" ref="conflictArea" tabindex="-1" aria-label="Đối chiếu bản mới">
+              <p class="cf-error" role="alert">Bài đã thay đổi ở phiên khác. Bản nháp của bạn vẫn ở đây.</p>
+              <div v-if="latestEdit">
+                <strong>Bản đang đăng: {{ latestEdit.title }}</strong>
+                <p>{{ latestEdit.body }}</p>
+                <p>{{ latestEdit.type }} · {{ latestEdit.detail || 'Không có chi tiết' }} · {{ latestEdit.contact }}</p>
+                <p>Đối chiếu xong, tiếp tục chỉnh bản nháp. Khi bấm Lưu bài, nội dung trong form sẽ thay bản đang đăng.</p>
+                <button type="button" class="cf-btn" @click="continueWithDraft">Tiếp tục với bản nháp</button>
+              </div>
+              <button v-else type="button" class="cf-btn" :disabled="loadingLatest" @click="loadLatestEdit">{{ loadingLatest ? 'Đang tải…' : 'Tải bản mới để đối chiếu' }}</button>
+            </section>
             <p v-if="formError" class="cf-error" role="alert">{{ formError }}</p>
             <div class="cf-row">
-              <button type="submit" class="cf-btn cf-btn--solid" :disabled="saving">{{ saving ? progress || 'Đang lưu…' : editing ? 'Lưu bài' : 'Đăng bài' }}</button>
-              <button type="button" class="cf-btn" :disabled="saving" @click="closeForm">Hủy</button>
+              <button type="submit" class="cf-btn cf-btn--solid" :disabled="saving || editConflict">{{ saving ? progress || 'Đang lưu…' : editing ? 'Lưu bài' : 'Đăng bài' }}</button>
+              <button type="button" class="cf-btn" :disabled="saving || loadingLatest" @click="closeForm">Hủy</button>
             </div>
           </form>
         </div>
@@ -764,8 +880,13 @@ function filterFromRail(apply: () => void) {
         <p v-else-if="loadFailed && !loaded && !linkedPost" class="cf-state" role="alert">
           Chưa tải được bảng tin. <button type="button" class="cf-link" @click="load(false)">Tải lại</button>
         </p>
-        <div v-else-if="!shown.length" class="cf-state" role="status">
-          <p>{{ source.length ? 'Không có bài phù hợp với bộ lọc này.' : view === 'mine' ? 'Bạn chưa đăng bài nào.' : 'Bảng tin còn trống. Hãy là người đăng đầu tiên.' }}</p>
+        <div v-else-if="!shown.length" class="cf-state" :class="{ 'cf-state--designed': redesignedBoard }" role="status">
+          <template v-if="redesignedBoard">
+            <span class="cf-state-icon" aria-hidden="true"><component :is="filtering ? Search : view === 'mine' ? Pencil : MessageCircle" :size="32" :stroke-width="1.8" /></span>
+            <h2>{{ filtering ? 'Chưa tìm thấy bài phù hợp' : view === 'mine' ? 'Bạn chưa đăng bài nào' : 'Bảng tin đang chờ bạn' }}</h2>
+            <p>{{ filtering ? 'Thử thay đổi từ khóa hoặc bỏ bộ lọc để xem thêm bài.' : view === 'mine' ? 'Chia sẻ món đồ hoặc câu chuyện đầu tiên của mình.' : 'Hãy mở đầu bằng một tin mua bán, trao đổi hay chia sẻ với đồng nghiệp.' }}</p>
+          </template>
+          <p v-else>{{ source.length ? 'Không có bài phù hợp với bộ lọc này.' : view === 'mine' ? 'Bạn chưa đăng bài nào.' : 'Bảng tin còn trống. Hãy là người đăng đầu tiên.' }}</p>
           <button v-if="filtering" type="button" class="cf-btn" @click="clearFilters">Xóa lọc</button>
           <button v-else type="button" class="cf-btn cf-btn--solid" @click="openForm()">{{ typeFilter === 'all' ? 'Đăng bài đầu tiên' : `Đăng bài ${typeFilter}` }}</button>
         </div>
@@ -815,8 +936,8 @@ function filterFromRail(apply: () => void) {
                       <span aria-hidden="true">{{ r.emoji }}</span>
                     </button>
                   </div>
-                  <button type="button" class="cf-act" :aria-expanded="openThreads.includes(p.id)" @click="toggleThread(p)">
-                    <MessageCircle :size="18" aria-hidden="true" />Bình luận
+                  <button type="button" class="cf-act cf-act--comment" aria-label="Bình luận" title="Bình luận" :aria-expanded="openThreads.includes(p.id)" @click="toggleThread(p)">
+                    <MessageCircle :size="18" aria-hidden="true" /><span class="cf-act-label">Bình luận</span>
                   </button>
                 </template>
                 <button v-else type="button" class="cf-act" :aria-expanded="openThreads.includes(p.id)" @click="toggleThread(p)">
@@ -847,7 +968,7 @@ function filterFromRail(apply: () => void) {
                     <button type="button" class="cf-act cf-act--danger" :disabled="!!busyId" @click="sendReport(p)">Gửi báo cáo</button>
                     <button type="button" class="cf-act" @click="reportingId = ''">Hủy</button>
                   </div>
-                  <button v-else type="button" class="cf-act cf-act--quiet" @click="reportingId = p.id; reportReason = CLASSIFIED_REPORT_REASONS[0]"><Flag :size="18" aria-hidden="true" />Báo cáo</button>
+                  <button v-else type="button" class="cf-act cf-act--quiet" aria-label="Báo cáo" title="Báo cáo" @click="reportingId = p.id; reportReason = CLASSIFIED_REPORT_REASONS[0]"><Flag :size="18" aria-hidden="true" /><span class="cf-act-label">Báo cáo</span></button>
                 </template>
               </div>
 
@@ -934,7 +1055,16 @@ function filterFromRail(apply: () => void) {
           </ol>
           <p class="cf-rules">Mỗi bài {{ BOARD_POINTS.post }} điểm, mỗi lượt thích {{ BOARD_POINTS.like }}, mỗi bình luận nhận được {{ BOARD_POINTS.comment }}.</p>
         </section>
-        <p class="cf-rules">Tin hiển thị 7 ngày, tối đa 10 bài cùng lúc. Giao dịch trực tiếp với đồng nghiệp, DOP Mart không giữ tiền. Bài không phù hợp: bấm Báo cáo.</p>
+        <section v-if="redesignedBoard" class="cf-card cf-guide">
+          <h2><ShieldCheck :size="18" aria-hidden="true" />Quy tắc bảng tin</h2>
+          <ul class="cf-rules">
+            <li><strong>7 ngày</strong> mỗi tin hiển thị</li>
+            <li><strong>10 bài</strong> đang hiển thị tối đa</li>
+            <li>Giao dịch trực tiếp với đồng nghiệp, DOP Mart không giữ tiền.</li>
+            <li>Bài không phù hợp: bấm Báo cáo.</li>
+          </ul>
+        </section>
+        <p v-else class="cf-rules">Tin hiển thị 7 ngày, tối đa 10 bài cùng lúc. Giao dịch trực tiếp với đồng nghiệp, DOP Mart không giữ tiền. Bài không phù hợp: bấm Báo cáo.</p>
       </aside>
     </div>
     <dialog ref="lightboxEl" class="cf-lightbox" aria-label="Xem ảnh" @close="lightbox = null" @click.self="closeShot"

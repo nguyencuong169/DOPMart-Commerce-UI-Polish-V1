@@ -1,0 +1,69 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
+
+const api = fileURLToPath(new URL('../', import.meta.url));
+const setup = join(api, 'prisma/db-setup-production.ts');
+const dbSwitch = join(api, 'prisma/db-switch.ts');
+const safeEnv = { ...process.env, DATABASE_URL: '', DATABASE_URL_PRODUCTION: '', DATABASE_ADMIN_URL: '', DOPMART_PROD_DB_NAME: '', DOPMART_CONFIRM_PROD_RESET: '' };
+const productionUrl = 'postgresql://test:test@127.0.0.1:1/dopmart-production?schema=public';
+function refuse(args, env, expected) {
+  const result = spawnSync(process.execPath, ['--import', 'tsx', setup, ...args], { cwd: api, env: { ...safeEnv, ...env }, encoding: 'utf8', timeout: 10000 });
+  assert.equal(result.status, 1, result.error?.message);
+  assert.match(result.stderr, expected);
+}
+
+test('production bootstrap rejects reset, wrong database and implicit remote profiles before connecting', () => {
+  refuse(['--reset'], { DATABASE_URL_PRODUCTION: productionUrl }, /Không hỗ trợ reset/);
+  refuse([], { DATABASE_URL_PRODUCTION: productionUrl, DOPMART_CONFIRM_PROD_RESET: 'yes' }, /Không hỗ trợ reset/);
+  refuse([], { DATABASE_URL_PRODUCTION: productionUrl, DOPMART_PROD_DB_NAME: 'dopmart-local' }, /chỉ chấp nhận database dopmart-production/);
+  refuse([], { DATABASE_URL_PRODUCTION: productionUrl.replace('dopmart-production', 'dopmart-local') }, /phải trỏ đúng database/);
+  refuse([], { DATABASE_URL: 'postgresql://test:test@remote.invalid/dopmart-local' }, /DATABASE_URL_PRODUCTION rõ ràng/);
+});
+
+test('privileged bootstrap rejects different server, wrong maintenance DB, query overrides and malformed CLI flags', () => {
+  const env = { DATABASE_URL_PRODUCTION: productionUrl };
+  const adminUrl = 'postgresql://admin:test@127.0.0.1:1/postgres';
+  refuse([], { ...env, DATABASE_ADMIN_URL: adminUrl.replace(':1/', ':2/') }, /cùng host và port/);
+  refuse([], { ...env, DATABASE_ADMIN_URL: adminUrl.replace('127.0.0.1', 'remote.invalid') }, /cùng host và port/);
+  refuse([], { ...env, DATABASE_ADMIN_URL: adminUrl.replace('/postgres', '/template1') }, /database quản trị postgres/);
+  refuse([], { ...env, DATABASE_ADMIN_URL: `${adminUrl}?host=remote.invalid` }, /tham số kết nối không được hỗ trợ/);
+  refuse([], { DATABASE_URL_PRODUCTION: `${productionUrl}&user=postgres` }, /tham số kết nối không được hỗ trợ/);
+  refuse(['--admin-url'], env, /Thiếu URL/);
+  refuse(['--admin-url='], env, /Thiếu URL/);
+  refuse(['--admin-url', adminUrl.replace(':1/', ':2/')], env, /cùng host và port/);
+  refuse([`--admin-url=${adminUrl.replace(':1/', ':2/')}`], env, /cùng host và port/);
+  refuse(['--admin-url', adminUrl, `--admin-url=${adminUrl}`], env, /Chỉ cung cấp một tham số/);
+});
+
+test('DB profile switch preserves local connection in disposable environment and refuses identical production profile', () => {
+  const root = mkdtempSync(join(tmpdir(), 'dopmart-profiles-'));
+  try {
+    const cwd = join(root, 'apps', 'api');
+    mkdirSync(cwd, { recursive: true });
+    const file = join(cwd, '.env');
+    const local = 'postgresql://test:p%24%26@localhost:5432/dopmart-local?schema=public';
+    writeFileSync(file, `DATABASE_URL=${local}\nOTHER=preserved\n`);
+    function run(target, expect = 0) {
+      const result = spawnSync(process.execPath, ['--experimental-strip-types', dbSwitch, target], { cwd, env: safeEnv, encoding: 'utf8', timeout: 10000 });
+      assert.equal(result.status, expect, result.stderr);
+      return result.stdout;
+    }
+    run('prod');
+    const prod = local.replace('dopmart-local', 'dopmart-production');
+    assert.ok(readFileSync(file, 'utf8').includes(`DATABASE_URL=${prod}\n`));
+    assert.match(run('status'), /Active DB name\s*: dopmart-production/);
+    run('local');
+    const restored = readFileSync(file, 'utf8');
+    assert.ok(restored.includes(`DATABASE_URL=${local}\n`));
+    assert.ok(restored.includes('OTHER=preserved\n'));
+    const invalid = `DATABASE_URL=${local}\nDATABASE_URL_LOCAL=${prod}\nDATABASE_URL_PRODUCTION=${prod}\n`;
+    writeFileSync(file, invalid);
+    run('prod', 1);
+    assert.equal(readFileSync(file, 'utf8'), invalid);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});

@@ -22,6 +22,19 @@ describe('visible packaging size', () => {
     expect(photo('05823/studio-cup.webp').edge).toBeLessThan(photo('05823/studio-product.webp').edge);
   });
 
+  it('normalizes upright peanut, snack and rice-cracker bags without stretching their artwork', () => {
+    const snack = photo('23352/packshot.webp');
+    for (const file of ['22348/packshot.webp', '23291/packshot.webp', '24908/packshot.webp', '22331/packshot.webp']) {
+      const bag = photo(file);
+      expect(bag.bag).toBe(true);
+      expect(bag.edge).toBe(snack.edge);
+    }
+    expect(photo('26191/packshot.webp').bag).toBe(true);
+    expect(Math.abs(photo('26191/packshot.webp').edge - snack.edge)).toBeLessThan(0.02);
+    expect(photo('04990/can.webp').bag).toBe(false);
+    expect(photo('00355/box.webp').bag).toBe(false);
+  });
+
   it('keeps legacy WebP paths and larger case units on the same scale', () => {
     for (const [legacy, current] of [
       ['05823/packshot.webp', '05823/studio-product.webp'],

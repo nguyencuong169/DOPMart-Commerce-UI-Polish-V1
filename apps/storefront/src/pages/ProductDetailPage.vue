@@ -3,6 +3,7 @@ import { stageSellerClosedLabel } from "../utils/stageSellerDiscovery";
 import { productSeller } from "../utils/v1SellerDisplay";
 import { useDetailProductFloor } from '../composables/useDetailProductFloor';
 import { stageTones } from '@storefront-pack-tone';
+import { packCardPaint, packCardMotif, packCardWord, packComboStagePaint } from '@storefront-pack-design';
 import BreadcrumbTrail from "../components/common/BreadcrumbTrail.vue";
 import EmptyState from "../components/common/EmptyState.vue";
 import { computed, defineAsyncComponent, ref, watch, onBeforeUnmount, onMounted } from "vue";
@@ -37,6 +38,7 @@ import {
   loadProducts,
   loadCategories,
   comboComposition,
+  comboCardArtwork,
   catalog,
   filtered,
   loadCombos,
@@ -50,8 +52,6 @@ import { purchasePlan, pairPlan } from "../utils/productPurchase";
 import { stockLimit } from "../utils/guestCart";
 import { discountPercent } from "../utils/discountPercent";
 import { formatMoney } from "../utils/formatMoney";
-import { useComboColumns } from '../composables/useComboColumns';
-import { fillComboRows } from '../utils/comboRows';
 import ProductCard from "../components/ProductCard.vue";
 import HorizontalCarousel from "../components/common/HorizontalCarousel.vue";
 import SectionHeader from "../components/common/SectionHeader.vue";
@@ -59,7 +59,7 @@ import QuantitySelector from "../components/common/QuantitySelector.vue";
 import { discovery, recordProductView, clearViewed } from "../stores/discovery";
 import { recommendations, resolveRecent } from "../utils/recommendations";
 import DiscoveryShelf from "../components/common/DiscoveryShelf.vue";
-import type { Product } from "../types";
+import type { Product, ProductUnit } from "../types";
 import { groupStageEntry } from "../utils/groupLifecycle";
 import { adjacentComboIds } from "../utils/comboNavigation";
 
@@ -78,8 +78,11 @@ function onVariantKeydown(event: KeyboardEvent, index: number) {
   handleRadioKeys(event, index, ids, id => { if (p.value?.id !== id) switchVariant(id); });
 }
 function onUnitKeydown(event: KeyboardEvent, index: number) {
-  const ids = p.value?.units?.map(u => u.id) ?? [];
-  handleRadioKeys(event, index, ids, id => { selectedUnitId.value = id; });
+  const units = p.value?.units ?? [];
+  const usable = units.filter(u => !unitShort(u));
+  const at = usable.findIndex(u => u.id === units[index]?.id);
+  if (at < 0) return;
+  handleRadioKeys(event, at, usable.map(u => u.id), id => { selectedUnitId.value = id; });
 }
 
 const route = useRoute();
@@ -120,22 +123,28 @@ const favorite = computed(
 // Home cards send an explicit initial choice; ordinary detail links retain their defaults.
 const homeUnitId = computed(() => typeof route.query.homeUnit === "string" ? route.query.homeUnit : "");
 const selectedUnitId = ref<string>("");
+// V1 and V3: a pack the stock cannot fill is not offered while another unit still can be.
+function unitShort(u: ProductUnit) {
+  const item = p.value;
+  if (v2 && !v3 || !item?.inventory || (item.units?.length ?? 0) < 2) return false;
+  return stockLimit(item, u.multiplier) === 0 && item.units!.some(x => stockLimit(item, x.multiplier) > 0);
+}
 const selectedUnit = computed(() => {
   if (!p.value?.units?.length) return null;
-  return (
+  const pick = (
     p.value.units.find((u) => u.id === selectedUnitId.value) ||
     (homeUnitId.value ? smallestHomeUnit(p.value) : undefined) ||
     p.value.units.find((u) => u.isDefault) ||
     p.value.units[0]
   );
+  return unitShort(pick) ? p.value.units.find((u) => !unitShort(u)) ?? pick : pick;
 });
 const currentUnitPrice = computed(
   () => selectedUnit.value?.price ?? p.value?.price ?? 0,
 );
+// Each unit owns its old price: the product-level one belongs to the default unit and must not leak onto another unit.
 const currentUnitOldPrice = computed(
-  () => homeUnitId.value && selectedUnit.value
-    ? selectedUnit.value.oldPrice ?? null
-    : selectedUnit.value?.oldPrice ?? p.value?.oldPrice ?? null,
+  () => selectedUnit.value ? selectedUnit.value.oldPrice ?? null : p.value?.oldPrice ?? null,
 );
 const { lines: basketLines, blocked: groupBlocked, route: basketRoute, add, forGroup, target } = useBrowseBasket();
 const plan = computed(() =>
@@ -177,7 +186,7 @@ function pairArtwork(item:Product) {
 }
 const pairChoices = computed(() => {
   const item=p.value;
-  if (!item) return [];
+  if (!item || (!v2 && item.category === "combo")) return [];
   const suggestions=recommendations(products,{mode:"pair",anchor:[item],limit:3});
   if (!v2 || item.category!=='snacks') return suggestions;
   const drink=products.find(x=>x.id==='sku-07617' && stockLimit(x)>0);
@@ -223,7 +232,6 @@ const related = computed(() =>
       })
     : [],
 );
-const comboColumns = useComboColumns();
 const sameShelf = computed(() => {
   const item=p.value;
   if (!v2 || !item) return [];
@@ -233,14 +241,13 @@ const sameShelf = computed(() => {
   const snackEdit = item.id === 'sku-12880' ? ['sku-26122','sku-12255','sku-23352','sku-29031'] : [];
   const featured = snackEdit.flatMap(id=>nearby.filter(x=>x.id===id));
   const shelf = [...featured,...nearby.filter(x=>!snackEdit.includes(x.id))];
-  return (v3 && item.category === 'combo'
-    ? fillComboRows(shelf, x => Math.min(4, comboComposition.value.get(x.id)?.length ?? 2), comboColumns.value)
-    : shelf).slice(0,4);
+  return shelf.slice(0,4);
 });
 const comboLines = computed(() =>
   p.value ? (comboComposition.value.get(p.value.id) ?? []) : [],
 );
-const comboArt = computed(() => comboLines.value.map((line) => line.product));
+const detailComboArtwork = computed(() => v3 && p.value ? comboCardArtwork.value.get(p.value.id) : undefined);
+const comboArt = computed(() => detailComboArtwork.value?.items ?? comboLines.value.map((line) => line.product));
 const comboNavigation = computed(() => {
   if(p.value?.category!=='combo') return { previous: undefined, next: undefined };
   const source = browseOrigin.value?.kind==='catalog' && catalog.category==='combo'
@@ -248,9 +255,17 @@ const comboNavigation = computed(() => {
     : products.slice().sort((a,b)=>Number(b.isFeatured)-Number(a.isFeatured));
   return adjacentComboIds(source,p.value.id);
 });
+// V3: derive the same stage as the catalog from the currently selected packshot.
+const detailPaint = computed(() => !v3 ? undefined : p.value?.category === 'combo'
+  ? packComboStagePaint(comboArt.value) : packCardPaint(displayProduct.value));
+const detailMotif = computed(() => v3 ? packCardMotif(displayProduct.value) : undefined);
+const detailSurface = computed(() => !v3 ? undefined : p.value?.category === 'combo' ? 'combo'
+  : detailPaint.value?.['--v3-tone-base'] ? 'color' : 'neutral');
+const detailWord = computed(() => detailSurface.value === 'color' && !soldOut.value
+  ? packCardWord(displayProduct.value) : undefined);
 const detailStage = ref<HTMLElement | null>(null);
 const detailFloor = useDetailProductFloor(detailStage,
-  computed(() => comboArt.value.length ? undefined : displayProduct.value?.imagePath));
+  computed(() => v3 || comboArt.value.length ? undefined : displayProduct.value?.imagePath));
 
 const comboContentsLoading = ref(false);
 async function refreshComboContents(){
@@ -504,8 +519,9 @@ void refreshComboContents();
         </div>
       </div>
       <template v-else-if="p">
-        <div class="pdp25-hero">
-          <span v-if="v2 && p.category === 'snacks'" class="v2-pdp-word v2-motion-track" aria-hidden="true">
+        <div class="pdp25-hero"
+          :data-v3-pack-surface="detailSurface" :data-v3-pack-motif="detailMotif" :style="detailPaint">
+          <span v-if="v2 && !v3 && p.category === 'snacks'" class="v2-pdp-word v2-motion-track" aria-hidden="true">
             <span v-for="copy in 4" :key="copy" class="v2-motion-track-lap">GIÒN RỤM</span>
           </span>
           <div class="pdp211-gallery">
@@ -523,14 +539,15 @@ void refreshComboContents();
               <RouterLink v-if="comboNavigation.next" :to="{name:'pdp',query:{id:comboNavigation.next}}" aria-label="Combo tiếp theo"><ChevronRight :size="20" aria-hidden="true"/></RouterLink>
             </nav>
             <div ref="detailStage" class="pdp25-stage"
-              :class="{ 'pdp25-stage--combo': comboArt.length, 'has-product-floor': detailFloor }"
-              :style="detailFloor">
+              :class="{ 'pdp25-stage--combo': comboArt.length, 'has-product-floor': !v3 && detailFloor }"
+              :style="v3 ? undefined : detailFloor">
+              <span v-if="detailWord" class="v3-pdp-pack-word" aria-hidden="true">{{ detailWord }}</span>
               <span v-if="p.isNew" class="pdp25-new">Mới</span>
               <span v-if="v2 && discount > 0" class="v2-pdp-sale" :aria-label="'Giảm ' + discount + ' phần trăm'">−{{ discount }}%</span>
               <ComboArtwork
                 v-if="comboArt.length"
-                :items="comboArt"
-                eager floor
+                :items="comboArt" :remaining="detailComboArtwork?.remaining"
+                eager :floor="!v3"
               /><ProductArtworkImage v-else :product="displayProduct" priority />
               <button
                 v-if="hasArtwork"
@@ -580,7 +597,7 @@ void refreshComboContents();
                   <X :size="22" /></button
                 ><ComboArtwork
                   v-if="zoomOpen && comboArt.length"
-                  :items="comboArt"
+                  :items="comboArt" :remaining="detailComboArtwork?.remaining"
                   priority
                 /><ProductArtworkImage
                   v-else-if="zoomOpen"
@@ -676,7 +693,8 @@ void refreshComboContents();
                   :aria-checked="selectedUnit?.id === u.id"
                   :tabindex="selectedUnit?.id === u.id ? 0 : -1"
                   class="pdp25-unit-card"
-                  :class="{ active: selectedUnit?.id === u.id }"
+                  :class="{ active: selectedUnit?.id === u.id, 'is-short': unitShort(u) }"
+                  :disabled="unitShort(u)"
                   @click="selectedUnitId = u.id"
                   @keydown="onUnitKeydown($event, unitIndex)"
                 >
@@ -688,7 +706,8 @@ void refreshComboContents();
                     <strong>{{ formatMoney(u.price) }}</strong>
                     <del v-if="u.oldPrice && u.oldPrice > u.price">{{ formatMoney(u.oldPrice) }}</del>
                   </div>
-                  <span v-if="u.multiplier > 1 && p.price" class="pdp25-unit-card-per">
+                  <span v-if="unitShort(u)" class="pdp25-unit-card-note">Chưa đủ tồn</span>
+                  <span v-else-if="u.multiplier > 1 && p.price" class="pdp25-unit-card-per">
                     ~{{ formatMoney(Math.round(u.price / u.multiplier)) }} / <span class="pdp25-unit-card-base-unit">{{ p.baseUnit || 'hộp' }}</span>
                   </span>
                 </button>
@@ -895,6 +914,38 @@ void refreshComboContents();
           </div>
         </section>
 
+            <!-- A combo's contents panel above already says what is inside; its description only repeats that. -->
+            <section
+              v-if="!v2 && p.category !== 'combo'" id="pdp211-details"
+              class="purchase-panel pdp25-details"
+              aria-labelledby="details-heading"
+            >
+              <div class="purchase-panel-heading">
+                <h2 id="details-heading">Thông tin sản phẩm</h2>
+              </div>
+              <div class="pdp25-detail-grid">
+                <div>
+                  <p>{{ p.desc || "Thông tin đang được cập nhật." }}</p>
+                  <div v-if="nutrition.length" class="pdp211-nutrition">
+                    <h3>Thông tin dinh dưỡng</h3>
+                    <dl>
+                      <div v-for="[label, value] in nutrition" :key="label">
+                        <dt>{{ label }}</dt>
+                        <dd>{{ value }}</dd>
+                      </div>
+                    </dl>
+                  </div>
+                </div>
+                <div v-if="details.length">
+                  <dl>
+                    <div v-for="[label, value] in details" :key="label">
+                      <dt>{{ label }}</dt>
+                      <dd>{{ value }}</dd>
+                    </div>
+                  </dl>
+                </div>
+              </div>
+            </section>
             <p v-if="v2" class="v2-pdp-delivery">
               <Truck :size="17" aria-hidden="true" />
               <span>Giao tận bàn trong giờ hành chính, 8:30–17:30. Miễn phí giao hàng nội bộ.</span>
@@ -1059,44 +1110,11 @@ void refreshComboContents();
           </div>
         </section>
 
-        <section
-          v-if="!v2" id="pdp211-details"
-          class="purchase-panel pdp25-details"
-          aria-labelledby="details-heading"
-        >
-          <div class="purchase-panel-heading">
-            <h2 id="details-heading">Thông tin sản phẩm</h2>
-          </div>
-          <div class="pdp25-detail-grid">
-            <div>
-              <h3>Mô tả sản phẩm</h3>
-              <p>{{ p.desc || "Thông tin đang được cập nhật." }}</p>
-              <div v-if="nutrition.length" class="pdp211-nutrition">
-                <h3>Thông tin dinh dưỡng</h3>
-                <dl>
-                  <div v-for="[label, value] in nutrition" :key="label">
-                    <dt>{{ label }}</dt>
-                    <dd>{{ value }}</dd>
-                  </div>
-                </dl>
-              </div>
-            </div>
-            <div v-if="details.length">
-              <h3>Thông tin trên sản phẩm</h3>
-              <dl>
-                <div v-for="[label, value] in details" :key="label">
-                  <dt>{{ label }}</dt>
-                  <dd>{{ value }}</dd>
-                </div>
-              </dl>
-            </div>
-          </div>
-        </section>
         <section v-if="v2 && sameShelf.length" class="v2-pdp-shelf" aria-labelledby="v2-shelf-title">
           <header><h2 id="v2-shelf-title">{{ cat ? 'Cùng kệ ' + cat.name : 'Cùng danh mục' }}</h2>
             <RouterLink :to="{name:'catalog',query:{category:p.category}}">Xem cả kệ <ArrowRight :size="17" aria-hidden="true"/></RouterLink>
           </header>
-          <div class="v2-pdp-shelf-grid">
+          <div class="v2-pdp-shelf-grid" :class="v3 && p.category === 'combo' ? 'v3-pdp-equal-combos commerce-adaptive-grid--combo' : undefined">
             <ProductCard v-for="item in sameShelf" :key="item.id" :product="item" stage-add @wish="actions.toggleWish"/>
           </div>
         </section>

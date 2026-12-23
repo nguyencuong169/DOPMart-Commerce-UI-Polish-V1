@@ -48,6 +48,16 @@ Setup refuses an existing schema, non-local hosts and non-demo database names. I
 
 The existing API DB remains authoritative. To build a demo from it, run the read-only export on the API host first. See [database workflow](docs/database-workflow.md) for commands, exactly what is exported and how to keep API image files available.
 
+## Separate local and production pilot databases
+
+Configure `DATABASE_URL_LOCAL` and `DATABASE_URL_PRODUCTION` in `apps/api/.env` (never commit credentials). The production URL must name `dopmart-production`. When only a local `DATABASE_URL` is supplied, production setup derives the separate production database on the same loopback server.
+
+- `npm run db:local` / `npm run db:prod`: select the saved connection, then restart the API. `npm run db:status` shows the selected database without printing credentials.
+- `npm run db:setup:local`: same guarded demo setup; first select the local profile. The exact `dopmart-local` name is supported with the existing disposable-demo safeguards. Remove the legacy `DOPMART_CONFIRM_LOCAL_RESET=dopmart` if using another demo name.
+- `npm run db:setup:production`: initializes only an empty `dopmart-production` database using the common DDL and `dml.production.sql`. It refuses an existing populated DB and all reset flags. Never use seed setup to migrate production data.
+- If the application role lacks `CREATEDB`, configure `DATABASE_ADMIN_URL` in the Git-ignored `apps/api/.env` (an authorized PostgreSQL role connected to `postgres`, same host and port as `DATABASE_URL_PRODUCTION`). The script creates the missing DB with the application role as owner, then disconnects the admin role and seeds only via the application connection. Prefer the env file to passing secrets on the command line. You may alternatively pass `--admin-url` (forwarded by `npm run db:setup:production -- --admin-url=...`). On loopback only, an installed `psql` may use existing noninteractive PostgreSQL credentials on the exact specified host and port. No `sudo` or schema grants are attempted. Remove the admin URL after initialization.
+- The production pilot contains catalog and initial audited stock, 4 staff and 3 customer accounts, no demo orders, promotions or combos. Initial randomly generated passwords are written to the Git-ignored `PROD_LOGIN_ACCOUNTS.generated.md`; protect the file and change the passwords upon handover.
+
 ## In-app notifications
 
 The Storefront bell shows checkout and delivery updates for a signed-in customer.
