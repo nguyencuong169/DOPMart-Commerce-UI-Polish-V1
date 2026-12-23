@@ -1087,7 +1087,7 @@
   content: "";
   display: block;
   block-size: calc(clamp(14px, 1.25vw, 18px) + var(--home-curve));
-  background: linear-gradient(var(--v1-home-tail, var(--home-ground)), var(--home-footer-end));
+  background: var(--v1-home-tail, transparent);
 }
 
 #storefront-view.commerce-home:has(> #best-shelf:last-child) { --v1-home-tail: var(--home-footer-warm); }

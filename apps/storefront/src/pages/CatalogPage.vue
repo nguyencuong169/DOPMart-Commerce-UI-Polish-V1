@@ -463,6 +463,11 @@ async function removeV1Filter(change: Partial<CatalogFilters>) {
               <RouterLink class="store-banner-back" :to="v3 ? { name: 'stage-community', hash: '#v2-office-shops' } : { name: 'partner-market' }">Tất cả gian hàng</RouterLink>
             </div>
           </section>
+          <nav v-if="!v2 && !catalog.store" class="collection-links" aria-label="Bộ sưu tập">
+            <RouterLink to="/products?quick=new" :class="{active:catalog.quick==='new'}">Sản phẩm mới</RouterLink>
+            <RouterLink to="/deals">Khuyến mãi</RouterLink>
+            <RouterLink to="/combos" :class="{active:isComboView}">Combo</RouterLink>
+          </nav>
             <div class="catalog-toolbar-surface" :class="{'v3-catalog-toolbar':v3,'v1-catalog-toolbar':!v2}"><div ref="resultsHeading" class="catalog-heading-group" tabindex="-1">
               <h1 v-if="!v2" class="commerce-page-title">{{ catalog.query ? `Kết quả cho “${catalog.query}”` : (selectedPartnerName || (isComboView ? 'Tất cả Combo' : (categories.find(c=>c.id===catalog.category)&&catalog.category!=='all' ? categories.find(c=>c.id===catalog.category)?.name : 'Tất cả sản phẩm'))) }}</h1>
               <p class="catalog-result-meta" aria-live="polite">{{ initialLoading ? 'Đang tải sản phẩm…' : error && !hasCatalogSnapshot ? 'Chưa tải được sản phẩm' : `${filtered.length} ${resultNoun}` }}</p>

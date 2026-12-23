@@ -57,6 +57,10 @@ function openCatalogCategory(id:string){
   void router.push({name:'catalog',query:id==='all'?{}:{category:id}});
 }
 function openCollection(_title:string, mode:string){
+  if(!v2 && (mode==='sale'||mode==='combo')){
+    void router.push({name:mode==='sale'?'deals':'combos'});
+    return;
+  }
   if(mode==='combo')return openCatalogCategory('combo');
   resetCatalog();catalog.quick=['new','featured','sale','best'].includes(mode)?mode:'all';
   void router.push({name:'catalog',query:catalog.quick==='all'?{}:{quick:catalog.quick}});

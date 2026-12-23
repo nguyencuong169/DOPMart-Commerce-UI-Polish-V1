@@ -2058,3 +2058,6 @@
     }
   }
 }
+.collection-links { display:flex; flex-wrap:wrap; gap: 4px 18px; margin-bottom: 8px; }
+.collection-links a { display:inline-flex; align-items:center; min-height:40px; font-size:14px; font-weight:700; color:var(--commerce-action); }
+.collection-links a:is(:hover,.active,:focus-visible) { text-decoration:underline; text-underline-offset:5px; }

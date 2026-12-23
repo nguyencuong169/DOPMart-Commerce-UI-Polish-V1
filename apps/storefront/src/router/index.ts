@@ -65,6 +65,9 @@ export const router = createRouter({ history: createWebHistory(routeBase),
   { name: 'orders', path: '/orders', component: OrdersPage },
   { name: 'login', path: '/login', component: LoginPage },
   { name: 'deals', path: '/deals', component: DealsPage },
+  { name: 'combos', path: '/combos', redirect: to => ({
+    name: 'catalog', query: { ...to.query, category: 'combo' },
+  }) },
   { name: 'catalog', path: '/products', component: CatalogPage },
   { name: 'pdp', path: '/product', component: ProductDetailPage },
   ...(__STOREFRONT_DESIGN__ !== 'v2' ? [{
