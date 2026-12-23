@@ -20,8 +20,13 @@ export async function ensureComboReference(db:Db,id:string,quantity?:number){
  const combo=await findCombo(db,rawId);
  if(!combo||!comboIsVisible(combo))throw new NotFoundException('Combo unavailable');
  if(quantity!==undefined&&quantity>comboAvailable(combo))throw new ConflictException('Insufficient combo stock');
- const {inventory,comboItems,...view}=comboProduct(combo);
- const data={...view,active:false};
+ // The public catalog projection has computed merchandising fields. Persist
+ // only the Product columns needed by this cart/wishlist reference.
+ const {name,price,oldPrice,desc}=comboProduct(combo);
+ const data={
+  id,name,price,oldPrice,desc,active:false,category:'combo',badge:'',unit:'gói',
+  brand:'',origin:'',shelfLife:'',calories:'',sugar:'',sodium:'',protein:'',
+ } satisfies Prisma.ProductUncheckedCreateInput;
  await db.category.upsert({where:{id:'combo'},create:{id:'combo',name:'Combo'},update:{}});
  await db.product.upsert({where:{id},create:data,update:data});
  return true;
