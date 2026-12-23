@@ -46,11 +46,18 @@ with sync_playwright() as p:
     page.locator("#register-email").fill(email)
     page.locator("#register-password").fill(password)
     page.locator("#register-confirm").fill(password)
-    page.get_by_role("button",name="Đăng ký",exact=True).click()
-    expect(drawer.get_by_role("heading",name="Tài khoản",exact=True)).to_be_visible()
+    # Registration includes two password-hash operations; wait for both real API
+    # responses, rather than assuming the account drawer opens within five seconds.
+    with page.expect_response(lambda r:r.url.endswith("/customer/register") and r.request.method=="POST",timeout=20000) as registered, page.expect_response(lambda r:r.url.endswith("/customer/login") and r.request.method=="POST",timeout=20000) as signed_in:
+        page.get_by_role("button",name="Đăng ký",exact=True).click()
+    assert registered.value.ok,registered.value.status
+    assert signed_in.value.ok,signed_in.value.status
+    expect(drawer.get_by_role("heading",name="Tài khoản",exact=True)).to_be_visible(timeout=15000)
     token=page.evaluate("localStorage.getItem('dop_customer_access_token')")
     assert api("/commerce/profile",token=token)["email"]==email
-    drawer.get_by_role("button",name="Thông tin cá nhân",exact=True).click()
+    more=drawer.locator("details[data-customer-more]:visible")
+    if more.count() and not more.evaluate("el=>el.open"): more.locator("summary").click()
+    drawer.get_by_role("link",name="Thông tin cá nhân",exact=True).click()
     drawer.get_by_label("Điện thoại").fill("0900000000")
     drawer.get_by_role("button",name="Lưu thay đổi").click()
     expect(drawer.get_by_label("Điện thoại")).to_have_value("0900000000")
@@ -65,8 +72,9 @@ with sync_playwright() as p:
     assert api("/commerce/addresses",token=token)[0]["phone"]=="0900000000"
     save("address")
     nav("voucher")
-    drawer.get_by_role("button",name="Lưu mã "+code,exact=True).click()
-    expect(drawer.get_by_role("button",name="Bỏ lưu "+code,exact=True)).to_be_visible()
+    offers=page.locator("#stage")
+    offers.get_by_role("button",name="Lưu mã "+code,exact=True).click()
+    expect(offers.get_by_role("button",name="Bỏ lưu "+code,exact=True)).to_be_visible()
     assert api("/commerce/saved-vouchers",token=token)==[{"promotionCode":code}]
     save("vouchers")
     nav("vi-voucher")
@@ -93,14 +101,15 @@ with sync_playwright() as p:
     save("delivery")
     drawer.get_by_role("button",name="Đến thanh toán").click()
     expect(drawer.get_by_text("Thanh toán khi nhận hàng",exact=True)).to_be_visible()
-    drawer.get_by_role("button",name="Áp dụng "+code,exact=True).click()
+    offers_panel=drawer.locator("details.checkout-offers")
+    if not offers_panel.evaluate("el=>el.open"): offers_panel.locator("summary").first.click()
+    manual=drawer.locator("details.payment-voucher-manual")
+    if not manual.evaluate("el=>el.open"): manual.locator("summary").first.click()
+    drawer.locator("#live-voucher [name=code]").fill(code)
+    drawer.locator("#live-voucher").get_by_role("button",name="Áp dụng",exact=True).click()
     expect(drawer.get_by_role("button",name="Gỡ mã "+code,exact=True)).to_be_visible()
     save("payment")
-    summary=drawer.locator(".order-summary")
-    toggle=summary.locator(".order-toggle")
-    if toggle.count():
-        toggle.click()
-    line=summary.locator(".purchase-summary-item")
+    line=drawer.locator(".payment-items .purchase-summary-item")
     expect(line.first.locator("img").first).to_be_visible()
     line.first.locator("img").evaluate_all("images=>Promise.all(images.map(i=>i.decode()))")
     expect(line.first.locator("img")).to_have_count(len(combo["comboItems"]))

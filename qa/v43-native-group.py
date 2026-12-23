@@ -43,7 +43,7 @@ with sync_playwright() as p:
     host.goto(root+"/#dat-hang-nhom")
     # Storefront parity: groups get the fixed default name; there is no name field.
     expect(hd.get_by_label("Tên nhóm")).to_have_count(0)
-    expect(hd.get_by_role("combobox",name="Thời gian mở nhóm")).to_have_text("30 phút")
+    expect(host.locator("#stage .v43-public-hub").get_by_role("combobox",name="Thời gian mở nhóm")).to_have_text("30 phút")
     host.locator("#stage .v43-public-hub").get_by_role("button",name="Tạo nhóm",exact=True).click()
     expect(host).to_have_url(re.compile("#tham-gia/[A-Za-z0-9_-]+"))
     expect(host.locator('#v43-group-checkout-page[data-stage=room]')).to_be_visible()
@@ -155,7 +155,8 @@ with sync_playwright() as p:
     hd.get_by_label("Người nhận",exact=True).fill("Minh trưởng nhóm")
     hd.get_by_label("Số điện thoại",exact=True).fill("0900000000")
     hd.get_by_label("Địa chỉ giao hàng").fill("Tầng 5")
-    hd.locator("details.cart-voucher summary").first.click()
+    voucher=hd.locator("details.group-voucher")
+    if not voucher.evaluate("el=>el.open"): voucher.locator("summary").first.click()
     hd.get_by_label("Mã ưu đãi",exact=True).fill(promo)
     hd.get_by_role("button",name="Kiểm tra tổng tiền",exact=True).click()
     expect(hd.get_by_text("Thanh toán khi nhận hàng",exact=True)).to_be_visible()

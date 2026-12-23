@@ -265,9 +265,51 @@ try {
  assert.equal((await call(c)).status,401,'expired customer session');
  if(process.env.DOP_CLASSIFIEDS_ADMIN_EMAIL && process.env.DOP_CLASSIFIEDS_ADMIN_PASSWORD){
   const admin=await ok(null,'/auth/login','POST',{email:process.env.DOP_CLASSIFIEDS_ADMIN_EMAIL,password:process.env.DOP_CLASSIFIEDS_ADMIN_PASSWORD});
+  assert.equal((await call(b,'/admin/classifieds')).status,401,'customer cannot review moderation');
+  if(process.env.DOP_CLASSIFIEDS_DENIED_EMAIL && process.env.DOP_CLASSIFIEDS_DENIED_PASSWORD){
+   const denied=await ok(null,'/auth/login','POST',{email:process.env.DOP_CLASSIFIEDS_DENIED_EMAIL,password:process.env.DOP_CLASSIFIEDS_DENIED_PASSWORD});
+   assert.equal((await call(denied.accessToken,'/admin/classifieds')).status,403,'staff role cannot review reports');
+   assert.equal((await call(denied.accessToken,'/admin/classifieds/'+p.id+'/restore','POST')).status,403,'staff role cannot restore');
+  }
   const review=await ok(admin.accessToken,'/admin/classifieds/reports?page=1');
   assert.ok(review.some(r=>r.postId===p.id&&r.reason==='Tin trùng lặp'));
   assert.equal((await call(admin.accessToken,'/admin/classifieds/'+p.id+'/restore','POST')).status,409,'owner deletion stays final');
+  // All slot-increasing operations share the owner's lock, including the admin restore.
+  const target=await ok(b,route,'POST',{...draft,title:'QA cap restore '+randomUUID(),requestId:randomUUID()});
+  const targetRoute=route+'/'+target.id, adminRoute='/admin/classifieds/'+target.id;
+  const expired=await ok(b,route,'POST',{...draft,title:'QA expired restore '+randomUUID(),requestId:randomUUID()});
+  const expiredRoute=route+'/'+expired.id, expiredAdmin='/admin/classifieds/'+expired.id;
+  await ok(admin.accessToken,adminRoute+'/remove','POST');
+  await ok(admin.accessToken,expiredAdmin+'/remove','POST');
+  await db.query(`UPDATE "ClassifiedPost" SET "createdAt"='2000-01-01', "expiresAt"='2000-01-08' WHERE id=$1`,[expired.id]);
+  const slots=[];
+  for(let i=0;i<9;i++) slots.push(await ok(b,route,'POST',{...draft,title:'QA cap slot '+i,requestId:randomUUID()}));
+  const tenth={...draft,title:'QA tenth '+randomUUID(),requestId:randomUUID()};
+  const [x,y]=await Promise.all([ok(b,route,'POST',tenth),ok(b,route,'POST',tenth)]);
+  assert.equal(x.id,y.id,'two concurrent retries must return the same tenth listing');slots.push(x);
+  assert.equal((await call(b,route,'POST',{...draft,requestId:randomUUID()})).status,429);
+  assert.equal((await call(admin.accessToken,adminRoute+'/restore','POST')).status,429);
+  assert.equal((await call(b,targetRoute)).status,404,'blocked restore must not expose a listing');
+  // Expired history can be restored while all ten active slots are full.
+  assert.deepEqual(await ok(admin.accessToken,expiredAdmin+'/restore','POST'),{ok:true,status:'expired'});
+  const history=await ok(b,expiredRoute);
+  assert.ok(history.expired);
+  assert.equal((await call(b,expiredRoute+'/renew','POST',{version:history.version})).status,429);
+  await ok(b,route+'/'+x.id+'/finish','POST',{version:x.version});
+  const restores=await Promise.all([call(admin.accessToken,adminRoute+'/restore','POST'),call(admin.accessToken,adminRoute+'/restore','POST')]);
+  assert.deepEqual(restores.map(r=>r.status).sort(),[201,404]);
+  const restored=await ok(b,targetRoute);assert.equal(restored.expired,false);
+  const {rows:[audit]}=await db.query('SELECT count(*)::int AS n FROM "AuditLog" WHERE action=$1',['CLASSIFIED_RESTORED:'+target.id]);
+  assert.equal(audit.n,1,'one audit for the successful restore');
+  const notices=(await ok(b,'/commerce/notifications')).items.filter(n=>n.kind==='classified_restored'&&n.body.includes(target.title.slice(0,60)));
+  assert.equal(notices.length,1,'no notification for a blocked or duplicate restore');
+  await ok(b,targetRoute+'/delete','POST',{version:restored.version});
+  await ok(b,expiredRoute+'/delete','POST',{version:history.version});
+  for(const slot of slots){
+   const current=await ok(b,route+'/'+slot.id);
+   await ok(b,route+'/'+slot.id+'/delete','POST',{version:current.version});
+  }
+  console.log('Classifieds ten-active limit and concurrent idempotency: passed');
   for (const state of ['active','expired','ended']) {
    const post=await ok(b,route,'POST',{...draft,title:'QA restore '+state+' '+randomUUID(),requestId:randomUUID()});
    const listing=route+'/'+post.id, staffRoute='/admin/classifieds/'+post.id;

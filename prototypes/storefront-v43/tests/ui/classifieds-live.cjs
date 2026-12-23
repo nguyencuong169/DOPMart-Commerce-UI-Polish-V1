@@ -45,10 +45,11 @@ async function customer(){
  const button=(p,name)=>p.getByRole('button',{name,exact:true});
  try{
   const a=await page(aToken,1440,900), b=await page(bToken,390,844);
-  await a.getByText('Chưa có tin đang hiển thị',{exact:true}).waitFor();
-  await b.getByText('Chưa có tin đang hiển thị',{exact:true}).waitFor();
+  await button(a,'Đăng tin mới').waitFor();
+  await button(b,'Đăng tin mới').waitFor();
   await button(a,'Đăng tin mới').click();
   await a.locator('#new-ad [name=title]').fill(title);
+  await a.locator('#new-ad [name=detail]').fill('10000đ');
   await a.locator('#new-ad [name=body]').fill('Nội dung QA thật');
   await a.locator('#new-ad [name=contact]').fill('QA tầng 3');
   // Drop first response after actual PostgreSQL commit, then retry identical request.
@@ -71,7 +72,7 @@ async function customer(){
   assert.equal(await b.getByRole('button',{name:'Sửa tin của bạn'}).count(),0);
   assert.equal((await req(endpoint,'GET',undefined,bToken)).entries.find(x=>x.id===own[0].id).own,false);
   console.log('Two-account polling PASS; waited '+(Date.now()-start)+' ms for second browser');
-  await button(b,'Ẩn / Báo cáo').click();
+  await b.locator('.v43-ad-card').filter({hasText:title}).getByRole('button',{name:'Ẩn / Báo cáo',exact:true}).click();
   await button(b,'Báo cáo và ẩn').click();
   await b.getByText('Đã gửi báo cáo và ẩn tin khỏi bảng tin của bạn.').waitFor();
   assert.equal(await b.getByText(title,{exact:true}).count(),0);
@@ -89,7 +90,7 @@ async function customer(){
   await button(a,'Đăng lại 7 ngày').click();
   await button(a,'Kết thúc tin').waitFor();
   await b.getByText(title+' đã sửa',{exact:true}).waitFor({timeout:16000});
-  for(const p of [a,b])assert.ok(await p.locator('.dialog-content').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  for(const p of [a,b])assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   await a.getByRole('button',{name:'Xóa tin của bạn'}).click();
   await button(a,'Giữ lại').click();
   await a.getByText(title+' đã sửa',{exact:true}).waitFor();
@@ -101,7 +102,8 @@ async function customer(){
   assert.equal(await guest.locator('.v43-ad-card').count(),0);
   const demo=await page(aToken,390,844,true);await demo.locator('.v43-ad-card').first().waitFor();
   await button(demo,'Tạo tin mẫu').click();
-  await demo.locator('#new-ad [name=title]').fill('Demo QA');await demo.locator('#new-ad [name=body]').fill('Demo body');await demo.locator('#new-ad [name=contact]').fill('Demo contact');
+  await demo.locator('#new-ad [name=title]').fill('Demo QA');await demo.locator('#new-ad [name=detail]').fill('Demo detail');
+  await demo.locator('#new-ad [name=body]').fill('Demo body');await demo.locator('#new-ad [name=contact]').fill('Demo contact');
   await button(demo,'Lưu tin mẫu').click();await demo.getByText('Demo QA',{exact:true}).waitFor();
   assert.equal((await req(endpoint,'GET',undefined,aToken)).mine.some(x=>x.title==='Demo QA'),false);
   assert.deepEqual(errors,[]);

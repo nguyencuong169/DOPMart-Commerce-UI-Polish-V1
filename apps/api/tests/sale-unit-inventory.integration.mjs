@@ -1,14 +1,16 @@
 // Requires an explicit disposable, loopback Nest/PostgreSQL fixture. Never run on live inventory.
 import assert from 'node:assert/strict';
-import {randomUUID} from 'node:crypto';
+import {randomUUID,randomBytes,createHash} from 'node:crypto';
 import pg from 'pg';
 const {Client}=pg;
 assert.equal(process.env.DOP_SALE_UNIT_FIXTURE,'1','Explicit disposable fixture required');
 const root='http://127.0.0.1:5175/api';
 assert.equal(new URL(process.env.DATABASE_URL).hostname,'127.0.0.1');
 assert.equal(new URL(process.env.DATABASE_URL).port,'55486');
+assert.match(new URL(process.env.DATABASE_URL).pathname,/^\/dopmart_qa_[a-z0-9_]+$/);
 const db=new Client({connectionString:process.env.DATABASE_URL});
-const id='sku-00355',box='unit-00355-box',pack='unit-00355-pack',carton='unit-00355-carton';
+// The current QA catalog keeps this dual-unit SKU in DOP Mart's own seller scope.
+const id='sku-00058',box='unit-00058-box',pack='unit-00058-pack',carton='unit-00058-carton';
 const line=(p,u)=>u?p+':'+u:p;
 const review=q=>({expectedTotal:q.total,reviewToken:q.reviewToken});
 const person={recipient:'Người nhận kiểm thử',phone:'0900000000',address:'Tầng 5, địa chỉ kiểm thử',payment:'cod'};
@@ -51,6 +53,14 @@ async function checkOrder(id,customer,quote,code=null){
 }
 async function main(){
  await db.connect();
+ const [marker]=await query("SELECT current_database() AS name,obj_description(to_regnamespace('public'),'pg_namespace') AS marker");
+ assert.equal(marker.name,new URL(process.env.DATABASE_URL).pathname.slice(1));
+ assert.equal(marker.marker,'DOP Mart disposable demo database');
+ const [seed]=await query('SELECT id FROM "Customer" LIMIT 1');assert.ok(seed);
+ const probe=randomBytes(32).toString('base64url'),hash=createHash('sha256').update(probe).digest('hex');
+ await query('INSERT INTO "CustomerSession"(hash,"customerId","expiresAt") VALUES($1,$2,$3)',[hash,seed.id,new Date(Date.now()+60000).toISOString()]);
+ try {assert.equal((await api('/commerce/profile',{token:probe})).id,seed.id);}
+ finally {await query('DELETE FROM "CustomerSession" WHERE hash=$1',[hash]);}
  const staff=(await api('/auth/login',{method:'POST',body:{email:process.env.DOP_QA_STAFF_EMAIL,password:process.env.DOP_QA_STAFF_PASSWORD}})).accessToken;
  const a=await account('Chủ nhóm kiểm thử'), b=await account('Thành viên kiểm thử');
  const change=(id,status,expected)=>api('/admin/orders/'+id,{method:'PATCH',token:staff,body:{status},status:expected});
@@ -90,16 +100,22 @@ async function main(){
  await expectedStock(beforeCancel,{[id]:4},'cancelled');
  assert.equal((await query('SELECT delta FROM "StockMovement" WHERE reason=$1',['ORDER_DELIVERED:'+cancel.id])).length,0);
  console.log('PASS cancellation releases 4 held units without changing physical stock.');
- // The cart refuses to grow past what is on the shelf; a line that outgrew stock afterwards is
- // simulated with a direct row so checkout's own stock check is still exercised.
- await api('/commerce/cart/'+encodeURIComponent(id),{method:'PUT',token:a.token,status:409,body:{unitId:carton,quantity:1}});
- await query('INSERT INTO "CartItem"("customerId","productId","unitId",quantity) VALUES ($1,$2,$3,1) ON CONFLICT DO NOTHING',[a.id,id,carton]);
+ // Retired units are invalid; use a real, still-sold pack to exercise insufficient stock.
+ await api('/commerce/cart/'+id,{method:'PUT',token:a.token,status:400,body:{unitId:carton,quantity:1}});
+ await set(id,pack,1);
  const shortBefore=await stock([id]),ordersBefore=(await api('/commerce/orders',{token:a.token})).length;
- await api('/commerce/checkout',{method:'POST',token:a.token,status:409,body:{...person,expectedTotal:0,key:randomUUID(),productIds:[line(id,carton)]}});
- assert.deepEqual(await stock([id]),shortBefore);
- assert.equal((await api('/commerce/orders',{token:a.token})).length,ordersBefore);
- await set(id,carton,0);
- console.log('PASS insufficient stock for 48-unit carton: no order and no stock mutation.');
+ const shortQuote=await api('/commerce/quote',{method:'POST',token:a.token,body:{productIds:[line(id,pack)]}});
+ try {
+  await query('UPDATE "Inventory" SET quantity=$2 WHERE "productId"=$1',[id,shortBefore[id][1]+3]);
+  const depleted=await stock([id]);
+  // The cart must reject growth too; preserve the valid earlier quote to test checkout.
+  await api('/commerce/cart/'+id,{method:'PUT',token:a.token,status:409,body:{unitId:pack,quantity:2}});
+  await api('/commerce/checkout',{method:'POST',token:a.token,status:409,body:{...person,...review(shortQuote),key:randomUUID(),productIds:[line(id,pack)]}});
+  assert.deepEqual(await stock([id]),depleted);
+  assert.equal((await api('/commerce/orders',{token:a.token})).length,ordersBefore);
+ } finally {await query('UPDATE "Inventory" SET quantity=$2 WHERE "productId"=$1',[id,shortBefore[id][0]]);}
+ await set(id,pack,0);
+ console.log('PASS retired carton rejected; insufficient stock after a valid pack quote: no order or stock mutation.');
  const combo='combo-demo-nang-luong';
  const parts=await query('SELECT "productId",qty FROM "ComboItem" WHERE "comboId"=$1',[combo]);
  assert.ok(parts.length>=2);
@@ -127,47 +143,46 @@ async function main(){
  for(const row of ledger)assert.equal(row.delta,-deltas[row.productId]);
  console.log('PASS group owner/order link, membership scope, combo snapshot and overlapping item deductions: '+JSON.stringify(deltas));
  // Enable the time-limited seed only within the isolated fixture.
- const cb='combo-demo-sang-sua', comboPid='combo:'+cb;
- const [fixture]=await query('SELECT p.unit,p.price,u.multiplier,u.name,c."desc" AS description FROM "Product" p JOIN "ProductUnit" u ON u."productId"=p.id AND u."isDefault" JOIN "Combo" c ON c.id=$2 WHERE p.id=$1',[id,cb]);
- assert.equal(fixture.multiplier,4);assert.match(fixture.description,/1 lốc 4 hộp/i);
+ const cb='combo-demo-pantry-4', comboPid='combo:'+cb;
+ const [fixture]=await query('SELECT u.multiplier,u.id,c."desc" AS description FROM "ComboItem" ci JOIN "ProductUnit" u ON u."productId"=ci."productId" AND u."isDefault" JOIN "Combo" c ON c.id=ci."comboId" WHERE ci."productId"=$1 AND c.id=$2',[id,cb]);
+ assert.equal(fixture.multiplier,1);assert.equal(fixture.id,box);assert.match(fixture.description,/1 hộp TH true Milk/i);
  await query('UPDATE "Combo" SET "dailyHours"=NULL,"startDate"=NULL,"endDate"=NULL WHERE id=$1',[cb]);
  const adjust=qty=>query('UPDATE "Inventory" SET quantity=$2 WHERE "productId"=$1 AND "reservedQuantity"=0',[id,qty]);
- await adjust(2);
+ await adjust(0);
  assert.equal((await api('/products?availableOnly=1')).some(p=>p.id===comboPid),false);
  assert.equal((await api('/products/'+encodeURIComponent(comboPid))).inventory.quantity,0);
  await api('/commerce/cart/'+encodeURIComponent(comboPid),{method:'PUT',token:a.token,status:409,body:{unitId:'',quantity:1}});
- assert.deepEqual((await stock([id]))[id],[2,0]);
- await adjust(4);
+ assert.deepEqual((await stock([id]))[id],[0,0]);
+ await adjust(1);
  assert.equal((await api('/products/'+encodeURIComponent(comboPid))).inventory.quantity,1);
  await set(comboPid,'',1);
  const cq=await api('/commerce/quote',{method:'POST',token:a.token,body:{productIds:[comboPid]}});
  const co=await api('/commerce/checkout',{method:'POST',token:a.token,body:{...person,...review(cq),key:randomUUID(),productIds:[comboPid]}});
  const milk=(await checkOrder(co.id,a,cq)).rows.filter(i=>i.productId===id);
- assert.equal(milk.reduce((n,x)=>n+x.quantity*x.unitMultiplier,0),4);
- assert.ok(milk.every(x=>x.unitId===pack&&x.unitMultiplier===4&&x.unitCostAtSale===38000));
- assert.deepEqual((await stock([id]))[id],[4,4]);
+ assert.equal(milk.reduce((n,x)=>n+x.quantity*x.unitMultiplier,0),1);
+ assert.ok(milk.every(x=>x.unitId===box&&x.unitMultiplier===1&&x.unitCostAtSale===9500));
+ assert.deepEqual((await stock([id]))[id],[1,1]);
  for(const status of ['confirmed','shipping','completed'])await change(co.id,status);
  assert.deepEqual((await stock([id]))[id],[0,0]);
- assert.deepEqual(await query('SELECT delta FROM "StockMovement" WHERE reason=$1 AND "productId"=$2',['ORDER_DELIVERED:'+co.id,id]),[{delta:-4}]);
- console.log('PASS morning combo: 2 boxes unavailable, 4 boxes give one pack; exact pack snapshot and movement -4.');
- await adjust(3);
- const g2=await api('/commerce/group-orders',{method:'POST',token:a.token,body:{name:'Nhóm QA lốc/thùng',durationMinutes:30}});
+ assert.deepEqual(await query('SELECT delta FROM "StockMovement" WHERE reason=$1 AND "productId"=$2',['ORDER_DELIVERED:'+co.id,id]),[{delta:-1}]);
+ console.log('PASS pantry combo uses the current advertised one-box default and exact stock delta.');
+ const g2=await api('/commerce/group-orders',{method:'POST',token:a.token,body:{name:'Nhóm QA quy cách mặc định',durationMinutes:30}});
  const g2p='/commerce/group-orders/'+g2.id;
  await api(g2p+'/items/'+id,{method:'PUT',token:a.token,status:409,body:{quantity:1}});
- assert.deepEqual((await stock([id]))[id],[3,0]);
- await adjust(4);
+ assert.deepEqual((await stock([id]))[id],[0,0]);
+ await adjust(1);
  await api(g2p+'/items/'+id,{method:'PUT',token:a.token,body:{quantity:1}});
  await api(g2p+'/ready',{method:'POST',token:a.token,body:{}});
  const gq2=await api(g2p+'/quote',{method:'POST',token:a.token,body:{}});
- assert.equal(gq2.subtotal,(await query('SELECT price FROM "ProductUnit" WHERE id=$1',[pack]))[0].price);
+ assert.equal(gq2.subtotal,(await query('SELECT price FROM "ProductUnit" WHERE id=$1',[box]))[0].price);
  const g2o=await api(g2p+'/checkout',{method:'POST',token:a.token,body:{...person,...review(gq2),key:randomUUID()}});
  const g2check=await checkOrder(g2o.id,a,gq2);
- assert.equal(g2check.rows[0].unitMultiplier,4);
- assert.equal(g2check.rows[0].unitId,pack);
- assert.deepEqual((await stock([id]))[id],[4,4]);
+ assert.equal(g2check.rows[0].unitMultiplier,1);
+ assert.equal(g2check.rows[0].unitId,box);
+ assert.deepEqual((await stock([id]))[id],[1,1]);
  await change(g2o.id,'cancelled');
- assert.deepEqual((await stock([id]))[id],[4,0]);
- console.log('PASS old group API without unitId: advertised default pack, rejects 3 boxes, holds 4 and cancellation restores the hold.');
+ assert.deepEqual((await stock([id]))[id],[1,0]);
+ console.log('PASS group API without unitId uses the advertised one-box default; cancellation releases the hold.');
  await adjust(40);
  await set(id,box,1);await set(id,pack,2);
  const mix=await api('/commerce/group-orders',{method:'POST',token:a.token,body:{name:'Nhóm QA hộp và lốc',durationMinutes:30}});
@@ -176,6 +191,7 @@ async function main(){
  await set(id,box,3); // Subsequent personal cart change must not be cleaned up.
  await api(mp+'/items/'+id,{method:'PUT',token:a.token,body:{unitId:pack,quantity:1,expectedQuantity:2}});
  await api(mp+'/items/'+id,{method:'PUT',token:a.token,status:409,body:{unitId:carton,quantity:1,expectedQuantity:0}});
+ await api(mp+'/items/'+id,{method:'PUT',token:a.token,status:409,body:{unitId:pack,quantity:11,expectedQuantity:1}});
  await api(mp+'/ready',{method:'POST',token:a.token,body:{}});
  const mq=await api(mp+'/quote',{method:'POST',token:a.token,body:{}});
  const mo=await api(mp+'/checkout',{method:'POST',token:a.token,body:{...person,...review(mq),key:randomUUID()}});
@@ -185,6 +201,6 @@ async function main(){
  assert.deepEqual(Object.fromEntries((await api('/commerce/cart',{token:a.token})).map(x=>[x.unitId,x.quantity])),{[box]:3,[pack]:1});
  for(const status of ['confirmed','shipping','completed'])await change(mo.id,status);
  assert.deepEqual((await stock([id]))[id],[35,0]);
- console.log('PASS mixed-unit group copied distinct lines, rejects insufficient carton, holds/deducts 5 and preserves edited personal box line.');
+ console.log('PASS mixed-unit group copied distinct lines, rejects retired carton and insufficient pack, holds/deducts 5 and preserves edited personal box line.');
 }
 main().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>db.end());

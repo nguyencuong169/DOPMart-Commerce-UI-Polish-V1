@@ -15,6 +15,15 @@ const FEED_LIMIT = 150;
 const THREAD_LIMIT = 200;
 const read = <T>(fn: () => T): T => { try { return fn(); } catch { throw new BadRequestException('Invalid classifieds data'); } };
 const activeWhere = (now: Date): Prisma.ClassifiedPostWhereInput => ({ deletedAt: null, endedAt: null, expiresAt: { gt: now } });
+// All operations that can add an active listing serialize on the same owner key.
+async function lockOwner(tx: Prisma.TransactionClient, ownerId: string) {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'classifieds:' + ownerId}))`;
+}
+async function assertRoom(tx: Prisma.TransactionClient, ownerId: string, now: Date) {
+  const active = await tx.classifiedPost.count({ where: { ownerId, ...activeWhere(now) } });
+  if (classifiedLimitReached(active))
+    throw new HttpException(`Bạn đang có ${MAX_ACTIVE_CLASSIFIEDS} tin hiển thị. Kết thúc hoặc xóa bớt tin trước khi đăng thêm.`, HttpStatus.TOO_MANY_REQUESTS);
+}
 const publicSelect = { id: true, ownerId: true, type: true, title: true, body: true, contact: true, detail: true, createdAt: true, expiresAt: true, endedAt: true, deletedAt: true, version: true } as const;
 // Social counters ride along with every listing: totals plus whether the caller already liked it.
 const feedSelect = (actor: string) => ({
@@ -105,8 +114,10 @@ export class ClassifiedsController {
     const now = new Date();
     // Retry with the original key never creates a second listing (including after soft deletion).
     const row = await this.db.$transaction(async tx => {
+      // Lock before checking the request key: retrying the tenth post must not be rejected by the cap.
+      await lockOwner(tx, ownerId);
       const existing = await tx.classifiedPost.findUnique({ where: { ownerId_requestId: { ownerId, requestId } }, select: { id: true } });
-      if (!existing) await this.assertRoom(tx, ownerId, now);
+      if (!existing) await assertRoom(tx, ownerId, now);
       await tx.classifiedPost.createMany({ data: { ...draft, ownerId, requestId, createdAt: now, expiresAt: classifiedExpiry(now) }, skipDuplicates: true });
       return tx.classifiedPost.findUniqueOrThrow({ where: { ownerId_requestId: { ownerId, requestId } }, select: feedSelect(ownerId) });
     });
@@ -132,13 +143,6 @@ export class ClassifiedsController {
   async remove(@Headers('authorization') header: string, @Param('id') id: string, @Body() body: unknown) {
     return this.mutate(await this.actor(header), id, read(() => classifiedMutationVersion(body)), 'delete');
   }
-  private async assertRoom(tx: Prisma.TransactionClient, ownerId: string, now: Date) {
-    // Serialize per owner so two parallel posts cannot both slip under the limit.
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'classifieds:' + ownerId}))`;
-    const active = await tx.classifiedPost.count({ where: { ownerId, ...activeWhere(now) } });
-    if (classifiedLimitReached(active))
-      throw new HttpException(`Bạn đang có ${MAX_ACTIVE_CLASSIFIEDS} tin hiển thị. Kết thúc hoặc xóa bớt tin trước khi đăng thêm.`, HttpStatus.TOO_MANY_REQUESTS);
-  }
   private async mutate(actor: string, id: string, version: number, action: 'edit'|'finish'|'renew'|'delete', draft?: ReturnType<typeof classifiedDraft>) {
     const now = new Date();
     const base = { id, ownerId: actor, deletedAt: null, version };
@@ -147,7 +151,10 @@ export class ClassifiedsController {
     const data = action === 'finish' ? { endedAt: now } : action === 'renew' ? { endedAt: null, expiresAt: classifiedExpiry(now) }
       : action === 'delete' ? { deletedAt: now } : draft!;
     const result = await this.db.$transaction(async tx => {
-      if (action === 'renew') await this.assertRoom(tx, actor, now);
+      if (action === 'renew') {
+        await lockOwner(tx, actor);
+        await assertRoom(tx, actor, now);
+      }
       return tx.classifiedPost.updateMany({ where: { ...base, ...condition }, data: { ...data, version: { increment: 1 } } });
     });
     if (!result.count) {
@@ -489,6 +496,10 @@ export class ClassifiedsAdminController {
   @RequireRoles('SUPER_ADMIN', 'STORE_MANAGER')
   async restore(@Param('id') id: string, @Req() req: { staff: { id: string } }) {
     return this.db.$transaction(async tx => {
+      const owner = await tx.classifiedPost.findFirst({ where: { id, deletedAt: { not: null } }, select: { ownerId: true } });
+      if (!owner) throw new NotFoundException('Listing not found');
+      await lockOwner(tx, owner.ownerId);
+      // A concurrent restore may have completed while waiting for the owner lock.
       const post = await tx.classifiedPost.findFirst({
         where: { id, deletedAt: { not: null } },
         select: { ownerId: true, title: true, deletedAt: true, endedAt: true, expiresAt: true, version: true },
@@ -499,12 +510,15 @@ export class ClassifiedsAdminController {
         select: { action: true }, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 1,
       });
       if (!removedByManagement(latest.map(a => a.action), id)) throw new ConflictException('Listing was not removed by management');
+      const now = new Date();
+      // Ended/expired history does not consume an active slot.
+      const status = classifiedStatus({ ...post, deletedAt: null }, now);
+      if (status === 'active') await assertRoom(tx, post.ownerId, now);
       const updated = await tx.classifiedPost.updateMany({
         where: { id, deletedAt: post.deletedAt, version: post.version },
         data: { deletedAt: null, version: { increment: 1 } },
       });
       if (!updated.count) throw new NotFoundException('Listing not found');
-      const status = classifiedStatus({ ...post, deletedAt: null }, new Date());
       await tx.auditLog.create({ data: { staffId: req.staff.id, action: CLASSIFIED_RESTORED_ACTION + id } });
       await tx.customerNotification.create({ data: {
         customerId: post.ownerId, kind: 'classified_restored',

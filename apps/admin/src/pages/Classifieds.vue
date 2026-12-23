@@ -75,7 +75,8 @@ async function restore(post: ReportedPost) {
         : result.status === 'ended' ? 'Đã hoàn tác gỡ tin. Tin đã kết thúc và chưa hiển thị lại.'
           : 'Đã hoàn tác gỡ tin');
   } catch (e) {
-    showToast(e instanceof AdminRequestError && e.status === 409 ? 'Tin do người đăng tự xóa, không khôi phục được' : 'Chưa khôi phục được tin. Thử lại sau.', 'coral');
+    showToast(e instanceof AdminRequestError && e.status === 429 ? 'Người đăng đã có 10 tin đang hiển thị, chưa thể khôi phục.'
+      : e instanceof AdminRequestError && e.status === 409 ? 'Tin do người đăng tự xóa, không khôi phục được' : 'Chưa khôi phục được tin. Thử lại sau.', 'coral');
   } finally {
     restoringId.value = '';
     await load();
