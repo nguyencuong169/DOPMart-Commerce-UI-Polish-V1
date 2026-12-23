@@ -79,6 +79,10 @@ function selection(b: any) {
   const extracted = (b.productIds as string[]).map(cartProductIdFromSelectionKey);
   return { productId: { in: [...new Set<string>(extracted)] } };
 }
+/** Stable codes let every storefront explain why an order could not go through. */
+const stockShort = () => new ConflictException({ code: "INSUFFICIENT_STOCK", message: "Có món đã hết hoặc không đủ hàng. Kiểm tra lại đơn trước khi xác nhận." });
+const productUnavailable = () => new ConflictException({ code: "PRODUCT_UNAVAILABLE", message: "Có món đã ngừng bán. Kiểm tra lại đơn trước khi xác nhận." });
+const storeClosed = () => new ConflictException({ code: "STORE_CLOSED", message: "Gian hàng liên kết hiện đang tạm nghỉ hoặc ngoài giờ mở bán." });
 const activeGroupCheckouts = new Set<string>();
 const sales = ["SUPER_ADMIN", "STORE_MANAGER", "SALES_STAFF"];
 const managers = ["SUPER_ADMIN", "STORE_MANAGER", "PRODUCT_MANAGER"];
@@ -262,7 +266,7 @@ async function reserveInventory(tx: Prisma.TransactionClient, deductions: Map<st
   for (const [productId, quantity] of deductions) {
     const current = await tx.inventory.findUnique({ where: { productId } });
     if (!current || current.quantity - current.reservedQuantity < quantity)
-      throw new ConflictException("Insufficient stock");
+      throw stockShort();
     const changed = await tx.inventory.updateMany({
       where: { productId, quantity: current.quantity, reservedQuantity: current.reservedQuantity },
       data: { reservedQuantity: { increment: quantity } },
@@ -666,11 +670,11 @@ export class CommerceController {
     if (!isCombo) {
       const prod = await this.db.product.findFirst({
         where: { id: productId, active: true, category: { not: "combo" } },
-        include: { partnerStore: true },
+        include: { partnerStore: true, inventory: true, units: true },
       });
       if (!prod) throw new NotFoundException();
       if (prod.partnerStore && !partnerStoreIsOpen(prod.partnerStore)) {
-        throw new ConflictException("Gian hàng liên kết hiện đang tạm nghỉ hoặc ngoài giờ mở bán.");
+        throw storeClosed();
       }
       if (unitId) {
         const unit = await this.db.productUnit.findFirst({
@@ -678,6 +682,22 @@ export class CommerceController {
           select: { id: true },
         });
         if (!unit) throw new BadRequestException("Invalid product unit");
+      }
+      // Raising a line past what is on the shelf is refused here; lowering one never is, so a line
+      // that outgrew stock after a sale can still be trimmed. Checkout re-checks stock regardless.
+      const saleUnit = resolveSaleUnit(prod, unitId);
+      const inCart = (await this.db.cartItem.findUnique({
+        where: { customerId_productId_unitId: { customerId, productId, unitId } },
+        select: { quantity: true },
+      }))?.quantity ?? 0;
+      if (saleUnit && quantity > inCart) {
+        const onShelf = Math.max(0, (prod.inventory?.quantity ?? 0) - (prod.inventory?.reservedQuantity ?? 0));
+        const room = Math.floor(onShelf / saleUnit.multiplier);
+        if (quantity > room)
+          throw new ConflictException({
+            code: "INSUFFICIENT_STOCK",
+            message: room > 0 ? `Chỉ còn ${room} ${saleUnit.name || "sản phẩm"} trong kho.` : "Sản phẩm đã hết hàng.",
+          });
       }
     }
     return this.db.cartItem.upsert({
@@ -726,11 +746,11 @@ export class CommerceController {
         continue;
       }
       if (!i.product.active || i.product.category === "combo")
-        throw new ConflictException("Inactive product");
+        throw productUnavailable();
       if (i.product.partnerStore && !partnerStoreIsOpen(i.product.partnerStore, now))
-        throw new ConflictException("Gian hàng liên kết hiện đang tạm nghỉ hoặc ngoài giờ mở bán.");
+        throw storeClosed();
       const unit = resolveSaleUnit(i.product,i.unitId);
-      if(!unit)throw new ConflictException("Sale unit unavailable");
+      if(!unit)throw productUnavailable();
       const unitPrice = unit.price;
       const multiplier = unit.multiplier;
       lines.push({
@@ -797,7 +817,7 @@ export class CommerceController {
     const available = new Map(stocks.map((i) => [i.productId, i.quantity - i.reservedQuantity]));
     for (const [id, qty] of deductions)
       if (qty > (available.get(id) ?? 0))
-        throw new ConflictException("Insufficient stock");
+        throw stockShort();
     const costRows = await tx.product.findMany({
       where: { id: { in: [...deductions.keys()] } },
       select: { id: true, name: true, costPrice: true, costKnown: true },
@@ -960,7 +980,7 @@ export class CommerceController {
       if (!item.product.active || item.product.category === "combo")
         throw new ConflictException("A product is unavailable");
       if (item.product.partnerStore && !partnerStoreIsOpen(item.product.partnerStore, now))
-        throw new ConflictException("Gian hàng liên kết hiện đang tạm nghỉ hoặc ngoài giờ mở bán.");
+        throw storeClosed();
       const sale=resolveSaleUnit(item.product,item.unitId);
       if(!sale)throw new ConflictException("Group sale unit unavailable");
       lines.push({productId:item.productId,quantity:item.quantity,unitPrice:sale.price,
@@ -1005,7 +1025,7 @@ export class CommerceController {
     );
     for (const [productId, quantity] of deductions)
       if (quantity > (available.get(productId) ?? 0))
-        throw new ConflictException("Insufficient stock");
+        throw stockShort();
     if (!includeCost) return { managed, lines, snapshots, subtotal, deductions };
     const costRows = await tx.product.findMany({
       where: { id: { in: [...deductions.keys()] } },
@@ -1296,7 +1316,7 @@ export class CommerceController {
               include:{partnerStore:true,units:{orderBy:[{sortOrder:"asc"},{id:"asc"}]}}});
             if(!product&&quantity)throw new NotFoundException("Product unavailable");
             if(quantity&&product?.partnerStore&&!partnerStoreIsOpen(product.partnerStore))
-              throw new ConflictException("Gian hàng liên kết hiện đang tạm nghỉ hoặc ngoài giờ mở bán.");
+              throw storeClosed();
             const sale=product?resolveSaleUnit(product,requested):null;
             if(!sale&&quantity)throw new ConflictException("Group sale unit unavailable");
             // Existing no-unit group rows still mean the advertised default, and are edited in place.

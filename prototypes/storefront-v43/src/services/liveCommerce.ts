@@ -47,14 +47,16 @@ export function createLiveCommerce(base:string, storage:Storage, request=fetch) 
   if(!res.ok){
    const detail=await res.json().catch(()=>null)
    const voucherMessage=['VOUCHER_NO_BENEFIT','VOUCHER_MINIMUM_NOT_MET','VOUCHER_NOT_FOUND','VOUCHER_PAUSED','VOUCHER_NOT_STARTED','VOUCHER_EXPIRED','VOUCHER_EXHAUSTED','VOUCHER_SCOPE'].includes(detail?.code)&&typeof detail?.message==='string'
-   const message=voucherMessage?detail.message:res.status===401?'Thông tin đăng nhập không hợp lệ hoặc phiên đã hết hạn.':
+   // Reasons an order cannot go through are worded by the API so the shopper learns what to fix.
+   const orderReason=['INSUFFICIENT_STOCK','PRODUCT_UNAVAILABLE','STORE_CLOSED'].includes(detail?.code)&&typeof detail?.message==='string'
+   const message=voucherMessage||orderReason?detail.message:res.status===401?'Thông tin đăng nhập không hợp lệ hoặc phiên đã hết hạn.':
     res.status===429?'Thử lại sau ít phút.':res.status===409?'Dữ liệu đã thay đổi hoặc thao tác chưa thực hiện được.':
     res.status===400?(
      ['VOUCHER_NO_BENEFIT','VOUCHER_MINIMUM_NOT_MET'].includes(detail?.code)&&typeof detail.message==='string'
       ?detail.message:'Kiểm tra lại thông tin, số lượng hoặc mã giảm giá.'
     ):
     res.status===404?'Không tìm thấy dữ liệu.':'Chưa kết nối được API. Hãy thử lại.'
-   throw Object.assign(new Error(message),{status:res.status,detail:detail?.message})
+   throw Object.assign(new Error(message),{status:res.status,detail:detail?.message,code:orderReason?detail.code:undefined})
   }
   return res.json() as Promise<T>
  }

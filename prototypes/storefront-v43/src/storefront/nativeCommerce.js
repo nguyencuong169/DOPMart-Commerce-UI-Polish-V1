@@ -1058,7 +1058,7 @@ export function createNativeCommerce({api,panel,go,registerSellerLeave,deferSell
     rememberReceipt(null)
     pending=null;quote=null;busy=false
     if(origin!==view)return
-    personalReviewNotice='Đơn chưa được tạo. Kiểm tra lại giá và ưu đãi, rồi xác nhận lại.'
+    personalReviewNotice=e.code?e.message:'Đơn chưa được tạo. Kiểm tra lại giá và ưu đãi, rồi xác nhận lại.'
     if(e.status!==401)return checkout(true)
    }
    busy=false

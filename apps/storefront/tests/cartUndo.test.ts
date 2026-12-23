@@ -29,6 +29,7 @@ describe('cart error copy',()=>{
     expect(cartErrorMessage(Error('API 409'))).toMatch(/không đủ hàng/);
     expect(cartErrorMessage(Error('API 401'))).toMatch(/đăng nhập/);
     expect(cartErrorMessage(Error('API 404'))).toMatch(/không còn bán/);
+  expect(cartErrorMessage(Object.assign(Error('API 409'),{customerMessage:'Chỉ còn 2 Chai trong kho.'}))).toBe('Chỉ còn 2 Chai trong kho.');
     expect(cartErrorMessage(new TypeError('Failed to fetch'))).toMatch(/mạng/);
     expect(cartErrorMessage(Error('API 500'))).not.toMatch(/API|500/);
   });

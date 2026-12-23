@@ -175,7 +175,7 @@ export async function request<T>(path: string, method = 'GET', body?: unknown, s
       status: r.status,
       reason: detail?.code,
       customerMessage: (sellerPath || prepaidPath) && typeof detail?.message === 'string' ? detail.message
-        : ['VOUCHER_NO_BENEFIT','VOUCHER_MINIMUM_NOT_MET','VOUCHER_NOT_FOUND','VOUCHER_PAUSED','VOUCHER_NOT_STARTED','VOUCHER_EXPIRED','VOUCHER_EXHAUSTED','VOUCHER_SCOPE'].includes(detail?.code) && typeof detail?.message === 'string' ? detail.message : undefined,
+        : ['VOUCHER_NO_BENEFIT','VOUCHER_MINIMUM_NOT_MET','VOUCHER_NOT_FOUND','VOUCHER_PAUSED','VOUCHER_NOT_STARTED','VOUCHER_EXPIRED','VOUCHER_EXHAUSTED','VOUCHER_SCOPE','INSUFFICIENT_STOCK','PRODUCT_UNAVAILABLE','STORE_CLOSED'].includes(detail?.code) && typeof detail?.message === 'string' ? detail.message : undefined,
     });
   }
   const result = await r.json() as T;
