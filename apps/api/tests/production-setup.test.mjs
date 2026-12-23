@@ -49,17 +49,18 @@ test('DB profile switch preserves local connection in disposable environment and
     const cwd = join(root, 'apps', 'api');
     mkdirSync(cwd, { recursive: true });
     const file = join(cwd, '.env');
-    const local = 'postgresql://test:p%24%26@localhost:5432/dopmart-local?schema=public';
+    const local = 'postgresql://test:p%24%26@127.0.0.1:1/dopmart-local?schema=public';
     writeFileSync(file, `DATABASE_URL=${local}\nOTHER=preserved\n`);
     function run(target, expect = 0) {
-      const result = spawnSync(process.execPath, ['--experimental-strip-types', dbSwitch, target], { cwd, env: safeEnv, encoding: 'utf8', timeout: 10000 });
+      const runtimeEnv = { ...safeEnv }; delete runtimeEnv.DATABASE_URL;
+      const result = spawnSync(process.execPath, ['--experimental-strip-types', dbSwitch, target], { cwd, env: runtimeEnv, encoding: 'utf8', timeout: 10000 });
       assert.equal(result.status, expect, result.stderr);
       return result.stdout;
     }
     run('prod');
     const prod = local.replace('dopmart-local', 'dopmart-production');
     assert.ok(readFileSync(file, 'utf8').includes(`DATABASE_URL=${prod}\n`));
-    assert.match(run('status'), /Active DB name\s*: dopmart-production/);
+    assert.match(run('status', 1), /Active DB name\s*: dopmart-production/);
     run('local');
     const restored = readFileSync(file, 'utf8');
     assert.ok(restored.includes(`DATABASE_URL=${local}\n`));
@@ -90,5 +91,23 @@ test('production setup profile uses the validated explicit URL, not a stale save
     assert.ok(content.includes(`DATABASE_URL_PRODUCTION=${selected}\n`));
     assert.ok(content.includes(`DATABASE_URL_LOCAL=${local}\n`));
     assert.ok(content.includes('OTHER=preserved\n'));
+  } finally { rmSync(root,{recursive:true,force:true}); }
+});
+
+test('status reports the API process override instead of the saved production URL, without credentials', () => {
+  const root = mkdtempSync(join(tmpdir(), 'dopmart-status-'));
+  try {
+    const cwd = join(root, 'apps', 'api');
+    mkdirSync(cwd, {recursive:true});
+    writeFileSync(join(cwd,'.env'), 'DATABASE_URL=postgresql://test:secret_value@127.0.0.1:1/dopmart-production?schema=public\n');
+    const override = 'postgresql://test:override_secret@127.0.0.1:1/dopmart-local?schema=public';
+    const result = spawnSync(process.execPath, ['--experimental-strip-types',dbSwitch,'status'], {
+      cwd, env:{...safeEnv,DATABASE_URL:override}, encoding:'utf8', timeout:10000
+    });
+    assert.equal(result.status,1);
+    assert.match(result.stdout,/Active DB name\s*: dopmart-local/);
+    assert.match(result.stdout,/DB trong \.env API\s*: dopmart-production/);
+    assert.match(result.stderr,/ghi đè/);
+    assert.doesNotMatch(result.stdout+result.stderr,/secret_value|override_secret/);
   } finally { rmSync(root,{recursive:true,force:true}); }
 });
