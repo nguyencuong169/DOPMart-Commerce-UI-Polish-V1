@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 const api = fileURLToPath(new URL('../', import.meta.url));
 const setup = join(api, 'prisma/db-setup-production.ts');
 const dbSwitch = join(api, 'prisma/db-switch.ts');
-const safeEnv = { ...process.env, DATABASE_URL: '', DATABASE_URL_PRODUCTION: '', DOPMART_PROD_DB_NAME: '', DOPMART_CONFIRM_PROD_RESET: '' };
+const safeEnv = { ...process.env, DATABASE_URL: '', DATABASE_URL_PRODUCTION: '', DATABASE_ADMIN_URL: '', DOPMART_PROD_DB_NAME: '', DOPMART_CONFIRM_PROD_RESET: '' };
 const productionUrl = 'postgresql://test:test@127.0.0.1:1/dopmart-production?schema=public';
 function refuse(args, env, expected) {
   const result = spawnSync(process.execPath, ['--import', 'tsx', setup, ...args], { cwd: api, env: { ...safeEnv, ...env }, encoding: 'utf8', timeout: 10000 });
@@ -23,6 +23,21 @@ test('production bootstrap rejects reset, wrong database and implicit remote pro
   refuse([], { DATABASE_URL_PRODUCTION: productionUrl, DOPMART_PROD_DB_NAME: 'dopmart-local' }, /chỉ chấp nhận database dopmart-production/);
   refuse([], { DATABASE_URL_PRODUCTION: productionUrl.replace('dopmart-production', 'dopmart-local') }, /phải trỏ đúng database/);
   refuse([], { DATABASE_URL: 'postgresql://test:test@remote.invalid/dopmart-local' }, /DATABASE_URL_PRODUCTION rõ ràng/);
+});
+
+test('privileged bootstrap rejects different server, wrong maintenance DB, query overrides and malformed CLI flags', () => {
+  const env = { DATABASE_URL_PRODUCTION: productionUrl };
+  const adminUrl = 'postgresql://admin:test@127.0.0.1:1/postgres';
+  refuse([], { ...env, DATABASE_ADMIN_URL: adminUrl.replace(':1/', ':2/') }, /cùng host và port/);
+  refuse([], { ...env, DATABASE_ADMIN_URL: adminUrl.replace('127.0.0.1', 'remote.invalid') }, /cùng host và port/);
+  refuse([], { ...env, DATABASE_ADMIN_URL: adminUrl.replace('/postgres', '/template1') }, /database quản trị postgres/);
+  refuse([], { ...env, DATABASE_ADMIN_URL: `${adminUrl}?host=remote.invalid` }, /tham số kết nối không được hỗ trợ/);
+  refuse([], { DATABASE_URL_PRODUCTION: `${productionUrl}&user=postgres` }, /tham số kết nối không được hỗ trợ/);
+  refuse(['--admin-url'], env, /Thiếu URL/);
+  refuse(['--admin-url='], env, /Thiếu URL/);
+  refuse(['--admin-url', adminUrl.replace(':1/', ':2/')], env, /cùng host và port/);
+  refuse([`--admin-url=${adminUrl.replace(':1/', ':2/')}`], env, /cùng host và port/);
+  refuse(['--admin-url', adminUrl, `--admin-url=${adminUrl}`], env, /Chỉ cung cấp một tham số/);
 });
 
 test('DB profile switch preserves local connection in disposable environment and refuses identical production profile', () => {

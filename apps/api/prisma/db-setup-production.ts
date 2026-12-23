@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { execFileSync } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -19,15 +20,44 @@ const PRODUCTION_ACCOUNTS = [
   { kind: 'User',  role: 'CUSTOMER',      name: 'AnhLTN_user',  email: 'anhltn_user@dopmart.vn' },
 ] as const;
 
-function buildProductionUrl(rawUrl: string | undefined): { url: string; dbName: string } {
+function quoteIdent(ident: string): string {
+  return `"${ident.replaceAll('"', '""')}"`;
+}
+
+// An explicit admin URL may only create the intended database on the same server.
+// Reject routing/identity overrides in query parameters; keep TLS configuration supported.
+const connectionOptions = new Set(['schema', 'ssl', 'sslmode', 'sslcert', 'sslkey', 'sslrootcert', 'uselibpqcompat', 'application_name', 'connect_timeout']);
+function parseConnection(raw: string, label: string): URL {
+  let parsed: URL;
+  try { parsed = new URL(raw); } catch { throw new Error(`${label} phải là URL PostgreSQL hợp lệ.`); }
+  if (!['postgresql:', 'postgres:'].includes(parsed.protocol) || !parsed.hostname || !parsed.username || parsed.hash)
+    throw new Error(`${label} phải có host và tài khoản PostgreSQL rõ ràng.`);
+  for (const [key, value] of parsed.searchParams) {
+    if (!connectionOptions.has(key) || (key === 'schema' && value !== 'public'))
+      throw new Error(`${label} có tham số kết nối không được hỗ trợ hoặc schema khác public.`);
+  }
+  return parsed;
+}
+
+function getAdminUrlArg(): string | undefined {
+  const args = process.argv.slice(2);
+  const inline = args.filter(a => a.startsWith('--admin-url='));
+  const separated = args.filter(a => a === '--admin-url');
+  if (inline.length + separated.length > 1) throw new Error('Chỉ cung cấp một tham số --admin-url.');
+  if (inline.length || separated.length) {
+    const value = (inline.length ? inline[0].slice('--admin-url='.length) : args[args.indexOf('--admin-url') + 1])?.trim();
+    if (!value || value.startsWith('--')) throw new Error('Thiếu URL PostgreSQL cho --admin-url.');
+    return value;
+  }
+  return process.env.DATABASE_ADMIN_URL?.trim() || undefined;
+}
+
+function buildProductionUrl(rawUrl: string | undefined) {
   const base = rawUrl?.trim();
   if (!base) {
     throw new Error('DATABASE_URL (hoặc DATABASE_URL_PRODUCTION) chưa được cấu hình trong apps/api/.env');
   }
-  const parsed = new URL(base);
-  if (!['postgresql:', 'postgres:'].includes(parsed.protocol)) {
-    throw new Error('DATABASE_URL phải là chuỗi kết nối PostgreSQL hợp lệ.');
-  }
+  const parsed = parseConnection(base, 'DATABASE_URL');
   const targetName = TARGET_DB_NAME;
   if (process.env.DOPMART_PROD_DB_NAME?.trim() && process.env.DOPMART_PROD_DB_NAME.trim() !== targetName)
     throw new Error('Production setup chỉ chấp nhận database dopmart-production.');
@@ -38,18 +68,57 @@ function buildProductionUrl(rawUrl: string | undefined): { url: string; dbName: 
     throw new Error('Phải cấu hình DATABASE_URL_PRODUCTION rõ ràng khi dùng PostgreSQL từ xa.');
   }
   parsed.pathname = `/${encodeURIComponent(targetName)}`;
-  if (!parsed.searchParams.has('schema')) {
-    parsed.searchParams.set('schema', 'public');
-  }
-  return { url: parsed.href, dbName: targetName };
+  if (!parsed.searchParams.has('schema')) parsed.searchParams.set('schema', 'public');
+  return { url: parsed.href, dbName: targetName, appUser: decodeURIComponent(parsed.username), host: parsed.hostname, port: parsed.port || '5432' };
+}
+
+type ProductionTarget = ReturnType<typeof buildProductionUrl>;
+function validateAdminUrl(raw: string | undefined, target: ProductionTarget): string | undefined {
+  if (!raw) return undefined;
+  const admin = parseConnection(raw, 'DATABASE_ADMIN_URL');
+  if (admin.hostname.toLowerCase() !== target.host.toLowerCase() || (admin.port || '5432') !== target.port)
+    throw new Error('DATABASE_ADMIN_URL phải cùng host và port với DATABASE_URL_PRODUCTION.');
+  if (admin.pathname !== '/postgres') throw new Error('DATABASE_ADMIN_URL phải trỏ tới database quản trị postgres.');
+  return admin.href;
 }
 
 function dbClient(connectionString: string) {
   return new Client({ connectionString, connectionTimeoutMillis: 8000 });
 }
 
-async function ensureDatabaseExists(url: string, dbName: string) {
-  const probe = dbClient(url);
+async function createDatabaseWithUrl(rawUrl: string, target: ProductionTarget) {
+  const admin = new URL(rawUrl);
+  admin.pathname = '/postgres';
+  const server = dbClient(admin.href);
+  try {
+    await server.connect();
+    try {
+      await server.query(`CREATE DATABASE ${quoteIdent(target.dbName)} WITH OWNER = ${quoteIdent(target.appUser)} ENCODING 'UTF8' TEMPLATE template0`);
+      console.log(`Đã tạo database mới: ${target.dbName}`);
+    } catch (error) {
+      // A concurrent creator is allowed; the application connection verifies ownership before seeding.
+      if ((error as { code?: string }).code !== '42P04') throw error;
+    }
+  } finally {
+    await server.end();
+  }
+}
+
+function tryCreateDatabaseViaLocalPsql(target: ProductionTarget): boolean {
+  if (!['localhost', '127.0.0.1', '[::1]'].includes(target.host.toLowerCase())) return false;
+  // Never infer a different cluster from a Unix socket or invoke sudo. Use only
+  // the explicitly configured host/port and existing noninteractive psql credentials.
+  const host = target.host.replace(/^\[|\]$/g, '');
+  const sql = `CREATE DATABASE ${quoteIdent(target.dbName)} WITH OWNER = ${quoteIdent(target.appUser)} ENCODING 'UTF8' TEMPLATE template0;`;
+  try {
+    execFileSync('psql', ['-X', '-w', '-U', 'postgres', '-h', host, '-p', target.port, '-v', 'ON_ERROR_STOP=1', '-d', 'postgres', '-c', sql], { stdio: 'pipe', timeout: 8000 });
+    console.log(`Đã tạo database mới: ${target.dbName}`);
+    return true;
+  } catch { return false; }
+}
+
+async function ensureDatabaseExists(target: ProductionTarget, adminUrl?: string) {
+  const probe = dbClient(target.url);
   try {
     await probe.connect();
     return probe;
@@ -58,28 +127,25 @@ async function ensureDatabaseExists(url: string, dbName: string) {
     if ((error as { code?: string }).code !== '3D000') throw error;
   }
 
-  const admin = new URL(url);
-  admin.pathname = '/postgres';
-  const server = dbClient(admin.href);
-  try {
-    await server.connect();
+  if (adminUrl) {
+    await createDatabaseWithUrl(adminUrl, target);
+  } else {
     try {
-      await server.query(`CREATE DATABASE "${dbName.replaceAll('"', '""')}" ENCODING 'UTF8' TEMPLATE template0`);
-      console.log(`Đã tạo database mới: ${dbName}`);
+      await createDatabaseWithUrl(target.url, target);
     } catch (error) {
-      const code = (error as { code?: string }).code;
-      if (code === '42501') {
-        throw new Error(`Role PostgreSQL chưa có quyền CREATEDB. Hãy tạo DB "${dbName}" trong pgAdmin rồi chạy lại.`);
+      if ((error as { code?: string }).code !== '42501') throw error;
+      if (!tryCreateDatabaseViaLocalPsql(target)) {
+        throw new Error(
+          `Role PostgreSQL chưa có quyền CREATEDB. Thêm DATABASE_ADMIN_URL (tài khoản quản trị cùng host/port, database postgres) vào apps/api/.env rồi chạy lại npm run db:setup:production, ` +
+          `hoặc tạo DB trống trong pgAdmin: CREATE DATABASE ${quoteIdent(target.dbName)} WITH OWNER = ${quoteIdent(target.appUser)} ENCODING 'UTF8' TEMPLATE template0;`
+        );
       }
-      if (code !== '42P04') throw error;
     }
-  } finally {
-    await server.end();
   }
 
-  const created = dbClient(url);
-  await created.connect();
-  return created;
+  // Never seed with the privileged admin connection; verify the app role owns the DB.
+  const created = dbClient(target.url);
+  try { await created.connect(); return created; } catch (error) { await created.end().catch(() => undefined); throw error; }
 }
 
 function createProductionLoginReport(dbName: string) {
@@ -138,14 +204,16 @@ async function main() {
     throw new Error('Không hỗ trợ reset database production. Script chỉ khởi tạo database trống.');
 
   const sourceUrl = process.env.DATABASE_URL_PRODUCTION?.trim() || process.env.DATABASE_URL;
-  const { url, dbName } = buildProductionUrl(sourceUrl);
+  const target = buildProductionUrl(sourceUrl);
+  const { dbName } = target;
+  const adminUrl = validateAdminUrl(getAdminUrlArg(), target);
   ensureSetupClient();
 
   const ddl = readFileSync(resolve('prisma/ddl.sql'), 'utf8');
   const dml = readFileSync(resolve('prisma/dml.production.sql'), 'utf8');
   const report = createProductionLoginReport(dbName);
 
-  const db = await ensureDatabaseExists(url, dbName);
+  const db = await ensureDatabaseExists(target, adminUrl);
   try {
     const { rows: [lock] } = await db.query('SELECT pg_try_advisory_lock(742019, 31) AS held');
     if (!lock.held) throw new Error('Một tiến trình khởi tạo dopmart-production khác đang chạy.');

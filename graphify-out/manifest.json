@@ -2220,9 +2220,9 @@
     "semantic_hash": ""
   },
   "package.json": {
-    "mtime": 1797995741.8307493,
-    "seen": 1797995954.204739,
-    "ast_hash": "0639b468d449e8603e0d0975b189bb4c",
+    "mtime": 1797998242.5741255,
+    "seen": 1797998298.3992746,
+    "ast_hash": "5c1b897d517e049af14495c422da825b",
     "semantic_hash": ""
   },
   "qa/acceptance.mjs": {
@@ -2736,9 +2736,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1797995832.0956056,
-    "seen": 1797995954.2083364,
-    "ast_hash": "7f0bbda4578f56889df6c32f6958fa7c",
+    "mtime": 1797998242.5742157,
+    "seen": 1797998298.4019766,
+    "ast_hash": "e40a08138a94117b7e686ba420b2dbdf",
     "semantic_hash": ""
   },
   "SETUP_AND_TEST_GUIDE.md": {
@@ -8724,9 +8724,9 @@
     "semantic_hash": ""
   },
   "apps/api/prisma/db-setup-production.ts": {
-    "mtime": 1797995832.056733,
-    "seen": 1797995954.2030165,
-    "ast_hash": "87ed7eaa9776425b027bf2e3131b5db0",
+    "mtime": 1797998242.5734575,
+    "seen": 1797998298.3950725,
+    "ast_hash": "1b7f5f1f331698a6b856f8ef85e96889",
     "semantic_hash": ""
   },
   "apps/api/prisma/db-switch.ts": {
@@ -8742,9 +8742,9 @@
     "semantic_hash": ""
   },
   "apps/api/tests/production-setup.test.mjs": {
-    "mtime": 1797995911.4980385,
-    "seen": 1797995954.203158,
-    "ast_hash": "275f70810625ccc259677b07c171700f",
+    "mtime": 1797998257.5451531,
+    "seen": 1797998298.395217,
+    "ast_hash": "86200b91081ebfeb0dee85e133f8612b",
     "semantic_hash": ""
   },
   "graphify-out/converted/KHBD_TiengViet_3A5_Thang1_SongNgu_d31c7bb8.md": {
