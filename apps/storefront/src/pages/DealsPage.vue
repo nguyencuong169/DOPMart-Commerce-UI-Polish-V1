@@ -14,7 +14,7 @@ import { useBrowseBasket } from "../composables/useBrowseBasket";
 import EmptyState from "../components/common/EmptyState.vue";
 import ProductGrid from "../components/ProductGrid.vue";
 import VoucherCard, { type VoucherItem } from "../components/deals/VoucherCard.vue";
-import { ArrowDown, ArrowRight, Check, Ticket } from "@lucide/vue";
+import { ArrowDown, ArrowRight, Check, Gift, Ticket } from "@lucide/vue";
 import DealsFilter from "../components/deals/DealsFilter.vue";
 import { contentArtwork } from "../utils/productArtwork";
 import SectionHeader from "../components/common/SectionHeader.vue";
@@ -383,7 +383,14 @@ const snackArtwork = contentArtwork("premium-snack-mobile.webp");
             </div>
           </div>
 
-          <RouterLink v-if="showPrepaidCards" class="purchase-text-link" to="/prepaid">Thẻ trả trước DOP Mart <ArrowRight :size="16" aria-hidden="true" /></RouterLink>
+          <RouterLink class="deals-prepaid" to="/prepaid">
+            <Gift :size="28" aria-hidden="true" />
+            <span>
+              <strong>Thẻ trả trước DOP Mart</strong>
+              <small>Mua để dùng dần, gửi tặng đồng nghiệp hoặc nhận thẻ bằng mã.</small>
+            </span>
+            <span class="deals-prepaid-action">Xem thẻ <ArrowRight :size="17" aria-hidden="true" /></span>
+          </RouterLink>
           <div
             v-if="vouchersLoading"
             class="commerce27-voucher-loading"
@@ -401,7 +408,7 @@ const snackArtwork = contentArtwork("premium-snack-mobile.webp");
             action-label="Thử lại"
             @action="loadVouchers"
           />
-          <div v-else-if="vouchers.length" class="voucher-strip" tabindex="0" role="region" :aria-label="'Danh sách ' + vouchers.length + ' mã ưu đãi, cuộn ngang để xem thêm'">
+          <div v-else-if="vouchers.length" class="voucher-strip" role="region" :aria-label="'Danh sách ' + vouchers.length + ' mã ưu đãi'">
             <VoucherCard
               v-for="v in vouchers"
               :key="v.code"

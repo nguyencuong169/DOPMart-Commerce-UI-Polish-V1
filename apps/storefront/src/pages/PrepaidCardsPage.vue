@@ -291,8 +291,9 @@ async function copyGift(code: string) {
       <header class="prepaid-hero">
         <div>
           <p class="prepaid-kicker"><Sparkles v-if="superVoucher" :size="16" aria-hidden="true" /> {{ superVoucher ? "DOP MART · SUPER VOUCHER" : "DOP MART · THẺ TRẢ TRƯỚC" }}</p>
-          <h1 id="prepaid-title">{{ v3 ? "Tặng chút vui." : v2 ? "Tặng niềm vui." : "Thẻ trả trước" }}</h1>
-          <p>{{ superVoucher ? "Mua cho mình hoặc tặng đồng nghiệp. Dùng số dư để mua hàng tại DOP Mart." : "Tặng đồng nghiệp hoặc giữ số dư để mua món của DOP Mart. Thẻ tách riêng khỏi mã giảm giá." }}</p>
+          <h1 id="prepaid-title">{{ v3 ? "Tặng chút vui." : v2 ? "Tặng niềm vui." : "Thẻ trả trước DOP Mart" }}</h1>
+          <p v-if="!v2 && !v3">Mua một lần, dùng dần cho các đơn hàng DOP Mart hoặc gửi tặng đồng nghiệp.</p>
+          <p v-else>{{ superVoucher ? "Mua cho mình hoặc tặng đồng nghiệp. Dùng số dư để mua hàng tại DOP Mart." : "Tặng đồng nghiệp hoặc giữ số dư để mua món của DOP Mart. Thẻ tách riêng khỏi mã giảm giá." }}</p>
         </div>
         <div v-if="v3" class="prepaid-gift-illustration" aria-hidden="true">
           <span class="prepaid-ribbon"></span>
