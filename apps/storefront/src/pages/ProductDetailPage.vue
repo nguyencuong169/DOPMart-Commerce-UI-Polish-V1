@@ -188,7 +188,7 @@ function pairArtwork(item:Product) {
 }
 const pairChoices = computed(() => {
   const item=p.value;
-  if (!item) return [];
+  if (!item || (!v2 && item.category === "combo")) return [];
   const suggestions=recommendations(products,{mode:"pair",anchor:[item],limit:3});
   if (!v2 || item.category!=='snacks') return suggestions;
   const drink=products.find(x=>x.id==='sku-07617' && stockLimit(x)>0);

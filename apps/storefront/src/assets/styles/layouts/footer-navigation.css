@@ -811,3 +811,19 @@
   border:1px solid currentColor; border-radius:999px;
   text-decoration:underline; text-underline-offset:.18em;
 }
+
+/* V1 compact footer: group related shopping links in two columns rather
+   than making the entire footer as tall as the category list. */
+@media (min-width:960px) {
+  .site-footer.commerce-footer.v1-footer-compact { padding:18px 0 10px; }
+  .v1-footer-compact .footer-inner { grid-template-columns:minmax(0,.9fr) minmax(0,1.5fr) minmax(0,1fr) minmax(0,1.05fr); gap:clamp(12px,1.7vw,22px); }
+  .v1-footer-compact .footer-shop nav { grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 10px; }
+  .v1-footer-compact .footer-group summary { min-height:24px; }
+  .v1-footer-compact .footer-group nav :is(a,button) { min-height:24px; padding-block:2px; font-size:14px; overflow-wrap:anywhere; }
+  .v1-footer-compact .footer-bottom { margin-top:10px; padding-top:8px; }
+}
+@media (max-width:959px) {
+  .site-footer.commerce-footer.v1-footer-compact { padding-top:12px; }
+  .v1-footer-compact .footer-brand-group { padding-bottom:8px; }
+  .v1-footer-compact .footer-bottom { padding-top:8px; }
+}

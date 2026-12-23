@@ -127,7 +127,7 @@ test('footer: group ordering is reachable, categories match the catalog, text is
   await footer.scrollIntoViewIfNeeded();
 
   await expect(footer.getByRole('navigation', { name: 'Mua sắm' }).getByRole('link')).toHaveText(
-    ['Tất cả sản phẩm', 'Đồ uống', 'Snack', 'Mì & Ăn liền', 'Bánh kẹo', 'Đồ khô', 'Combo'],
+    ['Tất cả sản phẩm', 'Gian hàng liên kết', 'Rao vặt', 'Đồ uống', 'Snack', 'Mì & Ăn liền', 'Bánh kẹo', 'Đồ khô', 'Combo'],
   );
   await expect(footer.getByRole('link', { name: 'Đặt nhóm' })).toHaveAttribute('href', '/cart#cart-group-order');
   await expect(footer.getByRole('link', { name: 'Ưu đãi' })).toHaveAttribute('href', '/deals');
@@ -166,13 +166,22 @@ test('group banner suggests products the shelves are not already showing', async
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
 
-  const picks = page.locator('#group-order-banner .group-pick span');
+  const picks = page.locator('#group-order-banner .group-pick-name');
   await expect(picks).toHaveCount(3);
   const names = await picks.allTextContents();
   const onShelves = await page.locator('.commerce-shelf .product-title').allTextContents();
   expect(onShelves.length).toBeGreaterThan(0);
   for (const name of names) expect(onShelves, `"${name}" is already on a shelf`).not.toContain(name);
-  expect(names).toEqual(['Snack 6', 'Nước 2', 'Hạt 1']);
+  // Shelf composition is data-driven; require distinct picks absent from rendered shelves.
+  expect(new Set(names).size).toBe(3);
+  const pick = page.locator('#group-order-banner .group-pick').first();
+  const link=pick.locator('.group-pick-link');
+  await link.hover();
+  await expect(pick.locator('.group-pick-name')).toHaveCSS('text-decoration-line','none');
+  const id = new URL((await link.getAttribute('href'))!,page.url()).searchParams.get('id')!;
+  await pick.getByRole('button',{name:/Thêm .* vào giỏ/}).click();
+  await expect.poll(()=>page.evaluate(productId=>JSON.parse(localStorage.getItem('dop_remote_guest_cart')||'[]').find((x:{productId:string;qty:number})=>x.productId===productId)?.qty,id)).toBe(1);
+  await expect(page).toHaveURL(/\/$/);
 });
 
 test('footer top uses the same dome as the hero edge, at every width', async ({ page }) => {

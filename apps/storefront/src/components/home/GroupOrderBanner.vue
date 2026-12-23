@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
-import { ArrowRight, UsersRound } from '@lucide/vue';
+import { ArrowRight, UsersRound, ShoppingCart, Check, LoaderCircle } from '@lucide/vue';
 import * as customer from '../../services/customer';
 import { actions } from '../../runtime/storefront';
 import { products } from '../../stores/catalog';
@@ -13,6 +13,9 @@ import { groupCartEntry, groupCreateNotice, parseGroupInvite, type CreatedGroup 
 import { formatMoney } from '../../utils/formatMoney';
 import { pickGroupProducts } from '../../utils/groupPicks';
 import DopSelect from '../common/DopSelect.vue';
+import { useBrowseBasket } from '../../composables/useBrowseBasket';
+import { purchasePlan } from '../../utils/productPurchase';
+import { useTransientConfirmation } from '../../composables/useTransientConfirmation';
 
 // Ids of the products already on the page's shelves, so the suggestions here are new to the shopper.
 const props = defineProps<{ excludeIds?: readonly string[]; smallestUnit?: boolean }>();
@@ -84,6 +87,28 @@ function displayFor(product: (typeof products)[number]) {
 }
 function imageFor(product: (typeof products)[number]) {
   return getProductArtwork(displayFor(product));
+}
+const isV1 = __STOREFRONT_DESIGN__ === 'v1';
+const { lines, blocked, forGroup, add, target } = useBrowseBasket();
+const pendingPick = ref('');
+const confirmedPick = ref('');
+const { confirmed, confirm, clear } = useTransientConfirmation();
+function quickPlan(product: (typeof products)[number]) {
+  return purchasePlan(product, lines.value, 1, unitFor(product));
+}
+function canQuickAdd(product: (typeof products)[number]) {
+  return !blocked.value && !pendingPick.value && product.partnerStore?.isOpenNow !== false && quickPlan(product).canAdd;
+}
+async function quickAdd(product: (typeof products)[number]) {
+  if (!canQuickAdd(product)) return;
+  const id = product.id, unit = unitFor(product)?.id, basket = target.value;
+  clear(); pendingPick.value = id;
+  try {
+    if (await add(id, 1, unit, basket) && target.value === basket) {
+      confirmedPick.value = id;
+      confirm();
+    }
+  } finally { pendingPick.value = ''; }
 }
 const groupPicks = computed(() => {
   const available = products.filter(product =>
@@ -165,6 +190,32 @@ const groupPicks = computed(() => {
         </div>
 
         <nav v-if="groupPicks.length" class="group-picks" aria-label="Gợi ý món đặt nhóm">
+          <template v-if="isV1">
+            <article v-for="product in groupPicks" :key="product.id" class="group-pick group-pick--v1">
+              <RouterLink class="group-pick-link" :to="homeUnitDetailLink(product.id, unitFor(product))">
+                <span class="group-pick-stage has-product-floor">
+                  <img :src="imageFor(product)" width="200" height="200" alt="" loading="lazy" decoding="async" @error="failedImages.add(imageFor(product))"/>
+                </span>
+                <span class="group-pick-name">{{ product.name }}</span>
+                <small>{{ unitFor(product)?.name || resolveCardPriceUnit(product) || product.unit }}</small>
+              </RouterLink>
+              <div class="group-pick-buy">
+                <strong>{{ formatMoney(displayFor(product).price) }}</strong>
+                <button type="button" class="cart-add-btn group-pick-add"
+                  :class="{added: confirmed && confirmedPick === product.id}"
+                  :aria-label="'Thêm ' + product.name + ' ' + (unitFor(product)?.name || product.unit || '') + (forGroup ? ' vào giỏ nhóm' : ' vào giỏ')"
+                  :aria-busy="pendingPick === product.id || undefined" :disabled="!canQuickAdd(product)"
+                  :title="product.partnerStore?.isOpenNow === false ? 'Gian hàng tạm nghỉ' : !quickPlan(product).canAdd ? 'Đã đạt giới hạn tồn kho' : forGroup ? 'Thêm vào giỏ nhóm' : 'Thêm vào giỏ'"
+                  @click="quickAdd(product)">
+                  <LoaderCircle v-if="pendingPick === product.id" class="commerce214-spinner" :size="17" aria-hidden="true"/>
+                  <Check v-else-if="confirmed && confirmedPick === product.id" :size="18" aria-hidden="true"/>
+                  <ShoppingCart v-else :size="18" aria-hidden="true"/>
+                  <span class="sr-only" aria-live="polite">{{ confirmed && confirmedPick === product.id ? 'Đã thêm' : '' }}</span>
+                </button>
+              </div>
+            </article>
+          </template>
+          <template v-else>
           <RouterLink
             v-for="product in groupPicks"
             :key="product.id"
@@ -186,6 +237,7 @@ const groupPicks = computed(() => {
             <small>{{ unitFor(product)?.name || resolveCardPriceUnit(product) || product.unit }}</small>
             <strong>{{ formatMoney(displayFor(product).price) }}</strong>
           </RouterLink>
+          </template>
         </nav>
       </div>
     </div>
@@ -335,9 +387,25 @@ const groupPicks = computed(() => {
   font: 800 18px/1.2 var(--font-heading);
 }
 
-.group-pick:is(:hover, :focus-visible) span {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+/* Match the standard product title hover and preserve accessible focus.
+   The cart button is separate from the product link. */
+.group-pick--v1 { padding-bottom:10px; }
+.group-pick-link { display:flex; flex:1 1 auto; flex-direction:column; align-items:center; width:100%; min-width:0; gap:2px; color:var(--commerce-ink); text-decoration:none; }
+.group-pick-link:is(:hover,:focus-visible) { color:var(--commerce-action); text-decoration:none; }
+.group-pick-link:is(:hover,:focus-visible) .group-pick-name { text-decoration:none; color:var(--commerce-action); }
+.group-pick-link:focus-visible { outline:2px solid var(--commerce-focus); outline-offset:2px; border-radius:12px; }
+.group-pick-name { margin-block:auto 0; }
+.group-pick-link small { color:var(--commerce-muted); }
+.group-pick-buy { width:100%; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:4px 8px; margin-top:4px; padding-inline:6px; }
+.group-pick-buy strong { margin:0; white-space:nowrap; }
+.group-pick-add { display:grid; place-items:center; flex:0 0 auto; width:44px; height:44px; min-width:44px; min-height:44px; padding:0; border:1px solid var(--commerce-action); border-radius:50%; background:var(--commerce-action); color:var(--commerce-paper); cursor:pointer; box-shadow:none; }
+.group-pick-add svg { width:18px; height:18px; flex:none; }
+.group-pick-add:not(:disabled):hover { background:var(--commerce-action-hover); border-color:var(--commerce-action-hover); }
+.group-pick-add.added { background:var(--commerce-success-bg); color:var(--commerce-success); border-color:var(--commerce-success); }
+.group-pick-add:focus-visible { outline:2px solid var(--commerce-focus); outline-offset:2px; }
+@media(max-width:767px) {
+  .group-pick-add { width:44px; height:44px; min-width:44px; min-height:44px; }
+  .group-pick-buy { justify-content:center; padding-inline:0; gap:4px; }
 }
 
 @media (max-width: 850px) {

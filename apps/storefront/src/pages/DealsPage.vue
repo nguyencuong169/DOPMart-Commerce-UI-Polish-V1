@@ -401,7 +401,7 @@ const snackArtwork = contentArtwork("premium-snack-mobile.webp");
             action-label="Thử lại"
             @action="loadVouchers"
           />
-          <div v-else-if="vouchers.length" class="voucher-strip">
+          <div v-else-if="vouchers.length" class="voucher-strip" tabindex="0" role="region" :aria-label="'Danh sách ' + vouchers.length + ' mã ưu đãi, cuộn ngang để xem thêm'">
             <VoucherCard
               v-for="v in vouchers"
               :key="v.code"

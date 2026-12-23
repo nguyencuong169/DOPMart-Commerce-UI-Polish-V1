@@ -1444,3 +1444,12 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
   .commerce-header .commerce-search-submit .commerce-search-submit-icon { display: block; }
   .commerce-header .commerce-search .commerce-clear { inset-inline-end: 42px; width: 26px; }
 }
+
+/* V1 campaign masthead uses a light search field, including on focus. */
+.storefront-layout[data-header-mode="campaign"] .site-header.commerce-header.saas-header .commerce-search .search-field {
+  color:var(--commerce-ink);
+  background:var(--commerce-paper);
+}
+.storefront-layout[data-header-mode="campaign"] .site-header.commerce-header.saas-header .commerce-search .search-field::placeholder {
+  color:var(--commerce-muted); opacity:1;
+}
