@@ -2041,15 +2041,6 @@
   #catalog-view.v1-catalog-unified .v1-catalog-toolbar .catalog-extra-filters.mobile-open { animation:none; }
 }
 
-/* Lift the single row of packshots on phone-sized Combo listings, shadow included. */
-@media (max-width: 599px) {
-  @container combo-stage (min-width: 190px) {
-    #catalog-view .catalog-combo-showroom .commerce-product-card
-      .commerce223-combo-art[data-count="3"]:not(:has(.commerce223-combo-more)) {
-      padding-block-end: clamp(16px, 8vw, 32px);
-    }
-  }
-}
 .collection-links { display:flex; flex-wrap:wrap; gap: 4px 18px; margin-bottom: 8px; }
 .collection-links a { display:inline-flex; align-items:center; min-height:40px; font-size:14px; font-weight:700; color:var(--commerce-action); }
 .collection-links a:is(:hover,.active,:focus-visible) { text-decoration:underline; text-underline-offset:5px; }

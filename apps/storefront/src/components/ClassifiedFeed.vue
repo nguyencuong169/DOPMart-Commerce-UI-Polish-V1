@@ -4,7 +4,7 @@
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch, type Component } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import {
-  Banknote, ChevronDown, ChevronLeft, ChevronRight, Compass, Flame, Flag, Gift, Handshake, Headphones, Heart, ImagePlus, MapPin, Megaphone, MessageCircle, Pencil, Repeat,
+  ArrowRight, Banknote, ChevronDown, ChevronLeft, ChevronRight, Compass, Flame, Flag, Gift, Handshake, Headphones, Heart, ImagePlus, MapPin, Megaphone, MessageCircle, Pencil, Repeat, ShieldCheck,
   PanelRightClose, PanelRightOpen, Reply, Search, Send, ShoppingBag, Sparkles, Tag, Trash, Trophy, Utensils, X,
 } from '@lucide/vue';
 import { connected, sessionReady } from '../services/customer';
@@ -689,12 +689,18 @@ function filterFromRail(apply: () => void) {
 </script>
 
 <template>
-  <section class="cf" :class="{ 'cf-is-filtered': filtering || view === 'mine' }" aria-labelledby="cf-title">
+  <section class="cf" :class="{ 'cf-is-filtered': filtering || view === 'mine', 'cf-is-guest': redesignedBoard && sessionReady && !connected }" aria-labelledby="cf-title">
     <header class="cf-masthead">
       <div class="cf-masthead-copy">
         <template v-if="redesignedBoard && !stageBoard">
+          <p class="cf-eyebrow"><Megaphone :size="16" aria-hidden="true" />Cộng đồng DOP</p>
           <h1 id="cf-title">Rao vặt</h1>
-          <p class="cf-board-meta"><span>Mua bán và trao đổi cùng đồng nghiệp</span><span>Tin hiển thị 7 ngày</span></p>
+          <p class="cf-board-meta"><span>Mua bán, trao đổi và chia sẻ cùng đồng nghiệp.</span></p>
+        </template>
+        <template v-else-if="stageBoard">
+          <p class="cf-eyebrow"><Megaphone :size="16" aria-hidden="true" />Cộng đồng DOP</p>
+          <h1 id="cf-title">Rao vặt DOP</h1>
+          <p>Đồ hay, chuyện vui, kết nối đồng nghiệp.</p>
         </template>
         <template v-else>
           <h1 id="cf-title"><Megaphone :size="30" aria-hidden="true" />Rao vặt DOP</h1>
@@ -702,9 +708,36 @@ function filterFromRail(apply: () => void) {
           <p class="cf-masthead-mobile">Mua, bán và chia sẻ cùng đồng nghiệp. Tin hiển thị 7 ngày.</p>
         </template>
       </div>
+      <span v-if="stageBoard" class="cf-stage-word" aria-hidden="true">KẾT NỐI</span>
     </header>
 
     <div v-if="!sessionReady" class="cf-state" role="status">Đang kiểm tra đăng nhập…</div>
+    <div v-else-if="!connected && redesignedBoard" class="cf-welcome">
+      <section class="cf-welcome-intro" aria-labelledby="cf-welcome-title">
+        <span class="cf-welcome-icon" aria-hidden="true"><MessageCircle :size="36" :stroke-width="1.8" /></span>
+        <div class="cf-welcome-copy">
+          <p class="cf-welcome-label">Bảng tin nội bộ</p>
+          <h2 id="cf-welcome-title">Chợ nhỏ, kết nối lớn.</h2>
+          <p>Một nơi để đồng nghiệp tìm đồ cần mua, trao lại món đồ còn tốt, hoặc chia sẻ những điều thú vị mỗi ngày.</p>
+          <RouterLink class="cf-btn cf-btn--solid cf-welcome-login" :to="loginTarget">Đăng nhập để vào bảng tin <ArrowRight :size="18" aria-hidden="true" /></RouterLink>
+          <p class="cf-welcome-caption"><ShieldCheck :size="16" aria-hidden="true" />Bài đăng và tương tác gắn với tài khoản của bạn.</p>
+        </div>
+      </section>
+      <section class="cf-directory" aria-labelledby="cf-directory-title">
+        <h2 id="cf-directory-title">Khám phá chuyên mục</h2>
+        <p>Đăng nhập để xem tin và tham gia.</p>
+        <ul class="cf-directory-list">
+          <li v-for="t in CLASSIFIED_TYPES" :key="t" :data-kind="kindOf(t).key">
+            <span class="cf-directory-icon"><component :is="kindOf(t).icon" :size="21" aria-hidden="true" /></span>
+            <span class="cf-directory-copy"><strong>{{ t }}</strong><small>{{ kindOf(t).hint }}</small></span>
+          </li>
+        </ul>
+      </section>
+      <div class="cf-community-note">
+        <ShieldCheck :size="20" aria-hidden="true" />
+        <p><strong>Trao đổi trực tiếp, an toàn.</strong> Tin hiển thị 7 ngày. DOP Mart không giữ tiền giao dịch giữa đồng nghiệp.</p>
+      </div>
+    </div>
     <div v-else-if="!connected" class="cf-state">
       <h2>Đăng nhập để vào bảng tin</h2>
       <p>Bài đăng, lượt thích và bình luận được lưu theo tài khoản của bạn.</p>
@@ -847,8 +880,13 @@ function filterFromRail(apply: () => void) {
         <p v-else-if="loadFailed && !loaded && !linkedPost" class="cf-state" role="alert">
           Chưa tải được bảng tin. <button type="button" class="cf-link" @click="load(false)">Tải lại</button>
         </p>
-        <div v-else-if="!shown.length" class="cf-state" role="status">
-          <p>{{ source.length ? 'Không có bài phù hợp với bộ lọc này.' : view === 'mine' ? 'Bạn chưa đăng bài nào.' : 'Bảng tin còn trống. Hãy là người đăng đầu tiên.' }}</p>
+        <div v-else-if="!shown.length" class="cf-state" :class="{ 'cf-state--designed': redesignedBoard }" role="status">
+          <template v-if="redesignedBoard">
+            <span class="cf-state-icon" aria-hidden="true"><component :is="filtering ? Search : view === 'mine' ? Pencil : MessageCircle" :size="32" :stroke-width="1.8" /></span>
+            <h2>{{ filtering ? 'Chưa tìm thấy bài phù hợp' : view === 'mine' ? 'Bạn chưa đăng bài nào' : 'Bảng tin đang chờ bạn' }}</h2>
+            <p>{{ filtering ? 'Thử thay đổi từ khóa hoặc bỏ bộ lọc để xem thêm bài.' : view === 'mine' ? 'Chia sẻ món đồ hoặc câu chuyện đầu tiên của mình.' : 'Hãy mở đầu bằng một tin mua bán, trao đổi hay chia sẻ với đồng nghiệp.' }}</p>
+          </template>
+          <p v-else>{{ source.length ? 'Không có bài phù hợp với bộ lọc này.' : view === 'mine' ? 'Bạn chưa đăng bài nào.' : 'Bảng tin còn trống. Hãy là người đăng đầu tiên.' }}</p>
           <button v-if="filtering" type="button" class="cf-btn" @click="clearFilters">Xóa lọc</button>
           <button v-else type="button" class="cf-btn cf-btn--solid" @click="openForm()">{{ typeFilter === 'all' ? 'Đăng bài đầu tiên' : `Đăng bài ${typeFilter}` }}</button>
         </div>
@@ -1017,7 +1055,16 @@ function filterFromRail(apply: () => void) {
           </ol>
           <p class="cf-rules">Mỗi bài {{ BOARD_POINTS.post }} điểm, mỗi lượt thích {{ BOARD_POINTS.like }}, mỗi bình luận nhận được {{ BOARD_POINTS.comment }}.</p>
         </section>
-        <p class="cf-rules">Tin hiển thị 7 ngày, tối đa 10 bài cùng lúc. Giao dịch trực tiếp với đồng nghiệp, DOP Mart không giữ tiền. Bài không phù hợp: bấm Báo cáo.</p>
+        <section v-if="redesignedBoard" class="cf-card cf-guide">
+          <h2><ShieldCheck :size="18" aria-hidden="true" />Quy tắc bảng tin</h2>
+          <ul class="cf-rules">
+            <li><strong>7 ngày</strong> mỗi tin hiển thị</li>
+            <li><strong>10 bài</strong> đang hiển thị tối đa</li>
+            <li>Giao dịch trực tiếp với đồng nghiệp, DOP Mart không giữ tiền.</li>
+            <li>Bài không phù hợp: bấm Báo cáo.</li>
+          </ul>
+        </section>
+        <p v-else class="cf-rules">Tin hiển thị 7 ngày, tối đa 10 bài cùng lúc. Giao dịch trực tiếp với đồng nghiệp, DOP Mart không giữ tiền. Bài không phù hợp: bấm Báo cáo.</p>
       </aside>
     </div>
     <dialog ref="lightboxEl" class="cf-lightbox" aria-label="Xem ảnh" @close="lightbox = null" @click.self="closeShot"

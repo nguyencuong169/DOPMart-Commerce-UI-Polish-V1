@@ -304,4 +304,39 @@ function addSelection(event: MouseEvent) {
 @media(max-width:740px),(max-aspect-ratio:11/10),(hover:none),(pointer:coarse),(max-height:525px){
  #viewport #shop-grid .shop-card .price-line{box-sizing:border-box;block-size:40px;min-block-size:40px}
 }
+
+/* The combo is a single composition rather than four tiny absolute
+   sprites at the outside edges. Fill the available stage, then fit the
+   actual silhouette into each half/quadrant. No other card or PDP changes. */
+#viewport .shop-card .shop-art .ensemble{
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1fr);
+ width:94%;max-width:none;height:100%;gap:6px;align-items:center;justify-items:center;
+}
+#viewport .shop-card .shop-art .ensemble:is(.parts-3,.parts-4){
+ grid-template-rows:repeat(2,minmax(0,1fr));
+ width:min(94%,calc(var(--pack-height)*1.02));
+}
+#viewport .shop-card .shop-art .ensemble > :deep(.pack){
+ position:relative;inset:auto;margin:0;z-index:2;
+ --combo-cell-height:calc(100cqh - 10px);
+ --combo-ratio:var(--art-ratio,1);
+ width:min(calc(50cqw - 10px),calc(var(--combo-ratio)*var(--combo-cell-height)*max(.76,var(--pack-edge,1))));
+ max-width:none;max-height:none;height:auto;aspect-ratio:var(--combo-ratio);
+ translate:none;transform:none;scale:1;
+}
+#viewport .shop-card .shop-art .ensemble:is(.parts-3,.parts-4) > :deep(.pack){
+ --combo-cell-height:calc(50cqh - 7px);
+}
+#viewport .shop-card .shop-art .ensemble.parts-3 > :deep(.pack:nth-child(3 of .pack)){
+ grid-column:1/-1;
+}
+#viewport .shop-card .shop-art .ensemble > .shade{
+ position:absolute;inset:auto 8% 0;width:84%;height:8%;transform:none;pointer-events:none;
+}
+#viewport :is(.shop-grid,.tour-window) .shop-card:is(:hover,:has(:focus-visible)) .shop-art .ensemble{
+ scale:1;
+}
+#viewport :is(.shop-grid,.tour-window) .shop-card:is(:hover,:has(:focus-visible)) .shop-art .ensemble > :deep(.pack){
+ translate:none;
+}
 </style>

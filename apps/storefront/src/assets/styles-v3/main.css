@@ -71,5 +71,7 @@
 
 @import "./components/stage-card-ink-v3.css";
 
+@import "./components/combo-card-geometry-v3.css";
+
 /* High-contrast and forced-colors support, after every other sheet. */
 @import "./base/high-contrast.css";

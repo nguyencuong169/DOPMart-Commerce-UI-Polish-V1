@@ -1,0 +1,175 @@
+/* V3 Color Stage: a combo keeps one packaging-derived paper per actual
+   pack, within its own panel. Three packs make a triangle; four occupy
+   four corners. The card's existing variable-width columns and white
+   information panel are unchanged. Only card art is affected, not PDP. */
+:is(.v2-stage-card, .commerce-combo-card)[data-combo-count] {
+  --v3-combo-art-height:clamp(242px,20.4vw,298px);
+  --v3-combo-seam:50%;
+}
+
+.storefront-layout :is(#catalog-view.v2-catalog:not([data-view="list"]),#deals-view.v2-deals-view,#pdp-view.v2-pdp,#cart-view.v2-cart,#account-view.account-view,#v2-community-page)
+.commerce-product-card.commerce-combo-card[data-combo-count] .product-media {
+  block-size:var(--v3-combo-art-height);
+  height:var(--v3-combo-art-height);
+}
+.v2-stage-home .v2-stage-card[data-kind="combo"][data-combo-count] .v2-card-stage {
+  min-height:var(--v3-combo-art-height);
+  height:var(--v3-combo-art-height);
+}
+.v2-stage-home .v2-stage-card[data-kind="combo"][data-combo-count] .v2-card-photos {
+  inset-block-end:auto;
+  block-size:calc(var(--v3-combo-art-height) - 14px);
+}
+
+/* Align full-article backgrounds with the stage's row boundary. Those
+   slots remain transparent; ordinary compact cards paint their slots. */
+.v2-stage-home .v2-stage-card[data-kind="combo"] {
+  --v3-combo-seam:calc(var(--card-pad) + (var(--v3-combo-art-height) - 14px)/2);
+}
+.v2-stage-home .v2-stage-card[data-kind="combo"][data-spotlight] {
+  --v3-combo-seam:calc(56px + (var(--v3-combo-art-height) - 14px)/2);
+}
+#catalog-view.v2-catalog.v2-combo-showroom .commerce-combo-card {
+  --v3-combo-seam:calc(var(--v2-combo-pad) + (var(--v3-combo-art-height) - 14px)/2);
+}
+#catalog-view.v2-catalog .v2-combo-spotlight .commerce-combo-card {
+  --v3-combo-seam:calc(52px + (var(--v3-combo-art-height) - 14px)/2);
+}
+#catalog-view.v2-catalog .v2-catalog-shelf-combo .commerce-combo-card {
+  --v3-combo-seam:calc(56px + (var(--v3-combo-art-height) - 16px)/2);
+}
+:is(.v2-stage-card,.commerce-combo-card):is([data-combo-count="3"],[data-combo-count="4"]) > .v2-combo-columns {
+  grid-auto-flow:row;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  grid-template-rows:var(--v3-combo-seam) minmax(0,1fr);
+}
+/* Explicit tracks are essential: an auto-row spanning the whole width can
+   otherwise be placed before the two narrow cells and swap the printed grounds. */
+:is(.v2-stage-card,.commerce-combo-card)[data-combo-count="3"] > .v2-combo-columns > i:nth-child(1) {grid-area:1 / 1;}
+:is(.v2-stage-card,.commerce-combo-card)[data-combo-count="3"] > .v2-combo-columns > i:nth-child(2) {grid-area:1 / 2;}
+:is(.v2-stage-card,.commerce-combo-card)[data-combo-count="3"] > .v2-combo-columns > i:nth-child(3) {grid-area:2 / 1 / 3 / -1;}
+
+.v2-stage-card .v2-card-photos:is([data-count="3"],[data-count="4"]),
+.storefront-layout :is(#catalog-view.v2-catalog:not([data-view="list"]),#deals-view.v2-deals-view,#pdp-view.v2-pdp,#cart-view.v2-cart,#account-view.account-view,#v2-community-page)
+.commerce-product-card.commerce-combo-card .commerce-card-visual .commerce223-combo-art:is([data-count="3"],[data-count="4"]) {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  grid-template-rows:repeat(2,minmax(0,1fr));
+  gap:0;
+}
+.v2-stage-card .v2-card-photos[data-count="3"] > .v2-card-slot:nth-child(3),
+.storefront-layout .commerce-combo-card .commerce223-combo-art[data-count="3"] > .commerce223-combo-slot:nth-child(3) {
+  grid-column:1 / -1;
+}
+.v2-stage-card .v2-card-photos:is([data-count="3"],[data-count="4"]) > .v2-card-slot,
+.storefront-layout :is(#catalog-view.v2-catalog:not([data-view="list"]),#deals-view.v2-deals-view,#pdp-view.v2-pdp,#cart-view.v2-cart,#account-view.account-view,#v2-community-page)
+.commerce-product-card.commerce-combo-card .commerce-card-visual .commerce223-combo-art:is([data-count="3"],[data-count="4"]) > .commerce223-combo-slot {
+  inline-size:100%;
+  block-size:100%;
+  padding:4px 0;
+  box-sizing:border-box;
+  grid-row:auto;
+  place-items:center;
+}
+
+/* Use the printed silhouette, not the transparent square canvas, as
+   the fit boundary. Small jars remain proportionately smaller; the same
+   physical fit is used on home cards and catalog cards. */
+.v2-stage-card .v2-card-photos[data-pair] > .v2-card-slot > img,
+.storefront-layout :is(#catalog-view.v2-catalog:not([data-view="list"]),#deals-view.v2-deals-view,#pdp-view.v2-pdp,#cart-view.v2-cart,#account-view.account-view,#v2-community-page)
+.commerce-product-card.commerce-combo-card .commerce-card-visual .commerce223-combo-art > .commerce223-combo-slot > img {
+  --fit-edge:max(.80,var(--photo-edge,1));
+  --fit-width:max(.55,var(--photo-width,1));
+  --pack-side:min(calc(var(--v2-pack-unit)*1.35),calc((100cqb - 12px)/var(--fit-edge)),calc((100cqi - 28px)/var(--fit-width)));
+  inline-size:max(0px,var(--pack-side));
+  block-size:max(0px,var(--pack-side));
+  margin:0;
+  translate:none;
+  transform:none;
+  transform-origin:center;
+  object-fit:contain;
+  justify-self:center;
+  align-self:center;
+}
+.v2-stage-card .v2-card-photos[data-count="3"] > .v2-card-slot:nth-child(3) > img,
+.storefront-layout :is(#catalog-view.v2-catalog:not([data-view="list"]),#deals-view.v2-deals-view,#pdp-view.v2-pdp,#cart-view.v2-cart,#account-view.account-view,#v2-community-page)
+.commerce-product-card.commerce-combo-card .commerce-card-visual .commerce223-combo-art[data-count="3"] > .commerce223-combo-slot:nth-child(3) > img {
+  --pack-side:min(calc(var(--v2-pack-unit)*1.35),calc((100cqb - 12px)/var(--fit-edge)),calc((50cqi - 28px)/var(--fit-width)));
+}
+/* The third separator moves to the row boundary, rather than covering
+   the left edge of a lower-row pack. Existing plus-pill styling stays. */
+.v2-stage-card .v2-card-photos:is([data-count="3"],[data-count="4"]) > .v2-card-slot:nth-child(3)::before,
+.storefront-layout :is(#catalog-view.v2-catalog:not([data-view="list"]),#deals-view.v2-deals-view,#pdp-view.v2-pdp,#cart-view.v2-cart,#account-view.account-view,#v2-community-page)
+.commerce-product-card.commerce-combo-card .commerce-card-visual .commerce223-combo-art:is([data-count="3"],[data-count="4"]) > .commerce223-combo-slot:nth-child(3)::before {
+  inset:0 auto auto 50%;
+}
+
+@media (max-width:767px) {
+  :is(.v2-stage-card, .commerce-combo-card)[data-combo-count] {
+    --v3-combo-art-height:clamp(216px,61vw,252px);
+  }
+}
+/* Keep the pack centered in each painted panel, not clinging to its edge. */
+.v2-stage-card .v2-card-photos[data-pair] > .v2-card-slot,
+.storefront-layout :is(#catalog-view.v2-catalog:not([data-view="list"]),#deals-view.v2-deals-view,#pdp-view.v2-pdp,#cart-view.v2-cart,#account-view.account-view,#v2-community-page)
+.commerce-combo-card .commerce223-combo-art > .commerce223-combo-slot {
+  justify-items:center;
+  padding-inline:0;
+}
+.v2-card-photos[data-pair],.commerce-card-visual .commerce223-combo-art {
+  --v2-plus-size:clamp(22px,2.15vw,32px);
+}
+/* Once packs are in two rows, the old per-product width is unnecessary.
+   Keep dedicated combo shelves in equal-width lanes and align all three
+   subgrid rows. Mixed product shelves still use their native spans. */
+.storefront-layout :is(#catalog-view.v2-catalog:not([data-view="list"]),#deals-view.v2-deals-view,#pdp-view.v2-pdp,#cart-view.v2-cart,#account-view.account-view) .commerce-grid-rail .product-grid.commerce-adaptive-grid.commerce-adaptive-grid--combo {
+  grid-template-columns:repeat(3,minmax(0,1fr));
+}
+.storefront-layout :is(#catalog-view.v2-catalog:not([data-view="list"]),#deals-view.v2-deals-view,#pdp-view.v2-pdp,#cart-view.v2-cart,#account-view.account-view) .commerce-grid-rail .product-grid.commerce-adaptive-grid.commerce-adaptive-grid--combo > :is(.commerce-combo-card,.product-card) {
+  grid-column:span 1;
+}
+@media (max-width:1000px) {
+  .storefront-layout :is(#catalog-view.v2-catalog:not([data-view="list"]),#deals-view.v2-deals-view,#pdp-view.v2-pdp,#cart-view.v2-cart,#account-view.account-view) .commerce-grid-rail .product-grid.commerce-adaptive-grid.commerce-adaptive-grid--combo {grid-template-columns:repeat(2,minmax(0,1fr));}
+}
+@media (max-width:600px) {
+  .storefront-layout :is(#catalog-view.v2-catalog:not([data-view="list"]),#deals-view.v2-deals-view,#pdp-view.v2-pdp,#cart-view.v2-cart,#account-view.account-view) .commerce-grid-rail .product-grid.commerce-adaptive-grid.commerce-adaptive-grid--combo {grid-template-columns:minmax(0,1fr);}
+}
+
+/* The grid track must actually fill its cell; otherwise justify-self aligns
+   inside a shrink-wrapped implicit track and the photographs stay far apart. */
+.v2-stage-card .v2-card-photos[data-pair] > .v2-card-slot,
+.storefront-layout :is(#catalog-view.v2-catalog:not([data-view="list"]),#deals-view.v2-deals-view,#pdp-view.v2-pdp,#cart-view.v2-cart,#account-view.account-view,#v2-community-page)
+.commerce-combo-card .commerce-card-visual .commerce223-combo-art > .commerce223-combo-slot {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  justify-content:stretch;
+  align-content:center;
+}
+@media (min-width:768px) {
+  /* Identical title allowance on every catalog row, not just adjacent cards. */
+  #catalog-view.v2-catalog.v2-combo-showroom:not([data-view="list"]) .product-grid .commerce-combo-card .commerce-card-copy {
+    block-size:76px;
+    min-block-size:76px;
+    max-block-size:76px;
+  }
+  #catalog-view.v2-catalog.v2-combo-showroom:not([data-view="list"]) .product-grid .commerce-combo-card .product-title {
+    display:-webkit-box;
+    -webkit-box-orient:vertical;
+    -webkit-line-clamp:2;
+    overflow:hidden;
+  }
+}
+
+/* On a four-pack stage, the third join belongs at the centre crossing. */
+.v2-stage-card .v2-card-photos[data-count="4"] > .v2-card-slot:nth-child(3)::before,
+.storefront-layout :is(#catalog-view.v2-catalog:not([data-view="list"]),#deals-view.v2-deals-view,#pdp-view.v2-pdp,#cart-view.v2-cart,#account-view.account-view,#v2-community-page)
+.commerce-combo-card .commerce-card-visual .commerce223-combo-art[data-count="4"] > .commerce223-combo-slot:nth-child(3)::before {
+  inset-inline-start:100%;
+}
+
+@media (prefers-reduced-motion:no-preference) {
+  .storefront-layout #catalog-view.v2-combo-showroom .v2-combo-spotlight
+  .commerce-combo-card .commerce-card-visual .commerce223-combo-art > .commerce223-combo-slot > img {
+    animation:none;
+  }
+}

@@ -82,3 +82,39 @@
 @media(hover:hover) and (prefers-reduced-motion:no-preference){
  .tour-all:is(:hover,:focus-visible) .tour-arrow{translate:4px 0}
 }
+/* Combo discovery: spend the row on packaging rather than blank gutters.
+   Two full rows on a phone give the three/four-pack composition room to breathe;
+   the rail scrolls to the remaining rows as before. */
+#viewport[data-view=shop] .combo-catalog .shop-grid.combo-grid{
+ --row:max(274px,calc(100cqh / var(--rows)));
+ --pack-height:min(31svh,calc(var(--row) - 94px));
+ --art-gap:clamp(7px,1.1svh,13px);
+}
+#viewport[data-view=shop] .combo-catalog .combo-grid .shop-card{padding-block:4px 42px}
+@media(max-width:800px),(max-aspect-ratio:11/10),(hover:none),(max-height:620px){
+ #viewport[data-view=shop] .combo-catalog .shop-grid.combo-grid{
+  --row:max(210px,calc(100cqh / var(--rows)));
+  --pack-height:min(44vw,calc(var(--row) - 64px));--art-gap:4px;
+ }
+ #viewport[data-view=shop] .combo-catalog .combo-grid .shop-card{padding-block:4px 0}
+}
+@media(max-width:650px) and (orientation:portrait),(max-width:560px){
+ #viewport[data-view=shop] .combo-catalog .shop-grid.combo-grid{
+  --rows:2;--row:max(220px,calc(100cqh / 2));
+  --pack-height:min(58vw,calc(var(--row) - 64px));
+ }
+}
+@media(orientation:landscape) and (max-height:525px){
+ #viewport[data-view=shop] .combo-catalog .shop-grid.combo-grid{
+  --rows:1;--row:max(185px,100cqh);
+  --pack-height:min(25vw,calc(var(--row) - 64px));
+ }
+}
+
+@media(max-width:420px) and (orientation:portrait){
+ #viewport[data-view=shop] .combo-catalog .shop-grid.combo-grid{
+  --columns:1;--rows:2;--row:max(238px,calc(100cqh / 2));
+  --pack-height:min(60vw,calc(var(--row) - 64px));
+ }
+ #viewport[data-view=shop] .combo-catalog .combo-grid .shop-card-link strong{margin-inline:0}
+}

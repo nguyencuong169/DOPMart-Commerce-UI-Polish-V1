@@ -1862,47 +1862,56 @@
   border-radius: var(--commerce-control-radius);
 }
 
+/* Cards keep the same photo-stage height as singles. Give every pack a
+   separate cell and one optical scale, regardless of repeated SKUs or viewport.
+   A pair shares one row; three form a triangle; four use the four corners. */
 .commerce-product-card .commerce223-combo-art {
   padding: 0;
   gap: 4px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
   overflow: hidden;
 }
-
-.commerce-product-card .product-media:has(> .commerce223-combo-art) {
-  container: combo-stage / inline-size;
+.commerce-product-card .commerce223-combo-art[data-count="1"] {
+  grid-template-columns: minmax(0, 1fr);
 }
-
-/* Pack photos are square with wide transparent margins. In a narrow cell the square
-   shrank to the cell width and the pack looked tiny next to single-product cards, so
-   the photo may run past its cell sideways: only the transparent margins overlap and
-   the pack is sized by the cell height instead. */
+.commerce-product-card .commerce223-combo-art:is([data-count="3"], [data-count="4"]) {
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+}
+.commerce-product-card .commerce223-combo-art[data-count="3"] > .commerce223-combo-slot:first-child {
+  grid-row: auto;
+}
+.commerce-product-card .commerce223-combo-art[data-count="3"] > .commerce223-combo-slot:nth-child(3) {
+  grid-column: 1 / -1;
+  inline-size: calc((100% - 4px) / 2);
+  justify-self: center;
+}
 .commerce-product-card .commerce223-combo-slot {
-  overflow: visible;
+  container-type: size;
+  overflow: hidden;
 }
 .commerce-product-card .commerce223-combo-slot > img {
   flex: none;
-  width: 155%;
-  max-width: none;
-  height: 100%;
-  margin-inline: -27.5%;
+  /* A square box keeps the physical-size calibration valid even when a
+     cell is tall or wide. Never enlarge the transparent source past it. */
+  inline-size: min(100cqi, 100cqb);
+  block-size: min(100cqi, 100cqb);
+  max-width: 100%;
+  max-height: 100%;
+  margin: 0;
+  object-fit: contain;
+  object-position: center;
+  transform-origin: center;
 }
-
-/* Packs side by side at one scale when each gets about 62px; narrower cards keep
-   the compact 1 + 2 / 2 x 2 arrangement. */
-@container combo-stage (min-width: 190px) {
-  .commerce-product-card .commerce223-combo-art[data-count="3"] {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    grid-template-rows: minmax(0, 1fr);
-  }
-  .commerce-product-card .commerce223-combo-art[data-count="3"] > .commerce223-combo-slot:first-child {
-    grid-row: auto;
-  }
+.commerce-product-card .product-media:hover .commerce223-combo-slot > img {
+  transform: none;
 }
-@container combo-stage (min-width: 250px) {
-  .commerce-product-card .commerce223-combo-art[data-count="4"] {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    grid-template-rows: minmax(0, 1fr);
-  }
+.commerce-product-card .commerce223-combo-slot > .artwork-empty {
+  min-block-size: 0;
+}
+.commerce-product-card .commerce223-combo-slot > .artwork-empty svg {
+  max-width: 70%;
+  max-height: 70%;
 }
 
 .commerce-product-card .commerce223-combo-art:has(.commerce223-combo-more) {
@@ -2796,14 +2805,4 @@
 .commerce-product-card.commerce-combo-card .product-media,
 .product-grid .commerce-product-card.commerce-combo-card .product-media {
   background: var(--commerce-media-bg);
-}
-
-/* A repeated pack must not look like two purchase sizes on a narrow V1 tile. */
-@container combo-stage (max-width:189px) {
-  .commerce-product-card .commerce223-combo-art[data-count="3"][data-repeated] > .commerce223-combo-slot:first-child {
-    grid-row:auto;
-  }
-  .commerce-product-card .commerce223-combo-art[data-count="3"][data-repeated] > .commerce223-combo-slot:last-child {
-    grid-column:1 / -1; inline-size:calc((100% - 4px) / 2); justify-self:center;
-  }
 }

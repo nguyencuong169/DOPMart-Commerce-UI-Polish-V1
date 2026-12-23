@@ -16,7 +16,8 @@ const sizes = {
   yogurtPack: 0.84,
   smallCandy: 0.71,
   jelly: 0.8,
-  peanuts: 0.76,
+  // These are upright retail bags, like the 60–68 g snack pouches.
+  peanuts: 0.9,
   snack: 0.9,
   riceCrackers: 0.91,
   sausages: 0.85,
@@ -67,11 +68,11 @@ const photos: Record<string, [keyof typeof sizes, number, number, number]> = {
   'sku-12880/packshot.webp': ['snack', 187, 3, 140],
   'sku-23352/packshot.webp': ['snack', 187, 3, 140],
   'sku-24908/packshot.webp': ['snack', 176, 8, 144],
-  'sku-26078/packshot.webp': ['snack', 177, 8, 141],
-  'sku-26122/packshot.webp': ['snack', 185, 4, 136],
-  'sku-29031/packshot.webp': ['snack', 184, 5, 134],
+  'sku-26078/packshot.webp': ['snack', 176, 8, 141],
+  'sku-26122/packshot.webp': ['snack', 184, 4, 136],
+  'sku-29031/packshot.webp': ['snack', 182, 5, 134],
   'sku-42276/packshot.webp': ['snack', 180, 6, 146],
-  'sku-09943/studio-product.webp': ['riceCrackers', 182, 6, 132],
+  'sku-09943/studio-product.webp': ['riceCrackers', 180, 6, 132],
   'sku-26191/packshot.webp': ['riceCrackers', 180, 6, 134],
   'sku-75708/packshot.webp': ['sausages', 181, 6, 94],
   // Production pilot catalog (13 new SKUs, 14 transparent .webp assets)
@@ -98,7 +99,7 @@ export function productPhotoSize(src?: string) {
   const [group, span, foot, width] = photo;
   const edge = sizes[group];
   const scale = edge * 192 / span;
-  return { edge, scale, foot: scale * foot / 192, width: scale * width / 192 };
+  return { edge, scale, foot: scale * foot / 192, width: scale * width / 192, bag: group === 'snack' || group === 'peanuts' || group === 'riceCrackers' };
 }
 
 
