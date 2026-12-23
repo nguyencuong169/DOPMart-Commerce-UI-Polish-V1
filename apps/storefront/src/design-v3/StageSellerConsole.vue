@@ -9,10 +9,11 @@ import { useSellerStatistics, sellerReportPeriods, sellerCount, sellerReportUnit
 import CustomerNav from '../components/common/CustomerNav.vue';
 import { request, connected } from '../services/customer';
 import { RouterLink, onBeforeRouteLeave, useRouter, useRoute } from 'vue-router';
-import { watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { auth } from '../stores/auth';
 import { sellerArtworkUrl } from '../utils/sellerArtwork';
 import { resolveApiBaseUrl } from '../utils/apiBase';
-import { useSellerConsole, sellerStatus, sellerOrderActions, sellerVnd, sellerDate, importActionLabels } from '../composables/useSellerConsole';
+import { useSellerConsole, sellerStatus, sellerOrderActions, sellerVnd, sellerDate, sellerSections, importActionLabels } from '../composables/useSellerConsole';
 import '../assets/styles-v3/pages/seller-console.css';
 
 const router=useRouter(), route=useRoute();
@@ -25,6 +26,59 @@ const { confirmLeave, refreshVoucherUsage, voucherUsageBusy, voucherUsageFailed,
 onBeforeRouteLeave(() => !connected.value || confirmLeave());
 const { period:statsPeriod, report:statsReport, busy:statsBusy, error:statsError, load:loadStats, rangeLabel } =
   useSellerStatistics(request, () => tab.value === 'statistics' && canSeeOrders.value);
+// Desktop presentation only. Drafts, mutations and the discard guard stay in the shared console.
+const desktopQuery = window.matchMedia('(min-width: 1024px)');
+const desktop = ref(desktopQuery.matches);
+function updateViewport() { desktop.value = desktopQuery.matches; }
+onMounted(() => desktopQuery.addEventListener('change', updateViewport));
+onBeforeUnmount(() => desktopQuery.removeEventListener('change', updateViewport));
+
+const preferenceKey = computed(() => shop.value && auth.profile.email
+  ? 'dop-v3-seller-tab:' + JSON.stringify([auth.profile.email, shop.value.id])
+  : null);
+let initialTabResolved = false;
+watch([loading, canOperate, data], ([busy, operating, view]) => {
+  if (busy || !view || initialTabResolved) return;
+  initialTabResolved = true;
+  if (!desktop.value || !operating || route.query.order || tab.value !== 'profile') return;
+  let preferred: string | null = null;
+  try {
+    if (preferenceKey.value) preferred = localStorage.getItem(preferenceKey.value);
+  } catch { /* Storage is optional. */ }
+  selectSection(sellerSections.find(section => section.id === preferred)?.id ?? 'products');
+}, { flush: 'post' });
+watch(tab, (section) => {
+  if (!desktop.value || !canOperate.value || !preferenceKey.value || route.query.order) return;
+  try { localStorage.setItem(preferenceKey.value, section); } catch { /* Storage is optional. */ }
+});
+
+const editorActive = computed(() => Boolean(productDraft.value || stockProduct.value));
+const editorSurface = ref<HTMLElement | null>(null);
+const desktopEditor = computed(() => desktop.value && editorActive.value);
+let returnFocus: HTMLElement | null = null;
+function openProduct(row?: Parameters<typeof editProduct>[0]) {
+  returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  editProduct(row);
+}
+function openStock(row: Parameters<typeof editStock>[0]) {
+  returnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  editStock(row);
+}
+watch(editorSurface, (surface) => {
+  if (surface instanceof HTMLDialogElement && !surface.open) surface.showModal();
+}, { flush: 'post' });
+watch([editorActive, saving, loading, discardAction], async ([active, writing, busy, confirming]) => {
+  if (active || writing || busy || confirming || !returnFocus) return;
+  const trigger = returnFocus;
+  returnFocus = null;
+  // Both native dialogs must leave the top layer before the table can receive focus.
+  await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+  if (!desktop.value || tab.value !== 'products' || editorActive.value || discardAction.value) return;
+  const visible = trigger !== document.body && trigger.isConnected && trigger.getClientRects().length
+    && !trigger.matches(':disabled,[aria-disabled="true"]');
+  const fallback = document.getElementById(needsRefresh.value ? 'v3-seller-refresh' : 'seller-stock-filter');
+  (visible ? trigger : fallback)?.focus({ preventScroll: true });
+}, { flush: 'post' });
 </script>
 
 
@@ -39,12 +93,12 @@ const { period:statsPeriod, report:statsReport, busy:statsBusy, error:statsError
           <SellerWorkspaceHeader :name="shop?.name" :logo="imageUrl(shop?.logoPath, 'logo')"
       :status="shop?.status" :paused="shop?.ownerPaused" :can-operate="canOperate" :can-see-orders="canSeeOrders"
       :saving="saving" :active="tab" :pending="queue?.pending ?? 0" @navigate="selectSection" />
-            <p v-if="error" class="v2-seller-error" role="alert">{{ error }}</p>
+            <p v-if="error && !desktopEditor" class="v2-seller-error" role="alert">{{ error }}</p>
             <p v-if="notice" class="v2-seller-note" role="status">{{ notice }}</p>
             <p v-if="linkedOrderMissing" id="seller-order-link-fallback" class="v2-seller-order-link" tabindex="-1" role="status">Không tìm thấy đơn được liên kết trong danh sách của bạn.</p>
             <div v-if="loading" class="v2-seller-controls" role="status">Đang tải gian hàng…</div>
             <div v-else-if="needsRefresh" class="v2-seller-controls">
-              <button type="button" class="purchase-btn purchase-btn-outline" :disabled="saving" @click="reloadSeller">Tải lại dữ liệu</button>
+              <button id="v3-seller-refresh" type="button" class="purchase-btn purchase-btn-outline" :disabled="saving" @click="reloadSeller">Tải lại dữ liệu</button>
             </div>
 
             <template v-if="data">
@@ -90,7 +144,7 @@ const { period:statsPeriod, report:statsReport, busy:statsBusy, error:statsError
               <section v-else-if="tab === 'products'" class="v2-seller-panel seller-products-panel">
                 <SellerProductTools v-model:query="productSearch" v-model:state="productState"
         :total="data.products?.length ?? 0" :shown="filteredProducts.length" :busy="loading || saving || needsRefresh"
-        @create="editProduct()" @import="startImport" />
+        @create="openProduct()" @import="startImport" />
       <section v-if="importOpen" class="v2-seller-editor" aria-labelledby="seller-import-heading" :aria-busy="importBusy || saving">
                   <h3 id="seller-import-heading">Nhập nhanh sản phẩm</h3>
                   <p>Mã do hệ thống cấp. Mẫu tạo mới để trống mã; tệp cập nhật đã điền mã của sản phẩm đang ẩn. Không đổi tồn, ảnh hay trạng thái bán.</p>
@@ -138,8 +192,20 @@ const { period:statsPeriod, report:statsReport, busy:statsBusy, error:statsError
                     <button type="button" class="purchase-btn purchase-btn-primary" :disabled="!importPreview.reviewToken || saving || loading || needsRefresh" @click="commitImport">Xác nhận lưu nháp</button>
                   </template>
                 </section>
+                <component v-if="editorActive" :is="desktop ? 'dialog' : 'div'" ref="editorSurface"
+                  class="v3-seller-editor-surface" :aria-labelledby="desktop ? 'v3-seller-editor-title' : undefined"
+                  :aria-busy="desktop && saving ? true : undefined" @cancel.prevent="requestCloseDraft">
+                  <header v-if="desktop" class="v3-seller-editor-heading">
+                    <div>
+                      <p>Sản phẩm &amp; tồn kho</p>
+                      <h2 id="v3-seller-editor-title">{{ stockProduct ? 'Điều chỉnh tồn' : productDraft?.id ? 'Sửa sản phẩm' : 'Sản phẩm mới' }}</h2>
+                      <p v-if="stockProduct || productDraft?.id">{{ stockProduct?.name ?? productDraft?.name }}</p>
+                    </div>
+                    <button class="seller-use-button" type="button" :disabled="saving" @click="requestCloseDraft">Đóng</button>
+                  </header>
+                  <p v-if="desktop && error" class="v2-seller-error" role="alert">{{ error }}</p>
                 <form v-if="productDraft" class="v2-seller-editor" @submit.prevent="saveProduct">
-                  <h3>{{ productDraft.id ? 'Sửa sản phẩm' : 'Sản phẩm mới' }}</h3>
+                  <h3 v-if="!desktop">{{ productDraft.id ? 'Sửa sản phẩm' : 'Sản phẩm mới' }}</h3>
                   <fieldset class="v2-seller-fields" :disabled="loading || saving || needsRefresh">
                     <label>Tên sản phẩm <input id="seller-product-name" v-model.trim="productDraft.name" required maxlength="160" /></label>
                     <label>Danh mục <select v-model="productDraft.category" required><option disabled value="">Chọn danh mục</option><option v-for="category in categories" :key="category.id" :value="category.id">{{ category.name }}</option></select></label>
@@ -161,21 +227,22 @@ const { period:statsPeriod, report:statsReport, busy:statsBusy, error:statsError
                       </div>
                       <button type="button" class="purchase-btn purchase-btn-outline" :disabled="(productDraft.units?.length ?? 0) >= 11" @click="addUnit">Thêm quy cách</button>
                     </div>
-                    <div class="v2-seller-controls v2-seller-wide"><button class="purchase-btn purchase-btn-primary" type="submit">Lưu sản phẩm</button><button type="button" class="purchase-btn purchase-btn-outline" @click="requestCloseDraft">Đóng</button></div>
+                    <div class="v2-seller-controls v2-seller-wide"><button class="purchase-btn purchase-btn-primary" type="submit">Lưu sản phẩm</button><button v-if="!desktop" type="button" class="purchase-btn purchase-btn-outline" @click="requestCloseDraft">Đóng</button></div>
                   </fieldset>
                 </form>
                 <form v-if="stockProduct" class="v2-seller-editor" @submit.prevent="saveStock">
-                  <h3>Điều chỉnh tồn: {{ stockProduct.name }}</h3>
+                  <h3 v-if="!desktop">Điều chỉnh tồn: {{ stockProduct.name }}</h3>
                   <p>Hiện có {{ stockProduct.inventory?.quantity ?? 0 }}, giữ chỗ {{ stockProduct.inventory?.reservedQuantity ?? 0 }}, khả dụng {{ freeStock(stockProduct) }} {{ stockProduct.unit }}.</p>
                   <fieldset class="v2-seller-fields" :disabled="loading || saving || needsRefresh">
                     <label>Số lượng thay đổi <input id="seller-stock-delta" v-model.number="stock.delta" type="number" step="1" required :min="-freeStock(stockProduct)" /><small>Số dương để nhập, số âm để giảm tồn khả dụng.</small></label>
                     <label>Lý do <input v-model.trim="stock.reason" required maxlength="180" /></label>
-                    <div class="v2-seller-controls v2-seller-wide"><button class="purchase-btn purchase-btn-primary" type="submit" :disabled="!stock.delta">Xác nhận cập nhật tồn</button><button type="button" class="purchase-btn purchase-btn-outline" @click="requestCloseDraft">Đóng</button></div>
+                    <div class="v2-seller-controls v2-seller-wide"><button class="purchase-btn purchase-btn-primary" type="submit" :disabled="!stock.delta">Xác nhận cập nhật tồn</button><button v-if="!desktop" type="button" class="purchase-btn purchase-btn-outline" @click="requestCloseDraft">Đóng</button></div>
                   </fieldset>
                 </form>
-                <SellerProductList :items="filteredProducts" :has-products="Boolean(data.products?.length)"
+                </component>
+                <SellerProductList :desktop-stock-action="desktop" :items="filteredProducts" :has-products="Boolean(data.products?.length)"
         :busy="loading || saving || needsRefresh" :editing="Boolean(productDraft)" :free-stock="freeStock"
-        :photo="(path) => imageUrl(path, 'product')" @edit="editProduct" @stock="editStock" @photo="uploadImage" />
+        :photo="(path) => imageUrl(path, 'product')" @edit="openProduct" @stock="openStock" @photo="uploadImage" />
     </section>
 
               <section v-else-if="tab === 'statistics'" class="v2-seller-panel v2-seller-statistics" aria-labelledby="seller-stat-title" :aria-busy="statsBusy">
@@ -292,7 +359,9 @@ const { period:statsPeriod, report:statsReport, busy:statsBusy, error:statsError
                       <h3 id="seller-order-review" tabindex="-1">Xác nhận: {{ sellerOrderActions[order.status]?.[orderAction.status] }}</h3>
                       <p v-if="orderAction.status === 'cancelled'">Hủy phần đơn của quầy và giải phóng hàng đang giữ cho phần đơn này.</p>
                       <p v-else-if="orderAction.status === 'completed'">Xác nhận chỉ khi khách đã nhận hàng. Tồn thực sẽ giảm theo các món đã giao.</p>
-                      <div class="v2-seller-controls"><button type="button" class="purchase-btn purchase-btn-primary" :disabled="loading || saving || needsRefresh" @click="saveOrder">Xác nhận</button><button type="button" class="purchase-btn purchase-btn-outline" :disabled="saving" @click="clearDrafts">Quay lại</button></div>
+                      <div class="v2-seller-controls"><button type="button" class="purchase-btn purchase-btn-primary"
+                        :class="{ 'v3-seller-confirm-cancel': desktop && orderAction.status === 'cancelled' }"
+                        :disabled="loading || saving || needsRefresh" @click="saveOrder">{{ desktop && orderAction.status === 'cancelled' ? 'Hủy phần đơn' : 'Xác nhận' }}</button><button type="button" class="purchase-btn purchase-btn-outline" :disabled="saving" @click="clearDrafts">Quay lại</button></div>
                     </div>
                     <div v-else class="v2-seller-controls">
                       <button type="button" class="purchase-btn" :class="status === 'cancelled' ? 'purchase-btn-outline' : 'purchase-btn-primary'" v-for="(label,status) in sellerOrderActions[order.status]" :key="status"

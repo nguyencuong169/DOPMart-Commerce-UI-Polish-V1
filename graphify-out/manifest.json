@@ -6504,9 +6504,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/design-v3/COLOR-STAGE.md": {
-    "mtime": 1797963698.4299397,
-    "seen": 1797963804.9938114,
-    "ast_hash": "9e6934575567c114bad1bff5571c5595",
+    "mtime": 1797984431.1148617,
+    "seen": 1797984513.211886,
+    "ast_hash": "760255e8bb762f2931e6fbb1062627e9",
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles-v2/media/th-cloud-sky.png": {
@@ -8112,9 +8112,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles-v3/pages/seller-console.css": {
-    "mtime": 1797962243.1576498,
-    "seen": 1797962305.7374794,
-    "ast_hash": "6853cec61d2f6c323c4aa54ce5fa5d59",
+    "mtime": 1797984486.133398,
+    "seen": 1797984513.2106655,
+    "ast_hash": "f8552e399c8f74ab67157b1848873dff",
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles/pages/seller-commerce.css": {
@@ -8136,9 +8136,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/design-v3/StageSellerConsole.vue": {
-    "mtime": 1797962938.8793647,
-    "seen": 1797963010.1740184,
-    "ast_hash": "700917ea7f7a227c67d79516a4ef4981",
+    "mtime": 1797984446.366812,
+    "seen": 1797984513.2109184,
+    "ast_hash": "287b72ded6f1eecd9967269e84fe560c",
     "semantic_hash": ""
   },
   "apps/storefront/src/design-v3/StageSellerFilter.vue": {
@@ -8574,9 +8574,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/components/seller/SellerProductList.vue": {
-    "mtime": 1797920251.4508474,
-    "seen": 1797920266.8847518,
-    "ast_hash": "dfa9a4b9fa162072635786473f34ed56",
+    "mtime": 1797984486.1331134,
+    "seen": 1797984513.21087,
+    "ast_hash": "a04fae1bd6a414f4dbc8e7e99de07163",
     "semantic_hash": ""
   },
   "apps/storefront/src/components/seller/SellerProductTools.vue": {
@@ -8691,6 +8691,24 @@
     "mtime": 1797964456.597206,
     "seen": 1797964493.2497165,
     "ast_hash": "fd062ca85371c66a5150dd039ee10c16",
+    "semantic_hash": ""
+  },
+  "apps/storefront/src/utils/homeShelfOrder.ts": {
+    "mtime": 1797984242.9206972,
+    "seen": 1797984513.2110152,
+    "ast_hash": "fca312121d5d0976cab8bb24e94ed344",
+    "semantic_hash": ""
+  },
+  "apps/storefront/tests/e2e/v3-seller-desktop.spec.ts": {
+    "mtime": 1797984425.4441211,
+    "seen": 1797984513.21113,
+    "ast_hash": "b73b0af3a21a0a1d2a3f4c403d253420",
+    "semantic_hash": ""
+  },
+  "apps/storefront/tests/homeShelfOrder.test.ts": {
+    "mtime": 1797984242.923433,
+    "seen": 1797984513.2111437,
+    "ast_hash": "df906551e9a2ecce6784917eaf2f6041",
     "semantic_hash": ""
   }
 }

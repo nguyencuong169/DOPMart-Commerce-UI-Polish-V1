@@ -8,6 +8,7 @@ defineProps<{
   hasProducts: boolean;
   busy: boolean;
   editing: boolean;
+  desktopStockAction?: boolean;
   freeStock: (row: SellerProduct) => number;
   photo: (path?: string | null) => string;
 }>();
@@ -32,14 +33,18 @@ const emit = defineEmits<{
           </span>
           <div><strong>{{ item.name }}</strong><small :title="item.id" class="seller-product-sku">{{ item.id }}</small></div>
         </div>
-        <p class="seller-product-price"><b>{{ sellerVnd(item.price) }}</b> <small>/ {{ item.unit }}</small></p>
+        <p class="seller-product-price"><b>{{ sellerVnd(item.price) }}</b> <small><span class="seller-price-separator">/ </span>{{ item.unit }}</small></p>
         <p class="seller-stock-line"><b>{{ freeStock(item) }} khả dụng</b> <small>· {{ item.inventory?.reservedQuantity ?? 0 }} giữ chỗ · {{ item.inventory?.quantity ?? 0 }} tồn thực</small></p>
         <span class="seller-product-status" :data-status="sellerProductStatus(item)">{{ sellerProductStatuses[sellerProductStatus(item)] }}</span>
         <div class="seller-product-row-actions">
           <button class="seller-use-button seller-wide-action" type="button" :disabled="busy" @click="emit('edit', item)">Sửa</button>
+          <button v-if="desktopStockAction" class="seller-use-button seller-wide-action v3-seller-stock-action" type="button"
+            :disabled="busy" aria-label="Điều chỉnh tồn" @click="emit('stock', item)">
+            <span class="v3-seller-stock-long">Điều chỉnh tồn</span><span class="v3-seller-stock-short">Chỉnh tồn</span>
+          </button>
           <SellerActionMenu :label="'Thao tác ' + item.name" :disabled="busy">
             <button class="seller-narrow-action" type="button" :disabled="busy" @click="emit('edit', item)">Sửa</button>
-            <button type="button" :disabled="busy" @click="emit('stock', item)">Điều chỉnh tồn</button>
+            <button type="button" :class="{ 'v3-seller-stock-in-menu': desktopStockAction }" :disabled="busy" @click="emit('stock', item)">Điều chỉnh tồn</button>
             <SellerImagePicker :label="'Đổi ảnh ' + item.name" :disabled="busy" @select="emit('photo', $event, item.id)" />
           </SellerActionMenu>
         </div>
