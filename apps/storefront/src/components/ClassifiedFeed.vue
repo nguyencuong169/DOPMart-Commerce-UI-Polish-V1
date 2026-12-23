@@ -12,7 +12,7 @@ import { auth } from '../stores/auth';
 import {
   CLASSIFIED_COMMENT_LIMIT, CLASSIFIED_LIMITS, CLASSIFIED_REPORT_REASONS, CLASSIFIED_TYPES, CONTACT_FALLBACK,
   classifiedAgo, classifiedBodyParts, classifiedShortName, commentThreads, detailSpec, classifiedHotScore, classifiedRemaining, classifiedState, classifiedTags,
-  BOARD_POINTS, CLASSIFIED_REACTIONS, classifiedImageSrc, classifiedsApi, draftErrors, leaderboard, needsContact, newClassifiedRequestId, recentAuthors, trendingTags,
+  BOARD_POINTS, CLASSIFIED_REACTIONS, classifiedImageSrc, hotPostIds, classifiedsApi, draftErrors, leaderboard, needsContact, newClassifiedRequestId, recentAuthors, trendingTags,
   type Classified, type ClassifiedComment, type ClassifiedImage, type ClassifiedDraft, type ClassifiedReactionKind, type ClassifiedReactor, type ClassifiedSnapshot, type ClassifiedType,
 } from '../services/classifieds';
 import { normalizeSearch } from '../utils/smartSearch';
@@ -90,6 +90,10 @@ const composerButton = ref<HTMLButtonElement | null>(null);
 const primaryPostButton = ref<HTMLButtonElement | null>(null);
 const redesignedBoard = __STOREFRONT_DESIGN__ !== 'v2';
 const stageBoard = __STOREFRONT_DESIGN__ === 'v3';
+// V1 only: one colour per colleague everywhere, quiet zero counts, earned Hot flags and topics, no live count chatter.
+const v1Board = redesignedBoard && !stageBoard;
+/** Polite note for the reader after the user's own reaction; counts that change from polling stay silent. */
+const reactionNote = ref('');
 let composerTrigger: HTMLElement | null = null;
 
 /** Vietnamese names are called by the given name (the last word); a trailing number keeps its word, e.g. "thử 01". */
@@ -349,8 +353,9 @@ async function openLinked() {
 
 // Board-wide signals always read from the public feed, whatever the view.
 const ranked = computed(() => snapshot.value.entries.filter(p => score(p) > 0).sort((a, b) => score(b) - score(a) || b.created - a.created));
-const hotIds = computed(() => new Set(ranked.value.slice(0, 3).map(p => p.id)));
-const topics = computed(() => trendingTags(snapshot.value.entries, 8));
+const hotIds = computed(() => v1Board ? hotPostIds(snapshot.value.entries, now.value) : new Set(ranked.value.slice(0, 3).map(p => p.id)));
+// A tag only one post used is not a topic yet.
+const topics = computed(() => trendingTags(snapshot.value.entries, 8).filter(t => !v1Board || t.count >= 2));
 const standings = computed(() => leaderboard(snapshot.value.entries, 5));
 const stories = computed(() => recentAuthors(snapshot.value.entries, now.value, 48, 8));
 const loginTarget = computed(() => ({ name: 'login', query: { redirect: route.fullPath } }));
@@ -546,6 +551,10 @@ async function react(post: Classified, kind: ClassifiedReactionKind) {
   try {
     const result = await classifiedsApi.react(post.id, kind);
     for (const p of [post, ...copies()]) apply(p, result);
+    if (v1Board) {
+      const label = CLASSIFIED_REACTIONS.find(r => r.kind === result.reaction)?.label;
+      reactionNote.value = `${label ? `Đã chọn ${label}` : 'Đã bỏ cảm xúc'}. Bài có ${result.likeCount} cảm xúc.`;
+    }
   } catch (error) {
     for (const p of [post, ...copies()]) apply(p, was);
     fail(error, 'Chưa gửi được cảm xúc. Thử lại sau.');
@@ -893,6 +902,7 @@ function filterFromRail(apply: () => void) {
 
         <template v-else>
         <h2 class="commerce27-sr-only">Bài đăng</h2>
+        <p v-if="v1Board" class="commerce27-sr-only" role="status">{{ reactionNote }}</p>
         <ul class="cf-feed">
           <li v-for="p in page" :id="`cf-post-${p.id}`" :key="p.id" class="cf-post" :data-kind="kindOf(p.type).key" :data-state="classifiedState(p)">
             <article :aria-labelledby="`cf-post-title-${p.id}`">
@@ -917,7 +927,7 @@ function filterFromRail(apply: () => void) {
               <p v-if="p.detail && detailSpec(p.type)" class="cf-detail"><component :is="detailIcon(p.type)" :size="16" aria-hidden="true" /><span>{{ detailSpec(p.type)!.label }}</span>{{ p.detail }}</p>
               <p v-if="needsContact(p.type) || p.contact !== CONTACT_FALLBACK" class="cf-contact"><span>Liên hệ</span>{{ p.contact }}</p>
 
-              <div class="cf-counts" aria-live="polite">
+              <div v-if="!v1Board || hasReactions(p) || p.commentCount" class="cf-counts" :aria-live="v1Board ? undefined : 'polite'">
                 <button v-if="hasReactions(p)" type="button" class="cf-reacted" :aria-label="`${p.likeCount} cảm xúc`" :aria-expanded="reactorsOf(p.id).open" title="Xem ai đã thả cảm xúc" @click="toggleReactors(p)">
                   <template v-for="r in CLASSIFIED_REACTIONS" :key="r.kind"><span v-if="p.reactions[r.kind]" class="cf-reacted-item"><span aria-hidden="true">{{ r.emoji }}</span>{{ p.reactions[r.kind] }}</span></template>
                 </button>
@@ -1001,7 +1011,7 @@ function filterFromRail(apply: () => void) {
                   <button type="button" class="cf-link" aria-label="Hủy trả lời" @click="thread(p.id).replyTo = null"><X :size="14" aria-hidden="true" /></button>
                 </p>
                 <form v-if="canReact(p)" class="cf-reply" @focusin="keepReplyInView" @input="keepReplyInView" @submit.prevent="sendComment(p)">
-                  <span class="cf-avatar cf-avatar--sm" aria-hidden="true">{{ initial(myName) }}</span>
+                  <span class="cf-avatar cf-avatar--sm" :data-tone="v1Board ? authorTone(myName) : undefined" aria-hidden="true">{{ initial(myName) }}</span>
                   <input :id="`cf-reply-${p.id}`" v-model="thread(p.id).text" :maxlength="CLASSIFIED_COMMENT_LIMIT" autocomplete="off" role="combobox" aria-autocomplete="list" :aria-expanded="mentionOptions(p).length > 0" :aria-controls="mentionActiveId(p) ? mentionListId(p) : undefined" :aria-activedescendant="mentionActiveId(p)" @focus="mentionFocus(p, $event)" @blur="mentionBlur(p)" @beforeinput="mentionBeforeInput(p, $event)" @input="mentionInput(p, $event)" @keydown="mentionKey(p, $event)"
                     :aria-label="thread(p.id).replyTo ? `Trả lời ${thread(p.id).replyTo!.author}` : 'Viết bình luận'" :placeholder="thread(p.id).replyTo ? `Trả lời ${thread(p.id).replyTo!.author}…` : 'Viết bình luận…'" :disabled="thread(p.id).busy" />
                   <ul v-if="mentionOptions(p).length" :id="mentionListId(p)" class="cf-mentions" role="listbox" aria-label="Nhắc đồng nghiệp">
@@ -1048,7 +1058,7 @@ function filterFromRail(apply: () => void) {
           <ol class="cf-board">
             <li v-for="(a, i) in standings" :key="a.author" :data-rank="i + 1">
               <span class="cf-rank" aria-hidden="true">{{ i + 1 }}</span>
-              <span class="cf-avatar cf-avatar--sm" aria-hidden="true">{{ initial(a.author) }}</span>
+              <span class="cf-avatar cf-avatar--sm" :data-tone="v1Board ? authorTone(a.author) : undefined" aria-hidden="true">{{ initial(a.author) }}</span>
               <div><strong :title="a.author">{{ classifiedShortName(a.author) }}</strong><span>{{ a.posts }} bài · {{ a.hearts }} thích · {{ a.comments }} bình luận</span></div>
               <b class="cf-points">{{ a.points }}<small>điểm</small></b>
             </li>

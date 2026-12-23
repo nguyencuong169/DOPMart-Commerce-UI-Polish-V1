@@ -54,7 +54,7 @@ export function commentThreads(items: readonly ClassifiedComment[]): { comment: 
 
 
 export {
-  BOARD_POINTS, classifiedBodyParts, classifiedEngagement, classifiedHotScore, classifiedTags, leaderboard, recentAuthors, topAuthors, trendingTags,
+  BOARD_POINTS, classifiedBodyParts, classifiedEngagement, classifiedHotScore, classifiedTags, hotPostIds, leaderboard, recentAuthors, topAuthors, trendingTags,
   type BodyPart, type RecentAuthor, type Standing, type TagCount, type TopAuthor,
 } from '../utils/classifiedTrends';
 

@@ -261,12 +261,12 @@ body:has(.cf) { overflow-x:clip; background:var(--commerce-neutral); }
 
 /* One colour per colleague. */
 .cf [data-tone] { color:var(--commerce-paper); }
-.cf-post .cf-avatar[data-tone="0"], .cf-comment .cf-avatar[data-tone="0"], .cf-story-ring .cf-avatar[data-tone="0"] { background:var(--commerce-action); color:var(--commerce-paper); }
-.cf-post .cf-avatar[data-tone="1"], .cf-comment .cf-avatar[data-tone="1"], .cf-story-ring .cf-avatar[data-tone="1"] { background:var(--commerce-status-info); color:var(--commerce-paper); }
-.cf-post .cf-avatar[data-tone="2"], .cf-comment .cf-avatar[data-tone="2"], .cf-story-ring .cf-avatar[data-tone="2"] { background:var(--commerce-success); color:var(--commerce-paper); }
-.cf-post .cf-avatar[data-tone="3"], .cf-comment .cf-avatar[data-tone="3"], .cf-story-ring .cf-avatar[data-tone="3"] { background:var(--commerce-ink); color:var(--commerce-paper); }
-.cf-post .cf-avatar[data-tone="4"], .cf-comment .cf-avatar[data-tone="4"], .cf-story-ring .cf-avatar[data-tone="4"] { background:color-mix(in srgb, var(--commerce-action) 50%, var(--commerce-status-info)); color:var(--commerce-paper); }
-.cf-post .cf-avatar[data-tone="5"], .cf-comment .cf-avatar[data-tone="5"], .cf-story-ring .cf-avatar[data-tone="5"] { background:var(--commerce-promo-gold); color:var(--commerce-ink); }
+.cf-post .cf-avatar[data-tone="0"], .cf-comment .cf-avatar[data-tone="0"], .cf-story-ring .cf-avatar[data-tone="0"], .cf-board .cf-avatar[data-tone="0"] { background:var(--commerce-action); color:var(--commerce-paper); }
+.cf-post .cf-avatar[data-tone="1"], .cf-comment .cf-avatar[data-tone="1"], .cf-story-ring .cf-avatar[data-tone="1"], .cf-board .cf-avatar[data-tone="1"] { background:var(--commerce-status-info); color:var(--commerce-paper); }
+.cf-post .cf-avatar[data-tone="2"], .cf-comment .cf-avatar[data-tone="2"], .cf-story-ring .cf-avatar[data-tone="2"], .cf-board .cf-avatar[data-tone="2"] { background:var(--commerce-success); color:var(--commerce-paper); }
+.cf-post .cf-avatar[data-tone="3"], .cf-comment .cf-avatar[data-tone="3"], .cf-story-ring .cf-avatar[data-tone="3"], .cf-board .cf-avatar[data-tone="3"] { background:var(--commerce-ink); color:var(--commerce-paper); }
+.cf-post .cf-avatar[data-tone="4"], .cf-comment .cf-avatar[data-tone="4"], .cf-story-ring .cf-avatar[data-tone="4"], .cf-board .cf-avatar[data-tone="4"] { background:color-mix(in srgb, var(--commerce-action) 50%, var(--commerce-status-info)); color:var(--commerce-paper); }
+.cf-post .cf-avatar[data-tone="5"], .cf-comment .cf-avatar[data-tone="5"], .cf-story-ring .cf-avatar[data-tone="5"], .cf-board .cf-avatar[data-tone="5"] { background:var(--commerce-promo-gold); color:var(--commerce-ink); }
 
 /* Rail toggle */
 .cf-rail-toggle { display:inline-grid; place-items:center; flex:none; inline-size:40px; block-size:40px; border:1px solid var(--commerce-line); border-radius:var(--commerce-control-radius); background:var(--commerce-paper); color:var(--commerce-ink); cursor:pointer; }

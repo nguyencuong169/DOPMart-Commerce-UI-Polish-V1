@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CLASSIFIED_DETAIL, CLASSIFIED_TYPES, commentThreads, detailSpec, CONTACT_FALLBACK, classifiedAgo, classifiedShortName, classifiedBodyParts, classifiedHotScore, classifiedRemaining, leaderboard, recentAuthors, classifiedState, draftError, needsContact, newClassifiedRequestId, topAuthors, trendingTags, trimDraft } from '../src/services/classifieds';
+import { CLASSIFIED_DETAIL, CLASSIFIED_TYPES, commentThreads, detailSpec, CONTACT_FALLBACK, classifiedAgo, classifiedShortName, classifiedBodyParts, classifiedHotScore, classifiedRemaining, hotPostIds, leaderboard, recentAuthors, classifiedState, draftError, needsContact, newClassifiedRequestId, topAuthors, trendingTags, trimDraft } from '../src/services/classifieds';
 
 const ok = { type: 'Cần bán', title: 'Bàn phím cơ', body: 'Còn mới 95%', contact: 'Tầng 3, bàn B02', detail: '300.000đ' };
 
@@ -68,6 +68,14 @@ describe('classifieds social feed', () => {
 describe('classifieds trending', () => {
   const now = Date.UTC(2026, 11, 20, 12);
   const post = (likeCount: number, commentCount: number, hoursAgo: number) => ({ likeCount, commentCount, created: now - hoursAgo * 3_600_000 });
+  it('keeps Hot rare: real engagement only, one flag per five posts, three at most', () => {
+    const rows = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `p${i}`, ...post(i % 2 ? 1 : 5, i % 2 ? 0 : 1, i + 1) }));
+    // 8 posts: room for one flag, and the 1-heart posts never qualify.
+    expect([...hotPostIds(rows(8), now)]).toEqual(['p0']);
+    expect(hotPostIds(rows(12), now).size).toBe(2);
+    expect(hotPostIds(rows(40), now).size).toBe(3);
+    expect(hotPostIds([{ id: 'quiet', ...post(3, 0, 1) }], now).size).toBe(0);
+  });
   it('scores a reply above a heart and ignores quiet posts', () => {
     expect(classifiedHotScore(post(0, 0, 1), now)).toBe(0);
     expect(classifiedHotScore(post(0, 1, 1), now)).toBeGreaterThan(classifiedHotScore(post(1, 0, 1), now));

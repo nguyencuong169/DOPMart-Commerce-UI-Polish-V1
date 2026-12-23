@@ -13,6 +13,18 @@ export function classifiedHotScore(p: Engaged & { created: number }, now = Date.
   return engagement / Math.pow(hours + 2, 1.4);
 }
 
+/** Engagement a post needs before it can be called Hot (for example two replies and a heart). */
+export const HOT_MIN_ENGAGEMENT = 4;
+/** One Hot flag per this many posts on the board, so the flag stays rare; never more than three. */
+export const HOT_POSTS_PER_FLAG = 5;
+/** Ids of the posts that earn a Hot flag: the best trending scores among posts with real engagement. */
+export function hotPostIds(posts: readonly (Engaged & { id: string; created: number })[], now = Date.now()): Set<string> {
+  const room = Math.min(3, Math.max(1, Math.floor(posts.length / HOT_POSTS_PER_FLAG)));
+  return new Set(posts.filter(p => classifiedEngagement(p) >= HOT_MIN_ENGAGEMENT)
+    .sort((a, b) => classifiedHotScore(b, now) - classifiedHotScore(a, now) || b.created - a.created)
+    .slice(0, room).map(p => p.id));
+}
+
 const TAG = /(^|[^\p{L}\p{N}_#])#([\p{L}\p{N}_]{2,24})/gu;
 const tagKey = (tag: string) => tag.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').toLowerCase();
 /** Lower-cased #tags written in a post, without accents so #meohay and #mẹohay count as one. */
