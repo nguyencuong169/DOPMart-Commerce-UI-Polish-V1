@@ -26,6 +26,9 @@ test('pack-only discounts do not make the single-unit card a sale', () => {
 });
 test('demo DB guard refuses live-looking, remote, shadow and overridden targets', () => {
  assert.equal(assertDemoTarget('postgres://u:p@localhost:5432/dopmart_demo?schema=public'),'dopmart_demo');
+ assert.equal(assertDemoTarget('postgres://u:p@localhost:5432/dopmart-local?schema=public'),'dopmart-local');
+ assert.throws(()=>assertDemoTarget('postgres://u:p@localhost/dopmart-production'));
+ assert.throws(()=>assertDemoTarget('postgres://u:p@example.com/dopmart-local'));
  assert.equal(assertDemoTarget('postgres://u:p@127.0.0.1/dopmart_qa'),'dopmart_qa');
  for (const value of ['postgres://u:p@localhost/dopmart','postgres://u:p@localhost/dopmart_local','postgres://u:p@localhost/other_demo',
   'postgres://u:p@localhost/dopmart_demo?schema=public&schema=private',
