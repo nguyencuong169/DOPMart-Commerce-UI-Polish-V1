@@ -29,7 +29,8 @@ test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
 });
 
-const titles = async (page: Page) => (await page.locator('#catalog-view .product-grid .commerce-product-card .product-title').allInnerTexts()).map(t => t.trim());
+// Search cards set the variant on its own line ("TH true MILK" / "không đường"); compare names as one line.
+const titles = async (page: Page) => (await page.locator('#catalog-view .product-grid .commerce-product-card .product-title').allInnerTexts()).map(t => t.replace(/\s+/g, ' ').trim());
 const columns = (page: Page) => page.locator('#catalog-view .catalog213-results > .product-grid').evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length);
 
 test('search understands the words shoppers use, not only the words in product names', async ({ page }) => {
@@ -51,33 +52,38 @@ test('a two-letter query is not a prefix of unrelated words', async ({ page }) =
   await expect.poll(() => titles(page)).toEqual(expect.arrayContaining(['TH true MILK không đường']));
 });
 
-test('the toolbar keeps its height when a filter is switched on', async ({ page }) => {
+test('switched-on filters show as chips below the tools row without moving it', async ({ page }) => {
   for (const width of [1440, 1100]) {
     await page.setViewportSize({ width, height: 900 });
-    const height = () => page.locator('.catalog-toolbar-surface').evaluate(el => Math.round(el.getBoundingClientRect().height));
-    const firstCardTop = () => page.locator('#catalog-view .commerce-product-card').first().evaluate(el => Math.round(el.getBoundingClientRect().top + scrollY));
+    const row = () => page.locator('.v1-catalog-tools').evaluate(el => { const r = el.getBoundingClientRect(); return [Math.round(r.top + scrollY), Math.round(r.height)]; });
     await page.goto('/products');
     await expect(page.locator('#catalog-view .commerce-product-card').first()).toBeVisible();
-    const [plainHeight, plainTop] = [await height(), await firstCardTop()];
+    await expect(page.locator('.v1-catalog-applied')).toHaveCount(0);
+    const plain = await row();
     await page.goto('/products?quick=sale&brand=Orion');
-    await expect(page.locator('.catalog-meta-reset')).toBeVisible();
-    expect(await height(), `toolbar height at ${width}px`).toBe(plainHeight);
-    expect(await firstCardTop(), `first card top at ${width}px`).toBe(plainTop);
+    const chips = page.locator('.v1-catalog-applied');
+    await expect(chips.getByRole('button', { name: 'Bỏ lọc Đang giảm giá' })).toBeVisible();
+    await expect(chips.getByRole('button', { name: 'Bỏ lọc Orion' })).toBeVisible();
+    expect(await row(), `tools row at ${width}px`).toEqual(plain);
+    const [rowBox, chipBox] = await Promise.all([page.locator('.v1-catalog-tools').boundingBox(), chips.boundingBox()]);
+    expect(chipBox!.y).toBeGreaterThanOrEqual(rowBox!.y + rowBox!.height - 1);
   }
 });
 
-test('desktop reset sits beside the count, keeps keyword and category, and hands focus to the results heading', async ({ page }) => {
+test('removing a filter chip keeps keyword, category and sort, and hands focus to the filter button', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/products?category=snacks&quick=featured&brand=DOP&sort=price-asc');
-  const reset = page.locator('.catalog-meta-reset');
-  await expect(reset).toBeVisible();
-  const [count, button] = await Promise.all([page.locator('.catalog-result-meta').boundingBox(), reset.boundingBox()]);
-  expect(Math.abs((button!.y + button!.height / 2) - (count!.y + count!.height / 2))).toBeLessThan(8);
-  await expect(page.locator('.catalog-sheet-reset')).toBeHidden();
-  await reset.click();
-  await expect(page).toHaveURL(/\/products\?category=snacks$/);
-  await expect(reset).toHaveCount(0);
-  await expect(page.locator('.catalog-heading-group')).toBeFocused();
+  const chips = page.locator('.v1-catalog-applied').getByRole('button');
+  await expect(chips).toHaveCount(2);
+  await page.getByRole('button', { name: 'Bỏ lọc DOP' }).click();
+  await expect(page).not.toHaveURL(/brand=/);
+  await expect(chips).toHaveCount(1);
+  await expect(page.locator('.v1-catalog-filter-toggle')).toBeFocused();
+  await chips.first().click();
+  await expect(chips).toHaveCount(0);
+  const params = new URL(page.url()).searchParams;
+  expect(Object.fromEntries(params)).toEqual({ category: 'snacks', sort: 'price-asc' });
+  await expect(page.locator('.v1-catalog-filter-toggle')).toBeFocused();
 });
 
 test('below 960px the reset stays in the filter panel instead of the toolbar', async ({ page }) => {
@@ -111,15 +117,13 @@ test('the home category tile for Ưu đãi opens the deals page', async ({ page 
 });
 
 test('All products adapts its columns but keeps a stable 24-product page', async ({ page }) => {
-  for (const [width, expectedColumns] of [[390, 2], [768, 3], [1100, 4], [1279, 4], [1280, 4], [1440, 5], [1720, 5], [2048, 5], [2560, 5]] as const) {
+  for (const [width, expectedColumns] of [[390, 2], [768, 3], [1100, 4], [1279, 4], [1280, 4], [1366, 5], [1440, 6], [1720, 6], [2048, 6], [2560, 6]] as const) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/products');
     await expect(page.locator('#catalog-view .commerce-product-card')).toHaveCount(24);
     expect(await columns(page), `columns at ${width}px`).toBe(expectedColumns);
     await expect(page.locator('#catalog-filter-panel')).toBeHidden();
     await expect(page.locator('.v1-catalog-filter-toggle')).toBeVisible();
-
-
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
   await page.goto('/products?page=2');

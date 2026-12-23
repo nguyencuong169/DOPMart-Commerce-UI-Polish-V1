@@ -5088,9 +5088,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/catalog-group2.spec.ts": {
-    "mtime": 1797986668.586089,
-    "seen": 1797986706.7950318,
-    "ast_hash": "27d21d2a82b036fdd4671391d409a710",
+    "mtime": 1797987307.3562634,
+    "seen": 1797987381.4988263,
+    "ast_hash": "036f1b263f5fb91bcc42c451625cb0e3",
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/catalog-polish.spec.ts": {

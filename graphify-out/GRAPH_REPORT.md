@@ -1,7 +1,7 @@
 # Graph Report - DOPMart-Commerce-UI-Polish-V1  (2026-12-23)
 
 ## Corpus Check
-- 866 files · ~655,310 words
+- 866 files · ~655,361 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 278 file(s) not represented in the graph (top: .css 223, .woff2 33, .woff 6)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `80097dc6`
+- Built from commit: `aa6f38b4`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -341,16 +341,16 @@
 10. `G()` - 48 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `Admin action-state and drawer audit addendum (2026-12-07)` --references--> `useConfirmDialog()`  [INFERRED]
-  .ui-craft/brief.md → apps/admin/src/composables/useConfirmDialog.ts
-- `Admin button audit addendum (2026-12-07)` --references--> `useConfirmDialog()`  [INFERRED]
-  .ui-craft/brief.md → apps/admin/src/composables/useConfirmDialog.ts
 - `3. Buttons, forms and layout` --references--> `provideHeaderActions()`  [INFERRED]
   .ui-craft/brief.md → apps/admin/src/composables/useHeaderActions.ts
 - `AdminShell action and period controls` --references--> `provideHeaderActions()`  [INFERRED]
   .ui-craft/brief.md → apps/admin/src/composables/useHeaderActions.ts
-- `stop()` --indirect_call--> `poll()`  [INFERRED]
-  prototypes/storefront-v43/src/services/orderUpdates.ts → apps/admin/src/components/common/AdminNotifications.vue
+- `Admin action-state and drawer audit addendum (2026-12-07)` --references--> `useConfirmDialog()`  [INFERRED]
+  .ui-craft/brief.md → apps/admin/src/composables/useConfirmDialog.ts
+- `Admin button audit addendum (2026-12-07)` --references--> `useConfirmDialog()`  [INFERRED]
+  .ui-craft/brief.md → apps/admin/src/composables/useConfirmDialog.ts
+- `base()` --calls--> `lineIdentity()`  [EXTRACTED]
+  prototypes/storefront-v43/src/domain/rebuy.ts → apps/api/src/sale-unit.ts
 
 ## Import Cycles
 - 2-file cycle: `apps/storefront/src/services/customer.ts -> apps/storefront/src/stores/auth.ts -> apps/storefront/src/services/customer.ts`
@@ -1506,15 +1506,15 @@ Nodes (4): contrast(), luminance(), styles, tokens
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `document()` connect `ref_node_fs` to `index-aiVaTCEW.js`, `storefront/routes.ts`?**
-  _High betweenness centrality (0.135) - this node is a cross-community bridge._
+  _High betweenness centrality (0.137) - this node is a cross-community bridge._
 - **Are the 13 inferred relationships involving `startStorefront()` (e.g. with `addedToCart()` and `adSessionChanged()`) actually correct?**
   _`startStorefront()` has 13 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `RFC-4122`, `storefrontVersions` to the rest of the system?**
   _2 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `index-aiVaTCEW.js` be split into smaller, more focused modules?**
   _Cohesion score 0.011523596780484346 - nodes in this community are weakly interconnected._
-- **Why does `useAdmin` connect `runtime/storefront.ts` to `PartnerStores.vue`, `Receipts.vue`, `CartProductName.vue`, `stores/catalog.ts`, `app.module.ts`, `Dashboard.vue`, `OrdersPage.vue`, `admin/src/auth.ts`, `stores/catalog.ts`, `Inventory.vue`, `quickStockReceipt.test.ts`, `ref_vue`, `AccountPage.vue`?**
-  _High betweenness centrality (0.037) - this node is a cross-community bridge._
+- **Why does `startStorefront()` connect `ref_node_assert` to `ref_node_assert`, `ProductDetailTemplate.vue`, `classifiedImages.ts`, `dependencies`, `customer-workspace.cjs`, `controller.js`, `design-v3/StageHome.vue`, `itemFor`, `CouponModalContent.vue`, `notification-history.integration.mjs`, `StockReceiptsController`, `prototypes_storefront_v43_node_modules_vue_index`, `showPayment`, `storefront/routes.ts`, `mountTour`, `showOrder`, `domain/catalog.ts`, `liveCommerce.ts`?**
+  _High betweenness centrality (0.035) - this node is a cross-community bridge._
 - **Are the 10 inferred relationships involving `createNativeCommerce()` (e.g. with `authenticate()` and `buyNow()`) actually correct?**
   _`createNativeCommerce()` has 10 INFERRED edges - model-reasoned connections that need verification._
 - **Should `CheckoutPage-m46QRk39.js` be split into smaller, more focused modules?**
