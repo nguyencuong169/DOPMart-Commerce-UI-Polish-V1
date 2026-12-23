@@ -120,7 +120,7 @@
 }
 
 .catalog-count {
-  font-size: 11.5px;
+  font-size: 12px;
   opacity: .72;
   font-variant-numeric: tabular-nums;
 }
@@ -358,7 +358,7 @@
     font-size: 19px;
   }
   .catalog-result-meta {
-    font-size: 11.5px;
+    font-size: 12px;
   }
   .catalog-sort-select {
     min-width: 138px;
@@ -523,7 +523,7 @@
     height: 20px;
     display: grid;
     place-items: center;
-    font-size: 11px;
+    font-size: 12px;
   }
   #catalog-view .catalog-extra-filters {
     display: none;
@@ -639,7 +639,7 @@
 #catalog-view .catalog29-kicker {
   margin: 0 0 5px;
   color: var(--commerce-action);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 750;
   letter-spacing: .095em;
 }

@@ -965,5 +965,5 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-.customer26-group-order-tag{display:inline-flex;align-items:center;width:max-content;max-width:100%;margin-top:5px;padding:4px 8px;border-radius:6px;background:var(--commerce-action-soft);color:var(--commerce-action);font-size:11px;font-weight:750;overflow-wrap:anywhere}
+.customer26-group-order-tag{display:inline-flex;align-items:center;width:max-content;max-width:100%;margin-top:5px;padding:4px 8px;border-radius:6px;background:var(--commerce-action-soft);color:var(--commerce-action);font-size:12px;font-weight:750;overflow-wrap:anywhere}
 </style>

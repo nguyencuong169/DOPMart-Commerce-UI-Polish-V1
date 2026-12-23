@@ -655,7 +655,7 @@ onBeforeUnmount(() => {
   background: var(--commerce-ink);
   color: var(--commerce-paper);
   border: 1.5px solid var(--commerce-paper);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 750;
   font-variant-numeric: tabular-nums;
   display: flex;

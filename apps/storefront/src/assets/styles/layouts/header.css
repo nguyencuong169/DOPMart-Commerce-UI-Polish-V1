@@ -387,7 +387,7 @@
 
 @media (max-width: 767px) {
   .top-strip-inner {
-      font-size: 11px;
+      font-size: 12px;
       gap: 6px;
     }
 }
@@ -730,7 +730,7 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
   border-radius: 9999px;
   background: color-mix(in srgb, var(--commerce-action) 12%, transparent);
   color: var(--commerce-action);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 750;
 }
 
@@ -785,7 +785,7 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
 @media (max-width: 959px) {
   .mobile-drawer .drawer-section-label {
     margin: 6px 10px 2px;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 750;
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -894,7 +894,7 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
     color: var(--commerce-paper);
   }
   .site-header.commerce-header .brand-dop {
-    font-size: 11.5px;
+    font-size: 12px;
     padding: 3px 7px;
     border-radius: 7px;
   }
@@ -907,7 +907,7 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
   }
   .mobile-drawer .drawer-section-label {
     margin: 4px 10px 2px;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 750;
     letter-spacing: 0.06em;
     text-transform: uppercase;

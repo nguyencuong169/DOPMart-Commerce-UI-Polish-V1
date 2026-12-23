@@ -747,7 +747,7 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id));
   width: fit-content;
   justify-self: start;
   align-self: flex-start;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   padding: 1px 7px;
   border-radius: 4px;

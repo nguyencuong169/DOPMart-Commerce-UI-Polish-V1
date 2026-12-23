@@ -261,6 +261,7 @@ const groupPicks = computed(() => {
 
 .group-banner-copy {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: start;
   gap: 12px;
   min-width: 0;

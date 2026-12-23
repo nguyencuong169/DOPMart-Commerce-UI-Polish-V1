@@ -400,7 +400,7 @@
   clip-path: none;
   padding: 0;
   color: var(--primary);
-  font: 700 11px/1.5 var(--font-body);
+  font: 700 12px/1.5 var(--font-body);
   letter-spacing: .11em;
   margin: 0 0 3px;
 }
@@ -829,7 +829,7 @@
   clip-path: none;
   background: none;
   color: var(--commerce-action);
-  font: 750 11px/1.5 var(--font-body);
+  font: 750 12px/1.5 var(--font-body);
   letter-spacing: .08em;
   margin: 0 0 5px;
 }
