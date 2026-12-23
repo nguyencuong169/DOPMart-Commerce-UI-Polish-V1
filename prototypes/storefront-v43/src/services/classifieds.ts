@@ -40,10 +40,10 @@ export function createClassifiedsApi(api: SessionApi) {
   edit: (session: string, id: string, version: number, draft: ClassifiedDraft) => call(session, path(id), 'PATCH', { ...draft, version }),
   change: (session: string, id: string, version: number, action: 'finish'|'renew'|'delete') => call(session, path(id) + '/' + action, 'POST', { version }),
   report: (session: string, id: string, reason: string) => call(session, path(id) + '/report', 'POST', { reason }),
-  addImage: (session: string, id: string, file: File) => {
+  addImage: (session: string, id: string, file: File, replaceId?: string) => {
   const form = new FormData()
   form.append('file', file)
-  return call<ClassifiedImage>(session, path(id) + '/images', 'POST', form)
+  return call<ClassifiedImage>(session, path(id) + '/images' + (replaceId ? '?replace=' + encodeURIComponent(replaceId) : ''), 'POST', form)
  },
  removeImage: (session: string, id: string, imageId: string) => call(session, path(id) + '/images/' + encodeURIComponent(imageId) + '/delete', 'POST', {}),
  restore: (session: string) => call(session, '/restore', 'POST'),

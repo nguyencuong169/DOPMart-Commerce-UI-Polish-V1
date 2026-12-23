@@ -207,7 +207,20 @@ try {
  assert.equal((await upload(a,item+'/images',Buffer.alloc(5*1024*1024+1,1))).status,413,'size limit');
  const shots=[];for(let i=0;i<4;i++){const r=await upload(a,item+'/images',png);assert.equal(r.status,201,JSON.stringify(r));shots.push(r.data);}
  assert.equal((await upload(a,item+'/images',png)).status,429,'fifth photo is refused');
- const asOwner=(await ok(a,route)).mine.find(x=>x.id===p.id);assert.equal(asOwner.images.length,4);
+ // A failed replacement must leave the original signed image usable, even at capacity.
+ const target = item+'/images?replace='+encodeURIComponent(shots[2].id);
+ assert.equal((await upload(b,target,png)).status,404);
+ assert.equal((await upload(a,target,Buffer.from('invalid image bytes'))).status,400);
+ assert.equal((await fetchImage(shots[2].url)).status,200);
+ assert.equal((await upload(a,item+'/images?replace=missing-image',png)).status,404);
+ assert.equal((await fetchImage(shots[2].url)).status,200);
+ const swap=await upload(a,target,png);
+ assert.equal(swap.status,201,JSON.stringify(swap));
+ assert.notEqual(swap.data.id,shots[2].id);
+ assert.equal((await fetchImage(swap.data.url)).status,200);
+ assert.equal((await fetchImage(shots[2].url)).status,404);
+ assert.equal((await upload(a,target,png)).status,404,'stale retry never replaces another slot');
+ const asOwner=(await ok(a,route)).mine.find(x=>x.id===p.id);assert.equal(asOwner.images.length,4);assert.ok(asOwner.images.some(image=>image.id===swap.data.id));
  const asB=(await ok(b,route)).entries.find(x=>x.id===p.id);assert.equal(asB.images.length,4);
  assert.notEqual(asB.images[0].url,asOwner.images[0].url,'links are per viewer');
  const served=await fetchImage(asB.images[0].url);
@@ -218,7 +231,7 @@ try {
  assert.equal((await fetchImage('/commerce/classifieds/images/'+shots[0].id)).status,404,'bare id is not a link');
  assert.equal((await call(b,item+'/images/'+shots[0].id+'/delete','POST')).status,404,'only the poster removes photos');
  await ok(a,item+'/images/'+shots[0].id+'/delete','POST');
- assert.equal((await fetchImage(asOwner.images[0].url)).status,404,'removed photo stops loading');
+ assert.equal((await fetchImage(asOwner.images.find(image=>image.id===shots[0].id).url)).status,404,'removed photo stops loading');
  assert.equal((await ok(a,route)).mine.find(x=>x.id===p.id).images.length,3);
  assert.equal((await upload(a,item+'/images',png)).status,201,'a freed slot can be used again');
  // Concurrent edits have a single winner.

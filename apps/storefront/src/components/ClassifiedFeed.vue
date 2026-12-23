@@ -76,6 +76,10 @@ const formOpen = ref(false);
 const editing = ref<Classified | null>(null);
 const draft = reactive<ClassifiedDraft>({ type: 'Chia sẻ', title: '', body: '', contact: '', detail: '' });
 const formError = ref('');
+const editConflict = ref(false);
+const latestEdit = ref<Classified | null>(null);
+const loadingLatest = ref(false);
+const conflictArea = ref<HTMLElement | null>(null);
 const formSubmitted = ref(false);
 const fieldErrors = computed(() => formSubmitted.value ? draftErrors(draft) : {});
 const formEl = ref<HTMLFormElement | null>(null);
@@ -135,12 +139,15 @@ function dropImage(item: { key: string; kept: boolean }) {
 /** Applies the photo changes to a saved post. Returns how many photos could not be sent. */
 async function syncImages(id: string): Promise<number> {
   let failed = 0;
-  for (const imageId of removedImages.value) await classifiedsApi.removeImage(id, imageId).catch(() => { failed++; });
   const total = shots.value.length;
   for (const [n, shot] of shots.value.entries()) {
     progress.value = `Đang tải ảnh ${n + 1}/${total}…`;
-    try { await classifiedsApi.addImage(id, await prepareImage(shot.file)); } catch { failed++; }
+    try { await classifiedsApi.addImage(id, await prepareImage(shot.file), removedImages.value[n]); } catch { failed++; }
   }
+  // Unpaired removals are deliberate. Do not apply them when another photo operation failed.
+  const extraRemovals = removedImages.value.slice(total);
+  if (failed) failed += extraRemovals.length;
+  else for (const imageId of extraRemovals) await classifiedsApi.removeImage(id, imageId).catch(() => { failed++; });
   progress.value = '';
   return failed;
 }
@@ -359,6 +366,9 @@ function fail(error: unknown, fallback: string) {
 }
 
 function openForm(post?: Classified) {
+  if (saving.value || loadingLatest.value) return;
+  editConflict.value = false;
+  latestEdit.value = null;
   if (redesignedBoard && !formOpen.value) {
     composerTrigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   }
@@ -380,6 +390,8 @@ function closeForm() {
   clearShots();
   formOpen.value = false;
   editing.value = null;
+  editConflict.value = false;
+  latestEdit.value = null;
   formError.value = '';
   formSubmitted.value = false;
   void nextTick(() => {
@@ -388,8 +400,39 @@ function closeForm() {
     composerTrigger = null;
   });
 }
+async function loadLatestEdit() {
+  const current = editing.value;
+  if (!current || loadingLatest.value) return;
+  loadingLatest.value = true;
+  formError.value = '';
+  try {
+    const latest = await classifiedsApi.detail(current.id);
+    if (editing.value !== current) return;
+    if (!latest.own || classifiedState(latest) !== 'active') {
+      formError.value = 'Bài không còn mở để sửa. Bản nháp vẫn ở đây.';
+      return;
+    }
+    latestEdit.value = latest;
+    void nextTick(() => conflictArea.value?.focus());
+  } catch {
+    if (editing.value === current) formError.value = 'Chưa tải được bản mới. Bản nháp vẫn ở đây.';
+  } finally {
+    loadingLatest.value = false;
+  }
+}
+function continueWithDraft() {
+  const latest = latestEdit.value;
+  if (!latest || loadingLatest.value) return;
+  editing.value = latest;
+  keptImages.value = [...(latest.images ?? [])];
+  removedImages.value = removedImages.value.filter(id => keptImages.value.some(image => image.id === id));
+  editConflict.value = false;
+  latestEdit.value = null;
+  formError.value = '';
+  void nextTick(() => titleInput.value?.focus());
+}
 async function submit() {
-  if (saving.value) return;
+  if (saving.value || editConflict.value) return;
   formError.value = '';
   formSubmitted.value = true;
   if (Object.keys(fieldErrors.value).length) {
@@ -397,6 +440,10 @@ async function submit() {
     const firstInvalid = formEl.value?.querySelector<HTMLElement>('[aria-invalid="true"]');
     firstInvalid?.focus({ preventScroll: true });
     firstInvalid?.scrollIntoView({ block: 'center', behavior: 'instant' });
+    return;
+  }
+  if (formImages.value.length > CLASSIFIED_IMAGE_MAX) {
+    formError.value = `Bài đã có thêm ảnh. Chọn lại để còn tối đa ${CLASSIFIED_IMAGE_MAX} ảnh.`;
     return;
   }
   saving.value = true;
@@ -425,7 +472,15 @@ async function submit() {
     else if (status === 409 && !editing.value) {
       requestId = newClassifiedRequestId();
       formError.value = 'Không đăng được bài này. Thử lại.';
-    } else if (status === 409 || status === 404) { closeForm(); fail(error, ''); }
+    } else if (status === 409 && editing.value) {
+      editConflict.value = true;
+      latestEdit.value = null;
+      void nextTick(() => conflictArea.value?.focus());
+    } else if (status === 404 && editing.value) {
+      editConflict.value = true;
+      formError.value = 'Không tìm thấy bài để lưu. Bản nháp vẫn ở đây.';
+      void nextTick(() => conflictArea.value?.focus());
+    }
     else formError.value = 'Chưa lưu được bài. Kiểm tra kết nối rồi thử lại.';
   } finally {
     saving.value = false;
@@ -759,10 +814,21 @@ function filterFromRail(apply: () => void) {
               <span v-if="fieldErrors.contact" id="cf-error-contact" class="cf-error cf-field-error">{{ fieldErrors.contact }}</span>
               <small>{{ draft.contact.length }}/{{ CLASSIFIED_LIMITS.contact }}</small>
             </label>
+            <section v-if="editConflict" ref="conflictArea" tabindex="-1" aria-label="Đối chiếu bản mới">
+              <p class="cf-error" role="alert">Bài đã thay đổi ở phiên khác. Bản nháp của bạn vẫn ở đây.</p>
+              <div v-if="latestEdit">
+                <strong>Bản đang đăng: {{ latestEdit.title }}</strong>
+                <p>{{ latestEdit.body }}</p>
+                <p>{{ latestEdit.type }} · {{ latestEdit.detail || 'Không có chi tiết' }} · {{ latestEdit.contact }}</p>
+                <p>Đối chiếu xong, tiếp tục chỉnh bản nháp. Khi bấm Lưu bài, nội dung trong form sẽ thay bản đang đăng.</p>
+                <button type="button" class="cf-btn" @click="continueWithDraft">Tiếp tục với bản nháp</button>
+              </div>
+              <button v-else type="button" class="cf-btn" :disabled="loadingLatest" @click="loadLatestEdit">{{ loadingLatest ? 'Đang tải…' : 'Tải bản mới để đối chiếu' }}</button>
+            </section>
             <p v-if="formError" class="cf-error" role="alert">{{ formError }}</p>
             <div class="cf-row">
-              <button type="submit" class="cf-btn cf-btn--solid" :disabled="saving">{{ saving ? progress || 'Đang lưu…' : editing ? 'Lưu bài' : 'Đăng bài' }}</button>
-              <button type="button" class="cf-btn" :disabled="saving" @click="closeForm">Hủy</button>
+              <button type="submit" class="cf-btn cf-btn--solid" :disabled="saving || editConflict">{{ saving ? progress || 'Đang lưu…' : editing ? 'Lưu bài' : 'Đăng bài' }}</button>
+              <button type="button" class="cf-btn" :disabled="saving || loadingLatest" @click="closeForm">Hủy</button>
             </div>
           </form>
         </div>

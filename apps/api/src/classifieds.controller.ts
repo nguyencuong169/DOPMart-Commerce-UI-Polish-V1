@@ -161,25 +161,42 @@ export class ClassifiedsController {
   // Photos. Upload one file at a time; the poster can add up to four and remove any of them.
   @Post(':id/images')
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: CLASSIFIED_IMAGE_MAX_BYTES, files: 1 } }))
-  async addImage(@Headers('authorization') header: string, @Param('id') postId: string, @UploadedFile() file?: { buffer: Buffer }) {
+  async addImage(@Headers('authorization') header: string, @Param('id') postId: string, @UploadedFile() file?: { buffer: Buffer }, @Query('replace') replaceId?: unknown) {
     const actor = await this.actor(header), now = new Date();
     if (!file?.buffer) throw new BadRequestException('Image required');
+    if (replaceId !== undefined && (typeof replaceId !== 'string' || !replaceId.trim() || replaceId.length > 200))
+      throw new BadRequestException('Invalid replacement image');
     const post = await this.db.classifiedPost.findFirst({ where: { id: postId, ownerId: actor, deletedAt: null }, select: { id: true } });
     if (!post) throw new NotFoundException('Listing not found');
     // Validate and store first; the row only appears once the file is safely on disk.
     const path = await this.images.save(postId, file.buffer);
+    let result: { id: string; previousPath?: string };
     try {
-      const row = await this.db.$transaction(async tx => {
+      result = await this.db.$transaction(async tx => {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'classified-images:' + postId}))`;
-        if (await tx.classifiedImage.count({ where: { postId, deletedAt: null } }) >= MAX_CLASSIFIED_IMAGES)
+        const owned = await tx.classifiedPost.findFirst({ where: { id: postId, ownerId: actor, deletedAt: null }, select: { id: true } });
+        if (!owned) throw new NotFoundException('Listing not found');
+        let previous: { id: string; path: string; createdAt: Date } | null = null;
+        if (typeof replaceId === 'string') {
+          const where = { id: replaceId, postId, deletedAt: null };
+          previous = await tx.classifiedImage.findFirst({ where, select: { id: true, path: true, createdAt: true } });
+          if (!previous) throw new NotFoundException('Image not found');
+          // Retirement and creation are a single transaction, including when all four slots are filled.
+          const changed = await tx.classifiedImage.updateMany({ where, data: { deletedAt: now } });
+          if (!changed.count) throw new ConflictException('Image changed');
+        } else if (await tx.classifiedImage.count({ where: { postId, deletedAt: null } }) >= MAX_CLASSIFIED_IMAGES) {
           throw new HttpException(`Mỗi bài tối đa ${MAX_CLASSIFIED_IMAGES} ảnh.`, HttpStatus.TOO_MANY_REQUESTS);
-        return tx.classifiedImage.create({ data: { postId, path, createdAt: now }, select: { id: true } });
+        }
+        const row = await tx.classifiedImage.create({ data: { postId, path, createdAt: previous?.createdAt ?? now }, select: { id: true } });
+        return { id: row.id, previousPath: previous?.path };
       });
-      return { id: row.id, url: classifiedImageLink(imageSecret(), row.id, actor, now) };
     } catch (error) {
       await this.images.remove(path).catch(() => {});
       throw error;
     }
+    if (result.previousPath) await this.images.remove(result.previousPath)
+      .catch(error => console.warn('[classified-image] replacement cleanup incomplete', replaceId, error));
+    return { id: result.id, url: classifiedImageLink(imageSecret(), result.id, actor, now) };
   }
 
   @Post(':id/images/:imageId/delete')
