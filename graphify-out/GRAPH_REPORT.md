@@ -1,7 +1,7 @@
 # Graph Report - rao-redesign  (2026-12-23)
 
 ## Corpus Check
-- 1096 files · ~881,235 words
+- 1096 files · ~881,586 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 56 file(s) not represented in the graph (top: .woff2 33, (none) 6, .woff 6)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `945512e4`
+- Built from commit: `133e69f7`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -340,8 +340,8 @@
   .ui-craft/brief.md → apps/admin/src/composables/useConfirmDialog.ts
 - `Admin button audit addendum (2026-12-07)` --references--> `useConfirmDialog()`  [INFERRED]
   .ui-craft/brief.md → apps/admin/src/composables/useConfirmDialog.ts
-- `adRule()` --calls--> `draftErrors()`  [EXTRACTED]
-  prototypes/storefront-v43/src/forms/validation.ts → apps/storefront/src/utils/classifiedRules.ts
+- `base()` --calls--> `lineIdentity()`  [EXTRACTED]
+  prototypes/storefront-v43/src/domain/rebuy.ts → apps/api/src/sale-unit.ts
 
 ## Import Cycles
 - 2-file cycle: `apps/storefront/src/services/customer.ts -> apps/storefront/src/stores/auth.ts -> apps/storefront/src/services/customer.ts`
@@ -1469,15 +1469,15 @@ Nodes (13): createDemoLoginReport(), createTestAccountCredentials(), testAccount
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `document()` connect `sellerConsole.test.ts` to `index-aiVaTCEW.js`, `storefrontCssIsolation.test.ts`?**
-  _High betweenness centrality (0.115) - this node is a cross-community bridge._
+  _High betweenness centrality (0.178) - this node is a cross-community bridge._
 - **Are the 13 inferred relationships involving `startStorefront()` (e.g. with `addedToCart()` and `adSessionChanged()`) actually correct?**
   _`startStorefront()` has 13 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `RFC-4122`, `storefrontVersions` to the rest of the system?**
   _2 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `index-aiVaTCEW.js` be split into smaller, more focused modules?**
   _Cohesion score 0.011523596780484346 - nodes in this community are weakly interconnected._
-- **Why does `createNativeCommerce()` connect `stageDesignSystem.test.ts` to `itemFor`, `design-v3/StageHome.vue`, `combo-domain.ts`, `startStorefront`, `SiteHeader.vue`, `domain/catalog.ts`, `ProductDetailPage.vue`, `notificationDestination.ts`, `createLiveCommerce`, `recentViews.ts`, `isGroupFinished`, `drawGroup`, `showPayment`, `watchOrderUpdates`, `openGroup`, `storefront-v43/src/components/ProductCard.vue`, `nativeCommerce.js`, `ref_node_assert`, `StorefrontFooter.vue`?**
-  _High betweenness centrality (0.031) - this node is a cross-community bridge._
+- **Why does `storefrontHtml()` connect `storefrontCssIsolation.test.ts` to `sellerConsole.test.ts`?**
+  _High betweenness centrality (0.043) - this node is a cross-community bridge._
 - **Are the 10 inferred relationships involving `createNativeCommerce()` (e.g. with `authenticate()` and `buyNow()`) actually correct?**
   _`createNativeCommerce()` has 10 INFERRED edges - model-reasoned connections that need verification._
 - **Should `CheckoutPage-m46QRk39.js` be split into smaller, more focused modules?**

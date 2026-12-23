@@ -112,3 +112,62 @@ test('classifieds keep optional community content, photo-thread actions and fiel
   await form.getByRole('button', { name: 'Hủy', exact: true }).click();
   await expect(edit).toBeFocused();
 });
+
+test('V3 photo tiles show complete portrait and landscape images for each album size', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('dop_customer_access_token', 'mock-browser-test'));
+  await page.route('**/api/**', async route => {
+    const path = new URL(route.request().url()).pathname;
+    const photo = path.match(/\/uploads\/qa-gallery\/(portrait|landscape)\.svg$/);
+    if (photo) {
+      const [w, h] = photo[1] === 'portrait' ? [400, 1200] : [1600, 400];
+      return route.fulfill({ contentType: 'image/svg+xml', body:
+        `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="${w}" height="${h}" fill="white" stroke="red" stroke-width="24"/></svg>` });
+    }
+    const created = Date.now();
+    const entries: Classified[] = [1, 2, 3, 4].map(count => ({
+      id: `album-${count}`, title: `Album ${count}`, author: 'Minh Anh', type: 'Cần bán',
+      body: 'Ảnh kiểm thử', contact: 'Nhắn mình', detail: '100.000đ',
+      created: created - count * 60_000, until: created + 86_400_000,
+      own: false, ended: false, expired: false, version: 1, likeCount: 0, commentCount: 0,
+      liked: false, reaction: null, reactions: { heart: 0, haha: 0, wow: 0, sad: 0 },
+      images: Array.from({ length: count }, (_, i) => ({
+        id: `album-${count}-photo-${i}`, url: `/uploads/qa-gallery/${i % 2 ? 'landscape' : 'portrait'}.svg`,
+      })),
+    }));
+    return route.fulfill({ json: path.endsWith('/classifieds') ? { entries, mine: [], hiddenCount: 0 }
+      : path.endsWith('/profile') ? { id: 'qa', name: 'Khánh Vy', email: 'preview@example.test' }
+        : path.endsWith('/notifications') ? { items: [], unreadCount: 0 } : [] });
+  });
+  await page.goto('/rao-vat');
+  const galleries = page.locator('.v3-classifieds .cf-feed .cf-gallery');
+  test.skip(!await page.locator('.v3-classifieds').count(), 'V3-only styling');
+  await expect(galleries).toHaveCount(4);
+  for (const count of [1, 2, 3, 4]) {
+    const gallery = galleries.and(page.locator(`[data-count="${count}"]`));
+    const photos = gallery.locator('.cf-shot img');
+    await expect(photos).toHaveCount(count);
+    for (const img of await photos.all()) {
+      await img.scrollIntoViewIfNeeded();
+      await img.evaluate(image => (image as HTMLImageElement).decode());
+      expect(await img.evaluate(node => {
+        const image = node as HTMLImageElement;
+        const { width, height, left, right, top, bottom } = image.getBoundingClientRect();
+        const gallery = image.closest('.cf-gallery')!.getBoundingClientRect();
+        return getComputedStyle(image).objectFit === 'contain' && width > 0 && height > 0 &&
+          left >= gallery.left - 0.5 && right <= gallery.right + 0.5 &&
+          top >= gallery.top - 0.5 && bottom <= gallery.bottom + 0.5 &&
+          document.documentElement.scrollWidth <= innerWidth;
+      })).toBe(true);
+    }
+  }
+  const opener = galleries.first().locator('.cf-shot').first();
+  const source = await opener.locator('img').getAttribute('src');
+  await opener.focus();
+  await opener.press('Enter');
+  const lightbox = page.getByRole('dialog', { name: 'Xem ảnh' });
+  await expect(lightbox).toBeVisible();
+  await expect(lightbox.locator('img')).toHaveAttribute('src', source!);
+  await page.keyboard.press('Escape');
+  await expect(lightbox).not.toBeVisible();
+  await expect(opener).toBeFocused();
+});
