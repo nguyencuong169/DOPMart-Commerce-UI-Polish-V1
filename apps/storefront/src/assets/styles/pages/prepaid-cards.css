@@ -73,3 +73,93 @@
   .prepaid-page .prepaid-claim[data-claim-first] { order: -2; }
   .prepaid-page button, .prepaid-page .prepaid-actions a { min-block-size: 44px; white-space: normal; }
 }
+
+/* V1 Super Voucher: light receipt paper with a restrained foil ticket. */
+.prepaid-page[data-prepaid-design="v1"] { --prepaid-gutter: clamp(1rem, 4vw, 4.5rem); }
+[data-prepaid-design="v1"] .prepaid-shell { inline-size: 100%; max-inline-size: none; padding: .95rem var(--prepaid-gutter) 1.85rem; }
+[data-prepaid-design="v1"] .prepaid-hero { margin-block: .65rem 1rem; padding-block-end: .7rem; }
+[data-prepaid-design="v1"] .prepaid-hero h1 { font-size: clamp(2rem,4.5vw,3.15rem); }
+[data-prepaid-design="v1"] .prepaid-shop > .prepaid-kicker { display: none; }
+[data-prepaid-design="v1"] .prepaid-workspace { gap: clamp(.85rem,2vw,1.5rem); }
+[data-prepaid-design="v1"] .prepaid-ticket {
+  isolation: isolate; overflow: hidden; min-block-size: 9.2rem; padding: .9rem;
+  border: 1px solid var(--commerce-line);
+  --ticket-foil: color-mix(in srgb,var(--commerce-action-soft) 58%,var(--commerce-paper));
+  background: linear-gradient(142deg,var(--commerce-paper) 32%,var(--ticket-foil) 100%);
+  align-content: center;
+}
+[data-prepaid-design="v1"] .prepaid-ticket[data-spectrum="1"] {
+  --ticket-foil: color-mix(in srgb,var(--commerce-action-soft) 28%,var(--commerce-canvas));
+}
+[data-prepaid-design="v1"] .prepaid-ticket[data-current="true"] { border-color: var(--commerce-action); box-shadow: inset 0 0 0 1px var(--commerce-action); }
+[data-prepaid-design="v1"] .prepaid-ticket-edition {
+  display: inline-flex; align-items: center; gap: .32rem; color: var(--commerce-action-hover);
+  font-size: .72rem; font-weight: 800; letter-spacing: .075em; margin-block-end: .18rem;
+}
+[data-prepaid-design="v1"] .prepaid-ticket strong { font-size: clamp(1.35rem,3.3vw,2.65rem); line-height: 1.1; }
+[data-prepaid-design="v1"] .prepaid-ticket-price { font-size: .875rem; }
+[data-prepaid-design="v1"] .prepaid-ticket-art {
+  position: absolute; z-index: -1; inset: 0; pointer-events: none;
+  color: color-mix(in srgb,var(--commerce-action) 45%,var(--commerce-paper));
+}
+[data-prepaid-design="v1"] .prepaid-ticket-art i {
+  position: absolute; inset: auto -14% -58% auto; inline-size: 64%; aspect-ratio: 1;
+  border-radius: 50%; border: 1px dashed currentColor;
+  box-shadow: 0 0 0 .65rem color-mix(in srgb,currentColor 12%,transparent);
+}
+[data-prepaid-design="v1"] .prepaid-ticket-art svg { position: absolute; inset: 26% 12% auto auto; opacity: .65; }
+[data-prepaid-design="v1"] .prepaid-ticket-art svg:last-child { inset: 42% 5% auto auto; opacity: .36; }
+[data-prepaid-design="v1"] .prepaid-ticket-art::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(112deg,transparent 35%,color-mix(in srgb,var(--commerce-paper) 78%,transparent) 50%,transparent 65%);
+  translate: -115% 0;
+}
+[data-prepaid-design="v1"] .prepaid-mode { margin-block-start: .75rem; }
+[data-prepaid-design="v1"] .prepaid-recipient { display: grid; max-inline-size: 30rem; gap: .24rem; margin-block-end: .6rem; }
+[data-prepaid-design="v1"] .prepaid-filters { gap: .22rem; justify-self: start; padding: .18rem; border: 1px solid var(--commerce-line); border-radius: var(--radius-sm); }
+[data-prepaid-design="v1"] .prepaid-filters button { padding-inline: .65rem; font-size: .875rem; border-color: transparent; border-radius: var(--radius-xs); }
+@media (prefers-reduced-motion: no-preference) {
+  [data-prepaid-design="v1"] .prepaid-ticket:is(:hover,:focus-within) .prepaid-ticket-art::after { animation: prepaid-v1-foil-sweep 680ms ease-out both; }
+  @keyframes prepaid-v1-foil-sweep { to { translate: 115% 0; } }
+}
+@media (max-width: 48rem) {
+  [data-prepaid-design="v1"] .prepaid-plans { grid-template-columns: repeat(2,minmax(0,1fr)); gap: .5rem; }
+  [data-prepaid-design="v1"] .prepaid-ticket { padding-inline: .6rem; }
+  [data-prepaid-design="v1"] .prepaid-ticket-art svg { opacity: .26; }
+  [data-prepaid-design="v1"] .prepaid-shop form > .purchase-btn { inline-size: 100%; }
+}
+
+/* The notch is cut through the foil, not painted over the type. */
+[data-prepaid-design="v1"] .prepaid-ticket {
+  --ticket-paper: var(--commerce-paper);
+  --ticket-edge: color-mix(in srgb,var(--commerce-action) 23%,var(--commerce-line));
+  --ticket-notch: 6px;
+  border: 0; background: transparent; box-shadow: none; align-content: start; gap: .25rem; min-block-size: 8.7rem;
+  padding: .85rem .92rem .75rem;
+}
+[data-prepaid-design="v1"] .prepaid-ticket[data-current="true"] { border: 0; background: transparent; box-shadow: none; --ticket-edge: var(--commerce-action); }
+[data-prepaid-design="v1"] .prepaid-ticket[data-spectrum="2"] { --ticket-foil: color-mix(in srgb,var(--commerce-action-soft) 45%,var(--commerce-paper)); }
+[data-prepaid-design="v1"] .prepaid-ticket[data-spectrum="3"] { --ticket-foil: color-mix(in srgb,var(--commerce-action-soft) 35%,var(--commerce-canvas)); }
+[data-prepaid-design="v1"] .prepaid-ticket-art {
+  border: 1px solid var(--ticket-edge); border-radius: inherit;
+  background: linear-gradient(140deg,var(--ticket-paper) 20%,var(--ticket-foil));
+  mask: radial-gradient(circle at 0 88%,transparent var(--ticket-notch),currentColor calc(var(--ticket-notch) + .5px)),
+        radial-gradient(circle at 100% 88%,transparent var(--ticket-notch),currentColor calc(var(--ticket-notch) + .5px));
+  mask-composite: intersect;
+}
+[data-prepaid-design="v1"] .prepaid-ticket[data-current="true"] .prepaid-ticket-art { box-shadow: inset 0 0 0 1px var(--ticket-edge); }
+[data-prepaid-design="v1"] .prepaid-ticket-art::before {
+  content: ""; position: absolute; inset: 88% 10px auto; border-block-start: 1px dashed var(--ticket-edge);
+}
+[data-prepaid-design="v1"] .prepaid-ticket-art .prepaid-rosette {
+  inset: 2% -3% auto auto; inline-size: 41%; block-size: auto; opacity: .42;
+}
+[data-prepaid-design="v1"] .prepaid-ticket-art svg:nth-child(2) { inset: 11% 17% auto auto; }
+[data-prepaid-design="v1"] .prepaid-ticket-art svg:last-child { inset: 39% 6% auto auto; }
+[data-prepaid-design="v1"] .prepaid-ticket-price { margin-block-start: .5rem; }
+@media (max-width: 48rem) {
+  [data-prepaid-design="v1"] .prepaid-ticket { min-block-size: 8.35rem; padding: .65rem .58rem .6rem; }
+  [data-prepaid-design="v1"] .prepaid-ticket strong { font-size: clamp(1.03rem,5.25vw,1.35rem); overflow-wrap: anywhere; }
+  [data-prepaid-design="v1"] .prepaid-ticket-price, [data-prepaid-design="v1"] .prepaid-ticket small { font-size: .75rem; }
+}
+[data-prepaid-design="v1"] .prepaid-plans { grid-template-columns: repeat(2,minmax(0,1fr)); }

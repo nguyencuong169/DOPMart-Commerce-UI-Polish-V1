@@ -66,7 +66,7 @@ export const router = createRouter({ history: createWebHistory(routeBase),
   { name: 'orders', path: '/orders', component: OrdersPage },
   { name: 'login', path: '/login', component: LoginPage },
   { name: 'deals', path: '/deals', component: DealsPage },
-  ...(__STOREFRONT_DESIGN__ !== 'v2' ? [{
+  ...((__STOREFRONT_DESIGN__ !== 'v2' || import.meta.env.VITE_PREVIEW_PREPAID_V2 === '1') ? [{
     name: 'prepaid', path: '/prepaid', component: () => import('../pages/PrepaidCardsPage.vue'),
   }] : []),
   { name: 'combos', path: '/combos', redirect: to => ({
@@ -94,7 +94,7 @@ export const router = createRouter({ history: createWebHistory(routeBase),
 ] });
 
 router.beforeEach(async to=>{
-  if(__STOREFRONT_DESIGN__ !== 'v2' && to.name === 'storefront' && to.hash.startsWith('#nhan-the?')){
+  if((__STOREFRONT_DESIGN__ !== 'v2' || import.meta.env.VITE_PREVIEW_PREPAID_V2 === '1') && to.name === 'storefront' && to.hash.startsWith('#nhan-the?')){
     const code = parsePrepaidGiftFragment(to.hash);
     if(code) return prepaidGiftPath(code)!;
   }

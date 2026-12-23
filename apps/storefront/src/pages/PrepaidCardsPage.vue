@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
-import { ArrowRight, Gift, WalletCards } from "@lucide/vue";
+import { ArrowRight, Gift, Sparkles, WalletCards } from "@lucide/vue";
 import BreadcrumbTrail from "../components/common/BreadcrumbTrail.vue";
 import * as customer from "../services/customer";
 import { formatMoney } from "../utils/formatMoney";
@@ -28,6 +28,8 @@ async function manage(row:PrepaidPurchase){
   finally{managing.value=false}
 }
 const v3 = __STOREFRONT_DESIGN__ === "v3";
+const v2 = __STOREFRONT_DESIGN__ === "v2";
+const superVoucher = v3 || v2 || __STOREFRONT_DESIGN__ === "v1";
 const route = useRoute(), router = useRouter();
 const connected = customer.connected;
 const plans = ref<PrepaidPlan[]>([]), wallet = ref<PrepaidWallet | null>(null);
@@ -151,6 +153,11 @@ watch(connected, value => {
 void loadPlans();
 onBeforeUnmount(() => { alive = false; ++epoch; ++claimEpoch; });
 
+function isDenominationLabel(plan: PrepaidPlan) {
+  const normalize = (text: string) => text.toLowerCase().replace(/[\s.]/gu, "").replace(/₫/gu, "đ");
+  const amount = normalize(formatMoney(plan.faceValue));
+  return [amount, "thẻ" + amount, "thẻtrảtrước" + amount].includes(normalize(plan.name));
+}
 function getMessage(error: unknown, fallback: string) {
   const e = error as { customerMessage?: unknown };
   return typeof e?.customerMessage === "string" ? e.customerMessage : fallback;
@@ -278,19 +285,72 @@ async function copyGift(code: string) {
 </script>
 
 <template>
-  <main class="purchase-page prepaid-page" :data-prepaid-design="v3 ? 'v3' : 'v1'" aria-labelledby="prepaid-title">
+  <main id="prepaid-view" class="purchase-page prepaid-page" :data-prepaid-design="v3 ? 'v3' : v2 ? 'v2' : 'v1'" aria-labelledby="prepaid-title">
     <div class="container prepaid-shell">
-      <BreadcrumbTrail v-if="!v3" :parents="[{ label: 'Ưu đãi', to: '/deals' }]" current="Thẻ trả trước" />
+      <BreadcrumbTrail v-if="!v3 && !v2" :parents="[{ label: 'Ưu đãi', to: '/deals' }]" current="Thẻ trả trước" />
       <header class="prepaid-hero">
         <div>
-          <p class="prepaid-kicker">DOP MART · THẺ TRẢ TRƯỚC</p>
-          <h1 id="prepaid-title">Mua một lần, dùng dần</h1>
-          <p>Tặng đồng nghiệp hoặc giữ số dư để mua món của DOP Mart. Thẻ tách riêng khỏi mã giảm giá.</p>
+          <p class="prepaid-kicker"><Sparkles v-if="superVoucher" :size="16" aria-hidden="true" /> {{ superVoucher ? "DOP MART · SUPER VOUCHER" : "DOP MART · THẺ TRẢ TRƯỚC" }}</p>
+          <h1 id="prepaid-title">{{ v3 ? "Tặng chút vui." : v2 ? "Tặng niềm vui." : "Thẻ trả trước" }}</h1>
+          <p>{{ superVoucher ? "Mua cho mình hoặc tặng đồng nghiệp. Dùng số dư để mua hàng tại DOP Mart." : "Tặng đồng nghiệp hoặc giữ số dư để mua món của DOP Mart. Thẻ tách riêng khỏi mã giảm giá." }}</p>
+        </div>
+        <div v-if="v3" class="prepaid-gift-illustration" aria-hidden="true">
+          <span class="prepaid-ribbon"></span>
+          <span class="prepaid-ribbon prepaid-ribbon--echo"></span>
+          <span class="prepaid-gift-emblem">
+            <Gift :size="45" :stroke-width="1.7" /><b>DOP <em>Gift</em></b>
+          </span>
+          <Sparkles :size="30" class="prepaid-gift-star" />
+          <Sparkles :size="19" class="prepaid-gift-star prepaid-gift-star--small" />
         </div>
         <RouterLink :to="{ name: 'account', query: { tab: 'vouchers' } }" class="purchase-text-link prepaid-back">Ví voucher <ArrowRight :size="17" aria-hidden="true" /></RouterLink>
       </header>
 
       <div class="prepaid-workspace">
+        <section class="prepaid-panel prepaid-shop" aria-labelledby="prepaid-plans-title">
+          <p class="prepaid-kicker"><WalletCards :size="16" aria-hidden="true" /> CHỌN THẺ</p>
+          <h2 id="prepaid-plans-title">{{ superVoucher ? "Chọn mệnh giá" : "Mua thẻ trả trước" }}</h2>
+          <p v-if="loadingPlans" role="status">Đang tải các gói thẻ…</p>
+          <p v-else-if="planError" class="prepaid-error" role="alert">{{ planError }} <button type="button" class="purchase-text-link" @click="loadPlans">Thử lại</button></p>
+          <p v-else-if="!plans.length" class="prepaid-muted">Chưa có gói thẻ đang bán.</p>
+          <form v-else @submit.prevent="buyCard">
+            <fieldset class="prepaid-plans" :disabled="purchaseBusy">
+              <legend class="sr-only">Chọn mệnh giá thẻ</legend>
+              <label v-for="(plan, index) in plans" :key="plan.id" class="prepaid-ticket" :data-current="plan.id === choice" :data-spectrum="superVoucher ? index % 4 : undefined">
+                <input v-model="choice" type="radio" name="prepaid-plan" :value="plan.id" />
+                <span v-if="superVoucher" class="prepaid-ticket-art" aria-hidden="true">
+                  <svg class="prepaid-rosette" viewBox="0 0 108 108" fill="none" stroke="currentColor" focusable="false">
+                    <circle cx="54" cy="54" r="45" stroke-width=".65" stroke-dasharray="1 2" />
+                    <ellipse v-for="a in [0, 30, 60, 90, 120, 150]" :key="a" cx="54" cy="54" rx="18" ry="41" stroke-width=".62" :transform="'rotate(' + a + ' 54 54)'" />
+                    <path d="M54 40v28m-14-14h28m-24-10 20 20m0-20L44 64" stroke-width=".85"/>
+                    <circle cx="54" cy="54" r="6" stroke-width=".7" />
+                  </svg>
+                  <Sparkles :size="20" /><Sparkles :size="13" />
+                </span>
+                <span v-if="superVoucher" class="prepaid-ticket-edition" aria-hidden="true"><Gift :size="14" /> DOP MART</span>
+                <span class="prepaid-ticket-label" :class="{ 'sr-only': superVoucher && isDenominationLabel(plan) }">{{ plan.name }}</span>
+                <strong>{{ formatMoney(plan.faceValue) }}</strong>
+                <span class="prepaid-ticket-price">Giá mua <b>{{ formatMoney(plan.price) }}</b></span>
+                <small v-if="plan.faceValue > plan.price">Tiết kiệm {{ formatMoney(plan.faceValue - plan.price) }}</small>
+              </label>
+            </fieldset>
+            <fieldset class="prepaid-mode" :disabled="purchaseBusy">
+              <legend>Dùng thẻ cho ai?</legend>
+              <label><input v-model="mode" type="radio" name="prepaid-mode" value="self" /> Mua cho mình</label>
+              <label><input v-model="mode" type="radio" name="prepaid-mode" value="gift" /> Gửi tặng</label>
+            </fieldset>
+<label v-if="mode==='gift' && connected" class="prepaid-recipient">Email tài khoản nhận (không bắt buộc)
+              <input type="email" maxlength="254" class="checkout-input" v-model.trim="recipient" :disabled="purchaseBusy" />
+              <small>Để trống nếu tặng bằng liên kết. Người mua không thể tự nhận. Bạn cần tự gửi link.</small>
+            </label>
+            <button class="purchase-btn purchase-btn-primary" type="submit" :disabled="purchaseBusy || !currentPlan">
+              {{ purchaseBusy ? "Đang ghi nhận…" : !connected ? "Đăng nhập để mua thẻ" : currentPlan ? "Tạo yêu cầu mua · " + formatMoney(currentPlan.price) : "Tạo yêu cầu mua" }}
+            </button>
+            <p class="prepaid-muted prepaid-small">Chưa thu tiền khi tạo yêu cầu. Thẻ chỉ dùng được sau khi DOP Mart xác nhận đã nhận tiền.</p>
+          </form>
+          <p v-if="purchaseError" class="prepaid-error" role="alert">{{ purchaseError }}</p>
+          <p v-if="purchaseNotice" class="prepaid-notice" role="status">{{ purchaseNotice }}. Xem mã yêu cầu ở mục bên dưới.</p>
+        </section>
         <section class="prepaid-panel prepaid-claim" id="nhan-the" :data-claim-first="hasClaimIntent || undefined" aria-labelledby="prepaid-claim-title">
           <p class="prepaid-kicker"><Gift :size="16" aria-hidden="true" /> QUÀ TẶNG</p>
           <h2 ref="claimHeading" id="prepaid-claim-title" tabindex="-1">{{ hasGiftLink ? "Một thẻ gửi tặng bạn" : "Nhận thẻ" }}</h2>
@@ -310,41 +370,6 @@ async function copyGift(code: string) {
           <button v-if="hasGiftLink" type="button" class="purchase-text-link prepaid-back" :disabled="claimBusy" @click="cancelGift">Dùng mã khác</button>
           <p v-if="claimError" id="prepaid-claim-error" class="prepaid-error" role="alert">{{ claimError }}</p>
           <p v-if="claimNotice" class="prepaid-notice" role="status">{{ claimNotice }}</p>
-        </section>
-
-        <section class="prepaid-panel prepaid-shop" aria-labelledby="prepaid-plans-title">
-          <p class="prepaid-kicker"><WalletCards :size="16" aria-hidden="true" /> CHỌN THẺ</p>
-          <h2 id="prepaid-plans-title">Mua thẻ trả trước</h2>
-          <p v-if="loadingPlans" role="status">Đang tải các gói thẻ…</p>
-          <p v-else-if="planError" class="prepaid-error" role="alert">{{ planError }} <button type="button" class="purchase-text-link" @click="loadPlans">Thử lại</button></p>
-          <p v-else-if="!plans.length" class="prepaid-muted">Chưa có gói thẻ đang bán.</p>
-          <form v-else @submit.prevent="buyCard">
-            <fieldset class="prepaid-plans" :disabled="purchaseBusy">
-              <legend class="sr-only">Chọn mệnh giá thẻ</legend>
-              <label v-for="plan in plans" :key="plan.id" class="prepaid-ticket" :data-current="plan.id === choice">
-                <input v-model="choice" type="radio" name="prepaid-plan" :value="plan.id" />
-                <span class="prepaid-ticket-label">{{ plan.name }}</span>
-                <strong>{{ formatMoney(plan.faceValue) }}</strong>
-                <span>Giá mua <b>{{ formatMoney(plan.price) }}</b></span>
-                <small v-if="plan.faceValue > plan.price">Tiết kiệm {{ formatMoney(plan.faceValue - plan.price) }}</small>
-              </label>
-            </fieldset>
-            <fieldset class="prepaid-mode" :disabled="purchaseBusy">
-              <legend>Dùng thẻ cho ai?</legend>
-              <label><input v-model="mode" type="radio" name="prepaid-mode" value="self" /> Mua cho mình</label>
-              <label><input v-model="mode" type="radio" name="prepaid-mode" value="gift" /> Gửi tặng</label>
-            </fieldset>
-<label v-if="mode==='gift' && connected">Email tài khoản nhận (không bắt buộc)
-              <input type="email" maxlength="254" class="checkout-input" v-model.trim="recipient" :disabled="purchaseBusy" />
-              <small>Để trống nếu tặng bằng liên kết. Người mua không thể tự nhận. Bạn cần tự gửi link.</small>
-            </label>
-            <button class="purchase-btn purchase-btn-primary" type="submit" :disabled="purchaseBusy || !currentPlan">
-              {{ purchaseBusy ? "Đang ghi nhận…" : !connected ? "Đăng nhập để mua thẻ" : currentPlan ? "Tạo yêu cầu mua · " + formatMoney(currentPlan.price) : "Tạo yêu cầu mua" }}
-            </button>
-            <p class="prepaid-muted prepaid-small">Chưa thu tiền khi tạo yêu cầu. Thẻ chỉ dùng được sau khi DOP Mart xác nhận đã nhận tiền.</p>
-          </form>
-          <p v-if="purchaseError" class="prepaid-error" role="alert">{{ purchaseError }}</p>
-          <p v-if="purchaseNotice" class="prepaid-notice" role="status">{{ purchaseNotice }}. Xem mã yêu cầu ở mục bên dưới.</p>
         </section>
       </div>
 
