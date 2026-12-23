@@ -17,11 +17,14 @@ function refuse(args, env, expected) {
   assert.match(result.stderr, expected);
 }
 
-test('production bootstrap rejects reset, wrong database and implicit remote profiles before connecting', () => {
+test('production bootstrap rejects ambiguous reset, wrong database and implicit remote profiles before connecting', () => {
   refuse(['--reset'], { DATABASE_URL_PRODUCTION: productionUrl }, /Không hỗ trợ reset/);
   refuse([], { DATABASE_URL_PRODUCTION: productionUrl, DOPMART_CONFIRM_PROD_RESET: 'yes' }, /Không hỗ trợ reset/);
+  refuse(['--confirm-reset=wrong'], { DATABASE_URL_PRODUCTION: productionUrl }, /Xác nhận reset phải đúng/);
+  refuse(['--confirm-reset=dopmart-production', '--confirm-reset=dopmart-production'], { DATABASE_URL_PRODUCTION: productionUrl }, /Xác nhận reset phải đúng/);
   refuse([], { DATABASE_URL_PRODUCTION: productionUrl, DOPMART_PROD_DB_NAME: 'dopmart-local' }, /chỉ chấp nhận database dopmart-production/);
   refuse([], { DATABASE_URL_PRODUCTION: productionUrl.replace('dopmart-production', 'dopmart-local') }, /phải trỏ đúng database/);
+  refuse(['--confirm-reset=dopmart-production'], { DATABASE_URL_PRODUCTION: productionUrl.replace('dopmart-production', 'dopmart-local') }, /phải trỏ đúng database/);
   refuse([], { DATABASE_URL: 'postgresql://test:test@remote.invalid/dopmart-local' }, /DATABASE_URL_PRODUCTION rõ ràng/);
 });
 
@@ -66,4 +69,26 @@ test('DB profile switch preserves local connection in disposable environment and
     run('prod', 1);
     assert.equal(readFileSync(file, 'utf8'), invalid);
   } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('production setup profile uses the validated explicit URL, not a stale saved URL', () => {
+  const root = mkdtempSync(join(tmpdir(), 'dopmart-profile-explicit-'));
+  try {
+    const cwd = join(root, 'apps', 'api');
+    mkdirSync(cwd, { recursive: true });
+    const file = join(cwd, '.env');
+    const local = 'postgresql://demo:demo@localhost:5432/dopmart-local?schema=public';
+    const stale = 'postgresql://demo:demo@localhost:5433/dopmart-production?schema=public';
+    const selected = 'postgresql://test:test@localhost:5434/dopmart-production?schema=public';
+    writeFileSync(file, `DATABASE_URL=${local}\nDATABASE_URL_PRODUCTION=${stale}\nOTHER=preserved\n`);
+    const result = spawnSync(process.execPath, ['--experimental-strip-types', dbSwitch, 'production'], {
+      cwd, env: { ...safeEnv, DATABASE_URL_PRODUCTION: selected }, encoding:'utf8', timeout:10000,
+    });
+    assert.equal(result.status,0,result.stderr);
+    const content=readFileSync(file,'utf8');
+    assert.ok(content.includes(`DATABASE_URL=${selected}\n`));
+    assert.ok(content.includes(`DATABASE_URL_PRODUCTION=${selected}\n`));
+    assert.ok(content.includes(`DATABASE_URL_LOCAL=${local}\n`));
+    assert.ok(content.includes('OTHER=preserved\n'));
+  } finally { rmSync(root,{recursive:true,force:true}); }
 });

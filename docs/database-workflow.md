@@ -49,6 +49,19 @@ Cần `pg_dump` cùng major version hoặc mới hơn PostgreSQL server, trong P
 
 Xem diff với DDL đã commit và kiểm tra tương thích `schema.prisma` trước khi cập nhật baseline chung. Không commit bản xuất chứa giá vốn/dữ liệu kinh doanh nếu chưa duyệt; không ghi đè các file đã theo dõi bằng một dump chưa kiểm thử. Script từ chối ghi đè thư mục export cũ; lưu riêng bản đó trước khi xuất lại. Để chạy clone trên máy khác, cấp volume ảnh có đúng các path mà DB đã lưu.
 
+## Reset production từ baseline chuẩn bằng một lệnh
+
+Dừng API, đóng cửa sổ Query Tool/kết nối tới production và tạo bản sao độc lập nếu cần lưu trữ lâu dài. Cấu hình `DATABASE_URL_PRODUCTION` trỏ đúng `dopmart-production`; nếu role ứng dụng thiếu quyền CREATEDB/đổi tên DB, dùng `DATABASE_ADMIN_URL` trỏ maintenance database `postgres` cùng host/port.
+
+```powershell
+npm run db:setup:production
+```
+
+- DB trống/chưa tồn tại: tạo baseline từ `ddl.sql` + `dml.production.sql`.
+- DB có dữ liệu và đúng marker production: terminal yêu cầu nhập chính xác `RESET dopmart-production`. DB chuẩn bị phải nạp và đối soát thành công trước khi đổi tên hai DB trong một transaction. DB cũ được giữ nguyên dưới tên backup có timestamp; DB mới mang tên production. Không xóa DB cũ, không ngắt kết nối của người khác. Nếu hủy, nạp thất bại hoặc đổi tên thất bại, DB cũ vẫn dùng được. Nếu cần khôi phục sau khi đã xác nhận thành công, DBA dừng API, giữ DB mới bằng cách đổi tên nó riêng rồi đổi tên backup về `dopmart-production`.
+- Lệnh tự tạo mật khẩu seed, lưu file tài khoản mới (file cũ được lưu riêng nếu có), và chuyển profile production trong .env. Không cần gọi thêm `db:prod`. Chỉ dùng `db:prod`/ `db:local` khi muốn đổi profile mà không reset dữ liệu.
+- **Reset là thay toàn bộ dữ liệu hoạt động**, bao gồm tài khoản, đơn hàng, tồn phát sinh, voucher/thẻ trả trước, gian hàng và Rao vặt, theo baseline production đã commit, không phải lệnh nâng cấp DB vận hành.
+
 ## Thay đổi schema
 
 Không tạo migration hay script SQL rời. Mọi thay đổi schema nằm trong `apps/api/prisma/ddl.sql`, dữ liệu mẫu trong `apps/api/prisma/dml.sql`, và phải khớp `schema.prisma`. Kiểm tra bằng `npx prisma migrate diff --from-url <DB demo> --to-schema-datamodel prisma/schema.prisma --script` sau `db:setup`; kết quả phải là "empty migration". Không chạy `db:setup` trên DB đang vận hành; việc nâng cấp DB đó do DBA thực hiện từ chênh lệch của `ddl.sql`.

@@ -36,3 +36,4 @@ apps/storefront/dist-dual/
 # Photos members attach to office board posts
 apps/api/uploads/classifieds/
 PROD_LOGIN_ACCOUNTS.generated.md
+PROD_LOGIN_ACCOUNTS.generated.md.*

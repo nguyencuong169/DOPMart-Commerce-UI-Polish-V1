@@ -94,7 +94,7 @@ function main() {
   // Preserve current local URL the first time user switches away from local
   const savedLocalUrl = env.DATABASE_URL_LOCAL
     || (currentUrl && currentDb !== PROD_DB_NAME ? currentUrl : swapDbName(baseUrl, DEFAULT_LOCAL_DB_NAME));
-  const savedProdUrl = env.DATABASE_URL_PRODUCTION || swapDbName(baseUrl, PROD_DB_NAME);
+  const savedProdUrl = process.env.DATABASE_URL_PRODUCTION?.trim() || env.DATABASE_URL_PRODUCTION || swapDbName(baseUrl, PROD_DB_NAME);
 
   if (getDbName(savedProdUrl) !== PROD_DB_NAME || getDbName(savedLocalUrl) === PROD_DB_NAME)
     throw new Error('DATABASE_URL_LOCAL và DATABASE_URL_PRODUCTION phải là hai database riêng biệt; URL production phải trỏ đúng dopmart-production.');
