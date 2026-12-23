@@ -37,5 +37,6 @@ const links=computed(()=>[
     <nav ref="nav" class="customer26-nav" aria-label="Điều hướng tài khoản">
       <RouterLink v-for="link in links" :key="link.key" :to="link.key==='orders'||link.key==='group-orders'||link.key==='seller'?{name:link.key}:{name:'account',query:{tab:link.key}}" :aria-current="props.current===link.key?'page':undefined"><component :is="link.icon" :size="19" aria-hidden="true"/><span>{{link.label}}</span><ChevronRight class="customer26-nav-arrow" :size="15" aria-hidden="true"/></RouterLink>
     </nav>
+    <div v-if="$slots.footer" class="customer26-sidebar-footer"><slot name="footer"/></div>
   </aside>
 </template>

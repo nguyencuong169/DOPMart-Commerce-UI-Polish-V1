@@ -794,7 +794,7 @@
   }
 }
 
-:is( .price-now, .price-was, .pdp25-prices strong, .pdp25-prices del, .pdp211-discount, .pdp25-subtotal strong, .pdp211-mobile-price strong, .cart25-price, .cart25-line-total, .checkout25-order-price, .purchase-rail-amount strong, .summary-total-amount, .commerce218-summary-value, .purchase-estimate strong, .purchase-quantity input, .card-qty-value, .catalog-count, .bnav-badge, .badge-dot, .customer26-stats a > strong ) {
+:is( .price-now, .price-was, .pdp25-prices strong, .pdp25-prices del, .pdp211-discount, .pdp25-subtotal strong, .pdp211-mobile-price strong, .cart25-price, .cart25-line-total, .checkout25-order-price, .purchase-rail-amount strong, .summary-total-amount, .commerce218-summary-value, .purchase-estimate strong, .purchase-quantity input, .card-qty-value, .catalog-count, .bnav-badge, .badge-dot ) {
   font-variant-numeric: tabular-nums;
 }
 

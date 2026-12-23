@@ -1,0 +1,363 @@
+/* V1 account overview: greeting band, glance strip, "needs attention" row.
+   V1 only; V2 and V3 keep their own account styles. */
+
+.acct-greeting {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  min-height: 148px;
+  overflow: hidden;
+  padding: clamp(18px, 2.4vw, 28px) clamp(20px, 3vw, 36px);
+  border-radius: 16px;
+  color: var(--commerce-paper);
+  background:
+    radial-gradient(ellipse at 90% 20%, var(--commerce-action) 0%, transparent 60%),
+    linear-gradient(125deg, var(--commerce-action-hover), var(--commerce-action) 80%);
+}
+
+.acct-greeting-copy {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+}
+
+.acct-greeting h1 {
+  margin: 0;
+  color: var(--commerce-paper);
+  font: 750 clamp(22px, 2.6vw, 30px)/1.15 var(--font-heading);
+  letter-spacing: -.03em;
+  overflow-wrap: anywhere;
+}
+
+.acct-greeting-copy > p {
+  margin: 6px 0 0;
+  color: var(--commerce-paper);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.acct-greeting-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.acct-greeting .acct-greeting-cta {
+  background: var(--commerce-paper);
+  color: var(--commerce-action-hover);
+}
+
+.acct-greeting .acct-greeting-ghost {
+  background: transparent;
+  color: var(--commerce-paper);
+  border: 1px solid color-mix(in srgb, var(--commerce-paper) 60%, transparent);
+}
+
+.acct-greeting .acct-greeting-ghost:hover {
+  background: color-mix(in srgb, var(--commerce-paper) 14%, transparent);
+}
+
+.acct-greeting-art {
+  width: clamp(150px, 20vw, 250px);
+  max-height: 150px;
+  height: auto;
+  margin-block: -8px;
+  object-fit: contain;
+  filter: drop-shadow(0 12px 14px color-mix(in srgb, var(--commerce-action-hover) 33%, transparent));
+  pointer-events: none;
+}
+
+/* Logout lives in the sidebar on desktop; the sidebar collapses to tabs on mobile,
+   so the band carries a small copy there. */
+.acct-greeting-logout {
+  display: none;
+}
+
+.acct-greeting-logout,
+.acct-logout {
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  border: 0;
+  cursor: pointer;
+  font: 650 13px/1 var(--font-body);
+}
+
+.acct-greeting-logout:disabled,
+.acct-logout:disabled {
+  opacity: .6;
+  cursor: wait;
+}
+
+.customer26-sidebar-footer {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-hairline);
+}
+
+.acct-logout {
+  display: flex;
+  width: 100%;
+  padding: 11px 12px;
+  border-radius: var(--commerce-control-radius);
+  background: transparent;
+  color: var(--commerce-muted);
+}
+
+.acct-logout:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--commerce-action) 7%, transparent);
+  color: var(--commerce-action);
+}
+
+.acct-logout:focus-visible,
+.acct-greeting-logout:focus-visible,
+.acct-glance a:focus-visible {
+  outline: 2px solid var(--commerce-action);
+  outline-offset: 2px;
+}
+
+/* Glance strip: four shortcuts in one panel instead of four tiles. */
+.acct-glance {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  overflow: hidden;
+  background: white;
+  border: 1px solid var(--border-hairline);
+  border-radius: 14px;
+}
+
+.acct-glance a {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  grid-template-areas: "icon count" "icon label";
+  column-gap: 12px;
+  align-items: center;
+  min-width: 0;
+  min-height: 68px;
+  padding: 12px 16px;
+  color: inherit;
+  text-decoration: none;
+  transition: background-color 150ms ease;
+}
+
+.acct-glance a + a {
+  border-inline-start: 1px solid var(--border-hairline);
+}
+
+.acct-glance a:hover {
+  background: color-mix(in srgb, var(--commerce-action) 6%, transparent);
+}
+
+.acct-glance-icon {
+  grid-area: icon;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  color: var(--commerce-action);
+  background: var(--primary-soft);
+}
+
+.acct-glance strong {
+  grid-area: count;
+  font: 750 22px/1.1 var(--font-heading);
+}
+
+.acct-glance-label {
+  grid-area: label;
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* "Needs attention" row: the order being tracked beside the quick reorder. */
+.acct-focus {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: stretch;
+}
+
+.acct-focus.is-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.acct-focus > .purchase-panel {
+  margin: 0;
+}
+
+.acct-active {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  min-width: 0;
+}
+
+.acct-active-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.acct-active-head > div {
+  min-width: 0;
+}
+
+.acct-active h2,
+.acct-reorder h2 {
+  margin: 0;
+  font: 750 18px/1.3 var(--font-heading);
+  letter-spacing: -.02em;
+}
+
+.acct-active-meta {
+  display: grid;
+  gap: 2px;
+  margin: 4px 0 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.acct-order-id {
+  overflow: hidden;
+  color: var(--text-primary);
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.acct-active .customer212-tracking {
+  margin: 0;
+}
+
+.acct-active-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+}
+
+.acct-active-links .purchase-text-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.acct-reorder {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  gap: 12px 12px;
+  min-width: 0;
+}
+
+.acct-reorder-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 11px;
+  color: var(--commerce-action);
+  background: var(--primary-soft);
+}
+
+.acct-reorder-copy p {
+  margin: 4px 0 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.acct-reorder .purchase-btn {
+  grid-column: 1 / -1;
+  align-self: end;
+  justify-self: start;
+}
+
+.acct-focus.is-single .acct-reorder {
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  grid-template-rows: auto;
+  align-items: center;
+}
+
+.acct-focus.is-single .acct-reorder .purchase-btn {
+  grid-column: auto;
+  align-self: center;
+}
+
+/* A section heading with no subtitle does not need the subtitle's spacing. */
+.customer26-content > .purchase-panel > .customer26-section-heading:not(:has(p)) {
+  margin-bottom: 4px;
+}
+
+@media (max-width: 959px) {
+  .customer26-sidebar-footer {
+    display: none;
+  }
+  .acct-greeting-logout {
+    position: absolute;
+    inset: 4px 8px auto auto;
+    z-index: 2;
+    display: inline-flex;
+    padding: 0 10px;
+    border-radius: var(--commerce-control-radius);
+    background: transparent;
+    color: var(--commerce-paper);
+  }
+}
+
+@media (max-width: 760px) {
+  .acct-focus {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .acct-focus.is-single .acct-reorder {
+    grid-template-columns: 44px minmax(0, 1fr);
+    align-items: start;
+  }
+  .acct-focus.is-single .acct-reorder .purchase-btn {
+    grid-column: 1 / -1;
+    align-self: end;
+  }
+}
+
+@media (max-width: 600px) {
+  .acct-greeting {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+    padding-top: 40px;
+  }
+  .acct-greeting-art {
+    position: absolute;
+    right: -12px;
+    bottom: -6px;
+    width: 128px;
+    opacity: .9;
+  }
+  .acct-greeting-copy > p {
+    max-width: 62%;
+  }
+  .acct-glance {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .acct-glance a:nth-child(n + 3) {
+    border-top: 1px solid var(--border-hairline);
+  }
+  .acct-glance a:nth-child(odd) {
+    border-inline-start: 0;
+  }
+  .acct-glance a {
+    padding-inline: 12px;
+    column-gap: 10px;
+  }
+  .acct-reorder .purchase-btn {
+    justify-self: stretch;
+    justify-content: center;
+  }
+}

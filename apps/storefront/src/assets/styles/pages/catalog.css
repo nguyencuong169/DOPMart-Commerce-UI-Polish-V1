@@ -998,7 +998,7 @@
   }
 }
 
-.storefront-content :is(.cart25-product-copy,.checkout25-order-copy,.group-item-copy,.customer26-order-head,.customer26-welcome,.catalog-heading-group,.purchase-panel-heading) {
+.storefront-content :is(.cart25-product-copy,.checkout25-order-copy,.group-item-copy,.customer26-order-head,.catalog-heading-group,.purchase-panel-heading) {
   min-inline-size: 0;
   overflow-wrap: anywhere;
 }
