@@ -7,7 +7,7 @@ const plans = [
 const giftCode = 'gift0123.' + 'X'.repeat(43);
 const includesV3 = process.env.DOP_PREPAID_V3_ORIGIN;
 const includesV1 = process.env.DOP_PREPAID_V1_ORIGIN;
-const widths = [390, 1440] as const;
+const widths = [375,390,768,1440] as const;
 const fixtureHeaders = { 'Content-Type': 'application/json' };
 
 for (const [design, explicitOrigin] of [['v1', includesV1], ['v3', includesV3]] as const) {
@@ -29,6 +29,7 @@ for (const [design, explicitOrigin] of [['v1', includesV1], ['v3', includesV3]] 
       let purchase: Record<string, unknown> | null = null;
       let requestCount = 0;
       let pending = true;
+      let currentCode=giftCode;
       await page.route('**/api/**', async route => {
         const path = new URL(route.request().url()).pathname;
         let json: unknown = [];
@@ -36,17 +37,23 @@ for (const [design, explicitOrigin] of [['v1', includesV1], ['v3', includesV3]] 
         if (path === '/api/commerce/prepaid/plans') json = plans;
         if (path === '/api/commerce/prepaid/purchases') {
           const form = route.request().postDataJSON();
-          expect(form).toMatchObject({ planId: 'plan-300', mode: 'gift', key: expect.any(String) });
+          expect(form).toMatchObject({ recipientEmail:'recipient@example.test', planId: 'plan-300', mode: 'gift', key: expect.any(String) });
           requestCount++;
           purchase = { id: 'request-310', planId: 'plan-300', name: 'Thẻ 300.000đ', mode: 'gift', status: 'PENDING', faceValue: 300_000, price: 280_000, claimed: false };
           json = purchase;
         }
-        if (path === '/api/commerce/prepaid') json = { cards: [], entries: [], purchases: purchase ? [pending ? purchase : { ...purchase, status: 'CONFIRMED', claimCode: giftCode }] : [] };
+        if(path === '/api/commerce/prepaid/purchases/request-310/rotate'){
+          expect(route.request().postDataJSON()).toEqual({code:giftCode});
+          currentCode='newcode.'+'Y'.repeat(43);
+          json={ok:true};
+        }
+        if (path === '/api/commerce/prepaid') json = { cards: [], entries: [], purchases: purchase ? [pending ? purchase : { ...purchase, status: 'CONFIRMED', claimCode: currentCode }] : [] };
         await route.fulfill({ headers: fixtureHeaders, json });
       });
       await enter(page, '/prepaid');
       await page.getByRole('radio', { name: /Thẻ 300.000đ/ }).check();
       await page.getByRole('radio', { name: 'Gửi tặng' }).check();
+      await page.getByLabel(/Email tài khoản nhận/).fill('recipient@example.test');
       await page.getByRole('button', { name: 'Tạo yêu cầu mua · 280.000đ' }).click();
       await expect(page.getByText('request-310', { exact: true })).toBeVisible();
       await expect(page.getByText(/Đưa mã yêu cầu này tại quầy DOP Mart/)).toBeVisible();
@@ -55,6 +62,10 @@ for (const [design, explicitOrigin] of [['v1', includesV1], ['v3', includesV3]] 
       await page.getByRole('button', { name: 'Làm mới' }).click();
       await page.getByRole('button', { name: 'Mở liên kết tặng thẻ' }).click();
       await expect(page.getByLabel('Chỉ gửi liên kết này cho người nhận.')).toHaveValue(/\/prepaid#claim=gift0123\./);
+      await page.getByRole('button',{name:'Đổi liên kết'}).click();
+      await page.getByRole('button',{name:'Xác nhận vô hiệu link cũ và cấp lại'}).click();
+      await page.getByRole('button',{name:'Mở liên kết tặng thẻ'}).click();
+      await expect(page.getByLabel('Chỉ gửi liên kết này cho người nhận.')).toHaveValue(/#claim=newcode/);
       expect(requestCount).toBe(1);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     });

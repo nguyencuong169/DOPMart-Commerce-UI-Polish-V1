@@ -621,6 +621,8 @@ model PrepaidPlan {
 }
 
 model PrepaidPurchase {
+  recipientId String?
+  expiresAt DateTime?
   id                  String      @id @default(cuid())
   planId              String
   plan                PrepaidPlan @relation(fields: [planId], references: [id], onDelete: Restrict)
@@ -645,6 +647,10 @@ model PrepaidPurchase {
 }
 
 model PrepaidCard {
+  linkIssuedAt DateTime?
+  revision Int @default(0)
+  suspended Boolean @default(false)
+  reversed Boolean @default(false)
   id              String          @id @default(cuid())
   purchaseId      String          @unique
   purchase        PrepaidPurchase @relation(fields: [purchaseId], references: [id], onDelete: Restrict)

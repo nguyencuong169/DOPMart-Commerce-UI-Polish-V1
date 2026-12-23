@@ -5,7 +5,8 @@ import ValidatedForm from '../templates/ValidatedForm.vue'
 import type { FormFieldSpec, FormValues } from '../forms/validation'
 import BaseButton from '../components/common/BaseButton.vue'
 import StatusMessage from '../components/common/StatusMessage.vue'
-import { giftClaimUrl, parsePrepaidCode, type PrepaidCard, type PrepaidMode, type PrepaidPlan,
+import {giftInput as parsePrepaidCode,giftStates} from '../../../../apps/prepaid-commerce'
+import { giftClaimUrl, type PrepaidCard, type PrepaidMode, type PrepaidPlan,
  type PrepaidPurchase, type PrepaidSelection, type PrepaidWallet } from '../domain/prepaid'
 import { money } from '../domain/format'
 
@@ -16,6 +17,7 @@ const props=defineProps<{
   selection?:PrepaidSelection
   loadPlans:()=>Promise<PrepaidPlan[]>
   loadWallet:()=>Promise<PrepaidWallet>
+  manageGift:(id:string,code?:string)=>Promise<unknown>
   buy:(request:PrepaidSelection&{key:string})=>Promise<PrepaidPurchase>
   previewClaim:(code:string)=>Promise<{faceValue:number}>
   claim:(code:string)=>Promise<PrepaidCard>
@@ -30,6 +32,20 @@ const emit=defineEmits<{
   openWallet:[]
   openShop:[]
 }>()
+
+const recipient=ref(''),confirming=ref(''),managing=ref(false),manageError=ref('')
+async function manage(row:PrepaidPurchase){
+  if(managing.value)return
+  manageError.value=''
+  if(confirming.value!==row.id){confirming.value=row.id;return}
+  managing.value=true
+  try{
+    await props.manageGift(row.id,row.claimCode); latest.value=undefined
+    confirming.value=''
+    await loadWallet()
+  }catch{manageError.value='Chưa xác nhận được thay đổi. Tải lại để kiểm tra.'}
+  finally{managing.value=false}
+}
 const emptyWallet=():PrepaidWallet=>({cards:[],purchases:[],entries:[]})
 const plans=ref<PrepaidPlan[]|null>(null), wallet=ref<PrepaidWallet|null>(null)
 const planError=ref(''),walletError=ref(''), status=ref(''), purchaseError=ref(''), claimError=ref('')
@@ -38,7 +54,7 @@ const selected=computed(()=>plans.value?.find(row=>row.id===selectedId.value))
 const saving=ref(false), claiming=ref(false), code=ref(props.initialCode??'')
 const preview=ref<number|null>(null), checking=ref(false), denied=ref(false)
 const planHeading=ref<HTMLElement>()
-const claimFields:readonly FormFieldSpec[]=[{name:'code',label:'Mã nhận thẻ',required:true,maxLength:160,autocomplete:'off',
+const claimFields:readonly FormFieldSpec[]=[{name:'code',label:'Mã nhận thẻ',required:true,maxLength:2048,autocomplete:'off',
  rules:[value=>parsePrepaidCode(value)?undefined:'Nhập mã nhận thẻ hợp lệ.']}]
 const formKey=ref(0)
 function verifyForm(values:FormValues){
@@ -62,7 +78,7 @@ const statusCode=(e:unknown)=>(e as {status?:number}|null)?.status
 const shortId=(id:string)=>id.slice(-8).toUpperCase()
 const date=new Intl.DateTimeFormat('vi-VN',{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Ho_Chi_Minh'})
 const timestamp=(s:string)=>Number.isFinite(Date.parse(s))?date.format(Date.parse(s)):''
-const entryLabel={ISSUE:'Nạp mệnh giá',DEBIT:'Dùng số dư',REFUND:'Hoàn số dư'}
+const entryLabel={REVERSAL:"Đảo phát hành",ISSUE:'Nạp mệnh giá',DEBIT:'Dùng số dư',REFUND:'Hoàn số dư'}
 async function loadPlans(){
  const seq=++planSeq; planError.value=''
  try{const next=await props.loadPlans();if(mounted&&seq===planSeq)plans.value=next.filter(row=>row.active)}
@@ -81,7 +97,7 @@ function choose(plan:PrepaidPlan){
 async function buy(){
  const item=selected.value
  if(!item||saving.value)return
- const intent={planId:item.id,mode:mode.value}
+ const intent={planId:item.id,mode:mode.value,...(mode.value==='gift'&&recipient.value?{recipientEmail:recipient.value}:{})}
  if(!props.authenticated){emit('login','login',null,intent);return}
  const hash=JSON.stringify(intent)
  if(pendingBuy.value&&pendingBuy.value.hash!==hash)return
@@ -196,7 +212,7 @@ watch(()=>props.initialCode, value=>{if(props.claimPage&&value&&value!==code.val
         <p v-else-if="!wallet.cards.length">Bạn chưa có thẻ đã kích hoạt.</p>
         <ul v-if="wallet?.cards.length" class="v43-prepaid-list">
           <li v-for="card in wallet.cards" :key="card.id" class="v43-prepaid-record">
-            <div><strong>{{ card.name }}</strong><small>Thẻ •{{ shortId(card.id) }} · {{ card.status==='USED'?'Đã dùng hết':'Đang dùng' }}</small></div>
+            <div><strong>{{ card.name }}</strong><small>Thẻ •{{ shortId(card.id) }} · {{ giftStates[card.status]||(card.status==='USED'?'Đã dùng hết':'Đang dùng') }}</small></div>
             <strong>{{ money(card.balance) }}</strong>
           </li>
         </ul>
@@ -222,6 +238,10 @@ watch(()=>props.initialCode, value=>{if(props.claimPage&&value&&value!==code.val
             <label><input v-model="mode" type="radio" name="v43-prepaid-mode" value="self"> Mua cho mình</label>
             <label><input v-model="mode" type="radio" name="v43-prepaid-mode" value="gift"> Gửi tặng</label>
           </fieldset>
+<label v-if="mode==='gift' && authenticated">Email tài khoản nhận (không bắt buộc)
+              <input type="email" maxlength="254" class="checkout-input" v-model.trim="recipient" :disabled="saving||!!pendingBuy" />
+              <small>Để trống nếu tặng bằng liên kết. Người mua không thể tự nhận. Bạn cần tự gửi link.</small>
+            </label>
           <p>Thẻ chỉ được cấp sau khi DOP Mart xác nhận đã thu tiền.</p>
           <BaseButton type="submit" :disabled="saving">{{ saving?'Đang gửi…':pendingBuy?'Kiểm tra lại yêu cầu':authenticated?'Gửi yêu cầu mua thẻ':'Đăng nhập để tiếp tục' }}</BaseButton>
           <StatusMessage v-if="purchaseError" tone="error">{{ purchaseError }}</StatusMessage>
@@ -233,7 +253,16 @@ watch(()=>props.initialCode, value=>{if(props.claimPage&&value&&value!==code.val
         <ul class="v43-prepaid-list">
           <li v-for="item in currentPurchases" :key="item.id" class="v43-prepaid-record v43-prepaid-purchase">
             <div><strong>{{ item.name }} · #{{ shortId(item.id) }}</strong><small>{{ money(item.price) }} · {{ item.mode==='gift'?'Gửi tặng':'Mua cho mình' }}</small></div>
-            <span class="v43-prepaid-pill">{{ item.status==='PENDING'?'Chờ xác nhận đã thu tiền':item.mode==='gift'&&!item.claimed?'Đã cấp · Chưa nhận':'Đã kích hoạt' }}</span>
+<div v-if="item.status==='PENDING'||item.claimCode">
+              <small v-if="item.linkExpiresAt">Hạn liên kết: {{ new Date(item.linkExpiresAt).toLocaleString('vi-VN') }}. Hết hạn? Chọn Đổi liên kết.</small>
+              <small v-if="item.designated">Chỉ tài khoản được chỉ định mới nhận được.</small>
+              <small v-if="item.status==='PENDING' && item.expiresAt">Thanh toán trước {{ new Date(item.expiresAt).toLocaleString('vi-VN') }}</small>
+              <BaseButton variant="light" class="purchase-text-link" :disabled="managing" @click="manage(item)">{{ confirming===item.id ? (item.claimCode?'Xác nhận vô hiệu link cũ và cấp lại':'Xác nhận hủy yêu cầu') : (item.claimCode?'Đổi liên kết':'Hủy yêu cầu') }}</BaseButton>
+              <BaseButton variant="light" v-if="confirming===item.id" :disabled="managing" @click="confirming=''">Quay lại</BaseButton>
+              <p v-if="confirming===item.id && manageError" role="alert">{{ manageError }}</p>
+            </div>
+            <span v-if="giftStates[item.status]">{{giftStates[item.status]}}</span>
+            <span v-else class="v43-prepaid-pill">{{ item.status==='PENDING'?'Chờ xác nhận đã thu tiền':item.mode==='gift'&&!item.claimed?'Đã cấp · Chưa nhận':'Đã kích hoạt' }}</span>
             <div v-if="item.status==='PENDING'" class="v43-prepaid-gift">
               <p>Đưa mã yêu cầu này tại quầy DOP Mart để thanh toán. Thẻ chỉ được cấp sau khi DOP xác nhận đã nhận tiền.</p>
               <b>{{ item.id }}</b><BaseButton variant="light" @click="copy(item.id)">Sao chép mã yêu cầu</BaseButton>

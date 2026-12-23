@@ -579,6 +579,8 @@ CREATE TABLE "PrepaidPlan" (
 );
 
 CREATE TABLE "PrepaidPurchase" (
+    "recipientId" TEXT,
+    "expiresAt" TIMESTAMP(3),
     "id" TEXT NOT NULL,
     "planId" TEXT NOT NULL,
     "buyerCustomerId" TEXT NOT NULL,
@@ -596,7 +598,7 @@ CREATE TABLE "PrepaidPurchase" (
     CONSTRAINT "PrepaidPurchase_amounts" CHECK ("faceValue" > 0 AND "price" > 0 AND "price" <= "faceValue"),
     CONSTRAINT "PrepaidPurchase_mode" CHECK ("mode" IN ('self','gift')),
     CONSTRAINT "PrepaidPurchase_confirmation" CHECK (
-        ("status" = 'PENDING' AND "paymentReference" IS NULL AND "confirmedAt" IS NULL AND "confirmedByStaffId" IS NULL)
+        ("status" IN ('PENDING','CANCELLED','EXPIRED') AND "paymentReference" IS NULL AND "confirmedAt" IS NULL AND "confirmedByStaffId" IS NULL)
         OR ("status" = 'CONFIRMED' AND "paymentReference" IS NOT NULL AND "confirmedAt" IS NOT NULL AND "confirmedByStaffId" IS NOT NULL)
     ),
     CONSTRAINT "PrepaidPurchase_planId_fkey" FOREIGN KEY ("planId") REFERENCES "PrepaidPlan"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
@@ -609,6 +611,10 @@ CREATE INDEX "PrepaidPurchase_buyerCustomerId_createdAt_idx" ON "PrepaidPurchase
 CREATE INDEX "PrepaidPurchase_status_createdAt_idx" ON "PrepaidPurchase"("status","createdAt");
 
 CREATE TABLE "PrepaidCard" (
+    "linkIssuedAt" TIMESTAMP(3),
+    "revision" INTEGER NOT NULL DEFAULT 0,
+    "suspended" BOOLEAN NOT NULL DEFAULT FALSE,
+    "reversed" BOOLEAN NOT NULL DEFAULT FALSE,
     "id" TEXT NOT NULL,
     "purchaseId" TEXT NOT NULL,
     "ownerCustomerId" TEXT,
@@ -634,7 +640,8 @@ CREATE TABLE "PrepaidEntry" (
     "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT "PrepaidEntry_pkey" PRIMARY KEY ("id"),
     CONSTRAINT "PrepaidEntry_kind_amount" CHECK (
-        ("kind" = 'ISSUE' AND "orderId" IS NULL AND "amount" > 0)
+        ("kind" = 'REVERSAL' AND "orderId" IS NULL AND "amount" < 0)
+        OR ("kind" = 'ISSUE' AND "orderId" IS NULL AND "amount" > 0)
         OR ("kind" = 'DEBIT' AND "orderId" IS NOT NULL AND "amount" < 0)
         OR ("kind" = 'REFUND' AND "orderId" IS NOT NULL AND "amount" > 0)
     ),

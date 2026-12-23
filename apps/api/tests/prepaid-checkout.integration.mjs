@@ -107,3 +107,12 @@ assert.equal(summary.cashCollected,190000);
 assert.equal(summary.faceValueIssued,200000);
 assert.equal(summary.unspent,200000);
 console.log('PASS prepaid personal and mixed, combined voucher discounts, quote mismatch, retry idempotency, two distinct concurrent orders, exact DOP refund, sales vs COD reporting');
+
+const restored=await card();
+const control=(operation,revision)=>request('/admin/prepaid/cards/'+restored.id+'/control',{
+  method:'POST',token:staff,body:{operation,revision,reason:'QA after order refund'}});
+assert.equal((await control('freeze',restored.revision)).status,201);
+assert.equal((await control('reverse',restored.revision+1)).status,400);
+assert.equal((await card()).balance,200000);
+assert.equal((await control('resume',restored.revision+1)).status,201);
+console.log('PASS reversal refused after a refunded debit');

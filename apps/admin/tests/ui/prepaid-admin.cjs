@@ -12,7 +12,7 @@ const cardId = 'qa-card-north';
 const createdAt = '2026-12-23T03:00:00Z';
 const makePurchase = () => ({ id: purchaseId, planId: plan.id, name: plan.name, createdAt,
   mode: 'self', status: 'PENDING', faceValue: plan.faceValue, price: plan.price, buyerName: 'Khách QA' });
-const card = { id: cardId, purchaseId, name: plan.name, status: 'ACTIVE', faceValue: plan.faceValue, balance: 130000, claimedAt: createdAt };
+const card = { revision:0, id: cardId, purchaseId, name: plan.name, status: 'ACTIVE', faceValue: plan.faceValue, balance: 130000, claimedAt: createdAt };
 const entries = [
   { id: 'issue', cardId, kind: 'ISSUE', amount: 200000, createdAt },
   { id: 'debit', cardId, kind: 'DEBIT', amount: -70000, orderId: 'qa-dop-order', createdAt },
@@ -35,6 +35,11 @@ async function fixture(context, role) {
     const path = new URL(r.request().url()).pathname;
     const method = r.request().method();
     if (path === '/api/auth/session') return r.fulfill({ json: staff });
+    if (path === '/api/admin/prepaid/cards/'+cardId+'/control' && method==='POST'){
+      assert.deepEqual(r.request().postDataJSON(),{operation:'freeze',revision:0,reason:'QA locked'});
+      card.status='SUSPENDED';card.revision++;
+      return r.fulfill({json:{ok:true}});
+    }
     if (path === '/api/admin/prepaid') {
       writes.prepaid++;
       const published = purchase.status === 'CONFIRMED';
@@ -110,6 +115,18 @@ async function run() {
       assert.equal(writes.reconcile, 1);
       await snapshot(page, 'admin-prepaid-' + width);
       await page.getByRole('button', { name: 'Thẻ đã cấp', exact: true }).click();
+      const freeze=page.getByRole('button',{name:'Tạm khóa',exact:true});
+      if(width===1440){
+        await freeze.click();
+        await page.keyboard.press('Escape');
+        await expect(freeze).toBeFocused();
+        assert.equal(card.revision,0);
+        await freeze.click();
+        await page.getByLabel('Lý do đối soát').fill('QA locked');
+        await page.getByRole('button',{name:'Xác nhận',exact:true}).click();
+        await expect(page.getByRole('button',{name:'Mở khóa'})).toBeVisible();
+        assert.equal(card.revision,1);
+      }else await expect(freeze).toHaveCount(0);
       await page.getByRole('button', { name: 'Lịch sử', exact: true }).click();
       const detail = page.getByRole('dialog', { name: 'Lịch sử thẻ' });
       await expect(detail.getByText('Dùng cho đơn')).toBeVisible();

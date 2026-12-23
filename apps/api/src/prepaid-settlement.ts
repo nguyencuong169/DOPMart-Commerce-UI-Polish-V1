@@ -9,14 +9,14 @@ export function prepaidReviewRequired() {
   });
 }
 export async function preparePrepaid(tx:Prisma.TransactionClient,ownerCustomerId:string,eligible:number,enabled:boolean){
-  const cards=await tx.prepaidCard.findMany({where:{ownerCustomerId,balance:{gt:0}},
+  const cards=await tx.prepaidCard.findMany({where:{ownerCustomerId,suspended:false,reversed:false,balance:{gt:0}},
     select:{id:true,balance:true},orderBy:[{createdAt:'asc'},{id:'asc'}]});
   return planPrepaid(cards,eligible,enabled);
 }
 
 export async function debitPrepaid(tx:Prisma.TransactionClient,ownerCustomerId:string,orderId:string,debits:ReturnType<typeof planPrepaid>['debits']){
   for(const d of debits){
-    const changed=await tx.prepaidCard.updateMany({where:{id:d.cardId,ownerCustomerId,balance:d.previousBalance},
+    const changed=await tx.prepaidCard.updateMany({where:{id:d.cardId,ownerCustomerId,suspended:false,reversed:false,balance:d.previousBalance},
       data:{balance:{decrement:d.amount}}});
     if(changed.count!==1)throw prepaidReviewRequired();
     await tx.prepaidEntry.create({data:{cardId:d.cardId,orderId,kind:'DEBIT',amount:-d.amount}});

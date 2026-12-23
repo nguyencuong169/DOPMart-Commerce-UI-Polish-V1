@@ -1471,7 +1471,7 @@ export function createNativeCommerce({api,panel,go,registerSellerLeave,deferSell
    return render(claim?'Nhận thẻ':'Thẻ trả trước',h(PrepaidPage,{
     key:view,authenticated:!!owner,claimPage:claim,initialCode:giftCode,selection,
     loadPlans:api.prepaidPlans,loadWallet:api.prepaidWallet,previewClaim:api.prepaidClaimPreview,
-    buy:api.prepaidBuy,claim:api.prepaidClaim,makeId,copy,
+    manageGift:api.manageGift,buy:api.prepaidBuy,claim:api.prepaidClaim,makeId,copy,
     onLogin:authenticatePrepaid,
     onOpenClaim:()=>prepaid({claim:true}),
     onOpenWallet:()=>account('wallet'),

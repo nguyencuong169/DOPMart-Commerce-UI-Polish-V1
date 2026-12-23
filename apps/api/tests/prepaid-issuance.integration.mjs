@@ -33,7 +33,7 @@ async function customer(){
   const payload={name:'Khách thẻ QA',email:randomUUID()+'@example.test',password:'fixture-'+randomUUID()};
   const {id}=await ok(null,'/customer/register','POST',payload);
   const {token}=await ok(null,'/customer/login','POST',payload);
-  return {id,token};
+  return {id,token,email:payload.email};
 }
 async function staff(role){
   const id=randomUUID(), name='Nhân viên QA', email=id+'@example.test';
@@ -115,6 +115,7 @@ try {
   assert.deepEqual(await ok(null,prefix+'/claim-preview','POST',{code}),{faceValue:300000});
   await status(404,null,prefix+'/claim-preview','POST',{code:code.slice(0,-1)+(code.at(-1)==='A'?'B':'A')});
   await status(401,null,prefix+'/claim','POST',{code});
+  await status(404,buyer.token,prefix+'/claim','POST',{code});
   const claims=await Promise.all([recipient,rival].map(user=>request(user.token,prefix+'/claim','POST',{code})));
   assert.deepEqual(claims.map(c=>c.status).sort(),[201,404]);
   const winner=claims[0].status===201?recipient:rival, loser=winner===recipient?rival:recipient;
@@ -133,4 +134,33 @@ try {
   });
   assert.equal((await db.query('SELECT COUNT(*)::int AS n FROM "AuditLog" WHERE action=$1',['PREPAID_CONFIRM_PAYMENT:'+self.id])).rows[0].n,1);
   console.log('PASS prepaid issuance: guarded admin, price snapshot, no credit until confirmation, duplicate reference rejected, one concurrent self issue/one gift claim, consistent totals and history');
+  const root=await staff('SUPER_ADMIN');
+  const create=()=>ok(buyer.token,prefix+'/purchases','POST',{planId:'demo-prepaid-300',mode:'gift',recipientEmail:recipient.email,key:randomUUID()});
+  const cancel=await create();
+  await status(409,rival.token,prefix+'/purchases/'+cancel.id+'/cancel','POST',{});
+  await ok(buyer.token,prefix+'/purchases/'+cancel.id+'/cancel','POST',{});
+  const confirm=id=>request(admin,adminPrefix+'/purchases/'+id+'/confirm','POST',{paymentReference:fixtureRef()});
+  assert.equal((await confirm(cancel.id)).status,409);
+  const expired=await create();
+  await db.query('UPDATE "PrepaidPurchase" SET "expiresAt"=now()-interval \'1 day\' WHERE id=$1',[expired.id]);
+  assert.equal((await confirm(expired.id)).status,409);
+  const target=await create();
+  assert.equal((await confirm(target.id)).status,201);
+  const link=async()=> (await ok(buyer.token,prefix)).purchases.find(p=>p.id===target.id).claimCode;
+  const old=await link();
+  await db.query('UPDATE "PrepaidCard" SET "linkIssuedAt"=$1 WHERE "purchaseId"=$2',[new Date(0),target.id]);
+  await status(404,recipient.token,prefix+'/claim','POST',{code:old});
+  await ok(buyer.token,prefix+'/purchases/'+target.id+'/rotate','POST',{code:old});
+  const fresh=await link();assert.notEqual(old,fresh);
+  await status(404,recipient.token,prefix+'/claim','POST',{code:old});
+  for(const who of [buyer,rival])await status(404,who.token,prefix+'/claim','POST',{code:fresh});
+  const card=await ok(recipient.token,prefix+'/claim','POST',{code:fresh});
+  const control=(operation,revision,user=root)=>request(user,adminPrefix+'/cards/'+card.id+'/control','POST',{operation,revision,reason:'QA reconciliation'});
+  assert.equal((await control('freeze',1,admin)).status,403);
+  for(const [i,op] of ['freeze','resume','freeze','reverse'].entries())assert.equal((await control(op,i+1)).status,201);
+  assert.equal((await control('reverse',4)).status,409);
+  const view=await ok(admin,adminPrefix+'?q='+target.id);
+  assert.equal(view.variance,0);assert.equal(view.pagination.purchaseCount,1);
+  assert.equal(view.cards[0].balance,0);
+  console.log('PASS lifecycle, restricted claim, rotation, expiry, cancellation, permissions and reversal');
 } finally {await db.end();}

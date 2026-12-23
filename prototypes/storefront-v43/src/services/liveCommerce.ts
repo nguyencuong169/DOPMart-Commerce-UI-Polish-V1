@@ -254,7 +254,8 @@ export function createLiveCommerce(base:string, storage:Storage, request=fetch) 
   }
  }
  const prepaidWallet=()=>prepaidRequest<PrepaidWallet>('')
+ const manageGift=(id:string,code?:string)=>prepaidRequest('/purchases/'+encodeURIComponent(id)+(code?'/rotate':'/cancel'),'POST',code?{code}:{})
  const prepaidBuy=(purchase:PrepaidSelection&{key:string})=>prepaidRequest<PrepaidPurchase>('/purchases','POST',purchase)
  const prepaidClaim=(code:string)=>prepaidRequest<PrepaidCard>('/claim','POST',{code})
- return {count,add,favorite,prepaidPlans,prepaidClaimPreview,prepaidWallet,prepaidBuy,prepaidClaim,sellerRequest,sellerBase:base,voucherCatalog:()=>requestJson<VoucherCatalog>('/commerce/voucher-catalog'),rebuySnapshot,addRebuyLine,token,expire,inboxRequest,inboxEvents,authenticate,logout,account,cartRows,setGuestCartChecks,setQuantity,groupEvents,promotions:()=>requestJson<any[]>('/promotions').then(rows=>rows.filter(row=>row.kind!=='shipping'))}
+ return {count,add,favorite,prepaidPlans,prepaidClaimPreview,prepaidWallet,manageGift,prepaidBuy,prepaidClaim,sellerRequest,sellerBase:base,voucherCatalog:()=>requestJson<VoucherCatalog>('/commerce/voucher-catalog'),rebuySnapshot,addRebuyLine,token,expire,inboxRequest,inboxEvents,authenticate,logout,account,cartRows,setGuestCartChecks,setQuantity,groupEvents,promotions:()=>requestJson<any[]>('/promotions').then(rows=>rows.filter(row=>row.kind!=='shipping'))}
 }

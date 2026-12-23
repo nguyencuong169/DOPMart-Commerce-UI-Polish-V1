@@ -855,8 +855,12 @@ INSERT INTO "ClassifiedCommentLike" ("commentId","customerId","createdAt") VALUE
 
 -- BEGIN PREPAID_CARD_DEMO_DML
 -- Demo offers only. Do not create paid purchases or card credit as fixture side effects.
-INSERT INTO "PrepaidPlan" ("id","name","faceValue","price","active") VALUES
- ('demo-prepaid-200','Thẻ trả trước 200.000đ',200000,190000,true),
- ('demo-prepaid-300','Thẻ trả trước 300.000đ',300000,280000,true)
+INSERT INTO "PrepaidPlan" ("id","name","faceValue","price","active")
+SELECT seed.id, seed.name, seed.face, seed.price, true
+FROM (VALUES
+  ('demo-prepaid-200','Thẻ trả trước 200.000đ',200000,190000),
+  ('demo-prepaid-300','Thẻ trả trước 300.000đ',300000,280000)
+) AS seed(id,name,face,price)
+WHERE NOT EXISTS (SELECT 1 FROM "PrepaidPlan" p WHERE p."faceValue"=seed.face)
 ON CONFLICT ("id") DO NOTHING;
 -- END PREPAID_CARD_DEMO_DML

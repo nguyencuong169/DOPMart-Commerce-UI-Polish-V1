@@ -1,17 +1,17 @@
 /** Shared storefront data contract for DOP's stored-value tender, never UI or CSS. */
 export type PrepaidMode = 'self' | 'gift';
-export type PrepaidSelection = { planId: string; mode: PrepaidMode };
+export type PrepaidSelection = { planId: string; recipientEmail?: string; mode: PrepaidMode };
 export type PrepaidPlan = { id: string; name: string; faceValue: number; price: number; active: boolean };
 export type PrepaidPurchase = Omit<PrepaidPlan, 'active'> & {
-  planId: string; mode: PrepaidMode; status: 'PENDING' | 'CONFIRMED';
+  planId: string; recipientEmail?: string; mode: PrepaidMode; linkExpiresAt?:string; expiresAt?:string; designated?:boolean; status: 'PENDING' | 'CONFIRMED' | 'EXPIRED' | 'CANCELLED' | 'SUSPENDED' | 'REVERSED';
   createdAt: string; confirmedAt?: string | null; claimed: boolean; claimCode?: string;
 };
 export type PrepaidCard = {
   id: string; purchaseId: string; name: string; faceValue: number; balance: number;
-  status: 'UNCLAIMED' | 'ACTIVE' | 'USED'; createdAt: string; claimedAt?: string | null;
+  status: 'UNCLAIMED' | 'ACTIVE' | 'USED' | 'SUSPENDED' | 'REVERSED'; createdAt: string; claimedAt?: string | null;
 };
 export type PrepaidEntry = {
-  id: string; cardId: string; orderId?: string | null; kind: 'ISSUE' | 'DEBIT' | 'REFUND'; amount: number; createdAt: string;
+  id: string; cardId: string; orderId?: string | null; kind: 'ISSUE' | 'DEBIT' | 'REFUND' | 'REVERSAL'; amount: number; createdAt: string;
 };
 export type PrepaidWallet = { cards: PrepaidCard[]; purchases: PrepaidPurchase[]; entries: PrepaidEntry[] };
 export type PrepaidQuote = { balance: number; eligible: number; applied: number; remaining: number };
@@ -40,3 +40,16 @@ export function parsePrepaidCode(input: unknown) {
   const value = input.trim();
   return /^[A-Za-z0-9_-]{1,100}\.[A-Za-z0-9_-]{43}$/.test(value) ? value : null;
 }
+
+export function giftInput(value:string) {
+  const raw=value.trim();
+  if(!/^https?:[/][/]/i.test(raw)) return parsePrepaidCode(raw);
+  try {
+    const fragment=new URL(raw).hash.slice(1);
+    const legacy=fragment.startsWith('nhan-the?');
+    return parsePrepaidCode(new URLSearchParams(legacy?fragment.slice(9):fragment).get(legacy?'ma':'claim'));
+  } catch { return null; }
+}
+export const giftStates:Record<string,string>={
+  EXPIRED:'Hết hạn thanh toán',CANCELLED:'Đã hủy',SUSPENDED:'Tạm khóa',REVERSED:'Đã đảo phát hành'
+};

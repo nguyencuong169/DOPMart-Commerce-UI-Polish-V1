@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watchEffect } from 'vue';
-import { AdminRequestError, adminRequest } from '../auth';
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watchEffect, watch } from 'vue';
+import { staff, AdminRequestError, adminRequest } from '../auth';
 import { money } from '../domain';
 import { useAdminHeaderSearch } from '../composables/useAdminHeaderSearch';
 import { provideHeaderActions } from '../composables/useHeaderActions';
@@ -22,22 +22,25 @@ import { matchesAdminSearch } from '../utils/adminSearch';
 interface Plan { id: string; name: string; faceValue: number; price: number; active: boolean }
 interface Purchase {
   id: string; planId: string; name: string; faceValue: number; price: number;
-  mode: 'self' | 'gift'; status: 'PENDING' | 'CONFIRMED'; createdAt: string;
+  mode: 'self' | 'gift'; status: string; expiresAt?:string; createdAt: string;
   confirmedAt?: string | null; buyerName?: string | null; buyerCustomerId?: string;
   paymentReference?: string | null;
 }
 interface Card {
   id: string; purchaseId: string; name: string; ownerCustomerId?: string | null;
-  status: 'UNCLAIMED' | 'ACTIVE' | 'USED'; faceValue: number; balance: number; claimedAt?: string | null;
+  status:string; revision:number; faceValue: number; balance: number; claimedAt?: string | null;
 }
 interface Entry { id: string; cardId: string; orderId?: string | null; kind: string; amount: number; createdAt: string }
 interface Overview {
+  variance?:number;
   plans: Plan[]; purchases: Purchase[]; cards: Card[]; entries: Entry[];
   summary: { cashCollected: number; faceValueIssued: number; unspent: number };
   pagination?: { page: number; pageSize: number; purchaseCount: number; cardCount: number; entryCount: number };
 }
 type Section = 'purchases' | 'cards' | 'plans';
-type Modal = { kind: 'plan' } | { kind: 'payment'; row: Purchase } | { kind: 'toggle'; row: Plan };
+const controls = {freeze:'Tạm khóa',resume:'Mở khóa',reverse:'Đảo phát hành'}
+const reason=ref('')
+type Modal = {kind:'control';row:Card;operation:keyof typeof controls} | { kind: 'plan' } | { kind: 'payment'; row: Purchase } | { kind: 'toggle'; row: Plan };
 const sections: { id: Section; label: string; description: string }[] = [
   { id: 'purchases', label: 'Yêu cầu mua', description: 'Chỉ phát hành thẻ sau khi đã nhận đúng số tiền.' },
   { id: 'cards', label: 'Thẻ đã cấp', description: 'Theo dõi số dư và lịch sử từng thẻ; không chỉnh trực tiếp số dư.' },
@@ -47,9 +50,10 @@ const date = new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', da
 const time = (value?: string | null) => value && Number.isFinite(Date.parse(value)) ? date.format(new Date(value)) : '—';
 const message = (error: unknown, fallback: string) => error instanceof AdminRequestError && error.status < 500 ? error.message : fallback;
 const endpoint = (kind: 'cards'|'purchases'|'plans', id: string) => '/prepaid/' + kind + '/' + encodeURIComponent(id);
-const purchaseLabel = (row: Purchase) => row.status === 'CONFIRMED' ? 'Đã nhận tiền' : 'Chờ nhận tiền';
-const cardLabel = (row: Card) => row.status === 'UNCLAIMED' ? 'Chưa nhận' : row.status === 'USED' ? 'Đã dùng hết' : 'Đang dùng';
-const entryLabel = (entry: Entry) => ({ ISSUE: 'Phát hành', DEBIT: 'Dùng cho đơn', REFUND: 'Hoàn vào thẻ' })[entry.kind] ?? 'Giao dịch';
+const states:Record<string,string>={CANCELLED:'Đã hủy',EXPIRED:'Hết hạn',SUSPENDED:'Tạm khóa',REVERSED:'Đã đảo phát hành'}
+const purchaseLabel = (row: Purchase) => states[row.status] || (row.status === 'CONFIRMED' ? 'Đã nhận tiền' : 'Chờ nhận tiền');
+const cardLabel = (row: Card) => states[row.status] || (row.status === 'UNCLAIMED' ? 'Chưa nhận' : row.status === 'USED' ? 'Đã dùng hết' : 'Đang dùng');
+const entryLabel = (entry: Entry) => ({ REVERSAL:'Đảo phát hành', ISSUE: 'Phát hành', DEBIT: 'Dùng cho đơn', REFUND: 'Hoàn vào thẻ' })[entry.kind] ?? 'Giao dịch';
 const { showToast } = useToast();
 const search = useAdminHeaderSearch();
 const { setActions } = provideHeaderActions();
@@ -57,7 +61,7 @@ const section = ref<Section>('purchases');
 const page = ref(1);
 const entryPage = ref(1);
 const entryPages = ref(1);
-const purchaseFilter = ref<'all' | 'pending' | 'confirmed'>('all');
+const purchaseFilter = ref<'all' | 'pending' | 'confirmed' | 'cancelled' | 'expired'>('all');
 const heading = ref<HTMLElement|null>(null);
 const snapshot = ref<Overview|null>(null);
 const readError = ref('');
@@ -87,13 +91,12 @@ const metrics = computed<KpiMetricItem[]>(() => snapshot.value ? [
   { id: 'face', code: 'PHÁT HÀNH', tag: 'Mệnh giá', label: 'Mệnh giá đã cấp', value: money(snapshot.value.summary.faceValueIssued), delta: '', tone: 'sky' },
   { id: 'left', code: 'SỐ DƯ', tag: 'Còn lại', label: 'Giá trị chưa dùng', value: money(snapshot.value.summary.unspent), delta: '', tone: 'amber' },
 ] : []);
-const purchases = computed(() => (snapshot.value?.purchases ?? []).filter(row =>
-  (purchaseFilter.value === 'all' || (purchaseFilter.value === 'pending') === (row.status === 'PENDING'))
-  && matchesAdminSearch(search.value, row.id, row.name, row.buyerName, row.buyerCustomerId, row.paymentReference),
-));
-const cards = computed(() => (snapshot.value?.cards ?? []).filter(row =>
-  matchesAdminSearch(search.value, row.id, row.name, row.ownerCustomerId, row.purchaseId),
-));
+const purchases = computed(() => snapshot.value?.purchases ?? []);
+const cards = computed(() => snapshot.value?.cards ?? []);
+watch([search,purchaseFilter],(_,__,onCleanup)=>{
+  const timer=setTimeout(()=>{void reload(1)},250);
+  onCleanup(()=>clearTimeout(timer));
+});
 const plans = computed(() => (snapshot.value?.plans ?? []).filter(row =>
   matchesAdminSearch(search.value, row.id, row.name, String(row.faceValue)),
 ));
@@ -108,7 +111,7 @@ function selectSection(value: Section) {
   section.value = value;
   if (page.value !== 1) void reload(1);
 }
-const modalTitle = computed(() => modal.value?.kind === 'payment' ? 'Xác nhận đã nhận tiền'
+const modalTitle = computed(() => modal.value?.kind==='control'?controls[modal.value.operation]+' thẻ?' : modal.value?.kind === 'payment' ? 'Xác nhận đã nhận tiền'
   : modal.value?.kind === 'toggle' ? (modal.value.row.active ? 'Dừng bán gói thẻ?' : 'Mở bán gói thẻ?') : 'Tạo gói thẻ trả trước');
 
 async function reload(nextPage = page.value) {
@@ -118,7 +121,7 @@ async function reload(nextPage = page.value) {
   reading.value = true;
   readError.value = '';
   try {
-    const data = await adminRequest<Overview>('/prepaid?page=' + nextPage, 'GET', undefined, request.signal);
+    const data = await adminRequest<Overview>('/prepaid?page=' + nextPage + '&q='+encodeURIComponent(search.value.trim())+'&status='+purchaseFilter.value, 'GET', undefined, request.signal);
     if (overviewRequest === request) { snapshot.value = data; page.value = data.pagination?.page ?? nextPage; }
     return data;
   } catch (error) {
@@ -136,7 +139,7 @@ function openModal(value: Modal) {
   editing.name = ''; editing.faceValue = ''; editing.price = '';
   editing.paymentReference = ''; editing.verified = false;
   modalError.value = ''; rebuildPending.value = false;
-  modal.value = value;
+  reason.value=''; modal.value = value;
 }
 
 function closeModal() {
@@ -180,7 +183,12 @@ async function handleConfirm() {
   if (!action || !writable.value || rebuildPending.value || reconciling.value) return;
   modalError.value = '';
   let requestPath: string, method = 'POST', payload: object, success: string;
-  if (action.kind === 'plan') {
+  if (action.kind==='control'){
+    if(reason.value.trim().length<5){modalError.value='Nhập lý do tối thiểu 5 ký tự.';return;}
+    requestPath=endpoint('cards',action.row.id)+'/control';
+    payload={operation:action.operation,revision:action.row.revision,reason:reason.value.trim()};
+    success='Đã cập nhật trạng thái thẻ.';
+  } else if (action.kind === 'plan') {
     const name = editing.name.trim();
     const faceValue = Number(editing.faceValue);
     const price = Number(editing.price);
@@ -277,20 +285,21 @@ onBeforeUnmount(() => { overviewRequest?.abort(); detailRequest?.abort(); });
           <PosButton class="prepaid-reload" :loading="reading" :disabled="busy" @click="reload">Làm mới</PosButton>
         </div>
         <h2 id="prepaid-section-title" ref="heading" tabindex="-1">{{ sectionMeta.label }}</h2>
-        <p class="prepaid-subtitle">{{ sectionMeta.description }}</p>
+        <p class="prepaid-subtitle">{{ sectionMeta.description }} <strong v-if="snapshot.variance!=null">Chênh lệch sổ thẻ: {{money(snapshot.variance)}}</strong></p>
+        <PosAlertBar v-if="snapshot.variance" tone="coral" message="Sổ giao dịch lệch số dư. Cần đối soát trước khi tiếp tục."/>
         <div v-if="section === 'purchases'" class="prepaid-filter">
           <label for="prepaid-status-filter">Trạng thái</label>
           <PosSelect id="prepaid-status-filter" v-model="purchaseFilter" :options="[
-            { label: 'Tất cả', value: 'all' }, { label: 'Chờ nhận tiền', value: 'pending' }, { label: 'Đã nhận tiền', value: 'confirmed' },
+            { label: 'Tất cả', value: 'all' }, { label: 'Chờ nhận tiền', value: 'pending' }, { label: 'Đã nhận tiền', value: 'confirmed' },{label:'Đã hủy',value:'cancelled'},{label:'Hết hạn',value:'expired'},
           ]" />
         </div>
-        <p v-if="!hasRows" class="prepaid-empty">{{ search.trim() ? 'Không tìm thấy mục khớp trong danh sách đang xem.' : 'Chưa có dữ liệu trong mục này.' }}</p>
+        <p v-if="!hasRows" class="prepaid-empty">{{ search.trim() ? 'Không tìm thấy mục khớp trong danh sách.' : 'Chưa có dữ liệu trong mục này.' }}</p>
         <ul v-else-if="section === 'purchases'" class="prepaid-list">
           <li v-for="row in purchases" :key="row.id" class="prepaid-record" data-kind="purchase">
             <div><strong>{{ row.name }}</strong><small class="mono prepaid-id">{{ row.id }}</small>
               <small>{{ row.buyerName || 'Khách hàng' }} · {{ row.mode === 'gift' ? 'Gửi tặng' : 'Mua cho mình' }}</small></div>
             <div><span class="prepaid-cell-label">Giá phải thu</span><strong class="mono">{{ money(row.price) }}</strong><small>Mệnh giá {{ money(row.faceValue) }}</small></div>
-            <div><PosStatusTag :label="purchaseLabel(row)" :tone="row.status === 'PENDING' ? 'amber' : 'neon'" /><small>{{ time(row.confirmedAt || row.createdAt) }}</small>
+            <div><PosStatusTag :label="purchaseLabel(row)" :tone="row.status === 'PENDING' ? 'amber' : 'neon'" /><small>{{ time(row.confirmedAt || row.createdAt) }}</small><small v-if="row.status==='PENDING' && row.expiresAt">Hạn: {{time(row.expiresAt)}}</small>
               <small v-if="row.paymentReference">Tham chiếu: <b class="mono prepaid-id">{{ row.paymentReference }}</b></small></div>
             <div v-if="row.status === 'PENDING'"><PosButton tone="amber" :disabled="!writable" :data-admin-row-focus="'prepaid-pay:' + row.id" @click="openModal({ kind: 'payment', row })">Đối soát</PosButton></div>
           </li>
@@ -300,7 +309,11 @@ onBeforeUnmount(() => { overviewRequest?.abort(); detailRequest?.abort(); });
             <div><strong>{{ row.name }}</strong><small class="mono prepaid-id">{{ row.id }}</small></div>
             <div><span class="prepaid-cell-label">Số dư</span><strong class="mono">{{ money(row.balance) }}</strong><small>Mệnh giá {{ money(row.faceValue) }}</small></div>
             <div><PosStatusTag :label="cardLabel(row)" :tone="row.status === 'ACTIVE' ? 'neon' : row.status === 'UNCLAIMED' ? 'amber' : 'sky'" /></div>
-            <div><PosButton :data-admin-row-focus="'prepaid-card:' + row.id" @click="showCard(row)">Lịch sử</PosButton></div>
+            <div><PosButton :data-admin-row-focus="'prepaid-card:' + row.id" @click="showCard(row)">Lịch sử</PosButton>
+              <template v-if="staff?.role==='SUPER_ADMIN' && row.status!=='REVERSED'">
+                <PosButton :disabled="!writable" @click="openModal({kind:'control',operation:row.status==='SUSPENDED'?'resume':'freeze',row})">{{row.status==='SUSPENDED'?'Mở khóa':'Tạm khóa'}}</PosButton>
+                <PosButton v-if="row.status==='SUSPENDED' && row.balance===row.faceValue" tone="coral" :disabled="!writable" @click="openModal({kind:'control',operation:'reverse',row})">Đảo phát hành</PosButton>
+              </template></div>
           </li>
         </ul>
         <ul v-else class="prepaid-list">
@@ -313,7 +326,7 @@ onBeforeUnmount(() => { overviewRequest?.abort(); detailRequest?.abort(); });
           </li>
         </ul>
         <footer v-if="totalPages > 1" class="prepaid-pagination">
-          <small>Tra cứu và lọc theo trang đang xem.</small>
+          <small>Tra cứu trên toàn bộ dữ liệu.</small>
           <PosPagination :page="page" :total-pages="totalPages" label="Phân trang thẻ trả trước"
             @update:page="next => { if (!reading && !busy) reload(next); }" />
         </footer>
@@ -323,7 +336,14 @@ onBeforeUnmount(() => { overviewRequest?.abort(); detailRequest?.abort(); });
     <PosModalSheet :is-open="!!modal" :title="modalTitle" :tone="modal?.kind === 'plan' ? 'neon' : 'amber'" :busy="busy || reconciling"
       :fallback-focus="() => heading" @update:is-open="open => { if (!open) closeModal(); }">
       <form id="prepaid-edit-form" class="prepaid-form" novalidate @submit.prevent="handleConfirm">
-        <template v-if="modal?.kind === 'plan'">
+        <template v-if="modal?.kind==='control'">
+          <p>{{modal.row.name}} · {{modal.row.id}} · {{money(modal.row.balance)}}</p>
+          <p v-if="modal.operation==='reverse'">Xóa số dư bằng bút toán đảo, không thể hoàn tác. Không tự hoàn tiền mặt. Chỉ xác nhận sau khi đối soát.</p>
+          <p v-else>{{modal.operation==='freeze'?'Ngừng nhận và chi tiêu. Liên kết cũ sẽ mất hiệu lực.':'Cho phép nhận và chi tiêu trở lại.'}}</p>
+          <label for="control-reason">Lý do đối soát</label>
+          <input id="control-reason" class="pos-input" maxlength="250" v-model="reason" :disabled="busy"/>
+        </template>
+        <template v-else-if="modal?.kind === 'plan'">
           <label for="prepaid-plan-name">Tên gói</label>
           <input id="prepaid-plan-name" ref="nameField" v-model="editing.name" class="pos-input" maxlength="120" :disabled="busy" />
           <label for="prepaid-plan-face">Mệnh giá (đ)</label>

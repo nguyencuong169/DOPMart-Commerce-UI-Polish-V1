@@ -264,3 +264,15 @@ SELECT
 FROM receipt_lines l
 JOIN "StockReceipt" r ON r.id = l."receiptId"
 ON CONFLICT ("id") DO NOTHING;
+
+-- BEGIN PREPAID_CARD_PRODUCTION_DML
+-- Drafts only. Do not duplicate existing denominations, change live prices or issue credit.
+INSERT INTO "PrepaidPlan" ("id","name","faceValue","price","active")
+SELECT seed.id, seed.name, seed.face, seed.price, false
+FROM (VALUES
+  ('prod-prepaid-200','Thẻ trả trước 200.000đ',200000,190000),
+  ('prod-prepaid-300','Thẻ trả trước 300.000đ',300000,280000)
+) AS seed(id,name,face,price)
+WHERE NOT EXISTS (SELECT 1 FROM "PrepaidPlan" p WHERE p."faceValue"=seed.face)
+ON CONFLICT ("id") DO NOTHING;
+-- END PREPAID_CARD_PRODUCTION_DML
