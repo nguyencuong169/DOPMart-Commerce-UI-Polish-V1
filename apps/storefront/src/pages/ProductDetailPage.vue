@@ -59,7 +59,7 @@ import QuantitySelector from "../components/common/QuantitySelector.vue";
 import { discovery, recordProductView, clearViewed } from "../stores/discovery";
 import { recommendations, resolveRecent } from "../utils/recommendations";
 import DiscoveryShelf from "../components/common/DiscoveryShelf.vue";
-import type { Product } from "../types";
+import type { Product, ProductUnit } from "../types";
 import { groupStageEntry } from "../utils/groupLifecycle";
 import { adjacentComboIds } from "../utils/comboNavigation";
 
@@ -78,8 +78,11 @@ function onVariantKeydown(event: KeyboardEvent, index: number) {
   handleRadioKeys(event, index, ids, id => { if (p.value?.id !== id) switchVariant(id); });
 }
 function onUnitKeydown(event: KeyboardEvent, index: number) {
-  const ids = p.value?.units?.map(u => u.id) ?? [];
-  handleRadioKeys(event, index, ids, id => { selectedUnitId.value = id; });
+  const units = p.value?.units ?? [];
+  const usable = units.filter(u => !unitShort(u));
+  const at = usable.findIndex(u => u.id === units[index]?.id);
+  if (at < 0) return;
+  handleRadioKeys(event, at, usable.map(u => u.id), id => { selectedUnitId.value = id; });
 }
 
 const route = useRoute();
@@ -120,22 +123,28 @@ const favorite = computed(
 // Home cards send an explicit initial choice; ordinary detail links retain their defaults.
 const homeUnitId = computed(() => typeof route.query.homeUnit === "string" ? route.query.homeUnit : "");
 const selectedUnitId = ref<string>("");
+// V1 and V3: a pack the stock cannot fill is not offered while another unit still can be.
+function unitShort(u: ProductUnit) {
+  const item = p.value;
+  if (v2 && !v3 || !item?.inventory || (item.units?.length ?? 0) < 2) return false;
+  return stockLimit(item, u.multiplier) === 0 && item.units!.some(x => stockLimit(item, x.multiplier) > 0);
+}
 const selectedUnit = computed(() => {
   if (!p.value?.units?.length) return null;
-  return (
+  const pick = (
     p.value.units.find((u) => u.id === selectedUnitId.value) ||
     (homeUnitId.value ? smallestHomeUnit(p.value) : undefined) ||
     p.value.units.find((u) => u.isDefault) ||
     p.value.units[0]
   );
+  return unitShort(pick) ? p.value.units.find((u) => !unitShort(u)) ?? pick : pick;
 });
 const currentUnitPrice = computed(
   () => selectedUnit.value?.price ?? p.value?.price ?? 0,
 );
+// Each unit owns its old price: the product-level one belongs to the default unit and must not leak onto another unit.
 const currentUnitOldPrice = computed(
-  () => homeUnitId.value && selectedUnit.value
-    ? selectedUnit.value.oldPrice ?? null
-    : selectedUnit.value?.oldPrice ?? p.value?.oldPrice ?? null,
+  () => selectedUnit.value ? selectedUnit.value.oldPrice ?? null : p.value?.oldPrice ?? null,
 );
 const { lines: basketLines, blocked: groupBlocked, route: basketRoute, add, forGroup, target } = useBrowseBasket();
 const plan = computed(() =>
@@ -676,7 +685,8 @@ void refreshComboContents();
                   :aria-checked="selectedUnit?.id === u.id"
                   :tabindex="selectedUnit?.id === u.id ? 0 : -1"
                   class="pdp25-unit-card"
-                  :class="{ active: selectedUnit?.id === u.id }"
+                  :class="{ active: selectedUnit?.id === u.id, 'is-short': unitShort(u) }"
+                  :disabled="unitShort(u)"
                   @click="selectedUnitId = u.id"
                   @keydown="onUnitKeydown($event, unitIndex)"
                 >
@@ -688,7 +698,8 @@ void refreshComboContents();
                     <strong>{{ formatMoney(u.price) }}</strong>
                     <del v-if="u.oldPrice && u.oldPrice > u.price">{{ formatMoney(u.oldPrice) }}</del>
                   </div>
-                  <span v-if="u.multiplier > 1 && p.price" class="pdp25-unit-card-per">
+                  <span v-if="unitShort(u)" class="pdp25-unit-card-note">Chưa đủ tồn</span>
+                  <span v-else-if="u.multiplier > 1 && p.price" class="pdp25-unit-card-per">
                     ~{{ formatMoney(Math.round(u.price / u.multiplier)) }} / <span class="pdp25-unit-card-base-unit">{{ p.baseUnit || 'hộp' }}</span>
                   </span>
                 </button>

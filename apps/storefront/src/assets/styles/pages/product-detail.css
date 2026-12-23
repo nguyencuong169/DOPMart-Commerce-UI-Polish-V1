@@ -1572,6 +1572,22 @@ button.pdp25-bundle-item:hover {
   background: var(--commerce-neutral);
 }
 
+#pdp-view .pdp25-unit-card:disabled {
+  cursor: not-allowed;
+  background: var(--commerce-neutral);
+  color: var(--commerce-disabled-ink);
+  border-style: dashed;
+}
+
+#pdp-view .pdp25-unit-card:disabled:hover {
+  border-color: var(--commerce-line);
+}
+
+#pdp-view .pdp25-unit-card-note {
+  font-size: 12px;
+  color: var(--commerce-muted);
+}
+
 #pdp-view .pdp25-unit-card.active {
   border-color: var(--commerce-action);
   background: color-mix(in srgb, var(--commerce-action) 8%, var(--commerce-paper));

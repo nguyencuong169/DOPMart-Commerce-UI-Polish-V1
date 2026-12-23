@@ -165,6 +165,9 @@ const directions = [{ action: 'prev', className: 'previous', label: 'trước' }
           <AppIcon name="info" /><span>{{ combo ? 'Chi tiết giá' : base.sourceId ? 'Thông tin' : 'Dinh dưỡng' }}</span>
         </button>
         <div v-if="!combo" class="detail-desktop-actions">
+          <button v-if="base.sourceId" type="button" class="more-facts" data-act="product-info">
+            <AppIcon name="info" /><span>Thông tin</span>
+          </button>
           <button v-if="hasNutrition" type="button" class="more-facts" data-act="product-nutrition">
             <AppIcon name="info" /><span>Dinh dưỡng</span>
           </button>

@@ -3,11 +3,17 @@ import { productDisplayPath } from '../../../../apps/product-image-path.ts';
 export interface LiveSaleUnit {
  id:string; name:string; price:number; multiplier:number; oldPrice?:number; image?:string; isDefault:boolean
 }
+const detailLabels:[string,string][]=[['origin','Xuất xứ'],['shelfLife','Hạn sử dụng'],['calories','Năng lượng'],['sugar','Đường'],['sodium','Natri'],['protein','Protein']]
+/** Admin-entered facts shown in the product info panel, in the same labels as the other storefronts. */
+function productDetails(value:Record<string,unknown>):[string,string][]{
+ return detailLabels.flatMap(([key,label])=>typeof value[key]==='string'&&value[key].trim()?[[label,value[key].trim()] as [string,string]]:[])
+}
 export interface LiveProduct {
  id: string
  category: string
  name: string
  brand?: string
+ details?: [string,string][]
  partnerStore?: SellerSummary
  desc: string
  unit: string
@@ -89,6 +95,7 @@ export function parseLiveCatalog(raw:unknown, rawCategories:unknown, apiBase='/a
   rows.set(value.id,{
    id:value.id,category:value.category,name:value.name,
    brand:typeof value.brand==='string'?value.brand.trim():undefined,partnerStore,
+   details:productDetails(value),
    desc:typeof value.desc==='string'?value.desc:'',
    unit:selectedUnit?.name??(typeof value.unit==='string'?value.unit:''),
    baseUnit:typeof value.unit==='string'?value.unit:undefined,price,basePrice:value.price,

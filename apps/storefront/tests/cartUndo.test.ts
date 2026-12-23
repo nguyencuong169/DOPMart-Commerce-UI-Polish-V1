@@ -28,6 +28,7 @@ describe('cart error copy',()=>{
   it('never shows the raw API status',()=>{
     expect(cartErrorMessage(Error('API 409'))).toMatch(/không đủ hàng/);
     expect(cartErrorMessage(Error('API 401'))).toMatch(/đăng nhập/);
+    expect(cartErrorMessage(Error('API 404'))).toMatch(/không còn bán/);
     expect(cartErrorMessage(new TypeError('Failed to fetch'))).toMatch(/mạng/);
     expect(cartErrorMessage(Error('API 500'))).not.toMatch(/API|500/);
   });

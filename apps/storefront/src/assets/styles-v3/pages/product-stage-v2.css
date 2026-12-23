@@ -125,6 +125,8 @@
   background:var(--v2-stage-blush); color:var(--commerce-action); border-color:currentColor;
 }
 #pdp-view.v2-pdp .pdp25-unit-card { display:grid; align-content:start; gap:3px; }
+#pdp-view.v2-pdp .pdp25-unit-card:disabled { cursor:not-allowed; border-style:dashed; background:var(--commerce-neutral); color:var(--commerce-disabled-ink); }
+#pdp-view.v2-pdp .pdp25-unit-card-note { font-size:var(--v2-stage-label-size); color:var(--commerce-muted); font-weight:var(--v2-weight-regular,400); }
 #pdp-view.v2-pdp :is(.pdp25-unit-card-header,.pdp25-unit-card-pricing) { display:flex; gap:4px 8px; align-items:baseline; flex-wrap:wrap; }
 #pdp-view.v2-pdp :is(.pdp25-unit-card-tag,.pdp25-unit-card-per,.pdp25-variant-chip-badge) { font-size:var(--v2-stage-label-size); }
 #pdp-view.v2-pdp .pdp25-quantity-row { display:flex; flex-wrap:wrap; align-items:center; gap:7px 12px; font-size:var(--v2-text-secondary); font-weight:var(--v2-weight-bold); }

@@ -22,6 +22,7 @@ export interface Product extends ProductSeed {
  amount: string
  originalPrice?: number
  brand?: string
+ details?: [string,string][]
  partnerStore?: SellerSummary
  sourceId?: string
  image?: string
@@ -249,7 +250,7 @@ function registerLiveProduct(row:LiveProduct,category:number,defaultArtIds?:Map<
  liveItemKeys.set(row.id,id)
  catalog[id]={id,name:row.name,unit:row.unit,price:row.price,desc:cleanLiveDescription(row.desc),cat:category,
   shop:liveShopForCategory(row.category),theme:row.category==='drinks'?0:5,facts:[],amount:row.unit,originalPrice:row.oldPrice,
-  sourceId:row.id,brand:row.brand,partnerStore:row.partnerStore,baseUnit:row.baseUnit,basePrice:row.basePrice,onHand:row.onHand,physicalStock:row.physicalStock,multiplier:row.multiplier,image:row.image,available:row.available,
+  sourceId:row.id,brand:row.brand,details:row.details,partnerStore:row.partnerStore,baseUnit:row.baseUnit,basePrice:row.basePrice,onHand:row.onHand,physicalStock:row.physicalStock,multiplier:row.multiplier,image:row.image,available:row.available,
   unitKey:row.saleUnits[0]?.id,defaultSale:row.saleUnits.find(u=>u.isDefault)??row.saleUnits.find(u=>u.multiplier===1)}
  if(row.saleUnits.length>1){
   const keys=[id]

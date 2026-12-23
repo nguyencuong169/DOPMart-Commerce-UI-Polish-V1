@@ -1488,8 +1488,10 @@ function itemAttributes(p){
  const percent=reduction(p)
  const statuses=itemStatus(p,bestSellers())
  const rows=[['Quy cách',p.unit],['Giá bán',money(p.price)]]
+ if(p.brand)rows.unshift(['Thương hiệu',p.brand])
  if(percent)rows.push([p.parts?'Giá mua lẻ':'Giá gốc',money(p.originalPrice)],['Khuyến mãi','−'+percent+'%'])
  if(statuses.length)rows.push(['Trạng thái',statuses.join(' · ')])
+ if(p.details?.length)rows.push(...p.details)
  return h('dl',{class:'product-attributes'},rows.map(([name,value])=>h('div',[h('dt',name),h('dd',value)])))
 }
 function showComboInfo(){
