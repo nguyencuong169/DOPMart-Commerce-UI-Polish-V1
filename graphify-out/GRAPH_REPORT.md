@@ -1,9 +1,9 @@
-# Graph Report - v3-deals-release  (2026-12-23)
+# Graph Report - dop-v3-six-polish  (2026-12-23)
 
 ## Corpus Check
-- 1129 files · ~921,080 words
+- 1129 files · ~921,620 words
 - Verdict: corpus is large enough that graph structure adds value.
-- Unclassified: 57 file(s) not represented in the graph (top: .woff2 33, (none) 7, .woff 6)
+- Unclassified: 55 file(s) not represented in the graph (top: .woff2 33, .woff 6, (none) 5)
 
 ## Summary
 - 10807 nodes · 23607 edges · 370 communities (305 shown, 65 thin omitted)
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `2b465ab5`
+- Built from commit: `30f08926`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -1611,7 +1611,7 @@ Nodes (4): milk(), product(), products, unit()
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `document()` connect `useSellerConsole.ts` to `index-aiVaTCEW.js`, `ref_node_fs`?**
-  _High betweenness centrality (0.126) - this node is a cross-community bridge._
+  _High betweenness centrality (0.095) - this node is a cross-community bridge._
 - **Are the 13 inferred relationships involving `startStorefront()` (e.g. with `addedToCart()` and `adSessionChanged()`) actually correct?**
   _`startStorefront()` has 13 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `RFC-4122`, `./apps/api/dist/src/main.js`, `storefrontVersions` to the rest of the system?**
@@ -1619,7 +1619,7 @@ _Questions this graph is uniquely positioned to answer:_
 - **Should `index-aiVaTCEW.js` be split into smaller, more focused modules?**
   _Cohesion score 0.011523596780484346 - nodes in this community are weakly interconnected._
 - **Why does `op()` connect `index-aiVaTCEW.js` to `prepaid-issuance.integration.mjs`?**
-  _High betweenness centrality (0.054) - this node is a cross-community bridge._
+  _High betweenness centrality (0.032) - this node is a cross-community bridge._
 - **Are the 11 inferred relationships involving `createNativeCommerce()` (e.g. with `authenticate()` and `buyNow()`) actually correct?**
   _`createNativeCommerce()` has 11 INFERRED edges - model-reasoned connections that need verification._
 - **Should `CheckoutPage-m46QRk39.js` be split into smaller, more focused modules?**

@@ -758,7 +758,7 @@ function filterFromRail(apply: () => void) {
               <label class="cf-search"><Search :size="18" aria-hidden="true" />
                 <input ref="boardSearch" v-model="query" type="search" aria-label="Tìm bài rao vặt" placeholder="Tìm bài" />
               </label>
-              <button type="button" class="cf-rail-toggle" :aria-pressed="railOpen" :aria-label="railOpen ? 'Ẩn bảng Góc DOP' : 'Hiện bảng Góc DOP'" :title="railOpen ? 'Ẩn bảng Góc DOP' : 'Hiện bảng Góc DOP'" @click="toggleRail">
+              <button type="button" class="cf-rail-toggle" aria-controls="cf-rail" :aria-pressed="railOpen" :aria-label="railOpen ? 'Ẩn bảng Góc DOP' : 'Hiện bảng Góc DOP'" :title="railOpen ? 'Ẩn bảng Góc DOP' : 'Hiện bảng Góc DOP'" @click="toggleRail">
                 <component :is="railOpen ? PanelRightClose : PanelRightOpen" :size="20" aria-hidden="true" />
               </button>
               <button ref="primaryPostButton" type="button" class="cf-btn cf-btn--solid cf-bar-post" aria-label="Đăng bài" @click="openForm()"><ImagePlus :size="18" aria-hidden="true" /><span>Đăng bài</span></button>

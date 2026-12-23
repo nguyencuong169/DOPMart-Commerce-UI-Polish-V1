@@ -41,7 +41,7 @@ test('classifieds keep optional community content, photo-thread actions and fiel
     return route.fulfill({ json });
   });
 
-  await page.goto('/rao-vat');
+  await page.goto(process.env.QA_UI ? `/rao-vat?ui=${process.env.QA_UI}` : '/rao-vat');
   const feed = page.locator('.cf-feed');
   const post = feed.locator('.cf-post').filter({ hasText: 'Bàn phím cơ còn mới' });
   const mobile = (page.viewportSize()?.width ?? 1440) <= 767;
@@ -138,8 +138,9 @@ test('V3 photo tiles show complete portrait and landscape images for each album 
       : path.endsWith('/profile') ? { id: 'qa', name: 'Khánh Vy', email: 'preview@example.test' }
         : path.endsWith('/notifications') ? { items: [], unreadCount: 0 } : [] });
   });
-  await page.goto('/rao-vat');
+  await page.goto(process.env.QA_UI ? `/rao-vat?ui=${process.env.QA_UI}` : '/rao-vat');
   const galleries = page.locator('.v3-classifieds .cf-feed .cf-gallery');
+  await expect(page.locator('.cf-page, .v3-classifieds')).toBeVisible();
   test.skip(!await page.locator('.v3-classifieds').count(), 'V3-only styling');
   await expect(galleries).toHaveCount(4);
   for (const count of [1, 2, 3, 4]) {
@@ -171,3 +172,81 @@ test('V3 photo tiles show complete portrait and landscape images for each album 
   await expect(lightbox).not.toBeVisible();
   await expect(opener).toBeFocused();
 });
+
+for (const ui of ['v1', 'v3']) {
+  test(`${ui}: full bleed board releases the entire rail track when collapsed`, async ({ page }) => {
+    const now = Date.now();
+    const entries: Classified[] = [0, 1, 2].map(i => ({
+      id: `wide-${i}`, author: `Đồng nghiệp ${i + 1}`,
+      title: ['Bàn phím cơ còn mới', 'Tìm sách tiếng Anh', 'Rủ gọi đồ ăn chiều'][i]!,
+      type: i === 1 ? 'Cần mua' : 'Cần bán', body: 'Trao đổi cùng đồng nghiệp tại văn phòng. #congdong',
+      contact: 'Nhắn mình', detail: '100.000đ', created: now - i * 60000, until: now + 86400000,
+      own: i === 0, ended: false, expired: false, version: 1, likeCount: 0, commentCount: 0,
+      liked: false, reaction: null, reactions: { heart: 0, haha: 0, wow: 0, sad: 0 }, images: [],
+    }));
+    await page.addInitScript(() => localStorage.setItem('dop_customer_access_token', 'mock-browser-test'));
+    await page.route('**/api/**', route => {
+      const path = new URL(route.request().url()).pathname;
+      return route.fulfill({ json: path.endsWith('/classifieds') ? { entries, mine: [entries[0]], hiddenCount: 0 }
+        : path.endsWith('/profile') ? { id: 'qa', name: 'Khánh Vy', email: 'preview@example.test' }
+          : path.endsWith('/notifications') ? { items: [], unreadCount: 0 } : [] });
+    });
+    await page.goto(`/rao-vat?ui=${ui}`);
+    await expect(page.locator(ui === 'v3' ? '.v3-classifieds' : '.cf-page')).toBeVisible();
+    await expect(page.locator('.cf-feed .cf-post')).toHaveCount(3);
+    const width = page.viewportSize()!.width;
+    const toggle = page.locator('.cf-rail-toggle');
+    const rail = page.locator('#cf-rail');
+    const metrics = () => page.locator('.cf-layout').evaluate(layout => {
+      const rect = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+      const l = layout.getBoundingClientRect(), bar = rect('.cf-bar'), main = rect('.cf-main'), feed = rect('.cf-feed');
+      const shell = rect('.storefront-content');
+      return { left:l.left, right:l.right, width:l.width, barLeft:bar.left, barRight:bar.right,
+        mainWidth:main.width, mainRight:main.right, feedWidth:feed.width, scroll:document.documentElement.scrollWidth, viewport:document.documentElement.clientWidth, shellLeft:shell.left, shellRight:shell.right };
+    });
+    const assertFullBleed = async () => {
+      const m = await metrics();
+      expect(m.left - m.shellLeft).toBeLessThanOrEqual(33);
+      expect(m.shellRight - m.right).toBeLessThanOrEqual(33);
+      expect(m.shellRight - m.shellLeft).toBeGreaterThanOrEqual(m.viewport - 16);
+      expect(Math.abs(m.left-m.barLeft)).toBeLessThan(2);
+      expect(Math.abs(m.right-m.barRight)).toBeLessThan(2);
+      expect(m.scroll).toBeLessThanOrEqual(m.viewport + 1);
+      return m;
+    };
+    const before = await assertFullBleed();
+    if (width >= 768) {
+      await expect(rail).toBeVisible();
+      if (width >= 1000) expect(before.mainWidth).toBeLessThan(before.width - 220);
+      if (process.env.CF_PREVIEW_DIR && width >= 1440) await page.screenshot({path:`${process.env.CF_PREVIEW_DIR}/${ui}-${width}-open.png`});
+      await toggle.focus();
+      await toggle.press('Enter');
+      await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+      await expect(rail).toBeHidden();
+      const after = await assertFullBleed();
+      expect(Math.abs(after.width-after.mainWidth)).toBeLessThan(2);
+      expect(Math.abs(after.width-after.feedWidth)).toBeLessThan(2);
+      if (process.env.CF_PREVIEW_DIR && width >= 1440) await page.screenshot({path:`${process.env.CF_PREVIEW_DIR}/${ui}-${width}-closed.png`});
+      await page.getByRole('button', { name: 'Cần mua', exact: true }).click();
+      const sole = page.locator('.cf-feed .cf-post');
+      await expect(sole).toHaveCount(1);
+      expect(await sole.evaluate(post => Math.abs(post.getBoundingClientRect().width - post.parentElement!.getBoundingClientRect().width))).toBeLessThan(2);
+      await page.reload();
+      await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+      await expect(page.locator('.cf-feed .cf-post')).toHaveCount(3);
+      await expect(rail).toBeHidden();
+      await toggle.click();
+      await expect(rail).toBeVisible();
+    } else {
+      await expect(rail).toBeHidden();
+      expect(Math.abs(before.width-before.mainWidth)).toBeLessThan(2);
+      const mobileToggle = page.getByRole('button', { name: 'Góc DOP', exact: true });
+      await mobileToggle.click();
+      await expect(rail).toBeVisible();
+      await mobileToggle.click();
+      await expect(rail).toBeHidden();
+      await assertFullBleed();
+      if (process.env.CF_PREVIEW_DIR && width === 390) await page.screenshot({path:`${process.env.CF_PREVIEW_DIR}/${ui}-${width}-closed.png`});
+    }
+  });
+}
