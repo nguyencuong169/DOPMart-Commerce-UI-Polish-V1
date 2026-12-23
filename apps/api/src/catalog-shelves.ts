@@ -41,5 +41,5 @@ export function catalogShelf(p: ShelfProduct, ranks: ReadonlyMap<string, number>
  // Shelf precedence is shared across both storefronts.
  const homeShelf: Shelf|null = stock < (smallest?.multiplier??1) ? null :
   old!==null && old>price ? 'sale' : isNew ? 'new' : rank!==undefined ? 'best' : null;
- return {homeShelf,bestSellerRank:homeShelf==='best'?rank!:null,isNew,isFeatured:rank!==undefined&&rank<=FEATURED_TOP_SELLERS};
+ return {homeShelf,bestSellerRank:homeShelf==='best'?rank!:null,salesRank:rank??null,isNew,isFeatured:rank!==undefined&&rank<=FEATURED_TOP_SELLERS};
 }

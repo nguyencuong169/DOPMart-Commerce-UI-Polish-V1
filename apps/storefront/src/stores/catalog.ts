@@ -10,6 +10,7 @@ import { createRequestGate } from '../utils/requestGate';
 import type { Category, PartnerStorePublic, Product } from '../types';
 import { resolveComboComposition, type ComboDefinition } from '../utils/comboComponents';
 import { discountPercent } from '../utils/discountPercent';
+import { newestFirst, popularFirst } from '../utils/homeShelfOrder';
 import { DEFAULT_FILTERS, PAGE_SIZE } from '../utils/catalogNavigation';
 import { matchesCatalogSource } from '../utils/v1SellerDisplay';
 import { stageSellerSearchText } from '../utils/stageSellerDiscovery';
@@ -40,9 +41,10 @@ const matchingWithoutBrand = computed(() => searchHits.value.map(hit=>hit.produc
   (!catalog.store || p.partnerStoreId === catalog.store) &&
   matchesCatalogSource(p,catalog.source) &&
   (catalog.quick !== 'featured' || p.isFeatured) &&
-  (catalog.quick !== 'new' || (p.homeShelf === undefined ? p.isNew && !(p.oldPrice != null && p.oldPrice > p.price) : p.homeShelf === 'new')) &&
-  (catalog.quick !== 'best' || p.homeShelf === 'best') &&
-  (catalog.quick !== 'sale' || (p.homeShelf === undefined ? p.oldPrice != null && p.oldPrice > p.price : p.homeShelf === 'sale')) &&
+  // A filter describes the product, not the home shelf it landed on: a new product on sale is still new.
+  (catalog.quick !== 'new' || p.isNew) &&
+  (catalog.quick !== 'best' || (p.salesRank ?? p.bestSellerRank) != null) &&
+  (catalog.quick !== 'sale' || (p.oldPrice != null && p.oldPrice > p.price)) &&
   (!catalog.maxPrice || p.price <= catalog.maxPrice) &&
   (!catalog.inStock || stockLimit(p)>0) && (!catalog.outOfStock || stockLimit(p)===0)
 ));
@@ -56,8 +58,15 @@ export function matchesCategory(p: Product, id: string) {
 }
 export const filtered = computed(() => {
   const list = matchingProducts.value.filter(p=>matchesCategory(p, catalog.category));
-  if (catalog.quick === 'best' && catalog.sort === 'popular' && !catalog.query.trim()) return list.sort((a,b)=>(a.bestSellerRank??Infinity)-(b.bestSellerRank??Infinity));
-  return catalog.sort==='discount-desc'?list.sort((a,b)=>discountPercent(b.price,b.oldPrice)-discountPercent(a.price,a.oldPrice)||a.price-b.price):catalog.sort==='price-asc'?list.sort((a,b)=>a.price-b.price):catalog.sort==='price-desc'?list.sort((a,b)=>b.price-a.price):catalog.sort==='new'?list.sort((a,b)=>Number(b.isNew)-Number(a.isNew)):catalog.query.trim()?list:list.sort((a,b)=>Number(b.isFeatured)-Number(a.isFeatured));
+  switch (catalog.sort) {
+    case 'discount-desc': return list.sort((a,b)=>discountPercent(b.price,b.oldPrice)-discountPercent(a.price,a.oldPrice)||a.price-b.price);
+    case 'price-asc': return list.sort((a,b)=>a.price-b.price);
+    case 'price-desc': return list.sort((a,b)=>b.price-a.price);
+    case 'new': return list.sort(newestFirst);
+    // Default: relevance while searching, otherwise what sells best, then what is newest.
+    // Sold-out products sink to the end of the default order so the first screen is always buyable.
+    default: return catalog.query.trim() ? list : list.sort((a,b)=>Number(stockLimit(b)>0)-Number(stockLimit(a)>0)||popularFirst(a,b));
+  }
 });
 export const totalPages = computed(() => Math.max(1, Math.ceil(filtered.value.length / PAGE_SIZE)));
 export const pageItems = computed(() => filtered.value.slice((catalog.page - 1) * PAGE_SIZE, catalog.page * PAGE_SIZE));

@@ -175,6 +175,10 @@ export let catalogState: LiveCatalogState = 'demo'
 export const liveIds:number[]=[]
 export const liveCombos:Combo[]=[]
 export const liveNew:number[]=[]
+/** Real catalog facts for the product list: unlike the home shelves, they never depend on which shelf a product landed on. */
+export const liveFresh=new Set<number>()
+export const liveSalesRank=new Map<number,number>()
+export const liveCreatedAt=new Map<number,number>()
 export const livePromo:number[]=[]
 export const liveFeatured:number[]=[]
 export const liveBest:number[]=[]
@@ -286,6 +290,7 @@ export function activateLiveCatalog(data:LiveCatalog|null){
  legacyUnitIds.clear()
  for(const combo of liveCombos)delete comboByKey[combo.key]
  for(const list of [liveIds,liveCombos,liveNew,livePromo,liveFeatured,liveBest,liveCategories])list.length=0
+ liveFresh.clear();liveSalesRank.clear();liveCreatedAt.clear()
  liveCategoryByValue.clear()
  liveItemKeys.clear()
  catalogState=data?'ready':'error'
@@ -309,6 +314,9 @@ export function activateLiveCatalog(data:LiveCatalog|null){
  for(const row of data.products){
   if(row.components)continue
   const id=registerLiveProduct(row, types.get(row.category)??0, defaultArtIds)
+  if(row.isNew)liveFresh.add(id)
+  if(row.salesRank!==undefined)liveSalesRank.set(id,row.salesRank)
+  if(row.createdAt!==undefined)liveCreatedAt.set(id,row.createdAt)
   if(row.available>0){
    if(row.homeShelf==='sale'||(row.homeShelf===undefined&&row.oldPrice))promoRows.push({id,pct:row.oldPrice?(row.oldPrice-row.price)/row.oldPrice:0})
    else if(row.homeShelf==='new'||(row.homeShelf===undefined&&row.isNew))newRows.push({id,at:row.createdAt??0})

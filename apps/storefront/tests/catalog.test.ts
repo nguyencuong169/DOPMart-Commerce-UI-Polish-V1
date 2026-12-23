@@ -72,4 +72,29 @@ describe('Commerce V2 catalog discovery', () => {
     expect(availableBrands.value).toEqual(['Brand A','Brand B']);
     expect(filtered.value).toHaveLength(0);
   });
+  it('filters by what a product is, not by the home shelf it landed on', () => {
+    resetCatalog();
+    const p = PRODUCTS[0];
+    // A new product that is also on sale sits on the "sale" shelf but is still new and still a seller.
+    products.splice(0, products.length,
+      {...p,id:'new-on-sale',isNew:true,price:9000,oldPrice:12000,homeShelf:'sale',salesRank:2,bestSellerRank:null},
+      {...p,id:'plain',isNew:false,price:9000,oldPrice:null,homeShelf:undefined,salesRank:null,bestSellerRank:null});
+    catalog.quick='new';
+    expect(filtered.value.map(x=>x.id)).toEqual(['new-on-sale']);
+    catalog.quick='sale';
+    expect(filtered.value.map(x=>x.id)).toEqual(['new-on-sale']);
+    catalog.quick='best';
+    expect(filtered.value.map(x=>x.id)).toEqual(['new-on-sale']);
+  });
+  it('orders the default list by real sales rank, then newest, with sold-out last', () => {
+    resetCatalog();
+    const p = PRODUCTS[0];
+    const stocked = {quantity:5, availableQuantity:5};
+    products.splice(0, products.length,
+      {...p,id:'sold-out-top',salesRank:1,inventory:{quantity:0,availableQuantity:0}},
+      {...p,id:'unranked-new',salesRank:null,bestSellerRank:null,createdAt:'2026-12-20T00:00:00.000Z',inventory:stocked},
+      {...p,id:'rank2',salesRank:2,createdAt:'2026-09-01T00:00:00.000Z',inventory:stocked},
+      {...p,id:'unranked-old',salesRank:null,bestSellerRank:null,createdAt:'2026-10-01T00:00:00.000Z',inventory:stocked});
+    expect(filtered.value.map(x=>x.id)).toEqual(['rank2','unranked-new','unranked-old','sold-out-top']);
+  });
 });

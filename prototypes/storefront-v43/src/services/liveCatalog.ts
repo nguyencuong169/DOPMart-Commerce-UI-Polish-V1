@@ -22,6 +22,7 @@ export interface LiveProduct {
  homeShelf?:'new'|'sale'|'best'|null
  bestSellerRank?:number
  createdAt?:number
+ salesRank?:number
  available: number
  onHand: number
  physicalStock?: number
@@ -98,6 +99,7 @@ export function parseLiveCatalog(raw:unknown, rawCategories:unknown, apiBase='/a
    isNew:value.isNew===true,isFeatured:value.isFeatured===true,
    homeShelf:value.homeShelf==='best'||value.homeShelf==='new'||value.homeShelf==='sale'||value.homeShelf===null?value.homeShelf:undefined,
    bestSellerRank:integer(value.bestSellerRank)?value.bestSellerRank:undefined,
+   salesRank:integer(value.salesRank)?value.salesRank:undefined,
    createdAt:typeof value.createdAt==='string'&&Number.isFinite(Date.parse(value.createdAt))?Date.parse(value.createdAt):undefined,available,onHand,physicalStock,multiplier,saleUnits,components,
   })
  }

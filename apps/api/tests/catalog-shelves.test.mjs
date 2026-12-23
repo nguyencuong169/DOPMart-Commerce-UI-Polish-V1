@@ -7,9 +7,11 @@ const ranks=new Map([['p',2]]);
 const OLD=new Date(Date.now()-90*864e5),FRESH=new Date(Date.now()-3*864e5);
 const base={id:'p',createdAt:OLD,price:10000,oldPrice:null,units:[],inventory:{quantity:5,reservedQuantity:0}};
 test('New follows the creation date, Featured and Best follow delivered sales; a SKU appears on at most one home shelf', () => {
- assert.deepEqual(catalogShelf(base,ranks),{homeShelf:'best',bestSellerRank:2,isNew:false,isFeatured:true});
+ assert.deepEqual(catalogShelf(base,ranks),{homeShelf:'best',bestSellerRank:2,salesRank:2,isNew:false,isFeatured:true});
  assert.equal(catalogShelf(base,new Map([['p',6]])).isFeatured,false);
  assert.equal(catalogShelf(base,new Map()).isFeatured,false);
+ assert.equal(catalogShelf({...base,createdAt:FRESH,oldPrice:11000},ranks).salesRank,2,'a sale or new product keeps its real sales rank');
+ assert.equal(catalogShelf(base,new Map()).salesRank,null);
  assert.equal(catalogShelf({...base,createdAt:new Date(Date.now()-15*864e5)},ranks).isNew,false);
  assert.equal(catalogShelf({...base,createdAt:new Date(Date.now()-13*864e5)},ranks).isNew,true);
  assert.equal(catalogShelf({...base,createdAt:FRESH},ranks).homeShelf,'new');

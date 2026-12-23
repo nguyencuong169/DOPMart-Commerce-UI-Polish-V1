@@ -41,13 +41,13 @@ test('Vietnamese search and brand aliases do not guess pack sizes',()=>{
 })
 
 test('master sorts, paginates, and clamps filtered list results',()=>{
- const products=Array.from({length:33},(_,i)=>drink(i,{isNew:i===12,isFeatured:i===32,oldPrice:i===7?25000:undefined}))
+ const products=Array.from({length:33},(_,i)=>drink(i,{isNew:i===12,isFeatured:i===32,createdAt:i===12?9000:i,salesRank:i===32?1:i===31?2:undefined,oldPrice:i===7?25000:undefined}))
  const page=query(products,{sort:'price-desc',page:2})
  assert.equal(page.total,33);assert.equal(page.pages,3);assert.equal(page.page,2)
  assert.deepEqual(page.pageItems,Array.from({length:15},(_,i)=>17-i))
  assert.equal(query(products,{sort:'discount-desc'}).items[0],7)
  assert.equal(query(products,{sort:'new'}).items[0],12)
- assert.equal(query(products).items[0],32)
+ assert.deepEqual(query(products).items.slice(0,3),[32,31,12],'default order: real sales rank first, then the newest')
  assert.equal(query(products,{page:99}).page,3)
  assert.equal(query(products,{brand:'Không có',page:99}).page,1)
 })

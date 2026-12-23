@@ -12,7 +12,7 @@ import { formatMoney } from '../utils/formatMoney';
 import { calculateCartTotals } from '../utils/cartTotals';
 import * as customer from '../services/customer';
 import { router } from '../router';
-import type { CartItem } from '../types';
+import type { CartItem, Product } from '../types';
 import { computed, ref, watch } from 'vue';
 import { readGuestCart, writeGuestCart, stockLimit, mergeQuantity } from '../utils/guestCart';
 
@@ -261,6 +261,11 @@ export function installHandlers(){}
 export function setNavigation(handler:typeof navigationHandler){navigationHandler=handler;}
 export function clearRemoteCart(){commerce.cart=readGuestCart(localStorage);commerce.wishlist=[];checkoutState.coupon=null;clearCheckoutDraft();}
 export function checkoutDefaults(){return {name:auth.profile.name||'',phone:auth.profile.phone||'',street:'',city:'Thành phố Hà Nội',ward:'',save:false};}
+/** Catalog-owned fields a cart line must not overwrite on the shared product list. */
+function catalogCardFields(p:Product){
+  const {price,oldPrice,imagePath,unit,badge,isNew,isFeatured,homeShelf,bestSellerRank,salesRank,createdAt}=p;
+  return {price,oldPrice,imagePath,unit,badge,isNew,isFeatured,homeShelf,bestSellerRank,salesRank,createdAt};
+}
 export async function reloadRemoteCart(){
   const sequence = v2 ? ++cartReadSequence : 0;
   if (v2) cartReadPhase.value = 'loading';
@@ -274,7 +279,8 @@ export async function reloadRemoteCart(){
       const cached=product(i.productId);
       const fresh=i.product;
       const index=products.findIndex(p=>p.id===i.productId);
-      if(fresh?.active===true&&index>=0)products.splice(index,1,{...fresh,units:fresh.units??cached?.units,variants:fresh.variants??cached?.variants,inventory:fresh.inventory??cached?.inventory});
+      // A cart line carries its own unit's price/image and no shelf facts: refresh stock and unit data, never the catalog card.
+      if(fresh?.active===true&&index>=0)products.splice(index,1,{...fresh,...catalogCardFields(products[index]),units:fresh.units??cached?.units,variants:fresh.variants??cached?.variants,inventory:fresh.inventory??cached?.inventory});
       else if(fresh?.active===false&&index>=0)products.splice(index,1);
       const current=fresh?{...fresh,units:fresh.units??cached?.units,variants:fresh.variants??cached?.variants,inventory:fresh.inventory??cached?.inventory}:cached;
       const unitId = i.unitId || '';
