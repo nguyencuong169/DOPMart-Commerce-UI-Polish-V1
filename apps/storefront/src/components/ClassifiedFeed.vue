@@ -4,7 +4,7 @@
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch, type Component } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
 import {
-  ArrowRight, Banknote, ChevronDown, ChevronLeft, ChevronRight, Compass, Flame, Flag, Gift, Handshake, Headphones, Heart, ImagePlus, MapPin, Megaphone, MessageCircle, Pencil, Repeat, ShieldCheck,
+  ArrowRight, Banknote, Clock, UserRound, ChevronDown, ChevronLeft, ChevronRight, Compass, Flame, Flag, Gift, Handshake, Headphones, Heart, ImagePlus, MapPin, Megaphone, MessageCircle, Pencil, Repeat, ShieldCheck,
   PanelRightClose, PanelRightOpen, Reply, Search, Send, ShoppingBag, Sparkles, Tag, Trash, Trophy, Utensils, X,
 } from '@lucide/vue';
 import { connected, sessionReady } from '../services/customer';
@@ -400,7 +400,8 @@ function closeForm() {
   formError.value = '';
   formSubmitted.value = false;
   void nextTick(() => {
-    const trigger = composerTrigger?.isConnected ? composerTrigger : primaryPostButton.value;
+    const trigger = composerTrigger?.isConnected ? composerTrigger
+      : composerTrigger?.classList.contains('cf-composer-prompt') ? composerButton.value : primaryPostButton.value;
     (redesignedBoard ? trigger : composerButton.value)?.focus();
     composerTrigger = null;
   });
@@ -759,9 +760,9 @@ function filterFromRail(apply: () => void) {
         <div class="cf-bar-inner">
           <div class="cf-bar-row">
             <div class="cf-views" role="group" aria-label="Chế độ xem">
-              <button type="button" :aria-pressed="view === 'new'" @click="view = 'new'">Mới nhất</button>
+              <button type="button" :aria-pressed="view === 'new'" @click="view = 'new'"><Clock v-if="v1Board" :size="16" aria-hidden="true" />Mới nhất</button>
               <button type="button" :aria-pressed="view === 'hot'" @click="view = 'hot'"><Flame :size="16" aria-hidden="true" />Xu hướng</button>
-              <button type="button" :aria-pressed="view === 'mine'" @click="view = 'mine'">Của tôi<span v-if="snapshot.mine.length">{{ snapshot.mine.length }}</span></button>
+              <button type="button" :aria-pressed="view === 'mine'" @click="view = 'mine'"><UserRound v-if="v1Board" :size="16" aria-hidden="true" />Của tôi<span v-if="snapshot.mine.length">{{ snapshot.mine.length }}</span></button>
             </div>
             <div class="cf-bar-actions">
               <label class="cf-search"><Search :size="18" aria-hidden="true" />
@@ -781,11 +782,11 @@ function filterFromRail(apply: () => void) {
               <button type="button" class="cf-cat cf-cat--tag" :aria-label="`Bỏ lọc ${authorFilter}`" @click="authorFilter = ''">{{ authorFilter }}<X :size="14" aria-hidden="true" /></button>
             </li>
             <li>
-              <button type="button" class="cf-cat" data-kind="all" :aria-pressed="typeFilter === 'all'" @click="typeFilter = 'all'">Tất cả</button>
+              <button type="button" class="cf-cat" data-kind="all" :aria-pressed="typeFilter === 'all'" @click="typeFilter = 'all'"><span v-if="v1Board" class="cf-hash" aria-hidden="true">#</span>Tất cả<span v-if="v1Board" class="cf-cat-count" aria-hidden="true">{{ counts.all }}</span></button>
             </li>
             <li v-for="t in CLASSIFIED_TYPES" :key="t">
               <button type="button" class="cf-cat" :data-kind="kindOf(t).key" :aria-pressed="typeFilter === t" @click="typeFilter = t">
-                <component :is="kindOf(t).icon" :size="15" aria-hidden="true" />{{ t }}
+                <span v-if="v1Board" class="cf-hash" aria-hidden="true">#</span><component :is="kindOf(t).icon" v-else :size="15" aria-hidden="true" />{{ t }}<span v-if="v1Board" class="cf-cat-count" aria-hidden="true">{{ counts[t] }}</span>
               </button>
             </li>
           </ul>
@@ -805,11 +806,11 @@ function filterFromRail(apply: () => void) {
           </ul>
         </section>
 
-        <div v-if="formOpen || !redesignedBoard" class="cf-composer" :data-open="formOpen">
+        <div v-if="formOpen || !redesignedBoard || v1Board" class="cf-composer" :data-open="formOpen">
           <template v-if="!formOpen">
-            <span class="cf-avatar" aria-hidden="true">{{ initial(myName) }}</span>
+            <span class="cf-avatar" :data-tone="v1Board ? authorTone(myName) : undefined" aria-hidden="true">{{ initial(myName) }}</span>
             <button ref="composerButton" type="button" class="cf-composer-prompt" @click="openForm()">
-              {{ typeFilter === 'all' ? `${myName} ơi, bạn muốn rao gì hôm nay?` : `Đăng bài ${typeFilter}: ${kindOf(typeFilter).hint.toLowerCase()}` }}
+              {{ typeFilter === 'all' ? `${v1Board ? storyName(myName) : myName} ơi, bạn muốn rao gì hôm nay?` : `Đăng bài ${typeFilter}: ${kindOf(typeFilter).hint.toLowerCase()}` }}
             </button>
           </template>
           <form v-else ref="formEl" class="cf-form" novalidate @submit.prevent="submit">
@@ -932,7 +933,7 @@ function filterFromRail(apply: () => void) {
                   <template v-for="r in CLASSIFIED_REACTIONS" :key="r.kind"><span v-if="p.reactions[r.kind]" class="cf-reacted-item"><span aria-hidden="true">{{ r.emoji }}</span>{{ p.reactions[r.kind] }}</span></template>
                 </button>
                 <span v-else class="cf-reacted cf-reacted--none">Chưa có cảm xúc</span>
-                <button type="button" class="cf-link" @click="toggleThread(p)">{{ p.commentCount }} bình luận</button>
+                <button v-if="!v1Board || p.commentCount" type="button" class="cf-link" @click="toggleThread(p)">{{ p.commentCount }} bình luận</button>
               </div>
               <div v-if="hasReactions(p) && reactorsOf(p.id).open" class="cf-reactors">
                 <p v-if="reactorsOf(p.id).loading" class="cf-thread-note" role="status">Đang tải…</p>

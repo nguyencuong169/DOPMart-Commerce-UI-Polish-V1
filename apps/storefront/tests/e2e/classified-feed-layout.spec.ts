@@ -86,7 +86,8 @@ test('classifieds keep optional community content, photo-thread actions and fiel
 
   const compose = page.getByRole('button', { name: 'Đăng bài', exact: true });
   await expect(compose.locator('span')).toBeVisible();
-  await expect(page.locator('.cf-composer-prompt')).toHaveCount(0);
+  // V1 opens the feed with the colleague's own prompt; V3 keeps the bar button only.
+  await expect(page.locator('.cf-composer-prompt')).toHaveCount(process.env.QA_UI === 'v3' ? 0 : 1);
   await compose.click();
   const form = page.locator('.cf-form');
   const title = form.getByRole('textbox', { name: /Tiêu đề/ });
@@ -204,13 +205,20 @@ for (const ui of ['v1', 'v3']) {
       return { left:l.left, right:l.right, width:l.width, barLeft:bar.left, barRight:bar.right,
         mainWidth:main.width, mainRight:main.right, feedWidth:feed.width, scroll:document.documentElement.scrollWidth, viewport:document.documentElement.clientWidth, shellLeft:shell.left, shellRight:shell.right };
     });
+    // From 1280px V1 turns the bar into a channel sidebar beside the feed; elsewhere the bar spans the layout.
+    const sidebar = ui === 'v1' && width >= 1280;
     const assertFullBleed = async () => {
       const m = await metrics();
-      expect(m.left - m.shellLeft).toBeLessThanOrEqual(33);
+      expect((sidebar ? m.barLeft : m.left) - m.shellLeft).toBeLessThanOrEqual(33);
       expect(m.shellRight - m.right).toBeLessThanOrEqual(33);
       expect(m.shellRight - m.shellLeft).toBeGreaterThanOrEqual(m.viewport - 16);
-      expect(Math.abs(m.left-m.barLeft)).toBeLessThan(2);
-      expect(Math.abs(m.right-m.barRight)).toBeLessThan(2);
+      if (sidebar) {
+        expect(m.barRight).toBeLessThanOrEqual(m.left);
+        expect(m.barRight - m.barLeft).toBeLessThan(260);
+      } else {
+        expect(Math.abs(m.left-m.barLeft)).toBeLessThan(2);
+        expect(Math.abs(m.right-m.barRight)).toBeLessThan(2);
+      }
       expect(m.scroll).toBeLessThanOrEqual(m.viewport + 1);
       return m;
     };

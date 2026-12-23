@@ -481,3 +481,210 @@ button.cf-reacted:focus-visible { outline:2px solid var(--commerce-focus); outli
   .cf-page .cf-act--comment { inline-size:44px; padding-inline:0; }
   .cf-page .cf-act--comment .cf-act-label { position:absolute; inline-size:1px; block-size:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 }
+
+/* ── V1 board, editorial timeline ─────────────────────────────────────────
+   A colleague feed read like a small magazine: serif headlines, warm ivory
+   ground, ink text and the one brand red for links, the chosen
+   reaction and the single post action. Posts are a continuous timeline
+   divided by hairlines, never a grid of cards. Category colour is gone;
+   chuyên mục read as channels (#Cần bán). */
+/* Tech ground: a faint dot grid and three soft aurora glows (brand red, info blue, gold) at the top of
+   the page, fading to clean ivory by 860px (520px under 1280px) so posts are always read on a plain ground. Layers, top first:
+   glows, the fade, the grid. */
+body:has(.cf-page .cf) {
+  background-color:var(--commerce-canvas);
+  background-image:
+    radial-gradient(42rem 26rem at 6% 9rem, color-mix(in srgb, var(--commerce-action) 20%, transparent), transparent 70%),
+    radial-gradient(38rem 22rem at 52% 4rem, color-mix(in srgb, var(--commerce-promo-gold) 22%, transparent), transparent 70%),
+    radial-gradient(44rem 28rem at 98% 12rem, color-mix(in srgb, var(--commerce-status-info) 22%, transparent), transparent 70%),
+    linear-gradient(to bottom, transparent 200px, var(--commerce-canvas) var(--cf-ground-fade, 860px)),
+    radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--commerce-ink) 22%, transparent) 1px, transparent 1.5px);
+  background-repeat:no-repeat, no-repeat, no-repeat, no-repeat, repeat;
+  background-size:auto, auto, auto, 100% 100%, 22px 22px;
+}
+/* Below 1280px posts span the page, so the ground clears before the first post. */
+@media (max-width:1279px) { body:has(.cf-page .cf) { --cf-ground-fade:520px; } }
+.cf-page .cf {
+  --cf-serif:'Source Serif 4', 'Noto Serif', 'Times New Roman', serif;
+  --cf-indent:60px;
+  --cf-gutter:4px;
+  font-feature-settings:"kern", "liga";
+}
+.cf-page .cf :is(h1, h2, h3) { font-family:var(--cf-serif); font-weight:700; letter-spacing:-.01em; font-optical-sizing:auto; text-wrap:balance; }
+
+/* Masthead */
+.storefront-content > .cf-page .cf-masthead { background:transparent; }
+.cf-page .cf-masthead h1 { font-size:clamp(1.75rem, 2.6vw, 2.375rem); line-height:1.1; letter-spacing:-.02em; }
+.cf-page .cf-board-meta span:first-child { color:var(--commerce-muted); font-weight:400; }
+
+/* Strip bar (under 1280px): one ruled band on the ivory, no boxed card. */
+.cf-page .cf-bar { background:transparent; }
+.storefront-content > .cf-page .cf-masthead, .cf-page .cf-bar { border-color:var(--commerce-line); }
+.cf-page .cf-hash { color:var(--commerce-muted); font-weight:500; }
+.cf-page .cf-cat[aria-pressed=true] .cf-hash { color:inherit; }
+.cf-page .cf-bar .cf-cat { gap:3px; background:transparent; }
+.cf-page .cf-bar .cf-cat[aria-pressed=true] { background:var(--commerce-ink); border-color:var(--commerce-ink); color:var(--commerce-paper); }
+.cf-page .cf-cat-count { margin-inline-start:5px; color:var(--commerce-muted); font-size:var(--commerce-caption-size); font-weight:500; font-variant-numeric:tabular-nums; }
+.cf-page .cf-cat[aria-pressed=true] .cf-cat-count { color:inherit; }
+.cf-page .cf-search { background:var(--commerce-paper); box-shadow:inset 0 0 0 1px var(--commerce-line); }
+
+/* Timeline: one column of posts separated by hairlines. */
+.cf-page .cf-main { gap:0; }
+.cf-page .cf-feed { gap:0; border-block-start:1px solid var(--commerce-line); }
+.cf-page .cf-post { border:0; border-block-end:1px solid var(--commerce-line); border-radius:0; background:transparent; box-shadow:none; overflow:visible; }
+.cf-page .cf-post[data-state=ended], .cf-page .cf-post[data-state=expired] { background:transparent; }
+.cf-page .cf-feed .cf-post article { position:relative; padding:20px 4px 10px; border-inline-start:0; }
+.cf-page .cf-post .cf-post-head { gap:12px; margin-block-end:8px; }
+.cf-page .cf-post .cf-who { display:flex; flex-wrap:wrap; align-items:baseline; column-gap:8px; row-gap:0; }
+.cf-page .cf-post .cf-who strong { font-size:.9375rem; font-weight:700; }
+.cf-page .cf-post .cf-who span { font-size:.8125rem; }
+.cf-page .cf-post .cf-badge { gap:0; padding:0; background:transparent; color:var(--commerce-muted); font-size:.8125rem; font-weight:500; }
+.cf-page .cf-post .cf-badge svg { display:none; }
+.cf-page .cf-post .cf-badge::before { content:"#"; margin-inline-end:1px; }
+.cf-page .cf-post .cf-hotflag { gap:3px; padding:0; background:transparent; color:var(--commerce-action); font-size:.8125rem; }
+
+.cf-page .cf-post h3 { margin-block-start:2px; font-size:1.375rem; line-height:1.25; }
+.cf-page .cf-post .cf-body { max-inline-size:65ch; margin-block-start:6px; font-size:1rem; line-height:1.65; text-wrap:pretty; }
+.cf-page .cf-post .cf-tag { color:var(--commerce-action); text-decoration:underline; text-decoration-color:color-mix(in srgb, var(--commerce-action) 35%, transparent); text-underline-offset:3px; }
+.cf-page .cf-post .cf-tag:hover { text-decoration-color:currentColor; text-underline-offset:4px; }
+
+/* Facts read like a pull line: a red rule, a quiet label, the value in serif. */
+.cf-page .cf-post .cf-detail {
+  display:grid; inline-size:auto; gap:1px; margin-block-start:14px; padding:2px 0 2px 14px;
+  border-inline-start:2px solid var(--commerce-action); border-radius:0; background:transparent;
+  font:600 1.0625rem/1.4 var(--cf-serif);
+}
+.cf-page .cf-post .cf-detail svg { display:none; }
+.cf-page .cf-post .cf-detail span { color:var(--commerce-muted); font:500 .8125rem/1.4 var(--font-heading); }
+.cf-page .cf-post .cf-contact { margin-block-start:10px; padding:0; background:transparent; font-size:.875rem; font-weight:600; }
+
+.cf-page .cf-post .cf-gallery { margin-block-start:14px; border-radius:var(--commerce-media-radius); }
+.cf-page .cf-post .cf-counts { margin-block-start:14px; }
+.cf-page .cf-post .cf-actions { margin-inline:-8px; padding-block:2px; border:0; }
+.cf-page .cf-act { color:var(--commerce-muted); }
+.cf-page .cf-act:hover:not(:disabled) { background:color-mix(in srgb, var(--commerce-ink) 6%, transparent); color:var(--commerce-ink); }
+
+/* Reactions: a quiet tray of real-colour emoji; the chosen one gets the red ring. */
+.cf-page .cf-react { gap:0; padding:2px; border-radius:999px; box-shadow:inset 0 0 0 1px var(--commerce-line); }
+.cf-page .cf-react-btn { filter:none; opacity:.78; }
+.cf-page .cf-react-btn:hover { background:var(--commerce-paper); opacity:1; }
+.cf-page .cf-react-btn.is-on { background:var(--commerce-paper); opacity:1; box-shadow:inset 0 0 0 2px var(--commerce-action); }
+
+/* Comments continue the conversation: no bubbles, just names and text on the ivory. */
+.cf-page .cf-post .cf-thread { margin:6px 0 0; padding:12px 0 8px; border-block-start:1px solid var(--commerce-line); background:transparent; }
+.cf-page .cf-bubble { padding:0; border:0; border-radius:0; background:transparent; }
+.cf-page .cf-bubble p { font-size:.9375rem; line-height:1.55; }
+.cf-page .cf-reply input { background:var(--commerce-paper); }
+
+/* Composer: the colleague's prompt opens the timeline. */
+.cf-page .cf-composer { padding:16px 4px; border:0; border-radius:0; background:transparent; }
+.cf-page .cf-composer[data-open=true] { margin-block:4px 16px; padding:clamp(16px,2vw,24px); border:1px solid var(--commerce-line); border-radius:var(--commerce-card-radius); background:var(--commerce-paper); }
+.cf-page .cf-composer-prompt { border:1px solid var(--commerce-line); background:var(--commerce-paper); color:var(--commerce-muted); font-size:1rem; }
+.cf-page .cf-composer-prompt:hover { border-color:var(--commerce-ink); color:var(--commerce-ink); }
+.cf-page .cf-composer[data-open=false] .cf-avatar[data-tone="0"] { background:var(--commerce-action); }
+.cf-page .cf-composer[data-open=false] .cf-avatar[data-tone="1"] { background:var(--commerce-status-info); }
+.cf-page .cf-composer[data-open=false] .cf-avatar[data-tone="2"] { background:var(--commerce-success); }
+.cf-page .cf-composer[data-open=false] .cf-avatar[data-tone="3"] { background:var(--commerce-ink); }
+.cf-page .cf-composer[data-open=false] .cf-avatar[data-tone="4"] { background:color-mix(in srgb, var(--commerce-action) 50%, var(--commerce-status-info)); }
+.cf-page .cf-composer[data-open=false] .cf-avatar[data-tone="5"] { background:var(--commerce-promo-gold); color:var(--commerce-ink); }
+.cf-page .cf-kind[aria-pressed=true] { background:var(--commerce-ink); border-color:var(--commerce-ink); color:var(--commerce-paper); }
+.cf-page .cf-kind svg { color:currentColor; }
+
+.cf-page .cf-stories { padding-block:6px 10px; }
+.cf-page .cf-story-ring { box-shadow:inset 0 0 0 1px var(--commerce-line); }
+.cf-page .cf-more { margin-block-start:20px; }
+.cf-page .cf-notice, .cf-page .cf-hidden, .cf-page .cf-thread-note { margin-block:10px; }
+
+/* Góc DOP: ruled sections on the ivory instead of boxed cards. */
+.cf-page .cf-rail { gap:0; }
+.cf-page .cf-card { gap:6px; padding:18px 4px; border:0; border-block-end:1px solid var(--commerce-line); border-radius:0; background:transparent; }
+.cf-page .cf-card:first-of-type { padding-block-start:4px; }
+.cf-page .cf-card h2 { font-size:1.25rem; line-height:1.2; }
+.cf-page .cf-card h2 svg { display:none; }
+.cf-page .cf-board li { grid-template-columns:28px 32px minmax(0,1fr) auto; padding-block:8px; }
+.cf-page .cf-board .cf-rank { inline-size:auto; block-size:auto; border-radius:0; background:transparent; font:700 1.5rem/1 var(--cf-serif); font-variant-numeric:lining-nums; }
+.cf-page .cf-board [data-rank="1"] .cf-rank { color:var(--commerce-action); }
+.cf-page .cf-points { font-family:var(--cf-serif); font-size:1.25rem; }
+.cf-page .cf-trends button strong { font-size:.9375rem; }
+
+/* Tablet and up: the X/Threads shape, avatar in its own column and a thread line to the replies. */
+@media (min-width:768px) {
+  .cf-page .cf-feed .cf-post article { padding:22px calc(var(--cf-gutter) + 4px) 10px calc(var(--cf-indent) + var(--cf-gutter)); }
+  .cf-page .cf-post .cf-post-head { min-block-size:24px; }
+  .cf-page .cf-post .cf-post-head > .cf-avatar { position:absolute; inset-block-start:20px; inset-inline-start:var(--cf-gutter); }
+  .cf-page .cf-post article:has(.cf-thread)::before {
+    content:""; position:absolute; inset-block:72px 16px; inset-inline-start:calc(var(--cf-gutter) + 21px); inline-size:2px;
+    border-radius:1px; background:var(--commerce-line);
+  }
+  .cf-page .cf-composer[data-open=false] { padding-inline:var(--cf-gutter) calc(var(--cf-gutter) + 4px); }
+}
+
+/* Phones: the same timeline, avatar inline with the name. */
+@media (max-width:767px) {
+  .cf-page .cf-feed .cf-post article { padding:16px 2px 8px; }
+  .cf-page .cf-post h3 { font-size:1.25rem; }
+  .cf-page .cf-post .cf-actions { margin-inline:-6px; }
+  .cf-page .cf-composer { padding-inline:2px; }
+}
+
+/* Desktop: a three-column social workspace. Channels and the post action on the
+   left, the timeline between hairlines in the middle, Góc DOP on the right. */
+@media (min-width:1280px) {
+  .cf-page .cf:has(> .cf-bar) {
+    display:grid; grid-template-columns:minmax(220px,240px) minmax(0,1fr); grid-template-rows:auto 1fr;
+    column-gap:clamp(20px,2.4vw,40px); align-items:start;
+  }
+  .cf-page .cf:has(> .cf-bar) > .cf-masthead { grid-column:1; grid-row:1; padding:4px 12px 20px; border:0; border-radius:0; }
+  .cf-page .cf:has(> .cf-bar) .cf-masthead-copy { grid-template-columns:minmax(0,1fr); gap:8px; }
+  .cf-page .cf:has(> .cf-bar) .cf-board-meta { font-size:.875rem; line-height:1.5; }
+  .cf-page .cf:has(> .cf-bar) > .cf-layout { grid-column:2; grid-row:1 / span 2; grid-template-columns:minmax(0,1fr) minmax(260px,300px); gap:0; }
+  .cf-page .cf:has(> .cf-bar) > .cf-layout.is-solo { grid-template-columns:minmax(0,1fr); }
+
+  /* Timeline column between two hairlines; closing Góc DOP hands its whole track to the timeline. */
+  .cf-page .cf:has(> .cf-bar) .cf-main { --cf-gutter:clamp(16px,1.6vw,24px); min-block-size:calc(100dvh - 120px); padding-inline:0; background:color-mix(in srgb, var(--commerce-paper) 62%, transparent); box-shadow:inset 1px 0 var(--commerce-line), inset -1px 0 var(--commerce-line); }
+  .cf-page .cf:has(> .cf-bar) .cf-main > :not(.cf-feed, .cf-composer) { margin-inline:var(--cf-gutter); }
+  .cf-page .cf:has(> .cf-bar) .cf-composer[data-open=true] { margin-inline:var(--cf-gutter); }
+  .cf-page .cf:has(> .cf-bar) .cf-feed { grid-template-columns:minmax(0,1fr); }
+  .cf-page .cf:has(> .cf-bar) .cf-rail { padding-inline:clamp(20px,2vw,28px) 0; top:104px; }
+
+  .cf-page .cf:has(> .cf-bar) > .cf-bar {
+    grid-column:1; grid-row:2; position:sticky; top:104px; margin:0;
+    max-block-size:calc(100dvh - 108px); overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin;
+    border:0; border-radius:0;
+  }
+  .cf-page .cf:has(> .cf-bar) .cf-bar-inner { display:flex; flex-direction:column; gap:14px; padding:0 0 16px; }
+  .cf-page .cf:has(> .cf-bar) .cf-bar-row { flex-direction:column; align-items:stretch; gap:14px; min-block-size:0; border:0; }
+
+  .cf-page .cf:has(> .cf-bar) .cf-views { flex-direction:column; gap:0; }
+  .cf-page .cf:has(> .cf-bar) .cf-views button {
+    justify-content:flex-start; gap:14px; min-block-size:44px; margin:0; padding-inline:12px;
+    border:0; border-radius:999px; color:var(--commerce-ink); font-size:1.0625rem; font-weight:500;
+  }
+  .cf-page .cf:has(> .cf-bar) .cf-views button svg { inline-size:20px; block-size:20px; }
+  .cf-page .cf:has(> .cf-bar) .cf-views button:hover { background:color-mix(in srgb, var(--commerce-ink) 6%, transparent); }
+  .cf-page .cf:has(> .cf-bar) .cf-views button[aria-pressed=true] { font-weight:700; }
+  .cf-page .cf:has(> .cf-bar) .cf-views button span { margin-inline-start:auto; background:transparent; color:var(--commerce-muted); font-weight:600; }
+
+  .cf-page .cf:has(> .cf-bar) .cf-bar-actions { display:grid; grid-template-columns:minmax(0,1fr) 44px; gap:8px; }
+  .cf-page .cf:has(> .cf-bar) .cf-search { inline-size:auto; min-block-size:44px; margin:0; }
+  .cf-page .cf:has(> .cf-bar) .cf-rail-toggle { inline-size:44px; block-size:44px; background:transparent; }
+  .cf-page .cf:has(> .cf-bar) .cf-bar-post { grid-column:1 / -1; min-block-size:50px; border-radius:999px; font-size:1rem; }
+
+  /* Channels: plain text rows, # in grey, the open channel in ink with a red mark. */
+  .cf-page .cf:has(> .cf-bar) .cf-bar .cf-cats { flex-direction:column; gap:0; overflow:visible; padding:12px 0 0; border-block-start:1px solid var(--commerce-line); }
+  .cf-page .cf:has(> .cf-bar) .cf-bar .cf-cat {
+    position:relative; inline-size:100%; justify-content:flex-start; gap:6px; min-block-size:38px; padding:0 12px;
+    border:0; border-radius:var(--commerce-control-radius); background:transparent; color:var(--commerce-muted); font-size:.9375rem; font-weight:500;
+  }
+  .cf-page .cf:has(> .cf-bar) .cf-bar .cf-cat .cf-hash { inline-size:12px; }
+  .cf-page .cf:has(> .cf-bar) .cf-bar .cf-cat-count { margin-inline-start:auto; }
+  .cf-page .cf:has(> .cf-bar) .cf-bar .cf-cat:hover { background:color-mix(in srgb, var(--commerce-ink) 6%, transparent); color:var(--commerce-ink); }
+  .cf-page .cf:has(> .cf-bar) .cf-bar .cf-cat[aria-pressed=true] { background:transparent; border:0; color:var(--commerce-ink); font-weight:700; }
+  .cf-page .cf:has(> .cf-bar) .cf-bar .cf-cat[aria-pressed=true] .cf-hash { color:var(--commerce-action); }
+  .cf-page .cf:has(> .cf-bar) .cf-bar .cf-cat[aria-pressed=true]::before { content:""; position:absolute; inset-block:9px; inset-inline-start:0; inline-size:3px; border-radius:2px; background:var(--commerce-action); }
+  .cf-page .cf:has(> .cf-bar) .cf-bar .cf-cat--tag { justify-content:space-between; margin-block-end:6px; padding-inline:14px 12px; border-radius:999px; background:var(--commerce-ink); color:var(--commerce-paper); font-weight:700; }
+  .cf-page .cf:has(> .cf-bar) .cf-bar .cf-cat--tag:hover { background:var(--commerce-ink); color:var(--commerce-paper); }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .cf-page .cf-post .cf-tag { transition:text-underline-offset 120ms ease-out, text-decoration-color 120ms ease-out; }
+}
