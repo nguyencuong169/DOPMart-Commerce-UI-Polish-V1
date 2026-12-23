@@ -56,7 +56,7 @@
   font-size: 13px;
   font-weight: 750;
 }
-.market-seller-group small { color: var(--commerce-muted); font-weight: 550; }
+.market-seller-group small { color: var(--commerce-muted); font-weight: 550; font-size: 12px; }
 .market-seller-voucher-slot { margin-block-start: 12px; }
 .market-seller-voucher-slot legend, .market-seller-voucher-label {
   display: block;

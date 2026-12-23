@@ -2806,3 +2806,17 @@
 .product-grid .commerce-product-card.commerce-combo-card .product-media {
   background: var(--commerce-media-bg);
 }
+
+/* In-cart cards: price and stepper need ~165px side by side; below that the stepper drops under the price. */
+@container commerce-card (max-width: 170px) {
+  .commerce-product-card .product-bottom:has(.card-qty-stepper) {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+    gap: 6px;
+  }
+  .commerce-product-card .product-bottom:has(.card-qty-stepper) .card-qty-stepper {
+    justify-self: stretch;
+    justify-content: space-between;
+    width: 100%;
+  }
+}

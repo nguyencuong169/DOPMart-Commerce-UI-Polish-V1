@@ -1104,6 +1104,7 @@
 #deals-view .btn-save-code.saved {
   background: var(--commerce-success-bg);
   color: var(--commerce-success);
+  opacity: 1;
 }
 
 #deals-view .deal-filter-chip {

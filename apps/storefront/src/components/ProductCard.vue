@@ -629,6 +629,22 @@ onBeforeUnmount(() => {
   text-overflow: ellipsis;
   min-width: 0;
 }
+/* Narrow cards (4-up tablet rows, 2-up phone grids): stack name over price so the unit name is never cut. */
+@container commerce-card (max-width: 190px) {
+  .card-unit-option {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+  .card-unit-info {
+    width: 100%;
+    flex: none;
+  }
+  .card-unit-name {
+    white-space: normal;
+    overflow: visible;
+  }
+}
 .card-unit-in-cart {
   font-size: 12px;
   font-weight: 600;

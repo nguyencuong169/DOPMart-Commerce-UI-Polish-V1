@@ -677,7 +677,12 @@
   mix-blend-mode: multiply;
 }
 
-.checkout25-order-image span {
+/* Placeholder artwork keeps a 96px floor elsewhere; inside a 50px thumbnail it must shrink to fit. */
+.storefront-content :is(.checkout25-order-image,.cart25-image) .artwork-empty {
+  min-block-size: 0;
+}
+
+.checkout25-order-image > span:not([class]) {
   position: absolute;
   top: -5px;
   right: -5px;
