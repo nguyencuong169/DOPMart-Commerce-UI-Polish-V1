@@ -919,6 +919,37 @@ void refreshComboContents();
           </div>
         </section>
 
+            <section
+              v-if="!v2" id="pdp211-details"
+              class="purchase-panel pdp25-details"
+              aria-labelledby="details-heading"
+            >
+              <div class="purchase-panel-heading">
+                <h2 id="details-heading">Thông tin sản phẩm</h2>
+              </div>
+              <div class="pdp25-detail-grid">
+                <div>
+                  <p>{{ p.desc || "Thông tin đang được cập nhật." }}</p>
+                  <div v-if="nutrition.length" class="pdp211-nutrition">
+                    <h3>Thông tin dinh dưỡng</h3>
+                    <dl>
+                      <div v-for="[label, value] in nutrition" :key="label">
+                        <dt>{{ label }}</dt>
+                        <dd>{{ value }}</dd>
+                      </div>
+                    </dl>
+                  </div>
+                </div>
+                <div v-if="details.length">
+                  <dl>
+                    <div v-for="[label, value] in details" :key="label">
+                      <dt>{{ label }}</dt>
+                      <dd>{{ value }}</dd>
+                    </div>
+                  </dl>
+                </div>
+              </div>
+            </section>
             <p v-if="v2" class="v2-pdp-delivery">
               <Truck :size="17" aria-hidden="true" />
               <span>Giao tận bàn trong giờ hành chính, 8:30–17:30. Miễn phí giao hàng nội bộ.</span>
@@ -1083,39 +1114,6 @@ void refreshComboContents();
           </div>
         </section>
 
-        <section
-          v-if="!v2" id="pdp211-details"
-          class="purchase-panel pdp25-details"
-          aria-labelledby="details-heading"
-        >
-          <div class="purchase-panel-heading">
-            <h2 id="details-heading">Thông tin sản phẩm</h2>
-          </div>
-          <div class="pdp25-detail-grid">
-            <div>
-              <h3>Mô tả sản phẩm</h3>
-              <p>{{ p.desc || "Thông tin đang được cập nhật." }}</p>
-              <div v-if="nutrition.length" class="pdp211-nutrition">
-                <h3>Thông tin dinh dưỡng</h3>
-                <dl>
-                  <div v-for="[label, value] in nutrition" :key="label">
-                    <dt>{{ label }}</dt>
-                    <dd>{{ value }}</dd>
-                  </div>
-                </dl>
-              </div>
-            </div>
-            <div v-if="details.length">
-              <h3>Thông tin trên sản phẩm</h3>
-              <dl>
-                <div v-for="[label, value] in details" :key="label">
-                  <dt>{{ label }}</dt>
-                  <dd>{{ value }}</dd>
-                </div>
-              </dl>
-            </div>
-          </div>
-        </section>
         <section v-if="v2 && sameShelf.length" class="v2-pdp-shelf" aria-labelledby="v2-shelf-title">
           <header><h2 id="v2-shelf-title">{{ cat ? 'Cùng kệ ' + cat.name : 'Cùng danh mục' }}</h2>
             <RouterLink :to="{name:'catalog',query:{category:p.category}}">Xem cả kệ <ArrowRight :size="17" aria-hidden="true"/></RouterLink>

@@ -1732,3 +1732,27 @@ button.pdp25-bundle-item:hover {
   height: auto;
   aspect-ratio: 1;
 }
+
+#pdp-view:not(.v2-pdp) .pdp25-info .commerce-combo-inline,
+#pdp-view .pdp25-info .pdp25-details {
+  margin-top: 18px;
+}
+
+#pdp-view .pdp25-info .pdp25-details {
+  padding: 16px;
+  overflow-wrap: anywhere;
+}
+
+#pdp-view .pdp25-info .pdp25-detail-grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+#pdp-view:not(.v2-pdp) .pdp25-info .pdp25-quantity-row {
+  border-top: 0;
+  padding-top: 18px;
+}
+
+#pdp-view .pdp25-details + .pdp25-benefits {
+  margin-top: 18px;
+}
