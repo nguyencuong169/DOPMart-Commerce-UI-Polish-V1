@@ -29,6 +29,13 @@ test('production bootstrap rejects ambiguous reset, wrong database and implicit 
   refuse([], { DATABASE_URL: 'postgresql://test:test@remote.invalid/dopmart-local' }, /DATABASE_URL_PRODUCTION rõ ràng/);
 });
 
+test('production sync requires an explicit production URL and cannot request reset', () => {
+  refuse(['--sync','--confirm-reset=dopmart-production'], { DATABASE_URL_PRODUCTION: productionUrl }, /Không kết hợp/);
+  refuse(['--sync','--sync'], { DATABASE_URL_PRODUCTION: productionUrl }, /Không kết hợp/);
+  refuse(['--sync'], { DATABASE_URL: productionUrl }, /yêu cầu DATABASE_URL_PRODUCTION rõ ràng/);
+  refuse(['--sync'], { DATABASE_URL_PRODUCTION: productionUrl.replace('dopmart-production','dopmart-local') }, /phải trỏ đúng database/);
+});
+
 test('privileged bootstrap rejects different server, wrong maintenance DB, query overrides and malformed CLI flags', () => {
   const env = { DATABASE_URL_PRODUCTION: productionUrl };
   const adminUrl = 'postgresql://admin:test@127.0.0.1:1/postgres';

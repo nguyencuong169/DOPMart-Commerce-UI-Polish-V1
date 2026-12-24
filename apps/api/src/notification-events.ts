@@ -1,7 +1,8 @@
-import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { HttpException, HttpStatus, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { Client } from 'pg';
-import { Subject, auditTime, concatMap, filter, interval, map, merge, of, takeUntil, takeWhile, timer } from 'rxjs';
+import { Subject, auditTime, concatMap, filter, finalize, interval, map, merge, of, takeUntil, takeWhile, timer } from 'rxjs';
 import { Prisma } from '@prisma/client';
+import { SseConnectionLimiter } from './rate-limit';
 
 const channel = 'dopmart_notification_events';
 const dashboardScopes = ['orders', 'stock', 'finance', 'prepaid'] as const;
@@ -49,6 +50,7 @@ export async function publishStaffInbox(tx: Prisma.TransactionClient, staffId?: 
 @Injectable()
 export class NotificationEvents implements OnModuleInit, OnModuleDestroy {
   private readonly events = new Subject<Invalidation>();
+  private readonly sseLimiter = new SseConnectionLimiter(5, 500);
   private readonly log = new Logger(NotificationEvents.name);
   private client?: Client;
   private retry?: ReturnType<typeof setTimeout>;
@@ -112,6 +114,10 @@ export class NotificationEvents implements OnModuleInit, OnModuleDestroy {
   }
 
   stream(audience: Audience, authorized: () => Promise<boolean>) {
+    const ownerKey = `${audience.type}:${audience.id}`;
+    if (!this.sseLimiter.acquire(ownerKey)) {
+      throw new HttpException('Quá nhiều kết nối thông báo đang mở.', HttpStatus.TOO_MANY_REQUESTS);
+    }
     const inbox = audience.inbox !== false;
     const dashboards = audience.type === 'staff' ? audience.dashboard ?? [] : [];
     const initial: Signal[] = [...(inbox ? ['sync' as const] : []),
@@ -143,6 +149,7 @@ export class NotificationEvents implements OnModuleInit, OnModuleDestroy {
       takeWhile(kind => kind !== null),
       map(kind => ({ data: { kind } })),
       takeUntil(timer(5 * 60_000)),
+      finalize(() => this.sseLimiter.release(ownerKey)),
     );
   }
 }

@@ -15,7 +15,7 @@ import { actions } from "../runtime/storefront";
 import { formatMoney } from "../utils/formatMoney";
 import { createId } from "../utils/createId";
 import { groupDeliveryPhone, groupStageEntry, isGroupFinished, isGroupShoppingPage } from "../utils/groupLifecycle";
-import { forgetGroup, groupCheckoutRoom, rememberGroup, setShoppingMode } from "../stores/groupShopping";
+import { forgetGroup, groupCheckoutRoom, rememberGroup, setGroupPageStreamOwner, setShoppingMode } from "../stores/groupShopping";
 
 type GroupItem = { id:string; productId:string; unitId?:string; quantity:number; product:Pick<Product,'id'|'name'|'price'|'unit'|'imagePath'|'partnerStore'|'partnerStoreId'>&{active:boolean;inventory?:{quantity:number}} };
 type GroupMember = { id:string; customerId:string; isMe?:boolean; readyAt?:string|null; customer:{id:string;name:string}; items:GroupItem[] };
@@ -188,7 +188,8 @@ function stopStream(){
 function startStream(){
   stopStream();
   const id=group.value?.id;
-  if(disposed||!id||!group.value?.isMember||!customer.connected.value)return;
+  if(disposed||!id||!group.value?.isMember||!customer.connected.value){setGroupPageStreamOwner(null);return;}
+  setGroupPageStreamOwner(id);
   const controller=new AbortController();streamAbort=controller;lastEvent=Date.now();
   void customer.streamGroupEvents(id,controller.signal,kind=>{
     if(controller.signal.aborted||streamAbort!==controller)return;
@@ -212,11 +213,19 @@ function acceptSnapshot(next:Group,select=!group.value?.isMember){
 }
 const checkoutKey=ref(createId());
 const fulfillmentLabels:Record<string,string>={pending:groupStage?"Chờ duyệt":normalizeOrderStatus("pending").label,confirmed:"Đã xác nhận",shipping:"Đang giao",completed:"Đã giao",cancelled:"Đã hủy"};
+let pendingRefresh: { silent: boolean; promise: Promise<void> } | null = null;
 async function loadGroup(silent=false):Promise<void>{
   if(!code.value||disposed||(silent&&inviteUnavailable.value))return;
-  if(inFlight)await inFlight;
-  if(disposed)return;
-  if(inFlight)return loadGroup(silent);
+  if(inFlight){
+    if(pendingRefresh){pendingRefresh.silent=pendingRefresh.silent&&silent;return pendingRefresh.promise;}
+    const queued={silent,promise:Promise.resolve()};
+    queued.promise=inFlight.then(()=>{
+      if(pendingRefresh===queued)pendingRefresh=null;
+      return loadGroup(queued.silent);
+    });
+    pendingRefresh=queued;
+    return queued.promise;
+  }
   const requestedCode=code.value;
   const task=async()=>{
     if(!group.value)loading.value=true;
@@ -373,13 +382,13 @@ async function checkout(){
   if(groupStage&&stage.value==="order")await nextTick(()=>placedHeading.value?.focus());
   else if(reviewInline.value&&failure.value)await nextTick(()=>document.querySelector<HTMLElement>(".gs-delivery-error")?.focus());
 }
-onMounted(()=>{void loadGroup();ticker=window.setInterval(()=>{now.value=Date.now();},1000);poller=window.setInterval(()=>{if(!busy.value&&document.visibilityState==="visible"&&(!realtime.value||Date.now()-lastSnapshot>15000))void loadGroup(true);},2500);});
-function refreshVisible(){if(document.visibilityState==="visible"){void loadGroup(true);if(!realtime.value)startStream();}}
+onMounted(()=>{void loadGroup();ticker=window.setInterval(()=>{if(document.visibilityState==="visible")now.value=Date.now();},1000);poller=window.setInterval(()=>{if(!busy.value&&document.visibilityState==="visible"&&(!realtime.value||Date.now()-lastSnapshot>15000))void loadGroup(true);},2500);});
+function refreshVisible(){if(document.visibilityState==="visible"){now.value=Date.now();void loadGroup(true);if(!realtime.value)startStream();}}
 watch([()=>group.value?.id,()=>group.value?.isMember,customer.connected],()=>startStream());
 onMounted(()=>{heartbeatTimer=window.setInterval(()=>{if(streamAbort&&Date.now()-lastEvent>35000){startStream();void loadGroup(true);}},5000);});
 watch(code,()=>{stopStream();group.value=null;quote.value=null;voucher.value="";voucherMode.value="auto";partnerVoucherInput.value=Object.create(null);reviewedVoucherPayload={};readyConfirm.value=false;inviteOpen.value=false;showCart.value=false;synchronized.value=false;checkoutKey.value=createId();void loadGroup();});
 onMounted(()=>{document.addEventListener("visibilitychange",refreshVisible);window.addEventListener("online",refreshVisible);});
-onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearInterval(heartbeatTimer);document.removeEventListener("visibilitychange",refreshVisible);window.removeEventListener("online",refreshVisible);if(ticker)clearInterval(ticker);if(poller)clearInterval(poller);});
+onUnmounted(()=>{disposed=true;stopStream();setGroupPageStreamOwner(null);if(heartbeatTimer!==undefined)clearInterval(heartbeatTimer);document.removeEventListener("visibilitychange",refreshVisible);window.removeEventListener("online",refreshVisible);if(ticker)clearInterval(ticker);if(poller)clearInterval(poller);});
 </script>
 
 <template>

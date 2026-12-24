@@ -107,8 +107,15 @@ const promoWrites = ref(new Set<string>());
 const comboWrites = ref(new Set<string>());
 const promoClock = ref(Date.now());
 let promoTimer: ReturnType<typeof setInterval>;
-onMounted(() => { promoTimer = setInterval(() => { promoClock.value = Date.now(); }, 15_000); });
-onUnmounted(() => clearInterval(promoTimer));
+const syncPromoClock = () => { if (!document.hidden) promoClock.value = Date.now(); };
+onMounted(() => {
+  promoTimer = setInterval(syncPromoClock, 15_000);
+  document.addEventListener("visibilitychange", syncPromoClock);
+});
+onUnmounted(() => {
+  clearInterval(promoTimer);
+  document.removeEventListener("visibilitychange", syncPromoClock);
+});
 const promoModule = ref<"vouchers" | "combos">("vouchers");
 const period = ref<string>("today");
 const drawerOpen = ref(false);

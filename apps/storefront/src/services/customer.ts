@@ -1,3 +1,4 @@
+import { withTimeoutSignal } from '../../../request-timeout';
 import { ref } from 'vue';
 import type { PrepaidQuote } from '../../../prepaid-commerce';
 export type { PrepaidQuote } from '../../../prepaid-commerce';
@@ -150,6 +151,7 @@ export type ServerOrder = {
 /** Absolute URL for an API-relative path, for things a plain <img> must load. */
 export const apiUrl = (path: string) => base + path;
 
+
 export async function request<T>(path: string, method = 'GET', body?: unknown, signal?: AbortSignal): Promise<T> {
   const sentToken = token;
   const sellerPath = path === '/seller' || path.startsWith('/seller/');
@@ -157,30 +159,37 @@ export async function request<T>(path: string, method = 'GET', body?: unknown, s
   const authenticatedPath = path.startsWith('/commerce/') || sellerPath;
   // Seller imports and board photos are the only multipart requests; everything else is JSON.
   const fileUpload = (sellerPath || path.startsWith('/commerce/classifieds/')) && body instanceof FormData;
-  const r = await fetch(base + path, {
-    method,
-    signal,
-    headers: {
-      ...(!fileUpload ? {'Content-Type': 'application/json'} : {}),
-      ...(sentToken ? { Authorization: 'Bearer ' + sentToken } : {}),
-    },
-    body: body === undefined ? undefined : fileUpload ? body : JSON.stringify(body),
-  });
-  if (authenticatedPath && token !== sentToken) throw Error('Session changed');
-  if (!r.ok) {
-    if (r.status === 401 && authenticatedPath) expireUnauthorizedSession(sentToken);
-    const detail = ((sellerPath || prepaidPath) && [400,403,404,409,413,429].includes(r.status)) || r.status === 400 || r.status === 409
-      ? await r.json().catch(() => null) : null;
-    throw Object.assign(Error('API ' + r.status), {
-      status: r.status,
-      reason: detail?.code,
-      customerMessage: (sellerPath || prepaidPath) && typeof detail?.message === 'string' ? detail.message
-        : ['VOUCHER_NO_BENEFIT','VOUCHER_MINIMUM_NOT_MET','VOUCHER_NOT_FOUND','VOUCHER_PAUSED','VOUCHER_NOT_STARTED','VOUCHER_EXPIRED','VOUCHER_EXHAUSTED','VOUCHER_SCOPE','INSUFFICIENT_STOCK','PRODUCT_UNAVAILABLE','STORE_CLOSED'].includes(detail?.code) && typeof detail?.message === 'string' ? detail.message : undefined,
+  const { signal: effectiveSignal, cleanup } = withTimeoutSignal(signal, fileUpload ? 60_000 : 30_000);
+  try {
+    effectiveSignal.throwIfAborted();
+    const r = await fetch(base + path, {
+      method,
+      signal: effectiveSignal,
+      headers: {
+        ...(!fileUpload ? {'Content-Type': 'application/json'} : {}),
+        ...(sentToken ? { Authorization: 'Bearer ' + sentToken } : {}),
+      },
+      body: body === undefined ? undefined : fileUpload ? body : JSON.stringify(body),
     });
-  }
-  const result = await r.json() as T;
-  if (authenticatedPath && token !== sentToken) throw Error('Session changed');
-  return result;
+    effectiveSignal.throwIfAborted();
+    if (authenticatedPath && token !== sentToken) throw Error('Session changed');
+    if (!r.ok) {
+      if (r.status === 401 && authenticatedPath) expireUnauthorizedSession(sentToken);
+      const detail = ((sellerPath || prepaidPath) && [400,403,404,409,413,429].includes(r.status)) || r.status === 400 || r.status === 409
+        ? await r.json().catch(() => null) : null;
+      effectiveSignal.throwIfAborted();
+      throw Object.assign(Error('API ' + r.status), {
+        status: r.status,
+        reason: detail?.code,
+        customerMessage: (sellerPath || prepaidPath) && typeof detail?.message === 'string' ? detail.message
+          : ['VOUCHER_NO_BENEFIT','VOUCHER_MINIMUM_NOT_MET','VOUCHER_NOT_FOUND','VOUCHER_PAUSED','VOUCHER_NOT_STARTED','VOUCHER_EXPIRED','VOUCHER_EXHAUSTED','VOUCHER_SCOPE','INSUFFICIENT_STOCK','PRODUCT_UNAVAILABLE','STORE_CLOSED'].includes(detail?.code) && typeof detail?.message === 'string' ? detail.message : undefined,
+      });
+    }
+    const result = await r.json() as T;
+    effectiveSignal.throwIfAborted();
+    if (authenticatedPath && token !== sentToken) throw Error('Session changed');
+    return result;
+  } finally { cleanup(); }
 }
 
 export async function login(email: string, password: string, name?: string) {

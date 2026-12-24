@@ -5,7 +5,7 @@ import { constants, copyFileSync, existsSync, readFileSync, renameSync, rmSync, 
 import { createInterface } from 'node:readline/promises';
 import { resolve } from 'node:path';
 import { Client } from 'pg';
-import { hashPassword } from '../src/security';
+import { hashPassword, verifyPassword } from '../src/security';
 import { ensureSetupClient } from './setup-client';
 import { readDatabaseEnv, DB_PROFILE_KEY } from '../src/database-profile';
 
@@ -13,10 +13,10 @@ const TARGET_DB_NAME = 'dopmart-production';
 const PROD_MARKER = 'DOP Mart production pilot database';
 
 const PRODUCTION_ACCOUNTS = [
-  { kind: 'Admin', role: 'SUPER_ADMIN',   name: 'dop_admin',    email: 'dop_admin@dopmart.vn' },
-  { kind: 'Admin', role: 'STORE_MANAGER', name: 'DOP_CuongNH',  email: 'dop_cuongnh@dopmart.vn' },
-  { kind: 'Admin', role: 'STORE_MANAGER', name: 'DOP_AnhNTT',   email: 'dop_anhntt@dopmart.vn' },
-  { kind: 'Admin', role: 'STORE_MANAGER', name: 'DOP_AnhLTN',   email: 'dop_anhltn@dopmart.vn' },
+  { kind: 'Admin', id: 'prod-staff-super', role: 'SUPER_ADMIN',   name: 'DOP Mart · Quản trị hệ thống', email: 'dop_admin@dopmart.vn' },
+  { kind: 'Admin', id: 'prod-staff-cuongnh', role: 'STORE_MANAGER', name: 'Hùng Cường', email: 'dop_cuongnh@dopmart.vn' },
+  { kind: 'Admin', id: 'prod-staff-anhntt', role: 'STORE_MANAGER', name: 'Tú Anh', email: 'dop_anhntt@dopmart.vn' },
+  { kind: 'Admin', id: 'prod-staff-anhltn', role: 'STORE_MANAGER', name: 'Ngọc Ánh', email: 'dop_anhltn@dopmart.vn' },
   { kind: 'User',  role: 'CUSTOMER',      name: 'CuongNH_user', email: 'cuongnh_user@dopmart.vn' },
   { kind: 'User',  role: 'CUSTOMER',      name: 'AnhNTT_user',  email: 'anhntt_user@dopmart.vn' },
   { kind: 'User',  role: 'CUSTOMER',      name: 'AnhLTN_user',  email: 'anhltn_user@dopmart.vn' },
@@ -150,24 +150,25 @@ async function ensureDatabaseExists(target: ProductionTarget, adminUrl?: string)
   try { await created.connect(); return created; } catch (error) { await created.end().catch(() => undefined); throw error; }
 }
 
-function createProductionLoginReport(dbName: string) {
-  const generated = PRODUCTION_ACCOUNTS.map((account) => ({
-    ...account,
-    password: randomBytes(24).toString('base64url'),
-  }));
-  const hashes = Object.fromEntries(generated.map((a) => [a.email, hashPassword(a.password)]));
+const loginReportFile = () => resolve('..', '..', 'PROD_LOGIN_ACCOUNTS.generated.md');
+type ProductionAccount = typeof PRODUCTION_ACCOUNTS[number];
+type ReportAccount = ProductionAccount & { password: string | null };
+function createProductionLoginReport(dbName: string, generated: ReportAccount[] = PRODUCTION_ACCOUNTS.map(account => ({
+  ...account, password: randomBytes(24).toString('base64url'),
+}))) {
+  const hashes = Object.fromEntries(generated.filter(a => a.password !== null).map(a => [a.email, hashPassword(a.password!)]));
 
   const adminRows = generated
     .filter((a) => a.kind === 'Admin')
-    .map((a) => `| ${a.name} | \`${a.role}\` | \`${a.email}\` | \`${a.password}\` |`)
+    .map((a) => `| ${a.name} | \`${a.role}\` | \`${a.email}\` | \`${a.password ?? 'Đã có · mật khẩu không thay đổi'}\` |`)
     .join('\n');
 
   const userRows = generated
     .filter((a) => a.kind === 'User')
-    .map((a) => `| ${a.name} | \`${a.role}\` | \`${a.email}\` | \`${a.password}\` |`)
+    .map((a) => `| ${a.name} | \`${a.role}\` | \`${a.email}\` | \`${a.password ?? 'Đã có · mật khẩu không thay đổi'}\` |`)
     .join('\n');
 
-  const file = resolve('..', '..', 'PROD_LOGIN_ACCOUNTS.generated.md');
+  const file = loginReportFile();
   const temp = resolve(`${file}.${randomUUID()}.tmp`);
   const content = [
     '# Tài khoản DOP Mart Production',
@@ -178,7 +179,7 @@ function createProductionLoginReport(dbName: string) {
     '',
     '## Tài khoản Quản trị (Admin Portal)',
     '',
-    '| Tên tài khoản | Quyền | Email đăng nhập | Password |',
+    '| Họ tên | Quyền | Username (email) | Password |',
     '|---|---|---|---|',
     adminRows,
     '',
@@ -192,6 +193,7 @@ function createProductionLoginReport(dbName: string) {
 
   return {
     hashes,
+    temp,
     archiveExisting(archiveName: string) {
       if (!existsSync(file)) return undefined;
       const backup = resolve(`${file}.${archiveName}.backup`);
@@ -273,9 +275,24 @@ async function seedEmptyDatabase(db: Client, ddl: string, dml: string, report: L
         (SELECT count(*)::int FROM "Promotion") AS vouchers,
         (SELECT count(*)::int FROM "Combo") AS combos,
         (SELECT count(*)::int FROM "PrepaidPlan") AS prepaid_plans,
+        (SELECT count(*)::int FROM "PrepaidPlan" WHERE active) AS active_prepaid_plans,
         (SELECT count(*)::int FROM "Order") AS orders,
         (SELECT count(*)::int FROM "ClassifiedPost") AS classifieds
     `);
+
+    const { rows: seededStaff } = await db.query('SELECT id, email, name, role, active, "passwordHash" FROM "Staff"');
+    for (const expected of PRODUCTION_ACCOUNTS.filter(a => a.kind === 'Admin')) {
+      const row = seededStaff.find(r => r.id === expected.id);
+      if (!row || row.email !== expected.email || row.name !== expected.name || row.role !== expected.role || !row.active || row.passwordHash !== report.hashes[expected.email])
+        throw new Error('Tài khoản quản trị production không khớp cấu hình seed.');
+    }
+    const { rows: seededPlans } = await db.query('SELECT "faceValue", price, active FROM "PrepaidPlan" ORDER BY "faceValue"');
+    const expectedPlans = [[100000,100000],[200000,190000],[300000,280000],[500000,500000],[1000000,1000000]];
+    if (seededPlans.length !== expectedPlans.length ||
+        seededPlans.some((p,i) => !p.active || p.faceValue !== expectedPlans[i][0] || p.price !== expectedPlans[i][1]))
+      throw new Error('Production seed phải có đủ 5 gói thẻ trả trước đang mở bán.');
+
+    if (seededStaff.length !== 4) throw new Error('Production seed phải có đúng 4 tài khoản quản trị.');
 
     const { rows: unbalanced } = await db.query(`
       SELECT i."productId"
@@ -443,6 +460,89 @@ async function replaceProduction(target: ProductionTarget, adminUrl: string | un
   }
 }
 
+// Use only the explicitly delimited, additive index section of the shared DDL.
+function performanceIndexSql(ddl: string): string {
+  const block = ddl.split('-- BEGIN PRODUCTION_PERFORMANCE_INDEXES')[1]?.split('-- END PRODUCTION_PERFORMANCE_INDEXES')[0]?.trim();
+  const statements = block?.split(';').map(s => s.trim()).filter(Boolean) ?? [];
+  if (statements.length !== 15 || statements.some(s => !/^CREATE INDEX IF NOT EXISTS "[A-Za-z0-9_]+" ON "[A-Za-z0-9_]+"\("[A-Za-z0-9_]+"(?:, "[A-Za-z0-9_]+")*\)$/.test(s)))
+    throw new Error('Khối index production không hợp lệ; từ chối đồng bộ.');
+  return statements.join(';\n') + ';';
+}
+
+function existingReportPasswords(): Map<string, string> {
+  const file = loginReportFile();
+  if (!existsSync(file)) return new Map();
+  const result = new Map<string, string>();
+  for (const line of readFileSync(file, 'utf8').split(/\r?\n/)) {
+    const cells = line.split('|').map(c => c.trim().replace(/^`|`$/g, ''));
+    if (cells.length === 6 && cells[3]?.includes('@') && cells[4]) result.set(cells[3], cells[4]);
+  }
+  return result;
+}
+
+async function syncExistingProduction(db: Client, ddl: string, dml: string) {
+  const priorPasswords = existingReportPasswords();
+  const accounts: ReportAccount[] = [];
+  let report: LoginReport | undefined;
+  let committed = false, commitAttempted = false;
+  await db.query('BEGIN');
+  try {
+    await db.query("SET LOCAL search_path TO public; SET LOCAL lock_timeout = '5s'");
+    await db.query(performanceIndexSql(ddl));
+    const planDml = dml.split('-- BEGIN PREPAID_CARD_PRODUCTION_DML')[1]?.split('-- END PREPAID_CARD_PRODUCTION_DML')[0]?.trim();
+    if (!planDml) throw new Error('Thiếu dữ liệu thẻ trả trước production.');
+    await db.query(planDml);
+    const { rows: activePlans } = await db.query('SELECT DISTINCT "faceValue" FROM "PrepaidPlan" WHERE active ORDER BY "faceValue"');
+    // Keep identities and passwords for existing accounts. Do not adopt other
+    // staff with the same login or silently reactivate/upgrade their roles.
+    for (const account of PRODUCTION_ACCOUNTS) {
+      if (account.kind === 'Admin') {
+        const { rows } = await db.query('SELECT id, email, role, active, "passwordHash" FROM "Staff" WHERE id=$1 OR email=$2 FOR UPDATE', [account.id, account.email]);
+        if (rows.length) {
+          const row = rows[0];
+          if (rows.length !== 1 || row.id !== account.id || row.email !== account.email || row.role !== account.role || !row.active || !row.passwordHash)
+            throw new Error(`Xung đột tài khoản ${account.email}; không thay đổi quyền hoặc mật khẩu. Hãy kiểm tra tài khoản trước khi đồng bộ.`);
+          await db.query('UPDATE "Staff" SET name=$1 WHERE id=$2', [account.name, account.id]);
+          const previous = priorPasswords.get(account.email);
+          accounts.push({...account, password: previous && verifyPassword(previous, row.passwordHash) ? previous : null});
+        } else {
+          const password = randomBytes(24).toString('base64url');
+          await db.query('INSERT INTO "Staff" (id,email,name,role,"passwordHash",active) VALUES ($1,$2,$3,$4,$5,true)', [account.id, account.email, account.name, account.role, hashPassword(password)]);
+          accounts.push({...account, password});
+        }
+      } else {
+        const { rows: [row] } = await db.query('SELECT "passwordHash" FROM "Customer" WHERE email=$1', [account.email]);
+        if (row) {
+          const previous = priorPasswords.get(account.email);
+          accounts.push({...account, password: previous && row.passwordHash && verifyPassword(previous, row.passwordHash) ? previous : null});
+        }
+      }
+    }
+    report = createProductionLoginReport('dopmart-production', accounts);
+    report.stage();
+    // Preserve any existing report before replacing it.
+    report.archiveExisting('sync-' + randomUUID());
+    commitAttempted = true;
+    await db.query('COMMIT');
+    committed = true;
+    report.publish();
+    console.log('Đã đồng bộ 15 index, 4 tài khoản admin và các gói thẻ trả trước; không reset dữ liệu hay đổi mật khẩu đang dùng.');
+    const liveFaces = new Set(activePlans.map(p => p.faceValue));
+    const inactive = [100000,200000,300000,500000,1000000].filter(face => !liveFaces.has(face));
+    if (inactive.length) console.warn('Mệnh giá chưa mở bán (giữ quyết định tắt của Admin): ' + inactive.join(', '));
+  } catch (error) {
+    if (!committed) {
+      await db.query('ROLLBACK').catch(() => undefined);
+      // If COMMIT failed ambiguously, retain the staged credentials for recovery.
+      if (report && !commitAttempted) report.discard();
+      if (report && commitAttempted) console.warn(`File thông tin tài khoản chuẩn bị (kiểm tra kết quả DB trước khi dùng): ${report.temp}`);
+    } else if (report) {
+      throw new Error(`DB đã đồng bộ nhưng không xuất được báo cáo; thông tin tài khoản nằm tại ${report.temp}. Không reset lại DB.`);
+    }
+    throw error;
+  }
+}
+
 function selectProductionProfile(target: ProductionTarget) {
   try {
     execFileSync(process.execPath, ['--import', 'tsx', 'prisma/db-switch.ts', 'production'], {
@@ -455,11 +555,15 @@ function selectProductionProfile(target: ProductionTarget) {
 
 async function main() {
   const explicit = validateResetConfirmation();
+  const sync = process.argv.includes('--sync');
+  if (sync && (explicit || process.argv.filter(a => a === '--sync').length > 1))
+    throw new Error('Không kết hợp --sync với reset hoặc lặp --sync.');
   const file = existsSync(resolve('.env')) ? readDatabaseEnv() : readDatabaseEnv(resolve('..', '..'));
   const pinned = file[DB_PROFILE_KEY] && process.env[DB_PROFILE_KEY] !== 'environment';
   if (pinned && !['production','local'].includes(file[DB_PROFILE_KEY])) throw new Error('DOPMART_DB_PROFILE trong .env không hợp lệ.');
   const productionUrl = pinned ? file.DATABASE_URL_PRODUCTION?.trim() : (process.env.DATABASE_URL_PRODUCTION ?? file.DATABASE_URL_PRODUCTION)?.trim();
   const sourceUrl = productionUrl || (pinned ? file.DATABASE_URL : (process.env.DATABASE_URL ?? file.DATABASE_URL));
+  if (sync && !productionUrl) throw new Error('--sync yêu cầu DATABASE_URL_PRODUCTION rõ ràng.');
   const target = buildProductionUrl(sourceUrl, !!productionUrl);
   const { dbName } = target;
   const adminUrl = validateAdminUrl(getAdminUrlArg(file.DATABASE_ADMIN_URL), target);
@@ -467,13 +571,20 @@ async function main() {
 
   const ddl = readFileSync(resolve('prisma/ddl.sql'), 'utf8');
   const dml = readFileSync(resolve('prisma/dml.production.sql'), 'utf8');
-  const report = createProductionLoginReport(dbName);
-  const db = await ensureDatabaseExists(target, adminUrl);
+  const db = sync ? dbClient(target.url) : await ensureDatabaseExists(target, adminUrl);
+  if (sync) await db.connect();
+  const report = sync ? undefined : createProductionLoginReport(dbName);
   let handled = false;
   try {
     const { rows: [lock] } = await db.query('SELECT pg_try_advisory_lock(742019, 31) AS held');
     if (!lock.held) throw new Error('Một tiến trình khởi tạo dopmart-production khác đang chạy.');
     const state = await stateOf(db, dbName);
+    if (sync) {
+      if (!state.populated || state.marker !== PROD_MARKER) throw new Error('--sync yêu cầu DB production DOP Mart đã khởi tạo.');
+      await syncExistingProduction(db, ddl, dml);
+      return;
+    }
+    if (!report) throw new Error('Không tạo được báo cáo tài khoản seed.');
     let summary;
     if (state.populated) {
       if (state.marker !== PROD_MARKER)

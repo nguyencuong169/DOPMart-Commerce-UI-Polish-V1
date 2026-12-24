@@ -7,6 +7,12 @@ export const comboInclude={items:{include:{product:{include:{inventory:true,part
 export async function findCombo(db:Db,id:string){
  return db.combo.findUnique({where:{id},include:comboInclude});
 }
+export async function findCombosByIds(db:Db,ids:readonly string[]){
+ const unique=[...new Set(ids)];
+ if(!unique.length)return new Map<string,NonNullable<Awaited<ReturnType<typeof findCombo>>>>();
+ const rows=await db.combo.findMany({where:{id:{in:unique}},include:comboInclude});
+ return new Map(rows.map(c=>[c.id,c]));
+}
 export async function listComboProducts(db:Db){
  const rows=await db.combo.findMany({where:{isActive:true,status:'active'},include:comboInclude,orderBy:{createdAt:'desc'}});
  const now=new Date();

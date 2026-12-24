@@ -858,6 +858,7 @@ INSERT INTO "ClassifiedCommentLike" ("commentId","customerId","createdAt") VALUE
 INSERT INTO "PrepaidPlan" ("id","name","faceValue","price","active")
 SELECT seed.id, seed.name, seed.face, seed.price, true
 FROM (VALUES
+  ('demo-prepaid-100','Thẻ trả trước 100.000đ',100000,100000),
   ('demo-prepaid-200','Thẻ trả trước 200.000đ',200000,190000),
   ('demo-prepaid-300','Thẻ trả trước 300.000đ',300000,280000),
   ('demo-prepaid-500','Thẻ trả trước 500.000đ',500000,500000),

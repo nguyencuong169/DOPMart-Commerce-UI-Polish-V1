@@ -1,3 +1,4 @@
+import { withTimeoutSignal } from '../../request-timeout';
 import { ref } from 'vue';
 const configuredBase = (import.meta.env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '');
 const base = (() => {
@@ -48,17 +49,26 @@ function clearSession() {
   removeStorageItem('dopmart_staff');
 }
 
+
 async function request(path: string, body?: unknown, token = access) {
+  const isUpload = body instanceof FormData;
   const headers: Record<string, string> = {};
-  if (!(body instanceof FormData)) headers['Content-Type'] = 'application/json';
+  if (!isUpload) headers['Content-Type'] = 'application/json';
   if (token) headers.Authorization = 'Bearer ' + token;
-  const r = await fetch(base + path, {
-    method: body === undefined ? 'GET' : 'POST',
-    headers,
-    body: body === undefined ? undefined : body instanceof FormData ? body : JSON.stringify(body),
-  });
-  if (!r.ok) throw Error('Y\u00eau c\u1ea7u th\u1ea5t b\u1ea1i (' + r.status + ')');
-  return r.json();
+  const { signal, cleanup } = withTimeoutSignal(undefined, isUpload ? 30_000 : 15_000);
+  try {
+    signal.throwIfAborted();
+    const r = await fetch(base + path, {
+      method: body === undefined ? 'GET' : 'POST',
+      signal,
+      headers,
+      body: body === undefined ? undefined : isUpload ? body : JSON.stringify(body),
+    });
+    if (!r.ok) throw Error('Y\u00eau c\u1ea7u th\u1ea5t b\u1ea1i (' + r.status + ')');
+    const result = await r.json();
+    signal.throwIfAborted();
+    return result;
+  } finally { cleanup(); }
 }
 
 function sessionChanged() {
@@ -197,25 +207,29 @@ export async function adminRequest<T>(path: string, method = 'GET', body?: unkno
   }
   assertCurrent();
   const sentToken = access;
+  const isUpload = body instanceof FormData;
+  const { signal: effectiveSignal, cleanup } = withTimeoutSignal(signal, isUpload ? 60_000 : 30_000);
   const send = () => fetch(base + '/admin' + path, {
-    method,
-    signal,
-    headers: { ...(body instanceof FormData ? {} : { 'Content-Type': 'application/json' }), Authorization: 'Bearer ' + access },
-    body: body === undefined ? undefined : body instanceof FormData ? body : JSON.stringify(body),
+    method, signal: effectiveSignal,
+    headers: { ...(isUpload ? {} : { 'Content-Type': 'application/json' }), Authorization: 'Bearer ' + access },
+    body: body === undefined ? undefined : isUpload ? body : JSON.stringify(body),
   });
-  let r = await send();
-  assertCurrent();
-  if (r.status === 401) {
-    await r.body?.cancel().catch(() => undefined);
-    assertCurrent();
-    const refreshed = access !== sentToken || await refreshSession();
-    if (!refreshed) throw new AdminRequestError('Phiên đăng nhập hết hạn', 401);
-    assertCurrent();
-    r = await send();
-    assertCurrent();
-  }
-  if (!r.ok) throw await parseAdminError(r);
-  const result = await r.json() as T;
-  assertCurrent();
-  return result;
+  try {
+    effectiveSignal.throwIfAborted();
+    let r = await send();
+    assertCurrent(); effectiveSignal.throwIfAborted();
+    if (r.status === 401) {
+      await r.body?.cancel().catch(() => undefined);
+      assertCurrent(); effectiveSignal.throwIfAborted();
+      const refreshed = access !== sentToken || await refreshSession();
+      if (!refreshed) throw new AdminRequestError('Phiên đăng nhập hết hạn', 401);
+      assertCurrent(); effectiveSignal.throwIfAborted();
+      r = await send();
+      assertCurrent(); effectiveSignal.throwIfAborted();
+    }
+    if (!r.ok) throw await parseAdminError(r);
+    const result = await r.json() as T;
+    assertCurrent(); effectiveSignal.throwIfAborted();
+    return result;
+  } finally { cleanup(); }
 }

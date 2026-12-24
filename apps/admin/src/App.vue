@@ -96,11 +96,14 @@ const navItems = computed(() =>
 
 const todayTick = ref(Date.now());
 let todayTimer: ReturnType<typeof setInterval> | undefined;
+const syncTodayTick = () => { if (!document.hidden) todayTick.value = Date.now(); };
 onMounted(() => {
-  todayTimer = setInterval(() => { todayTick.value = Date.now(); }, 60_000);
+  todayTimer = setInterval(syncTodayTick, 60_000);
+  document.addEventListener('visibilitychange', syncTodayTick);
 });
 onUnmounted(() => {
   clearInterval(todayTimer);
+  document.removeEventListener('visibilitychange', syncTodayTick);
 });
 
 const todayLabel = computed(() =>

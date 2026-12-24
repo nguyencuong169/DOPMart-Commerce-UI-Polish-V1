@@ -236,6 +236,7 @@ export class ClassifiedsController {
     const customerId = await this.actor(header), now = new Date();
     const reaction = read(() => classifiedReaction(body?.reaction));
     return this.db.$transaction(async tx => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'classified-like:' + postId + ':' + customerId}))`;
       const post = await this.visiblePost(tx, postId, customerId, now);
       const current = await tx.classifiedLike.findUnique({ where: { postId_customerId: { postId, customerId } }, select: { reaction: true } });
       if (current?.reaction === reaction) await tx.classifiedLike.deleteMany({ where: { postId, customerId } });

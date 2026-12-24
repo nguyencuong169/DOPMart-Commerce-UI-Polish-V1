@@ -76,6 +76,7 @@ model Product {
   @@index([partnerStoreId, active])
   @@index([imagePath])
   @@index([variantGroup])
+  @@index([active, id])
 }
 model Inventory {
   productId String @id
@@ -203,6 +204,7 @@ model SellerOrder {
   @@unique([orderId, sellerKey])
   @@index([partnerStoreId, status, completedAt])
   @@index([partnerStoreId, voucherCode, status])
+  @@index([status, completedAt])
 }
 
 model PartnerVoucher {
@@ -272,6 +274,7 @@ model ComboItem {
   qty Int @default(1)
   discountPct Int?
   @@unique([comboId, productId])
+  @@index([productId])
 }
 
 model StaffSession {
@@ -282,6 +285,7 @@ model StaffSession {
  expiresAt DateTime
  revokedAt DateTime?
  @@index([staffId])
+ @@index([expiresAt])
 }
 model AuditLog {
  id String @id @default(cuid())
@@ -290,6 +294,7 @@ model AuditLog {
  action String
  createdAt DateTime @default(now())
  @@index([staffId, createdAt])
+ @@index([action, createdAt])
 }
 
 model StockReceipt {
@@ -306,6 +311,7 @@ model StockReceipt {
  movements StockMovement[]
  @@index([status, createdAt])
  @@index([createdBy])
+ @@index([createdAt, id])
 }
 model StockReceiptItem {
  id String @id @default(cuid())
@@ -337,6 +343,7 @@ model StockMovement {
  @@index([receiptId])
  @@index([staffId, createdAt])
  @@unique([sellerCustomerId, sellerOperationKey])
+ @@index([createdAt, id])
 }
 
 model CustomerSession {
@@ -355,6 +362,7 @@ model CartItem {
  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
  product Product @relation(fields: [productId], references: [id])
  @@id([customerId, productId, unitId])
+ @@index([productId])
 }
 
 model ProductUnit {
@@ -391,6 +399,7 @@ model WishlistItem {
  customer Customer @relation(fields:[customerId], references:[id], onDelete:Cascade)
  product Product @relation(fields:[productId], references:[id], onDelete:Cascade)
  @@id([customerId,productId])
+ @@index([productId])
 }
 
 model OrderCombo {
@@ -472,6 +481,7 @@ model CustomerNotification {
   @@index([customerId, readAt])
   @@unique([customerId, campaignId])
   @@index([campaignId])
+  @@index([customerId, kind])
 }
 
 model StaffNotification {
@@ -644,6 +654,10 @@ model PrepaidPurchase {
   @@unique([buyerCustomerId, key])
   @@index([buyerCustomerId, createdAt])
   @@index([status, createdAt])
+  @@index([status, expiresAt])
+  @@index([planId])
+  @@index([recipientId])
+  @@index([confirmedByStaffId])
 }
 
 model PrepaidCard {
@@ -678,4 +692,5 @@ model PrepaidEntry {
   @@unique([cardId, orderId, kind])
   @@index([cardId, createdAt])
   @@index([orderId])
+  @@index([createdAt, id])
 }

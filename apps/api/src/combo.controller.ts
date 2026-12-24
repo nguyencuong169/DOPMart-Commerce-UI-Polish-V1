@@ -1,11 +1,14 @@
 import { resolveSaleUnit } from './sale-unit';
-import { Controller, Get, Post, Put, Delete, Param, Body, NotFoundException, BadRequestException, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Put, Delete, Param, Body, NotFoundException, BadRequestException, ConflictException, UseGuards } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import { StaffGuard, RequireRoles } from './auth';
 import { comboAvailable, comboHoursValid, comboAvailabilityReason } from './combo-domain';
 import { sanitizePublicProduct } from './commerce-domain';
 import { PrismaService } from './prisma.service';
 import { assertConfiguredComboPrice, readComboSellingStatus, setComboSellingStatus } from './combo-selling';
+
+type ComboPriceProduct = Prisma.ProductGetPayload<{include:{units:true}}>;
 
 class CreateComboDto {
   code!: string;
@@ -103,51 +106,65 @@ export class ComboController {
       throw new BadRequestException('Sản phẩm trong combo không được trùng lặp');
     }
 
-    for (const item of items) {
-      const product = await this.db.product.findUnique({ where: { id: item.productId }, include:{units:{orderBy:[{sortOrder:"asc"},{id:"asc"}]}} });
-      if (!product) throw new BadRequestException(`Sản phẩm ${item.productId} không tồn tại`);
-      if (!product.active || product.category==='combo') throw new BadRequestException(`Sản phẩm ${product.name} không hoạt động`);
-    }
-
-    if (items.every(item => item.discountPct !== undefined)) {
-      let calculated = 0;
-      for (const item of items) {
-        const product = await this.db.product.findUniqueOrThrow({ where: { id: item.productId }, include:{units:{orderBy:[{sortOrder:"asc"},{id:"asc"}]}} });
-        calculated += Math.round(resolveSaleUnit(product)!.price * item.qty * (100 - item.discountPct!) / 100);
-      }
-      if (calculated !== comboPrice) throw new BadRequestException('Giá combo không khớp tổng giá sau khi áp dụng % giảm từng sản phẩm');
-    }
     if (!Number.isSafeInteger(comboPrice) || comboPrice <= 0 || comboPrice > 2_000_000_000) throw new BadRequestException('Giá combo phải lớn hơn 0');
-
-    const existing = await this.db.combo.findUnique({ where: { code: code.toUpperCase() } });
-    if (existing) throw new BadRequestException('Mã combo đã tồn tại');
-
-    const combo = await this.db.combo.create({
-      data: {
-        code: code.trim().toUpperCase(),
-        name: name.trim(),
-        desc,
-        status: status || 'active',
-        comboPrice,
-        discountPct: discountPct || 0,
-        quantityLimit: quantityLimit || 0,
-        startDate: startDate ? new Date(startDate) : null,
-        endDate: endDate ? new Date(endDate) : null,
-        dailyHours,
-        items: {
-          create: items.map((item) => ({
-            productId: item.productId,
-            qty: item.qty || 1,
-            discountPct: item.discountPct ?? null,
-          })),
-        },
-      },
-      include: {
-        items: { include: { product: { include: { inventory: true, units:{orderBy:[{sortOrder:"asc"},{id:"asc"}]} } } } },
-      },
-    });
-
-    return this.resolveCombo(combo);
+    const normalizedCode = code.trim().toUpperCase();
+    try {
+      const combo = await this.db.$transaction(async (tx) => {
+        const products = await tx.product.findMany({
+          where: { id: { in: productIds } },
+          include: { units: { orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] } },
+        });
+        const productById = new Map(products.map(p => [p.id, p]));
+        for (const item of items) {
+          const product = productById.get(item.productId);
+          if (!product) throw new BadRequestException(`Sản phẩm ${item.productId} không tồn tại`);
+          if (!product.active || product.category === 'combo') throw new BadRequestException(`Sản phẩm ${product.name} không hoạt động`);
+        }
+        if (items.every(item => item.discountPct !== undefined)) {
+          let calculated = 0;
+          for (const item of items) {
+            const product = productById.get(item.productId)!;
+            const unit = resolveSaleUnit(product);
+            if (!unit) throw new BadRequestException(`Sản phẩm ${product.name} không có quy cách bán hợp lệ`);
+            calculated += Math.round(unit.price * item.qty * (100 - item.discountPct!) / 100);
+          }
+          if (calculated !== comboPrice) throw new BadRequestException('Giá combo không khớp tổng giá sau khi áp dụng % giảm từng sản phẩm');
+        }
+        const existing = await tx.combo.findUnique({ where: { code: normalizedCode } });
+        if (existing) throw new ConflictException('Mã combo đã tồn tại');
+        return tx.combo.create({
+          data: {
+            code: normalizedCode,
+            name: name.trim(),
+            desc,
+            status: status || 'active',
+            comboPrice,
+            discountPct: discountPct || 0,
+            quantityLimit: quantityLimit || 0,
+            startDate: startDate ? new Date(startDate) : null,
+            endDate: endDate ? new Date(endDate) : null,
+            dailyHours,
+            items: {
+              create: items.map((item) => ({
+                productId: item.productId,
+                qty: item.qty || 1,
+                discountPct: item.discountPct ?? null,
+              })),
+            },
+          },
+          include: {
+            items: { include: { product: { include: { inventory: true, units: { orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] } } } } },
+          },
+        });
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+      return this.resolveCombo(combo);
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError) {
+        if (error.code === 'P2002') throw new ConflictException('Mã combo đã tồn tại');
+        if (error.code === 'P2034') throw new ConflictException('Dữ liệu combo vừa thay đổi, vui lòng thử lại');
+      }
+      throw error;
+    }
   }
 
   @Put(':id')
@@ -157,22 +174,12 @@ export class ComboController {
   async update(@Param('id') id: string, @Body() data: UpdateComboDto) {
     const status = readComboSellingStatus(data, true);
     if (status) return this.resolveCombo(await setComboSellingStatus(this.db, id, status));
-    const existing = await this.db.combo.findUnique({ where: { id } });
-    if (!existing) throw new NotFoundException('Combo not found');
-    if (!existing.isActive && data.isActive === true) {
-      throw new NotFoundException('Combo không tồn tại hoặc đã lưu trữ');
-    }
-
-
     validateSchedule(data);
     if(data.name!==undefined&&(typeof data.name!=='string'||!data.name.trim()||data.name.trim().length>200))throw new BadRequestException('Invalid combo name');
     if(data.desc!==undefined&&(typeof data.desc!=='string'||data.desc.length>2000))throw new BadRequestException('Invalid combo description');
     if(data.status!==undefined&&!['active','paused'].includes(data.status))throw new BadRequestException('Invalid combo status');
     if(data.discountPct!==undefined&&(!Number.isSafeInteger(data.discountPct)||data.discountPct<0||data.discountPct>100))throw new BadRequestException('Invalid combo discount');
     if(data.isActive!==undefined&&typeof data.isActive!=='boolean')throw new BadRequestException('Invalid combo active flag');
-    const effectiveStart=data.startDate!==undefined?(data.startDate?new Date(data.startDate):null):existing.startDate;
-    const effectiveEnd=data.endDate!==undefined?(data.endDate?new Date(data.endDate):null):existing.endDate;
-    if(effectiveStart&&effectiveEnd&&effectiveStart>effectiveEnd)throw new BadRequestException('Invalid combo date range');
     if (data.comboPrice!==undefined && (!Number.isSafeInteger(data.comboPrice)||data.comboPrice<=0||data.comboPrice>2_000_000_000)) throw new BadRequestException('Invalid combo price');
     if (data.items) {
       if (!Array.isArray(data.items) || data.items.length < 2 || data.items.length > 100 || data.items.some(i=>!i || typeof i.productId!=='string' || !Number.isSafeInteger(i.qty) || i.qty<1 || i.qty>99 || (i.discountPct!==undefined&&(!Number.isInteger(i.discountPct)||i.discountPct<0||i.discountPct>100)))) {
@@ -183,57 +190,89 @@ export class ComboController {
       if (productIds.length !== uniqueIds.size) {
         throw new BadRequestException('Sản phẩm trong combo không được trùng lặp');
       }
-      for (const item of data.items) {
-        const product = await this.db.product.findUnique({ where: { id: item.productId }, include:{units:{orderBy:[{sortOrder:"asc"},{id:"asc"}]}} });
-        if (!product || !product.active || product.category==='combo') throw new BadRequestException(`Sản phẩm ${item.productId} không khả dụng`);
-      }
-
     }
 
-    if (data.items || data.comboPrice !== undefined || data.status === 'active' || data.isActive === true) {
-      const effectiveItems = data.items ?? await this.db.comboItem.findMany({
-        where: { comboId: id }, select: { productId: true, qty: true, discountPct: true },
-      });
-      if (effectiveItems.length && effectiveItems.every(item => item.discountPct != null)) {
-        const configuredItems = await Promise.all(effectiveItems.map(async item => ({
-          ...item,
-          product: await this.db.product.findUniqueOrThrow({
-            where: { id: item.productId },
+    try {
+      const combo = await this.db.$transaction(async (tx) => {
+        const existing = await tx.combo.findUnique({ where: { id } });
+        if (!existing) throw new NotFoundException('Combo not found');
+        if (!existing.isActive && data.isActive === true) {
+          throw new NotFoundException('Combo không tồn tại hoặc đã lưu trữ');
+        }
+        const effectiveStart=data.startDate!==undefined?(data.startDate?new Date(data.startDate):null):existing.startDate;
+        const effectiveEnd=data.endDate!==undefined?(data.endDate?new Date(data.endDate):null):existing.endDate;
+        if(effectiveStart&&effectiveEnd&&effectiveStart>effectiveEnd)throw new BadRequestException('Invalid combo date range');
+
+        const productById = new Map<string, ComboPriceProduct>();
+        if (data.items) {
+          const products = await tx.product.findMany({
+            where: { id: { in: data.items.map(i => i.productId) } },
             include: { units: { orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] } },
-          }),
-        })));
-        assertConfiguredComboPrice(configuredItems, data.comboPrice ?? existing.comboPrice);
+          });
+          for (const product of products) productById.set(product.id, product);
+          for (const item of data.items) {
+            const product = productById.get(item.productId);
+            if (!product || !product.active || product.category==='combo') throw new BadRequestException(`Sản phẩm ${item.productId} không khả dụng`);
+          }
+        }
+
+        if (data.items || data.comboPrice !== undefined || data.status === 'active' || data.isActive === true) {
+          const effectiveItems = data.items ?? await tx.comboItem.findMany({
+            where: { comboId: id }, select: { productId: true, qty: true, discountPct: true },
+          });
+          if (effectiveItems.length && effectiveItems.every(item => item.discountPct != null)) {
+            const missingIds = effectiveItems.map(i => i.productId).filter(pid => !productById.has(pid));
+            if (missingIds.length) {
+              const extra = await tx.product.findMany({
+                where: { id: { in: missingIds } },
+                include: { units: { orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] } },
+              });
+              for (const p of extra) productById.set(p.id, p);
+            }
+            const configuredItems = effectiveItems.map(item => {
+              const product = productById.get(item.productId);
+              if (!product) throw new BadRequestException(`Sản phẩm ${item.productId} không tồn tại`);
+              return { ...item, product };
+            });
+            assertConfiguredComboPrice(configuredItems, data.comboPrice ?? existing.comboPrice);
+          }
+        }
+
+        return tx.combo.update({
+          where: { id },
+          data: {
+            name: data.name!==undefined?data.name.trim():undefined,
+            desc: data.desc,
+            status: data.status,
+            comboPrice: data.comboPrice,
+            discountPct: data.discountPct,
+            quantityLimit: data.quantityLimit,
+            startDate: data.startDate !== undefined ? (data.startDate ? new Date(data.startDate) : null) : undefined,
+            endDate: data.endDate !== undefined ? (data.endDate ? new Date(data.endDate) : null) : undefined,
+            dailyHours: data.dailyHours,
+            isActive: data.isActive,
+            items: data.items ? {
+              deleteMany: {},
+              create: data.items.map((item) => ({
+                productId: item.productId,
+                qty: item.qty || 1,
+                discountPct: item.discountPct ?? null,
+              })),
+            } : undefined,
+          },
+          include: {
+            items: { include: { product: { include: { inventory: true, units:{orderBy:[{sortOrder:"asc"},{id:"asc"}]} } } } },
+          },
+        });
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+
+      return this.resolveCombo(combo);
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2034') {
+        throw new ConflictException('Dữ liệu combo vừa thay đổi, vui lòng thử lại');
       }
+      throw error;
     }
-
-    const combo = await this.db.combo.update({
-      where: { id },
-      data: {
-        name: data.name!==undefined?data.name.trim():undefined,
-        desc: data.desc,
-        status: data.status,
-        comboPrice: data.comboPrice,
-        discountPct: data.discountPct,
-        quantityLimit: data.quantityLimit,
-        startDate: data.startDate !== undefined ? (data.startDate ? new Date(data.startDate) : null) : undefined,
-        endDate: data.endDate !== undefined ? (data.endDate ? new Date(data.endDate) : null) : undefined,
-        dailyHours: data.dailyHours,
-        isActive: data.isActive,
-        items: data.items ? {
-          deleteMany: {},
-          create: data.items.map((item) => ({
-            productId: item.productId,
-            qty: item.qty || 1,
-            discountPct: item.discountPct ?? null,
-          })),
-        } : undefined,
-      },
-      include: {
-        items: { include: { product: { include: { inventory: true, units:{orderBy:[{sortOrder:"asc"},{id:"asc"}]} } } } },
-      },
-    });
-
-    return this.resolveCombo(combo);
   }
 
   @Delete(':id')

@@ -43,6 +43,7 @@ let pendingCode='';
 let restoreTask:Promise<void>|undefined;
 export const groupRestoring=ref(false);
 let stream:AbortController|undefined;
+let pageOwnedStreamId:string|null=null;
 let refreshSequence=0;
 let reconnect:ReturnType<typeof setTimeout>|undefined;
 let reconnectDelay=1000;
@@ -51,8 +52,17 @@ function stopStream(){
  if(reconnect!==undefined)clearTimeout(reconnect);
  reconnect=undefined;
 }
+export function setGroupPageStreamOwner(id:string|null){
+ pageOwnedStreamId=id;
+ const active=activeGroup.value;
+ if(id&&active?.id===id){stopStream();return;}
+ if(!id&&active&&!stream&&reconnect===undefined&&customer.connected.value&&['OPEN','LOCKED','ORDERED'].includes(active.status)){
+  startStream(active.id);
+ }
+}
 function startStream(id:string){
  stopStream();
+ if(pageOwnedStreamId===id)return;
  const controller=new AbortController();
  stream=controller;
  void customer.streamGroupEvents(id,controller.signal,kind=>{
@@ -104,7 +114,7 @@ export function rememberGroup(next:Snapshot,{select=false}:{select?:boolean}={})
  if(isGroupFinished(next)){discardGroup(next.inviteCode);void refreshGroupHistory();return;}
  activeGroup.value=next;groupFresh.value=true;
  if(next.status==='ORDERED'&&!groupHistory.value.some(g=>g.id===next.id))void refreshGroupHistory();
- if(!stream&&reconnect===undefined&&['OPEN','LOCKED','ORDERED'].includes(next.status))startStream(next.id);
+ if(!stream&&reconnect===undefined&&pageOwnedStreamId!==next.id&&['OPEN','LOCKED','ORDERED'].includes(next.status))startStream(next.id);
  if(!['OPEN','LOCKED','ORDERED'].includes(next.status))stopStream();
  save();
 }

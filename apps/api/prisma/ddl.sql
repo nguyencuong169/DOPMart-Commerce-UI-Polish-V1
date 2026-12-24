@@ -655,3 +655,22 @@ CREATE UNIQUE INDEX "PrepaidEntry_one_issue_per_card" ON "PrepaidEntry"("cardId"
 CREATE INDEX "PrepaidEntry_cardId_createdAt_idx" ON "PrepaidEntry"("cardId","createdAt");
 CREATE INDEX "PrepaidEntry_orderId_idx" ON "PrepaidEntry"("orderId");
 -- END PREPAID_CARD_ADDITIVE_DDL
+
+-- Production performance & query-plan indexes (parity with schema.prisma)
+-- BEGIN PRODUCTION_PERFORMANCE_INDEXES
+CREATE INDEX IF NOT EXISTS "Product_active_id_idx" ON "Product"("active", "id");
+CREATE INDEX IF NOT EXISTS "SellerOrder_status_completedAt_idx" ON "SellerOrder"("status", "completedAt");
+CREATE INDEX IF NOT EXISTS "ComboItem_productId_idx" ON "ComboItem"("productId");
+CREATE INDEX IF NOT EXISTS "StaffSession_expiresAt_idx" ON "StaffSession"("expiresAt");
+CREATE INDEX IF NOT EXISTS "AuditLog_action_createdAt_idx" ON "AuditLog"("action", "createdAt");
+CREATE INDEX IF NOT EXISTS "StockReceipt_createdAt_id_idx" ON "StockReceipt"("createdAt", "id");
+CREATE INDEX IF NOT EXISTS "StockMovement_createdAt_id_idx" ON "StockMovement"("createdAt", "id");
+CREATE INDEX IF NOT EXISTS "CartItem_productId_idx" ON "CartItem"("productId");
+CREATE INDEX IF NOT EXISTS "WishlistItem_productId_idx" ON "WishlistItem"("productId");
+CREATE INDEX IF NOT EXISTS "CustomerNotification_customerId_kind_idx" ON "CustomerNotification"("customerId", "kind");
+CREATE INDEX IF NOT EXISTS "PrepaidPurchase_status_expiresAt_idx" ON "PrepaidPurchase"("status", "expiresAt");
+CREATE INDEX IF NOT EXISTS "PrepaidPurchase_planId_idx" ON "PrepaidPurchase"("planId");
+CREATE INDEX IF NOT EXISTS "PrepaidPurchase_recipientId_idx" ON "PrepaidPurchase"("recipientId");
+CREATE INDEX IF NOT EXISTS "PrepaidPurchase_confirmedByStaffId_idx" ON "PrepaidPurchase"("confirmedByStaffId");
+CREATE INDEX IF NOT EXISTS "PrepaidEntry_createdAt_id_idx" ON "PrepaidEntry"("createdAt", "id");
+-- END PRODUCTION_PERFORMANCE_INDEXES

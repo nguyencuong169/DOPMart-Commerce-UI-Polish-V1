@@ -11,16 +11,21 @@ function normalizeServerOrder(o:ServerOrder):Order {
 }
 export function rememberServerOrder(o:ServerOrder){if(!connected.value)return;const order=normalizeServerOrder(o);orderState.orders.splice(0,orderState.orders.length,order,...orderState.orders.filter(old=>old.id!==order.id));}
 let requestEpoch=0;
-watch(connected,(value)=>{if(remote&&!value){requestEpoch++;orderState.orders=[];ordersLoading.value=false;ordersError.value='';}},{flush:'sync'});
-export async function loadOrders(){
-  if(ordersLoading.value)return;
+let inFlightOrders: Promise<ServerOrder[] | undefined> | null = null;
+watch(connected,(value)=>{if(remote&&!value){requestEpoch++;inFlightOrders=null;orderState.orders=[];ordersLoading.value=false;ordersError.value='';}},{flush:'sync'});
+export function loadOrders(){
+  if(inFlightOrders)return inFlightOrders;
   const epoch=++requestEpoch;ordersLoading.value=true;ordersError.value='';
-  try{
-    const rows=await request<ServerOrder[]>('/commerce/orders');
-    if(!connected.value||epoch!==requestEpoch)return;
-    orderState.orders.splice(0,orderState.orders.length,...rows.map(normalizeServerOrder));
-    return rows;
-  }catch{if(epoch===requestEpoch)ordersError.value='Chưa tải được đơn hàng. Vui lòng thử lại.';}
-  finally{if(epoch===requestEpoch)ordersLoading.value=false;}
+  const task=(async()=>{
+    try{
+      const rows=await request<ServerOrder[]>('/commerce/orders');
+      if(!connected.value||epoch!==requestEpoch)return;
+      orderState.orders.splice(0,orderState.orders.length,...rows.map(normalizeServerOrder));
+      return rows;
+    }catch{if(epoch===requestEpoch)ordersError.value='Chưa tải được đơn hàng. Vui lòng thử lại.';}
+    finally{if(epoch===requestEpoch){ordersLoading.value=false;inFlightOrders=null;}}
+  })();
+  inFlightOrders=task;
+  return task;
 }
 export const useOrdersStore = defineStore('orders', () => ({ orderState, loadOrders, ordersLoading, ordersError }));

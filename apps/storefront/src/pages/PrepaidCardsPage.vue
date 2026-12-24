@@ -88,14 +88,20 @@ function forgetClaim() {
 function readClaim() {
   try { return sessionStorage.getItem(giftKey) ?? ""; } catch { return ""; }
 }
+let claimPreviewAbort: AbortController | null = null;
 async function readGiftValue(code: string) {
   const current = ++claimEpoch;
+  claimPreviewAbort?.abort();
+  claimPreviewAbort = null;
   giftValue.value = undefined;
   if (!code) return;
+  const controller = new AbortController();
+  claimPreviewAbort = controller;
   try {
-    const result = await customer.request<{ faceValue: number }>("/commerce/prepaid/claim-preview", "POST", { code });
+    const result = await customer.request<{ faceValue: number }>("/commerce/prepaid/claim-preview", "POST", { code }, controller.signal);
     if (alive && current === claimEpoch && Number.isSafeInteger(result?.faceValue)) giftValue.value = result.faceValue;
   } catch { /* do not clear a code on transport error; claim shows explicit errors */ }
+  finally { if (claimPreviewAbort === controller) claimPreviewAbort = null; }
 }
 watch(() => route.hash, hash => {
   const incoming = parsePrepaidGiftFragment(hash);
@@ -242,7 +248,7 @@ onMounted(() => {
   window.addEventListener('dop:prepaid-notification-open', followTarget);
 });
 onBeforeUnmount(() => {
-  alive = false; ++epoch; ++claimEpoch;
+  alive = false; ++epoch; ++claimEpoch; claimPreviewAbort?.abort(); claimPreviewAbort = null;
   stopEvents?.(); clearTimeout(refreshTimer); clearInterval(pollTimer);
   window.removeEventListener('focus', requestLiveRefresh);
   document.removeEventListener('visibilitychange', requestLiveRefresh);

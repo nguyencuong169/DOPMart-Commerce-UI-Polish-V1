@@ -58,7 +58,7 @@ async function connected(prefix,token){
     assert(n>from,'No scoped realtime event for '+prefix);
   };
   await updated(0);
-  return {updated,count:()=>n};
+  return {updated,count:()=>n,close:()=>stop.abort()};
 }
 const ownerEmail='customer03@dopmart.vn';
 const owner=(await call('/customer/login','POST',{email:ownerEmail,password:seededPassword(ownerEmail)})).token;
@@ -70,6 +70,21 @@ try {
     connected('/commerce',buyer),connected('/commerce',owner),connected('/admin',admin),
     connected('/commerce',member),connected('/commerce',unrelated),
   ]);
+  // The existing unrelated member stream occupies one slot. Four additional
+  // tabs are permitted, the sixth is rejected, and disconnect releases capacity.
+  const extraStreams=await Promise.all(Array.from({length:4},()=>connected('/commerce',unrelated)));
+  try {
+    const refused=await fetch(root+'/commerce/notifications/events',{
+      signal:AbortSignal.timeout(5000),headers:{Authorization:'Bearer '+unrelated,Accept:'text/event-stream'},
+    });
+    assert.equal(refused.status,429,'Sixth stream for the same owner must be rejected');
+    await refused.body?.cancel();
+    extraStreams.pop().close();
+    await wait(300);
+    const replacement=await connected('/commerce',unrelated);
+    replacement.close();
+    console.log('PASS scoped SSE cap and capacity release on disconnect.');
+  } finally { for(const stream of extraStreams)stream.close(); }
   async function add(sku,unit){return call('/commerce/cart/'+sku,'PUT',{unitId:unit,quantity:1},buyer);}
   async function checkout(groupPath='',opts={}){
     const pre='/commerce'+groupPath;

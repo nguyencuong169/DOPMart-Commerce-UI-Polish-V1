@@ -4,7 +4,7 @@
 -- Scope:
 --   - 7 standard Categories (kept from local catalog taxonomy)
 --   - 4 Staff accounts: 1 SUPER_ADMIN (dop_admin) + 3 STORE_MANAGER
---     (DOP_CuongNH, DOP_AnhNTT, DOP_AnhLTN)
+--     (Hùng Cường, Tú Anh, Ngọc Ánh)
 --   - 3 Customer accounts: CuongNH_user, AnhNTT_user, AnhLTN_user
 --   - 16 active Products (from 3 pilot orders, excluding crossed-out 51029 & 03507)
 --   - 17 ProductUnits (multi-unit box + 4-pack for TH true MILK Hilo 180ml)
@@ -37,10 +37,10 @@ SELECT
   current_setting('dopmart.prod_password_hashes', true)::jsonb ->> email,
   active
 FROM (VALUES
-  ('prod-staff-super',   'dop_admin@dopmart.vn',    'dop_admin',   'SUPER_ADMIN',   true),
-  ('prod-staff-cuongnh', 'dop_cuongnh@dopmart.vn',  'DOP_CuongNH', 'STORE_MANAGER', true),
-  ('prod-staff-anhntt',  'dop_anhntt@dopmart.vn',   'DOP_AnhNTT',  'STORE_MANAGER', true),
-  ('prod-staff-anhltn',  'dop_anhltn@dopmart.vn',   'DOP_AnhLTN',  'STORE_MANAGER', true)
+  ('prod-staff-super',   'dop_admin@dopmart.vn',    'DOP Mart · Quản trị hệ thống', 'SUPER_ADMIN',   true),
+  ('prod-staff-cuongnh', 'dop_cuongnh@dopmart.vn',  'Hùng Cường', 'STORE_MANAGER', true),
+  ('prod-staff-anhntt',  'dop_anhntt@dopmart.vn',   'Tú Anh', 'STORE_MANAGER', true),
+  ('prod-staff-anhltn',  'dop_anhltn@dopmart.vn',   'Ngọc Ánh', 'STORE_MANAGER', true)
 ) AS staff(id, email, name, role, active)
 ON CONFLICT ("email") DO NOTHING;
 
@@ -266,13 +266,31 @@ JOIN "StockReceipt" r ON r.id = l."receiptId"
 ON CONFLICT ("id") DO NOTHING;
 
 -- BEGIN PREPAID_CARD_PRODUCTION_DML
--- Drafts only. Do not duplicate existing denominations, change live prices or issue credit.
+-- Active default offers. No paid purchases, card credit or sales are seeded.
+-- Keep existing prices and other offers. Serialize this block with plan writes.
+LOCK TABLE "PrepaidPlan" IN SHARE ROW EXCLUSIVE MODE;
 INSERT INTO "PrepaidPlan" ("id","name","faceValue","price","active")
-SELECT seed.id, seed.name, seed.face, seed.price, false
+SELECT seed.id, seed.name, seed.face, seed.price, true
 FROM (VALUES
+  ('prod-prepaid-100','Thẻ trả trước 100.000đ',100000,100000),
   ('prod-prepaid-200','Thẻ trả trước 200.000đ',200000,190000),
-  ('prod-prepaid-300','Thẻ trả trước 300.000đ',300000,280000)
+  ('prod-prepaid-300','Thẻ trả trước 300.000đ',300000,280000),
+  ('prod-prepaid-500','Thẻ trả trước 500.000đ',500000,500000),
+  ('prod-prepaid-1000','Thẻ trả trước 1.000.000đ',1000000,1000000)
 ) AS seed(id,name,face,price)
 WHERE NOT EXISTS (SELECT 1 FROM "PrepaidPlan" p WHERE p."faceValue"=seed.face)
 ON CONFLICT ("id") DO NOTHING;
+
+-- Enable the two legacy production seed drafts. Do not undo a deliberate
+-- Admin disable, change prices, or enable a duplicate denomination.
+UPDATE "PrepaidPlan" p
+SET active = true
+WHERE (p.id,p."faceValue") IN (('prod-prepaid-200',200000),('prod-prepaid-300',300000))
+  AND NOT p.active
+  AND NOT EXISTS (
+    SELECT 1 FROM "AuditLog" a WHERE a.action = 'PREPAID_PLAN_ACTIVE:' || p.id || ':false'
+  )
+  AND NOT EXISTS (
+    SELECT 1 FROM "PrepaidPlan" other WHERE other."faceValue"=p."faceValue" AND other.active AND other.id<>p.id
+  );
 -- END PREPAID_CARD_PRODUCTION_DML

@@ -15,7 +15,7 @@
 
 ## Cài đặt an toàn
 
-- Demo PostgreSQL riêng, trống hoặc đã xác nhận là demo: dùng `npm run db:setup` như hiện tại. Bốn gói 200.000đ, 300.000đ, 500.000đ và 1.000.000đ được seed ở phần `PREPAID_CARD_DEMO_DML`; không seed số dư khách.
+- Demo PostgreSQL riêng, trống hoặc đã xác nhận là demo: dùng `npm run db:setup` như hiện tại. Năm gói 100.000đ, 200.000đ, 300.000đ, 500.000đ và 1.000.000đ được seed ở phần `PREPAID_CARD_DEMO_DML`; không seed số dư khách.
 - Với DB đang vận hành: sao lưu và diễn tập trên bản sao trước. Chỉ áp dụng **một lần**, trong transaction, các câu SQL giữa `BEGIN PREPAID_CARD_ADDITIVE_DDL` và `END PREPAID_CARD_ADDITIVE_DDL` của `apps/api/prisma/ddl.sql`. Kiểm tra schema rồi mới build/deploy API và các UI cùng bản. **Không chạy db:setup hoặc toàn bộ DDL/DML trên DB đang vận hành.** Tạo hoặc kích hoạt các gói thật qua trang quản trị sau khi chốt điều khoản và quy trình đối soát; seed demo không phải bước bắt buộc trên DB thật.
 - Duy trì `PREPAID_CLAIM_SECRET` đủ dài và đồng nhất giữa các bản chạy API (nếu không đặt, dùng `JWT_SECRET`). Không đưa mã/link nhận lên nhật ký. Nếu đổi secret, người mua có thể mở lại link mới của thẻ tặng chưa nhận.
 
@@ -38,8 +38,8 @@
 
 ### Nạp gói thẻ và đối soát sau triển khai
 
-- DDL khởi tạo chung ở apps/api/prisma/ddl.sql. Local dùng dml.sql (hai gói mở bán); production mới dùng dml.production.sql (hai gói nháp, active=false). Không cấp thẻ hoặc tạo số dư từ dữ liệu khởi tạo.
+- DDL khởi tạo chung ở apps/api/prisma/ddl.sql. Local dùng dml.sql và production mới dùng dml.production.sql; cả hai có năm gói đang mở bán. Không cấp thẻ hoặc tạo số dư từ dữ liệu khởi tạo.
 - Với DB đang có bảng thẻ cũ, tạm dừng ghi và sao lưu trước khi chạy prepaid-lifecycle.sql một lần. Nếu schema đã nâng cấp, bỏ qua migration. Khi cần nạp gói còn thiếu, chỉ chạy phần BEGIN PREPAID_CARD_DEMO_DML đến END PREPAID_CARD_DEMO_DML trên local hoặc BEGIN PREPAID_CARD_PRODUCTION_DML đến END PREPAID_CARD_PRODUCTION_DML trên production. Không nạp toàn bộ dữ liệu mẫu vào DB đang hoạt động.
-- Kiểm tra mệnh giá, giá bán và trạng thái hiện có. Các gói cùng mệnh giá không bị ghi đè. Chỉ mở bán trong Admin sau khi xác nhận giá và diễn tập thanh toán. Trên DB cũ đã có gói hoạt động, trạng thái hiện tại được giữ nguyên.
+- Kiểm tra mệnh giá, giá bán và trạng thái hiện có. Các gói cùng mệnh giá không bị ghi đè. Production seed mới mở bán cả năm gói. Trên DB hiện có, chỉ mở lại hai gói nháp seed cũ nếu Admin chưa chủ động tắt và chưa có gói hoạt động cùng mệnh giá. Giữ nguyên giá và quyết định tắt của Admin.
 
-Hai gói demo 500.000đ và 1.000.000đ có giá mua bằng mệnh giá. Với production, tạo hai gói này trong Admin nếu còn thiếu, đối chiếu điều khoản rồi mới bật bán. Bản cập nhật không thay đổi seed production, giá của gói hiện có hay số dư khách.
+Ba gói 100.000đ, 500.000đ và 1.000.000đ có giá mua bằng mệnh giá; 200.000đ giá 190.000đ và 300.000đ giá 280.000đ. Để thêm gói thiếu vào DB production đang vận hành, sao lưu, dừng API rồi chạy `npm run db:seed:production -- --sync`. Không chạy reset; không phát hành thẻ hay thay đổi số dư khách.

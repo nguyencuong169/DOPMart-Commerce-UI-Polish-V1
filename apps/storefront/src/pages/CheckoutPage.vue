@@ -238,8 +238,11 @@ void customer
         (addressFailure.value =
           "Chưa tải được địa chỉ đã lưu. Bạn vẫn có thể nhập địa chỉ mới."),
     );
+let quoteAbort: AbortController | null = null;
 function invalidateQuote() {
   quoteSequence++;
+  quoteAbort?.abort();
+  quoteAbort = null;
   activeQuoteKey = "";
   serverQuote.value = null;
   quoteBusy.value = false;
@@ -258,6 +261,9 @@ async function preview(requestedCode = appliedCode.value, sellerVoucherCodes = a
   const prepaid = supportsPrepaid ? usePrepaid.value : undefined;
   const key = JSON.stringify([signature.value, code, automatic, sellerVoucherCodes, prepaid]);
   if (quoteBusy.value && activeQuoteKey === key) return;
+  quoteAbort?.abort();
+  const controller = new AbortController();
+  quoteAbort = controller;
   activeQuoteKey = key;
   const seq = ++quoteSequence;
   const ids = selected.value.map((i) => i.id);
@@ -271,6 +277,7 @@ async function preview(requestedCode = appliedCode.value, sellerVoucherCodes = a
       { productIds: ids, code: code || undefined, autoVoucher: automatic,
         ...(Object.keys(sellerVoucherCodes).length ? {sellerVoucherCodes} : {}),
         ...(prepaid === undefined ? {} : {usePrepaid: prepaid}) },
+      controller.signal,
     );
     if (seq === quoteSequence) {
       if (hasPartner.value && !hasMatchingSellerBreakdown(result, sellerGroups.value.map(group => group.storeId))) {
@@ -309,6 +316,7 @@ async function preview(requestedCode = appliedCode.value, sellerVoucherCodes = a
          : "Chưa tính được tổng tiền. Vui lòng thử lại.");
     }
   } finally {
+    if (quoteAbort === controller) quoteAbort = null;
     if (seq === quoteSequence) {
       quoteBusy.value = false;
       activeQuoteKey = "";
@@ -358,6 +366,8 @@ function applySellerVouchers(event?: KeyboardEvent) {
 }
 onUnmounted(() => {
   quoteSequence++;
+  quoteAbort?.abort();
+  quoteAbort = null;
 });
 async function applyVoucher() {
   if (submitting.value || quoteBusy.value || reviewRequired.value) return;

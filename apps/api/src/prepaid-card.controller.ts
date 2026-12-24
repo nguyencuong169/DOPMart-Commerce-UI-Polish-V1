@@ -7,7 +7,7 @@ import { Prisma, type PrepaidEntry } from '@prisma/client';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { RequireRoles, StaffGuard } from './auth';
 import { PrismaService } from './prisma.service';
-import { RateLimiter } from './rate-limit';
+import { RateLimiter, clientIp } from './rate-limit';
 import { publishCustomerInbox, publishDashboardChanges, publishStaffInbox } from './notification-events';
 import { moneyText, prepaidHref, prepaidManagerRoles, prepaidRequestKind } from './notifications';
 import { digest } from './security';
@@ -148,8 +148,11 @@ const linkLifetime=linkDays*86400000;
 function signatureId(id:string,revision:number) {
   return revision ? id+':'+revision : id;
 }
+const pendingExpiry = new WeakMap<PrismaService, Promise<void>>();
 async function expirePending(db:PrismaService){
-  return db.$transaction(async tx=>{
+  const existing = pendingExpiry.get(db);
+  if (existing) return existing;
+  const task: Promise<void> = db.$transaction(async tx=>{
     const expired=await tx.prepaidPurchase.updateManyAndReturn({
       where:{status:'PENDING',expiresAt:{lte:new Date()}},data:{status:'EXPIRED'},
       select:{id:true,faceValue:true,price:true,buyerCustomerId:true},
@@ -163,7 +166,9 @@ async function expirePending(db:PrismaService){
     }
     if(changed)await publishPrepaidManagerInbox(tx);
     await publishDashboardChanges(tx,'prepaid');
-  });
+  }).finally(() => { if (pendingExpiry.get(db) === task) pendingExpiry.delete(db); });
+  pendingExpiry.set(db, task);
+  return task;
 }
 function purchaseDto(p:Purchase, showUnclaimedGift=false) {
   return {
@@ -307,8 +312,8 @@ export class PrepaidCardController {
   }
 
   @Post('claim-preview')
-  async claimPreview(@Body() body:unknown,@Req() req:{socket?:{remoteAddress?:string}}){
-    limit(this.claimLimit,'preview:'+(req.socket?.remoteAddress??'unknown'));
+  async claimPreview(@Body() body:unknown,@Req() req:{ip?:string;socket?:{remoteAddress?:string}}){
+    limit(this.claimLimit,'preview:'+clientIp(req));
     const {purchaseId,revision} = await parseClaim(this.db,body);
     const card = await this.db.prepaidCard.findFirst({
       where:{purchaseId,revision,suspended:false,reversed:false,ownerCustomerId:null,purchase:{status:'CONFIRMED',mode:'gift'}},
@@ -439,6 +444,9 @@ export class PrepaidCardAdminController {
       if(reverse)await tx.prepaidEntry.create({data:{cardId:id,kind:'REVERSAL',amount:-c.faceValue}});
       await tx.auditLog.create({data:{staffId:req.staff.id,action:'PREPAID_'+operation.toUpperCase()+':'+id+':'+reason.trim()}});
       return {ok:true};
+    },{isolationLevel:'Serializable'}).catch(error=>{
+      if(dbCode(error)==='P2034')throw new ConflictException('Trạng thái thẻ vừa thay đổi. Vui lòng tải lại.');
+      throw error;
     });
   }
 

@@ -5,7 +5,7 @@ import {ProductImageStorage} from './product-image-storage';
 import {CategoryImageStorage} from './category-image-storage';
 import {ApiBearerAuth,ApiTags} from '@nestjs/swagger';
 import {PrismaService} from './prisma.service';
-import type { Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import {StaffGuard,RequireRoles} from './auth';
 import {COMBO_PREFIX} from './combo-domain';
 import {adminManagedStock, requireAdminManagedStock, requireLegacyPartnerTarget} from './admin-managed-stock';
@@ -392,16 +392,24 @@ export class InventoryController {
  @Delete('categories/:id')
  @RequireRoles(...managers)
  async removeCategory(@Param('id') id:string,@Req() req:any) {
-  const previous = await this.db.$transaction(async tx => {
-   await this.lockCategoryImages(tx);
-   if (await tx.product.count({ where: { category: id } })) throw new ConflictException('Category in use');
-   const current = await tx.category.findUnique({ where: { id }, select: { icon: true } });
-   if (!current) throw new NotFoundException();
-   await tx.category.delete({ where: { id } });
-   await tx.auditLog.create({ data: { staffId: req.staff.id, action: 'CATEGORY_DELETE:' + id } });
-   await publishDashboardChanges(tx,'stock');
-   return current.icon;
-  });
+  let previous: string | null;
+  try {
+   previous = await this.db.$transaction(async tx => {
+    await this.lockCategoryImages(tx);
+    if (await tx.product.count({ where: { category: id } })) throw new ConflictException('Category in use');
+    const current = await tx.category.findUnique({ where: { id }, select: { icon: true } });
+    if (!current) throw new NotFoundException();
+    await tx.category.delete({ where: { id } });
+    await tx.auditLog.create({ data: { staffId: req.staff.id, action: 'CATEGORY_DELETE:' + id } });
+    await publishDashboardChanges(tx,'stock');
+    return current.icon;
+   });
+  } catch (error) {
+   if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') {
+    throw new ConflictException('Category in use');
+   }
+   throw error;
+  }
   await this.releaseCategoryImage(previous);
   return { ok: true };
  }

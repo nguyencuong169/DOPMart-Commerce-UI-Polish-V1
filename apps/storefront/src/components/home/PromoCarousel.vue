@@ -72,14 +72,25 @@ function goToSlide(i: number) {
   current.value = i;
 }
 function startTimer() {
+  if (timer || document.hidden) return;
   timer = setInterval(nextSlide, 5000);
 }
 function stopTimer() {
   if (timer) clearInterval(timer);
   timer = null;
 }
-onMounted(() => startTimer());
-onBeforeUnmount(() => stopTimer());
+function handleVisibility() {
+  if (document.hidden) stopTimer();
+  else startTimer();
+}
+onMounted(() => {
+  startTimer();
+  document.addEventListener("visibilitychange", handleVisibility);
+});
+onBeforeUnmount(() => {
+  stopTimer();
+  document.removeEventListener("visibilitychange", handleVisibility);
+});
 </script>
 <template>
   <section class="section-block" id="promo-carousel" aria-labelledby="promo-carousel-heading">

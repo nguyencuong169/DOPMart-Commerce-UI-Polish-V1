@@ -316,9 +316,15 @@ export class PartnerStoreAdminController {
       if (expectedStatus && existing.status !== expectedStatus) {
         throw new ConflictException('Trạng thái gian hàng vừa được thay đổi ở phiên khác. Vui lòng tải lại trước khi lưu.');
       }
-      const row = await tx.partnerStore.update({
-        where: { id },
+      const changed = await tx.partnerStore.updateMany({
+        where: { id, status: existing.status, ownerCustomerId: null },
         data: payload,
+      });
+      if (changed.count !== 1) {
+        throw new ConflictException('Trạng thái gian hàng vừa được thay đổi ở phiên khác. Vui lòng tải lại trước khi lưu.');
+      }
+      const row = await tx.partnerStore.findUniqueOrThrow({
+        where: { id },
         include: {
           products: {
             where: { NOT: { id: { startsWith: COMBO_PREFIX } } },
@@ -385,27 +391,34 @@ export class PartnerStoreAdminController {
   @RequireRoles(...MANAGERS)
   async remove(@Param('id') rawId: string, @Req() req: { staff: { id: string } }) {
     const id = validatePartnerStoreId(rawId);
-    await this.db.$transaction(
-      async (tx) => {
-        const existing = await tx.partnerStore.findUnique({ where: { id } });
-        if (!existing) throw new NotFoundException('Không tìm thấy gian hàng.');
-        if (existing.ownerCustomerId || await tx.sellerOrder.count({ where: { partnerStoreId: id } }) ||
-            await tx.partnerVoucher.count({ where: { partnerStoreId: id } })) {
-          throw new ConflictException('Không thể xóa gian hàng đã gắn tài khoản hoặc phát sinh lịch sử. Hãy lưu trữ gian hàng.');
-        }
-        const linked = await tx.product.count({ where: { partnerStoreId: id } });
-        if (linked > 0) {
-          throw new ConflictException(
-            `Gian hàng “${existing.name}” còn ${linked} sản phẩm liên kết (kể cả SKU đã ngừng bán). Hãy gỡ liên kết các SKU hoặc chuyển gian hàng sang trạng thái Tạm nghỉ / Lưu trữ.`,
-          );
-        }
-        await tx.partnerStore.delete({ where: { id } });
-        await tx.auditLog.create({
-          data: { staffId: req.staff.id, action: `PARTNER_STORE_DELETE:${id}` },
-        });
-      },
-      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
-    );
+    try {
+      await this.db.$transaction(
+        async (tx) => {
+          const existing = await tx.partnerStore.findUnique({ where: { id } });
+          if (!existing) throw new NotFoundException('Không tìm thấy gian hàng.');
+          if (existing.ownerCustomerId || await tx.sellerOrder.count({ where: { partnerStoreId: id } }) ||
+              await tx.partnerVoucher.count({ where: { partnerStoreId: id } })) {
+            throw new ConflictException('Không thể xóa gian hàng đã gắn tài khoản hoặc phát sinh lịch sử. Hãy lưu trữ gian hàng.');
+          }
+          const linked = await tx.product.count({ where: { partnerStoreId: id } });
+          if (linked > 0) {
+            throw new ConflictException(
+              `Gian hàng “${existing.name}” còn ${linked} sản phẩm liên kết (kể cả SKU đã ngừng bán). Hãy gỡ liên kết các SKU hoặc chuyển gian hàng sang trạng thái Tạm nghỉ / Lưu trữ.`,
+            );
+          }
+          await tx.partnerStore.delete({ where: { id } });
+          await tx.auditLog.create({
+            data: { staffId: req.staff.id, action: `PARTNER_STORE_DELETE:${id}` },
+          });
+        },
+        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      );
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && (error.code === 'P2034' || error.code === 'P2003')) {
+        throw new ConflictException('Dữ liệu gian hàng vừa thay đổi hoặc còn liên kết. Vui lòng tải lại và thử lại.');
+      }
+      throw error;
+    }
     return { ok: true };
   }
 }

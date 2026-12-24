@@ -6,7 +6,8 @@ import { advanceSellerOrder, refreshParentOrder } from './seller-fulfillment';
 import { combinedSellerStatus, buildSellerBuckets, sellerKeyOf, type SellerIdentity } from './seller-checkout-domain';
 import { effectivePromotionUsage, publicVoucherCard, voucherUsage } from './voucher-catalog';
 import { lineIdentity, resolveSaleUnit, type SellableProduct } from './sale-unit';
-import { merge, of, interval, filter, map, takeUntil, timer, concatMap, takeWhile } from "rxjs";
+import { merge, of, interval, filter, map, takeUntil, timer, concatMap, takeWhile, finalize } from "rxjs";
+import { SseConnectionLimiter } from "./rate-limit";
 import { invalidateGroup, groupInvalidations } from "./group-order-events";
 import {
   Controller,
@@ -27,6 +28,8 @@ import {
   ConflictException,
   UnauthorizedException,
   NotFoundException,
+  HttpException,
+  HttpStatus,
 } from "@nestjs/common";
 import { PrismaService } from "./prisma.service";
 import { DOP_APP_ORDER_SOURCE, adminOrderIncludes, loadAdminOrderWorklist, type AdminOrderRecord } from "./admin-order-worklist";
@@ -63,7 +66,7 @@ import {
   managedComboId,
   cartProductIdFromSelectionKey,
 } from "./combo-domain";
-import { ensureComboReference, findCombo } from "./combo-offers";
+import { ensureComboReference, findCombo, findCombosByIds } from "./combo-offers";
 import { partnerStoreIsOpen, publicPartnerStoreSummary, type PartnerStoreStateLike } from "./partner-store";
 function selection(b: any) {
   if (b?.productIds === undefined) return {};
@@ -465,18 +468,18 @@ export class CommerceController {
       where: { customerId: await this.customer(h) },
       include: { product: true },
     });
-    return (
-      await Promise.all(
-        rows.map(async (row) => {
-          const id = managedComboId(row.productId);
-          if (id === null) return row.product.active ? { ...row, product: sanitizePublicProduct(row.product) } : null;
-          const c = await findCombo(this.db, id);
-          return c && comboIsVisible(c)
-            ? { ...row, product: comboProduct(c) }
-            : null;
-        }),
-      )
-    ).filter((row) => row !== null);
+    const comboIds = rows.map(row => managedComboId(row.productId)).filter((id): id is string => id !== null);
+    const combosById = await findCombosByIds(this.db, comboIds);
+    return rows
+      .map((row) => {
+        const id = managedComboId(row.productId);
+        if (id === null) return row.product.active ? { ...row, product: sanitizePublicProduct(row.product) } : null;
+        const c = combosById.get(id);
+        return c && comboIsVisible(c)
+          ? { ...row, product: comboProduct(c) }
+          : null;
+      })
+      .filter((row) => row !== null);
   }
   @Put("wishlist/:id") async favorite(
     @Headers("authorization") h: string,
@@ -610,49 +613,49 @@ export class CommerceController {
       where: { customerId: await this.customer(h) },
       include: { product: { include: { inventory: true, partnerStore: true, units: { orderBy: { sortOrder: "asc" } } } } },
     });
-    return Promise.all(
-      rows.map(async (row) => {
-        const id = managedComboId(row.productId);
-        if (id === null) {
-          const unit = resolveSaleUnit(row.product,row.unitId);
-          const multiplier = unit?.multiplier ?? 1;
-          const storeOpen = !row.product.partnerStore || partnerStoreIsOpen(row.product.partnerStore, now);
-          const availableBase = row.product.active && unit && storeOpen
-            ? Math.max(0, (row.product.inventory?.quantity ?? 0) - (row.product.inventory?.reservedQuantity ?? 0))
-            : 0;
-          const availableInUnit = Math.floor(availableBase / multiplier);
-          const effectivePrice = unit?.price ?? row.product.price;
-          const effectiveOldPrice = unit?.oldPrice ?? row.product.oldPrice;
+    const comboIds = rows.map(row => managedComboId(row.productId)).filter((id): id is string => id !== null);
+    const combosById = await findCombosByIds(this.db, comboIds);
+    return rows.map((row) => {
+      const id = managedComboId(row.productId);
+      if (id === null) {
+        const unit = resolveSaleUnit(row.product,row.unitId);
+        const multiplier = unit?.multiplier ?? 1;
+        const storeOpen = !row.product.partnerStore || partnerStoreIsOpen(row.product.partnerStore, now);
+        const availableBase = row.product.active && unit && storeOpen
+          ? Math.max(0, (row.product.inventory?.quantity ?? 0) - (row.product.inventory?.reservedQuantity ?? 0))
+          : 0;
+        const availableInUnit = Math.floor(availableBase / multiplier);
+        const effectivePrice = unit?.price ?? row.product.price;
+        const effectiveOldPrice = unit?.oldPrice ?? row.product.oldPrice;
 
-          return {
-            ...row,
-            unitName: unit?.name ?? row.product.unit,
-            unitMultiplier: multiplier,
-            unitPrice: effectivePrice,
-            availableUnitStock: availableInUnit,
-            unit: unit ?? null,
-            product: {
-              ...sanitizePublicProduct(row.product),
-              partnerStore: row.product.partnerStore ? publicPartnerStoreSummary(row.product.partnerStore, now) : null,
-              imagePath: unit?.imagePath ?? (unit?.id===resolveSaleUnit(row.product)?.id ? row.product.imagePath : null),
-              price: effectivePrice,
-              oldPrice: effectiveOldPrice,
-              inventory: {
-                quantity: row.product.active ? (row.product.inventory?.quantity ?? 0) : 0,
-                availableQuantity: availableBase,
-              },
-            },
-          };
-        }
-        const c = await findCombo(this.db, id);
         return {
           ...row,
-          product: c
-            ? comboProduct(c)
-            : { ...sanitizePublicProduct(row.product), active: false, inventory: { quantity: 0 } },
+          unitName: unit?.name ?? row.product.unit,
+          unitMultiplier: multiplier,
+          unitPrice: effectivePrice,
+          availableUnitStock: availableInUnit,
+          unit: unit ?? null,
+          product: {
+            ...sanitizePublicProduct(row.product),
+            partnerStore: row.product.partnerStore ? publicPartnerStoreSummary(row.product.partnerStore, now) : null,
+            imagePath: unit?.imagePath ?? (unit?.id===resolveSaleUnit(row.product)?.id ? row.product.imagePath : null),
+            price: effectivePrice,
+            oldPrice: effectiveOldPrice,
+            inventory: {
+              quantity: row.product.active ? (row.product.inventory?.quantity ?? 0) : 0,
+              availableQuantity: availableBase,
+            },
+          },
         };
-      }),
-    );
+      }
+      const c = combosById.get(id);
+      return {
+        ...row,
+        product: c
+          ? comboProduct(c)
+          : { ...sanitizePublicProduct(row.product), active: false, inventory: { quantity: 0 } },
+      };
+    });
   }
   @Put("cart/:id") async set(
     @Headers("authorization") h: string,
@@ -780,8 +783,9 @@ export class CommerceController {
       quantity: number;
       unitPrice: number;
     }[] = [];
+    const managedCombos = await findCombosByIds(tx, [...managed.keys()]);
     for (const [id, qty] of managed) {
-      const c = await findCombo(tx, id);
+      const c = managedCombos.get(id);
       if (!c) throw new ConflictException("Combo unavailable");
       try {
         lines.push(
@@ -836,33 +840,33 @@ export class CommerceController {
 
   private async decorateGroupItems(items: any[]) {
     const now = new Date();
-    return Promise.all(
-      items.map(async (item) => {
-        const comboId = managedComboId(item.productId);
-        if (comboId === null) {
-          const sale=resolveSaleUnit(item.product,item.unitId);
-          const {units:_units,...product}=item.product;
-          const storeOpen=!product.partnerStore||partnerStoreIsOpen(product.partnerStore,now);
-          return {...item,unitMultiplier:sale?.multiplier??null,availableUnitStock:sale&&storeOpen?Math.floor(Math.max(0,(product.inventory?.quantity??0)-(product.inventory?.reservedQuantity??0))/sale.multiplier):0,product:{
-            ...product,
-            partnerStore:product.partnerStore?publicPartnerStoreSummary(product.partnerStore,now):null,
-            active:product.active&&!!sale&&storeOpen,price:sale?.price??product.price,
-            unit:sale?.name??product.unit,imagePath:sale?.imagePath??product.imagePath,
-          }};
-        }
-        const combo = await findCombo(this.db, comboId);
-        return combo && comboIsVisible(combo)
-          ? { ...item, product: comboProduct(combo) }
-          : {
-              ...item,
-              product: {
-                ...item.product,
-                active: false,
-                inventory: { quantity: 0 },
-              },
-            };
-      }),
-    );
+    const comboIds = items.map(item => managedComboId(item.productId)).filter((id): id is string => id !== null);
+    const combosById = await findCombosByIds(this.db, comboIds);
+    return items.map((item) => {
+      const comboId = managedComboId(item.productId);
+      if (comboId === null) {
+        const sale=resolveSaleUnit(item.product,item.unitId);
+        const {units:_units,...product}=item.product;
+        const storeOpen=!product.partnerStore||partnerStoreIsOpen(product.partnerStore,now);
+        return {...item,unitMultiplier:sale?.multiplier??null,availableUnitStock:sale&&storeOpen?Math.floor(Math.max(0,(product.inventory?.quantity??0)-(product.inventory?.reservedQuantity??0))/sale.multiplier):0,product:{
+          ...product,
+          partnerStore:product.partnerStore?publicPartnerStoreSummary(product.partnerStore,now):null,
+          active:product.active&&!!sale&&storeOpen,price:sale?.price??product.price,
+          unit:sale?.name??product.unit,imagePath:sale?.imagePath??product.imagePath,
+        }};
+      }
+      const combo = combosById.get(comboId);
+      return combo && comboIsVisible(combo)
+        ? { ...item, product: comboProduct(combo) }
+        : {
+            ...item,
+            product: {
+              ...item.product,
+              active: false,
+              inventory: { quantity: 0 },
+            },
+          };
+    });
   }
   private async groupView(id: string, customerId: string) {
     const group = await this.db.groupOrder.findUnique({
@@ -987,8 +991,9 @@ export class CommerceController {
         unitName:sale.name,unitId:sale.id||null,unitMultiplier:sale.multiplier});
 
     }
+    const groupCombos = await findCombosByIds(tx, [...managed.keys()]);
     for (const [comboId, quantity] of managed) {
-      const combo = await findCombo(tx, comboId);
+      const combo = groupCombos.get(comboId);
       if (!combo) throw new ConflictException("Combo unavailable");
       try {
         lines.push(
@@ -1243,12 +1248,17 @@ export class CommerceController {
     invalidateGroup(id);
     return this.groupView(id,customerId);
   }
+  private readonly groupSseLimiter = new SseConnectionLimiter(5, 500);
   @Sse("group-orders/:id/events")
   @Header("X-Accel-Buffering", "no")
   async groupEvents(@Headers("authorization") h:string,@Param("id") id:string){
     const customerId=await this.customer(h);
     const member=await this.db.groupOrderMember.findUnique({where:{groupId_customerId:{groupId:id,customerId}}});
     if(!member)throw new UnauthorizedException("Join this group first");
+    const ownerKey=`group:${customerId}`;
+    if(!this.groupSseLimiter.acquire(ownerKey)){
+      throw new HttpException("Quá nhiều kết nối nhóm đang mở.", HttpStatus.TOO_MANY_REQUESTS);
+    }
     const hash=digest(h.slice(7));
     return merge(
       of("sync"),
@@ -1257,11 +1267,13 @@ export class CommerceController {
     ).pipe(
       concatMap(async kind=>{
         const session=await this.db.customerSession.findUnique({where:{hash}});
-        return session && session.customerId===customerId && session.expiresAt>new Date()?kind:null;
+        if(!session || session.customerId!==customerId || session.expiresAt<=new Date())return null;
+        return kind;
       }),
       takeWhile(kind=>kind!==null),
       map(kind=>({data:{kind}})),
       takeUntil(timer(300000)),
+      finalize(()=>{this.groupSseLimiter.release(ownerKey);}),
     );
   }
   @Get("group-orders/:id") async getGroupOrder(
@@ -1621,7 +1633,7 @@ export class CommerceController {
         sellerOrders: customerCheckoutInclude.sellerOrders,
         groupOrder: { select: { id: true, name: true } },
       },
-      orderBy: { createdAt: "desc" },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     });
     return rows.map(showPersonalOrder);
   }
