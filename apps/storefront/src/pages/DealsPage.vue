@@ -16,7 +16,9 @@ import ProductGrid from "../components/ProductGrid.vue";
 import VoucherCard, { type VoucherItem } from "../components/deals/VoucherCard.vue";
 import { ArrowDown, ArrowRight, Check, Gift, Ticket } from "@lucide/vue";
 import DealsFilter from "../components/deals/DealsFilter.vue";
-import { contentArtwork } from "../utils/productArtwork";
+import snackArtwork from "../assets/banner/premium-snack.webp";
+import snackCompact from "../assets/banner/compact/premium-snack-mobile.webp";
+import { responsiveHeroSrcset } from "../utils/heroArtwork";
 import SectionHeader from "../components/common/SectionHeader.vue";
 import { formatMoney } from "../utils/formatMoney";
 import { computed, ref, onMounted, watch, defineAsyncComponent } from "vue";
@@ -159,7 +161,6 @@ function pick(id: string) {
   dealsState.category = id === 'sale' ? 'all' : id;
   actions.scrollToSection("deals-hot-shelf");
 }
-const snackArtwork = contentArtwork("premium-snack-mobile.webp");
 </script>
 
 <template>
@@ -227,9 +228,11 @@ const snackArtwork = contentArtwork("premium-snack-mobile.webp");
             <div class="deals-hero-visual">
               <img
                 :src="snackArtwork"
+                :srcset="responsiveHeroSrcset(snackArtwork, snackCompact)"
+                sizes="(max-width: 767px) min(280px, calc(100vw - 60px)), (min-width: 1500px) 570px, 38vw"
                 alt=""
-                width="768"
-                height="576"
+                width="1448"
+                height="1086"
                 decoding="async"
                 fetchpriority="high"
               />

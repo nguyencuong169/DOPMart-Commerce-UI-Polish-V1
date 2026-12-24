@@ -132,3 +132,42 @@ test('V1 shopping rails use 4, 5, or 6 columns and home deals preview whole rows
     }
   }
 });
+
+test('V1 deals premium artwork fills its own stage without clipping or a separate background box', async ({ page }, testInfo) => {
+  for (const width of [320, 390, 768, 1440, 1920, 2560]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/deals');
+    const card = page.locator('.deals-hero-card');
+    const image = card.locator('.deals-hero-visual img');
+    await expect(image).toBeVisible();
+    await image.evaluate((img: HTMLImageElement) => img.decode());
+    const stage = await card.evaluate(el => {
+      const image = el.querySelector<HTMLImageElement>('.deals-hero-visual img')!;
+      const visual = image.parentElement!;
+      const bounds = (node: Element) => node.getBoundingClientRect().toJSON();
+      return {
+        card: bounds(el), image: bounds(image), visual: bounds(visual),
+        copy: bounds(el.querySelector('.deals-hero-copy')!),
+        background: getComputedStyle(el).backgroundImage,
+        visualBackground: getComputedStyle(visual).backgroundColor,
+        ratio: image.naturalWidth / image.naturalHeight,
+        fit: getComputedStyle(image).objectFit,
+      };
+    });
+    expect(stage.background, 'continuous banner background at ' + width).toContain('linear-gradient');
+    expect(stage.visualBackground).toBe('rgba(0, 0, 0, 0)');
+    expect(stage.fit).toBe('contain');
+    expect(Math.abs(stage.image.width / stage.image.height - stage.ratio)).toBeLessThan(0.015);
+    expect(stage.image.width, "premium scale at " + width).toBeGreaterThanOrEqual(width < 768 ? 250 : width < 1280 ? 280 : width < 1920 ? 460 : 540);
+    expect(stage.image.left).toBeGreaterThanOrEqual(stage.visual.left - 1);
+    expect(stage.image.right).toBeLessThanOrEqual(stage.visual.right + 1);
+    expect(stage.image.top).toBeGreaterThanOrEqual(stage.card.top);
+    expect(stage.image.bottom).toBeLessThanOrEqual(stage.card.bottom + 1);
+    if (width < 768) expect(stage.image.top).toBeGreaterThanOrEqual(stage.copy.bottom);
+    else expect(stage.visual.left).toBeGreaterThanOrEqual(stage.copy.right);
+    await expect(card.getByRole('button', { name: 'Xem món giảm giá' })).toBeVisible();
+    await expect(card.getByRole('link', { name: 'Mã ưu đãi' })).toBeVisible();
+    if (width === 1920 || width === 390) await card.screenshot({path: testInfo.outputPath('deals-premium-' + width + '.png')});
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  }
+});
