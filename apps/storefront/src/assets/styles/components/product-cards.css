@@ -2826,3 +2826,51 @@
     min-height: 24px;
   }
 }
+
+/* One quiet price tag per physical pack, on its own cell only. */
+.commerce-combo-card [data-pack-retail] { position:relative; }
+.commerce-combo-card .combo-pack-price {
+  display:none; position:absolute; inset:auto auto 7px 50%; translate:-50% 0;
+  inline-size:max-content; max-inline-size:calc(100% - 6px); box-sizing:border-box;
+  padding:5px 9px; border:1px solid var(--commerce-control-line);
+  background:var(--commerce-paper); color:var(--commerce-ink); border-radius:var(--commerce-control-radius);
+  text-align:center; white-space:nowrap; pointer-events:none; z-index:5;
+  box-shadow:0 2px 8px color-mix(in srgb,var(--commerce-ink) 10%,transparent);
+}
+.commerce-combo-card .combo-pack-caption { display:block; margin-block-start:2px; font-size:11px; line-height:1.2; overflow:hidden; text-overflow:ellipsis; }
+.commerce-combo-card .combo-pack-amount { display:block; color:var(--commerce-action); font-size:clamp(13px,1.1vw,16px); line-height:1.15; font-weight:750; font-variant-numeric:tabular-nums; }
+@media(hover:hover) and (pointer:fine) {
+  .commerce-combo-card [data-pack-retail]:hover > .combo-pack-price { display:block; }
+}
+.commerce-combo-card [data-pack-retail-open] > .combo-pack-price,
+.commerce-combo-card:has(.product-title:focus-visible) [data-pack-retail] > .combo-pack-price { display:block; }
+/* The packshot mask removes only a verified white exterior. Keep the same
+   white paper across both slots, even if a remote image cannot be sampled. */
+.product-grid .commerce-combo-card .product-media { background:var(--commerce-paper); }
+
+@media(max-width:767px) {
+  #storefront-view.commerce-home #combo-shelf .commerce-combo-card {
+    grid-template-columns:minmax(0,1fr) auto;
+    grid-template-areas:"visual visual" "copy copy" "price action";
+    grid-template-rows:auto auto auto;
+    align-items:center;
+  }
+  #storefront-view.commerce-home #combo-shelf .commerce-combo-card .commerce-card-copy > .product-title {
+    position:static; clip-path:none; clip:auto; width:100%; height:auto; min-height:0; max-height:none;
+    white-space:nowrap; text-overflow:ellipsis; overflow:hidden;
+  }
+  #storefront-view.commerce-home #combo-shelf .commerce-combo-card .price-col { align-self:center; }
+}
+
+/* V1 combo information has a consistent reading order and quiet spacing.
+   Artwork dimensions and the existing purchase controls stay unchanged. */
+.storefront-content .commerce-combo-card .commerce-card-copy {
+  display:flex; flex-direction:column; align-items:flex-start; gap:5px;
+}
+.storefront-content .commerce-combo-card .commerce-card-copy > .v1-seller-chip {
+  order:-1; margin:0;
+}
+.storefront-content .commerce-combo-card .commerce-card-copy > a.product-title {
+  min-block-size:0; margin:0; line-height:1.35;
+}
+.storefront-content .commerce-combo-card .product-bottom { align-items:center; }

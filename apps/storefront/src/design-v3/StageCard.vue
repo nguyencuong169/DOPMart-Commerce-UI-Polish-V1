@@ -3,7 +3,10 @@ import { computed, ref } from 'vue';
 import { ArrowUpRight, Plus, ShoppingCart, Check } from '@lucide/vue';
 import { RouterLink } from 'vue-router';
 import ProductArtworkImage from '../components/common/ProductArtworkImage.vue';
-import { comboCardArtwork } from '../stores/catalog';
+import { vPackRetail } from '../../../pack-retail-directive';
+import { retailDescription } from '../../../combo-retail-comparison';
+import { comboRetailByProduct, comboRetailLines } from '../utils/comboComponents';
+import { comboComposition, comboCardArtwork } from '../stores/catalog';
 import { useBrowseBasket } from '../composables/useBrowseBasket';
 import { formatMoney } from '../utils/formatMoney';
 import { discountPercent } from '../utils/discountPercent';
@@ -22,6 +25,8 @@ const pack = computed(() => stageArtwork(props.product));
 const detailLink = computed(() => homeUnitDetailLink(props.product.id, unit.value));
 const soldOut = computed(() => !stageAvailable(props.product));
 const closed = computed(() => stageSellerClosedLabel(props.product));
+const retailLines = computed(()=>comboRetailLines(comboComposition.value.get(props.product.id)??[]));
+const retail = computed(()=>comboRetailByProduct(comboComposition.value.get(props.product.id)??[]));
 const comboArt = computed(() => comboCardArtwork.value.get(props.product.id));
 const shown = computed(() => arrangeComboCardPacks(comboArt.value?.items ?? []));
 const columns = computed(() => shown.value.map(p => packCardPaint(p)));
@@ -42,10 +47,10 @@ async function choose() {
 <template>
   <PackStageCard class="v2-stage-card" :product="pack" :items="shown" :featured="kind==='new'" :unavailable="soldOut" :data-kind="kind" :data-spotlight="spotlight || undefined">
     <span v-if="spotlight" class="v2-spotlight-label">COMBO NỔI BẬT</span>
-    <RouterLink class="v2-card-stage" :to="detailLink" :aria-label="'Xem '+product.name">
+    <RouterLink class="v2-card-stage" :to="detailLink" :aria-label="'Xem '+product.name+(retailLines.length ? '. Giá lẻ: '+retailDescription(retailLines) : '')">
       <span v-if="kind==='new'||(saving&&(kind!=='combo'||spotlight))" class="v2-card-tag">{{ kind==='new'?'MỚI':'−'+saving+'%' }}</span>
       <span v-if="shown.length" class="v2-card-photos" data-pair :data-count="shown.length">
-        <span v-for="(p,i) in shown" :key="i+':'+p.id" class="v2-card-slot" data-v2-tone="pack" :data-v3-pack-motif="packCardMotif(p)" :style="columns[i]"><ProductArtworkImage :product="p" alt="" /></span>
+        <span v-for="(p,i) in shown" :key="i+':'+p.id" class="v2-card-slot" v-pack-retail="!soldOut ? retail.get(p.id) : undefined" data-v2-tone="pack" :data-v3-pack-motif="packCardMotif(p)" :style="columns[i]"><ProductArtworkImage :product="p" combo alt="" /></span>
       </span>
       <span v-else class="v2-card-photos"><span class="v2-card-slot"><ProductArtworkImage :product="pack" alt="" /></span></span>
       <span v-if="comboArt && comboArt.remaining" class="v2-combo-more">+{{ comboArt.remaining }} món</span>
@@ -58,7 +63,7 @@ async function choose() {
         <p v-if="kind!=='deal' && kind!=='combo'" class="v2-card-price"><strong>{{ formatMoney(price) }}</strong><del v-if="saving&&old">{{ formatMoney(old) }}</del></p>
       </div>
       <p v-if="kind==='deal'" class="v2-card-price"><strong>{{ formatMoney(price) }}</strong><del v-if="saving&&old">{{ formatMoney(old) }}</del></p>
-      <p v-if="kind==='combo'" class="v2-card-price"><strong>{{ formatMoney(price) }}</strong><span v-if="saving&&old"><del>{{ formatMoney(old) }}</del> <span class="v2-card-saving">−{{ saving }}%</span></span></p>
+      <p v-if="kind==='combo'" class="v2-card-price"><strong>{{ formatMoney(price) }}</strong><span v-if="saving&&old"><del>{{ formatMoney(old) }}</del> <span v-if="!spotlight" class="v2-card-saving">−{{ saving }}%</span></span></p>
       <button type="button" class="v2-pick" :data-in-basket="quantity > 0 || undefined" :disabled="soldOut||blocked||adding||atLimit" :aria-busy="adding"
         :aria-label="(soldOut?(closed || 'Hết hàng')+': ':atLimit?'Đã đạt giới hạn: ':'Thêm ')+product.name+' · '+(unit?.name || product.unit)+' vào '+(forGroup?'giỏ nhóm':'giỏ hàng')+(quantity?', đang có '+quantity:'')"
         @click="choose">

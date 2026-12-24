@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch, useTemplateRef } from 'vue'
+import { vPackRetail } from '../../../../apps/pack-retail-directive'
+import type { PackRetailPrice } from '../../../../apps/combo-retail-comparison'
+import { packshotMatte } from '../../../../apps/packshot-white-matte'
 import { compactProductPhotoSize, productPhotoSize } from '../../../../apps/product-photo-size'
 import { catalog } from '../domain/catalog'
 import AppIcon from './AppIcon.vue'
@@ -7,12 +10,13 @@ import { packStyle } from '../domain/artwork'
 import { legacyMilkStudioFrame, measuredStudioFrame, productStudioFrame } from '../domain/productStudio'
 import { fallbackGround, groundVars, measureProductGround, studioGround, type ProductGround, type ArtworkBox } from '../domain/productGround'
 
-const props = defineProps<{ sku: number; studio?: boolean; ground?: boolean; reflect?: boolean; ensemble?: boolean; compact?: boolean }>()
+const props = defineProps<{ sku: number; studio?: boolean; ground?: boolean; reflect?: boolean; ensemble?: boolean; compact?: boolean; retail?: PackRetailPrice }>()
 const emit=defineEmits<{ floor: [ground:ProductGround]; artwork: [box:ArtworkBox] }>()
 const product = computed(() => catalog[props.sku])
 const size=computed(()=>(props.compact?compactProductPhotoSize:productPhotoSize)(product.value.image))
 const failed=ref(false)
 const photo=useTemplateRef<HTMLImageElement>('product-photo')
+const matte=ref<string>()
 const measured=ref<ProductGround>(fallbackGround)
 const pictureRatio=ref(1)
 const maskedFrame=computed(()=>{
@@ -66,7 +70,7 @@ const ensembleStyle=computed(()=>{
  }
 })
 const floor=computed(()=>studioFrame.value?{...studioGround,y:studioFrame.value.groundY,width:studioFrame.value.groundWidth}:measured.value)
-watch([()=>props.sku,()=>product.value.image],()=>{failed.value=false;measured.value=fallbackGround;pictureRatio.value=1})
+watch([()=>props.sku,()=>product.value.image],()=>{failed.value=false;measured.value=fallbackGround;pictureRatio.value=1;matte.value=undefined})
 watch(floor,value=>{if(props.ground)emit('floor',value)},{immediate:true})
 watch(artworkBox,value=>{if(props.ground)emit('artwork',value)},{immediate:true})
 async function loaded(){
@@ -74,6 +78,10 @@ async function loaded(){
  if(!image?.complete||!image.naturalWidth||maskedFrame.value||!(props.ground||props.studio||props.ensemble))return
  pictureRatio.value=image.naturalWidth/image.naturalHeight
  const url=image.currentSrc||image.src
+ if(props.ensemble){
+  const mask=await packshotMatte(image)
+  if(photo.value===image&&(image.currentSrc||image.src)===url&&!failed.value)matte.value=mask
+ }
  const result=await measureProductGround(image)
  if(photo.value===image&&(image.currentSrc||image.src)===url&&!failed.value)measured.value=result
 }
@@ -83,11 +91,11 @@ const pack = computed(() => product.value.sourceId ? null : packStyle(props.sku)
 </script>
 
 <template>
-  <span v-if="ground && product.image && !failed" class="pack api-pack studio-pack ground-pack"
+  <span v-if="ground && product.image && !failed" v-pack-retail="retail" class="pack api-pack studio-pack ground-pack"
     :class="{ 'ensemble-photo': ensemble }" :style="[groundVars(floor),ensembleStyle]" :data-reflective="reflect && floor.reflective ? '' : undefined" aria-hidden="true">
     <i class="ground-art-window">
       <img ref="product-photo" class="studio-photo" :class="{ 'ground-raw': !studioFrame }"
-        :src="product.image" :style="photoStyle" alt="" draggable="false" decoding="async"
+        :src="product.image" :style="[photoStyle, matte ? {maskImage: 'url('+matte+')',maskSize:'contain',maskPosition:'center',maskRepeat:'no-repeat'} : undefined]" :data-combo-matte="!!matte || undefined" alt="" draggable="false" decoding="async"
         @load="loaded" @error="failedPhoto" />
     </i>
     <i v-if="reflect && floor.reflective" class="pack-reflection" aria-hidden="true">
@@ -103,8 +111,8 @@ const pack = computed(() => product.value.sourceId ? null : packStyle(props.sku)
   </span>
   <img v-else-if="product.image&&!failed" class="pack api-pack" :src="product.image" alt="" draggable="false" decoding="async"
     @error="failedPhoto" />
-  <i v-else-if="pack" class="pack" :class="[pack.atlas, { 'reflect-sprite': reflect }]" :style="pack.style" aria-hidden="true"></i>
-  <i v-else class="pack api-pack api-pack-empty" aria-hidden="true"><AppIcon name="bag" /></i>
+  <i v-else-if="pack" v-pack-retail="retail" class="pack" :class="[pack.atlas, { 'reflect-sprite': reflect }]" :style="pack.style" aria-hidden="true"></i>
+  <i v-else v-pack-retail="retail" class="pack api-pack api-pack-empty" aria-hidden="true"><AppIcon name="bag" /></i>
 </template>
 
 

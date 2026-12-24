@@ -245,3 +245,21 @@
  .promo-list-grid .shop-art .pair{max-width:100%}
  .promo-list-grid .card-controls .icon-btn:not(.cart-add){width:34px}
 }
+
+/* Native blue showroom: individual pack pricing, no global card overlay. */
+.shop-card [data-pack-retail] { overflow:visible; pointer-events:auto; }
+.shop-card .combo-pack-price {
+ display:none;position:absolute;inset:auto auto 3px 50%;translate:-50% 0;z-index:5;
+ inline-size:max-content;max-inline-size:calc(100% + 32px);box-sizing:border-box;
+ padding:5px 9px;border:1px solid var(--divider);border-radius:10px;
+ background:var(--shelf-shadow);color:var(--on-brand);font-style:normal;text-align:center;white-space:nowrap;pointer-events:none;
+}
+.shop-card .combo-pack-caption{display:block;margin-block-start:2px;font-size:.6875rem;line-height:1.2;overflow:hidden;text-overflow:ellipsis;}
+.shop-card .combo-pack-amount{display:block;margin:0;font-family:inherit;font-size:clamp(.82rem,1.1vw,1rem);line-height:1.15;font-weight:750;color:var(--offer-gold);font-variant-numeric:tabular-nums}
+@media(hover:hover) and (pointer:fine){
+ .shop-card [data-pack-retail]:hover{z-index:6}
+ .shop-card [data-pack-retail]:hover>.combo-pack-price{display:block}
+}
+.shop-card [data-pack-retail-open]{z-index:6}
+.shop-card [data-pack-retail-open]>.combo-pack-price,
+.shop-card:has(.shop-card-link:focus-visible) [data-pack-retail]>.combo-pack-price{display:block}

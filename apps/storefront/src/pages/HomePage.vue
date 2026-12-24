@@ -173,11 +173,12 @@ onMounted(loadHome);
           </div>
         </div>
       </section>
-      <!-- DOP Combo: cream band, one grid of combo cards closed by a link to every combo. -->
+      <!-- DOP Combo: one link in the section header, no filler tiles. -->
       <section
         v-else-if="shelf.id === 'combo' && (shelf.items.length || initialLoading)"
         id="combo-shelf"
         class="section-block commerce-shelf commerce-combo-shelf home-combos"
+        :data-single-combo="!loading && shelf.items.length === 1 || undefined"
         aria-labelledby="combo-heading"
       >
         <div class="container commerce-grid-rail" data-reveal>
@@ -185,8 +186,8 @@ onMounted(loadHome);
             <div class="home-band-copy home-combos-copy">
               <h2 id="combo-heading" class="section-heading">{{ shelf.title }}</h2>
               <p>
-                <strong>Combo ăn vặt, rẻ hơn mua lẻ.</strong>
-                {{ comboSaving > 0 ? `Tiết kiệm đến ${comboSaving}%.` : 'Mua trọn bộ, tiết kiệm hơn mua lẻ.' }}
+                <strong>{{ comboSaving > 0 ? 'Combo ăn vặt, rẻ hơn mua lẻ.' : 'Phối món theo combo.' }}</strong>
+                {{ comboSaving > 0 ? `Tiết kiệm đến ${comboSaving}%.` : 'Chọn trọn bộ món yêu thích.' }}
               </p>
             </div>
             <div class="home-band-tools">
@@ -207,17 +208,6 @@ onMounted(loadHome);
               shelf-context="combo"
               @wish="actions.toggleWish"
             />
-            <!-- Takes whatever the last row leaves (a slim bar when the row is full). -->
-            <button
-              v-if="!loading && shelf.items.length"
-              type="button"
-              class="home-combo-more home-combo-more--grid"
-              :style="{ '--combo-count': shelf.items.length }"
-              @click="actions.openCollection(shelf.title, shelf.mode)"
-            >
-              <span>Xem tất cả combo</span>
-              <ArrowRight :size="20" aria-hidden="true" />
-            </button>
           </div>
         </div>
       </section>

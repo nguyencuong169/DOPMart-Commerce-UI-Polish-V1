@@ -32,6 +32,8 @@ import { comboComposition, comboComponents, comboCardArtwork } from '../stores/c
 import PackStageCard from '@storefront-pack-card';
 import { arrangeComboCardPacks } from '@storefront-pack-design';
 import ComboArtwork from './common/ComboArtwork.vue';
+import { retailDescription } from '../../../combo-retail-comparison';
+import { comboRetailByProduct, comboRetailLines } from '../utils/comboComponents';
 const props = withDefaults(
   defineProps<{ product: Product; loading?: boolean; eager?: boolean; stageAdd?: boolean; smallestUnit?: boolean; detailUnit?: ProductUnit; shelfContext?: ShelfBadgeContext; searchTitle?: SearchCardTitle; allUnits?: boolean }>(),
   { shelfContext: 'default' },
@@ -194,6 +196,9 @@ watch([() => props.product.id, () => homeUnit.value?.id, target], () => {
   closeUnitPicker();
 });
 
+const retailLines = computed(()=>comboRetailLines(comboComposition.value.get(props.product.id)??[]));
+const retail = computed(()=>comboRetailByProduct(comboComposition.value.get(props.product.id)??[]));
+const retailAria = computed(()=>isCombo.value && (!v2||v3) ? retailDescription(retailLines.value) : '');
 const cardArtwork = computed(() => __STOREFRONT_DESIGN__ === 'v2' ? undefined : comboCardArtwork.value.get(props.product.id));
 const components = computed(() => {
   const items = cardArtwork.value?.items ?? comboComponents.value.get(props.product.id) ?? [];
@@ -300,7 +305,7 @@ onBeforeUnmount(() => {
         @click="loading && $event.preventDefault()"
       >
         <span v-if="loading" class="skeleton-row" aria-hidden="true"></span>
-        <ComboArtwork v-if="components.length" :items="components" :remaining="cardArtwork?.remaining" :eager="eager" floor />
+        <ComboArtwork v-if="components.length" :items="components" :remaining="cardArtwork?.remaining" :eager="eager" :retail="(!v2 || v3) && !loading ? retail : undefined" floor />
         <ProductArtworkImage v-else-if="!isCombo" class="product-img" :product="displayed" :eager="eager" />
       </RouterLink>
       <div v-if="legacyRibbon" class="commerce-stock-ribbon" :data-state="stageClosed || (!v2 && product.partnerStore?.isOpenNow === false) ? 'closed' : displayedStock > 0 ? 'held' : 'out'">
@@ -314,7 +319,7 @@ onBeforeUnmount(() => {
       <RouterLink
         class="product-title"
         :class="{ 'product-title--search-variant': searchTitle }"
-        :aria-label="titleLabel"
+        :aria-label="retailAria ? (titleLabel || product.name)+'. Giá lẻ: '+retailAria : titleLabel"
         :to="detailLink"
         :title="product.name"
         :aria-disabled="loading || undefined"

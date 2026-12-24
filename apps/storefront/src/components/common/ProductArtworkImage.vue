@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
 import { Package } from '@lucide/vue';
+import { packshotMatte } from '../../../../packshot-white-matte';
 import { productPhotoSize } from '../../../../product-photo-size';
 import type { Product } from '../../types';
 import { resolveProductImageUrl } from '../../utils/productArtwork';
-const props=withDefaults(defineProps<{product?:Pick<Product,'id'|'name'|'unit'|'imagePath'>|null;priority?:boolean;eager?:boolean;alt?:string}>(),{priority:false});
+const props=withDefaults(defineProps<{product?:Pick<Product,'id'|'name'|'unit'|'imagePath'>|null;priority?:boolean;eager?:boolean;alt?:string;combo?:boolean}>(),{priority:false});
 const failed=ref(false);
 // Marks a decoded photo so a stage can show its wait state and floor only around a real pack.
 const loaded=ref(false);
+const matte=ref<string>();
 const photo=ref<HTMLImageElement|null>(null);
 const source = computed(() => resolveProductImageUrl(props.product?.imagePath));
 const calibration = computed(() => productPhotoSize(source.value));
@@ -15,12 +17,17 @@ const size = computed(() => {
   const photo = calibration.value;
   return photo && { '--photo-scale': photo.scale, '--photo-foot': photo.foot, '--photo-width': photo.width, '--photo-edge': photo.edge };
 });
-watch(source,()=>{failed.value=false;loaded.value=false;});
+watch(source,()=>{failed.value=false;loaded.value=false;matte.value=undefined;});
+async function decoded(){
+  loaded.value=true;const current=photo.value;if(!props.combo||!current)return;
+  const url=current.currentSrc||current.src;const mask=await packshotMatte(current);
+  if(photo.value===current&&(current.currentSrc||current.src)===url)matte.value=mask;
+}
 // A cached photo can finish before the load listener matters.
-onMounted(()=>{ if (photo.value?.complete && photo.value.naturalWidth) loaded.value=true; });
+onMounted(()=>{ if (photo.value?.complete && photo.value.naturalWidth) void decoded(); });
 </script>
 <template>
-  <img v-if="source && !failed" ref="photo" :src="source" :style="size" :alt="alt??product?.name??'Sản phẩm'" width="240" height="240" :loading="priority || eager ? 'eager' : 'lazy'" decoding="async" :fetchpriority="priority?'high':'auto'" :data-loaded="loaded || undefined" :data-photo-calibrated="!!calibration || undefined" :data-photo-bag="calibration?.bag || undefined" @load="loaded=true" @error="failed=true"/>
+  <img v-if="source && !failed" ref="photo" :src="source" :style="[size, matte ? { maskImage: 'url('+matte+')', maskSize: 'contain', maskRepeat: 'no-repeat', maskPosition: 'center' } : undefined]" :data-combo-matte="!!matte || undefined" :alt="alt??product?.name??'Sản phẩm'" width="240" height="240" :loading="priority || eager ? 'eager' : 'lazy'" decoding="async" :fetchpriority="priority?'high':'auto'" :data-loaded="loaded || undefined" :data-photo-calibrated="!!calibration || undefined" :data-photo-bag="calibration?.bag || undefined" @load="decoded" @error="failed=true"/>
   <span v-else-if="product?.id" class="artwork-empty" role="img" :aria-label="alt??product?.name??'Sản phẩm chưa có ảnh'"><Package :size="40" :stroke-width="1.5" aria-hidden="true"/></span>
 </template>
 

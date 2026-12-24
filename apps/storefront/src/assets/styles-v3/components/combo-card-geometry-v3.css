@@ -251,5 +251,40 @@
   overflow:hidden; white-space:normal; overflow-wrap:anywhere; line-height:1.35;
 }
 .v2-stage-home .v2-stage-card[data-kind="combo"] .v2-card-info > .v2-card-title-group {
-  padding-block-end:.5rem;
+  padding-block-end:0;
+}
+
+/* On the colour stage, show the retail price at the foot of just that pack.
+   The cream capsule sits over the motif without repainting the package. */
+:is(.commerce-combo-card,.v2-stage-card) [data-pack-retail] { position:relative; }
+:is(.commerce-combo-card,.v2-stage-card) .combo-pack-price {
+  display:none; position:absolute; inset:auto auto 8px 50%; translate:-50% 0;
+  inline-size:max-content; max-inline-size:calc(100% - 6px); box-sizing:border-box;
+  padding:6px 10px; border-radius:var(--v2-stage-radius-panel);
+  background:var(--v2-stage-cream); color:var(--v2-stage-cocoa); border:1px solid var(--v2-stage-line);
+  font-family:var(--font-body); text-align:center; white-space:nowrap; pointer-events:none; z-index:5;
+}
+:is(.commerce-combo-card,.v2-stage-card) .combo-pack-caption { display:block; margin-block-start:2px; font-size:var(--v2-stage-label-size); line-height:1.2; overflow:hidden; text-overflow:ellipsis; }
+:is(.commerce-combo-card,.v2-stage-card) .combo-pack-amount { display:block; color:var(--v2-stage-wine); font-size:var(--v2-text-body); line-height:1.15; font-weight:var(--v2-weight-bold); font-variant-numeric:tabular-nums; }
+@media(hover:hover) and (pointer:fine) {
+  :is(.commerce-combo-card,.v2-stage-card) [data-pack-retail]:hover > .combo-pack-price { display:block; }
+}
+:is(.commerce-combo-card,.v2-stage-card) [data-pack-retail-open] > .combo-pack-price,
+:is(.commerce-combo-card,.v2-stage-card):has(:is(.product-title,.v2-card-stage,.v2-card-name):focus-visible) [data-pack-retail] > .combo-pack-price { display:block; }
+
+/* A lone featured combo on a narrow stage needs the whole available row. */
+@media(max-width:767px) {
+  .v2-stage-home .v2-week .v2-two[data-combo-count] > .v2-stage-card[data-spotlight] { grid-column:1/-1; }
+}
+
+/* An even paper inset on the stage, with title and purchase row separated
+   by one intentional gap instead of accumulated margins and padding. */
+.v2-stage-home .v2-stage-card[data-kind="combo"] .v2-card-info {
+  gap:6px 12px; padding:12px; align-items:center;
+}
+.v2-stage-home .v2-stage-card[data-kind="combo"] .v2-card-price {
+  gap:3px; align-content:center;
+}
+.v2-stage-home .v2-stage-card[data-kind="combo"] .v2-pick {
+  align-self:center; min-inline-size:44px;
 }

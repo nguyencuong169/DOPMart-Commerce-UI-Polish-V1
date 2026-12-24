@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import { retailDescription } from '../../../../apps/combo-retail-comparison'
 import { comboCardPackshots } from '../../../../apps/combo-card-packshots'
 import { cardSellerLabel } from '../../../../apps/commerce-seller-label'
 import { computed, ref } from 'vue'
 import type { ItemId } from '../domain/catalog'
-import { itemFor, newProducts, liveNew, itemCount, comboDisplayParts, cardStockState } from '../domain/catalog'
+import { catalog, itemFor, newProducts, liveNew, itemCount, comboDisplayParts, cardStockState } from '../domain/catalog'
 import { money, reduction, unitCaption } from '../domain/format'
 import AppIcon from './AppIcon.vue'
 import QuantityControl from './common/QuantityControl.vue'
@@ -34,10 +35,19 @@ const cloudAnchor=computed(()=>({
 }))
 const quantity = ref(1)
 const ground=ref<ProductGround>(fallbackGround)
+const retailLines = computed(()=>{
+ const combo=product.value
+ if(!combo.parts)return []
+ return combo.parts.map((id,i)=>{
+  const item=catalog[id]
+  const sale=combo.quantities?item.defaultSale:undefined
+  return {name:item.name,quantity:combo.quantities?.[i]??1,unit:sale?.name??(combo.quantities?item.baseUnit??item.unit:item.unit),unitPrice:sale?.price??(combo.quantities?item.basePrice??item.price:item.price)}
+ })
+})
 const comboArt = computed(() => {
   const combo = product.value
-  return combo.parts ? comboCardPackshots(comboDisplayParts(combo).map((product, i) => ({
-    product, quantity: combo.quantities?.[i] ?? 1,
+  return combo.parts ? comboCardPackshots(comboDisplayParts(combo).map((sku, i) => ({
+    product:{sku,retail:retailLines.value[i]}, quantity:combo.quantities?.[i]??1,
   }))) : undefined
 })
 const parts = computed(() => comboArt.value?.items)
@@ -60,6 +70,7 @@ const description = computed(() => product.value.name + (product.value.parts ? '
   + (sellerName.value ? ', Bên bán: '+sellerName.value : '')
   + (isNew.value ? ', mới' : '') + ', ' + money(product.value.price)
   + (percent.value ? ', giảm ' + percent.value + '%' : '')
+  + (retailLines.value.length ? ', giá lẻ: '+retailDescription(retailLines.value) : '')
   + (!props.shelf && !props.tour && !product.value.parts && percent.value && product.value.originalPrice
     ? ', giá trước giảm ' + money(product.value.originalPrice) : ''))
 
@@ -71,11 +82,11 @@ function addSelection(event: MouseEvent) {
 </script>
 
 <template>
-  <article class="shop-card" :data-seller-line="!!sellerName || undefined" :class="{ item: shelf, 'single-artwork': singleArtwork, 'stock-unavailable': unavailable, 'wide-pack': typeof item === 'number' && (item < 8 || product.parts === undefined && 'cat' in product && product.sourceId && product.theme === 5) }">
+  <article class="shop-card" :data-combo-card="!!parts || undefined" :data-seller-line="!!sellerName || undefined" :class="{ item: shelf, 'single-artwork': singleArtwork, 'stock-unavailable': unavailable, 'wide-pack': typeof item === 'number' && (item < 8 || product.parts === undefined && 'cat' in product && product.sourceId && product.theme === 5) }">
     <component :is="unavailable ? 'div' : 'button'" class="shop-card-link" :type="unavailable ? undefined : 'button'" :data-act="unavailable ? undefined : product.parts ? 'combo-detail' : 'detail'" :data-id="item" :aria-label="unavailable ? undefined : description">
       <span class="shop-art">
         <span v-if="parts" class="ensemble" :class="'parts-' + parts.length" aria-hidden="true">
-          <i class="shade"></i><ProductPack v-for="(part, i) in parts" :key="i" :sku="part" studio ground ensemble />
+          <i class="shade"></i><ProductPack v-for="(part, i) in parts" :key="i" :sku="part.sku" :retail="unavailable ? undefined : part.retail" studio ground ensemble />
           <span v-if="comboArt && comboArt.remaining" class="combo-card-more">+{{ comboArt.remaining }} món</span>
         </span>
         <span v-else class="pair" :style="singleArtwork ? groundVars(ground) : undefined">

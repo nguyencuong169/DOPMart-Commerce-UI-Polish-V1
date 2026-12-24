@@ -118,3 +118,36 @@
  }
  #viewport[data-view=shop] .combo-catalog .combo-grid .shop-card-link strong{margin-inline:0}
 }
+
+/* Combo names describe the set, not a single printed package. Keep the
+   information and purchase controls in separate, stable rows on the runway. */
+#viewport[data-view=shop] .combo-catalog .combo-grid .shop-card[data-combo-card] {
+  justify-content:flex-start; padding:4px 8px 0; gap:4px;
+}
+#viewport[data-view=shop] .combo-grid .shop-card[data-combo-card][data-seller-line] .seller-card-copy {
+  justify-items:center; text-align:center; gap:3px; margin-block-start:8px;
+}
+#viewport[data-view=shop] .combo-catalog .combo-grid .shop-card[data-combo-card][data-seller-line] .shop-card-link .seller-card-copy > strong {
+  position:static; inline-size:100%; block-size:auto; clip-path:none;
+  white-space:nowrap; text-overflow:ellipsis; overflow:hidden; text-align:center;
+  font-size:clamp(.86rem,1.25vw,1.16rem); line-height:1.3; margin:0; padding:0;
+}
+#viewport[data-view=shop] .combo-grid .shop-card[data-combo-card] > .price-line {
+  margin:0; gap:6px; padding-block:0; min-block-size:28px;
+}
+#viewport[data-view=shop] .combo-grid [data-combo-card] .price-line .shop-price {
+  color:var(--on-brand); font-weight:700;
+}
+@media(min-width:801px) and (min-aspect-ratio:11/10) and (hover:hover) and (min-height:621px) {
+ #viewport[data-view=shop] .combo-catalog .shop-grid.combo-grid {
+   --pack-height:min(29svh,calc(var(--row) - 154px));
+ }
+ #viewport[data-view=shop] .combo-grid .shop-card[data-combo-card] > .card-controls {
+   position:static; flex:none; min-block-size:44px; gap:4px; margin-block-start:2px;
+ }
+}
+@media(max-width:800px),(max-aspect-ratio:11/10),(hover:none),(max-height:620px){
+ #viewport[data-view=shop] .combo-grid .shop-card[data-combo-card] > .price-line {
+   min-block-size:44px; gap:4px;
+ }
+}

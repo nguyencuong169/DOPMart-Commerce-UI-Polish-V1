@@ -164,45 +164,21 @@
   outline-color: var(--accent);
 }
 
-/* The "all combos" cell spans the columns the last row leaves empty.
-   The track count is the shared adaptive-grid formula; mod() needs a current browser,
-   and older ones simply get a single cell. */
-#storefront-view.commerce-home #combo-shelf .home-combo-more--grid {
-  --combo-columns: min(var(--commerce-max-columns, 6), calc(var(--commerce-product-columns, 2) - var(--commerce-column-offset, 0)));
-  display: flex;
-  grid-column: span calc(var(--combo-columns) - mod(var(--combo-count), var(--combo-columns)));
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  min-height: 64px;
-  padding: 18px;
-  border: 2px dashed color-mix(in srgb, var(--home-ground) 85%, var(--commerce-action));
-  border-radius: var(--commerce-card-radius);
-  background: var(--commerce-action-hover);
-  color: var(--home-ground);
-  font: italic 900 clamp(18px, 1.6vw, 24px)/1.2 var(--font-heading);
-  letter-spacing: -0.02em;
-  cursor: pointer;
-}
-
-#storefront-view.commerce-home #combo-shelf .home-combo-more--grid:is(:hover, :active) {
-  border-style: solid;
-  background: var(--commerce-paper);
-  color: var(--commerce-action);
-}
-
-#storefront-view.commerce-home #combo-shelf .home-combo-more--grid:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-/* Phones scroll the grid sideways: the cell is simply the last card of the row. */
-@media (max-width: 767px) {
-  #storefront-view.commerce-home #combo-shelf .home-combo-more--grid {
-    grid-column: auto;
-    flex-direction: column;
-    text-align: center;
+/* A small collection is a real product shelf, not a giant redundant CTA.
+   Keep the normal card footprint and center incomplete rows. */
+@media (min-width:768px) {
+  .storefront-layout #storefront-view.commerce-home #combo-shelf .commerce-grid-rail .commerce-combo-grid {
+    --combo-gap:clamp(10px, 1.25vw, 20px);
+    --combo-columns:min(var(--commerce-max-columns, 6), calc(var(--commerce-product-columns, 2) - var(--commerce-column-offset, 0)));
+    display:flex; flex-wrap:wrap; justify-content:center; gap:var(--combo-gap);
   }
+  .storefront-layout #storefront-view.commerce-home #combo-shelf .commerce-combo-grid > .product-card {
+    flex:0 0 calc((100% - (var(--combo-columns) - 1) * var(--combo-gap)) / var(--combo-columns));
+    min-inline-size:0;
+  }
+}
+@media (max-width:767px) {
+  #storefront-view.commerce-home #combo-shelf .commerce-combo-grid:has(> .product-card:only-child) { justify-content:center; }
 }
 
 @media (max-width: 900px) {
@@ -329,4 +305,23 @@
   min-height: 44px;
   margin-inline-start: auto;
   padding-inline: 12px;
+}
+
+@media (min-width:768px) {
+  #storefront-view.commerce-home #combo-shelf[data-single-combo] > .commerce-grid-rail {
+    display:grid; grid-template-columns:minmax(0,420px) minmax(0,380px); justify-content:center;
+    align-items:center; gap:clamp(24px,5vw,80px); max-inline-size:920px;
+  }
+  #storefront-view.commerce-home #combo-shelf[data-single-combo] .home-band-head {
+    display:flex; flex-direction:column; align-items:start; justify-content:center;
+    margin-block:0; gap:18px;
+  }
+  .storefront-layout #storefront-view.commerce-home #combo-shelf[data-single-combo] .commerce-combo-grid > .product-card {
+    flex-basis:100%; max-inline-size:380px;
+  }
+}
+@media (max-width:767px) {
+  .storefront-layout #storefront-view.commerce-home #combo-shelf[data-single-combo] .commerce-combo-grid {
+    grid-template-columns:minmax(0,320px); grid-auto-flow:row; justify-content:center;
+  }
 }

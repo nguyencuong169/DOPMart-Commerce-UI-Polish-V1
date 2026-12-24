@@ -53,3 +53,16 @@ export function resolveComboComposition(products: readonly Product[], definition
 export function resolveComboComponents(products: readonly Product[], definitions: readonly ComboDefinition[]) {
   return new Map([...resolveComboComposition(products, definitions)].map(([id, lines]) => [id, lines.map(line => line.product)]));
 }
+
+export function comboRetailLines(lines:readonly ComboComponentLine[]) {
+  return lines.map(({product,quantity})=>{
+    const sale = product.units?.find(u=>u.isDefault) ?? product.units?.find(u=>u.multiplier===1);
+    return {name:product.name,quantity,unit:sale?.name??product.unit,unitPrice:sale?.price??product.price};
+  });
+}
+
+// Map by product ID rather than visual index: repeated packs and V3's
+// reordering must still display the price of their own sale unit.
+export function comboRetailByProduct(lines:readonly ComboComponentLine[]) {
+  return new Map(comboRetailLines(lines).map((retail,i)=>[lines[i].product.id,retail]));
+}
