@@ -1,0 +1,44 @@
+// Preload in the private CLI process only. PostgreSQL executes both ALTERs;
+// failures are induced by a real competing connection or at the I/O boundary.
+const fs = require('node:fs');
+const { Client } = require('pg');
+const fault = process.env.RESET_FIXTURE_FAULT;
+const query = Client.prototype.query;
+let renames = 0;
+
+Client.prototype.query = async function (sql, ...args) {
+  if (renames === 2 && fault === 'unknown' && String(sql).startsWith('SELECT datname, oid'))
+    throw new Error('simulated unavailable recovery probe');
+  const rename = typeof sql === 'string' && sql.startsWith('ALTER DATABASE ');
+  if (rename && renames === 1 && fault === 'busy-candidate') {
+    const name = sql.match(/^ALTER DATABASE "(dopmart-production-next-[\da-f-]+)" RENAME/)[1];
+    const url = new URL(process.env.DATABASE_ADMIN_URL);
+    url.pathname = '/' + name;
+    const blocker = new Client({ connectionString: url.href });
+    await blocker.connect();
+    try {
+      return await query.call(this, sql, ...args);
+    } catch (error) {
+      console.error('candidate rename SQLSTATE', error.code);
+      throw error;
+    } finally { await blocker.end(); }
+  }
+  const result = await query.call(this, sql, ...args);
+  if (rename) renames++;
+  if (sql === 'COMMIT' && renames) {
+    console.error('committed renames', renames);
+    if (renames === 2 && ['lost-ack', 'unknown'].includes(fault)) throw new Error('simulated lost COMMIT response');
+  }
+  return result;
+};
+
+if (fault === 'publish' || fault === 'profile') {
+  const rename = fs.renameSync;
+  fs.renameSync = (src, dest) => {
+    if (fault === 'profile' && dest === require('node:path').resolve('../..', '.env'))
+      throw new Error('simulated root profile failure');
+    if (fault === 'publish' && String(dest).endsWith('PROD_LOGIN_ACCOUNTS.generated.md')) throw new Error('simulated publish failure');
+    return rename(src, dest);
+  };
+  require('node:module').syncBuiltinESMExports();
+}

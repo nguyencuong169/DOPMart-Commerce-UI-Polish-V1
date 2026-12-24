@@ -6,6 +6,7 @@ import { createInterface } from 'node:readline/promises';
 import { resolve } from 'node:path';
 import { Client } from 'pg';
 import { hashPassword, verifyPassword } from '../src/security';
+import { prepareProfile } from './profile-update';
 import { ensureSetupClient } from './setup-client';
 import { readDatabaseEnv, DB_PROFILE_KEY } from '../src/database-profile';
 
@@ -253,7 +254,7 @@ async function confirmReplacement(explicit: boolean, target: ProductionTarget) {
 }
 
 type LoginReport = ReturnType<typeof createProductionLoginReport>;
-async function seedEmptyDatabase(db: Client, ddl: string, dml: string, report: LoginReport) {
+async function seedEmptyDatabase(db: Client, ddl: string, dml: string, report: LoginReport, mode: 'initial' | 'candidate') {
   await db.query('BEGIN');
   try {
     await db.query("SET LOCAL search_path TO pg_catalog; SET LOCAL lock_timeout = '5s'; SET LOCAL TIME ZONE 'UTC'");
@@ -295,22 +296,51 @@ async function seedEmptyDatabase(db: Client, ddl: string, dml: string, report: L
     if (seededStaff.length !== 4) throw new Error('Production seed phải có đúng 4 tài khoản quản trị.');
 
     const { rows: unbalanced } = await db.query(`
-      SELECT i."productId"
-      FROM "Inventory" i
+      SELECT p.id AS "productId"
+      FROM "Product" p
+      LEFT JOIN "Inventory" i ON i."productId" = p.id
+      LEFT JOIN "StockReceipt" r ON r.reference = 'PN-PROD-OPENING-01' AND r.status = 'CONFIRMED'
+      LEFT JOIN "StockReceiptItem" l ON l."receiptId" = r.id AND l."productId" = p.id
       LEFT JOIN (
         SELECT "productId", sum(delta) AS moved FROM "StockMovement" GROUP BY "productId"
-      ) m ON m."productId" = i."productId"
-      WHERE i.quantity <> COALESCE(m.moved, 0)
+      ) m ON m."productId" = p.id
+      WHERE i."productId" IS NULL OR i."reservedQuantity" <> 0
+         OR i.quantity IS DISTINCT FROM m.moved
+         OR i.quantity IS DISTINCT FROM l.quantity::bigint * l.multiplier
     `);
     if (unbalanced.length) {
       throw new Error(`Lệch tồn kho sau khi nạp DML: ${unbalanced.map(r => r.productId).join(', ')}`);
     }
 
+    // The approved pilot is versioned with dml.production.sql. Reject even a
+    // self-consistent but incomplete opening balance before publishing anything.
+    if (summary.products !== 16 || summary.product_units !== 17 ||
+        summary.total_stock_units !== 66 || summary.confirmed_receipts !== 1) {
+      throw new Error('DML production không khớp baseline 16 SKU, 17 quy cách, 66 đơn vị và 1 phiếu nhập.');
+    }
+
     report.stage();
+    // On first bootstrap the transaction can still roll back if publication
+    // fails. A replacement must wait until the name swap to publish instead.
+    let backup: string | undefined;
+    if (mode === 'initial') {
+      backup = report.archiveExisting('initial-' + randomUUID());
+      try { report.publish(); }
+      catch (error) {
+        if (backup) rmSync(backup, { force: true });
+        throw error;
+      }
+    }
     try {
       await db.query('COMMIT');
     } catch (error) {
-      report.discard();
+      if (mode === 'initial') {
+        // A lost response may mean the data is already committed. Keep both
+        // reports until their hashes can be checked against the active DB.
+        throw new Error('Chưa xác nhận được COMMIT khởi tạo. Giữ file tài khoản mới tại ' +
+          loginReportFile() + (backup ? ' và file cũ tại ' + backup : '') +
+          '. Kiểm tra DB trước khi sử dụng. Không chạy reset lại.');
+      }
       throw error;
     }
 
@@ -397,7 +427,7 @@ async function replaceProduction(target: ProductionTarget, adminUrl: string | un
       const fresh = await stateOf(candidate, nextName);
       if (fresh.populated) throw new Error('DB mới không trống; hủy thay thế.');
       if (fresh.oid !== candidateOid) throw new Error('OID DB chuẩn bị đã thay đổi.');
-      summary = await seedEmptyDatabase(candidate, ddl, dml, report);
+      summary = await seedEmptyDatabase(candidate, ddl, dml, report, 'candidate');
     } finally { await candidate.end().catch(() => undefined); }
 
     credentialBackup = report.archiveExisting(archiveName);
@@ -562,16 +592,6 @@ async function syncExistingProduction(db: Client, ddl: string, dml: string) {
   }
 }
 
-function selectProductionProfile(target: ProductionTarget) {
-  try {
-    execFileSync(process.execPath, ['--import', 'tsx', 'prisma/db-switch.ts', 'production'], {
-      cwd: process.cwd(), env: { ...process.env, [DB_PROFILE_KEY]: 'environment', DATABASE_URL_PRODUCTION: target.url }, stdio:'inherit',
-    });
-  } catch {
-    throw new Error('DB production đã khởi tạo thành công, nhưng chưa chuyển được profile .env. Chạy npm run db:prod; không chạy reset lại.');
-  }
-}
-
 async function main() {
   const explicit = validateResetConfirmation();
   const sync = process.argv.includes('--sync');
@@ -584,26 +604,33 @@ async function main() {
   const sourceUrl = productionUrl || (pinned ? file.DATABASE_URL : (process.env.DATABASE_URL ?? file.DATABASE_URL));
   if (sync && !productionUrl) throw new Error('--sync yêu cầu DATABASE_URL_PRODUCTION rõ ràng.');
   const target = buildProductionUrl(sourceUrl, !!productionUrl);
-  const { dbName } = target;
   const adminUrl = validateAdminUrl(getAdminUrlArg(file.DATABASE_ADMIN_URL), target);
   ensureSetupClient();
 
   const ddl = readFileSync(resolve('prisma/ddl.sql'), 'utf8');
   const dml = readFileSync(resolve('prisma/dml.production.sql'), 'utf8');
-  const db = sync ? dbClient(target.url) : await ensureDatabaseExists(target, adminUrl);
-  if (sync) await db.connect();
-  const report = sync ? undefined : createProductionLoginReport(dbName);
+  const profile = sync ? undefined : prepareProfile('production', target.url);
+  try {
+    await runSetup(target, adminUrl, explicit, ddl, dml, profile);
+  } finally { profile?.discard(); }
+}
+
+async function runSetup(target: ProductionTarget, adminUrl: string | undefined, explicit: boolean,
+  ddl: string, dml: string, profile: ReturnType<typeof prepareProfile> | undefined) {
+  const { dbName } = target;
+  const db = profile ? await ensureDatabaseExists(target, adminUrl) : dbClient(target.url);
   let handled = false;
   try {
+    if (!profile) await db.connect();
     const { rows: [lock] } = await db.query('SELECT pg_try_advisory_lock(742019, 31) AS held');
     if (!lock.held) throw new Error('Một tiến trình khởi tạo dopmart-production khác đang chạy.');
     const state = await stateOf(db, dbName);
-    if (sync) {
+    if (!profile) {
       if (!state.populated || state.marker !== PROD_MARKER) throw new Error('--sync yêu cầu DB production DOP Mart đã khởi tạo.');
       await syncExistingProduction(db, ddl, dml);
       return;
     }
-    if (!report) throw new Error('Không tạo được báo cáo tài khoản seed.');
+    const report = createProductionLoginReport(dbName);
     let summary;
     if (state.populated) {
       if (state.marker !== PROD_MARKER)
@@ -614,12 +641,14 @@ async function main() {
       handled = true;
       summary = await replaceProduction(target, adminUrl, db, state.oid, ddl, dml, report);
     } else {
-      summary = await seedEmptyDatabase(db, ddl, dml, report);
-      report.publish();
+      summary = await seedEmptyDatabase(db, ddl, dml, report, 'initial');
+    }
+    try { profile.publish(); }
+    catch {
+      throw new Error('DB production đã commit và đã xuất tài khoản, nhưng chưa chuyển được profile. Kiểm tra cả hai file .env và URL đích trước khi chạy db:prod. Không chạy reset lại.');
     }
     console.table(summary);
-    console.log(`DOP Mart production DB đã sẵn sàng: ${dbName}`);
-    selectProductionProfile(target);
+    console.log(`DOP Mart production DB đã sẵn sàng: ${dbName}. Khởi động lại API để áp dụng profile.`);
   } finally {
     if (!handled) await db.end().catch(() => undefined);
   }

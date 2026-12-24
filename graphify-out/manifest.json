@@ -7326,15 +7326,15 @@
     "semantic_hash": ""
   },
   "apps/api/prisma/db-setup-production.ts": {
-    "mtime": 1798093485.0888865,
-    "seen": 1798100611.1821814,
-    "ast_hash": "c252973fbff95fc2dd4835e9f0363e61",
+    "mtime": 1798101433.192322,
+    "seen": 1798101521.7428317,
+    "ast_hash": "6b3e4896ca217bb3b526885834d56f48",
     "semantic_hash": ""
   },
   "apps/api/prisma/db-switch.ts": {
-    "mtime": 1798093485.0888865,
-    "seen": 1798100611.182186,
-    "ast_hash": "6b9be451e77e5be425409a8dd2da497e",
+    "mtime": 1798101401.8235242,
+    "seen": 1798101521.7428367,
+    "ast_hash": "059494907d558b9873a2492c109da08d",
     "semantic_hash": ""
   },
   "apps/api/prisma/dml.production.sql": {
@@ -9537,6 +9537,24 @@
     "mtime": 1798093485.5218797,
     "seen": 1798100611.1855934,
     "ast_hash": "5cc1d339a2a9da41f6e34c4922fcf445",
+    "semantic_hash": ""
+  },
+  "apps/api/prisma/profile-update.ts": {
+    "mtime": 1798101401.8233843,
+    "seen": 1798101521.7428463,
+    "ast_hash": "f5f8e51072c3bc4dec62b017e2191319",
+    "semantic_hash": ""
+  },
+  "apps/api/tests/production-reset-fault.cjs": {
+    "mtime": 1798101453.3660016,
+    "seen": 1798101521.7430215,
+    "ast_hash": "f15e31d190cd35a177a15131381de16d",
+    "semantic_hash": ""
+  },
+  "apps/api/tests/production-reset.integration.mjs": {
+    "mtime": 1798101453.3664877,
+    "seen": 1798101521.743023,
+    "ast_hash": "8a028c3ca0cc409bad08254ffbe8826f",
     "semantic_hash": ""
   }
 }

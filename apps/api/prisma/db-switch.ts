@@ -1,18 +1,12 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
 import { parse } from 'dotenv';
 import { Client } from 'pg';
-import { DB_PROFILE_KEY, databaseName as getDbName, selectDatabase } from '../src/database-profile';
+import { ENV_CANDIDATES, prepareProfile } from './profile-update';
+import { databaseName as getDbName, selectDatabase } from '../src/database-profile';
 
 type TargetProfile = 'local' | 'production' | 'status';
 
 const PROD_DB_NAME = 'dopmart-production';
-const DEFAULT_LOCAL_DB_NAME = 'dopmart-local';
-
-const ENV_CANDIDATES = [
-  resolve(process.cwd(), '.env'),
-  resolve(process.cwd(), '..', '..', '.env'),
-];
 
 function parseArg(): TargetProfile {
   const arg = process.argv[2]?.trim().toLowerCase();
@@ -24,33 +18,6 @@ function parseArg(): TargetProfile {
 
 function readEnvMap(content: string): Record<string, string> {
   return parse(content);
-}
-
-function upsertEnvValue(content: string, key: string, value: string): string {
-  const eol = content.includes('\r\n') ? '\r\n' : '\n';
-  const pattern = new RegExp(`^\\s*(?:export\\s+)?${key}\\s*=`);
-  const lines = content.split(/\r?\n/);
-  let written = false;
-  const next = lines.flatMap(line => {
-    if (!pattern.test(line)) return [line];
-    if (written) return [];
-    written = true;
-    return [`${key}=${value}`];
-  });
-  if (!written) {
-    if (next.at(-1) === '') next.pop();
-    next.push(`${key}=${value}`, '');
-  }
-  return next.join(eol);
-}
-
-function swapDbName(connectionUrl: string, newDbName: string): string {
-  const parsed = new URL(connectionUrl);
-  parsed.pathname = `/${encodeURIComponent(newDbName)}`;
-  if (!parsed.searchParams.has('schema')) {
-    parsed.searchParams.set('schema', 'public');
-  }
-  return parsed.href;
 }
 
 function resolveEnvFiles(): string[] {
@@ -65,9 +32,6 @@ async function main() {
   const primaryEnvPath = envFiles[0];
   const primaryContent = existsSync(primaryEnvPath) ? readFileSync(primaryEnvPath, 'utf8') : '';
   const env = readEnvMap(primaryContent);
-
-  const currentUrl = env.DATABASE_URL || process.env.DATABASE_URL;
-  const currentDb = getDbName(currentUrl);
 
   if (target === 'status') {
     // Use the same resolver as Nest and the operational database tools.
@@ -126,33 +90,9 @@ async function main() {
     return;
   }
 
-  const baseUrl = currentUrl
-    || env.DATABASE_URL_LOCAL
-    || env.DATABASE_URL_PRODUCTION
-    || 'postgresql://dopmart:dopmart_local@127.0.0.1:5432/dopmart-local?schema=public';
-
-  // Preserve current local URL the first time user switches away from local
-  const savedLocalUrl = env.DATABASE_URL_LOCAL
-    || (currentUrl && currentDb !== PROD_DB_NAME ? currentUrl : swapDbName(baseUrl, DEFAULT_LOCAL_DB_NAME));
-  const pinned = env[DB_PROFILE_KEY] && process.env[DB_PROFILE_KEY] !== 'environment';
-  const savedProdUrl = (pinned ? env.DATABASE_URL_PRODUCTION : process.env.DATABASE_URL_PRODUCTION?.trim() || env.DATABASE_URL_PRODUCTION) || swapDbName(baseUrl, PROD_DB_NAME);
-
-  if (getDbName(savedProdUrl) !== PROD_DB_NAME || getDbName(savedLocalUrl) === PROD_DB_NAME)
-    throw new Error('DATABASE_URL_LOCAL và DATABASE_URL_PRODUCTION phải là hai database riêng biệt; URL production phải trỏ đúng dopmart-production.');
-  const nextUrl = target === 'production' ? savedProdUrl : savedLocalUrl;
-  const nextDb = getDbName(nextUrl);
-
-  // Always publish the active profile to the API .env. If only a root .env
-  // existed, preserve its settings when creating the API configuration.
-  const writePaths = [...new Set([ENV_CANDIDATES[0], ...envFiles])];
-  for (const envPath of writePaths) {
-    let content = existsSync(envPath) ? readFileSync(envPath, 'utf8') : primaryContent;
-    content = upsertEnvValue(content, 'DATABASE_URL_LOCAL', savedLocalUrl);
-    content = upsertEnvValue(content, 'DATABASE_URL_PRODUCTION', savedProdUrl);
-    content = upsertEnvValue(content, 'DATABASE_URL', nextUrl);
-    content = upsertEnvValue(content, DB_PROFILE_KEY, target);
-    writeFileSync(envPath, content, {encoding: 'utf8', mode: 0o600});
-  }
+  const update = prepareProfile(target);
+  const { nextDb, writePaths } = update;
+  try { update.publish(); } finally { update.discard(); }
 
   console.log(`Đã chuyển DATABASE_URL sang [${target === 'production' ? 'dopmart-production' : 'dopmart-local'}]: ${nextDb}`);
   console.log(`Đã cập nhật: ${writePaths.join(', ')}`);
