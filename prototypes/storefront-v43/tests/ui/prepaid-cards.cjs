@@ -218,7 +218,7 @@ async function checkout(browser,width,includeSeller,coverDop=false){
  page.setDefaultTimeout(8000)
  const posted=[],quotes=[]
  let shouldDropOptOut=false
- const balance=includeSeller&&!coverDop?70000:200000,eligible=85000,total=includeSeller?115000:85000
+ const balance=includeSeller&&!coverDop?70000:200000,eligible=95000,total=includeSeller?125000:95000
  const lines=includeSeller?[isDop,isSeller]:[isDop]
  await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','buyer-token'))
  await page.route('**/uploads/**',r=>r.fulfill({status:204}))
@@ -231,18 +231,21 @@ async function checkout(browser,width,includeSeller,coverDop=false){
   if(path.endsWith('/quote')){
    const payload=r.request().postDataJSON();quotes.push(payload)
    if(shouldDropOptOut&&payload.usePrepaid===false){shouldDropOptOut=false;return r.abort('connectionreset')}
+   if(payload.usePrepaid){assert.equal(payload.code,undefined);assert.equal(payload.autoVoucher,false);assert.equal(payload.sellerVoucherCodes,undefined)}
    const applied=payload.usePrepaid?Math.min(balance,eligible):0
-   body={subtotal:total+10000,shippingFee:0,discount:10000,merchandiseDiscount:10000,total,
-    appliedVoucherCode:'DOP10',reviewToken:'quote-'+applied,amountDue:total-applied,
-    prepaid:{balance,eligible,applied,remaining:balance-applied},sellerOrders:includeSeller?[
-     {partnerStoreId:null,sellerName:'DOP Mart',subtotal:95000,shippingFee:0,discount:10000,total:85000},
+   const discount=payload.usePrepaid?0:10000
+   const net=total-discount
+   body={subtotal:total,shippingFee:0,discount,merchandiseDiscount:discount,total:net,
+    appliedVoucherCode:discount?'DOP10':null,reviewToken:'quote-'+applied,amountDue:net-applied,
+    prepaid:{balance,eligible:eligible-discount,applied,remaining:balance-applied},sellerOrders:includeSeller?[
+     {partnerStoreId:null,sellerName:'DOP Mart',subtotal:95000,shippingFee:0,discount,total:95000-discount},
      {partnerStoreId:partner.id,sellerName:partner.name,subtotal:30000,shippingFee:0,discount:0,total:30000,voucherEligible:true},
     ]:[]}
   }
   if(path.endsWith('/checkout')){
    const postedBody=r.request().postDataJSON();posted.push(postedBody)
    const paid=postedBody.expectedPrepaidAmount
-   body={id:'order-prepaid-fixture',status:'pending',subtotal:total+10000,merchandiseDiscount:10000,total,amountDue:total-paid,
+   body={id:'order-prepaid-fixture',status:'pending',subtotal:total,merchandiseDiscount:0,total,amountDue:total-paid,
     prepaidAmount:paid,createdAt:'2026-12-23T02:00:00Z',items:[],combos:[],sellerOrders:[]}
   }
   return r.fulfill({json:body})
@@ -252,7 +255,10 @@ async function checkout(browser,width,includeSeller,coverDop=false){
  await button(page,'Đến thanh toán').click()
  let toggle=page.getByRole('switch',{name:'Dùng số dư thẻ trả trước',exact:true})
  await toggle.waitFor()
- assert.equal(await toggle.getAttribute('aria-checked'),'true')
+ assert.equal(await toggle.getAttribute('aria-checked'),'false')
+ await toggle.click()
+ await page.getByRole('switch',{name:'Dùng số dư thẻ trả trước',checked:true}).waitFor()
+ await page.getByText('Đang dùng thẻ Gift. Bỏ chọn thẻ để dùng voucher.').waitFor()
  const expectedCod=total-Math.min(balance,eligible)
  await page.getByText(includeSeller?'Thẻ trả trước + COD · Thu '+expectedCod.toLocaleString('vi-VN')+'đ khi giao':'Thanh toán đủ bằng thẻ · Không thu khi giao',{exact:true}).waitFor()
  if(includeSeller)assert.equal(await page.getByText('Không thu khi giao',{exact:false}).count(),0,'partner COD remains due even if card covers DOP subtotal')
@@ -277,7 +283,7 @@ async function checkout(browser,width,includeSeller,coverDop=false){
  assert.equal(posted[0].expectedTotal,total)
  assert.equal(posted[0].expectedPrepaidAmount,Math.min(balance,eligible))
  assert.equal(posted[0].expectedAmountDue,total-Math.min(balance,eligible))
- assert.equal(posted[0].usePrepaid,true)
+ assert.equal(posted[0].usePrepaid,true);assert.equal(posted[0].code,undefined);assert.equal(posted[0].sellerVoucherCodes,undefined)
  await page.close()
 }
 ;(async()=>{

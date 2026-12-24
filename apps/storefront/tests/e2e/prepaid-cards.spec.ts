@@ -224,7 +224,7 @@ for (const [design, explicitOrigin] of [['v1', includesV1], ['v3', includesV3]] 
       await expect(page.locator('.prepaid-wallet-balance strong')).toHaveText('300.000đ');
     });
 
-    test('opts out of default prepaid, opts back in, and writes one fully covered checkout', async ({ page }) => {
+    test('switches automatic or manual voucher to Gift without combining either and writes one fully covered checkout', async ({ page }) => {
       await setup(page);
       const totals = { subtotal:60_000, shippingFee:0, shippingDiscount:0, merchandiseDiscount:0, discount:0, total:60_000 };
       const product = { id:'sku-a', name:'Snack', category:'snack', price:60_000, unit:'Gói', brand:'DOP', active:true, inventory:{ quantity:12, availableQuantity:12 } };
@@ -240,13 +240,21 @@ for (const [design, explicitOrigin] of [['v1', includesV1], ['v3', includesV3]] 
           const body = route.request().postDataJSON();
           expect(typeof body.usePrepaid).toBe('boolean');
           body.usePrepaid ? checkedQuotes++ : uncheckedQuotes++;
-          json = {...totals,reviewToken:body.usePrepaid ? 'use-card' : 'no-card', amountDue:body.usePrepaid ? 0 : 60_000,
-            prepaid:{ balance:100_000, eligible:60_000, applied:body.usePrepaid ? 60_000 : 0, remaining:body.usePrepaid ? 40_000 : 100_000 }};
+          if(body.usePrepaid){
+            expect(body.code).toBeUndefined();expect(body.autoVoucher).toBe(false);expect(body.sellerVoucherCodes).toBeUndefined();
+          }
+          if(body.code==='SAI')return route.fulfill({status:400,json:{message:'Không tìm thấy voucher'}});
+          const discount=body.autoVoucher||body.code==='DOP10'?6_000:0;
+          const total=60_000-discount;
+          json = {...totals,discount,merchandiseDiscount:discount,total,appliedVoucherCode:discount?'DOP10':null,
+            reviewToken:body.usePrepaid ? 'use-card' : 'no-card', amountDue:body.usePrepaid ? 0 : total,
+            prepaid:{ balance:100_000, eligible:total, applied:body.usePrepaid ? total : 0, remaining:body.usePrepaid ? 100_000-total : 100_000 }};
         }
         const order = { id:'fixture-order',createdAt:'2026-12-23T03:00:00Z',status:'pending',items:[],total:60_000,payment:'prepaid',prepaidAmount:60_000,amountDue:0,remainingAmountDue:0 };
         if (path === '/api/commerce/checkout') {
           const body = route.request().postDataJSON();
           expect(body).toMatchObject({payment:'cod',usePrepaid:true,expectedTotal:60_000,expectedPrepaidAmount:60_000,expectedAmountDue:0,reviewToken:'use-card'});
+          expect(body.code).toBeUndefined();expect(body.sellerVoucherCodes).toBeUndefined();
           postCount++;
           json = order;
         }
@@ -254,12 +262,32 @@ for (const [design, explicitOrigin] of [['v1', includesV1], ['v3', includesV3]] 
         await route.fulfill({ headers: fixtureHeaders, json });
       });
       await enter(page, '/checkout');
-      const option = page.getByRole('checkbox', { name:'Dùng số dư Thẻ DOP Mart' });
-      await expect(option).toBeChecked();
+      const option = page.getByRole(design==='v1'?'radio':'checkbox', { name:'Dùng số dư Thẻ DOP Mart' });
+      const optOut=()=>design==='v1'?page.getByRole('radio',{name:'COD và voucher'}).check():option.uncheck();
+      await expect(option).not.toBeChecked();
+      await expect(page.locator('.purchase-rail-amount strong')).toHaveText('54.000đ');
+      await expect(page.getByText('Tự động áp dụng DOP10')).toBeVisible();
+      if(process.env.CAPTURE_GIFT_QA){await page.evaluate(()=>scrollTo(0,0));await page.screenshot({path:process.env.CAPTURE_GIFT_QA+'/voucher-'+design+'.png',fullPage:true,animations:'disabled'});}
+      await option.check();
       await expect(page.locator('.purchase-rail-amount strong')).toHaveText('0đ');
       await expect(page.locator('.purchase-rail-amount small')).toHaveText('Không thu COD');
-      await option.uncheck();
+      await expect(page.getByText(design==='v1'?'Đang dùng thẻ Gift. Chọn COD & voucher để dùng mã.':'Đang dùng thẻ Gift. Bỏ chọn thẻ để dùng voucher.')).toBeVisible();
+      await expect(page.locator('#checkout-voucher')).toHaveCount(0);
+      if(process.env.CAPTURE_GIFT_QA){await page.evaluate(()=>scrollTo(0,0));await page.screenshot({path:process.env.CAPTURE_GIFT_QA+'/gift-'+design+'.png',fullPage:true,animations:'disabled'});}
+      await optOut();
+      await expect(page.locator('.purchase-rail-amount strong')).toHaveText('54.000đ');
+      await page.getByRole('button',{name:'Xóa mã',exact:true}).click();
       await expect(page.locator('.purchase-rail-amount strong')).toHaveText('60.000đ');
+      await page.locator('#checkout-voucher').fill('DOP10');
+      await page.locator('#checkout-voucher').press('Enter');
+      await expect(page.getByText('Đã áp dụng DOP10',{exact:true})).toBeVisible();
+      await option.check();
+      await expect(page.locator('.purchase-rail-amount strong')).toHaveText('0đ');
+      await optOut();
+      await expect(page.locator('.purchase-rail-amount strong')).toHaveText('54.000đ');
+      await page.locator('#checkout-voucher').fill('SAI');
+      await page.locator('#checkout-voucher').press('Enter');
+      await expect(page.getByRole('alert').filter({hasText:/Không tìm thấy|Chưa áp dụng/})).toBeVisible();
       await option.check();
       await expect(page.locator('.purchase-rail-amount strong')).toHaveText('0đ');
       await page.locator('#chk-name').fill('Người mua');

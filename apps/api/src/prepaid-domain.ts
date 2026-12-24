@@ -1,3 +1,10 @@
+/** Gift selection must never coexist with a DOP, automatic, or partner voucher. */
+export function hasPrepaidVoucherConflict(body: {usePrepaid?: unknown; code?: unknown; autoVoucher?: unknown; sellerVoucherCodes?: unknown} | null | undefined): boolean {
+  if (body?.usePrepaid !== true) return false;
+  return Boolean(body.code) || body.autoVoucher === true ||
+    (body.sellerVoucherCodes != null && Object.values(body.sellerVoucherCodes).some(Boolean));
+}
+
 /** Pure allocation for closed-loop DOP merchandise credit. Money is in whole đồng. */
 export function planPrepaid(cards: readonly {id:string; balance:number}[], eligible:number, enabled:boolean) {
   const balance=cards.reduce((total,card)=>total+card.balance,0);

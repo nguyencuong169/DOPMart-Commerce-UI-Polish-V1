@@ -96,7 +96,7 @@ const groupPath=id=>'/group-orders/'+esc(id)
 
 export function createNativeCommerce({api,panel,go,registerSellerLeave,deferSellerExit,notify,addedToCart,close,copy,refreshCount,isOpen,drawer,makeId,showGroupRoomPage,showGroupCheckoutPage,leaveGroupCheckoutPage,isGroupReviewEntry,groupCheckoutHost,onGroupShortcut,onGroupMode=()=>{}}){
  let afterLogin=null, view=0, active='', rows=[], offers=[], saved=[], code='', voucherMode='auto', quote=null,draft={},pending=null
- let usePrepaid=true
+ let usePrepaid=false
  const prepaidBusy=ref(false),prepaidError=ref('')
  const setQuotedVoucher=fresh=>{
   if(fresh?.prepaid!=null&&!readPrepaidQuote(fresh))throw Error('Chưa kiểm tra được số dư thẻ. Vui lòng thử lại.')
@@ -261,7 +261,7 @@ export function createNativeCommerce({api,panel,go,registerSellerLeave,deferSell
   let unverified=false
   try{await api.logout()}catch(e){unverified=e.status!==401;api.expire(session)}
   invalidate();rows=[];draft={};pending=null;codeVoucherReset();group=null;checkoutScope='';readyConfirm=false;inviteOpen=false;saved=[];afterLogin=null;groupKeys.clear();saveShopping(null)
-  shoppingSnapshot.value=null;publishShortcut();savePendingInvite(null);clearRecentViews(sessionStorage);setAccountResume('');savePrepaidResume(null);usePrepaid=true;prepaidError.value='';rememberReceipt(null);unchecked.clear();cartUndo=null;cartSelectionOwner=undefined;orderFilters=null;orderFilterOwner=null
+  shoppingSnapshot.value=null;publishShortcut();savePendingInvite(null);clearRecentViews(sessionStorage);setAccountResume('');savePrepaidResume(null);usePrepaid=false;prepaidError.value='';rememberReceipt(null);unchecked.clear();cartUndo=null;cartSelectionOwner=undefined;orderFilters=null;orderFilterOwner=null
   await refreshCount().catch(()=>{});close()
   notify(unverified?'Đã đăng xuất trên thiết bị. Chưa xác nhận được với máy chủ.':'Đã đăng xuất')
  }
@@ -555,7 +555,7 @@ export function createNativeCommerce({api,panel,go,registerSellerLeave,deferSell
   const selected=purchaseRows(groupId)
   const mode=source==='auto'?'auto':value?'manual':'none'
   if(!api.token())return requireUser(()=>apply(value,source))
-  if(busy||pending||!selected.length||(!groupId&&needsQtyReview()))return
+  if(busy||pending||!selected.length||(!groupId&&needsQtyReview())||(!groupId&&active==='payment'&&usePrepaid))return
   clearVoucherFeedback()
   const owner=api.token(), origin=view, request=++quoteRequest, inputRevision=voucherInputRevision
   const current=()=>origin===view&&request===quoteRequest&&api.token()===owner
@@ -565,10 +565,10 @@ export function createNativeCommerce({api,panel,go,registerSellerLeave,deferSell
    if(groupId)await verifyGroupCheckout(groupId)
    const fresh=await api.account(groupId?groupPath(groupId)+'/quote':'/quote','POST',{
     ...(groupId?{}:{productIds:selection(selected)}),code:mode==='manual'?value:undefined,autoVoucher:mode==='auto',...sellerPayload(selected),
-    ...(!groupId?{includeVoucherRecommendation:mode!=='auto',usePrepaid:active==='cart'?false:usePrepaid}:{}),
+    ...(!groupId?{includeVoucherRecommendation:mode!=='auto',usePrepaid:false}:{}),
    })
    if(!current())return
-   voucherMode=mode;code=value;setQuotedVoucher(fresh)
+   voucherMode=mode;code=value;setQuotedVoucher(fresh);if(!groupId)usePrepaid=false
   }catch(e){
    if(current()&&inputRevision===voucherInputRevision){
     voucherFeedback.value=errorText(e)
@@ -747,6 +747,7 @@ export function createNativeCommerce({api,panel,go,registerSellerLeave,deferSell
   ]),foot,'',{layer:'cart',preserve})
  }
  async function cart(){
+  if(!pending&&usePrepaid){usePrepaid=false;if(voucherMode==='none')voucherMode='auto';prepaidError.value=''}
   setShoppingMode('personal')
   if(checkoutScope&&checkoutScope!=='personal'&&!pending){checkoutScope='personal';codeVoucherReset();draft={}}
   return sequence('cart',async current=>{
@@ -792,15 +793,19 @@ export function createNativeCommerce({api,panel,go,registerSellerLeave,deferSell
    ]))),
   ])
  }
- const quoteFor=(groupId,values=sellerCodes.value,prepaidChoice=usePrepaid)=>api.account(groupId?groupPath(groupId)+'/quote':'/quote','POST',{
-  code:voucherMode==='manual'&&purchaseRows(groupId).some(row=>!sellerOf(row))?code||undefined:undefined,autoVoucher:voucherMode==='auto',...sellerPayload(purchaseRows(groupId),values),
-  ...(!groupId?{productIds:selection(chosenRows()),includeVoucherRecommendation:voucherMode!=='auto',usePrepaid:prepaidChoice}:{}),
- })
+ const quoteFor=(groupId,values=sellerCodes.value,prepaidChoice=usePrepaid,mode=voucherMode)=>{
+  const card=!groupId&&prepaidChoice
+  return api.account(groupId?groupPath(groupId)+'/quote':'/quote','POST',{
+   code:!card&&mode==='manual'&&purchaseRows(groupId).some(row=>!sellerOf(row))?code||undefined:undefined,
+   autoVoucher:!card&&mode==='auto',...sellerPayload(purchaseRows(groupId),card?{}:values),
+   ...(!groupId?{productIds:selection(chosenRows()),includeVoucherRecommendation:!card&&mode!=='auto',usePrepaid:prepaidChoice}:{}),
+  })
+ }
  const sellerVoucher=groupId=>()=>{
   const orders=readSellerOrders(quote?.sellerOrders).filter(row=>row.partnerStoreId&&row.voucherEligible)
   if(!orders.length||pending)return null
   const applyCodes=async ()=>{
-   if(busy||pending||!quote)return
+   if(busy||pending||!quote||(!groupId&&usePrepaid))return
    const origin=view,owner=api.token()
    const current=()=>origin===view&&owner===api.token()&&
     (groupId?active==='group-checkout'&&group?.id===groupId:active==='payment')
@@ -936,10 +941,12 @@ export function createNativeCommerce({api,panel,go,registerSellerLeave,deferSell
   const current=()=>origin===view&&request===quoteRequest&&api.token()===owner&&active==='payment'
   busy=true;prepaidBusy.value=true;prepaidError.value=''
   try{
-   const fresh=await quoteFor(undefined,sellerCodes.value,value)
+   const fresh=await quoteFor(undefined,{},value,value?'none':'auto')
    if(!current())return
    const checked=readPrepaidQuote(fresh)
    if(!checked||(!value&&checked.applied))throw Error('Chưa xác nhận được cách dùng số dư thẻ.')
+   // Commit the alternative only after the server acknowledges the new quote.
+   voucherMode=value?'none':'auto';code='';sellerCodes.value={};discardSellerEdit();offersOpen.value=false
    setQuotedVoucher(fresh);usePrepaid=value
   }catch(e){
    if(current())prepaidError.value=errorText(e)+' Vui lòng chọn lại trước khi xác nhận.'
@@ -965,6 +972,7 @@ export function createNativeCommerce({api,panel,go,registerSellerLeave,deferSell
   }
   const PaymentOffers=()=>{
    if(pending||(!showDop&&!hasSeller))return null
+   if(!groupId&&usePrepaid)return h('p',{class:'help',role:'status'},'Đang dùng thẻ Gift. Bỏ chọn thẻ để dùng voucher.')
    const applied=(showDop&&code?1:0)+Object.keys(sellerCodes.value).length
    const status=sellerVoucherError.value?'Kiểm tra mã':sellerDraftDirty.value?'Chưa áp dụng':
     applied?applied+' mã đã áp dụng':'Thêm mã'
@@ -981,7 +989,7 @@ export function createNativeCommerce({api,panel,go,registerSellerLeave,deferSell
    })
   }
   const prepaidQuote=groupId?null:readPrepaidQuote(quote)
-  const PaymentPrepaid=()=>!pending&&prepaidQuote?.balance?h(PrepaidPayment,{quote:prepaidQuote,checked:usePrepaid,busy:prepaidBusy.value,error:prepaidError.value,onToggle:togglePrepaid}):null
+  const PaymentPrepaid=()=>!pending&&prepaidQuote&&(prepaidQuote.balance||usePrepaid)?h(PrepaidPayment,{quote:prepaidQuote,checked:usePrepaid,busy:prepaidBusy.value,error:prepaidError.value,onToggle:togglePrepaid}):null
   const content=groupId?h('div',{class:'native-group-grid'},[
    h('section',{class:'stack delivery-info payment-method native-group-task'},[
     h('p',{class:'payment-choice'},h('strong','Thanh toán khi nhận hàng')),
@@ -1055,7 +1063,7 @@ export function createNativeCommerce({api,panel,go,registerSellerLeave,deferSell
    sent=true
    if(!groupId)rememberReceipt(body.key)
    const result=await api.account(groupId?groupPath(groupId)+'/checkout':'/checkout','POST',body)
-   pending=null;draft={};codeVoucherReset();personalReviewNotice='';if(!groupId){usePrepaid=true;prepaidError.value=''}
+   pending=null;draft={};codeVoucherReset();personalReviewNotice='';if(!groupId){usePrepaid=false;prepaidError.value=''}
    await refreshCount().catch(()=>{})
    if(room){if(origin===view)await leaveGroupCheckoutPage(room);return}
    rememberReceipt(null)

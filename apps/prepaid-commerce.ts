@@ -15,7 +15,7 @@ export type PrepaidEntry = {
 };
 export type PrepaidWallet = { cards: PrepaidCard[]; purchases: PrepaidPurchase[]; entries: PrepaidEntry[] };
 export type PrepaidQuote = { balance: number; eligible: number; applied: number; remaining: number };
-type PrepaidTotals = { total?: unknown; amountDue?: unknown; prepaid?: unknown; prepaidAmount?: unknown };
+type PrepaidTotals = { total?: unknown; amountDue?: unknown; prepaid?: unknown; prepaidAmount?: unknown; appliedVoucherCode?: unknown; discount?: unknown; sellerOrders?: unknown };
 const amount = (n: unknown): n is number => typeof n === 'number' && Number.isSafeInteger(n) && n >= 0;
 
 /** A changed or malformed quote cannot lower a payable total. */
@@ -26,6 +26,9 @@ export function readPrepaidQuote(value: PrepaidTotals | null | undefined): Prepa
     !amount(value.total) || !amount(value.amountDue) || eligible > value.total ||
     applied > Math.min(balance, eligible) || balance - applied !== remaining ||
     value.total - applied !== value.amountDue) return null;
+  if (applied > 0 && (Boolean(value.appliedVoucherCode) ||
+    (amount(value.discount) && value.discount > 0) ||
+    (Array.isArray(value.sellerOrders) && value.sellerOrders.some(part => part?.voucherCode)))) return null;
   return { balance, eligible, applied, remaining };
 }
 

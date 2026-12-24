@@ -12,6 +12,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Banknote,
+  Gift,
   Check,
   Clock3,
   MapPin,
@@ -64,8 +65,11 @@ const v2 = __STOREFRONT_DESIGN__ !== "v1";
 const v3 = __STOREFRONT_DESIGN__ === "v3";
 const sellerCommerce = !v2 || v3;
 const supportsPrepaid = __STOREFRONT_DESIGN__ !== "v2";
-const usePrepaid = ref(checkoutDraft.usePrepaid ?? true);
+const usePrepaid = ref(supportsPrepaid && checkoutDraft.usePrepaid === true);
 const prepaidOffer = ref<customer.PrepaidQuote>();
+const showGiftChoice = computed(() => supportsPrepaid &&
+  (usePrepaid.value || Boolean(prepaidOffer.value && prepaidOffer.value.balance > 0 && prepaidOffer.value.eligible > 0)));
+
 const reviewSnapshot = ref<{ fingerprint: string; quote: customer.Quote } | null>(null);
 const reviewTitle = ref<HTMLElement>();
 const reviewButton = ref<HTMLButtonElement>();
@@ -129,8 +133,14 @@ watch(
   { flush: "sync" },
 );
 const fieldErrors = ref<DeliveryErrors>({});
-const voucher = ref(checkoutDraft.voucher ?? checkoutState.coupon?.code ?? "");
-const voucherMode = ref(checkoutDraft.voucherMode ?? (voucher.value ? "manual" : "auto"));
+const voucher = ref(usePrepaid.value ? "" : checkoutDraft.voucher ?? checkoutState.coupon?.code ?? "");
+const voucherMode = ref(usePrepaid.value ? "none" : checkoutDraft.voucherMode ?? (voucher.value ? "manual" : "auto"));
+if (usePrepaid.value) {
+  checkoutDraft.voucherMode = "none";
+  checkoutDraft.voucher = null;
+  delete checkoutDraft.sellerVouchers;
+  sellerVoucherInput.value = Object.create(null);
+}
 if (voucherMode.value !== "manual") voucher.value = "";
 const appliedCode = ref(normalizeVoucher(voucher.value));
 let reflectingQuote = false;
@@ -254,8 +264,10 @@ function invalidateQuote() {
   quoteFailure.value = "";
 }
 async function preview(requestedCode = appliedCode.value, sellerVoucherCodes = appliedSellerVouchers.value) {
-  const automatic = acceptsDopVoucher.value && voucherMode.value === "auto";
-  const code = acceptsDopVoucher.value && !automatic ? requestedCode : "";
+  const usingCard = supportsPrepaid && usePrepaid.value;
+  const automatic = !usingCard && acceptsDopVoucher.value && voucherMode.value === "auto";
+  const code = !usingCard && acceptsDopVoucher.value && !automatic ? requestedCode : "";
+  if (usingCard) sellerVoucherCodes = {};
   if (
     personalCartStatus.value !== "ready" ||
     !selected.value.length ||
@@ -328,16 +340,26 @@ async function preview(requestedCode = appliedCode.value, sellerVoucherCodes = a
     }
   }
 }
-function changePrepaid(event: Event) {
-  const input = event.currentTarget as HTMLInputElement;
-  if (!supportsPrepaid || submitting.value || voucherDirty.value || checkoutDraft.attempt) {
-    input.checked = usePrepaid.value;
-    return;
-  }
-  usePrepaid.value = input.checked;
-  checkoutDraft.usePrepaid = input.checked;
+function selectPrepaid(enabled: boolean) {
+  if (!supportsPrepaid || submitting.value || quoteBusy.value || checkoutDraft.attempt || enabled === usePrepaid.value) return;
+  usePrepaid.value = enabled;
+  checkoutDraft.usePrepaid = enabled;
+  // Selecting Gift replaces voucher selection, rather than adding a second discount.
+  setVoucherMode(enabled ? "none" : "auto");
+  reflectingQuote = true;
+  voucher.value = "";
+  appliedCode.value = "";
+  reflectingQuote = false;
+  sellerVoucherInput.value = Object.create(null);
+  delete checkoutDraft.sellerVouchers;
+  checkoutState.coupon = null;
   invalidateQuote();
   void preview();
+}
+function changePrepaid(event: Event) {
+  const input = event.currentTarget as HTMLInputElement;
+  selectPrepaid(input.checked);
+  input.checked = usePrepaid.value;
 }
 watch(
   [signature, personalCartStatus, reviewRequired],
@@ -352,7 +374,7 @@ watch(
 watch(
   () => normalizeVoucher(voucher.value),
   (code) => {
-    if (reflectingQuote) return;
+    if (reflectingQuote || usePrepaid.value) return;
     setVoucherMode(code ? "manual" : "none", code);
     invalidateQuote();
     if (!voucherDirty.value) void preview(code);
@@ -366,7 +388,7 @@ watch(() => JSON.stringify(typedSellerVouchers.value), () => {
 function applySellerVouchers(event?: KeyboardEvent) {
   if (event?.isComposing) return;
   event?.preventDefault();
-  if (submitting.value || quoteBusy.value || reviewRequired.value) return;
+  if (usePrepaid.value || submitting.value || quoteBusy.value || reviewRequired.value) return;
   void preview(appliedCode.value, typedSellerVouchers.value);
 }
 onUnmounted(() => {
@@ -375,7 +397,7 @@ onUnmounted(() => {
   quoteAbort = null;
 });
 async function applyVoucher() {
-  if (submitting.value || quoteBusy.value || reviewRequired.value) return;
+  if (usePrepaid.value || submitting.value || quoteBusy.value || reviewRequired.value) return;
   const code = normalizeVoucher(voucher.value);
   voucher.value = code;
   setVoucherMode(code ? "manual" : "none", code);
@@ -383,6 +405,7 @@ async function applyVoucher() {
   void preview(code);
 }
 async function useSaved(code: string) {
+  if (usePrepaid.value) return;
   voucher.value = code;
   await nextTick();
   void applyVoucher();
@@ -397,6 +420,7 @@ async function removeVoucher() {
   await preview("");
 }
 async function restoreAutomaticVoucher() {
+  if (usePrepaid.value) return;
   setVoucherMode("auto");
   reflectingQuote = true;
   voucher.value = "";
@@ -540,7 +564,7 @@ async function submit() {
   <main
     id="checkout-view"
     class="commerce-view active purchase-page checkout25"
-    :class="{ 'has-purchase-rail': selected.length, 'v2-checkout': v2 }"
+    :class="{ 'has-purchase-rail': selected.length, 'v2-checkout': v2, 'checkout-v1': !v2 }"
   >
     <div class="container">
       <BreadcrumbTrail v-if="!v2" :parents="[{ label: 'Giỏ hàng', to: '/cart' }]" current="Thanh toán" />
@@ -579,6 +603,7 @@ async function submit() {
         <form
           id="checkout-order-form"
           class="purchase-column"
+          :class="{'purchase-panel checkout-v1-workspace': !v2}"
           novalidate
           @submit.prevent="submit"
         >
@@ -597,12 +622,12 @@ async function submit() {
               <ArrowLeft :size="16" aria-hidden="true" /> Chỉnh sửa thông tin
             </button>
           </section>
-          <section v-show="!reviewSnapshot" class="purchase-panel">
+          <section v-show="!reviewSnapshot" :class="v2 ? 'purchase-panel' : 'checkout-v1-delivery'">
             <div class="purchase-panel-heading checkout25-heading">
               <MapPin :size="23" aria-hidden="true" />
               <div>
                 <h2>Thông tin giao hàng</h2>
-                <p>{{ v2 && savedAddresses.length ? 'Chọn địa chỉ đã lưu hoặc nhập mới.' : 'Nhập địa chỉ văn phòng hoặc nơi bạn muốn nhận hàng.' }}</p>
+                <p>{{ v2 ? (savedAddresses.length ? 'Chọn địa chỉ đã lưu hoặc nhập mới.' : 'Nhập địa chỉ văn phòng hoặc nơi bạn muốn nhận hàng.') : 'Chọn hoặc nhập nơi nhận hàng.' }}</p>
               </div>
               <span
                 class="checkout215-progress"
@@ -707,7 +732,7 @@ async function submit() {
                 <label for="chk-street">Địa chỉ nhận hàng <span>*</span></label>
                 <textarea
                   id="chk-street"
-                  :rows="v2 ? 2 : 3"
+                  :rows="2"
                   class="checkout-input"
                   autocomplete="street-address"
                   maxlength="500"
@@ -738,15 +763,37 @@ async function submit() {
               {{ hasSelfFulfilled ? 'Quầy tự vận hành giao phần của mình theo giờ của gian hàng.' : 'Giờ phục vụ: 8:30 – 17:30.' }}
             </p>
           </section>
-          <section v-show="!reviewSnapshot" class="purchase-panel">
+          <section v-show="!reviewSnapshot" :class="v2 ? 'purchase-panel' : 'checkout-v1-payment'">
             <div class="purchase-panel-heading checkout25-heading">
               <Banknote :size="23" aria-hidden="true" />
               <div>
                 <h2>Phương thức thanh toán</h2>
-                <p v-if="!v2">Chọn hình thức được hỗ trợ tại DOP Mart.</p>
+                <p v-if="!v2 && showGiftChoice">Chỉ dùng Gift hoặc voucher, không cộng dồn.</p>
               </div>
             </div>
-            <label class="checkout25-payment"
+            <div v-if="!v2" class="checkout-v1-tenders" :data-choice="showGiftChoice" :role="showGiftChoice?'radiogroup':undefined" :aria-label="showGiftChoice?'Chọn cách thanh toán':undefined">
+              <template v-if="showGiftChoice">
+                <label class="checkout-v1-tender" :data-selected="!usePrepaid">
+                  <input type="radio" name="checkout-tender" value="voucher" :checked="!usePrepaid"
+                    aria-label="COD và voucher" :disabled="submitting || quoteBusy || !!checkoutDraft.attempt"
+                    @change="selectPrepaid(false)" />
+                  <Banknote :size="24" aria-hidden="true" />
+                  <span><strong>COD &amp; voucher</strong><small>Trả tiền khi nhận hàng</small></span>
+                </label>
+                <label class="checkout-v1-tender" :data-selected="usePrepaid">
+                  <input type="radio" name="checkout-tender" value="gift" :checked="usePrepaid"
+                    aria-label="Dùng số dư Thẻ DOP Mart" :disabled="submitting || quoteBusy || !!checkoutDraft.attempt"
+                    @change="selectPrepaid(true)" />
+                  <Gift :size="24" aria-hidden="true" />
+                  <span><strong>Thẻ Gift</strong><small v-if="prepaidOffer">Số dư <b>{{ formatMoney(prepaidOffer.balance) }}</b></small><small v-else>Đang kiểm tra số dư</small></span>
+                </label>
+              </template>
+              <div v-else class="checkout-v1-tender checkout-v1-tender-static" data-selected="true">
+                <Banknote :size="24" aria-hidden="true" />
+                <span><strong>Thanh toán khi nhận hàng (COD)</strong><small>Có thể áp dụng voucher</small></span><CheckCircle2 :size="20" aria-hidden="true"/>
+              </div>
+            </div>
+            <label v-else class="checkout25-payment"
               ><input
                 type="radio"
                 name="payment-method"
@@ -762,14 +809,17 @@ async function submit() {
             <p v-if="v2 && !appliedPrepaid" class="v2-checkout-delivery-note">Thanh toán phần còn lại khi nhận hàng.</p>
           </section>
           <Teleport :disabled="!v2" defer :to="v2 ? '#v2-checkout-voucher-slot' : 'body'">
-          <section v-show="!reviewSnapshot" :class="v2 ? 'v2-checkout-vouchers' : 'purchase-panel'">
-            <div class="purchase-panel-heading checkout25-heading">
+          <section v-show="!reviewSnapshot" :class="v2 ? 'v2-checkout-vouchers' : 'checkout-v1-vouchers'">
+            <div v-if="v2" class="purchase-panel-heading checkout25-heading">
               <Ticket :size="23" aria-hidden="true" />
               <div>
                 <h2>Mã ưu đãi</h2>
-                <p>{{ hasPartner ? 'Mỗi mã chỉ áp dụng cho món của bên phát hành.' : 'Nếu có mã giảm giá, nhập mã để kiểm tra đơn hàng.' }}</p>
+                <p v-if="!usePrepaid">{{ hasPartner ? 'Mỗi mã chỉ áp dụng cho món của bên phát hành.' : 'Nếu có mã giảm giá, nhập mã để kiểm tra đơn hàng.' }}</p>
               </div>
             </div>
+            <h3 v-if="!v2 && !usePrepaid" class="checkout-v1-voucher-title"><Ticket :size="18" aria-hidden="true"/> Voucher</h3>
+            <p v-if="usePrepaid" class="purchase-note" role="status">{{ v2 ? 'Đang dùng thẻ Gift. Bỏ chọn thẻ để dùng voucher.' : 'Đang dùng thẻ Gift. Chọn COD & voucher để dùng mã. Chỉ áp dụng cho món DOP Mart; phần thiếu trả COD.' }}</p>
+            <template v-else>
             <p v-if="v3 && hasPartner" class="purchase-note market-voucher-help">Mỗi voucher chỉ áp dụng cho món của bên phát hành.</p>
             <div v-if="acceptsDopVoucher && savedCodes.length" class="checkout210-saved">
               <p>Mã bạn đã lưu</p>
@@ -850,6 +900,7 @@ async function submit() {
             <button v-if="voucherSellers.length" class="purchase-btn purchase-btn-outline market-seller-voucher-slot" type="button"
               :disabled="quoteBusy || submitting || reviewRequired || !sellerVoucherDirty" @click="applySellerVouchers()"
             >Kiểm tra voucher gian hàng</button>
+            </template>
             <p v-if="quoteFailure" class="checkout25-error" role="alert">
               {{ quoteFailure }}
             </p>
@@ -858,6 +909,7 @@ async function submit() {
         </form>
         <aside
           class="purchase-panel purchase-summary"
+          :class="{'checkout-v1-summary': !v2}"
           aria-label="Đơn hàng của bạn"
         >
           <div class="purchase-panel-heading checkout25-heading">
@@ -878,15 +930,16 @@ async function submit() {
               class="checkout25-order-item"
             >
               <div class="checkout25-order-image" :data-stage-category="v2 && !v3 ? item.product.category : undefined" :data-v2-tone="v3 ? 'pack' : undefined" :style="v3 && item.product.category !== 'combo' ? stageTone(item.product) : undefined">
-                <CatalogProductArtwork :product="item.product" /><span>{{
+                <CatalogProductArtwork :product="item.product" /><span v-if="v2">{{
                   item.qty
                 }}</span>
               </div>
               <div class="checkout25-order-copy">
                 <strong>{{ item.product.name }}</strong><small
-                  ><template v-if="item.unitName">{{ item.unitName }} · </template>× {{ item.qty }}</small
-                >
+                  v-if="v2"><template v-if="item.unitName">{{ item.unitName }} · </template>× {{ item.qty }}</small>
+                <small v-else><template v-if="item.unitName">{{ item.unitName }}</template><span class="checkout-v1-compact-qty"><template v-if="item.unitName"> · </template>× {{ item.qty }}</span></small>
               </div>
+              <span v-if="!v2" class="checkout-v1-line-calc">{{ formatMoney(item.unitPrice) }} × {{ item.qty }}</span>
               <strong class="checkout25-order-price">{{
                 formatMoney(item.lineTotal)
               }}</strong>
@@ -906,13 +959,14 @@ async function submit() {
             Giá sản phẩm vừa được cập nhật. Tổng thanh toán bên dưới được tính
             theo hệ thống.
           </p>
-          <div v-if="supportsPrepaid && prepaidOffer && prepaidOffer.balance > 0 && prepaidOffer.eligible > 0 && !reviewSnapshot" class="checkout-prepaid-choice">
+          <div v-if="v2 && showGiftChoice && !reviewSnapshot" class="checkout-prepaid-choice">
             <label>
-              <input type="checkbox" :checked="usePrepaid" :disabled="submitting || voucherDirty || !!checkoutDraft.attempt" aria-describedby="checkout-prepaid-help" @change="changePrepaid" />
+              <input type="checkbox" :checked="usePrepaid" :disabled="submitting || quoteBusy || !!checkoutDraft.attempt" aria-describedby="checkout-prepaid-help" @change="changePrepaid" />
               <span>Dùng số dư Thẻ DOP Mart</span>
             </label>
-            <p id="checkout-prepaid-help">Chỉ dùng cho món DOP Mart sau mã giảm giá.</p>
+            <p id="checkout-prepaid-help">Chỉ dùng cho món DOP Mart. Không dùng đồng thời voucher; phần thiếu vẫn thanh toán COD.</p>
           </div>
+          <div class="checkout-v1-costs" :class="{ 'checkout-v1-costs-ready': !v2 && !!serverQuote }" :style="v2 ? { display: 'contents' } : undefined">
           <CheckoutSummary
             v-if="customer.remote && serverQuote"
             :subtotal="serverQuote.subtotal"
@@ -923,7 +977,7 @@ async function submit() {
             :coupon-label="hasPartner ? 'Tổng ưu đãi' : undefined"
             :grand-total="totalAmount"
             :prepaid-amount="appliedPrepaid"
-            :prepaid-balance="serverQuote.prepaid?.balance"
+             :prepaid-balance="v2 ? serverQuote.prepaid?.balance : undefined"
             :prepaid-remaining="serverQuote.prepaid?.remaining"
             :total-label="totalLabel"
           />
@@ -950,6 +1004,7 @@ async function submit() {
               {{ quoteBusy ? "Đang kiểm tra…" : "Kiểm tra tổng tiền" }}
             </button>
           </template>
+          </div>
           <p
             v-if="voucherDirty"
             class="purchase-note checkout210-pending"
@@ -975,11 +1030,11 @@ async function submit() {
             >Kiểm tra đơn hàng của tôi <ArrowRight :size="16"
           /></RouterLink>
           <div
-            v-if="!v2 || reviewSnapshot"
+            v-if="(!v2 && (deliveryNeedsAttention || !priceReady)) || (v2 && reviewSnapshot)"
             class="commerce226-ready"
             aria-label="Kiểm tra trước khi đặt hàng"
           >
-            <div :data-ready="deliveryProgress === 3">
+            <div v-if="v2 || deliveryNeedsAttention" :data-ready="deliveryProgress === 3">
               <component
                 :is="deliveryProgress === 3 ? CheckCircle2 : CircleAlert"
                 :size="18"
@@ -999,7 +1054,7 @@ async function submit() {
             <p v-if="deliveryNeedsAttention" id="checkout-delivery-reminder" class="checkout-delivery-reminder">
               Cần bổ sung hoặc kiểm tra: {{ missingDelivery }}.
             </p>
-            <div :data-ready="priceReady">
+            <div v-if="v2 || !priceReady" :data-ready="priceReady">
               <component
                 :is="priceReady ? CheckCircle2 : CircleAlert"
                 :size="18"
@@ -1013,7 +1068,7 @@ async function submit() {
                     : "Cần kiểm tra"
               }}</strong>
             </div>
-            <div v-if="!appliedPrepaid" data-ready="true">
+            <div v-if="v2 && !appliedPrepaid" data-ready="true">
               <CheckCircle2 :size="18" aria-hidden="true" /><span
                 >Thanh toán</span
               ><strong>Khi nhận hàng</strong>

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { planPrepaid, prepaidOrderAmounts } from '../src/prepaid-domain.ts';
+import { hasPrepaidVoucherConflict, planPrepaid, prepaidOrderAmounts } from '../src/prepaid-domain.ts';
 
 test('prepaid credit is capped at eligible DOP merchandise and consumes cards in ledger order',()=>{
   const cards=[{id:'older',balance:20000},{id:'newer',balance:90000}];
@@ -22,4 +22,14 @@ test('only cancellation of the eligible DOP portion restores card credit',()=>{
   assert.deepEqual(prepaidOrderAmounts(order),{amountDue:30000,remainingAmountDue:10000,prepaidRefunded:0});
   order.status='cancelled';
   assert.deepEqual(prepaidOrderAmounts(order),{amountDue:30000,remainingAmountDue:0,prepaidRefunded:70000});
+});
+
+test('Gift excludes DOP, auto and any seller voucher regardless of available balance',()=>{
+  for(const voucher of [{code:'DOP10'},{autoVoucher:true},{sellerVoucherCodes:{shop:'SALE'}},{code:'DOP10',sellerVoucherCodes:{shop:'SALE'}}]){
+    assert.equal(hasPrepaidVoucherConflict({usePrepaid:true,...voucher}),true);
+    assert.equal(hasPrepaidVoucherConflict({usePrepaid:false,...voucher}),false);
+    assert.equal(hasPrepaidVoucherConflict(voucher),false);
+  }
+  for(const empty of [undefined,{}, {autoVoucher:false,code:'',sellerVoucherCodes:{}},{sellerVoucherCodes:{shop:''}}])
+    assert.equal(hasPrepaidVoucherConflict({usePrepaid:true,...empty}),false);
 });

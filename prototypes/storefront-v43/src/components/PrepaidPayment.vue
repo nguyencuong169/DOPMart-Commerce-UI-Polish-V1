@@ -11,12 +11,13 @@ defineEmits<{ toggle:[value:boolean] }>()
     <header>
       <div><h3 id="v43-prepaid-payment-title">Thẻ trả trước</h3><p>Số dư khả dụng <strong>{{ money(quote.balance) }}</strong></p></div>
       <button id="v43-use-prepaid" type="button" role="switch" class="btn light" :aria-checked="checked"
-        aria-label="Dùng số dư thẻ trả trước" :disabled="busy||!quote.eligible"
+        aria-label="Dùng số dư thẻ trả trước" :disabled="busy||(!checked&&(!quote.eligible||!quote.balance))"
         @click="$emit('toggle',!checked)">{{ busy ? 'Đang kiểm tra…' : checked && quote.eligible ? 'Đang dùng' : 'Không dùng' }}</button>
     </header>
     <p v-if="!quote.eligible">Đơn này không có phần món DOP Mart đủ điều kiện dùng thẻ.</p>
     <p v-else-if="checked && quote.applied" role="status">Số dư sau đơn này: <strong>{{ money(quote.remaining) }}</strong>.</p>
     <p v-else>Không trừ số dư thẻ ở đơn này.</p>
+    <p>Không dùng đồng thời voucher. Phần thiếu vẫn thanh toán COD.</p>
     <StatusMessage v-if="error" tone="error">{{ error }}</StatusMessage>
   </section>
 </template>

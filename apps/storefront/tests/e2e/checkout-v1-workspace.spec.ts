@@ -1,0 +1,116 @@
+import { expect, test, type Page } from '@playwright/test';
+import { fileURLToPath } from 'node:url';
+
+const catalog = [
+  {id:'sku-07617',name:'Red Bull Extra',price:11200,unit:'Lon 250ml',category:'drinks',imagePath:'uploads/products/sku-07617/packshot.webp',qty:2},
+  {id:'sku-00058',name:'TH true MILK không đường',price:11500,unit:'Hộp 180ml',category:'drinks',imagePath:'uploads/products/sku-00058/box.webp',qty:1},
+  {id:'sku-00341',name:'Lotte Xylitol chanh bạc hà',price:30600,unit:'Hũ 55.1g',category:'candy',imagePath:'uploads/products/sku-00341/studio-product.webp',qty:1}
+].map(p=>({...p,active:true,inventory:{quantity:30,availableQuantity:30}}));
+const subtotal=catalog.reduce((sum,p)=>sum+p.qty*p.price,0);
+async function setup(page:Page, balance=100_000) {
+ const requests:any[]=[];
+ await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','fixture-checkout-workspace'));
+ for(const product of catalog)await page.route('**/'+product.imagePath,route=>route.fulfill({path:fileURLToPath(new URL('../../../api/'+product.imagePath,import.meta.url))}));
+ await page.route('**/api/**',async route=>{
+   const path=new URL(route.request().url()).pathname;
+   let json:unknown=[];
+   if(path==='/api/commerce/profile')json={name:'Nguyễn Minh Anh',email:'fixture@example.test',phone:'0900000000'};
+   if(path==='/api/commerce/addresses')json=[{id:'office',recipient:'Nguyễn Minh Anh',phone:'0900000000',address:'Bàn A12 · Tầng 3'}];
+   if(path==='/api/products')json=catalog;
+   if(path==='/api/categories')json=[{id:'drinks',name:'Đồ uống'},{id:'candy',name:'Kẹo'}];
+   if(path==='/api/commerce/cart')json=catalog.map(product=>({productId:product.id,quantity:product.qty,unitName:product.unit,unitPrice:product.price,availableUnitStock:30,product}));
+   if(path==='/api/commerce/quote'){
+     const b=route.request().postDataJSON();requests.push(b);
+     if(b.usePrepaid){expect(b.autoVoucher).toBe(false);expect(b.code).toBeUndefined();expect(b.sellerVoucherCodes).toBeUndefined();}
+     const discount=b.autoVoucher||b.code==='DOP5K'?5000:0;
+     const total=subtotal-discount,applied=b.usePrepaid?Math.min(balance,total):0;
+     json={subtotal,shippingFee:0,shippingDiscount:0,merchandiseDiscount:discount,discount,total,appliedVoucherCode:discount?'DOP5K':null,
+       reviewToken:'qa-'+total+'-'+applied,amountDue:total-applied,prepaid:{balance,eligible:total,applied,remaining:balance-applied}};
+   }
+   await route.fulfill({json});
+ });
+ return requests;
+}
+
+for(const width of [320,390,768,1024,1366,1440,1920]){
+ test('V1 checkout two-panel workspace '+width,async({page})=>{
+   await page.setViewportSize({width,height:width===1366?768:900});
+   const requests=await setup(page);
+   await page.goto('/checkout?ui=v1');
+   await expect(page.locator('html')).toHaveAttribute('data-storefront-design','v1');
+   await page.locator('#chk-name').fill('Nguyễn Minh Anh');
+   await page.locator('#chk-phone').fill('0900000000');
+   await page.locator('#chk-street').fill('Bàn A12 · Tầng 3');
+   await page.locator('#chk-street').blur();
+   await expect(page.getByRole('button',{name:'Xác nhận đặt hàng',exact:true})).toBeEnabled();
+   const before=!!process.env.CHECKOUT_BASELINE;
+   const gift=page.getByRole(before?'checkbox':'radio',{name:'Dùng số dư Thẻ DOP Mart'});
+   await expect(gift).not.toBeChecked();
+   const snapshot=async(name:string)=>{
+     if(!process.env.CHECKOUT_SHOTS||![390,1440].includes(width))return;
+     await page.locator('img:visible').evaluateAll(imgs=>Promise.all(imgs.map(i=>(i as HTMLImageElement).decode().catch(()=>{}))));
+     await page.evaluate(()=>scrollTo(0,0));
+     await page.screenshot({path:process.env.CHECKOUT_SHOTS+'/'+name+'-'+width+'.png',fullPage:true,animations:'disabled'});
+   };
+   await snapshot('voucher');
+   const order=page.getByRole('complementary',{name:'Đơn hàng của bạn'});
+   await expect(order.locator('.checkout25-order-item')).toHaveCount(3);
+   if(!before){
+     const form=page.locator('.checkout-v1-workspace');
+     await expect(form.getByRole('heading',{name:'Thông tin giao hàng'})).toBeVisible();
+     await expect(form.getByRole('heading',{name:'Phương thức thanh toán'})).toBeVisible();
+     await expect(form.getByRole('radio')).toHaveCount(2);
+     await expect(order.getByRole('radio')).toHaveCount(0);
+     for(const prop of ['padding-top','border-top-width','border-top-left-radius','background-color']){
+       expect(await form.evaluate((el,p)=>getComputedStyle(el).getPropertyValue(p),prop)).toEqual(await order.evaluate((el,p)=>getComputedStyle(el).getPropertyValue(p),prop))
+     }
+     const f=(await form.boundingBox())!,o=(await order.boundingBox())!;
+     if(width>=960){
+       expect(o.x).toBeGreaterThanOrEqual(f.x+f.width);expect(Math.abs(o.y-f.y)).toBeLessThanOrEqual(1);
+       expect(Math.abs(f.width-o.width)).toBeLessThanOrEqual(1);
+       await expect(order.locator('.checkout25-order-item').first().locator('.checkout25-order-price')).toHaveText('22.400đ');
+       const options=form.locator('.checkout-v1-tender');
+       const option1=(await options.nth(0).boundingBox())!,option2=(await options.nth(1).boundingBox())!;
+       expect(Math.abs(option1.width-option2.width)).toBeLessThanOrEqual(1);
+       expect(Math.abs(option1.height-option2.height)).toBeLessThanOrEqual(1);
+       expect(option1.height).toBeGreaterThanOrEqual(44);
+       const voucherInput=(await form.locator('#checkout-voucher').boundingBox())!;
+       const apply=(await form.getByRole('button',{name:'Áp dụng',exact:true}).boundingBox())!;
+       expect(Math.abs(voucherInput.height-apply.height)).toBeLessThanOrEqual(1);
+       if(width>=1200){
+         expect(Math.abs(option1.y-option2.y)).toBeLessThanOrEqual(1);
+         await expect(order.locator('.checkout-v1-line-calc').first()).toBeVisible();
+         await expect(order.locator('.checkout-v1-line-calc').first()).toHaveText('11.200đ × 2');
+         await expect(order.locator('.checkout-v1-compact-qty').first()).toBeHidden();
+       }
+     }
+     else {expect(Math.abs(o.x-f.x)).toBeLessThanOrEqual(1);expect(o.y).toBeGreaterThanOrEqual(f.y+f.height)}
+     if(width===1366){
+       await page.evaluate(()=>scrollTo(0,0));
+       const action=(await page.getByRole('button',{name:'Xác nhận đặt hàng',exact:true}).boundingBox())!;
+       expect(action.y+action.height).toBeLessThanOrEqual(768);
+     }
+   }
+   await gift.check();
+   await expect(page.locator('.purchase-rail-amount strong')).toHaveText('0đ');
+   await expect(page.locator('#checkout-voucher')).toHaveCount(0);
+   await expect(page.getByRole('button',{name:'Xác nhận đặt hàng',exact:true})).toHaveCount(1);
+   if(!before && [1366,1440].includes(width)){
+     await page.evaluate(()=>scrollTo(0,0));
+     const action=(await page.getByRole('button',{name:'Xác nhận đặt hàng',exact:true}).boundingBox())!;
+     expect(action.y+action.height).toBeLessThanOrEqual(width===1366?768:900);
+   }
+   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+   await snapshot('gift');
+   if(before)await gift.uncheck();else await page.getByRole('radio',{name:'COD và voucher'}).check();
+   await expect(page.locator('.purchase-rail-amount strong')).toHaveText((subtotal-5000).toLocaleString('vi-VN')+'đ');
+   expect(requests.some(r=>r.usePrepaid)).toBe(true);
+   expect(requests.some(r=>r.autoVoucher&&!r.usePrepaid)).toBe(true);
+ });
+}
+test('V1 no balance remains ordinary COD, no fake chooser',async({page})=>{
+ await setup(page,0);await page.goto('/checkout?ui=v1');
+ await expect(page.locator('.checkout-v1-tender-static')).toBeVisible();
+ await expect(page.getByRole('radio',{name:'Dùng số dư Thẻ DOP Mart'})).toHaveCount(0);
+ await expect(page.locator('#checkout-voucher')).toBeVisible();
+});

@@ -1,6 +1,6 @@
 import { isGuestCustomer, isGuestEmail, guestIdentity, guestKey, guestLines, guestDelivery, guestReceipt, GUEST_PICKUP_ADDRESS } from './guest-checkout';
 import { createGroupMemberSnapshot, groupAllocationFor, compatibilityGroupItems, type PlannedGroupSelection } from './group-member-allocation';
-import { prepaidOrderAmounts } from './prepaid-domain';
+import { hasPrepaidVoucherConflict, prepaidOrderAmounts } from './prepaid-domain';
 import { debitPrepaid, preparePrepaid, prepaidReviewRequired, refundPrepaid } from './prepaid-settlement';
 import { sellerVoucherUsesWhere } from './seller-voucher-usage';
 import { dopOrderScope } from './dop-order-scope';
@@ -179,6 +179,12 @@ const groupHistoryMembers = {select:{id:true,customerId:true,customer:{select:{n
 
 
 async function checkoutBySeller(db: Prisma.TransactionClient, plan: SellerPlan, body: any, autoVoucher = false) {
+  // This is a whole-order tender rule, including partner vouchers and automatic selection.
+  // Existing idempotent order reads occur before reaching this calculation.
+  if (hasPrepaidVoucherConflict(body)) {
+    throw new BadRequestException({code: 'PREPAID_VOUCHER_EXCLUSIVE',
+      message: 'Chỉ dùng thẻ trả trước hoặc voucher cho mỗi đơn hàng. Hãy bỏ một lựa chọn.'});
+  }
   const products = await db.product.findMany({
     where: { id: { in: [...new Set(plan.lines.map(line => line.productId))] } },
     select: { id: true, partnerStore: { select: { id: true, name: true, ownerCustomerId: true } } },
@@ -599,7 +605,7 @@ export class CommerceController {
       const plan = await this.planOrder(tx, customerId, b);
       const seller = await checkoutBySeller(tx, plan, b, b?.autoVoucher === true);
       const {totals, promotion, publicGroups, dopSubtotal} = seller;
-      const recommendation = b?.includeVoucherRecommendation === true && !promotion && dopSubtotal > 0
+      const recommendation = b?.includeVoucherRecommendation === true && prepaidPreference(b) !== true && !promotion && dopSubtotal > 0
         ? (await recommendMerchandiseVoucher(tx, dopSubtotal)).recommendation : null;
       const preference=prepaidPreference(b);
       const calculation=preference===undefined?undefined:

@@ -9,4 +9,4 @@ export function saveDeliveryDraft(fields:DeliveryFields){
 }
 export function clearCheckoutDraft(){checkoutDraft.delivery=null;checkoutDraft.voucher=null;delete checkoutDraft.voucherMode;delete checkoutDraft.sellerVouchers;delete checkoutDraft.usePrepaid;checkoutDraft.attempt=null;}
 
-export function chooseCheckoutVoucher(code:string|null){checkoutDraft.voucher=code;checkoutDraft.voucherMode=code?"manual":"none";}
+export function chooseCheckoutVoucher(code:string|null){checkoutDraft.voucher=code;checkoutDraft.voucherMode=code?"manual":"none";if(code)checkoutDraft.usePrepaid=false;}
