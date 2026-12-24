@@ -113,7 +113,7 @@ body:has(.v3-classifieds) { overflow-x:clip; }
 .v3-classifieds .cf-state { display:grid; justify-items:center; gap:8px; padding:40px 16px; border:2px dashed var(--v2-stage-line); border-radius:var(--v2-stage-radius-panel); text-align:center; }
 .v3-classifieds .cf-state h2 { font:italic var(--v2-weight-bold) var(--v3-type-panel)/1.2 var(--font-heading); text-wrap:balance; }
 
-/* Posts: white stage cards on blush ground, balanced row heights on desktop, crisp modular scale. */
+/* Posts: white stage cards in one reading column on the blush ground, crisp modular scale. */
 .v3-classifieds .cf-feed { display:grid; gap:16px; }
 .v3-classifieds .cf-post { display:flex; flex-direction:column; min-inline-size:0; justify-self:stretch; align-self:stretch; border-radius:var(--v2-stage-radius-card); background:white; box-shadow:0 2px 0 color-mix(in srgb, var(--v2-stage-cocoa) 12%, transparent), 0 10px 24px color-mix(in srgb, var(--v2-stage-cocoa) 8%, transparent); overflow:hidden; overflow-wrap:anywhere; scroll-margin-top:calc(var(--header-height-lg, 64px) + 16px); }
 .v3-classifieds .cf-post article { display:flex; flex-direction:column; flex:1; padding:0 clamp(16px,2.4vw,24px) 6px; }
@@ -135,7 +135,6 @@ body:has(.v3-classifieds) { overflow-x:clip; }
 .v3-classifieds .cf-act:hover:not(:disabled) { background:var(--v2-stage-cream); }
 .v3-classifieds .cf-act.is-on { background:var(--v2-stage-community); color:white; }
 .v3-classifieds .cf-act.is-on svg { fill:white; animation:v3-cf-pop var(--v2-stage-enter) var(--v2-stage-ease); }
-.v3-classifieds .cf-act--quiet { margin-inline-start:auto; }
 .v3-classifieds .cf-act--danger { color:var(--v2-stage-community-shadow); }
 .v3-classifieds .cf-ask { padding-inline:8px; font-size:var(--v2-text-secondary); font-weight:var(--v2-weight-bold); }
 .v3-classifieds .cf-reason { display:grid; gap:2px; padding-inline:8px; font-size:var(--v2-stage-label-size); font-weight:var(--v2-weight-bold); }
@@ -232,16 +231,6 @@ body:has(.v3-classifieds) { overflow-x:clip; }
 .v3-classifieds .cf-thumb-x { position:absolute; inset-block-start:4px; inset-inline-end:4px; display:grid; place-items:center; inline-size:26px; block-size:26px; padding:0; border:0; border-radius:50%; background:color-mix(in srgb, var(--v2-stage-cocoa) 78%, transparent); color:white; cursor:pointer; }
 .v3-classifieds .cf-thumb-x:disabled, .v3-classifieds .cf-thumb--add:disabled { opacity:.5; cursor:default; }
 
-.v3-classifieds .cf-gallery { display:grid; inline-size:100%; gap:4px; margin-block-start:12px; padding:0; list-style:none; border-radius:var(--v2-stage-radius-input); overflow:hidden; aspect-ratio:16 / 10; max-block-size:440px; }
-.v3-classifieds .cf-gallery li { min-inline-size:0; min-block-size:0; }
-.v3-classifieds .cf-gallery[data-count="1"] { grid-template-columns:1fr; }
-.v3-classifieds .cf-gallery[data-count="2"], .v3-classifieds .cf-gallery[data-count="4"] { grid-template-columns:1fr 1fr; }
-.v3-classifieds .cf-gallery[data-count="4"] { grid-template-rows:1fr 1fr; }
-.v3-classifieds .cf-gallery[data-count="3"] { grid-template-columns:2fr 1fr; grid-template-rows:1fr 1fr; }
-.v3-classifieds .cf-gallery[data-count="3"] li:first-child { grid-row:span 2; }
-.v3-classifieds .cf-shot { display:block; inline-size:100%; block-size:100%; padding:0; border:0; background:var(--v2-stage-cream); cursor:zoom-in; }
-.v3-classifieds .cf-shot img { display:block; inline-size:100%; block-size:100%; object-fit:contain; }
-.v3-classifieds .cf-shot:focus-visible { outline:3px solid var(--v2-stage-community); outline-offset:-3px; }
 
 .v3-classifieds .cf-lightbox { inline-size:100vw; max-inline-size:100vw; block-size:100dvh; max-block-size:100dvh; margin:0; padding:0; border:0; background:transparent; color:white; }
 .v3-classifieds .cf-lightbox[open] { display:grid; place-items:center; }
@@ -270,8 +259,6 @@ body:has(.v3-classifieds) { overflow-x:clip; }
 @media (max-width:767px) { .v3-classifieds .cf-rail-toggle { display:none; } .v3-classifieds .cf-rail { display:grid !important; } }
 
 /* Reactions */
-.v3-classifieds .cf-reacted-item { display:inline-flex; align-items:center; gap:4px; }
-.v3-classifieds .cf-react { display:inline-flex; align-items:center; gap:2px; }
 .v3-classifieds .cf-react-btn { display:inline-grid; place-items:center; inline-size:44px; block-size:44px; padding:0; border:0; border-radius:var(--v2-stage-radius-pill); background:transparent; font-size:1.2rem; line-height:1; cursor:pointer; transition:transform var(--v2-stage-press) var(--v2-stage-ease), background-color var(--v2-stage-hover) var(--v2-stage-ease); }
 .v3-classifieds .cf-react-btn:hover { background:var(--v2-stage-cream); transform:scale(1.1); }
 .v3-classifieds .cf-react-btn:focus-visible { outline:3px solid var(--v2-stage-cocoa); outline-offset:2px; }
@@ -369,17 +356,13 @@ body:has(.v3-classifieds) { overflow-x:clip; }
   .v3-classifieds .cf-who { flex:1 1 calc(100% - 54px); }
   .v3-classifieds .cf-post-head > :is(.cf-hotflag,.cf-badge) { margin-inline-start:0; }
   .v3-classifieds .cf-thumb { inline-size:76px; block-size:76px; }
-  .v3-classifieds .cf-gallery { aspect-ratio:4 / 3; }
 
 }
 
 /* Narrow phone single-row action bar: 4 reactions + Bình luận + compact Báo cáo on one row with >= 44px height. */
 @media (max-width:479px) {
-  .v3-classifieds .cf-react { gap:0; }
   .v3-classifieds .cf-react-btn { inline-size:44px; block-size:44px; font-size:1.125rem; }
   .v3-classifieds .cf-act { padding-inline:10px; gap:5px; font-size:var(--v2-text-secondary); }
-  .v3-classifieds .cf-act--quiet { inline-size:44px; padding-inline:0; }
-  .v3-classifieds .cf-act--quiet .cf-act-label { position:absolute; inline-size:1px; block-size:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 }
 
 /* V3 Community stage: large editorial word, one strong Community ground, then the
@@ -434,15 +417,7 @@ body:has(.v3-classifieds) { overflow-x:clip; }
 .v3-classifieds .cf-guide .cf-rules { display:grid; gap:8px; }
 .v3-classifieds .cf-guide .cf-rules li { padding-block-start:8px; border-block-start:1px solid var(--v2-stage-line); }
 .v3-classifieds .cf-guide strong { font-weight:var(--v2-weight-bold); }
-/* Editorial columns respond to the actual remaining stage, not viewport alone.
-   A single result occupies the full row. */
 .v3-classifieds .cf-main { container-type:inline-size; }
-@container (min-width:780px) {
-  .v3-classifieds .cf-feed { grid-template-columns:repeat(2,minmax(0,1fr)); }
-  .v3-classifieds .cf-post:first-child:has(.cf-gallery) { grid-column:1 / -1; }
-  .v3-classifieds .cf-post:first-child:has(.cf-gallery) .cf-gallery { max-block-size:360px; }
-  .v3-classifieds .cf-post:only-child { grid-column:1 / -1; }
-}
 @media (min-width:1000px) {
   .v3-classifieds .cf-layout { grid-template-columns:minmax(0,1fr) minmax(250px,290px); }
   .v3-classifieds .cf-rail { grid-template-columns:minmax(0,1fr); position:sticky; top:104px; }
@@ -473,31 +448,15 @@ body:has(.v3-classifieds) { overflow-x:clip; }
   .v3-classifieds .cf-state--designed { min-block-size:250px; }
 }
 
-/* Two columns are packed by usePackedFeed: every card keeps its own height and the next one follows
-   right below it, so a text post never stretches to match a photo post beside it. */
 .v3-classifieds .cf-feed .cf-post { align-self:start; }
-.v3-classifieds .cf-feed[data-packed] { grid-auto-rows:1px; row-gap:0; }
 
-/* Facts sit under the title, photos keep a clear gap from the text. */
+/* Facts sit under the title. */
 .v3-classifieds .cf .cf-post .cf-detail { margin-block:8px 2px; }
-.v3-classifieds .cf .cf-post .cf-gallery { margin-block-start:12px; }
 .v3-classifieds .cf-post .cf-actions { margin-block-start:14px; }
 
-/* Totals live inside the reaction and comment buttons. */
-.v3-classifieds .cf-react-btn { display:inline-flex; align-items:center; justify-content:center; gap:3px; inline-size:auto; min-inline-size:44px; padding-inline:6px; }
-.v3-classifieds .cf-react-count { color:var(--v2-stage-cocoa); font:var(--v2-weight-bold) .8125rem/1 var(--font-body); font-variant-numeric:tabular-nums; }
 .v3-classifieds .cf-act-count { font-weight:var(--v2-weight-bold); font-variant-numeric:tabular-nums; }
-.v3-classifieds .cf-who-reacted { min-inline-size:44px; padding-inline:10px; }
-.v3-classifieds .cf-who-reacted[aria-expanded=true] { background:var(--v2-stage-cream); }
 .v3-classifieds .cf-post .cf-reactors { margin-block:4px 10px; }
 .v3-classifieds :is(.cf-bar, .cf-main) { scroll-margin-block-start:80px; }
-
-/* A packed card is about half the stage: labels give way to icons so the actions stay on one row. */
-.v3-classifieds .cf-feed[data-packed] .cf-act--quiet { min-inline-size:44px; padding-inline:0; }
-.v3-classifieds .cf-feed[data-packed] .cf-act--quiet .cf-act-label { position:absolute; inline-size:1px; block-size:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
-@container (max-width:960px) {
-  .v3-classifieds .cf-feed[data-packed] .cf-actions:has(.cf-who-reacted) .cf-act--comment .cf-act-label { position:absolute; inline-size:1px; block-size:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
-}
 
 /* Góc DOP is taller than most screens: it scrolls on its own, so the rules at the end stay reachable. */
 @media (min-width:1000px) {
@@ -507,15 +466,13 @@ body:has(.v3-classifieds) { overflow-x:clip; }
 @media (max-width:767px) {
   .storefront-content > .v3-classifieds.container { padding-block-end:calc(88px + env(safe-area-inset-bottom, 0px)); }
   .v3-classifieds .cf-act { min-inline-size:44px; min-block-size:44px; }
-  .v3-classifieds .cf-react-btn { inline-size:auto; block-size:44px; padding-inline:4px; }
   .v3-classifieds .cf-post .cf-actions { margin-block-start:10px; }
-  .v3-classifieds .cf-actions:has(.cf-who-reacted) .cf-act--comment { padding-inline:4px; }
-  .v3-classifieds .cf-actions:has(.cf-who-reacted) .cf-act--comment .cf-act-label { position:absolute; inline-size:1px; block-size:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 }
 @media (max-width:379px) {
   .v3-classifieds .cf-actions { gap:0; }
-  .v3-classifieds .cf-act--comment { inline-size:44px; padding-inline:0; }
-  .v3-classifieds .cf-act--comment .cf-act-label { position:absolute; inline-size:1px; block-size:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+  .v3-classifieds .cf-post .cf-like-main { padding-inline:6px 4px; }
+  .v3-classifieds .cf-post .cf-act-end { gap:0; }
+  .v3-classifieds .cf-post .cf-step { padding-inline:12px; }
 }
 
 /* The search pill draws the only focus ring. */
@@ -539,4 +496,96 @@ body:has(.v3-classifieds) { overflow-x:clip; }
   .v3-classifieds .cf-hot-strip button[aria-pressed=true] { text-decoration:underline; text-underline-offset:4px; }
   .v3-classifieds .cf-hot-strip button span { display:inline-block; margin-inline-start:4px; color:var(--v2-stage-cocoa); font-size:var(--v2-stage-label-size); font-variant-numeric:tabular-nums; }
   .v3-classifieds .cf-rail .cf-topics { display:none; }
+}
+
+/* ── Entry card ───────────────────────────────────────────────────────────
+   One column of stage cards: what it is and what it costs on the left, one photo on the right, one next step
+   below. The photo opens the full-size viewer, where every picture is shown whole. */
+.v3-classifieds .cf-feed { grid-template-columns:minmax(0,1fr); }
+.v3-classifieds .cf-post article { padding-block-end:10px; }
+.v3-classifieds .cf-entry { display:grid; grid-template-columns:minmax(0,1fr); }
+.v3-classifieds .cf-entry.has-cover { grid-template-columns:minmax(0,1fr) 208px; column-gap:24px; grid-template-rows:auto 1fr; }
+.v3-classifieds .cf-lead, .v3-classifieds .cf-text { min-inline-size:0; }
+.v3-classifieds .cf-cover { position:relative; grid-column:2; grid-row:1 / span 2; align-self:start; inline-size:100%; aspect-ratio:1; margin:18px 0 0; padding:0; overflow:hidden; border:0; border-radius:var(--v2-stage-radius-input); background:var(--v2-stage-cream); cursor:zoom-in; }
+.v3-classifieds .cf-cover img { display:block; inline-size:100%; block-size:100%; object-fit:cover; }
+.v3-classifieds .cf-cover:focus-visible { outline:3px solid var(--v2-stage-cocoa); outline-offset:2px; }
+.v3-classifieds .cf-cover > span { position:absolute; inset-block-end:8px; inset-inline-end:8px; padding:3px 9px; border-radius:var(--v2-stage-radius-pill); background:var(--v2-stage-cocoa); color:var(--v2-stage-cream); font:var(--v2-weight-bold) var(--v2-stage-label-size)/1.35 var(--font-body); font-variant-numeric:tabular-nums; }
+.v3-classifieds .cf-detail--price { font-size:var(--v2-text-body); }
+.v3-classifieds .cf .cf-post .cf-body { max-inline-size:68ch; }
+.v3-classifieds .cf .cf-post .cf-body[data-post]:not([data-open=true]) { display:-webkit-box; overflow:hidden; -webkit-box-orient:vertical; -webkit-line-clamp:3; line-clamp:3; white-space:normal; }
+.v3-classifieds .cf-expand { position:relative; min-block-size:28px; font-size:var(--v2-text-secondary); }
+
+.v3-classifieds .cf-expand::after { content:""; position:absolute; inset:-8px -10px; }
+
+/* Action row: reaction, comments, then the next step and the ⋯ menu at the end. */
+.v3-classifieds .cf-post .cf-actions { flex-wrap:nowrap; }
+.v3-classifieds .cf-like { position:relative; display:inline-flex; }
+.v3-classifieds .cf-like-main { padding-inline:10px 8px; font-variant-numeric:tabular-nums; }
+.v3-classifieds .cf-act.cf-like-main.is-on { background:var(--v2-stage-cream); color:var(--v2-stage-community-shadow); box-shadow:inset 0 0 0 2px var(--v2-stage-community); }
+.v3-classifieds .cf-like-emoji { display:inline-flex; flex:none; }
+.v3-classifieds .cf-like-emoji > span + span { margin-inline-start:-3px; }
+.v3-classifieds .cf-like-pick { min-inline-size:42px; padding-inline:4px; }
+.v3-classifieds .cf-like-total { display:inline-flex; align-items:center; gap:3px; padding-inline:8px; font-size:var(--v2-text-secondary); font-weight:var(--v2-weight-bold); }
+.v3-classifieds .cf-act[aria-expanded=true] { background:var(--v2-stage-cream); }
+.v3-classifieds .cf-act-count { font-weight:var(--v2-weight-bold); font-variant-numeric:tabular-nums; }
+.v3-classifieds .cf-act-end { display:flex; flex:none; align-items:center; gap:4px; margin-inline-start:auto; }
+.v3-classifieds .cf-step { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-block-size:42px; padding-inline:18px; border:0; border-radius:var(--v2-stage-radius-pill); background:var(--v2-stage-gold); color:var(--v2-stage-cocoa); font:var(--v2-weight-bold) var(--v2-text-secondary)/1.2 var(--font-body); text-decoration:none; white-space:nowrap; cursor:pointer; }
+.v3-classifieds .cf-step:hover:not(:disabled) { background:var(--v2-stage-sun); }
+.v3-classifieds .cf-step:focus-visible { outline:3px solid var(--v2-stage-cocoa); outline-offset:2px; }
+.v3-classifieds .cf-step--own, .v3-classifieds .cf-step--own:hover:not(:disabled) { background:var(--v2-stage-cream); }
+.v3-classifieds .cf-overflow { position:relative; }
+.v3-classifieds .cf-overflow > .cf-act { min-inline-size:42px; padding-inline:4px; }
+
+/* Popovers of the action row. */
+.v3-classifieds .cf-pop { position:absolute; z-index:6; background:white; box-shadow:0 0 0 2px var(--v2-stage-line), 0 12px 28px color-mix(in srgb, var(--v2-stage-cocoa) 18%, transparent); }
+.v3-classifieds .cf-picker { inset-block-end:calc(100% + 8px); inset-inline-start:0; display:flex; gap:2px; padding:4px; border-radius:var(--v2-stage-radius-pill); }
+.v3-classifieds .cf-menu { inset-block-start:calc(100% + 8px); inset-inline-end:0; display:grid; min-inline-size:230px; padding:6px; border-radius:var(--v2-stage-radius-panel); }
+.v3-classifieds .cf-menu[data-up=true] { inset-block:auto calc(100% + 6px); }
+.v3-classifieds .cf-menu button { display:flex; align-items:center; gap:10px; min-block-size:44px; padding-inline:12px; border:0; border-radius:var(--v2-stage-radius-input); background:none; color:var(--v2-stage-cocoa); font:var(--v2-weight-semibold) var(--v2-text-secondary)/1.3 var(--font-body); text-align:start; cursor:pointer; }
+.v3-classifieds .cf-menu button:hover:not(:disabled) { background:var(--v2-stage-cream); }
+.v3-classifieds .cf-menu button:focus-visible { outline:3px solid var(--v2-stage-cocoa); outline-offset:-3px; }
+.v3-classifieds .cf-menu button svg { flex:none; }
+.v3-classifieds .cf-menu button.is-danger { color:var(--v2-stage-community-shadow); }
+.v3-classifieds .cf-confirm { display:flex; flex-wrap:wrap; align-items:center; gap:4px; padding-block:4px 8px; }
+
+/* A flex column, so the zero-height row below can cancel its own gap. */
+.v3-classifieds .cf-main { display:flex; flex-direction:column; }
+.v3-classifieds .cf-main > * { min-inline-size:0; }
+.v3-classifieds .cf-main > .cf-more { align-self:center; }
+/* New posts wait here instead of pushing the feed down; the row takes no height of its own. */
+.v3-classifieds .cf-new-posts { position:sticky; z-index:8; top:80px; display:flex; block-size:0; margin-block-end:-16px; justify-content:center; }
+.v3-classifieds .cf-new-posts button { display:inline-flex; align-items:center; gap:6px; flex:none; block-size:42px; margin-block-start:8px; padding-inline:18px; border:0; border-radius:var(--v2-stage-radius-pill); background:var(--v2-stage-cocoa); color:var(--v2-stage-cream); font:var(--v2-weight-bold) var(--v2-text-secondary)/1 var(--font-body); box-shadow:0 8px 20px color-mix(in srgb, var(--v2-stage-cocoa) 28%, transparent); cursor:pointer; }
+.v3-classifieds .cf-new-posts button:focus-visible { outline:3px solid var(--v2-stage-gold); outline-offset:2px; }
+.v3-classifieds .cf .cf-draft-note { padding:10px 14px; border-radius:var(--v2-stage-radius-input); background:var(--v2-stage-cream); font-size:var(--v2-text-secondary); }
+.v3-classifieds .cf-draft-note .cf-link { min-block-size:32px; }
+.v3-classifieds .cf-form { scroll-margin-block-start:96px; }
+.v3-classifieds .cf-row .cf-ask { align-self:center; }
+
+/* The stage word stays, on a lower stage: the feed starts sooner. */
+.v3-classifieds .cf-masthead { min-block-size:clamp(104px,9vw,132px); padding-block:clamp(14px,1.6vw,20px); }
+.v3-classifieds .cf-stage-word { font-size:clamp(4.5rem,7.4vw,7rem); }
+
+/* Phones: the first post starts higher, channels stay in reach and the post button floats above the store navigation. */
+@media (max-width:767px) {
+  .v3-classifieds .cf-masthead { min-block-size:0; padding-block:10px; }
+  .v3-classifieds .cf:not(.cf-is-guest) .cf-masthead :is(.cf-eyebrow, p:not(.cf-eyebrow)) { display:none; }
+  .v3-classifieds .cf-stage-word { display:none; }
+  .v3-classifieds .cf-bar { position:sticky; z-index:12; top:var(--cf-stick, -52px); margin-block:10px 4px; }
+  .v3-classifieds .cf-bar[data-stuck=true] { border-start-start-radius:0; border-start-end-radius:0; box-shadow:0 6px 16px color-mix(in srgb, var(--v2-stage-cocoa) 14%, transparent); }
+  .v3-classifieds .cf-bar .cf-search { flex:1 1 100%; }
+  .v3-classifieds .cf-bar .cf-bar-post { position:fixed; inset-inline-end:14px; inset-block-end:calc(68px + env(safe-area-inset-bottom, 0px)); min-block-size:48px; padding-inline:18px; box-shadow:0 8px 22px color-mix(in srgb, var(--v2-stage-cocoa) 32%, transparent); }
+  .v3-classifieds .cf-bar[data-stuck=true] .cf-bar-post { inline-size:52px; min-block-size:52px; padding:0; }
+  .v3-classifieds .cf-bar[data-stuck=true] .cf-bar-post span { position:absolute; inline-size:1px; block-size:1px; overflow:hidden; clip-path:inset(50%); }
+  .v3-classifieds .cf:has(.cf-composer[data-open=true]) .cf-bar-post { display:none; }
+  .v3-classifieds :is(.cf-main, .cf-form) { scroll-margin-block-start:124px; }
+  .v3-classifieds .cf-new-posts { top:120px; margin-block-end:-8px; }
+  .v3-classifieds .cf-entry.has-cover { grid-template-columns:minmax(0,1fr) 112px; column-gap:12px; }
+  .v3-classifieds .cf-cover { grid-row:1; margin-block-start:14px; }
+  .v3-classifieds .cf-text { grid-column:1 / -1; }
+  .v3-classifieds .cf-cover > span { inset-block-end:6px; inset-inline-end:6px; }
+  .v3-classifieds .cf-step { min-block-size:44px; padding-inline:14px; }
+  .v3-classifieds .cf-like-pick, .v3-classifieds .cf-overflow > .cf-act { min-inline-size:44px; padding-inline:4px; }
+  .v3-classifieds .cf-act--comment { min-inline-size:44px; padding-inline:8px; }
+  /* A comment total speaks for itself beside the icon. */
+  .v3-classifieds .cf-act-label.is-quiet, .v3-classifieds .cf-actions:has(.cf-step) .cf-act-label { position:absolute; inline-size:1px; block-size:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 }

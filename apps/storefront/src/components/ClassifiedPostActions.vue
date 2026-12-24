@@ -1,0 +1,116 @@
+<script setup lang="ts">
+// The action row of one Rao vặt post in V1 and V3: one reaction button, comments, the next step and a ⋯ menu.
+// Each version styles the `cf-*` classes from its own stylesheet.
+import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
+import { useRouter } from 'vue-router';
+import { Check, Ellipsis, Flag, Handshake, Heart, Link, MessageCircle, Pencil, Repeat, SmilePlus, Trash, UsersRound } from '@lucide/vue';
+import { CLASSIFIED_REACTIONS, classifiedState, type Classified, type ClassifiedReactionKind } from '../services/classifieds';
+import { contactAction } from '../utils/classifiedContact';
+
+const props = defineProps<{ post: Classified; readOnly: boolean; threadOpen: boolean; reactorsOpen: boolean; busy: boolean }>();
+const emit = defineEmits<{
+  react: [kind: ClassifiedReactionKind]; thread: []; ask: []; reactors: []; report: [];
+  edit: []; finish: []; renew: []; remove: [];
+}>();
+
+const router = useRouter();
+const active = computed(() => classifiedState(props.post) === 'active');
+const shownReactions = computed(() => CLASSIFIED_REACTIONS.filter(r => props.post.reactions[r.kind]));
+const chosen = computed(() => CLASSIFIED_REACTIONS.find(r => r.kind === props.post.reaction));
+const likeLabel = computed(() => {
+  const action = chosen.value ? `Bỏ ${chosen.value.label.toLowerCase()}` : 'Thả tim';
+  return props.post.likeCount ? `${action}, ${props.post.likeCount} cảm xúc` : action;
+});
+const step = computed(() => (props.post.own || !active.value ? null : contactAction(props.post.type, props.post.contact)));
+
+const root = ref<HTMLElement | null>(null);
+const open = ref<'' | 'react' | 'menu'>('');
+const copied = ref<'' | 'done' | 'failed'>('');
+/** The menu opens upwards near the bottom of the screen, where the phone navigation would cover it. */
+const menuUp = ref(false);
+function toggle(which: 'react' | 'menu') {
+  open.value = open.value === which ? '' : which;
+  copied.value = '';
+  menuUp.value = (root.value?.getBoundingClientRect().bottom ?? 0) > window.innerHeight - 280;
+}
+function outside(event: Event) {
+  const area = root.value?.querySelector(open.value === 'menu' ? '.cf-overflow' : '.cf-like');
+  if (!area?.contains(event.target as Node)) open.value = '';
+}
+function onKey(event: KeyboardEvent) {
+  if (event.key !== 'Escape') return;
+  const opener = root.value?.querySelector<HTMLElement>(open.value === 'menu' ? '.cf-overflow > button' : '.cf-like-pick');
+  open.value = '';
+  opener?.focus();
+}
+function listen(on: boolean) {
+  const change = on ? 'addEventListener' : 'removeEventListener';
+  document[change]('pointerdown', outside);
+  document[change]('focusin', outside);
+  document[change]('keydown', onKey as EventListener);
+}
+watch(open, (now, was) => {
+  if (!!now !== !!was) listen(!!now);
+  if (now) void nextTick(() => root.value?.querySelector<HTMLElement>('.cf-pop button')?.focus({ preventScroll: true }));
+});
+onUnmounted(() => listen(false));
+
+function pick(kind: ClassifiedReactionKind) {
+  emit('react', kind);
+  open.value = '';
+  root.value?.querySelector<HTMLElement>('.cf-like-main')?.focus();
+}
+function choose(run: () => void) {
+  open.value = '';
+  root.value?.querySelector<HTMLElement>('.cf-overflow > button')?.focus();
+  run();
+}
+async function copyLink() {
+  const { href } = router.resolve({ path: '/rao-vat', query: { post: props.post.id } });
+  try { await navigator.clipboard.writeText(new URL(href, window.location.origin).href); copied.value = 'done'; } catch { copied.value = 'failed'; }
+}
+</script>
+
+<template>
+  <div ref="root" class="cf-actions">
+    <div v-if="active" class="cf-like" role="group" aria-label="Cảm xúc">
+      <button type="button" class="cf-act cf-like-main" :class="{ 'is-on': !!chosen }" :aria-pressed="!!chosen" :aria-label="likeLabel" @click="emit('react', post.reaction ?? 'heart')">
+        <span v-if="shownReactions.length" class="cf-like-emoji" aria-hidden="true"><span v-for="r in shownReactions" :key="r.kind">{{ r.emoji }}</span></span>
+        <Heart v-else :size="18" aria-hidden="true" />
+        <span aria-hidden="true">{{ post.likeCount || 'Thích' }}</span>
+      </button>
+      <button type="button" class="cf-act cf-like-pick" aria-label="Chọn cảm xúc khác" title="Chọn cảm xúc khác" :aria-expanded="open === 'react'" @click="toggle('react')"><SmilePlus :size="18" aria-hidden="true" /></button>
+      <div v-if="open === 'react'" class="cf-pop cf-picker" role="group" aria-label="Thả cảm xúc">
+        <button v-for="r in CLASSIFIED_REACTIONS" :key="r.kind" type="button" class="cf-react-btn" :class="{ 'is-on': post.reaction === r.kind }" :aria-pressed="post.reaction === r.kind" :aria-label="r.label" :title="r.label" @click="pick(r.kind)"><span aria-hidden="true">{{ r.emoji }}</span></button>
+      </div>
+    </div>
+    <!-- A closed post takes no reactions, so its totals are read-only. -->
+    <span v-else-if="post.likeCount" class="cf-like-total" :aria-label="`${post.likeCount} cảm xúc`" role="img"><span class="cf-like-emoji"><span v-for="r in shownReactions" :key="r.kind">{{ r.emoji }}</span></span>{{ post.likeCount }}</span>
+
+    <button type="button" class="cf-act cf-act--comment" title="Bình luận" :aria-expanded="threadOpen" @click="emit('thread')">
+      <MessageCircle :size="18" aria-hidden="true" /><span class="cf-act-label" :class="{ 'is-quiet': post.commentCount }">Bình luận</span><span v-if="post.commentCount" class="cf-act-count">{{ post.commentCount }}</span>
+    </button>
+
+    <div class="cf-act-end">
+      <span v-if="readOnly" class="cf-thread-note">Chỉ xem</span>
+      <template v-else>
+        <a v-if="step?.href" class="cf-step" :href="step.href" :title="post.contact" :target="step.href.startsWith('https:') ? '_blank' : undefined" rel="noopener noreferrer">{{ step.label }}<span class="commerce27-sr-only"> cho {{ post.author }}</span></a>
+        <button v-else-if="step" type="button" class="cf-step" @click="emit('ask')">{{ step.label }}</button>
+        <button v-else-if="post.own && active" type="button" class="cf-step cf-step--own" :disabled="busy" @click="emit('edit')"><Pencil :size="16" aria-hidden="true" />Sửa</button>
+        <button v-else-if="post.own" type="button" class="cf-step cf-step--own" :disabled="busy" @click="emit('renew')"><Repeat :size="16" aria-hidden="true" />Gia hạn 7 ngày</button>
+        <div class="cf-overflow">
+          <button type="button" class="cf-act" aria-label="Thêm thao tác" title="Thêm thao tác" :aria-expanded="open === 'menu'" @click="toggle('menu')"><Ellipsis :size="20" aria-hidden="true" /></button>
+          <div v-if="open === 'menu'" class="cf-pop cf-menu" :data-up="menuUp" role="group" aria-label="Thao tác với bài">
+            <button type="button" @click="copyLink"><component :is="copied === 'done' ? Check : Link" :size="18" aria-hidden="true" /><span role="status">{{ copied === 'done' ? 'Đã sao chép' : copied === 'failed' ? 'Chưa sao chép được' : 'Sao chép liên kết' }}</span></button>
+            <button v-if="post.likeCount" type="button" :aria-expanded="reactorsOpen" @click="choose(() => emit('reactors'))"><UsersRound :size="18" aria-hidden="true" />{{ reactorsOpen ? 'Ẩn' : 'Xem' }} ai đã thả cảm xúc</button>
+            <template v-if="post.own">
+              <button v-if="active" type="button" :disabled="busy" @click="choose(() => emit('finish'))"><Handshake :size="18" aria-hidden="true" />Kết thúc bài</button>
+              <button type="button" class="is-danger" :disabled="busy" @click="choose(() => emit('remove'))"><Trash :size="18" aria-hidden="true" />Xóa bài</button>
+            </template>
+            <button v-else type="button" @click="choose(() => emit('report'))"><Flag :size="18" aria-hidden="true" />Báo cáo</button>
+          </div>
+        </div>
+      </template>
+    </div>
+  </div>
+</template>

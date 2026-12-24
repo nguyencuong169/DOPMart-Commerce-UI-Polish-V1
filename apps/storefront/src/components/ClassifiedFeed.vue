@@ -2,10 +2,10 @@
 // "Rao vặt DOP": the office board as a small social feed. Markup and behaviour are shared by V1 and V3;
 // each version styles the same `cf-*` classes from its own stylesheet.
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch, type Component } from 'vue';
-import { RouterLink, useRoute } from 'vue-router';
+import { onBeforeRouteLeave, RouterLink, useRoute, useRouter } from 'vue-router';
 import {
-  ArrowRight, Banknote, Clock, UserRound, ChevronDown, ChevronLeft, ChevronRight, Compass, Flame, Flag, Gift, Handshake, Headphones, Heart, ImagePlus, MapPin, Megaphone, MessageCircle, Pencil, Repeat, ShieldCheck,
-  PanelRightClose, PanelRightOpen, Reply, Search, Send, ShoppingBag, Sparkles, Tag, Trash, Trophy, UsersRound, Utensils, X,
+  ArrowRight, ArrowUp, Banknote, Clock, UserRound, ChevronDown, ChevronLeft, ChevronRight, Compass, Flame, Flag, Gift, Handshake, Headphones, Heart, ImagePlus, MapPin, Megaphone, MessageCircle, Pencil, Repeat, ShieldCheck,
+  PanelRightClose, PanelRightOpen, Reply, Search, Send, ShoppingBag, Sparkles, Tag, Trash, Trophy, Utensils, X,
 } from '@lucide/vue';
 import { connected, sessionReady } from '../services/customer';
 import { auth } from '../stores/auth';
@@ -18,13 +18,18 @@ import {
 import { normalizeSearch } from '../utils/smartSearch';
 import { mentionParts } from '../utils/classifiedMentions';
 import { useClassifiedMentionPicker, useClassifiedReactors } from '../composables/useClassifiedMentions';
-import { usePackedFeed } from '../composables/usePackedFeed';
+import { useBoardLayout } from '../composables/useBoardLayout';
+import ClassifiedPostActions from './ClassifiedPostActions.vue';
+import { draftHasText, dropDraft, readDraft, saveDraft } from '../utils/classifiedDraftStore';
+import { filtersFromQuery, filtersToQuery, type BoardFilters } from '../utils/classifiedFilters';
+import { holdNewPosts } from '../utils/classifiedRefresh';
 import { CLASSIFIED_IMAGE_BYTES, CLASSIFIED_IMAGE_MAX, imageProblem, prepareImage } from '../utils/classifiedImages';
 
 import { classifiedDestination } from '../utils/notificationDestination';
 import { focusClassifiedItem, missingClassifiedComment, unavailableClassified } from '../utils/classifiedDestination';
 
 const route = useRoute();
+const router = useRouter();
 const linkedTarget = computed(() => classifiedDestination(route.fullPath));
 const linkedPost = ref<Classified | null>(null);
 const linkedMessage = ref('');
@@ -186,9 +191,15 @@ const myName = computed(() => auth.profile.name || 'Bạn');
 // Vietnamese names lead with the family name, so the avatar uses the given (last) name's letter.
 // Six fixed tones so the same colleague always wears the same colour; each version paints them from its own tokens.
 function authorTone(name: string) {
-  let sum = 0
-  for (const ch of name) sum += ch.codePointAt(0) ?? 0
-  return String(sum % 6)
+  if (!redesignedBoard) {
+    let sum = 0
+    for (const ch of name) sum += ch.codePointAt(0) ?? 0
+    return String(sum % 6)
+  }
+  // FNV-1a: a plain sum gave half the office the same colour.
+  let hash = 0x811c9dc5
+  for (const ch of name.normalize('NFC')) hash = Math.imul(hash ^ (ch.codePointAt(0) ?? 0), 0x01000193) >>> 0
+  return String(((hash ^ (hash >>> 15)) >>> 0) % 6)
 }
 
 function initial(name: string) {
@@ -197,14 +208,32 @@ function initial(name: string) {
   return word.charAt(0).toUpperCase();
 }
 
+// A background refresh never moves the post being read: new posts wait behind a button (V1 and V3).
+const waiting = ref(0);
+let latest: ClassifiedSnapshot | null = null;
+function showWaiting() {
+  if (latest) snapshot.value = latest;
+  waiting.value = 0;
+  visible.value = PAGE;
+  rankHot();
+  const first = shown.value[0];
+  void nextTick(() => {
+    if (first) document.getElementById(`cf-post-title-${first.id}`)?.focus({ preventScroll: true });
+    mainColumn.value?.scrollIntoView({ block: 'start', behavior: 'instant' });
+  });
+}
 async function load(quiet = true) {
   if (!connected.value) return;
   const mine = ++revision;
   try {
     const next = await classifiedsApi.list();
     if (mine !== revision || !Array.isArray(next?.entries) || !Array.isArray(next?.mine)) return;
-    snapshot.value = next;
+    const held = redesignedBoard && quiet && loaded.value ? holdNewPosts(snapshot.value, next) : null;
+    snapshot.value = held?.snapshot ?? next;
+    waiting.value = held?.waiting ?? 0;
+    latest = next;
     now.value = Date.now();
+    if (!held) rankHot();
     loadFailed.value = false;
   } catch {
     if (mine === revision && (!quiet || !loaded.value)) loadFailed.value = true;
@@ -253,6 +282,7 @@ watch(connected, ok => {
   else {
     stop();
     snapshot.value = empty();
+    waiting.value = 0;
     loaded.value = false;
     openThreads.value = [];
     for (const id of Object.keys(threads)) delete threads[id];
@@ -278,13 +308,22 @@ const counts = computed(() => {
   return by;
 });
 const score = (p: Classified) => classifiedHotScore(p, now.value);
+/** Xu hướng keeps the order it opened with; scores drift every refresh and would shuffle posts under the reader. */
+const hotRank = ref(new Map<string, number>());
+function rankHot() {
+  const order = [...snapshot.value.entries].sort((a, b) => score(b) - score(a) || b.created - a.created);
+  hotRank.value = new Map(order.map((p, i) => [p.id, i]));
+}
+watch(view, now => { if (now === 'hot') rankHot(); }, { flush: 'sync' });
 const shown = computed(() => {
   const q = normalizeSearch(query.value);
   const rows = source.value.filter(p => (typeFilter.value === 'all' || p.type === typeFilter.value)
     && (!tagFilter.value || classifiedTags(p).includes(tagFilter.value))
     && (!authorFilter.value || p.author === authorFilter.value)
     && (!q || normalizeSearch(`${p.title} ${p.body} ${p.contact} ${p.detail ?? ''} ${p.type} ${p.author}`).includes(q)));
-  return view.value === 'hot' ? [...rows].sort((a, b) => score(b) - score(a) || b.created - a.created) : rows;
+  if (view.value !== 'hot') return rows;
+  if (!redesignedBoard) return [...rows].sort((a, b) => score(b) - score(a) || b.created - a.created);
+  return [...rows].sort((a, b) => (hotRank.value.get(a.id) ?? Infinity) - (hotRank.value.get(b.id) ?? Infinity) || b.created - a.created);
 });
 const page = computed(() => shown.value.slice(0, visible.value));
 const filtering = computed(() => typeFilter.value !== 'all' || !!tagFilter.value || !!authorFilter.value || !!query.value.trim());
@@ -371,18 +410,62 @@ function fail(error: unknown, fallback: string) {
   else notice.value = fallback;
 }
 
+// Writing is never lost by accident (V1 and V3): a new post is kept as a draft while typing, and an edit asks before it is dropped.
+const discarding = ref(false);
+const restoredAt = ref('');
+const draftOwner = () => auth.profile.email;
+const editTouched = () => !!editing.value && (shots.value.length > 0 || removedImages.value.length > 0
+  || draft.type !== editing.value.type || draft.title !== editing.value.title || draft.body !== editing.value.body
+  || draft.detail !== (editing.value.detail ?? '') || draft.contact !== (editing.value.contact === CONTACT_FALLBACK ? '' : editing.value.contact));
+const wouldLose = () => redesignedBoard && formOpen.value && (editing.value ? editTouched() : shots.value.length > 0);
+watch(draft, () => { if (redesignedBoard && formOpen.value && !editing.value && !saving.value) saveDraft(draftOwner(), draft); });
+function warnUnload(event: BeforeUnloadEvent) { if (wouldLose()) event.preventDefault(); }
+onMounted(() => window.addEventListener('beforeunload', warnUnload));
+onUnmounted(() => window.removeEventListener('beforeunload', warnUnload));
+onBeforeRouteLeave(() => !wouldLose() || window.confirm(editing.value ? 'Bài đang sửa chưa lưu. Rời trang?' : 'Ảnh đã chọn sẽ không được giữ trong nháp. Rời trang?'));
+function showForm() {
+  void nextTick(() => {
+    const form = formEl.value;
+    if (redesignedBoard && form && (form.getBoundingClientRect().top < 0 || form.getBoundingClientRect().top > window.innerHeight / 2)) form.scrollIntoView({ block: 'start', behavior: 'instant' });
+    titleInput.value?.focus({ preventScroll: redesignedBoard });
+  });
+}
+function startOver() {
+  dropDraft(draftOwner());
+  clearShots();
+  Object.assign(draft, { type: typeFilter.value === 'all' ? '' : typeFilter.value, title: '', body: '', contact: '', detail: '' });
+  restoredAt.value = '';
+  formSubmitted.value = false;
+  titleInput.value?.focus();
+}
+function cancelForm() {
+  if (redesignedBoard && editing.value && editTouched()) { discarding.value = true; return; }
+  const kept = redesignedBoard && !editing.value && draftHasText(draft), hadPhotos = shots.value.length > 0;
+  closeForm();
+  if (kept) notice.value = hadPhotos ? 'Đã lưu nháp, trừ ảnh. Bấm Đăng bài để viết tiếp.' : 'Đã lưu nháp. Bấm Đăng bài để viết tiếp.';
+}
+
 function openForm(post?: Classified) {
   if (saving.value || loadingLatest.value) return;
+  // The same form is already open: go back to it instead of starting again.
+  if (redesignedBoard && formOpen.value) {
+    if (editing.value?.id === post?.id) return showForm();
+    if (wouldLose()) { discarding.value = true; return showForm(); }
+  }
+  discarding.value = false;
+  restoredAt.value = '';
   editConflict.value = false;
   latestEdit.value = null;
   if (redesignedBoard && !formOpen.value) {
     composerTrigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   }
   editing.value = post ?? null;
-  const fallbackType: ClassifiedType = typeFilter.value === 'all' ? 'Chia sẻ' : typeFilter.value;
+  const fallbackType = typeFilter.value !== 'all' ? typeFilter.value : redesignedBoard ? '' : 'Chia sẻ';
+  const saved = redesignedBoard && !post ? readDraft(draftOwner()) : null;
   Object.assign(draft, post
     ? { type: post.type, title: post.title, body: post.body, contact: post.contact === CONTACT_FALLBACK ? '' : post.contact, detail: post.detail ?? '' }
-    : { type: fallbackType, title: '', body: '', contact: '', detail: '' });
+    : saved?.draft ?? { type: fallbackType, title: '', body: '', contact: '', detail: '' });
+  if (saved) restoredAt.value = new Date(saved.savedAt).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
   formError.value = '';
   formSubmitted.value = false;
   imageError.value = '';
@@ -390,9 +473,11 @@ function openForm(post?: Classified) {
   keptImages.value = post?.images ? [...post.images] : [];
   removedImages.value = [];
   formOpen.value = true;
-  void nextTick(() => titleInput.value?.focus());
+  showForm();
 }
 function closeForm() {
+  discarding.value = false;
+  restoredAt.value = '';
   clearShots();
   formOpen.value = false;
   editing.value = null;
@@ -444,7 +529,7 @@ async function submit() {
   formSubmitted.value = true;
   if (Object.keys(fieldErrors.value).length) {
     await nextTick();
-    const firstInvalid = formEl.value?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    const firstInvalid = formEl.value?.querySelector<HTMLElement>(fieldErrors.value.type ? '.cf-kind' : '[aria-invalid="true"]');
     firstInvalid?.focus({ preventScroll: true });
     firstInvalid?.scrollIntoView({ block: 'center', behavior: 'instant' });
     return;
@@ -462,6 +547,7 @@ async function submit() {
     } else {
       postId = (await classifiedsApi.create(draft, requestId)).id;
       requestId = newClassifiedRequestId();
+      if (redesignedBoard) dropDraft(draftOwner());
     }
     // The post is saved at this point; photos follow and a failed photo never loses the post.
     const failed = shots.value.length || removedImages.value.length ? await syncImages(postId) : 0;
@@ -698,27 +784,63 @@ function pickAll() {
   typeFilter.value = 'all';
   if (redesignedBoard) { tagFilter.value = ''; authorFilter.value = ''; }
 }
-// The filter chip is added in front of the channels: bring it, and the start of the results, back into view.
-watch([tagFilter, authorFilter], ([tag, author]) => {
-  if (!redesignedBoard || (!tag && !author)) return;
+// The board's filters live in the address (V1 and V3): they survive a reload and a filtered board can be shared.
+const boardFilters = (): BoardFilters => ({ view: view.value, type: typeFilter.value, tag: tagFilter.value, author: authorFilter.value, query: query.value });
+function readFilters() {
+  const next = filtersFromQuery(route.query);
+  view.value = next.view; typeFilter.value = next.type; tagFilter.value = next.tag; authorFilter.value = next.author;
+  if (next.query !== query.value.trim()) query.value = next.query;
+}
+if (redesignedBoard) {
+  if (!linkedTarget.value) readFilters();
+  watch([view, typeFilter, tagFilter, authorFilter, query], () => {
+    // A post opened from a link keeps its own address.
+    if (linkedTarget.value || !route.path.startsWith('/rao-vat')) return;
+    const next = router.resolve({ path: route.path, query: filtersToQuery(boardFilters(), route.query) as Record<string, string> });
+    if (next.fullPath !== route.fullPath) void router.replace(next.fullPath);
+  });
+  watch(() => route.query, () => { if (route.path.startsWith('/rao-vat') && !linkedTarget.value) readFilters(); });
+}
+/** Brings the start of the results back under the header when a filter changed further down the feed. */
+function showResultsStart() {
+  if (mainColumn.value && mainColumn.value.getBoundingClientRect().top < 0) mainColumn.value.scrollIntoView({ block: 'start', behavior: 'instant' });
+}
+watch([view, typeFilter, tagFilter, authorFilter, query], ([, , tag, author], [, , oldTag, oldAuthor]) => {
+  if (!redesignedBoard || linkedPost.value) return;
   void nextTick(() => {
-    channelList.value?.scrollTo({ left: 0, behavior: 'instant' });
-    const bar = boardBar.value;
-    const start = bar && getComputedStyle(bar).position === 'sticky' ? mainColumn.value : bar;
-    if (start && start.getBoundingClientRect().top < 0) start.scrollIntoView({ block: 'start', behavior: 'instant' });
+    // The filter chip is added in front of the channels.
+    if ((tag && tag !== oldTag) || (author && author !== oldAuthor)) channelList.value?.scrollTo({ left: 0, behavior: 'instant' });
+    showResultsStart();
   });
 });
 function filterFromRail(apply: () => void) {
   apply();
   if (!window.matchMedia('(max-width: 767px)').matches) return;
   void nextTick(() => {
-    boardSearch.value?.scrollIntoView({ block: 'center', behavior: 'instant' });
+    if (redesignedBoard) showResultsStart();
+    else boardSearch.value?.scrollIntoView({ block: 'center', behavior: 'instant' });
     // Don't force the on-screen keyboard open when moving from a browse-only filter.
     document.querySelector<HTMLElement>('.cf-cats button[aria-label^="Bỏ lọc"]')?.focus({ preventScroll: true });
   });
 }
-// V3 shows two columns on a wide stage; V1 is a single timeline.
-usePackedFeed(feedList, () => page.value, stageBoard);
+const { overflowing } = useBoardLayout(feedList, boardBar, channelList, () => page.value, redesignedBoard);
+const expandedPosts = reactive(new Set<string>());
+function toggleBody(id: string) { if (!expandedPosts.delete(id)) expandedPosts.add(id); }
+
+/** The next step for a post without a phone or email: write to the poster in the comments. */
+async function askPoster(post: Classified) {
+  if (!openThreads.value.includes(post.id)) return toggleThread(post);
+  document.getElementById(`cf-reply-${post.id}`)?.focus();
+}
+function startReport(post: Classified) {
+  reportReason.value = CLASSIFIED_REPORT_REASONS[0];
+  reportingId.value = post.id;
+  void nextTick(() => document.getElementById(`cf-report-${post.id}`)?.focus());
+}
+function askDelete(post: Classified) {
+  deletingId.value = post.id;
+  void nextTick(() => document.getElementById(`cf-delete-${post.id}`)?.focus());
+}
 </script>
 
 <template>
@@ -834,6 +956,10 @@ usePackedFeed(feedList, () => page.value, stageBoard);
           </ul>
         </section>
 
+        <div v-if="redesignedBoard" class="cf-new-posts" role="status">
+          <button v-if="waiting && view !== 'mine'" type="button" @click="showWaiting"><ArrowUp :size="16" aria-hidden="true" />{{ waiting }} bài mới</button>
+        </div>
+
         <div v-if="formOpen || !redesignedBoard || v1Board" class="cf-composer" :data-open="formOpen">
           <template v-if="!formOpen">
             <span class="cf-avatar" :data-tone="v1Board ? authorTone(myName) : undefined" aria-hidden="true">{{ initial(myName) }}</span>
@@ -843,6 +969,7 @@ usePackedFeed(feedList, () => page.value, stageBoard);
           </template>
           <form v-else ref="formEl" class="cf-form" novalidate @submit.prevent="submit">
             <h2>{{ editing ? 'Sửa bài' : 'Đăng bài mới' }}</h2>
+            <p v-if="restoredAt" class="cf-draft-note" role="status">Đã mở lại nháp lúc {{ restoredAt }}. Ảnh cần chọn lại. <button type="button" class="cf-link" @click="startOver">Xóa nháp</button></p>
             <fieldset class="cf-kinds">
               <legend>Chuyên mục</legend>
               <button v-for="t in CLASSIFIED_TYPES" :key="t" type="button" class="cf-kind" :data-kind="kindOf(t).key"
@@ -850,7 +977,8 @@ usePackedFeed(feedList, () => page.value, stageBoard);
                 <component :is="kindOf(t).icon" :size="16" aria-hidden="true" />{{ t }}
               </button>
             </fieldset>
-            <p class="cf-kind-hint">{{ kindOf(draft.type).hint }}</p>
+            <p v-if="fieldErrors.type" class="cf-error cf-field-error" role="alert">{{ fieldErrors.type }}</p>
+            <p v-else class="cf-kind-hint">{{ draft.type ? kindOf(draft.type).hint : 'Chọn chuyên mục để hiện đúng ô cần điền.' }}</p>
             <label>Tiêu đề
               <input ref="titleInput" v-model="draft.title" :aria-invalid="fieldErrors.title ? 'true' : undefined" :aria-describedby="fieldErrors.title ? 'cf-error-title' : undefined" :maxlength="CLASSIFIED_LIMITS.title" :placeholder="`Ví dụ: ${kindOf(draft.type).title}`" :disabled="saving" autocomplete="off" />
               <span v-if="fieldErrors.title" id="cf-error-title" class="cf-error cf-field-error">{{ fieldErrors.title }}</span>
@@ -899,7 +1027,12 @@ usePackedFeed(feedList, () => page.value, stageBoard);
             <p v-if="formError" class="cf-error" role="alert">{{ formError }}</p>
             <div class="cf-row">
               <button type="submit" class="cf-btn cf-btn--solid" :disabled="saving || editConflict">{{ saving ? progress || 'Đang lưu…' : editing ? 'Lưu bài' : 'Đăng bài' }}</button>
-              <button type="button" class="cf-btn" :disabled="saving || loadingLatest" @click="closeForm">Hủy</button>
+              <template v-if="discarding">
+                <span class="cf-ask">Bỏ các thay đổi?</span>
+                <button type="button" class="cf-btn" @click="closeForm">Bỏ thay đổi</button>
+                <button type="button" class="cf-btn" @click="discarding = false">Sửa tiếp</button>
+              </template>
+              <button v-else type="button" class="cf-btn" :disabled="saving || loadingLatest" @click="cancelForm">{{ redesignedBoard && !editing && draftHasText(draft) ? 'Lưu nháp và đóng' : 'Hủy' }}</button>
             </div>
           </form>
         </div>
@@ -935,98 +1068,133 @@ usePackedFeed(feedList, () => page.value, stageBoard);
         <ul ref="feedList" class="cf-feed">
           <li v-for="p in page" :id="`cf-post-${p.id}`" :key="p.id" class="cf-post" :data-kind="kindOf(p.type).key" :data-state="classifiedState(p)">
             <article :aria-labelledby="`cf-post-title-${p.id}`">
-              <header class="cf-post-head">
-                <span class="cf-avatar" :data-tone="authorTone(p.author)" aria-hidden="true">{{ initial(p.author) }}</span>
-                <div class="cf-who">
-                  <strong>{{ p.own ? `${p.author} (bạn)` : p.author }}</strong>
-                  <span>{{ classifiedAgo(p.created, now) }} · {{ view === 'mine' && classifiedState(p) === 'active' ? stateLabel(p) + ' · ' : '' }}{{ classifiedRemaining(p, now) }}</span>
-                </div>
-                <span v-if="hotIds.has(p.id)" class="cf-hotflag"><Flame :size="14" aria-hidden="true" />Hot</span>
-                <span class="cf-badge"><component :is="kindOf(p.type).icon" :size="15" aria-hidden="true" />{{ p.type }}</span>
-              </header>
-              <h3 :id="`cf-post-title-${p.id}`" tabindex="-1">{{ p.title }}</h3>
-              <!-- Price, place or time first: it decides whether a colleague reads on. -->
-              <p v-if="redesignedBoard && p.detail && detailSpec(p.type)" class="cf-detail"><component :is="detailIcon(p.type)" :size="16" aria-hidden="true" /><span>{{ detailSpec(p.type)!.label }}</span>{{ p.detail }}</p>
-              <p class="cf-body"><template v-for="(part, i) in classifiedBodyParts(p.body)" :key="i"><button v-if="part.tag" type="button" class="cf-tag" @click="pickTag(part.tag)">{{ part.text }}</button><template v-else>{{ part.text }}</template></template></p>
-              <ul v-if="p.images?.length" class="cf-gallery" :data-count="p.images.length">
-                <li v-for="(img, i) in p.images" :key="img.id">
-                  <button type="button" class="cf-shot" :aria-label="`Xem ảnh ${i + 1} trên ${p.images.length} của bài ${p.title}`" @click="openShot(p, i)">
-                    <img :src="classifiedImageSrc(img)" :alt="`Ảnh ${i + 1} của bài ${p.title}`" loading="lazy" decoding="async" />
-                  </button>
-                </li>
-              </ul>
-              <p v-if="!redesignedBoard && p.detail && detailSpec(p.type)" class="cf-detail"><component :is="detailIcon(p.type)" :size="16" aria-hidden="true" /><span>{{ detailSpec(p.type)!.label }}</span>{{ p.detail }}</p>
-              <p v-if="needsContact(p.type) || p.contact !== CONTACT_FALLBACK" class="cf-contact"><span>Liên hệ</span>{{ p.contact }}</p>
-
-              <div v-if="!redesignedBoard" class="cf-counts" aria-live="polite">
-                <button v-if="hasReactions(p)" type="button" class="cf-reacted" :aria-label="`${p.likeCount} cảm xúc`" :aria-expanded="reactorsOf(p.id).open" title="Xem ai đã thả cảm xúc" @click="toggleReactors(p)">
-                  <template v-for="r in CLASSIFIED_REACTIONS" :key="r.kind"><span v-if="p.reactions[r.kind]" class="cf-reacted-item"><span aria-hidden="true">{{ r.emoji }}</span>{{ p.reactions[r.kind] }}</span></template>
-                </button>
-                <span v-else class="cf-reacted cf-reacted--none">Chưa có cảm xúc</span>
-                <button type="button" class="cf-link" @click="toggleThread(p)">{{ p.commentCount }} bình luận</button>
-              </div>
-              <div v-if="!redesignedBoard && hasReactions(p) && reactorsOf(p.id).open" class="cf-reactors">
-                <p v-if="reactorsOf(p.id).loading" class="cf-thread-note" role="status">Đang tải…</p>
-                <p v-else-if="reactorsOf(p.id).error" class="cf-error" role="alert">Chưa tải được danh sách.</p>
-                <ul v-else><li v-for="(who, i) in reactorsOf(p.id).items" :key="i"><span aria-hidden="true">{{ emojiOf(who.reaction) }}</span>{{ who.own ? `${who.author} (bạn)` : who.author }}</li></ul>
-              </div>
-              <div class="cf-actions">
-                <template v-if="canReact(p)">
-                  <div class="cf-react" role="group" aria-label="Thả cảm xúc">
-                    <button v-for="r in CLASSIFIED_REACTIONS" :key="r.kind" type="button" class="cf-react-btn" :class="{ 'is-on': p.reaction === r.kind }" :aria-pressed="p.reaction === r.kind" :aria-label="redesignedBoard && p.reactions[r.kind] ? `${r.label}, ${p.reactions[r.kind]}` : r.label" :title="r.label" @click="react(p, r.kind)">
-                      <span aria-hidden="true">{{ r.emoji }}</span><span v-if="redesignedBoard && p.reactions[r.kind]" class="cf-react-count" aria-hidden="true">{{ p.reactions[r.kind] }}</span>
-                    </button>
+              <!-- V1 and V3: a scannable entry. What it is and what it costs first, one photo beside it, one next step below. -->
+              <template v-if="redesignedBoard">
+                <div class="cf-entry" :class="{ 'has-cover': p.images?.length }">
+                  <div class="cf-lead">
+                    <header class="cf-post-head">
+                      <span class="cf-avatar" :data-tone="authorTone(p.author)" aria-hidden="true">{{ initial(p.author) }}</span>
+                      <div class="cf-who">
+                        <strong>{{ p.own ? `${p.author} (bạn)` : p.author }}</strong>
+                        <span>{{ classifiedAgo(p.created, now) }} · {{ view === 'mine' && classifiedState(p) === 'active' ? stateLabel(p) + ' · ' : '' }}{{ classifiedRemaining(p, now) }}</span>
+                      </div>
+                      <span v-if="hotIds.has(p.id)" class="cf-hotflag"><Flame :size="14" aria-hidden="true" />Hot</span>
+                      <span class="cf-badge"><component :is="kindOf(p.type).icon" :size="15" aria-hidden="true" />{{ p.type }}</span>
+                    </header>
+                    <h3 :id="`cf-post-title-${p.id}`" tabindex="-1">{{ p.title }}</h3>
+                    <p v-if="p.detail && detailSpec(p.type)" class="cf-detail" :class="{ 'cf-detail--price': p.type === 'Cần bán' || p.type === 'Cần mua' }"><component :is="detailIcon(p.type)" :size="16" aria-hidden="true" /><span>{{ detailSpec(p.type)!.label }}</span>{{ p.detail }}</p>
                   </div>
-                  <button v-if="redesignedBoard && hasReactions(p)" type="button" class="cf-act cf-who-reacted" aria-label="Xem ai đã thả cảm xúc" title="Xem ai đã thả cảm xúc" :aria-expanded="reactorsOf(p.id).open" @click="toggleReactors(p)">
-                    <UsersRound :size="18" aria-hidden="true" />
+                  <div class="cf-text">
+                    <p class="cf-body" :data-post="p.id" :data-open="expandedPosts.has(p.id)" @focusin="overflowing.has(p.id) && expandedPosts.add(p.id)"><template v-for="(part, i) in classifiedBodyParts(p.body)" :key="i"><button v-if="part.tag" type="button" class="cf-tag" @click="pickTag(part.tag)">{{ part.text }}</button><template v-else>{{ part.text }}</template></template></p>
+                    <button v-if="overflowing.has(p.id)" type="button" class="cf-link cf-expand" :aria-expanded="expandedPosts.has(p.id)" @click="toggleBody(p.id)">{{ expandedPosts.has(p.id) ? 'Thu gọn' : 'Xem thêm' }}</button>
+                    <p v-if="p.contact !== CONTACT_FALLBACK" class="cf-contact"><span>Liên hệ</span>{{ p.contact }}</p>
+                  </div>
+                  <button v-if="p.images?.length" type="button" class="cf-cover" :aria-label="p.images.length > 1 ? `Xem ${p.images.length} ảnh của bài ${p.title}` : `Xem ảnh của bài ${p.title}`" @click="openShot(p, 0)">
+                    <img :src="classifiedImageSrc(p.images[0]!)" alt="" loading="lazy" decoding="async" />
+                    <span v-if="p.images.length > 1" aria-hidden="true">1/{{ p.images.length }}</span>
                   </button>
-                  <button type="button" class="cf-act cf-act--comment" title="Bình luận" :aria-expanded="openThreads.includes(p.id)" @click="toggleThread(p)">
-                    <MessageCircle :size="18" aria-hidden="true" /><span class="cf-act-label">Bình luận</span><span v-if="redesignedBoard && p.commentCount" class="cf-act-count">{{ p.commentCount }}</span>
-                  </button>
-                </template>
-                <template v-else>
-                  <!-- A closed post takes no reactions, so its totals are read-only. -->
-                  <button v-if="redesignedBoard && hasReactions(p)" type="button" class="cf-act cf-who-reacted" :aria-label="`${p.likeCount} cảm xúc`" title="Xem ai đã thả cảm xúc" :aria-expanded="reactorsOf(p.id).open" @click="toggleReactors(p)">
+                </div>
+                <ClassifiedPostActions :post="p" :read-only="isArchivedLink(p)" :thread-open="openThreads.includes(p.id)" :reactors-open="reactorsOf(p.id).open" :busy="!!busyId"
+                  @react="kind => react(p, kind)" @thread="toggleThread(p)" @ask="askPoster(p)" @reactors="toggleReactors(p)" @report="startReport(p)"
+                  @edit="openForm(p)" @finish="change(p, 'finish')" @renew="change(p, 'renew')" @remove="askDelete(p)" />
+                <div v-if="hasReactions(p) && reactorsOf(p.id).open" class="cf-reactors">
+                  <p v-if="reactorsOf(p.id).loading" class="cf-thread-note" role="status">Đang tải…</p>
+                  <p v-else-if="reactorsOf(p.id).error" class="cf-error" role="alert">Chưa tải được danh sách.</p>
+                  <ul v-else><li v-for="(who, i) in reactorsOf(p.id).items" :key="i"><span aria-hidden="true">{{ emojiOf(who.reaction) }}</span>{{ who.own ? `${who.author} (bạn)` : who.author }}</li></ul>
+                </div>
+                <div v-if="deletingId === p.id" class="cf-confirm" role="group" aria-label="Xác nhận xóa bài">
+                  <span class="cf-ask">Xóa bài này?</span>
+                  <button :id="`cf-delete-${p.id}`" type="button" class="cf-act cf-act--danger" :disabled="!!busyId" @click="change(p, 'delete')"><Trash :size="18" aria-hidden="true" />Xóa bài</button>
+                  <button type="button" class="cf-act" @click="deletingId = ''">Giữ lại</button>
+                </div>
+                <div v-if="reportingId === p.id" class="cf-report">
+                  <p class="cf-report-note">Báo cáo được gửi để xem xét. Tin chỉ ẩn với tài khoản của bạn.</p>
+                  <label class="cf-reason">Lý do báo cáo
+                    <select :id="`cf-report-${p.id}`" v-model="reportReason" :disabled="!!busyId">
+                      <option v-for="r in CLASSIFIED_REPORT_REASONS" :key="r" :value="r">{{ r }}</option>
+                    </select>
+                  </label>
+                  <button type="button" class="cf-act cf-act--danger" :disabled="!!busyId" @click="sendReport(p)">Gửi báo cáo</button>
+                  <button type="button" class="cf-act" @click="reportingId = ''">Hủy</button>
+                </div>
+              </template>
+              <template v-else>
+                <header class="cf-post-head">
+                  <span class="cf-avatar" :data-tone="authorTone(p.author)" aria-hidden="true">{{ initial(p.author) }}</span>
+                  <div class="cf-who">
+                    <strong>{{ p.own ? `${p.author} (bạn)` : p.author }}</strong>
+                    <span>{{ classifiedAgo(p.created, now) }} · {{ view === 'mine' && classifiedState(p) === 'active' ? stateLabel(p) + ' · ' : '' }}{{ classifiedRemaining(p, now) }}</span>
+                  </div>
+                  <span v-if="hotIds.has(p.id)" class="cf-hotflag"><Flame :size="14" aria-hidden="true" />Hot</span>
+                  <span class="cf-badge"><component :is="kindOf(p.type).icon" :size="15" aria-hidden="true" />{{ p.type }}</span>
+                </header>
+                <h3 :id="`cf-post-title-${p.id}`" tabindex="-1">{{ p.title }}</h3>
+                <p class="cf-body"><template v-for="(part, i) in classifiedBodyParts(p.body)" :key="i"><button v-if="part.tag" type="button" class="cf-tag" @click="pickTag(part.tag)">{{ part.text }}</button><template v-else>{{ part.text }}</template></template></p>
+                <ul v-if="p.images?.length" class="cf-gallery" :data-count="p.images.length">
+                  <li v-for="(img, i) in p.images" :key="img.id">
+                    <button type="button" class="cf-shot" :aria-label="`Xem ảnh ${i + 1} trên ${p.images.length} của bài ${p.title}`" @click="openShot(p, i)">
+                      <img :src="classifiedImageSrc(img)" :alt="`Ảnh ${i + 1} của bài ${p.title}`" loading="lazy" decoding="async" />
+                    </button>
+                  </li>
+                </ul>
+                <p v-if="p.detail && detailSpec(p.type)" class="cf-detail"><component :is="detailIcon(p.type)" :size="16" aria-hidden="true" /><span>{{ detailSpec(p.type)!.label }}</span>{{ p.detail }}</p>
+                <p v-if="needsContact(p.type) || p.contact !== CONTACT_FALLBACK" class="cf-contact"><span>Liên hệ</span>{{ p.contact }}</p>
+
+                <div class="cf-counts" aria-live="polite">
+                  <button v-if="hasReactions(p)" type="button" class="cf-reacted" :aria-label="`${p.likeCount} cảm xúc`" :aria-expanded="reactorsOf(p.id).open" title="Xem ai đã thả cảm xúc" @click="toggleReactors(p)">
                     <template v-for="r in CLASSIFIED_REACTIONS" :key="r.kind"><span v-if="p.reactions[r.kind]" class="cf-reacted-item"><span aria-hidden="true">{{ r.emoji }}</span>{{ p.reactions[r.kind] }}</span></template>
                   </button>
-                  <button type="button" class="cf-act" :aria-expanded="openThreads.includes(p.id)" @click="toggleThread(p)">
-                    <MessageCircle :size="18" aria-hidden="true" />Xem bình luận<span v-if="redesignedBoard && p.commentCount" class="cf-act-count">{{ p.commentCount }}</span>
+                  <span v-else class="cf-reacted cf-reacted--none">Chưa có cảm xúc</span>
+                  <button type="button" class="cf-link" @click="toggleThread(p)">{{ p.commentCount }} bình luận</button>
+                </div>
+                <div v-if="hasReactions(p) && reactorsOf(p.id).open" class="cf-reactors">
+                  <p v-if="reactorsOf(p.id).loading" class="cf-thread-note" role="status">Đang tải…</p>
+                  <p v-else-if="reactorsOf(p.id).error" class="cf-error" role="alert">Chưa tải được danh sách.</p>
+                  <ul v-else><li v-for="(who, i) in reactorsOf(p.id).items" :key="i"><span aria-hidden="true">{{ emojiOf(who.reaction) }}</span>{{ who.own ? `${who.author} (bạn)` : who.author }}</li></ul>
+                </div>
+                <div class="cf-actions">
+                  <template v-if="canReact(p)">
+                    <div class="cf-react" role="group" aria-label="Thả cảm xúc">
+                      <button v-for="r in CLASSIFIED_REACTIONS" :key="r.kind" type="button" class="cf-react-btn" :class="{ 'is-on': p.reaction === r.kind }" :aria-pressed="p.reaction === r.kind" :aria-label="r.label" :title="r.label" @click="react(p, r.kind)">
+                        <span aria-hidden="true">{{ r.emoji }}</span>
+                      </button>
+                    </div>
+                    <button type="button" class="cf-act cf-act--comment" aria-label="Bình luận" title="Bình luận" :aria-expanded="openThreads.includes(p.id)" @click="toggleThread(p)">
+                      <MessageCircle :size="18" aria-hidden="true" /><span class="cf-act-label">Bình luận</span>
+                    </button>
+                  </template>
+                  <button v-else type="button" class="cf-act" :aria-expanded="openThreads.includes(p.id)" @click="toggleThread(p)">
+                    <MessageCircle :size="18" aria-hidden="true" />Xem bình luận
                   </button>
-                </template>
-                <template v-if="isArchivedLink(p)"><span class="cf-thread-note">Chỉ xem</span></template>
-                <template v-else-if="p.own">
-                  <template v-if="deletingId === p.id">
-                    <span class="cf-ask">Xóa bài này?</span>
-                    <button type="button" class="cf-act cf-act--danger" :disabled="!!busyId" @click="change(p, 'delete')"><Trash :size="18" aria-hidden="true" />Xóa bài</button>
-                    <button type="button" class="cf-act" @click="deletingId = ''">Giữ lại</button>
+                  <template v-if="isArchivedLink(p)"><span class="cf-thread-note">Chỉ xem</span></template>
+                  <template v-else-if="p.own">
+                    <template v-if="deletingId === p.id">
+                      <span class="cf-ask">Xóa bài này?</span>
+                      <button type="button" class="cf-act cf-act--danger" :disabled="!!busyId" @click="change(p, 'delete')"><Trash :size="18" aria-hidden="true" />Xóa bài</button>
+                      <button type="button" class="cf-act" @click="deletingId = ''">Giữ lại</button>
+                    </template>
+                    <template v-else>
+                      <button v-if="classifiedState(p) === 'active'" type="button" class="cf-act" :disabled="!!busyId" @click="openForm(p)"><Pencil :size="18" aria-hidden="true" />Sửa</button>
+                      <button v-if="classifiedState(p) === 'active'" type="button" class="cf-act" :disabled="!!busyId" @click="change(p, 'finish')"><Handshake :size="18" aria-hidden="true" />Kết thúc</button>
+                      <button v-else type="button" class="cf-act" :disabled="!!busyId" @click="change(p, 'renew')"><Repeat :size="18" aria-hidden="true" />Gia hạn 7 ngày</button>
+                      <button type="button" class="cf-act" :disabled="!!busyId" @click="deletingId = p.id"><Trash :size="18" aria-hidden="true" />Xóa</button>
+                    </template>
                   </template>
                   <template v-else>
-                    <button v-if="classifiedState(p) === 'active'" type="button" class="cf-act" :disabled="!!busyId" @click="openForm(p)"><Pencil :size="18" aria-hidden="true" />Sửa</button>
-                    <button v-if="classifiedState(p) === 'active'" type="button" class="cf-act" :disabled="!!busyId" @click="change(p, 'finish')"><Handshake :size="18" aria-hidden="true" />Kết thúc</button>
-                    <button v-else type="button" class="cf-act" :disabled="!!busyId" @click="change(p, 'renew')"><Repeat :size="18" aria-hidden="true" />Gia hạn 7 ngày</button>
-                    <button type="button" class="cf-act" :disabled="!!busyId" @click="deletingId = p.id"><Trash :size="18" aria-hidden="true" />Xóa</button>
+                    <div v-if="reportingId === p.id" class="cf-report">
+                      <p class="cf-report-note">Báo cáo được gửi để xem xét. Tin chỉ ẩn với tài khoản của bạn.</p>
+                      <label class="cf-reason">Lý do báo cáo
+                        <select v-model="reportReason" :disabled="!!busyId">
+                          <option v-for="r in CLASSIFIED_REPORT_REASONS" :key="r" :value="r">{{ r }}</option>
+                        </select>
+                      </label>
+                      <button type="button" class="cf-act cf-act--danger" :disabled="!!busyId" @click="sendReport(p)">Gửi báo cáo</button>
+                      <button type="button" class="cf-act" @click="reportingId = ''">Hủy</button>
+                    </div>
+                    <button v-else type="button" class="cf-act cf-act--quiet" aria-label="Báo cáo" title="Báo cáo" @click="reportingId = p.id; reportReason = CLASSIFIED_REPORT_REASONS[0]"><Flag :size="18" aria-hidden="true" /><span class="cf-act-label">Báo cáo</span></button>
                   </template>
-                </template>
-                <template v-else>
-                  <div v-if="reportingId === p.id" class="cf-report">
-                    <p class="cf-report-note">Báo cáo được gửi để xem xét. Tin chỉ ẩn với tài khoản của bạn.</p>
-                    <label class="cf-reason">Lý do báo cáo
-                      <select v-model="reportReason" :disabled="!!busyId">
-                        <option v-for="r in CLASSIFIED_REPORT_REASONS" :key="r" :value="r">{{ r }}</option>
-                      </select>
-                    </label>
-                    <button type="button" class="cf-act cf-act--danger" :disabled="!!busyId" @click="sendReport(p)">Gửi báo cáo</button>
-                    <button type="button" class="cf-act" @click="reportingId = ''">Hủy</button>
-                  </div>
-                  <button v-else type="button" class="cf-act cf-act--quiet" aria-label="Báo cáo" title="Báo cáo" @click="reportingId = p.id; reportReason = CLASSIFIED_REPORT_REASONS[0]"><Flag :size="18" aria-hidden="true" /><span class="cf-act-label">Báo cáo</span></button>
-                </template>
-              </div>
-
-              <div v-if="redesignedBoard && hasReactions(p) && reactorsOf(p.id).open" class="cf-reactors">
-                <p v-if="reactorsOf(p.id).loading" class="cf-thread-note" role="status">Đang tải…</p>
-                <p v-else-if="reactorsOf(p.id).error" class="cf-error" role="alert">Chưa tải được danh sách.</p>
-                <ul v-else><li v-for="(who, i) in reactorsOf(p.id).items" :key="i"><span aria-hidden="true">{{ emojiOf(who.reaction) }}</span>{{ who.own ? `${who.author} (bạn)` : who.author }}</li></ul>
-              </div>
+                </div>
+              </template>
 
               <div v-if="openThreads.includes(p.id)" class="cf-thread">
                 <p v-if="linkedTarget?.postId === p.id && linkedCommentMissing" class="cf-thread-note" role="status">{{ missingClassifiedComment }}</p>
@@ -1057,7 +1225,7 @@ usePackedFeed(feedList, () => page.value, stageBoard);
                   <button type="button" class="cf-link" aria-label="Hủy trả lời" @click="thread(p.id).replyTo = null"><X :size="14" aria-hidden="true" /></button>
                 </p>
                 <form v-if="canReact(p)" class="cf-reply" @focusin="keepReplyInView" @input="keepReplyInView" @submit.prevent="sendComment(p)">
-                  <span class="cf-avatar cf-avatar--sm" :data-tone="v1Board ? authorTone(myName) : undefined" aria-hidden="true">{{ initial(myName) }}</span>
+                  <span class="cf-avatar cf-avatar--sm" :data-tone="redesignedBoard ? authorTone(myName) : undefined" aria-hidden="true">{{ initial(myName) }}</span>
                   <input :id="`cf-reply-${p.id}`" v-model="thread(p.id).text" :maxlength="CLASSIFIED_COMMENT_LIMIT" autocomplete="off" role="combobox" aria-autocomplete="list" :aria-expanded="mentionOptions(p).length > 0" :aria-controls="mentionActiveId(p) ? mentionListId(p) : undefined" :aria-activedescendant="mentionActiveId(p)" @focus="mentionFocus(p, $event)" @blur="mentionBlur(p)" @beforeinput="mentionBeforeInput(p, $event)" @input="mentionInput(p, $event)" @keydown="mentionKey(p, $event)"
                     :aria-label="thread(p.id).replyTo ? `Trả lời ${thread(p.id).replyTo!.author}` : 'Viết bình luận'" :placeholder="thread(p.id).replyTo ? `Trả lời ${thread(p.id).replyTo!.author}…` : 'Viết bình luận…'" :disabled="thread(p.id).busy" />
                   <ul v-if="mentionOptions(p).length" :id="mentionListId(p)" class="cf-mentions" role="listbox" aria-label="Nhắc đồng nghiệp">

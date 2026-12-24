@@ -61,9 +61,10 @@ test('classifieds keep optional community content, photo-thread actions and fiel
     await expect(community).toHaveCount(0);
     await clear.click();
   }
-  await expect(post.locator('.cf-gallery img')).toHaveCount(2);
-  await post.locator('.cf-gallery img').evaluateAll(images =>
-    Promise.all(images.map(image => (image as HTMLImageElement).decode())));
+  // One photo stands for the album; the viewer holds the rest.
+  await expect(post.locator('.cf-cover img')).toHaveCount(1);
+  await expect(post.locator('.cf-cover')).toContainText('1/2');
+  await post.locator('.cf-cover img').evaluate(image => (image as HTMLImageElement).decode());
 
   // The comment button carries its own total, so there is no separate counts row.
   await expect(post.locator('.cf-counts')).toHaveCount(0);
@@ -83,6 +84,7 @@ test('classifieds keep optional community content, photo-thread actions and fiel
   await expect(post.getByText('Bình luận kiểm thử', { exact: true })).toBeVisible();
   expect(submitted).toEqual([{ body: 'Bình luận kiểm thử' }]);
 
+  await post.getByRole('button', { name: 'Thêm thao tác' }).click();
   await post.getByRole('button', { name: 'Báo cáo', exact: true }).click();
   await expect(post.getByText('Báo cáo được gửi để xem xét. Tin chỉ ẩn với tài khoản của bạn.')).toBeVisible();
 
@@ -93,6 +95,10 @@ test('classifieds keep optional community content, photo-thread actions and fiel
   await compose.click();
   const form = page.locator('.cf-form');
   const title = form.getByRole('textbox', { name: /Tiêu đề/ });
+  // No chuyên mục is assumed: a sale must not go out as "Chia sẻ" by accident.
+  await form.getByRole('button', { name: 'Đăng bài', exact: true }).click();
+  await expect(form.getByText('Chọn loại tin.')).toBeVisible();
+  await form.getByRole('button', { name: 'Chia sẻ', exact: true }).click();
   await form.getByRole('button', { name: 'Đăng bài', exact: true }).click();
   await expect(title).toBeFocused();
   await expect(title).toHaveAccessibleDescription('Nhập tiêu đề.');
@@ -100,8 +106,15 @@ test('classifieds keep optional community content, photo-thread actions and fiel
   await expect(title).not.toHaveAttribute('aria-invalid', 'true');
   await form.getByRole('button', { name: 'Đăng bài', exact: true }).click();
   await expect(form.getByRole('textbox', { name: /Nội dung/ })).toBeFocused();
-  await form.getByRole('button', { name: 'Hủy', exact: true }).click();
+  await form.getByRole('button', { name: 'Lưu nháp và đóng', exact: true }).click();
   await expect(compose).toBeFocused();
+  // The draft survives closing and a reload, and can be thrown away.
+  await page.reload();
+  await compose.click();
+  await expect(title).toHaveValue('Tin thử');
+  await form.getByRole('button', { name: 'Xóa nháp' }).click();
+  await expect(title).toHaveValue('');
+  await form.getByRole('button', { name: 'Hủy', exact: true }).click();
   const search = page.getByRole('searchbox', { name: 'Tìm bài rao vặt' });
   await search.fill('bàn phím');
   await compose.click();
@@ -116,7 +129,7 @@ test('classifieds keep optional community content, photo-thread actions and fiel
   await expect(edit).toBeFocused();
 });
 
-test('V3 photo tiles show complete portrait and landscape images for each album size', async ({ page }) => {
+test('the photo viewer shows complete portrait and landscape images for each album size', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('dop_customer_access_token', 'mock-browser-test'));
   await page.route('**/api/**', async route => {
     const path = new URL(route.request().url()).pathname;
@@ -142,38 +155,29 @@ test('V3 photo tiles show complete portrait and landscape images for each album 
         : path.endsWith('/notifications') ? { items: [], unreadCount: 0 } : [] });
   });
   await page.goto(process.env.QA_UI ? `/rao-vat?ui=${process.env.QA_UI}` : '/rao-vat');
-  const galleries = page.locator('.v3-classifieds .cf-feed .cf-gallery');
-  await expect(page.locator('.cf-page, .v3-classifieds')).toBeVisible();
-  test.skip(!await page.locator('.v3-classifieds').count(), 'V3-only styling');
-  await expect(galleries).toHaveCount(4);
-  for (const count of [1, 2, 3, 4]) {
-    const gallery = galleries.and(page.locator(`[data-count="${count}"]`));
-    const photos = gallery.locator('.cf-shot img');
-    await expect(photos).toHaveCount(count);
-    for (const img of await photos.all()) {
-      await img.scrollIntoViewIfNeeded();
-      await img.evaluate(image => (image as HTMLImageElement).decode());
-      expect(await img.evaluate(node => {
-        const image = node as HTMLImageElement;
-        const { width, height, left, right, top, bottom } = image.getBoundingClientRect();
-        const gallery = image.closest('.cf-gallery')!.getBoundingClientRect();
-        return getComputedStyle(image).objectFit === 'contain' && width > 0 && height > 0 &&
-          left >= gallery.left - 0.5 && right <= gallery.right + 0.5 &&
-          top >= gallery.top - 0.5 && bottom <= gallery.bottom + 0.5 &&
-          document.documentElement.scrollWidth <= innerWidth;
-      })).toBe(true);
-    }
-  }
-  const opener = galleries.first().locator('.cf-shot').first();
-  const source = await opener.locator('img').getAttribute('src');
-  await opener.focus();
-  await opener.press('Enter');
+  const covers = page.locator('.cf-feed .cf-cover');
+  await expect(covers).toHaveCount(4);
   const lightbox = page.getByRole('dialog', { name: 'Xem ảnh' });
-  await expect(lightbox).toBeVisible();
-  await expect(lightbox.locator('img')).toHaveAttribute('src', source!);
-  await page.keyboard.press('Escape');
-  await expect(lightbox).not.toBeVisible();
-  await expect(opener).toBeFocused();
+  for (const count of [1, 2, 3, 4]) {
+    const cover = page.locator(`#cf-post-album-${count} .cf-cover`);
+    await cover.focus();
+    await cover.press('Enter');
+    await expect(lightbox).toBeVisible();
+    for (let n = 1; n <= count; n++) {
+      if (count > 1) await expect(lightbox.getByRole('status')).toHaveText(`${n} / ${count}`);
+      const photo = lightbox.locator('img');
+      await photo.evaluate(image => (image as HTMLImageElement).decode());
+      expect(await photo.evaluate(image => {
+        const { width, height, left, right, top, bottom } = image.getBoundingClientRect();
+        return getComputedStyle(image).objectFit === 'contain' && width > 0 && height > 0
+          && left >= -0.5 && right <= innerWidth + 0.5 && top >= -0.5 && bottom <= innerHeight + 0.5;
+      })).toBe(true);
+      if (n < count) await page.keyboard.press('ArrowRight');
+    }
+    await page.keyboard.press('Escape');
+    await expect(lightbox).not.toBeVisible();
+    await expect(cover).toBeFocused();
+  }
 });
 
 for (const ui of ['v1', 'v3']) {
@@ -208,18 +212,24 @@ for (const ui of ['v1', 'v3']) {
     const first = posts.first();
     expect(await first.evaluate(card => !!(card.querySelector('.cf-detail')!
       .compareDocumentPosition(card.querySelector('.cf-body')!) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
-    await expect(first.getByRole('button', { name: 'Thả tim, 3' })).toBeVisible();
+    await expect(first.getByRole('button', { name: 'Thả tim, 3 cảm xúc' })).toBeVisible();
+    await expect(first.getByRole('button', { name: 'Hỏi mua' })).toBeVisible();
     const rows = await first.locator('.cf-actions button').evaluateAll(all => new Set(all.map(b => {
       const { top, height } = b.getBoundingClientRect(); return Math.round((top + height / 2) / 8);
     })).size);
     expect(rows).toBe(1);
 
+    // A long description is folded, and opening it reveals the tag at its end.
+    await posts.nth(3).getByRole('button', { name: 'Xem thêm' }).click();
     await posts.nth(3).getByRole('button', { name: '#the3' }).click();
     await expect(posts).toHaveCount(1);
     const chip = page.getByRole('button', { name: 'Bỏ lọc #the3' });
     await expect(chip).toBeInViewport({ ratio: 1 });
     const all = page.locator('.cf-cat[data-kind=all]');
     await expect(all).toHaveAttribute('aria-pressed', 'false');
+    await expect(page).toHaveURL(/[?&]the=the3/);
+    await page.reload();
+    await expect(posts).toHaveCount(1);
     await all.click();
     await expect(chip).toHaveCount(0);
     await expect(posts).toHaveCount(5);
@@ -304,7 +314,10 @@ for (const ui of ['v1', 'v3']) {
       expect(await sole.evaluate(post => Math.abs(post.getBoundingClientRect().width - post.parentElement!.getBoundingClientRect().width))).toBeLessThan(2);
       await page.reload();
       await expect(toggle).toHaveAttribute('aria-pressed', 'false');
-      await expect(page.locator('.cf-feed .cf-post')).toHaveCount(3);
+      // The chosen chuyên mục lives in the address, so a reload keeps it.
+      await expect(sole).toHaveCount(1);
+      await page.getByRole('button', { name: /^Tất cả/ }).first().click();
+      await expect(sole).toHaveCount(3);
       await expect(rail).toBeHidden();
       await toggle.click();
       await expect(rail).toBeVisible();
@@ -319,8 +332,8 @@ for (const ui of ['v1', 'v3']) {
       await assertFullBleed();
       if (width <= 479) {
         const actions = page.locator('#cf-post-wide-1 .cf-actions');
-        const controls = actions.locator('.cf-react-btn, .cf-act--comment, .cf-act--quiet');
-        await expect(controls).toHaveCount(6);
+        const controls = actions.locator('.cf-like-main, .cf-like-pick, .cf-act--comment, .cf-step, .cf-overflow > button');
+        await expect(controls).toHaveCount(5);
         const geometry = await controls.evaluateAll(buttons => buttons.map(button => {
           const { width, height, top, left, right } = button.getBoundingClientRect();
           return { width, height, top, left, right };
@@ -328,7 +341,7 @@ for (const ui of ['v1', 'v3']) {
         expect(geometry.every(b => b.width >= 43.5 && b.height >= 43.5)).toBe(true);
         expect(Math.max(...geometry.map(b => b.top)) - Math.min(...geometry.map(b => b.top))).toBeLessThan(2);
         await expect(actions.getByRole('button', { name: 'Bình luận', exact: true })).toBeVisible();
-        await expect(actions.getByRole('button', { name: 'Báo cáo', exact: true })).toBeVisible();
+        await expect(actions.getByRole('button', { name: 'Có món này', exact: true })).toBeVisible();
       }
       if (process.env.CF_PREVIEW_DIR && width === 390) {
         await page.screenshot({path:`${process.env.CF_PREVIEW_DIR}/${ui}-${width}-closed.png`});
@@ -338,3 +351,38 @@ for (const ui of ['v1', 'v3']) {
     }
   });
 }
+
+test('a refresh keeps the post being read in place and offers the new ones', async ({ page }) => {
+  await page.clock.install();
+  const now = Date.now();
+  const make = (id: string, i: number): Classified => ({
+    id, author: `Đồng nghiệp ${i}`, title: `Tin ${id}`, type: 'Tặng đồ', body: 'Ai cần thì nhận.', contact: 'Nhắn trong bình luận', detail: 'Tầng 2',
+    created: now - i * 60_000, until: now + 86_400_000, own: false, ended: false, expired: false, version: 1,
+    likeCount: 0, commentCount: 0, liked: false, reaction: null, reactions: { heart: 0, haha: 0, wow: 0, sad: 0 }, images: [],
+  });
+  let entries = Array.from({ length: 7 }, (_, i) => make(`cu-${i}`, i + 1));
+  await page.addInitScript(() => localStorage.setItem('dop_customer_access_token', 'mock-browser-test'));
+  await page.route('**/api/**', route => {
+    const path = new URL(route.request().url()).pathname;
+    return route.fulfill({ json: path.endsWith('/classifieds') ? { entries, mine: [], hiddenCount: 0 }
+      : path.endsWith('/profile') ? { id: 'qa', name: 'Khánh Vy', email: 'preview@example.test' }
+        : path.endsWith('/notifications') ? { items: [], unreadCount: 0 } : [] });
+  });
+  await page.goto(process.env.QA_UI ? `/rao-vat?ui=${process.env.QA_UI}` : '/rao-vat');
+  const reading = page.locator('#cf-post-cu-4');
+  await expect(reading).toBeVisible();
+  await reading.evaluate(post => post.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  const top = () => reading.evaluate(post => Math.round(post.getBoundingClientRect().top));
+  const before = await top();
+  entries = [make('moi', 0), ...entries.map(p => ({ ...p, likeCount: 5, reactions: { ...p.reactions, heart: 5 } }))];
+  await page.clock.runFor(11_000);
+  const pill = page.getByRole('button', { name: '1 bài mới' });
+  await expect(pill).toBeVisible();
+  await expect(reading.getByRole('button', { name: 'Thả tim, 5 cảm xúc' })).toBeVisible();
+  expect(Math.abs(await top() - before)).toBeLessThanOrEqual(1);
+  await expect(page.locator('#cf-post-moi')).toHaveCount(0);
+  await pill.click();
+  await expect(page.locator('#cf-post-title-moi')).toBeFocused();
+  await expect(page.locator('#cf-post-moi')).toBeInViewport();
+  await expect(pill).toHaveCount(0);
+});
