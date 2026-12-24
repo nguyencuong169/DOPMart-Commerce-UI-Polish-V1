@@ -14,6 +14,8 @@ const base = resolveApiBaseUrl(import.meta.env.VITE_API_BASE_URL);
 let token = (typeof localStorage !== 'undefined' ? localStorage.getItem(TOKEN_KEY) : null) || '';
 export const connected = ref(false);
 export const sessionReady = ref(false);
+/** Stable authenticated customer ID, never inferred from email or display name. */
+export const checkoutOwner = ref("");
 /** False while a kept session still lacks its profile; forms must not save blanks over it. */
 export const profileReady = ref(false);
 const PROFILE_TIMEOUT_MS = 5_000;
@@ -22,6 +24,7 @@ let profileTask: Promise<boolean> | null = null;
 let restorePromise: Promise<boolean> | null = null;
 
 function clearCustomerSessionState() {
+  checkoutOwner.value = "";
   auth.signedIn = false;
   profileReady.value = false;
   auth.addresses.splice(0);
@@ -38,9 +41,12 @@ function expireUnauthorizedSession(sentToken: string) {
 }
 
 async function readProfile() {
-  const profile = await request<{ name?: string; email?: string; phone?: string | null }>(
+  const requestedToken = token;
+  const profile = await request<{ id?: string; name?: string; email?: string; phone?: string | null }>(
     '/commerce/profile', 'GET', undefined, AbortSignal.timeout(PROFILE_TIMEOUT_MS),
   );
+  if (token !== requestedToken) throw Error("Session changed");
+  checkoutOwner.value = profile.id ?? "";
   Object.assign(auth.profile, {
     name: profile.name || '',
     email: profile.email || '',
@@ -75,6 +81,7 @@ export function restoreSession(): Promise<boolean> {
     }
     try {
       await readProfile();
+      if (restoringToken !== token) return connected.value;
       connected.value = true;
       return true;
     } catch {

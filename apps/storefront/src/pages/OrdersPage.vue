@@ -51,7 +51,8 @@ import {
   orderStatusMessage,
   isActiveOrder,
 } from "../utils/customerOrders";
-import { busy, remote, connected } from "../services/customer";
+import { pendingCheckout, finishCheckout } from "../utils/pendingCheckout";
+import { busy, remote, connected, checkoutOwner, refreshProfile } from "../services/customer";
 import CustomerNav from "../components/common/CustomerNav.vue";
 import OrderTracking from "../components/common/OrderTracking.vue";
 import GroupMemberAllocations from "../components/common/GroupMemberAllocations.vue";
@@ -84,18 +85,25 @@ const route = useRoute(),
 const recoveryNotice = ref("");
 async function refreshOrders() {
   const rows = await loadOrders();
-  const attempt = checkoutDraft.attempt;
-  if (!rows || !attempt || !connected.value || busy.value) return;
-  const match = rows.find((order) => order.checkoutKey === attempt.key);
+  if (!rows || !connected.value || busy.value) return;
+  if (!v2 && !checkoutOwner.value) await refreshProfile();
+  if (!connected.value || busy.value) return;
+  const owner = checkoutOwner.value;
+  const key = checkoutDraft.attempt?.key ?? (!v2 ? pendingCheckout(owner) : null);
+  if (!key) return;
+  const match = rows.find((order) => order.checkoutKey === key);
   if (!match) return;
   busy.value = true;
   try {
     await reloadRemoteCart();
-    if (!connected.value || checkoutDraft.attempt?.key !== attempt.key) return;
+    if (!connected.value || (v2
+      ? checkoutDraft.attempt?.key !== key
+      : owner !== checkoutOwner.value || (checkoutDraft.attempt?.key ?? pendingCheckout(owner)) !== key)) return;
+    if (!v2) finishCheckout(owner, key);
     clearCheckoutDraft();
     checkoutState.coupon = null;
     recoveryNotice.value = "";
-    await router.replace({
+    if (route.name === "orders") await router.replace({
       name: "orders",
       query: { order: match.id, created: "1" },
     });

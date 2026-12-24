@@ -4389,3 +4389,27 @@
     z-index:1;
   }
 }
+
+/* V1: a pending checkout is a review state, not an order result. */
+.checkout-v1 .checkout-v1-recovery {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.checkout-v1 .checkout-v1-recovery p { margin: 4px 0 0; color: var(--commerce-muted); }
+.checkout-v1 .checkout-v1-recovery .purchase-btn { min-height: 44px; }
+.checkout-v1 .checkout-v1-retry-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--commerce-line);
+  border-radius: 10px;
+  background: var(--commerce-paper);
+  color: var(--commerce-ink);
+  line-height: 1.5;
+}
+.checkout-v1 .checkout-v1-retry-note svg { flex: none; margin-top: 2px; color: var(--commerce-action); }

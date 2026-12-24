@@ -14,7 +14,7 @@ async function setup(page:Page, balance=100_000) {
  await page.route('**/api/**',async route=>{
    const path=new URL(route.request().url()).pathname;
    let json:unknown=[];
-   if(path==='/api/commerce/profile')json={name:'Nguyễn Minh Anh',email:'fixture@example.test',phone:'0900000000'};
+   if(path==='/api/commerce/profile')json={id:'fixture-customer',name:'Nguyễn Minh Anh',email:'fixture@example.test',phone:'0900000000'};
    if(path==='/api/commerce/addresses')json=[{id:'office',recipient:'Nguyễn Minh Anh',phone:'0900000000',address:'Bàn A12 · Tầng 3'}];
    if(path==='/api/products')json=catalog;
    if(path==='/api/categories')json=[{id:'drinks',name:'Đồ uống'},{id:'candy',name:'Kẹo'}];

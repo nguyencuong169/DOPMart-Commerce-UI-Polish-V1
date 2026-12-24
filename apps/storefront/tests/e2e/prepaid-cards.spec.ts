@@ -80,7 +80,7 @@ for (const [design, explicitOrigin] of [['v1', includesV1], ['v3', includesV3]] 
       await page.route('**/api/**', async route => {
         const path = new URL(route.request().url()).pathname;
         let json: unknown = [];
-        if(path==='/api/commerce/profile')json={name:'QA',email:'qa@example.test'};
+        if(path==='/api/commerce/profile')json={id:'fixture-customer',name:'QA',email:'qa@example.test'};
         if(path==='/api/commerce/prepaid/plans')json=plans;
         if(path==='/api/commerce/prepaid')json={cards:[{id:'qa-card',purchaseId:'qa-p',name:'Thẻ QA',faceValue:200000,balance:0,status:'USED'}],entries:[],purchases:[]};
         if(path==='/api/commerce/prepaid/cards/qa-card')json={entries:[],pagination:{page:1,entryCount:0}};
@@ -127,7 +127,7 @@ for (const [design, explicitOrigin] of [['v1', includesV1], ['v3', includesV3]] 
       await page.route('**/api/**', async route => {
         const path = new URL(route.request().url()).pathname;
         let json: unknown = [];
-        if (path === '/api/commerce/profile') json = { name: 'Bạn thử', email: 'fixture@example.test' };
+        if (path === '/api/commerce/profile') json = { id:'fixture-customer',name: 'Bạn thử', email: 'fixture@example.test' };
         if (path === '/api/commerce/prepaid/plans') json = plans;
         if (path === '/api/commerce/prepaid/purchases') {
           const form = route.request().postDataJSON();
@@ -184,7 +184,7 @@ for (const [design, explicitOrigin] of [['v1', includesV1], ['v3', includesV3]] 
       await page.route('**/api/**', async route => {
         const path = new URL(route.request().url()).pathname;
         let json: unknown = [];
-        if (path === '/api/commerce/profile') json = { name: 'Người nhận thử', email: 'fixture@example.test' };
+        if (path === '/api/commerce/profile') json = { id:'fixture-customer',name: 'Người nhận thử', email: 'fixture@example.test' };
         if (path === '/api/customer/register') { signedUp++; json = {}; }
         if (path === '/api/customer/login') json = { token: 'fixture-prepaid-recipient' };
         if (path === '/api/commerce/prepaid/plans') json = plans;
@@ -232,7 +232,7 @@ for (const [design, explicitOrigin] of [['v1', includesV1], ['v3', includesV3]] 
       await page.route('**/api/**', async route => {
         const path = new URL(route.request().url()).pathname;
         let json: unknown = [];
-        if (path === '/api/commerce/profile') json = { name:'Người mua',email:'fixture@example.test',phone:'0900000000' };
+        if (path === '/api/commerce/profile') json = { id:'fixture-customer',name:'Người mua',email:'fixture@example.test',phone:'0900000000' };
         if (path === '/api/products') json = [product];
         if (path === '/api/categories') json = [{id:'snack',name:'Snack'}];
         if (path === '/api/commerce/cart') json = postCount ? [] : [{productId:product.id,quantity:1,unitPrice:60_000,availableUnitStock:12,product}];

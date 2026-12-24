@@ -44,7 +44,17 @@ assert.equal(quote.prepaid.applied,53400);
 const body={key:randomUUID(),recipient:'Combo QA',phone:'0900000000',address:'QA Office',payment:'cod',
  usePrepaid:true,expectedTotal:quote.total,expectedPrepaidAmount:quote.prepaid.applied,expectedAmountDue:quote.amountDue,
  reviewToken:quote.reviewToken,productIds:[productId]};
-const order=await post('/commerce/checkout',body,token);
+const stale = await request('/commerce/checkout',{method:'POST',token,
+  body:{...body,expectedPrepaidAmount:quote.prepaid.applied-1}});
+assert.equal(stale.status,409);
+assert.equal((await card()).balance,200000);
+assert.equal((await ok('/commerce/orders',{token})).length,0);
+const [order, retry] = await Promise.all([
+  post('/commerce/checkout',body,token),
+  post('/commerce/checkout',body,token),
+]);
+assert.equal(order.id,retry.id);
+assert.equal((await ok('/commerce/orders',{token})).filter(o=>o.checkoutKey===body.key).length,1);
 assert.equal(order.prepaidAmount,53400);assert.equal(order.amountDue,0);
 assert.equal((await card()).balance,146600);
 assert.equal((await post('/commerce/checkout',body,token)).id,order.id);
@@ -61,3 +71,12 @@ const grouped=(await ok('/commerce/orders',{token})).find(x=>x.id===(g.orderId??
 assert.equal(grouped.total,53400);
 assert.equal(grouped.prepaidAmount,0);
 console.log('PASS personal Combo pays 53,400 once from prepaid with 0 COD; ordinary group Combo keeps COD and does not spend card value');
+
+const cancel = () => request('/admin/orders/'+order.id, {method:'PATCH',token:staff,
+  body:{status:'cancelled',expectedStatus:'pending'}});
+assert.equal((await cancel()).status,200);
+assert.notEqual((await cancel()).status,200);
+assert.equal((await card()).balance,200000);
+assert.equal((await post('/commerce/checkout',body,token)).id,order.id);
+assert.equal((await card()).balance,200000);
+console.log('PASS stale combo quote, simultaneous retries, one debit, one refund and replay after cancellation');

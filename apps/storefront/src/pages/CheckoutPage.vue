@@ -32,7 +32,8 @@ import {
   retryPersonalCart,
 } from "../runtime/storefront";
 import { auth } from "../stores/auth";
-import { rememberServerOrder } from "../stores/orders";
+import { pendingCheckout, markCheckout, finishCheckout } from "../utils/pendingCheckout";
+import { loadOrders, rememberServerOrder } from "../stores/orders";
 import { usableSavedCodes, voucherIssue } from "../stores/deals";
 import { normalizeVoucher } from "../utils/savedVouchers";
 import { commerce, checkoutState } from "../stores/commerce";
@@ -197,8 +198,44 @@ const totalAmount = computed(() => serverQuote.value?.amountDue ?? serverQuote.v
 const totalLabel = computed(() => serverQuote.value
   ? appliedPrepaid.value > 0 ? (prepaidFullyCovers.value ? "Không thu COD" : "COD khi nhận hàng") : "Tổng thanh toán"
   : "Tạm tính");
+const recovery = ref<"checking" | "failed" | "retry" | "ready">(v2 ? "ready" : "checking");
+const recoveryKey = ref("");
+let recoveryEpoch = 0;
+onUnmounted(() => { recoveryEpoch++; });
+async function reconcileCheckout() {
+  const epoch = ++recoveryEpoch;
+  recoveryKey.value = "";
+  recovery.value = "checking";
+  if (!customer.connected.value) return;
+  if (!customer.checkoutOwner.value) await customer.refreshProfile();
+  if (epoch !== recoveryEpoch || !customer.connected.value) return;
+  const owner = customer.checkoutOwner.value;
+  if (!owner) { recovery.value = "failed"; return; }
+  const key = pendingCheckout(owner);
+  if (!key) { recovery.value = "ready"; return; }
+  if (checkoutDraft.attempt?.key === key) { recovery.value = "ready"; return; }
+  const rows = await loadOrders();
+  if (epoch !== recoveryEpoch || !customer.connected.value || owner !== customer.checkoutOwner.value) return;
+  if (!rows) { recovery.value = "failed"; return; }
+  const existing = rows.find(row => row.checkoutKey === key);
+  if (!existing) {
+    recoveryKey.value = key;
+    recovery.value = "retry";
+    return;
+  }
+  try {
+    await reloadRemoteCart();
+    if (epoch !== recoveryEpoch || !customer.connected.value || owner !== customer.checkoutOwner.value) return;
+    finishCheckout(owner, key);
+    clearCheckoutDraft();
+    checkoutState.coupon = null;
+    await router.replace({name: "orders", query: {order: existing.id, created: "1"}});
+  } catch { if (epoch === recoveryEpoch && owner === customer.checkoutOwner.value) recovery.value = "failed"; }
+}
+if (!v2) watch(customer.connected, reconcileCheckout, {immediate: true});
 const canOrder = computed(
   () =>
+    (recovery.value === "ready" || recovery.value === "retry") &&
     personalCartStatus.value === "ready" &&
     retryAllowed.value &&
     !voucherDirty.value &&
@@ -491,8 +528,9 @@ async function submit() {
   submitting.value = true;
   customer.busy.value = true;
   const previousAttempt = checkoutDraft.attempt;
+  const recoveredKey = recoveryKey.value;
   const attempt = previousAttempt ?? {
-    key: createId(),
+    key: recoveredKey || createId(),
     fingerprint: fingerprint.value,
     expectedTotal: serverQuote.value.total,
     reviewToken: serverQuote.value.reviewToken,
@@ -504,6 +542,10 @@ async function submit() {
       },
     } : {}),
   };
+  const owner = customer.checkoutOwner.value;
+  if (!v2) markCheckout(owner, attempt.key);
+  recovery.value = "ready";
+  recoveryKey.value = "";
   checkoutDraft.attempt = attempt;
   try {
     const order = await customer.request<customer.ServerOrder>(
@@ -523,6 +565,8 @@ async function submit() {
         ...(attempt.prepaid ?? {}),
       },
     );
+    if (!v2) finishCheckout(owner, attempt.key);
+    if (owner !== customer.checkoutOwner.value && !v2) return;
     rememberServerOrder(order);
     serverQuote.value = null;
     checkoutState.coupon = null;
@@ -535,6 +579,7 @@ async function submit() {
     } catch {
       actions.showToast("Đơn hàng đã được tạo. Vui lòng tải lại giỏ hàng.");
     }
+    if (!v2 && owner !== customer.checkoutOwner.value) return;
     void router.push({
       name: "orders",
       query: { order: order.id, created: "1" },
@@ -543,7 +588,11 @@ async function submit() {
     // A validation/stock rejection rolls back the server transaction. Network or
     // unexpected errors may have committed it, so retain the original attempt.
     const rejected = e instanceof Error && /^API (400|409)$/.test(e.message);
+    if (!v2 && owner !== customer.checkoutOwner.value) return;
     if (rejected && !previousAttempt) {
+      // A recovered key may still have an earlier request in flight. Never discard it on rejection.
+      if (!v2 && !recoveredKey) finishCheckout(owner, attempt.key);
+      if (recoveredKey) { recoveryKey.value = recoveredKey; recovery.value = "retry"; }
       checkoutDraft.attempt = null;
       invalidateQuote();
       await reloadRemoteCart().catch(() => {});
@@ -583,7 +632,18 @@ async function submit() {
           ></template
         >
       </PurchasePageHeader>
-      <CartReadNotice v-if="v2 && personalCartStatus !== 'ready'"
+      <p v-if="recovery === 'retry'" class="purchase-note checkout-v1-retry-note" role="status">
+        <CircleAlert :size="18" aria-hidden="true" />
+        <span><strong>Chưa tìm thấy đơn trước.</strong> Hãy kiểm tra thông tin và tổng tiền trước khi xác nhận lại.</span>
+      </p>
+      <section v-if="recovery === 'checking' || recovery === 'failed'" class="purchase-panel checkout-v1-recovery">
+        <div role="status">
+          <strong>{{ recovery === 'checking' ? 'Đang kiểm tra giao dịch trước…' : 'Chưa kiểm tra được giao dịch trước' }}</strong>
+          <p v-if="recovery === 'failed'">Hãy kiểm tra lại để tránh đặt trùng.</p>
+        </div>
+        <button v-if="recovery === 'failed'" type="button" class="purchase-btn purchase-btn-outline" @click="reconcileCheckout">Kiểm tra lại</button>
+      </section>
+      <CartReadNotice v-else-if="personalCartStatus !== 'ready'"
         :phase="personalCartStatus" :disabled="customer.busy.value" @retry="retryPersonalCart" />
       <EmptyState
         v-else-if="!selected.length"
