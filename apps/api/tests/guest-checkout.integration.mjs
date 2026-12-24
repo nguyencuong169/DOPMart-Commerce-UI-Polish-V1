@@ -1,12 +1,14 @@
 // Run only against a dedicated, freshly created fixture with SKU GUEST-QA.
 import assert from 'node:assert/strict';
-import {randomBytes} from 'node:crypto';
+import {createHash,randomBytes} from 'node:crypto';
 import {PrismaClient} from '@prisma/client';
 const url=new URL(process.env.DATABASE_URL);
 const base=new URL(process.env.DOP_GUEST_API);
 assert.equal(process.env.DOP_GUEST_FIXTURE,'1');
 assert.equal(url.hostname,'127.0.0.1');
-assert.match(url.pathname,/^\/dopmart_qa_guest_/);
+assert.match(url.pathname,/^\/dopmart_qa_guest_[a-z0-9_]+$/);
+assert.equal(url.search,'');
+assert.equal(url.protocol,'postgresql:');
 assert.equal(base.hostname,'127.0.0.1');
 const db=new PrismaClient();
 const endpoint=base.href.replace(/\/$/,'');
@@ -21,6 +23,9 @@ const quote=async(k,lines=[line])=>ok('/commerce/guest/quote','POST',{key:k,line
 try{
  const inventory=()=>db.inventory.findUniqueOrThrow({where:{productId:line.productId}});
  const start=await inventory();assert.equal(start.reservedQuantity,0);
+ const {accessToken:staff,refreshToken}=await ok('/auth/login','POST',{email:process.env.DOP_GUEST_STAFF_EMAIL,password:process.env.DOP_GUEST_STAFF_PASSWORD});
+ const refreshHash=createHash('sha256').update(refreshToken).digest('hex');
+ assert.equal(await db.staffSession.count({where:{refreshHash}}),1,'API must use the same disposable PostgreSQL database');
  const k=key(),q=await quote(k);assert.equal(q.total,24000);assert.equal(q.items[0].unitPrice,12000);
  const orderBody={key:k,lines:[line],delivery:{method:'pickup'},reviewToken:q.reviewToken,expectedTotal:q.total};
  const wrong=await req('/commerce/guest/checkout','POST',{...orderBody,expectedTotal:1});
@@ -45,7 +50,7 @@ try{
  assert.equal(delivery.recipient,'Người nhận QA');assert.equal((await inventory()).reservedQuantity,4);
  const noPartner=await req('/commerce/guest/quote','POST',{key:key(),lines:[{productId:'GUEST-PARTNER-QA',unitId:'',quantity:1}]});
  assert.equal(noPartner.status,400);assert.equal(noPartner.body.code,'GUEST_PARTNER_LOGIN');
- const {accessToken:staff}=await ok('/auth/login','POST',{email:process.env.DOP_GUEST_STAFF_EMAIL,password:process.env.DOP_GUEST_STAFF_PASSWORD});
+
  const detail=await ok('/admin/orders/'+pickup.id,'GET',undefined,staff); assert.equal(detail.guestFulfillment,'pickup');
  await ok('/admin/orders/'+pickup.id,'PATCH',{status:'confirmed',expectedStatus:'pending'},staff);
  assert.equal((await req('/admin/orders/'+pickup.id,'PATCH',{status:'shipping',expectedStatus:'confirmed'},staff)).status,409);
@@ -55,27 +60,71 @@ try{
  assert.equal((await inventory()).reservedQuantity,0);
  assert.equal(await db.order.count({where:{sourceChannel:'dop_app',customerId:{startsWith:'dop-guest-order-'}}}),2);
  const worklist=await ok('/admin/customers/worklist','GET',undefined,staff);assert.equal(worklist.summary.registered,0);
+ const from=new Date(Date.now()-3600000).toISOString(),to=new Date(Date.now()+3600000).toISOString();
+ const finance=()=>ok('/admin/reports/revenue?'+new URLSearchParams({from,to}),'GET',undefined,staff);
+ const initial=(await finance()).summary;
+ assert.equal(initial.completedOrders,1);
+ assert.equal(initial.completedOrderRevenue,24000);
+ const officeKey=key(),officeQuote=await quote(officeKey);
+ const officeBody={key:officeKey,lines:[line],delivery:{method:'delivery',name:'QA',floor:'14',phone:'0900000000'},
+   reviewToken:officeQuote.reviewToken,expectedTotal:officeQuote.total};
+ const office=await ok('/commerce/guest/checkout','POST',officeBody);
+ const path='/admin/orders/'+office.id;
+ const info=await ok(path,'GET',undefined,staff);
+ assert.equal(info.guestFulfillment,'delivery');
+ assert.equal(info.shippingFee,0);
+ assert.equal(info.phone,officeBody.delivery.phone);
+ assert.equal(info.address,'DOP giao hàng · Tầng 14');
+ const step=(expectedStatus,status)=>req(path,'PATCH',{status,expectedStatus},staff);
+ assert.equal((await req(path,'PATCH',{status:'confirmed'})).status,401);
+ assert.equal((await step('pending','confirmed')).status,200);
+ assert.equal((await step('confirmed','completed')).status,409);
+ assert.equal((await step('confirmed','shipping')).status,200);
+ assert.equal((await step('shipping','cancelled')).status,409);
+ assert.deepEqual((await finance()).summary,initial);
+ assert.equal((await inventory()).quantity,start.quantity-2);
+ assert.equal((await inventory()).reservedQuantity,2);
+ const finish=await Promise.all([step('shipping','completed'),step('shipping','completed')]);
+ assert.deepEqual(finish.map(r=>r.status).sort(),[200,409]);
+ assert.equal((await step('completed','cancelled')).status,409);
+ assert.deepEqual(await ok('/commerce/guest/checkout','POST',officeBody),{...office,status:'completed'});
+ assert.equal(await db.stockMovement.count({where:{reason:'ORDER_DELIVERED:'+office.id,delta:-2}}),1);
+ assert.equal((await inventory()).quantity,start.quantity-4);
+ assert.equal((await inventory()).reservedQuantity,0);
+ const settled=(await finance()).summary;
+ assert.equal(settled.completedOrders,2);
+ assert.equal(settled.completedOrderRevenue,48000);
+ assert.equal(settled.completedOrderNetProfit,20000);
+ console.log('PASS floor 14, COD, no premature sale, duplicate staff completion and checkout replay record one shipment');
  // An abandoned, already-confirmed pickup remains actionable across shifts.
  // This mutation is limited to the explicitly guarded disposable fixture.
  await db.inventory.update({where:{productId:line.productId},data:{quantity:1}});
  const single=[{...line,quantity:1}];
- const from=new Date(Date.now()-3600000).toISOString(),to=new Date(Date.now()+3600000).toISOString();
- const finance=()=>ok('/admin/reports/revenue?'+new URLSearchParams({from,to}),'GET',undefined,staff);
  const before=(await finance()).summary;
- async function placeSingle(){
+ async function singleRequest(){
    const k=key(),q=await quote(k,single);
-   return ok('/commerce/guest/checkout','POST',{key:k,lines:single,delivery:{method:'pickup'},reviewToken:q.reviewToken,expectedTotal:q.total});
+   return {key:k,lines:single,delivery:{method:'pickup'},reviewToken:q.reviewToken,expectedTotal:q.total};
  }
- const missed=await placeSingle();
+ const missedKey=key(),missedQuote=await quote(missedKey,single);
+ const missedBody={key:missedKey,lines:single,delivery:{method:'pickup'},reviewToken:missedQuote.reviewToken,expectedTotal:missedQuote.total};
+ const missed=await ok('/commerce/guest/checkout','POST',missedBody);
  await ok('/admin/orders/'+missed.id,'PATCH',{status:'confirmed',expectedStatus:'pending'},staff);
  await db.order.update({where:{id:missed.id},data:{createdAt:new Date(Date.now()-48*3600000)}});
  const stock=await inventory();assert.equal(stock.quantity,1);assert.equal(stock.reservedQuantity,1);
  const backlog=await ok('/admin/orders/worklist?'+new URLSearchParams({scope:'backlog',q:missed.id}),'GET',undefined,staff);
  assert.equal(backlog.rows.length,1);assert.equal(backlog.rows[0].id,missed.id);assert.equal(backlog.rows[0].guestFulfillment,'pickup');
  await ok('/admin/orders/'+missed.id,'PATCH',{status:'cancelled',expectedStatus:'confirmed'},staff);
+ assert.deepEqual(await ok('/commerce/guest/checkout','POST',missedBody),{...missed,status:'cancelled'});
+ assert.equal((await req('/admin/orders/'+missed.id,'PATCH',{status:'cancelled',expectedStatus:'confirmed'},staff)).status,409);
+ assert.equal(await db.stockMovement.count({where:{reason:'ORDER_DELIVERED:'+missed.id}}),0);
  const released=await inventory();assert.equal(released.quantity,1);assert.equal(released.reservedQuantity,0);
  assert.deepEqual((await finance()).summary,before);
- const collected=await placeSingle();
+ const contenders=await Promise.all([singleRequest(),singleRequest()]);
+ const race=await Promise.all(contenders.map(body=>req('/commerce/guest/checkout','POST',body)));
+ assert.deepEqual(race.map(r=>r.status).sort(),[201,409]);
+ const collected=race.find(r=>r.status===201).body;
+ assert.equal((await inventory()).reservedQuantity,1);
+ assert.equal(await db.order.count(),5);
  assert.notEqual(collected.id,missed.id);
  await ok('/admin/orders/'+collected.id,'PATCH',{status:'confirmed',expectedStatus:'pending'},staff);
  await ok('/admin/orders/'+collected.id,'PATCH',{status:'completed',expectedStatus:'confirmed'},staff);

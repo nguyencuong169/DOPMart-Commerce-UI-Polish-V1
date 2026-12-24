@@ -9480,9 +9480,9 @@
     "semantic_hash": ""
   },
   "apps/api/tests/guest-checkout.integration.mjs": {
-    "mtime": 1798115137.4626236,
-    "seen": 1798115537.553926,
-    "ast_hash": "77172cdd2aee54f1e5247c6f7b62dfd2",
+    "mtime": 1798122234.0769572,
+    "seen": 1798122253.4369485,
+    "ast_hash": "a2dea6b6a56fc2cef3ad0ed0ef08b6f5",
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles-v3/pages/guest-checkout.css": {
@@ -9498,9 +9498,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/components/checkout/GuestCheckoutPanel.vue": {
-    "mtime": 1798115138.2706418,
-    "seen": 1798115537.5543754,
-    "ast_hash": "380f35c9944ef4bb4ca53aa539daeb52",
+    "mtime": 1798122234.0771146,
+    "seen": 1798122253.4375417,
+    "ast_hash": "aef82f33f3802e120baf92a6be53c7e1",
     "semantic_hash": ""
   },
   "apps/storefront/src/pages/CheckoutEntryPage.vue": {
@@ -9516,9 +9516,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/guest-checkout.spec.ts": {
-    "mtime": 1798115138.2986424,
-    "seen": 1798115537.5548239,
-    "ast_hash": "627ce561e84532001dda23d64fd43b33",
+    "mtime": 1798122234.0772016,
+    "seen": 1798122253.4387305,
+    "ast_hash": "6e7e67d37e970ad0f4b218e728d45cc7",
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/src/styles/guest-checkout.css": {
@@ -9609,6 +9609,24 @@
     "mtime": 1798115138.426645,
     "seen": 1798115537.556535,
     "ast_hash": "5cc1d339a2a9da41f6e34c4922fcf445",
+    "semantic_hash": ""
+  },
+  "apps/api/tests/guest-checkout.fixture.mjs": {
+    "mtime": 1798122234.0664842,
+    "seen": 1798122253.4369435,
+    "ast_hash": "2b10e782e885d937d31903e89ec3fe74",
+    "semantic_hash": ""
+  },
+  "apps/storefront/playwright.guest.config.ts": {
+    "mtime": 1798122234.0768535,
+    "seen": 1798122253.4370532,
+    "ast_hash": "898bcec193096d813a9df8c5372dcd2d",
+    "semantic_hash": ""
+  },
+  "apps/storefront/tests/e2e/guest-checkout.live.spec.ts": {
+    "mtime": 1798122447.4450793,
+    "seen": 1798122467.4200382,
+    "ast_hash": "4455ad6b3295e51ab1172601609ac109",
     "semantic_hash": ""
   }
 }

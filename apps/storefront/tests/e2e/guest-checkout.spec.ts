@@ -7,7 +7,7 @@ const targets=[
  {version:'v3',origin:process.env.DOP_GUEST_V3_ORIGIN??''},
  ...(process.env.DOP_GUEST_V43_ORIGIN?[{version:'v43',origin:process.env.DOP_GUEST_V43_ORIGIN}]:[]),
 ];
-async function fixture(page:Page,partner=false,uncertain=false){
+async function fixture(page:Page,partner=false,uncertain=false,cancelled=false){
  const requests:any[]=[];
  const productRows=[partner?{...product,partnerStoreId:'fixture-partner',partnerStore:{id:'fixture-partner',name:'Gian hàng QA',selfFulfilled:true,isOpenNow:true}}:product,other];
  await page.addInitScript(({rows})=>{
@@ -18,7 +18,7 @@ async function fixture(page:Page,partner=false,uncertain=false){
  },{rows:[{id:'guest-qa:guest-unit',productId:'guest-qa',unitId:'guest-unit',qty:2,stock:12,unitPrice:12000,unitName:'Lon',checked:true},{id:'guest-other',productId:'guest-other',qty:1,stock:12,unitPrice:12000,checked:false}]});
  await page.route('**/uploads/products/sku-04990/can.webp',route=>route.fulfill({path:fileURLToPath(new URL('../../../api/uploads/products/sku-04990/can.webp',import.meta.url))}));
  await page.route('**/uploads/content/v43-reference-bottles.webp',route=>route.fulfill({path:fileURLToPath(new URL('../../../api/uploads/content/v43-reference-bottles.webp',import.meta.url))}));
- await page.route('**/api/**',async route=>{
+ await page.route(url=>url.pathname.startsWith('/api/'),async route=>{
   const p=new URL(route.request().url()).pathname;let json:unknown=[];
   if(p==='/api/products')json=productRows;
   if(p==='/api/categories')json=[{id:'drinks',name:'Đồ uống'}];
@@ -31,7 +31,7 @@ async function fixture(page:Page,partner=false,uncertain=false){
    expect(route.request().headers().authorization).toBeUndefined();
    const b=route.request().postDataJSON();requests.push(b);
    if(uncertain&&requests.length===1)return route.abort('failed');
-   json={id:'guest-order-demo-1234',total:24000,status:'pending',method:b.delivery.method};
+   json={id:'guest-order-demo-1234',total:24000,status:cancelled?'cancelled':'pending',method:b.delivery.method};
   }
   await route.fulfill({json});
  });
@@ -77,6 +77,19 @@ for(const {version,origin} of targets)test.describe(version,()=>{
   await expect(page.getByRole('heading',{name:'Đã nhận đơn của bạn!'})).toBeVisible();
   expect(requests).toHaveLength(2);expect(requests[0]).toEqual(requests[1]);expect(requests[0].delivery).toEqual({method:'pickup'});
   await page.reload();await expect(page.getByText('guest-order-demo-1234',{exact:true})).toBeVisible();
+ });
+ test('cancelled replay keeps basket and requires a new reviewed attempt',async({page})=>{
+  const requests=await fixture(page,false,true,true);
+  await enter(page,version,origin);
+  await page.getByRole('button',{name:'Xác nhận đặt hàng'}).click();
+  await page.getByRole('button',{name:'Kiểm tra lại đơn'}).click();
+  await expect(page.locator('.guest-checkout-layout').getByRole('alert')).toContainText('đã bị hủy');
+  await expect(page.getByRole('heading',{name:'Đã nhận đơn của bạn!'})).toHaveCount(0);
+  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('dop_remote_guest_cart')??'[]'))).toHaveLength(2);
+  await page.getByRole('button',{name:'Xác nhận đặt hàng'}).click();
+  await expect.poll(()=>requests.length).toBe(3);
+  expect(requests[1]).toEqual(requests[0]);
+  expect(requests[2].key).not.toBe(requests[0].key);
  });
  test('linked store cannot be sent through DOP guest fulfillment',async({page})=>{
   const requests=await fixture(page,true);await enter(page,version,origin);

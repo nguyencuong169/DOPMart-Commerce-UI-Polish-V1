@@ -36,6 +36,16 @@ async function refresh(){
 }
 watch([fingerprint,()=>props.ready,partner],()=>void refresh(),{immediate:true});
 onBeforeUnmount(()=>{alive=false;sequence++;});
+async function reviewAgain(sent:GuestAttempt,nextKey:string,message:string){
+  if(sent.delivery.method==='delivery'){
+    method.value='delivery';name.value=sent.delivery.name;phone.value=sent.delivery.phone;floor.value=sent.delivery.floor;note.value=sent.delivery.note;
+  }
+  sessionStorage.removeItem(pendingGuestKey);
+  attempt.value=null;
+  key.value=nextKey;
+  error.value=message;
+  await refresh();
+}
 async function submit(){
   if(sending.value||receipt.value)return;
   if(!attempt.value){
@@ -56,6 +66,12 @@ async function submit(){
   try{
     const order=await guestRequest<GuestReceipt>(props.apiBase,'checkout',sent);
     if(!alive)return; // A departed screen leaves the exact pending attempt recoverable.
+    // A replay can find an order cancelled by staff after the first response was lost.
+    // Its key is permanently spent. Keep the basket and require explicit confirmation again.
+    if(order.status==='cancelled'){
+      await reviewAgain(sent,newGuestKey(),`Đơn ${order.id} đã bị hủy. Kiểm tra lại giỏ hàng trước khi đặt đơn mới.`);
+      return;
+    }
     sessionStorage.setItem(guestReceiptKey,JSON.stringify(order));
     receipt.value=order;
     // Clear the pending capability before consuming the basket: do not clear twice on replay.
@@ -67,13 +83,7 @@ async function submit(){
     const status=(e as {status?:number})?.status;
     if(status===400||status===409){
       // Known rejection: retain key and contact values; require a fresh server quote.
-      key.value=sent.key;
-      if(sent.delivery.method==='delivery'){
-        method.value='delivery';name.value=sent.delivery.name;phone.value=sent.delivery.phone;floor.value=sent.delivery.floor;note.value=sent.delivery.note;
-      }
-      attempt.value=null;sessionStorage.removeItem(pendingGuestKey);
-      error.value=(e instanceof Error?e.message:'Đơn chưa được tạo.')+' Vui lòng kiểm tra lại.';
-      await refresh();
+      await reviewAgain(sent,sent.key,(e instanceof Error?e.message:'Đơn chưa được tạo.')+' Vui lòng kiểm tra lại.');
     }else error.value='Chưa xác nhận được kết quả. Nhấn kiểm tra lại để tiếp tục đúng đơn này, không đặt trùng.';
   }finally{sending.value=false;}
 }
