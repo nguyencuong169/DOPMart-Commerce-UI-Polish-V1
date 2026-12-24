@@ -257,3 +257,33 @@
 [data-storefront-design="v3"] .prepaid-history-copy small { display:flex; align-items:baseline; flex-wrap:wrap; gap:0 .15rem; font-size:.77rem; }
 [data-storefront-design="v3"] .prepaid-history-copy :is(a,time) { white-space:nowrap; }
 [data-storefront-design="v3"] .prepaid-history-amount small { font-size:.77rem; white-space:nowrap; }
+
+/* V3: the gift credentials are a warm-paper stage, not full-width CTAs. */
+[data-storefront-design="v3"] #prepaid-view .prepaid-share {
+  max-inline-size: none; min-inline-size: 0; padding: clamp(.75rem,2vw,1.25rem);
+  background: var(--v2-stage-cream); border: 1px solid var(--v2-stage-line);
+  border-radius: var(--v2-stage-radius-panel); gap: .85rem;
+}
+[data-storefront-design="v3"] #prepaid-view .prepaid-share-heading { display:grid; gap:.2rem; }
+[data-storefront-design="v3"] #prepaid-view .prepaid-share-heading strong { color:var(--v2-stage-wine); font-weight:var(--v2-weight-bold); }
+[data-storefront-design="v3"] #prepaid-view .prepaid-share :is(p,small), [data-storefront-design="v3"] #prepaid-view .prepaid-claim-help {
+  font-size:var(--v2-stage-label-size); line-height:1.5; color:var(--v2-stage-cocoa);
+}
+[data-storefront-design="v3"] #prepaid-view .prepaid-share-method { display:grid; min-inline-size:0; gap:.4rem; }
+[data-storefront-design="v3"] #prepaid-view .prepaid-share-method label { color:var(--v2-stage-wine); font-weight:var(--v2-weight-bold); }
+[data-storefront-design="v3"] #prepaid-view .prepaid-share-field { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:.6rem; }
+[data-storefront-design="v3"] #prepaid-view .prepaid-share-field input { inline-size:100%; min-inline-size:0; font-size:var(--v3-type-ui); }
+[data-storefront-design="v3"] #prepaid-view .prepaid-share-field button { display:inline-flex; align-items:center; gap:.45rem; justify-self:start; white-space:nowrap; }
+[data-storefront-design="v3"] #prepaid-view .prepaid-share-notice { color:var(--v2-stage-wine); font-weight:var(--v2-weight-bold); }
+[data-storefront-design="v3"] #prepaid-view :is(.prepaid-request-card,.prepaid-claim-form,.prepaid-actions) > .purchase-btn,
+[data-storefront-design="v3"] #prepaid-view .prepaid-shop form > .purchase-btn {
+  justify-self:start; inline-size:fit-content; max-inline-size:100%;
+}
+[data-storefront-design="v3"] #prepaid-view .prepaid-actions { justify-items:start; }
+@media (min-width: 64rem) {
+  [data-storefront-design="v3"] #prepaid-view .prepaid-share { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  [data-storefront-design="v3"] #prepaid-view .prepaid-share-heading, [data-storefront-design="v3"] #prepaid-view .prepaid-share-notice { grid-column:1/-1; }
+}
+@media (max-width: 40rem) {
+  [data-storefront-design="v3"] #prepaid-view .prepaid-share-field { grid-template-columns:minmax(0,1fr); }
+}

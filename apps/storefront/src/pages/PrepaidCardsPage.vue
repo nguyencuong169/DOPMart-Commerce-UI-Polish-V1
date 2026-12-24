@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
-import { ArrowRight, Check, Gift, Info, LockKeyhole, Sparkles, UserRound, WalletCards } from "@lucide/vue";
+import { ArrowRight, Check, ChevronDown, Gift, Info, LockKeyhole, Sparkles, UserRound, WalletCards, X } from "@lucide/vue";
 import BreadcrumbTrail from "../components/common/BreadcrumbTrail.vue";
+import GiftShareFields from "../components/prepaid/GiftShareFields.vue";
+import { copyText } from "../../../clipboard-copy";
 import * as customer from "../services/customer";
+import { auth } from "../stores/auth";
 import { formatMoney } from "../utils/formatMoney";
 import { createId } from "../utils/createId";
 import {
@@ -34,6 +37,43 @@ const v1 = !v2 && !v3;
 const superVoucher = v3 || v2 || __STOREFRONT_DESIGN__ === "v1";
 const route = useRoute(), router = useRouter();
 const connected = customer.connected;
+type GiftTask = "buy" | "claim" | "wallet";
+const task = ref<GiftTask>(route.query.view === "wallet" ? "wallet" : "buy");
+const tasks: { id: GiftTask; label: string }[] = [{id:"buy",label:"Mua thẻ"},{id:"claim",label:"Nhận quà"},{id:"wallet",label:"Ví thẻ"}];
+const amountDialog = ref<HTMLDialogElement>();
+const amountTrigger = ref<HTMLButtonElement>();
+const emailOpen = ref(false);
+const recipientInput = ref<HTMLInputElement>();
+function setTask(next: GiftTask) {
+  if (task.value === next || purchaseBusy.value || claimBusy.value || managing.value) return;
+  amountDialog.value?.close();
+  task.value = next;
+}
+async function showAmounts() {
+  if (purchaseBusy.value || !amountDialog.value) return;
+  amountDialog.value.showModal();
+  await nextTick();
+  amountDialog.value?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus({preventScroll:true});
+}
+function selectAmount(id: string) {
+  if (purchaseBusy.value || !plans.value.some(plan=>plan.id===id)) return;
+  choice.value = id;
+  amountDialog.value?.close();
+}
+function restoreAmountFocus() { amountTrigger.value?.focus({preventScroll:true}); }
+async function toggleEmail() {
+  if (emailOpen.value) {
+    // Collapsing an assigned recipient must not silently keep a hidden email.
+    recipient.value = "";
+    emailOpen.value = false;
+  } else {
+    emailOpen.value = true;
+    await nextTick();
+    recipientInput.value?.focus();
+  }
+}
+const compactAmount = (value: number) => value % 1000000 === 0 ? value / 1000000 + " triệu" : value % 1000 === 0 ? value / 1000 + "k" : formatMoney(value);
+
 const plans = ref<PrepaidPlan[]>([]), wallet = ref<PrepaidWallet | null>(null);
 const loadingPlans = ref(false), loadingWallet = ref(false);
 const planError = ref(""), walletError = ref("");
@@ -52,7 +92,7 @@ const v1Editor = computed(() => v1 && !displayedRequest.value && !(connected.val
 const v1Denomination = (face: number) => ({100000:'jade',200000:'sapphire',300000:'ruby',500000:'gold',1000000:'amethyst'} as Record<number,string>)[face] ?? 'neutral';
 const purchaseLabel = computed(() => purchaseBusy.value ? 'Đang ghi nhận…' : !connected.value ? 'Đăng nhập để mua thẻ' : currentPlan.value ? 'Tạo yêu cầu mua · ' + formatMoney(currentPlan.value.price) : 'Tạo yêu cầu mua');
 
-const requestHistory = computed(() => (wallet.value?.purchases ?? []).filter(row => row.id !== displayedRequest.value?.id));
+const requestHistory = computed(() => (wallet.value?.purchases ?? []).filter(row => v1 || row.id !== displayedRequest.value?.id));
 const shortReference = (value:string) => value.length > 8 ? '…' + value.slice(-8) : value;
 const target = computed(() => prepaidDestination(route.fullPath));
 let targetPending = false;
@@ -68,7 +108,6 @@ const giftValue = ref<number>();
 const hasGiftLink = ref(false);
 const claimHeading = ref<HTMLElement>();
 const showUsed = ref(false), visibleGift = ref("");
-const giftCopied = ref("");
 const history = reactive<Record<string, { entries: PrepaidEntry[]; page: number; entryCount: number; busy: boolean; error: boolean }>>(Object.create(null));
 const filterCards = computed(() => (wallet.value?.cards ?? []).filter(card => (card.balance === 0) === showUsed.value));
 const balance = computed(() => (wallet.value?.cards ?? []).reduce((sum, card) => sum + (card.status === "ACTIVE" ? card.balance : 0), 0));
@@ -125,7 +164,7 @@ watch(() => route.hash, hash => {
   }
 }, { immediate: true });
 watch(hasClaimIntent, state => {
-  if (state) void nextTick(() => claimHeading.value?.focus());
+  if (state) { if (v1) task.value = "claim"; void nextTick(() => claimHeading.value?.focus()); }
 }, { immediate: true, flush: "post" });
 
 async function loadPlans() {
@@ -197,12 +236,14 @@ async function focusTarget() {
     const card = wallet.value.cards.find(row => row.id === id);
     if (!card) { targetError.value = 'Không tìm thấy thẻ trong tài khoản của bạn.'; return; }
     showUsed.value = card.balance === 0;
+    if (v1) task.value = "wallet";
   } else {
     if (!wallet.value.purchases.some(row => row.id === id)) {
       targetError.value = 'Không tìm thấy yêu cầu trong tài khoản của bạn.'; return;
     }
     recentPurchaseId.value = id;
     newPurchase.value = false;
+    if (v1) task.value = "buy";
   }
   await nextTick();
   const el = document.getElementById('prepaid-' + kind + '-' + id);
@@ -218,6 +259,7 @@ async function focusTarget() {
 function followTarget() {
   targetPending = !!target.value;
   targetError.value = '';
+  if (v1 && target.value) task.value = target.value.kind === 'card' ? 'wallet' : 'buy';
   if (connected.value) requestLiveRefresh();
 }
 watch(() => route.fullPath, followTarget, { immediate: true });
@@ -235,7 +277,6 @@ watch(connected, value => {
     for (const id of Object.keys(history)) delete history[id];
     walletError.value = "";
     visibleGift.value = "";
-    giftCopied.value = "";
     recentPurchaseId.value = "";
     newPurchase.value = false;
     copyNotice.value = "";
@@ -243,16 +284,22 @@ watch(connected, value => {
     openHistoryIds.clear();
     purchaseError.value = "";
     claimNotice.value = "";
+    recipient.value = "";
+    emailOpen.value = false;
   }
 }, { immediate: true });
 void loadPlans();
+const mobileQuery = window.matchMedia("(max-width: 48rem)");
+function closeDesktopAmount() { if (!mobileQuery.matches) amountDialog.value?.close(); }
 onMounted(() => {
+  mobileQuery.addEventListener("change", closeDesktopAmount);
   pollTimer = setInterval(requestLiveRefresh, 30_000);
   window.addEventListener('focus', requestLiveRefresh);
   document.addEventListener('visibilitychange', requestLiveRefresh);
   window.addEventListener('dop:prepaid-notification-open', followTarget);
 });
 onBeforeUnmount(() => {
+  mobileQuery.removeEventListener("change", closeDesktopAmount);
   alive = false; ++epoch; ++claimEpoch; claimPreviewAbort?.abort(); claimPreviewAbort = null;
   stopEvents?.(); clearTimeout(refreshTimer); clearInterval(pollTimer);
   window.removeEventListener('focus', requestLiveRefresh);
@@ -345,7 +392,7 @@ async function claimCard() {
   claimError.value = "";
   claimNotice.value = "";
   const code = giftInput(claimCode.value);
-  if(!code){claimError.value='Mã hoặc liên kết không hợp lệ.';return}
+  if(!code){claimError.value='Mã nhận quà không hợp lệ. Mã yêu cầu hoặc mã đối soát không dùng để nhận thẻ. Hãy xin mã nhận quà hoặc liên kết từ người gửi.';return}
   if (!code || claimBusy.value) return;
   if (!connected.value) {
     storeClaim(code);
@@ -363,6 +410,7 @@ async function claimCard() {
     ++claimEpoch;
     showUsed.value = false;
     claimNotice.value = "Thẻ đã được lưu vào tài khoản của bạn.";
+    if (v1) { task.value = "wallet"; if (route.hash) void router.replace(prepaidRoute); }
     await loadWallet();
   } catch (error) {
     if (alive && connected.value) claimError.value = getMessage(error, "Chưa nhận được thẻ. Kiểm tra mã hoặc thử lại.");
@@ -383,65 +431,40 @@ async function copyRequest(id: string, event: MouseEvent) {
   copyNotice.value = '';
   copyFailed.value = false;
   copiedRequestId.value = id;
-  const origin = event.currentTarget as HTMLElement | null;
-  try {
-    if (window.isSecureContext && navigator.clipboard?.writeText) {
-      try { await navigator.clipboard.writeText(id); copyNotice.value = 'Đã sao chép mã yêu cầu.'; return; } catch { /* fallback below */ }
-    }
-    const area = document.createElement('textarea');
-    area.value = id; area.setAttribute('readonly', '');
-    area.style.position = 'fixed'; area.style.opacity = '0';
-    document.body.append(area); area.select();
-    try { if (!document.execCommand('copy')) throw Error('copy unavailable'); }
-    finally { area.remove(); origin?.focus(); }
-    copyNotice.value = 'Đã sao chép mã yêu cầu.';
-  } catch { copyFailed.value = true; copyNotice.value = 'Chọn mã đầy đủ bên dưới để sao chép.'; }
+  const copied = await copyText(id, event.currentTarget as HTMLElement | null);
+  if (copied) copyNotice.value = 'Đã sao chép mã yêu cầu.';
+  else { copyFailed.value = true; copyNotice.value = 'Chọn mã đầy đủ bên dưới để sao chép.'; }
 }
 function beginNewPurchase() {
   newPurchase.value = true;
+  if (v1) task.value = 'buy';
   confirming.value = '';
   copyNotice.value = '';
   copyFailed.value = false;
   visibleGift.value = '';
   void nextTick(() => document.getElementById('prepaid-plans-title')?.focus());
 }
-async function revealGift(id: string) {
-  if (visibleGift.value === id) {
-    visibleGift.value = '';
-    giftCopied.value = '';
-    return;
-  }
+function revealGift(id: string) {
+  if (visibleGift.value === id) { visibleGift.value = ''; return; }
   const purchase = wallet.value?.purchases.find(row => row.id === id);
-  if (!purchase?.claimCode || purchase.claimed) return;
+  if (!purchase?.claimCode || purchase.claimed || purchase.status !== 'CONFIRMED') return;
   visibleGift.value = id;
-  giftCopied.value = '';
-  await copyGift(purchase.claimCode);
 }
 function shareLink(code: string) {
   const path = prepaidGiftPath(code);
   return path ? new URL(router.resolve(path).href, window.location.origin).href : "";
 }
-async function copyGift(code: string) {
-  const url = shareLink(code);
-  if (!url) return;
-  try {
-    await navigator.clipboard.writeText(url);
-    giftCopied.value = "Đã sao chép liên kết tặng thẻ.";
-  } catch {
-    giftCopied.value = "Hãy chọn và sao chép liên kết trong ô bên trên.";
-  }
-}
 </script>
 
 <template>
-  <main id="prepaid-view" class="purchase-page prepaid-page" :data-prepaid-design="v3 ? 'v3' : v2 ? 'v2' : 'v1'" aria-labelledby="prepaid-title">
+  <main id="prepaid-view" class="purchase-page prepaid-page" :data-v1-task="v1 ? task : undefined" :data-prepaid-design="v3 ? 'v3' : v2 ? 'v2' : 'v1'" aria-labelledby="prepaid-title">
     <div class="container prepaid-shell">
       <BreadcrumbTrail v-if="!v3 && !v2" :parents="[{ label: 'Ưu đãi', to: '/deals' }]" current="Thẻ trả trước" />
       <header class="prepaid-hero">
         <div>
           <p class="prepaid-kicker"><Gift v-if="v1" :size="16" aria-hidden="true" /><Sparkles v-else-if="superVoucher" :size="16" aria-hidden="true" /> {{ v1 ? "DOP MART · GIFT CARD" : superVoucher ? "DOP MART · SUPER VOUCHER" : "DOP MART · THẺ TRẢ TRƯỚC" }}</p>
           <h1 id="prepaid-title">{{ v3 ? "Tặng chút vui." : v2 ? "Tặng niềm vui." : "Thẻ trả trước DOP Mart" }}</h1>
-          <p v-if="!v2 && !v3">Mua một lần, dùng dần. Gửi một chút niềm vui đến đồng nghiệp.</p>
+          <p v-if="v1">Mua một lần, dùng dần.<span class="prepaid-v1-hero-long"> Gửi một chút niềm vui đến đồng nghiệp.</span></p>
           <p v-else>{{ superVoucher ? "Mua cho mình hoặc tặng đồng nghiệp. Dùng số dư để mua hàng tại DOP Mart." : "Tặng đồng nghiệp hoặc giữ số dư để mua món của DOP Mart. Thẻ tách riêng khỏi mã giảm giá." }}</p>
         </div>
         <div v-if="v3" class="prepaid-gift-illustration" aria-hidden="true">
@@ -458,11 +481,15 @@ async function copyGift(code: string) {
           <span class="prepaid-v1-hero-card"><Gift :size="28" /><b>DOP Gift</b></span>
           <Sparkles :size="20" />
         </div>
-        <RouterLink :to="{ name: 'account', query: { tab: 'vouchers' } }" class="purchase-text-link prepaid-back">Ví voucher <ArrowRight :size="17" aria-hidden="true" /></RouterLink>
+        <RouterLink v-if="!v1" :to="{ name: 'account', query: { tab: 'vouchers' } }" class="purchase-text-link prepaid-back">Ví voucher <ArrowRight :size="17" aria-hidden="true" /></RouterLink>
       </header>
 
+      <div :class="v1 ? 'prepaid-v1-task-frame' : undefined" :style="v1 ? undefined : { display: 'contents' }">
+      <nav v-if="v1" class="prepaid-v1-task-tabs" aria-label="Tác vụ thẻ trả trước">
+        <button v-for="item in tasks" :key="item.id" type="button" :aria-pressed="task === item.id" :disabled="purchaseBusy || claimBusy || managing" @click="setTask(item.id)">{{ item.label }}</button>
+      </nav>
       <div class="prepaid-workspace" :data-v1-editor="v1Editor || undefined">
-        <section class="prepaid-panel prepaid-shop" aria-labelledby="prepaid-plans-title">
+        <section v-if="!v1 || task === 'buy'" class="prepaid-panel prepaid-shop" aria-labelledby="prepaid-plans-title">
           <p class="prepaid-kicker"><WalletCards :size="16" aria-hidden="true" /> {{ displayedRequest ? "YÊU CẦU MUA" : "CHỌN THẺ" }}</p>
           <div v-if="v1Editor" class="prepaid-v1-step-head">
             <span class="prepaid-v1-step-number" aria-hidden="true">01</span>
@@ -480,21 +507,16 @@ async function copyGift(code: string) {
               <p v-if="copyNotice && copiedRequestId === displayedRequest.id" role="status">{{ copyNotice }}</p>
               <code v-if="copyFailed && copiedRequestId === displayedRequest.id" class="prepaid-request-code">{{ displayedRequest.id }}</code>
               <small v-if="displayedRequest.expiresAt">Hạn thanh toán: {{ dateText(displayedRequest.expiresAt) }}</small>
-              <small>Xuất trình mã đầy đủ tại quầy. Chỉ cấp thẻ khi đã nhận tiền.</small>
+              <small>Xuất trình mã đầy đủ tại quầy để đối soát. Không dùng mã này để nhận quà. Chỉ cấp thẻ khi đã nhận tiền.</small>
             </template>
             <template v-else-if="displayedRequest.claimCode && !displayedRequest.claimed">
               <p>{{ formatMoney(displayedRequest.faceValue) }} · Thẻ đã sẵn sàng gửi tặng.</p>
-              <button type="button" class="purchase-btn purchase-btn-primary" :aria-expanded="visibleGift === displayedRequest.id" @click="revealGift(displayedRequest.id)">{{ visibleGift === displayedRequest.id ? 'Ẩn liên kết tặng' : 'Gửi quà' }}</button>
-              <div v-if="visibleGift === displayedRequest.id" class="prepaid-share">
-                <label for="prepaid-active-share">Chỉ gửi liên kết này cho người nhận.</label>
-                <input id="prepaid-active-share" class="checkout-input" readonly :value="shareLink(displayedRequest.claimCode)" />
-                <button type="button" class="purchase-btn purchase-btn-outline" @click="copyGift(displayedRequest.claimCode)">Sao chép liên kết</button>
-                <p v-if="giftCopied" role="status">{{ giftCopied }}</p>
-              </div>
+              <button type="button" class="purchase-btn purchase-btn-primary"  :aria-expanded="visibleGift === displayedRequest.id" :aria-controls="'prepaid-gift-'+displayedRequest.id" @click="revealGift(displayedRequest.id)">{{ visibleGift === displayedRequest.id ? 'Ẩn thông tin nhận quà' : 'Gửi quà' }}</button>
+              <GiftShareFields v-if="visibleGift === displayedRequest.id" :id="'prepaid-gift-'+displayedRequest.id" :code="displayedRequest.claimCode" :link="shareLink(displayedRequest.claimCode)" :expires-at="displayedRequest.linkExpiresAt" :busy="managing" />
             </template>
             <div v-if="displayedRequest.status === 'PENDING' || displayedRequest.claimCode" class="prepaid-request-meta">
               <small v-if="displayedRequest.designated">Chỉ người nhận chỉ định mới nhận được.</small>
-              <small v-if="displayedRequest.linkExpiresAt">Hạn link: {{ dateText(displayedRequest.linkExpiresAt) }}</small>
+              <small v-if="displayedRequest.linkExpiresAt">Hạn mã và liên kết: {{ dateText(displayedRequest.linkExpiresAt) }}</small>
               <button type="button" class="purchase-text-link" :disabled="managing" @click="manage(displayedRequest)">{{ confirming === displayedRequest.id ? (displayedRequest.claimCode ? 'Xác nhận vô hiệu link cũ và cấp lại' : 'Xác nhận hủy yêu cầu') : (displayedRequest.claimCode ? 'Đổi liên kết' : 'Hủy yêu cầu') }}</button>
               <button type="button" v-if="confirming === displayedRequest.id" class="purchase-text-link" :disabled="managing" @click="confirming=''">Quay lại</button>
               <p v-if="confirming === displayedRequest.id && manageError" role="alert">{{ manageError }}</p>
@@ -522,6 +544,24 @@ async function copyGift(code: string) {
                 </span>
               </label>
             </fieldset>
+            <div class="prepaid-v1-change-amount">
+              <span>{{ plans.length }} mệnh giá<span v-if="plans.length > 1"> · {{ compactAmount(Math.min(...plans.map(p => p.faceValue))) }} – {{ compactAmount(Math.max(...plans.map(p => p.faceValue))) }}</span></span>
+              <button ref="amountTrigger" type="button" class="purchase-text-link" :disabled="purchaseBusy" aria-haspopup="dialog" @click="showAmounts">Đổi mệnh giá <ChevronDown :size="14" aria-hidden="true" /></button>
+            </div>
+            <dialog ref="amountDialog" class="prepaid-v1-amount-dialog" aria-labelledby="prepaid-v1-dialog-title" @close="restoreAmountFocus">
+              <div class="prepaid-v1-amount-sheet">
+                <div class="prepaid-v1-sheet-grip" aria-hidden="true"></div>
+                <div class="prepaid-v1-sheet-head"><h2 id="prepaid-v1-dialog-title">Chọn mệnh giá</h2><button type="button" class="purchase-text-link" aria-label="Đóng" @click="amountDialog?.close()"><X :size="20" /></button></div>
+                <p class="prepaid-muted">Chạm thẻ để chọn · giá mua đã gồm ưu đãi</p>
+                <div class="prepaid-v1-sheet-options">
+                  <button v-for="plan in plans" :key="plan.id" type="button" class="prepaid-v1-sheet-choice" :data-denomination="v1Denomination(plan.faceValue)" :aria-pressed="choice===plan.id" :aria-label="plan.name + ' · Giá mua ' + formatMoney(plan.price)" @click="selectAmount(plan.id)">
+                    <span class="prepaid-v1-sheet-swatch" aria-hidden="true"><small>DOP MART</small>{{ compactAmount(plan.faceValue) }}</span>
+                    <span class="prepaid-v1-sheet-value"><strong>{{ formatMoney(plan.faceValue) }} <Check v-if="choice===plan.id" :size="14" aria-hidden="true" /></strong><small>{{ isDenominationLabel(plan) ? 'Mệnh giá' : plan.name }}</small></span>
+                    <span class="prepaid-v1-sheet-price"><b>{{ formatMoney(plan.price) }}</b><small v-if="plan.faceValue>plan.price">Tiết kiệm {{ formatMoney(plan.faceValue-plan.price) }}</small><small v-else>Đúng mệnh giá</small></span>
+                  </button>
+                </div>
+              </div>
+            </dialog>
             <div class="prepaid-v1-lower">
               <section class="prepaid-v1-recipient" aria-labelledby="prepaid-v1-recipient-heading">
                 <div class="prepaid-v1-step-head">
@@ -543,10 +583,14 @@ async function copyGift(code: string) {
                     <span class="prepaid-v1-mode-ring" aria-hidden="true"></span>
                   </label>
                 </fieldset>
-                <label v-if="mode==='gift' && connected" class="prepaid-recipient">Email tài khoản nhận (không bắt buộc)
-                  <input type="email" maxlength="254" class="checkout-input" v-model.trim="recipient" :disabled="purchaseBusy" />
-                  <small>Để trống nếu tặng bằng liên kết. Người mua không thể tự nhận. Bạn cần tự gửi link.</small>
-                </label>
+                <template v-if="mode==='gift' && connected">
+                  <div class="prepaid-v1-recipient-compact"><strong>Gửi bằng mã hoặc liên kết</strong><button type="button" class="purchase-text-link" :disabled="purchaseBusy" :aria-expanded="emailOpen" aria-controls="prepaid-v1-recipient-email" @click="toggleEmail">{{ emailOpen ? 'Bỏ chỉ định' : 'Chỉ định email →' }}</button></div>
+                  <label v-if="emailOpen" id="prepaid-v1-recipient-email" class="prepaid-recipient">Email tài khoản nhận (không bắt buộc)
+                    <input ref="recipientInput" type="email" maxlength="254" class="checkout-input" v-model.trim="recipient" :disabled="purchaseBusy" />
+                    <small>Để trống nếu tặng bằng liên kết. Người mua không thể tự nhận. Bạn cần tự gửi link.</small>
+                  </label>
+                  <p class="prepaid-v1-recipient-note">Chỉ phát hành sau khi đối soát tiền.</p>
+                </template>
                 <p v-else class="prepaid-v1-recipient-note"><Info :size="17" aria-hidden="true" /> <span>{{ mode === 'gift' ? 'Sau khi đăng nhập, bạn có thể chỉ định người nhận hoặc gửi liên kết quà tặng.' : 'Thẻ được lưu vào ví sau khi DOP Mart xác nhận đã nhận tiền.' }}</span></p>
               </section>
               <aside class="prepaid-v1-summary" aria-label="Tóm tắt thẻ đã chọn">
@@ -557,7 +601,7 @@ async function copyGift(code: string) {
                   <p class="prepaid-v1-summary-total"><span>Giá mua</span><b>{{ formatMoney(currentPlan.price) }}</b></p>
                 </div>
                 <p v-else class="prepaid-muted">Chọn một mệnh giá để tiếp tục.</p>
-                <button class="purchase-btn purchase-btn-primary" type="submit" :disabled="purchaseBusy || !currentPlan">{{ purchaseLabel }} <ArrowRight :size="17" aria-hidden="true" /></button>
+                <button class="purchase-btn purchase-btn-primary" type="submit" :disabled="purchaseBusy || !currentPlan"><span class="prepaid-v1-desktop-label">{{ purchaseLabel }}</span><span class="prepaid-v1-mobile-label">{{ purchaseBusy ? 'Đang ghi nhận…' : !connected ? 'Đăng nhập để mua' : 'Tạo yêu cầu' }}</span> <ArrowRight :size="17" aria-hidden="true" /></button>
                 <p class="prepaid-v1-summary-note"><LockKeyhole :size="12" aria-hidden="true" /> Chỉ phát hành thẻ sau khi DOP Mart xác nhận đã nhận tiền.</p>
               </aside>
             </div>
@@ -598,23 +642,31 @@ async function copyGift(code: string) {
             <p class="prepaid-muted prepaid-small">Chưa thu tiền khi tạo yêu cầu. Thẻ chỉ dùng được sau khi DOP Mart xác nhận đã nhận tiền.</p>
           </form>
           <p v-if="purchaseError" class="prepaid-error" role="alert">{{ purchaseError }}</p>
+          <p v-if="v1 && targetError && target?.kind === 'purchase'" class="prepaid-error" role="alert">{{ targetError }}</p>
         </section>
-        <section class="prepaid-panel prepaid-claim" id="nhan-the" :data-claim-first="hasClaimIntent || undefined" aria-labelledby="prepaid-claim-title">
-          <div v-if="v1Editor && !hasClaimIntent" class="prepaid-v1-claim-head">
+        <section v-if="!v1 || task === 'claim'" class="prepaid-panel prepaid-claim" id="nhan-the" :data-claim-first="hasClaimIntent || undefined" aria-labelledby="prepaid-claim-title">
+          <div v-if="v1 && !hasClaimIntent" class="prepaid-v1-claim-head">
             <span class="prepaid-v1-choice-icon" aria-hidden="true"><Gift :size="24" /></span>
-            <div><h2 ref="claimHeading" id="prepaid-claim-title" tabindex="-1">Bạn được tặng thẻ?</h2><p>Nhập mã hoặc liên kết quà tặng để nhận và lưu vào ví.</p></div>
+            <div><h2 ref="claimHeading" id="prepaid-claim-title" tabindex="-1">Bạn được tặng thẻ?</h2><p>Nhập mã nhận quà hoặc liên kết do người gửi cung cấp.</p></div>
           </div>
           <template v-else>
             <p class="prepaid-kicker"><Gift :size="16" aria-hidden="true" /> QUÀ TẶNG</p>
             <h2 ref="claimHeading" id="prepaid-claim-title" tabindex="-1">{{ hasGiftLink ? "Một thẻ gửi tặng bạn" : "Nhận thẻ" }}</h2>
           </template>
+          <aside v-if="v1 && connected" class="prepaid-v1-claim-account">
+            <small>TÀI KHOẢN NHẬN</small>
+            <template v-if="customer.profileReady.value"><b>{{ auth.profile.name || 'Tài khoản DOP Mart' }}</b><span>{{ auth.profile.email }}</span></template>
+            <span v-else>Tài khoản đang đăng nhập</span>
+            <small>Thẻ sẽ được lưu vào tài khoản này sau khi xác nhận nhận quà.</small>
+          </aside>
           <p v-if="giftValue != null" class="prepaid-gift-value">Mệnh giá <strong>{{ formatMoney(giftValue) }}</strong></p>
-          <p :class="['prepaid-muted', { 'sr-only': v1Editor && !hasClaimIntent }]">{{ connected ? "Mỗi thẻ chỉ được nhận một lần. Sau khi nhận, thẻ thuộc tài khoản đang đăng nhập." : "Đăng nhập hoặc tạo tài khoản để nhận thẻ. Bạn sẽ quay lại đúng thẻ này." }}</p>
+          <p :class="['prepaid-muted', { 'sr-only': v1 && !hasClaimIntent }]">{{ connected ? "Mỗi thẻ chỉ được nhận một lần. Sau khi nhận, thẻ thuộc tài khoản đang đăng nhập." : "Đăng nhập hoặc tạo tài khoản để nhận thẻ. Bạn sẽ quay lại đúng thẻ này." }}</p>
           <form v-if="connected || !hasGiftLink" class="prepaid-claim-form" @submit.prevent="claimCard">
             <template v-if="!hasGiftLink">
-              <label for="prepaid-claim-code" :class="{ 'sr-only': v1Editor && !hasClaimIntent }">Mã hoặc liên kết nhận thẻ</label>
-              <input id="prepaid-claim-code" v-model.trim="claimCode" class="checkout-input" :placeholder="v1Editor && !hasClaimIntent ? 'Mã hoặc liên kết nhận thẻ' : undefined" required minlength="6" maxlength="2048" autocomplete="off" autocapitalize="off" spellcheck="false" :disabled="claimBusy" :aria-invalid="!!claimError" :aria-describedby="claimError ? 'prepaid-claim-error' : undefined" />
+              <label for="prepaid-claim-code" :class="{ 'sr-only': v1 && !hasClaimIntent }">Mã nhận quà hoặc liên kết</label>
+              <input id="prepaid-claim-code" v-model.trim="claimCode" class="checkout-input" :placeholder="v1 && !hasClaimIntent ? 'Mã nhận quà hoặc liên kết' : undefined" required minlength="6" maxlength="2048" autocomplete="off" autocapitalize="off" spellcheck="false" :disabled="claimBusy" :aria-invalid="!!claimError" :aria-describedby="claimError ? 'prepaid-claim-help prepaid-claim-error' : 'prepaid-claim-help'" />
             </template>
+            <small v-if="!hasGiftLink" id="prepaid-claim-help" class="prepaid-claim-help">Không nhập mã yêu cầu hoặc mã đối soát thanh toán.</small>
             <button class="purchase-btn purchase-btn-primary" type="submit" :disabled="claimBusy || !claimCode">{{ claimBusy ? "Đang nhận…" : claimFormLabel }}</button>
           </form>
           <nav v-if="!connected && hasGiftLink" class="prepaid-actions" aria-label="Đăng nhập để nhận thẻ">
@@ -628,16 +680,22 @@ async function copyGift(code: string) {
       </div>
 
       <p v-if="target && !connected" class="prepaid-notice"><RouterLink :to="authPath(route.fullPath, 'prepaid-wallet')">Đăng nhập để xem thẻ hoặc yêu cầu mua</RouterLink></p>
-      <section v-if="connected" class="prepaid-panel prepaid-wallet" aria-labelledby="prepaid-wallet-title" :aria-busy="loadingWallet">
+      <section v-if="v1 ? task === 'wallet' : connected" class="prepaid-panel prepaid-wallet" aria-labelledby="prepaid-wallet-title" :aria-busy="loadingWallet">
         <header class="prepaid-wallet-head">
           <div><p class="prepaid-kicker">VÍ VOUCHER / THẺ TRẢ TRƯỚC</p><h2 id="prepaid-wallet-title">Thẻ của tôi</h2></div>
           <div v-if="wallet" class="prepaid-wallet-balance"><span>Số dư khả dụng</span><strong>{{ formatMoney(balance) }}</strong></div>
-          <button type="button" class="purchase-text-link" :disabled="loadingWallet || purchaseBusy || claimBusy" @click="loadWallet(false)">Làm mới</button>
+          <button v-if="connected" type="button" class="purchase-text-link" :disabled="loadingWallet || purchaseBusy || claimBusy" @click="loadWallet(false)">Làm mới</button>
         </header>
+        <p v-if="v1 && claimNotice" class="prepaid-notice" role="status">{{ claimNotice }}</p>
+        <p v-if="v1 && !connected" class="prepaid-muted">Đăng nhập để xem số dư thẻ và yêu cầu mua.</p>
+        <RouterLink v-if="v1 && !connected" class="purchase-btn purchase-btn-primary prepaid-wallet-login" :to="authPath(prepaidRoute + '?view=wallet', 'prepaid-wallet')">Đăng nhập</RouterLink>
         <p v-if="loadingWallet && !wallet" role="status">Đang tải thẻ…</p>
         <p v-if="walletError" class="prepaid-error" role="alert">{{ walletError }}</p>
         <p v-if="targetError" class="prepaid-error" role="alert">{{ targetError }}</p>
         <template v-if="wallet">
+          <div :class="v1 ? 'prepaid-v1-wallet-grid' : undefined" :style="v1 ? undefined : {display:'contents'}">
+          <div :class="v1 ? 'prepaid-v1-wallet-column' : undefined" :style="v1 ? undefined : {display:'contents'}">
+          <h3 v-if="v1">Thẻ đang sở hữu</h3>
           <div class="prepaid-filters" role="group" aria-label="Lọc thẻ">
             <button type="button" :aria-pressed="!showUsed" @click="showUsed = false">Đang dùng</button>
             <button type="button" :aria-pressed="showUsed" @click="showUsed = true">Đã dùng hết</button>
@@ -664,8 +722,10 @@ async function copyGift(code: string) {
               </details>
             </li>
           </ul>
-          <h3 v-if="requestHistory.length || !displayedRequest" id="prepaid-requests-title">Yêu cầu mua thẻ</h3>
-          <p v-if="!requestHistory.length && !displayedRequest" class="prepaid-muted">Chưa có yêu cầu mua.</p>
+          </div>
+          <div :class="v1 ? 'prepaid-v1-wallet-column' : undefined" :style="v1 ? undefined : {display:'contents'}">
+          <h3 v-if="v1 || requestHistory.length || !displayedRequest" id="prepaid-requests-title">Yêu cầu mua thẻ</h3>
+          <p v-if="!requestHistory.length && (v1 || !displayedRequest)" class="prepaid-muted">Chưa có yêu cầu mua.</p>
           <ul v-else-if="requestHistory.length" class="prepaid-records prepaid-requests" aria-labelledby="prepaid-requests-title">
             <li v-for="purchase in requestHistory" :id="'prepaid-purchase-' + purchase.id" :key="purchase.id" tabindex="-1">
               <div class="prepaid-request-row"><div><strong>{{ purchase.name }}</strong> · {{ purchase.mode === "gift" ? "Gửi tặng" : "Mua cho mình" }}<small>{{ purchaseStatus(purchase) }}</small></div><b>{{ formatMoney(purchase.price) }}</b></div>
@@ -675,7 +735,7 @@ async function copyGift(code: string) {
               <code v-if="copyFailed && copiedRequestId === purchase.id" class="prepaid-request-code">{{ purchase.id }}</code>
               <p v-if="purchase.status === 'PENDING'" class="prepaid-muted">Đưa mã yêu cầu này tại quầy DOP Mart để thanh toán. Thẻ chỉ được cấp sau khi DOP xác nhận đã nhận tiền.</p>
 <div v-if="purchase.status==='PENDING'||purchase.claimCode" class="prepaid-request-meta">
-              <small v-if="purchase.linkExpiresAt">Hạn liên kết: {{ new Date(purchase.linkExpiresAt).toLocaleString('vi-VN') }}. Hết hạn? Chọn Đổi liên kết.</small>
+              <small v-if="purchase.linkExpiresAt">Hạn mã và liên kết: {{ new Date(purchase.linkExpiresAt).toLocaleString('vi-VN') }}. Hết hạn? Chọn Đổi liên kết.</small>
               <small v-if="purchase.designated">Chỉ tài khoản được chỉ định mới nhận được.</small>
               <small v-if="purchase.status==='PENDING' && purchase.expiresAt">Thanh toán trước {{ new Date(purchase.expiresAt).toLocaleString('vi-VN') }}</small>
               <button type="button" class="purchase-text-link" :disabled="managing" @click="manage(purchase)">{{ confirming===purchase.id ? (purchase.claimCode?'Xác nhận vô hiệu link cũ và cấp lại':'Xác nhận hủy yêu cầu') : (purchase.claimCode?'Đổi liên kết':'Hủy yêu cầu') }}</button>
@@ -683,18 +743,17 @@ async function copyGift(code: string) {
               <p v-if="confirming===purchase.id && manageError" role="alert">{{ manageError }}</p>
             </div>
               <template v-if="purchase.status === 'CONFIRMED' && purchase.mode === 'gift' && !purchase.claimed && purchase.claimCode">
-                <button class="purchase-btn purchase-btn-outline" type="button" :aria-expanded="visibleGift === purchase.id" :aria-controls="'prepaid-gift-'+purchase.id" @click="revealGift(purchase.id)">{{ visibleGift === purchase.id ? "Ẩn liên kết tặng" : "Gửi quà" }}</button>
-                <div v-if="visibleGift === purchase.id" :id="'prepaid-gift-'+purchase.id" class="prepaid-share">
-                  <label :for="'prepaid-share-'+purchase.id">Chỉ gửi liên kết này cho người nhận.</label>
-                  <input :id="'prepaid-share-'+purchase.id" class="checkout-input" readonly :value="shareLink(purchase.claimCode)" />
-                  <button class="purchase-btn purchase-btn-outline" type="button" @click="copyGift(purchase.claimCode)">Sao chép liên kết</button>
-                  <p v-if="giftCopied" class="prepaid-notice" role="status">{{ giftCopied }}</p>
-                </div>
+                <button class="purchase-btn purchase-btn-outline" type="button" :aria-expanded="visibleGift === purchase.id" :aria-controls="'prepaid-gift-'+purchase.id" @click="revealGift(purchase.id)">{{ visibleGift === purchase.id ? "Ẩn thông tin nhận quà" : "Gửi quà" }}</button>
+                <GiftShareFields v-if="visibleGift === purchase.id" :id="'prepaid-gift-'+purchase.id" :code="purchase.claimCode" :link="shareLink(purchase.claimCode)" :expires-at="purchase.linkExpiresAt" :busy="managing" />
               </template>
             </li>
           </ul>
+          </div>
+          </div>
         </template>
+        <RouterLink v-if="v1" :to="{name:'account',query:{tab:'vouchers'}}" class="purchase-text-link prepaid-v1-wallet-link">Mở ví voucher <ArrowRight :size="15" aria-hidden="true" /></RouterLink>
       </section>
+      </div>
     </div>
   </main>
 </template>

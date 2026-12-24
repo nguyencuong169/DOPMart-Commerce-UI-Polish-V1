@@ -186,11 +186,15 @@ try {
   const giftConfirm=adminPrefix+'/purchases/'+gift.id+'/confirm';
   await status(409,admin,giftConfirm,'POST',{paymentReference});
   assert.equal((await ok(admin,adminPrefix+'/purchases/'+gift.id)).status,'PENDING');
-  await ok(admin,giftConfirm,'POST',{paymentReference:fixtureRef()});
+  const giftPaymentReference='NOEL_2026_200K_'+randomUUID();
+  await ok(admin,giftConfirm,'POST',{paymentReference:giftPaymentReference});
   const staffOverview=await ok(admin,adminPrefix);
   assert.ok(staffOverview.purchases.every(p=>p.claimCode===undefined));
   const buyerWallet=await ok(buyer.token,prefix), code=buyerWallet.purchases.find(p=>p.id===gift.id).claimCode;
   assert.equal(typeof code,'string');
+  assert.notEqual(code,giftPaymentReference);
+  await status(404,null,prefix+'/claim-preview','POST',{code:giftPaymentReference});
+  await status(404,recipient.token,prefix+'/claim','POST',{code:giftPaymentReference});
   assert.equal(buyerWallet.cards.length,1,'gift never credits the purchaser');
   assert.deepEqual(await ok(null,prefix+'/claim-preview','POST',{code}),{faceValue:300000});
   await status(404,null,prefix+'/claim-preview','POST',{code:code.slice(0,-1)+(code.at(-1)==='A'?'B':'A')});

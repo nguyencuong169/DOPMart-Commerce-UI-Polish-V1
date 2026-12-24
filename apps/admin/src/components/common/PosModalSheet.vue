@@ -11,6 +11,8 @@ const props = withDefaults(
     tone?: TicketTone;
     footerActions?: boolean;
     busy?: boolean;
+    dismissOnBackdrop?: boolean;
+    compactFooter?: boolean;
     fallbackFocus?: () => HTMLElement | null;
   }>(),
   {
@@ -19,7 +21,9 @@ const props = withDefaults(
     width: '440px',
     tone: 'neon',
     footerActions: true,
-    busy: false
+    busy: false,
+    dismissOnBackdrop: true,
+    compactFooter: false
   }
 );
 
@@ -32,6 +36,10 @@ const emit = defineEmits<{
 const box = ref<HTMLElement|null>(null);
 let previous: HTMLElement|null = null;
 function close(){ if(props.busy)return; emit('cancel'); emit('update:isOpen', false); }
+function backdropPress(event: MouseEvent) {
+  if (!props.dismissOnBackdrop || props.busy) event.preventDefault();
+}
+function backdropClick(){if(props.dismissOnBackdrop)close();}
 let actionFallback: ReturnType<typeof captureAdminFocusFallback>;
 watch(() => props.isOpen, async open => {
   if (open) {
@@ -61,7 +69,8 @@ onUnmounted(()=>{if(props.isOpen)previous?.focus();});
     <div
       v-if="props.isOpen"
       class="pos-modal-backdrop"
-      @click.self="close"
+      @mousedown.self="backdropPress"
+      @click.self="backdropClick"
     >
       <div ref="box" class="pos-modal-box" :class="`tone-${props.tone}`" :style="{ width: props.width }" role="dialog" aria-modal="true" aria-labelledby="pos-modal-title" :aria-busy="props.busy ? 'true' : undefined" tabindex="-1" @keydown="handleKeydown" @click.stop>
         <div class="pos-modal-head">
@@ -78,7 +87,7 @@ onUnmounted(()=>{if(props.isOpen)previous?.focus();});
         <div class="pos-modal-body">
           <slot name="body" /><slot />
         </div>
-        <div v-if="props.footerActions || $slots.footer" class="pos-modal-foot">
+        <div v-if="props.footerActions || $slots.footer" class="pos-modal-foot" :class="{ 'pos-modal-foot--compact': props.compactFooter }">
           <slot name="footer">
           <button type="button" class="pos-btn pos-btn--ghost" :disabled="props.busy" @click="close">Hủy</button>
           <button type="button" class="pos-btn" :class="{ 'pos-btn--primary': props.tone === 'neon', 'pos-btn--amber': props.tone === 'amber', 'pos-btn--coral': props.tone === 'coral', 'pos-btn--sky': props.tone === 'sky' }" :disabled="props.busy" @click="!props.busy && emit('confirm')">
@@ -171,5 +180,7 @@ onUnmounted(()=>{if(props.isOpen)previous?.focus();});
   .pos-close-x{min-width:44px;min-height:44px}
   .pos-modal-foot{justify-content:stretch}
   .pos-modal-foot button{flex:1 1 auto;min-height:44px}
+  .pos-modal-foot--compact{justify-content:flex-end;gap:8px}
+  .pos-modal-foot--compact :deep(button){flex:0 1 auto;max-width:100%;white-space:normal}
 }
 </style>

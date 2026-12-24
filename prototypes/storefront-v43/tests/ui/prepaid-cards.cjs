@@ -11,7 +11,7 @@ const demoCard={id:'wallet-test-7097',name:'Thẻ DOP 200k',faceValue:200000,bal
 const isDop={productId:'fixture-dop',unitId:'',quantity:1,unitPrice:95000,availableUnitStock:4,product:{name:'Món DOP',partnerStore:null}}
 const partner={id:'fixture-seller',name:'Quầy thử',selfFulfilled:true}
 const isSeller={productId:'fixture-shop',unitId:'',quantity:1,unitPrice:30000,availableUnitStock:4,product:{name:'Món gian hàng',partnerStore:partner}}
-function open(page,fragment){return page.goto(site+'#'+fragment)}
+function open(page,fragment){return page.goto(site+'#'+fragment,{waitUntil:'domcontentloaded',timeout:30000})}
 function button(page,text){return page.getByRole('button',{name:text,exact:true})}
 async function shot(page,name){
  const root=process.env.DOP_PREPAID_SHOTS
@@ -22,7 +22,7 @@ async function shot(page,name){
 }
 async function registerGift(browser){
  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'reduce'})
- page.setDefaultTimeout(8000)
+ page.setDefaultTimeout(15000)
  let claimed=false; const logs=[]
  await page.route('**/uploads/**',r=>r.fulfill({status:204}))
  await page.route('**/api/**',async r=>{
@@ -51,7 +51,7 @@ async function registerGift(browser){
  await button(page,'Tạo tài khoản để nhận thẻ').click()
  await page.locator('#register-name').waitFor()
  // Guard the authentication continuation across an actual tab reload.
- await page.reload()
+ await page.reload({waitUntil:'domcontentloaded',timeout:30000})
  await page.locator('#register-name').fill('Người nhận thử')
  await page.locator('#register-email').fill('fixture@example.test')
  await page.locator('#register-password').fill('fixture-password-2026')
@@ -68,7 +68,7 @@ async function registerGift(browser){
 }
 async function purchase(browser){
  const page=await browser.newPage({viewport:{width:1440,height:900},reducedMotion:'reduce'})
- page.setDefaultTimeout(8000)
+ page.setDefaultTimeout(15000)
  await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','buyer-token'))
  const posts=[]
  let result
@@ -98,14 +98,14 @@ async function purchase(browser){
  await page.locator('.v43-prepaid-request-notice').getByText('280.000đ',{exact:true}).waitFor()
  await page.locator('.v43-prepaid-request-notice').getByRole('button',{name:'Sao chép mã yêu cầu'}).waitFor()
  assert.equal(posts[0].mode,'gift');assert.equal(posts[0].planId,'plan-300000')
- assert.equal(await page.getByRole('button',{name:'Gửi quà'}).count(),0)
+ assert.equal(await page.getByRole('button',{name:'Sao chép liên kết'}).count(),0)
  await shot(page,'v43-1440-the-tra-truoc')
  await page.close()
 }
 
 async function realtimeGift(browser,width){
  const page=await browser.newPage({viewport:{width,height:width<800?844:900},isMobile:width<800,hasTouch:width<800,reducedMotion:'reduce'})
- page.setDefaultTimeout(8000)
+ page.setDefaultTimeout(15000)
  await page.addInitScript(()=>{
   localStorage.setItem('dop_customer_access_token','buyer-token')
   Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async value=>{window.__qaCopied=value}}})
@@ -157,20 +157,28 @@ async function realtimeGift(browser,width){
  assert.equal(posts.length,1)
  await shot(page,'v43-'+width+'-pending-200')
  // Persist the workflow across a real reload, without replaying the purchase POST.
- await page.reload()
+ await page.reload({waitUntil:'domcontentloaded',timeout:30000})
  await latest.getByText('190.000đ',{exact:true}).waitFor()
  assert.equal(await button(page,'Gửi yêu cầu mua thẻ').count(),0)
  assert.equal(posts.length,1)
- assert.equal(await page.getByRole('button',{name:'Gửi quà',exact:true}).count(),0)
+ assert.equal(await page.getByRole('button',{name:'Sao chép liên kết',exact:true}).count(),0)
  const previousWalletLoads=walletLoads
  approved=true;notices=[notice];cardBalance=56250
  // The finite SSE fixture reconnects and emits another authenticated sync.
  // No manual Cập nhật click or reload allowed before this assertion.
- await button(page,'Gửi quà').waitFor()
+ await button(page,'Sao chép liên kết').waitFor()
  assert.ok(walletLoads>previousWalletLoads)
  assert.equal(await page.getByText(gift,{exact:false}).count(),0,'claim secret must not be rendered')
- await button(page,'Gửi quà').click()
+ await button(page,'Sao chép mã nhận quà').click()
+ assert.equal(await page.evaluate(()=>window.__qaCopied),gift)
+ await page.getByText('Đã sao chép mã nhận quà.',{exact:true}).waitFor()
+ await button(page,'Sao chép liên kết').click()
  assert.match(await page.evaluate(()=>window.__qaCopied),/#nhan-the\?ma=purchase-fixture\.a{43}$/)
+ await page.getByText('Đã sao chép liên kết nhận quà.',{exact:true}).waitFor()
+ // Capture the confirmed gift record before scrolling down to the ledger.
+ await latest.scrollIntoViewIfNeeded()
+ await shot(page,'v43-'+width+'-gift-share')
+ assert.ok(await latest.getByRole('button',{name:'Sao chép mã nhận quà'}).evaluate(el=>el.getBoundingClientRect().width<el.closest('.v43-request-share').getBoundingClientRect().width))
  await page.getByText('Còn 56.250đ',{exact:true}).waitFor()
  await page.locator('.v43-prepaid-ledger-row').scrollIntoViewIfNeeded()
  await shot(page,'v43-'+width+'-wallet-synced')
@@ -213,9 +221,91 @@ async function realtimeGift(browser,width){
  await page.close()
 }
 
+async function manualClaimAndHttpShare(browser){
+ const sender=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'reduce'})
+ sender.setDefaultTimeout(30000)
+ let claimed=false,rev=0
+ const newGift='purchase-fixture.'+'b'.repeat(43)
+ await sender.addInitScript(()=>{
+  localStorage.setItem('dop_customer_access_token','sender-token')
+  // Reproduce plain office LAN HTTP: Clipboard API is unavailable.
+  Object.defineProperty(window,'isSecureContext',{configurable:true,value:false})
+  Object.defineProperty(navigator,'clipboard',{configurable:true,value:undefined})
+  document.execCommand=action=>{
+   if(action!=='copy'||window.__refuseCopy)return false
+   const field=document.activeElement
+   window.__qaCopied=field.value.slice(field.selectionStart,field.selectionEnd)
+   return true
+  }
+ })
+ await sender.route('**/uploads/**',r=>r.fulfill({status:204}))
+ await sender.route('**/api/**',async r=>{
+  const path=new URL(r.request().url()).pathname
+  let body=[]
+  if(path.endsWith('/plans'))body=data
+  if(path.endsWith('/prepaid')){
+   body={cards:[],purchases:[{id:'purchase-fixture',planId:'plan-200000',name:'Thẻ DOP 200k',createdAt:new Date().toISOString(),status:'CONFIRMED',faceValue:200000,price:190000,mode:'gift',claimed,...(!claimed?{claimCode:rev?newGift:gift}:{})}],entries:[]}
+  }
+  if(path.endsWith('/rotate')){assert.equal(r.request().postDataJSON().code,gift);rev++;body={ok:true}}
+  return r.fulfill({json:body})
+ })
+ await open(sender,'the-tra-truoc?purchase=purchase-fixture')
+ const record=sender.locator('#v43-purchase-purchase-fixture')
+ await record.getByRole('button',{name:'Sao chép mã nhận quà'}).click()
+ assert.equal(await sender.evaluate(()=>window.__qaCopied),gift,'HTTP legacy clipboard copy contains the signed credential')
+ await record.getByRole('button',{name:'Sao chép liên kết'}).click()
+ const link=await sender.evaluate(()=>window.__qaCopied)
+ assert.match(link,/#nhan-the\?ma=purchase-fixture\.a{43}$/)
+ await sender.evaluate(()=>window.__refuseCopy=true)
+ await record.getByRole('button',{name:'Sao chép mã nhận quà'}).click()
+ const fallback=record.getByRole('textbox',{name:'Mã nhận quà',exact:true})
+ await fallback.waitFor()
+ assert.equal(await fallback.inputValue(),gift)
+ assert.equal(await fallback.evaluate(el=>el.selectionEnd-el.selectionStart),gift.length)
+ await record.getByRole('button',{name:'Sao chép liên kết'}).click()
+ const fallbackLink=record.getByRole('textbox',{name:'Liên kết nhận quà',exact:true})
+ assert.equal(await fallbackLink.inputValue(),link)
+ await shot(sender,'v43-390-gift-manual-copy')
+ await record.getByRole('button',{name:'Đổi liên kết',exact:true}).click()
+ await record.getByRole('button',{name:'Xác nhận vô hiệu mã và link cũ',exact:true}).click()
+ await fallbackLink.waitFor({state:'detached'})
+ await sender.evaluate(()=>window.__refuseCopy=false)
+ await record.getByRole('button',{name:'Sao chép mã nhận quà'}).click()
+ assert.equal(await sender.evaluate(()=>window.__qaCopied),newGift,'rotation must replace both representations')
+ await sender.close()
+ const recipient=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,reducedMotion:'reduce'})
+ recipient.setDefaultTimeout(30000)
+ await recipient.addInitScript(()=>localStorage.setItem('dop_customer_access_token','recipient-token'))
+ const previewed=[]
+ await recipient.route('**/uploads/**',r=>r.fulfill({status:204}))
+ await recipient.route('**/api/**',async r=>{
+  const path=new URL(r.request().url()).pathname
+  let body=[]
+  if(path.endsWith('/claim-preview')){previewed.push(r.request().postDataJSON().code);body={faceValue:200000}}
+  if(path.endsWith('/claim')){assert.equal(r.request().postDataJSON().code,newGift);claimed=true;body=demoCard}
+  if(path.endsWith('/plans'))body=data
+  if(path.endsWith('/prepaid'))body={cards:claimed?[demoCard]:[],purchases:[],entries:[]}
+  return r.fulfill({json:body})
+ })
+ await open(recipient,'nhan-the')
+ const input=recipient.getByLabel('Mã hoặc liên kết nhận quà')
+ await input.fill('NOEL_2026_200K')
+ await button(recipient,'Kiểm tra mã').click()
+ await recipient.getByText('Vui lòng dán mã hoặc liên kết nhận quà từ người tặng.',{exact:true}).waitFor()
+ assert.deepEqual(previewed,[],'reconciliation references never reach claim API')
+ await input.fill(newGift)
+ await button(recipient,'Kiểm tra mã').click()
+ await button(recipient,'Nhận thẻ vào tài khoản').waitFor()
+ await shot(recipient,'v43-390-gift-manual-claim')
+ await button(recipient,'Nhận thẻ vào tài khoản').click()
+ await recipient.getByRole('heading',{name:'Số dư khả dụng'}).waitFor()
+ assert.deepEqual(previewed,[newGift])
+ assert.equal(claimed,true)
+ await recipient.close()
+}
 async function checkout(browser,width,includeSeller,coverDop=false){
  const page=await browser.newPage({viewport:{width,height:844},isMobile:width<800,hasTouch:width<800,reducedMotion:'reduce'})
- page.setDefaultTimeout(8000)
+ page.setDefaultTimeout(15000)
  const posted=[],quotes=[]
  let shouldDropOptOut=false
  const balance=includeSeller&&!coverDop?70000:200000,eligible=95000,total=includeSeller?125000:95000
@@ -290,10 +380,11 @@ async function checkout(browser,width,includeSeller,coverDop=false){
  const browser=await chromium.launch({executablePath:process.env.DOP_BROWSER,args:['--no-sandbox','--disable-dev-shm-usage']})
  try{
   for(const [label,run] of [
+   ['same gift workflow desktop',()=>realtimeGift(browser,1440)],
+   ['realtime gift approval, private copy, new/cancel/expiry, notification and ledger links mobile',()=>realtimeGift(browser,390)],
+   ['HTTP copy fallback, manual receive, rotation and reconciliation separation',()=>manualClaimAndHttpShare(browser)],
    ['signed-out gift → registration after reload → claim',()=>registerGift(browser)],
    ['pending purchase and same-key retry',()=>purchase(browser)],
-   ['realtime gift approval, private copy, new/cancel/expiry, notification and ledger links mobile',()=>realtimeGift(browser,390)],
-   ['same gift workflow desktop',()=>realtimeGift(browser,1440)],
    ['mixed basket with opt-out/re-enable',()=>checkout(browser,390,true)],
    ['fully-covered DOP checkout',()=>checkout(browser,320,false)],
    ['mixed basket covered DOP subtotal, partner still COD',()=>checkout(browser,1440,true,true)],

@@ -24,6 +24,15 @@ for (const [design, explicitOrigin] of [['v1', includesV1], ['v3', includesV3]] 
       if (initialToken) localStorage.setItem('dop_customer_access_token', 'synthetic-token');
     }, { initialToken: signedIn });
 
+    const selectPlan = async (page:Page, name:RegExp) => {
+      if(design==='v1' && (page.viewportSize()?.width ?? 1440)<=768){
+        await page.getByRole('button',{name:/Đổi mệnh giá/}).click();
+        const dialog=page.getByRole('dialog',{name:'Chọn mệnh giá'});
+        await expect(dialog).toBeVisible();
+        await dialog.getByRole('button',{name}).click();
+        await expect(dialog).not.toBeVisible();
+      }else await page.getByRole('radio',{name}).check();
+    };
     test('five denominations retain their visual identity and reflect the selection without moving fulfillment', async ({page}) => {
       await setup(page, false);
       const five = [
@@ -52,21 +61,73 @@ for (const [design, explicitOrigin] of [['v1', includesV1], ['v3', includesV3]] 
       expect(new Set(gradients).size).toBe(5);
       for(const width of [320,390,768,1440]){
         await page.setViewportSize({width,height:920});
-        await page.getByRole('radio',{name:/Thẻ 300.000đ/}).check();
+        await selectPlan(page,/Thẻ 300.000đ/);
         await page.getByRole('radio',{name:'Gửi tặng',exact:true}).check();
         const summary=page.getByRole('complementary',{name:'Tóm tắt thẻ đã chọn'});
-        await expect(summary.getByText('280.000đ',{exact:true})).toBeVisible();
-        await expect(summary.getByText('20.000đ',{exact:true})).toBeVisible();
-        await page.getByRole('radio',{name:/Thẻ 1.000.000đ/}).check();
+        await expect(summary.locator('.prepaid-v1-summary-total b')).toHaveText('280.000đ');
+        await expect(page.locator('.prepaid-ticket[data-current=true] .prepaid-v1-saving')).toContainText('20.000đ');
+        await selectPlan(page,/Thẻ 1.000.000đ/);
         await expect(summary.locator('.prepaid-v1-summary-total b')).toHaveText('1.000.000đ');
         await expect(summary.getByText('Tiết kiệm',{exact:true})).toHaveCount(0);
         await expect(page.getByRole('heading',{name:'Dùng thẻ cho ai?'})).toBeVisible();
+        await page.getByRole('button',{name:'Nhận quà',exact:true}).click();
         await expect(page.getByRole('heading',{name:'Bạn được tặng thẻ?'})).toBeVisible();
+        await page.getByRole('button',{name:'Mua thẻ',exact:true}).click();
         expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-        expect(await page.locator('.prepaid-v1-face-value').evaluateAll(els=>els.every(el=>el.scrollWidth<=el.clientWidth+1))).toBe(true);
+        expect(await page.locator('.prepaid-v1-face-value').evaluateAll(els=>els.every(el=>!el.getClientRects().length||el.scrollWidth<=el.clientWidth+1))).toBe(true);
       }
       await page.emulateMedia({reducedMotion:'reduce'});
       await expect.poll(()=>page.locator('.prepaid-v1-ticket-face').first().evaluate(el=>getComputedStyle(el,'::after').animationName)).toBe('none');
+      expect(writes).toBe(0);
+    });
+
+    test('V1 task layout fits mobile and opens a safe denomination sheet', async ({page}, testInfo) => {
+      test.skip(design!=='v1');
+      await setup(page);
+      let writes=0;
+      await page.route('**/api/**', async route => {
+        const path=new URL(route.request().url()).pathname;
+        let json:unknown=[];
+        if(path.endsWith('/prepaid/purchases')&&route.request().method()==='POST')writes++;
+        if(path.endsWith('/prepaid/plans'))json=[
+          {id:'plan-100',name:'Thẻ 100.000đ',faceValue:100000,price:95000,active:true}, ...plans,
+          {id:'plan-500',name:'Thẻ 500.000đ',faceValue:500000,price:470000,active:true},
+          {id:'plan-1000',name:'Thẻ 1.000.000đ',faceValue:1000000,price:950000,active:true}];
+        if(path==='/api/commerce/profile')json={id:'test-owner',name:'Đồng nghiệp DOP Mart',email:'fixture@example.test'};
+        if(path==='/api/commerce/prepaid')json={cards:[],purchases:[],entries:[]};
+        await route.fulfill({headers:fixtureHeaders,json});
+      });
+      await enter(page,'/prepaid');
+      for(const [width,height] of [[320,568],[320,740],[360,780],[390,844],[430,932],[1440,900]]) {
+        await page.setViewportSize({width,height});
+        await selectPlan(page,/Thẻ 200.000đ/);
+        await page.getByRole('radio',{name:'Gửi tặng',exact:true}).check();
+        await expect(page.locator('.prepaid-v1-summary-total b')).toHaveText('190.000đ');
+        expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+        await expect(page.locator('.prepaid-ticket:visible')).toHaveCount(width<=768?1:5);
+        if(width<=768) {
+          const trigger=page.getByRole('button',{name:/Đổi mệnh giá/});
+          await trigger.click();
+          const dialog=page.getByRole('dialog',{name:'Chọn mệnh giá'});
+          await expect(dialog.getByRole('button',{name:/Thẻ 200.000đ/})).toHaveAttribute('aria-pressed','true');
+          const visible=await dialog.locator('.prepaid-v1-sheet-choice').evaluateAll(rows=>rows.every(row=>row.getBoundingClientRect().height>=44));
+          expect(visible).toBe(true);
+          if(width===390)await page.screenshot({path:testInfo.outputPath('V1-390-picker.png')});
+          await dialog.getByRole('button',{name:'Đóng',exact:true}).click();
+          await expect(trigger).toBeFocused();
+        }
+        if(width===390 || width===1440 || (width===320&&height===740)){
+          await page.evaluate(()=>window.scrollTo(0,0));
+          await page.screenshot({path:testInfo.outputPath('V1-'+width+'-buy.png')});
+        }
+      }
+      await page.setViewportSize({width:390,height:844});
+      await page.getByRole('button',{name:'Nhận quà',exact:true}).click();
+      await expect(page.getByText('fixture@example.test',{exact:true})).toBeVisible();
+      await page.screenshot({path:testInfo.outputPath('V1-390-claim.png')});
+      await page.getByRole('button',{name:'Ví thẻ',exact:true}).click();
+      await expect(page.getByRole('heading',{name:'Thẻ của tôi'})).toBeVisible();
+      await page.screenshot({path:testInfo.outputPath('V1-390-wallet.png')});
       expect(writes).toBe(0);
     });
 
@@ -145,35 +206,115 @@ for (const [design, explicitOrigin] of [['v1', includesV1], ['v3', includesV3]] 
         await route.fulfill({ headers: fixtureHeaders, json });
       });
       await enter(page, '/prepaid');
-      await page.getByRole('radio', { name: /Thẻ 300.000đ/ }).check();
+      await selectPlan(page,/Thẻ 300.000đ/);
       await page.getByRole('radio', { name: 'Gửi tặng' }).check();
+      if(design==='v1')await page.getByRole('button',{name:/Chỉ định email/}).click();
       await page.getByLabel(/Email tài khoản nhận/).fill('recipient@example.test');
-      await page.getByRole('button', { name: 'Tạo yêu cầu mua · 280.000đ' }).click();
+      if(design==='v1' && (page.viewportSize()?.width ?? 1440)<=768){
+        await page.getByRole('button',{name:/Đổi mệnh giá/}).click();
+        await expect(page.getByRole('dialog')).toBeVisible();
+        await page.keyboard.press('Escape');
+        await expect(page.getByRole('dialog')).not.toBeVisible();
+        await expect(page.getByRole('button',{name:/Đổi mệnh giá/})).toBeFocused();
+        await expect(page.getByLabel(/Email tài khoản nhận/)).toHaveValue('recipient@example.test');
+        expect(requestCount).toBe(0);
+      }
+      await page.getByRole('button', { name: /^Tạo yêu cầu/ ,exact:false}).click();
       const active = page.locator('#prepaid-purchase-request-310');
       await expect(active).toBeVisible();
       await expect(active.getByText('280.000đ',{exact:true})).toBeVisible();
       await expect(active.getByText('Chờ xác nhận thanh toán',{exact:true})).toBeVisible();
-      await expect(page.getByRole('button',{name:/Tạo yêu cầu mua ·/})).toHaveCount(0);
+      await expect(page.getByRole('button',{name:/^Tạo yêu cầu(?! khác)/})).toHaveCount(0);
       await expect(page.getByRole('button',{name:'Sao chép mã yêu cầu'})).toBeVisible();
       // A second request must be an explicit choice; opening the form itself never writes.
       await page.getByRole('button',{name:'Tạo yêu cầu khác'}).click();
-      await expect(page.getByRole('button',{name:/Tạo yêu cầu mua ·/})).toBeVisible();
+      await expect(page.getByRole('button',{name:/^Tạo yêu cầu(?! khác)/})).toBeVisible();
       expect(requestCount).toBe(1);
       await page.reload();
       await expect(active).toBeVisible();
-      await expect(page.getByRole('button',{name:/Tạo yêu cầu mua ·/})).toHaveCount(0);
+      await expect(page.getByRole('button',{name:/^Tạo yêu cầu(?! khác)/})).toHaveCount(0);
       await expect(page.getByRole('button', { name: 'Gửi quà', exact: true })).toHaveCount(0);
       pending = false;
       await page.evaluate(() => (window as typeof window & { qaPrepaidSync?: () => void }).qaPrepaidSync?.());
       await expect(page.getByRole('button', { name: 'Gửi quà', exact: true })).toBeVisible();
       await page.getByRole('button', { name: 'Gửi quà', exact: true }).click();
-      await expect(page.getByLabel('Chỉ gửi liên kết này cho người nhận.')).toHaveValue(/\/prepaid#claim=gift0123\./);
+      await expect(page.getByLabel('Liên kết nhận quà')).toHaveValue(/\/prepaid#claim=gift0123\./);
       await page.getByRole('button',{name:'Đổi liên kết'}).click();
       await page.getByRole('button',{name:'Xác nhận vô hiệu link cũ và cấp lại'}).click();
       await page.getByRole('button',{name:'Gửi quà',exact:true}).click();
-      await expect(page.getByLabel('Chỉ gửi liên kết này cho người nhận.')).toHaveValue(/#claim=newcode/);
+      await expect(page.getByLabel('Liên kết nhận quà')).toHaveValue(/#claim=newcode/);
       expect(requestCount).toBe(1);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    });
+
+    test('gift owner can copy the real code or link over internal HTTP, never the payment reference', async ({ page }, testInfo) => {
+      await setup(page);
+      // Simulate an internal non-secure origin while retaining real browser selection.
+      await page.addInitScript(() => {
+        Object.defineProperty(window, 'isSecureContext', { value: false });
+        const state = window as Window & { copiedGift?: string; failCopy?: boolean };
+        const exec = document.execCommand.bind(document);
+        document.execCommand = (command: string, ...args: unknown[]) => {
+          if (command !== 'copy') return exec(command, ...(args as [boolean?, string?]));
+          if (state.failCopy) return false;
+          state.copiedGift = (document.activeElement as HTMLTextAreaElement)?.value;
+          // Exercise the actual browser copy command, not a reported mock success.
+          return exec(command);
+        };
+      });
+      let claims = 0;
+      let received = false;
+      const purchase = { id: 'gift0123', planId: 'plan-200', name: 'Thẻ 200.000đ', mode: 'gift',
+        status: 'CONFIRMED', faceValue: 200000, price: 190000, claimed: false,
+        claimCode: giftCode, createdAt: '2026-12-24T00:00:00Z', linkExpiresAt: new Date(Date.now() + 30*86400000).toISOString() };
+      await page.route('**/api/**', async route => {
+        const path = new URL(route.request().url()).pathname;
+        let json: unknown = [];
+        if (path === '/api/commerce/profile') json = { name: 'Đồng nghiệp QA', email: 'fixture@example.test' };
+        if (path === '/api/commerce/prepaid/plans') json = plans;
+        if (path === '/api/commerce/prepaid') json = { cards: received ? [{ id: 'card-qa', purchaseId: purchase.id, name: purchase.name, faceValue: 200000, balance: 200000, status:'ACTIVE' }] : [], entries: [], purchases: received ? [] : [purchase] };
+        if (path === '/api/commerce/prepaid/claim') {
+          expect(route.request().postDataJSON()).toEqual({code:giftCode});
+          claims++; received = true; json = {id:'card-qa'};
+        }
+        await route.fulfill({headers:fixtureHeaders,json});
+      });
+      await enter(page,'/prepaid?purchase=gift0123');
+      await expect(page.getByRole('button',{name:'Gửi quà',exact:true})).toBeVisible();
+      await expect(page.getByLabel('Mã nhận quà',{exact:true})).toHaveCount(0);
+      await page.getByRole('button',{name:'Gửi quà',exact:true}).click();
+      const share=page.locator('#prepaid-gift-gift0123');
+      const code=share.getByLabel('Mã nhận quà',{exact:true});
+      const link=share.getByLabel('Liên kết nhận quà',{exact:true});
+      await expect(code).toHaveValue(giftCode);
+      await expect(link).toHaveValue(/#claim=gift0123\./);
+      await share.getByRole('button',{name:'Sao chép mã nhận'}).click();
+      await expect(share.getByRole('status')).toContainText('Đã sao chép mã nhận quà');
+      expect(await page.evaluate(()=>(window as Window & {copiedGift?:string}).copiedGift)).toBe(giftCode);
+      await share.getByRole('button',{name:'Sao chép liên kết'}).click();
+      await expect(share.getByRole('status')).toContainText('Đã sao chép liên kết nhận quà');
+      expect(await page.evaluate(()=>(window as Window & {copiedGift?:string}).copiedGift)).toBe(await link.inputValue());
+      for (const width of [320,390,768,1440]) {
+        await page.setViewportSize({width,height:900});
+        expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+        const copy=share.getByRole('button',{name:'Sao chép mã nhận'});
+        expect((await copy.boundingBox())!.width).toBeLessThan((await share.boundingBox())!.width - 16);
+        if (width===390||width===1440) await share.screenshot({path:testInfo.outputPath('gift-share-'+design+'-'+width+'.png')});
+      }
+      await page.evaluate(()=>{(window as Window & {failCopy?:boolean}).failCopy=true});
+      await share.getByRole('button',{name:'Sao chép mã nhận'}).click();
+      await expect(share.getByRole('status')).toContainText('Nhấn giữ hoặc Ctrl+C');
+      expect(await code.evaluate((el:HTMLInputElement)=>el.selectionEnd===el.value.length&&el.selectionStart===0)).toBe(true);
+      if(design==='v1')await page.getByRole('button',{name:'Nhận quà',exact:true}).click();
+      const claim=page.locator('#prepaid-claim-code');
+      await claim.fill('NOEL_2026_200K');
+      await page.getByRole('button',{name:'Nhận thẻ vào tài khoản này'}).click();
+      await expect(page.locator('#prepaid-claim-error')).toContainText('mã đối soát không dùng để nhận thẻ');
+      expect(claims).toBe(0);
+      await claim.fill(giftCode);
+      await page.getByRole('button',{name:'Nhận thẻ vào tài khoản này'}).click();
+      await expect(page.getByText('Thẻ đã được lưu vào tài khoản của bạn.')).toBeVisible();
+      expect(claims).toBe(1);
     });
 
     test('preserves an incoming gift through registration without putting its code into login URL', async ({ page }) => {

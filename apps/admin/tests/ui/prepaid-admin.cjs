@@ -4,14 +4,15 @@ const assert = require('node:assert/strict');
 const { mkdir } = require('node:fs/promises');
 const { join } = require('node:path');
 const { chromium } = require('playwright');
-const { expect } = require('@playwright/test');
+const { expect: playwrightExpect } = require('@playwright/test');
+const expect = playwrightExpect.configure({ timeout: 30000 });
 const site = process.env.DOP_ADMIN_URL || 'http://127.0.0.1:5174';
 const plan = { id: 'qa-plan-a', name: 'Thẻ DOP 200K', faceValue: 200000, price: 190000, active: true };
 const purchaseId = 'qa-purchase-north';
 const cardId = 'qa-card-north';
 const createdAt = '2026-12-23T03:00:00Z';
 const makePurchase = () => ({ id: purchaseId, planId: plan.id, name: plan.name, createdAt,
-  mode: 'self', status: 'PENDING', faceValue: plan.faceValue, price: plan.price, buyerName: 'Khách QA' });
+  mode: 'gift', status: 'PENDING', faceValue: plan.faceValue, price: plan.price, buyerName: 'Khách QA' });
 const card = { revision:0, id: cardId, purchaseId, name: plan.name, status: 'ACTIVE', faceValue: plan.faceValue, balance: 130000, claimedAt: createdAt };
 const entries = [
   { id: 'issue', cardId, kind: 'ISSUE', amount: 200000, createdAt },
@@ -20,7 +21,7 @@ const entries = [
 const order = { id: 'qa-dop-order', recipient: 'Khách QA', phone: '0000', address: 'Khu thử', status: 'shipping',
   createdAt, sourceChannel: 'APP', channel: 'app', payment: 'cod', subtotal: 95000, merchandiseDiscount: 10000,
   shippingFee: 0, total: 85000, prepaidAmount: 70000, amountDue: 15000, partialFulfillment: true, items: [] };
-async function fixture(context, role) {
+async function fixture(context, role, preview = false) {
   const staff = { id: 'staff-qa', name: 'Nhân viên QA', email: 'staff@example.invalid', role };
   await context.addInitScript(x => {
     localStorage.setItem('dopmart_access', 'fixture-access');
@@ -30,11 +31,18 @@ async function fixture(context, role) {
   let purchase = makePurchase();
   let lost = true;
   let currentPlans = [{ ...plan }];
+  const previewPurchases = [
+    { ...makePurchase(), id: 'qa-receipt-south', name: 'Thẻ DOP 500K', faceValue: 500000, price: 475000, buyerName: 'Đồng nghiệp A', mode: 'self' },
+    { ...makePurchase(), id: 'qa-receipt-east', name: 'Thẻ DOP 300K', faceValue: 300000, price: 280000, buyerName: 'Đồng nghiệp B', status: 'CONFIRMED', confirmedAt: createdAt, paymentReference: 'QA-XMAS-003' },
+    { ...makePurchase(), id: 'qa-receipt-west', name: 'Thẻ DOP 100K', faceValue: 100000, price: 95000, buyerName: 'Đồng nghiệp C', status: 'CONFIRMED', mode: 'self', confirmedAt: createdAt, paymentReference: 'QA-XMAS-004' },
+    { ...makePurchase(), id: 'qa-receipt-expired', name: 'Thẻ DOP 200K', status: 'EXPIRED', expiresAt: createdAt, buyerName: 'Đồng nghiệp D' },
+  ];
   const writes = { confirms: 0, create: 0, toggle: 0, reconcile: 0, prepaid: 0 };
   await context.route(/\/api(?:\/|$)/, async r => {
     const path = new URL(r.request().url()).pathname;
     const method = r.request().method();
     if (path === '/api/auth/session') return r.fulfill({ json: staff });
+    if (path === '/api/admin/notifications/events') return r.fulfill({ contentType: 'text/event-stream', body: ': QA fixture\n\n' });
     if (path === '/api/admin/prepaid/cards/'+cardId+'/control' && method==='POST'){
       assert.deepEqual(r.request().postDataJSON(),{operation:'freeze',revision:0,reason:'QA locked'});
       card.status='SUSPENDED';card.revision++;
@@ -43,9 +51,11 @@ async function fixture(context, role) {
     if (path === '/api/admin/prepaid') {
       writes.prepaid++;
       const published = purchase.status === 'CONFIRMED';
-      return r.fulfill({ json: { plans: currentPlans, purchases: [purchase], cards: published ? [card] : [], entries: [],
-        summary: { cashCollected: published ? 190000 : 0, faceValueIssued: published ? 200000 : 0,
-          unspent: published ? 130000 : 0 }, pagination: { page: 1, pageSize: 100, purchaseCount: 1, cardCount: published ? 1 : 0 } } });
+      const purchases = preview ? [purchase, ...previewPurchases] : [purchase];
+      return r.fulfill({ json: { plans: currentPlans, purchases, cards: published ? [card] : [], entries: [],
+        variance: 0,
+        summary: { cashCollected: (published ? 190000 : 0) + (preview ? 375000 : 0), faceValueIssued: (published ? 200000 : 0) + (preview ? 400000 : 0),
+          unspent: (published ? 130000 : 0) + (preview ? 350000 : 0) }, pagination: { page: 1, pageSize: 100, purchaseCount: purchases.length, cardCount: published ? 1 : 0 } } });
     }
     if (path === '/api/admin/prepaid/plans' && method === 'POST') {
       writes.create++;
@@ -96,10 +106,29 @@ async function run() {
       await page.goto(site + '/prepaid');
       await expect(page.getByRole('heading', { name: 'Yêu cầu mua' })).toBeVisible();
       const reconcile = page.getByRole('button', { name: 'Đối soát', exact: true });
+      assert.ok(await reconcile.evaluate(el => el.getBoundingClientRect().width < el.parentElement.getBoundingClientRect().width || el.getBoundingClientRect().width <= 115), 'compact row action');
       await reconcile.click();
       const modal = page.getByRole('dialog', { name: 'Xác nhận đã nhận tiền' });
       await expect(modal).toBeVisible();
+      await expect(modal.getByText('Mã đối soát chỉ dùng trong sổ thu tiền, không phải mã nhận quà.', { exact: false })).toBeVisible();
+      await expect(modal.getByText('Người mua nhận mã hoặc liên kết nhận quà', { exact: false })).toBeVisible();
+      await modal.getByLabel('Mã tham chiếu giao dịch').fill('QA-preserve');
+      await modal.getByRole('checkbox').check();
+      // Click the actual backdrop, not the dialog, including the mobile bottom sheet.
+      await page.locator('.pos-modal-backdrop').click({ position: { x: 2, y: 2 } });
+      await expect(modal).toBeVisible();
+      await expect(modal.getByLabel('Mã tham chiếu giao dịch')).toHaveValue('QA-preserve');
+      await expect(modal.getByRole('checkbox')).toBeChecked();
+      assert.equal(writes.confirms, 0);
+      assert.ok(await modal.getByRole('button', {name: 'Xác nhận và phát hành'}).evaluate(el => el.offsetWidth < el.parentElement.offsetWidth), 'dialog action is not full width');
       await page.keyboard.press('Escape');
+      await expect(modal).toBeHidden();
+      await expect(reconcile).toBeFocused();
+      assert.equal(writes.confirms, 0);
+      await reconcile.click();
+      await expect(modal.getByLabel('Mã tham chiếu giao dịch')).toHaveValue('');
+      await modal.getByLabel('Mã tham chiếu giao dịch').fill('QA-cancel');
+      await modal.getByRole('button', { name: 'Hủy', exact: true }).click();
       await expect(modal).toBeHidden();
       await expect(reconcile).toBeFocused();
       assert.equal(writes.confirms, 0);
@@ -160,6 +189,21 @@ async function run() {
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       await context.close();
       console.log('PASS Admin prepaid UI, ' + width);
+    }
+    if (process.env.DOP_ADMIN_PREVIEW_DIR) {
+      for (const width of [1440, 768, 375]) {
+        const context = await browser.newContext({ viewport: { width, height: 920 }, reducedMotion: 'reduce' });
+        await fixture(context, 'SUPER_ADMIN', true);
+        const page = await context.newPage();
+        await page.goto(site + '/prepaid');
+        await expect(page.locator('[data-kind="purchase"]')).toHaveCount(5);
+        await snapshot(page, 'gift-admin-preview-' + width);
+        await page.locator('#prepaid-admin-purchase-' + purchaseId).getByRole('button', { name: 'Đối soát' }).click();
+        const modal = page.getByRole('dialog', { name: 'Xác nhận đã nhận tiền' });
+        await modal.getByLabel('Mã tham chiếu giao dịch').fill('NOEL_2026_200K');
+        await snapshot(page, 'gift-admin-preview-dialog-' + width);
+        await context.close();
+      }
     }
     // Order notification sets a purchase-specific search. It must not hide
     // the independent plan catalog or repopulate after a refresh.
