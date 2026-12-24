@@ -50,18 +50,17 @@ DOPMART_CONFIRM_LOCAL_RESET=dopmart
 
 Sau đó dùng cùng lệnh `npm run db:setup`. Việc xác nhận này cho phép **xóa toàn bộ schema public của DB `dopmart` local**, kể cả dữ liệu trước đây không do seed tạo. Tuyệt đối không bật nếu DB có dữ liệu cần giữ. Xóa dòng xác nhận khi không còn dùng DB này để test.
 
-### Nâng cấp DB đang có dữ liệu: theo dõi món từng thành viên đơn nhóm
+### Nâng cấp DB production đang có dữ liệu
 
-Không chạy `db:setup` để cập nhật DB cửa hàng đang có. Sao lưu DB, dừng API và mở đúng database hiện tại trong pgAdmin Query Tool. Chạy toàn bộ nội dung file **`apps/api/prisma/group-member-allocation.sql`** một lần. Đây là lệnh ALTER bổ sung cột nullable, không xóa đơn hàng hoặc giỏ hàng; có thể chạy lại an toàn. Kiểm tra kết quả không có lỗi trước khi tiếp tục.
-
-Sau đó, tại thư mục gốc repository:
+Sao lưu DB và file tài khoản, dừng API (kể cả watcher trên Windows), cấu hình `DATABASE_URL_PRODUCTION` trỏ đúng `dopmart-production`, rồi chạy tại thư mục gốc:
 
 ```powershell
-npm run db:generate
-npm run dev:api
+npm run db:sync:production
 ```
 
-Nếu deploy bản build, build lại API sau `db:generate` rồi khởi động dịch vụ theo cấu hình hiện tại. Đơn nhóm mới sẽ lưu danh sách và giá món từng thành viên tại thời điểm chốt; dữ liệu lịch sử sẽ đối chiếu các dòng đã lưu, không tự cập nhật giá theo catalog mới. Giá lịch sử không đối chiếu được sẽ không được khẳng định.
+Có thể bấm Run tại script `db:sync:production` trong `package.json` gốc bằng VS Code. Không bấm `db:seed:production` nếu chỉ muốn nâng cấp DB đang sử dụng.
+
+Lệnh đồng bộ cột lưu phân bổ món đơn nhóm, các index trong `ddl.sql` và dữ liệu bổ sung được phép trong `dml.production.sql`; tự đảm bảo Prisma Client khớp schema. Không reset, không cần chạy SQL/luồng generate riêng. Giữ nguyên đơn hàng, giỏ hàng, tồn kho, số dư thẻ và mật khẩu hiện tại. Đơn nhóm mới lưu danh sách và giá món tại thời điểm chốt; lịch sử không đối chiếu được sẽ không bị gán giá giả. Nếu deploy bản build, build lại API trước khi khởi động dịch vụ. DB mới dùng cùng DDL và DML khi chạy lệnh bootstrap production thông thường. File `PROD_LOGIN_ACCOUNTS.generated.md` được tạo tại thư mục gốc sau khi thành công và bị bỏ qua bởi Git; mật khẩu cũ chỉ được hiển thị lại nếu báo cáo trước đó khớp hash, nếu không sẽ ghi rõ mật khẩu không thay đổi.
 
 ## 4. Khởi động ứng dụng
 

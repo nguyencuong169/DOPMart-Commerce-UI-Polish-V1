@@ -21,6 +21,7 @@
     "check": "npm run db:validate && npm run typecheck && npm run test && npm run build",
     "db:setup": "npm run db:setup -w @dopmart/api",
     "db:seed:production": "npm run db:seed:production -w @dopmart/api --",
+    "db:sync:production": "npm run db:seed:production -w @dopmart/api -- --sync",
     "db:status": "npm run db:status -w @dopmart/api",
     "db:local": "npm run db:local -w @dopmart/api",
     "db:prod": "npm run db:prod -w @dopmart/api",

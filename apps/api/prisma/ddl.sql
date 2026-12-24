@@ -284,7 +284,6 @@ CREATE TABLE "GroupOrder" (
   "status" TEXT NOT NULL DEFAULT 'OPEN',
   "revision" INTEGER NOT NULL DEFAULT 1,
   "ownerCartSnapshot" JSONB,
-  "memberAllocationSnapshot" JSONB,
   "expiresAt" TIMESTAMP(3) NOT NULL,
   "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
   "closedAt" TIMESTAMP(3),
@@ -656,6 +655,11 @@ CREATE UNIQUE INDEX "PrepaidEntry_one_issue_per_card" ON "PrepaidEntry"("cardId"
 CREATE INDEX "PrepaidEntry_cardId_createdAt_idx" ON "PrepaidEntry"("cardId","createdAt");
 CREATE INDEX "PrepaidEntry_orderId_idx" ON "PrepaidEntry"("orderId");
 -- END PREPAID_CARD_ADDITIVE_DDL
+
+-- Additive schema shared by fresh bootstrap and non-destructive production sync.
+-- BEGIN PRODUCTION_ADDITIVE_COLUMNS
+ALTER TABLE "GroupOrder" ADD COLUMN IF NOT EXISTS "memberAllocationSnapshot" JSONB;
+-- END PRODUCTION_ADDITIVE_COLUMNS
 
 -- Production performance & query-plan indexes (parity with schema.prisma)
 -- BEGIN PRODUCTION_PERFORMANCE_INDEXES

@@ -460,6 +460,18 @@ async function replaceProduction(target: ProductionTarget, adminUrl: string | un
   }
 }
 
+// Run only the explicitly marked, allowlisted additive schema upgrade, never
+// the full bootstrap DDL against a populated database.
+function additiveColumnSql(ddl: string): string {
+  const blocks = ddl.split('-- BEGIN PRODUCTION_ADDITIVE_COLUMNS');
+  const ends = blocks[1]?.split('-- END PRODUCTION_ADDITIVE_COLUMNS');
+  const statement = ends?.[0]?.trim();
+  if (blocks.length !== 2 || ends?.length !== 2 ||
+      statement !== 'ALTER TABLE "GroupOrder" ADD COLUMN IF NOT EXISTS "memberAllocationSnapshot" JSONB;')
+    throw new Error('Khối nâng cấp cột production không hợp lệ; từ chối đồng bộ.');
+  return statement;
+}
+
 // Use only the explicitly delimited, additive index section of the shared DDL.
 function performanceIndexSql(ddl: string): string {
   const block = ddl.split('-- BEGIN PRODUCTION_PERFORMANCE_INDEXES')[1]?.split('-- END PRODUCTION_PERFORMANCE_INDEXES')[0]?.trim();
@@ -488,6 +500,13 @@ async function syncExistingProduction(db: Client, ddl: string, dml: string) {
   await db.query('BEGIN');
   try {
     await db.query("SET LOCAL search_path TO public; SET LOCAL lock_timeout = '5s'");
+    await db.query(additiveColumnSql(ddl));
+    // IF NOT EXISTS must not silently accept an incompatible pre-existing column.
+    const { rows: [allocationColumn] } = await db.query(
+      "SELECT data_type, is_nullable FROM information_schema.columns WHERE table_schema='public' AND table_name='GroupOrder' AND column_name='memberAllocationSnapshot'"
+    );
+    if (allocationColumn?.data_type !== 'jsonb' || allocationColumn?.is_nullable !== 'YES')
+      throw new Error('Cột GroupOrder.memberAllocationSnapshot không đúng cấu trúc JSONB nullable; hủy đồng bộ.');
     await db.query(performanceIndexSql(ddl));
     const planDml = dml.split('-- BEGIN PREPAID_CARD_PRODUCTION_DML')[1]?.split('-- END PREPAID_CARD_PRODUCTION_DML')[0]?.trim();
     if (!planDml) throw new Error('Thiếu dữ liệu thẻ trả trước production.');
@@ -526,7 +545,7 @@ async function syncExistingProduction(db: Client, ddl: string, dml: string) {
     await db.query('COMMIT');
     committed = true;
     report.publish();
-    console.log('Đã đồng bộ 15 index, 4 tài khoản admin và các gói thẻ trả trước; không reset dữ liệu hay đổi mật khẩu đang dùng.');
+    console.log('Đã đồng bộ cấu trúc đơn nhóm, 15 index, 4 tài khoản admin và các gói thẻ trả trước; không reset dữ liệu hay đổi mật khẩu đang dùng.');
     const liveFaces = new Set(activePlans.map(p => p.faceValue));
     const inactive = [100000,200000,300000,500000,1000000].filter(face => !liveFaces.has(face));
     if (inactive.length) console.warn('Mệnh giá chưa mở bán (giữ quyết định tắt của Admin): ' + inactive.join(', '));

@@ -155,3 +155,15 @@ test('production profile replaces stale inherited local DATABASE_URL without lea
     assert.match(explicit.stdout,/Active DB name\s*: dopmart_qa_fixture/);
   } finally {rmSync(root,{recursive:true,force:true});}
 });
+
+test('group allocation uses one shared additive DDL definition for bootstrap and sync', () => {
+  const ddl = readFileSync(join(api, 'prisma/ddl.sql'), 'utf8');
+  const schema = readFileSync(join(api, 'prisma/schema.prisma'), 'utf8');
+  const source = readFileSync(setup, 'utf8');
+  const block = ddl.split('-- BEGIN PRODUCTION_ADDITIVE_COLUMNS')[1]?.split('-- END PRODUCTION_ADDITIVE_COLUMNS')[0]?.trim();
+  assert.equal(block, 'ALTER TABLE "GroupOrder" ADD COLUMN IF NOT EXISTS "memberAllocationSnapshot" JSONB;');
+  assert.equal([...ddl.matchAll(/"memberAllocationSnapshot"/g)].length, 1);
+  assert.match(schema, /memberAllocationSnapshot Json\?/);
+  assert.match(source, /await db\.query\(additiveColumnSql\(ddl\)\)/);
+  assert.match(source, /allocationColumn\?\.data_type !== 'jsonb' \|\| allocationColumn\?\.is_nullable !== 'YES'/);
+});

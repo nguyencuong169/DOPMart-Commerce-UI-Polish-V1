@@ -210,8 +210,8 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/components/common/CustomerNav.vue": {
-    "mtime": 1798081947.7041745,
-    "seen": 1798081964.1360698,
+    "mtime": 1798082087.3298097,
+    "seen": 1798082170.4059582,
     "ast_hash": "4cca01bf1b1850447945dbda0e70c245",
     "semantic_hash": ""
   },
@@ -444,8 +444,8 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/pages/OrdersPage.vue": {
-    "mtime": 1798081947.788171,
-    "seen": 1798081964.1361787,
+    "mtime": 1798082087.3298097,
+    "seen": 1798082170.4060926,
     "ast_hash": "f99d62af17802e0978a50044a9d880b5",
     "semantic_hash": ""
   },
@@ -2220,9 +2220,9 @@
     "semantic_hash": ""
   },
   "package.json": {
-    "mtime": 1798074041.1258938,
-    "seen": 1798081580.713199,
-    "ast_hash": "300aec256f661882a63cce671f6e4458",
+    "mtime": 1798082315.986902,
+    "seen": 1798082342.776844,
+    "ast_hash": "b1b42b153b5025f206dd9d9113d58e83",
     "semantic_hash": ""
   },
   "qa/acceptance.mjs": {
@@ -2736,15 +2736,15 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1798081558.8965068,
-    "seen": 1798081580.714133,
-    "ast_hash": "04ca819a41ab420a0369b1f8277e3ca0",
+    "mtime": 1798082315.9870408,
+    "seen": 1798082342.7775762,
+    "ast_hash": "efb81752d811902e88224236b1db94c7",
     "semantic_hash": ""
   },
   "SETUP_AND_TEST_GUIDE.md": {
-    "mtime": 1798080135.1018074,
-    "seen": 1798081580.7141345,
-    "ast_hash": "781f89e0675f83e5befdff64ab39b252",
+    "mtime": 1798082326.6068068,
+    "seen": 1798082342.7775776,
+    "ast_hash": "c3cd7d923e3cb087addacaad39225532",
     "semantic_hash": ""
   },
   "apps/TEST_LOGIN_ACCOUNTS.md": {
@@ -4344,9 +4344,9 @@
     "semantic_hash": "5fde57a10325c8c09d37faa49eb489bd"
   },
   "apps/api/prisma/ddl.sql": {
-    "mtime": 1798081558.8965068,
-    "seen": 1798081580.7113566,
-    "ast_hash": "6eadab7038763e44657927c32e0df4a3",
+    "mtime": 1798082111.173378,
+    "seen": 1798082170.4052374,
+    "ast_hash": "3e08cf3a6aac60a30d4b1a9e0f51d82a",
     "semantic_hash": ""
   },
   "apps/api/prisma/dml.sql": {
@@ -7326,9 +7326,9 @@
     "semantic_hash": ""
   },
   "apps/api/prisma/db-setup-production.ts": {
-    "mtime": 1798081558.8965068,
-    "seen": 1798081580.7113469,
-    "ast_hash": "de9b157a3214cd9ce4ea22c33a53c240",
+    "mtime": 1798082111.174118,
+    "seen": 1798082170.405229,
+    "ast_hash": "c252973fbff95fc2dd4835e9f0363e61",
     "semantic_hash": ""
   },
   "apps/api/prisma/db-switch.ts": {
@@ -7344,9 +7344,9 @@
     "semantic_hash": ""
   },
   "apps/api/tests/production-setup.test.mjs": {
-    "mtime": 1798081558.9005067,
-    "seen": 1798081580.711633,
-    "ast_hash": "938aa4cf625f9cf710ba0b7f1358acf3",
+    "mtime": 1798082128.1415915,
+    "seen": 1798082170.4054794,
+    "ast_hash": "5f8cf6b3007bebc7d7a35b535d6d62f5",
     "semantic_hash": ""
   },
   "apps/api/uploads/products/sku-00358/studio-product.webp": {
@@ -8862,8 +8862,8 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles/components/product-cards.css": {
-    "mtime": 1798081947.7441728,
-    "seen": 1798081964.1359842,
+    "mtime": 1798082087.3298097,
+    "seen": 1798082170.4058557,
     "ast_hash": "6daa12777d6fd0a31c7056f3ee9abb8b",
     "semantic_hash": ""
   },
@@ -8880,8 +8880,8 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles/layouts/header.css": {
-    "mtime": 1798081947.7441728,
-    "seen": 1798081964.1359887,
+    "mtime": 1798082087.3298097,
+    "seen": 1798082170.4058604,
     "ast_hash": "3ca9802853a2955d3413be50e8247830",
     "semantic_hash": ""
   },
@@ -8952,8 +8952,8 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles/pages/commerce.css": {
-    "mtime": 1798081947.788171,
-    "seen": 1798081964.1360028,
+    "mtime": 1798082087.3298097,
+    "seen": 1798082170.4058769,
     "ast_hash": "617948e77ad7cf3e79632c4c1fcd849e",
     "semantic_hash": ""
   },
@@ -9393,12 +9393,6 @@
     "mtime": 1798081558.9005067,
     "seen": 1798081580.713111,
     "ast_hash": "708d0521a036cc0998ba77dbed9026ae",
-    "semantic_hash": ""
-  },
-  "apps/api/prisma/group-member-allocation.sql": {
-    "mtime": 1798079941.8270178,
-    "seen": 1798081580.7113736,
-    "ast_hash": "29ca2a6dff244ca73ab85a79db501e1c",
     "semantic_hash": ""
   },
   "apps/api/src/group-member-allocation.ts": {
