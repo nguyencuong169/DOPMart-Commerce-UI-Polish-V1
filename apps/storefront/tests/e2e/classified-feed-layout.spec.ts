@@ -181,7 +181,7 @@ for (const ui of ['v1', 'v3']) {
     const now = Date.now();
     const entries: Classified[] = Array.from({ length: 5 }, (_, i) => ({
       id: `flow-${i}`, author: `Đồng nghiệp ${i + 1}`, title: `Tin số ${i}`, type: 'Cần bán',
-      body: `${'Mô tả món đồ. '.repeat(i % 2 ? 30 : 1)}#the${i}`, contact: 'Nhắn mình', detail: '100.000đ',
+      body: `${'Mô tả món đồ. '.repeat(i % 2 ? 30 : 1)}#the${i} #chung`, contact: 'Nhắn mình', detail: '100.000đ',
       created: now - i * 60_000, until: now + 86_400_000, own: false, ended: false, expired: false, version: 1,
       likeCount: 3, commentCount: 2, liked: false, reaction: null, reactions: { heart: 3, haha: 0, wow: 0, sad: 0 }, images: [],
     }));
@@ -223,6 +223,16 @@ for (const ui of ['v1', 'v3']) {
     await all.click();
     await expect(chip).toHaveCount(0);
     await expect(posts).toHaveCount(5);
+
+    // Phones get the hot topics above the feed, because Góc DOP sits below it.
+    const hot = page.getByRole('group', { name: 'Chủ đề đang hot' });
+    if (page.viewportSize()!.width <= 767) {
+      await hot.getByRole('button', { name: '#chung, 5 bài' }).click();
+      await expect(page.getByRole('button', { name: 'Bỏ lọc #chung' })).toBeInViewport({ ratio: 1 });
+      await expect(hot.getByRole('button', { name: '#chung, 5 bài' })).toHaveAttribute('aria-pressed', 'true');
+    } else {
+      await expect(hot).toBeHidden();
+    }
   });
 
   test(`${ui}: full bleed board releases the entire rail track when collapsed`, async ({ page }) => {

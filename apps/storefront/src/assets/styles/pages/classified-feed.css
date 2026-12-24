@@ -711,3 +711,29 @@ body:has(.cf-page .cf) {
   .cf-page .cf-rail { position:sticky; top:104px; max-block-size:calc(100dvh - 116px); overflow:hidden auto; scrollbar-width:thin; }
   .cf-page .cf-rail button:focus-visible { outline-offset:-2px; }
 }
+
+/* Focus is ink on this board: the brand focus red reads as the error red inside a field. The search pill draws the only ring. */
+.cf-page .cf :is(.cf-form, .cf-reply, .cf-reason) :is(input, select, textarea):focus-visible { outline-color:var(--commerce-ink); box-shadow:none; }
+.cf-page .cf-search:focus-within { outline-color:var(--commerce-ink); }
+.cf-page .cf .cf-search input:is(:focus, :focus-visible) { outline:0; box-shadow:none; }
+/* The desktop sidebar scrolls, so an outer ring would be cut at its edge. */
+@media (min-width:1280px) { .cf-page .cf-search:focus-within { outline-offset:-2px; } }
+
+/* Leaderboard tally on one line: posts, hearts, replies. */
+.cf-page .cf-board .cf-tally, .cf-page .cf-board .cf-tally > span { display:inline-flex; align-items:center; white-space:nowrap; }
+.cf-page .cf-board .cf-tally { gap:10px; }
+.cf-page .cf-board .cf-tally > span { gap:3px; }
+
+/* Hot topics open the feed on phones, where Góc DOP is far below. */
+.cf-page .cf-hot-strip { display:none; }
+@media (max-width:767px) {
+  .cf-page .cf-hot-strip { display:flex; align-items:center; gap:0 16px; overflow-x:auto; scrollbar-width:none; }
+  .cf-page .cf-hot-strip::-webkit-scrollbar { display:none; }
+  .cf-page .cf-hot-label { display:inline-flex; flex:none; align-items:center; gap:4px; padding-inline-start:2px; color:var(--commerce-ink); font-size:.875rem; font-weight:700; }
+  .cf-page .cf-hot-label svg { color:var(--commerce-action); }
+  .cf-page .cf-hot-strip button { flex:none; min-block-size:44px; padding:0; border:0; background:none; color:var(--commerce-action); font-size:.875rem; font-weight:600; cursor:pointer; }
+  .cf-page .cf-hot-strip button:focus-visible { outline-offset:-3px; }
+  .cf-page .cf-hot-strip button[aria-pressed=true] { text-decoration:underline; text-underline-offset:4px; }
+  .cf-page .cf-hot-strip button span { display:inline-block; margin-inline-start:4px; color:var(--commerce-muted); font-size:var(--commerce-caption-size); font-variant-numeric:tabular-nums; }
+  .cf-page .cf-rail .cf-topics { display:none; }
+}

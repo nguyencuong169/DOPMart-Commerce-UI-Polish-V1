@@ -818,6 +818,11 @@ usePackedFeed(feedList, () => page.value, stageBoard);
 
     <div class="cf-layout" :class="{ 'is-solo': !railOpen }">
       <div ref="mainColumn" class="cf-main">
+        <!-- Phones only: Góc DOP sits below the whole feed there, so its hot topics open the feed instead. -->
+        <div v-if="redesignedBoard && view !== 'mine' && topics.length && (!filtering || tagFilter)" class="cf-hot-strip" role="group" aria-label="Chủ đề đang hot">
+          <span class="cf-hot-label"><Flame :size="16" aria-hidden="true" />Đang hot</span>
+          <button v-for="t in topics.slice(0, 5)" :key="t.tag" type="button" :aria-pressed="tagFilter === t.tag" :aria-label="`#${t.tag}, ${t.count} bài`" @click="pickTag(t.tag)">#{{ t.tag }}<span aria-hidden="true">{{ t.count }}</span></button>
+        </div>
         <section v-if="stories.length" class="cf-stories cf-desktop-stories" aria-label="Đồng nghiệp vừa đăng bài">
           <ul>
             <li v-for="r in stories" :key="r.author">
@@ -1084,7 +1089,7 @@ usePackedFeed(feedList, () => page.value, stageBoard);
             <button v-for="r in stories" :key="r.author" type="button" class="cf-btn" :aria-label="`Xem bài của ${r.author}`" @click="filterFromRail(() => pickAuthor(r.author))">{{ storyName(r.author) }}</button>
           </div>
         </section>
-        <section v-if="topics.length" class="cf-card">
+        <section v-if="topics.length" class="cf-card cf-topics">
           <h2><Flame :size="18" aria-hidden="true" />Chủ đề đang hot</h2>
           <p class="cf-hint">Hashtag được nhắc nhiều nhất. Bấm để lọc bài.</p>
           <ul class="cf-trends">
@@ -1100,7 +1105,10 @@ usePackedFeed(feedList, () => page.value, stageBoard);
             <li v-for="(a, i) in standings" :key="a.author" :data-rank="i + 1">
               <span class="cf-rank" aria-hidden="true">{{ i + 1 }}</span>
               <span class="cf-avatar cf-avatar--sm" :data-tone="v1Board ? authorTone(a.author) : undefined" aria-hidden="true">{{ initial(a.author) }}</span>
-              <div><strong :title="a.author">{{ classifiedShortName(a.author) }}</strong><span>{{ a.posts }} bài · {{ a.hearts }} thích · {{ a.comments }} bình luận</span></div>
+              <div><strong :title="a.author">{{ classifiedShortName(a.author) }}</strong>
+                <span v-if="redesignedBoard" class="cf-tally">{{ a.posts }} bài<span><Heart :size="12" aria-hidden="true" />{{ a.hearts }}<span class="commerce27-sr-only"> thích</span></span><span><MessageCircle :size="12" aria-hidden="true" />{{ a.comments }}<span class="commerce27-sr-only"> bình luận</span></span></span>
+                <span v-else>{{ a.posts }} bài · {{ a.hearts }} thích · {{ a.comments }} bình luận</span>
+              </div>
               <b class="cf-points">{{ a.points }}<small>điểm</small></b>
             </li>
           </ol>

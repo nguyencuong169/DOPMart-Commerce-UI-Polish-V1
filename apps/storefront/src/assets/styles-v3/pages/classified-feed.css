@@ -517,3 +517,26 @@ body:has(.v3-classifieds) { overflow-x:clip; }
   .v3-classifieds .cf-act--comment { inline-size:44px; padding-inline:0; }
   .v3-classifieds .cf-act--comment .cf-act-label { position:absolute; inline-size:1px; block-size:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 }
+
+/* The search pill draws the only focus ring. */
+.v3-classifieds .cf .cf-search input:is(:focus, :focus-visible) { outline:0; box-shadow:none; }
+
+/* Leaderboard tally on one line: posts, hearts, replies. */
+.v3-classifieds .cf-board .cf-tally, .v3-classifieds .cf-board .cf-tally > span { display:inline-flex; align-items:center; white-space:nowrap; }
+.v3-classifieds .cf-board .cf-tally { gap:10px; }
+.v3-classifieds .cf-board .cf-tally > span { gap:3px; }
+
+/* Hot topics open the feed on phones, where Góc DOP is far below. */
+.v3-classifieds .cf-hot-strip { display:none; }
+@media (max-width:767px) {
+  .v3-classifieds .cf-main { gap:8px; }
+  .v3-classifieds .cf-hot-strip { display:flex; align-items:center; gap:0 16px; margin-block-start:-8px; padding-inline-start:4px; overflow-x:auto; scrollbar-width:none; }
+  .v3-classifieds .cf-hot-strip::-webkit-scrollbar { display:none; }
+  .v3-classifieds .cf-hot-label { display:inline-flex; flex:none; align-items:center; gap:4px; color:var(--v2-stage-cocoa); font-size:var(--v2-text-secondary); font-weight:var(--v2-weight-bold); }
+  .v3-classifieds .cf-hot-label svg { color:var(--v2-accent-on-paper); }
+  .v3-classifieds .cf-hot-strip button { flex:none; min-block-size:44px; padding:0; border:0; background:none; color:var(--v2-stage-community-shadow); font-size:var(--v2-text-secondary); font-weight:var(--v2-weight-bold); cursor:pointer; }
+  .v3-classifieds .cf-hot-strip button:focus-visible { outline-offset:-3px; }
+  .v3-classifieds .cf-hot-strip button[aria-pressed=true] { text-decoration:underline; text-underline-offset:4px; }
+  .v3-classifieds .cf-hot-strip button span { display:inline-block; margin-inline-start:4px; color:var(--v2-stage-cocoa); font-size:var(--v2-stage-label-size); font-variant-numeric:tabular-nums; }
+  .v3-classifieds .cf-rail .cf-topics { display:none; }
+}
