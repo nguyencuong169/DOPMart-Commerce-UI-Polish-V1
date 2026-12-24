@@ -5,7 +5,7 @@ import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch, type 
 import { RouterLink, useRoute } from 'vue-router';
 import {
   ArrowRight, Banknote, Clock, UserRound, ChevronDown, ChevronLeft, ChevronRight, Compass, Flame, Flag, Gift, Handshake, Headphones, Heart, ImagePlus, MapPin, Megaphone, MessageCircle, Pencil, Repeat, ShieldCheck,
-  PanelRightClose, PanelRightOpen, Reply, Search, Send, ShoppingBag, Sparkles, Tag, Trash, Trophy, Utensils, X,
+  PanelRightClose, PanelRightOpen, Reply, Search, Send, ShoppingBag, Sparkles, Tag, Trash, Trophy, UsersRound, Utensils, X,
 } from '@lucide/vue';
 import { connected, sessionReady } from '../services/customer';
 import { auth } from '../stores/auth';
@@ -18,6 +18,7 @@ import {
 import { normalizeSearch } from '../utils/smartSearch';
 import { mentionParts } from '../utils/classifiedMentions';
 import { useClassifiedMentionPicker, useClassifiedReactors } from '../composables/useClassifiedMentions';
+import { usePackedFeed } from '../composables/usePackedFeed';
 import { CLASSIFIED_IMAGE_BYTES, CLASSIFIED_IMAGE_MAX, imageProblem, prepareImage } from '../utils/classifiedImages';
 
 import { classifiedDestination } from '../utils/notificationDestination';
@@ -552,7 +553,7 @@ async function react(post: Classified, kind: ClassifiedReactionKind) {
   try {
     const result = await classifiedsApi.react(post.id, kind);
     for (const p of [post, ...copies()]) apply(p, result);
-    if (v1Board) {
+    if (redesignedBoard) {
       const label = CLASSIFIED_REACTIONS.find(r => r.kind === result.reaction)?.label;
       reactionNote.value = `${label ? `Đã chọn ${label}` : 'Đã bỏ cảm xúc'}. Bài có ${result.likeCount} cảm xúc.`;
     }
@@ -685,8 +686,28 @@ const detailIcon = (type: string) => (type === 'Cần bán' || type === 'Cần m
 
 const stateLabel = (p: Classified) => ({ active: 'Đang hiển thị', ended: 'Đã kết thúc', expired: 'Hết hạn' })[classifiedState(p)];
 const canReact = (p: Classified) => classifiedState(p) === 'active';
+const boardBar = ref<HTMLElement | null>(null);
+const channelList = ref<HTMLElement | null>(null);
+const mainColumn = ref<HTMLElement | null>(null);
+const feedList = ref<HTMLElement | null>(null);
 function pickAuthor(name: string) { authorFilter.value = authorFilter.value === name ? '' : name; view.value = 'new'; }
 function pickTag(tag: string) { tagFilter.value = tagFilter.value === tag ? '' : tag; }
+/** "Tất cả" means every post, so it also drops the #tag and colleague filters. */
+const allSelected = computed(() => typeFilter.value === 'all' && (!redesignedBoard || (!tagFilter.value && !authorFilter.value)));
+function pickAll() {
+  typeFilter.value = 'all';
+  if (redesignedBoard) { tagFilter.value = ''; authorFilter.value = ''; }
+}
+// The filter chip is added in front of the channels: bring it, and the start of the results, back into view.
+watch([tagFilter, authorFilter], ([tag, author]) => {
+  if (!redesignedBoard || (!tag && !author)) return;
+  void nextTick(() => {
+    channelList.value?.scrollTo({ left: 0, behavior: 'instant' });
+    const bar = boardBar.value;
+    const start = bar && getComputedStyle(bar).position === 'sticky' ? mainColumn.value : bar;
+    if (start && start.getBoundingClientRect().top < 0) start.scrollIntoView({ block: 'start', behavior: 'instant' });
+  });
+});
 function filterFromRail(apply: () => void) {
   apply();
   if (!window.matchMedia('(max-width: 767px)').matches) return;
@@ -696,6 +717,8 @@ function filterFromRail(apply: () => void) {
     document.querySelector<HTMLElement>('.cf-cats button[aria-label^="Bỏ lọc"]')?.focus({ preventScroll: true });
   });
 }
+// V3 shows two columns on a wide stage; V1 is a single timeline.
+usePackedFeed(feedList, () => page.value, stageBoard);
 </script>
 
 <template>
@@ -756,7 +779,7 @@ function filterFromRail(apply: () => void) {
 
     <template v-else>
       <!-- Thanh menu ngang, tràn hết bề ngang: chế độ xem + tìm kiếm + đăng bài, bên dưới là chuyên mục. -->
-      <nav class="cf-bar" aria-label="Menu rao vặt">
+      <nav ref="boardBar" class="cf-bar" aria-label="Menu rao vặt">
         <div class="cf-bar-inner">
           <div class="cf-bar-row">
             <div class="cf-views" role="group" aria-label="Chế độ xem">
@@ -774,7 +797,7 @@ function filterFromRail(apply: () => void) {
               <button ref="primaryPostButton" type="button" class="cf-btn cf-btn--solid cf-bar-post" aria-label="Đăng bài" @click="openForm()"><ImagePlus :size="18" aria-hidden="true" /><span>Đăng bài</span></button>
             </div>
           </div>
-          <ul class="cf-cats" role="group" aria-label="Lọc theo chuyên mục">
+          <ul ref="channelList" class="cf-cats" role="group" aria-label="Lọc theo chuyên mục">
             <li v-if="tagFilter">
               <button type="button" class="cf-cat cf-cat--tag" :aria-label="`Bỏ lọc #${tagFilter}`" @click="tagFilter = ''">#{{ tagFilter }}<X :size="14" aria-hidden="true" /></button>
             </li>
@@ -782,7 +805,7 @@ function filterFromRail(apply: () => void) {
               <button type="button" class="cf-cat cf-cat--tag" :aria-label="`Bỏ lọc ${authorFilter}`" @click="authorFilter = ''">{{ authorFilter }}<X :size="14" aria-hidden="true" /></button>
             </li>
             <li>
-              <button type="button" class="cf-cat" data-kind="all" :aria-pressed="typeFilter === 'all'" @click="typeFilter = 'all'"><span v-if="v1Board" class="cf-hash" aria-hidden="true">#</span>Tất cả<span v-if="v1Board" class="cf-cat-count" aria-hidden="true">{{ counts.all }}</span></button>
+              <button type="button" class="cf-cat" data-kind="all" :aria-pressed="allSelected" @click="pickAll"><span v-if="v1Board" class="cf-hash" aria-hidden="true">#</span>Tất cả<span v-if="v1Board" class="cf-cat-count" aria-hidden="true">{{ counts.all }}</span></button>
             </li>
             <li v-for="t in CLASSIFIED_TYPES" :key="t">
               <button type="button" class="cf-cat" :data-kind="kindOf(t).key" :aria-pressed="typeFilter === t" @click="typeFilter = t">
@@ -794,7 +817,7 @@ function filterFromRail(apply: () => void) {
       </nav>
 
     <div class="cf-layout" :class="{ 'is-solo': !railOpen }">
-      <div class="cf-main">
+      <div ref="mainColumn" class="cf-main">
         <section v-if="stories.length" class="cf-stories cf-desktop-stories" aria-label="Đồng nghiệp vừa đăng bài">
           <ul>
             <li v-for="r in stories" :key="r.author">
@@ -903,8 +926,8 @@ function filterFromRail(apply: () => void) {
 
         <template v-else>
         <h2 class="commerce27-sr-only">Bài đăng</h2>
-        <p v-if="v1Board" class="commerce27-sr-only" role="status">{{ reactionNote }}</p>
-        <ul class="cf-feed">
+        <p v-if="redesignedBoard" class="commerce27-sr-only" role="status">{{ reactionNote }}</p>
+        <ul ref="feedList" class="cf-feed">
           <li v-for="p in page" :id="`cf-post-${p.id}`" :key="p.id" class="cf-post" :data-kind="kindOf(p.type).key" :data-state="classifiedState(p)">
             <article :aria-labelledby="`cf-post-title-${p.id}`">
               <header class="cf-post-head">
@@ -917,6 +940,8 @@ function filterFromRail(apply: () => void) {
                 <span class="cf-badge"><component :is="kindOf(p.type).icon" :size="15" aria-hidden="true" />{{ p.type }}</span>
               </header>
               <h3 :id="`cf-post-title-${p.id}`" tabindex="-1">{{ p.title }}</h3>
+              <!-- Price, place or time first: it decides whether a colleague reads on. -->
+              <p v-if="redesignedBoard && p.detail && detailSpec(p.type)" class="cf-detail"><component :is="detailIcon(p.type)" :size="16" aria-hidden="true" /><span>{{ detailSpec(p.type)!.label }}</span>{{ p.detail }}</p>
               <p class="cf-body"><template v-for="(part, i) in classifiedBodyParts(p.body)" :key="i"><button v-if="part.tag" type="button" class="cf-tag" @click="pickTag(part.tag)">{{ part.text }}</button><template v-else>{{ part.text }}</template></template></p>
               <ul v-if="p.images?.length" class="cf-gallery" :data-count="p.images.length">
                 <li v-for="(img, i) in p.images" :key="img.id">
@@ -925,17 +950,17 @@ function filterFromRail(apply: () => void) {
                   </button>
                 </li>
               </ul>
-              <p v-if="p.detail && detailSpec(p.type)" class="cf-detail"><component :is="detailIcon(p.type)" :size="16" aria-hidden="true" /><span>{{ detailSpec(p.type)!.label }}</span>{{ p.detail }}</p>
+              <p v-if="!redesignedBoard && p.detail && detailSpec(p.type)" class="cf-detail"><component :is="detailIcon(p.type)" :size="16" aria-hidden="true" /><span>{{ detailSpec(p.type)!.label }}</span>{{ p.detail }}</p>
               <p v-if="needsContact(p.type) || p.contact !== CONTACT_FALLBACK" class="cf-contact"><span>Liên hệ</span>{{ p.contact }}</p>
 
-              <div v-if="!v1Board || hasReactions(p) || p.commentCount" class="cf-counts" :aria-live="v1Board ? undefined : 'polite'">
+              <div v-if="!redesignedBoard" class="cf-counts" aria-live="polite">
                 <button v-if="hasReactions(p)" type="button" class="cf-reacted" :aria-label="`${p.likeCount} cảm xúc`" :aria-expanded="reactorsOf(p.id).open" title="Xem ai đã thả cảm xúc" @click="toggleReactors(p)">
                   <template v-for="r in CLASSIFIED_REACTIONS" :key="r.kind"><span v-if="p.reactions[r.kind]" class="cf-reacted-item"><span aria-hidden="true">{{ r.emoji }}</span>{{ p.reactions[r.kind] }}</span></template>
                 </button>
                 <span v-else class="cf-reacted cf-reacted--none">Chưa có cảm xúc</span>
-                <button v-if="!v1Board || p.commentCount" type="button" class="cf-link" @click="toggleThread(p)">{{ p.commentCount }} bình luận</button>
+                <button type="button" class="cf-link" @click="toggleThread(p)">{{ p.commentCount }} bình luận</button>
               </div>
-              <div v-if="hasReactions(p) && reactorsOf(p.id).open" class="cf-reactors">
+              <div v-if="!redesignedBoard && hasReactions(p) && reactorsOf(p.id).open" class="cf-reactors">
                 <p v-if="reactorsOf(p.id).loading" class="cf-thread-note" role="status">Đang tải…</p>
                 <p v-else-if="reactorsOf(p.id).error" class="cf-error" role="alert">Chưa tải được danh sách.</p>
                 <ul v-else><li v-for="(who, i) in reactorsOf(p.id).items" :key="i"><span aria-hidden="true">{{ emojiOf(who.reaction) }}</span>{{ who.own ? `${who.author} (bạn)` : who.author }}</li></ul>
@@ -943,17 +968,26 @@ function filterFromRail(apply: () => void) {
               <div class="cf-actions">
                 <template v-if="canReact(p)">
                   <div class="cf-react" role="group" aria-label="Thả cảm xúc">
-                    <button v-for="r in CLASSIFIED_REACTIONS" :key="r.kind" type="button" class="cf-react-btn" :class="{ 'is-on': p.reaction === r.kind }" :aria-pressed="p.reaction === r.kind" :aria-label="r.label" :title="r.label" @click="react(p, r.kind)">
-                      <span aria-hidden="true">{{ r.emoji }}</span>
+                    <button v-for="r in CLASSIFIED_REACTIONS" :key="r.kind" type="button" class="cf-react-btn" :class="{ 'is-on': p.reaction === r.kind }" :aria-pressed="p.reaction === r.kind" :aria-label="redesignedBoard && p.reactions[r.kind] ? `${r.label}, ${p.reactions[r.kind]}` : r.label" :title="r.label" @click="react(p, r.kind)">
+                      <span aria-hidden="true">{{ r.emoji }}</span><span v-if="redesignedBoard && p.reactions[r.kind]" class="cf-react-count" aria-hidden="true">{{ p.reactions[r.kind] }}</span>
                     </button>
                   </div>
-                  <button type="button" class="cf-act cf-act--comment" aria-label="Bình luận" title="Bình luận" :aria-expanded="openThreads.includes(p.id)" @click="toggleThread(p)">
-                    <MessageCircle :size="18" aria-hidden="true" /><span class="cf-act-label">Bình luận</span>
+                  <button v-if="redesignedBoard && hasReactions(p)" type="button" class="cf-act cf-who-reacted" aria-label="Xem ai đã thả cảm xúc" title="Xem ai đã thả cảm xúc" :aria-expanded="reactorsOf(p.id).open" @click="toggleReactors(p)">
+                    <UsersRound :size="18" aria-hidden="true" />
+                  </button>
+                  <button type="button" class="cf-act cf-act--comment" title="Bình luận" :aria-expanded="openThreads.includes(p.id)" @click="toggleThread(p)">
+                    <MessageCircle :size="18" aria-hidden="true" /><span class="cf-act-label">Bình luận</span><span v-if="redesignedBoard && p.commentCount" class="cf-act-count">{{ p.commentCount }}</span>
                   </button>
                 </template>
-                <button v-else type="button" class="cf-act" :aria-expanded="openThreads.includes(p.id)" @click="toggleThread(p)">
-                  <MessageCircle :size="18" aria-hidden="true" />Xem bình luận
-                </button>
+                <template v-else>
+                  <!-- A closed post takes no reactions, so its totals are read-only. -->
+                  <button v-if="redesignedBoard && hasReactions(p)" type="button" class="cf-act cf-who-reacted" :aria-label="`${p.likeCount} cảm xúc`" title="Xem ai đã thả cảm xúc" :aria-expanded="reactorsOf(p.id).open" @click="toggleReactors(p)">
+                    <template v-for="r in CLASSIFIED_REACTIONS" :key="r.kind"><span v-if="p.reactions[r.kind]" class="cf-reacted-item"><span aria-hidden="true">{{ r.emoji }}</span>{{ p.reactions[r.kind] }}</span></template>
+                  </button>
+                  <button type="button" class="cf-act" :aria-expanded="openThreads.includes(p.id)" @click="toggleThread(p)">
+                    <MessageCircle :size="18" aria-hidden="true" />Xem bình luận<span v-if="redesignedBoard && p.commentCount" class="cf-act-count">{{ p.commentCount }}</span>
+                  </button>
+                </template>
                 <template v-if="isArchivedLink(p)"><span class="cf-thread-note">Chỉ xem</span></template>
                 <template v-else-if="p.own">
                   <template v-if="deletingId === p.id">
@@ -981,6 +1015,12 @@ function filterFromRail(apply: () => void) {
                   </div>
                   <button v-else type="button" class="cf-act cf-act--quiet" aria-label="Báo cáo" title="Báo cáo" @click="reportingId = p.id; reportReason = CLASSIFIED_REPORT_REASONS[0]"><Flag :size="18" aria-hidden="true" /><span class="cf-act-label">Báo cáo</span></button>
                 </template>
+              </div>
+
+              <div v-if="redesignedBoard && hasReactions(p) && reactorsOf(p.id).open" class="cf-reactors">
+                <p v-if="reactorsOf(p.id).loading" class="cf-thread-note" role="status">Đang tải…</p>
+                <p v-else-if="reactorsOf(p.id).error" class="cf-error" role="alert">Chưa tải được danh sách.</p>
+                <ul v-else><li v-for="(who, i) in reactorsOf(p.id).items" :key="i"><span aria-hidden="true">{{ emojiOf(who.reaction) }}</span>{{ who.own ? `${who.author} (bạn)` : who.author }}</li></ul>
               </div>
 
               <div v-if="openThreads.includes(p.id)" class="cf-thread">

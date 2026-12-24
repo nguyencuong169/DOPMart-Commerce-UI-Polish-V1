@@ -132,9 +132,6 @@ body:has(.cf) { overflow-x:clip; background:var(--commerce-neutral); }
 .cf-detail span { color:var(--commerce-muted); font-weight:600; }
 .cf .cf-contact { display:flex; inline-size:fit-content; max-inline-size:100%; flex-wrap:wrap; gap:4px 8px; margin-block-start:8px; padding:6px 12px; border-radius:var(--commerce-control-radius); background:var(--commerce-neutral); font-size:.875rem; font-weight:700; line-height:1.4; }
 .cf-contact span { color:var(--commerce-muted); font-weight:600; }
-.cf-counts { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-block-start:12px; padding-block:0 6px; color:var(--commerce-muted); font-size:.875rem; font-variant-numeric:tabular-nums; }
-.cf-counts span { display:inline-flex; align-items:center; gap:6px; }
-.cf-counts .cf-link { min-block-size:36px; color:var(--commerce-muted); font-size:.875rem; font-weight:600; }
 .cf-actions { display:flex; flex-wrap:wrap; align-items:center; gap:4px; margin-inline:-10px; padding-block:4px; border-block-start:1px solid var(--commerce-line); }
 .cf-act { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-block-size:42px; padding-inline:12px; border:0; border-radius:var(--commerce-control-radius); background:transparent; color:var(--commerce-ink); font-size:.875rem; font-weight:600; line-height:1.25; cursor:pointer; transition:background-color 150ms ease, color 150ms ease; }
 .cf-act:hover:not(:disabled) { background:var(--commerce-neutral); }
@@ -276,9 +273,7 @@ body:has(.cf) { overflow-x:clip; background:var(--commerce-neutral); }
 @media (max-width:767px) { .cf-rail-toggle { display:none; } .cf-rail[hidden], .cf-rail { display:grid !important; } }
 
 /* Reactions: four emoji under every post, one per colleague. */
-.cf-reacted { display:inline-flex; align-items:center; gap:10px; color:var(--commerce-ink); font-weight:600; }
 .cf-reacted-item { display:inline-flex; align-items:center; gap:4px; }
-.cf-reacted--none { color:var(--commerce-muted); font-weight:400; }
 .cf-react { display:inline-flex; align-items:center; gap:2px; }
 .cf-react-btn { display:inline-grid; place-items:center; inline-size:42px; block-size:42px; padding:0; border:0; border-radius:999px; background:transparent; font-size:1.2rem; line-height:1; cursor:pointer; filter:grayscale(.85); opacity:.78; transition:transform 120ms ease-out, filter 120ms ease-out, opacity 120ms ease-out; }
 .cf-react-btn:hover { background:var(--commerce-neutral); filter:none; opacity:1; transform:scale(1.1); }
@@ -287,9 +282,6 @@ body:has(.cf) { overflow-x:clip; background:var(--commerce-neutral); }
 @media (prefers-reduced-motion:reduce) { .cf-react-btn { transition:none; } .cf-react-btn:hover { transform:none; } }
 
 /* Who reacted, and @mentions in comments (strict 12px floor). */
-button.cf-reacted { padding:6px 8px; margin-inline-start:-8px; border:0; border-radius:var(--commerce-control-radius); background:transparent; font:inherit; font-weight:600; cursor:pointer; min-block-size:36px; }
-button.cf-reacted:hover, button.cf-reacted[aria-expanded=true] { background:var(--commerce-neutral); }
-button.cf-reacted:focus-visible { outline:2px solid var(--commerce-focus); outline-offset:2px; }
 .cf-reactors { margin-block-start:6px; padding:8px 12px; border:1px solid var(--commerce-line); border-radius:var(--commerce-control-radius); background:var(--commerce-neutral); }
 .cf-reactors ul { display:flex; flex-wrap:wrap; gap:6px 16px; }
 .cf-reactors li { display:inline-flex; align-items:center; gap:6px; font-size:.875rem; }
@@ -333,8 +325,6 @@ button.cf-reacted:focus-visible { outline:2px solid var(--commerce-focus); outli
   .cf .cf-post .cf-body { margin-block-start:6px; font-size:.9375rem; line-height:1.55; }
   .cf .cf-post .cf-detail { margin-block-start:8px; padding:6px 10px; font-size:.875rem; }
   .cf .cf-contact { margin-block-start:6px; padding:5px 10px; font-size:.875rem; }
-  .cf-counts { margin-block-start:10px; padding-block:0 4px; font-size:.8125rem; }
-  .cf-counts .cf-link { min-block-size:44px; font-size:.8125rem; }
   .cf-actions { margin-inline:-6px; padding-block:2px; gap:2px; }
   .cf-thread { margin-inline:-17px -14px; padding:12px 14px 14px 17px; }
   .cf-search input, .cf-reply input, .cf-form :is(input,select,textarea) { font-size:1rem; }
@@ -360,7 +350,7 @@ button.cf-reacted:focus-visible { outline:2px solid var(--commerce-focus); outli
   .cf-bar-actions { inline-size:100%; padding-block-end:8px; gap:8px; }
   .cf-search { flex:1 1 0; min-block-size:44px; margin-block:0; }
   .cf-search input { min-block-size:40px; }
-  .cf-bar .cf-cat, .cf-cat, .cf-kind, .cf-act, .cf-bar-post, button.cf-reacted { min-block-size:44px; }
+  .cf-bar .cf-cat, .cf-cat, .cf-kind, .cf-act, .cf-bar-post { min-block-size:44px; }
   .cf-bar-post { inline-size:auto; padding-inline:14px; white-space:nowrap; }
 }
 
@@ -474,7 +464,7 @@ button.cf-reacted:focus-visible { outline:2px solid var(--commerce-focus); outli
   .cf-page .cf-masthead h1 { font-size:1.375rem; line-height:1.2; }
   .cf-page .cf-act { min-inline-size:44px; min-block-size:44px; }
   .cf-page .cf-react-btn { inline-size:44px; block-size:44px; }
-  .cf-page .cf-bar .cf-cat, .cf-page button.cf-reacted { min-block-size:44px; }
+  .cf-page .cf-bar .cf-cat { min-block-size:44px; }
 }
 @media (max-width:379px) {
   .cf-page .cf-actions { gap:0; }
@@ -488,19 +478,18 @@ button.cf-reacted:focus-visible { outline:2px solid var(--commerce-focus); outli
    reaction and the single post action. Posts are a continuous timeline
    divided by hairlines, never a grid of cards. Category colour is gone;
    chuyên mục read as channels (#Cần bán). */
-/* Tech ground: a faint dot grid and three soft aurora glows (brand red, info blue, gold) at the top of
-   the page, fading to clean ivory by 860px (520px under 1280px) so posts are always read on a plain ground. Layers, top first:
-   glows, the fade, the grid. */
+/* Tech ground: three soft aurora glows (brand red, info blue, gold) at the top of the page, fading to clean
+   ivory by 860px (520px under 1280px) so posts are always read on a plain ground. The dot grid is a separate
+   layer below, shown only where no small text sits on it. Layers, top first: glows, then the fade. */
 body:has(.cf-page .cf) {
   background-color:var(--commerce-canvas);
   background-image:
     radial-gradient(42rem 26rem at 6% 9rem, color-mix(in srgb, var(--commerce-action) 20%, transparent), transparent 70%),
     radial-gradient(38rem 22rem at 52% 4rem, color-mix(in srgb, var(--commerce-promo-gold) 22%, transparent), transparent 70%),
     radial-gradient(44rem 28rem at 98% 12rem, color-mix(in srgb, var(--commerce-status-info) 22%, transparent), transparent 70%),
-    linear-gradient(to bottom, transparent 200px, var(--commerce-canvas) var(--cf-ground-fade, 860px)),
-    radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--commerce-ink) 22%, transparent) 1px, transparent 1.5px);
-  background-repeat:no-repeat, no-repeat, no-repeat, no-repeat, repeat;
-  background-size:auto, auto, auto, 100% 100%, 22px 22px;
+    linear-gradient(to bottom, transparent 200px, var(--commerce-canvas) var(--cf-ground-fade, 860px));
+  background-repeat:no-repeat;
+  background-size:auto, auto, auto, 100% 100%;
 }
 /* Below 1280px posts span the page, so the ground clears before the first post. */
 @media (max-width:1279px) { body:has(.cf-page .cf) { --cf-ground-fade:520px; } }
@@ -511,6 +500,10 @@ body:has(.cf-page .cf) {
   font-feature-settings:"kern", "liga";
 }
 .cf-page .cf :is(h1, h2, h3) { font-family:var(--cf-serif); font-weight:700; letter-spacing:-.01em; font-optical-sizing:auto; text-wrap:balance; }
+
+/* Full bleed on laptops; on wide monitors the board stops at 1440px so posts and photos keep a readable width. */
+.storefront-content > .cf-page.container { --cf-edge:max(clamp(12px,2vw,32px), calc((100% - 1440px) / 2)); padding-inline:var(--cf-edge); }
+.cf-page :is(.cf-bar, .cf-main) { scroll-margin-block-start:80px; }
 
 /* Masthead */
 .storefront-content > .cf-page .cf-masthead { background:transparent; }
@@ -524,6 +517,7 @@ body:has(.cf-page .cf) {
 .cf-page .cf-cat[aria-pressed=true] .cf-hash { color:inherit; }
 .cf-page .cf-bar .cf-cat { gap:3px; background:transparent; }
 .cf-page .cf-bar .cf-cat[aria-pressed=true] { background:var(--commerce-ink); border-color:var(--commerce-ink); color:var(--commerce-paper); }
+.cf-page .cf-bar .cf-cat.cf-cat--tag { gap:6px; background:var(--commerce-ink); border-color:var(--commerce-ink); color:var(--commerce-paper); }
 .cf-page .cf-cat-count { margin-inline-start:5px; color:var(--commerce-muted); font-size:var(--commerce-caption-size); font-weight:500; font-variant-numeric:tabular-nums; }
 .cf-page .cf-cat[aria-pressed=true] .cf-cat-count { color:inherit; }
 .cf-page .cf-search { background:var(--commerce-paper); box-shadow:inset 0 0 0 1px var(--commerce-line); }
@@ -550,7 +544,7 @@ body:has(.cf-page .cf) {
 
 /* Facts read like a pull line: a red rule, a quiet label, the value in serif. */
 .cf-page .cf-post .cf-detail {
-  display:grid; inline-size:auto; gap:1px; margin-block-start:14px; padding:2px 0 2px 14px;
+  display:flex; inline-size:auto; align-items:baseline; gap:0 10px; margin-block:8px 10px; padding:1px 0 1px 12px;
   border-inline-start:2px solid var(--commerce-action); border-radius:0; background:transparent;
   font:600 1.0625rem/1.4 var(--cf-serif);
 }
@@ -559,14 +553,23 @@ body:has(.cf-page .cf) {
 .cf-page .cf-post .cf-contact { margin-block-start:10px; padding:0; background:transparent; font-size:.875rem; font-weight:600; }
 
 .cf-page .cf-post .cf-gallery { margin-block-start:14px; border-radius:var(--commerce-media-radius); }
-.cf-page .cf-post .cf-counts { margin-block-start:14px; }
-.cf-page .cf-post .cf-actions { margin-inline:-8px; padding-block:2px; border:0; }
+.cf-page .cf-post .cf-actions { margin-block-start:10px; margin-inline:-8px; padding-block:2px; border:0; }
 .cf-page .cf-act { color:var(--commerce-muted); }
 .cf-page .cf-act:hover:not(:disabled) { background:color-mix(in srgb, var(--commerce-ink) 6%, transparent); color:var(--commerce-ink); }
+.cf-page .cf-act.cf-act--danger, .cf-page .cf-act.cf-act--danger:hover:not(:disabled) { color:var(--commerce-action); }
+.cf-page .cf-report .cf-act.cf-act--danger { background:var(--commerce-action); color:var(--commerce-paper); }
+.cf-page .cf-report .cf-act.cf-act--danger:hover:not(:disabled) { background:var(--commerce-action-hover); color:var(--commerce-paper); }
+.cf-page .cf-act-count { color:var(--commerce-ink); font-weight:700; font-variant-numeric:tabular-nums; }
+.cf-page .cf-who-reacted { min-inline-size:44px; padding-inline:10px; }
+.cf-page .cf-who-reacted[aria-expanded=true] { background:color-mix(in srgb, var(--commerce-ink) 6%, transparent); color:var(--commerce-ink); }
+.cf-page .cf-reactors { margin-block:6px 10px; }
 
 /* Reactions: a quiet tray of real-colour emoji; the chosen one gets the red ring. */
 .cf-page .cf-react { gap:0; padding:2px; border-radius:999px; box-shadow:inset 0 0 0 1px var(--commerce-line); }
-.cf-page .cf-react-btn { filter:none; opacity:.78; }
+.cf-page .cf-react-btn { display:inline-flex; align-items:center; justify-content:center; gap:3px; inline-size:auto; min-inline-size:44px; block-size:44px; padding-inline:6px; filter:none; }
+.cf-page .cf-react-btn > span:first-child { opacity:.78; }
+.cf-page .cf-react-btn:is(:hover, .is-on) > span:first-child { opacity:1; }
+.cf-page .cf-react-count { color:var(--commerce-ink); font:700 .8125rem/1 var(--font-body); font-variant-numeric:tabular-nums; }
 .cf-page .cf-react-btn:hover { background:var(--commerce-paper); opacity:1; }
 .cf-page .cf-react-btn.is-on { background:var(--commerce-paper); opacity:1; box-shadow:inset 0 0 0 2px var(--commerce-action); }
 
@@ -623,7 +626,11 @@ body:has(.cf-page .cf) {
 @media (max-width:767px) {
   .cf-page .cf-feed .cf-post article { padding:16px 2px 8px; }
   .cf-page .cf-post h3 { font-size:1.25rem; }
-  .cf-page .cf-post .cf-actions { margin-inline:-6px; }
+  .cf-page .cf-post .cf-actions { margin-block-start:8px; margin-inline:-6px; }
+  .cf-page .cf-react-btn { padding-inline:4px; }
+  /* Reactions, who reacted, comments and report share one row: the label gives way to its count. */
+  .cf-page .cf-actions:has(.cf-who-reacted) .cf-act--comment { min-inline-size:44px; padding-inline:4px; }
+  .cf-page .cf-actions:has(.cf-who-reacted) .cf-act--comment .cf-act-label { position:absolute; inline-size:1px; block-size:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
   .cf-page .cf-composer { padding-inline:2px; }
 }
 
@@ -645,7 +652,17 @@ body:has(.cf-page .cf) {
   .cf-page .cf:has(> .cf-bar) .cf-main > :not(.cf-feed, .cf-composer) { margin-inline:var(--cf-gutter); }
   .cf-page .cf:has(> .cf-bar) .cf-composer[data-open=true] { margin-inline:var(--cf-gutter); }
   .cf-page .cf:has(> .cf-bar) .cf-feed { grid-template-columns:minmax(0,1fr); }
-  .cf-page .cf:has(> .cf-bar) .cf-rail { padding-inline:clamp(20px,2vw,28px) 0; top:104px; }
+  .cf-page .cf:has(> .cf-bar) .cf-rail { padding-inline:clamp(20px,2vw,28px) 0; }
+
+  /* Dot grid: only in the band above the timeline. It stops short of both side columns, whose 12px text needs a plain ground. */
+  .cf-page:has(.cf > .cf-bar) { --cf-dot-ink:color-mix(in srgb, var(--commerce-ink) 22%, transparent); position:relative; isolation:isolate; }
+  .cf-page:has(.cf > .cf-bar)::before {
+    content:""; position:absolute; z-index:-1; pointer-events:none;
+    inset-block:0 auto; block-size:240px; inset-inline:calc(var(--cf-edge) + 280px) calc(var(--cf-edge) + 300px);
+    background:radial-gradient(circle at 1px 1px, var(--cf-dot-ink) 1px, transparent 1.5px) 0 0/22px 22px;
+    mask-image:linear-gradient(to bottom, var(--commerce-ink) 40%, transparent);
+  }
+
 
   .cf-page .cf:has(> .cf-bar) > .cf-bar {
     grid-column:1; grid-row:2; position:sticky; top:104px; margin:0;
@@ -687,4 +704,10 @@ body:has(.cf-page .cf) {
 }
 @media (prefers-reduced-motion:no-preference) {
   .cf-page .cf-post .cf-tag { transition:text-underline-offset 120ms ease-out, text-decoration-color 120ms ease-out; }
+}
+
+/* Góc DOP is taller than most screens: it scrolls on its own, so the rules at the end stay reachable. */
+@media (min-width:1000px) {
+  .cf-page .cf-rail { position:sticky; top:104px; max-block-size:calc(100dvh - 116px); overflow:hidden auto; scrollbar-width:thin; }
+  .cf-page .cf-rail button:focus-visible { outline-offset:-2px; }
 }

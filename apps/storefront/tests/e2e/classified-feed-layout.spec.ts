@@ -65,7 +65,9 @@ test('classifieds keep optional community content, photo-thread actions and fiel
   await post.locator('.cf-gallery img').evaluateAll(images =>
     Promise.all(images.map(image => (image as HTMLImageElement).decode())));
 
-  await post.getByRole('button', { name: 'Bình luận', exact: true }).click();
+  // The comment button carries its own total, so there is no separate counts row.
+  await expect(post.locator('.cf-counts')).toHaveCount(0);
+  await post.getByRole('button', { name: /^Bình luận\s*1$/ }).click();
   const input = post.locator('.cf-reply input');
   await input.fill('@ha');
   await expect(post.getByRole('option', { name: 'Hà Linh' })).toBeVisible();
@@ -175,6 +177,54 @@ test('V3 photo tiles show complete portrait and landscape images for each album 
 });
 
 for (const ui of ['v1', 'v3']) {
+  test(`${ui}: a #tag filter is visible, the price leads the post and uneven posts leave no hole`, async ({ page }) => {
+    const now = Date.now();
+    const entries: Classified[] = Array.from({ length: 5 }, (_, i) => ({
+      id: `flow-${i}`, author: `Đồng nghiệp ${i + 1}`, title: `Tin số ${i}`, type: 'Cần bán',
+      body: `${'Mô tả món đồ. '.repeat(i % 2 ? 30 : 1)}#the${i}`, contact: 'Nhắn mình', detail: '100.000đ',
+      created: now - i * 60_000, until: now + 86_400_000, own: false, ended: false, expired: false, version: 1,
+      likeCount: 3, commentCount: 2, liked: false, reaction: null, reactions: { heart: 3, haha: 0, wow: 0, sad: 0 }, images: [],
+    }));
+    await page.addInitScript(() => localStorage.setItem('dop_customer_access_token', 'mock-browser-test'));
+    await page.route('**/api/**', route => {
+      const path = new URL(route.request().url()).pathname;
+      return route.fulfill({ json: path.endsWith('/classifieds') ? { entries, mine: [], hiddenCount: 0 }
+        : path.endsWith('/profile') ? { id: 'qa', name: 'Khánh Vy', email: 'preview@example.test' }
+          : path.endsWith('/notifications') ? { items: [], unreadCount: 0 } : [] });
+    });
+    await page.goto(`/rao-vat?ui=${ui}`);
+    const posts = page.locator('.cf-feed .cf-post');
+    await expect(posts).toHaveCount(5);
+
+    // Cards keep their own height and never overlap; vertical gaps inside a column stay small.
+    await expect.poll(() => posts.evaluateAll(cards => {
+      const boxes = cards.map(card => card.getBoundingClientRect());
+      const inner = cards.every(card => card.getBoundingClientRect().height - card.querySelector('article')!.getBoundingClientRect().height < 4);
+      const gaps = boxes.flatMap(a => boxes.filter(b => b !== a && Math.abs(b.left - a.left) < 2 && b.top >= a.top)
+        .map(b => b.top - a.bottom).sort((x, y) => x - y).slice(0, 1));
+      return inner && gaps.every(gap => gap > -2 && gap < 24);
+    })).toBe(true);
+
+    const first = posts.first();
+    expect(await first.evaluate(card => !!(card.querySelector('.cf-detail')!
+      .compareDocumentPosition(card.querySelector('.cf-body')!) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+    await expect(first.getByRole('button', { name: 'Thả tim, 3' })).toBeVisible();
+    const rows = await first.locator('.cf-actions button').evaluateAll(all => new Set(all.map(b => {
+      const { top, height } = b.getBoundingClientRect(); return Math.round((top + height / 2) / 8);
+    })).size);
+    expect(rows).toBe(1);
+
+    await posts.nth(3).getByRole('button', { name: '#the3' }).click();
+    await expect(posts).toHaveCount(1);
+    const chip = page.getByRole('button', { name: 'Bỏ lọc #the3' });
+    await expect(chip).toBeInViewport({ ratio: 1 });
+    const all = page.locator('.cf-cat[data-kind=all]');
+    await expect(all).toHaveAttribute('aria-pressed', 'false');
+    await all.click();
+    await expect(chip).toHaveCount(0);
+    await expect(posts).toHaveCount(5);
+  });
+
   test(`${ui}: full bleed board releases the entire rail track when collapsed`, async ({ page }) => {
     const now = Date.now();
     const entries: Classified[] = [0, 1, 2].map(i => ({
@@ -207,6 +257,7 @@ for (const ui of ['v1', 'v3']) {
     });
     // From 1280px V1 turns the bar into a channel sidebar beside the feed; elsewhere the bar spans the layout.
     const sidebar = ui === 'v1' && width >= 1280;
+    // Full bleed up to the board's measure (V1 1440px, V3 1376px); wider monitors centre it.
     const assertFullBleed = async () => {
       const m = await metrics();
       expect((sidebar ? m.barLeft : m.left) - m.shellLeft).toBeLessThanOrEqual(33);

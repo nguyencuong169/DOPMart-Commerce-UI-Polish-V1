@@ -130,9 +130,6 @@ body:has(.v3-classifieds) { overflow-x:clip; }
 .v3-classifieds .cf-detail span { font-weight:var(--v2-weight-semibold); }
 .v3-classifieds .cf .cf-contact { display:flex; inline-size:fit-content; max-inline-size:100%; flex-wrap:wrap; gap:4px 8px; margin-block-start:8px; padding:7px 14px; border-radius:var(--v2-stage-radius-input); background:var(--v2-stage-cream); font-size:var(--v2-text-secondary); font-weight:var(--v2-weight-bold); line-height:1.4; }
 .v3-classifieds .cf-contact span { font-weight:var(--v2-weight-semibold); }
-.v3-classifieds .cf-counts { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-block-start:auto; padding-block-start:12px; font-size:var(--v2-text-secondary); font-variant-numeric:tabular-nums; }
-.v3-classifieds .cf-counts span { display:inline-flex; align-items:center; gap:6px; }
-.v3-classifieds .cf-counts .cf-link { min-block-size:36px; color:var(--v2-stage-cocoa); font-size:var(--v2-text-secondary); font-weight:var(--v2-weight-semibold); }
 .v3-classifieds .cf-actions { display:flex; flex-wrap:wrap; align-items:center; gap:4px; margin-block-start:4px; padding-block:6px; border-block-start:2px solid var(--v2-stage-line); }
 .v3-classifieds .cf-act { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-block-size:42px; padding-inline:14px; border:0; border-radius:var(--v2-stage-radius-pill); background:transparent; color:var(--v2-stage-cocoa); font-size:var(--v2-text-secondary); font-weight:var(--v2-weight-bold); line-height:1.25; cursor:pointer; transition:background-color var(--v2-stage-hover) var(--v2-stage-ease); }
 .v3-classifieds .cf-act:hover:not(:disabled) { background:var(--v2-stage-cream); }
@@ -273,9 +270,7 @@ body:has(.v3-classifieds) { overflow-x:clip; }
 @media (max-width:767px) { .v3-classifieds .cf-rail-toggle { display:none; } .v3-classifieds .cf-rail { display:grid !important; } }
 
 /* Reactions */
-.v3-classifieds .cf-reacted { display:inline-flex; align-items:center; gap:10px; font-weight:var(--v2-weight-bold); }
 .v3-classifieds .cf-reacted-item { display:inline-flex; align-items:center; gap:4px; }
-.v3-classifieds .cf-reacted--none { font-weight:var(--v2-weight-semibold); }
 .v3-classifieds .cf-react { display:inline-flex; align-items:center; gap:2px; }
 .v3-classifieds .cf-react-btn { display:inline-grid; place-items:center; inline-size:44px; block-size:44px; padding:0; border:0; border-radius:var(--v2-stage-radius-pill); background:transparent; font-size:1.2rem; line-height:1; cursor:pointer; transition:transform var(--v2-stage-press) var(--v2-stage-ease), background-color var(--v2-stage-hover) var(--v2-stage-ease); }
 .v3-classifieds .cf-react-btn:hover { background:var(--v2-stage-cream); transform:scale(1.1); }
@@ -284,9 +279,6 @@ body:has(.v3-classifieds) { overflow-x:clip; }
 @media (prefers-reduced-motion:reduce) { .v3-classifieds .cf-react-btn { transition:none; } .v3-classifieds .cf-react-btn:hover { transform:none; } }
 
 /* Who reacted, and @mentions in comments (strict 12px floor). */
-.v3-classifieds button.cf-reacted { padding:6px 10px; margin-inline-start:-10px; border:0; border-radius:var(--v2-stage-radius-pill); background:transparent; color:inherit; font:inherit; font-weight:var(--v2-weight-bold); cursor:pointer; min-block-size:38px; }
-.v3-classifieds button.cf-reacted:hover, .v3-classifieds button.cf-reacted[aria-expanded=true] { background:var(--v2-stage-cream); }
-.v3-classifieds button.cf-reacted:focus-visible { outline:3px solid var(--v2-stage-cocoa); outline-offset:2px; }
 .v3-classifieds .cf-reactors { margin-block-start:6px; padding:10px 14px; border-radius:var(--v2-stage-radius-panel); background:var(--v2-stage-cream); }
 .v3-classifieds .cf-reactors ul { display:flex; flex-wrap:wrap; gap:6px 16px; }
 .v3-classifieds .cf-reactors li { display:inline-flex; align-items:center; gap:6px; font-size:var(--v2-text-secondary); font-weight:var(--v2-weight-semibold); }
@@ -340,10 +332,8 @@ body:has(.v3-classifieds) { overflow-x:clip; }
   .v3-classifieds .cf .cf-post .cf-body { margin-block-start:6px; font-size:var(--v2-text-body); line-height:1.55; }
   .v3-classifieds .cf .cf-detail { margin-block-start:8px; padding:6px 12px; }
   .v3-classifieds .cf .cf-contact { margin-block-start:6px; padding:6px 12px; }
-  .v3-classifieds .cf-counts { padding-block-start:10px; font-size:var(--v2-stage-label-size); }
-  .v3-classifieds .cf-counts .cf-link { min-block-size:44px; font-size:var(--v2-stage-label-size); }
   .v3-classifieds .cf-actions { margin-block-start:2px; padding-block:2px; gap:2px; }
-  .v3-classifieds .cf-act, .v3-classifieds button.cf-reacted, .v3-classifieds .cf-bar .cf-cat { min-block-size:44px; }
+  .v3-classifieds .cf-act, .v3-classifieds .cf-bar .cf-cat { min-block-size:44px; }
   .v3-classifieds .cf-thread { margin-inline:-14px; padding:12px 14px 14px; }
   .v3-classifieds .cf-search input, .v3-classifieds .cf-reply input, .v3-classifieds .cf-form :is(input,select,textarea) { font-size:var(--v2-text-body); }
   .v3-classifieds .cf .cf-mobile-rail-toggle { display:flex; inline-size:100%; min-block-size:44px; gap:8px; align-items:center; justify-content:center; }
@@ -368,7 +358,7 @@ body:has(.v3-classifieds) { overflow-x:clip; }
   .v3-classifieds .cf-bar-actions { inline-size:100%; gap:8px; }
   .v3-classifieds .cf-search { flex:1 1 0; min-block-size:44px; }
   .v3-classifieds .cf-search input { min-block-size:40px; }
-  .v3-classifieds .cf-bar .cf-cat, .v3-classifieds .cf-cat, .v3-classifieds .cf-kind, .v3-classifieds .cf-act, .v3-classifieds .cf-bar-post, .v3-classifieds button.cf-reacted { min-block-size:44px; }
+  .v3-classifieds .cf-bar .cf-cat, .v3-classifieds .cf-cat, .v3-classifieds .cf-kind, .v3-classifieds .cf-act, .v3-classifieds .cf-bar-post { min-block-size:44px; }
   .v3-classifieds .cf-bar-post { inline-size:auto; padding-inline:14px; white-space:nowrap; }
 }
 
@@ -395,7 +385,8 @@ body:has(.v3-classifieds) { overflow-x:clip; }
 /* V3 Community stage: large editorial word, one strong Community ground, then the
    functional paper surfaces. No V1 shell/styles or made-up colleague content. */
 .storefront-content > .v3-classifieds.container { inline-size:100%; max-inline-size:none; padding-inline:0; padding-block-end:clamp(36px,5vw,64px); }
-.v3-classifieds .cf { --cf-pad:clamp(12px,2vw,32px); }
+/* Same measure as the other V3 pages on wide monitors; full bleed below it. */
+.v3-classifieds .cf { --cf-pad:max(clamp(12px,2vw,32px), calc((100% - 1376px) / 2)); }
 .v3-classifieds .cf-masthead { inline-size:auto; margin-inline:0; }
 .v3-classifieds .cf > .cf-state { margin-inline:var(--cf-pad); }
 .v3-classifieds .cf-masthead { isolation:isolate; display:flex; align-items:center; min-block-size:clamp(132px,13vw,180px); padding-block:clamp(18px,3vw,30px); }
@@ -482,13 +473,44 @@ body:has(.v3-classifieds) { overflow-x:clip; }
   .v3-classifieds .cf-state--designed { min-block-size:250px; }
 }
 
-/* Equal-height editorial cards at rest, but avoid stretching adjacent cards
-   into empty space when a discussion or report editor opens. */
-.v3-classifieds .cf-feed:has(.cf-thread,.cf-report) .cf-post { align-self:start; }
+/* Two columns are packed by usePackedFeed: every card keeps its own height and the next one follows
+   right below it, so a text post never stretches to match a photo post beside it. */
+.v3-classifieds .cf-feed .cf-post { align-self:start; }
+.v3-classifieds .cf-feed[data-packed] { grid-auto-rows:1px; row-gap:0; }
+
+/* Facts sit under the title, photos keep a clear gap from the text. */
+.v3-classifieds .cf .cf-post .cf-detail { margin-block:8px 2px; }
+.v3-classifieds .cf .cf-post .cf-gallery { margin-block-start:12px; }
+.v3-classifieds .cf-post .cf-actions { margin-block-start:14px; }
+
+/* Totals live inside the reaction and comment buttons. */
+.v3-classifieds .cf-react-btn { display:inline-flex; align-items:center; justify-content:center; gap:3px; inline-size:auto; min-inline-size:44px; padding-inline:6px; }
+.v3-classifieds .cf-react-count { color:var(--v2-stage-cocoa); font:var(--v2-weight-bold) .8125rem/1 var(--font-body); font-variant-numeric:tabular-nums; }
+.v3-classifieds .cf-act-count { font-weight:var(--v2-weight-bold); font-variant-numeric:tabular-nums; }
+.v3-classifieds .cf-who-reacted { min-inline-size:44px; padding-inline:10px; }
+.v3-classifieds .cf-who-reacted[aria-expanded=true] { background:var(--v2-stage-cream); }
+.v3-classifieds .cf-post .cf-reactors { margin-block:4px 10px; }
+.v3-classifieds :is(.cf-bar, .cf-main) { scroll-margin-block-start:80px; }
+
+/* A packed card is about half the stage: labels give way to icons so the actions stay on one row. */
+.v3-classifieds .cf-feed[data-packed] .cf-act--quiet { min-inline-size:44px; padding-inline:0; }
+.v3-classifieds .cf-feed[data-packed] .cf-act--quiet .cf-act-label { position:absolute; inline-size:1px; block-size:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+@container (max-width:960px) {
+  .v3-classifieds .cf-feed[data-packed] .cf-actions:has(.cf-who-reacted) .cf-act--comment .cf-act-label { position:absolute; inline-size:1px; block-size:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+}
+
+/* Góc DOP is taller than most screens: it scrolls on its own, so the rules at the end stay reachable. */
+@media (min-width:1000px) {
+  .v3-classifieds .cf-rail { max-block-size:calc(100dvh - 120px); overflow:hidden auto; scrollbar-width:thin; border-radius:var(--v2-stage-radius-panel); }
+  .v3-classifieds .cf-rail button:focus-visible { outline-offset:-2px; }
+}
 @media (max-width:767px) {
   .storefront-content > .v3-classifieds.container { padding-block-end:calc(88px + env(safe-area-inset-bottom, 0px)); }
   .v3-classifieds .cf-act { min-inline-size:44px; min-block-size:44px; }
-  .v3-classifieds .cf-react-btn { inline-size:44px; block-size:44px; }
+  .v3-classifieds .cf-react-btn { inline-size:auto; block-size:44px; padding-inline:4px; }
+  .v3-classifieds .cf-post .cf-actions { margin-block-start:10px; }
+  .v3-classifieds .cf-actions:has(.cf-who-reacted) .cf-act--comment { padding-inline:4px; }
+  .v3-classifieds .cf-actions:has(.cf-who-reacted) .cf-act--comment .cf-act-label { position:absolute; inline-size:1px; block-size:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 }
 @media (max-width:379px) {
   .v3-classifieds .cf-actions { gap:0; }
