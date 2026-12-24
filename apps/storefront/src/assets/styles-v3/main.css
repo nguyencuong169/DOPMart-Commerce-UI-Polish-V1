@@ -25,6 +25,7 @@
 @import "./pages/catalog.css";
 @import "./components/commerce-artwork-layout.css";
 @import "./pages/commerce.css";
+@import "./pages/guest-checkout.css";
 @import "./pages/deals.css";
 @import "./pages/auth.css";
 

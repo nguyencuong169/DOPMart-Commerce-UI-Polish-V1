@@ -10,7 +10,7 @@ const server=vi.hoisted(()=>({request:vi.fn(),push:vi.fn()}));
 vi.mock('../src/services/customer',async()=>{const {ref}=await import('vue');return {remote:true,connected:ref(false),busy:ref(false),request:server.request};});
 vi.mock('../src/router',async()=>{const {ref}=await import('vue');return {router:{currentRoute:ref({name:'storefront',query:{}}),push:server.push}};});
 import { actions, claimGuestCart } from '../src/runtime/storefront';
-import { commerce } from '../src/stores/commerce';
+import { commerce, checkoutState } from '../src/stores/commerce';
 import { products } from '../src/stores/catalog';
 import { PRODUCTS } from './fixtures/catalog';
 import { connected } from '../src/services/customer';
@@ -61,9 +61,10 @@ describe('guest shopping and product navigation',()=>{
     server.request.mockImplementation(async(_path:string,method?:string,body?:{quantity:number})=>{if(method==='PUT'){quantity=body!.quantity;return {};}return quantity?[{productId:id,quantity}]:[];});
     expect(await claimGuestCart()).toBe(true);expect(commerce.cart[0].checked).toBe(false);
   });
-  it('sends a guest to sign in with a checkout return path',async()=>{
+  it('allows a guest to continue to checkout',async()=>{
     await actions.addToCart(products[0].id);actions.proceedToCheckout();
-    expect(server.push).toHaveBeenCalledWith({name:'login',query:{redirect:'/checkout'}});
+    expect(checkoutState.view).toBe('checkout');
+    expect(server.push).not.toHaveBeenCalledWith({name:'login',query:{redirect:'/checkout'}});
   });
   it('validates local storage and bounds quantity against stock',()=>{
     fakeStorage.setItem(GUEST_CART_KEY,JSON.stringify([{id:'p1',qty:200,stock:120},{id:'bad',qty:-3,stock:5}]));

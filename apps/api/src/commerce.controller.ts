@@ -1,3 +1,4 @@
+import { isGuestCustomer, isGuestEmail, guestIdentity, guestKey, guestLines, guestDelivery, guestReceipt, GUEST_PICKUP_ADDRESS } from './guest-checkout';
 import { createGroupMemberSnapshot, groupAllocationFor, compatibilityGroupItems, type PlannedGroupSelection } from './group-member-allocation';
 import { prepaidOrderAmounts } from './prepaid-domain';
 import { debitPrepaid, preparePrepaid, prepaidReviewRequired, refundPrepaid } from './prepaid-settlement';
@@ -324,7 +325,7 @@ export class CustomerController {
   @Post("register") async register(@Body() b: any) {
     const email = str(b?.email).toLowerCase(),
       password = str(b?.password, 128);
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 12)
+    if (isGuestEmail(email) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || password.length < 12)
       throw new BadRequestException("Invalid email or password");
     const name = str(b?.name, 200);
     try {
@@ -344,7 +345,7 @@ export class CustomerController {
       where: { email: str(b?.email).toLowerCase() },
     });
     if (
-      !c?.passwordHash ||
+      !c?.passwordHash || isGuestCustomer(c.id) ||
       !verifyPassword(str(b?.password, 128), c.passwordHash)
     )
       throw new UnauthorizedException();
@@ -367,7 +368,7 @@ export class CommerceController {
     const s = await this.db.customerSession.findUnique({
       where: { hash: digest(h.slice(7)) },
     });
-    if (!s || s.expiresAt <= new Date()) throw new UnauthorizedException();
+    if (!s || isGuestCustomer(s.customerId) || s.expiresAt <= new Date()) throw new UnauthorizedException();
     return s.customerId;
   }
   @Get("notification-preferences") async preferences(@Headers("authorization") h?: string) {
@@ -733,6 +734,13 @@ export class CommerceController {
       : cart;
     if (b?.productIds && selectedCart.length !== new Set(b.productIds).size)
       throw new ConflictException("Invalid cart selection");
+    return this.planCartRows(tx, selectedCart, b);
+  }
+
+  private async planCartRows(tx:Prisma.TransactionClient, selectedCart: Array<{
+    productId:string;unitId:string;quantity:number;
+    product: Prisma.ProductGetPayload<{include:{partnerStore:true;units:true}}> | null;
+  }>, b: any = {}) {
     const now = new Date();
     const managed = new Map<string, number>();
     const lines: {
@@ -752,7 +760,7 @@ export class CommerceController {
         managed.set(id, (managed.get(id) ?? 0) + i.quantity);
         continue;
       }
-      if (!i.product.active || i.product.category === "combo")
+      if (!i.product || !i.product.active || i.product.category === "combo")
         throw productUnavailable();
       if (i.product.partnerStore && !partnerStoreIsOpen(i.product.partnerStore, now))
         throw storeClosed();
@@ -1627,6 +1635,76 @@ export class CommerceController {
       return showPersonalOrder({...row,groupOrder:group?{id:group.id,name:group.name,ownerId:group.ownerId,inviteCode:group.inviteCode,...groupAllocationFor(group,row)}:null});
     });
   }
+  private async guestPlan(tx: Prisma.TransactionClient, input: unknown) {
+    const rows=guestLines(input);
+    const products=await tx.product.findMany({where:{id:{in:rows.filter(r=>managedComboId(r.productId)===null).map(r=>r.productId)}},
+      include:{partnerStore:true,units:true}});
+    const map=new Map(products.map(p=>[p.id,p]));
+    if(rows.some(r=>managedComboId(r.productId)!==null&&r.unitId))throw productUnavailable();
+    const plan=await this.planCartRows(tx,rows.map(r=>({...r,product:map.get(r.productId)??null})));
+    // Linked stores operate their own fulfillment; DOP pickup/delivery must never
+    // claim to fulfill a partner's items. Sign-in preserves their existing flow.
+    const partner=await tx.product.findFirst({where:{id:{in:[...plan.deductions.keys()]},partnerStoreId:{not:null}},select:{id:true}});
+    if(partner)throw new BadRequestException({code:'GUEST_PARTNER_LOGIN',message:'Món của gian hàng liên kết cần đăng nhập để đặt hàng.'});
+    if(plan.subtotal>2000000000)throw new BadRequestException('Giá trị đơn đặt nhanh vượt giới hạn.');
+    const totals=quote(plan.subtotal,null);
+    const items=rows.map(row=>{
+      const combo=managedComboId(row.productId);
+      const snapshot=combo!==null?plan.snapshots.find(c=>c.comboId===combo):undefined;
+      const product=map.get(row.productId);
+      const unit=product?resolveSaleUnit(product,row.unitId):null;
+      return {...row,name:snapshot?.name??product?.name??row.productId,unitName:snapshot?'Combo':unit?.name??'',unitPrice:snapshot?.unitPrice??unit?.price??0};
+    });
+    return {plan,totals,items};
+  }
+
+  @Post("guest/quote") async guestQuote(@Body() b:any) {
+    const key=guestKey(b?.key);
+    return this.db.$transaction(async tx=>{
+      const {plan,totals,items}=await this.guestPlan(tx,b?.lines);
+      return {...totals,items,reviewToken:checkoutReviewToken(key,plan,null,totals)};
+    },{isolationLevel:"RepeatableRead"});
+  }
+
+  @Post("guest/checkout") async guestCheckout(@Body() b:any) {
+    const key=guestKey(b?.key);
+    // The 256-bit capability is never returned or stored in plaintext. The same key
+    // replays a completed order without exposing address, phone, or another user's order.
+    const guest=guestIdentity(key);
+    const where={customerId_checkoutKey:{customerId:guest.id,checkoutKey:key}};
+    const existing=()=>this.db.order.findUnique({where,select:{id:true,total:true,status:true,address:true}});
+    const prior=await existing();
+    if(prior)return guestReceipt(prior);
+    const delivery=guestDelivery(b?.delivery);
+    try{
+      return await this.db.$transaction(async tx=>{
+        const prior=await tx.order.findUnique({where,select:{id:true,total:true,status:true,address:true}});
+        if(prior)return guestReceipt(prior);
+        const {plan,totals}=await this.guestPlan(tx,b?.lines);
+        if(typeof b?.reviewToken!=='string')throw new ConflictException({code:'CHECKOUT_REVIEW_REQUIRED',message:'Vui lòng kiểm tra lại đơn hàng.'});
+        assertCheckoutReview(b,totals.total,checkoutReviewToken(key,plan,null,totals));
+        const identity=await tx.customer.upsert({where:{id:guest.id},create:guest,update:{}});
+        if(identity.email!==guest.email||identity.passwordHash)throw new ConflictException('Không thể tiếp nhận đơn đặt nhanh.');
+        const order=await tx.order.create({data:{
+          customerId:guest.id,checkoutKey:key,sourceChannel:DOP_APP_ORDER_SOURCE,
+          recipient:delivery.recipient,phone:delivery.phone,address:delivery.address,payment:'cod',
+          ...totals,items:{create:plan.lines},combos:{create:plan.snapshots},
+        }});
+        for(const [id,qty] of plan.managed)await tx.combo.update({where:{id},data:{quantitySold:{increment:qty}}});
+        await reserveInventory(tx,plan.deductions);
+        await notifyOrderPlaced(tx,order);
+        return guestReceipt(order);
+      },{isolationLevel:"Serializable"});
+    }catch(e){
+      const code=(e as {code?:string})?.code;
+      if(code==='P2002'||code==='P2034'){
+        const prior=await existing();if(prior)return guestReceipt(prior);
+        throw new ConflictException({code:'CHECKOUT_REVIEW_REQUIRED',message:'Đơn hàng đã thay đổi. Vui lòng thử lại.'});
+      }
+      throw e;
+    }
+  }
+
   @Post("checkout") async checkout(
     @Headers("authorization") h: string,
     @Body() b: any,
@@ -1815,6 +1893,7 @@ export class CommerceAdminController {
       amountDue: (('status' in ops?ops.status:order.status)==='cancelled')
         ?0:Math.max(0,(ops.total??order.total)-order.prepaidAmount),
       partialFulfillment:sellerOrders.some(p=>p.managedBySeller),
+      guestFulfillment:isGuestCustomer(order.customerId)?(order.address===GUEST_PICKUP_ADDRESS?"pickup":"delivery"):null,
       items: items.filter(item=>!sellerOrders.length||ids.has(item.sellerOrderId??'')).map(({ product, ...item }) => ({
         ...item,
         imagePath: orderItemImage({ ...item, product }),
@@ -1866,7 +1945,9 @@ export class CommerceAdminController {
           const event=status==='shipping'||status==='cancelled' ? {kind:status,sellerName:'DOP Mart'} as const : undefined;
           return {ok:true,groupId:await refreshParentOrder(tx,id,event)};
         }
-        if ((expectedStatus !== undefined && o.status !== expectedStatus) || !transition(o.status, status))
+        const pickup=isGuestCustomer(o.customerId)&&o.address===GUEST_PICKUP_ADDRESS;
+        const allowed=pickup&&o.status==='confirmed'?(status==='completed'||status==='cancelled'):transition(o.status,status);
+        if ((expectedStatus !== undefined && o.status !== expectedStatus) || !allowed)
           throw orderChanged();
         const r = await tx.order.updateMany({
           where: { id, status: o.status },

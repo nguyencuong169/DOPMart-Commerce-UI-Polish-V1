@@ -1,3 +1,4 @@
+import { GUEST_CUSTOMER_PREFIX } from './guest-checkout';
 import { BadRequestException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { dopOrderSource } from './dop-order-scope';
@@ -63,6 +64,7 @@ export async function loadAdminCustomerWorklist(db: Prisma.TransactionClient, in
              WHEN o.completed >= ${THRESHOLD_REGULAR} THEN 'reg' ELSE 'under3' END AS tier
       FROM "Customer" c
       LEFT JOIN order_counts o ON o."customerId" = c.id
+      WHERE NOT starts_with(c.id, ${GUEST_CUSTOMER_PREFIX})
     ), search_scope AS (
       SELECT * FROM customers c ${keyword}
     ), filtered AS (

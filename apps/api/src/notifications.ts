@@ -1,3 +1,4 @@
+import { isGuestCustomer } from './guest-checkout';
 import { BadRequestException } from "@nestjs/common";
 import type { Prisma } from "@prisma/client";
 import type { PrismaService } from "./prisma.service";
@@ -78,6 +79,7 @@ async function notifyOrderCustomers(
   title: string,
   body: string,
 ) {
+  if(isGuestCustomer(order.customerId))return;
   const customerIds = new Set([order.customerId, ...(group?.members.map(m => m.customerId) ?? [])]);
   const financial = await prepaidOrderCopy(tx, order, kind);
   await tx.customerNotification.createMany({

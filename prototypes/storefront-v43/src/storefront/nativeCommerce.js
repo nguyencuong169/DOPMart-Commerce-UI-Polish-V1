@@ -1,3 +1,7 @@
+import GuestCheckoutPanel from '../../../../apps/storefront/src/components/checkout/GuestCheckoutPanel.vue'
+import { readGuestAttempt, subtractGuestOrder } from '../../../../apps/storefront/src/utils/guestCheckout.ts'
+import { readGuestCart,writeGuestCart } from '../../../../apps/storefront/src/utils/guestCart.ts'
+import '../styles/guest-checkout.css'
 import { sellerOrderFromSearch, sellerOrderLinkId } from '../../../../apps/storefront/src/utils/notificationDestination.ts'
 import { captureCartArt } from './cartProductFlight'
 // V43 presentation stays in its own drawer and form components. The server owns prices, stock and status.
@@ -876,6 +880,16 @@ export function createNativeCommerce({api,panel,go,registerSellerLeave,deferSell
   if(pending?.groupId)return notify('Hãy kiểm tra kết quả lần đặt trước trong đúng giỏ hàng.')
   if(checkoutScope&&checkoutScope!=='personal'){codeVoucherReset();draft={}}
   checkoutScope='personal'
+  if(!api.token()||readGuestAttempt(sessionStorage))return sequence('checkout',async current=>{
+   try{
+    rows=await api.cartRows();if(!current())return;syncCartSelection()
+    const selected=chosenRows().map(row=>({productId:row.productId,unitId:row.unitId??'',quantity:row.quantity,name:label(row),unitName:row.unitName,unitPrice:price(row),partner:Boolean(sellerOf(row)),image:findItem(row.productId,row.unitId)?.image}))
+    render('Đặt hàng nhanh',h(GuestCheckoutPanel,{rows:selected,apiBase:api.sellerBase,ready:true,
+     onLogin:()=>requireUser(()=>checkout()),onBack:()=>cart(),onBrowse:()=>{go('shelf')},
+     onPurchased:lines=>{if(!api.token()){writeGuestCart(localStorage,subtractGuestOrder(readGuestCart(localStorage),lines));void refreshCount()}}
+    }),null,'cart',{layer:'checkout'})
+   }catch(e){if(current())render('Đặt hàng nhanh',notice(e,()=>checkout()),null,'cart',{layer:'checkout'})}
+  })
   return requireUser(()=>sequence('checkout',async current=>{
    try{
     if(pending)return showPayment()

@@ -22,7 +22,7 @@ function resolveTrustProxy(raw?: string): boolean | number {
 }
 
 const AUTH_POST = /^\/api\/(auth\/(login|refresh)|customer\/(login|register))\/?$/i;
-const CHECKOUT_OR_PREPAID_POST = /^\/api\/commerce\/(checkout|quote|group-orders\/[^/]+\/(checkout|quote)|prepaid\/(purchases|claim|claim-preview))\/?$/i;
+const CHECKOUT_OR_PREPAID_POST = /^\/api\/commerce\/(checkout|quote|guest\/(checkout|quote)|group-orders\/[^/]+\/(checkout|quote)|prepaid\/(purchases|claim|claim-preview))\/?$/i;
 const UPLOAD_POST = /^\/api\/(commerce\/classifieds\/[^/]+\/images|seller\/products\/(import\/(preview|commit)|[^/]+\/image)|admin\/(products\/import-row|(products|categories)\/[^/]+\/images))\/?$/i;
 const SSE_GET = /^\/api\/(commerce\/(notifications\/events|group-orders\/[^/]+\/events)|admin\/notifications\/events)\/?$/i;
 
@@ -42,6 +42,7 @@ async function bootstrap(){
  const authLimiter=new RateLimiter(10,60_000,10_000,'reject');
  // Many coworkers may share an office NAT. Keep auth strict, but bound aggregate
  // commerce bursts without blocking ordinary group shopping or bulk imports.
+ const guestCheckoutLimiter=new RateLimiter(30,60_000,10_000,'reject');
  const checkoutLimiter=new RateLimiter(180,60_000,10_000,'evict');
  const uploadLimiter=new RateLimiter(180,60_000,10_000,'evict');
  const sseLimiter=new RateLimiter(180,60_000,10_000,'evict');
@@ -54,6 +55,7 @@ async function bootstrap(){
    res.setHeader('Cache-Control','no-store');
    const ip = clientIp(req);
    if(req.method==='POST'&&AUTH_POST.test(req.path)&&!authLimiter.take(ip))return rejectTooMany(res);
+   if(req.method==='POST'&&/^\/api\/commerce\/guest\/checkout\/?$/i.test(req.path)&&!guestCheckoutLimiter.take(ip))return rejectTooMany(res);
    if(req.method==='POST'&&CHECKOUT_OR_PREPAID_POST.test(req.path)&&!checkoutLimiter.take(ip))return rejectTooMany(res);
    if(req.method==='POST'&&UPLOAD_POST.test(req.path)&&!uploadLimiter.take(ip))return rejectTooMany(res);
    if(req.method==='GET'&&SSE_GET.test(req.path)&&!sseLimiter.take(ip))return rejectTooMany(res);

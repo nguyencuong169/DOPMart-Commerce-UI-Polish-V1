@@ -1,0 +1,84 @@
+/* This version owns its guest checkout presentation. */
+
+#drawer:has(.guest-checkout-layout,.guest-checkout-success) { --gc-paper:var(--base); --gc-ink:var(--on-brand); --gc-muted:var(--secondary); --gc-line:var(--divider); --gc-accent:var(--on-brand); --gc-on-action:var(--va-ink-pill,var(--base)); --gc-soft:var(--control-fill); --gc-radius:14px; color:var(--gc-ink); }
+#drawer .guest-checkout-layout { display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.85fr);gap:12px;align-items:start; }
+#drawer .guest-checkout-main {display:grid;gap:12px;min-width:0}
+#drawer :is(.guest-checkout-card,.guest-checkout-banner,.guest-checkout-success) {min-width:0;background:var(--gc-paper);border:1px solid var(--gc-line);border-radius:var(--gc-radius);padding:clamp(14px,2vw,24px);display:grid;gap:14px}
+#drawer .guest-checkout-banner {display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--control-fill);color:var(--on-brand)}
+#drawer .guest-kicker {font-size:.75rem;font-weight:750;letter-spacing:.07em;color:var(--on-brand);margin:0 0 5px}
+#drawer h2 {margin:0;font:750 clamp(1.05rem,2vw,1.3rem) Be, sans-serif;line-height:1.2;color:inherit}
+#drawer .guest-checkout-banner p:not(.guest-kicker) {color:inherit;margin:5px 0 0;font-size:.88rem;line-height:1.4}
+#drawer .guest-step {display:inline-grid;place-items:center;margin-inline-end:6px;font-size:.75rem;min-width:26px;min-height:26px;border-radius:999px;color:var(--gc-accent);background:var(--gc-soft);vertical-align:middle}
+#drawer :is(.guest-methods,.guest-floor) {border:0;padding:0;margin:0;min-width:0;display:grid;gap:9px}
+#drawer .guest-methods {grid-template-columns:repeat(2,minmax(0,1fr))}
+#drawer .guest-methods label {display:flex;align-items:center;gap:10px;padding:12px;min-width:0;border:1px solid var(--gc-line);border-radius:var(--gc-radius);cursor:pointer;background:var(--gc-paper)}
+#drawer .guest-methods label[data-selected=true],#drawer .guest-floor label[data-selected=true] {border-color:var(--gc-accent);background:var(--gc-soft)}
+#drawer :is(.guest-methods,.guest-floor) input {accent-color:var(--gc-accent);flex:none;width:18px;height:18px;margin:0}
+#drawer .guest-method-icon {display:grid;place-items:center;flex:none;color:var(--gc-accent)}
+#drawer .guest-methods label span:last-child {min-width:0}
+#drawer .guest-methods b {display:block;font-weight:750}
+#drawer small {color:var(--gc-muted);font-size:.78rem;line-height:1.35}
+#drawer .guest-methods small {display:block;margin-top:4px}
+#drawer .guest-fields {display:grid;gap:11px;grid-template-columns:repeat(2,minmax(0,1fr));border-block-start:1px solid var(--gc-line);padding-block-start:14px}
+#drawer .guest-fields h2,#drawer .guest-fields .guest-floor,#drawer .guest-fields label:has(textarea),#drawer .guest-fields .guest-error {grid-column:1/-1}
+#drawer .guest-fields label:not(.guest-floor label) {display:grid;gap:5px;min-width:0;font-size:.88rem;font-weight:750}
+#drawer .guest-fields .guest-field-caption {display:flex;align-items:baseline;gap:5px;color:var(--gc-ink)}
+#drawer .guest-field-caption em {font-style:normal;color:var(--gc-accent)}
+#drawer .guest-field-caption small {margin-inline-start:auto;font-weight:400}
+#drawer .guest-fields :is(input:not([type=radio]),textarea) {box-sizing:border-box;padding:10px 12px;border:1px solid var(--gc-line);border-radius:10px;min-height:44px;width:100%;min-width:0;background:var(--gc-paper);color:var(--gc-ink);font:inherit;font-weight:400}
+#drawer .guest-fields input::placeholder,#drawer .guest-fields textarea::placeholder {color:var(--gc-muted)}
+#drawer .guest-floor {grid-template-columns:repeat(2,minmax(0,1fr))}
+#drawer .guest-floor legend {font-size:.88rem;font-weight:750;margin-bottom:6px}
+#drawer .guest-floor label {display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border:1px solid var(--gc-line);border-radius:10px;font-weight:750}
+#drawer .guest-payment {display:grid;gap:3px;background:var(--gc-soft);color:var(--gc-ink);padding:12px;border-radius:10px}
+#drawer .guest-payment span {font-size:.82rem;color:var(--gc-muted)}
+#drawer .guest-summary h2 {display:flex;justify-content:space-between;align-items:center;gap:8px}
+#drawer .guest-items {list-style:none;display:grid;gap:9px;margin:0;padding:0;max-height:390px;overflow:auto}
+#drawer .guest-items li {display:flex;align-items:center;gap:8px;padding-block:8px;border-block-end:1px solid var(--gc-line);min-width:0}
+#drawer .guest-items img {width:44px;height:44px;object-fit:contain;background:var(--gc-soft);border-radius:10px;flex:none}
+#drawer .guest-items li span {flex:1;min-width:0;overflow-wrap:anywhere;font-size:.88rem}
+#drawer .guest-items li small {display:block}
+#drawer .guest-items li strong {flex:none;white-space:nowrap;font-variant-numeric:tabular-nums;font-size:.88rem}
+#drawer .guest-totals {display:grid;gap:7px}
+#drawer .guest-totals p {display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:0}
+#drawer .guest-grand {border-block-start:1px solid var(--gc-line);padding-top:12px;font-weight:750}
+#drawer .guest-grand strong {font-size:1.35rem;color:var(--gc-accent)}
+#drawer :is(.guest-primary,.guest-secondary) {display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--gc-line);font:inherit;font-weight:750;cursor:pointer;text-align:center}
+#drawer .guest-primary {background:var(--gc-accent);color:var(--gc-on-action);border-color:var(--gc-accent)}
+#drawer .guest-secondary {background:var(--gc-paper);color:var(--gc-ink)}
+#drawer .guest-primary:disabled {opacity:.55;cursor:not-allowed}
+#drawer :is(button,input,textarea):focus-visible {outline:2px solid var(--on-brand);outline-offset:2px}
+#drawer :is(.guest-summary-help,.guest-error) {font-size:.82rem;margin:0;line-height:1.4;color:var(--gc-muted)}
+#drawer .guest-error {color:var(--control-warning,var(--on-brand));font-weight:750}
+#drawer .guest-checkout-success {max-width:570px;margin-inline:auto;text-align:center;justify-items:center;padding:clamp(20px,4vw,36px)}
+#drawer .guest-success-mark {display:grid;place-items:center;width:54px;height:54px;border-radius:50%;background:var(--gc-soft);color:var(--gc-accent);font-size:1.8rem;font-weight:750}
+#drawer .guest-receipt-code {display:grid;gap:8px;width:100%;overflow-wrap:anywhere;padding:12px;background:var(--gc-soft);border-radius:var(--gc-radius)}
+@media(max-width:760px) {
+ #drawer .guest-checkout-layout {grid-template-columns:minmax(0,1fr)}
+ #drawer .guest-methods {grid-template-columns:minmax(0,1fr)}
+ #drawer .guest-fields {grid-template-columns:minmax(0,1fr)}
+ #drawer .guest-checkout-banner {align-items:flex-start}
+ #drawer .guest-checkout-banner button {flex:none}
+}
+#drawer .guest-checkout-layout { width:100%; }
+
+#drawer :is(.guest-methods,.guest-floor) input[type=radio] { appearance:none;display:inline-grid;place-content:center;box-sizing:border-box;border:1px solid var(--gc-muted);border-radius:50%;background:var(--gc-paper); }
+#drawer :is(.guest-methods,.guest-floor) input[type=radio]:checked { border:2px solid var(--gc-accent); }
+#drawer :is(.guest-methods,.guest-floor) input[type=radio]:checked::after { content:"";width:8px;height:8px;border-radius:50%;background:var(--gc-accent); }
+#drawer .guest-checkout-banner p:not(.guest-kicker), #drawer .guest-summary-help { text-wrap:pretty; }
+@media(max-width:760px) {
+ #drawer :is(.guest-checkout-card,.guest-checkout-banner) { padding:12px;gap:10px; }
+ #drawer .guest-methods label { padding:10px; }
+ #drawer .guest-summary .guest-secondary { min-height:44px; }
+ #drawer .guest-payment { gap:1px;padding:9px 11px; }
+}
+#drawer:has(.guest-checkout-layout,.guest-checkout-success) .purchase-steps { display:none; }
+
+@media(max-width:760px) {
+ #drawer .guest-checkout-banner {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 9px;}
+ #drawer .guest-checkout-banner > div {display:contents;}
+ #drawer .guest-checkout-banner .guest-kicker {grid-column:1;grid-row:1;margin:0;}
+ #drawer .guest-checkout-banner h2 {grid-column:1;grid-row:2;}
+ #drawer .guest-checkout-banner p:not(.guest-kicker) {grid-column:1/-1;grid-row:3;margin:2px 0 0;}
+ #drawer .guest-checkout-banner button {grid-row:1/3;grid-column:2;align-self:center;}
+}

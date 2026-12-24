@@ -647,8 +647,7 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id));
             v-if="customer.remote && !customer.connected.value"
             class="purchase-note checkout210-guest"
           >
-            <LockKeyhole :size="17" aria-hidden="true" /> Đăng nhập ở bước tiếp
-            theo. Giỏ hàng của bạn vẫn được giữ lại.
+            <LockKeyhole :size="17" aria-hidden="true" /> {{ v2 && !v3 ? 'Đăng nhập ở bước tiếp theo. Giỏ hàng của bạn vẫn được giữ lại.' : 'Đặt nhanh không cần đăng nhập cho món DOP Mart. Đăng nhập để đặt món gian hàng liên kết hoặc dùng ví voucher.' }}
           </p>
           <div
             v-if="enriched.length && !selected.length"

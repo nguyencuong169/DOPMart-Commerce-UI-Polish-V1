@@ -220,7 +220,7 @@ function selectOnlyCartItem(id:string){commerce.cart.forEach(i=>i.checked=i.id==
 function toggleCartItemCheck(id:string){const item=commerce.cart.find(i=>i.id===id);if(item)item.checked=!item.checked;persist();}
 function toggleAllCartChecks(){const all=commerce.cart.every(i=>i.checked);commerce.cart.forEach(i=>i.checked=!all);persist();}
 function totals(){return calculateCartTotals(commerce.cart,products,checkoutState.coupon);}
-function proceedToCheckout(){if(v2&&personalCartStatus.value!=='ready')return;if(!totals().selectedItems.length){showToast('Vui lòng chọn sản phẩm để thanh toán');return;}if(customer.remote&&!customer.connected.value){void router.push({name:'login',query:{redirect:'/checkout'}});return;}switchView('checkout');}
+function proceedToCheckout(){if(v2&&personalCartStatus.value!=='ready')return;if(!totals().selectedItems.length){showToast('Vui lòng chọn sản phẩm để thanh toán');return;}if(typeof __STOREFRONT_DESIGN__!=='undefined'&&__STOREFRONT_DESIGN__==='v2'&&customer.remote&&!customer.connected.value){void router.push({name:'login',query:{redirect:'/checkout'}});return;}switchView('checkout');}
 function applyCouponCode(_code:string){showToast('Nhập voucher tại trang thanh toán');}
 function closeModal(_id?:string){modalState.active=null;modalState.mode=null;}
 

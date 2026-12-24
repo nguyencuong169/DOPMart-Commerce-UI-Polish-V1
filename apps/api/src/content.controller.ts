@@ -1,3 +1,4 @@
+import { GUEST_CUSTOMER_PREFIX } from './guest-checkout';
 import { availablePublicVouchers, voucherUsage } from './voucher-catalog';
 import { adminManagedStock } from './admin-managed-stock';
 import { dopOrderScope, dopOrderSource, dopOrderItemFilter } from './dop-order-scope';
@@ -167,6 +168,7 @@ export class ContentAdminController {
   @RequireRoles('SUPER_ADMIN', 'STORE_MANAGER', 'SALES_STAFF')
   customers() {
     return this.db.customer.findMany({
+      where:{NOT:{id:{startsWith:GUEST_CUSTOMER_PREFIX}}},
       select: { id: true, name: true, email: true, phone: true, _count: { select: { orders: { where: dopOrderScope } } } },
       take: 100, orderBy: { id: 'asc' },
     });
@@ -211,7 +213,7 @@ export class ContentAdminController {
     const chartPeriod = dateRange(chartFromRaw,chartToRaw,10);
     const [products, customers, counts, dailyRows, revenue] = await this.db.$transaction([
       this.db.product.count({ where: { active: true, ...adminManagedStock } }),
-      this.db.customer.count(),
+      this.db.customer.count({where:{NOT:{id:{startsWith:GUEST_CUSTOMER_PREFIX}}}}),
       this.db.$queryRaw<{count:number}[]>`SELECT count(*)::int count FROM ${dopOrderSource} o WHERE ${dateScope(Prisma.sql`o."createdAt"`,period)}`,
       financialQuery(this.db,chartPeriod),
       financialQuery(this.db,period),

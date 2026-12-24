@@ -9,7 +9,7 @@ import {parsePrepaidGiftFragment,prepaidGiftPath} from '../utils/prepaidCards';
 const HomePage = () => import('@storefront-home.vue');
 const AccountPage = () => import('../pages/AccountPage.vue');
 const CartPage = () => import('../pages/CartPage.vue');
-const CheckoutPage = () => import('../pages/CheckoutPage.vue');
+const CheckoutPage = () => import('../pages/CheckoutEntryPage.vue');
 const OrdersPage = () => import('../pages/OrdersPage.vue');
 const LoginPage = () => import('../pages/LoginPage.vue');
 const DealsPage = () => import('../pages/DealsPage.vue');
@@ -103,7 +103,8 @@ router.beforeEach(async to=>{
     return false;
   }
   if(remote)await restoreSession();
-  const customerOnly=['account','orders','checkout','group-order','seller'].includes(String(to.name))
+  const customerOnly=['account','orders','group-order','seller'].includes(String(to.name))
+    || (__STOREFRONT_DESIGN__ === 'v2' && to.name==='checkout')
     || (!groupStage && to.name==='group-orders');
   return remote&&customerOnly&&!connected.value?{name:'login',query:{redirect:to.fullPath}}:true;
 });

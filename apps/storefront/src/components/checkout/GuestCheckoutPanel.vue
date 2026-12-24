@@ -1,0 +1,139 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { formatMoney } from '../../utils/formatMoney';
+import { guestRequest, newGuestKey, pendingGuestKey, guestReceiptKey, plainGuestLines, readGuestAttempt, readGuestReceipt,
+  type GuestDisplayLine, type GuestAttempt, type GuestQuote, type GuestReceipt } from '../../utils/guestCheckout';
+const props=defineProps<{rows:GuestDisplayLine[];apiBase:string;ready:boolean}>();
+const emit=defineEmits<{login:[];back:[];browse:[];purchased:[lines:GuestAttempt['lines']]}>();
+const attempt=ref<GuestAttempt|null>(readGuestAttempt(sessionStorage));
+const key=ref(attempt.value?.key??newGuestKey());
+const method=ref<'pickup'|'delivery'>('pickup');
+const name=ref(''), phone=ref(''), floor=ref<'14'|'20'|''>(''), note=ref('');
+const quote=ref<GuestQuote|null>(null), receipt=ref<GuestReceipt|null>(attempt.value?null:readGuestReceipt(sessionStorage));
+const quoteBusy=ref(false), sending=ref(false), error=ref(''), quoteError=ref('');
+const rows= computed(()=>props.rows);
+const displayRows=computed(()=>rows.value.map(row=>{
+  const verified=quote.value?.items?.find(i=>i.productId===row.productId&&i.unitId===row.unitId);
+  return verified?{...row,...verified}:row;
+}));
+const partner=computed(()=>rows.value.some(r=>r.partner));
+const lines=computed(()=>plainGuestLines(rows.value));
+const fingerprint=computed(()=>JSON.stringify(lines.value));
+const phoneValid=computed(()=>!phone.value.trim()||(/^[+0-9(). -]+$/.test(phone.value)&&phone.value.replace(/\D/g,'').length>=8&&phone.value.replace(/\D/g,'').length<=15));
+const valid=computed(()=>method.value==='pickup'||Boolean(name.value.trim()&&floor.value&&phoneValid.value));
+let sequence=0, alive=true;
+async function refresh(){
+  const n=++sequence;
+  quote.value=null;quoteError.value='';quoteBusy.value=false;
+  if(!props.ready||!lines.value.length||partner.value||attempt.value||receipt.value)return;
+  quoteBusy.value=true;
+  try{
+    const result=await guestRequest<GuestQuote>(props.apiBase,'quote',{key:key.value,lines:lines.value});
+    if(alive&&n===sequence)quote.value=result;
+  }catch(e){
+    if(alive&&n===sequence)quoteError.value=e instanceof Error?e.message:'Không tải được tổng tiền.';
+  }finally{if(alive&&n===sequence)quoteBusy.value=false;}
+}
+watch([fingerprint,()=>props.ready,partner],()=>void refresh(),{immediate:true});
+onBeforeUnmount(()=>{alive=false;sequence++;});
+async function submit(){
+  if(sending.value||receipt.value)return;
+  if(!attempt.value){
+    if(!quote.value||!valid.value||partner.value||quoteBusy.value)return;
+    attempt.value={
+      key:key.value,lines:lines.value.map(r=>({...r})),
+      delivery:method.value==='pickup'?{method:'pickup'}:{method:'delivery',name:name.value.trim(),phone:phone.value.trim(),floor:floor.value as '14'|'20',note:note.value.trim()},
+      reviewToken:quote.value.reviewToken,expectedTotal:quote.value.total,
+    };
+    // Keep the exact submitted request only in the current tab until a definitive result.
+    // Stored before the request so refreshing after a lost response cannot duplicate an order.
+    try{sessionStorage.setItem(pendingGuestKey,JSON.stringify(attempt.value));}catch{
+      attempt.value=null;error.value='Trình duyệt không lưu được phiên đặt hàng. Hãy bật lưu trữ phiên hoặc đăng nhập.';return;
+    }
+  }
+  const sent=attempt.value;
+  sending.value=true;error.value='';
+  try{
+    const order=await guestRequest<GuestReceipt>(props.apiBase,'checkout',sent);
+    if(!alive)return; // A departed screen leaves the exact pending attempt recoverable.
+    sessionStorage.setItem(guestReceiptKey,JSON.stringify(order));
+    receipt.value=order;
+    // Clear the pending capability before consuming the basket: do not clear twice on replay.
+    sessionStorage.removeItem(pendingGuestKey);
+    attempt.value=null;
+    emit('purchased',sent.lines);
+  }catch(e){
+    if(!alive)return;
+    const status=(e as {status?:number})?.status;
+    if(status===400||status===409){
+      // Known rejection: retain key and contact values; require a fresh server quote.
+      key.value=sent.key;
+      if(sent.delivery.method==='delivery'){
+        method.value='delivery';name.value=sent.delivery.name;phone.value=sent.delivery.phone;floor.value=sent.delivery.floor;note.value=sent.delivery.note;
+      }
+      attempt.value=null;sessionStorage.removeItem(pendingGuestKey);
+      error.value=(e instanceof Error?e.message:'Đơn chưa được tạo.')+' Vui lòng kiểm tra lại.';
+      await refresh();
+    }else error.value='Chưa xác nhận được kết quả. Nhấn kiểm tra lại để tiếp tục đúng đơn này, không đặt trùng.';
+  }finally{sending.value=false;}
+}
+const copied=ref(false);
+async function copyCode(){if(receipt.value)try{await navigator.clipboard.writeText(receipt.value.id);copied.value=true;}catch{copied.value=false;}}
+function leaveReceipt(destination:'back'|'browse'){sessionStorage.removeItem(guestReceiptKey);receipt.value=null;if(destination==='back')emit('back');else emit('browse');}
+
+</script>
+<template>
+  <section v-if="receipt" class="guest-checkout-success" aria-live="polite">
+    <span class="guest-success-mark" aria-hidden="true">✓</span>
+    <p class="guest-kicker">ĐẶT HÀNG THÀNH CÔNG</p>
+    <h2>Đã nhận đơn của bạn!</h2>
+    <p>{{ receipt.method==='pickup' ? 'Lưu mã đơn và đưa cho DOP Mart khi đến lấy hàng.' : 'DOP Mart sẽ chuẩn bị đơn và giao đến vị trí bạn đã chọn.' }}</p>
+    <div class="guest-receipt-code"><small>Mã đơn hàng</small><strong>{{receipt.id}}</strong><button type="button" class="guest-secondary" @click="copyCode">{{ copied ? 'Đã sao chép' : 'Sao chép' }}</button></div>
+    <p>Tổng thanh toán khi nhận: <b>{{formatMoney(receipt.total)}}</b></p>
+    <button type="button" class="guest-primary" @click="leaveReceipt('browse')">Tiếp tục mua sắm</button>
+    <button type="button" class="guest-secondary" @click="leaveReceipt('back')">Về giỏ hàng</button>
+  </section>
+  <div v-else-if="attempt" class="guest-checkout-success" aria-live="polite">
+    <p class="guest-kicker">KIỂM TRA ĐƠN</p><h2>Đang xác nhận đơn đặt nhanh</h2>
+    <p>Giữ nguyên mã phiên và tổng tiền {{formatMoney(attempt.expectedTotal)}} để tránh đặt trùng.</p>
+    <p v-if="error" role="alert" class="guest-error">{{error}}</p>
+    <button type="button" class="guest-primary" :disabled="sending" @click="submit">{{sending?'Đang gửi…':'Kiểm tra lại đơn'}}</button>
+  </div>
+  <div v-else-if="!ready" class="guest-checkout-success" role="status">Đang tải giỏ hàng…</div>
+  <section v-else-if="!rows.length" class="guest-checkout-success">
+    <h2>Chưa có món để đặt</h2><button type="button" class="guest-primary" @click="emit('back')">Về giỏ hàng</button>
+  </section>
+  <section v-else class="guest-checkout-layout">
+    <div class="guest-checkout-main">
+      <div class="guest-checkout-banner"><div><p class="guest-kicker">CHECKOUT · ĐẶT NHANH</p><h2>Không cần tài khoản</h2><p>Đặt hàng trong vài thao tác. Đăng nhập để dùng voucher, thẻ và theo dõi đơn.</p></div><button type="button" class="guest-secondary" @click="emit('login')">Đăng nhập</button></div>
+      <div v-if="partner" class="guest-checkout-card" role="status"><h2>Món từ gian hàng liên kết</h2><p>Chủ gian hàng tự nhận và giao đơn. Đăng nhập để tiếp tục đúng quy trình của từng gian hàng, hoặc bỏ chọn các món đó.</p><button type="button" class="guest-primary" @click="emit('login')">Đăng nhập để đặt hàng</button></div>
+      <form v-else id="guest-order-form" class="guest-checkout-card" @submit.prevent="submit">
+        <h2><span class="guest-step">01</span> Hình thức nhận hàng</h2>
+        <fieldset class="guest-methods" aria-label="Hình thức nhận hàng">
+          <label :data-selected="method==='pickup'"><input v-model="method" name="guest-method" type="radio" value="pickup"><span class="guest-method-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 9h16l-1 12H5L4 9ZM9 9V6a3 3 0 0 1 6 0v3"/></svg></span><span><b>Tự đến lấy hàng</b><small>Nhận tại DOP Mart · không cần nhập thông tin</small></span></label>
+          <label :data-selected="method==='delivery'"><input v-model="method" name="guest-method" type="radio" value="delivery"><span class="guest-method-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg></span><span><b>DOP giao hàng</b><small>Tầng 14 hoặc 20 · miễn phí</small></span></label>
+        </fieldset>
+        <div v-if="method==='delivery'" class="guest-fields">
+          <h2><span class="guest-step">02</span> Thông tin giao hàng</h2>
+          <label for="guest-name"><span class="guest-field-caption">Tên người nhận <em aria-hidden="true">*</em></span><input id="guest-name" v-model.trim="name" required maxlength="120" autocomplete="name" placeholder="Tên đồng nghiệp"></label>
+          <label for="guest-phone"><span class="guest-field-caption">Số điện thoại <small>Không bắt buộc</small></span><input id="guest-phone" v-model.trim="phone" type="tel" inputmode="tel" maxlength="30" autocomplete="tel" :aria-invalid="!phoneValid" placeholder="Nhập số để DOP liên lạc"></label>
+          <p v-if="!phoneValid" class="guest-error" role="alert">Số điện thoại chưa hợp lệ.</p>
+          <fieldset class="guest-floor" aria-label="Vị trí nhận hàng"><legend>Vị trí nhận hàng *</legend><label v-for="option in ['14','20']" :key="option" :data-selected="floor===option"><input v-model="floor" name="guest-floor" type="radio" :value="option" required> Tầng {{option}}</label></fieldset>
+          <label for="guest-note"><span class="guest-field-caption">Ghi chú <small>Không bắt buộc</small></span><textarea id="guest-note" v-model.trim="note" maxlength="200" rows="2" placeholder="Phòng, bàn làm việc hoặc lời nhắn"></textarea></label>
+        </div>
+        <div class="guest-payment"><b>Thanh toán khi nhận hàng</b><span>COD · Không cần thanh toán trước</span></div>
+      </form>
+    </div>
+    <aside class="guest-checkout-card guest-summary">
+      <h2>Đơn hàng <small>{{rows.reduce((n,r)=>n+r.quantity,0)}} món</small></h2>
+      <ul class="guest-items"><li v-for="row in displayRows" :key="JSON.stringify([row.productId,row.unitId])"><img v-if="row.image" :src="row.image" alt="" width="44" height="44"><span><b>{{row.name}}</b><small>{{row.quantity}} × {{ row.unitName||'sản phẩm' }}</small></span><strong>{{formatMoney(row.unitPrice*row.quantity)}}</strong></li></ul>
+      <p v-if="quoteBusy" role="status">Đang kiểm tra giá và tồn kho…</p>
+      <div v-if="quote" class="guest-totals"><p><span>Tạm tính</span><b>{{formatMoney(quote.subtotal)}}</b></p><p><span>Phí giao hàng</span><b>0đ</b></p><p class="guest-grand"><span>Tổng thanh toán</span><strong>{{formatMoney(quote.total)}}</strong></p></div>
+      <p v-if="quoteError" class="guest-error" role="alert">{{quoteError}} <button type="button" class="guest-secondary" @click="refresh">Kiểm tra lại</button></p>
+      <p v-if="error" class="guest-error" role="alert">{{error}}</p>
+      <button v-if="!partner" type="submit" form="guest-order-form" class="guest-primary" :disabled="!quote||!valid||quoteBusy||sending">{{sending?'Đang đặt hàng…':'Xác nhận đặt hàng'}}</button>
+      <button type="button" class="guest-secondary" @click="emit('back')">Về giỏ hàng</button>
+      <p class="guest-summary-help">Đăng nhập không bắt buộc đối với đơn DOP Mart. Giá và tồn kho được kiểm tra trước khi đặt.</p>
+    </aside>
+  </section>
+</template>
