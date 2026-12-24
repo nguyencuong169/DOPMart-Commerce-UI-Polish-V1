@@ -129,6 +129,7 @@ const stageFlow=computed(()=>groupStage&&!!group.value?.isMember&&(group.value.s
 const roomWorkspace=computed(()=>stageRoom.value||stageFlow.value);
 // V1 and V3 use a read-only packing board after checkout. No stale cart
 // controls, checkout stepper or hidden member accordion remains.
+const placedV1=__STOREFRONT_DESIGN__==='v1';
 const placedBoardWidth=computed(()=>{const n=group.value?.memberAllocations?.length??group.value?.members?.length??0;return n<=2?"1040px":n===3?"1200px":"100%";});
 const placedBoard=computed(()=>__STOREFRONT_DESIGN__!=='v2' && !!group.value?.isMember && group.value.status==='ORDERED');
 const ownerCartRefreshError=ref(false),ownerCartRefreshing=ref(false);
@@ -529,21 +530,26 @@ onUnmounted(()=>{disposed=true;stopStream();setGroupPageStreamOwner(null);if(hea
           <button type="button" class="gs-button" aria-label="Sao chép link mời" @click="copyInvite"><Copy :size="16" aria-hidden="true"/> Sao chép</button>
         </div>
       </div>
-      <div v-if="placedBoard" class="gs-placed-board" :class="{'gs-placed-v3':packTones}" :style="{'--gs-placed-max':placedBoardWidth}">
+      <div v-if="placedBoard" class="gs-placed-board" :class="{'gs-placed-v3':packTones,'gs-placed-v1':placedV1}" :style="{'--gs-placed-max':placedBoardWidth}">
         <section class="gs-placed-overview" aria-labelledby="gs-placed-title">
+          <div class="gs-placed-left" :style="placedV1?undefined:{display:'contents'}">
           <div class="gs-placed-title">
               <p class="gs-placed-kicker"><Check :size="17" aria-hidden="true"/> ĐÃ ĐẶT HÀNG NHÓM</p>
               <h1 id="gs-placed-title" ref="placedHeading" tabindex="-1" class="commerce-page-title">{{group.name}}</h1>
               <div class="gs-placed-code"><span>Mã đơn</span><strong>{{group.orderId||group.order?.id||'—'}}</strong></div>
               <span class="sr-only" role="status">{{group.order?fulfillmentLabels[group.order.status]||group.order.status:'Đã đặt hàng'}}</span>
           </div>
+          <div id="gs-placed-members-slot" :hidden="!placedV1"></div>
+          </div>
+          <div class="gs-placed-summary" :style="placedV1?undefined:{display:'contents'}" :role="placedV1?'region':undefined" :aria-label="placedV1?'Thông tin đơn nhóm':undefined">
+          <h2 v-if="placedV1" class="gs-placed-summary-heading">Theo dõi đơn nhóm</h2>
           <div class="gs-placed-track">
             <div v-if="group.order" class="gs-placed-timeline-wrap" data-testid="group-order-status" :data-status="group.order.status">
               <OrderTracking :status="group.order.status" compact class="gs-placed-timeline"/>
             </div>
             <p v-else data-testid="group-order-status" class="gs-muted">Đã đặt hàng</p>
 
-            <div id="gs-placed-actions-slot" :hidden="!wide"></div>
+            <div v-if="!placedV1" id="gs-placed-actions-slot" :hidden="!wide"></div>
             <p v-if="ownerCartRefreshError" class="gs-cart-sync" role="status">Đơn đã đặt. Chưa đồng bộ được giỏ cá nhân.
               <button type="button" class="gs-link" :disabled="ownerCartRefreshing" @click="refreshOwnerCart">Làm mới giỏ</button>
             </p>
@@ -565,7 +571,11 @@ onUnmounted(()=>{disposed=true;stopStream();setGroupPageStreamOwner(null);if(hea
               </dl>
             </details>
           </aside>
+          <div v-if="placedV1" id="gs-placed-actions-slot"></div>
+          </div>
         </section>
+        <Teleport defer to="#gs-placed-members-slot" :disabled="!placedV1">
+        <div class="gs-placed-main" :style="placedV1?undefined:{display:'contents'}">
         <section v-if="sellerCommerce&&group.order?.sellerOrders?.length" class="gs-placed-sellers" aria-label="Trạng thái theo từng bên bán">
           <h2>Giao hàng theo từng bên bán</h2>
           <ul class="market-seller-quote">
@@ -582,7 +592,9 @@ onUnmounted(()=>{disposed=true;stopStream();setGroupPageStreamOwner(null);if(hea
           <div v-for="combo in group.order?.combos" :key="combo.comboId" class="gs-placed-fallback-line"><span>{{combo.name}} × {{combo.quantity}}</span><strong>{{formatMoney(combo.unitPrice*combo.quantity)}}</strong></div>
           <div v-for="(item,index) in placedFallbackItems" :key="item.productId+':'+index" class="gs-placed-fallback-line"><span>{{item.productNameAtSale||'Sản phẩm'}} · {{item.unitName||'Đơn vị'}} × {{item.quantity}}</span><strong v-if="item.unitPrice!=null">{{formatMoney(item.unitPrice*item.quantity)}}</strong></div>
         </section>
-            <Teleport defer to="#gs-placed-actions-slot" :disabled="!wide">
+        </div>
+        </Teleport>
+            <Teleport defer to="#gs-placed-actions-slot" :disabled="!wide&&!placedV1">
             <div class="gs-placed-actions">
               <RouterLink v-if="group.isOwner" :to="{name:'orders',query:{order:group.orderId||group.order?.id||undefined}}" class="gs-button gs-primary">Xem đơn hàng <ArrowRight :size="16" aria-hidden="true"/></RouterLink>
               <RouterLink v-else to="/products" class="gs-button gs-primary" @click="setShoppingMode('personal')">Tiếp tục mua sắm <ArrowRight :size="16" aria-hidden="true"/></RouterLink>
@@ -983,6 +995,41 @@ onUnmounted(()=>{disposed=true;stopStream();setGroupPageStreamOwner(null);if(hea
 .gs-placed-fallback-line strong { white-space:nowrap; }
 .gs-cart-sync { font-size:.83rem;color:var(--commerce-muted); }
 .gs-cart-sync .gs-link { min-height:30px;margin-inline-start:4px; }
+/* V1 placed order: one page heading, a packing workspace and a single
+   payment/tracking sidebar. Keep the normal page gutters on every screen. */
+.gs-placed-workspace :deep(.gs-inner) { padding-block-start:10px; }
+.gs-placed-v1 { grid-template-columns:minmax(0,1fr) minmax(300px,clamp(300px,27vw,396px));gap:clamp(14px,1.5vw,22px);align-items:start; }
+.gs-placed-v1 .gs-placed-overview { display:contents; }
+.gs-placed-v1 .gs-placed-left,.gs-placed-v1 .gs-placed-summary { min-width:0;padding:18px;border:1px solid var(--commerce-line);border-radius:var(--commerce-panel-radius);background:var(--commerce-paper); }
+.gs-placed-v1 .gs-placed-left { display:grid;grid-column:1;grid-row:1;gap:18px;align-content:start; }
+.gs-placed-v1 .gs-placed-title { align-self:start;gap:5px;padding:0 0 16px;border-bottom:1px solid var(--commerce-line); }
+.gs-placed-v1 .gs-placed-title h1 { font:var(--commerce-page-title-font);line-height:1.2; }
+.gs-placed-v1 .gs-placed-code { font-size:.84rem;gap:5px 8px; }
+.gs-placed-v1 .gs-placed-code strong { font-size:.84rem; }
+.gs-placed-v1 .gs-placed-summary { grid-column:2;grid-row:1;display:grid;align-content:start;gap:14px;position:sticky;top:calc(var(--commerce-sticky-height,70px) + 12px); }
+.gs-placed-v1 .gs-placed-summary-heading { margin:0;font:var(--commerce-panel-title-font); }
+/* Only the enclosing summary is a card; the status, total and disclosure
+   share its canvas and are divided by a single rule instead of inset cards. */
+.gs-placed-v1 .gs-placed-track { gap:8px; }
+.gs-placed-v1 .gs-placed-timeline-wrap :deep(.customer212-tracking) { background:transparent;border:0;border-radius:0;padding:0; }
+.gs-placed-v1 .gs-placed-payment { padding:14px 0 0;background:transparent;border:0;border-top:1px solid var(--commerce-line);border-radius:0;gap:8px; }
+.gs-placed-v1 .gs-placed-total { gap:4px; }
+.gs-placed-v1 .gs-placed-total strong { font-size:clamp(1.55rem,2vw,2rem); }
+.gs-placed-v1 .gs-placed-actions { display:grid;grid-template-columns:minmax(0,1fr);gap:8px; }
+.gs-placed-v1 .gs-placed-actions > .gs-button { width:100%;justify-content:center;min-height:46px;font-size:.9rem; }
+.gs-placed-v1 .gs-placed-main { min-width:0;display:grid;align-content:start;gap:14px; }
+.gs-placed-v1 #gs-placed-members-slot { min-width:0; }
+.gs-placed-v1 .gs-placed-sellers,.gs-placed-v1 .gs-placed-legacy { min-width:0;padding:0;border:0;border-radius:0;background:transparent; }
+@media(max-width:900px) {
+  .gs-placed-v1 { grid-template-columns:minmax(0,1fr);grid-template-rows:none;gap:14px; }
+  .gs-placed-v1 .gs-placed-left,.gs-placed-v1 .gs-placed-summary { padding:12px; }
+  .gs-placed-v1 .gs-placed-left { grid-column:1;grid-row:1;gap:14px; }
+  .gs-placed-v1 .gs-placed-title { padding-bottom:12px; }
+  .gs-placed-v1 .gs-placed-summary { grid-column:1;grid-row:2;position:static;gap:10px; }
+  .gs-placed-v1 .gs-placed-summary-heading { font-size:1rem; }
+  .gs-placed-v1 .gs-placed-payment { gap:5px;padding:10px 0 0; }
+  .gs-placed-v1 .gs-placed-total strong { font-size:1.45rem; }
+}
 .gs-placed-v3 .gs-placed-overview { border-color:var(--v2-stage-line);border-radius:var(--v2-stage-radius-panel); }
 .gs-placed-v3 .gs-placed-payment { background:var(--v2-stage-cream);border-color:var(--v2-stage-line);border-radius:var(--v2-stage-radius-input); }
 .gs-placed-v3 .gs-placed-total strong,.gs-placed-v3 .gs-placed-title h1,.gs-placed-v3 .gs-placed-kicker { color:var(--v2-stage-navy); }

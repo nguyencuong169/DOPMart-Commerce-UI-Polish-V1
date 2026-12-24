@@ -348,3 +348,73 @@ for(const width of [390,1440]){
     await expect(products.locator('.gma-v1-item')).toHaveCount(9);
   });
 }
+
+for(const width of [320,390,768,1440,1920,2560]){
+  test(`v1 order workspace header alignment and sidebar at ${width}`,async({page})=>{
+    await page.setViewportSize({width,height:900});
+    await fixture(page,1,false,'uneven',2);
+    await page.goto('/group-order/qa-group?ui=v1');
+    const member=page.getByRole('article',{name:'Phần hàng của Hương'});
+    const toggle=member.getByRole('button',{name:/Hương/});
+    await expect(toggle).toHaveAttribute('aria-expanded','true');
+    const summary=page.getByRole('region',{name:'Thông tin đơn nhóm'});
+    const main=page.locator('.gs-placed-left');
+    await expect(main.locator('.gs-placed-title')).toBeVisible();
+    await expect(main.getByTestId('group-member-allocations')).toBeVisible();
+    for(const prop of ['background-color','border-top-width','border-top-color','border-top-left-radius','padding-top','padding-left']){
+      expect(await main.evaluate((el,p)=>getComputedStyle(el).getPropertyValue(p),prop)).toEqual(await summary.evaluate((el,p)=>getComputedStyle(el).getPropertyValue(p),prop));
+    }
+    await expect(summary).toContainText('119.900đ');
+    await expect(summary).toHaveCSS('border-top-width','1px');
+    await expect(summary.locator('.customer212-tracking')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+    await expect(summary.locator('.gs-placed-payment')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+    await expect(summary.locator('.gs-placed-payment')).toHaveCSS('border-top-width','1px');
+    await expect(summary.getByRole('link',{name:'Tiếp tục mua sắm',exact:true})).toBeVisible();
+    await expect(page.getByRole('link',{name:'Tiếp tục mua sắm',exact:true})).toHaveCount(1);
+    const geometry=await toggle.evaluate(el=>{
+      const avatar=el.querySelector('.gma-avatar')!.getBoundingClientRect();
+      const copy=el.querySelector('.gma-person-copy')!.getBoundingClientRect();
+      const name=el.querySelector('.gma-v1-name strong')!.getBoundingClientRect();
+      const amount=el.querySelector('.gma-v1-total')!.getBoundingClientRect();
+      const arrow=el.querySelector('.gma-v1-chevron')!.getBoundingClientRect();
+      const header=el.getBoundingClientRect();
+      return {nameLeft:name.left,avatarRight:avatar.right,copyRight:copy.right,amountLeft:amount.left,amountRight:amount.right,arrowLeft:arrow.left,arrowRight:arrow.right,headerRight:header.right,display:getComputedStyle(el).display};
+    });
+    expect(geometry.display).toBe('grid');
+    expect(geometry.nameLeft-geometry.avatarRight).toBeGreaterThanOrEqual(0);
+    expect(geometry.nameLeft-geometry.avatarRight).toBeLessThanOrEqual(16);
+    expect(geometry.copyRight).toBeLessThanOrEqual(geometry.amountLeft);
+    expect(geometry.amountRight).toBeLessThanOrEqual(geometry.arrowLeft);
+    expect(geometry.arrowRight).toBeLessThan(geometry.headerRight);
+    const s=(await summary.boundingBox())!,m=(await main.boundingBox())!;
+    if(width>900){
+      expect(s.x).toBeGreaterThanOrEqual(m.x+m.width);
+      expect(Math.abs(s.y-m.y)).toBeLessThanOrEqual(1);
+      expect(s.width).toBeLessThanOrEqual(396);
+    }else{
+      expect(Math.abs(s.x-m.x)).toBeLessThanOrEqual(1);
+      expect(m.y+m.height).toBeLessThanOrEqual(s.y);
+    }
+    await summary.getByText('Chi tiết chi phí',{exact:false}).click();
+    await expect(summary).toContainText('15.000đ');
+    await summary.getByText('Chi tiết chi phí',{exact:false}).click();
+    await expect(page.getByTestId('group-order-status')).toBeVisible();
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    if(process.env.CAPTURE_GROUP_REDESIGN && [390,1440,1920].includes(width)){
+      await page.locator('img:visible').evaluateAll(imgs=>Promise.all(imgs.map(i=>(i as HTMLImageElement).decode().catch(()=>{}))));
+      await page.evaluate(()=>scrollTo(0,0));
+      await page.screenshot({path:`/tmp/group-redesign-${process.env.CAPTURE_GROUP_REDESIGN}-open-${width}.png`});
+      if(width===390){
+        await member.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+        await page.screenshot({path:`/tmp/group-redesign-${process.env.CAPTURE_GROUP_REDESIGN}-detail-${width}.png`});
+      }
+    }
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-expanded','false');
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    if(process.env.CAPTURE_GROUP_REDESIGN && [390,1440,1920].includes(width)){
+      await page.evaluate(()=>scrollTo(0,0));
+      await page.screenshot({path:`/tmp/group-redesign-${process.env.CAPTURE_GROUP_REDESIGN}-closed-${width}.png`});
+    }
+  });
+}
