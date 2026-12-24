@@ -267,11 +267,13 @@ for (const ui of ['v1', 'v3']) {
     });
     // From 1280px V1 turns the bar into a channel sidebar beside the feed; elsewhere the bar spans the layout.
     const sidebar = ui === 'v1' && width >= 1280;
+    // V1 shares the storefront page gutter (3vw, 56px at most); V3 keeps its own 2vw stage gutter.
+    const gutter = ui === 'v1' ? 57 : 33;
     // Full bleed up to the board's measure (V1 1440px, V3 1376px); wider monitors centre it.
     const assertFullBleed = async () => {
       const m = await metrics();
-      expect((sidebar ? m.barLeft : m.left) - m.shellLeft).toBeLessThanOrEqual(33);
-      expect(m.shellRight - m.right).toBeLessThanOrEqual(33);
+      expect((sidebar ? m.barLeft : m.left) - m.shellLeft).toBeLessThanOrEqual(gutter);
+      expect(m.shellRight - m.right).toBeLessThanOrEqual(gutter);
       expect(m.shellRight - m.shellLeft).toBeGreaterThanOrEqual(m.viewport - 16);
       if (sidebar) {
         expect(m.barRight).toBeLessThanOrEqual(m.left);

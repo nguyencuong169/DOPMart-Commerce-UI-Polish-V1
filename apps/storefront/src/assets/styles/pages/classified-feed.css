@@ -377,7 +377,6 @@ body:has(.cf) { overflow-x:clip; background:var(--commerce-neutral); }
    controls and feed. Closing Góc DOP returns its entire track to the feed. */
 .storefront-content > .cf-page.container {
   inline-size:100%; max-inline-size:none;
-  padding-inline:clamp(12px,2vw,32px);
   padding-block-end:clamp(36px,5vw,64px);
 }
 .cf-page .cf { max-inline-size:none; margin-inline:0; }
@@ -501,8 +500,8 @@ body:has(.cf-page .cf) {
 }
 .cf-page .cf :is(h1, h2, h3) { font-family:var(--cf-serif); font-weight:700; letter-spacing:-.01em; font-optical-sizing:auto; text-wrap:balance; }
 
-/* Full bleed on laptops; on wide monitors the board stops at 1440px so posts and photos keep a readable width. */
-.storefront-content > .cf-page.container { --cf-edge:max(clamp(12px,2vw,32px), calc((100% - 1440px) / 2)); padding-inline:var(--cf-edge); }
+/* Same gutter as the other V1 pages; on wide monitors the board stops at 1440px so posts and photos keep a readable width. */
+.storefront-content > .cf-page.container { --cf-edge:max(var(--commerce-page-gutter), calc((100% - 1440px) / 2)); padding-inline:var(--cf-edge); }
 .cf-page :is(.cf-bar, .cf-main) { scroll-margin-block-start:80px; }
 
 /* Masthead */
