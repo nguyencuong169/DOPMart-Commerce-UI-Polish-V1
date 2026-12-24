@@ -54,6 +54,7 @@ import {
 import { busy, remote, connected } from "../services/customer";
 import CustomerNav from "../components/common/CustomerNav.vue";
 import OrderTracking from "../components/common/OrderTracking.vue";
+import GroupMemberAllocations from "../components/common/GroupMemberAllocations.vue";
 import { stageTone } from "@storefront-pack-tone";
 const v2 = __STOREFRONT_DESIGN__ !== "v1";
 const v3 = __STOREFRONT_DESIGN__ === "v3";
@@ -68,6 +69,7 @@ function orderStageTone(statusKey: string): "active" | "delivered" | "cancelled"
   return "active";
 }
 const sellerCommerce = __STOREFRONT_DESIGN__ !== "v2";
+const groupPacking=(o:Order)=>sellerCommerce && !!o.groupOrder?.memberAllocations?.length;
 const nonCancelledTotals = computed(() => new Map(
   sellerCommerce ? orderState.orders.flatMap(order => {
     const total = order.statusKey === "cancelled" ? null : nonCancelledSellerTotal(order.sellerOrders);
@@ -189,7 +191,7 @@ const filtered = computed(() =>
       (o) =>
         matchesOrderStatus(o.statusKey, status.value) &&
         normalizeSearch(
-          [o.id, o.groupOrder?.name||'', ...(o.combos??[]).map(c=>c.name), ...o.items.map((i) => i.nameAtSale ?? product(i.id)?.name ?? i.id)].join(" "),
+          [o.id, o.groupOrder?.name||'', ...(o.groupOrder?.memberAllocations??[]).flatMap(m=>[m.customerName,...m.items.map(i=>i.productName)]), ...(o.combos??[]).map(c=>c.name), ...o.items.map((i) => i.nameAtSale ?? product(i.id)?.name ?? i.id)].join(" "),
         ).includes(normalizeSearch(search.value.trim())),
     )
     .sort((a, b) =>
@@ -616,7 +618,10 @@ onUnmounted(() => {
                 {{ orderStatusMessage(o.statusKey) }}
               </p>
               <div v-if="!splitOrders && o.combos?.length" class="purchase-note"><strong>Combo đã mua</strong><div v-for="c in o.combos" :key="c.comboId">{{ c.name }} × {{ c.quantity }} · {{ formatMoney(c.unitPrice*c.quantity) }}</div><small>Giá combo đã nằm trong tổng đơn; bên dưới là các sản phẩm thành phần và sản phẩm lẻ.</small></div>
-              <div v-if="!splitOrders" class="customer26-order-products">
+              <div v-if="!splitOrders && groupPacking(o)" class="group-order-list-summary">
+                <strong>{{o.groupOrder!.memberAllocations!.length}} thành viên</strong><span> · Xem chi tiết để chia món theo từng người.</span>
+              </div>
+              <div v-else-if="!splitOrders" class="customer26-order-products">
                 <component
                   v-for="(it,index) in o.items.slice(0, 3)"
                   :key="it.id+':'+index"
@@ -818,8 +823,16 @@ onUnmounted(() => {
                 <p v-if="o.statusNote" class="customer26-muted">
                   {{ o.statusNote }}
                 </p>
-                <div :class="v2 ? 'v2-order-breakdown' : undefined" :style="!v2 ? { display: 'contents' } : undefined">
-                <div :class="v2 ? 'v2-order-items' : undefined" :style="!v2 ? { display: 'contents' } : undefined">
+                <div v-if="sellerCommerce && o.groupOrder" class="group-order-detail-head">
+                  <span>{{o.groupOrder.name}}</span>
+                  <RouterLink v-if="o.groupOrder.inviteCode" :to="{name:'group-order',params:{code:o.groupOrder.inviteCode}}" class="purchase-text-link">Theo dõi đơn nhóm <ArrowRight :size="16" aria-hidden="true"/></RouterLink>
+                </div>
+                <GroupMemberAllocations v-if="groupPacking(o)" :members="o.groupOrder!.memberAllocations!"
+                  :owner-id="o.groupOrder?.ownerId" :viewer-id="o.groupOrder?.ownerId" :source="o.groupOrder?.allocationSource"
+                  :sellers="o.sellerOrders" class="group-order-detail-allocation" />
+                <p v-else-if="sellerCommerce && o.groupOrder" class="purchase-note">Chưa có dữ liệu phân chia theo thành viên cho đơn cũ này. Danh sách bên dưới là sản phẩm đã lưu trong đơn.</p>
+                <div :class="[v2 ? 'v2-order-breakdown' : undefined, {'group-order-breakdown':groupPacking(o)}]" :style="!v2 ? { display: 'contents' } : undefined">
+                <div v-if="!groupPacking(o)" :class="v2 ? 'v2-order-items' : undefined" :style="!v2 ? { display: 'contents' } : undefined">
                 <h3>Danh sách sản phẩm</h3>
                 <div v-if="splitOrders && o.combos?.length" class="purchase-note">
                   <strong>Combo đã mua</strong>
@@ -966,4 +979,15 @@ onUnmounted(() => {
 
 <style scoped>
 .customer26-group-order-tag{display:inline-flex;align-items:center;width:max-content;max-width:100%;margin-top:5px;padding:4px 8px;border-radius:6px;background:var(--commerce-action-soft);color:var(--commerce-action);font-size:12px;font-weight:750;overflow-wrap:anywhere}
+
+.group-order-list-summary { padding:10px 0;color:var(--commerce-muted);font-size:.83rem;line-height:1.4; }
+.group-order-list-summary strong { color:var(--commerce-ink); }
+.group-order-detail-head { display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:14px 0 8px;min-width:0; }
+.group-order-detail-head > span { color:var(--commerce-muted);font-size:.85rem;overflow-wrap:anywhere; }
+.group-order-detail-head .purchase-text-link { min-height:44px;display:inline-flex;align-items:center;gap:5px; }
+.group-order-detail-allocation { margin-block:10px 18px; }
+.v2-orders .group-order-breakdown { grid-template-columns:minmax(0,1fr); }
+.v2-orders .group-order-breakdown .v2-order-side { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start; }
+.v2-orders .group-order-breakdown .v2-order-side > .v2-order-receive { margin:0; }
+@media(max-width:1100px){.v2-orders .group-order-breakdown .v2-order-side { grid-template-columns:minmax(0,1fr); }}
 </style>

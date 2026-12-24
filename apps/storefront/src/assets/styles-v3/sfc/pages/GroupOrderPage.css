@@ -39,3 +39,51 @@
     overflow-wrap:anywhere;
   }
 }
+
+
+
+
+/* Receipt strip adapted to member count, with cost details on demand. */
+.gs-placed-board { display:grid;gap:clamp(14px,1.8vw,22px);min-width:0;width:100%;max-width:var(--gs-placed-max,100%);margin-inline:auto; }
+.gs-placed-overview { display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr) minmax(228px,.9fr);gap:12px;align-items:start;padding:clamp(12px,1.4vw,18px);border:1px solid var(--commerce-line);border-radius:var(--commerce-panel-radius);background:var(--commerce-paper);min-width:0; }
+.gs-placed-track { display:grid;align-content:start;gap:10px;min-width:0; }
+.gs-placed-title { display:grid;gap:5px;justify-items:start;min-width:0;align-self:center; }
+.gs-placed-kicker { display:flex;align-items:center;gap:6px;font-size:.75rem;font-weight:700;letter-spacing:.04em;color:var(--commerce-success); }
+.gs-placed-title h1 { margin:0;font-size:clamp(1.15rem,1.9vw,1.65rem);line-height:1.2;overflow-wrap:anywhere; }
+.gs-placed-code { display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 7px;min-width:0;color:var(--commerce-muted);font-size:.78rem;overflow-wrap:anywhere; }
+.gs-placed-code strong { font-size:.78rem; }
+.gs-placed-timeline-wrap { min-width:0; }
+.gs-placed-timeline-wrap:not([data-status="cancelled"]) :deep(.customer212-tracking-message) { display:none; }
+.gs-placed-actions { display:flex;flex-wrap:wrap;gap:6px;justify-content:start; }
+.gs-placed-actions > .gs-button { min-height:44px;padding-inline:10px;font-size:.82rem; }
+.gs-placed-payment { display:grid;align-content:start;gap:5px;padding:11px 13px;border:1px solid var(--commerce-line);border-radius:var(--commerce-control-radius);background:var(--commerce-neutral);min-width:0; }
+.gs-placed-total { display:grid;gap:3px; }
+.gs-placed-total span,.gs-placed-total small { color:var(--commerce-muted);font-size:.78rem; }
+.gs-placed-total strong { color:var(--commerce-action);font-size:clamp(1.35rem,2vw,1.85rem);font-weight:700;font-variant-numeric:tabular-nums;line-height:1.2; }
+.gs-placed-cost-detail summary { display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:36px;font-size:.8rem;font-weight:700;cursor:pointer;color:var(--commerce-ink);list-style:none;border-top:1px solid var(--commerce-line);margin-top:4px; }
+.gs-placed-cost-detail summary::-webkit-details-marker { display:none; }
+.gs-placed-cost-detail[open] summary svg { transform:rotate(180deg); }
+.gs-placed-cost { display:grid;margin:0;padding-top:7px;gap:6px; }
+.gs-placed-cost div { display:flex;justify-content:space-between;gap:8px;align-items:start;font-size:.8rem; }
+.gs-placed-cost dt { min-width:0;color:var(--commerce-muted); }
+.gs-placed-cost dd { margin:0;white-space:nowrap;font-weight:700;font-variant-numeric:tabular-nums; }
+.gs-placed-sellers,.gs-placed-legacy { padding:14px;border:1px solid var(--commerce-line);border-radius:var(--commerce-panel-radius);background:var(--commerce-paper);display:grid;gap:10px;min-width:0; }
+.gs-placed-fallback-line { display:flex;align-items:start;justify-content:space-between;gap:10px;border-top:1px solid var(--commerce-line);padding-block-start:10px;font-size:.85rem; }
+.gs-placed-fallback-line strong { white-space:nowrap; }
+.gs-cart-sync { font-size:.83rem;color:var(--commerce-muted); }
+.gs-cart-sync .gs-link { min-height:30px;margin-inline-start:4px; }
+.gs-placed-v3 .gs-placed-overview { border-color:var(--v2-stage-line);border-radius:var(--v2-stage-radius-panel); }
+.gs-placed-v3 .gs-placed-payment { background:var(--v2-stage-cream);border-color:var(--v2-stage-line);border-radius:var(--v2-stage-radius-input); }
+.gs-placed-v3 .gs-placed-total strong,.gs-placed-v3 .gs-placed-title h1,.gs-placed-v3 .gs-placed-kicker { color:var(--v2-stage-navy); }
+@media(max-width:900px){
+  .gs-placed-overview { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+  .gs-placed-payment { grid-column:1/-1; }
+  .gs-placed-total { grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 8px; }
+  .gs-placed-total small { grid-column:1/-1; }
+}
+@media(max-width:600px){
+  .gs-placed-overview { grid-template-columns:minmax(0,1fr);padding:12px;gap:9px; }
+  .gs-placed-title h1 { font-size:1.25rem; }
+  .gs-placed-total strong { font-size:1.35rem; }
+  .gs-placed-actions > .gs-button { flex:1 1 130px; }
+}

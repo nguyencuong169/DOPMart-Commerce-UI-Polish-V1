@@ -9,17 +9,20 @@ import CatalogProductArtwork from "../components/common/CatalogProductArtwork.vu
 import { stageTone } from '@storefront-pack-tone';
 import QuantitySelector from "../components/common/QuantitySelector.vue";
 import GroupStudioShell from "../components/common/GroupStudioShell.vue";
+import GroupMemberAllocations from "../components/common/GroupMemberAllocations.vue";
+import GroupReadyDialog from "../components/common/GroupReadyDialog.vue";
+import OrderTracking from "../components/common/OrderTracking.vue";
 import * as customer from "../services/customer";
 import { shoppingReturn } from "../stores/shoppingJourney";
-import { actions } from "../runtime/storefront";
+import { actions, reloadRemoteCart } from "../runtime/storefront";
 import { formatMoney } from "../utils/formatMoney";
 import { createId } from "../utils/createId";
 import { groupDeliveryPhone, groupStageEntry, isGroupFinished, isGroupShoppingPage } from "../utils/groupLifecycle";
-import { forgetGroup, groupCheckoutRoom, rememberGroup, setGroupPageStreamOwner, setShoppingMode } from "../stores/groupShopping";
+import { forgetGroup, groupCheckoutRoom, rememberGroup, setGroupPageStreamOwner, setShoppingMode, shoppingGroupCode } from "../stores/groupShopping";
 
 type GroupItem = { id:string; productId:string; unitId?:string; quantity:number; product:Pick<Product,'id'|'name'|'price'|'unit'|'imagePath'|'partnerStore'|'partnerStoreId'>&{active:boolean;inventory?:{quantity:number}} };
 type GroupMember = { id:string; customerId:string; isMe?:boolean; readyAt?:string|null; customer:{id:string;name:string}; items:GroupItem[] };
-type Group = { id:string; inviteCode:string; revision?:number; name:string; status:string; expiresAt:string; createdAt:string; ownerId:string; owner:{id:string;name:string}; isOwner:boolean; isMember:boolean; members:GroupMember[]; items:GroupItem[]; total:number; itemCount:number; orderId?:string|null; checkoutInProgress?:boolean; order?:{id:string;status:string;total:number;subtotal:number;shippingFee:number;merchandiseDiscount:number;shippingDiscount:number;sellerOrders?:SellerOrderSummary[]}|null };
+type Group = { id:string; inviteCode:string; revision?:number; name:string; status:string; expiresAt:string; createdAt:string; ownerId:string; owner:{id:string;name:string}; isOwner:boolean; isMember:boolean; members:GroupMember[]; items:GroupItem[]; total:number; itemCount:number; orderId?:string|null; checkoutInProgress?:boolean; memberAllocations?:customer.GroupMemberAllocation[]|null; allocationSource?:string|null; order?:{id:string;status:string;total:number;subtotal:number;shippingFee:number;merchandiseDiscount:number;shippingDiscount:number;sellerOrders?:SellerOrderSummary[];items?:customer.ServerOrder["items"];combos?:customer.ServerOrder["combos"]}|null };
 type Quote = customer.Quote;
 const route=useRoute(),router=useRouter();
 const groupStage=__STOREFRONT_DESIGN__ !== 'v1';
@@ -81,6 +84,33 @@ const canEdit=computed(()=>synchronized.value&&isOpen.value&&!!myMember.value&&!
 const readyCount=computed(()=>group.value?.members?.filter(m=>m.readyAt).length||0);
 const readyProgress=computed(()=>group.value?.members?.length?readyCount.value/group.value.members.length*100:0);
 const readyConfirm=ref(false);
+const readyPopup=__STOREFRONT_DESIGN__!=='v2';
+let readyTrigger:HTMLElement|null=null;
+const readyError=ref('');
+const readyDialogQty=computed(()=>myMember.value?.items.reduce((n,i)=>n+i.quantity,0)??0);
+const readyDialogSubtotal=computed(()=>myMember.value?.items.reduce((n,i)=>n+i.quantity*i.product.price,0)??0);
+function dismissReadyConfirm(){
+  if(busy.value)return;
+  readyConfirm.value=false;readyError.value='';
+  void nextTick(()=>{if(readyTrigger?.isConnected)readyTrigger.focus();});
+}
+function focusReadyState(){
+  const target=group.value?.status==='LOCKED'
+    ? document.querySelector<HTMLElement>(group.value.isOwner?'#group-delivery input':'#gs-locked-heading')
+    : group.value?.status==='CANCELLED'||group.value?.status==='EXPIRED'
+      ? document.querySelector<HTMLElement>('#gs-focus-title,#gs-terminal-heading')
+      : document.querySelector<HTMLElement>('.gs-own-cart h2');
+  if(target){
+    if(!target.matches('input,textarea,button,a,select'))target.setAttribute('tabindex','-1');
+    target.focus({preventScroll:true});
+  }
+}
+watch([isOpen,()=>!!myMember.value,()=>myMember.value?.readyAt],([open,member,ready])=>{
+  if(readyPopup&&readyConfirm.value&&(!open||!member||ready)){
+    readyConfirm.value=false;readyError.value='';
+    if(!busy.value)void nextTick(focusReadyState);
+  }
+});
 const shell=ref<InstanceType<typeof GroupStudioShell>>();
 const inviteOpen=ref(false),showCart=ref(false);
 const largeScreen=matchMedia("(min-width:901px)");
@@ -97,6 +127,36 @@ const stage=computed(()=>{
 const stageRoom=computed(()=>groupStage&&stage.value==="cart"&&isOpen.value&&!!group.value?.isMember);
 const stageFlow=computed(()=>groupStage&&!!group.value?.isMember&&(group.value.status==="LOCKED"||group.value.status==="ORDERED"));
 const roomWorkspace=computed(()=>stageRoom.value||stageFlow.value);
+// V1 and V3 use a read-only packing board after checkout. No stale cart
+// controls, checkout stepper or hidden member accordion remains.
+const placedBoardWidth=computed(()=>{const n=group.value?.memberAllocations?.length??group.value?.members?.length??0;return n<=2?"1040px":n===3?"1200px":"100%";});
+const placedBoard=computed(()=>__STOREFRONT_DESIGN__!=='v2' && !!group.value?.isMember && group.value.status==='ORDERED');
+const ownerCartRefreshError=ref(false),ownerCartRefreshing=ref(false);
+let refreshedGroupOrder='';
+async function refreshOwnerCart(){
+  const g=group.value;
+  if(!g?.isOwner||g.status!=='ORDERED'||ownerCartRefreshing.value)return;
+  ownerCartRefreshing.value=true;ownerCartRefreshError.value=false;
+  try{await reloadRemoteCart();}
+  catch{ownerCartRefreshError.value=true;}
+  finally{ownerCartRefreshing.value=false;}
+}
+watch(()=>group.value?.status,(status)=>{
+  const g=group.value;
+  if(status!=='ORDERED'||!g?.isMember||!placedBoard.value)return;
+  if(shoppingGroupCode.value===g.inviteCode)setShoppingMode('personal');
+  if(g.isOwner && refreshedGroupOrder!==(g.orderId||g.id)){
+    refreshedGroupOrder=g.orderId||g.id;
+    void refreshOwnerCart();
+  }
+});
+const placedFallbackItems=computed(()=>{
+  const order=group.value?.order;
+  if(!order)return [];
+  const comboIds=new Set(order.combos?.map(c=>c.comboId));
+  return (order.items??[]).filter(i=>!i.sourceComboId||!comboIds.has(i.sourceComboId));
+});
+
 const progressStage=computed(()=>stageFlow.value&&stage.value==="cart"?"delivery":stage.value);
 const stageKicker=computed(()=>!groupStage?undefined:stageRoom.value?"PHÒNG NHÓM · BƯỚC 2":
   stageFlow.value?progressStage.value==="order"?"PHÒNG NHÓM · BƯỚC 4":"PHÒNG NHÓM · BƯỚC 3":"PHÒNG NHÓM");
@@ -280,14 +340,29 @@ async function setQuantity(productId:string,quantity:number,unitId=""){
   catch{await loadGroup(true);failure.value="Không cập nhật được số lượng. Có thể tồn kho không đủ hoặc nhóm đã chốt.";}
   finally{busy.value=false;}
 }
-async function closeGroup(){
+async function closeGroup(event?:MouseEvent){
   if(!group.value||!canEdit.value||busy.value||!groupQuantity.value)return;
-  if(!readyConfirm.value){readyConfirm.value=true;return;}
-  busy.value=true;failure.value="";
+  if(!readyConfirm.value){
+    if(readyPopup){readyTrigger=(event?.currentTarget as HTMLElement|null) ?? (document.activeElement as HTMLElement|null);readyError.value='';failure.value='';}
+    readyConfirm.value=true;return;
+  }
+  // Only the explicit confirm button in the popup can issue a write.
+  if(readyPopup)return;
+  await confirmReady();
+}
+async function confirmReady(){
+  if(!readyConfirm.value||!group.value||!canEdit.value||busy.value||!groupQuantity.value)return;
+  busy.value=true;failure.value="";readyError.value='';
   try{acceptSnapshot(await customer.request<Group>("/commerce/group-orders/"+group.value.id+"/ready","POST",{}));readyConfirm.value=false;}
-  catch{await loadGroup(true);failure.value="Chưa thể chốt phần của bạn. Hãy kiểm tra tồn kho và trạng thái nhóm trước khi thử lại.";}
+  catch{
+    await loadGroup(true);
+    const message="Chưa thể chốt phần của bạn. Kiểm tra trạng thái nhóm và thử lại.";
+    if(readyPopup && readyConfirm.value && isOpen.value && !myMember.value?.readyAt)readyError.value=message;
+    else if(!readyPopup)failure.value=message;
+  }
   finally{busy.value=false;}
-  if(reviewInline.value&&!failure.value)await nextTick(()=>reviewHeading.value?.focus());
+  if(reviewInline.value&&!failure.value&&!readyError.value)await nextTick(()=>reviewHeading.value?.focus());
+  else if(readyPopup&&!readyConfirm.value)await nextTick(focusReadyState);
 }
 // Owner cancels the whole group; a member leaves it and their group items go with them.
 const exitConfirm=ref(false);
@@ -392,7 +467,7 @@ onUnmounted(()=>{disposed=true;stopStream();setGroupPageStreamOwner(null);if(hea
 </script>
 
 <template>
-  <GroupStudioShell ref="shell" presentation="commerce" :stage-room="stageRoom" :stage-flow="stageFlow" :class="{'gs-room-workspace':roomWorkspace,'gs-focus-state':focusState}" :focus-state="focusState" :kicker="stageKicker" :title="group?.name || 'Đặt hàng nhóm'" :back="groupStage ? groupStageEntry : '/cart'" :back-crumb="groupStage ? 'Đặt nhóm' : 'Giỏ hàng'" :back-label="groupStage ? 'Về trang Đặt nhóm' : 'Về giỏ hàng'">
+  <GroupStudioShell ref="shell" presentation="commerce"  :stage-room="stageRoom&&!placedBoard" :stage-flow="stageFlow&&!placedBoard" :class="{'gs-room-workspace':roomWorkspace&&!placedBoard,'gs-focus-state':focusState,'gs-placed-workspace':placedBoard}" :focus-state="focusState||placedBoard" :kicker="stageKicker" :title="group?.name || 'Đặt hàng nhóm'" :back="groupStage || placedBoard ? groupStageEntry : '/cart'" :back-crumb="placedBoard ? 'Nhóm của tôi' : groupStage ? 'Đặt nhóm' : 'Giỏ hàng'" :back-label="placedBoard ? 'Về Nhóm của tôi' : groupStage ? 'Về trang Đặt nhóm' : 'Về giỏ hàng'">
     <template v-if="group?.isMember" #tools>
       <div v-if="stageRoom" class="gs-room-clock">
         <span>Chốt sau</span>
@@ -454,7 +529,68 @@ onUnmounted(()=>{disposed=true;stopStream();setGroupPageStreamOwner(null);if(hea
           <button type="button" class="gs-button" aria-label="Sao chép link mời" @click="copyInvite"><Copy :size="16" aria-hidden="true"/> Sao chép</button>
         </div>
       </div>
-      <section v-if="focusState" class="gs-invite-state" data-testid="group-invite-state"
+      <div v-if="placedBoard" class="gs-placed-board" :class="{'gs-placed-v3':packTones}" :style="{'--gs-placed-max':placedBoardWidth}">
+        <section class="gs-placed-overview" aria-labelledby="gs-placed-title">
+          <div class="gs-placed-title">
+              <p class="gs-placed-kicker"><Check :size="17" aria-hidden="true"/> ĐÃ ĐẶT HÀNG NHÓM</p>
+              <h1 id="gs-placed-title" ref="placedHeading" tabindex="-1" class="commerce-page-title">{{group.name}}</h1>
+              <div class="gs-placed-code"><span>Mã đơn</span><strong>{{group.orderId||group.order?.id||'—'}}</strong></div>
+              <span class="sr-only" role="status">{{group.order?fulfillmentLabels[group.order.status]||group.order.status:'Đã đặt hàng'}}</span>
+          </div>
+          <div class="gs-placed-track">
+            <div v-if="group.order" class="gs-placed-timeline-wrap" data-testid="group-order-status" :data-status="group.order.status">
+              <OrderTracking :status="group.order.status" compact class="gs-placed-timeline"/>
+            </div>
+            <p v-else data-testid="group-order-status" class="gs-muted">Đã đặt hàng</p>
+
+            <div id="gs-placed-actions-slot" :hidden="!wide"></div>
+            <p v-if="ownerCartRefreshError" class="gs-cart-sync" role="status">Đơn đã đặt. Chưa đồng bộ được giỏ cá nhân.
+              <button type="button" class="gs-link" :disabled="ownerCartRefreshing" @click="refreshOwnerCart">Làm mới giỏ</button>
+            </p>
+          </div>
+          <aside v-if="group.order" class="gs-placed-payment" aria-label="Tổng tiền đơn nhóm">
+            <div class="gs-placed-total">
+              <span>{{group.order.status==='cancelled'?'Không cần thanh toán':nonCancelledTotal!==null?'Tổng phần đơn không hủy':recordedSellerCancellation?'Tổng lúc đặt':'Tổng thanh toán COD'}}</span>
+              <strong :data-testid="nonCancelledTotal!==null?'group-non-cancelled-total':undefined">{{formatMoney(group.order.status==='cancelled'?0:nonCancelledTotal??group.order.total)}}</strong>
+              <small>{{group.order.status==='cancelled'?'Đơn đã hủy':recordedSellerCancellation&&nonCancelledTotal===null?'Kiểm tra theo từng bên bán':'Trưởng nhóm thanh toán'}}</small>
+            </div>
+            <details class="gs-placed-cost-detail">
+              <summary>Chi tiết chi phí <ChevronDown :size="16" aria-hidden="true"/></summary>
+              <dl class="gs-placed-cost">
+              <div><dt>Tạm tính</dt><dd>{{formatMoney(group.order.subtotal)}}</dd></div>
+              <div><dt>Phí giao hàng</dt><dd>{{group.order.shippingFee===0?'Miễn phí':formatMoney(group.order.shippingFee)}}</dd></div>
+              <div v-if="group.order.merchandiseDiscount"><dt>Ưu đãi sản phẩm</dt><dd>−{{formatMoney(group.order.merchandiseDiscount)}}</dd></div>
+              <div v-if="group.order.shippingDiscount"><dt>Ưu đãi vận chuyển</dt><dd>−{{formatMoney(group.order.shippingDiscount)}}</dd></div>
+              <div v-if="group.order.status==='cancelled'||recordedSellerCancellation"><dt>Tổng lúc đặt</dt><dd>{{formatMoney(group.order.total)}}</dd></div>
+              </dl>
+            </details>
+          </aside>
+        </section>
+        <section v-if="sellerCommerce&&group.order?.sellerOrders?.length" class="gs-placed-sellers" aria-label="Trạng thái theo từng bên bán">
+          <h2>Giao hàng theo từng bên bán</h2>
+          <ul class="market-seller-quote">
+            <li v-for="seller in group.order.sellerOrders" :key="seller.id">
+              <span>{{seller.sellerName}}</span><strong>{{seller.status==='cancelled'?'Không thu tiền':formatMoney(seller.total)}}</strong><small>{{fulfillmentLabels[seller.status]||seller.status}}</small>
+            </li>
+          </ul>
+        </section>
+        <GroupMemberAllocations v-if="group.memberAllocations?.length" :members="group.memberAllocations" :source="group.allocationSource"
+          :owner-id="group.ownerId" :viewer-id="myMember?.customerId" :sellers="group.order?.sellerOrders" />
+        <section v-else class="gs-placed-legacy" aria-label="Sản phẩm đã đặt">
+          <h2>Sản phẩm đã đặt</h2>
+          <p class="gs-muted">Chưa có dữ liệu phân chia theo thành viên cho đơn cũ này. Danh sách dưới đây là hàng đã lưu trong đơn, không dùng để suy đoán phần của từng người.</p>
+          <div v-for="combo in group.order?.combos" :key="combo.comboId" class="gs-placed-fallback-line"><span>{{combo.name}} × {{combo.quantity}}</span><strong>{{formatMoney(combo.unitPrice*combo.quantity)}}</strong></div>
+          <div v-for="(item,index) in placedFallbackItems" :key="item.productId+':'+index" class="gs-placed-fallback-line"><span>{{item.productNameAtSale||'Sản phẩm'}} · {{item.unitName||'Đơn vị'}} × {{item.quantity}}</span><strong v-if="item.unitPrice!=null">{{formatMoney(item.unitPrice*item.quantity)}}</strong></div>
+        </section>
+            <Teleport defer to="#gs-placed-actions-slot" :disabled="!wide">
+            <div class="gs-placed-actions">
+              <RouterLink v-if="group.isOwner" :to="{name:'orders',query:{order:group.orderId||group.order?.id||undefined}}" class="gs-button gs-primary">Xem đơn hàng <ArrowRight :size="16" aria-hidden="true"/></RouterLink>
+              <RouterLink v-else to="/products" class="gs-button gs-primary" @click="setShoppingMode('personal')">Tiếp tục mua sắm <ArrowRight :size="16" aria-hidden="true"/></RouterLink>
+              <RouterLink class="gs-button" :to="inviteHub">Nhóm của tôi</RouterLink>
+            </div>
+            </Teleport>
+      </div>
+      <section v-else-if="focusState" class="gs-invite-state" data-testid="group-invite-state"
         :data-state="isOpen?'open':focusCancelled?'cancelled':'closed'" aria-labelledby="gs-focus-title">
         <div class="gs-focus-icon" aria-hidden="true">
           <UsersRound v-if="isOpen" :size="33" :stroke-width="1.8"/>
@@ -511,7 +647,7 @@ onUnmounted(()=>{disposed=true;stopStream();setGroupPageStreamOwner(null);if(hea
                 <RouterLink v-else to="/products" class="gs-link gs-room-shop-link" @click="setShoppingMode('personal')">Mua cá nhân</RouterLink>
               </div>
             </div>
-            <section v-if="readyConfirm&&canEdit" class="gs-compact-summary" role="group" aria-label="Xác nhận chốt món">
+            <section v-if="!readyPopup&&readyConfirm&&canEdit" class="gs-compact-summary" role="group" aria-label="Xác nhận chốt món">
               <h2>Chốt phần của bạn?</h2>
               <p class="gs-muted">Sau khi chốt, bạn không thể sửa món. Nhóm khóa khi tất cả đã chốt.</p>
               <button type="button" class="gs-link" @click="readyConfirm=false">Quay lại chọn món</button>
@@ -536,7 +672,7 @@ onUnmounted(()=>{disposed=true;stopStream();setGroupPageStreamOwner(null);if(hea
             <p v-else-if="isOpen&&myMember?.readyAt&&readyCount<group.members.length" :class="stageRoom?'gs-room-ready-note':'gs-muted'" role="status">Bạn đã chốt. Đang chờ các thành viên còn lại.</p>
           </section>
           <section v-if="!group.isOwner&&group.status==='LOCKED'" class="gs-desk" role="status">
-            <h2>Giỏ hàng đã khóa</h2><p class="gs-muted">{{group.checkoutInProgress?'Trưởng nhóm đang đặt hàng.':'Chờ trưởng nhóm đặt cho cả nhóm.'}}</p>
+            <h2 id="gs-locked-heading" tabindex="-1">Giỏ hàng đã khóa</h2><p class="gs-muted">{{group.checkoutInProgress?'Trưởng nhóm đang đặt hàng.':'Chờ trưởng nhóm đặt cho cả nhóm.'}}</p>
           </section>
           <section v-if="reviewInline" class="gs-desk gs-checkout-delivery" aria-labelledby="gs-checkout-delivery-title"
             :data-testid="quote?'group-payment-panel':undefined">
@@ -570,7 +706,7 @@ onUnmounted(()=>{disposed=true;stopStream();setGroupPageStreamOwner(null);if(hea
             </form>
             <div class="gs-checkout-cod">
               <h3>Phương thức thanh toán</h3>
-              <p class="gs-flow-cod"><LockKeyhole :size="16" aria-hidden="true"/> Trưởng nhóm thanh toán khi nhận hàng (COD).</p>
+              <p class="gs-flow-cod"><LockKeyhole :size="16" aria-hidden="true"/> Trưởng nhóm thanh toán khi nhận hàng (COD).</p><p v-if="!groupStage||packTones" class="gs-muted">Giỏ cá nhân của trưởng nhóm sẽ được dọn khi đặt đơn thành công.</p>
             </div>
           </section>
           <section v-if="!reviewInline&&stage==='delivery'" class="gs-desk" aria-label="Thông tin nhận hàng">
@@ -598,7 +734,7 @@ onUnmounted(()=>{disposed=true;stopStream();setGroupPageStreamOwner(null);if(hea
           </section>
           <section v-if="!reviewInline&&stage==='payment'&&quote" class="gs-desk" data-testid="group-payment-panel">
             <h2>Thanh toán</h2>
-            <p :class="stageFlow?'gs-flow-cod':undefined">Trưởng nhóm thanh toán khi nhận hàng.</p>
+            <p :class="stageFlow?'gs-flow-cod':undefined">Trưởng nhóm thanh toán khi nhận hàng.</p><p v-if="!groupStage||packTones" class="gs-muted">Giỏ cá nhân của trưởng nhóm sẽ được dọn khi đặt đơn thành công.</p>
             <div class="gs-compact-summary">
               <h3>Thông tin nhận</h3>
               <p class="gs-muted">{{delivery.recipient}} · {{delivery.phone}}<br/>{{delivery.address}}</p>
@@ -638,8 +774,8 @@ onUnmounted(()=>{disposed=true;stopStream();setGroupPageStreamOwner(null);if(hea
               <RouterLink :to="{name:'orders', query:{order:group.orderId || group.order?.id || undefined}}" class="gs-link">Xem đơn hàng</RouterLink>
             </div>
           </section>
-          <section v-if="group.status==='EXPIRED'" class="gs-desk"><h2>Nhóm đã hết giờ</h2><p class="gs-muted">Không có đơn được tạo. Hãy nhờ trưởng nhóm mở phiên mới.</p></section>
-          <section v-if="group.status==='CANCELLED'" class="gs-desk" role="status"><h2>Nhóm đã hủy</h2><p class="gs-muted">{{group.isOwner?'Bạn đã hủy nhóm. Không có đơn được tạo; giỏ cá nhân vẫn giữ nguyên.':'Trưởng nhóm đã hủy nhóm. Không có đơn được tạo.'}}</p></section>
+          <section v-if="group.status==='EXPIRED'" class="gs-desk"><h2 id="gs-terminal-heading" tabindex="-1">Nhóm đã hết giờ</h2><p class="gs-muted">Không có đơn được tạo. Hãy nhờ trưởng nhóm mở phiên mới.</p></section>
+          <section v-if="group.status==='CANCELLED'" class="gs-desk" role="status"><h2 id="gs-terminal-heading" tabindex="-1">Nhóm đã hủy</h2><p class="gs-muted">{{group.isOwner?'Bạn đã hủy nhóm. Không có đơn được tạo; giỏ cá nhân vẫn giữ nguyên.':'Trưởng nhóm đã hủy nhóm. Không có đơn được tạo.'}}</p></section>
           <section v-if="canExit" class="gs-exit" :aria-label="group.isOwner?'Hủy nhóm':'Rời nhóm'">
             <button v-if="!exitConfirm" type="button" class="gs-link" @click="exitConfirm=true">{{group.isOwner?'Hủy nhóm':'Rời nhóm'}}</button>
             <div v-else class="gs-compact-summary gs-exit-confirm" role="group" :aria-label="group.isOwner?'Xác nhận hủy nhóm':'Xác nhận rời nhóm'">
@@ -761,7 +897,7 @@ onUnmounted(()=>{disposed=true;stopStream();setGroupPageStreamOwner(null);if(hea
         </section>
       </div>
     </template>
-    <template v-if="group && !focusState && !roomWorkspace && (!finished || group.isOwner) && (!group.isMember ? isOpen : stage!=='cart')" #footer>
+    <template v-if="group && !placedBoard && !focusState && !roomWorkspace && (!finished || group.isOwner) && (!group.isMember ? isOpen : stage!=='cart')" #footer>
       <div v-if="group.isMember&&!finished&&stage!=='cart'" class="gs-foot-total"><span>{{stage==='payment'?'Tổng thanh toán (COD)':recordedSellerCancellation?'Tổng lúc đặt':'Tổng đơn nhóm'}}</span><strong>{{formatMoney(group.order?.total??quote?.total??groupTotal)}}</strong></div>
       <button v-if="!group.isMember" type="button" class="gs-button gs-primary" :disabled="busy||!synchronized||!isOpen" @click="joinGroup">Tham gia nhóm</button>
       <button v-else-if="canEdit&&stage!=='cart'" type="button" class="gs-button gs-primary" :disabled="busy||!groupQuantity" @click="closeGroup"><LockKeyhole :size="16" aria-hidden="true"/>{{readyConfirm?'Xác nhận chốt':'Chốt phần của tôi'}}</button>
@@ -769,6 +905,10 @@ onUnmounted(()=>{disposed=true;stopStream();setGroupPageStreamOwner(null);if(hea
       <button v-else-if="stage==='payment'" type="button" class="gs-button gs-primary" :disabled="reviewBusy" @click="checkout"><ShoppingBag :size="16" aria-hidden="true"/>{{group.checkoutInProgress||busy?'Đang xử lý…':'Xác nhận đặt hàng (COD)'}}</button>
       <RouterLink v-else-if="finished&&group.isOwner" to="/group-orders" class="gs-button gs-primary">Lịch sử đơn nhóm</RouterLink>
     </template>
+    <GroupReadyDialog v-if="readyPopup&&readyConfirm&&group" :owner="group.isOwner"
+      :last="readyCount===group.members.length-1" :quantity="readyDialogQty" :subtotal="readyDialogSubtotal"
+      :busy="busy" :can-confirm="canEdit&&!!groupQuantity" :error="readyError"
+      @cancel="dismissReadyConfirm" @confirm="confirmReady" />
   </GroupStudioShell>
 </template>
 
@@ -812,5 +952,50 @@ onUnmounted(()=>{disposed=true;stopStream();setGroupPageStreamOwner(null);if(hea
     white-space:normal;
     overflow-wrap:anywhere;
   }
+}
+
+/* Receipt strip adapted to member count, with cost details on demand. */
+.gs-placed-board { display:grid;gap:clamp(14px,1.8vw,22px);min-width:0;width:100%;max-width:var(--gs-placed-max,100%);margin-inline:auto; }
+.gs-placed-overview { display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr) minmax(228px,.9fr);gap:12px;align-items:start;padding:clamp(12px,1.4vw,18px);border:1px solid var(--commerce-line);border-radius:var(--commerce-panel-radius);background:var(--commerce-paper);min-width:0; }
+.gs-placed-track { display:grid;align-content:start;gap:10px;min-width:0; }
+.gs-placed-title { display:grid;gap:5px;justify-items:start;min-width:0;align-self:center; }
+.gs-placed-kicker { display:flex;align-items:center;gap:6px;font-size:.75rem;font-weight:700;letter-spacing:.04em;color:var(--commerce-success); }
+.gs-placed-title h1 { margin:0;font-size:clamp(1.15rem,1.9vw,1.65rem);line-height:1.2;overflow-wrap:anywhere; }
+.gs-placed-code { display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 7px;min-width:0;color:var(--commerce-muted);font-size:.78rem;overflow-wrap:anywhere; }
+.gs-placed-code strong { font-size:.78rem; }
+.gs-placed-timeline-wrap { min-width:0; }
+.gs-placed-timeline-wrap:not([data-status="cancelled"]) :deep(.customer212-tracking-message) { display:none; }
+.gs-placed-actions { display:flex;flex-wrap:wrap;gap:6px;justify-content:start; }
+.gs-placed-actions > .gs-button { min-height:44px;padding-inline:10px;font-size:.82rem; }
+.gs-placed-payment { display:grid;align-content:start;gap:5px;padding:11px 13px;border:1px solid var(--commerce-line);border-radius:var(--commerce-control-radius);background:var(--commerce-neutral);min-width:0; }
+.gs-placed-total { display:grid;gap:3px; }
+.gs-placed-total span,.gs-placed-total small { color:var(--commerce-muted);font-size:.78rem; }
+.gs-placed-total strong { color:var(--commerce-action);font-size:clamp(1.35rem,2vw,1.85rem);font-weight:700;font-variant-numeric:tabular-nums;line-height:1.2; }
+.gs-placed-cost-detail summary { display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:36px;font-size:.8rem;font-weight:700;cursor:pointer;color:var(--commerce-ink);list-style:none;border-top:1px solid var(--commerce-line);margin-top:4px; }
+.gs-placed-cost-detail summary::-webkit-details-marker { display:none; }
+.gs-placed-cost-detail[open] summary svg { transform:rotate(180deg); }
+.gs-placed-cost { display:grid;margin:0;padding-top:7px;gap:6px; }
+.gs-placed-cost div { display:flex;justify-content:space-between;gap:8px;align-items:start;font-size:.8rem; }
+.gs-placed-cost dt { min-width:0;color:var(--commerce-muted); }
+.gs-placed-cost dd { margin:0;white-space:nowrap;font-weight:700;font-variant-numeric:tabular-nums; }
+.gs-placed-sellers,.gs-placed-legacy { padding:14px;border:1px solid var(--commerce-line);border-radius:var(--commerce-panel-radius);background:var(--commerce-paper);display:grid;gap:10px;min-width:0; }
+.gs-placed-fallback-line { display:flex;align-items:start;justify-content:space-between;gap:10px;border-top:1px solid var(--commerce-line);padding-block-start:10px;font-size:.85rem; }
+.gs-placed-fallback-line strong { white-space:nowrap; }
+.gs-cart-sync { font-size:.83rem;color:var(--commerce-muted); }
+.gs-cart-sync .gs-link { min-height:30px;margin-inline-start:4px; }
+.gs-placed-v3 .gs-placed-overview { border-color:var(--v2-stage-line);border-radius:var(--v2-stage-radius-panel); }
+.gs-placed-v3 .gs-placed-payment { background:var(--v2-stage-cream);border-color:var(--v2-stage-line);border-radius:var(--v2-stage-radius-input); }
+.gs-placed-v3 .gs-placed-total strong,.gs-placed-v3 .gs-placed-title h1,.gs-placed-v3 .gs-placed-kicker { color:var(--v2-stage-navy); }
+@media(max-width:900px){
+  .gs-placed-overview { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+  .gs-placed-payment { grid-column:1/-1; }
+  .gs-placed-total { grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 8px; }
+  .gs-placed-total small { grid-column:1/-1; }
+}
+@media(max-width:600px){
+  .gs-placed-overview { grid-template-columns:minmax(0,1fr);padding:12px;gap:9px; }
+  .gs-placed-title h1 { font-size:1.25rem; }
+  .gs-placed-total strong { font-size:1.35rem; }
+  .gs-placed-actions > .gs-button { flex:1 1 130px; }
 }
 </style>

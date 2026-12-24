@@ -284,6 +284,7 @@ CREATE TABLE "GroupOrder" (
   "status" TEXT NOT NULL DEFAULT 'OPEN',
   "revision" INTEGER NOT NULL DEFAULT 1,
   "ownerCartSnapshot" JSONB,
+  "memberAllocationSnapshot" JSONB,
   "expiresAt" TIMESTAMP(3) NOT NULL,
   "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
   "closedAt" TIMESTAMP(3),

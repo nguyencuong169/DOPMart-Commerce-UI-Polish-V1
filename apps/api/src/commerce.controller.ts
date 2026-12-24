@@ -1,3 +1,4 @@
+import { createGroupMemberSnapshot, groupAllocationFor, compatibilityGroupItems, type PlannedGroupSelection } from './group-member-allocation';
 import { prepaidOrderAmounts } from './prepaid-domain';
 import { debitPrepaid, preparePrepaid, prepaidReviewRequired, refundPrepaid } from './prepaid-settlement';
 import { sellerVoucherUsesWhere } from './seller-voucher-usage';
@@ -50,7 +51,6 @@ import {
   transition,
   sanitizePublicProduct,
   sanitizeCustomerOrder,
-  groupOwnerCartCleanupPlan,
   groupIsOpen,
   groupCanEditOwnItems,
   groupCanCheckout,
@@ -60,6 +60,7 @@ import {
 } from "./commerce-domain";
 import {
   comboOrderLines,
+  comboComponentUnit,
   comboProduct,
   comboIsVisible,
   comboAvailable,
@@ -172,6 +173,9 @@ const sellerOrderSelect = {
   discount: true, total: true, voucherCode: true, status: true, completedAt: true, createdAt: true,
 } as const;
 const customerCheckoutInclude = { items: true, combos: true, sellerOrders: { select: sellerOrderSelect, orderBy: { sellerKey: 'asc' } } } satisfies Prisma.OrderInclude;
+const groupHistoricalItems = {id:true,productId:true,unitId:true,quantity:true,unitPrice:true,unitName:true,unitMultiplier:true,productNameAtSale:true,sourceComboId:true,sellerOrderId:true} as const;
+const groupHistoryMembers = {select:{id:true,customerId:true,customer:{select:{name:true}},items:{select:{id:true,productId:true,unitId:true,quantity:true,product:{select:{name:true,imagePath:true}}}}},orderBy:[{joinedAt:'asc'},{id:'asc'}]} satisfies Prisma.GroupOrder$membersArgs;
+
 
 async function checkoutBySeller(db: Prisma.TransactionClient, plan: SellerPlan, body: any, autoVoucher = false) {
   const products = await db.product.findMany({
@@ -872,7 +876,7 @@ export class CommerceController {
     const group = await this.db.groupOrder.findUnique({
       where: { id },
       include: {
-        order: { select: { id:true,status:true,total:true,subtotal:true,shippingFee:true,merchandiseDiscount:true,shippingDiscount:true,sellerOrders:customerCheckoutInclude.sellerOrders } },
+        order: { select: { id:true,status:true,total:true,subtotal:true,shippingFee:true,merchandiseDiscount:true,shippingDiscount:true,sellerOrders:customerCheckoutInclude.sellerOrders,items:{select:groupHistoricalItems},combos:true } },
         owner: { select: { id: true, name: true } },
         members: {
           include: {
@@ -922,42 +926,49 @@ export class CommerceController {
     if (!group) throw new NotFoundException("Group order not found");
     const isMember = group.members.some((m) => m.customerId === customerId);
     if (!isMember) throw new UnauthorizedException("Join this group first");
-    const members = await Promise.all(
-      group.members.map(async (m) => ({
-        ...m,
-        isMe: m.customerId === customerId,
-        items: await this.decorateGroupItems(m.items),
-      })),
-    );
-    const items = await this.decorateGroupItems(group.items);
+    const ordered=group.status==='ORDERED';
+    const allocation=groupAllocationFor(group,ordered?(group.order??null):null);
+    const items=ordered?compatibilityGroupItems(id,allocation.memberAllocations):await this.decorateGroupItems(group.items);
+    const members=await Promise.all(group.members.map(async m=>{
+      const saved=allocation.memberAllocations?.find(a=>a.memberId===m.id);
+      return {...m,customer:saved?{id:m.customerId,name:saved.customerName}:m.customer,isMe:m.customerId===customerId,
+        items:ordered?items.filter(i=>i.memberId===m.id):await this.decorateGroupItems(m.items)};
+    }));
+    const itemCount=ordered?allocation.memberAllocations
+      ? allocation.memberAllocations.reduce((sum,m)=>sum+m.items.reduce((n,i)=>n+i.quantity,0),0)
+      : (group.order?.items.filter(i=>!i.sourceComboId).reduce((sum,i)=>sum+i.quantity,0)??0)+(group.order?.combos.reduce((sum,i)=>sum+i.quantity,0)??0)
+      : items.reduce((sum,i)=>sum+i.quantity,0);
     return {
       ...group,
+      memberAllocationSnapshot: undefined,
       ownerCartSnapshot: undefined,
+      ...allocation,
       checkoutInProgress: group.status==="LOCKED" && activeGroupCheckouts.has(id),
       members,
       items,
       isOwner: group.ownerId === customerId,
       isMember,
-      total: items.reduce((sum, i) => sum + i.quantity * i.product.price, 0),
-      itemCount: items.reduce((sum, i) => sum + i.quantity, 0),
+      total: ordered?(group.order?.total??0):items.reduce((sum, i) => sum + i.quantity * i.product.price, 0),
+      itemCount,
     };
   }
   private async planGroupOrder(tx: Prisma.TransactionClient, groupId: string) {
     const items = await tx.groupOrderItem.findMany({
       where: { groupId },
       include: { product: {include:{partnerStore:true,units:{orderBy:[{sortOrder:"asc"},{id:"asc"}]}}} },
-      orderBy: { productId: "asc" },
+      orderBy: [{ productId: "asc" },{unitId:"asc"},{memberId:"asc"},{id:"asc"}],
     });
     return this.planGroupItems(tx, items);
   }
 
   private async planGroupItems(
     tx: Prisma.TransactionClient,
-    items: { productId: string; unitId: string; quantity: number; product: SellableProduct & { active: boolean; category: string; partnerStore?: PartnerStoreStateLike | null } }[],
+    items: { id?:string;memberId?:string;productId: string; unitId: string; quantity: number; product: SellableProduct & { name:string;active: boolean; category: string; partnerStore?: PartnerStoreStateLike | null } }[],
     { now = new Date(), includeCost = true } = {},
   ) {
     if (!items.length) throw new ConflictException("Group cart is empty");
     const managed = new Map<string, number>();
+    const selections:PlannedGroupSelection[]=[];
     const lines: {
       productId: string;
       quantity: number;
@@ -989,6 +1000,10 @@ export class CommerceController {
       if(!sale)throw new ConflictException("Group sale unit unavailable");
       lines.push({productId:item.productId,quantity:item.quantity,unitPrice:sale.price,
         unitName:sale.name,unitId:sale.id||null,unitMultiplier:sale.multiplier});
+      if(item.memberId&&item.id)selections.push({memberId:item.memberId,groupItemId:item.id,productId:item.productId,
+        unitId:sale.id,productName:item.product.name,unitName:sale.name,unitMultiplier:sale.multiplier,
+        quantity:item.quantity,unitPrice:sale.price,imagePath:sale.imagePath??item.product.imagePath??null,
+        sellerStoreId:item.product.partnerStore?.id??null,sellerName:item.product.partnerStore?.name??'DOP Mart'});
 
     }
     const groupCombos = await findCombosByIds(tx, [...managed.keys()]);
@@ -1008,6 +1023,16 @@ export class CommerceController {
           quantity,
           unitPrice: combo.comboPrice,
         });
+        for(const item of items.filter(i=>managedComboId(i.productId)===comboId)){
+          if(!item.memberId||!item.id)continue;
+          selections.push({memberId:item.memberId,groupItemId:item.id,productId:item.productId,unitId:'',productName:combo.name,
+            unitName:'gói',unitMultiplier:1,quantity:item.quantity,unitPrice:combo.comboPrice,imagePath:null,comboId,
+            sellerStoreId:null,sellerName:'DOP Mart',components:combo.items.map(c=>{
+              const sale=comboComponentUnit(c);
+              return {productId:c.productId,unitId:sale.id,productName:c.product.name,unitName:sale.name,
+                unitMultiplier:sale.multiplier,quantity:item.quantity*c.qty,imagePath:sale.imagePath??c.product.imagePath??null};
+            })});
+        }
       } catch {
         throw new ConflictException("Combo unavailable or insufficient stock");
       }
@@ -1031,7 +1056,7 @@ export class CommerceController {
     for (const [productId, quantity] of deductions)
       if (quantity > (available.get(productId) ?? 0))
         throw stockShort();
-    if (!includeCost) return { managed, lines, snapshots, subtotal, deductions };
+    if (!includeCost) return { managed, lines, snapshots, subtotal, deductions, selections };
     const costRows = await tx.product.findMany({
       where: { id: { in: [...deductions.keys()] } },
       select: { id: true, name: true, costPrice: true, costKnown: true },
@@ -1045,7 +1070,7 @@ export class CommerceController {
       line.unitCostAtSale=cost===null?null:cost*(line.unitMultiplier??1);
       line.productNameAtSale = nameById.get(line.productId);
     }
-    return { managed, lines, snapshots, subtotal, deductions };
+    return { managed, lines, snapshots, subtotal, deductions, selections };
   }
   private async expireGroup(id: string) {
     const expired = await this.db.groupOrder.updateMany({
@@ -1078,20 +1103,21 @@ export class CommerceController {
     }));
   }
   @Get("group-orders") async groupOrderHistory(@Headers("authorization") h?: string) {
-    const ownerId = await this.customer(h);
+    const customerId = await this.customer(h);
     const rows = await this.db.groupOrder.findMany({
-      where: { ownerId, status: "ORDERED", orderId: { not: null } },
+      where: { members:{some:{customerId}}, status: "ORDERED", orderId: { not: null } },
       select: {
         id: true,
         inviteCode: true,
         name: true,
+        ownerId:true,
         status: true,
         expiresAt: true,
-        order: { select: { status: true, total: true } },
+        order: { select: { id:true,status: true, total: true } },
       },
       orderBy: [{ closedAt: "desc" }, { id: "desc" }],
     });
-    return rows.map(row => ({ ...row, isOwner: true }));
+    return rows.map(row => ({ ...row, isOwner: row.ownerId===customerId }));
   }
   @Post("group-orders") async createGroupOrder(
     @Headers("authorization") h: string,
@@ -1164,12 +1190,6 @@ export class CommerceController {
         await tx.groupOrderItem.createMany({ data: initial.map(({ productId, unitId, quantity }) => ({
           groupId: row.id, memberId: member.id, productId, unitId, quantity,
         })) });
-        const ownerCartSnapshot = accepted.map(item => ({
-          productId: item.productId, unitId: item.unitId,
-          groupUnitId: managedComboId(item.productId) !== null ? "" : resolveSaleUnit(item.product, item.unitId)!.id,
-          quantity: item.quantity, copiedQuantity: item.quantity,
-        }));
-        await tx.groupOrder.update({ where: { id: row.id }, data: { ownerCartSnapshot } });
       }
       return { id: row.id, inviteCode: row.inviteCode, skippedCartLineCount: cart.length - accepted.length };
     });
@@ -1499,54 +1519,17 @@ export class CommerceController {
       const result = await this.db.$transaction(
         async (tx) => {
           const group = await tx.groupOrder.findUnique({
-            where: { id }, include: { members: { select: { customerId: true } } },
+            where: { id }, include: { members: groupHistoryMembers },
           });
           if (!group) throw new NotFoundException();
           if (group.ownerId !== customerId) throw new UnauthorizedException();
-          const clearUnchangedOwnerCartItems = async () => {
-            const snapshot = group.ownerCartSnapshot;
-            if (!Array.isArray(snapshot) || !snapshot.length) return;
-            const productIds = snapshot.flatMap((entry: any) =>
-              entry && typeof entry.productId === "string"
-                ? [entry.productId]
-                : [],
-            );
-            if (!productIds.length) return;
-            const [current, ownerMember] = await Promise.all([
-              tx.cartItem.findMany({
-                where: {
-                  customerId,
-                  productId: { in: [...new Set(productIds)] },
-                },
-                select: { productId: true, unitId:true, quantity: true },
-              }),
-              tx.groupOrderMember.findUnique({
-                where: { groupId_customerId: { groupId: id, customerId } },
-                include: {
-                  items: { select: { productId: true, unitId:true, quantity: true } },
-                },
-              }),
-            ]);
-            const changes = groupOwnerCartCleanupPlan(
-              snapshot,
-              current,
-              ownerMember?.items ?? [],
-            );
-            for (const change of changes) {
-              const where={customerId,productId:change.productId,unitId:change.unitId};
-              const result=change.remainingQuantity===0
-                ?await tx.cartItem.deleteMany({where})
-                :await tx.cartItem.updateMany({where,data:{quantity:change.remainingQuantity}});
-              if(result.count!==1)throw new ConflictException("Personal cart changed; retry");
-            }
-          };
           if (group.status === "ORDERED" && group.orderId) {
             const done = await tx.order.findUnique({
               where: { id: group.orderId },
               include: customerCheckoutInclude,
             });
             if (done) {
-              return sanitizeCustomerOrder(done);
+              return {...sanitizeCustomerOrder(done),groupOrder:{id:group.id,name:group.name,ownerId:group.ownerId,inviteCode:group.inviteCode,...groupAllocationFor(group,done)}};
             }
           }
           if (!groupCanCheckout(group.status, group.ownerId === customerId))
@@ -1557,12 +1540,12 @@ export class CommerceController {
             include: customerCheckoutInclude,
           });
           if (existing) {
-            await clearUnchangedOwnerCartItems();
+            // The order already exists. Retrying an old checkout never clears a later personal cart.
             await tx.groupOrder.update({
               where: { id },
               data: { status: "ORDERED", orderId: existing.id, revision: { increment: 1 } },
             });
-            return sanitizeCustomerOrder(existing);
+            return {...sanitizeCustomerOrder(existing),groupOrder:{id:group.id,name:group.name,ownerId:group.ownerId,inviteCode:group.inviteCode,...groupAllocationFor(group,existing)}};
           }
           const plan = await this.planGroupOrder(tx, id);
           const seller=await checkoutBySeller(tx,plan,b);
@@ -1587,18 +1570,22 @@ export class CommerceController {
               data: { quantitySold: { increment: quantity } },
             });
           await reserveInventory(tx, plan.deductions);
-          await clearUnchangedOwnerCartItems();
+          const memberAllocationSnapshot=createGroupMemberSnapshot(group.members,plan.selections,order);
+          // Clear only the owner's entire personal cart, once, in the same order transaction.
+          // The ORDERED/existing-order retry branches above deliberately never delete cart rows.
+          await tx.cartItem.deleteMany({where:{customerId}});
           await tx.groupOrder.update({
             where: { id },
             data: {
               status: "ORDERED",
               revision: { increment: 1 },
               orderId: order.id,
+              memberAllocationSnapshot,
               closedAt: new Date(),
             },
           });
           await notifyOrderPlaced(tx, order, group, {managed:seller.specs.some(p=>p.managedBySeller),staff:seller.specs.length===0||seller.specs.some(p=>!p.managedBySeller)});
-          return sanitizeCustomerOrder(order);
+          return {...sanitizeCustomerOrder(order),groupOrder:{id:group.id,name:group.name,ownerId:group.ownerId,inviteCode:group.inviteCode,...groupAllocationFor({...group,memberAllocationSnapshot},order)}};
         },
         { isolationLevel: "Serializable" },
       );
@@ -1607,13 +1594,13 @@ export class CommerceController {
     } catch (e) {
       const code = (e as { code?: string })?.code;
       if (code === "P2002" || code === "P2034") {
-        const group = await this.db.groupOrder.findUnique({ where: { id } });
+        const group = await this.db.groupOrder.findUnique({ where: { id },include:{members:groupHistoryMembers} });
         if (group?.ownerId === customerId && group.orderId) {
           const order = await this.db.order.findUnique({
             where: { id: group.orderId },
             include: customerCheckoutInclude,
           });
-          if (order) { invalidateGroup(id); return sanitizeCustomerOrder(order); }
+          if (order) { invalidateGroup(id); return {...sanitizeCustomerOrder(order),groupOrder:{id:group.id,name:group.name,ownerId:group.ownerId,inviteCode:group.inviteCode,...groupAllocationFor(group,order)}}; }
         }
         if (code === "P2034")
           throw new ConflictException("Group changed; retry");
@@ -1631,11 +1618,14 @@ export class CommerceController {
         items: true,
         combos: true,
         sellerOrders: customerCheckoutInclude.sellerOrders,
-        groupOrder: { select: { id: true, name: true } },
+        groupOrder:{select:{id:true,name:true,ownerId:true,inviteCode:true,memberAllocationSnapshot:true,members:groupHistoryMembers}},
       },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     });
-    return rows.map(showPersonalOrder);
+    return rows.map(row=>{
+      const group=row.groupOrder;
+      return showPersonalOrder({...row,groupOrder:group?{id:group.id,name:group.name,ownerId:group.ownerId,inviteCode:group.inviteCode,...groupAllocationFor(group,row)}:null});
+    });
   }
   @Post("checkout") async checkout(
     @Headers("authorization") h: string,

@@ -72,7 +72,7 @@ const rooms = ref<ActiveRoom[]>([]);
 const roomsError = ref(false);
 const otherRooms = computed(() => rooms.value.filter(room => room.id !== current.value?.id));
 const history = computed(() => groupHistory.value.filter(g =>
-  g.isOwner && g.status === 'ORDERED' && g.id !== activeGroup.value?.id &&
+  (__STOREFRONT_DESIGN__ !== 'v2' || g.isOwner) && g.status === 'ORDERED' && g.id !== activeGroup.value?.id &&
   !otherRooms.value.some(room => room.id === g.id)
 ));
 async function loadGroups() {
@@ -187,7 +187,7 @@ const labels:Record<string,string>={pending:v2?"Chờ duyệt":normalizeOrderSta
         <h2 id="v2-group-history">Lịch sử đơn nhóm</h2>
         <RouterLink v-for="g in history" :key="g.id" :to="{name:'group-order',params:{code:g.inviteCode}}" class="v2-group-room-link">
           <span class="v2-group-room-icon"><UsersRound :size="20" aria-hidden="true" /></span>
-          <span><strong>{{g.name}}</strong><small>{{labels[g.order?.status??'']||'Đã đặt hàng'}}</small><small v-if="g.order">{{formatMoney(g.order.total)}}</small></span>
+          <span><strong>{{g.name}}</strong><small>{{labels[g.order?.status??'']||'Đã đặt hàng'}} · {{g.isOwner?'Trưởng nhóm':'Thành viên'}}</small><small v-if="g.order">{{formatMoney(g.order.total)}}</small></span>
           <ArrowRight :size="18" aria-hidden="true" />
         </RouterLink>
       </section>
@@ -243,7 +243,7 @@ const labels:Record<string,string>={pending:v2?"Chờ duyệt":normalizeOrderSta
         <div class="purchase-panel-heading"><h2 id="group-history-title">Lịch sử đơn nhóm</h2></div>
         <RouterLink v-for="g in history" :key="g.id" :to="{name:'group-order',params:{code:g.inviteCode}}" class="v1-group-list-row">
           <UsersRound class="v1-group-icon" :size="21" aria-hidden="true"/>
-          <span class="v1-group-list-copy"><strong>{{g.name}}</strong><small>{{labels[g.order?.status??'']||'Đã đặt hàng'}}</small></span>
+          <span class="v1-group-list-copy"><strong>{{g.name}}</strong><small>{{labels[g.order?.status??'']||'Đã đặt hàng'}} · {{g.isOwner?'Trưởng nhóm':'Thành viên'}}</small></span>
           <strong v-if="g.order" class="v1-group-total">{{formatMoney(g.order.total)}}</strong><ArrowRight :size="18" aria-hidden="true"/>
         </RouterLink>
       </section>

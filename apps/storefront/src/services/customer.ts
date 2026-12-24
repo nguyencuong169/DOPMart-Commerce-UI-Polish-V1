@@ -120,6 +120,17 @@ export type ServerCart = {
   product: Product & { active: boolean };
 }[];
 
+export type GroupAllocationItem = {
+  groupItemId?: string; productId: string; unitId: string; productName: string;
+  unitName: string | null; unitMultiplier: number | null; quantity: number;
+  unitPrice: number | null; imagePath: string | null; comboId?: string;
+  sellerStoreId?: string | null; sellerName?: string | null; sellerOrderId?: string | null;
+  metadataAtSale?: boolean; components?: Array<{ productId:string; unitId:string; productName:string; unitName:string|null; unitMultiplier:number|null; quantity:number; imagePath:string|null }>;
+};
+export type GroupMemberAllocation = {
+  memberId: string; customerId: string; customerName: string;
+  subtotal: number | null; items: GroupAllocationItem[];
+};
 export type ServerOrder = {
   sellerOrders?: SellerOrderSummary[];
   id: string;
@@ -144,7 +155,7 @@ export type ServerOrder = {
   merchandiseDiscount?: number;
   shippingDiscount?: number;
   combos?: { comboId: string; name: string; quantity: number; unitPrice: number }[];
-  groupOrder?: { id: string; name: string } | null;
+  groupOrder?: { id: string; name: string; ownerId?: string; inviteCode?: string; memberAllocations?: GroupMemberAllocation[] | null; allocationSource?: string | null } | null;
   items: { productId: string; quantity: number; productNameAtSale?: string | null; unitPrice?: number; unitId?: string | null; unitName?: string | null; unitMultiplier?: number; sourceComboId?: string | null; sellerOrderId?: string | null }[];
 };
 

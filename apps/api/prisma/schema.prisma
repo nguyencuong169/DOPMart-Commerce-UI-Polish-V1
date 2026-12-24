@@ -424,6 +424,7 @@ model GroupOrder {
   status String @default("OPEN")
   revision Int @default(1)
   ownerCartSnapshot Json?
+  memberAllocationSnapshot Json?
   expiresAt DateTime
   createdAt DateTime @default(now())
   closedAt DateTime?

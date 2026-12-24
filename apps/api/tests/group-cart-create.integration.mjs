@@ -54,10 +54,10 @@ try {
       recipient:'Kiểm thử', phone:'0900000000', address:'Bàn QA', payment:'cod',
       key:randomUUID(), expectedTotal:quote.total, reviewToken:quote.reviewToken,
     });
-    assert.deepEqual(lines(await cart()),[[stale,stalePack,1]],'Only the ordered line is cleared');
+    assert.deepEqual(lines(await cart()),[],'A successful group checkout clears the owner’s entire personal cart, including the skipped stale line');
 
     const empty = await create();
-    assert.equal(empty.skippedCartLineCount,1);
+    assert.equal(empty.skippedCartLineCount,0);
     assert.deepEqual(empty.items,[]);
     assert.notEqual(empty.inviteCode,mixed.inviteCode);
   } finally {
@@ -79,7 +79,7 @@ try {
   } finally {
     await db.query('UPDATE "Inventory" SET quantity=$2 WHERE "productId"=$1',[milk,inventory.quantity]);
   }
-  console.log('PASS stale-only invite, mixed cart, selective cleanup at checkout and aggregate unit availability.');
+  console.log('PASS stale-only invite, mixed cart, full owner cleanup at checkout and aggregate unit availability.');
 } finally {
   await db.end();
 }
