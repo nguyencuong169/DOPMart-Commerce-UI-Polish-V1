@@ -149,7 +149,7 @@ async function run() {
         await form.getByLabel('Giá bán (đ)').fill('280000');
         await form.getByRole('button', { name: 'Tạo gói', exact: true }).click();
         await expect(form).toBeHidden();
-        await page.getByRole('button', { name: 'Gói thẻ', exact: true }).click();
+        await expect(page.getByRole('heading', { name: 'Gói thẻ', exact: true })).toBeVisible();
         const newPlan = page.locator('[data-kind="plan"]').filter({ hasText: 'Gói thử 300K' });
         await expect(newPlan).toContainText('280.000');
         await newPlan.getByRole('button', { name: 'Dừng bán' }).click();
@@ -161,6 +161,27 @@ async function run() {
       await context.close();
       console.log('PASS Admin prepaid UI, ' + width);
     }
+    // Order notification sets a purchase-specific search. It must not hide
+    // the independent plan catalog or repopulate after a refresh.
+    const deepContext = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    await fixture(deepContext, 'SUPER_ADMIN');
+    const deep = await deepContext.newPage();
+    await deep.goto(site + '/prepaid?purchase=' + purchaseId);
+    await expect(deep.locator('#prepaid-admin-purchase-' + purchaseId)).toBeVisible();
+    const searchBox = deep.getByRole('textbox', {name: 'Tìm mã hoặc tên trong danh sách đang xem…'});
+    await expect(searchBox).toHaveValue(purchaseId);
+    await deep.getByRole('button', {name: 'Gói thẻ', exact: true}).click();
+    await expect(searchBox).toHaveValue('');
+    await expect(deep.locator('[data-kind="plan"]')).toHaveCount(1);
+    await expect(deep).toHaveURL(site + '/prepaid');
+    await expect(deep.getByRole('button', {name: 'Gói thẻ', exact: true})).toHaveAttribute('aria-pressed', 'true');
+    await snapshot(deep, 'admin-prepaid-plan-switch');
+    await searchBox.fill('khong-ton-tai');
+    await expect(deep.locator('[data-kind="plan"]')).toHaveCount(0);
+    await deep.getByRole('button', {name: 'Yêu cầu mua', exact: true}).click();
+    await expect(searchBox).toHaveValue('');
+    await expect(deep.locator('[data-kind="purchase"]')).toBeVisible();
+    await deepContext.close();
     const context = await browser.newContext();
     const writes = await fixture(context, 'SALES_STAFF');
     const page = await context.newPage();

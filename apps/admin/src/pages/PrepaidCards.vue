@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watchEffect, watch } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { useAdminEvents } from '../composables/useAdminEvents';
 import { staff, AdminRequestError, adminRequest } from '../auth';
 import { money } from '../domain';
@@ -59,6 +59,7 @@ const entryLabel = (entry: Entry) => ({ REVERSAL:'Đảo phát hành', ISSUE: 'P
 const { showToast } = useToast();
 const search = useAdminHeaderSearch();
 const route = useRoute();
+const router = useRouter();
 const subscribeEvents = useAdminEvents();
 const { setActions } = provideHeaderActions();
 const section = ref<Section>('purchases');
@@ -118,10 +119,26 @@ const totalPages = computed(() => {
   if (!paging || section.value === 'plans') return 1;
   return Math.max(1, Math.ceil((section.value === 'purchases' ? paging.purchaseCount : paging.cardCount) / paging.pageSize));
 });
-function selectSection(value: Section) {
-  if (value === section.value) return;
+async function selectSection(value: Section, reset = false) {
+  if (value === section.value && !reset) return;
+  // Search belongs to the currently displayed list, not to an unrelated tab.
+  // In particular a purchase notification's exact ID must never hide plans.
   section.value = value;
-  if (page.value !== 1) void reload(1);
+  applyingTarget = true;
+  search.value = '';
+  targetError.value = '';
+  page.value = 1;
+  try {
+    if (route.query.purchase !== undefined) {
+      const query = { ...route.query };
+      delete query.purchase;
+      await router.replace({ query });
+    }
+    await nextTick();
+  } finally {
+    applyingTarget = false;
+  }
+  await reload(1);
 }
 const modalTitle = computed(() => modal.value?.kind==='control'?controls[modal.value.operation]+' thẻ?' : modal.value?.kind === 'payment' ? 'Xác nhận đã nhận tiền'
   : modal.value?.kind === 'toggle' ? (modal.value.row.active ? 'Dừng bán gói thẻ?' : 'Mở bán gói thẻ?') : 'Tạo gói thẻ trả trước');
@@ -229,7 +246,8 @@ async function handleConfirm() {
   try {
     await adminRequest(requestPath, method, payload);
     completed(success);
-    await reload();
+    if (action.kind === 'plan') await selectSection('plans', true);
+    else await reload();
   } catch (error) {
     if (action.kind === 'payment' && (!(error instanceof AdminRequestError) || error.status >= 500 || error.status === 409)) {
       await reconcilePurchase(action.row);
@@ -314,7 +332,7 @@ async function openTarget() {
   const row = document.getElementById('prepaid-admin-purchase-' + id);
   row?.focus({ preventScroll: true }); row?.scrollIntoView({ block: 'nearest' });
 }
-watch(() => route.query.purchase, () => { if (alive) void openTarget(); });
+watch(() => route.query.purchase, () => { if (alive && !applyingTarget) void openTarget(); });
 const followTarget = () => { void openTarget(); };
 onMounted(() => {
   void openTarget();
