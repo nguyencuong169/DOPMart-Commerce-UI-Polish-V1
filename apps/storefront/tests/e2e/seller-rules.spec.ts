@@ -59,9 +59,20 @@ for (const { version, origin } of targets) {
         await welcome.getByRole('button', { name: 'Đã hiểu, tiếp tục' }).click();
         await expect(welcome).not.toBeVisible();
         const form = page.locator('.seller-profile-form');
+        await expect(form).toBeVisible();
+        await page.screenshot({ path: test.info().outputPath('registration.png'), fullPage: true });
+        if (version === 'v1' && !process.env.DOP_SELLER_BASELINE) {
+          const rail = page.locator('.seller-profile-rail');
+          await expect(form.locator('.seller-profile-card')).toHaveCount(2);
+          await expect(rail).toBeVisible();
+          expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
+          const f = (await form.boundingBox())!, r = (await rail.boundingBox())!;
+          if (width === 1440) expect(r.x).toBeGreaterThanOrEqual(f.x + f.width);
+          else expect(r.y).toBeGreaterThanOrEqual(f.y + f.height);
+        }
         await form.getByRole('textbox', { name: 'Mã gian hàng' }).fill('fixture-shop');
         await form.getByRole('textbox', { name: 'Tên gian hàng' }).fill('Gian hàng thử');
-        const rules = page.getByRole('button', { name: 'Nội quy gian hàng' });
+        const rules = page.getByRole('button', { name: 'Nội quy gian hàng', exact: true });
         await rules.click();
         const dialog = page.getByRole('dialog', { name: 'Nội quy gian hàng' });
         await expect(dialog.getByRole('listitem')).toHaveCount(5);
@@ -69,6 +80,17 @@ for (const { version, origin } of targets) {
         await expect(dialog).not.toBeVisible();
         await expect(rules).toBeFocused();
         await expect(form.getByRole('textbox', { name: 'Tên gian hàng' })).toHaveValue('Gian hàng thử');
+        if (version === 'v1' && !process.env.DOP_SELLER_BASELINE) {
+          for (const name of ['Xem đầy đủ bảng nội quy', 'Bảng nội quy gian hàng']) {
+            const entry = page.getByRole('button', { name, exact: true });
+            await entry.click();
+            await expect(dialog).toBeVisible();
+            await dialog.getByRole('button', { name: 'Đóng bảng nội quy', exact: true }).click();
+            await expect(entry).toBeFocused();
+            await expect(form.getByRole('textbox', { name: 'Tên gian hàng' })).toHaveValue('Gian hàng thử');
+          }
+          expect(writes).toHaveLength(0);
+        }
         await form.getByRole('textbox', { name: 'Liên hệ vận hành' }).fill('Nội bộ');
         await form.getByRole('button', { name: 'Gửi đăng ký' }).click();
         await expect(page.getByText('Hồ sơ đang chờ mở bán.', { exact: false })).toBeVisible();
@@ -79,7 +101,7 @@ for (const { version, origin } of targets) {
         await rules.click();
         await expect(dialog).toBeVisible();
         await page.screenshot({ path: test.info().outputPath('pending-rules.png') });
-        await dialog.getByRole('button', { name: 'Đóng' }).click();
+        await dialog.getByRole('button', { name: 'Đóng', exact: true }).click();
         await expect(dialog).not.toBeVisible();
         expect(writes).toHaveLength(1);
       });
@@ -90,11 +112,11 @@ for (const { version, origin } of targets) {
       await page.goto(url);
       await expect(page.getByText('Gian hàng thử', { exact: true }).first()).toBeVisible();
       await expect(page.getByRole('dialog', { name: 'Chào mừng chủ gian hàng!' })).not.toBeVisible();
-      const rules = page.getByRole('button', { name: 'Nội quy gian hàng' });
+      const rules = page.getByRole('button', { name: 'Nội quy gian hàng', exact: true });
       await rules.click();
       const dialog = page.getByRole('dialog', { name: 'Nội quy gian hàng' });
       await expect(dialog).toBeVisible();
-      await dialog.getByRole('button', { name: 'Đóng' }).click();
+      await dialog.getByRole('button', { name: 'Đóng', exact: true }).click();
       await expect(rules).toBeFocused();
       expect(writes).toHaveLength(0);
     });

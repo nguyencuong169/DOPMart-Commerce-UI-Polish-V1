@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { nextTick, ref, watch } from 'vue';
 
-const props = defineProps<{ ready: boolean; registered: boolean }>();
+const props = defineProps<{ ready: boolean; registered: boolean; noticeBoard?: boolean }>();
 const dialog = ref<HTMLDialogElement>();
 const title = ref<HTMLElement>();
 const welcome = ref(false);
@@ -38,7 +38,31 @@ defineExpose({ showRules });
 
 <template>
   <dialog ref="dialog" class="seller-rules-dialog" aria-labelledby="seller-rules-title"
-    aria-describedby="seller-rules-intro" @cancel.prevent="closeRules" @keydown.esc.stop>
+    aria-describedby="seller-rules-intro" :data-notice-board="noticeBoard || undefined" @cancel.prevent="closeRules" @keydown.esc.stop @click.self="noticeBoard && closeRules()">
+    <div v-if="noticeBoard" class="seller-rules-board">
+      <header class="seller-rules-masthead">
+        <button type="button" class="seller-rules-close" aria-label="Đóng bảng nội quy" @click="closeRules">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+            <path d="M18 6 6 18M6 6l12 12" stroke-linecap="round" />
+          </svg>
+        </button>
+        <p class="seller-rules-kicker">DOP MART · GIAN HÀNG LIÊN KẾT</p>
+        <h2 id="seller-rules-title" ref="title" tabindex="-1">{{ welcome ? 'Chào mừng chủ gian hàng!' : 'Nội quy gian hàng' }}</h2>
+        <span class="seller-rules-rule" aria-hidden="true"></span>
+        <p id="seller-rules-intro" class="seller-rules-subtitle">{{ welcome ? 'Cùng xây dựng gian hàng tin cậy cho đồng nghiệp.' : 'Cùng giữ một môi trường mua bán văn minh và tin cậy.' }}</p>
+      </header>
+      <ol class="seller-rules-list">
+        <li v-for="(rule, index) in rules" :key="rule.title" class="seller-rules-item">
+          <span class="seller-rules-code" aria-hidden="true"><small>ĐIỀU</small><strong>{{ String(index + 1).padStart(2, '0') }}</strong></span>
+          <div class="seller-rules-copy"><h3>{{ rule.title }}</h3><p>{{ rule.text }}</p></div>
+        </li>
+      </ol>
+      <footer class="seller-rules-footer">
+        <p class="seller-rules-footnote"><span>Xem lại nội quy bất cứ lúc nào tại Quản lý gian hàng.</span></p>
+        <button type="button" class="purchase-btn purchase-btn-primary" @click="closeRules">{{ welcome ? 'Đã hiểu, tiếp tục' : 'Đóng' }}</button>
+      </footer>
+    </div>
+    <template v-else>
     <header class="seller-rules-head">
       <div class="seller-rules-brand">DOP MART <span aria-hidden="true">·</span> GIAN HÀNG LIÊN KẾT</div>
       <h2 id="seller-rules-title" ref="title" tabindex="-1">{{ welcome ? 'Chào mừng chủ gian hàng!' : 'Nội quy gian hàng' }}</h2>
@@ -54,5 +78,6 @@ defineExpose({ showRules });
       <p>Xem lại nội quy bất cứ lúc nào tại Quản lý gian hàng.</p>
       <button type="button" class="seller-use-button seller-primary" @click="closeRules">{{ welcome ? 'Đã hiểu, tiếp tục' : 'Đóng' }}</button>
     </footer>
+    </template>
   </dialog>
 </template>

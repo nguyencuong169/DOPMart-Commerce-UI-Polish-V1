@@ -46,7 +46,7 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
       <div class="customer26-layout">
         <CustomerNav current="seller" />
 <div class="seller-console" :aria-busy="loading || saving">
-    <SellerRulesDialog ref="rulesDialog" :ready="Boolean(data) && !loading && !needsRefresh" :registered="Boolean(shop)" />
+    <SellerRulesDialog notice-board ref="rulesDialog" :ready="Boolean(data) && !loading && !needsRefresh" :registered="Boolean(shop)" />
     <SellerDiscardDialog :open="Boolean(discardAction)" @keep="keepDraft" @discard="discardDraft" />
     <SellerWorkspaceHeader :name="shop?.name" :logo="imageUrl(shop?.logoPath, 'logo')"
       :status="shop?.status" :paused="shop?.ownerPaused" :can-operate="canOperate" :can-see-orders="canSeeOrders"
@@ -62,39 +62,114 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
   <template v-if="data">
 
 
-    <section v-if="tab === 'profile'" class="purchase-panel seller-panel">
-      <div class="seller-heading">
-        <h2>{{ shop ? 'Hồ sơ gian hàng' : 'Đăng ký gian hàng liên kết' }}</h2>
-        <p v-if="shop?.status === 'PENDING'">Hồ sơ đang chờ mở bán. Bạn có thể cập nhật thông tin trong lúc chờ.</p>
-        <p v-else>Cập nhật thông tin, liên hệ và giờ nhận đơn.</p>
+    <section v-if="tab === 'profile'" class="purchase-panel seller-panel seller-profile-panel">
+      <div class="seller-profile-intro">
+        <div class="seller-heading">
+          <p class="seller-eyebrow">DOP MART · GIAN HÀNG LIÊN KẾT</p>
+          <h2>{{ shop ? 'Hồ sơ gian hàng' : 'Đăng ký gian hàng liên kết' }}</h2>
+          <p v-if="shop?.status === 'PENDING'">Hồ sơ đang chờ mở bán. Bạn có thể cập nhật thông tin trong lúc chờ.</p>
+          <p v-else>{{ shop ? 'Quản lý thông tin hiển thị công khai, giờ nhận đơn và đầu mối vận hành.' : 'Điền thông tin cơ bản để mở gian hàng nội bộ và nhận đơn từ đồng nghiệp ngay trên DOP Mart.' }}</p>
+        </div>
       </div>
-      <form v-if="shop?.status !== 'ARCHIVED'" class="seller-profile-form" @submit.prevent="saveProfile">
-        <fieldset class="seller-profile-grid" :disabled="loading || saving || needsRefresh">
-          <section class="seller-profile-group" aria-label="Thông tin công khai">
-            <h3>Thông tin công khai</h3>
-            <div class="seller-fields">
-              <label v-if="!shop">Mã gian hàng <input v-model.trim="profile.id" required minlength="2" maxlength="64" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" aria-describedby="seller-slug-help" /><small id="seller-slug-help">Chữ thường không dấu, số và dấu gạch ngang.</small></label>
-              <label>Tên gian hàng <input v-model.trim="profile.name" required maxlength="120" /></label>
-              <label>Liên hệ công khai (tùy chọn) <input v-model.trim="profile.contactInfo" maxlength="180" /></label>
-              <label>Giới thiệu ngắn <input v-model.trim="profile.tagline" maxlength="180" /></label>
-              <label class="seller-wide">Giới thiệu gian hàng <textarea v-model.trim="profile.description" maxlength="1500" rows="3" /></label>
-              <div v-if="shop" class="seller-profile-tools">
-            <SellerImagePicker label="Đổi logo gian hàng" :disabled="loading || saving || needsRefresh" @select="uploadImage"><span>Đổi logo</span></SellerImagePicker>
-          </div>
-            </div>
-          </section>
-          <section class="seller-profile-group" aria-label="Vận hành">
-            <h3>Vận hành</h3>
-            <div class="seller-fields seller-ops-fields">
-              <label>Giờ mở bán (giờ Việt Nam) <input v-model.trim="profile.dailyHours" placeholder="08:30 - 17:30" maxlength="13" /><small>Để trống nếu không giới hạn giờ.</small></label>
-              <label>Liên hệ vận hành (riêng tư) <input v-model.trim="profile.operationsContact" autocomplete="off" required maxlength="180" /></label>
-              <label v-if="canOperate" class="seller-check seller-wide"><input v-model="ownerPaused" type="checkbox" /> Tạm ngưng nhận đơn mới</label>
-            </div>
-          </section>
-          <div class="seller-controls seller-wide seller-profile-save"><button class="purchase-btn purchase-btn-primary" type="submit">{{ shop ? 'Lưu hồ sơ' : 'Gửi đăng ký' }}</button></div>
-        </fieldset>
-      </form>
 
+      <div v-if="shop?.status !== 'ARCHIVED'" class="seller-profile-layout">
+        <form class="seller-profile-form" @submit.prevent="saveProfile">
+          <fieldset class="seller-profile-stack" :disabled="loading || saving || needsRefresh">
+            <section class="seller-profile-card" aria-labelledby="seller-public-heading">
+              <header class="seller-profile-card-head">
+                <span class="seller-step-badge" aria-hidden="true">01</span>
+                <div>
+                  <h3 id="seller-public-heading">Thông tin công khai</h3>
+                  <p>Hiển thị trực tiếp trên trang gian hàng cho đồng nghiệp xem.</p>
+                </div>
+              </header>
+              <div class="seller-fields">
+                <label v-if="!shop">
+                  <span>Mã gian hàng <em class="seller-req" aria-hidden="true">*</em></span>
+                  <input v-model.trim="profile.id" required minlength="2" maxlength="64" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" placeholder="vd: tra-sua-tang-5" aria-describedby="seller-slug-help" />
+                  <small id="seller-slug-help">Chữ thường không dấu, số và dấu gạch ngang.</small>
+                </label>
+                <label>
+                  <span>Tên gian hàng <em class="seller-req" aria-hidden="true">*</em></span>
+                  <input v-model.trim="profile.name" required maxlength="120" placeholder="vd: Tiệm Trà Sữa Tầng 5" />
+                </label>
+                <label>
+                  <span>Giới thiệu ngắn</span>
+                  <input v-model.trim="profile.tagline" maxlength="180" placeholder="vd: Đồ uống giao tận bàn" />
+                </label>
+                <label>
+                  <span>Liên hệ công khai (tùy chọn)</span>
+                  <input v-model.trim="profile.contactInfo" maxlength="180" placeholder="vd: Slack @ten-ban" />
+                </label>
+                <label class="seller-wide">
+                  <span>Giới thiệu gian hàng</span>
+                  <textarea v-model.trim="profile.description" maxlength="1500" rows="3" placeholder="Món chủ đạo, cách đặt hàng hoặc lưu ý…" />
+                </label>
+                <div v-if="shop" class="seller-profile-tools">
+                  <SellerImagePicker label="Đổi logo gian hàng" :disabled="loading || saving || needsRefresh" @select="uploadImage"><span>Đổi logo gian hàng</span></SellerImagePicker>
+                </div>
+              </div>
+            </section>
+
+            <section class="seller-profile-card" aria-labelledby="seller-ops-heading">
+              <header class="seller-profile-card-head">
+                <span class="seller-step-badge" aria-hidden="true">02</span>
+                <div>
+                  <h3 id="seller-ops-heading">Vận hành &amp; nhận đơn</h3>
+                  <p>Dùng để thiết lập khung giờ mở bán và đầu mối xử lý đơn nội bộ.</p>
+                </div>
+              </header>
+              <div class="seller-fields">
+                <label>
+                  <span>Giờ mở bán (giờ Việt Nam)</span>
+                  <input v-model.trim="profile.dailyHours" placeholder="08:30 - 17:30" maxlength="13" />
+                  <small>Để trống nếu nhận đơn không giới hạn giờ.</small>
+                </label>
+                <label>
+                  <span>Liên hệ vận hành (riêng tư) <em class="seller-req" aria-hidden="true">*</em></span>
+                  <input v-model.trim="profile.operationsContact" autocomplete="off" required maxlength="180" placeholder="SĐT / Teams / Email" />
+                  <small>Chỉ hiển thị với ban quản trị DOP Mart khi cần hỗ trợ.</small>
+                </label>
+                <label v-if="canOperate" class="seller-check seller-wide"><input v-model="ownerPaused" type="checkbox" /> Tạm ngưng nhận đơn mới</label>
+              </div>
+            </section>
+
+            <div class="seller-controls seller-profile-save">
+              <p class="seller-submit-note">
+                Bằng việc {{ shop ? 'cập nhật hồ sơ' : 'gửi đăng ký' }}, bạn đồng ý tuân thủ
+                <button type="button" class="seller-inline-link" aria-haspopup="dialog" @click="rulesDialog?.showRules()">Bảng nội quy gian hàng</button>.
+              </p>
+              <button class="purchase-btn purchase-btn-primary" type="submit">{{ shop ? 'Lưu hồ sơ' : 'Gửi đăng ký' }}</button>
+            </div>
+          </fieldset>
+        </form>
+
+        <aside class="seller-profile-rail" aria-label="Hướng dẫn &amp; nội quy gian hàng">
+          <section class="seller-plaque-card">
+            <div class="seller-plaque-head">
+              <span class="seller-plaque-tag">BẢNG NỘI QUY</span>
+              <h3>5 nguyên tắc gian hàng DOP Mart</h3>
+            </div>
+            <ul class="seller-plaque-points">
+              <li><strong>Đăng bán trung thực:</strong> đúng ảnh, mô tả, giá và tồn kho.</li>
+              <li><strong>An toàn &amp; còn hạn:</strong> phù hợp môi trường văn phòng.</li>
+              <li><strong>Tự chủ vận hành:</strong> chủ động giao hàng và hỗ trợ người mua.</li>
+            </ul>
+            <button type="button" class="purchase-btn purchase-btn-outline seller-plaque-btn" aria-haspopup="dialog" @click="rulesDialog?.showRules()">
+              Xem đầy đủ bảng nội quy
+            </button>
+          </section>
+
+          <section v-if="!shop" class="seller-guide-card">
+            <h3>Quy trình mở bán</h3>
+            <ol class="seller-guide-steps">
+              <li><strong>Điền hồ sơ</strong><span>Cung cấp thông tin gian hàng và liên hệ vận hành.</span></li>
+              <li><strong>Chờ phê duyệt</strong><span>DOP Mart xác nhận và kích hoạt gian hàng của bạn.</span></li>
+              <li><strong>Đăng món &amp; bán</strong><span>Tạo sản phẩm, quản lý tồn kho và nhận đơn nội bộ.</span></li>
+            </ol>
+          </section>
+        </aside>
+      </div>
     </section>
 
     <section v-else-if="tab === 'products'" class="purchase-panel seller-panel seller-products-panel">
