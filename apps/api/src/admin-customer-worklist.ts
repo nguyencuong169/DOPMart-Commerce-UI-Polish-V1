@@ -45,7 +45,7 @@ export async function loadAdminCustomerWorklist(db: Prisma.TransactionClient, in
   const keyword = search ? Prisma.sql`WHERE (
     strpos(translate(lower(normalize(concat_ws(' ', c.id, c.name, c.email, c.phone,
       CASE c.tier WHEN 'vip' THEN 'VIP' WHEN 'reg' THEN 'Thân thiết' ELSE '0–2 đơn đã giao' END
-    ), NFD)), ${'đ' + marks}, 'd'), ${search}) > 0 ${phoneMatch}
+    ), NFD)), ${'đĐ' + marks}, 'dd'), ${search}) > 0 ${phoneMatch}
   )` : Prisma.empty;
   const tierFilter = tier === 'all' ? Prisma.empty : Prisma.sql`WHERE s.tier = ${tier}`;
 

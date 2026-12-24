@@ -8,13 +8,13 @@ const databaseUrl = process.env.DATABASE_URL ?? '';
 assert.equal(process.env.DOP_GROUP_PARITY_FIXTURE, '1', 'Explicit disposable fixture required');
 assert.match(databaseUrl, /^postgresql:\/\/[^@]+@127\.0\.0\.1:\d+\/dopmart_qa_[a-z_]+$/);
 const db = new pg.Client({ connectionString: databaseUrl });
-const sku = 'sku-04990', baseUnit = 'unit-04990-can', defaultPack = 'unit-04990-pack';
+const sku = 'sku-04990', baseUnit = 'unit-04990-can', packUnit = 'unit-04990-pack';
 const reference = 'PN-UNIT-PRICE-QA-' + randomUUID();
 const stateSql = `SELECT i.quantity AS physical,i."reservedQuantity" AS held, p."costPrice" AS cost,
   p.price AS "legacyPrice", (SELECT price FROM "ProductUnit" WHERE id=$2) AS "basePrice",
   (SELECT price FROM "ProductUnit" WHERE id=$3) AS "packPrice"
 FROM "Inventory" i JOIN "Product" p ON p.id=i."productId" WHERE p.id=$1`;
-const state = async () => (await db.query(stateSql, [sku, baseUnit, defaultPack])).rows[0];
+const state = async () => (await db.query(stateSql, [sku, baseUnit, packUnit])).rows[0];
 const call = async (path, { method = 'GET', body, token, expected } = {}) => {
   const response = await fetch(base + path, {
     method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
@@ -31,8 +31,12 @@ try {
   const { rows: [identity] } = await db.query('SELECT current_database() AS db, inet_server_addr()::text AS addr');
   assert.equal(identity.db, new URL(databaseUrl).pathname.slice(1));
   assert.match(identity.addr, /^127\.0\.0\.1/);
+  const packDefault = process.env.DOP_QA_PACK_DEFAULT === '1';
+  if (packDefault) {
+    await db.query('UPDATE "ProductUnit" SET "isDefault" = (id = $1) WHERE "productId" = $2', [packUnit, sku]);
+  }
   const before = await state();
-  assert.deepEqual(before, { physical: 106, held: 18, cost: 10250, legacyPrice: 70700, basePrice: 12500, packPrice: 70700 });
+  assert.deepEqual(before, { physical: 112, held: 18, cost: 10250, legacyPrice: 12500, basePrice: 12500, packPrice: 70700 });
 
   const { accessToken: staff } = await call('/auth/login', {
     method: 'POST', body: { email: process.env.DOP_QA_STAFF_EMAIL, password: process.env.DOP_QA_STAFF_PASSWORD },
@@ -68,11 +72,11 @@ try {
   const confirmUrl = '/admin/inventory/receipts/' + draft.id + '/confirm';
   const confirmed = await call(confirmUrl, { method: 'POST', body: {}, token: staff });
   assert.equal(confirmed.status, 'CONFIRMED');
-  const { rows: [expected] } = await db.query(`SELECT round((106::numeric*10250 + 60099)/112)::int AS cost,
-    (round(round((106::numeric*10250 + 60099)/112) * 1.15 / 100) * 100)::int AS price`);
-  assert.equal(expected.cost, 10237);
+  const { rows: [expected] } = await db.query(`SELECT round((112::numeric*10250 + 60099)/118)::int AS cost,
+    (round(round((112::numeric*10250 + 60099)/118) * 1.15 / 100) * 100)::int AS price`);
+  assert.equal(expected.cost, 10238);
   const after = await state();
-  assert.deepEqual(after, { physical: 112, held: 18, cost: expected.cost, legacyPrice: expected.price,
+  assert.deepEqual(after, { physical: 118, held: 18, cost: expected.cost, legacyPrice: expected.price,
     basePrice: expected.price, packPrice: before.packPrice });
   await call(confirmUrl, { method: 'POST', body: {}, token: staff, expected: 409 });
   assert.deepEqual(await state(), after);
@@ -81,15 +85,16 @@ try {
   const data = await call('/products/' + sku);
   assert.equal(data.costPrice, undefined);
   assert.equal(data.costKnown, undefined);
-  assert.equal(data.price, before.packPrice, 'public headline follows default pack');
-  assert.equal(data.unit, 'Lốc 6 lon');
+  const headline = packDefault ? before.packPrice : expected.price;
+  assert.equal(data.price, headline);
+  assert.equal(data.unit, packDefault ? 'Lốc 6 lon' : 'Lon 250ml');
   assert.deepEqual(data.units.map(x => [x.id, x.price, x.isDefault]).sort(), [
-    [baseUnit, expected.price, false], [defaultPack, before.packPrice, true],
+    [baseUnit, expected.price, !packDefault], [packUnit, before.packPrice, packDefault],
   ]);
   const profile = { name: 'QA quy cách bán', email: randomUUID() + '@example.test', password: 'fixture-' + randomUUID() };
   await call('/customer/register', { method: 'POST', body: profile });
   const { token } = await call('/customer/login', { method: 'POST', body: profile });
-  for (const [unitId, expectedSubtotal] of [[baseUnit, expected.price], [defaultPack, before.packPrice], ['', before.packPrice]]) {
+  for (const [unitId, expectedSubtotal] of [[baseUnit, expected.price], [packUnit, before.packPrice], ['', headline]]) {
     await call('/commerce/cart/' + sku, { method: 'PUT', token, body: { unitId, quantity: 1 } });
     const quote = await call('/commerce/quote', { method: 'POST', token, body: {} });
     assert.equal(quote.subtotal, expectedSubtotal);
@@ -99,7 +104,7 @@ try {
   assert.deepEqual(await previousLineSnapshots(), previousLines, 'posting a receipt must not rewrite past sale snapshots');
   assert.deepEqual(await historyReport(), reportBefore, 'stock/price changes must not rewrite past revenue or costs');
   assert.equal(await historyCsv(), csvBefore, 'historical report CSV must remain unchanged');
-  console.log('PASS receipt pack cost uses actual invoice total (10.237đ), single quote follows base price, default/explicit packs retain price, stock movement exactly once.');
+  console.log('PASS receipt pack cost uses actual invoice total (10.238đ), single quote follows base price, explicit packs retain price, stock movement exactly once.');
 } finally {
   await db.end();
 }

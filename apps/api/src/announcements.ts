@@ -93,7 +93,7 @@ export async function loadAnnouncementWorklist(db: PrismaService, query: Record<
   const match = keyword ? Prisma.sql`WHERE strpos(
     translate(lower(normalize(concat_ws(' ', title, body,
       CASE kind WHEN 'news' THEN 'Tin DOP Mart' ELSE 'Khuyến mãi' END
-    ), NFD)), ${'đ' + combiningMarks}, 'd'), ${keyword}
+    ), NFD)), ${'đĐ' + combiningMarks}, 'dd'), ${keyword}
   ) > 0` : Prisma.empty;
 
   // Search before paging; count and rows must agree even while another admin saves.

@@ -33,7 +33,7 @@ export async function loadStockMovementWorklist(tx: Prisma.TransactionClient, qu
   const keyword = search ? Prisma.sql`AND strpos(translate(lower(normalize(concat_ws(' ',
     m.id, m."productId", p.name, m.reason, m."staffId", staff.name, m.delta::text,
     to_char(${localDate}, 'HH24:MI DD/MM/YYYY'), to_char(${localDate}, 'DD/MM/YYYY HH24:MI')
-  ), NFD)), ${'đ' + marks}, 'd'), ${search}) > 0` : Prisma.empty;
+  ), NFD)), ${'đĐ' + marks}, 'dd'), ${search}) > 0` : Prisma.empty;
   const where = Prisma.sql`WHERE NOT EXISTS (
     SELECT 1 FROM "Product" item JOIN "PartnerStore" seller ON seller.id=item."partnerStoreId"
     WHERE item.id=m."productId" AND seller."ownerCustomerId" IS NOT NULL

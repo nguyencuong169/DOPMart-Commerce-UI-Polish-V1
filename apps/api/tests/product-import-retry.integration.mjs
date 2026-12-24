@@ -14,14 +14,14 @@ async function request(path,{method='GET',token,data}={}){
  },body:data?JSON.stringify(data):undefined});
  return {status:response.status,body:await response.json()};
 }
-async function login(email){
+async function login(email,password=process.env.DOP_QA_STAFF_PASSWORD){
  const {status,body}=await request('/auth/login',{method:'POST',data:{
-  email,password:process.env.DOP_QA_STAFF_PASSWORD,
+  email,password,
  }});
  assert.equal(status,201,JSON.stringify(body));return body.accessToken;
 }
 const [owner,manager]=await Promise.all([
- login(process.env.DOP_QA_STAFF_EMAIL),login(process.env.DOP_QA_SECOND_STAFF_EMAIL),
+ login(process.env.DOP_QA_STAFF_EMAIL),login(process.env.DOP_QA_SECOND_STAFF_EMAIL,process.env.DOP_QA_SECOND_STAFF_PASSWORD),
 ]);
 const payload={fileHash,row:2,mode:'create',product:{name,category:'drinks',price:6000,initialStock:13}};
 const apply=(data,token=owner)=>request(route,{method:'POST',token,data});

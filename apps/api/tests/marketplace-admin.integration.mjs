@@ -92,7 +92,7 @@ try {
   for(const period of ['today','week','month']){
     const report=await call('/admin/partner-stores/revenue?period='+period,{token:staff});
     const sale=report.rows.find(r=>r.partnerStoreId===id);
-    assert.deepEqual(sale,{partnerStoreId:id,name:'QA revenue '+id,completedOrders:1,netMerchandiseRevenue:40000});
+    assert.deepEqual(sale,{partnerStoreId:id,name:'QA revenue '+id,completedOrders:1,baseUnits:0,netMerchandiseRevenue:40000});
     assert.ok(!JSON.stringify(report).includes('private address sample'));
   }
   console.log('PASS individual admin approval, own-shop write blocks, immutable revenue net of own discount, delivery fee excluded.');

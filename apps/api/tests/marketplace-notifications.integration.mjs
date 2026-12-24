@@ -207,12 +207,15 @@ try {
   assert.equal(closedByCancellation.filter(n=>n.kind===partialCancel).length,1);
   assert.match(closedByCancellation.find(n=>n.kind===partialCancel).body,/Các phần còn lại đã giao/);
   assert(!closedByCancellation.some(n=>n.kind==='order_completed'));
-  const shelf=async()=> (await call('/products')).find(row=>row.id===fresh.id).homeShelf;
-  assert.notEqual(await shelf(),'best','Canceled merchandise is not a sale.');
+  // A newly listed product stays on the new shelf even after a sale.
+  const listing=async()=> (await call('/products')).find(row=>row.id===fresh.id);
+  assert.equal((await listing()).salesRank,null,'Canceled merchandise is not a sale.');
   await add(fresh.id,baseUnit.id);await add(dopSku,dopUnit);
   const independent=await checkout();
   for(const [next,last] of [['confirmed','pending'],['shipping','confirmed'],['completed','shipping']])await sellerStatus(sellerPart(independent),next,last);
-  assert.equal(await shelf(),'best','Delivered slice counts even while another seller is pending.');
+  const delivered=await listing();
+  assert.equal(delivered.homeShelf,'new');
+  assert.ok(Number.isInteger(delivered.salesRank) && delivered.salesRank>0,'Delivered slice counts even while another seller is pending.');
   console.log('PASS exact seller base unit; catalog ranking excludes canceled slices and recognizes independently delivered slices.');
   console.log('PASS real SSE: buyer + seller + DOP inbox scoped; mixed, seller-only, group, retries, independent shipping and cancellation.');
 } finally {

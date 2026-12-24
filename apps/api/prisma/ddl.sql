@@ -67,6 +67,8 @@ CREATE TABLE "Product" (
 CREATE INDEX "Product_partnerStoreId_active_idx" ON "Product"("partnerStoreId", "active");
 
 CREATE TABLE "ProductUnit" (
+  CONSTRAINT "ProductUnit_price_nonnegative" CHECK ("price" >= 0),
+  CONSTRAINT "ProductUnit_multiplier_positive" CHECK ("multiplier" > 0),
   "id" TEXT PRIMARY KEY,
   "productId" TEXT NOT NULL REFERENCES "Product"("id") ON UPDATE CASCADE ON DELETE CASCADE,
   "name" TEXT NOT NULL,

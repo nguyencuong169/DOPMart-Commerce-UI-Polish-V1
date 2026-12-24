@@ -38,7 +38,7 @@ export async function loadStockReceiptWorklist(tx: Prisma.TransactionClient, que
     to_char(${dateLocal}, 'HH24:MI DD/MM/YYYY'), to_char(${dateLocal}, 'HH24:MI DD/MM/YY'),
     (SELECT string_agg(i."productId" || ' ' || p.name, ' ' ORDER BY i.id)
      FROM "StockReceiptItem" i JOIN "Product" p ON p.id=i."productId" WHERE i."receiptId"=r.id)
-  ), NFD)), ${'đ' + marks}, 'd'), ${search}) > 0` : Prisma.empty;
+  ), NFD)), ${'đĐ' + marks}, 'dd'), ${search}) > 0` : Prisma.empty;
   const where = Prisma.sql`WHERE TRUE ${period} ${keyword}`;
   const [{total}] = await tx.$queryRaw<{total:bigint}[]>`SELECT count(*) AS total FROM "StockReceipt" r ${where}`;
   const count = Number(total);

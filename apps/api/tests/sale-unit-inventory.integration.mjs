@@ -4,7 +4,7 @@ import {randomUUID,randomBytes,createHash} from 'node:crypto';
 import pg from 'pg';
 const {Client}=pg;
 assert.equal(process.env.DOP_SALE_UNIT_FIXTURE,'1','Explicit disposable fixture required');
-const root='http://127.0.0.1:5175/api';
+const root='http://127.0.0.1:3000/api';
 assert.equal(new URL(process.env.DATABASE_URL).hostname,'127.0.0.1');
 assert.equal(new URL(process.env.DATABASE_URL).port,'55486');
 assert.match(new URL(process.env.DATABASE_URL).pathname,/^\/dopmart_qa_[a-z0-9_]+$/);

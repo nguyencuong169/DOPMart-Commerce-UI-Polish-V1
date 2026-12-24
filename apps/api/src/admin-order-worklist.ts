@@ -121,7 +121,7 @@ export async function loadAdminOrderWorklist(tx: Prisma.TransactionClient, input
       (SELECT string_agg(oi."productId" || ' ' || COALESCE(NULLIF(btrim(oi."productNameAtSale"), ''), oi."productId"), ' ' ORDER BY oi.id)
         FROM "OrderItem" oi WHERE oi."orderId" = o.id AND NOT EXISTS (SELECT 1 FROM "SellerOrder" sp WHERE sp.id=oi."sellerOrderId" AND sp."managedBySeller")),
       (SELECT string_agg(btrim(oc.name), ' ' ORDER BY oc."comboId") FROM "OrderCombo" oc WHERE oc."orderId" = o.id)
-    ), NFD)), ${'đ' + combiningMarks}, 'd'), ${q}
+    ), NFD)), ${'đĐ' + combiningMarks}, 'dd'), ${q}
   ) > 0 ${phoneMatch})` : Prisma.empty;
   // Prisma stores this column as a UTC timestamp without time zone.
   const baseScope = Prisma.sql`o."createdAt" <= (${now}::timestamptz AT TIME ZONE 'UTC')
