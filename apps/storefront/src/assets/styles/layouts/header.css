@@ -1463,3 +1463,16 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
 .storefront-layout[data-header-mode="campaign"] .site-header.commerce-header.saas-header .commerce-search .search-field::placeholder {
   color:var(--commerce-muted); opacity:1;
 }
+
+/* Extend the link into the existing strip padding without moving the header. */
+.top-strip-inner > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  margin-block: -6px;
+  padding-inline: 4px;
+}
+.top-strip-inner > a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}

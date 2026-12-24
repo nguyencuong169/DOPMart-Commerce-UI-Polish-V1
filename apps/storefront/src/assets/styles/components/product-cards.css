@@ -2820,3 +2820,9 @@
     width: 100%;
   }
 }
+
+@media (min-width: 768px) {
+  .commerce-product-card .commerce-card-copy > a.product-title {
+    min-height: 24px;
+  }
+}

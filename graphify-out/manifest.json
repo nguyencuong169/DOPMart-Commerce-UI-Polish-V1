@@ -210,9 +210,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/components/common/CustomerNav.vue": {
-    "mtime": 1798074041.0700092,
-    "seen": 1798081580.71231,
-    "ast_hash": "9a4c14e8239db66d1e40bac4b0b0bac7",
+    "mtime": 1798081947.7041745,
+    "seen": 1798081964.1360698,
+    "ast_hash": "4cca01bf1b1850447945dbda0e70c245",
     "semantic_hash": ""
   },
   "apps/storefront/src/components/common/DiscoveryShelf.vue": {
@@ -444,9 +444,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/pages/OrdersPage.vue": {
-    "mtime": 1798080075.9734857,
-    "seen": 1798081580.7125494,
-    "ast_hash": "2b89beea11cf216cab2874fe8e582406",
+    "mtime": 1798081947.788171,
+    "seen": 1798081964.1361787,
+    "ast_hash": "f99d62af17802e0978a50044a9d880b5",
     "semantic_hash": ""
   },
   "apps/storefront/src/pages/ProductDetailPage.vue": {
@@ -8862,9 +8862,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles/components/product-cards.css": {
-    "mtime": 1798074041.0651202,
-    "seen": 1798081580.7121289,
-    "ast_hash": "720c00d9ab78f075e031da8696d265e5",
+    "mtime": 1798081947.7441728,
+    "seen": 1798081964.1359842,
+    "ast_hash": "6daa12777d6fd0a31c7056f3ee9abb8b",
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles/components/product-floor.css": {
@@ -8880,9 +8880,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles/layouts/header.css": {
-    "mtime": 1798074041.0652506,
-    "seen": 1798081580.712136,
-    "ast_hash": "f3524e42cfcdb7c6bbaa2283c4ee0c36",
+    "mtime": 1798081947.7441728,
+    "seen": 1798081964.1359887,
+    "ast_hash": "3ca9802853a2955d3413be50e8247830",
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles/main.css": {
@@ -8952,9 +8952,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles/pages/commerce.css": {
-    "mtime": 1798077261.8127005,
-    "seen": 1798081580.7121992,
-    "ast_hash": "09b83ecde1cb1e64d6310bbb1c14a2cd",
+    "mtime": 1798081947.788171,
+    "seen": 1798081964.1360028,
+    "ast_hash": "617948e77ad7cf3e79632c4c1fcd849e",
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles/pages/deals.css": {

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch, onMounted, nextTick } from 'vue';
 import { RouterLink } from 'vue-router';
-import { LayoutDashboard, Package, Heart, MapPin, UserRound, Banknote, Settings, Bell, ChevronRight, Ticket, UsersRound, Store } from '@lucide/vue';
+import { LayoutDashboard, Package, Heart, MapPin, UserRound, Banknote, Settings, Bell, ChevronDown, ChevronRight, Ticket, UsersRound, Store } from '@lucide/vue';
 import { remote } from '../../services/customer';
 import { auth, showNotificationPreferences } from '../../stores/auth';
 const v2=__STOREFRONT_DESIGN__ !== "v1";
@@ -15,6 +15,8 @@ async function revealCurrent(){
     if(left<box.scrollLeft||left+active.offsetWidth>box.scrollLeft+box.clientWidth)box.scrollLeft=Math.max(0,left-(box.clientWidth-active.offsetWidth)/2);
   }
 }
+const expanded = ref(false);
+watch(() => props.current, () => { expanded.value = false; });
 onMounted(revealCurrent);
 watch(()=>props.current,revealCurrent);
 const links=computed(()=>[
@@ -34,7 +36,12 @@ const links=computed(()=>[
 <template>
   <aside class="customer26-sidebar">
     <div class="customer26-identity"><span class="customer26-avatar"><UserRound :size="24" aria-hidden="true"/></span><div><strong>{{auth.signedIn?(auth.profile.name||'Thành viên DOP Mart'):'Khách hàng DOP Mart'}}</strong><small>{{auth.signedIn?'Tài khoản của bạn':'Không gian mua sắm'}}</small></div></div>
-    <nav ref="nav" class="customer26-nav" aria-label="Điều hướng tài khoản">
+    <button v-if="!v2" type="button" class="account-menu-toggle"
+      aria-controls="account-sections" :aria-expanded="expanded" @click="expanded = !expanded">
+      <UserRound :size="18" aria-hidden="true" /> Menu tài khoản
+      <ChevronDown :size="18" aria-hidden="true" />
+    </button>
+    <nav id="account-sections" ref="nav" class="customer26-nav" aria-label="Điều hướng tài khoản">
       <RouterLink v-for="link in links" :key="link.key" :to="link.key==='orders'||link.key==='group-orders'||link.key==='seller'?{name:link.key}:{name:'account',query:{tab:link.key}}" :aria-current="props.current===link.key?'page':undefined"><component :is="link.icon" :size="19" aria-hidden="true"/><span>{{link.label}}</span><ChevronRight class="customer26-nav-arrow" :size="15" aria-hidden="true"/></RouterLink>
     </nav>
     <div v-if="$slots.footer" class="customer26-sidebar-footer"><slot name="footer"/></div>

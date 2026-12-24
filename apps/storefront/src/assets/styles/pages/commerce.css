@@ -4191,3 +4191,62 @@
   line-height:1.5;
   overflow-wrap:anywhere;
 }
+
+/* Compact account navigation and order status controls for V1. */
+.account-menu-toggle,
+.orders-status-select {
+  display: none;
+}
+
+@media (max-width: 959px) {
+  :is(.customer26, .seller-page) .account-menu-toggle,
+  .customer26 .orders-status-select {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 8px 12px;
+    border: 1px solid var(--commerce-line);
+    border-radius: 12px;
+    background: var(--commerce-paper);
+    color: var(--commerce-ink);
+    font-size: 14px;
+    font-weight: 650;
+    cursor: pointer;
+  }
+  .customer26 .orders-status-select { width: 100%; }
+  :is(.customer26, .seller-page) .account-menu-toggle {
+    margin-inline: var(--commerce-page-gutter);
+    width: calc(100% - 2 * var(--commerce-page-gutter));
+  }
+  .account-menu-toggle svg:last-child { margin-left: auto; }
+  .account-menu-toggle[aria-expanded="true"] svg:last-child { transform: rotate(180deg); }
+  :is(.customer26, .seller-page) .account-menu-toggle + .customer26-nav {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr));
+    padding: 8px var(--commerce-page-gutter);
+    margin: 0;
+    mask-image: none;
+    overflow: visible;
+  }
+  :is(.customer26, .seller-page) .account-menu-toggle + .customer26-nav a {
+    height: auto;
+    white-space: normal;
+    border-radius: 12px;
+  }
+  :is(.customer26, .seller-page) .account-menu-toggle[aria-expanded="false"] + .customer26-nav,
+  .customer26 .orders-status-select + .customer26-filters { display: none; }
+  :is(.customer26, .seller-page) :is(.account-menu-toggle, .orders-status-select):focus-visible {
+    outline: 2px solid var(--commerce-focus);
+    outline-offset: 2px;
+  }
+}
+
+#cart-view a.cart25-product-name {
+  display: block;
+  min-height: 24px;
+}
+#cart-view a.cart25-product-name:focus-visible {
+  outline: 2px solid var(--commerce-focus);
+  outline-offset: 2px;
+}
