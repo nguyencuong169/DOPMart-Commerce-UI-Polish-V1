@@ -1,6 +1,8 @@
 import 'dotenv/config';
+import { applyDatabaseProfile } from '../src/database-profile';
 import { PrismaClient } from '@prisma/client';
 
+applyDatabaseProfile();
 const db = new PrismaClient();
 
 async function main(): Promise<void> {

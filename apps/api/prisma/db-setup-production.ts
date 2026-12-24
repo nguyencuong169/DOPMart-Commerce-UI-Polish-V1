@@ -7,6 +7,7 @@ import { resolve } from 'node:path';
 import { Client } from 'pg';
 import { hashPassword } from '../src/security';
 import { ensureSetupClient } from './setup-client';
+import { readDatabaseEnv, DB_PROFILE_KEY } from '../src/database-profile';
 
 const TARGET_DB_NAME = 'dopmart-production';
 const PROD_MARKER = 'DOP Mart production pilot database';
@@ -40,7 +41,7 @@ function parseConnection(raw: string, label: string): URL {
   return parsed;
 }
 
-function getAdminUrlArg(): string | undefined {
+function getAdminUrlArg(fallback?: string): string | undefined {
   const args = process.argv.slice(2);
   const inline = args.filter(a => a.startsWith('--admin-url='));
   const separated = args.filter(a => a === '--admin-url');
@@ -50,10 +51,10 @@ function getAdminUrlArg(): string | undefined {
     if (!value || value.startsWith('--')) throw new Error('Thiếu URL PostgreSQL cho --admin-url.');
     return value;
   }
-  return process.env.DATABASE_ADMIN_URL?.trim() || undefined;
+  return (process.env.DATABASE_ADMIN_URL ?? fallback)?.trim() || undefined;
 }
 
-function buildProductionUrl(rawUrl: string | undefined) {
+function buildProductionUrl(rawUrl: string | undefined, explicitProduction: boolean) {
   const base = rawUrl?.trim();
   if (!base) {
     throw new Error('DATABASE_URL (hoặc DATABASE_URL_PRODUCTION) chưa được cấu hình trong apps/api/.env');
@@ -62,7 +63,7 @@ function buildProductionUrl(rawUrl: string | undefined) {
   const targetName = TARGET_DB_NAME;
   if (process.env.DOPMART_PROD_DB_NAME?.trim() && process.env.DOPMART_PROD_DB_NAME.trim() !== targetName)
     throw new Error('Production setup chỉ chấp nhận database dopmart-production.');
-  if (process.env.DATABASE_URL_PRODUCTION?.trim()) {
+  if (explicitProduction) {
     if (decodeURIComponent(parsed.pathname.slice(1)) !== targetName)
       throw new Error('DATABASE_URL_PRODUCTION phải trỏ đúng database dopmart-production.');
   } else if (!['localhost', '127.0.0.1', '[::1]'].includes(parsed.hostname)) {
@@ -137,7 +138,7 @@ async function ensureDatabaseExists(target: ProductionTarget, adminUrl?: string)
       if ((error as { code?: string }).code !== '42501') throw error;
       if (!tryCreateDatabaseViaLocalPsql(target)) {
         throw new Error(
-          `Role PostgreSQL chưa có quyền CREATEDB. Thêm DATABASE_ADMIN_URL (tài khoản quản trị cùng host/port, database postgres) vào apps/api/.env rồi chạy lại npm run db:setup:production, ` +
+          `Role PostgreSQL chưa có quyền CREATEDB. Thêm DATABASE_ADMIN_URL (tài khoản quản trị cùng host/port, database postgres) vào apps/api/.env rồi chạy lại npm run db:seed:production, ` +
           `hoặc tạo DB trống trong pgAdmin: CREATE DATABASE ${quoteIdent(target.dbName)} WITH OWNER = ${quoteIdent(target.appUser)} ENCODING 'UTF8' TEMPLATE template0;`
         );
       }
@@ -229,7 +230,7 @@ function validateResetConfirmation() {
   // Do not accept persistent environment flags or ambiguous aliases. Automation
   // must name the production DB explicitly on the command line each time.
   if (process.argv.includes('--reset') || process.env.DOPMART_CONFIRM_PROD_RESET)
-    throw new Error('Không hỗ trợ reset bằng cờ cũ hoặc biến môi trường; chạy db:setup:production và xác nhận tại terminal.');
+    throw new Error('Không hỗ trợ reset bằng cờ cũ hoặc biến môi trường; chạy db:seed:production và xác nhận tại terminal.');
   const args = process.argv.slice(2).filter(a => a.startsWith('--confirm-reset'));
   if (args.length && (args.length !== 1 || args[0] !== '--confirm-reset=dopmart-production'))
     throw new Error('Xác nhận reset phải đúng --confirm-reset=dopmart-production.');
@@ -445,7 +446,7 @@ async function replaceProduction(target: ProductionTarget, adminUrl: string | un
 function selectProductionProfile(target: ProductionTarget) {
   try {
     execFileSync(process.execPath, ['--import', 'tsx', 'prisma/db-switch.ts', 'production'], {
-      cwd: process.cwd(), env: { ...process.env, DATABASE_URL_PRODUCTION: target.url }, stdio:'inherit',
+      cwd: process.cwd(), env: { ...process.env, [DB_PROFILE_KEY]: 'environment', DATABASE_URL_PRODUCTION: target.url }, stdio:'inherit',
     });
   } catch {
     throw new Error('DB production đã khởi tạo thành công, nhưng chưa chuyển được profile .env. Chạy npm run db:prod; không chạy reset lại.');
@@ -454,10 +455,14 @@ function selectProductionProfile(target: ProductionTarget) {
 
 async function main() {
   const explicit = validateResetConfirmation();
-  const sourceUrl = process.env.DATABASE_URL_PRODUCTION?.trim() || process.env.DATABASE_URL;
-  const target = buildProductionUrl(sourceUrl);
+  const file = existsSync(resolve('.env')) ? readDatabaseEnv() : readDatabaseEnv(resolve('..', '..'));
+  const pinned = file[DB_PROFILE_KEY] && process.env[DB_PROFILE_KEY] !== 'environment';
+  if (pinned && !['production','local'].includes(file[DB_PROFILE_KEY])) throw new Error('DOPMART_DB_PROFILE trong .env không hợp lệ.');
+  const productionUrl = pinned ? file.DATABASE_URL_PRODUCTION?.trim() : (process.env.DATABASE_URL_PRODUCTION ?? file.DATABASE_URL_PRODUCTION)?.trim();
+  const sourceUrl = productionUrl || (pinned ? file.DATABASE_URL : (process.env.DATABASE_URL ?? file.DATABASE_URL));
+  const target = buildProductionUrl(sourceUrl, !!productionUrl);
   const { dbName } = target;
-  const adminUrl = validateAdminUrl(getAdminUrlArg(), target);
+  const adminUrl = validateAdminUrl(getAdminUrlArg(file.DATABASE_ADMIN_URL), target);
   ensureSetupClient();
 
   const ddl = readFileSync(resolve('prisma/ddl.sql'), 'utf8');

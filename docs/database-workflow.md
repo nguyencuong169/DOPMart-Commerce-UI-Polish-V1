@@ -2,7 +2,7 @@
 
 ## Reset demo đầy đủ bằng một lệnh
 
-Dừng API. Trong `apps/api/.env` trỏ `DATABASE_URL` đến PostgreSQL **local**, ví dụ `dopmart_demo`, thuộc quyền sở hữu role đăng nhập. `dopmart` bị chặn mặc định. Biến môi trường `DATABASE_URL` ở terminal có ưu tiên hơn file `.env`. Nếu role có `CREATEDB`, script có thể tự tạo DB chưa tồn tại. Nếu không, tạo DB trống và chỉ định owner một lần ở pgAdmin.
+Dừng API. Trong `apps/api/.env` trỏ `DATABASE_URL` đến PostgreSQL **local**, ví dụ `dopmart_demo`, thuộc quyền sở hữu role đăng nhập. `dopmart` bị chặn mặc định. Khi đã chọn profile bằng `db:local` / `db:prod`, kết nối trong .env được cố định, không bị biến terminal local/production cũ ghi đè. Để chạy QA trên DB fixture được chỉ định riêng, dùng tiến trình có `DOPMART_DB_PROFILE=environment` và DATABASE_URL của DB test. Nếu role có `CREATEDB`, script có thể tự tạo DB chưa tồn tại. Nếu không, tạo DB trống và chỉ định owner một lần ở pgAdmin.
 
 ```powershell
 npm run db:setup
@@ -54,12 +54,12 @@ Xem diff với DDL đã commit và kiểm tra tương thích `schema.prisma` tr�
 Dừng API, đóng cửa sổ Query Tool/kết nối tới production và tạo bản sao độc lập nếu cần lưu trữ lâu dài. Cấu hình `DATABASE_URL_PRODUCTION` trỏ đúng `dopmart-production`; nếu role ứng dụng thiếu quyền CREATEDB/đổi tên DB, dùng `DATABASE_ADMIN_URL` trỏ maintenance database `postgres` cùng host/port.
 
 ```powershell
-npm run db:setup:production
+npm run db:seed:production
 ```
 
-- DB trống/chưa tồn tại: tạo baseline từ `ddl.sql` + `dml.production.sql`.
+- DB trống/chưa tồn tại: tạo baseline từ `ddl.sql` + `dml.production.sql`. Bộ đã duyệt: 16 SKU, 17 quy cách, 66 đơn vị vật lý và phiếu PN-PROD-OPENING-01. Chạy `npm run db:status` để kiểm tra kết nối thực tế trước khi khởi động lại API.
 - DB có dữ liệu và đúng marker production: terminal yêu cầu nhập chính xác `RESET dopmart-production`. DB chuẩn bị phải nạp và đối soát thành công trước khi đổi tên hai DB trong một transaction. DB cũ được giữ nguyên dưới tên backup có timestamp; DB mới mang tên production. Không xóa DB cũ, không ngắt kết nối của người khác. Nếu hủy, nạp thất bại hoặc đổi tên thất bại, DB cũ vẫn dùng được. Nếu cần khôi phục sau khi đã xác nhận thành công, DBA dừng API, giữ DB mới bằng cách đổi tên nó riêng rồi đổi tên backup về `dopmart-production`.
-- Lệnh tự tạo mật khẩu seed, lưu file tài khoản mới (file cũ được lưu riêng nếu có), và chuyển profile production trong .env. Không cần gọi thêm `db:prod`. Chỉ dùng `db:prod`/ `db:local` khi muốn đổi profile mà không reset dữ liệu.
+- Lệnh tự tạo mật khẩu seed, lưu file tài khoản mới (file cũ được lưu riêng nếu có), và cố định profile production trong .env của API (đồng bộ .env ở gốc nếu có). Cấu hình chạy API, Prisma và PostgreSQL LISTEN/NOTIFY dùng chung profile; biến terminal cũ cùng server không thể làm API quay lại DB local. Không cần gọi thêm `db:prod`. Chỉ dùng `db:prod`/ `db:local` khi muốn đổi profile mà không reset dữ liệu.
 - **Reset là thay toàn bộ dữ liệu hoạt động**, bao gồm tài khoản, đơn hàng, tồn phát sinh, voucher/thẻ trả trước, gian hàng và Rao vặt, theo baseline production đã commit, không phải lệnh nâng cấp DB vận hành.
 
 ## Thay đổi schema

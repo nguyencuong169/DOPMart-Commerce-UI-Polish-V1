@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { applyDatabaseProfile } from '../src/database-profile';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, renameSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -13,6 +14,7 @@ const tableName = (name: string) => 'public.' + quoteIdent(name);
 const jsonLiteral = (value: unknown) => "'" + JSON.stringify(value).replaceAll("'", "''") + "'";
 
 async function main() {
+  applyDatabaseProfile();
   const source = process.env.DATABASE_URL;
   if (!source) throw new Error('Use the catalog API DATABASE_URL on its host.');
   if (existsSync(output)) throw new Error('Archive the existing catalog-baseline.generated directory before exporting again.');

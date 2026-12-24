@@ -7,6 +7,9 @@ const root = file => new URL(`../../../${file}`, import.meta.url);
 test('root startup delegates to the API workspace without SQL maintenance', () => {
   const scripts = JSON.parse(readFileSync(root('package.json'), 'utf8')).scripts;
   assert.equal(scripts.start, 'npm run start -w @dopmart/api -- --serve-storefront');
+  // Selected database profile persists; duplicate start-and-switch aliases are unnecessary.
+  assert.equal(scripts['dev:local'], undefined);
+  assert.equal(scripts['dev:prod'], undefined);
   for (const name of ['start', 'dev', 'dev:api', 'dev:admin', 'dev:storefront', 'dev:v43', 'dev:all:v43']) {
     assert.doesNotMatch(scripts[name], /db:(?:setup|seed|sync-catalog|update)/, name);
   }
@@ -27,8 +30,11 @@ test('setup is the only public demo seed command and does not use psql', () => {
   assert.equal(main['db:setup'], 'npm run db:setup -w @dopmart/api');
   assert.equal(api['db:setup'], 'node --import tsx prisma/db-setup.ts');
   for (const scripts of [main, api]) {
-    assert.deepEqual(Object.keys(scripts).filter(name => /^db:(?:seed|upgrade|update)(?::|$)/.test(name)), []);
+    assert.deepEqual(Object.keys(scripts).filter(name => /^db:(?:seed|upgrade|update)(?::|$)/.test(name)), ['db:seed:production']);
+    assert.equal(scripts['db:setup:production'], undefined);
   }
+  assert.equal(main['db:seed:production'], 'npm run db:seed:production -w @dopmart/api --');
+  assert.equal(api['db:seed:production'], 'node --import tsx prisma/db-setup-production.ts');
   const entry = readFileSync(root('apps/api/prisma/db-setup.ts'), 'utf8');
   const target = entry.indexOf('assertDemoTarget(databaseUrl, process.env.DOPMART_CONFIRM_LOCAL_RESET)');
   const client = entry.indexOf('ensureSetupClient()');

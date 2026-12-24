@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { applyDatabaseProfile } from '../src/database-profile';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -82,6 +83,7 @@ async function prepareReset(db: Client, name: string, explicitlyConfirmed: boole
 }
 
 async function main() {
+  applyDatabaseProfile();
   if (process.env.NODE_ENV === 'production') throw new Error('db:setup is disabled in production.');
   const databaseUrl = process.env.DATABASE_URL;
   const name = assertDemoTarget(databaseUrl, process.env.DOPMART_CONFIRM_LOCAL_RESET);

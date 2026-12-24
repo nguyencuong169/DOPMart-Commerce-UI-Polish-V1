@@ -10,7 +10,9 @@ import { CategoryImageStorage } from './category-image-storage';
 import { apiOrigins } from './cors';
 import { storefrontHtml } from './storefront-documents';
 import { AppModule } from './app.module';
+import { applyDatabaseProfile } from './database-profile';
 async function bootstrap(){
+ applyDatabaseProfile();
  if (!process.env.DATABASE_URL?.trim()) throw new Error("Configure DATABASE_URL on the DOP Mart API; all storefront and admin features use this connection.");
  const app=await NestFactory.create<NestExpressApplication>(AppModule);
  app.useBodyParser('json',{limit:'512kb'});
