@@ -4413,3 +4413,85 @@
   line-height: 1.5;
 }
 .checkout-v1 .checkout-v1-retry-note svg { flex: none; margin-top: 2px; color: var(--commerce-action); }
+
+/* V1 desktop/tablet payment footer: one amount, one primary action.
+   Keep the existing fixed, thumb-friendly purchase rail below 768px. */
+@media (min-width:768px) {
+  :is(#cart-view:not(.v2-cart),#checkout-view.checkout-v1) .purchase-summary .purchase-action-bar {
+    display:flex;
+    align-items:center;
+    justify-content:flex-end;
+    flex-wrap:wrap;
+    gap:12px 16px;
+    margin-top:14px;
+    padding-top:14px;
+    border-top:1px solid var(--commerce-line);
+  }
+  :is(#cart-view:not(.v2-cart),#checkout-view.checkout-v1) .purchase-summary .purchase-action-bar > .purchase-btn {
+    flex:0 0 auto;
+    width:auto;
+    max-width:100%;
+    min-height:48px;
+    padding-inline:18px;
+    line-height:1.35;
+    white-space:normal;
+    text-align:center;
+    margin-inline-start:auto;
+    border-radius:var(--commerce-control-radius);
+  }
+  #checkout-view.checkout-v1 .checkout-v1-summary .purchase-action-bar > .purchase-btn {
+    min-width:min(214px,100%);
+    max-width:min(260px,100%);
+  }
+  #cart-view:not(.v2-cart) .purchase-summary .purchase-action-bar > .purchase-btn {
+    min-width:min(154px,100%);
+    max-width:min(220px,100%);
+  }
+  /* The rail reuses the same total already computed by the cart or quote.
+     Do not introduce a second visual total or a confirmed amount before a quote. */
+  #cart-view:not(.v2-cart) .purchase-summary:has(.purchase-action-bar) :is(.purchase-estimate,.summary-total-row),
+  #checkout-view.checkout-v1 .checkout-v1-summary:has(.purchase-action-bar) .checkout-v1-costs .summary-total-row {
+    display:none;
+  }
+  #cart-view:not(.v2-cart) .purchase-summary .purchase-rail-amount,
+  #checkout-view.checkout-v1 .checkout-v1-summary:has(.checkout-v1-costs .summary-total-row) .purchase-rail-amount {
+    display:grid;
+    flex:1 1 auto;
+    gap:3px;
+    min-width:0;
+    align-content:center;
+    text-align:start;
+  }
+  :is(#cart-view:not(.v2-cart),#checkout-view.checkout-v1) .purchase-summary .purchase-rail-amount small {
+    color:var(--commerce-muted);
+    font-size:.78rem;
+    font-weight:600;
+    line-height:1.4;
+  }
+  :is(#cart-view:not(.v2-cart),#checkout-view.checkout-v1) .purchase-summary .purchase-rail-amount strong {
+    color:var(--commerce-action);
+    font-size:clamp(1.3rem,1.8vw,1.65rem);
+    line-height:1.2;
+    font-weight:800;
+    font-variant-numeric:tabular-nums;
+    overflow-wrap:anywhere;
+  }
+  :is(#cart-view:not(.v2-cart),#checkout-view.checkout-v1) .purchase-summary .purchase-summary-foot {
+    justify-content:flex-end;
+    text-align:end;
+    margin-top:8px;
+  }
+  #checkout-view.checkout-v1 .checkout25-quote-retry {
+    width:auto;
+    max-width:100%;
+    min-height:44px;
+    margin:10px 0 0 auto;
+    display:flex;
+  }
+  #checkout-view.checkout-v1 .checkout-v1-vouchers .market-seller-voucher-slot {
+    width:auto;
+    max-width:100%;
+    min-height:44px;
+    justify-self:end;
+  }
+}

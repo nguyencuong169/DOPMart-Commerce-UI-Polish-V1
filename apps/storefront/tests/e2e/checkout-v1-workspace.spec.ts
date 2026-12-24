@@ -65,6 +65,21 @@ for(const width of [320,390,768,1024,1366,1440,1920]){
        expect(await form.evaluate((el,p)=>getComputedStyle(el).getPropertyValue(p),prop)).toEqual(await order.evaluate((el,p)=>getComputedStyle(el).getPropertyValue(p),prop))
      }
      const f=(await form.boundingBox())!,o=(await order.boundingBox())!;
+     const cta=order.getByRole('button',{name:'Xác nhận đặt hàng',exact:true});
+     const rail=order.locator('.purchase-action-bar');
+     if(width>=768){
+       const a=(await cta.boundingBox())!,r=(await rail.boundingBox())!;
+       const amount=rail.locator('.purchase-rail-amount');
+       await expect(amount).toBeVisible();
+       await expect(order.locator('.summary-total-row')).toBeHidden();
+       const money=(await amount.boundingBox())!;
+       expect(a.width).toBeLessThanOrEqual(260);
+       expect(a.width).toBeLessThan(r.width);
+       expect(a.height).toBeGreaterThanOrEqual(44);
+       expect(a.x).toBeGreaterThanOrEqual(money.x+money.width);
+       expect(Math.abs(a.y+a.height/2-money.y-money.height/2)).toBeLessThanOrEqual(2);
+       expect(Math.abs(a.x+a.width-r.x-r.width)).toBeLessThanOrEqual(2);
+     }
      if(width>=960){
        expect(o.x).toBeGreaterThanOrEqual(f.x+f.width);expect(Math.abs(o.y-f.y)).toBeLessThanOrEqual(1);
        expect(Math.abs(f.width-o.width)).toBeLessThanOrEqual(1);
@@ -114,3 +129,36 @@ test('V1 no balance remains ordinary COD, no fake chooser',async({page})=>{
  await expect(page.getByRole('radio',{name:'Dùng số dư Thẻ DOP Mart'})).toHaveCount(0);
  await expect(page.locator('#checkout-voucher')).toBeVisible();
 });
+
+for (const width of [390,1024,1440,1920]) {
+  test('V1 cart payment action '+width,async({page})=>{
+    await page.setViewportSize({width,height:900});
+    await setup(page);
+    await page.goto('/cart?ui=v1');
+    const summary=page.getByRole('complementary',{name:'Tóm tắt đơn hàng'});
+    const action=summary.getByRole('button',{name:/^Thanh toán/});
+    await expect(action).toBeEnabled();
+    if(process.env.CHECKOUT_SHOTS && [390,1440].includes(width)){
+      await page.locator('img:visible').evaluateAll(imgs=>Promise.all(imgs.map(i=>(i as HTMLImageElement).decode().catch(()=>{}))));
+      await page.screenshot({path:process.env.CHECKOUT_SHOTS+'/cart-'+width+'.png',fullPage:true,animations:'disabled'});
+    }
+    if(process.env.CTA_BASELINE)return;
+    const a=(await action.boundingBox())!;
+    const rail=(await summary.locator('.purchase-action-bar').boundingBox())!;
+    expect(a.height).toBeGreaterThanOrEqual(44);
+    if(width>=768){
+      expect(a.width).toBeLessThanOrEqual(260);
+      expect(a.width).toBeLessThan(rail.width);
+      await expect(summary.locator('.purchase-rail-amount')).toBeVisible();
+      await expect(summary.locator('.purchase-estimate')).toBeHidden();
+    }
+    await page.getByRole('checkbox',{name:/Chọn tất cả/}).uncheck();
+    await expect(action).toBeDisabled();
+    await page.getByRole('checkbox',{name:/Chọn tất cả/}).check();
+    await expect(action).toBeEnabled();
+    await action.focus();
+    await expect(action).toBeFocused();
+    await action.press('Enter');
+    await expect(page).toHaveURL(/checkout/);
+  });
+}

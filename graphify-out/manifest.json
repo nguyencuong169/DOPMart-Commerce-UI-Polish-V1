@@ -8952,9 +8952,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles/pages/commerce.css": {
-    "mtime": 1798115505.20413,
-    "seen": 1798115537.5543258,
-    "ast_hash": "2c534de968370e5d80c0595b2b9b0fdd",
+    "mtime": 1798116447.8263984,
+    "seen": 1798116528.8116019,
+    "ast_hash": "32e4c17105f01f96ef234b21e7036693",
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles/pages/deals.css": {
@@ -9576,9 +9576,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/checkout-v1-workspace.spec.ts": {
-    "mtime": 1798115229.8388677,
-    "seen": 1798115537.5548031,
-    "ast_hash": "a09b619b88025df461283e206898647b",
+    "mtime": 1798116447.8636756,
+    "seen": 1798116528.8119335,
+    "ast_hash": "9b7919ac9dbe8e2da9ebdfce430cffb9",
     "semantic_hash": ""
   },
   "apps/storefront/src/utils/pendingCheckout.ts": {
