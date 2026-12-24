@@ -6,6 +6,7 @@ import CategoryTile from '../common/CategoryTile.vue';
 import HorizontalCarousel from '../common/HorizontalCarousel.vue';
 import SectionHeader from '../common/SectionHeader.vue';
 const props = defineProps<{ loading?: boolean }>();
+const v1 = __STOREFRONT_DESIGN__ === 'v1';
 const list = computed(() => categories);
 const showSkeleton = computed(() => Boolean(props.loading && !list.value.length));
 const SKELETON_COUNT = 7;
@@ -18,11 +19,15 @@ function openCategory(id: string) {
     <div class="container">
       <SectionHeader
         compact
-        title="Danh mục"
+        :title="v1 ? 'DOP Catalog' : 'Danh mục'"
         heading-id="category-heading"
         action-label="Xem tất cả"
         @action="actions.openCatalogCategory('all')"
-      />
+      >
+        <template v-if="v1" #before-title>
+          <span class="home-shelf-kicker">DANH MỤC</span>
+        </template>
+      </SectionHeader>
       <HorizontalCarousel
         label="Danh mục sản phẩm"
         track-id="category-list"

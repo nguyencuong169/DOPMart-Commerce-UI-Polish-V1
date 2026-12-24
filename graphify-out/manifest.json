@@ -324,9 +324,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/components/home/CategoryBar.vue": {
-    "mtime": 1798071309.3533356,
-    "seen": 1798082589.5821111,
-    "ast_hash": "6224effcbbef52d2712771df0d4cd805",
+    "mtime": 1798083918.3515222,
+    "seen": 1798083952.1975126,
+    "ast_hash": "17c12b0e84aa80f6fb18be9384b38312",
     "semantic_hash": ""
   },
   "apps/storefront/src/components/home/DeliveryArtwork.vue": {
@@ -5100,9 +5100,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/home-landing-polish.spec.ts": {
-    "mtime": 1798071309.3662868,
-    "seen": 1798082589.5824974,
-    "ast_hash": "88db4d966c655c82cd16c1985f871b1e",
+    "mtime": 1798084354.8736243,
+    "seen": 1798084378.3923793,
+    "ast_hash": "d0549bcc7269f1ff681129d727506216",
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/promo-banner.spec.ts": {
@@ -8970,9 +8970,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles/pages/home-deals.css": {
-    "mtime": 1798076761.7358031,
-    "seen": 1798082589.579721,
-    "ast_hash": "1154ffa43eba48dd4add9ff1c5f12541",
+    "mtime": 1798084354.873311,
+    "seen": 1798084378.3872952,
+    "ast_hash": "4a3b1c67393fde7a4300e7643f603ec0",
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles/pages/home.css": {

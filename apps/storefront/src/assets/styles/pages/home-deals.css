@@ -249,7 +249,11 @@
 }
 
 
-/* Small labels distinguish the three editorial shelves without duplicating other headers. */
+/* Shared DOP Catalog and editorial shelf titles follow the same type and label rhythm. */
+#storefront-view.commerce-home > #categories-bar {
+  --home-shelf-ink: color-mix(in srgb, var(--commerce-status-info) 70%, var(--gray-700));
+  --home-kicker-paper: var(--commerce-status-info-bg);
+}
 #storefront-view.commerce-home > #new-shelf {
   --home-shelf-ink: var(--commerce-action-hover);
   --home-kicker-paper: var(--home-ground);
@@ -275,22 +279,22 @@
   font: 800 12px/1.2 var(--font-body);
   letter-spacing: .065em;
 }
-#storefront-view.commerce-home > :is(#new-shelf, #best-shelf) .section-head .section-heading {
+#storefront-view.commerce-home > :is(#categories-bar, #new-shelf, #best-shelf) .section-head .section-heading {
   margin: 0;
   color: var(--home-shelf-ink);
   font: italic 900 clamp(24px, 2.6vw, 38px)/1.1 var(--font-heading);
   letter-spacing: -.03em;
 }
-#storefront-view.commerce-home > :is(#new-shelf, #sale-shelf, #best-shelf) .section-head .section-heading::before {
+#storefront-view.commerce-home > :is(#categories-bar, #new-shelf, #sale-shelf, #best-shelf) .section-head .section-heading::before {
   background: var(--home-shelf-ink);
 }
 #storefront-view.commerce-home > #sale-shelf .home-band-head .section-heading::before {
   background: var(--home-shelf-ink);
 }
-#storefront-view.commerce-home > :is(#new-shelf, #best-shelf) .section-head .inline-link {
+#storefront-view.commerce-home > :is(#categories-bar, #new-shelf, #best-shelf) .section-head .inline-link {
   color: var(--home-shelf-ink);
 }
-#storefront-view.commerce-home > :is(#new-shelf, #best-shelf) .section-head .inline-link:focus-visible {
+#storefront-view.commerce-home > :is(#categories-bar, #new-shelf, #best-shelf) .section-head .inline-link:focus-visible {
   outline-color: var(--home-shelf-ink);
 }
 #storefront-view.commerce-home > #combo-shelf .home-band-head .section-heading::before {

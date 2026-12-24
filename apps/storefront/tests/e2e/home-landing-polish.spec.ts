@@ -26,6 +26,37 @@ test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
 });
 
+test('V1 DOP Catalog matches the editorial typography but uses a distinct navy accent', async ({page}) => {
+  await page.setViewportSize({width:1440,height:900});
+  await page.goto('/?ui=v1');
+  const category=page.locator('#categories-bar'), news=page.locator('#new-shelf');
+  await expect(category.getByRole('heading',{name:'DOP Catalog'})).toBeVisible();
+  await expect(category.locator('.home-shelf-kicker')).toHaveText('DANH MỤC');
+  await expect(news.getByRole('heading',{name:'DOP New'})).toBeVisible();
+  const style = (selector: string) => page.locator(selector).evaluate(el=>{
+    const c=getComputedStyle(el);
+    return [c.fontFamily,c.fontSize,c.fontWeight,c.fontStyle,c.letterSpacing,c.color,c.backgroundColor,c.borderRadius];
+  });
+  const [catalogTitle, newTitle, catalogKicker, newKicker] = await Promise.all([
+    style('#categories-bar .section-heading'), style('#new-shelf .section-heading'),
+    style('#categories-bar .home-shelf-kicker'), style('#new-shelf .home-shelf-kicker'),
+  ]);
+  expect(catalogTitle.slice(0,5)).toEqual(newTitle.slice(0,5));
+  expect(catalogKicker.slice(0,5)).toEqual(newKicker.slice(0,5));
+  expect(catalogKicker[5]).toBe(catalogTitle[5]);
+  expect(catalogTitle[5]).not.toBe(newTitle[5]);
+  expect(catalogKicker[6]).not.toBe(newKicker[6]);
+  expect(catalogKicker[7]).toBe(newKicker[7]);
+  await expect(category.locator('.cat-card')).toHaveCount(7);
+  await page.setViewportSize({width:390,height:844});
+  await expect(category.locator('.section-head')).toBeHidden();
+  await expect(category.locator('.cat-card')).toHaveCount(7);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await page.setViewportSize({width:1440,height:900});
+  await category.getByRole('button',{name:'Xem tất cả · DOP Catalog'}).click();
+  await expect(page).toHaveURL(/\/products(?:\?.*)?$/);
+});
+
 test('all seven categories fit one row from 1280px, with no clipped tile or scroll arrow', async ({ page }) => {
   for (const width of [1280, 1440, 1920]) {
     await page.setViewportSize({ width, height: 900 });
