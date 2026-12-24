@@ -954,8 +954,8 @@ onUnmounted(()=>{disposed=true;stopStream();setGroupPageStreamOwner(null);if(hea
   }
 }
 
-/* Receipt strip adapted to member count, with cost details on demand. */
-.gs-placed-board { display:grid;gap:clamp(14px,1.8vw,22px);min-width:0;width:100%;max-width:var(--gs-placed-max,100%);margin-inline:auto; }
+/* V1 receipt follows the normal full-width commerce content area, regardless of member count. The isolated V3 stylesheet keeps its own compact layout. */
+.gs-placed-board { display:grid;gap:clamp(14px,1.8vw,22px);min-width:0;width:100%;max-width:none;margin-inline:0; }
 .gs-placed-overview { display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr) minmax(228px,.9fr);gap:12px;align-items:start;padding:clamp(12px,1.4vw,18px);border:1px solid var(--commerce-line);border-radius:var(--commerce-panel-radius);background:var(--commerce-paper);min-width:0; }
 .gs-placed-track { display:grid;align-content:start;gap:10px;min-width:0; }
 .gs-placed-title { display:grid;gap:5px;justify-items:start;min-width:0;align-self:center; }

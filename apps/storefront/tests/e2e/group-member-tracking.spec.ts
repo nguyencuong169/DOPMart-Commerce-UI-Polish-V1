@@ -21,10 +21,18 @@ const members = [
 const subtotal=members.reduce((sum,m)=>sum+m.subtotal,0),total=subtotal-15000;
 const orderItems=members.flatMap(m=>m.items.map(i=>({id:i.groupItemId,productId:i.productId,productNameAtSale:i.productName,unitName:i.unitName,unitId:i.unitId,unitPrice:i.unitPrice,unitMultiplier:i.unitMultiplier,quantity:i.quantity,sellerOrderId:i.sellerOrderId})));
 const order = {id:'QA-GROUP-200',createdAt:'2026-12-24T02:00:00Z',status:'confirmed',total,subtotal,shippingFee:0,merchandiseDiscount:15000,shippingDiscount:0,discount:15000,payment:'cod',recipient:'Thanh',address:'Văn phòng DOP',phone:'0900000000',items:orderItems,combos:[],sellerOrders:[]};
-async function fixture(page:Page,viewer=1,legacy=false,mode:'normal'|'legacy-partial'|'combo'|'mixed-cancelled'='normal',limit=members.length){
-  const participants=members.slice(0,limit);
+async function fixture(page:Page,viewer=1,legacy=false,mode:'normal'|'legacy-partial'|'combo'|'mixed-cancelled'|'uneven'|'many-items'='normal',limit=members.length){
+  const participants=members.slice(0,limit).map((member,index)=>{
+    if(mode==='many-items'&&index===viewer){
+      const items=Array.from({length:9},(_,j)=>({...member.items[j%member.items.length]!,groupItemId:`many-item-${j}`,unitId:`fixture-unit-${j}`}));
+      return {...member,items,subtotal:items.reduce((sum,item)=>sum+item.unitPrice*item.quantity,0)};
+    }
+    if(mode!=='uneven'||index!==0)return member;
+    const items=member.items.slice(0,1);
+    return {...member,items,subtotal:items.reduce((sum,item)=>sum+item.unitPrice*item.quantity,0)};
+  });
   const localSubtotal=participants.reduce((n,m)=>n+m.subtotal,0);
-  const localOrder={...order,subtotal:localSubtotal,total:localSubtotal-15000,items:orderItems.filter(i=>participants.some(m=>m.items.some(it=>it.groupItemId===i.id))),
+  const localOrder={...order,subtotal:localSubtotal,total:localSubtotal-15000,items:participants.flatMap(m=>m.items.map(i=>({id:i.groupItemId,productId:i.productId,productNameAtSale:i.productName,unitName:i.unitName,unitId:i.unitId,unitPrice:i.unitPrice,unitMultiplier:i.unitMultiplier,quantity:i.quantity,sellerOrderId:i.sellerOrderId}))),
     sellerOrders:mode==='mixed-cancelled'?[{id:'seller-dop',sellerName:'DOP Mart',status:'confirmed',total:localSubtotal-115000,managedBySeller:false},{id:'seller-partner',sellerName:'Gian hàng liên kết',status:'cancelled',total:100000,managedBySeller:true}]:[]};
   const allocations=structuredClone(participants) as Array<any>;
   if(mode==='legacy-partial'){allocations[viewer].items[0].unitPrice=null;allocations[viewer].items[0].metadataAtSale=false;allocations[viewer].subtotal=null;}
@@ -65,7 +73,7 @@ async function fixture(page:Page,viewer=1,legacy=false,mode:'normal'|'legacy-par
 }
 for(const design of ['v1','v3']){
   for(const width of [320,390,1440]){
-    test(`${design} member tracking and horizontal columns at ${width}`,async({page})=>{
+    test(`${design} member tracking and design-specific navigation at ${width}`,async({page})=>{
       await page.setViewportSize({width,height:width<700?844:900});await fixture(page);
       await page.goto('/group-order/qa-group?ui='+design);
       await expect(page.locator('html')).toHaveAttribute('data-storefront-design',design);
@@ -78,11 +86,25 @@ for(const design of ['v1','v3']){
       await expect(panel.getByRole('article')).toHaveCount(5);
       await expect(panel.getByRole('article').first()).toHaveAttribute('aria-label','Phần hàng của Hương');
       await expect(panel.getByRole('article').first()).toContainText('Red Bull Extra');
-      await expect(panel.getByRole('article').first()).toContainText('SL 3');
-      await expect(panel.getByRole('article').filter({hasText:'Thanh'})).toContainText('Lốc 6 lon');
+      const own=panel.getByRole('article').first();
+      const host=panel.getByRole('article',{name:'Phần hàng của Thanh'});
+      if(design==='v1'){
+        await expect(own.getByRole('button',{name:/Hương/})).toHaveAttribute('aria-expanded','true');
+        await expect(own.getByText('11.200đ × 3',{exact:true})).toBeVisible();
+        await expect(own.getByText('= 33.600đ',{exact:true})).toBeVisible();
+        await expect(host.getByRole('button',{name:/Thanh/})).toHaveAttribute('aria-expanded','false');
+        await expect(host.getByText('Lốc 6 lon 250ml',{exact:true})).toHaveCount(0);
+        await host.getByRole('button',{name:/Thanh/}).click();
+        await expect(host.getByRole('button',{name:/Thanh/})).toHaveAttribute('aria-expanded','true');
+        await expect(host).toContainText('Lốc 6 lon');
+        await expect(own.getByRole('button',{name:/Hương/})).toHaveAttribute('aria-expanded','true');
+      }else{
+        await expect(own).toContainText('SL 3');
+        await expect(host).toContainText('Lốc 6 lon');
+      }
       expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
       const rail=panel.getByLabel('Danh sách phần hàng của từng thành viên');
-      expect(await rail.evaluate(el=>el.scrollWidth>el.clientWidth)).toBe(true);
+      if(design==='v3')expect(await rail.evaluate(el=>el.scrollWidth>el.clientWidth)).toBe(true);
       if(width<700){
         const details=page.locator('.gs-placed-cost-detail');
         await expect(details).not.toHaveAttribute('open','');
@@ -92,10 +114,37 @@ for(const design of ['v1','v3']){
         await details.locator('summary').click();
       }
       if(process.env.CAPTURE_GROUP_TRACK && width!==320){await page.locator('img:visible').evaluateAll(imgs=>Promise.all(imgs.map(i=>(i as HTMLImageElement).decode().catch(()=>{}))));await page.screenshot({path:`/tmp/group-track-after-${design}-${width}.png`});}
-      await panel.getByRole('button',{name:'Thành viên tiếp theo'}).click();
-      await expect.poll(()=>rail.evaluate(el=>el.scrollLeft)).toBeGreaterThan(0);
-      await panel.getByRole('button',{name:'Thành viên trước'}).click();
-      await expect.poll(()=>rail.evaluate(el=>el.scrollLeft)).toBeLessThan(3);
+      if(design==='v1'){
+        const toggle=host.getByRole('button',{name:/Thanh/});
+        await toggle.focus();await page.keyboard.press('Enter');
+        await expect(toggle).toHaveAttribute('aria-expanded','false');
+        await expect(toggle).toBeFocused();
+        await expect(own.getByRole('button',{name:/Hương/})).toHaveAttribute('aria-expanded','true');
+        const products=own.getByRole('region',{name:'Sản phẩm của Hương'});
+        const productTrack=products.locator('.dop-carousel-track');
+        if(await productTrack.evaluate(el=>el.scrollWidth-el.clientWidth>12)){
+          if(width>=768){
+            await products.getByRole('button',{name:'Cuộn sang phải'}).click();
+            await expect.poll(()=>productTrack.evaluate(el=>el.scrollLeft)).toBeGreaterThan(0);
+            await products.getByRole('button',{name:'Cuộn sang trái'}).click();
+          }else{
+            // Mobile uses native swipe; mouse drag is the carousel's desktop equivalent.
+            await productTrack.scrollIntoViewIfNeeded();
+            const box=(await productTrack.boundingBox())!;
+            await page.mouse.move(box.x+box.width*.75,box.y+30);
+            await page.mouse.down();await page.mouse.move(box.x+box.width*.2,box.y+30,{steps:8});await page.mouse.up();
+            await expect.poll(()=>productTrack.evaluate(el=>el.scrollLeft)).toBeGreaterThan(0);
+            await page.mouse.move(box.x+box.width*.2,box.y+30);
+            await page.mouse.down();await page.mouse.move(box.x+box.width*.75,box.y+30,{steps:8});await page.mouse.up();
+          }
+          await expect.poll(()=>productTrack.evaluate(el=>el.scrollLeft)).toBeLessThan(3);
+        }
+      }else{
+        await panel.getByRole('button',{name:'Thành viên tiếp theo'}).click();
+        await expect.poll(()=>rail.evaluate(el=>el.scrollLeft)).toBeGreaterThan(0);
+        await panel.getByRole('button',{name:'Thành viên trước'}).click();
+        await expect.poll(()=>rail.evaluate(el=>el.scrollLeft)).toBeLessThan(3);
+      }
       await expect(page.getByRole('link',{name:'Xem đơn hàng',exact:true})).toHaveCount(0);
     });
     test(`${design} owner order history has packing allocation at ${width}`,async({page})=>{
@@ -109,20 +158,26 @@ for(const design of ['v1','v3']){
       const panel=page.getByTestId('group-member-allocations');
       await expect(panel).toBeVisible();
       await expect(panel.getByRole('article').first()).toHaveAttribute('aria-label','Phần hàng của Thanh');
+      if(design==='v1')await expect(panel.getByRole('article').first()).toHaveCSS('border-top-width','2px');
       await expect(panel.getByRole('article')).toHaveCount(5);
-      await expect(panel.getByRole('article').filter({hasText:'Hương'})).toContainText('SL 3');
+      const member=panel.getByRole('article',{name:'Phần hàng của Hương'});
+      if(design==='v1'){
+        await member.getByRole('button',{name:/Hương/}).click();
+        await expect(member.getByText('11.200đ × 3',{exact:true})).toBeVisible();
+      }else await expect(member).toContainText('SL 3');
       expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
       await panel.scrollIntoViewIfNeeded();
       if(process.env.CAPTURE_GROUP_TRACK && width!==320){await page.evaluate(()=>window.scrollTo(0,0));await page.locator('img:visible').evaluateAll(imgs=>Promise.all(imgs.map(i=>(i as HTMLImageElement).decode().catch(()=>{}))));await page.screenshot({path:`/tmp/group-history-after-${design}-${width}.png`,fullPage:true});}
       await expect(page.getByRole('link',{name:'Theo dõi đơn nhóm'})).toBeVisible();
     });
   }
-  test(`${design} two-person receipt fits content, not whole desktop viewport`,async({page})=>{
+  test(`${design} two-person receipt follows design width`,async({page})=>{
     await page.setViewportSize({width:1440,height:900});await fixture(page,1,false,'normal',2);
     await page.goto('/group-order/qa-group?ui='+design);
     const board=page.locator('.gs-placed-board'),rail=page.getByLabel('Danh sách phần hàng của từng thành viên');
     await expect(page.getByTestId('group-member-allocations').getByRole('article')).toHaveCount(2);
-    expect((await board.boundingBox())!.width).toBeLessThanOrEqual(1040);
+    if(design==='v1')expect((await board.boundingBox())!.width).toBeCloseTo((await page.locator('.gs-inner').boundingBox())!.width,0);
+    else expect((await board.boundingBox())!.width).toBeLessThanOrEqual(1040);
     expect(await rail.evaluate(el=>el.scrollWidth<=el.clientWidth+2)).toBe(true);
     const cost=page.locator('.gs-placed-cost-detail');
     await expect(cost).not.toHaveAttribute('open','');
@@ -134,7 +189,8 @@ for(const design of ['v1','v3']){
     await expect(cost).toContainText('15.000đ');
     await cost.locator('summary').click();
     await page.setViewportSize({width:1920,height:1080});
-    expect((await board.boundingBox())!.width).toBeLessThanOrEqual(1040);
+    if(design==='v1')expect((await board.boundingBox())!.width).toBeCloseTo((await page.locator('.gs-inner').boundingBox())!.width,0);
+    else expect((await board.boundingBox())!.width).toBeLessThanOrEqual(1040);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   });
   test(`${design} paid-state strip makes cancelled amounts unambiguous`,async({page})=>{
@@ -203,6 +259,92 @@ for(const design of ['v1','v3']){
     await expect.poll(()=>state.cartReads).toBeGreaterThan(initialReads);
     await expect(page.getByRole('link',{name:'Giỏ cá nhân, 0 sản phẩm'})).toBeVisible();
     await page.goto('/cart?ui='+design);
-    await expect(page.getByRole('heading',{name:/Giỏ( hàng)? đang trống/})).toBeVisible();
+    await expect(page.getByRole('heading',{name:/Giỏ(?: hàng| cá nhân)? đang trống/})).toBeVisible();
+  });
+}
+
+// The V1 order receipt follows the normal page content edges regardless of
+// member count. Highlight uses a real, uniform border that child backgrounds
+// cannot cover; V3 keeps its compact receipt layout and palette.
+for (const width of [390,1440,1920]) {
+  test(`v1 full-width receipt and intact own-card border at ${width}`,async({page})=>{
+    await page.setViewportSize({width,height:width<700?844:900});
+    await fixture(page,1,false,'uneven',2);
+    await page.goto('/group-order/qa-group?ui=v1');
+    await expect(page.locator('html')).toHaveAttribute('data-storefront-design','v1');
+    const panel=page.getByTestId('group-member-allocations');
+    const cards=panel.getByRole('article');
+    await expect(cards).toHaveCount(2);
+    const own=panel.locator('.gma-member[data-own="true"]');
+    await expect(own).toContainText('Bạn');
+    await page.locator('img:visible').evaluateAll(imgs=>Promise.all(imgs.map(i=>(i as HTMLImageElement).decode().catch(()=>{}))));
+    const board=page.locator('.gs-placed-board');
+    const container=page.locator('.group-studio .gs-inner');
+    const geometry=await own.evaluate(el=>{
+      const s=getComputedStyle(el);
+      return {widths:[s.borderTopWidth,s.borderRightWidth,s.borderBottomWidth,s.borderLeftWidth],colors:[s.borderTopColor,s.borderRightColor,s.borderBottomColor,s.borderLeftColor],shadow:s.boxShadow};
+    });
+    const bounds=(await board.boundingBox())!;
+    const outer=(await container.boundingBox())!;
+    console.log(JSON.stringify({width,board:bounds.width,container:outer.width,geometry}));
+    if(process.env.CAPTURE_V1_GROUP_RECEIPT){
+      await page.screenshot({path:`/tmp/v1-group-receipt-${process.env.CAPTURE_V1_GROUP_RECEIPT}-${width}.png`,fullPage:false});
+      if(width<700&&process.env.CAPTURE_V1_GROUP_RECEIPT!=='before'){
+        await own.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+        await page.screenshot({path:`/tmp/v1-group-receipt-${process.env.CAPTURE_V1_GROUP_RECEIPT}-detail-${width}.png`});
+      }
+    }
+    if(process.env.CAPTURE_V1_GROUP_RECEIPT==='before')return;
+    expect(Math.abs(bounds.x-outer.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(bounds.width-outer.width)).toBeLessThanOrEqual(1);
+    expect(geometry.widths).toEqual(['2px','2px','2px','2px']);
+    expect(new Set(geometry.colors).size).toBe(1);
+    expect(geometry.shadow).toBe('none');
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    const list=panel.getByLabel('Danh sách phần hàng của từng thành viên');
+    expect(await list.evaluate(el=>el.scrollWidth<=el.clientWidth+2)).toBe(true);
+    const products=own.getByRole('region',{name:'Sản phẩm của Hương'});
+    const track=products.locator('.dop-carousel-track');
+    expect(await track.evaluate(el=>el.scrollWidth<=el.clientWidth+2)).toBe(true);
+    const toggle=panel.getByRole('article',{name:'Phần hàng của Thanh'}).getByRole('button',{name:/Thanh/});
+    await expect(toggle).toHaveAttribute('aria-expanded','false');
+    await expect(toggle).toContainText('70.700đ');
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-expanded','true');
+    if(process.env.CAPTURE_V1_GROUP_RECEIPT){
+      await page.evaluate(()=>scrollTo(0,0));
+      await page.locator('img:visible').evaluateAll(imgs=>Promise.all(imgs.map(i=>(i as HTMLImageElement).decode().catch(()=>{}))));
+      await page.screenshot({path:`/tmp/v1-group-receipt-${process.env.CAPTURE_V1_GROUP_RECEIPT}-both-${width}.png`,fullPage:true});
+    }
+  });
+}
+
+for(const width of [390,1440]){
+  test(`v1 long product rail scrolls inside expanded member at ${width}`,async({page})=>{
+    await page.setViewportSize({width,height:900});
+    await fixture(page,1,false,'many-items',2);
+    await page.goto('/group-order/qa-group?ui=v1');
+    const own=page.getByRole('article',{name:'Phần hàng của Hương'});
+    const products=own.getByRole('region',{name:'Sản phẩm của Hương'});
+    const track=products.locator('.dop-carousel-track');
+    await expect(products.locator('.gma-v1-item')).toHaveCount(9);
+    expect(await track.evaluate(el=>el.scrollWidth>el.clientWidth+12)).toBe(true);
+    if(width>=768){
+      await products.getByRole('button',{name:'Cuộn sang phải'}).click();
+      await expect.poll(()=>track.evaluate(el=>el.scrollLeft)).toBeGreaterThan(0);
+      await products.getByRole('button',{name:'Cuộn sang trái'}).click();
+      await expect.poll(()=>track.evaluate(el=>el.scrollLeft)).toBeLessThan(3);
+    }else{
+      await track.scrollIntoViewIfNeeded();
+      const box=(await track.boundingBox())!;
+      await page.mouse.move(box.x+box.width*.8,box.y+30);
+      await page.mouse.down();await page.mouse.move(box.x+box.width*.2,box.y+30,{steps:8});await page.mouse.up();
+      await expect.poll(()=>track.evaluate(el=>el.scrollLeft)).toBeGreaterThan(0);
+    }
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    await own.getByRole('button',{name:/Hương/}).click();
+    await expect(products).toHaveCount(0);
+    await own.getByRole('button',{name:/Hương/}).click();
+    await expect(products.locator('.gma-v1-item')).toHaveCount(9);
   });
 }
