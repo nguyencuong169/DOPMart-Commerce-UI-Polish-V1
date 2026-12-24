@@ -20,7 +20,7 @@ test('catalog first row loads eagerly, back restores scroll and filters',async({
   const cards=page.locator('.catalog213-results .commerce-product-card');
   await expect(cards.first()).toBeVisible();
   await expect(cards.first().locator('img')).toHaveAttribute('loading','eager');
-  const last=cards.last().locator('.product-title');
+  const last=cards.last().locator('.product-media');
   await last.scrollIntoViewIfNeeded();
   const scroll=await page.evaluate(()=>scrollY);
   await last.click();

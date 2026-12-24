@@ -296,3 +296,33 @@
 #storefront-view.commerce-home > #combo-shelf .home-band-head .section-heading::before {
   background: var(--accent);
 }
+
+/* Verified empty, loading and error states are a compact information strip,
+   not an advertising banner promising discounts that may not exist. Keep the
+   approved golden waterfall transition and the real voucher-catalog link. */
+#home-voucher-break.deals-voucher--compact .deals-voucher-inner {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: clamp(8px, 1.2vw, 18px);
+  row-gap: 4px;
+  padding-block: 8px;
+}
+#home-voucher-break.deals-voucher--compact .deals-voucher-ticket {
+  display: flex;
+  min-width: 0;
+  border: 0;
+  padding: 0;
+}
+#home-voucher-break.deals-voucher--compact .deals-voucher-copy {
+  flex: 1 1 180px;
+}
+#home-voucher-break.deals-voucher--compact .deals-voucher-copy h2 {
+  font: 700 clamp(14px, 1.15vw, 17px)/1.3 var(--font-body);
+  margin: 0;
+  letter-spacing: normal;
+}
+#home-voucher-break.deals-voucher--compact .deals-voucher-action {
+  min-height: 44px;
+  margin-inline-start: auto;
+  padding-inline: 12px;
+}

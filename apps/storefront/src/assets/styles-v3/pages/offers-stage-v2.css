@@ -137,3 +137,9 @@
 #deals-view.v2-deals-view .v2-deals-ticket-stub strong.voucher-value-long { font-size: clamp(12px, 12cqi, 19px); letter-spacing: -.025em; }
 
 #deals-view.v2-deals-view .v2-deals-ticket { grid-template-columns: minmax(108px, 1fr) minmax(0, 2fr); }
+
+/* An unopened combo shelf keeps the green stage, but not its empty showcase. */
+#catalog-view.v2-combo-showroom[data-empty-combo] { min-block-size: 0; }
+#catalog-view.v2-combo-showroom[data-empty-combo] .v2-combo-stage-layout { padding-block:clamp(16px,2vw,28px); }
+#catalog-view.v2-combo-showroom[data-empty-combo] .v2-combo-stage #v2-catalog-title { font-size:clamp(2rem,3.6vw,3.4rem); }
+#catalog-view.v2-combo-showroom[data-empty-combo] .v2-combo-hero-copy > p:not(.v2-catalog-kicker) { margin-block:8px 0; max-width:none; }

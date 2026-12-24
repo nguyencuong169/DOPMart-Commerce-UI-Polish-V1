@@ -505,3 +505,26 @@
   .v2-stage-home .v2-grid-three > :last-child:nth-child(odd) { width:100%; }
 }
 @media(min-width:601px) and (max-width:900px) { .v2-stage-home .v2-stage-card[data-kind="deal"] { min-height:320px; } }
+
+/* Keep the colour rhythm and discovery links, without an oversized stage for
+   a confirmed empty voucher/combo catalog or an unopened marketplace. */
+.v2-stage-home .v2-week.v3-week-quiet { padding-block: clamp(16px, 2.1vw, 32px); }
+.v2-stage-home .v2-drop.v3-offer-quiet { min-block-size: 0; grid-template-columns: minmax(72px,.3fr) minmax(0,1fr); }
+.v2-stage-home .v2-drop.v3-offer-quiet .v2-drop-copy { padding: clamp(12px,1.4vw,20px); gap: 6px; }
+.v2-stage-home .v2-drop.v3-offer-quiet h2 { font-size: clamp(1.15rem,1.85vw,1.65rem); }
+.v2-stage-home .v2-drop.v3-offer-quiet .v2-act { align-self: start; min-block-size: 44px; }
+.v2-stage-home .v2-placeholder.v3-offer-quiet { padding: clamp(12px,1.4vw,20px); }
+.v2-stage-home .v2-placeholder.v3-offer-quiet h2 { font-size: clamp(1.15rem,1.85vw,1.65rem); margin: 0; }
+.v2-stage-home .v2-placeholder.v3-offer-quiet p { margin: 5px 0 0; color: var(--v2-stage-cocoa); }
+.v2-stage-home .v2-shops.v3-shops-quiet { padding-block: clamp(18px,3vw,42px); }
+.v2-stage-home .v2-shops.v3-shops-quiet .v2-two { grid-template-columns: minmax(0,1fr); }
+.v2-stage-home .v2-shops.v3-shops-quiet .v2-shops-copy { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 24px; }
+.v2-stage-home .v2-shops.v3-shops-quiet .v2-kicker { flex-basis: 100%; margin: 0; }
+.v2-stage-home .v2-shops.v3-shops-quiet h2 { font-size: clamp(1.4rem,2.5vw,2.2rem); }
+.v2-stage-home .v2-shops.v3-shops-quiet .v2-shops-copy > p:not(.v2-kicker) { flex: 1 1 220px; margin: 0; }
+.v2-stage-home .v2-shops.v3-shops-quiet .v2-act { margin-inline-start: auto; }
+@media (max-width: 767px) {
+  .v2-stage-home .v2-week.v3-week-quiet .v2-two { gap: 10px; }
+  .v2-stage-home .v2-shops.v3-shops-quiet .v2-shops-copy { align-items: start; }
+  .v2-stage-home .v2-shops.v3-shops-quiet .v2-act { margin-inline-start: 0; }
+}

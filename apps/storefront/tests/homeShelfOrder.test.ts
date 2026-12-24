@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deepestDiscountFirst, newestFirst, popularFirst } from '../src/utils/homeShelfOrder';
+import { bestShelfPresentation, deepestDiscountFirst, newestFirst, popularFirst } from '../src/utils/homeShelfOrder';
 
 describe('home shelf order', () => {
   it('puts the newest product first and falls back to SKU order', () => {
@@ -19,6 +19,15 @@ describe('home shelf order', () => {
       { id: 'none', price: 5000, oldPrice: null },
     ];
     expect([...rows].sort(deepestDiscountFirst).map(p => p.id)).toEqual(['deep', 'small', 'none']);
+  });
+
+  it('labels a synthetic or mixed bestseller shelf honestly without losing its products', () => {
+    const fallback = { salesRank: null, bestSellerRank: 1 };
+    const ranked = { salesRank: 2, bestSellerRank: 2 };
+    expect(bestShelfPresentation([fallback])).toEqual({ title: 'DOP gợi ý', kicker: 'GỢI Ý HÔM NAY', mode: 'all' });
+    expect(bestShelfPresentation([ranked, fallback])).toEqual({ title: 'DOP gợi ý', kicker: 'BÁN CHẠY & GỢI Ý', mode: 'all' });
+    expect(bestShelfPresentation([ranked])).toEqual({ title: 'DOP Best Seller', kicker: 'ĐƯỢC MUA NHIỀU', mode: 'best' });
+    expect(bestShelfPresentation([]).mode).toBe('all');
   });
 
   it('orders the catalog by real sales rank, then newest, ignoring home-shelf placement', () => {

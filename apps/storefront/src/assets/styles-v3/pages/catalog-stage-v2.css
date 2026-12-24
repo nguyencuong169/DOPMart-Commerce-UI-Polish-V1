@@ -498,3 +498,7 @@
     font-size:clamp(5.5rem,11vw,9rem);
   }
 }
+
+/* Remove skeleton-only space on complete/short result pages. */
+#catalog-view.v2-catalog .catalog213-results:not(:has(.product-grid[aria-busy="true"])) { min-block-size: 0; }
+#catalog-view.v2-catalog .catalog213-pagination:not(:has(.catalog-pagination)) { display: none; }

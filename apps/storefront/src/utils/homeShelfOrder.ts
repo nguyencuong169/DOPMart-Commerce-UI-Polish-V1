@@ -18,3 +18,15 @@ export const deepestDiscountFirst = (a: Priced, b: Priced) =>
 /** Default catalog order: real 30-day sales rank first, then the newest products. */
 export const popularFirst = (a: Dated & { salesRank?: number | null; bestSellerRank?: number | null }, b: Dated & { salesRank?: number | null; bestSellerRank?: number | null }) =>
   (a.salesRank ?? a.bestSellerRank ?? Infinity) - (b.salesRank ?? b.bestSellerRank ?? Infinity) || newestFirst(a, b);
+
+/** bestSellerRank orders the home shelf, including synthetic fills. Only salesRank
+ * attests to real completed sales in the last 30 days. Never promote all of the
+ * shelf as "most bought" when even one of its displayed products is a fallback.
+ */
+export function bestShelfPresentation(items: readonly { salesRank?: number | null }[]) {
+  const ranked = items.filter(item => typeof item.salesRank === 'number' && item.salesRank > 0).length;
+  if (ranked > 0 && ranked === items.length) {
+    return { title: 'DOP Best Seller', kicker: 'ĐƯỢC MUA NHIỀU', mode: 'best' };
+  }
+  return { title: 'DOP gợi ý', kicker: ranked > 0 ? 'BÁN CHẠY & GỢI Ý' : 'GỢI Ý HÔM NAY', mode: 'all' };
+}

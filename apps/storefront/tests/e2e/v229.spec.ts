@@ -24,7 +24,7 @@ test('shared states retain correct heading, icon and navigation at all project w
   await expect(page.locator('.commerce-product-card').first()).toBeVisible();
 });
 
-test('regular and combo shelf cards keep whole-line names, a 44px price action and no overflow',async({page})=>{
+test('regular and combo shelf cards have compact mobile names, whole-line desktop names and a 44px price action',async({page})=>{
   test.setTimeout(90000);
   for(const width of [320,390,768,1024,1440,1920]){
     await page.setViewportSize({width,height:900});
@@ -35,10 +35,14 @@ test('regular and combo shelf cards keep whole-line names, a 44px price action a
     await expect(combo).toBeVisible();
     for(const card of [regular,combo]){
       const title=card.locator('.product-title'), button=card.locator('.cart-add-btn');
-      // Names are cut at whole lines, never more than two (phone product cards reserve two; combo cards and wide screens use one).
-      const lines=await title.evaluate(el=>el.getBoundingClientRect().height/parseFloat(getComputedStyle(el).lineHeight));
-      expect(Math.abs(lines-Math.round(lines))).toBeLessThan(0.05);
-      expect(Math.round(lines)).toBeLessThanOrEqual(2);
+      if (width < 768) {
+        await expect(title).toHaveCSS('clip-path','inset(50%)');
+        expect((await title.boundingBox())!.height).toBeLessThanOrEqual(1);
+      } else {
+        const lines=await title.evaluate(el=>el.getBoundingClientRect().height/parseFloat(getComputedStyle(el).lineHeight));
+        expect(Math.abs(lines-Math.round(lines))).toBeLessThan(0.05);
+        expect(Math.round(lines)).toBeLessThanOrEqual(2);
+      }
       expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       await expect(card.locator('.commerce219-quick-trigger')).toHaveCount(0);
     }

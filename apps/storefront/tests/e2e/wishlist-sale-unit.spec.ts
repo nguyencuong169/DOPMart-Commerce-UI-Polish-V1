@@ -74,7 +74,7 @@ for(const ui of ['v1','v2','v3'] as const) {
       await expect(card).toContainText(pack.name);
       await expect(card).not.toContainText('12.500đ');
       await expect(card.locator('.product-media img')).toHaveAttribute('src',/\/pack\.webp$/);
-      await card.locator('.product-title').click();
+      await card.locator('a.product-media').click();
       await expect(page).toHaveURL(/homeUnit=pack/);
       await expect(page.getByRole('radio',{name:/Lốc 6 lon/})).toHaveAttribute('aria-checked','true');
       await page.goto('/account?tab=wishlist');

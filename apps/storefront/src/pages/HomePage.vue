@@ -28,7 +28,7 @@ import { ArrowRight } from "@lucide/vue";
 import { comboDealsOf, maxComboSaving } from "../utils/promoSpotlight";
 import { homeUnitDisplay } from "../utils/homeSaleUnit";
 import { discountPercent } from "../utils/discountPercent";
-import { deepestDiscountFirst, newestFirst } from "../utils/homeShelfOrder";
+import { bestShelfPresentation, deepestDiscountFirst, newestFirst } from "../utils/homeShelfOrder";
 const HOME_SHELF_LIMIT = 6;
 const HOME_COMBO_LIMIT = 5;
 const HOME_DEALS_LIMIT = 6;
@@ -68,7 +68,11 @@ const editorialShelves = computed(() => {
     { id: "best", mode: "best", title: "DOP Best Seller", items: best },
   ].map((shelf) => {
     const limit = shelf.id === "combo" ? HOME_COMBO_LIMIT : shelf.id === "sale" ? HOME_DEALS_LIMIT : HOME_SHELF_LIMIT;
-    return { ...shelf, limit, items: shelf.items.slice(0, limit) };
+    const items = shelf.items.slice(0, limit);
+    // The API fills unused bestseller slots; the real salesRank is distinct
+    // from the synthetic shelf rank. Label a mixed/default shelf as suggestions.
+    const presentation = shelf.id === "best" ? bestShelfPresentation(items) : undefined;
+    return { ...shelf, limit, items, ...(presentation ?? {}) };
   });
 });
 // Recommendations add something different rather than repeat the shelves above.
@@ -232,7 +236,7 @@ onMounted(loadHome);
             @action="actions.openCollection(shelf.title, shelf.mode)"
           >
             <template v-if="shelf.id === 'new' || shelf.id === 'best'" #before-title>
-              <span class="home-shelf-kicker">{{ shelf.id === 'new' ? 'MỚI LÊN KỆ' : 'ĐƯỢC MUA NHIỀU' }}</span>
+              <span class="home-shelf-kicker">{{ shelf.id === 'new' ? 'MỚI LÊN KỆ' : bestShelfPresentation(shelf.items).kicker }}</span>
             </template>
           </SectionHeader>
           <div

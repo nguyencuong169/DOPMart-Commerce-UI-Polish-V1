@@ -310,6 +310,9 @@ const stockFilterValue = computed(() =>
   catalog.inStock ? "in" : catalog.outOfStock ? "out" : "all",
 );
 const hasActiveFilters=computed(()=>catalog.quick!=='all'||!!catalog.brand||!!catalog.maxPrice||catalog.inStock||catalog.outOfStock||!!comboFacet.value||(sellerDiscovery&&(catalog.source!=='all'||!!catalog.store)));
+const emptyComboCatalog = computed(() => __STOREFRONT_DESIGN__ !== 'v2' && isComboView.value
+  && hasCatalogSnapshot.value && !loading.value && !error.value
+  && !products.some(p => p.category === 'combo'));
 const comboSpotlight=computed(()=>{
   if(!v2Combo.value || catalog.query.trim() || hasActiveFilters.value || catalog.sort!=='popular'
     || catalog.page!==1 || mode.value!=='grid') return undefined;
@@ -408,11 +411,12 @@ async function removeV1Filter(change: Partial<CatalogFilters>) {
     class="catalog-view active"
     :class="{ 'v1-catalog-unified': !v2, 'v2-catalog': v2, 'v2-combo-showroom': v2Combo }"
     :data-view="v2 ? mode : undefined"
+    :data-empty-combo="emptyComboCatalog || undefined"
     :aria-label="v2 ? undefined : 'Tất cả sản phẩm'"
     :aria-labelledby="v2 ? 'v2-catalog-title' : undefined"
   >
     <ComboStage v-if="v2Combo && ComboStage" :title="stageTitle" :spotlight="comboSpotlight"
-      :has-shelf-items="comboResultItems.length > 0" @wish="actions.toggleWish" />
+      :has-shelf-items="comboResultItems.length > 0" :empty="v3 && emptyComboCatalog" @wish="actions.toggleWish" />
     <header v-else-if="v2" class="v2-catalog-stage">
       <div class="v2-wrap">
         <BreadcrumbTrail v-if="!v3" :parents="currentCategory ? [{ label: 'Sản phẩm', to: '/products' }] : []"
@@ -667,7 +671,7 @@ async function removeV1Filter(change: Partial<CatalogFilters>) {
                 <ProductGrid v-if="pageItems.length > comboSplit" :items="pageItems.slice(comboSplit)" :stage-add="v2"
                   :search-card-titles="searchCardTitles" :all-units="!!catalog.query.trim()" @wish="actions.toggleWish" />
               </div>
-              <EmptyState v-else variant="search" title="Chưa tìm thấy sản phẩm" :message="emptyCopy.message">
+              <EmptyState v-else variant="search" :title="emptyComboCatalog ? 'Chưa có combo đang bán' : 'Chưa tìm thấy sản phẩm'" :message="emptyComboCatalog ? 'Mời bạn chọn các món lẻ trong lúc chờ combo mới.' : emptyCopy.message">
                 <template v-if="emptyCopy.actions.length" #actions>
                   <button v-for="action in emptyCopy.actions" :key="action.id" type="button" class="purchase-btn purchase-btn-outline" @click="runEmptyAction(action.id)">{{ action.label }}</button>
                 </template>

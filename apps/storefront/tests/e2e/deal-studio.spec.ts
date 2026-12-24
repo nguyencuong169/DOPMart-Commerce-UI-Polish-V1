@@ -136,3 +136,47 @@ test('group stock rejection does not add to personal basket or report success',a
   await expect(page.getByRole('alert').getByText('Chưa cập nhật được giỏ nhóm. Kiểm tra trạng thái nhóm hoặc tồn kho.')).toBeVisible();
   expect(writes.every(w=>w.path.startsWith('/commerce/group-orders/'))).toBe(true);
 });
+
+test('V3 six discounted products keep seller, stock, and purchase rows separate at 320–1440px', async ({page}) => {
+  const rows = [...campaign, single('sku-07156','TH true MILK Hilo', 12500, 17000, 'snacks')]
+    .map(p=>({...p,inventory:{quantity:2}}));
+  await fixture(page,rows);
+  for (const width of [320,390,768,1440]) {
+    await page.setViewportSize({width,height:900});
+    await page.goto('/deals?ui=v3');
+    const cards=page.locator('#deals-hot-grid .commerce-product-card:not(.loading)');
+    await expect(cards).toHaveCount(6);
+    await expect(cards.first().locator('.v2-seller-identity')).toBeVisible();
+    const geometry=await cards.evaluateAll(elements=>elements.map(el=>{
+      const rect=(s:string)=>el.querySelector(s)?.getBoundingClientRect();
+      return { copy:rect('.commerce-card-copy')?.bottom, stock:rect('.commerce-stock-quantity')?.bottom,
+        price:rect('.price-col')?.top, priceBottom:rect('.price-col')?.bottom,
+        cardBottom:el.getBoundingClientRect().bottom, top:el.getBoundingClientRect().top };
+    }));
+    for (const card of geometry) {
+      expect(card.copy).toBeLessThanOrEqual(card.price!+1);
+      expect(card.stock).toBeLessThanOrEqual(card.price!+1);
+      expect(card.priceBottom).toBeLessThanOrEqual(card.cardBottom+1);
+    }
+    expect(await noOverflow(page)).toBe(true);
+    if(width===1440) expect(new Set(geometry.map(c=>Math.round(c.top))).size).toBe(1);
+  }
+});
+
+test('V3 has honest compact homepage sections after an empty response, not on errors or stocked combo',async({page})=>{
+  await fixture(page,pilot);
+  await page.goto('/?ui=v3');
+  await expect(page.locator('.v3-week-quiet')).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Chưa có voucher mới'})).toBeVisible();
+  await expect(page.locator('.v2-placeholder')).toContainText('Chưa có combo đang bán.');
+  await expect(page.locator('.v3-shops-quiet').getByRole('link',{name:'Đăng ký gian hàng'})).toHaveAttribute('href','/my-store');
+  await page.goto('/combos?ui=v3');
+  await expect(page.locator('#catalog-view')).toHaveAttribute('data-empty-combo','true');
+  await expect(page.locator('#catalog-results')).toContainText('Chưa có combo đang bán');
+  // The promotion section must return to its full display when eligible offers arrive.
+  await fixture(page,[...campaign,combo],{offers});
+  await page.goto('/?ui=v3');
+  await expect(page.locator('.v2-drop')).toContainText('Giảm thêm');
+  await expect(page.locator('.v3-week-quiet')).toHaveCount(0);
+  await expect(page.locator('.v3-offer-quiet')).toHaveCount(0);
+});

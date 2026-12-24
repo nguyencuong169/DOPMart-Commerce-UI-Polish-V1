@@ -75,14 +75,16 @@ test('V1 narrow Deals CTA keeps its label and arrow on the same row', async ({pa
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
-test('V1 narrow card shows the product and seller, then opens at quantity one', async ({page}) => {
+test('V1 narrow card shows the photo and seller, keeps a named detail link, then opens at quantity one', async ({page}) => {
   await page.setViewportSize({width: 320, height: 760});
   await page.goto('/products?ui=v1');
   const card = page.locator('#catalog-results .commerce-product-card').first();
   const title = card.locator('.product-title');
   await expect(title).toContainText(pack.name);
-  expect(await title.evaluate(el => el.clientWidth)).toBeGreaterThan(60);
-  await expect(title).toHaveCSS('clip-path', 'none');
+  expect(await title.evaluate(el => el.clientWidth)).toBeLessThanOrEqual(1);
+  await expect(title).toHaveCSS('clip-path', 'inset(50%)');
+  await expect(card.getByRole('link')).toHaveCount(1);
+  await expect(card.locator('.commerce-units-tag')).toBeVisible();
   await expect(card.locator('.v1-seller-chip')).toHaveCSS('font-size', '12px');
   await card.locator('a.product-media').click();
   await expect(page.locator('.pdp25-quantity-row output')).toHaveText('1');

@@ -4182,3 +4182,12 @@
   .v1-group-list-row > :last-child { grid-column:3; grid-row:1; }
   .v1-group-list-row :is(.v1-group-state,.v1-group-total) { grid-column:2 / -1; }
 }
+
+/* V1 checkout makes the missing delivery data visible before the primary action. */
+#checkout-view .checkout-delivery-reminder {
+  margin:0 0 2px 25px;
+  color:var(--commerce-muted);
+  font-size:var(--commerce-caption-size, 12px);
+  line-height:1.5;
+  overflow-wrap:anywhere;
+}

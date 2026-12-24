@@ -85,13 +85,19 @@
 .v3-deal-spotlight-word { position:absolute; inset:12% auto auto 0; font:italic var(--v2-weight-bold) clamp(4rem,9vw,9.5rem)/.9 var(--font-heading); color:color-mix(in srgb,var(--v2-stage-cream) 24%,var(--v2-stage-primary)); letter-spacing:-.06em; transform:rotate(-9deg); pointer-events:none; }
 .v3-deal-spotlight-discount { position:absolute; top:12px; right:16px; z-index:2; transform:rotate(8deg); border-radius:var(--v2-stage-radius-pill); background:var(--v2-stage-cream); color:var(--v2-stage-wine); font:bold clamp(.9rem,1.6vw,1.35rem)/1.5 var(--font-heading); padding:6px 14px; }
 .v3-deal-spotlight-packs { position:absolute; inset:0; width:100%; height:100%; min-height:0; display:grid; align-content:stretch; align-items:end; padding:55px 12px 22px; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0; }
-.v3-deal-spotlight-art[data-count="1"] .v3-deal-spotlight-packs { grid-template-columns:minmax(0,1fr); justify-items:center; }
+/* A single pack gets a constrained row; leave breathing room for its tilt. */
+.v3-deal-spotlight-art[data-count="1"] .v3-deal-spotlight-packs {
+  inset:clamp(42px,4vw,55px) 12px 24px;
+  inline-size:auto; block-size:auto; padding:0; box-sizing:border-box;
+  grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr); justify-items:center; align-items:center;
+}
+.v3-deal-spotlight-art[data-count="1"] .v3-deal-spotlight-pack { position:relative; inline-size:100%; block-size:100%; place-items:center; }
 .v3-deal-spotlight-art[data-count="3"] .v3-deal-spotlight-packs { grid-template-columns:repeat(3,minmax(0,1fr)); }
 .v3-deal-spotlight-art[data-count="4"] .v3-deal-spotlight-packs { grid-template-rows:repeat(2,minmax(0,1fr)); align-content:stretch; }
 .v3-deal-spotlight-pack { display:grid; place-items:end center; min-width:0; min-height:0; height:100%; }
 .v3-deal-spotlight-pack img { width:100%; height:100%; max-height:100%; max-width:100%; object-fit:contain; display:block; transform:rotate(-8deg); scale:min(1.55,calc(.98 / var(--photo-width,1)),calc(.9 / var(--photo-edge,1))); transform-origin:center center; }
 .v3-deal-spotlight-pack:nth-child(even) img { transform:rotate(8deg); }
-.v3-deal-spotlight-art[data-count="1"] img { max-height:100%; width:95%; max-width:95%; scale:1; }
+.v3-deal-spotlight-art[data-count="1"] img { position:absolute; inset:0; inline-size:100%; block-size:100%; max-inline-size:100%; max-block-size:100%; object-fit:contain; scale:.86; }
 .v3-deal-spotlight-art[data-count="4"] .v3-deal-spotlight-pack img { height:100%; width:100%; transform:none; scale:1; }
 .v3-deal-spotlight-plus,.v3-deal-spotlight-more { position:absolute; z-index:2; display:grid; place-items:center; background:var(--v2-stage-cream); color:var(--v2-stage-wine); font-weight:var(--v2-weight-bold); border-radius:var(--v2-stage-radius-pill); }
 .v3-deal-spotlight-plus { width:30px;height:30px; top:50%;left:50%;translate:-50% -50%; font-size:1.25rem; }
@@ -170,4 +176,39 @@
 #deals-view.v3-deals-studio #deals-vouchers .v2-deals-ticket-stub { padding:6px 5px; }
 @media (max-width:620px) {
   .v3-deal-spotlight-price { flex-direction:column; align-items:start; }
+}
+
+/* On phones ProductCard distributes the price and quick-cart into named
+   grid areas, rather than using a three-row desktop subgrid. The desktop
+   subgrid compressed the seller/spec/stock row into the purchase row. */
+@media (max-width: 767px) {
+  #deals-view.v3-deals-refresh #deals-hot-grid > .commerce-product-card:not(.commerce-combo-card) {
+    grid-row: auto;
+    grid-template-rows: auto auto auto;
+    align-content: start;
+    align-items: start;
+  }
+  #deals-view.v3-deals-refresh #deals-hot-grid > .commerce-product-card:not(.commerce-combo-card):has(.card-qty-stepper) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "visual" "copy" "price" "action";
+    grid-template-rows: auto auto auto auto;
+  }
+  #deals-view.v3-deals-refresh #deals-hot-grid > .commerce-product-card:not(.commerce-combo-card) .product-title {
+    min-block-size: 0;
+    block-size: 1px;
+  }
+  #deals-view.v3-deals-refresh #deals-hot-grid > .commerce-product-card:not(.commerce-combo-card) .commerce-card-copy {
+    align-self: start;
+    min-block-size: min-content;
+  }
+  #deals-view.v3-deals-refresh #deals-hot-grid > .commerce-product-card:not(.commerce-combo-card) .price-col {
+    align-self: center;
+    min-block-size: min-content;
+  }
+}
+/* Six offers make a complete shelf, not a five-card row with one orphan. */
+@media (min-width: 1360px) {
+  .storefront-layout #deals-view.v3-deals-studio .commerce-grid-rail #deals-hot-grid.commerce-adaptive-grid:not(.commerce-adaptive-grid--combo):has(> .commerce-product-card:nth-child(6):last-child) {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
 }

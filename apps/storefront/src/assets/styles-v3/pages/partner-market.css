@@ -134,3 +134,16 @@
 .v3-store-banner .store-banner-back { grid-column:1 / -1; justify-self:start; display:inline-flex; align-items:center; min-block-size:44px; padding-inline:18px; border-radius:var(--v2-stage-radius-pill); background:var(--v2-stage-cream); color:var(--v2-stage-pepper); font-weight:var(--v2-weight-bold); text-decoration:none; }
 .v3-store-banner :focus-visible { outline:3px solid var(--stall-ink); outline-offset:2px; }
 @media (max-width:760px) { .v3-store-banner .store-banner-body { grid-template-columns:minmax(0,1fr); } }
+
+/* V3 empty directory invitation uses the native stage action and shape. */
+.partner-market .market-register {
+  flex:none; justify-content:center; max-inline-size:100%; min-block-size:44px;
+  color:var(--commerce-paper); background:var(--commerce-action);
+  font-size:var(--v3-type-caption); text-align:center; white-space:normal;
+}
+.partner-market .market-register:hover { background:var(--commerce-action-hover); }
+.partner-market .market-register:focus-visible { outline:2px solid var(--commerce-focus); outline-offset:2px; }
+.partner-market .v2-office-shop-empty:has(.market-register) { flex-wrap:wrap; }
+@media (max-width:640px) {
+  .partner-market .v2-office-shop-empty:has(.market-register) .market-register { flex-basis:100%; }
+}

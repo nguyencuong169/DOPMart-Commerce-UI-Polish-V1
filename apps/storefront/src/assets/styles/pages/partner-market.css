@@ -127,3 +127,6 @@
   .market-v1 .market-search { flex: 1 1 100%; }
   .market-v1 .market-search input { flex: 1; }
 }
+
+/* Invite enrollment only when the directory is confirmed empty. */
+.market-v1 .market-register { justify-self:start; inline-size:fit-content; max-inline-size:100%; min-block-size:44px; }

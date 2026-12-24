@@ -25,7 +25,7 @@ test.beforeEach(async ({ page }) => {
 
 const cards = (page: Page) => page.locator('#catalog-view .product-grid .commerce-product-card');
 
-test('catalog names wrap to two lines and every card reserves the same title block', async ({ page }) => {
+test('desktop names wrap to two lines, mobile cards keep the accessible link without reserving visual title space', async ({ page }) => {
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/products');
@@ -38,16 +38,32 @@ test('catalog names wrap to two lines and every card reserves the same title blo
         lines: Math.round(title.getBoundingClientRect().height / lineHeight),
         clipped: title.scrollHeight > title.clientHeight + 1,
         whiteSpace: getComputedStyle(title).whiteSpace,
+        clipPath: getComputedStyle(title).clipPath,
+        titleHeight: title.getBoundingClientRect().height,
         specOffset: Math.round(card.querySelector('.commerce-card-subinfo')!.getBoundingClientRect().top - card.getBoundingClientRect().top),
       };
     }));
     for (const item of metrics) {
-      expect(item.whiteSpace, `${item.name} @${width}`).toBe('normal');
-      expect(item.lines, `${item.name} @${width}`).toBe(2);
+      if (width >= 768) {
+        expect(item.whiteSpace, `${item.name} @${width}`).toBe('normal');
+        expect(item.lines, `${item.name} @${width}`).toBe(2);
+      } else {
+        expect(item.clipPath).toBe('inset(50%)');
+        expect(item.titleHeight).toBeLessThanOrEqual(1);
+      }
     }
     // The look-alike milks keep their distinguishing words visible.
-    expect(metrics.find(item => item.name.includes('ít đường'))!.clipped).toBe(false);
-    expect(metrics.find(item => item.name.includes('không đường'))!.clipped).toBe(false);
+    if (width >= 768) {
+      expect(metrics.find(item => item.name.includes('ít đường'))!.clipped).toBe(false);
+      expect(metrics.find(item => item.name.includes('không đường'))!.clipped).toBe(false);
+    } else {
+      await expect(cards(page).first().getByRole('link')).toHaveCount(1);
+      await expect(cards(page).first().locator('.v1-seller-chip')).toBeVisible();
+      await expect(cards(page).first().locator('.commerce-units-tag')).toBeVisible();
+      const namedLink = cards(page).first().getByRole('link');
+      await namedLink.focus();
+      await expect(cards(page).first()).toHaveCSS('outline-style', 'solid');
+    }
     expect(new Set(metrics.map(item => item.specOffset)).size).toBe(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }

@@ -222,7 +222,15 @@ async function quickAddDish(store: PartnerStorePublic, product: Product) {
         </div>
         <div v-else-if="!partnerStores.length" class="v2-office-box v2-office-shop-empty">
           <Store :size="30" :stroke-width="1.5" aria-hidden="true" />
-          <p>Hiện chưa có gian hàng liên kết nào mở kệ.</p>
+          <p>{{ (v1 || v3) && requestedShop ? 'Gian hàng này không còn hiển thị.' : 'Hiện chưa có gian hàng liên kết nào mở kệ.' }}</p>
+          <RouterLink
+            v-if="(v1 || v3) && hasPartnerStoresSnapshot && !requestedShop"
+            :to="{ name: 'seller' }"
+            class="market-register"
+            :class="v1 ? 'purchase-btn purchase-btn-primary' : 'v2-office-action'"
+          >
+            Đăng ký gian hàng <ArrowRight :size="16" aria-hidden="true" />
+          </RouterLink>
         </div>
         <div v-else-if="!filteredBooths.length" class="v2-office-box v2-office-shop-empty">
           <Store :size="30" :stroke-width="1.5" aria-hidden="true" />

@@ -78,6 +78,22 @@ test('deals voucher falls back when there is no percent code', async ({ page }) 
   await expect(voucher).toContainText('Xem các mã giảm giá đang có tại DOP Mart.');
 });
 
+
+test('empty vouchers use a truthful compact strip; a network error is not empty', async ({ page }) => {
+  await page.route('**/api/promotions', route => route.fulfill({ json: [] }));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  const band = page.locator('#home-voucher-break');
+  await expect(band).toHaveAttribute('data-voucher-status', 'empty');
+  await expect(band.getByRole('heading', { name: 'Chưa có mã ưu đãi đang áp dụng' })).toBeVisible();
+  await expect(band.getByRole('link', { name: 'Kho mã ưu đãi' })).toHaveAttribute('href', '/deals#deals-vouchers');
+  expect((await band.boundingBox())!.height).toBeLessThan(120);
+  await page.route('**/api/promotions', route => route.fulfill({ status: 503, json: {} }));
+  await page.reload();
+  await expect(band).toHaveAttribute('data-voucher-status', 'error');
+  await expect(band.getByRole('heading', { name: 'Chưa tải được mã ưu đãi' })).toBeVisible();
+});
+
 test('deals and combo show one grid of shared cards, with no view switch', async ({ page }) => {
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });

@@ -86,3 +86,20 @@
 .commerce-adaptive-grid.deals-filtered-combos {
   margin-block-start: clamp(14px, 2vw, 28px);
 }
+
+/* Keep card proportions unchanged while centering an incomplete last row in
+   the V1 Best Seller/recommendation shelves. Six suggestions stay a full row,
+   four or eight remain accessible without oversized cards or orphan blanks. */
+.storefront-layout :is(#storefront-view #best-shelf, #cart-view:has(.cart-empty-panel)) .commerce-grid-rail .product-grid.commerce-adaptive-grid {
+  --v1-balanced-gap: clamp(10px, 1.25vw, 20px);
+  --v1-balanced-columns: min(var(--commerce-max-columns, 6), calc(var(--commerce-product-columns, 2) - var(--commerce-column-offset, 0)));
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: stretch;
+  gap: var(--v1-balanced-gap);
+}
+.storefront-layout :is(#storefront-view #best-shelf, #cart-view:has(.cart-empty-panel)) .commerce-grid-rail .product-grid.commerce-adaptive-grid > .product-card {
+  flex: 0 0 calc((100% - (var(--v1-balanced-columns) - 1) * var(--v1-balanced-gap)) / var(--v1-balanced-columns));
+  min-width: 0;
+}

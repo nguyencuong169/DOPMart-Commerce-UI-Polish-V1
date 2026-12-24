@@ -43,7 +43,8 @@ const matchingWithoutBrand = computed(() => searchHits.value.map(hit=>hit.produc
   (catalog.quick !== 'featured' || p.isFeatured) &&
   // A filter describes the product, not the home shelf it landed on: a new product on sale is still new.
   (catalog.quick !== 'new' || p.isNew) &&
-  (catalog.quick !== 'best' || (p.salesRank ?? p.bestSellerRank) != null) &&
+  // bestSellerRank includes synthetic homepage fills; only salesRank records actual purchases.
+  (catalog.quick !== 'best' || (typeof p.salesRank === 'number' && p.salesRank > 0)) &&
   (catalog.quick !== 'sale' || (p.oldPrice != null && p.oldPrice > p.price)) &&
   (!catalog.maxPrice || p.price <= catalog.maxPrice) &&
   (!catalog.inStock || stockLimit(p)>0) && (!catalog.outOfStock || stockLimit(p)===0)

@@ -101,8 +101,23 @@ const form = reactive({
   ward: "",
   save: false,
 });
+const deliveryStatus = computed(() => validateDelivery(form));
 const deliveryProgress = computed(
-  () => 3 - Object.keys(validateDelivery(form)).length,
+  () => 3 - Object.keys(deliveryStatus.value).length,
+);
+// V1 checks delivery in one step. Use the same validator as submit(),
+// so invalid but non-empty fields are also surfaced before confirmation.
+const deliveryNeedsAttention = computed(() => !v2 && deliveryProgress.value < 3);
+const deliveryLabels: Record<keyof DeliveryFields, string> = {
+  name: "họ tên người nhận",
+  phone: "số điện thoại",
+  street: "địa chỉ nhận hàng",
+};
+const missingDelivery = computed(() =>
+  (["name", "phone", "street"] as const)
+    .filter((field) => !!deliveryStatus.value[field])
+    .map((field) => deliveryLabels[field])
+    .join(", "),
 );
 watch(
   () => [form.name, form.phone, form.street],
@@ -965,6 +980,9 @@ async function submit() {
                 Bổ sung · {{ deliveryProgress }}/3
               </button>
             </div>
+            <p v-if="deliveryNeedsAttention" id="checkout-delivery-reminder" class="checkout-delivery-reminder">
+              Cần bổ sung hoặc kiểm tra: {{ missingDelivery }}.
+            </p>
             <div :data-ready="priceReady">
               <component
                 :is="priceReady ? CheckCircle2 : CircleAlert"
@@ -1007,12 +1025,14 @@ async function submit() {
             </div>
             <button
               class="purchase-btn purchase-btn-primary"
-              type="submit"
+              :type="deliveryNeedsAttention ? 'button' : 'submit'"
               form="checkout-order-form"
               ref="reviewButton"
-              :disabled="!canOrder"
+              :aria-describedby="deliveryNeedsAttention ? 'checkout-delivery-reminder' : undefined"
+              :disabled="deliveryNeedsAttention ? submitting : !canOrder"
+              @click="deliveryNeedsAttention && focusDeliveryField()"
             >
-              {{ submitting ? "Đang đặt hàng…" : v2 && !reviewSnapshot ? "Kiểm tra đơn hàng" : "Xác nhận đặt hàng" }}
+              {{ submitting ? "Đang đặt hàng…" : deliveryNeedsAttention ? "Bổ sung thông tin" : v2 && !reviewSnapshot ? "Kiểm tra đơn hàng" : "Xác nhận đặt hàng" }}
               <ArrowRight v-if="!submitting" :size="18" aria-hidden="true" />
             </button>
           </div>

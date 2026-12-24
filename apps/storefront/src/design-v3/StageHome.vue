@@ -8,7 +8,7 @@ import ProductArtworkImage from '../components/common/ProductArtworkImage.vue';
 import StageCard from './StageCard.vue';
 import StageMood from './StageMood.vue';
 import MotionTrack from './MotionTrack.vue';
-import { products, comboCardArtwork, loadProducts, loadCategories, loadCombos, loading, error, hasCatalogSnapshot } from '../stores/catalog';
+import { products, comboCardArtwork, loadProducts, loadCategories, loadCombos, loading, error, hasCatalogSnapshot, loadPartnerStores, partnerStores, partnerStoresLoading, partnerStoresError, hasPartnerStoresSnapshot } from '../stores/catalog';
 import { formatMoney } from '../utils/formatMoney';
 import { connected, request } from '../services/customer';
 import { dealsState, saveVoucher } from '../stores/deals';
@@ -81,6 +81,11 @@ const combos = computed(() => {
   return fillComboRows(picked.length ? picked : available.slice(0, 4), comboSize, comboColumns.value);
 });
 const comboDeals = computed(() => comboDealsOf(products.filter(stageAvailable)));
+const voucherEmpty = computed(() => offerPhase.value === 'ready' && eligibleOffers.value.length === 0);
+const comboEmpty = computed(() => hasCatalogSnapshot.value && !loading.value && !error.value
+  && !products.some(p => p.category === 'combo' && stageAvailable(p)));
+const storesEmpty = computed(() => hasPartnerStoresSnapshot.value && !partnerStoresLoading.value
+  && !partnerStoresError.value && partnerStores.length === 0);
 const spotlight = computed(() => pickSpotlightCombo(comboDeals.value));
 const comboSaving = computed(() => maxComboSaving(comboDeals.value));
 function stageDiscount(p: (typeof products)[number]) {
@@ -106,7 +111,7 @@ const ticker=computed(()=>offer.value
   ? 'DOP DEALS · MÃ '+offer.value.code+' GIẢM '+offer.value.value+'% · CHỌN COMBO · ĐẶT HÀNG NHÓM'
   : 'DOP MART · DOP NEW · DOP DEALS · DOP COMBO · DỄ CHỌN, NHANH ĐẶT');
 async function load() {
-  await Promise.all([loadProducts(),loadCategories(),loadCombos(),loadHomeOffer()]);
+  await Promise.all([loadProducts(),loadCategories(),loadCombos(),loadHomeOffer(),loadPartnerStores()]);
 }
 async function loadHomeOffer() {
   if (offerLoading || disposed) return;
@@ -185,11 +190,11 @@ onBeforeUnmount(() => {
     <StageMood v-stage-motion :products="ordinary" :paused="motionPaused" @toggle-motion="motionPaused=!motionPaused" />
     <div v-stage-motion class="v2-ribbon"><span class="v2-ribbon-copy">{{ ticker }}</span><MotionTrack :text="ticker + ' ◆'" /></div>
 
-    <section v-stage-motion class="v2-week" aria-label="Ưu đãi nổi bật">
+    <section v-stage-motion class="v2-week" :class="{'v3-week-quiet': voucherEmpty && comboEmpty}" aria-label="Ưu đãi nổi bật">
       <div class="v2-wrap v2-two" :data-combo-count="spotlight ? comboSize(spotlight) : undefined">
-        <article class="v2-drop">
+        <article class="v2-drop" :class="{'v3-offer-quiet': voucherEmpty}">
           <div class="v2-drop-stub"><small>VOUCHER</small><template v-if="offer"><strong>−{{ offer.value }}%</strong><span>cả đơn</span></template></div>
-          <div class="v2-drop-copy"><p class="v2-kicker">ƯU ĐÃI DOP MART</p><h2>{{ offer?'Giảm thêm '+offer.value+'% cho cả đơn':'Khám phá mã giảm giá' }}</h2>
+          <div class="v2-drop-copy"><p class="v2-kicker">ƯU ĐÃI DOP MART</p><h2>{{ offer?'Giảm thêm '+offer.value+'% cho cả đơn':voucherEmpty?'Chưa có voucher mới':offerPhase==='error'?'Kho mã ưu đãi':offerPhase==='loading'?'Kho mã ưu đãi':'Khám phá mã giảm giá' }}</h2>
             <p v-if="offer">Đơn từ {{ formatMoney(offer.minimum) }}. <template v-if="offerExpiry">Đến {{ offerExpiry }}. </template>Kiểm tra điều kiện khi thanh toán.</p>
             <div v-if="timeLeft.length" class="v2-offer-clock"><span>Còn</span><span v-for="part in timeLeft" :key="part.unit"><strong>{{ part.value }}</strong>{{ part.unit }}</span></div>
             <div v-if="offerPhase==='loading'" role="status">Đang tải voucher…</div>
@@ -198,13 +203,19 @@ onBeforeUnmount(() => {
               <span class="v2-voucher-code">{{ offer.code }}</span>
               <button class="v2-act v2-voucher-save" :class="{ 'is-saved': offerSaved }" type="button" :disabled="offerSaved||dealsState.walletBusy" @click="saveHomeOffer">{{ offerSaved ? 'Đã lưu mã' : 'Lưu mã' }}</button>
             </div>
-            <RouterLink v-else class="v2-act v2-voucher-save" :to="{name:'deals',hash:'#deals-vouchers'}">Xem voucher <ArrowRight :size="17" aria-hidden="true"/></RouterLink>
+            <RouterLink v-else class="v2-act v2-voucher-save" :to="voucherEmpty ? {name:'deals'} : {name:'deals',hash:'#deals-vouchers'}">{{ voucherEmpty ? 'Xem món giảm giá' : 'Xem voucher' }} <ArrowRight :size="17" aria-hidden="true"/></RouterLink>
             <RouterLink v-if="offer&&eligibleOffers.length>1" class="v2-voucher-all" :to="{name:'deals',hash:'#deals-vouchers'}">Xem cả {{ eligibleOffers.length }} mã đang có <ArrowRight :size="16" aria-hidden="true"/></RouterLink>
             <p v-if="offerFeedback" role="status">{{ offerFeedback }}</p>
           </div>
         </article>
         <StageCard v-if="spotlight" :product="spotlight" kind="combo" spotlight/>
-        <article v-else class="v2-placeholder"><h2>DOP Combo</h2><RouterLink :to="{name:'catalog',query:{category:'combo'}}">Xem combo <ArrowRight :size="16" aria-hidden="true"/></RouterLink></article>
+        <article v-else class="v2-placeholder" :class="{'v3-offer-quiet': comboEmpty}">
+          <h2>DOP Combo</h2>
+          <p v-if="comboEmpty">Chưa có combo đang bán.</p>
+          <p v-else-if="error" role="status">Chưa cập nhật được combo.</p>
+          <p v-else-if="loading || !hasCatalogSnapshot" role="status">Đang tải combo…</p>
+          <RouterLink :to="comboEmpty ? {name:'catalog',query:{category:'all'}} : {name:'catalog',query:{category:'combo'}}">{{ comboEmpty ? 'Xem sản phẩm' : 'Xem combo' }} <ArrowRight :size="16" aria-hidden="true"/></RouterLink>
+        </article>
       </div>
     </section>
 
@@ -239,17 +250,17 @@ onBeforeUnmount(() => {
         <div class="v2-ensemble"><div v-for="(step,i) in groupSteps" :key="step.title" data-v2-tone="pack" :style="groupTones[i]"><span class="v2-ensemble-slot"><ProductArtworkImage v-if="groupPacks[i]" :product="groupPacks[i]" alt=""/></span><strong>{{ step.title }}</strong><small>{{ step.note }}</small></div></div>
       </div>
     </section>
-    <section class="v2-shelf v2-shops" aria-labelledby="v2-shops-heading">
+    <section class="v2-shelf v2-shops" :class="{'v3-shops-quiet': storesEmpty}" aria-labelledby="v2-shops-heading">
       <div class="v2-wrap v2-two">
         <div class="v2-shops-copy">
           <p class="v2-kicker">GIAN HÀNG ĐỒNG NGHIỆP</p>
           <h2 id="v2-shops-heading">Món quê cũng lên sân khấu</h2>
-          <p>Quầy riêng cho món nhà làm và đặc sản quê của đồng nghiệp.</p>
-          <RouterLink class="v2-act" to="/community#v2-office-shops">Xem gian hàng <ArrowRight :size="17" aria-hidden="true"/></RouterLink>
+          <p>{{ storesEmpty ? 'Chưa có gian hàng liên kết mở kệ. Bạn có thể là đồng nghiệp đầu tiên đăng ký.' : 'Quầy riêng cho món nhà làm và đặc sản quê của đồng nghiệp.' }}</p>
+          <RouterLink class="v2-act" :to="storesEmpty ? {name:'seller'} : '/community#v2-office-shops'">{{ storesEmpty ? 'Đăng ký gian hàng' : 'Xem gian hàng' }} <ArrowRight :size="17" aria-hidden="true"/></RouterLink>
         </div>
-        <div class="v2-stall">
+        <div v-if="!storesEmpty" class="v2-stall">
           <span class="v2-stall-awning" aria-hidden="true"><i v-for="n in 7" :key="n" /></span>
-          <div class="v2-stall-counter"><Store :size="44" :stroke-width="1.5" aria-hidden="true"/><p>Xem các gian hàng và giờ nhận đơn.</p></div>
+          <div class="v2-stall-counter"><Store :size="44" :stroke-width="1.5" aria-hidden="true"/><p>{{ partnerStoresLoading ? 'Đang tải gian hàng…' : partnerStoresError ? 'Chưa cập nhật được gian hàng.' : 'Xem các gian hàng và giờ nhận đơn.' }}</p></div>
         </div>
       </div>
     </section>

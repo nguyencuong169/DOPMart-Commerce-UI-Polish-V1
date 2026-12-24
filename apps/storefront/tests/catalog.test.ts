@@ -86,6 +86,17 @@ describe('Commerce V2 catalog discovery', () => {
     catalog.quick='best';
     expect(filtered.value.map(x=>x.id)).toEqual(['new-on-sale']);
   });
+  it('keeps the best-selling filter factual when the homepage is filled with suggestions', () => {
+    resetCatalog();
+    const p = PRODUCTS[0];
+    const fallback = {...p,id:'unsold-fallback',homeShelf:'best' as const,salesRank:null,bestSellerRank:1};
+    products.splice(0,products.length,fallback);
+    catalog.quick='best';
+    expect(filtered.value).toHaveLength(0);
+    products.push({...p,id:'new-on-sale-with-sales',homeShelf:'sale',salesRank:1,bestSellerRank:null},
+      {...p,id:'actual-best',homeShelf:'best',salesRank:2,bestSellerRank:2});
+    expect(filtered.value.map(x=>x.id)).toEqual(['new-on-sale-with-sales','actual-best']);
+  });
   it('orders the default list by real sales rank, then newest, with sold-out last', () => {
     resetCatalog();
     const p = PRODUCTS[0];
