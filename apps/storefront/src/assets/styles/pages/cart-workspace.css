@@ -14,6 +14,53 @@
   margin: 0 0 var(--commerce-section-gap);
 }
 
+#cart-view.cart-workspace .cart-group-info p { text-wrap: balance; }
+
+/* Empty basket: one status row built like the group row below it, so products start higher. */
+#cart-view.cart-workspace .cart-empty-panel {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  min-height: 0;
+  padding: var(--cart-workspace-panel-padding);
+  text-align: start;
+}
+#cart-view.cart-workspace .cart-empty-panel .commerce29-state-copy {
+  display: grid;
+  flex: 1 1 260px;
+  width: auto;
+  grid-template-columns: 42px minmax(0, 1fr);
+  align-items: center;
+  justify-items: start;
+  gap: 3px 12px;
+}
+#cart-view.cart-workspace .cart-empty-panel .commerce27-state-icon {
+  width: 42px;
+  height: 42px;
+  grid-row: 1 / span 2;
+  margin: 0;
+  border-radius: var(--commerce-control-radius);
+}
+#cart-view.cart-workspace .cart-empty-panel .commerce27-state-icon svg { width: 21px; height: 21px; }
+#cart-view.cart-workspace .cart-empty-panel .commerce29-state-title { grid-column: 2; font: var(--commerce-panel-title-font); }
+#cart-view.cart-workspace .cart-empty-panel p { grid-column: 2; max-width: none; line-height: 1.4; }
+#cart-view.cart-workspace .cart-empty-panel p:empty { display: none; }
+#cart-view.cart-workspace .cart-empty-panel .commerce29-state-copy:has(> p:empty) .commerce29-state-title { grid-row: 1 / span 2; }
+#cart-view.cart-workspace .cart-empty-panel .commerce29-state-actions { justify-content: flex-start; gap: 4px 20px; }
+#cart-view.cart-workspace .cart-empty-panel .purchase-text-link { min-height: 44px; }
+/* Shopping is the main step here, so starting a group steps back to an outline. */
+#cart-view.cart-workspace .cart-empty-panel ~ .cart-group-entry .cart-group-cta:not(:disabled) {
+  border-color: var(--commerce-action);
+  background: var(--commerce-paper);
+  color: var(--commerce-action);
+}
+#cart-view.cart-workspace .cart-empty-panel ~ .cart-group-entry .cart-group-cta:hover:not(:disabled) { background: var(--commerce-action-soft); }
+@media (max-width: 767px) {
+  #cart-view.cart-workspace .cart-empty-panel .commerce29-state-title { grid-row: 1 / span 2; }
+}
+
 #cart-view.cart-workspace .cart-unavailable .purchase-panel-heading { margin: 0 0 8px; }
 #cart-view.cart-workspace .cart-unavailable {
   border-inline-start: 3px solid var(--commerce-status-warning);

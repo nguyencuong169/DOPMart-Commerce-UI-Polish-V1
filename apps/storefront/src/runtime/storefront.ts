@@ -22,11 +22,14 @@ let verifiedCart = false;
 let cartReadSequence = 0;
 let cartSessionRevision = 0;
 export const personalCartSession = () => cartSessionRevision;
-export const personalCartStatus = computed(() =>
-  !v2 || !customer.remote ? 'ready' :
+/** Whether the lines on screen are really the saved basket, so no page calls a basket empty before reading it. */
+export const personalCartRead = computed(() =>
+  !customer.remote ? 'ready' :
     !customer.sessionReady.value ? 'loading' :
       customer.connected.value ? cartReadPhase.value : 'ready',
 );
+/** V1 keeps its basket usable during a read, so this gate stays open there. */
+export const personalCartStatus = computed(() => v2 ? personalCartRead.value : 'ready');
 export function retryPersonalCart() {
   if (!customer.connected.value || customer.busy.value || personalCartStatus.value === 'loading') return;
   void reloadRemoteCart().catch(() => {});
@@ -250,7 +253,7 @@ export function initializeStorefront(){
   }
 }
 watch(customer.connected,(connected,previous)=>{
-  if(v2) resetCartRead();
+  resetCartRead();
   if(!connected&&previous){commerce.cart=readGuestCart(localStorage);commerce.wishlist=[];checkoutState.coupon=null;clearCheckoutDraft();}
   else if(connected&&!previous){
     if(v2) commerce.cart=[];
@@ -268,7 +271,7 @@ function catalogCardFields(p:Product){
 }
 export async function reloadRemoteCart(){
   const sequence = v2 ? ++cartReadSequence : 0;
-  if (v2) cartReadPhase.value = 'loading';
+  if (v2 || !verifiedCart) cartReadPhase.value = 'loading';
   try {
     const rows = await customer.request<customer.ServerCart>(
       '/commerce/cart', 'GET', undefined, v2 ? AbortSignal.timeout(12_000) : undefined,
@@ -300,12 +303,10 @@ export async function reloadRemoteCart(){
         product: current
       };
     });
-    if (v2) {
-      verifiedCart = true;
-      cartReadPhase.value = 'ready';
-    }
+    verifiedCart = true;
+    cartReadPhase.value = 'ready';
   } catch (error) {
-    if (v2 && sequence === cartReadSequence && customer.connected.value) {
+    if (sequence === (v2 ? cartReadSequence : 0) && customer.connected.value) {
       cartReadPhase.value = verifiedCart && commerce.cart.length ? 'stale' : 'error';
     }
     throw error;

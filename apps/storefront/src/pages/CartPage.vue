@@ -17,7 +17,7 @@ import {
   Plus,
   Check,
 } from "@lucide/vue";
-import { actions, personalCartSession, personalCartStatus, retryPersonalCart } from "../runtime/storefront";
+import { actions, personalCartRead, personalCartSession, personalCartStatus, retryPersonalCart } from "../runtime/storefront";
 import CartReadNotice from "../components/common/CartReadNotice.vue";
 import { notify } from "../stores/feedback";
 import {
@@ -43,7 +43,7 @@ import {
   type PromoThreshold,
 } from "../utils/voucherProgress";
 import { shoppingReturn } from "../stores/shoppingJourney";
-import { groupMenuVisible, setShoppingMode } from "../stores/groupShopping";
+import { activeGroup, groupMenuVisible, setShoppingMode } from "../stores/groupShopping";
 import { formatMoney } from "../utils/formatMoney";
 import { needsCartQuantityReview } from "../utils/cartTotals";
 import { useCartTotals } from "../composables/useCartTotals";
@@ -62,6 +62,13 @@ const v2 = __STOREFRONT_DESIGN__ !== "v1";
 const v3 = __STOREFRONT_DESIGN__ === "v3";
 const sellerCommerce = !v2 || v3;
 const cartTitle = computed(() => groupMenuVisible.value ? "Giỏ cá nhân" : "Giỏ hàng");
+// V1: with nothing to pay for, the page answers "what is in my basket" first and leaves the checkout steps out.
+const cartBlank = computed(() => !v2 && !commerce.cart.length);
+const blankState = computed(() => personalCartRead.value === "loading"
+  ? { title: "Đang tải giỏ hàng…", message: "" }
+  : personalCartRead.value !== "ready"
+    ? { title: "Chưa tải được giỏ hàng", message: "Kiểm tra kết nối rồi thử lại." }
+    : { title: cartTitle.value + " đang trống", message: "Chọn món bạn thích để bắt đầu đặt hàng." });
 const budgetOptions = [
   { value: 0, label: "Mọi mức giá" },
   { value: 15000, label: "Đến 15.000đ" },
@@ -246,15 +253,12 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id));
         </RouterLink>
       </header>
       <BreadcrumbTrail v-if="!v2" :current="cartTitle" />
-      <PurchasePageHeader v-if="!v2"
+      <h1 v-if="cartBlank" class="sr-only">{{ cartTitle }}</h1>
+      <PurchasePageHeader v-if="!v2 && !cartBlank"
         step="cart"
         kicker="DOP MART · MUA SẮM"
         :title="cartTitle"
-        :description="
-          enriched.length
-            ? enriched.length + ' loại sản phẩm trong giỏ'
-            : 'Chọn món ngon cho giờ nghỉ của bạn.'
-        "
+        :description="enriched.length + ' loại sản phẩm trong giỏ'"
       >
         <template #action
           ><RouterLink :to="shoppingReturn" class="purchase-text-link"
@@ -263,7 +267,7 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id));
           ></template
         >
       </PurchasePageHeader>
-      <CartGroupEntry v-if="!v2" />
+      <CartGroupEntry v-if="!v2 && !cartBlank" />
       <CartReadNotice v-if="v2 && personalCartStatus !== 'ready'"
         :phase="personalCartStatus" :has-snapshot="commerce.cart.length > 0"
         :disabled="customer.busy.value" @retry="retryPersonalCart" />
@@ -276,21 +280,29 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id));
           <button type="button" class="purchase-btn purchase-btn-outline" @click="actions.openStorefrontSection('v2-mood-title')">Chọn theo mood</button>
         </div>
       </section>
-      <EmptyState
-        v-else-if="!v2 && !commerce.cart.length"
-        class="purchase-panel purchase-empty cart-empty-panel"
-        icon="cart"
-        heading-level="h2"
-        title="Giỏ hàng đang trống"
-        message="Khám phá snack, mì ly, đồ uống và combo tại DOP Mart."
-      >
-        <template #actions>
-          <RouterLink to="/products" class="purchase-btn purchase-btn-primary">
-            Khám phá cửa hàng
-            <ArrowRight :size="18" aria-hidden="true" />
-          </RouterLink>
-        </template>
-      </EmptyState>
+      <template v-else-if="cartBlank">
+        <EmptyState
+          class="purchase-panel purchase-empty cart-empty-panel"
+          icon="cart"
+          heading-level="h2"
+          :variant="personalCartRead === 'ready' || personalCartRead === 'loading' ? 'empty' : 'error'"
+          :title="blankState.title"
+          :message="blankState.message"
+        >
+          <template v-if="personalCartRead !== 'loading'" #actions>
+            <button v-if="personalCartRead !== 'ready'" type="button" class="purchase-btn purchase-btn-primary" @click="retryPersonalCart">Tải lại giỏ hàng</button>
+            <template v-else>
+              <RouterLink to="/products" class="purchase-btn purchase-btn-primary">
+                Khám phá cửa hàng
+                <ArrowRight :size="18" aria-hidden="true" />
+              </RouterLink>
+              <RouterLink v-if="groupMenuVisible && activeGroup" :to="{ name: 'group-order', params: { code: activeGroup.inviteCode } }" class="purchase-text-link">Mở giỏ nhóm</RouterLink>
+              <RouterLink v-else to="/deals" class="purchase-text-link">Xem ưu đãi</RouterLink>
+            </template>
+          </template>
+        </EmptyState>
+        <CartGroupEntry />
+      </template>
       <div v-else-if="commerce.cart.length" class="purchase-layout">
         <div class="purchase-column">
           <section
