@@ -7,7 +7,7 @@ const {storage,fakeStorage}=vi.hoisted(()=>{
   return {storage,fakeStorage};
 });
 const server=vi.hoisted(()=>({request:vi.fn(),push:vi.fn()}));
-vi.mock('../src/services/customer',async()=>{const {ref}=await import('vue');return {remote:true,connected:ref(false),busy:ref(false),request:server.request};});
+vi.mock('../src/services/customer',async()=>{const {ref}=await import('vue');return {remote:true,connected:ref(false),sessionReady:ref(true),busy:ref(false),request:server.request};});
 vi.mock('../src/router',async()=>{const {ref}=await import('vue');return {router:{currentRoute:ref({name:'storefront',query:{}}),push:server.push}};});
 import { actions, claimGuestCart } from '../src/runtime/storefront';
 import { commerce, checkoutState } from '../src/stores/commerce';

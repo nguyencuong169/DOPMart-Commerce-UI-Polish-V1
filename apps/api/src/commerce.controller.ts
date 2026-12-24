@@ -96,6 +96,11 @@ function str(v: unknown, max = 254) {
     throw new BadRequestException("Invalid text");
   return v.trim();
 }
+// Same phone policy as the signed-in storefront forms. Guest pickup is a separate endpoint.
+function assertDeliveryPhone(phone: string) {
+  if (!/^\+?[0-9\s.-]{8,16}$/.test(phone) || phone.replace(/\D/g, '').length < 8)
+    throw new BadRequestException({code:"INVALID_DELIVERY_PHONE",field:"phone",message:"Nhập số điện thoại người nhận hợp lệ."});
+}
 function int(v: unknown, min = 0, max = 100000000) {
   if (typeof v !== "number" || !Number.isInteger(v) || v < min || v > max)
     throw new BadRequestException("Invalid number");
@@ -1145,9 +1150,24 @@ export class CommerceController {
       typeof b?.name === "string" && b.name.trim()
         ? str(b.name, 100)
         : "Đơn nhóm DOP Mart";
+    // Use the existing primary key as a durable, owner-scoped idempotency identity.
+    // Invite codes remain randomly generated secrets, independent of the client key.
+    const key = b?.key === undefined ? undefined : str(b.key, 100);
+    if (key !== undefined && !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(key))
+      throw new BadRequestException({code:"INVALID_GROUP_CREATE_KEY",message:"Mã tạo nhóm không hợp lệ."});
+    const creationId = key ? "grp-" + digest(JSON.stringify(["group-create-v1",ownerId,key.toLowerCase()])) : undefined;
+    const replay = async () => {
+      if (!creationId) return null;
+      const existing = await this.db.groupOrder.findUnique({where:{id:creationId},select:{id:true,ownerId:true,inviteCode:true}});
+      if (!existing || existing.ownerId !== ownerId) return null;
+      return {...await this.groupView(existing.id,ownerId),inviteUrl:"/group-order/"+existing.inviteCode};
+    };
+    const prior = await replay();
+    if (prior) return prior;
     const group = await this.groupMutation(async (tx) => {
       const row = await tx.groupOrder.create({
         data: {
+          ...(creationId ? {id:creationId} : {}),
           inviteCode: randomToken(),
           name,
           ownerId,
@@ -1206,6 +1226,11 @@ export class CommerceController {
         })) });
       }
       return { id: row.id, inviteCode: row.inviteCode, skippedCartLineCount: cart.length - accepted.length };
+    }).catch(async (error) => {
+      // A concurrent request may have committed the same creation while ours was rejected.
+      const existing = await replay();
+      if (existing) return {id:existing.id,inviteCode:existing.inviteCode,skippedCartLineCount:undefined};
+      throw error;
     });
     return {
       ...(await this.groupView(group.id, ownerId)),
@@ -1561,6 +1586,7 @@ export class CommerceController {
             });
             return {...sanitizeCustomerOrder(existing),groupOrder:{id:group.id,name:group.name,ownerId:group.ownerId,inviteCode:group.inviteCode,...groupAllocationFor(group,existing)}};
           }
+          assertDeliveryPhone(phone);
           const plan = await this.planGroupOrder(tx, id);
           const seller=await checkoutBySeller(tx,plan,b);
           const {totals,promotion,reviewCode}=seller;
@@ -1730,6 +1756,7 @@ export class CommerceController {
             include: customerCheckoutInclude,
           });
           if (existing) return showPersonalOrder(existing);
+          assertDeliveryPhone(phone);
           const plan = await this.planOrder(tx, customerId, b);
           const seller=await checkoutBySeller(tx,plan,b);
           const {totals,promotion}=seller;

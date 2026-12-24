@@ -212,27 +212,30 @@ async function removeLines(ids: string[]) {
     .map((line) => ({ id: line.id, productId: line.productId || line.id.split(":")[0], unitId: line.unitId || "", qty: line.qty }));
   try {
     for (const id of ids) {
-      if (v2 && (personalCartSession() !== session || personalCartStatus.value !== "ready")) break;
+      if (personalCartSession() !== session || personalCartStatus.value !== "ready") break;
       await actions.removeCartItem(id);
     }
   } finally {
     pending.value = false;
   }
-  if (v2 && (personalCartSession() !== session || personalCartStatus.value !== "ready")) return;
+  if (personalCartSession() !== session || personalCartStatus.value !== "ready") return;
   const removed = snapshot.filter((line) => !commerce.cart.some((item) => item.id === line.id));
   if (!removed.length) return;
   const count = removed.reduce((sum, line) => sum + line.qty, 0);
   notify(removed.length === 1 ? "Đã xóa " + count + " sản phẩm khỏi giỏ" : "Đã xóa " + removed.length + " dòng (" + count + " sản phẩm) khỏi giỏ", "success", null, async () => {
-    if (v2 && (personalCartSession() !== session || busy.value)) return;
+    if (personalCartSession() !== session || busy.value) return;
     pending.value = true;
     try {
       let restored = true;
       for (const line of removed) {
-        if (v2 && (personalCartSession() !== session || personalCartStatus.value !== "ready")) return;
+        if (personalCartSession() !== session || personalCartStatus.value !== "ready") return;
         const ok = await actions.addToCart(line.productId, line.qty, line.unitId);
         restored = restored && ok;
       }
-      if (!v2 || (restored && personalCartSession() === session)) notify("Đã hoàn tác", "success");
+      if (personalCartSession() !== session) return;
+      if (restored && personalCartStatus.value === "ready") notify("Đã hoàn tác", "success");
+      else if (personalCartStatus.value === "ready") notify("Chưa hoàn tác đầy đủ. Kiểm tra giỏ và tồn kho.", "error");
+      else notify("Chưa xác nhận được hoàn tác. Tải lại giỏ để kiểm tra.", "info");
     } finally {
       pending.value = false;
     }
@@ -270,7 +273,7 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id));
         >
       </PurchasePageHeader>
       <CartGroupEntry v-if="!v2 && !cartBlank" />
-      <CartReadNotice v-if="v2 && personalCartStatus !== 'ready'"
+      <CartReadNotice v-if="(v2 || !cartBlank) && personalCartStatus !== 'ready'"
         :phase="personalCartStatus" :has-snapshot="commerce.cart.length > 0"
         :disabled="customer.busy.value" @retry="retryPersonalCart" />
       <section v-if="v2 && personalCartStatus === 'ready' && !commerce.cart.length" class="purchase-panel v2-cart-empty" aria-labelledby="v2-cart-empty-heading">

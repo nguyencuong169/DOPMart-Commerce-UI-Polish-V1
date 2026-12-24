@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { normalizeOrderStatus } from "../utils/customerOrders";
-import { computed,onMounted,ref } from 'vue';
+import { computed,onMounted,ref,watch } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
 import { ArrowLeft, ArrowRight, Clock3, Link, ShoppingBag, UsersRound } from '@lucide/vue';
 import BreadcrumbTrail from '../components/common/BreadcrumbTrail.vue';
 import CartGroupEntry from '../components/common/CartGroupEntry.vue';
 import EmptyState from '../components/common/EmptyState.vue';
+import { createGroupWithRecovery, pendingGroupCreate } from '../utils/groupCreation';
 // The stage hub (V2/V3) is styled by group-studio.css. It used to arrive through
 // GroupStudioShell; import it here so the hub keeps its styles without the shell.
 import '@storefront-group-studio.css';
@@ -23,6 +24,11 @@ const groupName=ref('');
 const duration=ref(30);
 const creating=ref(false);
 const createError=ref('');
+watch(customer.checkoutOwner,owner=>{
+  const pending=pendingGroupCreate(owner);
+  if(pending){groupName.value=pending.name;duration.value=pending.durationMinutes;createError.value='Chưa xác nhận được nhóm. Bấm tạo nhóm để kiểm tra lại.';}
+  else {createError.value='';groupName.value='';duration.value=30;}
+},{immediate:true});
 const invite=ref('');
 const inviteError=ref('');
 const inviteInput=ref<HTMLInputElement>();
@@ -46,14 +52,14 @@ async function createGroup(){
   creating.value=true;
   createError.value='';
   try{
-    const group=await customer.request<CreatedGroup>('/commerce/group-orders','POST',{
+    const group=await createGroupWithRecovery<CreatedGroup>({
       name:groupName.value.trim()||'Đơn nhóm DOP Mart',durationMinutes:duration.value,
     });
     await router.push({name:'group-order',params:{code:group.inviteCode}});
     const notice=groupCreateNotice(group);
     if(notice)actions.showToast(notice);
   }catch{
-    createError.value='Chưa mở được nhóm. Vui lòng thử lại.';
+    createError.value='Chưa xác nhận được nhóm. Bấm tạo nhóm để kiểm tra lại.';
   }finally{creating.value=false;}
 }
 function enterInvite(){

@@ -28,8 +28,8 @@ export const personalCartRead = computed(() =>
     !customer.sessionReady.value ? 'loading' :
       customer.connected.value ? cartReadPhase.value : 'ready',
 );
-/** V1 keeps its basket usable during a read, so this gate stays open there. */
-export const personalCartStatus = computed(() => v2 ? personalCartRead.value : 'ready');
+/** Do not allow authenticated writes or checkout on an unread or stale basket. */
+export const personalCartStatus = personalCartRead;
 export function retryPersonalCart() {
   if (!customer.connected.value || customer.busy.value || personalCartStatus.value === 'loading') return;
   void reloadRemoteCart().catch(() => {});
@@ -73,7 +73,7 @@ function product(id:string){return products.find(p=>p.id===id);}
 async function remoteMutation(id:string,qty:number,absolute=false,unitId=''){
   if(!customer.connected.value){switchView('login');return false;}
   if(customer.busy.value)return false;
-  if(v2 && personalCartStatus.value !== 'ready'){
+  if(personalCartStatus.value !== 'ready'){
     showToast('Hãy tải lại giỏ hàng trước khi thay đổi sản phẩm.','info','cart');
     return false;
   }
@@ -91,7 +91,6 @@ async function remoteMutation(id:string,qty:number,absolute=false,unitId=''){
     try {
       await reloadRemoteCart();
     } catch (error) {
-      if (!v2) throw error;
       if (!customer.connected.value) {
         showToast('Phiên đăng nhập đã hết. Đăng nhập lại để xem giỏ của bạn.','info');
       } else if (router.currentRoute.value.name !== 'cart') {
@@ -220,7 +219,7 @@ function selectOnlyCartItem(id:string){commerce.cart.forEach(i=>i.checked=i.id==
 function toggleCartItemCheck(id:string){const item=commerce.cart.find(i=>i.id===id);if(item)item.checked=!item.checked;persist();}
 function toggleAllCartChecks(){const all=commerce.cart.every(i=>i.checked);commerce.cart.forEach(i=>i.checked=!all);persist();}
 function totals(){return calculateCartTotals(commerce.cart,products,checkoutState.coupon);}
-function proceedToCheckout(){if(v2&&personalCartStatus.value!=='ready')return;if(!totals().selectedItems.length){showToast('Vui lòng chọn sản phẩm để thanh toán');return;}if(typeof __STOREFRONT_DESIGN__!=='undefined'&&__STOREFRONT_DESIGN__==='v2'&&customer.remote&&!customer.connected.value){void router.push({name:'login',query:{redirect:'/checkout'}});return;}switchView('checkout');}
+function proceedToCheckout(){if(personalCartStatus.value!=='ready')return;if(!totals().selectedItems.length){showToast('Vui lòng chọn sản phẩm để thanh toán');return;}if(typeof __STOREFRONT_DESIGN__!=='undefined'&&__STOREFRONT_DESIGN__==='v2'&&customer.remote&&!customer.connected.value){void router.push({name:'login',query:{redirect:'/checkout'}});return;}switchView('checkout');}
 function applyCouponCode(_code:string){showToast('Nhập voucher tại trang thanh toán');}
 function closeModal(_id?:string){modalState.active=null;modalState.mode=null;}
 
@@ -256,7 +255,7 @@ watch(customer.connected,(connected,previous)=>{
   resetCartRead();
   if(!connected&&previous){commerce.cart=readGuestCart(localStorage);commerce.wishlist=[];checkoutState.coupon=null;clearCheckoutDraft();}
   else if(connected&&!previous){
-    if(v2) commerce.cart=[];
+    commerce.cart=[];
     checkoutDraft.delivery=null;
   }
 },{flush:'sync'});
@@ -270,14 +269,14 @@ function catalogCardFields(p:Product){
   return {price,oldPrice,imagePath,unit,badge,isNew,isFeatured,homeShelf,bestSellerRank,salesRank,createdAt};
 }
 export async function reloadRemoteCart(){
-  const sequence = v2 ? ++cartReadSequence : 0;
-  if (v2 || !verifiedCart) cartReadPhase.value = 'loading';
+  const sequence = ++cartReadSequence;
+  cartReadPhase.value = 'loading';
   try {
     const rows = await customer.request<customer.ServerCart>(
-      '/commerce/cart', 'GET', undefined, v2 ? AbortSignal.timeout(12_000) : undefined,
+      '/commerce/cart', 'GET', undefined, AbortSignal.timeout(12_000),
     );
     if (!products.length) await loadProducts();
-    if (v2 && (sequence !== cartReadSequence || !customer.connected.value)) throw Error('Cart read superseded');
+    if (sequence !== cartReadSequence || !customer.connected.value) throw Error('Cart read superseded');
     commerce.cart=rows.map(i=>{
       const cached=product(i.productId);
       const fresh=i.product;
@@ -306,7 +305,7 @@ export async function reloadRemoteCart(){
     verifiedCart = true;
     cartReadPhase.value = 'ready';
   } catch (error) {
-    if (sequence === (v2 ? cartReadSequence : 0) && customer.connected.value) {
+    if (sequence === cartReadSequence && customer.connected.value) {
       cartReadPhase.value = verifiedCart && commerce.cart.length ? 'stale' : 'error';
     }
     throw error;

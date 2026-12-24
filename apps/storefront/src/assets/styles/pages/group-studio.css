@@ -512,3 +512,120 @@
   .group-studio .gs-focus-copy h1 { font-size:clamp(1.45rem,6vw,1.8rem); }
   .group-studio .gs-focus-status { padding-inline:4px; }
 }
+
+/* V1 only: the same two-panel checkout workspace and content-width CTA as
+   the personal order. Preserve the active room and placed-order layouts. */
+.group-studio.gs-v1-review { --gs-review-columns:repeat(2,minmax(0,1fr)); }
+.group-studio.gs-v1-review[data-presentation="commerce"] .gs-overview {
+  padding:14px 18px 0;
+}
+.group-studio.gs-v1-review .gs-sections > :is(.gs-desk,.gs-roster) {
+  padding:clamp(14px,1.5vw,22px);
+  border-radius:var(--commerce-panel-radius);
+  box-shadow:var(--commerce-panel-shadow);
+  min-width:0;
+}
+.group-studio.gs-v1-review .gs-sections > .gs-desk { gap:14px; }
+.group-studio.gs-v1-review .gs-sections > .gs-desk > .gs-desk {
+  gap:10px; padding:0; border:0; background:transparent;
+}
+.gs-v1-review .gs-checkout-card-title { display:grid; gap:4px; }
+.gs-v1-review .gs-checkout-cod { display:grid; gap:5px; border-top:1px solid var(--commerce-line); padding-top:12px; }
+.gs-v1-review .gs-flow-cod { display:flex; align-items:center; gap:6px; font-size:.88rem; }
+.gs-v1-review .gs-flow-cod svg { flex:none; color:var(--commerce-action); }
+.gs-v1-review .gs-form { gap:10px 12px; }
+.gs-v1-review .gs-form label { min-width:0; }
+.gs-v1-review .gs-required,.gs-v1-review .gs-field-error { color:var(--commerce-action); }
+.gs-v1-review .gs-field-error { font-size:.78rem; line-height:1.4; font-weight:500; }
+.gs-v1-review .gs-input[aria-invalid="true"] { border-color:var(--commerce-action); }
+.gs-v1-review .gs-input[readonly] { background:var(--commerce-neutral); }
+.gs-v1-review .gs-address-choice { display:grid; gap:6px; font-weight:700; font-size:.86rem; }
+.gs-v1-review .gs-v1-review-items { min-width:0; display:grid; }
+.gs-v1-review .gs-v1-review-member-head { align-items:center; gap:8px; }
+.gs-v1-review .gs-v1-review-member-total { color:var(--commerce-action); font-variant-numeric:tabular-nums; font-size:.9rem; }
+.gs-v1-review .gs-v1-own-label { display:inline-block; margin-inline-start:6px; padding:2px 6px; background:var(--commerce-action-soft); color:var(--commerce-action); border-radius:var(--commerce-control-radius); font-size:.72rem; }
+.gs-v1-review .gs-v1-review-costs,.gs-v1-review .gs-v1-seller-costs { display:grid; gap:6px; border-top:1px solid var(--commerce-line); padding-top:10px; }
+.gs-v1-review .gs-v1-savings { color:var(--commerce-success); }
+.gs-v1-review .gs-v1-review-rail { margin:0; }
+.gs-v1-review .gs-v1-review-rail .purchase-rail-amount { display:grid; gap:3px; min-width:0; }
+.gs-v1-review .gs-v1-review-rail .purchase-rail-amount small { color:var(--commerce-muted); font-size:.78rem; font-weight:600; }
+.gs-v1-review .gs-v1-review-rail .purchase-rail-amount strong { color:var(--commerce-action); font-weight:800; font-size:clamp(1.3rem,1.8vw,1.65rem); line-height:1.2; font-variant-numeric:tabular-nums; }
+.gs-v1-review .gs-v1-review-rail .gs-primary { min-height:48px; border-radius:var(--commerce-control-radius); white-space:normal; }
+@media (min-width:901px) {
+  .group-studio.gs-v1-review[data-presentation="commerce"] .gs-sections { grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--commerce-section-gap); }
+  .group-studio.gs-v1-review .gs-roster { position:sticky; top:calc(var(--commerce-sticky-height) + 12px); }
+  .gs-v1-review .gs-form { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .gs-v1-review .gs-checkout-wide { grid-column:1/-1; }
+  .group-studio.gs-v1-review .gs-roster .gs-member { padding-top:8px; gap:6px; }
+  .group-studio.gs-v1-review .gs-roster .gs-member + .gs-member { margin-top:8px; }
+  .group-studio.gs-v1-review .gs-roster .gs-line { grid-template-columns:54px minmax(0,1fr) max-content; }
+  .group-studio.gs-v1-review .gs-roster .gs-line .gs-photo { width:54px; height:54px; }
+  .gs-v1-review .gs-v1-review-items { max-height:clamp(125px,calc(100dvh - 585px),420px); overflow-y:auto; scrollbar-width:thin; overscroll-behavior:contain; padding-inline-end:4px; }
+}
+@media (min-width:768px) {
+  .gs-v1-review .gs-v1-review-rail { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px 16px; border-top:1px solid var(--commerce-line); padding-top:14px; }
+  .gs-v1-review .gs-v1-review-rail .gs-primary { width:auto; min-width:min(214px,100%); max-width:min(260px,100%); flex:none; margin-inline-start:auto; }
+}
+@media (max-width:767px) {
+  .group-studio.gs-v1-review[data-presentation="commerce"] .gs-overview { padding:12px 14px 0; }
+  .gs-v1-review .gs-v1-review-rail .purchase-rail-amount strong { font-size:17px; }
+  .gs-v1-review .gs-v1-review-rail .gs-primary.purchase-btn { min-height:44px; height:auto; font-size:.8rem; line-height:1.3; white-space:normal; }
+}
+
+/* V1 locked group: metadata belongs beside the title; milestones are one
+   uninterrupted band. Personal shopping is a separate secondary link. */
+.group-studio.gs-v1-locked-header[data-presentation="commerce"] .gs-overview {
+  grid-template-columns:minmax(0,1fr);
+  padding:14px 18px 10px;
+  gap:10px;
+}
+.group-studio.gs-v1-locked-header[data-presentation="commerce"] .gs-head {
+  grid-template-columns:minmax(0,1fr) auto;
+  gap:10px;
+}
+.group-studio.gs-v1-locked-header[data-presentation="commerce"] .gs-intro {
+  display:flex; align-items:center; flex-wrap:wrap; gap:6px 12px;
+}
+.group-studio.gs-v1-locked-header .gs-intro h1 {
+  flex:0 1 auto; font:var(--commerce-page-title-font);
+}
+.gs-v1-locked-header .gs-locked-status { display:flex; align-items:center; flex-wrap:wrap; gap:8px 12px; min-width:0; }
+.gs-v1-locked-header .gs-locked-status > strong {
+  padding:6px 10px; border-radius:var(--radius-pill,var(--commerce-control-radius));
+  background:var(--commerce-status-warning-bg); color:var(--commerce-status-warning);
+  font-size:12px; font-weight:800;
+}
+.gs-v1-locked-header .gs-locked-sync { display:inline-flex; align-items:center; gap:5px; color:var(--commerce-muted); font-size:.84rem; }
+.gs-v1-locked-header .gs-locked-sync i { width:7px; height:7px; border-radius:50%; background:var(--commerce-status-warning); flex:none; }
+.gs-v1-locked-header .gs-locked-sync[data-synced="true"] i { background:var(--commerce-success); }
+.gs-v1-locked-header .gs-locked-personal {
+  display:inline-flex; align-items:center; gap:6px; justify-content:flex-end;
+  min-height:40px; color:var(--commerce-muted); font-size:.9rem; font-weight:700; text-decoration:none; white-space:nowrap;
+}
+.gs-v1-locked-header .gs-locked-personal:hover { color:var(--commerce-action); }
+.gs-v1-locked-header .gs-locked-personal svg { flex:none; }
+.group-studio.gs-v1-locked-header[data-presentation="commerce"] .gs-steps {
+  margin:0; max-width:none; padding:8px 0 0; border-top:1px solid var(--commerce-line); gap:10px;
+}
+.group-studio.gs-v1-locked-header .gs-steps li {
+  display:flex; align-items:center; justify-content:center; min-height:40px; gap:8px;
+  padding:6px 10px; border-radius:var(--commerce-control-radius); font-weight:650;
+}
+.group-studio.gs-v1-locked-header .gs-steps li:not(:last-child)::after { content:none; }
+.group-studio.gs-v1-locked-header .gs-step-separator { position:absolute; right:-11px; top:50%; transform:translateY(-50%); color:var(--commerce-muted); }
+.group-studio.gs-v1-locked-header .gs-steps li > span:first-child { flex:none; width:26px; min-height:26px; font-size:.78rem; }
+.group-studio.gs-v1-locked-header .gs-steps li > .gs-step-text { display:block; position:static; z-index:auto; width:auto; min-height:0; border:0; border-radius:0; background:transparent; font:inherit; color:inherit; }
+.group-studio.gs-v1-locked-header .gs-steps li[data-complete="true"] { color:var(--commerce-ink); }
+.group-studio.gs-v1-locked-header .gs-steps li[data-complete="true"] > span:first-child { background:var(--commerce-success-bg); color:var(--commerce-success); border-color:transparent; }
+.group-studio.gs-v1-locked-header .gs-steps li[aria-current="step"] { background:var(--commerce-action-soft); color:var(--commerce-action); font-weight:800; }
+@media (max-width:767px) {
+  .group-studio.gs-v1-locked-header[data-presentation="commerce"] .gs-overview { padding:10px 12px; gap:8px; }
+  .group-studio.gs-v1-locked-header[data-presentation="commerce"] .gs-intro { display:grid; gap:5px; }
+  .group-studio.gs-v1-locked-header .gs-intro h1 { font-size:clamp(1.2rem,5.4vw,1.35rem); }
+  .gs-v1-locked-header .gs-locked-personal { font-size:.78rem; min-height:44px; }
+  .gs-v1-locked-header .gs-locked-status { gap:5px 8px; }
+  .gs-v1-locked-header .gs-locked-status > strong { font-size:.72rem; }
+  .gs-v1-locked-header .gs-locked-sync { font-size:.72rem; }
+  .group-studio.gs-v1-locked-header .gs-steps li { flex-direction:column; gap:4px; padding:6px 3px; font-size:.75rem; }
+  .group-studio.gs-v1-locked-header .gs-steps li > span:first-child { width:22px; min-height:22px; }
+}

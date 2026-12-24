@@ -1,0 +1,142 @@
+import { expect, test, type Page } from '@playwright/test';
+import { fileURLToPath } from 'node:url';
+const owner='qa-recovery';
+const marker='dopmart.checkout.pending.v1.'+owner;
+const product={id:'sku-07617',name:'Red Bull Extra QA',price:12500,unit:'Lon',category:'drinks',
+  imagePath:'uploads/products/sku-07617/packshot.webp',active:true,inventory:{quantity:45,availableQuantity:45},
+  units:[{id:'single',name:'Lon',multiplier:1,price:12500,isDefault:true},{id:'pack',name:'Lốc 6 lon',multiplier:6,price:70700}]};
+const line={productId:product.id,unitId:'single',unitName:'Lon',unitMultiplier:1,unitPrice:12500,quantity:4,availableUnitStock:45,product};
+const orderId='qa-previous-order';
+type Body={key:string;recipient:string;phone:string;address:string;expectedTotal:number};
+function order(body:Body,status='pending'){return {id:orderId,checkoutKey:body.key,createdAt:'2026-12-24T08:00:00Z',status,total:body.expectedTotal,
+  recipient:body.recipient,phone:body.phone,address:body.address,payment:'cod',subtotal:body.expectedTotal,items:[{productId:product.id,quantity:4,unitId:'single',unitName:'Lon',unitPrice:12500}]};}
+async function setup(page:Page, failure:'before'|'after'|'none'='none', stockConflict=false){
+ const state={calls:[] as Body[],orders:[] as ReturnType<typeof order>[],cart:stockConflict?[{...line,unitId:'pack',unitName:'Lốc 6 lon',unitMultiplier:6,unitPrice:70700,quantity:7,availableUnitStock:7},line]:[line],ordersUnavailable:false,cartUnavailable:false,customer:owner,failRestore:false,writes:[] as any[]};
+ await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','fixture-recovery'));
+ await page.route('**/'+product.imagePath,route=>route.fulfill({path:fileURLToPath(new URL('../../../api/'+product.imagePath,import.meta.url))}));
+ await page.route('**/api/**',async route=>{
+   const path=new URL(route.request().url()).pathname;
+   let json:unknown=[];
+   if(path==='/api/products')json=[product];
+   if(path==='/api/categories')json=[{id:'drinks',name:'Đồ uống'}];
+   if(path==='/api/commerce/profile')json={id:state.customer,name:'QA',email:'qa@example.test',phone:'0900000000'};
+   if(path.startsWith('/api/commerce/cart/')&&route.request().method()==='PUT'){
+     const b=route.request().postDataJSON();state.writes.push(b);
+     if(b.quantity>0&&state.failRestore)return route.fulfill({status:409,json:{code:'STOCK_SHORT',message:'Không đủ tồn kho'}});
+     state.cart=b.quantity?[{...line,quantity:b.quantity}]:[];
+     json={ok:true};
+   }
+   if(path==='/api/commerce/cart'){
+     if(state.cartUnavailable)return route.fulfill({status:503,json:{message:'QA cart unavailable'}});
+     json=state.cart;
+   }
+   if(path==='/api/commerce/addresses')json=[];
+   if(path==='/api/commerce/orders'){
+     if(state.ordersUnavailable)return route.fulfill({status:503,json:{message:'QA history unavailable'}});
+     json=state.orders;
+   }
+   if(path==='/api/commerce/quote')json={subtotal:50000,shippingFee:0,discount:0,merchandiseDiscount:0,shippingDiscount:0,total:50000,amountDue:50000,prepaid:{balance:0,eligible:50000,applied:0,remaining:0},reviewToken:'original'};
+   if(path==='/api/commerce/checkout'){
+     const body=route.request().postDataJSON() as Body;state.calls.push(body);
+     if(state.calls.length===1&&failure==='before')return route.abort('failed');
+     const existing=state.orders.find(o=>o.checkoutKey===body.key);
+     if(existing)json=existing;
+     else {json=order(body);state.orders.push(json as ReturnType<typeof order>);state.cart=[];}
+     if(state.calls.length===1&&failure==='after')return route.abort('failed');
+   }
+   await route.fulfill({json});
+ });
+ return state;
+}
+async function delivery(page:Page){
+ await page.locator('#chk-name').fill('Người kiểm thử');
+ await page.locator('#chk-phone').fill('0900000000');
+ await page.locator('#chk-street').fill('Bàn 1');
+ await page.locator('#chk-street').blur();
+}
+const confirm=(page:Page)=>page.getByRole('button',{name:'Xác nhận đặt hàng',exact:true});
+async function shot(page:Page,name:string){if(process.env.RECOVERY_SHOTS)await page.screenshot({path:process.env.RECOVERY_SHOTS+'/'+name+'.png',fullPage:true,animations:'disabled'});}
+const shots=process.env.ORDER_FIX_SHOTS;
+for(const width of [390,1440]){
+ test('V1 personal cart quantity remove undo failure '+width,async({page})=>{
+  await page.setViewportSize({width,height:width<700?844:900});
+  const state=await setup(page);
+  await page.goto('/cart?ui=v1');
+  const qty=page.getByRole('group',{name:'Số lượng '+product.name});
+  await expect(qty).toBeVisible();
+  await qty.getByRole('button',{name:/Tăng/}).click();await expect(qty.locator('output')).toHaveText('5');
+  await qty.getByRole('button',{name:/Giảm/}).click();await expect(qty.locator('output')).toHaveText('4');
+  await page.getByRole('button',{name:'Xóa '+product.name}).click();
+  await expect(page.getByRole('button',{name:'Hoàn tác'})).toBeVisible();
+  await page.getByRole('button',{name:'Hoàn tác'}).click();await expect(qty.locator('output')).toHaveText('4');
+  await page.getByRole('button',{name:'Xóa '+product.name}).click();
+  await expect(page.getByRole('button',{name:'Hoàn tác'})).toBeVisible();
+  state.failRestore=true;
+  await page.getByRole('button',{name:'Hoàn tác'}).click();
+  await expect(page.getByRole('heading',{name:/Giỏ hàng đang trống/})).toBeVisible();
+  await expect.poll(()=>state.writes.at(-1)?.quantity).toBe(4);
+  await expect(page.locator('#toast')).toBeVisible();
+  await page.waitForTimeout(100);
+  await expect(page.locator('#toast')).toContainText('Chưa hoàn tác đầy đủ');expect(state.cart).toHaveLength(0);
+  if(shots)await page.screenshot({path:shots+'/cart-undo-fail-'+width+'.png',fullPage:false,animations:'disabled'});
+ });
+ test('V1 initial cart fetch failure checkout '+width,async({page})=>{
+  await page.setViewportSize({width,height:width<700?844:900});
+  const state=await setup(page);state.cartUnavailable=true;
+  await page.goto('/checkout?ui=v1');
+  await expect(page.getByRole('heading',{name:'Chưa tải được giỏ hàng'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:/Chưa có sản phẩm để thanh toán/})).toHaveCount(0);
+  const retry=page.getByRole('button',{name:'Tải lại giỏ hàng'});await expect(retry).toBeVisible();
+  if(shots)await page.screenshot({path:shots+'/checkout-cart-read-error-'+width+'.png',fullPage:false,animations:'disabled'});
+  state.cartUnavailable=false;await retry.click();
+  await expect(page.getByRole('heading',{name:'Thông tin giao hàng'})).toBeVisible();
+  await expect(page.locator('.checkout25-order-item')).toHaveCount(1);
+ });
+}
+test('V1 historical order rebuy check price, select, close and add',async({page})=>{
+ const state=await setup(page);
+ state.cart=[];
+ state.orders=[{...order({key:'old',recipient:'QA',phone:'0900000000',address:'QA',expectedTotal:40000},'completed'),items:[{productId:product.id,quantity:4,unitId:'single',unitName:'Lon',unitPrice:10000}]}];
+ await page.goto('/orders?ui=v1');
+ const rebuy=page.getByRole('button',{name:'Mua lại',exact:true}).first();await expect(rebuy).toBeVisible();await rebuy.click();
+ const panel=page.getByRole('region',{name:'Chọn món muốn mua lại'});
+ await expect(panel).toBeVisible();
+ await expect(panel.getByText('50.000đ',{exact:true}).first()).toBeVisible();
+ const cb=panel.getByRole('checkbox').first();await cb.uncheck();
+ await expect(panel.getByRole('button',{name:'Thêm món đã chọn'})).toBeDisabled();
+ await panel.getByRole('button',{name:'Đóng chọn món'}).click();
+ expect(state.writes).toHaveLength(0);
+ await rebuy.click();await panel.getByRole('button',{name:'Thêm món đã chọn'}).click();
+ await expect(page).toHaveURL(/cart/);
+ expect(state.cart[0].quantity).toBe(4);
+});
+test('V1 cart group entry duration, invalid invite and lost response',async({page})=>{
+ await setup(page);
+ const created:any[]=[];
+ const room=(n:number)=>({id:'created-'+n,inviteCode:'probe-'+n,name:'Đơn nhóm DOP Mart',status:'OPEN',ownerId:owner,owner:{id:owner,name:'QA'},isOwner:true,isMember:true,members:[{id:'member',customerId:owner,customer:{id:owner,name:'QA'},isMe:true,items:[]}],items:[],createdAt:new Date().toISOString(),expiresAt:new Date(Date.now()+3600000).toISOString(),revision:n,total:0,itemCount:0});
+ await page.route('**/api/commerce/group-orders',async route=>{
+   if(route.request().method()!=='POST')return route.fulfill({json:[]});
+   const n=created.length+1;const body=route.request().postDataJSON();
+   const previous=created.find(c=>c.body.key===body.key);
+   created.push({body,room:previous?.room??room(n)});
+   if(n===1)return route.abort('failed');
+   return route.fulfill({json:created.at(-1).room});
+ });
+ await page.route('**/api/commerce/group-orders/invite/probe-1',route=>route.fulfill({json:room(1)}));
+ await page.goto('/cart?ui=v1');
+ const entry=page.getByRole('region',{name:'Gom đơn cùng đồng nghiệp'});
+ await entry.getByRole('button',{name:'Nhập mã mời'}).click();
+ const input=entry.getByRole('textbox',{name:'Mã mời hoặc link nhóm'});
+ await expect(input).toBeFocused();await input.fill('text invalid !');
+ await entry.getByRole('button',{name:'Vào nhóm'}).click();
+ await expect(entry.getByRole('alert')).toBeVisible();await input.press('Escape');
+ await expect(entry.getByRole('button',{name:'Nhập mã mời'})).toBeFocused();
+ const selector=entry.getByRole('button',{name:/Thời gian mở nhóm:/});
+ await selector.click();await page.getByRole('option',{name:'60 phút'}).click();
+ const create=entry.getByRole('button',{name:'Tạo nhóm'});
+ await create.click();await expect(page.locator('#toast')).toContainText('Chưa xác nhận được nhóm');
+ await page.reload();await expect(entry.getByRole('status')).toContainText('Chưa xác nhận nhóm trước');await expect(selector).toBeDisabled();
+ await create.click();await expect(page).toHaveURL(/group-order\/probe-1/);
+ expect(created).toHaveLength(2);expect(created[0].body.durationMinutes).toBe(60);expect(created[1].body.durationMinutes).toBe(60);
+ expect(created[0].body.key).toBeTruthy();expect(created[1].body.key).toBe(created[0].body.key);expect(created[0].room.id).toBe(created[1].room.id);
+});

@@ -1,17 +1,24 @@
 <script setup lang="ts">
-import { nextTick, ref } from 'vue';
+import { nextTick, ref, watch } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
 import { ArrowRight, Link, UsersRound } from '@lucide/vue';
 import * as customer from '../../services/customer';
 import { actions } from '../../runtime/storefront';
 import { groupCartEntry, groupCreateNotice, parseGroupInvite, type CreatedGroup } from '../../utils/groupLifecycle';
 import DopSelect from './DopSelect.vue';
+import { createGroupWithRecovery, pendingGroupCreate } from '../../utils/groupCreation';
 
 const props = defineProps<{ groupHub?: boolean }>();
 const router = useRouter();
 const duration = ref(30);
 const options = [15, 30, 60].map(value => ({ value, label: `${value} phút` }));
 const busy = ref(false);
+const pendingCreate=ref(false);
+watch(customer.checkoutOwner,owner=>{
+  const pending=pendingGroupCreate(owner);
+  pendingCreate.value=!!pending;
+  duration.value=pending?.durationMinutes??30;
+},{immediate:true});
 const inviteOpen = ref(false);
 const inviteValue = ref('');
 const inviteError = ref('');
@@ -38,14 +45,14 @@ async function createGroup() {
   }
   busy.value = true;
   try {
-    const group = await customer.request<CreatedGroup>(
-      '/commerce/group-orders', 'POST', { name: 'Đơn nhóm DOP Mart', durationMinutes: duration.value },
-    );
+    const group = await createGroupWithRecovery<CreatedGroup>({name:'Đơn nhóm DOP Mart', durationMinutes:duration.value});
     await router.push({ name: 'group-order', params: { code: group.inviteCode } });
+    pendingCreate.value=false;
     const notice = groupCreateNotice(group);
     if (notice) actions.showToast(notice);
   } catch {
-    actions.showToast('Chưa tạo được nhóm đặt hàng. Vui lòng thử lại.', 'error');
+    pendingCreate.value=!!pendingGroupCreate(customer.checkoutOwner.value);
+    actions.showToast('Chưa xác nhận được nhóm. Bấm Tạo nhóm để kiểm tra lại.', 'error');
   } finally {
     busy.value = false;
   }
@@ -67,12 +74,12 @@ function joinGroup() {
       <div class="cart-group-emblem"><UsersRound :size="21" aria-hidden="true" /></div>
       <div class="cart-group-info">
         <h2 id="cart-group-heading">Gom đơn cùng đồng nghiệp</h2>
-        <p>Mỗi người chọn món. Trưởng nhóm đặt chung.</p>
+        <p>Món khả dụng trong giỏ được đưa vào nhóm. Trưởng nhóm đặt chung.</p>
       </div>
     </div>
       <div class="cart-group-controls">
         <DopSelect :model-value="duration" :options="options" label="Thời gian mở nhóm"
-          :show-label="false" size="lg" :disabled="busy" @change="duration = Number($event)" />
+          :show-label="false" size="lg" :disabled="busy||pendingCreate" @change="duration = Number($event)" />
         <button type="button" class="purchase-btn purchase-btn-outline cart-group-cta" :class="{ 'cart-group-cta--hub': groupHub }" :disabled="busy" @click="createGroup">
           {{ busy ? 'Đang tạo nhóm…' : 'Tạo nhóm' }}
         </button>
@@ -82,6 +89,7 @@ function joinGroup() {
           aria-controls="cart-group-invite" @click="toggleInvite"><Link :size="15" aria-hidden="true" /> {{ inviteOpen ? 'Đóng nhập mã' : 'Nhập mã mời' }}</button>
         <RouterLink v-if="!groupHub" to="/group-orders" class="purchase-text-link">Nhóm của tôi <ArrowRight :size="15" aria-hidden="true" /></RouterLink>
       </div>
+      <p v-if="pendingCreate" role="status" class="cart-group-pending">Chưa xác nhận nhóm trước. Bấm Tạo nhóm để kiểm tra lại.</p>
       <form id="cart-group-invite" v-show="inviteOpen" class="cart-group-invite" @submit.prevent="joinGroup" @keydown.esc.prevent="toggleInvite">
         <label for="cart-group-code">Mã mời hoặc link nhóm</label>
         <input id="cart-group-code" ref="inviteInput" v-model="inviteValue" type="text" class="checkout-input"
@@ -110,6 +118,7 @@ function joinGroup() {
 .cart-group-entry .cart-group-controls .cart-group-cta:disabled { background:var(--commerce-disabled-bg); color:var(--commerce-disabled-ink); border-color:var(--commerce-line); }
 .cart-group-links { display:flex; align-items:center; flex-wrap:wrap; gap:2px 14px; }
 .cart-group-links .purchase-text-link { min-height:44px; }
+.cart-group-pending { grid-column:1/-1; color:var(--commerce-muted); font-size:.84rem; margin:0; }
 .cart-group-invite { grid-column:1/-1; display:grid; max-width:420px; gap:8px; padding-top:12px; border-top:1px solid var(--commerce-line); }
 .cart-group-invite label { font-size:.875rem; font-weight:700; }
 .cart-group-invite input { min-width:0; width:100%; }

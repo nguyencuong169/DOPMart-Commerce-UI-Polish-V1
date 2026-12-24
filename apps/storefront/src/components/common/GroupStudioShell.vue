@@ -28,7 +28,8 @@ defineExpose({scrollTop:()=>props.presentation==='commerce'?window.scrollTo({top
         <div class="gs-intro">
           <p v-if="kicker" class="gs-kicker">{{ kicker }}</p>
           <h1 :class="stageRoom || stageFlow ? 'gs-room-title' : 'commerce-page-title'">{{ title }}</h1>
-          <p v-if="presentation === 'commerce' && !stageRoom && !stageFlow">{{ description || 'Mỗi người chọn món. Trưởng nhóm đặt chung.' }}</p>
+          <slot name="title-meta" />
+          <p v-if="presentation === 'commerce' && !stageRoom && !stageFlow && !$slots['title-meta']">{{ description || 'Mỗi người chọn món. Trưởng nhóm đặt chung.' }}</p>
         </div>
         <slot name="tools" />
       </header>
