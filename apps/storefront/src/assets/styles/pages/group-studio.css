@@ -437,3 +437,78 @@
 .group-studio .gs-member .gs-link { justify-self:start; }
 .group-studio .gs-remove-confirm { margin-top:8px; }
 .group-studio .gs-remove-confirm p { margin:0 0 8px; }
+
+/* V1 invite / closed-room task: one compact card, not a full-width cart.
+   The active room and transaction stages retain their existing layout. */
+.group-studio.gs-focus-state[data-presentation="commerce"] .gs-inner {
+  justify-items:center;
+  padding-block:clamp(18px,2.2vw,32px) clamp(20px,2.2vw,32px);
+}
+.group-studio .gs-invite-state {
+  display:grid;
+  justify-items:center;
+  gap:18px;
+  inline-size:min(100%,520px);
+  box-sizing:border-box;
+  min-inline-size:0;
+  padding:clamp(20px,3vw,30px);
+  border:1px solid var(--commerce-line);
+  border-radius:var(--commerce-panel-radius);
+  background:var(--commerce-paper);
+  text-align:center;
+}
+.group-studio .gs-focus-icon {
+  display:grid; place-items:center;
+  inline-size:64px; block-size:64px;
+  border-radius:50%;
+  color:var(--commerce-action);
+  background:var(--commerce-action-soft);
+}
+.group-studio .gs-invite-state[data-state="closed"] .gs-focus-icon {
+  color:var(--commerce-muted); background:var(--commerce-neutral);
+}
+.group-studio .gs-focus-copy {
+  display:grid; gap:9px; min-inline-size:0; max-inline-size:100%;
+}
+.group-studio .gs-focus-copy h1 {
+  font:var(--commerce-page-title-font);
+  letter-spacing:-.028em;
+  line-height:1.15;
+  text-wrap:balance;
+  overflow-wrap:anywhere;
+}
+.group-studio .gs-focus-copy > p { color:var(--commerce-muted); font-size:.92rem; line-height:1.5; }
+.group-studio .gs-focus-copy .gs-focus-group {
+  font-size:.8rem; font-weight:750;
+  color:var(--commerce-ink);
+  overflow-wrap:anywhere;
+}
+.group-studio .gs-focus-status {
+  display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap;
+  width:100%; gap:8px 12px;
+  padding:12px 14px;
+  border-block:1px solid var(--commerce-line);
+  color:var(--commerce-muted);
+  font-size:.875rem;
+  font-variant-numeric:tabular-nums;
+}
+.group-studio .gs-focus-status > span { display:inline-flex; align-items:center; gap:6px; }
+.group-studio .gs-focus-status .gs-focus-live { color:var(--commerce-success); font-weight:750; }
+.group-studio .gs-focus-live > span { width:8px; height:8px; border-radius:50%; background:currentColor; }
+.group-studio .gs-focus-actions { display:grid; gap:10px; width:100%; }
+.group-studio .gs-focus-actions .gs-button { min-height:46px; width:100%; }
+.group-studio .gs-focus-error {
+  display:flex; align-items:flex-start; gap:8px; width:100%;
+  text-align:start; color:var(--commerce-action); background:var(--commerce-action-soft);
+  padding:10px 12px; border-radius:var(--commerce-control-radius); font-size:.875rem;
+}
+.group-studio .gs-focus-error svg { flex:none; margin-block-start:2px; }
+.group-studio .gs-focus-reconnect { color:var(--commerce-muted); font-size:.85rem; }
+.group-studio .gs-exit-confirm { border:1px solid var(--commerce-line); border-radius:var(--commerce-panel-radius); padding:14px; gap:10px; }
+.group-studio .gs-exit-confirm .gs-exit-actions { display:flex; flex-wrap:wrap; gap:8px; }
+.group-studio .gs-exit-confirm .gs-exit-actions > .gs-button { flex:1 1 160px; }
+@media (max-width:480px) {
+  .group-studio .gs-invite-state { gap:16px; }
+  .group-studio .gs-focus-copy h1 { font-size:clamp(1.45rem,6vw,1.8rem); }
+  .group-studio .gs-focus-status { padding-inline:4px; }
+}

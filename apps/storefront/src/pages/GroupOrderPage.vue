@@ -4,7 +4,7 @@ import { displayedSellerGroups, hasMatchingSellerBreakdown, nonCancelledSellerTo
 import type { Product } from "../types";
 import { computed, nextTick, onMounted, onUnmounted, ref, watch, watchEffect } from "vue";
 import { onBeforeRouteLeave, useRoute, useRouter, RouterLink } from "vue-router";
-import { ArrowLeft, Check, ChevronDown, Clock3, Copy, Link, LockKeyhole, ShoppingBag, UsersRound } from "@lucide/vue";
+import { ArrowLeft, Check, ChevronDown, Clock3, Copy, Link, LockKeyhole, ShoppingBag, UsersRound, CircleX, CircleAlert, ArrowRight } from "@lucide/vue";
 import CatalogProductArtwork from "../components/common/CatalogProductArtwork.vue";
 import { stageTone } from '@storefront-pack-tone';
 import QuantitySelector from "../components/common/QuantitySelector.vue";
@@ -51,6 +51,30 @@ const closedInviteTitle=computed(()=>({
   EXPIRED:"Lời mời đã hết hạn",LOCKED:"Nhóm đã chốt món",CANCELLED:"Nhóm đã bị hủy",ORDERED:"Nhóm đã đặt hàng",
 } as Record<string,string>)[inviteStatus.value??""]??"Nhóm không nhận thêm thành viên");
 const inviteHub={name:"group-orders",hash:groupStage?"":"#cart-group-order"};
+// A single task-focused card for the V1 invitation and terminal room state.
+// Do not restyle the active cart, checkout, or the distinct V2/V3 stages.
+const focusState=computed(()=>!groupStage && !!group.value
+  && (!group.value.isMember || ['CANCELLED','EXPIRED'].includes(group.value.status)));
+const focusHeading=ref<HTMLElement|null>(null);
+const focusTitle=computed(()=>!group.value?.isMember
+  ? isOpen.value ? (group.value?.owner?.name || 'Chủ nhóm')+' mời bạn tham gia' : closedInviteTitle.value
+  : group.value.status==='CANCELLED' ? 'Nhóm đã hủy' : 'Nhóm đã hết giờ');
+const focusCancelled=computed(()=>inviteStatus.value==='CANCELLED');
+const focusDescription=computed(()=>{
+  if(isOpen.value) return 'Chọn và chốt món của bạn. Trưởng nhóm đặt cho cả nhóm.';
+  if(focusCancelled.value) return group.value?.isMember
+    ? (group.value.isOwner?'Bạn đã hủy nhóm.':'Trưởng nhóm đã hủy nhóm.')+' Không có đơn hàng được tạo. Giỏ cá nhân vẫn giữ nguyên.'
+    : 'Lời mời không còn hiệu lực. Hãy nhờ trưởng nhóm gửi lời mời mới.';
+  if(inviteStatus.value==='EXPIRED' && group.value?.isMember) return 'Nhóm đã hết thời gian chọn món. Không có đơn hàng được tạo.';
+  if(inviteStatus.value==='EXPIRED') return 'Lời mời không còn hiệu lực. Hãy nhờ trưởng nhóm gửi lời mời mới.';
+  return 'Nhóm không nhận thêm thành viên. Hãy nhờ trưởng nhóm gửi lời mời mới.';
+});
+watch(inviteStatus,async (status,previous)=>{
+  if(previous && status!==previous && focusState.value && !isOpen.value) {
+    await nextTick();focusHeading.value?.focus();
+  }
+});
+
 const finished=computed(()=>!!group.value&&isGroupFinished(group.value));
 const myMember=computed(()=>group.value?.members?.find(m=>m.isMe));
 const canEdit=computed(()=>synchronized.value&&isOpen.value&&!!myMember.value&&!myMember.value.readyAt);
@@ -226,7 +250,18 @@ async function joinGroup(){
   if(busy.value||!synchronized.value||!isOpen.value)return;
   busy.value=true;failure.value="";
   try{acceptSnapshot(await customer.request<Group>("/commerce/group-orders/join","POST",{inviteCode:code.value}));}
-  catch{failure.value="Nhóm đã đóng hoặc link mời không còn hợp lệ.";}
+  catch(error){
+    if(!groupStage){
+      // Reconcile the authoritative room before offering a retry: the host
+      // may have cancelled while the invitation was open.
+      await loadGroup(true);
+      if(group.value?.isMember || !isOpen.value) return;
+      const status=(error as {status?:number})?.status;
+      failure.value=status===404||status===409
+        ?"Lời mời không còn hợp lệ. Kiểm tra trạng thái nhóm trước khi thử lại."
+        :"Chưa thể tham gia nhóm. Kiểm tra kết nối và thử lại.";
+    }else failure.value="Nhóm đã đóng hoặc link mời không còn hợp lệ.";
+  }
   finally{busy.value=false;}
 }
 async function setQuantity(productId:string,quantity:number,unitId=""){
@@ -348,7 +383,7 @@ onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearI
 </script>
 
 <template>
-  <GroupStudioShell ref="shell" presentation="commerce" :stage-room="stageRoom" :stage-flow="stageFlow" :class="{'gs-room-workspace':roomWorkspace}" :kicker="stageKicker" :title="group?.name || 'Đặt hàng nhóm'" :back="groupStage ? groupStageEntry : '/cart'" :back-crumb="groupStage ? 'Đặt nhóm' : 'Giỏ hàng'" :back-label="groupStage ? 'Về trang Đặt nhóm' : 'Về giỏ hàng'">
+  <GroupStudioShell ref="shell" presentation="commerce" :stage-room="stageRoom" :stage-flow="stageFlow" :class="{'gs-room-workspace':roomWorkspace,'gs-focus-state':focusState}" :focus-state="focusState" :kicker="stageKicker" :title="group?.name || 'Đặt hàng nhóm'" :back="groupStage ? groupStageEntry : '/cart'" :back-crumb="groupStage ? 'Đặt nhóm' : 'Giỏ hàng'" :back-label="groupStage ? 'Về trang Đặt nhóm' : 'Về giỏ hàng'">
     <template v-if="group?.isMember" #tools>
       <div v-if="stageRoom" class="gs-room-clock">
         <span>Chốt sau</span>
@@ -410,7 +445,39 @@ onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearI
           <button type="button" class="gs-button" aria-label="Sao chép link mời" @click="copyInvite"><Copy :size="16" aria-hidden="true"/> Sao chép</button>
         </div>
       </div>
-      <section v-if="!group.isMember" class="gs-desk">
+      <section v-if="focusState" class="gs-invite-state" data-testid="group-invite-state"
+        :data-state="isOpen?'open':focusCancelled?'cancelled':'closed'" aria-labelledby="gs-focus-title">
+        <div class="gs-focus-icon" aria-hidden="true">
+          <UsersRound v-if="isOpen" :size="33" :stroke-width="1.8"/>
+          <CircleX v-else-if="focusCancelled" :size="33" :stroke-width="1.8"/>
+          <Clock3 v-else-if="inviteStatus==='EXPIRED'" :size="33" :stroke-width="1.8"/>
+          <LockKeyhole v-else :size="33" :stroke-width="1.8"/>
+        </div>
+        <div class="gs-focus-copy">
+          <p class="gs-focus-group">{{group.name}}</p>
+          <h1 id="gs-focus-title" ref="focusHeading" tabindex="-1">{{focusTitle}}</h1>
+          <p>{{focusDescription}}</p>
+        </div>
+        <div v-if="isOpen" class="gs-focus-status">
+          <span class="gs-focus-live"><span aria-hidden="true"></span> Đang mở</span>
+          <span><Clock3 :size="16" aria-hidden="true"/> Còn <strong>{{remainingLabel}}</strong></span>
+        </div>
+        <p v-if="isOpen && failure" class="gs-focus-error" role="alert"><CircleAlert :size="18" aria-hidden="true"/><span>{{failure}}</span></p>
+        <p v-else-if="isOpen && !synchronized" class="gs-focus-reconnect" role="status">Đang kết nối lại…</p>
+        <div class="gs-focus-actions">
+          <button v-if="isOpen" type="button" class="gs-button gs-primary"
+            :disabled="busy||!synchronized||!isOpen" @click="joinGroup">
+            {{busy?'Đang tham gia…':'Tham gia nhóm'}} <ArrowRight :size="18" aria-hidden="true"/>
+          </button>
+          <RouterLink v-else-if="group.isMember" class="gs-button gs-primary" to="/products" @click="setShoppingMode('personal')">
+            Tiếp tục mua sắm <ArrowRight :size="18" aria-hidden="true"/>
+          </RouterLink>
+          <RouterLink v-else class="gs-button gs-primary" :to="inviteHub">Về Nhóm của tôi</RouterLink>
+          <RouterLink v-if="isOpen || group.isMember" class="gs-button" :to="inviteHub">Về Nhóm của tôi</RouterLink>
+          <RouterLink v-else class="gs-button" to="/products">Tiếp tục mua sắm</RouterLink>
+        </div>
+      </section>
+      <section v-else-if="!group.isMember" class="gs-desk">
         <template v-if="isOpen">
           <h2>{{group.owner?.name || 'Chủ nhóm'}} mời bạn tham gia</h2>
           <p class="gs-muted">Bạn chọn và chốt phần của mình. Trưởng nhóm đặt cho cả nhóm.</p>
@@ -566,7 +633,7 @@ onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearI
           <section v-if="group.status==='CANCELLED'" class="gs-desk" role="status"><h2>Nhóm đã hủy</h2><p class="gs-muted">{{group.isOwner?'Bạn đã hủy nhóm. Không có đơn được tạo; giỏ cá nhân vẫn giữ nguyên.':'Trưởng nhóm đã hủy nhóm. Không có đơn được tạo.'}}</p></section>
           <section v-if="canExit" class="gs-exit" :aria-label="group.isOwner?'Hủy nhóm':'Rời nhóm'">
             <button v-if="!exitConfirm" type="button" class="gs-link" @click="exitConfirm=true">{{group.isOwner?'Hủy nhóm':'Rời nhóm'}}</button>
-            <div v-else class="gs-compact-summary" role="group" :aria-label="group.isOwner?'Xác nhận hủy nhóm':'Xác nhận rời nhóm'">
+            <div v-else class="gs-compact-summary gs-exit-confirm" role="group" :aria-label="group.isOwner?'Xác nhận hủy nhóm':'Xác nhận rời nhóm'">
               <h2>{{group.isOwner?'Hủy nhóm này?':'Rời nhóm này?'}}</h2>
               <p class="gs-muted">{{group.isOwner?'Nhóm giải tán: món mọi người đã chọn trong nhóm sẽ bị xóa, không ai đặt đơn được nữa. Giỏ cá nhân giữ nguyên.':'Món bạn đã chọn trong nhóm sẽ bị bỏ. Bạn có thể vào lại bằng link mời khi nhóm còn mở.'}}</p>
               <div class="gs-exit-actions">
@@ -685,7 +752,7 @@ onUnmounted(()=>{disposed=true;stopStream();if(heartbeatTimer!==undefined)clearI
         </section>
       </div>
     </template>
-    <template v-if="group && !roomWorkspace && (!finished || group.isOwner) && (!group.isMember ? isOpen : stage!=='cart')" #footer>
+    <template v-if="group && !focusState && !roomWorkspace && (!finished || group.isOwner) && (!group.isMember ? isOpen : stage!=='cart')" #footer>
       <div v-if="group.isMember&&!finished&&stage!=='cart'" class="gs-foot-total"><span>{{stage==='payment'?'Tổng thanh toán (COD)':recordedSellerCancellation?'Tổng lúc đặt':'Tổng đơn nhóm'}}</span><strong>{{formatMoney(group.order?.total??quote?.total??groupTotal)}}</strong></div>
       <button v-if="!group.isMember" type="button" class="gs-button gs-primary" :disabled="busy||!synchronized||!isOpen" @click="joinGroup">Tham gia nhóm</button>
       <button v-else-if="canEdit&&stage!=='cart'" type="button" class="gs-button gs-primary" :disabled="busy||!groupQuantity" @click="closeGroup"><LockKeyhole :size="16" aria-hidden="true"/>{{readyConfirm?'Xác nhận chốt':'Chốt phần của tôi'}}</button>

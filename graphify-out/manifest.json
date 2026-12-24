@@ -420,9 +420,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/pages/GroupOrderPage.vue": {
-    "mtime": 1798074041.0755792,
-    "seen": 1798077288.5526292,
-    "ast_hash": "bb12bbbfb61414d6a96695c3abb9a438",
+    "mtime": 1798078825.9837728,
+    "seen": 1798078971.863417,
+    "ast_hash": "251bdf86b3488ccefc97f56a390f11bf",
     "semantic_hash": ""
   },
   "apps/storefront/src/pages/GroupOrdersPage.vue": {
@@ -2682,9 +2682,9 @@
     "semantic_hash": ""
   },
   ".ui-craft/brief.md": {
-    "mtime": 1798077261.9366999,
-    "seen": 1798077288.5537467,
-    "ast_hash": "18d0b788deae7c2dc3b7bf5912f1ab3c",
+    "mtime": 1798078952.1261907,
+    "seen": 1798078971.8651514,
+    "ast_hash": "051fe926a1d559f277fe9b01486efd1d",
     "semantic_hash": ""
   },
   ".ui-craft/decisions.md": {
@@ -4356,9 +4356,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/components/common/GroupStudioShell.vue": {
-    "mtime": 1798074041.0700092,
-    "seen": 1798077288.5525193,
-    "ast_hash": "4bb5e80462481597190e940b8574f118",
+    "mtime": 1798078769.6845996,
+    "seen": 1798078971.863247,
+    "ast_hash": "99bf2cac89c118b8b8309021c14325bb",
     "semantic_hash": ""
   },
   "apps/storefront/src/utils/customerSession.ts": {
@@ -8964,9 +8964,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles/pages/group-studio.css": {
-    "mtime": 1798074041.0653787,
-    "seen": 1798077288.5524473,
-    "ast_hash": "d7bafafcb886ee7963eb5b08fa9af2e8",
+    "mtime": 1798078825.9838967,
+    "seen": 1798078971.8631334,
+    "ast_hash": "f663e970b9af2ef61803c48dcf080cf8",
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles/pages/home-deals.css": {
@@ -9327,6 +9327,12 @@
     "mtime": 1798077261.9406998,
     "seen": 1798077288.5530443,
     "ast_hash": "738fd257c637c35f6cb0d0cd0abb5b0e",
+    "semantic_hash": ""
+  },
+  "apps/storefront/tests/e2e/group-invite-polish.spec.ts": {
+    "mtime": 1798078952.1261907,
+    "seen": 1798078971.8637064,
+    "ast_hash": "2f00cc9e659ff5d5bdc1193c10ea7c17",
     "semantic_hash": ""
   },
   "package-lock.json": {
