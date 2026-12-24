@@ -24,6 +24,52 @@ for (const [design, explicitOrigin] of [['v1', includesV1], ['v3', includesV3]] 
       if (initialToken) localStorage.setItem('dop_customer_access_token', 'synthetic-token');
     }, { initialToken: signedIn });
 
+    test('five denominations retain their visual identity and reflect the selection without moving fulfillment', async ({page}) => {
+      await setup(page, false);
+      const five = [
+        {id:'plan-1000',name:'Thẻ 1.000.000đ',faceValue:1000000,price:1000000,active:true},
+        {id:'plan-100',name:'Thẻ 100.000đ',faceValue:100000,price:100000,active:true},
+        ...plans,
+        {id:'plan-500',name:'Thẻ 500.000đ',faceValue:500000,price:500000,active:true},
+      ];
+      let writes=0;
+      await page.route('**/api/**', async route => {
+        const req=route.request(), path=new URL(req.url()).pathname;
+        if(path.endsWith('/prepaid/purchases') && req.method()==='POST')writes++;
+        await route.fulfill({headers:fixtureHeaders,json:path.endsWith('/prepaid/plans')?five:[]});
+      });
+      await enter(page,'/prepaid');
+      await expect(page.locator('.prepaid-ticket')).toHaveCount(5);
+      if(design==='v3'){
+        await expect(page.locator('.prepaid-v1-ticket-face')).toHaveCount(0);
+        return;
+      }
+      const colors = {100000:'jade',200000:'sapphire',300000:'ruby',500000:'gold',1000000:'amethyst'};
+      for(const plan of five)await expect(page.locator('.prepaid-ticket').filter({has:page.locator('input[value="'+plan.id+'"]')})).toHaveAttribute('data-denomination',colors[plan.faceValue as keyof typeof colors]);
+      await page.emulateMedia({reducedMotion:'no-preference'});
+      await expect.poll(()=>page.locator('.prepaid-v1-ticket-face').first().evaluate(el=>getComputedStyle(el,'::after').animationName)).toBe('prepaid-v1-mirror');
+      const gradients=await page.locator('.prepaid-v1-ticket-face').evaluateAll(els=>els.map(el=>getComputedStyle(el).backgroundImage));
+      expect(new Set(gradients).size).toBe(5);
+      for(const width of [320,390,768,1440]){
+        await page.setViewportSize({width,height:920});
+        await page.getByRole('radio',{name:/Thẻ 300.000đ/}).check();
+        await page.getByRole('radio',{name:'Gửi tặng',exact:true}).check();
+        const summary=page.getByRole('complementary',{name:'Tóm tắt thẻ đã chọn'});
+        await expect(summary.getByText('280.000đ',{exact:true})).toBeVisible();
+        await expect(summary.getByText('20.000đ',{exact:true})).toBeVisible();
+        await page.getByRole('radio',{name:/Thẻ 1.000.000đ/}).check();
+        await expect(summary.locator('.prepaid-v1-summary-total b')).toHaveText('1.000.000đ');
+        await expect(summary.getByText('Tiết kiệm',{exact:true})).toHaveCount(0);
+        await expect(page.getByRole('heading',{name:'Dùng thẻ cho ai?'})).toBeVisible();
+        await expect(page.getByRole('heading',{name:'Bạn được tặng thẻ?'})).toBeVisible();
+        expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+        expect(await page.locator('.prepaid-v1-face-value').evaluateAll(els=>els.every(el=>el.scrollWidth<=el.clientWidth+1))).toBe(true);
+      }
+      await page.emulateMedia({reducedMotion:'reduce'});
+      await expect.poll(()=>page.locator('.prepaid-v1-ticket-face').first().evaluate(el=>getComputedStyle(el,'::after').animationName)).toBe('none');
+      expect(writes).toBe(0);
+    });
+
     test('financial notification body is readable, never clipped, and routes to exact target', async ({ page }) => {
       await setup(page);
       const body = "Đơn của bạn đang chờ DOP Mart xác nhận. Đã dùng 143.750đ từ thẻ. Đã dùng hết số dư thẻ khả dụng. Còn trả 26.250đ khi nhận hàng.";

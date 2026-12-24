@@ -1,5 +1,17 @@
 /* DOP Mart Storefront — Core Design Tokens */
 :root {
+  /* Approved V1 gift-card editions; no cross-version tokens. */
+  --v1-gift-jade-deep: #075b56;
+  --v1-gift-jade-light: #137e70;
+  --v1-gift-sapphire-deep: #204880;
+  --v1-gift-sapphire-light: #3568a7;
+  --v1-gift-ruby-deep: #851d30;
+  --v1-gift-ruby-light: #b93448;
+  --v1-gift-gold-deep: #d0a14d;
+  --v1-gift-gold-light: #ffdc86;
+  --v1-gift-gold-ink: #442b10;
+  --v1-gift-amethyst-deep: #28234a;
+  --v1-gift-amethyst-light: #63518f;
   --primary: #FF5B57;
   --primary-hover: #E84A46;
   --primary-soft: #FFF0EE;

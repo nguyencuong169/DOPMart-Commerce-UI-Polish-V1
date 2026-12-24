@@ -46,7 +46,17 @@ const packStageTokens = new Map([
   ['--v2-stage-office-paper', '#fff7ed'],
   ['--v2-stage-sky-ink', '#123e64'],
 ]);
+const v1GiftTokens = new Map([
+  ['--v1-gift-jade-deep','#075b56'], ['--v1-gift-jade-light','#137e70'],
+  ['--v1-gift-sapphire-deep','#204880'], ['--v1-gift-sapphire-light','#3568a7'],
+  ['--v1-gift-ruby-deep','#851d30'], ['--v1-gift-ruby-light','#b93448'],
+  ['--v1-gift-gold-deep','#d0a14d'], ['--v1-gift-gold-light','#ffdc86'],
+  ['--v1-gift-gold-ink','#442b10'],
+  ['--v1-gift-amethyst-deep','#28234a'], ['--v1-gift-amethyst-light','#63518f'],
+]);
 function removeApprovedStageDeclarations(path, source){
+  if(path===root+'assets/styles/tokens/design-tokens.css')return source.replace(/^([ \t]*)(--v1-gift-[\w-]+):\s*(#[\da-f]{6});[ \t]*$/gim,
+    (line,indent,name,value)=>v1GiftTokens.get(name)===value.toLowerCase()?indent+name+': var(--approved-v1-gift-color);':line);
   if(path!==v2Root+'tokens/stage-v2.css'&&path!==v3Root+'tokens/stage-v2.css')return source;
   return source.replace(/^([ \t]*)(--v2-stage-[\w-]+):\s*(#[\da-f]{6});[ \t]*$/gim,
     (line,indent,name,value)=>(stageTokens.get(name) ?? packStageTokens.get(name))===value.toLowerCase()?indent+name+': var(--approved-stage-color);':line);
