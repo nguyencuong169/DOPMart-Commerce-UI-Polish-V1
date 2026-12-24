@@ -342,9 +342,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/components/home/HeroBanner.vue": {
-    "mtime": 1798071309.3533356,
-    "seen": 1798082589.5821202,
-    "ast_hash": "9b597bf815b2818b1b34ed0eb543a606",
+    "mtime": 1798085257.1643617,
+    "seen": 1798085337.3596656,
+    "ast_hash": "e39d4b3e4829c3022cad1fbc88984bf3",
     "semantic_hash": ""
   },
   "apps/storefront/src/components/home/PromoCarousel.vue": {
@@ -366,9 +366,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/data/homeData.ts": {
-    "mtime": 1798071309.3544831,
-    "seen": 1798082589.5821698,
-    "ast_hash": "8378757811a0fcb8a6d2ab45e9a0bc94",
+    "mtime": 1798084844.8813019,
+    "seen": 1798085093.0232165,
+    "ast_hash": "e6b813675955a995f9808929b54feb0b",
     "semantic_hash": ""
   },
   "apps/storefront/src/layouts/DefaultLayout.vue": {
@@ -834,15 +834,15 @@
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/hero.spec.ts": {
-    "mtime": 1798071309.3662868,
-    "seen": 1798082589.5824957,
-    "ast_hash": "df88d057701d0138221ec60a5f83b915",
+    "mtime": 1798085543.635287,
+    "seen": 1798085590.4945753,
+    "ast_hash": "d160871784559edf465ac6bc10eba4ba",
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/navigation.spec.ts": {
-    "mtime": 1798071309.3662868,
-    "seen": 1798082589.5825016,
-    "ast_hash": "22649af8603a9ba5011568be88927416",
+    "mtime": 1798084886.4235206,
+    "seen": 1798085093.0234718,
+    "ast_hash": "bb005c40d9c875a97fb6a11558bfa73b",
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/polish.spec.ts": {
@@ -7950,9 +7950,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles-v2/layouts/color-stage-shell.css": {
-    "mtime": 1798071309.3210886,
-    "seen": 1798082589.5794578,
-    "ast_hash": "becc6dc4a7da7d1d2999617bc9158662",
+    "mtime": 1798084844.8813019,
+    "seen": 1798085093.0228214,
+    "ast_hash": "1f0035e90ec373ed4144ea9df78d8bb0",
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles-v2/layouts/footer-navigation.css": {
@@ -8244,9 +8244,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles-v2/sfc/components/home/HeroBanner.css": {
-    "mtime": 1798071309.3297272,
-    "seen": 1798082589.5795348,
-    "ast_hash": "8d016cda3e90344ba8a390cbc31b230d",
+    "mtime": 1798085257.3899696,
+    "seen": 1798085337.3537598,
+    "ast_hash": "e04d62166729b8f5c0d91bf1c029ee7c",
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles-v2/sfc/components/home/PromoCarousel.css": {
@@ -8424,9 +8424,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles-v3/layouts/color-stage-shell.css": {
-    "mtime": 1798071309.333975,
-    "seen": 1798082589.5795777,
-    "ast_hash": "9e00d4fa2583baf8eb32f3754f759a68",
+    "mtime": 1798084844.8813019,
+    "seen": 1798085093.0229638,
+    "ast_hash": "bf1392fe352f76ac44e8d8302be7095c",
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles-v3/layouts/footer-navigation.css": {
@@ -8754,9 +8754,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles-v3/sfc/components/home/HeroBanner.css": {
-    "mtime": 1798071309.3431067,
-    "seen": 1798082589.5796666,
-    "ast_hash": "d9f4f73417a5bc898137348bf317c734",
+    "mtime": 1798085257.3901267,
+    "seen": 1798085337.353962,
+    "ast_hash": "c7b52630237ff30c6c561486cf212345",
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles-v3/sfc/components/home/PromoCarousel.css": {
@@ -9453,6 +9453,12 @@
     "mtime": 1798081926.6449258,
     "seen": 1798082589.5824938,
     "ast_hash": "40bd5d2a012f3568cf8af75c04364cde",
+    "semantic_hash": ""
+  },
+  "apps/storefront/tests/e2e/hero-knockout.spec.ts": {
+    "mtime": 1798085257.3903158,
+    "seen": 1798085337.3605363,
+    "ast_hash": "a9a115c18ccd7c92874a09bd5255a389",
     "semantic_hash": ""
   },
   "package-lock.json": {

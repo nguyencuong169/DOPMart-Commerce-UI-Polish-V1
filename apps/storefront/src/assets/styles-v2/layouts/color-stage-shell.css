@@ -129,7 +129,7 @@
   --campaign-masthead-ink: var(--hero-tone-dark);
   --campaign-muted: var(--v2-stage-cream);
 }
-[data-storefront-design="v2"] #hero-section:is([data-theme="value"],[data-theme="break"]) .campaign-title {color:var(--v2-stage-cream);}
+[data-storefront-design="v2"] #hero-section:is([data-theme="value"],[data-theme="break"]) .campaign-title {color:var(--campaign-copy);}
 [data-storefront-design="v2"] #hero-section:is([data-theme="value"],[data-theme="break"]) .campaign-cta {
   background:var(--hero-tone-cta); color:var(--hero-tone-cta-ink);
 }

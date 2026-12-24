@@ -11,7 +11,7 @@ test('homepage has one category navigation and a campaign-colored masthead that 
   await expect(page.locator('.commerce-discovery, .commerce-menu')).toHaveCount(0);
   await expect(page.locator('#categories-bar')).toBeVisible();
   const colors: string[] = [];
-  for (const [index, theme] of ['brand', 'value', 'break'].entries()) {
+  for (const [index, theme] of ['brand', 'break', 'value'].entries()) {
     if(await hero.locator('.campaign-tab').nth(index).isVisible()) await hero.locator('.campaign-tab').nth(index).click();
     else if(index) await hero.getByRole('button',{name:'Slide sau',exact:true}).click();
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));

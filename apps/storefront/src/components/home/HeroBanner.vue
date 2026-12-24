@@ -204,8 +204,8 @@ onUnmounted(() => {
               </p>
               <p v-else class="campaign-eyebrow">{{ slide.eyebrow }}</p>
               <h1 class="campaign-title" :aria-label="slide.id === 'brand' ? 'Small Money – Big Happy' : undefined">
-                <span>{{ slide.title }}</span>
-                <span class="campaign-accent">{{ slide.accent }}</span>
+                <span class="campaign-title-primary">{{ slide.title }}</span>
+                <span class="campaign-accent"><span class="campaign-accent-text">{{ slide.accent }}</span></span>
               </h1>
               <p class="campaign-description">{{ slide.description }}</p>
               <button class="campaign-cta" type="button" @click="primary">
@@ -215,7 +215,7 @@ onUnmounted(() => {
             </div>
             <div class="campaign-signature">
               <p class="campaign-philosophy">
-                <span>Ở nhà có vợ</span><span class="campaign-philosophy-separator" aria-hidden="true">–</span><strong>Ở công ty có DOP</strong>
+                <span class="campaign-philosophy-prefix">Ở nhà có vợ –</span><strong class="campaign-philosophy-highlight">Ở công ty có DOP</strong>
               </p>
               <p class="campaign-note">{{ slide.note }}</p>
             </div>
@@ -444,6 +444,7 @@ onUnmounted(() => {
   animation: campaign-burst-drift 7s ease-in-out infinite alternate;
 }
 .campaign-burst--value {
+  max-width: none; /* Keep the original orbit centered despite the global img width cap. */
   inset: -3% -7% -5%;
   width: 114%;
   height: 108%;
@@ -686,4 +687,137 @@ onUnmounted(() => {
   .campaign-droplet { opacity: .75; }
   .campaign-hero button, .campaign-cta svg { transition: none; }
 }
+
+/* === Option 3A: Knockout Tape Typography & Per-Slide Flavor Palette === */
+#hero-section.campaign-hero {
+  --hero-ko-bg: color-mix(in srgb, var(--campaign-deep) 78%, var(--commerce-ink));
+  --hero-ko-text: var(--campaign-accent);
+  --hero-ko-border: var(--campaign-accent);
+  --hero-ko-shadow: var(--campaign-accent);
+  --hero-eyebrow-bg: var(--campaign-muted);
+  --hero-eyebrow-text: var(--campaign-deep);
+  --hero-eyebrow-shadow: color-mix(in srgb, var(--campaign-deep) 65%, var(--commerce-ink));
+  --hero-pill-bg: color-mix(in srgb, var(--campaign-deep) 56%, transparent);
+  --hero-pill-border: color-mix(in srgb, var(--campaign-accent) 58%, transparent);
+  --hero-pill-hl-bg: var(--campaign-accent);
+  --hero-pill-hl-text: color-mix(in srgb, var(--campaign-deep) 78%, var(--commerce-ink));
+}
+#hero-section.campaign-hero[data-theme="value"] {
+  --hero-ko-bg: color-mix(in srgb, var(--campaign-deep) 60%, var(--commerce-ink));
+  --hero-ko-text: var(--campaign-muted);
+  --hero-ko-border: color-mix(in srgb, var(--campaign-accent) 72%, var(--campaign-light));
+  --hero-ko-shadow: var(--hero-ko-border);
+  --hero-eyebrow-bg: var(--campaign-muted);
+  --hero-eyebrow-text: var(--campaign-deep);
+  --hero-eyebrow-shadow: color-mix(in srgb, var(--campaign-deep) 60%, var(--commerce-ink));
+  --hero-pill-bg: color-mix(in srgb, var(--hero-ko-bg) 56%, transparent);
+  --hero-pill-border: color-mix(in srgb, var(--hero-ko-border) 58%, transparent);
+  --hero-pill-hl-bg: var(--hero-ko-border);
+  --hero-pill-hl-text: var(--hero-ko-bg);
+}
+#hero-section.campaign-hero[data-theme="break"] {
+  --hero-ko-bg: color-mix(in srgb, var(--pantry-green) 74%, var(--commerce-ink));
+  --hero-ko-text: color-mix(in srgb, var(--campaign-accent) 62%, var(--commerce-paper));
+  --hero-ko-border: color-mix(in srgb, var(--campaign-accent) 78%, var(--commerce-paper));
+  --hero-ko-shadow: var(--hero-ko-border);
+  --hero-eyebrow-bg: var(--commerce-paper);
+  --hero-eyebrow-text: var(--hero-ko-bg);
+  --hero-eyebrow-shadow: color-mix(in srgb, var(--hero-ko-bg) 52%, transparent);
+  --hero-pill-bg: color-mix(in srgb, var(--hero-ko-bg) 68%, transparent);
+  --hero-pill-border: color-mix(in srgb, var(--hero-ko-border) 58%, transparent);
+  --hero-pill-hl-bg: var(--hero-ko-border);
+  --hero-pill-hl-text: var(--hero-ko-bg);
+}
+#hero-section.campaign-hero .campaign-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  max-width: 100%;
+  padding: 5px 11px;
+  border-radius: 5px;
+  background: var(--hero-eyebrow-bg);
+  color: var(--hero-eyebrow-text);
+  box-shadow: 3px 3px 0 var(--hero-eyebrow-shadow);
+  letter-spacing: 0.1em;
+  line-height: 1.25;
+}
+#hero-section.campaign-hero .campaign-title {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--campaign-copy);
+  line-height: 1.06;
+  letter-spacing: -0.025em;
+}
+#hero-section.campaign-hero .campaign-title-primary {
+  display: inline-block;
+  color: var(--campaign-copy);
+}
+#hero-section.campaign-hero .campaign-accent {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 4px 18px 8px;
+  border-radius: 11px;
+  border: 2px solid var(--hero-ko-border);
+  background: var(--hero-ko-bg);
+  color: var(--hero-ko-text);
+  box-shadow: 6px 6px 0 var(--hero-ko-shadow);
+  transform: skewX(-5deg);
+  text-shadow: none;
+  margin-inline-start: 2px;
+}
+#hero-section.campaign-hero .campaign-accent-text {
+  display: inline-block;
+  transform: skewX(5deg);
+}
+#hero-section.campaign-hero .campaign-philosophy {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  width: fit-content;
+  max-width: 100%;
+  gap: 0;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--hero-pill-bg);
+  border: 1.5px solid var(--hero-pill-border);
+}
+#hero-section.campaign-hero .campaign-philosophy-prefix {
+  padding: 6px 10px 6px 13px;
+  color: var(--campaign-muted);
+  white-space: nowrap;
+}
+#hero-section.campaign-hero .campaign-philosophy-highlight {
+  padding: 6px 13px;
+  background: var(--hero-pill-hl-bg);
+  color: var(--hero-pill-hl-text);
+  font-weight: 900;
+  white-space: nowrap;
+}
+#hero-section.campaign-hero[data-theme="break"] .campaign-cta {
+  color: var(--hero-ko-bg);
+}
+@media (max-width: 767px) {
+  #hero-section.campaign-hero .campaign-eyebrow {
+    padding: 4px 9px;
+    box-shadow: 2px 2px 0 var(--hero-eyebrow-shadow);
+  }
+  #hero-section.campaign-hero .campaign-title {
+    gap: 6px;
+  }
+  #hero-section.campaign-hero .campaign-accent {
+    padding: 3px 13px 6px;
+    border-radius: 8px;
+    box-shadow: 4px 4px 0 var(--hero-ko-shadow);
+  }
+  #hero-section.campaign-hero .campaign-philosophy-prefix {
+    padding: 5px 8px 5px 10px;
+  }
+  #hero-section.campaign-hero .campaign-philosophy-highlight {
+    padding: 5px 10px;
+  }
+}
+
 </style>
