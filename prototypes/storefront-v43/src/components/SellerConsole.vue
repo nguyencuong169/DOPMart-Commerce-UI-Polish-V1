@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { onMounted, onBeforeUnmount } from 'vue';
+import { onMounted, onBeforeUnmount, ref } from 'vue';
 import { useSellerDesktopWorkspace } from '../../../../apps/storefront/src/composables/useSellerDesktopWorkspace';
+import SellerRulesDialog from '../../../../apps/storefront/src/components/seller/SellerRulesDialog.vue';
 import SellerDiscardDialog from '../../../../apps/storefront/src/components/seller/SellerDiscardDialog.vue';
 import SellerVoucherList from '../../../../apps/storefront/src/components/seller/SellerVoucherList.vue';
 import SellerWorkspaceHeader from '../../../../apps/storefront/src/components/seller/SellerWorkspaceHeader.vue';
@@ -19,6 +20,7 @@ const props = defineProps<{ request: SellerRequest; apiBase: string; linkedOrder
 const emit = defineEmits<{ expired: [] }>();
 const imageUrl = (raw: unknown, kind: 'logo' | 'product') => sellerArtworkUrl(raw,kind,props.apiBase);
 const seller = useSellerConsole(props.request, expire, () => props.linkedOrder);
+const rulesDialog = ref<InstanceType<typeof SellerRulesDialog>>();
 const { confirmLeave, discardConsoleDrafts, refreshVoucherUsage, voucherUsageBusy, voucherUsageFailed, discardAction, keepDraft, discardDraft, requestCloseDraft, reloadSeller, importOpen, importText, importBusy, importError, importPreview, startImport, downloadImportTemplate, downloadImportDrafts, draftExportPart, draftExportParts, importTextChanged, previewImportPaste, previewImportFile, commitImport,
     data,categories,orderPane,orderGroups,selectOrderPane,productSearch,productState,filteredProducts,history,historyPages,historyBusy,historyError,historySearch,historyQuery,loadHistory,searchHistory,queue,focusedOrderId,linkedOrderMissing,tab,loading,saving,error,notice,needsRefresh,shop,canOperate,canSeeOrders,ownerPaused,profile,productDraft,stockProduct,
     voucherDraft,orderAction,stock,load,clearDrafts,selectSection,saveProfile,editProduct,editStock,addUnit,
@@ -44,6 +46,7 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
 
 <template>
 <div class="seller-console" :aria-busy="loading || saving">
+    <SellerRulesDialog ref="rulesDialog" :ready="Boolean(data) && !loading && !needsRefresh" :registered="Boolean(shop)" />
     <SellerDiscardDialog :open="Boolean(discardAction)" @keep="keepDraft" @discard="discardDraft" />
   <StatusMessage v-if="error && !desktopEditor" tone="error">{{ error }}</StatusMessage>
   <StatusMessage v-if="notice" tone="success">{{ notice }}</StatusMessage>
@@ -54,9 +57,9 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
   </div>
 
   <template v-if="data">
-    <SellerWorkspaceHeader v-if="shop" in-drawer :name="shop?.name" :logo="imageUrl(shop?.logoPath, 'logo')"
+    <SellerWorkspaceHeader in-drawer :name="shop?.name" :logo="imageUrl(shop?.logoPath, 'logo')"
       :status="shop?.status" :paused="shop?.ownerPaused" :can-operate="canOperate" :can-see-orders="canSeeOrders"
-      :saving="saving" :active="tab" :pending="queue?.pending ?? 0" @navigate="selectSection" />
+      :saving="saving" :active="tab" :pending="queue?.pending ?? 0" @navigate="selectSection" @rules="rulesDialog?.showRules()" />
 
     <section v-if="tab === 'profile'" class="content-card seller-panel">
       <div class="seller-heading">

@@ -15,15 +15,15 @@ const props = defineProps<{
   pending: number;
   inDrawer?: boolean;
 }>();
-const emit = defineEmits<{ navigate: [section: Section] }>();
+const emit = defineEmits<{ navigate: [section: Section]; rules: [] }>();
 const sections = computed(() => sellerSections.filter(item => props.canOperate || ['profile','orders','statistics'].includes(item.id)));
 const label = computed(() => props.status === 'ACTIVE' && props.paused ? 'Tạm ngưng nhận đơn' : sellerStatus[props.status ?? ''] || 'Chưa xác định');
 </script>
 
 <template>
   <header class="seller-workspace-chrome">
-    <div v-if="name" class="seller-mast">
-      <div class="seller-mast-identity">
+    <div class="seller-mast">
+      <div v-if="name" class="seller-mast-identity">
         <img v-if="logo" :src="logo" alt="" width="38" height="38" />
         <span v-else class="seller-mast-placeholder" aria-hidden="true">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65"><path d="M4 11v9h16v-9M3 11l2-6h14l2 6M3 11c0 3 4 3 4 0 0 3 5 3 5 0 0 3 5 3 5 0 0 3 4 3 4 0M10 20v-5h4v5"/></svg>
@@ -33,11 +33,17 @@ const label = computed(() => props.status === 'ACTIVE' && props.paused ? 'Tạm 
           <component :is="inDrawer ? 'h2' : 'h1'">{{ name }}</component>
         </div>
       </div>
-      <span class="seller-mast-status" :data-active="status === 'ACTIVE' && !paused">
-        <span aria-hidden="true" />{{ label }}
-      </span>
+      <h1 v-else-if="!inDrawer" class="seller-mast-empty-title">Gian hàng của tôi</h1>
+      <div class="seller-mast-actions">
+        <span v-if="name" class="seller-mast-status" :data-active="status === 'ACTIVE' && !paused">
+          <span aria-hidden="true" />{{ label }}
+        </span>
+        <button type="button" class="seller-rules-link seller-use-button" aria-haspopup="dialog" @click="emit('rules')">
+          <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg>
+          Nội quy gian hàng
+        </button>
+      </div>
     </div>
-    <h1 v-else class="seller-mast">Gian hàng của tôi</h1>
     <nav v-if="canSeeOrders" class="seller-workspace-tabs" aria-label="Quản lý gian hàng">
       <button v-for="section in sections" :key="section.id" type="button" :aria-label="section.label"
         :aria-pressed="active === section.id" :disabled="saving" @click="emit('navigate', section.id)">

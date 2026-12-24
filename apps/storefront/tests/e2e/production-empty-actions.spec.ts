@@ -42,6 +42,9 @@ for (const design of ['v1', 'v3']) {
     await page.goto('/partner-stores?ui=' + design);
     await page.locator('.partner-market').getByRole('link', { name: 'Đăng ký gian hàng' }).click();
     await expect(page).toHaveURL(/\/my-store$/);
+    const welcome = page.getByRole('dialog', { name: 'Chào mừng chủ gian hàng!' });
+    await expect(welcome).toBeVisible();
+    await welcome.getByRole('button', { name: 'Đã hiểu, tiếp tục' }).click();
     await expect(page.getByRole('heading', { name: 'Đăng ký gian hàng liên kết' })).toBeVisible();
   });
 

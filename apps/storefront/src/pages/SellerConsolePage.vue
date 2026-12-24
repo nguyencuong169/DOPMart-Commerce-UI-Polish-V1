@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useSellerDesktopWorkspace } from '../composables/useSellerDesktopWorkspace';
+import SellerRulesDialog from '../components/seller/SellerRulesDialog.vue';
 import SellerDiscardDialog from '../components/seller/SellerDiscardDialog.vue';
 import SellerVoucherList from '../components/seller/SellerVoucherList.vue';
 import SellerWorkspaceHeader from '../components/seller/SellerWorkspaceHeader.vue';
@@ -11,7 +12,7 @@ import BreadcrumbTrail from '../components/common/BreadcrumbTrail.vue';
 import CustomerNav from '../components/common/CustomerNav.vue';
 import { request, connected } from '../services/customer';
 import { onBeforeRouteLeave, useRouter, useRoute } from 'vue-router';
-import { watch } from 'vue';
+import { ref, watch } from 'vue';
 import { auth } from '../stores/auth';
 import { sellerArtworkUrl } from '../utils/sellerArtwork';
 import { resolveApiBaseUrl } from '../utils/apiBase';
@@ -22,6 +23,7 @@ const router=useRouter(), route=useRoute();
 watch(connected,value=>{if(!value)void router.replace({name:'login',query:{redirect:route.fullPath}});});
 const imageUrl = (raw: unknown, kind: 'logo' | 'product') => sellerArtworkUrl(raw, kind, resolveApiBaseUrl(import.meta.env.VITE_API_BASE_URL));
 const seller = useSellerConsole(request, undefined, () => route.name === 'seller' ? route.query.order : null);
+const rulesDialog = ref<InstanceType<typeof SellerRulesDialog>>();
 const { confirmLeave, refreshVoucherUsage, voucherUsageBusy, voucherUsageFailed, discardAction, keepDraft, discardDraft, requestCloseDraft, reloadSeller, importOpen, importText, importBusy, importError, importPreview, startImport, downloadImportTemplate, downloadImportDrafts, draftExportPart, draftExportParts, importTextChanged, previewImportPaste, previewImportFile, commitImport,
     data,categories,orderPane,orderGroups,selectOrderPane,productSearch,productState,filteredProducts,history,historyPages,historyBusy,historyError,historySearch,historyQuery,loadHistory,searchHistory,queue,focusedOrderId,linkedOrderMissing,tab,loading,saving,error,notice,needsRefresh,shop,canOperate,canSeeOrders,ownerPaused,profile,productDraft,stockProduct,
     voucherDraft,orderAction,stock,load,clearDrafts,selectSection,saveProfile,editProduct,editStock,addUnit,
@@ -44,10 +46,11 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
       <div class="customer26-layout">
         <CustomerNav current="seller" />
 <div class="seller-console" :aria-busy="loading || saving">
+    <SellerRulesDialog ref="rulesDialog" :ready="Boolean(data) && !loading && !needsRefresh" :registered="Boolean(shop)" />
     <SellerDiscardDialog :open="Boolean(discardAction)" @keep="keepDraft" @discard="discardDraft" />
     <SellerWorkspaceHeader :name="shop?.name" :logo="imageUrl(shop?.logoPath, 'logo')"
       :status="shop?.status" :paused="shop?.ownerPaused" :can-operate="canOperate" :can-see-orders="canSeeOrders"
-      :saving="saving" :active="tab" :pending="queue?.pending ?? 0" @navigate="selectSection" />
+      :saving="saving" :active="tab" :pending="queue?.pending ?? 0" @navigate="selectSection" @rules="rulesDialog?.showRules()" />
   <p v-if="error && !desktopEditor" class="seller-error" role="alert">{{ error }}</p>
   <p v-if="notice" class="seller-note" role="status">{{ notice }}</p>
   <p v-if="linkedOrderMissing" id="seller-order-link-fallback" class="seller-order-link" tabindex="-1" role="status">Không tìm thấy đơn được liên kết trong danh sách của bạn.</p>
