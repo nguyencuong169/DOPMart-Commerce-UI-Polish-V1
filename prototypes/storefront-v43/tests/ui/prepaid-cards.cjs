@@ -93,19 +93,132 @@ async function purchase(browser){
  await page.getByRole('radio',{name:'Gửi tặng'}).check()
  await button(page,'Gửi yêu cầu mua thẻ').click()
  await button(page,'Kiểm tra lại yêu cầu').click()
- await page.getByText('purchase-pending-2093',{exact:true}).waitFor()
+ await page.getByText('#ING-2093',{exact:true}).waitFor()
  assert.deepEqual(posts[1],posts[0])
+ await page.locator('.v43-prepaid-request-notice').getByText('280.000đ',{exact:true}).waitFor()
+ await page.locator('.v43-prepaid-request-notice').getByRole('button',{name:'Sao chép mã yêu cầu'}).waitFor()
  assert.equal(posts[0].mode,'gift');assert.equal(posts[0].planId,'plan-300000')
- assert.equal(await page.getByRole('button',{name:'Sao chép link nhận thẻ'}).count(),0)
+ assert.equal(await page.getByRole('button',{name:'Gửi quà'}).count(),0)
  await shot(page,'v43-1440-the-tra-truoc')
  await page.close()
 }
-async function checkout(browser,width,includeSeller){
+
+async function realtimeGift(browser,width){
+ const page=await browser.newPage({viewport:{width,height:width<800?844:900},isMobile:width<800,hasTouch:width<800,reducedMotion:'reduce'})
+ page.setDefaultTimeout(8000)
+ await page.addInitScript(()=>{
+  localStorage.setItem('dop_customer_access_token','buyer-token')
+  Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async value=>{window.__qaCopied=value}}})
+ })
+ let approved=false, purchases=[], walletLoads=0, notices=[], cardBalance=200000
+ const posts=[]
+ const purchaseId='purchase-focus-200',cardId='card-focus-200',notice={id:'notice-gift',kind:'prepaid',title:'Thẻ quà tặng đã được cấp',body:'Mệnh giá 200.000đ. Đã xác nhận 190.000đ. Chỉ chia sẻ liên kết với người nhận.',href:'/prepaid?purchase='+purchaseId,createdAt:new Date().toISOString(),readAt:null}
+ await page.route('**/uploads/**',r=>r.fulfill({status:204}))
+ await page.route('**/api/**',async r=>{
+  const path=new URL(r.request().url()).pathname
+  let body=[]
+  if(path.endsWith('/plans'))body=data
+  if(path.endsWith('/notifications/events'))return r.fulfill({status:200,contentType:'text/event-stream',body:'data: {"kind":"sync"}\n\n'})
+  if(path.endsWith('/notifications'))body={items:notices,unreadCount:notices.length}
+  if(path.includes('/notifications/')&&path.endsWith('/read'))body={ok:true}
+  if(path.endsWith('/prepaid/purchases')){
+   const sent=r.request().postDataJSON()
+   posts.push(sent)
+   const requestId=posts.length===1?purchaseId:'purchase-another-20'+posts.length
+   body={id:requestId,planId:sent.planId,name:'Thẻ DOP 200k',createdAt:new Date().toISOString(),status:'PENDING',faceValue:200000,price:190000,mode:sent.mode,claimed:false,expiresAt:'2027-12-25T00:00:00Z'}
+   purchases.unshift(body)
+  }
+  if(path.includes('/prepaid/purchases/')&&path.endsWith('/cancel')){
+   const id=path.split('/').at(-2)
+   purchases=purchases.map(p=>p.id===id?{...p,status:'CANCELLED'}:p)
+   body={ok:true}
+  }
+  if(path.endsWith('/prepaid')){
+   walletLoads++
+   body={purchases:approved?purchases.map(p=>p.id===purchaseId?({...p,status:'CONFIRMED',claimCode:gift}):p):purchases,
+    cards:approved?[{...demoCard,id:cardId,balance:cardBalance,faceValue:200000}]:[],
+    entries:approved?[{id:'debit-fixture',cardId,orderId:'order-fixture',kind:'DEBIT',amount:-143750,balanceAfter:56250,createdAt:new Date().toISOString()}]:[]}
+  }
+  if(path.endsWith('/orders'))body=[{id:'order-fixture',status:'pending',subtotal:170000,total:170000,amountDue:26250,prepaidAmount:143750,createdAt:new Date().toISOString(),items:[],combos:[],sellerOrders:[]}]
+  return r.fulfill({json:body})
+ })
+ await open(page,'the-tra-truoc')
+ await page.getByRole('button',{name:/Thẻ 200k.*200/}).click()
+ await page.getByRole('radio',{name:'Gửi tặng'}).check()
+ await button(page,'Gửi yêu cầu mua thẻ').click()
+ const latest=page.locator('.v43-prepaid-request-notice')
+ await latest.getByText('190.000đ',{exact:true}).waitFor()
+ await latest.getByRole('button',{name:'Sao chép mã yêu cầu'}).click()
+ assert.equal(await page.evaluate(()=>window.__qaCopied),purchaseId)
+ assert.equal(await button(page,'Gửi yêu cầu mua thẻ').count(),0,'purchase form is replaced')
+ assert.equal(await page.getByRole('heading',{name:'Chọn mệnh giá'}).count(),0)
+ assert.equal(await page.locator('#v43-purchase-'+purchaseId).count(),1,'request rendered once')
+ assert.equal(await page.getByText(purchaseId,{exact:true}).count(),0,'show only short ID')
+ assert.equal(posts.length,1)
+ await shot(page,'v43-'+width+'-pending-200')
+ // Persist the workflow across a real reload, without replaying the purchase POST.
+ await page.reload()
+ await latest.getByText('190.000đ',{exact:true}).waitFor()
+ assert.equal(await button(page,'Gửi yêu cầu mua thẻ').count(),0)
+ assert.equal(posts.length,1)
+ assert.equal(await page.getByRole('button',{name:'Gửi quà',exact:true}).count(),0)
+ const previousWalletLoads=walletLoads
+ approved=true;notices=[notice];cardBalance=56250
+ // The finite SSE fixture reconnects and emits another authenticated sync.
+ // No manual Cập nhật click or reload allowed before this assertion.
+ await button(page,'Gửi quà').waitFor()
+ assert.ok(walletLoads>previousWalletLoads)
+ assert.equal(await page.getByText(gift,{exact:false}).count(),0,'claim secret must not be rendered')
+ await button(page,'Gửi quà').click()
+ assert.match(await page.evaluate(()=>window.__qaCopied),/#nhan-the\?ma=purchase-fixture\.a{43}$/)
+ await page.getByText('Còn 56.250đ',{exact:true}).waitFor()
+ await page.locator('.v43-prepaid-ledger-row').scrollIntoViewIfNeeded()
+ await shot(page,'v43-'+width+'-wallet-synced')
+ // Only a deliberate start-new action can create another request.
+ await button(page,'Tạo yêu cầu khác').click()
+ await page.getByRole('button',{name:/Thẻ 200k.*200/}).click()
+ await button(page,'Gửi yêu cầu mua thẻ').click()
+ await latest.getByText('190.000đ',{exact:true}).waitFor()
+ assert.equal(posts.length,2)
+ assert.notEqual(posts[1].key,posts[0].key)
+ assert.equal(await page.locator('#v43-purchase-'+purchaseId).count(),1)
+ await latest.getByRole('button',{name:'Hủy yêu cầu',exact:true}).click()
+ await latest.getByRole('button',{name:'Xác nhận hủy yêu cầu',exact:true}).click()
+ await latest.getByText('Đã hủy',{exact:true}).waitFor()
+ assert.equal(await latest.getByRole('button',{name:/Sao chép mã yêu cầu/}).count(),0)
+ await button(page,'Tạo yêu cầu khác').click()
+ await page.getByRole('button',{name:/Thẻ 200k.*200/}).click()
+ await button(page,'Gửi yêu cầu mua thẻ').click()
+ await latest.getByText('190.000đ',{exact:true}).waitFor()
+ purchases=purchases.map(p=>p.id==='purchase-another-203'?{...p,status:'EXPIRED'}:p)
+ await latest.getByText('Hết hạn thanh toán',{exact:true}).waitFor()
+ assert.equal(await latest.getByRole('button',{name:/Sao chép mã yêu cầu/}).count(),0)
+ assert.equal(posts.length,3)
+ // Exact route works by clicking the actual notice from the home bell.
+ await open(page,'trang-chu')
+ await page.getByRole('button',{name:/Thông báo/}).first().click()
+ const financial=page.locator('.notification-financial-lines')
+ await financial.getByText('200.000đ',{exact:true}).waitFor()
+ assert.equal(await financial.locator('b').count(),2)
+ assert.ok(await financial.locator('p').count()>=3)
+ await shot(page,'v43-'+width+'-financial-notification')
+ await page.getByRole('link',{name:/Xem thẻ trả trước: Thẻ quà tặng đã được cấp/}).click()
+ await page.locator('#v43-purchase-'+purchaseId+'[data-focused]').waitFor()
+ assert.equal(new URL(page.url()).hash,'#the-tra-truoc?purchase='+purchaseId)
+ // A native direct card URL uses the same strict parser.
+ await open(page,'the-tra-truoc?card='+cardId)
+ await page.locator('#v43-card-'+cardId+'[data-focused]').waitFor()
+ await page.getByRole('link',{name:/Xem đơn #/}).click()
+ await page.waitForURL('**/#don-hang/order-fixture')
+ await page.close()
+}
+
+async function checkout(browser,width,includeSeller,coverDop=false){
  const page=await browser.newPage({viewport:{width,height:844},isMobile:width<800,hasTouch:width<800,reducedMotion:'reduce'})
  page.setDefaultTimeout(8000)
  const posted=[],quotes=[]
  let shouldDropOptOut=false
- const balance=includeSeller?70000:200000,eligible=85000,total=includeSeller?115000:85000
+ const balance=includeSeller&&!coverDop?70000:200000,eligible=85000,total=includeSeller?115000:85000
  const lines=includeSeller?[isDop,isSeller]:[isDop]
  await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','buyer-token'))
  await page.route('**/uploads/**',r=>r.fulfill({status:204}))
@@ -140,9 +253,11 @@ async function checkout(browser,width,includeSeller){
  let toggle=page.getByRole('switch',{name:'Dùng số dư thẻ trả trước',exact:true})
  await toggle.waitFor()
  assert.equal(await toggle.getAttribute('aria-checked'),'true')
- await page.getByText(includeSeller?'Thanh toán khi nhận hàng':'Đã đủ số dư thẻ · Không thu khi giao',{exact:true}).waitFor()
- assert.match(await page.locator('#drawer .dialog-foot .grand b').innerText(),includeSeller?/^45[.\s]000đ$/:/^0đ$/)
- await shot(page,'v43-'+width+'-thanh-toan')
+ const expectedCod=total-Math.min(balance,eligible)
+ await page.getByText(includeSeller?'Thẻ trả trước + COD · Thu '+expectedCod.toLocaleString('vi-VN')+'đ khi giao':'Thanh toán đủ bằng thẻ · Không thu khi giao',{exact:true}).waitFor()
+ if(includeSeller)assert.equal(await page.getByText('Không thu khi giao',{exact:false}).count(),0,'partner COD remains due even if card covers DOP subtotal')
+ assert.equal(await page.locator('#drawer .dialog-foot .grand b').innerText(),expectedCod.toLocaleString('vi-VN')+'đ')
+ await shot(page,'v43-'+width+'-thanh-toan'+(coverDop?'-cover-dop':''))
  if(includeSeller){
   shouldDropOptOut=true
   await toggle.click()
@@ -171,8 +286,11 @@ async function checkout(browser,width,includeSeller){
   for(const [label,run] of [
    ['signed-out gift → registration after reload → claim',()=>registerGift(browser)],
    ['pending purchase and same-key retry',()=>purchase(browser)],
+   ['realtime gift approval, private copy, new/cancel/expiry, notification and ledger links mobile',()=>realtimeGift(browser,390)],
+   ['same gift workflow desktop',()=>realtimeGift(browser,1440)],
    ['mixed basket with opt-out/re-enable',()=>checkout(browser,390,true)],
    ['fully-covered DOP checkout',()=>checkout(browser,320,false)],
+   ['mixed basket covered DOP subtotal, partner still COD',()=>checkout(browser,1440,true,true)],
   ]){await run();console.log('PASS',label)}
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

@@ -37,6 +37,7 @@ import SectionHubPage from '../pages/SectionHubPage.vue'
 import VoucherPage from '../pages/VoucherPage.vue'
 import PrepaidPage from '../pages/PrepaidPage.vue'
 import PrepaidPayment from '../components/PrepaidPayment.vue'
+import { prepaidFocusFromSearch } from '../domain/notificationTarget'
 import { parsePrepaidCode, readPrepaidQuote, readPrepaidSettlement } from '../domain/prepaid'
 import { voucherStatusLabel, voucherUseLabel } from '../domain/voucherCatalog'
 import { groupSections } from './routes'
@@ -172,7 +173,9 @@ export function createNativeCommerce({api,panel,go,registerSellerLeave,deferSell
    const item=JSON.parse(sessionStorage.getItem(prepaidResumeKey)??'null')
    if(!item||!Number.isFinite(item.expires)||item.expires<Date.now())return null
    if(item.claim)return {claim:true,code:parsePrepaidCode(item.code)}
-   if(typeof item.selection?.planId==='string'&&['self','gift'].includes(item.selection.mode))return {selection:item.selection}
+   const focus=item.focus?.purchaseId?prepaidFocusFromSearch('purchase='+item.focus.purchaseId):item.focus?.cardId?prepaidFocusFromSearch('card='+item.focus.cardId):null
+   if(typeof item.selection?.planId==='string'&&['self','gift'].includes(item.selection.mode))return {selection:item.selection,focus}
+   if(focus)return {focus}
   }catch{}
   return null
  }
@@ -540,7 +543,7 @@ export function createNativeCommerce({api,panel,go,registerSellerLeave,deferSell
  }
  const subtotalRow=(personal=false)=>{
   const pricing=personal?readPrepaidQuote(quote):null
-  return pair(pricing?.applied?'Còn phải trả':'Tổng cộng',money(pricing?quote.amountDue:quote?.total??sum(chosenRows())),'price-row grand')
+  return pair(pricing?.applied?'COD cần trả':'Tổng cộng',money(pricing?quote.amountDue:quote?.total??sum(chosenRows())),'price-row grand')
  }
  async function apply(next,source='manual'){
   const value=next.trim().toUpperCase()
@@ -981,6 +984,7 @@ export function createNativeCommerce({api,panel,go,registerSellerLeave,deferSell
    recipient:draft.name,phone:draft.phone,address:draft.office,note:draft.note,pending:!!pending,
    quantity:selected.reduce((n,r)=>n+r.quantity,0),extraLines:hasPartner(selected)?0:Math.max(0,selected.length-3),
    coveredByPrepaid:!!prepaidQuote?.applied&&quote.amountDue===0,
+   amountDue:prepaidQuote?quote.amountDue:undefined, prepaidApplied:prepaidQuote?.applied,
    onEditDelivery:()=>checkout(),
   },{
    'first-item':()=>hasPartner(selected)?groupedSummaryItems(selected):selected.slice(0,3).map(purchaseItem),
@@ -1085,6 +1089,7 @@ export function createNativeCommerce({api,panel,go,registerSellerLeave,deferSell
  const orderDate=new Intl.DateTimeFormat('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',dateStyle:'medium'})
  function orderBody(o){
   const prepaid=readPrepaidSettlement(o)
+  const codRemaining=prepaid?(partlyCancelled(o)&&Number.isSafeInteger(o.remainingAmountDue)?o.remainingAmountDue:prepaid.due):null
   const standaloneItems=(o.items??[]).filter(i=>!i.sourceComboId)
   const itemNames=standaloneItems.map(i=>pair(i.quantity+' × '+(i.productNameAtSale||findItem(i.productId)?.name||i.productId)+(i.unitName?' · '+i.unitName:''),money((i.unitPrice??0)*i.quantity)))
   const comboNames=(o.combos??[]).map(i=>pair(i.quantity+' × '+i.name,money(i.unitPrice*i.quantity)))
@@ -1110,10 +1115,10 @@ export function createNativeCommerce({api,panel,go,registerSellerLeave,deferSell
     partlyCancelled(o)?pair('Tổng phần đơn không hủy',money(remainingSettlement(o))):null,
     prepaid?pair('Thẻ DOP Mart đã dùng lúc đặt','−'+money(prepaid.applied)):null,
     o.prepaidRefunded>0?pair('Đã hoàn về thẻ',money(o.prepaidRefunded)):null,
-    prepaid&&o.status!=='cancelled'?pair(partlyCancelled(o)?'Còn phải trả':'Còn phải trả khi nhận',money(partlyCancelled(o)&&Number.isSafeInteger(o.remainingAmountDue)?o.remainingAmountDue:prepaid.due)):null]),
+    prepaid&&o.status!=='cancelled'?pair('COD cần trả',money(codRemaining),'price-row grand'):null]),
    sellerReceiptBreakdown(o),
    o.address?h('section',{class:'content-card stack'},[h('h3','Giao hàng'),h('div',{class:'customer-delivery-grid'},[h('p',{class:'customer-delivery-recipient'},[o.recipient,o.phone].filter(Boolean).join(' · ')),h('p',{class:'customer-delivery-address'},o.address)]),o.note?h('p',o.note):null]):null,
-   h('p',{class:'help'},o.status==='cancelled'?'Không cần thanh toán.':'Thanh toán khi nhận hàng'),
+   o.status==='cancelled'?h('p',{class:'help'},'Không cần thanh toán.'):prepaid?(codRemaining===0?h('p',{class:'help'},'Thanh toán đủ bằng thẻ · Không thu khi giao'):null):h('p',{class:'help'},'Thanh toán khi nhận hàng'),
   ])
  }
  function showOrder(o,created=false,openRebuy=false){
@@ -1455,7 +1460,7 @@ export function createNativeCommerce({api,panel,go,registerSellerLeave,deferSell
    browseOffers:()=>go('shop',2),
   })
  }
- function prepaid({claim=false,code:initialCode=null,selection}={}){
+ function prepaid({claim=false,code:initialCode=null,selection,focus=null}={}){
   const giftCode=parsePrepaidCode(initialCode)??(claim?readPrepaidResume()?.code:null)
   // Native hash keeps a shareable route, never the secret once the panel opens.
   return sequence('prepaid',async current=>{
@@ -1463,22 +1468,23 @@ export function createNativeCommerce({api,panel,go,registerSellerLeave,deferSell
    const alive=()=>current()&&api.token()===owner
    const authenticatePrepaid=(mode,code,pick)=>{
     if(!alive())return
-    const draft=claim?{claim:true,code}:{selection:pick}
+    const draft=claim?{claim:true,code}:{selection:pick,...(focus?{focus}:{})}
     savePrepaidResume(draft)
     afterLogin=()=>prepaid(draft)
     return go(mode)
    }
    return render(claim?'Nhận thẻ':'Thẻ trả trước',h(PrepaidPage,{
-    key:view,authenticated:!!owner,claimPage:claim,initialCode:giftCode,selection,
+    key:view,authenticated:!!owner,sessionIdentity:api.token,claimPage:claim,initialCode:giftCode,selection,focus,
     loadPlans:api.prepaidPlans,loadWallet:api.prepaidWallet,previewClaim:api.prepaidClaimPreview,
     manageGift:api.manageGift,buy:api.prepaidBuy,claim:api.prepaidClaim,makeId,copy,
     onLogin:authenticatePrepaid,
     onOpenClaim:()=>prepaid({claim:true}),
     onOpenWallet:()=>account('wallet'),
     onOpenShop:()=>prepaid(),
+    onOpenOrder:id=>orders(id),
     onClaimResolved:()=>savePrepaidResume(null),
     onClaimDone:()=>{savePrepaidResume(null);if(alive()){void prepaid();notify('Đã nhận thẻ vào tài khoản.')}}
-   }),null,'prepaid-back',{layer:'prepaid',hash:claim?'nhan-the':'the-tra-truoc'})
+   }),null,'prepaid-back',{layer:'prepaid',hash:claim?'nhan-the':'the-tra-truoc'+(focus?.purchaseId?'?purchase='+focus.purchaseId:focus?.cardId?'?card='+focus.cardId:'')})
   })
  }
  async function account(tab='overview',linkedSellerOrder=null){

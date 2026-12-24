@@ -27,3 +27,9 @@ describe('Storefront notification destination', () => {
     '/my-store?order=a%2Fb', '/my-store?order=a%0A', '/my-store?order=a\n', '/my-store?order='+'a'.repeat(101),
   ])('rejects invalid or unrelated destination %s', href => expect(notificationDestination(href)).toBeNull());
 });
+
+
+it('allows only exact prepaid request/card destinations, never claim codes', () => {
+  for (const url of ['/prepaid', '/prepaid?purchase=qa-purchase_1', '/prepaid?card=qa-card_1']) expect(notificationDestination(url)).toBe(url);
+  for (const url of ['/prepaid?purchase=x&card=y', '/prepaid?purchase=x&claim=secret', '/prepaid?card=', '/prepaid?card=a%2Fb', '/prepaid#claim=secret', '/prepaid?card=x&card=y', '/prepaid?card=x\n']) expect(notificationDestination(url)).toBeNull();
+});

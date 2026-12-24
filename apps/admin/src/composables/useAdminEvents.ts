@@ -2,7 +2,7 @@ import { inject, provide, watch, type InjectionKey } from "vue";
 import { subscribeNotificationEvents } from "../../../realtime-notifications";
 import { connectAdminNotificationEvents } from "../auth";
 
-type AdminEvent = "sync" | "dashboard-resync" | "dashboard-orders" | "dashboard-stock" | "dashboard-finance";
+type AdminEvent = "sync" | "dashboard-resync" | "dashboard-orders" | "dashboard-stock" | "dashboard-finance" | "dashboard-prepaid";
 type Listener = (event: AdminEvent) => void;
 const key: InjectionKey<(listener: Listener) => () => void> = Symbol("adminEvents");
 
@@ -21,7 +21,7 @@ export function provideAdminEvents(session: () => { id: string; role: string } |
       () => emit("sync"),
       event => {
         if (event === "dashboard-resync" || event === "dashboard-orders" ||
-          event === "dashboard-stock" || event === "dashboard-finance") emit(event);
+          event === "dashboard-stock" || event === "dashboard-finance" || event === "dashboard-prepaid") emit(event);
       },
       { stopOnAuthError: true },
     );

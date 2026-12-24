@@ -11,6 +11,8 @@ import type { Combo, Product } from '../domain/catalog.ts'
 type ServerLine = { productId:string; unitId?:string; quantity:number; unitMultiplier?:number }
 
 export const liveSessionEvent = 'dop-v43-customer-session'
+// The bell owns the authenticated SSE connection; wallet panels share its invalidation.
+export const liveWalletEvent = 'dop-v43-wallet-refresh'
 
 export const liveApiBase = (configured?: string) => resolveApiBaseUrl(configured)
 export function liveLine(item: Product|Combo) {

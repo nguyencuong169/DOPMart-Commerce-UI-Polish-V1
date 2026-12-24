@@ -327,3 +327,14 @@
   .v2-notification-popup .notification-read { width:44px; height:44px; }
   .notification-toolbar { padding-inline:14px 8px; }
 }
+
+/* Never hide the money, remaining credit, or COD in transaction notices. */
+.v2-notification-popup .notification-row:is([data-tone='order'],[data-tone='wallet']) .notification-row-copy p {
+  display: block;
+  overflow: visible;
+  -webkit-line-clamp: unset;
+  line-clamp: unset;
+}
+
+.notification-money-line { display:block; margin-block-start:.2rem; }
+.notification-money-line b { color:var(--commerce-ink); font-weight:var(--v2-weight-bold); font-variant-numeric:tabular-nums; }

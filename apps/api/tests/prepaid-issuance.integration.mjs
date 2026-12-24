@@ -44,6 +44,46 @@ async function staff(role){
   return accessToken;
 }
 const prefix='/commerce/prepaid', adminPrefix='/admin/prepaid';
+const customerNotices=async token=>(await ok(token,'/commerce/notifications')).items;
+const staffNotices=async token=>(await ok(token,'/admin/notifications')).items;
+const purchaseHref=id=>'/prepaid?purchase='+id;
+const cardHref=id=>'/prepaid?card='+id;
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+const streams=[];
+async function observe(prefix,token) {
+  const controller=new AbortController();
+  streams.push(controller);
+  const response=await fetch(base.href.replace(/\/$/,'')+prefix+'/notifications/events',{
+    headers:{Authorization:'Bearer '+token,Accept:'text/event-stream'},
+    signal:AbortSignal.any([controller.signal,AbortSignal.timeout(20000)]),
+  });
+  assert.equal(response.status,200);
+  const events=[];
+  const decoder=new TextDecoder();
+  let pending='';
+  void (async()=>{
+    const reader=response.body.getReader();
+    while(true){
+      const chunk=await reader.read();
+      if(chunk.done)return;
+      pending+=decoder.decode(chunk.value,{stream:true}).replace(/\r/g,'');
+      const frames=pending.split('\n\n');
+      pending=frames.pop()??'';
+      for(const frame of frames){
+        const line=frame.split('\n').find(l=>l.startsWith('data:'));
+        if(line)events.push(JSON.parse(line.slice(5)).kind);
+      }
+    }
+  })().catch(()=>{});
+  const count=kind=>events.filter(e=>e===kind).length;
+  const until=async(kind,n)=>{
+    for(let i=0;i<100&&count(kind)<n;i++)await wait(20);
+    assert.ok(count(kind)>=n,'Missing SSE '+prefix+' '+kind);
+  };
+  await until('sync',1);
+  return {count,until,close:()=>controller.abort()};
+}
+
 
 await db.connect();
 try {
@@ -77,26 +117,66 @@ try {
   const initialSummary=(await ok(admin,adminPrefix)).summary;
   const body={planId:plan.id,mode:'self',key:randomUUID()};
   await status(400,buyer.token,prefix+'/purchases','POST',{...body,price:1});
+  const [managerStream,floorStream,buyerStream]=await Promise.all([
+    observe('/admin',admin),observe('/admin',floor),observe('/commerce',buyer.token),
+  ]);
+  await managerStream.until('dashboard-resync',1);
+  await wait(80);
+  const beforeStreams=[managerStream.count('sync'),floorStream.count('sync'),buyerStream.count('sync')];
+  const beforePrepaid=managerStream.count('dashboard-prepaid');
   const firsts=await Promise.all([ok(buyer.token,prefix+'/purchases','POST',body),ok(buyer.token,prefix+'/purchases','POST',body)]);
+  await Promise.all([managerStream.until('sync',beforeStreams[0]+1),buyerStream.until('sync',beforeStreams[2]+1),
+    managerStream.until('dashboard-prepaid',beforePrepaid+1)]);
+  await wait(120);
+  assert.equal(floorStream.count('sync'),beforeStreams[1],'floor staff get no prepaid request event');
+  assert.equal(floorStream.count('dashboard-prepaid'),0);
+  for(const stream of [managerStream,floorStream,buyerStream])stream.close();
+
   const self=firsts[0];
   assert.equal(firsts[1].id,self.id);
   assert.equal(self.status,'PENDING');
   assert.equal(self.price,190000);
   assert.equal(self.claimCode,undefined);
   assert.deepEqual((await ok(buyer.token,prefix)).cards,[]);
+  const createdBuyer=(await customerNotices(buyer.token)).filter(n=>n.href===purchaseHref(self.id));
+  assert.equal(createdBuyer.length,1,'same-key retry emits one buyer notification');
+  assert.match(createdBuyer[0].body,/200\.000đ.+190\.000đ/);
+  const adminAlerts=(await staffNotices(admin)).filter(n=>n.href===purchaseHref(self.id));
+  assert.equal(adminAlerts.length,1,'same-key retry creates one staff task');
+  assert.equal(adminAlerts[0].kind,'prepaid_request');
+  assert.match(adminAlerts[0].body,/200\.000đ.+190\.000đ/);
+  const floorBefore=await ok(floor,'/admin/notifications');
+  assert.ok(floorBefore.items.every(n=>n.kind!=='prepaid_request'));
+  await ok(floor,'/admin/notifications/'+adminAlerts[0].id+'/read','PATCH',{});
+  await ok(floor,'/admin/notifications/read-all','POST',{});
+  assert.equal((await db.query('SELECT COUNT(*)::int AS n FROM "StaffNotificationRead" WHERE "notificationId"=$1',[adminAlerts[0].id])).rows[0].n,0,
+    'staff without prepaid access cannot mark protected notifications, even by guessed ID');
+
   assert.deepEqual((await ok(admin,adminPrefix)).summary,initialSummary,'pending requests do not credit card or collect cash');
   await status(409,buyer.token,prefix+'/purchases','POST',{...body,mode:'gift'});
+  await ok(admin,'/admin/notifications/'+adminAlerts[0].id+'/read','PATCH',{});
+  const marked=(await staffNotices(admin)).find(n=>n.id===adminAlerts[0].id);
+  assert.ok(marked.readAt);
   const selfConfirm=adminPrefix+'/purchases/'+self.id+'/confirm';
   await status(403,floor,selfConfirm,'POST',{paymentReference:fixtureRef()});
   const paymentReference=fixtureRef();
   const approvals=await Promise.all([ok(admin,selfConfirm,'POST',{paymentReference}),ok(admin,selfConfirm,'POST',{paymentReference:paymentReference.toUpperCase()})]);
   assert.ok(approvals.every(p=>p.status==='CONFIRMED'&&p.claimed&&p.claimCode===undefined));
+  const resolvedAlerts=(await staffNotices(admin)).filter(n=>n.href===purchaseHref(self.id));
+  assert.equal(resolvedAlerts.length,1,'approval updates the exact request rather than adding another alert');
+  assert.equal(resolvedAlerts[0].id,marked.id);
+  assert.equal(resolvedAlerts[0].readAt,marked.readAt);
+  assert.match(resolvedAlerts[0].title,/đã đối soát/);
+  assert.match(resolvedAlerts[0].body,/Đã thu 190\.000đ và phát hành thẻ 200\.000đ/);
+
   await status(409,admin,selfConfirm,'POST',{paymentReference:fixtureRef()});
   const own=await ok(buyer.token,prefix);
   assert.equal(own.cards.length,1);
   assert.equal(own.cards[0].status,'ACTIVE');
   assert.equal(own.cards[0].balance,200000);
-  assert.deepEqual(own.entries.map(e=>[e.kind,e.amount]),[['ISSUE',200000]]);
+  assert.deepEqual(own.entries.map(e=>[e.kind,e.amount,e.balanceAfter]),[['ISSUE',200000,200000]]);
+  const confirmed=(await customerNotices(buyer.token)).filter(n=>n.href===purchaseHref(self.id)&&n.title==='Thẻ đã được kích hoạt');
+  assert.equal(confirmed.length,1);assert.match(confirmed[0].body,/190\.000đ.+200\.000đ/);
   assert.equal((await ok(buyer.token,prefix+'/cards/'+own.cards[0].id)).pagination.entryCount,1);
   await status(404,recipient.token,prefix+'/cards/'+own.cards[0].id);
   assert.equal((await ok(admin,adminPrefix+'/cards/'+own.cards[0].id)).card.ownerCustomerId,buyer.id);
@@ -126,7 +206,16 @@ try {
   assert.equal(claimedGift.claimed,true);
   assert.equal(claimedGift.claimCode,undefined);
   assert.equal(claimedGift.ownerCustomerId,undefined);
-  assert.equal((await ok(winner.token,prefix)).entries.length,1);
+  const winnerWallet=await ok(winner.token,prefix);
+  assert.equal(winnerWallet.entries.length,1);
+  const winnerCard=winnerWallet.cards[0];
+  assert.deepEqual(winnerWallet.entries.map(e=>[e.kind,e.amount,e.balanceAfter]),[['ISSUE',300000,300000]]);
+  const claimAlerts=(await customerNotices(winner.token)).filter(n=>n.href===cardHref(winnerCard.id));
+  assert.equal(claimAlerts.length,1,'claim retry emits only one recipient receipt');
+  assert.match(claimAlerts[0].body,/300\.000đ/);
+  assert.equal((await customerNotices(loser.token)).length,0,'unclaimed and unauthorized recipient sees no notice');
+  const buyerGift=(await customerNotices(buyer.token)).filter(n=>n.href===purchaseHref(gift.id));
+  assert.equal(buyerGift.length,3);assert.ok(buyerGift.every(n=>!JSON.stringify(n).includes(code)));
   assert.deepEqual((await ok(admin,adminPrefix)).summary,{
     cashCollected:initialSummary.cashCollected+470000,
     faceValueIssued:initialSummary.faceValueIssued+500000,
@@ -139,11 +228,23 @@ try {
   const cancel=await create();
   await status(409,rival.token,prefix+'/purchases/'+cancel.id+'/cancel','POST',{});
   await ok(buyer.token,prefix+'/purchases/'+cancel.id+'/cancel','POST',{});
+  const cancelledAlerts=(await staffNotices(admin)).filter(n=>n.href===purchaseHref(cancel.id));
+  assert.equal(cancelledAlerts.length,1);
+  assert.match(cancelledAlerts[0].title,/đã hủy/);
+  assert.match(cancelledAlerts[0].body,/Không cần thu 280\.000đ/);
+
   const confirm=id=>request(admin,adminPrefix+'/purchases/'+id+'/confirm','POST',{paymentReference:fixtureRef()});
   assert.equal((await confirm(cancel.id)).status,409);
   const expired=await create();
   await db.query('UPDATE "PrepaidPurchase" SET "expiresAt"=now()-interval \'1 day\' WHERE id=$1',[expired.id]);
   assert.equal((await confirm(expired.id)).status,409);
+  const expiredAlerts=(await staffNotices(admin)).filter(n=>n.href===purchaseHref(expired.id));
+  assert.equal(expiredAlerts.length,1);
+  assert.match(expiredAlerts[0].title,/đã hết hạn/);
+  assert.match(expiredAlerts[0].body,/Không thu 280\.000đ/);
+  assert.equal((await customerNotices(buyer.token)).filter(n=>n.href===purchaseHref(expired.id)&&n.title==='Yêu cầu mua thẻ đã hết hạn').length,1);
+
+
   const target=await create();
   assert.equal((await confirm(target.id)).status,201);
   const link=async()=> (await ok(buyer.token,prefix)).purchases.find(p=>p.id===target.id).claimCode;
@@ -162,5 +263,36 @@ try {
   const view=await ok(admin,adminPrefix+'?q='+target.id);
   assert.equal(view.variance,0);assert.equal(view.pagination.purchaseCount,1);
   assert.equal(view.cards[0].balance,0);
+  const reversedHistory=await ok(admin,adminPrefix+'/cards/'+card.id);
+  assert.deepEqual(reversedHistory.entries.map(e=>[e.kind,e.balanceAfter]),[['REVERSAL',0],['ISSUE',300000]]);
   console.log('PASS lifecycle, restricted claim, rotation, expiry, cancellation, permissions and reversal');
-} finally {await db.end();}
+  // Populate a long, reconciled ledger in the disposable DB using valid
+  // canceled order/DEBIT/REFUND pairs. The page boundary must not reset the running balance.
+  const longCard=own.cards[0].id;
+  const prefixId='qa-ledger-'+randomUUID();
+  await db.query('BEGIN');
+  try{
+    await db.query(`INSERT INTO "Order"(id,"customerId",status,payment,subtotal,total,"prepaidAmount","createdAt")
+      SELECT $1||'-'||n,$2,'cancelled','prepaid',1000,1000,1000,now() FROM generate_series(1,60) n`,[prefixId,buyer.id]);
+    await db.query(`INSERT INTO "PrepaidEntry"(id,"cardId","orderId",kind,amount,"createdAt")
+      SELECT $1||'-debit-'||n,$2,$1||'-'||n,'DEBIT',-1000,now()+((2*n)::text||' milliseconds')::interval
+        FROM generate_series(1,60) n
+      UNION ALL
+      SELECT $1||'-refund-'||n,$2,$1||'-'||n,'REFUND',1000,now()+((2*n+1)::text||' milliseconds')::interval
+        FROM generate_series(1,60) n`,[prefixId,longCard]);
+    await db.query('COMMIT');
+  }catch(error){await db.query('ROLLBACK');throw error;}
+  const firstPage=await ok(buyer.token,prefix+'/cards/'+longCard);
+  const nextPage=await ok(buyer.token,prefix+'/cards/'+longCard+'?page=2');
+  assert.equal(firstPage.pagination.entryCount,121);
+  assert.equal(firstPage.entries.length,100);
+  assert.equal(nextPage.entries.length,21);
+  for(const entry of [...firstPage.entries,...nextPage.entries]){
+    assert.equal(entry.balanceAfter,entry.kind==='DEBIT'?199000:200000);
+  }
+  assert.equal(nextPage.entries.at(-1).kind,'ISSUE');
+  const adminPage2=await ok(admin,adminPrefix+'/cards/'+longCard+'?page=2');
+  assert.deepEqual(adminPage2.entries.map(e=>e.balanceAfter),nextPage.entries.map(e=>e.balanceAfter));
+  console.log('PASS scoped prepaid SSE, 121-entry balanceAfter history across customer/admin pagination');
+
+} finally {for(const stream of streams)stream.abort();await db.end();}

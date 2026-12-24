@@ -165,3 +165,33 @@
   [data-prepaid-design="v1"] .prepaid-ticket-price, [data-prepaid-design="v1"] .prepaid-ticket small { font-size: .75rem; }
 }
 [data-prepaid-design="v1"] .prepaid-plans { grid-template-columns: repeat(2,minmax(0,1fr)); }
+
+/* Compact request acknowledgement, legible ledger and link targets. */
+.prepaid-page .prepaid-request-card { display:grid; gap:.4rem; margin-block-start:.65rem; }
+.prepaid-page .prepaid-request-card p { margin:0; }
+.prepaid-page .prepaid-request-card button { justify-self:start; min-block-size:44px; }
+.prepaid-page .prepaid-request-code { overflow-wrap:anywhere; user-select:all; }
+.prepaid-page .prepaid-request-meta { display:flex; flex-wrap:wrap; align-items:center; gap:.25rem .7rem; margin-block:.35rem; }
+.prepaid-page .prepaid-request-meta small { display:block; flex-basis:100%; }
+.prepaid-page .prepaid-request-meta button { min-block-size:44px; }
+.prepaid-page .prepaid-history-amount { display:grid; text-align:end; gap:.2rem; flex:none; }
+.prepaid-page .prepaid-history li > span { min-inline-size:0; overflow-wrap:anywhere; }
+.prepaid-page .prepaid-history li + li { border-block-start:1px solid var(--commerce-line); }
+.prepaid-page .prepaid-history li a { color:var(--commerce-action); text-decoration:underline; }
+.prepaid-page .prepaid-records > li[id] { scroll-margin-block-start:8rem; }
+
+/* One payment task replaces the purchase editor until the user requests another. */
+.prepaid-page .prepaid-request-card { padding:clamp(.85rem,2vw,1.3rem); gap:.6rem; }
+.prepaid-page .prepaid-request-state { color:var(--commerce-ink); font-size:1rem; }
+.prepaid-page .prepaid-request-amount { display:grid; gap:.2rem; margin-block:.15rem; }
+.prepaid-page .prepaid-request-amount strong { color:var(--commerce-ink); font-size:clamp(1.8rem,4vw,2.5rem); line-height:1.08; font-variant-numeric:tabular-nums; }
+.prepaid-page .prepaid-request-code { display:flex; gap:.5rem; align-items:baseline; flex-wrap:wrap; }
+.prepaid-page .prepaid-request-code b { font-variant-numeric:tabular-nums; }
+.prepaid-page .prepaid-request-card > .purchase-btn { justify-self:stretch; }
+.prepaid-page .prepaid-request-card .prepaid-another { margin-block-start:.2rem; }
+.prepaid-page .prepaid-history li { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:start; gap:.5rem; padding-block:.55rem; }
+.prepaid-page .prepaid-history-copy { display:grid; gap:.2rem; min-inline-size:0; }
+.prepaid-page .prepaid-history-copy strong { white-space:normal; }
+.prepaid-page .prepaid-history-copy small { display:flex; align-items:baseline; flex-wrap:wrap; gap:0 .15rem; font-size:.77rem; }
+.prepaid-page .prepaid-history-copy :is(a,time) { white-space:nowrap; }
+.prepaid-page .prepaid-history-amount small { font-size:.77rem; white-space:nowrap; }

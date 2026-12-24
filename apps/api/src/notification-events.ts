@@ -4,7 +4,7 @@ import { Subject, auditTime, concatMap, filter, interval, map, merge, of, takeUn
 import { Prisma } from '@prisma/client';
 
 const channel = 'dopmart_notification_events';
-const dashboardScopes = ['orders', 'stock', 'finance'] as const;
+const dashboardScopes = ['orders', 'stock', 'finance', 'prepaid'] as const;
 export type DashboardScope = typeof dashboardScopes[number];
 type InboxAudience = { type: 'customer' | 'staff'; id: string };
 type Audience = InboxAudience & { inbox?: boolean; dashboard?: readonly DashboardScope[] };

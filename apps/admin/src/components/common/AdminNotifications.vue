@@ -6,7 +6,8 @@ import { useAdminEvents } from '../../composables/useAdminEvents';
 import { AdminRequestError, adminRequest, staff } from '../../auth';
 import { canVisit } from '../../router';
 import { orderDateTime } from '../../utils/orderDisplay';
-import { notificationOrderRoute } from '../../utils/notificationLink';
+import { isPrepaidFinancialNotice, prepaidNoticeLines, prepaidNoticeParts } from '../../../../prepaid-commerce';
+import { notificationOrderRoute, notificationPrepaidRoute } from '../../utils/notificationLink';
 import PosButton from './PosButton.vue';
 import PosError from './PosError.vue';
 import PosRightPanel from './PosRightPanel.vue';
@@ -46,7 +47,9 @@ const bellLabel = computed(() => unreadCount.value
   : 'Thông báo');
 const entries = computed(() => items.value.map(item => ({
   item,
-  to: notificationOrderRoute(item.href),
+  lines: prepaidNoticeLines(item.body, item.kind),
+  financial: isPrepaidFinancialNotice(item.body,item.kind),
+  to: (canVisit('/prepaid') ? notificationPrepaidRoute(item.href) : null) ?? notificationOrderRoute(item.href),
 })));
 
 let active = false;
@@ -154,6 +157,9 @@ function follow(item: NotificationItem, event: MouseEvent) {
   if (event.button !== 0 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
   open.value = false;
   if (!item.readAt) void markRead(item);
+  const target = notificationPrepaidRoute(item.href);
+  if (target && route.path === target.path && route.query.purchase === target.query.purchase)
+    window.dispatchEvent(new Event('dop:admin-prepaid-notification-open'));
 }
 
 watch(() => route.fullPath, () => { open.value = false; });
@@ -207,19 +213,20 @@ onUnmounted(() => {
         <div v-else-if="!items.length && !loadError" class="notification-empty">
           <Bell :size="24" aria-hidden="true" />
           <strong>Chưa có thông báo</strong>
-          <span>Thông báo đơn cần xử lý và đơn gian hàng liên kết cần theo dõi sẽ hiện tại đây.</span>
+          <span>Thông báo công việc cần xử lý sẽ hiện tại đây.</span>
         </div>
         <ul v-if="entries.length" class="notification-list" aria-label="Thông báo gần đây">
-          <li v-for="{ item, to } in entries" :key="item.id" class="notification-item" tabindex="-1" :class="{ 'notification-item--new': !item.readAt }">
+          <li v-for="{ item, to, lines, financial } in entries" :key="item.id" class="notification-item" tabindex="-1" :class="{ 'notification-item--new': !item.readAt }">
             <div class="notification-meta">
               <PosStatusTag v-if="!item.readAt" size="sm" tone="sky" label="Chưa đọc" />
               <time :datetime="item.createdAt">{{ orderDateTime(item.createdAt) }}</time>
             </div>
             <strong>{{ item.title }}</strong>
-            <p>{{ item.body }}</p>
+            <p v-if="!financial">{{ item.body }}</p>
+            <p v-else class="notification-money-lines"><span v-for="(line, index) in lines" :key="index" class="notification-money-line"><template v-for="(part, partIndex) in prepaidNoticeParts(line)" :key="partIndex"><b v-if="part.money" class="mono">{{ part.text }}</b><template v-else>{{ part.text }}</template></template></span></p>
             <div v-if="to || !item.readAt" class="notification-actions">
               <RouterLink v-if="to" :to="to" class="pos-btn pos-btn--sky" @click="follow(item, $event)">
-                Xem đơn <ChevronRight :size="15" aria-hidden="true" />
+                {{ to.path === '/prepaid' ? 'Xem yêu cầu mua' : 'Xem đơn' }} <ChevronRight :size="15" aria-hidden="true" />
               </RouterLink>
               <PosButton
                 v-if="!item.readAt"
@@ -352,4 +359,6 @@ onUnmounted(() => {
     min-block-size: 44px;
   }
 }
+.notification-money-line { display:block; margin-block-start:4px; }
+.notification-money-line b { color:var(--text-ink); font-weight:700; }
 </style>

@@ -31,6 +31,9 @@
 }
 .v43-inbox .notification-row-copy strong{display:block;margin-block:var(--space-1);line-height:1.32}
 .v43-inbox .notification-row-copy p{line-height:1.45}
+.v43-inbox .notification-financial-lines{display:grid;gap:var(--space-1)}
+.v43-inbox .notification-financial-lines p{margin:0;overflow-wrap:anywhere}
+.v43-inbox .notification-financial-lines b{font-weight:800;color:var(--on-brand);font-variant-numeric:tabular-nums;white-space:nowrap}
 .v43-inbox :is(.notification-close,.notification-read):is(:hover,:focus-visible){background:var(--control-fill)}
 .v43-inbox .notification-footer .notification-action{color:var(--secondary);font-weight:500}
 .v43-inbox .notification-action{display:inline-flex;align-items:center;gap:6px;min-block-size:var(--hit);font-weight:700;font-size:.8125rem;text-align:start}

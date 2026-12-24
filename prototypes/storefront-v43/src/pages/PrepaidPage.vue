@@ -5,13 +5,18 @@ import ValidatedForm from '../templates/ValidatedForm.vue'
 import type { FormFieldSpec, FormValues } from '../forms/validation'
 import BaseButton from '../components/common/BaseButton.vue'
 import StatusMessage from '../components/common/StatusMessage.vue'
+import PrepaidRequestRecord from '../components/PrepaidRequestRecord.vue'
 import {giftInput as parsePrepaidCode,giftStates} from '../../../../apps/prepaid-commerce'
 import { giftClaimUrl, type PrepaidCard, type PrepaidMode, type PrepaidPlan,
  type PrepaidPurchase, type PrepaidSelection, type PrepaidWallet } from '../domain/prepaid'
 import { money } from '../domain/format'
+import type { PrepaidFocus } from '../domain/notificationTarget'
+import { liveSessionEvent, liveWalletEvent } from '../services/liveCommerce'
 
 const props=defineProps<{
   authenticated:boolean
+  sessionIdentity:()=>string|null
+  focus?:PrepaidFocus|null
   claimPage?:boolean
   initialCode?:string | null
   selection?:PrepaidSelection
@@ -31,16 +36,28 @@ const emit=defineEmits<{
   openClaim:[]
   openWallet:[]
   openShop:[]
+  openOrder:[id:string]
 }>()
+
+const owner=props.sessionIdentity()
+const authenticated=ref(props.authenticated&&!!owner)
+const currentOwner=()=>mounted&&authenticated.value&&props.sessionIdentity()===owner
 
 const recipient=ref(''),confirming=ref(''),managing=ref(false),manageError=ref('')
 async function manage(row:PrepaidPurchase){
-  if(managing.value)return
+  if(!currentOwner()||managing.value)return
   manageError.value=''
   if(confirming.value!==row.id){confirming.value=row.id;return}
   managing.value=true
   try{
-    await props.manageGift(row.id,row.claimCode); latest.value=undefined
+    await props.manageGift(row.id,row.claimCode); if(!currentOwner())return
+    // Cancel is confirmed by the write; preserve its latest status even if the
+    // follow-up GET is slow. Rotation clears the old claim link until refreshed.
+    const update=(item:PrepaidPurchase):PrepaidPurchase=>item.id===row.id
+      ?{...item,...(row.claimCode?{claimCode:undefined}:{status:'CANCELLED'})}:item
+    if(latest.value)latest.value=update(latest.value)
+    acknowledged.value=acknowledged.value.map(update)
+    if(wallet.value)wallet.value={...wallet.value,purchases:wallet.value.purchases.map(update)}
     confirming.value=''
     await loadWallet()
   }catch{manageError.value='Chưa xác nhận được thay đổi. Tải lại để kiểm tra.'}
@@ -66,12 +83,38 @@ function trackClaimInput(event:Event){
 }
 const pendingBuy=ref<{key:string;hash:string}>()
 const latest=ref<PrepaidPurchase>()
+const acknowledged=ref<PrepaidPurchase[]>([])
+const composingNew=ref(false)
+const immediateNotice=ref<HTMLElement>()
+const focused=ref(false), focusMissing=ref(false)
+const walletLoading=ref(false)
+let walletQueued=false
+let refreshTimer:number|undefined
 const signedInBalance=computed(()=>(wallet.value?.cards??[]).reduce((sum,card)=>sum+(card.status==='ACTIVE'?card.balance:0),0))
 const currentPurchases=computed(()=>{
  const rows=wallet.value?.purchases??[]
- const newItem=latest.value
- return newItem&&!rows.some(row=>row.id===newItem.id)?[newItem,...rows]:rows
+ return [...acknowledged.value.filter(local=>!rows.some(row=>row.id===local.id)),...rows]
 })
+const latestRequest=computed(()=>currentPurchases.value.find(row=>row.id===latest.value?.id))
+const previousRequests=computed(()=>currentPurchases.value.filter(row=>row.id!==latestRequest.value?.id))
+const planTitle=ref<HTMLElement>()
+async function newRequest(){
+ if(saving.value||managing.value)return
+ latest.value=undefined;pendingBuy.value=undefined;composingNew.value=true
+ selectedId.value='';mode.value='self';recipient.value='';confirming.value='';manageError.value='';purchaseError.value='';status.value=''
+ await nextTick()
+ planTitle.value?.focus({preventScroll:true})
+ planTitle.value?.scrollIntoView({block:'nearest'})
+}
+const linkedKey=computed(()=>props.focus?.purchaseId?'v43-purchase-'+props.focus.purchaseId:props.focus?.cardId?'v43-card-'+props.focus.cardId:null)
+async function focusLinked(){
+ if(focused.value||!linkedKey.value||!wallet.value)return
+ await nextTick()
+ if(!currentOwner()||focused.value)return
+ const row=document.getElementById(linkedKey.value??'')
+ if(row){focused.value=true;focusMissing.value=false;row.focus({preventScroll:true});row.scrollIntoView({block:'nearest'})}
+ else focusMissing.value=true
+}
 let mounted=true, planSeq=0, walletSeq=0, claimSeq=0
 const errorText=(e:unknown,fallback:string)=>e instanceof Error&&e.message?e.message:fallback
 const statusCode=(e:unknown)=>(e as {status?:number}|null)?.status
@@ -84,11 +127,33 @@ async function loadPlans(){
  try{const next=await props.loadPlans();if(mounted&&seq===planSeq)plans.value=next.filter(row=>row.active)}
  catch{if(mounted&&seq===planSeq)planError.value='Chưa tải được các mệnh giá. Vui lòng thử lại.'}
 }
+// Queue one follow-up when a notice arrives during a wallet GET. Only the
+// authenticated wallet snapshot is authoritative, not the inbox event.
 async function loadWallet(){
- if(!props.authenticated)return
- const seq=++walletSeq;walletError.value=''
- try{const next=await props.loadWallet();if(mounted&&seq===walletSeq)wallet.value=next??emptyWallet()}
- catch{if(mounted&&seq===walletSeq)walletError.value='Chưa tải được thẻ của bạn. Vui lòng thử lại.'}
+ if(!currentOwner())return
+ if(walletLoading.value){walletQueued=true;return}
+ const seq=++walletSeq;walletLoading.value=true;walletError.value=''
+ try{
+  const next=await props.loadWallet()
+  if(currentOwner()&&seq===walletSeq){
+   wallet.value=next??emptyWallet()
+   acknowledged.value=acknowledged.value.filter(local=>!wallet.value?.purchases.some(row=>row.id===local.id))
+   // Returning to a pending request remains safe after reload. Never interrupt
+   // a deliberate new purchase, uncertain same-key retry or selected form.
+   if(!latest.value&&!composingNew.value&&!pendingBuy.value&&!saving.value&&!selectedId.value&&!props.focus?.cardId){
+    latest.value=props.focus?.purchaseId
+      ?wallet.value.purchases.find(row=>row.id===props.focus?.purchaseId)
+      :wallet.value.purchases.find(row=>row.status==='PENDING')
+   }
+   void focusLinked()
+  }
+ }catch{if(currentOwner()&&seq===walletSeq)walletError.value='Chưa tải được thẻ của bạn. Vui lòng thử lại.'}
+ finally{
+  if(currentOwner()&&seq===walletSeq){
+   walletLoading.value=false
+   if(walletQueued){walletQueued=false;void loadWallet()}
+  }
+ }
 }
 function choose(plan:PrepaidPlan){
  selectedId.value=plan.id;purchaseError.value='';status.value=''
@@ -96,9 +161,9 @@ function choose(plan:PrepaidPlan){
 }
 async function buy(){
  const item=selected.value
- if(!item||saving.value)return
+ if(!item||saving.value||latestRequest.value)return
  const intent={planId:item.id,mode:mode.value,...(mode.value==='gift'&&recipient.value?{recipientEmail:recipient.value}:{})}
- if(!props.authenticated){emit('login','login',null,intent);return}
+ if(!currentOwner()){emit('login','login',null,intent);return}
  const hash=JSON.stringify(intent)
  if(pendingBuy.value&&pendingBuy.value.hash!==hash)return
  const key=pendingBuy.value?.key??props.makeId()
@@ -106,12 +171,16 @@ async function buy(){
  saving.value=true;purchaseError.value='';status.value=''
  try{
   const result=await props.buy({...intent,key})
-  if(!mounted)return
-  pendingBuy.value=undefined;latest.value=result
-  status.value='Đã gửi yêu cầu #'+shortId(result.id)+'. Đưa mã yêu cầu tại quầy DOP Mart để thanh toán.'
+  if(!currentOwner())return
+  pendingBuy.value=undefined;latest.value=result;composingNew.value=false
+  acknowledged.value=[result,...acknowledged.value.filter(row=>row.id!==result.id)]
+  status.value=''
+  await nextTick()
+  immediateNotice.value?.focus({preventScroll:true})
+  immediateNotice.value?.scrollIntoView({block:'nearest'})
   await loadWallet()
  }catch(e){
-  if(!mounted)return
+  if(!currentOwner())return
   if([400,401,403,404,409,422].includes(statusCode(e)??0))pendingBuy.value=undefined
   purchaseError.value=pendingBuy.value?'Chưa xác nhận được yêu cầu. Thử lại sẽ kiểm tra đúng yêu cầu cũ, không tạo thêm.':errorText(e,'Chưa tạo được yêu cầu mua thẻ.')
  }finally{saving.value=false}
@@ -147,9 +216,9 @@ async function claim(){
  if(checking.value||claiming.value)return
  if(preview.value===null&&!(await verifyCode()))return
  const valid=parsePrepaidCode(code.value)
- if(!valid||!mounted||claiming.value)return
+ if(!valid||!currentOwner()||claiming.value)return
  claiming.value=true;claimError.value=''
- try{await props.claim(valid);if(mounted)emit('claimDone')}
+ try{await props.claim(valid);if(currentOwner())emit('claimDone')}
  catch(e){
   if(mounted){
    denied.value=[400,404,409].includes(statusCode(e)??0)
@@ -160,15 +229,40 @@ async function claim(){
 }
 async function copyGift(item:PrepaidPurchase){
  const url=item.claimCode?giftClaimUrl(item.claimCode,location.href):null
- if(!url)return
- try{await props.copy(url)}catch{status.value='Chưa sao chép được. Bạn có thể chép mã nhận thẻ bên dưới.'}
+ if(!url||!currentOwner())return
+ // The claim credential is deliberately absent from rendered records;
+ // the existing copy helper provides a selected fallback if needed.
+ try{await props.copy(url)}catch{if(currentOwner())status.value='Chưa sao chép được liên kết tặng thẻ. Hãy thử lại.'}
 }
 function updateVisible(){if(document.visibilityState==='visible'&&!props.claimPage)void loadWallet()}
+function sessionChanged(){
+ if(props.sessionIdentity()===owner)return
+ authenticated.value=false
+ ++walletSeq;++claimSeq
+ wallet.value=null;latest.value=undefined;pendingBuy.value=undefined;acknowledged.value=[]
+ walletLoading.value=false;walletQueued=false;status.value='';walletError.value='';purchaseError.value='';claimError.value='';preview.value=null
+}
 onMounted(()=>{
+ window.addEventListener(liveSessionEvent,sessionChanged)
+ window.addEventListener('storage',sessionChanged)
  if(props.claimPage){if(parsePrepaidCode(code.value))void verifyCode()}
- else{void loadPlans();void loadWallet();document.addEventListener('visibilitychange',updateVisible)}
+ else{
+  void loadPlans();void loadWallet()
+  window.addEventListener(liveWalletEvent,updateVisible)
+  window.addEventListener('online',updateVisible)
+  document.addEventListener('visibilitychange',updateVisible)
+  refreshTimer=window.setInterval(updateVisible,30_000)
+ }
 })
-onBeforeUnmount(()=>{mounted=false;claimSeq++;document.removeEventListener('visibilitychange',updateVisible)})
+onBeforeUnmount(()=>{
+ mounted=false;claimSeq++;walletSeq++
+ window.removeEventListener(liveSessionEvent,sessionChanged)
+ window.removeEventListener('storage',sessionChanged)
+ window.removeEventListener(liveWalletEvent,updateVisible)
+ window.removeEventListener('online',updateVisible)
+ document.removeEventListener('visibilitychange',updateVisible)
+ window.clearInterval(refreshTimer)
+})
 watch(()=>props.initialCode, value=>{if(props.claimPage&&value&&value!==code.value){setCode(value);formKey.value++;void verifyCode()}})
 </script>
 
@@ -198,6 +292,7 @@ watch(()=>props.initialCode, value=>{if(props.claimPage&&value&&value!==code.val
       <header class="v43-prepaid-head">
         <div><small class="v43-prepaid-kicker">DOP MART · THẺ DÙNG DẦN</small><h2>Thẻ trả trước</h2><p>Mua một lần, dùng dần cho món do DOP Mart bán.</p></div>
         <div class="v43-prepaid-actions">
+          <BaseButton v-if="focus&&!authenticated" @click="$emit('login','login',null)">Đăng nhập để xem thẻ</BaseButton>
           <BaseButton variant="light" @click="$emit('openClaim')">Nhập mã nhận thẻ</BaseButton>
           <BaseButton variant="light" @click="$emit('openWallet')">Mã giảm giá đã lưu</BaseButton>
         </div>
@@ -207,18 +302,18 @@ watch(()=>props.initialCode, value=>{if(props.claimPage&&value&&value!==code.val
         <h3 id="v43-balance-title">Số dư khả dụng</h3>
         <p v-if="wallet" class="v43-prepaid-amount">{{ money(signedInBalance) }}</p>
         <StatusMessage v-if="walletError" tone="error">{{ walletError }}</StatusMessage>
-        <BaseButton v-if="walletError" variant="light" @click="loadWallet">Tải lại thẻ</BaseButton>
+        <BaseButton v-if="walletError" variant="light" :disabled="walletLoading" @click="loadWallet">Tải lại thẻ</BaseButton>
         <p v-else-if="!wallet" role="status">Đang tải thẻ…</p>
         <p v-else-if="!wallet.cards.length">Bạn chưa có thẻ đã kích hoạt.</p>
         <ul v-if="wallet?.cards.length" class="v43-prepaid-list">
-          <li v-for="card in wallet.cards" :key="card.id" class="v43-prepaid-record">
+          <li v-for="card in wallet.cards" :id="'v43-card-'+card.id" :key="card.id" tabindex="-1" :data-focused="focus?.cardId===card.id || undefined" class="v43-prepaid-record">
             <div><strong>{{ card.name }}</strong><small>Thẻ •{{ shortId(card.id) }} · {{ giftStates[card.status]||(card.status==='USED'?'Đã dùng hết':'Đang dùng') }}</small></div>
             <strong>{{ money(card.balance) }}</strong>
           </li>
         </ul>
       </section>
-      <section class="v43-prepaid-card" aria-labelledby="v43-prepaid-plan-title">
-        <h3 id="v43-prepaid-plan-title">Chọn mệnh giá</h3>
+      <section v-if="!authenticated||!latestRequest" class="v43-prepaid-card" aria-labelledby="v43-prepaid-plan-title">
+        <h3 id="v43-prepaid-plan-title" ref="planTitle" tabindex="-1">Chọn mệnh giá</h3>
         <StatusMessage v-if="planError" tone="error">{{ planError }}</StatusMessage>
         <BaseButton v-if="planError" variant="light" @click="loadPlans">Tải lại mệnh giá</BaseButton>
         <p v-else-if="!plans" role="status">Đang tải mệnh giá…</p>
@@ -242,45 +337,40 @@ watch(()=>props.initialCode, value=>{if(props.claimPage&&value&&value!==code.val
               <input type="email" maxlength="254" class="checkout-input" v-model.trim="recipient" :disabled="saving||!!pendingBuy" />
               <small>Để trống nếu tặng bằng liên kết. Người mua không thể tự nhận. Bạn cần tự gửi link.</small>
             </label>
-          <p>Thẻ chỉ được cấp sau khi DOP Mart xác nhận đã thu tiền.</p>
+          <p>Chưa thu tiền khi tạo yêu cầu. Thẻ được cấp sau khi DOP Mart xác nhận đã thu tiền.</p>
           <BaseButton type="submit" :disabled="saving">{{ saving?'Đang gửi…':pendingBuy?'Kiểm tra lại yêu cầu':authenticated?'Gửi yêu cầu mua thẻ':'Đăng nhập để tiếp tục' }}</BaseButton>
           <StatusMessage v-if="purchaseError" tone="error">{{ purchaseError }}</StatusMessage>
         </form>
       </section>
-      <StatusMessage v-if="status" tone="success">{{ status }}</StatusMessage>
-      <section v-if="authenticated&&currentPurchases.length" class="v43-prepaid-card" aria-labelledby="v43-prepaid-purchases-title">
-        <div class="v43-prepaid-record"><h3 id="v43-prepaid-purchases-title">Yêu cầu mua thẻ</h3><BaseButton variant="light" @click="loadWallet">Cập nhật</BaseButton></div>
+      <section v-else-if="authenticated&&latestRequest" ref="immediateNotice" tabindex="-1" class="v43-prepaid-card v43-prepaid-request-notice" aria-label="Yêu cầu vừa tạo">
+        <PrepaidRequestRecord :item="latestRequest" featured :focused="focus?.purchaseId===latestRequest.id"
+          :confirming="confirming===latestRequest.id" :managing="managing" :error="manageError"
+          @copy="copy" @share="copyGift" @manage="manage" @back="confirming=''" @new-request="newRequest" />
+      </section>
+      <StatusMessage v-if="status" tone="info">{{ status }}</StatusMessage>
+      <StatusMessage v-if="authenticated&&focusMissing&&!walletError" tone="info">Không tìm thấy yêu cầu hoặc thẻ này trong tài khoản của bạn.</StatusMessage>
+      <section v-if="authenticated&&previousRequests.length" class="v43-prepaid-card" aria-labelledby="v43-prepaid-purchases-title">
+        <div class="v43-prepaid-record"><h3 id="v43-prepaid-purchases-title">Yêu cầu mua thẻ</h3><BaseButton variant="light" :disabled="walletLoading" @click="loadWallet">Cập nhật</BaseButton></div>
         <ul class="v43-prepaid-list">
-          <li v-for="item in currentPurchases" :key="item.id" class="v43-prepaid-record v43-prepaid-purchase">
-            <div><strong>{{ item.name }} · #{{ shortId(item.id) }}</strong><small>{{ money(item.price) }} · {{ item.mode==='gift'?'Gửi tặng':'Mua cho mình' }}</small></div>
-<div v-if="item.status==='PENDING'||item.claimCode">
-              <small v-if="item.linkExpiresAt">Hạn liên kết: {{ new Date(item.linkExpiresAt).toLocaleString('vi-VN') }}. Hết hạn? Chọn Đổi liên kết.</small>
-              <small v-if="item.designated">Chỉ tài khoản được chỉ định mới nhận được.</small>
-              <small v-if="item.status==='PENDING' && item.expiresAt">Thanh toán trước {{ new Date(item.expiresAt).toLocaleString('vi-VN') }}</small>
-              <BaseButton variant="light" class="purchase-text-link" :disabled="managing" @click="manage(item)">{{ confirming===item.id ? (item.claimCode?'Xác nhận vô hiệu link cũ và cấp lại':'Xác nhận hủy yêu cầu') : (item.claimCode?'Đổi liên kết':'Hủy yêu cầu') }}</BaseButton>
-              <BaseButton variant="light" v-if="confirming===item.id" :disabled="managing" @click="confirming=''">Quay lại</BaseButton>
-              <p v-if="confirming===item.id && manageError" role="alert">{{ manageError }}</p>
-            </div>
-            <span v-if="giftStates[item.status]">{{giftStates[item.status]}}</span>
-            <span v-else class="v43-prepaid-pill">{{ item.status==='PENDING'?'Chờ xác nhận đã thu tiền':item.mode==='gift'&&!item.claimed?'Đã cấp · Chưa nhận':'Đã kích hoạt' }}</span>
-            <div v-if="item.status==='PENDING'" class="v43-prepaid-gift">
-              <p>Đưa mã yêu cầu này tại quầy DOP Mart để thanh toán. Thẻ chỉ được cấp sau khi DOP xác nhận đã nhận tiền.</p>
-              <b>{{ item.id }}</b><BaseButton variant="light" @click="copy(item.id)">Sao chép mã yêu cầu</BaseButton>
-            </div>
-            <div v-if="item.claimCode&&item.status==='CONFIRMED'&&!item.claimed" class="v43-prepaid-gift">
-              <span>Mã nhận thẻ: <b>{{ item.claimCode }}</b></span>
-              <BaseButton variant="light" @click="copyGift(item)">Sao chép link nhận thẻ</BaseButton>
-            </div>
+          <li v-for="item in previousRequests" :key="item.id" class="v43-prepaid-purchase">
+            <PrepaidRequestRecord :item="item" :focused="focus?.purchaseId===item.id"
+              :confirming="confirming===item.id" :managing="managing" :error="manageError"
+              @copy="copy" @share="copyGift" @manage="manage" @back="confirming=''" />
           </li>
         </ul>
       </section>
       <section v-if="wallet?.entries.length" class="v43-prepaid-card" aria-labelledby="v43-prepaid-history-title">
         <h3 id="v43-prepaid-history-title">Lịch sử số dư gần đây</h3>
         <ul class="v43-prepaid-list">
-          <li v-for="entry in wallet.entries" :key="entry.id" class="v43-prepaid-record">
-            <div><strong>{{ entryLabel[entry.kind] }}<template v-if="entry.orderId"> · Đơn #{{ shortId(entry.orderId) }}</template></strong>
-              <small>{{ timestamp(entry.createdAt) }} · Thẻ •{{ shortId(entry.cardId) }}</small></div>
-            <strong>{{ entry.amount<0?'−':'+' }}{{ money(Math.abs(entry.amount)) }}</strong>
+          <li v-for="entry in wallet.entries" :key="entry.id" class="v43-prepaid-ledger-row">
+            <div class="v43-prepaid-entry-label">
+              <strong>{{ entryLabel[entry.kind] }}</strong>
+              <a v-if="entry.orderId" class="v43-prepaid-order-link" :href="'#don-hang/'+encodeURIComponent(entry.orderId)"
+                :aria-label="'Xem đơn #'+shortId(entry.orderId)" @click.prevent="$emit('openOrder',entry.orderId)">#{{ shortId(entry.orderId) }}</a>
+            </div>
+            <strong class="v43-prepaid-entry-amount">{{ entry.amount<0?'−':'+' }}{{ money(Math.abs(entry.amount)) }}</strong>
+            <small class="v43-prepaid-entry-date">{{ timestamp(entry.createdAt) }} · •{{ shortId(entry.cardId) }}</small>
+            <small v-if="typeof entry.balanceAfter==='number'" class="v43-prepaid-entry-balance">Còn {{ money(entry.balanceAfter) }}</small>
           </li>
         </ul>
       </section>
@@ -315,13 +405,19 @@ watch(()=>props.initialCode, value=>{if(props.claimPage&&value&&value!==code.val
 .v43-prepaid-flow legend{padding-inline:var(--space-1)}
 .v43-prepaid-flow fieldset label{display:flex;align-items:center;gap:var(--space-1);min-height:var(--hit)}
 .v43-prepaid-flow input[type=radio]{accent-color:var(--offer-gold)}
-.v43-prepaid-actions,.v43-prepaid-gift{display:flex;align-items:center;flex-wrap:wrap;gap:var(--space-2)}
+.v43-prepaid-actions{display:flex;align-items:center;flex-wrap:wrap;gap:var(--space-2)}
 .v43-prepaid .btn{min-height:var(--hit);max-width:100%;white-space:normal}
 .v43-prepaid-list{list-style:none;padding:0;margin:0}
 .v43-prepaid-record{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:var(--space-2) var(--space-3);padding:var(--space-2) 0}
 li.v43-prepaid-record{border-top:1px solid var(--divider)}
 .v43-prepaid-record>div:first-child{display:grid;gap:var(--space-1);overflow-wrap:anywhere}
-.v43-prepaid-pill{border:1px solid var(--divider);border-radius:999px;padding:4px 8px;font-size:.75rem;color:var(--secondary)}
-.v43-prepaid-gift{width:100%;overflow-wrap:anywhere}
+.v43-prepaid-record[data-focused]{outline:2px solid var(--offer-gold);outline-offset:4px;border-radius:8px}
+.v43-prepaid-request-notice{border-color:var(--offer-gold)}
+.v43-prepaid-purchase{border-top:1px solid var(--divider);padding-block:var(--space-3)}
+.v43-prepaid-ledger-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;column-gap:var(--space-2);row-gap:var(--space-1);border-top:1px solid var(--divider);padding-block:var(--space-2)}
+.v43-prepaid-entry-label{display:flex;align-items:baseline;gap:var(--space-1);flex-wrap:wrap}
+.v43-prepaid-order-link{display:inline-flex;align-items:center;min-block-size:var(--hit);color:var(--on-brand);text-decoration:underline;text-underline-offset:3px;font-size:var(--label);font-weight:700}
+.v43-prepaid-entry-amount,.v43-prepaid-entry-balance{text-align:end;white-space:nowrap;font-variant-numeric:tabular-nums}
+.v43-prepaid-entry-date{font-variant-numeric:tabular-nums}
 .v43-prepaid :focus-visible{outline:2px solid var(--offer-gold);outline-offset:2px}
 </style>

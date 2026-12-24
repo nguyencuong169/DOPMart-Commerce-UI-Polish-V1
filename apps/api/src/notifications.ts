@@ -1,11 +1,13 @@
 import { BadRequestException } from "@nestjs/common";
 import type { Prisma } from "@prisma/client";
 import type { PrismaService } from "./prisma.service";
+import { prepaidOrderAmounts } from "./prepaid-domain";
 import { publishCustomerInbox, publishDashboardChanges, publishStaffInbox } from "./notification-events";
 
 type OrderAudience = {
   id: string;
   customerId: string;
+  prepaidAmount?: number;
 };
 
 type GroupAudience = {
@@ -23,6 +25,48 @@ const statusCopy = {
   cancelled: ["Đơn hàng đã hủy", "Đơn hàng đã hủy. Bạn không cần thanh toán."],
 } as const;
 const orderHref = (id: string) => "/orders?order=" + encodeURIComponent(id);
+export const prepaidManagerRoles = ['SUPER_ADMIN', 'STORE_MANAGER'] as const;
+export const canManagePrepaid = (role: string) => prepaidManagerRoles.some(value => role === value);
+export const prepaidRequestKind = "prepaid_request";
+export const moneyText = (amount: number) => amount.toLocaleString("vi-VN") + "đ";
+export const prepaidHref = (key: "purchase" | "card", id: string) => "/prepaid?" + key + "=" + encodeURIComponent(id);
+
+async function prepaidOrderCopy(tx: Prisma.TransactionClient, order: OrderAudience, kind: string) {
+  if (!order.prepaidAmount) return { customer: "", staff: "" };
+  const snapshot = await tx.order.findUniqueOrThrow({
+    where: { id: order.id },
+    select: { total: true, status: true, prepaidAmount: true, sellerOrders: {
+      select: { partnerStoreId: true, managedBySeller: true, status: true, total: true },
+    } },
+  });
+  const current = prepaidOrderAmounts(snapshot);
+  const available = await tx.prepaidCard.aggregate({
+    where: { ownerCustomerId: order.customerId, suspended: false, reversed: false },
+    _sum: { balance: true },
+  });
+  const remaining = available._sum.balance ?? 0;
+  const refunded = current.prepaidRefunded;
+  const used = snapshot.prepaidAmount;
+  const staffTotal = snapshot.sellerOrders.length
+    ? snapshot.sellerOrders.filter(p => !p.managedBySeller && p.status !== "cancelled").reduce((n, p) => n + p.total, 0)
+    : snapshot.status === "cancelled" ? 0 : snapshot.total;
+  const staffDue = Math.max(0, staffTotal - (refunded ? 0 : used));
+  const credit = refunded
+    ? "Đã hoàn " + moneyText(refunded) + " vào thẻ."
+    : "Đã dùng " + moneyText(used) + " từ thẻ.";
+  const due = current.remainingAmountDue;
+  const dueCopy = kind === "order_completed"
+    ? "Tiền ngoài thẻ của đơn: " + moneyText(due) + "."
+    : due > 0 ? "Còn trả " + moneyText(due) + " khi nhận hàng." : "Không cần trả thêm.";
+  return {
+    customer: " " + credit + " " + (remaining === 0 && !refunded && kind === "order_placed"
+      ? "Đã dùng hết số dư thẻ khả dụng."
+      : "Số dư thẻ khả dụng: " + moneyText(remaining) + ".") + " " + dueCopy,
+    staff: " " + credit + " " + (staffDue > 0
+      ? "DOP Mart còn thu " + moneyText(staffDue) + "." : "DOP Mart không cần thu thêm."),
+  };
+}
+
 const withOrderReference = (body: string, id: string) => body + " Mã đơn #" + (id.length > 8 ? "…" + id.slice(-8) : id) + ".";
 
 /** Use the checkout/transition transaction so failed or retried operations never emit phantom events. */
@@ -35,12 +79,13 @@ async function notifyOrderCustomers(
   body: string,
 ) {
   const customerIds = new Set([order.customerId, ...(group?.members.map(m => m.customerId) ?? [])]);
+  const financial = await prepaidOrderCopy(tx, order, kind);
   await tx.customerNotification.createMany({
     data: [...customerIds].map(customerId => ({
       customerId,
       kind,
       title,
-      body: withOrderReference(body, order.id),
+      body: withOrderReference(body + (customerId === order.customerId ? financial.customer : ""), order.id),
       // Colleagues can view the shared room, not the owner's personal order or billing.
       href: customerId === order.customerId || !group
         ? orderHref(order.id)
@@ -69,11 +114,12 @@ async function notifySellerOwners(tx:Prisma.TransactionClient,orderId:string) {
 
 export async function notifyOrderPlaced(tx: Prisma.TransactionClient, order: OrderAudience, group: GroupAudience | null = null, fulfillment = { managed:false, staff:true }) {
   if (fulfillment.staff) {
+    const financial = await prepaidOrderCopy(tx, order, "order_placed");
     await tx.staffNotification.create({
       data: {
         kind: "order_placed",
         title: group ? "Có đơn đặt nhóm mới" : "Có đơn hàng mới",
-        body: withOrderReference(fulfillment.managed ? "Có phần đơn DOP Mart cần xác nhận." : "Mở đơn để kiểm tra và xác nhận.", order.id),
+        body: withOrderReference((fulfillment.managed ? "Có phần đơn DOP Mart cần xác nhận." : "Mở đơn để kiểm tra và xác nhận.") + financial.staff, order.id),
         href: orderHref(order.id),
       },
     });
@@ -200,18 +246,19 @@ export async function readCustomerNotifications(db: PrismaService, customerId: s
   return { ok: true };
 }
 
-export async function staffInbox(db: PrismaService, staffId: string) {
+export async function staffInbox(db: PrismaService, staffId: string, role: string) {
+  const allowed: Prisma.StaffNotificationWhereInput = canManagePrepaid(role) ? {} : { kind: { not: prepaidRequestKind } };
   const [rows, unreadCount] = await db.$transaction([
     db.staffNotification.findMany({
-      orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: latestLimit,
+      where: allowed, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: latestLimit,
       select: { ...publicFields, reads: { where: { staffId }, select: { readAt: true } } },
     }),
-    db.staffNotification.count({ where: { reads: { none: { staffId } } } }),
+    db.staffNotification.count({ where: { ...allowed, reads: { none: { staffId } } } }),
   ], { isolationLevel: "RepeatableRead" });
   return { items: rows.map(({ reads, ...item }) => ({ ...item, readAt: reads[0]?.readAt ?? null })), unreadCount };
 }
 
-export async function readStaffNotifications(db: PrismaService, staffId: string, id?: string) {
+export async function readStaffNotifications(db: PrismaService, staffId: string, role: string, id?: string) {
   // A set-based insert is idempotent and marks only rows present when this action starts.
   const match = id === undefined ? "" : id;
   await db.$transaction(async tx => {
@@ -219,6 +266,7 @@ export async function readStaffNotifications(db: PrismaService, staffId: string,
       INSERT INTO "StaffNotificationRead" ("notificationId", "staffId")
       SELECT n.id, ${staffId} FROM "StaffNotification" n
       WHERE (${id === undefined}::boolean OR n.id = ${match})
+        AND (${canManagePrepaid(role)}::boolean OR n.kind <> ${prepaidRequestKind})
         AND NOT EXISTS (
           SELECT 1 FROM "StaffNotificationRead" r
           WHERE r."notificationId" = n.id AND r."staffId" = ${staffId}

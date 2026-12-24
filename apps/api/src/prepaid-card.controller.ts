@@ -3,12 +3,13 @@ import {
   HttpStatus, NotFoundException, Param, Patch, Post, Query, Req, UnauthorizedException, UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import type { Prisma } from '@prisma/client';
+import { Prisma, type PrepaidEntry } from '@prisma/client';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { RequireRoles, StaffGuard } from './auth';
 import { PrismaService } from './prisma.service';
 import { RateLimiter } from './rate-limit';
-import { publishCustomerInbox } from './notification-events';
+import { publishCustomerInbox, publishDashboardChanges, publishStaffInbox } from './notification-events';
+import { moneyText, prepaidHref, prepaidManagerRoles, prepaidRequestKind } from './notifications';
 import { digest } from './security';
 
 const planSelect = { id:true, name:true, faceValue:true, price:true, active:true } satisfies Prisma.PrepaidPlanSelect;
@@ -80,19 +81,89 @@ async function parseClaim(db:PrismaService,body:unknown,renew=false) {
   return {purchaseId:match[1],revision:card.revision};
 }
 
-async function notifyCard(tx:Prisma.TransactionClient,customerId:string,title:string,id:string){
-  await tx.customerNotification.create({data:{customerId,kind:'prepaid',title,
-    body:'Yêu cầu …'+id.slice(-8)+'. Mở Thẻ trả trước để kiểm tra.',href:'/prepaid'}});
+async function notifyCard(tx: Prisma.TransactionClient, customerId: string, title: string, body: string,
+  target: 'purchase' | 'card', id: string) {
+  await tx.customerNotification.create({data:{customerId,kind:'prepaid',title,body,href:prepaidHref(target,id)}});
   await publishCustomerInbox(tx,[customerId]);
 }
+
+async function notifyPurchaseRequested(tx: Prisma.TransactionClient, purchase: Purchase) {
+  const amount = moneyText(purchase.faceValue), price = moneyText(purchase.price);
+  const mode = purchase.mode === 'gift' ? 'thẻ tặng' : 'thẻ trả trước';
+  await notifyCard(tx,purchase.buyerCustomerId,'Đã tạo yêu cầu mua thẻ',
+    'Mệnh giá '+amount+'. Cần thanh toán '+price+' tại DOP Mart. Thẻ chỉ được cấp sau khi xác nhận tiền.',
+    'purchase',purchase.id);
+  await tx.staffNotification.create({data:{
+    kind:prepaidRequestKind,title:'Có yêu cầu mua thẻ mới',
+    body:'Yêu cầu mua '+mode+' '+amount+'. Cần đối soát '+price+' trước khi phát hành.',
+    href:prepaidHref('purchase',purchase.id),
+  }});
+  await publishPrepaidManagerInbox(tx);
+  await publishDashboardChanges(tx,'prepaid');
+}
+
+async function publishPrepaidManagerInbox(tx: Prisma.TransactionClient) {
+  // Scoped inbox refresh: sales staff and other roles must not receive the prepaid task.
+  const managers=await tx.staff.findMany({where:{active:true,role:{in:[...prepaidManagerRoles]}},select:{id:true}});
+  for(const manager of managers)await publishStaffInbox(tx,manager.id);
+}
+
+async function reconcileStaffRequest(tx: Prisma.TransactionClient,
+  purchase: {id:string;faceValue:number;price:number}, state: 'CONFIRMED' | 'CANCELLED' | 'EXPIRED') {
+  const face=moneyText(purchase.faceValue), price=moneyText(purchase.price);
+  const copy=state==='CONFIRMED'
+    ? {title:'Yêu cầu mua thẻ đã đối soát',body:'Đã thu '+price+' và phát hành thẻ '+face+'. Không cần đối soát lại.'}
+    : state==='CANCELLED'
+      ? {title:'Yêu cầu mua thẻ đã hủy',body:'Yêu cầu thẻ '+face+' đã hủy. Không cần thu '+price+'.'}
+      : {title:'Yêu cầu mua thẻ đã hết hạn',body:'Yêu cầu thẻ '+face+' đã hết hạn. Không thu '+price+' và không phát hành thẻ.'};
+  // Update the original task instead of creating duplicate or resetting read receipts.
+  // Older purchases can predate notifications; their status remains available in the list.
+  const result=await tx.staffNotification.updateMany({
+    where:{kind:prepaidRequestKind,href:prepaidHref('purchase',purchase.id)},data:copy,
+  });
+  return result.count > 0;
+}
+
+type LedgerScope = { ownerCustomerId: string } | { cardId: string } | { all: true };
+function ledgerRows(tx: Prisma.TransactionClient, scope: LedgerScope, skip: number, take: number) {
+  // Compute the entire authorized ledger before pagination. Every historical
+  // entry shows its own balance, not a running total of just the visible page.
+  const where='ownerCustomerId' in scope
+    ? Prisma.sql`WHERE EXISTS (SELECT 1 FROM "PrepaidCard" c WHERE c.id=e."cardId" AND c."ownerCustomerId"=${scope.ownerCustomerId})`
+    : 'cardId' in scope ? Prisma.sql`WHERE e."cardId"=${scope.cardId}` : Prisma.empty;
+  return tx.$queryRaw<Array<PrepaidEntry & {balanceAfter:number}>>`
+    SELECT * FROM (
+      SELECT e.id,e."cardId",e."orderId",e.kind,e.amount,e."createdAt",
+        (SUM(e.amount) OVER (PARTITION BY e."cardId" ORDER BY e."createdAt",e.id
+          ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW))::int AS "balanceAfter"
+      FROM "PrepaidEntry" e
+      ${where}
+    ) ledger ORDER BY "createdAt" DESC,id DESC LIMIT ${take} OFFSET ${skip}
+  `;
+}
+
 const linkDays=Number(process.env.PREPAID_LINK_DAYS??30);
 if(!Number.isInteger(linkDays)||linkDays<1||linkDays>3650)throw new Error('Invalid PREPAID_LINK_DAYS');
 const linkLifetime=linkDays*86400000;
 function signatureId(id:string,revision:number) {
   return revision ? id+':'+revision : id;
 }
-function expirePending(db:PrismaService){
-  return db.prepaidPurchase.updateMany({where:{status:'PENDING',expiresAt:{lte:new Date()}},data:{status:'EXPIRED'}});
+async function expirePending(db:PrismaService){
+  return db.$transaction(async tx=>{
+    const expired=await tx.prepaidPurchase.updateManyAndReturn({
+      where:{status:'PENDING',expiresAt:{lte:new Date()}},data:{status:'EXPIRED'},
+      select:{id:true,faceValue:true,price:true,buyerCustomerId:true},
+    });
+    if(!expired.length)return;
+    let changed=false;
+    for(const purchase of expired){
+      if(await reconcileStaffRequest(tx,purchase,'EXPIRED'))changed=true;
+      await notifyCard(tx,purchase.buyerCustomerId,'Yêu cầu mua thẻ đã hết hạn',
+        'Yêu cầu thẻ '+moneyText(purchase.faceValue)+' đã hết hạn. Không cần thanh toán và chưa phát hành thẻ.','purchase',purchase.id);
+    }
+    if(changed)await publishPrepaidManagerInbox(tx);
+    await publishDashboardChanges(tx,'prepaid');
+  });
 }
 function purchaseDto(p:Purchase, showUnclaimedGift=false) {
   return {
@@ -138,12 +209,14 @@ export class PrepaidCardController {
   async wallet(@Headers('authorization') h?:string){
     const customerId = await requireCustomer(this.db,h);
     await expirePending(this.db);
-    const [cards, purchases, entries] = await this.db.$transaction([
-      this.db.prepaidCard.findMany({ where:{ownerCustomerId:customerId},include:cardInclude,orderBy:[...newest] }),
-      this.db.prepaidPurchase.findMany({ where:{buyerCustomerId:customerId},include:purchaseInclude,orderBy:[...newest] }),
-      this.db.prepaidEntry.findMany({where:{card:{ownerCustomerId:customerId}},orderBy:[...newest],take:100}),
-    ],{isolationLevel:'RepeatableRead'});
-    return {cards:cards.map(cardDto),purchases:purchases.map(p=>purchaseDto(p,true)),entries};
+    return this.db.$transaction(async tx => {
+      const [cards,purchases,entries] = await Promise.all([
+        tx.prepaidCard.findMany({ where:{ownerCustomerId:customerId},include:cardInclude,orderBy:[...newest] }),
+        tx.prepaidPurchase.findMany({ where:{buyerCustomerId:customerId},include:purchaseInclude,orderBy:[...newest] }),
+        ledgerRows(tx,{ownerCustomerId:customerId},0,100),
+      ]);
+      return {cards:cards.map(cardDto),purchases:purchases.map(p=>purchaseDto(p,true)),entries};
+    },{isolationLevel:'RepeatableRead'});
   }
 
   @Get('cards/:id') @ApiBearerAuth()
@@ -154,7 +227,7 @@ export class PrepaidCardController {
       const card=await tx.prepaidCard.findFirst({where:{id,ownerCustomerId},include:cardInclude});
       if (!card) throw new NotFoundException('Không tìm thấy thẻ.');
       const [entries,entryCount]=await Promise.all([
-        tx.prepaidEntry.findMany({where:{cardId:id},orderBy:[...newest],skip,take:pageSize}),
+        ledgerRows(tx,{cardId:id},skip,pageSize),
         tx.prepaidEntry.count({where:{cardId:id}}),
       ]);
       return {card:cardDto(card),entries,pagination:{page,pageSize,entryCount}};
@@ -187,9 +260,11 @@ export class PrepaidCardController {
         // In serializable isolation a plan disabled concurrently cannot be sold at stale terms.
         const plan = await tx.prepaidPlan.findUnique({where:{id:planId}});
         if (!plan?.active) throw new NotFoundException('Gói thẻ này không còn được bán.');
-        return tx.prepaidPurchase.create({data:{
+        const created=await tx.prepaidPurchase.create({data:{
           buyerCustomerId:customerId,planId,key,mode,recipientId,expiresAt:new Date(Date.now()+86400000),name:plan.name,price:plan.price,faceValue:plan.faceValue,
         },include:purchaseInclude});
+        await notifyPurchaseRequested(tx,created);
+        return created;
       },{isolationLevel:'Serializable'});
       return purchaseDto(purchase,true);
     } catch (error) {
@@ -208,15 +283,25 @@ export class PrepaidCardController {
     identifier(id,'Mã yêu cầu');
     await expirePending(this.db);
     if(op==='cancel'){
-      const changed=await this.db.prepaidPurchase.updateMany({where:{id,buyerCustomerId,status:'PENDING'},data:{status:'CANCELLED'}});
-      if(!changed.count)throw settlementChanged();
+      await this.db.$transaction(async tx => {
+        const changed=await tx.prepaidPurchase.updateMany({where:{id,buyerCustomerId,status:'PENDING'},data:{status:'CANCELLED'}});
+        if(!changed.count)throw new ConflictException('Yêu cầu không còn chờ thanh toán. Vui lòng tải lại để xem trạng thái.');
+        const purchase=await tx.prepaidPurchase.findUniqueOrThrow({where:{id}});
+        await notifyCard(tx,buyerCustomerId,'Đã hủy yêu cầu mua thẻ',
+          'Yêu cầu mua thẻ '+moneyText(purchase.faceValue)+' đã hủy. Không phát hành thẻ và không cần thanh toán.','purchase',id);
+        if(await reconcileStaffRequest(tx,purchase,'CANCELLED'))await publishPrepaidManagerInbox(tx);
+        await publishDashboardChanges(tx,'prepaid');
+      });
     }else if(op==='rotate'){
       const {code}=record(body,['code']);
       const key=await parseClaim(this.db,{code},true);
       if(key.purchaseId!==id)throw unavailableGift();
-      const changed=await this.db.prepaidCard.updateMany({where:{...key,suspended:false,reversed:false,ownerCustomerId:null,
-        purchase:{buyerCustomerId,mode:'gift',status:'CONFIRMED'}},data:{revision:{increment:1},linkIssuedAt:new Date()}});
-      if(!changed.count)throw unavailableGift();
+      await this.db.$transaction(async tx => {
+        const changed=await tx.prepaidCard.updateMany({where:{...key,suspended:false,reversed:false,ownerCustomerId:null,
+          purchase:{buyerCustomerId,mode:'gift',status:'CONFIRMED'}},data:{revision:{increment:1},linkIssuedAt:new Date()}});
+        if(!changed.count)throw unavailableGift();
+        await publishDashboardChanges(tx,'prepaid');
+      });
     }else throw invalid('Thao tác không hợp lệ.');
     return {ok:true};
   }
@@ -250,7 +335,13 @@ export class PrepaidCardController {
       });
       if (!claimed) throw unavailableGift();
       // A previously completed claim by this same account is safe to retry.
-      if(change.count)await notifyCard(tx,claimed.purchase.buyerCustomerId,'Quà tặng đã được nhận',purchaseId);
+      if(change.count){
+        await notifyCard(tx,claimed.purchase.buyerCustomerId,'Quà tặng đã được nhận',
+          'Người nhận đã lưu thẻ tặng '+moneyText(claimed.faceValue)+' vào tài khoản của họ.','purchase',purchaseId);
+        await notifyCard(tx,customerId,'Đã nhận thẻ tặng',
+          'Thẻ tặng '+moneyText(claimed.faceValue)+' đã vào ví. Số dư của thẻ: '+moneyText(claimed.balance)+'. Có thể dùng khi mua món DOP Mart.','card',claimed.id);
+        await publishDashboardChanges(tx,'prepaid');
+      }
       return cardDto(claimed);
     });
   }
@@ -260,7 +351,7 @@ export class PrepaidCardController {
 @ApiBearerAuth()
 @Controller('admin/prepaid')
 @UseGuards(StaffGuard)
-@RequireRoles('SUPER_ADMIN','STORE_MANAGER')
+@RequireRoles(...prepaidManagerRoles)
 export class PrepaidCardAdminController {
   constructor(private readonly db:PrismaService){}
 
@@ -279,7 +370,7 @@ export class PrepaidCardAdminController {
       this.db.prepaidPlan.findMany({select:planSelect,orderBy:[{active:'desc'},{faceValue:'asc'},{id:'asc'}]}),
       this.db.prepaidPurchase.findMany({where:purchasesWhere,include:{...purchaseInclude,buyer:{select:{name:true}}},orderBy:[{status:'desc'},...newest],skip,take:pageSize}),
       this.db.prepaidCard.findMany({where:cardsWhere,include:cardInclude,orderBy:[...newest],skip,take:pageSize}),
-      this.db.prepaidEntry.findMany({orderBy:[...newest],skip,take:pageSize}),
+      ledgerRows(this.db,{all:true},skip,pageSize),
       this.db.prepaidPurchase.aggregate({where:{status:'CONFIRMED',card:{reversed:false}},_sum:{price:true,faceValue:true}}),
       this.db.prepaidCard.aggregate({_sum:{balance:true}}),
       this.db.prepaidPurchase.count({where:purchasesWhere}),this.db.prepaidCard.count({where:cardsWhere}),this.db.prepaidEntry.count(),this.db.prepaidEntry.aggregate({_sum:{amount:true}}),
@@ -297,6 +388,7 @@ export class PrepaidCardAdminController {
   @Get('purchases/:id')
   async purchaseDetail(@Param('id') rawId:string) {
     const id=identifier(rawId,'Mã yêu cầu');
+    await expirePending(this.db);
     const p=await this.db.prepaidPurchase.findUnique({
       where:{id},include:{...purchaseInclude,buyer:{select:{name:true}}},
     });
@@ -311,7 +403,7 @@ export class PrepaidCardAdminController {
       const card=await tx.prepaidCard.findUnique({where:{id},include:cardInclude});
       if (!card) throw new NotFoundException('Không tìm thấy thẻ.');
       const [entries,entryCount]=await Promise.all([
-        tx.prepaidEntry.findMany({where:{cardId:id},orderBy:[...newest],skip,take:pageSize}),
+        ledgerRows(tx,{cardId:id},skip,pageSize),
         tx.prepaidEntry.count({where:{cardId:id}}),
       ]);
       return {card:{...cardDto(card),ownerCustomerId:card.ownerCustomerId},entries,pagination:{page,pageSize,entryCount}};
@@ -334,9 +426,16 @@ export class PrepaidCardAdminController {
         data:{revision:{increment:1},linkIssuedAt:new Date(),suspended:operation==='freeze',reversed:reverse,...(reverse?{balance:0}:{})}});
       if(!result.count)throw settlementChanged();
       const purchase=await tx.prepaidPurchase.findUniqueOrThrow({where:{id:c.purchaseId}});
+      const title=reverse?'Đã đảo phát hành thẻ':operation==='freeze'?'Thẻ đã tạm khóa':'Thẻ đã mở khóa';
+      const state=reverse?'Mệnh giá '+moneyText(c.faceValue)+' không còn khả dụng.'
+        : operation==='freeze'?'Tạm thời không thể dùng thẻ này.':'Thẻ có thể tiếp tục dùng.';
       for(const customer of new Set([purchase.buyerCustomerId,c.ownerCustomerId])){
-        if(customer)await notifyCard(tx,customer,reverse?'Đã đảo phát hành thẻ':operation==='freeze'?'Thẻ đã tạm khóa':'Thẻ đã mở khóa',c.purchaseId);
+        if(customer){
+          const owner=customer===c.ownerCustomerId;
+          await notifyCard(tx,customer,title,'Thẻ '+moneyText(c.faceValue)+'. '+state,owner?'card':'purchase',owner?id:c.purchaseId);
+        }
       }
+      await publishDashboardChanges(tx,'prepaid');
       if(reverse)await tx.prepaidEntry.create({data:{cardId:id,kind:'REVERSAL',amount:-c.faceValue}});
       await tx.auditLog.create({data:{staffId:req.staff.id,action:'PREPAID_'+operation.toUpperCase()+':'+id+':'+reason.trim()}});
       return {ok:true};
@@ -353,6 +452,7 @@ export class PrepaidCardAdminController {
     return this.db.$transaction(async tx=>{
       const plan=await tx.prepaidPlan.create({data:{name,faceValue,price},select:planSelect});
       await tx.auditLog.create({data:{staffId:req.staff.id,action:'PREPAID_PLAN_CREATE:'+plan.id}});
+      await publishDashboardChanges(tx,'prepaid');
       return plan;
     });
   }
@@ -365,7 +465,10 @@ export class PrepaidCardAdminController {
       const changed=await tx.prepaidPlan.updateMany({where:{id,active:!active},data:{active}});
       const plan=await tx.prepaidPlan.findUnique({where:{id},select:planSelect});
       if (!plan) throw new NotFoundException('Không tìm thấy gói thẻ.');
-      if (changed.count) await tx.auditLog.create({data:{staffId:req.staff.id,action:'PREPAID_PLAN_ACTIVE:'+id+':'+String(active)}});
+      if (changed.count) {
+        await tx.auditLog.create({data:{staffId:req.staff.id,action:'PREPAID_PLAN_ACTIVE:'+id+':'+String(active)}});
+        await publishDashboardChanges(tx,'prepaid');
+      }
       return plan;
     });
   }
@@ -373,6 +476,7 @@ export class PrepaidCardAdminController {
   @Post('purchases/:id/confirm')
   async confirm(@Req() req:AuditActor,@Param('id') rawId:string,@Body() body:unknown){
     const id=identifier(rawId,'Mã yêu cầu'), paymentReference=paymentReferenceFrom(record(body,['paymentReference']).paymentReference);
+    await expirePending(this.db);
     try {
       return await this.db.$transaction(async tx=>{
         const confirmedAt=new Date();
@@ -393,7 +497,13 @@ export class PrepaidCardAdminController {
           entries:{create:{kind:'ISSUE',amount:purchase.faceValue}},
         },select:purchaseInclude.card.select});
         await tx.auditLog.create({data:{staffId:req.staff.id,action:'PREPAID_CONFIRM_PAYMENT:'+id}});
-        await notifyCard(tx,purchase.buyerCustomerId,isSelf?'Thẻ đã được kích hoạt':'Đã phát hành thẻ tặng',id);
+        await notifyCard(tx,purchase.buyerCustomerId,isSelf?'Thẻ đã được kích hoạt':'Đã phát hành thẻ tặng',
+          'Đã xác nhận '+moneyText(purchase.price)+'. '+(isSelf
+            ? 'Thẻ '+moneyText(purchase.faceValue)+' đã vào ví và có thể dùng ngay.'
+            : 'Thẻ tặng '+moneyText(purchase.faceValue)+' đã sẵn sàng. Mở yêu cầu để gửi quà.'),
+          'purchase',id);
+        if(await reconcileStaffRequest(tx,purchase,'CONFIRMED'))await publishPrepaidManagerInbox(tx);
+        await publishDashboardChanges(tx,'prepaid');
         return {...purchaseDto({...purchase,card}),paymentReference};
       });
     } catch (error) {

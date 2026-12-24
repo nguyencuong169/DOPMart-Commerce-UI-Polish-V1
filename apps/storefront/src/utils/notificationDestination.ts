@@ -25,10 +25,17 @@ export function sellerOrderNotificationId(href: unknown): string | null {
   return match?.[0] === href && href.startsWith('/my-store?order=') ? match[1] : null;
 }
 
+/** Only exact, same-origin prepaid targets. No claim token is accepted here. */
+export function prepaidDestination(value: unknown): { kind: 'purchase' | 'card'; id: string } | null {
+  if (typeof value !== 'string') return null;
+  const match = /^\/prepaid\?(purchase|card)=([a-zA-Z0-9_-]{1,100})$/.exec(value);
+  return match && match[0] === value ? { kind: match[1] as 'purchase' | 'card', id: match[2]! } : null;
+}
+
 /** The notification API may link only to supported first-party order views, the deals page, the prepaid card page or the classifieds board. */
 export function notificationDestination(href: unknown, supportsSellerOrders = true): string | null {
   if (typeof href !== 'string' || href.length > 512) return null;
-  if (href === '/deals' || href === '/rao-vat' || href === '/prepaid' || classifiedDestination(href)) return href;
+  if (href === '/deals' || href === '/rao-vat' || href === '/prepaid' || prepaidDestination(href) || classifiedDestination(href)) return href;
   if (supportsSellerOrders && sellerOrderNotificationId(href)) return href;
 
   const group = /^\/group-order\/([a-z\d_-]+)$/i.exec(href);

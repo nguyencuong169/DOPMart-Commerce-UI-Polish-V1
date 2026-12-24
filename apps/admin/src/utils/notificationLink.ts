@@ -8,3 +8,10 @@ export function notificationOrderRoute(href: string | null): { path: '/orders'; 
   if (!order.trim() || order.length > 200 || query.getAll('order').length !== 1) return null;
   return { path: '/orders', query: { order } };
 }
+
+/** Prepaid notifications are exact request targets, not payment authorizations. */
+export function notificationPrepaidRoute(href: string | null): { path: '/prepaid'; query: { purchase: string } } | null {
+  if (!href) return null;
+  const match = /^\/prepaid\?purchase=([a-zA-Z0-9_-]{1,100})$/.exec(href);
+  return match?.[0] === href ? { path: '/prepaid', query: { purchase: match[1]! } } : null;
+}

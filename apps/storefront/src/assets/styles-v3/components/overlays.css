@@ -519,7 +519,9 @@
 
 @media (max-width: 767px) {
   .storefront-layout .commerce27-toast.toast-msg {
-    bottom: calc(var(--commerce-bottom-space) + 12px);
+    /* Mobile uses a top-anchored toast; never constrain both block edges. */
+    bottom: auto;
+    height: auto;
   }
 }
 

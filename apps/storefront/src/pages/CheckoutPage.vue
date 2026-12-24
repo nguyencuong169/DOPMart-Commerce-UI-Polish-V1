@@ -180,7 +180,7 @@ const appliedPrepaid = computed(() => serverQuote.value?.prepaid?.applied ?? 0);
 const prepaidFullyCovers = computed(() => appliedPrepaid.value > 0 && serverQuote.value?.amountDue === 0);
 const totalAmount = computed(() => serverQuote.value?.amountDue ?? serverQuote.value?.total ?? totals.value.subtotal);
 const totalLabel = computed(() => serverQuote.value
-  ? appliedPrepaid.value > 0 ? "Còn phải trả" : "Tổng thanh toán"
+  ? appliedPrepaid.value > 0 ? (prepaidFullyCovers.value ? "Không thu COD" : "COD khi nhận hàng") : "Tổng thanh toán"
   : "Tạm tính");
 const canOrder = computed(
   () =>
@@ -489,7 +489,7 @@ async function submit() {
     checkoutState.coupon = null;
     clearCheckoutDraft();
     const fulfilmentCount = sellerCommerce ? order.sellerOrders?.length ?? 0 : 0;
-    actions.showToast(fulfilmentCount > 1 ? `Đã tạo đơn · ${fulfilmentCount} bên giao` : "Đã tạo đơn " + order.id);
+    actions.showToast(fulfilmentCount > 1 ? `Đã tạo đơn · ${fulfilmentCount} bên giao` : "Đã đặt hàng thành công");
     // The order is already committed; a cart refresh failure must not offer a duplicate order.
     try {
       await reloadRemoteCart();
@@ -577,7 +577,6 @@ async function submit() {
               <div><dt>Địa chỉ giao</dt><dd>{{ form.street.trim() }}</dd></div>
               <div><dt>Thanh toán</dt><dd>{{ prepaidFullyCovers ? 'Thẻ trả trước · Không thu COD' : appliedPrepaid > 0 ? 'Thẻ trả trước + COD' : 'Khi nhận hàng (COD)' }}</dd></div>
               <div v-if="appliedCode && acceptsDopVoucher"><dt>{{ hasPartner ? 'Voucher DOP Mart' : 'Mã ưu đãi' }}</dt><dd>{{ appliedCode }}</dd></div>
-              <div v-if="reviewSnapshot.quote.prepaid?.applied"><dt>Thanh toán bằng thẻ</dt><dd>{{ formatMoney(reviewSnapshot.quote.prepaid.applied) }}</dd></div>
             </dl>
             <button type="button" class="purchase-btn purchase-btn-outline" :disabled="submitting" @click="editCheckout">
               <ArrowLeft :size="16" aria-hidden="true" /> Chỉnh sửa thông tin
@@ -897,8 +896,7 @@ async function submit() {
               <input type="checkbox" :checked="usePrepaid" :disabled="submitting || voucherDirty || !!checkoutDraft.attempt" aria-describedby="checkout-prepaid-help" @change="changePrepaid" />
               <span>Dùng số dư Thẻ DOP Mart</span>
             </label>
-            <p id="checkout-prepaid-help">Khả dụng {{ formatMoney(prepaidOffer.balance) }} · Chỉ dùng cho món DOP Mart sau mã giảm giá.</p>
-            <p v-if="appliedPrepaid > 0 && serverQuote?.prepaid" role="status">Số dư dự kiến {{ formatMoney(serverQuote.prepaid.remaining) }}.{{ serverQuote.prepaid.remaining === 0 ? " Số dư thẻ sẽ được dùng hết." : "" }}</p>
+            <p id="checkout-prepaid-help">Chỉ dùng cho món DOP Mart sau mã giảm giá.</p>
           </div>
           <CheckoutSummary
             v-if="customer.remote && serverQuote"
@@ -910,6 +908,8 @@ async function submit() {
             :coupon-label="hasPartner ? 'Tổng ưu đãi' : undefined"
             :grand-total="totalAmount"
             :prepaid-amount="appliedPrepaid"
+            :prepaid-balance="serverQuote.prepaid?.balance"
+            :prepaid-remaining="serverQuote.prepaid?.remaining"
             :total-label="totalLabel"
           />
           <template v-else-if="customer.remote">
@@ -997,7 +997,7 @@ async function submit() {
                     : "Cần kiểm tra"
               }}</strong>
             </div>
-            <div data-ready="true">
+            <div v-if="!appliedPrepaid" data-ready="true">
               <CheckCircle2 :size="18" aria-hidden="true" /><span
                 >Thanh toán</span
               ><strong>Khi nhận hàng</strong>

@@ -15,7 +15,7 @@ defineEmits<{ toggle:[value:boolean] }>()
         @click="$emit('toggle',!checked)">{{ busy ? 'Đang kiểm tra…' : checked && quote.eligible ? 'Đang dùng' : 'Không dùng' }}</button>
     </header>
     <p v-if="!quote.eligible">Đơn này không có phần món DOP Mart đủ điều kiện dùng thẻ.</p>
-    <p v-else-if="checked && quote.applied" role="status">Dùng <strong>{{ money(quote.applied) }}</strong> · Còn <strong>{{ money(quote.remaining) }}</strong> sau đơn này.</p>
+    <p v-else-if="checked && quote.applied" role="status">Số dư sau đơn này: <strong>{{ money(quote.remaining) }}</strong>.</p>
     <p v-else>Không trừ số dư thẻ ở đơn này.</p>
     <StatusMessage v-if="error" tone="error">{{ error }}</StatusMessage>
   </section>

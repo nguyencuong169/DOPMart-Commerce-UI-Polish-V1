@@ -280,3 +280,6 @@
   :is(.v2-notification-page,.v2-notification-popup) .notification-row { gap:8px; padding:12px; }
   .v2-notice-icon { width:32px; height:36px; border-radius:9px; }
 }
+
+.notification-money-line { display:block; margin-block-start:.2rem; }
+.notification-money-line b { color:var(--commerce-ink); font-weight:var(--v2-weight-bold); font-variant-numeric:tabular-nums; }

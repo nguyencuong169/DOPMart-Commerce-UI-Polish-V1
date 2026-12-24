@@ -1,11 +1,23 @@
-import { classifiedDestination, notificationDestination, sellerOrderNotificationId, type ClassifiedDestination } from '../../../../apps/storefront/src/utils/notificationDestination.ts'
+import { classifiedDestination, notificationDestination, prepaidDestination, sellerOrderNotificationId, type ClassifiedDestination } from '../../../../apps/storefront/src/utils/notificationDestination.ts'
 
-type Target = ({ type:'order'; id:string } | { type:'group'; code:string } | {type:'offer'} | {type:'ads'; focus?:ClassifiedDestination} | {type:'seller';id:string}) & {href:string}
+export type PrepaidFocus = {purchaseId:string; cardId?:never} | {cardId:string; purchaseId?:never}
+export function prepaidFocusFromSearch(query:string|undefined):PrepaidFocus|null{
+ const target=prepaidDestination('/prepaid?'+(query??''))
+ if(!target)return null
+ return target.kind==='purchase'?{purchaseId:target.id}:{cardId:target.id}
+}
+type Target = ({ type:'order'; id:string } | { type:'group'; code:string } | {type:'offer'} | {type:'ads'; focus?:ClassifiedDestination} | {type:'seller';id:string} | {type:'prepaid';focus?:PrepaidFocus}) & {href:string}
 export function notificationTarget(value:unknown):Target|null{
  const destination=notificationDestination(value)
  if(!destination)return null
  const sellerId=sellerOrderNotificationId(destination)
  if(sellerId)return {type:'seller',id:sellerId,href:'#gian-hang-cua-toi?order='+sellerId}
+ if(destination==='/prepaid')return {type:'prepaid',href:'#the-tra-truoc'}
+ if(destination.startsWith('/prepaid?')){
+  const focus=prepaidFocusFromSearch(destination.slice('/prepaid?'.length))
+  if(!focus)return null
+  return {type:'prepaid',href:destination.replace('/prepaid','#the-tra-truoc'),focus}
+ }
  if(destination==='/deals')return {type:'offer',href:'#khuyen-mai'}
  if(destination==='/rao-vat')return {type:'ads',href:'#rao-vat'}
  const focus=classifiedDestination(destination)

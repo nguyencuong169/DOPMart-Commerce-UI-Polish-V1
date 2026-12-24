@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watchEffect, watch } from 'vue';
+import { useRoute } from 'vue-router';
+import { useAdminEvents } from '../composables/useAdminEvents';
 import { staff, AdminRequestError, adminRequest } from '../auth';
 import { money } from '../domain';
 import { useAdminHeaderSearch } from '../composables/useAdminHeaderSearch';
@@ -30,7 +32,7 @@ interface Card {
   id: string; purchaseId: string; name: string; ownerCustomerId?: string | null;
   status:string; revision:number; faceValue: number; balance: number; claimedAt?: string | null;
 }
-interface Entry { id: string; cardId: string; orderId?: string | null; kind: string; amount: number; createdAt: string }
+interface Entry { id: string; cardId: string; orderId?: string | null; kind: string; amount: number; balanceAfter?: number; createdAt: string }
 interface Overview {
   variance?:number;
   plans: Plan[]; purchases: Purchase[]; cards: Card[]; entries: Entry[];
@@ -56,6 +58,8 @@ const cardLabel = (row: Card) => states[row.status] || (row.status === 'UNCLAIME
 const entryLabel = (entry: Entry) => ({ REVERSAL:'Đảo phát hành', ISSUE: 'Phát hành', DEBIT: 'Dùng cho đơn', REFUND: 'Hoàn vào thẻ' })[entry.kind] ?? 'Giao dịch';
 const { showToast } = useToast();
 const search = useAdminHeaderSearch();
+const route = useRoute();
+const subscribeEvents = useAdminEvents();
 const { setActions } = provideHeaderActions();
 const section = ref<Section>('purchases');
 const page = ref(1);
@@ -83,6 +87,13 @@ const detail = ref<Card|null>(null);
 const detailEntries = ref<Entry[]>([]);
 const detailLoading = ref(false);
 const detailError = ref('');
+const targetError = ref('');
+let applyingTarget = false;
+let queuedRefresh = false;
+let stopEvents: (() => void) | undefined;
+let pollTimer: ReturnType<typeof setInterval> | undefined;
+let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+let alive = true;
 
 const sectionMeta = computed(() => sections.find(row => row.id === section.value)!);
 const writable = computed(() => !!snapshot.value && !reading.value && !readError.value && !busy.value);
@@ -94,6 +105,7 @@ const metrics = computed<KpiMetricItem[]>(() => snapshot.value ? [
 const purchases = computed(() => snapshot.value?.purchases ?? []);
 const cards = computed(() => snapshot.value?.cards ?? []);
 watch([search,purchaseFilter],(_,__,onCleanup)=>{
+  if (applyingTarget) return;
   const timer=setTimeout(()=>{void reload(1)},250);
   onCleanup(()=>clearTimeout(timer));
 });
@@ -130,7 +142,10 @@ async function reload(nextPage = page.value) {
     }
     return null;
   } finally {
-    if (overviewRequest === request) reading.value = false;
+    if (overviewRequest === request) {
+      reading.value = false;
+      if (queuedRefresh) queueRefresh();
+    }
   }
 }
 
@@ -264,8 +279,59 @@ watchEffect(() => {
   setActions([{ type: 'module', id: 'prepaid-plan', label: 'Tạo gói thẻ', primary: true,
     disabled: !writable.value || !!modal.value, onClick: () => openModal({ kind: 'plan' }) }]);
 });
-onMounted(() => { void reload(); });
-onBeforeUnmount(() => { overviewRequest?.abort(); detailRequest?.abort(); });
+function queueRefresh() {
+  if (!alive || document.visibilityState === 'hidden') return;
+  queuedRefresh = true;
+  if (busy.value || modal.value || reading.value || reconciling.value) return;
+  clearTimeout(refreshTimer);
+  refreshTimer = setTimeout(() => {
+    if (!alive || busy.value || modal.value || reading.value || reconciling.value) return;
+    queuedRefresh = false;
+    void reload();
+    if (detail.value && !detailLoading.value) void loadCard(detail.value);
+  }, 150);
+}
+watch([busy, modal, reading, reconciling], () => { if (queuedRefresh) queueRefresh(); });
+async function openTarget() {
+  const id = route.query.purchase;
+  targetError.value = '';
+  if (typeof id !== 'string' || !/^[a-zA-Z0-9_-]{1,100}$/.test(id)) { void reload(); return; }
+  if (modal.value || busy.value) return; // Never replace an in-progress reconciliation.
+  closeCard();
+  applyingTarget = true;
+  section.value = 'purchases';
+  purchaseFilter.value = 'all';
+  search.value = id;
+  await nextTick();
+  applyingTarget = false;
+  const data = await reload(1);
+  if (!alive || route.query.purchase !== id || !data) return;
+  if (!data.purchases.some(row => row.id === id)) {
+    targetError.value = 'Không tìm thấy yêu cầu mua thẻ.';
+    return;
+  }
+  await nextTick();
+  const row = document.getElementById('prepaid-admin-purchase-' + id);
+  row?.focus({ preventScroll: true }); row?.scrollIntoView({ block: 'nearest' });
+}
+watch(() => route.query.purchase, () => { if (alive) void openTarget(); });
+const followTarget = () => { void openTarget(); };
+onMounted(() => {
+  void openTarget();
+  stopEvents = subscribeEvents(event => { if (event === 'sync' || event === 'dashboard-prepaid' || event === 'dashboard-resync') queueRefresh(); });
+  pollTimer = setInterval(queueRefresh, 30_000);
+  document.addEventListener('visibilitychange', queueRefresh);
+  window.addEventListener('focus', queueRefresh);
+  window.addEventListener('dop:admin-prepaid-notification-open', followTarget);
+});
+onBeforeUnmount(() => {
+  alive = false;
+  overviewRequest?.abort(); detailRequest?.abort(); stopEvents?.();
+  clearInterval(pollTimer); clearTimeout(refreshTimer);
+  document.removeEventListener('visibilitychange', queueRefresh);
+  window.removeEventListener('focus', queueRefresh);
+  window.removeEventListener('dop:admin-prepaid-notification-open', followTarget);
+});
 </script>
 
 <template>
@@ -274,6 +340,7 @@ onBeforeUnmount(() => { overviewRequest?.abort(); detailRequest?.abort(); });
     <PosAlertBar v-if="readError" :message="snapshot ? 'Dữ liệu hiển thị là lần tải gần nhất. ' + readError : readError" tone="coral" role="alert">
       <template #actions><PosButton :disabled="reading || busy" @click="reload">Tải lại</PosButton></template>
     </PosAlertBar>
+    <PosAlertBar v-if="targetError" :message="targetError" tone="coral" role="alert" />
     <template v-if="snapshot">
       <section class="prepaid-kpis" aria-label="Sổ tổng hợp thẻ trả trước">
         <KpiTicketCard v-for="item in metrics" :key="item.id" :item="item" :interactive="false" />
@@ -295,7 +362,7 @@ onBeforeUnmount(() => { overviewRequest?.abort(); detailRequest?.abort(); });
         </div>
         <p v-if="!hasRows" class="prepaid-empty">{{ search.trim() ? 'Không tìm thấy mục khớp trong danh sách.' : 'Chưa có dữ liệu trong mục này.' }}</p>
         <ul v-else-if="section === 'purchases'" class="prepaid-list">
-          <li v-for="row in purchases" :key="row.id" class="prepaid-record" data-kind="purchase">
+          <li v-for="row in purchases" :id="'prepaid-admin-purchase-' + row.id" :key="row.id" class="prepaid-record" data-kind="purchase" tabindex="-1">
             <div><strong>{{ row.name }}</strong><small class="mono prepaid-id">{{ row.id }}</small>
               <small>{{ row.buyerName || 'Khách hàng' }} · {{ row.mode === 'gift' ? 'Gửi tặng' : 'Mua cho mình' }}</small></div>
             <div><span class="prepaid-cell-label">Giá phải thu</span><strong class="mono">{{ money(row.price) }}</strong><small>Mệnh giá {{ money(row.faceValue) }}</small></div>
@@ -388,9 +455,8 @@ onBeforeUnmount(() => { overviewRequest?.abort(); detailRequest?.abort(); });
           </template>
           <ul v-else-if="detailEntries.length" class="prepaid-ledger" aria-label="Giao dịch đã ghi">
             <li v-for="entry in detailEntries" :key="entry.id">
-              <div><strong>{{ entryLabel(entry) }}</strong><small>{{ time(entry.createdAt) }}</small>
-                <RouterLink v-if="entry.orderId" :to="{ path: '/orders', query: { order: entry.orderId } }" class="prepaid-order-link">Mở đơn {{ entry.orderId }}</RouterLink></div>
-              <b class="mono">{{ entry.amount > 0 ? '+' : '' }}{{ money(entry.amount) }}</b>
+              <div class="prepaid-ledger-copy"><strong>{{ entryLabel(entry) }}</strong><small><RouterLink v-if="entry.orderId" :to="{ path: '/orders', query: { order: entry.orderId } }" :aria-label="'Mở đơn ' + entry.orderId" class="prepaid-order-link">#{{ entry.orderId.slice(-8) }}</RouterLink><span v-if="entry.orderId"> · </span>{{ time(entry.createdAt) }}</small></div>
+              <div class="prepaid-ledger-amount"><b class="mono">{{ entry.amount > 0 ? '+' : '' }}{{ money(entry.amount) }}</b><small v-if="entry.balanceAfter != null">Còn {{ money(entry.balanceAfter) }}</small></div>
             </li>
           </ul>
           <p v-else class="prepaid-empty">Chưa có giao dịch.</p>
@@ -421,7 +487,8 @@ onBeforeUnmount(() => { overviewRequest?.abort(); detailRequest?.abort(); });
 .prepaid-record small, .prepaid-ledger small, .prepaid-cell-label { display: block; margin-top: 3px; font-size: var(--fs-xs); color: var(--text-sub); }
 .prepaid-cell-label { margin-top: 0; }
 .prepaid-pagination { margin-top: 12px; color: var(--text-sub); }
-.prepaid-id, .prepaid-order-link { overflow-wrap: anywhere; }
+.prepaid-id { overflow-wrap: anywhere; }
+.prepaid-order-link { overflow-wrap: anywhere; }
 .prepaid-form { display: grid; gap: 8px; color: var(--text-sub); font-size: var(--fs-sm); }
 .prepaid-form p { margin: 0 0 4px; }
 .prepaid-form label { font-weight: 700; }
@@ -439,8 +506,10 @@ onBeforeUnmount(() => { overviewRequest?.abort(); detailRequest?.abort(); });
 .prepaid-amounts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0 0 16px; }
 .prepaid-amounts dt { color: var(--text-sub); font-size: var(--fs-xs); }
 .prepaid-amounts dd { margin: 3px 0 0; color: var(--text-ink); font-weight: 700; }
-.prepaid-ledger li { display: flex; align-items: start; justify-content: space-between; gap: 12px; border-top: 1px dashed var(--line-crisp); padding: 10px 0; color: var(--text-ink); font-size: var(--fs-sm); }
-.prepaid-order-link { color: var(--sky); font-size: var(--fs-xs); display: inline-block; padding-block: 6px; }
+.prepaid-ledger li { display: grid; grid-template-columns:minmax(0,1fr) auto; align-items: start; gap: 12px; border-top: 1px dashed var(--line-crisp); padding: 10px 0; color: var(--text-ink); font-size: var(--fs-sm); }
+.prepaid-ledger-amount { text-align: end; flex: none; }
+.prepaid-ledger-copy { min-width:0; overflow-wrap:anywhere; }
+.prepaid-order-link { color: var(--sky); font-size: var(--fs-xs); display: inline-block; padding-block: 3px; white-space:nowrap; }
 @media (max-width: 860px) {
   .prepaid-workspace { gap: 12px; }
   .prepaid-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }

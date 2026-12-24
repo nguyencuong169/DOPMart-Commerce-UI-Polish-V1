@@ -4,7 +4,8 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } fro
 import { useHeaderPopover } from '../../../../use-header-popover';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { connected, request, subscribeCustomerNotifications } from '../../services/customer';
-import { classifiedDestination, notificationDestination, sellerOrderNotificationId } from '../../utils/notificationDestination';
+import { isPrepaidFinancialNotice, prepaidNoticeLines, prepaidNoticeParts } from '../../../../prepaid-commerce';
+import { classifiedDestination, notificationDestination, prepaidDestination, sellerOrderNotificationId } from '../../utils/notificationDestination';
 
 const props = defineProps<{ expandedPage?: boolean }>();
 const v2 = __STOREFRONT_DESIGN__ !== 'v1';
@@ -62,13 +63,14 @@ const notices = computed(() => {
     const seller = supportsSellerOrders && (sellerOrderNotificationId(destination) !== null || notice.kind === 'seller_order_placed');
     const group = destination?.startsWith('/group-order/') ?? false;
     const order = group || seller || destination?.startsWith('/orders?') || notice.kind.startsWith('order_');
-    const prepaid = destination === '/prepaid';
+    const prepaidTarget = prepaidDestination(destination);
+    const prepaid = destination === '/prepaid' || prepaidTarget !== null;
     const typeLabel = notice.kind === 'announcement_promotions' ? 'Khuyến mãi'
       : notice.kind === 'announcement_news' ? 'Tin DOP Mart'
       : notice.kind.startsWith('classified_') ? 'Rao vặt'
       : prepaid ? 'Thẻ trả trước'
       : seller ? 'Gian hàng' : group ? 'Đơn nhóm' : order ? 'Đơn hàng' : '';
-    const actionLabel = prepaid ? 'Mở thẻ trả trước'
+    const actionLabel = prepaidTarget?.kind === 'purchase' ? 'Xem yêu cầu mua' : prepaidTarget?.kind === 'card' ? 'Xem thẻ' : prepaid ? 'Mở thẻ trả trước'
       : seller ? 'Xem đơn của quầy' : group ? 'Vào nhóm' : destination === '/deals' ? 'Xem ưu đãi'
       : classifiedDestination(destination)?.commentId ? 'Xem bình luận'
       : classifiedDestination(destination) ? 'Xem tin' : destination === '/rao-vat' ? 'Xem bảng tin' : 'Xem đơn hàng';
@@ -78,7 +80,8 @@ const notices = computed(() => {
       : group ? 'group' : order ? 'order' : 'other';
     const icon = tone === 'promotions' ? Tag : tone === 'news' ? Newspaper : tone === 'wallet' ? CreditCard
       : tone === 'group' ? UsersRound : tone === 'order' ? Package : Bell;
-    return { ...notice, destination, typeLabel, actionLabel, tone, icon, priority: notice.readAt ? 2 : order ? 0 : 1 };
+    const lines = prepaidNoticeLines(notice.body, notice.kind);
+    return { ...notice, destination, typeLabel, actionLabel, tone, icon, lines, financial:isPrepaidFinancialNotice(notice.body, notice.kind), priority: notice.readAt ? 2 : order ? 0 : 1 };
   });
   // Prioritize unread order activity without changing the server's recent window
   // or the relative order of notices inside either bucket.
@@ -319,6 +322,8 @@ function visit(event: MouseEvent, notice: Notice, destination: string) {
   close();
   if (sellerOrderNotificationId(destination) && router.resolve(destination).fullPath === route.fullPath) {
     window.dispatchEvent(new Event('dop:seller-order-open'));
+  } else if ((destination === '/prepaid' || prepaidDestination(destination)) && router.resolve(destination).fullPath === route.fullPath) {
+    window.dispatchEvent(new Event('dop:prepaid-notification-open'));
   } else if (classifiedDestination(destination) && route.fullPath === destination) {
     window.dispatchEvent(new Event('dop:classified-notification-open'));
   } else void router.push(destination);
@@ -441,7 +446,8 @@ onBeforeUnmount(() => {
                   <span v-if="!notice.readAt" class="notification-unread-label">Chưa đọc</span>
                 </div>
                 <strong>{{ notice.title }}</strong>
-                <p>{{ notice.body }}</p>
+                <p v-if="!notice.financial">{{ notice.body }}</p>
+                <p v-else class="notification-money-lines"><span v-for="(line, index) in notice.lines" :key="index" class="notification-money-line"><template v-for="(part, partIndex) in prepaidNoticeParts(line)" :key="partIndex"><b v-if="part.money">{{ part.text }}</b><template v-else>{{ part.text }}</template></template></span></p>
                 <RouterLink v-if="notice.destination" :to="notice.destination" custom v-slot="{ href }">
                   <a :href="href" class="notification-action" :aria-label="`${notice.actionLabel}: ${notice.title}`" @click="visit($event, notice, notice.destination)">
                     {{ notice.actionLabel }} <ArrowRight :size="15" aria-hidden="true" />
@@ -719,6 +725,15 @@ onBeforeUnmount(() => {
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
+}
+/* Order and stored-value notices contain amounts that must stay readable. */
+.notification-money-line { display:block; margin-block-start: .2rem; }
+.notification-money-line b { color:var(--commerce-ink); font-weight:700; font-variant-numeric:tabular-nums; }
+.notification-row:is([data-tone='order'],[data-tone='wallet']) .notification-row-copy p {
+  display: block;
+  overflow: visible;
+  -webkit-line-clamp: unset;
+  line-clamp: unset;
 }
 .notification-meta {
   display: flex;

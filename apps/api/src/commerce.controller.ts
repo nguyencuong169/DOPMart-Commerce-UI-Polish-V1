@@ -1706,8 +1706,8 @@ export class CommerceController {
 @UseGuards(StaffGuard)
 export class CommerceAdminController {
   constructor(private db: PrismaService, private notificationEvents: NotificationEvents, private auth: AuthService) {}
-  @Get("notifications") @RequireRoles(...sales) async notifications(@Req() req: { staff: { id: string } }) {
-    return staffInbox(this.db, req.staff.id);
+  @Get("notifications") @RequireRoles(...sales) async notifications(@Req() req: { staff: { id: string; role: string } }) {
+    return staffInbox(this.db, req.staff.id, req.staff.role);
   }
   @Sse("notifications/events")
   @Header("X-Accel-Buffering", "no")
@@ -1722,12 +1722,12 @@ export class CommerceAdminController {
     });
   }
   @Patch("notifications/:id/read") @RequireRoles(...sales) async readNotification(
-    @Req() req: { staff: { id: string } }, @Param("id") id: string,
+    @Req() req: { staff: { id: string; role: string } }, @Param("id") id: string,
   ) {
-    return readStaffNotifications(this.db, req.staff.id, str(id, 200));
+    return readStaffNotifications(this.db, req.staff.id, req.staff.role, str(id, 200));
   }
-  @Post("notifications/read-all") @RequireRoles(...sales) async readAllNotifications(@Req() req: { staff: { id: string } }) {
-    return readStaffNotifications(this.db, req.staff.id);
+  @Post("notifications/read-all") @RequireRoles(...sales) async readAllNotifications(@Req() req: { staff: { id: string; role: string } }) {
+    return readStaffNotifications(this.db, req.staff.id, req.staff.role);
   }
   @Get("orders") @RequireRoles(...sales) async orders() {
     // Keep the existing latest-orders contract for Dashboard and prior consumers.

@@ -7,7 +7,7 @@ const plans = [
 const giftCode = 'gift0123.' + 'X'.repeat(43);
 const includesV3 = process.env.DOP_PREPAID_V3_ORIGIN;
 const includesV1 = process.env.DOP_PREPAID_V1_ORIGIN;
-const widths = [375,390,768,1440] as const;
+const widths = [320,375,390,768,1440] as const;
 const fixtureHeaders = { 'Content-Type': 'application/json' };
 
 for (const [design, explicitOrigin] of [['v1', includesV1], ['v3', includesV3]] as const) {
@@ -24,8 +24,56 @@ for (const [design, explicitOrigin] of [['v1', includesV1], ['v3', includesV3]] 
       if (initialToken) localStorage.setItem('dop_customer_access_token', 'synthetic-token');
     }, { initialToken: signedIn });
 
+    test('financial notification body is readable, never clipped, and routes to exact target', async ({ page }) => {
+      await setup(page);
+      const body = "Đơn của bạn đang chờ DOP Mart xác nhận. Đã dùng 143.750đ từ thẻ. Đã dùng hết số dư thẻ khả dụng. Còn trả 26.250đ khi nhận hàng.";
+      const items = [
+        {id:'last-order',kind:'order_placed',title:'Đã đặt hàng',body,href:'/orders?order=qa-order',createdAt:new Date().toISOString(),readAt:null},
+        {id:'gift-notice',kind:'prepaid',title:'Đã nhận thẻ tặng',body:'Thẻ tặng 200.000đ đã vào ví. Số dư của thẻ: 200.000đ. Có thể dùng khi mua món DOP Mart.',href:'/prepaid?card=qa-card',createdAt:new Date().toISOString(),readAt:null}
+      ];
+      await page.route('**/api/**', async route => {
+        const path = new URL(route.request().url()).pathname;
+        let json: unknown = [];
+        if(path==='/api/commerce/profile')json={name:'QA',email:'qa@example.test'};
+        if(path==='/api/commerce/prepaid/plans')json=plans;
+        if(path==='/api/commerce/prepaid')json={cards:[{id:'qa-card',purchaseId:'qa-p',name:'Thẻ QA',faceValue:200000,balance:0,status:'USED'}],entries:[],purchases:[]};
+        if(path==='/api/commerce/prepaid/cards/qa-card')json={entries:[],pagination:{page:1,entryCount:0}};
+        if(path==='/api/commerce/notifications')json={items,unreadCount:2};
+        if(path.endsWith('/read'))json={ok:true};
+        await route.fulfill({headers:fixtureHeaders,json});
+      });
+      await enter(page,'/prepaid');
+      await page.locator('.commerce-notification-trigger').click();
+      const rows = page.locator('.notification-row-copy p');
+      await expect(rows).toHaveCount(2);
+      await expect(rows.first().locator('b').filter({hasText:'143.750đ'})).toHaveCount(1);
+      await expect(rows.first().locator('b').filter({hasText:'26.250đ'})).toHaveCount(1);
+      for (const row of await rows.all()) {
+        expect(await row.evaluate(el => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
+      }
+      await page.getByRole('link',{name:'Xem thẻ: Đã nhận thẻ tặng'}).click();
+      await expect(page).toHaveURL(/prepaid\?card=qa-card$/);
+      await expect(page.locator('#prepaid-card-qa-card details')).toHaveAttribute('open','');
+    });
+
     test('creates a pending request and only shows a gift link after payment confirmation', async ({ page }) => {
       await setup(page);
+      // Deliver the same SSE invalidation frame as the real API after a manager approves.
+      await page.addInitScript(() => {
+        const native = window.fetch.bind(window);
+        const listeners = new Set<ReadableStreamDefaultController<Uint8Array>>();
+        (window as typeof window & { qaPrepaidSync?: () => void }).qaPrepaidSync = () => {
+          for (const c of listeners) { try { c.enqueue(new TextEncoder().encode('data: {"kind":"sync"}\n\n')); } catch { listeners.delete(c); } }
+        };
+        window.fetch = (input, init) => {
+          if (!new URL(input instanceof Request ? input.url : String(input), location.href).pathname.endsWith('/notifications/events')) return native(input, init);
+          let controller: ReadableStreamDefaultController<Uint8Array>;
+          return Promise.resolve(new Response(new ReadableStream<Uint8Array>({
+            start(c) { controller = c; listeners.add(c); c.enqueue(new TextEncoder().encode('data: {"kind":"sync"}\n\n')); },
+            cancel() { listeners.delete(controller); },
+          }), { headers: { 'Content-Type':'text/event-stream' } }));
+        };
+      });
       let purchase: Record<string, unknown> | null = null;
       let requestCount = 0;
       let pending = true;
@@ -55,16 +103,28 @@ for (const [design, explicitOrigin] of [['v1', includesV1], ['v3', includesV3]] 
       await page.getByRole('radio', { name: 'Gửi tặng' }).check();
       await page.getByLabel(/Email tài khoản nhận/).fill('recipient@example.test');
       await page.getByRole('button', { name: 'Tạo yêu cầu mua · 280.000đ' }).click();
-      await expect(page.getByText('request-310', { exact: true })).toBeVisible();
-      await expect(page.getByText(/Đưa mã yêu cầu này tại quầy DOP Mart/)).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Mở liên kết tặng thẻ' })).toHaveCount(0);
+      const active = page.locator('#prepaid-purchase-request-310');
+      await expect(active).toBeVisible();
+      await expect(active.getByText('280.000đ',{exact:true})).toBeVisible();
+      await expect(active.getByText('Chờ xác nhận thanh toán',{exact:true})).toBeVisible();
+      await expect(page.getByRole('button',{name:/Tạo yêu cầu mua ·/})).toHaveCount(0);
+      await expect(page.getByRole('button',{name:'Sao chép mã yêu cầu'})).toBeVisible();
+      // A second request must be an explicit choice; opening the form itself never writes.
+      await page.getByRole('button',{name:'Tạo yêu cầu khác'}).click();
+      await expect(page.getByRole('button',{name:/Tạo yêu cầu mua ·/})).toBeVisible();
+      expect(requestCount).toBe(1);
+      await page.reload();
+      await expect(active).toBeVisible();
+      await expect(page.getByRole('button',{name:/Tạo yêu cầu mua ·/})).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Gửi quà', exact: true })).toHaveCount(0);
       pending = false;
-      await page.getByRole('button', { name: 'Làm mới' }).click();
-      await page.getByRole('button', { name: 'Mở liên kết tặng thẻ' }).click();
+      await page.evaluate(() => (window as typeof window & { qaPrepaidSync?: () => void }).qaPrepaidSync?.());
+      await expect(page.getByRole('button', { name: 'Gửi quà', exact: true })).toBeVisible();
+      await page.getByRole('button', { name: 'Gửi quà', exact: true }).click();
       await expect(page.getByLabel('Chỉ gửi liên kết này cho người nhận.')).toHaveValue(/\/prepaid#claim=gift0123\./);
       await page.getByRole('button',{name:'Đổi liên kết'}).click();
       await page.getByRole('button',{name:'Xác nhận vô hiệu link cũ và cấp lại'}).click();
-      await page.getByRole('button',{name:'Mở liên kết tặng thẻ'}).click();
+      await page.getByRole('button',{name:'Gửi quà',exact:true}).click();
       await expect(page.getByLabel('Chỉ gửi liên kết này cho người nhận.')).toHaveValue(/#claim=newcode/);
       expect(requestCount).toBe(1);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -151,6 +211,7 @@ for (const [design, explicitOrigin] of [['v1', includesV1], ['v3', includesV3]] 
       const option = page.getByRole('checkbox', { name:'Dùng số dư Thẻ DOP Mart' });
       await expect(option).toBeChecked();
       await expect(page.locator('.purchase-rail-amount strong')).toHaveText('0đ');
+      await expect(page.locator('.purchase-rail-amount small')).toHaveText('Không thu COD');
       await option.uncheck();
       await expect(page.locator('.purchase-rail-amount strong')).toHaveText('60.000đ');
       await option.check();
@@ -161,6 +222,10 @@ for (const [design, explicitOrigin] of [['v1', includesV1], ['v3', includesV3]] 
       if (design === 'v3') await page.getByRole('button', { name:'Kiểm tra đơn hàng',exact:true }).click();
       await page.getByRole('button', { name:'Xác nhận đặt hàng',exact:true }).click();
       await expect(page).toHaveURL(/\/orders/);
+      const toast = page.locator('#toast.show');
+      await expect(toast).toBeVisible();
+      expect((await toast.boundingBox())?.height ?? Infinity).toBeLessThan(150);
+      if (process.env.CAPTURE_GIFT_QA && page.viewportSize()?.width === 390) await page.screenshot({path:process.env.CAPTURE_GIFT_QA+'/toast-'+design+'.jpg',type:'jpeg'});
       await expect(page.getByText('Đã thanh toán bằng thẻ trả trước', { exact:true }).first()).toBeVisible();
       expect(checkedQuotes).toBeGreaterThanOrEqual(2);
       expect(uncheckedQuotes).toBeGreaterThanOrEqual(1);

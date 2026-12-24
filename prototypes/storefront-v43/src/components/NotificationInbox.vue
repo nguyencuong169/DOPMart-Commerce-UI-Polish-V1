@@ -2,7 +2,8 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import { useHeaderPopover } from '../../../../apps/use-header-popover'
 import { notificationTarget } from '../domain/notificationTarget'
-import { liveSessionEvent, type createLiveCommerce } from '../services/liveCommerce'
+import { isPrepaidFinancialNotice, prepaidNoticeLines, prepaidNoticeParts } from '../../../../apps/prepaid-commerce'
+import { liveSessionEvent, liveWalletEvent, type createLiveCommerce } from '../services/liveCommerce'
 import { CUSTOMER_ACCESS_TOKEN_KEY } from '../../../../apps/storefront/src/utils/customerSession'
 import AppIcon from './AppIcon.vue'
 import NotificationPreferences from './NotificationPreferences.vue'
@@ -48,13 +49,15 @@ const notices = computed(() => {
     const destination = notificationTarget(notice.href);
     const group = destination?.type === 'group';
     const seller = destination?.type === 'seller' || notice.kind === 'seller_order_placed';
+    const prepaid = destination?.type === 'prepaid';
     const order = group || seller || destination?.type === 'order' || notice.kind.startsWith('order_');
     const typeLabel = notice.kind === 'announcement_promotions' ? 'Khuyến mãi'
       : notice.kind === 'announcement_news' ? 'Tin DOP Mart'
       : notice.kind.startsWith('classified_') ? 'Rao vặt'
-      : seller ? 'Gian hàng' : group ? 'Đơn nhóm' : order ? 'Đơn hàng' : '';
-    const actionLabel = seller ? 'Xem đơn của quầy' : group ? 'Vào nhóm' : destination?.type === 'offer' ? 'Xem ưu đãi' : destination?.type === 'ads' ? (destination.focus?.commentId ? 'Xem bình luận' : destination.focus ? 'Xem tin' : 'Xem bảng tin') : 'Xem đơn hàng';
-    return { ...notice, destination, typeLabel, actionLabel, priority: !notice.readAt && order ? 0 : 1 };
+      : prepaid ? 'Thẻ trả trước' : seller ? 'Gian hàng' : group ? 'Đơn nhóm' : order ? 'Đơn hàng' : '';
+    const actionLabel = prepaid ? 'Xem thẻ trả trước' : seller ? 'Xem đơn của quầy' : group ? 'Vào nhóm' : destination?.type === 'offer' ? 'Xem ưu đãi' : destination?.type === 'ads' ? (destination.focus?.commentId ? 'Xem bình luận' : destination.focus ? 'Xem tin' : 'Xem bảng tin') : 'Xem đơn hàng';
+    const financialLines = isPrepaidFinancialNotice(notice.body,notice.kind)?prepaidNoticeLines(notice.body,notice.kind).map(prepaidNoticeParts):null;
+    return { ...notice, financialLines, destination, typeLabel, actionLabel, priority: !notice.readAt && order ? 0 : 1 };
   });
   // Prioritize unread order activity without changing the server's recent window
   // or the relative order of notices inside either bucket.
@@ -110,7 +113,11 @@ function startEvents() {
   if (stopEvents || !isActive(session)) return;
   const owner = session;
   stopEvents = props.commerce.inboxEvents(() => {
-    if (isActive(owner)) requestLiveRefresh();
+    if (isActive(owner)) {
+      requestLiveRefresh();
+      // Wallet data comes from its own authorized snapshot, never from an SSE frame.
+      window.dispatchEvent(new Event(liveWalletEvent));
+    }
   });
 }
 
@@ -311,7 +318,10 @@ onBeforeUnmount(() => {
                   <time v-if="formatDate(notice.createdAt)" :datetime="notice.createdAt">{{ formatDate(notice.createdAt) }}</time>
                 </div>
                 <strong>{{ notice.title }}</strong>
-                <p>{{ notice.body }}</p>
+                <div v-if="notice.financialLines" class="notification-financial-lines">
+                  <p v-for="(line,index) in notice.financialLines" :key="index"><template v-for="(part,partIndex) in line" :key="partIndex"><b v-if="part.money">{{ part.text }}</b><span v-else>{{ part.text }}</span></template></p>
+                </div>
+                <p v-else>{{ notice.body }}</p>
                 <a v-if="notice.destination" :href="notice.destination.href" class="notification-action"
                   :aria-label="`${notice.actionLabel}: ${notice.title}`" @click="visit($event, notice, notice.destination)">
                   {{ notice.actionLabel }} <span aria-hidden="true">→</span>

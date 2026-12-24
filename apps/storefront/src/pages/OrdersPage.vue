@@ -412,7 +412,7 @@ onUnmounted(() => {
           </div>
         </div>
         <div class="commerce226-confirm-total">
-          <span>{{ quantity(justCreated) }} sản phẩm · {{ justCreated.prepaidAmount ? 'Còn phải trả' : 'Tổng thanh toán' }}</span
+          <span>{{ quantity(justCreated) }} sản phẩm · {{ justCreated.prepaidAmount ? ((justCreated.remainingAmountDue ?? justCreated.amountDue ?? justCreated.total) === 0 ? 'Không thu COD' : 'COD khi nhận hàng') : 'Tổng thanh toán' }}</span
           ><strong>{{ formatMoney(justCreated.remainingAmountDue ?? justCreated.amountDue ?? justCreated.total) }}</strong
           ><span v-if="justCreated.prepaidAmount">{{ prepaidPaymentLabel(justCreated) }}</span
           ><button v-if="v2" type="button" class="purchase-btn purchase-btn-primary" @click="trackCreated(justCreated)">
@@ -903,7 +903,7 @@ onUnmounted(() => {
                     <span>Đã hoàn về số dư thẻ</span><strong>{{ formatMoney(o.prepaidRefunded) }}</strong>
                   </div>
                   <div v-if="o.statusKey !== 'cancelled'" class="customer26-detail-line">
-                    <span>Còn phải trả</span><strong>{{ formatMoney(o.remainingAmountDue ?? o.amountDue ?? Math.max(0, o.total - o.prepaidAmount)) }}</strong>
+                    <span>{{ o.statusKey === 'completed' ? 'Tiền ngoài thẻ' : (o.remainingAmountDue ?? o.amountDue ?? Math.max(0, o.total - o.prepaidAmount)) === 0 ? 'Không thu COD' : 'COD khi nhận hàng' }}</span><strong>{{ formatMoney(o.remainingAmountDue ?? o.amountDue ?? Math.max(0, o.total - o.prepaidAmount)) }}</strong>
                   </div>
                 </template>
                 <div v-if="nonCancelledTotals.has(o.id)" class="customer26-detail-line" data-testid="order-non-cancelled-total">

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { notificationOrderRoute } from '../src/utils/notificationLink';
+import { notificationOrderRoute, notificationPrepaidRoute } from '../src/utils/notificationLink';
 
 describe('Admin notification order links', () => {
   it('opens an exact order independently of search and period parameters', () => {
@@ -16,4 +16,10 @@ describe('Admin notification order links', () => {
       '/orders?order=' + 'x'.repeat(201), '/orders?next=https://third-party.example',
     ]) expect(notificationOrderRoute(href)).toBeNull();
   });
+});
+
+
+it('links only an exact prepaid purchase target', () => {
+  expect(notificationPrepaidRoute('/prepaid?purchase=p-42')).toEqual({path:'/prepaid',query:{purchase:'p-42'}});
+  for (const href of ['/prepaid','/prepaid?purchase=','/prepaid?purchase=x&purchase=y','/prepaid?purchase=x&claim=secret','/prepaid?card=x','/prepaid?purchase=a%2Fb']) expect(notificationPrepaidRoute(href)).toBeNull();
 });
