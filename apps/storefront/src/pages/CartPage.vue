@@ -105,7 +105,9 @@ const acceptsDopVoucher = computed(() => !hasPartnerSelection.value || promotion
 const rawQty = (id: string) => commerce.cart.find((i) => i.id === id)?.qty ?? 0;
 const quantityNeedsReview = (id: string, stock: number) =>
   needsCartQuantityReview(rawQty(id), stock);
+const stockConflict = computed(() => !v2 && totals.value.sharedStockConflict);
 const reviewRequired = computed(() =>
+  !!stockConflict.value ||
   selected.value.some((i) => quantityNeedsReview(i.id, i.stock)),
 );
 const budget = ref(0);
@@ -665,8 +667,8 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id));
             </button>
           </div>
           <p v-if="reviewRequired" class="checkout25-error" role="alert">
-            Vui lòng cập nhật số lượng sản phẩm theo tồn kho trước khi thanh
-            toán.
+            <template v-if="stockConflict">Tổng số lượng {{ stockConflict }} vượt tồn kho. Hãy giảm số lượng hoặc bỏ chọn một quy cách.</template>
+            <template v-else>Vui lòng cập nhật số lượng sản phẩm theo tồn kho trước khi thanh toán.</template>
           </p>
           <div v-if="v2 && customer.remote" class="v2-cart-total">
             <span>Tổng tạm tính</span><strong>{{ formatMoney(totalAmount) }}</strong>

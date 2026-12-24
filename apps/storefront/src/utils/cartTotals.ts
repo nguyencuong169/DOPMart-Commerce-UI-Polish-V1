@@ -36,12 +36,21 @@ export function calculateCartTotals(cart: CartItem[], products: Product[], coupo
     }];
   });
   const selectedItems = enriched.filter(x => x.checked);
+  // Packs and singles of the same product draw from one base-unit inventory.
+  const demand = new Map<string, number>();
+  const conflict = selectedItems.find(row => {
+    const units = (demand.get(row.productId) ?? 0) + row.qty * row.unitMultiplier;
+    demand.set(row.productId, units);
+    const inventory = row.product.inventory;
+    const available = inventory?.availableQuantity ?? inventory?.quantity;
+    return available != null && units > available;
+  });
   const subtotal = selectedItems.reduce((sum,x)=>sum+x.lineTotal,0);
   // Free internal office delivery (0 VND).
   const shippingFee = 0;
   const shippingDiscount = 0;
   const couponDiscount = selectedItems.length ? Math.min(subtotal,Math.max(0,coupon?.code === 'FREESHIP' ? 0 : (Number.isFinite(coupon?.amount) ? coupon!.amount : 0))) : 0;
-  return {enriched,selectedItems,subtotal,shippingFee,shippingDiscount,couponDiscount,grandTotal:Math.max(0,subtotal+shippingFee-shippingDiscount-couponDiscount)};
+  return {enriched,selectedItems,sharedStockConflict:conflict?.product.name,subtotal,shippingFee,shippingDiscount,couponDiscount,grandTotal:Math.max(0,subtotal+shippingFee-shippingDiscount-couponDiscount)};
 }
 
 /** Catalog basket preview represents all lines, not only selected checkout lines.

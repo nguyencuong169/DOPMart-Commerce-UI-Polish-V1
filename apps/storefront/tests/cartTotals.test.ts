@@ -34,3 +34,17 @@ it('flags the basket for review if stock or product data changed',()=>{
   expect(catalogBasketSummary([{...item,product:p}],[{...p,inventory:{quantity:1}}])).toEqual({subtotal:p.price,reviewRequired:true});
   expect(catalogBasketSummary([{...item,id:'missing'}],LIST).reviewRequired).toBe(true);
 });
+
+describe('shared inventory across sale units', () => {
+  const pack = { ...item, id: 'pack', productId: p.id, unitMultiplier: 6, qty: 7 };
+  const singles = { ...item, qty: 4 };
+  it('flags 42 + 4 against 45 available, without changing the selected lines', () => {
+    const result = calculateCartTotals([pack, singles], LIST, null);
+    expect(result.sharedStockConflict).toBe(p.name);
+    expect(result.selectedItems.map(row => row.qty)).toEqual([7, 4]);
+  });
+  it('allows exactly the stock limit and ignores unselected packs', () => {
+    expect(calculateCartTotals([pack, {...singles, qty: 3}], LIST, null).sharedStockConflict).toBeUndefined();
+    expect(calculateCartTotals([{...pack, checked: false}, singles], LIST, null).sharedStockConflict).toBeUndefined();
+  });
+});

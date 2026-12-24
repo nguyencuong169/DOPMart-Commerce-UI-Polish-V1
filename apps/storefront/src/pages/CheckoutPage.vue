@@ -83,7 +83,9 @@ const typedSellerVouchers = computed(() => selectedSellerVoucherCodes(selectedSe
 const appliedSellerVouchers = computed(() => selectedSellerVoucherCodes(selectedSellerIds.value, checkoutDraft.sellerVouchers ?? {}));
 const sellerVoucherDirty = computed(() => JSON.stringify(typedSellerVouchers.value) !== JSON.stringify(appliedSellerVouchers.value));
 
+const stockConflict = computed(() => !v2 && totals.value.sharedStockConflict);
 const reviewRequired = computed(() =>
+  !!stockConflict.value ||
   selected.value.some((i) =>
     needsCartQuantityReview(
       commerce.cart.find((x) => x.id === i.id)?.qty ?? 0,
@@ -174,7 +176,10 @@ const fingerprint = computed(() =>
     : supportsPrepaid ? JSON.stringify([signature.value, usePrepaid.value]) : signature.value),
 );
 const retryAllowed = computed(() =>
-  canRetryCheckout(checkoutDraft.attempt, fingerprint.value),
+  canRetryCheckout(checkoutDraft.attempt, fingerprint.value, v2 ? undefined : serverQuote.value ?? undefined),
+);
+const checkExistingOrder = computed(() =>
+  !v2 && !!checkoutDraft.attempt && !retryAllowed.value && !submitting.value,
 );
 const appliedPrepaid = computed(() => serverQuote.value?.prepaid?.applied ?? 0);
 const prepaidFullyCovers = computed(() => appliedPrepaid.value > 0 && serverQuote.value?.amountDue === 0);
@@ -335,7 +340,7 @@ function changePrepaid(event: Event) {
   void preview();
 }
 watch(
-  [signature, personalCartStatus],
+  [signature, personalCartStatus, reviewRequired],
   ([nextSignature], previous) => {
     if (previous && previous[0] !== nextSignature) prepaidOffer.value = undefined;
     invalidateQuote();
@@ -953,19 +958,20 @@ async function submit() {
             Áp dụng hoặc xóa mã ưu đãi trước khi đặt hàng.
           </p>
           <p v-if="reviewRequired" class="checkout25-error" role="alert">
-            Số lượng vượt tồn kho.
+            <template v-if="stockConflict">Tổng số lượng {{ stockConflict }} vượt tồn kho.</template>
+            <template v-else>Số lượng vượt tồn kho.</template>
             <RouterLink to="/cart" class="purchase-text-link"
               >Cập nhật giỏ hàng</RouterLink
             >
           </p>
           <p
-            v-if="failure"
+            v-if="failure && !checkExistingOrder"
             class="checkout25-error checkout25-submit-error"
             role="alert"
           >
             <AlertCircle :size="17" aria-hidden="true" />{{ failure }}
           </p>
-          <RouterLink v-if="failure" to="/orders" class="purchase-text-link"
+          <RouterLink v-if="failure && !checkExistingOrder" to="/orders" class="purchase-text-link"
             >Kiểm tra đơn hàng của tôi <ArrowRight :size="16"
           /></RouterLink>
           <div
@@ -1018,11 +1024,11 @@ async function submit() {
             class="checkout25-error"
             role="alert"
           >
-            Thông tin đã thay đổi sau lần đặt hàng chưa xác nhận. Kiểm tra đơn
-            cũ trước khi đặt mới hoặc khôi phục thông tin ban đầu.
+            <template v-if="v2">Thông tin đã thay đổi sau lần đặt hàng chưa xác nhận. Kiểm tra đơn cũ trước khi đặt mới hoặc khôi phục thông tin ban đầu.</template>
+            <template v-else>Thông tin hoặc giá đã thay đổi. Hãy kiểm tra đơn trước để tránh đặt trùng.</template>
           </p>
           <RouterLink
-            v-if="checkoutDraft.attempt && !retryAllowed && !failure"
+            v-if="v2 && checkoutDraft.attempt && !retryAllowed && !failure"
             to="/orders"
             class="purchase-text-link"
             >Kiểm tra đơn hàng <ArrowRight :size="16"
@@ -1033,7 +1039,10 @@ async function submit() {
                 formatMoney(totalAmount)
               }}</strong>
             </div>
-            <button
+            <RouterLink v-if="checkExistingOrder"
+              to="/orders" class="purchase-btn purchase-btn-primary">Kiểm tra đơn hàng</RouterLink>
+            <RouterLink v-else-if="stockConflict" to="/cart" class="purchase-btn purchase-btn-primary">Sửa giỏ hàng</RouterLink>
+            <button v-else
               class="purchase-btn purchase-btn-primary"
               :type="deliveryNeedsAttention ? 'button' : 'submit'"
               form="checkout-order-form"
@@ -1046,7 +1055,7 @@ async function submit() {
               <ArrowRight v-if="!submitting" :size="18" aria-hidden="true" />
             </button>
           </div>
-          <p class="purchase-summary-foot">
+          <p v-if="!checkExistingOrder" class="purchase-summary-foot">
             <LockKeyhole v-if="!v2 || reviewSnapshot" :size="16" aria-hidden="true" />
             {{ v2 && !reviewSnapshot ? 'Bạn xem lại đơn trước khi đặt.' : 'Chỉ xác nhận khi thông tin đã chính xác.' }}
           </p>
