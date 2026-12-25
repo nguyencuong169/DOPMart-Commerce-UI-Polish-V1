@@ -125,7 +125,7 @@ test('one breadcrumb style for two, three and four levels; About points to the r
   await expect(page.locator('main #about-dop')).toHaveCount(0);
   const footer=page.locator('footer#about-dop');
   await footer.scrollIntoViewIfNeeded();
-  await expect(footer.getByText('Thông tin cửa hàng',{exact:true})).toBeInViewport();
+  await expect(footer.getByRole('heading',{name:'Quầy DOP Mart',exact:true})).toBeInViewport();
 });
 
 test('desktop SaaS header fits both carts, unread bell and search, and closes dropdowns correctly',async({page})=>{

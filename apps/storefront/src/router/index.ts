@@ -65,6 +65,7 @@ export const router = createRouter({ history: createWebHistory(routeBase),
   { name: 'checkout', path: '/checkout', component: CheckoutPage },
   { name: 'orders', path: '/orders', component: OrdersPage },
   { name: 'login', path: '/login', component: LoginPage },
+  { name: 'register', path: '/register', component: LoginPage },
   { name: 'deals', path: '/deals', component: DealsPage },
   ...((__STOREFRONT_DESIGN__ !== 'v2' || import.meta.env.VITE_PREVIEW_PREPAID_V2 === '1') ? [{
     name: 'prepaid', path: '/prepaid', component: () => import('../pages/PrepaidCardsPage.vue'),

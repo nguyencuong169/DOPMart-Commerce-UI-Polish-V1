@@ -47,7 +47,7 @@ const items = computed<NavigationItem[]>(() => {
 
   navigation.push(
     { to: '/deals', label: 'Ưu đãi', icon: Gift, names: ['deals'] },
-    { to: '/account', label: 'Tài khoản', icon: UserRound, names: ['account', 'orders', 'login'] },
+    { to: '/account', label: 'Tài khoản', icon: UserRound, names: ['account', 'orders', 'login', 'register'] },
   );
   return navigation;
 });
