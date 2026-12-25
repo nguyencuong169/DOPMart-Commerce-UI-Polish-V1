@@ -6,7 +6,7 @@ import {
   reloadRemoteWishlist,
   actions,
 } from "../runtime/storefront";
-import { computed, nextTick, reactive, ref } from "vue";
+import { computed, nextTick, reactive, ref, watch } from "vue";
 import { isSafeJourneyRedirect } from "../utils/shoppingJourney";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import { auth } from "../stores/auth";
@@ -14,17 +14,41 @@ import {
   Eye,
   EyeOff,
   ShoppingBasket,
-  HeartHandshake,
+  UsersRound,
+  Store,
+  Sparkles,
   ArrowRight,
+  HeartHandshake,
+  Mail,
+  Lock,
+  UserRound,
 } from "@lucide/vue";
+import storeWindowArt from "../assets/images/v1-dopmart-window.webp";
 const route = useRoute();
 const v2 = __STOREFRONT_DESIGN__ !== "v1";
-const isReg = ref(route.query.mode === "register"),
+const isReg = ref(route.name === "register" || route.query.mode === "register"),
   visible = ref(false),
   name = ref(""),
   contact = ref(""),
   password = ref(""),
   failure = ref("");
+const fieldErrors = reactive({ name: "", contact: "", password: "" });
+function clearFieldErrors() {
+  fieldErrors.name = "";
+  fieldErrors.contact = "";
+  fieldErrors.password = "";
+}
+watch(
+  () => [route.name, route.query.mode],
+  ([routeName, mode]) => {
+    const nextReg = routeName === "register" || mode === "register";
+    if (isReg.value !== nextReg) {
+      isReg.value = nextReg;
+      failure.value = "";
+      clearFieldErrors();
+    }
+  },
+);
 const router = useRouter();
 const redirectPath = computed(() =>
   isSafeJourneyRedirect(route.query.redirect) ? route.query.redirect : null,
@@ -69,9 +93,32 @@ async function submit(eventOrMode?: Event | AuthMode) {
     else failure.value = text;
   };
   setFailure("");
-  if (
-    !form.contact.trim() ||
-    form.password.length < (register ? 12 : 6) ||
+  if (!stage) clearFieldErrors();
+  const emailText = form.contact.trim();
+  const minPass = register ? 12 : 6;
+  const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailText);
+  if (!stage) {
+    if (register && !form.name.trim()) {
+      fieldErrors.name = "Vui lòng nhập họ và tên.";
+    }
+    if (!emailText) {
+      fieldErrors.contact = "Vui lòng nhập email.";
+    } else if (!emailValid) {
+      fieldErrors.contact = "Email chưa đúng định dạng.";
+    }
+    if (!form.password) {
+      fieldErrors.password = "Vui lòng nhập mật khẩu.";
+    } else if (form.password.length < minPass) {
+      fieldErrors.password = register
+        ? `Mật khẩu cần tối thiểu 12 ký tự (còn thiếu ${12 - form.password.length}).`
+        : "Mật khẩu cần tối thiểu 6 ký tự.";
+    }
+    if (fieldErrors.name || fieldErrors.contact || fieldErrors.password) {
+      return;
+    }
+  } else if (
+    !emailText ||
+    form.password.length < minPass ||
     (register && !form.name.trim())
   ) {
     setFailure(register
@@ -128,21 +175,19 @@ function changeMode(register = !isReg.value) {
   if (register === isReg.value || customer.busy.value) return;
   isReg.value = register;
   failure.value = "";
-  password.value = "";
+  clearFieldErrors();
   if (v2) visible.value = false;
+  const nextQuery = { ...route.query };
+  delete nextQuery.mode;
+  void router.replace({ name: register ? "register" : "login", query: nextQuery });
 }
 </script>
 <template>
   <main class="login-view active commerce-login purchase-page" :class="{ 'v2-login': v2 }" id="login-view">
     <div v-if="v2" class="v2-auth-stage">
-      <section class="v2-auth-hero">
-        <div class="v2-auth-marquee" aria-hidden="true">
-          <div class="v2-motion-track">
-            <span v-for="i in 4" :key="i" class="v2-motion-track-lap">XIN CHÀO</span>
-          </div>
-        </div>
+        <section class="v2-auth-hero">
         <div class="v2-auth-hero-copy">
-          <RouterLink to="/" class="v2-auth-wordmark" aria-label="DOP Mart – Trang chủ">DOP<span>Mart</span></RouterLink>
+          <RouterLink to="/" class="v2-auth-wordmark" aria-label="DOP Mart – Trang chủ">DOP&nbsp;<span>Mart</span></RouterLink>
           <h1>Ở nhà có vợ,<br />ở công ty có DOP.</h1>
           <p>Snack, nước, combo mỗi tuần. Giao tận bàn từ 8:30 đến 17:30.</p>
         </div>
@@ -188,7 +233,7 @@ function changeMode(register = !isReg.value) {
             <span v-for="step in 4" :key="step" :data-ready="stageForms.signup.password.length >= 3 * step"></span>
           </div>
         </div>
-        <button class="btn-pill-primary v2-auth-submit" :disabled="customer.busy.value" type="submit">
+        <button class="v2-auth-submit" :disabled="customer.busy.value" type="submit">
           {{ customer.busy.value ? "Đang xử lý…" : mode.register ? "Tạo tài khoản" : "Đăng nhập" }}
         </button>
         <div class="v2-auth-cross">
@@ -201,12 +246,62 @@ function changeMode(register = !isReg.value) {
     </div>
     <div v-else class="container">
       <BreadcrumbTrail :current="isReg ? 'Đăng ký' : 'Đăng nhập'" />
-      <div class="login-shell-card purchase-panel">
-        <div class="login-grid">
-          <div class="login-intro">
-            <p class="section-kicker">DOP MART · FOR OFFICE, FOR YOU</p>
-            <p v-if="v2" class="login-brand-statement">Ở nhà có vợ,<br /><span>ở công ty có DOP.</span></p>
-            <p v-else class="login-brand-statement">Small Money.<br /><span>Big Happy.</span></p>
+      <div class="login-shell-card purchase-panel" :class="{ 'v1-store-facade': !v2 }">
+        <div v-if="!v2" class="v1-store-header">
+          <div class="v1-store-fascia">
+            <div class="v1-fascia-brand">
+              <span class="v1-fascia-logo"><b>DOP</b> Mart <span class="brand-sparks" aria-hidden="true">✦</span></span>
+              <span class="v1-fascia-pill">Siêu thị văn phòng</span>
+            </div>
+            <div class="v1-fascia-slogan" aria-label="Small Money - Big Happiness">
+              <span class="v1-cutout-word v1-cutout-light">Small Money</span>
+              <span class="v1-cutout-sep" aria-hidden="true">✦</span>
+              <span class="v1-cutout-word v1-cutout-gold">Big Happiness</span>
+            </div>
+            <span class="v1-fascia-hours"><span class="v1-live-dot" aria-hidden="true"></span>8:30 – 17:30</span>
+          </div>
+          <div class="v1-store-awning" aria-hidden="true"></div>
+        </div>
+        <div class="login-grid" :class="{ 'v1-store-body': !v2 }">
+          <div v-if="!v2" class="login-intro v1-store-window-bay">
+            <div class="v1-store-window-frame">
+              <img :src="storeWindowArt" alt="Siêu thị mini văn phòng DOP Mart với tủ nước lạnh và kệ snack, mì ly, bánh kẹo thực tế" class="v1-store-window-img" />
+              <div class="v1-store-window-glare" aria-hidden="true"></div>
+            </div>
+            <div class="v1-showcase-grid" aria-label="Tiện ích DOP Mart">
+              <div class="v1-showcase-pill">
+                <span class="v1-showcase-icon"><ShoppingBasket :size="16" aria-hidden="true" /></span>
+                <div>
+                  <strong>Kho ăn vặt phong phú</strong>
+                  <small>Snack, mì, nước lạnh & combo</small>
+                </div>
+              </div>
+              <div class="v1-showcase-pill">
+                <span class="v1-showcase-icon"><UsersRound :size="16" aria-hidden="true" /></span>
+                <div>
+                  <strong>Đặt nhóm giao tận bàn</strong>
+                  <small>Gom đơn nhanh, miễn phí nội bộ</small>
+                </div>
+              </div>
+              <div class="v1-showcase-pill">
+                <span class="v1-showcase-icon"><Store :size="16" aria-hidden="true" /></span>
+                <div>
+                  <strong>DOP Community</strong>
+                  <small>Gian hàng liên kết & rao vặt</small>
+                </div>
+              </div>
+              <div class="v1-showcase-pill">
+                <span class="v1-showcase-icon"><Sparkles :size="16" aria-hidden="true" /></span>
+                <div>
+                  <strong>Tiện ích thông minh</strong>
+                  <small>Theo dõi đơn, ưu đãi & thông báo</small>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div v-else class="login-intro">
+            <p class="section-kicker">DOP Mart · Dành cho văn phòng</p>
+            <p class="login-brand-statement">Ở nhà có vợ,<br /><span>ở công ty có DOP.</span></p>
             <p class="login-brand-promise">Giờ nghỉ vui hơn, mỗi ngày.</p>
             <p>
               Đăng nhập để lưu món yêu thích, quản lý giỏ hàng và theo dõi đơn hàng.
@@ -216,118 +311,192 @@ function changeMode(register = !isReg.value) {
               ><span><HeartHandshake :size="18" aria-hidden="true" /> Dành cho đồng nghiệp</span>
             </div>
           </div>
-          <form
-            class="login-card"
-            :aria-busy="customer.busy.value || undefined"
-            @submit.prevent="submit"
-          >
-            <div class="login-mobile-brand" aria-hidden="true">
-              <div class="brand-logo login-brand-mark">
-                <span class="brand-dop">DOP</span><span class="brand-mart">Mart</span><span class="brand-sparks">✦</span>
+          <div class="v1-store-door-bay">
+            <form
+              class="login-card"
+              :class="{ 'v1-login-card': !v2, 'is-register': isReg }"
+              :aria-busy="customer.busy.value || undefined"
+              novalidate
+              @submit.prevent="submit"
+            >
+              <div v-if="!v2" class="v1-login-stripe" aria-hidden="true"></div>
+              <div class="login-mobile-brand" aria-hidden="true">
+                <div v-if="v2" class="brand-logo login-brand-mark">
+                  <span class="brand-dop">DOP</span>&nbsp;<span class="brand-mart">Mart</span><span class="brand-sparks">✦</span>
+                </div>
+                <div v-if="!v2" class="v1-mobile-slogan-cutout" aria-label="Small Money - Big Happiness">
+                  <span class="v1-cutout-word v1-cutout-light">Small Money</span>
+                  <span class="v1-cutout-sep" aria-hidden="true">✦</span>
+                  <span class="v1-cutout-word v1-cutout-gold">Big Happiness</span>
+                </div>
+                <p v-else class="login-brand-tagline">Small Money. Big Happiness.</p>
               </div>
-              <p class="login-brand-tagline">Small Money. Big Happy.</p>
-            </div>
-            <div v-if="v2" class="v2-login-modes" role="group" aria-label="Đăng nhập hoặc đăng ký">
-              <button type="button" :aria-pressed="!isReg" :disabled="customer.busy.value" @click="changeMode(false)">Đăng nhập</button>
-              <button type="button" :aria-pressed="isReg" :disabled="customer.busy.value" @click="changeMode(true)">Đăng ký</button>
-            </div>
-            <h1 class="commerce-page-title">{{ isReg ? "Tạo tài khoản" : "Chào mừng trở lại" }}</h1>
-            <p class="login-description">
-              {{
-                purchaseLogin
-                  ? "Đăng nhập để tiếp tục thanh toán. Giỏ hàng được giữ lại."
-                  : prepaidLogin
-                    ? "Sau khi đăng nhập, bạn sẽ quay lại trang thẻ trả trước."
-                    : wishlistLogin
-                    ? "Đăng nhập để lưu món yêu thích, sau đó quay lại trang đang xem."
-                    : isReg
-                      ? "Tham gia DOP Mart ngay hôm nay."
-                      : "Đăng nhập để tiếp tục mua sắm."
-              }}
-            </p>
-            <label v-if="isReg" class="commerce-auth-field" for="auth-name"
-              >Họ và tên<input
-                id="auth-name"
-                v-model="name"
-                class="login-input"
-                :disabled="customer.busy.value"
-                autocomplete="name"
-                required
-            /></label>
-            <label class="commerce-auth-field" for="auth-contact"
-              >Email<input
-                id="auth-contact"
-                v-model="contact"
-                class="login-input"
-                :disabled="customer.busy.value"
-                type="email"
-                autocomplete="username"
-                required
-            /></label>
-            <label class="commerce-auth-field" for="auth-pass">Mật khẩu</label>
-            <div class="login-input-wrap">
-              <input
-                id="auth-pass"
-                v-model="password"
-                class="login-input"
-                :disabled="customer.busy.value"
-                :type="visible ? 'text' : 'password'"
-                :autocomplete="isReg ? 'new-password' : 'current-password'"
-                required
-                :minlength="isReg ? 12 : 6"
-                maxlength="128"
-                :aria-describedby="isReg ? 'register-password-requirement' : undefined"
-              /><button
-                type="button"
-                class="login-eye-btn"
-                :aria-label="visible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'"
-                :aria-pressed="visible"
-                @click="visible = !visible"
-              >
-                <EyeOff v-if="visible" /><Eye v-else />
-              </button>
-            </div>
-            <small v-if="isReg" id="register-password-requirement" class="purchase-note">Tối thiểu 12 ký tự.</small>
-            <p v-if="failure" class="commerce-auth-error" role="alert">
-              {{ failure }}
-            </p>
-            <button
-              class="btn-pill-primary commerce-auth-submit"
-              type="submit"
-              :disabled="customer.busy.value"
-            >
-              {{
-                customer.busy.value
-                  ? "Đang xử lý…"
-                  : isReg
-                    ? "Tạo tài khoản"
-                    : "Đăng nhập"
-              }}
-              <ArrowRight :size="18" />
-            </button>
-            <div v-if="!v2" class="register-callout-box">
-              <span>{{ isReg ? "Đã có tài khoản?" : "Chưa có tài khoản?" }}</span
-              ><button
-                type="button"
-                class="acc-action-link"
-                :disabled="customer.busy.value"
-                @click="changeMode()"
-              >
-                {{ isReg ? "Đăng nhập" : "Đăng ký" }}
-              </button>
-            </div>
-            <RouterLink
-              v-if="purchaseLogin"
-              to="/cart"
-              class="commerce234-login-back purchase-text-link"
-              >Quay lại giỏ hàng</RouterLink
-            ><RouterLink
-              v-else-if="wishlistLogin && redirectPath"
-              :to="redirectPath"
-              class="commerce234-login-back purchase-text-link"
-              >Tiếp tục xem sản phẩm</RouterLink
-            >
-          </form>
+              <div class="v1-login-main">
+                <div v-if="!v2" class="v1-login-modes" role="group" aria-label="Chọn đăng nhập hoặc đăng ký">
+                  <button
+                    type="button"
+                    class="v1-mode-tab"
+                    :class="{ 'is-active': !isReg }"
+                    :aria-pressed="!isReg"
+                    :disabled="customer.busy.value"
+                    @click="changeMode(false)"
+                  >Đăng nhập</button>
+                  <button
+                    type="button"
+                    class="v1-mode-tab"
+                    :class="{ 'is-active': isReg }"
+                    :aria-pressed="isReg"
+                    :disabled="customer.busy.value"
+                    @click="changeMode(true)"
+                  >Đăng ký</button>
+                </div>
+                <div v-else class="v2-login-modes" role="group" aria-label="Đăng nhập hoặc đăng ký">
+                  <button type="button" :aria-pressed="!isReg" :disabled="customer.busy.value" @click="changeMode(false)">Đăng nhập</button>
+                  <button type="button" :aria-pressed="isReg" :disabled="customer.busy.value" @click="changeMode(true)">Đăng ký</button>
+                </div>
+                <h1 class="commerce-page-title">{{ isReg ? "Tạo tài khoản" : "Chào mừng trở lại" }}</h1>
+                <p class="login-description">
+                  {{
+                    purchaseLogin
+                      ? "Đăng nhập để tiếp tục thanh toán. Giỏ hàng được giữ lại."
+                      : prepaidLogin
+                        ? "Sau khi đăng nhập, bạn sẽ quay lại trang thẻ trả trước."
+                        : wishlistLogin
+                          ? "Đăng nhập để lưu món yêu thích, sau đó quay lại trang đang xem."
+                          : redirectPath
+                            ? "Đăng nhập để tiếp tục."
+                            : isReg
+                              ? "Tham gia DOP Mart ngay hôm nay."
+                              : "Đăng nhập để tiếp tục mua sắm."
+                  }}
+                </p>
+                <div class="v1-login-fields">
+                  <div v-if="isReg" class="v1-field-group">
+                    <label class="commerce-auth-field" for="auth-name">Họ và tên</label>
+                    <div class="login-input-wrap v1-input-wrap v1-has-icon" :class="{ 'is-error': !!fieldErrors.name }">
+                      <UserRound :size="16" class="v1-input-icon" aria-hidden="true" />
+                      <input
+                        id="auth-name"
+                        v-model="name"
+                        class="login-input"
+                        placeholder="Nguyễn Văn A"
+                        :disabled="customer.busy.value"
+                        :aria-invalid="!!fieldErrors.name || undefined"
+                        :aria-describedby="fieldErrors.name ? 'auth-name-error' : undefined"
+                        autocomplete="name"
+                        required
+                        @input="fieldErrors.name = ''"
+                      />
+                    </div>
+                    <p v-if="fieldErrors.name" id="auth-name-error" class="v1-field-error" role="alert">{{ fieldErrors.name }}</p>
+                  </div>
+                  <div class="v1-field-group">
+                    <label class="commerce-auth-field" for="auth-contact">Email</label>
+                    <div class="login-input-wrap v1-input-wrap v1-has-icon" :class="{ 'is-error': !!fieldErrors.contact }">
+                      <Mail :size="16" class="v1-input-icon" aria-hidden="true" />
+                      <input
+                        id="auth-contact"
+                        v-model="contact"
+                        class="login-input"
+                        placeholder="ten@congty.vn"
+                        :disabled="customer.busy.value"
+                        :aria-invalid="!!fieldErrors.contact || undefined"
+                        :aria-describedby="fieldErrors.contact ? 'auth-contact-error' : undefined"
+                        type="email"
+                        autocomplete="email"
+                        required
+                        @input="fieldErrors.contact = ''"
+                      />
+                    </div>
+                    <p v-if="fieldErrors.contact" id="auth-contact-error" class="v1-field-error" role="alert">{{ fieldErrors.contact }}</p>
+                  </div>
+                  <div class="v1-field-group">
+                    <label class="commerce-auth-field" for="auth-pass">Mật khẩu</label>
+                    <div class="login-input-wrap v1-input-wrap v1-has-icon v1-input-wrap-pass" :class="{ 'is-error': !!fieldErrors.password }">
+                      <Lock :size="16" class="v1-input-icon" aria-hidden="true" />
+                      <input
+                        id="auth-pass"
+                        v-model="password"
+                        class="login-input"
+                        :placeholder="isReg ? 'Tối thiểu 12 ký tự' : 'Nhập mật khẩu của bạn'"
+                        :disabled="customer.busy.value"
+                        :aria-invalid="!!fieldErrors.password || undefined"
+                        :aria-describedby="fieldErrors.password ? 'auth-pass-error' : isReg ? 'register-password-requirement' : undefined"
+                        :type="visible ? 'text' : 'password'"
+                        :autocomplete="isReg ? 'new-password' : 'current-password'"
+                        required
+                        :minlength="isReg ? 12 : 6"
+                        maxlength="128"
+                        @input="fieldErrors.password = ''"
+                      />
+                      <button
+                        type="button"
+                        class="login-eye-btn"
+                        :aria-label="visible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'"
+                        :aria-pressed="visible"
+                        @click="visible = !visible"
+                      >
+                        <EyeOff v-if="visible" :size="18" /><Eye v-else :size="18" />
+                      </button>
+                    </div>
+                    <p v-if="fieldErrors.password" id="auth-pass-error" class="v1-field-error" role="alert">{{ fieldErrors.password }}</p>
+                    <div v-if="isReg" class="v1-pass-hint-row">
+                      <small id="register-password-requirement" class="purchase-note" :data-complete="password.length >= 12 || undefined">
+                        <template v-if="password.length >= 12">Đủ độ dài an toàn (12+ ký tự).</template>
+                        <template v-else-if="password.length > 0">Tối thiểu 12 ký tự · còn thiếu {{ 12 - password.length }}.</template>
+                        <template v-else>Tối thiểu 12 ký tự để bảo vệ tài khoản.</template>
+                      </small>
+                    </div>
+                  </div>
+                  <p v-if="failure" class="commerce-auth-error" role="alert">
+                    {{ failure }}
+                  </p>
+                </div>
+                <div class="v1-login-actions">
+                  <button
+                    class="commerce-auth-submit"
+                    type="submit"
+                    :disabled="customer.busy.value"
+                  >
+                    {{
+                      customer.busy.value
+                        ? "Đang xử lý…"
+                        : isReg
+                          ? "Tạo tài khoản"
+                          : "Đăng nhập"
+                    }}
+                    <ArrowRight :size="16" class="v1-submit-arrow" />
+                  </button>
+                  <div v-if="!v2" class="register-callout-box">
+                    <span>{{ isReg ? "Đã có tài khoản?" : "Chưa có tài khoản?" }}</span
+                    ><button
+                      type="button"
+                      class="acc-action-link"
+                      :disabled="customer.busy.value"
+                      @click="changeMode()"
+                    >
+                      {{ isReg ? "Đăng nhập" : "Đăng ký" }}
+                    </button>
+                  </div>
+                  <RouterLink
+                    v-if="purchaseLogin"
+                    to="/cart"
+                    class="commerce234-login-back purchase-text-link"
+                    >Quay lại giỏ hàng</RouterLink
+                  ><RouterLink
+                    v-else-if="wishlistLogin && redirectPath"
+                    :to="redirectPath"
+                    class="commerce234-login-back purchase-text-link"
+                    >Tiếp tục xem sản phẩm</RouterLink
+                  >
+                </div>
+              </div>
+              <div v-if="!v2" class="v1-mobile-card-foot" aria-label="Giờ phục vụ DOP Mart">
+                <span class="v1-live-dot" aria-hidden="true"></span>
+                <span>8:30 – 17:30 · Giao tận bàn miễn phí nội bộ</span>
+              </div>
+            </form>
+          </div>
         </div>
       </div>
     </div>

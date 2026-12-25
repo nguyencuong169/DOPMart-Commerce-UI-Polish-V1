@@ -7,7 +7,7 @@ Tài liệu đặc tả **Design System** dành riêng cho màn hình **Đăng n
 ## 1. Mục Tiêu & Triết Lý Màn Hình Login
 
 * **Tập trung 100% vào xác thực & mở ca:** Loại bỏ thanh điều hướng hoặc cột giới thiệu rườm rà; chỉ hiển thị **một thẻ biên lai đăng nhập duy nhất (`.login-ticket`) căn chính giữa màn hình** (`max-width: 460px`).
-* **Nổi bật thương hiệu ngay cửa ngõ hệ thống:** Đặt khối nhận diện **DOP MART SYSTEM** và dải khẩu hiệu **`★ SMALL MONEY - BIG HAPPY ★`** ở ngay đầu biên lai đăng nhập.
+* **Nổi bật thương hiệu ngay cửa ngõ hệ thống:** Đặt khối nhận diện **DOP MART SYSTEM** và dải khẩu hiệu **`★ SMALL MONEY - BIG HAPPINESS ★`** ở ngay đầu biên lai đăng nhập.
 * **Thao tác nhanh tại quầy POS:** Hỗ trợ chọn **Quầy POS**, **Ca làm việc**, **Điền nhanh tài khoản demo**, hiển thị/ẩn mật khẩu, kiểm tra hợp lệ có rung cảnh báo, khôi phục mật khẩu OTP qua Modal/Bottom Sheet và phản hồi tức thì qua Toast/Alert Banner.
 
 ---
@@ -41,7 +41,7 @@ Tài liệu đặc tả **Design System** dành riêng cho màn hình **Đăng n
 | `--text-sub` | `#D6DFEE` | Mô tả phụ, nhãn trường nhập liệu, nội dung thông báo trong Alert Banner & Modal |
 | `--text-dim` | `#9AA7BD` | Mã phụ đề `CONVENIENCE & SNACK POS`, nhãn `ID // EMAIL`, placeholder, chỉ báo `TLS 1.3` |
 | `--neon` | `#4ADE80` | Logo chữ `D`, badge `POS_01 • 80MM`, chữ `★ SMALL MONEY`, nút chính `MỞ CA & ĐĂNG NHẬP POS →`, Toast |
-| `--amber` | `#FBBF24` | Nhấn mạnh `- BIG HAPPY ★` và nhãn `TÀI KHOẢN DEMO // ADMIN_01 (CƯỜNG)` |
+| `--amber` | `#FBBF24` | Nhấn mạnh `- BIG HAPPINESS ★` và nhãn `TÀI KHOẢN DEMO // ADMIN_01 (CƯỜNG)` |
 | `--coral` | `#FF6B57` | Thông báo lỗi trường bắt buộc (`.field-err`), viền ô lỗi, cảnh báo sai thông tin đăng nhập |
 | `--sky` | `#38BDF8` | Badge trạng thái xác thực `ADMIN_AUTH` |
 
@@ -68,7 +68,7 @@ Tài liệu đặc tả **Design System** dành riêng cho màn hình **Đăng n
 2. **Thẻ biên lai chính (`.login-ticket`):** Rộng tối đa `460px`, cạnh trái `4px solid var(--neon)`, 3 cạnh còn lại `2px dashed var(--line-neon)`, bo góc `11px`.
 3. **Khối thương hiệu nổi bật (`.receipt-brand-hero`):**
    * Hàng trên: Logo `D` (`40×40px`, nền `--neon`, chữ `#07100A`), tên **`DOP MART SYSTEM`** (`17px`, `800`), phụ đề `CONVENIENCE & SNACK POS`, bên phải là tag `POS_01 • 80MM`.
-   * Hàng dưới: Dải **`.slogan-banner`** viền đứt xanh neon hiển thị **`★ SMALL MONEY`** (`--neon`) và **`- BIG HAPPY ★`** (`--amber`).
+   * Hàng dưới: Dải **`.slogan-banner`** viền đứt xanh neon hiển thị **`★ SMALL MONEY`** (`--neon`) và **`- BIG HAPPINESS ★`** (`--amber`).
 4. **Header biểu mẫu (`.panel-head`):** Tiêu đề `[DANG_NHAP_QUAN_TRI]`, mô tả *Xác thực tài khoản Admin / Thu ngân trưởng DOP Mart*, badge `ADMIN_AUTH`.
 5. **Alert Banner (`.pos-alert-banner`):** Hiển thị động khi có lỗi xác thực (`--coral`), gửi OTP thành công (`--neon`) hoặc đăng nhập mở ca thành công (`--neon`).
 6. **Biểu mẫu mở ca & đăng nhập (`.pos-form`):**

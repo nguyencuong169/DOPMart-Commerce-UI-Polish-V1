@@ -141,7 +141,7 @@ async function submit() {
         </div>
         <div class="slogan-banner">
           <span>★ SMALL MONEY</span>
-          <span>- BIG HAPPY ★</span>
+          <span>- BIG HAPPINESS ★</span>
         </div>
       </div>
 

@@ -26,7 +26,6 @@ type StatusEvent = {id:string;status:string;staffId:string|null;staffName:string
 type Order = {
   statusHistory?: StatusEvent[];
   partialFulfillment?: boolean;
-  guestFulfillment?: "pickup" | "delivery" | null;
   id: string;
   status: string;
   subtotal?: number;
@@ -189,19 +188,8 @@ const transitionLabels: Record<string, string> = {
   completed: "Xác nhận đã giao",
   cancelled: "Hủy đơn",
 };
-function availableActions(order: Order): string[] {
-  if(order.guestFulfillment==='pickup'&&order.status==='confirmed')return ['completed','cancelled'];
-  return next[order.status] || [];
-}
-function orderTransitionLabel(order:Order,status:string) {
-  return order.guestFulfillment==='pickup'&&status==='completed'?'Xác nhận khách đã lấy':transitionLabels[status];
-}
-function orderStatusLabel(order:Order,status=order.status) {
-  if(order.guestFulfillment==='pickup'&&status==='completed')return 'Đã nhận hàng';
-  return statusLabels[status]?.label||status;
-}
-function fulfillmentLabel(order:Order) {
-  return order.guestFulfillment==='pickup'?'Đặt nhanh · Tự lấy':order.guestFulfillment==='delivery'?'Đặt nhanh · DOP giao':'';
+function availableActions(status: string): string[] {
+  return next[status] || [];
 }
 const statusLabels: Record<string, { label: string; variant: string }> = {
   pending: { label: "Chờ duyệt", variant: "amber" },
@@ -419,9 +407,9 @@ async function reconcileOrderWrite(id: string, targetStatus: string) {
     conflictNotice.value = "Chưa xác minh được kết quả. Chọn Làm mới trước khi thao tác tiếp; hệ thống không gửi lại lệnh.";
   } else if (actual.status === targetStatus) {
     conflictNotice.value = "";
-    actionNotice.value = { id, text: `Đã đối chiếu: đơn ${id} đang ở trạng thái ${orderStatusLabel(actual)}.` };
+    actionNotice.value = { id, text: `Đã đối chiếu: đơn ${id} đang ở trạng thái ${statusLabels[actual.status]?.label || actual.status}.` };
   } else {
-    conflictNotice.value = `Đã tải lại đơn ${id}: ${orderStatusLabel(actual)}. Trạng thái chưa khớp thao tác vừa chọn; hãy kiểm tra trước khi thử lại.`;
+    conflictNotice.value = `Đã tải lại đơn ${id}: ${statusLabels[actual.status]?.label || actual.status}. Trạng thái chưa khớp thao tác vừa chọn; hãy kiểm tra trước khi thử lại.`;
   }
 }
 async function change(order: Order, status: string, event: MouseEvent) {
@@ -430,7 +418,7 @@ async function change(order: Order, status: string, event: MouseEvent) {
   const id = order.id;
   const expectedStatus = order.status;
   if (stepNeedsConfirmation(status)) {
-    const step = order.guestFulfillment==='pickup'&&status==='completed' ? { ...stepConfirmations.completed,title:"Xác nhận khách đã lấy hàng?",detail:"Chỉ xác nhận khi đã bàn giao hàng và thu tiền. Tồn kho và doanh thu sẽ được ghi nhận.",action:"Xác nhận khách đã lấy" } : stepConfirmations[status];
+    const step = stepConfirmations[status];
     reviewedStep.value = { order, status };
     const scoped = order.partialFulfillment ? {
       shipping: { title: "Chuyển phần DOP Mart sang đang giao?", detail: "Sau bước này, không thể hủy phần DOP Mart trên màn Đơn hàng. Tồn chưa bị trừ." },
@@ -450,7 +438,7 @@ async function change(order: Order, status: string, event: MouseEvent) {
   try {
     await adminRequest("/orders/" + encodeURIComponent(id), "PATCH", { status, expectedStatus });
     await load();
-    actionNotice.value = { id, text: `Đã cập nhật ${order.partialFulfillment ? "phần DOP Mart của đơn" : "đơn"} ${id}: ${orderStatusLabel(order,status)}.` };
+    actionNotice.value = { id, text: `Đã cập nhật ${order.partialFulfillment ? "phần DOP Mart của đơn" : "đơn"} ${id}: ${statusLabels[status].label}.` };
   } catch (err) {
     if (err instanceof AdminRequestError && err.status === 409 && err.code === "ORDER_STATE_CHANGED") {
       const refreshed = await load();
@@ -783,8 +771,7 @@ onUnmounted(() => {
               </td>
               <td style="font-weight: 700; color: var(--text-ink)">
                 {{ o.recipient?.trim() || "Chưa có thông tin" }}
-                <small v-if="fulfillmentLabel(o)" class="order-actor">{{ fulfillmentLabel(o) }}</small>
-                <small v-else-if="buyer" class="order-actor">Tài khoản đặt: {{ buyer }}</small>
+                <small v-if="buyer" class="order-actor">Tài khoản đặt: {{ buyer }}</small>
               </td>
               <td class="order-items-cell">
                 <span class="order-items-name" :title="itemNames.join(', ')">{{ itemNames[0] || "Chưa có sản phẩm" }}</span>
@@ -799,7 +786,7 @@ onUnmounted(() => {
               <td>
                 <PosStatusTag
                   :label="
-                    orderStatusLabel(o)
+                    statusLabels[o.status]?.label || o.status
                   "
                   :tone="
                     statusLabels[o.status]?.variant as
@@ -811,7 +798,7 @@ onUnmounted(() => {
               <td @click.stop>
                 <div class="act-group">
                   <button
-                    v-for="status in availableActions(o)"
+                    v-for="status in availableActions(o.status)"
                     :key="status"
                     type="button"
                     class="act-btn"
@@ -819,7 +806,7 @@ onUnmounted(() => {
                     :disabled="!canMutate"
                     @click="change(o, status, $event)"
                   >
-                    {{ orderTransitionLabel(o,status) }}
+                    {{ transitionLabels[status] }}
                   </button>
                   <button
                     type="button"
@@ -849,10 +836,9 @@ onUnmounted(() => {
             <div class="m-order-identity">
               <span class="mono">{{ o.id }}</span>
               <small>{{ o.recipient?.trim() || "Chưa có tên người nhận" }}</small>
-              <small v-if="fulfillmentLabel(o)">{{ fulfillmentLabel(o) }}</small>
             </div>
             <PosStatusTag size="sm"
-              :label="orderStatusLabel(o)"
+              :label="statusLabels[o.status]?.label || o.status"
               :tone="
                 statusLabels[o.status]?.variant as
                   'neon' | 'amber' | 'coral' | 'sky'
@@ -873,7 +859,7 @@ onUnmounted(() => {
             </span>
             <div class="m-order-actions" @click.stop>
               <button
-                v-for="status in availableActions(o)"
+                v-for="status in availableActions(o.status)"
                 :key="status"
                 type="button"
                 class="act-btn"
@@ -881,7 +867,7 @@ onUnmounted(() => {
                 :disabled="!canMutate"
                 @click="change(o, status, $event)"
               >
-                {{ orderTransitionLabel(o,status) }}
+                {{ transitionLabels[status] }}
               </button>
               <button type="button" class="act-btn" data-order-receipt :data-admin-row-focus="`order:receipt:${o.id}`" @click="openOrder(o, $event)">Xem đơn &amp; biên lai</button>
             </div>
@@ -943,7 +929,7 @@ onUnmounted(() => {
           <p v-if="!selectedOrder.statusHistory?.length" class="order-actor">Chưa có lịch sử xử lý được ghi nhận.</p>
           <ol v-else class="order-history-list">
             <li v-for="event in selectedOrder.statusHistory" :key="event.id">
-              <PosStatusTag :label="orderStatusLabel(selectedOrder,event.status)" :tone="(statusLabels[event.status]?.variant || 'sky') as 'neon'|'amber'|'coral'|'sky'" />
+              <PosStatusTag :label="statusLabels[event.status]?.label || event.status" :tone="(statusLabels[event.status]?.variant || 'sky') as 'neon'|'amber'|'coral'|'sky'" />
               <strong>{{ actorName(event) }}</strong>
               <time :datetime="event.createdAt">{{ historyTime(event.createdAt) }}</time>
             </li>
@@ -1010,17 +996,17 @@ onUnmounted(() => {
             </div>
           </div>
           <div class="r80-meta-grid r80-delivery-info">
-            <strong>{{ selectedOrder.guestFulfillment==='pickup' ? 'TỰ ĐẾN LẤY HÀNG' : 'THÔNG TIN GIAO HÀNG' }}</strong>
+            <strong>THÔNG TIN GIAO HÀNG</strong>
             <div class="r80-meta-row">
               <span>Người nhận:</span>
               <b>{{ selectedOrder.recipient?.trim() || "Chưa có thông tin" }}</b>
             </div>
-            <div v-if="selectedOrder.guestFulfillment!=='pickup'" class="r80-meta-row">
+            <div class="r80-meta-row">
               <span>Điện thoại:</span>
-              <b>{{ selectedOrder.phone?.trim() || (selectedOrder.guestFulfillment==='delivery' ? "Không cung cấp (tùy chọn)" : "Chưa có thông tin") }}</b>
+              <b>{{ selectedOrder.phone?.trim() || "Chưa có thông tin" }}</b>
             </div>
             <div class="r80-meta-row r80-meta-row--address">
-              <span>{{ selectedOrder.guestFulfillment==='pickup' ? 'Hình thức:' : 'Địa chỉ:' }}</span>
+              <span>Địa chỉ:</span>
               <b>{{ selectedOrder.address?.trim() || "Chưa có địa chỉ giao hàng" }}</b>
             </div>
           </div>
@@ -1079,16 +1065,16 @@ onUnmounted(() => {
           <div class="r80-foot-note">
             <span v-if="selectedDiscount?.needsReconciliation">Cần đối chiếu chi tiết tiền hàng và phí giao. Tổng tiền theo đơn đã lưu.</span>
             <span class="r80-foot-status">
-              {{ selectedOrder.guestFulfillment==='pickup' && selectedOrder.status==='completed' ? 'Khách đã nhận hàng · Đơn đã hoàn tất.' : receiptFootStatusText(selectedOrder.status, selectedOrder.payment, selectedTender ? selectedTender.due : undefined) }}
+              {{ receiptFootStatusText(selectedOrder.status, selectedOrder.payment, selectedTender ? selectedTender.due : undefined) }}
             </span>
-            <span>★ SMALL MONEY - BIG HAPPY ★</span>
+            <span>★ SMALL MONEY - BIG HAPPINESS ★</span>
           </div>
         </div>
       </div>
       <div class="pos-panel-foot" v-if="selectedOrder">
         <div class="order-panel-actions">
           <button
-            v-for="status in availableActions(selectedOrder)"
+            v-for="status in availableActions(selectedOrder.status)"
             :key="status"
             type="button"
             class="act-btn"
@@ -1096,7 +1082,7 @@ onUnmounted(() => {
             :disabled="!canMutate"
             @click="change(selectedOrder, status, $event)"
           >
-            {{ orderTransitionLabel(selectedOrder,status) }}
+            {{ transitionLabels[status] }}
           </button>
         </div>
         <button type="button" class="pos-btn" @click="closePanel">
@@ -1140,7 +1126,7 @@ onUnmounted(() => {
         {{ reviewedStep?.status === "cancelled" ? "Giữ đơn" : "Quay lại" }}
       </PosButton>
       <PosButton :tone="reviewedStep?.status === 'cancelled' ? 'coral' : 'amber'" @click="finishConfirm(true)">
-        {{ reviewedStep ? orderTransitionLabel(reviewedStep.order,reviewedStep.status) : "Xác nhận" }}
+        {{ reviewedStep ? stepConfirmations[reviewedStep.status].action : "Xác nhận" }}
       </PosButton>
     </template>
   </PosModalSheet>

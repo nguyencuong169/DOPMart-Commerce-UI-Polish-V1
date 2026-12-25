@@ -15,8 +15,8 @@
               <rect x="0" y="0" width="166" height="44" rx="22" fill="#FFC531"/>
               <text x="83" y="28" text-anchor="middle" fill="#17140D" font-family="Be Vietnam Pro, Inter, sans-serif" font-style="italic" font-weight="800" font-size="16">Small Money</text>
             </g>
-            <g transform="translate(300, 212) rotate(-5)">
-              <rect x="0" y="0" width="164" height="46" rx="23" fill="#17140D"/>
-              <text x="82" y="29" text-anchor="middle" fill="#FFC531" font-family="Be Vietnam Pro, Inter, sans-serif" font-style="italic" font-weight="800" font-size="17">Big Happy ✨</text>
+            <g transform="translate(282, 212) rotate(-5)">
+              <rect x="0" y="0" width="196" height="46" rx="23" fill="#17140D"/>
+              <text x="98" y="29" text-anchor="middle" fill="#FFC531" font-family="Be Vietnam Pro, Inter, sans-serif" font-style="italic" font-weight="800" font-size="16">Big Happiness ✨</text>
             </g>
           </svg></template>

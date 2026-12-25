@@ -801,7 +801,7 @@ function navigateTo(to: string) {
       </nav>
 
       <div class="pos-side-foot">
-        <b>DOP Mart • Small Money, Big Happy</b>
+        <b>DOP Mart • Small Money, Big Happiness</b>
         <span>Auto-Rail &amp; Drawer đồng bộ</span>
       </div>
     </aside>

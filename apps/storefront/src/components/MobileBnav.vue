@@ -8,6 +8,7 @@ import { remote, connected } from '../services/customer';
 import { auth } from '../stores/auth';
 
 const route = useRoute();
+const isV1 = __STOREFRONT_DESIGN__ === 'v1';
 const isSignedIn = () => (remote ? connected.value : auth.signedIn);
 const hasActiveGroup = computed(() => groupMenuVisible.value && !!activeGroup.value);
 
@@ -47,7 +48,7 @@ const items = computed<NavigationItem[]>(() => {
 
   navigation.push(
     { to: '/deals', label: 'Ưu đãi', icon: Gift, names: ['deals'] },
-    { to: '/account', label: 'Tài khoản', icon: UserRound, names: ['account', 'orders', 'login'] },
+    { to: '/account', label: 'Tài khoản', icon: UserRound, names: ['account', 'orders', 'login', 'register'] },
   );
   return navigation;
 });
@@ -58,7 +59,15 @@ function handleItemClick(item: NavigationItem) {
 </script>
 
 <template>
-  <nav class="mobile-bnav mobile-bnav--flat" :class="{ 'mobile-bnav--group-active': hasActiveGroup }" aria-label="Điều hướng di động">
+  <nav
+    class="mobile-bnav mobile-bnav--flat"
+    :class="{
+      'mobile-bnav--group-active': hasActiveGroup,
+      'mobile-bnav--awning': isV1,
+    }"
+    aria-label="Điều hướng di động"
+  >
+    <div v-if="isV1" class="mobile-bnav-stripe" aria-hidden="true"></div>
     <RouterLink
       v-for="item in items"
       :key="item.to"
@@ -79,7 +88,7 @@ function handleItemClick(item: NavigationItem) {
           'is-signed-in': item.to === '/account' && isSignedIn(),
         }"
       >
-        <component :is="item.icon" :size="20" aria-hidden="true" />
+        <component :is="item.icon" :size="20" :stroke-width="isV1 ? 2.4 : 2" aria-hidden="true" />
         <span
           v-if="item.count"
           class="bnav-badge show commerce233-count"

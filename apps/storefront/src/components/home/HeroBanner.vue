@@ -203,7 +203,7 @@ onUnmounted(() => {
                 <span class="campaign-mobile-label">{{ mobileCopy[slide.id].eyebrow }}</span>
               </p>
               <p v-else class="campaign-eyebrow">{{ slide.eyebrow }}</p>
-              <h1 class="campaign-title" :aria-label="slide.id === 'brand' ? 'Small Money – Big Happy' : undefined">
+              <h1 class="campaign-title" :aria-label="slide.id === 'brand' ? 'Small Money – Big Happiness' : undefined">
                 <span class="campaign-title-primary">{{ slide.title }}</span>
                 <span class="campaign-accent"><span class="campaign-accent-text">{{ slide.accent }}</span></span>
               </h1>
@@ -444,7 +444,6 @@ onUnmounted(() => {
   animation: campaign-burst-drift 7s ease-in-out infinite alternate;
 }
 .campaign-burst--value {
-  max-width: none; /* Keep the original orbit centered despite the global img width cap. */
   inset: -3% -7% -5%;
   width: 114%;
   height: 108%;
@@ -716,9 +715,9 @@ onUnmounted(() => {
   --hero-pill-hl-text: var(--hero-ko-bg);
 }
 #hero-section.campaign-hero[data-theme="break"] {
-  --hero-ko-bg: color-mix(in srgb, var(--pantry-green) 74%, var(--commerce-ink));
-  --hero-ko-text: color-mix(in srgb, var(--campaign-accent) 62%, var(--commerce-paper));
-  --hero-ko-border: color-mix(in srgb, var(--campaign-accent) 78%, var(--commerce-paper));
+  --hero-ko-bg: color-mix(in srgb, var(--v2-stage-forest, var(--commerce-success)) 74%, var(--commerce-ink));
+  --hero-ko-text: color-mix(in srgb, var(--v2-stage-pack-corn-top, var(--campaign-accent)) 62%, var(--commerce-paper));
+  --hero-ko-border: color-mix(in srgb, var(--v2-stage-pack-corn-top, var(--campaign-accent)) 78%, var(--commerce-paper));
   --hero-ko-shadow: var(--hero-ko-border);
   --hero-eyebrow-bg: var(--commerce-paper);
   --hero-eyebrow-text: var(--hero-ko-bg);

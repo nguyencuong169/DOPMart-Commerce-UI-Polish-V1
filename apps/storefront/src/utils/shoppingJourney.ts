@@ -12,7 +12,7 @@ export function captureBrowseOrigin(previous:BrowseOrigin|null,from:JourneyRoute
 }
 export function browseReturnPath(origin:BrowseOrigin|null){return origin?.path??'/products';}
 export function resumeBrowseScroll(origin:BrowseOrigin|null,from:JourneyRoute,to:JourneyRoute):number|null{
-  return origin&&['pdp','cart','checkout','orders','login'].includes(String(from.name))&&to.fullPath===origin.path?origin.top:null;
+  return origin&&['pdp','cart','checkout','orders','login','register'].includes(String(from.name))&&to.fullPath===origin.path?origin.top:null;
 }
 /** Explicit internal destinations only; never accept external or unknown redirect URLs. */
 export function isSafeJourneyRedirect(path:unknown):path is string{

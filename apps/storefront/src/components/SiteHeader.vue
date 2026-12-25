@@ -2,7 +2,7 @@
 import { groupStageEntry, groupCartEntry, groupCartEntryHash } from '../utils/groupLifecycle';
 import { defineAsyncComponent, computed, ref, watch, nextTick, onMounted, onBeforeUnmount } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
-import { Search, Menu, Heart, UserRound, ShoppingCart, UsersRound, X, Clock3, ArrowRight, Check, ChevronDown, Package } from '@lucide/vue';
+import { Search, Menu, Heart, UserRound, ShoppingCart, UsersRound, X, Clock3, ArrowRight, Check, ChevronDown, Package, Flame } from '@lucide/vue';
 import { cartCount, wishlistCount } from '../stores/commerce';
 import { activeGroup, groupCount, groupMenuVisible, setShoppingMode } from '../stores/groupShopping';
 import { drawerOpen } from '../stores/mobileUi';
@@ -15,6 +15,7 @@ import { productSeller } from '../utils/v1SellerDisplay';
 import { rankProducts } from '../utils/smartSearch';
 import { discovery, recordSearch, clearSearchHistory } from '../stores/discovery';
 import { formatMoney } from '../utils/formatMoney';
+import { resolveCategoryImageUrl } from '../utils/productArtwork';
 import ProductArtworkImage from './common/ProductArtworkImage.vue';
 import NotificationInbox from './common/NotificationInbox.vue';
 import { actions } from '../runtime/storefront';
@@ -25,7 +26,7 @@ const route=useRoute(), router=useRouter();
 const isSignedIn=computed(()=>remote?connected.value:auth.signedIn);
 const showNotifications=computed(()=>connected.value && import.meta.env.BASE_URL !== '/live/');
 const wishlistActive=computed(()=>route.name==='account'&&(route.query.tab==='wishlist'||(!route.query.tab&&auth.tab==='wishlist')));
-const accountActive=computed(()=>route.name==='login'||(route.name==='account'&&!wishlistActive.value)||route.name==='orders');
+const accountActive=computed(()=>route.name==='login'||route.name==='register'||(route.name==='account'&&!wishlistActive.value)||route.name==='orders');
 const cartActive=computed(()=>(route.name==='cart'&&route.hash!==groupCartEntryHash)||route.name==='checkout');
 const personalCartLabel=computed(()=>groupMenuVisible.value?'Giỏ cá nhân':'Giỏ hàng');
 const accountLabel=computed(()=>isSignedIn.value?'Tài khoản của bạn':'Đăng nhập');
@@ -34,8 +35,64 @@ const mobileSearchOpen=ref(false);
 const mobileSearchToggle=ref<HTMLButtonElement|null>(null);
 const headerEl=ref<HTMLElement|null>(null);
 const searchForm=ref<HTMLFormElement|null>(null), searchInput=ref<HTMLInputElement|null>(null);
+const v1 = __STOREFRONT_DESIGN__ === 'v1';
 const v2 = __STOREFRONT_DESIGN__ !== 'v1';
 const v3 = __STOREFRONT_DESIGN__ === 'v3';
+const isSticky = ref(false);
+const v1FallbackHotTerms = ['Combo', 'Snack', 'Đồ uống'];
+const v1PreferredShelfIds = ['snacks', 'drinks', 'instant', 'sweets', 'combo'];
+const v1HotProducts = computed(() => {
+  const inStock = products.filter(p => productAvailableQty(p) > 0 && p.imagePath);
+  const ranked = [...inStock].sort((a, b) => {
+    const aRank = typeof a.salesRank === 'number' && a.salesRank > 0 ? a.salesRank : Number.POSITIVE_INFINITY;
+    const bRank = typeof b.salesRank === 'number' && b.salesRank > 0 ? b.salesRank : Number.POSITIVE_INFINITY;
+    if (aRank !== bRank) return aRank - bRank;
+    return Number(Boolean(b.isFeatured)) - Number(Boolean(a.isFeatured));
+  });
+  return ranked.slice(0, 3);
+});
+const v1QuickShelves = computed(() => {
+  const realCats = categories.filter(c => c.id !== 'all' && c.id !== 'sale');
+  const ordered = [...realCats].sort((a, b) => {
+    const ai = v1PreferredShelfIds.indexOf(a.id);
+    const bi = v1PreferredShelfIds.indexOf(b.id);
+    return (ai === -1 ? 99 : ai) - (bi === -1 ? 99 : bi);
+  });
+  const picked = ordered.length ? ordered.slice(0, 3) : [
+    { id: 'snacks', name: 'Snack', icon: '' },
+    { id: 'drinks', name: 'Đồ uống', icon: '' },
+    { id: 'instant', name: 'Mì & Ăn liền', icon: '' },
+  ];
+  return picked.map(cat => ({
+    id: cat.id,
+    label: cat.name,
+    imageUrl: resolveCategoryImageUrl(cat.icon),
+    fallbackProduct: products.find(p => p.category === cat.id && p.imagePath) ?? null,
+  }));
+});
+const quickAddedId = ref<string | null>(null);
+let quickAddedTimer: ReturnType<typeof setTimeout> | undefined;
+function productAvailableQty(product: { inventory?: { availableQuantity?: number; quantity?: number } | null }) {
+  return product.inventory?.availableQuantity ?? product.inventory?.quantity ?? 0;
+}
+async function quickAddFromSearch(productId: string) {
+  const ok = await actions.addToCart(productId, 1);
+  if (!ok) return;
+  quickAddedId.value = productId;
+  if (quickAddedTimer) clearTimeout(quickAddedTimer);
+  quickAddedTimer = setTimeout(() => {
+    if (quickAddedId.value === productId) quickAddedId.value = null;
+  }, 1200);
+}
+async function openQuickShelf(categoryId: string) {
+  focused.value = false;
+  mobileSearchOpen.value = false;
+  if (searchForm.value?.contains(document.activeElement)) (document.activeElement as HTMLElement)?.blur();
+  await router.push({ name: 'catalog', query: { category: categoryId } });
+}
+function updateSticky() {
+  isSticky.value = window.scrollY > 44;
+}
 const StageSellerIdentity = __STOREFRONT_DESIGN__ === 'v3'
   ? defineAsyncComponent(() => import('../design-v3/StageSellerIdentity.vue'))
   : null;
@@ -127,6 +184,10 @@ function handleDocumentPointerDown(event: PointerEvent) {
   }
 }
 onMounted(() => {
+  if (v1) {
+    updateSticky();
+    window.addEventListener('scroll', updateSticky, { passive: true });
+  }
   document.addEventListener('pointerdown', handleDocumentPointerDown);
   if (hasSaasHeader) {
     headerDesktop = matchMedia('(min-width: 960px)');
@@ -135,6 +196,8 @@ onMounted(() => {
   }
 });
 onBeforeUnmount(() => {
+  if (v1) window.removeEventListener('scroll', updateSticky);
+  if (quickAddedTimer) clearTimeout(quickAddedTimer);
   document.removeEventListener('pointerdown', handleDocumentPointerDown);
   headerDesktop?.removeEventListener('change', syncHeaderViewport);
 });
@@ -208,7 +271,8 @@ async function navigateSuggestions(event:KeyboardEvent){
 }
 </script>
 <template>
-<header ref="headerEl" class="site-header commerce-header" :class="{'mobile-search-active': mobileSearchOpen, 'has-notifications': showNotifications, 'saas-header': hasSaasHeader}">
+<header ref="headerEl" class="site-header commerce-header" :class="{'mobile-search-active': mobileSearchOpen, 'has-notifications': showNotifications, 'saas-header': hasSaasHeader, 'v1-awning-header': v1, 'is-sticky': v1 && isSticky}">
+  <div v-if="v1" class="v1-awning-roof" aria-hidden="true"><div class="v1-awning-scallops"></div></div>
   <div class="header-inner">
     <div class="header-left">
       <button type="button" class="mobile-menu-btn" aria-label="Mở menu" aria-controls="mobile-drawer" :aria-expanded="drawerOpen" aria-haspopup="dialog" @click="actions.toggleDrawer(true)"><Menu :size="22"/></button>
@@ -226,13 +290,15 @@ async function navigateSuggestions(event:KeyboardEvent){
         @focusout="onPanelFocusOut($event, 'community')" @keydown.esc="onPanelEscape($event, 'community')">
         <button ref="communityButton" class="saas-community-button" type="button" aria-controls="storefront-community-links"
           :aria-expanded="panel === 'community'" :data-active="communityActive || undefined" @click="togglePanel('community')">
-          Cộng đồng DOP <ChevronDown :size="15" aria-hidden="true" />
+          {{ v1 ? 'Cộng đồng' : 'Cộng đồng DOP' }} <ChevronDown :size="15" aria-hidden="true" />
         </button>
-        <div id="storefront-community-links" v-show="panel === 'community'" class="saas-links">
+        <div id="storefront-community-links" v-show="panel === 'community'" class="saas-links" :class="{'v1-awning-popup': v1}">
+          <div v-if="v1" class="v1-popup-stripe" aria-hidden="true"></div>
           <RouterLink v-for="link in communityNav" :key="link.to" :to="link.to"
             :aria-current="link.active(route) ? 'page' : undefined" @click="closePanel">
             <span class="saas-link-icon"><component :is="link.icon" :size="18" aria-hidden="true" /></span>
-            <span><strong>{{ link.label }}</strong><small>{{ link.description }}</small></span>
+            <span class="saas-link-copy"><strong>{{ link.label }}</strong><small>{{ link.description }}</small></span>
+            <ArrowRight v-if="v1" :size="15" class="v1-link-arrow" aria-hidden="true" />
           </RouterLink>
         </div>
       </div>
@@ -245,21 +311,101 @@ async function navigateSuggestions(event:KeyboardEvent){
         <span class="commerce-search-submit-label">Tìm</span>
         <Search v-if="hasSaasHeader" class="commerce-search-submit-icon" :size="17" aria-hidden="true"/>
       </button>
-      <div v-if="showSuggestions" id="commerce28-search-suggestions" class="commerce-suggestions commerce28-search-results">
-        <template v-if="!query.trim()">
-          <div class="commerce28-search-head">
-            <strong>{{ discovery.queries.length ? 'Tìm kiếm gần đây' : 'Tìm nhanh sản phẩm' }}</strong>
-            <button v-if="discovery.queries.length" type="button" aria-label="Xóa lịch sử tìm kiếm" @click="clearHistory">Xóa</button>
+      <div v-if="showSuggestions" id="commerce28-search-suggestions" class="commerce-suggestions commerce28-search-results" :class="{'v1-awning-popup': v1}">
+        <div v-if="v1" class="v1-popup-stripe" aria-hidden="true"></div>
+        <template v-if="v1">
+          <div v-if="!query.trim()" class="v1-search-discovery">
+            <div v-if="discovery.queries.length" class="v1-search-section">
+              <div class="v1-search-section-head">
+                <span class="v1-search-section-title">TÌM GẦN ĐÂY</span>
+                <button type="button" class="v1-search-clear-history" aria-label="Xóa lịch sử tìm kiếm" @mousedown.prevent @click="clearHistory">Xóa</button>
+              </div>
+              <div class="v1-recent-chips">
+                <button v-for="term in discovery.queries.slice(0, 5)" :key="term" type="button" class="v1-recent-chip" @click="search(term)">
+                  <Clock3 :size="13" aria-hidden="true"/><span>{{ term }}</span>
+                </button>
+              </div>
+            </div>
+            <div class="v1-search-section">
+              <div class="v1-search-section-head">
+                <span class="v1-search-section-title">ĐANG HOT GIỜ NGHỈ</span>
+              </div>
+              <div v-if="v1HotProducts.length" class="v1-hot-chips">
+                <button v-for="item in v1HotProducts" :key="item.id" type="button" class="v1-hot-chip has-thumb" @click="select(item.id)">
+                  <span class="v1-hot-thumb"><ProductArtworkImage :product="item" alt=""/></span>
+                  <span class="v1-hot-label">{{ item.name }}</span>
+                </button>
+              </div>
+              <div v-else class="v1-hot-chips">
+                <button v-for="term in v1FallbackHotTerms" :key="term" type="button" class="v1-hot-chip" @click="search(term)">
+                  <Flame :size="13" aria-hidden="true"/><span>{{ term }}</span>
+                </button>
+              </div>
+            </div>
+            <div class="v1-search-section">
+              <div class="v1-search-section-head">
+                <span class="v1-search-section-title">CHỌN NHANH KỆ HÀNG</span>
+              </div>
+              <div class="v1-shelf-grid">
+                <button v-for="shelf in v1QuickShelves" :key="shelf.id" type="button" class="v1-shelf-tile" @click="openQuickShelf(shelf.id)">
+                  <span class="v1-shelf-media" :class="{ 'is-packshot': !shelf.imageUrl && shelf.fallbackProduct }">
+                    <img v-if="shelf.imageUrl" :src="shelf.imageUrl" alt="" loading="eager" decoding="async"/>
+                    <ProductArtworkImage v-else-if="shelf.fallbackProduct" :product="shelf.fallbackProduct" alt=""/>
+                    <Package v-else :size="22" aria-hidden="true"/>
+                  </span>
+                  <span class="v1-shelf-label">{{ shelf.label }}</span>
+                </button>
+              </div>
+            </div>
           </div>
-          <p v-if="!discovery.queries.length" class="commerce28-search-note">{{ v3 ? 'Nhập tên món, thương hiệu hoặc gian hàng.' : 'Nhập tên món hoặc thương hiệu bạn muốn tìm.' }}</p>
-          <button v-for="term in discovery.queries" :key="term" type="button" class="commerce28-history-row" @click="search(term)"><Clock3 :size="17" aria-hidden="true"/><span>{{term}}</span><ArrowRight :size="15" aria-hidden="true"/></button>
+          <template v-else>
+            <div class="v1-search-results-head">
+              <span class="v1-search-section-title">{{ catalogLoading && !hasCatalogSnapshot ? 'ĐANG TẢI SẢN PHẨM…' : catalogError && !hasCatalogSnapshot ? 'CHƯA TẢI ĐƯỢC SẢN PHẨM' : hits.length ? `GỢI Ý SẢN PHẨM (${hits.length})` : 'CHƯA TÌM THẤY SẢN PHẨM' }}</span>
+              <small v-if="hits.length" class="v1-search-match-label">Khớp “{{ query.trim() }}”</small>
+            </div>
+            <div v-if="suggestions.length" class="v1-search-results-list">
+              <div v-for="hit in suggestions" :key="hit.product.id" class="v1-search-result-row">
+                <button type="button" class="v1-search-result-main" @click="select(hit.product.id)">
+                  <span class="v1-search-thumb"><ProductArtworkImage :product="hit.product" alt=""/></span>
+                  <span class="v1-search-info">
+                    <strong class="v1-search-name">{{ hit.product.name }}</strong>
+                    <span class="v1-search-meta">
+                      <b class="v1-search-price">{{ formatMoney(hit.product.price) }}</b>
+                      <span v-if="productAvailableQty(hit.product) === 0" class="v1-search-badge is-out">Hết hàng</span>
+                      <span v-else-if="(hit.product.oldPrice && hit.product.oldPrice > hit.product.price) || hit.product.category === 'combo'" class="v1-search-badge is-save">Tiết kiệm</span>
+                      <span v-else class="v1-search-badge is-in">Còn hàng</span>
+                    </span>
+                  </span>
+                </button>
+                <button type="button" class="v1-search-quick-add" :class="{ 'is-added': quickAddedId === hit.product.id }" :disabled="productAvailableQty(hit.product) === 0" @mousedown.prevent @click.stop="quickAddFromSearch(hit.product.id)">
+                  {{ quickAddedId === hit.product.id ? '✓ Đã thêm' : '+ Thêm' }}
+                </button>
+              </div>
+            </div>
+            <p v-if="!hits.length && !catalogLoading && !catalogError" class="commerce28-search-note">Thử tên thương hiệu hoặc danh mục như “bim bim”, “mì ly”.</p>
+            <p v-if="catalogError && !hasCatalogSnapshot" class="commerce28-search-note">Mở trang sản phẩm để thử tải lại danh mục.</p>
+            <button v-if="hits.length" type="submit" class="v1-search-all-bar">
+              <span>Xem tất cả kết quả cho “{{ query.trim() }}”</span>
+              <ArrowRight :size="15" aria-hidden="true"/>
+            </button>
+          </template>
         </template>
         <template v-else>
-          <div class="commerce28-search-head"><strong>{{catalogLoading&&!hasCatalogSnapshot?'Đang tải sản phẩm…':catalogError&&!hasCatalogSnapshot?'Chưa tải được sản phẩm':hits.length?'Sản phẩm phù hợp':'Chưa tìm thấy sản phẩm'}}</strong><small v-if="hits.length">{{hits.length}} kết quả</small></div>
-          <button v-for="hit in suggestions" :key="hit.product.id" class="commerce28-search-product" type="button" @click="select(hit.product.id)"><ProductArtworkImage :product="hit.product" alt=""/><span><strong>{{hit.product.name}}</strong><small v-if="!v2" class="v1-seller-chip" :title="productSeller(hit.product).name"><span>{{ productSeller(hit.product).name }}</span></small><StageSellerIdentity v-else-if="v3" :product="hit.product"/><small v-if="v3 && stageSellerClosedLabel(hit.product)" class="commerce230-search-stock">{{ stageSellerClosedLabel(hit.product) }}</small><small v-else-if="(hit.product.inventory?.availableQuantity??hit.product.inventory?.quantity??0)===0" class="commerce230-search-stock">Hết hàng</small><small v-else-if="hit.approximate">Kết quả gần đúng</small></span><b>{{formatMoney(hit.product.price)}}</b></button>
-          <p v-if="!hits.length&&!catalogLoading&&!catalogError" class="commerce28-search-note">Thử tên thương hiệu hoặc danh mục như “bim bim”, “mì ly”.</p>
-          <p v-if="catalogError&&!hasCatalogSnapshot" class="commerce28-search-note">Mở trang sản phẩm để thử tải lại danh mục.</p>
-          <button v-if="hits.length" type="submit" class="commerce28-search-all">Xem tất cả kết quả <ArrowRight :size="16" aria-hidden="true"/></button>
+          <template v-if="!query.trim()">
+            <div class="commerce28-search-head">
+              <strong>{{ discovery.queries.length ? 'Tìm kiếm gần đây' : 'Tìm nhanh sản phẩm' }}</strong>
+              <button v-if="discovery.queries.length" type="button" aria-label="Xóa lịch sử tìm kiếm" @click="clearHistory">Xóa</button>
+            </div>
+            <p v-if="!discovery.queries.length" class="commerce28-search-note">{{ v3 ? 'Nhập tên món, thương hiệu hoặc gian hàng.' : 'Nhập tên món hoặc thương hiệu bạn muốn tìm.' }}</p>
+            <button v-for="term in discovery.queries" :key="term" type="button" class="commerce28-history-row" @click="search(term)"><Clock3 :size="17" aria-hidden="true"/><span>{{term}}</span><ArrowRight :size="15" aria-hidden="true"/></button>
+          </template>
+          <template v-else>
+            <div class="commerce28-search-head"><strong>{{catalogLoading&&!hasCatalogSnapshot?'Đang tải sản phẩm…':catalogError&&!hasCatalogSnapshot?'Chưa tải được sản phẩm':hits.length?'Sản phẩm phù hợp':'Chưa tìm thấy sản phẩm'}}</strong><small v-if="hits.length">{{hits.length}} kết quả</small></div>
+            <button v-for="hit in suggestions" :key="hit.product.id" class="commerce28-search-product" type="button" @click="select(hit.product.id)"><ProductArtworkImage :product="hit.product" alt=""/><span><strong>{{hit.product.name}}</strong><StageSellerIdentity v-if="v3" :product="hit.product"/><small v-if="v3 && stageSellerClosedLabel(hit.product)" class="commerce230-search-stock">{{ stageSellerClosedLabel(hit.product) }}</small><small v-else-if="(hit.product.inventory?.availableQuantity??hit.product.inventory?.quantity??0)===0" class="commerce230-search-stock">Hết hàng</small><small v-else-if="hit.approximate">Kết quả gần đúng</small></span><b>{{formatMoney(hit.product.price)}}</b></button>
+            <p v-if="!hits.length&&!catalogLoading&&!catalogError" class="commerce28-search-note">Thử tên thương hiệu hoặc danh mục như “bim bim”, “mì ly”.</p>
+            <p v-if="catalogError&&!hasCatalogSnapshot" class="commerce28-search-note">Mở trang sản phẩm để thử tải lại danh mục.</p>
+            <button v-if="hits.length" type="submit" class="commerce28-search-all">Xem tất cả kết quả <ArrowRight :size="16" aria-hidden="true"/></button>
+          </template>
         </template>
       </div>
     </form>
@@ -275,7 +421,8 @@ async function navigateSuggestions(event:KeyboardEvent){
           <span class="commerce-account-icon"><UserRound :size="19" aria-hidden="true" /><Check v-if="isSignedIn" :size="10" class="commerce-account-check" aria-hidden="true" /></span>
           <span class="commerce-account-label">{{ isSignedIn ? 'Tài khoản' : 'Đăng nhập' }}</span>
         </button>
-        <div v-if="isSignedIn && desktopHeader" id="storefront-account-links" v-show="panel === 'account'" class="saas-links saas-account-links">
+        <div v-if="isSignedIn && desktopHeader" id="storefront-account-links" v-show="panel === 'account'" class="saas-links saas-account-links" :class="{'v1-awning-popup': v1}">
+          <div v-if="v1" class="v1-popup-stripe" aria-hidden="true"></div>
           <p>Tài khoản</p>
           <RouterLink v-for="link in signedInLinks" :key="link.to" :to="link.to"
             :aria-current="(link.count ? wishlistActive : link.to === '/orders' ? route.name === 'orders' : route.name === 'account' && !route.query.tab) ? 'page' : undefined"

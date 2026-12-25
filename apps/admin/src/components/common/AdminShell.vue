@@ -375,7 +375,7 @@ onUnmounted(() => {
       </nav>
 
       <div class="pos-side-foot">
-        <b>DOP Mart • Small Money, Big Happy</b>
+        <b>DOP Mart • Small Money, Big Happiness</b>
       </div>
       <div class="pos-user-wrap">
         <button

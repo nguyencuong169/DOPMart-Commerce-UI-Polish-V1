@@ -1,6 +1,6 @@
 # Brief — DOP Mart Admin (Màn hình Quản lý Đơn hàng)
 
-1. **Product purpose:** Giúp quản trị viên quầy POS điều phối hóa đơn bán lẻ, duyệt nhanh đơn giao nhanh và xem/in biên lai giấy nhiệt `80mm` ngay tại trạm `POS_01` với tinh thần *"Small Money, Big Happy"*.
+1. **Product purpose:** Giúp quản trị viên quầy POS điều phối hóa đơn bán lẻ, duyệt nhanh đơn giao nhanh và xem/in biên lai giấy nhiệt `80mm` ngay tại trạm `POS_01` với tinh thần *"Small Money, Big Happiness"*.
 
 2. **Primary user:** Quản trị viên ca trực / thu ngân trưởng (ví dụ `Cường • ADMIN_01`) đang vận hành trực tiếp tại quầy tiện lợi & ăn vặt `POS_01` trên cả màn hình desktop lẫn thiết bị di động.
 

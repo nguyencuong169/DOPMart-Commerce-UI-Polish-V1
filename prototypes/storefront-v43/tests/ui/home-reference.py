@@ -34,7 +34,7 @@ with sync_playwright() as p:
         ref.goto(reference)
         live.goto(root)
         for pg in (ref,live):
-            expect(pg.locator(".hero h1")).to_have_text("Small moneyBig happy")
+            expect(pg.locator(".hero h1")).to_have_text("Small moneyBig Happiness")
             pg.evaluate("document.fonts.ready")
         actual=live.evaluate(measure)
         original=ref.evaluate(measure)

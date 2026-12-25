@@ -4,11 +4,11 @@ export const HERO_SLIDES = [
     label: 'Chào DOP Mart',
     eyebrow: 'SIÊU THỊ ĂN VẶT VĂN PHÒNG',
     title: 'Small Money',
-    accent: 'Big Happy',
+    accent: 'Big Happiness',
     description: 'Đồ ăn vặt giao tận văn phòng.',
     note: 'Một chút ăn vặt, một ngày thêm vui.',
     cta: 'Xem sản phẩm',
-    artwork: 'BIG HAPPY',
+    artwork: 'BIG HAPPINESS',
     destination: 'catalog',
   },
   {

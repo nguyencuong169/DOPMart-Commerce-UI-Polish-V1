@@ -1,6 +1,6 @@
 # DOP Mart Design System — Quản lý Khuyến mãi, Gói Combo & Logic Tính Bill / Doanh Thu
 
-Tài liệu đặc tả **Design System** và **kiến trúc nghiệp vụ khuyến mãi & gói Combo** cho màn hình **Quản lý Khuyến mãi & Combo (`dop_mart_promotions_cyber_pos_receipt.html`)** theo phong cách **Cyber POS Receipt** của hệ thống **DOP Mart** (*"Small Money, Big Happy"*).
+Tài liệu đặc tả **Design System** và **kiến trúc nghiệp vụ khuyến mãi & gói Combo** cho màn hình **Quản lý Khuyến mãi & Combo (`dop_mart_promotions_cyber_pos_receipt.html`)** theo phong cách **Cyber POS Receipt** của hệ thống **DOP Mart** (*"Small Money, Big Happiness"*).
 
 ## 1. Kiến Trúc Điều Hướng: Nên Gộp Combo Với Khuyến Mãi Hay Tách Menu Riêng?
 

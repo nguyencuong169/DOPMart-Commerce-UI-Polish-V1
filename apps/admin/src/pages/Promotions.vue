@@ -1200,7 +1200,7 @@ watchEffect(()=>shellActions.setActions([
                 <span>{{ drawerReceipt.promo.firstOrderOnly ? "ĐƠN ĐẦU TV MỚI" : drawerReceipt.promo.minQty > 1 ? `SL ≥ ${drawerReceipt.promo.minQty} • ${formatVnd(drawerReceipt.promo.minOrder)}` : formatVnd(drawerReceipt.promo.minOrder) }}</span>
               </div>
               <div class="r80-foot-note">
-                <span>★ SMALL MONEY - BIG HAPPY ★</span>
+                <span>★ SMALL MONEY - BIG HAPPINESS ★</span>
               </div>
             </div>
             <div v-else class="receipt-80mm">
@@ -1240,7 +1240,7 @@ watchEffect(()=>shellActions.setActions([
               </div>
               <div class="r80-foot-note">
                 <span style="font-size:10px;color:#475569;">{{ drawerReceipt.comboGrossProfit === null ? "Chưa đủ dữ liệu giá vốn để tính lãi gộp" : `Lãi gộp ước tính: ${formatVnd(drawerReceipt.comboGrossProfit)} / suất` }}</span>
-                <span>★ SMALL MONEY - BIG HAPPY ★</span>
+                <span>★ SMALL MONEY - BIG HAPPINESS ★</span>
               </div>
             </div>
           </div>
@@ -1293,7 +1293,7 @@ watchEffect(()=>shellActions.setActions([
       </section>
       <footer class="promo-print-foot">
         <div v-if="printSlip.note" class="promo-print-small">{{ printSlip.note }}</div>
-        <strong>SMALL MONEY · BIG HAPPY</strong>
+        <strong>SMALL MONEY · BIG HAPPINESS</strong>
       </footer>
     </article>
   </div>

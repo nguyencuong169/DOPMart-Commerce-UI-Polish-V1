@@ -9,7 +9,7 @@ Tài liệu đặc tả **Design System** cho màn hình **Quản lý Đơn hàn
 * **Điều hành hóa đơn & giao nhanh thời gian thực:** Hỗ trợ lọc nhanh theo trạng thái (`Tất cả`, `Chờ duyệt`, `Đang giao`, `Đã giao`, `Đã hủy`), kênh bán (`POS Quầy`, `DOP App`, `GrabFood`), hình thức thanh toán (`VietQR`, `Tiền mặt`, `Ví MoMo`) và tìm kiếm tức thì (`/`) theo mã `#DM`, tên/SĐT khách hàng hoặc tên sản phẩm.
 * **Danh sách hóa đơn Full Height:** Khối `[DANH_SACH_HOA_DON_POS]` (`.receipt-ticket--full-height`) sử dụng flex column để giãn đầy không gian chiều cao khả dụng của workspace, kèm dòng tổng kết giá trị bộ lọc ở cuối khối.
 * **Thao tác tập trung trên Right Panel:** Mọi thao tác **xem biên lai 80mm**, **tạo đơn POS mới** và **chỉnh sửa thông tin/trạng thái đơn hàng** đều mở **Right Panel** trượt từ phải sang (trên mobile tự chuyển thành **Bottom Sheet**).
-* **Biên lai giấy nhiệt 80mm chân thực:** Hiển thị đầy đủ mép xé răng cưa trên/dưới, header `DOP MART SYSTEM`, thông tin cửa hàng/MST/quầy `POS_01 (80MM)`, bảng 3 cột `TÊN HÀNG / ĐƠN GIÁ` — `SL` — `THÀNH TIỀN`, tổng kết tiền, mã vạch (Barcode SVG) và khẩu hiệu `★ SMALL MONEY - BIG HAPPY ★`.
+* **Biên lai giấy nhiệt 80mm chân thực:** Hiển thị đầy đủ mép xé răng cưa trên/dưới, header `DOP MART SYSTEM`, thông tin cửa hàng/MST/quầy `POS_01 (80MM)`, bảng 3 cột `TÊN HÀNG / ĐƠN GIÁ` — `SL` — `THÀNH TIỀN`, tổng kết tiền, mã vạch (Barcode SVG) và khẩu hiệu `★ SMALL MONEY - BIG HAPPINESS ★`.
 
 ---
 
@@ -80,7 +80,7 @@ Tài liệu đặc tả **Design System** cho màn hình **Quản lý Đơn hàn
 * **Mép xé răng cưa (`::before` & `::after`):** Tạo răng cưa đều trên cạnh trên và cạnh dưới trên nền giấy nhiệt sáng `#F8FAFC` (chữ tối `#0F172A` / `#090C10` để mô phỏng mực in nhiệt sắc nét).
 * **Khối đầu biên lai:** Badge `DOP MART SYSTEM`, tên cửa hàng, địa chỉ, hotline, MST, tiêu đề `PHIẾU THANH TOÁN BÁN LẺ` và lưới thông tin `Số HĐ`, `Ngày`, `Quầy: POS_01 (80MM)`, `Thu ngân`, `Khách`, `Kênh`.
 * **Bảng hàng hóa 3 cột:** `TÊN HÀNG / ĐƠN GIÁ` (kèm đơn giá/đv), `SL` (`x1`, `x2`...), `THÀNH TIỀN`.
-* **Tổng kết & Chân biên lai:** Tổng số lượng món, chiết khấu, VAT, dòng **TỔNG CỘNG** kẻ viền đôi đậm, hình thức thanh toán, trạng thái hóa đơn, mã vạch SVG (`*DMxxxx-20261203*`) và lời cảm ơn **`★ SMALL MONEY - BIG HAPPY ★`**.
+* **Tổng kết & Chân biên lai:** Tổng số lượng món, chiết khấu, VAT, dòng **TỔNG CỘNG** kẻ viền đôi đậm, hình thức thanh toán, trạng thái hóa đơn, mã vạch SVG (`*DMxxxx-20261203*`) và lời cảm ơn **`★ SMALL MONEY - BIG HAPPINESS ★`**.
 
 ---
 

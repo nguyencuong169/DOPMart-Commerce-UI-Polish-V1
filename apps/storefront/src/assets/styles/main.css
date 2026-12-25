@@ -25,7 +25,6 @@
 @import "./pages/catalog.css";
 @import "./pages/product-detail.css";
 @import "./pages/commerce.css";
-@import "./pages/guest-checkout.css";
 @import "./pages/account-overview.css";
 @import "./pages/deals.css";
 @import "./pages/auth.css";
@@ -51,3 +50,4 @@
 
 @import "./pages/prepaid-cards.css";
 @import "./pages/a11y-floor.css";
+@import "./overrides/v1-awning.css";

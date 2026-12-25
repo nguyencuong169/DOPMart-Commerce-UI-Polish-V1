@@ -13,7 +13,7 @@ Tài liệu đặc tả hệ thống thiết kế (**Design System**) chuẩn h�
 
 ## 1. Triết lý & Đặc trưng Giao diện
 
-* **Định vị:** Trạm kiểm soát danh mục SKU, tồn kho và nhập hàng nhanh cho cửa hàng tiện lợi & ăn vặt **DOP Mart** (*"Small Money, Big Happy"*).
+* **Định vị:** Trạm kiểm soát danh mục SKU, tồn kho và nhập hàng nhanh cho cửa hàng tiện lợi & ăn vặt **DOP Mart** (*"Small Money, Big Happiness"*).
 * **Đặc điểm nhận diện chính:**
   1. **Biên lai kỹ thuật số (`receipt-ticket` & `pos-alert-bar`):** Nền tối `#090C10` kết hợp lưới chấm kỹ thuật `18px`, cạnh trái `4px solid` theo ngữ cảnh và **3 cạnh còn lại (`top`, `right`, `bottom`) dùng `1.5px dashed`** chuyển đậm hơn khi hover.
   2. **Nhận diện thị giác bằng hình ảnh SKU lớn:** Ảnh sản phẩm hiển thị `68×68px` trên bảng desktop, `64×64px` trên thẻ mobile và mở rộng chiếm không gian phía dưới trong **Right Panel** để nhân viên nhận diện nhanh mặt hàng.
