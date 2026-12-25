@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { gunzipSync } from 'node:zlib';
-import { RateLimiter, SseConnectionLimiter, clientIp } from '../src/rate-limit.ts';
+import { RateLimiter, SseConnectionLimiter, clientIp, extractUserIdFromToken, isLikelyBot, UserRateLimiter, RedisRateLimiter } from '../src/rate-limit.ts';
 import { httpCompression } from '../src/http-compression.ts';
+import { issueAccess } from '../src/security.ts';
 
 test('RateLimiter enforces per-window limit and resets after expiry', () => {
   const limiter = new RateLimiter(2, 1000, 10);
@@ -104,4 +105,55 @@ test('gzip negotiation honors q=0, ranges, auth and no-transform', async () => {
   {method:'GET',headers:{'accept-encoding':'gzip',cookie:'session=x'}},
  ]) assert.equal((await response(req)).headers.get('content-encoding'),undefined);
  assert.equal((await response({method:'GET',headers:{'accept-encoding':'gzip'}},'no-store, no-transform')).headers.get('content-encoding'),undefined);
+});
+
+test('extractUserIdFromToken parses JWT sub claim', () => {
+  process.env.JWT_SECRET = "test-only-secret-".repeat(4);
+  const token = issueAccess('staff-42', 'sess-99');
+  assert.equal(extractUserIdFromToken(token), 'staff-42');
+});
+
+test('extractUserIdFromToken returns null for malformed tokens', () => {
+ assert.equal(extractUserIdFromToken('not-a-jwt'), null);
+ assert.equal(extractUserIdFromToken('a.b.c'), null);
+ assert.equal(extractUserIdFromToken(''), null);
+});
+
+test('isLikelyBot detects common bot user agents', () => {
+ assert.ok(isLikelyBot('Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'));
+ assert.ok(isLikelyBot('python-requests/2.31.0'));
+ assert.ok(isLikelyBot('curl/7.88.1'));
+ assert.ok(isLikelyBot('HeadlessChrome/120.0.0.0'));
+ assert.ok(isLikelyBot(undefined));
+ assert.ok(isLikelyBot(''));
+ assert.ok(!isLikelyBot('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36'));
+ assert.ok(!isLikelyBot('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15'));
+});
+
+test('UserRateLimiter keys by authenticated user when token present', async () => {
+  process.env.JWT_SECRET = "test-only-secret-".repeat(4);
+  const rl = new UserRateLimiter(2, 2, 1000, 10);
+  const reqWithUser = { ip: '1.2.3.4', headers: { authorization: 'Bearer ' + issueAccess('user-7', 'sess-1') } };
+  assert.equal((await rl.take(reqWithUser, 100)).allowed, true);
+  assert.equal((await rl.take(reqWithUser, 200)).allowed, true);
+  assert.equal((await rl.take(reqWithUser, 300)).allowed, false);
+});
+
+test('UserRateLimiter falls back to IP when no token', async () => {
+  const rl = new UserRateLimiter(2, 2, 1000, 10);
+  const reqNoUser = { ip: '5.6.7.8', headers: {} };
+  assert.equal((await rl.take(reqNoUser, 100)).allowed, true);
+  assert.equal((await rl.take(reqNoUser, 200)).allowed, true);
+  assert.equal((await rl.take(reqNoUser, 300)).allowed, false);
+});
+
+test('RedisRateLimiter falls back to in-memory when no client', async () => {
+  const rl = new RedisRateLimiter(2, 1000, 'test:rl');
+  assert.ok(rl.client === null);
+  const r1 = await rl.take('ip', '1.2.3.4', 100);
+  assert.equal(r1.allowed, true);
+  const r2 = await rl.take('ip', '1.2.3.4', 200);
+  assert.equal(r2.allowed, true);
+  const r3 = await rl.take('ip', '1.2.3.4', 300);
+  assert.equal(r3.allowed, false);
 });

@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
-import { RateLimiter, clientIp } from './rate-limit';
+import { RateLimiter, clientIp, extractUserIdFromToken, isLikelyBot, UserRateLimiter } from './rate-limit';
 import { httpCompression } from './http-compression';
 import { ProductImageStorage } from './product-image-storage';
 import { CategoryImageStorage } from './category-image-storage';
@@ -39,30 +39,44 @@ async function bootstrap(){
  const origins = apiOrigins(process.env.CORS_ORIGINS, process.env.NODE_ENV);
  app.enableCors({origin:origins,methods:['GET','POST','PUT','PATCH','DELETE','OPTIONS'],allowedHeaders:['Content-Type','Authorization']});
  app.use(httpCompression());
- const authLimiter=new RateLimiter(10,60_000,10_000,'reject');
- // Many coworkers may share an office NAT. Keep auth strict, but bound aggregate
- // commerce bursts without blocking ordinary group shopping or bulk imports.
- const guestCheckoutLimiter=new RateLimiter(30,60_000,10_000,'reject');
- const checkoutLimiter=new RateLimiter(180,60_000,10_000,'evict');
- const uploadLimiter=new RateLimiter(180,60_000,10_000,'evict');
- const sseLimiter=new RateLimiter(180,60_000,10_000,'evict');
- const writeLimiter=new RateLimiter(900,60_000,10_000,'evict');
- const rejectTooMany=(res:any)=>{res.setHeader('Retry-After','60');return res.status(429).json({message:'Too many requests'});};
- app.use((req:any,res:any,next:()=>void)=>{
-  res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('X-Frame-Options','DENY');res.setHeader('Referrer-Policy','no-referrer');
-  if(req.path.startsWith('/api/')){
-   // Prices, live stock, reservation signals and sales rank must always be fresh.
-   res.setHeader('Cache-Control','no-store');
-   const ip = clientIp(req);
-   if(req.method==='POST'&&AUTH_POST.test(req.path)&&!authLimiter.take(ip))return rejectTooMany(res);
-   if(req.method==='POST'&&/^\/api\/commerce\/guest\/checkout\/?$/i.test(req.path)&&!guestCheckoutLimiter.take(ip))return rejectTooMany(res);
-   if(req.method==='POST'&&CHECKOUT_OR_PREPAID_POST.test(req.path)&&!checkoutLimiter.take(ip))return rejectTooMany(res);
-   if(req.method==='POST'&&UPLOAD_POST.test(req.path)&&!uploadLimiter.take(ip))return rejectTooMany(res);
-   if(req.method==='GET'&&SSE_GET.test(req.path)&&!sseLimiter.take(ip))return rejectTooMany(res);
-   if((req.method==='POST'||req.method==='PUT'||req.method==='PATCH'||req.method==='DELETE')&&!writeLimiter.take(ip))return rejectTooMany(res);
-  }
-  next();
- });
+  const authLimiter=new RateLimiter(10,60_000,10_000,'reject');
+  const guestCheckoutLimiter=new RateLimiter(30,60_000,10_000,'reject');
+  const checkoutLimiter=new RateLimiter(180,60_000,10_000,'evict');
+  const uploadLimiter=new RateLimiter(180,60_000,10_000,'evict');
+  const sseLimiter=new RateLimiter(180,60_000,10_000,'evict');
+  const writeLimiter=new UserRateLimiter(900,300,60_000,10_000,process.env.REDIS_URL);
+  const BOT_SENSITIVE = /^\/api\/(auth\/|commerce\/(guest\/checkout|checkout|quote|group-orders\/[^/]+\/checkout)|commerce\/classifieds\/[^/]+\/images|seller\/products\/|admin\/)/i;
+  const rejectTooMany=(res:any,key:string,limit:'ip'|'user')=>{
+   res.setHeader('Retry-After','60');
+   res.setHeader('X-RateLimit-Limit', limit);
+   res.setHeader('X-RateLimit-Key', key);
+   return res.status(429).json({message:'Too many requests',retryAfter:60});
+  };
+  const rejectBot=(res:any)=>res.status(403).json({message:'Forbidden'});
+  app.use((req:any,res:any,next:()=>void)=>{
+   res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('X-Frame-Options','DENY');res.setHeader('Referrer-Policy','no-referrer');
+   if(req.path.startsWith('/api/')){
+    res.setHeader('Cache-Control','no-store');
+    const ua = req.headers?.['user-agent'] || req.headers?.['User-Agent'] || '';
+    // Block obvious automated clients on sensitive write endpoints.
+    if(req.method==='POST'&&BOT_SENSITIVE.test(req.path)&&isLikelyBot(ua))return rejectBot(res);
+    const ip = clientIp(req);
+    if(req.method==='POST'&&AUTH_POST.test(req.path)&&!authLimiter.take(ip))return rejectTooMany(res,`ip:${ip}`,'ip');
+    if(req.method==='POST'&&/^\/api\/commerce\/guest\/checkout\/?$/i.test(req.path)&&!guestCheckoutLimiter.take(ip))return rejectTooMany(res,`ip:${ip}`,'ip');
+    if(req.method==='POST'&&CHECKOUT_OR_PREPAID_POST.test(req.path)&&!checkoutLimiter.take(ip))return rejectTooMany(res,`ip:${ip}`,'ip');
+    if(req.method==='POST'&&UPLOAD_POST.test(req.path)&&!uploadLimiter.take(ip))return rejectTooMany(res,`ip:${ip}`,'ip');
+    if(req.method==='GET'&&SSE_GET.test(req.path)&&!sseLimiter.take(ip))return rejectTooMany(res,`ip:${ip}`,'ip');
+    if((req.method==='POST'||req.method==='PUT'||req.method==='PATCH'||req.method==='DELETE')){
+     (async()=>{
+      const r=await writeLimiter.take(req);
+      if(!r.allowed)return rejectTooMany(res,r.key,r.limit);
+      next();
+     })().catch((e:any)=>{console.error('rate limiter error',e);next();});
+     return;
+    }
+   }
+   next();
+  });
  // Uploads have unique UUID filenames; seed artwork at a stable path must revalidate.
  const uploadHeaders=(res:any,filePath:string)=>{
   const immutable=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(?:webp|png|jpe?g)$/i.test(basename(filePath));
