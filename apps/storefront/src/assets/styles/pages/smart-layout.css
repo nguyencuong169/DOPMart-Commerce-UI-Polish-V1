@@ -1,0 +1,137 @@
+/* V1 layout refinement: maintain the existing design tokens and interaction
+   contracts. Compact controls, not the content or reachable actions. */
+html[data-storefront-design="v1"] #catalog-view.v1-catalog-unified .v1-catalog-toolbar .catalog-controls-row > .catalog-extra-filters.mobile-open {
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  width: min(560px,calc(100vw - 28px));
+  align-content: start;
+  gap: 12px;
+  scroll-padding-block: 58px 64px;
+}
+html[data-storefront-design="v1"] #catalog-view.v1-catalog-unified .catalog-extra-filters > :is(.catalog-sheet-header,.catalog-sheet-actions,.catalog-filter-field:nth-last-child(2)) {
+  grid-column: 1 / -1;
+}
+html[data-storefront-design="v1"] #catalog-view.v1-catalog-unified .catalog-extra-filters > .catalog-filter-field {
+  min-width: 0;
+  margin: 0;
+  order: 0;
+}
+html[data-storefront-design="v1"] #catalog-view.v1-catalog-unified .catalog-extra-filters .catalog-sheet-header {
+  order: -1;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--commerce-paper);
+}
+html[data-storefront-design="v1"] #catalog-view.v1-catalog-unified .catalog-extra-filters .catalog-sheet-actions {
+  order: 99;
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  background: var(--commerce-paper);
+}
+@media (min-width:960px) {
+  html[data-storefront-design="v1"] #catalog-view.v1-catalog-unified .catalog-extra-filters .catalog-sheet-actions:not(:has(.catalog-sheet-reset)) { display: none; }
+}
+@media (max-width:767px) {
+  html[data-storefront-design="v1"] #catalog-view.v1-catalog-unified .v1-catalog-toolbar .catalog-controls-row > .catalog-extra-filters.mobile-open {
+    width: auto;
+    gap: 10px;
+  }
+  html[data-storefront-design="v1"] #catalog-view.v1-catalog-unified .catalog-extra-filters .catalog-sheet-actions { padding-block-start: 6px; }
+}
+
+/* The card is a small anchor, not the available width of the mobile sheet.
+   Keep the unit list independently scrollable for the maximum 11 units. */
+html[data-storefront-design="v1"] .card-unit-popover {
+  display: flex;
+  flex-direction: column;
+  max-height: min(calc(100% - 16px),360px);
+  overflow: hidden;
+}
+html[data-storefront-design="v1"] .card-unit-header { flex: none; }
+html[data-storefront-design="v1"] .card-unit-list {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 4px;
+  padding: 2px;
+}
+html[data-storefront-design="v1"] .card-unit-option { flex: none; }
+html[data-storefront-design="v1"] .card-unit-info { flex-direction: column; align-items: flex-start; gap: 2px; }
+html[data-storefront-design="v1"] .card-unit-name { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+@media (max-width:767px) {
+  html[data-storefront-design="v1"] .card-unit-popover { max-height: min(70dvh,520px); }
+  html[data-storefront-design="v1"] .card-unit-option { flex-direction: row; align-items: center; gap: 10px; }
+  html[data-storefront-design="v1"] .card-unit-info { width: auto; flex: 1; }
+}
+
+/* Same neutral scrim as the other dialogs; size the image to its available
+   width, not an arbitrary tall mobile viewport. Never crop the artwork. */
+html[data-storefront-design="v1"] .pdp211-dialog::backdrop {
+  background: color-mix(in srgb,var(--commerce-ink) 56%,transparent);
+}
+@media (max-width:767px) {
+  html[data-storefront-design="v1"] .pdp211-dialog { width: calc(100vw - 24px); max-height: calc(100dvh - 28px); }
+  html[data-storefront-design="v1"] .pdp211-dialog-inner > img {
+    height: min(calc(100vw - 52px),calc(100dvh - 116px));
+  }
+  html[data-storefront-design="v1"] .pdp211-dialog-inner > .commerce223-combo-art {
+    height: min(calc(100vw - 52px),calc(100dvh - 116px));
+  }
+}
+
+/* Confirmation: icon and title form one identity row. Keep the warning,
+   amount and two large stacked actions separate and in original DOM order. */
+html[data-storefront-design="v1"] .group-ready-dialog .grd-inner {
+  grid-template-columns: 46px minmax(0,1fr);
+  align-items: center;
+  gap: 12px;
+}
+html[data-storefront-design="v1"] .group-ready-dialog .grd-icon { width: 46px; height: 46px; }
+html[data-storefront-design="v1"] .group-ready-dialog .grd-title { padding-inline-end: 32px; }
+html[data-storefront-design="v1"] .group-ready-dialog .grd-inner > :is(.grd-total,.grd-warning,.grd-error,.grd-actions) { grid-column: 1/-1; }
+
+/* Pin editor context and the save action on long desktop forms. The dialog
+   remains the native modal with the same submit and unsaved-draft guards;
+   focus scrolling reserves the two sticky regions. */
+@media (min-width:1024px) {
+  html[data-storefront-design="v1"] .seller-page .seller-console dialog.seller-desktop-editor {
+    scroll-padding-block: 120px 80px;
+  }
+  html[data-storefront-design="v1"] .seller-page .seller-desktop-editor-head {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 3;
+    background: var(--commerce-paper);
+  }
+  html[data-storefront-design="v1"] .seller-page .seller-desktop-editor form .seller-controls.seller-wide {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    padding-block: 12px;
+    background: var(--commerce-paper);
+  }
+}
+
+/* Desktop retains the existing compact section heading and filter rail,
+   with the same two kickers already used on mobile. */
+@media (min-width:768px) {
+  html[data-storefront-design="v1"] #deals-view .v1-deals-mobile-kicker {
+    display: table;
+    margin: 0 0 6px;
+    padding: 4px 8px;
+    border-radius: 5px;
+    background: var(--home-kicker-paper,var(--accent));
+    color: var(--commerce-action-hover);
+    font: 800 12px/1.2 var(--font-body);
+    letter-spacing: .065em;
+  }
+}
+
+@media (max-width: 480px) {
+  html[data-storefront-design="v1"] .notification-toolbar .notification-read-all-full { display: none; }
+  html[data-storefront-design="v1"] .notification-toolbar .notification-read-all-short { display: inline; }
+  html[data-storefront-design="v1"] .notification-toolbar .notification-tabs button { padding-inline: 8px; }
+  html[data-storefront-design="v1"] .notification-toolbar { gap: 4px; }
+}
+html[data-storefront-design="v1"] #catalog-view.v1-catalog-unified .v1-catalog-toolbar .catalog-controls-row > .catalog-extra-filters.mobile-open > .catalog-filter-field { order: 0; }

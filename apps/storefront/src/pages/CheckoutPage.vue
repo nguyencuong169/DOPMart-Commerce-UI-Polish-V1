@@ -979,6 +979,7 @@ async function submit() {
               <p :class="{ 'sr-only': v2 }">{{ selectedCount }} sản phẩm</p>
             </div>
           </div>
+          <div class="checkout-v1-summary-body" :style="v2 ? { display: 'contents' } : undefined">
           <div class="checkout25-order-list">
             <template v-for="sellerGroup in sellerGroups" :key="sellerGroup.storeId ? 'seller:' + sellerGroup.storeId : 'dop'">
               <h3 v-if="sellerGroup.name" class="market-seller-group" :data-store-id="sellerGroup.storeId ?? ''">
@@ -1148,6 +1149,7 @@ async function submit() {
             class="purchase-text-link"
             >Kiểm tra đơn hàng <ArrowRight :size="16"
           /></RouterLink>
+          </div>
           <div class="purchase-action-bar purchase-mobile-rail">
             <div class="purchase-rail-amount">
               <small>{{ totalLabel }}</small><strong>{{

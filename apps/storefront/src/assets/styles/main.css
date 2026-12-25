@@ -49,3 +49,9 @@
 
 /* V1 mobile-only shared layout polish. */
 @import "./pages/mobile-layout.css";
+
+/* V1 shared smart layout polish. */
+@import "./pages/smart-layout.css";
+
+/* Desktop width and short-height refinement. */
+@import "./pages/desktop-layout.css";

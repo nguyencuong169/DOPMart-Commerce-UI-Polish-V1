@@ -1243,7 +1243,7 @@ const activeOrderArtwork = computed(() => {
               </div>
             </form>
           </section>
-          <section v-else-if="tab === 'profile'" class="purchase-panel">
+          <section v-else-if="tab === 'profile'" class="purchase-panel customer26-profile-panel">
             <div class="customer26-section-heading">
               <div>
                 <h2>Hồ sơ của bạn</h2>
