@@ -21,7 +21,7 @@ import snackCompact from "../assets/banner/compact/premium-snack-mobile.webp";
 import { responsiveHeroSrcset } from "../utils/heroArtwork";
 import SectionHeader from "../components/common/SectionHeader.vue";
 import { formatMoney } from "../utils/formatMoney";
-import { computed, ref, onMounted, watch, defineAsyncComponent } from "vue";
+import { computed, ref, onMounted, watch, defineAsyncComponent, nextTick } from "vue";
 import { useRouter } from "vue-router";
 
 import { initialLoading, hasCatalogSnapshot, comboCardArtwork } from "../stores/catalog";
@@ -72,6 +72,7 @@ function isVoucherSaved(offer: StageVoucher) {
 let voucherLoadSequence = 0;
 const voucherError = ref(false);
 const vouchersLoading = ref(true);
+const voucherRevalidating = ref(false);
 const comboDeals = computed(() =>
   products
     .filter(
@@ -98,10 +99,9 @@ const comboOnlyDeals = computed(() => dealsState.category === 'combo'
 const dealItems = computed(() => comboOnlyDeals.value ? filteredDealCombos.value : filteredDealProducts.value);
 void loadProducts();
 
-async function loadVouchers() {
+async function loadVouchers(silent = false) {
   const sequence = ++voucherLoadSequence;
-  vouchersLoading.value = true;
-  voucherError.value = false;
+  if (!silent) { vouchersLoading.value = true; voucherError.value = false; }
   try {
     if (v2) {
       const result = await customer.request<{ offers: StageVoucher[] }>("/commerce/voucher-catalog");
@@ -123,12 +123,12 @@ async function loadVouchers() {
       iconBg: "var(--primary-tint)",
     }));
   } catch {
-    if (sequence === voucherLoadSequence) voucherError.value = true;
+    if (sequence === voucherLoadSequence && !silent) voucherError.value = true;
   } finally {
     if (sequence === voucherLoadSequence) vouchersLoading.value = false;
   }
 }
-onMounted(loadVouchers);
+onMounted(() => loadVouchers());
 if (v2) {
   watch(customer.connected, () => {
     // Do not show the previous account’s saved or historical vouchers during a reload.
@@ -139,6 +139,7 @@ if (v2) {
 }
 
 async function saveVoucher(code: string) {
+  if (voucherRevalidating.value || dealsState.walletBusy) return;
   if (v2) {
     const offer = stageVouchers.value.find(v => v.code === code);
     if (!offer || offer.status !== "available" || isVoucherSaved(offer) || dealsState.walletBusy) return;
@@ -150,6 +151,19 @@ async function saveVoucher(code: string) {
   if (!(await storeVoucher(code))) {
     actions.showToast("Chưa lưu được mã. Kiểm tra hiệu lực và thử lại.", "error");
     if (v2) await loadVouchers();
+    else if (customer.connected.value) {
+      // A quota may have expired since the public catalogue was loaded. Re-read
+      // without hiding the other vouchers; transient errors retain the known list.
+      const focus = document.activeElement;
+      voucherRevalidating.value = true;
+      try { await loadVouchers(true); }
+      finally {
+        voucherRevalidating.value = false;
+        await nextTick();
+        if (!vouchers.value.some(v => v.code === code) && focus instanceof HTMLElement && !focus.isConnected && document.activeElement === document.body)
+          document.getElementById('deals-vouchers-heading')?.focus();
+      }
+    }
     return;
   }
   actions.showToast(
@@ -410,7 +424,7 @@ function pick(id: string) {
               <line x1="11" y1="16" x2="11" y2="16.01"></line>
             </svg>
             <div>
-              <h2 class="coupon-strip-title" id="deals-vouchers-heading">
+              <h2 class="coupon-strip-title" id="deals-vouchers-heading" tabindex="-1">
                 Mã ưu đãi
               </h2>
               <p class="coupon-strip-desc">Lưu mã để sử dụng khi thanh toán.</p>
@@ -448,7 +462,7 @@ function pick(id: string) {
               :key="v.code"
               :v="v"
               :is-saved="dealsState.saved.includes(v.code)"
-              :busy="dealsState.walletBusy"
+              :busy="dealsState.walletBusy || voucherRevalidating"
               @save="saveVoucher"
             />
           </div>

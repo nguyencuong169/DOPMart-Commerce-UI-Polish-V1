@@ -1780,3 +1780,10 @@ button.pdp25-bundle-item:hover {
 #pdp-view .pdp25-details + .pdp25-benefits {
   margin-top: 18px;
 }
+
+/* Keep the selected sellable unit distinct from the retail price. */
+#pdp-view .pdp25-bundle .pdp211-pair-unit {
+  color: var(--commerce-muted);
+  font-size: 12px;
+  font-weight: 600;
+}

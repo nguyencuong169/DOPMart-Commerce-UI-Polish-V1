@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { notificationDestination, sellerOrderFromSearch, sellerOrderLinkId } from '../src/utils/notificationDestination';
+import { notificationDestination, prepaidPageDestination, sellerOrderFromSearch, sellerOrderLinkId } from '../src/utils/notificationDestination';
 
 describe('Storefront notification destination', () => {
   it('links only to supported order and group views and the deals page', () => {
@@ -32,4 +32,20 @@ describe('Storefront notification destination', () => {
 it('allows only exact prepaid request/card destinations, never claim codes', () => {
   for (const url of ['/prepaid', '/prepaid?purchase=qa-purchase_1', '/prepaid?card=qa-card_1']) expect(notificationDestination(url)).toBe(url);
   for (const url of ['/prepaid?purchase=x&card=y', '/prepaid?purchase=x&claim=secret', '/prepaid?card=', '/prepaid?card=a%2Fb', '/prepaid#claim=secret', '/prepaid?card=x&card=y', '/prepaid?card=x\n']) expect(notificationDestination(url)).toBeNull();
+});
+
+it('opens an exact prepaid target with an explicit version without relaxing notification safety', () => {
+  for (const version of ['v1', 'v2', 'v3']) {
+    for (const kind of ['purchase', 'card']) {
+      for (const url of [`/prepaid?${kind}=gift_1&ui=${version}`, `/prepaid?ui=${version}&${kind}=gift_1`]) {
+        expect(prepaidPageDestination(url)).toEqual({ kind, id: 'gift_1' });
+        expect(notificationDestination(url)).toBeNull();
+      }
+    }
+  }
+  for (const url of ['/prepaid?purchase=x&ui=v1&claim=secret', '/prepaid?purchase=x&ui=v1&ui=v3', '/prepaid?purchase=x&ui=v4',
+    '/prepaid?purchase=x&card=y&ui=v1', '/prepaid?purchase=x&ui=v1#claim=secret', '/prepaid?purchase=x&ui=v1\n',
+    '//example.com/prepaid?purchase=x&ui=v1', '/prepaid?purchase=x%2Fy&ui=v1']) {
+    expect(prepaidPageDestination(url)).toBeNull();
+  }
 });

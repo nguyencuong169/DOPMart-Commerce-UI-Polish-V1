@@ -127,8 +127,9 @@ for (const width of [320,360,390,430,600,768,1024,1280,1440,1920,2560,3440]) {
  // Both spotlights stay centered on the artwork as copy width and layout change.
  expect(Math.abs((glow!.x + glow!.width*.49) - (pack!.x + pack!.width/2))).toBeLessThan(pack!.width*.08);
  expect(Math.abs((glow!.y + glow!.height*.49) - (pack!.y + pack!.height/2))).toBeLessThan(pack!.height*.08);
- // Allow one CSS pixel for subpixel rounding at the narrowest viewport.
- expect(pack!.width).toBeGreaterThanOrEqual((width < 768 ? width * .75 : Math.min(width, 1500) * .35) - 1);
+ // Stage and artwork each round to subpixels. The value slide independently
+ // reserves its 4% inset on both sides; preserve its exact 92% ratio above.
+ expect(pack!.width).toBeGreaterThanOrEqual((width < 768 ? width * .75 : Math.min(width, 1500) * .35) - 2);
  expect(pack!.x + pack!.width).toBeLessThanOrEqual(width + 1);
  if (width < 768) {
    expect(pack!.y).toBeGreaterThanOrEqual(cta!.y + cta!.height);

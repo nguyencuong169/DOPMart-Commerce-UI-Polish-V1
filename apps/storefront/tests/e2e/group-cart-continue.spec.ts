@@ -292,9 +292,18 @@ test('Storefront page titles share typography and phone search shows the query',
   });
   await page.goto('/products');
   const reference = await pageTitleStyle();
-  for (const url of ['/product?id=product-0','/account','/orders','/group-order/lunch','/group-orders','/login']) {
+  for (const url of ['/product?id=product-0','/account?tab=wishlist','/orders','/group-order/lunch','/group-orders']) {
     await page.goto(url);
     await expect.poll(pageTitleStyle, {message:url}).toEqual(reference);
+  }
+  // The approved V1 overview and awning auth form have their own heading
+  // hierarchy rather than impersonating the generic commerce page heading.
+  for (const [url, name] of [['/account',/Xin chào/], ['/login',/Đăng nhập/]] as const) {
+    await page.goto(url);
+    const heading = page.getByRole('heading', {level:1,name});
+    await expect(heading).toBeVisible();
+    await expect(page.getByRole('heading',{level:1})).toHaveCount(1);
+    expect(await heading.evaluate(el => getComputedStyle(el).fontFamily)).toBe(reference[0]);
   }
   await page.setViewportSize({width:320,height:900});
   const query = 'Bánh gạo '.repeat(12).trim();
@@ -319,7 +328,7 @@ test('wishlist controls fit the phone panel and recent-shelf heading can wrap', 
     expect(await heading.locator('h1').evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
 
     await page.goto('/account?tab=wishlist');
-    const panel = page.locator('.customer26-wishlist-heading');
+    const panel = page.locator('.customer26-search-row.v1-wish-search-actions');
     const select = panel.getByRole('button', {name:'Chọn món',exact:true});
     await expect(select).toBeVisible();
     const bounds = (await panel.boundingBox())!;
@@ -346,14 +355,16 @@ test('wishlist controls fit the phone panel and recent-shelf heading can wrap', 
 });
 
 
-test('logout is only an account overview action and still signs out', async ({page}) => {
+test('logout is accessible in desktop account navigation and mobile overview and still signs out', async ({page}) => {
   await fixture(page);
   for (const width of [320, 1440]) {
     await page.setViewportSize({width,height:900});
     for (const tab of ['wishlist','vouchers','addresses','profile','payments']) {
       await page.goto('/account?tab='+tab);
       await expect(page.locator('#account-view .commerce-page-title')).toBeVisible();
-      await expect(page.getByRole('button',{name:'Đăng xuất',exact:true})).toHaveCount(0);
+      const logout = page.getByRole('button',{name:'Đăng xuất',exact:true});
+      if (width >= 960) await expect(logout).toBeVisible();
+      else await expect(logout).toHaveCount(0);
     }
     await page.goto('/account');
     const logout = page.getByRole('button',{name:'Đăng xuất',exact:true});

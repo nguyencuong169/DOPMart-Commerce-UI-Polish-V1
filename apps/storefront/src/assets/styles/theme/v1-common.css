@@ -6,22 +6,22 @@
    ========================================================================= */
 
 :root {
-  --v1-surface: #FFFFFF;
-  --v1-surface-warm: #FFFDF8;
-  --v1-surface-tinted: #FFF6E8;
-  --v1-border: #EDDDC6;
-  --v1-border-strong: #DFC8A8;
-  --v1-brand: #B8252E;
-  --v1-brand-hover: #9E1E26;
-  --v1-brand-deep: #86171E;
-  --v1-brand-soft: #FDEEEF;
-  --v1-gold: #F5B82E;
-  --v1-ink: #2B1718;
-  --v1-muted: #6E5855;
+  --v1-surface: var(--commerce-paper);
+  --v1-surface-warm: color-mix(in srgb, var(--commerce-paper) 90%, var(--commerce-promo-warm));
+  --v1-surface-tinted: color-mix(in srgb, var(--commerce-paper) 50%, var(--commerce-promo-warm));
+  --v1-border: color-mix(in srgb, var(--commerce-line) 75%, var(--commerce-promo-gold));
+  --v1-border-strong: color-mix(in srgb, var(--commerce-control-line) 75%, var(--commerce-promo-gold));
+  --v1-brand: var(--commerce-action);
+  --v1-brand-hover: var(--commerce-action-hover);
+  --v1-brand-deep: var(--commerce-action-hover);
+  --v1-brand-soft: var(--commerce-action-soft);
+  --v1-gold: var(--accent);
+  --v1-ink: var(--commerce-ink);
+  --v1-muted: var(--commerce-muted);
   --v1-radius-panel: 16px;
   --v1-radius-control: 11px;
-  --v1-shadow-panel: 0 2px 10px rgba(134, 23, 30, 0.05);
-  --v1-shadow-control: 0 2px 0 rgba(134, 23, 30, 0.14);
+  --v1-shadow-panel: 0 2px 10px color-mix(in srgb, var(--commerce-action-hover) 5%, transparent);
+  --v1-shadow-control: 0 2px 0 color-mix(in srgb, var(--commerce-action-hover) 14%, transparent);
 }
 
 /* -------------------------------------------------------------------------
@@ -69,7 +69,6 @@
    3. SECTION HEADERS (SectionHeader)
    ------------------------------------------------------------------------- */
 .storefront-content .section-head.commerce218-section-head .section-kicker {
-  color: var(--v1-brand);
   font-weight: 800;
 }
 
@@ -105,17 +104,17 @@
   background: var(--v1-surface-tinted);
   color: var(--v1-brand);
   border: 1.5px solid var(--v1-border);
-  box-shadow: 0 2px 6px rgba(184, 37, 46, 0.08);
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--commerce-action) 8%, transparent);
 }
 
 .storefront-content .commerce27-state.commerce29-state[data-state="error"] {
-  border-color: #E8B4B8;
-  background: linear-gradient(180deg, #FFF7F7 0%, var(--v1-surface) 100%);
+  border-color: color-mix(in srgb, var(--commerce-action) 30%, var(--commerce-paper));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--commerce-action-soft) 45%, var(--commerce-paper)) 0%, var(--v1-surface) 100%);
 }
 
 .storefront-content .commerce27-state.commerce29-state[data-state="error"] .commerce27-state-icon {
   background: var(--v1-brand-soft);
-  border-color: #F2C4C8;
+  border-color: color-mix(in srgb, var(--commerce-action) 24%, var(--commerce-paper));
   color: var(--v1-brand-deep);
 }
 
@@ -189,7 +188,7 @@
 .storefront-content .purchase-btn-primary:not(:disabled) {
   background: var(--v1-brand);
   border-color: var(--v1-brand-deep);
-  color: #FFFFFF;
+  color: var(--commerce-paper);
   box-shadow: 0 2px 0 var(--v1-brand-deep);
 }
 
@@ -225,7 +224,7 @@
    ------------------------------------------------------------------------- */
 .storefront-content .dop-select-trigger {
   background: var(--v1-surface);
-  border: 1.5px solid var(--v1-border-strong);
+  border: 1.5px solid var(--commerce-field-line);
   border-radius: var(--v1-radius-control);
   color: var(--v1-ink);
   transition: border-color 0.16s ease, box-shadow 0.16s ease;
@@ -260,7 +259,7 @@
 .storefront-content .customer26-avatar {
   background: var(--v1-brand-soft);
   color: var(--v1-brand);
-  border: 1.5px solid #F2C4C8;
+  border: 1.5px solid color-mix(in srgb, var(--commerce-action) 24%, var(--commerce-paper));
 }
 
 .storefront-content .customer26-nav a[aria-current="page"] {

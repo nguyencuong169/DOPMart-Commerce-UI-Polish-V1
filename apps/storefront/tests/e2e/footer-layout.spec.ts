@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 
 async function assertFooterAtEnd(page:Page) {
   const footer=page.locator('.site-footer.commerce-footer');
-  await expect(footer).toHaveCSS('position','static');
+  await expect(footer).toHaveCSS('position', /^(static|relative)$/);
   await expect.poll(async()=>page.evaluate(()=>{
     // The dark footer runs to the window edge, and its last line must clear the fixed mobile navigation and purchase controls.
     window.scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'});

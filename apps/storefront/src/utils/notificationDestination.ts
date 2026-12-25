@@ -32,6 +32,16 @@ export function prepaidDestination(value: unknown): { kind: 'purchase' | 'card';
   return match && match[0] === value ? { kind: match[1] as 'purchase' | 'card', id: match[2]! } : null;
 }
 
+/** A page may also carry the storefront's explicit UI selector. Keep the notification
+ * allow-list strict; this helper is only for the already-open local route. */
+export function prepaidPageDestination(value: unknown): ReturnType<typeof prepaidDestination> {
+  const canonical = prepaidDestination(value);
+  if (canonical || typeof value !== 'string') return canonical;
+  const match = /^\/prepaid\?(?:(purchase|card)=([a-zA-Z0-9_-]{1,100})&ui=v[123]|ui=v[123]&(purchase|card)=([a-zA-Z0-9_-]{1,100}))$/.exec(value);
+  if (!match || match[0] !== value) return null;
+  return prepaidDestination('/prepaid?' + (match[1] ?? match[3]) + '=' + (match[2] ?? match[4]));
+}
+
 /** The notification API may link only to supported first-party order views, the deals page, the prepaid card page or the classifieds board. */
 export function notificationDestination(href: unknown, supportsSellerOrders = true): string | null {
   if (typeof href !== 'string' || href.length > 512) return null;

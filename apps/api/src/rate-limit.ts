@@ -1,4 +1,5 @@
 import Redis, { type RedisOptions } from 'ioredis';
+import { digest, verifyAccess } from './security.ts';
 
 export class RateLimiter {
  private buckets = new Map<string, { count: number; until: number }>();
@@ -89,14 +90,27 @@ export function extractBearerToken(req: { headers?: Record<string, string | stri
  return auth.slice(7);
 }
 
+// Trust only cryptographically verified Admin tokens. Customer tokens are opaque
+// random session credentials and must be resolved by the server.
 export function extractUserIdFromToken(token: string): string | null {
+ try { return verifyAccess(token).sub; } catch { return null; }
+}
+
+type SessionLookup = (hash: string) => Promise<{customerId:string;expiresAt:Date}|null>;
+type LimiterRequest = { ip?: string; socket?: { remoteAddress?: string }; headers?: Record<string, string | string[] | undefined> };
+export async function resolveRateLimitIdentity(req: LimiterRequest, lookup?: SessionLookup): Promise<string|null> {
+ const token = extractBearerToken(req);
+ if (!token) return null;
+ const staffId = extractUserIdFromToken(token);
+ if (staffId) return 'staff:'+staffId;
+ // randomToken() produces a 43-character base64url value; other strings never
+ // trigger a database lookup or create an arbitrary authenticated bucket.
+ if (!lookup || !/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
  try {
-  const parts = token.split('.');
-  if (parts.length < 2) return null;
-  const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8'));
-  if (typeof payload.sub === 'string' && payload.sub.length > 0) return payload.sub;
-  return null;
+  const session = await lookup(digest(token));
+  return session && session.expiresAt.getTime()>Date.now() ? 'customer:'+session.customerId : null;
  } catch {
+  // Keep the IP bound and let the endpoint/authentication report DB failure.
   return null;
  }
 }
@@ -145,21 +159,27 @@ export class RedisRateLimiter {
  private readonly prefix: string;
  private fallback: RateLimiter;
 
- constructor(limit = 900, windowMs = 60_000, prefix = 'dopmart:rl') {
+ constructor(limit = 900, windowMs = 60_000, prefix = 'dopmart:rl', url = process.env.REDIS_URL) {
   this.limit = limit;
   this.windowMs = windowMs;
   this.prefix = prefix;
   this.fallback = new RateLimiter(limit, windowMs, 10_000, 'evict');
-  const url = process.env.REDIS_URL;
   if (url && url.trim().length > 0) {
    try {
-    const opts: RedisOptions = { lazyConnect: true, maxRetriesPerRequest: 1, connectTimeout: 1500 };
+    const opts: RedisOptions = { lazyConnect: true, maxRetriesPerRequest: 1, connectTimeout: 1500, enableOfflineQueue: false, retryStrategy: () => null };
     this.client = new Redis(url, opts);
-    this.client.connect().then(() => { this.connected = true; }).catch(() => { this.connected = false; this.client = null; });
+    this.client.on('error', () => { /* handled by connect/eval fallback */ });
+    this.client.connect().then(() => { if (this.client) this.connected = true; }).catch(() => this.close());
    } catch {
     this.client = null;
    }
   }
+ }
+
+ close(): void {
+  this.connected = false;
+  this.client?.disconnect();
+  this.client = null;
  }
 
  private key(scope: string, identifier: string): string {
@@ -173,8 +193,7 @@ export class RedisRateLimiter {
     if (count === 0) return { allowed: false, remaining: 0 };
     return { allowed: true, remaining: Math.max(0, this.limit - Number(count)) };
    } catch {
-    this.connected = false;
-    this.client = null;
+    this.close();
    }
   }
   const ok = this.fallback.take(`${scope}:${identifier}`, now);
@@ -187,13 +206,15 @@ export class UserRateLimiter {
  private userLimiter: RateLimiter;
  private redis: RedisRateLimiter | null = null;
  private useRedis = false;
+ private readonly lookup?: SessionLookup;
 
- constructor(ipLimit = 900, userLimit = 300, windowMs = 60_000, capacity = 10_000, redisUrl?: string) {
+ constructor(ipLimit = 900, userLimit = 300, windowMs = 60_000, capacity = 10_000, redisUrl?: string, lookup?: SessionLookup) {
+  this.lookup=lookup;
   this.ipLimiter = new RateLimiter(ipLimit, windowMs, capacity, 'evict');
   this.userLimiter = new RateLimiter(userLimit, windowMs, capacity, 'reject');
   if (redisUrl && redisUrl.trim().length > 0) {
    try {
-    this.redis = new RedisRateLimiter(userLimit, windowMs, 'dopmart:rl:user');
+    this.redis = new RedisRateLimiter(userLimit, windowMs, 'dopmart:rl:user', redisUrl);
     this.useRedis = true;
    } catch {
     this.redis = null;
@@ -201,20 +222,20 @@ export class UserRateLimiter {
   }
  }
 
- async take(req: { ip?: string; socket?: { remoteAddress?: string } | undefined; headers?: Record<string, string | string[] | undefined> | undefined }, now = Date.now()): Promise<{ allowed: boolean; key: string; limit: 'ip' | 'user' }> {
+ close(): void { this.redis?.close(); }
+ async take(req: LimiterRequest, now = Date.now()): Promise<{ allowed: boolean; key: string; limit: 'ip' | 'user' }> {
   const ip = clientIp(req);
-  const token = extractBearerToken(req);
-  const userId = token ? extractUserIdFromToken(token) : null;
-
-  if (userId) {
+  // Preserve the former aggregate office/IP write ceiling even for authenticated traffic.
+  if (!this.ipLimiter.take(ip, now)) return { allowed: false, key: `ip:${ip}`, limit: 'ip' };
+  const identity = await resolveRateLimitIdentity(req, this.lookup);
+  if (identity) {
    if (this.useRedis && this.redis) {
-    const r = await this.redis.take('user', userId, now);
-    return { allowed: r.allowed, key: `user:${userId}`, limit: 'user' };
+    const r = await this.redis.take('user', identity, now);
+    return { allowed: r.allowed, key: `user:${identity}`, limit: 'user' };
    }
-   const ok = this.userLimiter.take(`user:${userId}`, now);
-   return { allowed: ok, key: `user:${userId}`, limit: 'user' };
+   const ok = this.userLimiter.take(identity, now);
+   return { allowed: ok, key: `user:${identity}`, limit: 'user' };
   }
-  const ok = this.ipLimiter.take(ip, now);
-  return { allowed: ok, key: `ip:${ip}`, limit: 'ip' };
+  return { allowed: true, key: `ip:${ip}`, limit: 'ip' };
  }
 }

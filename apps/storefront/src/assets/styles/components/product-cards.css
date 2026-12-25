@@ -2823,7 +2823,8 @@
 
 @media (min-width: 768px) {
   .commerce-product-card .commerce-card-copy > a.product-title {
-    min-height: 24px;
+    /* One title baseline across ordinary desktop shelves, including short titles. */
+    min-height: 2lh;
   }
 }
 

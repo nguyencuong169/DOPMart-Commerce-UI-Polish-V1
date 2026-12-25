@@ -32,7 +32,7 @@ describe('home shelf order', () => {
 
   it('orders the catalog by real sales rank, then newest, ignoring home-shelf placement', () => {
     const rows = [
-      { id: 'unranked-old', createdAt: '2026-10-01T00:00:00.000Z' },
+      { id: 'unranked-old', salesRank: null, bestSellerRank: 1, createdAt: '2026-10-01T00:00:00.000Z' },
       { id: 'rank2', salesRank: 2, bestSellerRank: null, createdAt: '2026-10-01T00:00:00.000Z' },
       { id: 'unranked-new', createdAt: '2026-12-20T00:00:00.000Z' },
       // A new product keeps its real rank even though it sits on the "new" shelf (no bestSellerRank).

@@ -162,14 +162,14 @@ test('footer: group ordering is reachable, categories match the catalog, text is
   );
   await expect(footer.getByRole('link', { name: 'Đặt nhóm' })).toHaveAttribute('href', '/cart#cart-group-order');
   await expect(footer.getByRole('link', { name: 'Ưu đãi' })).toHaveAttribute('href', '/deals');
-  await expect(footer.getByText('Miễn phí giao hàng nội bộ')).toBeVisible();
+  await expect(footer.getByText('Miễn phí giao hàng nội bộ', {exact:true})).toBeVisible();
 
-  const sizes = await footer.evaluate(el => {
+  const sizes = await footer.locator('.v1-desktop-footer-inner').evaluate(el => {
     const px = (node: Element | null) => parseFloat(getComputedStyle(node!).fontSize);
     return {
-      link: px(el.querySelector('nav a')), title: px(el.querySelector('summary')),
-      info: px(el.querySelector('.footer-service-content p')), bottom: px(el.querySelector('.footer-bottom span')),
-      height: el.getBoundingClientRect().height,
+      link: px(el.querySelector('nav a')), title: px(el.querySelector('.v1-footer-heading')),
+      info: px(el.querySelector('.footer-service-content p')), bottom: px(el.querySelector('.v1-footer-copyright')),
+      height: el.closest('footer')!.getBoundingClientRect().height,
     };
   });
   expect(sizes.link, 'footer links').toBeGreaterThanOrEqual(14);
@@ -177,6 +177,18 @@ test('footer: group ordering is reachable, categories match the catalog, text is
   expect(sizes.info, 'store info').toBeGreaterThanOrEqual(13);
   expect(sizes.bottom, 'copyright line').toBeGreaterThanOrEqual(12);
   expect(sizes.height, 'footer stays compact').toBeLessThan(330);
+  for (const width of [320, 390]) {
+    await page.setViewportSize({width,height:900});
+    const toggle=footer.locator('.v1-mobile-footer-toggle');
+    await expect(toggle).toBeVisible();
+    if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click();
+    const panel=footer.locator('#v1-mobile-footer-panel');
+    await expect(panel.getByText('Giao tận bàn văn phòng · Miễn phí giao hàng nội bộ',{exact:true})).toBeVisible();
+    const group=panel.getByRole('link',{name:'Đặt nhóm'});
+    await expect(group).toHaveAttribute('href','/cart#cart-group-order');
+    expect((await group.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  }
 });
 
 test('group banner suggests products the shelves are not already showing', async ({ page }) => {

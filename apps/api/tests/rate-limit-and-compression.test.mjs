@@ -157,3 +157,34 @@ test('RedisRateLimiter falls back to in-memory when no client', async () => {
   const r3 = await rl.take('ip', '1.2.3.4', 300);
   assert.equal(r3.allowed, false);
 });
+
+test('verified customer session and staff identity share quotas only with the same account', async () => {
+ const {randomToken,digest}=await import('../src/security.ts');
+ const a=randomToken(),b=randomToken(),c=randomToken();
+ const sessions=new Map([[digest(a),{customerId:'customer-a',expiresAt:new Date(Date.now()+60000)}],[digest(b),{customerId:'customer-a',expiresAt:new Date(Date.now()+60000)}],[digest(c),{customerId:'customer-b',expiresAt:new Date(Date.now()+60000)}]]);
+ const rl=new UserRateLimiter(10,2,1000,10,undefined,async hash=>sessions.get(hash)??null);
+ const req=token=>({ip:'127.0.0.1',headers:{authorization:'Bearer '+token}});
+ assert.equal((await rl.take(req(a),100)).allowed,true);
+ assert.equal((await rl.take(req(b),200)).allowed,true);
+ assert.deepEqual(await rl.take(req(a),300),{allowed:false,key:'user:customer:customer-a',limit:'user'});
+ assert.equal((await rl.take(req(c),400)).allowed,true);
+});
+test('invalid unsigned identity cannot select an authenticated quota', async()=>{
+ const header=issueAccess('sample-user','sample-session');
+ const malformed=header.slice(0,header.lastIndexOf('.')+1)+'invalid';
+ assert.equal(extractUserIdFromToken(malformed),null);
+ const limiter=new UserRateLimiter(3,1,1000,10);
+ const req={ip:'127.0.0.1',headers:{authorization:'Bearer '+malformed}};
+ assert.equal((await limiter.take(req,100)).limit,'ip');
+ assert.equal((await limiter.take(req,200)).allowed,true);
+ assert.equal((await limiter.take(req,300)).allowed,true);
+ assert.equal((await limiter.take(req,400)).allowed,false);
+});
+test('aggregate IP limit is still enforced for authenticated writes', async()=>{
+ const rl=new UserRateLimiter(1,10,1000,10);
+ const token=issueAccess('staff-42','test-session');
+ const req={ip:'127.0.0.1',headers:{authorization:'Bearer '+token}};
+ assert.equal((await rl.take(req,100)).allowed,true);
+ assert.equal((await rl.take(req,200)).limit,'ip');
+ assert.equal((await rl.take(req,300)).allowed,false);
+});

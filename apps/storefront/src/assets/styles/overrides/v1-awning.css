@@ -920,19 +920,19 @@
 .v1-footer-disclosure .footer-group { border:0; margin:0; padding:0; }
 .v1-footer-disclosure .v1-footer-heading {
   color:var(--commerce-paper);
-  font:800 13px/1.4 var(--font-heading);
+  font:800 14px/1.4 var(--font-heading);
   margin:0 0 8px;
 }
 .v1-footer-disclosure .footer-group nav { gap:4px 12px; }
 .v1-footer-disclosure .footer-shop nav { grid-template-columns:repeat(2,minmax(0,1fr)); }
 .v1-footer-disclosure .footer-group nav a {
-  color:var(--commerce-line); min-height:24px; font-size:12px; line-height:1.4;
+  color:var(--commerce-line); min-height:24px; font-size:14px; line-height:1.4;
   text-decoration:none; overflow-wrap:anywhere;
 }
 .v1-footer-disclosure .footer-group nav a:hover { color:var(--commerce-paper); text-decoration:underline; }
 .v1-footer-disclosure .footer-service-content p {
   display:flex; gap:7px; align-items:flex-start; color:var(--commerce-line);
-  font-size:12px; margin:0 0 4px; line-height:1.4;
+  font-size:13px; margin:0 0 4px; line-height:1.4;
 }
 .v1-footer-disclosure .footer-service-content svg { color:var(--commerce-promo-gold);flex:none; }
 .v1-footer-disclosure .footer-service-content .footer-perk small { display:none; }
@@ -1009,25 +1009,24 @@
     background: transparent !important;
     border-color: transparent !important;
     box-shadow: none !important;
-    color: var(--commerce-paper, #FFFFFF) !important;
   }
 
   .storefront-layout[data-header-mode="campaign"] .site-header.commerce-header .commerce-notification-trigger:hover {
-    background: rgba(255, 255, 255, 0.16) !important;
+    background: color-mix(in srgb, var(--commerce-paper) 16%, transparent) !important;
   }
 }
 
 @media (min-width: 960px) {
   .storefront-layout[data-header-mode="campaign"][data-home-theme="break"] .site-header.commerce-header .commerce-notification-trigger,
   .storefront-layout[data-header-mode="campaign"][data-home-theme="break"] .site-header.commerce-header #hdr-account-btn.commerce-account-trigger {
-    background: rgba(43, 18, 12, 0.28) !important;
-    border: 1px solid rgba(255, 255, 255, 0.42) !important;
-    color: #FFFFFF !important;
+    background: color-mix(in srgb, var(--commerce-ink) 28%, transparent) !important;
+    border: 1px solid color-mix(in srgb, var(--commerce-paper) 42%, transparent) !important;
+    color: var(--commerce-paper) !important;
   }
 
   .storefront-layout[data-header-mode="campaign"][data-home-theme="break"] .site-header.commerce-header .commerce-notification-trigger:hover,
   .storefront-layout[data-header-mode="campaign"][data-home-theme="break"] .site-header.commerce-header #hdr-account-btn.commerce-account-trigger:hover {
-    background: rgba(43, 18, 12, 0.44) !important;
-    border-color: rgba(255, 255, 255, 0.65) !important;
+    background: color-mix(in srgb, var(--commerce-ink) 44%, transparent) !important;
+    border-color: color-mix(in srgb, var(--commerce-paper) 65%, transparent) !important;
   }
 }

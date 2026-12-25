@@ -14,7 +14,7 @@ import {
   type PrepaidEntry, type PrepaidPlan, type PrepaidPurchase, type PrepaidWallet,
 } from "../utils/prepaidCards";
 
-import { prepaidDestination } from '../utils/notificationDestination';
+import { prepaidPageDestination } from '../utils/notificationDestination';
 import {giftInput,giftStates} from '../../../prepaid-commerce'
 
 const recipient=ref(''),confirming=ref(''),managing=ref(false),manageError=ref('')
@@ -94,7 +94,7 @@ const purchaseLabel = computed(() => purchaseBusy.value ? 'Đang ghi nhận…' 
 
 const requestHistory = computed(() => (wallet.value?.purchases ?? []).filter(row => v1 || row.id !== displayedRequest.value?.id));
 const shortReference = (value:string) => value.length > 8 ? '…' + value.slice(-8) : value;
-const target = computed(() => prepaidDestination(route.fullPath));
+const target = computed(() => prepaidPageDestination(route.fullPath));
 let targetPending = false;
 let refreshTimer: ReturnType<typeof setTimeout> | undefined;
 let refreshQueued = false;
