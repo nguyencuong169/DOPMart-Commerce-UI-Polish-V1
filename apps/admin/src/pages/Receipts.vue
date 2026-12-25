@@ -10,7 +10,7 @@ import { vietnamPeriod, isPeriodKey, type PeriodKey } from '../composables/perio
 import { useAdminHeaderSearch } from '../composables/useAdminHeaderSearch';
 import { useConfirmDialog } from '../composables/useConfirmDialog';
 import { moduleActionTrigger, provideHeaderActions } from '../composables/useHeaderActions';
-import { adminRequest, AdminRequestError } from '../auth';
+import { adminRequest, AdminRequestError, staff } from '../auth';
 import { money } from '../domain';
 import { receiptPricePreview } from '../utils/receiptPricePreview';
 import { useAdmin } from '../store';
@@ -69,6 +69,75 @@ const pendingCheck = ref<{ id: string; reference: string } | null>(null);
 const checking = ref(false);
 
 const selectedReceipt = ref<Receipt | null>(null);
+const editingDraft = ref<Receipt | null>(null);
+const correcting = ref(false);
+const correctionSupplier = ref('');
+const correctionNotes = ref('');
+const correctionReason = ref('');
+const correctionPrices = ref<Record<string, EnteredPrice>>({});
+const correctionError = ref('');
+const canCorrect = computed(() => ['SUPER_ADMIN','STORE_MANAGER'].includes(staff.value?.role ?? ''));
+const correctedTotal = computed(() => selectedReceipt.value?.items.reduce((sum, l) => {
+  const price = correctionPrices.value[l.productId];
+  return sum + (typeof price === 'number' && Number.isSafeInteger(price) && price >= 0 ? BigInt(price) * BigInt(l.quantity) : 0n);
+}, 0n) ?? 0n);
+async function closeReceipt() {
+  if (saving.value || confirmOpen.value) return;
+  if (correcting.value && !await askConfirm('Bỏ điều chỉnh chưa lưu?', 'Phiếu nhập và giá vốn đã lưu không thay đổi.', 'amber')) return;
+  correcting.value = false;
+  correctionError.value = '';
+  selectedReceipt.value = null;
+}
+async function cancelCorrection() {
+  if (saving.value) return;
+  correcting.value = false;
+  correctionError.value = '';
+  await nextTick();
+  document.getElementById('receipt-correct-action')?.focus();
+}
+function startCorrection() {
+  const r = selectedReceipt.value;
+  if (!r || !canCorrect.value || saving.value) return;
+  correctionSupplier.value = r.supplierName;
+  correctionNotes.value = r.notes;
+  correctionReason.value = '';
+  correctionPrices.value = Object.fromEntries(r.items.map(l => [l.productId, l.unitCost]));
+  correctionError.value = '';
+  correcting.value = true;
+  void nextTick(() => document.getElementById('receipt-correction-supplier')?.focus());
+}
+async function saveCorrection() {
+  const r = selectedReceipt.value;
+  if (!r || saving.value || !correcting.value || !canCorrect.value) return;
+  if (!correctionSupplier.value.trim() || !correctionReason.value.trim() || r.items.some(l => {
+    const price = correctionPrices.value[l.productId];
+    return typeof price !== 'number' || !Number.isSafeInteger(price) || price < 0 || price > 2147483647;
+  })) {
+    correctionError.value = 'Kiểm tra nhà cung cấp, lý do và giá nhập từng dòng.';
+    return;
+  }
+  if (!await askConfirm('Lưu điều chỉnh phiếu nhập?', 'Giá nhập, giá vốn bình quân và giá bán cơ sở có thể thay đổi. Không nhập lại hàng, không sửa đơn đã đặt. Lưu lịch sử điều chỉnh.', 'amber') || saving.value) return;
+  saving.value = true;
+  correctionError.value = '';
+  message.value = '';
+  try {
+    const updated = await adminRequest<Receipt>('/inventory/receipts/' + encodeURIComponent(r.id) + '/cost', 'PATCH', {
+      expected: r, supplierName: correctionSupplier.value, notes: correctionNotes.value, reason: correctionReason.value,
+      items: r.items.map(l => ({ productId:l.productId, unitCost:correctionPrices.value[l.productId] })),
+    });
+    selectedReceipt.value = updated;
+    correcting.value = false;
+    message.value = 'Đã điều chỉnh phiếu ' + updated.reference + '. Số lượng tồn kho không đổi.';
+    await Promise.all([load(), loadReceiptCatalog()]);
+    await nextTick();
+  } catch(e) {
+    correctionError.value = (e instanceof Error ? e.message : 'Không lưu được điều chỉnh') + ' Nếu chưa rõ kết quả, đóng và mở lại phiếu để đối chiếu.';
+  } finally {
+    saving.value = false;
+    if (!correcting.value) { await nextTick(); document.getElementById('receipt-correct-action')?.focus(); }
+  }
+}
+
 const busy = ref(true);
 const saving = ref(false);
 const loadError = ref('');
@@ -123,6 +192,13 @@ function getProductUnits(productId: string) {
   if (!p) return [];
   const base = baseSaleUnit(p);
   return p.units?.length ? p.units : base ? [base] : [];
+}
+function purchaseChoices(line: DraftLine) {
+  const units = getProductUnits(line.productId);
+  if (line.productId && !units.some(u => u.name === line.unitName && u.multiplier === line.multiplier)) {
+    return [{name:line.unitName,multiplier:line.multiplier}, ...units.filter(u => u.name !== line.unitName)];
+  }
+  return units;
 }
 function preferredPurchaseUnit(productId: string) {
   const p = catalog.products.find(product => product.id === productId);
@@ -248,6 +324,33 @@ async function loadReceiptCatalog() {
   }
 }
 
+async function editDraft(row: Receipt) {
+  if (row.status !== 'DRAFT' || saving.value || hasUnsavedDraft.value || catalogBusy.value || catalogError.value) return;
+  saving.value = true;
+  actionError.value = '';
+  try {
+    const current = await adminRequest<Receipt>('/inventory/receipts/' + encodeURIComponent(row.id));
+    if (current.status !== 'DRAFT') {
+      selectedReceipt.value = current;
+      await load();
+      return;
+    }
+    editingDraft.value = current;
+    reference.value = current.reference;
+    supplierName.value = current.supplierName;
+    notes.value = current.notes;
+    lines.value = current.items.map(item => ({
+      ...newLine(), productId: item.productId, quantity: item.quantity, unitCost: item.unitCost,
+      multiplier: item.multiplier, unitName: item.unitName ?? '',
+      typedPrices: new Map([[priceKey(item.productId, item.unitName ?? '', item.multiplier), item.unitCost]]),
+    }));
+    selectedReceipt.value = null;
+    await openForm();
+    await nextTick(); formHeading.value?.focus();
+  } catch(e) { actionError.value = e instanceof Error ? e.message : 'Không tải được phiếu.'; }
+  finally { saving.value = false; }
+}
+
 async function openForm() {
   formOpen.value = true;
   prefillLinkedSku();
@@ -258,6 +361,11 @@ async function openForm() {
 }
 
 async function openList() {
+  if (editingDraft.value && !saving.value) {
+    if (!await askConfirm('Bỏ thay đổi phiếu nháp?', 'Phiếu đã lưu trước đó vẫn được giữ nguyên.', 'amber')) return;
+    editingDraft.value = null;
+    reference.value = ''; supplierName.value = ''; notes.value = ''; lines.value = [newLine()];
+  }
   formOpen.value = false;
   actionError.value = '';
   if (route.query.create === '1') {
@@ -292,8 +400,8 @@ async function saveDraft() {
   if (saving.value || confirmOpen.value || catalogError.value || catalogBusy.value) return;
   message.value = '';
   if (!reference.value.trim() || !supplierName.value.trim() || lines.value.some(l =>
-    !l.productId || typeof l.quantity !== 'number' || !Number.isSafeInteger(l.quantity) || l.quantity < 1 ||
-    typeof l.unitCost !== 'number' || !Number.isSafeInteger(l.unitCost) || l.unitCost < 0)) {
+    !l.productId || typeof l.quantity !== 'number' || !Number.isSafeInteger(l.quantity) || l.quantity < 1 || l.quantity > 1000000 ||
+    typeof l.unitCost !== 'number' || !Number.isSafeInteger(l.unitCost) || l.unitCost < 0 || l.unitCost > 2147483647)) {
     actionError.value = 'Kiểm tra mã phiếu, nhà cung cấp, số lượng và giá nhập.';
     return;
   }
@@ -304,9 +412,12 @@ async function saveDraft() {
       productId, quantity, unitCost, multiplier, unitName,
     }));
     const savedReference = reference.value.trim();
-    await adminRequest('/inventory/receipts', 'POST', {
+    const isEdit = editingDraft.value;
+    await adminRequest(isEdit ? '/inventory/receipts/' + encodeURIComponent(isEdit.id) : '/inventory/receipts', isEdit ? 'PATCH' : 'POST', {
+      ...(isEdit ? {expected:isEdit} : {}),
       reference: savedReference, supplierName: supplierName.value, notes: notes.value, items,
     });
+    editingDraft.value = null;
     reference.value = '';
     supplierName.value = '';
     notes.value = '';
@@ -341,7 +452,9 @@ async function checkReceiptState(target: { id: string; reference: string }, orig
   try {
     const current = await adminRequest<Receipt>('/inventory/receipts/' + encodeURIComponent(target.id));
     if (current.id !== target.id || !['DRAFT', 'CONFIRMED'].includes(current.status)) throw new Error('Trạng thái phiếu không hợp lệ');
-    applyReceiptState(current);
+    const i = rows.value.findIndex(r => r.id === current.id);
+    if (i >= 0 && receiptPage.value) receiptPage.value.rows[i] = current;
+    if (selectedReceipt.value?.id === current.id) selectedReceipt.value = current;
     pendingCheck.value = null;
     if (current.status === 'CONFIRMED') {
       message.value = `Đã đối chiếu: phiếu ${current.reference} đã ghi kho. Không cần xác nhận lại.`;
@@ -372,7 +485,7 @@ async function confirmReceipt(row: Receipt) {
   actionError.value = '';
   message.value = '';
   try {
-    const receipt = await adminRequest<Receipt>('/inventory/receipts/' + encodeURIComponent(row.id) + '/confirm', 'POST', {});
+    const receipt = await adminRequest<Receipt>('/inventory/receipts/' + encodeURIComponent(row.id) + '/confirm', 'POST', { expected: row });
     applyReceiptState(receipt);
     message.value = `Đã xác nhận phiếu ${row.reference} và ghi nhận vào tồn kho.`;
     await Promise.all([load(), loadReceiptCatalog()]);
@@ -496,7 +609,7 @@ watchEffect(() => shellActions.setActions(formOpen.value ? [] : [
     <section v-else class="receipt-ticket pos-data-panel receipt-form-panel" aria-labelledby="receipt-form-title">
       <div class="panel-head">
         <div>
-          <h2 id="receipt-form-title" ref="formHeading" tabindex="-1">Tạo phiếu nhập kho</h2>
+          <h2 id="receipt-form-title" ref="formHeading" tabindex="-1">{{ editingDraft ? 'Sửa phiếu nhập kho' : 'Tạo phiếu nhập kho' }}</h2>
           <p>Lưu nháp không thay đổi tồn kho. Chỉ xác nhận mới ghi nhận nhập kho.</p>
         </div>
         <button type="button" class="pos-btn pos-btn--ghost receipt-back-btn" :disabled="saving" @click="openList">← Danh sách phiếu</button>
@@ -514,7 +627,7 @@ watchEffect(() => shellActions.setActions(formOpen.value ? [] : [
           <input v-model="supplierName" required maxlength="160" placeholder="Tên nhà cung cấp" :disabled="saving" />
         </label>
         <div class="receipt-lines">
-          <div v-for="(line, i) in lines" :key="line.key" class="receipt-line" :class="{ 'has-unit': getProductUnits(line.productId).length > 1 }">
+          <div v-for="(line, i) in lines" :key="line.key" class="receipt-line" :class="{ 'has-unit': purchaseChoices(line).length > 1 }">
             <label>
               <span>Sản phẩm</span>
               <select :value="line.productId" required :disabled="saving" @change="changePurchaseChoice(line, $event, 'productId')">
@@ -522,19 +635,19 @@ watchEffect(() => shellActions.setActions(formOpen.value ? [] : [
                 <option v-for="p in catalog.products" :key="p.id" :value="p.id">{{ p.id }} — {{ p.name }}</option>
               </select>
             </label>
-            <label v-if="getProductUnits(line.productId).length > 1" class="receipt-unit">
+            <label v-if="purchaseChoices(line).length > 1" class="receipt-unit">
               <span>Đơn vị nhập</span>
               <select :value="line.unitName" :disabled="saving" @change="changePurchaseChoice(line, $event, 'unitName')">
-                <option v-for="u in getProductUnits(line.productId)" :key="u.name" :value="u.name">{{ u.name }} (x{{ u.multiplier }})</option>
+                <option v-for="u in purchaseChoices(line)" :key="u.name" :value="u.name">{{ u.name || 'Đơn vị trên phiếu' }} (x{{ u.multiplier }})</option>
               </select>
             </label>
             <label>
               <span>Số lượng{{ line.unitName ? ' (' + line.unitName + ')' : '' }}</span>
-              <input v-model.number="line.quantity" type="number" min="1" step="1" required :disabled="saving" />
+              <input v-model.number="line.quantity" type="number" min="1" max="1000000" step="1" required :disabled="saving" />
             </label>
             <label>
               <span>Giá nhập/{{ line.unitName || 'đơn vị' }}</span>
-              <input :value="line.unitCost" type="number" min="0" step="1" required placeholder="Nhập giá" :disabled="saving || !line.productId" @input="rememberPrice(line, $event)" />
+              <input :value="line.unitCost" type="number" min="0" max="2147483647" step="1" required placeholder="Nhập giá" :disabled="saving || !line.productId" @input="rememberPrice(line, $event)" />
             </label>
             <button type="button" class="pos-btn receipt-line-del" @click="removeLine(i)" :disabled="saving || lines.length === 1">Xóa</button>
             <div v-if="linePreviews[i]" class="receipt-line-preview mono">
@@ -573,13 +686,33 @@ watchEffect(() => shellActions.setActions(formOpen.value ? [] : [
 
   <PosRightPanel
     :is-open="!!selectedReceipt"
-    :title="selectedReceipt ? 'Phiếu nhập ' + selectedReceipt.reference : 'Phiếu nhập kho'"
+    :title="selectedReceipt ? (correcting ? 'Điều chỉnh phiếu ' : 'Phiếu nhập ') + selectedReceipt.reference : 'Phiếu nhập kho'"
     tone="sky"
     width="620px"
-    @update:is-open="!$event && (selectedReceipt = null)"
+    :busy="saving || confirmOpen"
+    @update:is-open="!$event && closeReceipt()"
   >
     <template #body>
-      <template v-if="selectedReceipt">
+      <template v-if="selectedReceipt && correcting">
+        <PosError :message="correctionError" tone="coral" />
+        <p class="receipt-detail-muted">Chỉ sửa giá nhập và thông tin phiếu. Không đổi số lượng, quy cách hay đơn đã đặt. Giá vốn chỉ đổi khi đủ dữ liệu đối chiếu.</p>
+        <label class="pos-admin-field"><span>Nhà cung cấp</span><input id="receipt-correction-supplier" v-model="correctionSupplier" maxlength="160" :disabled="saving" /></label>
+        <ul class="receipt-detail-lines">
+          <li v-for="line in selectedReceipt.items" :key="line.productId">
+            <div class="receipt-detail-item"><strong>{{ line.product?.name || line.productId }}</strong><small class="mono">{{ line.quantity }} {{ persistedUnit(line) }} · {{ money(line.unitCost) }}/đơn vị</small></div>
+            <label class="pos-admin-field"><span>Giá nhập mới/{{ persistedUnit(line) }}</span>
+              <input v-model.number="correctionPrices[line.productId]" type="number" min="0" max="2147483647" step="1" required :disabled="saving" />
+            </label>
+          </li>
+        </ul>
+        <dl class="receipt-detail-facts receipt-correction-total">
+          <div><dt>Tổng giá nhập cũ</dt><dd class="mono">{{ receiptAmountFormat.format(selectedReceiptTotal) }}</dd></div>
+          <div><dt>Tổng giá nhập mới</dt><dd class="mono">{{ receiptAmountFormat.format(correctedTotal) }}</dd></div>
+        </dl>
+        <label class="pos-admin-field"><span>Ghi chú phiếu</span><input v-model="correctionNotes" maxlength="1000" :disabled="saving" /></label>
+        <label class="pos-admin-field"><span>Lý do điều chỉnh (bắt buộc)</span><input v-model="correctionReason" maxlength="200" required placeholder="Ví dụ: nhập nhầm đơn giá trên hóa đơn" :disabled="saving" /></label>
+      </template>
+      <template v-else-if="selectedReceipt">
         <div class="receipt-detail-state">
           <span class="tag-pos" :class="selectedReceipt.status === 'CONFIRMED' ? 'tag-pos--neon' : 'tag-pos--amber'">
             {{ pendingCheck?.id === selectedReceipt.id ? 'Chờ đối chiếu' : selectedReceipt.status === 'CONFIRMED' ? 'Đã ghi kho' : 'Phiếu nháp · Chưa ghi kho' }}
@@ -623,7 +756,15 @@ watchEffect(() => shellActions.setActions(formOpen.value ? [] : [
       </template>
     </template>
     <template #foot>
-      <PosButton @click="selectedReceipt = null">Đóng phiếu</PosButton>
+      <template v-if="correcting">
+        <PosButton :disabled="saving" @click="cancelCorrection">Hủy điều chỉnh</PosButton>
+        <PosButton tone="primary" :loading="saving" @click="saveCorrection">Lưu điều chỉnh</PosButton>
+      </template>
+      <template v-else>
+        <PosButton :disabled="saving" @click="closeReceipt">Đóng phiếu</PosButton>
+        <PosButton v-if="selectedReceipt?.status === 'DRAFT'" tone="primary" :disabled="saving || hasUnsavedDraft || catalogBusy || !!catalogError || !!pendingCheck" @click="editDraft(selectedReceipt)">Sửa phiếu</PosButton>
+        <PosButton v-if="selectedReceipt?.status === 'CONFIRMED' && canCorrect" id="receipt-correct-action" tone="primary" :disabled="saving || !!pendingCheck" @click="startCorrection">Điều chỉnh giá nhập</PosButton>
+      </template>
     </template>
   </PosRightPanel>
 
@@ -638,6 +779,8 @@ watchEffect(() => shellActions.setActions(formOpen.value ? [] : [
 .receipt-detail-facts dt,.receipt-detail-facts small,.receipt-detail-item small,.receipt-detail-muted{color:var(--text-sub);font-size:var(--fs-xs)}
 .receipt-detail-facts dd{margin:2px 0 0;color:var(--text-ink);font-size:var(--fs-sm);font-weight:700;overflow-wrap:anywhere}
 .receipt-detail-note{grid-column:1/-1}
+.receipt-correction-total dd:last-child{overflow-wrap:anywhere}
+.receipt-correction-total div:last-child dd{color:var(--neon)}
 .receipt-detail-heading{margin:4px 0 0;font-size:var(--fs-sm)}
 .receipt-detail-lines{display:grid;gap:8px;margin:0;padding:0;list-style:none}
 .receipt-detail-lines li{padding:10px 12px;border:1px dashed var(--line-crisp);border-radius:8px}
