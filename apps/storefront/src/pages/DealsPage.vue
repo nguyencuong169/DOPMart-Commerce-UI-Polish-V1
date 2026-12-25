@@ -347,7 +347,7 @@ function pick(id: string) {
         </div>
         <div v-else class="v1-deals-list-head">
           <div>
-            <h2 id="deals-hot-heading" class="section-heading">Sản phẩm đang giảm giá</h2>
+            <h2 id="deals-hot-heading" class="section-heading">{{ comboOnlyDeals ? "Combo đang giảm giá" : "Sản phẩm đang giảm giá" }}</h2>
             <p>Giá ưu đãi cập nhật theo từng danh mục.</p>
           </div>
           <div class="v1-deals-list-tools">
@@ -375,19 +375,29 @@ function pick(id: string) {
             :items="dealItems"
             :loading="initialLoading"
             :error="hasCatalogSnapshot ? null : error"
-            empty-message="Hiện chưa có sản phẩm giảm giá trong mục này."
+            :empty-message="!v2 && comboOnlyDeals ? 'Hiện chưa có combo giảm giá trong mục này.' : 'Hiện chưa có sản phẩm giảm giá trong mục này.'"
             empty-action-label="Khám phá sản phẩm"
             @empty-action="actions.openCatalogCategory('all')"
             @retry="loadProducts"
             @wish="actions.toggleWish"
           />
         </div>
+        <section v-if="!v2 && !comboOnlyDeals && filteredDealCombos.length"
+          class="v1-deals-combo-section" aria-labelledby="deals-combos-heading">
+          <div class="v1-deals-combo-head">
+            <h3 id="deals-combos-heading">Combo đang giảm giá</h3>
+            <RouterLink :to="{ name: 'catalog', query: { category: 'combo' } }" class="inline-link">Xem tất cả combo <ArrowRight :size="16" aria-hidden="true" /></RouterLink>
+          </div>
+          <div id="deals-combos-grid" class="product-grid commerce-deals-grid commerce-adaptive-grid commerce-adaptive-grid--combo">
+            <ProductGrid :items="filteredDealCombos" @wish="actions.toggleWish" />
+          </div>
+        </section>
         <div v-if="v3 && !comboOnlyDeals && filteredDealCombos.length" class="v3-deals-combo-heading">
           <h3>Chia vui, thêm hời.</h3>
           <RouterLink :to="{ name: 'catalog', query: { category: 'combo', quick: 'sale' } }" class="inline-link">Xem tất cả combo <ArrowRight :size="16" aria-hidden="true" /></RouterLink>
         </div>
         <div
-          v-if="!comboOnlyDeals && filteredDealCombos.length"
+          v-if="v2 && !comboOnlyDeals && filteredDealCombos.length"
           class="product-grid commerce-deals-grid commerce-adaptive-grid commerce-adaptive-grid--combo deals-filtered-combos"
           role="group"
           aria-label="Combo giảm giá trong kết quả lọc"
@@ -475,7 +485,7 @@ function pick(id: string) {
 
     <!-- Combo ưu đãi -->
     <section
-      v-if="(!v3 || (!comboOnlyDeals && !filteredDealCombos.length)) && (comboDeals.length || (!v3 && (initialLoading || (error && !hasCatalogSnapshot))))"
+      v-if="v2 ? (!v3 || (!comboOnlyDeals && !filteredDealCombos.length)) && (comboDeals.length || (!v3 && (initialLoading || (error && !hasCatalogSnapshot)))) : dealsState.category !== 'all' && !comboOnlyDeals && !filteredDealCombos.length && comboDeals.length"
       id="deals-combos-sec"
       class="section-block"
       aria-labelledby="deals-combos-heading"

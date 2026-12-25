@@ -1533,3 +1533,22 @@
   .deals-prepaid-action { grid-column: 2; justify-self: start; }
   #deals-view .deals-wallet-shelf .voucher-icon-box { display: none; }
 }
+
+/* V1 mixed promotions: one filter, two labelled card rails. Keep the sizing
+   tokens shared with the catalogue; only the section rhythm changes. */
+#deals-view .v1-deals-combo-section {
+  margin-block-start: clamp(18px, 2vw, 32px);
+  padding-block-start: clamp(12px, 1.5vw, 22px);
+  border-block-start: 1px solid var(--commerce-line);
+}
+#deals-view .v1-deals-combo-head {
+  display: flex; align-items: center; justify-content: space-between;
+  flex-wrap: wrap; gap: 4px 12px; margin-block-end: 12px;
+}
+#deals-view .v1-deals-combo-head h3 {
+  margin: 0; font-size: clamp(16px, 1.35vw, 20px); line-height: 1.25;
+  font-weight: 700; color: var(--commerce-ink);
+}
+#deals-view .v1-deals-combo-head .inline-link {
+  display: inline-flex; align-items: center; gap: 5px; min-height: 44px;
+}
