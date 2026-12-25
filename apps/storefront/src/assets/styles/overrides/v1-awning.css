@@ -1000,3 +1000,34 @@
 @media (max-width:959px) {
   #login-view.commerce-login:not(.v2-login) .login-card.v1-login-card { padding-top:32px; }
 }
+
+/* =========================================================================
+   V1 CAMPAIGN HEADER MICRO-POLISH (MOBILE BELL BORDER & SLIDE-2 CONTRAST)
+   ========================================================================= */
+@media (max-width: 767px) {
+  .storefront-layout[data-header-mode="campaign"] .site-header.commerce-header .commerce-notification-trigger {
+    background: transparent !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+    color: var(--commerce-paper, #FFFFFF) !important;
+  }
+
+  .storefront-layout[data-header-mode="campaign"] .site-header.commerce-header .commerce-notification-trigger:hover {
+    background: rgba(255, 255, 255, 0.16) !important;
+  }
+}
+
+@media (min-width: 960px) {
+  .storefront-layout[data-header-mode="campaign"][data-home-theme="break"] .site-header.commerce-header .commerce-notification-trigger,
+  .storefront-layout[data-header-mode="campaign"][data-home-theme="break"] .site-header.commerce-header #hdr-account-btn.commerce-account-trigger {
+    background: rgba(43, 18, 12, 0.28) !important;
+    border: 1px solid rgba(255, 255, 255, 0.42) !important;
+    color: #FFFFFF !important;
+  }
+
+  .storefront-layout[data-header-mode="campaign"][data-home-theme="break"] .site-header.commerce-header .commerce-notification-trigger:hover,
+  .storefront-layout[data-header-mode="campaign"][data-home-theme="break"] .site-header.commerce-header #hdr-account-btn.commerce-account-trigger:hover {
+    background: rgba(43, 18, 12, 0.44) !important;
+    border-color: rgba(255, 255, 255, 0.65) !important;
+  }
+}

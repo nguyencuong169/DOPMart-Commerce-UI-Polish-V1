@@ -1,10 +1,10 @@
-/* DOP Mart Storefront — Clean Layered Stylesheet Architecture */
+/* DOP Mart Storefront V1 — Clean 7-Layer Stylesheet Architecture */
 
-/* 1. Base & Tailwind */
+/* 1. Base & Fonts */
 @import "./base/global.css";
 @import "./base/storefront-fonts.css";
 
-/* 2. Design Tokens (Palette & Layout Scales) */
+/* 2. Design Tokens & Palette Overrides */
 @import "./tokens/design-tokens.css";
 @import "./overrides/commerce-v27.css";
 @import "./overrides/commerce-v218.css";
@@ -30,25 +30,17 @@
 @import "./pages/deals.css";
 @import "./pages/auth.css";
 
-/* Shared typography and spacing resolve across the page treatments. */
-@import "./components/commerce-rhythm.css";
-@import "./components/commerce-density.css";
+/* 6. Consolidated Commerce System (Rhythm, Density, Adaptive Grid, Product & A11y Floor) */
+@import "./components/commerce-system.css";
 
-/* Shared catalog density, after the page-specific card treatments. */
-@import "./components/commerce-adaptive-grid.css";
-
-@import "./components/product-floor.css";
-
-/* Home deals bento and combo rows, after every shared card grid. */
+/* Home deals bento, partner market, classifieds, seller, header saas & prepaid */
 @import "./pages/home-deals.css";
-
 @import "./pages/partner-market.css";
-
 @import "./pages/classified-feed.css";
-
 @import "./pages/seller-commerce.css";
 @import "../../components/site-header-saas.css";
-
 @import "./pages/prepaid-cards.css";
-@import "./pages/a11y-floor.css";
+
+/* 7. V1 Storefront Theme & Common Component Polish */
+@import "./theme/v1-common.css";
 @import "./overrides/v1-awning.css";

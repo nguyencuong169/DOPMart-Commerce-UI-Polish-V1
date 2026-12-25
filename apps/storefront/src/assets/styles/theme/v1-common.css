@@ -1,0 +1,295 @@
+/* =========================================================================
+   DOP Mart V1 — Unified Common Component & Storefront Surface System
+   Provides a cohesive red-cream visual language for every shared component
+   used across all 15 V1 storefront pages (without adding scoped CSS to
+   shared .vue files so V2/V3 builds remain 100% isolated).
+   ========================================================================= */
+
+:root {
+  --v1-surface: #FFFFFF;
+  --v1-surface-warm: #FFFDF8;
+  --v1-surface-tinted: #FFF6E8;
+  --v1-border: #EDDDC6;
+  --v1-border-strong: #DFC8A8;
+  --v1-brand: #B8252E;
+  --v1-brand-hover: #9E1E26;
+  --v1-brand-deep: #86171E;
+  --v1-brand-soft: #FDEEEF;
+  --v1-gold: #F5B82E;
+  --v1-ink: #2B1718;
+  --v1-muted: #6E5855;
+  --v1-radius-panel: 16px;
+  --v1-radius-control: 11px;
+  --v1-shadow-panel: 0 2px 10px rgba(134, 23, 30, 0.05);
+  --v1-shadow-control: 0 2px 0 rgba(134, 23, 30, 0.14);
+}
+
+/* -------------------------------------------------------------------------
+   1. SHARED PANELS & CARDS (.purchase-panel)
+   ------------------------------------------------------------------------- */
+.storefront-content .purchase-panel {
+  background: var(--v1-surface);
+  border: 1.5px solid var(--v1-border);
+  border-radius: var(--v1-radius-panel);
+  box-shadow: var(--v1-shadow-panel);
+}
+
+/* -------------------------------------------------------------------------
+   2. PAGE HEADERS (PurchasePageHeader & CommercePageHeading)
+   ------------------------------------------------------------------------- */
+.storefront-content .purchase-page-header {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(180deg, var(--v1-surface-warm) 0%, var(--v1-surface) 100%);
+  border: 1.5px solid var(--v1-border);
+  border-radius: var(--v1-radius-panel);
+}
+
+@media (min-width: 768px) {
+  .storefront-content .purchase-page-header::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 3px;
+    background: linear-gradient(90deg, var(--v1-brand) 0%, var(--v1-gold) 100%);
+    pointer-events: none;
+  }
+}
+
+.storefront-content .commerce218-page-heading .purchase-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--v1-brand);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+/* -------------------------------------------------------------------------
+   3. SECTION HEADERS (SectionHeader)
+   ------------------------------------------------------------------------- */
+.storefront-content .section-head.commerce218-section-head .section-kicker {
+  color: var(--v1-brand);
+  font-weight: 800;
+}
+
+.storefront-content .section-head.commerce218-section-head .commerce218-section-action {
+  color: var(--v1-brand);
+  font-weight: 700;
+  border-radius: 999px;
+  transition: color 0.16s ease, background-color 0.16s ease;
+}
+
+.storefront-content .section-head.commerce218-section-head .commerce218-section-action:hover {
+  color: var(--v1-brand-hover);
+  background: var(--v1-brand-soft);
+}
+
+/* -------------------------------------------------------------------------
+   4. EMPTY & ERROR STATES (EmptyState — standard & compact variants)
+   ------------------------------------------------------------------------- */
+.storefront-content .commerce27-state.commerce29-state {
+  background: linear-gradient(180deg, var(--v1-surface-warm) 0%, var(--v1-surface) 100%);
+  border: 1.5px dashed var(--v1-border-strong);
+  border-radius: var(--v1-radius-panel);
+  padding: clamp(22px, 3vw, 34px) clamp(18px, 3vw, 28px);
+}
+
+.storefront-content .commerce27-state.commerce29-state .commerce27-state-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 54px;
+  height: 54px;
+  border-radius: 14px;
+  background: var(--v1-surface-tinted);
+  color: var(--v1-brand);
+  border: 1.5px solid var(--v1-border);
+  box-shadow: 0 2px 6px rgba(184, 37, 46, 0.08);
+}
+
+.storefront-content .commerce27-state.commerce29-state[data-state="error"] {
+  border-color: #E8B4B8;
+  background: linear-gradient(180deg, #FFF7F7 0%, var(--v1-surface) 100%);
+}
+
+.storefront-content .commerce27-state.commerce29-state[data-state="error"] .commerce27-state-icon {
+  background: var(--v1-brand-soft);
+  border-color: #F2C4C8;
+  color: var(--v1-brand-deep);
+}
+
+.storefront-content .commerce27-state.commerce29-state .commerce29-state-title {
+  color: var(--v1-ink);
+  font-weight: 800;
+}
+
+.storefront-content .commerce27-state.commerce29-state p {
+  color: var(--v1-muted);
+}
+
+/* Compact inline EmptyState (used inside tabs, wallet panels, seller lists) */
+.storefront-content .commerce27-state.commerce29-state.commerce29-state--compact {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  min-height: 0;
+  height: auto;
+  text-align: left;
+  padding: 14px 16px;
+  border-radius: 12px;
+}
+
+.storefront-content .commerce29-state--compact .commerce29-state-copy {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+}
+
+.storefront-content .commerce29-state--compact .commerce27-state-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  flex: none;
+}
+
+.storefront-content .commerce29-state--compact .commerce27-state-icon svg {
+  width: 19px;
+  height: 19px;
+}
+
+.storefront-content .commerce29-state--compact .commerce29-state-title {
+  font-size: 14.5px;
+  margin: 0 0 2px;
+}
+
+.storefront-content .commerce29-state--compact p {
+  font-size: 13.5px;
+  margin: 0;
+}
+
+.storefront-content .commerce29-state--compact .commerce29-state-actions {
+  margin-top: 0;
+}
+
+/* -------------------------------------------------------------------------
+   5. SHARED ACTION BUTTONS (.purchase-btn)
+   ------------------------------------------------------------------------- */
+.storefront-content .purchase-btn {
+  border-radius: var(--v1-radius-control);
+  font-weight: 700;
+  transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.12s ease, box-shadow 0.16s ease;
+}
+
+.storefront-content .purchase-btn-primary:not(:disabled) {
+  background: var(--v1-brand);
+  border-color: var(--v1-brand-deep);
+  color: #FFFFFF;
+  box-shadow: 0 2px 0 var(--v1-brand-deep);
+}
+
+.storefront-content .purchase-btn-primary:disabled {
+  box-shadow: none;
+  border-color: transparent;
+}
+
+.storefront-content .purchase-btn-primary:hover:not(:disabled) {
+  background: var(--v1-brand-hover);
+  border-color: var(--v1-brand-deep);
+}
+
+.storefront-content .purchase-btn-primary:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 var(--v1-brand-deep);
+}
+
+.storefront-content .purchase-btn-outline {
+  background: var(--v1-surface);
+  border: 1.5px solid var(--v1-border-strong);
+  color: var(--v1-ink);
+}
+
+.storefront-content .purchase-btn-outline:hover:not(:disabled) {
+  background: var(--v1-surface-tinted);
+  border-color: var(--v1-brand);
+  color: var(--v1-brand);
+}
+
+/* -------------------------------------------------------------------------
+   6. FORM CONTROLS (DopSelect, QuantitySelector, Inputs)
+   ------------------------------------------------------------------------- */
+.storefront-content .dop-select-trigger {
+  background: var(--v1-surface);
+  border: 1.5px solid var(--v1-border-strong);
+  border-radius: var(--v1-radius-control);
+  color: var(--v1-ink);
+  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.storefront-content .dop-select-trigger:hover:not(:disabled),
+.storefront-content .dop-select-trigger:focus-visible {
+  border-color: var(--v1-brand);
+}
+
+.storefront-content .purchase-quantity {
+  background: var(--v1-surface-warm);
+  border: 1.5px solid var(--v1-border-strong);
+  border-radius: var(--v1-radius-control);
+}
+
+.storefront-content .purchase-quantity button:hover:not(:disabled) {
+  background: var(--v1-brand-soft);
+  color: var(--v1-brand);
+}
+
+/* -------------------------------------------------------------------------
+   7. CUSTOMER NAVIGATION SIDEBAR (CustomerNav)
+   ------------------------------------------------------------------------- */
+.storefront-content .customer26-sidebar {
+  background: var(--v1-surface);
+  border: 1.5px solid var(--v1-border);
+  border-radius: var(--v1-radius-panel);
+  box-shadow: var(--v1-shadow-panel);
+}
+
+.storefront-content .customer26-avatar {
+  background: var(--v1-brand-soft);
+  color: var(--v1-brand);
+  border: 1.5px solid #F2C4C8;
+}
+
+.storefront-content .customer26-nav a[aria-current="page"] {
+  background: var(--v1-brand-soft);
+  color: var(--v1-brand);
+  font-weight: 800;
+}
+
+.storefront-content .customer26-nav a:hover:not([aria-current="page"]) {
+  background: var(--v1-surface-warm);
+  color: var(--v1-brand);
+}
+
+/* -------------------------------------------------------------------------
+   8. BREADCRUMB TRAIL & TEXT LINKS
+   ------------------------------------------------------------------------- */
+.storefront-content .breadcrumb-trail {
+  color: var(--v1-muted);
+}
+
+.storefront-content .breadcrumb-trail a:hover {
+  color: var(--v1-brand);
+}
+
+.storefront-content .purchase-text-link {
+  color: var(--v1-brand);
+  font-weight: 700;
+}
+
+.storefront-content .purchase-text-link:hover {
+  color: var(--v1-brand-hover);
+}
