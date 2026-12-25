@@ -1,6 +1,6 @@
 // Run only against disposable PostgreSQL and an isolated PRODUCT_IMAGES_ROOT.
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir, unlink } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
 
@@ -136,3 +136,47 @@ for(const [unitId,relative] of unitsAssets){
  assert.deepEqual(Buffer.from(await got.arrayBuffer()),await readFile(resolve(repoImages,relative)));
 }
 console.log('Passed: uploads, replacement, deletion, signature/bytes, shared-reference guard, admin/list/detail/combo/default-unit agreement, 6 seeded unit packshots, stock unchanged.');
+
+// Recover a manually uploaded Ponnie without changing the product or its Combo.
+const runtimeRoot=resolve(process.env.PRODUCT_IMAGES_ROOT || '');
+assert.ok(runtimeRoot.startsWith('/tmp/') && runtimeRoot !== repoImages,'Use an isolated writable media directory');
+const ponnie=await call('/api/admin/products',{method:'POST',token,body:{
+ name:'QA Xúc xích tiệt trùng Ponnie heo',category:'noodles',active:true,price:40000,initialStock:5,
+ units:[{name:'Gói 4 cây x 70g',multiplier:1,price:40000,isDefault:true}],
+}});
+const artwork=await readFile(resolve(repoImages,'sku-75708/packshot.webp'));
+async function uploadPonnie(){
+ const form=new FormData();
+ form.append('file',new Blob([artwork],{type:'image/webp'}),'ponnie.webp');
+ return (await call('/api/admin/products/'+ponnie.id+'/images',{method:'POST',token,body:form})).imagePath;
+}
+const previous=await uploadPonnie();
+const previousFile=resolve(runtimeRoot,previous.slice('uploads/products/'.length));
+assert.deepEqual(await readFile(previousFile),artwork);
+const beforeCombo=await readdir(runtimeRoot,{recursive:true});
+const ponnieCombo=await call('/api/admin/combos',{method:'POST',token,body:{
+ name:'QA Ponnie combo '+suffix,comboPrice:45000,status:'active',items:[{productId:ponnie.id,qty:1},{productId:'sku-04990',qty:1}],
+}});
+assert.deepEqual((await readdir(runtimeRoot,{recursive:true})).sort(),beforeCombo.sort(),'Combo creation must not generate new artwork');
+const previousRow=await call('/api/products/'+ponnie.id);
+assert.equal(previousRow.imagePath,previous);
+await unlink(previousFile); // simulate a manually deleted runtime file, only in the isolated fixture
+await call('/'+previous,{status:404});
+const repaired=await uploadPonnie();
+assert.notEqual(repaired,previous);
+const detail=await call('/api/products/'+ponnie.id);
+assert.equal(detail.imagePath,repaired);
+assert.equal(detail.units.find(u=>u.isDefault).imagePath,repaired);
+assert.deepEqual(detail.inventory,previousRow.inventory);
+assert.equal(detail.price,previousRow.price);
+for(const path of ['/api/products','/api/products?availableOnly=1']){
+ const row=(await call(path)).find(p=>p.id===ponnie.id);
+ assert.equal(row.imagePath,repaired);
+}
+const repairedCombo=await call('/api/admin/combos/'+ponnieCombo.id,{token});
+const part=repairedCombo.itemsResolved.find(row=>row.productId===ponnie.id);
+assert.equal(part.imagePath,repaired);
+assert.equal(repairedCombo.comboPrice,ponnieCombo.comboPrice);
+assert.deepEqual(Buffer.from(await (await call('/'+repaired,{raw:true})).arrayBuffer()),artwork);
+assert.deepEqual(Buffer.from(await (await call('/uploads/products/sku-75708/packshot.webp',{raw:true})).arrayBuffer()),artwork);
+console.log('Passed: Ponnie upload, no files written by combo, recover deleted image by replacing only the existing SKU photo, same stock/price/combo, linked catalog and image endpoint restored.');

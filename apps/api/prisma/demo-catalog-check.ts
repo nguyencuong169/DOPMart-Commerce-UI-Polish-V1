@@ -1,6 +1,7 @@
 import type { Client } from 'pg';
 import { realpath, stat } from 'node:fs/promises';
 import { isAbsolute, relative, resolve } from 'node:path';
+import { ProductImageStorage } from '../src/product-image-storage';
 import { catalogShelf } from '../src/catalog-shelves';
 
 export async function verifyDemoCatalog(db: Client) {
@@ -147,9 +148,10 @@ export async function verifyDemoCatalog(db: Client) {
     UNION ALL SELECT 'voucher '||p.code FROM "Promotion" p JOIN voucher_usage u ON u."promotionCode"=p.code
     WHERE p."quantityLimit">0 AND u.used>p."quantityLimit"`);
   if (unbalanced.length) throw new Error('Unbalanced demo data: '+unbalanced.map(row=>row.problem).join(', '));
-  const roots:Record<string,string> = {
-    products: resolve(process.env.PRODUCT_IMAGES_ROOT || 'uploads/products'),
-    categories: resolve(process.env.CATEGORY_IMAGES_ROOT || 'uploads/categories'),
+  const productImages = new ProductImageStorage();
+  const roots:Record<string,readonly string[]> = {
+    products: productImages.readRoots,
+    categories: [resolve(process.env.CATEGORY_IMAGES_ROOT || 'uploads/categories')],
   };
   const {rows: images} = await db.query(`
     SELECT DISTINCT path FROM (
@@ -163,12 +165,16 @@ export async function verifyDemoCatalog(db: Client) {
     if (!group || file.split('/').some((part: string) => !part || part==='.' || part==='..')) {
       missing.push(path); continue;
     }
-    try {
-      const root=await realpath(roots[group]);
-      const asset=await realpath(resolve(root,file));
-      const local=relative(root,asset);
-      if (!local || local.startsWith('..') || isAbsolute(local) || !(await stat(asset)).isFile()) missing.push(path);
-    } catch { missing.push(path); }
+    let found=false;
+    for (const candidate of roots[group]) {
+      try {
+        const root=await realpath(candidate);
+        const asset=await realpath(resolve(root,file));
+        const local=relative(root,asset);
+        if (local && !local.startsWith('..') && !isAbsolute(local) && (await stat(asset)).isFile()) { found=true; break; }
+      } catch { /* legacy/bundled artwork remains readable */ }
+    }
+    if(!found)missing.push(path);
   }
   if (missing.length) throw new Error('API image files missing/invalid (no files copied): ' + missing.join(', '));
   const {rows: noSingleImage} = await db.query(`

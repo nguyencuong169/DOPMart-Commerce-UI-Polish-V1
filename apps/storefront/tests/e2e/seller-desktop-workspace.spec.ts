@@ -21,7 +21,7 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('dop_customer_access_token', 'fixture-seller'));
 });
 
-async function sellerFixture(page: Page, status = 'ACTIVE', extraRows = 0) {
+async function sellerFixture(page: Page, status = 'ACTIVE', extraRows = 0, hiddenRows=false) {
   let quantity = 8;
   let soldOutQuantity = 3;
   const writes: { path: string; body: unknown }[] = [];
@@ -40,7 +40,7 @@ async function sellerFixture(page: Page, status = 'ACTIVE', extraRows = 0) {
       result = { store: { id: 'demo', name: 'Xế Chiều Demo', status, operationsContact: 'Nội bộ' },
         products: [
           ...Array.from({ length: extraRows }, (_, i) => ({
-            ...product, id: 'fixture-' + i, name: 'Sản phẩm thử ' + i,
+            ...product, id: 'fixture-' + i, name: 'Sản phẩm thử ' + i, active:!hiddenRows,
             inventory: { quantity: i % 2 ? 8 : 0, reservedQuantity: 0 },
           })),
           { ...product, inventory: { ...product.inventory, quantity } },
@@ -127,6 +127,41 @@ for (const { version, origin } of targets) test.describe(version.toUpperCase(), 
     }
   });
 
+  test('V1 seller dropdowns match common controls and preserve selected values', async({page})=>{
+    test.skip(version!=='v1');
+    const writes=await sellerFixture(page);
+    await page.goto(sellerUrl());
+    await page.locator('.seller-workspace-tabs').getByRole('button',{name:'Sản phẩm'}).click();
+    await page.getByRole('button',{name:'Thêm sản phẩm',exact:true}).click();
+    const category=page.getByRole('button',{name:/^Danh mục:/});
+    await expect(category).toBeVisible();await category.click();
+    await expect(page.getByRole('listbox',{name:'Danh mục'})).toBeVisible();
+    await page.getByRole('option',{name:'Đồ uống'}).click();
+    await expect(category).toHaveAccessibleName(/Đồ uống/);
+    await expect(category).toBeFocused();
+    await page.getByRole('button',{name:'Đóng',exact:true}).click();
+    await page.locator('.seller-workspace-tabs').getByRole('button',{name:'Voucher'}).click();
+    await page.getByRole('button',{name:'Tạo voucher'}).click();
+    const kind=page.getByRole('button',{name:/^Kiểu giảm:/});
+    await kind.click();await page.getByRole('option',{name:'Giảm phần trăm (%)'}).click();
+    await expect(kind).toHaveAccessibleName(/Giảm phần trăm/);
+    await expect(page.getByRole('spinbutton',{name:'Giá trị giảm'})).toHaveAttribute('max','100');
+    expect(writes).toHaveLength(0);
+  });
+
+  test('V1 import part selector handles more than 100 hidden products', async({page})=>{
+    test.skip(version!=='v1');
+    const writes=await sellerFixture(page,'ACTIVE',105,true);
+    await page.goto(sellerUrl());
+    await page.locator('.seller-workspace-tabs').getByRole('button',{name:'Sản phẩm'}).click();
+    await page.getByRole('button',{name:'Nhập nhanh',exact:true}).click();
+    const part=page.getByRole('button',{name:/^Phần danh sách:/});
+    await expect(part).toBeVisible();
+    await part.click();await page.getByRole('option',{name:'Phần 2',exact:true}).click();
+    await expect(part).toHaveAccessibleName(/Phần 2/);
+    expect(writes).toHaveLength(0);
+  });
+
   test('desktop stock writes once; tab preference never overrides an order link', async ({ page }, info) => {
     test.skip((info.project.use.viewport?.width ?? 1440) < 1024, 'Desktop interaction');
     const writes = await sellerFixture(page);
@@ -163,8 +198,9 @@ for (const { version, origin } of targets) test.describe(version.toUpperCase(), 
     await page.goto(sellerUrl());
     const rows = page.locator('.seller-product-row');
     await expect(rows).toHaveCount(43);
-    const filter = page.getByRole('combobox', { name: 'Trạng thái sản phẩm' });
-    const originalFilter = await filter.inputValue();
+    const filter = version==='v1' ? page.getByRole('button', { name: /^Trạng thái sản phẩm:/ }) : page.getByRole('combobox', { name: 'Trạng thái sản phẩm' });
+    const readFilter = () => version==='v1' ? filter.getAttribute('aria-label') : filter.inputValue();
+    const originalFilter = await readFilter();
 
     const saveStock = async (row: ReturnType<typeof page.locator>) => {
       const button = row.getByRole('button', { name: 'Điều chỉnh tồn', exact: true });
@@ -184,15 +220,16 @@ for (const { version, origin } of targets) test.describe(version.toUpperCase(), 
     await expect(trigger).toBeFocused();
     await expect(trigger).toBeInViewport({ ratio: 1 });
     expect(Math.abs((await trigger.boundingBox())!.y - before!.y)).toBeLessThan(2);
-    await expect(filter).toHaveValue(originalFilter);
+    expect(await readFilter()).toEqual(originalFilter);
     expect(writes.map(write => write.path)).toEqual(['/api/seller/products/sku-04990/stock']);
 
-    await filter.selectOption({ label: 'Hết hàng' });
-    const soldOutFilter = await filter.inputValue();
+    if(version==='v1'){await filter.click();await page.getByRole('option',{name:'Hết hàng',exact:true}).click();}
+    else await filter.selectOption({ label: 'Hết hàng' });
+    const soldOutFilter = await readFilter();
     const soldOut = rows.filter({ has: page.getByText('Red Bull Extra 250 ml', { exact: true }) });
     await saveStock(soldOut);
     await expect(soldOut).toHaveCount(0);
-    await expect(filter).toHaveValue(soldOutFilter);
+    expect(await readFilter()).toEqual(soldOutFilter);
     await expect(filter).toBeFocused();
     await expect(filter).toBeInViewport({ ratio: 1 });
     expect(writes.map(write => write.path)).toEqual([

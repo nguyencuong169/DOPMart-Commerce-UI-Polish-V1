@@ -10,6 +10,10 @@ const props = withDefaults(
     disabled?: boolean;
     showLabel?: boolean;
     triggerText?: string;
+    triggerId?: string;
+    placeholder?: string;
+    invalid?: boolean;
+    describedBy?: string;
     active?: boolean;
     variant?: 'default' | 'inverse';
     size?: 'md' | 'lg';
@@ -26,6 +30,9 @@ const open = ref(false);
 const index = ref(0);
 const alignRight = ref(false);
 const openUp = ref(false);
+const v1 = __STOREFRONT_DESIGN__ === 'v1';
+const menuBounds = ref<{maxHeight:string;maxWidth:string}>();
+
 
 const selected = computed(() =>
   props.options.find((o) => o.value === props.modelValue),
@@ -39,9 +46,30 @@ function close(focus = false) {
 function updatePlacement() {
   const rect = trigger.value?.getBoundingClientRect();
   if (!rect) return;
-  const menuMinWidth = Math.max(rect.width, 200);
-  alignRight.value = window.innerWidth - rect.left < menuMinWidth + 16 && rect.right > menuMinWidth;
-  openUp.value = window.innerHeight - rect.bottom < 220 && rect.top > 220;
+  if (!v1) {
+    const menuMinWidth = Math.max(rect.width, 200);
+    alignRight.value = window.innerWidth - rect.left < menuMinWidth + 16 && rect.right > menuMinWidth;
+    openUp.value = window.innerHeight - rect.bottom < 220 && rect.top > 220;
+    return;
+  }
+  // Keep the same menu usable inside the scrollable filter/owner dialogs.
+  // Count clipping ancestors as well as the viewport, not just window height.
+  let top=0, bottom=window.innerHeight, left=8, right=window.innerWidth-8;
+  for(let node=root.value?.parentElement;node&&node!==document.body;node=node.parentElement){
+    const style=getComputedStyle(node),box=node.getBoundingClientRect();
+    if(/auto|scroll|hidden|clip/.test(style.overflowY)) {top=Math.max(top,box.top);bottom=Math.min(bottom,box.bottom);}
+    if(/auto|scroll|hidden|clip/.test(style.overflowX)) {left=Math.max(left,box.left);right=Math.min(right,box.right);}
+  }
+  const rootTop=root.value?.getBoundingClientRect().top??rect.top;
+  const below=bottom-rect.bottom-8,above=rootTop-top-8;
+  openUp.value=below<260&&above>below;
+  const desired=Math.max(rect.width,Math.min(260,right-left));
+  const rightSpace=right-rect.left,leftSpace=rect.right-left;
+  alignRight.value=rightSpace<desired&&leftSpace>rightSpace;
+  const available=alignRight.value?leftSpace:rightSpace;
+  menuBounds.value={maxHeight:Math.max(44,Math.min(260,openUp.value?above:below))+'px',
+    maxWidth:Math.max(rect.width,Math.min(260,available))+'px'};
+
 }
 
 async function show() {
@@ -101,8 +129,15 @@ function outside(e: PointerEvent) {
   if (!root.value?.contains(e.target as Node)) close();
 }
 
-onMounted(() => document.addEventListener('pointerdown', outside));
-onBeforeUnmount(() => document.removeEventListener('pointerdown', outside));
+const reposition=()=>{if(v1&&open.value)updatePlacement();};
+onMounted(() => {
+  document.addEventListener('pointerdown', outside);
+  if(v1){window.addEventListener('resize',reposition);window.addEventListener('scroll',reposition,true);}
+});
+onBeforeUnmount(() => {
+  document.removeEventListener('pointerdown', outside);
+  if(v1){window.removeEventListener('resize',reposition);window.removeEventListener('scroll',reposition,true);}
+});
 </script>
 
 <template>
@@ -119,22 +154,26 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', outside));
     <span v-if="showLabel !== false" class="dop-select-label">{{ label }}</span>
     <button
       ref="trigger"
+      :id="triggerId"
       type="button"
       class="dop-select-trigger"
       :disabled="disabled"
-      :aria-label="label + ': ' + (selected?.label ?? '')"
+      :aria-label="label + ': ' + (selected?.label ?? placeholder ?? '')"
+      :aria-invalid="invalid || undefined"
+      :aria-describedby="describedBy"
       aria-haspopup="listbox"
       :aria-expanded="open"
       @click="open ? close() : show()"
     >
       <slot name="trigger-icon" />
-      <span>{{ triggerText ?? selected?.label ?? '—' }}</span>
+      <span>{{ triggerText ?? selected?.label ?? placeholder ?? '—' }}</span>
       <ChevronDown :size="15" aria-hidden="true" />
     </button>
     <div
       v-if="open"
       ref="list"
       class="dop-select-list"
+      :style="v1 ? menuBounds : undefined"
       :class="{ 'align-right': alignRight, 'open-up': openUp }"
       role="listbox"
       :aria-label="label"

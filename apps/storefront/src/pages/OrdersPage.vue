@@ -455,11 +455,10 @@ onUnmounted(() => {
           </header>
           <header v-else-if="v2" class="v2-order-page-heading"><h1>Đơn hàng</h1></header>
           <section class="purchase-panel customer26-orders-filter">
-            <select v-if="!v2" v-model="status" class="orders-status-select" aria-label="Lọc trạng thái đơn">
-              <option v-for="[key, label] in tabs" :key="key" :value="key">
-                {{ label }} ({{ count(key) }})
-              </option>
-            </select>
+            <DopSelect v-if="!v2" class="orders-status-select" label="Lọc trạng thái đơn"
+              :model-value="status" :active="status !== 'all'" :show-label="false" size="lg"
+              :options="tabs.map(([key,label])=>({value:key,label:label+' ('+count(key)+')'}))"
+              @change="status=String($event)" />
             <div class="customer26-filters" aria-label="Lọc trạng thái đơn">
               <button
                 v-for="[key, label] in tabs"

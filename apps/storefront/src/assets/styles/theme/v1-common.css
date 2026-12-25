@@ -222,17 +222,54 @@
 /* -------------------------------------------------------------------------
    6. FORM CONTROLS (DopSelect, QuantitySelector, Inputs)
    ------------------------------------------------------------------------- */
-.storefront-content .dop-select-trigger {
+/* One V1 select surface and its compact toolbar variant. Inverse hero
+   controls retain their own contrast; active/disabled/open states stay distinct. */
+.storefront-content .dop-select:not(.dop-select--inverse) > .dop-select-trigger {
   background: var(--v1-surface);
-  border: 1.5px solid var(--commerce-field-line);
+  border: 1px solid var(--commerce-field-line);
   border-radius: var(--v1-radius-control);
   color: var(--v1-ink);
-  transition: border-color 0.16s ease, box-shadow 0.16s ease;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, box-shadow 150ms ease;
 }
-
-.storefront-content .dop-select-trigger:hover:not(:disabled),
-.storefront-content .dop-select-trigger:focus-visible {
+.storefront-content .dop-select.v1-select-toolbar {
+  width: auto;
+  min-width: 0;
+}
+.storefront-content .dop-select.v1-select-toolbar > .dop-select-trigger {
+  width: auto;
+  min-height: 38px;
+  padding: 0 9px;
+  border-color: var(--commerce-line);
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 650;
+  white-space: nowrap;
+  gap: 6px;
+}
+.storefront-content .dop-select:not(.dop-select--inverse).is-active > .dop-select-trigger:not(:disabled) {
+  background: var(--v1-brand-soft);
+  border-color: color-mix(in srgb, var(--v1-brand) 38%, var(--commerce-line));
+  color: var(--v1-brand-hover);
+}
+.storefront-content .dop-select:not(.dop-select--inverse) > .dop-select-trigger:hover:not(:disabled) {
   border-color: var(--v1-brand);
+}
+.storefront-content .dop-select:not(.dop-select--inverse) > .dop-select-trigger:is([aria-expanded="true"],:focus-visible) {
+  border-color: var(--v1-brand);
+  outline: 2px solid var(--commerce-focus);
+  outline-offset: 2px;
+}
+.storefront-content .dop-select:not(.dop-select--inverse) > .dop-select-trigger:disabled {
+  background: var(--commerce-disabled-bg);
+  color: var(--commerce-disabled-ink);
+}
+.storefront-content .dop-select:not(.dop-select--inverse) > .dop-select-trigger[aria-invalid="true"] {
+  border-color: var(--v1-brand);
+}
+@media (max-width:767px) {
+  .storefront-content .dop-select.v1-select-toolbar > .dop-select-trigger {
+    min-height: 44px;
+  }
 }
 
 .storefront-content .purchase-quantity {

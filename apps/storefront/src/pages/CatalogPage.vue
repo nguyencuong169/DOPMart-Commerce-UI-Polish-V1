@@ -479,10 +479,10 @@ async function removeV1Filter(change: Partial<CatalogFilters>) {
                 :aria-pressed="catalog.category === item.id" :aria-description="v1CategoryCounts[item.id]+' sản phẩm'"
                 :class="{'is-empty': !v1CategoryCounts[item.id]}" @click="category(item.id)">{{ item.name }}</button>
             </div>
-            <DopSelect class="v1-catalog-category-menu" label="Danh mục" trigger-text="Danh mục" :show-label="false"
+            <DopSelect class="v1-catalog-category-menu v1-select-toolbar" label="Danh mục" trigger-text="Danh mục" :show-label="false"
               :model-value="catalog.category" :options="categorySelectOptions" @change="category(String($event))" />
             <div class="v1-catalog-controls">
-              <DopSelect class="v1-catalog-sort" label="Sắp xếp" trigger-text="Sắp xếp" :show-label="false"
+              <DopSelect class="v1-catalog-sort v1-select-toolbar" label="Sắp xếp" trigger-text="Sắp xếp" :show-label="false"
                 :model-value="catalog.sort" :options="sortSelectOptions" :active="catalog.sort !== 'popular'"
                 @change="changeFilter({ sort: String($event) })">
                 <template #trigger-icon><ArrowDownUp :size="15" aria-hidden="true" /></template>

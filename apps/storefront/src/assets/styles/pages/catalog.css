@@ -1969,7 +1969,10 @@
 }
 #catalog-view .v1-catalog-tools .v1-catalog-category-menu { display:none; }
 #catalog-view .v1-catalog-tools .dop-select { width:auto; inline-size:auto; flex:none; }
-#catalog-view .v1-catalog-tools .dop-select-trigger,.v1-catalog-filter-toggle {
+#catalog-view .v1-catalog-tools .dop-select-trigger {
+  display:inline-flex; justify-content:center; min-height:38px; inline-size:auto;
+}
+.v1-catalog-filter-toggle {
   display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:38px;
   width:auto; inline-size:auto; padding:0 9px; border:1px solid var(--commerce-line); border-radius:8px;
   background:var(--commerce-paper); color:var(--commerce-ink); font-size:13px; font-weight:650; white-space:nowrap;

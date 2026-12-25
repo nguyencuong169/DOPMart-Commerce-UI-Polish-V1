@@ -24,15 +24,14 @@ async function choose(page: Page, name: string) {
   await page.locator('#deals-hot-shelf').getByRole('button', {name:/^Danh mục ưu đãi:/}).click();
   await page.getByRole('option', {name, exact: true}).click();
 }
-test('V1 mixed discounts retain all products, align trailing row, and show a single labelled combo grid', async ({page}) => {
+test('V1 mixed discounts retain all products, align trailing row, and exclude combos from the dedicated offers page', async ({page}) => {
   await setup(page, [...singles, bundle]);
   await page.goto('/deals?ui=v1');
   const products = page.locator('#deals-hot-grid > .commerce-product-card');
   const combos = page.locator('#deals-combos-grid > .commerce-combo-card');
   await expect(products).toHaveCount(6);
-  await expect(combos).toHaveCount(1);
-  await expect(page.getByRole('heading', {name:'Combo đang giảm giá', exact:true})).toBeVisible();
-  await expect(page.locator('#deals-view .commerce-combo-card')).toHaveCount(1);
+  await expect(combos).toHaveCount(0);
+  await expect(page.locator('#deals-view .commerce-combo-card')).toHaveCount(0);
   for (const width of [320,390,768,1024,1280,1440,1920]) {
     await page.setViewportSize({width,height:900});
     const grid = await page.locator('#deals-hot-grid').boundingBox();
@@ -47,27 +46,26 @@ test('V1 mixed discounts retain all products, align trailing row, and show a sin
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
     if (width >= 1280) expect(rows.filter(r => Math.abs(r.y-rows[0].y)<2)).toHaveLength(5);
   }
-  await choose(page, 'Combo');
-  await expect(page.locator('#deals-hot-grid > .commerce-combo-card')).toHaveCount(1);
-  await expect(page.locator('#deals-view .commerce-combo-card')).toHaveCount(1);
-  await expect(page.getByRole('heading', {name:'Combo đang giảm giá', exact:true})).toBeVisible();
+  await page.locator('#deals-hot-shelf').getByRole('button', {name:/^Danh mục ưu đãi:/}).click();
+  await expect(page.getByRole('option', {name:'Combo',exact:true})).toHaveCount(0);
+  await page.getByRole('option',{name:'Snack',exact:true}).click();
+  await expect(products).toHaveCount(6);
   await choose(page, 'Tất cả ưu đãi');
   await expect(products).toHaveCount(6);
-  await expect(combos).toHaveCount(1);
+  await expect(combos).toHaveCount(0);
 });
 test('V1 combo-only, product-only and empty results have no duplicate or empty combo section', async ({page}) => {
   // Components are in the catalog, but not individually discounted.
   await setup(page, [...singles.map(p => ({...p, oldPrice:null})), bundle]);
   await page.goto('/deals?ui=v1');
-  await expect(page.locator('#deals-hot-grid > .commerce-combo-card')).toHaveCount(1);
-  await expect(page.locator('#deals-view .commerce-combo-card')).toHaveCount(1);
-  await expect(page.getByRole('heading', {name:'Combo đang giảm giá',exact:true})).toBeVisible();
+  await expect(page.getByText('Hiện chưa có sản phẩm giảm giá trong mục này.')).toBeVisible();
+  await expect(page.locator('#deals-view .commerce-combo-card')).toHaveCount(0);
   await page.unroute('**/api/**');
   await setup(page, singles);
   await page.reload();
   await expect(page.locator('#deals-hot-grid > .commerce-product-card')).toHaveCount(6);
   await expect(page.locator('#deals-combos-grid')).toHaveCount(0);
-  await choose(page, 'Combo');
-  await expect(page.getByText('Hiện chưa có combo giảm giá trong mục này.')).toBeVisible();
+  await choose(page, 'Snack');
+  await expect(page.locator('#deals-hot-grid > .commerce-product-card')).toHaveCount(6);
   await expect(page.locator('#deals-view .commerce-combo-card')).toHaveCount(0);
 });

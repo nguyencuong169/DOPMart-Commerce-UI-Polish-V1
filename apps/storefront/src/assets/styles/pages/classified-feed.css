@@ -276,13 +276,14 @@ body:has(.cf) { overflow-x:clip; background:var(--commerce-neutral); }
 .cf-mention-hint { display:block; font-size:var(--commerce-caption-size); color:var(--commerce-muted); margin-block-start:2px; }
 .cf-mentions { position:absolute; inset-inline:44px 54px; inset-block-end:calc(100% + 6px); z-index:5; display:grid; padding:4px; border:1px solid var(--commerce-line); border-radius:var(--commerce-control-radius); background:var(--commerce-paper); box-shadow:0 8px 24px color-mix(in srgb, var(--commerce-ink) 14%, transparent); }
 .cf-mentions li { display:flex; align-items:center; gap:10px; min-block-size:44px; padding-inline:8px; border-radius:var(--commerce-control-radius); font-size:.875rem; cursor:pointer; }
-.cf-mentions li.is-on, .cf-mentions li:hover { background:var(--commerce-neutral); }
+.cf-mentions li:hover { background:var(--commerce-neutral); }
+.cf-mentions li.is-on { background:var(--commerce-action-soft); color:var(--commerce-action-hover); }
 .cf-mentions .cf-avatar { inline-size:28px; block-size:28px; font-size:var(--commerce-caption-size); flex:none; }
 
 /* Report tray */
 .cf-report { display:flex; flex:1 1 100%; flex-wrap:wrap; align-items:flex-end; gap:8px; padding:6px 8px 8px; }
 .cf-report .cf-reason { flex:1 1 220px; padding-inline:0; }
-.cf-report .cf-reason select { inline-size:100%; }
+.cf-report .cf-reason .dop-select-trigger { inline-size:100%; }
 .cf-report .cf-act--danger { background:var(--commerce-action); color:var(--commerce-paper); }
 .cf-report .cf-act--danger:hover:not(:disabled) { background:var(--commerce-action-hover); }
 .cf-form [aria-invalid=true] { border-color:var(--commerce-action); }

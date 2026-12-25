@@ -818,11 +818,11 @@ const activeOrderArtwork = computed(() => {
                 </p>
               </div>
               <div v-if="!v2 && wishes.length" class="v1-wish-tools" role="group" aria-label="Điều khiển danh sách yêu thích">
-                <DopSelect label="Lọc yêu thích" :show-label="false" :model-value="wishFilter"
+                <DopSelect class="v1-select-toolbar" label="Lọc yêu thích" :show-label="false" :model-value="wishFilter"
                   :options="wishFilters.map(([value, label]) => ({ value, label }))"
                   :active="wishFilter !== 'all'" :trigger-text="wishFilter === 'all' ? 'Bộ lọc' : undefined"
                   @change="setWishFilter" />
-                <DopSelect label="Sắp xếp yêu thích" :show-label="false" :model-value="sort"
+                <DopSelect class="v1-select-toolbar" label="Sắp xếp yêu thích" :show-label="false" :model-value="sort"
                   :options="wishSortOptions" :active="sort !== 'saved'" trigger-text="Sắp xếp"
                   @change="sort = String($event)" />
               </div>

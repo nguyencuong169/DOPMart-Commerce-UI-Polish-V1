@@ -182,3 +182,17 @@ for (const width of [320,390,1440]) {
   await shot(page,'group-member-locked',width);
  });
 }
+
+test('V1 group delivery saved address uses common select and fills the existing form',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ const state=await fixture(page,0,false,'normal',2);state.status='LOCKED';
+ await page.route('**/api/commerce/addresses',r=>r.fulfill({json:[{id:'qa-address',recipient:'Thanh QA',phone:'0900000000',address:'Bàn QA tầng 14'}]}));
+ await page.goto('/group-order/qa-group?ui=v1');
+ const dropdown=page.getByRole('button',{name:/^Địa chỉ đã lưu:/});
+ await dropdown.click();
+ await page.getByRole('option',{name:'Bàn QA tầng 14'}).click();
+ await expect(page.locator('#gs-recipient')).toHaveValue('Thanh QA');
+ await expect(page.locator('#gs-address')).toHaveValue('Bàn QA tầng 14');
+ await expect(dropdown).toHaveAccessibleName(/Bàn QA tầng 14/);
+ expect(state.checkoutCalls).toBe(0);
+});

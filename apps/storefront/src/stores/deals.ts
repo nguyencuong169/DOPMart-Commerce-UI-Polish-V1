@@ -97,6 +97,7 @@ export const removeSavedVoucher = (code: string) => mutateSavedVoucher(code, 'DE
 
 export const hotItems = computed(() => products.filter(p =>
   p.oldPrice != null && p.oldPrice > p.price &&
+  (__STOREFRONT_DESIGN__ !== 'v1' || p.category !== 'combo') &&
   (dealsState.category === 'all' || p.category === dealsState.category),
 ));
 export const useDealsStore = defineStore('deals', () => ({ dealsState, products, loading, error, hotItems, loadProducts }));

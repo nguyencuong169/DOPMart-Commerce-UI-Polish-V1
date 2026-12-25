@@ -141,7 +141,10 @@
   background:var(--seller-soft); color:var(--seller-ink); padding:7px 8px; margin:0;
 }
 .seller-page .seller-console .seller-product-tools input { padding-inline-start:33px; }
-.seller-page .seller-console .seller-product-tools select { max-inline-size:10rem; }
+.seller-page .seller-console .seller-product-tools .seller-stock-dropdown { max-inline-size:10rem; }
+.seller-page .seller-console .seller-product-tools .seller-stock-dropdown .dop-select-trigger { min-height:44px; width:100%; }
+.seller-page .seller-select-field { display:grid; gap:4px; min-width:0; align-content:start; }
+.seller-page .seller-import-part { width:auto; min-width:8rem; }
 .seller-page .seller-console .seller-result-count { grid-column:1/-1; color:var(--seller-muted); font-size:.78rem; }
 .seller-page .seller-console .seller-toolbar-actions { grid-area:actions; }
 .seller-page .seller-console :is(.seller-toolbar-actions,.seller-product-row-actions,.seller-profile-tools,.seller-order-switch) { display:flex; gap:6px; align-items:center; }

@@ -14,7 +14,7 @@ import { useBrowseBasket } from "../composables/useBrowseBasket";
 import EmptyState from "../components/common/EmptyState.vue";
 import ProductGrid from "../components/ProductGrid.vue";
 import VoucherCard, { type VoucherItem } from "../components/deals/VoucherCard.vue";
-import { ArrowDown, ArrowRight, Check, Gift, Ticket } from "@lucide/vue";
+import { ArrowDown, ArrowRight, Check, Gift, Ticket, ShoppingCart } from "@lucide/vue";
 import DealsFilter from "../components/deals/DealsFilter.vue";
 import snackArtwork from "../assets/banner/premium-snack.webp";
 import snackCompact from "../assets/banner/compact/premium-snack-mobile.webp";
@@ -34,6 +34,7 @@ const router = useRouter();
 const v2 = __STOREFRONT_DESIGN__ !== "v1";
 const showPrepaidCards = __STOREFRONT_DESIGN__ !== "v2";
 const v3 = __STOREFRONT_DESIGN__ === "v3";
+if (!v2 && dealsState.category === 'combo') dealsState.category = 'all';
 const DealSpotlight = __STOREFRONT_DESIGN__ === "v3" ? defineAsyncComponent(() => import("../design-v3/DealSpotlight.vue")) : null;
 const { lines: basketLines, forGroup, route: basketRoute } = useBrowseBasket();
 const basketCount = computed(() => basketLines.value.reduce((sum, line) => sum + line.qty, 0));
@@ -94,8 +95,8 @@ const sortedDeals = computed(() => {
 });
 const filteredDealProducts = computed(() => sortedDeals.value.filter(p => p.category !== 'combo'));
 const filteredDealCombos = computed(() => sortedDeals.value.filter(p => p.category === 'combo'));
-const comboOnlyDeals = computed(() => dealsState.category === 'combo'
-  || (!filteredDealProducts.value.length && filteredDealCombos.value.length > 0));
+const comboOnlyDeals = computed(() => v2 && (dealsState.category === 'combo'
+  || (!filteredDealProducts.value.length && filteredDealCombos.value.length > 0)));
 const dealItems = computed(() => comboOnlyDeals.value ? filteredDealCombos.value : filteredDealProducts.value);
 void loadProducts();
 
@@ -229,7 +230,7 @@ function pick(id: string) {
               </h1>
               <p class="deals-slogan">Thêm vui cho giờ nghỉ văn phòng.</p>
               <p class="deals-hero-desc">
-                Khám phá mã giảm giá, combo và các sản phẩm đang có ưu đãi tại DOP Mart.
+                Khám phá mã giảm giá và các sản phẩm đang có ưu đãi tại DOP Mart.
               </p>
               <div class="deals-hero-actions">
                 <button type="button" class="purchase-btn purchase-btn-primary" @click="pick('all')">
@@ -347,7 +348,7 @@ function pick(id: string) {
         </div>
         <div v-else class="v1-deals-list-head">
           <div>
-            <h2 id="deals-hot-heading" class="section-heading">{{ comboOnlyDeals ? "Combo đang giảm giá" : "Sản phẩm đang giảm giá" }}</h2>
+            <h2 id="deals-hot-heading" class="section-heading">Sản phẩm đang giảm giá</h2>
             <p>Giá ưu đãi cập nhật theo từng danh mục.</p>
           </div>
           <div class="v1-deals-list-tools">
@@ -355,7 +356,9 @@ function pick(id: string) {
             <button type="button" class="v1-deals-list-cart inline-link"
               :aria-label="`${forGroup ? 'Đến giỏ nhóm' : 'Đến giỏ hàng'} (${basketCount})`"
               @click="router.push(basketRoute)">
-              {{ forGroup ? 'Giỏ nhóm' : 'Giỏ hàng' }} <span>({{ basketCount }})</span><ArrowRight :size="15" aria-hidden="true" />
+              <ShoppingCart class="v1-deals-cart-symbol" :size="17" aria-hidden="true" />
+              <span class="v1-deals-cart-label">{{ forGroup ? 'Giỏ nhóm' : 'Giỏ hàng' }}</span>
+              <span>({{ basketCount }})</span><ArrowRight class="v1-deals-cart-arrow" :size="15" aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -375,23 +378,13 @@ function pick(id: string) {
             :items="dealItems"
             :loading="initialLoading"
             :error="hasCatalogSnapshot ? null : error"
-            :empty-message="!v2 && comboOnlyDeals ? 'Hiện chưa có combo giảm giá trong mục này.' : 'Hiện chưa có sản phẩm giảm giá trong mục này.'"
+            empty-message="Hiện chưa có sản phẩm giảm giá trong mục này."
             empty-action-label="Khám phá sản phẩm"
             @empty-action="actions.openCatalogCategory('all')"
             @retry="loadProducts"
             @wish="actions.toggleWish"
           />
         </div>
-        <section v-if="!v2 && !comboOnlyDeals && filteredDealCombos.length"
-          class="v1-deals-combo-section" aria-labelledby="deals-combos-heading">
-          <div class="v1-deals-combo-head">
-            <h3 id="deals-combos-heading">Combo đang giảm giá</h3>
-            <RouterLink :to="{ name: 'catalog', query: { category: 'combo' } }" class="inline-link">Xem tất cả combo <ArrowRight :size="16" aria-hidden="true" /></RouterLink>
-          </div>
-          <div id="deals-combos-grid" class="product-grid commerce-deals-grid commerce-adaptive-grid commerce-adaptive-grid--combo">
-            <ProductGrid :items="filteredDealCombos" @wish="actions.toggleWish" />
-          </div>
-        </section>
         <div v-if="v3 && !comboOnlyDeals && filteredDealCombos.length" class="v3-deals-combo-heading">
           <h3>Chia vui, thêm hời.</h3>
           <RouterLink :to="{ name: 'catalog', query: { category: 'combo', quick: 'sale' } }" class="inline-link">Xem tất cả combo <ArrowRight :size="16" aria-hidden="true" /></RouterLink>
@@ -485,7 +478,7 @@ function pick(id: string) {
 
     <!-- Combo ưu đãi -->
     <section
-      v-if="v2 ? (!v3 || (!comboOnlyDeals && !filteredDealCombos.length)) && (comboDeals.length || (!v3 && (initialLoading || (error && !hasCatalogSnapshot)))) : dealsState.category !== 'all' && !comboOnlyDeals && !filteredDealCombos.length && comboDeals.length"
+      v-if="v2 && (!v3 || (!comboOnlyDeals && !filteredDealCombos.length)) && (comboDeals.length || (!v3 && (initialLoading || (error && !hasCatalogSnapshot))))"
       id="deals-combos-sec"
       class="section-block"
       aria-labelledby="deals-combos-heading"

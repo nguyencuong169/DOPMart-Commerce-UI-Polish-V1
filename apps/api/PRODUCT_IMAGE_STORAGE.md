@@ -5,7 +5,8 @@ Product images are stored as files on the API host. The database stores only the
 ## Runtime configuration
 
 - `PRODUCT_IMAGES_ROOT`: absolute path on a persistent volume, e.g. `/var/lib/dopmart/uploads/products`.
-- The API serves that directory at `uploads/products/`.
+- The API serves the writable directory first and bundled `apps/api/uploads/products` artwork second, under the same `uploads/products/` URL. Existing database paths remain valid.
+- With no setting, or the historical `./uploads/products` setting, the writable directory becomes `./uploads/runtime-products` (ignored by Git). Legacy files remain readable in the bundled directory and are never removed by the upload service. Use an external persistent volume for production; back up both the database and the media directory. Do not use Git clean/reset as media management.
 - Configure the reverse proxy/domain so the API host serves `uploads/products/*` publicly over HTTPS.
 - Keep the volume persistent across deployments and backups. Do not use an ephemeral container filesystem in production.
 
@@ -13,7 +14,7 @@ The stored path is relative to the API host, e.g. `uploads/products/<32-char-sha
 
 ## Starting the catalog
 
-`npm run dev:all:v43` starts the API and three frontends without copying images or editing DB paths. The API serves the files already present at the configured roots. The DB stores the relative paths and the authoritative product/unit mapping. Demo setup checks that referenced local files exist and rolls back on missing files; it does not download replacements or modify the image volume. For a separate demo host, provision the matching existing API upload volume or a backup of it out of band.
+`npm run dev:all:v43` starts the API and three frontends without copying images or editing DB paths. The API serves the files already present at the configured roots. The DB stores the relative paths and the authoritative product/unit mapping. Combo creation/editing never uploads or rewrites product files; the transparent matte used by Storefront is display-only. Demo setup checks that referenced local files exist and rolls back on missing files; it does not download replacements or modify the image volume. For a separate demo host, provision the matching existing API upload volume or a backup of it out of band.
 
 Live product photos (including groups, unit views and combos) come from the API. The shared account, deals and order-group illustrations are served by the API at `/uploads/content/`. Homepage hero art, the three partner storefront illustrations and the classifieds illustration remain local. Navigation glyphs and explicit demo imagery are not catalog photos.
 
@@ -26,6 +27,10 @@ Live product photos (including groups, unit views and combos) come from the API.
 - API responses expose `imagePath` only, never image bytes.
 - A legacy cover is a fallback only for the default or only sale unit, not a different package. Removed/replaced files owned by the upload service are removed only when no Product or ProductUnit still references them. Seed assets are not deleted.
 - Combo images are composed from the current images of their component products; Combo has no independent image path.
+
+## Recovering a missing photo
+
+A missing UUID-named file cannot be recovered from its database path alone. Do not reset the database or create another product/Combo. Restore the exact file from the media backup at the same relative path, or upload the correct original photo in Admin → Sản phẩm → Sửa → Ảnh sản phẩm. The existing upload endpoint updates the product and its default unit together; the existing Combo automatically derives the new image. Independent sale-unit photos are not substituted. If the old file was removed from Git, restoring the old tracked artwork alone does not change the database reference to a newer missing UUID file.
 
 ## Category image storage
 

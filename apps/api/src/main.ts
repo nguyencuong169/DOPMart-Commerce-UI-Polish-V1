@@ -80,7 +80,9 @@ async function bootstrap(){
   const immutable=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(?:webp|png|jpe?g)$/i.test(basename(filePath));
   res.setHeader('Cache-Control',immutable?'public, max-age=604800, immutable':'public, max-age=0, must-revalidate');
  };
- app.useStaticAssets(new ProductImageStorage().root,{prefix:'/uploads/products/',dotfiles:'ignore',setHeaders:uploadHeaders});
+ // Existing URLs are stable. Prefer persistent uploads, then read-only bundled/legacy artwork.
+ for(const root of new ProductImageStorage().readRoots)
+  app.useStaticAssets(root,{prefix:'/uploads/products/',dotfiles:'ignore',setHeaders:uploadHeaders});
  app.useStaticAssets(new CategoryImageStorage().root,{prefix:'/uploads/categories/',setHeaders:uploadHeaders});
  const contentFolder = [resolve(__dirname,'../../uploads/content'),resolve(__dirname,'../uploads/content')].find(existsSync);
  if(contentFolder)app.useStaticAssets(contentFolder,{prefix:'/uploads/content/',maxAge:0});

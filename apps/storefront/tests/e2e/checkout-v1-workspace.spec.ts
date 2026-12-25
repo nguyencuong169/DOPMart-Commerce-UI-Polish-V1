@@ -162,3 +162,14 @@ for (const width of [390,1024,1440,1920]) {
     await expect(page).toHaveURL(/checkout/);
   });
 }
+
+test('V1 personal checkout saved address uses common select',async({page})=>{
+ await page.setViewportSize({width:390,height:900});await setup(page);
+ await page.goto('/checkout?ui=v1');
+ const dropdown=page.getByRole('button',{name:/^Địa chỉ đã lưu:/});
+ await dropdown.click();
+ await page.getByRole('option',{name:'Bàn A12 · Tầng 3'}).click();
+ await expect(page.locator('#chk-name')).toHaveValue('Nguyễn Minh Anh');
+ await expect(page.locator('#chk-street')).toHaveValue('Bàn A12 · Tầng 3');
+ await expect(dropdown).toHaveAccessibleName(/Bàn A12/);
+});

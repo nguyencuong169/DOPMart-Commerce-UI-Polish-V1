@@ -4120,13 +4120,7 @@
 #account-view .v1-wish-listing .customer26-wishlist-heading > div:first-child { min-width:0; }
 #account-view .v1-wish-listing .v1-wish-tools { display:flex; flex:none; align-items:center; gap:6px; }
 #account-view .v1-wish-listing .v1-wish-tools .dop-select { width:auto; }
-#account-view .v1-wish-listing .v1-wish-tools .dop-select-trigger {
-  width:auto; min-height:40px; padding:0 9px; background:var(--commerce-paper);
-  border:1px solid var(--commerce-line); border-radius:8px; font-size:13px; white-space:nowrap;
-}
-#account-view .v1-wish-listing .v1-wish-tools .is-active .dop-select-trigger {
-  color:var(--commerce-action-hover); background:var(--commerce-action-soft);
-}
+
 #account-view .v1-wish-listing .v1-wish-search-actions {
   display:flex; align-items:center; gap:8px; margin:8px 0 14px;
 }
@@ -4194,13 +4188,12 @@
 
 /* Compact account navigation and order status controls for V1. */
 .account-menu-toggle,
-.orders-status-select {
+#orders-view .orders-status-select {
   display: none;
 }
 
 @media (max-width: 959px) {
-  :is(.customer26, .seller-page) .account-menu-toggle,
-  .customer26 .orders-status-select {
+  :is(.customer26, .seller-page) .account-menu-toggle {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -4214,7 +4207,7 @@
     font-weight: 650;
     cursor: pointer;
   }
-  .customer26 .orders-status-select { width: 100%; }
+  #orders-view .orders-status-select { display: grid; width: 100%; }
   :is(.customer26, .seller-page) .account-menu-toggle {
     margin-inline: var(--commerce-page-gutter);
     width: calc(100% - 2 * var(--commerce-page-gutter));
@@ -4236,7 +4229,7 @@
   }
   :is(.customer26, .seller-page) .account-menu-toggle[aria-expanded="false"] + .customer26-nav,
   .customer26 .orders-status-select + .customer26-filters { display: none; }
-  :is(.customer26, .seller-page) :is(.account-menu-toggle, .orders-status-select):focus-visible {
+  :is(.customer26, .seller-page) .account-menu-toggle:focus-visible {
     outline: 2px solid var(--commerce-focus);
     outline-offset: 2px;
   }
