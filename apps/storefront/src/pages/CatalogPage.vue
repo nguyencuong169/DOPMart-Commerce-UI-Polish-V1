@@ -480,7 +480,9 @@ async function removeV1Filter(change: Partial<CatalogFilters>) {
                 :class="{'is-empty': !v1CategoryCounts[item.id]}" @click="category(item.id)">{{ item.name }}</button>
             </div>
             <DopSelect class="v1-catalog-category-menu v1-select-toolbar" label="Danh mục" trigger-text="Danh mục" :show-label="false"
-              :model-value="catalog.category" :options="categorySelectOptions" @change="category(String($event))" />
+              :model-value="catalog.category" :options="categorySelectOptions" :active="catalog.category !== 'all'" @change="category(String($event))">
+              <template #trigger-icon><LayoutGrid class="v1-catalog-category-icon" :size="16" aria-hidden="true" /></template>
+            </DopSelect>
             <div class="v1-catalog-controls">
               <DopSelect class="v1-catalog-sort v1-select-toolbar" label="Sắp xếp" trigger-text="Sắp xếp" :show-label="false"
                 :model-value="catalog.sort" :options="sortSelectOptions" :active="catalog.sort !== 'popular'"

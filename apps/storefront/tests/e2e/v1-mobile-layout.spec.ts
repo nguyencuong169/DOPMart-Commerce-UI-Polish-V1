@@ -107,9 +107,32 @@ for (const width of [320,390,430]) {
     await expect(page.getByText('Không có gian hàng khớp với tìm kiếm hoặc bộ lọc.')).toBeVisible();
     await filters.first().click();
     await expect(page.getByRole('heading',{name:store.name})).toBeVisible();
+    await page.goto('/products?ui=v1');
+    const category=page.getByRole('button',{name:/^Danh mục:/});
+    await expect(category).toBeVisible();
+    expect((await inside(page,category)).width).toBeGreaterThanOrEqual(44);
+    expect((await inside(page,category)).height).toBeGreaterThanOrEqual(44);
+    await expect(category.locator('.v1-catalog-category-icon')).toBeVisible();
+    await expect(category.locator('span')).toBeHidden();
+    await category.click();
+    await expect(page.getByRole('listbox',{name:'Danh mục'})).toBeVisible();
+    await page.keyboard.press('Escape');
+    await page.goto('/product?id='+product.id+'&ui=v1');
+    await expect(page.getByRole('heading',{name:product.name,exact:true})).toBeVisible();
+    for(const button of await page.locator('.pdp25-quantity-row .purchase-quantity button').all()){
+      const box=await inside(page,button);
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+    }
     await page.goto('/cart?ui=v1');
+    await expect(page.getByRole('button',{name:'Tạo nhóm',exact:true})).toBeVisible();
     const label=page.locator('.cart25-item-check').first();await expect(label).toBeVisible();
     const hit=await inside(page,label);expect(hit.width).toBeGreaterThanOrEqual(44);expect(hit.height).toBeGreaterThanOrEqual(44);
+    for(const button of await page.locator('.cart25-quantity .purchase-quantity button').all()){
+      const box=await inside(page,button);
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+    }
     const checkbox=label.getByRole('checkbox');await expect(checkbox).toBeChecked();
     await label.click({position:{x:3,y:3}});await expect(checkbox).not.toBeChecked();
     await label.click({position:{x:3,y:3}});await expect(checkbox).toBeChecked();
@@ -211,5 +234,25 @@ test('V1 tablet and desktop retain account main gutters',async({page})=>{
     expect(rect.x).toBeGreaterThan(0);
     expect(rect.width).toBeLessThan(width);
     await expect(page.locator('footer#about-dop')).toBeVisible();
+  }
+});
+
+test('V1 narrow product shelf reserves the same price/action rows with and without cart quantity', async ({page}) => {
+  await page.setViewportSize({width:390,height:844});
+  await fixture(page);
+  const other = {...product,id:'qa-second-product',name:'Món thứ hai',oldPrice:undefined,price:15000};
+  await page.route('**/api/products',route=>route.fulfill({json:[product,other]}));
+  await page.goto('/products?ui=v1');
+  const cards=page.locator('#catalog-results .product-card.commerce-product-card');
+  await expect(cards).toHaveCount(2);
+  await expect(cards.locator('.card-qty-stepper')).toHaveCount(1);
+  await expect(cards.locator('.cart-add-btn')).toHaveCount(1);
+  const rows=await cards.evaluateAll(elements=>elements.map(el=>getComputedStyle(el).gridTemplateAreas));
+  expect(rows).toEqual(['"visual" "copy" "price" "action"','"visual" "copy" "price" "action"']);
+  const [a,b]=await Promise.all([cards.nth(0).locator('.price-col').boundingBox(),cards.nth(1).locator('.price-col').boundingBox()]);
+  expect(Math.abs(a!.y-b!.y)).toBeLessThanOrEqual(2);
+  for (const button of await cards.locator('.card-qty-stepper button,.cart-add-btn').all()){
+    const box=await inside(page,button);
+    expect(box.height).toBeGreaterThanOrEqual(44);
   }
 });

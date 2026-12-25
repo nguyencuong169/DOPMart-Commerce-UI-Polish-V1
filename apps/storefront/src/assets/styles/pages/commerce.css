@@ -3577,7 +3577,6 @@
     height: 44px;
     min-height: 44px;
     border-radius: 9999px;
-    background: var(--commerce-neutral);
     border: 0;
     padding: 0;
   }
@@ -4462,6 +4461,7 @@
   #checkout-view.checkout-v1 .checkout25-heading { margin-bottom:11px; }
   #checkout-view.checkout-v1 .checkout25-order-item { grid-template-columns:56px minmax(0,1fr) auto; }
   #checkout-view.checkout-v1 .checkout25-order-image { width:56px; height:56px; }
+  #checkout-view.checkout-v1 .checkout-v1-summary:has(.purchase-action-bar) .checkout-v1-costs .summary-total-row { display:none; }
 }
 @media (min-width:960px) and (max-height:850px) {
   /* Leave room for the breadcrumb and step bar on short desktop screens.

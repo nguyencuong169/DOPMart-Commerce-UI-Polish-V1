@@ -1178,6 +1178,47 @@ h6 {
   .purchase-quantity {
     grid-template-columns: 44px 28px 44px;
   }
+  :is(#cart-view .cart25-quantity,#pdp-view .pdp25-quantity-row) .purchase-quantity {
+    grid-template-columns: 44px 22px 44px;
+    align-items:center;
+    position:relative;
+    isolation:isolate;
+    background:transparent;
+    overflow:visible;
+    min-height:44px;
+  }
+  :is(#cart-view .cart25-quantity,#pdp-view .pdp25-quantity-row) .purchase-quantity::before {
+    content:"";
+    position:absolute;
+    inset:6px 5px;
+    border:1px solid var(--commerce-line);
+    border-radius:9999px;
+    background:var(--commerce-neutral);
+    z-index:-1;
+    pointer-events:none;
+  }
+  :is(#cart-view .cart25-quantity,#pdp-view .pdp25-quantity-row) .purchase-quantity button {
+    display:grid;
+    place-items:center;
+    position:relative;
+    isolation:isolate;
+    background:transparent;
+  }
+  :is(#cart-view .cart25-quantity,#pdp-view .pdp25-quantity-row) .purchase-quantity button::before {
+    content:"";
+    position:absolute;
+    width:clamp(25px,7.5vw,32px);
+    height:clamp(25px,7.5vw,32px);
+    border-radius:50%;
+    background:var(--commerce-paper);
+    z-index:-1;
+  }
+  :is(#cart-view .cart25-quantity,#pdp-view .pdp25-quantity-row) .purchase-quantity button:last-child:not(:disabled) {
+    color:var(--commerce-paper);
+  }
+  :is(#cart-view .cart25-quantity,#pdp-view .pdp25-quantity-row) .purchase-quantity button:last-child:not(:disabled)::before {
+    background:var(--commerce-action);
+  }
   .purchase-quantity button {
     width: 44px;
     height: 44px;

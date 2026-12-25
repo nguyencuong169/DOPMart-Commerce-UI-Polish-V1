@@ -1976,6 +1976,7 @@
   content:""; position:absolute; inset:auto 9px 0; height:2px; border-radius:999px; background:var(--commerce-action);
 }
 #catalog-view .v1-catalog-tools .v1-catalog-category-menu { display:none; }
+#catalog-view .v1-catalog-category-icon { display:none; }
 #catalog-view .v1-catalog-tools .dop-select { width:auto; inline-size:auto; flex:none; }
 #catalog-view .v1-catalog-tools .dop-select-trigger {
   display:inline-flex; justify-content:center; min-height:38px; inline-size:auto;
@@ -2030,7 +2031,7 @@
 }
 @container (max-width:540px) {
   #catalog-view.v1-catalog-unified .v1-catalog-toolbar { min-height:60px; gap:0 4px; margin-bottom:9px; }
-  #catalog-view.v1-catalog-unified .v1-catalog-toolbar .catalog-heading-group h1 { font-size:clamp(14px,4vw,17px); }
+  #catalog-view.v1-catalog-unified .v1-catalog-toolbar .catalog-heading-group h1 { font-size:clamp(17px,4.6vw,20px); }
   .v1-catalog-tools { gap:2px; }
   .v1-catalog-controls { gap:0; padding:0; border:0; }
   #catalog-view .v1-catalog-controls :is(.dop-select-trigger,.v1-catalog-filter-toggle) {
@@ -2039,8 +2040,10 @@
   #catalog-view .v1-catalog-sort .dop-select-trigger > :is(span,svg:last-child),.v1-catalog-filter-toggle > span { display:none; }
   #catalog-view .v1-catalog-sort .dop-select-trigger > svg:first-child {display:block;}
   .v1-catalog-filter-toggle small { position:absolute; inset:1px 1px auto auto; }
-  #catalog-view .v1-catalog-tools .v1-catalog-category-menu .dop-select-trigger { padding-inline:4px; gap:2px; min-height:44px; font-size:12px; border-color:transparent; }
-  .v1-catalog-category-menu .dop-select-trigger svg { width:11px; }
+  #catalog-view .v1-catalog-tools .v1-catalog-category-menu .dop-select-trigger { width:44px; inline-size:44px; min-width:44px; min-height:44px; padding:0; border-color:transparent; }
+  #catalog-view .v1-catalog-category-menu .dop-select-trigger > :is(span,svg:last-child) { display:none; }
+  #catalog-view .v1-catalog-category-icon { display:block; }
+  .v1-catalog-applied button { min-height:44px; }
 }
 @media (max-width:767px) {
   #catalog-view.v1-catalog-unified {

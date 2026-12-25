@@ -59,6 +59,11 @@
 #cart-view.cart-workspace .cart-empty-panel ~ .cart-group-entry .cart-group-cta:hover:not(:disabled) { background: var(--commerce-action-soft); }
 @media (max-width: 767px) {
   #cart-view.cart-workspace .cart-empty-panel .commerce29-state-title { grid-row: 1 / span 2; }
+  #cart-view.cart-workspace .cart-group-entry { padding: 10px 12px; gap: 4px; }
+  #cart-view.cart-workspace .cart-group-intro { gap: 8px; }
+  #cart-view.cart-workspace .cart-group-emblem { width: 36px; height: 36px; }
+  #cart-view.cart-workspace .cart-group-info h2 { font-size: 16px; }
+  #cart-view.cart-workspace .cart-group-info p { font-size: 12px; line-height: 1.4; text-wrap: pretty; }
 }
 
 #cart-view.cart-workspace .cart-unavailable .purchase-panel-heading { margin: 0 0 8px; }
