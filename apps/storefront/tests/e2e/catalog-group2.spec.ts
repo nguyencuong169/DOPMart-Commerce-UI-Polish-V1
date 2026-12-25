@@ -117,7 +117,7 @@ test('the home category tile for Ưu đãi opens the deals page', async ({ page 
 });
 
 test('All products adapts its columns but keeps a stable 24-product page', async ({ page }) => {
-  for (const [width, expectedColumns] of [[390, 2], [768, 3], [1100, 4], [1279, 4], [1280, 4], [1366, 5], [1440, 6], [1720, 6], [2048, 6], [2560, 6]] as const) {
+  for (const [width, expectedColumns] of [[390, 2], [768, 3], [1100, 4], [1279, 4], [1280, 5], [1366, 5], [1440, 5], [1720, 5], [2048, 5], [2560, 5]] as const) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/products');
     await expect(page.locator('#catalog-view .commerce-product-card')).toHaveCount(24);
@@ -139,5 +139,53 @@ test('the loading skeleton shows one page of placeholders', async ({ page }) => 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/products');
   await expect(page.locator('#catalog-view .commerce27-card-skeleton')).toHaveCount(24);
+  expect(await columns(page)).toBe(5);
   await expect(page.locator('#catalog-view .commerce-product-card:not(.commerce27-card-skeleton)').first()).toBeVisible();
+});
+
+
+test('wide V1 catalog matches the PDP recommendation card and centers partial rows', async ({ page }) => {
+  const grid = page.locator('#catalog-results .product-grid.commerce-adaptive-grid');
+  for (const width of [1280, 1440, 1920, 2560]) {
+    await page.setViewportSize({width, height:900});
+    await page.goto('/products?category=snacks');
+    await expect(grid.locator('.commerce-product-card')).toHaveCount(20);
+    const listCard = await grid.locator('.commerce-product-card').first().boundingBox();
+    const listMedia = await grid.locator('.product-media').first().boundingBox();
+    expect(await columns(page)).toBe(5);
+    const gap = await grid.evaluate(el=>getComputedStyle(el).columnGap);
+    await page.route('**/api/products/poca-1', route => route.fulfill({json:products[0]}));
+    await page.goto('/product?id=poca-1');
+    const carousel = page.locator('.pdp211-related-carousel');
+    const related = carousel.locator('.commerce-product-card').first();
+    await expect(related).toBeVisible();
+    const relatedCard = await related.boundingBox();
+    const relatedMedia = await related.locator('.product-media').boundingBox();
+    expect(Math.abs(listCard!.width-relatedCard!.width)).toBeLessThan(3);
+    expect(Math.abs(listMedia!.height-relatedMedia!.height)).toBeLessThan(2);
+    expect(await carousel.evaluate(el=>getComputedStyle(el).columnGap)).toBe(gap);
+    await page.unroute('**/api/products/poca-1');
+  }
+
+  let count = 24;
+  await page.route('**/api/products', route=>route.fulfill({json:products.slice(0,count)}));
+  for (const width of [1280, 1440, 1920]) {
+    await page.setViewportSize({width,height:900});
+    for (count of [1, 2, 6, 24]) {
+      await page.goto('/products');
+      await expect(grid.locator('.commerce-product-card')).toHaveCount(count);
+      const positions = await grid.evaluate(el=>{
+        const bounds = el.getBoundingClientRect();
+        const cards = [...el.querySelectorAll('.commerce-product-card')].map(c=>c.getBoundingClientRect());
+        const lastY = cards.at(-1)!.top;
+        const row = cards.filter(c=>Math.abs(c.top-lastY)<1);
+        return {left:row[0].left-bounds.left,right:bounds.right-row.at(-1)!.right,
+          row:row.length,width:cards[0].width, lastWidth:row[0].width};
+      });
+      expect(positions.row).toBe(count%5 || 5);
+      expect(Math.abs(positions.left-positions.right)).toBeLessThan(3);
+      expect(Math.abs(positions.width-positions.lastWidth)).toBeLessThan(2);
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    }
+  }
 });

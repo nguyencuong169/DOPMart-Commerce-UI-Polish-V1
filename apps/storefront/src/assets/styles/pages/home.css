@@ -598,12 +598,6 @@
   line-height: 1.5;
 }
 
-@media (min-width: 768px) {
-  #storefront-view.commerce-home .commerce-product-card:not(.commerce-combo-card) .product-media {
-    padding: 4px;
-  }
-}
-
 #storefront-view.commerce-home :is(#categories-bar, .commerce-shelf) .section-heading::before {
   content: "";
   display: inline-block;

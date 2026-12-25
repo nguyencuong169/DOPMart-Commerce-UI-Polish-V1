@@ -64,7 +64,7 @@ test('Combo cards keep a visible frame across home, catalog and deals', async ({
   }
 });
 
-test('responsive browsing grids reserve one fewer track for bundles', async ({page}) => {
+test('V1 ordinary browsing rails use five wide cards; combo geometry stays independent', async ({page}) => {
   const ordinary = Array.from({length:8}, (_, i) => item('shelf-'+i, 'Món ưu đãi '+i, {
     oldPrice: 18000, homeShelf: 'sale',
   }));
@@ -80,11 +80,17 @@ test('responsive browsing grids reserve one fewer track for bundles', async ({pa
   await page.goto('/');
   await expect(page.locator('#sale-shelf .home-deals-tiles .commerce-product-card').first()).toBeVisible();
   // Home deals preview whole rows only: never a lone offer on a second row.
-  for (const [width, deals, combo, visible] of [[390,2,0,4],[768,3,2,6],[1280,4,3,4],[1366,5,4,5],[1440,6,5,6],[2048,6,5,6]] as const) {
+  for (const [width, deals, combo, visible] of [[390,2,0,4],[768,3,2,6],[1280,5,3,5],[1366,5,4,5],[1440,5,5,5],[2048,5,5,5]] as const) {
     await page.setViewportSize({width,height:900});
     expect(await columns('#sale-shelf .home-deals-tiles'), 'home deals at '+width).toBe(deals);
     await expect(page.locator('#sale-shelf .home-deals-tiles .commerce-product-card:visible')).toHaveCount(visible);
-    if (combo) expect(await columns('#combo-shelf .commerce-combo-grid'), 'home combo at '+width).toBe(combo);
+    if (combo) {
+      const firstRow = await page.locator('#combo-shelf .commerce-combo-grid > .commerce-combo-card:visible').evaluateAll(cards => {
+        const top=cards[0].getBoundingClientRect().top;
+        return cards.filter(card=>Math.abs(card.getBoundingClientRect().top-top)<2).length;
+      });
+      expect(firstRow, 'home combo at '+width).toBe(combo);
+    }
     expect(await noOverflow()).toBe(true);
   }
   for (const [path, productGrid, comboGrid] of [
@@ -95,7 +101,7 @@ test('responsive browsing grids reserve one fewer track for bundles', async ({pa
     await expect(page.locator(comboGrid+' .commerce-combo-card').first()).toBeVisible();
     for (const [width, expected] of matrix) {
       await page.setViewportSize({width,height:900});
-      expect(await columns(productGrid), path+' at '+width).toBe(expected);
+      expect(await columns(productGrid), path+' at '+width).toBe(width >= 1280 ? 5 : expected);
       expect(await columns(comboGrid), path+' combo at '+width).toBe(expected-1);
       expect(await noOverflow()).toBe(true);
     }
@@ -113,7 +119,7 @@ test('responsive browsing grids reserve one fewer track for bundles', async ({pa
     for (const [width, expected] of matrix) {
       await page.setViewportSize({width,height:900});
       const label = (suffix || 'all products')+' at '+width;
-      expect(await columns(selector), label).toBe(expected-Number(isCombo));
+      expect(await columns(selector), label).toBe(isCombo ? expected-1 : width >= 1280 ? 5 : expected);
       expect(await noOverflow(), label).toBe(true);
       if (width >= 1440) {
         const panel = page.locator('#catalog-view .v1-catalog-panel');
@@ -123,7 +129,7 @@ test('responsive browsing grids reserve one fewer track for bundles', async ({pa
         expect(menu.y+menu.height, label+' tools above results').toBeLessThan(tile.y);
         if (!isCombo) {
           const media = (await card.locator('.product-media').boundingBox())!;
-          expect(Math.abs(media.width-media.height), label+' proportional packshot').toBeLessThan(2);
+          expect(Math.abs(media.height-Math.min(200,Math.max(164,width*.13))), label+' shared recommendation stage height').toBeLessThan(2);
           if (width === 2048) expect(tile.width, label+' fluid card').toBeGreaterThan(previousWideCard);
         }
         previousWideCard = tile.width;

@@ -1799,8 +1799,8 @@
 .commerce-product-card .product-media,
 .commerce-product-card.commerce-combo-card .product-media {
   width: 100%;
-  height: clamp(164px, 13vw, 200px);
-  min-height: clamp(164px, 13vw, 200px);
+  height: var(--v1-card-media-height, clamp(164px, 13vw, 200px));
+  min-height: var(--v1-card-media-height, clamp(164px, 13vw, 200px));
   aspect-ratio: auto;
   padding: 10px;
   box-sizing: border-box;
@@ -2152,7 +2152,7 @@
   }
 }
 
-@media (min-width: 1200px) and (max-width: 1719px) {
+@media (min-width: 1200px) and (max-width: 1279px) {
   .storefront-layout #storefront-view.commerce-home .commerce28-grid:not(.commerce-combo-grid) > .product-card:nth-child(n+6) {
     display: none;
   }

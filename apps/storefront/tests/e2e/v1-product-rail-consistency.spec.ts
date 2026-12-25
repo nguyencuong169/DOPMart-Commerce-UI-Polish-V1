@@ -1,0 +1,103 @@
+import { expect, test, type Page } from '@playwright/test';
+import type { Product } from '../../src/types';
+
+const rows:Product[] = Array.from({length:30},(_,i)=>({
+  id:'rail-'+i,name:'Món DOP '+i,category:i<18?'snacks':i<24?'drinks':'candy',price:10000,oldPrice:i<6?13000:null,
+  badge:'',isNew:i>=6&&i<12,isFeatured:false,homeShelf:i<6?'sale':i<12?'new':i<18?'best':null,
+  bestSellerRank:i>=12&&i<18?i-11:null,salesRank:i>=12&&i<18?i-11:null,
+  brand:'DOP',desc:'',unit:'Gói 60g',origin:'',shelfLife:'',calories:'',sugar:'',sodium:'',protein:'',
+  inventory:{quantity:12,availableQuantity:12},imagePath:'uploads/products/fixture/rail.webp',
+  units:[{id:'u-'+i,productId:'rail-'+i,name:'Gói 60g',multiplier:1,price:10000,oldPrice:i<6?13000:null,
+    imagePath:'uploads/products/fixture/rail.webp',isDefault:true,sortOrder:0}],
+}));
+
+async function setup(page:Page) {
+  let hasCart=false;
+  await page.addInitScript((ids)=>{
+    localStorage.setItem('dop_customer_access_token','rail-fixture');
+    sessionStorage.setItem('dop_v28_discovery',JSON.stringify({viewed:ids,queries:[]}));
+    const original=window.fetch.bind(window);
+    window.fetch=(input,init)=>{
+      if(!new URL(input instanceof Request?input.url:String(input),location.href).pathname.endsWith('/events')) return original(input,init);
+      return Promise.resolve(new Response(new ReadableStream({start(c){c.enqueue(new TextEncoder().encode('data: {"kind":"sync"}\n\n'));}}),{headers:{'Content-Type':'text/event-stream'}}));
+    };
+  },rows.slice(18,24).map(row=>row.id));
+  await page.route('**/api/**', route=>{
+    const path=new URL(route.request().url()).pathname;
+    let json:unknown=[];
+    if(path==='/api/products') json=rows;
+    else if(path.startsWith('/api/products/')) json=rows.find(row=>row.id===path.split('/').at(-1));
+    else if(path==='/api/categories') json=[{id:'snacks',name:'Snack'},{id:'drinks',name:'Đồ uống'},{id:'candy',name:'Bánh kẹo'},{id:'combo',name:'Combo'}];
+    else if(path==='/api/commerce/profile') json={id:'rail-customer',name:'Khách kiểm thử',email:'rail@example.test'};
+    else if(path==='/api/commerce/wishlist') json=rows.slice(0,8).map(row=>({productId:row.id}));
+    else if(path==='/api/commerce/cart'&&hasCart) json=[{id:'line',productId:rows[0].id,unitId:'u-0',
+      unitName:'Gói 60g',unitMultiplier:1,unitPrice:10000,quantity:1,availableUnitStock:12,product:rows[0]}];
+    else if(path==='/api/partner-stores') json=[{id:'demo-rail',name:'Gian hàng kiểm thử',tagline:'Món ngon',
+      themeTone:'green',status:'ACTIVE',dailyHours:null,availability:'open',isOpenNow:true,
+      activeProductCount:8,inStockProductCount:8,availableProductCount:8,previewProducts:rows.slice(24)}];
+    return route.fulfill({json});
+  });
+  await page.route('**/uploads/products/fixture/**',route=>route.fulfill({contentType:'image/svg+xml',
+    body:'<svg xmlns="http://www.w3.org/2000/svg" width="60" height="90"><rect width="60" height="90"/></svg>'}));
+  await page.emulateMedia({reducedMotion:'reduce'});
+  return ()=>{hasCart=true;};
+}
+
+async function measure(page:Page, selector:string) {
+  const grid=page.locator(selector).first();
+  await expect(grid.locator('.commerce-product-card:visible').first()).toBeVisible();
+  return grid.evaluate(el=>{
+    const styles=getComputedStyle(el), bounds=el.getBoundingClientRect();
+    const cards=[...el.querySelectorAll<HTMLElement>('.commerce-product-card')].filter(c=>c.getBoundingClientRect().width>0);
+    const first=cards[0].getBoundingClientRect(), media=cards[0].querySelector('.product-media')!.getBoundingClientRect();
+    const row=cards.filter(c=>{const r=c.getBoundingClientRect();return Math.abs(r.top-first.top)<2&&r.right<=bounds.right+3;});
+    return {rail:bounds.width,width:first.width,media:media.height,gap:parseFloat(styles.columnGap),
+      firstRow:row.length,total:cards.length,scrollWidth:document.documentElement.scrollWidth,viewport:innerWidth};
+  });
+}
+
+test('V1 full product shelves share 5-card gap and media; smaller rails never overflow',async({page})=>{
+  const fillCart=await setup(page);
+  for(const width of [1440,1920,390]){
+    await page.setViewportSize({width,height:900});
+    await page.goto('/products');
+    const ref=await measure(page,'#catalog-results .commerce-adaptive-grid');
+    expect(ref.firstRow).toBe(width>=1280?5:2);
+    let lastPath='/products';
+    for(const [path,selector,min] of [
+      ['/','#new-shelf .commerce-adaptive-grid',4],
+      ['/','#sale-shelf .commerce-adaptive-grid',4],
+      ['/','#best-shelf .commerce-adaptive-grid',4],
+      ['/','#personal-shelf .commerce-adaptive-grid',4],
+      ['/','#storefront-view .commerce28-home-recent .commerce-adaptive-grid',4],
+      ['/deals','#deals-hot-grid',6],
+      ['/product?id=rail-0','.pdp211-related-carousel',5],
+      ['/product?id=rail-0','#pdp-view [data-discovery="recent"] .commerce-adaptive-grid',4],
+      ['/cart','#cart-view [data-discovery="suggested"] .commerce-adaptive-grid',8],
+      ['/account?tab=overview','#account-view .customer26-grid.commerce-adaptive-grid',4],
+      ['/account?tab=wishlist','#account-view .v1-wish-listing .commerce-adaptive-grid',8],
+      ['/partner-stores','.market-v1 .pm1-cards',4],
+    ] as const){
+      if(path!==lastPath){await page.goto(path,{waitUntil:'domcontentloaded'});lastPath=path;}
+      const g=await measure(page,selector);
+      expect(g.total,selector).toBeGreaterThanOrEqual(Math.min(min,width===390?4:min));
+      expect(g.scrollWidth,selector).toBeLessThanOrEqual(g.viewport);
+      if(width>=1280){
+        expect(g.firstRow,selector).toBeLessThanOrEqual(5);
+        if(g.rail>=1000&&g.total>=5){
+          expect(g.firstRow,selector).toBe(5);
+          expect(g.gap,selector).toBe(16);
+          expect(Math.abs(g.media-ref.media),selector).toBeLessThan(2);
+          expect(Math.abs(g.width-(g.rail-4*g.gap)/5),selector).toBeLessThan(4);
+        }
+      }
+    }
+  }
+  fillCart();
+  await page.setViewportSize({width:1920,height:900});
+  await page.goto('/cart');
+  const cross=await measure(page,'.cart-cross-sell-carousel');
+  expect(cross.firstRow).toBe(5);
+  expect(cross.gap).toBe(16);
+  expect(cross.total).toBeGreaterThan(5);
+});
