@@ -55,3 +55,6 @@
 
 /* Desktop width and short-height refinement. */
 @import "./pages/desktop-layout.css";
+
+/* V1 targeted UX and accessibility refinements. */
+@import "./pages/ux-pro-polish.css";

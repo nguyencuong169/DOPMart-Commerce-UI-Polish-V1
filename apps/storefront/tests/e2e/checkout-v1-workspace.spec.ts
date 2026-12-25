@@ -188,6 +188,13 @@ for(const {width,height} of [{width:1366,height:768},{width:1024,height:600}]) t
   await expect(summary.locator('.purchase-estimate')).toBeHidden();
   await expect(body).toHaveCSS('overflow-y','auto');
   expect(await body.evaluate(e=>e.scrollHeight>e.clientHeight)).toBe(true);
+  await expect(body).toHaveAttribute('tabindex','0');
+  await expect(body).toHaveAccessibleName('Chi tiết đơn hàng và ưu đãi');
+  await body.focus();
+  await expect(body).toBeFocused();
+  await body.evaluate(e=>{e.scrollTop=0});
+  await page.keyboard.press('ArrowDown');
+  await expect.poll(()=>body.evaluate(e=>e.scrollTop)).toBeGreaterThan(0);
   function visibleInViewport(){return rail.evaluate(el=>{const r=el.getBoundingClientRect();return r.y>=0&&r.bottom<=innerHeight+1})}
   await expect.poll(visibleInViewport).toBe(true);
   const retry=summary.getByRole('button',{name:'Kiểm tra tổng tiền'});

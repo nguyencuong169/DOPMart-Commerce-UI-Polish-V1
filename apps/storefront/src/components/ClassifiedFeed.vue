@@ -921,7 +921,7 @@ function askDelete(post: Classified) {
               <button ref="primaryPostButton" type="button" class="cf-btn cf-btn--solid cf-bar-post" aria-label="Đăng bài" @click="openForm()"><ImagePlus :size="18" aria-hidden="true" /><span>Đăng bài</span></button>
             </div>
           </div>
-          <ul ref="channelList" class="cf-cats" role="group" aria-label="Lọc theo chuyên mục">
+          <ul ref="channelList" class="cf-cats" :role="v1Board ? 'list' : 'group'" aria-label="Lọc theo chuyên mục">
             <li v-if="tagFilter">
               <button type="button" class="cf-cat cf-cat--tag" :aria-label="`Bỏ lọc #${tagFilter}`" @click="tagFilter = ''">#{{ tagFilter }}<X :size="14" aria-hidden="true" /></button>
             </li>
@@ -951,7 +951,7 @@ function askDelete(post: Classified) {
           <ul>
             <li v-for="r in stories" :key="r.author">
               <button type="button" class="cf-story" :aria-pressed="authorFilter === r.author" :aria-label="`Xem bài của ${r.author}`" @click="pickAuthor(r.author)">
-                <span class="cf-story-ring"><span class="cf-avatar" :data-tone="authorTone(r.author)">{{ initial(r.author) }}</span></span>
+                <span class="cf-story-ring" :aria-hidden="v1Board ? true : undefined"><span class="cf-avatar" :data-tone="authorTone(r.author)">{{ initial(r.author) }}</span></span>
                 <span class="cf-story-name" :title="r.author">{{ storyName(r.author) }}</span>
               </button>
             </li>

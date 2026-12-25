@@ -64,6 +64,24 @@ import CheckoutSummary from "../components/common/CheckoutSummary.vue";
 const router = useRouter();
 const v2 = __STOREFRONT_DESIGN__ !== "v1";
 const v3 = __STOREFRONT_DESIGN__ === "v3";
+const summaryBody = ref<HTMLElement|null>(null);
+const summaryScrollable = ref(false);
+watch(summaryBody, (element, _, cleanup) => {
+  if (v2 || !element) { summaryScrollable.value = false; return; }
+  const measure = () => {
+    summaryScrollable.value = getComputedStyle(element).overflowY === 'auto' && element.scrollHeight > element.clientHeight + 1;
+  };
+  const resize = new ResizeObserver(measure);
+  const observeChildren = () => {
+    resize.disconnect(); resize.observe(element);
+    for (const child of Array.from(element.children)) resize.observe(child);
+    measure();
+  };
+  const mutations = new MutationObserver(observeChildren);
+  mutations.observe(element,{childList:true,subtree:true,characterData:true});
+  observeChildren();
+  cleanup(() => { resize.disconnect(); mutations.disconnect(); summaryScrollable.value = false; });
+}, {flush:'post'});
 const sellerCommerce = !v2 || v3;
 const supportsPrepaid = __STOREFRONT_DESIGN__ !== "v2";
 const usePrepaid = ref(supportsPrepaid && checkoutDraft.usePrepaid === true);
@@ -979,7 +997,9 @@ async function submit() {
               <p :class="{ 'sr-only': v2 }">{{ selectedCount }} sản phẩm</p>
             </div>
           </div>
-          <div class="checkout-v1-summary-body" :style="v2 ? { display: 'contents' } : undefined">
+          <div ref="summaryBody" class="checkout-v1-summary-body" :style="v2 ? { display: 'contents' } : undefined"
+            :tabindex="summaryScrollable ? 0 : undefined" :role="summaryScrollable ? 'region' : undefined"
+            :aria-label="summaryScrollable ? 'Chi tiết đơn hàng và ưu đãi' : undefined">
           <div class="checkout25-order-list">
             <template v-for="sellerGroup in sellerGroups" :key="sellerGroup.storeId ? 'seller:' + sellerGroup.storeId : 'dop'">
               <h3 v-if="sellerGroup.name" class="market-seller-group" :data-store-id="sellerGroup.storeId ?? ''">

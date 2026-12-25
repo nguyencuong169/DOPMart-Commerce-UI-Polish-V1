@@ -59,7 +59,7 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
 <div class="seller-console" :aria-busy="loading || saving">
     <SellerRulesDialog notice-board ref="rulesDialog" :ready="Boolean(data) && !loading && !needsRefresh" :registered="Boolean(shop)" />
     <SellerDiscardDialog :open="Boolean(discardAction)" @keep="keepDraft" @discard="discardDraft" />
-    <SellerWorkspaceHeader :name="shop?.name" :logo="imageUrl(shop?.logoPath, 'logo')"
+    <SellerWorkspaceHeader v1-polish :name="shop?.name" :logo="imageUrl(shop?.logoPath, 'logo')"
       :status="shop?.status" :paused="shop?.ownerPaused" :can-operate="canOperate" :can-see-orders="canSeeOrders"
       :saving="saving" :active="tab" :pending="queue?.pending ?? 0" @navigate="selectSection" @rules="rulesDialog?.showRules()" />
   <p v-if="error && !desktopEditor" class="seller-error" role="alert">{{ error }}</p>

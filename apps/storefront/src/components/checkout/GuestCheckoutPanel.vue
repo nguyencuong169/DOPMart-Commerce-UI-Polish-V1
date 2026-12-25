@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { formatMoney } from '../../utils/formatMoney';
 import { guestRequest, newGuestKey, pendingGuestKey, guestReceiptKey, plainGuestLines, readGuestAttempt, readGuestReceipt,
   type GuestDisplayLine, type GuestAttempt, type GuestQuote, type GuestReceipt } from '../../utils/guestCheckout';
-const props=defineProps<{rows:GuestDisplayLine[];apiBase:string;ready:boolean}>();
+const props=defineProps<{rows:GuestDisplayLine[];apiBase:string;ready:boolean;v1Rail?:boolean}>();
 const emit=defineEmits<{login:[];back:[];browse:[];purchased:[lines:GuestAttempt['lines']]}>();
 const attempt=ref<GuestAttempt|null>(readGuestAttempt(sessionStorage));
 const key=ref(attempt.value?.key??newGuestKey());
@@ -113,9 +113,9 @@ function leaveReceipt(destination:'back'|'browse'){sessionStorage.removeItem(gue
   <section v-else-if="!rows.length" class="guest-checkout-success">
     <h2>Chưa có món để đặt</h2><button type="button" class="guest-primary" @click="emit('back')">Về giỏ hàng</button>
   </section>
-  <section v-else class="guest-checkout-layout">
+  <section v-else class="guest-checkout-layout" :class="{ 'has-purchase-rail': v1Rail && quote && !partner }">
     <div class="guest-checkout-main">
-      <div class="guest-checkout-banner"><div><p class="guest-kicker">CHECKOUT · ĐẶT NHANH</p><h2>Không cần tài khoản</h2><p>Đặt hàng trong vài thao tác. Đăng nhập để dùng voucher, thẻ và theo dõi đơn.</p></div><button type="button" class="guest-secondary" @click="emit('login')">Đăng nhập</button></div>
+      <div class="guest-checkout-banner"><div><p class="guest-kicker">{{ v1Rail ? 'ĐẶT NHANH' : 'CHECKOUT · ĐẶT NHANH' }}</p><h2>Không cần tài khoản</h2><p>Đặt hàng trong vài thao tác. Đăng nhập để dùng voucher, thẻ và theo dõi đơn.</p></div><button type="button" class="guest-secondary" @click="emit('login')">Đăng nhập</button></div>
       <div v-if="partner" class="guest-checkout-card" role="status"><h2>Món từ gian hàng liên kết</h2><p>Chủ gian hàng tự nhận và giao đơn. Đăng nhập để tiếp tục đúng quy trình của từng gian hàng, hoặc bỏ chọn các món đó.</p><button type="button" class="guest-primary" @click="emit('login')">Đăng nhập để đặt hàng</button></div>
       <form v-else id="guest-order-form" class="guest-checkout-card" @submit.prevent="submit">
         <h2><span class="guest-step">01</span> Hình thức nhận hàng</h2>
@@ -141,7 +141,11 @@ function leaveReceipt(destination:'back'|'browse'){sessionStorage.removeItem(gue
       <div v-if="quote" class="guest-totals"><p><span>Tạm tính</span><b>{{formatMoney(quote.subtotal)}}</b></p><p><span>Phí giao hàng</span><b>0đ</b></p><p class="guest-grand"><span>Tổng thanh toán</span><strong>{{formatMoney(quote.total)}}</strong></p></div>
       <p v-if="quoteError" class="guest-error" role="alert">{{quoteError}} <button type="button" class="guest-secondary" @click="refresh">Kiểm tra lại</button></p>
       <p v-if="error" class="guest-error" role="alert">{{error}}</p>
-      <button v-if="!partner" type="submit" form="guest-order-form" class="guest-primary" :disabled="!quote||!valid||quoteBusy||sending">{{sending?'Đang đặt hàng…':'Xác nhận đặt hàng'}}</button>
+      <div v-if="!partner" class="guest-confirm-rail" :class="{ 'purchase-mobile-rail': v1Rail && quote }"
+        :style="v1Rail ? undefined : {display:'contents'}">
+        <p v-if="v1Rail && quote" class="guest-v1-rail-amount"><span>Tổng thanh toán</span><strong>{{formatMoney(quote.total)}}</strong></p>
+        <button type="submit" form="guest-order-form" class="guest-primary" :disabled="!quote||!valid||quoteBusy||sending">{{sending?'Đang đặt hàng…':'Xác nhận đặt hàng'}}</button>
+      </div>
       <button type="button" class="guest-secondary" @click="emit('back')">Về giỏ hàng</button>
       <p class="guest-summary-help">Đăng nhập không bắt buộc đối với đơn DOP Mart. Giá và tồn kho được kiểm tra trước khi đặt.</p>
     </aside>

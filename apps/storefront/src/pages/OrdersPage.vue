@@ -642,8 +642,8 @@ onUnmounted(() => {
                     product(it.id) ? { name: 'pdp', query: { id: it.id } } : {}
                   "
                   class="customer26-order-product"
-                  :aria-label="it.nameAtSale || product(it.id)?.name || 'Sản phẩm không còn bán'"
-                  ><CatalogProductArtwork :product="product(it.id)" />
+                  :aria-label="v2 ? (it.nameAtSale || product(it.id)?.name || 'Sản phẩm không còn bán') : undefined"
+                  ><CatalogProductArtwork :product="product(it.id)" :alt="!v2 ? '' : undefined" />
                   <div>
                     <strong>{{
                       it.nameAtSale || product(it.id)?.name || "Sản phẩm không còn bán"

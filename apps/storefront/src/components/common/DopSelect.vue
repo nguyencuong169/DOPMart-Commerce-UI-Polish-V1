@@ -37,6 +37,13 @@ const menuBounds = ref<{maxHeight:string;maxWidth:string}>();
 const selected = computed(() =>
   props.options.find((o) => o.value === props.modelValue),
 );
+const triggerName = computed(() => {
+  const base = props.label + ': ' + (selected.value?.label ?? props.placeholder ?? '');
+  // A compact trigger may deliberately show a different phrase than the selected value.
+  // Keep the field and value available, and include the label the user actually sees.
+  return v1 && props.triggerText && !base.toLocaleLowerCase('vi').includes(props.triggerText.toLocaleLowerCase('vi'))
+    ? base + ' — ' + props.triggerText : base;
+});
 
 function close(focus = false) {
   open.value = false;
@@ -158,7 +165,7 @@ onBeforeUnmount(() => {
       type="button"
       class="dop-select-trigger"
       :disabled="disabled"
-      :aria-label="label + ': ' + (selected?.label ?? placeholder ?? '')"
+      :aria-label="triggerName"
       :aria-invalid="invalid || undefined"
       :aria-describedby="describedBy"
       aria-haspopup="listbox"
