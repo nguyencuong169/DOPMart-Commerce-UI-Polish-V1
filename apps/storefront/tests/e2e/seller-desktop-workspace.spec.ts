@@ -154,6 +154,9 @@ for (const { version, origin } of targets) test.describe(version.toUpperCase(), 
     const writes=await sellerFixture(page,'ACTIVE',105,true);
     await page.goto(sellerUrl());
     await page.locator('.seller-workspace-tabs').getByRole('button',{name:'Sản phẩm'}).click();
+    // On mobile the same action belongs to the narrow-screen action menu.
+    const more=page.locator('summary[aria-label="Tác vụ sản phẩm khác"]');
+    if(await more.isVisible()) await more.click();
     await page.getByRole('button',{name:'Nhập nhanh',exact:true}).click();
     const part=page.getByRole('button',{name:/^Phần danh sách:/});
     await expect(part).toBeVisible();

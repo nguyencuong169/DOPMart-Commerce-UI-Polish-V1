@@ -569,7 +569,7 @@ onUnmounted(()=>{disposed=true;stopStream();setGroupPageStreamOwner(null);if(hea
       </div>
     </template>
     <p v-if="loading" role="status">Đang tải nhóm…</p>
-    <div v-else-if="failure&&!group" class="gs-actions">
+    <div v-else-if="failure&&!group" class="gs-actions" :class="{'gs-v1-load-failure':!groupStage}">
       <span role="alert">{{failure}}</span>
       <RouterLink v-if="inviteUnavailable" class="gs-button" :to="inviteHub">Về Nhóm của tôi</RouterLink>
       <button v-else type="button" class="gs-button" @click="loadGroup()">Thử lại</button>

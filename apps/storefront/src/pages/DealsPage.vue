@@ -348,6 +348,7 @@ function pick(id: string) {
         </div>
         <div v-else class="v1-deals-list-head">
           <div>
+            <span class="v1-deals-mobile-kicker" aria-hidden="true">DOP DEALS</span>
             <h2 id="deals-hot-heading" class="section-heading">Sản phẩm đang giảm giá</h2>
             <p>Giá ưu đãi cập nhật theo từng danh mục.</p>
           </div>
@@ -427,6 +428,7 @@ function pick(id: string) {
               <line x1="11" y1="16" x2="11" y2="16.01"></line>
             </svg>
             <div>
+              <span class="v1-deals-mobile-kicker" aria-hidden="true">KHO MÃ</span>
               <h2 class="coupon-strip-title" id="deals-vouchers-heading" tabindex="-1">
                 Mã ưu đãi
               </h2>
