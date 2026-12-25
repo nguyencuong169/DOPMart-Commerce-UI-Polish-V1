@@ -1033,7 +1033,7 @@ void refreshComboContents();
               <div class="pdp25-bundle-item">
                 <ProductArtworkImage :product="pairArtwork(p)" />
                 <div>
-                  <strong>{{ p.name }}</strong><small>{{
+                  <strong>{{ p.name }}</strong><small class="pdp211-pair-unit">{{ pairUnit(p)?.name ?? p.unit }}</small><small>{{
                     formatMoney(pairPrice(p))
                   }}</small>
                 </div>
@@ -1068,6 +1068,7 @@ void refreshComboContents();
                   />
                   <ProductArtworkImage :product="pairArtwork(option)" alt="" /><span
                     ><strong>{{ option.name }}</strong
+                    ><small class="pdp211-pair-unit">{{ pairUnit(option)?.name ?? option.unit }}</small
                     ><small>{{ formatMoney(pairPrice(option)) }}</small
                     ><small
                       v-if="!canPair(option)"
@@ -1085,7 +1086,7 @@ void refreshComboContents();
             <div class="pdp211-bundle-summary">
               <span>Tổng 2 sản phẩm</span
               ><strong>{{ formatMoney(bundle.subtotal) }}</strong>
-              <p>Giá bán hiện tại · mỗi loại 1 sản phẩm</p>
+              <p>Giá bán hiện tại · theo quy cách trên</p>
               <p v-if="!bundle.canAdd" class="pdp211-pair-warning">
                 Kiểm tra số lượng trong giỏ hoặc chọn món khác.
               </p>

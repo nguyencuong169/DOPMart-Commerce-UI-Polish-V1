@@ -16,8 +16,10 @@ export const deepestDiscountFirst = (a: Priced, b: Priced) =>
   discountPercent(b.price, b.oldPrice) - discountPercent(a.price, a.oldPrice) || newestFirst(a, b);
 
 /** Default catalog order: real 30-day sales rank first, then the newest products. */
+const realSalesRank = (p: { salesRank?: number | null }) =>
+  typeof p.salesRank === 'number' && Number.isFinite(p.salesRank) && p.salesRank > 0 ? p.salesRank : Infinity;
 export const popularFirst = (a: Dated & { salesRank?: number | null; bestSellerRank?: number | null }, b: Dated & { salesRank?: number | null; bestSellerRank?: number | null }) =>
-  (a.salesRank ?? a.bestSellerRank ?? Infinity) - (b.salesRank ?? b.bestSellerRank ?? Infinity) || newestFirst(a, b);
+  realSalesRank(a) - realSalesRank(b) || newestFirst(a, b);
 
 /** bestSellerRank orders the home shelf, including synthetic fills. Only salesRank
  * attests to real completed sales in the last 30 days. Never promote all of the

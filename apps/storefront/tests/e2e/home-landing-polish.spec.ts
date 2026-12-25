@@ -120,6 +120,19 @@ test('the last shelf leaves room before the footer, and nothing overflows sidewa
     await expect(page.locator('#new-shelf .commerce-product-card').first()).toBeVisible();
     await expect(page.locator('#combo-shelf .commerce-product-card').first()).toBeVisible();
     await expect(page.locator('footer')).toBeAttached();
+    if(width<768){
+      await expect(page.locator('footer')).toBeHidden();
+      await page.evaluate(()=>window.scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'}));
+      const dock=page.locator('.mobile-bnav');
+      await expect(dock).toBeVisible();
+      expect(await page.evaluate(()=>{
+        const cards=[...document.querySelectorAll('#storefront-view .commerce-product-card')].filter(el=>el.getBoundingClientRect().height>0);
+        const last=Math.max(...cards.map(el=>el.getBoundingClientRect().bottom));
+        const dock=document.querySelector('.mobile-bnav')!.getBoundingClientRect().top;
+        return last<=dock+1&&document.documentElement.scrollWidth<=innerWidth;
+      })).toBe(true);
+      continue;
+    }
     const gap = await page.evaluate(() => {
       const cards = [...document.querySelectorAll('#storefront-view .commerce-product-card')];
       const last = Math.max(...cards.map(card => card.getBoundingClientRect().bottom));
@@ -162,14 +175,14 @@ test('footer: group ordering is reachable, categories match the catalog, text is
   );
   await expect(footer.getByRole('link', { name: 'Đặt nhóm' })).toHaveAttribute('href', '/cart#cart-group-order');
   await expect(footer.getByRole('link', { name: 'Ưu đãi' })).toHaveAttribute('href', '/deals');
-  await expect(footer.getByText('Miễn phí giao hàng nội bộ')).toBeVisible();
+  await expect(footer.getByText('Miễn phí giao hàng nội bộ', {exact:true})).toBeVisible();
 
-  const sizes = await footer.evaluate(el => {
+  const sizes = await footer.locator('.v1-desktop-footer-inner').evaluate(el => {
     const px = (node: Element | null) => parseFloat(getComputedStyle(node!).fontSize);
     return {
-      link: px(el.querySelector('nav a')), title: px(el.querySelector('summary')),
-      info: px(el.querySelector('.footer-service-content p')), bottom: px(el.querySelector('.footer-bottom span')),
-      height: el.getBoundingClientRect().height,
+      link: px(el.querySelector('nav a')), title: px(el.querySelector('.v1-footer-heading')),
+      info: px(el.querySelector('.footer-service-content p')), bottom: px(el.querySelector('.v1-footer-copyright')),
+      height: el.closest('footer')!.getBoundingClientRect().height,
     };
   });
   expect(sizes.link, 'footer links').toBeGreaterThanOrEqual(14);
@@ -177,6 +190,12 @@ test('footer: group ordering is reachable, categories match the catalog, text is
   expect(sizes.info, 'store info').toBeGreaterThanOrEqual(13);
   expect(sizes.bottom, 'copyright line').toBeGreaterThanOrEqual(12);
   expect(sizes.height, 'footer stays compact').toBeLessThan(330);
+  for (const width of [320, 390]) {
+    await page.setViewportSize({width,height:900});
+    await expect(footer).toBeHidden();
+    await expect(page.locator('.mobile-bnav')).toBeVisible();
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  }
 });
 
 test('group banner suggests products the shelves are not already showing', async ({ page }) => {

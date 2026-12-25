@@ -189,8 +189,8 @@ async function quickAddDish(store: PartnerStorePublic, product: Product) {
         <div v-if="partnerStores.length && !requestedShop" class="market-tools">
           <div class="v2-booth-filters" role="group" aria-label="Lọc trạng thái gian hàng">
             <button type="button" :aria-pressed="boothFilter === 'all'" @click="boothFilter = 'all'">Tất cả · {{ partnerStores.length }}</button>
-            <button type="button" :aria-pressed="boothFilter === 'open'" @click="boothFilter = 'open'">Đang nhận đơn · {{ openBoothCount }}</button>
-            <button type="button" :aria-pressed="boothFilter === 'closed'" @click="boothFilter = 'closed'">Chưa nhận đơn · {{ closedBoothCount }}</button>
+            <button type="button" :aria-pressed="boothFilter === 'open'" @click="boothFilter = 'open'"><span :class="{'v1-market-filter-full':v1}">Đang nhận đơn</span><span v-if="v1" class="v1-market-filter-short">Đang nhận</span> · {{ openBoothCount }}</button>
+            <button type="button" :aria-pressed="boothFilter === 'closed'" @click="boothFilter = 'closed'"><span :class="{'v1-market-filter-full':v1}">Chưa nhận đơn</span><span v-if="v1" class="v1-market-filter-short">Chưa nhận</span> · {{ closedBoothCount }}</button>
           </div>
           <label class="market-search">
             <Search :size="18" aria-hidden="true"/>

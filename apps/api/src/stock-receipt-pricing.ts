@@ -19,3 +19,20 @@ export function receiptWeightedCost(
   const numerator = BigInt(oldQuantity) * BigInt(oldCost) + BigInt(quantity) * BigInt(unitCost);
   return Number((numerator + denominator / 2n) / denominator);
 }
+
+/** A correction changes the invoice value, not the number of units in stock.
+ * The immutable basis avoids cumulative rounding on repeated corrections.
+ */
+export type ReceiptCostBasis = { quantity: number; value: string; originalUnitCost: number };
+export function receiptCostBasis(oldQuantity: number, oldCost: number, quantity: number, unitCost: number, multiplier: number): ReceiptCostBasis {
+  return { quantity: oldQuantity + quantity * multiplier,
+    value: String(BigInt(oldQuantity) * BigInt(oldCost) + BigInt(quantity) * BigInt(unitCost)), originalUnitCost: unitCost };
+}
+export function correctedReceiptCost(basis: ReceiptCostBasis, quantity: number, newUnitCost: number): number {
+  const denominator = BigInt(basis.quantity);
+  const numerator = BigInt(basis.value) + BigInt(quantity) * (BigInt(newUnitCost) - BigInt(basis.originalUnitCost));
+  if (denominator <= 0n || numerator < 0n) throw new RangeError('Invalid receipt valuation');
+  const value = (numerator + denominator / 2n) / denominator;
+  if (value > 2147483647n) throw new RangeError('Receipt valuation exceeds integer limit');
+  return Number(value);
+}

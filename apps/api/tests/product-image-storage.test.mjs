@@ -78,3 +78,38 @@ test('rejects symlink targets and external URLs without touching outside files',
     await rm(outside, { force: true });
   }
 });
+
+test('legacy configuration separates new media from the bundled files and preserves old URLs', async () => {
+  const sandbox = await mkdtemp(join(tmpdir(), 'dop-product-root-'));
+  const bundled = join(sandbox, 'products');
+  const png = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010804000000b51c0c020000000b4944415478da63fcff1f0003030200efbfd5640000000049454e44ae426082', 'hex');
+  const legacyPath = 'uploads/products/legacy/old.png';
+  try {
+    await mkdir(join(bundled, 'legacy'), {recursive:true});
+    await writeFile(join(bundled, 'legacy/old.png'), png);
+    const storage = new ProductImageStorage(bundled,bundled);
+    assert.equal(storage.root,join(sandbox,'runtime-products'));
+    assert.deepEqual(storage.readRoots,[storage.root,bundled]);
+    assert.equal(await storage.exists(legacyPath),true);
+    const path=await storage.save('new-product',png);
+    assert.deepEqual(await readFile(join(storage.root,path.slice('uploads/products/'.length))),png);
+    await assert.rejects(stat(join(bundled,path.slice('uploads/products/'.length))),{code:'ENOENT'});
+    await storage.remove(legacyPath);
+    assert.deepEqual(await readFile(join(bundled,'legacy/old.png')),png);
+    await storage.remove(path);
+    assert.equal(await storage.exists(path),false);
+    const explicit = new ProductImageStorage(join(sandbox,'durable'),bundled);
+    assert.equal(await explicit.exists(legacyPath),true);
+    const persistent = await explicit.save('new-product',png);
+    assert.equal(await new ProductImageStorage(explicit.root,bundled).exists(persistent),true);
+    const nested = new ProductImageStorage(join(bundled,'custom'),bundled);
+    await assert.rejects(nested.save('new-product',png),/outside bundled artwork/);
+    await assert.rejects(stat(join(bundled,'custom')),{code:'ENOENT'});
+    const alias=join(sandbox,'alias');
+    await symlink(bundled,alias,'dir');
+    const linked=new ProductImageStorage(alias,bundled);
+    await assert.rejects(linked.save('new-product',png),/outside bundled artwork/);
+    await linked.remove(legacyPath);
+    assert.equal(await storage.exists(legacyPath),true);
+  } finally {await rm(sandbox,{recursive:true,force:true});}
+});

@@ -108,9 +108,10 @@ test('Phase 3.1 responsive account menu and order status remain usable',async({p
  await setup(page);await page.setViewportSize({width:375,height:812});await page.goto('/orders?ui=v1');
  const menu=page.getByRole('button',{name:'Menu tài khoản'});await expect(menu).toBeVisible();
  await menu.click();await expect(page.getByRole('navigation',{name:'Điều hướng tài khoản'})).toBeVisible();
- await menu.click();await expect(page.getByRole('navigation',{name:'Điều hướng tài khoản'})).toBeHidden();
- const select=page.getByRole('combobox',{name:'Lọc trạng thái đơn'});
- await select.selectOption('cancelled');await expect(select).toHaveValue('cancelled');
+ await page.getByRole('button',{name:'Đóng menu tài khoản'}).click();await expect(page.getByRole('navigation',{name:'Điều hướng tài khoản'})).toBeHidden();
+ const select=page.getByRole('button',{name:/^Lọc trạng thái đơn:/});
+ await select.click(); await page.getByRole('option',{name:/^Đã hủy/}).click();
+ await expect(select).toHaveAccessibleName(/Đã hủy/);
  await page.setViewportSize({width:1440,height:900});await expect(select).toBeHidden();
  await expect(page.locator('.customer26-filters button').filter({hasText:'Đã hủy'})).toHaveAttribute('aria-pressed','true');
 });

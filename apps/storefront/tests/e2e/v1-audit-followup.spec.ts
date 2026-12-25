@@ -93,13 +93,32 @@ test('V1 narrow card shows the photo and seller, keeps a named detail link, then
 test('V1 pair subtotal follows the selected pack and changes back for a can', async ({page}) => {
   const snack = {...pack, id: 'snack', category: 'snacks', name: 'Bánh', unit: 'Gói', price: 12510, units: []};
   await page.route('**/api/products', route => route.fulfill({json: [pack, snack]}));
+  const writes: {productId:string; unitId:string; quantity:number}[] = [];
+  await page.route('**/api/commerce/cart/**', async route => {
+    if (route.request().method() === 'PUT') {
+      writes.push({ productId:new URL(route.request().url()).pathname.split('/').at(-1)!, ...route.request().postDataJSON() });
+    }
+    await route.fulfill({json:[]});
+  });
+  await page.route('**/api/commerce/cart', route => route.fulfill({json:writes.map(row => ({
+    ...row, product: row.productId === pack.id ? pack : snack,
+  }))}));
   await page.goto('/product?id=red&ui=v1');
   await page.getByRole('radio', {name: /Lốc 6 lon/}).click();
-  const pair = page.locator('.pdp-pair');
-  await expect(pair).toContainText('Lốc 6 lon');
-  await expect(pair.locator('.pdp-pair-summary')).toContainText('83.210đ');
+  const pair = page.getByRole('region', {name:'Gợi ý mua cùng'});
+  await expect(pair.locator('.pdp211-pair-primary')).toContainText('Lốc 6 lon');
+  await expect(pair.locator('.pdp211-pair-primary img')).toHaveAttribute('src', /\/pack\.webp$/);
+  await expect(pair.locator('.pdp211-bundle-summary')).toContainText('83.210đ');
   await page.getByRole('radio', {name: /Lon 250ml/}).click();
-  await expect(pair.locator('.pdp-pair-summary')).toContainText('25.010đ');
+  await expect(pair.locator('.pdp211-bundle-summary')).toContainText('25.010đ');
+  await expect(pair.locator('.pdp211-pair-primary')).toContainText('Lon 250ml');
+  await expect(pair.locator('.pdp211-pair-primary img')).toHaveAttribute('src', /\/single\.webp$/);
+  await page.getByRole('radio', {name: /Lốc 6 lon/}).click();
+  await pair.getByRole('button', {name:'Thêm cả hai'}).click();
+  await expect.poll(() => writes).toEqual([
+    {productId:'red',unitId:'pack',quantity:1},
+    {productId:'snack',unitId:'',quantity:1},
+  ]);
 });
 
 test('V1 wallet prevents selecting expired codes and keeps valid codes usable', async ({page}) => {

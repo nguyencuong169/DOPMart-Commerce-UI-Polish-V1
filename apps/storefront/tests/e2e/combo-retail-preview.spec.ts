@@ -29,7 +29,9 @@ for(const [version,origin] of origins)for(const width of [1440,390,320])test(ver
  if(version==='v1'){
   await expect(page.locator('#combo-shelf')).toHaveAttribute('data-single-combo','true');
   await expect(page.locator('#combo-shelf .home-combo-more')).toHaveCount(0);
-  expect(await card.locator('.product-title').evaluate(el=>el.getBoundingClientRect().height>10 && getComputedStyle(el).clipPath==='none')).toBeTruthy();
+  const title=card.locator('.product-title');
+  if(width<768)await expect(title).toHaveCSS('clip-path','inset(50%)');
+  else expect(await title.evaluate(el=>el.getBoundingClientRect().height>10 && getComputedStyle(el).clipPath==='none')).toBeTruthy();
   await page.locator('#combo-shelf').screenshot({path:testInfo.outputPath('section.png')});
  }
  if(process.env.DOP_COMBO_OPAQUE_FIXTURE)await expect(card.locator('[data-combo-matte]')).toHaveCount(1,{timeout:10000});

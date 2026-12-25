@@ -296,6 +296,7 @@ onBeforeUnmount(() => {
       <RouterLink
         v-else
         class="product-media"
+        :title="!v2 ? product.name : undefined"
         :class="{ 'has-product-floor': floorShadowStyle }"
         :style="floorShadowStyle"
         :to="detailLink"
@@ -376,7 +377,7 @@ onBeforeUnmount(() => {
         type="button"
         class="cart-add-btn"
         :class="{ added: showAdded, 'has-units': hasUnits, 'has-unit-cart': hasUnits && inCart > 0 }"
-        :aria-label="withCardSpec(hasUnits ? 'Chọn quy cách cho ' + product.name : 'Thêm ' + buyName + (forGroup ? ' vào giỏ nhóm' : ' vào giỏ'), displayed)"
+        :aria-label="withCardSpec(hasUnits ? 'Chọn quy cách cho ' + product.name : 'Thêm ' + buyName + (forGroup ? ' vào giỏ nhóm' : ' vào giỏ'), displayed) + (!v2 && hasUnits && inCart > 0 ? ' — ' + inCart + ' trong giỏ' : '')"
         :aria-expanded="hasUnits ? showUnitPicker : undefined"
         :title="soldOut ? 'Hết hàng' : atLimit ? 'Đã đạt giới hạn' : hasUnits ? 'Chọn quy cách' : addLabel"
         :disabled="groupBlocked || soldOut || (!hasUnits && atLimit) || loading || adding"

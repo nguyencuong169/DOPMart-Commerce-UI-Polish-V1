@@ -413,6 +413,7 @@
   }
 }
 @media (max-width:767px) {
+  .group-studio[data-presentation="commerce"].container { padding-inline:0; }
   .group-studio[data-presentation="commerce"] .gs-head { grid-template-columns:minmax(0,1fr); }
   .group-studio[data-presentation="commerce"] .gs-head-tools { width:100%; margin-block-start:10px; }
   .group-studio[data-presentation="commerce"] .gs-head-tools > .gs-button {

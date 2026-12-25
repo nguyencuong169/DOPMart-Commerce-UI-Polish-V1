@@ -1,0 +1,117 @@
+import { expect, test, type Page } from '@playwright/test';
+
+const product = {id:'qa-ux',name:'Món kiểm thử',category:'drinks',unit:'Lon',brand:'DOP',active:true,price:12000,
+  inventory:{quantity:20,availableQuantity:20},units:[{id:'u-1',productId:'qa-ux',name:'Lon',multiplier:1,price:12000,isDefault:true}]};
+const profile = {id:'qa-ux-user',name:'Nguyễn Minh Anh',phone:'0900000000',email:'qa@example.test'};
+const store = {id:'qa-ux-store',name:'Quầy kiểm thử',themeTone:'green',status:'ACTIVE',isOpenNow:true,availability:'open',previewProducts:[product],activeProductCount:1,inStockProductCount:1,availableProductCount:1};
+const line = {id:'qa-line',productId:product.id,unitId:'u-1',quantity:2,unitName:'Lon',unitPrice:12000,availableUnitStock:20,product};
+const room = {id:'qa-room',name:'Nhóm kiểm thử',inviteCode:'qa-room',status:'OPEN',revision:1,ownerId:profile.id,isOwner:true,isMember:true,
+  expiresAt:new Date(Date.now()+3600000).toISOString(),members:[{id:'me',customerId:profile.id,customer:profile,isMe:true,items:[line],readyAt:null}],items:[line],total:24000,itemCount:2};
+const notice = {id:'qa-notice',kind:'order_confirmed',title:'Đã xác nhận đơn',body:'Đã nhận đơn kiểm thử.',href:'/orders',createdAt:new Date().toISOString(),readAt:null};
+async function fixture(page:Page, guest=false) {
+  const state={quoteFail:false,read:false,cartEmpty:false};
+  await page.addInitScript(({guest,line})=>{
+    if(!guest)localStorage.setItem('dop_customer_access_token','qa-ux');
+    else if(!sessionStorage.getItem('ux-init')){sessionStorage.setItem('ux-init','yes');localStorage.setItem('dop_remote_guest_cart', JSON.stringify([{id:line.productId+':'+line.unitId,productId:line.productId,unitId:line.unitId,qty:2,stock:20,unitPrice:12000,unitName:'Lon',checked:true}]));}
+  },{guest,line});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.route('**/api/**',async route=>{
+    const p=new URL(route.request().url()).pathname;
+    if(p.endsWith('/events'))return route.fulfill({status:503,json:{}});
+    if(p.endsWith('/guest/quote')&&state.quoteFail)return route.fulfill({status:503,json:{message:'Thử lại'}});
+    if(p.endsWith('/notifications/read-all')){state.read=true;return route.fulfill({json:{ok:true}});}
+    const json=p==='/api/products'?[product]:p==='/api/categories'?[{id:'drinks',name:'Đồ uống'}]
+      :p==='/api/commerce/profile'?profile
+      :p==='/api/commerce/cart'?(state.cartEmpty?[]:[line])
+      :p==='/api/commerce/wishlist'?[{productId:product.id}]
+      :p==='/api/partner-stores'?[store]
+      :p==='/api/seller'?{store,products:[product],vouchers:[]}
+      :p.endsWith('/seller/orders/queue')?{open:1,pending:1}
+      :p.endsWith('/group-orders/invite/qa-room')?room
+      :p.endsWith('/notifications')?{items:[{...notice,readAt:state.read?new Date().toISOString():null}],unreadCount:state.read?0:1}
+      :p.endsWith('/classifieds')?{entries:[],mine:[],hiddenCount:0}
+      :p.endsWith('/guest/quote')?{subtotal:24000,shippingFee:0,total:24000,reviewToken:'qa',items:[{productId:product.id,unitId:'u-1',quantity:2,name:product.name,unitName:'Lon',unitPrice:12000}]}
+      :p.endsWith('/commerce/quote')?{subtotal:24000,shippingFee:0,discount:0,total:24000,reviewToken:'qa',amountDue:24000,prepaid:{balance:0,eligible:0,applied:0,remaining:0}}:[];
+    return route.fulfill({json});
+  });
+  return state;
+}
+
+for(const width of [320,390]) test('V1 unclipped account and active group nav '+width,async({page})=>{
+  await page.setViewportSize({width,height:844});await fixture(page);
+  await page.goto('/account?ui=v1');
+  const labels=page.locator('.acct-glance-label');
+  await expect(labels).toHaveCount(4);
+  expect(await labels.evaluateAll(els=>els.every(el=>el.scrollWidth<=el.clientWidth+1))).toBe(true);
+  await page.goto('/group-order/qa-room?ui=v1');
+  const nav=page.locator('.mobile-bnav--group-active .bnav-label');
+  await expect(nav).toHaveCount(5);
+  expect(await nav.evaluateAll(els=>els.every(el=>el.scrollWidth<=el.clientWidth+1))).toBe(true);
+  expect(await page.locator('.mobile-bnav--group-active .bnav-item').evaluateAll(els=>els.every(el=>{const r=el.getBoundingClientRect();return r.width>=44&&r.height>=44;}))).toBe(true);
+  await page.goto('/my-store?ui=v1');
+  const tab=page.locator('.seller-workspace-tabs');
+  await expect(tab.getByRole('button',{name:'Thống kê'})).toBeVisible();
+  expect(await tab.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+});
+for(const width of [390,1366]) test('V1 visible label and semantic list '+width,async({page})=>{
+  await page.setViewportSize({width,height:844});await fixture(page);
+  await page.goto('/account?tab=wishlist&ui=v1');
+  await expect(page.getByRole('button',{name:/^Lọc yêu thích:.*Bộ lọc/})).toBeVisible();
+  await page.locator('.commerce-notification-trigger').click();
+  const dialog=page.getByRole('dialog',{name:'Thông báo'});
+  const readAll=dialog.getByRole('button',{name:width===390?'Đọc hết':'Đánh dấu tất cả đã đọc',exact:true});
+  await expect(readAll).toBeVisible();
+  await readAll.click();await expect(readAll).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await page.goto('/rao-vat?ui=v1');
+  await expect(page.getByRole('list',{name:'Lọc theo chuyên mục'})).toBeVisible();
+  await expect(page.getByRole('list',{name:'Lọc theo chuyên mục'}).getByRole('listitem').first()).toBeVisible();
+  await page.goto('/partner-stores?ui=v1');
+  const filters=page.getByRole('group',{name:'Lọc trạng thái gian hàng'});
+  await expect(filters.getByRole('button',{name:width===390?/Đang nhận · 1/:/Đang nhận đơn · 1/})).toBeVisible();
+});
+test('V1 auth fascia contrast is not dependent on large text',async({page})=>{
+  await page.setViewportSize({width:1366,height:768});await fixture(page,true);
+  await page.goto('/login?ui=v1');
+  const text=page.locator('.v1-fascia-slogan .v1-cutout-gold');
+  await expect(text).toBeVisible();
+  const ratio=await text.evaluate(e=>{
+    const ctx=document.createElement('canvas').getContext('2d')!;
+    function rgb(value:string){ctx.fillStyle=value;ctx.fillRect(0,0,1,1);return Array.from(ctx.getImageData(0,0,1,1).data).slice(0,3);}
+    function luminance(v:number[]){return v.map(n=>n/255).map(n=>n<=.04045?n/12.92:((n+.055)/1.055)**2.4).reduce((a,n,i)=>a+n*[.2126,.7152,.0722][i],0);}
+    const s=getComputedStyle(e);
+    // Resolve the custom property through a temporary paint probe, not CSS string parsing.
+    const probe=document.createElement('i');probe.style.color='var(--awning-red)';e.append(probe);
+    const bg=getComputedStyle(probe).color;probe.remove();
+    const a=luminance(rgb(s.color)),b=luminance(rgb(bg));
+    return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+  });
+  expect(ratio).toBeGreaterThanOrEqual(4.5);
+});
+for(const width of [320,390]) test('V1 guest has one reachable quote rail and invalid delivery cannot submit '+width,async({page})=>{
+  await page.setViewportSize({width,height:844});const state=await fixture(page,true);
+  await page.goto('/checkout?ui=v1');
+  const button=page.getByRole('button',{name:'Xác nhận đặt hàng',exact:true});
+  const rail=page.locator('.guest-confirm-rail.purchase-mobile-rail');
+  await expect(button).toHaveCount(1);
+  await expect(rail).toBeVisible();await expect(button).toBeEnabled();
+  await expect(rail.locator('strong')).toHaveText('24.000đ');
+  const box=(await button.boundingBox())!;expect(box.height).toBeGreaterThanOrEqual(44);expect(box.y+box.height).toBeLessThanOrEqual(844);
+  await expect(page.locator('.mobile-bnav')).toBeHidden();
+  await page.getByRole('radio',{name:/DOP giao hàng/}).check();await expect(button).toBeDisabled();
+  await page.getByLabel('Tên người nhận').fill('Khách QA');
+  await page.getByRole('radio',{name:'Tầng 14',exact:true}).check();
+  await expect(button).toBeEnabled();
+  state.quoteFail=true;await page.reload();
+  await expect(button).toBeDisabled();await expect(rail).toHaveCount(0);
+});
+test('V1 cart keeps group creation as secondary action',async({page})=>{
+  await page.setViewportSize({width:390,height:844});await fixture(page);
+  await page.goto('/cart?ui=v1');
+  const group=page.getByRole('button',{name:'Tạo nhóm',exact:true});
+  await expect(group).toBeVisible();
+  const button=page.getByRole('button',{name:/Thanh toán/}).first();
+  await expect(button).toBeVisible();
+  expect(await group.evaluate(e=>getComputedStyle(e).backgroundColor)).not.toEqual(await button.evaluate(e=>getComputedStyle(e).backgroundColor));
+  expect((await group.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+});

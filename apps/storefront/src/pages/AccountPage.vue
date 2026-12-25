@@ -501,9 +501,9 @@ const glanceMetrics = computed(() =>
     .map((key) => overviewMetrics.value.find((metric) => metric.key === key))
     .filter((metric): metric is NonNullable<typeof metric> => !!metric),
 );
-const repeatCards = computed(() => v2 ? accountRebuyCards(orderState.orders, products, commerce.cart) : []);
+const repeatCards = computed(() => accountRebuyCards(orderState.orders, products, commerce.cart, v2 ? 4 : 2));
 const activeOrderArtwork = computed(() => {
-  if (!v2 || !activeOrders.value[0]) return [];
+  if (!activeOrders.value[0]) return [];
   const catalog = new Map(products.map(product => [product.id, product]));
   return activeOrders.value[0].items.flatMap(item => {
     const product = catalog.get(item.id);
@@ -522,20 +522,7 @@ const activeOrderArtwork = computed(() => {
     <div class="container">
       <BreadcrumbTrail :parents="tab === 'overview' ? [] : [{ label: 'Tài khoản', to: '/account' }]"
         :current="tab === 'overview' ? 'Tài khoản' : titles[tab]" />
-      <PurchasePageHeader
-        v-if="!v2 && tab !== 'overview'"
-        kicker="DOP MART · YOUR SPACE"
-        :title="titles[tab]"
-        description="Quản lý trải nghiệm mua sắm tại DOP Mart."
-      >
-        <template v-if="!isSignedIn" #action
-          ><RouterLink
-            class="purchase-btn purchase-btn-outline"
-            to="/login"
-            ><UserRound :size="17" /> Đăng nhập</RouterLink
-          ></template
-        >
-      </PurchasePageHeader>
+
       <div class="customer26-layout">
         <CustomerNav v-if="!v2 || tab !== 'notifications'" :current="tab" :show-notification-preferences="showNotificationPreferences">
           <template v-if="!v2 && isSignedIn" #footer>
@@ -545,6 +532,20 @@ const activeOrderArtwork = computed(() => {
           </template>
         </CustomerNav>
         <div class="customer26-content">
+          <PurchasePageHeader
+            v-if="!v2 && tab !== 'overview'"
+            kicker="DOP MART · YOUR SPACE"
+            :title="titles[tab]"
+            description="Quản lý trải nghiệm mua sắm tại DOP Mart."
+          >
+            <template v-if="!isSignedIn" #action
+              ><RouterLink
+                class="purchase-btn purchase-btn-outline"
+                to="/login"
+                ><UserRound :size="17" /> Đăng nhập</RouterLink
+              ></template
+            >
+          </PurchasePageHeader>
           <header v-if="v2AccountSubpage" class="v2-account-subpage-heading">
             <p>Góc riêng của bạn</p>
             <h1>{{ titles[tab] }}</h1>
@@ -563,17 +564,15 @@ const activeOrderArtwork = computed(() => {
             </header>
             <section v-else class="acct-greeting">
               <div class="acct-greeting-copy">
-                <h1>{{ isSignedIn ? "Xin chào, " + auth.profile.name + "!" : "Chào mừng đến DOP Mart!" }}</h1>
-                <p>Ở nhà có vợ – Ở công ty có DOP.</p>
+                <h1>Tài khoản của tôi</h1>
+                <p>{{ isSignedIn && auth.profile.name.trim() ? "Xin chào, " + auth.profile.name + "! " : "" }}Ở nhà có vợ – Ở công ty có DOP.</p>
                 <div class="acct-greeting-actions">
-                  <RouterLink class="purchase-btn acct-greeting-cta" to="/products">Khám phá món ngon <ArrowRight :size="17" aria-hidden="true" /></RouterLink>
+                  <RouterLink v-if="!isSignedIn" class="purchase-btn acct-greeting-cta" to="/products">Khám phá món ngon <ArrowRight :size="17" aria-hidden="true" /></RouterLink>
                   <RouterLink v-if="!isSignedIn" class="purchase-btn acct-greeting-ghost" to="/login">Đăng nhập</RouterLink>
                 </div>
               </div>
               <img class="acct-greeting-art" :src="snackArtwork" alt="" width="768" height="576" decoding="async" />
-              <button v-if="isSignedIn" type="button" class="acct-greeting-logout" :disabled="busy" @click="logout">
-                <LogOut :size="16" aria-hidden="true" /> {{ busy ? "Đang đăng xuất…" : "Đăng xuất" }}
-              </button>
+
             </section>
             <div v-if="v2" class="v2-account-metrics" aria-label="Tổng quan tài khoản">
               <RouterLink v-for="metric in overviewMetrics" :key="metric.key" :to="metric.to" :data-metric="metric.key">
@@ -666,6 +665,10 @@ const activeOrderArtwork = computed(() => {
                   <span class="customer26-status" :data-status="activeOrders[0].statusKey">{{ activeOrders[0].status }}</span>
                 </div>
                 <OrderTracking :status="activeOrders[0].statusKey" compact />
+                <div v-if="activeOrderArtwork.length" class="customer26-order-product">
+                  <CatalogProductArtwork v-for="item in activeOrderArtwork" :key="item.key" :product="item.product" alt="" />
+                  <div><small>Tổng lúc đặt</small><strong>{{ formatMoney(activeOrders[0].total) }}</strong></div>
+                </div>
                 <div class="acct-active-links">
                   <RouterLink :to="{ name: 'orders', query: { order: activeOrders[0].id } }" class="purchase-text-link">
                     Xem chi tiết đơn hàng <ArrowRight :size="16" aria-hidden="true" />
@@ -679,7 +682,18 @@ const activeOrderArtwork = computed(() => {
                 <span class="acct-reorder-icon" aria-hidden="true"><ShoppingBag :size="22" /></span>
                 <div class="acct-reorder-copy">
                   <h2 id="acct-reorder-title">Món quen, đặt lại nhanh</h2>
-                  <p>Chọn lại món từ đơn đã nhận gần nhất, theo giá và tồn kho hiện tại.</p>
+                  <p>Chọn lại món từ các đơn đã nhận, theo giá và tồn kho hiện tại.</p>
+                </div>
+                <div v-if="repeatCards.length" class="customer26-order-products">
+                  <div v-for="card in repeatCards" :key="card.row.key" class="customer26-order-product">
+                    <CatalogProductArtwork :product="card.artwork" :alt="card.row.name" />
+                    <div>
+                      <strong>{{ card.row.name }}</strong>
+                      <small>{{ card.row.unitName }}<template v-if="card.row.unitPrice !== null"> · {{ formatMoney(card.row.unitPrice) }}</template></small>
+                      <small v-if="!card.row.quantity">Chưa thể thêm món</small>
+                    </div>
+                    <RouterLink v-if="card.row.quantity > 0" :to="{ name: 'orders', query: { order: card.orderId, rebuy: '1', rebuyItem: card.row.key } }" class="purchase-text-link" :aria-label="'Mua lại ' + card.row.name"><Plus :size="20" aria-hidden="true" /></RouterLink>
+                  </div>
                 </div>
                 <RouterLink
                   :to="{ name: 'orders', query: { order: latestDelivered.id, rebuy: '1' } }"
@@ -812,17 +826,18 @@ const activeOrderArtwork = computed(() => {
             <div class="customer26-section-heading customer26-wishlist-heading">
               <div>
                 <h2>Danh sách đã lưu</h2>
+                <span v-if="!v2" class="v1-wish-count" aria-live="polite">{{ commerce.wishlist.length }} món</span>
                 <p>
                   {{ commerce.wishlist.length }} sản phẩm yêu thích · thêm vào
                   giỏ bất cứ lúc nào.
                 </p>
               </div>
               <div v-if="!v2 && wishes.length" class="v1-wish-tools" role="group" aria-label="Điều khiển danh sách yêu thích">
-                <DopSelect label="Lọc yêu thích" :show-label="false" :model-value="wishFilter"
+                <DopSelect class="v1-select-toolbar" label="Lọc yêu thích" :show-label="false" :model-value="wishFilter"
                   :options="wishFilters.map(([value, label]) => ({ value, label }))"
                   :active="wishFilter !== 'all'" :trigger-text="wishFilter === 'all' ? 'Bộ lọc' : undefined"
                   @change="setWishFilter" />
-                <DopSelect label="Sắp xếp yêu thích" :show-label="false" :model-value="sort"
+                <DopSelect class="v1-select-toolbar" label="Sắp xếp yêu thích" :show-label="false" :model-value="sort"
                   :options="wishSortOptions" :active="sort !== 'saved'" trigger-text="Sắp xếp"
                   @change="sort = String($event)" />
               </div>
@@ -887,9 +902,10 @@ const activeOrderArtwork = computed(() => {
               />
               <div v-else class="customer212-actions">
                 <button v-if="customer.remote" type="button" class="purchase-btn purchase-btn-outline"
-                  :disabled="wishLoading" aria-label="Làm mới" @click="refreshWishes"><RefreshCw :size="16" aria-hidden="true" /></button>
-                <button v-if="wishes.length" type="button" class="purchase-btn purchase-btn-outline" :disabled="bulkBusy"
-                  @click="selecting ? stopSelecting() : (selecting = true)">{{ selecting ? "Hủy chọn" : "Chọn món" }}</button>
+                  :disabled="wishLoading" aria-label="Làm mới" title="Làm mới" @click="refreshWishes"><RefreshCw :size="16" aria-hidden="true" /></button>
+                <button v-if="wishes.length" type="button" class="purchase-btn purchase-btn-outline v1-wish-select" :disabled="bulkBusy"
+                  :aria-pressed="selecting" :aria-label="selecting ? 'Hủy chọn' : 'Chọn món'" :title="selecting ? 'Hủy chọn' : 'Chọn món'"
+                  @click="selecting ? stopSelecting() : (selecting = true)"><span>{{ selecting ? "Hủy chọn" : "Chọn món" }}</span><span class="v1-wish-select-compact">{{ selecting ? "Hủy" : "Chọn" }}</span></button>
               </div>
             </div>
             <div
@@ -1015,7 +1031,7 @@ const activeOrderArtwork = computed(() => {
               Một số sản phẩm đã lưu không còn trong danh mục hiện tại.
             </p>
           </section>
-          <section v-else-if="tab === 'vouchers'" class="purchase-panel">
+          <section v-else-if="tab === 'vouchers'" class="purchase-panel" :class="{ 'customer26-voucher-panel': !v2 }">
             <div class="customer26-section-heading">
               <div>
                 <h2>Kho mã ưu đãi</h2>
@@ -1243,7 +1259,7 @@ const activeOrderArtwork = computed(() => {
               </div>
             </form>
           </section>
-          <section v-else-if="tab === 'profile'" class="purchase-panel">
+          <section v-else-if="tab === 'profile'" class="purchase-panel customer26-profile-panel">
             <div class="customer26-section-heading">
               <div>
                 <h2>Hồ sơ của bạn</h2>

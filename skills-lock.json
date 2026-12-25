@@ -99,6 +99,13 @@
       "skillPath": ".claude/skills/friction-log/SKILL.md",
       "computedHash": "0c77295772d7d50a1f94625e6f6487247ae182c6fb425336f4a282f9ed8246db"
     },
+    "frontend-design": {
+      "source": "anthropics/skills",
+      "commit": "719bc4d770751e89b8937629f83a2f87bcdef070",
+      "sourceType": "github",
+      "skillPath": "skills/frontend-design/SKILL.md",
+      "computedHash": "d91970639e9f5c37682ac7ab60094d35f1c7c1f38d731bd56396563aee10c1d3"
+    },
     "harden": {
       "source": "educlopez/ui-craft",
       "commit": "57606b2c7d4c3f00deb9dff67826fe3057f38114",
@@ -203,6 +210,13 @@
       "sourceType": "github",
       "skillPath": "skills/ui-craft-minimal/SKILL.md",
       "computedHash": "d348bde6d42b768d38c6cb90eb0d90418d2e899f392f1eb18dd1d4196293c375"
+    },
+    "ui-ux-pro-max": {
+      "source": "nextlevelbuilder/ui-ux-pro-max-skill",
+      "commit": "e9d49eefb2d06d74e558456a66f664bd4c3e9486",
+      "sourceType": "github",
+      "skillPath": ".claude/skills/ui-ux-pro-max/SKILL.md",
+      "computedHash": "da9076af213b8cf93043cd80501dc45845713e9ba83dec2c1b4bdf797188e6df"
     },
     "unhappy": {
       "source": "educlopez/ui-craft",

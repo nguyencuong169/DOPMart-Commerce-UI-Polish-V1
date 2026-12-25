@@ -20,7 +20,8 @@ Tạo `apps/api/.env`:
 ```env
 DATABASE_URL="postgresql://dopmart:YOUR_APP_PASSWORD@127.0.0.1:5432/dopmart_demo?schema=public"
 PORT=3000
-PRODUCT_IMAGES_ROOT=./uploads/products
+# Dùng thư mục lưu trữ bền vững ngoài repo cho production
+PRODUCT_IMAGES_ROOT=./uploads/runtime-products
 JWT_SECRET="replace-with-a-random-secret-at-least-32-characters"
 CORS_ORIGINS=http://localhost:5173,http://localhost:5174,http://localhost:5175,http://127.0.0.1:5175
 ENABLE_SWAGGER=false

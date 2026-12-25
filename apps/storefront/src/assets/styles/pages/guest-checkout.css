@@ -53,7 +53,8 @@
 .guest-checkout-page .guest-checkout-success {max-width:570px;margin-inline:auto;text-align:center;justify-items:center;padding:clamp(20px,4vw,36px)}
 .guest-checkout-page .guest-success-mark {display:grid;place-items:center;width:54px;height:54px;border-radius:50%;background:var(--gc-soft);color:var(--gc-accent);font-size:1.8rem;font-weight:750}
 .guest-checkout-page .guest-receipt-code {display:grid;gap:8px;width:100%;overflow-wrap:anywhere;padding:12px;background:var(--gc-soft);border-radius:var(--gc-radius)}
-@media(max-width:760px) {
+@media(max-width:767px) {
+ .guest-checkout-page > .container {padding-inline:0}
  .guest-checkout-page .guest-checkout-layout {grid-template-columns:minmax(0,1fr)}
  .guest-checkout-page .guest-methods {grid-template-columns:minmax(0,1fr)}
  .guest-checkout-page .guest-fields {grid-template-columns:minmax(0,1fr)}

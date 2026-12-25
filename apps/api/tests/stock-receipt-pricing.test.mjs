@@ -21,3 +21,14 @@ test('weights the whole invoice and rounds once, after division', () => {
 test('does not lose integer precision for large persisted inventory', () => {
   assert.equal(receiptWeightedCost(2147483640, 2000000001, 1, 2147483647, 6), 1999999996);
 });
+
+test('receipt correction retains exact pre-post basis and does not accumulate rounding', async () => {
+  const { receiptCostBasis, correctedReceiptCost } = await import('../src/stock-receipt-pricing.ts');
+  const basis = receiptCostBasis(112, 10250, 1, 60099, 6);
+  assert.equal(correctedReceiptCost(basis, 1, 60099), receiptWeightedCost(112, 10250, 1, 60099, 6));
+  for (const price of [50000, 70003, 60099, 0]) {
+    assert.equal(correctedReceiptCost(basis, 1, price), receiptWeightedCost(112, 10250, 1, price, 6));
+  }
+  assert.equal(correctedReceiptCost(receiptCostBasis(0, 0, 3, 60099, 6), 3, 60000), 10000);
+  assert.throws(() => correctedReceiptCost({quantity:2,value:'100',originalUnitCost:99},2,0), RangeError);
+});

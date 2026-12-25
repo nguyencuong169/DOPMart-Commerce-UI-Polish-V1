@@ -7,11 +7,12 @@ withDefaults(defineProps<{
   variant?:'empty'|'error'|'search';
   icon?:'package'|'cart'|'checkout'|'wishlist'|'voucher';
   headingLevel?:'h1'|'h2'|'h3';
-}>(),{variant:'empty',icon:'package',headingLevel:'h3'});
+  compact?:boolean;
+}>(),{variant:'empty',icon:'package',headingLevel:'h3',compact:false});
 const emit=defineEmits<{action:[]}>();
 </script>
 <template>
-  <div class="commerce27-state commerce29-state" :data-state="variant">
+  <div class="commerce27-state commerce29-state" :class="{ 'commerce29-state--compact': compact }" :data-state="variant">
     <div class="commerce29-state-copy" :role="variant==='error'?'alert':'status'">
       <span class="commerce27-state-icon" aria-hidden="true">
         <AlertCircle v-if="variant==='error'" :size="28"/>

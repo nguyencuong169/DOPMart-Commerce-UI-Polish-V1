@@ -10,6 +10,7 @@ import { readGuestAttempt, subtractGuestOrder, type GuestLine } from '../utils/g
 import { readGuestCart, writeGuestCart } from '../utils/guestCart';
 import { products, hasCatalogSnapshot, error as catalogError } from '../stores/catalog';
 const router=useRouter();
+const v1 = __STOREFRONT_DESIGN__ === 'v1';
 const rows=computed(()=>commerce.cart.filter(row=>row.checked!==false).map(row=>{
   const productId=row.productId||row.id.split(':')[0],unitId=row.unitId||'';
   const product=products.find(p=>p.id===productId)??row.product,unit=product?.units?.find(u=>u.id===unitId);
@@ -29,7 +30,7 @@ const resumeGuest=Boolean(readGuestAttempt(sessionStorage));
   <CheckoutPage v-if="connected && !resumeGuest" />
   <main v-else class="guest-checkout-page">
     <div class="container">
-      <GuestCheckoutPanel :rows="rows" :api-base="apiUrl('')" :ready="ready" @purchased="purchased"
+      <GuestCheckoutPanel :rows="rows" :api-base="apiUrl('')" :ready="ready" :v1-rail="v1" @purchased="purchased"
         @login="router.push({name:'login',query:{redirect:'/checkout'}})" @back="router.push({name:'cart'})" @browse="router.push({name:'catalog'})"/>
     </div>
   </main>

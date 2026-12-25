@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 
 async function assertFooterAtEnd(page:Page) {
   const footer=page.locator('.site-footer.commerce-footer');
-  await expect(footer).toHaveCSS('position','static');
+  await expect(footer).toHaveCSS('position', /^(static|relative)$/);
   await expect.poll(async()=>page.evaluate(()=>{
     // The dark footer runs to the window edge, and its last line must clear the fixed mobile navigation and purchase controls.
     window.scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'});
@@ -32,7 +32,11 @@ test('normal-flow footer meets the viewport edge on short and long routes',async
       await page.goto(route);
       await expect(page.locator('.storefront-content > *').first()).toBeVisible();
       if(route.startsWith('/product?'))await expect(page.getByRole('heading',{name:'Không tìm thấy sản phẩm'})).toBeVisible();
-      await assertFooterAtEnd(page);
+      if(width<768) {
+        await expect(page.locator('.site-footer.commerce-footer')).toBeHidden();
+        await expect(page.locator('.mobile-bnav')).toBeVisible();
+        expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+      } else await assertFooterAtEnd(page);
     }
   }
 });

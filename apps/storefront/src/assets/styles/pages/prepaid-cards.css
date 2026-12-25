@@ -410,6 +410,9 @@
 @media (min-width:48.01rem) and (max-width:68rem) {
   [data-prepaid-design="v1"] .prepaid-v1-form .prepaid-plans { grid-template-columns:repeat(3,minmax(0,1fr)); }
 }
+@media (max-width:767px) {
+  [data-prepaid-design="v1"] .prepaid-shell { padding-inline:0; }
+}
 @media (max-width:48rem) {
   [data-prepaid-design="v1"] .prepaid-shell { padding-block-start:0; }
   [data-prepaid-design="v1"] .prepaid-hero { margin-block:0 .45rem; padding:.65rem .85rem; min-block-size:0; }
@@ -460,7 +463,6 @@
   [data-prepaid-design="v1"] .prepaid-v1-wallet-column + .prepaid-v1-wallet-column { border-inline-start:0; border-block-start:1px solid var(--commerce-line); padding-inline-start:0; padding-block-start:.75rem; }
 }
 @media(max-width:359px){
-  [data-prepaid-design="v1"] .prepaid-shell { padding-inline:.65rem; }
   [data-prepaid-design="v1"] .prepaid-v1-task-frame .prepaid-panel { padding-inline:.65rem; }
   [data-prepaid-design="v1"] .prepaid-v1-task-tabs { margin-inline:.65rem; }
   [data-prepaid-design="v1"] .prepaid-v1-mode-ring { display:none; }
@@ -512,6 +514,16 @@
 /* Keep the V1 gift content clear of the dock on short mobile viewports. */
 @media(max-width:48rem){
   .prepaid-page[data-prepaid-design="v1"] { padding-block-start:0 !important; min-block-size:calc(100dvh - 20px) !important; }
+}
+@media(max-width:767px){
+  #prepaid-view.prepaid-page[data-prepaid-design="v1"] {
+    min-block-size:0 !important; background:var(--commerce-paper);
+    display:flex; flex-direction:column; padding-block-end:0;
+  }
+  .prepaid-page[data-prepaid-design="v1"] .prepaid-shell { flex:1 0 auto; display:flex; flex-direction:column; }
+  .prepaid-page[data-prepaid-design="v1"] .prepaid-v1-task-frame { flex:1 0 auto; border-inline:0; box-shadow:none; }
+}
+@media(max-width:48rem){
   .prepaid-page[data-prepaid-design="v1"] .prepaid-shell { padding-block-start:0 !important; }
   .prepaid-page[data-prepaid-design="v1"] .breadcrumb-trail { margin-block:0 .15rem !important; }
 }

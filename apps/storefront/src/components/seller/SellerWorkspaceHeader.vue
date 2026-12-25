@@ -14,10 +14,21 @@ const props = defineProps<{
   active: Section;
   pending: number;
   inDrawer?: boolean;
+  v1Polish?: boolean;
 }>();
 const emit = defineEmits<{ navigate: [section: Section]; rules: [] }>();
 const sections = computed(() => sellerSections.filter(item => props.canOperate || ['profile','orders','statistics'].includes(item.id)));
 const label = computed(() => props.status === 'ACTIVE' && props.paused ? 'Tạm ngưng nhận đơn' : sellerStatus[props.status ?? ''] || 'Chưa xác định');
+function tabName(section: (typeof sellerSections)[number]) {
+  if (!props.v1Polish) return section.label;
+  const full = section.label.includes(section.compact) ? section.label : section.label + ' — ' + section.compact;
+  return section.id === 'orders' && props.pending ? full + ' ' + (props.pending > 99 ? '99+' : props.pending) + ' chờ xác nhận' : full;
+}
+function revealTab(event: FocusEvent) {
+  const button = event.currentTarget as HTMLElement;
+  const rail = button.parentElement;
+  if (props.v1Polish && rail && rail.scrollWidth > rail.clientWidth) button.scrollIntoView({block:'nearest',inline:'nearest'});
+}
 </script>
 
 <template>
@@ -45,9 +56,9 @@ const label = computed(() => props.status === 'ACTIVE' && props.paused ? 'Tạm 
       </div>
     </div>
     <nav v-if="canSeeOrders" class="seller-workspace-tabs" aria-label="Quản lý gian hàng">
-      <button v-for="section in sections" :key="section.id" type="button" :aria-label="section.label"
+      <button v-for="section in sections" :key="section.id" type="button" :aria-label="tabName(section)" @focus="revealTab"
         :aria-pressed="active === section.id" :disabled="saving" @click="emit('navigate', section.id)">
-        {{ section.compact }}<small v-if="section.id === 'orders' && pending" aria-hidden="true">{{ pending > 99 ? '99+' : pending }}</small>
+        {{ section.compact }}<small v-if="section.id === 'orders' && pending" aria-hidden="true">{{ (v1Polish ? ' ' : '') + (pending > 99 ? '99+' : pending) }}</small>
       </button>
     </nav>
   </header>

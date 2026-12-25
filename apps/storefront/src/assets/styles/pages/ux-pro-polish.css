@@ -1,0 +1,96 @@
+/* V1 UI/UX Pro Max follow-up: targeted corrections, not a new design system. */
+@media (max-width: 359px) {
+  html[data-storefront-design="v1"] .acct-glance a {
+    grid-template-columns: 32px minmax(0,1fr);
+    padding-inline: 9px;
+    column-gap: 7px;
+  }
+  html[data-storefront-design="v1"] .acct-glance-icon { inline-size:32px; block-size:32px; }
+  html[data-storefront-design="v1"] .acct-glance-label {
+    white-space:normal;
+    text-overflow:clip;
+    overflow:visible;
+    line-height:1.25;
+    overflow-wrap:break-word;
+  }
+  html[data-storefront-design="v1"] .mobile-bnav.mobile-bnav--group-active { gap:1px; padding-inline:2px; }
+  html[data-storefront-design="v1"] .mobile-bnav.mobile-bnav--group-active .bnav-item { padding-inline:1px; }
+}
+@media (min-width:960px) {
+  /* Keep the fascia artwork/palette; lighten only this text role. */
+  html[data-storefront-design="v1"] #login-view .v1-fascia-slogan .v1-cutout-gold {
+    color:color-mix(in srgb,var(--awning-accent) 45%,var(--awning-white));
+  }
+}
+
+/* A purchase must keep one primary action, even when group ordering is available. */
+html[data-storefront-design="v1"] #cart-view.cart-workspace .cart-group-entry .cart-group-cta:not(:disabled) {
+  background:var(--commerce-paper);
+  color:var(--commerce-action);
+  border-color:var(--commerce-action);
+}
+html[data-storefront-design="v1"] #cart-view.cart-workspace .cart-group-entry .cart-group-cta:not(:disabled):is(:hover,:active) {
+  background:var(--commerce-action-soft);
+  color:var(--commerce-action-hover);
+  border-color:var(--commerce-action-hover);
+}
+
+/* Guest checkout has one real submit button in DOM, even when it becomes fixed.
+   Other storefront versions keep the original flow via display:contents. */
+html[data-storefront-design="v1"] .guest-confirm-rail { display:contents; }
+html[data-storefront-design="v1"] .guest-v1-rail-amount { display:none; }
+@media (max-width:767px) {
+  html[data-storefront-design="v1"] .guest-checkout-layout.has-purchase-rail .guest-grand { display:none; }
+  html[data-storefront-design="v1"] .guest-checkout-page:has(.guest-confirm-rail.purchase-mobile-rail) {
+    padding-bottom:calc(var(--commerce-rail-space,72px) + 12px);
+  }
+  html[data-storefront-design="v1"] .guest-checkout-page .guest-confirm-rail.purchase-mobile-rail {
+    display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);align-items:center;
+    bottom:0;box-sizing:border-box;border-radius:0;
+  }
+  html[data-storefront-design="v1"] .guest-confirm-rail .guest-v1-rail-amount {
+    display:grid;gap:2px;margin:0;min-width:0;font-size:12px;line-height:1.2;color:var(--commerce-muted);
+  }
+  html[data-storefront-design="v1"] .guest-confirm-rail .guest-v1-rail-amount strong {
+    font:800 17px/1.15 var(--font-heading);color:var(--commerce-action);font-variant-numeric:tabular-nums;
+    overflow-wrap:anywhere;
+  }
+  html[data-storefront-design="v1"] .guest-checkout-page .guest-confirm-rail .guest-primary {
+    min-height:44px;min-width:0;padding:8px 10px;font-size:13px;white-space:normal;
+  }
+  html[data-storefront-design="v1"] .storefront-layout[data-keyboard-open=true] .guest-confirm-rail.purchase-mobile-rail {
+    position:static;inset:auto;max-width:none;margin:0;padding:10px 0 0;
+  }
+}
+
+/* The list is only a focus stop when its contents really scroll. */
+html[data-storefront-design="v1"] .checkout-v1-summary-body:focus-visible {
+  outline:2px solid var(--commerce-focus);outline-offset:-2px;
+}
+
+/* Tablet PDP: a little more room for the price/options/action without changing pack calibration. */
+@media (min-width:768px) and (max-width:959px) {
+  html[data-storefront-design="v1"] #pdp-view .pdp25-hero {
+    grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);
+    padding:20px;gap:18px;
+  }
+  html[data-storefront-design="v1"] #pdp-view .pdp211-price-panel { padding:10px 14px; }
+  html[data-storefront-design="v1"] #pdp-view .pdp25-selector-section { gap:6px;margin-top:10px; }
+  html[data-storefront-design="v1"] #pdp-view:not(.v2-pdp) .pdp25-info .pdp25-quantity-row { padding-top:12px; }
+  html[data-storefront-design="v1"] #pdp-view .pdp25-subtotal { margin-block:10px 8px; }
+  html[data-storefront-design="v1"] #pdp-view .pdp25-actions .purchase-btn { min-height:48px; }
+}
+@media (min-width:768px) and (max-width:959px) and (min-height:850px) {
+  html[data-storefront-design="v1"] #login-view.commerce-login:not(.v2-login).login-view { margin-block:auto; }
+}
+
+/* Keep all five seller sections on one compact strip at 320px.
+   If text/zoom needs more room it remains a scrollable, focus-revealing strip. */
+@media (max-width:359px) {
+  html[data-storefront-design="v1"] .seller-page .seller-console .seller-workspace-tabs {
+    padding-inline:3px;gap:0;justify-content:flex-start;
+  }
+  html[data-storefront-design="v1"] .seller-page .seller-console .seller-workspace-tabs button {
+    flex:1 0 auto;padding-inline:2px;font-size:12px;min-width:44px;
+  }
+}

@@ -4,6 +4,7 @@ import SellerRulesDialog from '../components/seller/SellerRulesDialog.vue';
 import SellerDiscardDialog from '../components/seller/SellerDiscardDialog.vue';
 import SellerVoucherList from '../components/seller/SellerVoucherList.vue';
 import SellerWorkspaceHeader from '../components/seller/SellerWorkspaceHeader.vue';
+import DopSelect from '../components/common/DopSelect.vue';
 import SellerProductTools from '../components/seller/SellerProductTools.vue';
 import SellerProductList from '../components/seller/SellerProductList.vue';
 import SellerImagePicker from '../components/seller/SellerImagePicker.vue';
@@ -13,6 +14,7 @@ import CustomerNav from '../components/common/CustomerNav.vue';
 import { request, connected } from '../services/customer';
 import { onBeforeRouteLeave, useRouter, useRoute } from 'vue-router';
 import { ref, watch } from 'vue';
+import { RefreshCw, Search, X } from '@lucide/vue';
 import { auth } from '../stores/auth';
 import { sellerArtworkUrl } from '../utils/sellerArtwork';
 import { resolveApiBaseUrl } from '../utils/apiBase';
@@ -28,6 +30,16 @@ const { confirmLeave, refreshVoucherUsage, voucherUsageBusy, voucherUsageFailed,
     data,categories,orderPane,orderGroups,selectOrderPane,productSearch,productState,filteredProducts,history,historyPages,historyBusy,historyError,historySearch,historyQuery,loadHistory,searchHistory,queue,focusedOrderId,linkedOrderMissing,tab,loading,saving,error,notice,needsRefresh,shop,canOperate,canSeeOrders,ownerPaused,profile,productDraft,stockProduct,
     voucherDraft,orderAction,stock,load,clearDrafts,selectSection,saveProfile,editProduct,editStock,addUnit,
     saveProduct,uploadImage,editVoucher,saveVoucher,confirmAction,saveOrder,freeStock } = seller;
+const categoryInvalid = ref(false);
+watch(() => productDraft.value?.category, () => { categoryInvalid.value = false; });
+function submitProduct() {
+  if (!productDraft.value || !categories.value.some(c=>c.id===productDraft.value?.category)) {
+    categoryInvalid.value=true;
+    document.getElementById('seller-product-category')?.focus();
+    return;
+  }
+  return saveProduct();
+}
 onBeforeRouteLeave(() => !connected.value || confirmLeave());
 const { period:statsPeriod, report:statsReport, busy:statsBusy, error:statsError, load:loadStats, rangeLabel } =
   useSellerStatistics(request, () => tab.value === 'statistics' && canSeeOrders.value);
@@ -48,7 +60,7 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
 <div class="seller-console" :aria-busy="loading || saving">
     <SellerRulesDialog notice-board ref="rulesDialog" :ready="Boolean(data) && !loading && !needsRefresh" :registered="Boolean(shop)" />
     <SellerDiscardDialog :open="Boolean(discardAction)" @keep="keepDraft" @discard="discardDraft" />
-    <SellerWorkspaceHeader :name="shop?.name" :logo="imageUrl(shop?.logoPath, 'logo')"
+    <SellerWorkspaceHeader v1-polish :name="shop?.name" :logo="imageUrl(shop?.logoPath, 'logo')"
       :status="shop?.status" :paused="shop?.ownerPaused" :can-operate="canOperate" :can-see-orders="canSeeOrders"
       :saving="saving" :active="tab" :pending="queue?.pending ?? 0" @navigate="selectSection" @rules="rulesDialog?.showRules()" />
   <p v-if="error && !desktopEditor" class="seller-error" role="alert">{{ error }}</p>
@@ -68,7 +80,7 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
           <p class="seller-eyebrow">DOP MART · GIAN HÀNG LIÊN KẾT</p>
           <h2>{{ shop ? 'Hồ sơ gian hàng' : 'Đăng ký gian hàng liên kết' }}</h2>
           <p v-if="shop?.status === 'PENDING'">Hồ sơ đang chờ mở bán. Bạn có thể cập nhật thông tin trong lúc chờ.</p>
-          <p v-else>{{ shop ? 'Quản lý thông tin hiển thị công khai, giờ nhận đơn và đầu mối vận hành.' : 'Điền thông tin cơ bản để mở gian hàng nội bộ và nhận đơn từ đồng nghiệp ngay trên DOP Mart.' }}</p>
+          <p v-else class="seller-header-note">{{ shop ? 'Quản lý thông tin hiển thị công khai, giờ nhận đơn và đầu mối vận hành.' : 'Điền thông tin cơ bản để mở gian hàng nội bộ và nhận đơn từ đồng nghiệp ngay trên DOP Mart.' }}</p>
         </div>
       </div>
 
@@ -181,7 +193,9 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
         <p>Mã do hệ thống cấp. Mẫu tạo mới để trống mã; tệp cập nhật đã điền mã của sản phẩm đang ẩn. Không đổi tồn, ảnh hay trạng thái bán.</p>
         <div class="seller-controls">
           <button type="button" class="purchase-btn purchase-btn-outline" :disabled="saving" @click="downloadImportTemplate">Tải mẫu tạo mới</button>
-          <label v-if="draftExportParts > 1">Phần danh sách <select v-model.number="draftExportPart"><option v-for="part in draftExportParts" :key="part" :value="part">Phần {{ part }}</option></select></label>
+          <DopSelect v-if="draftExportParts > 1" class="seller-import-part" label="Phần danh sách" :model-value="draftExportPart"
+            :options="Array.from({length:draftExportParts},(_,i)=>({value:i+1,label:'Phần '+(i+1)}))"
+            :disabled="saving || importBusy || needsRefresh" size="lg" @change="draftExportPart=Number($event)" />
           <button type="button" class="purchase-btn purchase-btn-outline" v-if="draftExportParts" :disabled="saving" @click="downloadImportDrafts">Tải danh sách cập nhật</button>
           <label class="seller-file">Chọn tệp Excel
             <input type="file" accept=".xlsx" :disabled="importBusy || saving || needsRefresh" @change="previewImportFile">
@@ -235,11 +249,17 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
           <button type="button" class="purchase-btn purchase-btn-outline" :disabled="saving" @click="requestCloseDraft">Đóng</button>
         </header>
         <p v-if="desktop && error" class="seller-error" role="alert">{{ error }}</p>
-        <form v-if="productDraft" class="seller-editor" @submit.prevent="saveProduct">
+        <form v-if="productDraft" class="seller-editor" @submit.prevent="submitProduct">
           <h3 v-if="!desktop">{{ productDraft.id ? 'Sửa sản phẩm' : 'Sản phẩm mới' }}</h3>
           <fieldset class="seller-fields" :disabled="loading || saving || needsRefresh">
             <label>Tên sản phẩm <input id="seller-product-name" v-model.trim="productDraft.name" required maxlength="160" /></label>
-            <label>Danh mục <select v-model="productDraft.category" required><option disabled value="">Chọn danh mục</option><option v-for="category in categories" :key="category.id" :value="category.id">{{ category.name }}</option></select></label>
+            <div class="seller-select-field">
+              <DopSelect label="Danh mục" trigger-id="seller-product-category" placeholder="Chọn danh mục" :model-value="productDraft.category"
+                :options="categories.map(c=>({value:c.id,label:c.name}))" :disabled="loading || saving || needsRefresh"
+                size="lg" :invalid="categoryInvalid" :described-by="categoryInvalid ? 'seller-product-category-error' : undefined"
+                @change="productDraft.category=String($event)" />
+              <small v-if="categoryInvalid" id="seller-product-category-error" role="alert">Chọn danh mục sản phẩm.</small>
+            </div>
             <label>Đơn vị cơ sở <input v-model.trim="productDraft.unit" required maxlength="40" /></label>
             <label>Giá đơn vị cơ sở (đ) <input v-model.number="productDraft.price" type="number" min="1" max="100000000" step="1" required /></label>
             <label>Giá trước giảm (đ, tùy chọn) <input v-model.number="productDraft.oldPrice" type="number" min="1" max="100000000" step="1" /></label>
@@ -315,14 +335,15 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
 
     <section v-else-if="tab === 'vouchers'" class="purchase-panel seller-panel">
       <header class="seller-heading seller-head-row">
-        <div><h2>Voucher của quầy</h2><p>Chỉ áp dụng cho món của gian hàng.</p></div>
+        <div><h2>Voucher của quầy</h2><p class="seller-header-note">Chỉ áp dụng cho món của gian hàng.</p></div>
         <button type="button" class="purchase-btn purchase-btn-primary" :disabled="loading || saving || needsRefresh" @click="editVoucher()">Tạo voucher</button>
       </header>
       <form v-if="voucherDraft" class="seller-editor" @submit.prevent="saveVoucher">
         <h3>{{ voucherDraft.id ? 'Sửa voucher' : 'Voucher mới' }}</h3>
         <fieldset class="seller-fields" :disabled="loading || saving || needsRefresh">
           <label>Mã voucher <input id="seller-voucher-code" v-model.trim="voucherDraft.code" required :readonly="Boolean(voucherDraft.id)" maxlength="32" /></label>
-          <label>Kiểu giảm <select v-model="voucherDraft.kind"><option value="fixed">Giảm tiền (đ)</option><option value="percent">Giảm phần trăm (%)</option></select></label>
+          <DopSelect label="Kiểu giảm" :model-value="voucherDraft.kind" size="lg" :disabled="loading || saving || needsRefresh"
+            :options="[{value:'fixed',label:'Giảm tiền (đ)'},{value:'percent',label:'Giảm phần trăm (%)'}]" @change="voucherDraft.kind=$event as 'fixed' | 'percent'" />
           <label>Giá trị giảm <input v-model.number="voucherDraft.value" type="number" min="1" :max="voucherDraft.kind === 'percent' ? 100 : undefined" step="1" required /></label>
           <label>Đơn tối thiểu tại quầy (đ) <input v-model.number="voucherDraft.minimum" type="number" min="0" step="1" required /></label>
           <label>Giới hạn lượt <input v-model.number="voucherDraft.quantityLimit" type="number" min="0" step="1" required /><small>0 = không giới hạn.</small></label>
@@ -340,7 +361,7 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
     <section v-else class="purchase-panel seller-panel">
       <header class="seller-heading seller-head-row">
         <div><h2>Đơn của quầy</h2><p v-if="queue" role="status">{{ queue.pending }} chờ xác nhận</p><p v-if="queue && queue.open > 100">Hiện 100 đơn cần xử lý cũ nhất trước.</p></div>
-        <button type="button" class="purchase-btn purchase-btn-outline" :disabled="loading || saving" @click="load()">Làm mới</button>
+        <button type="button" class="purchase-btn purchase-btn-outline seller-mobile-icon-action" aria-label="Làm mới" title="Làm mới" :disabled="loading || saving" @click="load()"><RefreshCw :size="18" aria-hidden="true" /><span>Làm mới</span></button>
       </header>
       <div class="seller-order-switch" role="group" aria-label="Nhóm đơn hàng">
         <button class="seller-use-button" type="button" :aria-pressed="orderPane === 'open'" :disabled="saving" @click="selectOrderPane('open')">
@@ -354,10 +375,10 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
           <div class="seller-history-tools">
 
           <form class="seller-fields seller-history-search" role="search" aria-label="Tìm trong lịch sử đơn của quầy" @submit.prevent="searchHistory()">
-            <label>Mã đơn hoặc mã phần đơn <input v-model="historySearch" type="search" maxlength="80" /></label>
+            <label><span class="seller-history-search-label">Mã đơn hoặc mã phần đơn</span><input v-model="historySearch" aria-label="Mã đơn hoặc mã phần đơn" placeholder="Tìm mã đơn" type="search" maxlength="80" /></label>
             <div class="seller-controls">
-              <button class="purchase-btn purchase-btn-outline" type="submit" :disabled="historyBusy">Tìm đơn</button>
-              <button class="purchase-btn purchase-btn-outline" v-if="historyQuery || historySearch" type="button" :disabled="historyBusy" @click="searchHistory(true)">Xóa tìm kiếm</button>
+              <button class="purchase-btn purchase-btn-outline seller-mobile-icon-action" type="submit" aria-label="Tìm đơn" title="Tìm đơn" :disabled="historyBusy"><Search :size="18" aria-hidden="true" /><span>Tìm đơn</span></button>
+              <button class="purchase-btn purchase-btn-outline seller-mobile-icon-action" v-if="historyQuery || historySearch" type="button" aria-label="Xóa tìm kiếm" title="Xóa tìm kiếm" :disabled="historyBusy" @click="searchHistory(true)"><X :size="18" aria-hidden="true" /><span>Xóa tìm kiếm</span></button>
             </div>
           </form>
           </div>

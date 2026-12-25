@@ -48,6 +48,9 @@ for(const {version,origin} of targets)test.describe(version,()=>{
   await page.setViewportSize({width,height:900});
   await enter(page,version,origin);
   const panel=page.locator('.guest-checkout-layout'),submit=page.getByRole('button',{name:'Xác nhận đặt hàng'});
+  if(version==='v1'&&width<768){
+   const b=await panel.boundingBox();expect(b?.x).toBeCloseTo(0,0);expect(b?.width).toBeCloseTo(width,0);
+  }
   await expect(submit).toBeEnabled();
   await expect(panel.getByLabel('Tên người nhận')).toHaveCount(0);
   await page.screenshot({path:test.info().outputPath('pickup.png')});

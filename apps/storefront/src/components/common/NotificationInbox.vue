@@ -409,13 +409,13 @@ onBeforeUnmount(() => {
               Chưa đọc<span v-if="unread" class="notification-tab-count" aria-hidden="true">{{ unread > 99 ? '99+' : unread }}</span>
             </button>
           </div>
-          <button v-if="unread" type="button" class="notification-action notification-read-all" :aria-disabled="saving || undefined" @click="markWithFocus($event)">
-            <CheckCheck :size="16" aria-hidden="true" /> Đánh dấu tất cả đã đọc
+          <button v-if="unread" type="button" class="notification-action notification-read-all" :aria-label="v2 ? 'Đánh dấu tất cả đã đọc' : undefined" :aria-disabled="saving || undefined" @click="markWithFocus($event)">
+            <CheckCheck :size="16" aria-hidden="true" /><span class="notification-read-all-full">Đánh dấu tất cả đã đọc</span><span class="notification-read-all-short" :aria-hidden="v2 ? true : undefined">Đọc hết</span>
           </button>
         </div>
         <div v-else-if="unread" class="notification-toolbar">
-          <button type="button" class="notification-action notification-read-all" :aria-disabled="saving || undefined" @click="markWithFocus($event)">
-            <CheckCheck :size="16" aria-hidden="true" /> Đánh dấu tất cả đã đọc
+          <button type="button" class="notification-action notification-read-all" :aria-label="v2 ? 'Đánh dấu tất cả đã đọc' : undefined" :aria-disabled="saving || undefined" @click="markWithFocus($event)">
+            <CheckCheck :size="16" aria-hidden="true" /><span class="notification-read-all-full">Đánh dấu tất cả đã đọc</span><span class="notification-read-all-short" :aria-hidden="v2 ? true : undefined">Đọc hết</span>
           </button>
         </div>
 
@@ -567,6 +567,7 @@ onBeforeUnmount(() => {
   cursor: pointer;
 }
 .notification-read { border-color: var(--commerce-line); color: var(--commerce-muted); }
+.notification-read-all-short { display: none; }
 .notification-toolbar {
   display: flex;
   align-items: center;

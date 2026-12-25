@@ -835,36 +835,39 @@
 .customer26.account-view {
   display: block;
   background: var(--surface-canvas);
-  padding: clamp(20px,3vw,42px) 0 clamp(48px,5vw,80px);
+  padding: clamp(var(--space-5),3vw,42px) 0 clamp(48px,5vw,80px);
   min-height: 60vh;
 }
 
 .customer26 .purchase-heading {
-  margin: 18px 0 24px;
+  margin: var(--space-4) 0 var(--space-6);
 }
 
 .customer26-layout {
   display: grid;
   grid-template-columns: 238px minmax(0,1fr);
-  gap: 24px;
+  gap: 0;
   align-items: start;
+  background: var(--commerce-paper);
+  border: 1px solid var(--commerce-line);
+  border-radius: var(--commerce-panel-radius);
+  min-width: 0;
 }
 
 .customer26-sidebar {
   position: sticky;
-  top: calc(var(--commerce-sticky-height) + 18px);
-  background: white;
-  border: 1px solid var(--border-hairline);
-  padding: 12px;
+  top: calc(var(--commerce-sticky-height) + var(--space-4));
+  background: var(--commerce-paper);
+  padding: var(--space-3);
   min-width: 0;
 }
 
 .customer26-identity {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 10px 8px 16px;
-  margin-bottom: 8px;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-2) var(--space-4);
+  margin-bottom: var(--space-2);
   border-bottom: 1px solid var(--border-hairline);
 }
 
@@ -885,7 +888,7 @@
 
 .customer26-identity strong {
   display: block;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
@@ -898,19 +901,26 @@
 
 .customer26-nav {
   display: grid;
-  gap: 4px;
+  gap: var(--space-1);
+}
+
+.customer26-nav > p {
+  margin: var(--space-3) var(--space-3) var(--space-1);
+  color: var(--commerce-muted);
+  font: 650 var(--commerce-caption-size)/1.5 var(--font-body);
+  grid-column: 1/-1;
 }
 
 .customer26-nav a {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 11px 12px;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-3);
   min-height: 44px;
   border-radius: var(--commerce-control-radius);
   border: 1px solid transparent;
   color: var(--commerce-muted);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 650;
   text-decoration: none;
   transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
@@ -945,11 +955,12 @@
 .customer26-content {
   min-width: 0;
   display: grid;
-  gap: 16px;
+  gap: var(--commerce-section-gap);
+  padding: var(--space-6);
 }
 
 .customer26-muted {
-  font-size: 13px;
+  font-size: 14px;
   color: var(--text-secondary);
   line-height: 1.5;
 }
@@ -962,10 +973,10 @@
   display: grid;
   grid-template-columns: 40px minmax(0,1fr) auto auto;
   align-items: center;
-  gap: 12px;
-  padding: 12px 0;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
   border-top: 1px solid var(--border-hairline);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .customer26-recent > div {
@@ -997,8 +1008,8 @@
 .customer26-status {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 5px 9px;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
   font-weight: 700;
   border-radius: 99px;
   max-width: 100%;
@@ -1028,7 +1039,7 @@
 .customer26 .customer26-grid {
   display: grid;
   grid-template-columns: repeat(5,minmax(0,1fr));
-  gap: clamp(12px, 1.2vw, 16px);
+  gap: clamp(var(--space-3), 1.2vw, var(--space-4));
   margin: 0;
 }
 
@@ -1038,8 +1049,8 @@
   align-items: center;
   justify-content: center;
   text-align: center;
-  gap: 10px;
-  padding: 24px 16px;
+  gap: var(--space-3);
+  padding: var(--space-6) var(--space-4);
   color: var(--commerce-muted);
   font-size: 14px;
   background: var(--commerce-neutral);
@@ -1050,7 +1061,7 @@
 .customer26-inline-empty p {
   margin: 0;
   color: var(--commerce-muted);
-  font-size: 13.5px;
+  font-size: 14px;
   line-height: 1.45;
 }
 
@@ -1068,17 +1079,17 @@
 .customer26-inline-empty .purchase-btn {
   min-height: 44px;
   height: 44px;
-  padding: 0 18px;
-  font-size: 13px;
+  padding: 0 var(--space-4);
+  font-size: 14px;
   border-radius: 9999px;
   white-space: nowrap;
 }
 
 .customer26-search-row {
   display: flex;
-  gap: 10px;
+  gap: var(--space-3);
   align-items: stretch;
-  margin: 10px 0 16px;
+  margin: var(--space-3) 0 var(--space-4);
 }
 
 .customer26-search {
@@ -1086,8 +1097,8 @@
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 0 12px;
+  gap: var(--space-2);
+  padding: 0 var(--space-3);
   background: var(--commerce-paper);
   border: 1px solid var(--border-hairline);
   border-radius: 9px;
@@ -1104,7 +1115,7 @@
   border: 0;
   background: transparent;
   min-height: 44px;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .customer26-search-row select.checkout-input,
@@ -1113,21 +1124,21 @@
   flex: 0 0 184px;
   max-width: 45%;
   min-height: 46px;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .customer26-address {
   display: flex;
   align-items: flex-start;
-  gap: 12px;
-  padding: 16px 0;
+  gap: var(--space-3);
+  padding: var(--space-4) 0;
   border-top: 1px solid var(--border-hairline);
 }
 
 .customer26-address > svg {
   color: var(--primary);
   flex: none;
-  margin-top: 2px;
+  margin-top: var(--space-0-5);
 }
 
 .customer26-address > div {
@@ -1138,7 +1149,7 @@
 .customer26-address-title {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-3);
   flex-wrap: wrap;
 }
 
@@ -1146,7 +1157,7 @@
   color: var(--text-secondary);
   font-size: 14px;
   line-height: 1.6;
-  margin: 4px 0;
+  margin: var(--space-1) 0;
   overflow-wrap: anywhere;
 }
 
@@ -1156,8 +1167,8 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 12px;
-  margin-top: 8px;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
 }
 
 .customer26-address-actions button {
@@ -1167,31 +1178,31 @@
 .customer26-confirm {
   background: var(--commerce-paper);
   border-radius: 8px;
-  padding: 10px;
-  font-size: 13px;
+  padding: var(--space-3);
+  font-size: 14px;
 }
 
 .customer26-form {
-  margin-top: 12px;
+  margin-top: var(--space-3);
 }
 
 .customer26-form h3 {
   font-weight: 700;
-  font-size: 17px;
-  margin: 12px 0;
+  font-size: 18px;
+  margin: var(--space-3) 0;
 }
 
 .customer26-fields {
   display: grid;
   grid-template-columns: repeat(2,minmax(0,1fr));
-  gap: 14px;
+  gap: var(--space-4);
 }
 
 .customer26-fields label {
   display: grid;
-  gap: 7px;
+  gap: var(--space-2);
   color: var(--text-main);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 650;
 }
 
@@ -1211,14 +1222,14 @@
 }
 
 .customer26-form-actions {
-  margin-top: 18px;
+  margin-top: var(--space-4);
 }
 
 .customer26-error,
 .customer26-success {
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.5;
-  margin: 10px 0;
+  margin: var(--space-3) 0;
   color: var(--commerce-action-hover);
   overflow-wrap: anywhere;
 }
@@ -1226,28 +1237,28 @@
 .customer26-success {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
   color: var(--commerce-success);
 }
 
 .customer26-orders-filter {
-  padding: 16px;
+  padding: var(--space-4);
 }
 
 .customer26-filters {
   display: flex;
   flex-wrap: wrap;
-  gap: 7px;
+  gap: var(--space-2);
 }
 
 .customer26-filters button {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: var(--space-1);
   min-height: 44px;
   border: 1px solid var(--border-hairline);
   border-radius: 9px;
-  padding: 8px 11px;
+  padding: var(--space-2) var(--space-3);
   font-size: 12px;
   font-weight: 650;
   background: var(--commerce-paper);
@@ -1257,7 +1268,7 @@
 .customer26-filters button span {
   font-size: 12px;
   border-radius: 99px;
-  padding: 2px 5px;
+  padding: var(--space-0-5) var(--space-1);
   background: var(--commerce-neutral);
 }
 
@@ -1271,8 +1282,8 @@
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  gap: 12px;
-  padding-bottom: 14px;
+  gap: var(--space-3);
+  padding-bottom: var(--space-4);
   border-bottom: 1px solid var(--border-hairline);
 }
 
@@ -1292,25 +1303,25 @@
 
 .customer26-order-products {
   display: grid;
-  gap: 8px;
-  padding: 16px 0;
+  gap: var(--space-2);
+  padding: var(--space-4) 0;
 }
 
 .customer26-order-product {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
   min-width: 0;
   font-size: 14px;
 }
 
-.customer26-order-product img {
+.customer26-order-product > img {
   background: var(--commerce-media-bg);
   border-radius: 9px;
   width: 64px;
   height: 64px;
   object-fit: contain;
-  padding: 5px;
+  padding: var(--space-1);
   flex: none;
 }
 
@@ -1325,7 +1336,7 @@
 
 .customer26-order-actions {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .customer26-order-actions button {
@@ -1333,22 +1344,22 @@
 }
 
 .customer26-order-detail {
-  margin-top: 18px;
-  padding: 18px 0 0;
+  margin-top: var(--space-4);
+  padding: var(--space-4) 0 0;
   border-top: 1px solid var(--border-hairline);
   display: grid;
-  gap: 10px;
+  gap: var(--space-3);
 }
 
 .customer26-order-detail h3 {
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 750;
 }
 
 .customer26-timeline {
   display: grid;
   grid-template-columns: repeat(4,minmax(0,1fr));
-  padding: 6px 0;
+  padding: var(--space-2) 0;
 }
 
 .customer26-timeline > div {
@@ -1356,7 +1367,7 @@
   justify-items: center;
   text-align: center;
   position: relative;
-  gap: 7px;
+  gap: var(--space-2);
   color: var(--text-secondary);
   min-width: 0;
 }
@@ -1406,10 +1417,10 @@
 .customer26-detail-line {
   display: flex;
   justify-content: space-between;
-  gap: 12px;
-  font-size: 13px;
+  gap: var(--space-3);
+  font-size: 14px;
   line-height: 1.5;
-  padding-bottom: 6px;
+  padding-bottom: var(--space-2);
   border-bottom: 1px solid var(--border-hairline);
 }
 
@@ -1417,8 +1428,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 12px;
-  font-size: 13px;
+  gap: var(--space-3);
+  font-size: 14px;
   color: var(--text-secondary);
 }
 
@@ -1431,7 +1442,7 @@
 @media (max-width: 1199px) {
   .customer26-layout {
     grid-template-columns: 210px minmax(0,1fr);
-    gap: 16px;
+    gap: 0;
   }
   .customer26 .customer26-grid {
     grid-template-columns: repeat(3,minmax(0,1fr));
@@ -1441,24 +1452,29 @@
 @media (max-width: 959px) {
   .customer26-layout {
     grid-template-columns: minmax(0,1fr);
+    padding: var(--space-3);
   }
   .customer26-sidebar {
     position: static;
-    padding: 8px;
+    padding: 0;
+    margin-inline: 0;
+  }
+  .customer26-content {
+    padding: var(--space-4) 0 0;
   }
   .customer26-identity {
     display: none;
   }
   .customer26-nav {
     display: flex;
-    gap: 5px;
+    gap: var(--space-1);
     overflow-x: auto;
     scrollbar-width: thin;
   }
   .customer26-nav a {
     flex: none;
     white-space: nowrap;
-    padding: 9px 12px;
+    padding: var(--space-2) var(--space-3);
   }
   .customer26-nav-arrow {
     display: none;
@@ -1471,7 +1487,7 @@
 @media (max-width: 767px) {
   .customer26 .customer26-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
+    gap: var(--space-3);
   }
 }
 
@@ -1481,14 +1497,14 @@
   }
   .customer26 .purchase-heading .purchase-btn {
     font-size: 12px;
-    padding-inline: 10px;
+    padding-inline: var(--space-3);
   }
   .customer26-fields {
     grid-template-columns: minmax(0,1fr);
   }
   .customer26-recent {
     grid-template-columns: 32px minmax(0,1fr) auto;
-    gap: 8px;
+    gap: var(--space-2);
   }
   .customer26-recent-icon {
     width: 32px;
@@ -3332,7 +3348,7 @@
 
 #account-view.purchase-page,
 #orders-view.purchase-page {
-  padding-top: 20px;
+  padding-top: var(--space-5);
   padding-bottom: 44px;
 }
 
@@ -3347,14 +3363,14 @@
     display: none;
   }
   .customer26 .customer26-sidebar {
-    padding: 8px;
+    padding: var(--space-2);
     overflow: hidden;
   }
   .customer26 .customer26-nav {
     display: flex;
-    gap: 6px;
+    gap: var(--space-2);
     margin-inline: -8px;
-    padding: 2px 12px;
+    padding: var(--space-0-5) var(--space-3);
     scroll-padding-inline: 12px;
     scroll-snap-type: x proximity;
   }
@@ -3362,8 +3378,8 @@
     flex: none;
     white-space: nowrap;
     min-height: 40px;
-    padding: 7px 12px;
-    font-size: 13px;
+    padding: var(--space-2) var(--space-3);
+    font-size: 14px;
     border-radius: var(--commerce-control-radius);
     scroll-snap-align: start;
   }
@@ -3372,8 +3388,10 @@
 @media (max-width: 767px) {
   #account-view.purchase-page,
   #orders-view.purchase-page {
-    padding-top: 12px;
-    padding-bottom: 24px;
+    padding-block: 0;
+    background: var(--commerce-paper);
+    display: flex;
+    flex-direction: column;
   }
   /* Unified mobile card system across Cart, Checkout, Orders, and Account */
   :is(#cart-view, #checkout-view, #orders-view, #account-view) .purchase-panel {
@@ -3381,7 +3399,7 @@
     border-radius: var(--commerce-panel-radius);
     background: var(--commerce-paper);
     box-shadow: var(--commerce-panel-shadow);
-    padding: 16px;
+    padding: var(--space-4);
   }
   #account-view .customer26-content > section.purchase-panel:has(.customer26-grid > .product-card),
   #account-view .customer26-content > section.purchase-panel:has(.customer26-grid > .customer212-wish-card),
@@ -3398,8 +3416,11 @@
     border: 0;
     border-radius: 0;
     box-shadow: none;
-    padding: 2px 0 8px;
-    margin-bottom: 4px;
+    padding: var(--space-0-5) 0 var(--space-2);
+    margin-bottom: var(--space-1);
+  }
+  :is(#cart-view, #checkout-view) > .container > .purchase-panel.purchase-page-header {
+    padding-inline: var(--space-3);
   }
   .purchase-page .purchase-page-header:not(.purchase-page-header--stepped) .purchase-steps,
   .purchase-page .purchase-page-header .purchase-kicker,
@@ -3556,7 +3577,6 @@
     height: 44px;
     min-height: 44px;
     border-radius: 9999px;
-    background: var(--commerce-neutral);
     border: 0;
     padding: 0;
   }
@@ -3733,31 +3753,89 @@
     background: var(--commerce-paper);
     color: var(--commerce-ink);
     box-shadow: var(--commerce-panel-shadow);
-    padding: 20px 16px;
+    padding: var(--space-5) var(--space-4);
     text-align: center;
   }
   .customer26 .customer26-confirm .purchase-btn {
     border-radius: 9999px;
   }
-  .customer26 .customer26-layout,
+  :is(#account-view,#orders-view,.seller-page) > .container {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+  }
+  :is(.customer26,.seller-page) .customer26-layout {
+    flex: 1 0 auto;
+    gap: 0;
+    border: 0;
+    border-radius: 0;
+    align-content: start;
+  }
   .customer26 .customer26-content {
-    gap: var(--commerce-section-gap);
+    padding-block-start: 0;
+    gap: var(--space-3);
+    align-content: start;
+  }
+  /* A single workspace with a lightweight toolbar. Empty results retain
+     the common account state card, as do the voucher and wishlist screens. */
+  #orders-view .customer26-content > .customer26-orders-filter {
+    border-radius: 0;
+    border: 0;
+    box-shadow: none;
+    background: transparent;
+    padding-inline: 0;
+  }
+  #orders-view .customer26-content > .customer26-orders-filter {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) minmax(0,auto) clamp(72px,22vw,90px);
+    gap: var(--space-1) var(--space-2);
+    padding-block: 0 var(--space-2);
+    overflow: visible;
+  }
+  #orders-view .v1-account-toolbar :is(.customer26-search-row,.customer212-order-filter-bottom) { display: contents; }
+  #orders-view .v1-account-toolbar .orders-status-select { grid-column: 1; grid-row: 1; min-width:0; width:auto; justify-self:start; }
+  #orders-view .v1-account-toolbar .orders-status-select .dop-select-trigger { max-width:100%; width:auto; }
+  #orders-view .v1-account-toolbar .orders-status-select .dop-select-trigger > span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #orders-view .v1-account-toolbar .customer26-search-row > .dop-select { grid-column: 2; grid-row: 1; width: auto; min-width: 0; }
+  #orders-view .v1-account-toolbar .customer26-muted { grid-column: 3; grid-row: 1; align-self: center; text-align: end; font-size: var(--commerce-caption-size); overflow-wrap:anywhere; }
+  #orders-view .v1-account-toolbar .customer26-search { grid-column: 1 / -1; grid-row: 2; margin-inline-end:52px; min-width:0; }
+  #orders-view .v1-account-toolbar .order-refresh-action {
+    grid-column: 3; grid-row: 2; justify-self: end; align-self: center;
+    display: inline-grid; place-items: center; place-content:center; width: 44px; height: 44px;
+    margin:0; padding:0;
+    border-radius: var(--commerce-control-radius); background: var(--commerce-neutral);
+  }
+  #orders-view .v1-account-toolbar .order-refresh-action span { display: none; }
+  #orders-view .v1-account-toolbar:not(:has(.order-refresh-action)) .customer26-search { margin-inline-end:0; }
+  #account-view .customer26-voucher-panel {
+    display: grid;
+    gap: var(--space-3);
+    align-content: start;
+    border: 0;
+    box-shadow: none;
+    padding: 0;
+  }
+  #account-view .customer26-voucher-panel .customer26-section-heading > div { display: none; }
+  #account-view .customer26-voucher-panel .customer26-section-heading:not(:has(a)) { display: none; }
+  #account-view .customer26-voucher-panel > :is(.customer26-section-heading,.purchase-btn) {
+    margin: 0;
+    justify-self: start;
   }
   /* Full-bleed borderless pill navigation strip (prevents card edge clipping) */
   .customer26 .customer26-sidebar {
     background: transparent;
     border: 0;
-    border-radius: 0;
+    border-radius: var(--commerce-control-radius);
     box-shadow: none;
     padding: 0;
-    margin-inline: calc(var(--commerce-page-gutter) * -1);
+    margin-inline: 0;
     overflow: visible;
   }
   .customer26 .customer26-nav {
     display: flex;
-    gap: 8px;
+    gap: var(--space-2);
     margin-inline: 0;
-    padding: 2px var(--commerce-page-gutter) 4px;
+    padding: var(--space-0-5) var(--commerce-page-gutter) var(--space-1);
     scroll-padding-inline: var(--commerce-page-gutter);
     overflow-x: auto;
     scroll-snap-type: x proximity;
@@ -3767,9 +3845,9 @@
     white-space: nowrap;
     min-height: 44px;
     height: 44px;
-    padding: 0 14px;
-    gap: 6px;
-    font-size: 13px;
+    padding: 0 var(--space-4);
+    gap: var(--space-2);
+    font-size: 14px;
     font-weight: 650;
     border-radius: 9999px;
     background: var(--commerce-paper);
@@ -3796,8 +3874,8 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
-    margin-bottom: 12px;
+    gap: var(--space-3);
+    margin-bottom: var(--space-3);
     flex-wrap: nowrap;
   }
   .customer26 .customer26-section-heading > div {
@@ -3816,15 +3894,14 @@
     font-size: var(--commerce-section-size);
     font-weight: 800;
   }
-  .customer26 .customer26-section-heading p {
-    font-size: 12.5px;
-    line-height: 1.45;
-    margin-top: 3px;
-    color: var(--commerce-muted);
+  .customer26 .customer26-section-heading > div > p:not([role]),
+  .customer26 .commerce28-shelf-head .commerce28-description,
+  .customer26 .acct-greeting-copy > p {
+    display: none;
   }
   .customer26 .customer26-section-heading .purchase-text-link {
     min-height: 44px;
-    font-size: 12.5px;
+    font-size: 12px;
     white-space: nowrap;
     flex-shrink: 0;
     align-self: center;
@@ -3835,25 +3912,25 @@
     overflow-wrap: normal;
     min-height: 44px;
     height: 44px;
-    padding: 0 14px;
-    font-size: 12.5px;
+    padding: 0 var(--space-4);
+    font-size: 12px;
     font-weight: 700;
     border-radius: 9999px;
-    gap: 5px;
+    gap: var(--space-1);
     flex-shrink: 0;
   }
   .customer26 .customer212-actions {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: var(--space-2);
     flex-wrap: nowrap;
   }
   /* Unified mobile empty states */
   .customer26 .purchase-empty,
   .customer26 .commerce27-state {
     min-height: 196px;
-    padding: 22px 16px;
-    gap: 10px;
+    padding: var(--space-6) var(--space-4);
+    gap: var(--space-3);
     border-radius: var(--commerce-panel-radius);
   }
   .customer26 .purchase-empty h2,
@@ -3863,27 +3940,29 @@
   }
   .customer26 .purchase-empty p,
   .customer26 .commerce27-state p {
-    font-size: 13px;
+    font-size: 14px;
   }
   .storefront-content .customer26 :is(.purchase-empty, .customer26-inline-empty) .purchase-btn {
-    white-space: nowrap;
+    width:fit-content;
+    max-width:100%;
+    white-space: normal;
     overflow-wrap: normal;
     min-height: 44px;
     height: 44px;
-    padding: 0 18px;
-    font-size: 13.5px;
+    padding: 0 var(--space-4);
+    font-size: 14px;
     border-radius: 9999px;
   }
   /* Proportional mobile filters, search, sort & orders */
   .customer26 .customer26-orders-filter {
-    padding: 14px;
+    padding: var(--space-4);
     overflow: hidden;
   }
   .customer26 .customer26-filters {
     margin-inline: -14px;
-    padding: 2px 32px 2px 14px;
+    padding: var(--space-0-5) var(--space-8) var(--space-0-5) var(--space-4);
     scroll-padding-inline: 14px;
-    gap: 6px;
+    gap: var(--space-2);
     flex-wrap: nowrap;
     overflow-x: auto;
   }
@@ -3891,8 +3970,8 @@
     flex: none;
     min-height: 44px;
     height: 44px;
-    padding: 0 14px;
-    font-size: 12.5px;
+    padding: 0 var(--space-4);
+    font-size: 12px;
     border-radius: 9999px;
     white-space: nowrap;
   }
@@ -3900,20 +3979,20 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) 120px;
     align-items: center;
-    margin: 10px 0 10px;
-    gap: 8px;
+    margin: var(--space-3) 0 var(--space-3);
+    gap: var(--space-2);
   }
   .customer26 .customer26-search {
-    min-height: 44px;
-    height: 44px;
-    padding: 0 10px;
-    border-radius: 10px;
+    min-height: 48px;
+    height: 48px;
+    padding: 0 var(--space-3);
+    border-radius: var(--commerce-control-radius);
     background: var(--commerce-neutral);
     border: 1px solid color-mix(in srgb, var(--commerce-line) 75%, transparent);
   }
   .customer26 .customer26-search input {
-    min-height: 42px;
-    font-size: 13px;
+    min-height: var(--commerce-touch);
+    font-size: 16px;
   }
   .customer26 .customer26-search-row .dop-select {
     width: 100%;
@@ -3925,15 +4004,15 @@
   .storefront-content .customer26 .customer26-search-row .dop-select--lg .dop-select-trigger {
     min-height: 44px;
     height: 44px;
-    padding: 0 10px;
-    font-size: 12.5px;
+    padding: 0 var(--space-3);
+    font-size: 12px;
     border-radius: 10px;
   }
   /* Compact mobile recent orders, addresses, vouchers, forms, and order actions */
   .customer26 .customer26-recent {
     grid-template-columns: 36px minmax(0, 1fr) auto;
-    gap: 8px 10px;
-    padding: 12px 0;
+    gap: var(--space-2) var(--space-3);
+    padding: var(--space-3) 0;
   }
   .customer26 .customer26-recent-icon {
     width: 36px;
@@ -3943,39 +4022,39 @@
   }
   .customer26 .customer26-status {
     font-size: 12px;
-    padding: 4px 8px;
+    padding: var(--space-1) var(--space-2);
     white-space: nowrap;
   }
   .customer26 .customer26-address {
-    padding: 12px;
+    padding: var(--space-3);
     border-radius: 12px;
     background: var(--commerce-neutral);
     border: 1px solid color-mix(in srgb, var(--commerce-line) 72%, transparent);
-    margin-top: 10px;
-    gap: 10px;
+    margin-top: var(--space-3);
+    gap: var(--space-3);
   }
   .customer26 .customer26-address p {
-    font-size: 13px;
+    font-size: 14px;
     line-height: 1.5;
   }
   .customer26 .customer26-address-actions {
-    gap: 12px;
-    margin-top: 6px;
+    gap: var(--space-3);
+    margin-top: var(--space-2);
   }
   .customer26 .customer26-address-actions button {
     min-height: 44px;
-    font-size: 12.5px;
+    font-size: 12px;
   }
   .customer26 .customer212-voucher {
-    padding: 12px 14px;
+    padding: var(--space-3) var(--space-4);
     border-radius: 14px;
-    gap: 10px;
+    gap: var(--space-3);
     flex-wrap: wrap;
   }
   .customer26 .customer216-voucher-actions {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: var(--space-3);
     margin-left: auto;
   }
   .storefront-content .customer26 .customer216-voucher-actions .purchase-btn {
@@ -3983,21 +4062,21 @@
     overflow-wrap: normal;
     min-height: 44px;
     height: 44px;
-    padding: 0 14px;
-    font-size: 12.5px;
+    padding: 0 var(--space-4);
+    font-size: 12px;
     border-radius: 9999px;
   }
   .customer26 .customer26-fields {
     grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
+    gap: var(--space-3);
   }
   .customer26 .customer26-fields label {
-    font-size: 12.5px;
-    gap: 6px;
+    font-size: 12px;
+    gap: var(--space-2);
   }
   .customer26 .customer26-fields .checkout-input {
     min-height: 44px;
-    padding: 9px 12px;
+    padding: var(--space-2) var(--space-3);
     border-radius: 12px;
     background: var(--commerce-neutral);
     border: 1px solid color-mix(in srgb, var(--commerce-line) 75%, transparent);
@@ -4007,19 +4086,19 @@
     border-color: var(--commerce-action);
   }
   .customer26 .customer26-form-actions {
-    margin-top: 14px;
-    gap: 8px;
+    margin-top: var(--space-4);
+    gap: var(--space-2);
   }
   .storefront-content .customer26 .customer26-form-actions .purchase-btn {
-    flex: 1 1 120px;
+    flex: 0 0 auto;
     min-height: 44px;
     height: 44px;
     border-radius: 9999px;
-    font-size: 13.5px;
+    font-size: 14px;
     white-space: nowrap;
     overflow-wrap: normal;
   }
-  .customer26 .customer26-order-product img {
+  .customer26 .customer26-order-product > img {
     width: 54px;
     height: 54px;
     border-radius: 10px;
@@ -4027,19 +4106,19 @@
   .customer26 .customer26-order-footer {
     flex-direction: column;
     align-items: stretch;
-    gap: 10px;
+    gap: var(--space-3);
   }
   .customer26 .customer26-order-actions {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
+    gap: var(--space-2);
     width: 100%;
   }
   .storefront-content .customer26 .customer26-order-actions .purchase-btn {
     min-height: 44px;
     height: 44px;
-    padding: 0 12px;
-    font-size: 13px;
+    padding: 0 var(--space-3);
+    font-size: 14px;
     border-radius: 9999px;
     white-space: nowrap;
     overflow-wrap: normal;
@@ -4103,7 +4182,7 @@
 
 @media (max-width: 959px) {
   .customer26 .customer26-nav {
-    padding-right: 32px;
+    padding-right: var(--space-8);
   }
   .customer26 .customer26-nav,
   .customer26 .customer26-filters {
@@ -4115,29 +4194,35 @@
 
 /* V1 saved products use one compact list header, not separate filter strips. */
 #account-view .v1-wish-listing .customer26-wishlist-heading {
-  display:flex; align-items:center; justify-content:space-between; gap:10px; min-width:0;
+  display:flex; align-items:center; justify-content:space-between; gap:var(--space-3); min-width:0;
 }
 #account-view .v1-wish-listing .customer26-wishlist-heading > div:first-child { min-width:0; }
-#account-view .v1-wish-listing .v1-wish-tools { display:flex; flex:none; align-items:center; gap:6px; }
+#account-view .v1-wish-count,
+#account-view .v1-wish-select-compact { display:none; }
+#account-view .v1-wish-listing .v1-wish-tools { display:flex; flex:none; align-items:center; gap:var(--space-2); }
 #account-view .v1-wish-listing .v1-wish-tools .dop-select { width:auto; }
-#account-view .v1-wish-listing .v1-wish-tools .dop-select-trigger {
-  width:auto; min-height:40px; padding:0 9px; background:var(--commerce-paper);
-  border:1px solid var(--commerce-line); border-radius:8px; font-size:13px; white-space:nowrap;
-}
-#account-view .v1-wish-listing .v1-wish-tools .is-active .dop-select-trigger {
-  color:var(--commerce-action-hover); background:var(--commerce-action-soft);
-}
+
 #account-view .v1-wish-listing .v1-wish-search-actions {
-  display:flex; align-items:center; gap:8px; margin:8px 0 14px;
+  display:flex; align-items:center; gap:var(--space-2); margin:var(--space-2) 0 var(--space-4);
 }
-#account-view .v1-wish-listing .v1-wish-search-actions .customer212-actions { display:flex; flex:none; align-items:center; gap:6px; margin:0; }
-#account-view .v1-wish-listing .v1-wish-search-actions .purchase-btn { min-width:44px; min-height:44px; margin:0; padding-inline:9px; }
-@media (max-width:550px) {
-  #account-view .v1-wish-listing .customer26-wishlist-heading { gap:5px; margin-bottom:6px; }
-  #account-view .v1-wish-listing .customer26-wishlist-heading h2 { font-size:16px; }
-  #account-view .v1-wish-listing .customer26-wishlist-heading p { font-size:12px; }
+#account-view .v1-wish-listing .v1-wish-search-actions .customer212-actions { display:flex; flex:none; align-items:center; gap:var(--space-2); margin:0; }
+#account-view .v1-wish-listing .v1-wish-search-actions .purchase-btn { min-width:44px; min-height:44px; margin:0; padding-inline:var(--space-2); }
+@media (max-width:767px) {
+  #account-view .customer26-content > .v1-wish-listing { border:0; box-shadow:none; padding:0; }
+  #account-view .v1-wish-listing .customer26-wishlist-heading { gap:var(--space-2); margin-bottom:var(--space-1); align-items:center; flex-wrap:nowrap; }
+  #account-view .v1-wish-listing .customer26-wishlist-heading > div:first-child { flex:1 1 0%; }
+  #account-view .v1-wish-listing .v1-wish-tools { justify-content:flex-end; margin-inline-start:auto; gap:var(--space-1); }
+  #account-view .v1-wish-listing .customer26-wishlist-heading h2 { display:none; }
+  #account-view .v1-wish-count { display:block; font-size:var(--commerce-caption-size); color:var(--commerce-muted); white-space:nowrap; }
+  #account-view .v1-wish-listing .v1-wish-search-actions { margin:0 0 var(--space-3); gap:var(--space-2); }
+  #account-view .v1-wish-listing .v1-wish-search-actions .customer212-actions .purchase-btn {
+    min-width:44px; min-height:44px; padding-inline:var(--space-2);
+    border:0; background:var(--commerce-neutral); border-radius:var(--commerce-control-radius); box-shadow:none;
+  }
+  #account-view .v1-wish-select > span:first-child { display:none; }
+  #account-view .v1-wish-select-compact { display:inline; }
   #account-view .v1-wish-listing .v1-wish-tools .dop-select-trigger {
-    max-width:100px; min-width:44px; min-height:44px; padding-inline:5px; font-size:12px; gap:3px;
+    max-width:clamp(88px,29vw,128px); min-width:44px; min-height:44px; padding-inline:var(--space-1); font-size:13px; gap:var(--space-1);
   }
   #account-view .v1-wish-listing .v1-wish-tools .dop-select-trigger svg { inline-size:12px; }
 }
@@ -4178,6 +4263,7 @@
 .v1-group-total { white-space:nowrap; color:var(--commerce-action); }
 .v1-group-actions { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; }
 @media (max-width:767px) {
+  .v1-group-header { padding-inline:var(--space-3); padding-block-start:var(--space-3); }
   .v1-group-list-row { grid-template-columns:auto minmax(0,1fr) auto; }
   .v1-group-list-row > :last-child { grid-column:3; grid-row:1; }
   .v1-group-list-row :is(.v1-group-state,.v1-group-total) { grid-column:2 / -1; }
@@ -4194,18 +4280,17 @@
 
 /* Compact account navigation and order status controls for V1. */
 .account-menu-toggle,
-.orders-status-select {
+#orders-view .orders-status-select {
   display: none;
 }
 
 @media (max-width: 959px) {
-  :is(.customer26, .seller-page) .account-menu-toggle,
-  .customer26 .orders-status-select {
+  :is(.customer26, .seller-page) .account-menu-toggle {
     display: flex;
     align-items: center;
-    gap: 8px;
-    min-height: 44px;
-    padding: 8px 12px;
+    gap: var(--space-2);
+    min-height: 48px;
+    padding: var(--space-2) var(--space-3);
     border: 1px solid var(--commerce-line);
     border-radius: 12px;
     background: var(--commerce-paper);
@@ -4214,18 +4299,20 @@
     font-weight: 650;
     cursor: pointer;
   }
-  .customer26 .orders-status-select { width: 100%; }
+  #orders-view .orders-status-select { display: grid; width: 100%; }
   :is(.customer26, .seller-page) .account-menu-toggle {
-    margin-inline: var(--commerce-page-gutter);
-    width: calc(100% - 2 * var(--commerce-page-gutter));
+    margin-inline: 0;
+    width: 100%;
   }
   .account-menu-toggle svg:last-child { margin-left: auto; }
   .account-menu-toggle[aria-expanded="true"] svg:last-child { transform: rotate(180deg); }
   :is(.customer26, .seller-page) .account-menu-toggle + .customer26-nav {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr));
-    padding: 8px var(--commerce-page-gutter);
+    padding: var(--space-2) 0 0;
+    gap: var(--space-2);
     margin: 0;
+    -webkit-mask-image: none;
     mask-image: none;
     overflow: visible;
   }
@@ -4236,7 +4323,7 @@
   }
   :is(.customer26, .seller-page) .account-menu-toggle[aria-expanded="false"] + .customer26-nav,
   .customer26 .orders-status-select + .customer26-filters { display: none; }
-  :is(.customer26, .seller-page) :is(.account-menu-toggle, .orders-status-select):focus-visible {
+  :is(.customer26, .seller-page) .account-menu-toggle:focus-visible {
     outline: 2px solid var(--commerce-focus);
     outline-offset: 2px;
   }
@@ -4374,6 +4461,7 @@
   #checkout-view.checkout-v1 .checkout25-heading { margin-bottom:11px; }
   #checkout-view.checkout-v1 .checkout25-order-item { grid-template-columns:56px minmax(0,1fr) auto; }
   #checkout-view.checkout-v1 .checkout25-order-image { width:56px; height:56px; }
+  #checkout-view.checkout-v1 .checkout-v1-summary:has(.purchase-action-bar) .checkout-v1-costs .summary-total-row { display:none; }
 }
 @media (min-width:960px) and (max-height:850px) {
   /* Leave room for the breadcrumb and step bar on short desktop screens.
@@ -4494,4 +4582,81 @@
     min-height:44px;
     justify-self:end;
   }
+}
+
+/* Mobile account menu stays in the existing bottom navigation. The desktop
+   aside is the same component; native modal supplies focus trap and Escape. */
+@media (max-width: 767px) {
+  html:has(dialog#mobile-account-menu[open]) body { overflow: hidden; }
+  .customer26-layout > dialog.customer26-sidebar {
+    position: fixed;
+    inset: auto 0 0;
+    margin: 0;
+    inline-size: 100%;
+    max-inline-size: none;
+    max-block-size: min(84dvh, 680px);
+    padding: var(--space-3) var(--space-3) max(var(--space-4), env(safe-area-inset-bottom,0px));
+    overflow: auto;
+    overscroll-behavior: contain;
+    background: var(--commerce-paper);
+    color: var(--commerce-ink);
+    border: 1px solid var(--commerce-line);
+    border-radius: var(--commerce-panel-radius) var(--commerce-panel-radius) 0 0;
+    box-shadow: var(--commerce-panel-shadow);
+  }
+  .customer26-layout > dialog.customer26-sidebar:not([open]) { display: none; }
+  dialog#mobile-account-menu::backdrop {
+    background: color-mix(in srgb, var(--commerce-ink) 42%, transparent);
+  }
+  .account-sheet-head {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding-block-end: var(--space-2);
+    background: var(--commerce-paper);
+  }
+  .account-sheet-head h2 { font: var(--commerce-panel-title-font); }
+  .account-sheet-head button {
+    display: grid;
+    place-items: center;
+    inline-size: 44px;
+    min-block-size: 44px;
+    border: 1px solid var(--commerce-line);
+    border-radius: var(--commerce-control-radius);
+  }
+  .customer26-layout > dialog.customer26-sidebar .customer26-nav {
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: var(--space-2);
+    padding: 0;
+    margin: 0;
+    overflow: visible;
+    mask-image: none;
+    -webkit-mask-image: none;
+  }
+  .customer26-layout > dialog.customer26-sidebar .customer26-nav > p {
+    margin: var(--space-2) 0 0;
+  }
+  .customer26-layout > dialog.customer26-sidebar .customer26-nav a {
+    min-height: 48px;
+    height: auto;
+    padding: var(--space-2);
+    gap: var(--space-2);
+    white-space: normal;
+    line-height: 1.3;
+    border-radius: var(--commerce-control-radius);
+    border: 1px solid var(--commerce-line);
+    box-shadow: none;
+  }
+  .customer26-layout > dialog.customer26-sidebar .customer26-nav a[aria-current="page"] {
+    background: var(--commerce-action-soft);
+    color: var(--commerce-action);
+    border-color: var(--commerce-action);
+  }
+  .customer26-layout > dialog.customer26-sidebar .customer26-nav svg { flex: none; }
+  .customer26-layout > dialog.customer26-sidebar .customer26-sidebar-footer { display: block; }
 }

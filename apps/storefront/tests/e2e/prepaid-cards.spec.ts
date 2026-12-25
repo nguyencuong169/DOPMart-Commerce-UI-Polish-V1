@@ -161,6 +161,9 @@ for (const [design, explicitOrigin] of [['v1', includesV1], ['v3', includesV3]] 
       await page.getByRole('link',{name:'Xem thẻ: Đã nhận thẻ tặng'}).click();
       await expect(page).toHaveURL(/prepaid\?card=qa-card$/);
       await expect(page.locator('#prepaid-card-qa-card details')).toHaveAttribute('open','');
+      // Direct page entry with explicit UI selection must resolve the same card.
+      await enter(page,'/prepaid?card=qa-card');
+      await expect(page.locator('#prepaid-card-qa-card details')).toHaveAttribute('open','');
     });
 
     test('creates a pending request and only shows a gift link after payment confirmation', async ({ page }) => {

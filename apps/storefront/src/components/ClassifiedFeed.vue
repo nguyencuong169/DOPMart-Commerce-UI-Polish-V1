@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DopSelect from './common/DopSelect.vue';
 // "Rao vặt DOP": the office board as a small social feed. Markup and behaviour are shared by V1 and V3;
 // each version styles the same `cf-*` classes from its own stylesheet.
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch, type Component } from 'vue';
@@ -98,6 +99,7 @@ const redesignedBoard = __STOREFRONT_DESIGN__ !== 'v2';
 const stageBoard = __STOREFRONT_DESIGN__ === 'v3';
 // V1 only: one colour per colleague everywhere, quiet zero counts, earned Hot flags and topics, no live count chatter.
 const v1Board = redesignedBoard && !stageBoard;
+const v1Select = __STOREFRONT_DESIGN__ === 'v1';
 /** Polite note for the reader after the user's own reaction; counts that change from polling stay silent. */
 const reactionNote = ref('');
 let composerTrigger: HTMLElement | null = null;
@@ -919,7 +921,7 @@ function askDelete(post: Classified) {
               <button ref="primaryPostButton" type="button" class="cf-btn cf-btn--solid cf-bar-post" aria-label="Đăng bài" @click="openForm()"><ImagePlus :size="18" aria-hidden="true" /><span>Đăng bài</span></button>
             </div>
           </div>
-          <ul ref="channelList" class="cf-cats" role="group" aria-label="Lọc theo chuyên mục">
+          <ul ref="channelList" class="cf-cats" :role="v1Board ? 'list' : 'group'" aria-label="Lọc theo chuyên mục">
             <li v-if="tagFilter">
               <button type="button" class="cf-cat cf-cat--tag" :aria-label="`Bỏ lọc #${tagFilter}`" @click="tagFilter = ''">#{{ tagFilter }}<X :size="14" aria-hidden="true" /></button>
             </li>
@@ -949,7 +951,7 @@ function askDelete(post: Classified) {
           <ul>
             <li v-for="r in stories" :key="r.author">
               <button type="button" class="cf-story" :aria-pressed="authorFilter === r.author" :aria-label="`Xem bài của ${r.author}`" @click="pickAuthor(r.author)">
-                <span class="cf-story-ring"><span class="cf-avatar" :data-tone="authorTone(r.author)">{{ initial(r.author) }}</span></span>
+                <span class="cf-story-ring" :aria-hidden="v1Board ? true : undefined"><span class="cf-avatar" :data-tone="authorTone(r.author)">{{ initial(r.author) }}</span></span>
                 <span class="cf-story-name" :title="r.author">{{ storyName(r.author) }}</span>
               </button>
             </li>
@@ -1109,7 +1111,10 @@ function askDelete(post: Classified) {
                 </div>
                 <div v-if="reportingId === p.id" class="cf-report">
                   <p class="cf-report-note">Báo cáo được gửi để xem xét. Tin chỉ ẩn với tài khoản của bạn.</p>
-                  <label class="cf-reason">Lý do báo cáo
+                  <DopSelect v-if="v1Select" class="cf-reason" :trigger-id="`cf-report-${p.id}`" label="Lý do báo cáo"
+                    :model-value="reportReason" :options="CLASSIFIED_REPORT_REASONS.map(r=>({value:r,label:r}))"
+                    :disabled="!!busyId" size="lg" @change="reportReason=String($event)" />
+                  <label v-else class="cf-reason">Lý do báo cáo
                     <select :id="`cf-report-${p.id}`" v-model="reportReason" :disabled="!!busyId">
                       <option v-for="r in CLASSIFIED_REPORT_REASONS" :key="r" :value="r">{{ r }}</option>
                     </select>
@@ -1183,7 +1188,10 @@ function askDelete(post: Classified) {
                   <template v-else>
                     <div v-if="reportingId === p.id" class="cf-report">
                       <p class="cf-report-note">Báo cáo được gửi để xem xét. Tin chỉ ẩn với tài khoản của bạn.</p>
-                      <label class="cf-reason">Lý do báo cáo
+                      <DopSelect v-if="v1Select" class="cf-reason" :trigger-id="`cf-report-${p.id}`" label="Lý do báo cáo"
+                        :model-value="reportReason" :options="CLASSIFIED_REPORT_REASONS.map(r=>({value:r,label:r}))"
+                        :disabled="!!busyId" size="lg" @change="reportReason=String($event)" />
+                      <label v-else class="cf-reason">Lý do báo cáo
                         <select v-model="reportReason" :disabled="!!busyId">
                           <option v-for="r in CLASSIFIED_REPORT_REASONS" :key="r" :value="r">{{ r }}</option>
                         </select>

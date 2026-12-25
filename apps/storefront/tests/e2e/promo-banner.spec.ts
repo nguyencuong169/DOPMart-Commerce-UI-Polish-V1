@@ -107,17 +107,17 @@ test('deals and combo show one grid of shared cards, with no view switch', async
   }
 });
 
-test('V1 shopping rails use 4, 5, or 6 columns and home deals preview whole rows', async ({page}) => {
+test('V1 ordinary shopping rails use up to 5 columns and home deals preview whole rows', async ({page}) => {
   const saleItems = Array.from({length: 12}, (_, k) =>
     base('sku-qa-sale-'+k, 'Ưu đãi '+k, {homeShelf:'sale', isNew:false, oldPrice:15000}));
   await page.route('**/api/products', route => route.fulfill({ json: [...saleItems, ...products.filter(p=>p.category==='combo')] }));
   for (const [width, count] of [[390,2],[1280,4],[1366,5],[1440,6],[1920,6]]) {
     await page.setViewportSize({width,height:900});
     for (const [url, selector, columns] of [
-      ['/products','#catalog-results .product-grid',count],
+      ['/products','#catalog-results .product-grid',width >= 1280 ? 5 : count],
       ['/products?category=combo','#catalog-results .product-grid',Math.max(1,count-1)],
-      ['/deals','#deals-hot-grid',count],
-      ['/','#sale-shelf .home-deals-tiles',count],
+      ['/deals','#deals-hot-grid',width >= 1280 ? 5 : count],
+      ['/','#sale-shelf .home-deals-tiles',width >= 1280 ? 5 : count],
     ] as const) {
       await page.goto(url);
       const grid=page.locator(selector).first();
@@ -125,7 +125,7 @@ test('V1 shopping rails use 4, 5, or 6 columns and home deals preview whole rows
       expect(await grid.evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length),url+' @ '+width).toBe(columns);
       if (url==='/') {
         // One full row (two rows of two on phones), never a lone offer below.
-        await expect(grid.locator('.product-card:visible')).toHaveCount(count === 2 ? 4 : count);
+        await expect(grid.locator('.product-card:visible')).toHaveCount(columns === 2 ? 4 : columns);
         const band=page.locator('#home-voucher-break');
         expect(await band.evaluate(e=>e.clientWidth===e.parentElement?.clientWidth)).toBe(true);
       }

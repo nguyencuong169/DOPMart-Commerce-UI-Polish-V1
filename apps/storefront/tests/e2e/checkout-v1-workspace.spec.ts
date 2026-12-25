@@ -162,3 +162,58 @@ for (const width of [390,1024,1440,1920]) {
     await expect(page).toHaveURL(/checkout/);
   });
 }
+
+test('V1 personal checkout saved address uses common select',async({page})=>{
+ await page.setViewportSize({width:390,height:900});await setup(page);
+ await page.goto('/checkout?ui=v1');
+ const dropdown=page.getByRole('button',{name:/^Địa chỉ đã lưu:/});
+ await dropdown.click();
+ await page.getByRole('option',{name:'Bàn A12 · Tầng 3'}).click();
+ await expect(page.locator('#chk-name')).toHaveValue('Nguyễn Minh Anh');
+ await expect(page.locator('#chk-street')).toHaveValue('Bàn A12 · Tầng 3');
+ await expect(dropdown).toHaveAccessibleName(/Bàn A12/);
+});
+
+for(const {width,height} of [{width:1366,height:768},{width:1024,height:600}]) test('V1 short desktop keeps pending and quoted totals with CTA '+width,async({page})=>{
+  await page.setViewportSize({width,height});
+  await setup(page);
+  let quoteAvailable=false;
+  await page.route('**/api/commerce/quote',route=>quoteAvailable?route.fallback():route.fulfill({status:503,json:{message:'Thử lại'}}));
+  await page.goto('/checkout?ui=v1');
+  const summary=page.getByRole('complementary',{name:'Đơn hàng của bạn'});
+  const rail=summary.locator('.purchase-action-bar');
+  const body=summary.locator('.checkout-v1-summary-body');
+  await expect(rail.locator('.purchase-rail-amount')).toContainText('Tạm tính');
+  await expect(rail.locator('.purchase-rail-amount strong')).toHaveText('64.500đ');
+  await expect(summary.locator('.purchase-estimate')).toBeHidden();
+  await expect(body).toHaveCSS('overflow-y','auto');
+  expect(await body.evaluate(e=>e.scrollHeight>e.clientHeight)).toBe(true);
+  await expect(body).toHaveAttribute('tabindex','0');
+  await expect(body).toHaveAccessibleName('Chi tiết đơn hàng và ưu đãi');
+  await body.focus();
+  await expect(body).toBeFocused();
+  await body.evaluate(e=>{e.scrollTop=0});
+  await page.keyboard.press('ArrowDown');
+  await expect.poll(()=>body.evaluate(e=>e.scrollTop)).toBeGreaterThan(0);
+  function visibleInViewport(){return rail.evaluate(el=>{const r=el.getBoundingClientRect();return r.y>=0&&r.bottom<=innerHeight+1})}
+  await expect.poll(visibleInViewport).toBe(true);
+  const retry=summary.getByRole('button',{name:'Kiểm tra tổng tiền'});
+  await retry.scrollIntoViewIfNeeded();
+  await expect(retry).toBeInViewport();
+  const retryRect=await retry.boundingBox();
+  expect(await retry.evaluate(e=>{const b=e.getBoundingClientRect();return e.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2))})).toBe(true);
+  expect(retryRect).not.toBeNull();
+  await expect.poll(visibleInViewport).toBe(true);
+  await expect(summary.locator('.purchase-summary-foot')).toBeInViewport();
+  quoteAvailable=true;
+  await page.locator('#chk-name').fill('Nguyễn Minh Anh');
+  await page.locator('#chk-phone').fill('0900000000');
+  await page.locator('#chk-street').fill('Bàn A12 · Tầng 3');
+  await page.locator('#chk-street').blur();
+  if(await retry.isVisible()&&await retry.isEnabled())await retry.click();
+  await expect(summary.getByRole('button',{name:'Xác nhận đặt hàng',exact:true})).toBeEnabled();
+  await expect(rail.locator('strong')).toHaveText('59.500đ');
+  await expect(rail.locator('.purchase-rail-amount')).not.toContainText('Tạm tính');
+  await page.evaluate(()=>scrollTo(0,0));
+  await expect.poll(visibleInViewport).toBe(true);
+});

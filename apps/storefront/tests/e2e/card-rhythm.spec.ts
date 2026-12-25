@@ -39,11 +39,10 @@ test('unit picker still opens, selects and returns to the card', async ({page})=
   await expect(card.locator('.cart-unit-badge-count')).toHaveText('1');
 });
 
-test('Combo cards keep a visible frame across home, catalog and deals', async ({page}) => {
+test('Combo cards keep a visible frame across home and the dedicated catalog', async ({page}) => {
   for (const [path, grid] of [
     ['/', '#combo-shelf'],
     ['/products?category=combo', '.catalog-combo-showroom'],
-    ['/deals', '#deals-combos-grid'],
   ]) {
     await page.goto(path, { waitUntil: 'domcontentloaded' });
     const card = page.locator(grid + ' .commerce-combo-card').first();
@@ -64,7 +63,7 @@ test('Combo cards keep a visible frame across home, catalog and deals', async ({
   }
 });
 
-test('responsive browsing grids reserve one fewer track for bundles', async ({page}) => {
+test('V1 ordinary browsing rails use five wide cards; combo geometry stays independent', async ({page}) => {
   const ordinary = Array.from({length:8}, (_, i) => item('shelf-'+i, 'Món ưu đãi '+i, {
     oldPrice: 18000, homeShelf: 'sale',
   }));
@@ -80,30 +79,35 @@ test('responsive browsing grids reserve one fewer track for bundles', async ({pa
   await page.goto('/');
   await expect(page.locator('#sale-shelf .home-deals-tiles .commerce-product-card').first()).toBeVisible();
   // Home deals preview whole rows only: never a lone offer on a second row.
-  for (const [width, deals, combo, visible] of [[390,2,0,4],[768,3,2,6],[1280,4,3,4],[1366,5,4,5],[1440,6,5,6],[2048,6,5,6]] as const) {
+  for (const [width, deals, combo, visible] of [[390,2,0,4],[768,3,2,6],[1280,5,3,5],[1366,5,4,5],[1440,5,5,5],[2048,5,5,5]] as const) {
     await page.setViewportSize({width,height:900});
     expect(await columns('#sale-shelf .home-deals-tiles'), 'home deals at '+width).toBe(deals);
     await expect(page.locator('#sale-shelf .home-deals-tiles .commerce-product-card:visible')).toHaveCount(visible);
-    if (combo) expect(await columns('#combo-shelf .commerce-combo-grid'), 'home combo at '+width).toBe(combo);
+    if (combo) {
+      const firstRow = await page.locator('#combo-shelf .commerce-combo-grid > .commerce-combo-card:visible').evaluateAll(cards => {
+        const top=cards[0].getBoundingClientRect().top;
+        return cards.filter(card=>Math.abs(card.getBoundingClientRect().top-top)<2).length;
+      });
+      expect(firstRow, 'home combo at '+width).toBe(combo);
+    }
     expect(await noOverflow()).toBe(true);
   }
-  for (const [path, productGrid, comboGrid] of [
-    ['/deals', '#deals-hot-grid', '#deals-combos-grid'],
+  for (const [path, productGrid] of [
+    ['/deals', '#deals-hot-grid'],
   ] as const) {
     await page.goto(path);
     await expect(page.locator(productGrid+' .commerce-product-card').first()).toBeVisible();
-    await expect(page.locator(comboGrid+' .commerce-combo-card').first()).toBeVisible();
+    await expect(page.locator('#deals-view .commerce-combo-card')).toHaveCount(0);
     for (const [width, expected] of matrix) {
       await page.setViewportSize({width,height:900});
-      expect(await columns(productGrid), path+' at '+width).toBe(expected);
-      expect(await columns(comboGrid), path+' combo at '+width).toBe(expected-1);
+      expect(await columns(productGrid), path+' at '+width).toBe(width >= 1280 ? 5 : expected);
       expect(await noOverflow()).toBe(true);
     }
   }
   await page.locator('#deals-hot-shelf').getByRole('button',{name:/^Danh mục ưu đãi:/}).click();
-  await page.getByRole('option',{name:'Combo',exact:true}).click();
-  await expect(page.locator('#deals-hot-grid .commerce-combo-card')).toHaveCount(7);
-  expect(await columns('#deals-hot-grid')).toBe(5);
+  await expect(page.getByRole('option',{name:'Combo',exact:true})).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#deals-hot-grid .commerce-product-card')).toHaveCount(8);
   for (const [suffix, isCombo] of [['',false],['?category=snacks',false],['?category=combo',true]] as const) {
     await page.goto('/products'+suffix);
     const selector = '.catalog213-results > .product-grid';
@@ -113,7 +117,7 @@ test('responsive browsing grids reserve one fewer track for bundles', async ({pa
     for (const [width, expected] of matrix) {
       await page.setViewportSize({width,height:900});
       const label = (suffix || 'all products')+' at '+width;
-      expect(await columns(selector), label).toBe(expected-Number(isCombo));
+      expect(await columns(selector), label).toBe(isCombo ? expected-1 : width >= 1280 ? 5 : expected);
       expect(await noOverflow(), label).toBe(true);
       if (width >= 1440) {
         const panel = page.locator('#catalog-view .v1-catalog-panel');
@@ -123,7 +127,7 @@ test('responsive browsing grids reserve one fewer track for bundles', async ({pa
         expect(menu.y+menu.height, label+' tools above results').toBeLessThan(tile.y);
         if (!isCombo) {
           const media = (await card.locator('.product-media').boundingBox())!;
-          expect(Math.abs(media.width-media.height), label+' proportional packshot').toBeLessThan(2);
+          expect(Math.abs(media.height-Math.min(200,Math.max(164,width*.13))), label+' shared recommendation stage height').toBeLessThan(2);
           if (width === 2048) expect(tile.width, label+' fluid card').toBeGreaterThan(previousWideCard);
         }
         previousWideCard = tile.width;
@@ -180,6 +184,7 @@ test('Deals starts on the same breadcrumb rail as Catalog', async ({ page }) => 
     const catalog = await measure('.catalog-layout');
     await page.goto('/deals');
     const deals = await measure('.deals-hero-card');
+    if(width<768){await expect(page.locator('.breadcrumb-trail')).toBeHidden();continue;}
     for (const key of ['top', 'left', 'after'] as const) {
       expect(Math.abs(deals[key] - catalog[key]), `${key} at ${width}px`).toBeLessThanOrEqual(1);
     }
@@ -190,11 +195,39 @@ test('product detail breadcrumb distinguishes a connection error and a missing i
   let status = 503;
   await page.route('**/api/products/unavailable', route => route.fulfill({status,json:{}}));
   await page.goto('/product?id=unavailable');
-  const current = page.getByRole('navigation',{name:'Đường dẫn'}).locator('[aria-current=page]');
+  const current = page.locator('.breadcrumb-trail [aria-current=page]');
   await expect(page.getByRole('heading',{name:'Chưa tải được sản phẩm'})).toBeVisible();
   await expect(current).toHaveText('Chưa tải được sản phẩm');
   status = 404;
   await page.getByRole('button',{name:'Thử lại'}).click();
   await expect(page.getByRole('heading',{name:'Không tìm thấy sản phẩm'})).toBeVisible();
   await expect(current).toHaveText('Không tìm thấy sản phẩm');
+});
+
+test('V1 separates Deals from Combo even when only combos are discounted', async ({page}) => {
+  const onlyCombos = products.map(p => p.category === 'combo' ? p : {...p, oldPrice: null});
+  await page.route('**/api/products', route => route.fulfill({json:onlyCombos}));
+  await page.route('**/api/promotions', route => route.fulfill({json:[]}));
+  for (const width of [1440,390,320]) {
+    await page.setViewportSize({width,height:900});
+    await page.goto('/deals?ui=v1');
+    await expect(page.getByText('Hiện chưa có sản phẩm giảm giá trong mục này.')).toBeVisible();
+    await expect(page.locator('#deals-view .commerce-combo-card')).toHaveCount(0);
+    await expect(page.locator('#deals-combos-sec,.deals-filtered-combos')).toHaveCount(0);
+    await expect(page.locator('#deals-vouchers')).toBeVisible();
+    await page.getByRole('button',{name:/^Danh mục ưu đãi:/}).click();
+    await expect(page.getByRole('option',{name:'Tất cả ưu đãi',exact:true})).toBeVisible();
+    await expect(page.getByRole('option',{name:'Combo',exact:true})).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    // The separate header destination still lists the complete bundle catalog.
+    if (width === 1440) {
+      const nav = page.getByRole('navigation',{name:'Điều hướng chính'});
+      await nav.getByRole('link',{name:'Combo',exact:true}).click();
+      await expect(page).toHaveURL(/category=combo/);
+    } else await page.goto('/products?category=combo&ui=v1');
+    await expect(page.locator('#catalog-results .commerce-combo-card')).toHaveCount(4);
+    if (width === 1440) await page.getByRole('navigation',{name:'Điều hướng chính'}).getByRole('link',{name:'Ưu đãi',exact:true}).click();
+    else await page.goto('/deals?ui=v1');
+    await expect(page.getByText('Hiện chưa có sản phẩm giảm giá trong mục này.')).toBeVisible();
+  }
 });

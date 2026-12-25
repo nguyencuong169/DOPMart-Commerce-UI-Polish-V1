@@ -14,14 +14,14 @@ import { useBrowseBasket } from "../composables/useBrowseBasket";
 import EmptyState from "../components/common/EmptyState.vue";
 import ProductGrid from "../components/ProductGrid.vue";
 import VoucherCard, { type VoucherItem } from "../components/deals/VoucherCard.vue";
-import { ArrowDown, ArrowRight, Check, Gift, Ticket } from "@lucide/vue";
+import { ArrowDown, ArrowRight, Check, Gift, Ticket, ShoppingCart } from "@lucide/vue";
 import DealsFilter from "../components/deals/DealsFilter.vue";
 import snackArtwork from "../assets/banner/premium-snack.webp";
 import snackCompact from "../assets/banner/compact/premium-snack-mobile.webp";
 import { responsiveHeroSrcset } from "../utils/heroArtwork";
 import SectionHeader from "../components/common/SectionHeader.vue";
 import { formatMoney } from "../utils/formatMoney";
-import { computed, ref, onMounted, watch, defineAsyncComponent } from "vue";
+import { computed, ref, onMounted, watch, defineAsyncComponent, nextTick } from "vue";
 import { useRouter } from "vue-router";
 
 import { initialLoading, hasCatalogSnapshot, comboCardArtwork } from "../stores/catalog";
@@ -34,6 +34,7 @@ const router = useRouter();
 const v2 = __STOREFRONT_DESIGN__ !== "v1";
 const showPrepaidCards = __STOREFRONT_DESIGN__ !== "v2";
 const v3 = __STOREFRONT_DESIGN__ === "v3";
+if (!v2 && dealsState.category === 'combo') dealsState.category = 'all';
 const DealSpotlight = __STOREFRONT_DESIGN__ === "v3" ? defineAsyncComponent(() => import("../design-v3/DealSpotlight.vue")) : null;
 const { lines: basketLines, forGroup, route: basketRoute } = useBrowseBasket();
 const basketCount = computed(() => basketLines.value.reduce((sum, line) => sum + line.qty, 0));
@@ -72,6 +73,7 @@ function isVoucherSaved(offer: StageVoucher) {
 let voucherLoadSequence = 0;
 const voucherError = ref(false);
 const vouchersLoading = ref(true);
+const voucherRevalidating = ref(false);
 const comboDeals = computed(() =>
   products
     .filter(
@@ -93,15 +95,14 @@ const sortedDeals = computed(() => {
 });
 const filteredDealProducts = computed(() => sortedDeals.value.filter(p => p.category !== 'combo'));
 const filteredDealCombos = computed(() => sortedDeals.value.filter(p => p.category === 'combo'));
-const comboOnlyDeals = computed(() => dealsState.category === 'combo'
-  || (!filteredDealProducts.value.length && filteredDealCombos.value.length > 0));
+const comboOnlyDeals = computed(() => v2 && (dealsState.category === 'combo'
+  || (!filteredDealProducts.value.length && filteredDealCombos.value.length > 0)));
 const dealItems = computed(() => comboOnlyDeals.value ? filteredDealCombos.value : filteredDealProducts.value);
 void loadProducts();
 
-async function loadVouchers() {
+async function loadVouchers(silent = false) {
   const sequence = ++voucherLoadSequence;
-  vouchersLoading.value = true;
-  voucherError.value = false;
+  if (!silent) { vouchersLoading.value = true; voucherError.value = false; }
   try {
     if (v2) {
       const result = await customer.request<{ offers: StageVoucher[] }>("/commerce/voucher-catalog");
@@ -123,12 +124,12 @@ async function loadVouchers() {
       iconBg: "var(--primary-tint)",
     }));
   } catch {
-    if (sequence === voucherLoadSequence) voucherError.value = true;
+    if (sequence === voucherLoadSequence && !silent) voucherError.value = true;
   } finally {
     if (sequence === voucherLoadSequence) vouchersLoading.value = false;
   }
 }
-onMounted(loadVouchers);
+onMounted(() => loadVouchers());
 if (v2) {
   watch(customer.connected, () => {
     // Do not show the previous account’s saved or historical vouchers during a reload.
@@ -139,6 +140,7 @@ if (v2) {
 }
 
 async function saveVoucher(code: string) {
+  if (voucherRevalidating.value || dealsState.walletBusy) return;
   if (v2) {
     const offer = stageVouchers.value.find(v => v.code === code);
     if (!offer || offer.status !== "available" || isVoucherSaved(offer) || dealsState.walletBusy) return;
@@ -150,6 +152,19 @@ async function saveVoucher(code: string) {
   if (!(await storeVoucher(code))) {
     actions.showToast("Chưa lưu được mã. Kiểm tra hiệu lực và thử lại.", "error");
     if (v2) await loadVouchers();
+    else if (customer.connected.value) {
+      // A quota may have expired since the public catalogue was loaded. Re-read
+      // without hiding the other vouchers; transient errors retain the known list.
+      const focus = document.activeElement;
+      voucherRevalidating.value = true;
+      try { await loadVouchers(true); }
+      finally {
+        voucherRevalidating.value = false;
+        await nextTick();
+        if (!vouchers.value.some(v => v.code === code) && focus instanceof HTMLElement && !focus.isConnected && document.activeElement === document.body)
+          document.getElementById('deals-vouchers-heading')?.focus();
+      }
+    }
     return;
   }
   actions.showToast(
@@ -215,7 +230,7 @@ function pick(id: string) {
               </h1>
               <p class="deals-slogan">Thêm vui cho giờ nghỉ văn phòng.</p>
               <p class="deals-hero-desc">
-                Khám phá mã giảm giá, combo và các sản phẩm đang có ưu đãi tại DOP Mart.
+                Khám phá mã giảm giá và các sản phẩm đang có ưu đãi tại DOP Mart.
               </p>
               <div class="deals-hero-actions">
                 <button type="button" class="purchase-btn purchase-btn-primary" @click="pick('all')">
@@ -333,6 +348,7 @@ function pick(id: string) {
         </div>
         <div v-else class="v1-deals-list-head">
           <div>
+            <span class="v1-deals-mobile-kicker" aria-hidden="true">DOP DEALS</span>
             <h2 id="deals-hot-heading" class="section-heading">Sản phẩm đang giảm giá</h2>
             <p>Giá ưu đãi cập nhật theo từng danh mục.</p>
           </div>
@@ -341,7 +357,9 @@ function pick(id: string) {
             <button type="button" class="v1-deals-list-cart inline-link"
               :aria-label="`${forGroup ? 'Đến giỏ nhóm' : 'Đến giỏ hàng'} (${basketCount})`"
               @click="router.push(basketRoute)">
-              {{ forGroup ? 'Giỏ nhóm' : 'Giỏ hàng' }} <span>({{ basketCount }})</span><ArrowRight :size="15" aria-hidden="true" />
+              <ShoppingCart class="v1-deals-cart-symbol" :size="17" aria-hidden="true" />
+              <span class="v1-deals-cart-label">{{ forGroup ? 'Giỏ nhóm' : 'Giỏ hàng' }}</span>
+              <span>({{ basketCount }})</span><ArrowRight class="v1-deals-cart-arrow" :size="15" aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -373,7 +391,7 @@ function pick(id: string) {
           <RouterLink :to="{ name: 'catalog', query: { category: 'combo', quick: 'sale' } }" class="inline-link">Xem tất cả combo <ArrowRight :size="16" aria-hidden="true" /></RouterLink>
         </div>
         <div
-          v-if="!comboOnlyDeals && filteredDealCombos.length"
+          v-if="v2 && !comboOnlyDeals && filteredDealCombos.length"
           class="product-grid commerce-deals-grid commerce-adaptive-grid commerce-adaptive-grid--combo deals-filtered-combos"
           role="group"
           aria-label="Combo giảm giá trong kết quả lọc"
@@ -410,7 +428,8 @@ function pick(id: string) {
               <line x1="11" y1="16" x2="11" y2="16.01"></line>
             </svg>
             <div>
-              <h2 class="coupon-strip-title" id="deals-vouchers-heading">
+              <span class="v1-deals-mobile-kicker" aria-hidden="true">KHO MÃ</span>
+              <h2 class="coupon-strip-title" id="deals-vouchers-heading" tabindex="-1">
                 Mã ưu đãi
               </h2>
               <p class="coupon-strip-desc">Lưu mã để sử dụng khi thanh toán.</p>
@@ -448,7 +467,7 @@ function pick(id: string) {
               :key="v.code"
               :v="v"
               :is-saved="dealsState.saved.includes(v.code)"
-              :busy="dealsState.walletBusy"
+              :busy="dealsState.walletBusy || voucherRevalidating"
               @save="saveVoucher"
             />
           </div>
@@ -461,7 +480,7 @@ function pick(id: string) {
 
     <!-- Combo ưu đãi -->
     <section
-      v-if="(!v3 || (!comboOnlyDeals && !filteredDealCombos.length)) && (comboDeals.length || (!v3 && (initialLoading || (error && !hasCatalogSnapshot))))"
+      v-if="v2 && (!v3 || (!comboOnlyDeals && !filteredDealCombos.length)) && (comboDeals.length || (!v3 && (initialLoading || (error && !hasCatalogSnapshot))))"
       id="deals-combos-sec"
       class="section-block"
       aria-labelledby="deals-combos-heading"

@@ -6,10 +6,10 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 16px;
-  min-height: 148px;
+  gap: var(--space-4);
+  min-height: 104px;
   overflow: hidden;
-  padding: clamp(18px, 2.4vw, 28px) clamp(20px, 3vw, 36px);
+  padding: var(--space-4) var(--space-6);
   border-radius: 16px;
   color: var(--commerce-paper);
   background:
@@ -26,13 +26,13 @@
 .acct-greeting h1 {
   margin: 0;
   color: var(--commerce-paper);
-  font: 750 clamp(22px, 2.6vw, 30px)/1.15 var(--font-heading);
+  font: 750 var(--commerce-title-size)/1.25 var(--font-heading);
   letter-spacing: -.03em;
   overflow-wrap: anywhere;
 }
 
 .acct-greeting-copy > p {
-  margin: 6px 0 0;
+  margin: var(--space-2) 0 0;
   color: var(--commerce-paper);
   font-size: 14px;
   line-height: 1.5;
@@ -41,8 +41,8 @@
 .acct-greeting-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 14px;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
 }
 
 .acct-greeting .acct-greeting-cta {
@@ -61,8 +61,8 @@
 }
 
 .acct-greeting-art {
-  width: clamp(150px, 20vw, 250px);
-  max-height: 150px;
+  width: clamp(112px, 15vw, 168px);
+  max-height: 112px;
   height: auto;
   margin-block: -8px;
   object-fit: contain;
@@ -70,38 +70,31 @@
   pointer-events: none;
 }
 
-/* Logout lives in the sidebar on desktop; the sidebar collapses to tabs on mobile,
-   so the band carries a small copy there. */
-.acct-greeting-logout {
-  display: none;
-}
-
-.acct-greeting-logout,
+/* Logout uses the existing account menu at every breakpoint. */
 .acct-logout {
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   min-height: 44px;
   border: 0;
   cursor: pointer;
-  font: 650 13px/1 var(--font-body);
+  font: 650 14px/1 var(--font-body);
 }
 
-.acct-greeting-logout:disabled,
 .acct-logout:disabled {
   opacity: .6;
   cursor: wait;
 }
 
 .customer26-sidebar-footer {
-  margin-top: 8px;
-  padding-top: 8px;
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
   border-top: 1px solid var(--border-hairline);
 }
 
 .acct-logout {
   display: flex;
   width: 100%;
-  padding: 11px 12px;
+  padding: var(--space-3) var(--space-3);
   border-radius: var(--commerce-control-radius);
   background: transparent;
   color: var(--commerce-muted);
@@ -113,7 +106,6 @@
 }
 
 .acct-logout:focus-visible,
-.acct-greeting-logout:focus-visible,
 .acct-glance a:focus-visible {
   outline: 2px solid var(--commerce-action);
   outline-offset: 2px;
@@ -133,11 +125,11 @@
   display: grid;
   grid-template-columns: 40px minmax(0, 1fr);
   grid-template-areas: "icon count" "icon label";
-  column-gap: 12px;
+  column-gap: var(--space-3);
   align-items: center;
   min-width: 0;
   min-height: 68px;
-  padding: 12px 16px;
+  padding: var(--space-3) var(--space-4);
   color: inherit;
   text-decoration: none;
   transition: background-color 150ms ease;
@@ -164,25 +156,24 @@
 
 .acct-glance strong {
   grid-area: count;
-  font: 750 22px/1.1 var(--font-heading);
+  font: 750 24px/1.1 var(--font-heading);
 }
 
 .acct-glance-label {
   grid-area: label;
-  overflow: hidden;
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: var(--commerce-caption-size);
   font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: normal;
+  white-space: normal;
 }
 
 /* "Needs attention" row: the order being tracked beside the quick reorder. */
 .acct-focus {
   display: grid;
-  grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
-  gap: 16px;
-  align-items: stretch;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
 }
 
 .acct-focus.is-single {
@@ -196,7 +187,7 @@
 .acct-active {
   display: grid;
   align-content: start;
-  gap: 14px;
+  gap: var(--space-4);
   min-width: 0;
 }
 
@@ -204,7 +195,7 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .acct-active-head > div {
@@ -220,10 +211,10 @@
 
 .acct-active-meta {
   display: grid;
-  gap: 2px;
-  margin: 4px 0 0;
+  gap: var(--space-0-5);
+  margin: var(--space-1) 0 0;
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .acct-order-id {
@@ -241,7 +232,7 @@
 .acct-active-links {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 20px;
+  gap: 0 var(--space-5);
 }
 
 .acct-active-links .purchase-text-link {
@@ -253,8 +244,8 @@
 .acct-reorder {
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr);
-  grid-template-rows: auto 1fr;
-  gap: 12px 12px;
+  grid-template-rows: auto 1fr auto;
+  gap: var(--space-3) var(--space-3);
   min-width: 0;
 }
 
@@ -269,12 +260,27 @@
 }
 
 .acct-reorder-copy p {
-  margin: 4px 0 0;
+  margin: var(--space-1) 0 0;
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.5;
 }
 
+.acct-reorder .customer26-order-products {
+  grid-column: 1/-1;
+  padding: 0;
+}
+.acct-reorder .customer26-order-product > div:not(.commerce223-combo-art) { flex: 1; min-width: 0; }
+.acct-focus .customer26-order-product > .commerce223-combo-art {
+  flex: 0 0 64px; width: 64px; height: 64px; padding: var(--space-1);
+  background: var(--commerce-media-bg); border-radius: var(--commerce-media-radius);
+}
+.acct-reorder .customer26-order-product .purchase-text-link {
+  display: grid; place-items: center;
+  min-width: var(--commerce-touch); min-height: var(--commerce-touch);
+}
+.acct-active .customer26-order-product { flex-wrap: wrap; }
+.acct-active .customer26-order-product > div:not(.commerce223-combo-art) { margin-inline-start: auto; text-align: right; }
 .acct-reorder .purchase-btn {
   grid-column: 1 / -1;
   align-self: end;
@@ -282,34 +288,24 @@
 }
 
 .acct-focus.is-single .acct-reorder {
-  grid-template-columns: 44px minmax(0, 1fr) auto;
-  grid-template-rows: auto;
+  grid-template-columns: 44px minmax(0, 1fr);
+  grid-template-rows: auto auto auto;
   align-items: center;
 }
 
 .acct-focus.is-single .acct-reorder .purchase-btn {
-  grid-column: auto;
+  grid-column: 1/-1;
   align-self: center;
 }
 
 /* A section heading with no subtitle does not need the subtitle's spacing. */
 .customer26-content > .purchase-panel > .customer26-section-heading:not(:has(p)) {
-  margin-bottom: 4px;
+  margin-bottom: var(--space-1);
 }
 
 @media (max-width: 959px) {
-  .customer26-sidebar-footer {
+  .customer26-sidebar:not(dialog):not(:has(.account-menu-toggle[aria-expanded="true"])) .customer26-sidebar-footer {
     display: none;
-  }
-  .acct-greeting-logout {
-    position: absolute;
-    inset: 4px 8px auto auto;
-    z-index: 2;
-    display: inline-flex;
-    padding: 0 10px;
-    border-radius: var(--commerce-control-radius);
-    background: transparent;
-    color: var(--commerce-paper);
   }
 }
 
@@ -327,21 +323,26 @@
   }
 }
 
+@media (max-width: 767px) {
+  .acct-reorder .customer26-order-product strong {
+    position: absolute; width: 1px; height: 1px;
+    overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+}
 @media (max-width: 600px) {
   .acct-greeting {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) 72px;
     min-height: 0;
-    padding-top: 40px;
+    padding: var(--space-4) var(--space-3);
   }
   .acct-greeting-art {
-    position: absolute;
-    right: -12px;
-    bottom: -6px;
-    width: 128px;
+    position: static;
+    width: 72px;
+    margin: 0;
     opacity: .9;
   }
   .acct-greeting-copy > p {
-    max-width: 62%;
+    max-width: none;
   }
   .acct-glance {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -353,11 +354,11 @@
     border-inline-start: 0;
   }
   .acct-glance a {
-    padding-inline: 12px;
-    column-gap: 10px;
+    padding-inline: var(--space-3);
+    column-gap: var(--space-2);
   }
   .acct-reorder .purchase-btn {
-    justify-self: stretch;
+    justify-self: start;
     justify-content: center;
   }
 }

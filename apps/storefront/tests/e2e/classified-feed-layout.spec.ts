@@ -87,6 +87,22 @@ test('classifieds keep optional community content, photo-thread actions and fiel
   await post.getByRole('button', { name: 'Thêm thao tác' }).click();
   await post.getByRole('button', { name: 'Báo cáo', exact: true }).click();
   await expect(post.getByText('Báo cáo được gửi để xem xét. Tin chỉ ẩn với tài khoản của bạn.')).toBeVisible();
+  if(process.env.QA_UI!=='v3'){
+    const reason=post.getByRole('button',{name:/^Lý do báo cáo:/});
+    await expect(reason).toBeFocused();
+    await reason.click();
+    const list=post.getByRole('listbox',{name:'Lý do báo cáo'});
+    await expect(list).toBeVisible();
+    const target=list.getByRole('option').last();
+    const label=await target.textContent();
+    await target.click();
+    await expect(reason).toHaveAccessibleName(new RegExp(label!.trim()));
+    await expect(reason).toBeFocused();
+    await reason.click();await page.keyboard.press('Escape');
+    await expect(list).toHaveCount(0);
+    await expect(reason).toBeFocused();
+    await post.getByRole('button',{name:'Hủy',exact:true}).click();
+  }
 
   const compose = page.getByRole('button', { name: 'Đăng bài', exact: true });
   await expect(compose.locator('span')).toBeVisible();

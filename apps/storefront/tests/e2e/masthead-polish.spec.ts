@@ -37,7 +37,7 @@ async function installFixture(page:Page, withGroup = false) {
 }
 const noDocumentOverflow = (page:Page)=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth);
 
-test('homepage combo shelf, six wide catalog columns and a balanced masthead on all slides', async ({page})=>{
+test('homepage combo shelf, five wide catalog columns and a balanced masthead on all slides', async ({page})=>{
   await installFixture(page);
   for(const width of [960,1024,1200,1440,1920]){
     await page.setViewportSize({width,height:900});
@@ -69,7 +69,7 @@ test('homepage combo shelf, six wide catalog columns and a balanced masthead on 
   await page.goto('/products');
   const grid=page.locator('.catalog213-results > .product-grid');
   await expect(grid.locator('.product-card')).toHaveCount(24);
-  expect(await grid.evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(6);
+  expect(await grid.evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(5);
   await expect(page.getByRole('button',{name:'Trang 2'})).toBeVisible();
 });
 
@@ -114,9 +114,10 @@ test('one breadcrumb style for two, three and four levels; About points to the r
       ['/product?id=product-0',['Trang chủ','Sản phẩm','Snack','Red Bull 250 ml']],
     ] as const){
       await page.goto(path);
-      const trail=page.getByRole('navigation',{name:'Đường dẫn'});
-      await expect(trail).toBeVisible();
-      await expect(trail.getByRole('listitem')).toHaveText([...expected]);
+      const trail=page.locator('.breadcrumb-trail');
+      if(width<768) await expect(trail).toBeHidden();
+      else await expect(trail).toBeVisible();
+      await expect(trail.locator('li')).toHaveText([...expected]);
       await expect(trail.locator('[aria-current="page"]')).toHaveText(expected.at(-1)!);
       expect(await noDocumentOverflow(page)).toBe(true);
     }
@@ -125,7 +126,7 @@ test('one breadcrumb style for two, three and four levels; About points to the r
   await expect(page.locator('main #about-dop')).toHaveCount(0);
   const footer=page.locator('footer#about-dop');
   await footer.scrollIntoViewIfNeeded();
-  await expect(footer.getByText('Thông tin cửa hàng',{exact:true})).toBeInViewport();
+  await expect(footer.getByRole('heading',{name:'Quầy DOP Mart',exact:true})).toBeInViewport();
 });
 
 test('desktop SaaS header fits both carts, unread bell and search, and closes dropdowns correctly',async({page})=>{

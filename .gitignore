@@ -37,3 +37,6 @@ apps/storefront/dist-dual/
 apps/api/uploads/classifieds/
 PROD_LOGIN_ACCOUNTS.generated.md
 PROD_LOGIN_ACCOUNTS.generated.md.*
+
+# Runtime product and seller-logo uploads are data, not source artwork.
+/apps/api/uploads/runtime-products/

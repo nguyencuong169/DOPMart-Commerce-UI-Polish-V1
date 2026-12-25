@@ -103,7 +103,7 @@ test('accessible inbox, safe links, read receipts and focus restoration', async 
   await expect(close).toBeFocused();
   await expect(bell).toHaveAccessibleName('Thông báo, 1 chưa đọc');
 
-  await dialog.getByRole('button', { name: 'Đánh dấu tất cả đã đọc' }).click();
+  await dialog.getByRole('button', { name: /^(Đánh dấu tất cả đã đọc|Đọc hết)$/ }).click();
   await expect(bell).toHaveAccessibleName('Thông báo');
   expect(reads).toEqual(['delivery-1', 'all']);
   await page.keyboard.press('Escape');
