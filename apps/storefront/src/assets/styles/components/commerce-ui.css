@@ -906,6 +906,9 @@ h6 {
 }
 
 @media (max-width: 767px) {
+  .storefront-layout:not([data-home-theme]) > .storefront-content {
+    background: var(--commerce-paper);
+  }
   :root:has(.has-purchase-rail) {
     --commerce-rail-space: var(--commerce-rail-measured,72px);
   }
@@ -1082,8 +1085,9 @@ h6 {
 @media (max-width: 767px) {
   #cart-view.purchase-page,
   #checkout-view.purchase-page {
-    padding-top: 12px;
-    padding-bottom: 24px;
+    padding-top: var(--commerce-page-entry-space);
+    padding-bottom: var(--commerce-page-end-space);
+    background: var(--commerce-paper);
   }
   .purchase-page .purchase-panel.purchase-page-header {
     background: transparent;
@@ -1182,7 +1186,9 @@ h6 {
     padding-top: 8px;
   }
   .storefront-layout {
-    padding-bottom: 0;
+    min-height: 100dvh;
+    padding-bottom: var(--commerce-bottom-space);
+    background: var(--commerce-paper);
   }
 }
 

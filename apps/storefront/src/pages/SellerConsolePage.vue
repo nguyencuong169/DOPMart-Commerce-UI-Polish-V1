@@ -14,6 +14,7 @@ import CustomerNav from '../components/common/CustomerNav.vue';
 import { request, connected } from '../services/customer';
 import { onBeforeRouteLeave, useRouter, useRoute } from 'vue-router';
 import { ref, watch } from 'vue';
+import { RefreshCw, Search, X } from '@lucide/vue';
 import { auth } from '../stores/auth';
 import { sellerArtworkUrl } from '../utils/sellerArtwork';
 import { resolveApiBaseUrl } from '../utils/apiBase';
@@ -79,7 +80,7 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
           <p class="seller-eyebrow">DOP MART · GIAN HÀNG LIÊN KẾT</p>
           <h2>{{ shop ? 'Hồ sơ gian hàng' : 'Đăng ký gian hàng liên kết' }}</h2>
           <p v-if="shop?.status === 'PENDING'">Hồ sơ đang chờ mở bán. Bạn có thể cập nhật thông tin trong lúc chờ.</p>
-          <p v-else>{{ shop ? 'Quản lý thông tin hiển thị công khai, giờ nhận đơn và đầu mối vận hành.' : 'Điền thông tin cơ bản để mở gian hàng nội bộ và nhận đơn từ đồng nghiệp ngay trên DOP Mart.' }}</p>
+          <p v-else class="seller-header-note">{{ shop ? 'Quản lý thông tin hiển thị công khai, giờ nhận đơn và đầu mối vận hành.' : 'Điền thông tin cơ bản để mở gian hàng nội bộ và nhận đơn từ đồng nghiệp ngay trên DOP Mart.' }}</p>
         </div>
       </div>
 
@@ -334,7 +335,7 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
 
     <section v-else-if="tab === 'vouchers'" class="purchase-panel seller-panel">
       <header class="seller-heading seller-head-row">
-        <div><h2>Voucher của quầy</h2><p>Chỉ áp dụng cho món của gian hàng.</p></div>
+        <div><h2>Voucher của quầy</h2><p class="seller-header-note">Chỉ áp dụng cho món của gian hàng.</p></div>
         <button type="button" class="purchase-btn purchase-btn-primary" :disabled="loading || saving || needsRefresh" @click="editVoucher()">Tạo voucher</button>
       </header>
       <form v-if="voucherDraft" class="seller-editor" @submit.prevent="saveVoucher">
@@ -360,7 +361,7 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
     <section v-else class="purchase-panel seller-panel">
       <header class="seller-heading seller-head-row">
         <div><h2>Đơn của quầy</h2><p v-if="queue" role="status">{{ queue.pending }} chờ xác nhận</p><p v-if="queue && queue.open > 100">Hiện 100 đơn cần xử lý cũ nhất trước.</p></div>
-        <button type="button" class="purchase-btn purchase-btn-outline" :disabled="loading || saving" @click="load()">Làm mới</button>
+        <button type="button" class="purchase-btn purchase-btn-outline seller-mobile-icon-action" aria-label="Làm mới" title="Làm mới" :disabled="loading || saving" @click="load()"><RefreshCw :size="18" aria-hidden="true" /><span>Làm mới</span></button>
       </header>
       <div class="seller-order-switch" role="group" aria-label="Nhóm đơn hàng">
         <button class="seller-use-button" type="button" :aria-pressed="orderPane === 'open'" :disabled="saving" @click="selectOrderPane('open')">
@@ -374,10 +375,10 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
           <div class="seller-history-tools">
 
           <form class="seller-fields seller-history-search" role="search" aria-label="Tìm trong lịch sử đơn của quầy" @submit.prevent="searchHistory()">
-            <label>Mã đơn hoặc mã phần đơn <input v-model="historySearch" type="search" maxlength="80" /></label>
+            <label><span class="seller-history-search-label">Mã đơn hoặc mã phần đơn</span><input v-model="historySearch" aria-label="Mã đơn hoặc mã phần đơn" placeholder="Tìm mã đơn" type="search" maxlength="80" /></label>
             <div class="seller-controls">
-              <button class="purchase-btn purchase-btn-outline" type="submit" :disabled="historyBusy">Tìm đơn</button>
-              <button class="purchase-btn purchase-btn-outline" v-if="historyQuery || historySearch" type="button" :disabled="historyBusy" @click="searchHistory(true)">Xóa tìm kiếm</button>
+              <button class="purchase-btn purchase-btn-outline seller-mobile-icon-action" type="submit" aria-label="Tìm đơn" title="Tìm đơn" :disabled="historyBusy"><Search :size="18" aria-hidden="true" /><span>Tìm đơn</span></button>
+              <button class="purchase-btn purchase-btn-outline seller-mobile-icon-action" v-if="historyQuery || historySearch" type="button" aria-label="Xóa tìm kiếm" title="Xóa tìm kiếm" :disabled="historyBusy" @click="searchHistory(true)"><X :size="18" aria-hidden="true" /><span>Xóa tìm kiếm</span></button>
             </div>
           </form>
           </div>

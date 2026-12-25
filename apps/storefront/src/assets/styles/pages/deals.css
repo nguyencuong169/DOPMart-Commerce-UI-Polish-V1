@@ -565,6 +565,9 @@
 #deals-view {
   background: var(--commerce-canvas);
 }
+@media (max-width: 767px) {
+  #deals-view { background: var(--commerce-paper); }
+}
 
 #deals-view .deals-hero {
   background: linear-gradient(120deg,var(--commerce-paper),var(--commerce-action-soft));
@@ -1198,7 +1201,7 @@
   #deals-view > :is(.deals-hero, .section-block),
   #deals-view #deals-combos-sec,
   #deals-view #deals-hot-shelf {
-    padding-inline: var(--commerce-page-gutter);
+    padding-inline: 0;
     padding-block: 8px;
   }
   #deals-view > .deals-hero {
@@ -1215,6 +1218,9 @@
     border-radius: 0;
     box-shadow: none;
     overflow: visible;
+  }
+  #deals-view > .section-block > .container {
+    padding-inline: var(--space-3);
   }
   #deals-view .deals-hero-card,
   #deals-view .coupon-strip-card {

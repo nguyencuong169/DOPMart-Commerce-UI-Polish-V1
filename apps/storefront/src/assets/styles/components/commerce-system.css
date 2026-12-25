@@ -99,7 +99,7 @@
     row-gap: 6px;
   }
   .storefront-content #cart-view .cart25-row:last-of-type { padding-block-end: 2px; }
-  .storefront-content #pdp-view .pdp25-related { padding-inline: 0; }
+  .storefront-content #pdp-view .pdp25-related { padding-inline: var(--space-3); }
 }
 
 @media (max-width: 767px) {

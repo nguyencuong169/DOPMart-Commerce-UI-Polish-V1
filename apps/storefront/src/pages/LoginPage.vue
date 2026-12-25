@@ -351,7 +351,7 @@ function changeMode(register = !isReg.value) {
               </div>
               <div class="v1-login-main">
                 <h1 id="v1-auth-heading" tabindex="-1" class="commerce-page-title">{{ isReg ? "Tạo tài khoản" : "Đăng nhập" }}</h1>
-                <p class="login-description">
+                <p class="login-description" :class="{ 'v1-auth-generic-description': !purchaseLogin && !prepaidLogin && !wishlistLogin && !voucherLogin }">
                   {{
                     purchaseLogin
                       ? "Đăng nhập để tiếp tục thanh toán. Giỏ hàng được giữ lại."

@@ -93,11 +93,11 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="purchase-panel notification-preferences" :aria-labelledby="headingId">
+  <section class="purchase-panel notification-preferences" :aria-labelledby="headingId" :aria-describedby="headingId + '-summary'">
     <div class="customer26-section-heading">
       <div>
         <h2 :id="headingId">Tùy chọn nhận tin</h2>
-        <p>Chỉ nhận tin trong DOP Mart. Thông báo đơn hàng luôn hoạt động.</p>
+        <p :id="headingId + '-summary'">Chỉ nhận tin trong DOP Mart. Thông báo đơn hàng luôn hoạt động.</p>
       </div>
       <Bell :size="24" class="customer26-accent" aria-hidden="true" />
     </div>

@@ -296,6 +296,7 @@ onBeforeUnmount(() => {
       <RouterLink
         v-else
         class="product-media"
+        :title="!v2 ? product.name : undefined"
         :class="{ 'has-product-floor': floorShadowStyle }"
         :style="floorShadowStyle"
         :to="detailLink"

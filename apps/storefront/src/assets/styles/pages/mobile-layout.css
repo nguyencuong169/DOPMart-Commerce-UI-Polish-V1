@@ -34,37 +34,6 @@
     height: 64px;
   }
 
-  /* Account, order history and seller console share one disclosure surface,
-     aligned with the page gutter. Avoid a second border around the control. */
-  html[data-storefront-design="v1"] .storefront-content :is(.customer26,.seller-page) .customer26-sidebar {
-    margin-inline: 0;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    border-radius: var(--commerce-control-radius);
-    box-shadow: none;
-    overflow: visible;
-  }
-  html[data-storefront-design="v1"] :is(.customer26,.seller-page) .account-menu-toggle {
-    width: 100%;
-    margin-inline: 0;
-    min-height: 48px;
-    border-radius: var(--commerce-control-radius);
-  }
-  html[data-storefront-design="v1"] :is(.customer26,.seller-page) .account-menu-toggle + .customer26-nav {
-    padding: 8px 0 0;
-    gap: 6px;
-  }
-
-  /* Search fields remain readable and avoid zoom-on-focus on mobile browsers. */
-  html[data-storefront-design="v1"] .customer26 .customer26-search {
-    min-height: 48px;
-    height: 48px;
-  }
-  html[data-storefront-design="v1"] .customer26 .customer26-search input {
-    min-height: 44px;
-    font-size: 16px;
-  }
   html[data-storefront-design="v1"] .cf-page .cf-search,
   html[data-storefront-design="v1"] .cf-page .cf-search input {
     min-height: 44px;
@@ -148,19 +117,5 @@
   html[data-storefront-design="v1"] .group-studio .gs-v1-load-failure .gs-button {
     justify-self: start;
     min-height: 44px;
-  }
-}
-@media (max-width: 359px) {
-  html[data-storefront-design="v1"] #account-view .v1-wish-listing .customer26-wishlist-heading {
-    flex-wrap: wrap;
-    align-items: flex-start;
-    gap: 8px;
-  }
-  html[data-storefront-design="v1"] #account-view .v1-wish-listing .v1-wish-tools {
-    justify-content: flex-end;
-    margin-inline-start: auto;
-  }
-  html[data-storefront-design="v1"] .customer26 .customer26-search-row {
-    grid-template-columns: minmax(0,1fr) minmax(90px,110px);
   }
 }

@@ -49,7 +49,7 @@ const scrollBehavior:RouterScrollBehavior=async(to,from,savedPosition)=>{
     const target=document.getElementById('deals-vouchers');
     if(target)return {el:target,top:Number.parseFloat(getComputedStyle(target).scrollMarginTop)||0,behavior:'instant'};
   }
-  if(to.name!==from.name||(to.name==='pdp'&&to.query.id!==from.query.id))return {top:0,left:0};
+  if(to.name!==from.name||(to.name==='pdp'&&to.query.id!==from.query.id)||(__STOREFRONT_DESIGN__==='v1'&&to.name==='account'&&to.query.tab!==from.query.tab&&window.matchMedia('(max-width: 767px)').matches))return {top:0,left:0};
   return false;
 };
 const routeBase = import.meta.env.BASE_URL.startsWith("/__storefront/") ? "/" : import.meta.env.BASE_URL;

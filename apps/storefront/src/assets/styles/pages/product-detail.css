@@ -1254,16 +1254,17 @@ button.pdp25-bundle-item:hover {
 @media (max-width: 767px) {
   #pdp-view.purchase-page {
     padding-top: 0;
-    padding-bottom: 24px;
+    padding-bottom: var(--commerce-page-end-space);
+    background: var(--commerce-paper);
   }
   #pdp-view .commerce234-browse-return {
     display: none;
   }
   /* Full-bleed studio spotlight at top of PDP mobile */
   #pdp-view .pdp25-hero {
-    width: calc(100% + var(--commerce-page-gutter) * 2);
+    width: 100%;
     max-width: none;
-    margin: 0 calc(var(--commerce-page-gutter) * -1);
+    margin: 0;
     padding: 0;
     gap: 0;
     border: 0;

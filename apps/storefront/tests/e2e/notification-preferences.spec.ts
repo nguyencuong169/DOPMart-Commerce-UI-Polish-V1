@@ -65,6 +65,16 @@ async function fixture(page: Page, options: { signedIn?: boolean; fetchFailure?:
   return { loads: () => loads, updates };
 }
 
+async function accountNav(page: Page) {
+  const nav = page.getByRole('navigation', { name: 'Điều hướng tài khoản' });
+  if (!(await nav.isVisible())) await page.getByRole('button', { name: 'Menu tài khoản' }).click();
+  return nav;
+}
+async function closeAccountNav(page: Page) {
+  const close = page.getByRole('button', {name:'Đóng menu tài khoản'});
+  if (await close.isVisible()) await close.click();
+}
+
 test('an inbox footer opens durable account preferences; switches persist independently', async ({ page }) => {
   const { loads, updates } = await fixture(page);
   await page.goto('/');
@@ -76,13 +86,18 @@ test('an inbox footer opens durable account preferences; switches persist indepe
   await inbox.getByRole('link', { name: 'Cài đặt thông báo' }).click();
   await expect(page).toHaveURL(/\/account\?tab=notifications$/);
   await expect(inbox).toBeHidden();
-  const nav = page.getByRole('navigation', { name: 'Điều hướng tài khoản' });
+  const nav = await accountNav(page);
   await expect(nav.getByRole('link', { name: 'Thông báo' })).toHaveAttribute('aria-current', 'page');
+  await closeAccountNav(page);
   const newsSwitch = page.getByRole('switch', { name: 'Tin DOP Mart' });
   const promoSwitch = page.getByRole('switch', { name: 'Khuyến mãi' });
   await expect(newsSwitch).not.toBeChecked();
   await expect(promoSwitch).not.toBeChecked();
-  await expect(page.getByText('Thông báo đơn hàng luôn hoạt động.', { exact: false })).toBeVisible();
+  const policyText=page.getByText('Thông báo đơn hàng luôn hoạt động.', { exact: false });
+  if ((page.viewportSize()?.width ?? 1440) <= 767) {
+    await expect(policyText).toBeHidden();
+    await expect(page.locator('.notification-preferences')).toHaveAccessibleDescription(/Thông báo đơn hàng luôn hoạt động/);
+  } else await expect(policyText).toBeVisible();
 
   if (process.env.DOP_NOTIFICATION_PREVIEW_DIR) {
     const width = page.viewportSize()?.width;
@@ -164,14 +179,14 @@ test('a pending save from a signed-out account cannot overwrite the new account 
   await newsSwitch.click();
   await saveSent;
   try {
-    await page.getByRole('navigation', { name: 'Điều hướng tài khoản' }).getByRole('link', { name: 'Tổng quan' }).click();
+    await (await accountNav(page)).getByRole('link', { name: 'Tổng quan' }).click();
+    await accountNav(page);
     await page.getByRole('button', { name: 'Đăng xuất', exact: true }).click();
     await expect(page).toHaveURL(/\/login$/);
     await page.locator('#auth-contact').fill('fixture-b@example.test');
     await page.locator('#auth-pass').fill('Fixture123456');
     await page.locator('form').getByRole('button', { name: 'Đăng nhập', exact: true }).click();
-    await expect(page.getByRole('navigation', { name: 'Điều hướng tài khoản' })).toBeVisible();
-    await page.getByRole('navigation', { name: 'Điều hướng tài khoản' }).getByRole('link', { name: 'Thông báo' }).click();
+    await (await accountNav(page)).getByRole('link', { name: 'Thông báo' }).click();
     await expect(newsSwitch).not.toBeChecked();
     await expect(page.getByRole('switch', { name: 'Khuyến mãi' })).toBeChecked();
   } finally {

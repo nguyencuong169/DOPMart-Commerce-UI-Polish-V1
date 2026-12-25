@@ -93,7 +93,7 @@
   /* V1 cards use the photo as the visual product identity on narrow screens.
      The real title link remains in the tab order and accessibility tree. The
      media is the visible pointer target, not another keyboard focus stop. */
-  [data-storefront-design="v1"] :is(#catalog-view, .storefront-layout) .commerce-product-card .commerce-card-copy > .product-title {
+  [data-storefront-design="v1"] :is(#catalog-view, .storefront-layout) .commerce-product-card .commerce-card-copy > .product-title:not(:focus-visible) {
     position: absolute;
     inset: 0 auto auto 0;
     display: block;

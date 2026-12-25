@@ -184,6 +184,7 @@ test('Deals starts on the same breadcrumb rail as Catalog', async ({ page }) => 
     const catalog = await measure('.catalog-layout');
     await page.goto('/deals');
     const deals = await measure('.deals-hero-card');
+    if(width<768){await expect(page.locator('.breadcrumb-trail')).toBeHidden();continue;}
     for (const key of ['top', 'left', 'after'] as const) {
       expect(Math.abs(deals[key] - catalog[key]), `${key} at ${width}px`).toBeLessThanOrEqual(1);
     }
@@ -194,7 +195,7 @@ test('product detail breadcrumb distinguishes a connection error and a missing i
   let status = 503;
   await page.route('**/api/products/unavailable', route => route.fulfill({status,json:{}}));
   await page.goto('/product?id=unavailable');
-  const current = page.getByRole('navigation',{name:'Đường dẫn'}).locator('[aria-current=page]');
+  const current = page.locator('.breadcrumb-trail [aria-current=page]');
   await expect(page.getByRole('heading',{name:'Chưa tải được sản phẩm'})).toBeVisible();
   await expect(current).toHaveText('Chưa tải được sản phẩm');
   status = 404;

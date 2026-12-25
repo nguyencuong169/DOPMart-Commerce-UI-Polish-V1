@@ -120,6 +120,19 @@ test('the last shelf leaves room before the footer, and nothing overflows sidewa
     await expect(page.locator('#new-shelf .commerce-product-card').first()).toBeVisible();
     await expect(page.locator('#combo-shelf .commerce-product-card').first()).toBeVisible();
     await expect(page.locator('footer')).toBeAttached();
+    if(width<768){
+      await expect(page.locator('footer')).toBeHidden();
+      await page.evaluate(()=>window.scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'}));
+      const dock=page.locator('.mobile-bnav');
+      await expect(dock).toBeVisible();
+      expect(await page.evaluate(()=>{
+        const cards=[...document.querySelectorAll('#storefront-view .commerce-product-card')].filter(el=>el.getBoundingClientRect().height>0);
+        const last=Math.max(...cards.map(el=>el.getBoundingClientRect().bottom));
+        const dock=document.querySelector('.mobile-bnav')!.getBoundingClientRect().top;
+        return last<=dock+1&&document.documentElement.scrollWidth<=innerWidth;
+      })).toBe(true);
+      continue;
+    }
     const gap = await page.evaluate(() => {
       const cards = [...document.querySelectorAll('#storefront-view .commerce-product-card')];
       const last = Math.max(...cards.map(card => card.getBoundingClientRect().bottom));
@@ -179,14 +192,8 @@ test('footer: group ordering is reachable, categories match the catalog, text is
   expect(sizes.height, 'footer stays compact').toBeLessThan(330);
   for (const width of [320, 390]) {
     await page.setViewportSize({width,height:900});
-    const toggle=footer.locator('.v1-mobile-footer-toggle');
-    await expect(toggle).toBeVisible();
-    if (await toggle.getAttribute('aria-expanded') === 'false') await toggle.click();
-    const panel=footer.locator('#v1-mobile-footer-panel');
-    await expect(panel.getByText('Giao tận bàn văn phòng · Miễn phí giao hàng nội bộ',{exact:true})).toBeVisible();
-    const group=panel.getByRole('link',{name:'Đặt nhóm'});
-    await expect(group).toHaveAttribute('href','/cart#cart-group-order');
-    expect((await group.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await expect(footer).toBeHidden();
+    await expect(page.locator('.mobile-bnav')).toBeVisible();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   }
 });

@@ -87,6 +87,8 @@
   transform: translateY(-1px);
 }
 
+.bnav-account-chevron { display: inline-block; vertical-align: middle; margin-inline-end: 2px; }
+
 .bnav-item.active {
   color: var(--primary);
   font-weight: 800;
@@ -213,7 +215,7 @@
 
 @media (max-width: 767px) {
   .site-footer.commerce-footer {
-    padding-top: 28px;
+    display: none;
   }
   .commerce-footer .footer-inner {
     gap: 24px 16px;

@@ -1,14 +1,17 @@
 <script setup lang="ts">
 import { RouterLink, useRoute } from 'vue-router';
 import { computed, type Component } from 'vue';
-import { LayoutGrid, Gift, ShoppingCart, UsersRound, UserRound, Check } from '@lucide/vue';
+import { LayoutGrid, Gift, ShoppingCart, UsersRound, UserRound, Check, ChevronUp } from '@lucide/vue';
 import { cartCount } from '../stores/commerce';
 import { activeGroup, groupCount, groupMenuVisible, setShoppingMode } from '../stores/groupShopping';
 import { remote, connected } from '../services/customer';
 import { auth } from '../stores/auth';
+import { accountMenuOpen, setAccountMenuOpen } from '../stores/mobileUi';
 
 const route = useRoute();
 const isSignedIn = () => (remote ? connected.value : auth.signedIn);
+const accountMenuAvailable = computed(() => __STOREFRONT_DESIGN__ === "v1" && ['account','orders','seller'].includes(String(route.name)));
+const isAccountMenu = (item: NavigationItem) => accountMenuAvailable.value && item.to === "/account";
 const hasActiveGroup = computed(() => groupMenuVisible.value && !!activeGroup.value);
 
 type NavigationItem = {
@@ -47,22 +50,28 @@ const items = computed<NavigationItem[]>(() => {
 
   navigation.push(
     { to: '/deals', label: 'Ưu đãi', icon: Gift, names: ['deals'] },
-    { to: '/account', label: 'Tài khoản', icon: UserRound, names: ['account', 'orders', 'login', 'register'] },
+    { to: '/account', label: 'Tài khoản', icon: UserRound, names: __STOREFRONT_DESIGN__ === 'v1' ? ['account', 'orders', 'seller', 'login', 'register'] : ['account', 'orders', 'login', 'register'] },
   );
   return navigation;
 });
 
 function handleItemClick(item: NavigationItem) {
+  if (isAccountMenu(item)) { setAccountMenuOpen(!accountMenuOpen.value); return; }
   if (item.to === '/cart') setShoppingMode('personal');
 }
 </script>
 
 <template>
   <nav class="mobile-bnav mobile-bnav--flat" :class="{ 'mobile-bnav--group-active': hasActiveGroup }" aria-label="Điều hướng di động">
-    <RouterLink
+    <component
+      :is="isAccountMenu(item) ? 'button' : RouterLink"
       v-for="item in items"
       :key="item.to"
-      :to="item.to"
+      :to="isAccountMenu(item) ? undefined : item.to"
+      :type="isAccountMenu(item) ? 'button' : undefined"
+      :aria-haspopup="isAccountMenu(item) ? 'dialog' : undefined"
+      :aria-expanded="isAccountMenu(item) ? accountMenuOpen : undefined"
+      :aria-controls="isAccountMenu(item) ? 'mobile-account-menu' : undefined"
       @click="handleItemClick(item)"
       class="bnav-item"
       :class="{
@@ -70,7 +79,7 @@ function handleItemClick(item: NavigationItem) {
         'bnav-item--cart': item.to === '/cart',
       }"
       :aria-current="item.names.includes(String(route.name)) ? 'page' : undefined"
-      :aria-label="item.ariaLabel"
+      :aria-label="isAccountMenu(item) ? 'Menu tài khoản' : item.ariaLabel"
     >
       <span
         class="bnav-icon-wrap"
@@ -93,8 +102,8 @@ function handleItemClick(item: NavigationItem) {
           aria-hidden="true"
         />
       </span>
-      <span class="bnav-label">{{ item.to === '/account' && !isSignedIn() ? 'Đăng nhập' : item.label }}</span>
-    </RouterLink>
+      <span class="bnav-label"><ChevronUp v-if="isAccountMenu(item)" class="bnav-account-chevron" :size="12" aria-hidden="true" />{{ item.to === '/account' && !isSignedIn() ? 'Đăng nhập' : item.label }}</span>
+    </component>
   </nav>
 </template>
 

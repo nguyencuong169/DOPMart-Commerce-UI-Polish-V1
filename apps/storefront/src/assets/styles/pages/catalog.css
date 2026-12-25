@@ -959,6 +959,12 @@
 :is(#storefront-view.commerce-home,#catalog-view,#deals-view,.purchase-page,.commerce-login) {
   background-color: var(--commerce-canvas);
 }
+@media (max-width: 767px) {
+  .storefront-content > :is(#catalog-view,#deals-view,.purchase-page,.commerce-login):not(#storefront-view) {
+    background-color: var(--commerce-paper);
+  }
+  .storefront-content > .purchase-page:not(#login-view) { padding-block: 0; }
+}
 
 #catalog-view .catalog-heading-group h1 {
   font-size: var(--commerce-title-size);
@@ -1304,8 +1310,8 @@
     padding-top: 12px;
     padding-bottom: 24px;
   }
-  :is(.purchase-page, #catalog-view, #deals-view, #login-view.commerce-login) .container {
-    padding-inline: var(--commerce-page-gutter);
+  :is(.purchase-page, #catalog-view) > .container {
+    padding-inline: 0;
   }
   #catalog-view .catalog-main.catalog-compact {
     gap: 12px;
@@ -1717,23 +1723,25 @@
 /* Catalog names may wrap to two lines. Look-alike SKUs differ in their last words
    ("không đường" / "ít đường"), so a single-line ellipsis hides the part that matters.
    Two lines are always reserved so the spec line and price row align across a grid row. */
-#catalog-view .product-grid .commerce-product-card .product-title,
-#catalog-view .product-grid .commerce-product-card.commerce-combo-card .product-title {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-  white-space: normal;
-  overflow: hidden;
-  overflow-wrap: break-word;
-  min-height: 2lh;
-}
+@media (min-width: 768px) {
+  #catalog-view .product-grid .commerce-product-card .product-title,
+  #catalog-view .product-grid .commerce-product-card.commerce-combo-card .product-title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    white-space: normal;
+    overflow: hidden;
+    overflow-wrap: break-word;
+    min-height: 2lh;
+  }
 
-/* In search, reserve the second title line for the text that distinguishes the SKU. */
-#catalog-view .product-grid .commerce-product-card .product-title--search-variant {
-  display: block;
-  -webkit-line-clamp: unset;
-  line-clamp: none;
+  /* In search, reserve the second title line for the text that distinguishes the SKU. */
+  #catalog-view .product-grid .commerce-product-card .product-title--search-variant {
+    display: block;
+    -webkit-line-clamp: unset;
+    line-clamp: none;
+  }
 }
 .product-title--search-variant .product-title__search-main {
   display: block;
@@ -2035,6 +2043,25 @@
   .v1-catalog-category-menu .dop-select-trigger svg { width:11px; }
 }
 @media (max-width:767px) {
+  #catalog-view.v1-catalog-unified {
+    display: flex;
+    flex-direction: column;
+  }
+  #catalog-view.v1-catalog-unified > .container,
+  #catalog-view.v1-catalog-unified .catalog-layout {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+    align-items: stretch;
+    inline-size: 100%;
+  }
+  #catalog-view.v1-catalog-unified .v1-catalog-panel {
+    flex: 1 0 auto;
+    inline-size: 100%;
+    padding-inline: var(--space-3);
+    border: 0;
+    border-radius: 0;
+  }
   #catalog-view.v1-catalog-unified .v1-catalog-toolbar .catalog-controls-row > .catalog-extra-filters.mobile-open {
     inset:auto 0 0; translate:none; width:auto; max-height:82dvh;
     border-radius:16px 16px 0 0; padding:16px 14px calc(14px + env(safe-area-inset-bottom));

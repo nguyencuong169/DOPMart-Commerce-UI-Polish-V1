@@ -378,19 +378,7 @@ onUnmounted(() => {
   <main id="orders-view" class="account-view active customer26 purchase-page" :class="{ 'v2-orders': v2 }">
     <div class="container">
       <BreadcrumbTrail :parents="[{ label: 'Tài khoản', to: '/account' }]" current="Đơn hàng" />
-      <PurchasePageHeader v-if="!v2"
-        kicker="DOP MART · ĐƠN HÀNG"
-        title="Đơn hàng của tôi"
-        description="Theo dõi tiến độ, xem chi tiết và mua lại món quen thuộc."
-      >
-        <template #action
-          ><RouterLink
-            v-if="orderState.orders.length"
-            to="/products"
-            class="purchase-btn purchase-btn-primary"
-            >Mua sắm <ArrowRight :size="17" /></RouterLink
-        ></template>
-      </PurchasePageHeader>
+
       <section
         v-if="justCreated"
         class="purchase-panel order210-confirmation commerce226-confirmation"
@@ -443,6 +431,19 @@ onUnmounted(() => {
       <div class="customer26-layout">
         <CustomerNav current="orders" />
         <div class="customer26-content">
+          <PurchasePageHeader v-if="!v2"
+            kicker="DOP MART · ĐƠN HÀNG"
+            title="Đơn hàng của tôi"
+            description="Theo dõi tiến độ, xem chi tiết và mua lại món quen thuộc."
+          >
+            <template #action
+              ><RouterLink
+                v-if="orderState.orders.length"
+                to="/products"
+                class="purchase-btn purchase-btn-primary"
+                >Mua sắm <ArrowRight :size="17" /></RouterLink
+            ></template>
+          </PurchasePageHeader>
           <header v-if="v3" class="v2-order-page-heading v3-orders-mast">
             <div>
               <p class="purchase-kicker">DOP MART · ĐƠN HÀNG</p>
@@ -454,8 +455,8 @@ onUnmounted(() => {
             </div>
           </header>
           <header v-else-if="v2" class="v2-order-page-heading"><h1>Đơn hàng</h1></header>
-          <section class="purchase-panel customer26-orders-filter">
-            <DopSelect v-if="!v2" class="orders-status-select" label="Lọc trạng thái đơn"
+          <section class="purchase-panel customer26-orders-filter" :class="{ 'v1-account-toolbar': !v2 }">
+            <DopSelect v-if="!v2" class="orders-status-select v1-select-toolbar" label="Lọc trạng thái đơn"
               :model-value="status" :active="status !== 'all'" :show-label="false" size="lg"
               :options="tabs.map(([key,label])=>({value:key,label:label+' ('+count(key)+')'}))"
               @change="status=String($event)" />
@@ -490,6 +491,7 @@ onUnmounted(() => {
                   { value: 'old', label: 'Cũ nhất' },
                 ]"
                 label="Sắp xếp đơn hàng"
+                :class="{ 'v1-select-toolbar': !v2 }"
                 :show-label="false"
                 size="lg"
                 @change="sort = String($event)"
@@ -501,11 +503,13 @@ onUnmounted(() => {
               </p>
               <button
                 v-if="remote"
-                class="purchase-text-link"
+                class="purchase-text-link order-refresh-action"
                 :disabled="ordersLoading"
+                aria-label="Làm mới trạng thái"
+                title="Làm mới trạng thái"
                 @click="refreshOrders"
               >
-                <RefreshCw :size="16" /> Làm mới trạng thái
+                <RefreshCw :size="18" aria-hidden="true" /> <span>Làm mới trạng thái</span>
               </button>
             </div>
           </section>

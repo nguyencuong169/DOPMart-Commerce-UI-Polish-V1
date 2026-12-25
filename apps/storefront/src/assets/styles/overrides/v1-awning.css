@@ -633,6 +633,14 @@
   }
 }
 
+@media (max-width: 767px) {
+  #login-view.commerce-login:not(.v2-login) {
+    --v1-auth-mobile-flex: 1 0 auto;
+    /* The measured dock already reserves an 8px buffer below the main. */
+    --v1-auth-mobile-padding: calc(var(--space-3) + var(--space-2)) 0 var(--space-3);
+    --v1-auth-mobile-surface: var(--commerce-paper);
+  }
+}
 @media (max-width: 959px) {
   .commerce-login:not(.v2-login) .login-intro.v1-store-window-bay,
   .commerce-login:not(.v2-login) .v1-store-header { display:none !important; }
@@ -641,13 +649,14 @@
   }
 
   #login-view.commerce-login:not(.v2-login).purchase-page {
-    flex: 0 0 auto !important;
+    flex: var(--v1-auth-mobile-flex, 0 0 auto) !important;
     display: flex !important;
     flex-direction: column !important;
     height: auto !important;
     max-height: none !important;
     min-height: 0 !important;
-    padding: 10px 0 calc(12px + env(safe-area-inset-bottom, 0px)) !important;
+    padding: var(--v1-auth-mobile-padding, 10px 0 calc(12px + env(safe-area-inset-bottom, 0px))) !important;
+    background: var(--v1-auth-mobile-surface, var(--bg-page));
     box-sizing: border-box !important;
   }
 
@@ -999,6 +1008,10 @@
 #login-view.commerce-login:not(.v2-login) .register-callout-box .acc-action-link { min-height:44px; display:inline-flex; align-items:center; }
 @media (max-width:959px) {
   #login-view.commerce-login:not(.v2-login) .login-card.v1-login-card { padding-top:32px; }
+}
+@media (max-width:767px) {
+  #login-view.commerce-login:not(.v2-login) .login-card .v1-auth-generic-description,
+  #login-view.commerce-login:not(.v2-login) .v1-signin-note { display:none; }
 }
 
 /* =========================================================================

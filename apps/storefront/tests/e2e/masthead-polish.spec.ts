@@ -114,9 +114,10 @@ test('one breadcrumb style for two, three and four levels; About points to the r
       ['/product?id=product-0',['Trang chủ','Sản phẩm','Snack','Red Bull 250 ml']],
     ] as const){
       await page.goto(path);
-      const trail=page.getByRole('navigation',{name:'Đường dẫn'});
-      await expect(trail).toBeVisible();
-      await expect(trail.getByRole('listitem')).toHaveText([...expected]);
+      const trail=page.locator('.breadcrumb-trail');
+      if(width<768) await expect(trail).toBeHidden();
+      else await expect(trail).toBeVisible();
+      await expect(trail.locator('li')).toHaveText([...expected]);
       await expect(trail.locator('[aria-current="page"]')).toHaveText(expected.at(-1)!);
       expect(await noDocumentOverflow(page)).toBe(true);
     }

@@ -587,7 +587,7 @@ body:has(.cf-page .cf) {
 
 /* Phones: the same timeline, avatar inline with the name. */
 @media (max-width:767px) {
-  .cf-page .cf-feed .cf-post article { padding:16px 2px 8px; }
+  .cf-page .cf-feed .cf-post article { padding:16px var(--space-3) 8px; }
   .cf-page .cf-post h3 { font-size:1.25rem; }
   .cf-page .cf-post .cf-actions { margin-block-start:8px; margin-inline:-6px; }
   .cf-page .cf-composer { padding-inline:2px; }
@@ -768,9 +768,10 @@ body:has(.cf-page .cf) {
 /* Phones: the first post starts higher, channels stay in reach and the post button floats above the store navigation. */
 @media (max-width:767px) {
   .storefront-content > .cf-page > .breadcrumb-trail, .cf-page .cf-composer[data-open=false], .cf-page .cf-masthead .cf-board-meta { display:none; }
-  .storefront-content > .cf-page .cf-masthead { padding:4px 0 0; border:0; }
+  .storefront-content > .cf-page.container { padding-inline:0; }
+  .storefront-content > .cf-page .cf-masthead { padding:4px var(--space-3) 0; border:0; }
   .cf-page .cf-bar { position:sticky; z-index:12; top:var(--cf-stick, -52px); margin:0; border:0; border-radius:0; }
-  .cf-page .cf-bar-inner { padding-inline:0; }
+  .cf-page .cf-bar-inner { padding-inline:var(--cf-edge); }
   .cf-page .cf-bar .cf-cats { margin-inline:calc(var(--cf-edge) * -1); padding:8px var(--cf-edge); scroll-padding-inline:var(--cf-edge); }
   .cf-page .cf-bar[data-stuck=true] .cf-cats { border-block-end:1px solid var(--commerce-line); background:var(--commerce-canvas); }
   .cf-page .cf-bar .cf-search { flex:1 1 100%; }

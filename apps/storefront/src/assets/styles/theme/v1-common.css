@@ -270,6 +270,33 @@
   .storefront-content .dop-select.v1-select-toolbar > .dop-select-trigger {
     min-height: 44px;
   }
+  /* A filter is a menu command rather than a form field. Keep its hit area
+     and active/focus state without surrounding every command by a border. */
+  .storefront-content :is(.customer26,.seller-page) .dop-select.v1-select-toolbar:not(.dop-select--inverse) > .dop-select-trigger,
+  .storefront-content .seller-page .seller-product-tools .dop-select .dop-select-trigger {
+    height: 44px;
+    min-height: 44px;
+    max-width: 100%;
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+    padding-inline: var(--space-2);
+    font-size: 13px;
+  }
+  .storefront-content :is(.customer26,.seller-page) .dop-select.v1-select-toolbar.is-active > .dop-select-trigger,
+  .storefront-content :is(.customer26,.seller-page) .dop-select.v1-select-toolbar.is-open > .dop-select-trigger {
+    background: var(--commerce-action-soft);
+    color: var(--commerce-action-hover);
+  }
+  .storefront-content :is(#account-view,#orders-view) .customer26-content .commerce27-state.commerce29-state:not(.commerce29-state--compact):not([data-state="error"]) {
+    background: var(--commerce-neutral);
+    border: 1px dashed var(--commerce-line);
+    border-radius: var(--commerce-control-radius);
+    box-shadow: none;
+    padding: var(--space-6) var(--space-4);
+    min-height: 196px;
+    gap: var(--space-3);
+  }
 }
 
 .storefront-content .purchase-quantity {
@@ -287,10 +314,17 @@
    7. CUSTOMER NAVIGATION SIDEBAR (CustomerNav)
    ------------------------------------------------------------------------- */
 .storefront-content .customer26-sidebar {
-  background: var(--v1-surface);
-  border: 1.5px solid var(--v1-border);
-  border-radius: var(--v1-radius-panel);
-  box-shadow: var(--v1-shadow-panel);
+  background: var(--v1-surface-warm);
+  border: 0;
+  border-inline-end: 1px solid var(--commerce-line);
+  border-radius: var(--commerce-panel-radius) 0 0 var(--commerce-panel-radius);
+  box-shadow: none;
+}
+@media (max-width: 959px) {
+  .storefront-content .customer26-sidebar {
+    background: transparent;
+    border: 0;
+  }
 }
 
 .storefront-content .customer26-avatar {
@@ -315,6 +349,9 @@
    ------------------------------------------------------------------------- */
 .storefront-content .breadcrumb-trail {
   color: var(--v1-muted);
+}
+@media (max-width: 767px) {
+  .storefront-content .breadcrumb-trail { display: none; }
 }
 
 .storefront-content .breadcrumb-trail a:hover {

@@ -66,6 +66,10 @@ test('V1 legacy sign-up link, compact tablet form and normal-flow mobile footer 
     if(width===768){const box=(await form.boundingBox())!;expect(box.y+box.height).toBeLessThan(height+8);}
     const footer=page.locator('footer#about-dop');
     await expect(footer).toHaveCSS('position','static');
+    if(width<768){
+      await expect(footer).toBeHidden();
+      continue;
+    }
     if(width<960){
       await expect(footer.locator('.v1-mobile-footer-toggle')).toBeVisible();
       await footer.locator('.v1-mobile-footer-toggle').click();
@@ -86,7 +90,7 @@ test('V1 legacy sign-up link, compact tablet form and normal-flow mobile footer 
 test('V1 switch works in both footer layouts and V3 keeps its own stage, not awning styles',async({page})=>{
   await fixture(page);
   // This assertion exercises the real dual preview, which adds the switch meta.
-  for(const width of [1440,390]){
+  for(const width of [1440,768]){
     await page.setViewportSize({width,height:900});
     await page.goto('/login?ui=v1');
     await expect(page.locator('html')).toHaveAttribute('data-storefront-design','v1');
@@ -154,6 +158,14 @@ test('V1 login and registration keep the same form and CTA geometry when switchi
     });
     await expect(form).toBeVisible();
     const first=await size();
+    if(width<768){
+      const header=(await page.locator('.commerce-header').boundingBox())!;
+      const dock=(await page.locator('.mobile-bnav').boundingBox())!;
+      const upper=first.facade.y-(header.y+header.height);
+      const lower=dock.y-(first.facade.y+first.facade.height);
+      expect(upper).toBeGreaterThanOrEqual(12);
+      expect(Math.abs(upper-lower)).toBeLessThanOrEqual(2);
+    }
     await form.locator('.register-callout-box').getByRole('button',{name:'Đăng ký',exact:true}).click();
     await expect(form.getByRole('heading',{name:'Tạo tài khoản'})).toBeVisible();
     const second=await size();
@@ -191,6 +203,7 @@ test('V1 dark compact footer blocks switching versions during checkout on deskto
     await page.setViewportSize({width,height:900});
     await page.goto('/checkout?ui=v1');
     const footer=page.locator('footer#about-dop');
+    if(width<768) { await expect(footer).toBeHidden(); continue; }
     if(width<960) await footer.locator('.v1-mobile-footer-toggle').click();
     const visible=footer.locator(width<960?'.v1-mobile-footer-switch':'.v1-desktop-footer-switch');
     await expect(visible).toBeVisible();
@@ -216,6 +229,8 @@ test('V1 compact footer preserves the signed-in cart selection switch guard',asy
   await expect(footer.locator('.v1-desktop-footer-switch')).toContainText(reason);
   await expect(footer.locator('.v1-desktop-footer-switch').getByRole('link')).toHaveCount(0);
   await page.setViewportSize({width:390,height:844});
+  await expect(footer).toBeHidden();
+  await page.setViewportSize({width:768,height:900});
   await footer.locator('.v1-mobile-footer-toggle').click();
   await expect(footer.locator('.v1-mobile-footer-switch')).toContainText(reason);
   await expect(footer.locator('.v1-mobile-footer-switch').getByRole('link')).toHaveCount(0);

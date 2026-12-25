@@ -113,7 +113,9 @@
 @media (max-width:760px) { .v1-store-banner .store-banner-body { grid-template-columns:minmax(0,1fr); } }
 
 @media (max-width: 767px) {
-  .market-v1 .market-tools { gap: 10px; }
+  .market-v1.container { padding-inline:0; }
+  .market-v1 .market-tools { gap:10px; padding-inline:var(--space-3); }
+  .market-v1 .market-results { padding-inline:var(--space-3); }
   .market-v1 .v2-booth-filters {
     flex: 1 1 100%;
     flex-wrap: wrap;
