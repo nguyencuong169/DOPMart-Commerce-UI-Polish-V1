@@ -9,15 +9,20 @@ export DOP_PREPAID_FIXTURE=1 DOP_PREPAID_API=http://127.0.0.1:3000/api
 export DOP_VOUCHER_FIXTURE=1 DOP_VOUCHER_API="$DOP_PREPAID_API"
 export DOP_GROUP_CART_FIXTURE=1 DOP_GROUP_CART_API="$DOP_PREPAID_API"
 export DOP_RATE_FIXTURE=1 DOP_RATE_API="$DOP_PREPAID_API"
+image_root=
 stop_api() {
   if [[ -n "${pid:-}" ]]; then
     kill "$pid" 2>/dev/null || true
     wait "$pid" || true
     unset pid
   fi
+  if [[ -n "${image_root:-}" ]]; then
+    [[ "$image_root" == /tmp/dopmart-image-qa.* ]] && rm -rf -- "$image_root"
+    unset image_root DOP_DISPOSABLE_IMAGE_QA DOP_IMAGE_QA_EMAIL DOP_IMAGE_QA_PASSWORD DOP_IMAGE_QA_ORIGIN PRODUCT_IMAGES_ROOT
+  fi
 }
 trap stop_api EXIT
-for suite in admin-order-worklist stock-receipt-pricing pack prepaid-issuance prepaid-checkout combo-prepaid seller-checkout voucher-lifecycle group-member-tracking group-cart-create group-cancel rate-limit; do
+for suite in admin-order-worklist stock-receipt-pricing pack prepaid-issuance prepaid-checkout combo-prepaid seller-checkout voucher-lifecycle group-member-tracking group-cart-create group-cancel rate-limit product-image-lifecycle; do
   echo "Running $suite"
   node dist/prisma/db-setup.js
   report=../../TEST_LOGIN_ACCOUNTS.generated.md
@@ -29,6 +34,11 @@ for suite in admin-order-worklist stock-receipt-pricing pack prepaid-issuance pr
   if [[ "$suite" == pack ]]; then
     suite=stock-receipt-pricing
     export DOP_QA_PACK_DEFAULT=1
+  fi
+  if [[ "$suite" == product-image-lifecycle ]]; then
+    image_root=$(mktemp -d /tmp/dopmart-image-qa.XXXXXX)
+    export DOP_DISPOSABLE_IMAGE_QA=1 DOP_IMAGE_QA_EMAIL="$ADMIN_EMAIL" DOP_IMAGE_QA_PASSWORD="$ADMIN_PASSWORD"
+    export DOP_IMAGE_QA_ORIGIN=http://127.0.0.1:3000 PRODUCT_IMAGES_ROOT="$image_root"
   fi
   node dist/src/main.js > /dev/null &
   pid=$!

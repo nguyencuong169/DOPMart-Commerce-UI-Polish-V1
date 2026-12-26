@@ -13,13 +13,18 @@ import BaseButton from './common/BaseButton.vue';
 import StatusMessage from './common/StatusMessage.vue';
 import { sellerArtworkUrl } from '../../../../apps/storefront/src/utils/sellerArtwork';
 import { useSellerConsole, sellerStatus, sellerOrderActions, sellerVnd, sellerDate, importActionLabels, type SellerRequest } from '../../../../apps/storefront/src/composables/useSellerConsole';
+import { updateLiveCatalogCover } from '../domain/catalog';
+import { artworkUrl } from '../services/liveCatalog';
 import '../styles/seller-console.css';
 
 type SellerLeave = { confirm: () => boolean | Promise<boolean>; discard: () => void };
 const props = defineProps<{ request: SellerRequest; apiBase: string; linkedOrder?: string | null; registerLeave?: (leave: SellerLeave) => () => void }>();
 const emit = defineEmits<{ expired: [] }>();
 const imageUrl = (raw: unknown, kind: 'logo' | 'product') => sellerArtworkUrl(raw,kind,props.apiBase);
-const seller = useSellerConsole(props.request, expire, () => props.linkedOrder);
+const seller = useSellerConsole(props.request, expire, () => props.linkedOrder, (id,path)=>{
+  const source=artworkUrl(path,props.apiBase);
+  if(source)updateLiveCatalogCover(id,source);
+});
 const rulesDialog = ref<InstanceType<typeof SellerRulesDialog>>();
 const { confirmLeave, discardConsoleDrafts, refreshVoucherUsage, voucherUsageBusy, voucherUsageFailed, discardAction, keepDraft, discardDraft, requestCloseDraft, reloadSeller, importOpen, importText, importBusy, importError, importPreview, startImport, downloadImportTemplate, downloadImportDrafts, draftExportPart, draftExportParts, importTextChanged, previewImportPaste, previewImportFile, commitImport,
     data,categories,orderPane,orderGroups,selectOrderPane,productSearch,productState,filteredProducts,history,historyPages,historyBusy,historyError,historySearch,historyQuery,loadHistory,searchHistory,queue,focusedOrderId,linkedOrderMissing,tab,loading,saving,error,notice,needsRefresh,shop,canOperate,canSeeOrders,ownerPaused,profile,productDraft,stockProduct,

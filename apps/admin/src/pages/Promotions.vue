@@ -363,7 +363,7 @@ function evaluateComboBreakdown(combo: Combo): Combo {
     return { ...item, lineDiscount, lineNet };
   });
 
-  const savePct = totalRetail > 0 ? Math.round((totalDiscount / totalRetail) * 100) : 0;
+  const savePct = totalRetail > 0 ? Math.floor(totalDiscount * 100 / totalRetail) : 0;
 
   return {
     ...combo,

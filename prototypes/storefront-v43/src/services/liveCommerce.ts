@@ -2,6 +2,8 @@ import type { PrepaidCard, PrepaidPlan, PrepaidPurchase, PrepaidSelection, Prepa
 import type { VoucherCatalog } from '../domain/voucherCatalog.ts'
 import { subscribeNotificationEvents } from '../../../../apps/realtime-notifications.ts'
 import { readGuestCart, writeGuestCart } from '../../../../apps/storefront/src/utils/guestCart.ts'
+import { createId } from '../../../../apps/storefront/src/utils/createId.ts'
+import { createGroupWithRecovery, hasPendingGroupCreate, pendingGroupCreate, type GroupDraft } from '../../../../apps/storefront/src/utils/groupCreationIntent.ts'
 import { CUSTOMER_ACCESS_TOKEN_KEY } from '../../../../apps/storefront/src/utils/customerSession.ts'
 import { resolveApiBaseUrl } from '../../../../apps/storefront/src/utils/apiBase.ts'
 import type { CartItem } from '../../../../apps/storefront/src/types/index.ts'
@@ -31,7 +33,7 @@ function assertAvailable(item:Product|Combo,line:ReturnType<typeof liveLine>,sel
  }
 }
 
-export function createLiveCommerce(base:string, storage:Storage, request=fetch) {
+export function createLiveCommerce(base:string, storage:Storage, request=fetch, groupStorage?:Storage) {
  const token=()=>storage.getItem(CUSTOMER_ACCESS_TOKEN_KEY)
  function setToken(value:string|null){
   if(value) storage.setItem(CUSTOMER_ACCESS_TOKEN_KEY,value)
@@ -69,6 +71,34 @@ export function createLiveCommerce(base:string, storage:Storage, request=fetch) 
   const key=token()
   if(!key)throw Object.assign(Error('Vui lòng đăng nhập.'),{status:401})
   return api<any>(path,key,method,body)
+ }
+ // Read the verified customer ID with the captured bearer. Retried creation
+ // belongs to that ID even after a reload or a renewed login.
+ async function groupOwner(key:string) {
+  const profile=await api<{id?:string}>('/profile',key)
+  if(token()!==key||typeof profile.id!=='string'||!profile.id)throw Error('Phiên đăng nhập đã thay đổi.')
+  return profile.id
+ }
+ async function groupCreate<T=any>(draft:GroupDraft, stillCurrent:()=>boolean=()=>true):Promise<T>{
+  const key=token()
+  if(!key)throw Object.assign(Error('Vui lòng đăng nhập.'),{status:401})
+  try{
+   const owner=await groupOwner(key)
+   return await createGroupWithRecovery<T>(draft,{
+    owner, current:()=>token()===key&&stillCurrent(), createKey:createId, storage:groupStorage,
+    submit:pending=>api<T>('/group-orders',key,'POST',pending),
+   })
+  }catch(e){
+   if((e as {status?:number}).status===401)expire(key)
+   throw e
+  }
+ }
+ async function loadPendingGroupCreate(){
+  if(!hasPendingGroupCreate(groupStorage))return null
+  const key=token()
+  if(!key)return null
+  try{return pendingGroupCreate(await groupOwner(key),groupStorage)}
+  catch(e){if((e as {status?:number}).status===401)expire(key);return null}
  }
  async function sellerRequest<T>(path:string,method='GET',body?:unknown):Promise<T>{
   const key=token()
@@ -259,5 +289,5 @@ export function createLiveCommerce(base:string, storage:Storage, request=fetch) 
  const manageGift=(id:string,code?:string)=>prepaidRequest('/purchases/'+encodeURIComponent(id)+(code?'/rotate':'/cancel'),'POST',code?{code}:{})
  const prepaidBuy=(purchase:PrepaidSelection&{key:string})=>prepaidRequest<PrepaidPurchase>('/purchases','POST',purchase)
  const prepaidClaim=(code:string)=>prepaidRequest<PrepaidCard>('/claim','POST',{code})
- return {count,add,favorite,prepaidPlans,prepaidClaimPreview,prepaidWallet,manageGift,prepaidBuy,prepaidClaim,sellerRequest,sellerBase:base,voucherCatalog:()=>requestJson<VoucherCatalog>('/commerce/voucher-catalog'),rebuySnapshot,addRebuyLine,token,expire,inboxRequest,inboxEvents,authenticate,logout,account,cartRows,setGuestCartChecks,setQuantity,groupEvents,promotions:()=>requestJson<any[]>('/promotions').then(rows=>rows.filter(row=>row.kind!=='shipping'))}
+ return {count,add,favorite,groupCreate,loadPendingGroupCreate,prepaidPlans,prepaidClaimPreview,prepaidWallet,manageGift,prepaidBuy,prepaidClaim,sellerRequest,sellerBase:base,voucherCatalog:()=>requestJson<VoucherCatalog>('/commerce/voucher-catalog'),rebuySnapshot,addRebuyLine,token,expire,inboxRequest,inboxEvents,authenticate,logout,account,cartRows,setGuestCartChecks,setQuantity,groupEvents,promotions:()=>requestJson<any[]>('/promotions').then(rows=>rows.filter(row=>row.kind!=='shipping'))}
 }

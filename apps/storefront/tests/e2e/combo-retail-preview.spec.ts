@@ -14,7 +14,7 @@ for(const [version,origin] of origins)for(const width of [1440,390,320])test(ver
   const file=path.includes('sku-75708')&&override?override:resolve(import.meta.dirname,'../../../api',path.slice(1));
   await route.fulfill({path:file,headers:{'access-control-allow-origin':'*'}});
  });
- await page.route('**/api/**',async route=>{
+ await page.route(url=>url.pathname.startsWith('/api/'),async route=>{
   const p=new URL(route.request().url()).pathname;
   await route.fulfill({json:p==='/api/products'?[noodle,sausage,combo]:p==='/api/categories'?[{id:'noodles',name:'Mì và xúc xích'}]:[],headers:{'access-control-allow-origin':'*'}});
  });
@@ -79,7 +79,7 @@ for(const [version,origin] of origins)test(version+' repeated pack keeps its own
  const snack={...common,id:'sku-12255',category:'snacks',name:'Snack đỏ',price:9300,unit:'Gói',imagePath:'uploads/products/sku-12255/packshot.webp',units:[]};
  const repeat={...combo,id:'combo:repeat',name:'Combo kiểm giá theo món',price:140000,oldPrice:150700,comboItems:[{productId:redBull.id,qty:2},{productId:snack.id,qty:1}]};
  await page.route('**/uploads/products/**',route=>route.fulfill({path:resolve(import.meta.dirname,'../../../api',new URL(route.request().url()).pathname.slice(1)),headers:{'access-control-allow-origin':'*'}}));
- await page.route('**/api/**',route=>{
+ await page.route(url=>url.pathname.startsWith('/api/'),route=>{
   const p=new URL(route.request().url()).pathname;
   return route.fulfill({json:p==='/api/products'?[redBull,snack,repeat]:p==='/api/categories'?[{id:'drinks',name:'Nước'},{id:'snacks',name:'Snack'}]:[],headers:{'access-control-allow-origin':'*'}});
  });

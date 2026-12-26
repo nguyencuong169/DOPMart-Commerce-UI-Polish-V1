@@ -11,6 +11,12 @@ const suffix = randomUUID().slice(0, 8);
 const id = 'QA-ART-' + suffix;
 const sibling = id + '-S';
 const repoImages = resolve('uploads/products');
+const runtimeRoot = resolve(process.env.PRODUCT_IMAGES_ROOT || '');
+assert.ok(runtimeRoot.startsWith('/tmp/') && runtimeRoot !== repoImages,'Use an isolated writable media directory');
+const db = new URL(process.env.DATABASE_URL || 'postgresql://invalid/');
+assert.equal(db.protocol, 'postgresql:');
+assert.equal(db.hostname, '127.0.0.1');
+assert.match(db.pathname, /^\/dopmart_qa_[a-z0-9_]+$/,'Use a named disposable PostgreSQL fixture');
 
 async function call(path, { method = 'GET', body, token, raw = false, status } = {}) {
  const form = body instanceof FormData;
@@ -69,21 +75,39 @@ async function upload(relative){
  const result=await call(imageURL,{method:'POST',body:form,token});
  const response=await call('/'+result.imagePath,{raw:true});
  assert.equal(response.headers.get('content-type'),'image/webp');
+ assert.equal(response.headers.get('cache-control'),'no-store');
  assert.deepEqual(Buffer.from(await response.arrayBuffer()),bytes);
  return result.imagePath;
 }
 await checkThumbnail(null);
 await call(imageURL,{method:'DELETE',status:401});
 const first=await upload('sku-04990/pack.webp');
+assert.match(first,/^uploads\/products\/[^/]+\/cover\.webp$/);
 await checkThumbnail(first);
 const second=await upload('sku-00362/box.webp');
-assert.notEqual(first,second);
+assert.equal(first,second);
 await checkThumbnail(second);
+await call('/'+first,{raw:true});
+// A change of file format retains the folder, uses the matching extension,
+// and removes the prior unreferenced cover instead of accumulating uploads.
+const pngForm = new FormData();
+pngForm.append('file',new Blob([Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a2ZsAAAAASUVORK5CYII=','base64')],{type:'image/png'}),'cover.png');
+const pngPath=(await call(imageURL,{method:'POST',body:pngForm,token})).imagePath;
+assert.equal(pngPath,first.replace(/\.webp$/,'.png'));
 await call('/'+first,{status:404});
+assert.equal((await call('/'+pngPath,{raw:true})).headers.get('content-type'),'image/png');
+assert.equal(await upload('sku-00362/box.webp'),second);
+await call('/'+pngPath,{status:404});
+await checkThumbnail(second);
 // A different SKU's non-default unit still references this upload.
 await call('/api/admin/products/'+sibling,{
  method:'PATCH',token,body:{name:sibling,category,active:true,price:5000,units:unitData(second)},
 });
+// Replacement refuses to modify another SKU's independent unit photo.
+const conflictUpload=new FormData();
+conflictUpload.append('file',new Blob([await readFile(resolve(repoImages,'sku-04990/pack.webp'))],{type:'image/webp'}),'qa.webp');
+await call(imageURL,{method:'POST',body:conflictUpload,token,status:409});
+assert.deepEqual(Buffer.from(await (await call('/'+second,{raw:true})).arrayBuffer()),await readFile(resolve(repoImages,'sku-00362/box.webp')));
 await call(imageURL,{method:'DELETE',token});
 await checkThumbnail(null);
 await call('/'+second,{raw:true});
@@ -138,8 +162,6 @@ for(const [unitId,relative] of unitsAssets){
 console.log('Passed: uploads, replacement, deletion, signature/bytes, shared-reference guard, admin/list/detail/combo/default-unit agreement, 6 seeded unit packshots, stock unchanged.');
 
 // Recover a manually uploaded Ponnie without changing the product or its Combo.
-const runtimeRoot=resolve(process.env.PRODUCT_IMAGES_ROOT || '');
-assert.ok(runtimeRoot.startsWith('/tmp/') && runtimeRoot !== repoImages,'Use an isolated writable media directory');
 const ponnie=await call('/api/admin/products',{method:'POST',token,body:{
  name:'QA Xúc xích tiệt trùng Ponnie heo',category:'noodles',active:true,price:40000,initialStock:5,
  units:[{name:'Gói 4 cây x 70g',multiplier:1,price:40000,isDefault:true}],
@@ -151,6 +173,7 @@ async function uploadPonnie(){
  return (await call('/api/admin/products/'+ponnie.id+'/images',{method:'POST',token,body:form})).imagePath;
 }
 const previous=await uploadPonnie();
+assert.equal(previous,'uploads/products/'+ponnie.id+'/cover.webp');
 const previousFile=resolve(runtimeRoot,previous.slice('uploads/products/'.length));
 assert.deepEqual(await readFile(previousFile),artwork);
 const beforeCombo=await readdir(runtimeRoot,{recursive:true});
@@ -163,7 +186,7 @@ assert.equal(previousRow.imagePath,previous);
 await unlink(previousFile); // simulate a manually deleted runtime file, only in the isolated fixture
 await call('/'+previous,{status:404});
 const repaired=await uploadPonnie();
-assert.notEqual(repaired,previous);
+assert.equal(repaired,previous);
 const detail=await call('/api/products/'+ponnie.id);
 assert.equal(detail.imagePath,repaired);
 assert.equal(detail.units.find(u=>u.isDefault).imagePath,repaired);

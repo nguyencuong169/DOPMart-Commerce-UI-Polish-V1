@@ -1,5 +1,6 @@
 import { readSellerSummary, type SellerSummary } from '../domain/seller.ts';
 import { productDisplayPath } from '../../../../apps/product-image-path.ts';
+import { revisedProductImageUrl } from '../../../../apps/product-image-revision.ts';
 export interface LiveSaleUnit {
  id:string; name:string; price:number; multiplier:number; oldPrice?:number; image?:string; isDefault:boolean
 }
@@ -34,7 +35,7 @@ export interface LiveProduct {
  physicalStock?: number
  multiplier: number
  saleUnits:LiveSaleUnit[]
- components?: {productId:string;qty:number}[]
+ components?: {productId:string;qty:number;lineNet?:number}[]
 }
 export interface LiveCategory { id:string; name:string }
 export interface LiveCatalog { products:LiveProduct[]; categories:LiveCategory[] }
@@ -47,7 +48,7 @@ export function artworkUrl(raw:unknown, apiBase:string):string|undefined {
  // The public API serves product art under /uploads; never resolve arbitrary URLs from catalog records.
  const path=raw.replace(/^\//,'')
  if(!/^uploads\/products\/(?:[\w.-]+\/)*[\w.-]+\.(?:png|webp|jpe?g|avif|gif)$/i.test(path)||path.split('/').some(v=>v==='..'||v==='.'))return
- return apiBase.replace(/\/api\/?$/,'').replace(/\/$/,'')+'/'+productDisplayPath(path)
+ return revisedProductImageUrl(apiBase.replace(/\/api\/?$/,'').replace(/\/$/,'')+'/'+productDisplayPath(path),path)
 }
 
 export function parseLiveCatalog(raw:unknown, rawCategories:unknown, apiBase='/api'):LiveCatalog {
@@ -90,7 +91,7 @@ export function parseLiveCatalog(raw:unknown, rawCategories:unknown, apiBase='/a
   const sourceParts=Array.isArray(value.comboItems)?value.comboItems:[]
   const components=combo?sourceParts.flatMap(item=>
    record(item)&&typeof item.productId==='string'&&integer(item.qty)&&item.qty>0
-    ?[{productId:item.productId,qty:item.qty}]:[]):undefined
+    ?[{productId:item.productId,qty:item.qty,lineNet:integer(item.lineNet)?item.lineNet:undefined}]:[]):undefined
   if(combo&&(!components||components.length<2||components.length!==sourceParts.length))continue
   rows.set(value.id,{
    id:value.id,category:value.category,name:value.name,

@@ -685,6 +685,8 @@ export class CommerceController {
       await this.db.cartItem.deleteMany({ where: { customerId, productId, unitId } });
       return { ok: true };
     }
+    if (managedComboId(productId) !== null && (unitId || (b.unitId !== undefined && typeof b.unitId !== "string")))
+      throw new BadRequestException("Combo does not accept a sale unit");
     const isCombo = await ensureComboReference(this.db, productId, quantity);
     if (!isCombo) {
       const prod = await this.db.product.findFirst({
@@ -768,6 +770,7 @@ export class CommerceController {
     for (const i of selectedCart) {
       const id = managedComboId(i.productId);
       if (id !== null) {
+        if (i.unitId) throw new ConflictException("Invalid combo sale unit");
         managed.set(id, (managed.get(id) ?? 0) + i.quantity);
         continue;
       }

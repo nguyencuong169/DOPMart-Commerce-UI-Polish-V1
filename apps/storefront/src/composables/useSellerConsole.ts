@@ -1,5 +1,6 @@
 import { computed, nextTick, onMounted, onScopeDispose, reactive, ref, shallowRef, watch } from 'vue';
 import { sellerOrderLinkId } from '../utils/notificationDestination';
+import { recordProductImageReplacement } from '../../../product-image-revision';
 import { parseSellerProductFile, parseSellerProductPaste, saveSellerImportTemplate, type SellerImportPreview, type SellerImportRow } from '../utils/sellerProductImport';
 export { importActionLabels } from '../utils/sellerProductImport';
 
@@ -80,7 +81,7 @@ function blankProduct(): Product {
 function blankVoucher(): Voucher {
   return { id:'', code:'', kind:'fixed', value:0, minimum:0, quantityLimit:0, active:false, startsAt:'', endsAt:'' };
 }
-export function useSellerConsole(request: SellerRequest, expire?: () => void, linkedOrder?: () => unknown) {
+export function useSellerConsole(request: SellerRequest, expire?: () => void, linkedOrder?: () => unknown, onProductCover?: (id:string,path:string)=>void) {
   const data = ref<SellerData | null>(null), categories = ref<Category[]>([]), orders = ref<SellerPart[]>([]);
   const routeOrderId = () => sellerOrderLinkId(linkedOrder?.());
   const focusedOrderId = ref(routeOrderId());
@@ -421,7 +422,11 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
     if (!alive || loading.value || saving.value || needsRefresh.value) return;
     saving.value = true; error.value = ''; notice.value = '';
     try {
-      await request(path, method, body);
+      const result = await request<{id?: string;imagePath?: string}>(path, method, body);
+      if (/^\/seller\/products\/[^/]+\/image$/.test(path)) {
+        recordProductImageReplacement(result?.imagePath);
+        if (typeof result?.id==='string' && typeof result.imagePath==='string') onProductCover?.(result.id,result.imagePath);
+      }
       if (!alive) return;
       if (path === '/seller/profile' || path === '/seller/register') savedProfile.value = profileSnapshot();
       dismiss?.();

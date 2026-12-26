@@ -1,7 +1,8 @@
 import { randomUUID, createHash } from 'node:crypto';
 import { mkdir, writeFile, unlink, rename, lstat, realpath, readFile } from 'node:fs/promises';
 import { dirname, resolve, sep } from 'node:path';
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
 
 const MAX_BYTES = 5 * 1024 * 1024;
 
@@ -21,6 +22,27 @@ function detectImage(buffer: Buffer): { extension: string } {
       ['VP8 ', 'VP8L', 'VP8X'].includes(buffer.toString('ascii', 12, 16)))
     return { extension: 'webp' };
   throw new BadRequestException('Only valid JPEG, PNG or WebP images are supported');
+}
+
+
+// SKU folders retain the canonical catalog convention. Hash arbitrary imported
+// IDs to avoid traversal, Windows reserved names and case-insensitive collisions.
+const skuFolder = (id: string) => /^(?:sku-[0-9]+|SKU-ID[0-9]+|SELLER-[0-9a-f-]{32,36})$/.test(id)
+  ? id : 'product-' + createHash('sha256').update(id).digest('hex').slice(0,32);
+const stableCover = /^uploads\/products\/(?:sku-[0-9]+|SKU-ID[0-9]+|SELLER-[0-9a-f-]{32,36}|product-[0-9a-f]{32})\/cover\.(?:webp|png|jpg)$/;
+const legacyUpload = /^uploads\/products\/[0-9a-f]{32}\/[0-9a-f-]{36}\.(?:jpg|png|webp)$/i;
+export function isManagedProductImage(path: string) { return stableCover.test(path) || legacyUpload.test(path); }
+const imageLocks = new Map<string, Promise<void>>();
+// A mutable cover must not be overwritten if it is also another SKU's
+// or non-default unit's independent artwork.
+export async function assertCoverNotShared(tx: Prisma.TransactionClient, id: string, path: string) {
+  const paths = {in:[path,'/'+path]};
+  const [products,units,logos] = await Promise.all([
+    tx.product.count({where:{imagePath:paths,id:{not:id}}}),
+    tx.productUnit.count({where:{imagePath:paths,OR:[{productId:{not:id}},{isDefault:false}]}}),
+    tx.partnerStore.count({where:{logoPath:paths}}),
+  ]);
+  if (products || units || logos) throw new ConflictException('Ảnh đang được dùng bởi sản phẩm hoặc quy cách khác. Hãy chọn ảnh riêng cho quy cách đó trước khi thay ảnh.');
 }
 
 export class ProductImageStorage {
@@ -45,6 +67,68 @@ export class ProductImageStorage {
       throw new BadRequestException('Image must be between 1 byte and 5 MB');
     const image = detectImage(buffer);
     const folderKey = createHash('sha256').update(productId).digest('hex').slice(0, 32);
+    const folder = await this.writableFolder(folderKey);
+    const filename = randomUUID() + '.' + image.extension;
+    await this.writeAtomically(resolve(folder,filename),buffer);
+    return 'uploads/products/' + folderKey + '/' + filename;
+  }
+
+  async withProductLock<T>(id: string, work: () => Promise<T>): Promise<T> {
+    const key = this.root + ':' + skuFolder(id);
+    const previous = imageLocks.get(key) ?? Promise.resolve();
+    let unlock!: () => void;
+    const current = new Promise<void>(resolve => { unlock=resolve; });
+    imageLocks.set(key,current);
+    await previous;
+    try { return await work(); }
+    finally { unlock(); if (imageLocks.get(key)===current) imageLocks.delete(key); }
+  }
+
+  // Persist the same cover name for a SKU and format. The caller performs DB
+  // authorization and reference checks under the product row lock before
+  // publishing. Restore the former bytes if the database transaction fails.
+  async replaceProduct<T>(id: string, buffer: Buffer,
+    persist: (path: string, publish: () => Promise<void>) => Promise<T>): Promise<T> {
+    if (typeof id !== 'string' || !id.trim() || id.length > 200) throw new BadRequestException('Invalid product id');
+    if (!Buffer.isBuffer(buffer) || !buffer.length || buffer.length > MAX_BYTES)
+      throw new BadRequestException('Image must be between 1 byte and 5 MB');
+    const image = detectImage(buffer);
+    return this.withProductLock(id,async () => {
+      const folderKey=skuFolder(id);
+      const filename='cover.'+image.extension;
+      const path='uploads/products/'+folderKey+'/'+filename;
+      let destination: string | undefined;
+      let previous: Buffer | undefined;
+      let published=false;
+      try {
+        const result=await persist(path,async () => {
+          if (published) throw new Error('Cover already published');
+          const folder=await this.writableFolder(folderKey);
+          destination=resolve(folder,filename);
+          const existing=await lstat(destination).catch(error=>{
+            if ((error as NodeJS.ErrnoException).code==='ENOENT') return null;
+            throw error;
+          });
+          if (existing) {
+            if (existing.isSymbolicLink() || !existing.isFile()) throw new BadRequestException('Invalid existing cover');
+            previous=await readFile(destination);
+          }
+          await this.writeAtomically(destination,buffer);
+          published=true;
+        });
+        if (!published) throw new Error('Cover not published');
+        return result;
+      } catch(error) {
+        if (published && destination) {
+          if (previous) await this.writeAtomically(destination,previous);
+          else await unlink(destination).catch(e=>{if ((e as NodeJS.ErrnoException).code!=='ENOENT') throw e;});
+        }
+        throw error;
+      }
+    });
+  }
+
+  private async writableFolder(folderKey: string): Promise<string> {
     if (this.root.startsWith(this.bundledRoot + sep))
       throw new BadRequestException('Configure a writable product image directory outside bundled artwork');
     await mkdir(this.root, { recursive: true });
@@ -58,9 +142,11 @@ export class ProductImageStorage {
     const folderReal = await realpath(folder);
     if (folderInfo.isSymbolicLink() || !folderInfo.isDirectory() || !folderReal.startsWith(rootReal + sep))
       throw new BadRequestException('Invalid image storage directory');
-    const filename = randomUUID() + '.' + image.extension;
-    const destination = resolve(folderReal, filename);
-    const temporary = destination + '.tmp';
+    return folderReal;
+  }
+
+  private async writeAtomically(destination: string, buffer: Buffer) {
+    const temporary = destination + '.' + randomUUID() + '.tmp';
     try {
       await writeFile(temporary, buffer, { flag: 'wx' });
       await rename(temporary, destination);
@@ -68,7 +154,6 @@ export class ProductImageStorage {
       await unlink(temporary).catch(() => {});
       throw error;
     }
-    return 'uploads/products/' + folderKey + '/' + filename;
   }
 
   private async safeFile(path?: string | null, root = this.root): Promise<string | null> {

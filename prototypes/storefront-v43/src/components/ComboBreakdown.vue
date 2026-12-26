@@ -10,7 +10,9 @@ const pricing = computed(() => comboPricing(props.combo))
 </script>
 
 <template>
- <p class="split-note">{{ pricing.saving > 0
+ <p class="split-note">{{ combo.lineTotals
+  ? 'Giá từng món đã phân bổ theo giá combo, chưa tính mã giảm giá.'
+  : pricing.saving > 0
   ? 'Mức giảm của một combo được phân bổ theo tỷ lệ giá mua lẻ hiện tại của từng món. Giá đã làm tròn và chưa tính mã giảm giá.'
   : pricing.saving < 0 ? 'Tổng giá mua lẻ hiện thấp hơn giá combo. Khoản chênh lệch được phân bổ theo tỷ lệ giá mua lẻ.'
   : 'Giá combo bằng tổng giá mua lẻ hiện tại. Chưa tính mã giảm giá.' }}</p>

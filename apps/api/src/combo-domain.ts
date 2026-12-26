@@ -42,13 +42,55 @@ export function comboAvailable(c:ComboOffer,now=new Date(),cap=99){
  if(!comboIsVisible(c,now))return 0;
  return Math.max(0,Math.min(cap,c.quantityLimit>0?c.quantityLimit-c.quantitySold:cap,...c.items.map(i=>Math.floor(((i.product.inventory?.quantity??0)-(i.product.inventory?.reservedQuantity??0))/baseNeeded(i)))));
 }
+/** Per-component amounts at the published price. Percentages determine
+ * weights only. Round the net (as in the editor), then keep the last đồng
+ * on the last component, including when all current prices are zero. */
+export function comboLineTotals(c:ComboOffer,quantity=1){
+ const total=c.comboPrice*quantity;
+ const hasExplicitDiscounts=c.items.every(i=>i.discountPct!==null&&i.discountPct!==undefined);
+ const weights=c.items.map(i=>{const gross=comboComponentUnit(i).price*i.qty;return hasExplicitDiscounts?Math.round(gross*(100-i.discountPct!)/100):gross;});
+ const allocationBase=weights.reduce((n,w)=>n+w,0);
+ if(!Number.isSafeInteger(allocationBase))throw Error('Combo allocation');
+ let allocated=0;
+ return weights.map((weight,index)=>{
+  const amount=index===weights.length-1 ? total-allocated :
+   Number(BigInt(total)*BigInt(allocationBase?weight:1)/BigInt(allocationBase||weights.length));
+  allocated+=amount;
+  return amount;
+ });
+}
+
+export function comboSummary(c:ComboOffer,now=new Date()){
+ const amounts=comboLineTotals(c);
+ const lines=c.items.map((item,index)=>{
+  const {product,qty,discountPct}=item;
+  const sale=comboComponentUnit(item);
+  const lineGross=sale.price*qty;
+  const lineNet=amounts[index];
+  const stock=Math.max(0,(product.inventory?.quantity??0)-(product.inventory?.reservedQuantity??0));
+  return {productId:product.id,sku:product.id,name:product.name,unit:sale.name,
+   unitMultiplier:sale.multiplier,qty,retailPrice:sale.price,lineGross,discountPct,
+   lineNet,lineDiscount:lineGross-lineNet,imagePath:sale.imagePath??null,
+   maxBundlesBySku:qty>0?Math.floor(stock/(qty*sale.multiplier)):0};
+ });
+ const totalRetail=lines.reduce((sum,line)=>sum+line.lineGross,0);
+ const totalDiscount=Math.max(0,totalRetail-c.comboPrice);
+ // Never advertise a larger percentage than the actual saving (V1/V3).
+ const savePct=totalRetail?Math.floor(totalDiscount*100/totalRetail):0;
+ const availableSets=comboAvailable(c,now,Number.MAX_SAFE_INTEGER);
+ return {itemsResolved:lines,totalRetail,totalDiscount,savePct,availableSets,
+  availabilityReason:comboAvailabilityReason(c,now),
+  quantityRemaining:c.quantityLimit>0?Math.max(0,c.quantityLimit-c.quantitySold):availableSets};
+}
+
 export function comboProduct(c:ComboOffer,now=new Date()){
+ const amounts=comboLineTotals(c);
  const retail=c.items.reduce((n,i)=>n+comboComponentUnit(i).price*i.qty,0);
  return {id:comboProductId(c.id),name:c.name,price:c.comboPrice,oldPrice:retail>c.comboPrice?retail:null,
   category:'combo',badge:'',isNew:false,isFeatured:false,desc:c.desc??'',unit:'gói',
   brand:'',origin:'',shelfLife:'',calories:'',sugar:'',sodium:'',protein:'',
   active:comboIsVisible(c,now),inventory:{quantity:comboAvailable(c,now)},
-  comboItems:c.items.map(i=>({productId:i.productId,qty:i.qty}))};
+  comboItems:c.items.map((i,index)=>({productId:i.productId,qty:i.qty,lineNet:amounts[index]}))};
 }
 
 /** Expand an offer into physical stock/order lines, preserving its exact sale price.
@@ -58,18 +100,13 @@ export function comboOrderLines(c:ComboOffer,quantity:number,now=new Date()){
  const total=c.comboPrice*quantity;
  if(!Number.isSafeInteger(total)||total>2_000_000_000)throw Error('Combo total');
 
- const hasExplicitDiscounts=c.items.every(i=>i.discountPct!==null&&i.discountPct!==undefined);
- const weights=c.items.map(i=>{const gross=comboComponentUnit(i).price*i.qty;return hasExplicitDiscounts?Math.round(gross*(100-i.discountPct!)/100):gross;});
- const allocationBase=weights.reduce((n,w)=>n+w,0);
- if(!Number.isSafeInteger(allocationBase))throw Error('Combo allocation');
- let allocated=0;
+ const amounts=comboLineTotals(c,quantity);
  return c.items.flatMap((i,index)=>{
   const sale=comboComponentUnit(i);
   const fields={productId:i.productId,unitId:sale.id||null,unitName:sale.name||null,unitMultiplier:sale.multiplier};
   const count=i.qty*quantity;
   if(!Number.isSafeInteger(count)||count>2147483647)throw Error('Combo quantity');
-  const lineTotal=index===c.items.length-1?total-allocated:Number(BigInt(total)*BigInt(allocationBase?weights[index]:1)/BigInt(allocationBase||c.items.length));
-  allocated+=lineTotal;
+  const lineTotal=amounts[index];
   const unit=Math.floor(lineTotal/count), remainder=lineTotal%count;
   return [
    ...(count>remainder?[{...fields,quantity:count-remainder,unitPrice:unit}]:[]),

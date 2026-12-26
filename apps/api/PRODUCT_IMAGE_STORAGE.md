@@ -10,7 +10,7 @@ Product images are stored as files on the API host. The database stores only the
 - Configure the reverse proxy/domain so the API host serves `uploads/products/*` publicly over HTTPS.
 - Keep the volume persistent across deployments and backups. Do not use an ephemeral container filesystem in production.
 
-The stored path is relative to the API host, e.g. `uploads/products/<32-char-sha256-prefix>/<uuid>.webp`. Admin and Storefront resolve this path against `VITE_API_BASE_URL`'s API origin.
+The stored path is relative to the API host, e.g. `uploads/products/sku-75708/cover.webp` (the stable default cover; other sale-unit artwork remains separate). Admin and Storefront resolve this path against `VITE_API_BASE_URL`'s API origin.
 
 ## Starting the catalog
 
@@ -22,7 +22,7 @@ Live product photos (including groups, unit views and combos) come from the API.
 
 - `POST /api/admin/products/:id/images` (staff manager roles; multipart field `file`): upload or replace both the product cover and its default sale unit photo in one transaction.
 - `DELETE /api/admin/products/:id/images` (staff manager roles): clear the product cover and the default sale unit photo. Independent single/pack/case photos for other sale units stay intact.
-- JPEG, PNG and WebP signatures are validated; maximum upload size is 5 MB.
+- JPEG, PNG and WebP signatures are validated; maximum upload size is 5 MB. Uploads use the server-assigned SKU folder and a fixed `cover.<ext>` filename. Replacing the same format atomically overwrites that cover; switching formats changes the extension and cleans up the unreferenced previous cover. Arbitrary legacy SKU IDs use a deterministic safe folder. Product covers are not cached immutably. The old UUID paths remain readable; the first replacement switches just the cover and default unit to the stable path. If another SKU or independent sale unit shares the mutable cover, replacement is rejected rather than altering that photo.
 - Product metadata endpoints do not accept image paths; image files are managed only by the upload/delete endpoints.
 - API responses expose `imagePath` only, never image bytes.
 - A legacy cover is a fallback only for the default or only sale unit, not a different package. Removed/replaced files owned by the upload service are removed only when no Product or ProductUnit still references them. Seed assets are not deleted.
@@ -30,7 +30,7 @@ Live product photos (including groups, unit views and combos) come from the API.
 
 ## Recovering a missing photo
 
-A missing UUID-named file cannot be recovered from its database path alone. Do not reset the database or create another product/Combo. Restore the exact file from the media backup at the same relative path, or upload the correct original photo in Admin → Sản phẩm → Sửa → Ảnh sản phẩm. The existing upload endpoint updates the product and its default unit together; the existing Combo automatically derives the new image. Independent sale-unit photos are not substituted. If the old file was removed from Git, restoring the old tracked artwork alone does not change the database reference to a newer missing UUID file.
+A missing UUID-named file cannot be recovered from its database path alone. Do not reset the database or create another product/Combo. Restore the exact file from the media backup at the same relative path, or upload the correct original photo in Admin → Sản phẩm → Sửa → Ảnh sản phẩm. The existing upload endpoint updates the product and its default unit together; the existing Combo automatically derives the new image. Independent sale-unit photos are not substituted. If the old file was removed from Git, restoring the old tracked artwork alone does not change a newer missing UUID reference. Re-upload once to switch to the fixed SKU cover; future replacements of the same format keep that path.
 
 ## Category image storage
 

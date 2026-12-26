@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {comboAvailable,comboIsVisible,comboOrderLines,comboProduct,managedComboId} from '../src/combo-domain.ts';
+import {comboAvailable,comboIsVisible,comboOrderLines,comboSummary,comboProduct,managedComboId} from '../src/combo-domain.ts';
 const now=new Date('2026-12-06T10:00:00Z');
 const make=()=>({id:'offer',name:'Lunch combo',desc:null,comboPrice:29999,isActive:true,status:'active',startDate:null,endDate:null,quantityLimit:4,quantitySold:1,items:[
  {productId:'a',qty:2,product:{id:'a',name:'A',price:10000,active:true,category:'snack',inventory:{quantity:8}}},
@@ -10,7 +10,7 @@ test('managed offer identity, retail and stock',()=>{
  const c=make(),p=comboProduct(c,now);
  assert.equal(managedComboId(p.id),c.id);assert.equal(managedComboId('legacy'),null);
  assert.equal(p.price,29999);assert.equal(p.oldPrice,40000);assert.equal(p.inventory.quantity,3);
- assert.deepEqual(p.comboItems,[{productId:'a',qty:2},{productId:'b',qty:1}]);
+ assert.deepEqual(p.comboItems,[{productId:'a',qty:2,lineNet:14999},{productId:'b',qty:1,lineNet:15000}]);
 });
 test('exact discounted price and physical stock expansion',()=>{
  const c=make(),lines=comboOrderLines(c,2,now);
@@ -59,4 +59,33 @@ test('combo respects default pack multiplier for availability, fulfilled lines a
  assert.equal(lines.filter(l=>l.productId==='a').reduce((s,l)=>s+l.quantity*l.unitMultiplier,0),16);
  assert.ok(lines.filter(l=>l.productId==='a').every(l=>l.unitId==='a-pack'&&l.unitName==='Lốc 4 hộp'));
  assert.equal(lines.reduce((s,l)=>s+l.quantity*l.unitPrice,0),2*c.comboPrice);
+});
+
+test('admin and public stock count all sets, cart is capped, and zero prices reconcile',()=>{
+ const c=make();
+ c.quantityLimit=0;
+ for(const i of c.items){
+  i.product.inventory={quantity:250,reservedQuantity:2};
+  i.product.price=0;
+ }
+ const summary=comboSummary(c,now);
+ assert.equal(summary.availableSets,124);
+ assert.equal(comboProduct(c,now).inventory.quantity,99);
+ assert.equal(summary.totalDiscount,0);
+ assert.equal(summary.savePct,0);
+ assert.equal(summary.itemsResolved.reduce((s,r)=>s+r.lineNet,0),c.comboPrice);
+});
+
+test('line net rounds half up and the published price survives repricing',()=>{
+ const c=make();
+ c.items[0].qty=1;
+ c.items[0].product.price=9301;
+ c.items[0].discountPct=50;
+ c.items[1].discountPct=10;
+ c.comboPrice=22651;
+ assert.equal(comboSummary(c,now).itemsResolved[0].lineNet,4651);
+ c.items[1].product.price=21000;
+ const summary=comboSummary(c,now);
+ assert.equal(summary.totalDiscount,7650);
+ assert.deepEqual(summary.itemsResolved.map(i=>i.lineNet),comboOrderLines(c,1,now).map(i=>i.unitPrice));
 });

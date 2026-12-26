@@ -86,10 +86,10 @@ async function bootstrap(){
    }
    next();
   });
- // Uploads have unique UUID filenames; seed artwork at a stable path must revalidate.
+ // Legacy UUID uploads are immutable; stable SKU covers must be requested again.
  const uploadHeaders=(res:any,filePath:string)=>{
   const immutable=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(?:webp|png|jpe?g)$/i.test(basename(filePath));
-  res.setHeader('Cache-Control',immutable?'public, max-age=604800, immutable':'public, max-age=0, must-revalidate');
+  res.setHeader('Cache-Control',basename(filePath).startsWith('cover.')?'no-store':immutable?'public, max-age=604800, immutable':'public, max-age=0, must-revalidate');
  };
  // Existing URLs are stable. Prefer persistent uploads, then read-only bundled/legacy artwork.
  for(const root of new ProductImageStorage().readRoots)

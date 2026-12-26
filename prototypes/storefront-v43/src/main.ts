@@ -6,7 +6,7 @@ import { useShellStore, useShoppingStore } from './stores/storefront'
 import { startStorefront } from './storefront/controller.js'
 import './styles/tokens.css'
 import './storefront.css'
-import { activateLiveCatalog, catalogState, refreshCatalogStock } from './domain/catalog'
+import { activateLiveCatalog, catalogState, refreshCatalogStock, liveArtworkRevision } from './domain/catalog'
 import { createLiveCommerce, liveApiBase } from './services/liveCommerce'
 import { fetchLiveCatalog } from './services/liveCatalog'
 import { registerLiveRoutes } from './storefront/router'
@@ -31,7 +31,8 @@ async function boot(){
     if(document.hidden||pending||Date.now()-lastCheck<2000)return
     pending=true
     lastCheck=Date.now()
-    try{refreshCatalogStock(await readCatalog())}
+    const artworkVersion=liveArtworkRevision.value
+    try{refreshCatalogStock(await readCatalog(),artworkVersion)}
     catch{/* Retain the last confirmed snapshot on transient failures. */}
     finally{pending=false}
    }

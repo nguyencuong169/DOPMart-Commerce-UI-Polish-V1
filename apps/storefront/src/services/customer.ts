@@ -12,6 +12,9 @@ import { CUSTOMER_ACCESS_TOKEN_KEY as TOKEN_KEY } from '../utils/customerSession
 export const remote = true;
 const base = resolveApiBaseUrl(import.meta.env.VITE_API_BASE_URL);
 let token = (typeof localStorage !== 'undefined' ? localStorage.getItem(TOKEN_KEY) : null) || '';
+// Compare a captured revision without exposing the bearer token to callers.
+let authRevision = 0;
+export const sessionRevision = () => authRevision;
 export const connected = ref(false);
 export const sessionReady = ref(false);
 /** Stable authenticated customer ID, never inferred from email or display name. */
@@ -34,6 +37,7 @@ function clearCustomerSessionState() {
 function expireUnauthorizedSession(sentToken: string) {
   if (!sentToken || token !== sentToken) return;
   token = '';
+  authRevision++;
   if (typeof localStorage !== 'undefined') localStorage.removeItem(TOKEN_KEY);
   connected.value = false;
   clearCustomerSessionState();
@@ -218,6 +222,7 @@ export async function login(email: string, password: string, name?: string) {
     clearCustomerSessionState();
   }
   token = result.token;
+  authRevision++;
   profileReady.value = false;
   if (typeof localStorage !== 'undefined') localStorage.setItem(TOKEN_KEY, result.token);
   connected.value = true;
@@ -230,6 +235,7 @@ export async function logout() {
     await request('/commerce/logout', 'POST');
   } finally {
     token = '';
+    authRevision++;
     if (typeof localStorage !== 'undefined') localStorage.removeItem(TOKEN_KEY);
     connected.value = false;
     clearCustomerSessionState();

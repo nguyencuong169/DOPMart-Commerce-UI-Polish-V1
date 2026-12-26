@@ -4,7 +4,7 @@ import { vPackRetail } from '../../../../apps/pack-retail-directive'
 import type { PackRetailPrice } from '../../../../apps/combo-retail-comparison'
 import { packshotMatte } from '../../../../apps/packshot-white-matte'
 import { compactProductPhotoSize, productPhotoSize } from '../../../../apps/product-photo-size'
-import { catalog } from '../domain/catalog'
+import { catalog, liveArtworkRevision } from '../domain/catalog'
 import AppIcon from './AppIcon.vue'
 import { packStyle } from '../domain/artwork'
 import { legacyMilkStudioFrame, measuredStudioFrame, productStudioFrame } from '../domain/productStudio'
@@ -13,7 +13,8 @@ import { fallbackGround, groundVars, measureProductGround, studioGround, type Pr
 const props = defineProps<{ sku: number; studio?: boolean; ground?: boolean; reflect?: boolean; ensemble?: boolean; compact?: boolean; retail?: PackRetailPrice }>()
 const emit=defineEmits<{ floor: [ground:ProductGround]; artwork: [box:ArtworkBox] }>()
 const product = computed(() => catalog[props.sku])
-const size=computed(()=>(props.compact?compactProductPhotoSize:productPhotoSize)(product.value.image))
+const source = computed(() => { void liveArtworkRevision.value; return product.value.image })
+const size=computed(()=>(props.compact?compactProductPhotoSize:productPhotoSize)(source.value))
 const failed=ref(false)
 const photo=useTemplateRef<HTMLImageElement>('product-photo')
 const matte=ref<string>()
@@ -21,14 +22,14 @@ const measured=ref<ProductGround>(fallbackGround)
 const pictureRatio=ref(1)
 const maskedFrame=computed(()=>{
  if(failed.value)return
- const frame=(props.studio?productStudioFrame:legacyMilkStudioFrame)(product.value.sourceId,product.value.image)
+ const frame=(props.studio?productStudioFrame:legacyMilkStudioFrame)(product.value.sourceId,source.value)
  // Keep hand-drawn masks for known opaque legacy photos only.
  return frame?.style.clipPath?frame:undefined
 })
 const studioFrame=computed(()=>{
  if(maskedFrame.value)return maskedFrame.value
- if(!props.ensemble&&props.studio&&product.value.image&&measured.value.artworkBox)
-  return measuredStudioFrame(product.value.image,measured.value.artworkBox,pictureRatio.value,size.value?.edge)
+ if(!props.ensemble&&props.studio&&source.value&&measured.value.artworkBox)
+  return measuredStudioFrame(source.value,measured.value.artworkBox,pictureRatio.value,size.value?.edge)
 })
 const artworkBox=computed(()=>{
  if(studioFrame.value)return studioFrame.value.artworkBox
@@ -57,7 +58,7 @@ const photoStyle=computed(()=>{
   clipPath:frame?.clipPath,
  }
 })
-const reflectedPaint=computed(()=>({ ...photoStyle.value, backgroundImage:'url('+JSON.stringify(product.value.image)+')' }))
+const reflectedPaint=computed(()=>({ ...photoStyle.value, backgroundImage:'url('+JSON.stringify(source.value)+')' }))
 const ensembleStyle=computed(()=>{
  if(!props.ensemble)return undefined
  const b=artworkBox.value
@@ -70,7 +71,7 @@ const ensembleStyle=computed(()=>{
  }
 })
 const floor=computed(()=>studioFrame.value?{...studioGround,y:studioFrame.value.groundY,width:studioFrame.value.groundWidth}:measured.value)
-watch([()=>props.sku,()=>product.value.image],()=>{failed.value=false;measured.value=fallbackGround;pictureRatio.value=1;matte.value=undefined})
+watch([()=>props.sku,()=>source.value],()=>{failed.value=false;measured.value=fallbackGround;pictureRatio.value=1;matte.value=undefined})
 watch(floor,value=>{if(props.ground)emit('floor',value)},{immediate:true})
 watch(artworkBox,value=>{if(props.ground)emit('artwork',value)},{immediate:true})
 async function loaded(){
@@ -91,11 +92,11 @@ const pack = computed(() => product.value.sourceId ? null : packStyle(props.sku)
 </script>
 
 <template>
-  <span v-if="ground && product.image && !failed" v-pack-retail="retail" class="pack api-pack studio-pack ground-pack"
+  <span v-if="ground && source && !failed" v-pack-retail="retail" class="pack api-pack studio-pack ground-pack"
     :class="{ 'ensemble-photo': ensemble }" :style="[groundVars(floor),ensembleStyle]" :data-reflective="reflect && floor.reflective ? '' : undefined" aria-hidden="true">
     <i class="ground-art-window">
       <img ref="product-photo" class="studio-photo" :class="{ 'ground-raw': !studioFrame }"
-        :src="product.image" :style="[photoStyle, matte ? {maskImage: 'url('+matte+')',maskSize:'contain',maskPosition:'center',maskRepeat:'no-repeat'} : undefined]" :data-combo-matte="!!matte || undefined" alt="" draggable="false" decoding="async"
+        :src="source" :style="[photoStyle, matte ? {maskImage: 'url('+matte+')',maskSize:'contain',maskPosition:'center',maskRepeat:'no-repeat'} : undefined]" :data-combo-matte="!!matte || undefined" alt="" draggable="false" decoding="async"
         @load="loaded" @error="failedPhoto" />
     </i>
     <i v-if="reflect && floor.reflective" class="pack-reflection" aria-hidden="true">
@@ -105,11 +106,11 @@ const pack = computed(() => product.value.sourceId ? null : packStyle(props.sku)
       </i>
     </i>
   </span>
-  <span v-else-if="product.image&&!failed&&(studio||maskedFrame)" class="pack api-pack studio-pack" aria-hidden="true">
-    <img ref="product-photo" class="studio-photo" :class="{ 'ground-raw': !studioFrame }" :src="product.image" :style="photoStyle"
+  <span v-else-if="source&&!failed&&(studio||maskedFrame)" class="pack api-pack studio-pack" aria-hidden="true">
+    <img ref="product-photo" class="studio-photo" :class="{ 'ground-raw': !studioFrame }" :src="source" :style="photoStyle"
       alt="" draggable="false" decoding="async" @load="loaded" @error="failedPhoto" />
   </span>
-  <img v-else-if="product.image&&!failed" class="pack api-pack" :src="product.image" alt="" draggable="false" decoding="async"
+  <img v-else-if="source&&!failed" class="pack api-pack" :src="source" alt="" draggable="false" decoding="async"
     @error="failedPhoto" />
   <i v-else-if="pack" v-pack-retail="retail" class="pack" :class="[pack.atlas, { 'reflect-sprite': reflect }]" :style="pack.style" aria-hidden="true"></i>
   <i v-else v-pack-retail="retail" class="pack api-pack api-pack-empty" aria-hidden="true"><AppIcon name="bag" /></i>

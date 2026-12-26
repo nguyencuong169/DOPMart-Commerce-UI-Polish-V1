@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
 import { ArrowRight, UsersRound, ShoppingCart, Check, LoaderCircle } from '@lucide/vue';
 import * as customer from '../../services/customer';
@@ -10,6 +10,7 @@ import { smallestHomeUnit, homeUnitDisplay, homeUnitDetailLink } from '../../uti
 import { stockLimit } from '../../utils/guestCart';
 import { resolveCardPriceUnit } from '../../utils/productCardDisplay';
 import { groupCartEntry, groupCreateNotice, parseGroupInvite, type CreatedGroup } from '../../utils/groupLifecycle';
+import { createGroupWithRecovery, pendingGroupCreate } from '../../utils/groupCreation';
 import { formatMoney } from '../../utils/formatMoney';
 import { pickGroupProducts } from '../../utils/groupPicks';
 import DopSelect from '../common/DopSelect.vue';
@@ -27,6 +28,13 @@ const durationOptions = [
   { value: 60, label: 'Mở 60 phút' },
 ];
 const busy = ref(false);
+const pendingCreate = ref(false);
+function refreshPending(owner = customer.checkoutOwner.value) {
+  const pending = pendingGroupCreate(owner);
+  pendingCreate.value = Boolean(pending);
+  duration.value = pending?.durationMinutes ?? 30;
+}
+watch(customer.checkoutOwner, refreshPending, { immediate: true });
 const showInviteInput = ref(false);
 const inviteCode = ref('');
 const inviteInputRef = ref<HTMLInputElement | null>(null);
@@ -53,16 +61,14 @@ async function handleCreateGroup() {
   }
   busy.value = true;
   try {
-    const group = await customer.request<CreatedGroup>(
-      '/commerce/group-orders',
-      'POST',
-      { name: 'Đơn nhóm DOP Mart', durationMinutes: duration.value },
-    );
+    const group = await createGroupWithRecovery<CreatedGroup>({ name: 'Đơn nhóm DOP Mart', durationMinutes: duration.value });
+    pendingCreate.value = false;
     await router.push({ name: 'group-order', params: { code: group.inviteCode } });
     const notice = groupCreateNotice(group);
     if (notice) actions.showToast(notice);
   } catch {
-    actions.showToast('Chưa tạo được nhóm đặt hàng. Vui lòng thử lại.', 'error');
+    refreshPending();
+    actions.showToast('Chưa xác nhận được nhóm. Bấm Tạo nhóm để kiểm tra lại.', 'error');
   } finally {
     busy.value = false;
   }
@@ -142,7 +148,7 @@ const groupPicks = computed(() => {
                 :show-label="false"
                 size="lg"
                 variant="inverse"
-                :disabled="busy"
+                :disabled="busy || pendingCreate"
                 @change="duration = Number($event)"
               />
             </div>

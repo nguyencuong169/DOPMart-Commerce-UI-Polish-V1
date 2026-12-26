@@ -56,6 +56,7 @@ export interface Combo extends ComboSeed {
  isFeatured?: boolean
  isNew?: boolean
  quantities?: number[]
+ lineTotals?: number[]
  /** Product ids for artwork and captions only; stock and prices use parts. */
  displayParts?: number[]
  desc?: string
@@ -212,6 +213,16 @@ function stableKey(value:string):number {
 // Refresh in place so a visible product does not change slots when its last
 // unit is reserved or released. Physical stock is not a sellable quantity.
 export const liveStockRevision=shallowRef(0)
+// Artwork has its own narrow signal so stable cover changes refresh mounted
+// images without rebuilding the shelf or replaying product transitions.
+export const liveArtworkRevision=shallowRef(0)
+export function updateLiveCatalogCover(productId:string,image:string){
+ const id=commerceRowItemId({productId})
+ if(typeof id!=='number'||!catalog[id]||catalog[id].image===image)return
+ catalog[id].image=unitArtwork(productId,image)
+ liveArtworkRevision.value++
+}
+
 const retainedCatalogStock=new Set<number>()
 export function cardStockState(id:ItemId):'held'|'sold-out'|'seller-closed'|null{
  void liveStockRevision.value
@@ -222,8 +233,11 @@ export function cardStockState(id:ItemId):'held'|'sold-out'|'seller-closed'|null
  return (p.physicalStock??0)>=(p.multiplier??1)?'held':'sold-out'
 }
 export const showCatalogProduct=(id:number)=>(catalog[id].available??0)>0||retainedCatalogStock.has(id)
-export function refreshCatalogStock(data:LiveCatalog){
+export function refreshCatalogStock(data:LiveCatalog,observedArtworkRevision=liveArtworkRevision.value){
+ // A catalog read started before a confirmed upload must not restore stale art.
+ const allowArtworkChanges=observedArtworkRevision===liveArtworkRevision.value
  const rows=new Map(data.products.map(row=>[row.id,row]))
+ let artworkChanged=false
  for(const [sourceId,id] of liveItemKeys){
   const row=rows.get(sourceId)
   if(typeof id==='string'){
@@ -232,13 +246,25 @@ export function refreshCatalogStock(data:LiveCatalog){
   }
   for(const key of [id,...liveUnitOptions(id).slice(1)]){
    const p=catalog[key]
-   if(row)p.partnerStore=row.partnerStore
+   if(row){
+    p.partnerStore=row.partnerStore
+    // Only replace an existing slot's exact sale unit. Never borrow another
+    // pack's picture when a SKU has a new or removed unit since the snapshot.
+    const unit=p.unitKey?row.saleUnits.find(u=>u.id===p.unitKey):undefined
+    if(allowArtworkChanges&&(unit||(!p.unitKey&&!row.saleUnits.length))){
+     const next=unit
+      ?key===id&&row.saleUnits[0]?.id===unit.id?row.image:unitArtwork(row.id,unit.image??(unit.isDefault?row.defaultImage:undefined))
+      :row.image
+     if(next!==p.image){p.image=next;artworkChanged=true}
+    }
+   }
    p.onHand=row?.onHand??0
    p.physicalStock=row?.physicalStock
    p.available=Math.floor(p.onHand/(p.multiplier??1))
   }
   if((catalog[id].available??0)>0||cardStockState(id)==='held')retainedCatalogStock.add(id)
  }
+ if(artworkChanged)liveArtworkRevision.value++
  liveStockRevision.value++
 }
 function registerLiveProduct(row:LiveProduct,category:number,defaultArtIds?:Map<number,number>){
@@ -335,7 +361,10 @@ export function activateLiveCatalog(data:LiveCatalog|null){
   const key='combo-db-'+stableKey(row.id)
   if(comboByKey[key])throw Error('Duplicate combo key')
   const quantities=row.components.map(p=>p.qty)
-  const combo={key,name:row.name,unit:row.unit,price:row.price,desc:cleanLiveDescription(row.desc),parts,quantities,
+  const amounts=row.components.map(p=>p.lineNet)
+  const lineTotals=amounts.every((n):n is number=>n!==undefined)&&amounts.reduce((s,n)=>s+n,0)===row.price
+   ? amounts : undefined
+  const combo={key,lineTotals,name:row.name,unit:row.unit,price:row.price,desc:cleanLiveDescription(row.desc),parts,quantities,
    displayParts:parts.map(id=>defaultArtIds.get(id)??id),
    originalPrice:row.oldPrice??row.price,sourceId:row.id,brand:row.brand,partnerStore:row.partnerStore,isFeatured:row.isFeatured,isNew:row.isNew,available:row.available}
   liveItemKeys.set(row.id,key)

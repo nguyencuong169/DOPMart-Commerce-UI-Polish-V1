@@ -589,21 +589,46 @@ export function createNativeCommerce({api,panel,go,registerSellerLeave,deferSell
    h('h3','Nhóm đang hoạt động'),sharedGroupRow(room),
   ]):null
  }
- // Storefront parity (CartGroupEntry): create a group, join by code, or open "Nhóm của tôi" from the cart.
+ // Both live V43 group entrypoints recover the same per-customer intent.
+ // A lost response never causes a second room or a local cart mutation.
+ const groupCreateBusy=ref(false)
  function createGroupNow(minutes){
   return requireUser(async()=>{
-   if(busy)return
-   busy=true
+   if(busy||groupCreateBusy.value)return
+   const session=api.token(), origin=view
+   const current=()=>api.token()===session&&view===origin
+   busy=true;groupCreateBusy.value=true
    try{
-    const created=await api.account('/group-orders','POST',{name:'Đơn nhóm DOP Mart',durationMinutes:minutes})
+    const created=await api.groupCreate({name:'Đơn nhóm DOP Mart',durationMinutes:minutes},current)
+    if(!current())return
     saveShopping({code:created.inviteCode,mode:'personal'});shoppingSnapshot.value=null
     touchGroup(created)
     await openGroup(created.inviteCode)
-   }catch(e){fail(e)}finally{busy=false}
+   }catch(e){
+    if(current())notify('Chưa xác nhận được nhóm. Bấm Tạo nhóm để kiểm tra lại.')
+    else if(!api.token()&&view===origin)fail(e)
+   }finally{busy=false;groupCreateBusy.value=false}
   })
  }
+ // Restore the original duration when a committed create has not yet been
+ // acknowledged. Keep the existing controls and layout.
+ function useGroupCreateDuration(){
+  const duration=ref('30'),pendingCreate=ref(null)
+  let mounted=true
+  onBeforeUnmount(()=>{mounted=false})
+  async function restore(){
+   const pending=await api.loadPendingGroupCreate()
+   if(!mounted)return
+   pendingCreate.value=pending
+   if(pending)duration.value=String(pending.durationMinutes)
+  }
+  onMounted(restore)
+  const create=async minutes=>{await createGroupNow(minutes);await restore()}
+  return {duration,pendingCreate,create}
+ }
  const CartGroupEntry={setup(){
-  const duration=ref('30'),joinOpen=ref(false),invite=ref(''),error=ref('')
+  const {duration,pendingCreate,create}=useGroupCreateDuration()
+  const joinOpen=ref(false),invite=ref(''),error=ref('')
   const join=event=>{
    event.preventDefault()
    const invitation=parseGroupInvite(invite.value)
@@ -614,8 +639,8 @@ export function createNativeCommerce({api,panel,go,registerSellerLeave,deferSell
    h('div',{class:'cart-group-intro'},[h('h3',{id:'cart-group-heading'},'Gom đơn cùng đồng nghiệp'),h('p','Mỗi người chọn món. Trưởng nhóm đặt chung.')]),
    h('div',{class:'cart-group-controls'},[
     h('label',{class:'sr',for:'cart-group-duration'},'Thời gian mở nhóm'),
-    h('select',{id:'cart-group-duration',value:duration.value,onChange:e=>{duration.value=e.target.value}},[15,30,60].map(v=>h('option',{value:String(v)},v+' phút'))),
-    h('button',{type:'button',class:'btn light cart-group-cta',onClick:()=>createGroupNow(Number(duration.value))},'Tạo nhóm'),
+    h('select',{id:'cart-group-duration',value:duration.value,disabled:groupCreateBusy.value||!!pendingCreate.value,onChange:e=>{duration.value=e.target.value}},[15,30,60].map(v=>h('option',{value:String(v)},v+' phút'))),
+    h('button',{type:'button',class:'btn light cart-group-cta',disabled:groupCreateBusy.value,onClick:()=>create(Number(duration.value))},'Tạo nhóm'),
    ]),
    h('div',{class:'cart-group-links'},[
     h('button',{type:'button',class:'cart-group-link','aria-expanded':joinOpen.value?'true':'false','aria-controls':'cart-group-invite',
@@ -1915,25 +1940,19 @@ export function createNativeCommerce({api,panel,go,registerSellerLeave,deferSell
   }}
   return h(JoinInviteForm)
  }
- function createGroupForm(){
-  const creating=ref(false)
-  const create=v=>requireUser(async()=>{
-   if(busy||creating.value)return
-   busy=true;creating.value=true
-   try{
-    const created=await api.account('/group-orders','POST',{name:'Đơn nhóm DOP Mart',durationMinutes:Number(v.durationMinutes)})
-    saveShopping({code:created.inviteCode,mode:'personal'});shoppingSnapshot.value=null
-    touchGroup(created)
-    await openGroup(created.inviteCode)
-   }catch(e){fail(e)}finally{busy=false;creating.value=false}
-  })
-  return groupCard('Tạo nhóm mới',[
+ const GroupCreateForm={setup(){
+  const {duration,pendingCreate,create}=useGroupCreateDuration()
+  return ()=>groupCard('Tạo nhóm mới',[
    h('p','Mỗi người chọn món, trưởng nhóm đặt chung.'),
-   h('p',{class:'help'},'Món trong giỏ cá nhân sẽ được sao chép vào nhóm.'),
-   validated('live-group-create',[{name:'durationMinutes',label:'Thời gian mở nhóm',type:'select',options:['15','30','60'],optionLabels:{15:'15 phút',30:'30 phút',60:'60 phút'},required:true}],create,
-    {initialValues:{durationMinutes:'30'}},[submitAction('live-group-create','Tạo nhóm')]),
+   h('p',{class:'help'},pendingCreate.value?'Chưa xác nhận nhóm trước. Bấm Tạo nhóm để kiểm tra lại.':'Món trong giỏ cá nhân sẽ được sao chép vào nhóm.'),
+   validated('live-group-create',[{name:'durationMinutes',label:'Thời gian mở nhóm',type:'select',
+    options:pendingCreate.value?[duration.value]:['15','30','60'],optionLabels:{15:'15 phút',30:'30 phút',60:'60 phút'},required:true}],
+    v=>create(Number(v.durationMinutes)),
+    {key:pendingCreate.value?.key??'new',initialValues:{durationMinutes:duration.value}},
+    [submitAction('live-group-create','Tạo nhóm',groupCreateBusy.value)]),
   ])
- }
+ }}
+ function createGroupForm(){return h(GroupCreateForm)}
  function enterGroupCheckout(current,checkoutStep,reviewNotice='',previousTotal){
   active='group-checkout'
   const room=group,code=room.inviteCode

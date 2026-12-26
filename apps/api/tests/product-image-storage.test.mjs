@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { ProductImageStorage } from '../src/product-image-storage.ts';
@@ -111,5 +111,39 @@ test('legacy configuration separates new media from the bundled files and preser
     await assert.rejects(linked.save('new-product',png),/outside bundled artwork/);
     await linked.remove(legacyPath);
     assert.equal(await storage.exists(legacyPath),true);
+  } finally {await rm(sandbox,{recursive:true,force:true});}
+});
+
+
+test('SKU cover overwrites the same filename, preserves the bundled artwork and rolls back failed updates', async () => {
+  const sandbox=await mkdtemp(join(tmpdir(),'dop-cover-'));
+  const bundled=join(sandbox,'products');
+  const root=join(sandbox,'runtime-products');
+  const png=Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010804000000b51c0c020000000b4944415478da63fcff1f0003030200efbfd5640000000049454e44ae426082','hex');
+  const png2=Buffer.from(png);png2[25]=2;
+  try {
+    await mkdir(join(bundled,'sku-75708'),{recursive:true});
+    await writeFile(join(bundled,'sku-75708/packshot.png'),png);
+    const storage=new ProductImageStorage(root,bundled);
+    const replace=(bytes)=>storage.replaceProduct('sku-75708',bytes,async(path,publish)=>{await publish();return path;});
+    const first=await replace(png);
+    assert.equal(first,'uploads/products/sku-75708/cover.png');
+    assert.equal(await replace(png2),first);
+    const file=join(root,'sku-75708/cover.png');
+    assert.deepEqual(await readFile(file),png2);
+    assert.deepEqual(await readdir(join(root,'sku-75708')),['cover.png']);
+    await assert.rejects(storage.replaceProduct('sku-75708',png,async(_path,publish)=>{
+      await publish();throw new Error('transaction rollback');
+    }),/transaction rollback/);
+    assert.deepEqual(await readFile(file),png2);
+    await assert.rejects(storage.replaceProduct('sku-75708',png,async()=>{throw new Error('ownership rejected');}),/ownership rejected/);
+    assert.deepEqual(await readFile(file),png2);
+    assert.deepEqual(await readFile(join(bundled,'sku-75708/packshot.png')),png);
+    await Promise.all([replace(png),replace(png2)]);
+    assert.deepEqual(await readFile(file),png2);
+    assert.deepEqual(await readdir(join(root,'sku-75708')),['cover.png']);
+    const second=await storage.replaceProduct('../escape',png,async(path,publish)=>{await publish();return path;});
+    assert.match(second,/^uploads\/products\/product-[0-9a-f]{32}\/cover\.png$/);
+    assert.equal(await storage.exists(second),true);
   } finally {await rm(sandbox,{recursive:true,force:true});}
 });

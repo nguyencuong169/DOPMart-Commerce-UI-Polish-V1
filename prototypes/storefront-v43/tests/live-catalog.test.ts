@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { activateLiveCatalog, browseCombos, browseProductIds, catalog, cardStockState, refreshCatalogStock, findCatalog, itemCount, itemFor, liveUnitOptions, liveCategories, liveStockProblem } from '../src/domain/catalog.ts'
+import { activateLiveCatalog, browseCombos, browseProductIds, catalog, cardStockState, refreshCatalogStock, findCatalog, itemCount, itemFor, liveUnitOptions, liveCategories, liveStockProblem, liveArtworkRevision, updateLiveCatalogCover, comboDisplayParts } from '../src/domain/catalog.ts'
 import { comboPricing } from '../src/domain/comboPricing.ts'
 import { showroomName, showroomSize } from "../src/domain/showroomName.ts"
 import { liveCatalogList, readListFilters } from '../src/domain/catalogList.ts'
-import { fetchLiveCatalog, parseLiveCatalog } from '../src/services/liveCatalog.ts'
+import { artworkUrl, fetchLiveCatalog, parseLiveCatalog } from '../src/services/liveCatalog.ts'
 import { decodeSession } from '../src/domain/session.ts'
 import { localStorefront } from '../src/services/storefront.ts'
+import { recordProductImageReplacement } from '../../../apps/product-image-revision.ts'
+import { computed } from 'vue'
 
 const rows=[
  {id:'sku-drink',category:'drinks',name:'Trà ổi',price:10000,oldPrice:12000,isNew:true,isFeatured:true,
@@ -277,4 +279,62 @@ test('linked-store refresh distinguishes pause from stock and retains the exact 
  assert.equal(liveStockProblem(pack,[],1),'')
  refreshCatalogStock(read(true,0))
  assert.match(liveStockProblem(pack,[],1),/đã hết hàng/)
+})
+
+test('live combo uses the checkout split only when complete and reconciled',()=>{
+ const combo={...rows[2],price:28000,comboItems:[
+  {productId:'sku-drink',qty:2,lineNet:18000},{productId:'sku-snack',qty:1,lineNet:10000}]}
+ activateLiveCatalog(parseLiveCatalog([rows[0],rows[1],combo],categories))
+ assert.deepEqual(comboPricing(browseCombos()[0]).lines.map(l=>l.price),[18000,10000])
+ combo.comboItems[0].lineNet=19000
+ activateLiveCatalog(parseLiveCatalog([rows[0],rows[1],combo],categories))
+ assert.equal(browseCombos()[0].lineTotals,undefined)
+ assert.equal(comboPricing(browseCombos()[0]).lines.reduce((s,l)=>s+l.price,0),28000)
+})
+
+test('seller cover receipt refreshes mounted V43 art without replacing slots or independent units',()=>{
+ const cover='uploads/products/sku-99123/cover.webp'
+ const individual='uploads/products/sku-99123/can.webp'
+ const sku='sku-99123'
+ const item={...rows[0],id:sku,imagePath:cover,units:[
+  {id:'single',isDefault:false,name:'Một lon',price:10000,multiplier:1,imagePath:individual},
+  {id:'default-pack',isDefault:true,name:'Lốc 4 lon',price:36000,multiplier:4,imagePath:cover},
+ ]}
+ const bundle={...rows[2],comboItems:[{productId:sku,qty:1},{productId:rows[1].id,qty:1}]}
+ const data=(product:typeof item)=>parseLiveCatalog([product,rows[1],bundle],categories)
+ activateLiveCatalog(data(item))
+ const base=browseProductIds().find(id=>catalog[id].sourceId===sku)!
+ const [single,pack]=liveUnitOptions(base)
+ const slots=browseProductIds()
+ const combo=browseCombos()[0]
+ const parts=comboDisplayParts(combo)
+ assert.ok(parts.includes(pack), 'Combo displays the exact default sale unit')
+ // Model the dependency used by mounted ProductPack components.
+ const mounted=computed(()=>{void liveArtworkRevision.value;return catalog[pack].image})
+ assert.equal(mounted.value,'/'+cover)
+ const previousRevision=liveArtworkRevision.value
+ recordProductImageReplacement(cover)
+ const next=artworkUrl(cover,'/api')!
+ updateLiveCatalogCover(sku,next)
+ assert.equal(mounted.value,next)
+ assert.match(next,/\?rev=/)
+ assert.equal(catalog[single].image,'/'+individual)
+ assert.equal(liveArtworkRevision.value,previousRevision+1)
+ assert.deepEqual(browseProductIds(),slots)
+ assert.deepEqual(comboDisplayParts(combo),parts)
+ refreshCatalogStock(data(item))
+ assert.equal(mounted.value,next,'Refresh must not undo same-path cover revision')
+ assert.equal(liveArtworkRevision.value,previousRevision+1)
+ const jpg=cover.replace(/webp$/, 'jpg')
+ const stale=data(item),beforeUpload=liveArtworkRevision.value
+ recordProductImageReplacement(jpg)
+ const selected=artworkUrl(jpg,'/api')!
+ updateLiveCatalogCover(sku,selected)
+ refreshCatalogStock(stale,beforeUpload)
+ assert.equal(mounted.value,selected,'A stock request started before a confirmed upload may not revert the cover')
+ refreshCatalogStock(data({...item,imagePath:jpg,units:[item.units[0],{...item.units[1],imagePath:jpg}]}))
+ assert.equal(mounted.value,selected)
+ assert.equal(catalog[single].image,'/'+individual)
+ assert.deepEqual(browseProductIds(),slots)
+ assert.deepEqual(liveUnitOptions(base),[single,pack])
 })

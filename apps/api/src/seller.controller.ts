@@ -11,7 +11,7 @@ import { sanitizePublicProduct } from './commerce-domain';
 import { normalizePartnerStorePayload, validatePartnerStoreId } from './partner-store';
 import { partnerDeliveredProducts, partnerDeliveredVolumes, partnerRevenueNet, partnerRevenueRange, requirePartnerPeriod, requirePartnerReportPage } from './partner-store-revenue';
 import { PrismaService } from './prisma.service';
-import { ProductImageStorage } from './product-image-storage';
+import { ProductImageStorage, assertCoverNotShared, isManagedProductImage } from './product-image-storage';
 import { digest } from './security';
 
 const productInclude = {
@@ -211,12 +211,12 @@ export class SellerController {
   constructor(private readonly db: PrismaService) {}
 
   private async removeOldUpload(path: string | null, keep: string) {
-    if (!path || path === keep || !/^uploads\/products\/[0-9a-f]{32}\/[0-9a-f-]{36}\.(?:jpg|png|webp)$/i.test(path)) return;
+    if (!path || path === keep || !isManagedProductImage(path)) return;
     try {
       const [logos,products,units] = await this.db.$transaction([
-        this.db.partnerStore.count({where:{logoPath:path}}),
-        this.db.product.count({where:{imagePath:path}}),
-        this.db.productUnit.count({where:{imagePath:path}}),
+        this.db.partnerStore.count({where:{logoPath:{in:[path,'/'+ path]}}}),
+        this.db.product.count({where:{imagePath:{in:[path,'/'+ path]}}}),
+        this.db.productUnit.count({where:{imagePath:{in:[path,'/'+ path]}}}),
       ]);
       if (!logos && !products && !units) await this.imageStorage.remove(path);
     } catch (error) {
@@ -506,23 +506,26 @@ export class SellerController {
       throw new NotFoundException('Không tìm thấy sản phẩm của gian hàng.');
     }
     if (!file?.buffer) throw new BadRequestException('Chọn ảnh sản phẩm.');
-    const path = await this.imageStorage.save(id, file.buffer);
     try {
-      const result = await this.db.$transaction(async tx => {
-        const authorized = await ownedSellerStore(tx, actor);
-        const product = await tx.product.findFirst({
-          where:{id,partnerStoreId:authorized.id,category:{not:'combo'}},
-          select:{imagePath:true,units:{where:{isDefault:true},select:{imagePath:true}}},
-        });
-        if (!product) throw new NotFoundException('Không tìm thấy sản phẩm của gian hàng.');
-        const updated = await tx.product.update({where:{id,partnerStoreId:authorized.id},data:{imagePath:path},select:{id:true,imagePath:true}});
-        await tx.productUnit.updateMany({where:{productId:id,isDefault:true},data:{imagePath:path}});
-        return {updated, previous:new Set([product.imagePath,...product.units.map(unit=>unit.imagePath)])};
-      },{isolationLevel:'Serializable'});
-      await Promise.all([...result.previous].map(previous=>this.removeOldUpload(previous,path)));
-      return result.updated;
+      return await this.imageStorage.replaceProduct(id,file.buffer,async (path,publish) => {
+        const result = await this.db.$transaction(async tx => {
+          const authorized = await ownedSellerStore(tx, actor);
+          await tx.$queryRaw`SELECT "id" FROM "Product" WHERE "id"=${id} FOR UPDATE`;
+          const product = await tx.product.findFirst({
+            where:{id,partnerStoreId:authorized.id,category:{not:'combo'}},
+            select:{imagePath:true,units:{where:{isDefault:true},select:{imagePath:true}}},
+          });
+          if (!product) throw new NotFoundException('Không tìm thấy sản phẩm của gian hàng.');
+          await assertCoverNotShared(tx,id,path);
+          await publish();
+          const updated = await tx.product.update({where:{id,partnerStoreId:authorized.id},data:{imagePath:path},select:{id:true,imagePath:true}});
+          await tx.productUnit.updateMany({where:{productId:id,isDefault:true},data:{imagePath:path}});
+          return {updated, previous:new Set([product.imagePath,...product.units.map(unit=>unit.imagePath)])};
+        },{isolationLevel:'Serializable'});
+        await Promise.all([...result.previous].map(previous=>this.removeOldUpload(previous,path)));
+        return result.updated;
+      });
     } catch (error) {
-      await this.imageStorage.remove(path).catch(() => {});
       return translate(error);
     }
   }

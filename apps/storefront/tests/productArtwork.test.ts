@@ -48,6 +48,7 @@ describe('server category image paths', () => {
 describe('actual discount', () => {
   it('only advertises valid discounts and rounds down', () => {
     expect(discountPercent(15000, 20000)).toBe(25);
+    expect(discountPercent(7100, 10000)).toBe(29);
     expect(discountPercent(19900, 20000)).toBe(0);
     expect(discountPercent(20000, 15000)).toBe(0);
     expect(discountPercent(20000, null)).toBe(0);

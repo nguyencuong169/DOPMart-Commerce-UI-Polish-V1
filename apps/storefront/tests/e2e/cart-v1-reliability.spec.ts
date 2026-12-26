@@ -140,3 +140,77 @@ test('V1 cart group entry duration, invalid invite and lost response',async({pag
  expect(created).toHaveLength(2);expect(created[0].body.durationMinutes).toBe(60);expect(created[1].body.durationMinutes).toBe(60);
  expect(created[0].body.key).toBeTruthy();expect(created[1].body.key).toBe(created[0].body.key);expect(created[0].room.id).toBe(created[1].room.id);
 });
+
+test('homepage group creation can recover lost response from the cart without copying twice',async({page})=>{
+ const state=await setup(page);
+ const created:{body:any,room:any}[]=[];
+ const room={id:'home-created',inviteCode:'home-recovery',name:'Đơn nhóm DOP Mart',status:'OPEN',ownerId:owner,
+  owner:{id:owner,name:'QA'},isOwner:true,isMember:true,members:[{id:'member',customerId:owner,customer:{id:owner,name:'QA'},isMe:true,items:[]}],
+  items:[],createdAt:new Date().toISOString(),expiresAt:new Date(Date.now()+3600000).toISOString(),revision:1,total:0,itemCount:0};
+ await page.route('**/api/commerce/group-orders',async route=>{
+   if(route.request().method()!=='POST')return route.fulfill({json:[]});
+   const body=route.request().postDataJSON();
+   created.push({body,room});
+   if(created.length===1)return route.abort('failed');
+   return route.fulfill({json:room});
+ });
+ await page.route('**/api/commerce/group-orders/invite/home-recovery',route=>route.fulfill({json:room}));
+ await page.goto('/?ui=v1');
+ const banner=page.locator('#group-order-banner');
+ const duration=banner.getByRole('button',{name:/Thời gian mở nhóm:/});
+ await expect(duration).toBeVisible();
+ await duration.click();await page.getByRole('option',{name:'Mở 60 phút'}).click();
+ await banner.getByRole('button',{name:'Tạo nhóm',exact:true}).click();
+ await expect(page.locator('#toast')).toContainText('Chưa xác nhận được nhóm');
+ await page.reload();
+ await expect(duration).toBeDisabled();
+ await expect(duration).toContainText('60 phút');
+ // The other entrypoint sees exactly the same pending operation.
+ await page.goto('/cart?ui=v1');
+ const entry=page.getByRole('region',{name:'Gom đơn cùng đồng nghiệp'});
+ await expect(entry.getByRole('status')).toContainText('Chưa xác nhận nhóm trước');
+ await entry.getByRole('button',{name:'Tạo nhóm',exact:true}).click();
+ await expect(page).toHaveURL(/group-order\/home-recovery/);
+ expect(created).toHaveLength(2);
+ expect(created[0].body.key).toMatch(/^[0-9a-f-]{36}$/i);
+ expect(created[1].body).toEqual(created[0].body);
+ expect(created[0].body.durationMinutes).toBe(60);
+ expect(state.writes).toEqual([]);
+ expect(state.cart).toEqual([line]);
+});
+
+test('V3 homepage links to the shared hub and restores original draft after loss',async({page})=>{
+ const state=await setup(page);
+ const bodies:any[]=[];
+ const room={id:'stage-created',inviteCode:'stage-recovery',name:'Nhóm test 60 phút',status:'OPEN',ownerId:owner,
+  owner:{id:owner,name:'QA'},isOwner:true,isMember:true,members:[{id:'member',customerId:owner,customer:{id:owner,name:'QA'},isMe:true,items:[]}],
+  items:[],createdAt:new Date().toISOString(),expiresAt:new Date(Date.now()+3600000).toISOString(),revision:1,total:0,itemCount:0};
+ await page.route('**/api/commerce/group-orders',async route=>{
+   if(route.request().method()!=='POST')return route.fulfill({json:[]});
+   bodies.push(route.request().postDataJSON());
+   if(bodies.length===1)return route.abort('failed');
+   return route.fulfill({json:room});
+ });
+ await page.route('**/api/commerce/group-orders/invite/stage-recovery',route=>route.fulfill({json:room}));
+ await page.goto('/?ui=v3');
+ await page.locator('.v2-group-create').click();
+ await expect(page).toHaveURL(/group-orders/);
+ const form=page.locator('#v2-group-create');
+ const name=form.getByLabel('Tên nhóm');
+ await name.fill('Nhóm test 60 phút');
+ await form.getByRole('radio',{name:'60 phút'}).check();
+ const create=form.getByRole('button',{name:'Tạo nhóm & lấy link mời'});
+ await create.click();
+ await expect(form.getByRole('alert')).toContainText('Chưa xác nhận được nhóm');
+ await page.reload();
+ await expect(name).toHaveValue('Nhóm test 60 phút');
+ await expect(name).toBeDisabled();
+ await expect(form.getByRole('radio',{name:'60 phút'})).toBeChecked();
+ await create.click();
+ await expect(page).toHaveURL(/group-order\/stage-recovery/);
+ expect(bodies).toHaveLength(2);
+ expect(bodies[0].durationMinutes).toBe(60);
+ expect(bodies[1]).toEqual(bodies[0]);
+ expect(state.writes).toEqual([]);
+ expect(state.cart).toEqual([line]);
+});

@@ -4,6 +4,7 @@ import { validateProduct, type AdminProduct } from "./domain";
 import { adminRequest, staff } from "./auth";
 import { productSavePayload, type ProductSaveOptions } from "./utils/productSavePayload";
 import { promotionTerms } from "./utils/promotionEdit";
+import { recordProductImageReplacement } from "../../product-image-revision";
 import type {
   PartnerStoreAdmin,
   PartnerStoreStatus,
@@ -254,7 +255,8 @@ export const useAdmin = defineStore("admin", () => {
       if (imageFile) {
         const form = new FormData();
         form.append("file", imageFile);
-        await adminRequest("/products/" + encodeURIComponent(saved.id) + "/images", "POST", form);
+        const uploaded = await adminRequest<{imagePath:string}>("/products/" + encodeURIComponent(saved.id) + "/images", "POST", form);
+        recordProductImageReplacement(uploaded?.imagePath);
       } else if (clearImage && exists) {
         await adminRequest("/products/" + encodeURIComponent(saved.id) + "/images", "DELETE");
       }

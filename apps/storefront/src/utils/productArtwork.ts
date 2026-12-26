@@ -1,5 +1,6 @@
 import type { Product, ProductUnit } from '../types';
 import { resolveApiBaseUrl } from './apiBase';
+import { revisedProductImageUrl } from '../../../product-image-revision';
 
 function apiOrigin(): string {
   return resolveApiBaseUrl(import.meta.env.VITE_API_BASE_URL).replace(/\/api$/i, '');
@@ -9,7 +10,7 @@ function apiOrigin(): string {
 export function resolveProductImageUrl(imagePath?: string | null): string {
   const path = typeof imagePath === 'string' ? imagePath.trim() : '';
   if (!path.startsWith('uploads/products/') || path.includes('\\') || path.split('/').includes('..')) return '';
-  return apiOrigin() + '/' + path;
+  return revisedProductImageUrl(apiOrigin() + '/' + path,path);
 }
 
 /** Category image paths are relative API paths; invalid, emoji, and missing values return empty. */

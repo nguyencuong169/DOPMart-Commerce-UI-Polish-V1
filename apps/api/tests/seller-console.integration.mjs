@@ -121,7 +121,13 @@ try {
   await check(404,b.token,path,'PATCH',{price:1});
   await check(404,b.token,path+'/stock','POST',stock(1,0,0));
   await check(404,b.token,path+'/image','POST',image());
-  assert.match((await ok(a.token,path+'/image','POST',image())).imagePath,/^uploads\/products\//);
+  const firstCover=(await ok(a.token,path+'/image','POST',image())).imagePath;
+  assert.equal(firstCover,'uploads/products/'+id+'/cover.png');
+  assert.equal((await ok(a.token,path+'/image','POST',image())).imagePath,firstCover);
+  await check(404,b.token,path+'/image','POST',image());
+  const coverResponse=await fetch(new URL('/'+firstCover,base));
+  assert.equal(coverResponse.status,200);
+  assert.equal(coverResponse.headers.get('cache-control'),'no-store');
   const upload = await ok(null,'/products/'+id);
   assert.equal(upload.imagePath,upload.units.find(u=>u.isDefault).imagePath);
   assert.equal(upload.partnerStore.id,aProfile.id);

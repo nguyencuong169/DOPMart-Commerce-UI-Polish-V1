@@ -23,12 +23,15 @@ const remote=customer.remote;
 const groupName=ref('');
 const duration=ref(30);
 const creating=ref(false);
+const pendingCreate=ref(false);
 const createError=ref('');
-watch(customer.checkoutOwner,owner=>{
+function restorePending(owner:string){
   const pending=pendingGroupCreate(owner);
+  pendingCreate.value=Boolean(pending);
   if(pending){groupName.value=pending.name;duration.value=pending.durationMinutes;createError.value='Chưa xác nhận được nhóm. Bấm tạo nhóm để kiểm tra lại.';}
   else {createError.value='';groupName.value='';duration.value=30;}
-},{immediate:true});
+}
+watch(customer.checkoutOwner,restorePending,{immediate:true});
 const invite=ref('');
 const inviteError=ref('');
 const inviteInput=ref<HTMLInputElement>();
@@ -55,10 +58,14 @@ async function createGroup(){
     const group=await createGroupWithRecovery<CreatedGroup>({
       name:groupName.value.trim()||'Đơn nhóm DOP Mart',durationMinutes:duration.value,
     });
+    pendingCreate.value=false;
     await router.push({name:'group-order',params:{code:group.inviteCode}});
     const notice=groupCreateNotice(group);
     if(notice)actions.showToast(notice);
   }catch{
+    const pending=pendingGroupCreate(customer.checkoutOwner.value);
+    pendingCreate.value=Boolean(pending);
+    if(pending){groupName.value=pending.name;duration.value=pending.durationMinutes;}
     createError.value='Chưa xác nhận được nhóm. Bấm tạo nhóm để kiểm tra lại.';
   }finally{creating.value=false;}
 }
@@ -144,9 +151,9 @@ const labels:Record<string,string>={pending:v2?"Chờ duyệt":normalizeOrderSta
             <template v-if="signedIn&&remote">
               <div class="v2-group-field">
                 <label for="v2-group-name">Tên nhóm</label>
-                <input id="v2-group-name" v-model="groupName" type="text" maxlength="100" placeholder="Ví dụ: Team mình · chiều thứ Sáu" :disabled="creating" />
+                <input id="v2-group-name" v-model="groupName" type="text" maxlength="100" placeholder="Ví dụ: Team mình · chiều thứ Sáu" :disabled="creating||pendingCreate" />
               </div>
-              <fieldset :disabled="creating">
+              <fieldset :disabled="creating||pendingCreate">
                 <legend>Thời gian mở nhóm</legend>
                 <div class="v2-group-duration">
                   <label v-for="minutes in [15,30,60]" :key="minutes">

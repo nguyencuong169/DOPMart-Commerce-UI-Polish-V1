@@ -1,7 +1,7 @@
 import {publishDashboardChanges} from './notification-events';
 import {Controller,Get,Post,Patch,Delete,Body,Param,Req,UseGuards,BadRequestException,ConflictException,NotFoundException,UploadedFile,UseInterceptors,Query} from '@nestjs/common';
 import {FileInterceptor} from '@nestjs/platform-express';
-import {ProductImageStorage} from './product-image-storage';
+import {ProductImageStorage, assertCoverNotShared, isManagedProductImage} from './product-image-storage';
 import {CategoryImageStorage} from './category-image-storage';
 import {ApiBearerAuth,ApiTags} from '@nestjs/swagger';
 import {PrismaService} from './prisma.service';
@@ -103,31 +103,28 @@ export class InventoryController {
   if(id.startsWith(COMBO_PREFIX))throw new BadRequestException('Combo images are derived from component products');
   if(!file?.buffer)throw new BadRequestException('Image file is required');
   await requireAdminManagedStock(this.db,id);
-  const nextPath=await this.imageStorage.save(id,file.buffer);
-  let previous: (string|null)[];
-  try {
-   previous=await this.setDefaultProductImage(id,nextPath);
-  } catch(error) {
-   await this.imageStorage.remove(nextPath).catch(()=>{});
-   throw error;
-  }
-  await this.db.auditLog.create({data:{staffId:req?.staff?.id,action:'PRODUCT_IMAGE_UPLOAD:'+id}})
-   .catch(error=>console.warn('[product-image] upload audit log deferred',id,error));
-  await this.cleanPreviousProductImages(previous,nextPath);
-  return {id,imagePath:nextPath};
+  return this.imageStorage.replaceProduct(id,file.buffer,async (nextPath,publish)=>{
+   const previous=await this.setDefaultProductImage(id,nextPath,publish);
+   await this.db.auditLog.create({data:{staffId:req?.staff?.id,action:'PRODUCT_IMAGE_UPLOAD:'+id}})
+    .catch(error=>console.warn('[product-image] upload audit log deferred',id,error));
+   await this.cleanPreviousProductImages(previous,nextPath);
+   return {id,imagePath:nextPath};
+  });
  }
  @Delete('products/:id/images')
  @RequireRoles(...managers)
  async deleteProductImage(@Param('id') id:string,@Req() req:any){
   if(id.startsWith(COMBO_PREFIX))throw new BadRequestException('Combo images are derived from component products');
-  const previous=await this.setDefaultProductImage(id,null);
-  await this.db.auditLog.create({data:{staffId:req?.staff?.id,action:'PRODUCT_IMAGE_DELETE:'+id}})
-   .catch(error=>console.warn('[product-image] delete audit log deferred',id,error));
-  await this.cleanPreviousProductImages(previous,null);
-  return {ok:true};
+  return this.imageStorage.withProductLock(id,async ()=>{
+   const previous=await this.setDefaultProductImage(id,null);
+   await this.db.auditLog.create({data:{staffId:req?.staff?.id,action:'PRODUCT_IMAGE_DELETE:'+id}})
+    .catch(error=>console.warn('[product-image] delete audit log deferred',id,error));
+   await this.cleanPreviousProductImages(previous,null);
+   return {ok:true};
+  });
  }
 
- private setDefaultProductImage(id:string,imagePath:string|null){
+ private setDefaultProductImage(id:string,imagePath:string|null,publish?:()=>Promise<void>){
   return this.db.$transaction(async tx=>{
    // Serialize uploads/removals per product. Keep the default unit and the
    // Product cover in the same commit; other sale units are separate packshots.
@@ -137,6 +134,10 @@ export class InventoryController {
    if(!product||product.category==='combo')throw new NotFoundException('Product not found');
    await requireAdminManagedStock(tx,id);
    const defaults=await tx.productUnit.findMany({where:{productId:id,isDefault:true},select:{imagePath:true}});
+   if(imagePath&&publish){
+    await assertCoverNotShared(tx,id,imagePath);
+    await publish();
+   }
    await tx.product.update({where:{id},data:{imagePath}});
    await tx.productUnit.updateMany({where:{productId:id,isDefault:true},data:{imagePath}});
    return [product.imagePath,...defaults.map(unit=>unit.imagePath)];
@@ -145,14 +146,15 @@ export class InventoryController {
 
  private async cleanPreviousProductImages(paths:(string|null)[], keep:string|null){
   for(const previous of new Set(paths)){
-   // Only delete our UUID upload paths, never a tracked seed/studio asset.
-   if(!previous||previous===keep||!/^uploads\/products\/[0-9a-f]{32}\/[0-9a-f-]{36}\.(?:jpg|png|webp)$/i.test(previous))continue;
+   // Only delete managed upload paths, never a tracked seed/studio asset.
+   if(!previous||previous===keep||!isManagedProductImage(previous))continue;
    try{
-    const [products,units]=await this.db.$transaction([
-     this.db.product.count({where:{imagePath:previous}}),
-     this.db.productUnit.count({where:{imagePath:previous}}),
+    const [products,units,logos]=await this.db.$transaction([
+     this.db.product.count({where:{imagePath:{in:[previous,'/'+ previous]}}}),
+     this.db.productUnit.count({where:{imagePath:{in:[previous,'/'+ previous]}}}),
+     this.db.partnerStore.count({where:{logoPath:{in:[previous,'/'+ previous]}}}),
     ]);
-    if(!products&&!units)await this.imageStorage.remove(previous);
+    if(!products&&!units&&!logos)await this.imageStorage.remove(previous);
    }catch(error){console.warn('[product-image] old image cleanup deferred',previous,error);}
   }
  }

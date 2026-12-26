@@ -1,9 +1,10 @@
+import { comboInclude } from './combo-offers';
 import { resolveSaleUnit } from './sale-unit';
 import { Controller, Get, Post, Put, Delete, Param, Body, NotFoundException, BadRequestException, ConflictException, UseGuards } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import { StaffGuard, RequireRoles } from './auth';
-import { comboAvailable, comboHoursValid, comboAvailabilityReason } from './combo-domain';
+import { comboHoursValid, comboSummary } from './combo-domain';
 import { sanitizePublicProduct } from './commerce-domain';
 import { PrismaService } from './prisma.service';
 import { assertConfiguredComboPrice, readComboSellingStatus, setComboSellingStatus } from './combo-selling';
@@ -55,13 +56,7 @@ export class ComboController {
   async list() {
     const combos = await this.db.combo.findMany({
       where: { isActive: true },
-      include: {
-        items: {
-          include: {
-            product: { include: { inventory: true, units:{orderBy:[{sortOrder:"asc"},{id:"asc"}]} } },
-          },
-        },
-      },
+      include: comboInclude,
       orderBy: { createdAt: 'desc' },
     });
     return combos.map(c=>this.resolveCombo(c));
@@ -72,13 +67,7 @@ export class ComboController {
   async detail(@Param('id') id: string) {
     const combo = await this.db.combo.findUnique({
       where: { id },
-      include: {
-        items: {
-          include: {
-            product: { include: { inventory: true, units:{orderBy:[{sortOrder:"asc"},{id:"asc"}]} } },
-          },
-        },
-      },
+      include: comboInclude,
     });
     if (!combo) throw new NotFoundException('Combo not found');
     return this.resolveCombo(combo);
@@ -152,9 +141,7 @@ export class ComboController {
               })),
             },
           },
-          include: {
-            items: { include: { product: { include: { inventory: true, units: { orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] } } } } },
-          },
+          include: comboInclude,
         });
       }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
       return this.resolveCombo(combo);
@@ -260,9 +247,7 @@ export class ComboController {
               })),
             } : undefined,
           },
-          include: {
-            items: { include: { product: { include: { inventory: true, units:{orderBy:[{sortOrder:"asc"},{id:"asc"}]} } } } },
-          },
+          include: comboInclude,
         });
       }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
 
@@ -286,71 +271,14 @@ export class ComboController {
     return { success: true };
   }
 
-  private resolveCombo(combo: any) {
-    const itemsResolved = combo.items.map((item: any) => {
-      const product = item.product;
-      const qty = item.qty;
-      const sale=resolveSaleUnit(product)!;
-      const retailPrice = sale.price;
-      const lineGross = retailPrice * qty;
-      const discountPct = item.discountPct;
-      const stock = Math.max(0, (product.inventory?.quantity ?? 0) - (product.inventory?.reservedQuantity ?? 0));
-      const maxBundlesBySku = qty > 0 ? Math.floor(stock / (qty * sale.multiplier)) : 0;
-      return {
-        productId: product.id,
-        sku: product.id,
-        name: product.name,
-        unit: sale.name,
-        unitMultiplier:sale.multiplier,
-        qty,
-        retailPrice,
-        lineGross,
-        discountPct,
-        lineDiscount: discountPct === null || discountPct === undefined ? 0 : Math.round(lineGross * discountPct / 100),
-        lineNet: discountPct === null || discountPct === undefined ? lineGross : lineGross - Math.round(lineGross * discountPct / 100),
-        maxBundlesBySku,
-        imagePath: sale.imagePath ?? null,
-      };
-    });
-
-    const totalRetail = itemsResolved.reduce((s: number, x: any) => s + x.lineGross, 0);
-    const explicitDiscounts = itemsResolved.every((x: any) => x.discountPct !== null && x.discountPct !== undefined);
-    const totalDiscount = explicitDiscounts
-      ? itemsResolved.reduce((n: number, x: any) => n + x.lineDiscount, 0)
-      : Math.max(0, totalRetail - combo.comboPrice);
-    const availableSets = comboAvailable(combo,new Date(),Number.MAX_SAFE_INTEGER);
-
-    let allocatedSum = 0;
-    const lines = itemsResolved.map((item: any, idx: number) => {
-      if (explicitDiscounts) return { ...item, lineNet: item.lineGross - item.lineDiscount };
-      let lineDiscount = 0;
-      if (totalRetail > 0 && totalDiscount > 0) {
-        if (idx === itemsResolved.length - 1) {
-          lineDiscount = Math.max(0, totalDiscount - allocatedSum);
-        } else {
-          lineDiscount = Math.round((totalDiscount * item.lineGross) / totalRetail);
-          allocatedSum += lineDiscount;
-        }
-      }
-      const lineNet = Math.max(0, item.lineGross - lineDiscount);
-      return { ...item, lineDiscount, lineNet };
-    });
-
-    const savePct = totalRetail > 0 ? Math.round((totalDiscount / totalRetail) * 100) : 0;
-
+  private resolveCombo(combo: Prisma.ComboGetPayload<{include:typeof comboInclude}>) {
     return {
       ...combo,
-      items: combo.items.map((item: any) => ({
-        ...item,
-        product: item.product ? sanitizePublicProduct(item.product) : item.product,
-      })),
-      itemsResolved: lines,
-      totalRetail,
-      totalDiscount,
-      savePct,
-      availableSets,
-      availabilityReason: comboAvailabilityReason(combo),
-      quantityRemaining: combo.quantityLimit > 0 ? Math.max(0, combo.quantityLimit - combo.quantitySold) : availableSets,
+      ...comboSummary(combo),
+      items: combo.items.map(({ product, ...item }) => {
+        const { partnerStore: _store, ...publicProduct } = product;
+        return { ...item, product: sanitizePublicProduct(publicProduct) };
+      }),
     };
   }
 }

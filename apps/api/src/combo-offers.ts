@@ -3,7 +3,17 @@ import type { Prisma } from '@prisma/client';
 import { comboAvailable, comboIsVisible, comboProduct, managedComboId } from './combo-domain';
 
 type Db=Prisma.TransactionClient;
-export const comboInclude={items:{include:{product:{include:{inventory:true,partnerStore:true,units:{orderBy:[{sortOrder:"asc"},{id:"asc"}]}}}}}} satisfies Prisma.ComboInclude;
+// Use the same order for the checkout rounding remainder and every preview.
+export const comboInclude = {
+  items: {
+    orderBy: { id: 'asc' },
+    include: { product: { include: {
+      inventory: true,
+      partnerStore: { select: { status: true, dailyHours: true, ownerCustomerId: true, ownerPaused: true } },
+      units: { orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] },
+    } } },
+  },
+} satisfies Prisma.ComboInclude;
 export async function findCombo(db:Db,id:string){
  return db.combo.findUnique({where:{id},include:comboInclude});
 }

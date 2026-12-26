@@ -1,4 +1,5 @@
 import { productDisplayPath } from '../../../product-image-path';
+import { revisedProductImageUrl } from '../../../product-image-revision';
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
 
 function resolveApiOrigin(): string {
@@ -27,7 +28,7 @@ export function resolveAdminProductImageUrl(imagePath?: string | null): string {
     path.split("/").includes("..")
   ) return "";
 
-  return resolveApiOrigin() + "/" + productDisplayPath(path);
+  return revisedProductImageUrl(resolveApiOrigin() + "/" + productDisplayPath(path),path);
 }
 
 /** Resolve a persisted API-relative category image path to its public API-host URL. */
