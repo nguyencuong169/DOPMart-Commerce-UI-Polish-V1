@@ -75,7 +75,7 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
   const { port } = listener.address();
   await new Promise(resolve => listener.close(resolve));
   run('pg_ctl', '-D', data, '-l', join(root, 'postgres.log'), '-o',
-    "-h 127.0.0.1 -p " + port + " -c unix_socket_directories=''", '-w', 'start');
+    "-h 127.0.0.1 -p " + port + " -c timezone=Asia/Ho_Chi_Minh -c unix_socket_directories=''", '-w', 'start');
   started = true;
 
   const admin = 'postgresql://fixture_admin:' + adminPass + '@127.0.0.1:' + port + '/postgres';
@@ -285,6 +285,48 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
   const dumps = () => readdirSync(backupDir,{recursive:true}).filter(f => f.endsWith('.dump'));
   const query = text => sql(active,text);
   const count = async text => (await query(text))[0].n;
+
+  // Compare the raw pre-sync rows, including Staff and PrepaidPlan. The migration
+  // snapshot intentionally normalizes or excludes fields that sync may change.
+  const backupState = async name => {
+    const db = await connect(url(name));
+    try {
+      const { rows: tables } = await db.query(`
+        SELECT table_name, quote_ident(table_name) AS identifier,
+          array_agg(ARRAY[column_name,udt_name,is_nullable] ORDER BY ordinal_position) AS columns
+        FROM information_schema.columns WHERE table_schema='public'
+        GROUP BY table_name ORDER BY table_name`);
+      assert.ok(tables.length > 0);
+      const state = {};
+      for (const { table_name, identifier, columns } of tables) {
+        const { rows: [data] } = await db.query(`
+          SELECT count(*) AS count, encode(sha256(string_agg(h,''::bytea ORDER BY h)),'hex') AS digest
+          FROM (SELECT sha256(convert_to(to_jsonb(t)::text,'UTF8')) h FROM public.${identifier} t) q`);
+        state[table_name] = { columns, ...data };
+      }
+      return state;
+    } finally { await db.end(); }
+  };
+  const syncAndRestore = async target => {
+    const before = await backupState(active);
+    const prior = dumps();
+    const log = sync();
+    const fresh = dumps().filter(file => !prior.includes(file));
+    assert.equal(fresh.length, 1);
+    const archive = join(backupDir, fresh[0]);
+    assert.equal(read(archive + '.sha256').split(' ')[0], createHash('sha256').update(readFileSync(archive)).digest('hex'));
+    assert.match(target, /^fixture_restore[a-z_]*$/);
+    await server.query(`CREATE DATABASE "${target}" OWNER fixture_app TEMPLATE template0`);
+    // Restoring into an existing DB does not copy ALTER DATABASE settings.
+    await server.query(`ALTER DATABASE "${target}" SET timezone TO 'UTC'`);
+    execFileSync('pg_restore', ['-w', '-h', '127.0.0.1', '-p', String(port), '-U', 'fixture_admin', '-d', target, '-1', '-e', archive],
+      { env: { ...env, PGPASSWORD: adminPass }, timeout: 30000 });
+    assert.deepEqual(await sql(target, 'SHOW TimeZone'), [{ TimeZone: 'UTC' }]);
+    assert.deepEqual(await backupState(target), before);
+    t.diagnostic(`${target}: verified ${Object.keys(before).length} tables, UTC`);
+    return log;
+  };
+
   await t.test('preflight refuses drift, partial migration and invalid data without backup or credential writes',async () => {
     const credentials=read(report);
     for (const [damage,repair,pattern] of [
@@ -356,8 +398,7 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
       INSERT INTO "PrepaidEntry"(id,"cardId",kind,amount) VALUES ('entry','gift','ISSUE',100000)`);
     assert.match(setup(['--sync','--check'],1),/card_balance=1/);
     await query('UPDATE "PrepaidCard" SET balance=100000');
-    const prior=dumps();
-    const log=sync();
+    const log = await syncAndRestore('fixture_restore');
     assert.match(log,/legacy/);
     assert.match(log,/đối soát thành công/);
     assert.deepEqual(await databases(),original);
@@ -367,16 +408,10 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
     assert.equal(await count('SELECT count(*)::int n FROM "PrepaidPlan" WHERE NOT active AND "faceValue"=300000'),1);
     assert.equal(await count('SELECT count(*)::int n FROM "PrepaidPlan" WHERE active'),4);
     await checkLogins(active,report);
-    const loginBefore=read(report);
+    const loginBefore=read(report), afterSync=dumps();
     assert.match(setup(['--sync']),/DB đã khớp/);
     assert.equal(read(report),loginBefore);
-    const fresh=dumps().filter(d=>!prior.includes(d));
-    assert.equal(fresh.length,1);
-    const archive=join(backupDir,fresh[0]);
-    assert.equal(read(archive+'.sha256').split(' ')[0],createHash('sha256').update(readFileSync(archive)).digest('hex'));
-    await server.query('CREATE DATABASE fixture_restore OWNER fixture_app TEMPLATE template0');
-    execFileSync('pg_restore',['-w','-h','127.0.0.1','-p',String(port),'-U','fixture_admin','-d','fixture_restore','-1','-e',archive],
-      {env:{...env,PGPASSWORD:adminPass},timeout:30000});
+    assert.deepEqual(dumps(),afterSync);
     assert.deepEqual(await sql('fixture_restore',`SELECT balance FROM "PrepaidCard"`),[{balance:100000}]);
     assert.equal((await sql('fixture_restore',`SELECT count(*)::int n FROM information_schema.columns WHERE table_name='PrepaidCard' AND column_name='revision'`))[0].n,0);
     assert.equal((await sql('fixture_restore','SELECT count(*)::int n FROM "Staff"'))[0].n,3);
@@ -389,25 +424,12 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
     const exists=async()=>(await query(`SELECT to_regclass('public."OrderCostAdjustment"')::text AS name`))[0].name!==null;
     assert.match(checkRootSync(),/Thêm bảng OrderCostAdjustment/);
     assert.equal(await exists(),false);
-    const prior=dumps();
-    assert.match(sync(),/đối soát thành công/);
+    assert.match(await syncAndRestore('fixture_restore_cost'),/đối soát thành công/);
     assert.equal(await exists(),true);
     assert.equal(await count('SELECT count(*)::int n FROM "OrderCostAdjustment"'),0);
     assert.deepEqual(await databases(),original);
     assert.equal(read(profile),profileBefore);
     assert.equal(read(report),loginBefore);
-    const added=dumps().filter(d=>!prior.includes(d));
-    assert.equal(added.length,1);
-    const archive=join(backupDir,added[0]);
-    assert.equal(read(archive+'.sha256').split(' ')[0],createHash('sha256').update(readFileSync(archive)).digest('hex'));
-    await server.query('CREATE DATABASE fixture_restore_cost OWNER fixture_app TEMPLATE template0');
-    execFileSync('pg_restore',['-w','-h','127.0.0.1','-p',String(port),'-U','fixture_admin','-d','fixture_restore_cost','-1','-e',archive],
-      {env:{...env,PGPASSWORD:adminPass},timeout:30000});
-    const fixtures=['Product','Inventory','StockMovement','Order','OrderItem','AuditLog','PrepaidCard','PrepaidEntry'];
-    for (const fixture of fixtures) {
-      const snapshot=`SELECT md5(string_agg(to_jsonb(t)::text,'|' ORDER BY to_jsonb(t)::text)) AS digest FROM "${fixture}" t`;
-      assert.deepEqual(await sql('fixture_restore_cost',snapshot),await query(snapshot));
-    }
     assert.equal((await sql('fixture_restore_cost',`SELECT to_regclass('public."OrderCostAdjustment"') AS name`))[0].name,null);
 
     // The standard completed-sale, stock movement and immutable adjustment fixture.
@@ -443,14 +465,8 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
     // Other additive migrations must not reset existing adjustments, either.
     await query('ALTER TABLE "GroupOrder" DROP COLUMN "memberAllocationSnapshot"');
     const history=await query('SELECT *,xmin::text AS revision FROM "OrderCostAdjustment"');
-    assert.match(sync(), /đối soát thành công/);
+    assert.match(await syncAndRestore('fixture_restore_history'), /đối soát thành công/);
     assert.deepEqual(await query('SELECT *,xmin::text AS revision FROM "OrderCostAdjustment"'),history);
-    const historyBackups=dumps().filter(d=>!noOpBaseline.includes(d));
-    assert.equal(historyBackups.length,1);
-    await server.query('CREATE DATABASE fixture_restore_history OWNER fixture_app TEMPLATE template0');
-    execFileSync('pg_restore',['-w','-h','127.0.0.1','-p',String(port),'-U','fixture_admin','-d','fixture_restore_history','-1','-e',join(backupDir,historyBackups[0])],
-      {env:{...env,PGPASSWORD:adminPass},timeout:30000});
-    assert.deepEqual(await sql('fixture_restore_history','SELECT * FROM "OrderCostAdjustment"'),await query('SELECT * FROM "OrderCostAdjustment"'));
     // Keep the shared fixture's later cases independent.
     await query(`DELETE FROM "OrderCostAdjustment" WHERE id='cost-adjustment';
       DELETE FROM "AuditLog" WHERE id='cost-audit';
@@ -484,7 +500,7 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
       ALTER TABLE "Order" DROP COLUMN "prepaidAmount";
       INSERT INTO "Order"(id,"customerId",status,subtotal,total) VALUES ('old','prod-user-cuongnh','cancelled',12000,12000);
       INSERT INTO "OrderItem"(id,"orderId","productId",quantity,"unitPrice","unitMultiplier") VALUES ('line','old','sku-54590',1,12000,4)`);
-    assert.match(sync(),/absent/);
+    assert.match(await syncAndRestore('fixture_restore_absent'),/absent/);
     assert.deepEqual(await query('SELECT id,total,"prepaidAmount" FROM "Order" ORDER BY id'),[
       {id:"old",total:12000,prepaidAmount:0},{id:"split",total:11000,prepaidAmount:0}
     ]);
