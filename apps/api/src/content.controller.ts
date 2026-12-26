@@ -37,7 +37,7 @@ const completedOrderSelect = {
   subtotal: true, merchandiseDiscount: true, shippingFee: true, shippingDiscount: true, total: true,
 } satisfies Prisma.OrderSelect;
 
-type ReportRow = Prisma.OrderGetPayload<{ select: typeof completedOrderSelect }> & { cost: bigint | null };
+type ReportRow = Prisma.OrderGetPayload<{ select: typeof completedOrderSelect }> & { cost: bigint | null; originalCost: bigint | null; costAdjustment: bigint };
 
 function reportOrder(o: ReportRow) {
   const amounts = orderRevenueBreakdown(o);
@@ -50,6 +50,7 @@ function reportOrder(o: ReportRow) {
     subtotal: o.subtotal, merchandiseDiscount: o.merchandiseDiscount, ...amounts,
     shippingFee: o.shippingFee, shippingDiscount: o.shippingDiscount,
     total: o.total, cogs,
+    ...(o.costAdjustment!==0n?{originalCogs:o.originalCost===null?null:Number(o.originalCost),costAdjustment:Number(o.costAdjustment)}:{}),
     grossProfit: cogs === null || amounts.netMerchandiseRevenue === null ? null : amounts.netMerchandiseRevenue - cogs,
   };
 }
@@ -64,20 +65,22 @@ function csvCell(value: string | number | boolean | null) {
 function financialQuery(db:PrismaService,period:ReturnType<typeof dateRange>,pagination=Prisma.empty) {
   return db.$queryRaw<ReportRow[]>`
     SELECT o.id, o."createdAt", o."completedAt",o."promotionCode",o.subtotal,o."merchandiseDiscount",
-      o."shippingFee",o."shippingDiscount",o.total,costs.cost
+      o."shippingFee",o."shippingDiscount",o.total,
+      (costs."originalCost"+costs."costAdjustment")::bigint AS cost,costs."originalCost",costs."costAdjustment"
     FROM (
       SELECT o.* FROM ${dopOrderSource} o WHERE ${completedRows(period)}
       ORDER BY COALESCE(o."completedAt",o."createdAt") DESC,o.id DESC ${pagination}
     ) o
     LEFT JOIN LATERAL (
       SELECT CASE WHEN COUNT(*)>0 AND COUNT(*)=COUNT(i."unitCostAtSale")
-        THEN SUM(i."unitCostAtSale"::bigint*i.quantity)::bigint END cost
+        THEN SUM(i."unitCostAtSale"::bigint*i.quantity)::bigint END AS "originalCost",
+        COALESCE(SUM((SELECT SUM(a.amount) FROM "OrderCostAdjustment" a WHERE a."orderItemId"=i.id)),0)::bigint AS "costAdjustment"
       FROM "OrderItem" i WHERE i."orderId"=o.id AND ${dopOrderItemFilter}
     ) costs ON TRUE
     ORDER BY COALESCE(o."completedAt",o."createdAt") DESC,o.id DESC`;
 }
 
-function financialSummary(revenue:(SavedOrderAmounts & {cost:bigint|null})[]) {
+function financialSummary(revenue:(SavedOrderAmounts & {cost:bigint|null; originalCost:bigint|null; costAdjustment:bigint})[]) {
   const completedOrders = revenue.length;
   let completedOrderRevenue = 0, completedOrderSubtotal = 0, completedOrderMerchandiseDiscount = 0;
   let completedOrderShippingFee = 0, completedOrderShippingDiscount = 0;
@@ -103,7 +106,10 @@ function financialSummary(revenue:(SavedOrderAmounts & {cost:bigint|null})[]) {
   const completedOrderGrossProfitBeforeVoucher = completedOrderCogs === null ? null : completedOrderSubtotal - completedOrderCogs;
   const completedOrderNetProfit = completedOrderCogs === null || completedOrderNetMerchandiseRevenue === null
     ? null : completedOrderNetMerchandiseRevenue - completedOrderCogs;
+  const costAdjustment=revenue.reduce((sum,row)=>sum+row.costAdjustment,0n);
+  const hasAdjustments=revenue.some(row=>row.costAdjustment!==0n);
   return {
+    ...(hasAdjustments?{completedOrderOriginalCogs:completedOrderCostComplete?Number(revenue.reduce((sum,row)=>sum+(row.originalCost??0n),0n)):null,completedOrderCostAdjustment:Number(costAdjustment)}:{}),
     completedOrders, completedOrderRevenue,
     completedOrderSubtotal, completedOrderMerchandiseDiscount, completedOrderNetMerchandiseRevenue,
     completedOrderShippingFee, completedOrderShippingDiscount, completedOrderShippingCollected,
@@ -245,10 +251,12 @@ export class ContentAdminController {
     const detailQuery=financialQuery(this.db,period,pagination);
     if (format === 'csv') {
       const rows = (await detailQuery).map(reportOrder);
+      const hasAdjustments=rows.some(o=>o.costAdjustment!==undefined);
       const headings = [
         'Mã đơn', 'Ngày ghi nhận (giờ Việt Nam)', 'Dùng ngày tạo thay thế', 'Voucher',
         'Tiền hàng trước voucher', 'Giảm tiền hàng', 'Doanh thu thuần tiền hàng',
         'Phí giao', 'Giảm phí giao', 'Phí giao thu', 'Tổng tiền đơn', 'Giá vốn', 'Lãi gộp sau giảm giá', 'Giảm chưa phân loại', 'Cần đối chiếu',
+        ...(hasAdjustments?['Giá vốn gốc','Điều chỉnh giá vốn']:[]),
       ];
       const cells = rows.map(o => [
         o.id, new Date(+new Date(o.recognizedAt) + VIETNAM_OFFSET_MS).toISOString().slice(0, 19).replace('T', ' '),
@@ -256,6 +264,7 @@ export class ContentAdminController {
         o.subtotal, o.merchandiseDiscount, o.netMerchandiseRevenue, o.shippingFee, o.shippingDiscount,
         o.shippingCollected, o.total, o.cogs, o.grossProfit,
         o.unclassifiedDiscount || null, o.needsReconciliation ? 'Có' : 'Không',
+        ...(hasAdjustments?[o.originalCogs===undefined?o.cogs:o.originalCogs,o.costAdjustment??0]:[]),
       ]);
       return { csv: [headings, ...cells].map(row => row.map(csvCell).join(',')).join('\r\n') };
     }

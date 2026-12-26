@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { receiptSalesImpact } from './receipt-cost-impact';
 import {Body,ConflictException,Controller,Get,NotFoundException,Param,Patch,Post,Query,Req,UseGuards,BadRequestException} from '@nestjs/common';
 import {publishDashboardChanges} from './notification-events';
 import {PrismaService} from './prisma.service';
@@ -62,6 +64,90 @@ const basisPrefix='STOCK_RECEIPT_COST_BASIS:';
 async function saveCostBasis(tx:Prisma.TransactionClient,lineId:string,staffId:string,basis:ReceiptCostBasis){
  await tx.auditLog.create({data:{id:basisId(lineId),staffId,action:basisPrefix+JSON.stringify(basis)}});
 }
+
+type CorrectionMode = 'CURRENT_ONLY' | 'INVOICE_CORRECTION';
+function parseCorrection(b:any){
+  const supplierName=text(b?.supplierName,160),notes=typeof b?.notes==='string'?b.notes.slice(0,1000):'';
+  const reason=text(b?.reason,200);
+  if(!Array.isArray(b?.items)||b.items.length>200)throw new BadRequestException('Dòng hàng không hợp lệ');
+  const prices=new Map<string,number>();
+  for(const x of b.items){
+   const productId=text(x?.productId,100);
+   if(x.quantity!==undefined||x.multiplier!==undefined||x.unitName!==undefined)throw new BadRequestException('Không được thay đổi số lượng hoặc quy cách đã ghi kho.');
+   if(prices.has(productId))throw new BadRequestException('Trùng sản phẩm');
+   prices.set(productId,int(x?.unitCost));
+  }
+  const mode:CorrectionMode=b?.mode??'CURRENT_ONLY';
+  if(mode!=='CURRENT_ONLY'&&mode!=='INVOICE_CORRECTION')throw new BadRequestException('Chế độ điều chỉnh không hợp lệ');
+  return {supplierName,notes,reason,prices,mode};
+}
+
+async function prepareCorrection(tx:Prisma.TransactionClient,id:string,b:any,prices:Map<string,number>,mode:CorrectionMode){
+   const receipt=await tx.stockReceipt.findUnique({where:{id},include:{items:true}});
+   if(!receipt)throw new NotFoundException();
+   if(receipt.status!=='CONFIRMED')throw new ConflictException('Phiếu chưa ghi kho');
+   assertExpected(receipt,b?.expected);
+   if(prices.size!==receipt.items.length||receipt.items.some(x=>!prices.has(x.productId)))throw new BadRequestException('Không được thêm hoặc bớt dòng đã ghi kho.');
+   const confirmationAudit=await tx.auditLog.findFirst({where:{action:'STOCK_RECEIPT_CONFIRM:'+id},
+     select:{createdAt:true},orderBy:{createdAt:'asc'}});
+   const plan=[];
+   for(const line of receipt.items){
+    const nextUnitCost=prices.get(line.productId)!;
+    if(nextUnitCost===line.unitCost)continue;
+    await requireAdminManagedStock(tx,line.productId);
+    const movement=await tx.stockMovement.findMany({where:{receiptId:id,productId:line.productId}});
+    if(movement.length!==1||movement[0].delta!==line.quantity*line.multiplier)throw new ConflictException('Không đối chiếu được lịch sử nhập của '+line.productId);
+    const later=await tx.stockMovement.findMany({where:{productId:line.productId,createdAt:{gte:movement[0].createdAt},id:{not:movement[0].id}},select:{id:true,delta:true,reason:true,createdAt:true},orderBy:{id:"asc"}});
+    // A later positive movement changes the valuation basis. Do not guess a historic cost.
+    if(later.some(x=>x.delta>0||+x.createdAt===+movement[0].createdAt))throw new ConflictException('SKU '+line.productId+' đã có nhập/điều chỉnh kho sau phiếu này. Cần đối soát giá vốn lịch sử trước khi sửa.');
+    const current=await tx.inventory.findUnique({where:{productId:line.productId},include:{product:{select:receiptProductSelect}}});
+    if(!current||!current.product.costKnown)throw new ConflictException('Chưa đủ dữ liệu giá vốn cho '+line.productId);
+    const postQuantity=current.quantity-later.reduce((sum,x)=>sum+x.delta,0);
+    if(!Number.isSafeInteger(postQuantity)||postQuantity<movement[0].delta||postQuantity>2147483647)throw new ConflictException('Không đối chiếu được số lượng nhập của '+line.productId);
+    const savedBasis=await tx.auditLog.findUnique({where:{id:basisId(line.id)},select:{action:true,createdAt:true}});
+    let basis:ReceiptCostBasis;
+    if(savedBasis){
+     if(!savedBasis.action.startsWith(basisPrefix))throw new ConflictException('Không đọc được giá vốn gốc');
+     basis=JSON.parse(savedBasis.action.slice(basisPrefix.length));
+     if(basis.quantity!==postQuantity||correctedReceiptCost(basis,line.quantity,line.unitCost)!==current.product.costPrice)throw new ConflictException('Giá vốn đã thay đổi. Hãy đối soát trước khi sửa.');
+    }else{
+     // Legacy receipts have only the rounded carrying value. Preserve that
+     // recorded valuation as the adjustment anchor instead of inventing old cost.
+     basis={quantity:postQuantity,value:String(BigInt(postQuantity)*BigInt(current.product.costPrice)),originalUnitCost:line.unitCost,source:'LEGACY'};
+    }
+    let nextCost:number;
+    try{nextCost=correctedReceiptCost(basis,line.quantity,nextUnitCost);}catch{throw new ConflictException('Giá vốn sau điều chỉnh không hợp lệ: '+line.productId);}
+
+    const base=receiptBaseSaleUnit(current.product);
+    const oldRetail=base?.price??(current.product.units.length===0?current.product.price:null);
+    let nextRetail=oldRetail;
+    if(nextCost>0&&(base||current.product.units.length===0)){
+     if(nextCost>1_800_000_000)throw new ConflictException('Giá vốn vượt giới hạn để tính giá bán: '+line.productId);
+     nextRetail=retailPriceFromCost(nextCost);
+    }
+    const sales=await receiptSalesImpact(tx,line.productId,movement[0].createdAt,later,current.reservedQuantity,nextCost,
+      basis.source==='CONFIRMATION' || (basis.source===undefined && !!savedBasis && !!confirmationAudit && +savedBasis.createdAt<=+confirmationAudit.createdAt));
+    const impact={productId:line.productId,oldUnitCost:line.unitCost,newUnitCost:nextUnitCost,
+      oldCost:current.product.costPrice,newCost:nextCost,oldRetail,newRetail:nextRetail,
+      stockQuantity:current.quantity,reservedQuantity:current.reservedQuantity,
+      invoiceDelta:String(BigInt(line.quantity)*BigInt(nextUnitCost-line.unitCost)),
+      inventoryDelta:String(BigInt(current.quantity)*BigInt(nextCost-current.product.costPrice)),
+      soldQuantity:sales.soldQuantity,orderCount:sales.orderCount,
+      potentialCogsAdjustment:sales.adjustment,blockedReason:sales.blockedReason};
+    plan.push({line,current,basis,savedBasis,nextCost,nextUnitCost,sales,impact,movementIds:later.map(m=>m.id)});
+   }
+   // Hash the complete authoritative calculation and exact sale/stock evidence.
+   // A preview is read-only; the write recomputes it inside Serializable.
+   plan.sort((a,b)=>a.line.productId.localeCompare(b.line.productId));
+   const token=createHash('sha256').update(JSON.stringify([receiptSnapshot(receipt),mode,
+     plan.map(p=>[p.impact,p.sales.entries,p.movementIds])])).digest('hex');
+   const eligible=plan.every(p=>!p.sales.blockedReason);
+   const cogsAdjustment=mode==='CURRENT_ONLY'?'0':eligible?String(plan.reduce((sum,p)=>sum+BigInt(p.sales.adjustment??'0'),0n)):null;
+   const preview={mode,token,eligible,items:plan.map(p=>p.impact),cogsAdjustment,
+     profitAdjustment:cogsAdjustment===null?null:String(-BigInt(cogsAdjustment))};
+   return {receipt,plan,preview};
+}
+
 @Controller('admin/inventory/receipts') @UseGuards(StaffGuard) @RequireRoles(...roles)
 export class StockReceiptsController {
  constructor(private db:PrismaService){}
@@ -96,61 +182,52 @@ export class StockReceiptsController {
    throw e;
   }
  }
- // A posted receipt may correct invoice metadata and prices, never replay its stock movement.
+ // Preview is a repeatable, read-only snapshot. Existing clients keep current-cost behavior.
+ @Post(':id/cost-preview') @RequireRoles('SUPER_ADMIN','STORE_MANAGER')
+ async previewCost(@Param('id') id:string,@Body() b:any){
+  const {prices,mode}=parseCorrection(b);
+  return this.db.$transaction(async tx=>(await prepareCorrection(tx,id,b,prices,mode)).preview,
+    {isolationLevel:'RepeatableRead'});
+ }
+ @Get(':id/cost-adjustments') @RequireRoles('SUPER_ADMIN','STORE_MANAGER')
+ async adjustmentHistory(@Param('id') id:string){
+  const entries=await this.db.orderCostAdjustment.findMany({where:{receiptItem:{receiptId:id}},
+    select:{id:true,amount:true,previousCost:true,correctedCost:true,createdAt:true,
+      orderItem:{select:{orderId:true,productId:true,quantity:true,unitMultiplier:true}},
+      audit:{select:{action:true,staff:{select:{name:true}}}}},orderBy:[{createdAt:'desc'},{id:'desc'}],take:200});
+  return entries.map(({audit,...e})=>{
+   const payload=JSON.parse(audit.action.slice(('STOCK_RECEIPT_CORRECT_COST:'+id+':').length));
+   return {...e,amount:String(e.amount),previousCost:String(e.previousCost),correctedCost:String(e.correctedCost),
+     reason:typeof payload.reason==='string'?payload.reason:'',staffName:audit.staff?.name??null};
+  });
+ }
+ // Posted receipts never replay stock or overwrite immutable order snapshots.
  @Patch(':id/cost') @RequireRoles('SUPER_ADMIN','STORE_MANAGER')
  async correctCost(@Param('id') id:string,@Body() b:any,@Req() req:any){
-  const supplierName=text(b?.supplierName,160),notes=typeof b?.notes==='string'?b.notes.slice(0,1000):'';
-  const reason=text(b?.reason,200);
-  if(!Array.isArray(b?.items)||b.items.length>200)throw new BadRequestException('Dòng hàng không hợp lệ');
-  const prices=new Map<string,number>();
-  for(const x of b.items){
-   const productId=text(x?.productId,100);
-   if(x.quantity!==undefined||x.multiplier!==undefined||x.unitName!==undefined)throw new BadRequestException('Không được thay đổi số lượng hoặc quy cách đã ghi kho.');
-   if(prices.has(productId))throw new BadRequestException('Trùng sản phẩm');
-   prices.set(productId,int(x?.unitCost));
-  }
+  const {supplierName,notes,reason,prices,mode}=parseCorrection(b);
   try{return await this.db.$transaction(async tx=>{
-   const receipt=await tx.stockReceipt.findUnique({where:{id},include:{items:true}});
-   if(!receipt)throw new NotFoundException();
-   if(receipt.status!=='CONFIRMED')throw new ConflictException('Phiếu chưa ghi kho');
-   assertExpected(receipt,b?.expected);
-   if(prices.size!==receipt.items.length||receipt.items.some(x=>!prices.has(x.productId)))throw new BadRequestException('Không được thêm hoặc bớt dòng đã ghi kho.');
-   for(const line of receipt.items){
-    const nextUnitCost=prices.get(line.productId)!;
-    if(nextUnitCost===line.unitCost)continue;
-    await requireAdminManagedStock(tx,line.productId);
-    const movement=await tx.stockMovement.findMany({where:{receiptId:id,productId:line.productId}});
-    if(movement.length!==1||movement[0].delta!==line.quantity*line.multiplier)throw new ConflictException('Không đối chiếu được lịch sử nhập của '+line.productId);
-    const later=await tx.stockMovement.findMany({where:{productId:line.productId,createdAt:{gte:movement[0].createdAt},id:{not:movement[0].id}},select:{delta:true,createdAt:true}});
-    // A later positive movement changes the valuation basis. Do not guess a historic cost.
-    if(later.some(x=>x.delta>0||+x.createdAt===+movement[0].createdAt))throw new ConflictException('SKU '+line.productId+' đã có nhập/điều chỉnh kho sau phiếu này. Cần đối soát giá vốn lịch sử trước khi sửa.');
-    const current=await tx.inventory.findUnique({where:{productId:line.productId},include:{product:{select:receiptProductSelect}}});
-    if(!current||!current.product.costKnown)throw new ConflictException('Chưa đủ dữ liệu giá vốn cho '+line.productId);
-    const postQuantity=current.quantity-later.reduce((sum,x)=>sum+x.delta,0);
-    if(!Number.isSafeInteger(postQuantity)||postQuantity<movement[0].delta||postQuantity>2147483647)throw new ConflictException('Không đối chiếu được số lượng nhập của '+line.productId);
-    const savedBasis=await tx.auditLog.findUnique({where:{id:basisId(line.id)},select:{action:true}});
-    let basis:ReceiptCostBasis;
-    if(savedBasis){
-     if(!savedBasis.action.startsWith(basisPrefix))throw new ConflictException('Không đọc được giá vốn gốc');
-     basis=JSON.parse(savedBasis.action.slice(basisPrefix.length));
-     if(basis.quantity!==postQuantity||correctedReceiptCost(basis,line.quantity,line.unitCost)!==current.product.costPrice)throw new ConflictException('Giá vốn đã thay đổi. Hãy đối soát trước khi sửa.');
-    }else{
-     // Legacy receipts have only the rounded carrying value. Preserve that
-     // recorded valuation as the adjustment anchor instead of inventing old cost.
-     basis={quantity:postQuantity,value:String(BigInt(postQuantity)*BigInt(current.product.costPrice)),originalUnitCost:line.unitCost};
-     await saveCostBasis(tx,line.id,req.staff.id,basis);
-    }
-    let nextCost:number;
-    try{nextCost=correctedReceiptCost(basis,line.quantity,nextUnitCost);}catch{throw new ConflictException('Giá vốn sau điều chỉnh không hợp lệ: '+line.productId);}
+   const {plan,preview}=await prepareCorrection(tx,id,b,prices,mode);
+   if((b?.mode!==undefined||b?.previewToken!==undefined) && b?.previewToken!==preview.token)
+    throw new ConflictException('Dữ liệu kho/đơn đã thay đổi. Hãy xem lại tác động trước khi lưu.');
+   if(mode==='INVOICE_CORRECTION'&&!preview.eligible)
+    throw new ConflictException(plan.find(p=>p.sales.blockedReason)?.sales.blockedReason??'Cần đối soát giá vốn đã bán.');
+   for(const p of plan){
+    const {line,current,basis,savedBasis,nextCost,nextUnitCost,sales}=p;
+    if(!savedBasis)await saveCostBasis(tx,line.id,req.staff.id,basis);
     await applyReceiptCost(tx,line.productId,current.product,nextCost);
     await tx.stockReceiptItem.update({where:{id:line.id},data:{unitCost:nextUnitCost}});
-    await tx.auditLog.create({data:{staffId:req.staff.id,action:'STOCK_RECEIPT_CORRECT_COST:'+id+':'+JSON.stringify({
-      productId:line.productId,oldUnitCost:line.unitCost,newUnitCost:nextUnitCost,oldCost:current.product.costPrice,newCost:nextCost,reason,
+    const audit=await tx.auditLog.create({data:{staffId:req.staff.id,action:'STOCK_RECEIPT_CORRECT_COST:'+id+':'+JSON.stringify({
+      productId:line.productId,oldUnitCost:line.unitCost,newUnitCost:nextUnitCost,oldCost:current.product.costPrice,newCost:nextCost,reason,mode,
+      cogsAdjustment:mode==='INVOICE_CORRECTION'?sales.adjustment:'0',
     })}});
+    if(mode==='INVOICE_CORRECTION'&&sales.entries.length)await tx.orderCostAdjustment.createMany({data:sales.entries.map(e=>({
+      receiptItemId:line.id,orderItemId:e.orderItemId,auditId:audit.id,
+      previousCost:BigInt(e.previousCost),correctedCost:BigInt(e.correctedCost),amount:BigInt(e.amount),
+    }))});
    }
    const result=await tx.stockReceipt.update({where:{id},data:{supplierName,notes},include:stockReceiptItems});
    await tx.auditLog.create({data:{staffId:req.staff.id,action:'STOCK_RECEIPT_CORRECT:'+id+':'+reason}});
-   await publishDashboardChanges(tx,'stock');
+   await publishDashboardChanges(tx,'stock',...(mode==='INVOICE_CORRECTION'?['finance' as const]:[]));
    return result;
   },{isolationLevel:'Serializable'});}catch(e:any){
    if(e?.code==='P2034'||e?.code==='P2002')throw new ConflictException('Phiếu hoặc kho vừa thay đổi. Hãy tải lại trước khi sửa.');
@@ -180,7 +257,7 @@ export class StockReceiptsController {
      if(current.quantity===0||product.costKnown){
       const nextCost=receiptWeightedCost(current.quantity,product.costPrice,line.quantity,line.unitCost,mult);
       await applyReceiptCost(tx,line.productId,product,nextCost);
-      await saveCostBasis(tx,line.id,req.staff.id,receiptCostBasis(current.quantity,product.costPrice,line.quantity,line.unitCost,mult));
+      await saveCostBasis(tx,line.id,req.staff.id,{...receiptCostBasis(current.quantity,product.costPrice,line.quantity,line.unitCost,mult),source:'CONFIRMATION'});
      }
      await tx.stockMovement.create({data:{productId:line.productId,delta:baseAddedQty,reason:'Phiếu nhập '+receipt.reference,staffId:req.staff.id,receiptId:id}});
     }

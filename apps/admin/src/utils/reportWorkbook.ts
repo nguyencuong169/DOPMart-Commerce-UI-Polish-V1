@@ -102,6 +102,7 @@ function makeWorkbook(sheets: Sheet[]) {
 
 export function revenueWorkbook(data: RevenueWorkbookData, firstDay: string, lastDay: string) {
   const s = data.summary;
+  const adjusted = data.rows.some(o => o.costAdjustment !== undefined);
   return makeWorkbook([
     { name: 'Tổng hợp', headings: ['Chỉ tiêu', 'Giá trị'], widths: [48, 23], rows: [
       ['Từ ngày (VN)', excelDate(firstDay)], ['Đến hết ngày (VN)', excelDate(lastDay)],
@@ -109,16 +110,17 @@ export function revenueWorkbook(data: RevenueWorkbookData, firstDay: string, las
       ['Voucher giảm tiền hàng (VND)', -s.completedOrderMerchandiseDiscount],
       ['Doanh thu thuần tiền hàng (VND)', s.completedOrderNetMerchandiseRevenue],
       ['Phí giao sau ưu đãi (VND)', s.completedOrderShippingCollected], ['Tổng tiền đơn (VND)', s.completedOrderRevenue],
-      ['Giá vốn hàng bán (VND)', s.completedOrderCogs], ['Lãi gộp sau giảm giá (VND)', s.completedOrderNetProfit],
+      ['Giá vốn hàng bán (VND)', s.completedOrderCogs],
+      ...(adjusted ? [['Giá vốn gốc (VND)', s.completedOrderOriginalCogs ?? null], ['Điều chỉnh giá vốn (VND)', s.completedOrderCostAdjustment ?? 0]] as [string, number | null][] : []), ['Lãi gộp sau giảm giá (VND)', s.completedOrderNetProfit],
       ['Giảm chưa phân loại (VND)', -s.completedOrderUnclassifiedDiscount], ['Đơn cần đối chiếu', s.completedOrderUnreconciledCount],
     ] },
     { name: 'Đơn hàng', headings: ['Mã đơn', 'Ngày ghi nhận (giờ Việt Nam)', 'Dùng ngày tạo thay thế', 'Voucher',
       'Tiền hàng trước voucher', 'Giảm tiền hàng', 'Doanh thu thuần tiền hàng', 'Phí giao', 'Giảm phí giao',
-      'Phí giao thu', 'Tổng tiền đơn', 'Giá vốn', 'Lãi gộp sau giảm giá', 'Giảm chưa phân loại', 'Cần đối chiếu'],
-      widths: [30, 25, 20, 22, 24, 18, 25, 16, 16, 16, 16, 16, 22, 22, 16], filter: true,
+      'Phí giao thu', 'Tổng tiền đơn', 'Giá vốn', 'Lãi gộp sau giảm giá', 'Giảm chưa phân loại', 'Cần đối chiếu', ...(adjusted ? ['Giá vốn gốc', 'Điều chỉnh giá vốn'] : [])],
+      widths: [30, 25, 20, 22, 24, 18, 25, 16, 16, 16, 16, 16, 22, 22, 16, ...(adjusted ? [20, 22] : [])], filter: true,
       rows: data.rows.map(o => [o.id, excelDate(o.recognizedAt, true), o.usedCreatedAtFallback ? 'Có' : 'Không', o.promotionCode,
         o.subtotal, o.merchandiseDiscount, o.netMerchandiseRevenue, o.shippingFee, o.shippingDiscount, o.shippingCollected,
-        o.total, o.cogs, o.grossProfit, o.unclassifiedDiscount || null, o.needsReconciliation ? 'Có' : 'Không']) },
+        o.total, o.cogs, o.grossProfit, o.unclassifiedDiscount || null, o.needsReconciliation ? 'Có' : 'Không', ...(adjusted ? [o.originalCogs===undefined?o.cogs:o.originalCogs,o.costAdjustment??0] : [])]) },
   ]);
 }
 

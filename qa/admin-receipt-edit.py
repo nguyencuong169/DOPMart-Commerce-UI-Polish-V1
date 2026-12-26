@@ -68,13 +68,13 @@ with sync_playwright() as p:
         assert panel.evaluate('(e)=>e.scrollWidth<=e.clientWidth+2')
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth+1')
         page.screenshot(path=out/f'03-dieu-chinh-{width}.png',animations='disabled')
-    page.get_by_role('button',name='Lưu điều chỉnh').click()
-    confirm=page.get_by_role('dialog',name='Lưu điều chỉnh phiếu nhập?')
+    page.get_by_role('button',name='Xem tác động').click()
+    confirm=page.get_by_role('dialog',name='Xác nhận tác động điều chỉnh')
     expect(confirm).to_be_visible()
-    confirm.get_by_role('button',name='Hủy',exact=True).click()
+    confirm.get_by_role('button',name='Quay lại',exact=True).click()
     assert current()['items'][0]['unitCost']==13000
-    page.get_by_role('button',name='Lưu điều chỉnh').click()
-    confirm.get_by_role('button',name='Xác nhận',exact=True).click()
+    page.get_by_role('button',name='Xem tác động').click()
+    confirm.get_by_role('button',name='Xác nhận lưu',exact=True).click()
     expect(page.get_by_role('dialog',name='Phiếu nhập '+reference)).to_be_visible()
     assert current()['items'][0]['unitCost']==15000
     corrected=stock()

@@ -178,6 +178,7 @@ model OrderItem {
   unit ProductUnit? @relation(fields: [unitId], references: [id], onDelete: SetNull)
   sellerOrderId String?
   sellerOrder SellerOrder? @relation(fields: [sellerOrderId], references: [id], onDelete: Restrict)
+  costAdjustments OrderCostAdjustment[]
   @@index([sellerOrderId])
   @@index([orderId])
   @@index([productId])
@@ -292,6 +293,7 @@ model AuditLog {
  staffId String?
  staff Staff? @relation(fields: [staffId], references: [id], onDelete: SetNull)
  action String
+ costAdjustments OrderCostAdjustment[]
  createdAt DateTime @default(now())
  @@index([staffId, createdAt])
  @@index([action, createdAt])
@@ -323,9 +325,28 @@ model StockReceiptItem {
  multiplier Int @default(1)
  receipt StockReceipt @relation(fields: [receiptId], references: [id], onDelete: Cascade)
  product Product @relation(fields: [productId], references: [id])
+ costAdjustments OrderCostAdjustment[]
  @@unique([receiptId, productId])
  @@index([productId])
 }
+// Append-only differences against the saved OrderItem cost, never overwrite a sale.
+model OrderCostAdjustment {
+ id String @id @default(cuid())
+ receiptItemId String
+ receiptItem StockReceiptItem @relation(fields: [receiptItemId], references: [id], onDelete: Restrict)
+ orderItemId String
+ orderItem OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Restrict)
+ auditId String
+ audit AuditLog @relation(fields: [auditId], references: [id], onDelete: Restrict)
+ previousCost BigInt
+ correctedCost BigInt
+ amount BigInt
+ createdAt DateTime @default(now())
+ @@unique([auditId, orderItemId])
+ @@index([orderItemId])
+ @@index([receiptItemId])
+}
+
 model StockMovement {
  id String @id @default(cuid())
  productId String

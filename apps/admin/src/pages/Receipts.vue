@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch, watchEffect } f
 import { useRoute, useRouter } from 'vue-router';
 import PosButton from '../components/common/PosButton.vue';
 import PosError from '../components/common/PosError.vue';
+import PosSelect from '../components/common/PosSelect.vue';
 import PosModalSheet from '../components/common/PosModalSheet.vue';
 import PosRightPanel from '../components/common/PosRightPanel.vue';
 import PosSkeleton from '../components/common/PosSkeleton.vue';
@@ -76,20 +77,53 @@ const correctionNotes = ref('');
 const correctionReason = ref('');
 const correctionPrices = ref<Record<string, EnteredPrice>>({});
 const correctionError = ref('');
+type CorrectionMode = 'CURRENT_ONLY' | 'INVOICE_CORRECTION';
+type CorrectionImpact = {
+  productId:string; oldUnitCost:number; newUnitCost:number; oldCost:number; newCost:number;
+  oldRetail:number|null; newRetail:number|null; stockQuantity:number; reservedQuantity:number;
+  invoiceDelta:string; inventoryDelta:string; soldQuantity:number|null; orderCount:number|null;
+  potentialCogsAdjustment:string|null; blockedReason:string|null;
+};
+type CostPreview = {mode:CorrectionMode; token:string; eligible:boolean; items:CorrectionImpact[];
+  cogsAdjustment:string|null; profitAdjustment:string|null};
+type CorrectionPayload = {expected:Receipt; supplierName:string; notes:string; reason:string; mode:CorrectionMode; items:{productId:string;unitCost:EnteredPrice}[]};
+const correctionMode = ref<CorrectionMode>('CURRENT_ONLY');
+const correctionModes = [
+  {value:'CURRENT_ONLY',label:'Cập nhật giá vốn hiện hành'},
+  {value:'INVOICE_CORRECTION',label:'Hiệu chỉnh giá nhập sai'},
+];
+const review = ref<{preview:CostPreview;payload:CorrectionPayload}|null>(null);
+const reviewBusy = ref(false);
+const reviewOpen = computed(()=>!!review.value);
+type Adjustment = {id:string; amount:string; previousCost:string; correctedCost:string; createdAt:string;
+  orderItem:{orderId:string;productId:string;quantity:number;unitMultiplier:number};reason:string;staffName:string|null};
+const history = ref<Adjustment[]>([]);
+const historyError = ref('');
+const historyBusy = ref(false);
+let historyRequest = 0;
+function signedAmount(value:string|null) {
+  if(value===null)return 'Chưa đối soát';
+  const amount=BigInt(value);
+  return (amount>0n?'+':'')+receiptAmountFormat.format(amount);
+}
+function impactProduct(id:string) {
+  return selectedReceipt.value?.items.find(line=>line.productId===id)?.product?.name || id;
+}
+
 const canCorrect = computed(() => ['SUPER_ADMIN','STORE_MANAGER'].includes(staff.value?.role ?? ''));
 const correctedTotal = computed(() => selectedReceipt.value?.items.reduce((sum, l) => {
   const price = correctionPrices.value[l.productId];
   return sum + (typeof price === 'number' && Number.isSafeInteger(price) && price >= 0 ? BigInt(price) * BigInt(l.quantity) : 0n);
 }, 0n) ?? 0n);
 async function closeReceipt() {
-  if (saving.value || confirmOpen.value) return;
+  if (saving.value || confirmOpen.value || reviewBusy.value || reviewOpen.value) return;
   if (correcting.value && !await askConfirm('Bỏ điều chỉnh chưa lưu?', 'Phiếu nhập và giá vốn đã lưu không thay đổi.', 'amber')) return;
   correcting.value = false;
   correctionError.value = '';
   selectedReceipt.value = null;
 }
 async function cancelCorrection() {
-  if (saving.value) return;
+  if (saving.value || reviewBusy.value || reviewOpen.value) return;
   correcting.value = false;
   correctionError.value = '';
   await nextTick();
@@ -101,14 +135,15 @@ function startCorrection() {
   correctionSupplier.value = r.supplierName;
   correctionNotes.value = r.notes;
   correctionReason.value = '';
+  correctionMode.value = 'CURRENT_ONLY';
   correctionPrices.value = Object.fromEntries(r.items.map(l => [l.productId, l.unitCost]));
   correctionError.value = '';
   correcting.value = true;
   void nextTick(() => document.getElementById('receipt-correction-supplier')?.focus());
 }
-async function saveCorrection() {
+async function previewCorrection() {
   const r = selectedReceipt.value;
-  if (!r || saving.value || !correcting.value || !canCorrect.value) return;
+  if (!r || saving.value || reviewBusy.value || reviewOpen.value || !correcting.value || !canCorrect.value) return;
   if (!correctionSupplier.value.trim() || !correctionReason.value.trim() || r.items.some(l => {
     const price = correctionPrices.value[l.productId];
     return typeof price !== 'number' || !Number.isSafeInteger(price) || price < 0 || price > 2147483647;
@@ -116,27 +151,67 @@ async function saveCorrection() {
     correctionError.value = 'Kiểm tra nhà cung cấp, lý do và giá nhập từng dòng.';
     return;
   }
-  if (!await askConfirm('Lưu điều chỉnh phiếu nhập?', 'Giá nhập, giá vốn bình quân và giá bán cơ sở có thể thay đổi. Không nhập lại hàng, không sửa đơn đã đặt. Lưu lịch sử điều chỉnh.', 'amber') || saving.value) return;
-  saving.value = true;
-  correctionError.value = '';
-  message.value = '';
+  const payload:CorrectionPayload = {
+    expected:JSON.parse(JSON.stringify(r)), supplierName:correctionSupplier.value, notes:correctionNotes.value,
+    reason:correctionReason.value, mode:correctionMode.value,
+    items:r.items.map(l=>({productId:l.productId,unitCost:correctionPrices.value[l.productId]})),
+  };
+  correctionError.value='';
+  reviewBusy.value=true;
   try {
-    const updated = await adminRequest<Receipt>('/inventory/receipts/' + encodeURIComponent(r.id) + '/cost', 'PATCH', {
-      expected: r, supplierName: correctionSupplier.value, notes: correctionNotes.value, reason: correctionReason.value,
-      items: r.items.map(l => ({ productId:l.productId, unitCost:correctionPrices.value[l.productId] })),
-    });
-    selectedReceipt.value = updated;
-    correcting.value = false;
-    message.value = 'Đã điều chỉnh phiếu ' + updated.reference + '. Số lượng tồn kho không đổi.';
-    await Promise.all([load(), loadReceiptCatalog()]);
-    await nextTick();
+    const preview=await adminRequest<CostPreview>('/inventory/receipts/'+encodeURIComponent(r.id)+'/cost-preview','POST',payload);
+    if (selectedReceipt.value?.id===r.id && correcting.value) review.value={preview,payload};
   } catch(e) {
-    correctionError.value = (e instanceof Error ? e.message : 'Không lưu được điều chỉnh') + ' Nếu chưa rõ kết quả, đóng và mở lại phiếu để đối chiếu.';
+    correctionError.value=e instanceof Error?e.message:'Không xem được tác động. Hãy thử lại.';
+  } finally { reviewBusy.value=false; }
+}
+async function closeReview() {
+  if(saving.value)return;
+  review.value=null;
+  await nextTick();
+  document.getElementById('receipt-impact-action')?.focus();
+}
+async function saveCorrection() {
+  const snapshot=review.value;
+  if (!snapshot || saving.value || !correcting.value || !canCorrect.value) return;
+  if(snapshot.preview.mode==='INVOICE_CORRECTION'&&!snapshot.preview.eligible)return;
+  const r=snapshot.payload.expected;
+  saving.value=true;
+  correctionError.value='';
+  message.value='';
+  try {
+    const updated=await adminRequest<Receipt>('/inventory/receipts/'+encodeURIComponent(r.id)+'/cost','PATCH',{
+      ...snapshot.payload,previewToken:snapshot.preview.token,
+    });
+    review.value=null;
+    selectedReceipt.value=updated;
+    correcting.value=false;
+    message.value='Đã điều chỉnh phiếu '+updated.reference+'. Số lượng tồn kho không đổi.';
+    await Promise.all([load(),loadReceiptCatalog()]);
+  } catch(e) {
+    review.value=null;
+    correctionError.value=(e instanceof Error?e.message:'Không lưu được điều chỉnh')+
+      ' Nếu chưa rõ kết quả, đóng và mở lại phiếu để đối chiếu.';
   } finally {
-    saving.value = false;
-    if (!correcting.value) { await nextTick(); document.getElementById('receipt-correct-action')?.focus(); }
+    saving.value=false;
+    await nextTick();
+    document.getElementById(correcting.value?'receipt-impact-action':'receipt-correct-action')?.focus();
   }
 }
+async function loadAdjustmentHistory(id:string|null) {
+  const request=++historyRequest;
+  history.value=[]; historyError.value=''; historyBusy.value=false;
+  if(!id||!canCorrect.value)return;
+  historyBusy.value=true;
+  try {
+    const result=await adminRequest<Adjustment[]>('/inventory/receipts/'+encodeURIComponent(id)+'/cost-adjustments');
+    if(request===historyRequest)history.value=result;
+  } catch(e) {
+    if(request===historyRequest)historyError.value=e instanceof Error?e.message:'Không tải được lịch sử điều chỉnh.';
+  } finally {if(request===historyRequest)historyBusy.value=false;}
+}
+watch([()=>selectedReceipt.value?.id,()=>selectedReceipt.value?.status,correcting,canCorrect],
+  ([id,status,editing])=>{void loadAdjustmentHistory(id&&status==='CONFIRMED'&&!editing?id:null)});
 
 const busy = ref(true);
 const saving = ref(false);
@@ -689,19 +764,23 @@ watchEffect(() => shellActions.setActions(formOpen.value ? [] : [
     :title="selectedReceipt ? (correcting ? 'Điều chỉnh phiếu ' : 'Phiếu nhập ') + selectedReceipt.reference : 'Phiếu nhập kho'"
     tone="sky"
     width="620px"
-    :busy="saving || confirmOpen"
+    :busy="saving || confirmOpen || reviewBusy || reviewOpen"
     @update:is-open="!$event && closeReceipt()"
   >
     <template #body>
       <template v-if="selectedReceipt && correcting">
         <PosError :message="correctionError" tone="coral" />
-        <p class="receipt-detail-muted">Chỉ sửa giá nhập và thông tin phiếu. Không đổi số lượng, quy cách hay đơn đã đặt. Giá vốn chỉ đổi khi đủ dữ liệu đối chiếu.</p>
-        <label class="pos-admin-field"><span>Nhà cung cấp</span><input id="receipt-correction-supplier" v-model="correctionSupplier" maxlength="160" :disabled="saving" /></label>
+        <p class="receipt-detail-muted">Chỉ sửa giá nhập và thông tin phiếu. Số lượng, quy cách và đơn hàng gốc được giữ nguyên.</p>
+        <label class="pos-admin-field"><span>Nghiệp vụ điều chỉnh</span>
+          <PosSelect :model-value="correctionMode" :options="correctionModes" aria-label="Nghiệp vụ điều chỉnh" :disabled="saving || reviewBusy" @update:model-value="correctionMode = $event as CorrectionMode" />
+          <small class="receipt-detail-muted">{{ correctionMode==='CURRENT_ONLY' ? 'Đổi giá vốn tồn kho và giá bán cơ sở. Giữ nguyên lợi nhuận đã ghi nhận.' : 'Đối soát hàng đã giao và ghi thêm chênh lệch vào giá vốn theo kỳ bán. Đơn gốc không đổi.' }}</small>
+        </label>
+        <label class="pos-admin-field"><span>Nhà cung cấp</span><input id="receipt-correction-supplier" v-model="correctionSupplier" maxlength="160" :disabled="saving || reviewBusy" /></label>
         <ul class="receipt-detail-lines">
           <li v-for="line in selectedReceipt.items" :key="line.productId">
             <div class="receipt-detail-item"><strong>{{ line.product?.name || line.productId }}</strong><small class="mono">{{ line.quantity }} {{ persistedUnit(line) }} · {{ money(line.unitCost) }}/đơn vị</small></div>
             <label class="pos-admin-field"><span>Giá nhập mới/{{ persistedUnit(line) }}</span>
-              <input v-model.number="correctionPrices[line.productId]" type="number" min="0" max="2147483647" step="1" required :disabled="saving" />
+              <input v-model.number="correctionPrices[line.productId]" type="number" min="0" max="2147483647" step="1" required :disabled="saving || reviewBusy" />
             </label>
           </li>
         </ul>
@@ -709,8 +788,8 @@ watchEffect(() => shellActions.setActions(formOpen.value ? [] : [
           <div><dt>Tổng giá nhập cũ</dt><dd class="mono">{{ receiptAmountFormat.format(selectedReceiptTotal) }}</dd></div>
           <div><dt>Tổng giá nhập mới</dt><dd class="mono">{{ receiptAmountFormat.format(correctedTotal) }}</dd></div>
         </dl>
-        <label class="pos-admin-field"><span>Ghi chú phiếu</span><input v-model="correctionNotes" maxlength="1000" :disabled="saving" /></label>
-        <label class="pos-admin-field"><span>Lý do điều chỉnh (bắt buộc)</span><input v-model="correctionReason" maxlength="200" required placeholder="Ví dụ: nhập nhầm đơn giá trên hóa đơn" :disabled="saving" /></label>
+        <label class="pos-admin-field"><span>Ghi chú phiếu</span><input v-model="correctionNotes" maxlength="1000" :disabled="saving || reviewBusy" /></label>
+        <label class="pos-admin-field"><span>Lý do điều chỉnh (bắt buộc)</span><input v-model="correctionReason" maxlength="200" required placeholder="Ví dụ: nhập nhầm đơn giá trên hóa đơn" :disabled="saving || reviewBusy" /></label>
       </template>
       <template v-else-if="selectedReceipt">
         <div class="receipt-detail-state">
@@ -753,12 +832,27 @@ watchEffect(() => shellActions.setActions(formOpen.value ? [] : [
             </dl>
           </li>
         </ul>
+        <template v-if="selectedReceipt.status==='CONFIRMED' && canCorrect">
+          <h3 class="receipt-detail-heading">Điều chỉnh giá vốn hàng bán</h3>
+          <PosSkeleton v-if="historyBusy" />
+          <PosError :message="historyError" tone="coral" />
+          <p v-if="!historyBusy && !historyError && !history.length" class="receipt-detail-muted">Chưa có bút toán hiệu chỉnh hàng đã bán.</p>
+          <ul v-if="history.length" class="receipt-detail-lines">
+            <li v-for="entry in history" :key="entry.id">
+              <div class="receipt-detail-item"><strong>{{ impactProduct(entry.orderItem.productId) }}</strong><b class="mono">{{ signedAmount(entry.amount) }}</b></div>
+              <small class="receipt-detail-muted">Đơn {{ entry.orderItem.orderId }} · {{ receiptDate(entry.createdAt) }}</small>
+              <p v-if="entry.reason" class="receipt-detail-muted">{{ entry.reason }}<span v-if="entry.staffName"> · {{ entry.staffName }}</span></p>
+              <p class="receipt-detail-muted">{{ receiptAmountFormat.format(BigInt(entry.previousCost)) }} → {{ receiptAmountFormat.format(BigInt(entry.correctedCost)) }} · {{ entry.orderItem.quantity * entry.orderItem.unitMultiplier }} đơn vị cơ sở</p>
+            </li>
+          </ul>
+          <p v-if="history.length===200" class="receipt-detail-muted">Hiển thị 200 dòng gần nhất.</p>
+        </template>
       </template>
     </template>
     <template #foot>
       <template v-if="correcting">
-        <PosButton :disabled="saving" @click="cancelCorrection">Hủy điều chỉnh</PosButton>
-        <PosButton tone="primary" :loading="saving" @click="saveCorrection">Lưu điều chỉnh</PosButton>
+        <PosButton :disabled="saving || reviewBusy" @click="cancelCorrection">Hủy điều chỉnh</PosButton>
+        <PosButton tone="primary" id="receipt-impact-action" :loading="reviewBusy" :disabled="saving" @click="previewCorrection">Xem tác động</PosButton>
       </template>
       <template v-else>
         <PosButton :disabled="saving" @click="closeReceipt">Đóng phiếu</PosButton>
@@ -768,6 +862,39 @@ watchEffect(() => shellActions.setActions(formOpen.value ? [] : [
     </template>
   </PosRightPanel>
 
+  <PosModalSheet :is-open="reviewOpen" :busy="saving" title="Xác nhận tác động điều chỉnh" tone="amber" width="620px" @update:is-open="!$event && closeReview()">
+    <template #body>
+      <template v-if="review">
+        <p class="pos-confirm-desc">{{ review.preview.mode==='CURRENT_ONLY' ? 'Giữ nguyên giá vốn và lợi nhuận đơn cũ.' : 'Ghi chênh lệch giá vốn vào kỳ ghi nhận đơn đã giao. Không sửa hóa đơn bán hàng gốc.' }}</p>
+        <dl class="receipt-detail-facts">
+          <div><dt>Điều chỉnh giá vốn đã bán</dt><dd class="mono">{{ signedAmount(review.preview.cogsAdjustment) }}</dd></div>
+          <div><dt>Tác động lợi nhuận gộp</dt><dd class="mono">{{ signedAmount(review.preview.profitAdjustment) }}</dd></div>
+        </dl>
+        <p v-if="!review.preview.items.length" class="receipt-detail-muted">Không đổi giá nhập, chỉ cập nhật thông tin phiếu.</p>
+        <ul class="receipt-detail-lines">
+          <li v-for="impact in review.preview.items" :key="impact.productId">
+            <div class="receipt-detail-item"><strong>{{ impactProduct(impact.productId) }}</strong></div>
+            <dl class="receipt-detail-facts receipt-line-facts">
+              <div><dt>Giá nhập</dt><dd>{{ money(impact.oldUnitCost) }} → {{ money(impact.newUnitCost) }}</dd></div>
+              <div><dt>Giá vốn cơ sở</dt><dd>{{ money(impact.oldCost) }} → {{ money(impact.newCost) }}</dd></div>
+              <div><dt>Giá bán cơ sở</dt><dd>{{ impact.oldRetail===null ? 'Chưa có' : money(impact.oldRetail) }} → {{ impact.newRetail===null ? 'Chưa có' : money(impact.newRetail) }}</dd></div>
+              <div><dt>Tồn / giữ hàng</dt><dd>{{ impact.stockQuantity }} / {{ impact.reservedQuantity }}</dd></div>
+              <div><dt>Đã giao (đv cơ sở)</dt><dd>{{ impact.soldQuantity ?? 'Chưa đối soát' }}<small v-if="impact.orderCount!==null"> · {{ impact.orderCount }} đơn</small></dd></div>
+              <div><dt>Chênh lệch hóa đơn</dt><dd>{{ signedAmount(impact.invoiceDelta) }}</dd></div>
+              <div><dt>Giá trị tồn kho</dt><dd>{{ signedAmount(impact.inventoryDelta) }}</dd></div>
+              <div><dt>Giá vốn đã bán nếu hiệu chỉnh</dt><dd>{{ signedAmount(impact.potentialCogsAdjustment) }}</dd></div>
+            </dl>
+            <p v-if="impact.blockedReason" class="receipt-detail-muted receipt-detail-warning">{{ impact.blockedReason }}</p>
+          </li>
+        </ul>
+        <p class="receipt-detail-muted">Số lượng tồn kho và doanh thu không đổi. Chênh lệch có thể gồm làm tròn giá vốn bình quân.</p>
+      </template>
+    </template>
+    <template #footer>
+      <PosButton :disabled="saving" @click="closeReview">Quay lại</PosButton>
+      <PosButton tone="amber" :loading="saving" :disabled="!review || (review.preview.mode==='INVOICE_CORRECTION' && !review.preview.eligible)" @click="saveCorrection">Xác nhận lưu</PosButton>
+    </template>
+  </PosModalSheet>
   <PosModalSheet :is-open="confirmOpen" :title="confirmTitle" :tone="confirmTone" @update:is-open="finishConfirm(false)" @confirm="finishConfirm(true)">
     <template #body><p class="pos-confirm-desc">{{ confirmMessage }}</p></template>
   </PosModalSheet>
@@ -781,6 +908,7 @@ watchEffect(() => shellActions.setActions(formOpen.value ? [] : [
 .receipt-detail-note{grid-column:1/-1}
 .receipt-correction-total dd:last-child{overflow-wrap:anywhere}
 .receipt-correction-total div:last-child dd{color:var(--neon)}
+.receipt-detail-warning{color:var(--amber);margin-top:8px}
 .receipt-detail-heading{margin:4px 0 0;font-size:var(--fs-sm)}
 .receipt-detail-lines{display:grid;gap:8px;margin:0;padding:0;list-style:none}
 .receipt-detail-lines li{padding:10px 12px;border:1px dashed var(--line-crisp);border-radius:8px}

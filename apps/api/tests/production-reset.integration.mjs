@@ -127,7 +127,7 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
     assert.deepEqual(row, { sku: 16, units: 17, stock: 66, receipts: 1, staff: 4, customers: 3,
       orders: 0, promotions: 0, combos: 0, plans: 5, balanced: 16 });
     assert.match(cli(['prisma/db-switch.ts', 'status']), /Product.createdAt\s*:\s*OK/);
-    assert.match(cli(['prisma/db-smoke-check.ts']), /all 43 models are queryable/);
+    assert.match(cli(['prisma/db-smoke-check.ts']), /all 44 models are queryable/);
   };
 
   const rootProfile = join(root, '.env');

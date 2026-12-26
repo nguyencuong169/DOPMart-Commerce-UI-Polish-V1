@@ -298,6 +298,8 @@ const rangeLabel = computed(() => {
           <dt>Giảm chưa phân loại</dt><dd>{{ reportMoney(-dashboardStats.completedOrderUnclassifiedDiscount) }}</dd>
         </div>
         <div><dt>Giá vốn hàng bán</dt><dd>{{ optionalMoney(dashboardStats.completedOrderCogs) }}</dd></div>
+        <div v-if="dashboardStats.completedOrderCostAdjustment !== undefined"><dt>Giá vốn gốc</dt><dd>{{ optionalMoney(dashboardStats.completedOrderOriginalCogs ?? null) }}</dd></div>
+        <div v-if="dashboardStats.completedOrderCostAdjustment !== undefined"><dt>Điều chỉnh giá vốn hóa đơn</dt><dd>{{ dashboardStats.completedOrderCostAdjustment > 0 ? '+' : '' }}{{ reportMoney(dashboardStats.completedOrderCostAdjustment) }}</dd></div>
         <div v-if="dashboardStats.completedOrderShippingFee || dashboardStats.completedOrderShippingDiscount">
           <dt>Phí giao sau ưu đãi</dt><dd>{{ optionalMoney(dashboardStats.completedOrderShippingCollected) }}</dd>
         </div>
@@ -328,7 +330,7 @@ const rangeLabel = computed(() => {
             <td :class="{ mono: order.netMerchandiseRevenue !== null }">{{ optionalMoney(order.netMerchandiseRevenue) }}</td>
             <td :class="{ mono: order.shippingCollected !== null }">{{ optionalMoney(order.shippingCollected) }}</td>
             <td class="mono">{{ reportMoney(order.total) }}</td>
-            <td :class="{ mono: order.cogs !== null }">{{ optionalMoney(order.cogs) }}</td>
+            <td :class="{ mono: order.cogs !== null }">{{ optionalMoney(order.cogs) }}<small v-if="order.costAdjustment !== undefined"><br />Gốc {{ optionalMoney(order.originalCogs ?? null) }}<br />Điều chỉnh {{ order.costAdjustment > 0 ? '+' : '' }}{{ reportMoney(order.costAdjustment) }}</small></td>
             <td :class="{ mono: order.grossProfit !== null }">{{ optionalMoney(order.grossProfit) }}</td>
           </tr></tbody>
         </table>
@@ -353,6 +355,7 @@ const rangeLabel = computed(() => {
             </div>
             <div class="pos-mobile-card-kv"><span>Tổng tiền đơn</span><b class="mono">{{ reportMoney(order.total) }}</b></div>
             <div class="pos-mobile-card-kv"><span>Giá vốn</span><b :class="{ mono: order.cogs !== null }">{{ optionalMoney(order.cogs) }}</b></div>
+            <div v-if="order.costAdjustment !== undefined" class="pos-mobile-card-kv"><span>Điều chỉnh giá vốn (gốc {{ optionalMoney(order.originalCogs ?? null) }})</span><b class="mono">{{ order.costAdjustment > 0 ? '+' : '' }}{{ reportMoney(order.costAdjustment) }}</b></div>
             <div class="pos-mobile-card-kv"><span>Lãi gộp</span><b :class="{ mono: order.grossProfit !== null }">{{ optionalMoney(order.grossProfit) }}</b></div>
           </div>
         </article>

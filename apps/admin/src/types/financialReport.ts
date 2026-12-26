@@ -10,6 +10,8 @@ export type FinancialSummary = {
   completedOrderUnclassifiedDiscount: number;
   completedOrderUnreconciledCount: number;
   completedOrderCogs: number | null;
+  completedOrderOriginalCogs?: number | null;
+  completedOrderCostAdjustment?: number;
   completedOrderCostComplete: boolean;
   completedOrderGrossProfitBeforeVoucher: number | null;
   completedOrderNetProfit: number | null;
@@ -33,6 +35,8 @@ export type RevenueOrder = {
   needsReconciliation: boolean;
   total: number;
   cogs: number | null;
+  originalCogs?: number | null;
+  costAdjustment?: number;
   grossProfit: number | null;
 };
 

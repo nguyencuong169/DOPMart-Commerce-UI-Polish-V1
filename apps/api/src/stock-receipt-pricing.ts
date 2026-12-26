@@ -23,7 +23,7 @@ export function receiptWeightedCost(
 /** A correction changes the invoice value, not the number of units in stock.
  * The immutable basis avoids cumulative rounding on repeated corrections.
  */
-export type ReceiptCostBasis = { quantity: number; value: string; originalUnitCost: number };
+export type ReceiptCostBasis = { quantity: number; value: string; originalUnitCost: number; source?: 'CONFIRMATION' | 'LEGACY' };
 export function receiptCostBasis(oldQuantity: number, oldCost: number, quantity: number, unitCost: number, multiplier: number): ReceiptCostBasis {
   return { quantity: oldQuantity + quantity * multiplier,
     value: String(BigInt(oldQuantity) * BigInt(oldCost) + BigInt(quantity) * BigInt(unitCost)), originalUnitCost: unitCost };

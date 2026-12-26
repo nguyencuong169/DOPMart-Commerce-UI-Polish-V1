@@ -145,3 +145,7 @@ Mọi trang trong hệ thống quản trị **DOP Mart** (**Dashboard Tổng qua
 
 - Danh sách ưu tiên đối chiếu giá cơ sở và tồn khả dụng: giá căn phải trên desktop, tác vụ nhập thiếu tồn có nhấn amber. Panel chi tiết nhóm ảnh, giá và nhận diện SKU, tiếp theo là các số tồn và giá từng quy cách. Giữ nút chỉnh sửa hoặc nhập kho là hành động chính theo quyền; ngừng bán vẫn đi qua xác nhận.
 - Form Thêm/Sửa chia nhóm thông tin, giá/quy cách, tồn/trạng thái và ảnh. Giá và tồn hiển thị theo cặp trên mobile, gợi ý giá đặt sát trường giá, mỗi quy cách có nhãn riêng, ảnh là preview nhỏ. Nút lưu ở chân panel, không cuộn cùng nội dung.
+
+
+### Điều chỉnh phiếu nhập đã ghi kho
+Dùng PosSelect để chọn cập nhật giá vốn hiện hành hoặc hiệu chỉnh giá nhập sai. Nút Xem tác động mở PosModalSheet màu cảnh báo với số lượng tồn/giữ hàng, giá vốn, giá bán cơ sở, chênh lệch giá trị tồn và lợi nhuận. Quay lại hoặc Escape giữ bản nháp, không ghi dữ liệu. Chỉ xác nhận sau khi API đối soát dữ liệu; không cho lưu chế độ hiệu chỉnh khi không đủ chứng cứ. Chi tiết phiếu hiển thị lịch sử điều chỉnh giá vốn hàng bán; báo cáo giữ giá vốn gốc và giá vốn sau điều chỉnh.
