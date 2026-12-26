@@ -1,6 +1,7 @@
+import { productRoots } from './media-roots.ts';
 import { randomUUID, createHash } from 'node:crypto';
 import { mkdir, writeFile, unlink, rename, lstat, realpath, readFile } from 'node:fs/promises';
-import { dirname, resolve, sep } from 'node:path';
+import { resolve, sep } from 'node:path';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { generateProductThumbnails, removeProductThumbnails } from './product-thumbnails.ts';
@@ -51,15 +52,11 @@ export class ProductImageStorage {
   readonly bundledRoot: string;
   readonly readRoots: readonly string[];
 
-  constructor(configuredRoot = process.env.PRODUCT_IMAGES_ROOT, bundledRoot = resolve('uploads/products')) {
-    this.bundledRoot = resolve(bundledRoot);
-    const configured = resolve(configuredRoot?.trim() || this.bundledRoot);
-    // Preserve the old public URL and previously stored files, but never write
-    // new uploads into the tracked seed/studio artwork directory.
-    this.root = configured === this.bundledRoot
-      ? resolve(dirname(this.bundledRoot), 'runtime-products')
-      : configured;
-    this.readRoots = [...new Set([this.root, this.bundledRoot])];
+  constructor(configuredRoot?: string, bundledRoot?: string) {
+    const roots = productRoots(configuredRoot, bundledRoot);
+    this.root = roots.root;
+    this.bundledRoot = roots.bundledRoot;
+    this.readRoots = roots.readRoots;
   }
 
   async save(productId: string, buffer: Buffer): Promise<string> {

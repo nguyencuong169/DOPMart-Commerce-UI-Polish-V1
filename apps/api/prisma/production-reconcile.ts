@@ -108,13 +108,13 @@ export async function reconcile(db: Client, cards: 'current' | 'legacy' | 'absen
 
 // Compare all business rows, including historical prices, quantities and identifiers.
 // The only normalized fields are those introduced by this particular upgrade.
-export async function snapshot(db: Client, tables: string[], legacy: boolean) {
+export async function snapshot(db: Client, tables: string[], legacy: boolean, exact = false) {
   const digests: Record<string, string> = {};
   for (const table of tables) {
-    if (table === 'Staff' || table === 'PrepaidPlan') continue; // checked separately
+    if (!exact && (table === 'Staff' || table === 'PrepaidPlan')) continue; // checked separately
     let row = 'to_jsonb(t)';
-    if (table === 'GroupOrder') row = `jsonb_build_object('memberAllocationSnapshot',null) || to_jsonb(t)`;
-    if (table === 'Order') row = `jsonb_build_object('prepaidAmount',0) || to_jsonb(t)`;
+    if (!exact && table === 'GroupOrder') row = `jsonb_build_object('memberAllocationSnapshot',null) || to_jsonb(t)`;
+    if (!exact && table === 'Order') row = `jsonb_build_object('prepaidAmount',0) || to_jsonb(t)`;
     if (legacy && table === 'PrepaidPurchase') row += " - ARRAY['recipientId','expiresAt']";
     if (legacy && table === 'PrepaidCard') row += " - ARRAY['linkIssuedAt','revision','suspended','reversed']";
     // Table names come only from the checked-in schema contract.

@@ -1,3 +1,4 @@
+import { classifiedRoot } from './media-roots.ts';
 import { randomUUID, createHash } from 'node:crypto';
 import { mkdir, writeFile, unlink, rename, lstat, realpath, readFile } from 'node:fs/promises';
 import { resolve, sep } from 'node:path';
@@ -13,7 +14,7 @@ const TYPES: Record<string, string> = { jpg: 'image/jpeg', png: 'image/png', web
  * every read goes through the classifieds controller, which checks the post is still online.
  */
 export class ClassifiedImageStorage {
-  readonly root = resolve(process.env.CLASSIFIED_IMAGES_ROOT || 'uploads/classifieds');
+  readonly root = classifiedRoot();
 
   async save(postId: string, buffer: Buffer): Promise<string> {
     if (typeof postId !== 'string' || !postId.trim() || postId.length > 200) throw new BadRequestException('Invalid post id');

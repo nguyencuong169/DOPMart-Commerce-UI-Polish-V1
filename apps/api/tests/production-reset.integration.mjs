@@ -27,7 +27,7 @@ const secret = () => randomBytes(24).toString('hex');
 function copyFixture(root) {
   const cwd = join(root, 'apps/api');
   for (const dir of ['src', 'prisma', 'node_modules/@prisma']) mkdirSync(join(cwd, dir), { recursive: true });
-  for (const file of ['package.json', 'tsconfig.json', 'src/security.ts', 'src/database-profile.ts',
+  for (const file of ['package.json', 'tsconfig.json', 'src/security.ts', 'src/database-profile.ts', 'src/media-roots.ts', 'prisma/production-media.ts',
     'prisma/db-setup-production.ts', 'prisma/db-switch.ts', 'prisma/profile-update.ts', 'prisma/setup-client.ts',
     'prisma/production-schema.ts', 'prisma/production-schema.json',
     'prisma/production-backup.ts', 'prisma/production-reconcile.ts',
@@ -36,6 +36,9 @@ function copyFixture(root) {
   }
   for (const pkg of ['dotenv', 'tsx', 'prisma', 'pg']) {
     symlinkSync(dirname(require.resolve(pkg + '/package.json')), join(cwd, 'node_modules', pkg), 'dir');
+  }
+  for (const folder of ['products','categories']) {
+    cpSync(join(api,'uploads',folder),join(cwd,'uploads',folder),{recursive:true,filter:src=>!src.endsWith('.thumbnails')});
   }
   // Prisma generate must write to a private client, even during concurrent tests.
   cpSync(dirname(require.resolve('@prisma/client/package.json')), join(cwd, 'node_modules/@prisma/client'), { recursive: true });
@@ -112,12 +115,13 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
     return log;
   };
   const setup = (args = [], code = 0, fault) => cli(['prisma/db-setup-production.ts', ...args], code, fault);
-  const checkRootSync = () => execFileSync(process.platform==='win32'?'npm.cmd':'npm',
-    ['run','db:sync:production','--','--check'],{
+  const rootCommand = (...args) => execFileSync(process.platform==='win32'?'npm.cmd':'npm',
+    ['run', ...args],{
       cwd:root,env:{...env,npm_config_cache:join(root,'.npm'),DATABASE_ADMIN_URL:admin,DATABASE_URL:local},
       encoding:'utf8',timeout:60000,stdio:['ignore','pipe','pipe'],
       ...(process.platform==='win32'?{shell:true}:{})
     });
+  const checkRootSync = () => rootCommand('db:sync:production','--','--check');
   const checkLogins = async (name, path) => {
     const accounts = await sql(name, 'SELECT email, "passwordHash" FROM "Staff" UNION ALL SELECT email, "passwordHash" FROM "Customer"');
     const pairs = new Map([...read(path).matchAll(/\x60([^\x60]+@dopmart\.vn)\x60 \| \x60([^\x60]+)\x60/g)].map(m => [m[1], m[2]]));
@@ -307,6 +311,15 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
       return state;
     } finally { await db.end(); }
   };
+  const restoreArchive = async (target, archive) => {
+    assert.match(target, /^fixture_restore[a-z_]*$/);
+    await server.query(`CREATE DATABASE "${target}" OWNER fixture_app TEMPLATE template0`);
+    // Restoring into an existing DB does not copy ALTER DATABASE settings.
+    await server.query(`ALTER DATABASE "${target}" SET timezone TO 'UTC'`);
+    execFileSync('pg_restore', ['-w', '-h', '127.0.0.1', '-p', String(port), '-U', 'fixture_admin', '-d', target, '-1', '-e', archive],
+      { env: { ...env, PGPASSWORD: adminPass }, timeout: 30000 });
+    assert.deepEqual(await sql(target, 'SHOW TimeZone'), [{ TimeZone: 'UTC' }]);
+  };
   const syncAndRestore = async target => {
     const before = await backupState(active);
     const prior = dumps();
@@ -315,13 +328,7 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
     assert.equal(fresh.length, 1);
     const archive = join(backupDir, fresh[0]);
     assert.equal(read(archive + '.sha256').split(' ')[0], createHash('sha256').update(readFileSync(archive)).digest('hex'));
-    assert.match(target, /^fixture_restore[a-z_]*$/);
-    await server.query(`CREATE DATABASE "${target}" OWNER fixture_app TEMPLATE template0`);
-    // Restoring into an existing DB does not copy ALTER DATABASE settings.
-    await server.query(`ALTER DATABASE "${target}" SET timezone TO 'UTC'`);
-    execFileSync('pg_restore', ['-w', '-h', '127.0.0.1', '-p', String(port), '-U', 'fixture_admin', '-d', target, '-1', '-e', archive],
-      { env: { ...env, PGPASSWORD: adminPass }, timeout: 30000 });
-    assert.deepEqual(await sql(target, 'SHOW TimeZone'), [{ TimeZone: 'UTC' }]);
+    await restoreArchive(target,archive);
     assert.deepEqual(await backupState(target), before);
     t.diagnostic(`${target}: verified ${Object.keys(before).length} tables, UTC`);
     return log;
@@ -475,6 +482,109 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
       DELETE FROM "OrderItem" WHERE id='cost-line';
       DELETE FROM "Order" WHERE id='cost-order'`);
   });
+  await t.test('versioned backup checks media, restore target and new writes on source', async () => {
+    const path = 'classifieds/' + 'a'.repeat(32) + '/' + 'b'.repeat(36) + '.webp';
+    const image = join(cwd, 'uploads', path);
+    mkdirSync(dirname(image), {recursive:true});
+    const bytes = readFileSync(join(cwd,'uploads/categories/drinks.webp'));
+    writeFileSync(image,bytes);
+    await query(`INSERT INTO "ClassifiedPost"(id,"ownerId","requestId",type,title,body,contact,"updatedAt","expiresAt")
+      VALUES ('restore-post','prod-user-cuongnh',repeat('x',32),'Chia sẻ','QA','QA','QA',now(),now()+interval '1 day');
+      INSERT INTO "ClassifiedImage"(id,"postId",path) VALUES ('photo','restore-post','uploads/${path}')`);
+    const before = await backupState(active);
+    const prior = dumps();
+    assert.match(rootCommand('db:backup'),/Backup đã kiểm tra/);
+    assert.deepEqual(await backupState(active),before);
+    const [fresh] = dumps().filter(name => !prior.includes(name));
+    const archive = join(privateBackup,fresh);
+    const dir = dirname(archive);
+    const saved = join(dir,'media',path);
+    assert.deepEqual(readFileSync(saved),bytes);
+    const stage = join(root,'restored-media');
+    cpSync(join(dir,'media'),stage,{recursive:true});
+    env.DOPMART_ARCHIVE_DIR = dir;
+    env.DOPMART_RESTORE_MEDIA_DIR = stage;
+    env.DOPMART_RESTORE_URL = url(active);
+    const check = (code=0) => setup(['--sync','--restore-check'],code);
+    assert.match(check(1),/DB phục hồi riêng/);
+    assert.match(rootCommand('db:backup:verify'),/khớp SHA-256/);
+    writeFileSync(saved,'other');
+    assert.match(setup(['--verify-backup'],1),/Ảnh sai SHA-256/);
+    writeFileSync(saved,bytes);
+    const manifest = join(dir,'manifest.json');
+    const json = readFileSync(manifest);
+    writeFileSync(manifest,'{}');
+    assert.match(setup(['--verify-backup'],1),/SHA-256 manifest/);
+    writeFileSync(manifest,json);
+    const dump = readFileSync(archive);
+    writeFileSync(archive,dump.subarray(0,128));
+    assert.match(setup(['--verify-backup'],1),/SHA-256 dump/);
+    writeFileSync(archive,dump);
+    const name = 'fixture_restore_check';
+    env.DOPMART_RESTORE_URL = url(name);
+    await restoreArchive(name,archive);
+    assert.match(rootCommand('db:restore:check'),/Chỉ đối chiếu/);
+    writeFileSync(join(stage,path),'newer bytes');
+    assert.match(check(1),/Ảnh sai SHA-256/);
+    writeFileSync(join(stage,path),bytes);
+    writeFileSync(image,'different bytes');
+    assert.match(check(1),/Ảnh sai SHA-256/);
+    writeFileSync(image,bytes);
+    await sql(name, 'UPDATE "Product" SET price=price+1');
+    assert.match(check(1),/DB phục hồi lệch.*Product/);
+    await sql(name, 'UPDATE "Product" SET price=price-1');
+    await query(`INSERT INTO "Order"(id,"customerId",status,subtotal,total)
+      VALUES ('after','prod-user-cuongnh','pending',12500,12500);
+      INSERT INTO "OrderItem"(id,"orderId","productId",quantity,"unitPrice") VALUES ('new-line','after','sku-54590',1,12500);
+      UPDATE "Inventory" SET "reservedQuantity"=1 WHERE "productId"='sku-54590'`);
+    const changed = await backupState(active);
+    const refused = check(1);
+    for (const table of ['Order','OrderItem','Inventory']) assert.ok(refused.includes(table),refused);
+    assert.deepEqual(await backupState(active),changed);
+    await query(`DELETE FROM "OrderItem" WHERE id='new-line'; DELETE FROM "Order" WHERE id='after';
+      UPDATE "Inventory" SET "reservedQuantity"=0 WHERE "productId"='sku-54590'`);
+    await query(`UPDATE "PrepaidEntry" SET "createdAt"="createdAt"+interval '1 second' WHERE id='entry'`);
+    assert.match(check(1),/DB nguồn lệch.*PrepaidEntry/);
+    await query(`UPDATE "PrepaidEntry" SET "createdAt"="createdAt"-interval '1 second' WHERE id='entry'`);
+    assert.match(check(),/Chỉ đối chiếu/);
+    rmSync(image);
+    assert.match(setup(['--sync','--backup'],1),/Thiếu ảnh/);
+    assert.equal(dumps().length,prior.length+1);
+    await query(`DELETE FROM "ClassifiedImage" WHERE id='photo'; DELETE FROM "ClassifiedPost" WHERE id='restore-post'`);
+  });
+
+  await t.test('recover only DB-matching credentials after lost sync acknowledgement or failed publication', async () => {
+    const staged = () => readdirSync(root).filter(name=>name.startsWith(login+'.') && name.endsWith('.tmp'));
+    const recover = (code=0) => setup(['--sync','--recover-report'],code);
+    const published = read(report);
+    await query(`DELETE FROM "Staff" WHERE id='prod-staff-anhltn'`);
+    const incomplete = await backupState(active);
+    assert.match(sync('sync-rejected',1),/Chưa xác nhận COMMIT/);
+    assert.match(recover(1),/Không có báo cáo/);
+    assert.deepEqual(await backupState(active),incomplete);
+    assert.equal(read(report),published);
+    for (const fault of ['sync-lost','sync-publish']) {
+      const old = read(report);
+      await query(`DELETE FROM "Staff" WHERE id='prod-staff-anhltn'`);
+      assert.match(sync(fault,1), /Chưa xác nhận COMMIT|không xuất được báo cáo/);
+      const state = await backupState(active);
+      const prior = dumps();
+      assert.equal(read(report),old);
+      assert.match(setup(['--sync','--check'],1),/db:accounts:recover/);
+      assert.match(setup(['--sync'],1),/db:accounts:recover/);
+      assert.equal(read(report),old);
+      assert.match(rootCommand('db:accounts:recover'),/Đã xuất/);
+      assert.notEqual(read(report),old);
+      await checkLogins(active,report);
+      assert.match(recover(1),/Không có báo cáo/);
+      assert.match(setup(['--sync','--check']),/DB đã khớp/);
+      assert.deepEqual(await backupState(active),state);
+      assert.deepEqual(dumps(),prior);
+    }
+    assert.equal(staged().length,3);
+    for(const file of staged()) rmSync(join(root,file));
+  });
+
   await t.test('cancelled DOP portion requires an exact refund while the partner still holds stock',async () => {
     await query(`INSERT INTO "PartnerStore"(id,name) VALUES ('ps','partner');
       INSERT INTO "Order"(id,"customerId",status,subtotal,total,"prepaidAmount")

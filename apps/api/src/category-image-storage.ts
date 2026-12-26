@@ -1,3 +1,4 @@
+import { categoryRoot } from './media-roots.ts';
 import { randomUUID, createHash } from 'node:crypto';
 import { mkdir, writeFile, unlink, rename, lstat, realpath, readFile } from 'node:fs/promises';
 import { resolve, sep } from 'node:path';
@@ -25,7 +26,7 @@ export function detectImage(buffer: Buffer): { extension: string } {
 }
 
 export class CategoryImageStorage {
-  readonly root = resolve(process.env.CATEGORY_IMAGES_ROOT || 'uploads/categories');
+  readonly root = categoryRoot();
 
   async save(categoryId: string, buffer: Buffer): Promise<string> {
     if (typeof categoryId !== 'string' || !categoryId.trim() || categoryId.length > 200)

@@ -1,8 +1,12 @@
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
+import { snapshot } from './production-reconcile';
+import type { Shape } from './production-schema';
+import { digest, mediaHashes, mediaPaths, verifyMedia } from './production-media';
 import {
   chmodSync,
-  createReadStream,
+  lstatSync,
+  readFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -75,7 +79,58 @@ function backupEnvironment(url: URL) {
   return env;
 }
 
-export async function backup(db: Client, connection: string, oid: string, tables: string[]) {
+const dumpName = 'dopmart-production.dump';
+type Manifest = {
+  version: 1;
+  database: 'dopmart-production';
+  oid: string;
+  created: string;
+  sha256: string;
+  shape: Shape;
+  rows: Record<string, string>;
+  media: Record<string, string>;
+};
+
+export function requiredDirectory(key: string) {
+  const dir = process.env[key];
+  if (!dir || !isAbsolute(dir) || !lstatSync(dir).isDirectory())
+    throw new Error(key + ' cần thư mục tuyệt đối, không phải liên kết.');
+  return realpathSync(dir);
+}
+
+export async function verifyBackup() {
+  const dir = requiredDirectory('DOPMART_ARCHIVE_DIR');
+  const file = join(dir, dumpName);
+  const meta = join(dir, 'manifest.json');
+  if ((await digest(meta)) !== readFileSync(meta + '.sha256', 'utf8').trim())
+    throw new Error('Sai SHA-256 manifest.');
+  const saved: Manifest = JSON.parse(readFileSync(meta, 'utf8'));
+  if (
+    saved.version !== 1 ||
+    saved.database !== 'dopmart-production' ||
+    !saved.shape?.tables?.length ||
+    saved.sha256 !== (await digest(file)) ||
+    readFileSync(file + '.sha256', 'utf8').trim() !== saved.sha256 + '  ' + dumpName
+  )
+    throw new Error('Sai manifest hoặc SHA-256 dump.');
+  await verifyMedia(saved.media, join(dir, 'media'));
+  console.log('Backup khớp SHA-256. Số ảnh:', Object.keys(saved.media).length);
+  return saved;
+}
+
+// Never generate SQL from a manifest. Only inspect tables accepted by the schema contract.
+export async function compareBackup(db: Client, shape: Shape, saved: Manifest, label: string) {
+  const current = await snapshot(db, shape.tables, false, true);
+  const changed = [...new Set([...Object.keys(current), ...Object.keys(saved.rows)])].filter(
+    (table) => current[table] !== saved.rows[table],
+  );
+  if (changed.length || !isDeepStrictEqual(shape, saved.shape))
+    throw new Error(label + ' lệch mốc backup: ' + (changed.join(', ') || 'schema') + '. Dừng chuyển DB.');
+  if (!isDeepStrictEqual(await mediaPaths(db), Object.keys(saved.media).sort()))
+    throw new Error(label + ' lệch danh sách ảnh.');
+}
+
+export async function backup(db: Client, connection: string, oid: string, shape: Shape) {
   const { dump, restore } = tools();
   const env = backupEnvironment(new URL(connection));
   if (process.env.DOPMART_BACKUP_DIR && !isAbsolute(process.env.DOPMART_BACKUP_DIR))
@@ -94,18 +149,29 @@ export async function backup(db: Client, connection: string, oid: string, tables
   if (insideRepo(resolve(realpathSync(ancestor), relative(ancestor, base))))
     throw new Error('DOPMART_BACKUP_DIR thực tế phải nằm ngoài thư mục mã nguồn.');
   mkdirSync(base, { recursive: true, mode: 0o700 });
-  if (insideRepo(realpathSync(base))) throw new Error('DOPMART_BACKUP_DIR thực tế phải nằm ngoài thư mục mã nguồn.');
+  if (insideRepo(realpathSync(base)))
+    throw new Error('DOPMART_BACKUP_DIR thực tế phải nằm ngoài thư mục mã nguồn.');
   const dir = mkdtempSync(join(base, new Date().toISOString().replace(/[:.]/g, '-') + '-'));
-  const file = join(dir, 'dopmart-production.dump');
+  const file = join(dir, dumpName);
   const temp = file + '.partial';
   const {
-    rows: [{ snapshot }],
+    rows: [{ snapshot: snapshotId }],
   } = await db.query('SELECT pg_export_snapshot() AS snapshot');
   const options = { env, windowsHide: true, timeout: 600000, stdio: 'ignore' as const };
   try {
+    const images = join(dir, 'media');
+    mkdirSync(images, { mode: 0o700 });
+    const media = await mediaHashes(await mediaPaths(db), { copyTo: images });
+    const rows = await snapshot(db, shape.tables, false, true);
     execFileSync(
       dump,
-      ['--no-password', '--format=custom', '--lock-wait-timeout=5000', '--snapshot=' + snapshot, '--file=' + temp],
+      [
+        '--no-password',
+        '--format=custom',
+        '--lock-wait-timeout=5000',
+        '--snapshot=' + snapshotId,
+        '--file=' + temp,
+      ],
       options,
     );
     if (statSync(temp).size < 16) throw new Error('empty');
@@ -116,19 +182,40 @@ export async function backup(db: Client, connection: string, oid: string, tables
       encoding: 'utf8',
       maxBuffer: 16 * 1024 * 1024,
     });
-    for (const table of tables) {
+    for (const table of shape.tables) {
       if (!list.includes(' TABLE DATA public ' + table + ' ')) throw new Error('missing table');
     }
     // Decode the complete archive to a discarded stream. Never connect pg_restore to a DB here.
     execFileSync(restore, ['--file=-', temp], options);
-    const hash = createHash('sha256');
-    for await (const chunk of createReadStream(temp)) hash.update(chunk);
-    const sha256 = hash.digest('hex');
-    writeFileSync(file + '.sha256', sha256 + '  dopmart-production.dump\n', { flag: 'wx', mode: 0o600 });
+    const sha256 = await digest(temp);
+    await verifyMedia(media, images);
+    await verifyMedia(media);
+    await db.query('SELECT pg_stat_clear_snapshot()');
+    const peers = await db.query(
+      'SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND pid<>pg_backend_pid()',
+    );
+    if (peers.rowCount) throw new Error('Có kết nối mới khi sao lưu.');
+    const manifest: Manifest = {
+      version: 1,
+      database: 'dopmart-production',
+      oid,
+      created: new Date().toISOString(),
+      sha256,
+      shape,
+      rows,
+      media,
+    };
+    const meta = join(dir, 'manifest.json');
+    const writeOptions = { flag: 'wx', mode: 0o600 };
+    writeFileSync(file + '.sha256', sha256 + '  ' + dumpName + '\n', writeOptions);
+    writeFileSync(meta + '.partial', JSON.stringify(manifest, null, 2) + '\n', writeOptions);
+    writeFileSync(meta + '.sha256', (await digest(meta + '.partial')) + '\n', writeOptions);
     renameSync(temp, file);
+    renameSync(meta + '.partial', meta);
     console.log('Backup đã kiểm tra (OID %s): %s', oid, file);
     return file;
-  } catch {
+  } catch (error) {
+    if (error instanceof Error && !('cmd' in error)) console.error(error.message);
     throw new Error(
       'Backup chưa đạt. Kiểm tra pg_dump, pg_restore, dung lượng và quyền tại ' +
         dir +

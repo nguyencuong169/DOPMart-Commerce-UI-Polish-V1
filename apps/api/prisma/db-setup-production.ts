@@ -1,13 +1,14 @@
 import 'dotenv/config';
 import { isDeepStrictEqual } from 'node:util';
 import { inspectSchema, migrate, verifyLifecycle } from './production-schema';
-import { backup } from './production-backup';
+import { verifyMedia } from './production-media';
+import { backup, compareBackup, verifyBackup, requiredDirectory } from './production-backup';
 import { reconcile, snapshot } from './production-reconcile';
 import { execFileSync } from 'node:child_process';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { constants, copyFileSync, existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { readdirSync, realpathSync, lstatSync, constants, copyFileSync, existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createInterface } from 'node:readline/promises';
-import { resolve } from 'node:path';
+import { basename, dirname, resolve } from 'node:path';
 import { Client } from 'pg';
 import { hashPassword, verifyPassword } from '../src/security';
 import { prepareProfile } from './profile-update';
@@ -519,9 +520,9 @@ function performanceIndexSql(ddl: string): string {
   return statements.join(';\n') + ';';
 }
 
-function existingReportPasswords(): Map<string, string> {
-  const file = loginReportFile();
+function existingReportPasswords(file = loginReportFile()): Map<string, string> {
   if (!existsSync(file)) return new Map();
+  if (!lstatSync(file).isFile()) throw new Error('File tài khoản không hợp lệ.');
   const result = new Map<string, string>();
   for (const line of readFileSync(file, 'utf8').split(/\r?\n/)) {
     const cells = line.split('|').map(c => c.trim().replace(/^`|`$/g, ''));
@@ -724,6 +725,66 @@ function block(source: string, name: string, checksum: string) {
 const safeguards = `SET LOCAL search_path=pg_catalog; SET LOCAL row_security=off;
   SET LOCAL lock_timeout='5s'; SET LOCAL statement_timeout='90s'; SET LOCAL DateStyle='ISO, YMD'`;
 
+// A lost COMMIT acknowledgement can leave several .tmp files. Trust neither
+// their ordering nor their Markdown. Rebuild only from passwords verified by DB.
+async function pendingReport(db: Client) {
+  const file = loginReportFile();
+  const candidates = readdirSync(dirname(file)).filter(name =>
+    name.startsWith(basename(file)+'.') && /^[a-f0-9-]{36}\.tmp$/.test(name.slice(basename(file).length+1)));
+  if (!candidates.length) return;
+  const current = existingReportPasswords();
+  const staged = candidates.map(name => existingReportPasswords(resolve(dirname(file),name)));
+  const accounts: ReportAccount[] = [];
+  let recovered = false;
+  for (const account of PRODUCTION_ACCOUNTS) {
+    const table = account.kind === 'Admin' ? 'Staff' : 'Customer';
+    const {rows:[row]} = await db.query('SELECT "passwordHash" FROM public."'+table+'" WHERE email=$1',[account.email]);
+    if (!row) continue;
+    const previous = current.get(account.email);
+    const valid = (value?:string) => value && row.passwordHash && verifyPassword(value,row.passwordHash);
+    let password = valid(previous) ? previous : undefined;
+    if (!password) {
+      password = staged.map(values => values.get(account.email)).find(valid);
+      if (password) recovered = true;
+    }
+    accounts.push({...account,password:password ?? null});
+  }
+  if (recovered) return accounts;
+  console.warn('Có file tài khoản tạm nhưng không tìm thấy mật khẩu mới khớp DB. Giữ nguyên để đối chiếu.');
+}
+
+async function checkRestore(db:Client, indexes:string, plan:SyncPlan) {
+  const saved = await verifyBackup();
+  const stage = requiredDirectory('DOPMART_RESTORE_MEDIA_DIR');
+  if (stage === realpathSync(resolve(requiredDirectory('DOPMART_ARCHIVE_DIR'),'media')))
+    throw new Error('Cần bản media phục hồi riêng.');
+  const parsed = parseConnection(process.env.DOPMART_RESTORE_URL || '', 'DOPMART_RESTORE_URL');
+  const name = decodeURIComponent(parsed.pathname.slice(1));
+  if (!name || name === TARGET_DB_NAME) throw new Error('Cần DB phục hồi riêng, khác dopmart-production.');
+  const candidate = dbClient(parsed.href);
+  try {
+    await candidate.connect();
+    await candidate.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+    await candidate.query(safeguards);
+    const state = await stateOf(candidate,name);
+    const zone = (await candidate.query('SHOW TimeZone')).rows[0].TimeZone;
+    if (state.marker !== PROD_MARKER || state.other_connections || !['UTC','Etc/UTC'].includes(zone))
+      throw new Error('Kiểm tra marker, UTC và kết nối khác trên DB phục hồi.');
+    const shape = await inspectSchema(candidate,indexes);
+    await compareBackup(candidate,shape,saved,'DB phục hồi');
+    await reconcile(candidate,shape.cards,shape.costAdjustments);
+    await verifyMedia(saved.media,stage);
+    await compareBackup(db,plan.shape,saved,'DB nguồn');
+    await verifyMedia(saved.media);
+    for (const conn of [candidate,db]) {
+      await conn.query('SELECT pg_stat_clear_snapshot()');
+      const sessions = await conn.query('SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND pid<>pg_backend_pid()');
+      if (sessions.rowCount) throw new Error('Có kết nối khác. Dừng chuyển DB.');
+    }
+    console.log('DB nguồn, DB phục hồi và media khớp mốc backup. Chỉ đối chiếu, chưa chuyển DB.');
+  } finally { await candidate.end(); }
+}
+
 async function syncExistingProduction(db: Client, ddl: string, dml: string, target: ProductionTarget, oid: string) {
   const indexes = performanceIndexSql(ddl);
   additiveColumnSql(ddl);
@@ -735,13 +796,28 @@ async function syncExistingProduction(db: Client, ddl: string, dml: string, targ
     'e98f0986a1fe930ffd1cbe95d8c62783f39e03021e3068c7bedea9376c0e101d');
   console.log('1/4 Kiểm tra chỉ đọc %s:%s/%s (OID %s)',target.host,target.port,target.dbName,oid);
   await db.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+  const backupOnly = process.argv.includes('--backup');
+  const recover = process.argv.includes('--recover-report');
   let plan: SyncPlan;
   try {
     await db.query(safeguards);
     plan = await planSync(db,indexes,oid);
+    const pending = await pendingReport(db);
+    if (recover) {
+      if (!pending || plan.staffChanged || plan.connections)
+        throw new Error('Không có báo cáo phù hợp hoặc tài khoản/kết nối chưa sẵn sàng.');
+    } else if (pending) {
+      const warning = 'File tài khoản chưa cập nhật sau COMMIT. Chạy npm run db:accounts:recover để đối chiếu và xuất lại.';
+      if (!backupOnly) throw new Error(warning);
+      console.warn(warning);
+    }
+    if (process.argv.includes('--restore-check')) {
+      if (plan.connections) throw new Error('Dừng API và đóng kết nối trước khi đối chiếu.');
+      return await checkRestore(db,indexes,plan);
+    }
   } finally { await db.query('ROLLBACK'); }
   console.log('Schema thẻ: %s; bảng giá vốn: %s. Đối soát kho, đơn hàng và thẻ đạt. Kết nối khác: %d.',plan.shape.cards,plan.shape.costAdjustments,plan.connections);
-  if (!plan.steps.length) {
+  if (!backupOnly && !recover && !plan.steps.length) {
     console.log('DB đã khớp. Không cần nâng cấp, không ghi dữ liệu.');
     return;
   }
@@ -752,9 +828,11 @@ async function syncExistingProduction(db: Client, ddl: string, dml: string, targ
     return;
   }
   if (plan.connections) throw new Error('Dừng API, worker và đóng các kết nối khác trước khi nâng cấp.');
-  await confirmSync();
-  ensureSetupClient();
-  const priorPasswords = plan.staffChanged ? existingReportPasswords() : new Map<string,string>();
+  if (!backupOnly && !recover) {
+    await confirmSync();
+    ensureSetupClient();
+  }
+  const priorPasswords = !backupOnly && plan.staffChanged ? existingReportPasswords() : new Map<string,string>();
   const accounts: ReportAccount[] = [];
   let report: LoginReport | undefined;
   let committed = false, commitAttempted = false;
@@ -766,8 +844,22 @@ async function syncExistingProduction(db: Client, ddl: string, dml: string, targ
     await db.query('LOCK TABLE '+tables+' IN SHARE ROW EXCLUSIVE MODE NOWAIT');
     const locked = await planSync(db,indexes,oid);
     if (!isDeepStrictEqual(plan,locked)) throw new Error('Dữ liệu hoặc kết nối đã thay đổi trong khi chờ duyệt. Chạy lại để kiểm tra.');
+    if (recover) {
+      const verified = await pendingReport(db);
+      if (!verified) throw new Error('Báo cáo tạm đã thay đổi.');
+      const replacement = createProductionLoginReport(TARGET_DB_NAME, verified);
+      replacement.stage();
+      replacement.archiveExisting('recovery-' + randomUUID());
+      replacement.publish();
+      await db.query('ROLLBACK');
+      return;
+    }
     console.log('2/4 Sao lưu và kiểm tra archive');
-    await backup(db,target.url,oid,plan.shape.tables);
+    await backup(db,target.url,oid,plan.shape);
+    if (backupOnly) {
+      await db.query('ROLLBACK');
+      return;
+    }
     console.log('3/4 Nâng cấp trong một giao dịch');
     await db.query('SET LOCAL search_path=public');
     await migrate(db,plan.shape,cardDdl,costAdjustmentDdl);
@@ -837,13 +929,19 @@ async function syncExistingProduction(db: Client, ddl: string, dml: string, targ
 }
 
 async function main() {
+  const args = process.argv.slice(2);
+  if (args.length === 1 && args[0] === '--verify-backup') {
+    await verifyBackup();
+    return;
+  }
+  if (args.some(a=>/^--(backup|restore-check|verify-backup|recover-report)/.test(a)) && !args.includes('--sync'))
+    throw new Error('Tùy chọn backup/phục hồi không hợp lệ.');
   const explicit = validateResetConfirmation();
   const sync = process.argv.includes('--sync');
   if (sync && (explicit || process.argv.filter(a => a === '--sync').length > 1))
     throw new Error('Không kết hợp --sync với reset hoặc lặp --sync.');
-  const args = process.argv.slice(2);
-  if (sync && (args.length>2 || args.some(a=>!['--sync','--check'].includes(a))))
-    throw new Error('Tham số sync không hợp lệ. Chỉ dùng --check để xem trước.');
+  if (sync && (args.length>2 || args.some(a=>!['--sync','--check','--backup','--restore-check','--recover-report'].includes(a))))
+    throw new Error('Tham số sync không hợp lệ. Không kết hợp nhiều chế độ.');
   if (!sync && args.some(a=>a.startsWith('--check') || a.startsWith('--confirm-sync') || a.startsWith('--sync')))
     throw new Error('Tùy chọn kiểm tra chỉ dùng với db:sync:production.');
   const file = existsSync(resolve('.env')) ? readDatabaseEnv() : readDatabaseEnv(resolve('..', '..'));

@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const { Client } = require('pg');
 const fault = process.env.RESET_FIXTURE_FAULT;
 const query = Client.prototype.query;
-let renames = 0;
+let renames = 0, syncing = false;
 
 Client.prototype.query = async function (sql, ...args) {
   if (renames === 2 && fault === 'unknown' && String(sql).startsWith('SELECT datname, oid'))
@@ -23,7 +23,10 @@ Client.prototype.query = async function (sql, ...args) {
       throw error;
     } finally { await blocker.end(); }
   }
+  if (syncing && sql === 'COMMIT' && fault === 'sync-rejected') throw new Error('simulated rejection before COMMIT');
   const result = await query.call(this, sql, ...args);
+  if (String(sql).includes('SET CONSTRAINTS ALL IMMEDIATE')) syncing = true;
+  if (syncing && sql === 'COMMIT' && fault === 'sync-lost') throw new Error('simulated lost sync COMMIT');
   if (rename) renames++;
   if (sql === 'COMMIT' && renames) {
     console.error('committed renames', renames);
@@ -32,12 +35,12 @@ Client.prototype.query = async function (sql, ...args) {
   return result;
 };
 
-if (fault === 'publish' || fault === 'profile') {
+if (['publish','sync-publish'].includes(fault) || fault === 'profile') {
   const rename = fs.renameSync;
   fs.renameSync = (src, dest) => {
     if (fault === 'profile' && dest === require('node:path').resolve('../..', '.env'))
       throw new Error('simulated root profile failure');
-    if (fault === 'publish' && String(dest).endsWith('PROD_LOGIN_ACCOUNTS.generated.md')) throw new Error('simulated publish failure');
+    if (['publish','sync-publish'].includes(fault) && String(dest).endsWith('PROD_LOGIN_ACCOUNTS.generated.md')) throw new Error('simulated publish failure');
     return rename(src, dest);
   };
   require('node:module').syncBuiltinESMExports();
