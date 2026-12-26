@@ -9,7 +9,7 @@ const guestRows=[{id:sku+':'+unit,productId:sku,unitId:unit,unitName:'Lon',unitP
 const getGuest=(page:Page)=>page.evaluate(()=>JSON.parse(localStorage.getItem('dop_remote_guest_cart')??'[]'));
 type Mode='committed'|'not-committed'|'cancelled'|'rejected';
 async function fixture(page:Page,mode:Mode) {
- const state={cart:[row(product,3,unit),row(account,1)],guestPosts:[] as any[],guestQuotes:[] as any[],orders:[] as string[],cartWrites:[] as any[],transferFailure:'' as 'before'|'after'|'',stock:40};
+ const state={cart:[row(product,3,unit),row(account,1)],guestPosts:[] as any[],guestQuotes:[] as any[],orders:[] as string[],cartWrites:[] as any[],transferFailure:'' as 'before'|'after'|'',stock:40,guestStatus:'pending',statusKeys:[] as string[]};
  await page.addInitScript(rows=>{
   if(!sessionStorage.getItem('guest-recovery-init')){
    sessionStorage.setItem('guest-recovery-init','yes');
@@ -46,6 +46,10 @@ async function fixture(page:Page,mode:Mode) {
    if(mode==='rejected')return route.fulfill({status:409,json:{code:'INSUFFICIENT_STOCK',message:'Có món đã hết hoặc không đủ hàng.'}});
    if(!state.orders.length)state.orders.push('guest-order-qa');
    json={id:'guest-order-qa',total:24000,status:mode==='cancelled'?'cancelled':'pending',method:'pickup'};
+  }
+  if(path==='/api/commerce/guest/status'){
+   const b=route.request().postDataJSON();state.statusKeys.push(b.key);
+   json={id:'guest-order-qa',total:24000,status:state.guestStatus,method:'pickup'};
   }
   await route.fulfill({json});
  });
@@ -177,4 +181,25 @@ test('ordinary V1 guest login still merges once and reviews existing account car
  expect(s.cart.find(x=>x.productId===accountOnly)?.quantity).toBe(1);
  expect(await getGuest(page)).toEqual([]);
  expect(s.guestPosts).toHaveLength(0);
+});
+
+test('V1 recovered receipt retains status capability after login and reload; cancellation never shows COD',async({page})=>{
+ const s=await fixture(page,'committed');
+ await page.goto('/checkout?ui=v1');
+ await page.getByRole('button',{name:'Xác nhận đặt hàng',exact:true}).click();
+ await expect(page.getByText('Chưa xác nhận được kết quả.',{exact:false})).toBeVisible();
+ await signIn(page);
+ await page.getByRole('button',{name:'Kiểm tra lại đơn',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Đã nhận đơn của bạn!'})).toBeVisible();
+ const key=s.guestPosts[0].key;
+ await expect.poll(()=>s.statusKeys.includes(key)).toBe(true);
+ await page.reload();
+ await expect(page.getByRole('heading',{name:'Đã nhận đơn của bạn!'})).toBeVisible();
+ s.guestStatus='cancelled';
+ await page.getByRole('button',{name:'Kiểm tra trạng thái',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Đơn đã bị hủy'})).toBeVisible();
+ await expect(page.getByText('Tổng thanh toán khi nhận:',{exact:false})).toHaveCount(0);
+ expect(s.guestPosts).toHaveLength(2);expect(s.cartWrites).toHaveLength(0);
+ expect(s.statusKeys.every(k=>k===key)).toBe(true);
+ expect((await getGuest(page)).map((r:any)=>[r.productId,r.qty,r.checked])).toEqual([[other,1,false]]);
 });

@@ -11,7 +11,7 @@ type Body={key:string;recipient:string;phone:string;address:string;expectedTotal
 function order(body:Body,status='pending'){return {id:orderId,checkoutKey:body.key,createdAt:'2026-12-24T08:00:00Z',status,total:body.expectedTotal,
   recipient:body.recipient,phone:body.phone,address:body.address,payment:'cod',subtotal:body.expectedTotal,items:[{productId:product.id,quantity:4,unitId:'single',unitName:'Lon',unitPrice:12500}]};}
 async function setup(page:Page, failure:'before'|'after'|'none'='none', stockConflict=false){
- const state={calls:[] as Body[],orders:[] as ReturnType<typeof order>[],cart:stockConflict?[{...line,unitId:'pack',unitName:'Lốc 6 lon',unitMultiplier:6,unitPrice:70700,quantity:7,availableUnitStock:7},line]:[line],ordersUnavailable:false,cartUnavailable:false,customer:owner};
+ const state={calls:[] as Body[],orders:[] as ReturnType<typeof order>[],cart:stockConflict?[{...line,unitId:'pack',unitName:'Lốc 6 lon',unitMultiplier:6,unitPrice:70700,quantity:7,availableUnitStock:7},line]:[line],ordersUnavailable:false,cartUnavailable:false,customer:owner,historyKeys:[] as string[]};
  await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','fixture-recovery'));
  await page.route('**/'+product.imagePath,route=>route.fulfill({path:fileURLToPath(new URL('../../../api/'+product.imagePath,import.meta.url))}));
  await page.route('**/api/**',async route=>{
@@ -27,7 +27,12 @@ async function setup(page:Page, failure:'before'|'after'|'none'='none', stockCon
    if(path==='/api/commerce/addresses')json=[];
    if(path==='/api/commerce/orders'){
      if(state.ordersUnavailable)return route.fulfill({status:503,json:{message:'QA history unavailable'}});
-     json=state.orders;
+     const params=new URL(route.request().url()).searchParams;
+     const key=params.get('checkoutKey');
+     if(key)state.historyKeys.push(key);
+     const id=params.get('id');
+     const matches=state.orders.filter(o=>!key||o.checkoutKey===key).filter(o=>!id||o.id===id);
+     json=key||id?matches:matches.slice(-20);
    }
    if(path==='/api/commerce/quote')json={subtotal:50000,shippingFee:0,discount:0,merchandiseDiscount:0,shippingDiscount:0,total:50000,amountDue:50000,prepaid:{balance:0,eligible:50000,applied:0,remaining:0},reviewToken:'original'};
    if(path==='/api/commerce/checkout'){
@@ -76,6 +81,16 @@ test('V1 finds already-committed order after lost response and reload without an
  expect(state.orders).toHaveLength(1);await page.reload();
  await expect(page).toHaveURL(/\/orders\?order=qa-previous-order/);
  expect(state.calls).toHaveLength(1);expect(await page.evaluate(k=>sessionStorage.getItem(k),marker)).toBeNull();
+});
+test('V1 exact-key recovery finds an older committed order outside the first history page',async({page})=>{
+ const state=await setup(page,'after');await page.goto('/checkout?ui=v1');await delivery(page);
+ await confirm(page).click();await expect(page.getByText('Chưa xác nhận được đơn hàng.',{exact:false})).toBeVisible();
+ const key=state.calls[0].key;
+ for(let i=0;i<125;i++)state.orders.push({...order({key:'newer-'+i,recipient:'QA',phone:'0900000000',address:'Bàn 1',expectedTotal:50000}),id:'newer-order-'+i});
+ await page.reload();
+ await expect(page).toHaveURL(/\/orders\?order=qa-previous-order/);
+ expect(state.historyKeys).toContain(key);expect(state.calls).toHaveLength(1);
+ expect(await page.evaluate(k=>sessionStorage.getItem(k),marker)).toBeNull();
 });
 test('V1 blocks new submission on history failure, then recovers with same key',async({page})=>{
  const state=await setup(page,'before');await page.setViewportSize({width:375,height:812});
