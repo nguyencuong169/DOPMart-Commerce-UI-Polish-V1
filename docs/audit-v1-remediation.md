@@ -4,7 +4,7 @@ Base 00da7e1a. Changes apply to shared API queries, fixtures and CI. No product 
 
 ## Upgrade
 
-For fresh databases use prisma/ddl.sql via the guarded demo setup in apps/api. For existing databases take a backup, rehearse on a copy and run apps/api/prisma/product-unit-bounds.sql once using a PostgreSQL client that stops on errors. Review ProductUnit rows with price below zero or multiplier below one. The script rejects invalid data and makes no price corrections. Lock timeout is five seconds. If validation is interrupted, inspect the constraints and rerun. Verify both constraints are validated, price zero and multiplier one remain valid, and writes outside these limits fail with 23514. No DML is needed. Rolling back the application does not require removing the constraints.
+For existing databases, follow the [database workflow](database-workflow.md#kiem-tra). Sync checks ProductUnit prices and multipliers and adds missing bounds in its transaction. Invalid data stops the upgrade. No manual SQL is required.
 
 ## Acceptance
 

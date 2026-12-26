@@ -1,4 +1,84 @@
-# Khởi tạo database DOP Mart
+# DOP Mart · Chạy trên Windows
+
+Mở Terminal trong VS Code ở thư mục gốc. **Chọn một việc. Không chạy lần lượt cả ba lệnh.**
+
+| Cần làm gì? | Lệnh |
+|---|---|
+| Mở API, Admin và Storefront trên máy phát triển đã cài đặt | `npm run dev` |
+| Nâng cấp DB cửa hàng, giữ dữ liệu | `npm run db:sync:production` |
+| Dựng lại dữ liệu demo, chấp nhận xóa DB demo trong schema public | `npm run db:setup` |
+
+Chỉ đổi giao diện thì không cần chạy lệnh DB. Máy mới xem [thiết lập Windows](../SETUP_AND_TEST_GUIDE.md). Nếu cần thêm V43, thay lệnh dev bằng `npm run dev:all:v43`. Nếu chưa chắc API đang dùng DB nào, xem `npm run db:status` trước khi mở ứng dụng.
+
+<a id="kiem-tra"></a>
+## Nâng cấp DB cửa hàng
+
+**Chuẩn bị một lần.** Máy có Node 22.18+, PostgreSQL 16+, các phụ thuộc đã cài bằng `npm ci` và công cụ pg_dump, pg_restore tương thích server. Windows tự tìm trong Program Files/PostgreSQL, sau đó dùng PATH. Với bản cài riêng, cấu hình PG_DUMP_PATH và PG_RESTORE_PATH trong môi trường API. Chọn ổ đủ chỗ và cấp quyền riêng cho thư mục backup.
+
+1. Kiểm tra `DATABASE_URL_PRODUCTION` trong `apps/api/.env` trỏ đến đúng máy, cổng, DB `dopmart-production`, schema public và role sở hữu DB. Kiểm tra cả cấu hình trong terminal. Đích của sync có thể khác DB hiện tại của API. Dừng API, watcher, worker và các kết nối tới DB trước khi nâng cấp.
+2. Chạy **`npm run db:sync:production`**. Đọc dòng đích và danh sách thay đổi. Nếu DB đã khớp, lệnh kết thúc. Nếu chỉ muốn xem, nhấn Enter để hủy. Có thể kiểm tra khi API đang mở bằng `npm run db:sync:production -- --check` mà không ghi DB.
+3. Khi đúng đích và đã duyệt thay đổi, nhập chính xác **`SYNC dopmart-production`**. Chương trình kiểm tra lại dữ liệu, tạo và kiểm tra backup, nâng cấp rồi đối soát trong cùng giao dịch trước COMMIT. Không cần tải preflight riêng, chạy SQL tay hoặc chạy seed.
+4. Khi báo thành công, lưu bản sao archive cùng checksum sang nơi bảo mật độc lập. Kiểm tra profile API, mở lại các dịch vụ cùng phiên bản, kiểm tra đăng nhập, đơn, tồn và thẻ. Nếu đang dùng bản build, triển khai bản build đã kiểm thử.
+
+**Nếu gặp lỗi, dừng tại đó.** Không thử lệnh reset. Giữ log đã che bí mật, đường dẫn backup và file tài khoản. Trường hợp thiếu cột lẻ, sai định nghĩa index hoặc lệch tồn, cần kiểm tra nguồn dữ liệu trước khi chạy tiếp.
+
+<details>
+<summary>Phạm vi tự động và các trường hợp bị chặn</summary>
+
+- Chỉ DB production đã có marker, UTF-8, UTC, không có schema riêng, không ở chế độ standby. Không tạo DB, đổi profile hay tự đóng kết nối. Chế độ kiểm tra chỉ đọc. Nếu có thay đổi cần áp dụng, terminal phải xác nhận, không có cờ tự bỏ qua xác nhận.
+- Kiểm cấu trúc 44 bảng theo catalog chuẩn. Chỉ cho phép thiếu các đối tượng được hỗ trợ. Bổ sung CHECK giá và hệ số ProductUnit nếu dữ liệu hợp lệ. Nếu hoàn toàn chưa có thẻ, tạo khối thẻ và đặt prepaidAmount đơn cũ bằng 0. Với cấu trúc 7db632a2, thêm 6 cột, thay 2 CHECK, cấp 24 giờ cho yêu cầu chờ và đặt lại mốc link thẻ chưa nhận. Schema hiện hành bỏ qua bước này. Trạng thái dở dang dừng để rà soát.
+- Thêm snapshot chia món đơn nhóm, 15 index và khối `OrderCostAdjustment` (chỉ khi thiếu toàn bộ, gồm 2 index riêng) từ DDL. Sổ điều chỉnh giá vốn mới rỗng; sổ đã tồn tại phải đúng cấu trúc, đối soát và giữ nguyên bút toán. Không suy diễn/backfill chi phí lịch sử. Tạo hoặc sửa tên 4 Staff chuẩn nếu cần, giữ mật khẩu cũ. ID, email, vai trò, trạng thái khóa hoặc hash thiếu gây xung đột. Giữ file `PROD_LOGIN_ACCOUNTS.generated.md` và các bản lưu riêng tư. File chỉ được công bố lại khi có thay đổi Staff.
+- Thêm gói thiếu, giữ giá hiện có. Hai gói nháp seed 200k và 300k có thể được mở khi không có log Admin tắt và không có gói đang mở cùng mệnh giá. Không phát hành thẻ, sửa số dư hoặc nạp lại catalog.
+- Đối soát tồn vật lý theo StockMovement, phiếu nhập theo hệ số, giữ hàng theo từng phần đơn và quy cách lúc bán. So sánh tổng đơn, từng thẻ, ISSUE, DEBIT, REFUND và REVERSAL. So dấu dữ liệu của các bảng trước và sau, kiểm riêng thay đổi Staff, gói và cột mới.
+- Nếu phải viết migration khác, thay đổi schema phải được kiểm thử trên bản sao với DDL, Prisma và hợp đồng catalog khớp nhau. Không chạy DDL/DML tổng trên DB đang vận hành. Đây là nâng cấp schema ứng dụng, không đổi major PostgreSQL.
+
+</details>
+
+<details>
+<summary>Backup và xử lý khi nâng cấp lỗi</summary>
+
+- Mặc định ở `%USERPROFILE%\\DOPMart-backups` theo thời điểm, có thể đặt `DOPMART_BACKUP_DIR` là đường dẫn tuyệt đối ngoài Git. Mỗi lần nâng cấp dùng thư mục mới, không tự xóa bản cũ. Bảo vệ thư mục bằng quyền hệ điều hành. Backup nằm trên máy chạy lệnh.
+- Khi có thay đổi, chương trình khóa ghi bảng, lấy bản dump custom từ đúng snapshot trước thay đổi, kiểm danh mục, đọc giải nén toàn bộ archive bằng pg_restore và ghi SHA-256. File .partial chưa đạt. Kiểm tra archive không thay cho diễn tập phục hồi thật trên cluster riêng. Tự bảo quản role, quyền, cấu hình, secret và uploads ngoài DB.
+- Lỗi trước COMMIT sẽ hủy giao dịch. Nếu mất phản hồi COMMIT hoặc DB đã commit mà công bố file tài khoản lỗi, kiểm tra lại bằng chế độ chỉ đọc và giữ file tạm. Không chạy lại mù.
+- Phục hồi khi chưa có ghi mới cần DB trống riêng cùng chủ, quyền và locale. Kiểm checksum, dùng pg_restore với `--single-transaction --exit-on-error` vào DB đó, đối soát với mốc cũ trước khi chuyển kết nối hoặc đổi tên và khôi phục bản ứng dụng cũ. Giữ nguyên DB lỗi. Nếu đã có ghi mới, cô lập hai bản để đối soát phát sinh trước khi chuyển. Không tự trả lại dump cũ hoặc phát lại ledger.
+
+</details>
+
+<details>
+<summary>Đổi cấu hình kết nối · chỉ khi chủ động đổi môi trường</summary>
+
+Trong `apps/api/.env`, kiểm tra `DATABASE_URL_LOCAL` và `DATABASE_URL_PRODUCTION`. Chọn một trong `npm run db:local` hoặc `npm run db:prod` để lưu profile. Xác nhận bằng `npm run db:status` rồi khởi động lại API. Hai lệnh chọn profile thay đổi file cấu hình. Không dùng để kiểm tra hoặc nâng cấp. Không commit thông tin đăng nhập.
+
+</details>
+
+<details>
+<summary>Dành cho phát triển · quy ước schema và xuất catalog</summary>
+
+## Quy ước thay đổi schema
+
+Giữ baseline tạo mới trong `apps/api/prisma/ddl.sql` đồng bộ với `schema.prisma`. Dữ liệu demo ở `dml.sql`. Trên DB demo dùng một lần, kiểm tra Prisma diff rỗng sau khi dựng lại. Kiểm tra thêm CHECK và index có điều kiện trên PostgreSQL. Với DB đang vận hành, DBA phải đối chiếu thay đổi và duyệt riêng từng bước bổ sung. Không chạy toàn bộ DDL hoặc DML trên DB đang vận hành.
+
+## Trích bản đối chiếu từ DB chuẩn (chỉ đọc)
+
+Giữ nguyên `DATABASE_URL` và volume ảnh trên máy đang chạy API danh mục. Storefront (5173), Admin (5174) và V43 (5175) đều gọi cùng Nest API (3000). Khởi động bằng `npm run dev:all:v43` không ghi DB hay đồng bộ ảnh. Không chạy `db:setup` trên DB chuẩn.
+
+Chạy trên host có đúng kết nối hiện tại của API (biến môi trường host hoặc `apps/api/.env`):
+
+```sh
+npm run db:extract:catalog -w @dopmart/api
+```
+
+Cần `pg_dump` cùng major version hoặc mới hơn PostgreSQL server, trong PATH hoặc trỏ `PG_DUMP_PATH` tới executable. Lệnh dùng snapshot PostgreSQL chỉ đọc và xuất hai file trong `apps/api/prisma/catalog-baseline.generated/` (Git ignore):
+
+- `ddl.sql`: schema của các bảng Prisma, không kèm quyền/owner.
+- `dml-catalog.sql`: danh mục, sản phẩm, tồn kho, tất cả quy cách, combo/thành phần và voucher. Chỉ lưu đường dẫn ảnh; không chứa file ảnh, user/admin, mật khẩu, token, đơn hàng hay chứng từ kho. Số giữ hàng và suất combo đã sử dụng được đưa về 0 **trong bản xuất**, vì bản demo không mang theo các đơn của cửa hàng. Không thay đổi nguồn.
+
+Xem diff với DDL đã commit và kiểm tra tương thích `schema.prisma` trước khi cập nhật baseline chung. Không commit bản xuất chứa giá vốn/dữ liệu kinh doanh nếu chưa duyệt; không ghi đè các file đã theo dõi bằng một dump chưa kiểm thử. Script từ chối ghi đè thư mục export cũ; lưu riêng bản đó trước khi xuất lại. Để chạy clone trên máy khác, cấp volume ảnh có đúng các path mà DB đã lưu.
+
+</details>
+
+<details>
+<summary>Chỉ cho DB demo · xóa dữ liệu kiểm thử</summary>
 
 ## Reset demo đầy đủ bằng một lệnh
 
@@ -32,36 +112,27 @@ psql -X -v ON_ERROR_STOP=1 --single-transaction -d dopmart_demo -f apps/api/pris
 
 Tùy chọn này không tạo mật khẩu hoặc Prisma Client. Nếu cần môi trường demo đầy đủ chỉ dùng `npm run db:setup` như trên.
 
-## Trích bản đối chiếu từ DB chuẩn (chỉ đọc)
+</details>
 
-Giữ nguyên `DATABASE_URL` và volume ảnh trên máy đang chạy API danh mục. Storefront (5173), Admin (5174) và V43 (5175) đều gọi cùng Nest API (3000). Khởi động bằng `npm run dev:all:v43` không ghi DB hay đồng bộ ảnh. Không chạy `db:setup` trên DB chuẩn.
+<details>
+<summary>Chỉ khi khởi tạo mới hoặc đã duyệt thay toàn bộ DB production</summary>
 
-Chạy trên host có đúng kết nối hiện tại của API (biến môi trường host hoặc `apps/api/.env`):
+## Thay toàn bộ dữ liệu production · chỉ dành cho DBA
 
-```sh
-npm run db:extract:catalog -w @dopmart/api
-```
+Lệnh reset chỉ còn trong workspace API để tránh nhầm với sync ở thư mục gốc. Không dùng để nâng cấp hoặc sửa lỗi.
 
-Cần `pg_dump` cùng major version hoặc mới hơn PostgreSQL server, trong PATH hoặc trỏ `PG_DUMP_PATH` tới executable. Lệnh dùng snapshot PostgreSQL chỉ đọc và xuất hai file trong `apps/api/prisma/catalog-baseline.generated/` (Git ignore):
-
-- `ddl.sql`: schema của các bảng Prisma, không kèm quyền/owner.
-- `dml-catalog.sql`: danh mục, sản phẩm, tồn kho, tất cả quy cách, combo/thành phần và voucher. Chỉ lưu đường dẫn ảnh; không chứa file ảnh, user/admin, mật khẩu, token, đơn hàng hay chứng từ kho. Số giữ hàng và suất combo đã sử dụng được đưa về 0 **trong bản xuất**, vì bản demo không mang theo các đơn của cửa hàng. Không thay đổi nguồn.
-
-Xem diff với DDL đã commit và kiểm tra tương thích `schema.prisma` trước khi cập nhật baseline chung. Không commit bản xuất chứa giá vốn/dữ liệu kinh doanh nếu chưa duyệt; không ghi đè các file đã theo dõi bằng một dump chưa kiểm thử. Script từ chối ghi đè thư mục export cũ; lưu riêng bản đó trước khi xuất lại. Để chạy clone trên máy khác, cấp volume ảnh có đúng các path mà DB đã lưu.
-
-## Reset production từ baseline chuẩn bằng một lệnh
-
-Dừng API, đóng cửa sổ Query Tool/kết nối tới production và tạo bản sao độc lập nếu cần lưu trữ lâu dài. Cấu hình `DATABASE_URL_PRODUCTION` trỏ đúng `dopmart-production`; nếu role ứng dụng thiếu quyền CREATEDB/đổi tên DB, dùng `DATABASE_ADMIN_URL` trỏ maintenance database `postgres` cùng host/port.
+Dừng API và đóng các kết nối production. Tạo và thử khôi phục bản sao độc lập trước khi thay DB đang có dữ liệu. Cấu hình `DATABASE_URL_PRODUCTION` trỏ đúng `dopmart-production`; nếu role ứng dụng thiếu quyền CREATEDB/đổi tên DB, dùng `DATABASE_ADMIN_URL` trỏ maintenance database `postgres` cùng host/port.
 
 ```powershell
-npm run db:seed:production
+npm run db:seed:production -w @dopmart/api
 ```
 
-- DB trống/chưa tồn tại: tạo baseline từ `ddl.sql` + `dml.production.sql`. Bộ đã duyệt: 16 SKU, 17 quy cách, 66 đơn vị vật lý và phiếu PN-PROD-OPENING-01. Chạy `npm run db:status` để kiểm tra kết nối thực tế trước khi khởi động lại API.
+- DB trống/chưa tồn tại: tạo baseline từ `ddl.sql` + `dml.production.sql`. Bộ đã duyệt gồm 16 SKU, 17 quy cách, 66 đơn vị vật lý và phiếu PN-PROD-OPENING-01. Chạy `npm run db:status` để kiểm tra kết nối thực tế trước khi khởi động lại API.
 - DB có dữ liệu và đúng marker production: terminal yêu cầu nhập chính xác `RESET dopmart-production`. DB chuẩn bị phải nạp và đối soát thành công trước khi đổi tên hai DB trong một transaction. DB cũ được giữ nguyên dưới tên backup có timestamp; DB mới mang tên production. Không xóa DB cũ, không ngắt kết nối của người khác. Nếu hủy, nạp thất bại hoặc đổi tên thất bại, DB cũ vẫn dùng được. Nếu cần khôi phục sau khi đã xác nhận thành công, DBA dừng API, giữ DB mới bằng cách đổi tên nó riêng rồi đổi tên backup về `dopmart-production`.
 - Lệnh tự tạo mật khẩu seed, lưu file tài khoản mới (file cũ được lưu riêng nếu có), và cố định profile production trong .env của API (đồng bộ .env ở gốc nếu có). Cấu hình chạy API, Prisma và PostgreSQL LISTEN/NOTIFY dùng chung profile; biến terminal cũ cùng server không thể làm API quay lại DB local. Không cần gọi thêm `db:prod`. Chỉ dùng `db:prod`/ `db:local` khi muốn đổi profile mà không reset dữ liệu.
 - **Reset là thay toàn bộ dữ liệu hoạt động**, bao gồm tài khoản, đơn hàng, tồn phát sinh, voucher/thẻ trả trước, gian hàng và Rao vặt, theo baseline production đã commit, không phải lệnh nâng cấp DB vận hành.
 
-## Thay đổi schema
 
-Không tạo migration hay script SQL rời. Mọi thay đổi schema nằm trong `apps/api/prisma/ddl.sql`, dữ liệu mẫu trong `apps/api/prisma/dml.sql`, và phải khớp `schema.prisma`. Kiểm tra bằng `npx prisma migrate diff --from-url <DB demo> --to-schema-datamodel prisma/schema.prisma --script` sau `db:setup`; kết quả phải là "empty migration". Không chạy `db:setup` trên DB đang vận hành; việc nâng cấp DB đó do DBA thực hiện từ chênh lệch của `ddl.sql`.
+Bản baseline có 4 tài khoản nhân viên, 3 khách và 5 gói thẻ. DB lưu tên backup cùng cluster không thay thế bản sao độc lập. Bảo vệ file tài khoản và đổi mật khẩu khi bàn giao. Nếu cần thay DB, role bảo trì cần quyền tạo và đổi tên DB. Cấu hình bí mật ngoài Git và gỡ quyền bảo trì khỏi cấu hình sau khi hoàn thành.
+
+</details>

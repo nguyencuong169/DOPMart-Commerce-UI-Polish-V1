@@ -1,5 +1,7 @@
 # DOP Mart
 
+**Already set up?** Run `npm run dev` for local development. For Windows setup, an uncertain target or an existing database, start with the [DOP Mart database guide](docs/database-workflow.md). Never reset a database as part of a routine pull.
+
 ## Runtime architecture
 
 Admin and Storefront use the real API. There is no runtime mock mode, mock API adapter, mock catalog, or demo-login shortcut. Demo accounts are inserted only by the explicit database DML bootstrap. Product images are stored as files on the API host; the database stores only the relative `Product.imagePath`. Combo artwork is composed from current component-product images. No generated SVG, Base64, stock-image or placeholder fallback is used.
@@ -30,35 +32,11 @@ npm ci --prefix prototypes/storefront-v43
 npm run dev:v43
 ```
 
-To start all four services after the main app setup below, run `npm run dev:all:v43`. Starting the applications does not synchronize catalog images or seed the database. Run `npm run test:v43` or `npm run build:v43` to check the prototype separately.
+To start all four services after initial setup, run `npm run dev:all:v43`. Starting the applications does not synchronize catalog images or seed the database. Run `npm run test:v43` or `npm run build:v43` to check the prototype separately.
 
-## Local demo data
+## Database operations
 
-Install Node.js 22.18+, PostgreSQL and both dependency sets (`npm ci` and `npm ci --prefix prototypes/storefront-v43`).
-Configure the local copy of `apps/api/.env` to use a **disposable** PostgreSQL database such as `dopmart_demo`, owned by the configured role, and set `JWT_SECRET`. Stop the API before resetting. If the role has CREATEDB, setup can create the database on first run. Otherwise create it once in pgAdmin.
-
-```sh
-npm run db:setup
-npm run dev:all:v43
-```
-
-`db:setup` is the only demo reset command. It replaces the recognized demo database’s public schema in one transaction, runs `ddl.sql` and `dml.sql`, verifies the fixtures, and writes new credentials to the Git-ignored `TEST_LOGIN_ACCOUNTS.generated.md`. It does not require `psql` in PATH. Do not run setup after a pull if you want to keep using the existing DB. For the V43 UI on that DB, keep the current API configuration and start with `npm run dev:all:v43`.
-
-Setup refuses an existing schema, non-local hosts and non-demo database names. It never drops data or synchronizes image files. The terminal and Git-ignored `TEST_LOGIN_ACCOUNTS.generated.md` show the demo logins.
-
-The existing API DB remains authoritative. To build a demo from it, run the read-only export on the API host first. See [database workflow](docs/database-workflow.md) for commands, exactly what is exported and how to keep API image files available.
-
-## Separate local and production pilot databases
-
-Configure `DATABASE_URL_LOCAL` and `DATABASE_URL_PRODUCTION` in `apps/api/.env` (never commit credentials). The production URL must name `dopmart-production`. When only a local `DATABASE_URL` is supplied, production setup derives the separate production database on the same loopback server.
-
-- `npm run db:local` / `npm run db:prod`: select the saved connection, then restart the API. The selected profile is saved as `DOPMART_DB_PROFILE` in the API .env; stale terminal URLs for known local/production profiles on the same server cannot override it. Unexpected targets fail closed. `npm run db:status` uses the same resolver, verifies the connected DB/schema and checks Product.createdAt without printing credentials. Environment-only deployments are unchanged; QA on a disposable database may explicitly select `DOPMART_DB_PROFILE=environment` in the test process. Start with the same `npm run dev` (or `npm run dev:all:v43`) after selecting a profile; separate profile-specific dev commands are unnecessary.
-- `npm run db:setup`: same guarded demo setup; first select the local profile. The exact `dopmart-local` name is supported with the existing disposable-demo safeguards. Remove the legacy `DOPMART_CONFIRM_LOCAL_RESET=dopmart` if using another demo name.
-- `npm run db:seed:production`: the single production bootstrap/reset command; uses `apps/api/prisma/ddl.sql` + `dml.production.sql`, generates fresh seed credentials and selects the production profile automatically. **Stop the API and close all connections to the production database first.** If the target is empty or missing, initialize it. If it is an existing recognized DOP Mart production database, enter exactly `RESET dopmart-production` when prompted. All historical orders, inventory changes, vouchers, stored-value balances, accounts and classifieds are absent from the new active DB; the old DB is retained under a unique `dopmart-production-backup-...` name. A new temporary DB is seeded and reconciled before the two names are swapped in one PostgreSQL transaction. Seed/swap failures leave the original DB intact; no connections are forcibly terminated. Do not run this command for routine schema upgrades. The archive is on the same PostgreSQL cluster, not a substitute for an independent backup. For deliberate noninteractive automation only, use `npm run db:seed:production -- --confirm-reset=dopmart-production`; the old persistent reset environment flag is refused.
-- If the application role lacks `CREATEDB`, configure `DATABASE_ADMIN_URL` in the Git-ignored `apps/api/.env` (an authorized PostgreSQL role connected to `postgres`, same host and port as `DATABASE_URL_PRODUCTION`). The script creates the missing/candidate DB with the application role as owner and seeds only via the application connection. For an existing-DB replacement, the maintenance role also needs permission to rename both DBs; the app owner must otherwise have CREATEDB. Prefer the env file to passing secrets on the command line. You may alternatively pass `--admin-url` (forwarded by `npm run db:seed:production -- --admin-url=...`). For a missing DB only, on loopback an installed `psql` may use existing noninteractive PostgreSQL credentials on the exact specified host and port. Replacement requires a valid maintenance connection. No `sudo` or schema grants are attempted. Remove the admin URL after initialization.
-- The approved production pilot contains 16 SKUs, 17 sale units, 66 physical units and the opening receipt PN-PROD-OPENING-01; 4 staff (one SUPER_ADMIN and three STORE_MANAGER: Hùng Cường, Tú Anh, Ngọc Ánh) and 3 customer accounts, no demo orders, promotions or combos; five prepaid plans available for purchase (100k, 200k, 300k, 500k and 1,000k). Initial randomly generated passwords are written to the Git-ignored `PROD_LOGIN_ACCOUNTS.generated.md`; protect the file and change the passwords upon handover.
-
-- To update an **existing recognized production database** without resetting business data, stop the API, back up the database and credential report, then run `npm run db:sync:production` with an explicit `DATABASE_URL_PRODUCTION`. This applies the additive group-order allocation column and 15 performance indexes from the shared DDL, generates the matching Prisma Client, provisions or renames the four seed admin accounts, and adds five default prepaid gift-card denominations without overwriting existing prices. Existing passwords and roles are preserved; conflicts with non-seed identities, disabled staff or unexpected roles abort the transaction. The generated Markdown report includes new passwords and existing passwords only when the previous private report matches their current hashes. Otherwise it indicates that the password was not changed. It does not run the seed DML, reset the database or change the active profile. No separate SQL or Prisma generation command is needed. Never run the reset command for routine upgrades.
+Use the [database guide](docs/database-workflow.md) to select a profile, initialize a disposable demo, review an existing production database or plan a deliberate replacement. For an existing production database, use `npm run db:sync:production`. It checks the schema, asks before changes, backs up and reconciles. The destructive reset is available only in the API workspace. Store database credentials only on the API host. The [Windows setup guide](SETUP_AND_TEST_GUIDE.md) covers installation and application startup.
 
 ## In-app notifications
 

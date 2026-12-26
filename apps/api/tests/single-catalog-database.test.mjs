@@ -30,10 +30,12 @@ test('setup is the only public demo seed command and does not use psql', () => {
   assert.equal(main['db:setup'], 'npm run db:setup -w @dopmart/api');
   assert.equal(api['db:setup'], 'node --import tsx prisma/db-setup.ts');
   for (const scripts of [main, api]) {
-    assert.deepEqual(Object.keys(scripts).filter(name => /^db:(?:seed|upgrade|update)(?::|$)/.test(name)), ['db:seed:production']);
+    assert.deepEqual(Object.keys(scripts).filter(name => /^db:(?:seed|upgrade|update)(?::|$)/.test(name)), scripts===api ? ['db:seed:production'] : []);
     assert.equal(scripts['db:setup:production'], undefined);
   }
-  assert.equal(main['db:seed:production'], 'npm run db:seed:production -w @dopmart/api --');
+  assert.equal(main['db:seed:production'], undefined, 'destructive reset is intentionally API-only');
+  assert.equal(main['db:sync:production'], 'npm run db:sync:production -w @dopmart/api --');
+  assert.equal(api['db:sync:production'], 'node --import tsx prisma/db-setup-production.ts --sync');
   assert.equal(api['db:seed:production'], 'node --import tsx prisma/db-setup-production.ts');
   const entry = readFileSync(root('apps/api/prisma/db-setup.ts'), 'utf8');
   const target = entry.indexOf('assertDemoTarget(databaseUrl, process.env.DOPMART_CONFIRM_LOCAL_RESET)');

@@ -12,10 +12,10 @@ try {
  const q=async(sql)=>(await db.query(sql)).rows;
  const [identity]=await q("SELECT current_database() AS db,(SELECT COUNT(*) FROM pg_tables WHERE schemaname='public') AS tables");
  assert.equal(identity.db,url.pathname.slice(1));assert.equal(Number(identity.tables),0);
- const migration=readFileSync(new URL('../prisma/order-cost-adjustment.sql',import.meta.url),'utf8');
- const addition=migration.slice(migration.indexOf('CREATE TABLE'),migration.lastIndexOf('COMMIT;')).trim();
  const canonical=readFileSync(new URL('../prisma/ddl.sql',import.meta.url),'utf8');
- assert.ok(canonical.includes(addition),'migration and fresh DDL must match');
+ const addition=canonical.split('-- BEGIN ORDER_COST_ADJUSTMENT_ADDITIVE_DDL')[1]?.split('-- END ORDER_COST_ADJUSTMENT_ADDITIVE_DDL')[0]?.trim();
+ assert.ok(addition?.startsWith('CREATE TABLE \"OrderCostAdjustment\"'),'canonical migration block missing');
+ const migration='BEGIN;\n'+addition+'\nCOMMIT;';
  await db.query('BEGIN');
  await db.query(canonical.replace(addition,''));
  await db.query(readFileSync(new URL('../prisma/dml.sql',import.meta.url),'utf8'));
