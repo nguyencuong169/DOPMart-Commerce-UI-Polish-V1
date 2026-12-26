@@ -35,15 +35,23 @@ export class RateLimiter {
   };
  }
 
- // Preserve the most restrictive quota already observed from Redis, even if
- // another API process consumed the shared budget. Never allocate a new key
- // here: the caller must already have reserved a bounded local slot.
- observe(key: string, count: number, ttl: number, now = Date.now()): number {
-  const bucket = this.buckets.get(key);
-  if (!bucket) return 0;
-  bucket.count = Math.max(bucket.count, Math.min(this.limit, count));
-  bucket.until = Math.max(bucket.until, now + Math.max(1, Math.min(this.windowMs, ttl)));
-  return Math.max(0, this.limit - bucket.count);
+ // Bind the reply to this reservation. A delayed Redis result must never
+ // change a new window that happens to have the same account key.
+ reserveRedis(key: string, now: number) {
+  const local = this.takeWithResult(key, now);
+  if (!local.allowed) return null;
+  const bucket = this.buckets.get(key)!;
+  const first = bucket.count === 1;
+  const observe = (count: number, ttl: number): number => {
+   if (this.buckets.get(key) !== bucket) return 0;
+   bucket.count = Math.max(bucket.count, Math.min(this.limit, count));
+   const expires = now + Math.max(1, Math.min(this.windowMs, ttl));
+   // Another replica may have started the window much earlier. Only the
+   // opening reservation can shorten it; keep prior offline usage on reconnect.
+   bucket.until = first ? expires : Math.max(bucket.until, expires);
+   return Math.max(0, this.limit - bucket.count);
+  };
+  return { local, observe };
  }
 
  take(key: string, now = Date.now()): boolean {
@@ -294,15 +302,16 @@ export class RedisRateLimiter {
   // Keep a bounded local shadow even while Redis is healthy. A disconnect
   // must not grant another window's worth of requests on the same instance.
   const localKey = `${scope}:${identifier}`;
-  const local = this.fallback.takeWithResult(localKey, now);
-  if (!local.allowed) return local;
+  const reservation = this.fallback.reserveRedis(localKey, now);
+  if (!reservation) return { allowed: false, remaining: 0 };
+  const { local, observe } = reservation;
   if (this.client?.status === 'ready') {
    try {
     const result = await this.client.eval(TAKE_LUA, 1, this.key(scope, identifier), String(this.limit), String(this.windowMs));
     if (Array.isArray(result) && result.length === 3) {
      const [allowed, count, ttl] = result;
      if ((allowed === 0 || allowed === 1) && Number.isSafeInteger(count) && count > 0 && Number.isSafeInteger(ttl) && ttl >= 0) {
-      const remaining = this.fallback.observe(localKey, count, ttl, now);
+      const remaining = observe(count, ttl);
       return { allowed: allowed === 1, remaining: allowed === 1 ? remaining : 0 };
      }
     }

@@ -51,6 +51,18 @@ try {
  assert.deepEqual(await a.take('user','account'),{allowed:true,remaining:1});
  assert.deepEqual(await b.take('user','account'),{allowed:true,remaining:0});
  assert.deepEqual(await b.take('user','account'),{allowed:false,remaining:0});
+ // A second API joins near the end of a window started by the first.
+ // Shorten only this fixture key so the test need not wait a full minute.
+ const key='test:distributed:user:late';
+ await a.take('user','late');
+ await a.take('user','late');
+ assert.equal(await a.client.pexpire(key,600),1);
+ assert.deepEqual(await b.take('user','late'),{allowed:true,remaining:0});
+ assert.deepEqual(await b.take('user','late'),{allowed:false,remaining:0});
+ await delay(750);
+ assert.equal(await a.client.exists(key),0);
+ assert.deepEqual(await b.take('user','late'),{allowed:true,remaining:2});
+ assert.equal(await a.client.get(key),'1');
  // Failover retains the local shadow; a cannot consume three new local tokens.
  await stop();
  await until(()=>a.client.status!=='ready'&&b.client.status!=='ready','Redis disconnect');

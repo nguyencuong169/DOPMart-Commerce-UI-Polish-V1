@@ -364,3 +364,29 @@ test('Redis observed partial remote quota is retained during disconnect', async 
  assert.deepEqual(await learner.take('user','a',2),{allowed:false,remaining:0});
  learner.close();
 });
+
+test('late Redis participant resets at the shared expiry, including after denial', async () => {
+ const rl=new RedisRateLimiter(3,1000,'test:late','');
+ let reply=[0,3,100];
+ rl.client={status:'ready',eval:async()=>reply,disconnect(){}};
+ assert.deepEqual(await rl.take('user','a',900),{allowed:false,remaining:0});
+ rl.client.status='reconnecting';
+ assert.equal((await rl.take('user','a',999)).allowed,false);
+ rl.client.status='ready';
+ reply=[1,1,1000];
+ assert.deepEqual(await rl.take('user','a',1000),{allowed:true,remaining:2});
+ rl.close();
+});
+
+test('a delayed Redis reply cannot exhaust a replacement window', async () => {
+ const rl=new RedisRateLimiter(3,1000,'test:delayed','');
+ let finish;
+ rl.client={status:'ready',eval:()=>new Promise(resolve=>{finish=resolve;}),disconnect(){}};
+ const old=rl.take('user','a',0);
+ rl.client.status='reconnecting';
+ assert.deepEqual(await rl.take('user','a',1000),{allowed:true,remaining:2});
+ finish([0,3,10]);
+ assert.deepEqual(await old,{allowed:false,remaining:0});
+ assert.deepEqual(await rl.take('user','a',1001),{allowed:true,remaining:1});
+ rl.close();
+});

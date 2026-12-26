@@ -26,6 +26,7 @@ type StatusEvent = {id:string;status:string;staffId:string|null;staffName:string
 type Order = {
   statusHistory?: StatusEvent[];
   partialFulfillment?: boolean;
+  guestFulfillment?: "pickup" | "delivery" | null;
   id: string;
   status: string;
   subtotal?: number;
@@ -188,8 +189,15 @@ const transitionLabels: Record<string, string> = {
   completed: "Xác nhận đã giao",
   cancelled: "Hủy đơn",
 };
-function availableActions(status: string): string[] {
-  return next[status] || [];
+function availableActions(order: Order): string[] {
+  if (order.guestFulfillment === "pickup" && order.status === "confirmed") {
+    return ["completed", "cancelled"];
+  }
+  return next[order.status] || [];
+}
+function orderTransitionLabel(order: Order, status: string) {
+  return order.guestFulfillment === "pickup" && status === "completed"
+    ? "Xác nhận khách đã lấy" : transitionLabels[status];
 }
 const statusLabels: Record<string, { label: string; variant: string }> = {
   pending: { label: "Chờ duyệt", variant: "amber" },
@@ -363,19 +371,16 @@ const stepConfirmations = {
   shipping: {
     title: "Chuyển đơn sang đang giao?",
     detail: "Sau bước này, không thể hủy đơn trên màn Đơn hàng. Tồn kho chưa bị trừ.",
-    action: "Chuyển sang đang giao",
     tone: "amber",
   },
   completed: {
     title: "Xác nhận đã giao đơn?",
     detail: "Xác nhận sẽ ghi nhận ngày giao, trừ tồn và đưa đơn vào doanh thu đã giao. Không thể hoàn tác tại đây.",
-    action: "Xác nhận đã giao",
     tone: "amber",
   },
   cancelled: {
     title: "Xác nhận hủy đơn",
     detail: "Số lượng đang giữ của đơn sẽ được giải phóng. Đơn không còn phải thanh toán.",
-    action: "Hủy đơn",
     tone: "coral",
   },
 } as const;
@@ -418,7 +423,10 @@ async function change(order: Order, status: string, event: MouseEvent) {
   const id = order.id;
   const expectedStatus = order.status;
   if (stepNeedsConfirmation(status)) {
-    const step = stepConfirmations[status];
+    const step = order.guestFulfillment === "pickup" && status === "completed"
+      ? { ...stepConfirmations.completed, title: "Xác nhận khách đã lấy hàng?",
+          detail: "Chỉ xác nhận khi đã bàn giao hàng và thu tiền. Tồn kho và doanh thu sẽ được ghi nhận." }
+      : stepConfirmations[status];
     reviewedStep.value = { order, status };
     const scoped = order.partialFulfillment ? {
       shipping: { title: "Chuyển phần DOP Mart sang đang giao?", detail: "Sau bước này, không thể hủy phần DOP Mart trên màn Đơn hàng. Tồn chưa bị trừ." },
@@ -798,7 +806,7 @@ onUnmounted(() => {
               <td @click.stop>
                 <div class="act-group">
                   <button
-                    v-for="status in availableActions(o.status)"
+                    v-for="status in availableActions(o)"
                     :key="status"
                     type="button"
                     class="act-btn"
@@ -806,7 +814,7 @@ onUnmounted(() => {
                     :disabled="!canMutate"
                     @click="change(o, status, $event)"
                   >
-                    {{ transitionLabels[status] }}
+                    {{ orderTransitionLabel(o, status) }}
                   </button>
                   <button
                     type="button"
@@ -859,7 +867,7 @@ onUnmounted(() => {
             </span>
             <div class="m-order-actions" @click.stop>
               <button
-                v-for="status in availableActions(o.status)"
+                v-for="status in availableActions(o)"
                 :key="status"
                 type="button"
                 class="act-btn"
@@ -867,7 +875,7 @@ onUnmounted(() => {
                 :disabled="!canMutate"
                 @click="change(o, status, $event)"
               >
-                {{ transitionLabels[status] }}
+                {{ orderTransitionLabel(o, status) }}
               </button>
               <button type="button" class="act-btn" data-order-receipt :data-admin-row-focus="`order:receipt:${o.id}`" @click="openOrder(o, $event)">Xem đơn &amp; biên lai</button>
             </div>
@@ -1074,7 +1082,7 @@ onUnmounted(() => {
       <div class="pos-panel-foot" v-if="selectedOrder">
         <div class="order-panel-actions">
           <button
-            v-for="status in availableActions(selectedOrder.status)"
+            v-for="status in availableActions(selectedOrder)"
             :key="status"
             type="button"
             class="act-btn"
@@ -1082,7 +1090,7 @@ onUnmounted(() => {
             :disabled="!canMutate"
             @click="change(selectedOrder, status, $event)"
           >
-            {{ transitionLabels[status] }}
+            {{ orderTransitionLabel(selectedOrder, status) }}
           </button>
         </div>
         <button type="button" class="pos-btn" @click="closePanel">
@@ -1126,7 +1134,7 @@ onUnmounted(() => {
         {{ reviewedStep?.status === "cancelled" ? "Giữ đơn" : "Quay lại" }}
       </PosButton>
       <PosButton :tone="reviewedStep?.status === 'cancelled' ? 'coral' : 'amber'" @click="finishConfirm(true)">
-        {{ reviewedStep ? stepConfirmations[reviewedStep.status].action : "Xác nhận" }}
+        {{ reviewedStep ? orderTransitionLabel(reviewedStep.order, reviewedStep.status) : "Xác nhận" }}
       </PosButton>
     </template>
   </PosModalSheet>
