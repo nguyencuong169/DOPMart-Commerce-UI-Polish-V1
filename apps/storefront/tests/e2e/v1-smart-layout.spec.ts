@@ -40,6 +40,7 @@ for(const width of [320,390,1440]) test('V1 short-screen filters and 11-unit pic
   await page.locator('.v1-catalog-filter-toggle').click();
   const panel=page.locator('#catalog-filter-panel');
   await expect(panel.locator('.dop-select-trigger:visible')).toHaveCount(5);
+  if (process.env.V1_LAYOUT_SHOTS) await page.screenshot({path:process.env.V1_LAYOUT_SHOTS+'/filter-'+width+'.png',animations:'disabled'});
   const boxes=await Promise.all((await panel.locator('.dop-select-trigger:visible').all()).map(e=>e.boundingBox()));
   expect(boxes.some((a,i)=>boxes.some((b,j)=>a&&b&&i!==j&&Math.abs(a.y-b.y)<2&&Math.abs(a.x-b.x)>20))).toBe(true);
   if(width<768){
@@ -51,6 +52,7 @@ for(const width of [320,390,1440]) test('V1 short-screen filters and 11-unit pic
   await card.getByRole('button',{name:/Chọn quy cách|Thêm Red Bull/i}).first().click();
   const picker=page.locator('.card-unit-popover');
   await expect(picker.locator('.card-unit-option')).toHaveCount(11);
+  if (process.env.V1_LAYOUT_SHOTS) await page.screenshot({path:process.env.V1_LAYOUT_SHOTS+'/picker-'+width+'.png',animations:'disabled'});
   const list=picker.locator('.card-unit-list');
   expect(await list.evaluate(e=>e.scrollHeight>e.clientHeight)).toBe(true);
   await list.evaluate(e=>{e.scrollTop=e.scrollHeight;});
@@ -66,6 +68,7 @@ for(const width of [1024,1440])test('V1 long seller form keeps close and save re
   await page.locator('.seller-product-row').first().getByRole('button',{name:'Sửa',exact:true}).click();
   const editor=page.getByRole('dialog',{name:'Sửa sản phẩm'});
   const save=editor.getByRole('button',{name:'Lưu sản phẩm'}),close=editor.getByRole('button',{name:'Đóng',exact:true});
+  if (process.env.V1_LAYOUT_SHOTS) await page.screenshot({path:process.env.V1_LAYOUT_SHOTS+'/seller-'+width+'.png',animations:'disabled'});
   await fullyVisible(page,close);await fullyVisible(page,save);
   await editor.evaluate(e=>{e.scrollTop=e.scrollHeight;});
   await fullyVisible(page,close);await fullyVisible(page,save);

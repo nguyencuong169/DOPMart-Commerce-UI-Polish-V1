@@ -78,6 +78,7 @@ for(const mode of ['committed','not-committed','cancelled','rejected'] as const)
    rows[0].qty=4;localStorage.setItem('dop_remote_guest_cart',JSON.stringify(rows));
   });
   await signIn(page);
+  if (process.env.V1_LAYOUT_SHOTS) await page.screenshot({path:process.env.V1_LAYOUT_SHOTS+'/guest-pending-'+mode+'.png',animations:'disabled'});
   expect(s.cartWrites).toHaveLength(0);
   expect(s.guestPosts).toHaveLength(1);
   expect((await getGuest(page))[0].qty).toBe(4);

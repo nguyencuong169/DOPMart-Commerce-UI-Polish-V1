@@ -1,0 +1,200 @@
+/* V1 task surfaces: unify existing roles, not the editorial homepage or
+   pack artwork. Imported after responsive refinements; no shared Vue changes.
+   Page title 28/24/20; section/panel title 20/18; body 14; caption 12.
+   Use one boundary per workspace, rather than nesting a card around every div. */
+html[data-storefront-design="v1"] {
+  --v1-task-inset: var(--space-4);
+  --v1-task-gap: var(--space-3);
+  --v1-task-border: var(--commerce-line);
+  --v1-task-radius: var(--commerce-panel-radius);
+  --v1-task-paper: var(--commerce-paper);
+}
+@media (max-width: 767px) {
+  html[data-storefront-design="v1"] { --v1-task-inset: var(--space-3); }
+}
+
+/* Page and panel headings with functional, not campaign, hierarchy. The
+   board keeps its timeline, seller its workspace and prepaid its ticket art. */
+html[data-storefront-design="v1"] :is(
+  .cf-page .cf .cf-masthead h1,
+  .seller-page .seller-console .seller-mast h1,
+  .guest-checkout-page .guest-checkout-banner h2,
+  #prepaid-view[data-prepaid-design="v1"] .prepaid-hero h1
+) {
+  font: var(--commerce-page-title-font);
+  letter-spacing: -.028em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+html[data-storefront-design="v1"] :is(
+  .seller-page .seller-console .seller-heading h2,
+  .seller-page .seller-console .seller-product-toolbar h2,
+  .seller-page .seller-console .seller-statistics h2,
+  .seller-page .seller-console .seller-editor h2,
+  .guest-checkout-page :is(.guest-checkout-card,.guest-checkout-success) h2,
+  #prepaid-view[data-prepaid-design="v1"] .prepaid-panel h2,
+  #prepaid-view[data-prepaid-design="v1"] .prepaid-v1-sheet-head h2,
+  .cf-page .cf .cf-rail h2,
+  .cf-page .cf .cf-form h2,
+  .market-v1 .pm1-stall h3
+) {
+  font: var(--commerce-panel-title-font);
+  letter-spacing: -.02em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+html[data-storefront-design="v1"] :is(
+  .seller-page .seller-console .seller-profile-card-head h3,
+  .seller-page .seller-console .seller-panel h3,
+  .seller-page .seller-console .seller-editor h3,
+  #prepaid-view[data-prepaid-design="v1"] .prepaid-panel h3,
+  .checkout-v1 .checkout-v1-voucher-title
+) {
+  font-family: var(--font-heading);
+  font-weight: 700;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+html[data-storefront-design="v1"] .cf-page .cf .cf-post h3 {
+  font: 700 var(--commerce-section-size)/1.3 var(--font-heading);
+  letter-spacing: -.015em;
+}
+html[data-storefront-design="v1"] .cf-page .cf :is(h1,h2,h3) { font-family: var(--font-heading); }
+html[data-storefront-design="v1"] .storefront-content .acct-greeting h1 { font-weight: var(--commerce-heading-weight); }
+html[data-storefront-design="v1"] .storefront-content :is(.purchase-panel-heading,.checkout25-heading,.customer26-section-heading,.seller-heading) > :is(div,section) {
+  min-inline-size: 0;
+}
+html[data-storefront-design="v1"] .storefront-content :is(.purchase-panel-heading,.customer26-section-heading,.seller-heading) p {
+  line-height: var(--commerce-body-leading);
+}
+html[data-storefront-design="v1"] .storefront-content :is(.purchase-summary,.guest-summary,.gs-room-summary,.prepaid-v1-summary,.seller-statistics) :is(strong,b) {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Shared task-card geometry. Preserve the distinct empty-state styling,
+   illustrated auth surface, group status hierarchy and responsive rails. */
+html[data-storefront-design="v1"] .storefront-content :is(
+  .market-v1 .partner-market,
+  .seller-page .seller-console,
+  #catalog-view.v1-catalog-unified .v1-catalog-panel
+) {
+  min-inline-size: 0;
+  background-color: var(--v1-task-paper);
+  border: 1px solid var(--v1-task-border);
+  border-radius: var(--v1-task-radius);
+  box-shadow: var(--commerce-panel-shadow);
+}
+html[data-storefront-design="v1"] .market-v1 .partner-market {
+  padding: var(--v1-task-inset);
+}
+html[data-storefront-design="v1"] .market-v1 .partner-market .market-tools {
+  padding-inline: 0;
+  gap: var(--space-2);
+}
+html[data-storefront-design="v1"] .market-v1 .partner-market .market-results { padding-inline: 0; }
+html[data-storefront-design="v1"] .market-v1 .partner-market .pm1-list { gap: var(--commerce-section-gap); }
+/* The timeline is a full-width track when its rail closes. Paint the
+   perimeter inside it, without stealing pixels from that track. */
+html[data-storefront-design="v1"] .cf-page .cf:has(> .cf-bar) .cf-main {
+  min-block-size: auto;
+  min-inline-size: 0;
+  background: var(--v1-task-paper);
+  border: 0;
+  border-radius: var(--v1-task-radius);
+  box-shadow: inset 0 0 0 1px var(--v1-task-border), var(--commerce-panel-shadow);
+}
+html[data-storefront-design="v1"] .cf-page .cf .cf-feed > .cf-post:last-child { border-block-end: 0; }
+
+/* Campaign art is deliberately unframed; the actual deal filters/results,
+   voucher wallet and combo listing use the same panel edge as Catalog. */
+html[data-storefront-design="v1"] #deals-view.v1-deals-refresh > .section-block:not(.v1-deals-gift-shelf) > .container {
+  background: var(--v1-task-paper);
+  border: 1px solid var(--v1-task-border);
+  border-radius: var(--v1-task-radius);
+  box-shadow: var(--commerce-panel-shadow);
+  padding: var(--v1-task-inset);
+}
+html[data-storefront-design="v1"] #deals-view.v1-deals-refresh > .section-block {
+  padding-block: var(--space-3);
+}
+html[data-storefront-design="v1"] #deals-view.v1-deals-refresh .v1-deals-list-head { gap: var(--v1-task-gap); }
+html[data-storefront-design="v1"] .guest-checkout-page :is(.guest-checkout-card,.guest-checkout-banner,.guest-checkout-success) {
+  border-color: var(--v1-task-border);
+  border-radius: var(--v1-task-radius);
+  box-shadow: var(--commerce-panel-shadow);
+  padding: var(--v1-task-inset);
+  gap: var(--v1-task-gap);
+}
+html[data-storefront-design="v1"] .guest-checkout-page :is(.guest-checkout-layout,.guest-checkout-main) { gap: var(--commerce-section-gap); }
+html[data-storefront-design="v1"] .guest-checkout-page .guest-checkout-banner { flex-wrap: wrap; }
+html[data-storefront-design="v1"] .guest-checkout-page .guest-checkout-banner > div { flex: 1 1 14rem; min-width: 0; }
+
+/* Ordinary action buttons share typography/radius; tabs, chips, quantity,
+   round cart/favourite icons, artwork and floating mobile actions retain
+   their existing semantics and geometry. Keep purchase rails' height. */
+html[data-storefront-design="v1"] .storefront-content :is(.purchase-page,.group-studio,.guest-checkout-page,.seller-page) :is(
+  .purchase-btn-primary,.purchase-btn-outline,.guest-primary,.guest-secondary,.gs-button
+) {
+  font-family: var(--font-body);
+  font-weight: 700;
+  line-height: 1.25;
+  border-radius: var(--commerce-control-radius);
+}
+html[data-storefront-design="v1"] .storefront-content :is(.guest-checkout-page,.group-studio) :is(.guest-primary,.guest-secondary,.gs-button) {
+  min-block-size: var(--commerce-touch);
+}
+html[data-storefront-design="v1"] .storefront-content :is(.guest-checkout-page,.group-studio) :is(.guest-primary,.gs-primary):not(:disabled) {
+  background: var(--commerce-action);
+  border-color: var(--commerce-action);
+  color: var(--commerce-paper);
+}
+html[data-storefront-design="v1"] .storefront-content :is(.guest-checkout-page,.group-studio) :is(.guest-primary,.gs-primary):hover:not(:disabled) {
+  background: var(--commerce-action-hover);
+  border-color: var(--commerce-action-hover);
+}
+html[data-storefront-design="v1"] .storefront-content .guest-checkout-page .guest-secondary:not(:disabled) {
+  background: var(--commerce-paper);
+  color: var(--commerce-action);
+  border-color: var(--commerce-action);
+}
+html[data-storefront-design="v1"] .storefront-content .guest-checkout-page .guest-secondary:hover:not(:disabled) {
+  background: var(--commerce-action-soft);
+  color: var(--commerce-action-hover);
+}
+html[data-storefront-design="v1"] .storefront-content :is(.purchase-page,.group-studio,.guest-checkout-page) :is(.purchase-btn-primary,.purchase-btn-outline,.guest-primary,.guest-secondary,.gs-button):focus-visible {
+  outline: 2px solid var(--commerce-focus);
+  outline-offset: 2px;
+}
+
+/* Mobile: content cards stay recognizable without a second outer wrapper.
+   Page headings, breadcrumbs and sticky bars are not nested inside cards.
+   Keep product image stage full-bleed; the actual PDP information is a card. */
+@media (max-width: 767px) {
+  html[data-storefront-design="v1"] .storefront-content #account-view .customer26-content > :is(section.purchase-panel,.commerce28-shelf),
+  html[data-storefront-design="v1"] .storefront-content #pdp-view .pdp25-related {
+    border: 1px solid var(--v1-task-border);
+    border-radius: var(--v1-task-radius);
+    background: var(--v1-task-paper);
+    box-shadow: var(--commerce-panel-shadow);
+    padding: var(--v1-task-inset);
+  }
+  html[data-storefront-design="v1"] #catalog-view.v1-catalog-unified .v1-catalog-panel {
+    border-inline: 0;
+    border-radius: var(--v1-task-radius) var(--v1-task-radius) 0 0;
+  }
+  html[data-storefront-design="v1"] #deals-view.v1-deals-refresh > .section-block:not(.v1-deals-gift-shelf) > .container {
+    margin-inline: var(--commerce-page-gutter);
+    inline-size: auto;
+    padding: var(--space-2);
+  }
+  html[data-storefront-design="v1"] .storefront-content #pdp-view .pdp25-hero > .pdp25-info {
+    margin: var(--space-2) var(--commerce-page-gutter) 0;
+    padding: var(--v1-task-inset);
+    border: 1px solid var(--v1-task-border);
+    border-radius: var(--v1-task-radius);
+    background: var(--v1-task-paper);
+    min-width: 0;
+  }
+  html[data-storefront-design="v1"] .market-v1 .partner-market { padding: var(--space-2); }
+  html[data-storefront-design="v1"] .guest-checkout-page .guest-checkout-banner h2 { font: var(--commerce-panel-title-font); }
+}

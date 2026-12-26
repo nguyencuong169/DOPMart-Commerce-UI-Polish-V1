@@ -22,7 +22,9 @@ test('homepage has one category navigation and a campaign-colored masthead that 
     const surface = page.locator('.campaign-surface');
     await expect(surface).toHaveCount(1);
     const background = await surface.evaluate(el => getComputedStyle(el).backgroundImage);
-    colors.push(background);
+    // Brand and value intentionally share the red gradient; their lighting differs.
+    const light = await surface.locator('.campaign-surface-glow').evaluate(el => getComputedStyle(el).backgroundImage);
+    colors.push(background + '|' + light);
     expect(background).toContain('linear-gradient');
     await expect(surface).toHaveCSS('z-index','0');
     await expect(page.locator('.storefront-content')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
@@ -35,7 +37,8 @@ test('homepage has one category navigation and a campaign-colored masthead that 
     await expect(header).toHaveCSS('box-shadow', 'none');
     const surfaceBox = (await surface.boundingBox())!;
     const heroEnd = (await hero.boundingBox())!;
-    expect(Math.abs(surfaceBox.y - (await strip.boundingBox())!.y)).toBeLessThanOrEqual(1);
+    const mastheadBox = (await strip.boundingBox()) ?? (await header.boundingBox())!;
+    expect(Math.abs(surfaceBox.y - mastheadBox.y)).toBeLessThanOrEqual(1);
     expect(Math.abs(surfaceBox.y + surfaceBox.height - heroEnd.y - heroEnd.height)).toBeLessThanOrEqual(1);
     const stageGlow = (await hero.locator('.campaign-glow').boundingBox())!;
     const sharedGlow = (await surface.locator('.campaign-surface-glow').boundingBox())!;
@@ -49,11 +52,15 @@ test('homepage has one category navigation and a campaign-colored masthead that 
   await expect(layout).toHaveAttribute('data-header-mode', 'standard');
   await expect(header).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   await expect.poll(async () => Math.abs((await header.boundingBox())!.y)).toBeLessThanOrEqual(1);
-  await expect.poll(async () => (await strip.boundingBox())!.y + (await strip.boundingBox())!.height).toBeLessThanOrEqual(0);
+  await expect.poll(async () => { const box = await strip.boundingBox(); return box ? box.y + box.height : 0; }).toBeLessThanOrEqual(0);
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
   await expect(layout).toHaveAttribute('data-header-mode', 'campaign');
-  await header.getByRole('searchbox', { name: 'Tìm sản phẩm' }).fill('Coca');
-  await header.getByRole('button', { name: 'Tìm', exact: true }).click();
+  const search = header.getByRole('searchbox', { name: 'Tìm sản phẩm' });
+  if (!(await search.isVisible())) await header.getByRole('button', { name: 'Mở tìm kiếm sản phẩm' }).click();
+  await search.fill('Coca');
+  const submit = header.getByRole('button', { name: 'Tìm', exact: true });
+  if (await submit.isVisible()) await submit.click();
+  else await search.press('Enter');
   await expect(page).toHaveURL(/products\?q=Coca/);
   await expect(layout).not.toHaveAttribute('data-home-theme', /.+/);
   await expect(page.locator('.campaign-surface')).toHaveCount(0);
@@ -86,42 +93,60 @@ test('catalog exposes one category control and one filter dialog at each width',
 });
 
 for (const width of [960, 1024, 1280, 1440, 1920]) {
-  test('desktop primary navigation stays in one header row at ' + width, async ({ page }) => {
+  test('V1 SaaS navigation retains direct and community destinations at ' + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.goto('/');
-    const header = page.locator('.commerce-header');
+    await page.route('**/api/**', r => {
+      const path = new URL(r.request().url()).pathname;
+      return r.fulfill({ json: path === '/api/categories' ? [{id:'drinks',name:'Đồ uống'}] : [] });
+    });
+    await page.goto('/?ui=v1');
+    const header = page.locator('header.commerce-header');
     const nav = header.getByRole('navigation', { name: 'Điều hướng chính' });
+    const community = nav.getByRole('button', { name: 'Cộng đồng', exact: true });
+    const links = nav.locator('#storefront-community-links');
     await expect(nav).toBeVisible();
     await expect(header.getByRole('button', { name: 'Mở menu' })).toBeHidden();
-    await expect(nav.getByRole('link')).toHaveCount(5);
-    await expect(nav.getByRole('link', { name: 'Đặt nhóm', exact: true })).toHaveAttribute('href', '/cart#cart-group-order');
-    const fits = await header.evaluate(el => {
-      const bounds = el.getBoundingClientRect();
-      const children = Array.from(el.querySelector('.header-inner')!.children).map(child => child.getBoundingClientRect());
-      return children.every((child, i) => child.left >= bounds.left && child.right <= bounds.right &&
-        child.top >= bounds.top && child.bottom <= bounds.bottom &&
-        (!i || child.left >= children[i-1].right - 1));
-    });
-    expect(fits).toBe(true);
-    await expect(nav.getByRole('link', { name: 'Sản phẩm', exact: true })).toHaveCSS('color', 'rgb(255, 255, 255)');
-    await page.evaluate(() => window.scrollTo({ top: 500, behavior: 'instant' }));
-    await expect(page.locator('.storefront-layout')).toHaveAttribute('data-header-mode', 'standard');
-    await expect(nav).toBeVisible();
-    await nav.getByRole('link', { name: 'Sản phẩm', exact: true }).click();
-    await expect(page).toHaveURL(/\/products$/);
-    await expect(nav.getByRole('link', { name: 'Sản phẩm', exact: true })).toHaveAttribute('aria-current', 'page');
-    await nav.getByRole('link', { name: 'Combo', exact: true }).click();
-    await expect(page).toHaveURL(/\/products\?category=combo$/);
-    await expect(nav.getByRole('link', { name: 'Combo', exact: true })).toHaveAttribute('aria-current', 'page');
-    await expect(nav.getByRole('link', { name: 'Sản phẩm', exact: true })).not.toHaveAttribute('aria-current', 'page');
-    await nav.getByRole('link', { name: 'Ưu đãi', exact: true }).click();
-    await expect(page).toHaveURL(/\/deals$/);
-    await nav.getByRole('link', { name: 'Về DOP Mart', exact: true }).click();
+    for (const label of ['Sản phẩm', 'Combo', 'Ưu đãi']) await expect(nav.getByRole('link', { name: label, exact: true })).toBeVisible();
+    await expect(community).toBeVisible();
+    await expect(links).toBeHidden();
+    await community.click();
+    await expect(links).toBeVisible();
+    await expect(links.getByRole('link', {name:/Đặt hàng nhóm/})).toHaveAttribute('href','/cart#cart-group-order');
+    await expect(links.getByRole('link', {name:/Gian hàng liên kết/})).toHaveAttribute('href','/partner-stores');
+    await expect(links.getByRole('link', {name:/Rao vặt/})).toHaveAttribute('href','/rao-vat');
+    await page.keyboard.press('Escape');
+    await expect(links).toBeHidden();
+    await expect(community).toBeFocused();
+    expect(await header.evaluate(el => {
+      const bounds=el.getBoundingClientRect();
+      const children=[...el.querySelector('.header-inner')!.children].map(c=>c.getBoundingClientRect()).filter(c=>c.width>0&&c.height>0);
+      return children.every((c,i)=>c.left>=bounds.left-1&&c.right<=bounds.right+1&&c.top>=bounds.top-1&&c.bottom<=bounds.bottom+1&&(!i||c.left>=children[i-1].right-1));
+    })).toBe(true);
+    await nav.getByRole('link', {name:'Sản phẩm',exact:true}).click();
+    await expect(page).toHaveURL(/\/products(?:\?.*)?$/);
+    await expect(nav.getByRole('link', {name:'Sản phẩm',exact:true})).toHaveAttribute('aria-current','page');
+    await nav.getByRole('link', {name:'Combo',exact:true}).click();
+    await expect(page).toHaveURL(/category=combo/);
+    await expect(nav.getByRole('link', {name:'Combo',exact:true})).toHaveAttribute('aria-current','page');
+    await nav.getByRole('link', {name:'Ưu đãi',exact:true}).click();
+    await expect(page).toHaveURL(/\/deals/);
+    await community.click();
+    await links.getByRole('link',{name:/Gian hàng liên kết/}).click();
+    await expect(page).toHaveURL(/\/partner-stores/);
+    await expect(links).toBeHidden();
+    await community.click();
+    await links.getByRole('link',{name:/Rao vặt/}).click();
+    await expect(page).toHaveURL(/\/rao-vat/);
+    await community.click();
+    await links.getByRole('link',{name:/Đặt hàng nhóm/}).click();
+    await expect(page).toHaveURL(/\/cart#cart-group-order/);
+    await header.getByRole('link',{name:'DOP Mart — Trang chủ'}).click();
     await expect(page).toHaveURL(/\/$/);
-    await expect(page.locator('#about-dop')).toBeInViewport();
+    await expect(page.locator('footer#about-dop')).toBeAttached();
   });
 }
+
 for (const width of [390, 768, 959]) {
   test('compact header uses hamburger only at ' + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });

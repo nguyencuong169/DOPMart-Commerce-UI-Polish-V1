@@ -46,3 +46,13 @@
 @import "./overrides/v1-awning.css";
 /* Accessibility overrides must remain after the page / common surfaces. */
 @import "./pages/a11y-floor.css";
+
+/* Approved V1 layout refinements. Order is part of the cascade contract:
+   touch targets → compact panels → desktop geometry → final UX/CTA polish. */
+@import "./pages/mobile-layout.css";
+@import "./pages/smart-layout.css";
+@import "./pages/desktop-layout.css";
+@import "./pages/ux-pro-polish.css";
+
+/* V1 task-card and functional typography contract. */
+@import "./theme/v1-visual-system.css";

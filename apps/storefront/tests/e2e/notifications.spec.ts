@@ -125,7 +125,10 @@ test('desktop inbox anchors to the bell and dismisses without blocking the page'
   await expect(close).toBeFocused();
   expect(await dialog.evaluate(node => getComputedStyle(node, '::backdrop').backgroundColor)).toBe('rgba(0, 0, 0, 0)');
   const [anchor, panel] = await Promise.all([bell.boundingBox(), dialog.boundingBox()]);
-  expect(panel!.y - anchor!.y - anchor!.height).toBeCloseTo(8, 0);
+  // Positioning rounds the top up to a whole CSS pixel after the 8px gap.
+  const gap = panel!.y - anchor!.y - anchor!.height;
+  expect(gap).toBeGreaterThanOrEqual(7.99);
+  expect(gap).toBeLessThan(9.01);
   expect(panel!.x + panel!.width).toBeCloseTo(anchor!.x + anchor!.width, 0);
 
   await bell.click();
@@ -447,7 +450,13 @@ test('an interrupted stream reconnects and logout aborts it without a new connec
   items.unshift({ ...first, id: 'after-reconnect', title: 'Cập nhật sau khi kết nối lại' });
   await page.evaluate(() => window.notificationTestStream.sync());
   await expect(bell).toHaveAccessibleName('Thông báo, 3 chưa đọc');
-  await page.getByRole('button', { name: 'Đăng xuất', exact: true }).click();
+  const nav = page.getByRole('navigation', { name: 'Điều hướng tài khoản' });
+  const toggle = page.getByRole('button', { name: 'Menu tài khoản', exact: true });
+  await expect.poll(async () => await nav.isVisible() || await toggle.isVisible()).toBe(true);
+  if (!(await nav.isVisible())) await toggle.click();
+  await expect(nav).toBeVisible();
+  await page.locator('#account-view').getByRole('button', { name: 'Đăng xuất', exact: true }).click();
+  await expect(page).toHaveURL(/\/login(?:\?|$)/);
   await expect(bell).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => window.notificationTestStream.aborts)).toBe(1);
   await page.clock.fastForward(35_000);

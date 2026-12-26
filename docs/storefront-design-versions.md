@@ -26,6 +26,19 @@ trước khi tải CSS/JS, ghi nhớ lựa chọn bằng cookie trong 30 ngày v
 bộ lọc, hash, tài khoản và giỏ. Đổi bản tải lại trang. Không hiện nút khi có
 thao tác checkout cá nhân/nhóm hoặc lựa chọn giỏ chưa lưu. Khi trở về V1 từ màn riêng của sân khấu màu, nút chuyển đưa người dùng về trang chủ.
 
+## Phạm vi hiện tại (26/12/2026)
+
+Chủ dự án chốt chuẩn hóa **Storefront V1 trước**. Những quyết định về Sân khấu màu bên dưới là kiến trúc tương thích và hướng cũ, không phải yêu cầu chỉnh sửa hoặc xóa V2, V3 hay V43 trong đợt V1. Giữ nguyên tính năng, tuyến đường và nghiệp vụ dùng chung. Khi chỉnh CSS/markup dùng chung, kiểm chứng giao diện còn lại không bị thay đổi; ưu tiên stylesheet sở hữu riêng V1.
+
+V1 phải nạp `a11y-floor.css` rồi lần lượt `mobile-layout.css`, `smart-layout.css`, `desktop-layout.css` và `ux-pro-polish.css`, cuối cùng `theme/v1-visual-system.css`; kiểm thử thứ tự import và control được render, không chỉ sự hiện diện file.
+
+### Quy tắc trình bày main V1 (đợt chuẩn hóa 2)
+
+- Dùng Be Vietnam Pro cho tiêu đề nghiệp vụ, Inter cho nội dung/control; H1 từ token 28px desktop, 24px mobile, 20px dưới 360px; H2 khu vực 20/18px, heading nhỏ 14–16px hoặc theo vai trò đã có. Số liệu giá căn tabular khi nằm trong bảng/tổng. Không đổi font và tỷ lệ chữ của artwork/hero quảng bá.
+- Tác vụ có bề mặt trắng, đường viền commerce-line, góc 16px, padding 16px desktop/12px mobile; dùng 8px cho listing mobile hẹp. Khoảng cách khối lớn dùng commerce-section-gap; gap nội khối 8/12/16px. Giữ một chủ sở hữu card chính: Catalog chứa tiêu đề, lọc và grid; Rao vặt dùng một timeline card, không chia mỗi tin thành một card lồng; Seller dùng một workspace; ưu đãi là các card section; tài khoản và checkout giữ panel chức năng độc lập. Breadcrumb/stepper/hero và menu sticky không cần bọc card. Giữ ảnh chi tiết full-bleed trên mobile, phần mua hàng có card riêng.
+- CTA chính dùng commerce-action, CTA phụ dùng nền trắng/viền và màu action hoặc neutral theo chức năng; cùng radius control 10px và weight 700. Giữ hit area tối thiểu 44px, focus-visible, disabled/busy, destructive, lựa chọn và thanh thanh toán theo semantics hiện hữu. Không biến icon thao tác nhanh, filter/tab, voucher ticket, CTA banner và dấu ấn auth thành button nghiệp vụ generic.
+- Verify ở 320/390/768/1440/1920, cả card chính và typography thực tế (không chỉ CSS source). Không làm hẹp timeline khi tắt rail; không đổi số cột/khung ảnh hoặc hành vi checkout. Không sao chép CSS sang V2/V3/V43.
+
 ## V3 khác V2 ở đâu
 
 - Nền thẻ lấy màu in trên bao bì, đủ độ tươi; mọi sản phẩm dùng chung một tỷ lệ kích thước.
