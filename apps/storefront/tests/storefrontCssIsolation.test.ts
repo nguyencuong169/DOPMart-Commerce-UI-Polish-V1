@@ -44,6 +44,31 @@ describe('Storefront design CSS ownership', () => {
     },
   );
 
+  it('keeps every approved V1 responsive layer reachable in the reviewed cascade order', () => {
+    const entry = resolve(styles[0], 'main.css');
+    const ordered = [
+      'components/commerce-system.css',
+      'theme/v1-common.css',
+      'overrides/v1-awning.css',
+      'pages/a11y-floor.css',
+      'pages/mobile-layout.css',
+      'pages/smart-layout.css',
+      'pages/desktop-layout.css',
+      'pages/ux-pro-polish.css',
+    ].map(file => resolve(styles[0], file));
+    const imports = stylesheetReferences(entry);
+    for (const file of ordered) {
+      expect(imports.filter(target => target === file), relative(repo, file)).toHaveLength(1);
+      expect(readFileSync(file, 'utf8').length, relative(repo, file)).toBeGreaterThan(0);
+    }
+    expect(imports.filter(file => ordered.includes(file))).toEqual(ordered);
+    for (const root of styles.slice(1)) {
+      for (const target of stylesheetReferences(resolve(root, 'main.css'))) {
+        expect(ordered.includes(target), relative(repo, target)).toBe(false);
+      }
+    }
+  });
+
   it('V43 CSS stays within V43, and its shared seller controls do not carry styles', () => {
     for (const file of files(v43)) {
       for (const target of stylesheetReferences(file)) {

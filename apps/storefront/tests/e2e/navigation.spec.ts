@@ -16,13 +16,20 @@ test('homepage has one category navigation and a campaign-colored masthead that 
     else if(index) await hero.getByRole('button',{name:'Slide sau',exact:true}).click();
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
     await expect(layout).toHaveAttribute('data-home-theme', theme);
+    if (theme === 'brand') await expect(hero.getByRole('heading', { name: 'Small Money – Big Happy' })).toBeVisible();
     await expect(layout).toHaveAttribute('data-header-mode', 'campaign');
     await expect(header).toBeVisible();
     await expect(layout).toHaveAttribute('data-surface-ready', 'true');
     const surface = page.locator('.campaign-surface');
     await expect(surface).toHaveCount(1);
     const background = await surface.evaluate(el => getComputedStyle(el).backgroundImage);
-    colors.push(background);
+    // Brand and value intentionally share a red base, but use different light and top shade.
+    const art = await surface.evaluate(el => {
+      const style = getComputedStyle(el);
+      return [style.backgroundImage, style.getPropertyValue('--campaign-light'),
+        style.getPropertyValue('--campaign-top-shade')].join('|');
+    });
+    colors.push(art);
     expect(background).toContain('linear-gradient');
     await expect(surface).toHaveCSS('z-index','0');
     await expect(page.locator('.storefront-content')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
@@ -35,7 +42,9 @@ test('homepage has one category navigation and a campaign-colored masthead that 
     await expect(header).toHaveCSS('box-shadow', 'none');
     const surfaceBox = (await surface.boundingBox())!;
     const heroEnd = (await hero.boundingBox())!;
-    expect(Math.abs(surfaceBox.y - (await strip.boundingBox())!.y)).toBeLessThanOrEqual(1);
+    // The top strip is intentionally hidden on phones; compare the first visible masthead region.
+    const masthead = (await strip.isVisible()) ? strip : header;
+    expect(Math.abs(surfaceBox.y - (await masthead.boundingBox())!.y)).toBeLessThanOrEqual(1);
     expect(Math.abs(surfaceBox.y + surfaceBox.height - heroEnd.y - heroEnd.height)).toBeLessThanOrEqual(1);
     const stageGlow = (await hero.locator('.campaign-glow').boundingBox())!;
     const sharedGlow = (await surface.locator('.campaign-surface-glow').boundingBox())!;
@@ -49,10 +58,12 @@ test('homepage has one category navigation and a campaign-colored masthead that 
   await expect(layout).toHaveAttribute('data-header-mode', 'standard');
   await expect(header).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   await expect.poll(async () => Math.abs((await header.boundingBox())!.y)).toBeLessThanOrEqual(1);
-  await expect.poll(async () => (await strip.boundingBox())!.y + (await strip.boundingBox())!.height).toBeLessThanOrEqual(0);
+  if (await strip.isVisible()) await expect.poll(async () => (await strip.boundingBox())!.y + (await strip.boundingBox())!.height).toBeLessThanOrEqual(0);
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
   await expect(layout).toHaveAttribute('data-header-mode', 'campaign');
-  await header.getByRole('searchbox', { name: 'Tìm sản phẩm' }).fill('Coca');
+  const searchbox = header.getByRole('searchbox', { name: 'Tìm sản phẩm' });
+  if (!(await searchbox.isVisible())) await header.getByRole('button', { name: 'Mở tìm kiếm sản phẩm' }).click();
+  await searchbox.fill('Coca');
   await header.getByRole('button', { name: 'Tìm', exact: true }).click();
   await expect(page).toHaveURL(/products\?q=Coca/);
   await expect(layout).not.toHaveAttribute('data-home-theme', /.+/);
@@ -94,8 +105,17 @@ for (const width of [960, 1024, 1280, 1440, 1920]) {
     const nav = header.getByRole('navigation', { name: 'Điều hướng chính' });
     await expect(nav).toBeVisible();
     await expect(header.getByRole('button', { name: 'Mở menu' })).toBeHidden();
-    await expect(nav.getByRole('link')).toHaveCount(5);
-    await expect(nav.getByRole('link', { name: 'Đặt nhóm', exact: true })).toHaveAttribute('href', '/cart#cart-group-order');
+    // V1's approved SaaS header groups community destinations in a disclosure.
+    await expect(nav.locator(':scope > a')).toHaveCount(3);
+    const community = nav.getByRole('button', { name: 'Cộng đồng', exact: true });
+    await community.click();
+    await expect(community).toHaveAttribute('aria-expanded', 'true');
+    await expect(nav.getByRole('link', { name: /Đặt hàng nhóm/ })).toHaveAttribute('href', '/cart#cart-group-order');
+    await expect(nav.getByRole('link', { name: /Gian hàng liên kết/ })).toHaveAttribute('href', '/partner-stores');
+    await expect(nav.getByRole('link', { name: /Rao vặt/ })).toHaveAttribute('href', '/rao-vat');
+    await page.keyboard.press('Escape');
+    await expect(community).toHaveAttribute('aria-expanded', 'false');
+    await expect(community).toBeFocused();
     const fits = await header.evaluate(el => {
       const bounds = el.getBoundingClientRect();
       const children = Array.from(el.querySelector('.header-inner')!.children).map(child => child.getBoundingClientRect());
@@ -117,9 +137,11 @@ for (const width of [960, 1024, 1280, 1440, 1920]) {
     await expect(nav.getByRole('link', { name: 'Sản phẩm', exact: true })).not.toHaveAttribute('aria-current', 'page');
     await nav.getByRole('link', { name: 'Ưu đãi', exact: true }).click();
     await expect(page).toHaveURL(/\/deals$/);
-    await nav.getByRole('link', { name: 'Về DOP Mart', exact: true }).click();
-    await expect(page).toHaveURL(/\/$/);
-    await expect(page.locator('#about-dop')).toBeInViewport();
+    await community.click();
+    await nav.getByRole('link', { name: /Đặt hàng nhóm/ }).click();
+    await expect(page).toHaveURL(/\/cart#cart-group-order$/);
+    await expect(community).toHaveAttribute('data-active', 'true');
+    await expect(community).toHaveAttribute('aria-expanded', 'false');
   });
 }
 for (const width of [390, 768, 959]) {

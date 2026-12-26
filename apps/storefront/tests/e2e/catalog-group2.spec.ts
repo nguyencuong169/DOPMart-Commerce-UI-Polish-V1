@@ -145,6 +145,7 @@ test('the loading skeleton shows one page of placeholders', async ({ page }) => 
 
 
 test('wide V1 catalog matches the PDP recommendation card and centers partial rows', async ({ page }) => {
+  test.setTimeout(120_000); // 20 navigations across four wide layouts.
   const grid = page.locator('#catalog-results .product-grid.commerce-adaptive-grid');
   for (const width of [1280, 1440, 1920, 2560]) {
     await page.setViewportSize({width, height:900});
@@ -167,12 +168,16 @@ test('wide V1 catalog matches the PDP recommendation card and centers partial ro
     await page.unroute('**/api/products/poca-1');
   }
 
+  // Replace the fixture instead of layering two interchangeable handlers.
+  await page.unroute('**/api/products');
   let count = 24;
-  await page.route('**/api/products', route=>route.fulfill({json:products.slice(0,count)}));
+  await page.route('**/api/products', route=>route.fulfill({json:products.slice(0,count), headers:{'Cache-Control':'no-store'}}));
   for (const width of [1280, 1440, 1920]) {
     await page.setViewportSize({width,height:900});
     for (count of [1, 2, 6, 24]) {
-      await page.goto('/products');
+      const fetched = page.waitForResponse(response => new URL(response.url()).pathname === '/api/products' && response.ok());
+      await page.goto('/products?ui=v1', {waitUntil:'domcontentloaded'});
+      expect(await (await fetched).json()).toHaveLength(count);
       await expect(grid.locator('.commerce-product-card')).toHaveCount(count);
       const positions = await grid.evaluate(el=>{
         const bounds = el.getBoundingClientRect();

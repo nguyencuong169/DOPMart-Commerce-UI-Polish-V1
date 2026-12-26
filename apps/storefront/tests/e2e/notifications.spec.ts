@@ -125,8 +125,9 @@ test('desktop inbox anchors to the bell and dismisses without blocking the page'
   await expect(close).toBeFocused();
   expect(await dialog.evaluate(node => getComputedStyle(node, '::backdrop').backgroundColor)).toBe('rgba(0, 0, 0, 0)');
   const [anchor, panel] = await Promise.all([bell.boundingBox(), dialog.boundingBox()]);
-  expect(panel!.y - anchor!.y - anchor!.height).toBeCloseTo(8, 0);
-  expect(panel!.x + panel!.width).toBeCloseTo(anchor!.x + anchor!.width, 0);
+  // CSS pixel rounding can differ by a half pixel when a device has a fractional anchor.
+  expect(Math.abs(panel!.y - anchor!.y - anchor!.height - 8)).toBeLessThanOrEqual(1);
+  expect(Math.abs(panel!.x + panel!.width - anchor!.x - anchor!.width)).toBeLessThanOrEqual(1);
 
   await bell.click();
   await expect(dialog).toBeHidden();
@@ -447,7 +448,9 @@ test('an interrupted stream reconnects and logout aborts it without a new connec
   items.unshift({ ...first, id: 'after-reconnect', title: 'Cập nhật sau khi kết nối lại' });
   await page.evaluate(() => window.notificationTestStream.sync());
   await expect(bell).toHaveAccessibleName('Thông báo, 3 chưa đọc');
-  await page.getByRole('button', { name: 'Đăng xuất', exact: true }).click();
+  const logout = page.getByRole('button', { name: 'Đăng xuất', exact: true });
+  if (!(await logout.isVisible())) await page.getByRole('button', { name: 'Menu tài khoản' }).click();
+  await logout.click();
   await expect(bell).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => window.notificationTestStream.aborts)).toBe(1);
   await page.clock.fastForward(35_000);

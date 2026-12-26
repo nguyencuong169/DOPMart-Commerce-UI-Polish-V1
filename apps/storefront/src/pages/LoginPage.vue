@@ -265,6 +265,11 @@ function changeMode(register = !isReg.value) {
   >
     <div v-if="v2" class="v2-auth-stage">
       <section class="v2-auth-hero">
+        <div class="v2-auth-marquee" aria-hidden="true">
+          <div class="v2-motion-track">
+            <span v-for="i in 4" :key="i" class="v2-motion-track-lap">XIN CHÀO</span>
+          </div>
+        </div>
         <div class="v2-auth-hero-copy">
           <RouterLink
             to="/"

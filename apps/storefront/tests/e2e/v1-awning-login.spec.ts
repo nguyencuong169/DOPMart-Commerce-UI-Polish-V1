@@ -60,8 +60,8 @@ test('V1 legacy sign-up link, compact tablet form and normal-flow mobile footer 
     await expect(form).toContainText('quay lại trang thẻ trả trước');
     await expect(form.locator('#auth-pass')).toHaveAttribute('minlength','12');
     await expect(page.locator('header.commerce-header')).toBeVisible();
-    // The shared header may retain a decorative zero-height roof node, but auth must not render it.
-    await expect(page.locator('header .v1-awning-roof')).toBeHidden();
+    // The fascia belongs to the auth stage, never the shared masthead.
+    await expect(page.locator('header .v1-awning-roof')).toHaveCount(0);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     if(width<960)await expect(page.locator('.v1-store-window-bay')).toBeHidden();
     if(width===768){const box=(await form.boundingBox())!;expect(box.y+box.height).toBeLessThan(height+8);}

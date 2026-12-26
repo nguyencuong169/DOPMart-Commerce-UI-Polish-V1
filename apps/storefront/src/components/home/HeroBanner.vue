@@ -203,7 +203,7 @@ onUnmounted(() => {
                 <span class="campaign-mobile-label">{{ mobileCopy[slide.id].eyebrow }}</span>
               </p>
               <p v-else class="campaign-eyebrow">{{ slide.eyebrow }}</p>
-              <h1 class="campaign-title" :aria-label="slide.id === 'brand' ? 'Small Money – Big Happiness' : undefined">
+              <h1 class="campaign-title" :aria-label="slide.id === 'brand' ? 'Small Money – Big Happy' : undefined">
                 <span class="campaign-title-primary">{{ slide.title }}</span>
                 <span class="campaign-accent"><span class="campaign-accent-text">{{ slide.accent }}</span></span>
               </h1>

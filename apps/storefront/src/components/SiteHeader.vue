@@ -272,8 +272,7 @@ async function navigateSuggestions(event:KeyboardEvent){
 }
 </script>
 <template>
-<header ref="headerEl" class="site-header commerce-header" :class="{'mobile-search-active': mobileSearchOpen, 'has-notifications': showNotifications, 'saas-header': hasSaasHeader, 'v1-awning-header': v1, 'is-sticky': v1 && isSticky}">
-  <div v-if="v1" class="v1-awning-roof" aria-hidden="true"><div class="v1-awning-scallops"></div></div>
+<header ref="headerEl" class="site-header commerce-header" :class="{'mobile-search-active': mobileSearchOpen, 'has-notifications': showNotifications, 'saas-header': hasSaasHeader, 'is-sticky': v1 && isSticky}">
   <div class="header-inner">
     <div class="header-left">
       <button type="button" class="mobile-menu-btn" aria-label="Mở menu" aria-controls="mobile-drawer" :aria-expanded="drawerOpen" aria-haspopup="dialog" @click="actions.toggleDrawer(true)"><Menu :size="22"/></button>
