@@ -21,7 +21,7 @@ Ví dụ nhập 100 lon ở 10.000đ, bán 30 lon ở 11.500đ, sửa giá nhậ
 
 ## Triển khai
 
-1. Sao lưu và kiểm tra database mục tiêu. Áp dụng một lần SQL bổ sung `apps/api/prisma/order-cost-adjustment.sql` vào database hiện có trước khi triển khai API mới. Không chạy db:setup trên DB thật. Schema mới và DDL canonical dành cho database demo đã đồng bộ.
+1. Sao lưu và kiểm tra database mục tiêu. Trên bản sao thử nghiệm, chạy `npm run db:sync:production -- --check`, sau đó dùng quy trình [nâng cấp production](database-workflow.md) đã duyệt. Khối thêm `OrderCostAdjustment` nằm trong `ddl.sql`, không chạy SQL thủ công; bảng mới phải rỗng, số liệu cũ giữ nguyên. Không chạy db:setup trên DB thật. Schema mới và DDL canonical dành cho database demo đã đồng bộ.
 2. Chạy `npm run db:generate`, `npm run check` hoặc build/typecheck/test riêng cho API và Admin theo quy trình hiện hành.
 3. Trên bản sao DB thực nghiệm, kiểm tra `POST /api/admin/inventory/receipts/:id/cost-preview`, `PATCH /api/admin/inventory/receipts/:id/cost`, lịch sử `GET /api/admin/inventory/receipts/:id/cost-adjustments`, Dashboard và Báo cáo / XLSX.
 4. Triển khai API và Admin đồng bộ. Không xóa bảng điều chỉnh khi rollback vì có thể đã phát sinh bút toán cần bảo tồn.

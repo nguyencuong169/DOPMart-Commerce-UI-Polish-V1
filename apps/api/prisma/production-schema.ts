@@ -1,0 +1,134 @@
+import type { Client } from 'pg';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+// PostgreSQL 16 catalog after ddl.sql with search_path=pg_catalog, verified by the
+// isolated integration test. Match definitions, not just names (IF NOT EXISTS).
+const expected: Record<string, string> = JSON.parse(
+  readFileSync(join(__dirname, 'production-schema.json'), 'utf8'),
+);
+const legacyChecks: Record<string, string> = {
+  'PrepaidEntry.constraint.PrepaidEntry_kind_amount':
+    'CHECK ((((kind = \'ISSUE\'::text) AND ("orderId" IS NULL) AND (amount > 0)) OR ((kind = \'DEBIT\'::text) AND ("orderId" IS NOT NULL) AND (amount < 0)) OR ((kind = \'REFUND\'::text) AND ("orderId" IS NOT NULL) AND (amount > 0))))',
+  'PrepaidPurchase.constraint.PrepaidPurchase_confirmation':
+    'CHECK ((((status = \'PENDING\'::text) AND ("paymentReference" IS NULL) AND ("confirmedAt" IS NULL) AND ("confirmedByStaffId" IS NULL)) OR ((status = \'CONFIRMED\'::text) AND ("paymentReference" IS NOT NULL) AND ("confirmedAt" IS NOT NULL) AND ("confirmedByStaffId" IS NOT NULL))))',
+};
+const catalog = `WITH t AS (
+ SELECT oid, relname::text AS tab FROM pg_class
+ WHERE relnamespace='public'::regnamespace AND relkind IN ('r','p')
+), objects AS (
+ SELECT tab, 'table' AS kind, tab AS obj, c.relkind::text||':'||c.relrowsecurity::text AS def
+ FROM t JOIN pg_class c USING(oid)
+ UNION ALL
+ SELECT tab,'column',a.attname::text,
+ format_type(a.atttypid,a.atttypmod)||CASE WHEN a.attnotnull THEN ' NOT NULL' ELSE '' END||
+ coalesce(' DEFAULT '||pg_get_expr(d.adbin,d.adrelid),'')||a.attidentity::text||a.attgenerated::text
+ FROM t JOIN pg_attribute a ON a.attrelid=t.oid
+ LEFT JOIN pg_attrdef d ON (d.adrelid,d.adnum)=(a.attrelid,a.attnum)
+ WHERE a.attnum>0 AND NOT a.attisdropped
+ UNION ALL
+ SELECT tab,'constraint',k.conname::text,pg_get_constraintdef(k.oid)||CASE WHEN k.convalidated THEN '' ELSE ' UNVALIDATED' END
+ FROM t JOIN pg_constraint k ON k.conrelid=t.oid WHERE k.contype IN ('c','p','u','f','x')
+ UNION ALL
+ SELECT tab,'index',c.relname::text,pg_get_indexdef(c.oid)||CASE WHEN i.indisvalid AND i.indisready AND i.indislive THEN '' ELSE ' INVALID' END
+ FROM t JOIN pg_index i ON i.indrelid=t.oid JOIN pg_class c ON c.oid=i.indexrelid
+ UNION ALL
+ SELECT tab,'trigger',g.tgname::text,g.tgenabled::text
+ FROM t JOIN pg_trigger g ON g.tgrelid=t.oid WHERE NOT g.tgisinternal OR g.tgenabled<>'O'
+)
+SELECT tab,kind,obj,def FROM objects`;
+
+const lifecycle = [
+  'PrepaidPurchase.column.recipientId',
+  'PrepaidPurchase.column.expiresAt',
+  'PrepaidCard.column.linkIssuedAt',
+  'PrepaidCard.column.revision',
+  'PrepaidCard.column.suspended',
+  'PrepaidCard.column.reversed',
+];
+const bounds = [
+  'ProductUnit.constraint.ProductUnit_price_nonnegative',
+  'ProductUnit.constraint.ProductUnit_multiplier_positive',
+];
+const allocation = 'GroupOrder.column.memberAllocationSnapshot';
+const isCard = (k: string) =>
+  k.startsWith('Prepaid') ||
+  k === 'Order.column.prepaidAmount' ||
+  k === 'Order.constraint.Order_prepaidAmount_bounds';
+
+const isCostAdjustment = (k: string) => k.startsWith('OrderCostAdjustment.');
+
+export type Shape = {
+  cards: 'absent' | 'legacy' | 'current';
+  costAdjustment: 'absent' | 'current';
+  tables: string[];
+  missing: string[];
+};
+
+export async function inspectSchema(db: Client, indexSql: string): Promise<Shape> {
+  const { rows } = await db.query(catalog);
+  const actual = new Map<string, string>(rows.map((r) => [r.tab + '.' + r.kind + '.' + r.obj, r.def]));
+  const keys = Object.keys(expected);
+  const indexes = [...indexSql.matchAll(/CREATE INDEX IF NOT EXISTS "(\w+)" ON "(\w+)"/g)].map(
+    ([, index, table]) => table + '.index.' + index,
+  );
+  if (new Set(indexes).size !== 15 || indexes.some((k) => !expected[k]))
+    throw new Error('Danh sách index không khớp hợp đồng schema.');
+  const absent = ![...actual.keys()].some(isCard);
+  const legacy =
+    lifecycle.every((k) => !actual.has(k)) && Object.entries(legacyChecks).every(([k, v]) => actual.get(k) === v);
+  const costAbsent = ![...actual.keys()].some(isCostAdjustment);
+  const allowed = new Set([...bounds, allocation, ...indexes]);
+  if (costAbsent) keys.filter(isCostAdjustment).forEach((k) => allowed.add(k));
+  if (absent) keys.filter(isCard).forEach((k) => allowed.add(k));
+  if (legacy) lifecycle.forEach((k) => allowed.add(k));
+  const missing = keys.filter((k) => !actual.has(k));
+  const drift = [
+    ...missing.filter((k) => !allowed.has(k)),
+    ...[...actual].filter(([k, v]) => expected[k] !== v && !(legacy && legacyChecks[k] === v)).map(([k]) => k),
+  ];
+  if (drift.length) throw new Error('Schema không hỗ trợ hoặc nâng cấp dở: ' + drift.slice(0, 12).join(', '));
+  const tables = keys.filter((k) => k.includes('.table.') && actual.has(k)).map((k) => k.split('.')[0]);
+  if (tables.length !== (44 - (absent ? 4 : 0) - (costAbsent ? 1 : 0))) throw new Error('Sai số bảng trong hợp đồng schema.');
+  return { cards: absent ? 'absent' : legacy ? 'legacy' : 'current', costAdjustment: costAbsent ? 'absent' : 'current', tables, missing };
+}
+
+// Only definitions from the pinned contract are executable, never live metadata.
+export async function migrate(db: Client, shape: Shape, cardSql: string, costAdjustmentSql: string) {
+  if (shape.costAdjustment === 'absent') await db.query(costAdjustmentSql);
+  for (const key of bounds) {
+    if (shape.missing.includes(key))
+      await db.query(`ALTER TABLE public."ProductUnit" ADD CONSTRAINT "${key.split('.')[2]}" ${expected[key]}`);
+  }
+  if (shape.cards === 'absent') {
+    await db.query(cardSql);
+  } else if (shape.cards === 'legacy') {
+    for (const key of lifecycle) {
+      const [table, , column] = key.split('.');
+      await db.query(`ALTER TABLE public."${table}" ADD COLUMN "${column}" ${expected[key]}`);
+    }
+    await db.query(`UPDATE public."PrepaidCard" SET "linkIssuedAt" = CURRENT_TIMESTAMP AT TIME ZONE 'UTC'
+      WHERE "ownerCustomerId" IS NULL`);
+    await db.query(`UPDATE public."PrepaidPurchase" SET "expiresAt" = (CURRENT_TIMESTAMP AT TIME ZONE 'UTC') + interval '24 hours'
+      WHERE status='PENDING'`);
+    for (const key of Object.keys(legacyChecks)) {
+      const [table, , name] = key.split('.');
+      await db.query(
+        `ALTER TABLE public."${table}" DROP CONSTRAINT "${name}", ADD CONSTRAINT "${name}" ${expected[key]}`,
+      );
+    }
+  }
+}
+
+export async function verifyLifecycle(db: Client) {
+  const {
+    rows: [{ bad }],
+  } = await db.query(`SELECT
+    EXISTS (SELECT FROM public."PrepaidPurchase" WHERE "recipientId" IS NOT NULL OR
+      "expiresAt" IS DISTINCT FROM CASE WHEN status='PENDING'
+        THEN ((CURRENT_TIMESTAMP AT TIME ZONE 'UTC') + interval '24 hours')::timestamp(3) END)
+    OR EXISTS (SELECT FROM public."PrepaidCard" WHERE suspended OR reversed OR revision<>0 OR
+      "linkIssuedAt" IS DISTINCT FROM CASE WHEN "ownerCustomerId" IS NULL
+        THEN (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::timestamp(3) END) AS bad`);
+  if (bad) throw new Error('Sai giá trị khởi tạo vòng đời thẻ.');
+}

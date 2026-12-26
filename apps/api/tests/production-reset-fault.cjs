@@ -42,3 +42,25 @@ if (fault === 'publish' || fault === 'profile') {
   };
   require('node:module').syncBuiltinESMExports();
 }
+
+// Only the private throwaway fixture uses this preload. The real CLI always
+// requires a TTY and the full confirmation phrase when changes are pending.
+if (fault?.startsWith('sync-')) {
+  for (const stream of [process.stdin,process.stdout])
+    Object.defineProperty(stream,'isTTY',{value:true, configurable:true});
+  require('node:readline/promises').createInterface = () => ({
+    question: async () => fault==='sync-cancel' ? '' : 'SYNC dopmart-production',
+    close() {}
+  });
+  require('node:module').syncBuiltinESMExports();
+  if (fault==='sync-no-dump') process.env.PG_DUMP_PATH = '/does-not-exist/dump';
+  if (fault==='sync-no-restore') process.env.PG_RESTORE_PATH = '/does-not-exist/restore';
+  if (fault==='sync-drift') {
+    const original = Client.prototype.query;
+    Client.prototype.query = async function (sql,...args) {
+      if (String(sql).includes('SET CONSTRAINTS ALL IMMEDIATE'))
+        await original.call(this, 'UPDATE public."Product" SET price=price+1');
+      return original.call(this,sql,...args);
+    };
+  }
+}

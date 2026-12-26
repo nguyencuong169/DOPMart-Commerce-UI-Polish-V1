@@ -75,3 +75,22 @@ jobs:
       - run: npm run db:generate
       - run: npm run build -w @dopmart/api
       - run: bash scripts/commerce-integration.sh
+
+  production-sync-fixture:
+    # This suite creates and destroys its own loopback cluster and never uses a deployment DB.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Provision PostgreSQL 16 binaries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends postgresql-16 postgresql-client-16
+          echo /usr/lib/postgresql/16/bin >> "$GITHUB_PATH"
+      - run: npm ci
+      - name: Exercise preflight, migration, verified backup and restore
+        run: node --experimental-strip-types --test apps/api/tests/production-reset.integration.mjs

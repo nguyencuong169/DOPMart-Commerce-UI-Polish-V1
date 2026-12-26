@@ -1,6 +1,10 @@
 import 'dotenv/config';
+import { isDeepStrictEqual } from 'node:util';
+import { inspectSchema, migrate, verifyLifecycle } from './production-schema';
+import { backup } from './production-backup';
+import { reconcile, snapshot } from './production-reconcile';
 import { execFileSync } from 'node:child_process';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { constants, copyFileSync, existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createInterface } from 'node:readline/promises';
 import { resolve } from 'node:path';
@@ -36,6 +40,7 @@ function parseConnection(raw: string, label: string): URL {
   if (!['postgresql:', 'postgres:'].includes(parsed.protocol) || !parsed.hostname || !parsed.username || parsed.hash)
     throw new Error(`${label} phải có host và tài khoản PostgreSQL rõ ràng.`);
   for (const [key, value] of parsed.searchParams) {
+    if (parsed.searchParams.getAll(key).length !== 1) throw new Error(label+' có tham số lặp.');
     if (!connectionOptions.has(key) || (key === 'schema' && value !== 'public'))
       throw new Error(`${label} có tham số kết nối không được hỗ trợ hoặc schema khác public.`);
   }
@@ -139,7 +144,7 @@ async function ensureDatabaseExists(target: ProductionTarget, adminUrl?: string)
       if ((error as { code?: string }).code !== '42501') throw error;
       if (!tryCreateDatabaseViaLocalPsql(target)) {
         throw new Error(
-          `Role PostgreSQL chưa có quyền CREATEDB. Thêm DATABASE_ADMIN_URL (tài khoản quản trị cùng host/port, database postgres) vào apps/api/.env rồi chạy lại npm run db:seed:production, ` +
+          `Role PostgreSQL chưa có quyền CREATEDB. Thêm DATABASE_ADMIN_URL (tài khoản quản trị cùng host/port, database postgres) vào apps/api/.env rồi chạy lại npm run db:seed:production -w @dopmart/api, ` +
           `hoặc tạo DB trống trong pgAdmin: CREATE DATABASE ${quoteIdent(target.dbName)} WITH OWNER = ${quoteIdent(target.appUser)} ENCODING 'UTF8' TEMPLATE template0;`
         );
       }
@@ -233,7 +238,7 @@ function validateResetConfirmation() {
   // Do not accept persistent environment flags or ambiguous aliases. Automation
   // must name the production DB explicitly on the command line each time.
   if (process.argv.includes('--reset') || process.env.DOPMART_CONFIRM_PROD_RESET)
-    throw new Error('Không hỗ trợ reset bằng cờ cũ hoặc biến môi trường; chạy db:seed:production và xác nhận tại terminal.');
+    throw new Error('Không hỗ trợ reset bằng cờ cũ hoặc biến môi trường; chạy npm run db:seed:production -w @dopmart/api và xác nhận tại terminal.');
   const args = process.argv.slice(2).filter(a => a.startsWith('--confirm-reset'));
   if (args.length && (args.length !== 1 || args[0] !== '--confirm-reset=dopmart-production'))
     throw new Error('Xác nhận reset phải đúng --confirm-reset=dopmart-production.');
@@ -504,7 +509,10 @@ function additiveColumnSql(ddl: string): string {
 
 // Use only the explicitly delimited, additive index section of the shared DDL.
 function performanceIndexSql(ddl: string): string {
-  const block = ddl.split('-- BEGIN PRODUCTION_PERFORMANCE_INDEXES')[1]?.split('-- END PRODUCTION_PERFORMANCE_INDEXES')[0]?.trim();
+  const parts = ddl.split('-- BEGIN PRODUCTION_PERFORMANCE_INDEXES');
+  const ends = parts[1]?.split('-- END PRODUCTION_PERFORMANCE_INDEXES');
+  if (parts.length !== 2 || ends?.length !== 2) throw new Error('Sai ranh giới khối index production.');
+  const block = ends[0].trim();
   const statements = block?.split(';').map(s => s.trim()).filter(Boolean) ?? [];
   if (statements.length !== 15 || statements.some(s => !/^CREATE INDEX IF NOT EXISTS "[A-Za-z0-9_]+" ON "[A-Za-z0-9_]+"\("[A-Za-z0-9_]+"(?:, "[A-Za-z0-9_]+")*\)$/.test(s)))
     throw new Error('Khối index production không hợp lệ; từ chối đồng bộ.');
@@ -522,36 +530,267 @@ function existingReportPasswords(): Map<string, string> {
   return result;
 }
 
-async function syncExistingProduction(db: Client, ddl: string, dml: string) {
-  const priorPasswords = existingReportPasswords();
+const planPrices = new Map([
+  [100000, 100000],
+  [200000, 190000],
+  [300000, 280000],
+  [500000, 500000],
+  [1000000, 1000000],
+]);
+const admins = PRODUCTION_ACCOUNTS.filter((a) => a.kind === 'Admin');
+type StaffRow = {
+  id: string;
+  email: string;
+  name: string;
+  role: string;
+  active: boolean;
+  passwordHash: string | null;
+};
+type PlanRow = { id: string; name: string; faceValue: number; price: number; active: boolean; created: string };
+
+async function planSync(db: Client, indexSql: string, oid: string, upgradedLegacy = false) {
+  const state = await stateOf(db, TARGET_DB_NAME);
+  if (state.marker !== PROD_MARKER || state.oid !== oid || !state.populated)
+    throw new Error('Đích production đã thay đổi.');
+  const {
+    rows: [info],
+  } = await db.query(`SELECT current_setting('server_version_num')::int AS version,
+    current_setting('TimeZone') AS zone, pg_is_in_recovery() AS replica,
+    EXISTS(SELECT FROM pg_prepared_xacts WHERE database=current_database()) AS pending`);
+  if (info.version < 160000 || info.replica || info.pending || !['UTC', 'Etc/UTC'].includes(info.zone))
+    throw new Error('Cần PostgreSQL 16+, UTC, máy chính và không có giao dịch đang chờ COMMIT PREPARED.');
+  const shape = await inspectSchema(db, indexSql);
+  await reconcile(db, shape.cards, shape.costAdjustment);
+  const steps: string[] = [];
+  if (shape.costAdjustment === 'absent') steps.push('Thêm sổ điều chỉnh giá vốn OrderCostAdjustment trống, không backfill lịch sử');
+  if (shape.cards === 'legacy') steps.push('Nâng vòng đời thẻ cũ, tính lại hạn yêu cầu chờ và mốc link chưa nhận');
+  if (shape.cards === 'absent') steps.push('Thêm các bảng thẻ và Order.prepaidAmount=0');
+  const addedIndexes = shape.missing.filter(
+    (k) => k.includes('.index.') && indexSql.includes('"' + k.split('.')[2] + '"'),
+  );
+  if (shape.missing.includes('GroupOrder.column.memberAllocationSnapshot'))
+    steps.push('Thêm thông tin chia món đơn nhóm');
+  const bounds = shape.missing.filter((k) => k.startsWith('ProductUnit.constraint.'));
+  if (bounds.length) steps.push('Bổ sung kiểm tra quy cách: ' + bounds.map((k) => k.split('.')[2]).join(', '));
+  if (addedIndexes.length) steps.push('Thêm ' + addedIndexes.length + ' index còn thiếu');
+  let staffChanged = false;
+  const staff = (await db.query<StaffRow>('SELECT * FROM public."Staff" ORDER BY id')).rows;
+  for (const a of admins) {
+    const found = staff.filter((r) => r.id === a.id || r.email === a.email);
+    if (!found.length) {
+      staffChanged = true;
+      steps.push('Tạo tài khoản ' + a.id);
+      continue;
+    }
+    const [r] = found;
+    if (
+      found.length !== 1 ||
+      r.id !== a.id ||
+      r.email !== a.email ||
+      r.role !== a.role ||
+      !r.active ||
+      !r.passwordHash
+    )
+      throw new Error('Xung đột tài khoản ' + a.id + '. Kiểm tra ID, email, vai trò, trạng thái và mật khẩu.');
+    if (r.name !== a.name) {
+      staffChanged = true;
+      steps.push('Cập nhật tên ' + a.id);
+    }
+  }
+  const plans: PlanRow[] =
+    shape.cards === 'absent'
+      ? []
+      : (
+          await db.query<PlanRow>(
+            'SELECT id,name,"faceValue",price,active,"createdAt"::text AS created FROM public."PrepaidPlan" ORDER BY id',
+          )
+        ).rows;
+  const enable: string[] = [];
+  const create: number[] = [];
+  for (const face of planPrices.keys()) {
+    const id = 'prod-prepaid-' + face / 1000;
+    const seed = plans.find((p) => p.id === id);
+    if (seed && seed.faceValue !== face) throw new Error('ID gói thẻ sai mệnh giá: ' + id);
+    const same = plans.filter((p) => p.faceValue === face);
+    if (!same.length) {
+      create.push(face);
+      steps.push('Thêm gói ' + face + 'đ, giá ' + planPrices.get(face) + 'đ');
+    } else if (seed && [200000, 300000].includes(face) && !same.some((p) => p.active)) {
+      const disabled = await db.query('SELECT 1 FROM public."AuditLog" WHERE action=$1 LIMIT 1', [
+        'PREPAID_PLAN_ACTIVE:' + id + ':false',
+      ]);
+      if (!disabled.rowCount) {
+        enable.push(id);
+        steps.push('Mở lại gói nháp ' + id);
+      }
+    }
+  }
+  const rows = await snapshot(db, shape.tables, upgradedLegacy || shape.cards === 'legacy');
+  return {
+    shape,
+    steps,
+    staff,
+    staffChanged,
+    plans,
+    enable,
+    create,
+    rows,
+    connections: state.other_connections as number,
+  };
+}
+
+type SyncPlan = Awaited<ReturnType<typeof planSync>>;
+
+async function verifySync(db: Client, before: SyncPlan, indexSql: string, oid: string) {
+  const after = await planSync(db, indexSql, oid, before.shape.cards === 'legacy');
+  if (after.shape.missing.length || after.steps.length || after.connections)
+    throw new Error('Chưa hoàn tất schema, tài khoản, gói thẻ hoặc phát sinh kết nối khác.');
+  if (before.shape.cards === 'legacy') await verifyLifecycle(db);
+  const rows = after.rows;
+  for (const [table, hash] of Object.entries(before.rows)) {
+    if (rows[table] !== hash) throw new Error('Dữ liệu thay đổi ngoài kế hoạch: ' + table);
+  }
+  if (
+    before.shape.cards === 'absent' &&
+    ['PrepaidPurchase', 'PrepaidCard', 'PrepaidEntry'].some((t) => !rows[t].startsWith('0:'))
+  )
+    throw new Error('Phát sinh giao dịch thẻ khi khởi tạo.');
+  if (before.shape.costAdjustment === 'absent' && !rows.OrderCostAdjustment.startsWith('0:'))
+    throw new Error('Phát sinh bút toán điều chỉnh giá vốn khi khởi tạo.');
+  for (const s of before.staff) {
+    const expected = { ...s, name: admins.find((a) => a.id === s.id)?.name ?? s.name };
+    if (
+      !isDeepStrictEqual(
+        expected,
+        after.staff.find((a) => a.id === s.id),
+      )
+    )
+      throw new Error('Thay đổi Staff ngoài kế hoạch.');
+  }
+  const added = admins.filter((a) => !before.staff.some((s) => s.id === a.id));
+  if (after.staff.length !== before.staff.length + added.length) throw new Error('Sai số tài khoản.');
+  for (const p of before.plans) {
+    const expected = { ...p, active: p.active || before.enable.includes(p.id) };
+    if (
+      !isDeepStrictEqual(
+        expected,
+        after.plans.find((a) => a.id === p.id),
+      )
+    )
+      throw new Error('Gói thẻ cũ đã thay đổi ngoài kế hoạch.');
+  }
+  if (
+    after.plans.length !== before.plans.length + before.create.length ||
+    before.create.some(
+      (face) =>
+        !after.plans.some(
+          (p) =>
+            p.id === 'prod-prepaid-' + face / 1000 &&
+            p.active &&
+            p.faceValue === face &&
+            p.price === planPrices.get(face),
+        ),
+    )
+  )
+    throw new Error('Gói mới không khớp kế hoạch.');
+}
+
+async function confirmSync() {
+  const phrase = 'SYNC ' + TARGET_DB_NAME;
+  if (!process.stdin.isTTY || !process.stdout.isTTY)
+    throw new Error('Chưa xác nhận. Chạy trong terminal tương tác để duyệt kế hoạch.');
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    if ((await rl.question('Nhập "' + phrase + '" để sao lưu và nâng cấp, Enter để hủy: ')).trim() !== phrase)
+      throw new Error('Đã hủy. Chưa ghi DB.');
+  } finally {
+    rl.close();
+  }
+}
+
+// These reviewed blocks contain multiple statements. Require the exact reviewed SQL,
+// including transaction boundaries (none), before executing it in the shared transaction.
+function block(source: string, name: string, checksum: string) {
+  const parts = source.split('-- BEGIN ' + name);
+  const ends = parts[1]?.split('-- END ' + name);
+  if (parts.length !== 2 || ends?.length !== 2 || !ends[0].trim())
+    throw new Error('Khối SQL không hợp lệ: ' + name);
+  const sql = ends[0].trim().replaceAll('\r\n', '\n');
+  if (createHash('sha256').update(sql).digest('hex') !== checksum)
+    throw new Error('Khối SQL đã thay đổi. Cần rà soát trước khi sync: ' + name);
+  return sql;
+}
+
+const safeguards = `SET LOCAL search_path=pg_catalog; SET LOCAL row_security=off;
+  SET LOCAL lock_timeout='5s'; SET LOCAL statement_timeout='90s'; SET LOCAL DateStyle='ISO, YMD'`;
+
+async function syncExistingProduction(db: Client, ddl: string, dml: string, target: ProductionTarget, oid: string) {
+  const indexes = performanceIndexSql(ddl);
+  additiveColumnSql(ddl);
+  const cardDdl = block(ddl,'PREPAID_CARD_ADDITIVE_DDL',
+    'cf1ed1989d8cd753d0450f4f5776f780da90696ecd79d1aee2957f6f76ee02ef');
+  const costAdjustmentDdl = block(ddl,'ORDER_COST_ADJUSTMENT_ADDITIVE_DDL',
+    'cf5a9b856ec179d1de8ede3c86d7848e23980c29ab7e5cf5cad314a5bd7b5c8b');
+  const planDml = block(dml,'PREPAID_CARD_PRODUCTION_DML',
+    'e98f0986a1fe930ffd1cbe95d8c62783f39e03021e3068c7bedea9376c0e101d');
+  console.log('1/4 Kiểm tra chỉ đọc %s:%s/%s (OID %s)',target.host,target.port,target.dbName,oid);
+  await db.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+  let plan: SyncPlan;
+  try {
+    await db.query(safeguards);
+    plan = await planSync(db,indexes,oid);
+  } finally { await db.query('ROLLBACK'); }
+  console.log('Schema thẻ: %s. Sổ điều chỉnh giá vốn: %s. Đối soát kho, đơn hàng, giá vốn và thẻ đạt. Kết nối khác: %d.',plan.shape.cards,plan.shape.costAdjustment,plan.connections);
+  if (!plan.steps.length) {
+    console.log('DB đã khớp. Không cần nâng cấp, không ghi dữ liệu.');
+    return;
+  }
+  for (const step of plan.steps) console.log('  • '+step);
+  if (process.argv.includes('--check')) {
+    console.log('Chi tiết schema còn thiếu:',plan.shape.missing.join(', ') || 'không');
+    console.log('Chỉ kiểm tra. Chưa ghi DB.');
+    return;
+  }
+  if (plan.connections) throw new Error('Dừng API, worker và đóng các kết nối khác trước khi nâng cấp.');
+  await confirmSync();
+  ensureSetupClient();
+  const priorPasswords = plan.staffChanged ? existingReportPasswords() : new Map<string,string>();
   const accounts: ReportAccount[] = [];
   let report: LoginReport | undefined;
   let committed = false, commitAttempted = false;
-  await db.query('BEGIN');
+  await db.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
   try {
-    await db.query("SET LOCAL search_path TO public; SET LOCAL lock_timeout = '5s'");
-    await db.query(additiveColumnSql(ddl));
+    await db.query(safeguards);
+    // Block concurrent DML while still allowing pg_dump's ACCESS SHARE locks.
+    const tables=plan.shape.tables.map(t=>'public.'+quoteIdent(t)).join(',');
+    await db.query('LOCK TABLE '+tables+' IN SHARE ROW EXCLUSIVE MODE NOWAIT');
+    const locked = await planSync(db,indexes,oid);
+    if (!isDeepStrictEqual(plan,locked)) throw new Error('Dữ liệu hoặc kết nối đã thay đổi trong khi chờ duyệt. Chạy lại để kiểm tra.');
+    console.log('2/4 Sao lưu và kiểm tra archive');
+    await backup(db,target.url,oid,plan.shape.tables);
+    console.log('3/4 Nâng cấp trong một giao dịch');
+    await db.query('SET LOCAL search_path=public');
+    await migrate(db,plan.shape,cardDdl,costAdjustmentDdl);
+    if (plan.shape.missing.includes('GroupOrder.column.memberAllocationSnapshot'))
+      await db.query(additiveColumnSql(ddl));
     // IF NOT EXISTS must not silently accept an incompatible pre-existing column.
     const { rows: [allocationColumn] } = await db.query(
       "SELECT data_type, is_nullable FROM information_schema.columns WHERE table_schema='public' AND table_name='GroupOrder' AND column_name='memberAllocationSnapshot'"
     );
     if (allocationColumn?.data_type !== 'jsonb' || allocationColumn?.is_nullable !== 'YES')
       throw new Error('Cột GroupOrder.memberAllocationSnapshot không đúng cấu trúc JSONB nullable; hủy đồng bộ.');
-    await db.query(performanceIndexSql(ddl));
-    const planDml = dml.split('-- BEGIN PREPAID_CARD_PRODUCTION_DML')[1]?.split('-- END PREPAID_CARD_PRODUCTION_DML')[0]?.trim();
-    if (!planDml) throw new Error('Thiếu dữ liệu thẻ trả trước production.');
-    await db.query(planDml);
-    const { rows: activePlans } = await db.query('SELECT DISTINCT "faceValue" FROM "PrepaidPlan" WHERE active ORDER BY "faceValue"');
+    if (plan.shape.missing.some(k => k.includes('.index.'))) await db.query(indexes);
+    if (plan.create.length || plan.enable.length) await db.query(planDml);
     // Keep identities and passwords for existing accounts. Do not adopt other
     // staff with the same login or silently reactivate/upgrade their roles.
-    for (const account of PRODUCTION_ACCOUNTS) {
+    for (const account of plan.staffChanged ? PRODUCTION_ACCOUNTS : []) {
       if (account.kind === 'Admin') {
         const { rows } = await db.query('SELECT id, email, role, active, "passwordHash" FROM "Staff" WHERE id=$1 OR email=$2 FOR UPDATE', [account.id, account.email]);
         if (rows.length) {
           const row = rows[0];
           if (rows.length !== 1 || row.id !== account.id || row.email !== account.email || row.role !== account.role || !row.active || !row.passwordHash)
             throw new Error(`Xung đột tài khoản ${account.email}; không thay đổi quyền hoặc mật khẩu. Hãy kiểm tra tài khoản trước khi đồng bộ.`);
-          await db.query('UPDATE "Staff" SET name=$1 WHERE id=$2', [account.name, account.id]);
+          if (row.name !== account.name) await db.query('UPDATE "Staff" SET name=$1 WHERE id=$2', [account.name, account.id]);
           const previous = priorPasswords.get(account.email);
           accounts.push({...account, password: previous && verifyPassword(previous, row.passwordHash) ? previous : null});
         } else {
@@ -567,23 +806,28 @@ async function syncExistingProduction(db: Client, ddl: string, dml: string) {
         }
       }
     }
-    report = createProductionLoginReport('dopmart-production', accounts);
-    report.stage();
-    // Preserve any existing report before replacing it.
-    report.archiveExisting('sync-' + randomUUID());
+    console.log('4/4 Đối soát lại trước COMMIT');
+    await db.query('SET LOCAL search_path=pg_catalog; SET CONSTRAINTS ALL IMMEDIATE');
+    await db.query('SELECT pg_stat_clear_snapshot()');
+    await verifySync(db,plan,indexes,oid);
+    if (plan.staffChanged) {
+      report = createProductionLoginReport(TARGET_DB_NAME, accounts);
+      report.stage();
+      report.archiveExisting('sync-' + randomUUID());
+    }
     commitAttempted = true;
-    await db.query('COMMIT');
+    const result=await db.query('COMMIT');
+    if (result.command!=='COMMIT') throw new Error('PostgreSQL không xác nhận COMMIT.');
     committed = true;
-    report.publish();
-    console.log('Đã đồng bộ cấu trúc đơn nhóm, 15 index, 4 tài khoản admin và các gói thẻ trả trước; không reset dữ liệu hay đổi mật khẩu đang dùng.');
-    const liveFaces = new Set(activePlans.map(p => p.faceValue));
-    const inactive = [100000,200000,300000,500000,1000000].filter(face => !liveFaces.has(face));
-    if (inactive.length) console.warn('Mệnh giá chưa mở bán (giữ quyết định tắt của Admin): ' + inactive.join(', '));
+    report?.publish();
+    console.log('Đã đồng bộ và đối soát thành công. Không thay đổi profile.');
   } catch (error) {
     if (!committed) {
       await db.query('ROLLBACK').catch(() => undefined);
       // If COMMIT failed ambiguously, retain the staged credentials for recovery.
       if (report && !commitAttempted) report.discard();
+      if (!commitAttempted) console.warn('Chưa COMMIT. Dừng để kiểm tra nguyên nhân, không chạy reset.');
+      if (commitAttempted) console.warn('Chưa xác nhận COMMIT. Giữ backup, kiểm tra DB trước khi chạy lại.');
       if (report && commitAttempted) console.warn(`File thông tin tài khoản chuẩn bị (kiểm tra kết quả DB trước khi dùng): ${report.temp}`);
     } else if (report) {
       throw new Error(`DB đã đồng bộ nhưng không xuất được báo cáo; thông tin tài khoản nằm tại ${report.temp}. Không reset lại DB.`);
@@ -597,6 +841,11 @@ async function main() {
   const sync = process.argv.includes('--sync');
   if (sync && (explicit || process.argv.filter(a => a === '--sync').length > 1))
     throw new Error('Không kết hợp --sync với reset hoặc lặp --sync.');
+  const args = process.argv.slice(2);
+  if (sync && (args.length>2 || args.some(a=>!['--sync','--check'].includes(a))))
+    throw new Error('Tham số sync không hợp lệ. Chỉ dùng --check để xem trước.');
+  if (!sync && args.some(a=>a.startsWith('--check') || a.startsWith('--confirm-sync') || a.startsWith('--sync')))
+    throw new Error('Tùy chọn kiểm tra chỉ dùng với db:sync:production.');
   const file = existsSync(resolve('.env')) ? readDatabaseEnv() : readDatabaseEnv(resolve('..', '..'));
   const pinned = file[DB_PROFILE_KEY] && process.env[DB_PROFILE_KEY] !== 'environment';
   if (pinned && !['production','local'].includes(file[DB_PROFILE_KEY])) throw new Error('DOPMART_DB_PROFILE trong .env không hợp lệ.');
@@ -604,8 +853,11 @@ async function main() {
   const sourceUrl = productionUrl || (pinned ? file.DATABASE_URL : (process.env.DATABASE_URL ?? file.DATABASE_URL));
   if (sync && !productionUrl) throw new Error('--sync yêu cầu DATABASE_URL_PRODUCTION rõ ràng.');
   const target = buildProductionUrl(sourceUrl, !!productionUrl);
-  const adminUrl = validateAdminUrl(getAdminUrlArg(file.DATABASE_ADMIN_URL), target);
-  ensureSetupClient();
+  if (sync && file.DATABASE_URL_PRODUCTION && process.env.DATABASE_URL_PRODUCTION &&
+    file.DATABASE_URL_PRODUCTION.trim()!==process.env.DATABASE_URL_PRODUCTION.trim())
+    throw new Error('DATABASE_URL_PRODUCTION khác nhau giữa terminal và .env. Kiểm tra lại đích.');
+  const adminUrl = sync ? undefined : validateAdminUrl(getAdminUrlArg(file.DATABASE_ADMIN_URL), target);
+  if (!sync) ensureSetupClient();
 
   const ddl = readFileSync(resolve('prisma/ddl.sql'), 'utf8');
   const dml = readFileSync(resolve('prisma/dml.production.sql'), 'utf8');
@@ -627,7 +879,7 @@ async function runSetup(target: ProductionTarget, adminUrl: string | undefined, 
     const state = await stateOf(db, dbName);
     if (!profile) {
       if (!state.populated || state.marker !== PROD_MARKER) throw new Error('--sync yêu cầu DB production DOP Mart đã khởi tạo.');
-      await syncExistingProduction(db, ddl, dml);
+      await syncExistingProduction(db, ddl, dml, target, state.oid);
       return;
     }
     const report = createProductionLoginReport(dbName);

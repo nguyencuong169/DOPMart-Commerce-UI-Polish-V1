@@ -15,8 +15,7 @@
 
 ## Cài đặt an toàn
 
-- Demo PostgreSQL riêng, trống hoặc đã xác nhận là demo: dùng `npm run db:setup` như hiện tại. Năm gói 100.000đ, 200.000đ, 300.000đ, 500.000đ và 1.000.000đ được seed ở phần `PREPAID_CARD_DEMO_DML`; không seed số dư khách.
-- Với DB đang vận hành: sao lưu và diễn tập trên bản sao trước. Chỉ áp dụng **một lần**, trong transaction, các câu SQL giữa `BEGIN PREPAID_CARD_ADDITIVE_DDL` và `END PREPAID_CARD_ADDITIVE_DDL` của `apps/api/prisma/ddl.sql`. Kiểm tra schema rồi mới build/deploy API và các UI cùng bản. **Không chạy db:setup hoặc toàn bộ DDL/DML trên DB đang vận hành.** Tạo hoặc kích hoạt các gói thật qua trang quản trị sau khi chốt điều khoản và quy trình đối soát; seed demo không phải bước bắt buộc trên DB thật.
+- Trước khi thay đổi database, làm theo [quy trình kiểm tra DB cửa hàng](database-workflow.md#kiem-tra). Nhánh chưa có thẻ, thẻ cũ và schema hiện hành cần xử lý khác nhau.
 - Duy trì `PREPAID_CLAIM_SECRET` đủ dài và đồng nhất giữa các bản chạy API (nếu không đặt, dùng `JWT_SECRET`). Không đưa mã/link nhận lên nhật ký. Nếu đổi secret, người mua có thể mở lại link mới của thẻ tặng chưa nhận.
 
 
@@ -26,10 +25,8 @@
 - Chromium V1/V3/V43 nối API và PostgreSQL thử nghiệm: nhận thẻ, bật/tắt số dư, đặt đơn thật trên DB thử; trường hợp DOP được trả hết và trường hợp còn COD cho gian hàng. Fixture UI riêng kiểm tra giữ mã khi đăng ký, đối soát và biên lai Admin.
 - Diễn tập riêng DDL bổ sung trên DB thử có đơn tạo bằng schema trước thay đổi: đơn và tổng tiền cũ giữ nguyên, trường trả trước mặc định 0.
 
-## Nâng cấp quản lý thẻ tặng từ 7db632a2
+## Quy tắc vòng đời thẻ
 
-- Dừng các tiến trình ghi khi chuyển phiên bản. Sao lưu, thử trên bản sao trước. Với DB **đã có** bảng thẻ của bản 7db632a2, chạy riêng `apps/api/prisma/prepaid-lifecycle.sql` đúng một lần bằng tài khoản quản lý schema, bật dừng khi có lỗi. Không chạy db:setup hoặc DDL tổng trên DB thật. Với DB mới, dùng quy trình tạo schema hiện hành với ddl.sql đã cập nhật, không chạy thêm migration này.
-- Tạo lại Prisma client, build và triển khai API, Admin, Storefront và V43 đồng thời. Không chạy xen kẽ API mới với API cũ. Kiểm tra số dư, tổng ledger và các yêu cầu chờ trước khi mở lại. Khi cần quay lại, dừng ghi, lưu dữ liệu phát sinh và đối soát thủ công trước khi khôi phục đồng bộ code và DB. Không xóa bút toán.
 - Yêu cầu mới chờ 24 giờ. Yêu cầu cũ đang chờ có 24 giờ từ lúc migration. Việc ngừng bán không hủy báo giá còn hạn. Khi đọc ví, lập yêu cầu, hủy hoặc xem tổng quan, API cập nhật trạng thái quá hạn. API từ chối xác nhận quá hạn dù chưa có lần đọc mới.
 - Tặng theo email chỉ xác định tài khoản đã đăng ký tại thời điểm mua, không gửi email tự động. Người mua tự chuyển liên kết. Không nhập email tức là bất cứ tài khoản nào khác có link đều có thể nhận đầu tiên. Không dùng email chưa xác thực để thay cho kiểm tra danh tính khi xử lý tranh chấp.
 - Link mặc định 30 ngày, có thể đặt PREPAID_LINK_DAYS (1–3650) thống nhất trên mọi API. Hạn chỉ áp dụng cho việc nhận, tính lại từ ngày phát hành hoặc lần đổi gần nhất. Link chưa nhận cũ bắt đầu tính từ migration. Thay đổi cấu hình cũng tác động các link đang có. Giữ nguyên secret. Khi link hết hạn hoặc gửi nhầm, dùng Đổi liên kết và gửi lại cho đúng người. Việc đổi link không đổi tài khoản đã chỉ định.
@@ -39,7 +36,6 @@
 ### Nạp gói thẻ và đối soát sau triển khai
 
 - DDL khởi tạo chung ở apps/api/prisma/ddl.sql. Local dùng dml.sql và production mới dùng dml.production.sql; cả hai có năm gói đang mở bán. Không cấp thẻ hoặc tạo số dư từ dữ liệu khởi tạo.
-- Với DB đang có bảng thẻ cũ, tạm dừng ghi và sao lưu trước khi chạy prepaid-lifecycle.sql một lần. Nếu schema đã nâng cấp, bỏ qua migration. Khi cần nạp gói còn thiếu, chỉ chạy phần BEGIN PREPAID_CARD_DEMO_DML đến END PREPAID_CARD_DEMO_DML trên local hoặc BEGIN PREPAID_CARD_PRODUCTION_DML đến END PREPAID_CARD_PRODUCTION_DML trên production. Không nạp toàn bộ dữ liệu mẫu vào DB đang hoạt động.
 - Kiểm tra mệnh giá, giá bán và trạng thái hiện có. Các gói cùng mệnh giá không bị ghi đè. Production seed mới mở bán cả năm gói. Trên DB hiện có, chỉ mở lại hai gói nháp seed cũ nếu Admin chưa chủ động tắt và chưa có gói hoạt động cùng mệnh giá. Giữ nguyên giá và quyết định tắt của Admin.
 
-Ba gói 100.000đ, 500.000đ và 1.000.000đ có giá mua bằng mệnh giá; 200.000đ giá 190.000đ và 300.000đ giá 280.000đ. Để thêm gói thiếu vào DB production đang vận hành, sao lưu, dừng API rồi chạy `npm run db:seed:production -- --sync`. Không chạy reset; không phát hành thẻ hay thay đổi số dư khách.
+Ba gói 100.000đ, 500.000đ và 1.000.000đ có giá mua bằng mệnh giá; 200.000đ giá 190.000đ và 300.000đ giá 280.000đ.

@@ -8,6 +8,7 @@
     "start": "node dist/src/main.js",
     "typecheck": "tsc --noEmit",
     "db:setup": "node --import tsx prisma/db-setup.ts",
+    "db:sync:production": "node --import tsx prisma/db-setup-production.ts --sync",
     "db:seed:production": "node --import tsx prisma/db-setup-production.ts",
     "db:status": "node --import tsx prisma/db-switch.ts status",
     "db:local": "node --import tsx prisma/db-switch.ts local",

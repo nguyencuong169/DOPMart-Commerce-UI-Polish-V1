@@ -40,3 +40,8 @@ PROD_LOGIN_ACCOUNTS.generated.md.*
 
 # Runtime product and seller-logo uploads are data, not source artwork.
 /apps/api/uploads/runtime-products/
+
+# Local production dumps, including interrupted backups
+dopmart-production.dump
+dopmart-production.dump.partial
+dopmart-production.dump.sha256
