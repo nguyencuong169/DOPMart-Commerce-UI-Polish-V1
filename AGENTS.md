@@ -22,3 +22,7 @@ Trước khi bắt đầu任何 tác vụ ảnh hưởng đến code, mọi sess
 
 Khi có thay đổi code, cấu hình, dependencies hoặc xóa/thêm file, phải gọi lại `/graphify` (hoặc `/graphify --update`) để rebuild/cập nhật `graph.json` và `GRAPH_REPORT.md` trước khi kết thúc session, đảm bảo tài liệu mô tả luôn đồng bộ với code thực tế.
 
+
+## Ponytail (lazy senior dev mode)
+
+Applies Ponytail rules from `.clinerules/ponytail.md`: prefer the smallest complete change, skip unrequested features, reuse existing code, and end replies with what was skipped and any user-facing risk.
