@@ -1,6 +1,11 @@
 import Redis, { type RedisOptions } from 'ioredis';
 import { digest, verifyAccess } from './security.ts';
 
+// Express routes are case-insensitive by default; use the same boundary for API policy.
+export function isApiPath(path: string): boolean {
+ return /^\/api(?:\/|$)/i.test(path);
+}
+
 export class RateLimiter {
  private buckets = new Map<string, { count: number; until: number }>();
  private limit: number;

@@ -67,7 +67,12 @@ async function fixture(page: Page, options: { signedIn?: boolean; fetchFailure?:
 
 async function accountNav(page: Page) {
   const nav = page.getByRole('navigation', { name: 'Điều hướng tài khoản' });
-  if (!(await nav.isVisible())) await page.getByRole('button', { name: 'Menu tài khoản' }).click();
+  const toggle = page.getByRole('button', { name: 'Menu tài khoản', exact: true });
+  // The post-login route is asynchronous. Wait for the desktop nav or mobile trigger,
+  // rather than interpreting a not-yet-mounted desktop nav as the mobile layout.
+  await expect.poll(async () => await nav.isVisible() || await toggle.isVisible()).toBe(true);
+  if (!(await nav.isVisible())) await toggle.click();
+  await expect(nav).toBeVisible();
   return nav;
 }
 async function closeAccountNav(page: Page) {

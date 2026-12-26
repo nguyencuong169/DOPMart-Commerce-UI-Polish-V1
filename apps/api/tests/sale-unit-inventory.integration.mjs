@@ -188,19 +188,25 @@ async function main(){
  const mix=await api('/commerce/group-orders',{method:'POST',token:a.token,body:{name:'Nhóm QA hộp và lốc',durationMinutes:30}});
  const mp='/commerce/group-orders/'+mix.id;
  assert.deepEqual(Object.fromEntries(mix.items.map(x=>[x.unitId,x.quantity])),{[box]:1,[pack]:2});
- await set(id,box,3); // Subsequent personal cart change must not be cleaned up.
+ await set(id,box,3); // First successful group checkout clears the owner's current personal cart.
  await api(mp+'/items/'+id,{method:'PUT',token:a.token,body:{unitId:pack,quantity:1,expectedQuantity:2}});
  await api(mp+'/items/'+id,{method:'PUT',token:a.token,status:409,body:{unitId:carton,quantity:1,expectedQuantity:0}});
  await api(mp+'/items/'+id,{method:'PUT',token:a.token,status:409,body:{unitId:pack,quantity:11,expectedQuantity:1}});
  await api(mp+'/ready',{method:'POST',token:a.token,body:{}});
  const mq=await api(mp+'/quote',{method:'POST',token:a.token,body:{}});
- const mo=await api(mp+'/checkout',{method:'POST',token:a.token,body:{...person,...review(mq),key:randomUUID()}});
+ const mixedRequest={...person,...review(mq),key:randomUUID()};
+ const mo=await api(mp+'/checkout',{method:'POST',token:a.token,body:mixedRequest});
  const mi=(await checkOrder(mo.id,a,mq)).rows;
  assert.deepEqual(Object.fromEntries(mi.map(i=>[i.unitId,[i.quantity,i.unitMultiplier]])),{[box]:[1,1],[pack]:[1,4]});
  assert.deepEqual((await stock([id]))[id],[40,5]);
- assert.deepEqual(Object.fromEntries((await api('/commerce/cart',{token:a.token})).map(x=>[x.unitId,x.quantity])),{[box]:3,[pack]:1});
+ assert.deepEqual(await api('/commerce/cart',{token:a.token}),[]);
+ await set(id,box,2); // A replay must not remove anything added after successful group checkout.
+ const mixedReplay=await api(mp+'/checkout',{method:'POST',token:a.token,body:mixedRequest});
+ assert.equal(mixedReplay.id,mo.id);
+ assert.deepEqual(Object.fromEntries((await api('/commerce/cart',{token:a.token})).map(x=>[x.unitId,x.quantity])),{[box]:2});
+ assert.deepEqual((await stock([id]))[id],[40,5]);
  for(const status of ['confirmed','shipping','completed'])await change(mo.id,status);
  assert.deepEqual((await stock([id]))[id],[35,0]);
- console.log('PASS mixed-unit group copied distinct lines, rejects retired carton and insufficient pack, holds/deducts 5 and preserves edited personal box line.');
+ console.log('PASS mixed-unit group copied distinct lines, rejects retired carton and insufficient pack, holds/deducts 5, clears owner cart once and keeps post-order items on replay.');
 }
 main().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>db.end());

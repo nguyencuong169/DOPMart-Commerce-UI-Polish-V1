@@ -107,8 +107,11 @@ for(const ui of ['v1','v2','v3'] as const) {
       await page.getByRole('button',{name:'Thêm vào giỏ nhóm',exact:true}).click();
       await expect.poll(()=>api.groupWrites).toEqual([{unitId:'pack',quantity:1,expectedQuantity:0}]);
       await page.goto('/group-order/lunch');
-      await expect(page.locator('.gs-line')).toContainText(pack.name);
-      await expect(page.locator('.gs-line')).toContainText('70.700đ');
+      // The expanded member panel may retain a hidden read-only copy. Assert the actual visible editable line.
+      const visibleLine = page.locator('.gs-line:visible');
+      await expect(visibleLine).toHaveCount(1);
+      await expect(visibleLine).toContainText(pack.name);
+      await expect(visibleLine).toContainText('70.700đ');
       api.lock();
       await page.reload();
       await page.getByLabel('Người nhận').fill('Người mua');

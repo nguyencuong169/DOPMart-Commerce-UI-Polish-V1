@@ -42,6 +42,9 @@ function liveHistory(): Plugin {
 
 export default defineConfig({
   base: './',
+  // Reused Storefront controls need a compile-time design discriminator.
+  // V43 deliberately retains its native styling/interaction branches.
+  define: { __STOREFRONT_DESIGN__: JSON.stringify('v43') },
   plugins: [liveHistory(), vue()],
   resolve: { dedupe: ['vue'] },
   server: localServer,

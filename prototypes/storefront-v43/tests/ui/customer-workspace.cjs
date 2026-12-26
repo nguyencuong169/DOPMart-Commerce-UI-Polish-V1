@@ -71,7 +71,8 @@ const shots=async(page,name)=>{if(out){fs.mkdirSync(out,{recursive:true});await 
   assert.equal(await (await route('Sổ địa chỉ')).getAttribute('aria-current'),'page')
   if(width<=760){
    await shots(page,width+'-menu-after')
-   assert.equal(await nav.getByRole('link').count(),8)
+   assert.equal(await nav.getByRole('link').count(),9)
+   assert.equal(await nav.getByRole('link',{name:'Gian hàng của tôi',exact:true}).count(),1)
    for(const link of await nav.getByRole('link').all())assert.ok((await link.boundingBox()).height>=44)
    await page.keyboard.press('Escape')
    assert.equal(await page.locator('#drawer').count(),1)
@@ -142,7 +143,7 @@ const shots=async(page,name)=>{if(out){fs.mkdirSync(out,{recursive:true});await 
   const card=page.locator('.customer-order-card').filter({has:page.getByRole('button',{name:'Sao chép mã đơn '+order.id})})
   await card.getByRole('button',{name:'Sao chép mã đơn '+order.id}).click()
   assert.equal(await page.evaluate(()=>navigator.clipboard.readText()),order.id)
-  await card.getByRole('button',{name:'Chi tiết',exact:true}).click()
+  await card.getByRole('button',{name:'Theo dõi đơn',exact:true}).click()
   await page.getByRole('heading',{name:'Chi tiết đơn',exact:true}).waitFor()
   assert.equal(await page.locator('.dialog-foot button').count(),1)
   await page.getByRole('button',{name:'Sao chép mã đơn '+order.id}).click()
@@ -165,7 +166,8 @@ const shots=async(page,name)=>{if(out){fs.mkdirSync(out,{recursive:true});await 
    assert.equal((await req('/commerce/orders','GET',undefined,token)).length,1)
   }
   await page.goto(site+'#don-hang/khong-ton-tai')
-  await page.getByText('Đơn này không có trong lịch sử của tài khoản hiện tại.').waitFor()
+  await page.getByText('Đơn không có trong tài khoản này',{exact:true}).waitFor()
+  await page.getByRole('button',{name:'Về danh sách đơn',exact:true}).waitFor()
   await (await route('Tổng quan')).click()
   await page.getByRole('button',{name:'Đăng xuất',exact:true}).click()
   await page.getByRole('button',{name:'Đăng xuất',exact:true}).waitFor({state:'hidden'})

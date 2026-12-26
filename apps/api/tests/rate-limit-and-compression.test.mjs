@@ -1,9 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { gunzipSync } from 'node:zlib';
-import { RateLimiter, SseConnectionLimiter, clientIp, extractUserIdFromToken, isLikelyBot, UserRateLimiter, RedisRateLimiter } from '../src/rate-limit.ts';
+import { RateLimiter, SseConnectionLimiter, clientIp, extractUserIdFromToken, isLikelyBot, UserRateLimiter, RedisRateLimiter, isApiPath } from '../src/rate-limit.ts';
 import { httpCompression } from '../src/http-compression.ts';
 import { issueAccess } from '../src/security.ts';
+
+test('API policy matches case-insensitive Express routes without matching assets', () => {
+ for (const path of ['/api','/api/','/api/customer/login','/API/customer/login','/Api/commerce/quote'])
+  assert.equal(isApiPath(path),true,path);
+ for (const path of ['/apix','/api-assets/logo.png','/uploads/products/api.webp','/'])
+  assert.equal(isApiPath(path),false,path);
+});
 
 test('RateLimiter enforces per-window limit and resets after expiry', () => {
   const limiter = new RateLimiter(2, 1000, 10);

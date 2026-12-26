@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
-import { RateLimiter, clientIp, UserRateLimiter } from './rate-limit';
+import { RateLimiter, clientIp, UserRateLimiter, isApiPath } from './rate-limit';
 import { httpCompression } from './http-compression';
 import { ProductImageStorage } from './product-image-storage';
 import { CategoryImageStorage } from './category-image-storage';
@@ -54,7 +54,7 @@ async function bootstrap(){
   };
   app.use((req:any,res:any,next:()=>void)=>{
    res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('X-Frame-Options','DENY');res.setHeader('Referrer-Policy','no-referrer');
-   if(req.path.startsWith('/api/')){
+   if(isApiPath(req.path)){
     res.setHeader('Cache-Control','no-store');
     // User-Agent is self-declared and also describes legitimate QA/office clients.
     // Enforce verified auth and bounded endpoint/IP/account quotas, not UA hard blocks.
