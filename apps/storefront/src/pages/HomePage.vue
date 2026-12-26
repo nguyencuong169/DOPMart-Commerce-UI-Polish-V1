@@ -108,7 +108,7 @@ onMounted(loadHome);
   <main id="storefront-view" ref="homeRoot" class="commerce-home" lang="vi" tabindex="-1">
     <div id="top" tabindex="-1"></div>
     <HeroBanner />
-    <CategoryBar :loading="loading && !products.length" />
+    <CategoryBar />
     <div v-if="error && !hasCatalogSnapshot" class="container commerce214-home-state">
       <EmptyState
         variant="error"

@@ -21,6 +21,8 @@ export const comboComposition = computed(()=>resolveComboComposition(products,co
 export const comboComponents = computed(()=>new Map([...comboComposition.value].map(([id,lines])=>[id,lines.map(line=>line.product)])));
 export const comboCardArtwork = computed(() => new Map([...comboComposition.value].map(([id, lines]) => [id, comboCardPackshots(lines)])));
 export const categories = reactive<Category[]>([]);
+export const categoriesLoading = ref(false);
+export const categoriesError = ref<string | null>(null);
 export const partnerStores = reactive<PartnerStorePublic[]>([]);
 export const partnerStoresLoading = ref(false);
 export const partnerStoresError = ref<string | null>(null);
@@ -77,8 +79,16 @@ export function resetCatalog() {
 }
 
 // Keep a short-lived catalog snapshot across routes; never duplicate in-flight reads.
-const productGate=createRequestGate(()=>catalogService.list(),5_000);
-const categoryGate=createRequestGate(()=>request<Category[]>('/categories'),60_000);
+const productGate=createRequestGate(async()=>{
+  const rows=await catalogService.list();
+  if(!Array.isArray(rows))throw new Error('Invalid product catalog');
+  return rows;
+},5_000);
+const categoryGate=createRequestGate(async()=>{
+  const rows=await request<Category[]>('/categories');
+  if(!Array.isArray(rows))throw new Error('Invalid category catalog');
+  return rows;
+},60_000);
 const comboGate=createRequestGate(()=>request<ComboDefinition[]>('/combos'),5_000);
 const partnerStoreGate=createRequestGate(()=>request<PartnerStorePublic[]>('/partner-stores','GET',undefined,AbortSignal.timeout(8000)),5_000);
 let productTask:Promise<void>|undefined, categoryTask:Promise<void>|undefined, comboTask:Promise<void>|undefined, partnerStoreTask:Promise<void>|undefined;
@@ -95,9 +105,19 @@ function loadProductSnapshot(force: boolean):Promise<void> {
   return productTask;
 }
 export function loadCategories():Promise<void> {
-  if(!remote||categoryGate.fresh())return Promise.resolve();
+  if(!remote)return Promise.resolve();
   if(categoryTask)return categoryTask;
-  categoryTask=categoryGate.get().then(data=>{categories.splice(0,categories.length,...data);}).catch(e=>{console.error('loadCategories',e);}).finally(()=>{categoryTask=undefined;});
+  if(categoryGate.fresh()&&!categoriesError.value)return Promise.resolve();
+  categoriesLoading.value=true;
+  categoriesError.value=null;
+  categoryTask=categoryGate.get().then(data=>{
+    categories.splice(0,categories.length,...data);
+  }).catch(e=>{
+    categoriesError.value=e instanceof Error?e.message:String(e);
+  }).finally(()=>{
+    categoriesLoading.value=false;
+    categoryTask=undefined;
+  });
   return categoryTask;
 }
 export function loadCombos():Promise<void> {
@@ -128,6 +148,8 @@ export const useCatalogStore = defineStore('catalog', () => ({
   products,
   combos,
   categories,
+  categoriesLoading,
+  categoriesError,
   partnerStores,
   partnerStoresLoading,
   partnerStoresError,

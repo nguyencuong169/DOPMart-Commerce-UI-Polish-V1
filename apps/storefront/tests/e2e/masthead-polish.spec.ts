@@ -87,7 +87,7 @@ test('search opens without catalog shortcuts, and Escape and result navigation w
     await input.fill('red bull');
     await expect(panel.getByText('Red Bull 250 ml')).toBeVisible();
     await input.press('ArrowDown');
-    await expect(panel.locator('.commerce28-search-product').first()).toBeFocused();
+    await expect(panel.getByRole('button',{name:/Red Bull 250 ml/}).first()).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(panel).toHaveCount(0);
     if(width<768) {
@@ -138,7 +138,7 @@ test('desktop SaaS header fits both carts, unread bell and search, and closes dr
     const header=page.locator('.saas-header');
     const group=header.getByRole('link',{name:'Giỏ nhóm, 2 sản phẩm'});
     const personal=header.getByRole('link',{name:'Giỏ cá nhân, 3 sản phẩm'});
-    const community=header.getByRole('button',{name:'Cộng đồng DOP',exact:true});
+    const community=header.getByRole('button',{name:/^Cộng đồng(?: DOP)?$/});
     const bell=header.getByRole('button',{name:'Thông báo, 12 chưa đọc'});
     const account=header.locator('#hdr-account-btn');
     const input=header.getByRole('searchbox',{name:'Tìm sản phẩm'});

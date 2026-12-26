@@ -1,21 +1,21 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { categories } from '../../stores/catalog';
+import { categories, categoriesError, categoriesLoading, loadCategories } from '../../stores/catalog';
 import { actions } from '../../runtime/storefront';
 import CategoryTile from '../common/CategoryTile.vue';
 import HorizontalCarousel from '../common/HorizontalCarousel.vue';
 import SectionHeader from '../common/SectionHeader.vue';
-const props = defineProps<{ loading?: boolean }>();
+import EmptyState from '../common/EmptyState.vue';
 const v1 = __STOREFRONT_DESIGN__ === 'v1';
 const list = computed(() => categories);
-const showSkeleton = computed(() => Boolean(props.loading && !list.value.length));
+const showSkeleton = computed(() => categoriesLoading.value && !list.value.length);
 const SKELETON_COUNT = 7;
 function openCategory(id: string) {
   actions.openCatalogCategory(id);
 }
 </script>
 <template>
-  <section v-if="list.length || showSkeleton" id="categories-bar" class="section-block commerce-categories" aria-labelledby="category-heading" :aria-busy="showSkeleton">
+  <section v-if="list.length || showSkeleton || categoriesError" id="categories-bar" class="section-block commerce-categories" aria-labelledby="category-heading" :aria-busy="categoriesLoading">
     <div class="container">
       <SectionHeader
         compact
@@ -28,7 +28,22 @@ function openCategory(id: string) {
           <span class="home-shelf-kicker">DANH MỤC</span>
         </template>
       </SectionHeader>
+      <EmptyState
+        v-if="categoriesError && !list.length"
+        variant="error"
+        heading-level="h3"
+        compact
+        title="Chưa tải được danh mục"
+        message="Kiểm tra kết nối và thử lại."
+        action-label="Thử lại"
+        @action="loadCategories()"
+      />
+      <p v-else-if="categoriesError" role="status" class="commerce214-stale">
+        Chưa cập nhật được danh mục.
+        <button type="button" class="purchase-text-link" @click="loadCategories()">Thử lại</button>
+      </p>
       <HorizontalCarousel
+        v-if="list.length || showSkeleton"
         label="Danh mục sản phẩm"
         track-id="category-list"
         track-class="category-row"

@@ -10,7 +10,7 @@ import {
   loading, error, loadProducts, loadCombos, hasCatalogSnapshot, refreshing, initialLoading,
   categories,
   products,
-  loadCategories, comboComposition,
+  loadCategories, categoriesLoading, categoriesError, comboComposition,
   partnerStores, loadPartnerStores,
 } from "../stores/catalog";
 import { RouterLink, useRoute, useRouter } from "vue-router";
@@ -472,6 +472,11 @@ async function removeV1Filter(change: Partial<CatalogFilters>) {
               <p class="catalog-result-meta" aria-live="polite">{{ initialLoading ? 'Đang tải sản phẩm…' : error && !hasCatalogSnapshot ? 'Chưa tải được sản phẩm' : `${filtered.length} ${resultNoun}` }}</p>
               <span v-if="refreshing" class="commerce214-refresh-label" role="status">Đang cập nhật…</span>
             </div>
+          <p v-if="!v2 && categoriesError" class="commerce214-stale" :role="categories.length ? 'status' : 'alert'">
+            {{ categories.length ? 'Chưa cập nhật được danh mục. Bạn đang xem dữ liệu gần nhất.' : 'Chưa tải được danh mục.' }}
+            <button type="button" class="purchase-text-link" @click="loadCategories()">Thử lại</button>
+          </p>
+          <p v-else-if="!v2 && categoriesLoading" class="commerce214-refresh-label" role="status">Đang tải danh mục…</p>
           <div v-if="!v2" class="v1-catalog-tools">
             <div class="v1-catalog-categories" role="group" aria-label="Danh mục sản phẩm">
               <button type="button" :aria-pressed="catalog.category === 'all'" :aria-description="v1CategoryCounts.all+' sản phẩm'" @click="category('all')">Tất cả</button>
