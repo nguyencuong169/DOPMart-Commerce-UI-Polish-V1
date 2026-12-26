@@ -8,6 +8,7 @@ import { useAdmin } from '../store';
 import { money } from '../domain';
 import { isPeriodKey, latestRequest, vietnamDayKey, vietnamPeriod, type PeriodKey } from '../composables/periodFilter';
 import type { RevenuePage, RevenueWorkbookData } from '../types/financialReport';
+import SkuReconciliation from '../components/common/SkuReconciliation.vue';
 import PosButton from '../components/common/PosButton.vue';
 import PosAlertBar from '../components/common/PosAlertBar.vue';
 import PosPanelHead from '../components/common/PosPanelHead.vue';
@@ -22,14 +23,15 @@ const route = useRoute();
 const router = useRouter();
 const reportTabs = [
   { value: 'revenue', label: 'Doanh thu' },
+  { value: 'sku', label: 'Đối soát SKU' },
   { value: 'inventory', label: 'Tồn kho' },
 ] as const;
 type ReportTab = typeof reportTabs[number]['value'];
-const activeTab = computed<ReportTab>(() => route.query.tab === 'inventory' ? 'inventory' : 'revenue');
+const activeTab = computed<ReportTab>(() => route.query.tab === 'inventory' || route.query.tab === 'sku' ? route.query.tab : 'revenue');
 async function changeTab(tab: ReportTab) {
   if (tab === activeTab.value) return;
   const query = { ...route.query };
-  if (tab === 'inventory') query.tab = tab;
+  if (tab !== 'revenue') query.tab = tab;
   else delete query.tab;
   await router.push({ path: route.path, query });
 }
@@ -38,7 +40,7 @@ async function onTabKey(event: KeyboardEvent) {
   event.preventDefault();
   const next = event.key === 'Home' ? 'revenue'
     : event.key === 'End' ? 'inventory'
-      : activeTab.value === 'inventory' ? 'revenue' : 'inventory';
+      : reportTabs[(reportTabs.findIndex(t=>t.value===activeTab.value)+(event.key==='ArrowRight'?1:reportTabs.length-1))%reportTabs.length].value;
   await changeTab(next);
   await nextTick();
   document.getElementById(`reports-tab-${next}`)?.focus();
@@ -214,6 +216,8 @@ async function downloadRevenue() {
     if (scope === exportScope) exportPending.value = false;
   }
 }
+const sku = ref<InstanceType<typeof SkuReconciliation> | null>(null);
+const skuBusy=ref(false);
 const shellActions = provideHeaderActions();
 watchEffect(() => {
   if (activeTab.value === 'inventory') {
@@ -228,7 +232,7 @@ watchEffect(() => {
     ], activeValue: period.value, onChange: (value) => {
       if (isPeriodKey(value)) void router.replace({ path: route.path, query: { ...route.query, period: value } });
     } },
-    { type: 'button', label: '↻ Làm mới', variant: 'filter', disabled: loading.value || exportPending.value, onClick: () => { void refreshReport(); } },
+    { type: 'button', label: '↻ Làm mới', variant: 'filter', disabled: activeTab.value==='sku' ? skuBusy.value : loading.value || exportPending.value, onClick: () => { if(activeTab.value==='sku') void sku.value?.refresh(); else void refreshReport(); } },
   ]);
 });
 const rangeLabel = computed(() => {
@@ -367,6 +371,10 @@ const rangeLabel = computed(() => {
       </nav>
     </section>
 
+    </div>
+
+    <div v-if="activeTab === 'sku'" id="reports-panel-sku" class="report-tabpanel" role="tabpanel" aria-labelledby="reports-tab-sku" tabindex="0">
+      <SkuReconciliation ref="sku" :period="period" :search="searchQuery" @busy="skuBusy=$event" />
     </div>
 
     <div v-show="activeTab === 'inventory'" id="reports-panel-inventory" class="report-tabpanel"

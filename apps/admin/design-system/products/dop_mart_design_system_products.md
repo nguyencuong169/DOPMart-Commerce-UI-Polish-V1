@@ -149,3 +149,6 @@ Mọi trang trong hệ thống quản trị **DOP Mart** (**Dashboard Tổng qua
 
 ### Điều chỉnh phiếu nhập đã ghi kho
 Dùng PosSelect để chọn cập nhật giá vốn hiện hành hoặc hiệu chỉnh giá nhập sai. Nút Xem tác động mở PosModalSheet màu cảnh báo với số lượng tồn/giữ hàng, giá vốn, giá bán cơ sở, chênh lệch giá trị tồn và lợi nhuận. Quay lại hoặc Escape giữ bản nháp, không ghi dữ liệu. Chỉ xác nhận sau khi API đối soát dữ liệu; không cho lưu chế độ hiệu chỉnh khi không đủ chứng cứ. Chi tiết phiếu hiển thị lịch sử điều chỉnh giá vốn hàng bán; báo cáo giữ giá vốn gốc và giá vốn sau điều chỉnh.
+
+### Báo cáo đối soát SKU
+Giữ nhóm tab, kỳ báo cáo và thao tác xuất Excel của Báo cáo. Hiển thị 3 KPI (tiền hàng thuần / giá vốn hiệu lực / lãi lỗ), chỉ rõ tổng kỳ không phụ thuộc bộ lọc, dùng màu sky/neon/coral/amber đúng nghĩa. Dùng bảng trên desktop và thẻ trên mobile; chi tiết SKU mở `PosRightPanel` có số liệu dòng bán, bút toán giá vốn và link đúng đơn/phiếu. Thiếu dữ liệu hiển thị rõ, không dùng giá hiện hành để thay thế snapshot.

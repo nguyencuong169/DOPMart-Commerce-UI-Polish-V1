@@ -1,5 +1,5 @@
 import { strToU8, zipSync } from 'fflate';
-import type { RevenueWorkbookData } from '../types/financialReport';
+import type { RevenueWorkbookData, SkuReport } from '../types/financialReport';
 
 const xml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
 const spreadsheet = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
@@ -140,6 +140,16 @@ export function inventoryWorkbook(rows: InventoryWorkbookRow[], total: Inventory
       'Lãi gộp tiềm năng', 'SKU thiếu giá vốn', 'SKU thiếu giá bán cơ sở'],
       widths: [35, 16, 24, 24, 23, 20, 22], filter: true,
       rows: rows.map(r => [r.name, r.count, r.cost, r.retail, r.profit, r.unknownCostCount, r.unknownBasePriceCount]) },
+  ]);
+}
+
+export function skuWorkbook(data:SkuReport,firstDay:string,lastDay:string,search:string,incomplete:boolean) {
+  const amount=(s:string|null)=>s===null?null:BigInt(s);
+  return makeWorkbook([
+    {name:'Tổng hợp',headings:['Chỉ tiêu toàn kỳ','Giá trị'],widths:[46,30],rows:[
+      ['Từ ngày (VN)',excelDate(firstDay)],['Đến ngày (VN)',excelDate(lastDay)],['Bộ lọc tìm kiếm',search||'Tất cả'],['Cần đối soát',incomplete?'Có':'Tất cả'],['SKU toàn kỳ',data.summary.skuCount],['Đơn toàn kỳ',data.summary.orderCount],['Doanh thu thuần',amount(data.summary.net)],['Giá vốn gốc',amount(data.summary.originalCost)],['Điều chỉnh',amount(data.summary.adjustment)],['Giá vốn hiệu lực',amount(data.summary.cost)],['Lãi/lỗ gộp',amount(data.summary.profit)],['Dòng chưa đủ dữ liệu',data.summary.incompleteLines],['Đơn chưa phân bổ',data.summary.unallocatedOrders],['Doanh thu báo cáo đơn',amount(data.summary.orderNet)],['Khớp doanh thu',data.summary.revenueReconciled?'Có':'Chưa đối soát'],['Phương pháp','Phân bổ giảm theo tỷ trọng giá trị dòng bán; không tính phí giao.'],
+    ]},
+    {name:'Chi tiết SKU',headings:['SKU','Sản phẩm','Đã bán (cơ sở)','Đơn','Tiền hàng','Giảm phân bổ','Tiền hàng thuần','Giá vốn gốc','Điều chỉnh','Giá vốn hiệu lực','Lãi/lỗ gộp','Dòng cần đối soát'],widths:[23,36,20,12,21,21,21,21,21,21,21,21],filter:true,rows:data.rows.map(r=>[r.productId,r.productName,amount(r.quantity),r.orderCount,amount(r.gross),amount(r.discount),amount(r.net),amount(r.originalCost),amount(r.adjustment),amount(r.cost),amount(r.profit),r.incompleteLines])},
   ]);
 }
 

@@ -13,6 +13,7 @@ function fixture(cost = 32_000) {
     promotionCode: '=unsafe,code', subtotal: 100_000, merchandiseDiscount: 20_000,
     shippingFee: 15_000, shippingDiscount: 10_000, total: 85_000,
     cost: cost === null ? null : BigInt(cost * 2),
+    originalCost: cost === null ? null : BigInt(cost * 2), costAdjustment: 0n,
   };
   const calls = { completed: [], transactions: [], sql: [] };
   const db = {

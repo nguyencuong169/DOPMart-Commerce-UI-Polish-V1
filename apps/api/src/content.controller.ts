@@ -8,6 +8,7 @@ import { announcementAudience, createAnnouncementCampaign, getAnnouncementCampai
 import { PrismaService } from './prisma.service';
 import { loadAdminCustomerWorklist } from './admin-customer-worklist';
 import { StaffGuard, RequireRoles } from './auth';
+import { loadSkuReconciliation } from './sku-reconciliation';
 import { orderRevenueBreakdown, type SavedOrderAmounts } from './order-revenue-breakdown';
 
 const DAY_MS = 86_400_000;
@@ -234,6 +235,27 @@ export class ContentAdminController {
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
     return { products, customers, orders, ordersCreatedInPeriod: orders, dailyCompletedOrders,
       ...financialSummary(revenue) };
+  }
+
+  @Get('reports/sku')
+  @RequireRoles(...REPORT_ROLES)
+  skuReport(@Query() q: Record<string,unknown>) {
+    const period=dateRange(q.from as string,q.to as string,366);
+    const page=q.page===undefined?1:Number(q.page);
+    if(!Number.isSafeInteger(page)||page<1||page>1_000_000||
+      (q.q!==undefined&&(typeof q.q!=='string'||q.q.length>200))||
+      (q.sort!==undefined&&q.sort!=='net'&&q.sort!=='profit')||
+      (q.incomplete!==undefined&&q.incomplete!=='1')||
+      (q.format!==undefined&&q.format!=='workbook-data')) throw new BadRequestException('Invalid SKU report filters');
+    return this.db.$transaction(tx=>loadSkuReconciliation(tx,period,{page,q:(q.q as string)??'',sort:(q.sort as string)??'net',incomplete:q.incomplete==='1',all:q.format==='workbook-data'}),{isolationLevel:'RepeatableRead'});
+  }
+
+  @Get('reports/sku/:id')
+  @RequireRoles(...REPORT_ROLES)
+  skuDetail(@Param('id') id:string,@Query('from') from:string,@Query('to') to:string,@Query('page') raw='1'){
+    const period=dateRange(from,to,366),page=Number(raw);
+    if(!id||id.length>200||!Number.isSafeInteger(page)||page<1||page>1_000_000)throw new BadRequestException('Invalid SKU detail filters');
+    return this.db.$transaction(tx=>loadSkuReconciliation(tx,period,{page,q:'',sort:'net',incomplete:false,all:false,productId:id}),{isolationLevel:'RepeatableRead'});
   }
 
   @Get('reports/revenue')

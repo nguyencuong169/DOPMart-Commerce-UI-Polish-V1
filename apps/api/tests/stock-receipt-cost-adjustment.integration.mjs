@@ -179,6 +179,19 @@ try {
  assert.equal(comboReportAfter.total,comboReportBefore.total);
  assert.deepEqual(await query('select * from "OrderItem" where "orderId"=$1 order by id',[co.id]),comboLines);
  assert.deepEqual(await query('select * from "OrderCombo" where "orderId"=$1',[co.id]),comboSaved);
+ const skuPeriod=new URLSearchParams({from:new Date(Date.now()-86400000).toISOString(),to:new Date(Date.now()+86400000).toISOString(),format:'workbook-data'});
+ const sku=await admin('/admin/reports/sku?'+skuPeriod),revenue=await report();
+ assert.equal(sku.summary.net,String(revenue.summary.completedOrderNetMerchandiseRevenue));
+ assert.equal(sku.summary.cost,String(revenue.summary.completedOrderCogs));
+ assert.equal(sku.summary.profit,String(revenue.summary.completedOrderNetProfit));
+ const skuRow=sku.rows.find(x=>x.productId===id);assert.ok(skuRow);assert.ok(BigInt(skuRow.quantity)>=30n);
+ skuPeriod.delete('format');
+ const skuLines=await admin('/admin/reports/sku/'+id+'?'+skuPeriod),comboLine=skuLines.rows.find(x=>x.orderId===co.id);
+ assert.ok(comboLine);assert.equal(comboLine.sourceComboId,comboId);assert.equal(comboLine.quantity,String(component.quantity*component.unitMultiplier));
+ assert.equal(comboLine.net,String(component.unitPrice*component.quantity));assert.equal(comboLine.adjustments[0].receiptId,comboReceipt.id);
+ assert.equal(comboLine.adjustment,comboPreview.cogsAdjustment);
+ if(process.env.DOP_QA_WAREHOUSE_PASSWORD){const wh=(await api('/auth/login',{method:'POST',body:{email:'warehouse@demo.example',password:process.env.DOP_QA_WAREHOUSE_PASSWORD}})).accessToken;await api('/admin/reports/sku?'+skuPeriod,{token:wh,status:403});await api('/admin/reports/sku/'+id+'?'+skuPeriod,{token:wh,status:403});}
+ console.log('PASS SKU totals match legacy financial report; pack/component quantity, adjustment provenance and permissions');
  console.log('PASS combo component cost correction + immutable offer and order');
  assert.deepEqual(await item(old),oldItem);assert.deepEqual(await item(fresh),freshItem);
  assert.ok(newer);

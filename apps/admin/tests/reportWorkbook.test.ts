@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { strFromU8, unzipSync } from 'fflate';
-import { inventoryWorkbook, revenueWorkbook } from '../src/utils/reportWorkbook';
+import { inventoryWorkbook, revenueWorkbook, skuWorkbook } from '../src/utils/reportWorkbook';
 
 describe('reportWorkbook', () => {
   it('preserves blank cells, zero values, and literal text without formulas or rounding', () => {
@@ -36,4 +36,12 @@ describe('reportWorkbook', () => {
     expect(detail).toContain('<v>60000</v>');
     expect(detail).toContain('<v>-15000</v>');
   });
+  it('exports scoped SKU details and unknown amounts as blank cells',()=>{
+    const row={productId:'sku-a',productName:'Red Bull',quantity:'30',orderCount:1,lineCount:1,incompleteLines:1,gross:'345000',discount:'0',net:'345000',originalCost:null,adjustment:'60000',cost:null,profit:null};
+    const files=unzipSync(skuWorkbook({page:1,pageSize:20,total:1,rows:[row],summary:{...row,skuCount:1,unallocatedOrders:0,orderNet:'345000',revenueReconciled:true}},'2026-12-26','2026-12-26','Red',true));
+    const sheet=strFromU8(files['xl/worksheets/sheet2.xml']!);
+    expect(sheet).toContain('sku-a');expect(sheet).toContain('<v>345000</v>');expect(sheet).toContain('<v>60000</v>');expect(sheet).not.toContain('r="H2"');expect(sheet).not.toContain('r="K2"');
+    expect(strFromU8(files['xl/worksheets/sheet1.xml']!)).toContain('Red');
+  });
+
 });

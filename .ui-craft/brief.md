@@ -327,3 +327,6 @@ Before marking work complete:
 - Preserve existing voucher/Gift exclusivity, COD, and V3/V43 layouts; no database migration.
 
 - V1 locked group header: group name, room status and actual synchronization indicator together; secondary personal-shopping link at the end of the title row. Progress uses a separate three-part row with completed, current and pending treatments. A locked member sees “Chờ trưởng nhóm đặt đơn” at step two with no payment permissions.
+
+### SKU cost reconciliation report
+- Báo cáo / Đối soát SKU reuses the period, header search, report workbook, responsive table/card and shared detail drawer. The period summary covers all DOP delivered orders; label filtered SKU counts and workbook scope separately. Allocate merchandise discounts against saved component line prices with deterministic whole-VND rounding, never current prices. Missing monetary evidence stays unknown; surface reconciliation exceptions. Use immutable sale cost plus actual adjustment entries. Link order and receipt by exact IDs, not visible filter/page; only show receipt provenance where an actual ledger link exists.

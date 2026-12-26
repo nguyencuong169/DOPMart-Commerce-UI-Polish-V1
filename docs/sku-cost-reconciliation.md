@@ -1,0 +1,10 @@
+# Báo cáo đối soát SKU
+
+Báo cáo / Đối soát SKU dùng cùng phạm vi DOP và thời gian ghi nhận đơn đã giao (giờ Việt Nam) như doanh thu. Chỉ SUPER_ADMIN và STORE_MANAGER truy cập. Không cần migration ngoài bảng OrderCostAdjustment của pha trước.
+
+- Dòng bán lấy `OrderItem.quantity × unitPrice` đã lưu, bao gồm giá thành phần combo được phân bổ lúc checkout. Số lượng cơ sở = quantity × unitMultiplier. Nếu tổng dòng bán khớp subtotal của phạm vi DOP và tiền hàng thuần xác định được, phân bổ phần giảm tiền hàng theo tỷ trọng giá trị dòng, làm tròn theo phần dư lớn nhất, khóa thứ tự bằng ID dòng. Đây là quy ước phân bổ quản trị, không phải sửa đơn hay giá thực tế.
+- Nếu không khớp, không có snapshot hoặc không xác định được phần tiền hàng, để trống các giá trị không đủ dữ liệu, không dùng giá hiện tại. SKU thiếu dòng được hiện riêng; giá vốn chưa biết ở một dòng làm tổng SKU/kỳ chưa biết. Giá vốn gốc + tổng bút toán có dấu = giá vốn hiệu lực. Lãi gộp = tiền hàng thuần - giá vốn hiệu lực (không tính phí giao).
+- Tổng hợp toàn kỳ độc lập bộ lọc; tìm kiếm, sắp xếp, lọc cần đối soát, phân trang trên server. XLSX lấy cùng snapshot toàn bộ kết quả lọc và tổng hợp toàn kỳ. VND dùng BigInt trong API rồi truyền chuỗi thập phân; Excel giữ số chính xác hoặc text nếu vượt giới hạn Excel.
+- Chi tiết SKU có dòng đơn đã giao và nhật ký bút toán, người sửa, lý do, ngày, giá vốn trước/sau và link đúng phiếu. Link đơn dùng drawer đang có, không phụ thuộc kỳ lọc. Link phiếu dùng ID trực tiếp. Không gán một phiếu nhập cụ thể cho dòng bán chưa có bút toán vì giá vốn bình quân không có thông tin truy vết lô.
+- API `GET /api/admin/reports/sku` (from, to, page, q, sort=net|profit, incomplete=1, format=workbook-data) và `GET /api/admin/reports/sku/:id` (from, to, page). Read-only, RepeatableRead, không thay đổi stock hay đơn.
+- Phạm vi hiện nay 366 ngày tối đa như báo cáo doanh thu. API đọc dòng bán trong kỳ để phân bổ chính xác theo toàn đơn rồi mới lọc SKU; cần theo dõi hiệu năng khi dữ liệu tăng rất lớn. Không hỗ trợ hoàn trả/chi phí ngoài giá vốn trong kỳ này.

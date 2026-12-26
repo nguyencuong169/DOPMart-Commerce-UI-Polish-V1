@@ -93,6 +93,14 @@ try {
   const settled=(await api('/seller/orders','GET',undefined,owner)).find(p=>p.id===part);
   assert.equal(settled.phone,null);
   assert.equal(settled.total,36000);
+  const skuReport=await api('/admin/reports/sku?'+window,'GET',undefined,staff);
+  assert.ok(!skuReport.rows.some(row=>row.productId===product.id),'Self-fulfilled SKU excluded even after completion');
+  assert.equal(skuReport.summary.net,String(dopFinance.summary.completedOrderNetMerchandiseRevenue));
+  assert.equal(skuReport.summary.cost,dopFinance.summary.completedOrderCogs===null?null:String(dopFinance.summary.completedOrderCogs));
+  const skuDetails=await api('/admin/reports/sku/sku-04990?'+new URLSearchParams({from,to}),'GET',undefined,staff);
+  const soldPack=skuDetails.rows.find(row=>row.orderId===order.id);assert.equal(soldPack.net,'63630');assert.equal(soldPack.discount,'7070');assert.equal(soldPack.quantity,'6');
+  const ownSku=await api('/admin/reports/sku/'+product.id+'?'+new URLSearchParams({from,to}),'GET',undefined,staff);assert.equal(ownSku.total,0);
+  console.log('PASS SKU reconciliation excludes self-fulfilled part, retains exact DOP voucher and pack units');
   const report=await api('/admin/partner-stores/revenue?period=today','GET',undefined,staff);
   assert.equal(report.rows.find(row=>row.partnerStoreId===store).netMerchandiseRevenue,36000);
   assert.deepEqual((await api('/commerce/orders','GET',undefined,buyer)).find(o=>o.id===order.id).sellerOrders.map(p=>p.status),['completed','completed']);

@@ -15,6 +15,7 @@ provideHeaderRoot();
 
 const globalSearch = ref('');
 watch(()=>route.path,()=>{globalSearch.value='';});
+watch(()=>route.path==='/reports'?route.query.tab:undefined,()=>{if(route.path==='/reports')globalSearch.value='';});
 provide('adminHeaderSearch', globalSearch);
 function updateGlobalSearch(value: string) { globalSearch.value = value; }
 
@@ -33,6 +34,7 @@ const searchPlaceholder = computed(() => {
     return orders && inventory ? 'Tìm đơn cần xử lý hoặc SKU…'
       : orders ? 'Tìm đơn cần xử lý…' : inventory ? 'Tìm SKU cần chú ý…' : '';
   }
+  if (route.path === '/reports' && route.query.tab === 'sku') return 'Tìm tên sản phẩm hoặc mã SKU…';
   if (route.path === '/reports' && route.query.tab !== 'inventory') return '';
   const placeholders: Record<string, string> = {
     '/products': 'Tìm tên, mã SKU, thương hiệu, danh mục…',
@@ -52,6 +54,7 @@ const searchPlaceholder = computed(() => {
 });
 
 const pageSubtitle = computed(() => {
+  if(route.path==='/reports'&&route.query.tab==='sku')return 'Đối soát doanh thu, giá vốn và lợi nhuận theo SKU';
   const subtitles: Record<string, string> = {
     '/orders': 'Duyệt đơn, theo dõi giao hàng và in biên lai',
     '/products': 'Quản lý sản phẩm & tồn kho tại quầy',
@@ -126,7 +129,7 @@ const todayLabel = computed(() =>
     v-else
     :nav-items="navItems"
     :search-value="globalSearch"
-    :search-clearable="route.path === '/' || route.path === '/orders'"
+    :search-clearable="route.path === '/' || route.path === '/orders' || (route.path === '/reports' && route.query.tab === 'sku')"
     :search-clear-label="route.path === '/orders' ? 'Xóa từ khóa tìm đơn' : undefined"
     @update:search-value="updateGlobalSearch"
     :search-placeholder="searchPlaceholder"

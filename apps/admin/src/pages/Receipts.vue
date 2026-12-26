@@ -121,6 +121,7 @@ async function closeReceipt() {
   correcting.value = false;
   correctionError.value = '';
   selectedReceipt.value = null;
+  if(route.query.receipt)void router.replace({query:{...route.query,receipt:undefined}});
 }
 async function cancelCorrection() {
   if (saving.value || reviewBusy.value || reviewOpen.value) return;
@@ -580,8 +581,17 @@ async function confirmReceipt(row: Receipt) {
 watch(() => route.query.create, create => {
   if (create === '1' && !formOpen.value) void openForm();
 }, { immediate: true });
+let linkedReceiptRequest=0;
+watch(()=>route.query.receipt,async id=>{
+  const request=++linkedReceiptRequest;
+  if(typeof id!=='string'||!id||id.length>200||hasUnsavedDraft.value||correcting.value||saving.value)return;
+  try {const receipt=await adminRequest<Receipt>('/inventory/receipts/'+encodeURIComponent(id));
+    if(request!==linkedReceiptRequest||formOpen.value||correcting.value||saving.value)return;
+    selectedReceipt.value=receipt;
+  }catch{if(request===linkedReceiptRequest)actionError.value='Không tìm thấy phiếu nhập được liên kết.';}
+},{immediate:true});
 onMounted(() => { void Promise.all([load(), loadReceiptCatalog()]); });
-onUnmounted(() => { listRequest++; clearTimeout(searchTimer); });
+onUnmounted(() => { listRequest++; linkedReceiptRequest++; clearTimeout(searchTimer); });
 const shellActions = provideHeaderActions();
 watchEffect(() => shellActions.setActions(formOpen.value ? [] : [
   { type: 'period-group', periods: [
