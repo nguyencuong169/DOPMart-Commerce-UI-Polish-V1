@@ -103,6 +103,55 @@ async function purchase(browser){
  await page.close()
 }
 
+async function expectFocused(page,kind,id){
+ await page.locator('#v43-'+kind+'-'+id+'[data-focused]:focus').waitFor()
+ assert.equal(new URL(page.url()).hash,'#the-tra-truoc?'+kind+'='+id)
+ assert.equal(await page.locator('.v43-prepaid [data-focused]').count(),1)
+}
+
+async function cardLogin(browser){
+ const page=await browser.newPage({viewport:{width:320,height:568},isMobile:true,hasTouch:true,reducedMotion:'reduce'})
+ page.setDefaultTimeout(10000)
+ const cardId='recipient-card-42', fragment='the-tra-truoc?card='+cardId
+ const owners=[],writes=[]
+ await page.route('**/uploads/**',r=>r.fulfill({status:204}))
+ await page.route('**/api/**',r=>{
+  const request=r.request(),path=new URL(request.url()).pathname
+  if(path.includes('/prepaid')&&request.method()!=='GET')writes.push(path)
+  let body=[]
+  if(path.endsWith('/login'))body={token:'recipient-token'}
+  if(path.endsWith('/plans'))body=data
+  if(path.endsWith('/prepaid')){
+   const auth=request.headers().authorization
+   owners.push(auth)
+   const cards=auth==='Bearer recipient-token'?[demoCard,{...demoCard,id:cardId}]:[demoCard]
+   body={cards,purchases:[],entries:[]}
+  }
+  return r.fulfill({json:body})
+ })
+ await open(page,fragment)
+ await button(page,'Đăng nhập để xem thẻ').click()
+ await page.locator('#login-email').waitFor()
+ assert.deepEqual(owners,[])
+ await page.reload({waitUntil:'domcontentloaded'})
+ await page.locator('#login-email').fill('recipient@example.test')
+ await page.locator('#login-password').fill('fixture-password-2026')
+ await button(page,'Đăng nhập').click()
+ await expectFocused(page,'card',cardId)
+ assert.equal(owners.at(-1),'Bearer recipient-token')
+ assert.equal(await page.evaluate(()=>sessionStorage.getItem('dop-v43-pending-prepaid')),null)
+ await page.reload({waitUntil:'domcontentloaded'})
+ await expectFocused(page,'card',cardId)
+ // A second account opening the same URL must not fall back to its first card.
+ await page.evaluate(()=>localStorage.setItem('dop_customer_access_token','other-token'))
+ await page.reload({waitUntil:'domcontentloaded'})
+ await page.getByText('Không tìm thấy yêu cầu hoặc thẻ này trong tài khoản của bạn.',{exact:true}).waitFor()
+ assert.equal(owners.at(-1),'Bearer other-token')
+ assert.equal(await page.locator('#v43-card-'+cardId+', .v43-prepaid [data-focused]').count(),0)
+ assert.deepEqual(writes,[])
+ await page.close()
+}
+
 async function realtimeGift(browser,width){
  const page=await browser.newPage({viewport:{width,height:width<800?844:900},isMobile:width<800,hasTouch:width<800,reducedMotion:'reduce'})
  page.setDefaultTimeout(15000)
@@ -211,13 +260,19 @@ async function realtimeGift(browser,width){
  assert.ok(await financial.locator('p').count()>=3)
  await shot(page,'v43-'+width+'-financial-notification')
  await page.getByRole('link',{name:/Xem thẻ trả trước: Thẻ quà tặng đã được cấp/}).click()
- await page.locator('#v43-purchase-'+purchaseId+'[data-focused]').waitFor()
- assert.equal(new URL(page.url()).hash,'#the-tra-truoc?purchase='+purchaseId)
- // A native direct card URL uses the same strict parser.
- await open(page,'the-tra-truoc?card='+cardId)
- await page.locator('#v43-card-'+cardId+'[data-focused]').waitFor()
+ await expectFocused(page,'purchase',purchaseId)
+ notices=[{...notice,id:'notice-card',title:'Đã nhận thẻ tặng',href:'/prepaid?card='+cardId}]
+ await page.reload({waitUntil:'domcontentloaded'})
+ await expectFocused(page,'purchase',purchaseId)
+ assert.equal(posts.length,3)
+ await open(page,'trang-chu')
+ await page.getByRole('button',{name:/Thông báo/}).first().click()
+ await page.getByRole('link',{name:/Xem thẻ trả trước: Đã nhận thẻ tặng/}).press('Enter')
+ await expectFocused(page,'card',cardId)
  await page.getByRole('link',{name:/Xem đơn #/}).click()
  await page.waitForURL('**/#don-hang/order-fixture')
+ await page.goBack()
+ await expectFocused(page,'card',cardId)
  await page.close()
 }
 
@@ -380,6 +435,7 @@ async function checkout(browser,width,includeSeller,coverDop=false){
  const browser=await chromium.launch({executablePath:process.env.DOP_BROWSER,args:['--no-sandbox','--disable-dev-shm-usage']})
  try{
   for(const [label,run] of [
+   ['card link, login reload, wallet reload and account isolation',()=>cardLogin(browser)],
    ['same gift workflow desktop',()=>realtimeGift(browser,1440)],
    ['realtime gift approval, private copy, new/cancel/expiry, notification and ledger links mobile',()=>realtimeGift(browser,390)],
    ['HTTP copy fallback, manual receive, rotation and reconciliation separation',()=>manualClaimAndHttpShare(browser)],

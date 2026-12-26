@@ -213,6 +213,15 @@ try {
   const winnerWallet=await ok(winner.token,prefix);
   assert.equal(winnerWallet.entries.length,1);
   const winnerCard=winnerWallet.cards[0];
+  // The notification ID selects a record within the current wallet, never grants access.
+  assert.equal((await ok(winner.token,prefix+'/cards/'+winnerCard.id)).card.id,winnerCard.id);
+  assert.ok(!winnerWallet.purchases.some(p=>p.id===gift.id),'recipient cannot see the buyer request');
+  for(const user of [buyer,loser]){
+    const wallet=await ok(user.token,prefix);
+    assert.ok(!wallet.cards.some(c=>c.id===winnerCard.id));
+    assert.ok(!wallet.entries.some(e=>e.cardId===winnerCard.id));
+    await status(404,user.token,prefix+'/cards/'+winnerCard.id);
+  }
   assert.deepEqual(winnerWallet.entries.map(e=>[e.kind,e.amount,e.balanceAfter]),[['ISSUE',300000,300000]]);
   const claimAlerts=(await customerNotices(winner.token)).filter(n=>n.href===cardHref(winnerCard.id));
   assert.equal(claimAlerts.length,1,'claim retry emits only one recipient receipt');

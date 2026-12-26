@@ -4,6 +4,7 @@ import { captureCartArt, flyIntoCart } from './cartProductFlight'
 import { createClassifiedsApi } from '../services/classifieds'
 import { CLASSIFIED_IMAGE_MAX, imageProblem, prepareImage } from '../../../../apps/storefront/src/utils/classifiedImages.ts'
 import { liveSessionEvent } from '../services/liveCommerce'
+import { prepaidFocusFromSearch } from '../domain/notificationTarget'
 import { rememberRecentView } from '../domain/recentViews.ts'
 import { createNativeCommerce } from './nativeCommerce'
 import { promotionSections, taskRoutes } from './routes'
@@ -1170,7 +1171,7 @@ function openHash(initial=false,url=location){
   }
   const direct={'gio-hang':cart,'nhan-hang':checkout,'thanh-toan':checkout,'don-hang':()=>native.orders(undefined,params==='trang-thai=dang-xu-ly'?'active':'all'),
    'rao-vat':()=>showAds('all','',classifiedDestination('/'+raw)),
-   'the-tra-truoc':()=>native.prepaid(), 'nhan-the':()=>native.prepaid({claim:true,code:new URLSearchParams(params).get('ma')}),
+   'the-tra-truoc':()=>native.prepaid({focus:prepaidFocusFromSearch(params)}), 'nhan-the':()=>native.prepaid({claim:true,code:new URLSearchParams(params).get('ma')}),
    'tai-khoan':()=>native.account(),'so-dia-chi':()=>native.account('addresses'),'vi-voucher':()=>native.account('wallet'),
    'ho-so':()=>native.account('profile'),'yeu-thich':()=>native.account('wishlist'),
    'phuong-thuc-thanh-toan':()=>native.account('payments'),
@@ -3166,6 +3167,7 @@ window.addEventListener('dop-v43-notification-open',event=>{
  else if(target.type==='group')void native.openGroup(target.code)
  else if(target.type==='order')void native.orders(target.id)
  else if(target.type==='seller')void native.account('seller',target.id)
+ else if(target.type==='prepaid')void native.prepaid({focus:target.focus})
 })
 window.addEventListener('popstate',handlePanelHistory)
 function handlePanelHistory(){

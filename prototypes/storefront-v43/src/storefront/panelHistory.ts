@@ -76,6 +76,7 @@ export function createPanelHistory(){
    (active.layer==='checkout' && layer==='payment') ||
    (active.layer==='account'&&['orders','order','rebuy','prepaid'].includes(layer)) ||
    (active.layer==='prepaid'&&layer==='prepaid'&&active.url!==url) ||
+   (active.layer==='prepaid'&&layer==='order') ||
    (active.layer==='account'&&layer==='account'&&active.url!==url) ||
    (active.layer==='order'&&layer==='rebuy') ||
    (active.layer==='orders'&&layer==='order') || (active.layer==='stores'&&layer==='dialog')
