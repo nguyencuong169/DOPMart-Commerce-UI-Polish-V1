@@ -1,6 +1,5 @@
 import GuestCheckoutPanel from '../../../../apps/storefront/src/components/checkout/GuestCheckoutPanel.vue'
-import { readGuestAttempt, subtractGuestOrder } from '../../../../apps/storefront/src/utils/guestCheckout.ts'
-import { readGuestCart,writeGuestCart } from '../../../../apps/storefront/src/utils/guestCart.ts'
+import { readGuestAttempt } from '../../../../apps/storefront/src/utils/guestCheckout.ts'
 import '../styles/guest-checkout.css'
 import { sellerOrderFromSearch, sellerOrderLinkId } from '../../../../apps/storefront/src/utils/notificationDestination.ts'
 import { captureCartArt } from './cartProductFlight'
@@ -917,7 +916,10 @@ export function createNativeCommerce({api,panel,go,registerSellerLeave,deferSell
     const selected=chosenRows().map(row=>({productId:row.productId,unitId:row.unitId??'',quantity:row.quantity,name:label(row),unitName:row.unitName,unitPrice:price(row),partner:Boolean(sellerOf(row)),image:findItem(row.productId,row.unitId)?.image}))
     render('Đặt hàng nhanh',h(GuestCheckoutPanel,{rows:selected,apiBase:api.sellerBase,ready:true,
      onLogin:()=>requireUser(()=>checkout()),onBack:()=>cart(),onBrowse:()=>{go('shelf')},
-     onPurchased:lines=>{if(!api.token()){writeGuestCart(localStorage,subtractGuestOrder(readGuestCart(localStorage),lines));void refreshCount()}}
+     // Shared GuestCheckoutPanel already persists the verified residual cart.
+     // Consumers only refresh their view; subtracting again deletes unchecked units.
+     onPurchased:()=>{if(!api.token())void refreshCount().catch(()=>{})},
+     onRestored:()=>{if(!api.token())void refreshCount().catch(()=>{})}
     }),null,'cart',{layer:'checkout'})
    }catch(e){if(current())render('Đặt hàng nhanh',notice(e,()=>checkout()),null,'cart',{layer:'checkout'})}
   })

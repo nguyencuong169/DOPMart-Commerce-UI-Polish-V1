@@ -17,7 +17,7 @@ import {
   Plus,
   Check,
 } from "@lucide/vue";
-import { actions, personalCartRead, personalCartSession, personalCartStatus, retryPersonalCart } from "../runtime/storefront";
+import { actions, personalCartRead, personalCartSession, personalCartStatus, retryPersonalCart, usePersonalCartRefresh } from "../runtime/storefront";
 import CartReadNotice from "../components/common/CartReadNotice.vue";
 import { notify } from "../stores/feedback";
 import {
@@ -36,7 +36,8 @@ import * as customer from "../services/customer";
 import CartProductName from "../components/common/CartProductName.vue";
 import CatalogProductArtwork from "../components/common/CatalogProductArtwork.vue";
 import PriceDisplay from "../components/common/PriceDisplay.vue";
-import { stockLimit } from "../utils/guestCart";
+import { stockLimit, readGuestTransfer } from "../utils/guestCart";
+import { readGuestAttempt, readGuestHandoff } from "../utils/guestCheckout";
 import {
   computeVoucherProgress,
   normalizePromoThresholds,
@@ -59,9 +60,16 @@ import CartGroupEntry from "../components/common/CartGroupEntry.vue";
 // Switching mode does not forget the active group or change either basket.
 setShoppingMode("personal");
 const v2 = __STOREFRONT_DESIGN__ !== "v1";
+usePersonalCartRefresh();
 const v3 = __STOREFRONT_DESIGN__ === "v3";
 const sellerCommerce = !v2 || v3;
 const cartTitle = computed(() => groupMenuVisible.value ? "Giỏ cá nhân" : "Giỏ hàng");
+// The guest operation remains in this tab. A deferred residual can be moved
+// explicitly without forcing every future checkout to open the guest receipt.
+const pendingGuestOrder = computed(() => customer.connected.value && !!readGuestAttempt(sessionStorage));
+const guestRecoveryAvailable = computed(() => customer.connected.value && (
+  pendingGuestOrder.value || !!readGuestHandoff(sessionStorage) || !!readGuestTransfer(sessionStorage)
+));
 // V1: with nothing to pay for, the page answers "what is in my basket" first and leaves the checkout steps out.
 const cartBlank = computed(() => !v2 && !commerce.cart.length);
 const blankState = computed(() => personalCartRead.value === "loading"
@@ -106,8 +114,10 @@ const rawQty = (id: string) => commerce.cart.find((i) => i.id === id)?.qty ?? 0;
 const quantityNeedsReview = (id: string, stock: number) =>
   needsCartQuantityReview(rawQty(id), stock);
 const stockConflict = computed(() => !v2 && totals.value.sharedStockConflict);
+const selectedUnavailable = computed(() => !v2 && commerce.cart.some(
+  row => row.checked !== false && !enriched.value.some(item=>item.id===row.id)));
 const reviewRequired = computed(() =>
-  !!stockConflict.value ||
+  !!stockConflict.value || selectedUnavailable.value ||
   selected.value.some((i) => quantityNeedsReview(i.id, i.stock)),
 );
 const budget = ref(0);
@@ -177,6 +187,7 @@ const unavailable = computed(() =>
 const pending = ref(false);
 const busy = computed(() => pending.value || customer.busy.value || personalCartStatus.value !== "ready");
 const totalLabel = computed(() => personalCartStatus.value === "stale" ? "Tạm tính trước đó"
+  : selectedUnavailable.value ? "Tạm tính phần còn hàng"
   : customer.remote ? v2 ? "Tổng tạm tính" : "Tạm tính" : "Tổng cộng");
 const manualVoucher = ref(checkoutDraft.voucher ?? "");
 if (v2) watch(() => checkoutDraft.voucher, (code) => { manualVoucher.value = code ?? ""; });
@@ -272,6 +283,12 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id));
           ></template
         >
       </PurchasePageHeader>
+      <p v-if="guestRecoveryAvailable" class="purchase-note" role="status">
+        {{pendingGuestOrder ? "Đơn khách trước chưa xác nhận." : "Giỏ khách còn món chưa chuyển."}}
+        <RouterLink :to="{name:'checkout',query:{guest:'1'}}" class="purchase-text-link">
+          {{pendingGuestOrder?'Kiểm tra đơn khách':'Kiểm tra giỏ khách'}} <ArrowRight :size="16" aria-hidden="true" />
+        </RouterLink>
+      </p>
       <CartReadNotice v-if="(v2 || !cartBlank) && personalCartStatus !== 'ready'"
         :phase="personalCartStatus" :has-snapshot="commerce.cart.length > 0"
         :disabled="customer.busy.value" @retry="retryPersonalCart" />
@@ -468,14 +485,22 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id));
                 <AlertCircle :size="20" aria-hidden="true" /> Sản phẩm không khả
                 dụng
               </h2>
-              <p>Không tính vào đơn hàng hoặc giỏ nhóm. Bạn có thể giữ hoặc xóa các món này.</p>
+              <p v-if="!v2">Giữ nguyên số lượng đã chọn. Bỏ chọn hoặc xóa món không khả dụng để thanh toán các món khác.</p>
+              <p v-else>Không tính vào đơn hàng hoặc giỏ nhóm. Bạn có thể giữ hoặc xóa các món này.</p>
+              <button v-if="!v2 && customer.connected.value" type="button" class="purchase-text-link" :disabled="busy" @click="retryPersonalCart">Kiểm tra lại tồn kho</button>
             </div>
             <div
               v-for="item in unavailable"
               :key="item.id"
               class="cart25-unavailable"
             >
-              <span>{{
+              <label v-if="!v2" class="purchase-check cart-unavailable-check">
+                <input type="checkbox" :checked="item.checked !== false" :disabled="busy"
+                  :aria-label="'Chọn ' + (item.product?.name || products.find(p=>p.id===(item.productId || item.id))?.name || 'món không khả dụng')"
+                  @change="actions.toggleCartItemCheck(item.id)" />
+                <span>{{ item.product?.name || products.find(p=>p.id===(item.productId || item.id))?.name || "Sản phẩm không khả dụng" }} · × {{ item.qty }}</span>
+              </label>
+              <span v-else>{{
                 item.product?.name ||
                 products.find((p) => p.id === item.id)?.name ||
                 "Sản phẩm không khả dụng"
@@ -670,6 +695,7 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id));
           </div>
           <p v-if="reviewRequired" class="checkout25-error" role="alert">
             <template v-if="stockConflict">Tổng số lượng {{ stockConflict }} vượt tồn kho. Hãy giảm số lượng hoặc bỏ chọn một quy cách.</template>
+            <template v-else-if="selectedUnavailable">Bỏ chọn hoặc xóa món không khả dụng trước khi thanh toán.</template>
             <template v-else>Vui lòng cập nhật số lượng sản phẩm theo tồn kho trước khi thanh toán.</template>
           </p>
           <div v-if="v2 && customer.remote" class="v2-cart-total">

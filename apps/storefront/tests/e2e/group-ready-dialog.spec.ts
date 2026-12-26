@@ -4,7 +4,7 @@ import {resolve} from 'node:path';
 
 const product={id:'sku-07617',name:'Red Bull Extra',unit:'Lon 250ml',price:11200,imagePath:'uploads/products/sku-07617/can.webp',category:'drinks',active:true,inventory:{quantity:80},units:[]};
 async function roomFixture(page:Page,owner:boolean,last:boolean){
-  const state={status:'OPEN',ready:false,requests:0,revision:1,fail:false,otherReady:last,qty:2};
+  const state={status:'OPEN',ready:false,requests:0,revision:1,fail:false,otherReady:last,qty:2,mutationCalls:0,loseMutation:false,loseRead:false,loseReadOnMutation:false,left:false,removed:false,extensions:0};
   const customerId=owner?'host':'member';
   const expiresAt=new Date(Date.now()+28*60000).toISOString();
   await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','fixture-ready'));
@@ -14,11 +14,25 @@ async function roomFixture(page:Page,owner:boolean,last:boolean){
       {id:'host-member',customerId:'host',customer:{id:'host',name:'Thanh'},isMe:owner,readyAt:(owner?state.ready:state.otherReady)?new Date().toISOString():null,items:items('host',owner?state.qty:1)},
       {id:'guest-member',customerId:'member',customer:{id:'member',name:'Hương'},isMe:!owner,readyAt:(!owner?state.ready:state.otherReady)?new Date().toISOString():null,items:items('guest',owner?1:state.qty)},
     ];
-    return {id:'ready-room',inviteCode:'ready-fixture',name:'Đơn nhóm DOP Mart',status:state.status,expiresAt,createdAt:new Date().toISOString(),revision:state.revision,ownerId:'host',owner:{id:'host',name:'Thanh'},isOwner:owner,isMember:true,members,items:members.flatMap(m=>m.items),total:(state.qty+1)*product.price,itemCount:state.qty+1};
+    return {id:'ready-room',inviteCode:'ready-fixture',name:'Đơn nhóm DOP Mart',status:state.status,expiresAt:new Date(Date.parse(expiresAt)+state.extensions*1800000).toISOString(),createdAt:new Date().toISOString(),revision:state.revision,ownerId:'host',owner:{id:'host',name:'Thanh'},isOwner:owner,isMember:!state.left,members:state.removed?[members[0]]:members,items:members.flatMap(m=>m.items),total:(state.qty+1)*product.price,itemCount:state.qty+1};
   };
   await page.route('**/api/**',async route=>{
     const path=new URL(route.request().url()).pathname;
-    if(path.endsWith('/group-orders/invite/ready-fixture'))return route.fulfill({json:snapshot()});
+    if(path.endsWith('/group-orders/invite/ready-fixture')){
+      if(state.loseRead)return route.abort('failed');
+      return route.fulfill({json:snapshot()});
+    }
+    if(path.includes('/group-orders/ready-room/items/') || /\/group-orders\/ready-room\/(cancel|leave|extend|members\/guest-member)$/.test(path)){
+      state.mutationCalls++;state.revision++;
+      if(path.includes('/items/'))state.qty=route.request().postDataJSON().quantity;
+      else if(path.endsWith('/cancel'))state.status='CANCELLED';
+      else if(path.endsWith('/leave'))state.left=true;
+      else if(path.endsWith('/extend'))state.extensions++;
+      else state.removed=true;
+      if(state.loseReadOnMutation)state.loseRead=true;
+      if(state.loseMutation)return route.abort('failed');
+      return route.fulfill({json:snapshot()});
+    }
     if(path.endsWith('/group-orders/ready-room/ready')){
       state.requests++;
       if(state.fail)return route.fulfill({status:503,json:{message:'Unavailable'}});
@@ -104,3 +118,57 @@ for(const design of ['v1','v3']){
     expect(state.status).toBe('OPEN');
   });
 }
+
+test('V1 reconciles changed quantity after a lost group mutation response',async({page})=>{
+ const state=await roomFixture(page,true,false);state.loseMutation=true;
+ await page.goto('/group-order/ready-fixture?ui=v1');
+ const more=page.getByRole('button',{name:'Tăng số lượng red bull extra'});
+ await expect(more).toBeEnabled();await more.click();
+ await expect(page.getByRole('group',{name:'Số lượng Red Bull Extra'}).locator('output')).toHaveText('3');
+ await expect(page.locator('.gs-delivery-error')).toHaveCount(0);
+ expect(state.mutationCalls).toBe(1);
+});
+test('V1 reconciles a lost extend response before allowing another extension',async({page})=>{
+ const state=await roomFixture(page,true,false);state.loseMutation=true;
+ await page.goto('/group-order/ready-fixture?ui=v1');
+ const extend=page.getByRole('button',{name:'Gia hạn 30 phút'});
+ await expect(extend).toBeEnabled();await extend.click();
+ await expect(extend).toBeEnabled();
+ await expect(page.locator('.gs-delivery-error')).toHaveCount(0);
+ expect(state.extensions).toBe(1);expect(state.mutationCalls).toBe(1);
+});
+test('V1 reconciles a lost leave response by returning to personal cart',async({page})=>{
+ const state=await roomFixture(page,false,false);state.loseMutation=true;
+ await page.goto('/group-order/ready-fixture?ui=v1');
+ await page.getByRole('button',{name:'Rời nhóm',exact:true}).click();
+ await page.getByRole('button',{name:'Xác nhận rời nhóm',exact:true}).click();
+ await expect(page).toHaveURL(/\/cart/);
+ expect(state.mutationCalls).toBe(1);expect(state.left).toBe(true);
+});
+
+test('V1 group mutation stays unconfirmed and disabled while read is unavailable',async({page})=>{
+ const state=await roomFixture(page,true,false);state.loseMutation=true;state.loseReadOnMutation=true;
+ await page.goto('/group-order/ready-fixture?ui=v1');
+ const extend=page.getByRole('button',{name:'Gia hạn 30 phút'});
+ await expect(extend).toBeEnabled();await extend.click();
+ await expect(page.getByText('Chưa xác nhận được thay đổi.',{exact:false})).toBeVisible();
+ await expect(extend).toBeDisabled();expect(state.extensions).toBe(1);expect(state.mutationCalls).toBe(1);
+ state.loseRead=false;await expect(extend).toBeEnabled({timeout:12000});await expect(page.locator('.gs-delivery-error')).toHaveCount(0);expect(state.mutationCalls).toBe(1);
+});
+test('V1 reconciles a lost cancel response without issuing a second cancel',async({page})=>{
+ const state=await roomFixture(page,true,false);state.loseMutation=true;
+ await page.goto('/group-order/ready-fixture?ui=v1');
+ await page.getByRole('button',{name:'Hủy nhóm',exact:true}).click();
+ await page.getByRole('button',{name:'Xác nhận hủy nhóm',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Nhóm đã hủy',exact:true})).toBeVisible();
+ expect(state.mutationCalls).toBe(1);expect(state.status).toBe('CANCELLED');
+});
+test('V1 reconciles a lost member-removal response',async({page})=>{
+ const state=await roomFixture(page,true,false);state.loseMutation=true;
+ await page.goto('/group-order/ready-fixture?ui=v1');
+ await page.getByRole('button',{name:'Xóa khỏi nhóm',exact:true}).click();
+ await page.getByRole('group',{name:'Xác nhận xóa Hương khỏi nhóm'}).getByRole('button',{name:'Xóa khỏi nhóm',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Xóa khỏi nhóm',exact:true})).toHaveCount(0);
+ await expect(page.locator('.gs-delivery-error')).toHaveCount(0);
+ expect(state.mutationCalls).toBe(1);expect(state.removed).toBe(true);
+});

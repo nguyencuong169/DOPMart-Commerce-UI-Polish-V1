@@ -30,6 +30,7 @@ import {
   reloadRemoteCart,
   personalCartStatus,
   retryPersonalCart,
+  usePersonalCartRefresh,
 } from "../runtime/storefront";
 import { auth } from "../stores/auth";
 import { pendingCheckout, markCheckout, finishCheckout } from "../utils/pendingCheckout";
@@ -63,6 +64,7 @@ import CheckoutSummary from "../components/common/CheckoutSummary.vue";
 
 const router = useRouter();
 const v2 = __STOREFRONT_DESIGN__ !== "v1";
+usePersonalCartRefresh();
 const v3 = __STOREFRONT_DESIGN__ === "v3";
 const summaryBody = ref<HTMLElement|null>(null);
 const summaryScrollable = ref(false);
@@ -107,8 +109,10 @@ const appliedSellerVouchers = computed(() => selectedSellerVoucherCodes(selected
 const sellerVoucherDirty = computed(() => JSON.stringify(typedSellerVouchers.value) !== JSON.stringify(appliedSellerVouchers.value));
 
 const stockConflict = computed(() => !v2 && totals.value.sharedStockConflict);
+const selectedUnavailable = computed(() => !v2 ? commerce.cart.filter(
+  row => row.checked !== false && !selected.value.some(item=>item.id===row.id)) : []);
 const reviewRequired = computed(() =>
-  !!stockConflict.value ||
+  !!stockConflict.value || selectedUnavailable.value.length > 0 ||
   selected.value.some((i) =>
     needsCartQuantityReview(
       commerce.cart.find((x) => x.id === i.id)?.qty ?? 0,
@@ -215,12 +219,15 @@ const prepaidFullyCovers = computed(() => appliedPrepaid.value > 0 && serverQuot
 const totalAmount = computed(() => serverQuote.value?.amountDue ?? serverQuote.value?.total ?? totals.value.subtotal);
 const totalLabel = computed(() => serverQuote.value
   ? appliedPrepaid.value > 0 ? (prepaidFullyCovers.value ? "Không thu COD" : "COD khi nhận hàng") : "Tổng thanh toán"
-  : "Tạm tính");
+  : selectedUnavailable.value.length ? "Tạm tính phần còn hàng" : "Tạm tính");
 const recovery = ref<"checking" | "failed" | "retry" | "ready">(v2 ? "ready" : "checking");
 const recoveryKey = ref("");
 let recoveryEpoch = 0;
-onUnmounted(() => { recoveryEpoch++; });
-async function reconcileCheckout() {
+let needsReconciliation = false;
+let checkoutAlive = true;
+onUnmounted(() => { recoveryEpoch++; checkoutAlive = false; });
+async function reconcileCheckout(force = needsReconciliation || !!checkoutDraft.attempt) {
+  if (force) needsReconciliation = true;
   const epoch = ++recoveryEpoch;
   recoveryKey.value = "";
   recovery.value = "checking";
@@ -229,28 +236,45 @@ async function reconcileCheckout() {
   if (epoch !== recoveryEpoch || !customer.connected.value) return;
   const owner = customer.checkoutOwner.value;
   if (!owner) { recovery.value = "failed"; return; }
-  const key = pendingCheckout(owner);
-  if (!key) { recovery.value = "ready"; return; }
-  if (checkoutDraft.attempt?.key === key) { recovery.value = "ready"; return; }
+  const key = pendingCheckout(owner) ?? checkoutDraft.attempt?.key;
+  if (!key) { needsReconciliation = false; recovery.value = "ready"; return; }
   const rows = await findServerOrder({checkoutKey:key});
   if (epoch !== recoveryEpoch || !customer.connected.value || owner !== customer.checkoutOwner.value) return;
   if (!rows) { recovery.value = "failed"; return; }
   const existing = rows.find(row => row.checkoutKey === key);
   if (!existing) {
+    if (force) {
+      // No committed order is visible yet. Re-read the current basket before
+      // allowing another explicit review; a late server commit is still
+      // possible, so keep the same opaque key for every subsequent submit.
+      try {
+        await reloadRemoteCart();
+      } catch {
+        if (epoch === recoveryEpoch && owner === customer.checkoutOwner.value)
+          recovery.value = "failed";
+        return;
+      }
+      if (epoch !== recoveryEpoch || !customer.connected.value || owner !== customer.checkoutOwner.value) return;
+      checkoutDraft.attempt = null;
+      markCheckout(owner, key);
+    }
+    needsReconciliation = false;
     recoveryKey.value = key;
     recovery.value = "retry";
+    if (force && !submitting.value && !voucherDirty.value) void preview();
     return;
   }
   try {
     await reloadRemoteCart();
     if (epoch !== recoveryEpoch || !customer.connected.value || owner !== customer.checkoutOwner.value) return;
+    needsReconciliation = false;
     finishCheckout(owner, key);
     clearCheckoutDraft();
     checkoutState.coupon = null;
-    await router.replace({name: "orders", query: {order: existing.id, created: "1"}});
+    await router.replace({name: "orders", query: {order: existing.id, ...(existing.status === "cancelled" ? {recovered: "1"} : {created: "1"})}});
   } catch { if (epoch === recoveryEpoch && owner === customer.checkoutOwner.value) recovery.value = "failed"; }
 }
-if (!v2) watch(customer.connected, reconcileCheckout, {immediate: true});
+if (!v2) watch(customer.connected, () => reconcileCheckout(), {immediate: true});
 const canOrder = computed(
   () =>
     (recovery.value === "ready" || recovery.value === "retry") &&
@@ -309,6 +333,7 @@ void customer
           "Chưa tải được địa chỉ đã lưu. Bạn vẫn có thể nhập địa chỉ mới."),
     );
 let quoteAbort: AbortController | null = null;
+let refreshingQuoteCart = false;
 function invalidateQuote() {
   quoteSequence++;
   quoteAbort?.abort();
@@ -325,6 +350,7 @@ async function preview(requestedCode = appliedCode.value, sellerVoucherCodes = a
   if (usingCard) sellerVoucherCodes = {};
   if (
     personalCartStatus.value !== "ready" ||
+    refreshingQuoteCart ||
     !selected.value.length ||
     reviewRequired.value ||
     submitting.value
@@ -375,7 +401,20 @@ async function preview(requestedCode = appliedCode.value, sellerVoucherCodes = a
     }
   } catch (e) {
     if (seq !== quoteSequence) return;
-    const error = e as {status?: number; customerMessage?: string};
+    const error = e as {status?: number; reason?: string; customerMessage?: string};
+    // Server stock/selection conflicts can invalidate the visible basket.
+    // Refresh once and wait for explicit review, rather than repeatedly
+    // quoting the same stale selection or silently removing checked rows.
+    if (!v2 && error.status === 409 && (!error.reason ||
+      ["INSUFFICIENT_STOCK", "PRODUCT_UNAVAILABLE", "STORE_CLOSED"].includes(error.reason))) {
+      const owner = customer.checkoutOwner.value;
+      refreshingQuoteCart = true;
+      try { await reloadRemoteCart(); } catch { /* CartReadNotice owns the retry. */ }
+      finally { refreshingQuoteCart = false; }
+      if (checkoutAlive && customer.connected.value && owner === customer.checkoutOwner.value)
+        quoteFailure.value = error.customerMessage || "Giỏ hàng vừa thay đổi. Kiểm tra lại sản phẩm và tổng tiền.";
+      return;
+    }
     if (!v2 && (!error.status || error.status >= 500)) {
       quoteFailure.value = "Chưa kết nối được để kiểm tra tổng tiền. Vui lòng thử lại.";
     } else if (error.customerMessage) {
@@ -590,24 +629,38 @@ async function submit() {
     checkoutState.coupon = null;
     clearCheckoutDraft();
     const fulfilmentCount = sellerCommerce ? order.sellerOrders?.length ?? 0 : 0;
-    actions.showToast(fulfilmentCount > 1 ? `Đã tạo đơn · ${fulfilmentCount} bên giao` : "Đã đặt hàng thành công");
+    const cancelled = order.status === "cancelled";
+    if (cancelled) actions.showToast("Đơn hàng đã hủy. Không cần thanh toán.", "info");
+    else actions.showToast(fulfilmentCount > 1 ? `Đã tạo đơn · ${fulfilmentCount} bên giao` : "Đã đặt hàng thành công");
     // The order is already committed; a cart refresh failure must not offer a duplicate order.
     try {
       await reloadRemoteCart();
     } catch {
-      actions.showToast("Đơn hàng đã được tạo. Vui lòng tải lại giỏ hàng.");
+      actions.showToast(cancelled ? "Đơn hàng đã hủy. Vui lòng tải lại giỏ hàng." : "Đơn hàng đã được tạo. Vui lòng tải lại giỏ hàng.");
     }
     if (!v2 && owner !== customer.checkoutOwner.value) return;
     void router.push({
       name: "orders",
-      query: { order: order.id, created: "1" },
+      query: { order: order.id, ...(cancelled ? {recovered: "1"} : {created: "1"}) },
     });
   } catch (e) {
     // A validation/stock rejection rolls back the server transaction. Network or
     // unexpected errors may have committed it, so retain the original attempt.
     const rejected = e instanceof Error && /^API (400|409)$/.test(e.message);
     if (!v2 && owner !== customer.checkoutOwner.value) return;
-    if (rejected && !previousAttempt) {
+    if (!v2 && rejected && (previousAttempt || recoveredKey)) {
+      // This rejection says nothing about an earlier request with the same
+      // key that lost its response. Only order history can identify a commit.
+      invalidateQuote();
+      await reconcileCheckout(true);
+      if (!checkoutAlive || owner !== customer.checkoutOwner.value) return;
+      submitting.value = false;
+      if (recoveryKey.value === attempt.key) {
+        if (!voucherDirty.value) await preview();
+        failure.value = (e as {customerMessage?:string})?.customerMessage ||
+          "Chưa tìm thấy đơn trước. Kiểm tra lại giỏ và tổng tiền trước khi thử lại.";
+      }
+    } else if (rejected && !previousAttempt) {
       // A recovered key may still have an earlier request in flight. Never discard it on rejection.
       if (!v2 && !recoveredKey) finishCheckout(owner, attempt.key);
       if (recoveredKey) { recoveryKey.value = recoveredKey; recovery.value = "retry"; }
@@ -659,7 +712,7 @@ async function submit() {
           <strong>{{ recovery === 'checking' ? 'Đang kiểm tra giao dịch trước…' : 'Chưa kiểm tra được giao dịch trước' }}</strong>
           <p v-if="recovery === 'failed'">Hãy kiểm tra lại để tránh đặt trùng.</p>
         </div>
-        <button v-if="recovery === 'failed'" type="button" class="purchase-btn purchase-btn-outline" @click="reconcileCheckout">Kiểm tra lại</button>
+        <button v-if="recovery === 'failed'" type="button" class="purchase-btn purchase-btn-outline" @click="reconcileCheckout()">Kiểm tra lại</button>
       </section>
       <CartReadNotice v-else-if="personalCartStatus !== 'ready'"
         :phase="personalCartStatus" :disabled="customer.busy.value" @retry="retryPersonalCart" />
@@ -668,8 +721,8 @@ async function submit() {
         class="purchase-panel purchase-empty"
         icon="checkout"
         heading-level="h2"
-        title="Chưa có sản phẩm để thanh toán"
-        message="Quay lại giỏ hàng để chọn những món bạn muốn đặt."
+        :title="selectedUnavailable.length ? 'Món đã chọn không còn khả dụng' : 'Chưa có sản phẩm để thanh toán'"
+        :message="selectedUnavailable.length ? 'Quay lại giỏ hàng để cập nhật số lượng hoặc bỏ chọn món đã hết hàng.' : 'Quay lại giỏ hàng để chọn những món bạn muốn đặt.'"
       >
         <template #actions
           ><RouterLink to="/cart" class="purchase-btn purchase-btn-primary"
@@ -1095,6 +1148,9 @@ async function submit() {
           </p>
           <p v-if="reviewRequired" class="checkout25-error" role="alert">
             <template v-if="stockConflict">Tổng số lượng {{ stockConflict }} vượt tồn kho.</template>
+            <template v-else-if="selectedUnavailable.length">Món đã chọn không còn khả dụng:
+              {{ selectedUnavailable.map(item=> (item.product?.name || item.productId || item.id) + ' × ' + item.qty).join(', ') }}.
+              Bỏ chọn hoặc xóa tại giỏ hàng.</template>
             <template v-else>Số lượng vượt tồn kho.</template>
             <RouterLink to="/cart" class="purchase-text-link"
               >Cập nhật giỏ hàng</RouterLink
@@ -1176,9 +1232,9 @@ async function submit() {
                 formatMoney(totalAmount)
               }}</strong>
             </div>
-            <RouterLink v-if="checkExistingOrder"
-              to="/orders" class="purchase-btn purchase-btn-primary">Kiểm tra đơn hàng</RouterLink>
-            <RouterLink v-else-if="stockConflict" to="/cart" class="purchase-btn purchase-btn-primary">Sửa giỏ hàng</RouterLink>
+            <button v-if="checkExistingOrder" type="button" :disabled="submitting || customer.busy.value"
+              @click="reconcileCheckout(true)" class="purchase-btn purchase-btn-primary">Kiểm tra đơn hàng</button>
+            <RouterLink v-else-if="stockConflict || selectedUnavailable.length" to="/cart" class="purchase-btn purchase-btn-primary">Sửa giỏ hàng</RouterLink>
             <button v-else
               class="purchase-btn purchase-btn-primary"
               :type="deliveryNeedsAttention ? 'button' : 'submit'"

@@ -8,7 +8,7 @@ const admin='http://127.0.0.1:5174';
 const productId='GUEST-QA';
 const basket=[
   {id:productId+':guest-unit',productId,unitId:'guest-unit',qty:2,stock:40,unitPrice:12000,unitName:'Lon',checked:true},
-  {id:'GUEST-OTHER',productId:'GUEST-OTHER',qty:1,stock:40,unitPrice:12000,checked:false},
+  {id:'GUEST-OTHER:guest-other-unit',productId:'GUEST-OTHER',unitId:'guest-other-unit',qty:1,stock:40,unitPrice:12000,unitName:'Lon',checked:false},
 ];
 
 async function openBasket(page:Page,version:string,origin:string){
@@ -68,6 +68,9 @@ test.describe('guest → admin → PostgreSQL',()=>{
     const staff=await browser.newPage({viewport:{width:1440,height:900}});
     const stock=()=>db.inventory.findUniqueOrThrow({where:{productId}});
     try {
+      // The remaining unchecked line has a real explicit sale unit. This protects
+      // the shared checkout callback from consuming it as if it were purchased.
+      await db.productUnit.upsert({where:{id:'guest-other-unit'},create:{id:'guest-other-unit',productId:'GUEST-OTHER',name:'Lon',price:12000,isDefault:true},update:{}});
       await staff.goto(admin+'/login');
       await staff.locator('input[type=email]').fill(env.DOP_GUEST_STAFF_EMAIL!);
       await staff.locator('input[type=password]').fill(env.DOP_GUEST_STAFF_PASSWORD!);
@@ -161,6 +164,7 @@ test.describe('guest → admin → PostgreSQL',()=>{
           expect(await stock()).toMatchObject({quantity:initial.quantity-(cancelled?0:2),reservedQuantity:held});
           const remaining=await page.evaluate(()=>JSON.parse(localStorage.dop_remote_guest_cart).map((r:{productId:string})=>r.productId));
           expect(remaining).toEqual(cancelled?[productId,'GUEST-OTHER']:['GUEST-OTHER']);
+          expect(await page.evaluate(()=>JSON.parse(localStorage.dop_remote_guest_cart).find((r:{productId:string})=>r.productId==='GUEST-OTHER'))).toMatchObject({unitId:'guest-other-unit',qty:1,checked:false});
           console.log(version,scenario,id,'OK');
         } finally {await page.close();}
       }

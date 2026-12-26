@@ -319,6 +319,7 @@ function acceptSnapshot(next:Group,select=!group.value?.isMember){
 const checkoutKey=ref(createId());
 const fulfillmentLabels:Record<string,string>={pending:groupStage?"Chờ duyệt":normalizeOrderStatus("pending").label,confirmed:"Đã xác nhận",shipping:"Đang giao",completed:"Đã giao",cancelled:"Đã hủy"};
 let pendingRefresh: { silent: boolean; promise: Promise<void> } | null = null;
+let unresolvedMutation: { room:Group; session:number; matches:(current:Group)=>boolean; mismatch:string; onConfirmed?:()=>void } | null = null;
 async function loadGroup(silent=false):Promise<void>{
   if(!code.value||disposed||(silent&&inviteUnavailable.value))return;
   if(inFlight){
@@ -331,15 +332,21 @@ async function loadGroup(silent=false):Promise<void>{
     pendingRefresh=queued;
     return queued.promise;
   }
-  const requestedCode=code.value;
+  const requestedCode=code.value, session=customer.sessionRevision();
   const task=async()=>{
     if(!group.value)loading.value=true;
     if(!silent){failure.value="";inviteUnavailable.value=false;}
     try{
       const preview=await customer.request<Group>("/commerce/group-orders/invite/"+encodeURIComponent(requestedCode));
-      if(requestedCode===code.value&&!disposed){acceptSnapshot(preview);synchronized.value=true;lastSnapshot=Date.now();}
+      if(requestedCode===code.value&&!disposed&&session===customer.sessionRevision()){acceptSnapshot(preview);synchronized.value=true;lastSnapshot=Date.now();
+        const unresolved=unresolvedMutation;
+        if(unresolved&&mutationRoomIsCurrent(unresolved.room,unresolved.session)){
+          unresolvedMutation=null;
+          if(unresolved.matches(group.value!)){failure.value="";unresolved.onConfirmed?.();}
+          else failure.value=unresolved.mismatch;
+        }}
     }catch(error){
-      if(requestedCode!==code.value||disposed)return;
+      if(requestedCode!==code.value||disposed||session!==customer.sessionRevision())return;
       synchronized.value=false;
       if(customer.remote&&!customer.connected.value){void router.push({name:"login",query:{redirect:route.fullPath}});return;}
       if(!silent){
@@ -353,6 +360,21 @@ async function loadGroup(silent=false):Promise<void>{
   inFlight=task();
   try{await inFlight;}finally{inFlight=null;}
 }
+// A failed HTTP response is not a failed mutation. Re-read the room and
+// accept only its current authoritative state, never resend the write here.
+const mutationRoomIsCurrent=(room:Group,session:number)=>!disposed&&customer.connected.value&&session===customer.sessionRevision()&&code.value===room.inviteCode&&group.value?.id===room.id;
+async function reconcileMutation(room:Group, session:number, matches:(current:Group)=>boolean, mismatch:string, onConfirmed?:()=>void) {
+  await loadGroup(true);
+  if(!mutationRoomIsCurrent(room,session))return false;
+  if(!synchronized.value){
+    unresolvedMutation={room,session,matches,mismatch,onConfirmed};
+    failure.value="Chưa xác nhận được thay đổi. Đợi đồng bộ nhóm trước khi thao tác lại.";
+    return false;
+  }
+  if(matches(group.value!))return true;
+  failure.value=mismatch;
+  return false;
+}
 // The normal storefront links and the resume action use the same group basket.
 onBeforeRouteLeave(to=>{
   const room=group.value;
@@ -361,14 +383,24 @@ onBeforeRouteLeave(to=>{
   setShoppingMode('group');
 });
 async function joinGroup(){
-  if(busy.value||!synchronized.value||!isOpen.value)return;
+  const g=group.value, session=customer.sessionRevision();
+  if(!g||busy.value||!synchronized.value||!isOpen.value)return;
   busy.value=true;failure.value="";
-  try{acceptSnapshot(await customer.request<Group>("/commerce/group-orders/join","POST",{inviteCode:code.value}));}
+  try{
+    const next=await customer.request<Group>("/commerce/group-orders/join","POST",{inviteCode:g.inviteCode});
+    if(mutationRoomIsCurrent(g,session))acceptSnapshot(next);
+  }
   catch(error){
+    if(!mutationRoomIsCurrent(g,session))return;
     if(!groupStage){
       // Reconcile the authoritative room before offering a retry: the host
       // may have cancelled while the invitation was open.
       await loadGroup(true);
+      if(!mutationRoomIsCurrent(g,session))return;
+      if(!synchronized.value){
+        unresolvedMutation={room:g,session,matches:current=>current.isMember,mismatch:"Chưa xác nhận được việc tham gia. Kiểm tra trạng thái nhóm trước khi thử lại."};
+        failure.value="Chưa xác nhận được việc tham gia. Đợi đồng bộ nhóm trước khi thao tác lại.";return;
+      }
       if(group.value?.isMember || !isOpen.value) return;
       const status=(error as {status?:number})?.status;
       failure.value=status===404||status===409
@@ -379,10 +411,15 @@ async function joinGroup(){
   finally{busy.value=false;}
 }
 async function setQuantity(productId:string,quantity:number,unitId=""){
-  if(!group.value||!canEdit.value||busy.value)return;
+  const g=group.value, session=customer.sessionRevision();
+  if(!g||!canEdit.value||busy.value)return;
+  const currentQuantity=()=>myItems.value.find(i=>i.productId===productId&&(i.unitId??"")===unitId)?.quantity??0;
   busy.value=true;failure.value="";
-  try{await customer.request("/commerce/group-orders/"+group.value.id+"/items/"+encodeURIComponent(productId),"PUT",{quantity,unitId,expectedQuantity:myItems.value.find(i=>i.productId===productId&&(i.unitId??"")===unitId)?.quantity??0});await loadGroup();}
-  catch{await loadGroup(true);failure.value="Không cập nhật được số lượng. Có thể tồn kho không đủ hoặc nhóm đã chốt.";}
+  try{
+    await customer.request("/commerce/group-orders/"+g.id+"/items/"+encodeURIComponent(productId),"PUT",{quantity,unitId,expectedQuantity:currentQuantity()});
+    if(mutationRoomIsCurrent(g,session))await reconcileMutation(g,session,current=>current.isMember&&currentQuantity()===quantity,"Số lượng hiện tại khác yêu cầu. Kiểm tra lại giỏ nhóm.");
+  }
+  catch{if(mutationRoomIsCurrent(g,session))await reconcileMutation(g,session,current=>current.isMember&&currentQuantity()===quantity,"Số lượng hiện tại khác yêu cầu. Có thể tồn kho không đủ hoặc nhóm đã chốt.");}
   finally{busy.value=false;}
 }
 async function closeGroup(event?:MouseEvent){
@@ -396,14 +433,20 @@ async function closeGroup(event?:MouseEvent){
   await confirmReady();
 }
 async function confirmReady(){
-  if(!readyConfirm.value||!group.value||!canEdit.value||busy.value||!groupQuantity.value)return;
+  const g=group.value, session=customer.sessionRevision();
+  if(!readyConfirm.value||!g||!canEdit.value||busy.value||!groupQuantity.value)return;
   busy.value=true;failure.value="";readyError.value='';
-  try{acceptSnapshot(await customer.request<Group>("/commerce/group-orders/"+group.value.id+"/ready","POST",{}));readyConfirm.value=false;}
+  try{const next=await customer.request<Group>("/commerce/group-orders/"+g.id+"/ready","POST",{});if(mutationRoomIsCurrent(g,session)){acceptSnapshot(next);readyConfirm.value=false;}}
   catch{
     await loadGroup(true);
-    const message="Chưa thể chốt phần của bạn. Kiểm tra trạng thái nhóm và thử lại.";
-    if(readyPopup && readyConfirm.value && isOpen.value && !myMember.value?.readyAt)readyError.value=message;
-    else if(!readyPopup)failure.value=message;
+    if(mutationRoomIsCurrent(g,session)){
+      if(synchronized.value&&myMember.value?.readyAt){readyConfirm.value=false;}
+      else{
+        const message=synchronized.value?"Chưa thể chốt phần của bạn. Kiểm tra trạng thái nhóm và thử lại.":"Chưa xác nhận được việc chốt món. Đợi đồng bộ nhóm trước khi thử lại.";
+        if(readyPopup && readyConfirm.value && isOpen.value && !myMember.value?.readyAt)readyError.value=message;
+        else if(!readyPopup)failure.value=message;
+      }
+    }
   }
   finally{busy.value=false;}
   if(reviewInline.value&&!failure.value&&!readyError.value)await nextTick(()=>reviewHeading.value?.focus());
@@ -421,31 +464,45 @@ const removeTarget=ref("");
 const canRemove=computed(()=>!!group.value?.isOwner&&isOpen.value&&synchronized.value);
 watch(canRemove,value=>{if(!value)removeTarget.value="";});
 async function removeMember(memberId:string){
-  const g=group.value;
+  const g=group.value, session=customer.sessionRevision();
   if(!g||!canRemove.value||busy.value)return;
   busy.value=true;failure.value="";
-  try{acceptSnapshot(await customer.request<Group>("/commerce/group-orders/"+g.id+"/members/"+encodeURIComponent(memberId),"DELETE"));}
-  catch{await loadGroup(true);failure.value="Chưa xóa được thành viên. Nhóm có thể đã chốt.";}
+  try{const next=await customer.request<Group>("/commerce/group-orders/"+g.id+"/members/"+encodeURIComponent(memberId),"DELETE");if(mutationRoomIsCurrent(g,session))acceptSnapshot(next);}
+  catch{if(mutationRoomIsCurrent(g,session))await reconcileMutation(g,session,current=>current.isMember&&!current.members.some(m=>m.id===memberId),"Thành viên vẫn trong nhóm. Kiểm tra trạng thái trước khi thử lại.");}
   finally{removeTarget.value="";busy.value=false;}
 }
 async function exitGroup(){
-  const g=group.value;
+  const g=group.value, session=customer.sessionRevision();
   if(!g||!canExit.value||busy.value||!synchronized.value)return;
   busy.value=true;failure.value="";
+  const leaveConfirmed=async()=>{forgetGroup(g.inviteCode);setShoppingMode("personal");await router.push("/cart");};
   try{
-    if(g.isOwner){acceptSnapshot(await customer.request<Group>("/commerce/group-orders/"+g.id+"/cancel","POST",{}));setShoppingMode("personal");}
-    else{await customer.request("/commerce/group-orders/"+g.id+"/leave","POST",{});forgetGroup(g.inviteCode);setShoppingMode("personal");await router.push("/cart");}
+    if(g.isOwner){const next=await customer.request<Group>("/commerce/group-orders/"+g.id+"/cancel","POST",{});if(mutationRoomIsCurrent(g,session)){acceptSnapshot(next);if(group.value?.status==="CANCELLED")setShoppingMode("personal");}}
+    else{await customer.request("/commerce/group-orders/"+g.id+"/leave","POST",{});if(mutationRoomIsCurrent(g,session))await leaveConfirmed();}
     exitConfirm.value=false;
   }catch{
-    exitConfirm.value=false;await loadGroup(true);
-    failure.value=g.isOwner?"Không thể hủy nhóm. Nhóm có thể đang thanh toán hoặc đã đặt hàng.":"Không thể rời nhóm. Nhóm có thể đã chốt.";
+    exitConfirm.value=false;
+    if(mutationRoomIsCurrent(g,session)){
+      const confirmed=await reconcileMutation(g,session,current=>g.isOwner?current.status==="CANCELLED":!current.isMember,
+        g.isOwner?"Trạng thái hiện tại chưa hủy. Kiểm tra trạng thái nhóm trước khi thử lại.":"Bạn vẫn trong nhóm. Kiểm tra trạng thái trước khi thử lại.",
+        ()=>{if(g.isOwner)setShoppingMode("personal");else void leaveConfirmed();});
+      if(confirmed){if(g.isOwner)setShoppingMode("personal");else await leaveConfirmed();}
+    }
   }finally{busy.value=false;}
 }
 async function extendGroup(){
-  if(!group.value?.isOwner||!isOpen.value||busy.value||!synchronized.value)return;
-  busy.value=true;
-  try{acceptSnapshot(await customer.request<Group>("/commerce/group-orders/"+group.value.id+"/extend","POST",{minutes:30}));}
-  catch{failure.value="Không thể gia hạn nhóm.";}
+  const g=group.value, session=customer.sessionRevision();
+  if(!g?.isOwner||!isOpen.value||busy.value||!synchronized.value)return;
+  busy.value=true;failure.value="";
+  try{
+    const next=await customer.request<Group>("/commerce/group-orders/"+g.id+"/extend","POST",{minutes:30});
+    if(mutationRoomIsCurrent(g,session))acceptSnapshot(next);
+  }
+  catch{
+    if(mutationRoomIsCurrent(g,session))await reconcileMutation(g,session,
+      current=>Date.parse(current.expiresAt)>=Date.parse(g.expiresAt)+30*60000,
+      "Thời hạn hiện tại chưa tăng 30 phút. Kiểm tra thời gian còn lại trước khi thử lại.");
+  }
   finally{busy.value=false;}
 }
 async function copyInvite(){
@@ -507,7 +564,7 @@ onMounted(()=>{void loadGroup();ticker=window.setInterval(()=>{if(document.visib
 function refreshVisible(){if(document.visibilityState==="visible"){now.value=Date.now();void loadGroup(true);if(!realtime.value)startStream();}}
 watch([()=>group.value?.id,()=>group.value?.isMember,customer.connected],()=>startStream());
 onMounted(()=>{heartbeatTimer=window.setInterval(()=>{if(streamAbort&&Date.now()-lastEvent>35000){startStream();void loadGroup(true);}},5000);});
-watch(code,()=>{stopStream();group.value=null;quote.value=null;savedAddresses.value=[];addressId.value='';deliveryErrors.value={};delivery.value={recipient:"",phone:"",address:""};voucher.value="";voucherMode.value="auto";partnerVoucherInput.value=Object.create(null);reviewedVoucherPayload={};readyConfirm.value=false;inviteOpen.value=false;showCart.value=false;synchronized.value=false;checkoutKey.value=createId();void loadGroup();});
+watch(code,()=>{stopStream();unresolvedMutation=null;group.value=null;quote.value=null;savedAddresses.value=[];addressId.value='';deliveryErrors.value={};delivery.value={recipient:"",phone:"",address:""};voucher.value="";voucherMode.value="auto";partnerVoucherInput.value=Object.create(null);reviewedVoucherPayload={};readyConfirm.value=false;inviteOpen.value=false;showCart.value=false;synchronized.value=false;checkoutKey.value=createId();void loadGroup();});
 onMounted(()=>{document.addEventListener("visibilitychange",refreshVisible);window.addEventListener("online",refreshVisible);});
 onUnmounted(()=>{disposed=true;stopStream();setGroupPageStreamOwner(null);if(heartbeatTimer!==undefined)clearInterval(heartbeatTimer);document.removeEventListener("visibilitychange",refreshVisible);window.removeEventListener("online",refreshVisible);if(ticker)clearInterval(ticker);if(poller)clearInterval(poller);});
 </script>

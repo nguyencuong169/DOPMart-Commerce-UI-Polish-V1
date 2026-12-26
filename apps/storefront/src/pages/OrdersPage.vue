@@ -110,7 +110,7 @@ async function refreshOrders() {
     recoveryNotice.value = "";
     if (route.name === "orders") await router.replace({
       name: "orders",
-      query: { order: match.id, created: "1" },
+      query: { order: match.id, ...(match.status === "cancelled" ? {recovered: "1"} : {created: "1"}) },
     });
   } catch {
     recoveryNotice.value =
@@ -213,11 +213,13 @@ const filtered = computed(() =>
         : b.isoDate.localeCompare(a.isoDate),
     ),
 );
-const justCreated = computed(() =>
-  route.query.created === "1" && typeof route.query.order === "string"
+const resultOrder = computed(() =>
+  (route.query.created === "1" || route.query.recovered === "1") && typeof route.query.order === "string"
     ? orderState.orders.find((o) => o.id === route.query.order)
     : undefined,
 );
+const cancelledResult = computed(() => resultOrder.value?.statusKey === "cancelled" ? resultOrder.value : undefined);
+const justCreated = computed(() => route.query.created === "1" && !cancelledResult.value ? resultOrder.value : undefined);
 const pages = computed(() => Math.max(1, Math.ceil((serverPaged.value ? ordersTotal.value : filtered.value.length) / 5)));
 const items = computed(() =>
   serverPaged.value ? filtered.value : filtered.value.slice((page.value - 1) * 5, page.value * 5),
@@ -393,8 +395,17 @@ onUnmounted(() => {
     <div class="container">
       <BreadcrumbTrail :parents="[{ label: 'Tài khoản', to: '/account' }]" current="Đơn hàng" />
 
+      <section v-if="cancelledResult" class="purchase-panel" aria-label="Kết quả đặt hàng" role="status">
+        <div class="purchase-panel-heading">
+          <div>
+            <h2>Đơn hàng đã hủy</h2>
+            <p>#{{ cancelledResult.id }}</p>
+          </div>
+        </div>
+        <div class="customer26-detail-line"><span>Không cần thanh toán.</span><strong>{{ formatMoney(0) }}</strong></div>
+      </section>
       <section
-        v-if="justCreated"
+        v-else-if="justCreated"
         class="purchase-panel order210-confirmation commerce226-confirmation"
         :class="{ 'v2-order-success': v2 }"
         aria-label="Xác nhận đơn hàng"

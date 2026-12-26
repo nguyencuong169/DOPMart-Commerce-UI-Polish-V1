@@ -18,6 +18,7 @@ it('stores only the opaque key and isolates customers',()=>{
   expect([...storage.values()]).toEqual([key]);
   expect(pendingCheckout('a')).toBe(key);
   expect(pendingCheckout('b')).toBeNull();
+  finishCheckout('a',key);
 });
 it('does not remove a newer checkout from an older callback',()=>{
   const key=createId();
@@ -27,10 +28,18 @@ it('does not remove a newer checkout from an older callback',()=>{
   finishCheckout('a',key);
   expect(pendingCheckout('a')).toBeNull();
 });
-it('rejects corrupt markers and tolerates unavailable session storage',()=>{
+it('rejects corrupt markers',()=>{
   markCheckout('a','invalid');
   expect(pendingCheckout('a')).toBeNull();
+});
+it('keeps the same owner-scoped key in memory when session storage is unavailable',()=>{
   vi.stubGlobal('sessionStorage',undefined);
-  markCheckout('a',createId());
+  const key=createId();
+  markCheckout('a',key);
+  expect(pendingCheckout('a')).toBe(key);
+  expect(pendingCheckout('b')).toBeNull();
+  finishCheckout('a',createId());
+  expect(pendingCheckout('a')).toBe(key);
+  finishCheckout('a',key);
   expect(pendingCheckout('a')).toBeNull();
 });

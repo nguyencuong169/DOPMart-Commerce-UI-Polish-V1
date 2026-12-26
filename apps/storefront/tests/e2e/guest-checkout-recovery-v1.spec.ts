@@ -1,0 +1,180 @@
+import { expect, test, type Page } from '@playwright/test';
+
+const sku='qa-guest-recovery',unit='qa-can',other='qa-unchecked',accountOnly='qa-account-only';
+const product={id:sku,name:'Red Bull QA',price:12000,unit:'Lon',category:'drinks',active:true,inventory:{quantity:40,availableQuantity:40},units:[{id:unit,name:'Lon',multiplier:1,price:12000,isDefault:true}]};
+const extra={...product,id:other,name:'Món khách chưa chọn',units:[]};
+const account={...product,id:accountOnly,name:'Món của tài khoản',units:[]};
+const row=(p:typeof product,quantity:number,unitId='')=>({productId:p.id,unitId,unitName:'Lon',unitMultiplier:1,availableUnitStock:40,unitPrice:12000,quantity,product:p});
+const guestRows=[{id:sku+':'+unit,productId:sku,unitId:unit,unitName:'Lon',unitPrice:12000,qty:2,stock:40,checked:true},{id:other,productId:other,qty:1,stock:40,checked:false}];
+const getGuest=(page:Page)=>page.evaluate(()=>JSON.parse(localStorage.getItem('dop_remote_guest_cart')??'[]'));
+type Mode='committed'|'not-committed'|'cancelled'|'rejected';
+async function fixture(page:Page,mode:Mode) {
+ const state={cart:[row(product,3,unit),row(account,1)],guestPosts:[] as any[],guestQuotes:[] as any[],orders:[] as string[],cartWrites:[] as any[],transferFailure:'' as 'before'|'after'|'',stock:40};
+ await page.addInitScript(rows=>{
+  if(!sessionStorage.getItem('guest-recovery-init')){
+   sessionStorage.setItem('guest-recovery-init','yes');
+   localStorage.setItem('dop_remote_guest_cart',JSON.stringify(rows));
+  }
+ },guestRows);
+ await page.route('**/api/**',async route=>{
+  const path=new URL(route.request().url()).pathname;let json:unknown=[];
+  if(path==='/api/products')json=[{...product,inventory:{quantity:state.stock,availableQuantity:state.stock}},extra,account];
+  if(path==='/api/categories')json=[{id:'drinks',name:'Đồ uống'}];
+  if(path==='/api/customer/login')json={token:'qa-signed-in'};
+  if(path==='/api/commerce/profile')json={id:'qa-signed-in',name:'QA',email:'qa@example.test',phone:'0900000000'};
+  if(path==='/api/commerce/cart')json=state.cart.map(r=>r.productId===sku?{...r,availableUnitStock:state.stock,product:{...r.product,inventory:{quantity:state.stock,availableQuantity:state.stock}}}:r);
+  if(path.startsWith('/api/commerce/cart/')&&route.request().method()==='PUT'){
+   const b=route.request().postDataJSON(),id=path.split('/').at(-1)!;
+   state.cartWrites.push({id,...b});
+   if(id===sku&&state.transferFailure==='before')return route.abort('failed');
+   const p=[product,extra,account].find(p=>p.id===id)!;
+   state.cart=state.cart.filter(x=>x.productId!==id||x.unitId!==b.unitId);
+   if(b.quantity)state.cart.push(row(p,b.quantity,b.unitId));
+   if(id===sku&&state.transferFailure==='after'){state.transferFailure='';return route.abort('failed');}
+   json={ok:true};
+  }
+  if(path==='/api/commerce/guest/quote'){
+   const b=route.request().postDataJSON();state.guestQuotes.push(b);
+   json={subtotal:24000,shippingFee:0,total:24000,reviewToken:'guest-review',items:b.lines.map((line:any)=>({...line,name:product.name,unitName:'Lon',unitPrice:12000}))};
+  }
+  if(path==='/api/commerce/guest/checkout'){
+   const b=route.request().postDataJSON();state.guestPosts.push(b);
+   if(state.guestPosts.length===1){
+    if(mode==='committed'||mode==='cancelled')state.orders.push('guest-order-qa');
+    return route.abort('failed');
+   }
+   if(mode==='rejected')return route.fulfill({status:409,json:{code:'INSUFFICIENT_STOCK',message:'Có món đã hết hoặc không đủ hàng.'}});
+   if(!state.orders.length)state.orders.push('guest-order-qa');
+   json={id:'guest-order-qa',total:24000,status:mode==='cancelled'?'cancelled':'pending',method:'pickup'};
+  }
+  await route.fulfill({json});
+ });
+ return state;
+}
+async function signIn(page:Page){
+ await page.goto('/login?redirect=/checkout');
+ await page.locator('#auth-contact').fill('qa@example.test');
+ await page.locator('#auth-pass').fill('fixture-password');
+ await page.getByRole('button',{name:'Đăng nhập',exact:true}).last().click();
+ await expect(page).toHaveURL(/\/checkout(?:\?.*)?$/);
+ await expect(page.getByRole('button',{name:'Kiểm tra lại đơn',exact:true})).toBeVisible();
+}
+for(const mode of ['committed','not-committed','cancelled','rejected'] as const){
+ test('V1 guest uncertain '+mode+' survives login without merging prior purchase',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  const s=await fixture(page,mode);
+  await page.goto('/checkout?ui=v1');
+  const submit=page.getByRole('button',{name:'Xác nhận đặt hàng',exact:true});
+  await expect(submit).toBeEnabled();await submit.click();
+  await expect(page.getByText('Chưa xác nhận được kết quả.',{exact:false})).toBeVisible();
+  // Add two new units of the same SKU while the original attempt is pending.
+  // The original request must remain immutable and the extra two units must survive.
+  await page.evaluate(()=>{
+   const rows=JSON.parse(localStorage.getItem('dop_remote_guest_cart')!);
+   rows[0].qty=4;localStorage.setItem('dop_remote_guest_cart',JSON.stringify(rows));
+  });
+  await signIn(page);
+  expect(s.cartWrites).toHaveLength(0);
+  expect(s.guestPosts).toHaveLength(1);
+  expect((await getGuest(page))[0].qty).toBe(4);
+  await page.goto('/cart?ui=v1');
+  await expect(page.getByRole('group',{name:'Số lượng '+product.name}).locator('output')).toHaveText('3');
+  await page.goto('/checkout?ui=v1');
+  await expect(page.getByRole('button',{name:'Kiểm tra lại đơn',exact:true})).toBeVisible();
+  expect(s.guestPosts).toHaveLength(1);
+  await page.reload();
+  await expect(page.getByRole('button',{name:'Kiểm tra lại đơn',exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Kiểm tra lại đơn',exact:true}).click();
+  const success=mode==='committed'||mode==='not-committed';
+  if(success)await expect(page.getByRole('heading',{name:'Đã nhận đơn của bạn!'})).toBeVisible();
+  else await expect(page.locator('.guest-checkout-success').getByRole('alert')).toContainText(mode==='cancelled'?'đã bị hủy':'đã hết');
+  expect(s.guestPosts).toHaveLength(2);expect(s.guestPosts[0]).toEqual(s.guestPosts[1]);
+  expect(s.orders).toHaveLength(mode==='rejected'?0:1);
+  expect(s.guestQuotes).toHaveLength(1); // Never quote the signed-in basket as a guest.
+  expect(s.cartWrites).toHaveLength(0);
+  expect((await getGuest(page)).map((r:any)=>[r.productId,r.qty,r.checked])).toEqual([[sku,success?2:4,true],[other,1,false]]);
+  await expect(page.getByRole('button',{name:'Chuyển món còn lại vào giỏ'})).toBeVisible();
+  await page.getByRole('button',{name:'Chuyển món còn lại vào giỏ'}).click();
+  await expect(page).toHaveURL(/\/cart/);
+  await expect(page.getByRole('group',{name:'Số lượng '+product.name}).locator('output')).toHaveText(success?'5':'7');
+  expect(s.cart.find(r=>r.productId===accountOnly)?.quantity).toBe(1);
+  expect(s.cart.find(r=>r.productId===other)?.quantity).toBe(1);
+  await expect(page.getByRole('checkbox',{name:new RegExp(extra.name)})).not.toBeChecked();
+  expect(await getGuest(page)).toEqual([]);
+  expect(s.guestPosts).toHaveLength(2);
+ });
+}
+
+test('V1 can defer residual guest transfer and recover it from cart after reload',async({page})=>{
+ const s=await fixture(page,'committed');
+ await page.goto('/checkout?ui=v1');
+ await page.getByRole('button',{name:'Xác nhận đặt hàng',exact:true}).click();
+ await expect(page.getByText('Chưa xác nhận được kết quả.',{exact:false})).toBeVisible();
+ await signIn(page);
+ await page.getByRole('button',{name:'Kiểm tra lại đơn',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Đã nhận đơn của bạn!'})).toBeVisible();
+ await page.getByRole('button',{name:'Giữ món ở giỏ khách'}).click();
+ await expect(page).toHaveURL(/\/cart/);
+ expect(s.cartWrites).toHaveLength(0);
+ await expect(page.getByRole('link',{name:'Kiểm tra giỏ khách'})).toBeVisible();
+ await page.goto('/checkout?ui=v1');
+ await expect(page.getByRole('heading',{name:'Thông tin giao hàng'})).toBeVisible(); // Ordinary account checkout not blocked.
+ await expect(page.getByRole('heading',{name:'Đã nhận đơn của bạn!'})).toHaveCount(0);
+ await page.goto('/cart?ui=v1');
+ await page.getByRole('link',{name:'Kiểm tra giỏ khách'}).click();
+ await expect(page.getByRole('heading',{name:'Đã nhận đơn của bạn!'})).toBeVisible();
+ await page.getByRole('button',{name:'Chuyển món còn lại vào giỏ'}).click();
+ await expect(page).toHaveURL(/\/cart/);
+ expect(s.cart.find(r=>r.productId===sku)?.quantity).toBe(3);
+ expect(s.cart.find(r=>r.productId===other)?.quantity).toBe(1);
+ expect(await getGuest(page)).toEqual([]);
+});
+for(const failure of ['before','after','partial'] as const){
+ test('V1 explicit guest transfer '+failure+' preserves quantities and never adds twice',async({page})=>{
+  const s=await fixture(page,'committed');
+  await page.goto('/checkout?ui=v1');
+  await page.getByRole('button',{name:'Xác nhận đặt hàng',exact:true}).click();
+  await expect(page.getByText('Chưa xác nhận được kết quả.',{exact:false})).toBeVisible();
+  await page.evaluate(()=>{
+   const rows=JSON.parse(localStorage.getItem('dop_remote_guest_cart')!);rows[0].qty=4;
+   localStorage.setItem('dop_remote_guest_cart',JSON.stringify(rows));
+  });
+  await signIn(page);
+  await page.getByRole('button',{name:'Kiểm tra lại đơn',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Đã nhận đơn của bạn!'})).toBeVisible();
+  if(failure==='partial')s.stock=4;
+  else s.transferFailure=failure;
+  await page.getByRole('button',{name:'Chuyển món còn lại vào giỏ'}).click();
+  if(failure==='after'){
+   await expect(page).toHaveURL(/\/cart/);
+   expect(s.cart.find(r=>r.productId===sku)?.quantity).toBe(5);
+   expect(s.cartWrites.filter(x=>x.id===sku)).toHaveLength(1);
+   expect(await getGuest(page)).toEqual([]);
+  }else if(failure==='partial'){
+   await expect(page.getByText('Một số món chưa chuyển được.',{exact:false})).toBeVisible();
+   expect(s.cart.find(r=>r.productId===sku)?.quantity).toBe(4);
+   expect((await getGuest(page)).map((r:any)=>[r.productId,r.qty])).toEqual([[sku,1]]);
+  }else{
+   await expect(page.getByText('Chưa xác nhận được lần chuyển giỏ trước.',{exact:false}).first()).toBeVisible();
+   expect(s.cart.find(r=>r.productId===sku)?.quantity).toBe(3);
+   expect(s.cartWrites.filter(x=>x.id===sku)).toHaveLength(1);
+   expect((await getGuest(page))[0].qty).toBe(2);
+   await page.getByRole('button',{name:'Chuyển món còn lại vào giỏ'}).click();
+   await expect(page.getByText('Chưa xác nhận được lần chuyển giỏ trước.',{exact:false}).first()).toBeVisible();
+   expect(s.cartWrites.filter(x=>x.id===sku)).toHaveLength(1);
+   expect((await getGuest(page))[0].qty).toBe(2);
+  }
+ });
+}
+test('ordinary V1 guest login still merges once and reviews existing account cart',async({page})=>{
+ const s=await fixture(page,'not-committed');
+ await page.goto('/login?redirect=/checkout&ui=v1');
+ await page.locator('#auth-contact').fill('qa@example.test');await page.locator('#auth-pass').fill('fixture-password');
+ await page.getByRole('button',{name:'Đăng nhập',exact:true}).last().click();
+ await expect(page).toHaveURL(/\/cart/);
+ expect(s.cart.find(x=>x.productId===sku)?.quantity).toBe(5);
+ expect(s.cart.find(x=>x.productId===other)?.quantity).toBe(1);
+ expect(s.cart.find(x=>x.productId===accountOnly)?.quantity).toBe(1);
+ expect(await getGuest(page)).toEqual([]);
+ expect(s.guestPosts).toHaveLength(0);
+});

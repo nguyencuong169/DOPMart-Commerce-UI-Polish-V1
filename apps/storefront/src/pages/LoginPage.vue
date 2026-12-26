@@ -18,6 +18,8 @@ import {
 import { isSafeJourneyRedirect } from "../utils/shoppingJourney";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import { auth } from "../stores/auth";
+import { readGuestAttempt, readGuestHandoff } from "../utils/guestCheckout";
+import { readGuestTransfer } from "../utils/guestCart";
 import {
   Eye,
   EyeOff,
@@ -195,6 +197,7 @@ async function submit(eventOrMode?: Event | AuthMode) {
       phone: profile.phone || "",
     });
     auth.signedIn = true;
+    const guestRecovery = Boolean(readGuestAttempt(sessionStorage)||readGuestHandoff(sessionStorage)||readGuestTransfer(sessionStorage));
     const results = await Promise.allSettled([
       claimGuestCart(purchaseLogin.value),
       reloadRemoteWishlist(),
@@ -205,6 +208,14 @@ async function submit(eventOrMode?: Event | AuthMode) {
       );
     if (stage) stage.password = "";
     else password.value = "";
+    if (guestRecovery) {
+      // Respect a deliberately requested Gift/wishlist/other journey. The
+      // guest cart is still held; a later checkout opens the recovery panel.
+      actions.showToast("Đơn hoặc giỏ khách trước cần kiểm tra. Giỏ tài khoản chưa nhận các món này.", "info");
+      if (!redirectPath.value || purchaseLogin.value) void router.replace({ name: "checkout" });
+      else finishLogin();
+      return;
+    }
     if (
       !prepaidLogin.value &&
       (results[0].status === "rejected" || results[0].value === false)

@@ -1,13 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { GUEST_CART_KEY, readGuestCart, stockLimit, mergeQuantity } from '../src/utils/guestCart';
-const {storage,fakeStorage}=vi.hoisted(()=>{
+const {storage,fakeStorage,session}=vi.hoisted(()=>{
   const storage=new Map<string,string>();
   const fakeStorage={getItem:(key:string)=>storage.get(key)??null,setItem:(key:string,value:string)=>{storage.set(key,value);},removeItem:(key:string)=>{storage.delete(key);}};
   vi.stubGlobal('localStorage',fakeStorage);
-  return {storage,fakeStorage};
+  const session=new Map<string,string>();
+  vi.stubGlobal('sessionStorage',{getItem:(key:string)=>session.get(key)??null,setItem:(key:string,value:string)=>session.set(key,value),removeItem:(key:string)=>session.delete(key)});
+  return {storage,fakeStorage,session};
 });
 const server=vi.hoisted(()=>({request:vi.fn(),push:vi.fn()}));
-vi.mock('../src/services/customer',async()=>{const {ref}=await import('vue');return {remote:true,connected:ref(false),sessionReady:ref(true),busy:ref(false),request:server.request};});
+vi.mock('../src/services/customer',async()=>{const {ref}=await import('vue');return {remote:true,connected:ref(false),sessionReady:ref(true),busy:ref(false),checkoutOwner:ref('qa-owner'),sessionRevision:()=>1,request:server.request};});
 vi.mock('../src/router',async()=>{const {ref}=await import('vue');return {router:{currentRoute:ref({name:'storefront',query:{}}),push:server.push}};});
 import { actions, claimGuestCart } from '../src/runtime/storefront';
 import { commerce, checkoutState } from '../src/stores/commerce';
@@ -17,7 +19,7 @@ import { connected } from '../src/services/customer';
 
 describe('guest shopping and product navigation',()=>{
   beforeEach(()=>{
-    connected.value=false;storage.clear();commerce.cart=[];server.request.mockReset();server.push.mockReset();
+    connected.value=false;storage.clear();session.clear();commerce.cart=[];server.request.mockReset();server.push.mockReset();
     products.splice(0,products.length,{...PRODUCTS[0],inventory:{quantity:3}});
   });
   it('adds, updates and removes without authentication or remote writes',async()=>{
@@ -60,6 +62,23 @@ describe('guest shopping and product navigation',()=>{
     connected.value=true;let quantity=0;
     server.request.mockImplementation(async(_path:string,method?:string,body?:{quantity:number})=>{if(method==='PUT'){quantity=body!.quantity;return {};}return quantity?[{productId:id,quantity}]:[];});
     expect(await claimGuestCart()).toBe(true);expect(commerce.cart[0].checked).toBe(false);
+  });
+  it('preserves an unchecked new guest line when the transfer commits, its response/read fail, and the cart is reopened',async()=>{
+    const id=products[0].id;
+    await actions.addToCart(id);actions.toggleCartItemCheck(id);connected.value=true;
+    let quantity=0,unavailable=false,writes=0;
+    server.request.mockImplementation(async(_path:string,method?:string,body?:{quantity:number})=>{
+      if(method==='PUT'){quantity=body!.quantity;writes++;unavailable=true;throw Error('response lost');}
+      if(unavailable)throw Error('read unavailable');
+      return quantity?[{productId:id,quantity}]:[];
+    });
+    await expect(claimGuestCart()).rejects.toThrow();
+    expect(quantity).toBe(1);expect(readGuestCart(fakeStorage)[0].checked).toBe(false);
+    // The persisted attempt is in this tab, but a reopened cart loses its in-memory selection.
+    commerce.cart=[];unavailable=false;
+    await expect(claimGuestCart(false,true)).resolves.toBe(true);
+    expect(writes).toBe(1);expect(readGuestCart(fakeStorage)).toEqual([]);
+    expect(commerce.cart[0].qty).toBe(1);expect(commerce.cart[0].checked).toBe(false);
   });
   it('allows a guest to continue to checkout',async()=>{
     await actions.addToCart(products[0].id);actions.proceedToCheckout();

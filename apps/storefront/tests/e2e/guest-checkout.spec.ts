@@ -99,14 +99,17 @@ for(const {version,origin} of targets)test.describe(version,()=>{
   expect(requests[1]).toEqual(requests[0]);
   expect(requests[2].key).not.toBe(requests[0].key);
  });
- test('confirmed receipt refresh shows server cancellation without collecting COD',async({page})=>{
+ for(const trigger of ['manual','reconnect'])test('confirmed receipt '+trigger+' refresh shows server cancellation without collecting COD',async({page})=>{
   let status='pending';
   const requests=await fixture(page,false,false,false,()=>status);
   await enter(page,version,origin);
   await page.getByRole('button',{name:'Xác nhận đặt hàng'}).click();
   await expect(page.getByText(/Có thể tự hủy nếu chưa xác nhận/)).toBeVisible();
+  // Reconnect after the order expires while the browser was offline.
+  if(trigger==='reconnect')await page.context().setOffline(true);
   status='cancelled';
-  await page.getByRole('button',{name:'Kiểm tra trạng thái'}).click();
+  if(trigger==='reconnect')await page.context().setOffline(false);
+  else await page.getByRole('button',{name:'Kiểm tra trạng thái'}).click();
   await expect(page.getByRole('heading',{name:'Đơn đã bị hủy'})).toBeVisible();
   await page.screenshot({path:test.info().outputPath('expired-receipt.png')});
   await expect(page.getByText('Tổng thanh toán khi nhận:',{exact:false})).toHaveCount(0);

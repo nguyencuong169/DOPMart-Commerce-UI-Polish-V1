@@ -71,6 +71,15 @@
   border-inline-start: 3px solid var(--commerce-status-warning);
 }
 #cart-view.cart-workspace .cart-unavailable .cart25-unavailable { min-height: 44px; }
+#cart-view.cart-workspace .cart-unavailable-check {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#cart-view.cart-workspace .cart-unavailable-check input { flex: none; }
+
 #cart-view.cart-workspace .cart-unavailable .purchase-text-link { min-height: 44px; flex: none; }
 
 .group-studio.cart-workspace[data-presentation="commerce"] {

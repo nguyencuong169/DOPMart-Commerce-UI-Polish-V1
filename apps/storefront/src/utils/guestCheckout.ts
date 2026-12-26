@@ -1,4 +1,5 @@
 import type { CartItem } from '../types';
+import { readGuestCart, guestCartFingerprint, verifyGuestCartWrite } from './guestCart';
 import { withTimeoutSignal } from '../../../request-timeout';
 export type GuestLine = {productId:string;unitId:string;quantity:number};
 export type GuestDisplayLine = GuestLine & {name:string;unitName?:string;unitPrice:number;partner?:boolean;image?:string};
@@ -8,6 +9,21 @@ export type GuestReceipt = {id:string;total:number;status:string;method:'pickup'
 export type GuestAttempt = {key:string;lines:GuestLine[];delivery:GuestDelivery;reviewToken:string;expectedTotal:number};
 export const pendingGuestKey='dop_guest_checkout_pending_v1';
 export const guestReceiptKey='dop_guest_checkout_receipt_v1';
+// Keep only the recovery outcome in this tab so reloading a signed-in recovery
+// cannot silently switch to the account's checkout or lose the transfer choice.
+export const guestHandoffKey='dop_guest_checkout_handoff_v1';
+export type GuestHandoff = ({kind:'receipt'} | {kind:'review';message:string}) & {deferred?:boolean};
+export function readGuestHandoff(storage:Pick<Storage,'getItem'>):GuestHandoff|null {
+  try {
+    const row=JSON.parse(storage.getItem(guestHandoffKey)??'null');
+    if(row?.kind==='receipt')return {kind:'receipt',deferred:row.deferred===true};
+    if(row?.kind==='review'&&typeof row.message==='string')return {kind:'review',message:row.message,deferred:row.deferred===true};
+  }catch{}
+  return null;
+}
+export function saveGuestHandoff(storage:Pick<Storage,'setItem'>,outcome:GuestHandoff){
+  storage.setItem(guestHandoffKey,JSON.stringify(outcome));
+}
 export function readGuestReceipt(storage:Pick<Storage,'getItem'>):GuestReceipt|null {
   try { const r=JSON.parse(storage.getItem(guestReceiptKey)??'null');return r&&typeof r.id==='string'&&Number.isSafeInteger(r.total)&&['pickup','delivery'].includes(r.method)?r:null; }catch{return null;}
 }
@@ -26,6 +42,41 @@ export function subtractGuestOrder(cart:CartItem[],lines:GuestLine[]):CartItem[]
     const qty=row.qty-purchased.quantity;
     return qty>0?[{...row,qty}]:[];
   });
+}
+// A confirmed receipt can be interrupted between persisting the guest cart and
+// clearing the capability. Keep before/after fingerprints in this same tab, so
+// re-entering never consumes the same quantities twice. No capability or contact
+// details leave sessionStorage.
+export const guestConsumptionKey='dop_guest_checkout_consumption_v1';
+export function consumeGuestPurchase(storage:Pick<Storage,'getItem'|'setItem'>,cart:Pick<Storage,'getItem'|'setItem'>,attempt:GuestAttempt):CartItem[]{
+  const current=readGuestCart(cart);
+  const before=guestCartFingerprint(current);
+  let marker:{key:string;before:string;after:string}|null=null;
+  try{marker=JSON.parse(storage.getItem(guestConsumptionKey)??'null');}catch{}
+  if(marker?.key===attempt.key){
+    if(before===marker.after)return current;
+    if(before!==marker.before)throw Error('Giỏ khách đã thay đổi trong lúc xác nhận đơn. Hãy kiểm tra lại trước khi chuyển giỏ.');
+  }
+  const remaining=subtractGuestOrder(current,attempt.lines);
+  const after=guestCartFingerprint(remaining);
+  if(marker?.key===attempt.key&&after!==marker.after)throw Error('Chưa xác nhận được số lượng còn lại trong giỏ khách.');
+  storage.setItem(guestConsumptionKey,JSON.stringify({key:attempt.key,before,after}));
+  verifyGuestCartWrite(cart,remaining);
+  return remaining;
+}
+// A cancellation can be discovered after a receipt consumed the basket but
+// before the pending marker was released. Restore the exact pre-write basket
+// only when the saved fingerprints still match, never merge guessed quantities.
+export function restoreGuestPurchase(storage:Pick<Storage,'getItem'>,cart:Pick<Storage,'getItem'|'setItem'>,attempt:GuestAttempt):CartItem[]{
+  const current=readGuestCart(cart),fingerprint=guestCartFingerprint(current);
+  let marker:{key:string;before:string;after:string}|null=null;
+  try{marker=JSON.parse(storage.getItem(guestConsumptionKey)??'null');}catch{}
+  if(marker?.key!==attempt.key||fingerprint===marker.before)return current;
+  if(fingerprint!==marker.after)throw Error('Đơn đã thay đổi và giỏ khách cũng đã thay đổi. Hãy kiểm tra lại trước khi chuyển giỏ.');
+  const before=readGuestCart({getItem:()=>marker!.before});
+  if(guestCartFingerprint(before)!==marker.before)throw Error('Chưa xác nhận được giỏ khách trước đó.');
+  verifyGuestCartWrite(cart,before);
+  return before;
 }
 export async function guestRequest<T>(base:string,path:'quote'|'checkout'|'status',body:unknown):Promise<T>{
   const deadline=withTimeoutSignal(undefined,30000);

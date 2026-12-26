@@ -27,8 +27,28 @@ export function readGuestCart(storage: Pick<Storage,'getItem'>): CartItem[] {
   }catch{return [];}
 }
 export function writeGuestCart(storage:Pick<Storage,'setItem'>,items:CartItem[]){
-  try{storage.setItem(GUEST_CART_KEY,JSON.stringify(items.map(({id,productId,unitId,unitName,unitMultiplier,unitPrice,qty,stock,checked})=>({id,productId,unitId,unitName,unitMultiplier,unitPrice,qty,stock,checked}))));}catch{}
+  try{storage.setItem(GUEST_CART_KEY,JSON.stringify(items.map(({id,productId,unitId,unitName,unitMultiplier,unitPrice,qty,stock,checked})=>({id,productId,unitId,unitName,unitMultiplier,unitPrice,qty,stock,checked}))));return true;}catch{return false;}
+}
+export const guestCartFingerprint=(rows:CartItem[])=>JSON.stringify(rows);
+export function verifyGuestCartWrite(storage:Pick<Storage,'setItem'|'getItem'>,rows:CartItem[]){
+  if(!writeGuestCart(storage,rows)||guestCartFingerprint(readGuestCart(storage))!==guestCartFingerprint(rows))
+    throw Error('Chưa lưu được giỏ khách. Hãy kiểm tra lại trước khi tiếp tục.');
 }
 export function mergeQuantity(current:number,guest:number,stock:number){
   return Math.min(Math.max(0,stock),99,Math.max(0,current)+Math.max(0,guest));
+}
+
+// A transfer is an absolute cart PUT, not an increment. Keep its intended
+// quantity in the current tab to reconcile a lost response without adding twice.
+export const GUEST_TRANSFER_KEY='dop_guest_cart_transfer_v1';
+export type GuestTransfer={owner:string;id:string;quantity:number;target:number;lineKey?:string;before?:string;after?:string;restoreUnchecked?:boolean};
+export function readGuestTransfer(storage:Pick<Storage,'getItem'>):GuestTransfer|null {
+  try {
+    const row=JSON.parse(storage.getItem(GUEST_TRANSFER_KEY)??'null');
+    return row&&typeof row.owner==='string'&&row.owner&&typeof row.id==='string'&&row.id&&
+      Number.isInteger(row.quantity)&&row.quantity>0&&Number.isInteger(row.target)&&row.target>=row.quantity?row:null;
+  }catch{return null;}
+}
+export function subtractGuestQuantity(cart:CartItem[],id:string,quantity:number):CartItem[]{
+  return cart.flatMap(row=>row.id!==id?[row]:row.qty>quantity?[{...row,qty:row.qty-quantity}]:[]);
 }

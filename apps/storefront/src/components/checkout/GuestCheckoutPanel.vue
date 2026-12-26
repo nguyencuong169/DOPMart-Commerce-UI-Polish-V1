@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { formatMoney } from '../../utils/formatMoney';
-import { guestRequest, newGuestKey, pendingGuestKey, guestReceiptKey, plainGuestLines, readGuestAttempt, readGuestReceipt,
-  type GuestDisplayLine, type GuestAttempt, type GuestQuote, type GuestReceipt } from '../../utils/guestCheckout';
-const props=defineProps<{rows:GuestDisplayLine[];apiBase:string;ready:boolean;v1Rail?:boolean}>();
-const emit=defineEmits<{login:[];back:[];browse:[];purchased:[lines:GuestAttempt['lines']]}>();
+import type { CartItem } from '../../types';
+import { guestRequest, newGuestKey, pendingGuestKey, guestReceiptKey, plainGuestLines, readGuestAttempt, readGuestReceipt, consumeGuestPurchase, restoreGuestPurchase, guestConsumptionKey, saveGuestHandoff,
+  type GuestDisplayLine, type GuestAttempt, type GuestQuote, type GuestReceipt, type GuestHandoff } from '../../utils/guestCheckout';
+const props=defineProps<{rows:GuestDisplayLine[];apiBase:string;ready:boolean;v1Rail?:boolean;signedIn?:boolean;handoff?:GuestHandoff|null;remainingCount?:number;transferring?:boolean;transferError?:string}>();
+const emit=defineEmits<{login:[];back:[];browse:[];purchased:[remaining:CartItem[]];restored:[rows:CartItem[]];reviewed:[message:string];transfer:[]}>();
 const attempt=ref<GuestAttempt|null>(readGuestAttempt(sessionStorage));
 const key=ref(attempt.value?.key??newGuestKey());
 const method=ref<'pickup'|'delivery'>('pickup');
@@ -26,7 +27,7 @@ let sequence=0, alive=true;
 async function refresh(){
   const n=++sequence;
   quote.value=null;quoteError.value='';quoteBusy.value=false;
-  if(!props.ready||!lines.value.length||partner.value||attempt.value||receipt.value)return;
+  if(!props.ready||!lines.value.length||partner.value||attempt.value||receipt.value||props.signedIn||props.handoff)return;
   quoteBusy.value=true;
   try{
     const result=await guestRequest<GuestQuote>(props.apiBase,'quote',{key:key.value,lines:lines.value});
@@ -53,24 +54,30 @@ async function refreshStatus(){
 }
 onMounted(()=>{
   document.addEventListener('visibilitychange',refreshStatus);
+  window.addEventListener('online',refreshStatus);
   statusTimer=setInterval(()=>void refreshStatus(),60_000);
   if(receipt.value)void refreshStatus();
 });
-onBeforeUnmount(()=>{alive=false;sequence++;clearInterval(statusTimer);document.removeEventListener('visibilitychange',refreshStatus);});
+onBeforeUnmount(()=>{alive=false;sequence++;clearInterval(statusTimer);document.removeEventListener('visibilitychange',refreshStatus);window.removeEventListener('online',refreshStatus);});
 async function reviewAgain(sent:GuestAttempt,nextKey:string,message:string){
   if(sent.delivery.method==='delivery'){
     method.value='delivery';name.value=sent.delivery.name;phone.value=sent.delivery.phone;floor.value=sent.delivery.floor;note.value=sent.delivery.note;
   }
+  const restored=restoreGuestPurchase(sessionStorage,localStorage,sent);
+  emit('restored',restored);
+  if(props.signedIn)saveGuestHandoff(sessionStorage,{kind:'review',message});
   sessionStorage.removeItem(pendingGuestKey);
+  sessionStorage.removeItem(guestConsumptionKey);
   attempt.value=null;
   key.value=nextKey;
   error.value=message;
+  if(props.signedIn){emit('reviewed',message);return;}
   await refresh();
 }
 async function submit(){
   if(sending.value||receipt.value)return;
   if(!attempt.value){
-    if(!quote.value||!valid.value||partner.value||quoteBusy.value)return;
+    if(props.signedIn||props.handoff||!quote.value||!valid.value||partner.value||quoteBusy.value)return;
     attempt.value={
       key:key.value,lines:lines.value.map(r=>({...r})),
       delivery:method.value==='pickup'?{method:'pickup'}:{method:'delivery',name:name.value.trim(),phone:phone.value.trim(),floor:floor.value as '14'|'20',note:note.value.trim()},
@@ -93,26 +100,35 @@ async function submit(){
       await reviewAgain(sent,newGuestKey(),`Đơn ${order.id} đã bị hủy. Kiểm tra lại giỏ hàng trước khi đặt đơn mới.`);
       return;
     }
+    // Record and verify consumption before releasing the pending capability.
+    // If storage fails, re-entering uses the same key and the saved consumption
+    // marker; no login or transfer may use the still-unresolved guest basket.
+    const remaining=consumeGuestPurchase(sessionStorage,localStorage,sent);
     const stored={...order,statusKey:sent.key};
     sessionStorage.setItem(guestReceiptKey,JSON.stringify(stored));
-    receipt.value=stored;
-    void refreshStatus();
-    // Clear the pending capability before consuming the basket: do not clear twice on replay.
+    if(props.signedIn)saveGuestHandoff(sessionStorage,{kind:'receipt'});
     sessionStorage.removeItem(pendingGuestKey);
-    attempt.value=null;
-    emit('purchased',sent.lines);
+    sessionStorage.removeItem(guestConsumptionKey);
+    attempt.value=null;receipt.value=stored;
+    void refreshStatus();
+    emit('purchased',remaining);
   }catch(e){
     if(!alive)return;
     const status=(e as {status?:number})?.status;
     if(status===400||status===409||(status===429&&(e as {code?:string}).code==='GUEST_PENDING_LIMIT')){
       // Known rejection: retain key and contact values; require a fresh server quote.
-      await reviewAgain(sent,sent.key,(e instanceof Error?e.message:'Đơn chưa được tạo.')+' Vui lòng kiểm tra lại.');
+      try{await reviewAgain(sent,sent.key,(e instanceof Error?e.message:'Đơn chưa được tạo.')+' Vui lòng kiểm tra lại.');}
+      catch{error.value='Chưa lưu được trạng thái đơn. Hãy kiểm tra lại, không chuyển giỏ khi chưa xác nhận.';}
     }else error.value='Chưa xác nhận được kết quả. Nhấn kiểm tra lại để tiếp tục đúng đơn này, không đặt trùng.';
   }finally{sending.value=false;}
 }
 const copied=ref(false);
 async function copyCode(){if(receipt.value)try{await navigator.clipboard.writeText(receipt.value.id);copied.value=true;}catch{copied.value=false;}}
-function leaveReceipt(destination:'back'|'browse'){sessionStorage.removeItem(guestReceiptKey);receipt.value=null;if(destination==='back')emit('back');else emit('browse');}
+function leaveReceipt(destination:'back'|'browse'){
+  if(!props.signedIn||!props.handoff||!props.remainingCount)sessionStorage.removeItem(guestReceiptKey);
+  receipt.value=null;
+  if(destination==='back')emit('back');else emit('browse');
+}
 
 </script>
 <template>
@@ -130,15 +146,32 @@ function leaveReceipt(destination:'back'|'browse'){sessionStorage.removeItem(gue
     <p v-if="statusError" role="status">{{statusError}}</p>
     <button v-if="receipt.statusKey&&!['cancelled','completed'].includes(receipt.status)" type="button" class="guest-secondary" :disabled="statusBusy" @click="refreshStatus">{{statusBusy?'Đang kiểm tra…':'Kiểm tra trạng thái'}}</button>
     <p v-if="receipt.status!=='cancelled'">Tổng thanh toán khi nhận: <b>{{formatMoney(receipt.total)}}</b></p>
-    <button type="button" class="guest-primary" @click="leaveReceipt('browse')">Tiếp tục mua sắm</button>
-    <button type="button" class="guest-secondary" @click="leaveReceipt('back')">Về giỏ hàng</button>
+    <template v-if="signedIn && handoff">
+      <p v-if="remainingCount">Món đã đặt đã được bỏ khỏi giỏ khách. Chỉ chuyển các món còn lại khi bạn chọn.</p>
+      <p v-if="transferError" role="alert" class="guest-error">{{transferError}}</p>
+      <button v-if="remainingCount" type="button" class="guest-primary" :disabled="transferring" @click="emit('transfer')">{{transferring?'Đang chuyển…':'Chuyển món còn lại vào giỏ'}}</button>
+      <button type="button" :class="remainingCount?'guest-secondary':'guest-primary'" :disabled="transferring" @click="leaveReceipt('back')">{{remainingCount?'Giữ món ở giỏ khách':'Về giỏ hàng'}}</button>
+    </template>
+    <template v-else>
+      <button type="button" class="guest-primary" @click="leaveReceipt('browse')">Tiếp tục mua sắm</button>
+      <button type="button" class="guest-secondary" @click="leaveReceipt('back')">Về giỏ hàng</button>
+    </template>
   </section>
   <div v-else-if="attempt" class="guest-checkout-success" aria-live="polite">
     <p class="guest-kicker">KIỂM TRA ĐƠN</p><h2>Đang xác nhận đơn đặt nhanh</h2>
-    <p>Giữ nguyên mã phiên và tổng tiền {{formatMoney(attempt.expectedTotal)}} để tránh đặt trùng.</p>
+    <p>Giữ nguyên mã phiên và tổng tiền {{formatMoney(attempt.expectedTotal)}} để tránh đặt trùng. Kiểm tra lại có thể hoàn tất đơn này nếu đơn chưa được ghi nhận.</p>
     <p v-if="error" role="alert" class="guest-error">{{error}}</p>
     <button type="button" class="guest-primary" :disabled="sending" @click="submit">{{sending?'Đang gửi…':'Kiểm tra lại đơn'}}</button>
   </div>
+  <section v-else-if="handoff?.kind==='review'" class="guest-checkout-success" aria-live="polite">
+    <p class="guest-kicker">KIỂM TRA GIỎ HÀNG</p>
+    <h2>Kiểm tra lại giỏ khách</h2>
+    <p role="alert" class="guest-error">{{handoff.message}}</p>
+    <p>Giỏ khách vẫn được giữ. Kiểm tra số lượng trong giỏ trước khi đặt đơn mới.</p>
+    <p v-if="transferError" class="guest-error" role="status">{{transferError}}</p>
+    <button v-if="signedIn && remainingCount" type="button" class="guest-primary" :disabled="transferring" @click="emit('transfer')">{{transferring?'Đang chuyển…':'Chuyển món còn lại vào giỏ'}}</button>
+    <button type="button" :class="signedIn && remainingCount?'guest-secondary':'guest-primary'" :disabled="transferring" @click="emit('back')">{{signedIn && remainingCount?'Giữ món ở giỏ khách':'Về giỏ hàng'}}</button>
+  </section>
   <div v-else-if="!ready" class="guest-checkout-success" role="status">Đang tải giỏ hàng…</div>
   <section v-else-if="!rows.length" class="guest-checkout-success">
     <h2>Chưa có món để đặt</h2><button type="button" class="guest-primary" @click="emit('back')">Về giỏ hàng</button>

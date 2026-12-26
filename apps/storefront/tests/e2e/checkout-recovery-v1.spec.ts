@@ -123,3 +123,28 @@ test('Phase 3.2 shared inventory blocks checkout for combined pack and single de
  await expect(page.getByText('Tổng số lượng Red Bull Extra QA vượt tồn kho.',{exact:false})).toBeVisible();
  await expect(page.getByRole('link',{name:'Sửa giỏ hàng',exact:true})).toBeVisible();
 });
+
+for(const recoveryPath of ['reload','history','retry'] as const){
+ test('V1 cancelled checkout recovery never celebrates or charges '+recoveryPath,async({page})=>{
+  const state=await setup(page,'after');
+  await page.setViewportSize({width:recoveryPath==='history'?1440:390,height:900});
+  await page.goto('/checkout?ui=v1');await delivery(page);await confirm(page).click();
+  await expect(page.getByText('Chưa xác nhận được đơn hàng.',{exact:false})).toBeVisible();
+  Object.assign(state.orders[0],{status:'cancelled',prepaidAmount:20000,prepaidRefunded:20000,amountDue:30000,remainingAmountDue:0});
+  if(recoveryPath==='reload')await page.reload();
+  else if(recoveryPath==='history')await page.goto('/orders?ui=v1');
+  else await confirm(page).click();
+  await expect(page).toHaveURL(/\/orders\?order=qa-previous-order/);
+  await expect(page.getByText('Cảm ơn bạn đã mua sắm!',{exact:true})).toHaveCount(0);
+  await expect(page.getByText('Đã đặt hàng thành công',{exact:true})).toHaveCount(0);
+  const result=page.getByRole('status',{name:'Kết quả đặt hàng'});
+  await expect(result.getByText('Đơn hàng đã hủy',{exact:true})).toBeVisible();
+  await expect(result.getByText('0đ',{exact:true})).toBeVisible();
+  await expect(page.getByText('Không cần thanh toán.',{exact:true}).first()).toBeVisible();
+  await expect(page.getByText('Đã hoàn về số dư thẻ',{exact:true})).toBeVisible();
+  expect(state.orders).toHaveLength(1);
+  expect(state.calls).toHaveLength(recoveryPath==='retry'?2:1);
+  expect(await page.evaluate(k=>sessionStorage.getItem(k),marker)).toBeNull();
+  await shot(page,'cancelled-'+recoveryPath);
+ });
+}
