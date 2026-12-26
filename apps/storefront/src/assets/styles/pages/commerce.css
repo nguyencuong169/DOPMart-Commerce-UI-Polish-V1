@@ -824,6 +824,24 @@
   }
 }
 
+#cart-view .cart25-payment-review {
+  grid-column: 1 / -1;
+  flex: 0 0 100%;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+#cart-view .cart25-product-copy .cart25-stock--review {
+  color: var(--commerce-action);
+}
+#cart-view .cart25-shared-stock-note {
+  display: block;
+  margin-top: 4px;
+  color: var(--commerce-muted);
+}
+#cart-view .cart25-quantity .purchase-quantity:focus-visible {
+  outline: 2px solid var(--commerce-focus);
+  outline-offset: 2px;
+}
 .cart25-stock-review {
   font-size: 12px;
   line-height: 1.35;
@@ -3500,7 +3518,7 @@
   }
   #cart-view .cart25-remove-suffix,
   #cart-view .cart25-unit-suffix,
-  #cart-view .cart25-stock,
+  #cart-view .cart25-stock:not(.cart25-stock--review),
   #cart-view .cart25-line-total,
   #cart-view .cart25-selection {
     display: none;

@@ -227,7 +227,7 @@ test('V1 guest oversold basket decreases one at a time in detail and cart, with 
  await expect(cartQty.locator('output')).toHaveText('4');
  await cartQty.getByRole('button',{name:'Giảm số lượng '+product.name.toLowerCase()}).click();
  await expect(cartQty.locator('output')).toHaveText('3');
- await page.getByRole('button',{name:'Cập nhật số lượng',exact:true}).click();
+ await page.getByRole('button',{name:'Giảm còn 2',exact:true}).click();
  await expect(cartQty.locator('output')).toHaveText('2');
  await page.goto('/product?id='+sku+'&homeUnit='+unit+'&ui=v1');
  await expect(detail.locator('output')).toHaveText('2');

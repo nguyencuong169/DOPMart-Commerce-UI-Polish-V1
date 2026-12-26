@@ -4,7 +4,7 @@ import { formatMoney } from '../../utils/formatMoney';
 import type { CartItem } from '../../types';
 import { guestRequest, newGuestKey, pendingGuestKey, guestReceiptKey, plainGuestLines, readGuestAttempt, readGuestReceipt, consumeGuestPurchase, restoreGuestPurchase, guestConsumptionKey, saveGuestHandoff,
   type GuestDisplayLine, type GuestAttempt, type GuestQuote, type GuestReceipt, type GuestHandoff } from '../../utils/guestCheckout';
-const props=defineProps<{rows:GuestDisplayLine[];apiBase:string;ready:boolean;v1Rail?:boolean;signedIn?:boolean;handoff?:GuestHandoff|null;remainingCount?:number;transferring?:boolean;transferError?:string}>();
+const props=defineProps<{rows:GuestDisplayLine[];apiBase:string;ready:boolean;v1Rail?:boolean;syncCart?:()=>boolean;signedIn?:boolean;handoff?:GuestHandoff|null;remainingCount?:number;transferring?:boolean;transferError?:string}>();
 const emit=defineEmits<{login:[];back:[];browse:[];purchased:[remaining:CartItem[]];restored:[rows:CartItem[]];reviewed:[message:string];transfer:[]}>();
 const attempt=ref<GuestAttempt|null>(readGuestAttempt(sessionStorage));
 const key=ref(attempt.value?.key??newGuestKey());
@@ -78,6 +78,10 @@ async function submit(){
   if(sending.value||receipt.value)return;
   if(!attempt.value){
     if(props.signedIn||props.handoff||!quote.value||!valid.value||partner.value||quoteBusy.value)return;
+    if(props.syncCart?.()){
+      error.value='Giỏ hàng đã thay đổi. Kiểm tra lại các món trước khi đặt hàng.';
+      return;
+    }
     attempt.value={
       key:key.value,lines:lines.value.map(r=>({...r})),
       delivery:method.value==='pickup'?{method:'pickup'}:{method:'delivery',name:name.value.trim(),phone:phone.value.trim(),floor:floor.value as '14'|'20',note:note.value.trim()},

@@ -9,11 +9,12 @@ import { commerce } from '../stores/commerce';
 import { readGuestAttempt, readGuestHandoff, saveGuestHandoff, guestHandoffKey, guestReceiptKey, type GuestHandoff } from '../utils/guestCheckout';
 import { readGuestCart, readGuestTransfer } from '../utils/guestCart';
 import { products, hasCatalogSnapshot, error as catalogError } from '../stores/catalog';
-import { claimGuestCart } from '../runtime/storefront';
+import { claimGuestCart, refreshGuestCart, useGuestCartRefresh } from '../runtime/storefront';
 import type { CartItem } from '../types';
 const router=useRouter();const route=useRoute();
 const v1=__STOREFRONT_DESIGN__==='v1';
 const {connected,sessionReady,apiUrl}=customer;
+useGuestCartRefresh();
 const handoff=ref<GuestHandoff|null>(readGuestHandoff(sessionStorage)??(readGuestTransfer(sessionStorage)
   ? {kind:'review',message:'Chưa xác nhận được lần chuyển giỏ khách. Kiểm tra lại trước khi chuyển tiếp.'}:null));
 const resumeGuest=Boolean(readGuestAttempt(sessionStorage)||(handoff.value&&(!handoff.value.deferred||route.query.guest==='1')));
@@ -76,6 +77,7 @@ async function transfer(){
   <main v-else class="guest-checkout-page">
     <div class="container">
       <GuestCheckoutPanel :rows="rows" :api-base="apiUrl('')" :ready="ready" :v1-rail="v1"
+        :sync-cart="v1 ? refreshGuestCart : undefined"
         :signed-in="connected" :handoff="handoff" :remaining-count="guestBasket.length" :transferring="transferring" :transfer-error="transferError"
         @purchased="purchased" @restored="syncGuestBasket" @reviewed="reviewed" @transfer="transfer"
         @login="router.push({name:'login',query:{redirect:'/checkout'}})" @back="leave('cart')" @browse="leave('catalog')"/>

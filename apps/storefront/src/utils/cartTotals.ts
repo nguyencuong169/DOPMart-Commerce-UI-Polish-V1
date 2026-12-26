@@ -2,7 +2,7 @@ import type { CartItem, Product } from '../types';
 export function needsCartQuantityReview(qty:number,stock:number):boolean {
   return !Number.isInteger(qty) || qty > Math.min(99,Math.floor(stock));
 }
-export function calculateCartTotals(cart: CartItem[], products: Product[], coupon: {amount:number;code?:string}|null) {
+export function calculateCartTotals(cart: CartItem[], products: Product[], coupon: {amount:number;code?:string}|null, useLiveStock = false) {
   const enriched = cart.flatMap(item => {
     const prodId = item.productId || item.id.split(':')[0];
     const product = products.find(p => p.id === prodId) ?? item.product;
@@ -15,7 +15,8 @@ export function calculateCartTotals(cart: CartItem[], products: Product[], coupo
       ? (product.inventory?.availableQuantity ?? product.inventory?.quantity ?? 0)
       : (Number.isFinite(item.stock) ? item.stock : 99);
     const unitStock = Math.max(0, Math.floor(baseStock / multiplier));
-    const effectiveStock = Number.isFinite(item.stock) ? Math.min(item.stock, unitStock) : unitStock;
+    const effectiveStock = Number.isFinite(item.stock) && !(useLiveStock && product.inventory !== undefined)
+      ? Math.min(item.stock, unitStock) : unitStock;
     const stock = Math.max(0, Math.min(99, effectiveStock));
     if (stock <= 0) return [];
     const qty = Math.min(stock, Math.max(1, Math.floor(item.qty)));

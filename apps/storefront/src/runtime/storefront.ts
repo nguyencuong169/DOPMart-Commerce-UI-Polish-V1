@@ -14,10 +14,11 @@ import * as customer from '../services/customer';
 import { router } from '../router';
 import type { CartItem, Product } from '../types';
 import { computed, ref, watch, onMounted, onUnmounted } from 'vue';
-import { readGuestCart, writeGuestCart, stockLimit, mergeQuantity, GUEST_TRANSFER_KEY, readGuestTransfer, subtractGuestQuantity, guestCartFingerprint, verifyGuestCartWrite, type GuestTransfer } from '../utils/guestCart';
+import { readGuestCart, writeGuestCart, stockLimit, mergeQuantity, GUEST_CART_KEY, GUEST_TRANSFER_KEY, readGuestTransfer, subtractGuestQuantity, guestCartFingerprint, verifyGuestCartWrite, type GuestTransfer } from '../utils/guestCart';
 import { readGuestAttempt, readGuestHandoff, saveGuestHandoff } from '../utils/guestCheckout';
 
 const v2 = typeof __STOREFRONT_DESIGN__ !== 'undefined' && __STOREFRONT_DESIGN__ !== 'v1';
+export const usesLiveGuestStock = () => !v2 && customer.remote && !customer.connected.value;
 const cartReadPhase = ref<'loading' | 'ready' | 'error' | 'stale'>('loading');
 let verifiedCart = false;
 let cartReadSequence = 0;
@@ -34,6 +35,31 @@ export const personalCartStatus = personalCartRead;
 export function retryPersonalCart() {
   if (!customer.connected.value || customer.busy.value || personalCartStatus.value === 'loading') return;
   void reloadRemoteCart().catch(() => {});
+}
+export function refreshGuestCart() {
+  if (!usesLiveGuestStock()) return false;
+  const saved = readGuestCart(localStorage);
+  const changed = saved.length !== commerce.cart.length || saved.some((row, index) => {
+    const previous = commerce.cart[index];
+    return row.id !== previous.id || row.qty !== previous.qty || row.checked !== (previous.checked !== false);
+  });
+  commerce.cart = saved;
+  return changed;
+}
+export function useGuestCartRefresh() {
+  if (v2 || !customer.remote) return;
+  const onStorage = (event: StorageEvent) => {
+    if (event.storageArea === localStorage && (event.key === GUEST_CART_KEY || event.key === null)) refreshGuestCart();
+  };
+  refreshGuestCart();
+  onMounted(() => {
+    window.addEventListener('storage', onStorage);
+    window.addEventListener('focus', refreshGuestCart);
+  });
+  onUnmounted(() => {
+    window.removeEventListener('storage', onStorage);
+    window.removeEventListener('focus', refreshGuestCart);
+  });
 }
 /** V1 rereads the authoritative basket when entering or resuming either purchase page. */
 export function usePersonalCartRefresh() {
@@ -213,6 +239,10 @@ async function addToCart(id:string,qty=1,unitId=''){
   showToast('Đã thêm '+(qty>1?qty+' × ':'')+p.name+unitSuffix+' vào giỏ','success','cart');return true;
 }
 async function changeCart(lineKey:string,delta:number){
+  if(refreshGuestCart()){
+    showToast('Giỏ hàng đã thay đổi. Kiểm tra lại số lượng trước khi cập nhật.');
+    return;
+  }
   const item=commerce.cart.find(i=>i.id===lineKey);
   if(!item)return;
   const prodId = item.productId || item.id.split(':')[0];
@@ -221,14 +251,17 @@ async function changeCart(lineKey:string,delta:number){
   const p=product(prodId);
   const mult=item.unitMultiplier||1;
   const baseStock=p?(p.inventory?.availableQuantity??p.inventory?.quantity??item.stock*mult):item.stock*mult;
-  const maxStock=Math.floor(baseStock/mult);
+  const useLiveStock=usesLiveGuestStock() && p?.inventory!==undefined;
+  const maxStock=useLiveStock ? stockLimit(p!,mult) : Math.floor(baseStock/mult);
   const next=item.qty+delta;
   // Decreasing a stale basket is an explicit edit, not stock reconciliation.
   // Only increases must fit current stock; keep the remaining intent for review.
-  if(delta>0&&next>Math.min(99,item.stock,maxStock)){
+  if(delta>0&&next>(useLiveStock ? maxStock : Math.min(99,item.stock,maxStock))){
     showToast('Đã đạt số lượng tồn kho','error');return;
   }
   item.qty=Math.max(0,next);
+  // Keep a partially reduced quantity through reload even if stock dropped further.
+  if(useLiveStock) item.stock=Math.max(maxStock,item.qty,1);
   if(item.qty<=0)commerce.cart=commerce.cart.filter(i=>i.id!==lineKey);
   persist();
 }
@@ -279,8 +312,17 @@ async function openStorefrontSection(id='top'){if(router.currentRoute.value.name
 function selectOnlyCartItem(id:string){commerce.cart.forEach(i=>i.checked=i.id===id||i.productId===id);persist();}
 function toggleCartItemCheck(id:string){const item=commerce.cart.find(i=>i.id===id);if(item)item.checked=!item.checked;persist();}
 function toggleAllCartChecks(){const all=commerce.cart.every(i=>i.checked);commerce.cart.forEach(i=>i.checked=!all);persist();}
-function totals(){return calculateCartTotals(commerce.cart,products,checkoutState.coupon);}
-function proceedToCheckout(){if(personalCartStatus.value!=='ready')return;if(!totals().selectedItems.length){showToast('Vui lòng chọn sản phẩm để thanh toán');return;}if(typeof __STOREFRONT_DESIGN__!=='undefined'&&__STOREFRONT_DESIGN__==='v2'&&customer.remote&&!customer.connected.value){void router.push({name:'login',query:{redirect:'/checkout'}});return;}switchView('checkout');}
+function totals(){return calculateCartTotals(commerce.cart,products,checkoutState.coupon,usesLiveGuestStock());}
+function proceedToCheckout(){
+  if(personalCartStatus.value!=='ready')return;
+  if(refreshGuestCart()){
+    showToast('Giỏ hàng đã thay đổi. Kiểm tra lại các món trước khi thanh toán.');
+    return;
+  }
+  if(!totals().selectedItems.length){showToast('Vui lòng chọn sản phẩm để thanh toán');return;}
+  if(typeof __STOREFRONT_DESIGN__!=='undefined'&&__STOREFRONT_DESIGN__==='v2'&&customer.remote&&!customer.connected.value){void router.push({name:'login',query:{redirect:'/checkout'}});return;}
+  switchView('checkout');
+}
 function applyCouponCode(_code:string){showToast('Nhập voucher tại trang thanh toán');}
 function closeModal(_id?:string){modalState.active=null;modalState.mode=null;}
 
