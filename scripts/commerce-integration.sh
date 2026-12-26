@@ -8,6 +8,7 @@ export DOP_GROUP_PARITY_FIXTURE=1 DOP_QA_ORDER_WORKLIST=1 DOP_SELLER_CHECKOUT_FI
 export DOP_PREPAID_FIXTURE=1 DOP_PREPAID_API=http://127.0.0.1:3000/api
 export DOP_VOUCHER_FIXTURE=1 DOP_VOUCHER_API="$DOP_PREPAID_API"
 export DOP_GROUP_CART_FIXTURE=1 DOP_GROUP_CART_API="$DOP_PREPAID_API"
+export DOP_RATE_FIXTURE=1 DOP_RATE_API="$DOP_PREPAID_API"
 stop_api() {
   if [[ -n "${pid:-}" ]]; then
     kill "$pid" 2>/dev/null || true
@@ -16,7 +17,7 @@ stop_api() {
   fi
 }
 trap stop_api EXIT
-for suite in admin-order-worklist stock-receipt-pricing pack prepaid-issuance prepaid-checkout combo-prepaid seller-checkout voucher-lifecycle group-member-tracking group-cart-create group-cancel; do
+for suite in admin-order-worklist stock-receipt-pricing pack prepaid-issuance prepaid-checkout combo-prepaid seller-checkout voucher-lifecycle group-member-tracking group-cart-create group-cancel rate-limit; do
   echo "Running $suite"
   node dist/prisma/db-setup.js
   report=../../TEST_LOGIN_ACCOUNTS.generated.md

@@ -1,5 +1,5 @@
 import Redis, { type RedisOptions } from 'ioredis';
-import { digest, verifyAccess } from './security.ts';
+import { digest, roles, verifyAccess } from './security.ts';
 
 // Express routes are case-insensitive by default; use the same boundary for API policy.
 export function isApiPath(path: string): boolean {
@@ -20,7 +20,37 @@ export class RateLimiter {
   this.onFull = onFull;
  }
 
+ // Reserve one slot while an auth request is in flight. A successful response
+ // refunds only this exact window; a late/duplicate finish cannot affect a new one.
+ reserve(key: string, now = Date.now()): (() => void) | null {
+  if (!this.take(key, now)) return null;
+  const bucket = this.buckets.get(key)!;
+  let refunded = false;
+  return () => {
+   if (refunded) return;
+   refunded = true;
+   if (this.buckets.get(key) !== bucket) return;
+   bucket.count = Math.max(0, bucket.count - 1);
+   if (bucket.count === 0) this.buckets.delete(key);
+  };
+ }
+
+ // Preserve the most restrictive quota already observed from Redis, even if
+ // another API process consumed the shared budget. Never allocate a new key
+ // here: the caller must already have reserved a bounded local slot.
+ observe(key: string, count: number, ttl: number, now = Date.now()): number {
+  const bucket = this.buckets.get(key);
+  if (!bucket) return 0;
+  bucket.count = Math.max(bucket.count, Math.min(this.limit, count));
+  bucket.until = Math.max(bucket.until, now + Math.max(1, Math.min(this.windowMs, ttl)));
+  return Math.max(0, this.limit - bucket.count);
+ }
+
  take(key: string, now = Date.now()): boolean {
+  return this.takeWithResult(key, now).allowed;
+ }
+
+ takeWithResult(key: string, now = Date.now()): { allowed: boolean; remaining: number } {
   let b = this.buckets.get(key);
   if (!b || b.until <= now) {
    if (b) this.buckets.delete(key);
@@ -30,7 +60,7 @@ export class RateLimiter {
     }
    }
    if (!this.buckets.has(key) && this.buckets.size >= this.capacity) {
-    if (this.onFull === 'reject') return false;
+    if (this.onFull === 'reject') return { allowed: false, remaining: 0 };
     while (this.buckets.size >= this.capacity) {
      const oldest = this.buckets.keys().next().value;
      if (oldest === undefined) break;
@@ -40,9 +70,9 @@ export class RateLimiter {
    b = { count: 0, until: now + this.windowMs };
    this.buckets.set(key, b);
   }
-  if (b.count >= this.limit) return false;
+  if (b.count >= this.limit) return { allowed: false, remaining: 0 };
   b.count++;
-  return true;
+  return { allowed: true, remaining: Math.max(0, this.limit - b.count) };
  }
 }
 
@@ -102,21 +132,87 @@ export function extractUserIdFromToken(token: string): string | null {
 }
 
 type SessionLookup = (hash: string) => Promise<{customerId:string;expiresAt:Date}|null>;
+type StaffSessionLookup = (sid: string) => Promise<{
+ staffId: string; expiresAt: Date; revokedAt: Date | null; staff: {active:boolean;role:string};
+}|null>;
 type LimiterRequest = { ip?: string; socket?: { remoteAddress?: string }; headers?: Record<string, string | string[] | undefined> };
-export async function resolveRateLimitIdentity(req: LimiterRequest, lookup?: SessionLookup): Promise<string|null> {
+
+export async function resolveRateLimitIdentity(req: LimiterRequest, lookup?: SessionLookup, staffLookup?: StaffSessionLookup): Promise<string|null> {
  const token = extractBearerToken(req);
  if (!token) return null;
- const staffId = extractUserIdFromToken(token);
- if (staffId) return 'staff:'+staffId;
- // randomToken() produces a 43-character base64url value; other strings never
- // trigger a database lookup or create an arbitrary authenticated bucket.
+ // Only verify signed Admin JWTs, then check the same session state as StaffGuard.
+ // Revoked/inactive sessions must never consume a valid account's quota.
+ let staff: ReturnType<typeof verifyAccess> | null = null;
+ try { staff = verifyAccess(token); } catch { /* an opaque customer token may follow */ }
+ if (staff) {
+  if (!staffLookup) return null;
+  try {
+   const session = await staffLookup(staff.sid);
+   return session && session.staffId === staff.sub && !session.revokedAt &&
+    session.expiresAt.getTime() > Date.now() && session.staff.active &&
+    roles.some(role => role === session.staff.role) ? 'staff:'+staff.sub : null;
+  } catch { return null; }
+ }
+ // randomToken() produces a 43-character base64url value.
+ // Never let an arbitrary JWT payload or bearer string create an account bucket.
  if (!lookup || !/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
  try {
   const session = await lookup(digest(token));
   return session && session.expiresAt.getTime()>Date.now() ? 'customer:'+session.customerId : null;
  } catch {
-  // Keep the IP bound and let the endpoint/authentication report DB failure.
+  // The IP ceiling remains in force; the endpoint will handle auth/DB errors.
   return null;
+ }
+}
+
+type AuthScope = 'staff-login' | 'staff-refresh' | 'customer-login' | 'customer-register';
+export function authRateLimitScope(path: string): AuthScope | null {
+ switch (path.toLowerCase().replace(/\/$/, '')) {
+  case '/api/auth/login': return 'staff-login';
+  case '/api/auth/refresh': return 'staff-refresh';
+  case '/api/customer/login': return 'customer-login';
+  case '/api/customer/register': return 'customer-register';
+  default: return null;
+ }
+}
+
+/**
+ * Office colleagues share one IP. Keep a hard aggregate IP ceiling and a
+ * tighter target and failed-attempt bounds so normal logins do not exhaust the office quota.
+ * Unknown/malformed inputs share a small IP bucket; raw email/token never forms a key.
+ */
+export class AuthRateLimiter {
+ private readonly ipLimiter: RateLimiter;
+ private readonly targetLimiter: RateLimiter;
+ private readonly failureLimiter: RateLimiter;
+ constructor(ipLimit = 120, targetLimit = 10, windowMs = 60_000, capacity = 10_000, failureLimit = 30) {
+  this.ipLimiter = new RateLimiter(ipLimit, windowMs, capacity, 'reject');
+  this.targetLimiter = new RateLimiter(targetLimit, windowMs, capacity, 'reject');
+  this.failureLimiter = new RateLimiter(failureLimit, windowMs, capacity, 'reject');
+ }
+ // The failure budget covers both completed 4xx failures and in-flight auth.
+ // Without this reservation, a parallel spray can start 120 costly attempts
+ // before any response has been counted. Success and unrelated failures refund.
+ begin(scope: AuthScope, req: LimiterRequest & {body?:unknown}, now = Date.now()): ((status?: number) => void) | null {
+  const ip = clientIp(req);
+  const refund = this.failureLimiter.reserve(scope+':'+ip, now);
+  if (!refund) return null;
+  if (!this.ipLimiter.take(ip, now)) { refund(); return null; }
+  const body = req.body && typeof req.body === 'object' ? req.body as Record<string, unknown> : {};
+  const raw = scope === 'staff-refresh' ? body.refreshToken : body.email;
+  const valid = typeof raw === 'string' && (scope === 'staff-refresh'
+   ? /^[A-Za-z0-9_-]{43}$/.test(raw)
+   : raw.length <= 254 && /^[^\s@]+@[^\s@]+$/.test(raw.trim()));
+  const target = valid ? 'target:'+digest(scope === 'staff-refresh' ? raw as string : (raw as string).trim().toLowerCase()) : 'malformed-ip:'+ip;
+  if (!this.targetLimiter.take(scope+':'+target, now)) { refund(); return null; }
+  let settled = false;
+  return (status?: number) => {
+   if (settled) return;
+   settled = true;
+   // Client disconnected before finish: retain its reservation, otherwise the
+   // client could abandon an attempted auth without using the failure budget.
+   if (status !== undefined && (status < 400 || status >= 500 || status === 429)) refund();
+  };
  }
 }
 
@@ -141,40 +237,44 @@ const TAKE_LUA = `
 local key = KEYS[1]
 local limit = tonumber(ARGV[1])
 local windowMs = tonumber(ARGV[2])
-local now = tonumber(ARGV[3])
 local current = redis.call('GET', key)
 if current == false then
-  redis.call('SET', key, 1)
-  redis.call('PEXPIRE', key, windowMs)
-  return 1
+  redis.call('SET', key, 1, 'PX', windowMs)
+  return {1, 1, windowMs}
 end
 current = tonumber(current)
+local ttl = redis.call('PTTL', key)
+if ttl < 0 then
+  redis.call('PEXPIRE', key, windowMs)
+  ttl = windowMs
+end
 if current >= limit then
-  return 0
+  return {0, current, ttl}
 end
 local new = redis.call('INCR', key)
-return new
+return {1, new, ttl}
 `;
 
 export class RedisRateLimiter {
  private client: Redis | null = null;
- private connected = false;
  private readonly limit: number;
  private readonly windowMs: number;
  private readonly prefix: string;
- private fallback: RateLimiter;
+ private readonly fallback: RateLimiter;
 
- constructor(limit = 900, windowMs = 60_000, prefix = 'dopmart:rl', url = process.env.REDIS_URL) {
+ constructor(limit = 900, windowMs = 60_000, prefix = 'dopmart:rl', url = process.env.REDIS_URL, capacity = 10_000) {
   this.limit = limit;
   this.windowMs = windowMs;
   this.prefix = prefix;
-  this.fallback = new RateLimiter(limit, windowMs, 10_000, 'evict');
+  this.fallback = new RateLimiter(limit, windowMs, capacity, 'reject');
   if (url && url.trim().length > 0) {
    try {
-    const opts: RedisOptions = { lazyConnect: true, maxRetriesPerRequest: 1, connectTimeout: 1500, enableOfflineQueue: false, retryStrategy: () => null };
+    const opts: RedisOptions = { lazyConnect: true, maxRetriesPerRequest: 0, connectTimeout: 1500,
+     commandTimeout: 1500, enableOfflineQueue: false, autoResendUnfulfilledCommands: false,
+     retryStrategy: times => Math.min(times * 250, 5000) };
     this.client = new Redis(url, opts);
     this.client.on('error', () => { /* handled by connect/eval fallback */ });
-    this.client.connect().then(() => { if (this.client) this.connected = true; }).catch(() => this.close());
+    this.client.connect().catch(() => { /* ioredis retries; local limiter stays active */ });
    } catch {
     this.client = null;
    }
@@ -182,7 +282,6 @@ export class RedisRateLimiter {
  }
 
  close(): void {
-  this.connected = false;
   this.client?.disconnect();
   this.client = null;
  }
@@ -192,17 +291,24 @@ export class RedisRateLimiter {
  }
 
  async take(scope: string, identifier: string, now = Date.now()): Promise<{ allowed: boolean; remaining: number }> {
-  if (this.client && this.connected) {
+  // Keep a bounded local shadow even while Redis is healthy. A disconnect
+  // must not grant another window's worth of requests on the same instance.
+  const localKey = `${scope}:${identifier}`;
+  const local = this.fallback.takeWithResult(localKey, now);
+  if (!local.allowed) return local;
+  if (this.client?.status === 'ready') {
    try {
-    const count = await this.client!.eval(TAKE_LUA, 1, this.key(scope, identifier), String(this.limit), String(this.windowMs), String(now));
-    if (count === 0) return { allowed: false, remaining: 0 };
-    return { allowed: true, remaining: Math.max(0, this.limit - Number(count)) };
-   } catch {
-    this.close();
-   }
+    const result = await this.client.eval(TAKE_LUA, 1, this.key(scope, identifier), String(this.limit), String(this.windowMs));
+    if (Array.isArray(result) && result.length === 3) {
+     const [allowed, count, ttl] = result;
+     if ((allowed === 0 || allowed === 1) && Number.isSafeInteger(count) && count > 0 && Number.isSafeInteger(ttl) && ttl >= 0) {
+      const remaining = this.fallback.observe(localKey, count, ttl, now);
+      return { allowed: allowed === 1, remaining: allowed === 1 ? remaining : 0 };
+     }
+    }
+   } catch { /* use reserved local quota; reconnect continues in the background */ }
   }
-  const ok = this.fallback.take(`${scope}:${identifier}`, now);
-  return { allowed: ok, remaining: ok ? Math.max(0, this.limit - 1) : 0 };
+  return local;
  }
 }
 
@@ -212,14 +318,16 @@ export class UserRateLimiter {
  private redis: RedisRateLimiter | null = null;
  private useRedis = false;
  private readonly lookup?: SessionLookup;
+ private readonly staffLookup?: StaffSessionLookup;
 
- constructor(ipLimit = 900, userLimit = 300, windowMs = 60_000, capacity = 10_000, redisUrl?: string, lookup?: SessionLookup) {
+ constructor(ipLimit = 900, userLimit = 300, windowMs = 60_000, capacity = 10_000, redisUrl?: string, lookup?: SessionLookup, staffLookup?: StaffSessionLookup) {
   this.lookup=lookup;
+  this.staffLookup=staffLookup;
   this.ipLimiter = new RateLimiter(ipLimit, windowMs, capacity, 'evict');
   this.userLimiter = new RateLimiter(userLimit, windowMs, capacity, 'reject');
   if (redisUrl && redisUrl.trim().length > 0) {
    try {
-    this.redis = new RedisRateLimiter(userLimit, windowMs, 'dopmart:rl:user', redisUrl);
+    this.redis = new RedisRateLimiter(userLimit, windowMs, 'dopmart:rl:user', redisUrl, capacity);
     this.useRedis = true;
    } catch {
     this.redis = null;
@@ -232,7 +340,7 @@ export class UserRateLimiter {
   const ip = clientIp(req);
   // Preserve the former aggregate office/IP write ceiling even for authenticated traffic.
   if (!this.ipLimiter.take(ip, now)) return { allowed: false, key: `ip:${ip}`, limit: 'ip' };
-  const identity = await resolveRateLimitIdentity(req, this.lookup);
+  const identity = await resolveRateLimitIdentity(req, this.lookup, this.staffLookup);
   if (identity) {
    if (this.useRedis && this.redis) {
     const r = await this.redis.take('user', identity, now);

@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
-import { RateLimiter, clientIp, UserRateLimiter, isApiPath } from './rate-limit';
+import { RateLimiter, clientIp, UserRateLimiter, AuthRateLimiter, authRateLimitScope, isApiPath } from './rate-limit';
 import { httpCompression } from './http-compression';
 import { ProductImageStorage } from './product-image-storage';
 import { CategoryImageStorage } from './category-image-storage';
@@ -22,7 +22,6 @@ function resolveTrustProxy(raw?: string): boolean | number {
  return Number.isSafeInteger(hops) && hops > 0 ? hops : false;
 }
 
-const AUTH_POST = /^\/api\/(auth\/(login|refresh)|customer\/(login|register))\/?$/i;
 const CHECKOUT_OR_PREPAID_POST = /^\/api\/commerce\/(checkout|quote|guest\/(checkout|quote)|group-orders\/[^/]+\/(checkout|quote)|prepaid\/(purchases|claim|claim-preview))\/?$/i;
 const UPLOAD_POST = /^\/api\/(commerce\/classifieds\/[^/]+\/images|seller\/products\/(import\/(preview|commit)|[^/]+\/image)|admin\/(products\/import-row|(products|categories)\/[^/]+\/images))\/?$/i;
 const SSE_GET = /^\/api\/(commerce\/(notifications\/events|group-orders\/[^/]+\/events)|admin\/notifications\/events)\/?$/i;
@@ -40,14 +39,15 @@ async function bootstrap(){
  const origins = apiOrigins(process.env.CORS_ORIGINS, process.env.NODE_ENV);
  app.enableCors({origin:origins,methods:['GET','POST','PUT','PATCH','DELETE','OPTIONS'],allowedHeaders:['Content-Type','Authorization']});
  app.use(httpCompression());
-  const authLimiter=new RateLimiter(10,60_000,10_000,'reject');
+  const authLimiter=new AuthRateLimiter();
   const guestCheckoutLimiter=new RateLimiter(30,60_000,10_000,'reject');
   const checkoutLimiter=new RateLimiter(180,60_000,10_000,'evict');
   const uploadLimiter=new RateLimiter(180,60_000,10_000,'evict');
   const sseLimiter=new RateLimiter(180,60_000,10_000,'evict');
   const db=app.get(PrismaService);
   const writeLimiter=new UserRateLimiter(900,300,60_000,10_000,process.env.REDIS_URL,
-   hash=>db.customerSession.findUnique({where:{hash},select:{customerId:true,expiresAt:true}}));
+   hash=>db.customerSession.findUnique({where:{hash},select:{customerId:true,expiresAt:true}}),
+   sid=>db.staffSession.findUnique({where:{id:sid},select:{staffId:true,expiresAt:true,revokedAt:true,staff:{select:{active:true,role:true}}}}));
   const rejectTooMany=(res:any)=>{
    res.setHeader('Retry-After','60');
    return res.status(429).json({message:'Too many requests',retryAfter:60});
@@ -59,7 +59,13 @@ async function bootstrap(){
     // User-Agent is self-declared and also describes legitimate QA/office clients.
     // Enforce verified auth and bounded endpoint/IP/account quotas, not UA hard blocks.
     const ip = clientIp(req);
-    if(req.method==='POST'&&AUTH_POST.test(req.path)&&!authLimiter.take(ip))return rejectTooMany(res);
+    const authScope = req.method==='POST' ? authRateLimitScope(req.path) : null;
+    if(authScope){
+     const settle=authLimiter.begin(authScope,req);
+     if(!settle)return rejectTooMany(res);
+     res.once('finish',()=>settle(res.statusCode));
+     res.once('close',()=>settle());
+    }
     if(req.method==='POST'&&/^\/api\/commerce\/guest\/checkout\/?$/i.test(req.path)&&!guestCheckoutLimiter.take(ip))return rejectTooMany(res);
     if(req.method==='POST'&&CHECKOUT_OR_PREPAID_POST.test(req.path)&&!checkoutLimiter.take(ip))return rejectTooMany(res);
     if(req.method==='POST'&&UPLOAD_POST.test(req.path)&&!uploadLimiter.take(ip))return rejectTooMany(res);
@@ -69,7 +75,12 @@ async function bootstrap(){
       const r=await writeLimiter.take(req);
       if(!r.allowed)return rejectTooMany(res);
       next();
-     })().catch((e:any)=>{console.error('rate limiter error',e);next();});
+     })().catch(()=>{
+      // Never bypass all limits on an unexpected internal error.
+      console.error('rate limiter error');
+      res.setHeader('Retry-After','1');
+      res.status(503).json({message:'Temporarily unavailable',retryAfter:1});
+     });
      return;
     }
    }
@@ -112,6 +123,7 @@ async function bootstrap(){
  const config=new DocumentBuilder().setTitle('DOP Mart API').setVersion('18.0.0').addBearerAuth().build();
  if(process.env.NODE_ENV!=='production'||process.env.ENABLE_SWAGGER==='true')SwaggerModule.setup('docs',app,SwaggerModule.createDocument(app,config));
  const server = await app.listen(Number(process.env.PORT||3000),'0.0.0.0');
+ server.once('close', () => writeLimiter.close());
  server.keepAliveTimeout = 65_000;
  server.headersTimeout = 66_000;
  server.requestTimeout = 60_000;

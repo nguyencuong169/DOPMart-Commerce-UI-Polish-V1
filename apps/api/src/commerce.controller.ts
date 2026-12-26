@@ -1325,9 +1325,15 @@ export class CommerceController {
       interval(15000).pipe(map(()=>"heartbeat")),
     ).pipe(
       concatMap(async kind=>{
-        const session=await this.db.customerSession.findUnique({where:{hash}});
-        if(!session || session.customerId!==customerId || session.expiresAt<=new Date())return null;
-        return kind;
+        try {
+          // A group member may leave or be removed while their SSE is open.
+          // Check both the live session and membership before every signal.
+          const authorized=await this.db.customerSession.findFirst({
+            where:{hash,customerId,expiresAt:{gt:new Date()},customer:{groupMemberships:{some:{groupId:id}}}},
+            select:{customerId:true},
+          });
+          return authorized ? kind : null;
+        } catch { return null; }
       }),
       takeWhile(kind=>kind!==null),
       map(kind=>({data:{kind}})),
