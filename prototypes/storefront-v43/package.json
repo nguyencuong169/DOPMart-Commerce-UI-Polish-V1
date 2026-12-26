@@ -9,10 +9,11 @@
   "scripts": {
     "predev": "node reference/assemble.mjs",
     "prebuild": "node reference/assemble.mjs",
-    "dev": "vite --host 0.0.0.0",
+    "dev": "vite",
     "typecheck": "vue-tsc --noEmit",
     "build": "npm run typecheck && vite build",
-    "preview": "vite preview --host 0.0.0.0",
+    "build:public": "npm run typecheck && vite build --mode public-release",
+    "preview": "vite preview",
     "test": "node --test tests/*.test.ts"
   },
   "dependencies": {

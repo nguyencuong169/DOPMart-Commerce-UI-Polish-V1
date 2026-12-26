@@ -1,6 +1,7 @@
 import {publishDashboardChanges} from './notification-events';
 import {Controller,Get,Post,Patch,Delete,Body,Param,Req,UseGuards,BadRequestException,ConflictException,NotFoundException,UploadedFile,UseInterceptors,Query} from '@nestjs/common';
 import {FileInterceptor} from '@nestjs/platform-express';
+import { imageUploadOptions, UploadConcurrencyInterceptor } from './upload-protection';
 import {ProductImageStorage, assertCoverNotShared, isManagedProductImage} from './product-image-storage';
 import {CategoryImageStorage} from './category-image-storage';
 import {ApiBearerAuth,ApiTags} from '@nestjs/swagger';
@@ -97,7 +98,7 @@ export class InventoryController {
  private categoryImageStorage=new CategoryImageStorage();
  constructor(private db:PrismaService){}
  @Post('products/:id/images')
- @UseInterceptors(FileInterceptor('file',{limits:{fileSize:5*1024*1024}}))
+ @UseInterceptors(UploadConcurrencyInterceptor,FileInterceptor('file',imageUploadOptions(5*1024*1024)))
  @RequireRoles(...managers)
  async uploadProductImage(@Param('id') id:string,@UploadedFile() file?:{buffer:Buffer},@Req() req?:any){
   if(id.startsWith(COMBO_PREFIX))throw new BadRequestException('Combo images are derived from component products');
@@ -332,7 +333,7 @@ export class InventoryController {
  }
 
  @Post('categories/:id/images')
- @UseInterceptors(FileInterceptor('file',{limits:{fileSize:5*1024*1024}}))
+ @UseInterceptors(UploadConcurrencyInterceptor,FileInterceptor('file',imageUploadOptions(5*1024*1024)))
  @RequireRoles(...managers)
  async uploadCategoryImage(@Param('id') id:string,@UploadedFile() file?:{buffer:Buffer},@Req() req?:any) {
   if (!file?.buffer) throw new BadRequestException('Image file is required');

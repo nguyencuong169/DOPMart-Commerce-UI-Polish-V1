@@ -12,6 +12,7 @@ import { commerce, wishlistPending } from '../stores/commerce';
 import { useTransientConfirmation } from '../composables/useTransientConfirmation';
 import { useBrowseBasket } from '../composables/useBrowseBasket';
 import ProductArtworkImage from './common/ProductArtworkImage.vue';
+import { PRODUCT_CARD_SIZES, COMBO_CARD_SIZES } from '../../../product-artwork-variants';
 import type { SearchCardTitle } from '../utils/searchCardTitle';
 import PriceDisplay from './common/PriceDisplay.vue';
 import { smallestHomeUnit, homeUnitDisplay, homeUnitDetailLink } from '../utils/homeSaleUnit';
@@ -290,8 +291,8 @@ onBeforeUnmount(() => {
       <!-- Same destination as the title link: kept clickable for pointer users but
            out of the Tab order and accessibility tree so each card has one link. -->
       <div v-if="unavailable" class="product-media" :class="{ 'has-product-floor': floorShadowStyle }" :style="floorShadowStyle">
-        <ComboArtwork v-if="components.length" :items="components" :remaining="cardArtwork?.remaining" :eager="eager" floor />
-        <ProductArtworkImage v-else-if="!isCombo" class="product-img" :product="displayed" :eager="eager" />
+        <ComboArtwork v-if="components.length" :items="components" :remaining="cardArtwork?.remaining" :eager="eager" :responsive-sizes="COMBO_CARD_SIZES" floor />
+        <ProductArtworkImage v-else-if="!isCombo" class="product-img" :product="displayed" :eager="eager" :responsive-sizes="PRODUCT_CARD_SIZES" />
       </div>
       <RouterLink
         v-else
@@ -306,8 +307,8 @@ onBeforeUnmount(() => {
         @click="loading && $event.preventDefault()"
       >
         <span v-if="loading" class="skeleton-row" aria-hidden="true"></span>
-        <ComboArtwork v-if="components.length" :items="components" :remaining="cardArtwork?.remaining" :eager="eager" :retail="(!v2 || v3) && !loading ? retail : undefined" floor />
-        <ProductArtworkImage v-else-if="!isCombo" class="product-img" :product="displayed" :eager="eager" />
+        <ComboArtwork v-if="components.length" :items="components" :remaining="cardArtwork?.remaining" :eager="eager" :responsive-sizes="COMBO_CARD_SIZES" :retail="(!v2 || v3) && !loading ? retail : undefined" floor />
+        <ProductArtworkImage v-else-if="!isCombo" class="product-img" :product="displayed" :eager="eager" :responsive-sizes="PRODUCT_CARD_SIZES" />
       </RouterLink>
       <div v-if="legacyRibbon" class="commerce-stock-ribbon" :data-state="stageClosed || (!v2 && product.partnerStore?.isOpenNow === false) ? 'closed' : displayedStock > 0 ? 'held' : 'out'">
         <component :is="stageClosed || (!v2 && product.partnerStore?.isOpenNow === false) ? Clock : displayedStock > 0 ? Hourglass : PackageX" v-if="!v2" class="commerce-stock-icon" :size="26" :stroke-width="1.6" aria-hidden="true" />

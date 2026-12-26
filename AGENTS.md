@@ -8,10 +8,13 @@ Follow the acceptance gate in the contract. Report actual verification and block
 For every Storefront change, read the Storefront section of [.ui-craft/brief.md](.ui-craft/brief.md). Reuse existing semantic color tokens for every interaction state. Run `npm run lint:colors -- <base> <head>` before handoff. Do not introduce raw color literals or bypass the CI guard. Preserve campaign artwork.
 
 ## Mandatory development ports and host policy
-Never change the service ports or restrict host access in Vite/API configs:
-- API (`apps/api`): port `3000`, listen host `0.0.0.0`
-- Frontend (`apps/storefront`): port `5173`, `host: '0.0.0.0'`, `allowedHosts: true`
-- Backend / Admin (`apps/admin`): port `5174`, `host: '0.0.0.0'`, `allowedHosts: true`
+Keep the established development ports and trusted office LAN access:
+- API (`apps/api`): port `3000`, dev host `0.0.0.0`.
+- Frontend (`apps/storefront`): port `5173`, dev host `0.0.0.0`.
+- Admin (`apps/admin`): port `5174`, dev host `0.0.0.0`.
+- V43 (`prototypes/storefront-v43`): port `5175`, dev host `0.0.0.0`.
+
+IP-based LAN access stays available by default; use `DOP_DEV_LAN=0` for loopback-only sessions. Custom DNS names use the exact `DOP_DEV_ALLOWED_HOSTS` allowlist, not wildcard hosts. Production API binds loopback by default behind the reverse proxy; never expose development servers to the public internet. Preserve the explicit browser-safe shared-module allowlist; do not expose the monorepo/API sources to Vite.
 
 ## Graphify knowledge graph (bắt buộc)
 

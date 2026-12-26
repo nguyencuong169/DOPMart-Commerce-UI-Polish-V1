@@ -1,3 +1,4 @@
+import { isIP } from 'node:net';
 import Redis, { type RedisOptions } from 'ioredis';
 import { digest, roles, verifyAccess } from './security.ts';
 
@@ -12,6 +13,7 @@ export class RateLimiter {
  private windowMs: number;
  private capacity: number;
  private onFull: 'reject' | 'evict';
+ private nextSweepAt = -Infinity;
 
  constructor(limit = 10, windowMs = 60000, capacity = 10000, onFull: 'reject' | 'evict' = 'reject') {
   this.limit = limit;
@@ -62,9 +64,11 @@ export class RateLimiter {
   let b = this.buckets.get(key);
   if (!b || b.until <= now) {
    if (b) this.buckets.delete(key);
-   if (this.buckets.size >= this.capacity) {
+   if (this.buckets.size >= this.capacity && now >= this.nextSweepAt) {
+    this.nextSweepAt=now+Math.min(1000,this.windowMs);
     for (const [k, v] of this.buckets) {
      if (v.until <= now) this.buckets.delete(k);
+     else this.nextSweepAt=Math.min(this.nextSweepAt,v.until);
     }
    }
    if (!this.buckets.has(key) && this.buckets.size >= this.capacity) {
@@ -332,7 +336,7 @@ export class UserRateLimiter {
  constructor(ipLimit = 900, userLimit = 300, windowMs = 60_000, capacity = 10_000, redisUrl?: string, lookup?: SessionLookup, staffLookup?: StaffSessionLookup) {
   this.lookup=lookup;
   this.staffLookup=staffLookup;
-  this.ipLimiter = new RateLimiter(ipLimit, windowMs, capacity, 'evict');
+  this.ipLimiter = new RateLimiter(ipLimit, windowMs, capacity, 'reject');
   this.userLimiter = new RateLimiter(userLimit, windowMs, capacity, 'reject');
   if (redisUrl && redisUrl.trim().length > 0) {
    try {
@@ -360,4 +364,93 @@ export class UserRateLimiter {
   }
   return { allowed: true, key: `ip:${ip}`, limit: 'ip' };
  }
+}
+
+// Route budgets are deliberately separate: an office-wide login burst cannot consume
+// the refresh or registration budget, and SSE reconnects do not exhaust shared reads.
+const LOGIN = /^\/api\/(?:auth|customer)\/login\/?$/i;
+const REGISTER = /^\/api\/customer\/register\/?$/i;
+const REFRESH = /^\/api\/auth\/refresh\/?$/i;
+const GUEST_CHECKOUT = /^\/api\/commerce\/guest\/checkout\/?$/i;
+const GUEST_STATUS = /^\/api\/commerce\/guest\/status\/?$/i;
+const CHECKOUT = /^\/api\/commerce\/(checkout|quote|guest\/(checkout|quote)|group-orders\/[^/]+\/(checkout|quote)|prepaid\/(purchases|claim|claim-preview))\/?$/i;
+const UPLOAD = /^\/api\/(commerce\/classifieds\/[^/]+\/images|seller\/(?:logo|products\/(?:import\/(?:preview|commit)|[^/]+\/image))|admin\/(products\/import-row|(products|categories)\/[^/]+\/images))\/?$/i;
+const SSE = /^\/api\/(commerce\/(notifications\/events|group-orders\/[^/]+\/events)|admin\/notifications\/events)\/?$/i;
+const EXPENSIVE_READ = /^\/api\/(products(?:\/[^/]+)?|combos(?:\/[^/]+)?|commerce\/(?:orders(?:\/rebuy-summary)?|group-orders(?:\/[^/]+)?|voucher-catalog|classifieds(?:\/[^/]+)?)|admin\/(?:dashboard|reports(?:\/.*)?|orders(?:\/[^/]+)?|inventory(?:\/.*)?))\/?$/i;
+
+type Budget = readonly [perIp: number, global: number];
+const DEFAULT_BUDGETS = {
+ read: [1200, 12000], expensiveRead: [360, 3600], login: [120, 600],
+ register: [20, 120], refresh: [180, 1800], guestCheckout: [30, 300], guestStatus: [120, 1200],
+ checkout: [180, 1800], upload: [180, 600], sse: [180, 1800],
+ write: [900, 9000], other: [180, 1800],
+} as const satisfies Record<string, Budget>;
+type BudgetName = keyof typeof DEFAULT_BUDGETS;
+
+export function apiBudgetName(method: string, path: string): BudgetName {
+ const verb = method.toUpperCase();
+ if (verb === 'GET' || verb === 'HEAD') {
+  if (SSE.test(path)) return 'sse';
+  return EXPENSIVE_READ.test(path) ? 'expensiveRead' : 'read';
+ }
+ if (verb === 'POST') {
+  if (LOGIN.test(path)) return 'login';
+  if (REGISTER.test(path)) return 'register';
+  if (REFRESH.test(path)) return 'refresh';
+  if (GUEST_CHECKOUT.test(path)) return 'guestCheckout';
+  if (GUEST_STATUS.test(path)) return 'guestStatus';
+  if (CHECKOUT.test(path)) return 'checkout';
+  if (UPLOAD.test(path)) return 'upload';
+ }
+ if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(verb)) return 'write';
+ return 'other';
+}
+
+function rateConfig(raw: string | undefined, fallback: number): number {
+ if (raw === undefined || raw === '') return fallback;
+ const n = Number(raw);
+ if (!Number.isSafeInteger(n) || n < 1 || n > 1_000_000) throw new Error('Invalid API rate budget; expected a positive integer');
+ return n;
+}
+
+export class ApiRatePolicy {
+ private readonly buckets = new Map<BudgetName, { perIp: RateLimiter; global: RateLimiter }>();
+ private readonly total: RateLimiter;
+ constructor(env: NodeJS.ProcessEnv = process.env, windowMs = 60_000) {
+  for (const [name, defaults] of Object.entries(DEFAULT_BUDGETS) as [BudgetName, Budget][]) {
+   const suffix = name.replace(/[A-Z]/g, c => '_' + c).toUpperCase();
+   this.buckets.set(name, {
+    perIp: new RateLimiter(rateConfig(env['API_RATE_' + suffix + '_IP'], defaults[0]), windowMs),
+    global: new RateLimiter(rateConfig(env['API_RATE_' + suffix + '_GLOBAL'], defaults[1]), windowMs, 1),
+   });
+  }
+  this.total = new RateLimiter(rateConfig(env.API_RATE_TOTAL_GLOBAL, 18000), windowMs, 1);
+ }
+ take(method: string, path: string, ip: string, now = Date.now()): boolean {
+  if (!isApiPath(path)) return true;
+  const { perIp, global } = this.buckets.get(apiBudgetName(method, path))!;
+  // Do not evict a still-active blocked key to admit another IP. Global counters
+  // apply even when many source IPs are used. Rejected attempts don't consume
+  // the other shared counters until they pass their narrower budget.
+  return perIp.take(ip, now) && global.take('global', now) && this.total.take('global', now);
+ }
+}
+
+
+// Trust only explicitly configured proxy addresses/subnets; numeric hops are
+// unsafe if the origin is reachable by a shorter network path.
+export function resolveTrustProxy(env: NodeJS.ProcessEnv = process.env): false | string[] {
+ const raw = env.TRUST_PROXY_CIDRS?.trim();
+ const legacy = env.TRUST_PROXY_HOPS?.trim().toLowerCase();
+ if (legacy && legacy !== 'false' && legacy !== '0') throw new Error('Use TRUST_PROXY_CIDRS instead of TRUST_PROXY_HOPS');
+ if (!raw) return false;
+ const ranges = raw.split(',').map(value => value.trim());
+ for (const range of ranges) {
+  const [addr, mask, ...rest] = range.split('/');
+  const family = isIP(addr);
+  if (!family || rest.length || mask !== undefined && (!/^\d+$/.test(mask) || +mask < 1 || +mask > (family === 4 ? 32 : 128))) {
+   throw new Error('Invalid TRUST_PROXY_CIDRS; use explicit proxy IPs or CIDRs');
+  }
+ }
+ return ranges;
 }

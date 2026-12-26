@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { normalizeOrderStatus, orderProgress, planRebuy, summarizeRebuy, matchesOrderStatus, orderStatusMessage, accountRebuyCards, orderRebuyItems } from '../src/utils/customerOrders';
+import { normalizeOrderStatus, orderProgress, planRebuy, summarizeRebuy, matchesOrderStatus, orderStatusMessage, accountRebuyCards, accountRebuyCardsFromSummary, orderRebuyItems } from '../src/utils/customerOrders';
 import type { Order } from '../src/stores/orders';
 import { PRODUCTS } from './fixtures/catalog';
 describe('customer order experience',()=>{
@@ -106,6 +106,22 @@ describe('Claude V2 Account reorder cards',()=>{
     const target=cards[0].row.key, all=[line('box'),line('pack')];
     const excluded=planRebuy(all,[product],[]).map(row=>row.key).filter(key=>key!==target);
     expect(summarizeRebuy(planRebuy(all,[product],[],excluded),excluded).selected).toMatchObject([{unitId:'pack',quantity:1}]);
+  });
+  it('bounded server summary preserves all-delivered frequency, latest source and live stock ranking',()=>{
+    const history:Order[]=[];
+    for(let i=0;i<25;i++) history.push({...order('old-pack-'+i,1,[line('pack')]),isoDate:new Date(Date.UTC(2025,0,i+1)).toISOString()});
+    for(let i=0;i<21;i++) history.push({...order('recent-box-'+i,1,[line('box')]),isoDate:new Date(Date.UTC(2026,0,i+1)).toISOString()});
+    history[24]!.items=[{id:product.id,qty:2,unitId:'pack',unitMultiplier:4},{id:product.id,qty:1,unitName:'Lốc 4 hộp',unitMultiplier:4}];
+    const summary=[
+      {orderId:'recent-box-20',createdAt:history[45]!.isoDate,purchases:21,item:line('box')},
+      {orderId:'old-pack-24',createdAt:history[24]!.isoDate,purchases:25,item:{id:product.id,qty:3,unitId:'pack',unitMultiplier:4}},
+    ];
+    const abundant={...product,inventory:{quantity:30}};
+    expect(accountRebuyCardsFromSummary(summary,[abundant],[])).toEqual(accountRebuyCards(history,[abundant],[]));
+    expect(accountRebuyCardsFromSummary(summary,[abundant],[])[0]).toMatchObject({orderId:'old-pack-24',purchases:25,row:{unitId:'pack',quantity:3}});
+    const scarce={...product,inventory:{quantity:3}};
+    expect(accountRebuyCardsFromSummary(summary,[scarce],[])).toEqual(accountRebuyCards(history,[scarce],[]));
+    expect(accountRebuyCardsFromSummary(summary,[scarce],[])[0].row.unitId).toBe('box');
   });
   it('does not synthesize items for unsold stock or flatten combo components',()=>{
     const combo={comboId:'snack',name:'Combo',quantity:1,unitPrice:10000};

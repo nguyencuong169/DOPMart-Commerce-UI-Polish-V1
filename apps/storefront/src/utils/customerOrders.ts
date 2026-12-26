@@ -12,7 +12,8 @@ export function normalizeOrderStatus(status:string) {
 export function orderProgress(status:string) {
   return ['pending','confirmed','shipping','delivered'].indexOf(normalizeOrderStatus(status).key);
 }
-type RebuyItem = {id:string;qty:number;unitId?:string|null;unitName?:string|null;unitMultiplier?:number;nameAtSale?:string|null};
+export type RebuyItem = {id:string;qty:number;unitId?:string|null;unitName?:string|null;unitMultiplier?:number|null;nameAtSale?:string|null};
+export type RebuySummaryRow = {orderId:string;createdAt:string;purchases:number;item:RebuyItem};
 export function orderRebuyItems(order:Pick<Order,'items'|'combos'>):RebuyItem[] {
   if(!order.combos?.length)return order.items;
   const offers=order.combos.map(c=>({id:'combo:'+c.comboId,qty:c.quantity}));
@@ -97,6 +98,32 @@ export function accountRebuyCards(orders:readonly Order[], products:Product[], c
       const product=catalog.get(card.row.id)!;
       const unit=product.units?.find(u=>u.id===card.row.unitId);
       return {...card,artwork:unit ? {...product,imagePath:unit.imagePath??product.imagePath} : product};
+    });
+}
+
+// A server summary contains one candidate per resolved historical key, all
+// delivered purchase counts, and the newest order's requested sale-unit quantity.
+// Availability, exact current unit, price and imagery remain client-authoritative
+// from the live catalog/cart, just as in the original accountRebuyCards.
+export function accountRebuyCardsFromSummary(summary:readonly RebuySummaryRow[],products:Product[],cart:CartItem[],limit=4){
+  const catalog=new Map(products.map(product=>[product.id,product]));
+  const seen=new Map<string,{orderId:string;row:ReturnType<typeof planRebuy>[number];purchases:number}>();
+  for(const candidate of summary){
+    const product=catalog.get(candidate.item.id);
+    if(!product)continue;
+    const row=planRebuy([candidate.item],[product],cart)[0];
+    if(!row)continue;
+    // The summary uses current sale-unit identity at query time. If catalog
+    // changes before rendering, avoid duplicate cards; newest remains first.
+    const previous=seen.get(row.key);
+    if(previous){previous.purchases+=candidate.purchases;continue;}
+    seen.set(row.key,{orderId:candidate.orderId,row,purchases:candidate.purchases});
+  }
+  return [...seen.values()].sort((a,b)=>Number(b.row.quantity>0)-Number(a.row.quantity>0)||b.purchases-a.purchases)
+    .slice(0,limit).map(card=>{
+      const product=catalog.get(card.row.id)!;
+      const unit=product.units?.find(u=>u.id===card.row.unitId);
+      return {...card,artwork:unit?{...product,imagePath:unit.imagePath??product.imagePath}:product};
     });
 }
 

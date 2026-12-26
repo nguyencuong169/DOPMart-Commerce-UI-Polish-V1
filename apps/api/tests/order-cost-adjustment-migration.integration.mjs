@@ -13,8 +13,11 @@ try {
  const [identity]=await q("SELECT current_database() AS db,(SELECT COUNT(*) FROM pg_tables WHERE schemaname='public') AS tables");
  assert.equal(identity.db,url.pathname.slice(1));assert.equal(Number(identity.tables),0);
  const canonical=readFileSync(new URL('../prisma/ddl.sql',import.meta.url),'utf8');
- const addition=canonical.split('-- BEGIN ORDER_COST_ADJUSTMENT_ADDITIVE_DDL')[1]?.split('-- END ORDER_COST_ADJUSTMENT_ADDITIVE_DDL')[0]?.trim();
- assert.ok(addition?.startsWith('CREATE TABLE \"OrderCostAdjustment\"'),'canonical migration block missing');
+ const sections=canonical.split('-- BEGIN ORDER_COST_ADJUSTMENT_DDL');
+ const ends=sections[1]?.split('-- END ORDER_COST_ADJUSTMENT_DDL');
+ assert.equal(sections.length,2);assert.equal(ends?.length,2);
+ const addition=ends[0].trim();
+ assert.ok(addition.startsWith('CREATE TABLE "OrderCostAdjustment"'));
  const migration='BEGIN;\n'+addition+'\nCOMMIT;';
  await db.query('BEGIN');
  await db.query(canonical.replace(addition,''));

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { formatMoney } from '../../utils/formatMoney';
 import { guestRequest, newGuestKey, pendingGuestKey, guestReceiptKey, plainGuestLines, readGuestAttempt, readGuestReceipt,
   type GuestDisplayLine, type GuestAttempt, type GuestQuote, type GuestReceipt } from '../../utils/guestCheckout';
@@ -11,6 +11,7 @@ const method=ref<'pickup'|'delivery'>('pickup');
 const name=ref(''), phone=ref(''), floor=ref<'14'|'20'|''>(''), note=ref('');
 const quote=ref<GuestQuote|null>(null), receipt=ref<GuestReceipt|null>(attempt.value?null:readGuestReceipt(sessionStorage));
 const quoteBusy=ref(false), sending=ref(false), error=ref(''), quoteError=ref('');
+const statusBusy=ref(false),statusError=ref('');
 const rows= computed(()=>props.rows);
 const displayRows=computed(()=>rows.value.map(row=>{
   const verified=quote.value?.items?.find(i=>i.productId===row.productId&&i.unitId===row.unitId);
@@ -35,7 +36,27 @@ async function refresh(){
   }finally{if(alive&&n===sequence)quoteBusy.value=false;}
 }
 watch([fingerprint,()=>props.ready,partner],()=>void refresh(),{immediate:true});
-onBeforeUnmount(()=>{alive=false;sequence++;});
+let statusTimer:ReturnType<typeof setInterval>|undefined;
+async function refreshStatus(){
+  const current=receipt.value;
+  if(statusBusy.value||!current?.statusKey||!/^[0-9a-f]{64}$/.test(current.statusKey)||!alive||document.hidden||['cancelled','completed'].includes(current.status))return;
+  statusBusy.value=true;statusError.value='';
+  try{
+    const result=await guestRequest<GuestReceipt>(props.apiBase,'status',{key:current.statusKey});
+    if(!alive||receipt.value?.id!==current.id)return;
+    if(result.id!==current.id||!['pending','confirmed','shipping','completed','cancelled'].includes(result.status))throw new Error('Invalid status');
+    const next={...result,statusKey:current.statusKey};
+    receipt.value=next;
+    sessionStorage.setItem(guestReceiptKey,JSON.stringify(next));
+  }catch{if(alive&&receipt.value?.id===current.id)statusError.value='Chưa kiểm tra được trạng thái mới nhất.';}
+  finally{statusBusy.value=false;}
+}
+onMounted(()=>{
+  document.addEventListener('visibilitychange',refreshStatus);
+  statusTimer=setInterval(()=>void refreshStatus(),60_000);
+  if(receipt.value)void refreshStatus();
+});
+onBeforeUnmount(()=>{alive=false;sequence++;clearInterval(statusTimer);document.removeEventListener('visibilitychange',refreshStatus);});
 async function reviewAgain(sent:GuestAttempt,nextKey:string,message:string){
   if(sent.delivery.method==='delivery'){
     method.value='delivery';name.value=sent.delivery.name;phone.value=sent.delivery.phone;floor.value=sent.delivery.floor;note.value=sent.delivery.note;
@@ -72,8 +93,10 @@ async function submit(){
       await reviewAgain(sent,newGuestKey(),`Đơn ${order.id} đã bị hủy. Kiểm tra lại giỏ hàng trước khi đặt đơn mới.`);
       return;
     }
-    sessionStorage.setItem(guestReceiptKey,JSON.stringify(order));
-    receipt.value=order;
+    const stored={...order,statusKey:sent.key};
+    sessionStorage.setItem(guestReceiptKey,JSON.stringify(stored));
+    receipt.value=stored;
+    void refreshStatus();
     // Clear the pending capability before consuming the basket: do not clear twice on replay.
     sessionStorage.removeItem(pendingGuestKey);
     attempt.value=null;
@@ -81,7 +104,7 @@ async function submit(){
   }catch(e){
     if(!alive)return;
     const status=(e as {status?:number})?.status;
-    if(status===400||status===409){
+    if(status===400||status===409||(status===429&&(e as {code?:string}).code==='GUEST_PENDING_LIMIT')){
       // Known rejection: retain key and contact values; require a fresh server quote.
       await reviewAgain(sent,sent.key,(e instanceof Error?e.message:'Đơn chưa được tạo.')+' Vui lòng kiểm tra lại.');
     }else error.value='Chưa xác nhận được kết quả. Nhấn kiểm tra lại để tiếp tục đúng đơn này, không đặt trùng.';
@@ -94,12 +117,19 @@ function leaveReceipt(destination:'back'|'browse'){sessionStorage.removeItem(gue
 </script>
 <template>
   <section v-if="receipt" class="guest-checkout-success" aria-live="polite">
-    <span class="guest-success-mark" aria-hidden="true">✓</span>
-    <p class="guest-kicker">ĐẶT HÀNG THÀNH CÔNG</p>
-    <h2>Đã nhận đơn của bạn!</h2>
-    <p>{{ receipt.method==='pickup' ? 'Lưu mã đơn và đưa cho DOP Mart khi đến lấy hàng.' : 'DOP Mart sẽ chuẩn bị đơn và giao đến vị trí bạn đã chọn.' }}</p>
+    <span class="guest-success-mark" aria-hidden="true">{{receipt.status==='cancelled'?'×':'✓'}}</span>
+    <p class="guest-kicker">{{receipt.status==='cancelled'?'ĐƠN ĐÃ HỦY':'ĐẶT HÀNG THÀNH CÔNG'}}</p>
+    <h2>{{receipt.status==='cancelled'?'Đơn đã bị hủy':'Đã nhận đơn của bạn!'}}</h2>
+    <p v-if="receipt.status==='cancelled'">Đơn không còn hiệu lực và không cần thanh toán. Bạn có thể chọn lại sản phẩm để đặt đơn mới.</p>
+    <p v-else>{{ receipt.method==='pickup' ? 'Lưu mã đơn và đưa cho DOP Mart khi đến lấy hàng.' : 'DOP Mart sẽ chuẩn bị đơn và giao đến vị trí bạn đã chọn.' }}</p>
     <div class="guest-receipt-code"><small>Mã đơn hàng</small><strong>{{receipt.id}}</strong><button type="button" class="guest-secondary" @click="copyCode">{{ copied ? 'Đã sao chép' : 'Sao chép' }}</button></div>
-    <p>Tổng thanh toán khi nhận: <b>{{formatMoney(receipt.total)}}</b></p>
+    <p v-if="receipt.status==='pending'">{{receipt.statusKey?'Đang chờ DOP xác nhận':'Đơn chờ xác nhận lúc đặt; liên hệ DOP để kiểm tra trạng thái mới nhất'}}<span v-if="receipt.expiresAt"> · Có thể tự hủy nếu chưa xác nhận trước {{new Date(receipt.expiresAt).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})}}</span>.</p>
+    <p v-if="receipt.status==='confirmed'">DOP đã xác nhận đơn.</p>
+    <p v-if="receipt.status==='shipping'">DOP đang giao hàng.</p>
+    <p v-if="receipt.status==='completed'">Đơn đã hoàn thành.</p>
+    <p v-if="statusError" role="status">{{statusError}}</p>
+    <button v-if="receipt.statusKey&&!['cancelled','completed'].includes(receipt.status)" type="button" class="guest-secondary" :disabled="statusBusy" @click="refreshStatus">{{statusBusy?'Đang kiểm tra…':'Kiểm tra trạng thái'}}</button>
+    <p v-if="receipt.status!=='cancelled'">Tổng thanh toán khi nhận: <b>{{formatMoney(receipt.total)}}</b></p>
     <button type="button" class="guest-primary" @click="leaveReceipt('browse')">Tiếp tục mua sắm</button>
     <button type="button" class="guest-secondary" @click="leaveReceipt('back')">Về giỏ hàng</button>
   </section>

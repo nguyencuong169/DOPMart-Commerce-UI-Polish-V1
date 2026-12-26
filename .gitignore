@@ -41,7 +41,14 @@ PROD_LOGIN_ACCOUNTS.generated.md.*
 # Runtime product and seller-logo uploads are data, not source artwork.
 /apps/api/uploads/runtime-products/
 
+# Opt-in public V43 artifact and temporary build check
+prototypes/storefront-v43/dist-public/
+/.dist-release-*/
+
 # Local production dumps, including interrupted backups
 dopmart-production.dump
 dopmart-production.dump.partial
 dopmart-production.dump.sha256
+
+# Derived product images are generated from source media by the build/upload.
+**/.thumbnails/

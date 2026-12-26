@@ -1,9 +1,10 @@
 import { sellerVoucherUsage } from './seller-voucher-usage';
 import {
   BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, Header,
-  Headers, NotFoundException, Param, Patch, Post, Query, UnauthorizedException, UploadedFile, UseInterceptors,
+  Headers, NotFoundException, Param, Patch, Post, Query, UnauthorizedException, UploadedFile, UseInterceptors, UseGuards, Injectable, CanActivate, ExecutionContext,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { imageUploadOptions, UploadConcurrencyInterceptor } from './upload-protection';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Prisma } from '@prisma/client';
 import { createHash, randomUUID } from 'node:crypto';
@@ -22,7 +23,7 @@ const operationalStatuses = ['ACTIVE', 'PAUSED'];
 const unitsLimit = 12;
 
 const profileKeys = ['name', 'tagline', 'description', 'contactInfo', 'operationsContact', 'dailyHours'] as const;
-const fileOptions = { limits: { fileSize: 5 * 1024 * 1024, files: 1, fields: 0 } };
+const fileOptions = imageUploadOptions(5 * 1024 * 1024);
 
 function record(raw: unknown, keys: readonly string[]) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new BadRequestException('Dữ liệu không hợp lệ.');
@@ -203,6 +204,20 @@ function translate(error: unknown): never {
   throw error;
 }
 
+@Injectable()
+class SellerUploadGuard implements CanActivate {
+  constructor(private readonly db: PrismaService) {}
+  async canActivate(context: ExecutionContext) {
+    const req=context.switchToHttp().getRequest();
+    const actor=await requireSellerCustomer(this.db,req.headers.authorization);
+    const id=req.params.id;
+    const store=await ownedSellerStore(this.db,actor,id===undefined);
+    if(id!==undefined&&!await this.db.product.findFirst({where:{id,partnerStoreId:store.id,category:{not:'combo'}},select:{id:true}}))
+      throw new NotFoundException('Không tìm thấy sản phẩm của gian hàng.');
+    req.uploadActor=actor;
+    return true;
+  }
+}
 @ApiTags('Seller · Gian hàng của tôi')
 @ApiBearerAuth()
 @Controller('seller')
@@ -327,7 +342,8 @@ export class SellerController {
   }
 
   @Post('logo')
-  @UseInterceptors(FileInterceptor('file', fileOptions))
+  @UseGuards(SellerUploadGuard)
+  @UseInterceptors(UploadConcurrencyInterceptor, FileInterceptor('file', fileOptions))
   async logo(@Headers('authorization') header: string, @UploadedFile() file?: {buffer:Buffer}) {
     const actor = await requireSellerCustomer(this.db, header);
     const store = await ownedSellerStore(this.db, actor, true);
@@ -498,7 +514,8 @@ export class SellerController {
   }
 
   @Post('products/:id/image')
-  @UseInterceptors(FileInterceptor('file', fileOptions))
+  @UseGuards(SellerUploadGuard)
+  @UseInterceptors(UploadConcurrencyInterceptor, FileInterceptor('file', fileOptions))
   async image(@Headers('authorization') header: string, @Param('id') id: string, @UploadedFile() file?: {buffer:Buffer}) {
     const actor = await requireSellerCustomer(this.db, header);
     const store = await ownedSellerStore(this.db, actor);

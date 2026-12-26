@@ -53,6 +53,7 @@ if (fault?.startsWith('sync-')) {
     close() {}
   });
   require('node:module').syncBuiltinESMExports();
+  if (fault==='sync-backup-in-repo') process.env.DOPMART_BACKUP_DIR = require('node:path').resolve('../..', 'unexpected-backup');
   if (fault==='sync-no-dump') process.env.PG_DUMP_PATH = '/does-not-exist/dump';
   if (fault==='sync-no-restore') process.env.PG_RESTORE_PATH = '/does-not-exist/restore';
   if (fault==='sync-drift') {

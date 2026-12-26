@@ -86,3 +86,30 @@ test("promotion usage quota: zero is unlimited and the configured cap is enforce
   assert.equal(promotionQuotaAvailable(-1, 0), false);
   assert.equal(promotionQuotaAvailable(5, -1), false);
 });
+
+test('async password KDF matches existing hashes and never accepts a dummy record', async () => {
+ const { hashPasswordAsync, verifyPasswordAsync } = await import('../src/security.ts');
+ const stored = hashPassword('legacy-compatible password');
+ assert.ok(await verifyPasswordAsync('legacy-compatible password', stored));
+ assert.equal(await verifyPasswordAsync('wrong', stored), false);
+ assert.equal(await verifyPasswordAsync('wrong', undefined), false);
+ assert.equal(await verifyPasswordAsync('wrong', 'malformed'), false);
+ const asyncHash = await hashPasswordAsync('new password');
+ assert.ok(verifyPassword('new password', asyncHash));
+});
+
+test('async KDF accommodates an ordinary concurrent office-login burst', async () => {
+ const { verifyPasswordAsync } = await import('../src/security.ts');
+ const guesses=await Promise.all(Array.from({length:12},()=>verifyPasswordAsync('fixture',null)));
+ assert.ok(guesses.every(x=>x===false));
+});
+test('password work caps queue, expires waiters and releases slots exactly once', async()=>{
+ const {PasswordWorkLimiter,PasswordWorkBusy}=await import('../src/security.ts');
+ const limiter=new PasswordWorkLimiter(1,1,20);
+ const release=await limiter.acquire();
+ const pending=limiter.acquire();
+ await assert.rejects(limiter.acquire(),PasswordWorkBusy);
+ const expired=assert.rejects(pending,PasswordWorkBusy);
+ await expired;release();release();
+ const next=await limiter.acquire();next();
+});

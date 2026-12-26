@@ -74,23 +74,33 @@ const prepaid = `WITH ledger AS (
 )
 SELECT k,n FROM errors WHERE n<>0 ORDER BY k`;
 
-const costAdjustments = `WITH ledger AS (
- SELECT "orderItemId",sum(amount) delta FROM public."OrderCostAdjustment" GROUP BY 1
-), errors(k,n) AS (
- SELECT 'cost_adjustment_links',count(*) FROM public."OrderCostAdjustment" a
+// A cost correction is a separate audit entry, not an edit to the immutable
+// sale snapshot. Reject contradictory existing data rather than discarding it.
+const adjustments = `WITH adjustments AS (
+ SELECT a.*, r."productId" AS receipt_product, i."productId" AS sale_product,
+   i."unitCostAtSale", i.quantity, sr.status AS receipt_status, COALESCE(s.status,o.status) AS effective,
+   COALESCE(s."managedBySeller",false) AS managed
+ FROM public."OrderCostAdjustment" a
  JOIN public."StockReceiptItem" r ON r.id=a."receiptItemId"
- JOIN public."StockReceipt" s ON s.id=r."receiptId"
+ JOIN public."StockReceipt" sr ON sr.id=r."receiptId"
  JOIN public."OrderItem" i ON i.id=a."orderItemId"
- WHERE r."productId"<>i."productId" OR s.status<>'CONFIRMED' OR i."unitCostAtSale" IS NULL
- UNION ALL SELECT 'cost_adjustment_balance',count(*) FROM ledger l
- JOIN public."OrderItem" i ON i.id=l."orderItemId"
- WHERE i."unitCostAtSale"::numeric*i.quantity+l.delta<0
-) SELECT k,n FROM errors WHERE n<>0 ORDER BY k`;
-
-export async function reconcile(db: Client, cards: 'current' | 'legacy' | 'absent', costAdjustment: 'current' | 'absent') {
+ JOIN public."Order" o ON o.id=i."orderId"
+ LEFT JOIN public."SellerOrder" s ON s.id=i."sellerOrderId"
+), errors(k,n) AS (
+ SELECT 'cost_adjustment_links',count(*) FROM adjustments
+ WHERE receipt_product<>sale_product OR receipt_status<>'CONFIRMED' OR "unitCostAtSale" IS NULL OR effective<>'completed' OR managed
+ UNION ALL
+ SELECT 'cost_adjustment_balance',count(*) FROM (
+  SELECT "orderItemId","unitCostAtSale",quantity FROM adjustments GROUP BY 1,2,3
+  HAVING "unitCostAtSale"::numeric*quantity+sum(amount)<0
+ ) a
+)
+SELECT k,n FROM errors WHERE n<>0 ORDER BY k`;
+export async function reconcile(db: Client, cards: 'current' | 'legacy' | 'absent',
+  costAdjustments: 'current' | 'absent') {
   const errors = (await db.query(commerce)).rows;
-  if (costAdjustment === 'current') errors.push(...(await db.query(costAdjustments)).rows);
   if (cards !== 'absent') errors.push(...(await db.query(prepaid, [cards === 'current'])).rows);
+  if (costAdjustments === 'current') errors.push(...(await db.query(adjustments)).rows);
   if (errors.length) {
     throw new Error('Lệch đối soát: ' + errors.map((r) => r.k + '=' + r.n).join(', '));
   }

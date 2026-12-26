@@ -2,7 +2,7 @@ import type { Client } from 'pg';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-// PostgreSQL 16 catalog after ddl.sql with search_path=pg_catalog, verified by the
+// PostgreSQL 16/17 catalog after ddl.sql with search_path=pg_catalog, verified by the
 // isolated integration test. Match definitions, not just names (IF NOT EXISTS).
 const expected: Record<string, string> = JSON.parse(
   readFileSync(join(__dirname, 'production-schema.json'), 'utf8'),
@@ -51,16 +51,15 @@ const bounds = [
   'ProductUnit.constraint.ProductUnit_multiplier_positive',
 ];
 const allocation = 'GroupOrder.column.memberAllocationSnapshot';
+const isCostAdjustment = (k: string) => k.startsWith('OrderCostAdjustment.');
 const isCard = (k: string) =>
   k.startsWith('Prepaid') ||
   k === 'Order.column.prepaidAmount' ||
   k === 'Order.constraint.Order_prepaidAmount_bounds';
 
-const isCostAdjustment = (k: string) => k.startsWith('OrderCostAdjustment.');
-
 export type Shape = {
   cards: 'absent' | 'legacy' | 'current';
-  costAdjustment: 'absent' | 'current';
+  costAdjustments: 'absent' | 'current';
   tables: string[];
   missing: string[];
 };
@@ -77,7 +76,11 @@ export async function inspectSchema(db: Client, indexSql: string): Promise<Shape
   const absent = ![...actual.keys()].some(isCard);
   const legacy =
     lifecycle.every((k) => !actual.has(k)) && Object.entries(legacyChecks).every(([k, v]) => actual.get(k) === v);
+  // A relation of the same name with an incomplete schema is not an absent
+  // feature: never try to repair it with IF NOT EXISTS or discard audit rows.
   const costAbsent = ![...actual.keys()].some(isCostAdjustment);
+  if (costAbsent && (await db.query(`SELECT to_regclass('public."OrderCostAdjustment"') IS NOT NULL AS occupied`)).rows[0].occupied)
+    throw new Error('OrderCostAdjustment không phải bảng đúng cấu trúc; dừng đồng bộ.');
   const allowed = new Set([...bounds, allocation, ...indexes]);
   if (costAbsent) keys.filter(isCostAdjustment).forEach((k) => allowed.add(k));
   if (absent) keys.filter(isCard).forEach((k) => allowed.add(k));
@@ -89,13 +92,14 @@ export async function inspectSchema(db: Client, indexSql: string): Promise<Shape
   ];
   if (drift.length) throw new Error('Schema không hỗ trợ hoặc nâng cấp dở: ' + drift.slice(0, 12).join(', '));
   const tables = keys.filter((k) => k.includes('.table.') && actual.has(k)).map((k) => k.split('.')[0]);
-  if (tables.length !== (44 - (absent ? 4 : 0) - (costAbsent ? 1 : 0))) throw new Error('Sai số bảng trong hợp đồng schema.');
-  return { cards: absent ? 'absent' : legacy ? 'legacy' : 'current', costAdjustment: costAbsent ? 'absent' : 'current', tables, missing };
+  if (tables.length !== (absent ? 40 : 44) - (costAbsent ? 1 : 0)) throw new Error('Sai số bảng trong hợp đồng schema.');
+  return { cards: absent ? 'absent' : legacy ? 'legacy' : 'current',
+    costAdjustments: costAbsent ? 'absent' : 'current', tables, missing };
 }
 
 // Only definitions from the pinned contract are executable, never live metadata.
 export async function migrate(db: Client, shape: Shape, cardSql: string, costAdjustmentSql: string) {
-  if (shape.costAdjustment === 'absent') await db.query(costAdjustmentSql);
+  if (shape.costAdjustments === 'absent') await db.query(costAdjustmentSql);
   for (const key of bounds) {
     if (shape.missing.includes(key))
       await db.query(`ALTER TABLE public."ProductUnit" ADD CONSTRAINT "${key.split('.')[2]}" ${expected[key]}`);

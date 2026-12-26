@@ -1,6 +1,7 @@
 import { extname, resolve } from 'node:path';
 import { existsSync, readFileSync } from 'node:fs';
 import type { Request, Response, NextFunction } from 'express';
+import { forbiddenPublicArtifact } from './public-file-policy.ts';
 
 const cookie = 'dop_storefront_ui';
 const designs = ['v1', 'v2', 'v3'] as const;
@@ -25,6 +26,8 @@ export function storefrontHtml(storefront: string) {
   const documents = { v1: document(entries.v1), v2: switchable ? document(entries.v2) : '', v3: existsSync(entries.v3) ? document(entries.v3) : '' };
   return (req: Request, res: Response, next: NextFunction) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+    if (/^\/(?:api|uploads|docs(?:-json|-yaml)?)(?:\/|$)/i.test(req.path)) return next();
+    if (forbiddenPublicArtifact(req.path)) { res.sendStatus(404); return; }
     if (/^\/index-v[23]\.html$/.test(req.path)) { res.sendStatus(404); return; }
     if (req.path !== '/index.html' && (
       /^\/(?:api|uploads|docs(?:-json|-yaml)?|assets(?:-v[23])?|licenses)(?:\/|$)/i.test(req.path) ||

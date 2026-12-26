@@ -298,11 +298,12 @@ test('Storefront page titles share typography and phone search shows the query',
   }
   // The approved V1 overview and awning auth form have their own heading
   // hierarchy rather than impersonating the generic commerce page heading.
-  for (const [url, name] of [['/account',/Xin chào/], ['/login',/Đăng nhập/]] as const) {
+  for (const [url, name] of [['/account',/Tài khoản của tôi/], ['/login',/Đăng nhập/]] as const) {
     await page.goto(url);
     const heading = page.getByRole('heading', {level:1,name});
     await expect(heading).toBeVisible();
     await expect(page.getByRole('heading',{level:1})).toHaveCount(1);
+    if(url==='/account')await expect(page.getByText(/Xin chào, Thành viên/)).toBeVisible();
     expect(await heading.evaluate(el => getComputedStyle(el).fontFamily)).toBe(reference[0]);
   }
   await page.setViewportSize({width:320,height:900});
@@ -355,7 +356,7 @@ test('wishlist controls fit the phone panel and recent-shelf heading can wrap', 
 });
 
 
-test('logout is accessible in desktop account navigation and mobile overview and still signs out', async ({page}) => {
+test('logout is accessible in desktop account navigation and the mobile account menu and still signs out', async ({page}) => {
   await fixture(page);
   for (const width of [320, 1440]) {
     await page.setViewportSize({width,height:900});
@@ -368,9 +369,15 @@ test('logout is accessible in desktop account navigation and mobile overview and
     }
     await page.goto('/account');
     const logout = page.getByRole('button',{name:'Đăng xuất',exact:true});
+    if(width<960) {
+      await expect(logout).toHaveCount(0);
+      await page.getByRole('button',{name:'Menu tài khoản',exact:true}).click();
+      await expect(page.getByRole('dialog',{name:'Menu tài khoản'})).toBeVisible();
+    }
     await expect(logout).toBeVisible();
     const box = (await logout.boundingBox())!;
-    expect(box.x + box.width).toBeLessThanOrEqual(width - 10);
+    expect(box.x + box.width).toBeLessThanOrEqual(width - 8);
+    if(width<960)await page.getByRole('button',{name:'Đóng menu tài khoản'}).click();
   }
   await page.getByRole('button',{name:'Đăng xuất',exact:true}).click();
   await expect(page).toHaveURL(/\/login(?:\?|$)/);

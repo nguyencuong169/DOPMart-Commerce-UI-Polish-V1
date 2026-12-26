@@ -560,11 +560,11 @@ async function planSync(db: Client, indexSql: string, oid: string, upgradedLegac
   if (info.version < 160000 || info.replica || info.pending || !['UTC', 'Etc/UTC'].includes(info.zone))
     throw new Error('Cần PostgreSQL 16+, UTC, máy chính và không có giao dịch đang chờ COMMIT PREPARED.');
   const shape = await inspectSchema(db, indexSql);
-  await reconcile(db, shape.cards, shape.costAdjustment);
+  await reconcile(db, shape.cards, shape.costAdjustments);
   const steps: string[] = [];
-  if (shape.costAdjustment === 'absent') steps.push('Thêm sổ điều chỉnh giá vốn OrderCostAdjustment trống, không backfill lịch sử');
   if (shape.cards === 'legacy') steps.push('Nâng vòng đời thẻ cũ, tính lại hạn yêu cầu chờ và mốc link chưa nhận');
   if (shape.cards === 'absent') steps.push('Thêm các bảng thẻ và Order.prepaidAmount=0');
+  if (shape.costAdjustments === 'absent') steps.push('Thêm bảng OrderCostAdjustment và các ràng buộc/index giá vốn; không backfill đơn cũ');
   const addedIndexes = shape.missing.filter(
     (k) => k.includes('.index.') && indexSql.includes('"' + k.split('.')[2] + '"'),
   );
@@ -655,8 +655,8 @@ async function verifySync(db: Client, before: SyncPlan, indexSql: string, oid: s
     ['PrepaidPurchase', 'PrepaidCard', 'PrepaidEntry'].some((t) => !rows[t].startsWith('0:'))
   )
     throw new Error('Phát sinh giao dịch thẻ khi khởi tạo.');
-  if (before.shape.costAdjustment === 'absent' && !rows.OrderCostAdjustment.startsWith('0:'))
-    throw new Error('Phát sinh bút toán điều chỉnh giá vốn khi khởi tạo.');
+  if (before.shape.costAdjustments === 'absent' && !rows.OrderCostAdjustment.startsWith('0:'))
+    throw new Error('Phát sinh bút toán giá vốn khi khởi tạo.');
   for (const s of before.staff) {
     const expected = { ...s, name: admins.find((a) => a.id === s.id)?.name ?? s.name };
     if (
@@ -708,7 +708,7 @@ async function confirmSync() {
   }
 }
 
-// These reviewed blocks contain multiple statements. Require the exact reviewed SQL,
+// These blocks contain multiple statements. Require the exact reviewed SQL,
 // including transaction boundaries (none), before executing it in the shared transaction.
 function block(source: string, name: string, checksum: string) {
   const parts = source.split('-- BEGIN ' + name);
@@ -729,7 +729,7 @@ async function syncExistingProduction(db: Client, ddl: string, dml: string, targ
   additiveColumnSql(ddl);
   const cardDdl = block(ddl,'PREPAID_CARD_ADDITIVE_DDL',
     'cf1ed1989d8cd753d0450f4f5776f780da90696ecd79d1aee2957f6f76ee02ef');
-  const costAdjustmentDdl = block(ddl,'ORDER_COST_ADJUSTMENT_ADDITIVE_DDL',
+  const costAdjustmentDdl = block(ddl,'ORDER_COST_ADJUSTMENT_DDL',
     'cf5a9b856ec179d1de8ede3c86d7848e23980c29ab7e5cf5cad314a5bd7b5c8b');
   const planDml = block(dml,'PREPAID_CARD_PRODUCTION_DML',
     'e98f0986a1fe930ffd1cbe95d8c62783f39e03021e3068c7bedea9376c0e101d');
@@ -740,7 +740,7 @@ async function syncExistingProduction(db: Client, ddl: string, dml: string, targ
     await db.query(safeguards);
     plan = await planSync(db,indexes,oid);
   } finally { await db.query('ROLLBACK'); }
-  console.log('Schema thẻ: %s. Sổ điều chỉnh giá vốn: %s. Đối soát kho, đơn hàng, giá vốn và thẻ đạt. Kết nối khác: %d.',plan.shape.cards,plan.shape.costAdjustment,plan.connections);
+  console.log('Schema thẻ: %s; bảng giá vốn: %s. Đối soát kho, đơn hàng và thẻ đạt. Kết nối khác: %d.',plan.shape.cards,plan.shape.costAdjustments,plan.connections);
   if (!plan.steps.length) {
     console.log('DB đã khớp. Không cần nâng cấp, không ghi dữ liệu.');
     return;

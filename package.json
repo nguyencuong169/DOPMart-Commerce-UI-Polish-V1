@@ -15,7 +15,7 @@
     "dev:all:v43": "concurrently -r -n api,storefront,admin,v43 -c blue,green,magenta,cyan \"npm run dev:api\" \"npm run dev:storefront\" \"npm run dev:admin\" \"npm run dev:v43\"",
     "test:v43": "npm --prefix prototypes/storefront-v43 test",
     "build:v43": "npm --prefix prototypes/storefront-v43 run build",
-    "build": "npm run db:generate && npm run build -w @dopmart/api && npm run build -w @dopmart/storefront && npm run build -w @dopmart/admin -- --logLevel warn && node -e \"const fs=require('fs');fs.rmSync('dist',{recursive:true,force:true});fs.cpSync('apps/storefront/dist-dual','dist',{recursive:true});\"",
+    "build": "npm run db:generate && npm run build -w @dopmart/api && npm run build -w @dopmart/storefront && npm run build -w @dopmart/admin -- --logLevel warn && node scripts/public-artifact-check.mjs --prepare-storefront",
     "typecheck": "npm run typecheck --workspaces",
     "test": "npm run test --workspaces --if-present",
     "check": "npm run db:validate && npm run typecheck && npm run test && npm run build",
@@ -28,20 +28,38 @@
     "db:generate": "npm run db:generate -w @dopmart/api",
     "lint:colors": "node qa/storefront-color-tokens.mjs",
     "graphify:sync-check": "node scripts/graphify-sync-check.mjs",
-    "prepare": "husky"
+    "prepare": "husky",
+    "security:check": "npm audit --omit=dev && npm --prefix prototypes/storefront-v43 audit --omit=dev && node --test scripts/public-artifact-check.test.mjs apps/dev-server-security.test.mjs && npm run db:generate && npm run db:validate && npm run typecheck && npm run test && npm run build && npm run test:v43 && npm --prefix prototypes/storefront-v43 run build:public && node scripts/public-artifact-check.mjs dist apps/admin/dist prototypes/storefront-v43/dist-public"
   },
   "devDependencies": {
     "concurrently": "^10.1.0",
-    "husky": "^9.1.7"
-  },
-  "dependencies": {
+    "husky": "^9.1.7",
     "@types/express": "^5.0.6",
     "@types/pg": "^8.23.1",
-    "dotenv": "^18.0.10",
     "drizzle-kit": "^0.31.11",
+    "lodash": "4.18.1"
+  },
+  "dependencies": {
+    "dotenv": "^18.0.10",
     "drizzle-orm": "^0.45.4",
     "express": "^5.3.0",
     "pg": "^8.23.1",
     "tsx": "^4.23.15"
+  },
+  "overrides": {
+    "qs": "6.17.2",
+    "@prisma/config": {
+      "effect": "3.22.1",
+      "deepmerge-ts": "8.0.3"
+    },
+    "@nestjs/common": "11.2.15",
+    "@nestjs/core": "11.2.15",
+    "file-type": "21.3.4",
+    "@esbuild-kit/core-utils": {
+      "esbuild": "0.25.12"
+    },
+    "js-yaml@>=4.0.0 <4.3.2": "4.3.2",
+    "lodash@>=4.0.0 <=4.17.23": "4.18.1",
+    "hono@<4.13.26": "4.13.26"
   }
 }

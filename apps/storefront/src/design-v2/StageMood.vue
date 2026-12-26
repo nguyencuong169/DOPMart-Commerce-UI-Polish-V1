@@ -129,7 +129,7 @@ onBeforeUnmount(()=>{warmObserver?.disconnect();colorAnimation?.cancel();});
             <span v-for="item in moodLayers" :key="item.id" class="v2-mood-pack" :data-tone="item.id"
               :data-active="item.id===selected" aria-hidden="true">
               <span v-if="item.artwork && (warmMoodArtwork || visitedMoods.has(item.id))" class="v2-mood-float">
-                <ProductArtworkImage :product="item.artwork" alt="" eager @load="decodeMoodArtwork" />
+                <ProductArtworkImage :product="item.artwork" alt="" eager responsive-sizes="(min-width: 1024px) 520px, (min-width: 640px) 430px, 50vw" @load="decodeMoodArtwork" />
               </span>
             </span>
           </div>

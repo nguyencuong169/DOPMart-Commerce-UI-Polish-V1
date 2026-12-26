@@ -2028,6 +2028,7 @@
 @container (max-width:1060px) {
   .v1-catalog-panel .v1-catalog-categories { display:none; }
   #catalog-view .v1-catalog-tools .v1-catalog-category-menu { display:grid; }
+  #catalog-view .v1-catalog-tools :is(.dop-select-trigger,.v1-catalog-filter-toggle) { min-height:44px; }
 }
 @container (max-width:540px) {
   #catalog-view.v1-catalog-unified .v1-catalog-toolbar { min-height:60px; gap:0 4px; margin-bottom:9px; }

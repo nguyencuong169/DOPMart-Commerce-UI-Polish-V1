@@ -23,6 +23,10 @@ import {
 import {
   orderState,
   loadOrders,
+  findServerOrder,
+  serverPaged,
+  ordersTotal,
+  orderCounts,
   ordersLoading,
   ordersError,
   type Order,
@@ -84,14 +88,15 @@ const route = useRoute(),
   router = useRouter();
 const recoveryNotice = ref("");
 async function refreshOrders() {
-  const rows = await loadOrders();
-  if (!rows || !connected.value || busy.value) return;
+  await loadCurrentPage();
+  if (!connected.value || busy.value) return;
   if (!v2 && !checkoutOwner.value) await refreshProfile();
   if (!connected.value || busy.value) return;
   const owner = checkoutOwner.value;
   const key = checkoutDraft.attempt?.key ?? (!v2 ? pendingCheckout(owner) : null);
   if (!key) return;
-  const match = rows.find((order) => order.checkoutKey === key);
+  const rows = await findServerOrder({checkoutKey:key});
+  const match = rows?.find((order) => order.checkoutKey === key);
   if (!match) return;
   busy.value = true;
   try {
@@ -117,7 +122,7 @@ async function refreshOrders() {
 const initialStatus = () => {
   const status = route.query.status;
   if (typeof status !== "string") return "all";
-  if (v2 && isActiveOrder(status)) return "active";
+  if (status === "active" || (v2 && isActiveOrder(status))) return "active";
   return tabs.some(([key]) => key === status) ? status : "all";
 };
 const status = ref(initialStatus()),
@@ -194,7 +199,7 @@ async function copyOrder(id: string) {
 }
 
 const filtered = computed(() =>
-  orderState.orders
+  serverPaged.value ? orderState.orders : orderState.orders
     .filter(
       (o) =>
         matchesOrderStatus(o.statusKey, status.value) &&
@@ -213,9 +218,9 @@ const justCreated = computed(() =>
     ? orderState.orders.find((o) => o.id === route.query.order)
     : undefined,
 );
-const pages = computed(() => Math.max(1, Math.ceil(filtered.value.length / 5)));
+const pages = computed(() => Math.max(1, Math.ceil((serverPaged.value ? ordersTotal.value : filtered.value.length) / 5)));
 const items = computed(() =>
-  filtered.value.slice((page.value - 1) * 5, page.value * 5),
+  serverPaged.value ? filtered.value : filtered.value.slice((page.value - 1) * 5, page.value * 5),
 );
 // The same detail markup moves into the desktop pane; smaller viewports keep
 // the accordion and real order data/controls do not get duplicated.
@@ -251,10 +256,17 @@ async function trackCreated(o: Order) {
   detail?.scrollIntoView({ behavior: "instant", block: "start" });
   detail?.focus({ preventScroll: true });
 }
+function loadCurrentPage() {
+  const exact = typeof route.query.order === "string" && search.value === route.query.order && status.value === "all";
+  return loadOrders({page:page.value,limit:5,status:status.value,sort:sort.value,...(exact?{id:route.query.order as string}:{q:search.value.trim()})});
+}
+let filterTimer:ReturnType<typeof setTimeout>|undefined;
 watch([status, search, sort], () => {
   page.value = 1;
   expanded.value = "";
   closeRebuy();
+  if(filterTimer) clearTimeout(filterTimer);
+  filterTimer=setTimeout(()=>void loadCurrentPage(),220);
 });
 watch(
   () => route.fullPath,
@@ -273,12 +285,13 @@ watch(
         ? route.query.order
         : "";
     manuallyExcluded.value = null;
+    await loadCurrentPage();
   },
 );
 watch(pages, (n) => (page.value = Math.min(page.value, n)));
-watch(page, () => closeRebuy());
+watch(page, () => {closeRebuy();void loadCurrentPage();});
 const count = (key: string) =>
-  orderState.orders.filter((o) => matchesOrderStatus(o.statusKey, key)).length;
+  serverPaged.value ? (orderCounts.value[key]??0) : orderState.orders.filter((o) => matchesOrderStatus(o.statusKey, key)).length;
 function orderedItemGroups(order: Order) {
   if(!sellerCommerce || !order.sellerOrders?.length) return [{id:'default',name:'',items:order.items}];
   const groupIds = new Set(order.sellerOrders.map(seller=>seller.id));
@@ -360,7 +373,7 @@ onMounted(() => {
   if (remote) {
     orderRefreshTimer = window.setInterval(() => {
       if (document.visibilityState === "visible" && connected.value) {
-        void loadOrders();
+        void loadCurrentPage();
       }
     }, ORDER_REFRESH_INTERVAL);
     document.addEventListener("visibilitychange", refreshWhenVisible);
@@ -368,6 +381,7 @@ onMounted(() => {
   }
 });
 onUnmounted(() => {
+  if(filterTimer)clearTimeout(filterTimer);
   splitMedia?.removeEventListener("change", updateSplitOrders);
   if (orderRefreshTimer !== undefined) window.clearInterval(orderRefreshTimer);
   document.removeEventListener("visibilitychange", refreshWhenVisible);
@@ -438,7 +452,7 @@ onUnmounted(() => {
           >
             <template #action
               ><RouterLink
-                v-if="orderState.orders.length"
+                v-if="count('all')"
                 to="/products"
                 class="purchase-btn purchase-btn-primary"
                 >Mua sắm <ArrowRight :size="17" /></RouterLink
@@ -449,18 +463,18 @@ onUnmounted(() => {
               <p class="purchase-kicker">DOP MART · ĐƠN HÀNG</p>
               <h1>Đơn hàng</h1>
             </div>
-            <div v-if="orderState.orders.length" class="v3-orders-mast-stats" aria-label="Tóm tắt đơn hàng">
+            <div v-if="count('all')" class="v3-orders-mast-stats" aria-label="Tóm tắt đơn hàng">
               <span class="v3-mast-stat"><strong>{{ count('active') }}</strong> Đang xử lý</span>
               <span class="v3-mast-stat"><strong>{{ count('delivered') }}</strong> Đã nhận</span>
             </div>
           </header>
           <header v-else-if="v2" class="v2-order-page-heading"><h1>Đơn hàng</h1></header>
-          <section class="purchase-panel customer26-orders-filter" :class="{ 'v1-account-toolbar': !v2, 'v1-orders-empty-toolbar': !v2 && !orderState.orders.length }">
-            <DopSelect v-if="!v2 && orderState.orders.length" class="orders-status-select v1-select-toolbar" label="Lọc trạng thái đơn"
+          <section class="purchase-panel customer26-orders-filter" :class="{ 'v1-account-toolbar': !v2, 'v1-orders-empty-toolbar': !v2 && !count('all') }">
+            <DopSelect v-if="!v2 && count('all')" class="orders-status-select v1-select-toolbar" label="Lọc trạng thái đơn"
               :model-value="status" :active="status !== 'all'" :show-label="false" size="lg"
               :options="tabs.map(([key,label])=>({value:key,label:label+' ('+count(key)+')'}))"
               @change="status=String($event)" />
-            <div v-if="v2 || orderState.orders.length" class="customer26-filters" aria-label="Lọc trạng thái đơn">
+            <div v-if="v2 || count('all')" class="customer26-filters" aria-label="Lọc trạng thái đơn">
               <button
                 v-for="[key, label] in tabs"
                 :key="key"
@@ -471,7 +485,7 @@ onUnmounted(() => {
                 {{ label }} <span>{{ count(key) }}</span>
               </button>
             </div>
-            <div v-if="v2 || orderState.orders.length" class="customer26-search-row">
+            <div v-if="v2 || count('all')" class="customer26-search-row">
               <label class="customer26-search"
                 ><Search :size="18" /><input
                   v-model="search"
@@ -498,8 +512,8 @@ onUnmounted(() => {
               />
             </div>
             <div class="customer212-order-filter-bottom">
-              <p v-if="v2 || orderState.orders.length" class="customer26-muted" aria-live="polite">
-                {{ filtered.length }} đơn hàng
+              <p v-if="v2 || count('all')" class="customer26-muted" aria-live="polite">
+                {{ serverPaged ? ordersTotal : filtered.length }} đơn hàng
               </p>
               <button
                 v-if="remote"
@@ -559,21 +573,21 @@ onUnmounted(() => {
             v-else-if="!items.length"
             class="purchase-panel purchase-empty"
             heading-level="h2"
-            :variant="orderState.orders.length ? 'search' : 'empty'"
+            :variant="count('all') ? 'search' : 'empty'"
             :title="
-              orderState.orders.length
+              count('all')
                 ? 'Không tìm thấy đơn hàng'
                 : 'Bạn chưa có đơn hàng'
             "
             :message="
-              orderState.orders.length
+              count('all')
                 ? 'Thử thay đổi bộ lọc hoặc từ khóa tìm kiếm.'
                 : 'Thêm món ngon vào giỏ để bắt đầu.'
             "
           >
             <template #actions
               ><button
-                v-if="orderState.orders.length"
+                v-if="count('all')"
                 type="button"
                 class="purchase-btn purchase-btn-outline"
                 @click="

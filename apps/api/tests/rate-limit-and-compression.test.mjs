@@ -390,3 +390,59 @@ test('a delayed Redis reply cannot exhaust a replacement window', async () => {
  assert.deepEqual(await rl.take('user','a',1001),{allowed:true,remaining:1});
  rl.close();
 });
+
+test('API routes enforce mixed-case read and auth limits with independent office NAT budgets', async () => {
+ const { ApiRatePolicy } = await import('../src/rate-limit.ts');
+ const policy = new ApiRatePolicy({
+  API_RATE_LOGIN_IP: '2', API_RATE_REGISTER_IP: '1',
+  API_RATE_REFRESH_IP:'2', API_RATE_EXPENSIVE_READ_IP:'2',
+  API_RATE_EXPENSIVE_READ_GLOBAL:'3', API_RATE_READ_IP:'2',
+ }, 1000);
+ const office = 'office-NAT';
+ assert.ok(policy.take('POST','/api/auth/login',office,0));
+ assert.ok(policy.take('POST','/API/customer/login',office,0));
+ assert.equal(policy.take('POST','/API/AUTH/LOGIN',office,0),false);
+ assert.ok(policy.take('POST','/api/auth/refresh',office,0));
+ assert.ok(policy.take('POST','/api/customer/register',office,0));
+ assert.equal(policy.take('POST','/api/customer/register',office,0),false);
+ assert.ok(policy.take('GET','/API/products',office,0));
+ assert.ok(policy.take('HEAD','/api/products/sku',office,0));
+ assert.equal(policy.take('GET','/api/products/sku',office,0),false);
+ assert.ok(policy.take('GET','/api/products','another-ip',0));
+ assert.equal(policy.take('GET','/api/products','third-ip',0),false);
+ assert.ok(policy.take('GET','/api/categories',office,0));
+ assert.ok(policy.take('GET','/api/commerce/notifications/events',office,0));
+ assert.ok(policy.take('GET','/api/products',office,1000));
+ assert.ok(policy.take('GET','/assets/image.webp',office,0));
+});
+
+test('API global budget caps admitted requests even with distinct IP and route classes', async () => {
+ const { ApiRatePolicy } = await import('../src/rate-limit.ts');
+ const policy = new ApiRatePolicy({API_RATE_TOTAL_GLOBAL:'2'}, 1000);
+ assert.ok(policy.take('GET','/api/products','a',0));
+ assert.ok(policy.take('POST','/api/customer/login','b',0));
+ assert.equal(policy.take('POST','/api/commerce/checkout','c',0),false);
+ assert.ok(policy.take('POST','/api/commerce/checkout','c',1000));
+ assert.throws(()=>new ApiRatePolicy({API_RATE_TOTAL_GLOBAL:'0'}));
+});
+
+test('trust proxy defaults off and only accepts explicit valid addresses or CIDRs', async () => {
+ const { resolveTrustProxy } = await import('../src/rate-limit.ts');
+ assert.equal(resolveTrustProxy({}),false);
+ assert.equal(resolveTrustProxy({TRUST_PROXY_HOPS:'false'}),false);
+ assert.deepEqual(resolveTrustProxy({TRUST_PROXY_CIDRS:'127.0.0.1,10.21.2.0/24,2001:db8::/64'}),['127.0.0.1','10.21.2.0/24','2001:db8::/64']);
+ for(const env of [{TRUST_PROXY_HOPS:'1'},{TRUST_PROXY_HOPS:'true'},{TRUST_PROXY_CIDRS:'0.0.0.0/0'},{TRUST_PROXY_CIDRS:'10.0.0.1/33'},{TRUST_PROXY_CIDRS:'::/0'},{TRUST_PROXY_CIDRS:'*'}])
+  assert.throws(()=>resolveTrustProxy(env));
+});
+
+
+test('guest receipt polling cannot consume checkout or login quota', async () => {
+ const {ApiRatePolicy,apiBudgetName}=await import('../src/rate-limit.ts');
+ assert.equal(apiBudgetName('POST','/API/commerce/guest/status'),'guestStatus');
+ const policy=new ApiRatePolicy({API_RATE_GUEST_STATUS_IP:'2',API_RATE_GUEST_STATUS_GLOBAL:'4'});
+ assert.ok(policy.take('POST','/api/commerce/guest/status','office',0));
+ assert.ok(policy.take('POST','/api/commerce/guest/status','office',0));
+ assert.equal(policy.take('POST','/API/commerce/guest/status','office',0),false);
+ assert.ok(policy.take('POST','/api/commerce/guest/checkout','office',0));
+ assert.ok(policy.take('POST','/api/customer/login','office',0));
+});

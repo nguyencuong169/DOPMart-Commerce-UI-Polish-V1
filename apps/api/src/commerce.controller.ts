@@ -1,3 +1,8 @@
+import { guestExpiryMinutes } from './guest-expiry-policy';
+import { releaseReservedInventory, restoreOrderComboQuota } from './order-stock-release';
+import { customerRebuySummary } from './customer-rebuy-summary';
+import { customerOrderPage, customerOrderFilter, customerOrderIds, customerOrderCounts } from './customer-order-page';
+import { guestPendingPolicy, guestPendingAllowed } from './guest-pending-policy';
 import { isGuestCustomer, isGuestEmail, guestIdentity, guestKey, guestLines, guestDelivery, guestReceipt, GUEST_PICKUP_ADDRESS } from './guest-checkout';
 import { createGroupMemberSnapshot, groupAllocationFor, compatibilityGroupItems, type PlannedGroupSelection } from './group-member-allocation';
 import { hasPrepaidVoucherConflict, prepaidOrderAmounts } from './prepaid-domain';
@@ -41,7 +46,7 @@ import { orderItemImage } from "./order-item-image";
 import { Prisma } from "@prisma/client";
 import { AuthService, StaffGuard, RequireRoles } from "./auth";
 import { NotificationEvents, adminDashboardScopes, publishDashboardChanges } from "./notification-events";
-import { digest, randomToken, hashPassword, verifyPassword } from "./security";
+import { digest, randomToken, hashPasswordAsync, verifyPasswordAsync, PasswordWorkBusy } from "./security";
 import {
   quote,
   bestVoucherRecommendation,
@@ -293,23 +298,6 @@ async function reserveInventory(tx: Prisma.TransactionClient, deductions: Map<st
     if (changed.count !== 1) throw new ConflictException("Inventory changed; retry");
   }
 }
-async function releaseReservedInventory(tx: Prisma.TransactionClient, items: { productId: string; quantity: number; unitMultiplier?: number | null }[]) {
-  const quantities = new Map<string, number>();
-  for (const item of items) {
-    const baseQty = item.quantity * (item.unitMultiplier ?? 1);
-    quantities.set(item.productId, (quantities.get(item.productId) ?? 0) + baseQty);
-  }
-  for (const [productId, quantity] of quantities) {
-    const current = await tx.inventory.findUnique({ where: { productId } });
-    if (!current || current.reservedQuantity < quantity)
-      throw new ConflictException("Cannot release reserved stock");
-    const changed = await tx.inventory.updateMany({
-      where: { productId, quantity: current.quantity, reservedQuantity: current.reservedQuantity },
-      data: { reservedQuantity: { decrement: quantity } },
-    });
-    if (changed.count !== 1) throw new ConflictException("Inventory changed; retry");
-  }
-}
 async function deliverReservedInventory(tx: Prisma.TransactionClient, items: { productId: string; quantity: number; unitMultiplier?: number | null }[], orderId: string, staffId: string) {
   const quantities = new Map<string, number>();
   for (const item of items) {
@@ -341,10 +329,11 @@ export class CustomerController {
     const name = str(b?.name, 200);
     try {
       const c = await this.db.customer.create({
-        data: { email, name, passwordHash: hashPassword(password) },
+        data: { email, name, passwordHash: await hashPasswordAsync(password) },
       });
       return { id: c.id };
     } catch (error) {
+      if (error instanceof PasswordWorkBusy) throw new HttpException({code:"RATE_LIMITED",message:"Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút."},HttpStatus.TOO_MANY_REQUESTS);
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
         throw new ConflictException("Customer already exists");
       }
@@ -352,14 +341,12 @@ export class CustomerController {
     }
   }
   @Post("login") async login(@Body() b: any) {
-    const c = await this.db.customer.findUnique({
-      where: { email: str(b?.email).toLowerCase() },
-    });
-    if (
-      !c?.passwordHash || isGuestCustomer(c.id) ||
-      !verifyPassword(str(b?.password, 128), c.passwordHash)
-    )
-      throw new UnauthorizedException();
+    const email = str(b?.email).toLowerCase(), password = str(b?.password, 128);
+    const c = await this.db.customer.findUnique({where:{email}});
+    let valid = false;
+    try { valid = await verifyPasswordAsync(password,c?.passwordHash); }
+    catch (error) { if (error instanceof PasswordWorkBusy) throw new HttpException({code:"RATE_LIMITED",message:"Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút."},HttpStatus.TOO_MANY_REQUESTS); throw error; }
+    if (!c?.passwordHash || isGuestCustomer(c.id) || !valid) throw new UnauthorizedException();
     const token = randomToken();
     await this.db.customerSession.create({
       data: {
@@ -895,8 +882,8 @@ export class CommerceController {
     });
   }
   private async groupView(id: string, customerId: string) {
-    const group = await this.db.groupOrder.findUnique({
-      where: { id },
+    const group = await this.db.groupOrder.findFirst({
+      where: { id, members: { some: { customerId } } },
       include: {
         order: { select: { id:true,status:true,total:true,subtotal:true,shippingFee:true,merchandiseDiscount:true,shippingDiscount:true,sellerOrders:customerCheckoutInclude.sellerOrders,items:{select:groupHistoricalItems},combos:true } },
         owner: { select: { id: true, name: true } },
@@ -945,7 +932,10 @@ export class CommerceController {
         },
       },
     });
-    if (!group) throw new NotFoundException("Group order not found");
+    if (!group) {
+      if (await this.db.groupOrder.findUnique({where:{id},select:{id:true}})) throw new UnauthorizedException("Join this group first");
+      throw new NotFoundException("Group order not found");
+    }
     const isMember = group.members.some((m) => m.customerId === customerId);
     if (!isMember) throw new UnauthorizedException("Join this group first");
     const ordered=group.status==='ORDERED';
@@ -1278,6 +1268,9 @@ export class CommerceController {
       if (!group) throw new NotFoundException("Invite link not found");
       if (group.members.some(m=>m.customerId===customerId)) return group.id;
       if (!groupIsOpen(group.status,group.expiresAt)) throw new ConflictException("Group is closed");
+      const configured=Number(process.env.GROUP_MAX_MEMBERS??100);
+      const memberLimit=Number.isSafeInteger(configured)&&configured>=2&&configured<=1000?configured:100;
+      if(group.members.length>=memberLimit) throw new ConflictException({code:"GROUP_MEMBER_LIMIT",message:"Nhóm đã đạt giới hạn thành viên. Hãy tạo nhóm mới."});
       await tx.groupOrderMember.create({data:{groupId:group.id,customerId}});
       await tx.groupOrder.update({where:{id:group.id},data:{revision:{increment:1}}});
       return group.id;
@@ -1660,21 +1653,38 @@ export class CommerceController {
       invalidateGroup(id);
     }
   }
-  @Get("orders") async orders(@Headers("authorization") h?: string) {
-    const rows = await this.db.order.findMany({
-      where: { customerId: await this.customer(h) },
-      include: {
-        items: true,
-        combos: true,
-        sellerOrders: customerCheckoutInclude.sellerOrders,
-        groupOrder:{select:{id:true,name:true,ownerId:true,inviteCode:true,memberAllocationSnapshot:true,members:groupHistoryMembers}},
-      },
-      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-    });
-    return rows.map(row=>{
-      const group=row.groupOrder;
-      return showPersonalOrder({...row,groupOrder:group?{id:group.id,name:group.name,ownerId:group.ownerId,inviteCode:group.inviteCode,...groupAllocationFor(group,row)}:null});
-    });
+  @Get("orders/rebuy-summary") async rebuySummary(@Headers("authorization") h?: string,@Query("page") page?:unknown,@Query("limit") limit?:unknown) {
+    const customerId=await this.customer(h);
+    try{customerOrderPage(page,limit??"100");}catch{throw new BadRequestException("Trang lịch sử mua lại không hợp lệ.");}
+    return this.db.$transaction(tx=>customerRebuySummary(tx,customerId,page,limit),{isolationLevel:"RepeatableRead"});
+  }
+  @Get("orders") async orders(@Headers("authorization") h?: string, @Query() query:Record<string,unknown>={}) {
+    const customerId=await this.customer(h);
+    let options:ReturnType<typeof customerOrderFilter>;
+    try{options=customerOrderFilter(query);}catch{throw new BadRequestException("Trang hoặc bộ lọc lịch sử đơn hàng không hợp lệ.");}
+    return this.db.$transaction(async tx=>{
+      const exact=options.id||options.checkoutKey;
+      const selection=exact?null:await customerOrderIds(tx,customerId,options);
+      const rows = await tx.order.findMany({
+        where: {customerId,...(options.id?{id:options.id}:options.checkoutKey?{checkoutKey:options.checkoutKey}:{id:{in:selection!.ids}})},
+        take:exact?1:options.take,
+        include: {
+          items: true,
+          combos: true,
+          sellerOrders: customerCheckoutInclude.sellerOrders,
+          groupOrder:{select:{id:true,name:true,ownerId:true,inviteCode:true,memberAllocationSnapshot:true,members:groupHistoryMembers}},
+        },
+        orderBy: [{ createdAt: options.sort==='old'?'asc':'desc' }, { id: options.sort==='old'?'asc':'desc' }],
+      });
+      const items=rows.map(row=>{
+        const group=row.groupOrder;
+        return showPersonalOrder({...row,groupOrder:group?{id:group.id,name:group.name,ownerId:group.ownerId,inviteCode:group.inviteCode,...groupAllocationFor(group,row)}:null});
+      });
+      if(!options.meta)return items;
+      const groups=await tx.order.groupBy({by:['status'],where:{customerId},_count:{_all:true}});
+      const counts=customerOrderCounts(groups.map(g=>({status:g.status,count:g._count._all})));
+      return {items,total:selection?.total??items.length,counts,activeCount:counts.active??0};
+    },{isolationLevel:"RepeatableRead"});
   }
   private async guestPlan(tx: Prisma.TransactionClient, input: unknown) {
     const rows=guestLines(input);
@@ -1707,6 +1717,19 @@ export class CommerceController {
     },{isolationLevel:"RepeatableRead"});
   }
 
+  // Read-only status via the existing opaque capability in POST body (never URL,
+  // never returned). Guests cannot look up another order by public receipt code.
+  @Post("guest/status") async guestStatus(@Body() b:any) {
+    const key=guestKey(b?.key),guest=guestIdentity(key);
+    const order=await this.db.order.findUnique({
+      where:{customerId_checkoutKey:{customerId:guest.id,checkoutKey:key}},
+      select:{id:true,status:true,address:true,total:true,createdAt:true},
+    });
+    if(!order)throw new NotFoundException('Không tìm thấy đơn đặt nhanh.');
+    const minutes=guestExpiryMinutes();
+    return {...guestReceipt(order),expiresAt:order.status==='pending'&&minutes?new Date(+order.createdAt+minutes*60_000):null};
+  }
+
   @Post("guest/checkout") async guestCheckout(@Body() b:any) {
     const key=guestKey(b?.key);
     // The 256-bit capability is never returned or stored in plaintext. The same key
@@ -1724,6 +1747,20 @@ export class CommerceController {
         const {plan,totals}=await this.guestPlan(tx,b?.lines);
         if(typeof b?.reviewToken!=='string')throw new ConflictException({code:'CHECKOUT_REVIEW_REQUIRED',message:'Vui lòng kiểm tra lại đơn hàng.'});
         assertCheckoutReview(b,totals.total,checkoutReviewToken(key,plan,null,totals));
+        // Cap new *pending* guest holds across all replicas. These predicate reads
+        // and the new order/items write are in the same Serializable transaction;
+        // conflicting concurrent attempts fail with P2034 and cannot overbook.
+        // The prior-order return above deliberately precedes this policy.
+        const pendingWhere={status:'pending',customerId:{startsWith:'dop-guest-order-'}};
+        const pendingOrders=await tx.order.count({where:pendingWhere});
+        const [{units:pendingUnits}]=await tx.$queryRaw<{units:bigint}[]>`
+          SELECT COALESCE(SUM(i.quantity::bigint * COALESCE(i."unitMultiplier",1)),0)::bigint AS units
+          FROM "OrderItem" i JOIN "Order" o ON i."orderId"=o.id
+          WHERE o.status='pending' AND o."customerId" LIKE 'dop-guest-order-%'
+        `;
+        const nextUnits=[...plan.deductions.values()].reduce((sum,qty)=>sum+qty,0);
+        if(!guestPendingAllowed(guestPendingPolicy(),pendingOrders,pendingUnits,nextUnits))
+          throw new HttpException({code:'GUEST_PENDING_LIMIT',message:'Đặt nhanh đang đạt giới hạn tiếp nhận. Bạn có thể đăng nhập hoặc thử lại sau khi DOP xử lý các đơn đang chờ.'},HttpStatus.TOO_MANY_REQUESTS);
         const identity=await tx.customer.upsert({where:{id:guest.id},create:guest,update:{}});
         if(identity.email!==guest.email||identity.passwordHash)throw new ConflictException('Không thể tiếp nhận đơn đặt nhanh.');
         const order=await tx.order.create({data:{
@@ -1875,7 +1912,7 @@ export class CommerceAdminController {
   private async withOrderHistory(tx: Prisma.TransactionClient, orders: AdminOrderRecord[]) {
     const statuses = ["confirmed", "shipping", "completed", "cancelled"];
     const actions = orders.flatMap((o) =>
-      statuses.map((status) => "ORDER:" + o.id + ":" + status),
+      [...statuses.map((status) => "ORDER:" + o.id + ":" + status), "GUEST_ORDER_EXPIRED:" + o.id],
     );
     const logs = actions.length
       ? await tx.auditLog.findMany({
@@ -1904,7 +1941,9 @@ export class CommerceAdminController {
         createdAt: Date;
       }[]
     >();
+    const expiredGuests=new Set(logs.filter(log=>log.action.startsWith("GUEST_ORDER_EXPIRED:")).map(log=>log.action.slice("GUEST_ORDER_EXPIRED:".length)));
     for (const log of logs) {
+      if(!log.action.startsWith("ORDER:"))continue;
       const last = log.action.lastIndexOf(":");
       const orderId = log.action.slice(6, last);
       const history = histories.get(orderId) ?? [];
@@ -1912,7 +1951,8 @@ export class CommerceAdminController {
         id: log.id,
         status: log.action.slice(last + 1),
         staffId: log.staffId,
-        staffName: log.staffId ? (names.get(log.staffId) ?? null) : null,
+        staffName: log.staffId ? (names.get(log.staffId) ?? null)
+          : log.action.endsWith(":cancelled")&&expiredGuests.has(orderId)?"Hệ thống · hết thời gian chờ":null,
         createdAt: log.createdAt,
       });
       histories.set(orderId, history);
@@ -1979,10 +2019,7 @@ export class CommerceAdminController {
             if(parts.some(part=>part.partnerStoreId===null))await refundPrepaid(tx,o.id,o.prepaidAmount);
           }
           if(status==='completed')await deliverReservedInventory(tx,staffLines,id,req.staff.id);
-          if(status==='cancelled') for (const combo of o.combos) {
-            const restored=await tx.combo.updateMany({where:{id:combo.comboId,quantitySold:{gte:combo.quantity}},data:{quantitySold:{decrement:combo.quantity}}});
-            if(restored.count!==1)throw new ConflictException("Cannot restore combo quota");
-          }
+          if(status==='cancelled') await restoreOrderComboQuota(tx,o.combos);
           await tx.auditLog.create({data:{staffId:req.staff.id,action:"ORDER:"+id+":"+status}});
           const event=status==='shipping'||status==='cancelled' ? {kind:status,sellerName:'DOP Mart'} as const : undefined;
           return {ok:true,groupId:await refreshParentOrder(tx,id,event)};
@@ -1996,18 +2033,7 @@ export class CommerceAdminController {
           data: status === "completed" ? { status, completedAt: new Date() } : { status },
         });
         if (r.count !== 1) throw orderChanged();
-        if (status === "cancelled")
-          for (const combo of o.combos) {
-            const restored = await tx.combo.updateMany({
-              where: {
-                id: combo.comboId,
-                quantitySold: { gte: combo.quantity },
-              },
-              data: { quantitySold: { decrement: combo.quantity } },
-            });
-            if (restored.count !== 1)
-              throw new ConflictException("Cannot restore combo quota");
-          }
+        if (status === "cancelled") await restoreOrderComboQuota(tx,o.combos);
         if (status === "cancelled"){
           await releaseReservedInventory(tx, o.items);
           await refundPrepaid(tx,o.id,o.prepaidAmount);

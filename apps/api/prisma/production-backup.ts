@@ -7,12 +7,13 @@ import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  realpathSync,
   renameSync,
   statSync,
   writeFileSync,
 } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, join, resolve, isAbsolute } from 'node:path';
+import { dirname, join, resolve, isAbsolute, relative, sep } from 'node:path';
 import type { Client } from 'pg';
 
 function tools() {
@@ -80,7 +81,20 @@ export async function backup(db: Client, connection: string, oid: string, tables
   if (process.env.DOPMART_BACKUP_DIR && !isAbsolute(process.env.DOPMART_BACKUP_DIR))
     throw new Error('DOPMART_BACKUP_DIR cần đường dẫn tuyệt đối ngoài thư mục mã nguồn.');
   const base = resolve(process.env.DOPMART_BACKUP_DIR || join(homedir(), 'DOPMart-backups'));
+  const repo = realpathSync(resolve('..', '..'));
+  const insideRepo = (path: string) => {
+    const child = relative(repo, path);
+    return child === '' || (!child.startsWith('..' + sep) && child !== '..' && !isAbsolute(child));
+  };
+  if (insideRepo(base)) throw new Error('DOPMART_BACKUP_DIR phải nằm ngoài thư mục mã nguồn.');
+  // Resolve the nearest existing ancestor before mkdir to reject a symlink
+  // pointing into the repository without creating directories there first.
+  let ancestor = base;
+  while (!existsSync(ancestor)) ancestor = dirname(ancestor);
+  if (insideRepo(resolve(realpathSync(ancestor), relative(ancestor, base))))
+    throw new Error('DOPMART_BACKUP_DIR thực tế phải nằm ngoài thư mục mã nguồn.');
   mkdirSync(base, { recursive: true, mode: 0o700 });
+  if (insideRepo(realpathSync(base))) throw new Error('DOPMART_BACKUP_DIR thực tế phải nằm ngoài thư mục mã nguồn.');
   const dir = mkdtempSync(join(base, new Date().toISOString().replace(/[:.]/g, '-') + '-'));
   const file = join(dir, 'dopmart-production.dump');
   const temp = file + '.partial';

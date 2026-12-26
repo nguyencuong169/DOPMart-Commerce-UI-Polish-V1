@@ -3,6 +3,7 @@ import { computed, ref } from 'vue';
 import { ArrowUpRight, Plus, ShoppingCart, Check } from '@lucide/vue';
 import { RouterLink } from 'vue-router';
 import ProductArtworkImage from '../components/common/ProductArtworkImage.vue';
+import { PRODUCT_CARD_SIZES, COMBO_CARD_SIZES } from '../../../product-artwork-variants';
 import { vPackRetail } from '../../../pack-retail-directive';
 import { retailDescription } from '../../../combo-retail-comparison';
 import { comboRetailByProduct, comboRetailLines } from '../utils/comboComponents';
@@ -50,9 +51,9 @@ async function choose() {
     <RouterLink class="v2-card-stage" :to="detailLink" :aria-label="'Xem '+product.name+(retailLines.length ? '. Giá lẻ: '+retailDescription(retailLines) : '')">
       <span v-if="kind==='new'||(saving&&(kind!=='combo'||spotlight))" class="v2-card-tag">{{ kind==='new'?'MỚI':'−'+saving+'%' }}</span>
       <span v-if="shown.length" class="v2-card-photos" data-pair :data-count="shown.length">
-        <span v-for="(p,i) in shown" :key="i+':'+p.id" class="v2-card-slot" v-pack-retail="!soldOut ? retail.get(p.id) : undefined" data-v2-tone="pack" :data-v3-pack-motif="packCardMotif(p)" :style="columns[i]"><ProductArtworkImage :product="p" combo alt="" /></span>
+        <span v-for="(p,i) in shown" :key="i+':'+p.id" class="v2-card-slot" v-pack-retail="!soldOut ? retail.get(p.id) : undefined" data-v2-tone="pack" :data-v3-pack-motif="packCardMotif(p)" :style="columns[i]"><ProductArtworkImage :product="p" combo alt="" :responsive-sizes="COMBO_CARD_SIZES" /></span>
       </span>
-      <span v-else class="v2-card-photos"><span class="v2-card-slot"><ProductArtworkImage :product="pack" alt="" /></span></span>
+      <span v-else class="v2-card-photos"><span class="v2-card-slot"><ProductArtworkImage :product="pack" alt="" :responsive-sizes="PRODUCT_CARD_SIZES" /></span></span>
       <span v-if="comboArt && comboArt.remaining" class="v2-combo-more">+{{ comboArt.remaining }} món</span>
     </RouterLink>
     <div class="v2-card-info">

@@ -86,17 +86,17 @@ function addSelection(event: MouseEvent) {
     <component :is="unavailable ? 'div' : 'button'" class="shop-card-link" :type="unavailable ? undefined : 'button'" :data-act="unavailable ? undefined : product.parts ? 'combo-detail' : 'detail'" :data-id="item" :aria-label="unavailable ? undefined : description">
       <span class="shop-art">
         <span v-if="parts" class="ensemble" :class="'parts-' + parts.length" aria-hidden="true">
-          <i class="shade"></i><ProductPack v-for="(part, i) in parts" :key="i" :sku="part.sku" :retail="unavailable ? undefined : part.retail" studio ground ensemble />
+          <i class="shade"></i><ProductPack v-for="(part, i) in parts" :key="i" :sku="part.sku" :retail="unavailable ? undefined : part.retail" studio ground ensemble :thumbnail="320" />
           <span v-if="comboArt && comboArt.remaining" class="combo-card-more">+{{ comboArt.remaining }} món</span>
         </span>
         <span v-else class="pair" :style="singleArtwork ? groundVars(ground) : undefined">
           <i class="shade"></i>
-          <span v-if="!singleArtwork" class="miniature"><ProductPack :sku="Number(item)" :studio="shelf" /></span>
+          <span v-if="!singleArtwork" class="miniature"><ProductPack :sku="Number(item)" :studio="shelf" :thumbnail="320" /></span>
           <span v-else-if="!unavailable && 'image' in product && product.image" class="pack-back" aria-hidden="true">
-            <ProductPack :sku="Number(item)" :studio="singleArtwork || shelf || tour" />
+            <ProductPack :sku="Number(item)" :studio="singleArtwork || shelf || tour" :thumbnail="640" />
           </span>
           <span class="main-pack">
-            <ProductPack :sku="Number(item)" :studio="singleArtwork || shelf || tour" ground @floor="ground=$event" @artwork="artwork=$event" />
+            <ProductPack :sku="Number(item)" :studio="singleArtwork || shelf || tour" :thumbnail="640" ground @floor="ground=$event" @artwork="artwork=$event" />
             <span v-if="stockState === 'seller-closed'" class="seller-closed-message">Quầy chưa nhận đơn</span>
             <StockCloud v-else-if="unavailable" :held="stockState === 'held'" :product-name="product.name" :style="cloudAnchor" />
           </span>

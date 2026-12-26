@@ -33,7 +33,7 @@ import {
 } from "../runtime/storefront";
 import { auth } from "../stores/auth";
 import { pendingCheckout, markCheckout, finishCheckout } from "../utils/pendingCheckout";
-import { loadOrders, rememberServerOrder } from "../stores/orders";
+import { findServerOrder, rememberServerOrder } from "../stores/orders";
 import { usableSavedCodes, voucherIssue } from "../stores/deals";
 import { normalizeVoucher } from "../utils/savedVouchers";
 import { commerce, checkoutState } from "../stores/commerce";
@@ -232,7 +232,7 @@ async function reconcileCheckout() {
   const key = pendingCheckout(owner);
   if (!key) { recovery.value = "ready"; return; }
   if (checkoutDraft.attempt?.key === key) { recovery.value = "ready"; return; }
-  const rows = await loadOrders();
+  const rows = await findServerOrder({checkoutKey:key});
   if (epoch !== recoveryEpoch || !customer.connected.value || owner !== customer.checkoutOwner.value) return;
   if (!rows) { recovery.value = "failed"; return; }
   const existing = rows.find(row => row.checkoutKey === key);

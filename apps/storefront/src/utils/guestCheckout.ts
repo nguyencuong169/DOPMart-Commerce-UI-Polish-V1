@@ -4,7 +4,7 @@ export type GuestLine = {productId:string;unitId:string;quantity:number};
 export type GuestDisplayLine = GuestLine & {name:string;unitName?:string;unitPrice:number;partner?:boolean;image?:string};
 export type GuestDelivery = {method:'pickup'} | {method:'delivery';name:string;phone:string;floor:'14'|'20';note:string};
 export type GuestQuote = {subtotal:number;shippingFee:number;total:number;reviewToken:string;items:GuestDisplayLine[]};
-export type GuestReceipt = {id:string;total:number;status:string;method:'pickup'|'delivery'};
+export type GuestReceipt = {id:string;total:number;status:string;method:'pickup'|'delivery';expiresAt?:string|null;statusKey?:string};
 export type GuestAttempt = {key:string;lines:GuestLine[];delivery:GuestDelivery;reviewToken:string;expectedTotal:number};
 export const pendingGuestKey='dop_guest_checkout_pending_v1';
 export const guestReceiptKey='dop_guest_checkout_receipt_v1';
@@ -27,7 +27,7 @@ export function subtractGuestOrder(cart:CartItem[],lines:GuestLine[]):CartItem[]
     return qty>0?[{...row,qty}]:[];
   });
 }
-export async function guestRequest<T>(base:string,path:'quote'|'checkout',body:unknown):Promise<T>{
+export async function guestRequest<T>(base:string,path:'quote'|'checkout'|'status',body:unknown):Promise<T>{
   const deadline=withTimeoutSignal(undefined,30000);
   try{
     const response=await fetch(base.replace(/\/$/,'')+'/commerce/guest/'+path,{

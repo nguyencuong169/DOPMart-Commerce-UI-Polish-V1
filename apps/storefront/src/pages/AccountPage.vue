@@ -31,7 +31,7 @@ import {
 import { auth, showNotificationPreferences } from "../stores/auth";
 import {
   orderState,
-  loadOrders,
+  loadOrders, serverPaged, orderCounts, rebuySummary, rebuySummaryError,
   ordersLoading,
   ordersError,
 } from "../stores/orders";
@@ -58,7 +58,7 @@ import NotificationInbox from "../components/common/NotificationInbox.vue";
 import ProductCard from "../components/ProductCard.vue";
 import CatalogProductArtwork from "../components/common/CatalogProductArtwork.vue";
 import OrderTracking from "../components/common/OrderTracking.vue";
-import { accountRebuyCards, isActiveOrder } from "../utils/customerOrders";
+import { accountRebuyCards, accountRebuyCardsFromSummary, isActiveOrder } from "../utils/customerOrders";
 import {
   filterWishProducts,
   planWishlistSelection,
@@ -241,6 +241,7 @@ const activeOrders = computed(() =>
     .filter((o) => isActiveOrder(o.statusKey))
     .sort((a, b) => b.isoDate.localeCompare(a.isoDate)),
 );
+const activeOrderCount = computed(()=>serverPaged.value?(orderCounts.value.active??0):activeOrders.value.length);
 const suggestions = computed(() =>
   // V3 suggestion shelves show single products; combos have their own screen.
   recommendations(__STOREFRONT_DESIGN__ === "v3" ? products.filter((p) => p.category !== "combo") : products, {
@@ -487,7 +488,7 @@ onMounted(() => {
 const snackArtwork = contentArtwork("premium-snack-mobile.webp");
 const overviewMetrics = computed(() => [
   { key:"orders", icon:Package, title:"Đơn đang xử lý", action:"Theo dõi đơn", to:{ name:"orders", query:{ status:"active" } },
-    count:ordersLoading.value ? "…" : ordersError.value ? "—" : activeOrders.value.length },
+    count:ordersLoading.value ? "…" : ordersError.value ? "—" : activeOrderCount.value },
   { key:"vouchers", icon:Ticket, title:"Mã đã lưu", action:"Mở kho mã", to:{ name:"account", query:{ tab:"vouchers" } },
     count:dealsState.walletLoading ? "…" : dealsState.walletError ? "—" : dealsState.saved.length },
   { key:"wishlist", icon:Heart, title:"Món yêu thích", action:"Xem danh sách", to:{ name:"account", query:{ tab:"wishlist" } },
@@ -501,7 +502,7 @@ const glanceMetrics = computed(() =>
     .map((key) => overviewMetrics.value.find((metric) => metric.key === key))
     .filter((metric): metric is NonNullable<typeof metric> => !!metric),
 );
-const repeatCards = computed(() => accountRebuyCards(orderState.orders, products, commerce.cart, v2 ? 4 : 2));
+const repeatCards = computed(() => serverPaged.value ? accountRebuyCardsFromSummary(rebuySummary.value??[],products,commerce.cart,v2?4:2) : accountRebuyCards(orderState.orders,products,commerce.cart,v2?4:2));
 const activeOrderArtwork = computed(() => {
   if (!activeOrders.value[0]) return [];
   const catalog = new Map(products.map(product => [product.id, product]));
@@ -595,7 +596,7 @@ const activeOrderArtwork = computed(() => {
                   <p v-if="ordersLoading" role="status">Đang tải đơn hàng…</p>
                   <div v-else-if="ordersError">
                     <p role="alert">{{ ordersError }}</p>
-                    <button type="button" class="purchase-text-link" @click="loadOrders">Thử lại</button>
+                    <button type="button" class="purchase-text-link" @click="loadOrders()">Thử lại</button>
                   </div>
                   <p v-else-if="!activeOrders.length">Bạn không có đơn nào đang xử lý.</p>
                   <template v-else>
@@ -619,9 +620,10 @@ const activeOrderArtwork = computed(() => {
               <section aria-labelledby="account-rebuy-title">
                 <h2 id="account-rebuy-title">Món quen, mua lại nhanh</h2>
                 <p v-if="ordersLoading || catalogLoading" class="v2-account-rebuy-note" role="status">Đang kiểm tra món đã mua…</p>
-                <div v-else-if="ordersError || catalogError" class="v2-account-rebuy-note">
+                <div v-else-if="ordersError || catalogError || rebuySummaryError" class="v2-account-rebuy-note">
                   <p>Chưa kiểm tra được món để mua lại.</p>
                   <button v-if="catalogError" type="button" class="purchase-text-link" @click="loadProducts">Thử tải sản phẩm</button>
+                  <button v-if="ordersError || rebuySummaryError" type="button" class="purchase-text-link" @click="loadOrders()">Thử lại</button>
                 </div>
                 <p v-else-if="!latestDelivered" class="v2-account-rebuy-note">Các món sẽ xuất hiện sau khi bạn nhận đơn hàng.</p>
                 <template v-else>
@@ -673,8 +675,8 @@ const activeOrderArtwork = computed(() => {
                   <RouterLink :to="{ name: 'orders', query: { order: activeOrders[0].id } }" class="purchase-text-link">
                     Xem chi tiết đơn hàng <ArrowRight :size="16" aria-hidden="true" />
                   </RouterLink>
-                  <RouterLink v-if="activeOrders.length > 1" :to="{ name: 'orders', query: { status: 'active' } }" class="purchase-text-link">
-                    Cả {{ activeOrders.length }} đơn đang xử lý <ArrowRight :size="16" aria-hidden="true" />
+                  <RouterLink v-if="activeOrderCount > 1" :to="{ name: 'orders', query: { status: 'active' } }" class="purchase-text-link">
+                    Cả {{ activeOrderCount }} đơn đang xử lý <ArrowRight :size="16" aria-hidden="true" />
                   </RouterLink>
                 </div>
               </section>
@@ -684,7 +686,8 @@ const activeOrderArtwork = computed(() => {
                   <h2 id="acct-reorder-title">Món quen, đặt lại nhanh</h2>
                   <p>Chọn lại món từ các đơn đã nhận, theo giá và tồn kho hiện tại.</p>
                 </div>
-                <div v-if="repeatCards.length" class="customer26-order-products">
+                <p v-if="rebuySummaryError" class="customer26-error" role="status">{{ rebuySummaryError }} <button type="button" class="purchase-text-link" @click="loadOrders()">Thử lại</button></p>
+                <div v-else-if="repeatCards.length" class="customer26-order-products">
                   <div v-for="card in repeatCards" :key="card.row.key" class="customer26-order-product">
                     <CatalogProductArtwork :product="card.artwork" :alt="card.row.name" />
                     <div>
@@ -749,7 +752,7 @@ const activeOrderArtwork = computed(() => {
               </p>
               <p v-else-if="ordersError" class="customer26-error">
                 {{ ordersError }}
-                <button class="purchase-text-link" @click="loadOrders">
+                <button class="purchase-text-link" @click="loadOrders()">
                   Thử lại
                 </button>
               </p>

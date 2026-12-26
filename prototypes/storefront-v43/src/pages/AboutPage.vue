@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const showReferenceDownloads = import.meta.env.MODE !== "public-release";
 import { computed, shallowRef } from 'vue'
 import { AccordionContent, AccordionHeader, AccordionItem, AccordionRoot, AccordionTrigger } from 'reka-ui'
 import AppIcon from '../components/AppIcon.vue'
@@ -65,7 +66,7 @@ const visibleQuestions = computed(() => {
         <BaseButton variant="light" @click="query = ''">Xóa từ khóa</BaseButton>
       </EmptyState>
     </section>
-    <section v-if="isDemo" class="content-card content-resources" aria-labelledby="resources-title">
+    <section v-if="isDemo && showReferenceDownloads" class="content-card content-resources" aria-labelledby="resources-title">
       <h2 id="resources-title">Thử prototype</h2>
       <div class="content-actions">
         <BaseButton action="cases" icon="flask" variant="light">Thử các tình huống</BaseButton>

@@ -17,6 +17,7 @@ import { discovery, recordSearch, clearSearchHistory } from '../stores/discovery
 import { formatMoney } from '../utils/formatMoney';
 import { resolveCategoryImageUrl } from '../utils/productArtwork';
 import ProductArtworkImage from './common/ProductArtworkImage.vue';
+import { COMPACT_PRODUCT_SIZES } from '../../../product-artwork-variants';
 import NotificationInbox from './common/NotificationInbox.vue';
 import { actions } from '../runtime/storefront';
 import { remote, connected } from '../services/customer';
@@ -332,7 +333,7 @@ async function navigateSuggestions(event:KeyboardEvent){
               </div>
               <div v-if="v1HotProducts.length" class="v1-hot-chips">
                 <button v-for="item in v1HotProducts" :key="item.id" type="button" class="v1-hot-chip has-thumb" @click="select(item.id)">
-                  <span class="v1-hot-thumb"><ProductArtworkImage :product="item" alt=""/></span>
+                  <span class="v1-hot-thumb"><ProductArtworkImage :product="item" alt="" :responsive-sizes="COMPACT_PRODUCT_SIZES"/></span>
                   <span class="v1-hot-label">{{ item.name }}</span>
                 </button>
               </div>
@@ -350,7 +351,7 @@ async function navigateSuggestions(event:KeyboardEvent){
                 <button v-for="shelf in v1QuickShelves" :key="shelf.id" type="button" class="v1-shelf-tile" @click="openQuickShelf(shelf.id)">
                   <span class="v1-shelf-media" :class="{ 'is-packshot': !shelf.imageUrl && shelf.fallbackProduct }">
                     <img v-if="shelf.imageUrl" :src="shelf.imageUrl" alt="" loading="eager" decoding="async"/>
-                    <ProductArtworkImage v-else-if="shelf.fallbackProduct" :product="shelf.fallbackProduct" alt=""/>
+                    <ProductArtworkImage v-else-if="shelf.fallbackProduct" :product="shelf.fallbackProduct" alt="" :responsive-sizes="COMPACT_PRODUCT_SIZES"/>
                     <Package v-else :size="22" aria-hidden="true"/>
                   </span>
                   <span class="v1-shelf-label">{{ shelf.label }}</span>
@@ -366,7 +367,7 @@ async function navigateSuggestions(event:KeyboardEvent){
             <div v-if="suggestions.length" class="v1-search-results-list">
               <div v-for="hit in suggestions" :key="hit.product.id" class="v1-search-result-row">
                 <button type="button" class="v1-search-result-main" @click="select(hit.product.id)">
-                  <span class="v1-search-thumb"><ProductArtworkImage :product="hit.product" alt=""/></span>
+                  <span class="v1-search-thumb"><ProductArtworkImage :product="hit.product" alt="" :responsive-sizes="COMPACT_PRODUCT_SIZES"/></span>
                   <span class="v1-search-info">
                     <strong class="v1-search-name">{{ hit.product.name }}</strong>
                     <span class="v1-search-meta">
@@ -401,7 +402,7 @@ async function navigateSuggestions(event:KeyboardEvent){
           </template>
           <template v-else>
             <div class="commerce28-search-head"><strong>{{catalogLoading&&!hasCatalogSnapshot?'Đang tải sản phẩm…':catalogError&&!hasCatalogSnapshot?'Chưa tải được sản phẩm':hits.length?'Sản phẩm phù hợp':'Chưa tìm thấy sản phẩm'}}</strong><small v-if="hits.length">{{hits.length}} kết quả</small></div>
-            <button v-for="hit in suggestions" :key="hit.product.id" class="commerce28-search-product" type="button" @click="select(hit.product.id)"><ProductArtworkImage :product="hit.product" alt=""/><span><strong>{{hit.product.name}}</strong><StageSellerIdentity v-if="v3" :product="hit.product"/><small v-if="v3 && stageSellerClosedLabel(hit.product)" class="commerce230-search-stock">{{ stageSellerClosedLabel(hit.product) }}</small><small v-else-if="(hit.product.inventory?.availableQuantity??hit.product.inventory?.quantity??0)===0" class="commerce230-search-stock">Hết hàng</small><small v-else-if="hit.approximate">Kết quả gần đúng</small></span><b>{{formatMoney(hit.product.price)}}</b></button>
+            <button v-for="hit in suggestions" :key="hit.product.id" class="commerce28-search-product" type="button" @click="select(hit.product.id)"><ProductArtworkImage :product="hit.product" alt="" :responsive-sizes="COMPACT_PRODUCT_SIZES"/><span><strong>{{hit.product.name}}</strong><StageSellerIdentity v-if="v3" :product="hit.product"/><small v-if="v3 && stageSellerClosedLabel(hit.product)" class="commerce230-search-stock">{{ stageSellerClosedLabel(hit.product) }}</small><small v-else-if="(hit.product.inventory?.availableQuantity??hit.product.inventory?.quantity??0)===0" class="commerce230-search-stock">Hết hàng</small><small v-else-if="hit.approximate">Kết quả gần đúng</small></span><b>{{formatMoney(hit.product.price)}}</b></button>
             <p v-if="!hits.length&&!catalogLoading&&!catalogError" class="commerce28-search-note">Thử tên thương hiệu hoặc danh mục như “bim bim”, “mì ly”.</p>
             <p v-if="catalogError&&!hasCatalogSnapshot" class="commerce28-search-note">Mở trang sản phẩm để thử tải lại danh mục.</p>
             <button v-if="hits.length" type="submit" class="commerce28-search-all">Xem tất cả kết quả <ArrowRight :size="16" aria-hidden="true"/></button>

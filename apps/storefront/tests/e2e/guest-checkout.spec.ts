@@ -7,7 +7,7 @@ const targets=[
  {version:'v3',origin:process.env.DOP_GUEST_V3_ORIGIN??''},
  ...(process.env.DOP_GUEST_V43_ORIGIN?[{version:'v43',origin:process.env.DOP_GUEST_V43_ORIGIN}]:[]),
 ];
-async function fixture(page:Page,partner=false,uncertain=false,cancelled=false){
+async function fixture(page:Page,partner=false,uncertain=false,cancelled=false,statusAfter?:()=>string){
  const requests:any[]=[];
  const productRows=[partner?{...product,partnerStoreId:'fixture-partner',partnerStore:{id:'fixture-partner',name:'Gian hàng QA',selfFulfilled:true,isOpenNow:true}}:product,other];
  await page.addInitScript(({rows})=>{
@@ -32,6 +32,11 @@ async function fixture(page:Page,partner=false,uncertain=false,cancelled=false){
    const b=route.request().postDataJSON();requests.push(b);
    if(uncertain&&requests.length===1)return route.abort('failed');
    json={id:'guest-order-demo-1234',total:24000,status:cancelled?'cancelled':'pending',method:b.delivery.method};
+  }
+  if(p==='/api/commerce/guest/status'){
+   expect(route.request().headers().authorization).toBeUndefined();
+   expect(route.request().postDataJSON()).toEqual({key:requests.at(-1)?.key});
+   json={id:'guest-order-demo-1234',total:24000,status:statusAfter?.()??'pending',method:requests.at(-1)?.delivery.method,expiresAt:new Date(Date.now()+60*60_000).toISOString()};
   }
   await route.fulfill({json});
  });
@@ -93,6 +98,22 @@ for(const {version,origin} of targets)test.describe(version,()=>{
   await expect.poll(()=>requests.length).toBe(3);
   expect(requests[1]).toEqual(requests[0]);
   expect(requests[2].key).not.toBe(requests[0].key);
+ });
+ test('confirmed receipt refresh shows server cancellation without collecting COD',async({page})=>{
+  let status='pending';
+  const requests=await fixture(page,false,false,false,()=>status);
+  await enter(page,version,origin);
+  await page.getByRole('button',{name:'Xác nhận đặt hàng'}).click();
+  await expect(page.getByText(/Có thể tự hủy nếu chưa xác nhận/)).toBeVisible();
+  status='cancelled';
+  await page.getByRole('button',{name:'Kiểm tra trạng thái'}).click();
+  await expect(page.getByRole('heading',{name:'Đơn đã bị hủy'})).toBeVisible();
+  await page.screenshot({path:test.info().outputPath('expired-receipt.png')});
+  await expect(page.getByText('Tổng thanh toán khi nhận:',{exact:false})).toHaveCount(0);
+  await expect(page.getByRole('heading',{name:'Đã nhận đơn của bạn!'})).toHaveCount(0);
+  expect(requests).toHaveLength(1);
+  await page.reload();
+  await expect(page.getByRole('heading',{name:'Đơn đã bị hủy'})).toBeVisible();
  });
  test('linked store cannot be sent through DOP guest fulfillment',async({page})=>{
   const requests=await fixture(page,true);await enter(page,version,origin);

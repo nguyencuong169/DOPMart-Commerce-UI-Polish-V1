@@ -45,14 +45,15 @@ function copyFixture(root) {
 test('production reset on a throwaway PostgreSQL cluster', async t => {
   const root = realpathSync(mkdtempSync(join(tmpdir(), 'dop-reset-')));
   const data = join(root, 'data');
-  // Resolve the engines installed by npm ci, not binaries from the invoking HOME.
-  // The isolated fixture must not depend on Prisma's remote download or host cache.
+  const privateBackup = realpathSync(mkdtempSync(join(tmpdir(), 'dop-backup-')));
+  const env = { PATH: process.env.PATH, HOME: root, TMPDIR: root, LC_ALL: 'C',
+    PRISMA_GENERATE_SKIP_AUTOINSTALL: '1', CHECKPOINT_DISABLE: '1', DOPMART_BACKUP_DIR: privateBackup };
+  // Resolve npm-ci installed Prisma engines by default; explicit provisioned
+  // offline paths are supported without inheriting database URLs or credentials.
   const platform = await require('@prisma/get-platform').getBinaryTargetForCurrentPlatform();
   const engines = require('@prisma/engines').getEnginesPath();
-  const env = { PATH: process.env.PATH, HOME: root, TMPDIR: root, LC_ALL: 'C',
-    PRISMA_GENERATE_SKIP_AUTOINSTALL: '1', CHECKPOINT_DISABLE: '1',
-    PRISMA_SCHEMA_ENGINE_BINARY: join(engines, 'schema-engine-' + platform),
-    PRISMA_QUERY_ENGINE_LIBRARY: join(engines, 'libquery_engine-' + platform + '.so.node') };
+  env.PRISMA_QUERY_ENGINE_LIBRARY = process.env.PRISMA_QUERY_ENGINE_LIBRARY || join(engines, 'libquery_engine-' + platform + '.so.node');
+  env.PRISMA_SCHEMA_ENGINE_BINARY = process.env.PRISMA_SCHEMA_ENGINE_BINARY || join(engines, 'schema-engine-' + platform);
   const run = (bin, ...args) => execFileSync(bin, args, { cwd: root, env, timeout: 45000, stdio: 'pipe' });
   let started = false, server;
   t.after(async () => {
@@ -61,9 +62,11 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
     } finally {
       if (started) run('pg_ctl', '-D', data, '-m', 'fast', '-w', 'stop');
       rmSync(root, { recursive: true, force: true });
+      rmSync(privateBackup, { recursive: true, force: true });
     }
   });
   const cwd = copyFixture(root);
+  copyFileSync(join(api,'../..','package.json'),join(root,'package.json'));
   const adminPass = secret(), appPass = secret();
   writeFileSync(join(root, 'pw'), adminPass + '\n', { mode: 0o600 });
   run('initdb', '-D', data, '-U', 'fixture_admin', '--pwfile=pw', '--auth=scram-sha-256', '-E', 'UTF8', '--no-locale');
@@ -109,6 +112,12 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
     return log;
   };
   const setup = (args = [], code = 0, fault) => cli(['prisma/db-setup-production.ts', ...args], code, fault);
+  const checkRootSync = () => execFileSync(process.platform==='win32'?'npm.cmd':'npm',
+    ['run','db:sync:production','--','--check'],{
+      cwd:root,env:{...env,npm_config_cache:join(root,'.npm'),DATABASE_ADMIN_URL:admin,DATABASE_URL:local},
+      encoding:'utf8',timeout:60000,stdio:['ignore','pipe','pipe'],
+      ...(process.platform==='win32'?{shell:true}:{})
+    });
   const checkLogins = async (name, path) => {
     const accounts = await sql(name, 'SELECT email, "passwordHash" FROM "Staff" UNION ALL SELECT email, "passwordHash" FROM "Customer"');
     const pairs = new Map([...read(path).matchAll(/\x60([^\x60]+@dopmart\.vn)\x60 \| \x60([^\x60]+)\x60/g)].map(m => [m[1], m[2]]));
@@ -264,6 +273,7 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
   await t.test('sync preserves OID, credentials and profile', async () => {
     const first = await databases();
     const previous = read(profile);
+    assert.match(checkRootSync(), /DB đã khớp/);
     setup(['--sync']);
     assert.deepEqual(await databases(), first);
     assert.ok(read(profile) === previous);
@@ -271,14 +281,19 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
     assertNoStaging();
   });
   const sync = (fault='sync-accept', code=0) => setup(['--sync'],code,fault);
-  const backupDir = join(root,'DOPMart-backups');
+  const backupDir = privateBackup;
   const dumps = () => readdirSync(backupDir,{recursive:true}).filter(f => f.endsWith('.dump'));
   const query = text => sql(active,text);
   const count = async text => (await query(text))[0].n;
   await t.test('preflight refuses drift, partial migration and invalid data without backup or credential writes',async () => {
     const credentials=read(report);
     for (const [damage,repair,pattern] of [
-      ['DROP INDEX "OrderCostAdjustment_orderItemId_idx"', 'CREATE INDEX "OrderCostAdjustment_orderItemId_idx" ON "OrderCostAdjustment" ("orderItemId")', /OrderCostAdjustment_orderItemId_idx/],
+      ['ALTER TABLE "OrderCostAdjustment" DROP CONSTRAINT "OrderCostAdjustment_orderItemId_fkey"',
+        'ALTER TABLE "OrderCostAdjustment" ADD CONSTRAINT "OrderCostAdjustment_orderItemId_fkey" FOREIGN KEY ("orderItemId") REFERENCES "OrderItem"(id) ON UPDATE CASCADE ON DELETE RESTRICT', /OrderCostAdjustment_orderItemId_fkey/],
+      ['DROP INDEX "OrderCostAdjustment_orderItemId_idx"; CREATE INDEX "OrderCostAdjustment_orderItemId_idx" ON "OrderCostAdjustment"("receiptItemId")',
+        'DROP INDEX "OrderCostAdjustment_orderItemId_idx"; CREATE INDEX "OrderCostAdjustment_orderItemId_idx" ON "OrderCostAdjustment"("orderItemId")', /OrderCostAdjustment_orderItemId_idx/],
+      ['ALTER TABLE "OrderCostAdjustment" DROP CONSTRAINT "OrderCostAdjustment_check"; ALTER TABLE "OrderCostAdjustment" ADD CONSTRAINT "OrderCostAdjustment_check" CHECK(amount<>0)',
+        'ALTER TABLE "OrderCostAdjustment" DROP CONSTRAINT "OrderCostAdjustment_check"; ALTER TABLE "OrderCostAdjustment" ADD CONSTRAINT "OrderCostAdjustment_check" CHECK(amount<>0 AND amount="correctedCost"-"previousCost")', /OrderCostAdjustment_check/],
       ['ALTER TABLE "PrepaidCard" DROP COLUMN revision','ALTER TABLE "PrepaidCard" ADD COLUMN revision integer NOT NULL DEFAULT 0', /nâng cấp dở/],
       ['DROP INDEX "Product_active_id_idx"; CREATE INDEX "Product_active_id_idx" ON "Product"(id)',
         'DROP INDEX "Product_active_id_idx"; CREATE INDEX "Product_active_id_idx" ON "Product"(active,id)', /Product_active_id_idx/],
@@ -290,7 +305,7 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
       try { assert.match(sync('sync-accept',1),pattern); } finally { await query(repair); }
     }
     assert.equal(read(report),credentials);
-    assert.ok(!readdirSync(root).includes('DOPMart-backups'));
+    assert.deepEqual(readdirSync(privateBackup),[]);
   });
   await t.test('dry run, missing confirmation, busy DB, cancellation and backup failures never migrate',async () => {
     await query('ALTER TABLE "GroupOrder" DROP COLUMN "memberAllocationSnapshot"');
@@ -301,7 +316,10 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
     assert.match(sync('sync-cancel',1),/Đã hủy/);
     const peer=await connect(url(active));
     try { assert.match(sync('sync-accept',1),/Dừng API/); } finally {await peer.end();}
-    assert.ok(!readdirSync(root).includes('DOPMart-backups'));
+    assert.deepEqual(readdirSync(privateBackup),[]);
+    assert.match(sync('sync-backup-in-repo',1),/ngoài thư mục mã nguồn/);
+    assert.ok(!readdirSync(root).includes('unexpected-backup'));
+    await missing();
     for (const failure of ['sync-no-dump','sync-no-restore']) {
       assert.match(sync(failure,1),/Backup chưa đạt/);
       await missing();
@@ -315,8 +333,7 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
   });
   await t.test('legacy migration, financial checks, verified restore and repeat sync',async () => {
     const original=await databases(), profileBefore=read(profile);
-    await query(`DROP TABLE "OrderCostAdjustment";
-      ALTER TABLE "ProductUnit" DROP CONSTRAINT "ProductUnit_price_nonnegative", DROP CONSTRAINT "ProductUnit_multiplier_positive";
+    await query(`ALTER TABLE "ProductUnit" DROP CONSTRAINT "ProductUnit_price_nonnegative", DROP CONSTRAINT "ProductUnit_multiplier_positive";
       ALTER TABLE "PrepaidCard" DROP COLUMN revision, DROP COLUMN suspended, DROP COLUMN reversed, DROP COLUMN "linkIssuedAt";
       ALTER TABLE "PrepaidPurchase" DROP COLUMN "recipientId", DROP COLUMN "expiresAt", DROP CONSTRAINT "PrepaidPurchase_confirmation",
         ADD CONSTRAINT "PrepaidPurchase_confirmation" CHECK (
@@ -340,10 +357,8 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
     assert.match(setup(['--sync','--check'],1),/card_balance=1/);
     await query('UPDATE "PrepaidCard" SET balance=100000');
     const prior=dumps();
-    assert.match(setup(['--sync','--check']),/Thêm sổ điều chỉnh giá vốn OrderCostAdjustment/);
     const log=sync();
     assert.match(log,/legacy/);
-    assert.equal(await count('SELECT count(*)::int n FROM "OrderCostAdjustment"'),0);
     assert.match(log,/đối soát thành công/);
     assert.deepEqual(await databases(),original);
     assert.equal(read(profile),profileBefore);
@@ -365,33 +380,84 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
     assert.deepEqual(await sql('fixture_restore',`SELECT balance FROM "PrepaidCard"`),[{balance:100000}]);
     assert.equal((await sql('fixture_restore',`SELECT count(*)::int n FROM information_schema.columns WHERE table_name='PrepaidCard' AND column_name='revision'`))[0].n,0);
     assert.equal((await sql('fixture_restore','SELECT count(*)::int n FROM "Staff"'))[0].n,3);
-    assert.equal((await sql('fixture_restore', `SELECT to_regclass('public."OrderCostAdjustment"') AS t`))[0].t,null);
   });
-  await t.test('existing cost adjustment ledger survives migration; invalid cross-product link blocks preflight',async () => {
-    await query(`INSERT INTO "Order"(id,"customerId",status,subtotal,total,"completedAt")
-      VALUES ('cost-order','prod-user-cuongnh','completed',5000,5000,now());
-      INSERT INTO "OrderItem"(id,"orderId","productId",quantity,"unitPrice","unitCostAtSale")
-      VALUES ('cost-line','cost-order','sku-54590',1,5000,3000);
+
+  await t.test('missing cost-adjustment table: root preflight, verified restore, exact schema and no-op with history',async () => {
+    const original=await databases(), profileBefore=read(profile), loginBefore=read(report);
+    // Simulate the pre-feature production schema. No historical adjustments exist here.
+    await query('DROP TABLE "OrderCostAdjustment"');
+    const exists=async()=>(await query(`SELECT to_regclass('public."OrderCostAdjustment"')::text AS name`))[0].name!==null;
+    assert.match(checkRootSync(),/Thêm bảng OrderCostAdjustment/);
+    assert.equal(await exists(),false);
+    const prior=dumps();
+    assert.match(sync(),/đối soát thành công/);
+    assert.equal(await exists(),true);
+    assert.equal(await count('SELECT count(*)::int n FROM "OrderCostAdjustment"'),0);
+    assert.deepEqual(await databases(),original);
+    assert.equal(read(profile),profileBefore);
+    assert.equal(read(report),loginBefore);
+    const added=dumps().filter(d=>!prior.includes(d));
+    assert.equal(added.length,1);
+    const archive=join(backupDir,added[0]);
+    assert.equal(read(archive+'.sha256').split(' ')[0],createHash('sha256').update(readFileSync(archive)).digest('hex'));
+    await server.query('CREATE DATABASE fixture_restore_cost OWNER fixture_app TEMPLATE template0');
+    execFileSync('pg_restore',['-w','-h','127.0.0.1','-p',String(port),'-U','fixture_admin','-d','fixture_restore_cost','-1','-e',archive],
+      {env:{...env,PGPASSWORD:adminPass},timeout:30000});
+    const fixtures=['Product','Inventory','StockMovement','Order','OrderItem','AuditLog','PrepaidCard','PrepaidEntry'];
+    for (const fixture of fixtures) {
+      const snapshot=`SELECT md5(string_agg(to_jsonb(t)::text,'|' ORDER BY to_jsonb(t)::text)) AS digest FROM "${fixture}" t`;
+      assert.deepEqual(await sql('fixture_restore_cost',snapshot),await query(snapshot));
+    }
+    assert.equal((await sql('fixture_restore_cost',`SELECT to_regclass('public."OrderCostAdjustment"') AS name`))[0].name,null);
+
+    // The standard completed-sale, stock movement and immutable adjustment fixture.
+    await query(`INSERT INTO "Order"(id,"customerId",status,subtotal,total)
+      VALUES ('cost-order','prod-user-cuongnh','completed',12500,12500);
+      INSERT INTO "OrderItem"(id,"orderId","productId",quantity,"unitPrice","unitCostAtSale","unitMultiplier")
+      VALUES ('cost-line','cost-order','sku-54590',1,12500,10900,1);
       UPDATE "Inventory" SET quantity=quantity-1 WHERE "productId"='sku-54590';
-      INSERT INTO "StockMovement"(id,"productId",delta,reason) VALUES ('cost-delivery','sku-54590',-1,'ORDER_DELIVERED:cost-order');
+      INSERT INTO "StockMovement"(id,"productId",delta,reason) VALUES ('cost-movement','sku-54590',-1,'ORDER_DELIVERED:cost-order');
       INSERT INTO "AuditLog"(id,action) VALUES ('cost-audit','RECEIPT_COST_CORRECTION');
       INSERT INTO "OrderCostAdjustment"(id,"receiptItemId","orderItemId","auditId","previousCost","correctedCost",amount)
-      SELECT 'cost-entry',id,'cost-line','cost-audit',3000,3200,200 FROM "StockReceiptItem" WHERE "productId"='sku-44171'`);
-    try {
-      assert.match(setup(['--sync','--check'],1),/cost_adjustment_links=1/);
-      await query(`UPDATE "OrderCostAdjustment" SET "receiptItemId"=(SELECT id FROM "StockReceiptItem" WHERE "productId"='sku-54590')`);
-      assert.match(setup(['--sync','--check']),/DB đã khớp/);
-      const before=await query('SELECT * FROM "OrderCostAdjustment"');
-      assert.equal(before.length,1);
-      await query('ALTER TABLE "GroupOrder" DROP COLUMN "memberAllocationSnapshot"');
-      assert.match(sync(),/đối soát thành công/);
-      assert.deepEqual(await query('SELECT * FROM "OrderCostAdjustment"'),before);
-      assert.match(sync(),/DB đã khớp/);
-    } finally {
-      await query(`DELETE FROM "OrderCostAdjustment" WHERE id='cost-entry'; DELETE FROM "AuditLog" WHERE id='cost-audit';
-        DELETE FROM "OrderItem" WHERE id='cost-line'; DELETE FROM "Order" WHERE id='cost-order';
-        DELETE FROM "StockMovement" WHERE id='cost-delivery'; UPDATE "Inventory" SET quantity=quantity+1 WHERE "productId"='sku-54590'`);
-    }
+      VALUES ('cost-adjustment','sri-prod-sku-54590','cost-line','cost-audit',10900,11000,100)`);
+    const entry=await query('SELECT *,xmin::text AS revision FROM "OrderCostAdjustment"');
+    const accountRevisions=await query('SELECT id,xmin::text AS revision FROM "Staff" ORDER BY id');
+    const planRevisions=await query('SELECT id,xmin::text AS revision FROM "PrepaidPlan" ORDER BY id');
+    const noOpBaseline=dumps();
+    assert.match(checkRootSync(), /DB đã khớp/);
+    assert.match(setup(['--sync']), /DB đã khớp/);
+    assert.deepEqual(await query('SELECT *,xmin::text AS revision FROM "OrderCostAdjustment"'),entry);
+    assert.deepEqual(await query('SELECT id,xmin::text AS revision FROM "Staff" ORDER BY id'),accountRevisions);
+    assert.deepEqual(await query('SELECT id,xmin::text AS revision FROM "PrepaidPlan" ORDER BY id'),planRevisions);
+    assert.deepEqual(dumps(),noOpBaseline);
+    assert.equal(read(report),loginBefore);
+    // Deliberate row/link corruption must stop without rewriting this audit history.
+    await query(`UPDATE "OrderCostAdjustment" SET "receiptItemId"='sri-prod-sku-44171' WHERE id='cost-adjustment'`);
+    assert.match(setup(['--sync','--check'],1),/cost_adjustment_links=1/);
+    await query(`UPDATE "OrderCostAdjustment" SET "receiptItemId"='sri-prod-sku-54590' WHERE id='cost-adjustment'`);
+    // A receipt referenced by a cost adjustment must already have been posted.
+    const [receipt] = await query(`SELECT id,status,\"confirmedAt\" FROM \"StockReceipt\" WHERE id='rcpt-prod-opening-01'`);
+    await query(`UPDATE \"StockReceipt\" SET status='DRAFT',\"confirmedAt\"=NULL WHERE id='rcpt-prod-opening-01'`);
+    try { assert.match(setup(['--sync','--check'],1),/cost_adjustment_links=1/); }
+    finally { await query(`UPDATE \"StockReceipt\" SET status='CONFIRMED',\"confirmedAt\"='${receipt.confirmedAt.toISOString()}' WHERE id='rcpt-prod-opening-01'`); }
+    // Other additive migrations must not reset existing adjustments, either.
+    await query('ALTER TABLE "GroupOrder" DROP COLUMN "memberAllocationSnapshot"');
+    const history=await query('SELECT *,xmin::text AS revision FROM "OrderCostAdjustment"');
+    assert.match(sync(), /đối soát thành công/);
+    assert.deepEqual(await query('SELECT *,xmin::text AS revision FROM "OrderCostAdjustment"'),history);
+    const historyBackups=dumps().filter(d=>!noOpBaseline.includes(d));
+    assert.equal(historyBackups.length,1);
+    await server.query('CREATE DATABASE fixture_restore_history OWNER fixture_app TEMPLATE template0');
+    execFileSync('pg_restore',['-w','-h','127.0.0.1','-p',String(port),'-U','fixture_admin','-d','fixture_restore_history','-1','-e',join(backupDir,historyBackups[0])],
+      {env:{...env,PGPASSWORD:adminPass},timeout:30000});
+    assert.deepEqual(await sql('fixture_restore_history','SELECT * FROM "OrderCostAdjustment"'),await query('SELECT * FROM "OrderCostAdjustment"'));
+    // Keep the shared fixture's later cases independent.
+    await query(`DELETE FROM "OrderCostAdjustment" WHERE id='cost-adjustment';
+      DELETE FROM "AuditLog" WHERE id='cost-audit';
+      DELETE FROM "StockMovement" WHERE id='cost-movement';
+      UPDATE "Inventory" SET quantity=quantity+1 WHERE "productId"='sku-54590';
+      DELETE FROM "OrderItem" WHERE id='cost-line';
+      DELETE FROM "Order" WHERE id='cost-order'`);
   });
   await t.test('cancelled DOP portion requires an exact refund while the partner still holds stock',async () => {
     await query(`INSERT INTO "PartnerStore"(id,name) VALUES ('ps','partner');
@@ -413,8 +479,8 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
     await query('UPDATE "Order" SET total=11000,"prepaidAmount"=0');
     assert.match(setup(['--sync','--check'],1),/order_debit=1/);
   });
-  await t.test('missing card schema initializes empty ledgers and preserves existing order totals',async () => {
-    await query(`DROP TABLE "PrepaidEntry","PrepaidCard","PrepaidPurchase","PrepaidPlan";
+  await t.test('missing card and cost schema initializes empty ledgers and preserves existing order totals',async () => {
+    await query(`DROP TABLE "PrepaidEntry","PrepaidCard","PrepaidPurchase","PrepaidPlan","OrderCostAdjustment";
       ALTER TABLE "Order" DROP COLUMN "prepaidAmount";
       INSERT INTO "Order"(id,"customerId",status,subtotal,total) VALUES ('old','prod-user-cuongnh','cancelled',12000,12000);
       INSERT INTO "OrderItem"(id,"orderId","productId",quantity,"unitPrice","unitMultiplier") VALUES ('line','old','sku-54590',1,12000,4)`);
@@ -423,6 +489,7 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
       {id:"old",total:12000,prepaidAmount:0},{id:"split",total:11000,prepaidAmount:0}
     ]);
     assert.equal(await count('SELECT count(*)::int n FROM "PrepaidEntry"'),0);
+    assert.equal(await count('SELECT count(*)::int n FROM "OrderCostAdjustment"'),0);
     assert.match(sync(),/DB đã khớp/);
   });
   await t.test('inconclusive probe retains both DBs and both sets of credentials for recovery', async () => {

@@ -6,6 +6,14 @@ Cả Storefront và V43 lấy giá từ API Nest. Báo giá trả về `expected
 
 Phí giao nội bộ là 0đ. Voucher giảm 0đ không được áp dụng và không bị tính lượt. Admin không bật được mã vận chuyển mới; dữ liệu mã cũ và snapshot trên đơn vẫn được giữ. Lượt dùng là số đơn có giảm thực tế và chưa bị hủy. Hủy đơn trả lại lượt, nếu có; đơn đã giao vẫn tính lượt.
 
+## Giữ tồn đơn đặt nhanh chưa được xác nhận
+
+Đơn khách chưa đăng nhập dùng mã phiên ngẫu nhiên chống tạo trùng, không dùng số điện thoại tự khai làm danh tính. Mặc định chỉ tiếp nhận tối đa 40 đơn khách chờ xác nhận, 1.000 đơn vị tồn kho cơ sở đang giữ bởi các đơn đó và 600 đơn vị cơ sở mỗi đơn mới. Các cấu hình `GUEST_MAX_PENDING_ORDERS`, `GUEST_MAX_PENDING_BASE_UNITS`, `GUEST_MAX_ORDER_BASE_UNITS` điều chỉnh các giới hạn. Đơn đã tạo vẫn trả về đúng đơn cũ khi gửi lại mã, kể cả khi hết hạn mức.
+
+`GUEST_PENDING_EXPIRY_MINUTES` mặc định **60** phút tính từ thời điểm tạo đơn; `0` tắt tự hết hạn, tối đa 10.080 phút. Worker API quét mỗi phút, tối đa 40 ứng viên mỗi lượt (lần đầu khoảng một giây sau khởi động). Chỉ đơn đặt nhanh DOP còn `pending`, không có phần giao của gian hàng hay nhóm, mới được tự hủy. Đơn đã xác nhận / đang giao / hoàn thành, và đơn cá nhân đăng nhập, vẫn theo nghiệp vụ cũ; đơn xác nhận chưa lấy hàng chỉ do staff thao tác. Tự hủy và trả đúng tồn cơ sở, quota combo, hoàn trả nếu có, nhật ký hệ thống, thông báo staff và làm mới dashboard nằm trong cùng transaction. Nếu không đối chiếu được tồn/quota thì toàn bộ thao tác hoàn tác, hiển thị cảnh báo cần staff rà soát. Nếu xác nhận đồng thời với hết hạn thì một chuyển trạng thái thắng; không hủy nhầm đơn đã được xác nhận, không trả tồn hai lần. Đơn hết hạn không ghi nhận doanh thu.
+
+Phiếu khách đang mở kiểm tra trạng thái mỗi phút nếu trang đang hiển thị, hoặc khi khách yêu cầu; sử dụng khóa riêng trong request body, không dùng mã đơn công khai để truy cập đơn của người khác. Nếu server trả hủy, phiếu không hiển thị COD phải thu và hướng dẫn chọn lại sản phẩm. Khóa chỉ lưu trong phiên tab đang xem; các tab/thiết bị khác không tự theo dõi được phiếu khách. Khi khách rời phiếu, khóa bị xóa khỏi phiên.
+
 ## Đối chiếu số liệu trong Admin
 
 - Kỳ và biểu đồ dùng **Asia/Ho_Chi_Minh**; từ đầu kỳ (bao gồm) đến đầu ngày tiếp theo (không bao gồm). Biểu đồ luôn trình bày 7 ngày và ghi rõ kỳ này.

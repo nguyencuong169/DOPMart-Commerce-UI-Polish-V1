@@ -2,11 +2,14 @@ import 'reflect-metadata';
 import { basename, resolve } from 'node:path';
 import { existsSync } from 'node:fs';
 import { NestFactory } from '@nestjs/core';
-import type { NestExpressApplication } from '@nestjs/platform-express';
+import { ExpressAdapter, type NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
-import { RateLimiter, clientIp, UserRateLimiter, AuthRateLimiter, authRateLimitScope, isApiPath } from './rate-limit';
+import { ApiRatePolicy, apiBudgetName, clientIp, UserRateLimiter, AuthRateLimiter, authRateLimitScope, isApiPath, resolveTrustProxy } from './rate-limit';
 import { httpCompression } from './http-compression';
+import { ApiRequestMetrics } from './request-metrics';
+import { decodedPublicPath, publicRasterFile } from './public-file-policy';
 import { ProductImageStorage } from './product-image-storage';
+import { findProductThumbnail, productThumbnailWidth } from './product-thumbnails';
 import { CategoryImageStorage } from './category-image-storage';
 import { apiOrigins } from './cors';
 import { storefrontHtml } from './storefront-documents';
@@ -14,51 +17,54 @@ import { AppModule } from './app.module';
 import { applyDatabaseProfile } from './database-profile';
 import { PrismaService } from './prisma.service';
 
-function resolveTrustProxy(raw?: string): boolean | number {
- const value = (raw ?? '').trim().toLowerCase();
- if (!value || value === 'false' || value === '0') return false;
- if (value === 'true') return 1;
- const hops = Number(value);
- return Number.isSafeInteger(hops) && hops > 0 ? hops : false;
-}
-
-const CHECKOUT_OR_PREPAID_POST = /^\/api\/commerce\/(checkout|quote|guest\/(checkout|quote)|group-orders\/[^/]+\/(checkout|quote)|prepaid\/(purchases|claim|claim-preview))\/?$/i;
-const UPLOAD_POST = /^\/api\/(commerce\/classifieds\/[^/]+\/images|seller\/products\/(import\/(preview|commit)|[^/]+\/image)|admin\/(products\/import-row|(products|categories)\/[^/]+\/images))\/?$/i;
-const SSE_GET = /^\/api\/(commerce\/(notifications\/events|group-orders\/[^/]+\/events)|admin\/notifications\/events)\/?$/i;
-
 async function bootstrap(){
+ if (process.argv.includes('--serve-storefront') && !process.env.NODE_ENV) process.env.NODE_ENV = 'production';
  applyDatabaseProfile();
  if (!process.env.DATABASE_URL?.trim()) throw new Error("Configure DATABASE_URL on the DOP Mart API; all storefront and admin features use this connection.");
- const app=await NestFactory.create<NestExpressApplication>(AppModule);
+ const app=await NestFactory.create<NestExpressApplication>(AppModule,new ExpressAdapter(),{abortOnError:false});
+ let closeRateLimiter: (()=>void)|undefined;
+ try {
  app.disable('x-powered-by');
- const trustProxy = resolveTrustProxy(process.env.TRUST_PROXY_HOPS);
+ const trustProxy = resolveTrustProxy();
  if (trustProxy) app.set('trust proxy', trustProxy);
- app.useBodyParser('json',{limit:'512kb'});
  if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) throw new Error('Configure JWT_SECRET');
  app.setGlobalPrefix('api');
  const origins = apiOrigins(process.env.CORS_ORIGINS, process.env.NODE_ENV);
  app.enableCors({origin:origins,methods:['GET','POST','PUT','PATCH','DELETE','OPTIONS'],allowedHeaders:['Content-Type','Authorization']});
  app.use(httpCompression());
   const authLimiter=new AuthRateLimiter();
-  const guestCheckoutLimiter=new RateLimiter(30,60_000,10_000,'reject');
-  const checkoutLimiter=new RateLimiter(180,60_000,10_000,'evict');
-  const uploadLimiter=new RateLimiter(180,60_000,10_000,'evict');
-  const sseLimiter=new RateLimiter(180,60_000,10_000,'evict');
+  const ratePolicy=new ApiRatePolicy();
+  const metrics=new ApiRequestMetrics();
   const db=app.get(PrismaService);
   const writeLimiter=new UserRateLimiter(900,300,60_000,10_000,process.env.REDIS_URL,
    hash=>db.customerSession.findUnique({where:{hash},select:{customerId:true,expiresAt:true}}),
    sid=>db.staffSession.findUnique({where:{id:sid},select:{staffId:true,expiresAt:true,revokedAt:true,staff:{select:{active:true,role:true}}}}));
+  closeRateLimiter=()=>writeLimiter.close();
   const rejectTooMany=(res:any)=>{
    res.setHeader('Retry-After','60');
-   return res.status(429).json({message:'Too many requests',retryAfter:60});
+   return res.status(429).json({code:'RATE_LIMITED',message:'Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.',retryAfter:60});
   };
+  // Coarse process-wide budgets run before JSON parsing or account database work.
+  // Keep the latest target/in-flight auth reservation and verified-user Redis
+  // limiter below; neither is replaced with the anonymous IP/route policy.
   app.use((req:any,res:any,next:()=>void)=>{
    res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('X-Frame-Options','DENY');res.setHeader('Referrer-Policy','no-referrer');
    if(isApiPath(req.path)){
     res.setHeader('Cache-Control','no-store');
-    // User-Agent is self-declared and also describes legitimate QA/office clients.
-    // Enforce verified auth and bounded endpoint/IP/account quotas, not UA hard blocks.
-    const ip = clientIp(req);
+    const started=performance.now(), label=apiBudgetName(req.method,req.path);
+    let recorded=false;
+    const record=(status:number)=>{if(!recorded){recorded=true;metrics.record(label,status,performance.now()-started)}};
+    res.once('finish',()=>record(res.statusCode));
+    res.once('close',()=>record(res.writableFinished?res.statusCode:499));
+    if(!ratePolicy.take(req.method,req.path,clientIp(req)))return rejectTooMany(res);
+   }
+   next();
+  });
+  app.useBodyParser('json',{limit:'512kb'});
+  app.use((req:any,res:any,next:()=>void)=>{
+   if(isApiPath(req.path)){
+    // Auth target keys require a parsed bounded body. Preserve existing
+    // finish/close reservation semantics and Redis verified-user write limits.
     const authScope = req.method==='POST' ? authRateLimitScope(req.path) : null;
     if(authScope){
      const settle=authLimiter.begin(authScope,req);
@@ -66,10 +72,6 @@ async function bootstrap(){
      res.once('finish',()=>settle(res.statusCode));
      res.once('close',()=>settle());
     }
-    if(req.method==='POST'&&/^\/api\/commerce\/guest\/checkout\/?$/i.test(req.path)&&!guestCheckoutLimiter.take(ip))return rejectTooMany(res);
-    if(req.method==='POST'&&CHECKOUT_OR_PREPAID_POST.test(req.path)&&!checkoutLimiter.take(ip))return rejectTooMany(res);
-    if(req.method==='POST'&&UPLOAD_POST.test(req.path)&&!uploadLimiter.take(ip))return rejectTooMany(res);
-    if(req.method==='GET'&&SSE_GET.test(req.path)&&!sseLimiter.take(ip))return rejectTooMany(res);
     if((req.method==='POST'||req.method==='PUT'||req.method==='PATCH'||req.method==='DELETE')){
      (async()=>{
       const r=await writeLimiter.take(req);
@@ -91,12 +93,48 @@ async function bootstrap(){
   const immutable=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(?:webp|png|jpe?g)$/i.test(basename(filePath));
   res.setHeader('Cache-Control',basename(filePath).startsWith('cover.')?'no-store':immutable?'public, max-age=604800, immutable':'public, max-age=0, must-revalidate');
  };
- // Existing URLs are stable. Prefer persistent uploads, then read-only bundled/legacy artwork.
- for(const root of new ProductImageStorage().readRoots)
-  app.useStaticAssets(root,{prefix:'/uploads/products/',dotfiles:'ignore',setHeaders:uploadHeaders});
- app.useStaticAssets(new CategoryImageStorage().root,{prefix:'/uploads/categories/',setHeaders:uploadHeaders});
+ // Serve the exact validated file from the first safe root; a symlink or
+ // disallowed runtime entry must never be served in place of bundled artwork.
+ const serveRaster=(prefix:string,roots:readonly string[],headers=uploadHeaders)=>{
+  app.use((req:any,res:any,next:()=>void)=>{
+   if(!req.path.toLowerCase().startsWith(prefix))return next();
+   if(!['GET','HEAD'].includes(req.method))return res.sendStatus(404);
+   const relative=decodedPublicPath(req.path.slice(prefix.length));
+   if(!relative || relative.startsWith('/'))return res.sendStatus(404);
+   void (async ()=>{
+    for(const root of roots){
+     if(!await publicRasterFile(root,req.path.slice(prefix.length)))continue;
+     headers(res,relative);
+     return res.sendFile(relative,{root,dotfiles:'deny',cacheControl:false},(err:unknown)=>{
+      if(err&&!res.headersSent){res.setHeader('Cache-Control','no-store');res.sendStatus(404);}
+      else if(err&&!res.destroyed)res.destroy();
+     });
+    }
+    return res.sendStatus(404);
+   })().catch(()=>{if(!res.headersSent)res.sendStatus(404);});
+  });
+ };
+ const productImageRoots=new ProductImageStorage().readRoots;
+ app.use((req:any,res:any,next:()=>void)=>{
+  if ((req.method!=='GET'&&req.method!=='HEAD')||!req.path.startsWith('/uploads/products/')) return next();
+  const width=productThumbnailWidth(req.query.w);
+  if(!width)return next();
+  void findProductThumbnail(productImageRoots,req.path.slice('/uploads/products/'.length),width).then(file=>{
+   if(!file)return next();
+   res.type('webp');
+   res.setHeader('Cache-Control','public, max-age=0, must-revalidate');
+   res.setHeader('ETag','\"'+basename(file)+'\"'); // generation-specific validator
+   res.setHeader('X-Content-Type-Options','nosniff');
+   res.sendFile(file,{cacheControl:false,dotfiles:'allow',lastModified:false},(error:any)=>{
+    if(error&&!res.headersSent){res.removeHeader('ETag');res.removeHeader('Cache-Control');res.removeHeader('Content-Type');next();}
+    else if(error)res.destroy(error);
+   });
+  }).catch(()=>next());
+ });
+ serveRaster('/uploads/products/',productImageRoots);
+ serveRaster('/uploads/categories/',[new CategoryImageStorage().root]);
  const contentFolder = [resolve(__dirname,'../../uploads/content'),resolve(__dirname,'../uploads/content')].find(existsSync);
- if(contentFolder)app.useStaticAssets(contentFolder,{prefix:'/uploads/content/',maxAge:0});
+ if(contentFolder)serveRaster('/uploads/content/',[contentFolder],(res)=>res.setHeader('Cache-Control','public, max-age=0, must-revalidate'));
  // One supported API for both root startup and the workspace. Root startup also
  // serves the built storefront without handing API or upload errors to the SPA.
  if(process.argv.includes('--serve-storefront')){
@@ -122,10 +160,20 @@ async function bootstrap(){
  app.enableShutdownHooks();
  const config=new DocumentBuilder().setTitle('DOP Mart API').setVersion('18.0.0').addBearerAuth().build();
  if(process.env.NODE_ENV!=='production'||process.env.ENABLE_SWAGGER==='true')SwaggerModule.setup('docs',app,SwaggerModule.createDocument(app,config));
- const server = await app.listen(Number(process.env.PORT||3000),'0.0.0.0');
+ const host=process.env.API_HOST?.trim() || (process.env.NODE_ENV!=='production' && process.env.DOP_DEV_LAN!=='0'?'0.0.0.0':'127.0.0.1');
+ const server = await app.listen(Number(process.env.PORT||3000),host);
  server.once('close', () => writeLimiter.close());
  server.keepAliveTimeout = 65_000;
  server.headersTimeout = 66_000;
  server.requestTimeout = 60_000;
+ if(process.env.NODE_ENV==='production' && process.env.API_METRICS_LOG!=='false'){
+  const timer=setInterval(()=>{const data=metrics.drain();if(Object.keys(data).length)console.log('[DOP Mart API metrics] '+JSON.stringify(data));},60_000);
+  timer.unref?.();server.once('close',()=>clearInterval(timer));
+ }
+ }catch(error){
+  closeRateLimiter?.();
+  await app.close().catch(()=>{});
+  throw error;
+ }
 }
-bootstrap().catch(e=>{console.error(e);process.exitCode=1});
+bootstrap().catch(()=>{console.error('[DOP Mart] API startup failed. Check database readiness, API configuration and port.');process.exitCode=1});

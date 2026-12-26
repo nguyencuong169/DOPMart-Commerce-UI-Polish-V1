@@ -1,6 +1,7 @@
 import { createHmac } from 'node:crypto';
-import { BadRequestException, Body, ConflictException, Controller, Get, Header, Headers, NotFoundException, HttpException, HttpStatus, Param, Patch, Post, Req, Res, UnauthorizedException, UploadedFile, UseGuards, UseInterceptors, Query } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, Get, Header, Headers, NotFoundException, HttpException, HttpStatus, Param, Patch, Post, Req, Res, UnauthorizedException, UploadedFile, UseGuards, UseInterceptors, Query, Injectable, CanActivate, ExecutionContext } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { imageUploadOptions, UploadConcurrencyInterceptor } from './upload-protection';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from './prisma.service';
 import { digest } from './security';
@@ -58,6 +59,21 @@ function commentView(row: Prisma.ClassifiedCommentGetPayload<{ select: ReturnTyp
     id: row.id, author: row.author.name, mentionRef: mentionRef(row.postId, row.authorId), own: row.authorId === actor, body: row.body, created: row.createdAt.getTime(),
     parentId: row.parentId, likeCount: row._count.likes, liked: row.likes.length > 0,
   };
+}
+
+@Injectable()
+class ClassifiedUploadGuard implements CanActivate {
+  constructor(private readonly db: PrismaService) {}
+  async canActivate(context: ExecutionContext) {
+    const req=context.switchToHttp().getRequest();
+    const header=req.headers.authorization;
+    if (typeof header!=='string'||!header.startsWith('Bearer ')||header.length>200) throw new UnauthorizedException();
+    const session=await this.db.customerSession.findUnique({where:{hash:digest(header.slice(7))}});
+    if(!session||session.expiresAt<=new Date())throw new UnauthorizedException();
+    if(!await this.db.classifiedPost.findFirst({where:{id:req.params.id,ownerId:session.customerId,deletedAt:null},select:{id:true}}))throw new NotFoundException('Listing not found');
+    req.uploadActor=session.customerId;
+    return true;
+  }
 }
 
 @Controller('commerce/classifieds')
@@ -167,7 +183,8 @@ export class ClassifiedsController {
 
   // Photos. Upload one file at a time; the poster can add up to four and remove any of them.
   @Post(':id/images')
-  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: CLASSIFIED_IMAGE_MAX_BYTES, files: 1 } }))
+  @UseGuards(ClassifiedUploadGuard)
+  @UseInterceptors(UploadConcurrencyInterceptor, FileInterceptor('file', imageUploadOptions(CLASSIFIED_IMAGE_MAX_BYTES)))
   async addImage(@Headers('authorization') header: string, @Param('id') postId: string, @UploadedFile() file?: { buffer: Buffer }, @Query('replace') replaceId?: unknown) {
     const actor = await this.actor(header), now = new Date();
     if (!file?.buffer) throw new BadRequestException('Image required');

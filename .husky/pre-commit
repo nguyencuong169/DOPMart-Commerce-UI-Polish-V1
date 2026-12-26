@@ -1,6 +1,3 @@
-#!/usr/bin/env sh
-. "$(dirname -- "$0")/_/husky.sh"
-
 echo "🔍 Kiểm tra đồng bộ Graphify..."
 
 # Luôn chạy từ repo root, không phụ thuộc vào thư mục hiện tại

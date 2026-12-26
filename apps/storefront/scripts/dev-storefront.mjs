@@ -1,3 +1,4 @@
+import { devServerSecurity, isTrustedDevHost } from "../../dev-server-security.mjs";
 import { createServer as createHttpServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -28,6 +29,7 @@ try {
 const main = servers.v1.config.server;
 server.on("request", async (req, res) => {
   try {
+    if (!isTrustedDevHost(req.headers.host, devServerSecurity())) { res.writeHead(403); res.end("Untrusted development host"); return; }
     const assets = /^\/__storefront\/(v1|v2|v3)\//.exec(req.url ?? '');
     if (assets) return servers[assets[1]].middlewares(req, res);
     const target = storefrontDocument(req);
@@ -59,6 +61,6 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
     await cleanup();
   });
 }
-server.listen(main.port ?? 5173, typeof main.host === 'string' ? main.host : '0.0.0.0', () => {
+server.listen(main.port ?? 5173, typeof main.host === 'string' ? main.host : '127.0.0.1', () => {
   console.log('DOP Mart Storefront (V1/V2/V3): http://localhost:' + server.address().port);
 });

@@ -99,12 +99,12 @@ test('empty search dims the categories without hiding them, and the results area
   expect(frame).toEqual({ background: 'rgba(0, 0, 0, 0)', border: '0px', shadow: 'none' });
 });
 
-test('the sold-out band says what happened in one line and keeps a readable size', async ({ page }) => {
+test('the V1 sold-out notice says what happened and keeps a readable size', async ({ page }) => {
   await page.goto('/products');
-  const band = page.locator('#catalog-view .commerce-stock-ribbon');
+  const band = page.locator('#catalog-view .commerce-stock-notice');
   await expect(band).toHaveCount(1);
   await expect(band).toContainText('Hết hàng');
   await expect(band).not.toContainText('DOP Mart ·');
-  const sizes = await band.locator('strong, span').evaluateAll(nodes => nodes.map(n => parseFloat(getComputedStyle(n).fontSize)));
+  const sizes = await band.locator('.commerce-stock-notice__text strong, .commerce-stock-notice__text > span:not(.sr-only)').evaluateAll(nodes => nodes.map(n => parseFloat(getComputedStyle(n).fontSize)));
   expect(Math.min(...sizes)).toBeGreaterThanOrEqual(12);
 });

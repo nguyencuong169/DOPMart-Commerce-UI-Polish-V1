@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 const owner='qa-recovery';
 const marker='dopmart.checkout.pending.v1.'+owner;
-const product={id:'sku-07617',name:'Red Bull Extra QA',price:12500,unit:'Lon',category:'drinks',
+const product={id:'sku-07617',name:'Red Bull Extra QA',brand:'Red Bull',price:12500,unit:'Lon',category:'drinks',
   imagePath:'uploads/products/sku-07617/packshot.webp',active:true,inventory:{quantity:45,availableQuantity:45},
   units:[{id:'single',name:'Lon',multiplier:1,price:12500,isDefault:true},{id:'pack',name:'Lốc 6 lon',multiplier:6,price:70700}]};
 const line={productId:product.id,unitId:'single',unitName:'Lon',unitMultiplier:1,unitPrice:12500,quantity:4,availableUnitStock:45,product};

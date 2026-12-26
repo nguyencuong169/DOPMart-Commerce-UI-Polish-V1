@@ -5,6 +5,7 @@ import { RouterLink, useRouter } from 'vue-router';
 import HeroBanner from '../components/home/HeroBanner.vue';
 import EmptyState from '../components/common/EmptyState.vue';
 import ProductArtworkImage from '../components/common/ProductArtworkImage.vue';
+import { PRODUCT_CARD_SIZES } from '../../../product-artwork-variants';
 import StageCard from './StageCard.vue';
 import StageMood from './StageMood.vue';
 import MotionTrack from './MotionTrack.vue';
@@ -247,7 +248,7 @@ onBeforeUnmount(() => {
             <RouterLink class="v2-act v2-group-join" :to="{name:'group-orders',hash:'#v2-group-join'}">Nhập mã nhóm</RouterLink>
           </div>
         </div>
-        <div class="v2-ensemble"><div v-for="(step,i) in groupSteps" :key="step.title" data-v2-tone="pack" :style="groupTones[i]"><span class="v2-ensemble-slot"><ProductArtworkImage v-if="groupPacks[i]" :product="groupPacks[i]" alt=""/></span><strong>{{ step.title }}</strong><small>{{ step.note }}</small></div></div>
+        <div class="v2-ensemble"><div v-for="(step,i) in groupSteps" :key="step.title" data-v2-tone="pack" :style="groupTones[i]"><span class="v2-ensemble-slot"><ProductArtworkImage v-if="groupPacks[i]" :product="groupPacks[i]" alt="" :responsive-sizes="PRODUCT_CARD_SIZES"/></span><strong>{{ step.title }}</strong><small>{{ step.note }}</small></div></div>
       </div>
     </section>
     <section class="v2-shelf v2-shops" :class="{'v3-shops-quiet': storesEmpty}" aria-labelledby="v2-shops-heading">

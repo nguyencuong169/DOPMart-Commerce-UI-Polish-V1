@@ -228,7 +228,7 @@ CREATE TABLE "StockReceiptItem" (
   CONSTRAINT "StockReceiptItem_receiptId_productId_key" UNIQUE ("receiptId", "productId")
 );
 
--- BEGIN ORDER_COST_ADJUSTMENT_ADDITIVE_DDL
+-- BEGIN ORDER_COST_ADJUSTMENT_DDL
 CREATE TABLE "OrderCostAdjustment" (
   "id" TEXT PRIMARY KEY,
   "receiptItemId" TEXT NOT NULL REFERENCES "StockReceiptItem"("id") ON UPDATE CASCADE ON DELETE RESTRICT,
@@ -242,7 +242,7 @@ CREATE TABLE "OrderCostAdjustment" (
 );
 CREATE INDEX "OrderCostAdjustment_orderItemId_idx" ON "OrderCostAdjustment" ("orderItemId");
 CREATE INDEX "OrderCostAdjustment_receiptItemId_idx" ON "OrderCostAdjustment" ("receiptItemId");
--- END ORDER_COST_ADJUSTMENT_ADDITIVE_DDL
+-- END ORDER_COST_ADJUSTMENT_DDL
 
 CREATE TABLE "StockMovement" (
   "id" TEXT PRIMARY KEY,

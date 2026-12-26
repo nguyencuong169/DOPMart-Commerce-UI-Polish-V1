@@ -1,13 +1,20 @@
 import { defineConfig, type Plugin } from 'vite'
 import vue from '@vitejs/plugin-vue'
+import { devServerSecurity, frontendSharedFiles, importWorkbookFiles } from '../../apps/dev-server-security.mjs'
+import { fileURLToPath } from 'node:url'
+import { resolve } from 'node:path'
+import { cpSync } from 'node:fs'
 import { devApiProxy } from '../../apps/dev-api-proxy'
 
 // Fail fast rather than silently taking an adjacent app's port.
+const app = fileURLToPath(new URL('.', import.meta.url))
+const shared = resolve(app, '../../apps')
 const localServer = {
-  host: '0.0.0.0',
+  ...devServerSecurity(),
   port: 5175,
   strictPort: true,
   proxy: devApiProxy,
+  fs: { allow: [app, resolve(shared, '../node_modules'), resolve(shared, 'storefront/src'), ...importWorkbookFiles(shared), resolve(shared, 'api/src/sale-unit.ts'), ...frontendSharedFiles(shared)] },
 }
 
 // Old bookmarks must lead to V43 routes, never to the retired storefront bundle.
@@ -40,14 +47,22 @@ function liveHistory(): Plugin {
  return {name:'dop-v43-native-history',configureServer:install,configurePreviewServer:install}
 }
 
-export default defineConfig({
+// Opt-in artifact with no raw design downloads. QA/default build remains unchanged.
+function publicReleaseAssets(): Plugin {
+ return { name: 'public-release-assets', apply:'build', writeBundle(options) {
+  const target = options.dir || resolve(app,'dist-public')
+  for (const file of ['OFL.txt','robots.txt','danh-muc']) cpSync(resolve(app,'public',file), resolve(target,file), { recursive: true })
+ } }
+}
+export default defineConfig(({mode}) => ({
   base: './',
   // Reused Storefront controls need a compile-time design discriminator.
   // V43 deliberately retains its native styling/interaction branches.
   define: { __STOREFRONT_DESIGN__: JSON.stringify('v43') },
-  plugins: [liveHistory(), vue()],
+  ...(mode === 'public-release' ? { publicDir: false } : {}),
+  plugins: [liveHistory(), vue(), ...(mode === 'public-release' ? [publicReleaseAssets()] : [])],
   resolve: { dedupe: ['vue'] },
   server: localServer,
   preview: localServer,
-  build: { rollupOptions: { output: { manualChunks: { motion: ['gsap','gsap/ScrollTrigger'], framework: ['vue','pinia','vue-router'] } } } },
-})
+  build: { sourcemap:false, ...(mode === 'public-release' ? {outDir:'dist-public'} : {}), rollupOptions: { output: { manualChunks: { motion: ['gsap','gsap/ScrollTrigger'], framework: ['vue','pinia','vue-router'] } } } },
+}))

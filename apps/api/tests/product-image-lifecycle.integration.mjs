@@ -73,10 +73,14 @@ async function upload(relative){
  const form=new FormData();
  form.append('file',new Blob([bytes],{type:'image/webp'}),'qa.webp');
  const result=await call(imageURL,{method:'POST',body:form,token});
- const response=await call('/'+result.imagePath,{raw:true});
- assert.equal(response.headers.get('content-type'),'image/webp');
- assert.equal(response.headers.get('cache-control'),'no-store');
- assert.deepEqual(Buffer.from(await response.arrayBuffer()),bytes);
+ // Independent unauthenticated shopper requests the same URL after each
+ // authenticated upload. Width hints must not reuse earlier mutable bytes.
+ for (const suffix of ['', '?w=320', '?w=640']) {
+   const response=await call('/'+result.imagePath+suffix,{raw:true});
+   assert.equal(response.headers.get('content-type'),'image/webp');
+   assert.equal(response.headers.get('cache-control'),'no-store');
+   assert.deepEqual(Buffer.from(await response.arrayBuffer()),bytes);
+ }
  return result.imagePath;
 }
 await checkThumbnail(null);
@@ -95,9 +99,11 @@ pngForm.append('file',new Blob([Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQ
 const pngPath=(await call(imageURL,{method:'POST',body:pngForm,token})).imagePath;
 assert.equal(pngPath,first.replace(/\.webp$/,'.png'));
 await call('/'+first,{status:404});
+await call('/'+first+'?w=320',{status:404});
 assert.equal((await call('/'+pngPath,{raw:true})).headers.get('content-type'),'image/png');
 assert.equal(await upload('sku-00362/box.webp'),second);
 await call('/'+pngPath,{status:404});
+await call('/'+pngPath+'?w=640',{status:404});
 await checkThumbnail(second);
 // A different SKU's non-default unit still references this upload.
 await call('/api/admin/products/'+sibling,{

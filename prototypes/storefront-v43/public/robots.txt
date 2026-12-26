@@ -1,0 +1,4 @@
+# DOP Mart is an employee-oriented shop. This is a voluntary crawler advisory,
+# not an authentication or security boundary.
+User-agent: *
+Disallow: /

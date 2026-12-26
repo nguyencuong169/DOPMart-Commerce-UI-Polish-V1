@@ -3,6 +3,7 @@ import { mkdir, writeFile, unlink, rename, lstat, realpath, readFile } from 'nod
 import { dirname, resolve, sep } from 'node:path';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
+import { generateProductThumbnails, removeProductThumbnails } from './product-thumbnails.ts';
 
 const MAX_BYTES = 5 * 1024 * 1024;
 
@@ -70,7 +71,9 @@ export class ProductImageStorage {
     const folder = await this.writableFolder(folderKey);
     const filename = randomUUID() + '.' + image.extension;
     await this.writeAtomically(resolve(folder,filename),buffer);
-    return 'uploads/products/' + folderKey + '/' + filename;
+    const relative=folderKey+'/'+filename;
+    await generateProductThumbnails(this.root,relative).catch(()=>{});
+    return 'uploads/products/' + relative;
   }
 
   async withProductLock<T>(id: string, work: () => Promise<T>): Promise<T> {
@@ -194,6 +197,7 @@ export class ProductImageStorage {
     if (!rootReal || rootReal === bundledReal || rootReal.startsWith(bundledReal + sep)) return;
     const target = await this.safeFile(path);
     if (!target) return;
+    await removeProductThumbnails(this.root,target.slice(this.root.length+1).split(sep).join('/')).catch(()=>{});
     await unlink(target).catch(error => {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
     });

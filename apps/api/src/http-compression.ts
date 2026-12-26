@@ -2,9 +2,12 @@ import { gzip } from 'node:zlib';
 
 const COMPRESSIBLE_TYPE = /^(?:text\/(?!event-stream\b)[^;]+|application\/(?:json|javascript|xml|xhtml\+xml|manifest\+json)|image\/svg\+xml)(?:\s*;|$)/i;
 const MIN_COMPRESS_BYTES = 1024;
+const MAX_COMPRESS_BYTES = 2 * 1024 * 1024;
+const MAX_ACTIVE_COMPRESSIONS = 8;
 
 type ExpressLikeReq = {
  method?: string;
+ path?: string;
  headers?: Record<string, string | string[] | undefined>;
 };
 type ExpressLikeRes = {
@@ -49,11 +52,21 @@ function appendVaryAcceptEncoding(res: ExpressLikeRes) {
  }
 }
 
+// The UI selector is not an authentication credential. Only accept its exact
+// harmless value on known anonymous catalog routes; every other cookie fails closed.
+function hasSensitiveCookies(req: ExpressLikeReq): boolean {
+ const cookies = header(req,'cookie').trim();
+ if (!cookies) return false;
+ if (!/^\/api\/(?:products(?:\/[^/]+)?|categories)\/?$/i.test(req.path ?? '')) return true;
+ return !/^dop_storefront_ui=v[123]$/.test(cookies);
+}
+
 /** Compress buffered public reads only: no authenticated payloads, Range, SSE
  * streams or responses explicitly forbidding transformation. */
 export function httpCompression() {
+ let active = 0;
  return (req: ExpressLikeReq, res: ExpressLikeRes, next: () => void) => {
-  if (req.method !== 'GET' || header(req,'range') || header(req,'authorization') || header(req,'cookie') ||
+  if (req.method !== 'GET' || header(req,'range') || header(req,'authorization') || hasSensitiveCookies(req) ||
       /\bno-transform\b/i.test(header(req,'cache-control')) || typeof res.send !== 'function') {
    next();
    return;
@@ -66,10 +79,12 @@ export function httpCompression() {
     return originalSend(body);
    }
    const buf = Buffer.isBuffer(body) ? body : typeof body === 'string' ? Buffer.from(body, 'utf8') : null;
-   if (!buf || buf.length < MIN_COMPRESS_BYTES) return originalSend(body);
+   if (!buf || buf.length < MIN_COMPRESS_BYTES || buf.length > MAX_COMPRESS_BYTES) return originalSend(body);
    appendVaryAcceptEncoding(res);
-   if (!acceptsGzip(req)) return originalSend(body);
-   gzip(buf, { level: 6 }, (err, compressed) => {
+   if (!acceptsGzip(req) || active >= MAX_ACTIVE_COMPRESSIONS) return originalSend(body);
+   active++;
+   gzip(buf, { level: 4 }, (err, compressed) => {
+    active--;
     if (res.destroyed || res.headersSent) return;
     if (err || compressed.length >= buf.length) { originalSend(body); return; }
     res.setHeader('Content-Encoding', 'gzip');

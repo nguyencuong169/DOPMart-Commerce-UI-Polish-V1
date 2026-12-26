@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { defineConfig, type Plugin } from "vite";
 import vue from "@vitejs/plugin-vue";
 import tailwindcss from "@tailwindcss/vite";
+import { devServerSecurity, frontendSharedFiles, importWorkbookFiles } from "../dev-server-security.mjs";
 import { devApiProxy } from "../dev-api-proxy";
 import { storefrontModuleId, storefrontSfcPath } from "./storefront-style-paths";
 import { enableStorefrontSwitch, sendStorefrontDocument, storefrontDocument } from "./scripts/storefront-documents.mjs";
@@ -90,18 +91,17 @@ export default defineConfig(({ mode }) => {
     '@storefront-pack-tone': path.resolve(__dirname, design === 'v3' ? 'src/design-v3/packTone.ts' : 'src/utils/inactivePackTone.ts'),
     '@storefront-stage': path.resolve(__dirname, stage),
   } },
-  build: { outDir: dual ? 'dist-dual' : 'dist' + suffix, assetsDir: 'assets' + suffix, manifest: true },
+  build: { outDir: dual ? 'dist-dual' : 'dist' + suffix, assetsDir: 'assets' + suffix, manifest: true, sourcemap: false },
   plugins: [...(design === 'v1' ? [] : [isolateComponentStyles(design)]), vue(), tailwindcss(), assertDesignBoundary(design), ...(dual ? [dualStorefrontPreview()] : [])],
-  preview: { proxy: devApiProxy, strictPort: true },
+  preview: { ...devServerSecurity(), proxy: devApiProxy, strictPort: true },
   server: {
-    host: "0.0.0.0",
+    ...devServerSecurity(),
     port: Number(process.env.STOREFRONT_PORT || process.env.VITE_PORT || 5173),
     strictPort: true,
-    allowedHosts: true,
     proxy: devApiProxy,
     hmr: false,
     fs: {
-      allow: [repoRoot],
+      allow: [__dirname, path.join(repoRoot, "node_modules"), ...importWorkbookFiles(path.join(repoRoot, "apps")), ...frontendSharedFiles(path.join(repoRoot, "apps"))],
     },
   },
   };

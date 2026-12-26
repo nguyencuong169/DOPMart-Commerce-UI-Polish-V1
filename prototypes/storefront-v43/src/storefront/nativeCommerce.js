@@ -30,6 +30,7 @@ import NotificationPreferences from '../components/NotificationPreferences.vue'
 import CustomerWorkspace from '../components/CustomerWorkspace.vue'
 import { customerSections } from './routes'
 import OrderHistory from '../components/OrderHistory.vue'
+import { defaultOrderHistoryFilters, exactOrderPath, orderHistoryPath, ORDER_HISTORY_SIZE } from '../domain/orderHistory'
 import WishlistPanel from '../components/WishlistPanel.vue'
 import { planRebuy } from '../domain/rebuy'
 import ItemPhoto from '../components/ItemPhoto.vue'
@@ -1419,7 +1420,7 @@ export function createNativeCommerce({api,panel,go,registerSellerLeave,deferSell
     void nextTick(reviewAgain)
    }else drawDetail()
    startOrderWatch(current,async alive=>{
-    const orders=await api.account('/orders')
+    const orders=await api.account(exactOrderPath('id',o.id))
     const next=orders.find(x=>x.id===o.id)
     if(alive()&&next)order.value=next
     return ongoingOrder(next?.status)?[next.groupOrder?.id].filter(Boolean):[]
@@ -1445,9 +1446,11 @@ export function createNativeCommerce({api,panel,go,registerSellerLeave,deferSell
   return requireUser(()=>sequence('orders',async current=>{
    const owner=api.token()
    try{
-    const [list]=await Promise.all([api.account('/orders'),restoreShopping()])
+    const receipt=orderId?null:pendingReceipt()
+    const exact=orderId?exactOrderPath('id',orderId):receipt?exactOrderPath('checkoutKey',receipt):null
+    const [matches]=await Promise.all([exact?api.account(exact):Promise.resolve([]),restoreShopping()])
     if(!current()||api.token()!==owner)return
-    const recovered=orderId?null:list.find(row=>row.checkoutKey&&row.checkoutKey===pendingReceipt())
+    const recovered=receipt?matches.find(row=>row.checkoutKey===receipt):null
     if(recovered){
      await refreshCount()
      if(!current())return
@@ -1455,32 +1458,61 @@ export function createNativeCommerce({api,panel,go,registerSellerLeave,deferSell
      return showOrder(recovered,true)
     }
     if(typeof orderId==='string'&&orderId){
-     const selected=list.find(x=>x.id===orderId)
+     const selected=matches.find(x=>x.id===orderId)
      if(selected)return showOrder(selected,false,rebuy)
      return customerPage('orders','Không tìm thấy đơn',emptyState('orders','Đơn không có trong tài khoản này','Về danh sách để chọn đơn khác.'),action('orders','Về danh sách đơn','main'),'orders',{layer:'order',hash:'don-hang/'+esc(orderId)})
     }
     const token=api.token()
     if(orderFilterOwner!==token){orderFilterOwner=token;orderFilters=null}
     if(initialFilter==='active'&&orderFilters?.filter!=='active')orderFilters=null
+    orderFilters??=defaultOrderHistoryFilters(initialFilter)
     const listOptions=history.state?.dopPanel?.layer==='account'||history.state?.dopPanel?.parent==='account'?{localBack:()=>history.back(),localBackLabel:'Về tài khoản'}:{}
-    const items=shallowRef(list)
-    // A member may see the active shared shipment in this view, not the host's private order record.
-    // Keep its terminal update until leaving this view; on reopen only the host has order history.
+    const items=shallowRef([]),total=ref(0),allCount=ref(0),activeCount=ref(0),loading=ref(true),failed=ref(false),resolvedPage=ref(orderFilters.page)
     const shared=shallowRef(shoppingSnapshot.value?.isMember&&!shoppingSnapshot.value.isOwner&&!isGroupFinished(shoppingSnapshot.value)?shoppingSnapshot.value:null)
     const watched=()=>[...new Set([
      shared.value&&!isGroupFinished(shared.value)?shared.value.id:null,
      ...items.value.filter(o=>ongoingOrder(o.status)).map(o=>o.groupOrder?.id),
     ].filter(Boolean))]
+    const alive=()=>current()&&api.token()===owner
+    let generation=0,timer,watcher
+    const fetchPage=async(filters,request)=>{
+     let data=await api.account(orderHistoryPath(filters))
+     const page=Math.max(1,Math.min(filters.page,Math.ceil(data.total/ORDER_HISTORY_SIZE)))
+     if(page!==filters.page&&alive()&&request===generation){
+      filters={...filters,page};data=await api.account(orderHistoryPath(filters))
+     }
+     if(alive()&&request===generation){
+      items.value=data.items;total.value=data.total;allCount.value=data.counts.all;activeCount.value=data.activeCount
+      orderFilters=filters;loading.value=false;failed.value=false;resolvedPage.value=filters.page
+      watcher?.setGroups(watched())
+     }
+    }
+    const load=(filters,delay=0)=>{
+     clearTimeout(timer);orderFilters=filters;loading.value=true;failed.value=false
+     const request=++generation
+     timer=setTimeout(()=>{if(!alive())return;void fetchPage(filters,request).catch(e=>{
+      if(!alive()||request!==generation)return
+      if(e.status===401){api.expire(owner);void orders();return}
+      loading.value=false;failed.value=true
+     })},delay)
+    }
+    const changeFilters=value=>{
+     if(JSON.stringify(orderFilters)===JSON.stringify(value))return
+     load(value,value.search!==orderFilters.search?250:0)
+    }
     const Body=()=>stack([
      shared.value?sharedGroupRow(shared.value):null,
-     h(OrderHistory,{orders:items.value,initialFilter,previous:orderFilters,onFilter:value=>{orderFilters=value},onOpen:showOrder,onRebuy:order=>showOrder(order,false,true),onCopy:id=>copy(id)}),
+     h(OrderHistory,{orders:items.value,total:total.value,allCount:allCount.value,activeCount:activeCount.value,loading:loading.value,failed:failed.value,resolvedPage:resolvedPage.value,initialFilter,previous:orderFilters,onFilter:changeFilters,onRetry:()=>load(orderFilters),onOpen:showOrder,onRebuy:order=>showOrder(order,false,true),onCopy:id=>copy(id)}),
+     !loading.value&&!failed.value&&!allCount.value?action('browse','Xem sản phẩm','light'):null,
     ])
-    customerPage('orders','Đơn của tôi',h(Body),list.length?null:action('browse','Xem sản phẩm','light'),'',{...listOptions,hash:'don-hang'+(initialFilter==='active'?'?trang-thai=dang-xu-ly':'')})
-    startOrderWatch(current,async alive=>{
-     const [next,nextShared]=await Promise.all([api.account('/orders'),refreshSharedGroup(shared.value,alive)])
-     if(alive()){items.value=next;shared.value=nextShared}
+    customerPage('orders','Đơn của tôi',h(Body),null,'',{...listOptions,hash:'don-hang'+(initialFilter==='active'?'?trang-thai=dang-xu-ly':'')})
+    load(orderFilters)
+    watcher=startOrderWatch(current,async stillAlive=>{
+     const request=generation
+     const [nextShared]=await Promise.all([refreshSharedGroup(shared.value,stillAlive),!loading.value&&!failed.value?fetchPage({...orderFilters},request):null])
+     if(stillAlive())shared.value=nextShared
      return watched()
-    }).setGroups(watched())
+    });watcher.setGroups(watched())
    }catch(e){if(current()&&api.token()===owner){
     if(e.status===401){api.expire(owner);return orders(orderId,initialFilter,rebuy)}
     customerPage('orders',orderId?'Chi tiết đơn':'Đơn của tôi',notice(e,()=>orders(orderId,initialFilter,rebuy)),null,orderId?'orders':'account-back',orderId?{layer:'order',hash:'don-hang/'+esc(orderId)}:{})
@@ -1732,17 +1764,20 @@ export function createNativeCommerce({api,panel,go,registerSellerLeave,deferSell
      return list.length?h('section',{class:'stack customer-discovery-card','aria-label':'Đã xem gần đây'},[
       h('div',{class:'customer-discovery-head'},[h('h3','Đã xem gần đây'),button('Xóa lịch sử xem',()=>{clearRecentViews(sessionStorage);viewed.value=[]})]),...productRows(list),
      ]):null}
-    const orderState=ref('loading'),addressCount=ref(null),voucherCount=ref(null)
+    const orderState=ref('loading'),addressCount=ref(null),voucherCount=ref(null),activeOrder=shallowRef(null),deliveredOrder=shallowRef(null),activeOrderCount=ref(null)
     const loadOverviewOrders=async()=>{
      orderState.value='loading'
-     try{const list=await api.account('/orders');if(current()&&api.token()===owner){recentOrders.value=list;orderState.value='ready'}}
+     try{
+      const [recent,active,delivered]=await Promise.all([api.account(orderHistoryPath(defaultOrderHistoryFilters(),3)),api.account(orderHistoryPath(defaultOrderHistoryFilters('active'),1,false)),api.account(orderHistoryPath(defaultOrderHistoryFilters('delivered'),1,false))])
+      if(current()&&api.token()===owner){recentOrders.value=recent.items;activeOrder.value=active[0]??null;deliveredOrder.value=delivered[0]??null;activeOrderCount.value=recent.activeCount;orderState.value='ready'}
+     }
      catch{if(current())orderState.value='error'}
     }
     const OverviewOrders=()=>{
-     const active=recentOrders.value.find(order=>ongoingOrder(order.status))
-     const delivered=recentOrders.value.find(order=>normalizeOrderStatus(order.status).key==='delivered')
+     const active=activeOrder.value
+     const delivered=deliveredOrder.value
      const stats=[
-      ['Đơn đang xử lý',orderState.value==='ready'?recentOrders.value.filter(order=>ongoingOrder(order.status)).length:null,()=>orders(undefined,'active')],
+      ['Đơn đang xử lý',orderState.value==='ready'?activeOrderCount.value:null,()=>orders(undefined,'active')],
       ['Món yêu thích',discover.value?.wishlist.length,()=>account('wishlist')],
       ['Địa chỉ đã lưu',addressCount.value,()=>account('addresses')],['Mã đã lưu',voucherCount.value,()=>account('wallet')],
      ]

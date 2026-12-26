@@ -1,30 +1,47 @@
 import { Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
-import { PrismaClient } from '@prisma/client';
+import { Prisma, PrismaClient } from '@prisma/client';
+import { DatabaseReadiness, missingSchemaColumns } from './database-readiness';
 
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
+  private readonly readiness = new DatabaseReadiness(async()=>{
+    await this.$queryRaw`SELECT 1`;
+    if (!this.schemaReady) throw new Error('Schema not validated');
+  });
+  private schemaReady = false;
+
   async onModuleInit(): Promise<void> {
     try {
       await this.$connect();
-      // Report the database Prisma actually opened, not the saved profile.
-      // Schema checks are read-only and do not auto-migrate a live database.
-      try {
-        const [state] = await this.$queryRaw<{ database: string; schema: string; created_at: boolean }[]>`
-          SELECT current_database() AS database, current_schema() AS schema,
-            EXISTS (SELECT 1 FROM information_schema.columns
-              WHERE table_schema=current_schema() AND table_name='Product' AND column_name='createdAt') AS created_at
-        `;
-        if (state) {
-          console.log(`[DOP Mart] PostgreSQL: ${state.database} / ${state.schema}`);
-          if (!state.created_at) console.warn('[DOP Mart] Product.createdAt thiếu trong DB đang kết nối. Chạy npm run db:status để kiểm tra DATABASE_URL; không reset DB khi chưa xác nhận.');
-        }
-      } catch {
-        console.warn('[DOP Mart] Không kiểm chứng được schema catalog lúc khởi động.');
+      const [state] = await this.$queryRaw<{database:string;schema:string}[]>`SELECT current_database() AS database, current_schema() AS schema`;
+      const actual = await this.$queryRaw<{table_name:string;column_name:string}[]>`
+        SELECT table_name,column_name FROM information_schema.columns WHERE table_schema=current_schema()
+      `;
+      // Prisma relation fields are not physical columns. Include every scalar
+      // and enum (even nullable), respecting explicit @map / @@map names.
+      const expected = Prisma.dmmf.datamodel.models.map(model=>({
+        table: model.dbName ?? model.name,
+        columns: model.fields.filter(field=>field.kind !== 'object').map(field=>field.dbName ?? field.name),
+      }));
+      const missing = missingSchemaColumns(expected,actual);
+      if (state) console.log(`[DOP Mart] PostgreSQL: ${state.database} / ${state.schema}`);
+      if (missing.length) {
+        console.warn('[DOP Mart] Schema chưa đồng bộ: '+missing.length+' cột cần kiểm tra. Chạy db:status, không reset DB.');
+        throw new Error('Database schema is not ready');
       }
-    } catch (error) {
-      console.warn('[AI Studio] PostgreSQL is not connected — Prisma running in degraded mode:', error instanceof Error ? error.message : String(error));
+      this.schemaReady = true;
+    } catch {
+      this.schemaReady = false;
+      // No raw Prisma/URL errors in startup logs. Production must fail closed.
+      if (process.env.NODE_ENV === 'production') {
+        await this.$disconnect().catch(()=>undefined);
+        throw new Error('[DOP Mart] Production database unavailable or schema mismatch. Verify db:status.');
+      }
+      console.warn('[DOP Mart] Database unavailable or schema mismatch; readiness disabled.');
     }
   }
+
+  isReady():Promise<boolean> {return this.readiness.get();}
 
   async onModuleDestroy(): Promise<void> {
     await this.$disconnect().catch(() => undefined);

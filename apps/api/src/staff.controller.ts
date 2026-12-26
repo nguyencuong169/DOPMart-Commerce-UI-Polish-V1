@@ -1,7 +1,7 @@
-import {Controller,Get,Post,Patch,Body,Param,Req,UseGuards,BadRequestException,ConflictException,NotFoundException} from '@nestjs/common';
+import {Controller,Get,Post,Patch,Body,Param,Req,UseGuards,BadRequestException,ConflictException,NotFoundException,HttpException,HttpStatus} from '@nestjs/common';
 import {PrismaService} from './prisma.service';
 import {StaffGuard,RequireRoles} from './auth';
-import {hashPassword,roles} from './security';
+import {hashPasswordAsync,PasswordWorkBusy,roles} from './security';
 const select={id:true,email:true,name:true,role:true,active:true} as const;
 
 type StaffAccess = { role: string; active: boolean };
@@ -20,7 +20,7 @@ export class StaffController {
  @Get() list(){return this.db.staff.findMany({select,orderBy:{email:'asc'}});}
  @Post() async create(@Body() b:any,@Req() req:any){
   if(typeof b?.email!=='string'||b.email.length>254||!/^\S+@\S+\.\S+$/.test(b.email)||typeof b.name!=='string'||!b.name.trim()||b.name.length>120||!roles.some(r=>r===b.role)||typeof b.password!=='string'||b.password.length<12||b.password.length>256)throw new BadRequestException('Invalid staff');
-  try{return await this.db.$transaction(async tx=>{const row=await tx.staff.create({data:{email:b.email.trim().toLowerCase(),name:b.name.trim(),role:b.role,active:true,passwordHash:hashPassword(b.password)},select});await tx.auditLog.create({data:{staffId:req.staff.id,action:'STAFF_CREATE:'+row.id}});return row;});}catch(e:any){if(e.code==='P2002')throw new ConflictException('Email exists');throw e;}
+  try{const passwordHash=await hashPasswordAsync(b.password);return await this.db.$transaction(async tx=>{const row=await tx.staff.create({data:{email:b.email.trim().toLowerCase(),name:b.name.trim(),role:b.role,active:true,passwordHash},select});await tx.auditLog.create({data:{staffId:req.staff.id,action:'STAFF_CREATE:'+row.id}});return row;});}catch(e:any){if(e instanceof PasswordWorkBusy)throw new HttpException({code:'RATE_LIMITED',message:'Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.'},HttpStatus.TOO_MANY_REQUESTS);if(e.code==='P2002')throw new ConflictException('Email exists');throw e;}
  }
  @Get(':id') async detail(@Param('id') id: string) {
   const row = await this.db.staff.findUnique({ where: { id }, select });

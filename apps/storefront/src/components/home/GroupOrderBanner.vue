@@ -6,6 +6,7 @@ import * as customer from '../../services/customer';
 import { actions } from '../../runtime/storefront';
 import { products } from '../../stores/catalog';
 import { getProductArtwork } from '../../utils/productArtwork';
+import { productThumbnailSrcset } from '../../../../product-artwork-variants';
 import { smallestHomeUnit, homeUnitDisplay, homeUnitDetailLink } from '../../utils/homeSaleUnit';
 import { stockLimit } from '../../utils/guestCart';
 import { resolveCardPriceUnit } from '../../utils/productCardDisplay';
@@ -84,6 +85,15 @@ function handleJoinByCode() {
 }
 
 const failedImages = ref(new Set<string>());
+const failedVariants = ref(new Set<string>());
+function imageVariants(product: (typeof products)[number]) {
+ const source=imageFor(product);
+ return failedVariants.value.has(source)?undefined:productThumbnailSrcset(source);
+}
+function imageFailed(product: (typeof products)[number]) {
+ const source=imageFor(product);
+ if(imageVariants(product))failedVariants.value.add(source);else failedImages.value.add(source);
+}
 function unitFor(product: (typeof products)[number]) {
   return props.smallestUnit ? smallestHomeUnit(product) : undefined;
 }
@@ -200,7 +210,7 @@ const groupPicks = computed(() => {
             <article v-for="product in groupPicks" :key="product.id" class="group-pick group-pick--v1">
               <RouterLink class="group-pick-link" :to="homeUnitDetailLink(product.id, unitFor(product))">
                 <span class="group-pick-stage has-product-floor">
-                  <img :src="imageFor(product)" width="200" height="200" alt="" loading="lazy" decoding="async" @error="failedImages.add(imageFor(product))"/>
+                  <img :src="imageFor(product)" :srcset="imageVariants(product)" :sizes="imageVariants(product) ? '200px' : undefined" width="200" height="200" alt="" loading="lazy" decoding="async" @error="imageFailed(product)"/>
                 </span>
                 <span class="group-pick-name">{{ product.name }}</span>
                 <small>{{ unitFor(product)?.name || resolveCardPriceUnit(product) || product.unit }}</small>
@@ -230,13 +240,13 @@ const groupPicks = computed(() => {
           >
             <span class="group-pick-stage has-product-floor">
               <img
-                :src="imageFor(product)"
+                :src="imageFor(product)" :srcset="imageVariants(product)" :sizes="imageVariants(product) ? '200px' : undefined"
                 width="200"
                 height="200"
                 alt=""
                 loading="lazy"
                 decoding="async"
-                @error="failedImages.add(imageFor(product))"
+                @error="imageFailed(product)"
               />
             </span>
             <span>{{ product.name }}</span>

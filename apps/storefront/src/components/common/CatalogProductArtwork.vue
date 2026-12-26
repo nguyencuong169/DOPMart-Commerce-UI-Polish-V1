@@ -4,6 +4,7 @@ import type { Product } from '../../types';
 import { comboComponents, loadCombos, loadProducts } from '../../stores/catalog';
 import ComboArtwork from './ComboArtwork.vue';
 import ProductArtworkImage from './ProductArtworkImage.vue';
+import { COMPACT_PRODUCT_SIZES } from '../../../../product-artwork-variants';
 
 type ArtworkProduct = Pick<Product, 'id' | 'name' | 'unit'> & {
   category?: string;
@@ -36,12 +37,14 @@ watchEffect(() => {
     :floor="floor"
     :eager="eager"
     :priority="priority"
+    :responsive-sizes="COMPACT_PRODUCT_SIZES"
   />
   <ProductArtworkImage
     v-else-if="!isCombo"
     :product="product"
     :eager="eager"
     :priority="priority"
+    :responsive-sizes="COMPACT_PRODUCT_SIZES"
     :alt="alt"
   />
 </template>

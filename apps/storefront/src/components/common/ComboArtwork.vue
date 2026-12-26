@@ -7,7 +7,7 @@ import { productPhotoSize } from '../../../../product-photo-size';
 import { resolveProductImageUrl } from '../../utils/productArtwork';
 import ProductArtworkImage from './ProductArtworkImage.vue';
 import { packCardMotif, packCardPaint } from '@storefront-pack-design';
-const props=defineProps<{items:Product[];eager?:boolean;priority?:boolean;floor?:boolean;remaining?:number;retail?:ReadonlyMap<string, PackRetailPrice>}>();
+const props=defineProps<{items:Product[];eager?:boolean;priority?:boolean;responsiveSizes?:string;floor?:boolean;remaining?:number;retail?:ReadonlyMap<string, PackRetailPrice>}>();
 const visible=computed(()=>props.items.slice(0,4));
 // Only pairs can use the clear padding around audited packshots to grow.
  // Unknown or opaque uploads take the conservative full-canvas fit.
@@ -25,7 +25,7 @@ const tones=computed(()=>__STOREFRONT_DESIGN__ === 'v3' ? visible.value.map(p =>
 </script>
 <template>
   <div class="commerce223-combo-art" :class="{ 'combo-has-floor': floor }" :data-count="visible.length" :style="pairFit" :data-repeated="repeated || undefined">
-    <div v-for="(item,i) in visible" :key="i+':'+item.id" class="commerce223-combo-slot" v-pack-retail="retail?.get(item.id)" :data-v2-tone="tones[i] && 'pack'" :data-v3-pack-motif="packCardMotif(item)" :style="tones[i]"><ProductArtworkImage :product="item" combo :eager="eager" :priority="priority"/></div>
+    <div v-for="(item,i) in visible" :key="i+':'+item.id" class="commerce223-combo-slot" v-pack-retail="retail?.get(item.id)" :data-v2-tone="tones[i] && 'pack'" :data-v3-pack-motif="packCardMotif(item)" :style="tones[i]"><ProductArtworkImage :product="item" combo :eager="eager" :priority="priority" :responsive-sizes="responsiveSizes"/></div>
     <span v-if="remaining" class="commerce223-combo-more">+{{remaining}} món</span>
   </div>
 </template>

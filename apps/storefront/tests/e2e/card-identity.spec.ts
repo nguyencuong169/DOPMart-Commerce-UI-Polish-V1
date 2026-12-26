@@ -45,14 +45,19 @@ test('each card has one link, a distinct accessible name and one spec line', asy
       await expect(card.getByRole('link')).toHaveCount(1);
       await expect(card.locator('.commerce-units-tag')).toBeVisible();
     }
-    // Same visible name, different accessible names.
-    await expect(shelf.getByRole('link', { name: 'TH true MILK ít đường, Lốc 4 hộp 180ml' })).toHaveCount(1);
-    await expect(shelf.getByRole('link', { name: 'TH true MILK ít đường, Lốc 4 hộp 110ml' })).toHaveCount(1);
-    await expect(shelf.getByRole('button', { name: /Chọn quy cách cho TH true MILK ít đường, Lốc 4 hộp 110ml/ })).toHaveCount(1);
-    // The default unit stays next to the price and is not repeated in the spec line.
-    await expect(cards.nth(0).locator('.commerce-units-tag')).toHaveText('Hộp 180ml');
-    await expect(cards.nth(0)).toContainText('/ Lốc 4 hộp');
-    await expect(cards.nth(2).locator('.commerce-units-tag')).toHaveText('Gói 100g');
+    // Homepage shows the smallest actual saleable unit, even if a larger pack is the catalog default.
+    for(const [id,size] of [['milk-180','180ml'],['milk-110','110ml']]){
+      const name = 'TH true MILK ít đường, Hộp '+size;
+      const link=shelf.getByRole('link',{name,exact:true});
+      await expect(link).toHaveCount(1);
+      await expect(link).toHaveAttribute('href',new RegExp('homeUnit='+id+'-1'));
+      const card=cards.filter({has:page.getByRole('link',{name,exact:true})});
+      await expect(card.locator('.commerce-units-tag')).toHaveText('Hộp '+size);
+      await expect(card).toContainText('7.000đ');
+      await expect(card.getByRole('button',{name:'Thêm TH true MILK ít đường vào giỏ, Hộp '+size})).toHaveCount(1);
+      await expect(card).not.toContainText('Lốc 4 hộp');
+    }
+    await expect(cards.filter({has:page.getByRole('link',{name:/Kẹo dẻo Zoo Jelly/})}).locator('.commerce-units-tag')).toHaveText('Gói 100g');
   }
 });
 

@@ -3,6 +3,7 @@ import { computed, reactive, ref } from 'vue';
 import { ArrowUpRight, Plus, Check } from '@lucide/vue';
 import { RouterLink } from 'vue-router';
 import ProductArtworkImage from '../components/common/ProductArtworkImage.vue';
+import { PRODUCT_CARD_SIZES, COMBO_CARD_SIZES } from '../../../product-artwork-variants';
 import { products } from '../stores/catalog';
 import { useBrowseBasket } from '../composables/useBrowseBasket';
 import { formatMoney } from '../utils/formatMoney';
@@ -63,12 +64,12 @@ async function choose() {
       <span v-if="kind==='new'||(saving&&(kind!=='combo'||spotlight))" class="v2-card-tag">{{ kind==='new'?'MỚI':'−'+saving+'%' }}</span>
       <span v-if="isMulti" class="v2-card-photos v2-combo-photos" :style="{ '--stage-pack-count': visiblePacks.length }">
         <span v-for="(entry,index) in visiblePacks" :key="entry.id" class="v2-combo-lane" :data-tone="toneFor(entry.pack)">
-          <ProductArtworkImage v-if="entry.pack" :product="entry.pack" alt="" @load="sense($event, entry.pack)" />
+          <ProductArtworkImage v-if="entry.pack" :product="entry.pack" alt="" :responsive-sizes="COMBO_CARD_SIZES" @load="sense($event, entry.pack)" />
           <span v-if="index>0" class="v2-combo-plus" aria-hidden="true">+</span>
         </span>
       </span>
       <span v-else class="v2-card-photos">
-        <ProductArtworkImage :product="photograph" alt="" @load="sense($event, photograph)" />
+        <ProductArtworkImage :product="photograph" alt="" :responsive-sizes="PRODUCT_CARD_SIZES" @load="sense($event, photograph)" />
       </span>
       <span v-if="linked.length>4" class="v2-combo-more">+{{ linked.length-4 }} món</span>
     </RouterLink>
