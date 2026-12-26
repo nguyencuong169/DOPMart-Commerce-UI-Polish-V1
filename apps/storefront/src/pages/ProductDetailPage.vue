@@ -100,7 +100,8 @@ const NotFoundStage = __STOREFRONT_DESIGN__ !== 'v1'
   ? defineAsyncComponent(() => import('@storefront-stage/NotFoundStage.vue'))
   : null;
 const currentProduct = ref<Product | null>(null);
-const p = computed(() => currentProduct.value);
+const productId = computed(() => typeof route.query.id === "string" ? route.query.id : "");
+const p = computed(() => v2 || currentProduct.value?.id === productId.value ? currentProduct.value : null);
 const loading = ref(true),
   loadError = ref(false),
   qty = ref(1),
@@ -144,6 +145,7 @@ const selectedUnit = computed(() => {
   );
   return unitShort(pick) ? p.value.units.find((u) => !unitShort(u)) ?? pick : pick;
 });
+const packagingName = computed(() => selectedUnit.value?.name || p.value?.unit);
 const currentUnitPrice = computed(
   () => selectedUnit.value?.price ?? p.value?.price ?? 0,
 );
@@ -321,7 +323,7 @@ const details = computed(() =>
   p.value
     ? [
         ["Thương hiệu", p.value.brand],
-        ["Quy cách", ((v2 || homeUnitId.value) ? selectedUnit.value?.name : undefined) || p.value.unit],
+        ["Quy cách", packagingName.value],
         ["Xuất xứ", p.value.origin],
         ["Hạn sử dụng", p.value.shelfLife],
       ].filter(([, value]) => value?.trim())
@@ -341,6 +343,18 @@ let requestId = 0;
 let confirmedDetailRequest = 0;
 let refreshRequest = 0;
 let lastRefreshAt = 0;
+function isUsableDetail(product: Product | null | undefined, id: string) {
+  if (product === null) return true; // A missing product is a valid response.
+  if (!product || product.id !== id || typeof product.name !== "string" || !product.name.trim()
+    || typeof product.category !== "string" || !product.category.trim()
+    || !Number.isFinite(product.price) || product.price < 0) return false;
+  return product.units === undefined || (Array.isArray(product.units) && product.units.every(unit =>
+    unit && typeof unit.id === "string" && unit.id.trim()
+    && typeof unit.name === "string" && unit.name.trim()
+    && Number.isSafeInteger(unit.multiplier) && unit.multiplier > 0
+    && Number.isFinite(unit.price) && unit.price >= 0
+  ));
+}
 async function refreshLinkedProduct() {
   const id = typeof route.query.id === "string" ? route.query.id : "";
   const seq = requestId;
@@ -351,7 +365,8 @@ async function refreshLinkedProduct() {
   lastRefreshAt = Date.now();
   try {
     const next = await catalogService.detail(id);
-    if (seq === requestId && route.name === "pdp" && route.query.id === id) currentProduct.value = next;
+    if (seq === requestId && route.name === "pdp" && route.query.id === id
+      && (v2 || isUsableDetail(next, id))) currentProduct.value = next;
   } catch {
     // Retain the last confirmed view during a temporary connection failure.
   } finally {
@@ -371,17 +386,20 @@ function switchVariant(targetId: string) {
 }
 async function loadProduct() {
   const seq = ++requestId;
-  const id = typeof route.query.id === "string" ? route.query.id : "";
+  const id = productId.value;
   if (!id) {
     loading.value = false;
     currentProduct.value = null;
-    if (v2) loadError.value = false;
+    loadError.value = false;
     return;
   }
   const requestedUnit = homeUnitId.value;
   const cached = products.find((item) => item.id === id);
   // Never leave a previous SKU purchasable under a new, uncached URL.
-  if ((v2 || requestedUnit) && !cached && currentProduct.value?.id !== id) currentProduct.value = null;
+  if (!cached && currentProduct.value?.id !== id) {
+    currentProduct.value = null;
+    if (!v2) selectedUnitId.value = "";
+  }
   if (cached && currentProduct.value?.id !== id) {
     const currentUnitName = selectedUnit.value?.name;
     currentProduct.value = cached;
@@ -401,6 +419,11 @@ async function loadProduct() {
     const snapshot = loadProducts();
     const result = await catalogService.detail(id);
     if (seq !== requestId) return;
+    if (!v2 && !isUsableDetail(result, id)) {
+      currentProduct.value = null;
+      loadError.value = true;
+      return;
+    }
     const pendingUnitId = selectedUnitId.value;
     currentProduct.value = result;
     confirmedDetailRequest = seq;
@@ -648,7 +671,7 @@ void refreshComboContents();
               </button>
             </div>
             <div v-if="!v2" class="pdp211-quick-facts">
-              <span v-if="p.unit || (homeUnitId && selectedUnit?.name)"><PackageCheck :size="17" />{{ (homeUnitId && selectedUnit?.name) || p.unit }}</span
+              <span v-if="packagingName"><PackageCheck :size="17" />{{ packagingName }}</span
               ><span v-if="p.origin"><Info :size="17" />{{ p.origin }}</span>
             </div>
             <dialog
