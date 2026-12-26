@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { cardSellerLabel } from '../../../commerce-seller-label'
 import { computed, onMounted, onUnmounted, ref } from 'vue';
-import { ArrowRight, Check, Clock3, Plus, Search, Store, UserRound } from '@lucide/vue';
+import { ArrowRight, Check, Clock3, Minus, Plus, Search, ShoppingCart, Store, UserRound, SlidersHorizontal } from '@lucide/vue';
 import { RouterLink, useRoute } from 'vue-router';
 import { readStageMarketShop, stageMarketLink } from '../utils/stageSellerDiscovery';
+import DopSelect from './common/DopSelect.vue';
 import ProductArtworkImage from './common/ProductArtworkImage.vue';
 import ProductCard from './ProductCard.vue';
 import { actions } from '../runtime/storefront';
@@ -14,16 +15,25 @@ import type { PartnerStorePublic, Product } from '../types';
 import { formatMoney } from '../utils/formatMoney';
 import { normalizeSearch } from '../utils/smartSearch';
 import { homeUnitDetailLink } from '../utils/homeSaleUnit';
-import { sameStageOffer, stageArtwork, stageAvailable, stageBasketState, stageUnit } from '../utils/stageSalePresentation';
+import { sameStageOffer, stageArtwork, stageAvailable, stageBasketLine, stageBasketState, stageUnit } from '../utils/stageSalePresentation';
 
 defineProps<{ stage?: boolean }>();
 let active = false;
 let refreshTimer: number | undefined;
+let mobileQuery: MediaQueryList | undefined;
+const mobileCard = ref(__STOREFRONT_DESIGN__ === 'v1' &&
+  typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches);
+function syncMobileCard() { mobileCard.value = !!mobileQuery?.matches; }
 function refreshVisibleMarket() {
   if (!document.hidden) void loadPartnerStores();
 }
 onMounted(() => {
   active = true;
+  if (__STOREFRONT_DESIGN__ === 'v1') {
+    mobileQuery = window.matchMedia('(max-width: 767px)');
+    mobileQuery.addEventListener('change', syncMobileCard);
+    syncMobileCard();
+  }
   refreshVisibleMarket();
   document.addEventListener('visibilitychange', refreshVisibleMarket);
   window.addEventListener('online', refreshVisibleMarket);
@@ -31,6 +41,7 @@ onMounted(() => {
 });
 onUnmounted(() => {
   active = false;
+  mobileQuery?.removeEventListener('change', syncMobileCard);
   window.clearInterval(refreshTimer);
   document.removeEventListener('visibilitychange', refreshVisibleMarket);
   window.removeEventListener('online', refreshVisibleMarket);
@@ -44,7 +55,7 @@ const requestedShop = computed(() => __STOREFRONT_DESIGN__ === 'v3' && route.nam
 
 const addingSku = ref<string | null>(null);
 const addFeedback = ref<{ storeId: string; message: string } | null>(null);
-const { add, lines: basketLines, blocked: groupBlocked, forGroup, target } = useBrowseBasket();
+const { add, step, lines: basketLines, blocked: groupBlocked, forGroup, target } = useBrowseBasket();
 
 const v3 = __STOREFRONT_DESIGN__ === 'v3';
 const v1 = __STOREFRONT_DESIGN__ === 'v1';
@@ -111,6 +122,17 @@ function dishUnavailable(store: PartnerStorePublic, product: Product) {
   if (groupBlocked.value) return 'Giỏ nhóm đã khóa';
   if (dishBasket(product).atLimit) return 'Đã đủ';
   return '';
+}
+
+async function decrementDish(product: Product) {
+  if (!mobileCard.value || addingSku.value || groupBlocked.value) return;
+  const line = stageBasketLine(product, basketLines.value);
+  if (!line) return;
+  // Removing a selected pack does not create a new order, even if the
+  // seller has since closed. Increasing still uses quickAddDish below.
+  addingSku.value = product.id;
+  try { await step(line, -1); }
+  finally { addingSku.value = null; }
 }
 
 async function quickAddDish(store: PartnerStorePublic, product: Product) {
@@ -189,13 +211,24 @@ async function quickAddDish(store: PartnerStorePublic, product: Product) {
         <div v-if="partnerStores.length && !requestedShop" class="market-tools">
           <div class="v2-booth-filters" role="group" aria-label="Lọc trạng thái gian hàng">
             <button type="button" :aria-pressed="boothFilter === 'all'" @click="boothFilter = 'all'">Tất cả · {{ partnerStores.length }}</button>
-            <button type="button" :aria-pressed="boothFilter === 'open'" @click="boothFilter = 'open'"><span :class="{'v1-market-filter-full':v1}">Đang nhận đơn</span><span v-if="v1" class="v1-market-filter-short">Đang nhận</span> · {{ openBoothCount }}</button>
-            <button type="button" :aria-pressed="boothFilter === 'closed'" @click="boothFilter = 'closed'"><span :class="{'v1-market-filter-full':v1}">Chưa nhận đơn</span><span v-if="v1" class="v1-market-filter-short">Chưa nhận</span> · {{ closedBoothCount }}</button>
+            <button type="button" :aria-pressed="boothFilter === 'open'" @click="boothFilter = 'open'"><span :class="{'v1-market-filter-full':v1}">Đang nhận đơn</span> · {{ openBoothCount }}</button>
+            <button type="button" :aria-pressed="boothFilter === 'closed'" @click="boothFilter = 'closed'"><span :class="{'v1-market-filter-full':v1}">Chưa nhận đơn</span> · {{ closedBoothCount }}</button>
           </div>
+
           <label class="market-search">
             <Search :size="18" aria-hidden="true"/>
             <input v-model="shopQuery" type="search" maxlength="100" aria-label="Tìm gian hàng" placeholder="Tìm gian hàng…">
           </label>
+          <DopSelect v-if="v1" class="v1-market-filter-menu v1-select-toolbar v1-mobile-toolbar-icon"
+            label="Lọc trạng thái gian hàng" :show-label="false" :active="boothFilter !== 'all'"
+            :model-value="boothFilter" :options="[
+              {value:'all', label:'Tất cả · '+partnerStores.length},
+              {value:'open', label:'Đang nhận đơn · '+openBoothCount},
+              {value:'closed', label:'Chưa nhận đơn · '+closedBoothCount},
+            ]"
+            @change="boothFilter = $event as 'all' | 'open' | 'closed'">
+            <template #trigger-icon><SlidersHorizontal class="v1-mobile-toolbar-symbol" :size="18" aria-hidden="true" /></template>
+          </DopSelect>
         </div>
           </div>
         </header>
@@ -272,7 +305,23 @@ async function quickAddDish(store: PartnerStorePublic, product: Product) {
                   @wish="actions.toggleWish"
                 >
                   <template #purchase>
-                    <button type="button" class="cart-add-btn market-card-add" data-market-pick
+                    <div v-if="mobileCard && stageBasketLine(prod, basketLines)"
+                      class="card-qty-stepper" role="group" :aria-label="'Số lượng ' + prod.name + ' trong giỏ'"
+                      :aria-busy="addingSku === prod.id || undefined">
+                      <button type="button" class="card-qty-btn"
+                        :aria-label="dishBasket(prod).quantity === 1 ? 'Xóa ' + prod.name + ' khỏi giỏ' : 'Giảm số lượng ' + prod.name"
+                        :disabled="groupBlocked || addingSku !== null" @click="decrementDish(prod)">
+                        <Minus :size="14" aria-hidden="true" />
+                      </button>
+                      <span class="card-qty-value" aria-live="polite">{{ dishBasket(prod).quantity }}</span>
+                      <button type="button" class="card-qty-btn card-qty-btn--plus" data-market-pick
+                        :disabled="!!dishUnavailable(st, prod) || addingSku !== null"
+                        :aria-label="'Tăng số lượng ' + prod.name + (dishUnavailable(st,prod) ? ' — ' + dishUnavailable(st,prod) : '')"
+                        :title="dishUnavailable(st, prod) || 'Tăng số lượng'" @click="quickAddDish(st, prod)">
+                        <Plus :size="14" aria-hidden="true" />
+                      </button>
+                    </div>
+                    <button v-else type="button" class="cart-add-btn market-card-add" data-market-pick
                       :class="{ added: dishBasket(prod).quantity > 0 && !dishUnavailable(st, prod) }"
                       :disabled="!!dishUnavailable(st, prod) || addingSku !== null"
                       :aria-busy="addingSku === prod.id || undefined"
@@ -282,6 +331,7 @@ async function quickAddDish(store: PartnerStorePublic, product: Product) {
                       <span v-if="addingSku === prod.id" aria-hidden="true">…</span>
                       <span v-else-if="dishUnavailable(st, prod)" class="market-card-state">{{ dishUnavailable(st, prod) }}</span>
                       <Check v-else-if="dishBasket(prod).quantity > 0" :size="17" aria-hidden="true" />
+                      <ShoppingCart v-else-if="mobileCard" :size="18" aria-hidden="true" />
                       <Plus v-else :size="19" aria-hidden="true" />
                       <span v-if="!dishUnavailable(st, prod) && dishBasket(prod).quantity > 0" class="sr-only">Trong giỏ · {{ dishBasket(prod).quantity }}</span>
                     </button>

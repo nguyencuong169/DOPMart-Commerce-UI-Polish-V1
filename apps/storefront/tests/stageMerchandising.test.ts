@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Product, ProductUnit, CartItem } from '../src/types';
+import { stageBasketLine, stageBasketState as sharedStageBasketState } from '../src/utils/stageSalePresentation';
 import { stageAvailable, stageArtwork, stageBasketState, stageComboProductIds, stageComboShelf, stageUnit, pickMoodProduct, stageWord, offerAvailable } from '../src/design-v2/stageMerchandising';
 
 const unit = (id: string, multiplier: number, extra: Partial<ProductUnit> = {}): ProductUnit => ({
@@ -13,6 +14,26 @@ const product = (id: string, extra: Partial<Product> = {}): Product => ({
   inventory:{quantity:20,availableQuantity:8}, units:[unit('bulk',6,{isDefault:true}),unit('single',1)], ...extra,
 });
 const line = (extra: Partial<CartItem> = {}): CartItem => ({id:'sku:bulk',productId:'sku',unitId:'bulk',qty:1,checked:true,stock:8,...extra});
+
+describe('shared linked-store showcased unit', () => {
+  it('returns only an existing line for the displayed pack, not another unit or SKU', () => {
+    const p = product('sku');
+    const bulk = line();
+    const single = line({id:'sku:single',unitId:'single',qty:2});
+    const other = line({id:'other:single',productId:'other',unitId:'single',qty:3});
+    expect(stageBasketLine(p,[bulk,other,single])).toBe(single);
+    expect(sharedStageBasketState(p,[bulk,other,single]).quantity).toBe(2);
+    expect(stageBasketLine(p,[bulk,other])).toBeUndefined();
+    expect(stageBasketLine(p,[{...single,qty:0}])).toBeUndefined();
+    expect(stageBasketLine(p,[line({id:'sku',productId:undefined,unitId:undefined})])).toBeUndefined();
+  });
+  it('resolves a legacy line only when the default pack is the showcased unit', () => {
+    const p = product('sku',{units:[unit('single',1,{isDefault:true}),unit('bulk',6)]});
+    const legacy = line({id:'sku',productId:undefined,unitId:undefined});
+    expect(stageBasketLine(p,[legacy])).toBe(legacy);
+    expect(sharedStageBasketState(p,[legacy]).quantity).toBe(1);
+  });
+});
 
 describe('V2 stage merchandising — isolated from V1 default unit', () => {
   it('uses the smallest pack and its price/artwork even when default is bulk', () => {

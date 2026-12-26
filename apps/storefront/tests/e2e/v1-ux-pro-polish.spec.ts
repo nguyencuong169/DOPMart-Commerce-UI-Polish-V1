@@ -67,8 +67,15 @@ for(const width of [390,1366]) test('V1 visible label and semantic list '+width,
   await expect(page.getByRole('list',{name:'Lọc theo chuyên mục'})).toBeVisible();
   await expect(page.getByRole('list',{name:'Lọc theo chuyên mục'}).getByRole('listitem').first()).toBeVisible();
   await page.goto('/partner-stores?ui=v1');
-  const filters=page.getByRole('group',{name:'Lọc trạng thái gian hàng'});
-  await expect(filters.getByRole('button',{name:width===390?/Đang nhận · 1/:/Đang nhận đơn · 1/})).toBeVisible();
+  if(width===390){
+    const filter=page.getByRole('button',{name:/^Lọc trạng thái gian hàng:/});
+    await filter.click();
+    await expect(page.getByRole('listbox',{name:'Lọc trạng thái gian hàng'}).getByRole('option',{name:/Đang nhận đơn · 1/})).toBeVisible();
+    await page.keyboard.press('Escape');
+  } else {
+    const filters=page.getByRole('group',{name:'Lọc trạng thái gian hàng'});
+    await expect(filters.getByRole('button',{name:/Đang nhận đơn · 1/})).toBeVisible();
+  }
 });
 test('V1 auth fascia contrast is not dependent on large text',async({page})=>{
   await page.setViewportSize({width:1366,height:768});await fixture(page,true);
@@ -115,4 +122,74 @@ test('V1 cart keeps group creation as secondary action',async({page})=>{
   await expect(button).toBeVisible();
   expect(await group.evaluate(e=>getComputedStyle(e).backgroundColor)).not.toEqual(await button.evaluate(e=>getComputedStyle(e).backgroundColor));
   expect((await group.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+});
+
+
+test('V1 mobile market stepper edits only the showcased unit and revalidates increases', async ({page}) => {
+  await page.setViewportSize({width:390,height:844});
+  await fixture(page);
+  const offer = {...product, partnerStoreId:store.id, units:[
+    {...product.units[0],isDefault:false},
+    {id:'u-6',productId:product.id,name:'Lốc 6',multiplier:6,price:69000,isDefault:true},
+  ]};
+  const bulk = {...line,id:'qa-bulk',unitId:'u-6',unitName:'Lốc 6',unitPrice:69000,unitMultiplier:6,quantity:1,product:offer};
+  let quantity=0, stalePrice=false, isOpen=true;
+  let marketReads=0;
+  const writes:Array<{quantity:number;unitId:string}>=[];
+  await page.route('**/api/products',r=>r.fulfill({json:[offer]}));
+  await page.route('**/api/partner-stores',r=>{
+    marketReads++;
+    const shown=stalePrice?{...offer,units:[{...offer.units[0],price:12500},offer.units[1]]}:offer;
+    return r.fulfill({json:[{...store,isOpenNow:isOpen,availability:isOpen?'open':'outside_hours',previewProducts:[shown]}]});
+  });
+  await page.route('**/api/commerce/cart',r=>r.fulfill({json:[
+    bulk,...(quantity?[{...line,quantity,unitMultiplier:1,product:offer}]:[]),
+  ]}));
+  await page.route('**/api/commerce/cart/'+product.id,r=>{
+    const write=r.request().postDataJSON();
+    writes.push(write);
+    expect(write.unitId).toBe('u-1');
+    quantity=write.quantity;
+    return r.fulfill({json:[]});
+  });
+  await page.goto('/partner-stores?ui=v1');
+  const card=page.locator('.market-v1 [data-market-dish]').first();
+  const add=card.locator('.market-card-add');
+  const stepper=card.locator('.card-qty-stepper');
+  await expect(add).toBeEnabled();
+  // The bulk line in the same SKU must not make this smallest-unit offer look selected.
+  await expect(stepper).toHaveCount(0);
+  const readsBeforeAdd=marketReads;
+  await add.click();
+  await expect(stepper.locator('.card-qty-value')).toHaveText('1');
+  expect(marketReads).toBeGreaterThan(readsBeforeAdd);
+  const plus=stepper.getByRole('button',{name:/Tăng số lượng/});
+  const minus=stepper.getByRole('button',{name:/Giảm số lượng|Xóa/});
+  await plus.click();
+  await expect(stepper.locator('.card-qty-value')).toHaveText('2');
+  expect(writes).toEqual([{quantity:1,unitId:'u-1'},{quantity:2,unitId:'u-1'}]);
+  stalePrice=true;
+  await plus.click();
+  await expect(page.getByText('Món, giá hoặc quy cách vừa thay đổi. Xem lại kệ trước khi thêm.')).toBeVisible();
+  expect(writes).toHaveLength(2);
+  stalePrice=false;
+  isOpen=false;
+  await page.reload();
+  await expect(stepper.locator('.card-qty-value')).toHaveText('2');
+  await expect(plus).toBeDisabled();
+  await expect(minus).toBeEnabled();
+  for(const button of [plus,minus]){
+    const rect=await button.boundingBox();
+    expect(rect!.height).toBeGreaterThanOrEqual(44);
+    expect(rect!.width).toBeGreaterThanOrEqual(44);
+  }
+  await minus.click();
+  await expect(stepper.locator('.card-qty-value')).toHaveText('1');
+  await minus.click();
+  await expect(stepper).toHaveCount(0);
+  await expect(add).toBeDisabled();
+  expect(writes).toEqual([
+    {quantity:1,unitId:'u-1'},{quantity:2,unitId:'u-1'},
+    {quantity:1,unitId:'u-1'},{quantity:0,unitId:'u-1'},
+  ]);
 });

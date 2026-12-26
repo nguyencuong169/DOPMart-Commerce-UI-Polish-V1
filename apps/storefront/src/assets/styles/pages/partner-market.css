@@ -12,6 +12,7 @@
   background:repeating-linear-gradient(90deg,var(--commerce-action) 0 28px,var(--commerce-paper) 28px 56px);
 }
 .market-v1-hero-copy { max-inline-size:62ch; }
+.market-v1 .v1-market-filter-menu { display:none; }
 .market-v1-hero h1 { margin:0 0 8px; }
 .market-v1-hero p { margin:0; color:var(--commerce-muted); font-size:1rem; line-height:1.55; }
 .market-v1-hero-mark { flex:none; color:var(--commerce-action); }
@@ -133,26 +134,29 @@
 /* Invite enrollment only when the directory is confirmed empty. */
 .market-v1 .market-register { justify-self:start; inline-size:fit-content; max-inline-size:100%; min-block-size:44px; }
 
-/* One visible status label at each breakpoint. */
-html[data-storefront-design="v1"] .market-v1 .v1-market-filter-short { display:none; }
 @media(max-width:767px) {
-  /* Three states, one deliberate row. Counts and full accessible names are
-     retained. No horizontal swipe required to reach the third filter. */
-  html[data-storefront-design="v1"] .market-v1 .v2-booth-filters {
-    display: grid;
-    grid-template-columns: minmax(0,.85fr) repeat(2,minmax(0,1.15fr));
-    gap: 6px;
+  /* Use one icon-first filter; all statuses are still available in its menu. */
+  html[data-storefront-design="v1"] .market-v1 .v2-booth-filters { display:none; }
+  html[data-storefront-design="v1"] .market-v1 .v1-market-filter-menu { display:grid; }
+  .market-v1-hero { padding-block:28px 12px; }
+  .market-v1-hero h1 { margin:0; }
+  .market-v1-hero p { display:none; }
+  /* A non-orderable SKU needs an intelligible reason, not a clipped circle. */
+  html[data-storefront-design="v1"] .market-v1 .commerce-product-card .market-card-add:has(.market-card-state) {
+    inline-size: fit-content;
+    max-inline-size: 100%;
+    block-size: auto;
+    min-block-size: 44px;
+    padding: 4px 8px;
+    border-radius: var(--commerce-control-radius);
+    white-space: normal;
   }
-  html[data-storefront-design="v1"] .market-v1 .v2-booth-filters button {
-    min-width: 0;
-    min-height: 44px;
-    padding-inline: 4px;
-    font-size: clamp(12px,3.4vw,14px);
-    white-space: nowrap;
+  html[data-storefront-design="v1"] .market-v1 .commerce-product-card .market-card-state {
+    font: 650 12px/1.25 var(--font-body);
+    overflow-wrap: anywhere;
+    white-space: normal;
+    text-align: center;
   }
-  html[data-storefront-design="v1"] .market-v1 .v1-market-filter-full { display: none; }
-  html[data-storefront-design="v1"] .market-v1 .v1-market-filter-short { display: inline; }
-
 }
 @media(min-width:960px) {
   /* A disabled market action can have a multi-word reason, not an icon.

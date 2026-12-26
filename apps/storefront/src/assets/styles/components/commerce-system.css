@@ -78,7 +78,7 @@
 .storefront-content #cart-view .cart25-table-head { padding-block: var(--commerce-compact-gap); }
 
 .storefront-content #checkout-view :is(#checkout-order-form > .purchase-panel, .purchase-summary),
-.storefront-content #pdp-view :is(.pdp25-bundle, .pdp25-details, .pdp25-related, .commerce225-combo) {
+.storefront-content #pdp-view :is(.pdp25-bundle, .pdp25-details:where(:not(:has(.pdp25-mobile-info-toggle))), .pdp25-related, .commerce225-combo) {
   padding: var(--commerce-compact-panel-padding);
 }
 

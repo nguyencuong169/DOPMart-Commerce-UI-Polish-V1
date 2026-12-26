@@ -3,7 +3,9 @@ const props=withDefaults(defineProps<{modelValue:number; min?:number; max?:numbe
 const emit=defineEmits<{ 'update:modelValue':[value:number] }>();
 function change(delta:number){
   if(props.disabled)return;
-  const next=Math.min(props.max,Math.max(props.min,props.modelValue+delta));
+  const next=delta<0
+    ? Math.max(props.min,props.modelValue+delta)
+    : Math.min(props.max,Math.max(props.min,props.modelValue+delta));
   if(next!==props.modelValue && next>=props.min)emit('update:modelValue',next);
 }
 </script>

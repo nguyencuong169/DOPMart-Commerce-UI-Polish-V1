@@ -34,6 +34,23 @@ describe('guest shopping and product navigation',()=>{
     expect(server.request).not.toHaveBeenCalled();
     expect(server.push).not.toHaveBeenCalled();
   });
+  it('reduces a stale guest quantity by the requested amount without clamping to stock',async()=>{
+    const id=products[0].id;
+    products[0].inventory={quantity:10};
+    await actions.addToCart(id,5);
+    products[0].inventory={quantity:2,availableQuantity:2};
+    await actions.changeCart(id,-1);
+    expect(commerce.cart[0].qty).toBe(4);
+    expect(readGuestCart(fakeStorage)[0].qty).toBe(4);
+    await actions.changeCart(id,1);
+    expect(commerce.cart[0].qty).toBe(4);
+    products[0].inventory={quantity:0,availableQuantity:0};
+    await actions.changeCart(id,-1);
+    expect(readGuestCart(fakeStorage)[0].qty).toBe(3);
+    await actions.changeCart(id,-3);
+    expect(readGuestCart(fakeStorage)).toEqual([]);
+    expect(server.request).not.toHaveBeenCalled();
+  });
   it('navigates to the product URL directly without an installed handler',()=>{
     actions.openDetail(products[0].id);
     expect(server.push).toHaveBeenCalledWith({name:'pdp',query:{id:products[0].id}});

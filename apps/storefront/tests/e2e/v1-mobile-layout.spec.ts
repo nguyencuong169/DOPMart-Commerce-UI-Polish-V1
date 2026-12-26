@@ -27,7 +27,9 @@ async function fixture(page: Page) {
       : path === '/api/commerce/cart' ? [{productId:product.id, quantity:1, unitPrice:product.price, unitName:product.unit, availableUnitStock:20, product}]
       : path === '/api/partner-stores' ? [store]
       : path === '/api/seller' ? { store, products:[product], vouchers:[] }
-      : path === '/api/commerce/wishlist' ? [{productId:product.id}] : [];
+      : path === '/api/commerce/wishlist' ? [{productId:product.id}]
+      : path.endsWith('/prepaid/plans') ? [{id:'plan',name:'Thẻ 200.000đ',faceValue:200000,price:190000,active:true}]
+      : path === '/api/commerce/prepaid' ? {cards:[],purchases:[],entries:[]} : [];
     await route.fulfill({ json });
   });
   await page.emulateMedia({ reducedMotion:'reduce' });
@@ -75,7 +77,8 @@ for (const width of [320,390,430]) {
     await expect(orderEmpty).toHaveCSS('border-top-style','dashed');
     const emptyBackground=await orderEmpty.evaluate(el=>getComputedStyle(el).backgroundColor);
     const refresh=page.getByRole('button',{name:'Làm mới trạng thái'});
-    await expect(refresh.locator('span')).toBeVisible();
+    await expect(refresh.locator('span')).toBeHidden();
+    await expect(refresh.locator('svg')).toBeVisible();
     expect((await inside(page,refresh)).width).toBeGreaterThanOrEqual(44);
     await expect(page.getByRole('button',{name:/^Lọc trạng thái đơn:/})).toHaveCount(0);
     await inside(page,refresh);
@@ -93,14 +96,18 @@ for (const width of [320,390,430]) {
       expect(state!.y-(button!.y+button!.height)).toBeGreaterThanOrEqual(8);
     }
     await page.goto('/partner-stores?ui=v1');
-    const filters=page.getByRole('group',{name:'Lọc trạng thái gian hàng'}).getByRole('button');
-    await expect(filters).toHaveCount(3);
-    const boxes=await Promise.all((await filters.all()).map(el=>inside(page,el)));
-    expect(boxes.every(b=>b.height>=44&&Math.abs(b.y-boxes[0]!.y)<=1)).toBe(true);
-    await filters.nth(2).click();
-    await expect(filters.nth(2)).toHaveAttribute('aria-pressed','true');
+    const filter=page.getByRole('button',{name:/^Lọc trạng thái gian hàng:/});
+    await expect(filter).toBeVisible();
+    const filterHit=await inside(page,filter);
+    expect(filterHit.width).toBeGreaterThanOrEqual(44);
+    expect(filterHit.height).toBeGreaterThanOrEqual(44);
+    await expect(filter.locator('.v1-mobile-toolbar-symbol')).toBeVisible();
+    await filter.click();
+    await page.getByRole('option',{name:/Chưa nhận đơn/}).click();
+    await expect(filter).toHaveAttribute('aria-label',/Chưa nhận đơn/);
     await expect(page.getByText('Không có gian hàng khớp với tìm kiếm hoặc bộ lọc.')).toBeVisible();
-    await filters.first().click();
+    await filter.click();
+    await page.getByRole('option',{name:/Tất cả/}).click();
     await expect(page.getByRole('heading',{name:store.name})).toBeVisible();
     await page.goto('/products?ui=v1');
     const category=page.getByRole('button',{name:/^Danh mục:/});
@@ -114,7 +121,10 @@ for (const width of [320,390,430]) {
     await page.keyboard.press('Escape');
     await page.goto('/product?id='+product.id+'&ui=v1');
     await expect(page.getByRole('heading',{name:product.name,exact:true})).toBeVisible();
-    for(const button of await page.locator('.pdp25-quantity-row .purchase-quantity button').all()){
+    const basket=page.locator('.pdp25-mobile-basket');
+    await expect(basket.locator('.purchase-quantity')).toBeVisible();
+    await expect(page.locator('.pdp25-quantity-row')).toHaveCount(0);
+    for(const button of await basket.locator('.purchase-quantity button').all()){
       const box=await inside(page,button);
       expect(box.width).toBeGreaterThanOrEqual(44);
       expect(box.height).toBeGreaterThanOrEqual(44);
@@ -183,7 +193,7 @@ const mobileMainSurfaces: [string, string, string?][] = [
   ...['overview','wishlist','vouchers','addresses','profile','payments','notifications'].map(tab =>
     ['/account?tab='+tab, '.customer26-layout'] as [string,string]),
   ['/my-store', '.customer26-layout'],
-  ['/partner-stores', '.market-v1-hero', '.pm1-row'],
+  ['/partner-stores', '.market-v1-hero', '.partner-market'],
   ['/rao-vat', '.cf-main'],
   ['/group-orders', '.v1-group-header'],
   ['/group-order/missing', '.gs-v1-load-failure'],
@@ -209,6 +219,26 @@ for (const width of [320,390,430]) {
         expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),path+' document width').toBe(true);
       }
       await expect(page.locator('footer#about-dop')).toBeHidden();
+      // The actual route root touches the header and, for a short page, the
+      // measured fixed dock. Long pages scroll instead of being stretched.
+      await expect.poll(async()=>page.evaluate(()=>{
+        const root=document.querySelector('.storefront-content > :last-child')?.getBoundingClientRect();
+        const header=document.querySelector('.commerce-header')?.getBoundingClientRect();
+        const dock=Array.from(document.querySelectorAll<HTMLElement>('.purchase-mobile-rail,.mobile-bnav'))
+          .find(el=>el.getClientRects().length && getComputedStyle(el).position==='fixed')?.getBoundingClientRect();
+        return !!root && !!header && !!dock && Math.abs(root.top-header.bottom)<=1 &&
+          Math.abs(root.x)<=1 && Math.abs(root.width-innerWidth)<=1 && Math.max(0,dock.top-root.bottom)<=1;
+      }),{message:path+' continuous header / main / dock'}).toBe(true);
+      if(path.startsWith('/product?')){
+        const gallery=await page.locator('.pdp211-gallery').boundingBox();
+        const info=await page.locator('.pdp25-info').boundingBox();
+        expect(Math.abs(info!.y-gallery!.y-gallery!.height)).toBeLessThanOrEqual(1);
+      }
+      if(path==='/partner-stores'){
+        const outer=await page.locator('.partner-market').boundingBox(),row=await page.locator('.pm1-row').first().boundingBox();
+        expect(row!.x-outer!.x).toBeGreaterThanOrEqual(8);
+        expect(outer!.x+outer!.width-row!.x-row!.width).toBeGreaterThanOrEqual(8);
+      }
     }
     await page.goto('/account?tab=notifications&ui=v1');
     const layout=page.locator('.customer26-layout');
@@ -232,22 +262,79 @@ test('V1 tablet and desktop retain account main gutters',async({page})=>{
   }
 });
 
-test('V1 narrow product shelf reserves the same price/action rows with and without cart quantity', async ({page}) => {
-  await page.setViewportSize({width:390,height:844});
-  await fixture(page);
-  const other = {...product,id:'qa-second-product',name:'Món thứ hai',oldPrice:undefined,price:15000};
-  await page.route('**/api/products',route=>route.fulfill({json:[product,other]}));
-  await page.goto('/products?ui=v1');
-  const cards=page.locator('#catalog-results .product-card.commerce-product-card');
-  await expect(cards).toHaveCount(2);
-  await expect(cards.locator('.card-qty-stepper')).toHaveCount(1);
-  await expect(cards.locator('.cart-add-btn')).toHaveCount(1);
-  const rows=await cards.evaluateAll(elements=>elements.map(el=>getComputedStyle(el).gridTemplateAreas));
-  expect(rows).toEqual(['"visual" "copy" "price" "action"','"visual" "copy" "price" "action"']);
-  const [a,b]=await Promise.all([cards.nth(0).locator('.price-col').boundingBox(),cards.nth(1).locator('.price-col').boundingBox()]);
-  expect(Math.abs(a!.y-b!.y)).toBeLessThanOrEqual(2);
-  for (const button of await cards.locator('.card-qty-stepper button,.cart-add-btn').all()){
-    const box=await inside(page,button);
-    expect(box.height).toBeGreaterThanOrEqual(44);
-  }
-});
+for (const width of [320,390,430]) {
+  test('V1 narrow product shelf reserves the same price/action rows with and without cart quantity '+width, async ({page}) => {
+    await page.setViewportSize({width,height:844});
+    await fixture(page);
+    const other = {...product,id:'qa-second-product',name:'Món thứ hai',oldPrice:undefined,price:15000};
+    await page.route('**/api/products',route=>route.fulfill({json:[product,other]}));
+    await page.goto('/products?ui=v1');
+    const cards=page.locator('#catalog-results .product-card.commerce-product-card');
+    await expect(cards).toHaveCount(2);
+    await expect(cards.locator('.card-qty-stepper')).toHaveCount(1);
+    await expect(cards.locator('.cart-add-btn')).toHaveCount(1);
+    const rows=await cards.evaluateAll(elements=>elements.map(el=>getComputedStyle(el).gridTemplateAreas));
+    expect(rows).toEqual(['"visual" "copy" "price" "action"','"visual" "copy" "price" "action"']);
+    const [a,b]=await Promise.all([cards.nth(0).locator('.price-col').boundingBox(),cards.nth(1).locator('.price-col').boundingBox()]);
+    expect(Math.abs(a!.y-b!.y)).toBeLessThanOrEqual(2);
+    for (const card of await cards.all()){
+      const frame=await inside(page,card);
+      const action=await inside(page,card.locator('.card-qty-stepper,.cart-add-btn'));
+      const artwork=await inside(page,card.locator('.product-media'));
+      expect(Math.abs(action.x+action.width/2-frame.x-frame.width/2)).toBeLessThanOrEqual(2);
+      expect(artwork.width/frame.width).toBeGreaterThan(0.84);
+      expect(artwork.height/artwork.width).toBeGreaterThan(0.85);
+      await expect(card.locator('.v1-seller-chip')).toBeVisible();
+      await expect(card.locator('.commerce-units-tag')).toBeVisible();
+      expect(await card.locator('.product-title').evaluate(el=>el.getBoundingClientRect().width)).toBeLessThanOrEqual(2);
+      for(const button of await card.locator('.card-qty-stepper button,.cart-add-btn').all()){
+        const box=await inside(page,button);
+        expect(box.height).toBeGreaterThanOrEqual(44);
+        expect(box.width).toBeGreaterThanOrEqual(44);
+        expect(box.x).toBeGreaterThanOrEqual(frame.x-1);
+        expect(box.x+box.width).toBeLessThanOrEqual(frame.x+frame.width+1);
+      }
+    }
+    const discounted=cards.filter({has:page.locator('.badge-sale')});
+    await expect(discounted).toHaveCount(1);
+    const badge=await inside(page,discounted.locator('.badge-sale'));
+    const artwork=await inside(page,discounted.locator('.product-media'));
+    expect(badge.y).toBeGreaterThanOrEqual(artwork.y-1);
+    expect(badge.y+badge.height).toBeLessThanOrEqual(artwork.y+artwork.height);
+  });
+}
+
+for (const width of [320,390,430]) {
+  test('V1 continuous shell keeps the last scrolling control above the dock '+width,async({page})=>{
+    await page.setViewportSize({width,height:844});
+    await fixture(page);
+    for (const route of ['/product?id=sku-75708','/deals','/checkout','/partner-stores','/rao-vat','/prepaid']) {
+      await page.goto(route+(route.includes('?')?'&':'?')+'ui=v1');
+      if(route.startsWith('/product?'))await expect(page.getByRole('heading',{name:product.name,exact:true})).toBeVisible();
+      if(route==='/partner-stores')await expect(page.locator('.pm1-row').first()).toBeVisible();
+      if(route==='/deals')await expect(page.locator('.v1-deals-list-panel .commerce-product-card').first()).toBeVisible();
+      if(route==='/checkout')await expect(page.locator('.purchase-summary')).toBeVisible();
+      if(route==='/prepaid')await expect(page.locator('.prepaid-v1-summary')).toBeVisible();
+      await expect(page.locator('.storefront-content > :last-child')).toBeVisible();
+      await expect.poll(async()=>page.evaluate(()=>{
+        // Async data or decoded images can extend the page after the first
+        // scroll. Always measure at the actual current end of the document.
+        window.scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'});
+        const root=document.querySelector('.storefront-content > :last-child');
+        const docks=Array.from(document.querySelectorAll<HTMLElement>('.purchase-mobile-rail,.mobile-bnav,.prepaid-v1-summary'))
+          .filter(el=>el.getClientRects().length&&getComputedStyle(el).position==='fixed');
+        if(!root||!docks.length)return false;
+        const top=Math.min(...docks.map(el=>el.getBoundingClientRect().top));
+        const controls=Array.from(root.querySelectorAll<HTMLElement>('button,a[href],input,textarea,select,[role=button]'))
+          .filter(el=>{
+            if(!el.getClientRects().length||getComputedStyle(el).visibility==='hidden'||el.closest('[inert]'))return false;
+            for(let n:HTMLElement|null=el;n&&n!==root;n=n.parentElement){
+              if(['fixed','sticky'].includes(getComputedStyle(n).position))return false;
+            }
+            return true;
+          });
+        return controls.length>0 && controls.every(el=>el.getBoundingClientRect().bottom<=top+1);
+      }),{message:route+' last scrolling control clear of fixed dock'}).toBe(true);
+    }
+  });
+}

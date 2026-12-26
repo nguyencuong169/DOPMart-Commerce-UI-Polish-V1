@@ -77,6 +77,9 @@
     --commerce-card-leading: 1.34;
     --commerce-nav-space: var(--commerce-nav-measured,calc(64px + env(safe-area-inset-bottom,0px)));
     --commerce-rail-space: var(--commerce-rail-measured,0px);
+    /* The measured controls include an 8px safety gutter. On V1 phones the
+       shell meets the dock; content spacing belongs to the inner surfaces. */
+    --commerce-bottom-space: max(0px, calc(var(--commerce-nav-space) + var(--commerce-rail-space) - var(--space-2)));
     --commerce-page-gutter: var(--space-3);
     --commerce-section-gap: var(--space-6);
     --commerce-title-size: 24px;

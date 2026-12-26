@@ -168,7 +168,8 @@ html[data-storefront-design="v1"] .storefront-content :is(.purchase-page,.group-
 
 /* Mobile: content cards stay recognizable without a second outer wrapper.
    Page headings, breadcrumbs and sticky bars are not nested inside cards.
-   Keep product image stage full-bleed; the actual PDP information is a card. */
+   Keep outer shells continuous: stage, information and dock share the rail;
+   meaningful nested cards keep their padding and containment. */
 @media (max-width: 767px) {
   html[data-storefront-design="v1"] .storefront-content #account-view .customer26-content > :is(section.purchase-panel,.commerce28-shelf),
   html[data-storefront-design="v1"] .storefront-content #pdp-view .pdp25-related {
@@ -178,23 +179,40 @@ html[data-storefront-design="v1"] .storefront-content :is(.purchase-page,.group-
     box-shadow: var(--commerce-panel-shadow);
     padding: var(--v1-task-inset);
   }
-  html[data-storefront-design="v1"] #catalog-view.v1-catalog-unified .v1-catalog-panel {
+  html[data-storefront-design="v1"] .storefront-content #catalog-view.v1-catalog-unified .v1-catalog-panel {
     border-inline: 0;
-    border-radius: var(--v1-task-radius) var(--v1-task-radius) 0 0;
+    border-radius: 0;
+    box-shadow: none;
   }
   html[data-storefront-design="v1"] #deals-view.v1-deals-refresh > .section-block:not(.v1-deals-gift-shelf) > .container {
-    margin-inline: var(--commerce-page-gutter);
-    inline-size: auto;
-    padding: var(--space-2);
+    margin-inline: 0;
+    inline-size: 100%;
+    padding: var(--space-3);
+    box-sizing: border-box;
+    border-inline: 0;
+    border-radius: 0;
+    box-shadow: none;
   }
   html[data-storefront-design="v1"] .storefront-content #pdp-view .pdp25-hero > .pdp25-info {
-    margin: var(--space-2) var(--commerce-page-gutter) 0;
+    margin: 0;
     padding: var(--v1-task-inset);
     border: 1px solid var(--v1-task-border);
-    border-radius: var(--v1-task-radius);
+    border-inline: 0;
+    border-radius: 0;
+    box-shadow: none;
     background: var(--v1-task-paper);
     min-width: 0;
   }
-  html[data-storefront-design="v1"] .market-v1 .partner-market { padding: var(--space-2); }
+  html[data-storefront-design="v1"] .storefront-content > .market-v1 .market-v1-hero {
+    margin-block: 0;
+    border-inline: 0;
+    border-radius: 0;
+  }
+  html[data-storefront-design="v1"] .storefront-content .market-v1 #v2-office-shops.partner-market {
+    padding: var(--space-2);
+    border-inline: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
   html[data-storefront-design="v1"] .guest-checkout-page .guest-checkout-banner h2 { font: var(--commerce-panel-title-font); }
 }

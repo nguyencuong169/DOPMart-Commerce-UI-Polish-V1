@@ -728,10 +728,13 @@
     color: var(--commerce-action);
   }
   #pdp-view .pdp25-actions.purchase-mobile-rail {
-    grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr) 44px;
-    padding: 5px 14px calc(6px + env(safe-area-inset-bottom, 0px));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 5px 12px calc(6px + env(safe-area-inset-bottom, 0px));
     gap: 3px 8px;
+    align-items: center;
   }
+  #pdp-view .pdp25-mobile-basket { display: grid; justify-content: center; min-width: 0; }
+  #pdp-view .pdp25-mobile-basket .purchase-quantity { width: fit-content; }
   #pdp-view .pdp25-actions.purchase-mobile-rail .pdp211-mobile-price {
     font-size: 12px;
     line-height: 1.1;
@@ -760,11 +763,10 @@
     width: 16px;
     height: 16px;
   }
-  #pdp-view .pdp25-actions.purchase-mobile-rail .pdp25-favorite {
+  #pdp-view .pdp25-actions.purchase-mobile-rail .pdp25-mobile-add {
     width: 44px;
-    height: 44px;
     padding: 0;
-    border-radius: 12px;
+    border-radius: 9999px;
   }
   .storefront-layout[data-keyboard-open="true"] .purchase-mobile-rail {
     position: static;

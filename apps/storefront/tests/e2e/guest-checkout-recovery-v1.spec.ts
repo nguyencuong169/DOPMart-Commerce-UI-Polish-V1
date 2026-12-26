@@ -8,17 +8,18 @@ const row=(p:typeof product,quantity:number,unitId='')=>({productId:p.id,unitId,
 const guestRows=[{id:sku+':'+unit,productId:sku,unitId:unit,unitName:'Lon',unitPrice:12000,qty:2,stock:40,checked:true},{id:other,productId:other,qty:1,stock:40,checked:false}];
 const getGuest=(page:Page)=>page.evaluate(()=>JSON.parse(localStorage.getItem('dop_remote_guest_cart')??'[]'));
 type Mode='committed'|'not-committed'|'cancelled'|'rejected';
-async function fixture(page:Page,mode:Mode) {
+async function fixture(page:Page,mode:Mode,initialRows=guestRows) {
  const state={cart:[row(product,3,unit),row(account,1)],guestPosts:[] as any[],guestQuotes:[] as any[],orders:[] as string[],cartWrites:[] as any[],transferFailure:'' as 'before'|'after'|'',stock:40,guestStatus:'pending',statusKeys:[] as string[]};
  await page.addInitScript(rows=>{
   if(!sessionStorage.getItem('guest-recovery-init')){
    sessionStorage.setItem('guest-recovery-init','yes');
    localStorage.setItem('dop_remote_guest_cart',JSON.stringify(rows));
   }
- },guestRows);
+ },initialRows);
  await page.route('**/api/**',async route=>{
   const path=new URL(route.request().url()).pathname;let json:unknown=[];
   if(path==='/api/products')json=[{...product,inventory:{quantity:state.stock,availableQuantity:state.stock}},extra,account];
+  if(path==='/api/products/'+sku)json={...product,inventory:{quantity:state.stock,availableQuantity:state.stock}};
   if(path==='/api/categories')json=[{id:'drinks',name:'Đồ uống'}];
   if(path==='/api/customer/login')json={token:'qa-signed-in'};
   if(path==='/api/commerce/profile')json={id:'qa-signed-in',name:'QA',email:'qa@example.test',phone:'0900000000'};
@@ -203,4 +204,39 @@ test('V1 recovered receipt retains status capability after login and reload; can
  expect(s.guestPosts).toHaveLength(2);expect(s.cartWrites).toHaveLength(0);
  expect(s.statusKeys.every(k=>k===key)).toBe(true);
  expect((await getGuest(page)).map((r:any)=>[r.productId,r.qty,r.checked])).toEqual([[other,1,false]]);
+});
+
+test('V1 guest oversold basket decreases one at a time in detail and cart, with explicit stock review',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ const initial=guestRows.map(r=>r.productId===sku?{...r,qty:5}:r);
+ const state=await fixture(page,'not-committed',initial);
+ state.stock=2;
+ await page.goto('/product?id='+sku+'&homeUnit='+unit+'&ui=v1');
+ const detail=page.locator('.pdp25-mobile-basket');
+ await expect(detail.locator('output')).toHaveText('5');
+ await expect(page.locator('.pdp25-unavailable')).toContainText('vượt tồn kho');
+ await expect(page.getByRole('button',{name:'Mua ngay',exact:true})).toBeDisabled();
+ await expect(detail.getByRole('button',{name:'Tăng số lượng trong giỏ'})).toBeDisabled();
+ await detail.getByRole('button',{name:'Giảm số lượng trong giỏ'}).click();
+ await expect(detail.locator('output')).toHaveText('4');
+ expect((await getGuest(page)).find((r:any)=>r.productId===sku).qty).toBe(4);
+ await page.reload();
+ await expect(detail.locator('output')).toHaveText('4');
+ await page.goto('/cart?ui=v1');
+ const cartQty=page.getByRole('group',{name:'Số lượng '+product.name,exact:true});
+ await expect(cartQty.locator('output')).toHaveText('4');
+ await cartQty.getByRole('button',{name:'Giảm số lượng '+product.name.toLowerCase()}).click();
+ await expect(cartQty.locator('output')).toHaveText('3');
+ await page.getByRole('button',{name:'Cập nhật số lượng',exact:true}).click();
+ await expect(cartQty.locator('output')).toHaveText('2');
+ await page.goto('/product?id='+sku+'&homeUnit='+unit+'&ui=v1');
+ await expect(detail.locator('output')).toHaveText('2');
+ await expect(page.getByRole('button',{name:'Mua ngay',exact:true})).toBeEnabled();
+ await detail.getByRole('button',{name:'Giảm số lượng trong giỏ'}).click();
+ await expect(detail.locator('output')).toHaveText('1');
+ await detail.getByRole('button',{name:'Giảm số lượng trong giỏ'}).click();
+ await expect(detail.getByRole('button',{name:'Thêm vào giỏ',exact:true})).toBeVisible();
+ expect((await getGuest(page)).map((r:any)=>[r.productId,r.qty,r.checked])).toEqual([[other,1,false]]);
+ expect(state.cartWrites).toEqual([]);
+ expect(state.guestPosts).toEqual([]);
 });

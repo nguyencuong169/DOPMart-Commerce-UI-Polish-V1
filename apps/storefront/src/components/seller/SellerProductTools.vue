@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import DopSelect from '../common/DopSelect.vue';
+import { SlidersHorizontal } from '@lucide/vue';
 import SellerActionMenu from './SellerActionMenu.vue';
 import { sellerProductStatuses, type SellerProductStatus } from '../../composables/useSellerConsole';
 defineProps<{ total: number; shown: number; busy: boolean }>();
@@ -17,10 +18,12 @@ const emit = defineEmits<{ create: []; import: [] }>();
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/></svg>
         <input v-model="query" aria-label="Tìm sản phẩm của gian hàng" type="search" placeholder="Tên hoặc mã sản phẩm" />
       </label>
-      <DopSelect v-if="v1" class="seller-stock-dropdown v1-select-toolbar"
+      <DopSelect v-if="v1" class="seller-stock-dropdown v1-select-toolbar v1-mobile-toolbar-icon"
         trigger-id="seller-stock-filter" label="Trạng thái sản phẩm" :model-value="state" :show-label="false"
         :active="state !== 'all'" :options="[{value:'all',label:'Tất cả'},...Object.entries(sellerProductStatuses).map(([value,label])=>({value,label}))]"
-        @change="state = $event as 'all' | SellerProductStatus" />
+        @change="state = $event as 'all' | SellerProductStatus">
+        <template #trigger-icon><SlidersHorizontal class="v1-mobile-toolbar-symbol" :size="18" aria-hidden="true" /></template>
+      </DopSelect>
       <select v-else id="seller-stock-filter" v-model="state" aria-label="Trạng thái sản phẩm">
         <option value="all">Tất cả</option>
         <option v-for="(label, key) in sellerProductStatuses" :key="key" :value="key">{{ label }}</option>

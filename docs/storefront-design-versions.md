@@ -161,3 +161,13 @@ hiện nội dung có dữ liệu thật, không mở V2 làm mặc định tron
   và dùng chung luồng đánh dấu với chuông.
 - **Cộng đồng và DOP News** vẫn chỉ có mẫu giao diện; không tạo trang có dữ
   liệu hoặc nút thao tác giả.
+
+### V1 phone shell continuity (approved 2026-12-26)
+
+The viewport shell joins the header, route surface and visible bottom navigation or purchase rail. Below 768px only, reserve the measured bottom control footprint without its extra outer 8px gutter. Keep safety-area measurement, hidden keyboard states and independent V3/V43 styles intact. Catalog, PDP decision surface and Deals shelves follow the full-width rail; the linked-store banner joins the directory panel. Preserve nested product, store and empty-state cards and inner content padding. Desktop/tablet retain the established card treatment. Verify both short and scrolling states, including the last interactive content above fixed purchase controls.
+
+### V1 mobile icon-first shopping controls (2026-12-26)
+
+Use the Product List toolbar as the reference: title on the left; quick commands (category, sort, filter and refresh) as purpose-specific 44px-minimum icon targets on the right, with accessible names, selected-state cues and full labels/counts in the opened list. Search keeps a searchable input. Keep labeled primary actions, form fields, critical status/errors and meaningful segmented choices where icons would obscure intent. Hide redundant subtitles on phones, not the user’s financial or fulfillment information.
+
+Use one compact product card hierarchy: artwork first, badge on artwork, seller identity and sale unit, current/old price, then an aligned basket action. Single add icon for an absent exact SKU/unit; quantity stepper for that exact existing basket line. Preserve stock limits and seller/group permissions, stale-offer checks, touch targets, accessible product title and real packshot proportions. Do not display an aggregate quantity as one selected pack. The V1 phone PDP uses the same semantics in one purchase rail. Buy now reviews the exact existing selected-unit quantity (or one new unit when absent); it never silently adds a further item. Gallery is full-width on clean paper, with original package art/shadows; favorite sits at the top-right above the zoom action at the bottom-right. The 44px product information disclosure is a compact ruled row, expanded content remains available on demand. The purchase rail uses equal slots for the add/quantity control and purchase CTA with matched height and stable centering across cart states. Feedback sits above the measured rail, keeping the favorite and purchase controls reachable. Desktop and V3/V43 keep their own presentation and established flows.

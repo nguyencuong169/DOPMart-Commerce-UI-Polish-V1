@@ -24,6 +24,8 @@ import {
   Banknote,
   Bell,
   Search,
+  SlidersHorizontal,
+  ArrowDownUp,
   Check,
   Ticket,
   RefreshCw,
@@ -836,13 +838,17 @@ const activeOrderArtwork = computed(() => {
                 </p>
               </div>
               <div v-if="!v2 && wishes.length" class="v1-wish-tools" role="group" aria-label="Điều khiển danh sách yêu thích">
-                <DopSelect class="v1-select-toolbar" label="Lọc yêu thích" :show-label="false" :model-value="wishFilter"
+                <DopSelect class="v1-select-toolbar v1-mobile-toolbar-icon" label="Lọc yêu thích" :show-label="false" :model-value="wishFilter"
                   :options="wishFilters.map(([value, label]) => ({ value, label }))"
                   :active="wishFilter !== 'all'" :trigger-text="wishFilter === 'all' ? 'Bộ lọc' : undefined"
-                  @change="setWishFilter" />
-                <DopSelect class="v1-select-toolbar" label="Sắp xếp yêu thích" :show-label="false" :model-value="sort"
+                  @change="setWishFilter">
+                  <template #trigger-icon><SlidersHorizontal class="v1-mobile-toolbar-symbol" :size="18" aria-hidden="true" /></template>
+                </DopSelect>
+                <DopSelect class="v1-select-toolbar v1-mobile-toolbar-icon" label="Sắp xếp yêu thích" :show-label="false" :model-value="sort"
                   :options="wishSortOptions" :active="sort !== 'saved'" trigger-text="Sắp xếp"
-                  @change="sort = String($event)" />
+                  @change="sort = String($event)">
+                  <template #trigger-icon><ArrowDownUp class="v1-mobile-toolbar-symbol" :size="18" aria-hidden="true" /></template>
+                </DopSelect>
               </div>
               <div v-if="v2" class="customer212-actions">
                 <button

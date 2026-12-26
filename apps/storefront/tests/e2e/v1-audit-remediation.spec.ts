@@ -48,14 +48,29 @@ for(const width of [320,390,1440]) {
   test('V1 market shows exactly one status label '+width,async({page})=>{
     await page.setViewportSize({width,height:844});await fixture(page);
     await page.goto('/partner-stores?ui=v1');
-    const filters=page.getByRole('group',{name:'Lọc trạng thái gian hàng'}).getByRole('button');
-    await expect(filters).toHaveCount(3);await shot(page,'market');
-    for(const button of (await filters.all()).slice(1)){
-      await expect(button.locator(':is(.v1-market-filter-full,.v1-market-filter-short):visible')).toHaveCount(1);
-      const rect=await inside(page,button);expect(rect.height).toBeGreaterThanOrEqual(44);
+    if(width<768) {
+      const filter=page.getByRole('button',{name:/^Lọc trạng thái gian hàng:/});
+      await expect(filter).toBeVisible(); await shot(page,'market');
+      const rect=await inside(page,filter);
+      expect(rect.height).toBeGreaterThanOrEqual(44);
+      expect(rect.width).toBeGreaterThanOrEqual(44);
+      await expect(filter.locator('.v1-mobile-toolbar-symbol')).toBeVisible();
+      await expect(filter.locator('span')).toBeHidden();
+      await filter.click();
+      const options=page.getByRole('listbox',{name:'Lọc trạng thái gian hàng'});
+      await expect(options.getByRole('option')).toHaveCount(3);
+      await options.getByRole('option',{name:/Chưa nhận đơn/}).click();
+      await expect(filter).toHaveAttribute('aria-label',/Chưa nhận đơn/);
+      await expect(filter).toBeFocused();
+    } else {
+      const filters=page.getByRole('group',{name:'Lọc trạng thái gian hàng'}).getByRole('button');
+      await expect(filters).toHaveCount(3);await shot(page,'market');
+      for(const button of (await filters.all()).slice(1)){
+        await expect(button.locator(':is(.v1-market-filter-full,.v1-market-filter-short):visible')).toHaveCount(1);
+        const rect=await inside(page,button);expect(rect.height).toBeGreaterThanOrEqual(44);
+      }
+      await filters.last().click();await expect(filters.last()).toHaveAttribute('aria-pressed','true');
     }
-    if(width<768){const boxes=await Promise.all((await filters.all()).map(el=>inside(page,el)));expect(boxes.every(b=>Math.abs(b.y-boxes[0]!.y)<=1)).toBe(true);}
-    await filters.last().click();await expect(filters.last()).toHaveAttribute('aria-pressed','true');
   });
   test('V1 missing invite uses readable panel '+width,async({page})=>{
     await page.setViewportSize({width,height:844});await fixture(page);

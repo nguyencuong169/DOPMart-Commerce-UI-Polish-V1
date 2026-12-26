@@ -87,7 +87,9 @@ test('V1 narrow card shows the photo and seller, keeps a named detail link, then
   await expect(card.locator('.commerce-units-tag')).toBeVisible();
   await expect(card.locator('.v1-seller-chip')).toHaveCSS('font-size', '12px');
   await card.locator('a.product-media').click();
-  await expect(page.locator('.pdp25-quantity-row output')).toHaveText('1');
+  await expect(page.locator('.pdp25-mobile-basket').getByRole('button',{name:'Thêm vào giỏ',exact:true})).toBeVisible();
+  await expect(page.locator('.pdp25-quantity-row')).toHaveCount(0);
+  await expect(page.locator('.pdp211-mobile-price')).toContainText('1 món');
 });
 
 test('V1 pair subtotal follows the selected pack and changes back for a can', async ({page}) => {
@@ -148,3 +150,160 @@ test('V1 recovers a joined room on a second device and distinguishes failure fro
   await expect(room).toContainText('Thành viên');
   await expect(room).toHaveAttribute('href', /group-order\/tea/);
 });
+
+test('V1 mobile detail updates exact selected unit and buys existing quantity without adding again', async ({page}) => {
+  await page.setViewportSize({width:390,height:844});
+  const rows=new Map<string,number>([['pack',1]]);
+  const writes:{unitId:string;quantity:number}[]=[];
+  await page.route('**/api/commerce/cart/red',async route=>{
+    const {unitId,quantity}=route.request().postDataJSON();
+    writes.push({unitId,quantity});
+    if(quantity)rows.set(unitId,quantity);else rows.delete(unitId);
+    await route.fulfill({json:{ok:true}});
+  });
+  await page.route('**/api/commerce/cart',route=>route.fulfill({json:[...rows].map(([unitId,quantity])=>{
+    const unit=pack.units.find(u=>u.id===unitId)!;
+    return {productId:pack.id,unitId,quantity,unitName:unit.name,unitPrice:unit.price,unitMultiplier:unit.multiplier,availableUnitStock:Math.floor(40/unit.multiplier),product:pack};
+  })}));
+  await page.goto('/product?id=red&homeUnit=single&ui=v1');
+  const basket=page.locator('.pdp25-mobile-basket'), output=basket.locator('output');
+  const add=basket.getByRole('button',{name:'Thêm vào giỏ',exact:true});
+  const plus=basket.getByRole('button',{name:'Tăng số lượng trong giỏ'});
+  const minus=basket.getByRole('button',{name:'Giảm số lượng trong giỏ'});
+  await expect(add).toBeVisible();
+  await expect(page.locator('.pdp25-quantity-row')).toHaveCount(0);
+  await expect(page.getByRole('button',{name:'Thông tin sản phẩm'})).toHaveAttribute('aria-expanded','false');
+  await page.getByRole('button',{name:'Thông tin sản phẩm'}).click();
+  await expect(page.locator('#pdp25-detail-content')).toBeVisible();
+  await add.click();await expect(output).toHaveText('1');
+  await plus.click();await expect(output).toHaveText('2');
+  await minus.click();await expect(output).toHaveText('1');
+  await minus.click();await expect(add).toBeVisible();
+  await expect(page.getByRole('radio',{name:/Lốc 6 lon/})).toBeVisible();
+  await page.getByRole('radio',{name:/Lốc 6 lon/}).click();
+  await expect(output).toHaveText('1');
+  await expect(page.locator('.pdp211-mobile-price')).toContainText('70.700đ');
+  const before=writes.length;
+  await page.getByRole('button',{name:'Mua ngay',exact:true}).click();
+  await expect(page).toHaveURL(/checkout/);
+  expect(writes).toHaveLength(before);
+  expect(writes).toEqual([{unitId:'single',quantity:1},{unitId:'single',quantity:2},{unitId:'single',quantity:1},{unitId:'single',quantity:0}]);
+  expect(rows.get('pack')).toBe(1);
+});
+
+for (const width of [320,390,430]) {
+  test('V1 mobile detail compact disclosure, balanced rail and stage favorite '+width, async ({page}) => {
+    await page.setViewportSize({width,height:844});
+    let saved=true, quantity=0;
+    const mutations:string[]=[];
+    await page.route('**/api/commerce/wishlist',r=>r.fulfill({json:saved?[{productId:pack.id}]:[]}));
+    await page.route('**/api/commerce/wishlist/red',async r=>{
+      mutations.push(r.request().method());
+      saved=r.request().method()==='PUT';
+      await r.fulfill({json:{ok:true}});
+    });
+    await page.route('**/api/commerce/cart',r=>r.fulfill({json:quantity?[{
+      productId:pack.id,unitId:'single',quantity,unitName:'Lon 250ml',unitPrice:12500,
+      unitMultiplier:1,availableUnitStock:40,product:pack
+    }]:[]}));
+    await page.route('**/api/commerce/cart/red',r=>{
+      quantity=r.request().postDataJSON().quantity;
+      return r.fulfill({json:{ok:true}});
+    });
+    await page.goto('/product?id=red&homeUnit=single&ui=v1');
+    const stage=page.locator('.pdp25-stage'), rail=page.locator('.pdp25-actions.purchase-mobile-rail');
+    const heart=page.getByRole('button',{name:'Yêu thích '+pack.name,exact:true});
+    const disclosure=page.getByRole('button',{name:'Thông tin sản phẩm'});
+    await expect(heart).toHaveCount(1);
+    await expect(stage.locator('.pdp25-stage-favorite')).toBeVisible();
+    await expect(rail.locator('.pdp25-favorite')).toHaveCount(0);
+    const art=(await stage.boundingBox())!, h=(await heart.boundingBox())!;
+    expect(h.width).toBeGreaterThanOrEqual(44);
+    expect(h.height).toBeGreaterThanOrEqual(44);
+    expect(art.x+art.width-h.x-h.width).toBeLessThanOrEqual(16);
+    expect(h.y-art.y).toBeLessThanOrEqual(16);
+    await expect(heart).toHaveAttribute('aria-pressed','true');
+    await heart.click();await expect(heart).toHaveAttribute('aria-pressed','false');
+    const feedback=page.locator('.commerce27-toast.toast-msg.show');
+    await expect(feedback).toBeVisible();
+    await expect.poll(async()=>{
+      const box=await feedback.boundingBox(), dock=await rail.boundingBox();
+      return !!box && !!dock && box.y>h.y+h.height && box.y+box.height<=dock.y+1;
+    }).toBe(true);
+    // A toast must not hijack the relocated favorite or either purchase action.
+    await heart.click();await expect(heart).toHaveAttribute('aria-pressed','true');
+    expect(mutations).toEqual(['DELETE','PUT']);
+    await expect(disclosure).toHaveAttribute('aria-expanded','false');
+    const closed=(await page.locator('.pdp25-details').boundingBox())!;
+    expect(closed.height).toBeLessThanOrEqual(48);
+    await disclosure.click();await expect(page.locator('#pdp25-detail-content')).toBeVisible();
+    await disclosure.click();await expect(page.locator('#pdp25-detail-content')).toBeHidden();
+    const add=rail.getByRole('button',{name:'Thêm vào giỏ',exact:true});
+    const buy=rail.getByRole('button',{name:'Mua ngay',exact:true});
+    const a=(await add.boundingBox())!, b=(await buy.boundingBox())!;
+    expect(a.height).toBe(44);expect(b.height).toBe(44);
+    await add.click();
+    const stepper=rail.locator('.purchase-quantity');
+    await expect(stepper.locator('output')).toHaveText('1');
+    const q=(await stepper.boundingBox())!, b2=(await buy.boundingBox())!;
+    expect(q.height).toBe(a.height);
+    expect(Math.abs((a.x+a.width/2)-(q.x+q.width/2))).toBeLessThanOrEqual(1);
+    expect(Math.abs(b.x-b2.x)).toBeLessThanOrEqual(1);
+    for(const btn of await stepper.getByRole('button').all()){
+      const box=(await btn.boundingBox())!;
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.width).toBeGreaterThanOrEqual(44);
+    }
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+    if(width===390){
+      await page.setViewportSize({width:1440,height:900});
+      await expect(stage.locator('.pdp25-stage-favorite')).toHaveCount(0);
+      await expect(rail.locator('.pdp25-favorite')).toBeVisible();
+      await expect(page.getByRole('button',{name:'Yêu thích '+pack.name,exact:true})).toHaveCount(1);
+    }
+  });
+}
+
+for(const width of [320,390,430]){
+ test('V1 closed seller detail gives no purchasable quote and preserves removal '+width,async({page})=>{
+  await page.setViewportSize({width,height:844});
+  let open=false, quantity=0;
+  const offer=()=>({...pack,partnerStoreId:'seller-qa',partnerStore:{id:'seller-qa',name:'Gian hàng QA',selfFulfilled:true,isOpenNow:open}});
+  const writes:number[]=[];
+  await page.route('**/api/products',r=>r.fulfill({json:[offer()]}));
+  await page.route('**/api/products/red',r=>r.fulfill({json:offer()}));
+  await page.route('**/api/commerce/cart',r=>r.fulfill({json:quantity?[{
+    productId:pack.id,unitId:'single',quantity,unitName:'Lon 250ml',unitPrice:12500,
+    unitMultiplier:1,availableUnitStock:40,product:offer()
+  }]:[]}));
+  await page.route('**/api/commerce/cart/red',r=>{
+    quantity=r.request().postDataJSON().quantity;writes.push(quantity);
+    return r.fulfill({json:{ok:true}});
+  });
+  await page.goto('/product?id=red&homeUnit=single&ui=v1');
+  const rail=page.locator('.pdp211-mobile-price').first(), basket=page.locator('.pdp25-mobile-basket');
+  const buy=page.getByRole('button',{name:'Mua ngay',exact:true});
+  const add=basket.getByRole('button',{name:'Thêm vào giỏ',exact:true});
+  await expect(rail.locator('span')).toHaveText('Gian hàng chưa nhận đơn');
+  await expect(rail.locator('strong')).toHaveText('—');
+  await expect(add).toBeDisabled();
+  await expect(buy).toBeDisabled();
+  expect(writes).toEqual([]);
+  quantity=2;
+  await page.reload();
+  await expect(basket.locator('output')).toHaveText('2');
+  await expect(rail.locator('span')).toHaveText('Gian hàng chưa nhận đơn');
+  await expect(rail.locator('strong')).toHaveText('—');
+  await expect(buy).toBeDisabled();
+  await expect(basket.getByRole('button',{name:'Tăng số lượng trong giỏ'})).toBeDisabled();
+  await basket.getByRole('button',{name:'Giảm số lượng trong giỏ'}).click();
+  await expect(basket.locator('output')).toHaveText('1');
+  expect(writes).toEqual([1]);
+  open=true;
+  await page.reload();
+  await expect(rail.locator('span')).toHaveText('Trong giỏ · 1 món');
+  await expect(rail.locator('strong')).toHaveText('12.500đ');
+  await expect(buy).toBeEnabled();
+  await expect(basket.getByRole('button',{name:'Tăng số lượng trong giỏ'})).toBeEnabled();
+ });
+}

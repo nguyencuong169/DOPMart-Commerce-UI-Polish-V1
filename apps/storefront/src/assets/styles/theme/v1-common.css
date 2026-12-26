@@ -266,9 +266,32 @@
 .storefront-content .dop-select:not(.dop-select--inverse) > .dop-select-trigger[aria-invalid="true"] {
   border-color: var(--v1-brand);
 }
+/* Listing controls with a purpose-specific icon retain their accessible
+   name/value and native listbox behavior. Forms retain full field text. */
+.storefront-content .v1-mobile-toolbar-symbol { display:none; }
 @media (max-width:767px) {
   .storefront-content .dop-select.v1-select-toolbar > .dop-select-trigger {
     min-height: 44px;
+  }
+  .storefront-content .dop-select.v1-mobile-toolbar-icon {
+    flex:0 0 44px;
+    inline-size:44px;
+  }
+  .storefront-content .dop-select.v1-mobile-toolbar-icon > .dop-select-trigger {
+    inline-size:44px;
+    min-inline-size:44px;
+    min-block-size:44px;
+    padding:0;
+    justify-content:center;
+    border-color:transparent;
+  }
+  .storefront-content .dop-select.v1-mobile-toolbar-icon > .dop-select-trigger > :is(span,svg:last-child) {
+    display:none;
+  }
+  .storefront-content .dop-select.v1-mobile-toolbar-icon > .dop-select-trigger > .v1-mobile-toolbar-symbol {
+    display:block;
+    flex:none;
+    transform:none;
   }
   /* A filter is a menu command rather than a form field. Keep its hit area
      and active/focus state without surrounding every command by a border. */
@@ -283,6 +306,7 @@
     padding-inline: var(--space-2);
     font-size: 13px;
   }
+  .storefront-content .dop-select.v1-mobile-toolbar-selected > .dop-select-trigger,
   .storefront-content :is(.customer26,.seller-page) .dop-select.v1-select-toolbar.is-active > .dop-select-trigger,
   .storefront-content :is(.customer26,.seller-page) .dop-select.v1-select-toolbar.is-open > .dop-select-trigger {
     background: var(--commerce-action-soft);

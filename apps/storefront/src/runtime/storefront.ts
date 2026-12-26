@@ -222,7 +222,13 @@ async function changeCart(lineKey:string,delta:number){
   const mult=item.unitMultiplier||1;
   const baseStock=p?(p.inventory?.availableQuantity??p.inventory?.quantity??item.stock*mult):item.stock*mult;
   const maxStock=Math.floor(baseStock/mult);
-  item.qty=Math.min(99,item.stock,maxStock,item.qty+delta);
+  const next=item.qty+delta;
+  // Decreasing a stale basket is an explicit edit, not stock reconciliation.
+  // Only increases must fit current stock; keep the remaining intent for review.
+  if(delta>0&&next>Math.min(99,item.stock,maxStock)){
+    showToast('Đã đạt số lượng tồn kho','error');return;
+  }
+  item.qty=Math.max(0,next);
   if(item.qty<=0)commerce.cart=commerce.cart.filter(i=>i.id!==lineKey);
   persist();
 }

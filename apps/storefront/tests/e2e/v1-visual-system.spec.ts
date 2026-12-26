@@ -34,6 +34,18 @@ async function card(surface:Locator,inset=false){
   await expect(surface).toHaveCSS('background-color','rgb(255, 255, 255)');
   expect(await surface.evaluate((e,inset)=>{const s=getComputedStyle(e);return parseFloat(s.borderTopLeftRadius)>=15&&(inset?s.boxShadow.includes('inset'):parseFloat(s.borderTopWidth)>0)},inset)).toBe(true);
 }
+// Outer mobile surfaces are continuous; the card contract still applies to
+// functional inner cards and to the desktop/tablet workspaces.
+async function continuousSurface(surface:Locator,width:number){
+  await expect(surface).toBeVisible();
+  await expect(surface).toHaveCSS('background-color','rgb(255, 255, 255)');
+  await expect(surface).toHaveCSS('border-top-left-radius','0px');
+  await expect(surface).toHaveCSS('border-left-width','0px');
+  await expect.poll(async()=>{
+    const b=await surface.boundingBox();
+    return !!b && Math.abs(b.x)<=1 && Math.abs(b.width-width)<=1;
+  }).toBe(true);
+}
 for(const width of [320,390,768,1440,1920]){
   test('V1 task-card and typography roles '+width,async({page})=>{
     await page.setViewportSize({width,height:900});
@@ -44,10 +56,12 @@ for(const width of [320,390,768,1440,1920]){
     const noOverflow=async()=>expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
     await enter('/products');
     await titleRole(page.locator('.v1-catalog-toolbar h1'),h1);
-    await card(page.locator('.v1-catalog-panel'));
+    if(width<768)await continuousSurface(page.locator('.v1-catalog-panel'),width);
+    else await card(page.locator('.v1-catalog-panel'));
     await noOverflow();
     await enter('/deals');
-    await card(page.locator('#deals-hot-shelf > .container'));
+    if(width<768)await continuousSurface(page.locator('#deals-hot-shelf > .container'),width);
+    else await card(page.locator('#deals-hot-shelf > .container'));
     await noOverflow();
     await enter('/rao-vat');
     await titleRole(page.locator('.cf-masthead h1'),h1);
@@ -55,7 +69,10 @@ for(const width of [320,390,768,1440,1920]){
     await noOverflow();
     await enter('/partner-stores');
     await titleRole(page.locator('.market-v1-hero h1'),h1);
-    await card(page.locator('.partner-market'));
+    if(width<768){
+      await continuousSurface(page.locator('.partner-market'),width);
+      await card(page.locator('.pm1-row').first());
+    }else await card(page.locator('.partner-market'));
     await noOverflow();
     await enter('/my-store');
     await titleRole(page.locator('.seller-mast h1'),h1);
@@ -80,7 +97,7 @@ for(const width of [320,390,768,1440,1920]){
     await noOverflow();
     await enter('/product?id='+product.id);
     await titleRole(page.locator('.pdp25-info h1'),h1);
-    if(width<768)await card(page.locator('.pdp25-info'));
+    if(width<768)await continuousSurface(page.locator('.pdp25-info'),width);
     else await card(page.locator('.pdp25-hero'));
     await noOverflow();
   });

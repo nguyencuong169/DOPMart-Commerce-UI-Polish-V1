@@ -2255,44 +2255,27 @@
   .product-card.commerce-product-card {
     position: relative;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas: "visual visual"
-      "copy copy"
-      "price action";
-    align-items: center;
-    padding: 8px 9px 11px;
-    gap: 6px;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "visual" "copy" "price" "action";
+    grid-template-rows: auto minmax(36px, 1fr) auto 44px;
+    align-items: start;
+    padding: 6px;
+    gap: 4px;
     border-radius: var(--commerce-card-radius);
     background: var(--commerce-paper);
     border: 1px solid color-mix(in srgb, var(--commerce-line) 75%, transparent);
     box-shadow: var(--commerce-panel-shadow);
   }
-  .product-card.commerce-product-card:has(.card-qty-stepper) {
-    column-gap: 6px;
-  }
-  @container commerce-card (max-width: 148px) {
-    .product-card.commerce-product-card:has(.card-qty-stepper) {
-      grid-template-columns: minmax(0, 1fr);
-      grid-template-areas: "visual"
-        "copy"
-        "price"
-        "action";
-    }
-    .product-card.commerce-product-card:has(.card-qty-stepper) .card-qty-stepper {
-      justify-self: stretch;
-      justify-content: space-between;
-    }
-  }
   .commerce-product-card .commerce-card-visual {
     grid-area: visual;
     position: relative;
-    margin-bottom: 1px;
+    margin-bottom: 0;
   }
   .commerce-product-card .product-top {
     position: absolute;
-    top: 6px;
-    left: 6px;
-    right: 6px;
+    top: 4px;
+    left: 4px;
+    right: 4px;
     z-index: 2;
     margin: 0;
     min-height: 0;
@@ -2318,13 +2301,13 @@
   }
   .commerce-product-card .product-media,
   .commerce-product-card.commerce-combo-card .product-media {
-    padding: 8px;
-    border-radius: 13px;
+    padding: 10px 6px;
+    border-radius: var(--commerce-media-radius);
     background: var(--commerce-media-bg);
     border: 0;
     height: auto;
     min-height: 0;
-    aspect-ratio: 1 / 0.96;
+    aspect-ratio: 1 / 1;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -2332,7 +2315,7 @@
   .commerce-product-card .product-media img.product-img {
     width: 100%;
     height: 100%;
-    max-height: 148px;
+    max-height: 100%;
     object-fit: contain;
     filter: none;
     mix-blend-mode: multiply;
@@ -2342,27 +2325,30 @@
     min-width: 0;
     max-width: 100%;
     overflow: hidden;
-    margin: 2px 0 0;
-    padding-inline: 2px;
-  }
-  .commerce-product-card .product-title,
-  .commerce-product-card.commerce-combo-card .product-title {
-    font-family: var(--font-heading);
-    font-size: 13px;
-    font-weight: 650;
-    line-height: 1.35;
-    letter-spacing: -0.012em;
-    color: var(--commerce-ink);
-    display: block;
-    width: 100%;
-    min-width: 0;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    height: auto;
-    min-height: 0;
-    max-height: none;
     margin: 0;
+    padding-inline: 3px;
+    gap: 2px;
+  }
+  /* Names remain the accessible detail link; packaging is the visible model.
+     A keyboard focus ring on its artwork makes that link discoverable. */
+  .commerce-product-card .commerce-card-copy > a.product-title:not(:focus-visible) {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    min-block-size: 0;
+    padding: 0;
+    margin: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .commerce-product-card:has(.product-title:focus-visible) .product-media {
+    outline: 2px solid var(--commerce-focus);
+    outline-offset: 2px;
+  }
+  .commerce-product-card .commerce-card-copy > .v1-seller-chip {
+    white-space: nowrap;
+    max-width: 100%;
   }
   .storefront-layout .product-card.commerce-product-card .commerce-stock-quantity {
     display: none;
@@ -2375,14 +2361,18 @@
   }
   .commerce-product-card .price-col {
     grid-area: price;
-    min-height: 0;
-    align-self: center;
+    min-height: 30px;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: baseline;
+    align-self: start;
     justify-content: flex-start;
+    gap: 2px 5px;
     margin: 0;
-    padding-left: 2px;
+    padding-inline: 3px;
   }
   .commerce-product-card .price-now {
-    font-size: 15px;
+    font-size: clamp(13.5px,3.6vw,16px);
     font-weight: 800;
     letter-spacing: -0.02em;
     white-space: nowrap;
@@ -2397,7 +2387,7 @@
   .commerce-product-card .cart-add-btn {
     grid-area: action;
     align-self: center;
-    justify-self: end;
+    justify-self: center;
     width: 44px;
     height: 44px;
     min-width: 44px;
@@ -2431,7 +2421,7 @@
   .commerce-product-card .card-qty-stepper {
     grid-area: action;
     align-self: center;
-    justify-self: end;
+    justify-self: center;
     height: 38px;
     border-radius: 9999px;
     background: var(--commerce-neutral);
@@ -2715,37 +2705,6 @@
   #deals-view #deals-category-grid .cat-card.shared-category-tile .category-tile-copy {
     padding: 6px 5px 8px;
   }
-  .commerce-product-card .product-bottom:has(.card-qty-stepper) {
-    gap: 4px;
-  }
-  .product-card.commerce-product-card:has(.card-qty-stepper) .price-now,
-  .commerce-product-card .product-bottom:has(.card-qty-stepper) .price-now {
-    font-size: 14.5px;
-    letter-spacing: -0.025em;
-  }
-  .commerce-product-card .card-qty-stepper {
-    height: 38px;
-    padding: 2px;
-    gap: 1px;
-  }
-  .commerce-product-card .card-qty-btn {
-    width: 28px;
-    height: 34px;
-    min-width: 28px;
-    min-height: 34px;
-  }
-  .commerce-product-card .card-qty-value {
-    min-width: 16px;
-    padding: 0 2px;
-    font-size: 12px;
-  }
-}
-
-@media (max-width: 359px) {
-  .commerce-product-card .card-qty-btn {
-    width: 26px;
-    min-width: 26px;
-  }
 }
 
 
@@ -2756,14 +2715,7 @@
 
 /* Keep mobile product information single-line, contained, and paired with the centered cart icon. */
 @media (max-width:767px) {
-  .product-card.commerce-product-card { grid-template-rows:auto minmax(0,1fr) auto; align-items:start; }
-  .commerce-product-card .product-top { position:static; inset:auto; min-height:22px; margin-bottom:3px; align-items:center; }
-  .commerce-product-card .product-top .badge:not(.badge-spacer) { display:inline-flex; font-size:12px; line-height:1.25; padding:3px 6px; }
-  .commerce-product-card .commerce-card-copy { align-self:start; min-width:0; max-width:100%; overflow:hidden; }
-  .commerce-product-card .product-title,
-  .commerce-product-card.commerce-combo-card .product-title { display:block; width:100%; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; height:auto; min-height:0; max-height:none; }
-  .commerce-product-card .price-now { font-size:clamp(13.5px,3.6vw,15px); white-space:nowrap; }
-  .commerce-product-card .cart-add-btn .cart-add-cart-icon { display:inline-block; width:18px; height:18px; }
+  .commerce-product-card .product-top .badge.badge-sale { display:inline-flex; font-size:12px; line-height:1.2; padding:3px 6px; }
   /* Scale the visible capsule with the card. The transparent 44px button
      footprints keep minus/plus tappable even on the narrowest grid. */
   .commerce-product-card .card-qty-stepper {
@@ -2777,7 +2729,7 @@
     border:0;
     position:relative;
     isolation:isolate;
-    justify-self:start;
+    justify-self:center;
     width:fit-content;
     background:transparent;
   }
@@ -2808,31 +2760,12 @@
   .commerce-product-card .card-qty-btn--plus::before { background:var(--commerce-action); }
   .commerce-product-card .card-qty-value { min-width:18px; padding-inline:2px; }
 }
-@media (max-width:430px) {
-  .product-card.commerce-product-card:has(.card-qty-stepper),
-  :is(#catalog-view,#deals-view) .product-grid .product-card.commerce-product-card {
-    grid-template-columns:minmax(0,1fr);
-    grid-template-rows:auto minmax(0,1fr) auto 44px;
-    grid-template-areas:"visual" "copy" "price" "action";
-  }
-  :is(#catalog-view,#deals-view) .product-grid .commerce-product-card .price-col {
-    align-self:start; min-height:32px;
-  }
-  :is(#catalog-view,#deals-view) .product-grid .commerce-product-card .cart-add-btn { justify-self:end; }
-  .commerce-product-card:has(.card-qty-stepper) .card-qty-stepper {
-    justify-self:start; justify-content:center; width:fit-content;
-  }
-}
-
 /* Homepage showroom: scoped rhythm, independent from catalog and PDP. */
 @media (max-width:767px) {
   #storefront-view.commerce-home .commerce-product-card .commerce-card-subinfo { min-height:1.4em; }
   #storefront-view.commerce-home .commerce-product-card .price-unit { white-space:normal; overflow-wrap:anywhere; }
   #storefront-view.commerce-home .commerce-product-card .product-media img.product-img { object-fit:contain; mix-blend-mode:normal; }
-  #storefront-view.commerce-home .product-card.commerce-product-card { grid-template-columns:minmax(0,1fr); grid-template-areas:"visual" "copy" "price" "action"; grid-template-rows:auto auto auto 44px; }
-  #storefront-view.commerce-home .commerce-product-card .cart-add-btn { justify-self:end; }
-  #storefront-view.commerce-home .commerce-product-card .card-qty-stepper { justify-self:start; justify-content:center; max-width:100%; }
-  #storefront-view.commerce-home .commerce-product-card .price-col { align-self:start; }
+  #storefront-view.commerce-home .commerce-product-card .card-qty-stepper { justify-content:center; max-width:100%; }
 }
 #storefront-view.commerce-home .commerce-product-card :is(button,a):focus-visible { outline:2px solid var(--commerce-focus); outline-offset:2px; }
 @media (prefers-reduced-motion:reduce) {
@@ -2866,7 +2799,7 @@
   }
   @media (max-width: 767px) {
     .commerce-product-card .product-bottom:has(.card-qty-stepper) .card-qty-stepper {
-      justify-self: start;
+      justify-self: center;
       justify-content: center;
       width: fit-content;
     }
@@ -2900,16 +2833,6 @@
 /* The packshot mask removes only a verified white exterior. Keep the same
    white paper across both slots, even if a remote image cannot be sampled. */
 .product-grid .commerce-combo-card .product-media { background:var(--commerce-paper); }
-
-@media(max-width:767px) {
-  #storefront-view.commerce-home #combo-shelf .commerce-combo-card {
-    grid-template-columns:minmax(0,1fr) auto;
-    grid-template-areas:"visual visual" "copy copy" "price action";
-    grid-template-rows:auto auto auto;
-    align-items:center;
-  }
-  #storefront-view.commerce-home #combo-shelf .commerce-combo-card .price-col { align-self:center; }
-}
 
 /* V1 combo information has a consistent reading order and quiet spacing.
    Artwork dimensions and the existing purchase controls stay unchanged. */

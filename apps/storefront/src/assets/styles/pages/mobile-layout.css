@@ -1,7 +1,6 @@
 /* V1 mobile layout. Keep the desktop system and V2/V3 untouched.
    Shared hit areas, solid action rails and aligned account surfaces. */
-.v1-deals-mobile-kicker,
-.v1-market-filter-short { display: none; }
+.v1-deals-mobile-kicker { display: none; }
 
 @media (max-width: 767px) {
   html[data-storefront-design="v1"] .storefront-layout :is(.mobile-bnav,.purchase-mobile-rail) {
@@ -53,10 +52,10 @@
   }
   html[data-storefront-design="v1"] #deals-view .v1-deals-list-head {
     display: grid;
-    grid-template-columns: minmax(0,1fr);
+    grid-template-columns: minmax(0,1fr) auto;
     justify-content: stretch;
-    gap: 8px;
-    align-items: start;
+    gap: 4px;
+    align-items: center;
     padding-block: 9px 12px;
   }
   html[data-storefront-design="v1"] #deals-view .v1-deals-list-head .section-heading,
@@ -66,17 +65,18 @@
     color: var(--commerce-action-hover);
   }
   html[data-storefront-design="v1"] #deals-view .v1-deals-list-tools {
-    width: 100%;
+    width: auto;
     min-width: 0;
-    justify-content: space-between;
+    justify-content: flex-end;
   }
   html[data-storefront-design="v1"] #deals-view .v1-deals-list-tools .v1-select-toolbar {
-    flex: 1 1 auto;
-    min-width: 0;
+    flex: 0 0 44px;
+    min-width: 44px;
   }
   html[data-storefront-design="v1"] #deals-view .v1-deals-list-tools .dop-select-trigger {
-    max-inline-size: none;
-    width: 100%;
+    inline-size: 44px;
+    min-inline-size: 44px;
+    padding:0;
   }
   html[data-storefront-design="v1"] #deals-view .v1-deals-list-tools .v1-deals-list-cart {
     min-width: 44px;
@@ -84,22 +84,18 @@
   }
   html[data-storefront-design="v1"] #deals-view .coupon-strip-icon { display: none; }
 
-  /* Three states, one deliberate row. Counts and full accessible names are
-     retained. No horizontal swipe required to reach the third filter. */
+  /* One search and one status menu at phone widths. All counts/labels stay
+     available within the status listbox. */
   html[data-storefront-design="v1"] .market-v1 .v2-booth-filters {
-    display: grid;
-    grid-template-columns: minmax(0,.85fr) repeat(2,minmax(0,1.15fr));
-    gap: 6px;
+    display:none;
   }
-  html[data-storefront-design="v1"] .market-v1 .v2-booth-filters button {
-    min-width: 0;
-    min-height: 44px;
-    padding-inline: 4px;
-    font-size: clamp(12px,3.4vw,14px);
-    white-space: nowrap;
+  html[data-storefront-design="v1"] .market-v1 .v1-market-filter-menu {
+    display:grid;
   }
-  html[data-storefront-design="v1"] .market-v1 .v1-market-filter-full { display: none; }
-  html[data-storefront-design="v1"] .market-v1 .v1-market-filter-short { display: inline; }
+  html[data-storefront-design="v1"] .market-v1 .market-search {
+    flex:1 1 0;
+    min-inline-size:0;
+  }
 
   /* No progress/clock row is rendered for a missing or failed invite.
      Restore the lower inset and show the actual error in a readable panel. */

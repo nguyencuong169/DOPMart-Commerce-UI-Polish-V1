@@ -6,7 +6,7 @@ import { stageTones } from '@storefront-pack-tone';
 import { packCardPaint, packCardMotif, packCardWord, packComboStagePaint } from '@storefront-pack-design';
 import BreadcrumbTrail from "../components/common/BreadcrumbTrail.vue";
 import EmptyState from "../components/common/EmptyState.vue";
-import { computed, defineAsyncComponent, ref, watch, onBeforeUnmount, onMounted } from "vue";
+import { computed, defineAsyncComponent, ref, watch, nextTick, onBeforeUnmount, onMounted } from "vue";
 import { RouterLink, useRoute } from "vue-router";
 import {
   ArrowRight,
@@ -88,6 +88,11 @@ function onUnitKeydown(event: KeyboardEvent, index: number) {
 const route = useRoute();
 const v2 = __STOREFRONT_DESIGN__ !== 'v1';
 const v3 = __STOREFRONT_DESIGN__ === 'v3';
+const phoneMedia = !v2 && typeof window !== 'undefined' ? window.matchMedia('(max-width: 767px)') : null;
+const v1Mobile = ref(phoneMedia?.matches ?? false);
+const syncPhone = () => { v1Mobile.value = phoneMedia?.matches ?? false; };
+const mobileInfoExpanded = ref(false);
+const mobileBasketControl = ref<HTMLElement|null>(null);
 const StageSellerIdentity = __STOREFRONT_DESIGN__ === 'v3'
   ? defineAsyncComponent(() => import('../design-v3/StageSellerIdentity.vue'))
   : null;
@@ -146,7 +151,7 @@ const currentUnitPrice = computed(
 const currentUnitOldPrice = computed(
   () => selectedUnit.value ? selectedUnit.value.oldPrice ?? null : p.value?.oldPrice ?? null,
 );
-const { lines: basketLines, blocked: groupBlocked, route: basketRoute, add, forGroup, target } = useBrowseBasket();
+const { lines: basketLines, blocked: groupBlocked, route: basketRoute, add, step, forGroup, target } = useBrowseBasket();
 const plan = computed(() =>
   purchasePlan(p.value, basketLines.value, qty.value, selectedUnit.value),
 );
@@ -157,6 +162,27 @@ const visibleQuantity = computed({
 });
 const inCart = computed(() => plan.value.inCart);
 const maxQty = computed(() => plan.value.maxAdd);
+// Mobile is a live basket control, not a second staged add quantity.
+const selectedBasketLine = computed(() => {
+  const id = p.value?.id, unitId = selectedUnit.value?.id || "";
+  return basketLines.value.find(line => line.id === (unitId ? id + ":" + unitId : id)
+    || (line.productId === id && (line.unitId || "") === unitId));
+});
+const mobileSellerClosed = computed(() => p.value?.partnerStore?.isOpenNow === false);
+const mobileCanAdd = computed(() => plan.value.canAdd && !mobileSellerClosed.value);
+const mobileCount = computed(() => inCart.value || (mobileCanAdd.value ? 1 : 0));
+const mobileCanBuy = computed(() => !forGroup.value && mobileCount.value > 0
+  && mobileCount.value <= plan.value.limit && !mobileSellerClosed.value);
+const mobileTotal = computed(() => currentUnitPrice.value * mobileCount.value);
+const focusMobileBasket = async () => {
+  await nextTick();
+  const control = mobileBasketControl.value;
+  // After replacing add with a stepper (or removing the last unit), keep
+  // a focused keyboard control in the same purchase area.
+  if (control && document.activeElement === document.body)
+    control.querySelector<HTMLButtonElement>('button:not(:disabled):last-child')?.focus();
+};
+
 const soldOut = computed(() => plan.value.limit === 0);
 const busy = computed(() => pending.value || customer.busy.value || groupBlocked.value);
 const discount = computed(() =>
@@ -404,14 +430,17 @@ async function loadProduct() {
 }
 watch([() => route.query.id, homeUnitId], ([id, unit], [previousId, previousUnit]) => {
   if (id === previousId && previousUnit && !unit) selectedUnitId.value = "";
+  mobileInfoExpanded.value = false;
   void loadProduct();
 }, { immediate: true });
 onMounted(() => {
+  phoneMedia?.addEventListener("change", syncPhone);
   window.addEventListener("focus", refreshLinkedProduct);
   window.addEventListener("pageshow", refreshLinkedProduct);
   document.addEventListener("visibilitychange", refreshLinkedProduct);
 });
 onBeforeUnmount(() => {
+  phoneMedia?.removeEventListener("change", syncPhone);
   requestId++;
   window.removeEventListener("focus", refreshLinkedProduct);
   window.removeEventListener("pageshow", refreshLinkedProduct);
@@ -454,6 +483,42 @@ async function addProduct(buy = false) {
   } finally {
     pending.value = false;
     pendingAction.value = null;
+  }
+}
+async function mobilePurchase(buy = false) {
+  const product = p.value, unitId = selectedUnit.value?.id || "", seq = requestId, destination = target.value;
+  if (!product || busy.value || (buy ? !mobileCanBuy.value : !!inCart.value || !mobileCanAdd.value)) return;
+  const restoreFocus = mobileBasketControl.value?.contains(document.activeElement) ?? false;
+  pending.value = true;
+  pendingAction.value = buy ? "buy" : "add";
+  clearAdded();
+  try {
+    // An empty selected-unit line adds exactly one; an existing line is paid
+    // as-is. Never silently add an extra unit when the user taps Buy now.
+    if (!inCart.value && !(await add(product.id, 1, unitId, destination))) return;
+    if (seq !== requestId || target.value !== destination
+      || p.value?.id !== product.id || (selectedUnit.value?.id || "") !== unitId) return;
+    if (buy) {
+      actions.selectOnlyCartItem(unitId ? `${product.id}:${unitId}` : product.id);
+      actions.proceedToCheckout();
+    } else confirm();
+  } finally {
+    pending.value = false;
+    pendingAction.value = null;
+    if (!buy && restoreFocus && seq === requestId) void focusMobileBasket();
+  }
+}
+async function stepMobileBasket(quantity: number) {
+  const line = selectedBasketLine.value;
+  if (!line || busy.value || !Number.isSafeInteger(quantity)) return;
+  const delta = quantity - line.qty;
+  if (Math.abs(delta) !== 1 || quantity < 0 || (delta > 0 && !mobileCanAdd.value)) return;
+  const restoreFocus = mobileBasketControl.value?.contains(document.activeElement) ?? false;
+  const seq = requestId;
+  pending.value = true;
+  try { await step(line, delta); } finally {
+    pending.value = false;
+    if (restoreFocus && seq === requestId) void focusMobileBasket();
   }
 }
 async function addBundle() {
@@ -549,6 +614,13 @@ void refreshComboContents();
                 :items="comboArt" :remaining="detailComboArtwork?.remaining"
                 eager :floor="!v3"
               /><ProductArtworkImage v-else :product="displayProduct" priority />
+              <button v-if="v1Mobile" type="button" class="purchase-btn pdp25-favorite pdp25-stage-favorite"
+                :aria-pressed="favorite" :aria-label="'Yêu thích ' + p.name"
+                :disabled="busy || wishlistPending !== null" :aria-busy="wishing || undefined"
+                @click="actions.toggleWish(p.id)">
+                <LoaderCircle v-if="wishing" class="commerce214-spinner" :size="20" aria-hidden="true"/>
+                <Heart v-else :size="20" :fill="favorite ? 'currentColor' : 'none'" aria-hidden="true"/>
+              </button>
               <button
                 v-if="hasArtwork"
                 type="button"
@@ -713,7 +785,7 @@ void refreshComboContents();
                 </button>
               </div>
             </div>
-            <div v-if="!v2" class="pdp25-quantity-row">
+            <div v-if="!v2 && !v1Mobile" class="pdp25-quantity-row">
               <span>Số lượng thêm</span
               ><QuantitySelector
                 v-model="visibleQuantity"
@@ -724,12 +796,12 @@ void refreshComboContents();
                 >{{ maxQty }} có thể thêm</small
               >
             </div>
-            <div v-if="inCart" class="pdp211-in-cart">
+            <div v-if="inCart && !v1Mobile" class="pdp211-in-cart">
               <CheckCircle2 :size="18" aria-hidden="true" /><span
                 >Đã có <strong>{{ inCart }} sản phẩm</strong> trong {{ forGroup ? "giỏ nhóm" : "giỏ" }}</span
               ><RouterLink :to="basketRoute">{{ forGroup ? "Xem giỏ nhóm" : "Xem giỏ" }} →</RouterLink>
             </div>
-            <p v-if="!maxQty" class="pdp25-unavailable">
+            <p v-if="!maxQty || (v1Mobile && p.partnerStore?.isOpenNow === false)" class="pdp25-unavailable">
               {{
                 (!v2 || v3) && p.partnerStore?.isOpenNow === false
                   ? "Gian hàng chưa nhận đơn. Vui lòng quay lại trong giờ mở bán."
@@ -741,11 +813,11 @@ void refreshComboContents();
               }}
               <RouterLink v-if="inCart" :to="basketRoute">{{ forGroup ? "Xem giỏ nhóm" : "Xem giỏ hàng" }}</RouterLink>
             </p>
-            <div v-if="!v2 && plan.canAdd" class="pdp25-subtotal" aria-live="polite">
+            <div v-if="!v2 && !v1Mobile && plan.canAdd" class="pdp25-subtotal" aria-live="polite">
               <span>Tạm tính · {{ plan.addQuantity }} sản phẩm</span
               ><strong>{{ formatMoney(plan.addSubtotal) }}</strong>
             </div>
-            <p v-if="!forGroup && inCart && plan.canBuy" class="pdp211-buy-note">
+            <p v-if="!v1Mobile && !forGroup && inCart && plan.canBuy" class="pdp211-buy-note">
               Mua ngay sẽ thanh toán {{ plan.checkoutQuantity }} sản phẩm này ·
               {{ formatMoney(plan.checkoutSubtotal) }} (miễn phí giao hàng văn phòng).
             </p>
@@ -781,7 +853,11 @@ void refreshComboContents();
               </div>
             </div>
             <div v-else class="pdp25-actions purchase-mobile-rail">
-              <div class="pdp211-mobile-price">
+              <div v-if="v1Mobile" class="pdp211-mobile-price" aria-live="polite">
+                <span>{{ mobileSellerClosed ? 'Gian hàng chưa nhận đơn' : inCart ? (forGroup ? 'Giỏ nhóm' : 'Trong giỏ') + ' · ' + inCart + ' món' : mobileCount ? 'Tạm tính · 1 món' : 'Chưa thể thêm' }}</span>
+                <strong>{{ mobileCount && !mobileSellerClosed ? formatMoney(mobileTotal) : '—' }}</strong>
+              </div>
+              <div v-else class="pdp211-mobile-price">
                 <span>{{
                   forGroup || (v2 && plan.canAdd) ? "Tạm tính phần thêm" : !plan.canBuy
                     ? soldOut
@@ -794,7 +870,20 @@ void refreshComboContents();
                   forGroup || (v2 && plan.canAdd) ? formatMoney(plan.addSubtotal) : plan.canBuy ? formatMoney(plan.checkoutSubtotal) : "—"
                 }}</strong>
               </div>
+              <div v-if="v1Mobile" ref="mobileBasketControl" class="pdp25-mobile-basket">
+                <QuantitySelector v-if="inCart" :model-value="inCart" :min="0"
+                  :max="mobileCanAdd ? plan.limit : inCart" :disabled="busy"
+                  :label="forGroup ? 'Số lượng trong giỏ nhóm' : 'Số lượng trong giỏ'"
+                  @update:model-value="stepMobileBasket"/>
+                <button v-else type="button" class="purchase-btn purchase-btn-outline pdp25-mobile-add"
+                  :disabled="busy || !mobileCanAdd" :aria-busy="pendingAction === 'add' || undefined"
+                  :aria-label="forGroup ? 'Thêm vào giỏ nhóm' : 'Thêm vào giỏ'" @click="mobilePurchase()">
+                  <LoaderCircle v-if="pendingAction === 'add'" :size="20" class="commerce214-spinner" aria-hidden="true"/>
+                  <ShoppingCart v-else :size="20" aria-hidden="true"/>
+                </button>
+              </div>
               <button
+                v-else
                 type="button"
                 class="purchase-btn"
                 :class="{'purchase-btn-primary': forGroup || v2, 'purchase-btn-outline': !forGroup && !v2, 'commerce233-confirmed': added }"
@@ -826,9 +915,9 @@ void refreshComboContents();
                 type="button"
                 class="purchase-btn"
                 :class="v2 ? 'purchase-btn-outline' : 'purchase-btn-primary'"
-                :disabled="busy || !plan.canBuy"
+                :disabled="busy || !(v1Mobile ? mobileCanBuy : plan.canBuy)"
                 :aria-busy="pendingAction === 'buy' || undefined"
-                @click="addProduct(true)"
+                @click="v1Mobile ? mobilePurchase(true) : addProduct(true)"
               >
                 {{ pendingAction === "buy" ? "Đang xử lý" : "Mua ngay" }}
                 <LoaderCircle
@@ -838,7 +927,7 @@ void refreshComboContents();
                   aria-hidden="true"
                 /><ArrowRight v-else :size="18" aria-hidden="true" />
               </button>
-              <button
+              <button v-if="!v1Mobile"
                 type="button"
                 class="purchase-btn pdp25-favorite"
                 :aria-pressed="favorite"
@@ -921,9 +1010,17 @@ void refreshComboContents();
               aria-labelledby="details-heading"
             >
               <div class="purchase-panel-heading">
-                <h2 id="details-heading">Thông tin sản phẩm</h2>
+                <h2 id="details-heading">
+                  <button v-if="v1Mobile" type="button" class="pdp25-mobile-info-toggle"
+                    :aria-expanded="mobileInfoExpanded" aria-controls="pdp25-detail-content"
+                    @click="mobileInfoExpanded = !mobileInfoExpanded">
+                    <Info :size="18" aria-hidden="true"/> <span>Thông tin sản phẩm</span>
+                    <ChevronDown :size="18" aria-hidden="true"/>
+                  </button>
+                  <template v-else>Thông tin sản phẩm</template>
+                </h2>
               </div>
-              <div class="pdp25-detail-grid">
+              <div id="pdp25-detail-content" v-show="!v1Mobile || mobileInfoExpanded" class="pdp25-detail-grid">
                 <div>
                   <p>{{ p.desc || "Thông tin đang được cập nhật." }}</p>
                   <div v-if="nutrition.length" class="pdp211-nutrition">

@@ -20,7 +20,7 @@ describe('V1 shared dropdown contract',()=>{
     expect([...board.matchAll(/<DopSelect v-if="v1Select"[\s\S]*?\/>\s*<label v-else[^>]*>Lý do báo cáo\s*<select\b/g)].length).toBe(2);
     const seller=read('components/seller/SellerProductTools.vue');
     expect(seller).toContain("const v1 = __STOREFRONT_DESIGN__ === 'v1'");
-    expect(seller).toMatch(/<DopSelect v-if="v1"[\s\S]*?\/>\s*<select v-else/);
+    expect(seller).toMatch(/<DopSelect v-if="v1"[\s\S]*?(?:\/>|<\/DopSelect>)\s*<select v-else/);
   });
   it('keeps toolbar styling in V1 only',()=>{
     expect(read('assets/styles/theme/v1-common.css')).toContain('.dop-select.v1-select-toolbar > .dop-select-trigger');

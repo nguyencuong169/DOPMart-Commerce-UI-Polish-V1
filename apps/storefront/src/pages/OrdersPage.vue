@@ -8,6 +8,8 @@ import { computed, ref, watch, onMounted, onUnmounted, nextTick } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import {
   Search,
+  SlidersHorizontal,
+  ArrowDownUp,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -481,10 +483,12 @@ onUnmounted(() => {
           </header>
           <header v-else-if="v2" class="v2-order-page-heading"><h1>Đơn hàng</h1></header>
           <section class="purchase-panel customer26-orders-filter" :class="{ 'v1-account-toolbar': !v2, 'v1-orders-empty-toolbar': !v2 && !count('all') }">
-            <DopSelect v-if="!v2 && count('all')" class="orders-status-select v1-select-toolbar" label="Lọc trạng thái đơn"
+            <DopSelect v-if="!v2 && count('all')" class="orders-status-select v1-select-toolbar v1-mobile-toolbar-icon" label="Lọc trạng thái đơn"
               :model-value="status" :active="status !== 'all'" :show-label="false" size="lg"
               :options="tabs.map(([key,label])=>({value:key,label:label+' ('+count(key)+')'}))"
-              @change="status=String($event)" />
+              @change="status=String($event)">
+              <template #trigger-icon><SlidersHorizontal class="v1-mobile-toolbar-symbol" :size="18" aria-hidden="true" /></template>
+            </DopSelect>
             <div v-if="v2 || count('all')" class="customer26-filters" aria-label="Lọc trạng thái đơn">
               <button
                 v-for="[key, label] in tabs"
@@ -516,11 +520,13 @@ onUnmounted(() => {
                   { value: 'old', label: 'Cũ nhất' },
                 ]"
                 label="Sắp xếp đơn hàng"
-                :class="{ 'v1-select-toolbar': !v2 }"
+                :class="{ 'v1-select-toolbar v1-mobile-toolbar-icon': !v2, 'v1-mobile-toolbar-selected': !v2 && sort !== 'new' }"
                 :show-label="false"
                 size="lg"
                 @change="sort = String($event)"
-              />
+              >
+                <template v-if="!v2" #trigger-icon><ArrowDownUp class="v1-mobile-toolbar-symbol" :size="18" aria-hidden="true" /></template>
+              </DopSelect>
             </div>
             <div class="customer212-order-filter-bottom">
               <p v-if="v2 || count('all')" class="customer26-muted" aria-live="polite">

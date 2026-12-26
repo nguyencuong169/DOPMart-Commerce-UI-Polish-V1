@@ -675,6 +675,12 @@
     z-index: calc(var(--z-drawer) + 1);
     animation: commerceFadeIn 160ms ease;
   }
+  /* On mobile PDP the newly relocated favorite must remain tappable.
+     Feedback sits above the measured purchase rail, not over either action. */
+  .storefront-layout:has(#pdp-view .pdp25-stage-favorite) {
+    --commerce-toast-top: auto;
+    --commerce-toast-bottom: calc(var(--commerce-rail-measured, 82px) + 10px);
+  }
   .commerce27-toast.toast-msg,
   .commerce27-toast.toast-msg:has(.commerce215-toast-action) {
     display: flex;
@@ -686,8 +692,8 @@
     border-radius: 12px;
     font-size: 12.5px;
     line-height: 1.35;
-    top: 58px;
-    bottom: auto;
+    top: var(--commerce-toast-top, 58px);
+    bottom: var(--commerce-toast-bottom, auto);
     left: 50%;
     transform: translate(-50%, -10px);
     box-shadow: 0 8px 22px color-mix(in srgb, var(--commerce-ink) 22%, transparent);
