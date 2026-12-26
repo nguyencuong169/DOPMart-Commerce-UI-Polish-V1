@@ -96,6 +96,7 @@ for(const width of [320,390]) test('V1 guest has one reachable quote rail and in
   await expect(button).toHaveCount(1);
   await expect(rail).toBeVisible();await expect(button).toBeEnabled();
   await expect(rail.locator('strong')).toHaveText('24.000đ');
+  if(process.env.AUDIT_SHOTS)await page.screenshot({path:test.info().outputPath('pickup.png'),animations:'disabled'});
   const box=(await button.boundingBox())!;expect(box.height).toBeGreaterThanOrEqual(44);expect(box.y+box.height).toBeLessThanOrEqual(844);
   await expect(page.locator('.mobile-bnav')).toBeHidden();
   await page.getByRole('radio',{name:/DOP giao hàng/}).check();await expect(button).toBeDisabled();

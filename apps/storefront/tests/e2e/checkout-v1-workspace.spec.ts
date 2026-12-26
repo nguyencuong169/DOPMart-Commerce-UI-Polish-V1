@@ -185,6 +185,7 @@ for(const {width,height} of [{width:1366,height:768},{width:1024,height:600}]) t
   const body=summary.locator('.checkout-v1-summary-body');
   await expect(rail.locator('.purchase-rail-amount')).toContainText('Tạm tính');
   await expect(rail.locator('.purchase-rail-amount strong')).toHaveText('64.500đ');
+  if(process.env.AUDIT_SHOTS)await page.screenshot({path:test.info().outputPath('pending.png'),animations:'disabled'});
   await expect(summary.locator('.purchase-estimate')).toBeHidden();
   await expect(body).toHaveCSS('overflow-y','auto');
   expect(await body.evaluate(e=>e.scrollHeight>e.clientHeight)).toBe(true);

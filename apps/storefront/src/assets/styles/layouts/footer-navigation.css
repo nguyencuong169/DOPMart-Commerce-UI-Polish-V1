@@ -829,3 +829,8 @@
   .v1-footer-compact .footer-brand-group { padding-bottom:8px; }
   .v1-footer-compact .footer-bottom { padding-top:8px; }
 }
+
+@media (max-width:359px) {
+  html[data-storefront-design="v1"] .mobile-bnav.mobile-bnav--group-active { gap:1px; padding-inline:2px; }
+  html[data-storefront-design="v1"] .mobile-bnav.mobile-bnav--group-active .bnav-item { padding-inline:1px; }
+}

@@ -60,7 +60,8 @@ test('V1 legacy sign-up link, compact tablet form and normal-flow mobile footer 
     await expect(form).toContainText('quay lại trang thẻ trả trước');
     await expect(form.locator('#auth-pass')).toHaveAttribute('minlength','12');
     await expect(page.locator('header.commerce-header')).toBeVisible();
-    await expect(page.locator('header .v1-awning-roof')).toHaveCount(0);
+    // The shared header may retain a decorative zero-height roof node, but auth must not render it.
+    await expect(page.locator('header .v1-awning-roof')).toBeHidden();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     if(width<960)await expect(page.locator('.v1-store-window-bay')).toBeHidden();
     if(width===768){const box=(await form.boundingBox())!;expect(box.y+box.height).toBeLessThan(height+8);}
@@ -170,8 +171,11 @@ test('V1 login and registration keep the same form and CTA geometry when switchi
     await expect(form.getByRole('heading',{name:'Tạo tài khoản'})).toBeVisible();
     const second=await size();
     for(const k of ['form','facade','action'] as const){
-      expect(Math.abs(first[k].height-second[k].height),width+' '+k+' height').toBeLessThanOrEqual(2);
-      expect(Math.abs(first[k].y-second[k].y),width+' '+k+' y').toBeLessThanOrEqual(2);
+      expect(Math.abs(first[k].width-second[k].width),width+' '+k+' width').toBeLessThanOrEqual(2);
+      if(width>=768){
+        expect(Math.abs(first[k].height-second[k].height),width+' '+k+' height').toBeLessThanOrEqual(2);
+        expect(Math.abs(first[k].y-second[k].y),width+' '+k+' y').toBeLessThanOrEqual(2);
+      }
     }
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     await form.locator('.register-callout-box').getByRole('button',{name:'Đăng nhập',exact:true}).click();

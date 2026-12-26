@@ -784,3 +784,10 @@
     transform: translateY(0);
   }
 }
+
+@media (max-width: 480px) {
+  html[data-storefront-design="v1"] .notification-toolbar .notification-read-all-full { display: none; }
+  html[data-storefront-design="v1"] .notification-toolbar .notification-read-all-short { display: inline; }
+  html[data-storefront-design="v1"] .notification-toolbar .notification-tabs button { padding-inline: 8px; }
+  html[data-storefront-design="v1"] .notification-toolbar { gap: 4px; }
+}

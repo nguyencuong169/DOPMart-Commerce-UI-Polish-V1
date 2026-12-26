@@ -1043,3 +1043,19 @@
     border-color: color-mix(in srgb, var(--commerce-paper) 65%, transparent) !important;
   }
 }
+
+/* Mobile sign-in and sign-up follow the form rather than reserving a tall empty slot. */
+@media(max-width:767px) {
+  #login-view.commerce-login:not(.v2-login) .v1-store-door-bay { justify-content:center; }
+  #login-view.commerce-login:not(.v2-login) .login-card.v1-login-card { flex:0 0 auto; justify-content:flex-start; }
+  #login-view.commerce-login:not(.v2-login) .v1-login-main { flex:0 0 auto; }
+  #login-view.commerce-login:not(.v2-login) .v1-login-fields { min-block-size:0; }
+  #login-view.commerce-login:not(.v2-login) .v1-login-card .v1-login-actions { margin-top:0; padding-top:18px; }
+}
+
+@media (min-width:960px) {
+  /* Keep the fascia artwork/palette; lighten only this text role. */
+  html[data-storefront-design="v1"] #login-view .v1-fascia-slogan .v1-cutout-gold {
+    color:color-mix(in srgb,var(--awning-accent) 45%,var(--awning-white));
+  }
+}

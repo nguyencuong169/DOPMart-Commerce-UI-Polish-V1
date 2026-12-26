@@ -455,12 +455,12 @@ onUnmounted(() => {
             </div>
           </header>
           <header v-else-if="v2" class="v2-order-page-heading"><h1>Đơn hàng</h1></header>
-          <section class="purchase-panel customer26-orders-filter" :class="{ 'v1-account-toolbar': !v2 }">
-            <DopSelect v-if="!v2" class="orders-status-select v1-select-toolbar" label="Lọc trạng thái đơn"
+          <section class="purchase-panel customer26-orders-filter" :class="{ 'v1-account-toolbar': !v2, 'v1-orders-empty-toolbar': !v2 && !orderState.orders.length }">
+            <DopSelect v-if="!v2 && orderState.orders.length" class="orders-status-select v1-select-toolbar" label="Lọc trạng thái đơn"
               :model-value="status" :active="status !== 'all'" :show-label="false" size="lg"
               :options="tabs.map(([key,label])=>({value:key,label:label+' ('+count(key)+')'}))"
               @change="status=String($event)" />
-            <div class="customer26-filters" aria-label="Lọc trạng thái đơn">
+            <div v-if="v2 || orderState.orders.length" class="customer26-filters" aria-label="Lọc trạng thái đơn">
               <button
                 v-for="[key, label] in tabs"
                 :key="key"
@@ -471,7 +471,7 @@ onUnmounted(() => {
                 {{ label }} <span>{{ count(key) }}</span>
               </button>
             </div>
-            <div class="customer26-search-row">
+            <div v-if="v2 || orderState.orders.length" class="customer26-search-row">
               <label class="customer26-search"
                 ><Search :size="18" /><input
                   v-model="search"
@@ -498,7 +498,7 @@ onUnmounted(() => {
               />
             </div>
             <div class="customer212-order-filter-bottom">
-              <p class="customer26-muted" aria-live="polite">
+              <p v-if="v2 || orderState.orders.length" class="customer26-muted" aria-live="polite">
                 {{ filtered.length }} đơn hàng
               </p>
               <button

@@ -63,7 +63,7 @@ for (const width of [320,390,430]) {
     await expect(page).toHaveURL(/\/orders/);
     await expect(menu).toHaveAttribute('aria-expanded','false');
     await inside(page,menu);
-    await expect(page.getByLabel('Tìm theo mã đơn hoặc sản phẩm')).toHaveCSS('font-size','16px');
+    await expect(page.getByLabel('Tìm theo mã đơn hoặc sản phẩm')).toHaveCount(0);
     const layout=page.locator('.customer26-layout');
     const main=await layout.boundingBox();
     const header=await page.locator('.commerce-header').boundingBox();
@@ -75,15 +75,10 @@ for (const width of [320,390,430]) {
     await expect(orderEmpty).toHaveCSS('border-top-style','dashed');
     const emptyBackground=await orderEmpty.evaluate(el=>getComputedStyle(el).backgroundColor);
     const refresh=page.getByRole('button',{name:'Làm mới trạng thái'});
-    await expect(refresh.locator('span')).toBeHidden();
+    await expect(refresh.locator('span')).toBeVisible();
     expect((await inside(page,refresh)).width).toBeGreaterThanOrEqual(44);
-    const status=page.getByRole('button',{name:/^Lọc trạng thái đơn:/});
-    await expect(status).toHaveCSS('border-top-color','rgba(0, 0, 0, 0)');
-    await status.click();
-    await expect(page.getByRole('listbox',{name:'Lọc trạng thái đơn'})).toBeVisible();
-    await page.getByRole('option',{name:/^Chờ xác nhận/}).click();
-    await expect(status).toHaveAccessibleName(/Chờ xác nhận/);
-    await inside(page,status); await inside(page,refresh);
+    await expect(page.getByRole('button',{name:/^Lọc trạng thái đơn:/})).toHaveCount(0);
+    await inside(page,refresh);
     await menu.click();
     await page.getByRole('navigation',{name:'Điều hướng tài khoản'}).getByRole('link',{name:'Mã ưu đãi',exact:true}).click();
     await expect(page).toHaveURL(/tab=vouchers/);

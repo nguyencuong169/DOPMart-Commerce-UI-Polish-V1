@@ -48,6 +48,10 @@ for (const { version, origin } of targets) {
         const welcome = page.getByRole('dialog', { name: 'Chào mừng chủ gian hàng!' });
         await expect(welcome).toBeVisible();
         await expect(welcome.getByRole('listitem')).toHaveCount(5);
+        if(version==='v1' && width<=480){
+          await expect(welcome.locator('.seller-rules-code small').first()).toBeHidden();
+          await expect(welcome.locator('.seller-rules-code strong').first()).toHaveText('01');
+        }
         await expect(welcome).toContainText('DOP Mart sẽ xem xét');
         expect(writes).toHaveLength(0);
         expect(await welcome.evaluate(el => {

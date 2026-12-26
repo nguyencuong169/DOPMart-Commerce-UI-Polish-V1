@@ -132,3 +132,58 @@
 
 /* Invite enrollment only when the directory is confirmed empty. */
 .market-v1 .market-register { justify-self:start; inline-size:fit-content; max-inline-size:100%; min-block-size:44px; }
+
+/* One visible status label at each breakpoint. */
+html[data-storefront-design="v1"] .market-v1 .v1-market-filter-short { display:none; }
+@media(max-width:767px) {
+  /* Three states, one deliberate row. Counts and full accessible names are
+     retained. No horizontal swipe required to reach the third filter. */
+  html[data-storefront-design="v1"] .market-v1 .v2-booth-filters {
+    display: grid;
+    grid-template-columns: minmax(0,.85fr) repeat(2,minmax(0,1.15fr));
+    gap: 6px;
+  }
+  html[data-storefront-design="v1"] .market-v1 .v2-booth-filters button {
+    min-width: 0;
+    min-height: 44px;
+    padding-inline: 4px;
+    font-size: clamp(12px,3.4vw,14px);
+    white-space: nowrap;
+  }
+  html[data-storefront-design="v1"] .market-v1 .v1-market-filter-full { display: none; }
+  html[data-storefront-design="v1"] .market-v1 .v1-market-filter-short { display: inline; }
+
+}
+@media(min-width:960px) {
+  /* A disabled market action can have a multi-word reason, not an icon.
+     Never let that reason paint outside the circular action or card. */
+  html[data-storefront-design="v1"] .market-v1 .commerce-product-card .market-card-add:has(.market-card-state) {
+    inline-size: auto;
+    min-inline-size: min(116px,58%);
+    max-inline-size: 58%;
+    block-size: auto;
+    min-block-size: 44px;
+    flex: 0 1 auto;
+    padding: 5px 9px;
+    border-radius: var(--commerce-control-radius);
+    white-space: normal;
+  }
+  html[data-storefront-design="v1"] .market-v1 .commerce-product-card .market-card-state {
+    font: 650 12px/1.25 var(--font-body);
+    overflow-wrap: anywhere;
+    white-space: normal;
+    text-align: center;
+  }
+
+  @container commerce-card (min-width:192px) {
+    html[data-storefront-design="v1"] .market-v1 .commerce-product-card .product-bottom:has(.market-card-state) {
+      grid-template-columns: minmax(0,1fr) minmax(0,116px);
+    }
+    html[data-storefront-design="v1"] .market-v1 .commerce-product-card .market-card-add:has(.market-card-state) {
+      inline-size: 100%;
+      min-inline-size: 44px;
+      max-inline-size: 100%;
+    }
+  }
+
+}

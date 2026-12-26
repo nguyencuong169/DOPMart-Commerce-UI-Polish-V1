@@ -793,3 +793,17 @@ body:has(.cf-page .cf) {
   .cf-page .cf-actions:has(.cf-step) .cf-act-label { position:absolute; inline-size:1px; block-size:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 }
 @media (prefers-reduced-motion:reduce) { .cf-page .cf-step { transition:none; } }
+
+/* Keep Đăng bài in the command bar instead of floating over post actions. */
+@media(max-width:767px) {
+  html[data-storefront-design="v1"] .cf-page .cf-bar .cf-bar-actions { gap:8px; }
+  html[data-storefront-design="v1"] .cf-page .cf-bar .cf-search { flex:1 1 0; min-inline-size:0; }
+  html[data-storefront-design="v1"] .cf-page .cf-bar .cf-search input { min-inline-size:0; }
+  html[data-storefront-design="v1"] .cf-page .cf-bar .cf-bar-post {
+    position:static; inset:auto; inline-size:auto; min-block-size:44px;
+    flex:none; padding-inline:12px; box-shadow:none;
+  }
+  html[data-storefront-design="v1"] .cf-page .cf-bar[data-stuck=true] .cf-bar-post span {
+    position:static; inline-size:auto; block-size:auto; overflow:visible; clip-path:none;
+  }
+}

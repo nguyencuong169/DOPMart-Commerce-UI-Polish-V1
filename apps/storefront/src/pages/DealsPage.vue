@@ -119,6 +119,9 @@ async function loadVouchers(silent = false) {
       title: p.code,
       desc: `${p.kind === "percent" ? "Giảm " + p.value + "%" : p.kind === "shipping" ? "Giảm phí giao tối đa " + formatMoney(p.value) : "Giảm " + formatMoney(p.value)} ·\u00a0Đơn\u00a0từ\u00a0${formatMoney(p.minimum)}`,
       amount: p.kind === "percent" ? 0 : p.value,
+      benefit: p.kind === "percent" ? p.value + "%" : formatMoney(p.value),
+      benefitLabel: p.kind === "shipping" ? "Giảm phí giao tối đa" : "Giảm",
+      condition: p.minimum > 0 ? "Đơn từ " + formatMoney(p.minimum) : "Không yêu cầu đơn tối thiểu",
       tone: "peach",
       icon: "ticket",
       iconBg: "var(--primary-tint)",
@@ -182,7 +185,7 @@ function pick(id: string) {
   <section role="main"
     aria-label="Ưu đãi và khuyến mãi DOP Mart"
     class="deals-view active"
-    :class="{ 'v2-deals-view': v2, 'v3-deals-refresh': v3, 'v3-deals-studio': v3, 'v3-deals-no-spotlight': v3 && !spotlight, 'v3-deals-vouchers-expanded': v3 && showAllVouchers }"
+    :class="{ 'v1-deals-refresh': !v2, 'v2-deals-view': v2, 'v3-deals-refresh': v3, 'v3-deals-studio': v3, 'v3-deals-no-spotlight': v3 && !spotlight, 'v3-deals-vouchers-expanded': v3 && showAllVouchers }"
     id="deals-view"
     lang="vi"
   >
@@ -229,14 +232,13 @@ function pick(id: string) {
                 Món ngon, <span>giá hời.</span>
               </h1>
               <p class="deals-slogan">Thêm vui cho giờ nghỉ văn phòng.</p>
-              <p class="deals-hero-desc">
-                Khám phá mã giảm giá và các sản phẩm đang có ưu đãi tại DOP Mart.
-              </p>
+
               <div class="deals-hero-actions">
                 <button type="button" class="purchase-btn purchase-btn-primary" @click="pick('all')">
                   <span>Xem món giảm giá</span><span aria-hidden="true">→</span>
                 </button>
-                <a class="purchase-text-link deals-voucher-jump" href="#deals-vouchers">Mã ưu đãi</a>
+                <a class="purchase-text-link deals-voucher-jump" href="#deals-vouchers"><Ticket :size="17" aria-hidden="true" /> Mã ưu đãi</a>
+                <RouterLink class="purchase-text-link deals-voucher-jump" to="/prepaid"><Gift :size="17" aria-hidden="true" /> DOP Gift</RouterLink>
               </div>
             </div>
 
@@ -350,7 +352,6 @@ function pick(id: string) {
           <div>
             <span class="v1-deals-mobile-kicker" aria-hidden="true">DOP DEALS</span>
             <h2 id="deals-hot-heading" class="section-heading">Sản phẩm đang giảm giá</h2>
-            <p>Giá ưu đãi cập nhật theo từng danh mục.</p>
           </div>
           <div class="v1-deals-list-tools">
             <DealsFilter v-model="dealsState.category" compact />
@@ -436,14 +437,6 @@ function pick(id: string) {
             </div>
           </div>
 
-          <RouterLink class="deals-prepaid" to="/prepaid">
-            <Gift :size="28" aria-hidden="true" />
-            <span>
-              <strong>Thẻ trả trước DOP Mart</strong>
-              <small>Mua để dùng dần, gửi tặng đồng nghiệp hoặc nhận thẻ bằng mã.</small>
-            </span>
-            <span class="deals-prepaid-action">Xem thẻ <ArrowRight :size="17" aria-hidden="true" /></span>
-          </RouterLink>
           <div
             v-if="vouchersLoading"
             class="commerce27-voucher-loading"
@@ -475,6 +468,19 @@ function pick(id: string) {
             <p>Hiện chưa có voucher.</p><a href="#deals-hot-shelf" class="purchase-text-link">Xem sản phẩm giảm giá</a>
           </div>
         </div>
+      </div>
+    </section>
+
+    <section v-if="!v2" class="section-block v1-deals-gift-shelf" aria-label="Thẻ trả trước DOP Mart">
+      <div class="container">
+          <RouterLink class="deals-prepaid" to="/prepaid">
+            <span class="v1-deals-gift-art" aria-hidden="true"><Gift :size="23" /><b>DOP Gift</b></span>
+            <span>
+              <strong>Thẻ trả trước DOP Mart</strong>
+              <small>Dùng dần hoặc gửi tặng đồng nghiệp.</small>
+            </span>
+            <span class="deals-prepaid-action">Xem thẻ <ArrowRight :size="17" aria-hidden="true" /></span>
+          </RouterLink>
       </div>
     </section>
 

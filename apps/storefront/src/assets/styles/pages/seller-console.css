@@ -865,3 +865,20 @@
   .seller-page .seller-mobile-icon-action > span { display:none; }
   .seller-page .seller-mobile-icon-action > svg { display:block; }
 }
+
+/* Mobile rules: the numbered badge is decorative; use the number without a wrapped label. */
+@media(max-width:480px) {
+  html[data-storefront-design="v1"] .seller-page .seller-console .seller-rules-code small { display:none; }
+  html[data-storefront-design="v1"] .seller-page .seller-console .seller-rules-code { padding-block:8px; min-block-size:36px; }
+}
+
+/* Keep all five seller sections on one compact strip at 320px.
+   If text/zoom needs more room it remains a scrollable, focus-revealing strip. */
+@media (max-width:359px) {
+  html[data-storefront-design="v1"] .seller-page .seller-console .seller-workspace-tabs {
+    padding-inline:3px;gap:0;justify-content:flex-start;
+  }
+  html[data-storefront-design="v1"] .seller-page .seller-console .seller-workspace-tabs button {
+    flex:1 0 auto;padding-inline:2px;font-size:12px;min-width:44px;
+  }
+}

@@ -83,3 +83,46 @@
 }
 
 .group-studio.cart-workspace[data-presentation="commerce"] :is(.gs-inner,.gs-sections) { gap: var(--commerce-section-gap); }
+
+/* The optional group entry follows the actual basket in V1. */
+html[data-storefront-design="v1"] #cart-view.cart-workspace .purchase-column > .cart-group-entry { margin:0; }
+@media (min-width:1000px) {
+  html[data-storefront-design="v1"] #cart-view.cart-workspace .purchase-column > .cart-group-entry {
+    grid-template-columns:minmax(0,1fr) auto; gap:8px 12px;
+  }
+  html[data-storefront-design="v1"] #cart-view.cart-workspace .purchase-column > .cart-group-entry .cart-group-intro { grid-column:1/-1; grid-row:auto; }
+  html[data-storefront-design="v1"] #cart-view.cart-workspace .purchase-column > .cart-group-entry .cart-group-controls { grid-column:1;grid-row:auto; }
+  html[data-storefront-design="v1"] #cart-view.cart-workspace .purchase-column > .cart-group-entry .cart-group-links { grid-column:2;grid-row:auto; }
+}
+
+/* A purchase must keep one primary action, even when group ordering is available. */
+html[data-storefront-design="v1"] #cart-view.cart-workspace .cart-group-entry .cart-group-cta:not(:disabled) {
+  background:var(--commerce-paper);
+  color:var(--commerce-action);
+  border-color:var(--commerce-action);
+}
+html[data-storefront-design="v1"] #cart-view.cart-workspace .cart-group-entry .cart-group-cta:not(:disabled):is(:hover,:active) {
+  background:var(--commerce-action-soft);
+  color:var(--commerce-action-hover);
+  border-color:var(--commerce-action-hover);
+}
+
+@media (max-width:767px) {
+  /* The selected checkbox remains 18px visually but its label is tappable over a
+     real 44px square. Reallocate existing row space rather than shrink text. */
+  html[data-storefront-design="v1"] #cart-view .cart25-row {
+    grid-template-columns: 44px 64px minmax(0,1fr) 44px;
+    column-gap: 6px;
+  }
+  html[data-storefront-design="v1"] #cart-view .cart25-item-check {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    min-height: 44px;
+    margin: 0;
+  }
+  html[data-storefront-design="v1"] #cart-view .cart25-image {
+    width: 64px;
+    height: 64px;
+  }
+}

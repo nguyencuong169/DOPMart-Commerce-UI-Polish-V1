@@ -630,3 +630,12 @@
   .group-studio.gs-v1-locked-header .gs-steps li { flex-direction:column; gap:4px; padding:6px 3px; font-size:.75rem; }
   .group-studio.gs-v1-locked-header .gs-steps li > span:first-child { width:22px; min-height:22px; }
 }
+
+/* Missing/failed invite: keep the full-bleed outer panel and readable inset. */
+html[data-storefront-design="v1"] .group-studio[data-presentation="commerce"] .gs-overview:not(:has(.gs-steps,.gs-meta)) { padding-bottom:var(--gs-panel-padding); }
+html[data-storefront-design="v1"] .group-studio .gs-v1-load-failure {
+  padding:var(--gs-panel-padding); border:1px solid var(--commerce-line);
+  border-radius:var(--commerce-panel-radius); background:var(--commerce-paper);
+  display:grid; gap:12px;
+}
+html[data-storefront-design="v1"] .group-studio .gs-v1-load-failure .gs-button { justify-self:start; min-height:44px; }

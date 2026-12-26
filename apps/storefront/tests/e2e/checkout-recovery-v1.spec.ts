@@ -105,7 +105,7 @@ test('V1 never reuses pending key belonging to a different customer',async({page
  expect(await page.evaluate(k=>sessionStorage.getItem(k),marker)).toBe(state.calls[0].key);
 });
 test('Phase 3.1 responsive account menu and order status remain usable',async({page})=>{
- await setup(page);await page.setViewportSize({width:375,height:812});await page.goto('/orders?ui=v1');
+ const state=await setup(page);state.orders.push(order({key:'qa-existing',recipient:'QA',phone:'0900000000',address:'Bàn 1',expectedTotal:50000}));await page.setViewportSize({width:375,height:812});await page.goto('/orders?ui=v1');
  const menu=page.getByRole('button',{name:'Menu tài khoản'});await expect(menu).toBeVisible();
  await menu.click();await expect(page.getByRole('navigation',{name:'Điều hướng tài khoản'})).toBeVisible();
  await page.getByRole('button',{name:'Đóng menu tài khoản'}).click();await expect(page.getByRole('navigation',{name:'Điều hướng tài khoản'})).toBeHidden();

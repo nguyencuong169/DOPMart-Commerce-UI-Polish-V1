@@ -1547,3 +1547,117 @@
   .deals-prepaid-action { grid-column: 2; justify-self: start; }
   #deals-view .deals-wallet-shelf .voucher-icon-box { display: none; }
 }
+
+/* V1 offers: one campaign stage, open merchandise shelf and independent ticket/gift sections. */
+#deals-view.v1-deals-refresh > .deals-hero { border:0; background:transparent; }
+#deals-view.v1-deals-refresh .deals-hero-card {
+  padding:clamp(16px,2vw,28px) clamp(18px,4vw,64px);
+  box-shadow:none;
+}
+#deals-view.v1-deals-refresh .deals-hero-grid {
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+  gap:clamp(12px,2vw,32px);
+}
+#deals-view.v1-deals-refresh .deals-hero-copy { gap:8px; align-items:flex-start; min-width:0; }
+#deals-view.v1-deals-refresh .deals-hero-brand { display:block; margin:0; text-wrap:balance; }
+#deals-view.v1-deals-refresh .deals-slogan { margin:0; font-weight:500; color:var(--commerce-muted); }
+#deals-view.v1-deals-refresh .deals-hero-actions { gap:6px 18px; margin-top:10px; }
+#deals-view.v1-deals-refresh .deals-voucher-jump { display:inline-flex; gap:6px; align-items:center; white-space:nowrap; }
+#deals-view.v1-deals-refresh .deals-hero-visual img { width:min(100%,clamp(300px,33vw,540px)); height:auto; }
+#deals-view.v1-deals-refresh > .section-block { padding-block:clamp(16px,2.3vw,32px); }
+#deals-view.v1-deals-refresh > .section-block > .container {
+  background:transparent; border:0; border-radius:0; box-shadow:none; padding:0; overflow:visible;
+}
+#deals-view.v1-deals-refresh .v1-deals-list-head {
+  min-height:0; padding:0 0 14px; margin:0 0 16px; border-bottom:1px solid var(--commerce-line);
+}
+#deals-view.v1-deals-refresh .v1-deals-mobile-kicker {
+  display:block; margin:0 0 4px; color:var(--commerce-action-hover);
+  font:700 11px/1.3 var(--font-body); letter-spacing:.09em;
+}
+#deals-view.v1-deals-refresh .v1-deals-list-head .section-heading,
+#deals-view.v1-deals-refresh .coupon-strip-title { font:800 clamp(20px,2vw,27px)/1.2 var(--font-heading); letter-spacing:-.025em; color:var(--commerce-ink); }
+#deals-view.v1-deals-refresh .v1-deals-list-tools .v1-deals-list-cart { min-height:44px; }
+#deals-view.v1-deals-refresh .v1-deals-list-tools .dop-select-trigger { min-height:44px; }
+#deals-view.v1-deals-refresh .deals-wallet-shelf #deals-vouchers { background:transparent; margin:0; gap:16px; }
+#deals-view.v1-deals-refresh .coupon-strip-head { display:flex; align-items:center; flex-direction:row; gap:10px; padding:0; }
+#deals-view.v1-deals-refresh .coupon-strip-head > svg { width:24px; height:24px; flex:none; }
+#deals-view.v1-deals-refresh .coupon-strip-desc { margin:4px 0 0; color:var(--commerce-muted); }
+#deals-view.v1-deals-refresh .deals-wallet-shelf .voucher-strip { grid-template-columns:repeat(auto-fill,minmax(min(100%,22rem),1fr)); gap:12px; }
+#deals-view.v1-deals-refresh .deals-wallet-shelf .voucher-ticket {
+  display:grid; grid-template-columns:minmax(90px,.85fr) minmax(0,1.2fr) auto;
+  align-items:stretch; gap:10px; padding:12px; background:var(--commerce-paper);
+  border:1px solid var(--commerce-line); border-radius:var(--commerce-panel-radius); box-shadow:none;
+}
+#deals-view.v1-deals-refresh .v1-voucher-value {
+  display:flex; flex-direction:column; justify-content:center; padding:4px 10px 4px 0;
+  border-right:1px dashed var(--commerce-control-line); color:var(--commerce-action-hover); min-width:0;
+}
+#deals-view.v1-deals-refresh .v1-voucher-value span { font-size:11px; font-weight:650; }
+#deals-view.v1-deals-refresh .v1-voucher-value strong { font:800 clamp(16px,1.5vw,22px)/1.2 var(--font-heading); letter-spacing:-.035em; overflow-wrap:anywhere; }
+#deals-view.v1-deals-refresh .v1-voucher-summary { align-self:center; min-width:0; }
+#deals-view.v1-deals-refresh .v1-voucher-summary h3 { font:800 13px/1.35 var(--font-heading); overflow-wrap:anywhere; margin:0 0 4px; }
+#deals-view.v1-deals-refresh .v1-voucher-summary p { font-size:12px; line-height:1.4; margin:0; }
+#deals-view.v1-deals-refresh .deals-wallet-shelf .btn-save-code {
+  align-self:center; min-height:44px; padding-inline:10px; background:var(--commerce-action-soft);
+  color:var(--commerce-action-hover); border:1px solid transparent;
+}
+#deals-view.v1-deals-refresh .deals-wallet-shelf .btn-save-code:not(:disabled):hover { background:var(--commerce-action); color:var(--commerce-paper); }
+#deals-view.v1-deals-refresh .deals-wallet-shelf .btn-save-code.saved { background:var(--commerce-success-bg); color:var(--commerce-success); }
+#deals-view.v1-deals-refresh .deals-wallet-shelf .btn-save-code:disabled:not(.saved) { background:var(--commerce-disabled-bg); color:var(--commerce-disabled-ink); }
+#deals-view.v1-deals-refresh .v1-deals-gift-shelf { padding-top:8px; }
+#deals-view.v1-deals-refresh .deals-prepaid { min-height:94px; gap:16px; padding:20px 24px; }
+#deals-view.v1-deals-refresh .deals-prepaid-action { min-height:44px; }
+@media (max-width:767px) {
+  #deals-view.v1-deals-refresh .deals-hero-card { border-radius:0; border-inline:0; padding:16px 12px 10px; }
+  #deals-view.v1-deals-refresh .deals-hero-grid { grid-template-columns:minmax(0,1fr); gap:0; }
+  #deals-view.v1-deals-refresh .deals-hero-copy { align-items:center; text-align:center; gap:4px; }
+  #deals-view.v1-deals-refresh .deals-hero-brand { font-size:clamp(23px,6.3vw,29px); }
+  #deals-view.v1-deals-refresh .deals-hero-actions { justify-content:center; gap:4px 12px; margin-top:5px; width:100%; }
+  #deals-view.v1-deals-refresh .deals-hero-actions .purchase-btn-primary { padding-inline:12px; }
+  #deals-view.v1-deals-refresh .deals-voucher-jump { font-size:12px; gap:4px; }
+  #deals-view.v1-deals-refresh .deals-hero-visual img { width:min(100%,250px); }
+  #deals-view.v1-deals-refresh > .section-block > .container { padding-inline:var(--commerce-page-gutter); }
+  #deals-view.v1-deals-refresh .v1-deals-list-head { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; }
+  #deals-view.v1-deals-refresh .v1-deals-list-tools { display:flex; justify-content:space-between; gap:8px; width:100%; }
+  #deals-view.v1-deals-refresh .v1-deals-list-tools .v1-select-toolbar { flex:1; min-width:0; }
+  #deals-view.v1-deals-refresh .v1-deals-list-tools .dop-select-trigger { width:100%; max-inline-size:none; min-inline-size:0; padding-inline:12px; }
+  #deals-view.v1-deals-refresh .v1-deals-list-cart .v1-deals-cart-symbol,
+  #deals-view.v1-deals-refresh .v1-deals-list-cart .v1-deals-cart-label { display:inline-block; }
+  #deals-view.v1-deals-refresh .v1-deals-list-cart .v1-deals-cart-arrow { display:none; }
+  #deals-view.v1-deals-refresh .v1-deals-list-tools .v1-deals-list-cart { gap:4px; padding:0 8px; }
+  #deals-view.v1-deals-refresh .deals-wallet-shelf .voucher-strip { grid-template-columns:minmax(0,1fr); gap:10px; }
+  #deals-view.v1-deals-refresh .deals-wallet-shelf .voucher-ticket { grid-template-columns:minmax(76px,.8fr) minmax(0,1.1fr) auto; padding:10px; gap:8px; }
+  #deals-view.v1-deals-refresh .v1-voucher-value { padding-right:8px; }
+  #deals-view.v1-deals-refresh .deals-prepaid { grid-template-columns:auto minmax(0,1fr); gap:8px 12px; align-items:center; padding:16px; }
+  #deals-view.v1-deals-refresh .deals-prepaid-action { grid-column:2; justify-self:start; padding:8px 16px; }
+}
+@media (max-width:359px) {
+  #deals-view.v1-deals-refresh .deals-hero-actions .purchase-btn-primary { flex-basis:100%; }
+  #deals-view.v1-deals-refresh .v1-deals-list-tools .v1-deals-cart-label { display:none; }
+  #deals-view.v1-deals-refresh .deals-wallet-shelf .voucher-ticket { grid-template-columns:minmax(72px,.75fr) minmax(0,1fr) auto; gap:6px; padding:8px; }
+  #deals-view.v1-deals-refresh .deals-wallet-shelf .btn-save-code { padding-inline:8px; }
+}
+#deals-view.v1-deals-refresh .v1-deals-gift-art {
+  display:grid; align-content:space-between; justify-items:start; gap:6px;
+  inline-size:106px; aspect-ratio:1.62; padding:10px; border-radius:9px;
+  color:var(--commerce-action-hover); background:var(--commerce-paper);
+  box-shadow:3px 4px 0 color-mix(in srgb,var(--commerce-ink) 20%,transparent);
+}
+#deals-view.v1-deals-refresh .v1-deals-gift-art b { font:800 12px/1 var(--font-heading); letter-spacing:-.025em; }
+@media (max-width:767px) {
+  #deals-view.v1-deals-refresh .v1-deals-gift-art { inline-size:76px; padding:8px; gap:2px; align-self:start; }
+  #deals-view.v1-deals-refresh .v1-deals-gift-art svg { width:18px; height:18px; }
+  #deals-view.v1-deals-refresh .v1-deals-gift-art b { font-size:10px; }
+}
+@media (max-width:767px) {
+  #deals-view.v1-deals-refresh .v1-deals-list-tools .v1-select-toolbar { flex:1 1 0; inline-size:0; }
+  #deals-view.v1-deals-refresh .v1-deals-list-tools .v1-deals-list-cart { margin:0; flex:0 0 auto; }
+}
+@media(max-width:767px) {
+  /* The image shelf stays full bleed; keep the text and controls at a readable inset. */
+  #deals-view.v1-deals-refresh .v1-deals-list-head,
+  #deals-view.v1-deals-refresh .coupon-strip-head {
+    margin-inline:max(0px,calc(12px - var(--commerce-page-gutter)));
+  }
+}

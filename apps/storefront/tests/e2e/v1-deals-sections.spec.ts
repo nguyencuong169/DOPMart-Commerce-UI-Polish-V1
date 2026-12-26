@@ -69,3 +69,51 @@ test('V1 combo-only, product-only and empty results have no duplicate or empty c
   await expect(page.locator('#deals-hot-grid > .commerce-product-card')).toHaveCount(6);
   await expect(page.locator('#deals-view .commerce-combo-card')).toHaveCount(0);
 });
+
+test('V1 refreshed offers keep voucher amounts, conditions and every action reachable', async ({page}) => {
+  await setup(page, singles);
+  const offers = [
+    {code:'DOP10',kind:'percent',value:10,minimum:50000},
+    {code:'GIAM10K',kind:'fixed',value:10000,minimum:80000},
+    {code:'SHIPFREE',kind:'shipping',value:20000,minimum:0},
+    {code:'MAUUDAIDAICHOHETHONGDOPMART',kind:'fixed',value:1000000,minimum:2500000},
+    {code:'DOP20',kind:'percent',value:20,minimum:100000},
+  ];
+  await page.route('**/api/promotions', r => r.fulfill({json:offers}));
+  await page.goto('/deals?ui=v1');
+  const wallet=page.locator('#deals-vouchers');
+  const tickets=wallet.locator('.voucher-ticket');
+  await expect(tickets).toHaveCount(5);
+  await expect(tickets.nth(0)).toContainText('10%');
+  await expect(tickets.nth(1)).toContainText('10.000đ');
+  await expect(tickets.nth(2)).toContainText('Giảm phí giao');
+  await expect(tickets.nth(2)).toContainText('Không yêu cầu đơn tối thiểu');
+  await expect(page.locator('.v1-deals-gift-shelf .deals-prepaid')).toHaveAttribute('href','/prepaid');
+  for(const width of [320,375,390,430,431,767,768,1024,1440,1920,2560]){
+    await page.setViewportSize({width,height:900});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+    const controls=page.locator('.v1-deals-list-tools button, #deals-vouchers .btn-save-code, .deals-hero-actions > :is(button,a), .v1-deals-gift-shelf .deals-prepaid');
+    for(const control of await controls.all()){
+      const rect=await control.boundingBox();
+      expect(rect?.height).toBeGreaterThanOrEqual(43.5);
+      expect(rect!.x).toBeGreaterThanOrEqual(-1);
+      expect(rect!.x+rect!.width).toBeLessThanOrEqual(width+1);
+    }
+    for(const ticket of await tickets.all()){
+      expect(await ticket.evaluate(el=>{
+        const val=el.querySelector('.v1-voucher-value')!.getBoundingClientRect();
+        const summary=el.querySelector('.v1-voucher-summary')!.getBoundingClientRect();
+        const button=el.querySelector('button')!.getBoundingClientRect();
+        return val.right<=summary.left+1 && summary.right<=button.left+1 && el.scrollWidth<=el.clientWidth+1;
+      }), 'ticket columns at '+width).toBe(true);
+    }
+  }
+  await page.setViewportSize({width:390,height:844});
+  await page.locator('.deals-hero-actions').getByRole('link',{name:'Mã ưu đãi'}).click();
+  await expect(page).toHaveURL(/#deals-vouchers$/);
+  await wallet.getByRole('button',{name:'Lưu mã DOP10'}).click();
+  await expect(page).toHaveURL(/\/login\?redirect=/);
+  await page.goto('/deals?ui=v1');
+  await page.locator('.deals-hero-actions').getByRole('link',{name:'DOP Gift'}).click();
+  await expect(page).toHaveURL(/\/prepaid/);
+});

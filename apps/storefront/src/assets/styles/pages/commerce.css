@@ -4660,3 +4660,95 @@
   .customer26-layout > dialog.customer26-sidebar .customer26-nav svg { flex: none; }
   .customer26-layout > dialog.customer26-sidebar .customer26-sidebar-footer { display: block; }
 }
+
+/* V1 short desktop checkout: keep amount and CTA outside the scroll body. */
+html[data-storefront-design="v1"] .checkout-v1-summary-body { display: contents; }
+
+/* Short desktop checkout: scroll the decision details, not the entire
+   summary behind the purchase button. Retain the actual amount (or clearly
+   labelled estimate) with the action and reserve space for the footer. */
+@media (min-width:960px) and (max-height:850px) {
+  html[data-storefront-design="v1"] #checkout-view.checkout-v1 .checkout-v1-summary {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    max-height: max(300px,calc(100dvh - var(--commerce-sticky-height) - 205px));
+  }
+  html[data-storefront-design="v1"] #checkout-view.checkout-v1 .checkout-v1-summary > :is(.checkout25-heading,.purchase-action-bar,.purchase-summary-foot) {
+    flex: none;
+  }
+  html[data-storefront-design="v1"] #checkout-view.checkout-v1 .checkout-v1-summary-body {
+    display: block;
+    min-block-size: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-gutter: stable;
+    scroll-padding-block: 8px;
+    flex: 1 1 auto;
+    padding: 2px 5px 4px 2px;
+    margin-inline-start: -2px;
+  }
+  html[data-storefront-design="v1"] #checkout-view.checkout-v1 .checkout-v1-summary .checkout25-order-list {
+    gap: 6px;
+    margin-block-end: 8px;
+    padding-block-end: 8px;
+  }
+  html[data-storefront-design="v1"] #checkout-view.checkout-v1 .checkout-v1-summary .checkout25-order-item {
+    grid-template-columns: 64px minmax(0,1fr) auto;
+    padding-block: 5px;
+    column-gap: 12px;
+  }
+  html[data-storefront-design="v1"] #checkout-view.checkout-v1 .checkout-v1-summary .checkout25-order-image {
+    width: 64px;
+    height: 64px;
+  }
+  @media (min-width:1200px) {
+    html[data-storefront-design="v1"] #checkout-view.checkout-v1 .checkout-v1-summary .checkout25-order-item {
+      grid-template-columns: 64px minmax(0,1fr) minmax(116px,auto) minmax(92px,auto);
+    }
+  }
+  html[data-storefront-design="v1"] #checkout-view.checkout-v1 .checkout-v1-summary .purchase-action-bar {
+    position: static;
+    margin-top: 8px;
+    padding-block: 10px 0;
+  }
+  html[data-storefront-design="v1"] #checkout-view.checkout-v1 .checkout-v1-summary .purchase-summary-foot { margin-block: 8px 0; }
+  html[data-storefront-design="v1"] #checkout-view.checkout-v1 .checkout-v1-summary:has(.purchase-estimate) .purchase-rail-amount {
+    display: grid;
+    flex: 1 1 auto;
+    gap: 3px;
+    min-width: 0;
+  }
+  html[data-storefront-design="v1"] #checkout-view.checkout-v1 .checkout-v1-summary:has(.purchase-action-bar) .purchase-estimate {
+    display: none;
+  }
+  html[data-storefront-design="v1"] #checkout-view.checkout-v1 .checkout-v1-costs:not(.checkout-v1-costs-ready):has(.checkout25-quote-retry) {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) auto;
+    align-items: center;
+    gap: 10px;
+  }
+  html[data-storefront-design="v1"] #checkout-view.checkout-v1 .checkout-v1-costs:not(.checkout-v1-costs-ready) > :is(.purchase-note,.checkout25-quote-retry) {
+    margin: 0;
+  }
+  @media (max-width:1199px) {
+    html[data-storefront-design="v1"] #checkout-view.checkout-v1 .checkout-v1-summary .purchase-action-bar > .purchase-btn {
+      min-width: min(175px,100%);
+    }
+  }
+}
+
+html[data-storefront-design="v1"] .checkout-v1-summary-body:focus-visible { outline:2px solid var(--commerce-focus); outline-offset:-2px; }
+
+/* No order history: keep refresh available without empty search and status filters. */
+html[data-storefront-design="v1"] #orders-view .customer26-content > .v1-orders-empty-toolbar {
+  display:flex; justify-content:flex-end; gap:0; min-height:0; padding:0 0 4px;
+  border:0; box-shadow:none; background:transparent;
+}
+html[data-storefront-design="v1"] #orders-view .v1-orders-empty-toolbar .customer212-order-filter-bottom { display:flex; align-items:center; justify-content:flex-end; margin:0; padding:0; }
+html[data-storefront-design="v1"] #orders-view .v1-orders-empty-toolbar .order-refresh-action {
+  display:inline-flex; align-items:center; justify-content:center; width:auto; min-height:44px; padding-inline:10px; gap:6px;
+}
+html[data-storefront-design="v1"] #orders-view .v1-orders-empty-toolbar .order-refresh-action span { display:inline; }

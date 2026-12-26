@@ -272,7 +272,6 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id));
           ></template
         >
       </PurchasePageHeader>
-      <CartGroupEntry v-if="!v2 && !cartBlank" />
       <CartReadNotice v-if="(v2 || !cartBlank) && personalCartStatus !== 'ready'"
         :phase="personalCartStatus" :has-snapshot="commerce.cart.length > 0"
         :disabled="customer.busy.value" @retry="retryPersonalCart" />
@@ -491,6 +490,7 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id));
               </button>
             </div>
           </section>
+          <CartGroupEntry v-if="!v2" />
         </div>
         <aside
           class="purchase-panel purchase-summary"
