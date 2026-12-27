@@ -342,9 +342,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/pages/DealsPage.vue": {
-    "mtime": 1798382787.1688783,
-    "seen": 1798388126.7228613,
-    "ast_hash": "f7d45e9e0635fd5fc58c97ede57f73de",
+    "mtime": 1798389611.7514503,
+    "seen": 1798389943.3886244,
+    "ast_hash": "e3c0e8b9e9e569842234242bc45c94dd",
     "semantic_hash": ""
   },
   "apps/storefront/src/pages/GroupOrderPage.vue": {
@@ -444,9 +444,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/stores/deals.ts": {
-    "mtime": 1798382787.1712644,
-    "seen": 1798388126.7228937,
-    "ast_hash": "bbc94e4003b243346c80d322a6f290f5",
+    "mtime": 1798389602.7417672,
+    "seen": 1798389943.3886576,
+    "ast_hash": "e4f6fdaa16a4f0dd53aaab55c514ab98",
     "semantic_hash": ""
   },
   "apps/storefront/src/stores/discovery.ts": {
@@ -10239,6 +10239,12 @@
     "mtime": 1798388794.4890237,
     "seen": 1798388881.634866,
     "ast_hash": "752afd272993a8af706666905ba89309",
+    "semantic_hash": ""
+  },
+  "apps/storefront/tests/e2e/deals-v1-reliability.spec.ts": {
+    "mtime": 1798389721.7272887,
+    "seen": 1798389943.388944,
+    "ast_hash": "5eec7ce22ab7059fe68c911568e08989",
     "semantic_hash": ""
   },
   "package-lock.json": {

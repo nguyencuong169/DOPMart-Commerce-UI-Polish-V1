@@ -9,6 +9,7 @@ import {
   loading,
   error,
   saveVoucher as storeVoucher,
+  loadSavedVouchers,
 } from "../stores/deals";
 import { useBrowseBasket } from "../composables/useBrowseBasket";
 import EmptyState from "../components/common/EmptyState.vue";
@@ -21,10 +22,10 @@ import snackCompact from "../assets/banner/compact/premium-snack-mobile.webp";
 import { responsiveHeroSrcset } from "../utils/heroArtwork";
 import SectionHeader from "../components/common/SectionHeader.vue";
 import { formatMoney } from "../utils/formatMoney";
-import { computed, ref, onMounted, watch, defineAsyncComponent, nextTick } from "vue";
+import { computed, ref, onMounted, onUnmounted, watch, defineAsyncComponent, nextTick } from "vue";
 import { useRouter } from "vue-router";
 
-import { initialLoading, hasCatalogSnapshot, comboCardArtwork } from "../stores/catalog";
+import { initialLoading, hasCatalogSnapshot, comboCardArtwork, refreshProducts } from "../stores/catalog";
 import { discountPercent } from "../utils/discountPercent";
 import { selectDealSpotlight } from "../utils/dealSpotlight";
 import DopSelect from "../components/common/DopSelect.vue";
@@ -50,7 +51,7 @@ type StageVoucher = {
   saved: boolean;
   ownUses: number | null;
 };
-const vouchers = ref<VoucherItem[]>([]);
+const vouchers = ref<(VoucherItem & { endsAt?: string | null })[]>([]);
 const stageVouchers = ref<StageVoucher[]>([]);
 const showAllVouchers = ref(false);
 const visibleStageVouchers = computed(() => showAllVouchers.value
@@ -72,6 +73,9 @@ function isVoucherSaved(offer: StageVoucher) {
 }
 let voucherLoadSequence = 0;
 const voucherError = ref(false);
+const voucherStale = ref(false);
+let expiryTimer: ReturnType<typeof setTimeout> | undefined;
+let mounted = false;
 const vouchersLoading = ref(true);
 const voucherRevalidating = ref(false);
 const savingVoucherCode = ref('');
@@ -101,6 +105,22 @@ const comboOnlyDeals = computed(() => v2 && (dealsState.category === 'combo'
 const dealItems = computed(() => comboOnlyDeals.value ? filteredDealCombos.value : filteredDealProducts.value);
 void loadProducts();
 
+function pruneExpiredVouchers() {
+  if (v2) return;
+  const now = Date.now();
+  vouchers.value = vouchers.value.filter(v => !v.endsAt || Date.parse(v.endsAt) > now);
+}
+function trackVoucherExpiry() {
+  clearTimeout(expiryTimer);
+  if (v2 || !mounted) return;
+  pruneExpiredVouchers();
+  const ends = vouchers.value.map(v => Date.parse(v.endsAt || '')).filter(Number.isFinite);
+  if (ends.length) expiryTimer = setTimeout(() => {
+    pruneExpiredVouchers();
+    trackVoucherExpiry();
+    void loadVouchers(true);
+  }, Math.max(1, Math.min(2147483647, Math.min(...ends) - Date.now() + 1)));
+}
 async function loadVouchers(silent = false) {
   const sequence = ++voucherLoadSequence;
   if (!silent) { vouchersLoading.value = true; voucherError.value = false; }
@@ -112,11 +132,12 @@ async function loadVouchers(silent = false) {
     }
     const rows =
       await customer.request<
-        { code: string; kind: string; value: number; minimum: number }[]
+        { code: string; kind: string; value: number; minimum: number; endsAt?: string | null }[]
       >("/promotions");
     if (sequence !== voucherLoadSequence) return;
     vouchers.value = rows.map((p) => ({
       code: p.code,
+      endsAt: p.endsAt,
       title: p.code,
       desc: `${p.kind === "percent" ? "Giảm " + p.value + "%" : p.kind === "shipping" ? "Giảm phí giao tối đa " + formatMoney(p.value) : "Giảm " + formatMoney(p.value)} ·\u00a0Đơn\u00a0từ\u00a0${formatMoney(p.minimum)}`,
       amount: p.kind === "percent" ? 0 : p.value,
@@ -127,13 +148,47 @@ async function loadVouchers(silent = false) {
       icon: "ticket",
       iconBg: "var(--primary-tint)",
     }));
+    voucherError.value = false;
+    voucherStale.value = false;
+    trackVoucherExpiry();
   } catch {
-    if (sequence === voucherLoadSequence && !silent) voucherError.value = true;
+    if (sequence === voucherLoadSequence) {
+      if (!silent) voucherError.value = true;
+      else if (!v2 && !voucherError.value) voucherStale.value = true;
+    }
   } finally {
     if (sequence === voucherLoadSequence) vouchersLoading.value = false;
   }
 }
-onMounted(() => loadVouchers());
+function refreshDeals() {
+  if (document.visibilityState !== 'visible') return;
+  pruneExpiredVouchers();
+  void refreshProducts();
+  if (!vouchersLoading.value && !voucherRevalidating.value) {
+    voucherRevalidating.value = true;
+    void loadVouchers(!voucherError.value).finally(() => { voucherRevalidating.value = false; });
+  }
+  if (customer.connected.value && !dealsState.walletLoading && !dealsState.walletBusy) void loadSavedVouchers();
+}
+onMounted(() => {
+  mounted = true;
+  void loadVouchers();
+  if (!v2) {
+    document.addEventListener('visibilitychange', refreshDeals);
+    window.addEventListener('focus', refreshDeals);
+    window.addEventListener('online', refreshDeals);
+  }
+});
+onUnmounted(() => {
+  mounted = false;
+  if (!v2) {
+    voucherLoadSequence++;
+    clearTimeout(expiryTimer);
+    document.removeEventListener('visibilitychange', refreshDeals);
+    window.removeEventListener('focus', refreshDeals);
+    window.removeEventListener('online', refreshDeals);
+  }
+});
 if (v2) {
   watch(customer.connected, () => {
     // Do not show the previous account’s saved or historical vouchers during a reload.
@@ -153,6 +208,7 @@ async function saveVoucher(code: string) {
     void router.push({ name: "login", query: { redirect: "/deals#deals-vouchers" } });
     return;
   }
+  const revision = customer.sessionRevision();
   savingVoucherCode.value = code;
   let ok = false;
   try {
@@ -160,8 +216,9 @@ async function saveVoucher(code: string) {
   } finally {
     savingVoucherCode.value = '';
   }
+  if (!v2 && revision !== customer.sessionRevision()) return;
   if (!ok) {
-    actions.showToast("Chưa lưu được mã. Kiểm tra hiệu lực và thử lại.", "error");
+    actions.showToast(v2 ? "Chưa lưu được mã. Kiểm tra hiệu lực và thử lại." : "Chưa xác nhận được mã đã lưu. Kiểm tra hiệu lực và thử lại.", "error");
     if (v2) await loadVouchers();
     else if (customer.connected.value) {
       // A quota may have expired since the public catalogue was loaded. Re-read
@@ -376,6 +433,10 @@ function pick(id: string) {
         </div>
         <DealsFilter v-else-if="v2" v-model="dealsState.category" />
 
+        <p v-if="!v2 && error && hasCatalogSnapshot" class="commerce214-stale" role="status">
+          Chưa cập nhật được sản phẩm mới.
+          <button type="button" class="purchase-text-link" @click="refreshProducts">Thử lại</button>
+        </p>
         <div
           id="deals-hot-grid"
           class="product-grid commerce-deals-grid commerce-adaptive-grid"
@@ -425,6 +486,10 @@ function pick(id: string) {
             </div>
           </div>
 
+          <p v-if="voucherStale && !voucherError" class="commerce214-stale" role="status">
+            Chưa cập nhật được mã ưu đãi.
+            <button type="button" class="purchase-text-link" :disabled="voucherRevalidating" @click="loadVouchers(true)">Thử lại</button>
+          </p>
           <div
             v-if="vouchersLoading"
             class="commerce27-voucher-loading"

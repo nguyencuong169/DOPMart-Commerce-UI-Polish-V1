@@ -38,7 +38,7 @@ let sessionEpoch = 0;
 let requestSequence = 0;
 
 export async function loadSavedVouchers() {
-  if (!customer.connected.value) return;
+  if (!customer.connected.value) return false;
   const epoch = sessionEpoch;
   const sequence = ++requestSequence;
   dealsState.walletLoading = true;
@@ -52,11 +52,14 @@ export async function loadSavedVouchers() {
       dealsState.offers = new Map(catalog.offers.map(offer => [offer.code, offer]));
       trackExpiry();
       dealsState.saved = rows.map(row => row.promotionCode);
+      return true;
     }
+    return false;
   } catch {
     if (epoch === sessionEpoch && sequence === requestSequence) {
       dealsState.walletError = 'Chưa tải được mã đã lưu.';
     }
+    return false;
   } finally {
     if (epoch === sessionEpoch && sequence === requestSequence) dealsState.walletLoading = false;
   }
@@ -86,7 +89,16 @@ async function mutateSavedVoucher(raw: string, method: 'PUT' | 'DELETE') {
       : [code, ...dealsState.saved.filter(value => value !== code)].slice(0, 30);
     await loadSavedVouchers();
     return epoch === sessionEpoch;
-  } catch {
+  } catch (error) {
+    const status = (error as {status?: number})?.status;
+    // A timeout or dropped response can occur after the idempotent write committed.
+    // Re-read the wallet, never automatically replay the mutation.
+    if (__STOREFRONT_DESIGN__ === 'v1' && epoch === sessionEpoch && customer.connected.value &&
+        (status === undefined || status >= 500)) {
+      const confirmed = await loadSavedVouchers();
+      if (confirmed && epoch === sessionEpoch)
+        return method === 'PUT' ? dealsState.saved.includes(code) : !dealsState.saved.includes(code);
+    }
     return false;
   } finally {
     if (epoch === sessionEpoch) dealsState.walletBusy = false;
