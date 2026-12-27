@@ -1,6 +1,6 @@
 /*
  * Home · DOP Deals and DOP Combo.
- * Deals resumes the golden waterfall at the team banner and ends at the voucher.
+ * Deals continues the team banner ground and warms slightly at the voucher.
  * Combo owns the full red band. Product cards keep their original paper and artwork.
  * Loaded last so these shelf layouts win over the shared card grids.
  */
@@ -8,8 +8,8 @@
 /* ── DOP Deals ─────────────────────────────────────────────── */
 #storefront-view.commerce-home > #sale-shelf.home-deals:not(#hero-section) {
   --deals-ink: var(--commerce-ink);
-  padding-block: clamp(22px, 3vw, 40px);
-  background: linear-gradient(180deg, var(--home-waterfall-stops));
+  padding-block: var(--home-space);
+  background: linear-gradient(var(--home-ground) 55%, var(--home-deals-end));
   color: var(--commerce-ink);
 }
 
@@ -25,7 +25,7 @@
   align-items: flex-end;
   justify-content: space-between;
   gap: 12px 20px;
-  margin-bottom: clamp(12px, 1.4vw, 18px);
+  margin-bottom: var(--home-heading-gap);
 }
 
 #storefront-view.commerce-home .home-band-head .section-heading {
@@ -71,10 +71,10 @@
 
 /* Full-bleed entry to the voucher section, with content on the same rail. */
 #storefront-view.commerce-home > #home-voucher-break {
-  background: linear-gradient(180deg, var(--home-waterfall-cap));
+  background: linear-gradient(var(--home-deals-end), var(--commerce-promo-gold));
   color: var(--commerce-ink);
 }
-#storefront-view.commerce-home:has(> #home-voucher-break:last-child) { --v1-home-tail: var(--home-waterfall-edge); }
+#storefront-view.commerce-home:has(> #home-voucher-break:last-child) { --v1-home-tail: var(--commerce-promo-gold); }
 #home-voucher-break .deals-voucher-inner {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
@@ -134,7 +134,7 @@
 
 /* ── DOP Combo ─────────────────────────────────────────────── */
 #storefront-view.commerce-home > #combo-shelf.home-combos:not(#hero-section) {
-  padding-block: clamp(22px, 3vw, 40px);
+  padding-block: calc(var(--home-space) + 8px);
   background: var(--commerce-action);
 }
 
@@ -197,10 +197,11 @@
   #storefront-view.commerce-home .home-band-head {
     flex-wrap: wrap;
     align-items: center;
+    gap: 4px 8px;
   }
 
   #storefront-view.commerce-home .home-band-copy {
-    flex: 1 1 210px;
+    flex: 1 1 172px;
   }
 
   #home-voucher-break .deals-voucher-inner {
@@ -225,25 +226,18 @@
 }
 
 
-/* Shared DOP Catalog and editorial shelf titles follow the same type and label rhythm. */
+/* Shared typography, with a distinct accent for each shelf. */
 #storefront-view.commerce-home > #categories-bar {
   --home-shelf-ink: color-mix(in srgb, var(--commerce-status-info) 70%, var(--gray-700));
-  --home-kicker-paper: var(--commerce-status-info-bg);
 }
-#storefront-view.commerce-home > #new-shelf {
-  --home-shelf-ink: var(--commerce-action-hover);
-  --home-kicker-paper: var(--home-ground);
-}
+#storefront-view.commerce-home > #new-shelf,
 #storefront-view.commerce-home > #sale-shelf {
   --home-shelf-ink: var(--commerce-action-hover);
-  --home-kicker-paper: var(--home-waterfall-gold);
 }
 #storefront-view.commerce-home > #best-shelf {
   --home-shelf-ink: color-mix(in srgb, var(--pantry-green) 70%, var(--gray-700));
-  --home-kicker-paper: color-mix(in srgb, var(--pantry-green) 23%, var(--commerce-paper));
-  background:
-    radial-gradient(ellipse at 83% 12%, var(--home-kicker-paper), transparent 74%),
-    linear-gradient(var(--home-mint), var(--home-ground) 74%, var(--home-footer-warm));
+  --home-kicker-paper: color-mix(in srgb, var(--pantry-green) 10%, var(--commerce-paper));
+  background: linear-gradient(var(--home-mint), var(--commerce-canvas) 50%);
 }
 #storefront-view.commerce-home .home-shelf-kicker {
   display: table;
@@ -279,7 +273,7 @@
 
 /* Verified empty, loading and error states are a compact information strip,
    not an advertising banner promising discounts that may not exist. Keep the
-   approved golden waterfall transition and the real voucher-catalog link. */
+   warm transition and the real voucher-catalog link. */
 #home-voucher-break.deals-voucher--compact .deals-voucher-inner {
   display: flex;
   flex-wrap: wrap;

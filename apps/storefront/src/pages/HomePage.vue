@@ -1,14 +1,16 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from "vue";
+import { computed, nextTick, onMounted, ref } from "vue";
 import { useScrollReveal } from "../composables/useScrollReveal";
 import {
   products,
   loadProducts,
+  refreshProducts,
+  categories,
+  categoriesError,
   loadCategories,
   loadCombos,
   loading,
   error,
-  hasCatalogSnapshot,
   initialLoading,
 } from "../stores/catalog";
 import { discovery, clearViewed } from "../stores/discovery";
@@ -24,7 +26,7 @@ import GroupOrderBanner from "../components/home/GroupOrderBanner.vue";
 import EmptyState from "../components/common/EmptyState.vue";
 import SectionHeader from "../components/common/SectionHeader.vue";
 import { RouterLink } from "vue-router";
-import { ArrowRight } from "@lucide/vue";
+import { ArrowRight, LoaderCircle } from "@lucide/vue";
 import { comboDealsOf, maxComboSaving } from "../utils/promoSpotlight";
 import { homeUnitDisplay } from "../utils/homeSaleUnit";
 import { discountPercent } from "../utils/discountPercent";
@@ -36,6 +38,10 @@ const homeRoot = ref<HTMLElement | null>(null);
 useScrollReveal(homeRoot);
 const recent = computed(() => resolveRecent(products, discovery.viewed, "", HOME_SHELF_LIMIT));
 const hasCatalogItems = computed(() => products.length > 0);
+const retrying = ref<"products" | "both" | null>(null);
+const bothUnavailable = computed(() =>
+  !hasCatalogItems.value && !categories.length && Boolean(error.value && categoriesError.value),
+);
 const showEmptyCatalog = computed(
   () => !loading.value && !initialLoading.value && !error.value && !hasCatalogItems.value,
 );
@@ -102,43 +108,66 @@ const shelfProductIds = computed(() => shelves.value.flatMap((shelf) => shelf.it
 function loadHome() {
   void Promise.all([loadProducts(), loadCategories(), loadCombos()]);
 }
+async function retryHome() {
+  if (retrying.value || loading.value) return;
+  retrying.value = bothUnavailable.value ? "both" : "products";
+  try {
+    // A successful empty list can still be cached when the user requests a reload.
+    await Promise.all([refreshProducts(), retrying.value === "both" && loadCategories()]);
+  } finally {
+    retrying.value = null;
+  }
+  await nextTick();
+  if (document.activeElement !== document.body) return;
+  const target = homeRoot.value?.querySelector<HTMLElement>(
+    ".commerce214-home-state button, #categories-bar .commerce27-state button, .commerce-shelf a[href]",
+  );
+  target?.focus();
+}
 onMounted(loadHome);
 </script>
 <template>
   <main id="storefront-view" ref="homeRoot" class="commerce-home" lang="vi" tabindex="-1">
     <div id="top" tabindex="-1"></div>
     <HeroBanner />
-    <CategoryBar />
-    <div v-if="error && !hasCatalogSnapshot" class="container commerce214-home-state">
-      <EmptyState
-        variant="error"
-        heading-level="h2"
-        title="Chưa tải được sản phẩm"
-        message="Kiểm tra kết nối và thử lại."
-        action-label="Thử lại"
-        @action="loadHome"
-      />
-    </div>
-    <div v-if="error && hasCatalogSnapshot" class="container commerce214-home-state">
-      <p class="commerce214-stale" role="status">
-        Chưa cập nhật được sản phẩm mới.
-        <button class="purchase-text-link" @click="loadHome">Thử lại</button>
+    <CategoryBar v-if="!bothUnavailable && retrying !== 'both'" />
+    <div v-if="retrying" class="container commerce214-home-state" role="status">
+      <p class="home-retry-progress">
+        <LoaderCircle class="commerce214-spinner" :size="18" aria-hidden="true" />
+        {{ retrying === 'both' ? 'Đang tải lại danh mục và sản phẩm…' : 'Đang tải lại sản phẩm…' }}
       </p>
     </div>
-    <div v-if="showEmptyCatalog" class="container commerce214-home-state">
+    <div v-else-if="error && !hasCatalogItems" class="container commerce214-home-state">
       <EmptyState
-        variant="search"
+        variant="error"
+        compact
+        heading-level="h2"
+        :title="bothUnavailable ? 'Chưa tải được danh mục và sản phẩm' : 'Chưa tải được sản phẩm'"
+        message="Kiểm tra kết nối và thử lại."
+        action-label="Thử lại"
+        @action="retryHome"
+      />
+    </div>
+    <div v-else-if="error" class="container commerce214-home-state">
+      <p class="commerce214-stale" role="status">
+        Chưa cập nhật được sản phẩm. Bạn đang xem danh sách đã tải trước đó.
+        <button type="button" class="purchase-text-link" @click="retryHome">Thử lại</button>
+      </p>
+    </div>
+    <div v-else-if="showEmptyCatalog" class="container commerce214-home-state">
+      <EmptyState
+        compact
         heading-level="h2"
         title="Chưa có sản phẩm để giới thiệu"
         message="Danh mục đang được cập nhật. Bạn có thể tải lại hoặc quay lại sau ít phút."
         action-label="Tải lại"
-        @action="loadHome"
+        @action="retryHome"
       />
     </div>
     <template v-for="shelf in shelves" :key="shelf.id">
       <!-- Discounted products; the voucher is a separate band between shelves. -->
       <section
-        v-if="shelf.id === 'sale' && (shelf.items.length || initialLoading)"
+        v-if="shelf.id === 'sale' && shelf.items.length"
         id="sale-shelf"
         class="section-block commerce-shelf home-deals"
         aria-labelledby="sale-heading"
@@ -146,7 +175,6 @@ onMounted(loadHome);
         <div class="container commerce-grid-rail" data-reveal>
           <div class="home-band-head">
             <div class="home-band-copy">
-              <span class="home-shelf-kicker">ĐANG GIẢM GIÁ</span>
               <h2 id="sale-heading" class="section-heading">{{ shelf.title }}</h2>
               <p>{{ dealSaving > 0 ? `Giảm đến ${dealSaving}% hôm nay.` : 'Hàng đang giảm giá tại DOP Mart.' }}</p>
             </div>
@@ -175,7 +203,7 @@ onMounted(loadHome);
       </section>
       <!-- DOP Combo: one link in the section header, no filler tiles. -->
       <section
-        v-else-if="shelf.id === 'combo' && (shelf.items.length || initialLoading)"
+        v-else-if="shelf.id === 'combo' && shelf.items.length"
         id="combo-shelf"
         class="section-block commerce-shelf commerce-combo-shelf home-combos"
         :data-single-combo="!loading && shelf.items.length === 1 || undefined"
@@ -212,7 +240,7 @@ onMounted(loadHome);
         </div>
       </section>
       <section
-        v-else-if="!['sale', 'combo'].includes(shelf.id) && (shelf.items.length || initialLoading)"
+        v-else-if="!['sale', 'combo'].includes(shelf.id) && (shelf.items.length || (shelf.id === 'new' && initialLoading && !retrying))"
         :id="shelf.id + '-shelf'"
         class="section-block commerce-shelf"
         :aria-labelledby="shelf.id + '-heading'"
@@ -225,8 +253,8 @@ onMounted(loadHome);
             :action-label="shelf.id === 'personal' ? undefined : 'Xem tất cả'"
             @action="actions.openCollection(shelf.title, shelf.mode)"
           >
-            <template v-if="shelf.id === 'new' || shelf.id === 'best'" #before-title>
-              <span class="home-shelf-kicker">{{ shelf.id === 'new' ? 'MỚI LÊN KỆ' : bestShelfPresentation(shelf.items).kicker }}</span>
+            <template v-if="'kicker' in shelf && shelf.kicker" #before-title>
+              <span class="home-shelf-kicker">{{ shelf.kicker }}</span>
             </template>
           </SectionHeader>
           <div
@@ -249,9 +277,9 @@ onMounted(loadHome);
       </section>
       <DealsVoucherBar v-if="shelf.id === 'sale' && hasCatalogItems" />
       <!-- Group ordering is the main reason to pick DOP, so it follows the first shelf. -->
-      <GroupOrderBanner v-if="shelf.id === 'new' && (hasCatalogItems || initialLoading)" :exclude-ids="shelfProductIds" smallest-unit />
+      <GroupOrderBanner v-if="shelf.id === 'new' && hasCatalogItems" :exclude-ids="shelfProductIds" smallest-unit />
     </template>
-    <section v-if="!hasCatalogItems && !initialLoading && !showEmptyCatalog" class="section-block home-voucher-fallback">
+    <section v-if="!hasCatalogItems && error && !retrying" class="section-block home-voucher-fallback">
       <div class="container">
         <RouterLink to="/deals" class="home-banner-link">
           Voucher DOP <ArrowRight :size="16" aria-hidden="true" />
@@ -288,10 +316,33 @@ onMounted(loadHome);
   opacity: 1;
   transform: none;
 }
+.commerce-home :deep(.commerce29-state--compact .commerce29-state-copy) {
+  display: grid;
+  flex: 1 1 320px;
+  grid-template-columns: auto 1fr;
+  gap: 2px 12px;
+}
+.commerce-home :deep(.commerce29-state--compact .commerce27-state-icon) {
+  grid-row: span 2;
+  width: 38px;
+  height: 38px;
+}
+.home-retry-progress {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 88px;
+  color: var(--commerce-ink);
+}
 #storefront-view > .home-voucher-fallback {
-  max-width: var(--container-max-width);
-  margin-inline: auto;
-  padding-inline: var(--commerce-page-gutter);
+  text-align: center;
+}
+@media (max-width: 600px) {
+  .commerce-home :deep(.commerce29-state--compact .commerce29-state-actions),
+  .commerce-home :deep(.commerce29-state--compact .purchase-btn) {
+    width: 100%;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   :deep([data-reveal]),

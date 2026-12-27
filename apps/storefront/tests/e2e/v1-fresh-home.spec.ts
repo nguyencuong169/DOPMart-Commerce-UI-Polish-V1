@@ -24,12 +24,52 @@ test.beforeEach(async ({page}) => {
   await page.emulateMedia({reducedMotion: 'reduce'});
 });
 
+for (const width of [390, 1440]) {
+  test(`V1 home keyboard focus follows cart controls at ${width}px`, async ({page}) => {
+    await page.setViewportSize({width, height: 844});
+    await page.route('**/api/products', route => route.fulfill({
+      json: products.map(product => ({...product, inventory: {quantity: 2}})),
+    }));
+    await page.goto('/?ui=v1');
+    const card = page.locator('#new-shelf .commerce-product-card').first();
+    const add = card.locator('.cart-add-btn');
+    const plus = card.locator('.card-qty-btn--plus');
+    const minus = card.locator('.card-qty-btn').first();
+    await add.press('Enter');
+    await expect(plus).toBeFocused();
+    await page.keyboard.press('Space');
+    await expect(card.locator('.card-qty-value')).toHaveText('2');
+    await expect(plus).toBeDisabled();
+    await expect(minus).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(card.locator('.card-qty-value')).toHaveText('1');
+    await expect(minus).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(add).toBeFocused();
+  });
+}
+
+for (const reducedMotion of ['reduce', 'no-preference'] as const) {
+  test(`V1 home mobile search accepts immediate Escape with ${reducedMotion}`, async ({page}) => {
+    await page.setViewportSize({width: 390, height: 844});
+    await page.emulateMedia({reducedMotion});
+    await page.goto('/?ui=v1');
+    const toggle = page.getByRole('button', {name: 'Mở tìm kiếm sản phẩm'});
+    await toggle.press('Enter');
+    await expect(page.getByRole('searchbox')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(toggle).toBeFocused();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator('#commerce28-search-suggestions')).toHaveCount(0);
+  });
+}
+
 test('fresh V1 homepage keeps defaults, names suggestions honestly, and centers four cards', async ({page}) => {
   await page.setViewportSize({width:1440,height:900});
   await page.goto('/?ui=v1');
   const best = page.locator('#best-shelf');
   await expect(best.getByRole('heading', {name:'DOP gợi ý'})).toBeVisible();
-  await expect(best.getByText('ĐƯỢC MUA NHIỀU')).toHaveCount(0);
+  await expect(best.locator('.home-shelf-kicker')).toHaveCount(0);
   const cards = best.locator('.commerce-product-card');
   await expect(cards).toHaveCount(4);
   const padding = await cards.evaluateAll(elements => {
@@ -58,7 +98,7 @@ test('V1 real ranked and partially filled shelves are distinguished', async ({pa
   )}));
   await page.reload();
   await expect(page.locator('#best-heading')).toHaveText('DOP Best Seller');
-  await expect(page.locator('#best-shelf .home-shelf-kicker')).toHaveText('ĐƯỢC MUA NHIỀU');
+  await expect(page.locator('#best-shelf .home-shelf-kicker')).toHaveCount(0);
 });
 
 test('V1 empty cart keeps original card widths and centers the trailing suggestions', async ({page}) => {

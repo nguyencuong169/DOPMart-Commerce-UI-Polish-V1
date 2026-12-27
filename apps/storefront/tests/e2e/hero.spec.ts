@@ -34,6 +34,9 @@ test('campaign carousel presents one CTA per slide and navigates to the intended
     const hero = page.locator('#hero-section');
     await selectSlide(hero,index);
     await expect(hero.locator('.campaign-cta')).toHaveCount(1);
+    const note = hero.locator('.campaign-note');
+    if (index === 1) await expect(note).toContainText('8:30 – 17:30');
+    else await expect(note).toHaveCount(0);
     await expect(hero.getByRole('button', { name: item.cta, exact: true })).toBeVisible();
     await expect.poll(() => hero.locator('img').evaluateAll(images => images.every(image => (image as HTMLImageElement).complete && (image as HTMLImageElement).naturalWidth > 0))).toBe(true);
     const fitsViewport = await hero.evaluate(el => el.scrollWidth <= el.clientWidth);

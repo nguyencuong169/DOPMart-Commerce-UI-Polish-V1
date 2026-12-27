@@ -773,21 +773,16 @@
 }
 
 #storefront-view.commerce-home {
-  /* Same color stops, reversed above the team banner. No scroll or carousel dependency. */
+  /* Keep the strongest gold at the catalog, fading to paper behind the products. */
   --home-ground: color-mix(in srgb, var(--accent) 9%, var(--commerce-paper));
-  --home-waterfall-gold: color-mix(in srgb, var(--accent) 58%, var(--commerce-paper));
+  --home-waterfall-gold: color-mix(in srgb, var(--accent) 34%, var(--commerce-paper));
   --home-waterfall-edge: color-mix(in srgb, var(--accent) 87%, var(--commerce-paper));
-  --home-waterfall-stops: var(--home-ground) 0%,
-    color-mix(in srgb, var(--accent) 24%, var(--commerce-paper)) 32%,
-    color-mix(in srgb, var(--accent) 42%, var(--commerce-paper)) 66%,
-    var(--home-waterfall-gold) 100%;
-  --home-waterfall-cap: var(--home-waterfall-gold) 0%, var(--home-waterfall-edge) 100%;
-  --home-footer-warm: color-mix(in srgb, var(--commerce-promo-gold) 28%, var(--commerce-neutral));
-  --home-footer-end: color-mix(in srgb, var(--commerce-promo-gold) 48%, var(--commerce-control-line));
+  --home-deals-end: color-mix(in srgb, var(--commerce-promo-gold) 36%, var(--commerce-paper));
   background: var(--home-ground);
-  --home-mint: color-mix(in srgb, var(--pantry-green) 15%, var(--commerce-paper));
+  --home-mint: color-mix(in srgb, var(--pantry-green) 4%, var(--commerce-canvas));
   --home-curve: clamp(6px, 1.2vw, 22px);
-  --home-space: clamp(16px, 1.8vw, 22px);
+  --home-space: clamp(12px, 1.2vw, 16px);
+  --home-heading-gap: clamp(10px, 1vw, 14px);
 }
 
 
@@ -917,6 +912,14 @@
   overflow-y: visible;
 }
 
+#storefront-view.commerce-home .section-head.commerce218-section-head {
+  margin-bottom: var(--home-heading-gap);
+}
+
+#storefront-view.commerce-home #categories-bar .cat-label {
+  min-height: 0;
+}
+
 /* Full-width backgrounds share their edge colors. The inner rail stays aligned
    even when optional sale, combo or personalized shelves are missing. */
 #storefront-view.commerce-home > :is(#categories-bar, #promo-banners, #group-order-banner, .commerce-shelf, .commerce28-home-recent, .commerce214-home-state):not(#hero-section) {
@@ -931,8 +934,8 @@
 
 #storefront-view.commerce-home > #categories-bar.commerce-categories:not(#hero-section) {
   position: relative;
-  padding-top: clamp(24px, 2.5vw, 34px);
-  background: linear-gradient(0deg, var(--home-waterfall-cap));
+  padding-top: clamp(16px, 1.5vw, 22px);
+  background: linear-gradient(var(--home-waterfall-edge), var(--home-waterfall-gold));
 }
 
 #storefront-view.commerce-home > #categories-bar::before {
@@ -946,7 +949,7 @@
 }
 
 #storefront-view.commerce-home > #new-shelf {
-  background: linear-gradient(0deg, var(--home-waterfall-stops));
+  background: linear-gradient(var(--home-waterfall-gold), var(--home-ground) 35%);
 }
 
 #storefront-view.commerce-home > #group-order-banner {
@@ -959,8 +962,8 @@
   background: linear-gradient(transparent, var(--home-mint));
 }
 
-#storefront-view.commerce-home > #personal-shelf {
-  background: var(--home-mint);
+#storefront-view.commerce-home > :is(#personal-shelf, .commerce28-home-recent) {
+  background: var(--commerce-canvas);
 }
 
 #storefront-view.commerce-home > :is(#categories-bar, #promo-banners, #group-order-banner, .commerce-shelf) > .container {
@@ -983,10 +986,11 @@
 
 @media (max-width: 767px) {
   #storefront-view.commerce-home {
-    --home-space: 12px;
+    --home-space: 8px;
+    --home-heading-gap: 8px;
   }
   #storefront-view.commerce-home > #categories-bar.commerce-categories:not(#hero-section) {
-    padding-top: 14px;
+    padding-top: 10px;
   }
   /* Remove outer "box-in-box" frames on mobile so products sit directly on the warm DOP Mart stage */
   #storefront-view.commerce-home > :is(#categories-bar, #promo-banners, #group-order-banner, .commerce-shelf) > .container {
@@ -1001,7 +1005,6 @@
   }
   #storefront-view.commerce-home .section-head.commerce218-section-head {
     align-items: center;
-    margin-bottom: 12px;
     gap: 8px;
   }
   #storefront-view.commerce-home .section-head.commerce218-section-head .section-kicker,
@@ -1023,10 +1026,13 @@
     padding: 8px 6px;
     margin-right: -6px;
   }
-  /* Mobile category carousel uses unified 2-column horizontal swipeable cards */
+  /* Three complete categories on a narrow phone, with room to swipe for more. */
+  #storefront-view.commerce-home #categories-bar .category-row.dop-carousel-track {
+    --carousel-gap: 8px;
+  }
   #storefront-view.commerce-home #categories-bar .dop-carousel-track > .cat-card.shared-category-tile {
-    flex: 0 0 calc((100% - (var(--carousel-cols) - 1) * var(--carousel-gap)) / var(--carousel-cols));
-    width: calc((100% - (var(--carousel-cols) - 1) * var(--carousel-gap)) / var(--carousel-cols));
+    flex: 0 0 clamp(92px, 27vw, 118px);
+    width: auto;
     min-width: 0;
     max-width: none;
     border-radius: 14px;
@@ -1041,7 +1047,7 @@
     border-radius: 0;
   }
   #storefront-view.commerce-home #categories-bar .cat-card.shared-category-tile .category-tile-copy {
-    padding: 8px 6px 9px;
+    padding: 7px 4px;
     text-align: center;
   }
   #storefront-view.commerce-home #categories-bar .cat-label {
@@ -1080,14 +1086,46 @@
 #storefront-view.commerce-home::after {
   content: "";
   display: block;
-  block-size: calc(clamp(14px, 1.25vw, 18px) + var(--home-curve));
+  /* The last shelf already contributes one section inset above the footer. */
+  block-size: calc(44px - var(--home-space) + var(--home-curve));
   background: var(--v1-home-tail, transparent);
 }
 
-#storefront-view.commerce-home:has(> #best-shelf:last-child) { --v1-home-tail: var(--home-footer-warm); }
-#storefront-view.commerce-home:has(> #personal-shelf:last-child) { --v1-home-tail: var(--home-mint); }
+@media (max-width: 767px) {
+  #storefront-view.commerce-home::after {
+    block-size: calc(24px - var(--home-space) + var(--home-curve));
+  }
+}
+
+/* Keep the seller explicit for partner listings. DOP is the default on Home. */
+.commerce-home .commerce-product-card:not([data-partner-card]) .v1-seller-chip {
+  display: none;
+}
+.commerce-home .commerce-product-card .commerce-card-copy > a.product-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-block-size: 2lh;
+}
+.commerce-home .commerce-product-card .commerce-card-subinfo {
+  margin-top: 0;
+  min-height: 0;
+}
+@media (max-width: 767px) {
+  .commerce-home .commerce-product-card .price-col {
+    min-height: 20px;
+    align-items: baseline;
+  }
+  .commerce-home .commerce-product-card .price-now {
+    font-size: 15px;
+  }
+}
+
+#storefront-view.commerce-home:has(> :is(#best-shelf, #personal-shelf, .commerce28-home-recent):last-child) { --v1-home-tail: var(--commerce-canvas); }
 #storefront-view.commerce-home:has(> #combo-shelf:last-child) { --v1-home-tail: var(--commerce-action); }
-#storefront-view.commerce-home:has(> #sale-shelf:last-child) { --v1-home-tail: var(--home-waterfall-gold); }
+#storefront-view.commerce-home:has(> #sale-shelf:last-child) { --v1-home-tail: var(--home-deals-end); }
 
 .storefront-layout:not([data-stage-page]):has(> .storefront-content > #storefront-view.commerce-home) > .site-footer.commerce-footer {
   position: relative;

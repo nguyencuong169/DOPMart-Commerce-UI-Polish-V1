@@ -31,22 +31,19 @@ test('V1 DOP Catalog matches the editorial typography but uses a distinct navy a
   await page.goto('/?ui=v1');
   const category=page.locator('#categories-bar'), news=page.locator('#new-shelf');
   await expect(category.getByRole('heading',{name:'DOP Catalog'})).toBeVisible();
-  await expect(category.locator('.home-shelf-kicker')).toHaveText('DANH MỤC');
   await expect(news.getByRole('heading',{name:'DOP New'})).toBeVisible();
+  await expect(page.locator('#sale-heading')).toHaveText('DOP Deals');
+  await expect(page.locator('#sale-shelf .home-band-copy p')).toContainText('Giảm đến');
+  await expect(page.locator(':is(#categories-bar, #new-shelf, #sale-shelf) .home-shelf-kicker')).toHaveCount(0);
   const style = (selector: string) => page.locator(selector).evaluate(el=>{
     const c=getComputedStyle(el);
-    return [c.fontFamily,c.fontSize,c.fontWeight,c.fontStyle,c.letterSpacing,c.color,c.backgroundColor,c.borderRadius];
+    return [c.fontFamily,c.fontSize,c.fontWeight,c.fontStyle,c.letterSpacing,c.color];
   });
-  const [catalogTitle, newTitle, catalogKicker, newKicker] = await Promise.all([
+  const [catalogTitle, newTitle] = await Promise.all([
     style('#categories-bar .section-heading'), style('#new-shelf .section-heading'),
-    style('#categories-bar .home-shelf-kicker'), style('#new-shelf .home-shelf-kicker'),
   ]);
   expect(catalogTitle.slice(0,5)).toEqual(newTitle.slice(0,5));
-  expect(catalogKicker.slice(0,5)).toEqual(newKicker.slice(0,5));
-  expect(catalogKicker[5]).toBe(catalogTitle[5]);
   expect(catalogTitle[5]).not.toBe(newTitle[5]);
-  expect(catalogKicker[6]).not.toBe(newKicker[6]);
-  expect(catalogKicker[7]).toBe(newKicker[7]);
   await expect(category.locator('.cat-card')).toHaveCount(7);
   await page.setViewportSize({width:390,height:844});
   await expect(category.locator('.section-head')).toBeHidden();

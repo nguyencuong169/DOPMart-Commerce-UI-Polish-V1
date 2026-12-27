@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, nextTick, ref } from 'vue';
 import { categories, categoriesError, categoriesLoading, loadCategories } from '../../stores/catalog';
 import { actions } from '../../runtime/storefront';
 import CategoryTile from '../common/CategoryTile.vue';
@@ -10,12 +10,19 @@ const v1 = __STOREFRONT_DESIGN__ === 'v1';
 const list = computed(() => categories);
 const showSkeleton = computed(() => categoriesLoading.value && !list.value.length);
 const SKELETON_COUNT = 7;
+const section = ref<HTMLElement | null>(null);
+async function retryCategories() {
+  await loadCategories();
+  await nextTick();
+  if (document.activeElement !== document.body) return;
+  section.value?.querySelector<HTMLElement>('.commerce27-state button, .commerce214-stale button, [data-category]')?.focus();
+}
 function openCategory(id: string) {
   actions.openCatalogCategory(id);
 }
 </script>
 <template>
-  <section v-if="list.length || showSkeleton || categoriesError" id="categories-bar" class="section-block commerce-categories" aria-labelledby="category-heading" :aria-busy="categoriesLoading">
+  <section v-if="list.length || showSkeleton || categoriesError" ref="section" id="categories-bar" class="section-block commerce-categories" aria-labelledby="category-heading" :aria-busy="categoriesLoading">
     <div class="container">
       <SectionHeader
         compact
@@ -23,11 +30,7 @@ function openCategory(id: string) {
         heading-id="category-heading"
         action-label="Xem tất cả"
         @action="actions.openCatalogCategory('all')"
-      >
-        <template v-if="v1" #before-title>
-          <span class="home-shelf-kicker">DANH MỤC</span>
-        </template>
-      </SectionHeader>
+      />
       <EmptyState
         v-if="categoriesError && !list.length"
         variant="error"
@@ -36,11 +39,11 @@ function openCategory(id: string) {
         title="Chưa tải được danh mục"
         message="Kiểm tra kết nối và thử lại."
         action-label="Thử lại"
-        @action="loadCategories()"
+        @action="retryCategories"
       />
       <p v-else-if="categoriesError" role="status" class="commerce214-stale">
         Chưa cập nhật được danh mục.
-        <button type="button" class="purchase-text-link" @click="loadCategories()">Thử lại</button>
+        <button type="button" class="purchase-text-link" @click="retryCategories">Thử lại</button>
       </p>
       <HorizontalCarousel
         v-if="list.length || showSkeleton"

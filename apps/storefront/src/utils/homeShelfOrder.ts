@@ -28,7 +28,7 @@ export const popularFirst = (a: Dated & { salesRank?: number | null; bestSellerR
 export function bestShelfPresentation(items: readonly { salesRank?: number | null }[]) {
   const ranked = items.filter(item => typeof item.salesRank === 'number' && item.salesRank > 0).length;
   if (ranked > 0 && ranked === items.length) {
-    return { title: 'DOP Best Seller', kicker: 'ĐƯỢC MUA NHIỀU', mode: 'best' };
+    return { title: 'DOP Best Seller', mode: 'best' };
   }
-  return { title: 'DOP gợi ý', kicker: ranked > 0 ? 'BÁN CHẠY & GỢI Ý' : 'GỢI Ý HÔM NAY', mode: 'all' };
+  return { title: 'DOP gợi ý', kicker: ranked > 0 ? 'BÁN CHẠY & GỢI Ý' : undefined, mode: 'all' };
 }

@@ -217,7 +217,7 @@ onUnmounted(() => {
               <p class="campaign-philosophy">
                 <span class="campaign-philosophy-prefix">Ở nhà có vợ –</span><strong class="campaign-philosophy-highlight">Ở công ty có DOP</strong>
               </p>
-              <p class="campaign-note">{{ slide.note }}</p>
+              <p v-if="isV2 || slide.id === 'break'" class="campaign-note">{{ slide.note }}</p>
             </div>
           </div>
           <div class="campaign-art" :key="slide.id + '-art'" aria-hidden="true">
@@ -446,6 +446,8 @@ onUnmounted(() => {
 .campaign-burst--value {
   inset: -3% -7% -5%;
   width: 114%;
+  /* The ribbon extends equally past both edges of the artwork. */
+  max-width: none;
   height: 108%;
   animation-duration: 8s;
 }

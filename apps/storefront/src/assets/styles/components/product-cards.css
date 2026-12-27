@@ -2329,19 +2329,6 @@
     padding-inline: 3px;
     gap: 2px;
   }
-  /* Names remain the accessible detail link; packaging is the visible model on standard DOP SKUs.
-     Combos and partner-store dishes keep a 2-line visible title on narrow screens. */
-  .commerce-product-card:not(.commerce-combo-card):not([data-partner-card="true"]) .commerce-card-copy > a.product-title:not(:focus-visible) {
-    position: absolute;
-    inline-size: 1px;
-    block-size: 1px;
-    min-block-size: 0;
-    padding: 0;
-    margin: 0;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
   .commerce-product-card:has(.product-title:focus-visible) .product-media {
     outline: 2px solid var(--commerce-focus);
     outline-offset: 2px;

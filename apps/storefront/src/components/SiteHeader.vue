@@ -15,6 +15,8 @@ import { productSeller } from '../utils/v1SellerDisplay';
 import { rankProducts } from '../utils/smartSearch';
 import { discovery, recordSearch, clearSearchHistory } from '../stores/discovery';
 import { formatMoney } from '../utils/formatMoney';
+import { homeUnitDisplay } from '../utils/homeSaleUnit';
+import { stockLimit } from '../utils/guestCart';
 import { resolveCategoryImageUrl } from '../utils/productArtwork';
 import ProductArtworkImage from './common/ProductArtworkImage.vue';
 import { COMPACT_PRODUCT_SIZES } from '../../../product-artwork-variants';
@@ -224,6 +226,14 @@ const hits = computed(() => {
   return rankProducts(searchable, query.value, categories, v3 ? stageSellerSearchText : undefined);
 });
 const suggestions = computed(() => hits.value.slice(0, 5));
+// Quick add uses the default selling unit, which may differ from the homepage pack.
+const quickResults = computed(() => suggestions.value.map(({ product }) => {
+  const unit = product.units?.find(item => item.isDefault) ?? product.units?.[0];
+  return {
+    product: homeUnitDisplay(product, unit),
+    soldOut: stockLimit(product, unit?.multiplier) === 0,
+  };
+}));
 const showSuggestions = computed(() => focused.value);
 async function search(value=query.value){
   const term=value.trim();
@@ -322,7 +332,7 @@ async function navigateSuggestions(event:KeyboardEvent){
           <div v-if="!query.trim()" class="v1-search-discovery">
             <div v-if="discovery.queries.length" class="v1-search-section">
               <div class="v1-search-section-head">
-                <span class="v1-search-section-title">TÌM GẦN ĐÂY</span>
+                <span class="v1-search-section-title">Tìm gần đây</span>
                 <button type="button" class="v1-search-clear-history" aria-label="Xóa lịch sử tìm kiếm" @mousedown.prevent @click="clearHistory">Xóa</button>
               </div>
               <div class="v1-recent-chips">
@@ -333,7 +343,7 @@ async function navigateSuggestions(event:KeyboardEvent){
             </div>
             <div class="v1-search-section">
               <div class="v1-search-section-head">
-                <span class="v1-search-section-title">ĐANG HOT GIỜ NGHỈ</span>
+                <span class="v1-search-section-title">Đang hot giờ nghỉ</span>
               </div>
               <div v-if="v1HotProducts.length" class="v1-hot-chips">
                 <button v-for="item in v1HotProducts" :key="item.id" type="button" class="v1-hot-chip has-thumb" @click="select(item.id)">
@@ -349,7 +359,7 @@ async function navigateSuggestions(event:KeyboardEvent){
             </div>
             <div class="v1-search-section">
               <div class="v1-search-section-head">
-                <span class="v1-search-section-title">CHỌN NHANH KỆ HÀNG</span>
+                <span class="v1-search-section-title">Chọn nhanh kệ hàng</span>
               </div>
               <div class="v1-shelf-grid">
                 <button v-for="shelf in v1QuickShelves" :key="shelf.id" type="button" class="v1-shelf-tile" @click="openQuickShelf(shelf.id)">
@@ -365,25 +375,33 @@ async function navigateSuggestions(event:KeyboardEvent){
           </div>
           <template v-else>
             <div class="v1-search-results-head">
-              <span class="v1-search-section-title">{{ catalogLoading && !hasCatalogSnapshot ? 'ĐANG TẢI SẢN PHẨM…' : catalogError && !hasCatalogSnapshot ? 'CHƯA TẢI ĐƯỢC SẢN PHẨM' : hits.length ? `GỢI Ý SẢN PHẨM (${hits.length})` : 'CHƯA TÌM THẤY SẢN PHẨM' }}</span>
-              <small v-if="hits.length" class="v1-search-match-label">Khớp “{{ query.trim() }}”</small>
+              <span class="v1-search-section-title">{{ catalogLoading && !hasCatalogSnapshot ? 'Đang tải sản phẩm…' : catalogError && !hasCatalogSnapshot ? 'Chưa tải được sản phẩm' : hits.length ? `Gợi ý sản phẩm (${hits.length})` : 'Chưa tìm thấy sản phẩm' }}</span>
             </div>
-            <div v-if="suggestions.length" class="v1-search-results-list">
-              <div v-for="hit in suggestions" :key="hit.product.id" class="v1-search-result-row">
-                <button type="button" class="v1-search-result-main" @click="select(hit.product.id)">
-                  <span class="v1-search-thumb"><ProductArtworkImage :product="hit.product" alt="" :responsive-sizes="COMPACT_PRODUCT_SIZES"/></span>
+            <div v-if="quickResults.length" class="v1-search-results-list">
+              <div v-for="{ product, soldOut } in quickResults" :key="product.id" class="v1-search-result-row">
+                <button type="button" class="v1-search-result-main" @click="select(product.id)">
+                  <span class="v1-search-thumb"><ProductArtworkImage :product="product" alt="" :responsive-sizes="COMPACT_PRODUCT_SIZES"/></span>
                   <span class="v1-search-info">
-                    <strong class="v1-search-name">{{ hit.product.name }}</strong>
+                    <strong class="v1-search-name">{{ product.name }}</strong>
+                    <span v-if="product.unit" class="v1-search-unit">{{ product.unit }}</span>
                     <span class="v1-search-meta">
-                      <b class="v1-search-price">{{ formatMoney(hit.product.price) }}</b>
-                      <span v-if="productAvailableQty(hit.product) === 0" class="v1-search-badge is-out">Hết hàng</span>
-                      <span v-else-if="(hit.product.oldPrice && hit.product.oldPrice > hit.product.price) || hit.product.category === 'combo'" class="v1-search-badge is-save">Tiết kiệm</span>
+                      <b class="v1-search-price">{{ formatMoney(product.price) }}</b>
+                      <span v-if="soldOut" class="v1-search-badge is-out">Hết hàng</span>
+                      <span v-else-if="(product.oldPrice && product.oldPrice > product.price) || product.category === 'combo'" class="v1-search-badge is-save">Tiết kiệm</span>
                       <span v-else class="v1-search-badge is-in">Còn hàng</span>
                     </span>
                   </span>
                 </button>
-                <button type="button" class="v1-search-quick-add" :class="{ 'is-added': quickAddedId === hit.product.id }" :disabled="productAvailableQty(hit.product) === 0" @mousedown.prevent @click.stop="quickAddFromSearch(hit.product.id)">
-                  {{ quickAddedId === hit.product.id ? '✓ Đã thêm' : '+ Thêm' }}
+                <button
+                  type="button"
+                  class="v1-search-quick-add"
+                  :class="{ 'is-added': quickAddedId === product.id }"
+                  :aria-label="`${quickAddedId === product.id ? 'Đã thêm' : '+ Thêm'} ${product.name} ${product.unit}`"
+                  :disabled="soldOut"
+                  @mousedown.prevent
+                  @click.stop="quickAddFromSearch(product.id)"
+                >
+                  {{ quickAddedId === product.id ? 'Đã thêm' : '+ Thêm' }}
                 </button>
               </div>
             </div>

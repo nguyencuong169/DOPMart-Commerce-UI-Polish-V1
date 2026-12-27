@@ -90,10 +90,8 @@
 .market-seller-quote small { flex-basis: 100%; color: var(--commerce-muted); }
 
 @media (max-width: 767px) {
-  /* V1 standard DOP packshots use the photo as visual product identity on narrow screens.
-     Combos and partner-store items keep a compact 2-line title so multi-item bundles and
-     homemade colleague dishes remain recognizable while preserving horizontal price/action alignment. */
-  [data-storefront-design="v1"] :is(#catalog-view, .storefront-layout) .commerce-product-card:not(.commerce-combo-card):not([data-partner-card="true"]) .commerce-card-copy > .product-title:not(:focus-visible) {
+  /* Outside Home, standard packs use the photo and reveal the title on focus. */
+  [data-storefront-design="v1"] :is(#catalog-view, .storefront-layout) .commerce-product-card:not(.commerce-home *, .commerce-combo-card, [data-partner-card="true"]) .commerce-card-copy > .product-title:not(:focus-visible) {
     position: absolute;
     inset: 0 auto auto 0;
     display: block;
@@ -109,11 +107,11 @@
     clip-path: inset(50%);
     white-space: nowrap;
   }
-  [data-storefront-design="v1"] :is(#catalog-view, .storefront-layout) .commerce-product-card:not(.commerce-combo-card):not([data-partner-card="true"]) .commerce-card-copy:has(> .product-title:focus-visible) {
+  [data-storefront-design="v1"] :is(#catalog-view, .storefront-layout) .commerce-product-card:not(.commerce-home *, .commerce-combo-card, [data-partner-card="true"]) .commerce-card-copy:has(> .product-title:focus-visible) {
     position: relative;
     overflow: visible;
   }
-  [data-storefront-design="v1"] :is(#catalog-view, .storefront-layout) .commerce-product-card:not(.commerce-combo-card):not([data-partner-card="true"]) .commerce-card-copy > .product-title:focus-visible {
+  [data-storefront-design="v1"] :is(#catalog-view, .storefront-layout) .commerce-product-card:not(.commerce-home *, .commerce-combo-card, [data-partner-card="true"]) .commerce-card-copy > .product-title:focus-visible {
     position: absolute;
     inset: auto 2px calc(100% + 4px) 2px;
     z-index: 4;
@@ -130,7 +128,7 @@
     font-size: 12.5px;
     line-height: 1.3;
   }
-  [data-storefront-design="v1"] :is(#catalog-view, .storefront-layout) .commerce-product-card:is(.commerce-combo-card, [data-partner-card="true"]) .commerce-card-copy > .product-title {
+  [data-storefront-design="v1"] :is(#catalog-view, .storefront-layout) .commerce-product-card:is(.commerce-home *, .commerce-combo-card, [data-partner-card="true"]) .commerce-card-copy > .product-title {
     position: static;
     display: -webkit-box;
     -webkit-box-orient: vertical;
@@ -142,6 +140,7 @@
     clip-path: none;
     overflow: hidden;
     white-space: normal;
+    overflow-wrap: anywhere;
     font-size: 13px;
     font-weight: 700;
     line-height: 1.3;

@@ -24,9 +24,9 @@ describe('home shelf order', () => {
   it('labels a synthetic or mixed bestseller shelf honestly without losing its products', () => {
     const fallback = { salesRank: null, bestSellerRank: 1 };
     const ranked = { salesRank: 2, bestSellerRank: 2 };
-    expect(bestShelfPresentation([fallback])).toEqual({ title: 'DOP gợi ý', kicker: 'GỢI Ý HÔM NAY', mode: 'all' });
+    expect(bestShelfPresentation([fallback])).toEqual({ title: 'DOP gợi ý', mode: 'all' });
     expect(bestShelfPresentation([ranked, fallback])).toEqual({ title: 'DOP gợi ý', kicker: 'BÁN CHẠY & GỢI Ý', mode: 'all' });
-    expect(bestShelfPresentation([ranked])).toEqual({ title: 'DOP Best Seller', kicker: 'ĐƯỢC MUA NHIỀU', mode: 'best' });
+    expect(bestShelfPresentation([ranked])).toEqual({ title: 'DOP Best Seller', mode: 'best' });
     expect(bestShelfPresentation([]).mode).toBe('all');
   });
 

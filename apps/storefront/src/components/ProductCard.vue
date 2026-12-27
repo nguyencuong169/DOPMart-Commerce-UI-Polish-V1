@@ -242,7 +242,17 @@ const components = computed(() => {
 function unitInCartQty(unitId: string) {
   return cartLines.value.find(i => i.unitId === unitId)?.qty ?? 0;
 }
-async function addOne() {
+// Vue replaces the add button with a stepper, and disables it during updates.
+async function restoreCartFocus(event: MouseEvent, id: string, delta: number) {
+  if (v2 || event.detail !== 0 || !cardEl.value?.closest('.commerce-home')) return;
+  await nextTick();
+  if (!alive || props.product.id !== id) return;
+  if (document.activeElement !== document.body && document.activeElement !== event.target) return;
+  const plus = delta > 0 && bottomEl.value?.querySelector<HTMLButtonElement>('.card-qty-btn--plus:enabled');
+  const target = plus || bottomEl.value?.querySelector<HTMLButtonElement>('.card-qty-btn:enabled, .cart-add-btn:enabled');
+  target?.focus({ preventScroll: true });
+}
+async function addOne(event: MouseEvent) {
   if (groupBlocked.value || adding.value || stepping.value || props.loading || soldOut.value) return;
   if (hasUnits.value) {
     showUnitPicker.value = !showUnitPicker.value;
@@ -257,6 +267,7 @@ async function addOne() {
     if (await add(id, 1, unitId) && alive && props.product.id === id && homeUnit.value?.id === unitId) confirm();
   } finally {
     adding.value = false;
+    await restoreCartFocus(event, id, 1);
   }
 }
 async function addWithUnit(u: ProductUnit) {
@@ -271,9 +282,10 @@ async function addWithUnit(u: ProductUnit) {
     adding.value = false;
   }
 }
-async function stepQuantity(delta: number) {
+async function stepQuantity(delta: number, event: MouseEvent) {
   if (groupBlocked.value || stepping.value || adding.value || props.loading) return;
   if (delta > 0 && (soldOut.value || atLimit.value)) return;
+  const id = props.product.id;
   stepping.value = true;
   try {
     if (inCart.value === 0 && delta > 0) {
@@ -283,6 +295,7 @@ async function stepQuantity(delta: number) {
     }
   } finally {
     stepping.value = false;
+    await restoreCartFocus(event, id, delta);
   }
 }
 onBeforeUnmount(() => {
@@ -390,7 +403,7 @@ onBeforeUnmount(() => {
           class="card-qty-btn"
           :aria-label="inCart === 1 ? 'Xóa ' + product.name + ' khỏi giỏ' : 'Giảm số lượng ' + product.name"
           :disabled="groupBlocked || loading || stepping || adding"
-          @click="stepQuantity(-1)"
+          @click="stepQuantity(-1, $event)"
         >
           <Minus :size="14" aria-hidden="true" />
         </button>
@@ -400,7 +413,7 @@ onBeforeUnmount(() => {
           class="card-qty-btn card-qty-btn--plus"
           :aria-label="'Tăng số lượng ' + product.name"
           :disabled="groupBlocked || atLimit || loading || stepping || adding"
-          @click="stepQuantity(1)"
+          @click="stepQuantity(1, $event)"
         >
           <Plus :size="14" aria-hidden="true" />
         </button>
