@@ -9,12 +9,15 @@ const order = { id,createdAt:'2026-12-24T08:00:00Z',status:'pending',subtotal:10
   items:[{productId:product.id,quantity:2,unitName:'Lon',unitPrice:50000,productNameAtSale:product.name}] };
 const url = '/orders?order='+id+'&created=1&ui=v1';
 const receipt = (page: Page) => page.getByRole('region',{name:'Xác nhận đơn hàng',exact:true});
+const detailUrl = '/orders?order=' + id + '&ui=v1';
+const details = (page: Page) => page.getByRole('region', { name: 'Chi tiết đơn ' + id, exact: true });
 async function signed(page: Page, data: Record<string, unknown> = {}) {
-  const state = { order:{...order,...data},readFailed:false };
+  const state = { order:{...order,...data},readFailed:false,catalogFailed:false };
   await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','receipt-ui-fixture'));
   await page.route('**/api/**',route=>{
     const path=new URL(route.request().url()).pathname;
-    if(path==='/api/products')return route.fulfill({json:[product]});
+    if(path==='/api/products')return state.catalogFailed
+      ? route.fulfill({status:503,json:{message:'unavailable'}}) : route.fulfill({json:[product]});
     if(path==='/api/commerce/profile')return route.fulfill({json:{id:'receipt-qa',name:'QA',phone:'0900000000'}});
     if(path==='/api/commerce/orders')return state.readFailed
       ? route.fulfill({status:503,json:{message:'unavailable'}}) : route.fulfill({json:[state.order]});
@@ -40,6 +43,63 @@ test('delivered account receipt labels the historical order value instead of COD
   await expect(amount).toContainText('Giá trị đơn hàng');
   await expect(amount).toContainText('100.000đ');
   await expect(amount).not.toContainText('COD khi nhận hàng');
+});
+
+test('order details show stale data near the costs and relabel COD when delivery completes', async ({ page }) => {
+  const state = await signed(page, { status: 'shipping', prepaidAmount: 40000, remainingAmountDue: 60000 });
+  await page.goto(detailUrl);
+  const panel = details(page);
+  await expect(panel.getByText('COD khi nhận hàng', { exact: true })).toBeVisible();
+  await panel.getByRole('heading', { name: 'Chi phí đơn hàng' }).scrollIntoViewIfNeeded();
+
+  state.readFailed = true;
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  const warning = panel.getByRole('status').filter({ hasText: 'Đang hiển thị dữ liệu gần nhất' });
+  await expect(warning).toBeInViewport();
+
+  state.readFailed = false;
+  state.order.status = 'completed';
+  await warning.getByRole('button', { name: 'Thử lại' }).click();
+  await expect(panel.locator('[aria-current="step"]')).toHaveText('Đã giao');
+  await expect(panel.getByText('Tiền ngoài thẻ', { exact: true }).locator('..')).toContainText('60.000đ');
+  await expect(panel.getByText(/COD|khi nhận hàng/i)).toHaveCount(0);
+  await expect(warning).toHaveCount(0);
+});
+
+test('order details keep combo pricing and identify a missing delivery address', async ({ page }) => {
+  await signed(page, {
+    address: null,
+    combos: [{ comboId: 'tea-combo', name: 'Combo trà', quantity: 1, unitPrice: 100000 }],
+    items: [{ ...order.items[0], sourceComboId: 'tea-combo' }],
+  });
+  await page.goto(detailUrl);
+  const panel = details(page);
+  await expect(panel.getByText('Combo trà × 1 · 100.000đ', { exact: true })).toBeVisible();
+  await expect(panel.getByText('Thành phần combo · không tính thêm', { exact: true })).toBeVisible();
+  const delivery = panel.getByRole('region', { name: 'Thông tin giao hàng' });
+  await expect(delivery).toContainText(order.phone);
+  await expect(delivery).toContainText('Chưa có địa chỉ trong dữ liệu đơn.');
+});
+
+test('buy again provides a catalog retry and restores keyboard focus on close', async ({ page }) => {
+  const state = await signed(page);
+  state.catalogFailed = true;
+  await page.goto(detailUrl);
+  const button = page.getByRole('button', { name: 'Mua lại', exact: true });
+  await button.focus();
+  await page.keyboard.press('Enter');
+  const chooser = page.getByRole('region', { name: 'Chọn món muốn mua lại' });
+  await expect(chooser.getByRole('heading')).toBeFocused();
+  await expect(chooser.getByText('Chưa xác nhận được tồn kho.', { exact: false })).toBeVisible();
+  await expect(chooser.getByRole('button', { name: 'Thêm món đã chọn' })).toHaveCount(0);
+
+  state.catalogFailed = false;
+  await chooser.getByRole('button', { name: 'Thử lại' }).click();
+  await expect(chooser.getByRole('button', { name: 'Thêm món đã chọn' })).toBeEnabled();
+  await chooser.getByRole('button', { name: 'Đóng chọn món' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(chooser).toHaveCount(0);
+  await expect(button).toBeFocused();
 });
 
 test('completed guest receipt replaces the pay-on-receipt label', async ({page})=>{
