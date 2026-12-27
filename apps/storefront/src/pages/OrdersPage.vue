@@ -222,6 +222,28 @@ const resultOrder = computed(() =>
 );
 const cancelledResult = computed(() => resultOrder.value?.statusKey === "cancelled" ? resultOrder.value : undefined);
 const justCreated = computed(() => route.query.created === "1" && !cancelledResult.value ? resultOrder.value : undefined);
+const confirmationCompleted = computed(() => !v2 && justCreated.value?.statusKey === "delivered");
+const confirmationNeedsRefresh = computed(() => !v2 && !!justCreated.value && (ordersLoading.value || !!ordersError.value));
+const confirmationPartiallyCancelled = computed(() => !v2 &&
+  justCreated.value?.sellerOrders?.some(part => part.status === "cancelled") === true);
+const confirmationAmount = computed(() => {
+  const order = justCreated.value;
+  if (!order) return undefined;
+  if (confirmationPartiallyCancelled.value) {
+    const remainingTotal = nonCancelledTotals.value.get(order.id);
+    if (confirmationCompleted.value) return remainingTotal;
+    return order.remainingAmountDue ?? (order.prepaidAmount === 0 ? remainingTotal : undefined);
+  }
+  return confirmationCompleted.value ? order.total : order.remainingAmountDue ?? order.amountDue ?? order.total;
+});
+const confirmationAmountLabel = computed(() => {
+  if (confirmationCompleted.value)
+    return confirmationPartiallyCancelled.value ? "Giá trị phần đơn còn hiệu lực" : "Giá trị đơn hàng";
+  if (confirmationPartiallyCancelled.value)
+    return confirmationAmount.value === 0 ? "Không thu COD" : "Cần trả cho phần còn lại";
+  if (!justCreated.value?.prepaidAmount) return "Tổng thanh toán";
+  return confirmationAmount.value === 0 ? "Không thu COD" : "COD khi nhận hàng";
+});
 const pages = computed(() => Math.max(1, Math.ceil((serverPaged.value ? ordersTotal.value : filtered.value.length) / 5)));
 const items = computed(() =>
   serverPaged.value ? filtered.value : filtered.value.slice((page.value - 1) * 5, page.value * 5),
@@ -252,8 +274,10 @@ async function chooseOrder(o: Order) {
 }
 async function trackCreated(o: Order) {
   if (rebuying.value) return;
-  await router.replace({ name: "orders", query: { order: o.id } });
-  await nextTick();
+  if (v2) {
+    await router.replace({ name: "orders", query: { order: o.id } });
+    await nextTick();
+  }
   expanded.value = o.id;
   await nextTick();
   const detail = document.getElementById(`order-detail-${o.id}`);
@@ -420,6 +444,7 @@ onUnmounted(() => {
           <p class="purchase-kicker">HOÀN TẤT ĐẶT HÀNG</p>
           <h2>Cảm ơn bạn đã mua sắm!</h2>
           <p>{{ orderStatusMessage(justCreated.statusKey) }}</p>
+          <p v-if="confirmationPartiallyCancelled" class="customer26-group-order-tag">Đã hủy một phần đơn hàng</p>
           <p v-if="v2 && deliveryStreet(justCreated)" class="v2-order-success-destination">
             <Truck :size="16" aria-hidden="true" /> Giao tới {{ deliveryStreet(justCreated) }}
           </p>
@@ -437,11 +462,15 @@ onUnmounted(() => {
           </div>
         </div>
         <div class="commerce226-confirm-total">
-          <span>{{ quantity(justCreated) }} sản phẩm · {{ justCreated.prepaidAmount ? ((justCreated.remainingAmountDue ?? justCreated.amountDue ?? justCreated.total) === 0 ? 'Không thu COD' : 'COD khi nhận hàng') : 'Tổng thanh toán' }}</span
-          ><strong>{{ formatMoney(justCreated.remainingAmountDue ?? justCreated.amountDue ?? justCreated.total) }}</strong
-          ><span v-if="justCreated.prepaidAmount">{{ prepaidPaymentLabel(justCreated) }}</span
-          ><button v-if="v2" type="button" class="purchase-btn purchase-btn-primary" @click="trackCreated(justCreated)">
-            Theo dõi đơn <ArrowRight :size="16" aria-hidden="true" />
+          <span>{{ quantity(justCreated) }} sản phẩm{{ confirmationPartiallyCancelled ? ' lúc đặt' : '' }} · {{ confirmationNeedsRefresh ? 'Số tiền lần cập nhật gần nhất' : confirmationAmountLabel }}</span
+          ><strong>{{ confirmationAmount === undefined ? 'Chưa xác nhận' : formatMoney(confirmationAmount) }}</strong
+          ><span v-if="confirmationCompleted">Đơn đã giao · Không cần thanh toán thêm</span
+          ><span v-else-if="justCreated.prepaidAmount">{{ prepaidPaymentLabel(justCreated) }}</span
+          ><div v-if="confirmationNeedsRefresh" class="commerce226-confirm-refresh">
+            <p role="status">{{ ordersLoading ? 'Đang cập nhật trạng thái đơn hàng…' : 'Chưa xác nhận được trạng thái hoặc số tiền mới nhất.' }}</p>
+            <button v-if="ordersError" type="button" class="purchase-text-link" @click="refreshOrders">Thử lại trạng thái đơn</button>
+          </div><button type="button" class="purchase-btn purchase-btn-primary" @click="trackCreated(justCreated)">
+            {{ v2 ? 'Theo dõi đơn' : 'Xem chi tiết đơn' }} <ArrowRight :size="16" aria-hidden="true" />
           </button><RouterLink
             :to="shoppingReturn"
             class="purchase-btn purchase-btn-outline"
@@ -545,14 +574,14 @@ onUnmounted(() => {
             </div>
           </section>
           <p
-            v-if="ordersLoading && orderState.orders.length"
+            v-if="ordersLoading && orderState.orders.length && !confirmationNeedsRefresh"
             class="commerce214-stale"
             role="status"
           >
             Đang cập nhật trạng thái đơn hàng…
           </p>
           <p
-            v-if="ordersError && orderState.orders.length"
+            v-if="ordersError && orderState.orders.length && !confirmationNeedsRefresh"
             class="commerce214-stale"
             role="status"
           >
@@ -709,10 +738,10 @@ onUnmounted(() => {
                     type="button"
                     class="purchase-btn purchase-btn-outline"
                     :aria-expanded="selectedOrderId === o.id"
-                    :aria-controls="v2 && selectedOrderId === o.id ? `order-detail-${o.id}` : undefined"
+                    :aria-controls="selectedOrderId === o.id ? `order-detail-${o.id}` : undefined"
                     @click="chooseOrder(o)"
                   >
-                    {{ splitOrders && selectedOrderId === o.id ? 'Đang xem' : 'Chi tiết' }}
+                    {{ selectedOrderId === o.id ? (splitOrders ? 'Đang xem' : v2 ? 'Chi tiết' : 'Thu gọn chi tiết') : 'Chi tiết' }}
                     <ChevronRight v-if="splitOrders" :size="16" aria-hidden="true" />
                     <ChevronDown v-else :size="16" aria-hidden="true" />
                   </button><button
@@ -836,8 +865,9 @@ onUnmounted(() => {
                   {{ rebuyMessage }}
                 </p>
               </section>
-              <div v-if="selectedOrderId === o.id" :id="v2 ? `order-detail-${o.id}` : undefined"
-                class="customer26-order-detail" :tabindex="v2 ? -1 : undefined">
+              <div v-if="selectedOrderId === o.id" :id="`order-detail-${o.id}`"
+                class="customer26-order-detail" tabindex="-1"
+                :role="v2 ? undefined : 'region'" :aria-label="v2 ? undefined : 'Chi tiết đơn ' + o.id">
                 <header v-if="splitOrders" class="v2-order-detail-head" :data-v3-stage="v3 ? orderStageTone(o.statusKey) : undefined">
                   <div>
                     <div v-if="v3" class="v3-detail-meta">

@@ -1,0 +1,122 @@
+import { expect, test, type Page } from '@playwright/test';
+
+const id = 'c0ef5f3d-9e4e-4663-8497-4cc8ea24a51a';
+const product = { id:'receipt-p',name:'Trà chanh DOP',category:'drinks',unit:'Lon',price:50000,
+  active:true,inventory:{quantity:10,availableQuantity:10} };
+const order = { id,createdAt:'2026-12-24T08:00:00Z',status:'pending',subtotal:100000,total:100000,
+  amountDue:100000,remainingAmountDue:100000,prepaidAmount:0,payment:'cod',recipient:'QA',
+  phone:'0900000000',address:'Bàn A12 · Tầng 14',
+  items:[{productId:product.id,quantity:2,unitName:'Lon',unitPrice:50000,productNameAtSale:product.name}] };
+const url = '/orders?order='+id+'&created=1&ui=v1';
+const receipt = (page: Page) => page.getByRole('region',{name:'Xác nhận đơn hàng',exact:true});
+async function signed(page: Page, data: Record<string, unknown> = {}) {
+  const state = { order:{...order,...data},readFailed:false };
+  await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','receipt-ui-fixture'));
+  await page.route('**/api/**',route=>{
+    const path=new URL(route.request().url()).pathname;
+    if(path==='/api/products')return route.fulfill({json:[product]});
+    if(path==='/api/commerce/profile')return route.fulfill({json:{id:'receipt-qa',name:'QA',phone:'0900000000'}});
+    if(path==='/api/commerce/orders')return state.readFailed
+      ? route.fulfill({status:503,json:{message:'unavailable'}}) : route.fulfill({json:[state.order]});
+    return route.fulfill({json:[]});
+  });
+  return state;
+}
+async function guest(page: Page) {
+  const state = {status:'pending'};
+  await page.addInitScript(orderId=>sessionStorage.setItem('dop_guest_checkout_receipt_v1',JSON.stringify({
+    id:orderId,total:100000,status:'pending',method:'pickup',statusKey:'a'.repeat(64),
+  })),id);
+  await page.route('**/api/**',route=>route.fulfill({json:route.request().url().endsWith('/commerce/guest/status')
+    ? {id,total:100000,status:state.status,method:'pickup'} : []}));
+  await page.goto('/checkout?ui=v1');
+  return state;
+}
+
+test('delivered account receipt labels the historical order value instead of COD due', async ({page})=>{
+  await signed(page,{status:'completed',prepaidAmount:40000,amountDue:60000,remainingAmountDue:60000});
+  await page.goto(url);
+  const amount=receipt(page).locator('.commerce226-confirm-total');
+  await expect(amount).toContainText('Giá trị đơn hàng');
+  await expect(amount).toContainText('100.000đ');
+  await expect(amount).not.toContainText('COD khi nhận hàng');
+});
+
+test('completed guest receipt replaces the pay-on-receipt label', async ({page})=>{
+  const state=await guest(page);
+  const confirmation=page.locator('.guest-checkout-success');
+  await expect(confirmation).toContainText('Tổng thanh toán khi nhận:');
+  state.status='completed';
+  await page.getByRole('button',{name:'Kiểm tra trạng thái',exact:true}).click();
+  await expect(confirmation).toContainText('Giá trị đơn hàng: 100.000đ');
+  await expect(confirmation).not.toContainText('Tổng thanh toán khi nhận:');
+});
+
+test('confirmation opens and focuses the exact order details', async ({page})=>{
+  await signed(page);
+  await page.goto(url);
+  const toggle=page.getByRole('button',{name:'Thu gọn chi tiết',exact:true});
+  const detail=page.getByRole('region',{name:'Chi tiết đơn '+id,exact:true});
+  await expect(toggle).toHaveAttribute('aria-controls','order-detail-'+id);
+  await toggle.click();
+  await expect(detail).toHaveCount(0);
+  await receipt(page).getByRole('button',{name:'Xem chi tiết đơn',exact:true}).click();
+  await expect(detail).toBeFocused();
+  await expect(detail).toBeInViewport();
+  await expect(page).toHaveURL(/created=1/);
+});
+
+test('partially cancelled receipt distinguishes the remaining amount from the original order', async ({page})=>{
+  await signed(page,{status:'confirmed',remainingAmountDue:60000,
+    sellerOrders:[{id:'a',partnerStoreId:null,sellerName:'DOP Mart',status:'cancelled',total:40000},
+      {id:'b',partnerStoreId:'store-b',sellerName:'Quầy B',status:'confirmed',total:60000}]});
+  await page.goto(url);
+  const summary=receipt(page);
+  await expect(summary.getByText('Đã hủy một phần đơn hàng',{exact:true})).toBeVisible();
+  await expect(summary.locator('.commerce226-confirm-total')).toContainText('2 sản phẩm lúc đặt · Cần trả cho phần còn lại');
+  await expect(summary.locator('.commerce226-confirm-total strong')).toHaveText('60.000đ');
+  await summary.getByRole('button',{name:'Xem chi tiết đơn',exact:true}).click();
+  await expect(page.getByRole('region',{name:'Chi tiết đơn '+id,exact:true}).getByText('Tổng lúc đặt',{exact:true})).toBeVisible();
+  await expect(page.getByTestId('order-non-cancelled-total')).toContainText('60.000đ');
+});
+
+test('stale amounts are labelled in the receipt and can be refreshed there', async ({page})=>{
+  const state=await signed(page);
+  await page.goto(url);
+  const summary=receipt(page);
+  await expect(summary.locator('.commerce226-confirm-total strong')).toHaveText('100.000đ');
+  await expect(summary.getByText(/Tổng thanh toán/)).toBeVisible();
+  state.readFailed=true;
+  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await expect(summary.getByText(/Số tiền lần cập nhật gần nhất/)).toBeVisible();
+  await expect(summary.getByText('Chưa xác nhận được trạng thái hoặc số tiền mới nhất.')).toBeVisible();
+  const retry=summary.getByRole('button',{name:'Thử lại trạng thái đơn',exact:true});
+  await expect(retry).toBeVisible();
+  state.readFailed=false;
+  state.order={...state.order,status:'cancelled',remainingAmountDue:0};
+  await retry.click();
+  const cancelled=page.getByRole('status').filter({has:page.getByRole('heading',{name:'Đơn hàng đã hủy',exact:true})});
+  await expect(cancelled).toContainText('0đ');
+  await expect(summary).toHaveCount(0);
+});
+
+test('guest receipt reports clipboard rejection and keeps the full code', async ({page})=>{
+  await guest(page);
+  const confirmation=page.locator('.guest-checkout-success');
+  await page.evaluate(()=>{
+    Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
+      writeText:()=>Promise.reject(new DOMException('clipboard access denied','NotAllowedError')),
+    }});
+  });
+  await confirmation.getByRole('button',{name:'Sao chép',exact:true}).click();
+  await expect(confirmation.getByRole('alert')).toContainText('sao chép thủ công');
+  await expect(confirmation.getByText(id,{exact:true})).toBeVisible();
+  await page.evaluate(expected=>{
+    Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
+      writeText:(code: string)=>code===expected ? Promise.resolve() : Promise.reject(new Error('wrong code')),
+    }});
+  },id);
+  await confirmation.getByRole('button',{name:'Sao chép',exact:true}).click();
+  await expect(confirmation.getByRole('button',{name:'Đã sao chép',exact:true})).toBeVisible();
+  await expect(confirmation.getByRole('alert')).toHaveCount(0);
+});

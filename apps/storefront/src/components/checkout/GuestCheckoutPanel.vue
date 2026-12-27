@@ -127,7 +127,18 @@ async function submit(){
   }finally{sending.value=false;}
 }
 const copied=ref(false);
-async function copyCode(){if(receipt.value)try{await navigator.clipboard.writeText(receipt.value.id);copied.value=true;}catch{copied.value=false;}}
+const copyFailed=ref(false);
+async function copyCode(){
+  if(!receipt.value)return;
+  copyFailed.value=false;
+  try{
+    await navigator.clipboard.writeText(receipt.value.id);
+    copied.value=true;
+  }catch{
+    copied.value=false;
+    copyFailed.value=true;
+  }
+}
 function leaveReceipt(destination:'back'|'browse'){
   if(!props.signedIn||!props.handoff||!props.remainingCount)sessionStorage.removeItem(guestReceiptKey);
   receipt.value=null;
@@ -142,14 +153,16 @@ function leaveReceipt(destination:'back'|'browse'){
     <h2>{{receipt.status==='cancelled'?'Đơn đã bị hủy':'Đã nhận đơn của bạn!'}}</h2>
     <p v-if="receipt.status==='cancelled'">Đơn không còn hiệu lực và không cần thanh toán. Bạn có thể chọn lại sản phẩm để đặt đơn mới.</p>
     <p v-else>{{ receipt.method==='pickup' ? 'Lưu mã đơn và đưa cho DOP Mart khi đến lấy hàng.' : 'DOP Mart sẽ chuẩn bị đơn và giao đến vị trí bạn đã chọn.' }}</p>
-    <div class="guest-receipt-code"><small>Mã đơn hàng</small><strong>{{receipt.id}}</strong><button type="button" class="guest-secondary" @click="copyCode">{{ copied ? 'Đã sao chép' : 'Sao chép' }}</button></div>
+    <div class="guest-receipt-code"><small>Mã đơn hàng</small><strong>{{receipt.id}}</strong><button type="button" class="guest-secondary" @click="copyCode">{{ copied ? 'Đã sao chép' : 'Sao chép' }}</button>
+      <p v-if="v1Rail && copyFailed" class="guest-error" role="alert">Không sao chép được. Hãy chọn mã đơn để sao chép thủ công.</p>
+    </div>
     <p v-if="receipt.status==='pending'">{{receipt.statusKey?'Đang chờ DOP xác nhận':'Đơn chờ xác nhận lúc đặt; liên hệ DOP để kiểm tra trạng thái mới nhất'}}<span v-if="receipt.expiresAt"> · Có thể tự hủy nếu chưa xác nhận trước {{new Date(receipt.expiresAt).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})}}</span>.</p>
     <p v-if="receipt.status==='confirmed'">DOP đã xác nhận đơn.</p>
     <p v-if="receipt.status==='shipping'">DOP đang giao hàng.</p>
     <p v-if="receipt.status==='completed'">Đơn đã hoàn thành.</p>
     <p v-if="statusError" role="status">{{statusError}}</p>
     <button v-if="receipt.statusKey&&!['cancelled','completed'].includes(receipt.status)" type="button" class="guest-secondary" :disabled="statusBusy" @click="refreshStatus">{{statusBusy?'Đang kiểm tra…':'Kiểm tra trạng thái'}}</button>
-    <p v-if="receipt.status!=='cancelled'">Tổng thanh toán khi nhận: <b>{{formatMoney(receipt.total)}}</b></p>
+    <p v-if="receipt.status!=='cancelled'">{{ v1Rail && receipt.status==='completed' ? 'Giá trị đơn hàng:' : 'Tổng thanh toán khi nhận:' }} <b>{{formatMoney(receipt.total)}}</b></p>
     <template v-if="signedIn && handoff">
       <p v-if="remainingCount">Món đã đặt đã được bỏ khỏi giỏ khách. Chỉ chuyển các món còn lại khi bạn chọn.</p>
       <p v-if="transferError" role="alert" class="guest-error">{{transferError}}</p>
