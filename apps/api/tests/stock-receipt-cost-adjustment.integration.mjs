@@ -65,7 +65,10 @@ try {
   if(complete) for(const status of ['confirmed','shipping','completed'])await change(o.id,status);
   return o.id;
  }
- const report=()=>admin('/admin/reports/revenue?'+new URLSearchParams({from:new Date(Date.now()-86400000).toISOString(),to:new Date(Date.now()+86400000).toISOString(),format:'workbook-data'}));
+ const fromTime=new Date(Date.now()-86400000).toISOString();
+ const toTime=new Date(Date.now()+86400000).toISOString();
+ const report=()=>admin('/admin/reports/revenue?'+new URLSearchParams({from:fromTime,to:toTime,format:'workbook-data'}));
+ const dashboard=()=>admin('/admin/dashboard?'+new URLSearchParams({from:fromTime,to:toTime,chartFrom:fromTime,chartTo:toTime}));
  const body=(c,mode='INVOICE_CORRECTION')=>({expected:r,supplierName:'QA',reason:'Nhập sai giá',mode,items:[{productId:id,unitCost:c}]});
  const preview=p=>admin(url+'/cost-preview','POST',p);
  const patch=(p,v,status)=>admin(url+'/cost','PATCH',{...p,previewToken:v?.token},status);
@@ -108,6 +111,14 @@ try {
  assert.equal(out.summary.completedOrderCogs,oldReport.summary.completedOrderCogs+delta);
  assert.equal(out.summary.completedOrderNetProfit,oldReport.summary.completedOrderNetProfit-delta);
  assert.equal(out.summary.completedOrderCostAdjustment,delta);
+ const stats=await dashboard();
+ for(const [metric,value] of Object.entries(out.summary)) assert.equal(stats[metric],value,metric);
+ assert.equal(stats.dailyCompletedOrders.length,out.total);
+ assert.equal(stats.dailyCompletedOrders.reduce((sum,row)=>sum+row.netMerchandiseRevenue,0),
+   out.summary.completedOrderNetMerchandiseRevenue);
+ assert.equal(out.summary.completedOrderNetMerchandiseRevenue,oldReport.summary.completedOrderNetMerchandiseRevenue);
+ assert.equal(out.summary.completedOrderOriginalCogs+delta,out.summary.completedOrderCogs);
+ console.log('PASS dashboard, daily orders and workbook totals match after invoice correction');
  const csv=await admin('/admin/reports/revenue?'+new URLSearchParams({from:new Date(Date.now()-86400000).toISOString(),to:new Date(Date.now()+86400000).toISOString(),format:'csv'}));
  assert.match(csv.csv,/Điều chỉnh giá vốn/);
  assert.equal((await ledger()).length,1);await patch(p,v,409);

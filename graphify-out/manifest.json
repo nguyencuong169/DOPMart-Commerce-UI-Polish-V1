@@ -4224,9 +4224,9 @@
     "semantic_hash": ""
   },
   "apps/admin/tests/financialReport.test.ts": {
-    "mtime": 1798382787.061584,
-    "seen": 1798388126.7216794,
-    "ast_hash": "998db87724dd22ad1897e0745ad9e451",
+    "mtime": 1798391288.355056,
+    "seen": 1798391305.3589432,
+    "ast_hash": "9b17ca867e32c6e980844c9a8e7bb5ba",
     "semantic_hash": ""
   },
   "apps/api/tests/financial-report.contract.integration.mjs": {
@@ -8178,9 +8178,9 @@
     "semantic_hash": ""
   },
   "apps/api/tests/stock-receipt-cost-adjustment.integration.mjs": {
-    "mtime": 1798382787.0672755,
-    "seen": 1798388126.7221134,
-    "ast_hash": "b00a20b2d423df5f373c95883bb85b3b",
+    "mtime": 1798391271.2240329,
+    "seen": 1798391305.3593023,
+    "ast_hash": "32090531d2532646b06df791240d5474",
     "semantic_hash": ""
   },
   "qa/admin-receipt-cost-impact.py": {
