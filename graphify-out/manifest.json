@@ -6324,9 +6324,9 @@
     "semantic_hash": ""
   },
   "apps/api/tests/seller-console.integration.mjs": {
-    "mtime": 1798287039.0357847,
-    "seen": 1798382896.6878576,
-    "ast_hash": "dd5577eabde68dcba710c94fbe6d9dd6",
+    "mtime": 1798382884.6882286,
+    "seen": 1798382913.404343,
+    "ast_hash": "60862c9692bf68158394da8d7868de24",
     "semantic_hash": ""
   },
   "apps/api/tests/seller-product-import.integration.mjs": {
@@ -6336,9 +6336,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/composables/useSellerConsole.ts": {
-    "mtime": 1798287039.051977,
-    "seen": 1798382896.6880486,
-    "ast_hash": "87fffed8f76cd5d1ca18ce350e1b5a81",
+    "mtime": 1798382861.799708,
+    "seen": 1798382913.405085,
+    "ast_hash": "d78629277df6790a8980b13c0095445a",
     "semantic_hash": ""
   },
   "apps/storefront/src/design-v3/StageSellerConsole.vue": {
@@ -6360,9 +6360,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/pages/SellerConsolePage.vue": {
-    "mtime": 1798344887.9042492,
-    "seen": 1798382896.6881275,
-    "ast_hash": "8b590d048aa5be4ebe75f883cc9ea026",
+    "mtime": 1798382884.6877372,
+    "seen": 1798382913.4052043,
+    "ast_hash": "50f535cf240992f31e18066f78402e0d",
     "semantic_hash": ""
   },
   "apps/storefront/src/utils/sellerArtwork.ts": {
@@ -6672,9 +6672,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/tests/sellerConsole.test.ts": {
-    "mtime": 1797960061.0327313,
-    "seen": 1798382896.6884646,
-    "ast_hash": "760988f648008e96f9be37bb352cd66e",
+    "mtime": 1798382846.9457805,
+    "seen": 1798382913.405956,
+    "ast_hash": "e2be69206d93b672fae733aec45f6e84",
     "semantic_hash": ""
   },
   "apps/storefront/src/utils/classifiedRules.ts": {

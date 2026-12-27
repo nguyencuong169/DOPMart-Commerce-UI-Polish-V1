@@ -173,6 +173,7 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
           <p class="seller-eyebrow">DOP MART · GIAN HÀNG LIÊN KẾT</p>
           <h2>{{ shop ? 'Hồ sơ gian hàng' : 'Đăng ký gian hàng liên kết' }}</h2>
           <p v-if="shop?.status === 'PENDING'">Hồ sơ đang chờ mở bán. Bạn có thể cập nhật thông tin trong lúc chờ.</p>
+          <p v-else-if="shop?.status === 'ARCHIVED'" role="status">Gian hàng đã lưu trữ. Bạn vẫn có thể xem đơn hàng và thống kê.</p>
           <p v-else class="seller-header-note">{{ shop ? 'Quản lý thông tin hiển thị công khai, giờ nhận đơn và đầu mối vận hành.' : 'Điền thông tin cơ bản để mở gian hàng nội bộ và nhận đơn từ đồng nghiệp ngay trên DOP Mart.' }}</p>
         </div>
       </div>

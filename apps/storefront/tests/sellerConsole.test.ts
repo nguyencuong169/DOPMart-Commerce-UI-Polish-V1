@@ -354,3 +354,21 @@ describe('seller console shared by V1, V3 and V43',()=>{
     expect(ui.historyOrders.value).toHaveLength(0);
   });
 });
+
+describe('seller access changes during navigation', () => {
+  it.each(['products', 'vouchers'] as const)('leaves %s when the shop is archived', async section => {
+    let status = 'ACTIVE';
+    const {ui} = mount(async<T>(path:string) => (path === '/seller'
+      ? {...seller,store:{...seller.store,status}}
+      : path === '/categories' ? [] : {pending:0,open:0}) as T);
+    await vi.waitFor(() => expect(ui.loading.value).toBe(false));
+    status = 'ARCHIVED';
+    ui.selectSection(section);
+    await vi.waitFor(() => expect(ui.loading.value).toBe(false));
+    expect(ui.canOperate.value).toBe(false);
+    expect(ui.tab.value).toBe('profile');
+    expect(ui.canSeeOrders.value).toBe(true);
+    ui.selectSection('statistics');
+    expect(ui.tab.value).toBe('statistics');
+  });
+});

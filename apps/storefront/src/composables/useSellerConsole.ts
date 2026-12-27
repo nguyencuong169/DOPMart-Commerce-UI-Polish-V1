@@ -316,6 +316,10 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
     for (const key of Object.keys(profile) as (keyof typeof profile)[]) profile[key] = row?.[key] ?? '';
     savedProfile.value = profileSnapshot();
   }
+  function canOpenSection(section: typeof tab.value) {
+    return section === 'profile' || canOperate.value ||
+      (canSeeOrders.value && (section === 'orders' || section === 'statistics'));
+  }
   async function load(hydrate = false) {
     const current = ++revision;
     loading.value = true; error.value = '';
@@ -342,7 +346,12 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
       }
       if (!canSee) {
         applyOrders([],{extra:null,missing:null}); history.value=null; historyRevision++; historyBusy.value=false;
-        if (tab.value === 'orders') tab.value = 'profile';
+      }
+      // The seller status can change while a tab is loading.
+      if (!canOpenSection(tab.value)) {
+        clearDrafts();
+        tab.value = 'profile';
+        hydrate = true;
       }
       if (hydrate) hydrateProfile(view.store);
       needsRefresh.value = false;
@@ -408,7 +417,7 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
     openLinkedOrder(target);
   });
   function selectSection(section: typeof tab.value) {
-    if (section === tab.value || saving.value || (!canOperate.value && !(canSeeOrders.value && ['profile','orders','statistics'].includes(section)))) return;
+    if (section === tab.value || saving.value || !canOpenSection(section)) return;
     withDraftConfirmation(() => {
       if (tab.value === 'profile') hydrateProfile(shop.value);
       tab.value = section;

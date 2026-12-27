@@ -90,8 +90,9 @@ try {
 
   // Activate through Admin when QA credentials are available.
   const adminEmail=process.env.DOP_SELLER_ADMIN_EMAIL, adminPassword=process.env.DOP_SELLER_ADMIN_PASSWORD;
+  let accessToken;
   if (adminEmail && adminPassword) {
-    const {accessToken} = await ok(null,'/auth/login','POST',{email:adminEmail,password:adminPassword});
+    ({accessToken} = await ok(null,'/auth/login','POST',{email:adminEmail,password:adminPassword}));
     await check(401,a.token,'/admin/partner-stores/'+aProfile.id+'/status','PATCH',{status:'ACTIVE'});
     for (const id of [aProfile.id,bProfile.id])
       await ok(accessToken,'/admin/partner-stores/'+id+'/status','PATCH',{status:'ACTIVE',expectedStatus:'PENDING'});
@@ -171,5 +172,15 @@ try {
   assert.equal((await ok(a.token,'/seller/vouchers/'+av.id,'PATCH',{active:false})).active,false);
   assert.deepEqual((await ok(b.token)).products,[]);
   assert.equal((await ok(b.token)).vouchers[0].active,true);
+  if (accessToken) {
+    await ok(accessToken,'/admin/partner-stores/'+bProfile.id+'/status','PATCH',{status:'ARCHIVED',expectedStatus:'ACTIVE'});
+    await check(403,b.token,'/seller/products','POST',product);
+    await check(403,b.token,'/seller/vouchers/'+bv.id,'PATCH',{active:false});
+    const archived = await ok(b.token);
+    assert.equal(archived.store.status,'ARCHIVED');
+    assert.deepEqual(archived.products,[]);
+    assert.equal(archived.vouchers[0].active,true);
+    console.log('PASS archived shop refuses product creation and voucher edits without changing data');
+  }
   console.log('Seller console API + PostgreSQL: shop scope, pending approval, images, one stock movement, stock holds, sale units, voucher scope passed.');
 } finally { await db.end(); }
