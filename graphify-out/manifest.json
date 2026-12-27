@@ -336,9 +336,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/pages/CheckoutPage.vue": {
-    "mtime": 1798350794.0104628,
-    "seen": 1798350805.7039828,
-    "ast_hash": "824929cebe26f4a5678a202d6b209d08",
+    "mtime": 1798347845.6714404,
+    "seen": 1798347871.1501203,
+    "ast_hash": "c7fd90ba36b8d4ec18a93509ee7f2d5a",
     "semantic_hash": ""
   },
   "apps/storefront/src/pages/DealsPage.vue": {
@@ -7020,9 +7020,9 @@
     "semantic_hash": ""
   },
   "apps/api/tests/prepaid-checkout.integration.mjs": {
-    "mtime": 1798350793.9235904,
-    "seen": 1798350805.7034998,
-    "ast_hash": "cfd06393a5d3801930c554ef37f3b895",
+    "mtime": 1798347845.6714404,
+    "seen": 1798347871.1496289,
+    "ast_hash": "642f9b4ec4bedeb7d94a205f899d81fb",
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/prepaid-cards.spec.ts": {
@@ -7068,9 +7068,9 @@
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/tests/ui/prepaid-cards.cjs": {
-    "mtime": 1798350794.367699,
-    "seen": 1798350805.733386,
-    "ast_hash": "142d3a145f2252ce7e416bc2a5f53957",
+    "mtime": 1798347845.6714404,
+    "seen": 1798347871.1514862,
+    "ast_hash": "2efbe6ab613edb07063547b79433d03d",
     "semantic_hash": ""
   },
   "apps/prepaid-commerce.ts": {
@@ -8676,9 +8676,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/checkout-v1-ui-review.spec.ts": {
-    "mtime": 1798350794.01866,
-    "seen": 1798350805.7328672,
-    "ast_hash": "68d246dcb6135fe660ffaf26b036078a",
+    "mtime": 1798347845.6714404,
+    "seen": 1798347871.150527,
+    "ast_hash": "314c7f3cda269eebd8c57154efcb3698",
     "semantic_hash": ""
   },
   ".github/workflows/storefront-visual.yml": {

@@ -57,7 +57,10 @@ assert.equal(sellerOnly.prepaid.applied,0);assert.equal(sellerOnly.amountDue,sel
 const promos={code:'DOP10',sellerVoucherCodes:{'gian-hang-demo-tu-giao':'XECHIEU2K'}};
 const voucherOnlyBasket={productIds:[dop.join(':')],code:'DOP10',usePrepaid:false};
 const voucherOnlyQuote=await query(voucherOnlyBasket);
-const voucherOrder=await post('/commerce/checkout',buy(voucherOnlyQuote,voucherOnlyBasket),token);
+const voucherBody=buy(voucherOnlyQuote,voucherOnlyBasket);
+const voucherOrder=await post('/commerce/checkout',voucherBody,token);
+assert.equal((await post('/commerce/checkout',voucherBody,token)).id,voucherOrder.id);
+assert.equal(voucherOrder.amountDue,voucherOnlyQuote.total);
 assert.equal(voucherOrder.prepaidAmount,0);
 assert.equal(voucherOrder.promotionCode,'DOP10');
 assert.ok(voucherOrder.discount>0);
@@ -68,7 +71,20 @@ const falseQuote=await query({...promos,usePrepaid:false});
 assert.equal(falseQuote.prepaid.applied,0);
 assert.equal(falseQuote.amountDue,falseQuote.total);
 assert.ok(falseQuote.discount>0);
+// Only DOP changes. The partner's COD stays fixed while the debit increases.
+await put(dop,7);
+const stale=await query();
+await put(dop,8);
+const requireReview=async body=>{
+  const rejected=await buyNow(body);
+  assert.equal(rejected.status,409);
+  assert.equal(rejected.body.code,'CHECKOUT_REVIEW_REQUIRED');
+};
+await requireReview(buy(stale));
 const mixed=await query();
+assert.equal(mixed.amountDue,stale.amountDue);
+assert.ok(mixed.amountDue>0 && mixed.prepaid.applied>stale.prepaid.applied);
+assert.notEqual(mixed.reviewToken,stale.reviewToken);
 const dopPart=mixed.sellerOrders.find(p=>p.partnerStoreId===null);
 const sellerPart=mixed.sellerOrders.find(p=>p.partnerStoreId!==null);
 assert.equal(mixed.discount,0);
@@ -82,11 +98,19 @@ for(const forbidden of [{code:'DOP10'},{autoVoucher:true},{sellerVoucherCodes:pr
 }
 assert.equal((await card()).balance,200000);
 assert.equal((await wallet()).entries.filter(e=>e.kind==='DEBIT').length,0);
-const bad=await buyNow(buy(mixed,{expectedPrepaidAmount:mixed.prepaid.applied-1}));
-assert.equal(bad.status,409);assert.equal(bad.body.code,'CHECKOUT_REVIEW_REQUIRED');
+// Change one field at a time so amount checks cannot mask a stale token.
+for(const mismatch of [{reviewToken:stale.reviewToken},{expectedTotal:stale.total},
+  {expectedPrepaidAmount:stale.prepaid.applied},{expectedAmountDue:mixed.amountDue+1}])
+  await requireReview(buy(mixed,mismatch));
+const orderIds=async()=> (await ok('/commerce/orders',{token})).map(o=>o.id).sort();
+assert.deepEqual(await orderIds(),[voucherOrder.id]);
+assert.equal((await wallet()).entries.filter(e=>e.kind==='DEBIT').length,0);
 assert.equal((await card()).balance,200000);
 const requestBody=buy(mixed);
-const order=await post('/commerce/checkout',requestBody,token);
+const [order,duplicate]=await Promise.all([
+  post('/commerce/checkout',requestBody,token),post('/commerce/checkout',requestBody,token),
+]);
+assert.equal(duplicate.id,order.id);
 assert.equal(order.prepaidAmount,mixed.prepaid.applied);
 assert.equal(order.total,mixed.total);
 assert.equal(order.amountDue,sellerPart.total);
@@ -94,6 +118,12 @@ assert.equal(order.promotionCode,null);
 assert.equal((await card()).balance,200000-order.prepaidAmount);
 assert.equal((await post('/commerce/checkout',requestBody,token)).id,order.id);
 assert.equal((await card()).balance,200000-order.prepaidAmount);
+assert.deepEqual(await orderIds(),[voucherOrder.id,order.id].sort());
+assert.deepEqual((await wallet()).entries.filter(e=>e.kind==='DEBIT').map(e=>[e.orderId,e.amount]),
+  [[order.id,-mixed.prepaid.applied]]);
+console.log('PASS renewed quote, concurrent duplicate and retry', {
+  cod:mixed.amountDue,previousDebit:stale.prepaid.applied,debit:order.prepaidAmount,orderCount:1,debitCount:1,
+});
 const placed=await orderNotice(order.id,'order_placed');
 assert.equal(placed.length,1);
 assert.ok(placed[0].body.includes(fmt(order.prepaidAmount)));

@@ -6,8 +6,21 @@ const addresses = [
   {id:'a',recipient:'Nguyễn Minh Anh',phone:'0900000001',address:'Bàn A12 · Tầng 14'},
   {id:'b',recipient:'Trần Thu Hà',phone:'0900000002',address:'Bàn A12 · Tầng 14'},
 ];
-async function setup(page: Page) {
-  const state = { subtotal:50000, changingPrice:false, addressUnavailable:false, addressReads:0, posts:0 };
+async function setup(page: Page, change: 'price'|'voucher'|'gift'|'token' = 'price') {
+  const calls: {key:string; code?:string; sellerVoucherCodes?:unknown}[] = [];
+  const orders: {id:string; checkoutKey:string}[] = [];
+  const state = { subtotal:50000, addressUnavailable:false, addressReads:0, calls, orders };
+  const quote = (body: {usePrepaid:boolean; autoVoucher?:boolean; code?:string}) => {
+    const subtotal = state.subtotal;
+    const code = change === 'voucher' && body.autoVoucher ? (calls.length ? 'NEW10' : 'DOP10') : body.code;
+    const discount = code ? subtotal / 10 : 0;
+    const total = subtotal - discount;
+    const applied = body.usePrepaid ? total : 0;
+    return {subtotal,total,shippingFee:0,discount,merchandiseDiscount:discount,shippingDiscount:0,
+      appliedVoucherCode:code ?? null,amountDue:total-applied,
+      prepaid:{balance:100000,eligible:total,applied,remaining:100000-applied},
+      reviewToken:change === 'token' && calls.length >= 2 ? 'renewed' : [subtotal,applied,code ?? 'none'].join('-')};
+  };
   await page.addInitScript(() => localStorage.setItem('dop_customer_access_token','checkout-ui-fixture'));
   await page.route('**/api/**', route => {
     const path = new URL(route.request().url()).pathname;
@@ -17,17 +30,31 @@ async function setup(page: Page) {
       state.addressReads++;
       return state.addressUnavailable ? route.fulfill({status:503,json:{message:'unavailable'}}) : route.fulfill({json:addresses});
     }
-    if (path === '/api/commerce/cart') return route.fulfill({json:[{productId:product.id,quantity:2,unitName:'Lon',unitPrice:25000,availableUnitStock:30,product}]});
+    if (path === '/api/commerce/orders') return route.fulfill({json:orders});
+    if (path === '/api/commerce/cart') return route.fulfill({json:orders.length ? [] : [{productId:product.id,quantity:2,unitName:'Lon',unitPrice:25000,availableUnitStock:30,product}]});
     if (path === '/api/commerce/quote') {
       if (route.request().postDataJSON().code === 'HETHAN')
         return route.fulfill({status:400,json:{code:'VOUCHER_EXPIRED',message:'Mã ưu đãi đã hết hạn.'}});
-      return route.fulfill({json:{subtotal:state.subtotal,total:state.subtotal,shippingFee:0,
-        merchandiseDiscount:0,shippingDiscount:0,reviewToken:'qa-'+state.subtotal}});
+      return route.fulfill({json:quote(route.request().postDataJSON())});
     }
     if (path === '/api/commerce/checkout') {
-      state.posts++;
-      if (state.changingPrice) state.subtotal = 60000;
-      return route.fulfill({status:409,json:{code:'CHECKOUT_REVIEW_REQUIRED'}});
+      const body = route.request().postDataJSON();
+      calls.push(body);
+      if (change === 'token' && calls.length === 1) return route.abort('failed');
+      if (calls.length === (change === 'token' ? 2 : 1)) {
+        if (change === 'price' || change === 'gift') state.subtotal = 60000;
+        return route.fulfill({status:409,json:change !== 'price'
+          ? {message:'Cart changed; retry'} : {code:'CHECKOUT_REVIEW_REQUIRED'}});
+      }
+      const existing = orders.find(o => o.checkoutKey === body.key);
+      if (existing) return route.fulfill({status:201,json:existing});
+      const current = quote(body);
+      const order = {...current,id:'order-'+orders.length,checkoutKey:body.key,status:'pending',
+        createdAt:'2026-12-27T03:00:00Z',items:[],prepaidAmount:current.prepaid.applied,
+        payment:current.amountDue ? 'cod' : 'prepaid',promotionCode:current.appliedVoucherCode};
+      orders.push(order);
+      if (change === 'voucher') return route.abort('failed');
+      return route.fulfill({status:201,json:order});
     }
     return route.fulfill({json:[]});
   });
@@ -52,12 +79,11 @@ test('new delivery address clears the saved recipient and blocks confirmation', 
   await expect(page.locator('#chk-name')).toBeFocused();
   for (const field of ['name','phone','street']) await expect(page.locator('#chk-'+field)).toHaveValue('');
   await expect(confirm(page)).toHaveCount(0);
-  expect(state.posts).toBe(0);
+  expect(state.calls).toHaveLength(0);
 });
 
 test('changed total requires a separate review before another confirmation', async ({page}) => {
   const state = await setup(page);
-  state.changingPrice = true;
   await page.goto('/checkout?ui=v1');
   await chooseFirstAddress(page);
   await confirm(page).click();
@@ -66,11 +92,72 @@ test('changed total requires a separate review before another confirmation', asy
   await expect(notice).toBeInViewport({ratio:1});
   await expect(notice).toBeFocused();
   await expect(confirm(page)).toHaveCount(0);
-  expect(state.posts).toBe(1);
+  expect(state.calls).toHaveLength(1);
   await page.getByRole('button',{name:'Đã xem lại tổng tiền',exact:true}).click();
   await expect(confirm(page)).toBeEnabled();
   await expect(confirm(page)).toBeFocused();
-  expect(state.posts).toBe(1);
+  expect(state.calls).toHaveLength(1);
+  await confirm(page).click();
+  await expect(page).toHaveURL(/orders.*order=order-0.*created=1/);
+  expect(state.calls).toHaveLength(2);
+  expect(state.calls[0]).toMatchObject({reviewToken:'50000-0-none',expectedTotal:50000,expectedAmountDue:50000});
+  expect(state.calls[1]).toMatchObject({reviewToken:'60000-0-none',expectedTotal:60000,expectedAmountDue:60000,
+    expectedPrepaidAmount:0,usePrepaid:false,payment:'cod'});
+  expect(state.orders).toHaveLength(1);
+});
+
+test('renewed automatic voucher at unchanged total survives a lost receipt and same-key retry', async ({page}) => {
+  const state = await setup(page,'voucher');
+  await page.goto('/checkout?ui=v1');
+  await chooseFirstAddress(page);
+  await confirm(page).click();
+  await expect(page.getByText('Tự động áp dụng NEW10')).toBeVisible();
+  await expect(confirm(page)).toHaveCount(0);
+  await page.getByRole('button',{name:'Đã xem lại tổng tiền'}).click();
+  expect(state.calls).toHaveLength(1);
+  expect(state.calls[0]).toMatchObject({code:'DOP10',reviewToken:'50000-0-DOP10',expectedTotal:45000});
+  await confirm(page).click();
+  await expect(page.getByText(/Chưa xác nhận được đơn hàng/).first()).toBeVisible();
+  expect(state.calls[1]).toMatchObject({code:'NEW10',reviewToken:'50000-0-NEW10',expectedTotal:45000,
+    expectedAmountDue:45000,expectedPrepaidAmount:0,usePrepaid:false,payment:'cod'});
+  expect(state.calls[1].key).toBeTruthy();
+  await confirm(page).click();
+  await expect(page).toHaveURL(/orders.*order=order-0.*created=1/);
+  expect(state.calls).toHaveLength(3);
+  expect(state.calls[2]).toEqual(state.calls[1]);
+  expect(state.orders).toHaveLength(1);
+});
+
+for (const design of ['v1','v3']) test(design+' reviews a changed Gift debit even when COD stays zero', async ({page}) => {
+  const state = await setup(page,'gift');
+  await page.goto('/checkout?ui='+design);
+  await expect(page.locator('html')).toHaveAttribute('data-storefront-design',design);
+  await page.locator('#chk-name').fill(addresses[0].recipient);
+  await page.locator('#chk-phone').fill(addresses[0].phone);
+  await page.locator('#chk-street').fill(addresses[0].address);
+  await page.getByRole(design==='v1'?'radio':'checkbox',{name:'Dùng số dư Thẻ DOP Mart'}).check();
+  const review = page.getByRole('button',{name:'Kiểm tra đơn hàng',exact:true});
+  if (design==='v3') await review.click();
+  await confirm(page).click();
+  if (design==='v1') {
+    await expect(page.locator('#checkout-price-review')).toHaveText(/Tiền trừ thẻ đổi từ 50\.000đ thành 60\.000đ/);
+    await expect(confirm(page)).toHaveCount(0);
+    await page.getByRole('button',{name:'Đã xem lại tổng tiền'}).click();
+  } else {
+    await expect(review).toBeEnabled();
+    await review.click();
+  }
+  expect(state.calls).toHaveLength(1);
+  await confirm(page).click();
+  await expect(page).toHaveURL(/orders.*order=order-0.*created=1/);
+  expect(state.calls).toHaveLength(2);
+  for (const [i,total] of [50000,60000].entries()) {
+    expect(state.calls[i]).toMatchObject({reviewToken:total+'-'+total+'-none',expectedTotal:total,
+      expectedPrepaidAmount:total,expectedAmountDue:0,usePrepaid:true,payment:'cod'});
+    expect(state.calls[i].code).toBeUndefined();
+    expect(state.calls[i].sellerVoucherCodes).toBeUndefined();
+  }
+  expect(state.orders).toHaveLength(1);
 });
 
 test('updated quote hides stale line prices and retains item quantities', async ({page}) => {
@@ -165,4 +252,26 @@ for (const change of ['quantity','price'] as const) test('V1 blocks same-total s
   await page.getByRole('button',{name:'Kiểm tra tổng tiền'}).click();
   await expect(confirm(page)).toBeEnabled();
   expect(posts).toBe(0);
+});
+
+test('uncertain retry keeps its original key across a token-only conflict and review', async ({page}) => {
+  const state = await setup(page,'token');
+  await page.goto('/checkout?ui=v1');
+  await chooseFirstAddress(page);
+  await confirm(page).click();
+  await expect(page.getByText(/Chưa xác nhận được đơn hàng/).first()).toBeVisible();
+  await confirm(page).click();
+  await expect(page.locator('#checkout-price-review')).toBeFocused();
+  await expect(confirm(page)).toHaveCount(0);
+  expect(state.orders).toHaveLength(0);
+  await page.getByRole('button',{name:'Đã xem lại tổng tiền'}).click();
+  expect(state.calls).toHaveLength(2);
+  expect(state.calls[1]).toEqual(state.calls[0]);
+  expect(state.calls[0]).toMatchObject({reviewToken:'50000-0-none',expectedTotal:50000});
+  await confirm(page).click();
+  await expect(page).toHaveURL(/orders.*order=order-0.*created=1/);
+  expect(state.calls).toHaveLength(3);
+  expect(state.calls[2]).toEqual({...state.calls[0],reviewToken:'renewed'});
+  expect(state.orders).toHaveLength(1);
+  expect(await page.evaluate(() => sessionStorage.getItem('dopmart.checkout.pending.v1.ui-checkout'))).toBeNull();
 });
