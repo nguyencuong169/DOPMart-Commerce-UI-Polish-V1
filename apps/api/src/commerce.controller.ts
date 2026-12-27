@@ -1297,7 +1297,7 @@ export class CommerceController {
     @Headers("authorization") h:string,@Param("id") id:string,
   ){
     const customerId=await this.customer(h);
-    await this.groupMutation(async tx=>{
+    const lockFailure=await this.groupMutation(async tx=>{
       const group=await tx.groupOrder.findUnique({where:{id},include:{members:true}});
       if(!group)throw new NotFoundException();
       const member=group.members.find(m=>m.customerId===customerId);
@@ -1306,12 +1306,25 @@ export class CommerceController {
       if(!groupIsOpen(group.status,group.expiresAt))throw new ConflictException("Group is closed");
       const allReady=group.members.every(m=>m.id===member.id||m.readyAt!==null);
       if(!(await tx.groupOrderItem.count({where:{groupId:id}})))throw new ConflictException("Cannot ready an empty group");
-      if(allReady)await this.planGroupOrder(tx,id);
+      if(allReady){
+        try{await this.planGroupOrder(tx,id);}
+        catch(error){
+          if(!(error instanceof ConflictException))throw error;
+          // The previously ready shares may now exceed stock. Reopen editing
+          // for everyone rather than leaving those members unable to correct it.
+          if(group.members.some(m=>m.readyAt)){
+            await tx.groupOrderMember.updateMany({where:{groupId:id},data:{readyAt:null}});
+            await tx.groupOrder.update({where:{id},data:{revision:{increment:1}}});
+          }
+          return error;
+        }
+      }
       const now=new Date();
       await tx.groupOrderMember.update({where:{id:member.id},data:{readyAt:now}});
       await tx.groupOrder.update({where:{id},data:{revision:{increment:1},...(allReady?{status:"LOCKED",closedAt:now}:{})}});
     });
     invalidateGroup(id);
+    if(lockFailure)throw lockFailure;
     return this.groupView(id,customerId);
   }
   private readonly groupSseLimiter = new SseConnectionLimiter(5, 500);
@@ -1394,7 +1407,6 @@ export class CommerceController {
           const comboId=managedComboId(productId);
           if(comboId!==null){
             if(requested)throw new BadRequestException("Combo does not accept a sale unit");
-            if(quantity)await ensureComboReference(tx,productId,quantity);
           }else{
             const product=await tx.product.findFirst({where:{id:productId,active:true,category:{not:"combo"}},
               include:{partnerStore:true,units:{orderBy:[{sortOrder:"asc"},{id:"asc"}]}}});
@@ -1422,8 +1434,12 @@ export class CommerceController {
             }
             return {ok:true};
           }
+          // A stale group basket is not a reservation. Reductions must still work
+          // when stock fell; the last ready and checkout validate the full plan.
+          const increasing = quantity > (own?.quantity ?? 0);
+          if(increasing&&comboId!==null)await ensureComboReference(tx,productId,quantity);
           await tx.groupOrderItem.upsert({where:key,create:{groupId:id,...exact,quantity},update:{quantity}});
-          await this.planGroupOrder(tx,id);
+          if(increasing)await this.planGroupOrder(tx,id);
           return { ok: true };
         },
         { isolationLevel: "Serializable" },
@@ -1474,8 +1490,8 @@ export class CommerceController {
     const remaining=members.filter(m=>m.id!==memberId).map(m=>({ready:m.readyAt!==null}));
     let next=groupAfterLeave(remaining,await tx.groupOrderItem.count({where:{groupId:id}}));
     if(next==="lock"){
-      // Same check as the last "ready": if stock no longer covers the cart, stay open.
-      try{await this.planGroupOrder(tx,id);}catch(e){if(!(e instanceof ConflictException))throw e;next="open";}
+      // A failed lock must let surviving members correct their cart and ready again.
+      try{await this.planGroupOrder(tx,id);}catch(e){if(!(e instanceof ConflictException))throw e;next="reset";}
     }
     if(next==="reset")await tx.groupOrderMember.updateMany({where:{groupId:id},data:{readyAt:null}});
     await tx.groupOrder.update({where:{id},data:{revision:{increment:1},...(next==="lock"?{status:"LOCKED",closedAt:new Date()}:{})}});
@@ -1546,7 +1562,9 @@ export class CommerceController {
       if(!groupCanCheckout(group.status,true))throw new ConflictException("Close the group before checkout");
       const plan=await this.planGroupOrder(tx,id);
       const seller=await checkoutBySeller(tx,plan,b,b?.autoVoucher===true);
-      return {...seller.totals,appliedVoucherCode:seller.promotion?.code??null,sellerOrders:seller.publicGroups,reviewToken:checkoutReviewToken(id,plan,seller.reviewCode,seller.totals)};
+      const cartLines=plan.selections.map(row=>({id:row.groupItemId,quantity:row.quantity,unitPrice:row.unitPrice,
+        unitName:row.unitName??undefined,unitMultiplier:row.unitMultiplier??undefined}));
+      return {...seller.totals,cartLines,appliedVoucherCode:seller.promotion?.code??null,sellerOrders:seller.publicGroups,reviewToken:checkoutReviewToken(id,plan,seller.reviewCode,seller.totals)};
     },{isolationLevel:"RepeatableRead"});
   }
   @Post("group-orders/:id/checkout") async checkoutGroupOrder(
