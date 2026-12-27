@@ -97,3 +97,26 @@ test('V1 detail uses the selected packaging throughout a direct product link', a
     await expect(purchase).toContainText(price);
   }
 });
+
+test('V1 unit keyboard navigation skips unavailable options and focuses the selected unit', async ({ page }) => {
+  const unavailable = { id: 'carton', name: 'Thùng 48 gói', multiplier: 48, price: 500000 };
+  const detail = { ...product, units: [product.units[0], unavailable, product.units[1]] };
+  await page.route('**/api/**', route => {
+    const path = new URL(route.request().url()).pathname;
+    return route.fulfill({ json: path === '/api/products' ? [detail] : path === '/api/products/audit-a' ? detail : [] });
+  });
+  await page.goto('/product?id=audit-a&ui=v1');
+  const single = page.getByRole('radio', { name: /Gói 50 g/ });
+  const carton = page.getByRole('radio', { name: /Thùng 48 gói/ });
+  const pack = page.getByRole('radio', { name: /Lốc 6 gói/ });
+  await expect(carton).toBeDisabled();
+  await single.focus();
+  await single.press('ArrowRight');
+  await expect(pack).toHaveAttribute('aria-checked', 'true');
+  await expect(pack).toBeFocused();
+  await pack.press('Home');
+  await expect(single).toBeFocused();
+  await expect(single).toHaveAttribute('aria-checked', 'true');
+  await single.press('End');
+  await expect(pack).toBeFocused();
+});

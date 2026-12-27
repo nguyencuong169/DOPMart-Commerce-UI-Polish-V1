@@ -8,9 +8,10 @@ export function calculateCartTotals(cart: CartItem[], products: Product[], coupo
     const product = products.find(p => p.id === prodId) ?? item.product;
     if (!product || !Number.isFinite(item.qty) || item.qty <= 0) return [];
     const unit = item.unitId ? product.units?.find(u => u.id === item.unitId) : undefined;
-    const multiplier = item.unitMultiplier || unit?.multiplier || 1;
-    const unitPrice = item.unitPrice ?? unit?.price ?? product.price;
-    const unitName = item.unitName ?? unit?.name ?? (multiplier > 1 ? product.unit : undefined);
+    if (useLiveStock && item.unitId && Array.isArray(product.units) && !unit) return [];
+    const multiplier = (useLiveStock && unit?.multiplier) || item.unitMultiplier || unit?.multiplier || 1;
+    const unitPrice = useLiveStock ? unit?.price ?? product.price : item.unitPrice ?? unit?.price ?? product.price;
+    const unitName = (useLiveStock ? unit?.name : undefined) ?? item.unitName ?? unit?.name ?? (multiplier > 1 ? product.unit : undefined);
     const baseStock = product.inventory !== undefined
       ? (product.inventory?.availableQuantity ?? product.inventory?.quantity ?? 0)
       : (Number.isFinite(item.stock) ? item.stock : 99);
