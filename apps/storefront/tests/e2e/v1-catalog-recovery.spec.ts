@@ -64,9 +64,16 @@ test('V1 stale category snapshot stays usable with warning and retry', async ({p
   await page.goto('/products?ui=v1');
   const catalog = page.locator('#catalog-view');
   await expect(catalog.locator('.v1-catalog-categories button')).toHaveCount(3);
-  await catalog.locator('.v1-catalog-categories button').filter({hasText:'Snack'}).click();
+  const categoryMenu = catalog.locator('.v1-catalog-category-menu .dop-select-trigger');
+  const compact = await categoryMenu.isVisible();
+  if (compact) {
+    await categoryMenu.click();
+    await page.getByRole('option', {name:'Snack', exact:true}).click();
+  } else {
+    await catalog.locator('.v1-catalog-categories button').filter({hasText:'Snack'}).click();
+  }
   await expect(catalog.locator('.product-title')).toHaveText(product.name);
-  await catalog.locator('.product-title').click();
+  await catalog.locator('.product-media').click();
   await expect(page).toHaveURL(/\/product\?id=/);
   fail = true;
   await page.clock.fastForward(61_000);
@@ -77,5 +84,13 @@ test('V1 stale category snapshot stays usable with warning and retry', async ({p
   fail = false; updated = true;
   await catalog.getByRole('button',{name:'Thử lại'}).click();
   await expect(catalog.locator('.v1-catalog-categories button')).toHaveCount(2);
-  await expect(catalog.locator('.v1-catalog-categories button').filter({hasText:'Snack mới'})).toHaveAttribute('aria-pressed','true');
+  if (compact) {
+    await expect(categoryMenu).toHaveAccessibleName(/Snack mới/);
+    await categoryMenu.click();
+    await expect(page.getByRole('option')).toHaveCount(2);
+    await expect(page.getByRole('option',{name:'Snack mới',exact:true})).toHaveAttribute('aria-selected','true');
+    await page.keyboard.press('Escape');
+  } else {
+    await expect(catalog.locator('.v1-catalog-categories button').filter({hasText:'Snack mới'})).toHaveAttribute('aria-pressed','true');
+  }
 });

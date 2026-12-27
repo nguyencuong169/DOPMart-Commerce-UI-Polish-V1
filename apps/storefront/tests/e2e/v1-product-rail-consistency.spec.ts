@@ -11,7 +11,7 @@ const rows:Product[] = Array.from({length:30},(_,i)=>({
     imagePath:'uploads/products/fixture/rail.webp',isDefault:true,sortOrder:0}],
 }));
 
-async function setup(page:Page) {
+async function setup(page:Page, viewed=rows.slice(18,24)) {
   let hasCart=false;
   await page.addInitScript((ids)=>{
     localStorage.setItem('dop_customer_access_token','rail-fixture');
@@ -21,11 +21,11 @@ async function setup(page:Page) {
       if(!new URL(input instanceof Request?input.url:String(input),location.href).pathname.endsWith('/events')) return original(input,init);
       return Promise.resolve(new Response(new ReadableStream({start(c){c.enqueue(new TextEncoder().encode('data: {"kind":"sync"}\n\n'));}}),{headers:{'Content-Type':'text/event-stream'}}));
     };
-  },rows.slice(18,24).map(row=>row.id));
+  },viewed.map(row=>row.id));
   await page.route('**/api/**', route=>{
     const path=new URL(route.request().url()).pathname;
     let json:unknown=[];
-    if(path==='/api/products') json=rows;
+    if(path==='/api/products') json=rows.map(row=>viewed.find(item=>item.id===row.id)??row);
     else if(path.startsWith('/api/products/')) json=rows.find(row=>row.id===path.split('/').at(-1));
     else if(path==='/api/categories') json=[{id:'snacks',name:'Snack'},{id:'drinks',name:'Đồ uống'},{id:'candy',name:'Bánh kẹo'},{id:'combo',name:'Combo'}];
     else if(path==='/api/commerce/profile') json={id:'rail-customer',name:'Khách kiểm thử',email:'rail@example.test'};
@@ -100,4 +100,29 @@ test('V1 full product shelves share 5-card gap and media; smaller rails never ov
   expect(cross.firstRow).toBe(5);
   expect(cross.gap).toBe(16);
   expect(cross.total).toBeGreaterThan(5);
+});
+
+test('V1 recent home shelf keeps one desktop row and two phone rows',async({page})=>{
+  await setup(page);
+  await page.goto('/');
+  const selector='.commerce28-home-recent .commerce28-grid';
+  for(const [width,firstRow,total] of [[1440,5,5],[1280,5,5],[1279,4,4],[768,3,6],[390,2,4]]){
+    await page.setViewportSize({width,height:900});
+    expect(await measure(page,selector),String(width)).toMatchObject({firstRow,total});
+  }
+  await page.getByRole('button',{name:'Xóa lịch sử xem'}).click();
+  await expect(page.locator(selector)).toHaveCount(0);
+});
+
+test('V1 short recent home row stays centered with a combo',async({page})=>{
+  const viewed=rows.slice(18,21);
+  viewed[0]={...viewed[0],category:'combo'};
+  await setup(page,viewed);
+  await page.setViewportSize({width:1440,height:900});
+  await page.goto('/');
+  const grid=page.locator('.commerce28-home-recent .commerce28-grid');
+  const cards=grid.locator('.product-card:visible');
+  await expect(cards).toHaveCount(3);
+  const rail=await grid.boundingBox(), first=await cards.first().boundingBox(), last=await cards.last().boundingBox();
+  expect(Math.abs(first!.x-rail!.x-(rail!.x+rail!.width-last!.x-last!.width))).toBeLessThan(2);
 });

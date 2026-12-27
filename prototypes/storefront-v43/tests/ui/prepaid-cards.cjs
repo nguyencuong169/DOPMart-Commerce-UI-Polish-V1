@@ -363,7 +363,8 @@ async function checkout(browser,width,includeSeller,coverDop=false){
  page.setDefaultTimeout(15000)
  const posted=[],quotes=[]
  let shouldDropOptOut=false
- const balance=includeSeller&&!coverDop?70000:200000,eligible=95000,total=includeSeller?125000:95000
+ const balance=includeSeller&&!coverDop?70000:200000
+ let eligible=95000,total=includeSeller?125000:95000
  const lines=includeSeller?[isDop,isSeller]:[isDop]
  await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','buyer-token'))
  await page.route('**/uploads/**',r=>r.fulfill({status:204}))
@@ -389,6 +390,11 @@ async function checkout(browser,width,includeSeller,coverDop=false){
   }
   if(path.endsWith('/checkout')){
    const postedBody=r.request().postDataJSON();posted.push(postedBody)
+   if(!includeSeller && posted.length===1){
+    eligible=total=105000
+    lines[0]={...isDop,unitPrice:total}
+    return r.fulfill({status:409,json:{code:'CHECKOUT_REVIEW_REQUIRED',message:'Giá hoặc số dư thẻ vừa thay đổi.'}})
+   }
    const paid=postedBody.expectedPrepaidAmount
    body={id:'order-prepaid-fixture',status:'pending',subtotal:total,merchandiseDiscount:0,total,amountDue:total-paid,
     prepaidAmount:paid,createdAt:'2026-12-23T02:00:00Z',items:[],combos:[],sellerOrders:[]}
@@ -423,12 +429,22 @@ async function checkout(browser,width,includeSeller,coverDop=false){
  await toggle.click()
  await page.getByRole('switch',{name:'Dùng số dư thẻ trả trước',checked:true}).waitFor()
  await button(page,'Xác nhận đặt hàng').click()
+ if(!includeSeller){
+  await page.getByText(/Đơn chưa được tạo\. Kiểm tra lại giá và ưu đãi/).waitFor()
+  assert.equal(posted.length,1)
+  assert.equal(posted[0].reviewToken,'quote-95000')
+  assert.equal(posted[0].expectedAmountDue,0)
+  assert.equal(await toggle.getAttribute('aria-checked'),'true')
+  await button(page,'Xác nhận đặt hàng').click()
+ }
  await page.getByText('Đã tạo đơn hàng',{exact:true}).waitFor()
- assert.equal(posted.length,1)
- assert.equal(posted[0].expectedTotal,total)
- assert.equal(posted[0].expectedPrepaidAmount,Math.min(balance,eligible))
- assert.equal(posted[0].expectedAmountDue,total-Math.min(balance,eligible))
- assert.equal(posted[0].usePrepaid,true);assert.equal(posted[0].code,undefined);assert.equal(posted[0].sellerVoucherCodes,undefined)
+ assert.equal(posted.length,includeSeller?1:2)
+ const confirmed=posted.at(-1)
+ assert.equal(confirmed.reviewToken,'quote-'+Math.min(balance,eligible))
+ assert.equal(confirmed.expectedTotal,total)
+ assert.equal(confirmed.expectedPrepaidAmount,Math.min(balance,eligible))
+ assert.equal(confirmed.expectedAmountDue,total-Math.min(balance,eligible))
+ assert.equal(confirmed.usePrepaid,true);assert.equal(confirmed.code,undefined);assert.equal(confirmed.sellerVoucherCodes,undefined)
  await page.close()
 }
 ;(async()=>{
@@ -442,7 +458,7 @@ async function checkout(browser,width,includeSeller,coverDop=false){
    ['signed-out gift → registration after reload → claim',()=>registerGift(browser)],
    ['pending purchase and same-key retry',()=>purchase(browser)],
    ['mixed basket with opt-out/re-enable',()=>checkout(browser,390,true)],
-   ['fully-covered DOP checkout',()=>checkout(browser,320,false)],
+   ['fully-covered DOP checkout after 409 and renewed Gift debit',()=>checkout(browser,320,false)],
    ['mixed basket covered DOP subtotal, partner still COD',()=>checkout(browser,1440,true,true)],
   ]){await run();console.log('PASS',label)}
  }finally{await browser.close()}

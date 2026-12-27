@@ -639,8 +639,8 @@
 @media (max-width: 767px) {
   #login-view.commerce-login:not(.v2-login) {
     --v1-auth-mobile-flex: 1 0 auto;
-    /* The measured dock already reserves an 8px buffer below the main. */
-    --v1-auth-mobile-padding: calc(var(--space-3) + var(--space-2)) 0 var(--space-3);
+    /* The mobile shell already reserves the dock footprint; keep equal form insets. */
+    --v1-auth-mobile-padding: var(--space-4) 0;
     --v1-auth-mobile-surface: var(--commerce-paper);
   }
 }

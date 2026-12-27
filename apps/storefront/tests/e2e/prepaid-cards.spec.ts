@@ -347,7 +347,8 @@ for (const [design, explicitOrigin] of [['v1', includesV1], ['v3', includesV3]] 
         };
         await route.fulfill({ headers, json });
       });
-      const url = address('/prepaid') + '#claim=' + giftCode;
+      // Exercise the legacy printed gift link on V1; other designs retain the direct claim route.
+      const url = design === 'v1' ? address('/') + '#nhan-the?ma=' + giftCode : address('/prepaid') + '#claim=' + giftCode;
       await page.goto(url);
       await expect(page.locator('html')).toHaveAttribute('data-storefront-design', design);
       await expect(page).toHaveURL(/\/prepaid#nhan-the$/);
@@ -451,3 +452,73 @@ for (const [design, explicitOrigin] of [['v1', includesV1], ['v3', includesV3]] 
     });
   });
 }
+
+test('V1 prepaid loading, failed and genuinely empty states never imply an available plan or balance', async ({page}) => {
+  await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','fixture-prepaid-state'));
+  let attempts=0, walletHealthy=false, release!:()=>void;
+  const delayed=new Promise<void>(resolve=>{release=resolve;});
+  await page.route('**/api/**',async route=>{
+    const path=new URL(route.request().url()).pathname;
+    if(path.endsWith('/commerce/prepaid/plans')){
+      attempts++;
+      if(attempts===1){await delayed;return route.fulfill({status:503,json:{message:'Unavailable'}});}
+      return route.fulfill({json:[]});
+    }
+    if(path.endsWith('/commerce/prepaid')){
+      if(!walletHealthy)return route.fulfill({status:503,json:{}});
+      return route.fulfill({json:{cards:[],purchases:[],entries:[]}});
+    }
+    return route.fulfill({json:path.endsWith('/commerce/profile')?{id:'fixture-qa',name:'QA',email:'fixture@example.test'}:[]});
+  });
+  await page.goto('/prepaid?ui=v1');
+  await expect(page.getByText('Đang tải các gói thẻ…')).toBeVisible();
+  await expect(page.getByText('Chưa có gói thẻ đang bán.')).toHaveCount(0);
+  release();
+  const planError=page.getByRole('alert').filter({hasText:'Chưa tải được các gói thẻ'});
+  await expect(planError).toBeVisible();
+  await expect(page.getByText('Chưa có gói thẻ đang bán.')).toHaveCount(0);
+  await planError.getByRole('button',{name:'Thử lại'}).click();
+  await expect(page.getByText('Chưa có gói thẻ đang bán.')).toBeVisible();
+  await expect(page.locator('.prepaid-ticket')).toHaveCount(0);
+  await page.getByRole('button',{name:'Ví thẻ',exact:true}).click();
+  const wallet=page.locator('.prepaid-wallet');
+  await expect(wallet.getByRole('alert')).toBeVisible();
+  await expect(wallet.getByText('Bạn chưa có thẻ đang dùng.')).toHaveCount(0);
+  walletHealthy=true;
+  await wallet.getByRole('button',{name:'Làm mới',exact:true}).click();
+  await expect(wallet.getByText('Bạn chưa có thẻ đang dùng.')).toBeVisible();
+  await expect(wallet.getByText('Chưa có yêu cầu mua.')).toBeVisible();
+  await expect(wallet.getByRole('alert')).toHaveCount(0);
+  for(const width of [320,375,390,768,1440]){
+    await page.setViewportSize({width,height:844});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    await expect(wallet.getByRole('button',{name:'Làm mới',exact:true})).toBeVisible();
+  }
+});
+
+test('V1 card deep link opens the exact ledger order and Back restores the same card',async({page})=>{
+ const card={id:'qa-ledger-card',name:'Thẻ QA',status:'ACTIVE',faceValue:500000,balance:475000};
+ const entry={id:'qa-ledger-entry',cardId:card.id,kind:'DEBIT',amount:-25000,balanceAfter:475000,orderId:'qa-ledger-order',createdAt:'2026-12-26T09:00:00Z'};
+ const order={id:entry.orderId,createdAt:entry.createdAt,status:'completed',total:25000,subtotal:25000,payment:'cod',prepaidAmount:25000,amountDue:0,items:[{productId:'qa',productNameAtSale:'Món QA',quantity:1,unitPrice:25000}]};
+ await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','qa-ledger-token'));
+ await page.route('**/api/**',route=>{
+  const u=new URL(route.request().url());
+  if(u.pathname==='/api/commerce/profile')return route.fulfill({json:{id:'qa',name:'QA',email:'qa@example.test'}});
+  if(u.pathname==='/api/commerce/prepaid')return route.fulfill({json:{cards:[card],purchases:[],entries:[entry]}});
+  if(u.pathname==='/api/commerce/prepaid/cards/'+card.id)return route.fulfill({json:{entries:[entry],pagination:{page:1,entryCount:1}}});
+  if(u.pathname==='/api/commerce/orders')return route.fulfill({json:u.searchParams.get('meta')==='1'?{items:[order],total:1,counts:{all:1,completed:1,delivered:1},activeCount:0}:[order]});
+  return route.fulfill({json:[]});
+ });
+ await page.goto('/prepaid?ui=v1&card='+card.id);
+ const target=page.locator('#prepaid-card-'+card.id);
+ await expect(target.locator('details')).toHaveAttribute('open','');
+ const ledger=target.getByRole('link',{name:'Xem đơn '+entry.orderId});
+ await expect(ledger).toBeVisible();
+ await expect(target.getByText('Còn 475.000đ',{exact:true})).toBeVisible();
+ await ledger.click();
+ await expect(page).toHaveURL(/\/orders\?order=qa-ledger-order/);
+ await expect(page.getByRole('heading',{name:'#qa-ledger-order'})).toBeVisible();
+ await page.goBack();
+ await expect(target.locator('details')).toHaveAttribute('open','');
+ await expect(ledger).toBeVisible();
+});

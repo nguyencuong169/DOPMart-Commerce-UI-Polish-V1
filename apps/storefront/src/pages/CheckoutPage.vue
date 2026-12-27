@@ -235,7 +235,7 @@ const totalAmount = computed(() => serverQuote.value?.amountDue ?? serverQuote.v
 const totalLabel = computed(() => serverQuote.value
   ? appliedPrepaid.value > 0 ? (prepaidFullyCovers.value ? "Không thu COD" : "COD khi nhận hàng") : "Tổng thanh toán"
   : selectedUnavailable.value.length ? "Tạm tính phần còn hàng" : "Tạm tính");
-const previousReviewedAmount = ref<number | null>(null);
+const previousPayment = ref<{ due: number; prepaid: number } | null>(null);
 const priceReviewNotice = ref<HTMLElement | null>(null);
 const recovery = ref<"checking" | "failed" | "retry" | "ready">(v2 ? "ready" : "checking");
 const recoveryKey = ref("");
@@ -386,6 +386,14 @@ function invalidateQuote() {
   quoteFailure.value = "";
   voucherRejected.value = false;
 }
+async function refreshChangedCart(message: string) {
+  const owner = customer.checkoutOwner.value;
+  refreshingQuoteCart = true;
+  try { await reloadRemoteCart(); } catch { /* CartReadNotice owns the retry. */ }
+  finally { refreshingQuoteCart = false; }
+  if (checkoutAlive && customer.connected.value && owner === customer.checkoutOwner.value)
+    quoteFailure.value = message;
+}
 async function preview(requestedCode = appliedCode.value, sellerVoucherCodes = appliedSellerVouchers.value) {
   const usingCard = supportsPrepaid && usePrepaid.value;
   const automatic = !usingCard && acceptsDopVoucher.value && voucherMode.value === "auto";
@@ -422,6 +430,18 @@ async function preview(requestedCode = appliedCode.value, sellerVoucherCodes = a
       controller.signal,
     );
     if (seq === quoteSequence) {
+      // Matching totals alone do not prove the selected quantities and unit prices match.
+      if (!v2 && result.cartLines !== undefined &&
+        (!Array.isArray(result.cartLines) || result.cartLines.length !== selected.value.length ||
+          selected.value.some(row => {
+            const line = result.cartLines!.find(item => item?.id === row.id);
+            return !line || line.quantity !== row.qty || line.unitPrice !== row.unitPrice ||
+              (line.unitName !== undefined && line.unitName !== (row.unitName ?? "")) ||
+              (line.unitMultiplier !== undefined && line.unitMultiplier !== row.unitMultiplier);
+          }))) {
+        await refreshChangedCart("Giỏ hàng vừa thay đổi. Kiểm tra lại sản phẩm và tổng tiền.");
+        return;
+      }
       if (hasPartner.value && !hasMatchingSellerBreakdown(result, sellerGroups.value.map(group => group.storeId))) {
         quoteFailure.value = "Chưa xác nhận được tổng tiền theo từng bên bán. Chưa thể đặt đơn có gian hàng liên kết.";
         return;
@@ -452,12 +472,7 @@ async function preview(requestedCode = appliedCode.value, sellerVoucherCodes = a
     // quoting the same stale selection or silently removing checked rows.
     if (!v2 && error.status === 409 && (!error.reason ||
       ["INSUFFICIENT_STOCK", "PRODUCT_UNAVAILABLE", "STORE_CLOSED"].includes(error.reason))) {
-      const owner = customer.checkoutOwner.value;
-      refreshingQuoteCart = true;
-      try { await reloadRemoteCart(); } catch { /* CartReadNotice owns the retry. */ }
-      finally { refreshingQuoteCart = false; }
-      if (checkoutAlive && customer.connected.value && owner === customer.checkoutOwner.value)
-        quoteFailure.value = error.customerMessage || "Giỏ hàng vừa thay đổi. Kiểm tra lại sản phẩm và tổng tiền.";
+      await refreshChangedCart(error.customerMessage || "Giỏ hàng vừa thay đổi. Kiểm tra lại sản phẩm và tổng tiền.");
       return;
     }
     if (!v2 && (!error.status || error.status >= 500)) {
@@ -606,7 +621,7 @@ async function editCheckout() {
 }
 async function acknowledgePriceChange() {
   if (!canOrder.value) return;
-  previousReviewedAmount.value = null;
+  previousPayment.value = null;
   await nextTick();
   reviewButton.value?.focus();
 }
@@ -618,7 +633,7 @@ watch([fingerprint, serverQuote, submitting], ([nextFingerprint, quote, busy]) =
   }
 });
 async function submit() {
-  if (!canOrder.value || !serverQuote.value || previousReviewedAmount.value !== null) return;
+  if (!canOrder.value || !serverQuote.value || previousPayment.value !== null) return;
   fieldErrors.value = validateDelivery(form);
   failure.value = "";
   const first = firstInvalidDeliveryField(form);
@@ -657,7 +672,14 @@ async function submit() {
     } : {}),
   };
   const owner = customer.checkoutOwner.value;
-  const submittedAmount = totalAmount.value;
+  const submittedPayment = { due: totalAmount.value, prepaid: appliedPrepaid.value };
+  async function refreshRejectedQuote(error: unknown) {
+    if (!voucherDirty.value) await preview();
+    // A serialization conflict may return a plain 409 even when only the voucher or Gift debit changed.
+    if (!v2 && ((error as {reason?:string})?.reason === "CHECKOUT_REVIEW_REQUIRED" ||
+      (serverQuote.value && !canRetryCheckout(attempt, fingerprint.value, serverQuote.value))))
+      previousPayment.value = submittedPayment;
+  }
   if (!v2) markCheckout(owner, attempt.key);
   recovery.value = "ready";
   recoveryKey.value = "";
@@ -714,10 +736,7 @@ async function submit() {
       if (!checkoutAlive || owner !== customer.checkoutOwner.value) return;
       submitting.value = false;
       if (recoveryKey.value === attempt.key) {
-        if (!voucherDirty.value) await preview();
-        if ((e as {reason?:string})?.reason === "CHECKOUT_REVIEW_REQUIRED" ||
-          (serverQuote.value && totalAmount.value !== submittedAmount))
-          previousReviewedAmount.value = submittedAmount;
+        await refreshRejectedQuote(e);
         failure.value = (e as {customerMessage?:string})?.customerMessage ||
           "Chưa tìm thấy đơn trước. Kiểm tra lại giỏ và tổng tiền trước khi thử lại.";
       }
@@ -729,10 +748,7 @@ async function submit() {
       invalidateQuote();
       await reloadRemoteCart().catch(() => {});
       submitting.value = false;
-      if (!voucherDirty.value) await preview();
-      if (!v2 && ((e as {reason?:string})?.reason === "CHECKOUT_REVIEW_REQUIRED" ||
-        (serverQuote.value && totalAmount.value !== submittedAmount)))
-        previousReviewedAmount.value = submittedAmount;
+      await refreshRejectedQuote(e);
       failure.value = (e as {customerMessage?:string})?.customerMessage ||
         "Đơn chưa được tạo. Kiểm tra lại giá và ưu đãi, rồi xác nhận lại.";
     } else
@@ -741,8 +757,9 @@ async function submit() {
   } finally {
     submitting.value = false;
     customer.busy.value = false;
-    if (previousReviewedAmount.value !== null) {
+    if (previousPayment.value !== null) {
       await nextTick();
+      priceReviewNotice.value?.scrollIntoView({ block: "nearest", behavior: "instant" });
       priceReviewNotice.value?.focus({ preventScroll: true });
     }
   }
@@ -1303,11 +1320,14 @@ async function submit() {
           /></RouterLink>
           </div>
           <div class="purchase-action-bar purchase-mobile-rail">
-            <p v-if="previousReviewedAmount !== null && !checkExistingOrder" ref="priceReviewNotice"
+            <p v-if="previousPayment && !checkExistingOrder" ref="priceReviewNotice"
               id="checkout-price-review" class="checkout25-error checkout-v1-price-review" role="alert" tabindex="-1">
               Đơn chưa được tạo.
-              <template v-if="serverQuote && totalAmount !== previousReviewedAmount">
-                Số tiền cần trả đổi từ {{ formatMoney(previousReviewedAmount) }} thành {{ formatMoney(totalAmount) }}.
+              <template v-if="serverQuote && totalAmount !== previousPayment.due">
+                Số tiền cần trả đổi từ {{ formatMoney(previousPayment.due) }} thành {{ formatMoney(totalAmount) }}.
+              </template>
+              <template v-else-if="serverQuote && appliedPrepaid !== previousPayment.prepaid">
+                Tiền trừ thẻ đổi từ {{ formatMoney(previousPayment.prepaid) }} thành {{ formatMoney(appliedPrepaid) }}.
               </template>
               <template v-else>Kiểm tra lại giá và ưu đãi trước khi xác nhận.</template>
             </p>
@@ -1319,7 +1339,7 @@ async function submit() {
             <button v-if="checkExistingOrder" type="button" :disabled="submitting || customer.busy.value"
               @click="reconcileCheckout(true)" class="purchase-btn purchase-btn-primary">Kiểm tra đơn hàng</button>
             <RouterLink v-else-if="stockConflict || selectedUnavailable.length" to="/cart" class="purchase-btn purchase-btn-primary">Sửa giỏ hàng</RouterLink>
-            <button v-else-if="previousReviewedAmount !== null" type="button"
+            <button v-else-if="previousPayment" type="button"
               class="purchase-btn purchase-btn-primary" aria-describedby="checkout-price-review"
               :disabled="!canOrder" @click="acknowledgePriceChange">Đã xem lại tổng tiền</button>
             <button v-else

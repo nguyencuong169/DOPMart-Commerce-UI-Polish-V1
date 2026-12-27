@@ -22,7 +22,7 @@ import { createId } from "../utils/createId";
 import { groupDeliveryPhone, groupStageEntry, isGroupFinished, isGroupShoppingPage } from "../utils/groupLifecycle";
 import { forgetGroup, groupCheckoutRoom, rememberGroup, setGroupPageStreamOwner, setShoppingMode, shoppingGroupCode } from "../stores/groupShopping";
 
-type GroupItem = { id:string; productId:string; unitId?:string; quantity:number; product:Pick<Product,'id'|'name'|'price'|'unit'|'imagePath'|'partnerStore'|'partnerStoreId'>&{active:boolean;inventory?:{quantity:number}} };
+type GroupItem = { id:string; productId:string; unitId?:string; unitMultiplier?:number|null; quantity:number; product:Pick<Product,'id'|'name'|'price'|'unit'|'imagePath'|'partnerStore'|'partnerStoreId'>&{active:boolean;inventory?:{quantity:number}} };
 type GroupMember = { id:string; customerId:string; isMe?:boolean; readyAt?:string|null; customer:{id:string;name:string}; items:GroupItem[] };
 type Group = { id:string; inviteCode:string; revision?:number; name:string; status:string; expiresAt:string; createdAt:string; ownerId:string; owner:{id:string;name:string}; isOwner:boolean; isMember:boolean; members:GroupMember[]; items:GroupItem[]; total:number; itemCount:number; orderId?:string|null; checkoutInProgress?:boolean; memberAllocations?:customer.GroupMemberAllocation[]|null; allocationSource?:string|null; order?:{id:string;status:string;total:number;subtotal:number;shippingFee:number;merchandiseDiscount:number;shippingDiscount:number;sellerOrders?:SellerOrderSummary[];items?:customer.ServerOrder["items"];combos?:customer.ServerOrder["combos"]}|null };
 type Quote = customer.Quote;
@@ -190,6 +190,11 @@ const rosterMembers=computed(()=>{
 });
 const savedAddresses=ref<{id:string;recipient:string;phone:string;address:string}[]>([]);
 const addressId=ref('');
+const savedAddressOptions=computed(()=>savedAddresses.value.map((address,index,list)=>{
+  const shared=list.some((other,i)=>i!==index&&other.address.trim()===address.address.trim());
+  const phoneSuffix=address.phone.replace(/\D/g,'').slice(-4);
+  return {value:address.id,label:shared?[address.address,address.recipient,phoneSuffix?`•••• ${phoneSuffix}`:''].filter(Boolean).join(' · '):address.address};
+}));
 const addressFailure=ref(false);
 const deliveryErrors=ref<DeliveryErrors>({});
 watch(v1Review, async (active)=>{
@@ -207,7 +212,10 @@ function chooseGroupAddress(id:string){
   addressId.value=id;
   const address=savedAddresses.value.find(a=>a.id===id);
   if(address){delivery.value={recipient:address.recipient,phone:address.phone,address:address.address};deliveryErrors.value={};}
-  else void nextTick(()=>document.getElementById('gs-recipient')?.focus());
+  else{
+    delivery.value={recipient:"",phone:"",address:""};deliveryErrors.value={};
+    void nextTick(()=>document.getElementById('gs-recipient')?.focus());
+  }
 }
 function clearDeliveryField(field:keyof DeliveryFields){
   addressId.value='';
@@ -419,7 +427,14 @@ async function setQuantity(productId:string,quantity:number,unitId=""){
     await customer.request("/commerce/group-orders/"+g.id+"/items/"+encodeURIComponent(productId),"PUT",{quantity,unitId,expectedQuantity:currentQuantity()});
     if(mutationRoomIsCurrent(g,session))await reconcileMutation(g,session,current=>current.isMember&&currentQuantity()===quantity,"Số lượng hiện tại khác yêu cầu. Kiểm tra lại giỏ nhóm.");
   }
-  catch{if(mutationRoomIsCurrent(g,session))await reconcileMutation(g,session,current=>current.isMember&&currentQuantity()===quantity,"Số lượng hiện tại khác yêu cầu. Có thể tồn kho không đủ hoặc nhóm đã chốt.");}
+  catch(error){
+    if(mutationRoomIsCurrent(g,session)){
+      const mismatch=groupStage
+        ? "Số lượng hiện tại khác yêu cầu. Có thể tồn kho không đủ hoặc nhóm đã chốt."
+        : (error as {customerMessage?:string})?.customerMessage || "Chưa cập nhật số lượng. Giỏ đã được đồng bộ; kiểm tra và thử lại nếu nhóm còn mở.";
+      await reconcileMutation(g,session,current=>current.isMember&&currentQuantity()===quantity,mismatch);
+    }
+  }
   finally{busy.value=false;}
 }
 async function closeGroup(event?:MouseEvent){
@@ -519,12 +534,28 @@ async function copyInvite(){
     actions.showToast("Đã sao chép link mời nhóm","success");
   } catch { failure.value="Hãy sao chép thủ công link mời đang hiển thị bên dưới."; }
 }
+function matchesRoomQuote(result:Quote) {
+  if(result.cartLines===undefined)return true;
+  const rows=group.value?.members?.flatMap(member=>member.items)??[];
+  return Array.isArray(result.cartLines)&&result.cartLines.length===rows.length&&result.subtotal===groupTotal.value&&
+    rows.every(row=>{
+      const line=result.cartLines!.find(item=>item?.id===row.id);
+      return !!line&&line.quantity===row.quantity&&line.unitPrice===row.product.price&&
+        (line.unitName===undefined||line.unitName===row.product.unit)&&
+        (line.unitMultiplier===undefined||line.unitMultiplier===(row.unitMultiplier??1));
+    });
+}
+watch(()=>group.value?.items,()=>{
+  if(!groupStage&&quote.value&&group.value?.status==='LOCKED'&&!matchesRoomQuote(quote.value)){
+    quote.value=null;failure.value="Giá hoặc quy cách trong nhóm vừa thay đổi. Kiểm tra lại tổng tiền.";
+  }
+});
 async function previewQuote(){
   if(!group.value||!group.value.isOwner||group.value.status!=="LOCKED"||busy.value||!synchronized.value||group.value.checkoutInProgress)return;
   if(!validateDelivery()||quote.value)return;
   busy.value=true;failure.value="";quote.value=null;
   try{
-    const groupId = group.value.id;
+    const room = group.value, groupId = room.id, session = customer.sessionRevision();
     const sellerVoucherCodes = selectedSellerVoucherCodes(voucherGroups.value.map(seller=>seller.storeId),partnerVoucherInput.value);
     const payload = {
       code: acceptsDopVoucher.value && voucherMode.value === "manual" ? voucher.value.trim() || undefined : undefined,
@@ -532,7 +563,12 @@ async function previewQuote(){
       ...(Object.keys(sellerVoucherCodes).length ? {sellerVoucherCodes} : {}),
     };
     const result = await customer.request<Quote>("/commerce/group-orders/"+groupId+"/quote","POST",payload);
-    if(group.value?.id!==groupId||group.value.status!=="LOCKED")return;
+    if(!mutationRoomIsCurrent(room,session)||group.value?.status!=="LOCKED")return;
+    if(!groupStage&&!matchesRoomQuote(result)){
+      await loadGroup(true);
+      if(mutationRoomIsCurrent(room,session))failure.value="Giá hoặc quy cách trong nhóm vừa thay đổi. Kiểm tra lại tổng tiền.";
+      return;
+    }
     if(hasPartnerSale.value&&!hasMatchingSellerBreakdown(result,sellerGroups.value.map(seller=>seller.storeId))){
       failure.value="Chưa xác nhận được số tiền theo từng bên bán. Chưa thể đặt đơn nhóm có gian hàng liên kết.";
       return;
@@ -821,7 +857,7 @@ onUnmounted(()=>{disposed=true;reviewListObserver?.disconnect();stopStream();set
             <form id="group-delivery" class="gs-form group-order-checkout" novalidate @submit.prevent="previewQuote">
               <div v-if="v1Review && savedAddresses.length" class="gs-checkout-wide gs-address-choice">
                 <span>Địa chỉ đã lưu</span>
-                <DopSelect :model-value="addressId" :options="[{value:'',label:'Nhập địa chỉ mới'},...savedAddresses.map(a=>({value:a.id,label:a.address}))]" label="Địa chỉ đã lưu" :show-label="false" size="lg" :disabled="!!quote||busy" @change="chooseGroupAddress(String($event))" />
+                <DopSelect :model-value="addressId" :options="[{value:'',label:'Nhập địa chỉ mới'},...savedAddressOptions]" label="Địa chỉ đã lưu" :show-label="false" size="lg" :disabled="!!quote||busy" @change="chooseGroupAddress(String($event))" />
               </div>
               <p v-if="v1Review && addressFailure" class="gs-muted gs-checkout-wide">Chưa tải được địa chỉ đã lưu. Bạn vẫn có thể nhập địa chỉ mới.</p>
               <label><span><span>Người nhận</span><span v-if="v1Review" aria-hidden="true" class="gs-required"> *</span></span><input id="gs-recipient" v-model="delivery.recipient" :readonly="!!quote" :required="v1Review" :aria-invalid="v1Review&&deliveryErrors.name?'true':undefined" :aria-describedby="v1Review&&deliveryErrors.name?'gs-err-name':undefined" @input="clearDeliveryField('name')" class="gs-input" maxlength="200" autocomplete="name"/><small v-if="v1Review&&deliveryErrors.name" id="gs-err-name" class="gs-field-error">{{deliveryErrors.name}}</small></label>

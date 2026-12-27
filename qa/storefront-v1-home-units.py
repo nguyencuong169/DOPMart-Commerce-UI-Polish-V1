@@ -111,7 +111,14 @@ with sync_playwright() as pw:
         assert p.evaluate("document.documentElement.scrollWidth<=innerWidth+2")
         for control in (".product-title", ".product-media"):
             with p.expect_response(lambda r: r.url.endswith("/api/products/" + sku) and r.ok):
-                card(p).locator(control).click()
+                link = card(p).locator(control)
+                if width < 768 and control == ".product-title":
+                    # Mobile keeps this canonical link for keyboard/AT, not pointer clicks.
+                    link.focus()
+                    expect(link).to_be_focused()
+                    link.press("Enter")
+                else:
+                    link.click()
             expect(p.locator(".pdp25-prices strong")).to_have_text(shown_price(box))
             expect(p.locator(".pdp25-prices del")).to_have_count(0)
             expect(p.locator(".pdp211-quick-facts")).to_contain_text(box["name"])
@@ -126,14 +133,14 @@ with sync_playwright() as pw:
     p = tab(390)
     p.goto(base)
     deals = p.locator("#sale-shelf")
-    for variant in ("danh sách", "lưới"):
-        deals.get_by_role("button", name="Xem dạng " + variant).click()
-        expect(deals.locator(".product-card .price-was").first).to_be_visible()
-        expect(deals.locator(f".product-title[href*='{sku}']")).to_have_count(0)
+    # V1 uses one grid; the old view switch was explicitly removed.
+    expect(deals.get_by_role("button", name=re.compile("Xem dạng"))).to_have_count(0)
+    expect(deals.locator(".product-card .price-was").first).to_be_visible()
+    expect(deals.locator(f".product-title[href*='{sku}']")).to_have_count(0)
     p.goto(base + "/product?id=" + sku)
     expect(p.locator(".pdp25-prices strong")).to_have_text(shown_price(pack))
     p.context.close()
-    print("PASS pack-only discount stays off the box in both Deals layouts; direct detail retains default.")
+    print("PASS pack-only discount stays off the box in the approved single Deals grid; direct detail retains default.")
 
     p = tab(1440, member)
     p.goto(base)

@@ -37,13 +37,14 @@ async function fixture(page:Page,viewer=1,legacy=false,mode:'normal'|'legacy-par
   const allocations=structuredClone(participants) as Array<any>;
   if(mode==='legacy-partial'){allocations[viewer].items[0].unitPrice=null;allocations[viewer].items[0].metadataAtSale=false;allocations[viewer].subtotal=null;}
   if(mode==='combo'){allocations[viewer].items.push({groupItemId:'saved-combo-item',productId:'combo:qa-combo',comboId:'qa-combo',productName:'Combo đã đặt',unitName:'Combo',unitMultiplier:1,quantity:2,unitPrice:25000,imagePath:null,components:[{productId:products[1]!.id,productName:products[1]!.name,unitName:'Lon',quantity:4,imagePath:products[1]!.imagePath},{productId:products[2]!.id,productName:products[2]!.name,unitName:'Hũ',quantity:2,imagePath:products[2]!.imagePath}]});allocations[viewer].subtotal+=50000;}
-  const state={status:'ORDERED',orderStatus:'confirmed',cartCleared:false,checkoutCalls:0,cartReads:0,quoteRequests:[] as any[],quoteFail:false,checkoutFail:false};
+  const state={status:'ORDERED',orderStatus:'confirmed',cartCleared:false,checkoutCalls:0,cartReads:0,quoteRequests:[] as any[],quoteFail:false,checkoutFail:false,addresses:[] as {id:string;recipient:string;phone:string;address:string}[],priceOverrides:{} as Record<string,number>,changePricesOnQuote:false};
   await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','fixture-member'));
   await page.route('**/api/**',async route=>{
     const path=new URL(route.request().url()).pathname;
+    const currentProduct=(id:string)=>{const p=products.find(p=>p.id===id)!;return {...p,price:state.priceOverrides[id]??p.price};};
     const snapshot={id:'fixture-group',inviteCode:'qa-group',name:'Đơn nhóm DOP Mart',status:state.status,ownerId:'customer-0',owner:{id:'customer-0',name:'Thanh'},createdAt:localOrder.createdAt,expiresAt:new Date(Date.now()+1200000).toISOString(),revision:state.checkoutCalls+1,isOwner:viewer===0,isMember:true,
-      members:participants.map(m=>({id:m.memberId,customerId:m.customerId,customer:{id:m.customerId,name:m.customerName},isMe:m.customerId==='customer-'+viewer,readyAt:localOrder.createdAt,items:m.items.map(i=>({id:i.groupItemId,productId:i.productId,unitId:i.unitId,quantity:i.quantity,product:products.find(p=>p.id===i.productId)}))})),
-      items:participants.flatMap(m=>m.items.map(i=>({id:i.groupItemId,productId:i.productId,unitId:i.unitId,quantity:i.quantity,product:products.find(p=>p.id===i.productId)}))),
+      members:participants.map(m=>({id:m.memberId,customerId:m.customerId,customer:{id:m.customerId,name:m.customerName},isMe:m.customerId==='customer-'+viewer,readyAt:localOrder.createdAt,items:m.items.map(i=>({id:i.groupItemId,productId:i.productId,unitId:i.unitId,quantity:i.quantity,product:currentProduct(i.productId)}))})),
+      items:participants.flatMap(m=>m.items.map(i=>({id:i.groupItemId,productId:i.productId,unitId:i.unitId,quantity:i.quantity,product:currentProduct(i.productId)}))),
       total:localOrder.total, itemCount:participants.reduce((n,m)=>n+m.items.reduce((s,i)=>s+i.quantity,0),0),
       orderId:state.status==='ORDERED'?localOrder.id:null,order:state.status==='ORDERED'?{...localOrder,status:state.orderStatus}:null,
       memberAllocations:state.status==='ORDERED'&&!legacy?allocations:null,allocationSource:legacy?'unavailable':mode==='legacy-partial'?'legacy':'snapshot'};
@@ -52,14 +53,17 @@ async function fixture(page:Page,viewer=1,legacy=false,mode:'normal'|'legacy-par
     else if(path.endsWith('/group-orders/fixture-group/quote')){
       const body=route.request().postDataJSON();state.quoteRequests.push(body);
       if(state.quoteFail)return route.fulfill({status:409,json:{message:'Mã không áp dụng',code:'VOUCHER_NOT_FOUND'}});
+      if(state.changePricesOnQuote){state.changePricesOnQuote=false;state.priceOverrides={[products[0]!.id]:73200,[products[1]!.id]:10700};}
       const discount=body.autoVoucher||body.code==='DOP15K'?15000:0;
-      data={...localOrder,total:localSubtotal-discount,discount,merchandiseDiscount:discount,appliedVoucherCode:discount?'DOP15K':null,reviewToken:'qa-token'};
+      data={...localOrder,total:localSubtotal-discount,discount,merchandiseDiscount:discount,appliedVoucherCode:discount?'DOP15K':null,reviewToken:'qa-token',
+        ...(Object.keys(state.priceOverrides).length?{cartLines:participants.flatMap(m=>m.items.map(i=>({id:i.groupItemId,quantity:i.quantity,unitPrice:currentProduct(i.productId).price,unitName:i.unitName})))}:{})};
     }
     else if(path.endsWith('/group-orders/fixture-group/checkout')){state.checkoutCalls++;if(state.checkoutFail)return route.fulfill({status:503,json:{message:'Unavailable'}});state.status='ORDERED';state.cartCleared=true;data=localOrder;}
     else if(path.endsWith('/commerce/orders'))data=viewer===0?[{...localOrder,status:state.orderStatus,groupOrder:{id:'fixture-group',inviteCode:'qa-group',ownerId:'customer-0',name:'Đơn nhóm DOP Mart',memberAllocations:legacy?null:allocations,allocationSource:legacy?'unavailable':mode==='legacy-partial'?'legacy':'snapshot'}}]:[];
     else if(path.endsWith('/commerce/group-orders'))data=[snapshot];
     else if(path.endsWith('/commerce/group-orders/active'))data=[];
     else if(path.endsWith('/commerce/profile'))data={id:'customer-'+viewer,name:participants[viewer]!.customerName,email:'qa@example.test'};
+    else if(path.endsWith('/commerce/addresses'))data=state.addresses;
     else if(path.endsWith('/commerce/cart')){state.cartReads++;data=state.cartCleared?[]:[{productId:products[1]!.id,quantity:2,unitPrice:11200,product:products[1]}];}
     else if(path.endsWith('/products'))data=products;
     else if(path.includes('/products/'))data=products.find(p=>p.id===path.split('/').at(-1))??{};
@@ -195,4 +199,36 @@ test('V1 group delivery saved address uses common select and fills the existing 
  await expect(page.locator('#gs-address')).toHaveValue('Bàn QA tầng 14');
  await expect(dropdown).toHaveAccessibleName(/Bàn QA tầng 14/);
  expect(state.checkoutCalls).toBe(0);
+});
+
+
+test('V1 group saved addresses identify same desk and clear the old recipient for new delivery',async({page})=>{
+  const state=await fixture(page,0,false,'normal',2);state.status='LOCKED';
+  state.addresses=[{id:'a',recipient:'QA A',phone:'0900000001',address:'Bàn QA'},{id:'b',recipient:'QA B',phone:'0900000002',address:'Bàn QA'}];
+  await page.goto('/group-order/qa-group?ui=v1');
+  const select=page.getByRole('button',{name:/^Địa chỉ đã lưu:/});
+  await select.click();await page.getByRole('option',{name:/Bàn QA.*QA B.*0002/}).click();
+  await expect(page.locator('#gs-recipient')).toHaveValue('QA B');
+  await select.click();await page.getByRole('option',{name:'Nhập địa chỉ mới'}).click();
+  for(const id of ['recipient','phone','address'])await expect(page.locator('#gs-'+id)).toHaveValue('');
+  await expect(page.locator('#gs-recipient')).toBeFocused();
+});
+
+test('V1 group requires a fresh review when member line prices change without changing the total',async({page})=>{
+  const state=await fixture(page,0,false,'normal',2);state.status='LOCKED';state.changePricesOnQuote=true;
+  await page.goto('/group-order/qa-group?ui=v1');
+  await page.locator('#gs-recipient').fill('QA');await page.locator('#gs-phone').fill('0900000000');await page.locator('#gs-address').fill('Bàn QA');
+  const review=page.getByRole('button',{name:'Kiểm tra tổng tiền',exact:true});
+  const checkout=page.getByRole('button',{name:'Xác nhận đặt hàng (COD)',exact:true});
+  await review.click();
+  await expect(page.getByRole('alert').filter({hasText:'Giá hoặc quy cách trong nhóm vừa thay đổi'})).toBeVisible();
+  await expect(checkout).toHaveCount(0);
+  await expect(page.locator('#group-cart-items .gs-line').filter({hasText:'Lốc 6 lon 250ml'})).toContainText('73.200đ');
+  expect(state.checkoutCalls).toBe(0);
+  await review.click();await expect(checkout).toBeEnabled();
+  state.priceOverrides={[products[0]!.id]:70700,[products[1]!.id]:11200};
+  await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+  await expect(checkout).toHaveCount(0);
+  await expect(review).toBeEnabled();
+  expect(state.checkoutCalls).toBe(0);
 });

@@ -139,6 +139,11 @@ with sync_playwright() as p:
         act(group_order, 'seller', 'confirmed', 'pending')
         act(group_order, 'seller', 'shipping', 'confirmed')
         page.reload()
+        if version == 'v1':
+            costs = page.locator('.gs-placed-cost-detail')
+            expect(costs).to_be_visible()
+            costs.locator('summary').click()
+            expect(costs).to_have_attribute('open', '')
         amount(page, 'Tổng lúc đặt', '70.630')
         amount(page, TOTAL, '7.000')
         act(group_order, 'seller', 'completed', 'shipping')

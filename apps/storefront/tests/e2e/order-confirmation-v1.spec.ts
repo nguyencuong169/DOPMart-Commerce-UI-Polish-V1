@@ -12,13 +12,19 @@ const receipt = (page: Page) => page.getByRole('region',{name:'Xác nhận đơn
 const detailUrl = '/orders?order=' + id + '&ui=v1';
 const details = (page: Page) => page.getByRole('region', { name: 'Chi tiết đơn ' + id, exact: true });
 async function signed(page: Page, data: Record<string, unknown> = {}) {
-  const state = { order:{...order,...data},readFailed:false,catalogFailed:false };
+  const state = { order:{...order,...data},readFailed:false,catalogFailed:false,catalogPrice:product.price,cartQuantity:0,cartFailed:false,writes:[] as number[] };
   await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','receipt-ui-fixture'));
   await page.route('**/api/**',route=>{
     const path=new URL(route.request().url()).pathname;
     if(path==='/api/products')return state.catalogFailed
-      ? route.fulfill({status:503,json:{message:'unavailable'}}) : route.fulfill({json:[product]});
+      ? route.fulfill({status:503,json:{message:'unavailable'}}) : route.fulfill({json:[{...product,price:state.catalogPrice}]});
     if(path==='/api/commerce/profile')return route.fulfill({json:{id:'receipt-qa',name:'QA',phone:'0900000000'}});
+    if(path==='/api/commerce/cart')return state.cartFailed
+      ? route.fulfill({status:503,json:{message:'unavailable'}})
+      : route.fulfill({json:state.cartQuantity?[{productId:product.id,quantity:state.cartQuantity,unitPrice:state.catalogPrice,unitName:product.unit,unitMultiplier:1,availableUnitStock:10,product:{...product,price:state.catalogPrice}}]:[]});
+    if(path==='/api/commerce/cart/'+product.id&&route.request().method()==='PUT'){
+      const {quantity}=route.request().postDataJSON();state.writes.push(quantity);state.cartQuantity=quantity;return route.fulfill({json:{ok:true}});
+    }
     if(path==='/api/commerce/orders')return state.readFailed
       ? route.fulfill({status:503,json:{message:'unavailable'}}) : route.fulfill({json:[state.order]});
     return route.fulfill({json:[]});
@@ -138,6 +144,10 @@ test('partially cancelled receipt distinguishes the remaining amount from the or
   await summary.getByRole('button',{name:'Xem chi tiết đơn',exact:true}).click();
   await expect(page.getByRole('region',{name:'Chi tiết đơn '+id,exact:true}).getByText('Tổng lúc đặt',{exact:true})).toBeVisible();
   await expect(page.getByTestId('order-non-cancelled-total')).toContainText('60.000đ');
+  const footer=page.locator('.customer26-order-footer');
+  await expect(footer.locator('strong')).toHaveText('60.000đ');
+  await expect(footer).toContainText('Tổng phần đơn không hủy');
+
 });
 
 test('stale amounts are labelled in the receipt and can be refreshed there', async ({page})=>{
@@ -179,4 +189,70 @@ test('guest receipt reports clipboard rejection and keeps the full code', async 
   await confirmation.getByRole('button',{name:'Sao chép',exact:true}).click();
   await expect(confirmation.getByRole('button',{name:'Đã sao chép',exact:true})).toBeVisible();
   await expect(confirmation.getByRole('alert')).toHaveCount(0);
+});
+
+
+test('V1 rebuy rechecks prices on open and before any cart write',async({page})=>{
+  const state=await signed(page);
+  await page.goto(detailUrl);
+  await expect(page.locator('.customer26-order')).toBeVisible();
+  state.catalogPrice=52000;
+  await page.getByRole('button',{name:'Mua lại',exact:true}).click();
+  const chooser=page.getByRole('region',{name:'Chọn món muốn mua lại'});
+  await expect(chooser).toContainText('104.000đ');
+  state.catalogPrice=53000;
+  await chooser.getByRole('button',{name:'Thêm món đã chọn'}).click();
+  await expect(chooser.getByRole('alert')).toContainText('Kiểm tra lại');
+  await expect(chooser).toContainText('106.000đ');
+  expect(state.writes).toEqual([]);
+  await chooser.getByRole('button',{name:'Thêm món đã chọn'}).click();
+  await expect(page).toHaveURL(/cart/);
+  expect(state.writes).toEqual([2]);
+});
+
+test('V1 rebuy preserves a newer account basket and blocks on failed fresh read',async({page})=>{
+  const state=await signed(page);
+  state.cartQuantity=1;
+  await page.goto(detailUrl);
+  await page.getByRole('button',{name:'Mua lại',exact:true}).click();
+  const chooser=page.getByRole('region',{name:'Chọn món muốn mua lại'});
+  await expect(chooser.getByRole('button',{name:'Thêm món đã chọn'})).toBeEnabled();
+  state.cartQuantity=4;state.cartFailed=true;
+  await chooser.getByRole('button',{name:'Thêm món đã chọn'}).click();
+  await expect(chooser.getByText('Chưa xác nhận được giỏ hàng.',{exact:false})).toBeVisible();
+  expect(state.writes).toEqual([]);
+  state.cartFailed=false;
+  await chooser.getByRole('button',{name:'Thử lại'}).click();
+  await expect(chooser.getByRole('button',{name:'Thêm món đã chọn'})).toBeEnabled();
+  await chooser.getByRole('button',{name:'Thêm món đã chọn'}).click();
+  await expect(page).toHaveURL(/cart/);
+  expect(state.writes).toEqual([6]);
+});
+
+
+test('V1 account single-item rebuy deep link selects only the requested historical line',async({page})=>{
+  const other={...product,id:'receipt-other',name:'Món khác'};
+  await signed(page,{items:[order.items[0],{...order.items[0],productId:other.id,productNameAtSale:other.name}]});
+  await page.route('**/api/products',route=>route.fulfill({json:[product,other]}));
+  await page.goto(detailUrl+'&rebuy=1&rebuyItem='+product.id);
+  const chooser=page.getByRole('region',{name:'Chọn món muốn mua lại'});
+  await expect(chooser.getByRole('checkbox',{name:/Mua lại Trà chanh DOP/})).toBeChecked();
+  await expect(chooser.getByRole('checkbox',{name:/Mua lại Món khác/})).not.toBeChecked();
+  await expect(chooser.locator('.customer216-rebuy-total')).toContainText('2 sản phẩm đã chọn');
+});
+
+
+test('V1 missing product artwork retains a compact history row on desktop and mobile',async({page})=>{
+  await signed(page);
+  await page.goto(detailUrl);
+  const row=page.locator('.customer26-order-product').first();
+  const fallback=row.locator('.artwork-empty');
+  await expect(fallback).toBeVisible();
+  for(const width of [1440,390,320]){
+    await page.setViewportSize({width,height:900});
+    const box=await fallback.boundingBox(),rowBox=await row.boundingBox();
+    expect(box!.width).toBeLessThanOrEqual(64);
+    expect(box!.height).toBeLessThanOrEqual(64);
+    expect(rowBox!.height).toBeLessThanOrEqual(100);
+  }
 });

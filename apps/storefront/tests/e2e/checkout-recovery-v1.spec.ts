@@ -163,3 +163,30 @@ for(const recoveryPath of ['reload','history','retry'] as const){
   await shot(page,'cancelled-'+recoveryPath);
  });
 }
+
+test('V1 throttled checkout never silently resubmits and retries the same pending key',async({page})=>{
+ const state=await setup(page);
+ let attempts=0;
+ await page.route('**/api/commerce/checkout',async route=>{
+  attempts++;
+  if(attempts===1){
+   state.calls.push(route.request().postDataJSON() as Body);
+   return route.fulfill({status:429,headers:{'Retry-After':'60'},json:{message:'Rate limited'}});
+  }
+  await route.fallback();
+ });
+ await page.goto('/checkout?ui=v1');await delivery(page);
+ await expect(confirm(page)).toBeEnabled();await confirm(page).click();
+ await expect(page.getByText('Chưa xác nhận được đơn hàng.',{exact:false})).toBeVisible();
+ expect(state.orders).toHaveLength(0);expect(attempts).toBe(1);
+ const key=state.calls[0]!.key;
+ expect(await page.evaluate(k=>sessionStorage.getItem(k),marker)).toBe(key);
+ await page.goto('/cart?ui=v1');
+ expect(attempts).toBe(1);
+ await page.goto('/checkout?ui=v1');
+ await expect(page.locator('.checkout-v1-retry-note')).toBeVisible();
+ expect(attempts).toBe(1);
+ await delivery(page);await expect(confirm(page)).toBeEnabled();await confirm(page).click();
+ await expect(page).toHaveURL(/\/orders\?order=qa-previous-order/);
+ expect(state.calls.map(c=>c.key)).toEqual([key,key]);expect(state.orders).toHaveLength(1);
+});

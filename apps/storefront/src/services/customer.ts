@@ -107,6 +107,7 @@ export const busy = ref(false);
 export const error = ref('');
 
 export type Quote = {
+  cartLines?: { id:string; quantity:number; unitPrice:number; unitName?:string; unitMultiplier?:number }[];
   prepaid?: PrepaidQuote;
   amountDue?: number;
   sellerOrders?: SellerQuote[];

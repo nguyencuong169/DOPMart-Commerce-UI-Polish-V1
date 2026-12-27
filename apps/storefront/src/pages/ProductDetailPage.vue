@@ -274,7 +274,8 @@ const sameShelf = computed(() => {
 const comboLines = computed(() =>
   p.value ? (comboComposition.value.get(p.value.id) ?? []) : [],
 );
-const detailComboArtwork = computed(() => v3 && p.value ? comboCardArtwork.value.get(p.value.id) : undefined);
+// Keep V1 detail and zoom on the same physical-pack artwork contract as its cards.
+const detailComboArtwork = computed(() => (!v2 || v3) && p.value ? comboCardArtwork.value.get(p.value.id) : undefined);
 const comboArt = computed(() => detailComboArtwork.value?.items ?? comboLines.value.map((line) => line.product));
 const comboNavigation = computed(() => {
   if(p.value?.category!=='combo') return { previous: undefined, next: undefined };

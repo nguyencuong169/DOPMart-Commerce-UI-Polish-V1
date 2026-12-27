@@ -7,7 +7,7 @@ const { canSwitch, design, switchBlock, switchLinks } = useStorefrontSwitch();
 const v1 = design === 'v1';
 </script>
 <template>
-  <div class="top-strip" :class="{ 'v1-awning-top-strip': v1 }">
+  <div class="top-strip">
     <div class="top-strip-inner">
       <div class="top-strip-main">
         <span id="top-strip-hours" class="top-strip-hours-chip">

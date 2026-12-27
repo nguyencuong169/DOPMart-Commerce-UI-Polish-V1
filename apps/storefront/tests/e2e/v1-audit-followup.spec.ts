@@ -307,3 +307,177 @@ for(const width of [320,390,430]){
   await expect(basket.getByRole('button',{name:'Tăng số lượng trong giỏ'})).toBeEnabled();
  });
 }
+
+test('V1 archived product cannot keep a stale detail CTA after refresh',async({page})=>{
+ let archived=false;
+ await page.route('**/api/products/red',route=>archived?route.fulfill({status:404,json:{}}):route.fulfill({json:pack}));
+ await page.goto('/product?id=red&ui=v1');
+ await expect(page.getByRole('button',{name:'Thêm vào giỏ',exact:true})).toBeVisible();
+ archived=true;await page.reload();
+ await expect(page.getByRole('heading',{name:'Không tìm thấy sản phẩm'})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Thêm vào giỏ',exact:true})).toHaveCount(0);
+});
+
+test('V1 image 404 shows a neutral accessible empty state and switching sale units recovers',async({page})=>{
+ let missing=true;
+ await page.route('**/uploads/products/fixture/single.webp*',route=>missing?route.fulfill({status:404,body:''}):route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16"/></svg>'}));
+ await page.goto('/account?tab=wishlist&ui=v1');
+ const card=page.locator('.customer212-wish-card .product-card');
+ await expect(card.locator('.artwork-empty')).toBeVisible();
+ await expect(card.locator('.product-media img')).toHaveCount(0);
+ await card.locator('a.product-media').click();
+ const stage=page.locator('.pdp25-stage');
+ await expect(stage.locator('.artwork-empty')).toBeVisible();
+ await page.getByRole('radio',{name:/Lốc 6 lon/}).click();
+ await expect(stage.locator('img')).toHaveAttribute('src',/\/pack\.webp$/);
+ await expect(stage.locator('img')).toHaveAttribute('data-loaded','true');
+ missing=false;
+ await page.getByRole('radio',{name:/Lon 250ml/}).click();
+ await expect(stage.locator('img')).toHaveAttribute('src',/\/single\.webp$/);
+ await expect(stage.locator('img')).toHaveAttribute('data-loaded','true');
+ await expect(stage.locator('.artwork-empty')).toHaveCount(0);
+});
+
+test('V1 homepage catalog wishlist and recent shelf follow a replaced API image path after reload',async({page})=>{
+ let replacement=false;
+ const current=()=>{
+  const imagePath='uploads/products/fixture/'+(replacement?'replacement.webp':'single.webp');
+  return {...pack,price:12500,imagePath,homeShelf:'new',isNew:true,units:pack.units.map(u=>u.id==='single'?{...u,imagePath}:u)};
+ };
+ await page.route('**/api/products',route=>route.fulfill({json:[current()]}));
+ await page.route('**/api/products/red',route=>route.fulfill({json:current()}));
+ await page.route('**/uploads/products/fixture/single.webp*',route=>route.fulfill({status:404,body:''}));
+ const media=(scope:string)=>page.locator(scope+' .product-card').filter({hasText:pack.name}).first().locator('.product-media');
+ for(const [path,scope] of [['/','section[aria-labelledby="new-heading"]'],['/products','#catalog-view'],['/account?tab=wishlist','.customer212-wish-card']]){
+  await page.goto(path+(path.includes('?')?'&':'?')+'ui=v1');
+  await media(scope).scrollIntoViewIfNeeded();
+  await expect(media(scope).locator('.artwork-empty')).toBeVisible();
+ }
+ await page.goto('/product?id=red&homeUnit=single&ui=v1');
+ await expect(page.locator('.pdp25-stage .artwork-empty')).toBeVisible();
+ replacement=true;
+ for(const [path,scope] of [['/','section[aria-labelledby="new-heading"]'],['/products','#catalog-view'],['/account?tab=wishlist','.customer212-wish-card']]){
+  await page.goto(path+(path.includes('?')?'&':'?')+'ui=v1');
+  const photo=media(scope).locator('img');
+  await photo.scrollIntoViewIfNeeded();
+  await expect(photo).toHaveAttribute('src',/\/replacement\.webp$/);
+  await expect(photo).toHaveAttribute('data-loaded','true');
+ }
+ await page.goto('/account?ui=v1');
+ const recent=page.locator('section[data-discovery="recent"]');
+ const photo=recent.locator('.product-card').filter({hasText:pack.name}).locator('.product-media img');
+ await photo.scrollIntoViewIfNeeded();
+ await expect(photo).toHaveAttribute('src',/\/replacement\.webp$/);
+ await expect(photo).toHaveAttribute('data-loaded','true');
+});
+
+
+for(const width of [320,390,1440])test('V1 PDP information and zoom keyboard focus '+width,async({page})=>{
+  await page.setViewportSize({width,height:844});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.goto('/product?id=red&ui=v1');
+  const info=page.getByRole('button',{name:'Thông tin sản phẩm'});
+  if(width<768){
+    await expect(info).toHaveAttribute('aria-expanded','false');
+    await info.focus();
+    await page.keyboard.press('Enter');
+    await expect(info).toHaveAttribute('aria-expanded','true');
+    await expect(page.locator('#pdp25-detail-content')).toBeVisible();
+    await page.keyboard.press('Space');
+    await expect(info).toHaveAttribute('aria-expanded','false');
+    await expect(info).toBeFocused();
+  }
+  const zoom=page.getByRole('button',{name:'Phóng to ảnh sản phẩm'});
+  await zoom.focus();
+  await page.keyboard.press('Enter');
+  const dialog=page.getByRole('dialog',{name:'Ảnh sản phẩm phóng to'});
+  const close=dialog.getByRole('button',{name:'Đóng ảnh'});
+  await expect(dialog).toBeVisible();
+  await expect(close).toBeFocused();
+  await page.keyboard.press('Tab');
+  expect(await page.evaluate(()=>document.activeElement===document.body||!!document.activeElement?.closest('dialog[open]'))).toBe(true);
+  await page.keyboard.press('Shift+Tab');
+  expect(await page.evaluate(()=>document.activeElement===document.body||!!document.activeElement?.closest('dialog[open]'))).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(zoom).toBeFocused();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+});
+
+for(const width of [390,1440])test('V1 wishlist Back restores exact product context and scroll '+width,async({page})=>{
+  await page.setViewportSize({width,height:844});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  const many=Array.from({length:30},(_,i)=>({...pack,id:'audit-wish-'+i,name:'Red Bull QA '+i}));
+  await page.route('**/api/products',route=>route.fulfill({json:many}));
+  await page.route('**/api/products/audit-wish-*',route=>route.fulfill({json:many.find(p=>route.request().url().split('/').at(-1)===p.id)}));
+  await page.route('**/api/commerce/wishlist',route=>route.fulfill({json:many.map(p=>({productId:p.id}))}));
+  await page.goto('/account?tab=wishlist&ui=v1');
+  const cards=page.locator('.v1-wish-listing .product-card');
+  await expect(cards).toHaveCount(many.length);
+  const link=cards.last().locator('a.product-media');
+  await link.scrollIntoViewIfNeeded();
+  const scroll=await page.evaluate(()=>scrollY);
+  expect(scroll).toBeGreaterThan(120);
+  const id=new URL((await link.getAttribute('href'))!,page.url()).searchParams.get('id')!;
+  await link.click();
+  await expect(page).toHaveURL(url=>url.pathname==='/product'&&url.searchParams.get('id')===id);
+  await page.goBack();
+  await expect(page).toHaveURL(url=>url.pathname==='/account'&&url.searchParams.get('tab')==='wishlist');
+  await expect(cards).toHaveCount(many.length);
+  await expect.poll(()=>page.evaluate(saved=>Math.abs(scrollY-saved),scroll)).toBeLessThan(12);
+  await expect(link).toBeInViewport();
+});
+
+test('V1 account menu navigates all personal tabs and restores wishlist scroll on actual Back',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  const many=Array.from({length:24},(_,i)=>({...pack,id:'audit-wish-'+i,name:'Red Bull QA '+i}));
+  await page.route('**/api/products',route=>route.fulfill({json:many}));
+  await page.route('**/api/commerce/wishlist',route=>route.fulfill({json:many.map(p=>({productId:p.id}))}));
+  await page.goto('/account?tab=wishlist&ui=v1');
+  const cards=page.locator('.v1-wish-listing .product-card');
+  await expect(cards).toHaveCount(many.length);
+  const last=cards.last().locator('a.product-media');
+  for(const [label,tab] of [['Tổng quan','overview'],['Mã ưu đãi','vouchers'],['Sổ địa chỉ','addresses'],['Thông tin cá nhân','profile'],['Thanh toán','payments'],['Thông báo','notifications']]){
+    await last.scrollIntoViewIfNeeded();
+    const scroll=await page.evaluate(()=>scrollY);
+    expect(scroll).toBeGreaterThan(120);
+    const menu=page.getByRole('button',{name:'Menu tài khoản',exact:true});
+    await menu.click();
+    const dialog=page.getByRole('dialog',{name:'Menu tài khoản'});
+    await expect(dialog).toBeVisible();
+    const link=dialog.getByRole('link',{name:label,exact:true});
+    await link.click();
+    await expect(page).toHaveURL(url=>url.pathname==='/account'&&(url.searchParams.get('tab')??'overview')===tab);
+    await expect(dialog).toBeHidden();
+    await expect.poll(()=>page.evaluate(()=>scrollY)).toBeLessThan(3);
+    await page.goBack();
+    await expect(page).toHaveURL(url=>url.pathname==='/account'&&url.searchParams.get('tab')==='wishlist');
+    await expect(cards).toHaveCount(many.length);
+    await expect.poll(()=>page.evaluate(saved=>Math.abs(scrollY-saved),scroll)).toBeLessThan(12);
+  }
+});
+
+for(const width of [390,1440])test('V1 filtered catalog page two Back retains exact query and scroll '+width,async({page})=>{
+  await page.setViewportSize({width,height:844});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  const many=Array.from({length:50},(_,i)=>({...pack,id:'catalog-qa-'+i,name:'Red Bull QA '+i,price:12500+i*100}));
+  await page.route('**/api/products',route=>route.fulfill({json:many}));
+  await page.route('**/api/products/catalog-qa-*',route=>route.fulfill({json:many.find(p=>route.request().url().split('/').at(-1)===p.id)}));
+  const query='/products?category=drinks&q=Red+Bull+QA&brand=DOP&sort=price-desc&page=2&ui=v1';
+  await page.goto(query);
+  const cards=page.locator('.catalog213-results .commerce-product-card');
+  await expect(cards).toHaveCount(24);
+  const link=cards.last().locator('a.product-media');
+  await link.scrollIntoViewIfNeeded();
+  const scroll=await page.evaluate(()=>scrollY),urlBefore=new URL(page.url());
+  expect(scroll).toBeGreaterThan(120);
+  const id=new URL((await link.getAttribute('href'))!,page.url()).searchParams.get('id')!;
+  await link.click();
+  await expect(page).toHaveURL(url=>url.pathname==='/product'&&url.searchParams.get('id')===id);
+  await page.goBack();
+  await expect(page).toHaveURL(url=>url.pathname==='/products'&&['category','q','brand','sort','page'].every(key=>url.searchParams.get(key)===urlBefore.searchParams.get(key)));
+  await expect(cards).toHaveCount(24);
+  await expect.poll(()=>page.evaluate(saved=>Math.abs(scrollY-saved),scroll)).toBeLessThan(12);
+  await expect(link).toBeInViewport();
+});

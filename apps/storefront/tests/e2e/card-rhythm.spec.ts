@@ -84,11 +84,12 @@ test('V1 ordinary browsing rails use five wide cards; combo geometry stays indep
     expect(await columns('#sale-shelf .home-deals-tiles'), 'home deals at '+width).toBe(deals);
     await expect(page.locator('#sale-shelf .home-deals-tiles .commerce-product-card:visible')).toHaveCount(visible);
     if (combo) {
-      const firstRow = await page.locator('#combo-shelf .commerce-combo-grid > .commerce-combo-card:visible').evaluateAll(cards => {
-        const top=cards[0].getBoundingClientRect().top;
-        return cards.filter(card=>Math.abs(card.getBoundingClientRect().top-top)<2).length;
-      });
-      expect(firstRow, 'home combo at '+width).toBe(combo);
+      // The home grid recalculates its visible whole rows after the viewport
+      // resize. Assert the same row count once the reactive layout settles.
+      await expect.poll(() => page.locator('#combo-shelf .commerce-combo-grid > .commerce-combo-card:visible').evaluateAll(cards => {
+        const top=cards[0]?.getBoundingClientRect().top;
+        return top === undefined ? 0 : cards.filter(card=>Math.abs(card.getBoundingClientRect().top-top)<2).length;
+      }), {message:'home combo at '+width}).toBe(combo);
     }
     expect(await noOverflow()).toBe(true);
   }

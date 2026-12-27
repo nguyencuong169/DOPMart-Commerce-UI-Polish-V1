@@ -2122,45 +2122,15 @@
   max-inline-size: none;
 }
 
-@media (max-width: 767px) {
-  .storefront-layout #storefront-view.commerce-home .commerce28-grid:not(.commerce-combo-grid) > .product-card:nth-child(n+5) {
+/* Recent history follows the V1 adaptive grid. Keep both rows on phones and small tablets. */
+@media (width < 768px), (960px <= width < 1280px) {
+  .commerce28-home-recent .commerce28-grid > .product-card:nth-child(n+5) {
     display: none;
   }
 }
-
-@media (min-width: 640px) {
-  .storefront-layout #storefront-view.commerce-home .commerce28-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-@media (min-width: 960px) {
-  .storefront-layout #storefront-view.commerce-home .commerce28-grid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-
-@media (min-width: 960px) and (max-width: 1199px) {
-  .storefront-layout #storefront-view.commerce-home .commerce28-grid:not(.commerce-combo-grid) > .product-card:nth-child(n+5) {
+@media (min-width: 1280px) {
+  .commerce28-home-recent .commerce28-grid > .product-card:nth-child(n+6) {
     display: none;
-  }
-}
-
-@media (min-width: 1200px) {
-  .storefront-layout #storefront-view.commerce-home .commerce28-grid {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-  }
-}
-
-@media (min-width: 1200px) and (max-width: 1279px) {
-  .storefront-layout #storefront-view.commerce-home .commerce28-grid:not(.commerce-combo-grid) > .product-card:nth-child(n+6) {
-    display: none;
-  }
-}
-
-@media (min-width: 1720px) {
-  .storefront-layout #storefront-view.commerce-home .commerce28-grid {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
 }
 

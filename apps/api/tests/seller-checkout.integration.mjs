@@ -220,5 +220,27 @@ try {
   assert.equal((await run('SELECT count(*)::int AS n FROM "StockMovement" WHERE reason=$1',['SELLER_ORDER_DELIVERED:'+onlyPart.id]))[0].n,0);
   console.log('PASS last-unit race: only one checkout saves and reserves stock; cancellation releases without a sale.');
 
+  // The losing cart must remain usable once the first reservation is released.
+  const waitingBuyer=buyers[requests.findIndex(response=>response.status===409)];
+  const fresh=await api('/commerce/quote','POST',{},waitingBuyer);
+  const replacement=await api('/commerce/checkout','POST',{...address,...review(fresh)},waitingBuyer);
+  assert.notEqual(replacement.id,winner.id);
+  assert.deepEqual(await stock(scarce.id),{quantity:1,reservedQuantity:1});
+  assert.equal(replacement.sellerOrders.length,1);
+  const [replacementPart]=replacement.sellerOrders;
+  await end(owner,replacement.id,replacementPart.id,'confirmed','pending');
+  await end(owner,replacement.id,replacementPart.id,'shipping','confirmed');
+  const deliveries=await Promise.all([1,2].map(()=>fetch(root+'/seller/orders/'+replacementPart.id,{
+    method:'PATCH',headers:{'Content-Type':'application/json',Authorization:'Bearer '+owner},
+    body:JSON.stringify({status:'completed',expectedStatus:'shipping'}),
+  })));
+  assert.deepEqual(deliveries.map(r=>r.status).sort(),[200,409]);
+  assert.deepEqual(await stock(scarce.id),{quantity:0,reservedQuantity:0});
+  assert.deepEqual(await run('SELECT delta FROM "StockMovement" WHERE "productId"=$1 AND reason=$2',
+    [scarce.id,'SELLER_ORDER_DELIVERED:'+replacementPart.id]),[{delta:-1}]);
+  const history=await api('/commerce/orders','GET',undefined,waitingBuyer);
+  assert.equal(history.find(order=>order.id===replacement.id)?.status,'completed');
+  console.log('PASS released unit purchased from losing cart, concurrent delivery recorded once, buyer history completed');
+
 
 } finally {await db.end();}
