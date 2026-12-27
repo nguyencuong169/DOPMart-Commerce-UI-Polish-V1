@@ -1,0 +1,25 @@
+// Run only on a fresh disposable guest-checkout.fixture.mjs database and local API.
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+const db=new URL(process.env.DATABASE_URL),api=new URL(process.env.DOP_GUEST_API);
+assert.equal(process.env.DOP_GUEST_FIXTURE,'1');assert.equal(db.hostname,'127.0.0.1');assert.match(db.pathname,/^\/dopmart_qa_guest_[a-z0-9_]+$/);assert.equal(api.hostname,'127.0.0.1');
+async function call(path,method='GET',body,token){
+ const r=await fetch(api.href.replace(/\/$/,'')+path,{method,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:body===undefined?undefined:JSON.stringify(body)});
+ return {status:r.status,data:await r.json()};
+}
+async function ok(...args){const r=await call(...args);assert.ok(r.status>=200&&r.status<300,args[0]+' '+r.status);return r.data;}
+async function user(name){const payload={name,email:randomUUID()+'@example.test',password:'fixture-'+randomUUID()};await ok('/customer/register','POST',payload);return(await ok('/customer/login','POST',payload)).token;}
+const [alice,bob]=await Promise.all([user('Address QA A'),user('Address QA B')]);
+const root='/commerce/addresses',key=randomUUID(),fields={recipient:'QA',phone:'0901234567',address:'Bàn QA'};
+const [first,retry]=await Promise.all([ok(root,'POST',{...fields,key},alice),ok(root,'POST',{...fields,key},alice)]);
+assert.equal(first.id,retry.id);assert.deepEqual(await ok(root,'GET',undefined,alice),[first]);
+assert.equal((await call(root,'POST',{...fields,address:'Wrong',key},alice)).status,409);
+const unrelated=await ok(root,'POST',{...fields,key},bob);assert.notEqual(first.id,unrelated.id);
+assert.deepEqual(await ok(root,'GET',undefined,bob),[unrelated]);
+assert.equal((await call(root+'/'+first.id,'PATCH',{...fields,address:'Unauthorized'},bob)).status,404);
+assert.equal((await call(root,'POST',{...fields,key:'invalid'},alice)).status,400);
+const another=await ok(root,'POST',{...fields,key:randomUUID()},alice);assert.notEqual(another.id,first.id);
+const legacy=await ok(root,'POST',fields,alice);assert.notEqual(legacy.id,another.id);
+await ok(root+'/'+first.id,'DELETE',undefined,alice);
+assert.equal((await ok(root,'GET',undefined,alice)).length,2);
+console.log('PASS address retry and concurrent create are idempotent; account isolation, changed payload conflict and legacy create');

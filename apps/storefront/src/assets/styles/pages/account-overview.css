@@ -324,7 +324,7 @@
 }
 
 @media (max-width: 767px) {
-  .acct-reorder .customer26-order-product strong {
+  .acct-reorder .customer26-order-product:not(:has(> .artwork-empty)) strong {
     position: absolute; width: 1px; height: 1px;
     overflow: hidden; clip-path: inset(50%); white-space: nowrap;
   }

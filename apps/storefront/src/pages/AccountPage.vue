@@ -49,6 +49,8 @@ import {
 } from "../stores/catalog";
 import { validateDelivery } from "../utils/checkoutValidation";
 import { formatMoney } from "../utils/formatMoney";
+import { createId } from "../utils/createId";
+import { nonCancelledSellerTotal } from "../utils/v1SellerDisplay";
 import type { Address } from "../types";
 import ProductGrid from "../components/ProductGrid.vue";
 import { discovery, clearViewed, clearDiscovery } from "../stores/discovery";
@@ -232,6 +234,13 @@ const recentOrders = computed(() => {
     .sort((x, y) => y.isoDate.localeCompare(x.isoDate))
     .slice(0, 3);
 });
+const recentAmounts = computed(() => new Map(recentOrders.value.map(order => {
+  const remaining = order.statusKey === "cancelled" ? null : nonCancelledSellerTotal(order.sellerOrders);
+  const label = order.statusKey === "cancelled" ? "Giá trị trước khi hủy"
+    : remaining !== null ? "Tổng phần đơn không hủy"
+    : order.sellerOrders?.some(part => part.status === "cancelled") ? "Tổng lúc đặt" : "";
+  return [order.id, {value: remaining ?? order.total, label}];
+})));
 const latestDelivered = computed(
   () =>
     [...orderState.orders]
@@ -267,6 +276,7 @@ const editing = ref(""),
   showAddressForm = ref(false),
   confirmDelete = ref("");
 const address = reactive({ label: "", name: "", phone: "", street: "" });
+let addressCreateIntent: {session:number;fields:string;key:string}|undefined;
 const draft = reactive({ name: "", phone: "", email: "", dob: "" });
 function syncProfile() {
   Object.assign(draft, {
@@ -292,7 +302,7 @@ watch(tab, () => {
   showAddressForm.value = false;
   confirmDelete.value = "";
   stopSelecting();
-  if (tab.value === "wishlist") void refreshWishes();
+  if (tab.value === "wishlist" || (!v2 && tab.value === "overview")) void refreshWishes();
 });
 async function loadAddresses() {
   if (!customer.remote) return;
@@ -334,6 +344,7 @@ function clearAddressErrors() {
   delete addressFieldErrors.street;
 }
 function openAddress(a?: Address) {
+  addressCreateIntent = undefined;
   editing.value = a?.id || "";
   Object.assign(address, {
     label: a?.label || "",
@@ -346,6 +357,7 @@ function openAddress(a?: Address) {
   showAddressForm.value = true;
 }
 function closeAddress() {
+  addressCreateIntent = undefined;
   showAddressForm.value = false;
   editing.value = "";
   formError.value = "";
@@ -373,10 +385,17 @@ async function saveAddress() {
       address: address.street.trim(),
     };
     const id = editing.value;
+    const session = customer.sessionRevision();
+    if (!v2 && !id) {
+      const fingerprint = JSON.stringify(fields);
+      if (addressCreateIntent?.session !== session || addressCreateIntent.fields !== fingerprint) {
+        addressCreateIntent = { session, fields: fingerprint, key: createId() };
+      }
+    }
     await customer.request(
       "/commerce/addresses" + (id ? "/" + encodeURIComponent(id) : ""),
       id ? "PATCH" : "POST",
-      fields,
+      !v2 && !id && addressCreateIntent ? { ...fields, key: addressCreateIntent.key } : fields,
     );
     if (!customer.connected.value) return;
     await loadAddresses();
@@ -504,7 +523,7 @@ onMounted(() => {
   syncProfile();
   void loadOrders();
   void loadAddresses();
-  if (tab.value === "wishlist") void refreshWishes();
+  if (tab.value === "wishlist" || (!v2 && tab.value === "overview")) void refreshWishes();
   if (!products.length && !catalogLoading.value) void loadProducts();
 });
 const snackArtwork = contentArtwork("premium-snack-mobile.webp");
@@ -514,7 +533,7 @@ const overviewMetrics = computed(() => [
   { key:"vouchers", icon:Ticket, title:"Mã đã lưu", action:"Mở kho mã", to:{ name:"account", query:{ tab:"vouchers" } },
     count:dealsState.walletLoading ? "…" : dealsState.walletError ? "—" : dealsState.saved.length },
   { key:"wishlist", icon:Heart, title:"Món yêu thích", action:"Xem danh sách", to:{ name:"account", query:{ tab:"wishlist" } },
-    count:commerce.wishlist.length },
+    count:!v2 && wishLoading.value ? "…" : !v2 && wishError.value ? "—" : commerce.wishlist.length },
   { key:"addresses", icon:MapPin, title:"Địa chỉ đã lưu", action:"Quản lý địa chỉ", to:{ name:"account", query:{ tab:"addresses" } },
     count:addressLoading.value ? "…" : addressError.value ? "—" : auth.addresses.length },
 ]);
@@ -797,12 +816,12 @@ const activeOrderArtwork = computed(() => {
                 /></span>
                 <div>
                   <strong :title="o.id">#{{ orderRef(o.id) }}</strong
-                  ><small>{{ o.dateLabel }}</small>
+                  ><small>{{ o.dateLabel }}<template v-if="!v2 && recentAmounts.get(o.id)?.label"> · {{ recentAmounts.get(o.id)?.label }}</template></small>
                 </div>
                 <span class="customer26-status" :data-status="o.statusKey">{{
                   o.status
                 }}</span
-                ><strong>{{ formatMoney(o.total) }}</strong></RouterLink
+                ><strong>{{ formatMoney(v2 ? o.total : recentAmounts.get(o.id)?.value ?? o.total) }}</strong></RouterLink
               >
             </section>
             <section class="purchase-panel commerce-grid-rail">
@@ -899,8 +918,9 @@ const activeOrderArtwork = computed(() => {
               </button>
             </p>
             <p v-if="wishError" class="customer26-error" role="alert">
-              {{ wishError }}
+              {{ wishError }} <button v-if="!v2" type="button" class="purchase-text-link" @click="refreshWishes">Thử lại</button>
             </p>
+            <p v-else-if="!v2 && wishLoading && !wishes.length" role="status" class="customer26-muted">Đang tải danh sách đã lưu…</p>
             <div
               v-if="v2 && wishes.length"
               class="customer26-filters"
@@ -955,7 +975,7 @@ const activeOrderArtwork = computed(() => {
               @action="loadProducts"
             />
             <EmptyState
-              v-else-if="!filteredWishes.length"
+              v-else-if="!filteredWishes.length && (v2 || (!wishLoading && !wishError))"
               class="purchase-empty"
               icon="wishlist"
               heading-level="h3"
@@ -993,7 +1013,7 @@ const activeOrderArtwork = computed(() => {
               ></template>
             </EmptyState>
             <div
-              v-else
+              v-else-if="filteredWishes.length"
               class="product-grid customer26-grid commerce-adaptive-grid"
               :class="{ 'commerce-adaptive-grid--combo': filteredWishes.every(item => item.category === 'combo') }"
             >
@@ -1210,7 +1230,7 @@ const activeOrderArtwork = computed(() => {
             </div>
             <div
               v-if="
-                !auth.addresses.length && !addressLoading && !showAddressForm
+                !auth.addresses.length && !addressLoading && !showAddressForm && (v2 || !addressError)
               "
               class="customer26-inline-empty"
             >

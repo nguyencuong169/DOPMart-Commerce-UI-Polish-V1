@@ -432,14 +432,26 @@ export class CommerceController {
     @Headers("authorization") h: string,
     @Body() b: any,
   ) {
-    return this.db.customerAddress.create({
-      data: {
-        customerId: await this.customer(h),
-        recipient: str(b?.recipient, 200),
-        phone: str(b?.phone, 30),
-        address: str(b?.address, 500),
-      },
-    });
+    const customerId = await this.customer(h);
+    const data = {
+      customerId,
+      recipient: str(b?.recipient, 200),
+      phone: str(b?.phone, 30),
+      address: str(b?.address, 500),
+    };
+    if (b?.key === undefined) return this.db.customerAddress.create({ data });
+    const key = str(b.key, 100);
+    if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(key)) {
+      throw new BadRequestException("Invalid address creation key");
+    }
+    // A committed create whose response was lost can be retried without adding a duplicate.
+    const id = "addr-" + digest(JSON.stringify([customerId, key.toLowerCase()]));
+    await this.db.customerAddress.createMany({ data: { id, ...data }, skipDuplicates: true });
+    const row = await this.db.customerAddress.findUniqueOrThrow({ where: { id } });
+    if (row.customerId !== customerId || row.recipient !== data.recipient || row.phone !== data.phone || row.address !== data.address) {
+      throw new ConflictException("Address creation key already used");
+    }
+    return row;
   }
   @Patch("addresses/:id") async editAddress(
     @Headers("authorization") h: string,

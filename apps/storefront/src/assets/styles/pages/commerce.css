@@ -1340,7 +1340,7 @@
 }
 
 .customer26-order-product > img,
-html[data-storefront-design="v1"] #orders-view .customer26-order-product > .artwork-empty {
+html[data-storefront-design="v1"] :is(#orders-view, #account-view) .customer26-order-product > .artwork-empty {
   background: var(--commerce-media-bg);
   border-radius: 9px;
   width: 64px;
@@ -1349,7 +1349,7 @@ html[data-storefront-design="v1"] #orders-view .customer26-order-product > .artw
   padding: var(--space-1);
   flex: none;
 }
-html[data-storefront-design="v1"] #orders-view .customer26-order-product > .artwork-empty {
+html[data-storefront-design="v1"] :is(#orders-view, #account-view) .customer26-order-product > .artwork-empty {
   min-block-size: 0;
 }
 
@@ -4136,7 +4136,7 @@ html[data-storefront-design="v1"] #orders-view .customer26-order-product > .artw
     overflow-wrap: normal;
   }
   .customer26 .customer26-order-product > img,
-  html[data-storefront-design="v1"] #orders-view .customer26-order-product > .artwork-empty {
+  html[data-storefront-design="v1"] :is(#orders-view, #account-view) .customer26-order-product > .artwork-empty {
     width: 54px;
     height: 54px;
     border-radius: 10px;
