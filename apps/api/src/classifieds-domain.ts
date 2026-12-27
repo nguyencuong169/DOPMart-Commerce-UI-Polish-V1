@@ -81,7 +81,7 @@ export function classifiedDraft(value: unknown, create: boolean) {
 }
 export function classifiedCommentBody(value: unknown) {
   const b = input(value);
-  only(b, ['body', 'parentId', 'mentionRefs']);
+  only(b, ['body', 'parentId', 'mentionRefs', 'requestId']);
   return text(b.body, 300);
 }
 /** A comment mentions colleagues as @[Full name]; at most three distinct names count. */
@@ -111,6 +111,10 @@ export function classifiedRequestId(value: unknown) {
   const id = input(value).requestId;
   if (typeof id !== 'string' || !/^[a-zA-Z0-9_-]{24,64}$/.test(id)) throw new Error('Invalid request ID');
   return id;
+}
+// Older clients may omit the key; an explicitly supplied key must pass the same validation as post creation.
+export function classifiedCommentRequestId(value: unknown): string | undefined {
+  return input(value).requestId === undefined ? undefined : classifiedRequestId(value);
 }
 export function classifiedMutationVersion(value: unknown, edit = false) {
   const b = input(value);

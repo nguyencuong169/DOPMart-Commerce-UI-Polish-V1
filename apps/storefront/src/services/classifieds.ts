@@ -78,8 +78,8 @@ export const classifiedsApi = {
     request<{ reactions: ClassifiedReactor[] }>(`/commerce/classifieds/${encodeURIComponent(id)}/reactions`),
   comments: (id: string, focus?: string) =>
     request<{ comments: ClassifiedComment[] }>(`/commerce/classifieds/${encodeURIComponent(id)}/comments${focus ? '?focus=' + encodeURIComponent(focus) : ''}`),
-  comment: (id: string, body: string, parentId?: string, mentionRefs?: string[]) =>
-    request<ClassifiedComment>(`/commerce/classifieds/${encodeURIComponent(id)}/comments`, 'POST', { body: body.trim(), ...(parentId ? { parentId } : {}), ...(mentionRefs?.length ? { mentionRefs } : {}) }),
+  comment: (id: string, body: string, parentId?: string, mentionRefs?: string[], requestId?: string) =>
+    request<ClassifiedComment>(`/commerce/classifieds/${encodeURIComponent(id)}/comments`, 'POST', { body: body.trim(), ...(parentId ? { parentId } : {}), ...(mentionRefs?.length ? { mentionRefs } : {}), ...(requestId ? { requestId } : {}) }),
   likeComment: (id: string, commentId: string) =>
     request<{ liked: boolean; likeCount: number }>(`/commerce/classifieds/${encodeURIComponent(id)}/comments/${encodeURIComponent(commentId)}/like`, 'POST', {}),
   removeComment: (id: string, commentId: string) =>

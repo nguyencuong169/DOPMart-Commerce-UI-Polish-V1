@@ -172,9 +172,40 @@ try {
  assert.equal((await ok(a,item+'/comments')).comments.length,0,'replies go with their comment');
  assert.equal((await call(b,item+'/comments/'+reply.id+'/like','POST')).status,404);
  assert.equal((await call(b,item+'/comments/'+reply.id+'/delete','POST')).status,404);
+ // Lost acknowledgement: the first request commits, and the same intent can be replayed.
+ // A reply targets the original comment even when nested replies flatten to a root.
+ const retryRootKey=randomUUID();
+ const retryRoot=await ok(b,item+'/comments','POST',{body:'QA retry root',requestId:retryRootKey});
+ const retryInput={body:'QA retry @[QA second]',parentId:retryRoot.id,mentionRefs:[(await ok(b,item+'/reactions')).reactions.find(r=>r.author==='QA second').mentionRef],requestId:randomUUID()};
+ const first=await ok(a,item+'/comments','POST',retryInput);
+ const replays=await Promise.all([ok(a,item+'/comments','POST',retryInput),ok(a,item+'/comments','POST',retryInput)]);
+ assert.ok(replays.every(row=>row.id===first.id),'same committed response; no duplicate reply');
+ assert.equal(first.parentId,retryRoot.id);
+ assert.match(first.id,/^[A-Za-z0-9_-]{1,64}$/);
+ const retryHref=`/rao-vat?post=${p.id}&comment=${first.id}`;
+ const notes=async()=> (await db.query('SELECT kind,count(*)::int AS n FROM "CustomerNotification" WHERE href=$1 GROUP BY kind ORDER BY kind',[retryHref])).rows;
+ assert.deepEqual(await notes(),[{kind:'classified_mention',n:1},{kind:'classified_reply',n:1}]);
+ assert.equal((await ok(a,item+'/comments?focus='+first.id)).comments.filter(row=>row.id===first.id).length,1);
+ for(const change of [{body:'Changed'},{parentId:first.id},{mentionRefs:[]}]) assert.equal((await call(a,item+'/comments','POST',{...retryInput,...change})).status,409);
+ assert.equal((await call(a,item+'/comments','POST',{...retryInput,requestId:'short'})).status,400);
+ const newIntent={...retryInput,requestId:randomUUID()};
+ const [separate,concurrent]=await Promise.all([ok(a,item+'/comments','POST',newIntent),ok(a,item+'/comments','POST',newIntent)]);
+ assert.notEqual(separate.id,first.id,'intentional same text is not deduplicated');
+ assert.equal(separate.id,concurrent.id,'two simultaneous initial sends create exactly one reply');
+ assert.equal((await db.query('SELECT count(*)::int AS n FROM "CustomerNotification" WHERE href=$1',[`/rao-vat?post=${p.id}&comment=${separate.id}`])).rows[0].n,2);
+ const otherActor=await ok(c,item+'/comments','POST',{...retryInput});
+ assert.notEqual(otherActor.id,first.id,'key scoped to authenticated author');
+ const oldClient=await ok(a,item+'/comments','POST',{body:'legacy reply',parentId:first.id});
+ assert.equal(oldClient.parentId,retryRoot.id,'legacy client can reply to a keyed comment');
+ await ok(a,item+'/comments/'+first.id+'/delete','POST');
+ assert.equal((await call(a,item+'/comments','POST',retryInput)).status,409,'deleted comment cannot be resurrected');
+ assert.deepEqual(await notes(),[{kind:'classified_mention',n:1},{kind:'classified_reply',n:1}]);
+ await ok(a,item+'/comments/'+retryRoot.id+'/delete','POST');
+ assert.equal((await ok(a,item+'/comments')).comments.length,0);
  const oldPost=await ok(a,route,'POST',{...draft,title:'Old thread '+randomUUID(),requestId:randomUUID()});
  const oldItem=route+'/'+oldPost.id;
- const oldRoot=await ok(b,oldItem+'/comments','POST',{body:'Old root'});
+ const oldRoot=await ok(b,oldItem+'/comments','POST',{body:'Old root',requestId:retryRootKey});
+ assert.notEqual(oldRoot.id,retryRoot.id,'key is scoped to the post');
  const oldChild=await ok(c,oldItem+'/comments','POST',{body:'Old reply',parentId:oldRoot.id});
  const actorId=(await ok(a,'/commerce/profile')).id;
  await db.query(`INSERT INTO "ClassifiedComment"(id,"postId","authorId",body,"createdAt")

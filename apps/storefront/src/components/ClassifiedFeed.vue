@@ -195,7 +195,7 @@ const reportingId = ref('');
 const reportReason = ref<string>(CLASSIFIED_REPORT_REASONS[0]);
 const deletingId = ref('');
 
-interface Thread { items: ClassifiedComment[]; loaded: boolean; busy: boolean; text: string; error: string; replyTo: ClassifiedComment | null }
+interface Thread { items: ClassifiedComment[]; loaded: boolean; busy: boolean; text: string; error: string; replyTo: ClassifiedComment | null; pending?: { intent: string; requestId: string } }
 const threads = reactive<Record<string, Thread>>({});
 const openThreads = ref<string[]>([]);
 
@@ -243,18 +243,18 @@ async function load(quiet = true) {
   const mine = ++revision;
   try {
     const next = await classifiedsApi.list();
-    if (mine !== revision || !Array.isArray(next?.entries) || !Array.isArray(next?.mine)) return;
+    if (mine !== revision) return;
+    if (!Array.isArray(next?.entries) || !Array.isArray(next?.mine)) throw new Error('Invalid classified snapshot');
     const held = redesignedBoard && quiet && loaded.value ? holdNewPosts(snapshot.value, next) : null;
     snapshot.value = held?.snapshot ?? next;
     waiting.value = held?.waiting ?? 0;
     latest = next;
     now.value = Date.now();
     if (!held) rankHot();
+    loaded.value = true;
     loadFailed.value = false;
   } catch {
-    if (mine === revision && (!quiet || !loaded.value)) loadFailed.value = true;
-  } finally {
-    if (mine === revision) loaded.value = true;
+    if (mine === revision) loadFailed.value = true;
   }
 }
 function visibleRefresh() {
@@ -300,6 +300,7 @@ watch(connected, ok => {
     snapshot.value = empty();
     waiting.value = 0;
     loaded.value = false;
+    loadFailed.value = false;
     openThreads.value = [];
     for (const id of Object.keys(threads)) delete threads[id];
     clearReactors();
@@ -710,13 +711,14 @@ function thread(id: string): Thread {
   return threads[id]!
 }
 async function loadThread(id: string, quiet = false) {
-  const t = thread(id);
+  const t = thread(id), pendingAtRead = t.pending;
   try {
     const focus = linkedTarget.value?.postId === id ? linkedTarget.value.commentId : undefined;
     const { comments } = await classifiedsApi.comments(id, focus);
+    if (threads[id] !== t || t.busy || t.pending !== pendingAtRead) return;
     t.items = comments;
     t.loaded = true;
-    t.error = '';
+    if (!t.pending) t.error = '';
     const post = [...snapshot.value.entries, ...snapshot.value.mine].find(p => p.id === id);
     if (post && !focus) post.commentCount = comments.length;
   } catch {
@@ -736,18 +738,29 @@ async function toggleThread(post: Classified) {
 async function sendComment(post: Classified) {
   const t = thread(post.id), text = t.text.trim();
   if (!text || t.busy) return;
+  const parentId = t.replyTo?.id, refs = selectedMentionRefs(post).sort();
+  const intent = JSON.stringify([text, parentId ?? null, refs]);
+  // Retrying the same unacknowledged draft uses its original key; a new intent gets a new key.
+  if (t.pending?.intent !== intent) t.pending = { intent, requestId: newClassifiedRequestId() };
   t.busy = true;
   t.error = '';
   try {
-    const created = await classifiedsApi.comment(post.id, text, t.replyTo?.id, selectedMentionRefs(post));
-    clearMentionDraft(post);
-    t.items = [...t.items, created];
-    t.text = '';
-    t.replyTo = null;
+    const created = await classifiedsApi.comment(post.id, text, parentId, refs, t.pending.requestId);
+    if (threads[post.id] !== t) return;
+    // Reconnect/background refresh may already have loaded the committed comment.
+    if (!t.items.some(c => c.id === created.id)) t.items = [...t.items, created];
+    t.pending = undefined;
+    if (JSON.stringify([t.text.trim(), t.replyTo?.id ?? null, selectedMentionRefs(post).sort()]) === intent) {
+      clearMentionDraft(post);
+      t.text = '';
+      t.replyTo = null;
+    }
     post.commentCount = t.items.length;
   } catch (error) {
-    t.error = (error as { status?: number })?.status === 429
-      ? 'Bạn đã bình luận khá nhiều trong bài này.' : 'Chưa gửi được bình luận. Thử lại.';
+    const failure = error as { status?: number; reason?: string };
+    t.error = failure?.reason === 'CLASSIFIED_COMMENT_REMOVED' ? 'Bình luận đã được gửi nhưng sau đó bị xóa.'
+      : failure?.reason === 'CLASSIFIED_COMMENT_REQUEST_CONFLICT' ? 'Lần gửi này đã được dùng cho nội dung khác. Hãy sửa nội dung trước khi gửi lại.'
+      : failure?.status === 429 ? 'Bạn đã bình luận khá nhiều trong bài này.' : 'Chưa gửi được bình luận. Thử lại.';
   } finally {
     t.busy = false;
   }
@@ -1083,6 +1096,9 @@ function askDelete(post: Classified) {
 
         <p v-if="linkedMessage" id="cf-linked-message" class="cf-thread-note" role="status" tabindex="-1">
           {{ linkedMessage }} <button v-if="linkedRetry" type="button" class="cf-link" @click="openLinked">Thử lại</button>
+        </p>
+        <p v-if="loadFailed && (loaded || linkedPost)" class="cf-notice" role="alert">
+          Chưa tải được bảng tin mới. Đang giữ nội dung đã tải. <button type="button" class="cf-link" @click="load(false)">Tải lại</button>
         </p>
         <ul v-if="!loaded && !loadFailed && !linkedPost" class="cf-feed cf-feed--loading" role="status" aria-label="Đang tải bảng tin">
           <li v-for="n in 3" :key="n" class="cf-post cf-skeleton" aria-hidden="true"><i></i><i></i><i></i></li>

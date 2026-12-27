@@ -82,7 +82,7 @@ test('classifieds keep optional community content, photo-thread actions and fiel
   await input.fill('Bình luận kiểm thử');
   await send.click();
   await expect(post.getByText('Bình luận kiểm thử', { exact: true })).toBeVisible();
-  expect(submitted).toEqual([{ body: 'Bình luận kiểm thử' }]);
+  expect(submitted).toEqual([{ body: 'Bình luận kiểm thử', requestId: expect.stringMatching(/^[a-f0-9]{36}$/) }]);
 
   await post.getByRole('button', { name: 'Thêm thao tác' }).click();
   await post.getByRole('button', { name: 'Báo cáo', exact: true }).click();
@@ -401,4 +401,147 @@ test('a refresh keeps the post being read in place and offers the new ones', asy
   await expect(page.locator('#cf-post-title-moi')).toBeFocused();
   await expect(page.locator('#cf-post-moi')).toBeInViewport();
   await expect(pill).toHaveCount(0);
+});
+
+test('V1 board distinguishes unavailable data from empty and retains a loaded feed on reconnect', async ({ page }) => {
+  const now = Date.now();
+  const entry: Classified = { id:'network-post', author:'Đồng nghiệp', title:'Bài còn trên bảng tin', type:'Cần bán', body:'Có món này', contact:'Tầng 2',detail:'10.000đ',created:now,until:now+86400000,own:false,ended:false,expired:false,version:1,likeCount:0,commentCount:0,liked:false,reaction:null,reactions:{heart:0,haha:0,wow:0,sad:0},images:[] };
+  let state: 'offline'|'loaded'|'empty' = 'offline';
+  let reads = 0;
+  await page.addInitScript(() => localStorage.setItem('dop_customer_access_token','network-fixture'));
+  await page.route('**/api/**', async route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith('/classifieds')) {
+      reads++;
+      if(state==='offline') return route.abort('failed');
+      return route.fulfill({json:{entries:state==='loaded'?[entry]:[],mine:[],hiddenCount:0}});
+    }
+    return route.fulfill({json:path.endsWith('/profile')?{id:'qa',name:'Người mua',email:'qa@example.test'}:path.endsWith('/notifications')?{items:[],unreadCount:0}:[]});
+  });
+  await page.goto('/rao-vat?ui=v1');
+  await expect(page.locator('html')).toHaveAttribute('data-storefront-design','v1');
+  const failed = page.getByRole('alert').filter({hasText:'Chưa tải được bảng tin'});
+  await expect(failed).toBeVisible({timeout:6000});
+  await expect(page.getByText('Bảng tin đang chờ bạn')).toHaveCount(0);
+  if(process.env.CF_PREVIEW_DIR) await page.screenshot({path:`${process.env.CF_PREVIEW_DIR}/board-cold-${page.viewportSize()?.width}.png`,fullPage:true});
+  state='loaded';
+  await failed.getByRole('button',{name:'Tải lại',exact:true}).click();
+  const post=page.locator('#cf-post-network-post');
+  await expect(post).toBeVisible();
+  await expect(failed).toHaveCount(0);
+  const before=reads;
+  state='offline';
+  await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+  await expect.poll(()=>reads).toBeGreaterThan(before);
+  const stale=page.getByRole('alert').filter({hasText:'Chưa tải được bảng tin'});
+  await expect(stale).toBeVisible();
+  await expect(post).toBeVisible();
+  if(process.env.CF_PREVIEW_DIR) await page.screenshot({path:`${process.env.CF_PREVIEW_DIR}/board-warm-${page.viewportSize()?.width}.png`,fullPage:true});
+  state='empty';
+  await stale.getByRole('button',{name:'Tải lại',exact:true}).click();
+  await expect(page.getByText('Bảng tin đang chờ bạn')).toBeVisible();
+  await expect(stale).toHaveCount(0);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+
+test('V1 board retains its comment text when the write fails before reaching the server', async ({page}) => {
+  const now=Date.now();
+  const post:Classified={id:'thread-network',author:'Đồng nghiệp',title:'Bài thử bình luận',type:'Chia sẻ',body:'Nội dung',contact:'',detail:'',created:now,until:now+86400000,own:false,ended:false,expired:false,version:1,likeCount:0,commentCount:0,liked:false,reaction:null,reactions:{heart:0,haha:0,wow:0,sad:0},images:[]};
+  const comments:ClassifiedComment[]=[];
+  let lose=true; let attempts=0;
+  await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','network-fixture'));
+  await page.route('**/api/**',async route=>{
+    const path=new URL(route.request().url()).pathname;
+    if(path.endsWith('/thread-network/comments')) {
+      if(route.request().method()==='POST') {
+        attempts++;
+        if(lose)return route.abort('failed');
+        const c:ClassifiedComment={id:'sent',author:'Người mua',own:true,body:route.request().postDataJSON().body,created:now,parentId:null,likeCount:0,liked:false};
+        comments.push(c);return route.fulfill({json:c});
+      }
+      return route.fulfill({json:{comments}});
+    }
+    return route.fulfill({json:path.endsWith('/classifieds')?{entries:[post],mine:[],hiddenCount:0}:path.endsWith('/profile')?{id:'qa',name:'Người mua',email:'qa@example.test'}:path.endsWith('/notifications')?{items:[],unreadCount:0}:[]});
+  });
+  await page.goto('/rao-vat?ui=v1');
+  const card=page.locator('#cf-post-thread-network');
+  await card.getByRole('button',{name:/^Bình luận/}).click();
+  const input=card.locator('.cf-reply input');
+  await input.fill('Giữ nguyên nội dung');
+  const send=card.getByRole('button',{name:'Gửi bình luận',exact:true});
+  await send.click();
+  await expect(card.getByRole('alert')).toContainText('Chưa gửi được bình luận');
+  await expect(input).toHaveValue('Giữ nguyên nội dung');
+  expect(attempts).toBe(1);expect(comments).toHaveLength(0);
+  lose=false;await send.click();
+  await expect(card.getByText('Giữ nguyên nội dung',{exact:true})).toBeVisible();
+  await expect(input).toHaveValue('');
+  expect(attempts).toBe(2);expect(comments).toHaveLength(1);
+});
+
+test('comment retry reuses committed intent and does not append a refreshed comment twice', async ({ page }) => {
+  const now = Date.now();
+  const entry: Classified = {
+    id: 'retry-post', author: 'Minh Anh', title: 'Bình luận mất phản hồi', type: 'Chia sẻ',
+    body: 'Tin kiểm thử', contact: 'Nhắn mình', detail: null,
+    created: now, until: now + 86_400_000, own: false, ended: false, expired: false, version: 1,
+    likeCount: 0, commentCount: 0, liked: false, reaction: null, reactions: { heart: 0, haha: 0, wow: 0, sad: 0 }, images: [],
+  };
+  const comments: ClassifiedComment[] = [];
+  const submitted: { body: string; requestId: string }[] = [];
+  const saved = new Map<string, ClassifiedComment>();
+  await page.addInitScript(() => localStorage.setItem('dop_customer_access_token', 'mock-retry-test'));
+  await page.route('**/api/**', async route => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname;
+    if (path.endsWith('/retry-post/comments')) {
+      if (req.method() === 'GET') return route.fulfill({ json: { comments } });
+      const payload = req.postDataJSON();
+      submitted.push(payload);
+      if (submitted.length === 4) return route.abort('failed'); // no commit; user deliberately changes draft
+      let comment = saved.get(payload.requestId);
+      if (!comment) {
+        comment = { id: `comment-${comments.length}`, author: 'Khánh Vy', own: true, body: payload.body, created: now, parentId: null, likeCount: 0, liked: false };
+        comments.push(comment);
+        saved.set(payload.requestId, comment);
+        entry.commentCount = comments.length;
+      }
+      if (submitted.length === 1) return route.abort('failed'); // committed but the reply never arrives
+      return route.fulfill({ json: comment });
+    }
+    const json = path.endsWith('/classifieds') ? { entries: [entry], mine: [], hiddenCount: 0 }
+      : path.endsWith('/profile') ? { id: 'qa', name: 'Khánh Vy', email: 'preview@example.test' }
+      : path.endsWith('/notifications') ? { items: [], unreadCount: 0 } : [];
+    return route.fulfill({ json });
+  });
+  await page.goto('/rao-vat');
+  const post = page.locator('#cf-post-retry-post');
+  await post.getByRole('button', { name: /^Bình luận/ }).click();
+  const input = post.locator('.cf-reply input');
+  const send = post.getByRole('button', { name: 'Gửi bình luận', exact: true });
+  await input.fill('Thử lại cùng nội dung');
+  await send.click();
+  await expect(post.getByRole('alert')).toContainText('Chưa gửi được bình luận');
+  await expect(input).toHaveValue('Thử lại cùng nội dung');
+  // Reload the existing thread without discarding the unresolved draft/key.
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await expect(post.getByText('Thử lại cùng nội dung', { exact: true })).toHaveCount(1);
+  await send.click();
+  await expect(input).toHaveValue('');
+  await expect(post.getByText('Thử lại cùng nội dung', { exact: true })).toHaveCount(1);
+  expect(submitted[0]!.requestId).toMatch(/^[a-f0-9]{36}$/);
+  expect(submitted[1]).toEqual(submitted[0]);
+  await input.fill('Thử lại cùng nội dung');
+  await send.click();
+  await expect(input).toHaveValue('');
+  await expect(post.getByText('Thử lại cùng nội dung', { exact: true })).toHaveCount(2);
+  expect(submitted[2]!.requestId).not.toEqual(submitted[0]!.requestId);
+  await input.fill('Nội dung trước khi sửa');
+  await send.click();
+  await expect(post.getByRole('alert')).toContainText('Chưa gửi được bình luận');
+  await input.fill('Nội dung sau khi sửa');
+  await send.click();
+  await expect(input).toHaveValue('');
+  await expect(post.getByText('Nội dung sau khi sửa', { exact: true })).toHaveCount(1);
+  expect(submitted[4]!.requestId).not.toEqual(submitted[3]!.requestId);
 });

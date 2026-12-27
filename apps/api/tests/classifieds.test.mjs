@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { classifiedMentions, classifiedReaction, classifiedReactionCounts, classifiedImageLink, verifyClassifiedImageLink, MAX_CLASSIFIED_IMAGES, classifiedDraft, classifiedCommentBody, classifiedCommentParent, classifiedThreadRoot, CLASSIFIED_DETAIL, CLASSIFIED_TYPES, classifiedExpiry, classifiedMutationVersion, classifiedReason, classifiedRequestId, isClassifiedActive, classifiedStatus, classifiedLimitReached, MAX_ACTIVE_CLASSIFIEDS, removedByManagement } from '../src/classifieds-domain.ts';
+import { classifiedMentions, classifiedReaction, classifiedReactionCounts, classifiedImageLink, verifyClassifiedImageLink, MAX_CLASSIFIED_IMAGES, classifiedDraft, classifiedCommentBody, classifiedCommentRequestId, classifiedCommentParent, classifiedThreadRoot, CLASSIFIED_DETAIL, CLASSIFIED_TYPES, classifiedExpiry, classifiedMutationVersion, classifiedReason, classifiedRequestId, isClassifiedActive, classifiedStatus, classifiedLimitReached, MAX_ACTIVE_CLASSIFIEDS, removedByManagement } from '../src/classifieds-domain.ts';
 
 const draft = { type: 'Cần bán', title: ' Bàn phím ', body: ' Còn mới ', contact: ' Hà - tầng 3 ', detail: ' 150.000đ ' };
 const key = 'request_1234567890123456789012';
@@ -63,6 +63,11 @@ test('board has the eight categories and accepts every one of them', () => {
 });
 test('comment text is trimmed, bounded and accepts nothing else', () => {
   assert.equal(classifiedCommentBody({ body: '  Mình lấy nhé  ' }), 'Mình lấy nhé');
+  assert.equal(classifiedCommentBody({ body: 'ok', requestId: key }), 'ok');
+  assert.equal(classifiedCommentRequestId({ body: 'ok' }), undefined);
+  assert.equal(classifiedCommentRequestId({ body: 'ok', requestId: key }), key);
+  for (const requestId of [null, '', 'short', 'x'.repeat(65), 'a'.repeat(24)+' %', {}])
+    assert.throws(() => classifiedCommentRequestId({ body: 'ok', requestId }));
   for (const bad of [{ body: ' ' }, { body: 'a'.repeat(301) }, { body: 'a\0b' }, { body: 'ok', authorId: 'fake' }, {}, null])
     assert.throws(() => classifiedCommentBody(bad));
 });

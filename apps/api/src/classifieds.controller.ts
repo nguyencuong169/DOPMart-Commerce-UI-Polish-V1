@@ -8,7 +8,7 @@ import { digest } from './security';
 import { RequireRoles, StaffGuard } from './auth';
 import { publishCustomerInbox } from './notification-events';
 import { CLASSIFIED_IMAGE_MAX_BYTES, ClassifiedImageStorage } from './classified-image-storage';
-import { CLASSIFIED_REMOVED_ACTION, CLASSIFIED_RESTORED_ACTION, classifiedReaction, classifiedReactionCounts, classifiedMentions, classifiedMentionRefs, MAX_ACTIVE_CLASSIFIEDS, classifiedLimitReached, classifiedDraft, classifiedExpiry, classifiedStatus, removedByManagement, classifiedMutationVersion, classifiedReason, classifiedRequestId, isClassifiedActive, classifiedCommentBody, classifiedCommentParent, classifiedThreadRoot, MAX_COMMENTS_PER_AUTHOR, MAX_CLASSIFIED_IMAGES, classifiedImageLink, verifyClassifiedImageLink } from './classifieds-domain';
+import { CLASSIFIED_REMOVED_ACTION, CLASSIFIED_RESTORED_ACTION, classifiedReaction, classifiedReactionCounts, classifiedMentions, classifiedMentionRefs, MAX_ACTIVE_CLASSIFIEDS, classifiedLimitReached, classifiedDraft, classifiedExpiry, classifiedStatus, removedByManagement, classifiedMutationVersion, classifiedReason, classifiedRequestId, isClassifiedActive, classifiedCommentBody, classifiedCommentRequestId, classifiedCommentParent, classifiedThreadRoot, MAX_COMMENTS_PER_AUTHOR, MAX_CLASSIFIED_IMAGES, classifiedImageLink, verifyClassifiedImageLink } from './classifieds-domain';
 
 /** The office board is small; cap each list so one noisy week cannot make the feed heavy. */
 const FEED_LIMIT = 150;
@@ -316,10 +316,28 @@ export class ClassifiedsController {
 
   @Post(':id/comments')
   async comment(@Headers('authorization') header: string, @Param('id') postId: string, @Body() body: unknown) {
-    const authorId = await this.actor(header), text = read(() => classifiedCommentBody(body)), parentId = read(() => classifiedCommentParent(body)), refs = read(() => classifiedMentionRefs(body)), now = new Date();
+    const authorId = await this.actor(header), text = read(() => classifiedCommentBody(body)), parentId = read(() => classifiedCommentParent(body)), refs = read(() => classifiedMentionRefs(body)), requestId = read(() => classifiedCommentRequestId(body)), now = new Date();
+    // Reserve a comment-ID namespace for keyed submissions. The owner/post/key prefix
+    // identifies the operation, while the suffix fingerprints its exact normalized intent
+    // (including the original reply target and selected mentions). Both fit the existing
+    // 64-character parent-ID contract without a schema migration.
+    const prefix = requestId ? 'c-' + digest(JSON.stringify(['classified-comment-v1', authorId, postId, requestId])).slice(0, 30) + '-' : undefined;
+    const commentId = prefix ? prefix + digest(JSON.stringify([text, parentId, [...refs].sort()])).slice(0, 31) : undefined;
     return this.db.$transaction(async tx => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'classified-comment:' + authorId}))`;
       const post = await this.visiblePost(tx, postId, authorId, now);
+      if (prefix) {
+        // The same per-author transaction lock protects lookup, insert and notification fan-out.
+        // Include soft-deleted comments so a retry cannot resurrect one.
+        const prior = await tx.classifiedComment.findFirst({
+          where: { postId, authorId, id: { startsWith: prefix } }, select: { ...commentSelect(authorId), deletedAt: true },
+        });
+        if (prior) {
+          if (prior.id !== commentId) throw new ConflictException({ code: 'CLASSIFIED_COMMENT_REQUEST_CONFLICT', message: 'Mã gửi đã được dùng cho một bình luận khác.' });
+          if (prior.deletedAt) throw new ConflictException({ code: 'CLASSIFIED_COMMENT_REMOVED', message: 'Bình luận đã được gửi nhưng sau đó bị xóa.' });
+          return commentView(prior, authorId);
+        }
+      }
       // A reply must answer a live comment of this same post; deeper replies flatten under the thread's first comment.
       let root: string | null = null, answered: { authorId: string } | null = null;
       if (parentId) {
@@ -330,7 +348,7 @@ export class ClassifiedsController {
       }
       const mine = await tx.classifiedComment.count({ where: { postId, authorId, deletedAt: null } });
       if (mine >= MAX_COMMENTS_PER_AUTHOR) throw new HttpException('Bạn đã bình luận nhiều lần trong tin này.', HttpStatus.TOO_MANY_REQUESTS);
-      const row = await tx.classifiedComment.create({ data: { postId, authorId, body: text, parentId: root, createdAt: now }, select: commentSelect(authorId) });
+      const row = await tx.classifiedComment.create({ data: { ...(commentId ? { id: commentId } : {}), postId, authorId, body: text, parentId: root, createdAt: now }, select: commentSelect(authorId) });
       // Tell the person being answered, then the poster, once each and never about their own replies.
       const notify: { customerId: string; kind: string; title: string }[] = [];
       if (answered && answered.authorId !== authorId) notify.push({ customerId: answered.authorId, kind: 'classified_reply', title: `${row.author.name} trả lời bình luận của bạn` });
