@@ -392,6 +392,9 @@ function stepNeedsConfirmation(status: string): status is ConfirmableStep {
 function mayHaveWritten(err: unknown) {
   return !(err instanceof AdminRequestError) || err.status === 408 || err.status >= 500;
 }
+function orderScope(order: Order) {
+  return order.partialFulfillment ? "phần DOP Mart của đơn" : "đơn";
+}
 async function reconcileOrderWrite(id: string, targetStatus: string) {
   // A timeout can occur after the transaction commits. Read state; never send PATCH again.
   conflictNotice.value = "Mất phản hồi từ máy chủ. Đang đối chiếu lại trạng thái đơn…";
@@ -412,9 +415,9 @@ async function reconcileOrderWrite(id: string, targetStatus: string) {
     conflictNotice.value = "Chưa xác minh được kết quả. Chọn Làm mới trước khi thao tác tiếp; hệ thống không gửi lại lệnh.";
   } else if (actual.status === targetStatus) {
     conflictNotice.value = "";
-    actionNotice.value = { id, text: `Đã đối chiếu: đơn ${id} đang ở trạng thái ${statusLabels[actual.status]?.label || actual.status}.` };
+    actionNotice.value = { id, text: `Đã đối chiếu: ${orderScope(actual)} ${id} đang ở trạng thái ${statusLabels[actual.status]?.label || actual.status}.` };
   } else {
-    conflictNotice.value = `Đã tải lại đơn ${id}: ${statusLabels[actual.status]?.label || actual.status}. Trạng thái chưa khớp thao tác vừa chọn; hãy kiểm tra trước khi thử lại.`;
+    conflictNotice.value = `Đã tải lại ${orderScope(actual)} ${id}: ${statusLabels[actual.status]?.label || actual.status}. Trạng thái chưa khớp thao tác vừa chọn; hãy kiểm tra trước khi thử lại.`;
   }
 }
 async function change(order: Order, status: string, event: MouseEvent) {
@@ -446,7 +449,7 @@ async function change(order: Order, status: string, event: MouseEvent) {
   try {
     await adminRequest("/orders/" + encodeURIComponent(id), "PATCH", { status, expectedStatus });
     await load();
-    actionNotice.value = { id, text: `Đã cập nhật ${order.partialFulfillment ? "phần DOP Mart của đơn" : "đơn"} ${id}: ${statusLabels[status].label}.` };
+    actionNotice.value = { id, text: `Đã cập nhật ${orderScope(order)} ${id}: ${statusLabels[status].label}.` };
   } catch (err) {
     if (err instanceof AdminRequestError && err.status === 409 && err.code === "ORDER_STATE_CHANGED") {
       const refreshed = await load();

@@ -83,6 +83,10 @@ try {
   assert.deepEqual(pos.items.map(i=>i.productId),['sku-04990']);
   assert.equal(pos.total,63630);
   assert.equal(pos.status,'completed');
+  assert.equal(pos.partialFulfillment,true);
+  const remaining=(await api('/seller/orders','GET',undefined,owner)).find(p=>p.id===part);
+  assert.equal(remaining.status,'pending');
+  assert.equal(remaining.total,36000);
   const from=new Date(Date.now()-3600000).toISOString(),to=new Date(Date.now()+3600000).toISOString();
   const window=new URLSearchParams({from,to,format:'workbook-data'});
   const dopFinance=await api('/admin/reports/revenue?'+window,'GET',undefined,staff);
