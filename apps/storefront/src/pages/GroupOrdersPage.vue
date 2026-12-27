@@ -12,6 +12,7 @@ import { createGroupWithRecovery, pendingGroupCreate } from '../utils/groupCreat
 import '@storefront-group-studio.css';
 import { activeGroup,groupHistory,refreshGroupHistory,refreshGroup,restoreGroup,shoppingMode,setShoppingMode,canAddGroup } from '../stores/groupShopping';
 import { formatMoney } from '../utils/formatMoney';
+import { nonCancelledSellerTotal } from '../utils/v1SellerDisplay';
 import * as customer from '../services/customer';
 import { actions } from '../runtime/storefront';
 import { groupCreateNotice, groupStageEntry, isGroupFinished, parseGroupInvite, type CreatedGroup } from '../utils/groupLifecycle';
@@ -35,7 +36,8 @@ watch(customer.checkoutOwner,restorePending,{immediate:true});
 const invite=ref('');
 const inviteError=ref('');
 const inviteInput=ref<HTMLInputElement>();
-const current=computed(()=>signedIn.value&&activeGroup.value&&!isGroupFinished(activeGroup.value)?activeGroup.value:null);
+const current=computed(()=>signedIn.value&&activeGroup.value&&!isGroupFinished(activeGroup.value)&&
+  (v2||!groupHistory.value.some(g=>g.id===activeGroup.value?.id&&isGroupFinished(g)))?activeGroup.value:null);
 const closingTime=new Intl.DateTimeFormat('vi-VN',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Ho_Chi_Minh'});
 const currentNote=computed(()=>{
   const group=current.value;
@@ -83,27 +85,45 @@ type ActiveRoom = {
 };
 const rooms = ref<ActiveRoom[]>([]);
 const roomsError = ref(false);
-const otherRooms = computed(() => rooms.value.filter(room => room.id !== current.value?.id));
-const history = computed(() => groupHistory.value.filter(g =>
-  (__STOREFRONT_DESIGN__ !== 'v2' || g.isOwner) && g.status === 'ORDERED' && g.id !== activeGroup.value?.id &&
-  !otherRooms.value.some(room => room.id === g.id)
-));
+const historyError = ref(false);
+const finishedIds = computed(() => new Set(groupHistory.value.filter(isGroupFinished).map(g=>g.id)));
+const otherRooms = computed(() => signedIn.value ? rooms.value.filter(room =>
+  room.id !== current.value?.id && !finishedIds.value.has(room.id)) : []);
+const history = computed(() => signedIn.value ? groupHistory.value.filter(g =>
+  (__STOREFRONT_DESIGN__ !== 'v2' || g.isOwner) && g.status === 'ORDERED' &&
+  (v2 ? g.id !== activeGroup.value?.id : finishedIds.value.has(g.id))
+) : []);
+const historyRows = computed(() => history.value.map(group=>{
+  const order=group.order;
+  const remaining=order?.status!=='cancelled'?nonCancelledSellerTotal(order?.sellerOrders):null;
+  const amountLabel=order?.status==='cancelled'?'Giá trị trước khi hủy'
+    :remaining!==null?'Tổng phần đơn không hủy':order?.sellerOrders?.some(part=>part.status==='cancelled')?'Tổng lúc đặt':'';
+  return {...group,displayTotal:remaining??order?.total,amountLabel};
+}));
+let loadSequence=0;
 async function loadGroups() {
+  const sequence=++loadSequence,session=customer.sessionRevision();
   loading.value = true;
-  roomsError.value = false;
-  try {
-    const [active] = await Promise.all([
-      !v2 && signedIn.value ? customer.request<ActiveRoom[]>('/commerce/group-orders/active') : [],
-      refreshGroupHistory(), activeGroup.value ? refreshGroup() : restoreGroup(),
-    ]);
-    rooms.value = active;
-  } catch {
-    roomsError.value = true;
-  } finally {
-    loading.value = false;
-  }
+  roomsError.value = historyError.value = false;
+  if(!signedIn.value){rooms.value=[];loading.value=false;return;}
+  const [active, histories] = await Promise.allSettled([
+    !v2 ? customer.request<ActiveRoom[]>('/commerce/group-orders/active') : Promise.resolve([]),
+    refreshGroupHistory(), activeGroup.value ? refreshGroup() : restoreGroup(),
+  ]);
+  if(sequence!==loadSequence||session!==customer.sessionRevision()||!signedIn.value)return;
+  if(active.status==='fulfilled')rooms.value=active.value;
+  else roomsError.value=true;
+  historyError.value=histories.status==='rejected'||!histories.value;
+  loading.value=false;
 }
 onMounted(loadGroups);
+watch(signedIn,()=>{if(!v2){rooms.value=[];void loadGroups();}});
+watch(()=>activeGroup.value?.id,(id,previous)=>{
+  if(!v2&&previous&&!id&&signedIn.value){
+    rooms.value=rooms.value.filter(room=>room.id!==previous);
+    void loadGroups();
+  }
+});
 const labels:Record<string,string>={pending:v2?"Chờ duyệt":normalizeOrderStatus("pending").label,confirmed:'Đã xác nhận',shipping:'Đang giao',completed:'Đã giao',cancelled:'Đã hủy'};
 </script>
 
@@ -238,12 +258,12 @@ const labels:Record<string,string>={pending:v2?"Chờ duyệt":normalizeOrderSta
           <ArrowRight :size="18" aria-hidden="true" />
         </RouterLink>
       </section>
-      <EmptyState v-if="roomsError" variant="error" title="Chưa tải được danh sách nhóm"
+      <EmptyState v-if="roomsError||historyError" variant="error" title="Chưa tải được danh sách nhóm"
         message="Kiểm tra kết nối và thử lại." action-label="Thử lại" @action="loadGroups" />
       <p v-else-if="loading" class="purchase-panel" role="status">Đang tải nhóm…</p>
-      <template v-else-if="!current">
+      <template v-if="!loading && !roomsError && !current">
         <CartGroupEntry group-hub />
-        <EmptyState v-if="!history.length && !otherRooms.length" class="purchase-panel v1-group-empty" heading-level="h2" icon="cart"
+        <EmptyState v-if="!historyError && !history.length && !otherRooms.length" class="purchase-panel v1-group-empty" heading-level="h2" icon="cart"
           :title="signedIn ? 'Chưa có nhóm đang hoạt động' : 'Bạn chưa đăng nhập'"
           :message="signedIn ? 'Tạo nhóm hoặc dùng mã mời ở trên để bắt đầu.' : 'Đăng nhập để xem nhóm và lịch sử đặt hàng của bạn.'">
           <template v-if="!signedIn" #actions>
@@ -254,10 +274,10 @@ const labels:Record<string,string>={pending:v2?"Chờ duyệt":normalizeOrderSta
 
       <section v-if="history.length" class="purchase-panel v1-group-panel" aria-labelledby="group-history-title">
         <div class="purchase-panel-heading"><h2 id="group-history-title">Lịch sử đơn nhóm</h2></div>
-        <RouterLink v-for="g in history" :key="g.id" :to="{name:'group-order',params:{code:g.inviteCode}}" class="v1-group-list-row">
+        <RouterLink v-for="g in historyRows" :key="g.id" :to="{name:'group-order',params:{code:g.inviteCode}}" class="v1-group-list-row">
           <UsersRound class="v1-group-icon" :size="21" aria-hidden="true"/>
-          <span class="v1-group-list-copy"><strong>{{g.name}}</strong><small>{{labels[g.order?.status??'']||'Đã đặt hàng'}} · {{g.isOwner?'Trưởng nhóm':'Thành viên'}}</small></span>
-          <strong v-if="g.order" class="v1-group-total">{{formatMoney(g.order.total)}}</strong><ArrowRight :size="18" aria-hidden="true"/>
+          <span class="v1-group-list-copy"><strong>{{g.name}}</strong><small>{{labels[g.order?.status??'']||'Đã đặt hàng'}} · {{g.isOwner?'Trưởng nhóm':'Thành viên'}}<template v-if="g.amountLabel"> · {{g.amountLabel}}</template></small></span>
+          <strong v-if="g.displayTotal!==undefined" class="v1-group-total">{{formatMoney(g.displayTotal)}}</strong><ArrowRight :size="18" aria-hidden="true"/>
         </RouterLink>
       </section>
     </div>

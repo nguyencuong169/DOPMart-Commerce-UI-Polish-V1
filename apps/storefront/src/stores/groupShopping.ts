@@ -5,10 +5,20 @@ import type { CartItem } from '../types';
 import { groupBrowseLabel, isGroupFinished } from '../utils/groupLifecycle';
 
 type Snapshot = { isOwner?:boolean; order?:{status:string}|null; id:string; inviteCode:string; name:string; status:string; expiresAt:string; isMember:boolean; revision?:number; members:{isMe?:boolean;readyAt?:string|null;items:{productId:string;unitId?:string;quantity:number;product?:{price:number;unit:string;inventory?:{quantity:number}}}[]}[] };
-type GroupHistory = {id:string;inviteCode:string;name:string;status:string;expiresAt:string;isOwner:boolean;order?:{status:string;total:number}|null};
+type GroupHistory = {id:string;inviteCode:string;name:string;status:string;expiresAt:string;isOwner:boolean;order?:{status:string;total:number;sellerOrders?:{status:string;total:number}[]}|null};
 export const groupHistory=ref<GroupHistory[]>([]);
 export const groupMenuVisible=computed(()=>!!activeGroup.value&&!isGroupFinished(activeGroup.value));
-export async function refreshGroupHistory(){if(!customer.connected.value)return;try{const rows=await customer.request<GroupHistory[]>('/commerce/group-orders');if(customer.connected.value)groupHistory.value=rows;}catch{}}
+let historySequence=0,appliedHistorySequence=0;
+export async function refreshGroupHistory():Promise<boolean>{
+ if(!customer.connected.value)return false;
+ const session=customer.sessionRevision(),sequence=++historySequence;
+ try{
+  const rows=await customer.request<GroupHistory[]>('/commerce/group-orders');
+  if(!customer.connected.value||session!==customer.sessionRevision())return false;
+  if(sequence>appliedHistorySequence){groupHistory.value=rows;appliedHistorySequence=sequence;}
+  return true;
+ }catch{return false;}
+}
 const key='dop_group_shopping_v1';
 export const activeGroup=ref<Snapshot|null>(null);
 function persistedTarget(): {code?:string;mode?:string;target?:string} {

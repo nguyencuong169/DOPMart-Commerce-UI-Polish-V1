@@ -1136,7 +1136,7 @@ export class CommerceController {
         ownerId:true,
         status: true,
         expiresAt: true,
-        order: { select: { id:true,status: true, total: true } },
+        order: { select: { id:true,status: true, total: true, sellerOrders:{select:{status:true,total:true}} } },
       },
       orderBy: [{ closedAt: "desc" }, { id: "desc" }],
     });
