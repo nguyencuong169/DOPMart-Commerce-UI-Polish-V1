@@ -1,9 +1,9 @@
-# Graph Report - dop-pdp-audit  (2026-12-27)
+# Graph Report - dop-next-graphwork  (2026-12-27)
 
 ## Corpus Check
-- 1343 files · ~1,236,949 words
+- 1343 files · ~1,237,381 words
 - Verdict: corpus is large enough that graph structure adds value.
-- Unclassified: 103 file(s) not represented in the graph (top: .csv 39, .woff2 39, (none) 7)
+- Unclassified: 104 file(s) not represented in the graph (top: .csv 39, .woff2 39, (none) 8)
 
 ## Summary
 - 13200 nodes · 28864 edges · 423 communities (346 shown, 77 thin omitted)
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `df926354`
+- Built from commit: `9af4488d`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -1840,7 +1840,7 @@ Nodes (4): base(), combo(), products, promotions
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `document()` connect `sellerConsole.test.ts` to `index-aiVaTCEW.js`, `api/src/main.ts`?**
-  _High betweenness centrality (0.079) - this node is a cross-community bridge._
+  _High betweenness centrality (0.086) - this node is a cross-community bridge._
 - **Are the 13 inferred relationships involving `startStorefront()` (e.g. with `addedToCart()` and `adSessionChanged()`) actually correct?**
   _`startStorefront()` has 13 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `RFC-4122`, `DOP_GROUP_CART_API`, `DOP_GROUP_CART_FIXTURE` to the rest of the system?**

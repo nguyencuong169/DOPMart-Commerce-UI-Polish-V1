@@ -22,7 +22,8 @@ const subtotal=members.reduce((sum,m)=>sum+m.subtotal,0),total=subtotal-15000;
 const orderItems=members.flatMap(m=>m.items.map(i=>({id:i.groupItemId,productId:i.productId,productNameAtSale:i.productName,unitName:i.unitName,unitId:i.unitId,unitPrice:i.unitPrice,unitMultiplier:i.unitMultiplier,quantity:i.quantity,sellerOrderId:i.sellerOrderId})));
 const order = {id:'QA-GROUP-200',createdAt:'2026-12-24T02:00:00Z',status:'confirmed',total,subtotal,shippingFee:0,merchandiseDiscount:15000,shippingDiscount:0,discount:15000,payment:'cod',recipient:'Thanh',address:'Văn phòng DOP',phone:'0900000000',items:orderItems,combos:[],sellerOrders:[]};
 async function fixture(page:Page,viewer=1,legacy=false,mode:'normal'|'legacy-partial'|'combo'|'mixed-cancelled'|'uneven'|'many-items'='normal',limit=members.length){
-  const participants=members.slice(0,limit).map((member,index)=>{
+  const sixth={...members[4]!,memberId:'member-5',customerId:'customer-5',customerName:'Nguyễn Thị Minh Anh kiểm thử',items:members[4]!.items.map(item=>({...item,groupItemId:'m5-item0'}))};
+  const participants=[...members,sixth].slice(0,limit).map((member,index)=>{
     if(mode==='many-items'&&index===viewer){
       const items=Array.from({length:9},(_,j)=>({...member.items[j%member.items.length]!,groupItemId:`many-item-${j}`,unitId:`fixture-unit-${j}`}));
       return {...member,items,subtotal:items.reduce((sum,item)=>sum+item.unitPrice*item.quantity,0)};
@@ -418,3 +419,35 @@ for(const width of [320,390,768,1440,1920,2560]){
     }
   });
 }
+
+
+for(const width of [320,390,1440])test('V1 six-member allocation stays attributable and reachable '+width,async({page})=>{
+  await page.setViewportSize({width,height:width<700?844:900});
+  await fixture(page,5,false,'many-items',6);
+  await page.goto('/group-order/qa-group?ui=v1');
+  const panel=page.getByTestId('group-member-allocations');
+  const cards=panel.getByRole('article');
+  await expect(cards).toHaveCount(6);
+  const own=cards.first();
+  await expect(own).toHaveAttribute('aria-label','Phần hàng của Nguyễn Thị Minh Anh kiểm thử');
+  await expect(own).toContainText('Bạn');
+  await expect(own.getByRole('button',{name:/Nguyễn Thị Minh Anh kiểm thử/})).toHaveAttribute('aria-expanded','true');
+  await expect(own.locator('.gma-v1-item')).toHaveCount(9);
+  const track=own.locator('.dop-carousel-track');
+  expect(await track.evaluate(el=>el.scrollWidth>el.clientWidth)).toBe(true);
+  await track.evaluate(el=>el.scrollLeft=el.scrollWidth-el.clientWidth);
+  await expect.poll(()=>track.evaluate(el=>el.scrollLeft)).toBeGreaterThan(0);
+  for(const card of (await cards.all()).slice(1)){
+    const toggle=card.getByRole('button').first();
+    await expect(toggle).toHaveAttribute('aria-expanded','false');
+    await toggle.focus();
+    await page.keyboard.press('Enter');
+    await expect(toggle).toHaveAttribute('aria-expanded','true');
+    await expect(toggle).toBeFocused();
+    await expect(card.locator('.gma-v1-equation').first()).toBeVisible();
+    expect(await toggle.evaluate(el=>el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+  }
+  await expect(own.getByRole('button',{name:/Nguyễn Thị Minh Anh kiểm thử/})).toHaveAttribute('aria-expanded','true');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  await panel.screenshot({path:test.info().outputPath('six-members.png')});
+});
