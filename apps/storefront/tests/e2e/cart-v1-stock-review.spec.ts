@@ -151,3 +151,35 @@ test('keyboard focus stays on the quantity control after server acknowledgement'
   await expect(group).toBeFocused();
   expect(account.writes).toEqual([3, 4]);
 });
+
+test('guest cart uses the current price, and reconnect reviews a removed sale unit', async ({ page, context }) => {
+  let listed = { ...product, units: [single, {...pack,price:72000}], inventory: {quantity:12,availableQuantity:12} };
+  await context.route('**/api/**', route => route.fulfill({json:new URL(route.request().url()).pathname==='/api/products'?[listed]:[]}));
+  await seedGuest(page,[guestLine(pack,1,2)]);
+  await page.goto('/cart?ui=v1');
+  await expect(page.locator('.purchase-rail-amount')).toContainText('72.000đ');
+  listed={...listed,units:[single,{...pack,price:72000,name:'Lốc 10 lon',multiplier:10}]};
+  await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+  const updated=page.locator('.cart25-row').filter({hasText:'Lốc 10 lon'});
+  await expect(updated).toBeVisible();
+  await expect(updated.getByRole('button',{name:/^Tăng/})).toBeDisabled();
+  listed={...listed,units:[single]};
+  await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+  await expect(page.getByRole('region',{name:'Sản phẩm không khả dụng'})).toContainText(product.name);
+  await expect(pay(page)).toHaveCount(0);
+  expect(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)||'[]')[0].qty,basketKey)).toBe(1);
+});
+
+test('undo restores the original unchecked guest selection', async ({page,context}) => {
+  await mockCart(context,12);
+  await seedGuest(page,[{...guestLine(single,2,12),checked:false},guestLine(pack,1,2)]);
+  await page.goto('/cart?ui=v1');
+  const row=page.locator('.cart25-row').filter({hasText:single.name});
+  await expect(row.getByRole('checkbox')).not.toBeChecked();
+  await row.getByRole('button',{name:/^Xóa/}).click();
+  await expect(row).toHaveCount(0);
+  await page.getByRole('button',{name:'Hoàn tác'}).click();
+  await expect(row).toHaveCount(1);
+  await expect(row.getByRole('checkbox')).not.toBeChecked();
+  await expect(page.locator('.purchase-rail-amount')).toContainText('70.000đ');
+});

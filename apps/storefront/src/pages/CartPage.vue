@@ -4,7 +4,7 @@ import { stageTone } from '@storefront-pack-tone';
 import BreadcrumbTrail from "../components/common/BreadcrumbTrail.vue";
 import EmptyState from "../components/common/EmptyState.vue";
 import PurchasePageHeader from "../components/common/PurchasePageHeader.vue";
-import { computed, nextTick, ref, onMounted, watch } from "vue";
+import { computed, nextTick, ref, onMounted, onUnmounted, watch } from "vue";
 import { RouterLink } from "vue-router";
 import {
   ArrowLeft,
@@ -23,6 +23,7 @@ import { notify } from "../stores/feedback";
 import {
   products,
   loadProducts,
+  refreshProducts,
   loading as catalogLoading,
   error as catalogError,
 } from "../stores/catalog";
@@ -153,7 +154,21 @@ const cartSuggestions = computed(() =>
     },
   ),
 );
-void loadProducts();
+const refreshGuestCatalog = () => {
+  if (usesLiveGuestStock() && commerce.cart.length) void refreshProducts();
+};
+if (usesLiveGuestStock() && commerce.cart.length) refreshGuestCatalog();
+else void loadProducts();
+if (!v2) {
+  onMounted(() => {
+    window.addEventListener("focus", refreshGuestCatalog);
+    window.addEventListener("online", refreshGuestCatalog);
+  });
+  onUnmounted(() => {
+    window.removeEventListener("focus", refreshGuestCatalog);
+    window.removeEventListener("online", refreshGuestCatalog);
+  });
+}
 function itemOldPrice(item: { unitId?: string; product: { oldPrice?: number | null; units?: { id: string; oldPrice?: number | null }[] } }): number | null {
   if (item.unitId) {
     const unit = item.product.units?.find((u) => u.id === item.unitId);
@@ -250,7 +265,7 @@ async function removeLines(ids: string[]) {
   pending.value = true;
   const session = personalCartSession();
   const snapshot = commerce.cart.filter((line) => ids.includes(line.id))
-    .map((line) => ({ id: line.id, productId: line.productId || line.id.split(":")[0], unitId: line.unitId || "", qty: line.qty }));
+    .map((line) => ({ id: line.id, productId: line.productId || line.id.split(":")[0], unitId: line.unitId || "", qty: line.qty, checked: line.checked !== false }));
   try {
     for (const id of ids) {
       if (personalCartSession() !== session || personalCartStatus.value !== "ready") break;
@@ -272,6 +287,10 @@ async function removeLines(ids: string[]) {
         if (personalCartSession() !== session || personalCartStatus.value !== "ready") return;
         const ok = await actions.addToCart(line.productId, line.qty, line.unitId);
         restored = restored && ok;
+        if (!v2 && ok && personalCartSession() === session) {
+          const item = commerce.cart.find(item => item.id === line.id);
+          if (item && (item.checked !== false) !== line.checked) actions.toggleCartItemCheck(item.id);
+        }
       }
       if (personalCartSession() !== session) return;
       if (restored && personalCartStatus.value === "ready") notify("Đã hoàn tác", "success");
@@ -524,7 +543,7 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id));
               </h2>
               <p v-if="!v2">Giữ nguyên số lượng đã chọn. Bỏ chọn hoặc xóa món không khả dụng để thanh toán các món khác.</p>
               <p v-else>Không tính vào đơn hàng hoặc giỏ nhóm. Bạn có thể giữ hoặc xóa các món này.</p>
-              <button v-if="!v2 && customer.connected.value" type="button" class="purchase-text-link" :disabled="busy" @click="retryPersonalCart">Kiểm tra lại tồn kho</button>
+              <button v-if="!v2" type="button" class="purchase-text-link" :disabled="busy || catalogLoading" @click="customer.connected.value ? retryPersonalCart() : refreshGuestCatalog()">Kiểm tra lại tồn kho</button>
             </div>
             <div
               v-for="item in unavailable"

@@ -48,3 +48,25 @@ describe('shared inventory across sale units', () => {
     expect(calculateCartTotals([{...pack, checked: false}, singles], LIST, null).sharedStockConflict).toBeUndefined();
   });
 });
+
+describe('V1 guest basket uses current sale-unit data', () => {
+  const unit = {id:'pack',productId:p.id,name:'Lốc 6 lon',multiplier:6,price:72000,oldPrice:75000,imagePath:null,isDefault:false,sortOrder:1};
+  const pack = {...item,id:p.id+':pack',productId:p.id,unitId:'pack',unitMultiplier:6,unitName:'Lốc 6 lon',unitPrice:70000,qty:1};
+  it('updates the guest unit price from the catalog, not the saved price', () => {
+    const result=calculateCartTotals([pack],[{...p,units:[unit]}],null,true);
+    expect(result.subtotal).toBe(72000);
+    expect(result.enriched[0].unitPrice).toBe(72000);
+    expect(calculateCartTotals([pack],[{...p,units:[unit]}],null).subtotal).toBe(70000);
+  });
+  it('uses the latest guest unit name and multiplier for inventory review', () => {
+    const product={...p,units:[{...unit,name:'Lốc 10 lon',multiplier:10}],inventory:{quantity:9}};
+    expect(calculateCartTotals([pack],[product],null,true).enriched).toEqual([]);
+    const row=calculateCartTotals([pack],[{...product,inventory:{quantity:20}}],null,true).enriched[0];
+    expect(row).toMatchObject({unitName:'Lốc 10 lon',unitMultiplier:10,stock:2});
+  });
+  it('does not silently convert a deleted guest sale unit to another unit', () => {
+    const result=calculateCartTotals([pack],[{...p,units:[]}],null,true);
+    expect(result.enriched).toEqual([]);
+    expect(result.subtotal).toBe(0);
+  });
+});

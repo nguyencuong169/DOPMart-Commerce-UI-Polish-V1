@@ -200,7 +200,8 @@ async function addToCart(id:string,qty=1,unitId=''){
   const otherLinesBase = commerce.cart.reduce((sum, item) => {
     const prodId = item.productId || item.id.split(':')[0];
     if (prodId === id && (item.unitId||'') !== effectiveUnitId) {
-      const m = item.unitMultiplier || (item.unitId ? p.units?.find(u => u.id === item.unitId)?.multiplier : 1) || 1;
+      const currentMultiplier = item.unitId ? p.units?.find(u => u.id === item.unitId)?.multiplier : undefined;
+      const m = (usesLiveGuestStock() && currentMultiplier) || item.unitMultiplier || currentMultiplier || 1;
       return sum + item.qty * m;
     }
     return sum;
@@ -249,9 +250,9 @@ async function changeCart(lineKey:string,delta:number){
   const unitId = item.unitId || '';
   if(customer.remote&&customer.connected.value){await remoteMutation(prodId,delta,false,unitId);return;}
   const p=product(prodId);
-  const mult=item.unitMultiplier||1;
-  const baseStock=p?(p.inventory?.availableQuantity??p.inventory?.quantity??item.stock*mult):item.stock*mult;
   const useLiveStock=usesLiveGuestStock() && p?.inventory!==undefined;
+  const mult=(useLiveStock && p?.units?.find(u=>u.id===unitId)?.multiplier)||item.unitMultiplier||1;
+  const baseStock=p?(p.inventory?.availableQuantity??p.inventory?.quantity??item.stock*mult):item.stock*mult;
   const maxStock=useLiveStock ? stockLimit(p!,mult) : Math.floor(baseStock/mult);
   const next=item.qty+delta;
   // Decreasing a stale basket is an explicit edit, not stock reconciliation.
