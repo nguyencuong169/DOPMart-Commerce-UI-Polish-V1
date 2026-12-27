@@ -324,7 +324,7 @@ async function navigateSuggestions(event:KeyboardEvent){
         <span class="commerce-search-submit-label">Tìm</span>
         <Search v-if="hasSaasHeader" class="commerce-search-submit-icon" :size="17" aria-hidden="true"/>
       </button>
-      <div v-if="showSuggestions" id="commerce28-search-suggestions" class="commerce-suggestions commerce28-search-results">
+      <div v-if="showSuggestions" id="commerce28-search-suggestions" class="commerce-suggestions commerce28-search-results" :class="{ 'v1-awning-popup': v1 }">
         <template v-if="v1">
           <div v-if="!query.trim()" class="v1-search-discovery">
             <div v-if="discovery.queries.length" class="v1-search-section">

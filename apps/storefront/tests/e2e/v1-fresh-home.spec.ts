@@ -24,6 +24,46 @@ test.beforeEach(async ({page}) => {
   await page.emulateMedia({reducedMotion: 'reduce'});
 });
 
+for (const width of [320, 390, 768, 1440]) {
+  test(`HOME-01 search keeps the thumbnail, details and quick add in one row at ${width}px`, async ({page}) => {
+    await page.setViewportSize({width, height: 844});
+    await page.route('**/api/products', route => route.fulfill({json: [
+      {...products[0], name: 'Lotte Xylitol chanh bạc hà hũ lớn'},
+      {...products[1], name: 'Lotte Xylitol Cool', inventory: {quantity: 0}},
+    ]}));
+    await page.goto('/?ui=v1');
+    if (width < 768) await page.getByRole('button', {name: 'Mở tìm kiếm sản phẩm'}).click();
+    await page.getByRole('searchbox').fill('lot');
+    const popup = page.locator('#commerce28-search-suggestions');
+    const rows = popup.locator('.v1-search-result-row');
+    await expect(rows).toHaveCount(2);
+    await page.evaluate(() => document.fonts.ready);
+
+    const row = rows.filter({hasText: 'chanh bạc hà'});
+    const add = row.getByRole('button', {name: /^\+ Thêm/});
+    const thumb = await row.locator('.v1-search-thumb').boundingBox();
+    const info = await row.locator('.v1-search-info').boundingBox();
+    const button = await add.boundingBox();
+    if (!thumb || !info || !button) throw new Error('Missing search result content');
+    expect(thumb.x + thumb.width).toBeLessThanOrEqual(info.x);
+    expect(info.x + info.width).toBeLessThanOrEqual(button.x);
+    expect(await row.evaluate(el => el.getBoundingClientRect().height)).toBeLessThanOrEqual(100);
+    expect(button.height).toBe(44);
+    await expect(popup.getByRole('button', {name: /Xem tất cả kết quả/})).toHaveCSS('height', '44px');
+    const actionColor = await row.locator('.v1-search-price').evaluate(el => getComputedStyle(el).color);
+    await expect(add).toHaveCSS('background-color', actionColor);
+    await expect(popup.getByRole('button', {name: /Thêm Lotte Xylitol Cool/})).toBeDisabled();
+    expect(await popup.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+
+    await add.click();
+    await expect(row.getByRole('button', {name: /^Đã thêm/})).toBeVisible();
+    await expect(page.locator('[aria-label^="Giỏ hàng, 1"]').first()).toBeAttached();
+    await expect(popup).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(popup).toBeHidden();
+  });
+}
+
 for (const width of [390, 1440]) {
   test(`V1 home keyboard focus follows cart controls at ${width}px`, async ({page}) => {
     await page.setViewportSize({width, height: 844});

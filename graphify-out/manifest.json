@@ -120,9 +120,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/components/SiteHeader.vue": {
-    "mtime": 1798386673.571192,
-    "seen": 1798388126.7226417,
-    "ast_hash": "363c5b9ed6c5f927993493119e23314f",
+    "mtime": 1798391170.6419542,
+    "seen": 1798391194.6846764,
+    "ast_hash": "b32164c8d037782d4a41c78a081f0615",
     "semantic_hash": ""
   },
   "apps/storefront/src/components/Toast.vue": {
@@ -7410,9 +7410,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/v1-fresh-home.spec.ts": {
-    "mtime": 1798386673.5751922,
-    "seen": 1798388126.7233665,
-    "ast_hash": "46da18251046fd3e7a4f2cbbc21d08ee",
+    "mtime": 1798391243.9139483,
+    "seen": 1798391255.4753237,
+    "ast_hash": "e141ef49fc2c93d99404b061f424e312",
     "semantic_hash": ""
   },
   "apps/storefront/tests/prepaid-notice-copy.test.ts": {
