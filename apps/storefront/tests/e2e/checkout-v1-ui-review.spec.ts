@@ -129,3 +129,40 @@ test('saved addresses can retry without overwriting the manual delivery draft', 
   await expect(retry).toHaveCount(0);
   expect(state.addressReads).toBe(2);
 });
+
+for (const change of ['quantity','price'] as const) test('V1 blocks same-total stale cart '+change+' until the refreshed lines are reviewed',async({page})=>{
+  const other={...product,id:'other-item',name:'Món khác QA'};
+  const makeRows=(changed:boolean)=>[product,other].map((p,i)=>({
+    productId:p.id,unitPrice:changed&&change==='price'?(i===0?30000:20000):25000,
+    quantity:change==='quantity'?(changed?(i===0?1:2):(i===0?2:1)):1,
+    unitName:'Lon',unitMultiplier:1,availableUnitStock:30,product:p,
+  }));
+  let changed=false,posts=0;
+  await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','quote-stale-fixture'));
+  await page.route('**/api/**',route=>{
+    const path=new URL(route.request().url()).pathname;
+    if(path==='/api/products')return route.fulfill({json:[product,other]});
+    if(path==='/api/commerce/profile')return route.fulfill({json:{id:'quote-stale',name:'QA',phone:'0900000000'}});
+    if(path==='/api/commerce/addresses')return route.fulfill({json:addresses});
+    if(path==='/api/commerce/cart')return route.fulfill({json:makeRows(changed)});
+    if(path==='/api/commerce/quote'){
+      changed=true;
+      const rows=makeRows(true),subtotal=rows.reduce((sum,r)=>sum+r.unitPrice*r.quantity,0);
+      return route.fulfill({json:{subtotal,total:subtotal,shippingFee:0,discount:0,merchandiseDiscount:0,shippingDiscount:0,
+        reviewToken:'new-quote',cartLines:rows.map(r=>({id:r.productId,quantity:r.quantity,unitPrice:r.unitPrice,unitName:r.unitName,unitMultiplier:r.unitMultiplier}))}});
+    }
+    if(path==='/api/commerce/checkout'){posts++;return route.fulfill({status:500,json:{}});}
+    return route.fulfill({json:[]});
+  });
+  await page.goto('/checkout?ui=v1');await chooseFirstAddress(page);
+  await expect(page.locator('#checkout-quote-error')).toContainText('Giỏ hàng vừa thay đổi');
+  await expect(confirm(page)).toBeDisabled();
+  const a=page.locator('.checkout25-order-item').filter({hasText:product.name});
+  const b=page.locator('.checkout25-order-item').filter({hasText:other.name});
+  await expect(a).toContainText(change==='quantity'?'× 1':'30.000đ');
+  await expect(b).toContainText(change==='quantity'?'× 2':'20.000đ');
+  expect(posts).toBe(0);
+  await page.getByRole('button',{name:'Kiểm tra tổng tiền'}).click();
+  await expect(confirm(page)).toBeEnabled();
+  expect(posts).toBe(0);
+});

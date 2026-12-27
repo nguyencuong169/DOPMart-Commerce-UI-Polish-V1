@@ -604,7 +604,18 @@ export class CommerceController {
         await preparePrepaid(tx,customerId,seller.prepaidEligible,preference);
       const credit=calculation && {balance:calculation.balance,eligible:calculation.eligible,
         applied:calculation.applied,remaining:calculation.remaining};
-      return {...totals, reviewToken: personalReviewToken(customerId, plan, seller, credit),
+      const cartLines = plan.cart.map(row => {
+        const id = row.unitId ? `${row.productId}:${row.unitId}` : row.productId;
+        const comboId = managedComboId(row.productId);
+        if (comboId !== null) {
+          const combo = plan.snapshots.find(item => item.comboId === comboId)!;
+          return {id, quantity: row.quantity, unitPrice: combo.unitPrice};
+        }
+        // planCartRows already validated the exact sale unit in this transaction.
+        const sale = resolveSaleUnit(row.product!, row.unitId)!;
+        return {id, quantity: row.quantity, unitPrice: sale.price, unitName: sale.name, unitMultiplier: sale.multiplier};
+      });
+      return {...totals, cartLines, reviewToken: personalReviewToken(customerId, plan, seller, credit),
         ...(credit?{prepaid:credit,amountDue:totals.total-credit.applied}:{}),
         sellerOrders: publicGroups, appliedVoucherCode: promotion?.code ?? null,
         ...(b?.includeVoucherRecommendation === true ? { voucherRecommendation: recommendation } : {})};

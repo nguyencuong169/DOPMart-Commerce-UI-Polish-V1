@@ -1,6 +1,6 @@
 // Run only against a dedicated, freshly created fixture with SKU GUEST-QA.
 import assert from 'node:assert/strict';
-import {createHash,randomBytes} from 'node:crypto';
+import {createHash,randomBytes,randomUUID} from 'node:crypto';
 import {PrismaClient} from '@prisma/client';
 const url=new URL(process.env.DATABASE_URL);
 const base=new URL(process.env.DOP_GUEST_API);
@@ -134,4 +134,33 @@ try{
  assert.equal(after.completedOrderRevenue,before.completedOrderRevenue+12000);
  console.log('PASS old confirmed no-show found by full guest code; cancel releases last unit without revenue; collection records precisely one sale');
  console.log('PASS guest quote + pickup + delivery + optional phone + retry concurrency + partner rejection + staff inbox + pickup handoff + cancellation + registered customer isolation');
+ // Personal checkout must identify each selected line even when two cart changes
+ // leave the same overall total. Use the same isolated database and a new account.
+ await db.inventory.update({where:{productId:line.productId},data:{quantity:4}});
+ const account={name:'Checkout line QA',email:key()+'@example.test',password:'QA-'+key()};
+ const customer=await ok('/customer/register','POST',account);
+ const {token}=await ok('/customer/login','POST',account);
+ const sku=line.productId,unit=line.unitId,other='GUEST-OTHER';
+ const set=(productId,unitId,quantity)=>ok('/commerce/cart/'+productId,'PUT',{unitId,quantity},token);
+ await set(sku,unit,1);await set(other,'',2);
+ const first=await ok('/commerce/quote','POST',{},token);
+ const snapshot=q=>q.cartLines.map(row=>[row.id,row.quantity,row.unitPrice]).sort();
+ assert.equal(first.total,36000);
+ assert.deepEqual(snapshot(first),[[sku+':'+unit,1,12000],[other,2,12000]].sort());
+ await set(sku,unit,2);await set(other,'',1);
+ const second=await ok('/commerce/quote','POST',{},token);
+ assert.equal(second.total,first.total);
+ assert.notEqual(second.reviewToken,first.reviewToken);
+ assert.deepEqual(snapshot(second),[[sku+':'+unit,2,12000],[other,1,12000]].sort());
+ assert.ok(second.cartLines.every(row=>!('unitCostAtSale' in row)&&!('costPrice' in row)));
+ const personal={key:randomUUID(),recipient:'Checkout QA',phone:'0900000000',address:'QA office',payment:'cod',expectedTotal:first.total,reviewToken:first.reviewToken};
+ assert.equal((await req('/commerce/checkout','POST',personal,token)).status,409);
+ assert.equal(await db.order.count({where:{customerId:customer.id}}),0);
+ assert.equal((await inventory()).reservedQuantity,0);
+ const fresh=await ok('/commerce/checkout','POST',{...personal,reviewToken:second.reviewToken},token);
+ assert.equal(fresh.total,36000);
+ assert.equal(fresh.items.find(row=>row.productId===sku).quantity,2);
+ await ok('/admin/orders/'+fresh.id,'PATCH',{status:'cancelled',expectedStatus:'pending'},staff);
+ assert.equal((await inventory()).reservedQuantity,0);
+ console.log('PASS personal quote line identity, equal-total quantity change rejects old review, updated quote matches stored order');
 }finally{await db.$disconnect();}

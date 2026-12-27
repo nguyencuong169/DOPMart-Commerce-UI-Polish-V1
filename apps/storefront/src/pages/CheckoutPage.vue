@@ -386,6 +386,14 @@ function invalidateQuote() {
   quoteFailure.value = "";
   voucherRejected.value = false;
 }
+async function refreshChangedCart(message: string) {
+  const owner = customer.checkoutOwner.value;
+  refreshingQuoteCart = true;
+  try { await reloadRemoteCart(); } catch { /* CartReadNotice owns the retry. */ }
+  finally { refreshingQuoteCart = false; }
+  if (checkoutAlive && customer.connected.value && owner === customer.checkoutOwner.value)
+    quoteFailure.value = message;
+}
 async function preview(requestedCode = appliedCode.value, sellerVoucherCodes = appliedSellerVouchers.value) {
   const usingCard = supportsPrepaid && usePrepaid.value;
   const automatic = !usingCard && acceptsDopVoucher.value && voucherMode.value === "auto";
@@ -422,6 +430,18 @@ async function preview(requestedCode = appliedCode.value, sellerVoucherCodes = a
       controller.signal,
     );
     if (seq === quoteSequence) {
+      // Matching totals alone do not prove the selected quantities and unit prices match.
+      if (!v2 && result.cartLines !== undefined &&
+        (!Array.isArray(result.cartLines) || result.cartLines.length !== selected.value.length ||
+          selected.value.some(row => {
+            const line = result.cartLines!.find(item => item?.id === row.id);
+            return !line || line.quantity !== row.qty || line.unitPrice !== row.unitPrice ||
+              (line.unitName !== undefined && line.unitName !== (row.unitName ?? "")) ||
+              (line.unitMultiplier !== undefined && line.unitMultiplier !== row.unitMultiplier);
+          }))) {
+        await refreshChangedCart("Giỏ hàng vừa thay đổi. Kiểm tra lại sản phẩm và tổng tiền.");
+        return;
+      }
       if (hasPartner.value && !hasMatchingSellerBreakdown(result, sellerGroups.value.map(group => group.storeId))) {
         quoteFailure.value = "Chưa xác nhận được tổng tiền theo từng bên bán. Chưa thể đặt đơn có gian hàng liên kết.";
         return;
@@ -452,12 +472,7 @@ async function preview(requestedCode = appliedCode.value, sellerVoucherCodes = a
     // quoting the same stale selection or silently removing checked rows.
     if (!v2 && error.status === 409 && (!error.reason ||
       ["INSUFFICIENT_STOCK", "PRODUCT_UNAVAILABLE", "STORE_CLOSED"].includes(error.reason))) {
-      const owner = customer.checkoutOwner.value;
-      refreshingQuoteCart = true;
-      try { await reloadRemoteCart(); } catch { /* CartReadNotice owns the retry. */ }
-      finally { refreshingQuoteCart = false; }
-      if (checkoutAlive && customer.connected.value && owner === customer.checkoutOwner.value)
-        quoteFailure.value = error.customerMessage || "Giỏ hàng vừa thay đổi. Kiểm tra lại sản phẩm và tổng tiền.";
+      await refreshChangedCart(error.customerMessage || "Giỏ hàng vừa thay đổi. Kiểm tra lại sản phẩm và tổng tiền.");
       return;
     }
     if (!v2 && (!error.status || error.status >= 500)) {
