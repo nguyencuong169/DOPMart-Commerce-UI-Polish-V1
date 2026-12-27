@@ -18,8 +18,8 @@ import {
 import { isSafeJourneyRedirect } from "../utils/shoppingJourney";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import { auth } from "../stores/auth";
-import { readGuestAttempt, readGuestHandoff } from "../utils/guestCheckout";
-import { readGuestTransfer } from "../utils/guestCart";
+import { readGuestAttempt, readGuestHandoff, saveGuestHandoff } from "../utils/guestCheckout";
+import { readGuestCart, readGuestTransfer } from "../utils/guestCart";
 import {
   Eye,
   EyeOff,
@@ -54,6 +54,8 @@ const isReg = ref(route.name === "register" || route.query.mode === "register"),
   password = ref(""),
   failure = ref("");
 const fieldErrors = reactive({ name: "", contact: "", password: "" });
+// The existing customer API trims outer whitespace before checking password length.
+const passwordLength = computed(() => password.value.trim().length);
 function clearFieldErrors() {
   fieldErrors.name = "";
   fieldErrors.contact = "";
@@ -136,6 +138,7 @@ async function submit(eventOrMode?: Event | AuthMode) {
   if (!stage) clearFieldErrors();
   const emailText = form.contact.trim();
   const minPass = register ? 12 : 6;
+  const effectiveLength = stage ? form.password.length : form.password.trim().length;
   const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailText);
   if (!stage) {
     if (register && !form.name.trim()) {
@@ -146,11 +149,11 @@ async function submit(eventOrMode?: Event | AuthMode) {
     } else if (!emailValid) {
       fieldErrors.contact = "Email chưa đúng định dạng.";
     }
-    if (!form.password) {
+    if (!effectiveLength) {
       fieldErrors.password = "Vui lòng nhập mật khẩu.";
-    } else if (form.password.length < minPass) {
+    } else if (effectiveLength < minPass) {
       fieldErrors.password = register
-        ? `Mật khẩu cần tối thiểu 12 ký tự (còn thiếu ${12 - form.password.length}).`
+        ? `Mật khẩu cần tối thiểu 12 ký tự (còn thiếu ${12 - effectiveLength}).`
         : "Mật khẩu cần tối thiểu 6 ký tự.";
     }
     if (fieldErrors.name || fieldErrors.contact || fieldErrors.password) {
@@ -186,22 +189,52 @@ async function submit(eventOrMode?: Event | AuthMode) {
       form.password,
       register ? form.name.trim() : undefined,
     );
-    const profile = await customer.request<{
-      name: string;
-      email: string;
-      phone: string | null;
-    }>("/commerce/profile");
-    Object.assign(auth.profile, {
-      name: profile.name,
-      email: profile.email,
-      phone: profile.phone || "",
-    });
-    auth.signedIn = true;
+    const loginSession = customer.sessionRevision();
+    if (!v2) {
+      // An accepted login and an unavailable profile are different outcomes.
+      // Reuse the session restore path (including owner/revision guards and retry).
+      if (!(await customer.restoreSession()) || !customer.connected.value || customer.sessionRevision() !== loginSession) {
+        throw Object.assign(Error("Session unavailable"), { status: 401 });
+      }
+      if (!customer.profileReady.value) {
+        actions.showToast("Đã đăng nhập. Chưa tải được hồ sơ; hệ thống sẽ thử lại.", "info");
+      }
+    } else {
+      const profile = await customer.request<{
+        name: string;
+        email: string;
+        phone: string | null;
+      }>("/commerce/profile");
+      Object.assign(auth.profile, {
+        name: profile.name,
+        email: profile.email,
+        phone: profile.phone || "",
+      });
+      auth.signedIn = true;
+    }
     const guestRecovery = Boolean(readGuestAttempt(sessionStorage)||readGuestHandoff(sessionStorage)||readGuestTransfer(sessionStorage));
     const results = await Promise.allSettled([
       claimGuestCart(purchaseLogin.value),
       reloadRemoteWishlist(),
     ]);
+    if (!v2 && (!customer.connected.value || customer.sessionRevision() !== loginSession)) {
+      throw Object.assign(Error("Session unavailable"), { status: 401 });
+    }
+    if (!v2 && (results[0].status === "rejected" || results[0].value === false) &&
+        readGuestCart(localStorage).length && !readGuestAttempt(sessionStorage) &&
+        !readGuestHandoff(sessionStorage) && !readGuestTransfer(sessionStorage)) {
+      // A failure before the first transfer write still leaves a guest basket to review.
+      try {
+        saveGuestHandoff(sessionStorage, {
+          kind: "review",
+          message: "Giỏ khách chưa chuyển được. Hãy kiểm tra rồi chuyển vào giỏ tài khoản.",
+          deferred: true,
+        });
+      } catch {
+        // A storage failure must not relabel a successful authentication.
+        actions.showToast("Đã đăng nhập nhưng chưa lưu được trạng thái giỏ khách.", "info");
+      }
+    }
     if (results.some((x) => x.status === "rejected"))
       actions.showToast(
         "Đã đăng nhập; một số dữ liệu mua sắm chưa đồng bộ được. Vui lòng kiểm tra giỏ hàng.",
@@ -227,12 +260,23 @@ async function submit(eventOrMode?: Event | AuthMode) {
       return;
     }
     finishLogin();
-  } catch {
-    setFailure(
-      register
-        ? "Không thể tạo tài khoản. Kiểm tra email hoặc thử đăng nhập nếu đã có tài khoản."
-        : "Không thể đăng nhập. Vui lòng kiểm tra thông tin và thử lại.",
-    );
+  } catch (error) {
+    const status = (error as {status?: number})?.status;
+    if (!v2 && status === 429) {
+      setFailure("Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.");
+    } else if (!v2 && register && status === 409) {
+      setFailure("Không thể tạo tài khoản. Email đã được đăng ký. Hãy đăng nhập.");
+    } else if (!v2 && (!status || status >= 500)) {
+      setFailure(register
+        ? "Chưa xác nhận được tài khoản. Kiểm tra kết nối và thử đăng nhập nếu đã tạo."
+        : "Chưa xác nhận được đăng nhập. Kiểm tra kết nối và thử lại.");
+    } else {
+      setFailure(
+        register
+          ? "Không thể tạo tài khoản. Kiểm tra email hoặc thử đăng nhập nếu đã có tài khoản."
+          : "Không thể đăng nhập. Vui lòng kiểm tra thông tin và thử lại.",
+      );
+    }
   } finally {
     customer.busy.value = false;
   }
@@ -733,18 +777,13 @@ function changeMode(register = !isReg.value) {
                         v-if="isReg"
                         id="register-password-requirement"
                         class="purchase-note"
-                        :data-complete="password.length >= 12 || undefined"
+                        :data-complete="passwordLength >= 12 || undefined"
                       >
-                        <template v-if="password.length >= 12"
-                          >Đủ độ dài yêu cầu (12+ ký tự).</template
-                        >
-                        <template v-else-if="password.length > 0"
-                          >Tối thiểu 12 ký tự · còn thiếu
-                          {{ 12 - password.length }}.</template
-                        >
-                        <template v-else
-                          >Tối thiểu 12 ký tự để bảo vệ tài khoản.</template
-                        >
+                        <template v-if="passwordLength >= 12">Đủ độ dài yêu cầu (12+ ký tự).</template>
+                        <template v-else-if="password.length > 0">
+                          Tối thiểu 12 ký tự · còn thiếu {{ 12 - passwordLength }}.{{ password !== password.trim() ? " Không tính khoảng trắng đầu/cuối." : "" }}
+                        </template>
+                        <template v-else>Tối thiểu 12 ký tự để bảo vệ tài khoản.</template>
                       </small>
                       <small v-else class="purchase-note"
                         >Dùng mật khẩu tài khoản DOP Mart của bạn.</small

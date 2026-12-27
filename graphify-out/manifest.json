@@ -366,9 +366,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/pages/LoginPage.vue": {
-    "mtime": 1798382787.1688783,
-    "seen": 1798388126.7228673,
-    "ast_hash": "d514705c4e3d905a85f382115b448dd9",
+    "mtime": 1798388818.9442937,
+    "seen": 1798388881.6325824,
+    "ast_hash": "28f755d5c854fc622aff7998d8e0a187",
     "semantic_hash": ""
   },
   "apps/storefront/src/pages/OrdersPage.vue": {
@@ -10233,6 +10233,12 @@
     "mtime": 1798388075.9548917,
     "seen": 1798388126.723275,
     "ast_hash": "bdc469bf9e74a5c9d7c03b75352822b6",
+    "semantic_hash": ""
+  },
+  "apps/storefront/tests/e2e/auth-v1-reliability.spec.ts": {
+    "mtime": 1798388794.4890237,
+    "seen": 1798388881.634866,
+    "ast_hash": "752afd272993a8af706666905ba89309",
     "semantic_hash": ""
   },
   "package-lock.json": {
