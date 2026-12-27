@@ -139,3 +139,25 @@ test('V1 buy now from a direct link quotes only the selected can while retaining
   await page.goto('/cart');
   await expect(page.locator('.cart25-row')).toHaveCount(2);
 });
+
+test('V1 Back from partial checkout keeps both sale units and the selected line only',async({page})=>{
+ const api=await fixture(page);
+ await page.goto('/product?id=drink&ui=v1');
+ for(const unit of [/Lốc 6 lon/,/Lon 250ml/]){
+  await page.getByRole('radio',{name:unit}).click();
+  await page.getByRole('button',{name:'Thêm vào giỏ',exact:true}).click();
+ }
+ await expect.poll(()=>api.personalWrites.map(row=>row.unitId)).toEqual(['pack','can']);
+ await page.goto('/cart?ui=v1');
+ const packRow=page.locator('.cart25-row').filter({hasText:pack.name});
+ const canRow=page.locator('.cart25-row').filter({hasText:can.name});
+ await expect(packRow).toHaveCount(1);await expect(canRow).toHaveCount(1);
+ await packRow.getByRole('checkbox').uncheck();
+ await page.getByRole('button',{name:/^Thanh toán/}).click();
+ await expect(page.locator('.checkout25-order-item')).toHaveCount(1);
+ await expect.poll(()=>api.personalQuotes.at(-1)).toEqual(['drink:can']);
+ await page.goBack();
+ await expect(packRow.getByRole('checkbox')).not.toBeChecked();
+ await expect(canRow.getByRole('checkbox')).toBeChecked();
+ expect(api.personalWrites).toHaveLength(2);
+});

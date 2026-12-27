@@ -39,8 +39,10 @@ for(const [version,origin] of origins)for(const width of [1440,390,320])test(ver
   await expect(page.locator('#combo-shelf')).toHaveAttribute('data-single-combo','true');
   await expect(page.locator('#combo-shelf .home-combo-more')).toHaveCount(0);
   const title=card.locator('.product-title');
-  if(width<768)await expect(title).toHaveCSS('clip-path','inset(50%)');
-  else expect(await title.evaluate(el=>el.getBoundingClientRect().height>10 && getComputedStyle(el).clipPath==='none')).toBeTruthy();
+  // V1 now retains titles on mobile combos (only standard single-SKU cards hide them).
+  await expect(title).toHaveText(combo.name);
+  expect(await title.evaluate(el=>el.getBoundingClientRect().height>10 && getComputedStyle(el).clipPath==='none')).toBeTruthy();
+  if(width<768)await expect(title).toHaveCSS('-webkit-line-clamp','2');
   await page.locator('#combo-shelf').screenshot({path:testInfo.outputPath('section.png')});
  }
  if(process.env.DOP_COMBO_OPAQUE_FIXTURE)await expect(card.locator('[data-combo-matte]')).toHaveCount(1,{timeout:10000});
@@ -110,4 +112,41 @@ for(const [version,origin] of origins)test(version+' repeated pack keeps its own
    await expect(tag).not.toContainText('141.400đ');
   }else await expect(tag).toContainText('9.300đ');
  }
+});
+
+test('V1 combo catalog detail navigation keeps exact 2, 3 and 4-pack artwork and Back destination',async({page})=>{
+ const trio={...combo,id:'combo:three',name:'QA Combo 3',comboItems:[{productId:noodle.id,qty:2},{productId:sausage.id,qty:1}]};
+ const four={...combo,id:'combo:four',name:'QA Combo 4',comboItems:[{productId:noodle.id,qty:2},{productId:sausage.id,qty:2}]};
+ const all=[noodle,sausage,combo,trio,four];
+ await page.route('**/uploads/products/**',route=>route.fulfill({path:resolve(import.meta.dirname,'../../../api',new URL(route.request().url()).pathname.slice(1))}));
+ await page.route('**/api/**',route=>{
+  const path=new URL(route.request().url()).pathname;
+  const id=path.startsWith('/api/products/')?decodeURIComponent(path.slice('/api/products/'.length)):null;
+  return route.fulfill({json:path==='/api/products'?all:path==='/api/categories'?[{id:'noodles',name:'Mì và xúc xích'}]:id?all.find(item=>item.id===id):[]});
+ });
+ await page.goto('/products?category=combo&ui=v1');
+ const cards=page.locator('#catalog-view .product-card');
+ await expect(cards).toHaveCount(3);
+ const ids=await cards.locator('a.product-title').evaluateAll(links=>links.map(link=>new URL((link as HTMLAnchorElement).href).searchParams.get('id')));
+ const expected=new Map([[combo.id,{name:combo.name,count:2}],[trio.id,{name:trio.name,count:3}],[four.id,{name:four.name,count:4}]]);
+ const assertCurrent=async(id:string|null)=>{
+  const item=id&&expected.get(id);if(!item)throw Error('Unexpected combo '+id);
+  await expect(page.locator('#pdp-view h1')).toHaveText(item.name);
+  await expect(page.locator('.pdp25-stage .commerce223-combo-slot')).toHaveCount(item.count);
+  await page.getByRole('button',{name:'Phóng to ảnh sản phẩm'}).click();
+  const zoom=page.getByRole('dialog',{name:'Ảnh sản phẩm phóng to'});
+  await expect(zoom.locator('.commerce223-combo-slot')).toHaveCount(item.count);
+  await zoom.getByRole('button',{name:'Đóng ảnh'}).click();
+  await expect(zoom).not.toBeVisible();
+
+ };
+ await cards.first().locator('a.product-media').click();
+ await assertCurrent(ids[0]!);
+ await page.getByRole('link',{name:'Combo tiếp theo'}).click();await assertCurrent(ids[1]!);
+ await page.getByRole('link',{name:'Combo tiếp theo'}).click();await assertCurrent(ids[2]!);
+ await page.getByRole('link',{name:'Combo trước'}).click();await assertCurrent(ids[1]!);
+ // Back traverses the actual combo history, never a regular SKU.
+ for(const id of [ids[2],ids[1],ids[0]]){await page.goBack();await assertCurrent(id!);}
+ await page.goBack();await expect(page).toHaveURL(/\/products\?category=combo/);
+ await expect(cards.first()).toBeVisible();
 });

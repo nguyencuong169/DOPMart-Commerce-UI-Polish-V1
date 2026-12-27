@@ -446,6 +446,8 @@ onUnmounted(() => {
 .campaign-burst--value {
   inset: -3% -7% -5%;
   width: 114%;
+  /* Its oversized stage is intentional; a generic image reset must not cap the orbit. */
+  max-width: none;
   height: 108%;
   animation-duration: 8s;
 }
@@ -804,6 +806,12 @@ onUnmounted(() => {
 }
 #hero-section.campaign-hero[data-theme="break"] .campaign-cta {
   color: var(--hero-ko-bg);
+}
+/* The longer brand tape needs its existing tablet copy column, not a smaller font. */
+@media (min-width: 768px) and (max-width: 959px) {
+  #hero-section.campaign-hero .campaign-banner[data-theme="brand"] .campaign-accent {
+    padding-inline: 9px;
+  }
 }
 @media (max-width: 767px) {
   #hero-section.campaign-hero .campaign-eyebrow {

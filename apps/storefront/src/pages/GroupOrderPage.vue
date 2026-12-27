@@ -419,7 +419,14 @@ async function setQuantity(productId:string,quantity:number,unitId=""){
     await customer.request("/commerce/group-orders/"+g.id+"/items/"+encodeURIComponent(productId),"PUT",{quantity,unitId,expectedQuantity:currentQuantity()});
     if(mutationRoomIsCurrent(g,session))await reconcileMutation(g,session,current=>current.isMember&&currentQuantity()===quantity,"Số lượng hiện tại khác yêu cầu. Kiểm tra lại giỏ nhóm.");
   }
-  catch{if(mutationRoomIsCurrent(g,session))await reconcileMutation(g,session,current=>current.isMember&&currentQuantity()===quantity,"Số lượng hiện tại khác yêu cầu. Có thể tồn kho không đủ hoặc nhóm đã chốt.");}
+  catch(error){
+    if(mutationRoomIsCurrent(g,session)){
+      const mismatch=groupStage
+        ? "Số lượng hiện tại khác yêu cầu. Có thể tồn kho không đủ hoặc nhóm đã chốt."
+        : (error as {customerMessage?:string})?.customerMessage || "Chưa cập nhật số lượng. Giỏ đã được đồng bộ; kiểm tra và thử lại nếu nhóm còn mở.";
+      await reconcileMutation(g,session,current=>current.isMember&&currentQuantity()===quantity,mismatch);
+    }
+  }
   finally{busy.value=false;}
 }
 async function closeGroup(event?:MouseEvent){

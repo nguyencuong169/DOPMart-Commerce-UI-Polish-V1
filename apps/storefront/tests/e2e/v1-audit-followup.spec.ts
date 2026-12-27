@@ -307,3 +307,66 @@ for(const width of [320,390,430]){
   await expect(basket.getByRole('button',{name:'Tăng số lượng trong giỏ'})).toBeEnabled();
  });
 }
+
+test('V1 archived product cannot keep a stale detail CTA after refresh',async({page})=>{
+ let archived=false;
+ await page.route('**/api/products/red',route=>archived?route.fulfill({status:404,json:{}}):route.fulfill({json:pack}));
+ await page.goto('/product?id=red&ui=v1');
+ await expect(page.getByRole('button',{name:'Thêm vào giỏ',exact:true})).toBeVisible();
+ archived=true;await page.reload();
+ await expect(page.getByRole('heading',{name:'Không tìm thấy sản phẩm'})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Thêm vào giỏ',exact:true})).toHaveCount(0);
+});
+
+test('V1 image 404 shows a neutral accessible empty state and switching sale units recovers',async({page})=>{
+ let missing=true;
+ await page.route('**/uploads/products/fixture/single.webp*',route=>missing?route.fulfill({status:404,body:''}):route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16"/></svg>'}));
+ await page.goto('/account?tab=wishlist&ui=v1');
+ const card=page.locator('.customer212-wish-card .product-card');
+ await expect(card.locator('.artwork-empty')).toBeVisible();
+ await expect(card.locator('.product-media img')).toHaveCount(0);
+ await card.locator('a.product-media').click();
+ const stage=page.locator('.pdp25-stage');
+ await expect(stage.locator('.artwork-empty')).toBeVisible();
+ await page.getByRole('radio',{name:/Lốc 6 lon/}).click();
+ await expect(stage.locator('img')).toHaveAttribute('src',/\/pack\.webp$/);
+ await expect(stage.locator('img')).toHaveAttribute('data-loaded','true');
+ missing=false;
+ await page.getByRole('radio',{name:/Lon 250ml/}).click();
+ await expect(stage.locator('img')).toHaveAttribute('src',/\/single\.webp$/);
+ await expect(stage.locator('img')).toHaveAttribute('data-loaded','true');
+ await expect(stage.locator('.artwork-empty')).toHaveCount(0);
+});
+
+test('V1 homepage catalog wishlist and recent shelf follow a replaced API image path after reload',async({page})=>{
+ let replacement=false;
+ const current=()=>{
+  const imagePath='uploads/products/fixture/'+(replacement?'replacement.webp':'single.webp');
+  return {...pack,price:12500,imagePath,homeShelf:'new',isNew:true,units:pack.units.map(u=>u.id==='single'?{...u,imagePath}:u)};
+ };
+ await page.route('**/api/products',route=>route.fulfill({json:[current()]}));
+ await page.route('**/api/products/red',route=>route.fulfill({json:current()}));
+ await page.route('**/uploads/products/fixture/single.webp*',route=>route.fulfill({status:404,body:''}));
+ const media=(scope:string)=>page.locator(scope+' .product-card').filter({hasText:pack.name}).first().locator('.product-media');
+ for(const [path,scope] of [['/','section[aria-labelledby="new-heading"]'],['/products','#catalog-view'],['/account?tab=wishlist','.customer212-wish-card']]){
+  await page.goto(path+(path.includes('?')?'&':'?')+'ui=v1');
+  await media(scope).scrollIntoViewIfNeeded();
+  await expect(media(scope).locator('.artwork-empty')).toBeVisible();
+ }
+ await page.goto('/product?id=red&homeUnit=single&ui=v1');
+ await expect(page.locator('.pdp25-stage .artwork-empty')).toBeVisible();
+ replacement=true;
+ for(const [path,scope] of [['/','section[aria-labelledby="new-heading"]'],['/products','#catalog-view'],['/account?tab=wishlist','.customer212-wish-card']]){
+  await page.goto(path+(path.includes('?')?'&':'?')+'ui=v1');
+  const photo=media(scope).locator('img');
+  await photo.scrollIntoViewIfNeeded();
+  await expect(photo).toHaveAttribute('src',/\/replacement\.webp$/);
+  await expect(photo).toHaveAttribute('data-loaded','true');
+ }
+ await page.goto('/account?ui=v1');
+ const recent=page.locator('section[data-discovery="recent"]');
+ const photo=recent.locator('.product-card').filter({hasText:pack.name}).locator('.product-media img');
+ await photo.scrollIntoViewIfNeeded();
+ await expect(photo).toHaveAttribute('src',/\/replacement\.webp$/);
+ await expect(photo).toHaveAttribute('data-loaded','true');
+});

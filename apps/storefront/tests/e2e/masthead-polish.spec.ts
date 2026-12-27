@@ -96,7 +96,7 @@ test('search opens without catalog shortcuts, and Escape and result navigation w
     }
     await input.click();
     await input.fill('zzzznotfoundxyz');
-    await expect(panel.getByText('Chưa tìm thấy sản phẩm')).toBeVisible();
+    await expect(panel.getByText(/Chưa tìm thấy sản phẩm/i)).toBeVisible();
     await input.fill('red bull');
     await panel.getByText('Red Bull 250 ml').click();
     await expect(page).toHaveURL(/\/product\?id=product-0$/);

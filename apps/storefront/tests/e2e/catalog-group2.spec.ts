@@ -36,6 +36,9 @@ const columns = (page: Page) => page.locator('#catalog-view .catalog213-results 
 test('search understands the words shoppers use, not only the words in product names', async ({ page }) => {
   await page.goto('/products?q=' + encodeURIComponent('sữa'));
   await expect.poll(() => titles(page)).toEqual(expect.arrayContaining(['TH true MILK không đường', 'TH true MILK ít đường']));
+  const accented = (await titles(page)).sort();
+  await page.goto('/products?q=sua');
+  await expect.poll(async () => (await titles(page)).sort()).toEqual(accented);
   await page.goto('/products?q=' + encodeURIComponent('kẹo cao su'));
   await expect.poll(() => titles(page)).toEqual(['Lotte Xylitol chanh bạc hà']);
   await page.goto('/products?q=' + encodeURIComponent('nước tăng lực'));

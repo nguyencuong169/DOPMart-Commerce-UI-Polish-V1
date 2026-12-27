@@ -172,3 +172,30 @@ test('V1 reconciles a lost member-removal response',async({page})=>{
  await expect(page.locator('.gs-delivery-error')).toHaveCount(0);
  expect(state.mutationCalls).toBe(1);expect(state.removed).toBe(true);
 });
+
+test('V1 concurrent member quantity conflict keeps authoritative quantity and allows one explicit retry', async ({page}) => {
+  const state = await roomFixture(page, true, false);
+  let attempts = 0;
+  await page.route('**/api/commerce/group-orders/ready-room/items/**', async route => {
+    attempts++;
+    if (attempts === 1) {
+      state.revision++;
+      return route.fulfill({status:409, json:{message:'Group changed while updating; refresh and retry'}});
+    }
+    await route.fallback();
+  });
+  await page.goto('/group-order/ready-fixture?ui=v1');
+  const more = page.getByRole('button',{name:'Tăng số lượng red bull extra'});
+  const qty = page.getByRole('group',{name:'Số lượng Red Bull Extra'}).locator('output');
+  await expect(more).toBeEnabled();
+  await more.click();
+  await expect(page.getByRole('alert').filter({hasText:'Chưa cập nhật số lượng'})).toContainText('kiểm tra và thử lại nếu nhóm còn mở');
+  await expect(qty).toHaveText('2');
+  await expect(more).toBeEnabled();
+  expect(attempts).toBe(1);
+  await more.click();
+  await expect(qty).toHaveText('3');
+  await expect(page.getByRole('alert').filter({hasText:'Chưa cập nhật số lượng'})).toHaveCount(0);
+  expect(attempts).toBe(2);
+  expect(state.mutationCalls).toBe(1);
+});

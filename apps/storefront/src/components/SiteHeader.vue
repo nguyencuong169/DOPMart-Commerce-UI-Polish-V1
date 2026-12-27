@@ -276,8 +276,7 @@ async function navigateSuggestions(event:KeyboardEvent){
 }
 </script>
 <template>
-<header ref="headerEl" class="site-header commerce-header" :class="{'mobile-search-active': mobileSearchOpen, 'has-notifications': showNotifications, 'saas-header': hasSaasHeader, 'v1-awning-header': v1, 'is-sticky': v1 && isSticky}">
-  <div v-if="v1" class="v1-awning-roof" aria-hidden="true"><div class="v1-awning-scallops"></div></div>
+<header ref="headerEl" class="site-header commerce-header" :class="{'mobile-search-active': mobileSearchOpen, 'has-notifications': showNotifications, 'saas-header': hasSaasHeader, 'is-sticky': v1 && isSticky}">
   <div class="header-inner">
     <div class="header-left">
       <button type="button" class="mobile-menu-btn" aria-label="Mở menu" aria-controls="mobile-drawer" :aria-expanded="drawerOpen" aria-haspopup="dialog" @click="actions.toggleDrawer(true)"><Menu :size="22" aria-hidden="true"/></button>
@@ -297,8 +296,7 @@ async function navigateSuggestions(event:KeyboardEvent){
           :aria-expanded="panel === 'community'" :data-active="communityActive || undefined" @click="togglePanel('community')">
           {{ v1 ? 'Cộng đồng' : 'Cộng đồng DOP' }} <ChevronDown :size="15" aria-hidden="true" />
         </button>
-        <div id="storefront-community-links" v-show="panel === 'community'" class="saas-links" :class="{'v1-awning-popup': v1}">
-          <div v-if="v1" class="v1-popup-stripe" aria-hidden="true"></div>
+        <div id="storefront-community-links" v-show="panel === 'community'" class="saas-links">
           <RouterLink v-for="link in communityNav" :key="link.to" :to="link.to"
             :aria-current="link.active(route) ? 'page' : undefined" @click="closePanel">
             <span class="saas-link-icon"><component :is="link.icon" :size="18" aria-hidden="true" /></span>
@@ -316,8 +314,7 @@ async function navigateSuggestions(event:KeyboardEvent){
         <span class="commerce-search-submit-label">Tìm</span>
         <Search v-if="hasSaasHeader" class="commerce-search-submit-icon" :size="17" aria-hidden="true"/>
       </button>
-      <div v-if="showSuggestions" id="commerce28-search-suggestions" class="commerce-suggestions commerce28-search-results" :class="{'v1-awning-popup': v1}">
-        <div v-if="v1" class="v1-popup-stripe" aria-hidden="true"></div>
+      <div v-if="showSuggestions" id="commerce28-search-suggestions" class="commerce-suggestions commerce28-search-results">
         <template v-if="v1">
           <div v-if="!query.trim()" class="v1-search-discovery">
             <div v-if="discovery.queries.length" class="v1-search-section">
@@ -426,8 +423,7 @@ async function navigateSuggestions(event:KeyboardEvent){
           <span class="commerce-account-icon"><UserRound :size="19" aria-hidden="true" /><Check v-if="isSignedIn" :size="10" class="commerce-account-check" aria-hidden="true" /></span>
           <span class="commerce-account-label">{{ isSignedIn ? 'Tài khoản' : 'Đăng nhập' }}</span>
         </button>
-        <div v-if="isSignedIn && desktopHeader" id="storefront-account-links" v-show="panel === 'account'" class="saas-links saas-account-links" :class="{'v1-awning-popup': v1}">
-          <div v-if="v1" class="v1-popup-stripe" aria-hidden="true"></div>
+        <div v-if="isSignedIn && desktopHeader" id="storefront-account-links" v-show="panel === 'account'" class="saas-links saas-account-links">
           <p>Tài khoản</p>
           <RouterLink v-for="link in signedInLinks" :key="link.to" :to="link.to"
             :aria-current="link.active() ? 'page' : undefined"

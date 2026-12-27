@@ -42,8 +42,8 @@ test('combo header and deals voucher state concrete savings and how the code sta
     // Matches the card badge (rounded down) and ignores the sold-out 50% combo.
     await expect(combo.locator('.home-combos-head')).toContainText('Tiết kiệm đến 14%.');
     await expect(combo.locator('.home-combos-head').getByRole('button', { name: 'Xem tất cả', exact: true })).toBeVisible();
-    // The grid's last cell leads to every combo, on every screen size.
-    await expect(combo.getByRole('button', { name: 'Xem tất cả combo' })).toBeVisible();
+    // The approved compact shelf keeps the catalog action in the heading.
+    await expect(combo.getByRole('button', { name: 'Xem tất cả combo' })).toHaveCount(0);
 
     // Both bands share one head: title, the biggest saving, the shelves' "Xem tất cả" link.
     const deals = page.locator('#sale-shelf .home-band-head');
@@ -101,9 +101,12 @@ test('deals and combo show one grid of shared cards, with no view switch', async
     await expect(page.locator('#sale-shelf .home-deals-tiles')).toBeVisible();
     await expect(page.locator('#combo-shelf .commerce-combo-grid')).toBeVisible();
     await expect(page.locator('.shelf-view-switch')).toHaveCount(0);
-    // The grid's last row is closed by the link to every combo.
-    await expect(page.locator('#combo-shelf .commerce-combo-grid').getByRole('button', { name: 'Xem tất cả combo' })).toBeVisible();
+    // Verify the single remaining CTA opens the complete combo catalog.
+    const viewAll=page.locator('#combo-shelf .home-combos-head').getByRole('button',{name:'Xem tất cả',exact:true});
+    await expect(viewAll).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await viewAll.click();
+    await expect(page).toHaveURL(url=>url.pathname==='/products'&&url.searchParams.get('category')==='combo');
   }
 });
 

@@ -98,4 +98,29 @@ describe('restoring a customer session', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(customer.profileReady.value).toBe(true);
   });
+  it.each([200, 401])('ignores a previous owner profile response (%s) after a new login', async status => {
+    let finishOld!: (response: Response) => void;
+    let oldStarted!: () => void;
+    const oldPending = new Promise<Response>(resolve => { finishOld = resolve; });
+    const oldRequested = new Promise<void>(resolve => { oldStarted = resolve; });
+    const { customer, auth } = await load(async (url, init) => {
+      if (url.endsWith('/customer/login')) return reply(200, { token: 'new-token' });
+      if (new Headers(init.headers).get('Authorization') === 'Bearer saved-token') {
+        oldStarted();
+        return oldPending;
+      }
+      return reply(200, { ...profile, id: 'new-owner', name: 'New owner' });
+    });
+    const previous = customer.restoreSession();
+    await oldRequested;
+    await customer.login('new@example.test', 'fixture-new-password');
+    expect(await customer.restoreSession()).toBe(true);
+    finishOld(reply(status, { ...profile, id: 'old-owner', name: 'Old owner' }));
+    await previous;
+    expect(customer.connected.value).toBe(true);
+    expect(customer.checkoutOwner.value).toBe('new-owner');
+    expect(auth.profile.name).toBe('New owner');
+    expect(store.get(KEY)).toBe('new-token');
+  });
+
 });

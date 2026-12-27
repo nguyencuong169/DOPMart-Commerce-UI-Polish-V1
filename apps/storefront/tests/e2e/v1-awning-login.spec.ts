@@ -60,8 +60,8 @@ test('V1 legacy sign-up link, compact tablet form and normal-flow mobile footer 
     await expect(form).toContainText('quay lại trang thẻ trả trước');
     await expect(form.locator('#auth-pass')).toHaveAttribute('minlength','12');
     await expect(page.locator('header.commerce-header')).toBeVisible();
-    // The shared header may retain a decorative zero-height roof node, but auth must not render it.
-    await expect(page.locator('header .v1-awning-roof')).toBeHidden();
+    // Shared V1 header has no decorative roof markup; the auth facade owns its artwork.
+    await expect(page.locator('header .v1-awning-roof')).toHaveCount(0);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     if(width<960)await expect(page.locator('.v1-store-window-bay')).toBeHidden();
     if(width===768){const box=(await form.boundingBox())!;expect(box.y+box.height).toBeLessThan(height+8);}
@@ -102,7 +102,9 @@ test('V1 switch works in both footer layouts and V3 keeps its own stage, not awn
     await link.click();
     await expect(page.locator('html')).toHaveAttribute('data-storefront-design','v3');
     await expect(page.locator('.v2-auth-stage')).toBeVisible();
-    await expect(page.locator('.v2-auth-marquee')).toBeAttached();
+    // V1 owns the switch destination and CSS isolation, not V3's changing hero copy or animation.
+    await expect(page).toHaveURL(/\/login\?ui=v3(?:&|$)/);
+    await expect(page.locator('link[rel="stylesheet"][href*="/assets-v3/"]').first()).toBeAttached();
     await expect(page.locator('.v1-awning-header,.v1-footer-disclosure,.v1-login-card')).toHaveCount(0);
     await expect(page.locator('link[rel="stylesheet"][href*="/assets/"]')).toHaveCount(0);
   }
@@ -240,4 +242,52 @@ test('V1 compact footer preserves the signed-in cart selection switch guard',asy
   await expect(footer.locator('.v1-mobile-footer-switch').getByRole('link')).toHaveCount(0);
   await item.check();
   await expect(footer.locator('.v1-mobile-footer-switch').getByRole('link',{name:'Chuyển sang V3'})).toBeVisible();
+});
+
+test('V1 rejected sign-in stays on form and a successful retry rejects an external redirect', async ({page}) => {
+  await fixture(page);
+  let loginAttempts = 0;
+  await page.route('**/api/customer/login', route => {
+    loginAttempts++;
+    return loginAttempts === 1
+      ? route.fulfill({status:401, json:{message:'Invalid credentials'}})
+      : route.fulfill({json:{token:'fixture-token'}});
+  });
+  await page.goto('/login?ui=v1&redirect=' + encodeURIComponent('https://example.invalid/private'));
+  const form = page.locator('#login-view .v1-login-card');
+  await form.locator('#auth-contact').fill('fixture@example.test');
+  await form.locator('#auth-pass').fill('incorrect-password');
+  await form.getByRole('button',{name:'Đăng nhập',exact:true}).click();
+  await expect(form.getByRole('alert')).toContainText('Không thể đăng nhập');
+  await expect(page).toHaveURL(/\/login\?/);
+  expect(await page.evaluate(()=>localStorage.getItem('dop_customer_access_token'))).toBeNull();
+  await form.locator('#auth-pass').fill('valid-fixture-password');
+  await form.getByRole('button',{name:'Đăng nhập',exact:true}).click();
+  await expect(page).toHaveURL(/\/account(?:[?#]|$)/);
+  expect(loginAttempts).toBe(2);
+});
+
+test('V1 duplicate registration leaves credentials editable and never attempts implicit sign-in', async ({page}) => {
+  await fixture(page);
+  let registrations = 0, logins = 0;
+  await page.route('**/api/customer/register', route => {
+    registrations++;
+    return route.fulfill({status:409, json:{message:'Customer already exists'}});
+  });
+  await page.route('**/api/customer/login', route => {
+    logins++;
+    return route.fulfill({status:401, json:{}});
+  });
+  await page.goto('/register?ui=v1&redirect=%2Fdeals%23deals-vouchers');
+  const form = page.locator('#login-view .v1-login-card');
+  await form.locator('#auth-name').fill('Người dùng thử');
+  await form.locator('#auth-contact').fill('fixture@example.test');
+  await form.locator('#auth-pass').fill('valid-fixture-password');
+  await form.getByRole('button',{name:'Tạo tài khoản',exact:true}).click();
+  await expect(form.getByRole('alert')).toContainText('Không thể tạo tài khoản');
+  await expect(form.locator('#auth-contact')).toBeEditable();
+  await expect(form.locator('#auth-contact')).toHaveValue('fixture@example.test');
+  expect(registrations).toBe(1);
+  expect(logins).toBe(0);
+  expect(await page.evaluate(()=>localStorage.getItem('dop_customer_access_token'))).toBeNull();
 });

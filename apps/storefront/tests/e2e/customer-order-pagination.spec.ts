@@ -45,3 +45,38 @@ for(const version of ['v1','v2','v3']) test(version+': bounded history reaches o
  expect(queries.some(q=>q.get('id')==='history-002')).toBeTruthy();
  expect(queries.every(q=>Number(q.get('limit')??20)<=20)).toBeTruthy();
 });
+
+test('V1 late second page cannot replace a newer cancelled-order search',async({page})=>{
+ const row=(id:string,status='completed')=>({id,createdAt:'2026-12-24T08:00:00Z',status,total:15000,subtotal:15000,payment:'cod',items:[{productId:'sku',productNameAtSale:'QA',quantity:1,unitPrice:15000}]});
+ const response=(items:ReturnType<typeof row>[],total=items.length)=>({items,total,counts:{all:10,completed:9,cancelled:1,active:0,delivered:9},activeCount:0});
+ let release!:()=>void, started!:()=>void;
+ const delayed=new Promise<void>(resolve=>release=resolve);
+ const requested=new Promise<void>(resolve=>started=resolve);
+ await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','fixture-history-race'));
+ await page.route('**/api/**',async route=>{
+  const u=new URL(route.request().url());
+  if(u.pathname==='/api/commerce/profile')return route.fulfill({json:{id:'qa',name:'QA',email:'qa@example.test'}});
+  if(u.pathname==='/api/commerce/orders'){
+   if(u.searchParams.get('page')==='2'){
+    started();await delayed;
+    return route.fulfill({json:response([row('late-page')],10)});
+   }
+   if(u.searchParams.get('q')==='cancelled-target')return route.fulfill({json:response([row('cancelled-target','cancelled')])});
+   return route.fulfill({json:response([row('initial-row')],10)});
+  }
+  return route.fulfill({json:[]});
+ });
+ await page.goto('/orders?ui=v1');
+ await expect(page.getByRole('heading',{name:'#initial-row'})).toBeVisible();
+ await page.getByRole('button',{name:'Trang sau',exact:true}).click();
+ await requested;
+ await page.getByRole('textbox',{name:'Tìm theo mã đơn hoặc sản phẩm'}).fill('cancelled-target');
+ await expect(page.getByRole('heading',{name:'#cancelled-target'})).toBeVisible();
+ await expect(page.getByText('Đã hủy',{exact:true}).first()).toBeVisible();
+ const lateResponse=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/commerce/orders'&&new URL(r.url()).searchParams.get('page')==='2');
+ release();
+ await lateResponse;
+ await page.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+ await expect(page.getByRole('heading',{name:'#late-page'})).toHaveCount(0);
+ await expect(page.getByRole('heading',{name:'#cancelled-target'})).toBeVisible();
+});
