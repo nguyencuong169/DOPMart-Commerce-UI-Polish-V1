@@ -71,7 +71,7 @@ function handleRadioKeys(event: KeyboardEvent, index: number, ids: string[], sel
   const nextIndex = event.key === 'Home' ? 0 : event.key === 'End' ? ids.length - 1 : (index + delta + ids.length) % ids.length;
   select(ids[nextIndex]);
   const group = (event.currentTarget as HTMLElement).closest('[role="radiogroup"]');
-  requestAnimationFrame(() => group?.querySelectorAll<HTMLButtonElement>('[role="radio"]')[nextIndex]?.focus());
+  requestAnimationFrame(() => group?.querySelectorAll<HTMLButtonElement>('[role="radio"]:not(:disabled)')[nextIndex]?.focus());
 }
 function onVariantKeydown(event: KeyboardEvent, index: number) {
   const ids = p.value?.variants?.map(v => v.id) ?? [];
