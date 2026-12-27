@@ -37,13 +37,14 @@ import {
   products,
   loading as catalogLoading,
   loadProducts,
+  refreshProducts,
   error as catalogError,
   normalizeSearch,
 } from "../stores/catalog";
 import { checkoutDraft, clearCheckoutDraft } from "../stores/checkoutDraft";
 import { commerce, checkoutState } from "../stores/commerce";
 import CatalogProductArtwork from "../components/common/CatalogProductArtwork.vue";
-import { actions, reloadRemoteCart } from "../runtime/storefront";
+import { actions, reloadRemoteCart, personalCartSession } from "../runtime/storefront";
 import { formatMoney } from "../utils/formatMoney";
 import { nonCancelledSellerTotal } from "../utils/v1SellerDisplay";
 import { prepaidPaymentLabel } from "../utils/prepaidCards";
@@ -150,7 +151,7 @@ const rebuyOrder = computed(() =>
 );
 const rebuyLines = computed(() => rebuyOrder.value ? orderRebuyItems(rebuyOrder.value) : []);
 const rebuyTarget = computed(() =>
-  v2 && route.query.rebuy === "1" && route.query.order === rebuyId.value && typeof route.query.rebuyItem === "string"
+  route.query.rebuy === "1" && route.query.order === rebuyId.value && typeof route.query.rebuyItem === "string"
     ? route.query.rebuyItem
     : null,
 );
@@ -161,6 +162,36 @@ const rebuyPlan = computed(() => planRebuy(rebuyLines.value, products, commerce.
 const rebuySummary = computed(() =>
   summarizeRebuy(rebuyPlan.value, excluded.value),
 );
+const rebuyReading = ref(false);
+const rebuyReadError = ref(false);
+async function refreshRebuy() {
+  if (v2 || !remote) { await loadProducts(); return !catalogError.value; }
+  if (!connected.value || rebuyReading.value) return false;
+  const session = personalCartSession();
+  rebuyReading.value = true;
+  rebuyReadError.value = false;
+  try {
+    await refreshProducts();
+    if (!connected.value || personalCartSession() !== session || catalogError.value) return false;
+    try {
+      await reloadRemoteCart();
+    } catch (error) {
+      // The initial session cart read may supersede a direct rebuy deep link.
+      if (!(error instanceof Error && error.message === "Cart read superseded") ||
+        !connected.value || personalCartSession() !== session) throw error;
+      await reloadRemoteCart();
+    }
+    return connected.value && personalCartSession() === session;
+  } catch {
+    if (personalCartSession() === session) rebuyReadError.value = true;
+    return false;
+  } finally {
+    rebuyReading.value = false;
+  }
+}
+if (!v2) watch(rebuyId, id => {
+  if (id) void refreshRebuy();
+}, {immediate: true});
 function toggleRebuyItem(id: string, checked: boolean) {
   manuallyExcluded.value = checked
     ? excluded.value.filter((x) => x !== id)
@@ -352,17 +383,31 @@ async function rebuy(o: Order) {
     rebuyId.value !== o.id ||
     !rebuySummary.value.quantity ||
     catalogLoading.value ||
-    catalogError.value
+    catalogError.value ||
+    rebuyReading.value ||
+    rebuyReadError.value
   )
     return;
   rebuying.value = o.id;
   rebuyMessage.value = "";
+  const session = personalCartSession();
+  const sameSession = () => v2 || !remote || (connected.value && personalCartSession() === session);
   try {
+    // The basket may have changed in another tab since the chooser opened.
+    // Never compute an absolute PUT from that stale quantity or use a stale price.
+    if (!v2 && remote) {
+      const before = JSON.stringify(rebuySummary.value.selected);
+      if (!await refreshRebuy() || !sameSession()) return;
+      if (before !== JSON.stringify(rebuySummary.value.selected)) {
+        rebuyMessage.value = "Giá hoặc số lượng khả dụng vừa thay đổi. Kiểm tra lại trước khi thêm.";
+        return;
+      }
+    }
     const plan = [...rebuySummary.value.selected];
     const requested = plan.reduce((sum, row) => sum + row.quantity, 0);
     let added = 0;
     for (const row of plan) {
-      if (remote && !connected.value) break;
+      if ((remote && !connected.value) || !sameSession()) break;
       if (!product(row.id)) continue;
       const lineQty = () => commerce.cart.find(i => i.id === row.key ||
         (i.productId === row.id && (i.unitId ?? '') === row.unitId))?.qty ?? 0;
@@ -372,7 +417,7 @@ async function rebuy(o: Order) {
         added+=Math.max(0,lineQty()-current);
       }
     }
-    if (remote && !connected.value) {
+    if ((remote && !connected.value) || !sameSession()) {
       rebuyMessage.value =
         "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập và kiểm tra giỏ trước khi mua lại.";
       return;
@@ -737,8 +782,8 @@ onUnmounted(() => {
               </div>
               <div class="customer26-order-footer">
                 <div>
-                  <small>{{ quantity(o) }} sản phẩm · {{ o.statusKey === "cancelled" ? "Giá trị trước khi hủy" : "Tổng thanh toán" }}</small
-                  ><strong>{{ formatMoney(o.total) }}</strong>
+                  <small>{{ quantity(o) }} sản phẩm{{ !v2 && nonCancelledTotals.has(o.id) ? ' lúc đặt' : '' }} · {{ o.statusKey === "cancelled" ? "Giá trị trước khi hủy" : !v2 && nonCancelledTotals.has(o.id) ? "Tổng phần đơn không hủy" : "Tổng thanh toán" }}</small
+                  ><strong>{{ formatMoney(!v2 ? nonCancelledTotals.get(o.id) ?? o.total : o.total) }}</strong>
                 </div>
                 <div class="customer26-order-actions">
                   <button
@@ -795,12 +840,12 @@ onUnmounted(() => {
                     <X :size="20" aria-hidden="true" />
                   </button>
                 </div>
-                <p v-if="catalogLoading" class="purchase-note" :role="v2 ? undefined : 'status'">
+                <p v-if="catalogLoading || rebuyReading" class="purchase-note" :role="v2 ? undefined : 'status'">
                   Đang kiểm tra sản phẩm…
                 </p>
-                <p v-else-if="catalogError" class="customer26-error">
-                  Chưa xác nhận được tồn kho.
-                  <button type="button" class="purchase-text-link" @click="loadProducts">
+                <p v-else-if="catalogError || rebuyReadError" class="customer26-error">
+                  {{ rebuyReadError ? "Chưa xác nhận được giỏ hàng." : "Chưa xác nhận được tồn kho." }}
+                  <button type="button" class="purchase-text-link" @click="refreshRebuy">
                     Thử lại
                   </button>
                 </p>
