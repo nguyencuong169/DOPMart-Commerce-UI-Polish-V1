@@ -93,6 +93,8 @@ try {
   let accessToken;
   if (adminEmail && adminPassword) {
     ({accessToken} = await ok(null,'/auth/login','POST',{email:adminEmail,password:adminPassword}));
+    await check(409,accessToken,'/admin/partner-stores/'+aProfile.id+'/status','PATCH',{status:'ACTIVE'});
+    await check(400,accessToken,'/admin/partner-stores/'+aProfile.id+'/status','PATCH',{status:'PAUSED',expectedStatus:'PENDING'});
     await check(401,a.token,'/admin/partner-stores/'+aProfile.id+'/status','PATCH',{status:'ACTIVE'});
     for (const id of [aProfile.id,bProfile.id])
       await ok(accessToken,'/admin/partner-stores/'+id+'/status','PATCH',{status:'ACTIVE',expectedStatus:'PENDING'});
@@ -110,6 +112,20 @@ try {
   const path = '/seller/products/'+id;
   if(process.env.DOP_SELLER_CURRENT_SCHEMA==='1'){
     await ok(a.token,'/seller/profile','PATCH',{ownerPaused:true});
+    if (accessToken) {
+      const route = '/admin/partner-stores/'+aProfile.id+'/status';
+      const results = await Promise.all(['PAUSED','ARCHIVED'].map(status =>
+        call(accessToken,route,'PATCH',{status,expectedStatus:'ACTIVE'})));
+      assert.deepEqual(results.map(r=>r.status).sort(),[200,409]);
+      const winner = results.find(r=>r.status===200).data.status;
+      assert.equal((await ok(a.token)).store.status,winner);
+      const reopened = await ok(accessToken,route,'PATCH',{status:'ACTIVE',expectedStatus:winner});
+      assert.equal(reopened.status,'ACTIVE');
+      assert.equal(reopened.isOpenNow,false);
+      assert.equal(reopened.availability,'paused');
+      assert.equal((await ok(a.token)).store.ownerPaused,true);
+      console.log('PASS concurrent admin updates return 200/409 and reactivation preserves owner pause');
+    }
     assert.equal((await ok(null,'/partner-stores/'+aProfile.id)).isOpenNow,false);
     assert.equal((await ok(null,'/products/'+id)).inventory.availableQuantity,0);
     await ok(a.token,'/seller/profile','PATCH',{ownerPaused:false});
@@ -180,6 +196,7 @@ try {
     assert.equal(archived.store.status,'ARCHIVED');
     assert.deepEqual(archived.products,[]);
     assert.equal(archived.vouchers[0].active,true);
+    await check(404,null,'/partner-stores/'+bProfile.id);
     console.log('PASS archived shop refuses product creation and voucher edits without changing data');
   }
   console.log('Seller console API + PostgreSQL: shop scope, pending approval, images, one stock movement, stock holds, sale units, voucher scope passed.');

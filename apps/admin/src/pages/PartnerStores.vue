@@ -491,8 +491,8 @@ async function toggleStoreStatus(store: PartnerStoreAdmin, targetStatus: Partner
             tone: "coral" as const,
           }
         : {
-            title: "Mở bán lại gian hàng?",
-            message: `Mở nhận đơn trở lại cho “${store.name}”${store.dailyHours ? ` (theo khung giờ ${store.dailyHours} giờ VN)` : ""}?`,
+            title: "Kích hoạt lại gian hàng?",
+            message: `Kích hoạt lại “${store.name}”? Gian hàng chỉ nhận đơn trong giờ mở bán và khi chủ quầy không tạm nghỉ.`,
             tone: "neon" as const,
           };
 
@@ -506,14 +506,12 @@ async function toggleStoreStatus(store: PartnerStoreAdmin, targetStatus: Partner
     if (selectedId.value === store.id) {
       originalStatus.value = updated.status;
     }
-    showToast(
-      targetStatus === "ACTIVE"
-        ? (store.status === "PENDING" ? `Đã duyệt mở gian hàng // ${updated.name}` : `Đã mở nhận đơn // ${updated.name}`)
-        : targetStatus === "PAUSED"
-          ? `Đã tạm nghỉ // ${updated.name}`
-          : `Đã lưu trữ // ${updated.name}`,
-      targetStatus === "ACTIVE" ? "neon" : "amber",
-    );
+    const availability = availabilityMeta(updated);
+    const action = updated.status === "ACTIVE"
+      ? (store.status === "PENDING" ? "Đã duyệt gian hàng" : "Đã kích hoạt lại")
+      : updated.status === "PAUSED" ? "Đã tạm nghỉ" : "Đã lưu trữ";
+    const detail = updated.status === "ACTIVE" ? ` · ${availability.label}` : "";
+    showToast(`${action} // ${updated.name}${detail}`, updated.isOpenNow ? "neon" : "amber");
   } catch (e) {
     if (e instanceof AdminRequestError && e.status === 409) {
       await s.loadPartnerStores().catch(() => undefined);

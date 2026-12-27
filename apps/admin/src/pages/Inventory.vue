@@ -82,16 +82,17 @@ function stockPriority(stock: ReturnType<typeof stockSignals>) {
   if (stock.needsRestock) return 1;
   return stock.active ? 2 : 3;
 }
-const searchableStock = computed(() =>
-  s.products.filter((p) => matchesAdminSearch(searchQuery.value, p.id, p.sku, p.name, p.category, inventoryUnit(p)))
-    .map((product) => ({ product, stock: stockSignals(product) })),
-);
+const searchableStock = computed(() => {
+  const sku = focusedSku.value.toLowerCase();
+  return s.products
+    .filter(p => !sku || p.id.toLowerCase() === sku || p.sku?.toLowerCase() === sku)
+    .filter(p => matchesAdminSearch(searchQuery.value, p.id, p.sku, p.name, p.category, inventoryUnit(p)))
+    .map(product => ({ product, stock: stockSignals(product) }));
+});
 const reorderCount = computed(() => searchableStock.value.filter(({ stock }) => stock.needsRestock).length);
 const filteredProducts = computed(() =>
   searchableStock.value
-    .filter(({ product: p, stock }) => (!reorderOnly.value || stock.needsRestock) && (
-      !focusedSku.value || [p.id, p.sku].some(sku => sku?.toLowerCase() === focusedSku.value.toLowerCase())
-    ))
+    .filter(({ stock }) => !reorderOnly.value || stock.needsRestock)
     .sort((a, b) => stockPriority(a.stock) - stockPriority(b.stock) || b.stock.shortage - a.stock.shortage),
 );
 const emptyStockMessage = computed(() => {
