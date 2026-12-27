@@ -22,6 +22,15 @@ for(const [version,origin] of origins)for(const width of [1440,390,320])test(ver
  await page.goto((origin||testInfo.project.use.baseURL||'http://127.0.0.1:4173')+(version==='v43'?'/#combo':'/?ui='+version));
  const first=page.locator('[data-pack-retail="17100"]').first();
  await expect(first).toBeVisible({timeout:30000});
+ // Inspect loaded declarations, including rules hidden by another design's selectors.
+ const designs=await page.evaluate(()=>{
+  const rules=[...document.styleSheets].flatMap(sheet=>[...sheet.cssRules]);
+  const markers={v1:'--v1-task-inset',v3:'--v3-type-caption',v43:'--mart'};
+  return Object.entries(markers).filter(([,property])=>rules.some(rule=>
+   rule instanceof CSSStyleRule && rule.style.getPropertyValue(property)
+  )).map(([design])=>design);
+ });
+ expect(designs).toEqual([version]);
  const card=first.locator('xpath=ancestor::article[1]');
  const second=card.locator('[data-pack-retail="33300"]').first();
  await expect(second).toBeVisible();

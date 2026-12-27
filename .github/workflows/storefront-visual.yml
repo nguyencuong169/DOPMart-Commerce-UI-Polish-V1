@@ -1,0 +1,44 @@
+name: Storefront visual QA
+on: [push, pull_request]
+permissions:
+  contents: read
+
+jobs:
+  visual:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DOP_DEV_LAN: '0'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            prototypes/storefront-v43/package-lock.json
+      - name: Install Storefront and V43 dependencies
+        run: |
+          npm ci
+          npm ci --prefix prototypes/storefront-v43
+      - name: Build Storefront and verify V43
+        run: |
+          npm run build -w @dopmart/storefront
+          npm run test:v43
+          npm run build:v43
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps --only-shell chromium
+      - name: Storefront visual regression (V1, V3, V43)
+        id: visual
+        timeout-minutes: 10
+        run: npm run test:e2e -w @dopmart/storefront -- --config playwright.visual.config.ts
+      - name: Upload Playwright failure diagnostics
+        if: failure() && steps.visual.outcome == 'failure'
+        uses: actions/upload-artifact@v6
+        with:
+          name: storefront-visual-failures
+          path: apps/storefront/test-results/
+          retention-days: 7

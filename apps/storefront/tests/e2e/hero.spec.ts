@@ -1,4 +1,7 @@
 import { test, expect, type Locator } from '@playwright/test';
+import { mockVisualApi } from './visualFixture';
+
+test.beforeEach(({ page }) => mockVisualApi(page));
 
 const themes=['brand','break','value'];
 async function selectSlide(hero:Locator,index:number){
@@ -16,7 +19,7 @@ async function selectSlide(hero:Locator,index:number){
   await expect(hero.locator('.campaign-banner')).toHaveAttribute('data-theme',themes[index]!);
 }
 
-test('campaign carousel presents one CTA per slide and navigates to the intended store section', async ({ page }) => {
+test('campaign carousel presents one CTA per slide and navigates to the intended store section', { tag: '@visual' }, async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -75,7 +78,7 @@ test('campaign carousel presents one CTA per slide and navigates to the intended
   expect(errors).toEqual([]);
 });
 
-test('carousel arrows wrap and reduced motion disables autoplay initially', async ({ page }) => {
+test('carousel arrows wrap and reduced motion disables autoplay initially', { tag: '@visual' }, async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
   const hero = page.locator('#hero-section');
@@ -153,7 +156,7 @@ for (const width of [320,360,390,430,600,768,1024,1280,1440,1920,2560,3440]) {
  });
 }
 
-test('artwork and independent effects move continuously and can be paused', async ({ page }) => {
+test('artwork and independent effects move continuously and can be paused', { tag: '@visual' }, async ({ page }) => {
   await page.goto('/');
   const hero = page.locator('#hero-section');
   for (const selector of ['.campaign-pack', '.campaign-ingredient', '.campaign-floor']) {
@@ -174,7 +177,7 @@ test('artwork and independent effects move continuously and can be paused', asyn
   await expect(hero.locator('.campaign-ingredient').first()).toHaveCSS('animation-play-state', 'paused');
 });
 
-test('autoplay continues with pointer hover and after manually selecting a slide', async ({ page }) => {
+test('autoplay continues with pointer hover and after manually selecting a slide', { tag: '@visual' }, async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.clock.install();
   await page.goto('/');
@@ -240,7 +243,7 @@ test('studio lighting fades on all edges and ice and condensation animate indepe
   await expect(hero.locator('.campaign-ingredient--ice').first()).toHaveCSS('animation-play-state', 'paused');
 });
 
-test('keyboard focus on carousel controls pauses until explicitly resumed', async ({ page }) => {
+test('keyboard focus on carousel controls pauses until explicitly resumed', { tag: '@visual' }, async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.clock.install();

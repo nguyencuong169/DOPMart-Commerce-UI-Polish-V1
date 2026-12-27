@@ -1,4 +1,7 @@
 import { test, expect } from '@playwright/test';
+import { mockVisualApi } from './visualFixture';
+
+test.beforeEach(({ page }) => mockVisualApi(page));
 
 test('homepage has one category navigation and a campaign-colored masthead that becomes sticky on scroll', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -96,10 +99,6 @@ for (const width of [960, 1024, 1280, 1440, 1920]) {
   test('V1 SaaS navigation retains direct and community destinations at ' + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.route('**/api/**', r => {
-      const path = new URL(r.request().url()).pathname;
-      return r.fulfill({ json: path === '/api/categories' ? [{id:'drinks',name:'Đồ uống'}] : [] });
-    });
     await page.goto('/?ui=v1');
     const header = page.locator('header.commerce-header');
     const nav = header.getByRole('navigation', { name: 'Điều hướng chính' });

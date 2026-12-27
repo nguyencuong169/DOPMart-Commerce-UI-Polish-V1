@@ -768,15 +768,15 @@
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/hero.spec.ts": {
-    "mtime": 1798342526.5056982,
-    "seen": 1798342689.818886,
-    "ast_hash": "26c0106f7b28a7ac105757e3fcb0a2bc",
+    "mtime": 1798311319.0,
+    "seen": 1798343051.3253531,
+    "ast_hash": "8e28766edfb8b7a986712dbf0962e958",
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/navigation.spec.ts": {
-    "mtime": 1798342526.506699,
-    "seen": 1798342689.8188915,
-    "ast_hash": "b1a76e24d3023088de6b8a472b9e435b",
+    "mtime": 1798311319.0,
+    "seen": 1798343051.3253582,
+    "ast_hash": "8d67dc672b041b311ee46fa8c19a4aeb",
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/polish.spec.ts": {
@@ -7386,9 +7386,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/tsconfig.json": {
-    "mtime": 1798342526.5106988,
-    "seen": 1798342689.8189137,
-    "ast_hash": "1c1d7eecacfb2acc4908c312151d3494",
+    "mtime": 1798311319.0,
+    "seen": 1798343051.3253787,
+    "ast_hash": "7f9b2db2ad6af1a542773e42fe700d42",
     "semantic_hash": ""
   },
   "apps/api/src/database-profile.ts": {
@@ -7638,9 +7638,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/combo-retail-preview.spec.ts": {
-    "mtime": 1798342526.499695,
-    "seen": 1798342689.8188536,
-    "ast_hash": "8462303691ba47ced99d16d5b5e3bd0c",
+    "mtime": 1798311319.0,
+    "seen": 1798343051.3253257,
+    "ast_hash": "ac09cc21f8aed6014a9c5332eefce0eb",
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/checkout-v1-workspace.spec.ts": {
@@ -7776,9 +7776,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/v1-mobile-layout.spec.ts": {
-    "mtime": 1798342526.514699,
-    "seen": 1798342689.818932,
-    "ast_hash": "2cffb584cde91d3938652272c49cc097",
+    "mtime": 1798311319.0,
+    "seen": 1798343051.3253975,
+    "ast_hash": "5c20f22c867d715dc29428733d167df5",
     "semantic_hash": ""
   },
   ".agents/skills/ui-ux-pro-max/data/catalog-summary.json": {
@@ -8634,9 +8634,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/v1-visual-system.spec.ts": {
-    "mtime": 1798342526.5166988,
-    "seen": 1798342689.8189423,
-    "ast_hash": "14a81ad0119ffce882213cca4062e6e3",
+    "mtime": 1798311319.0,
+    "seen": 1798343051.3254087,
+    "ast_hash": "0414f7405238b7e6d1cefe271be18208",
     "semantic_hash": ""
   },
   "apps/api/prisma/production-media.ts": {
@@ -8697,6 +8697,24 @@
     "mtime": 1798342526.788147,
     "seen": 1798342689.8202991,
     "ast_hash": "5cc1d339a2a9da41f6e34c4922fcf445",
+    "semantic_hash": ""
+  },
+  ".github/workflows/storefront-visual.yml": {
+    "mtime": 1798342819.154621,
+    "seen": 1798343051.3168817,
+    "ast_hash": "013177a80cf3112b1c41c7511dc424bd",
+    "semantic_hash": ""
+  },
+  "apps/storefront/playwright.visual.config.ts": {
+    "mtime": 1798311319.0,
+    "seen": 1798343051.3242261,
+    "ast_hash": "8e6604c20e60f9c57ccd1e6959c9f340",
+    "semantic_hash": ""
+  },
+  "apps/storefront/tests/e2e/visualFixture.ts": {
+    "mtime": 1798311319.0,
+    "seen": 1798343051.3254578,
+    "ast_hash": "1507a406dea6704c274df31d58bcd0f6",
     "semantic_hash": ""
   }
 }

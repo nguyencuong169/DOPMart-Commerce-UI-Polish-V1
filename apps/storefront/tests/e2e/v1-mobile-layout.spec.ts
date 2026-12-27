@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Locator } from '@playwright/test';
+import { mockSnackArtwork } from './visualFixture';
 import type { Product } from '../../src/types';
 
 const product: Product = {
@@ -16,6 +17,7 @@ const store = {
   activeProductCount: 1, inStockProductCount: 1, availableProductCount: 1, previewProducts: [product],
 };
 async function fixture(page: Page) {
+  await mockSnackArtwork(page);
   await page.addInitScript(() => localStorage.setItem('dop_customer_access_token', 'qa-v1-mobile'));
   await page.route('**/api/**', async route => {
     const path = new URL(route.request().url()).pathname;
