@@ -589,6 +589,12 @@
   margin-top: 6px;
 }
 
+#checkout-view.checkout-v1 .checkout-v1-price-review {
+  grid-column: 1 / -1;
+  flex: 0 0 100%;
+  margin: 0;
+}
+
 .checkout25-submit-error {
   display: flex;
   align-items: flex-start;

@@ -179,6 +179,10 @@ const savedCodes = computed(() =>
   usableSavedCodes.value.filter((code) => code !== appliedCode.value),
 );
 const serverQuote = ref<customer.Quote | null>(null);
+const voucherRejected = ref(false);
+const linePricesUnverified = computed(() =>
+  !v2 && !!serverQuote.value && serverQuote.value.subtotal !== totals.value.subtotal,
+);
 const quoteBusy = ref(false),
   quoteFailure = ref(""),
   failure = ref(""),
@@ -190,6 +194,17 @@ const savedAddresses = ref<
   { id: string; recipient: string; phone: string; address: string }[]
 >([]);
 const addressId = ref("");
+const addressLoading = ref(false);
+const savedAddressOptions = computed(() => savedAddresses.value.map((address, index, list) => {
+  const sharedAddress = list.some((other, otherIndex) => otherIndex !== index && other.address.trim() === address.address.trim());
+  const phoneSuffix = address.phone.replace(/\D/g, "").slice(-4);
+  return {
+    value: address.id,
+    label: sharedAddress
+      ? [address.address, address.recipient, phoneSuffix ? `•••• ${phoneSuffix}` : ""].filter(Boolean).join(" · ")
+      : address.address,
+  };
+}));
 const touched = new Set<keyof DeliveryFields>();
 const signature = computed(() =>
   JSON.stringify(
@@ -220,6 +235,8 @@ const totalAmount = computed(() => serverQuote.value?.amountDue ?? serverQuote.v
 const totalLabel = computed(() => serverQuote.value
   ? appliedPrepaid.value > 0 ? (prepaidFullyCovers.value ? "Không thu COD" : "COD khi nhận hàng") : "Tổng thanh toán"
   : selectedUnavailable.value.length ? "Tạm tính phần còn hàng" : "Tạm tính");
+const previousReviewedAmount = ref<number | null>(null);
+const priceReviewNotice = ref<HTMLElement | null>(null);
 const recovery = ref<"checking" | "failed" | "retry" | "ready">(v2 ? "ready" : "checking");
 const recoveryKey = ref("");
 let recoveryEpoch = 0;
@@ -307,6 +324,18 @@ function chooseAddress() {
     touched.clear();
   }
 }
+async function selectSavedAddress(id: string) {
+  addressId.value = id;
+  if (id) {
+    chooseAddress();
+    return;
+  }
+  Object.assign(form, { name: "", phone: "", street: "" });
+  fieldErrors.value = {};
+  touched.clear();
+  await nextTick();
+  document.getElementById("chk-name")?.focus();
+}
 watch(
   savedAddresses,
   (rows) => {
@@ -324,14 +353,27 @@ watch(
     if (a && !deliveryMatchesAddress(form, a)) addressId.value = "";
   },
 );
-void customer
-    .request<typeof savedAddresses.value>("/commerce/addresses")
-    .then((rows) => (savedAddresses.value = rows))
-    .catch(
-      () =>
-        (addressFailure.value =
-          "Chưa tải được địa chỉ đã lưu. Bạn vẫn có thể nhập địa chỉ mới."),
-    );
+async function loadSavedAddresses() {
+  if (addressLoading.value) return;
+  addressLoading.value = true;
+  try {
+    savedAddresses.value = await customer.request<typeof savedAddresses.value>("/commerce/addresses");
+    addressFailure.value = "";
+  } catch {
+    addressFailure.value = "Chưa tải được địa chỉ đã lưu. Bạn vẫn có thể nhập địa chỉ mới.";
+  } finally {
+    addressLoading.value = false;
+  }
+}
+async function retrySavedAddresses() {
+  const trigger = document.activeElement;
+  await loadSavedAddresses();
+  await nextTick();
+  if (!addressFailure.value && (document.activeElement === trigger || document.activeElement === document.body)) {
+    document.getElementById(savedAddresses.value.length ? "checkout-saved-address" : "chk-street")?.focus();
+  }
+}
+void loadSavedAddresses();
 let quoteAbort: AbortController | null = null;
 let refreshingQuoteCart = false;
 function invalidateQuote() {
@@ -342,6 +384,7 @@ function invalidateQuote() {
   serverQuote.value = null;
   quoteBusy.value = false;
   quoteFailure.value = "";
+  voucherRejected.value = false;
 }
 async function preview(requestedCode = appliedCode.value, sellerVoucherCodes = appliedSellerVouchers.value) {
   const usingCard = supportsPrepaid && usePrepaid.value;
@@ -367,6 +410,7 @@ async function preview(requestedCode = appliedCode.value, sellerVoucherCodes = a
   const ids = selected.value.map((i) => i.id);
   serverQuote.value = null;
   quoteFailure.value = "";
+  voucherRejected.value = false;
   quoteBusy.value = true;
   try {
     const result = await customer.request<customer.Quote>(
@@ -402,6 +446,7 @@ async function preview(requestedCode = appliedCode.value, sellerVoucherCodes = a
   } catch (e) {
     if (seq !== quoteSequence) return;
     const error = e as {status?: number; reason?: string; customerMessage?: string};
+    voucherRejected.value = Boolean(code && error.reason?.startsWith("VOUCHER_"));
     // Server stock/selection conflicts can invalidate the visible basket.
     // Refresh once and wait for explicit review, rather than repeatedly
     // quoting the same stale selection or silently removing checked rows.
@@ -492,11 +537,17 @@ onUnmounted(() => {
 });
 async function applyVoucher() {
   if (usePrepaid.value || submitting.value || quoteBusy.value || reviewRequired.value) return;
+  const trigger = document.activeElement;
   const code = normalizeVoucher(voucher.value);
   voucher.value = code;
   setVoucherMode(code ? "manual" : "none", code);
   await nextTick();
-  void preview(code);
+  await preview(code);
+  if (!v2 && quoteFailure.value && (document.activeElement === trigger || document.activeElement === document.body)) {
+    await nextTick();
+    document.getElementById("checkout-quote-error")?.scrollIntoView({ block: "center", behavior: "instant" });
+    document.getElementById("checkout-voucher")?.focus({ preventScroll: true });
+  }
 }
 async function useSaved(code: string) {
   if (usePrepaid.value) return;
@@ -553,6 +604,12 @@ async function editCheckout() {
   await nextTick();
   reviewButton.value?.focus();
 }
+async function acknowledgePriceChange() {
+  if (!canOrder.value) return;
+  previousReviewedAmount.value = null;
+  await nextTick();
+  reviewButton.value?.focus();
+}
 watch([fingerprint, serverQuote, submitting], ([nextFingerprint, quote, busy]) => {
   if (busy || !reviewSnapshot.value) return;
   if (reviewSnapshot.value.fingerprint !== nextFingerprint || reviewSnapshot.value.quote !== quote) {
@@ -561,7 +618,7 @@ watch([fingerprint, serverQuote, submitting], ([nextFingerprint, quote, busy]) =
   }
 });
 async function submit() {
-  if (!canOrder.value || !serverQuote.value) return;
+  if (!canOrder.value || !serverQuote.value || previousReviewedAmount.value !== null) return;
   fieldErrors.value = validateDelivery(form);
   failure.value = "";
   const first = firstInvalidDeliveryField(form);
@@ -600,6 +657,7 @@ async function submit() {
     } : {}),
   };
   const owner = customer.checkoutOwner.value;
+  const submittedAmount = totalAmount.value;
   if (!v2) markCheckout(owner, attempt.key);
   recovery.value = "ready";
   recoveryKey.value = "";
@@ -657,6 +715,9 @@ async function submit() {
       submitting.value = false;
       if (recoveryKey.value === attempt.key) {
         if (!voucherDirty.value) await preview();
+        if ((e as {reason?:string})?.reason === "CHECKOUT_REVIEW_REQUIRED" ||
+          (serverQuote.value && totalAmount.value !== submittedAmount))
+          previousReviewedAmount.value = submittedAmount;
         failure.value = (e as {customerMessage?:string})?.customerMessage ||
           "Chưa tìm thấy đơn trước. Kiểm tra lại giỏ và tổng tiền trước khi thử lại.";
       }
@@ -669,6 +730,9 @@ async function submit() {
       await reloadRemoteCart().catch(() => {});
       submitting.value = false;
       if (!voucherDirty.value) await preview();
+      if (!v2 && ((e as {reason?:string})?.reason === "CHECKOUT_REVIEW_REQUIRED" ||
+        (serverQuote.value && totalAmount.value !== submittedAmount)))
+        previousReviewedAmount.value = submittedAmount;
       failure.value = (e as {customerMessage?:string})?.customerMessage ||
         "Đơn chưa được tạo. Kiểm tra lại giá và ưu đãi, rồi xác nhận lại.";
     } else
@@ -677,6 +741,10 @@ async function submit() {
   } finally {
     submitting.value = false;
     customer.busy.value = false;
+    if (previousReviewedAmount.value !== null) {
+      await nextTick();
+      priceReviewNotice.value?.focus({ preventScroll: true });
+    }
   }
 }
 </script>
@@ -789,18 +857,21 @@ async function submit() {
                 :model-value="addressId"
                 :options="[
                   { value: '', label: 'Nhập địa chỉ mới' },
-                  ...savedAddresses.map((a) => ({ value: a.id, label: a.address })),
+                  ...savedAddressOptions,
                 ]"
                 label="Địa chỉ đã lưu"
+                trigger-id="checkout-saved-address"
                 :show-label="false"
                 size="lg"
                 :disabled="submitting"
-                @change="addressId = String($event); chooseAddress();"
+                @change="selectSavedAddress(String($event))"
               />
             </div>
-            <p v-if="addressFailure" class="purchase-note">
-              {{ addressFailure }}
-            </p>
+            <div v-if="addressFailure">
+              <p class="purchase-note" :role="v2 ? undefined : 'status'">{{ addressFailure }}</p>
+              <button v-if="!v2" type="button" class="purchase-text-link" :disabled="addressLoading || submitting"
+                @click="retrySavedAddresses">{{ addressLoading ? "Đang tải địa chỉ…" : "Tải lại địa chỉ đã lưu" }}</button>
+            </div>
             <div class="checkout25-fields">
               <div class="checkout25-field">
                 <label for="chk-name">Họ và tên <span>*</span></label>
@@ -975,6 +1046,8 @@ async function submit() {
                 :aria-label="hasPartner ? 'Voucher DOP Mart' : 'Mã ưu đãi'"
                 class="checkout-input"
                 v-model="voucher"
+                :aria-invalid="!v2 && voucherRejected ? true : undefined"
+                :aria-describedby="!v2 && quoteFailure ? 'checkout-quote-error' : undefined"
                 placeholder="Nhập mã ưu đãi"
                 maxlength="50"
                 enterkeyhint="done"
@@ -1032,7 +1105,7 @@ async function submit() {
               :disabled="quoteBusy || submitting || reviewRequired || !sellerVoucherDirty" @click="applySellerVouchers()"
             >Kiểm tra voucher gian hàng</button>
             </template>
-            <p v-if="quoteFailure" class="checkout25-error" role="alert">
+            <p v-if="quoteFailure" id="checkout-quote-error" class="checkout25-error" role="alert">
               {{ quoteFailure }}
             </p>
           </section>
@@ -1073,10 +1146,13 @@ async function submit() {
                   v-if="v2"><template v-if="item.unitName">{{ item.unitName }} · </template>× {{ item.qty }}</small>
                 <small v-else><template v-if="item.unitName">{{ item.unitName }}</template><span class="checkout-v1-compact-qty"><template v-if="item.unitName"> · </template>× {{ item.qty }}</span></small>
               </div>
-              <span v-if="!v2" class="checkout-v1-line-calc">{{ formatMoney(item.unitPrice) }} × {{ item.qty }}</span>
-              <strong class="checkout25-order-price">{{
-                formatMoney(item.lineTotal)
-              }}</strong>
+              <span v-if="!v2" class="checkout-v1-line-calc">
+                {{ (linePricesUnverified ? "" : formatMoney(item.unitPrice) + " ") + "× " + item.qty }}
+              </span>
+              <strong class="checkout25-order-price">
+                <template v-if="linePricesUnverified"><span aria-hidden="true">—</span><span class="sr-only">Giá theo tổng mới</span></template>
+                <template v-else>{{ formatMoney(item.lineTotal) }}</template>
+              </strong>
             </div>
             </template>
           </div>
@@ -1090,8 +1166,8 @@ async function submit() {
             class="purchase-note"
             role="status"
           >
-            Giá sản phẩm vừa được cập nhật. Tổng thanh toán bên dưới được tính
-            theo hệ thống.
+            {{ v2 ? "Giá sản phẩm vừa được cập nhật. Tổng thanh toán bên dưới được tính theo hệ thống."
+              : "Giá sản phẩm vừa thay đổi. Xem tạm tính và tổng thanh toán theo báo giá mới bên dưới." }}
           </p>
           <div v-if="v2 && showGiftChoice && !reviewSnapshot" class="checkout-prepaid-choice">
             <label>
@@ -1227,6 +1303,14 @@ async function submit() {
           /></RouterLink>
           </div>
           <div class="purchase-action-bar purchase-mobile-rail">
+            <p v-if="previousReviewedAmount !== null && !checkExistingOrder" ref="priceReviewNotice"
+              id="checkout-price-review" class="checkout25-error checkout-v1-price-review" role="alert" tabindex="-1">
+              Đơn chưa được tạo.
+              <template v-if="serverQuote && totalAmount !== previousReviewedAmount">
+                Số tiền cần trả đổi từ {{ formatMoney(previousReviewedAmount) }} thành {{ formatMoney(totalAmount) }}.
+              </template>
+              <template v-else>Kiểm tra lại giá và ưu đãi trước khi xác nhận.</template>
+            </p>
             <div class="purchase-rail-amount">
               <small>{{ totalLabel }}</small><strong>{{
                 formatMoney(totalAmount)
@@ -1235,6 +1319,9 @@ async function submit() {
             <button v-if="checkExistingOrder" type="button" :disabled="submitting || customer.busy.value"
               @click="reconcileCheckout(true)" class="purchase-btn purchase-btn-primary">Kiểm tra đơn hàng</button>
             <RouterLink v-else-if="stockConflict || selectedUnavailable.length" to="/cart" class="purchase-btn purchase-btn-primary">Sửa giỏ hàng</RouterLink>
+            <button v-else-if="previousReviewedAmount !== null" type="button"
+              class="purchase-btn purchase-btn-primary" aria-describedby="checkout-price-review"
+              :disabled="!canOrder" @click="acknowledgePriceChange">Đã xem lại tổng tiền</button>
             <button v-else
               class="purchase-btn purchase-btn-primary"
               :type="deliveryNeedsAttention ? 'button' : 'submit'"
