@@ -2128,6 +2128,11 @@
     display: none;
   }
 }
+@media (min-width: 960px) {
+  .commerce28-home-recent > .commerce28-shelf {
+    box-shadow: none;
+  }
+}
 @media (min-width: 1280px) {
   .commerce28-home-recent .commerce28-grid > .product-card:nth-child(n+6) {
     display: none;
