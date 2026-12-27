@@ -1041,11 +1041,16 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
   }
   .site-header.commerce-header .commerce-clear {
     inset-inline-end: 54px;
-    width: 32px;
+    width: 34px;
     height: 40px;
     padding: 0;
     display: grid;
     place-items: center;
+  }
+  .site-header.commerce-header .commerce-clear::after {
+    content: "";
+    position: absolute;
+    inset: -2px -5px;
   }
 }
 

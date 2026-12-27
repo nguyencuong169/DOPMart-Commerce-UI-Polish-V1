@@ -2,7 +2,7 @@
 import { groupStageEntry, groupCartEntryHash } from '../utils/groupLifecycle';
 import { computed, nextTick, onMounted, onBeforeUnmount, ref, watch } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
-import { LayoutGrid, Boxes, Tag, Heart, Package, UsersRound, Info, Newspaper, MessageSquare, X } from '@lucide/vue';
+import { LayoutGrid, Boxes, Tag, Heart, Package, UsersRound, Info, Newspaper, MessageSquare, Gift, Store, X } from '@lucide/vue';
 import { actions } from '../runtime/storefront';
 import { drawerOpen, setDrawerOpen } from '../stores/mobileUi';
 import { wishlistCount } from '../stores/commerce';
@@ -41,6 +41,10 @@ const categoryLinks = computed(() => {
 const personalLinks = [
   { to: '/account?tab=wishlist', label: 'Sản phẩm yêu thích', icon: Heart, badge: () => wishlistCount.value, active: () => route.name === 'account' && route.query.tab === 'wishlist' },
   { to: '/orders', label: 'Đơn hàng của tôi', icon: Package, badge: () => 0, active: () => route.name === 'orders' },
+  ...(__STOREFRONT_DESIGN__ !== 'v2' ? [
+    { to: '/prepaid', label: 'Thẻ trả trước', icon: Gift, badge: () => 0, active: () => route.name === 'prepaid' },
+    { to: '/my-store', label: 'Gian hàng của tôi', icon: Store, badge: () => 0, active: () => route.name === 'seller' },
+  ] : []),
 ];
 const utilityLinks = hasSaasHeader ? personalLinks : [
   { to: groupStageEntry, label: 'Đặt nhóm', icon: UsersRound, badge: () => 0, active: () => (route.name === 'cart' && route.hash === groupCartEntryHash) || ['group-orders', 'group-order'].includes(String(route.name)) },

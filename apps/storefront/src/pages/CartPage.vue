@@ -387,10 +387,10 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id));
               ><span>Thành tiền</span><span></span>
             </div>
             <template v-for="sellerGroup in sellerCartGroups" :key="sellerGroup.storeId ? 'seller:' + sellerGroup.storeId : 'dop'">
-              <h3 v-if="sellerGroup.name" class="market-seller-group" :data-store-id="sellerGroup.storeId ?? ''">
+              <h2 v-if="sellerGroup.name" class="market-seller-group" :data-store-id="sellerGroup.storeId ?? ''">
                 {{ sellerGroup.name }}
                 <small>{{ sellerGroup.lines.length }} mặt hàng · {{ sellerGroup.selfFulfilled ? 'Gian hàng tự giao' : 'DOP Mart giao' }}</small>
-              </h3>
+              </h2>
             <article v-for="item in sellerGroup.lines" :key="item.id" class="cart25-row">
               <div class="cart25-product">
                 <label class="purchase-check cart25-item-check"
@@ -703,8 +703,8 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id));
             <p v-else class="purchase-note">
               {{
                 savedCodes.length
-                  ? "Chọn mã đã lưu để kiểm tra tại thanh toán."
-                  : "Khám phá và lưu mã ưu đãi cho lần mua này."
+                  ? "Chọn mã đã lưu để kiểm tra tại thanh toán, hoặc nhập mã khác ở bước tiếp theo."
+                  : "Khám phá và lưu mã ưu đãi, hoặc nhập mã trực tiếp ở bước thanh toán."
               }}
             </p>
           </section>

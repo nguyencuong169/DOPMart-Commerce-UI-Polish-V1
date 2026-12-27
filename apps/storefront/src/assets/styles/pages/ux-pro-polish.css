@@ -80,6 +80,15 @@ html[data-storefront-design="v1"] .checkout-v1-summary-body:focus-visible {
   html[data-storefront-design="v1"] #pdp-view .pdp25-subtotal { margin-block:10px 8px; }
   html[data-storefront-design="v1"] #pdp-view .pdp25-actions .purchase-btn { min-height:48px; }
 }
+@media (min-width:768px) and (max-width:920px) {
+  html[data-storefront-design="v1"] #pdp-view .pdp25-actions {
+    grid-template-columns:minmax(0,1fr) 48px;
+  }
+  html[data-storefront-design="v1"] #pdp-view .pdp25-actions > :nth-child(3) {
+    grid-column:1 / -1;
+    order:3;
+  }
+}
 @media (min-width:768px) and (max-width:959px) and (min-height:850px) {
   html[data-storefront-design="v1"] #login-view.commerce-login:not(.v2-login).login-view { margin-block:auto; }
 }

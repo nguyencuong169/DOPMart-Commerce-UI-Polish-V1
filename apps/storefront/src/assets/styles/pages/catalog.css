@@ -387,7 +387,7 @@
   gap: 12px;
   margin-bottom: 18px;
   padding: 12px;
-  background: white;
+  background: var(--commerce-paper);
   border: 1px solid var(--border-hairline);
   border-radius: 12px;
 }
@@ -699,7 +699,7 @@
   padding: 0 14px;
   border-radius: 8px;
   background: var(--commerce-action);
-  color: white;
+  color: var(--commerce-paper);
   font-size: 13px;
   font-weight: 700;
   text-decoration: none;
@@ -708,7 +708,7 @@
 
 .catalog29-basket-link:hover {
   background: var(--commerce-action-hover);
-  color: white;
+  color: var(--commerce-paper);
 }
 
 #catalog-view .catalog-page-btn {
@@ -1997,10 +1997,13 @@
 .v1-catalog-tools button:focus-visible,.v1-catalog-applied button:focus-visible {
   outline:2px solid var(--commerce-focus); outline-offset:1px;
 }
-.v1-catalog-applied { display:flex; flex:1 1 100%; flex-wrap:wrap; gap:5px; padding:0 0 10px; }
+.v1-catalog-applied { display:flex; flex:1 1 100%; flex-wrap:wrap; gap:8px; padding:0 0 10px; }
 .v1-catalog-applied button {
-  display:inline-flex; align-items:center; gap:6px; min-height:30px; padding:3px 8px;
-  border:1px solid var(--commerce-line); border-radius:7px; background:var(--commerce-neutral); font-size:12px;
+  display:inline-flex; align-items:center; gap:6px; min-height:36px; padding:4px 10px;
+  border:1px solid var(--commerce-line); border-radius:8px; background:var(--commerce-neutral); font-size:12px;
+}
+@media (max-width:767px) {
+  .v1-catalog-applied button { min-height:44px; }
 }
 #catalog-view.v1-catalog-unified #catalog-results { margin:0; padding:0; background:transparent; border:0; box-shadow:none; }
 #catalog-view.v1-catalog-unified .v1-catalog-toolbar > .catalog-controls-row {

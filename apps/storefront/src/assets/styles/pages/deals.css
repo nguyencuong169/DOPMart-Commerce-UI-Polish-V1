@@ -1458,7 +1458,7 @@
 #deals-view .v1-deals-list-tools { flex:0 1 auto; min-width:0; display:flex; gap:10px; align-items:center; }
 #deals-view .v1-deals-list-tools .v1-select-toolbar { min-width:0; max-inline-size:100%; }
 #deals-view .v1-deals-list-tools .v1-deals-list-cart {
-  min-height:38px; white-space:nowrap; font-size:13px; flex:none;
+  min-height:44px; white-space:nowrap; font-size:13px; flex:none;
 }
 #deals-view .v1-deals-list-tools .v1-deals-list-cart {
   display:inline-flex; align-items:center; gap:4px; padding:0 4px; color:var(--commerce-action-hover);
@@ -1499,12 +1499,17 @@
   box-shadow: none;
   overflow: visible;
 }
-#deals-view .deals-wallet-shelf .voucher-strip {
+#deals-view .deals-wallet-shelf .voucher-strip,
+#deals-view .deals-wallet-shelf .commerce27-voucher-loading {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 21rem), 1fr));
   min-width: 0;
   padding: 0;
   overflow: visible;
+}
+#deals-view .deals-wallet-shelf .commerce27-voucher-loading .commerce27-placeholder {
+  height: 76px;
+  margin-bottom: 0;
 }
 #deals-view .deals-wallet-shelf .voucher-ticket {
   min-width: 0;

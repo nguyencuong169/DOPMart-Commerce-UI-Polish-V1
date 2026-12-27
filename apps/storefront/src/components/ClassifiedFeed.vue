@@ -167,11 +167,25 @@ async function syncImages(id: string): Promise<number> {
 // Full-screen viewer for a post's photos.
 const lightbox = ref<{ images: ClassifiedImage[]; index: number; title: string } | null>(null);
 const lightboxEl = ref<HTMLDialogElement | null>(null);
+const lightboxCloseBtn = ref<HTMLButtonElement | null>(null);
+let lightboxTrigger: HTMLElement | null = null;
 function openShot(post: Classified, index: number) {
+  lightboxTrigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   lightbox.value = { images: [...post.images], index, title: post.title };
-  void nextTick(() => { if (lightboxEl.value && !lightboxEl.value.open) lightboxEl.value.showModal(); });
+  void nextTick(() => {
+    if (lightboxEl.value && !lightboxEl.value.open) {
+      lightboxEl.value.showModal();
+      lightboxCloseBtn.value?.focus({ preventScroll: true });
+    }
+  });
 }
 function closeShot() { lightboxEl.value?.close(); }
+function onLightboxClose() {
+  lightbox.value = null;
+  const origin = lightboxTrigger;
+  lightboxTrigger = null;
+  if (origin?.isConnected) void nextTick(() => origin.focus({ preventScroll: true }));
+}
 function stepShot(by: number) {
   const box = lightbox.value;
   if (box) box.index = (box.index + by + box.images.length) % box.images.length;
@@ -421,10 +435,33 @@ const editTouched = () => !!editing.value && (shots.value.length > 0 || removedI
   || draft.detail !== (editing.value.detail ?? '') || draft.contact !== (editing.value.contact === CONTACT_FALLBACK ? '' : editing.value.contact));
 const wouldLose = () => redesignedBoard && formOpen.value && (editing.value ? editTouched() : shots.value.length > 0);
 watch(draft, () => { if (redesignedBoard && formOpen.value && !editing.value && !saving.value) saveDraft(draftOwner(), draft); });
+const leaveDialogEl = ref<HTMLDialogElement | null>(null);
+const leavePrompt = ref('');
+let resolveLeave: ((allow: boolean) => void) | null = null;
+function answerLeave(allow: boolean) {
+  const done = resolveLeave;
+  resolveLeave = null;
+  if (leaveDialogEl.value?.open) leaveDialogEl.value.close();
+  done?.(allow);
+}
 function warnUnload(event: BeforeUnloadEvent) { if (wouldLose()) event.preventDefault(); }
 onMounted(() => window.addEventListener('beforeunload', warnUnload));
-onUnmounted(() => window.removeEventListener('beforeunload', warnUnload));
-onBeforeRouteLeave(() => !wouldLose() || window.confirm(editing.value ? 'Bài đang sửa chưa lưu. Rời trang?' : 'Ảnh đã chọn sẽ không được giữ trong nháp. Rời trang?'));
+onUnmounted(() => {
+  window.removeEventListener('beforeunload', warnUnload);
+  answerLeave(false);
+});
+onBeforeRouteLeave(() => {
+  if (!wouldLose()) return true;
+  leavePrompt.value = editing.value
+    ? 'Bài đang sửa chưa lưu. Thay đổi sẽ mất nếu bạn rời trang.'
+    : 'Ảnh đã chọn sẽ không được giữ trong nháp nếu bạn rời trang.';
+  return new Promise<boolean>(resolve => {
+    resolveLeave = resolve;
+    void nextTick(() => {
+      if (leaveDialogEl.value && !leaveDialogEl.value.open) leaveDialogEl.value.showModal();
+    });
+  });
+});
 function showForm() {
   void nextTick(() => {
     const form = formEl.value;
@@ -1258,7 +1295,7 @@ function askDelete(post: Classified) {
       <button type="button" class="cf-mobile-rail-toggle cf-btn" :aria-expanded="mobileRailOpen" aria-controls="cf-rail" @click="mobileRailOpen = !mobileRailOpen">
         Góc DOP <ChevronDown :size="17" aria-hidden="true" />
       </button>
-      <aside id="cf-rail" v-show="railOpen" class="cf-rail" :data-mobile-open="mobileRailOpen" aria-label="Góc DOP">
+      <aside id="cf-rail" v-show="railOpen || mobileRailOpen" class="cf-rail" :data-mobile-open="mobileRailOpen" aria-label="Góc DOP">
         <section v-if="stories.length" class="cf-mobile-stories cf-card" aria-label="Đồng nghiệp vừa đăng bài">
           <h2><Sparkles :size="18" aria-hidden="true" />Vừa đăng</h2>
           <div class="cf-mobile-authors">
@@ -1302,17 +1339,28 @@ function askDelete(post: Classified) {
         <p v-else class="cf-rules">Tin hiển thị 7 ngày, tối đa 10 bài cùng lúc. Giao dịch trực tiếp với đồng nghiệp, DOP Mart không giữ tiền. Bài không phù hợp: bấm Báo cáo.</p>
       </aside>
     </div>
-    <dialog ref="lightboxEl" class="cf-lightbox" aria-label="Xem ảnh" @close="lightbox = null" @click.self="closeShot"
+    <dialog ref="lightboxEl" class="cf-lightbox" aria-label="Xem ảnh" @close="onLightboxClose" @click.self="closeShot"
       @keydown.left.prevent="stepShot(-1)" @keydown.right.prevent="stepShot(1)">
       <template v-if="lightbox">
         <img :src="classifiedImageSrc(lightbox.images[lightbox.index]!)" :alt="`Ảnh ${lightbox.index + 1} của bài ${lightbox.title}`" />
-        <button type="button" class="cf-lb-btn cf-lb-close" aria-label="Đóng ảnh" @click="closeShot"><X :size="22" aria-hidden="true" /></button>
+        <button ref="lightboxCloseBtn" type="button" class="cf-lb-btn cf-lb-close" aria-label="Đóng ảnh" @click="closeShot"><X :size="22" aria-hidden="true" /></button>
         <template v-if="lightbox.images.length > 1">
           <button type="button" class="cf-lb-btn cf-lb-prev" aria-label="Ảnh trước" @click="stepShot(-1)"><ChevronLeft :size="26" aria-hidden="true" /></button>
           <button type="button" class="cf-lb-btn cf-lb-next" aria-label="Ảnh sau" @click="stepShot(1)"><ChevronRight :size="26" aria-hidden="true" /></button>
           <p class="cf-lb-count" role="status">{{ lightbox.index + 1 }} / {{ lightbox.images.length }}</p>
         </template>
       </template>
+    </dialog>
+    <dialog ref="leaveDialogEl" class="cf-leave-dialog" aria-labelledby="cf-leave-title" aria-describedby="cf-leave-desc"
+      @cancel.prevent="answerLeave(false)" @click.self="answerLeave(false)">
+      <div class="cf-leave-panel">
+        <h2 id="cf-leave-title">Rời trang khi chưa lưu?</h2>
+        <p id="cf-leave-desc">{{ leavePrompt }}</p>
+        <div class="cf-leave-actions">
+          <button type="button" class="cf-btn purchase-btn-danger" @click="answerLeave(true)">Rời trang</button>
+          <button type="button" class="cf-btn cf-btn--solid" autofocus @click="answerLeave(false)">Ở lại chỉnh sửa</button>
+        </div>
+      </div>
     </dialog>
     </template>
   </section>

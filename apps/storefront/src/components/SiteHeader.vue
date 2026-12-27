@@ -2,7 +2,7 @@
 import { groupStageEntry, groupCartEntry, groupCartEntryHash } from '../utils/groupLifecycle';
 import { defineAsyncComponent, computed, ref, watch, nextTick, onMounted, onBeforeUnmount } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
-import { Search, Menu, Heart, UserRound, ShoppingCart, UsersRound, X, Clock3, ArrowRight, Check, ChevronDown, Package, Flame } from '@lucide/vue';
+import { Search, Menu, Heart, UserRound, ShoppingCart, UsersRound, X, Clock3, ArrowRight, Check, ChevronDown, Package, Flame, Gift, Store } from '@lucide/vue';
 import { cartCount, wishlistCount } from '../stores/commerce';
 import { activeGroup, groupCount, groupMenuVisible, setShoppingMode } from '../stores/groupShopping';
 import { drawerOpen } from '../stores/mobileUi';
@@ -27,7 +27,7 @@ const route=useRoute(), router=useRouter();
 const isSignedIn=computed(()=>remote?connected.value:auth.signedIn);
 const showNotifications=computed(()=>connected.value && import.meta.env.BASE_URL !== '/live/');
 const wishlistActive=computed(()=>route.name==='account'&&(route.query.tab==='wishlist'||(!route.query.tab&&auth.tab==='wishlist')));
-const accountActive=computed(()=>route.name==='login'||route.name==='register'||(route.name==='account'&&!wishlistActive.value)||route.name==='orders');
+const accountActive=computed(()=>route.name==='login'||route.name==='register'||(route.name==='account'&&!wishlistActive.value)||route.name==='orders'||route.name==='seller'||route.name==='prepaid');
 const cartActive=computed(()=>(route.name==='cart'&&route.hash!==groupCartEntryHash)||route.name==='checkout');
 const personalCartLabel=computed(()=>groupMenuVisible.value?'Giỏ cá nhân':'Giỏ hàng');
 const accountLabel=computed(()=>isSignedIn.value?'Tài khoản của bạn':'Đăng nhập');
@@ -116,9 +116,13 @@ const communityButton = ref<HTMLButtonElement | null>(null), accountButton = ref
 const bell = ref<InstanceType<typeof NotificationInbox> | null>(null);
 const desktopHeader = ref(false);
 const signedInLinks = [
-  { label: 'Thông tin cá nhân', to: '/account', icon: UserRound },
-  { label: 'Đơn hàng của tôi', to: '/orders', icon: Package },
-  { label: 'Yêu thích', to: '/account?tab=wishlist', icon: Heart, count: true },
+  { label: 'Thông tin cá nhân', to: '/account', icon: UserRound, active: () => route.name === 'account' && !route.query.tab },
+  { label: 'Đơn hàng của tôi', to: '/orders', icon: Package, active: () => route.name === 'orders' },
+  { label: 'Yêu thích', to: '/account?tab=wishlist', icon: Heart, count: true, active: () => wishlistActive.value },
+  ...(__STOREFRONT_DESIGN__ !== 'v2' ? [
+    { label: 'Thẻ trả trước', to: '/prepaid', icon: Gift, active: () => route.name === 'prepaid' },
+    { label: 'Gian hàng của tôi', to: '/my-store', icon: Store, active: () => route.name === 'seller' },
+  ] : []),
 ];
 const communityActive = computed(() => communityNav.some(link => link.active(route)));
 function closePanel() { panel.value = null; }
@@ -276,7 +280,7 @@ async function navigateSuggestions(event:KeyboardEvent){
   <div v-if="v1" class="v1-awning-roof" aria-hidden="true"><div class="v1-awning-scallops"></div></div>
   <div class="header-inner">
     <div class="header-left">
-      <button type="button" class="mobile-menu-btn" aria-label="Mở menu" aria-controls="mobile-drawer" :aria-expanded="drawerOpen" aria-haspopup="dialog" @click="actions.toggleDrawer(true)"><Menu :size="22"/></button>
+      <button type="button" class="mobile-menu-btn" aria-label="Mở menu" aria-controls="mobile-drawer" :aria-expanded="drawerOpen" aria-haspopup="dialog" @click="actions.toggleDrawer(true)"><Menu :size="22" aria-hidden="true"/></button>
       <RouterLink class="brand-logo" to="/" aria-label="DOP Mart — Trang chủ"><span class="brand-dop">DOP</span><span class="brand-mart">Mart</span><span class="brand-sparks" aria-hidden="true">✦</span></RouterLink>
       <button type="button" ref="mobileSearchToggle" class="mobile-search-toggle" :class="{active: mobileSearchOpen || Boolean(query.trim())}" :aria-label="mobileSearchOpen ? 'Đóng tìm kiếm' : 'Mở tìm kiếm sản phẩm'" :aria-expanded="mobileSearchOpen" aria-controls="desktop-search" @click="toggleMobileSearch">
         <X v-if="mobileSearchOpen" :size="20" aria-hidden="true"/>
@@ -307,7 +311,7 @@ async function navigateSuggestions(event:KeyboardEvent){
     <form ref="searchForm" class="header-search commerce-search" :class="{'mobile-search-open': mobileSearchOpen}" role="search" @keydown="navigateSuggestions" @submit.prevent="search()" @focusout="(e)=>{if(!(e.currentTarget as HTMLElement)?.contains(e.relatedTarget as Node)) focused=false}">
       <Search class="commerce-search-icon" :size="19" aria-hidden="true"/>
       <input ref="searchInput" id="desktop-search" v-model="query" class="search-field" type="search" enterkeyhint="search" aria-label="Tìm sản phẩm" placeholder="Tìm sản phẩm..." autocomplete="off" @focus="onSearchFocus" @click="onSearchFocus" @input="focused=true" :aria-controls="showSuggestions?'commerce28-search-suggestions':undefined" maxlength="120"/>
-      <button v-if="query" type="button" class="commerce-clear" aria-label="Xóa tìm kiếm" @click="clearQuery"><X :size="17"/></button>
+      <button v-if="query" type="button" class="commerce-clear" aria-label="Xóa tìm kiếm" @click="clearQuery"><X :size="17" aria-hidden="true"/></button>
       <button type="submit" class="commerce-search-submit" aria-label="Tìm">
         <span class="commerce-search-submit-label">Tìm</span>
         <Search v-if="hasSaasHeader" class="commerce-search-submit-icon" :size="17" aria-hidden="true"/>
@@ -426,7 +430,7 @@ async function navigateSuggestions(event:KeyboardEvent){
           <div v-if="v1" class="v1-popup-stripe" aria-hidden="true"></div>
           <p>Tài khoản</p>
           <RouterLink v-for="link in signedInLinks" :key="link.to" :to="link.to"
-            :aria-current="(link.count ? wishlistActive : link.to === '/orders' ? route.name === 'orders' : route.name === 'account' && !route.query.tab) ? 'page' : undefined"
+            :aria-current="link.active() ? 'page' : undefined"
             @click="closePanel">
             <component :is="link.icon" :size="18" aria-hidden="true" /><strong>{{ link.label }}</strong>
             <span v-if="link.count && wishlistCount" class="saas-wishlist-count">{{ wishlistCount > 99 ? '99+' : wishlistCount }}</span>
@@ -435,7 +439,7 @@ async function navigateSuggestions(event:KeyboardEvent){
       </div>
       <button v-else id="hdr-account-btn" class="icon-btn desktop-only-icon commerce-account-trigger" :class="{'is-signed-in':isSignedIn}" :aria-label="accountLabel" :data-action-label="accountLabel" :aria-current="accountActive?'page':undefined" @click="actions.toggleAccountView()"><span class="commerce-account-icon"><UserRound :size="19"/><Check v-if="isSignedIn" :size="10" class="commerce-account-check" aria-hidden="true"/></span><span class="commerce-account-label">{{ isSignedIn ? "Tài khoản" : "Đăng nhập" }}</span></button>
       <span v-if="hasSaasHeader" class="saas-cart-divider" aria-hidden="true"></span>
-      <RouterLink id="hdr-cart-btn" to="/cart" @click="setShoppingMode('personal')" class="icon-btn commerce-cart-link" :data-action-label="!hasSaasHeader || groupMenuVisible ? personalCartLabel : undefined" :aria-current="cartActive?'page':undefined" :aria-label="`${personalCartLabel}, ${cartCount} sản phẩm`"><ShoppingCart :size="19"/><span class="cart-link-label">{{personalCartLabel}}</span><span class="badge-dot commerce233-count" :key="cartCount" :class="{show:cartCount>0}" aria-hidden="true">{{cartCount>99?'99+':cartCount}}</span></RouterLink>
+      <RouterLink id="hdr-cart-btn" to="/cart" @click="setShoppingMode('personal')" class="icon-btn commerce-cart-link" :data-action-label="!hasSaasHeader || groupMenuVisible ? personalCartLabel : undefined" :aria-current="cartActive?'page':undefined" :aria-label="`${personalCartLabel}, ${cartCount} sản phẩm`"><ShoppingCart :size="19" aria-hidden="true"/><span class="cart-link-label">{{personalCartLabel}}</span><span class="badge-dot commerce233-count" :key="cartCount" :class="{show:cartCount>0}" aria-hidden="true">{{cartCount>99?'99+':cartCount}}</span></RouterLink>
       <RouterLink v-if="groupMenuVisible&&activeGroup" id="hdr-group-cart-btn" :to="{name:'group-order',params:{code:activeGroup.inviteCode}}" class="icon-btn desktop-only-icon commerce-cart-link group-header-link" :aria-current="route.name==='group-order'?'page':undefined" :aria-label="`Giỏ nhóm, ${groupCount} sản phẩm`" data-action-label="Giỏ nhóm"><UsersRound :size="19" aria-hidden="true"/><span class="cart-link-label">Giỏ nhóm</span><span v-if="groupCount" class="badge-dot show" aria-hidden="true">{{groupCount>99?'99+':groupCount}}</span></RouterLink>
     </div>
   </div>

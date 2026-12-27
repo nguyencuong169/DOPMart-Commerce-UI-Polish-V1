@@ -49,7 +49,7 @@ watch(categoryImage, () => {
         height="720"
         draggable="false"
         loading="eager"
-        decoding="sync"
+        decoding="async"
         @error="categoryImageFailed = true"
       />
       <LayoutGrid v-else-if="id === 'all'" :size="variant === 'pill' ? 14 : 17" aria-hidden="true" />

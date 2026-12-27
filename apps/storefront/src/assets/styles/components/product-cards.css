@@ -2329,9 +2329,9 @@
     padding-inline: 3px;
     gap: 2px;
   }
-  /* Names remain the accessible detail link; packaging is the visible model.
-     A keyboard focus ring on its artwork makes that link discoverable. */
-  .commerce-product-card .commerce-card-copy > a.product-title:not(:focus-visible) {
+  /* Names remain the accessible detail link; packaging is the visible model on standard DOP SKUs.
+     Combos and partner-store dishes keep a 2-line visible title on narrow screens. */
+  .commerce-product-card:not(.commerce-combo-card):not([data-partner-card="true"]) .commerce-card-copy > a.product-title:not(:focus-visible) {
     position: absolute;
     inline-size: 1px;
     block-size: 1px;
@@ -2823,7 +2823,7 @@
   text-align:center; white-space:nowrap; pointer-events:none; z-index:5;
   box-shadow:0 2px 8px color-mix(in srgb,var(--commerce-ink) 10%,transparent);
 }
-.commerce-combo-card .combo-pack-caption { display:block; margin-block-start:2px; font-size:11px; line-height:1.2; overflow:hidden; text-overflow:ellipsis; }
+.commerce-combo-card .combo-pack-caption { display:block; margin-block-start:2px; font-size:12px; line-height:1.2; overflow:hidden; text-overflow:ellipsis; }
 .commerce-combo-card .combo-pack-amount { display:block; color:var(--commerce-action); font-size:clamp(13px,1.1vw,16px); line-height:1.15; font-weight:750; font-variant-numeric:tabular-nums; }
 @media(hover:hover) and (pointer:fine) {
   .commerce-combo-card [data-pack-retail]:hover > .combo-pack-price { display:block; }

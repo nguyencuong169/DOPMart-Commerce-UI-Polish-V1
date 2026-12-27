@@ -38,10 +38,12 @@ function refreshPending(owner = customer.checkoutOwner.value) {
 watch(customer.checkoutOwner, refreshPending, { immediate: true });
 const showInviteInput = ref(false);
 const inviteCode = ref('');
+const inviteError = ref('');
 const inviteInputRef = ref<HTMLInputElement | null>(null);
 
 async function toggleInviteInput() {
   showInviteInput.value = !showInviteInput.value;
+  inviteError.value = '';
   if (showInviteInput.value) {
     await nextTick();
     inviteInputRef.value?.focus({ preventScroll: true });
@@ -78,9 +80,11 @@ async function handleCreateGroup() {
 function handleJoinByCode() {
   const code = parseGroupInvite(inviteCode.value);
   if (!code) {
-    actions.showToast('Nhập mã mời hoặc dán link phòng nhóm.', 'error');
+    inviteError.value = 'Nhập mã mời hợp lệ hoặc dán link phòng nhóm.';
+    inviteInputRef.value?.focus({ preventScroll: true });
     return;
   }
+  inviteError.value = '';
   void router.push({ name: 'group-order', params: { code } });
 }
 
@@ -178,6 +182,7 @@ const groupPicks = computed(() => {
               type="button"
               class="home-banner-link group-invite-toggle"
               :aria-expanded="showInviteInput"
+              aria-controls="home-group-invite-form"
               @click="toggleInviteInput"
             >
               {{ showInviteInput ? 'Đóng nhập mã' : 'Nhập mã mời' }}
@@ -186,7 +191,9 @@ const groupPicks = computed(() => {
 
           <form
             v-if="showInviteInput"
+            id="home-group-invite-form"
             class="group-invite-form"
+            novalidate
             @submit.prevent="handleJoinByCode"
           >
             <label class="sr-only" for="home-group-invite-code">Mã mời hoặc link nhóm</label>
@@ -198,10 +205,16 @@ const groupPicks = computed(() => {
               class="group-invite-input"
               placeholder="Nhập mã mời nhóm"
               autocomplete="off"
+              :aria-invalid="inviteError ? 'true' : undefined"
+              :aria-describedby="inviteError ? 'home-group-invite-error' : undefined"
+              @input="inviteError = ''"
             />
             <button type="submit" class="home-banner-button group-invite-submit">
               Vào nhóm
             </button>
+            <p v-if="inviteError" id="home-group-invite-error" class="group-invite-error" role="alert">
+              {{ inviteError }}
+            </p>
           </form>
         </div>
 
@@ -210,7 +223,7 @@ const groupPicks = computed(() => {
             <article v-for="product in groupPicks" :key="product.id" class="group-pick group-pick--v1">
               <RouterLink class="group-pick-link" :to="homeUnitDetailLink(product.id, unitFor(product))">
                 <span class="group-pick-stage has-product-floor">
-                  <img :src="imageFor(product)" :srcset="imageVariants(product)" :sizes="imageVariants(product) ? '200px' : undefined" width="200" height="200" alt="" loading="lazy" decoding="async" @error="imageFailed(product)"/>
+                  <img :src="imageFor(product)" :srcset="imageVariants(product)" :sizes="imageVariants(product) ? '200px' : undefined" width="200" height="200" alt="" loading="lazy" decoding="async" @load="($event.currentTarget as HTMLImageElement).dataset.loaded = 'true'" @error="imageFailed(product)"/>
                 </span>
                 <span class="group-pick-name">{{ product.name }}</span>
                 <small>{{ unitFor(product)?.name || resolveCardPriceUnit(product) || product.unit }}</small>
@@ -295,9 +308,17 @@ const groupPicks = computed(() => {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 10px;
+  gap: 8px 10px;
   width: 100%;
   margin-top: 4px;
+}
+
+.group-invite-error {
+  flex: 1 1 100%;
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--commerce-promo-gold);
 }
 
 .group-duration-field :deep(.dop-select-trigger) {

@@ -13,7 +13,7 @@ import BreadcrumbTrail from '../components/common/BreadcrumbTrail.vue';
 import CustomerNav from '../components/common/CustomerNav.vue';
 import { request, connected } from '../services/customer';
 import { onBeforeRouteLeave, useRouter, useRoute } from 'vue-router';
-import { ref, watch } from 'vue';
+import { nextTick, reactive, ref, watch } from 'vue';
 import { RefreshCw, Search, X } from '@lucide/vue';
 import { auth } from '../stores/auth';
 import { sellerArtworkUrl } from '../utils/sellerArtwork';
@@ -31,14 +31,107 @@ const { confirmLeave, refreshVoucherUsage, voucherUsageBusy, voucherUsageFailed,
     voucherDraft,orderAction,stock,load,clearDrafts,selectSection,saveProfile,editProduct,editStock,addUnit,
     saveProduct,uploadImage,editVoucher,saveVoucher,confirmAction,saveOrder,freeStock } = seller;
 const categoryInvalid = ref(false);
-watch(() => productDraft.value?.category, () => { categoryInvalid.value = false; });
+const sellerErrors = reactive<Record<string, string>>({});
+function clearSellerErrors() {
+  for (const key of Object.keys(sellerErrors)) delete sellerErrors[key];
+  categoryInvalid.value = false;
+}
+watch([tab, () => productDraft.value, () => stockProduct.value, () => voucherDraft.value], clearSellerErrors);
+watch(() => productDraft.value?.category, () => { categoryInvalid.value = false; delete sellerErrors.productCategory; });
+async function focusSellerField(id: string) {
+  await nextTick();
+  document.getElementById(id)?.focus();
+}
+function submitProfile() {
+  clearSellerErrors();
+  if (!shop.value) {
+    const slug = (profile.id ?? '').trim();
+    if (!slug || slug.length < 2 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
+      sellerErrors.profileId = 'Nhập mã gian hàng chữ thường không dấu, số và dấu gạch ngang (từ 2 ký tự).';
+    }
+  }
+  if (!(profile.name ?? '').trim()) sellerErrors.profileName = 'Nhập tên gian hàng.';
+  if (!(profile.operationsContact ?? '').trim()) sellerErrors.profileOps = 'Nhập thông tin liên hệ vận hành.';
+  if (Object.keys(sellerErrors).length) {
+    void focusSellerField(sellerErrors.profileId ? 'seller-profile-id' : sellerErrors.profileName ? 'seller-profile-name' : 'seller-profile-ops');
+    return;
+  }
+  return saveProfile();
+}
 function submitProduct() {
-  if (!productDraft.value || !categories.value.some(c=>c.id===productDraft.value?.category)) {
-    categoryInvalid.value=true;
-    document.getElementById('seller-product-category')?.focus();
+  if (!productDraft.value) return;
+  clearSellerErrors();
+  if (!productDraft.value.name?.trim()) sellerErrors.productName = 'Nhập tên sản phẩm.';
+  if (!categories.value.some(c => c.id === productDraft.value?.category)) {
+    categoryInvalid.value = true;
+    sellerErrors.productCategory = 'Chọn danh mục sản phẩm.';
+  }
+  if (!productDraft.value.unit?.trim()) sellerErrors.productUnit = 'Nhập đơn vị cơ sở.';
+  if (!Number.isFinite(productDraft.value.price) || Number(productDraft.value.price) < 1) {
+    sellerErrors.productPrice = 'Nhập giá đơn vị cơ sở lớn hơn 0đ.';
+  }
+  if (productDraft.value.oldPrice !== undefined && productDraft.value.oldPrice !== null && String(productDraft.value.oldPrice) !== '' && Number(productDraft.value.oldPrice) < 1) {
+    sellerErrors.productOldPrice = 'Giá trước giảm phải lớn hơn 0đ.';
+  }
+  let firstUnitFocus = '';
+  for (const [i, u] of (productDraft.value.units ?? []).entries()) {
+    if (u.id && u.multiplier === 1) continue;
+    if (!u.name?.trim()) { sellerErrors[`unitName-${i}`] = 'Nhập tên quy cách.'; firstUnitFocus ||= `seller-unit-name-${i}`; }
+    const minMult = u.id && u.multiplier === 1 ? 1 : 2;
+    if (!Number.isInteger(u.multiplier) || Number(u.multiplier) < minMult) { sellerErrors[`unitMult-${i}`] = `Nhập số đơn vị từ ${minMult} trở lên.`; firstUnitFocus ||= `seller-unit-mult-${i}`; }
+    if (!Number.isFinite(u.price) || Number(u.price) < 1) { sellerErrors[`unitPrice-${i}`] = 'Nhập giá quy cách lớn hơn 0đ.'; firstUnitFocus ||= `seller-unit-price-${i}`; }
+  }
+  if (Object.keys(sellerErrors).length) {
+    const first = sellerErrors.productName ? 'seller-product-name'
+      : sellerErrors.productCategory ? 'seller-product-category'
+      : sellerErrors.productUnit ? 'seller-product-unit'
+      : sellerErrors.productPrice ? 'seller-product-price'
+      : sellerErrors.productOldPrice ? 'seller-product-old-price'
+      : firstUnitFocus;
+    if (first) void focusSellerField(first);
     return;
   }
   return saveProduct();
+}
+function handleStockSubmit() {
+  if (!stockProduct.value) return;
+  clearSellerErrors();
+  const maxDrop = freeStock(stockProduct.value);
+  if (!Number.isInteger(stock.delta) || stock.delta === 0) {
+    sellerErrors.stockDelta = 'Nhập số lượng thay đổi khác 0.';
+  } else if (stock.delta < -maxDrop) {
+    sellerErrors.stockDelta = `Không thể giảm quá ${maxDrop} ${stockProduct.value.unit} khả dụng.`;
+  }
+  if (!stock.reason?.trim()) sellerErrors.stockReason = 'Nhập lý do điều chỉnh tồn kho.';
+  if (Object.keys(sellerErrors).length) {
+    void focusSellerField(sellerErrors.stockDelta ? 'seller-stock-delta' : 'seller-stock-reason');
+    return;
+  }
+  return submitStock();
+}
+function submitVoucher() {
+  if (!voucherDraft.value) return;
+  clearSellerErrors();
+  if (!voucherDraft.value.code?.trim()) sellerErrors.voucherCode = 'Nhập mã voucher.';
+  const val = Number(voucherDraft.value.value);
+  if (!Number.isFinite(val) || val < 1 || (voucherDraft.value.kind === 'percent' && val > 100)) {
+    sellerErrors.voucherValue = voucherDraft.value.kind === 'percent' ? 'Nhập mức giảm từ 1% đến 100%.' : 'Nhập giá trị giảm lớn hơn 0đ.';
+  }
+  if (!Number.isFinite(Number(voucherDraft.value.minimum)) || Number(voucherDraft.value.minimum) < 0) {
+    sellerErrors.voucherMin = 'Đơn tối thiểu phải từ 0đ trở lên.';
+  }
+  if (!Number.isInteger(Number(voucherDraft.value.quantityLimit)) || Number(voucherDraft.value.quantityLimit) < 0) {
+    sellerErrors.voucherLimit = 'Giới hạn lượt phải là số nguyên từ 0 trở lên.';
+  }
+  if (Object.keys(sellerErrors).length) {
+    const first = sellerErrors.voucherCode ? 'seller-voucher-code'
+      : sellerErrors.voucherValue ? 'seller-voucher-value'
+      : sellerErrors.voucherMin ? 'seller-voucher-min'
+      : 'seller-voucher-limit';
+    void focusSellerField(first);
+    return;
+  }
+  return saveVoucher();
 }
 onBeforeRouteLeave(() => !connected.value || confirmLeave());
 const { period:statsPeriod, report:statsReport, busy:statsBusy, error:statsError, load:loadStats, rangeLabel } =
@@ -85,7 +178,7 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
       </div>
 
       <div v-if="shop?.status !== 'ARCHIVED'" class="seller-profile-layout">
-        <form class="seller-profile-form" @submit.prevent="saveProfile">
+        <form class="seller-profile-form" novalidate @submit.prevent="submitProfile">
           <fieldset class="seller-profile-stack" :disabled="loading || saving || needsRefresh">
             <section class="seller-profile-card" aria-labelledby="seller-public-heading">
               <header class="seller-profile-card-head">
@@ -98,12 +191,14 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
               <div class="seller-fields">
                 <label v-if="!shop">
                   <span>Mã gian hàng <em class="seller-req" aria-hidden="true">*</em></span>
-                  <input v-model.trim="profile.id" required minlength="2" maxlength="64" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" placeholder="vd: tra-sua-tang-5" aria-describedby="seller-slug-help" />
+                  <input id="seller-profile-id" v-model.trim="profile.id" required minlength="2" maxlength="64" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" placeholder="vd: tra-sua-tang-5" :aria-invalid="sellerErrors.profileId ? 'true' : undefined" :aria-describedby="sellerErrors.profileId ? 'seller-slug-help seller-err-profile-id' : 'seller-slug-help'" @input="delete sellerErrors.profileId" />
+                  <small v-if="sellerErrors.profileId" id="seller-err-profile-id" class="seller-error" role="alert">{{ sellerErrors.profileId }}</small>
                   <small id="seller-slug-help">Chữ thường không dấu, số và dấu gạch ngang.</small>
                 </label>
                 <label>
                   <span>Tên gian hàng <em class="seller-req" aria-hidden="true">*</em></span>
-                  <input v-model.trim="profile.name" required maxlength="120" placeholder="vd: Tiệm Trà Sữa Tầng 5" />
+                  <input id="seller-profile-name" v-model.trim="profile.name" required maxlength="120" placeholder="vd: Tiệm Trà Sữa Tầng 5" :aria-invalid="sellerErrors.profileName ? 'true' : undefined" :aria-describedby="sellerErrors.profileName ? 'seller-err-profile-name' : undefined" @input="delete sellerErrors.profileName" />
+                  <small v-if="sellerErrors.profileName" id="seller-err-profile-name" class="seller-error" role="alert">{{ sellerErrors.profileName }}</small>
                 </label>
                 <label>
                   <span>Giới thiệu ngắn</span>
@@ -139,7 +234,8 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
                 </label>
                 <label>
                   <span>Liên hệ vận hành (riêng tư) <em class="seller-req" aria-hidden="true">*</em></span>
-                  <input v-model.trim="profile.operationsContact" autocomplete="off" required maxlength="180" placeholder="SĐT / Teams / Email" />
+                  <input id="seller-profile-ops" v-model.trim="profile.operationsContact" autocomplete="off" required maxlength="180" placeholder="SĐT / Teams / Email" :aria-invalid="sellerErrors.profileOps ? 'true' : undefined" :aria-describedby="sellerErrors.profileOps ? 'seller-err-profile-ops' : undefined" @input="delete sellerErrors.profileOps" />
+                  <small v-if="sellerErrors.profileOps" id="seller-err-profile-ops" class="seller-error" role="alert">{{ sellerErrors.profileOps }}</small>
                   <small>Chỉ hiển thị với ban quản trị DOP Mart khi cần hỗ trợ.</small>
                 </label>
                 <label v-if="canOperate" class="seller-check seller-wide"><input v-model="ownerPaused" type="checkbox" /> Tạm ngưng nhận đơn mới</label>
@@ -249,20 +345,20 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
           <button type="button" class="purchase-btn purchase-btn-outline" :disabled="saving" @click="requestCloseDraft">Đóng</button>
         </header>
         <p v-if="desktop && error" class="seller-error" role="alert">{{ error }}</p>
-        <form v-if="productDraft" class="seller-editor" @submit.prevent="submitProduct">
+        <form v-if="productDraft" class="seller-editor" novalidate @submit.prevent="submitProduct">
           <h3 v-if="!desktop">{{ productDraft.id ? 'Sửa sản phẩm' : 'Sản phẩm mới' }}</h3>
           <fieldset class="seller-fields" :disabled="loading || saving || needsRefresh">
-            <label>Tên sản phẩm <input id="seller-product-name" v-model.trim="productDraft.name" required maxlength="160" /></label>
+            <label>Tên sản phẩm <input id="seller-product-name" v-model.trim="productDraft.name" required maxlength="160" :aria-invalid="sellerErrors.productName ? 'true' : undefined" :aria-describedby="sellerErrors.productName ? 'seller-err-product-name' : undefined" @input="delete sellerErrors.productName" /><small v-if="sellerErrors.productName" id="seller-err-product-name" class="seller-error" role="alert">{{ sellerErrors.productName }}</small></label>
             <div class="seller-select-field">
               <DopSelect label="Danh mục" trigger-id="seller-product-category" placeholder="Chọn danh mục" :model-value="productDraft.category"
                 :options="categories.map(c=>({value:c.id,label:c.name}))" :disabled="loading || saving || needsRefresh"
                 size="lg" :invalid="categoryInvalid" :described-by="categoryInvalid ? 'seller-product-category-error' : undefined"
                 @change="productDraft.category=String($event)" />
-              <small v-if="categoryInvalid" id="seller-product-category-error" role="alert">Chọn danh mục sản phẩm.</small>
+              <small v-if="categoryInvalid" id="seller-product-category-error" class="seller-error" role="alert">Chọn danh mục sản phẩm.</small>
             </div>
-            <label>Đơn vị cơ sở <input v-model.trim="productDraft.unit" required maxlength="40" /></label>
-            <label>Giá đơn vị cơ sở (đ) <input v-model.number="productDraft.price" type="number" min="1" max="100000000" step="1" required /></label>
-            <label>Giá trước giảm (đ, tùy chọn) <input v-model.number="productDraft.oldPrice" type="number" min="1" max="100000000" step="1" /></label>
+            <label>Đơn vị cơ sở <input id="seller-product-unit" v-model.trim="productDraft.unit" required maxlength="40" :aria-invalid="sellerErrors.productUnit ? 'true' : undefined" :aria-describedby="sellerErrors.productUnit ? 'seller-err-product-unit' : undefined" @input="delete sellerErrors.productUnit" /><small v-if="sellerErrors.productUnit" id="seller-err-product-unit" class="seller-error" role="alert">{{ sellerErrors.productUnit }}</small></label>
+            <label>Giá đơn vị cơ sở (đ) <input id="seller-product-price" v-model.number="productDraft.price" type="number" min="1" max="100000000" step="1" required :aria-invalid="sellerErrors.productPrice ? 'true' : undefined" :aria-describedby="sellerErrors.productPrice ? 'seller-err-product-price' : undefined" @input="delete sellerErrors.productPrice" /><small v-if="sellerErrors.productPrice" id="seller-err-product-price" class="seller-error" role="alert">{{ sellerErrors.productPrice }}</small></label>
+            <label>Giá trước giảm (đ, tùy chọn) <input id="seller-product-old-price" v-model.number="productDraft.oldPrice" type="number" min="1" max="100000000" step="1" :aria-invalid="sellerErrors.productOldPrice ? 'true' : undefined" :aria-describedby="sellerErrors.productOldPrice ? 'seller-err-product-old-price' : undefined" @input="delete sellerErrors.productOldPrice" /><small v-if="sellerErrors.productOldPrice" id="seller-err-product-old-price" class="seller-error" role="alert">{{ sellerErrors.productOldPrice }}</small></label>
             <label>Thương hiệu <input v-model.trim="productDraft.brand" maxlength="100" /></label>
             <label class="seller-check"><input v-model="productDraft.active" type="checkbox" /> Hiển thị để bán khi có hàng</label>
             <label class="seller-wide">Mô tả sản phẩm <textarea v-model.trim="productDraft.desc" rows="2" maxlength="1500" /></label>
@@ -270,9 +366,9 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
               <h4>Quy cách bán</h4>
               <p>Đơn vị cơ sở dùng giá ở trên. Thêm lốc hoặc gói nhiều món tại đây; hệ số đã lưu không thể thay đổi.</p>
               <div v-for="(unit, i) in productDraft.units" :key="unit.id ?? i" class="seller-unit-row" v-show="!unit.id || unit.multiplier !== 1">
-                <label>Tên quy cách <input v-model.trim="unit.name" required maxlength="40" /></label>
-                <label>Số đơn vị <input v-model.number="unit.multiplier" type="number" :min="unit.id && unit.multiplier === 1 ? 1 : 2" max="10000" step="1" required :readonly="Boolean(unit.id)" /></label>
-                <label>Giá (đ) <input v-model.number="unit.price" type="number" min="1" max="100000000" step="1" required /></label>
+                <label>Tên quy cách <input :id="'seller-unit-name-'+i" v-model.trim="unit.name" required maxlength="40" :aria-invalid="sellerErrors['unitName-'+i] ? 'true' : undefined" @input="delete sellerErrors['unitName-'+i]" /><small v-if="sellerErrors['unitName-'+i]" class="seller-error" role="alert">{{ sellerErrors['unitName-'+i] }}</small></label>
+                <label>Số đơn vị <input :id="'seller-unit-mult-'+i" v-model.number="unit.multiplier" type="number" :min="unit.id && unit.multiplier === 1 ? 1 : 2" max="10000" step="1" required :readonly="Boolean(unit.id)" :aria-invalid="sellerErrors['unitMult-'+i] ? 'true' : undefined" @input="delete sellerErrors['unitMult-'+i]" /><small v-if="sellerErrors['unitMult-'+i]" class="seller-error" role="alert">{{ sellerErrors['unitMult-'+i] }}</small></label>
+                <label>Giá (đ) <input :id="'seller-unit-price-'+i" v-model.number="unit.price" type="number" min="1" max="100000000" step="1" required :aria-invalid="sellerErrors['unitPrice-'+i] ? 'true' : undefined" @input="delete sellerErrors['unitPrice-'+i]" /><small v-if="sellerErrors['unitPrice-'+i]" class="seller-error" role="alert">{{ sellerErrors['unitPrice-'+i] }}</small></label>
                 <label>Giá trước giảm (đ) <input v-model.number="unit.oldPrice" type="number" min="1" max="100000000" step="1" /></label>
                 <button type="button" class="purchase-btn purchase-btn-outline" v-if="!unit.id" @click="productDraft.units?.splice(i, 1)">Bỏ quy cách</button>
               </div>
@@ -281,13 +377,13 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
             <div class="seller-controls seller-wide"><button class="purchase-btn purchase-btn-primary" type="submit">Lưu sản phẩm</button><button v-if="!desktop" type="button" class="purchase-btn purchase-btn-outline" @click="requestCloseDraft">Đóng</button></div>
           </fieldset>
         </form>
-        <form v-if="stockProduct" class="seller-editor" @submit.prevent="submitStock">
+        <form v-if="stockProduct" class="seller-editor" novalidate @submit.prevent="handleStockSubmit">
           <h3 v-if="!desktop">Điều chỉnh tồn: {{ stockProduct.name }}</h3>
           <p>Hiện có {{ stockProduct.inventory?.quantity ?? 0 }}, giữ chỗ {{ stockProduct.inventory?.reservedQuantity ?? 0 }}, khả dụng {{ freeStock(stockProduct) }} {{ stockProduct.unit }}.</p>
           <fieldset class="seller-fields" :disabled="loading || saving || needsRefresh">
-            <label>Số lượng thay đổi <input id="seller-stock-delta" v-model.number="stock.delta" type="number" step="1" required :min="-freeStock(stockProduct)" /><small>Số dương để nhập, số âm để giảm tồn khả dụng.</small></label>
-            <label>Lý do <input v-model.trim="stock.reason" required maxlength="180" /></label>
-            <div class="seller-controls seller-wide"><button class="purchase-btn purchase-btn-primary" type="submit" :disabled="!stock.delta">Xác nhận cập nhật tồn</button><button v-if="!desktop" type="button" class="purchase-btn purchase-btn-outline" @click="requestCloseDraft">Đóng</button></div>
+            <label>Số lượng thay đổi <input id="seller-stock-delta" v-model.number="stock.delta" type="number" step="1" required :min="-freeStock(stockProduct)" :aria-invalid="sellerErrors.stockDelta ? 'true' : undefined" :aria-describedby="sellerErrors.stockDelta ? 'seller-err-stock-delta' : undefined" @input="delete sellerErrors.stockDelta" /><small v-if="sellerErrors.stockDelta" id="seller-err-stock-delta" class="seller-error" role="alert">{{ sellerErrors.stockDelta }}</small><small>Số dương để nhập, số âm để giảm tồn khả dụng.</small></label>
+            <label>Lý do <input id="seller-stock-reason" v-model.trim="stock.reason" required maxlength="180" :aria-invalid="sellerErrors.stockReason ? 'true' : undefined" :aria-describedby="sellerErrors.stockReason ? 'seller-err-stock-reason' : undefined" @input="delete sellerErrors.stockReason" /><small v-if="sellerErrors.stockReason" id="seller-err-stock-reason" class="seller-error" role="alert">{{ sellerErrors.stockReason }}</small></label>
+            <div class="seller-controls seller-wide"><button class="purchase-btn purchase-btn-primary" type="submit">Xác nhận cập nhật tồn</button><button v-if="!desktop" type="button" class="purchase-btn purchase-btn-outline" @click="requestCloseDraft">Đóng</button></div>
           </fieldset>
         </form>
       </component>
@@ -338,15 +434,15 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
         <div><h2>Voucher của quầy</h2><p class="seller-header-note">Chỉ áp dụng cho món của gian hàng.</p></div>
         <button type="button" class="purchase-btn purchase-btn-primary" :disabled="loading || saving || needsRefresh" @click="editVoucher()">Tạo voucher</button>
       </header>
-      <form v-if="voucherDraft" class="seller-editor" @submit.prevent="saveVoucher">
+      <form v-if="voucherDraft" class="seller-editor" novalidate @submit.prevent="submitVoucher">
         <h3>{{ voucherDraft.id ? 'Sửa voucher' : 'Voucher mới' }}</h3>
         <fieldset class="seller-fields" :disabled="loading || saving || needsRefresh">
-          <label>Mã voucher <input id="seller-voucher-code" v-model.trim="voucherDraft.code" required :readonly="Boolean(voucherDraft.id)" maxlength="32" /></label>
+          <label>Mã voucher <input id="seller-voucher-code" v-model.trim="voucherDraft.code" required :readonly="Boolean(voucherDraft.id)" maxlength="32" :aria-invalid="sellerErrors.voucherCode ? 'true' : undefined" :aria-describedby="sellerErrors.voucherCode ? 'seller-err-voucher-code' : undefined" @input="delete sellerErrors.voucherCode" /><small v-if="sellerErrors.voucherCode" id="seller-err-voucher-code" class="seller-error" role="alert">{{ sellerErrors.voucherCode }}</small></label>
           <DopSelect label="Kiểu giảm" :model-value="voucherDraft.kind" size="lg" :disabled="loading || saving || needsRefresh"
             :options="[{value:'fixed',label:'Giảm tiền (đ)'},{value:'percent',label:'Giảm phần trăm (%)'}]" @change="voucherDraft.kind=$event as 'fixed' | 'percent'" />
-          <label>Giá trị giảm <input v-model.number="voucherDraft.value" type="number" min="1" :max="voucherDraft.kind === 'percent' ? 100 : undefined" step="1" required /></label>
-          <label>Đơn tối thiểu tại quầy (đ) <input v-model.number="voucherDraft.minimum" type="number" min="0" step="1" required /></label>
-          <label>Giới hạn lượt <input v-model.number="voucherDraft.quantityLimit" type="number" min="0" step="1" required /><small>0 = không giới hạn.</small></label>
+          <label>Giá trị giảm <input id="seller-voucher-value" v-model.number="voucherDraft.value" type="number" min="1" :max="voucherDraft.kind === 'percent' ? 100 : undefined" step="1" required :aria-invalid="sellerErrors.voucherValue ? 'true' : undefined" :aria-describedby="sellerErrors.voucherValue ? 'seller-err-voucher-value' : undefined" @input="delete sellerErrors.voucherValue" /><small v-if="sellerErrors.voucherValue" id="seller-err-voucher-value" class="seller-error" role="alert">{{ sellerErrors.voucherValue }}</small></label>
+          <label>Đơn tối thiểu tại quầy (đ) <input id="seller-voucher-min" v-model.number="voucherDraft.minimum" type="number" min="0" step="1" required :aria-invalid="sellerErrors.voucherMin ? 'true' : undefined" :aria-describedby="sellerErrors.voucherMin ? 'seller-err-voucher-min' : undefined" @input="delete sellerErrors.voucherMin" /><small v-if="sellerErrors.voucherMin" id="seller-err-voucher-min" class="seller-error" role="alert">{{ sellerErrors.voucherMin }}</small></label>
+          <label>Giới hạn lượt <input id="seller-voucher-limit" v-model.number="voucherDraft.quantityLimit" type="number" min="0" step="1" required :aria-invalid="sellerErrors.voucherLimit ? 'true' : undefined" :aria-describedby="sellerErrors.voucherLimit ? 'seller-err-voucher-limit' : undefined" @input="delete sellerErrors.voucherLimit" /><small v-if="sellerErrors.voucherLimit" id="seller-err-voucher-limit" class="seller-error" role="alert">{{ sellerErrors.voucherLimit }}</small><small>0 = không giới hạn.</small></label>
           <label class="seller-check"><input v-model="voucherDraft.active" type="checkbox" /> Bật voucher</label>
           <label>Bắt đầu (giờ Việt Nam) <input v-model="voucherDraft.startsAt" type="datetime-local" /></label>
           <label>Kết thúc (giờ Việt Nam) <input v-model="voucherDraft.endsAt" type="datetime-local" /></label>
@@ -411,7 +507,7 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
             <h3 id="seller-order-review" tabindex="-1">Xác nhận: {{ sellerOrderActions[order.status]?.[orderAction.status] }}</h3>
             <p v-if="orderAction.status === 'cancelled'">Hủy phần đơn của quầy và giải phóng hàng đang giữ cho phần đơn này.</p>
             <p v-else-if="orderAction.status === 'completed'">Xác nhận chỉ khi khách đã nhận hàng. Tồn thực sẽ giảm theo các món đã giao.</p>
-            <div class="seller-controls"><button type="button" class="purchase-btn purchase-btn-primary" :disabled="loading || saving || needsRefresh" :class="{ 'seller-confirm-cancel': desktop && orderAction.status === 'cancelled' }" @click="saveOrder">{{ desktop && orderAction.status === 'cancelled' ? 'Hủy phần đơn' : 'Xác nhận' }}</button><button type="button" class="purchase-btn purchase-btn-outline" :disabled="saving" @click="clearDrafts">Quay lại</button></div>
+            <div class="seller-controls"><button type="button" class="purchase-btn" :class="orderAction.status === 'cancelled' ? ['purchase-btn-danger', { 'seller-confirm-cancel': desktop }] : 'purchase-btn-primary'" :disabled="loading || saving || needsRefresh" @click="saveOrder">{{ orderAction.status === 'cancelled' ? 'Hủy phần đơn' : 'Xác nhận' }}</button><button type="button" class="purchase-btn purchase-btn-outline" :disabled="saving" @click="clearDrafts">Quay lại</button></div>
           </div>
           <div v-else class="seller-controls">
             <button type="button" class="purchase-btn" :class="status === 'cancelled' ? 'purchase-btn-outline' : 'purchase-btn-primary'" v-for="(label,status) in sellerOrderActions[order.status]" :key="status"

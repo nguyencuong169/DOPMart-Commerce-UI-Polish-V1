@@ -713,9 +713,10 @@ function changeMode(register = !isReg.value) {
                         :aria-pressed="visible"
                         @click="visible = !visible"
                       >
-                        <EyeOff v-if="visible" :size="18" /><Eye
+                        <EyeOff v-if="visible" :size="18" aria-hidden="true" /><Eye
                           v-else
                           :size="18"
+                          aria-hidden="true"
                         />
                       </button>
                     </div>

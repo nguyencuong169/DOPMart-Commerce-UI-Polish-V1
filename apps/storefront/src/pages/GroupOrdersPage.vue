@@ -49,7 +49,7 @@ const currentNote=computed(()=>{
 async function createGroup(){
   if(!remote||creating.value)return;
   if(!signedIn.value){
-    await router.push({name:'login',query:{redirect:groupStageEntry+'#v2-group-create'}});
+    await router.push({name:'login',query:{redirect:__STOREFRONT_DESIGN__ !== 'v1' ? groupStageEntry+'#v2-group-create' : groupStageEntry}});
     return;
   }
   creating.value=true;

@@ -166,11 +166,16 @@ function toggleRebuyItem(id: string, checked: boolean) {
     ? excluded.value.filter((x) => x !== id)
     : [...new Set([...excluded.value, id])];
 }
-function closeRebuy() {
+async function closeRebuy() {
   if (rebuying.value) return;
+  const orderId = rebuyId.value;
   rebuyId.value = "";
   manuallyExcluded.value = [];
   rebuyMessage.value = "";
+  if (!v2 && orderId) {
+    await nextTick();
+    if (!rebuyId.value) document.getElementById(`order-rebuy-${orderId}`)?.focus();
+  }
 }
 async function openRebuy(o: Order) {
   if (rebuying.value) return;
@@ -338,6 +343,8 @@ const delivery = (o: Order) =>
   [o.delivery?.name, o.delivery?.phone, o.delivery?.street]
     .filter((v) => typeof v === "string" && v.trim())
     .join(" · ");
+const orderBalance = (o: Order) =>
+  o.remainingAmountDue ?? o.amountDue ?? Math.max(0, o.total - (o.prepaidAmount ?? 0));
 async function rebuy(o: Order) {
   if (
     rebuying.value ||
@@ -474,7 +481,7 @@ onUnmounted(() => {
           </button><RouterLink
             :to="shoppingReturn"
             class="purchase-btn purchase-btn-outline"
-            >Tiếp tục mua sắm <ArrowRight :size="16"
+            >Tiếp tục mua sắm <ArrowRight :size="16" aria-hidden="true"
           /></RouterLink>
         </div>
       </section>
@@ -497,7 +504,7 @@ onUnmounted(() => {
                 v-if="count('all')"
                 to="/products"
                 class="purchase-btn purchase-btn-primary"
-                >Mua sắm <ArrowRight :size="17" /></RouterLink
+                >Mua sắm <ArrowRight :size="17" aria-hidden="true" /></RouterLink
             ></template>
           </PurchasePageHeader>
           <header v-if="v3" class="v2-order-page-heading v3-orders-mast">
@@ -531,7 +538,7 @@ onUnmounted(() => {
             </div>
             <div v-if="v2 || count('all')" class="customer26-search-row">
               <label class="customer26-search"
-                ><Search :size="18" /><input
+                ><Search :size="18" aria-hidden="true" /><input
                   v-model="search"
                   aria-label="Tìm theo mã đơn hoặc sản phẩm"
                   :placeholder="v2 ? 'Tìm mã đơn, tên sản phẩm...' : 'Tìm đơn hàng'" /><button
@@ -541,7 +548,7 @@ onUnmounted(() => {
                   aria-label="Xóa từ khóa tìm đơn"
                   @click="search = ''"
                 >
-                  <X :size="17" /></button></label
+                  <X :size="17" aria-hidden="true" /></button></label
               ><DopSelect
                 :model-value="sort"
                 :options="[
@@ -574,14 +581,14 @@ onUnmounted(() => {
             </div>
           </section>
           <p
-            v-if="ordersLoading && orderState.orders.length && !confirmationNeedsRefresh"
+            v-if="ordersLoading && orderState.orders.length && !confirmationNeedsRefresh && (v2 || !selectedOrderId)"
             class="commerce214-stale"
             role="status"
           >
             Đang cập nhật trạng thái đơn hàng…
           </p>
           <p
-            v-if="ordersError && orderState.orders.length && !confirmationNeedsRefresh"
+            v-if="ordersError && orderState.orders.length && !confirmationNeedsRefresh && (v2 || !selectedOrderId)"
             class="commerce214-stale"
             role="status"
           >
@@ -693,7 +700,7 @@ onUnmounted(() => {
               <p v-else-if="!splitOrders" class="customer212-order-status-note">
                 {{ orderStatusMessage(o.statusKey) }}
               </p>
-              <div v-if="!splitOrders && o.combos?.length" class="purchase-note"><strong>Combo đã mua</strong><div v-for="c in o.combos" :key="c.comboId">{{ c.name }} × {{ c.quantity }} · {{ formatMoney(c.unitPrice*c.quantity) }}</div><small>Giá combo đã nằm trong tổng đơn; bên dưới là các sản phẩm thành phần và sản phẩm lẻ.</small></div>
+              <div v-if="!splitOrders && o.combos?.length && (v2 || selectedOrderId !== o.id || groupPacking(o))" class="purchase-note"><strong>Combo đã mua</strong><div v-for="c in o.combos" :key="c.comboId">{{ c.name }} × {{ c.quantity }} · {{ formatMoney(c.unitPrice*c.quantity) }}</div><small>Giá combo đã nằm trong tổng đơn; bên dưới là các sản phẩm thành phần và sản phẩm lẻ.</small></div>
               <div v-if="!splitOrders && groupPacking(o)" class="group-order-list-summary">
                 <strong>{{o.groupOrder!.memberAllocations!.length}} thành viên</strong><span> · Xem chi tiết để chia món theo từng người.</span>
               </div>
@@ -746,15 +753,16 @@ onUnmounted(() => {
                     <ChevronDown v-else :size="16" aria-hidden="true" />
                   </button><button
                     v-if="!splitOrders"
+                    :id="v2 ? undefined : `order-rebuy-${o.id}`"
                     class="purchase-btn purchase-btn-primary"
                     type="button"
                     :disabled="
-                      !!rebuying || busy || catalogLoading || !!catalogError
+                      !!rebuying || busy || (v2 && (catalogLoading || !!catalogError))
                     "
                     :aria-expanded="rebuyId === o.id"
                     @click="rebuyId === o.id ? closeRebuy() : openRebuy(o)"
                   >
-                    <ShoppingCart :size="17" />Mua lại
+                    <ShoppingCart :size="17" aria-hidden="true" />Mua lại
                   </button>
                 </div>
               </div>
@@ -784,15 +792,15 @@ onUnmounted(() => {
                     :disabled="!!rebuying"
                     @click="closeRebuy"
                   >
-                    <X :size="20" />
+                    <X :size="20" aria-hidden="true" />
                   </button>
                 </div>
-                <p v-if="catalogLoading" class="purchase-note">
+                <p v-if="catalogLoading" class="purchase-note" :role="v2 ? undefined : 'status'">
                   Đang kiểm tra sản phẩm…
                 </p>
                 <p v-else-if="catalogError" class="customer26-error">
                   Chưa xác nhận được tồn kho.
-                  <button class="purchase-text-link" @click="loadProducts">
+                  <button type="button" class="purchase-text-link" @click="loadProducts">
                     Thử lại
                   </button>
                 </p>
@@ -857,7 +865,7 @@ onUnmounted(() => {
                       {{
                         rebuying === o.id ? "Đang thêm…" : "Thêm món đã chọn"
                       }}
-                      <ArrowRight :size="16" />
+                      <ArrowRight :size="16" aria-hidden="true" />
                     </button>
                   </div>
                 </template>
@@ -911,7 +919,7 @@ onUnmounted(() => {
                 <div :class="[v2 ? 'v2-order-breakdown' : undefined, {'group-order-breakdown':groupPacking(o)}]" :style="!v2 ? { display: 'contents' } : undefined">
                 <div v-if="!groupPacking(o)" :class="v2 ? 'v2-order-items' : undefined" :style="!v2 ? { display: 'contents' } : undefined">
                 <h3>Danh sách sản phẩm</h3>
-                <div v-if="splitOrders && o.combos?.length" class="purchase-note">
+                <div v-if="(!v2 || splitOrders) && o.combos?.length" class="purchase-note">
                   <strong>Combo đã mua</strong>
                   <div v-for="c in o.combos" :key="c.comboId">{{ c.name }} × {{ c.quantity }} · {{ formatMoney(c.unitPrice * c.quantity) }}</div>
                   <small>Giá combo đã tính trong tổng đơn. Sản phẩm thành phần không tính thêm.</small>
@@ -944,8 +952,9 @@ onUnmounted(() => {
                   </div>
                   <template v-else>
                     <component
-                      :is="splitOrders && product(it.id) ? RouterLink : 'span'"
-                      :to="splitOrders && product(it.id) ? { name: 'pdp', query: { id: it.id } } : undefined"
+                      :is="product(it.id) ? RouterLink : 'span'"
+                      :to="product(it.id) ? { name: 'pdp', query: { id: it.id } } : undefined"
+                      :class="!v2 && product(it.id) ? 'purchase-text-link' : undefined"
                       >{{ it.nameAtSale || product(it.id)?.name || "Sản phẩm không còn bán" }}<template v-if="it.unitName"> ({{ it.unitName }})</template> ×
                       {{ it.qty }}</component
                     ><small v-if="o.combos?.some(c => c.comboId === it.sourceComboId)">Thành phần combo · không tính thêm</small>
@@ -956,6 +965,12 @@ onUnmounted(() => {
                 </div>
                 <div :class="v2 ? 'v2-order-side' : undefined" :style="!v2 ? { display: 'contents' } : undefined">
                 <div :class="v2 ? 'v2-order-cost' : undefined" :style="!v2 ? { display: 'contents' } : undefined">
+                <div v-if="!v2 && (ordersLoading || ordersError)" class="commerce214-stale" role="status">
+                  {{ ordersLoading ? 'Đang cập nhật trạng thái đơn hàng…' : 'Chưa cập nhật được trạng thái. Đang hiển thị dữ liệu gần nhất.' }}
+                  <button v-if="!ordersLoading" type="button" class="purchase-text-link" @click="refreshOrders">
+                    Thử lại
+                  </button>
+                </div>
                 <template v-if="o.subtotal != null"
                   ><h3>Chi phí đơn hàng</h3>
                   <div class="customer26-detail-line">
@@ -993,7 +1008,7 @@ onUnmounted(() => {
                     <span>Đã hoàn về số dư thẻ</span><strong>{{ formatMoney(o.prepaidRefunded) }}</strong>
                   </div>
                   <div v-if="o.statusKey !== 'cancelled'" class="customer26-detail-line">
-                    <span>{{ o.statusKey === 'completed' ? 'Tiền ngoài thẻ' : (o.remainingAmountDue ?? o.amountDue ?? Math.max(0, o.total - o.prepaidAmount)) === 0 ? 'Không thu COD' : 'COD khi nhận hàng' }}</span><strong>{{ formatMoney(o.remainingAmountDue ?? o.amountDue ?? Math.max(0, o.total - o.prepaidAmount)) }}</strong>
+                    <span>{{ (!v2 && o.statusKey === 'delivered') || o.statusKey === 'completed' ? 'Tiền ngoài thẻ' : orderBalance(o) === 0 ? 'Không thu COD' : 'COD khi nhận hàng' }}</span><strong>{{ formatMoney(orderBalance(o)) }}</strong>
                   </div>
                 </template>
                 <div v-if="nonCancelledTotals.has(o.id)" class="customer26-detail-line" data-testid="order-non-cancelled-total">
@@ -1009,9 +1024,22 @@ onUnmounted(() => {
                   <p v-else-if="o.payment">{{ prepaidPaymentLabel(o) }}</p>
                 </div>
                 <template v-else-if="!v2">
-                  <div v-if="delivery(o)" class="purchase-note"><Truck :size="18" /> {{ delivery(o) }}</div>
+                  <section class="order-delivery" :aria-labelledby="`order-delivery-${o.id}`">
+                    <h3 :id="`order-delivery-${o.id}`">Thông tin giao hàng</h3>
+                    <dl>
+                      <div v-if="typeof o.delivery?.name === 'string' && o.delivery.name.trim()" class="customer26-detail-line">
+                        <dt>Người nhận</dt><dd>{{ o.delivery.name }}</dd>
+                      </div>
+                      <div v-if="typeof o.delivery?.phone === 'string' && o.delivery.phone.trim()" class="customer26-detail-line">
+                        <dt>Số điện thoại</dt><dd>{{ o.delivery.phone }}</dd>
+                      </div>
+                      <div class="customer26-detail-line">
+                        <dt>Địa chỉ nhận</dt><dd>{{ deliveryStreet(o) || 'Chưa có địa chỉ trong dữ liệu đơn.' }}</dd>
+                      </div>
+                    </dl>
+                  </section>
                   <p v-if="o.statusKey === 'cancelled'" class="customer26-muted">Không cần thanh toán.</p>
-                  <p v-else-if="o.payment" class="customer26-muted">
+                  <p v-else-if="o.payment && o.statusKey !== 'delivered'" class="customer26-muted">
                     Thanh toán:
                     {{ prepaidPaymentLabel(o) }}
                   </p>
@@ -1032,7 +1060,7 @@ onUnmounted(() => {
                 aria-label="Trang trước"
                 @click="page--"
               >
-                <ChevronLeft :size="18" /></button
+                <ChevronLeft :size="18" aria-hidden="true" /></button
               ><span>Trang {{ page }} / {{ pages }}</span
               ><button
                 class="purchase-btn purchase-btn-outline"
@@ -1040,7 +1068,7 @@ onUnmounted(() => {
                 aria-label="Trang sau"
                 @click="page++"
               >
-                <ChevronRight :size="18" />
+                <ChevronRight :size="18" aria-hidden="true" />
               </button>
             </nav>
               </div>
@@ -1055,6 +1083,21 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
+.order-delivery dl {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+}
+.order-delivery dt {
+  flex: 0 0 auto;
+}
+.order-delivery dd {
+  margin: 0;
+  min-width: 0;
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+
 .customer26-group-order-tag{display:inline-flex;align-items:center;width:max-content;max-width:100%;margin-top:5px;padding:4px 8px;border-radius:6px;background:var(--commerce-action-soft);color:var(--commerce-action);font-size:12px;font-weight:750;overflow-wrap:anywhere}
 
 .group-order-list-summary { padding:10px 0;color:var(--commerce-muted);font-size:.83rem;line-height:1.4; }

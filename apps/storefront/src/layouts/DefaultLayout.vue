@@ -7,11 +7,6 @@ import DrawerBackdrop from "../components/DrawerBackdrop.vue"
 import MobileDrawer from "../components/MobileDrawer.vue"
 import SiteFooter from "../components/SiteFooter.vue"
 import MobileBnav from "../components/MobileBnav.vue"
-import DetailModal from "../components/DetailModal.vue"
-import CartModal from "../components/CartModal.vue"
-import WishlistModal from "../components/WishlistModal.vue"
-import CollectionModal from "../components/CollectionModal.vue"
-import AccountModal from "../components/AccountModal.vue"
 import Toast from "../components/Toast.vue"
 import { RouterView, useRoute } from "vue-router";
 import { computed, onMounted, onUnmounted, ref, watch, nextTick } from "vue";
@@ -26,14 +21,20 @@ const showBrowseGroup=computed(()=>route.name==='catalog'||route.name==='pdp');
 const showGroupMode = computed(() => shoppingForGroup.value && isGroupShoppingPage(route.name, route.query.tab ?? auth.tab));
 function resumeBrowseGroup(){if(document.visibilityState==='visible')void restoreGroup();}
 const isHome=computed(()=>route.name==='storefront');
-// Home and the catalog get a skip link; the catalog one lands on the product list.
+// Provide a first-tab skip link on every route while preserving tested Home & Catalog labels.
 const skipLink=computed(()=>route.name==='storefront'
   ?{href:'#storefront-view',label:'Bỏ qua nội dung chính'}
-  :route.name==='catalog'?{href:'#catalog-results',label:'Bỏ qua tới danh sách sản phẩm'}:null);
+  :route.name==='catalog'?{href:'#catalog-results',label:'Bỏ qua tới danh sách sản phẩm'}
+  :route.name==='deals'?{href:'#deals-view',label:'Chuyển tới nội dung chính'}
+  :{href:'#main-content',label:'Chuyển tới nội dung chính'});
 function skipToTarget(event:MouseEvent){
-  const target=document.querySelector<HTMLElement>(skipLink.value?.href??'');
+  const selector=skipLink.value?.href??'';
+  const target=(selector&&selector!=='#main-content'?document.querySelector<HTMLElement>(selector):null)
+    ??content.value?.querySelector<HTMLElement>('main, [role="main"]')
+    ??content.value;
   if(!target)return;
   event.preventDefault();
+  if(!target.hasAttribute('tabindex'))target.setAttribute('tabindex','-1');
   target.focus({preventScroll:true});
   target.scrollIntoView({block:'start',behavior:'instant'});
 }
@@ -222,11 +223,6 @@ watch([isHome,activeHeroTheme],refreshSurface,{flush:'post'});
 </div>
 <SiteFooter :inert="drawerOpen" />
 <MobileBnav :inert="drawerOpen" />
-<DetailModal :inert="drawerOpen" />
-<CartModal :inert="drawerOpen" />
-<WishlistModal :inert="drawerOpen" />
-<CollectionModal :inert="drawerOpen" />
-<AccountModal :inert="drawerOpen" />
 <Toast :inert="drawerOpen" />
 </div>
 </template>

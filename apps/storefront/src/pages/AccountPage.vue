@@ -9,7 +9,7 @@ import {
   actions,
   reloadRemoteWishlist,
 } from "../runtime/storefront";
-import { computed, ref, reactive, watch, onMounted } from "vue";
+import { computed, ref, reactive, watch, onMounted, nextTick } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 import {
   ArrowRight,
@@ -326,6 +326,13 @@ function addressContact(a: Address) {
   const name = !v2 && a.recipient === a.label ? "" : a.recipient;
   return [name, a.phone].filter(Boolean).join(" · ");
 }
+const addressFieldErrors = reactive<{ name?: string; phone?: string; street?: string }>({});
+const profileFieldErrors = reactive<{ name?: string; phone?: string }>({});
+function clearAddressErrors() {
+  delete addressFieldErrors.name;
+  delete addressFieldErrors.phone;
+  delete addressFieldErrors.street;
+}
 function openAddress(a?: Address) {
   editing.value = a?.id || "";
   Object.assign(address, {
@@ -335,19 +342,27 @@ function openAddress(a?: Address) {
     street: a?.detail || "",
   });
   formError.value = "";
+  clearAddressErrors();
   showAddressForm.value = true;
 }
 function closeAddress() {
   showAddressForm.value = false;
   editing.value = "";
   formError.value = "";
+  clearAddressErrors();
 }
 async function saveAddress() {
   if (busy.value) return;
   formError.value = "";
+  clearAddressErrors();
   const errors = validateDelivery(address);
   if (Object.keys(errors).length) {
-    formError.value = Object.values(errors)[0] || "";
+    if (errors.name) addressFieldErrors.name = errors.name;
+    if (errors.phone) addressFieldErrors.phone = errors.phone;
+    if (errors.street) addressFieldErrors.street = errors.street;
+    await nextTick();
+    const firstId = errors.name ? "account-addr-name" : errors.phone ? "account-addr-phone" : "account-addr-street";
+    document.getElementById(firstId)?.focus();
     return;
   }
   busy.value = true;
@@ -396,19 +411,24 @@ async function saveProfile() {
   if (busy.value) return;
   profileNotice.value = "";
   profileError.value = "";
+  delete profileFieldErrors.name;
+  delete profileFieldErrors.phone;
   if (!draft.name.trim() || draft.name.trim().length > 200) {
-    profileError.value = "Nhập họ và tên hợp lệ.";
-    return;
+    profileFieldErrors.name = "Nhập họ và tên hợp lệ.";
   }
   if (
     draft.phone.trim() &&
     validateDelivery({
-      name: draft.name,
+      name: draft.name.trim() || "Khách",
       phone: draft.phone,
       street: "Địa chỉ",
     }).phone
   ) {
-    profileError.value = "Nhập số điện thoại hợp lệ.";
+    profileFieldErrors.phone = "Nhập số điện thoại hợp lệ.";
+  }
+  if (profileFieldErrors.name || profileFieldErrors.phone) {
+    await nextTick();
+    document.getElementById(profileFieldErrors.name ? "account-prof-name" : "account-prof-phone")?.focus();
     return;
   }
   busy.value = true;
@@ -1130,7 +1150,7 @@ const activeOrderArtwork = computed(() => {
                 class="purchase-btn purchase-btn-primary"
                 @click="openAddress()"
               >
-                <Plus :size="16" /> Thêm địa chỉ
+                <Plus :size="16" aria-hidden="true" /> Thêm địa chỉ
               </button>
             </div>
             <p v-if="addressLoading">Đang tải địa chỉ…</p>
@@ -1149,7 +1169,7 @@ const activeOrderArtwork = computed(() => {
               :key="a.id"
               class="customer26-address"
             >
-              <MapPin :size="23" />
+              <MapPin :size="23" aria-hidden="true" />
               <div>
                 <div class="customer26-address-title">
                   <strong>{{ a.label }}</strong>
@@ -1174,7 +1194,7 @@ const activeOrderArtwork = computed(() => {
                 <div v-if="confirmDelete === a.id" class="customer26-confirm">
                   <span>Xóa địa chỉ này?</span
                   ><button
-                    class="purchase-btn purchase-btn-primary"
+                    class="purchase-btn purchase-btn-danger"
                     :disabled="busy"
                     @click="removeAddress(a.id)"
                   >
@@ -1203,12 +1223,13 @@ const activeOrderArtwork = computed(() => {
                 class="purchase-btn purchase-btn-primary"
                 @click="openAddress()"
               >
-                <Plus :size="16" /> Thêm địa chỉ
+                <Plus :size="16" aria-hidden="true" /> Thêm địa chỉ
               </button>
             </div>
             <form
               v-if="showAddressForm"
               class="customer26-form"
+              novalidate
               @submit.prevent="saveAddress"
             >
               <h3>{{ editing ? "Chỉnh sửa địa chỉ" : "Thêm địa chỉ mới" }}</h3>
@@ -1222,30 +1243,42 @@ const activeOrderArtwork = computed(() => {
                 /></label>
                 <label
                   >Người nhận<input
+                    id="account-addr-name"
                     class="checkout-input"
                     v-model="address.name"
                     autocomplete="name"
                     required
                     maxlength="200"
-                /></label>
+                    :aria-invalid="addressFieldErrors.name ? 'true' : undefined"
+                    :aria-describedby="addressFieldErrors.name ? 'account-addr-name-err' : undefined"
+                    @input="delete addressFieldErrors.name"
+                  /><small v-if="addressFieldErrors.name" id="account-addr-name-err" class="customer26-error" role="alert">{{ addressFieldErrors.name }}</small></label>
                 <label
                   >Điện thoại<input
+                    id="account-addr-phone"
                     class="checkout-input"
                     v-model="address.phone"
                     autocomplete="tel"
                     type="tel"
                     required
                     maxlength="30"
-                /></label>
+                    :aria-invalid="addressFieldErrors.phone ? 'true' : undefined"
+                    :aria-describedby="addressFieldErrors.phone ? 'account-addr-phone-err' : undefined"
+                    @input="delete addressFieldErrors.phone"
+                  /><small v-if="addressFieldErrors.phone" id="account-addr-phone-err" class="customer26-error" role="alert">{{ addressFieldErrors.phone }}</small></label>
                 <label class="full"
                   >Địa chỉ chi tiết<textarea
+                    id="account-addr-street"
                     class="checkout-input"
                     v-model="address.street"
                     autocomplete="street-address"
                     rows="3"
                     required
                     maxlength="500"
-                  />
+                    :aria-invalid="addressFieldErrors.street ? 'true' : undefined"
+                    :aria-describedby="addressFieldErrors.street ? 'account-addr-street-err' : undefined"
+                    @input="delete addressFieldErrors.street"
+                  /><small v-if="addressFieldErrors.street" id="account-addr-street-err" class="customer26-error" role="alert">{{ addressFieldErrors.street }}</small>
                 </label>
               </div>
               <p v-if="formError" class="customer26-error" role="alert">
@@ -1274,33 +1307,43 @@ const activeOrderArtwork = computed(() => {
                 <h2>Hồ sơ của bạn</h2>
                 <p>Thông tin dùng để liên hệ và nhận hàng.</p>
               </div>
-              <UserRound :size="25" class="customer26-accent" />
+              <UserRound :size="25" class="customer26-accent" aria-hidden="true" />
             </div>
-            <form class="customer26-form" @submit.prevent="saveProfile">
+            <form class="customer26-form" novalidate @submit.prevent="saveProfile">
               <div class="customer26-fields">
                 <label
                   >Họ và tên<input
+                    id="account-prof-name"
                     class="checkout-input"
                     v-model="draft.name"
                     autocomplete="name"
                     required
-                    maxlength="200" /></label
+                    maxlength="200"
+                    :aria-invalid="profileFieldErrors.name ? 'true' : undefined"
+                    :aria-describedby="profileFieldErrors.name ? 'account-prof-name-err' : undefined"
+                    @input="delete profileFieldErrors.name"
+                  /><small v-if="profileFieldErrors.name" id="account-prof-name-err" class="customer26-error" role="alert">{{ profileFieldErrors.name }}</small></label
                 ><label
                   >Điện thoại<input
+                    id="account-prof-phone"
                     class="checkout-input"
                     v-model="draft.phone"
                     type="tel"
                     autocomplete="tel"
-                    maxlength="30" /></label
+                    maxlength="30"
+                    :aria-invalid="profileFieldErrors.phone ? 'true' : undefined"
+                    :aria-describedby="profileFieldErrors.phone ? 'account-prof-phone-err' : undefined"
+                    @input="delete profileFieldErrors.phone"
+                  /><small v-if="profileFieldErrors.phone" id="account-prof-phone-err" class="customer26-error" role="alert">{{ profileFieldErrors.phone }}</small></label
                 ><label
                   >Email<input
                     class="checkout-input"
                     v-model="draft.email"
                     type="email"
                     autocomplete="email"
-                    :aria-describedby="v2 && customer.remote ? 'v2-account-email-hint' : undefined"
+                    :aria-describedby="customer.remote ? 'v2-account-email-hint' : undefined"
                     :readonly="customer.remote" />
-                  <small v-if="v2 && customer.remote" id="v2-account-email-hint">Email dùng để đăng nhập, không đổi được.</small>
+                  <small v-if="customer.remote" id="v2-account-email-hint">Email dùng để đăng nhập, không đổi được.</small>
                 </label
                 ><label v-if="!customer.remote"
                   >Ngày sinh<input
@@ -1314,7 +1357,7 @@ const activeOrderArtwork = computed(() => {
                 {{ profileError }}
               </p>
               <p v-if="profileNotice" class="customer26-success" role="status">
-                <Check :size="18" /> {{ profileNotice }}
+                <Check :size="18" aria-hidden="true" /> {{ profileNotice }}
               </p>
               <div class="customer26-form-actions">
                 <button

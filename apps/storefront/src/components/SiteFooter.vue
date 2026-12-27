@@ -116,6 +116,9 @@ onBeforeUnmount(() => media?.removeEventListener("change", syncViewport));
             <RouterLink to="/deals" @click="mobileFooterOpen = false"
               >Ưu đãi</RouterLink
             >
+            <RouterLink to="/prepaid" @click="mobileFooterOpen = false"
+              >Thẻ trả trước</RouterLink
+            >
             <RouterLink to="/account" @click="mobileFooterOpen = false"
               >Tài khoản</RouterLink
             >
@@ -200,6 +203,7 @@ onBeforeUnmount(() => media?.removeEventListener("change", syncViewport));
             <RouterLink to="/orders">Theo dõi đơn hàng</RouterLink>
             <RouterLink to="/cart">Giỏ hàng</RouterLink>
             <RouterLink to="/deals">Ưu đãi</RouterLink>
+            <RouterLink to="/prepaid">Thẻ trả trước</RouterLink>
           </nav>
         </section>
 

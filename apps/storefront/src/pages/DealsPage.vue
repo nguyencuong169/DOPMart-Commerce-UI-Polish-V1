@@ -74,6 +74,7 @@ let voucherLoadSequence = 0;
 const voucherError = ref(false);
 const vouchersLoading = ref(true);
 const voucherRevalidating = ref(false);
+const savingVoucherCode = ref('');
 const comboDeals = computed(() =>
   products
     .filter(
@@ -152,7 +153,14 @@ async function saveVoucher(code: string) {
     void router.push({ name: "login", query: { redirect: "/deals#deals-vouchers" } });
     return;
   }
-  if (!(await storeVoucher(code))) {
+  savingVoucherCode.value = code;
+  let ok = false;
+  try {
+    ok = await storeVoucher(code);
+  } finally {
+    savingVoucherCode.value = '';
+  }
+  if (!ok) {
     actions.showToast("Chưa lưu được mã. Kiểm tra hiệu lực và thử lại.", "error");
     if (v2) await loadVouchers();
     else if (customer.connected.value) {
@@ -187,11 +195,9 @@ function pick(id: string) {
     class="deals-view active"
     :class="{ 'v1-deals-refresh': !v2, 'v2-deals-view': v2, 'v3-deals-refresh': v3, 'v3-deals-studio': v3, 'v3-deals-no-spotlight': v3 && !spotlight, 'v3-deals-vouchers-expanded': v3 && showAllVouchers }"
     id="deals-view"
+    tabindex="-1"
     lang="vi"
   >
-    <!-- Skip link for keyboard users -->
-    <a href="#deals-view" class="skip-link">Bỏ qua nội dung chính</a>
-
     <div v-if="!v2" class="container">
       <BreadcrumbTrail current="Ưu đãi" />
     </div>
@@ -409,25 +415,7 @@ function pick(id: string) {
           aria-labelledby="deals-vouchers-heading"
         >
           <div class="coupon-strip-head">
-            <svg
-              class="coupon-strip-icon"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-              focusable="false"
-            >
-              <rect x="3" y="4" width="18" height="16" rx="2" ry="2"></rect>
-              <line x1="7" y1="8" x2="7" y2="8.01"></line>
-              <line x1="7" y1="12" x2="7" y2="12.01"></line>
-              <line x1="7" y1="16" x2="7" y2="16.01"></line>
-              <line x1="11" y1="8" x2="11" y2="8.01"></line>
-              <line x1="11" y1="12" x2="11" y2="12.01"></line>
-              <line x1="11" y1="16" x2="11" y2="16.01"></line>
-            </svg>
+            <Ticket class="coupon-strip-icon" :size="24" aria-hidden="true" />
             <div>
               <span class="v1-deals-mobile-kicker" aria-hidden="true">KHO MÃ</span>
               <h2 class="coupon-strip-title" id="deals-vouchers-heading" tabindex="-1">
@@ -461,6 +449,7 @@ function pick(id: string) {
               :v="v"
               :is-saved="dealsState.saved.includes(v.code)"
               :busy="dealsState.walletBusy || voucherRevalidating"
+              :saving="savingVoucherCode === v.code"
               @save="saveVoucher"
             />
           </div>

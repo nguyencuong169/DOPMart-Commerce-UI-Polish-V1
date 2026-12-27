@@ -90,7 +90,7 @@ export const router = createRouter({ history: createWebHistory(routeBase),
   ] : [
     { name: 'partner-market', path: '/partner-stores', alias: '/community', component: () => import('../pages/PartnerMarketPage.vue') },
     { name: 'classifieds', path: '/rao-vat', component: () => import('../pages/ClassifiedsPage.vue') },
-    { path: '/:pathMatch(.*)*', redirect: '/' },
+    { name: 'not-found', path: '/:pathMatch(.*)*', component: () => import('../pages/NotFoundPage.vue') },
   ]),
 ] });
 

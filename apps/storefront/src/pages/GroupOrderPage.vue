@@ -560,13 +560,28 @@ async function checkout(){
   if(stage.value==="order")await nextTick(()=>placedHeading.value?.focus());
   else if(reviewInline.value&&failure.value)await nextTick(()=>document.querySelector<HTMLElement>(".gs-delivery-error")?.focus());
 }
+const reviewListEl = ref<HTMLElement | null>(null);
+const reviewListScrollable = ref(false);
+let reviewListObserver: ResizeObserver | undefined;
+function measureReviewList() {
+  const el = reviewListEl.value;
+  reviewListScrollable.value = Boolean(el && el.scrollHeight > el.clientHeight + 1);
+}
+watch([reviewListEl, v1Review, () => group.value?.members.length, groupQuantity], () => {
+  reviewListObserver?.disconnect();
+  if (v1Review.value && reviewListEl.value && typeof ResizeObserver !== 'undefined') {
+    reviewListObserver = new ResizeObserver(measureReviewList);
+    reviewListObserver.observe(reviewListEl.value);
+  }
+  void nextTick(measureReviewList);
+});
 onMounted(()=>{void loadGroup();ticker=window.setInterval(()=>{if(document.visibilityState==="visible")now.value=Date.now();},1000);poller=window.setInterval(()=>{if(!busy.value&&document.visibilityState==="visible"&&(!realtime.value||Date.now()-lastSnapshot>15000))void loadGroup(true);},2500);});
 function refreshVisible(){if(document.visibilityState==="visible"){now.value=Date.now();void loadGroup(true);if(!realtime.value)startStream();}}
 watch([()=>group.value?.id,()=>group.value?.isMember,customer.connected],()=>startStream());
 onMounted(()=>{heartbeatTimer=window.setInterval(()=>{if(streamAbort&&Date.now()-lastEvent>35000){startStream();void loadGroup(true);}},5000);});
 watch(code,()=>{stopStream();unresolvedMutation=null;group.value=null;quote.value=null;savedAddresses.value=[];addressId.value='';deliveryErrors.value={};delivery.value={recipient:"",phone:"",address:""};voucher.value="";voucherMode.value="auto";partnerVoucherInput.value=Object.create(null);reviewedVoucherPayload={};readyConfirm.value=false;inviteOpen.value=false;showCart.value=false;synchronized.value=false;checkoutKey.value=createId();void loadGroup();});
 onMounted(()=>{document.addEventListener("visibilitychange",refreshVisible);window.addEventListener("online",refreshVisible);});
-onUnmounted(()=>{disposed=true;stopStream();setGroupPageStreamOwner(null);if(heartbeatTimer!==undefined)clearInterval(heartbeatTimer);document.removeEventListener("visibilitychange",refreshVisible);window.removeEventListener("online",refreshVisible);if(ticker)clearInterval(ticker);if(poller)clearInterval(poller);});
+onUnmounted(()=>{disposed=true;reviewListObserver?.disconnect();stopStream();setGroupPageStreamOwner(null);if(heartbeatTimer!==undefined)clearInterval(heartbeatTimer);document.removeEventListener("visibilitychange",refreshVisible);window.removeEventListener("online",refreshVisible);if(ticker)clearInterval(ticker);if(poller)clearInterval(poller);});
 </script>
 
 <template>
@@ -908,7 +923,7 @@ onUnmounted(()=>{disposed=true;stopStream();setGroupPageStreamOwner(null);if(hea
               <h2>{{group.isOwner?'Hủy nhóm này?':'Rời nhóm này?'}}</h2>
               <p class="gs-muted">{{group.isOwner?'Nhóm giải tán: món mọi người đã chọn trong nhóm sẽ bị xóa, không ai đặt đơn được nữa. Giỏ cá nhân giữ nguyên.':'Món bạn đã chọn trong nhóm sẽ bị bỏ. Bạn có thể vào lại bằng link mời khi nhóm còn mở.'}}</p>
               <div class="gs-exit-actions">
-                <button type="button" class="gs-button gs-primary" :disabled="busy||!synchronized" @click="exitGroup">{{group.isOwner?'Xác nhận hủy nhóm':'Xác nhận rời nhóm'}}</button>
+                <button type="button" class="gs-button gs-danger purchase-btn-danger" :disabled="busy||!synchronized" @click="exitGroup">{{group.isOwner?'Xác nhận hủy nhóm':'Xác nhận rời nhóm'}}</button>
                 <button type="button" class="gs-button" :disabled="busy" @click="exitConfirm=false">Giữ nhóm</button>
               </div>
             </div>
@@ -926,7 +941,7 @@ onUnmounted(()=>{disposed=true;stopStream();setGroupPageStreamOwner(null);if(hea
           <div v-if="!v1Review" class="gs-ready-progress" role="progressbar" aria-label="Thành viên đã sẵn sàng" :aria-valuenow="readyCount" :aria-valuemax="group.members.length" :aria-valuemin="0">
             <span :style="{width:readyProgress+'%'}"></span>
           </div>
-          <div v-if="v1Review||roomWorkspace||!reviewing||wide||showCart" id="group-cart-items" :class="{'gs-v1-review-items':v1Review}" :tabindex="v1Review?0:undefined" :aria-label="v1Review?'Sản phẩm từng thành viên':undefined">
+          <div v-if="v1Review||roomWorkspace||!reviewing||wide||showCart" id="group-cart-items" ref="reviewListEl" :class="{'gs-v1-review-items':v1Review}" :tabindex="v1Review&&reviewListScrollable?0:undefined" :aria-label="v1Review?'Sản phẩm từng thành viên':undefined">
             <div v-for="(member,index) in rosterMembers"
               :key="member.id" class="gs-member" :class="{'gs-room-member':roomWorkspace}" :data-tone="roomWorkspace ? index % 4 : undefined">
               <div v-if="roomWorkspace" class="gs-room-member-row">
@@ -962,7 +977,7 @@ onUnmounted(()=>{disposed=true;stopStream();setGroupPageStreamOwner(null);if(hea
                 <div v-if="removeTarget===member.id" class="gs-compact-summary gs-remove-confirm" role="group" :aria-label="'Xác nhận xóa '+member.customer.name+' khỏi nhóm'">
                   <p>Xóa {{member.customer.name}} khỏi nhóm? Món họ đã chọn sẽ bị bỏ.</p>
                   <div class="gs-exit-actions">
-                    <button type="button" class="gs-button gs-primary" :disabled="busy||!synchronized" @click="removeMember(member.id)">Xóa khỏi nhóm</button>
+                    <button type="button" class="gs-button gs-danger purchase-btn-danger" :disabled="busy||!synchronized" @click="removeMember(member.id)">Xóa khỏi nhóm</button>
                     <button type="button" class="gs-button" :disabled="busy" @click="removeTarget=''">Giữ lại</button>
                   </div>
                 </div>
@@ -1118,7 +1133,7 @@ onUnmounted(()=>{disposed=true;stopStream();setGroupPageStreamOwner(null);if(hea
 .gs-placed-total { display:grid;gap:3px; }
 .gs-placed-total span,.gs-placed-total small { color:var(--commerce-muted);font-size:.78rem; }
 .gs-placed-total strong { color:var(--commerce-action);font-size:clamp(1.35rem,2vw,1.85rem);font-weight:700;font-variant-numeric:tabular-nums;line-height:1.2; }
-.gs-placed-cost-detail summary { display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:36px;font-size:.8rem;font-weight:700;cursor:pointer;color:var(--commerce-ink);list-style:none;border-top:1px solid var(--commerce-line);margin-top:4px; }
+.gs-placed-cost-detail summary { display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:44px;font-size:.8rem;font-weight:700;cursor:pointer;color:var(--commerce-ink);list-style:none;border-top:1px solid var(--commerce-line);margin-top:4px; }
 .gs-placed-cost-detail summary::-webkit-details-marker { display:none; }
 .gs-placed-cost-detail[open] summary svg { transform:rotate(180deg); }
 .gs-placed-cost { display:grid;margin:0;padding-top:7px;gap:6px; }
@@ -1129,7 +1144,17 @@ onUnmounted(()=>{disposed=true;stopStream();setGroupPageStreamOwner(null);if(hea
 .gs-placed-fallback-line { display:flex;align-items:start;justify-content:space-between;gap:10px;border-top:1px solid var(--commerce-line);padding-block-start:10px;font-size:.85rem; }
 .gs-placed-fallback-line strong { white-space:nowrap; }
 .gs-cart-sync { font-size:.83rem;color:var(--commerce-muted); }
-.gs-cart-sync .gs-link { min-height:30px;margin-inline-start:4px; }
+.gs-cart-sync .gs-link { min-height:36px;margin-inline-start:4px; }
+.gs-button.gs-danger {
+  background: color-mix(in srgb, var(--error) 9%, var(--commerce-paper));
+  border-color: color-mix(in srgb, var(--error) 46%, var(--commerce-line));
+  color: color-mix(in srgb, var(--error) 88%, var(--commerce-ink));
+}
+.gs-button.gs-danger:hover:not(:disabled) {
+  background: var(--error);
+  border-color: var(--error);
+  color: var(--commerce-paper);
+}
 /* V1 placed order: one page heading, a packing workspace and a single
    payment/tracking sidebar. Keep the normal page gutters on every screen. */
 .gs-placed-workspace :deep(.gs-inner) { padding-block-start:10px; }
@@ -1165,9 +1190,6 @@ onUnmounted(()=>{disposed=true;stopStream();setGroupPageStreamOwner(null);if(hea
   .gs-placed-v1 .gs-placed-payment { gap:5px;padding:10px 0 0; }
   .gs-placed-v1 .gs-placed-total strong { font-size:1.45rem; }
 }
-.gs-placed-v3 .gs-placed-overview { border-color:var(--v2-stage-line);border-radius:var(--v2-stage-radius-panel); }
-.gs-placed-v3 .gs-placed-payment { background:var(--v2-stage-cream);border-color:var(--v2-stage-line);border-radius:var(--v2-stage-radius-input); }
-.gs-placed-v3 .gs-placed-total strong,.gs-placed-v3 .gs-placed-title h1,.gs-placed-v3 .gs-placed-kicker { color:var(--v2-stage-navy); }
 @media(max-width:900px){
   .gs-placed-overview { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
   .gs-placed-payment { grid-column:1/-1; }

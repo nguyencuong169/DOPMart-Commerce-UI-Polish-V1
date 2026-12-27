@@ -551,7 +551,7 @@ function shareLink(code: string) {
             <dialog ref="amountDialog" class="prepaid-v1-amount-dialog" aria-labelledby="prepaid-v1-dialog-title" @close="restoreAmountFocus">
               <div class="prepaid-v1-amount-sheet">
                 <div class="prepaid-v1-sheet-grip" aria-hidden="true"></div>
-                <div class="prepaid-v1-sheet-head"><h2 id="prepaid-v1-dialog-title">Chọn mệnh giá</h2><button type="button" class="purchase-text-link" aria-label="Đóng" @click="amountDialog?.close()"><X :size="20" /></button></div>
+                <div class="prepaid-v1-sheet-head"><h2 id="prepaid-v1-dialog-title">Chọn mệnh giá</h2><button type="button" class="purchase-text-link" aria-label="Đóng" @click="amountDialog?.close()"><X :size="20" aria-hidden="true" /></button></div>
                 <p class="prepaid-muted">Chạm thẻ để chọn · giá mua đã gồm ưu đãi</p>
                 <div class="prepaid-v1-sheet-options">
                   <button v-for="plan in plans" :key="plan.id" type="button" class="prepaid-v1-sheet-choice" :data-denomination="v1Denomination(plan.faceValue)" :aria-pressed="choice===plan.id" :aria-label="plan.name + ' · Giá mua ' + formatMoney(plan.price)" @click="selectAmount(plan.id)">
@@ -663,8 +663,8 @@ function shareLink(code: string) {
           <p :class="['prepaid-muted', { 'sr-only': v1 && !hasClaimIntent }]">{{ connected ? "Mỗi thẻ chỉ được nhận một lần. Sau khi nhận, thẻ thuộc tài khoản đang đăng nhập." : "Đăng nhập hoặc tạo tài khoản để nhận thẻ. Bạn sẽ quay lại đúng thẻ này." }}</p>
           <form v-if="connected || !hasGiftLink" class="prepaid-claim-form" @submit.prevent="claimCard">
             <template v-if="!hasGiftLink">
-              <label for="prepaid-claim-code" :class="{ 'sr-only': v1 && !hasClaimIntent }">Mã nhận quà hoặc liên kết</label>
-              <input id="prepaid-claim-code" v-model.trim="claimCode" class="checkout-input" :placeholder="v1 && !hasClaimIntent ? 'Mã nhận quà hoặc liên kết' : undefined" required minlength="6" maxlength="2048" autocomplete="off" autocapitalize="off" spellcheck="false" :disabled="claimBusy" :aria-invalid="!!claimError" :aria-describedby="claimError ? 'prepaid-claim-help prepaid-claim-error' : 'prepaid-claim-help'" />
+              <label for="prepaid-claim-code">Mã nhận quà hoặc liên kết</label>
+              <input id="prepaid-claim-code" v-model.trim="claimCode" class="checkout-input" :placeholder="v1 && !hasClaimIntent ? 'Nhập mã nhận quà hoặc dán liên kết' : undefined" required minlength="6" maxlength="2048" autocomplete="off" autocapitalize="off" spellcheck="false" :disabled="claimBusy" :aria-invalid="!!claimError" :aria-describedby="claimError ? 'prepaid-claim-help prepaid-claim-error' : 'prepaid-claim-help'" />
             </template>
             <small v-if="!hasGiftLink" id="prepaid-claim-help" class="prepaid-claim-help">Không nhập mã yêu cầu hoặc mã đối soát thanh toán.</small>
             <button class="purchase-btn purchase-btn-primary" type="submit" :disabled="claimBusy || !claimCode">{{ claimBusy ? "Đang nhận…" : claimFormLabel }}</button>
@@ -735,11 +735,11 @@ function shareLink(code: string) {
               <code v-if="copyFailed && copiedRequestId === purchase.id" class="prepaid-request-code">{{ purchase.id }}</code>
               <p v-if="purchase.status === 'PENDING'" class="prepaid-muted">Đưa mã yêu cầu này tại quầy DOP Mart để thanh toán. Thẻ chỉ được cấp sau khi DOP xác nhận đã nhận tiền.</p>
 <div v-if="purchase.status==='PENDING'||purchase.claimCode" class="prepaid-request-meta">
-              <small v-if="purchase.linkExpiresAt">Hạn mã và liên kết: {{ new Date(purchase.linkExpiresAt).toLocaleString('vi-VN') }}. Hết hạn? Chọn Đổi liên kết.</small>
+              <small v-if="purchase.linkExpiresAt">Hạn mã và liên kết: {{ dateText(purchase.linkExpiresAt) }}. Hết hạn? Chọn Đổi liên kết.</small>
               <small v-if="purchase.designated">Chỉ tài khoản được chỉ định mới nhận được.</small>
-              <small v-if="purchase.status==='PENDING' && purchase.expiresAt">Thanh toán trước {{ new Date(purchase.expiresAt).toLocaleString('vi-VN') }}</small>
+              <small v-if="purchase.status==='PENDING' && purchase.expiresAt">Thanh toán trước {{ dateText(purchase.expiresAt) }}</small>
               <button type="button" class="purchase-text-link" :disabled="managing" @click="manage(purchase)">{{ confirming===purchase.id ? (purchase.claimCode?'Xác nhận vô hiệu link cũ và cấp lại':'Xác nhận hủy yêu cầu') : (purchase.claimCode?'Đổi liên kết':'Hủy yêu cầu') }}</button>
-              <button type="button" v-if="confirming===purchase.id" :disabled="managing" @click="confirming=''">Quay lại</button>
+              <button type="button" v-if="confirming===purchase.id" class="purchase-text-link" :disabled="managing" @click="confirming=''">Quay lại</button>
               <p v-if="confirming===purchase.id && manageError" role="alert">{{ manageError }}</p>
             </div>
               <template v-if="purchase.status === 'CONFIRMED' && purchase.mode === 'gift' && !purchase.claimed && purchase.claimCode">

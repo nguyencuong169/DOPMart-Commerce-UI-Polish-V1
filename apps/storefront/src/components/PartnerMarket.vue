@@ -241,7 +241,7 @@ async function quickAddDish(store: PartnerStorePublic, product: Product) {
           class="market-results" role="status">{{ filteredBooths.length }} / {{ partnerStores.length }} gian hàng</p>
         <p v-if="addFeedback && !filteredBooths.some(st => st.id === addFeedback?.storeId)" class="market-preview-label" role="status">{{ addFeedback.message }}</p>
         <p v-if="partnerStoresError && partnerStores.length" class="market-stale" role="status">
-          Chưa xác nhận được tình trạng của quầy. Bạn vẫn có thể xem thực đơn. <button type="button" @click="loadPartnerStores(true)">Thử lại</button>
+          Chưa xác nhận được tình trạng của quầy. Bạn vẫn có thể xem thực đơn. <button type="button" :class="v1 ? 'purchase-text-link' : undefined" @click="loadPartnerStores(true)">Thử lại</button>
         </p>
 
         <div v-if="partnerStoresLoading && !hasPartnerStoresSnapshot" class="v2-office-box v2-office-shop-empty" role="status">
@@ -251,7 +251,7 @@ async function quickAddDish(store: PartnerStorePublic, product: Product) {
         <div v-else-if="partnerStoresError && !partnerStores.length" class="v2-office-box v2-office-shop-empty">
           <Store :size="30" :stroke-width="1.5" aria-hidden="true" />
           <p>Chưa tải được danh sách gian hàng. Vui lòng thử lại.</p>
-          <button type="button" class="v2-office-action" @click="loadPartnerStores(true)">Thử lại</button>
+          <button type="button" :class="v1 ? 'purchase-btn purchase-btn-outline' : 'v2-office-action'" @click="loadPartnerStores(true)">Thử lại</button>
         </div>
         <div v-else-if="!partnerStores.length" class="v2-office-box v2-office-shop-empty">
           <Store :size="30" :stroke-width="1.5" aria-hidden="true" />
@@ -268,7 +268,7 @@ async function quickAddDish(store: PartnerStorePublic, product: Product) {
         <div v-else-if="!filteredBooths.length" class="v2-office-box v2-office-shop-empty">
           <Store :size="30" :stroke-width="1.5" aria-hidden="true" />
           <p>{{ requestedShop ? 'Gian hàng này không còn hiển thị.' : 'Không có gian hàng khớp với tìm kiếm hoặc bộ lọc.' }}</p>
-          <button v-if="!requestedShop" type="button" class="v2-office-action" @click="resetFilters">Xóa bộ lọc</button>
+          <button v-if="!requestedShop" type="button" :class="v1 ? 'purchase-btn purchase-btn-outline' : 'v2-office-action'" @click="resetFilters">Xóa bộ lọc</button>
         </div>
         <div v-else-if="v1" class="pm1-list">
           <article
@@ -310,12 +310,12 @@ async function quickAddDish(store: PartnerStorePublic, product: Product) {
                       :aria-busy="addingSku === prod.id || undefined">
                       <button type="button" class="card-qty-btn"
                         :aria-label="dishBasket(prod).quantity === 1 ? 'Xóa ' + prod.name + ' khỏi giỏ' : 'Giảm số lượng ' + prod.name"
-                        :disabled="groupBlocked || addingSku !== null" @click="decrementDish(prod)">
+                        :disabled="groupBlocked || addingSku === prod.id" @click="decrementDish(prod)">
                         <Minus :size="14" aria-hidden="true" />
                       </button>
                       <span class="card-qty-value" aria-live="polite">{{ dishBasket(prod).quantity }}</span>
                       <button type="button" class="card-qty-btn card-qty-btn--plus" data-market-pick
-                        :disabled="!!dishUnavailable(st, prod) || addingSku !== null"
+                        :disabled="!!dishUnavailable(st, prod) || addingSku === prod.id"
                         :aria-label="'Tăng số lượng ' + prod.name + (dishUnavailable(st,prod) ? ' — ' + dishUnavailable(st,prod) : '')"
                         :title="dishUnavailable(st, prod) || 'Tăng số lượng'" @click="quickAddDish(st, prod)">
                         <Plus :size="14" aria-hidden="true" />
@@ -323,7 +323,7 @@ async function quickAddDish(store: PartnerStorePublic, product: Product) {
                     </div>
                     <button v-else type="button" class="cart-add-btn market-card-add" data-market-pick
                       :class="{ added: dishBasket(prod).quantity > 0 && !dishUnavailable(st, prod) }"
-                      :disabled="!!dishUnavailable(st, prod) || addingSku !== null"
+                      :disabled="!!dishUnavailable(st, prod) || addingSku === prod.id"
                       :aria-busy="addingSku === prod.id || undefined"
                       :aria-label="addingSku === prod.id ? 'Đang kiểm tra: ' + prod.name : (dishUnavailable(st, prod) ? dishUnavailable(st, prod) + ': ' : forGroup ? 'Thêm vào giỏ nhóm: ' : 'Thêm vào giỏ: ') + prod.name"
                       :title="dishUnavailable(st, prod) || (forGroup ? 'Thêm vào giỏ nhóm' : 'Thêm vào giỏ')"

@@ -540,6 +540,9 @@
 }
 
 #login-view.commerce-login:not(.v2-login) .v1-login-card .register-callout-box .acc-action-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
   color: var(--commerce-action);
   font-family: var(--font-body);
   font-weight: 700;
@@ -547,7 +550,7 @@
   text-underline-offset: 3px;
   background: none;
   border: 0;
-  padding: 2px 3px;
+  padding: 3px 6px;
   margin-left: 1px;
   cursor: pointer;
   transition: color 140ms var(--ease-out);

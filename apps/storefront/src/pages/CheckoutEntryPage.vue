@@ -74,7 +74,7 @@ async function transfer(){
 </script>
 <template>
   <CheckoutPage v-if="connected && !resumeGuest" />
-  <main v-else class="guest-checkout-page">
+  <main v-else tabindex="-1" class="guest-checkout-page">
     <div class="container">
       <GuestCheckoutPanel :rows="rows" :api-base="apiUrl('')" :ready="ready" :v1-rail="v1"
         :sync-cart="v1 ? refreshGuestCart : undefined"

@@ -96,6 +96,7 @@ body {
 
 html {
   scroll-padding-top: calc(var(--commerce-sticky-height) + 12px);
+  scroll-padding-bottom: calc(var(--commerce-bottom-space, 0px) + 16px);
 }
 
 body {

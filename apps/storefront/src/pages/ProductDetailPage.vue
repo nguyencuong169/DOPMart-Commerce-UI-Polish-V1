@@ -574,6 +574,7 @@ void refreshComboContents();
 <template>
   <main
     id="pdp-view"
+    tabindex="-1"
     class="pdp-view active purchase-page pdp25"
     :class="{ 'has-purchase-rail': p, 'v2-pdp': v2 }"
     :data-v2-shelf="v2 && p ? p.category : undefined"
@@ -637,6 +638,14 @@ void refreshComboContents();
                 :items="comboArt" :remaining="detailComboArtwork?.remaining"
                 eager :floor="!v3"
               /><ProductArtworkImage v-else :product="displayProduct" priority />
+              <RouterLink
+                v-if="v1Mobile && browseOrigin && browseOrigin.path !== '/products'"
+                :to="browseOrigin.path"
+                class="purchase-btn pdp25-stage-return"
+                :aria-label="browseOrigin.kind === 'deals' ? 'Quay lại ưu đãi' : 'Quay lại kết quả sản phẩm'"
+              >
+                <ChevronLeft :size="20" aria-hidden="true" />
+              </RouterLink>
               <button v-if="v1Mobile" type="button" class="purchase-btn pdp25-favorite pdp25-stage-favorite"
                 :aria-pressed="favorite" :aria-label="'Yêu thích ' + p.name"
                 :disabled="busy || wishlistPending !== null" :aria-busy="wishing || undefined"
@@ -651,7 +660,7 @@ void refreshComboContents();
                 @click="showZoom"
                 aria-label="Phóng to ảnh sản phẩm"
               >
-                <ZoomIn :size="20" />
+                <ZoomIn :size="20" aria-hidden="true" />
               </button>
             </div>
             <div v-if="!v2" class="pdp211-photo-caption">
@@ -667,12 +676,12 @@ void refreshComboContents();
                 class="purchase-text-link"
                 @click="showZoom"
               >
-                Xem ảnh lớn <ZoomIn :size="15" />
+                Xem ảnh lớn <ZoomIn :size="15" aria-hidden="true" />
               </button>
             </div>
             <div v-if="!v2" class="pdp211-quick-facts">
-              <span v-if="packagingName"><PackageCheck :size="17" />{{ packagingName }}</span
-              ><span v-if="p.origin"><Info :size="17" />{{ p.origin }}</span>
+              <span v-if="packagingName"><PackageCheck :size="17" aria-hidden="true" />{{ packagingName }}</span
+              ><span v-if="p.origin"><Info :size="17" aria-hidden="true" />{{ p.origin }}</span>
             </div>
             <dialog
               ref="zoomDialog"
@@ -689,7 +698,7 @@ void refreshComboContents();
                   @click="closeZoom"
                   autofocus
                 >
-                  <X :size="22" /></button
+                  <X :size="22" aria-hidden="true" /></button
                 ><ComboArtwork
                   v-if="zoomOpen && comboArt.length"
                   :items="comboArt" :remaining="detailComboArtwork?.remaining"
@@ -1178,7 +1187,6 @@ void refreshComboContents();
                   <input
                     type="radio"
                     name="pdp-pair"
-                    :aria-label="option.name"
                     :value="option.id"
                     :checked="companion?.id === option.id"
                     :disabled="
@@ -1199,13 +1207,13 @@ void refreshComboContents();
                   :to="{ name: 'pdp', query: { id: option.id } }"
                   class="pdp211-pair-link"
                   :aria-label="'Xem ' + option.name"
-                  ><ChevronRight :size="18"
+                  ><ChevronRight :size="18" aria-hidden="true"
                 /></RouterLink>
               </div>
             </div>
             <div class="pdp211-bundle-summary">
               <span>Tổng 2 sản phẩm</span
-              ><strong>{{ formatMoney(bundle.subtotal) }}</strong>
+              ><strong aria-live="polite" style="font-variant-numeric: tabular-nums">{{ formatMoney(bundle.subtotal) }}</strong>
               <p>Giá bán hiện tại · theo quy cách trên</p>
               <p v-if="!bundle.canAdd" class="pdp211-pair-warning">
                 Kiểm tra số lượng trong giỏ hoặc chọn món khác.

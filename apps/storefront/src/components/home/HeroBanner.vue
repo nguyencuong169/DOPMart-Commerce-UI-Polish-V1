@@ -715,9 +715,9 @@ onUnmounted(() => {
   --hero-pill-hl-text: var(--hero-ko-bg);
 }
 #hero-section.campaign-hero[data-theme="break"] {
-  --hero-ko-bg: color-mix(in srgb, var(--v2-stage-forest, var(--commerce-success)) 74%, var(--commerce-ink));
-  --hero-ko-text: color-mix(in srgb, var(--v2-stage-pack-corn-top, var(--campaign-accent)) 62%, var(--commerce-paper));
-  --hero-ko-border: color-mix(in srgb, var(--v2-stage-pack-corn-top, var(--campaign-accent)) 78%, var(--commerce-paper));
+  --hero-ko-bg: color-mix(in srgb, var(--commerce-success) 74%, var(--commerce-ink));
+  --hero-ko-text: color-mix(in srgb, var(--campaign-accent) 62%, var(--commerce-paper));
+  --hero-ko-border: color-mix(in srgb, var(--campaign-accent) 78%, var(--commerce-paper));
   --hero-ko-shadow: var(--hero-ko-border);
   --hero-eyebrow-bg: var(--commerce-paper);
   --hero-eyebrow-text: var(--hero-ko-bg);
@@ -726,6 +726,13 @@ onUnmounted(() => {
   --hero-pill-border: color-mix(in srgb, var(--hero-ko-border) 58%, transparent);
   --hero-pill-hl-bg: var(--hero-ko-border);
   --hero-pill-hl-text: var(--hero-ko-bg);
+}
+#hero-section.campaign-hero[data-theme="break"] .campaign-description,
+#hero-section.campaign-hero[data-theme="break"] .campaign-note {
+  width: fit-content;
+  padding: 5px 10px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--campaign-deep) 82%, var(--commerce-ink));
 }
 #hero-section.campaign-hero .campaign-eyebrow {
   display: inline-flex;

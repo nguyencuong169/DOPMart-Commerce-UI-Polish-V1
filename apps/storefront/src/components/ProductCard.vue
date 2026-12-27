@@ -161,31 +161,64 @@ const titleLabel = computed(() => {
   return label === props.product.name ? undefined : label;
 });
 const showUnitPicker = ref(false);
+const unitTriggerEl = ref<HTMLButtonElement | null>(null);
+const unitDialogEl = ref<HTMLElement | null>(null);
 let alive = true;
 
-function closeUnitPicker() {
+function unitCanAdd(u: ProductUnit) {
+  return purchasePlan(props.product, cartLines.value, 1, u).canAdd;
+}
+
+function closeUnitPicker(restoreFocus = false) {
+  const wasOpen = showUnitPicker.value;
   showUnitPicker.value = false;
+  if (wasOpen && restoreFocus) {
+    void nextTick(() => unitTriggerEl.value?.focus({ preventScroll: true }));
+  }
 }
 
 function onDocumentPointerDown(event: PointerEvent) {
   if (!showUnitPicker.value) return;
   const target = event.target as Node | null;
   if (target && cardEl.value && !cardEl.value.contains(target)) {
-    closeUnitPicker();
+    closeUnitPicker(false);
   }
 }
 
 function onDocumentKeyDown(event: KeyboardEvent) {
-  if (event.key === 'Escape' && showUnitPicker.value) {
+  if (!showUnitPicker.value) return;
+  if (event.key === 'Escape') {
     event.preventDefault();
-    closeUnitPicker();
+    closeUnitPicker(true);
+    return;
+  }
+  if (event.key === 'Tab' && unitDialogEl.value) {
+    const focusable = Array.from(
+      unitDialogEl.value.querySelectorAll<HTMLElement>('button:not([disabled])'),
+    ).filter(el => el.getClientRects().length > 0);
+    if (!focusable.length) return;
+    const first = focusable[0]!, last = focusable[focusable.length - 1]!;
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
   }
 }
 
-watch(showUnitPicker, (open) => {
+watch(showUnitPicker, async (open) => {
   if (open) {
     document.addEventListener('pointerdown', onDocumentPointerDown);
     document.addEventListener('keydown', onDocumentKeyDown);
+    await nextTick();
+    if (showUnitPicker.value && unitDialogEl.value) {
+      const firstChoice = unitDialogEl.value.querySelector<HTMLElement>(
+        '.card-unit-option:not([disabled]), .card-unit-close',
+      );
+      firstChoice?.focus({ preventScroll: true });
+    }
   } else {
     document.removeEventListener('pointerdown', onDocumentPointerDown);
     document.removeEventListener('keydown', onDocumentKeyDown);
@@ -227,11 +260,11 @@ async function addOne() {
   }
 }
 async function addWithUnit(u: ProductUnit) {
-  if (groupBlocked.value || adding.value || props.loading) return;
+  if (groupBlocked.value || adding.value || props.loading || !unitCanAdd(u)) return;
   adding.value = true;
   try {
     if (await add(props.product.id, 1, u.id) && alive) {
-      closeUnitPicker();
+      closeUnitPicker(true);
       confirm();
     }
   } finally {
@@ -267,6 +300,7 @@ onBeforeUnmount(() => {
     v-bind="v3 ? { product: displayed, items: isCombo ? components : [], loading, unavailable } : {}"
     class="product-card commerce-product-card"
     :data-v2-shelf-sku="v2 ? product.id : undefined"
+    :data-partner-card="!v2 && seller.storeId ? 'true' : undefined"
     :class="{ loading, 'commerce-combo-card': product.category === 'combo', 'commerce-sold-out': soldOut && !loading && !$slots.purchase, 'has-unit-picker-open': showUnitPicker }"
     :aria-busy="loading || adding || stepping || wishing || undefined"
   >
@@ -375,6 +409,7 @@ onBeforeUnmount(() => {
       <!-- Unified Centered Circular Add-to-Cart Button -->
       <button
         v-else
+        ref="unitTriggerEl"
         type="button"
         class="cart-add-btn"
         :class="{ added: showAdded, 'has-units': hasUnits, 'has-unit-cart': hasUnits && inCart > 0 }"
@@ -413,14 +448,16 @@ onBeforeUnmount(() => {
       v-if="showUnitPicker"
       class="card-unit-backdrop"
       aria-hidden="true"
-      @click.stop="closeUnitPicker"
+      @click.stop="closeUnitPicker(false)"
     />
 
     <!-- Anchored Unit Picker Popover (Card-anchored on Desktop, Bottom Sheet on Mobile) -->
     <div
       v-if="showUnitPicker"
+      ref="unitDialogEl"
       class="card-unit-popover" tabindex="-1"
       role="dialog"
+      aria-modal="true"
       :aria-label="'Chọn quy cách cho ' + product.name + ' · ' + addLabel"
       @click.stop
     >
@@ -429,7 +466,7 @@ onBeforeUnmount(() => {
           <span class="card-unit-title">Chọn quy cách</span>
           <span class="card-unit-product">{{ product.name }} · {{ addLabel }}</span>
         </div>
-        <button type="button" class="card-unit-close" @click="closeUnitPicker" aria-label="Đóng chọn quy cách">
+        <button type="button" class="card-unit-close" @click="closeUnitPicker(true)" aria-label="Đóng chọn quy cách">
           <X :size="16" aria-hidden="true" />
         </button>
       </div>
@@ -439,12 +476,13 @@ onBeforeUnmount(() => {
           :key="u.id"
           type="button"
           class="card-unit-option"
-          :disabled="groupBlocked || loading || adding"
+          :disabled="groupBlocked || loading || adding || !unitCanAdd(u)"
           @click="addWithUnit(u)"
         >
           <span class="card-unit-info">
             <span class="card-unit-name">{{ u.name }}</span>
-            <span v-if="unitInCartQty(u.id) > 0" class="card-unit-in-cart">Đang có {{ unitInCartQty(u.id) }}</span>
+            <span v-if="!unitCanAdd(u)" class="card-unit-in-cart">Chưa đủ tồn</span>
+            <span v-else-if="unitInCartQty(u.id) > 0" class="card-unit-in-cart">Đang có {{ unitInCartQty(u.id) }}</span>
           </span>
           <strong class="card-unit-price">{{ formatMoney(u.price) }}</strong>
         </button>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { Check, MapPin, ShoppingBag, X } from '@lucide/vue';
 import { formatMoney } from '../../utils/formatMoney';
 import type { CartItem } from '../../types';
 import { guestRequest, newGuestKey, pendingGuestKey, guestReceiptKey, plainGuestLines, readGuestAttempt, readGuestReceipt, consumeGuestPurchase, restoreGuestPurchase, guestConsumptionKey, saveGuestHandoff,
@@ -21,8 +22,19 @@ const displayRows=computed(()=>rows.value.map(row=>{
 const partner=computed(()=>rows.value.some(r=>r.partner));
 const lines=computed(()=>plainGuestLines(rows.value));
 const fingerprint=computed(()=>JSON.stringify(lines.value));
+const phoneTouched=ref(false);
 const phoneValid=computed(()=>!phone.value.trim()||(/^[+0-9(). -]+$/.test(phone.value)&&phone.value.replace(/\D/g,'').length>=8&&phone.value.replace(/\D/g,'').length<=15));
+const showPhoneError=computed(()=>phoneTouched.value&&!phoneValid.value);
+watch(phoneValid,ok=>{if(ok)phoneTouched.value=false;});
 const valid=computed(()=>method.value==='pickup'||Boolean(name.value.trim()&&floor.value&&phoneValid.value));
+const missingDeliveryFields=computed(()=>{
+  if(method.value!=='delivery')return [] as string[];
+  const list:string[]=[];
+  if(!name.value.trim())list.push('Tên người nhận');
+  if(!floor.value)list.push('Vị trí nhận hàng (Tầng 14/20)');
+  if(!phoneValid.value)list.push('Số điện thoại hợp lệ');
+  return list;
+});
 let sequence=0, alive=true;
 async function refresh(){
   const n=++sequence;
@@ -148,9 +160,12 @@ function leaveReceipt(destination:'back'|'browse'){
 </script>
 <template>
   <section v-if="receipt" class="guest-checkout-success" aria-live="polite">
-    <span class="guest-success-mark" aria-hidden="true">{{receipt.status==='cancelled'?'×':'✓'}}</span>
+    <span class="guest-success-mark" aria-hidden="true">
+      <X v-if="receipt.status==='cancelled'" :size="24" aria-hidden="true" />
+      <Check v-else :size="24" aria-hidden="true" />
+    </span>
     <p class="guest-kicker">{{receipt.status==='cancelled'?'ĐƠN ĐÃ HỦY':'ĐẶT HÀNG THÀNH CÔNG'}}</p>
-    <h2>{{receipt.status==='cancelled'?'Đơn đã bị hủy':'Đã nhận đơn của bạn!'}}</h2>
+    <h1>{{receipt.status==='cancelled'?'Đơn đã bị hủy':'Đã nhận đơn của bạn!'}}</h1>
     <p v-if="receipt.status==='cancelled'">Đơn không còn hiệu lực và không cần thanh toán. Bạn có thể chọn lại sản phẩm để đặt đơn mới.</p>
     <p v-else>{{ receipt.method==='pickup' ? 'Lưu mã đơn và đưa cho DOP Mart khi đến lấy hàng.' : 'DOP Mart sẽ chuẩn bị đơn và giao đến vị trí bạn đã chọn.' }}</p>
     <div class="guest-receipt-code"><small>Mã đơn hàng</small><strong>{{receipt.id}}</strong><button type="button" class="guest-secondary" @click="copyCode">{{ copied ? 'Đã sao chép' : 'Sao chép' }}</button>
@@ -175,14 +190,14 @@ function leaveReceipt(destination:'back'|'browse'){
     </template>
   </section>
   <div v-else-if="attempt" class="guest-checkout-success" aria-live="polite">
-    <p class="guest-kicker">KIỂM TRA ĐƠN</p><h2>Đang xác nhận đơn đặt nhanh</h2>
+    <p class="guest-kicker">KIỂM TRA ĐƠN</p><h1>Đang xác nhận đơn đặt nhanh</h1>
     <p>Giữ nguyên mã phiên và tổng tiền {{formatMoney(attempt.expectedTotal)}} để tránh đặt trùng. Kiểm tra lại có thể hoàn tất đơn này nếu đơn chưa được ghi nhận.</p>
     <p v-if="error" role="alert" class="guest-error">{{error}}</p>
     <button type="button" class="guest-primary" :disabled="sending" @click="submit">{{sending?'Đang gửi…':'Kiểm tra lại đơn'}}</button>
   </div>
   <section v-else-if="handoff?.kind==='review'" class="guest-checkout-success" aria-live="polite">
     <p class="guest-kicker">KIỂM TRA GIỎ HÀNG</p>
-    <h2>Kiểm tra lại giỏ khách</h2>
+    <h1>Kiểm tra lại giỏ khách</h1>
     <p role="alert" class="guest-error">{{handoff.message}}</p>
     <p>Giỏ khách vẫn được giữ. Kiểm tra số lượng trong giỏ trước khi đặt đơn mới.</p>
     <p v-if="transferError" class="guest-error" role="status">{{transferError}}</p>
@@ -191,23 +206,23 @@ function leaveReceipt(destination:'back'|'browse'){
   </section>
   <div v-else-if="!ready" class="guest-checkout-success" role="status">Đang tải giỏ hàng…</div>
   <section v-else-if="!rows.length" class="guest-checkout-success">
-    <h2>Chưa có món để đặt</h2><button type="button" class="guest-primary" @click="emit('back')">Về giỏ hàng</button>
+    <h1>Chưa có món để đặt</h1><button type="button" class="guest-primary" @click="emit('back')">Về giỏ hàng</button>
   </section>
   <section v-else class="guest-checkout-layout" :class="{ 'has-purchase-rail': v1Rail && quote && !partner }">
     <div class="guest-checkout-main">
-      <div class="guest-checkout-banner"><div><p class="guest-kicker">{{ v1Rail ? 'ĐẶT NHANH' : 'CHECKOUT · ĐẶT NHANH' }}</p><h2>Không cần tài khoản</h2><p>Đặt hàng trong vài thao tác. Đăng nhập để dùng voucher, thẻ và theo dõi đơn.</p></div><button type="button" class="guest-secondary" @click="emit('login')">Đăng nhập</button></div>
+      <div class="guest-checkout-banner"><div><p class="guest-kicker">{{ v1Rail ? 'ĐẶT NHANH' : 'CHECKOUT · ĐẶT NHANH' }}</p><h1>Không cần tài khoản</h1><p>Đặt hàng trong vài thao tác. Đăng nhập để dùng voucher, thẻ và theo dõi đơn.</p></div><button type="button" class="guest-secondary" @click="emit('login')">Đăng nhập</button></div>
       <div v-if="partner" class="guest-checkout-card" role="status"><h2>Món từ gian hàng liên kết</h2><p>Chủ gian hàng tự nhận và giao đơn. Đăng nhập để tiếp tục đúng quy trình của từng gian hàng, hoặc bỏ chọn các món đó.</p><button type="button" class="guest-primary" @click="emit('login')">Đăng nhập để đặt hàng</button></div>
-      <form v-else id="guest-order-form" class="guest-checkout-card" @submit.prevent="submit">
+      <form v-else id="guest-order-form" class="guest-checkout-card" novalidate @submit.prevent="submit">
         <h2><span class="guest-step">01</span> Hình thức nhận hàng</h2>
         <fieldset class="guest-methods" aria-label="Hình thức nhận hàng">
-          <label :data-selected="method==='pickup'"><input v-model="method" name="guest-method" type="radio" value="pickup"><span class="guest-method-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 9h16l-1 12H5L4 9ZM9 9V6a3 3 0 0 1 6 0v3"/></svg></span><span><b>Tự đến lấy hàng</b><small>Nhận tại DOP Mart · không cần nhập thông tin</small></span></label>
-          <label :data-selected="method==='delivery'"><input v-model="method" name="guest-method" type="radio" value="delivery"><span class="guest-method-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg></span><span><b>DOP giao hàng</b><small>Tầng 14 hoặc 20 · miễn phí</small></span></label>
+          <label :data-selected="method==='pickup'"><input v-model="method" name="guest-method" type="radio" value="pickup"><span class="guest-method-icon" aria-hidden="true"><ShoppingBag :size="24" :stroke-width="1.7" aria-hidden="true" /></span><span><b>Tự đến lấy hàng</b><small>Nhận tại DOP Mart · không cần nhập thông tin</small></span></label>
+          <label :data-selected="method==='delivery'"><input v-model="method" name="guest-method" type="radio" value="delivery"><span class="guest-method-icon" aria-hidden="true"><MapPin :size="24" :stroke-width="1.7" aria-hidden="true" /></span><span><b>DOP giao hàng</b><small>Tầng 14 hoặc 20 · miễn phí</small></span></label>
         </fieldset>
         <div v-if="method==='delivery'" class="guest-fields">
           <h2><span class="guest-step">02</span> Thông tin giao hàng</h2>
           <label for="guest-name"><span class="guest-field-caption">Tên người nhận <em aria-hidden="true">*</em></span><input id="guest-name" v-model.trim="name" required maxlength="120" autocomplete="name" placeholder="Tên đồng nghiệp"></label>
-          <label for="guest-phone"><span class="guest-field-caption">Số điện thoại <small>Không bắt buộc</small></span><input id="guest-phone" v-model.trim="phone" type="tel" inputmode="tel" maxlength="30" autocomplete="tel" :aria-invalid="!phoneValid" placeholder="Nhập số để DOP liên lạc"></label>
-          <p v-if="!phoneValid" class="guest-error" role="alert">Số điện thoại chưa hợp lệ.</p>
+          <label for="guest-phone"><span class="guest-field-caption">Số điện thoại <small>Không bắt buộc</small></span><input id="guest-phone" v-model.trim="phone" type="tel" inputmode="tel" maxlength="30" autocomplete="tel" :aria-invalid="showPhoneError ? 'true' : undefined" :aria-describedby="showPhoneError ? 'guest-phone-error' : undefined" placeholder="Nhập số để DOP liên lạc" @blur="phoneTouched = true"></label>
+          <p v-if="showPhoneError" id="guest-phone-error" class="guest-error" role="alert">Số điện thoại chưa hợp lệ (8–15 chữ số).</p>
           <fieldset class="guest-floor" aria-label="Vị trí nhận hàng"><legend>Vị trí nhận hàng *</legend><label v-for="option in ['14','20']" :key="option" :data-selected="floor===option"><input v-model="floor" name="guest-floor" type="radio" :value="option" required> Tầng {{option}}</label></fieldset>
           <label for="guest-note"><span class="guest-field-caption">Ghi chú <small>Không bắt buộc</small></span><textarea id="guest-note" v-model.trim="note" maxlength="200" rows="2" placeholder="Phòng, bàn làm việc hoặc lời nhắn"></textarea></label>
         </div>
@@ -221,6 +236,9 @@ function leaveReceipt(destination:'back'|'browse'){
       <div v-if="quote" class="guest-totals"><p><span>Tạm tính</span><b>{{formatMoney(quote.subtotal)}}</b></p><p><span>Phí giao hàng</span><b>0đ</b></p><p class="guest-grand"><span>Tổng thanh toán</span><strong>{{formatMoney(quote.total)}}</strong></p></div>
       <p v-if="quoteError" class="guest-error" role="alert">{{quoteError}} <button type="button" class="guest-secondary" @click="refresh">Kiểm tra lại</button></p>
       <p v-if="error" class="guest-error" role="alert">{{error}}</p>
+      <p v-if="!partner && quote && missingDeliveryFields.length" id="guest-missing-hint" class="guest-summary-help" role="status">
+        Bổ sung để đặt hàng: {{ missingDeliveryFields.join(' · ') }}.
+      </p>
       <div v-if="!partner" class="guest-confirm-rail" :class="{ 'purchase-mobile-rail': v1Rail && quote }"
         :style="v1Rail ? undefined : {display:'contents'}">
         <p v-if="v1Rail && quote" class="guest-v1-rail-amount"><span>Tổng thanh toán</span><strong>{{formatMoney(quote.total)}}</strong></p>
