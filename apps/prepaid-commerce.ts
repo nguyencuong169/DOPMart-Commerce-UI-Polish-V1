@@ -3,7 +3,7 @@ export type PrepaidMode = 'self' | 'gift';
 export type PrepaidSelection = { planId: string; recipientEmail?: string; mode: PrepaidMode };
 export type PrepaidPlan = { id: string; name: string; faceValue: number; price: number; active: boolean };
 export type PrepaidPurchase = Omit<PrepaidPlan, 'active'> & {
-  planId: string; recipientEmail?: string; mode: PrepaidMode; linkExpiresAt?:string; expiresAt?:string; designated?:boolean; status: 'PENDING' | 'CONFIRMED' | 'EXPIRED' | 'CANCELLED' | 'SUSPENDED' | 'REVERSED';
+  planId: string; requestKey?: string; recipientEmail?: string; mode: PrepaidMode; linkExpiresAt?:string; expiresAt?:string; designated?:boolean; status: 'PENDING' | 'CONFIRMED' | 'EXPIRED' | 'CANCELLED' | 'SUSPENDED' | 'REVERSED';
   createdAt: string; confirmedAt?: string | null; claimed: boolean; claimCode?: string;
 };
 export type PrepaidCard = {

@@ -273,7 +273,7 @@ for (const [design, explicitOrigin] of [['v1', includesV1], ['v3', includesV3]] 
       await page.route('**/api/**', async route => {
         const path = new URL(route.request().url()).pathname;
         let json: unknown = [];
-        if (path === '/api/commerce/profile') json = { name: 'Đồng nghiệp QA', email: 'fixture@example.test' };
+        if (path === '/api/commerce/profile') json = { id:'fixture-customer', name: 'Đồng nghiệp QA', email: 'fixture@example.test' };
         if (path === '/api/commerce/prepaid/plans') json = plans;
         if (path === '/api/commerce/prepaid') json = { cards: received ? [{ id: 'card-qa', purchaseId: purchase.id, name: purchase.name, faceValue: 200000, balance: 200000, status:'ACTIVE' }] : [], entries: [], purchases: received ? [] : [purchase] };
         if (path === '/api/commerce/prepaid/claim') {

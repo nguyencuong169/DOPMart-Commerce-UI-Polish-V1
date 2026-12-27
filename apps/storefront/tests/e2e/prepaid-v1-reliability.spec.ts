@@ -1,0 +1,89 @@
+import {test,expect,type Page} from '@playwright/test';
+const plan={id:'plan-200',name:'Thẻ 200.000đ',faceValue:200000,price:190000,active:true};
+const code='gift-123.'+'X'.repeat(43);
+const requestRow=(key:string)=>({...plan,id:'qa-purchase',planId:plan.id,mode:'self',status:'PENDING',claimed:false,requestKey:key,createdAt:new Date().toISOString()});
+const card={id:'qa-card',purchaseId:'gift-123',name:plan.name,faceValue:200000,balance:200000,status:'ACTIVE',createdAt:new Date().toISOString()};
+const buy=(p:Page)=>p.locator('.prepaid-v1-form button[type=submit]');
+async function fixture(page:Page, opts:{failWallet?:boolean;lostBuy?:boolean;lostClaim?:boolean;lostCancel?:boolean;dropBuy?:boolean;failProfile?:boolean;failWalletAfterBuy?:boolean;priorPurchase?:boolean}={}) {
+ let failWallet=!!opts.failWallet, failProfile=!!opts.failProfile, purchases:ReturnType<typeof requestRow>[]=[], cards:typeof card[]=[], writes:string[]=[], claims=0, cancels=0;
+ if(opts.lostCancel)purchases=[requestRow('existing')];
+ if(opts.priorPurchase)purchases=[{...requestRow('prior-key'),id:'prior-purchase'}];
+ await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','qa-token'));
+ await page.route('**/api/**',async route=>{
+  const path=new URL(route.request().url()).pathname,method=route.request().method();
+  if(path==='/api/commerce/profile')return failProfile?route.fulfill({status:503,json:{}}):route.fulfill({json:{id:'qa-owner',name:'QA',email:'qa@example.test'}});
+  if(path==='/api/commerce/prepaid/plans')return route.fulfill({json:[plan]});
+  if(path==='/api/commerce/prepaid')return failWallet?route.fulfill({status:503,json:{}}):route.fulfill({json:{purchases,cards,entries:[]}});
+  if(path==='/api/commerce/prepaid/purchases'&&method==='POST'){
+   const key=route.request().postDataJSON().key;writes.push(key);
+   if(opts.dropBuy&&writes.length===1)return route.abort('failed');
+   if(!purchases.some(row=>row.requestKey===key))purchases=[requestRow(key),...purchases];
+   if(opts.lostBuy&&writes.length===1){if(opts.failWalletAfterBuy)failWallet=true;return route.abort('failed');}
+   return route.fulfill({json:purchases.find(row=>row.requestKey===key)});
+  }
+  if(path==='/api/commerce/prepaid/claim'){
+   claims++;cards=[card];if(opts.lostClaim)return route.abort('failed');return route.fulfill({json:card});
+  }
+  if(path==='/api/commerce/prepaid/claim-preview')return route.fulfill({json:{faceValue:200000}});
+  if(path==='/api/commerce/prepaid/purchases/qa-purchase/cancel'){
+   cancels++;purchases=purchases.map(row=>({...row,status:'CANCELLED'}));if(opts.lostCancel)return route.abort('failed');return route.fulfill({json:{ok:true}});
+  }
+  return route.fulfill({json:[]});
+ });
+ return {writes,claims:()=>claims,cancels:()=>cancels,recoverWallet:()=>failWallet=false,recoverProfile:()=>failProfile=false};
+}
+test('V1 initial wallet failure never permits a duplicate purchase while prior requests are unknown',async({page})=>{
+ const f=await fixture(page,{failWallet:true});await page.goto('/prepaid?ui=v1');
+ await expect(page.getByText('Chưa tải được thẻ và giao dịch.',{exact:false})).toBeVisible();
+ await expect(buy(page)).toHaveCount(0);
+ f.recoverWallet();const retry=page.locator('.prepaid-shop').getByRole('button',{name:'Thử lại',exact:true});
+ if(await retry.isVisible())await retry.click({timeout:1500}).catch(async()=>{await expect(retry).toHaveCount(0)});
+ await expect(buy(page)).toBeEnabled();expect(f.writes).toHaveLength(0);
+});
+test('V1 purchase committed but response lost shows that exact pending request once',async({page})=>{
+ const f=await fixture(page,{lostBuy:true});await page.goto('/prepaid?ui=v1');await buy(page).click();
+ await expect(page.locator('#prepaid-purchase-qa-purchase')).toBeVisible();
+ await expect(page.getByText('Chờ xác nhận thanh toán',{exact:true})).toBeVisible();expect(f.writes).toHaveLength(1);
+});
+test('V1 lost purchase request carries original key over reload for explicit retry',async({page})=>{
+ const f=await fixture(page,{dropBuy:true});await page.goto('/prepaid?ui=v1');await buy(page).click();
+ await expect(page.getByText('Chưa xác nhận được yêu cầu mua thẻ.',{exact:false})).toBeVisible();
+ await page.reload();
+ await expect(page.getByRole('button',{name:'Thử lại yêu cầu',exact:true})).toBeEnabled();await page.getByRole('button',{name:'Thử lại yêu cầu',exact:true}).click();
+ await expect(page.locator('#prepaid-purchase-qa-purchase')).toBeVisible();
+ expect(f.writes).toHaveLength(2);expect(f.writes[0]).toBe(f.writes[1]);
+});
+test('V1 claimed gift with lost response reconciles to exact wallet card rather than error',async({page})=>{
+ const f=await fixture(page,{lostClaim:true});await page.goto('/prepaid?ui=v1#claim='+code);
+ await page.getByRole('button',{name:'Nhận thẻ vào tài khoản này',exact:true}).click();
+ await expect(page.locator('#prepaid-card-qa-card')).toBeVisible();await expect(page.getByText('Thẻ đã được lưu vào tài khoản của bạn.')).toBeVisible();expect(f.claims()).toBe(1);
+});
+test('V1 committed cancellation lost response refreshes pending request to cancelled',async({page})=>{
+ const f=await fixture(page,{lostCancel:true});await page.goto('/prepaid?ui=v1');
+ await page.getByRole('button',{name:'Hủy yêu cầu',exact:true}).click();await page.getByRole('button',{name:'Xác nhận hủy yêu cầu',exact:true}).click();
+ await expect(page.locator('.prepaid-request-state')).toHaveText('Đã hủy');expect(f.cancels()).toBe(1);
+});
+test('V1 claim cannot be submitted until the receiving account profile is verified',async({page})=>{
+ const f=await fixture(page,{failProfile:true});await page.goto('/prepaid?ui=v1#claim='+code);
+ await expect(page.getByRole('button',{name:'Nhận thẻ vào tài khoản này',exact:true})).toBeDisabled();
+ expect(f.claims()).toBe(0);f.recoverProfile();const retry=page.getByRole('button',{name:'Kiểm tra lại tài khoản',exact:true});
+ if(await retry.isVisible())await retry.click({timeout:1500}).catch(async()=>{await expect(retry).toHaveCount(0)});
+ await expect(page.getByRole('button',{name:'Nhận thẻ vào tài khoản này',exact:true})).toBeEnabled();
+});
+
+test('V1 after a committed buy with wallet still offline, a wallet retry resolves the exact intent without replay',async({page})=>{
+ const f=await fixture(page,{lostBuy:true,failWalletAfterBuy:true});await page.goto('/prepaid?ui=v1');await buy(page).click();
+ await expect(page.locator('.prepaid-shop').getByText('Chưa tải được thẻ và giao dịch.',{exact:false})).toBeVisible();
+ await expect(buy(page)).toHaveCount(0);expect(f.writes).toHaveLength(1);
+ f.recoverWallet();const retry=page.locator('.prepaid-shop').getByRole('button',{name:'Thử lại',exact:true});
+ if(await retry.isVisible())await retry.click({timeout:1500}).catch(async()=>{await expect(retry).toHaveCount(0)});
+ await expect(page.locator('#prepaid-purchase-qa-purchase')).toBeVisible();expect(f.writes).toHaveLength(1);
+});
+test('V1 resolves the second explicit purchase, not an older pending request, after a lost response',async({page})=>{
+ const f=await fixture(page,{lostBuy:true,priorPurchase:true});await page.goto('/prepaid?ui=v1');
+ await expect(page.locator('#prepaid-purchase-prior-purchase')).toBeVisible();
+ await page.getByRole('button',{name:'Tạo yêu cầu khác',exact:true}).click();await buy(page).click();
+ await expect(page.locator('#prepaid-purchase-qa-purchase')).toBeVisible();
+ await expect(page.locator('#prepaid-purchase-prior-purchase')).toHaveCount(0);
+ expect(f.writes).toHaveLength(1);
+});

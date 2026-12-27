@@ -173,6 +173,7 @@ async function expirePending(db:PrismaService){
 function purchaseDto(p:Purchase, showUnclaimedGift=false) {
   return {
     id:p.id, planId:p.planId, name:p.name, faceValue:p.faceValue, price:p.price, mode:p.mode,
+    ...(showUnclaimedGift ? {requestKey:p.key} : {}),
     expiresAt:p.expiresAt, designated:!!p.recipientId, status:p.card?.reversed?"REVERSED":p.card?.suspended?"SUSPENDED":p.status, createdAt:p.createdAt, confirmedAt:p.confirmedAt, claimed:!!p.card?.ownerCustomerId,
     ...(showUnclaimedGift && p.mode==='gift' && p.status==='CONFIRMED' && p.card && !p.card.suspended && !p.card.reversed && !p.card.ownerCustomerId
       ? {linkExpiresAt:p.card.linkIssuedAt?new Date(p.card.linkIssuedAt.getTime()+linkLifetime):null,claimCode:p.id+'.'+claimSignature(signatureId(p.id,p.card.revision))} : {}),
