@@ -9,7 +9,8 @@
 --   - 16 active Products (from 3 pilot orders, excluding crossed-out 51029 & 03507)
 --   - 17 ProductUnits (multi-unit box + 4-pack for TH true MILK Hilo 180ml)
 --   - 1 confirmed opening StockReceipt (PN-PROD-OPENING-01) + Inventory + StockMovement
--- Intentionally omitted: Vouchers (Promotion), Combos, Demo Orders.
+--   - 4 paused opening Combo drafts and 2 disabled Promotion drafts (no activation dates)
+-- Intentionally omitted: demo orders, live opening campaigns.
 -- ============================================================================
 
 -- 1. Categories (standard storefront taxonomy kept identical to local)
@@ -264,6 +265,89 @@ SELECT
 FROM receipt_lines l
 JOIN "StockReceipt" r ON r.id = l."receiptId"
 ON CONFLICT ("id") DO NOTHING;
+
+-- BEGIN OPENING_OFFERS_PRODUCTION_DML
+-- Drafts only. Admin sets the launch window and enables selling explicitly.
+-- The manifest is also read by production sync; its prices describe the pilot
+-- baseline. For current catalog prices recompute from real smallest default units.
+-- Never modify an existing offer or restore items to an edited/archived combo.
+WITH seed AS (
+  SELECT $opening_offers$
+{"combos":[
+  {"id":"prod-opening-sua-banh","code":"CB-KT-SUA-BANH","name":"Sữa & bánh","desc":"Khai trương: TH true MILK Hilo + Oishi Pillows Cookies Vani.","status":"paused","quantityLimit":3,"quantitySold":0,"startDate":null,"endDate":null,"dailyHours":null,"comboPrice":21850,"discountPct":5,"isActive":true},
+  {"id":"prod-opening-mi-snack","code":"CB-KT-MI-SNACK","name":"Mì & snack","desc":"Khai trương: Handy Hảo Hảo + Lay's tôm càng phô mai.","status":"paused","quantityLimit":3,"quantitySold":0,"startDate":null,"endDate":null,"dailyHours":null,"comboPrice":21470,"discountPct":5,"isActive":true},
+  {"id":"prod-opening-bua-xe","code":"CB-KT-BUA-XE","name":"Bữa xế","desc":"Khai trương: Vifon Tomyum + Oishi Pillows sữa + Pinattsu cốt dừa.","status":"paused","quantityLimit":2,"quantitySold":0,"startDate":null,"endDate":null,"dailyHours":null,"comboPrice":30875,"discountPct":5,"isActive":true},
+  {"id":"prod-opening-team-snack","code":"CB-KT-TEAM-SNACK","name":"Team snack","desc":"Khai trương: 2 vị Oishi Pillows + 2 vị Lay's.","status":"paused","quantityLimit":1,"quantitySold":0,"startDate":null,"endDate":null,"dailyHours":null,"comboPrice":46930,"discountPct":5,"isActive":true}
+],"items":[
+  {"id":"ci-prod-opening-sua-banh-sku-07156","comboId":"prod-opening-sua-banh","productId":"sku-07156","qty":1,"discountPct":5},
+  {"id":"ci-prod-opening-sua-banh-sku-54590","comboId":"prod-opening-sua-banh","productId":"sku-54590","qty":1,"discountPct":5},
+  {"id":"ci-prod-opening-mi-snack-sku-51138","comboId":"prod-opening-mi-snack","productId":"sku-51138","qty":1,"discountPct":5},
+  {"id":"ci-prod-opening-mi-snack-sku-24229","comboId":"prod-opening-mi-snack","productId":"sku-24229","qty":1,"discountPct":5},
+  {"id":"ci-prod-opening-bua-xe-sku-52023","comboId":"prod-opening-bua-xe","productId":"sku-52023","qty":1,"discountPct":5},
+  {"id":"ci-prod-opening-bua-xe-sku-44171","comboId":"prod-opening-bua-xe","productId":"sku-44171","qty":1,"discountPct":5},
+  {"id":"ci-prod-opening-bua-xe-sku-23732","comboId":"prod-opening-bua-xe","productId":"sku-23732","qty":1,"discountPct":5},
+  {"id":"ci-prod-opening-team-snack-sku-54590","comboId":"prod-opening-team-snack","productId":"sku-54590","qty":1,"discountPct":5},
+  {"id":"ci-prod-opening-team-snack-sku-44171","comboId":"prod-opening-team-snack","productId":"sku-44171","qty":1,"discountPct":5},
+  {"id":"ci-prod-opening-team-snack-sku-24229","comboId":"prod-opening-team-snack","productId":"sku-24229","qty":1,"discountPct":5},
+  {"id":"ci-prod-opening-team-snack-sku-21761","comboId":"prod-opening-team-snack","productId":"sku-21761","qty":1,"discountPct":5}
+],"promotions":[
+  {"id":"prod-opening-voucher5","code":"KHAITRUONG5","kind":"percent","value":5,"minimum":30000,"quantityLimit":10,"active":false,"startsAt":null,"endsAt":null},
+  {"id":"prod-opening-voucher3k","code":"KHAITRUONG3K","kind":"fixed","value":3000,"minimum":60000,"quantityLimit":5,"active":false,"startsAt":null,"endsAt":null}
+]}
+$opening_offers$::jsonb AS data
+), offers AS (
+  SELECT o.* FROM seed, jsonb_to_recordset(data->'combos') AS o(
+    id text, code text, name text, "desc" text, status text, "quantityLimit" integer,
+    "quantitySold" integer, "startDate" timestamp, "endDate" timestamp, "dailyHours" text,
+    "comboPrice" integer, "discountPct" integer, "isActive" boolean)
+), components AS (
+  SELECT c.* FROM seed, jsonb_to_recordset(data->'items') AS c(
+    id text, "comboId" text, "productId" text, qty integer, "discountPct" integer)
+), eligible AS (
+  SELECT o.id, current_price.price
+  FROM offers o
+  JOIN LATERAL (
+    SELECT sum(round(u.price::numeric * c.qty * (100 - c."discountPct") / 100)) AS price,
+           count(*) AS n
+    FROM components c
+    JOIN "Product" p ON p.id = c."productId" AND p.active
+      AND p.category <> 'combo' AND p."partnerStoreId" IS NULL
+    JOIN LATERAL (
+      SELECT price, multiplier FROM "ProductUnit"
+      WHERE "productId" = p.id AND ("isDefault" OR multiplier = 1)
+      ORDER BY "isDefault" DESC, "sortOrder", id LIMIT 1
+    ) u ON u.multiplier = 1 AND u.price > 0
+    WHERE c."comboId" = o.id
+  ) current_price ON current_price.n = (SELECT count(*) FROM components WHERE "comboId" = o.id)
+    AND current_price.price BETWEEN 1 AND 2000000000
+), inserted AS (
+  INSERT INTO "Combo" (id, code, name, "desc", status, "quantityLimit", "quantitySold",
+    "startDate", "endDate", "dailyHours", "comboPrice", "discountPct", "isActive")
+  SELECT o.id, o.code, o.name, o."desc", o.status, o."quantityLimit", o."quantitySold",
+    o."startDate", o."endDate", o."dailyHours", e.price::integer, o."discountPct", o."isActive"
+  FROM offers o JOIN eligible e ON e.id = o.id
+  WHERE NOT EXISTS (SELECT 1 FROM "AuditLog" a WHERE a.id = 'audit-opening-seed-' || o.id
+    OR a.action = 'OPENING_OFFER_SEEDED:' || o.id)
+  ON CONFLICT DO NOTHING RETURNING id
+), inserted_items AS (
+  INSERT INTO "ComboItem" (id, "comboId", "productId", qty, "discountPct")
+  SELECT c.id, c."comboId", c."productId", c.qty, c."discountPct"
+  FROM components c JOIN inserted i ON i.id = c."comboId"
+  RETURNING id
+), inserted_promotions AS (
+  INSERT INTO "Promotion" (id, code, kind, value, minimum, "quantityLimit", active, "startsAt", "endsAt")
+  SELECT v.* FROM seed, jsonb_to_recordset(data->'promotions') AS v(
+    id text, code text, kind text, value integer, minimum integer, "quantityLimit" integer,
+    active boolean, "startsAt" timestamp, "endsAt" timestamp)
+  WHERE NOT EXISTS (SELECT 1 FROM "AuditLog" a WHERE a.id = 'audit-opening-seed-' || v.id
+    OR a.action IN ('OPENING_OFFER_SEEDED:' || v.id, 'PROMOTION:' || v.code))
+    AND NOT EXISTS (SELECT 1 FROM "Order" o WHERE o."promotionCode" = v.code)
+  ON CONFLICT DO NOTHING RETURNING id
+)
+INSERT INTO "AuditLog" (id, action)
+SELECT 'audit-opening-seed-' || id, 'OPENING_OFFER_SEEDED:' || id
+FROM (SELECT id FROM inserted UNION ALL SELECT id FROM inserted_promotions) created;
+-- END OPENING_OFFERS_PRODUCTION_DML
 
 -- BEGIN PREPAID_CARD_PRODUCTION_DML
 -- Active default offers. No paid purchases, card credit or sales are seeded.

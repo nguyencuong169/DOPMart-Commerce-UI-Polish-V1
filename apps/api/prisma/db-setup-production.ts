@@ -101,6 +101,8 @@ async function createDatabaseWithUrl(rawUrl: string, target: ProductionTarget) {
   const server = dbClient(admin.href);
   try {
     await server.connect();
+    const { rows: [info] } = await server.query("SELECT current_setting('server_version_num')::int AS version, pg_is_in_recovery() AS replica");
+    if (info.version < 160000 || info.replica) throw new Error('Cần PostgreSQL 16+ trên máy chính để khởi tạo DB.');
     try {
       await server.query(`CREATE DATABASE ${quoteIdent(target.dbName)} WITH OWNER = ${quoteIdent(target.appUser)} ENCODING 'UTF8' TEMPLATE template0`);
       console.log(`Đã tạo database mới: ${target.dbName}`);
@@ -145,7 +147,7 @@ async function ensureDatabaseExists(target: ProductionTarget, adminUrl?: string)
       if ((error as { code?: string }).code !== '42501') throw error;
       if (!tryCreateDatabaseViaLocalPsql(target)) {
         throw new Error(
-          `Role PostgreSQL chưa có quyền CREATEDB. Thêm DATABASE_ADMIN_URL (tài khoản quản trị cùng host/port, database postgres) vào apps/api/.env rồi chạy lại npm run db:seed:production -w @dopmart/api, ` +
+          `Role PostgreSQL chưa có quyền CREATEDB. Thêm DATABASE_ADMIN_URL (tài khoản quản trị cùng host/port, database postgres) vào apps/api/.env rồi chạy lại npm run db:sync:production, ` +
           `hoặc tạo DB trống trong pgAdmin: CREATE DATABASE ${quoteIdent(target.dbName)} WITH OWNER = ${quoteIdent(target.appUser)} ENCODING 'UTF8' TEMPLATE template0;`
         );
       }
@@ -261,6 +263,7 @@ async function confirmReplacement(explicit: boolean, target: ProductionTarget) {
 
 type LoginReport = ReturnType<typeof createProductionLoginReport>;
 async function seedEmptyDatabase(db: Client, ddl: string, dml: string, report: LoginReport, mode: 'initial' | 'candidate') {
+  const seeds=openingManifest(dml);
   await db.query('BEGIN');
   try {
     await db.query("SET LOCAL search_path TO pg_catalog; SET LOCAL lock_timeout = '5s'; SET LOCAL TIME ZONE 'UTC'");
@@ -300,6 +303,9 @@ async function seedEmptyDatabase(db: Client, ddl: string, dml: string, report: L
       throw new Error('Production seed phải có đủ 5 gói thẻ trả trước đang mở bán.');
 
     if (seededStaff.length !== 4) throw new Error('Production seed phải có đúng 4 tài khoản quản trị.');
+    await verifyOpeningOffers(db,{...seeds,audits:[...seeds.combos,...seeds.promotions].map(o=>openingAudit(o.id)),skipped:[]});
+    if(summary.combos!==seeds.combos.length||summary.vouchers!==seeds.promotions.length)
+      throw new Error('Số bản nháp khai trương không khớp manifest.');
 
     const { rows: unbalanced } = await db.query(`
       SELECT p.id AS "productId"
@@ -549,7 +555,114 @@ type StaffRow = {
 };
 type PlanRow = { id: string; name: string; faceValue: number; price: number; active: boolean; created: string };
 
-async function planSync(db: Client, indexSql: string, oid: string, upgradedLegacy = false) {
+// The DML's JSON literal is the only source of campaign terms. Never rerun
+// the full production seed against a live catalog, or overwrite an Admin edit.
+type OpeningCombo = {
+  id:string; code:string; name:string; desc:string|null; status:'paused'; quantityLimit:number;
+  quantitySold:0; startDate:null; endDate:null; dailyHours:null; comboPrice:number; discountPct:number; isActive:true;
+};
+type OpeningItem = {id:string; comboId:string; productId:string; qty:number; discountPct:number};
+type OpeningPromotion = {id:string; code:string; kind:'fixed'|'percent'; value:number; minimum:number;
+  quantityLimit:number; active:false; startsAt:null; endsAt:null};
+type OpeningAudit = {id:string; staffId:null; action:string};
+type OpeningSeeds = {combos:OpeningCombo[];items:OpeningItem[];promotions:OpeningPromotion[]};
+type OpeningPlan = OpeningSeeds & {audits:OpeningAudit[];skipped:string[]};
+
+function openingManifest(dml:string): OpeningSeeds {
+  const start='-- BEGIN OPENING_OFFERS_PRODUCTION_DML', end='-- END OPENING_OFFERS_PRODUCTION_DML';
+  if (!dml.includes(start) && !dml.includes(end)) return {combos:[],items:[],promotions:[]};
+  const segments=dml.split(start), parts=segments[1]?.split(end);
+  const literals=parts?.[0].split('$opening_offers$');
+  if (segments.length!==2 || parts?.length!==2 || literals?.length!==3)
+    throw new Error('Khối manifest ưu đãi khai trương không hợp lệ.');
+  const source:OpeningSeeds=JSON.parse(literals[1]);
+  const {combos,items,promotions}=source;
+  const keys=(record:object, expected:string[])=>Object.keys(record).sort().join(',')===expected.sort().join(',');
+  const id=(v:unknown)=>typeof v==='string'&&/^prod-opening-[a-z0-9-]+$/.test(v);
+  const code=(v:unknown)=>typeof v==='string'&&/^[A-Z0-9_-]{1,50}$/.test(v);
+  const smallInt=(v:number,min:number,max:number)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
+  const unique=(values:string[])=>new Set(values).size===values.length;
+  if (!Array.isArray(combos)||!Array.isArray(items)||!Array.isArray(promotions)||
+      !keys(source,['combos','items','promotions'])||
+      !unique([...combos,...promotions].map(r=>r.id))||!unique(combos.map(r=>r.code))||!unique(promotions.map(r=>r.code))||
+      !unique(items.map(r=>r.id))||
+      combos.some(c=>!keys(c,['id','code','name','desc','status','quantityLimit','quantitySold','startDate','endDate','dailyHours','comboPrice','discountPct','isActive'])||
+        !id(c.id)||!code(c.code)||typeof c.name!=='string'||!c.name.trim()||(c.desc!==null&&typeof c.desc!=='string')||
+        c.status!=='paused'||c.isActive!==true||c.quantitySold!==0||c.startDate!==null||c.endDate!==null||c.dailyHours!==null||
+        !smallInt(c.quantityLimit,1,100000000)||!smallInt(c.comboPrice,1,2147483647)||!smallInt(c.discountPct,0,100))||
+      promotions.some(p=>!keys(p,['id','code','kind','value','minimum','quantityLimit','active','startsAt','endsAt'])||
+        !id(p.id)||!code(p.code)||!['fixed','percent'].includes(p.kind)||p.active!==false||
+        p.startsAt!==null||p.endsAt!==null||!smallInt(p.value,1,p.kind==='percent'?100:100000000)||
+        !smallInt(p.minimum,0,100000000)||!smallInt(p.quantityLimit,1,100000000))||
+      items.some(i=>!keys(i,['id','comboId','productId','qty','discountPct'])||
+        !combos.some(c=>c.id===i.comboId)||!/^sku-[a-z0-9-]+$/.test(i.productId)||
+        i.id!=='ci-'+i.comboId+'-'+i.productId||!smallInt(i.qty,1,99)||!smallInt(i.discountPct,0,100))||
+      combos.some(c=>{const lines=items.filter(i=>i.comboId===c.id);
+        return lines.length<2||lines.length>4||!unique(lines.map(i=>i.productId))||lines.some(i=>i.discountPct!==c.discountPct)}))
+    throw new Error('Manifest khai trương phải chứa bản nháp hợp lệ, không kích hoạt.');
+  return source;
+}
+
+function openingAudit(id:string):OpeningAudit {
+  return {id:'audit-opening-seed-'+id,staffId:null,action:'OPENING_OFFER_SEEDED:'+id};
+}
+
+async function planOpeningOffers(db:Client, seeds:OpeningSeeds):Promise<OpeningPlan> {
+  const plan:OpeningPlan={combos:[],items:[],promotions:[],audits:[],skipped:[]};
+  if(!seeds.combos.length&&!seeds.promotions.length)return plan;
+  const all=[...seeds.combos,...seeds.promotions];
+  const {rows:history}=await db.query(
+    'SELECT id,action FROM public."AuditLog" WHERE id=ANY($1::text[]) OR action=ANY($2::text[])',
+    [all.map(o=>openingAudit(o.id).id),[...all.map(o=>openingAudit(o.id).action),...seeds.promotions.map(p=>'PROMOTION:'+p.code)]]
+  );
+  const recorded=(id:string)=>history.some(r=>r.id===openingAudit(id).id||r.action===openingAudit(id).action);
+  for (const combo of seeds.combos) {
+    if(recorded(combo.id)||(await db.query('SELECT 1 FROM public."Combo" WHERE id=$1 OR upper(code)=$2',[combo.id,combo.code])).rowCount)continue;
+    const lines=seeds.items.filter(i=>i.comboId===combo.id);
+    // API chooses the active SKU's default sale unit first, then base unit.
+    const {rows}=await db.query(`SELECT p.id,u.price,u.multiplier FROM public."Product" p
+      JOIN LATERAL (SELECT price,multiplier FROM public."ProductUnit" WHERE "productId"=p.id
+        AND ("isDefault" OR multiplier=1) ORDER BY "isDefault" DESC,"sortOrder",id LIMIT 1) u ON true
+      WHERE p.id=ANY($1::text[]) AND p.active AND p.category<>'combo' AND p."partnerStoreId" IS NULL
+      AND u.multiplier=1 AND u.price>0`,[lines.map(i=>i.productId)]);
+    if(rows.length!==lines.length) { plan.skipped.push(combo.code+' (thiếu SKU hoặc quy cách cơ sở hợp lệ)'); continue; }
+    const comboPrice=lines.reduce((sum,line)=>sum+Math.round(rows.find(r=>r.id===line.productId)!.price*line.qty*(100-line.discountPct)/100),0);
+    if(!Number.isSafeInteger(comboPrice)||comboPrice<1||comboPrice>2000000000) {
+      plan.skipped.push(combo.code+' (giá hiện tại ngoài phạm vi hợp lệ)'); continue;
+    }
+    plan.combos.push({...combo,comboPrice}); plan.items.push(...lines); plan.audits.push(openingAudit(combo.id));
+  }
+  for(const promotion of seeds.promotions) {
+    if(recorded(promotion.id)||history.some(r=>r.action==='PROMOTION:'+promotion.code)||
+      (await db.query('SELECT 1 FROM public."Promotion" WHERE id=$1 OR upper(code)=$2',[promotion.id,promotion.code])).rowCount||
+      (await db.query('SELECT 1 FROM public."Order" WHERE upper("promotionCode")=$1 LIMIT 1',[promotion.code])).rowCount)continue;
+    plan.promotions.push(promotion); plan.audits.push(openingAudit(promotion.id));
+  }
+  return plan;
+}
+
+const openingTables=(plan:OpeningPlan)=>({Combo:plan.combos,ComboItem:plan.items,Promotion:plan.promotions,AuditLog:plan.audits});
+function openingExclusions(plan:OpeningPlan) {
+  return Object.fromEntries(Object.entries(openingTables(plan)).map(([table,rows])=>[table,rows.map(r=>r.id)]));
+}
+async function applyOpeningOffers(db:Client, plan:OpeningPlan) {
+  for (const [table,rows] of Object.entries(openingTables(plan))) for (const row of rows) {
+    // Validated, fixed keys from the manifest; values are parameters.
+    const keys=Object.keys(row);
+    await db.query('INSERT INTO public.'+quoteIdent(table)+' ('+keys.map(quoteIdent).join(',')+') VALUES ('+
+      keys.map((_,i)=>'$'+(i+1)).join(',')+')',Object.values(row));
+  }
+}
+async function verifyOpeningOffers(db:Client, plan:OpeningPlan) {
+  for (const [table,expected] of Object.entries(openingTables(plan))) {
+    if (!expected.length) continue;
+    const {rows}=await db.query('SELECT to_jsonb(t)-\'createdAt\' AS row FROM public.'+quoteIdent(table)+' t WHERE id=ANY($1::text[])',[expected.map(r=>r.id)]);
+    if(rows.length!==expected.length||expected.some(r=>!isDeepStrictEqual(r,rows.find(x=>x.row.id===r.id)?.row)))
+      throw new Error('Bản nháp khai trương không khớp kế hoạch: '+table);
+  }
+}
+
+async function planSync(db: Client, indexSql: string, oid: string, seeds:OpeningSeeds, upgradedLegacy = false, excludeIds:Record<string,string[]> = {}) {
   const state = await stateOf(db, TARGET_DB_NAME);
   if (state.marker !== PROD_MARKER || state.oid !== oid || !state.populated)
     throw new Error('Đích production đã thay đổi.');
@@ -626,7 +739,10 @@ async function planSync(db: Client, indexSql: string, oid: string, upgradedLegac
       }
     }
   }
-  const rows = await snapshot(db, shape.tables, upgradedLegacy || shape.cards === 'legacy');
+  const offers=await planOpeningOffers(db,seeds);
+  for (const row of offers.combos) steps.push('Tạo combo khai trương tạm dừng ' + row.code);
+  for (const row of offers.promotions) steps.push('Tạo voucher khai trương chưa bật ' + row.code);
+  const rows = await snapshot(db, shape.tables, upgradedLegacy || shape.cards === 'legacy', false, excludeIds);
   return {
     shape,
     steps,
@@ -635,6 +751,7 @@ async function planSync(db: Client, indexSql: string, oid: string, upgradedLegac
     plans,
     enable,
     create,
+    offers,
     rows,
     connections: state.other_connections as number,
   };
@@ -642,8 +759,9 @@ async function planSync(db: Client, indexSql: string, oid: string, upgradedLegac
 
 type SyncPlan = Awaited<ReturnType<typeof planSync>>;
 
-async function verifySync(db: Client, before: SyncPlan, indexSql: string, oid: string) {
-  const after = await planSync(db, indexSql, oid, before.shape.cards === 'legacy');
+async function verifySync(db: Client, before: SyncPlan, indexSql: string, oid: string, seeds:OpeningSeeds) {
+  await verifyOpeningOffers(db,before.offers);
+  const after = await planSync(db, indexSql, oid, seeds, before.shape.cards === 'legacy', openingExclusions(before.offers));
   if (after.shape.missing.length || after.steps.length || after.connections)
     throw new Error('Chưa hoàn tất schema, tài khoản, gói thẻ hoặc phát sinh kết nối khác.');
   if (before.shape.cards === 'legacy') await verifyLifecycle(db);
@@ -696,13 +814,13 @@ async function verifySync(db: Client, before: SyncPlan, indexSql: string, oid: s
     throw new Error('Gói mới không khớp kế hoạch.');
 }
 
-async function confirmSync() {
+async function confirmSync(initial = false) {
   const phrase = 'SYNC ' + TARGET_DB_NAME;
   if (!process.stdin.isTTY || !process.stdout.isTTY)
     throw new Error('Chưa xác nhận. Chạy trong terminal tương tác để duyệt kế hoạch.');
   const rl = createInterface({ input: process.stdin, output: process.stdout });
   try {
-    if ((await rl.question('Nhập "' + phrase + '" để sao lưu và nâng cấp, Enter để hủy: ')).trim() !== phrase)
+    if ((await rl.question('Nhập "' + phrase + '" để ' + (initial ? 'khởi tạo DB trống' : 'sao lưu và nâng cấp') + ', Enter để hủy: ')).trim() !== phrase)
       throw new Error('Đã hủy. Chưa ghi DB.');
   } finally {
     rl.close();
@@ -787,6 +905,7 @@ async function checkRestore(db:Client, indexes:string, plan:SyncPlan) {
 
 async function syncExistingProduction(db: Client, ddl: string, dml: string, target: ProductionTarget, oid: string) {
   const indexes = performanceIndexSql(ddl);
+  const seeds=openingManifest(dml);
   additiveColumnSql(ddl);
   const cardDdl = block(ddl,'PREPAID_CARD_ADDITIVE_DDL',
     'cf1ed1989d8cd753d0450f4f5776f780da90696ecd79d1aee2957f6f76ee02ef');
@@ -801,13 +920,13 @@ async function syncExistingProduction(db: Client, ddl: string, dml: string, targ
   let plan: SyncPlan;
   try {
     await db.query(safeguards);
-    plan = await planSync(db,indexes,oid);
+    plan = await planSync(db,indexes,oid,seeds);
     const pending = await pendingReport(db);
     if (recover) {
       if (!pending || plan.staffChanged || plan.connections)
         throw new Error('Không có báo cáo phù hợp hoặc tài khoản/kết nối chưa sẵn sàng.');
     } else if (pending) {
-      const warning = 'File tài khoản chưa cập nhật sau COMMIT. Chạy npm run db:accounts:recover để đối chiếu và xuất lại.';
+      const warning = 'File tài khoản chưa cập nhật sau COMMIT. Chạy npm run db:sync:production -- --recover-report để đối chiếu và xuất lại.';
       if (!backupOnly) throw new Error(warning);
       console.warn(warning);
     }
@@ -817,6 +936,7 @@ async function syncExistingProduction(db: Client, ddl: string, dml: string, targ
     }
   } finally { await db.query('ROLLBACK'); }
   console.log('Schema thẻ: %s; bảng giá vốn: %s. Đối soát kho, đơn hàng và thẻ đạt. Kết nối khác: %d.',plan.shape.cards,plan.shape.costAdjustments,plan.connections);
+  for (const skipped of plan.offers.skipped) console.warn('Không tạo bản nháp khai trương: ' + skipped);
   if (!backupOnly && !recover && !plan.steps.length) {
     console.log('DB đã khớp. Không cần nâng cấp, không ghi dữ liệu.');
     return;
@@ -842,7 +962,7 @@ async function syncExistingProduction(db: Client, ddl: string, dml: string, targ
     // Block concurrent DML while still allowing pg_dump's ACCESS SHARE locks.
     const tables=plan.shape.tables.map(t=>'public.'+quoteIdent(t)).join(',');
     await db.query('LOCK TABLE '+tables+' IN SHARE ROW EXCLUSIVE MODE NOWAIT');
-    const locked = await planSync(db,indexes,oid);
+    const locked = await planSync(db,indexes,oid,seeds);
     if (!isDeepStrictEqual(plan,locked)) throw new Error('Dữ liệu hoặc kết nối đã thay đổi trong khi chờ duyệt. Chạy lại để kiểm tra.');
     if (recover) {
       const verified = await pendingReport(db);
@@ -873,6 +993,7 @@ async function syncExistingProduction(db: Client, ddl: string, dml: string, targ
       throw new Error('Cột GroupOrder.memberAllocationSnapshot không đúng cấu trúc JSONB nullable; hủy đồng bộ.');
     if (plan.shape.missing.some(k => k.includes('.index.'))) await db.query(indexes);
     if (plan.create.length || plan.enable.length) await db.query(planDml);
+    await applyOpeningOffers(db,plan.offers);
     // Keep identities and passwords for existing accounts. Do not adopt other
     // staff with the same login or silently reactivate/upgrade their roles.
     for (const account of plan.staffChanged ? PRODUCTION_ACCOUNTS : []) {
@@ -901,7 +1022,7 @@ async function syncExistingProduction(db: Client, ddl: string, dml: string, targ
     console.log('4/4 Đối soát lại trước COMMIT');
     await db.query('SET LOCAL search_path=pg_catalog; SET CONSTRAINTS ALL IMMEDIATE');
     await db.query('SELECT pg_stat_clear_snapshot()');
-    await verifySync(db,plan,indexes,oid);
+    await verifySync(db,plan,indexes,oid,seeds);
     if (plan.staffChanged) {
       report = createProductionLoginReport(TARGET_DB_NAME, accounts);
       report.stage();
@@ -930,7 +1051,8 @@ async function syncExistingProduction(db: Client, ddl: string, dml: string, targ
 
 async function main() {
   const args = process.argv.slice(2);
-  if (args.length === 1 && args[0] === '--verify-backup') {
+  if ((args.length === 1 && args[0] === '--verify-backup') ||
+      (args.length === 2 && args.includes('--sync') && args.includes('--verify-backup'))) {
     await verifyBackup();
     return;
   }
@@ -954,7 +1076,8 @@ async function main() {
   if (sync && file.DATABASE_URL_PRODUCTION && process.env.DATABASE_URL_PRODUCTION &&
     file.DATABASE_URL_PRODUCTION.trim()!==process.env.DATABASE_URL_PRODUCTION.trim())
     throw new Error('DATABASE_URL_PRODUCTION khác nhau giữa terminal và .env. Kiểm tra lại đích.');
-  const adminUrl = sync ? undefined : validateAdminUrl(getAdminUrlArg(file.DATABASE_ADMIN_URL), target);
+  // Maintenance credentials are only needed by a missing-DB bootstrap or the DBA reset.
+  const adminUrl = sync ? file.DATABASE_ADMIN_URL : validateAdminUrl(getAdminUrlArg(file.DATABASE_ADMIN_URL), target);
   if (!sync) ensureSetupClient();
 
   const ddl = readFileSync(resolve('prisma/ddl.sql'), 'utf8');
@@ -968,17 +1091,64 @@ async function main() {
 async function runSetup(target: ProductionTarget, adminUrl: string | undefined, explicit: boolean,
   ddl: string, dml: string, profile: ReturnType<typeof prepareProfile> | undefined) {
   const { dbName } = target;
-  const db = profile ? await ensureDatabaseExists(target, adminUrl) : dbClient(target.url);
+  const sync = !profile;
+  const check = sync && process.argv.includes('--check');
+  const maintenance = sync && ['--backup','--restore-check','--recover-report'].some(a => process.argv.includes(a));
+  let db = profile ? await ensureDatabaseExists(target, adminUrl) : dbClient(target.url);
   let handled = false;
+  // Fresh sync uses the existing bootstrap path, never the replacement path.
+  // The normal upgrade path remains independent of the API connection profile.
+  let freshProfile: ReturnType<typeof prepareProfile> | undefined;
+  const showInitialPlan = (exists: boolean) => {
+    console.log(`Database đích: ${target.host}:${target.port}/${dbName}`);
+    console.log(exists ? 'DB trống. Nạp DDL và DML production, xuất tài khoản và chọn profile production.' :
+      'DB chưa tồn tại. Tạo DB, nạp DDL và DML production, xuất tài khoản và chọn profile production.');
+  };
+  const prepareInitial = async () => {
+    await confirmSync(true);
+    ensureSetupClient();
+    freshProfile = prepareProfile('production', target.url);
+  };
   try {
-    if (!profile) await db.connect();
+    if (sync) {
+      try { await db.connect(); }
+      catch (error) {
+        if ((error as { code?: string }).code !== '3D000') throw error;
+        await db.end().catch(() => undefined);
+        if (maintenance) throw new Error('Chế độ này yêu cầu DB production DOP Mart đã khởi tạo.');
+        showInitialPlan(false);
+        if (check) { console.log('Chỉ kiểm tra. Chưa tạo DB, chưa ghi dữ liệu.'); return; }
+        const bootstrapAdmin = validateAdminUrl(getAdminUrlArg(adminUrl), target);
+        await prepareInitial();
+        db = await ensureDatabaseExists(target, bootstrapAdmin);
+      }
+    }
     const { rows: [lock] } = await db.query('SELECT pg_try_advisory_lock(742019, 31) AS held');
     if (!lock.held) throw new Error('Một tiến trình khởi tạo dopmart-production khác đang chạy.');
     const state = await stateOf(db, dbName);
-    if (!profile) {
-      if (!state.populated || state.marker !== PROD_MARKER) throw new Error('--sync yêu cầu DB production DOP Mart đã khởi tạo.');
+    if (sync && state.populated) {
+      if (freshProfile) throw new Error('DB đã có dữ liệu trong khi chuẩn bị khởi tạo. Chạy lại để kiểm tra; không ghi DB.');
+      if (state.marker !== PROD_MARKER) throw new Error('--sync yêu cầu DB production DOP Mart đã khởi tạo hoặc DB trống.');
       await syncExistingProduction(db, ddl, dml, target, state.oid);
       return;
+    }
+    if (sync) {
+      if (maintenance) throw new Error('Chế độ này yêu cầu DB production DOP Mart đã khởi tạo.');
+      if (state.marker && state.marker !== 'standard public schema')
+        throw new Error('DB trống có dấu nhận diện khác mặc định. Kiểm tra trước khi khởi tạo.');
+      const { rows: [info] } = await db.query(`SELECT current_setting('server_version_num')::int AS version,
+        pg_is_in_recovery() AS replica, EXISTS(SELECT FROM pg_prepared_xacts WHERE database=current_database()) AS pending`);
+      if (info.version < 160000 || info.replica || info.pending)
+        throw new Error('Cần PostgreSQL 16+, máy chính và không có giao dịch đang chờ COMMIT PREPARED.');
+      if (!freshProfile) {
+        showInitialPlan(true);
+        if (check) { console.log('Chỉ kiểm tra. Chưa ghi DB.'); return; }
+        if (state.other_connections) throw new Error('Dừng API và đóng các kết nối production trước khi khởi tạo.');
+        await prepareInitial();
+      }
+      const confirmed = await stateOf(db, dbName);
+      if (confirmed.oid !== state.oid || confirmed.populated || confirmed.marker !== state.marker || confirmed.other_connections)
+        throw new Error('DB hoặc kết nối đã thay đổi trong khi chuẩn bị khởi tạo. Chưa nạp DDL/DML.');
     }
     const report = createProductionLoginReport(dbName);
     let summary;
@@ -993,13 +1163,14 @@ async function runSetup(target: ProductionTarget, adminUrl: string | undefined, 
     } else {
       summary = await seedEmptyDatabase(db, ddl, dml, report, 'initial');
     }
-    try { profile.publish(); }
+    try { (profile ?? freshProfile)!.publish(); }
     catch {
       throw new Error('DB production đã commit và đã xuất tài khoản, nhưng chưa chuyển được profile. Kiểm tra cả hai file .env và URL đích trước khi chạy db:prod. Không chạy reset lại.');
     }
     console.table(summary);
     console.log(`DOP Mart production DB đã sẵn sàng: ${dbName}. Khởi động lại API để áp dụng profile.`);
   } finally {
+    freshProfile?.discard();
     if (!handled) await db.end().catch(() => undefined);
   }
 }

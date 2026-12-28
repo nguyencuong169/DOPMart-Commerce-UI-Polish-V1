@@ -18,7 +18,7 @@ export function databaseName(value: string | undefined): string {
 
 type DbSelection = {url: string | undefined; source: 'profile' | 'process' | 'file'; ignoredOverride: boolean};
 
-// A profile deliberately selected by db:seed:production/db:prod/db:local is
+// A profile deliberately selected by fresh db:sync:production/db:seed:production/db:prod/db:local is
 // durable across PowerShell/VS Code restarts. Environment-only deployments
 // keep their original precedence. An explicit QA override must never silently
 // redirect test traffic to a live database.
