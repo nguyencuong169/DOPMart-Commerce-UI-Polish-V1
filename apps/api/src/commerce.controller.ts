@@ -424,9 +424,17 @@ export class CommerceController {
       select: { id: true, name: true, email: true, phone: true },
     });
   }
-  @Get("addresses") async addresses(@Headers("authorization") h: string) {
+  private addressCreationId(customerId: string, raw: unknown) {
+    const key = str(raw, 100);
+    if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(key)) {
+      throw new BadRequestException("Invalid address creation key");
+    }
+    return "addr-" + digest(JSON.stringify([customerId, key.toLowerCase()]));
+  }
+  @Get("addresses") async addresses(@Headers("authorization") h: string, @Query("creationKey") key?: string) {
+    const customerId = await this.customer(h);
     return this.db.customerAddress.findMany({
-      where: { customerId: await this.customer(h) },
+      where: { customerId, ...(key === undefined ? {} : { id: this.addressCreationId(customerId, key) }) },
       orderBy: { id: "asc" },
     });
   }
@@ -442,12 +450,8 @@ export class CommerceController {
       address: str(b?.address, 500),
     };
     if (b?.key === undefined) return this.db.customerAddress.create({ data });
-    const key = str(b.key, 100);
-    if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(key)) {
-      throw new BadRequestException("Invalid address creation key");
-    }
-    // A committed create whose response was lost can be retried without adding a duplicate.
-    const id = "addr-" + digest(JSON.stringify([customerId, key.toLowerCase()]));
+    // A committed create whose response was lost can be queried or retried without adding a duplicate.
+    const id = this.addressCreationId(customerId, b.key);
     await this.db.customerAddress.createMany({ data: { id, ...data }, skipDuplicates: true });
     const row = await this.db.customerAddress.findUniqueOrThrow({ where: { id } });
     if (row.customerId !== customerId || row.recipient !== data.recipient || row.phone !== data.phone || row.address !== data.address) {

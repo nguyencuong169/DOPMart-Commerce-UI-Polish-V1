@@ -304,33 +304,34 @@ watch(tab, () => {
   stopSelecting();
   if (tab.value === "wishlist" || (!v2 && tab.value === "overview")) void refreshWishes();
 });
-async function loadAddresses() {
-  if (!customer.remote) return;
+type RemoteAddress = { id: string; recipient: string; phone: string; address: string };
+function localAddress(a: RemoteAddress): Address {
+  return { id: a.id, label: a.recipient, recipient: a.recipient, phone: a.phone, detail: a.address, isDefault: false, type: "home" };
+}
+function currentAddressSession(session: number) {
+  return customer.connected.value && session === customer.sessionRevision();
+}
+async function loadAddresses(): Promise<RemoteAddress[] | null> {
+  if (!customer.remote) return null;
+  const session = customer.sessionRevision();
   addressLoading.value = true;
   addressError.value = "";
   try {
-    const rows = await customer.request<
-      { id: string; recipient: string; phone: string; address: string }[]
-    >("/commerce/addresses");
-    if (!customer.connected.value) return;
-    auth.addresses.splice(
-      0,
-      auth.addresses.length,
-      ...rows.map((a) => ({
-        id: a.id,
-        label: a.recipient,
-        recipient: a.recipient,
-        phone: a.phone,
-        detail: a.address,
-        isDefault: false,
-        type: "home",
-      })),
-    );
+    const rows = await customer.request<RemoteAddress[]>("/commerce/addresses");
+    if (!currentAddressSession(session)) return null;
+    auth.addresses.splice(0, auth.addresses.length, ...rows.map(localAddress));
+    return rows;
   } catch {
-    addressError.value = "Chưa tải được địa chỉ. Vui lòng thử lại.";
+    if (currentAddressSession(session)) addressError.value = "Chưa tải được địa chỉ. Vui lòng thử lại.";
+    return null;
   } finally {
     addressLoading.value = false;
   }
+}
+function rememberConfirmedAddress(row: RemoteAddress) {
+  const index = auth.addresses.findIndex(a => a.id === row.id);
+  if (index < 0) auth.addresses.push(localAddress(row));
+  else auth.addresses.splice(index, 1, localAddress(row));
 }
 function addressContact(a: Address) {
   const name = !v2 && a.recipient === a.label ? "" : a.recipient;
@@ -344,7 +345,6 @@ function clearAddressErrors() {
   delete addressFieldErrors.street;
 }
 function openAddress(a?: Address) {
-  addressCreateIntent = undefined;
   editing.value = a?.id || "";
   Object.assign(address, {
     label: a?.label || "",
@@ -357,7 +357,6 @@ function openAddress(a?: Address) {
   showAddressForm.value = true;
 }
 function closeAddress() {
-  addressCreateIntent = undefined;
   showAddressForm.value = false;
   editing.value = "";
   formError.value = "";
@@ -378,31 +377,56 @@ async function saveAddress() {
     return;
   }
   busy.value = true;
-  try {
-    const fields = {
-      recipient: address.name.trim(),
-      phone: address.phone.trim(),
-      address: address.street.trim(),
-    };
-    const id = editing.value;
-    const session = customer.sessionRevision();
-    if (!v2 && !id) {
-      const fingerprint = JSON.stringify(fields);
-      if (addressCreateIntent?.session !== session || addressCreateIntent.fields !== fingerprint) {
-        addressCreateIntent = { session, fields: fingerprint, key: createId() };
-      }
+  const fields = { recipient: address.name.trim(), phone: address.phone.trim(), address: address.street.trim() };
+  const id = editing.value;
+  const session = customer.sessionRevision();
+  const matches = (row: RemoteAddress) => row.recipient === fields.recipient && row.phone === fields.phone && row.address === fields.address;
+  if (!v2 && !id) {
+    const fingerprint = JSON.stringify(fields);
+    if (addressCreateIntent?.session !== session || addressCreateIntent.fields !== fingerprint) {
+      addressCreateIntent = { session, fields: fingerprint, key: createId() };
     }
-    await customer.request(
-      "/commerce/addresses" + (id ? "/" + encodeURIComponent(id) : ""),
-      id ? "PATCH" : "POST",
-      !v2 && !id && addressCreateIntent ? { ...fields, key: addressCreateIntent.key } : fields,
-    );
-    if (!customer.connected.value) return;
-    await loadAddresses();
+  }
+  const key = !v2 && !id ? addressCreateIntent?.key : undefined;
+  const finish = () => {
+    if (!id) addressCreateIntent = undefined;
     closeAddress();
     actions.showToast("Đã lưu địa chỉ");
-  } catch {
-    formError.value = "Không thể lưu địa chỉ. Vui lòng thử lại.";
+  };
+  try {
+    const result = await customer.request<RemoteAddress>(
+      "/commerce/addresses" + (id ? "/" + encodeURIComponent(id) : ""),
+      id ? "PATCH" : "POST", key ? { ...fields, key } : fields,
+    );
+    if (!currentAddressSession(session)) return;
+    const rows = await loadAddresses();
+    if (!currentAddressSession(session)) return;
+    // A successful write is authoritative even when the subsequent list read fails.
+    if (!v2 && !rows) rememberConfirmedAddress(id ? { id, ...fields } : result);
+    finish();
+  } catch (error) {
+    if (!currentAddressSession(session)) return;
+    const status = (error as { status?: number })?.status;
+    if (!v2 && (status === undefined || status >= 500)) {
+      try {
+        // Look up the exact creation key, never a coincidentally identical address.
+        const rows = id ? await loadAddresses() : key ? await customer.request<RemoteAddress[]>("/commerce/addresses?creationKey=" + encodeURIComponent(key)) : null;
+        if (!currentAddressSession(session)) return;
+        const confirmed = rows?.find(row => (!id || row.id === id) && matches(row));
+        if (confirmed) {
+          if (!id) {
+            const fresh = await loadAddresses();
+            if (!currentAddressSession(session)) return;
+            if (!fresh) rememberConfirmedAddress(confirmed);
+          }
+          finish();
+          return;
+        }
+      } catch { /* retain draft and creation key for explicit retry */ }
+      if (currentAddressSession(session)) formError.value = "Chưa xác nhận được địa chỉ. Vui lòng thử lại.";
+      return;
+    }
+    if (currentAddressSession(session)) formError.value = "Không thể lưu địa chỉ. Vui lòng thử lại.";
   } finally {
     busy.value = false;
   }
@@ -411,16 +435,28 @@ async function removeAddress(id: string) {
   if (busy.value) return;
   busy.value = true;
   addressError.value = "";
+  const session = customer.sessionRevision();
+  const finish = () => { confirmDelete.value = ""; actions.showToast("Đã xóa địa chỉ"); };
   try {
-    await customer.request(
-      "/commerce/addresses/" + encodeURIComponent(id),
-      "DELETE",
-    );
-    if (!customer.connected.value) return;
-    await loadAddresses();
-    confirmDelete.value = "";
-    actions.showToast("Đã xóa địa chỉ");
-  } catch {
+    await customer.request("/commerce/addresses/" + encodeURIComponent(id), "DELETE");
+    if (!currentAddressSession(session)) return;
+    const rows = await loadAddresses();
+    if (!currentAddressSession(session)) return;
+    if (!v2 && !rows) {
+      const index = auth.addresses.findIndex(a => a.id === id);
+      if (index >= 0) auth.addresses.splice(index, 1);
+    }
+    finish();
+  } catch (error) {
+    if (!currentAddressSession(session)) return;
+    const status = (error as { status?: number })?.status;
+    if (!v2 && (status === undefined || status >= 500)) {
+      const rows = await loadAddresses();
+      if (!currentAddressSession(session)) return;
+      if (rows && !rows.some(row => row.id === id)) { finish(); return; }
+      addressError.value = "Chưa xác nhận được việc xóa địa chỉ. Vui lòng thử lại.";
+      return;
+    }
     addressError.value = "Không thể xóa địa chỉ. Vui lòng thử lại.";
   } finally {
     busy.value = false;

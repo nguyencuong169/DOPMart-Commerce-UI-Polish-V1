@@ -16,11 +16,20 @@ assert.equal(first.id,retry.id);assert.deepEqual(await ok(root,'GET',undefined,a
 assert.equal((await call(root,'POST',{...fields,address:'Wrong',key},alice)).status,409);
 const unrelated=await ok(root,'POST',{...fields,key},bob);assert.notEqual(first.id,unrelated.id);
 assert.deepEqual(await ok(root,'GET',undefined,bob),[unrelated]);
+// Read-only recovery is scoped to the exact creation key and authenticated buyer.
+const lookup=root+'?creationKey='+encodeURIComponent(key);
+assert.deepEqual(await ok(lookup,'GET',undefined,alice),[first]);
+assert.deepEqual(await ok(lookup,'GET',undefined,bob),[unrelated]);
+assert.deepEqual(await ok(root+'?creationKey='+randomUUID(),'GET',undefined,alice),[]);
+assert.equal((await call(root+'?creationKey=invalid','GET',undefined,alice)).status,400);
+assert.equal((await call(lookup,'GET')).status,401);
 assert.equal((await call(root+'/'+first.id,'PATCH',{...fields,address:'Unauthorized'},bob)).status,404);
 assert.equal((await call(root,'POST',{...fields,key:'invalid'},alice)).status,400);
 const another=await ok(root,'POST',{...fields,key:randomUUID()},alice);assert.notEqual(another.id,first.id);
 const legacy=await ok(root,'POST',fields,alice);assert.notEqual(legacy.id,another.id);
 await ok(root+'/'+first.id,'DELETE',undefined,alice);
+assert.deepEqual(await ok(lookup,'GET',undefined,alice),[]);
+assert.deepEqual(await ok(lookup,'GET',undefined,bob),[unrelated]);
 assert.equal((await ok(root,'GET',undefined,alice)).length,2);
 console.log('PASS address retry and concurrent create are idempotent; account isolation, changed payload conflict and legacy create');
 

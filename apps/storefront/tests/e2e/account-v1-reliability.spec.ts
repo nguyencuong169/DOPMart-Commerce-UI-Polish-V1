@@ -5,7 +5,7 @@ type Address={id:string;recipient:string;phone:string;address:string};
 async function fixture(page:Page){
  await page.route('**/uploads/content/premium-snack-mobile.webp*',route=>route.fulfill({path:resolve('../api/uploads/content/premium-snack-mobile.webp')}));
  await page.route('**/uploads/products/sku-04990/can.webp*',route=>route.fulfill({path:resolve('../api/uploads/products/sku-04990/can.webp')}));
- const state={wishlistFailure:false,addressFailure:false,addresses:[] as Address[],wishes:[] as {productId:string}[],posts:[] as Record<string,string>[],loseFirstAddress:false,orders:[] as any[],profile:{id:'fixture-customer',name:'QA',phone:'0901234567' as string|null,email:'qa@example.test'},profileWrites:[] as {name:string;phone:string|null}[],profileFailure:'normal' as 'normal'|'commit-lost'|'drop'};
+ const state={wishlistFailure:false,addressFailure:false,addresses:[] as Address[],wishes:[] as {productId:string}[],posts:[] as Record<string,string>[],loseFirstAddress:false,addressLookupFailure:false,addressWriteFailure:'normal' as 'normal'|'commit-lost'|'drop',addressFailAfterWrite:false,addressMutations:[] as string[],orders:[] as any[],profile:{id:'fixture-customer',name:'QA',phone:'0901234567' as string|null,email:'qa@example.test'},profileWrites:[] as {name:string;phone:string|null}[],profileFailure:'normal' as 'normal'|'commit-lost'|'drop'};
  await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','fixture-customer'));
  await page.route('**/api/**',async route=>{
   const path=new URL(route.request().url()).pathname,method=route.request().method();
@@ -21,14 +21,29 @@ async function fixture(page:Page){
   if(path==='/api/products')return route.fulfill({json:[product]});
   if(path==='/api/commerce/orders')return route.fulfill({json:state.orders});
   if(path==='/api/commerce/wishlist')return route.fulfill(state.wishlistFailure?{status:503,json:{}}:{json:state.wishes});
-  if(path==='/api/commerce/addresses'){
-   if(method==='GET')return route.fulfill(state.addressFailure?{status:503,json:{}}:{json:state.addresses});
-   const payload=route.request().postDataJSON();state.posts.push(payload);
-   const id=payload.key||'address-'+state.posts.length;
-   let row=state.addresses.find(a=>a.id===id);
-   if(!row){row={id,recipient:payload.recipient,phone:payload.phone,address:payload.address};state.addresses.push(row);}
-   if(state.loseFirstAddress&&state.posts.length===1)return route.abort('failed');
-   return route.fulfill({status:201,json:row});
+  if(path==='/api/commerce/addresses'||path.startsWith('/api/commerce/addresses/')){
+   if(method==='GET'){
+    const key=new URL(route.request().url()).searchParams.get('creationKey');
+    return route.fulfill((key?state.addressLookupFailure:state.addressFailure)?{status:503,json:{}}:{json:key?state.addresses.filter(a=>a.id===key):state.addresses});
+   }
+   state.addressMutations.push(method);
+   if(method==='POST'){
+    const payload=route.request().postDataJSON();state.posts.push(payload);
+    if(state.addressWriteFailure==='drop')return route.abort('failed');
+    const id=payload.key||'address-'+state.posts.length;
+    let row=state.addresses.find(a=>a.id===id);
+    if(!row){row={id,recipient:payload.recipient,phone:payload.phone,address:payload.address};state.addresses.push(row);}
+    if(state.addressFailAfterWrite)state.addressFailure=true;
+    if(state.addressWriteFailure==='commit-lost'||(state.loseFirstAddress&&state.posts.length===1))return route.abort('failed');
+    return route.fulfill({status:201,json:row});
+   }
+   if(state.addressWriteFailure==='drop')return route.abort('failed');
+   const id=path.split('/').at(-1);
+   if(method==='PATCH')Object.assign(state.addresses.find(a=>a.id===id)!,route.request().postDataJSON());
+   if(method==='DELETE')state.addresses=state.addresses.filter(a=>a.id!==id);
+   if(state.addressFailAfterWrite)state.addressFailure=true;
+   if(state.addressWriteFailure==='commit-lost')return route.abort('failed');
+   return route.fulfill({json:{ok:true}});
   }
   return route.fulfill({json:[]});
  });
@@ -55,14 +70,16 @@ test('V1 address outage is not a true empty state; reload restores the saved row
  await page.getByRole('button',{name:'Thử lại',exact:true}).click();await expect(page.getByText('Bàn QA',{exact:true})).toBeVisible();
 });
 test('V1 address retry after a lost POST response reuses one creation key',async({page})=>{
- const state=await fixture(page);state.loseFirstAddress=true;
+ const state=await fixture(page);state.loseFirstAddress=true;state.addressLookupFailure=true;
  await page.goto('/account?tab=addresses&ui=v1');
  await page.getByRole('button',{name:'Thêm địa chỉ'}).click();
  await page.locator('#account-addr-name').fill('QA');
  await page.locator('#account-addr-phone').fill('0901234567');
  await page.locator('#account-addr-street').fill('Bàn QA');
  await page.getByRole('button',{name:'Lưu địa chỉ'}).click();
- await expect(page.getByText('Không thể lưu địa chỉ. Vui lòng thử lại.')).toBeVisible();
+ await expect(page.getByText('Chưa xác nhận được địa chỉ. Vui lòng thử lại.')).toBeVisible();
+ await page.getByRole('button',{name:'Hủy',exact:true}).click();await page.getByRole('button',{name:'Thêm địa chỉ',exact:true}).click();
+ await page.locator('#account-addr-name').fill('QA');await page.locator('#account-addr-phone').fill('0901234567');await page.locator('#account-addr-street').fill('Bàn QA');
  await page.getByRole('button',{name:'Lưu địa chỉ'}).click();
  if(process.env.CAPTURE_ACCOUNT){await page.locator('.customer26-address').first().waitFor();await page.screenshot({path:'/tmp/09-address-retry-'+process.env.CAPTURE_ACCOUNT+'-'+page.viewportSize()?.width+'.png',fullPage:true});}
  await expect(page.locator('.customer26-address')).toHaveCount(1);
@@ -147,4 +164,32 @@ test('V1 profile recovery does not overwrite newer input typed while checking th
  try{await expect.poll(()=>state.profileWrites.length).toBe(1);await name.fill('QA newer draft');}finally{release();}
  await expect(page.getByText('Đã lưu thông tin trước đó. Nội dung mới chưa được lưu.',{exact:true})).toBeVisible();
  await expect(name).toHaveValue('QA newer draft');expect(state.profile.name).toBe('QA saved');expect(state.profileWrites).toHaveLength(1);
+});
+
+
+test('V1 lost address create, edit and delete reconcile exact persisted rows without repeat writes',async({page})=>{
+ const state=await fixture(page);state.addressWriteFailure='commit-lost';
+ await page.goto('/account?tab=addresses&ui=v1');
+ await page.getByRole('button',{name:'Thêm địa chỉ',exact:true}).click();
+ await page.locator('#account-addr-name').fill('QA receiver');await page.locator('#account-addr-phone').fill('0901234567');await page.locator('#account-addr-street').fill('Bàn mới');
+ await page.getByRole('button',{name:'Lưu địa chỉ',exact:true}).click();
+ const row=page.locator('.customer26-address');await expect(row).toContainText('Bàn mới');expect(state.addresses).toHaveLength(1);
+ await row.getByRole('button',{name:'Chỉnh sửa',exact:true}).click();await page.locator('#account-addr-street').fill('Bàn đã sửa');await page.getByRole('button',{name:'Lưu địa chỉ',exact:true}).click();await expect(row).toContainText('Bàn đã sửa');
+ await row.getByRole('button',{name:'Xóa',exact:true}).click();await row.getByRole('button',{name:'Xác nhận',exact:true}).click();await expect(row).toHaveCount(0);await expect(page.getByText('Chưa lưu địa chỉ nào.')).toBeVisible();
+ expect(state.addressMutations).toEqual(['POST','PATCH','DELETE']);expect(state.addresses).toHaveLength(0);
+});
+test('V1 a dropped create never mistakes an older identical address for the new intent',async({page})=>{
+ const state=await fixture(page);state.addressWriteFailure='drop';state.addresses=[{id:'existing',recipient:'QA',phone:'0901234567',address:'Bàn QA'}];
+ await page.goto('/account?tab=addresses&ui=v1');await page.getByRole('button',{name:'Thêm địa chỉ',exact:true}).click();await page.locator('#account-addr-street').fill('Bàn QA');
+ await page.getByRole('button',{name:'Lưu địa chỉ',exact:true}).click();
+ await expect(page.getByText('Chưa xác nhận được địa chỉ. Vui lòng thử lại.')).toBeVisible();await expect(page.locator('#account-addr-street')).toHaveValue('Bàn QA');expect(state.addresses).toHaveLength(1);
+ state.addressWriteFailure='normal';await page.getByRole('button',{name:'Lưu địa chỉ',exact:true}).click();await expect(page.locator('.customer26-address')).toHaveCount(2);expect(state.posts[0]?.key).toBe(state.posts[1]?.key);
+});
+test('V1 acknowledged address mutations remain visible when the list refresh fails',async({page})=>{
+ const state=await fixture(page);state.addressFailAfterWrite=true;
+ await page.goto('/account?tab=addresses&ui=v1');await page.getByRole('button',{name:'Thêm địa chỉ',exact:true}).click();await page.locator('#account-addr-street').fill('Bàn QA');await page.getByRole('button',{name:'Lưu địa chỉ',exact:true}).click();
+ const row=page.locator('.customer26-address');await expect(row).toContainText('Bàn QA');await expect(page.getByText('Chưa tải được địa chỉ. Vui lòng thử lại.')).toBeVisible();
+ await row.getByRole('button',{name:'Chỉnh sửa',exact:true}).click();await page.locator('#account-addr-street').fill('Bàn mới');await page.getByRole('button',{name:'Lưu địa chỉ',exact:true}).click();await expect(row).toContainText('Bàn mới');
+ await row.getByRole('button',{name:'Xóa',exact:true}).click();await row.getByRole('button',{name:'Xác nhận',exact:true}).click();await expect(row).toHaveCount(0);await expect(page.getByText('Chưa lưu địa chỉ nào.')).toHaveCount(0);
+ expect(state.addressMutations).toEqual(['POST','PATCH','DELETE']);
 });
