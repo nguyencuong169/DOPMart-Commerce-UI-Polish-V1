@@ -242,7 +242,7 @@ function mapPromotion(p: Promotion): PromoView {
     targetSku: "",
     targetCategory: "",
     name: `Mã ${p.code}`,
-    scope: [p.minimum > 0 ? `Đơn tối thiểu ${formatVnd(p.minimum)}` : "Toàn bộ đơn hàng", p.quantityLimit > 0 ? `Tối đa ${p.quantityLimit} lượt` : "Không giới hạn lượt"].join(" • "),
+    scope: [p.minimum > 0 ? `Đơn tối thiểu ${formatVnd(p.minimum)}` : "Toàn bộ đơn hàng", p.quantityLimit > 0 ? `Tối đa ${p.quantityLimit} lượt` : p.dailyAccountGroup ? "Chưa đặt giới hạn" : "Không giới hạn lượt", ...(p.dailyAccountGroup?["1 mã khai trương/ngày/tài khoản"]:[])].join(" • "),
     discountPct: isPercent ? p.value : 0,
     maxDiscount: !isPercent ? p.value : 0,
     benefit:
@@ -450,7 +450,8 @@ async function togglePromoStatus(code: string) {
     if (error instanceof AdminRequestError && error.code === "PROMOTION_CHANGED") {
       await catalog.loadPromotions().catch(() => {});
       showToast("Mã đã thay đổi ở phiên khác. Kiểm tra lại trạng thái.", "amber");
-    } else showToast("Không cập nhật được khuyến mãi", "coral");
+    } else if(error instanceof AdminRequestError&&error.code?.startsWith("VOUCHER_CAMPAIGN_"))showToast(error.message,"coral");
+    else showToast("Không cập nhật được khuyến mãi", "coral");
   } finally {
     promoWrites.value.delete(code);
   }
@@ -538,6 +539,13 @@ async function saveEditedPromo() {
     return markPromoError("endsAt", "Thời gian kết thúc phải sau thời gian bắt đầu.");
   if (draft.kind === "shipping" && draft.active)
     return markPromoError("active", "Không thể bật mã phí vận chuyển vì giao nội bộ đã miễn phí.");
+  if(p.dailyAccountGroup&&draft.active){
+    if(quantityLimit===0)return markPromoError("quantityLimit","Voucher khai trương cần giới hạn lượt dùng lớn hơn 0.");
+    if(!startsAt||(Date.parse(startsAt)+7*3600000)%86400000!==0)
+      return markPromoError("startsAt","Chọn ngày khai trương bắt đầu lúc 00:00 giờ Việt Nam.");
+    if(!endsAt||Date.parse(endsAt)-Date.parse(startsAt)!==3*86400000)
+      return markPromoError("endsAt","Kết thúc lúc 00:00 sau đúng 3 ngày khai trương.");
+  }
   const terms = { ...draft, value, minimum, quantityLimit, startsAt, endsAt };
   const changes = promotionChanges(p, terms);
   if (!creating && !Object.keys(changes).length) { closeDrawer(); return; }
@@ -1139,11 +1147,11 @@ watchEffect(()=>shellActions.setActions([
                   <input id="editPromoQuantityLimit" name="quantityLimit" v-model="promoDraft.quantityLimit" class="pos-input"
                     type="number" inputmode="numeric" step="1"
                     :aria-invalid="promoFieldError?.field === 'quantityLimit'" :aria-describedby="promoFieldError?.field === 'quantityLimit' ? 'promo-quantityLimit-error promo-limit-hint' : 'promo-limit-hint'">
-                  <small class="promo-form-hint" id="promo-limit-hint">0 = không giới hạn</small>
+                  <small class="promo-form-hint" id="promo-limit-hint">{{ promoEditor.dailyAccountGroup ? "Bắt buộc > 0 khi bật. Mỗi tài khoản chỉ được dùng một mã trong nhóm khai trương mỗi ngày." : "0 = không giới hạn" }}</small>
                   <small v-if="promoFieldError?.field === 'quantityLimit'" class="promo-form-error" id="promo-quantityLimit-error" role="alert">{{ promoFieldError.message }}</small>
                 </div>
               </div>
-              <p class="promo-form-hint" id="promo-schedule-hint">Lịch áp dụng · Giờ Việt Nam (UTC+7). Bỏ trống nếu không giới hạn.</p>
+              <p class="promo-form-hint" id="promo-schedule-hint">{{ promoEditor.dailyAccountGroup ? "Khai trương: lịch chung 3 ngày, bắt đầu 00:00 ngày đầu và kết thúc 00:00 ngày thứ tư (UTC+7). Bỏ trống chỉ khi tạm dừng." : "Lịch áp dụng · Giờ Việt Nam (UTC+7). Bỏ trống nếu không giới hạn." }}</p>
               <div class="promo-edit-grid">
                 <div class="pos-field">
                   <label for="editPromoStart">Bắt đầu</label>

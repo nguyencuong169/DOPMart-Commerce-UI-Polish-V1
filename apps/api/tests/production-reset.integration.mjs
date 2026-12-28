@@ -641,9 +641,9 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
   await t.test('opening drafts: only missing offers, live price, disabled and deleted intent preserved, exact rows and idempotent', async () => {
     const [combo,archived,removed,unavailable]=openingManifest.combos;
     const [promotion,editedPromotion]=openingManifest.promotions;
-    assert.equal(openingManifest.combos.length,4);
-    assert.equal(openingManifest.items.length,11);
-    assert.equal(openingManifest.promotions.length,2);
+    assert.equal(openingManifest.combos.length,5);
+    assert.equal(openingManifest.items.length,14);
+    assert.equal(openingManifest.promotions.length,5);
     // Simulate a pre-campaign populated installation: some seeds genuinely absent,
     // others edited/archived/removed by an operator and one SKU no longer eligible.
     await query(`DELETE FROM "Combo" WHERE id IN ('${combo.id}','${removed.id}','${unavailable.id}');
@@ -684,6 +684,37 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
     assert.match(sync(),/DB đã khớp/);
     assert.deepEqual(await backupState(active),after);
     assert.equal(dumps().length,backupCount+1);
+  });
+
+  await t.test('missing campaign policy schema upgrades exactly and adds only inactive drafts',async()=>{
+    const restricted=openingManifest.promotions.filter(p=>p.dailyAccountGroup);
+    const fixed=openingManifest.combos.find(c=>c.code==='CB-KT-NHAI-MOI-MIENG');
+    assert.equal(restricted.length,3);
+    const quoted=ids=>ids.map(id=>"'"+id+"'").join(',');
+    await query(`DELETE FROM "Promotion" WHERE id IN (${quoted(restricted.map(p=>p.id))});
+      DELETE FROM "Combo" WHERE id='${fixed.id}';
+      DELETE FROM "AuditLog" WHERE id IN (${quoted([...restricted,fixed].map(p=>'audit-opening-seed-'+p.id))});
+      ALTER TABLE "Promotion" DROP COLUMN "dailyAccountGroup";
+      ALTER TABLE "Order" DROP COLUMN "promotionDailyAccountGroup";`);
+    const before=await backupState(active), previousOid=(await databases())[active];
+    const expectedPromos=await query('SELECT to_jsonb(p) AS row FROM "Promotion" p ORDER BY id');
+    const expectedOrders=await query('SELECT to_jsonb(o) AS row FROM "Order" o ORDER BY id');
+    const preflight=setup(['--sync','--check']);
+    assert.match(preflight,/Thêm chính sách voucher theo tài khoản\/ngày/);
+    assert.deepEqual(await backupState(active),before);
+    const backupCount=dumps().length;
+    assert.match(sync(),/Đã đồng bộ và đối soát thành công/);
+    assert.equal(dumps().length,backupCount+1);
+    assert.equal((await databases())[active],previousOid);
+    const after=await backupState(active);
+    for(const table of Object.keys(before))if(!['Combo','ComboItem','AuditLog','Promotion','Order'].includes(table))assert.deepEqual(after[table],before[table],table);
+    for(const {row} of expectedPromos)assert.deepEqual((await query(`SELECT to_jsonb(t)-'dailyAccountGroup' AS row FROM "Promotion" t WHERE id='${row.id}'`))[0].row,row);
+    assert.deepEqual(await query('SELECT to_jsonb(o)-\'promotionDailyAccountGroup\' AS row FROM "Order" o ORDER BY id'),expectedOrders);
+    assert.equal(await count(`SELECT count(*)::int n FROM "Promotion" WHERE "dailyAccountGroup"='dop-opening-3day' AND NOT active AND "quantityLimit"=0 AND "startsAt" IS NULL AND "endsAt" IS NULL`),3);
+    assert.equal(await count(`SELECT count(*)::int n FROM "ComboItem" WHERE "comboId"='${fixed.id}' AND "discountPct" IS NULL`),3);
+    assert.deepEqual(await query(`SELECT "comboPrice",status FROM "Combo" WHERE id='${fixed.id}'`),[{comboPrice:28000,status:'paused'}]);
+    assert.match(sync(),/DB đã khớp/);
+    assert.deepEqual(await backupState(active),after);
   });
 
   await t.test('inconclusive probe retains both DBs and both sets of credentials for recovery', async () => {

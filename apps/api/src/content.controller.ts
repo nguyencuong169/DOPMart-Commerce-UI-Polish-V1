@@ -128,7 +128,8 @@ export class ContentController {
       active: true, kind: { not: 'shipping' },
       AND: [{ OR: [{ startsAt: null }, { startsAt: { lte: now } }] }, { OR: [{ endsAt: null }, { endsAt: { gt: now } }] }],
     } });
-    return availablePublicVouchers(rows, await voucherUsage(this.db, rows), now);
+    return availablePublicVouchers(rows, await voucherUsage(this.db, rows), now).map(({dailyAccountGroup,...row})=>
+      ({...row,...(dailyAccountGroup?{dailyAccountLimited:true}:{})}));
   }
 }
 

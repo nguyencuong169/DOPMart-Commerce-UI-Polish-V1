@@ -27,7 +27,7 @@ test('API catalog and commerce stay on the one configured Prisma datasource', ()
 test('setup is the only public demo seed command and does not use psql', () => {
   const main = JSON.parse(readFileSync(root('package.json'), 'utf8')).scripts;
   const api = JSON.parse(readFileSync(root('apps/api/package.json'), 'utf8')).scripts;
-  assert.equal(main['db:setup'], 'npm run db:setup -w @dopmart/api');
+  assert.equal(main['db:setup'], 'npm run db:setup -w @dopmart/api --');
   assert.equal(api['db:setup'], 'node --import tsx prisma/db-setup.ts');
   for (const scripts of [main, api]) {
     assert.deepEqual(Object.keys(scripts).filter(name => /^db:(?:seed|upgrade|update)(?::|$)/.test(name)), scripts===api ? ['db:seed:production'] : []);

@@ -29,3 +29,26 @@ test('public discovery removes a limited voucher at its last use, and shows it w
   assert.deepEqual(catalog.availablePublicVouchers([offer], new Map([['ONCE',0]]), now), [offer]);
   assert.deepEqual(catalog.availablePublicVouchers([{...offer,active:false}], new Map(), now), []);
 });
+
+test('Vietnam midnight resets one shared daily allowance and requires three full days with quota', async()=>{
+ const before=new Date('2026-12-28T16:59:59.999Z'), after=new Date('2026-12-28T17:00:00.000Z');
+ assert.equal(catalog.vietnamVoucherDay(before).lt.toISOString(),after.toISOString());
+ assert.equal(catalog.vietnamVoucherDay(after).gte.toISOString(),after.toISOString());
+ const p={...row,dailyAccountGroup:'opening',startsAt:new Date('2026-12-27T17:00:00Z'),endsAt:new Date('2026-12-30T17:00:00Z')};
+ assert.equal(catalog.dailyVoucherConfigurationValid(p),true);
+ for (const bad of [{quantityLimit:0},{startsAt:null},{endsAt:new Date('2026-12-31T17:00:00Z')},{startsAt:new Date('2026-12-27T18:00:00Z')}])
+   assert.equal(catalog.dailyVoucherConfigurationValid({...p,...bad}),false);
+ assert.equal(catalog.publicVoucherCard(p,0,1,true,before,true).status,'daily-limit');
+ assert.equal(catalog.publicVoucherCard(p,0,1,true,before,true).dailyLimitResetsAt.toISOString(),after.toISOString());
+ assert.equal(catalog.publicVoucherCard(p,0,1,true,after,false).status,'available');
+ let calls=0;
+ const db={order:{groupBy:async q=>{
+   calls++; assert.deepEqual(q.where.promotionDailyAccountGroup,{in:['opening']});
+   assert.equal(q.where.customerId,'customer');assert.deepEqual(q.where.createdAt,catalog.vietnamVoucherDay(before));
+   assert.deepEqual(q.where.status,{not:'cancelled'});
+   return [{promotionDailyAccountGroup:'opening',_count:{_all:1}}];
+ }}};
+ assert.deepEqual(await catalog.dailyVoucherGroupsUsed(db,'customer',[p,p],before),new Set(['opening']));
+ assert.equal((await catalog.dailyVoucherGroupsUsed(db,null,[p],before)).size,0);
+ assert.equal(calls,1);
+});

@@ -143,6 +143,7 @@ model Order {
   promotionCode String?
   promotionKind String?
   promotionValue Int?
+  promotionDailyAccountGroup String?
   merchandiseDiscount Int @default(0)
   shippingDiscount Int @default(0)
   prepaidAmount Int @default(0)
@@ -160,6 +161,7 @@ model Order {
   @@index([status, completedAt])
   @@index([createdAt])
   @@index([promotionCode, status])
+  @@index([customerId, promotionDailyAccountGroup, createdAt], map: "Order_daily_account_usage_idx")
 }
 model OrderItem {
   id String @id @default(cuid())
@@ -233,6 +235,7 @@ model Promotion {
   active Boolean @default(false)
   startsAt DateTime?
   endsAt DateTime?
+  dailyAccountGroup String?
   savedBy SavedVoucher[]
 }
 

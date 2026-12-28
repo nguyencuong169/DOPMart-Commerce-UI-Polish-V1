@@ -71,6 +71,7 @@ export interface ToastMessageItem {
 
 export interface Promotion {
   usedCount?: number;
+  dailyAccountGroup?:string|null;
   id: string;
   code: string;
   kind: 'fixed' | 'percent' | 'shipping';

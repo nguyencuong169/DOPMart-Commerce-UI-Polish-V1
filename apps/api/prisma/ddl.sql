@@ -121,6 +121,7 @@ CREATE TABLE "Order" (
   "promotionCode" TEXT,
   "promotionKind" TEXT,
   "promotionValue" INTEGER CHECK ("promotionValue" IS NULL OR "promotionValue" >= 0),
+  "promotionDailyAccountGroup" TEXT,
   "merchandiseDiscount" INTEGER NOT NULL DEFAULT 0 CHECK ("merchandiseDiscount" >= 0),
   "shippingDiscount" INTEGER NOT NULL DEFAULT 0 CHECK ("shippingDiscount" >= 0),
   "total" INTEGER NOT NULL CHECK ("total" >= 0),
@@ -153,7 +154,12 @@ CREATE TABLE "Promotion" (
     CONSTRAINT "Promotion_quantityLimit_nonnegative" CHECK ("quantityLimit" >= 0),
   "active" BOOLEAN NOT NULL DEFAULT false,
   "startsAt" TIMESTAMP(3),
-  "endsAt" TIMESTAMP(3)
+  "endsAt" TIMESTAMP(3),
+  "dailyAccountGroup" TEXT,
+  CONSTRAINT "Promotion_daily_account_group_check" CHECK ("dailyAccountGroup" IS NULL OR
+    ("dailyAccountGroup" ~ '^[a-z0-9-]{1,80}$' AND (NOT active OR
+      ("quantityLimit" > 0 AND kind IN ('fixed','percent') AND "startsAt" IS NOT NULL AND "endsAt" IS NOT NULL
+       AND "endsAt" = "startsAt" + interval '3 days' AND ("startsAt" + interval '7 hours')::time = time '00:00:00'))))
 );
 
 CREATE TABLE "SavedVoucher" (
@@ -338,6 +344,7 @@ CREATE INDEX "Order_status_createdAt_idx" ON "Order"("status", "createdAt");
 CREATE INDEX "Order_status_completedAt_idx" ON "Order"("status", "completedAt");
 CREATE INDEX "Order_createdAt_idx" ON "Order"("createdAt");
 CREATE INDEX "Order_promotionCode_status_idx" ON "Order"("promotionCode", "status");
+CREATE INDEX "Order_daily_account_usage_idx" ON "Order"("customerId", "promotionDailyAccountGroup", "createdAt");
 CREATE INDEX "OrderItem_orderId_idx" ON "OrderItem"("orderId");
 CREATE INDEX "OrderItem_productId_idx" ON "OrderItem"("productId");
 CREATE INDEX "Combo_isActive_status_idx" ON "Combo"("isActive", "status");

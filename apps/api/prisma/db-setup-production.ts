@@ -561,9 +561,9 @@ type OpeningCombo = {
   id:string; code:string; name:string; desc:string|null; status:'paused'; quantityLimit:number;
   quantitySold:0; startDate:null; endDate:null; dailyHours:null; comboPrice:number; discountPct:number; isActive:true;
 };
-type OpeningItem = {id:string; comboId:string; productId:string; qty:number; discountPct:number};
+type OpeningItem = {id:string; comboId:string; productId:string; qty:number; discountPct:number|null};
 type OpeningPromotion = {id:string; code:string; kind:'fixed'|'percent'; value:number; minimum:number;
-  quantityLimit:number; active:false; startsAt:null; endsAt:null};
+  quantityLimit:number; active:false; startsAt:null; endsAt:null; dailyAccountGroup:string|null};
 type OpeningAudit = {id:string; staffId:null; action:string};
 type OpeningSeeds = {combos:OpeningCombo[];items:OpeningItem[];promotions:OpeningPromotion[]};
 type OpeningPlan = OpeningSeeds & {audits:OpeningAudit[];skipped:string[]};
@@ -590,15 +590,16 @@ function openingManifest(dml:string): OpeningSeeds {
         !id(c.id)||!code(c.code)||typeof c.name!=='string'||!c.name.trim()||(c.desc!==null&&typeof c.desc!=='string')||
         c.status!=='paused'||c.isActive!==true||c.quantitySold!==0||c.startDate!==null||c.endDate!==null||c.dailyHours!==null||
         !smallInt(c.quantityLimit,1,100000000)||!smallInt(c.comboPrice,1,2147483647)||!smallInt(c.discountPct,0,100))||
-      promotions.some(p=>!keys(p,['id','code','kind','value','minimum','quantityLimit','active','startsAt','endsAt'])||
+      promotions.some(p=>!keys(p,['id','code','kind','value','minimum','quantityLimit','active','startsAt','endsAt','dailyAccountGroup'])||
         !id(p.id)||!code(p.code)||!['fixed','percent'].includes(p.kind)||p.active!==false||
         p.startsAt!==null||p.endsAt!==null||!smallInt(p.value,1,p.kind==='percent'?100:100000000)||
-        !smallInt(p.minimum,0,100000000)||!smallInt(p.quantityLimit,1,100000000))||
+        (p.dailyAccountGroup!==null&&!/^[a-z0-9-]{1,80}$/.test(p.dailyAccountGroup))||
+        !smallInt(p.minimum,0,100000000)||!smallInt(p.quantityLimit,p.dailyAccountGroup===null?1:0,100000000))||
       items.some(i=>!keys(i,['id','comboId','productId','qty','discountPct'])||
         !combos.some(c=>c.id===i.comboId)||!/^sku-[a-z0-9-]+$/.test(i.productId)||
-        i.id!=='ci-'+i.comboId+'-'+i.productId||!smallInt(i.qty,1,99)||!smallInt(i.discountPct,0,100))||
+        i.id!=='ci-'+i.comboId+'-'+i.productId||!smallInt(i.qty,1,99)||(i.discountPct!==null&&!smallInt(i.discountPct,0,100)))||
       combos.some(c=>{const lines=items.filter(i=>i.comboId===c.id);
-        return lines.length<2||lines.length>4||!unique(lines.map(i=>i.productId))||lines.some(i=>i.discountPct!==c.discountPct)}))
+        return lines.length<2||lines.length>4||!unique(lines.map(i=>i.productId))||(!lines.every(i=>i.discountPct===null)&&lines.some(i=>i.discountPct!==c.discountPct))}))
     throw new Error('Manifest khai trương phải chứa bản nháp hợp lệ, không kích hoạt.');
   return source;
 }
@@ -626,7 +627,10 @@ async function planOpeningOffers(db:Client, seeds:OpeningSeeds):Promise<OpeningP
       WHERE p.id=ANY($1::text[]) AND p.active AND p.category<>'combo' AND p."partnerStoreId" IS NULL
       AND u.multiplier=1 AND u.price>0`,[lines.map(i=>i.productId)]);
     if(rows.length!==lines.length) { plan.skipped.push(combo.code+' (thiếu SKU hoặc quy cách cơ sở hợp lệ)'); continue; }
-    const comboPrice=lines.reduce((sum,line)=>sum+Math.round(rows.find(r=>r.id===line.productId)!.price*line.qty*(100-line.discountPct)/100),0);
+    const gross=lines.reduce((sum,line)=>sum+rows.find(r=>r.id===line.productId)!.price*line.qty,0);
+    const fixed=lines.every(i=>i.discountPct===null);
+    if(fixed&&gross<=combo.comboPrice){plan.skipped.push(combo.code+' (giá lẻ hiện tại không cao hơn giá combo)');continue;}
+    const comboPrice=fixed?combo.comboPrice:lines.reduce((sum,line)=>sum+Math.round(rows.find(r=>r.id===line.productId)!.price*line.qty*(100-line.discountPct!)/100),0);
     if(!Number.isSafeInteger(comboPrice)||comboPrice<1||comboPrice>2000000000) {
       plan.skipped.push(combo.code+' (giá hiện tại ngoài phạm vi hợp lệ)'); continue;
     }
@@ -678,6 +682,7 @@ async function planSync(db: Client, indexSql: string, oid: string, seeds:Opening
   const steps: string[] = [];
   if (shape.cards === 'legacy') steps.push('Nâng vòng đời thẻ cũ, tính lại hạn yêu cầu chờ và mốc link chưa nhận');
   if (shape.cards === 'absent') steps.push('Thêm các bảng thẻ và Order.prepaidAmount=0');
+  if (shape.missing.includes('Promotion.column.dailyAccountGroup')) steps.push('Thêm chính sách voucher theo tài khoản/ngày và snapshot đơn hàng');
   if (shape.costAdjustments === 'absent') steps.push('Thêm bảng OrderCostAdjustment và các ràng buộc/index giá vốn; không backfill đơn cũ');
   const addedIndexes = shape.missing.filter(
     (k) => k.includes('.index.') && indexSql.includes('"' + k.split('.')[2] + '"'),

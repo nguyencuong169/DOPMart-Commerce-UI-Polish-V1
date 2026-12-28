@@ -30,8 +30,8 @@ export function sanitizePublicProduct<T extends Record<string, any>>(product: T)
 }
 
 /** Keep internal provenance and cost snapshots out of customer-facing payloads. */
-export function sanitizeCustomerOrder<T extends { sourceChannel?: string | null; items?: Record<string, any>[] }>(order: T): Omit<T, 'sourceChannel'> {
-  const { sourceChannel: _source, ...publicOrder } = order;
+export function sanitizeCustomerOrder<T extends { sourceChannel?: string | null; promotionDailyAccountGroup?:string|null; items?: Record<string, any>[] }>(order: T): Omit<T, 'sourceChannel'|'promotionDailyAccountGroup'> {
+  const { sourceChannel: _source, promotionDailyAccountGroup:_dailyGroup, ...publicOrder } = order;
   if (!Array.isArray(publicOrder.items)) return publicOrder;
   return {
     ...publicOrder,

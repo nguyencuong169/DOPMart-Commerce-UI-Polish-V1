@@ -1,6 +1,6 @@
 // Run only against a freshly seeded, disposable local QA database and its API.
 import assert from 'node:assert/strict';
-import {randomUUID} from 'node:crypto';
+import {randomUUID,randomBytes} from 'node:crypto';
 import pg from 'pg';
 const database = new URL(process.env.DATABASE_URL);
 assert.equal(process.env.DOP_VOUCHER_FIXTURE, '1');
@@ -131,4 +131,68 @@ try {
     [[delivered.id,1500,subtotal-1500]]);
   console.log('PASS cancelled order excluded, restored voucher used once and delivered net revenue reconciled');
   console.log('PASS minimum met exactly, one use on retry, admin usage and public availability after last use and cancellation');
+
+  // Three codes share the same per-account Vietnam calendar allowance.
+  const today=new Date(Math.floor((Date.now()+7*3600000)/86400000)*86400000-7*3600000);
+  const startsAt=today.toISOString(),endsAt=new Date(+today+3*86400000).toISOString();
+  const campaign='qa-opening-'+randomUUID(), codeA='QA-'+randomUUID().slice(0,8), codeB='QA-'+randomUUID().slice(0,8);
+  const codes=[codeA,codeB].map(s=>s.toUpperCase());
+  const draft={kind:'fixed',value:4000,minimum:0,quantityLimit:0,active:false,startsAt:null,endsAt:null};
+  const ids=[randomUUID(),randomUUID()];
+  for(let i=0;i<2;i++)await db.query('INSERT INTO "Promotion"(id,code,kind,value,minimum,"quantityLimit",active,"dailyAccountGroup") VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',[ids[i],codes[i],draft.kind,draft.value,draft.minimum,0,false,campaign]);
+  const update=(i,expected,changes,error)=>request('/admin/promotions/'+codes[i],'PATCH',{id:ids[i],expected,changes},error,accessToken);
+  await update(0,draft,{active:true},'VOUCHER_CAMPAIGN_CONFIGURATION');
+  const valid={...draft,active:true,quantityLimit:5,startsAt,endsAt};
+  const changes={active:true,quantityLimit:5,startsAt,endsAt};
+  await update(0,draft,changes);
+  const tomorrow=new Date(+today+86400000).toISOString(), fourth=new Date(+today+4*86400000).toISOString();
+  await update(1,draft,{...changes,startsAt:tomorrow,endsAt:fourth},'VOUCHER_CAMPAIGN_WINDOW');
+  await update(1,draft,changes);
+  await request('/commerce/cart/sku-04990','PUT',{unitId:'unit-04990-can',quantity:3});
+  const first=await quote({...basket,code:codes[0]});
+  const firstPayload={...payload,code:codes[0],key:randomUUID(),expectedTotal:first.total,reviewToken:first.reviewToken};
+  const firstSale=await request('/commerce/checkout','POST',firstPayload);
+  assert.equal((await request('/commerce/checkout','POST',firstPayload)).id,firstSale.id);
+  const snapshot=await db.query('SELECT "promotionDailyAccountGroup" FROM "Order" WHERE id=$1',[firstSale.id]);
+  assert.equal(snapshot.rows[0].promotionDailyAccountGroup,campaign);
+  await request('/commerce/cart/sku-04990','PUT',{unitId:'unit-04990-can',quantity:3});
+  await quote({...basket,code:codes[1]},'VOUCHER_DAILY_LIMIT');
+  assert.ok(!codes.includes((await quote({...basket,autoVoucher:true})).appliedVoucherCode));
+  const groupAgain=await request('/commerce/group-orders','POST',{durationMinutes:30,name:'Daily voucher QA'});
+  const gp='/commerce/group-orders/'+groupAgain.id;
+  await request(gp+'/ready','POST',{});
+  await request(gp+'/quote','POST',{code:codes[1]},'VOUCHER_DAILY_LIMIT');
+  await db.query(`UPDATE "Order" SET "createdAt"=$1::timestamptz AT TIME ZONE 'UTC' WHERE id=$2`,[new Date(+today-1).toISOString(),firstSale.id]);
+  assert.equal((await quote({...basket,code:codes[1]})).discount,4000);
+  await db.query(`UPDATE "Order" SET "createdAt"=$1::timestamptz AT TIME ZONE 'UTC' WHERE id=$2`,[new Date(+today+1).toISOString(),firstSale.id]);
+  await admin('orders/'+firstSale.id,'PATCH',{status:'cancelled',expectedStatus:'pending'});
+  const groupReview=await request(gp+'/quote','POST',{code:codes[1]});
+  assert.equal(groupReview.discount,4000);
+  const groupOrder=await request(gp+'/checkout','POST',{key:randomUUID(),recipient:'QA',phone:'0900000000',address:'QA',payment:'cod',code:codes[1],expectedTotal:groupReview.total,reviewToken:groupReview.reviewToken});
+  await request('/commerce/cart/sku-04990','PUT',{unitId:'unit-04990-can',quantity:3});
+  await quote({...basket,code:codes[0]},'VOUCHER_DAILY_LIMIT');
+  const used=await db.query(`SELECT count(*)::int n FROM "Order" WHERE "promotionDailyAccountGroup"=$1 AND status<>'cancelled' AND discount>0`,[campaign]);
+  assert.equal(used.rows[0].n,1);
+  await request('/commerce/guest/quote','POST',{key:randomBytes(32).toString('hex'),code:codes[0]},'VOUCHER_LOGIN_REQUIRED',null);
+  const second={name:'Concurrent voucher QA',email:randomUUID()+'@example.test',password:'fixture-'+randomUUID()};
+  await request('/customer/register','POST',second);
+  ({token}=await request('/customer/login','POST',second));
+  await request('/commerce/cart/sku-04990','PUT',{unitId:'unit-04990-can',quantity:3});
+  const personalQuote=await quote({...basket,code:codes[0]});
+  const concurrentGroup=await request('/commerce/group-orders','POST',{durationMinutes:30,name:'Parallel voucher QA'});
+  const cp='/commerce/group-orders/'+concurrentGroup.id;
+  await request(cp+'/ready','POST',{});
+  const concurrentQuote=await request(cp+'/quote','POST',{code:codes[1]});
+  const orderBody={recipient:'QA',phone:'0900000000',address:'QA',payment:'cod'};
+  const outcomes=await Promise.all([
+    [ '/commerce/checkout', {...basket,...orderBody,key:randomUUID(),code:codes[0],expectedTotal:personalQuote.total,reviewToken:personalQuote.reviewToken}],
+    [cp+'/checkout',{...orderBody,key:randomUUID(),code:codes[1],expectedTotal:concurrentQuote.total,reviewToken:concurrentQuote.reviewToken}],
+  ].map(async ([path,body])=>{
+    const res=await fetch(base.href.replace(/\/$/,'')+path,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},body:JSON.stringify(body)});
+    return {status:res.status,data:await res.json()};
+  }));
+  assert.equal(outcomes.filter(o=>o.status<300).length,1,JSON.stringify(outcomes));
+  assert.equal((await db.query(`SELECT count(*)::int n FROM "Order" WHERE "customerId"=(SELECT id FROM "Customer" WHERE email=$1) AND "promotionDailyAccountGroup"=$2 AND status<>'cancelled'`,[second.email,campaign])).rows[0].n,1);
+  console.log('PASS simultaneous personal and group checkout across different codes, one successful persisted use');
+  console.log('PASS opening quota/date activation, common schedule, cross-code personal/group, auto skip, replay, Vietnam midnight, cancellation releases, guest gate');
 } finally {await db.end()}

@@ -5,7 +5,7 @@ import { normalizeVoucher, voucherStatus, type VoucherStatus } from '../utils/sa
 import * as customer from '../services/customer';
 
 export { products, loading, error, loadProducts };
-type WalletOffer = { code: string; status: VoucherStatus; endsAt: string | null };
+type WalletOffer = { code: string; status: VoucherStatus; endsAt: string | null; dailyLimitResetsAt?:string };
 const verifiesWallet = __STOREFRONT_DESIGN__ !== 'v2';
 export const dealsState = reactive({
   category: 'all',
@@ -22,7 +22,7 @@ let expiryTimer: ReturnType<typeof setTimeout> | undefined;
 function trackExpiry() {
   clearTimeout(expiryTimer);
   now.value = Date.now();
-  const ends = [...dealsState.offers.values()].map(o => Date.parse(o.endsAt || '')).filter(t => t > now.value);
+  const ends = [...dealsState.offers.values()].flatMap(o => [Date.parse(o.endsAt || ''), Date.parse(o.dailyLimitResetsAt||'')]).filter(t => t > now.value);
   if (ends.length) expiryTimer = setTimeout(trackExpiry, Math.min(2147483647, Math.min(...ends) - now.value + 1));
 }
 export function voucherIssue(code: string) {
@@ -30,6 +30,7 @@ export function voucherIssue(code: string) {
   const offer = dealsState.offers.get(code);
   if (!offer) return dealsState.saved.includes(code) ? 'Không còn khả dụng' : '';
   if (offer.endsAt && Date.parse(offer.endsAt) <= now.value) return voucherStatus.expired;
+  if (offer.status==='daily-limit' && offer.dailyLimitResetsAt && Date.parse(offer.dailyLimitResetsAt)<=now.value) return '';
   return offer.status === 'available' ? '' : voucherStatus[offer.status];
 }
 export const usableSavedCodes = computed(() => dealsState.saved.filter(code => !voucherIssue(code)));
