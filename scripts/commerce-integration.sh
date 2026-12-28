@@ -52,7 +52,7 @@ run_integration() {
 seller_url=$DATABASE_URL
 trap 'stop_api; if [[ -n "$guest_db" ]]; then guest_database DROP "$guest_db"; fi' EXIT
 for suite in admin-order-worklist stock-receipt-pricing pack stock-receipt-cost-adjustment:{0,50} \
-  staff-access prepaid-issuance prepaid-checkout combo-prepaid seller-checkout voucher-lifecycle group-member-tracking group-cart-create group-cancel rate-limit product-image-lifecycle; do
+  staff-access prepaid-issuance prepaid-checkout combo-prepaid seller-checkout voucher-lifecycle partner-voucher-wallet group-member-tracking group-cart-create group-cancel rate-limit product-image-lifecycle; do
   echo "Running $suite"
   node dist/prisma/db-setup.js
   report=../../TEST_LOGIN_ACCOUNTS.generated.md

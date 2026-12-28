@@ -1158,7 +1158,7 @@ async function submit() {
               <small v-if="!v2 && !v3 && serverQuote?.sellerOrders?.some(part=>part.partnerStoreId===seller.storeId && part.voucherEligibleSubtotal!==undefined)" class="purchase-note">
                 Món lẻ nguyên giá tại quầy: {{formatMoney(serverQuote!.sellerOrders!.find(part=>part.partnerStoreId===seller.storeId)!.voucherEligibleSubtotal!)}}.
               </small>
-              <PartnerVoucherChooser v-if="!v2" :store-id="seller.storeId!" :code="sellerVoucherInput[seller.storeId!]"
+              <PartnerVoucherChooser v-if="!v2 || v3" :store-id="seller.storeId!" :code="sellerVoucherInput[seller.storeId!]"
                 :disabled="quoteBusy||submitting||reviewRequired" :error="sellerVoucherError?.storeId===seller.storeId?sellerVoucherError?.message:undefined"
                 @pick="selectSellerVoucher(seller.storeId!,$event)" @clear="selectSellerVoucher(seller.storeId!,'')" />
               <small v-if="serverQuote?.sellerOrders?.some(part => part.partnerStoreId === seller.storeId && part.voucherCode && part.discount > 0)"

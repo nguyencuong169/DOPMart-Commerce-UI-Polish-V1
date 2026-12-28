@@ -22,3 +22,9 @@ test('links cannot leave the storefront or open a nonallowlisted route',()=>{
   assert.equal(notificationTarget(value),null,String(value))
  }
 })
+test('wallet reminders keep the partner voucher ID, never the shared code',()=>{
+ assert.deepEqual(notificationTarget('/account?tab=vouchers'),{type:'wallet',focus:null,href:'#vi-voucher'})
+ const path='/account?tab=vouchers&partnerVoucher='
+ assert.deepEqual(notificationTarget(path+'id_A-2'),{type:'wallet',focus:'id_A-2',href:'#vi-voucher?partnerVoucher=id_A-2'})
+ for(const value of ['','a&partnerVoucher=b','a&next=/orders','%2Fadmin','a#x','x'.repeat(201)])assert.equal(notificationTarget(path+value),null)
+})

@@ -95,5 +95,8 @@ try{
  await setExpiry(a.v.id,true);
  const ge=await fail(400,path+'/checkout','POST',submit(opts,gr),other.token);assert.equal(ge.sellerStoreId,a.id);
  const fresh=await ok(path+'/quote','POST',cleared,other.token);assert.equal(fresh.discount,4000);
+ const placed=await ok(path+'/checkout','POST',submit(cleared,fresh),other.token);
+ assert.equal(placed.discount,4000);assert.equal(placed.total,fresh.total);
+ assert.deepEqual(Object.fromEntries(placed.sellerOrders.map(p=>[p.partnerStoreId??'DOP',p.discount])),{DOP:1000,[a.id]:0,[b.id]:3000});
  console.log('PASS group checkout with three issuers, expiry rejected with exact shop identifier and valid other discounts preserved.');
 }finally{await db.end();}

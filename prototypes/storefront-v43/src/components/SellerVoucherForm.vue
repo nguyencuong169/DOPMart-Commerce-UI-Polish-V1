@@ -1,11 +1,14 @@
 <script setup lang="ts">
+import { voucherExpired, type VoucherCatalogOffer } from '../domain/voucherCatalog'
+import { money } from '../domain/format'
 import type { SellerOrderSummary } from '../domain/seller'
 
 const props=defineProps<{
-  orders:SellerOrderSummary[]; codes:Record<string,string>; draft:Record<string,string>;
+  offers:VoucherCatalogOffer[]; orders:SellerOrderSummary[]; codes:Record<string,string>; draft:Record<string,string>;
   busy:boolean; error:string; dirty:boolean
 }>()
 const emit=defineEmits<{ edit:[draft:Record<string,string>]; apply:[]; discard:[] }>()
+const choices=(id:string)=>props.offers.filter(o=>o.partnerStoreId===id&&o.code!==props.draft[id]&&!voucherExpired(o))
 function edit(id:string,event:Event){
   emit('edit',{...props.draft,[id]:(event.currentTarget as HTMLInputElement).value})
 }
@@ -20,6 +23,13 @@ function edit(id:string,event:Event){
       <input :id="'voucher-seller-'+store.partnerStoreId" :value="draft[store.partnerStoreId!] ?? ''" maxlength="50"
         autocomplete="off" autocapitalize="characters" placeholder="Nhập mã" :disabled="busy"
         @input="edit(store.partnerStoreId!,$event)">
+      <details v-if="choices(store.partnerStoreId!).length" class="seller-code-applied">
+        <summary>Chọn voucher của gian hàng</summary>
+        <button v-for="offer in choices(store.partnerStoreId!)" :key="offer.id" class="btn light" type="button"
+          :disabled="busy" @click="emit('edit',{...draft,[store.partnerStoreId!]:offer.code})">
+          {{offer.code}} · {{offer.kind==='percent'?offer.value+'%':money(offer.value??0)}}{{offer.saved?' · Đã lưu':''}}
+        </button>
+      </details>
       <small v-if="codes[store.partnerStoreId!] && !dirty" class="seller-code-applied">Đã áp dụng</small>
     </div>
     <p v-if="error" id="checkout-seller-code-error" role="alert" class="v43-seller-voucher-error">{{ error }}</p>

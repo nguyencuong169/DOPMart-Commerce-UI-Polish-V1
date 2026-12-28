@@ -41,9 +41,9 @@ import SectionHubPage from '../pages/SectionHubPage.vue'
 import VoucherPage from '../pages/VoucherPage.vue'
 import PrepaidPage from '../pages/PrepaidPage.vue'
 import PrepaidPayment from '../components/PrepaidPayment.vue'
-import { prepaidFocusFromSearch } from '../domain/notificationTarget'
+import { prepaidFocusFromSearch, walletFocusFromSearch } from '../domain/notificationTarget'
 import { parsePrepaidCode, readPrepaidQuote, readPrepaidSettlement } from '../domain/prepaid'
-import { voucherStatusLabel, voucherUseLabel } from '../domain/voucherCatalog'
+import { watchVoucherExpiry, voucherKey, voucherLabel, voucherExpired, voucherStatusLabel, voucherUseLabel } from '../domain/voucherCatalog'
 import { groupSections } from './routes'
 
 const esc=encodeURIComponent
@@ -95,7 +95,7 @@ const addressFields=[{...nameField,name:'recipient',label:'Người nhận'},pho
 const groupPath=id=>'/group-orders/'+esc(id)
 
 export function createNativeCommerce({api,panel,go,registerSellerLeave,deferSellerExit,notify,addedToCart,close,copy,refreshCount,isOpen,drawer,makeId,showGroupRoomPage,showGroupCheckoutPage,leaveGroupCheckoutPage,isGroupReviewEntry,groupCheckoutHost,onGroupShortcut,onGroupMode=()=>{}}){
- let afterLogin=null, view=0, active='', rows=[], offers=[], saved=[], code='', voucherMode='auto', quote=null,draft={},pending=null
+ let afterLogin=null, view=0, active='', rows=[], offers=[], partnerOffers=[], code='', voucherMode='auto', quote=null,draft={},pending=null
  let usePrepaid=false
  const prepaidBusy=ref(false),prepaidError=ref('')
  const setQuotedVoucher=fresh=>{
@@ -230,6 +230,7 @@ export function createNativeCommerce({api,panel,go,registerSellerLeave,deferSell
   try{
    const route=sessionStorage.getItem(accountResumeKey)??''
    const [accountSlug,query]=route.split('?')
+   if(accountSlug==='vi-voucher'&&query)return ()=>account('wallet',walletFocusFromSearch(query))
    if(accountSlug==='gian-hang-cua-toi'&&query)return ()=>account('seller',sellerOrderFromSearch(query))
    const section=customerSections.find(row=>row.slug===route&&row.id!=='orders')
    if(section)return ()=>account(section.id)
@@ -260,7 +261,7 @@ export function createNativeCommerce({api,panel,go,registerSellerLeave,deferSell
   const session=api.token()
   let unverified=false
   try{await api.logout()}catch(e){unverified=e.status!==401;api.expire(session)}
-  invalidate();rows=[];draft={};pending=null;codeVoucherReset();group=null;checkoutScope='';readyConfirm=false;inviteOpen=false;saved=[];afterLogin=null;groupKeys.clear();saveShopping(null)
+  invalidate();rows=[];draft={};pending=null;codeVoucherReset();group=null;checkoutScope='';readyConfirm=false;inviteOpen=false;offers=[];partnerOffers=[];afterLogin=null;groupKeys.clear();saveShopping(null)
   shoppingSnapshot.value=null;publishShortcut();savePendingInvite(null);clearRecentViews(sessionStorage);setAccountResume('');savePrepaidResume(null);usePrepaid=false;prepaidError.value='';rememberReceipt(null);unchecked.clear();cartUndo=null;cartSelectionOwner=undefined;orderFilters=null;orderFilterOwner=null
   await refreshCount().catch(()=>{});close()
   notify(unverified?'Đã đăng xuất trên thiết bị. Chưa xác nhận được với máy chủ.':'Đã đăng xuất')
@@ -309,13 +310,17 @@ export function createNativeCommerce({api,panel,go,registerSellerLeave,deferSell
   try{await api.setQuantity(r,quantity);await refreshCount()}catch(e){fail(e)}finally{busy=false}
   if(view===origin&&active==='cart')await cart()
  }
- function syncOfferData(){
-  return Promise.all([api.promotions(),api.token()?api.account('/saved-vouchers').catch(()=>null):[]]).then(([all,mine])=>{offers=all;saved=mine??[]})
+ async function syncOfferData(){
+  offers=[];partnerOffers=[]
+  const snapshot=await api.voucherCatalog()
+  const available=snapshot.offers.filter(o=>o.status==='available'&&!voucherExpired(o))
+  offers=available.filter(o=>!o.partnerStoreId)
+  partnerOffers=available.filter(o=>o.partnerStoreId)
  }
  function voucherError(place){return voucherFeedback.value&&quickVoucherFeedback.value===(place==='quick')?h(StatusMessage,{id:'live-voucher-error',tone:'error'},()=>voucherFeedback.value):null}
  function voucherUI(compactPayment=false){
   const Feedback=()=>voucherError('manual')
-  const catalog=offers.map(o=>{
+  const catalog=offers.filter(o=>!voucherExpired(o)).map(o=>{
    const discount=o.kind==='percent'?o.value+'%':o.kind==='shipping'?'Phí giao hàng':money(o.value)
    const isCurrent=!compactPayment&&code&&o.code===code
    if(!compactPayment){
@@ -662,6 +667,23 @@ export function createNativeCommerce({api,panel,go,registerSellerLeave,deferSell
   const codes=scopedSellerCodes(groupsBySeller(selected),values)
   return Object.keys(codes).length?{sellerVoucherCodes:codes}:{}
  }
+ // A rejected seller voucher must never clear another issuer's identical code.
+ function dropRejectedVoucher(error){
+  if(!error.code?.startsWith('VOUCHER_'))return false
+  const id=error.sellerStoreId
+  if(id){
+   if(!Object.hasOwn(sellerCodes.value,id))return false
+   const next={...sellerCodes.value}
+   delete next[id]
+   sellerCodes.value=next
+   discardSellerEdit()
+  }else{
+   if(!code||voucherMode!=='manual')return false
+   code='';voucherMode='none'
+  }
+  quote=null
+  return true
+ }
  async function refreshCartQuote(current){
   const request=++quoteRequest
   const selected=chosenRows()
@@ -671,7 +693,8 @@ export function createNativeCommerce({api,panel,go,registerSellerLeave,deferSell
    if(current()&&request===quoteRequest)setQuotedVoucher(fresh)
   }catch(e){
    if(!current()||request!==quoteRequest)return
-   if(code&&voucherMode==='manual'){code='';voucherMode='none';fail(e);await refreshCartQuote(current)}else{quote=null;fail(e)}
+   quote=null;fail(e)
+   if(dropRejectedVoucher(e))await refreshCartQuote(current)
   }
  }
  function toggleCartSelection(targets,flag){
@@ -778,7 +801,7 @@ export function createNativeCommerce({api,panel,go,registerSellerLeave,deferSell
   if(checkoutScope&&checkoutScope!=='personal'&&!pending){checkoutScope='personal';codeVoucherReset();draft={}}
   return sequence('cart',async current=>{
    try{
-    await Promise.all([restoreShopping(),syncOfferData().catch(()=>{}),api.cartRows().then(a=>{if(current()){rows=a;syncCartSelection()}})])
+    await Promise.all([restoreShopping(),api.cartRows().then(a=>{if(current()){rows=a;syncCartSelection()}})])
     if(!current())return
     quote=null
     await refreshCartQuote(current)
@@ -848,7 +871,7 @@ export function createNativeCommerce({api,panel,go,registerSellerLeave,deferSell
    }
    finally{busy=false;sellerVoucherBusy.value=false}
   }
-  return h(SellerVoucherForm,{orders,codes:sellerCodes.value,draft:sellerDraft.value??sellerCodes.value,
+  return h(SellerVoucherForm,{orders,offers:partnerOffers,codes:sellerCodes.value,draft:sellerDraft.value??sellerCodes.value,
     dirty:sellerDraftDirty.value,busy:sellerVoucherBusy.value,error:sellerVoucherError.value,onApply:applyCodes,
     onEdit:next=>{sellerDraft.value=next;sellerVoucherError.value=''},
     onDiscard:()=>{discardSellerEdit();void nextTick(()=>document.getElementById('checkout-offers-toggle')?.focus({preventScroll:true}))},
@@ -870,10 +893,10 @@ export function createNativeCommerce({api,panel,go,registerSellerLeave,deferSell
    draft=values
    if(voucherMode==='manual')code=String(groupCheckoutHost.querySelector('#v43-group-voucher')?.value??'').trim().toUpperCase()
    try{
-    await verifyGroupCheckout(groupId)
+    await Promise.all([verifyGroupCheckout(groupId),syncOfferData().catch(()=>{})])
     const fresh=await quoteFor(groupId)
     if(current()){setQuotedVoucher(fresh);busy=false;showPayment(groupId,previousTotal)}
-   }catch(e){if(current())error.value=errorText(e)}
+   }catch(e){if(current()){dropRejectedVoucher(e);error.value=errorText(e)}}
    finally{checking.value=false;busy=false}
   }
   const Delivery=()=>h('section',{class:'stack native-group-task group-receiving','aria-label':'Thông tin nhận hàng','aria-busy':checking.value},[
@@ -930,10 +953,15 @@ export function createNativeCommerce({api,panel,go,registerSellerLeave,deferSell
     const currentRows=await api.cartRows();if(!current())return;rows=currentRows;syncCartSelection()
     if(!chosenRows().length||needsQtyReview())return cart()
     const [profile,addresses]=await Promise.all([api.account('/profile'),api.account('/addresses'),syncOfferData().catch(()=>{})])
-    try{setQuotedVoucher(await quoteFor())}catch(e){
-     if(!code&&!Object.keys(sellerCodes.value).length)throw e
-     codeVoucherReset();voucherMode='none';setQuotedVoucher(await quoteFor())
-     if(current())notify(errorText(e)+' Vui lòng kiểm tra tổng tiền và chọn lại mã.')
+    while(current()){
+     try{
+      const fresh=await quoteFor()
+      if(current())setQuotedVoucher(fresh)
+      break
+     }catch(e){
+      if(!current()||!dropRejectedVoucher(e))throw e
+      notify(errorText(e)+' Vui lòng kiểm tra lại tổng tiền.')
+     }
     }
     if(!current())return
     if(showRenewedPayment===true)return showPayment()
@@ -1107,12 +1135,14 @@ export function createNativeCommerce({api,panel,go,registerSellerLeave,deferSell
      const previousTotal=body.expectedTotal
      pending=null;quote=null;busy=false
      if(origin!==view)return
-     return openGroup(room,{checkoutStep:'receiving',reviewNotice:'Đơn chưa được tạo. Kiểm tra lại giá, tồn kho và mã ưu đãi trước khi xác nhận.',previousTotal})
+     const rejected=dropRejectedVoucher(e)
+     return openGroup(room,{checkoutStep:'receiving',reviewNotice:rejected?e.message:'Đơn chưa được tạo. Kiểm tra lại giá, tồn kho và mã ưu đãi trước khi xác nhận.',previousTotal})
     }
    }else if(!previous&&[400,401,404,409].includes(e.status)){
     rememberReceipt(null)
     pending=null;quote=null;busy=false
     if(origin!==view)return
+    dropRejectedVoucher(e)
     personalReviewNotice=e.code?e.message:'Đơn chưa được tạo. Kiểm tra lại giá và ưu đãi, rồi xác nhận lại.'
     if(e.status!==401)return checkout(true)
    }
@@ -1523,7 +1553,28 @@ export function createNativeCommerce({api,panel,go,registerSellerLeave,deferSell
   }),typeof orderId==='string'&&/^[A-Za-z0-9_-]+$/.test(orderId)?'don-hang/'+orderId+(rebuy?'/mua-lai':''):initialFilter==='active'?'don-hang?active':'don-hang')
  }
  const vouchers=()=>go('shop',5)
- const writeSaved=(offer,had)=>api.account('/saved-vouchers/'+esc(offer),had?'DELETE':'PUT')
+ function useVoucher(offer){
+  if(pending)return notify('Vui lòng kiểm tra kết quả lần đặt trước.')
+  if(voucherExpired(offer)||offer.status!=='available')return notify('Mã không còn khả dụng.')
+  if(checkoutScope&&checkoutScope!=='personal'){codeVoucherReset();draft={}}
+  checkoutScope='personal'
+  if(offer.partnerStoreId){
+   sellerCodes.value={...sellerCodes.value,[offer.partnerStoreId]:offer.code}
+   discardSellerEdit()
+  }else{code=offer.code;voucherMode='manual'}
+  void cart()
+ }
+ async function writeSaved(offer,remove){
+  const owner=api.token()
+  await api.writeSaved(offer,remove)
+  if(!remove||pending||owner!==api.token()||checkoutScope!=='personal')return
+  const id=offer.partnerStoreId
+  if(id&&sellerCodes.value[id]===offer.code){
+   const next={...sellerCodes.value}
+   delete next[id]
+   sellerCodes.value=next;discardSellerEdit();quote=null
+  }else if(!id&&code===offer.code){code='';voucherMode='none';quote=null}
+ }
  function voucherPage(){
   return h(VoucherPage,{
    load:api.voucherCatalog,
@@ -1536,7 +1587,7 @@ export function createNativeCommerce({api,panel,go,registerSellerLeave,deferSell
     await writeSaved(offer,had)
     return true
    },
-   use:offer=>{code=offer;voucherMode='manual';void cart()},
+   use:useVoucher,
    wallet:()=>account('wallet'),
    prepaid:()=>prepaid(),
    browseOffers:()=>go('shop',2),
@@ -1569,10 +1620,11 @@ export function createNativeCommerce({api,panel,go,registerSellerLeave,deferSell
    }),null,'prepaid-back',{layer:'prepaid',hash:claim?'nhan-the':'the-tra-truoc'+(focus?.purchaseId?'?purchase='+focus.purchaseId:focus?.cardId?'?card='+focus.cardId:'')})
   })
  }
- async function account(tab='overview',linkedSellerOrder=null){
+ async function account(tab='overview',linkedId=null){
   if(!customerSections.some(section=>section.id===tab&&section.id!=='orders'))tab='overview'
-  const linked=tab==='seller'?sellerOrderLinkId(linkedSellerOrder):null
-  const accountHash=customerSections.find(row=>row.id===tab)?.slug+(linked?'?order='+linked:'')
+  const linked=tab==='seller'?sellerOrderLinkId(linkedId):null
+  const focus=tab==='wallet'&&linkedId?walletFocusFromSearch('partnerVoucher='+linkedId):null
+  const accountHash=customerSections.find(row=>row.id===tab)?.slug+(linked?'?order='+linked:focus?'?partnerVoucher='+focus:'')
   return requireUser(()=>sequence('account',async current=>{
 
    const owner=api.token(),alive=()=>current()&&api.token()===owner,removing=new Set()
@@ -1588,7 +1640,7 @@ export function createNativeCommerce({api,panel,go,registerSellerLeave,deferSell
     onExpired:()=>account('seller',linked),
    }),null,'account-back',{hash:accountHash})
    if(tab==='notifications')return customerPage(tab,'Cài đặt thông báo',h(NotificationPreferences,{commerce:api}))
-   const page=(title,body,foot=null,back='account-back')=>customerPage(tab,title,body,foot,back)
+   const page=(title,body,foot=null,back='account-back')=>customerPage(tab,title,body,foot,back,{hash:accountHash})
    try{
     const profile=await api.account('/profile')
     if(!current())return
@@ -1673,47 +1725,55 @@ export function createNativeCommerce({api,panel,go,registerSellerLeave,deferSell
      return page('Sổ địa chỉ',h(Body))
     }
     if(tab==='wallet'){
-     const list=await api.account('/saved-vouchers')
+     const snapshot=await api.voucherCatalog()
      if(!alive())return
-     if(!list.length)return page('Ví voucher',stack([button('Thẻ trả trước',()=>prepaid()),
+     const walletRows=ref(snapshot.offers.filter(o=>o.saved||o.ownUses>0))
+     if(!walletRows.value.length&&!snapshot.partnerError)return page('Ví voucher',stack([button('Thẻ trả trước',()=>prepaid()),
       emptyState('bag','Chưa có mã đã lưu','Lưu mã từ mục Voucher.',[button('Xem voucher',vouchers,'main')])]))
-     const snapshot=await api.voucherCatalog().catch(()=>null)
-     if(!alive())return
-     const byCode=new Map(snapshot?.signedIn&&Array.isArray(snapshot.offers)?snapshot.offers.map(offer=>[offer.code,offer]):[])
-     const walletRows=list.map(({promotionCode})=>({promotionCode,offer:byCode.get(promotionCode)}))
-     const unverified=walletRows.some(({offer})=>!offer||!Object.hasOwn(voucherStatusLabel,offer.status))
+     const unverified=snapshot.partnerError||walletRows.value.some(o=>!Object.hasOwn(voucherStatusLabel,o.status))
+     if(focus)void nextTick(()=>{
+      if(!alive())return
+      const card=document.getElementById('partner-voucher-'+focus)
+      card?.focus({preventScroll:true})
+      card?.scrollIntoView({block:'center'})
+     })
      return page('Ví voucher',stack([
       button('Thẻ trả trước',()=>prepaid()),
       unverified?h('div',{class:'customer-wallet-notice'},[
        h('p',{role:'status'},'Không kiểm tra được một số mã.'),
-       button('Thử lại',()=>{if(alive())void account('wallet')},'light'),
+       button('Thử lại',()=>{if(alive())void account('wallet',focus)},'light'),
       ]):null,
-      h('ul',{class:'account-list customer-wallet-list'},walletRows.map(({promotionCode,offer})=>{
-       const available=offer?.status==='available', useText=available?voucherUseLabel(offer):null
-       const availability=offer&&Object.hasOwn(voucherStatusLabel,offer.status)?voucherStatusLabel[offer.status]:'Chưa xác minh'
+      h({setup(){
+       onBeforeUnmount(watchVoucherExpiry(walletRows.value,o=>{o.status='expired'}))
+       return ()=>h('ul',{class:'account-list customer-wallet-list'},walletRows.value.map(offer=>{
+       const key=voucherKey(offer),label=voucherLabel(offer)
+       const expired=voucherExpired(offer)
+       const available=offer.saved&&!expired&&offer.status==='available', useText=available?voucherUseLabel(offer):null
+       const availability=expired?'Hết hạn':Object.hasOwn(voucherStatusLabel,offer.status)?voucherStatusLabel[offer.status]:'Chưa xác minh'
        const knownValue=offer?.value!=null&&['percent','fixed'].includes(offer.kind)
-       return h('li',{class:'account-row customer-wallet-card',key:promotionCode},[
+       return h('li',{class:'account-row customer-wallet-card',key,tabindex:-1,id:offer.partnerStoreId?'partner-voucher-'+offer.id:undefined},[
         h('span',{class:'customer-wallet-badge','data-kind':offer?.kind==='fixed'?'amount':'percent'},knownValue?[
          h('small',offer.kind==='percent'?'Giảm %':'Giảm tiền'),h('strong',offer.kind==='percent'?offer.value+'%':money(offer.value)),
         ]:[glyph('ticket')]),
         h('div',{class:'customer-wallet-info'},[
-         h('div',{class:'customer-wallet-title'},[h('b',promotionCode),h('small',{class:'customer-wallet-status','data-ready':available},availability)]),
-         h('div',{class:'customer-wallet-meta'},[offer?.minimum?h('span','Món nguyên giá từ '+money(offer.minimum)):null,
+         h('div',{class:'customer-wallet-title'},[h('b',offer.code),h('small',{class:'customer-wallet-status','data-ready':available},availability)]),
+         h('div',{class:'customer-wallet-meta'},[h('span',offer.issuerName||'DOP Mart'),offer.minimum?h('span','Món nguyên giá từ '+money(offer.minimum)):null,
           offer?.ownUses>0?h('span','Đã dùng '+offer.ownUses+' lần'):null]),
         ]),
         h('div',{class:'account-actions'},[
-         useText?button(useText,()=>{if(alive()){code=promotionCode;voucherMode='manual';void cart()}},'main',{'aria-label':useText+' '+promotionCode}):null,
-         button('Bỏ lưu',async()=>{
-          if(!alive()||removing.has(promotionCode))return
-          removing.add(promotionCode)
+         useText?button(useText,()=>{if(alive())useVoucher(offer)},'main',{'aria-label':useText+' '+label}):null,
+         offer.saved?button('Bỏ lưu',async()=>{
+          if(!alive()||removing.has(key))return
+          removing.add(key)
           try{
-           await writeSaved(promotionCode,true)
-           if(alive()){if(code===promotionCode){code='';voucherMode='none';quote=null};await account('wallet')}
-          }catch(e){if(alive())fail(e)}finally{removing.delete(promotionCode)}
-         },'light',{icon:'bookmark',class:'customer-wallet-remove',title:'Bỏ lưu '+promotionCode,'aria-label':'Bỏ lưu '+promotionCode}),
+           await writeSaved(offer,true)
+           if(alive())await account('wallet')
+          }catch(e){if(alive())fail(e)}finally{removing.delete(key)}
+         },'light',{icon:'bookmark',class:'customer-wallet-remove',title:'Bỏ lưu '+label,'aria-label':'Bỏ lưu '+label}):null,
         ]),
        ])
-      })),
+      }))
+      }}),
      ]),button('Xem voucher',vouchers))
     }
     if(tab==='wishlist'){
@@ -1819,15 +1879,15 @@ export function createNativeCommerce({api,panel,go,registerSellerLeave,deferSell
     ]),null,'menu')
     void loadOverviewOrders()
     void api.account('/addresses').then(rows=>{if(current()&&api.token()===owner)addressCount.value=rows.length}).catch(()=>{})
-    void api.account('/saved-vouchers').then(rows=>{if(current()&&api.token()===owner)voucherCount.value=rows.length}).catch(()=>{})
+    void api.voucherCatalog().then(snapshot=>{if(alive()&&!snapshot.partnerError)voucherCount.value=snapshot.offers.filter(o=>o.saved).length}).catch(()=>{})
     void Promise.all([api.account('/wishlist'),api.cartRows()]).then(([savedWish,cartRows])=>{
      if(current()&&api.token()===owner&&Array.isArray(savedWish)&&Array.isArray(cartRows)){
       discover.value={wishlist:savedWish.map(row=>row.productId),cart:cartRows.map(row=>({id:row.productId,qty:row.quantity}))}
      }
     }).catch(()=>{})
    }catch(e){if(current()){
-    if(e.status===401&&api.token()===owner){api.expire(owner);return account(tab)}
-    customerPage(tab,customerSections.find(row=>row.id===tab).title,notice(e,()=>account(tab)))
+    if(e.status===401&&api.token()===owner){api.expire(owner);return account(tab,linkedId)}
+    customerPage(tab,customerSections.find(row=>row.id===tab).title,notice(e,()=>account(tab,linkedId)),null,'account-back',{hash:accountHash})
    }}
   }),accountHash)
  }

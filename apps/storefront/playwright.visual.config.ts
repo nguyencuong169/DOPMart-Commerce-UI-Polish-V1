@@ -4,6 +4,7 @@ import base from './playwright.config';
 const v43 = 'http://127.0.0.1:4175';
 // The existing combo fixture discovers V43 when the spec is loaded.
 process.env.DOP_COMBO_V43_ORIGIN = v43;
+process.env.DOP_WALLET_V43_ORIGIN = v43;
 
 export default defineConfig({
   ...base,
@@ -19,6 +20,10 @@ export default defineConfig({
         'combo-retail-preview.spec.ts',
       ],
     },
+    ...[1440,390,320].map(width => ({
+      name: 'wallet-'+width, testMatch: 'v1-partner-voucher-wallet.spec.ts',
+      use: { viewport: { width, height: width===320?568:width===390?844:900 } },
+    })),
     { name: 'hero', testMatch: 'hero.spec.ts' },
   ],
   workers: 2,

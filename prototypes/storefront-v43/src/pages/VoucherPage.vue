@@ -4,12 +4,12 @@ import ContentPageTemplate from '../templates/ContentPageTemplate.vue'
 import BaseButton from '../components/common/BaseButton.vue'
 import AppIcon from '../components/AppIcon.vue'
 import { money } from '../domain/format'
-import { matchesVoucherFilter, voucherFilters, voucherStatusLabel, voucherUseLabel, type VoucherCatalog, type VoucherCatalogOffer, type VoucherFilter } from '../domain/voucherCatalog'
+import { voucherKey, voucherLabel, watchVoucherExpiry, matchesVoucherFilter, voucherFilters, voucherStatusLabel, voucherUseLabel, type VoucherCatalog, type VoucherCatalogOffer, type VoucherFilter } from '../domain/voucherCatalog'
 
 const props=defineProps<{
  load:()=>Promise<VoucherCatalog>
- toggle:(code:string,saved:boolean)=>Promise<boolean>
- use:(code:string)=>void
+ toggle:(offer:VoucherCatalogOffer,saved:boolean)=>Promise<boolean>
+ use:(offer:VoucherCatalogOffer)=>void
  wallet:()=>void
  prepaid:()=>void
  signIn:()=>void
@@ -28,6 +28,7 @@ const selectedOffers=computed(()=>{
 const filters=computed(()=>voucherFilters.filter(f=>!('personal' in f)||snapshot.value?.signedIn)
  .map(f=>({...f,count:offers.value.filter(o=>matchesVoucherFilter(o,f.id)).length})))
 let attempt=0
+let stopExpiry:(()=>void)|undefined
 async function refresh(){
  const id=++attempt
  error.value=''
@@ -35,18 +36,20 @@ async function refresh(){
   const data=await props.load()
   if(id!==attempt)return
   snapshot.value=data
+  stopExpiry?.()
+  stopExpiry=watchVoucherExpiry(offers.value,o=>{o.status='expired';o.isNew=false})
   if(!data.signedIn&&(filter.value==='used'||filter.value==='unused'))filter.value='all'
  }catch{if(id===attempt)error.value='Chưa tải được trạng thái voucher. Bạn có thể thử lại.'}
 }
 async function toggle(o:VoucherCatalogOffer){
  if(busy.value||(!o.saved&&o.status!=='available'))return
- busy.value=o.code;status.value=''
+ busy.value=voucherKey(o);status.value=''
  try{
-  if(await props.toggle(o.code,o.saved)){
-   status.value=o.saved?'Đã bỏ lưu '+o.code+'.':'Đã lưu '+o.code+' vào Ví voucher.'
+  if(await props.toggle(o,o.saved)){
+   status.value=o.saved?'Đã bỏ lưu '+voucherLabel(o)+'.':'Đã lưu '+voucherLabel(o)+' vào Ví voucher.'
    await refresh()
   }
- }catch{status.value='Chưa cập nhật được '+o.code+'. Vui lòng thử lại.'}
+ }catch(e){status.value=e instanceof Error&&'code' in e&&e.code==='VOUCHER_WALLET_LIMIT'?e.message:'Chưa cập nhật được '+o.code+'. Vui lòng thử lại.'}
  finally{busy.value=''}
 }
 const backToVoucher=()=>{if(location.hash==='#voucher')void refresh()}
@@ -58,6 +61,7 @@ onMounted(()=>{
 })
 onBeforeUnmount(()=>{
  attempt++
+ stopExpiry?.()
  window.removeEventListener('popstate',backToVoucher)
  document.removeEventListener('visibilitychange',refreshOnVisible)
 })
@@ -74,7 +78,8 @@ const saving=(o:VoucherCatalogOffer)=>o.value===null?'—':o.kind==='percent'?o.
         <BaseButton variant="light" @click="prepaid">Thẻ trả trước</BaseButton>
       </div>
     </template>
-    <p class="sr" role="status">{{ status }}</p>
+    <p v-if="status" role="status">{{ status }}</p>
+    <p v-if="snapshot?.partnerError" role="status">Chưa tải được voucher gian hàng. <BaseButton @click="refresh">Thử lại</BaseButton></p>
     <div v-if="error" class="content-card v43-voucher-state" role="status">
       <p>{{ error }}</p><BaseButton @click="refresh">Thử lại</BaseButton>
     </div>
@@ -101,11 +106,12 @@ const saving=(o:VoucherCatalogOffer)=>o.value===null?'—':o.kind==='percent'?o.
         <p v-else>{{ filter==='new'?'Chưa có mã mới mở trong 7 ngày qua.':'Bạn có thể chọn mục khác để xem.' }}</p>
       </div>
       <ul v-else class="v43-ticket-grid" aria-label="Danh sách voucher">
-        <li v-for="offer in selectedOffers" :key="offer.code" class="v43-ticket"
+        <li v-for="offer in selectedOffers" :key="voucherKey(offer)" class="v43-ticket"
             :class="[offer.kind==='percent'?'v43-ticket--percent':'v43-ticket--amount', {'v43-ticket-unavailable':offer.status!=='available'}]"
             :data-kind="offer.kind==='percent'?'percent':'amount'" :data-voucher-status="offer.status">
           <div class="v43-ticket-stub">
-            <svg class="v43-ticket-brand" viewBox="0 0 246 56" role="img" aria-label="DOP Mart"><use href="#logo" /></svg>
+            <span v-if="offer.partnerStoreId" class="v43-ticket-kind">{{offer.issuerName}}</span>
+            <svg v-else class="v43-ticket-brand" viewBox="0 0 246 56" role="img" aria-label="DOP Mart"><use href="#logo" /></svg>
             <div class="v43-ticket-value">
               <span class="v43-ticket-kind">{{ offer.value===null?'Mã ưu đãi':offer.kind==='percent'?'Giảm %':'Giảm tiền' }}</span>
               <strong :class="{'v43-ticket-long':saving(offer).length>9}">{{ saving(offer) }}</strong>
@@ -128,10 +134,10 @@ const saving=(o:VoucherCatalogOffer)=>o.value===null?'—':o.kind==='percent'?o.
             </div>
             <div class="v43-ticket-actions" v-if="offer.status==='available'||offer.saved">
               <BaseButton variant="light" class="v43-ticket-save" :icon="offer.saved?'tick':'bookmark'"
-                :disabled="!!busy" :data-saved="offer.saved" :aria-label="(offer.saved?'Bỏ lưu ':'Lưu mã ')+offer.code"
-                :title="(offer.saved?'Bỏ lưu ':'Lưu mã ')+offer.code"
+                :disabled="!!busy" :data-saved="offer.saved" :aria-label="(offer.saved?'Bỏ lưu ':'Lưu mã ')+voucherLabel(offer)"
+                :title="(offer.saved?'Bỏ lưu ':'Lưu mã ')+voucherLabel(offer)"
                 @click="toggle(offer)"><span class="v43-save-label">{{ offer.saved?'Bỏ lưu':'Lưu mã' }}</span></BaseButton>
-              <BaseButton v-if="offer.status==='available'" variant="main" :aria-label="voucherUseLabel(offer)+' '+offer.code" @click="use(offer.code)">{{ voucherUseLabel(offer) }}</BaseButton>
+              <BaseButton v-if="offer.status==='available'" variant="main" :aria-label="voucherUseLabel(offer)+' '+voucherLabel(offer)" @click="use(offer)">{{ voucherUseLabel(offer) }}</BaseButton>
             </div>
           </div>
         </li>

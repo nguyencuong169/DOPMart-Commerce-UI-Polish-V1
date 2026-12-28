@@ -1,4 +1,4 @@
-import {expect,test} from '@playwright/test';
+import {expect,test,type Page} from '@playwright/test';
 const code='SAME10';
 const stores=['shop-a','shop-b'].map((id,i)=>({id,name:'Gian hàng '+(i?'B':'A'),logoPath:null,tagline:'Món ngon',description:'',ownerName:'QA',contactInfo:'',themeTone:'orange',status:'ACTIVE',sortOrder:i,availability:'open',isOpenNow:true,selfFulfilled:true,voucherEligible:true,activeProductCount:1,availableProductCount:1,inStockProductCount:1}));
 const products=[
@@ -6,42 +6,62 @@ const products=[
  ...stores.map((s,i)=>({id:'product-'+s.id,name:'Món '+s.name,price:20000,unit:'Gói',category:'dry',active:true,inventory:{quantity:20,availableQuantity:20},partnerStoreId:s.id,partnerStore:s,imagePath:'uploads/products/qa/test.webp',units:[{id:'unit-'+i,name:'Gói',price:20000,multiplier:1,isDefault:true}]})),
 ];
 const offers=stores.map((s,i)=>({id:'voucher-'+i,code,kind:'fixed',value:i?3000:2000,minimum:0,accountLimit:1,startsAt:null,endsAt:null as string|null,status:'available',partnerStoreId:s.id,issuerName:s.name,storeOpen:true,saved:false,ownUses:0}));
-test('V1 partner issuer wallet, shop discovery and targeted checkout recovery',async({page})=>{
- const rows=offers.map(p=>({...p}));let dopSaved=false,expired=false,walletOffline=false;
- const quotes:any[]=[];
+async function fixture(page:Page){
+ const state={expired:false,full:false,walletOffline:false};
+ const rows=offers.map(p=>({...p}));let dopSaved=false;
+ const quotes:any[]=[],submitted:any[]=[];
  const cart=products.slice(0,2).map(p=>({productId:p.id,quantity:1,unitId:(p as any).units?.[0]?.id,unitName:p.unit,unitPrice:p.price,availableUnitStock:20,product:p}));
  await page.addInitScript(()=>{if(!sessionStorage.getItem('qa-initial-login')){localStorage.setItem('dop_customer_access_token','fixture-partner-wallet');sessionStorage.setItem('qa-initial-login','1');}});
- await page.context().route('**/uploads/products/qa/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="80" height="100"><rect width="80" height="100" fill="#dc2626"/></svg>'}));
+ await page.context().route('**/uploads/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="80" height="100"><rect width="80" height="100" fill="#dc2626"/></svg>'}));
  await page.context().route('**/api/**',async r=>{
   const path=new URL(r.request().url()).pathname,method=r.request().method();let json:unknown=[];
+  if(path==='/api/commerce/notifications')json={unreadCount:1,items:[{id:'notice-a',kind:'voucher_expiring',title:'Voucher gian A',body:code,createdAt:new Date().toISOString(),readAt:null,href:'/account?tab=vouchers&partnerVoucher=voucher-0'}]};
+  if(path.endsWith('/notifications/notice-a/read'))json={ok:true};
   const other=r.request().headers().authorization==='Bearer fixture-other';
-  if(walletOffline&&['/api/commerce/saved-vouchers','/api/commerce/partner-voucher-catalog'].includes(path))return r.abort('failed');
+  if(state.walletOffline&&['/api/commerce/saved-vouchers','/api/commerce/partner-voucher-catalog'].includes(path))return r.abort('failed');
   if(path==='/api/commerce/profile')json={id:other?'qa-other':'qa-customer',name:other?'QA khác':'QA',email:'qa@example.test'};
-  if(path==='/api/commerce/addresses')json=[{id:'office',recipient:'QA',phone:'0900000000',address:'Bàn QA'}];
+  if(path==='/api/commerce/addresses')json=[{id:'office',recipient:'QA Buyer',phone:'0900000000',address:'Bàn QA'}];
   if(path==='/api/products')json=products;
   if(path==='/api/categories')json=[{id:'dry',name:'Đồ khô'}];
   if(path==='/api/partner-stores')json=stores.map((s,i)=>({...s,previewProducts:[products[i+1]]}));
   if(path==='/api/promotions')json=[{code,kind:'fixed',value:1000,minimum:0,accountLimit:1}];
   if(path==='/api/commerce/saved-vouchers')json=dopSaved&&!other?[{promotionCode:code}]:[];
-  if(path==='/api/commerce/voucher-catalog')json={offers:[{code,kind:'fixed',value:1000,minimum:0,status:'available',saved:dopSaved&&!other,ownUses:0}]};
+  if(path==='/api/commerce/voucher-catalog')json={signedIn:true,offers:[{code,kind:'fixed',value:1000,minimum:0,status:'available',saved:dopSaved&&!other,ownUses:0}]};
   if(path==='/api/commerce/partner-voucher-catalog')json=rows.map(o=>({...o,saved:!other&&o.saved}));
   if(path==='/api/commerce/saved-vouchers/'+code){dopSaved=method==='PUT';json={ok:true};}
   if(path.startsWith('/api/commerce/saved-partner-vouchers/')){
+   if(state.full&&method==='PUT')return r.fulfill({status:409,json:{code:'VOUCHER_WALLET_LIMIT',message:'Kho đã đủ 30 voucher khả dụng.'}});
    const id=path.split('/').at(-1);const offer=rows.find(o=>o.id===id)!;offer.saved=method==='PUT';json={ok:true};
   }
   if(path==='/api/commerce/cart')json=cart;
-  if(path==='/api/commerce/quote'){
+  if(['/api/commerce/group-orders/invite/qa-group','/api/commerce/group-orders/fixture-group'].includes(path)){
+   const items=cart.map((line,i)=>({...line,id:'line-'+i}));
+   const owner={id:'qa-customer',name:'QA Buyer'};
+   json={id:'fixture-group',inviteCode:'qa-group',name:'Nhóm QA',status:'LOCKED',ownerId:owner.id,owner,
+    createdAt:new Date().toISOString(),expiresAt:new Date(Date.now()+1200000).toISOString(),revision:1,isOwner:true,isMember:true,checkoutInProgress:false,
+    members:[{id:'member',customerId:owner.id,customer:owner,isMe:true,readyAt:new Date().toISOString(),items}],items,itemCount:2,total:70000};
+  }
+  if(path==='/api/commerce/group-orders/fixture-group/checkout'||path==='/api/commerce/checkout'){
+   submitted.push(r.request().postDataJSON());
+   state.expired=true;rows[0].status='expired';
+   return r.fulfill({status:400,json:{code:'VOUCHER_EXPIRED',sellerStoreId:'shop-a',message:'Voucher của Gian hàng A đã hết hạn.'}});
+  }
+  if(path==='/api/commerce/quote'||path==='/api/commerce/group-orders/fixture-group/quote'){
    const b=r.request().postDataJSON();quotes.push(b);
-   if(expired&&b.sellerVoucherCodes?.['shop-a'])return r.fulfill({status:400,json:{code:'VOUCHER_EXPIRED',sellerStoreId:'shop-a',message:'Voucher của Gian hàng A đã hết hạn.'}});
+   if(state.expired&&b.sellerVoucherCodes?.['shop-a'])return r.fulfill({status:400,json:{code:'VOUCHER_EXPIRED',sellerStoreId:'shop-a',message:'Voucher của Gian hàng A đã hết hạn.'}});
    const d=b.code===code?1000:0,p=b.sellerVoucherCodes?.['shop-a']===code?2000:0;
    const total=70000-d-p;
    json={subtotal:70000,shippingFee:0,shippingDiscount:0,merchandiseDiscount:d+p,discount:d+p,total,appliedVoucherCode:d?code:null,reviewToken:'qa-'+total,
     prepaid:{balance:0,eligible:50000-d,applied:0,remaining:0},amountDue:total,voucherEligibleSubtotal:50000,
     sellerOrders:[{partnerStoreId:null,sellerName:'DOP Mart',subtotal:50000,shippingFee:0,discount:d,total:50000-d,voucherCode:d?code:null},
-    {partnerStoreId:'shop-a',sellerName:'Gian hàng A',subtotal:20000,shippingFee:0,discount:p,total:20000-p,voucherCode:p?code:null,voucherEligibleSubtotal:20000}]};
+    {partnerStoreId:'shop-a',sellerName:'Gian hàng A',voucherEligible:true,subtotal:20000,shippingFee:0,discount:p,total:20000-p,voucherCode:p?code:null,voucherEligibleSubtotal:20000}]};
   }
   await r.fulfill({json});
  });
+ return {state,rows,quotes,submitted};
+}
+test('V1 partner issuer wallet, shop discovery and targeted checkout recovery',async({page})=>{
+ const {state,rows,quotes}=await fixture(page);
  await page.goto('/deals?ui=v1');
  await expect(page.locator('.voucher-ticket[data-voucher-issuer="dop"]')).toHaveCount(1);
  await expect(page.locator('.voucher-ticket[data-voucher-issuer="partner"]')).toHaveCount(2);
@@ -127,7 +147,7 @@ test('V1 partner issuer wallet, shop discovery and targeted checkout recovery',a
  await expect(page.getByLabel('Voucher · Gian hàng A')).toHaveValue(code);
  await expect(page.getByText('Đã áp dụng '+code+' · giảm 2.000đ')).toBeVisible();
  expect(quotes.length).toBeGreaterThan(quoteCount);
- expired=true;rows[0].status='expired';
+ state.expired=true;rows[0].status='expired';
  // Re-quote the same selection; the error belongs to A, not to DOP.
  await page.getByRole('button',{name:'Bỏ mã gian hàng này'}).click();
  await page.getByLabel('Voucher · Gian hàng A').fill(code);
@@ -142,13 +162,13 @@ test('V1 partner issuer wallet, shop discovery and targeted checkout recovery',a
  await expect(page.getByRole('button',{name:'Chọn mã '+code+' · Gian hàng A'})).toHaveCount(0);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  // A cold API failure is not an empty wallet; reconnect retains the true list.
- walletOffline=true;
+ state.walletOffline=true;
  const third=await page.context().newPage();
  await third.goto('/account?tab=vouchers&ui=v1');
  await expect(third.getByText('Chưa tải được mã đã lưu.',{exact:false})).toBeVisible();
  await expect(third.getByText('Chưa có mã khả dụng',{exact:true})).toHaveCount(0);
  await expect(third.getByRole('button',{name:'Khả dụng (—)'})).toBeVisible();
- walletOffline=false;await third.evaluate(()=>window.dispatchEvent(new Event('online')));
+ state.walletOffline=false;await third.evaluate(()=>window.dispatchEvent(new Event('online')));
  await expect(third.locator('.customer212-voucher').filter({hasText:code})).toHaveCount(2);
  // Switching authenticated user in one tab invalidates every old tab and old
  // session-scoped voucher choices; no wallet details are passed in storage.
@@ -162,3 +182,142 @@ test('V1 partner issuer wallet, shop discovery and targeted checkout recovery',a
  await expect(second.locator('.customer212-voucher')).toHaveCount(0);
  await third.close();await second.close();
 });
+
+const v43=process.env.DOP_WALLET_V43_ORIGIN;
+for(const version of ['v3',...(v43?['v43']:[])]){
+ test(version+' saves, targets and removes only the intended issuer',async({page})=>{
+  const {rows,state,quotes}=await fixture(page);
+  const native=version==='v43';
+  const button=(name:string)=>page.getByRole('button',{name,exact:true});
+  await page.goto(native?v43+'/#voucher':'/deals?ui=v3');
+  for(const suffix of ['',' · Gian hàng A',' · Gian hàng B']){
+   await button('Lưu mã '+code+suffix).click();
+   await expect(button((native?'Bỏ lưu ':'Đã lưu ')+code+suffix)).toBeVisible();
+  }
+  const wallet=native?v43+'/#vi-voucher?partnerVoucher=voucher-0':'/account?tab=vouchers&partnerVoucher=voucher-0&ui=v3';
+  rows[0].status='expired';
+  await page.goto(wallet);
+  const target=page.locator('#partner-voucher-voucher-0');
+  await expect(target).toContainText(/hết hạn/i);
+  await expect(target).toBeFocused();
+  await expect(target.getByRole('button',{name:/Chọn mã|Dùng mã/})).toHaveCount(0);
+  await page.reload();
+  await expect(target).toBeFocused();
+  await expect(page.locator(native?'.customer-wallet-card':'.customer212-voucher')).toHaveCount(3);
+  await button('Bỏ lưu '+code+' · Gian hàng B').click();
+  await expect(page.locator('#partner-voucher-voucher-1')).toHaveCount(0);
+  await expect(target).toBeVisible();
+  await expect(button('Bỏ lưu '+code)).toBeVisible();
+  state.full=true;
+  await page.goto(native?v43+'/#voucher':'/deals?ui=v3');
+  await button('Lưu mã '+code+' · Gian hàng B').click();
+  await expect(page.getByText(/Kho đã đủ 30 voucher/).first()).toBeVisible();
+  expect(rows[1].saved).toBe(false);
+  rows[0].status='available';
+  await page.goto(wallet);
+  await button((native?'Dùng mã ':'Chọn mã ')+code+' · Gian hàng A').click();
+  if(!native)await page.getByRole('button',{name:/Thanh toán/}).first().click();
+  await expect.poll(()=>quotes.at(-1)?.sellerVoucherCodes).toEqual({'shop-a':code});
+  expect(quotes.at(-1).code).toBeUndefined();
+ });
+}
+
+for(const version of ['v1','v3',...(v43?['v43']:[])]){
+ test(version+' expires a saved voucher while its wallet is open',async({page})=>{
+  const {rows}=await fixture(page);
+  const now=Date.now();
+  await page.clock.install({time:new Date(now)});
+  rows[0].saved=true;
+  rows[0].endsAt=new Date(now+60000).toISOString();
+  rows[1].saved=true;
+  await page.goto(version==='v43'?v43+'/#vi-voucher':'/account?tab=vouchers&ui='+version);
+  const action=(name:string)=>page.getByRole('button',{name:(version==='v43'?'Dùng mã ':'Chọn mã ')+code+' · Gian hàng '+name,exact:true});
+  await expect(action('A')).toBeVisible();
+  await page.clock.fastForward(61000);
+  await expect(action('A')).toHaveCount(0);
+  await expect(action('B')).toBeVisible();
+  if(version==='v1')await page.getByRole('button',{name:'Hết hiệu lực (1)'}).click();
+  await expect(page.locator('#partner-voucher-voucher-0')).toContainText(/hết hạn/i);
+ });
+ test(version+' opens a partner reminder from the inbox',async({page})=>{
+  const {rows}=await fixture(page);
+  for(const row of rows)row.saved=true;
+  await page.goto(version==='v43'?v43+'/#voucher':'/deals?ui='+version);
+  await page.getByRole('button',{name:'Thông báo, 1 chưa đọc'}).first().click();
+  const action=page.getByRole('link',{name:/Mở ví voucher.*Voucher gian A/});
+  await expect(action).toHaveAttribute('href',/partnerVoucher=voucher-0/);
+  await action.press('Enter');
+  await expect(page.locator('#partner-voucher-voucher-0')).toBeFocused();
+  await expect(page).toHaveURL(/partnerVoucher=voucher-0/);
+  await page.reload();
+  await expect(page.locator('#partner-voucher-voucher-0')).toBeFocused();
+  await page.goBack();
+  await expect(page.locator('#partner-voucher-voucher-0')).toHaveCount(0);
+ });
+ test(version+' group checkout retains DOP after seller expires',async({page})=>{
+  const {rows,quotes,submitted}=await fixture(page);
+  rows[0].saved=true;
+  const native=version==='v43';
+  await page.goto(native?v43+'/#dat-nhom/qa-group/nhan-hang':'/group-order/qa-group?ui='+version);
+  const form=page.locator(native?'#v43-group-delivery':'#group-delivery');
+  await form.getByLabel(/Người nhận/).fill('QA Buyer');
+  await form.getByLabel(/Số điện thoại/).fill('0900000000');
+  await form.getByLabel(/Địa chỉ giao hàng/).fill('Tầng 14 QA');
+  await form.locator('summary').filter({hasText:'Mã ưu đãi'}).click();
+  await form.getByLabel(native?'Mã ưu đãi':'Voucher DOP Mart',{exact:true}).fill(code);
+  const review=page.getByRole('button',{name:/Kiểm tra tổng tiền/}).first();
+  if(native){
+   await review.click();
+   await page.locator('#checkout-offers-toggle').click();
+  }
+  await page.getByText(/Chọn voucher của gian hàng/).click();
+  await page.getByRole('button',{name:/SAME10 .*2.000đ.*Đã lưu/}).click();
+  if(native)await page.getByRole('button',{name:'Áp dụng mã gian hàng'}).click();
+  else await review.click();
+  await expect.poll(()=>quotes.at(-1)?.sellerVoucherCodes).toEqual({'shop-a':code});
+  await page.getByRole('button',{name:/Xác nhận đặt hàng/}).first().click();
+  await expect(page.getByText(/Voucher của Gian hàng A đã hết hạn/).first()).toBeVisible();
+  expect(submitted).toHaveLength(1);
+  expect(submitted[0]).toMatchObject({code,sellerVoucherCodes:{'shop-a':code},expectedTotal:67000,reviewToken:'qa-67000'});
+  if(!native)await expect(form.getByLabel('Voucher · Gian hàng A')).toHaveValue('');
+  await review.click();
+  await expect.poll(()=>quotes.at(-1)?.sellerVoucherCodes).toBeUndefined();
+  expect(quotes.at(-1).code).toBe(code);
+  expect(submitted).toHaveLength(1);
+ });
+}
+
+for(const version of ['v1','v3',...(v43?['v43']:[])]){
+ test(version+' personal checkout re-quotes without the expired seller only',async({page})=>{
+  const {rows,quotes,submitted}=await fixture(page);
+  rows[0].saved=true;
+  const native=version==='v43';
+  await page.goto(native?v43+'/#nhan-hang':'/checkout?ui='+version);
+  if(native){
+   await page.getByRole('button',{name:'Đến thanh toán'}).click();
+   await page.locator('#checkout-offers-toggle').click();
+   await page.locator('.payment-voucher-manual > summary').click();
+   await page.locator('#live-voucher input').fill(code);
+   await page.locator('#live-voucher input').press('Enter');
+  }else{
+   await page.locator('#chk-name').fill('QA Buyer');
+   await page.locator('#chk-phone').fill('0900000000');
+   await page.locator('#chk-street').fill('Tầng 14 QA');
+   await page.locator('#checkout-voucher').fill(code);
+   await page.locator('#checkout-voucher').press('Enter');
+  }
+  await expect.poll(()=>quotes.at(-1)?.code).toBe(code);
+  await page.getByText(/Chọn voucher của gian hàng/).click();
+  await page.getByRole('button',{name:/SAME10 .*2.000đ.*Đã lưu/}).click();
+  if(native)await page.getByRole('button',{name:'Áp dụng mã gian hàng'}).click();
+  await expect.poll(()=>quotes.at(-1)?.sellerVoucherCodes).toEqual({'shop-a':code});
+  if(version==='v3')await page.getByRole('button',{name:/Kiểm tra đơn hàng/}).click();
+  await page.getByRole('button',{name:/Xác nhận đặt hàng/}).first().click();
+  await expect(page.getByText(/Voucher của Gian hàng A đã hết hạn/).first()).toBeVisible();
+  expect(submitted[0]).toMatchObject({code,sellerVoucherCodes:{'shop-a':code},expectedTotal:67000,reviewToken:'qa-67000'});
+  if(!native)await page.getByRole('button',{name:'Bỏ mã gian hàng này'}).click();
+  await expect.poll(()=>quotes.at(-1)?.sellerVoucherCodes).toBeUndefined();
+  expect(quotes.at(-1).code).toBe(code);
+  expect(submitted).toHaveLength(1);
+ });
+}

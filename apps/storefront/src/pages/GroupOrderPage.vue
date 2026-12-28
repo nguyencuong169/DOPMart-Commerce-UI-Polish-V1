@@ -583,7 +583,7 @@ watch([()=>group.value?.items,()=>group.value?.revision],()=>{
 });
 function reviewFailure(error:{customerMessage?:string;sellerStoreId?:string;reason?:string},fallback:string){
   failure.value=error.customerMessage||fallback;
-  if(!groupStage){
+  if(!groupStage||packTones){
     partnerVoucherError.value=null; // One focused, issuer-specific error instead of two alerts.
     if(['VOUCHER_EXPIRED','VOUCHER_EXHAUSTED','VOUCHER_ACCOUNT_LIMIT','VOUCHER_DAILY_LIMIT','VOUCHER_PAUSED','VOUCHER_NOT_STARTED','VOUCHER_NOT_FOUND','VOUCHER_UNAVAILABLE','VOUCHER_SCOPE'].includes(error.reason??'')){
       if(error.sellerStoreId)delete partnerVoucherInput.value[error.sellerStoreId];
@@ -940,7 +940,7 @@ onUnmounted(()=>{disposed=true;reviewListObserver?.disconnect();stopStream();set
                   <label :data-voucher-issuer="v1Review?'partner':undefined">Voucher · {{ seller.name }}
                     <input v-model="partnerVoucherInput[seller.storeId!]" :readonly="!!quote" class="gs-input" maxlength="50" placeholder="Không bắt buộc"/>
                   </label>
-                  <PartnerVoucherChooser v-if="v1Review" :store-id="seller.storeId!" :code="partnerVoucherInput[seller.storeId!]"
+                  <PartnerVoucherChooser v-if="v1Review || packTones" :store-id="seller.storeId!" :code="partnerVoucherInput[seller.storeId!]"
                     :disabled="!!quote||busy" :error="partnerVoucherError?.storeId===seller.storeId?partnerVoucherError?.message:undefined"
                     @pick="partnerVoucherInput[seller.storeId!]=$event;partnerVoucherError=null"
                     @clear="partnerVoucherInput[seller.storeId!]='';partnerVoucherError=null" />

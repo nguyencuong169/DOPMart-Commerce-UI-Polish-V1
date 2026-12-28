@@ -51,11 +51,12 @@ const notices = computed(() => {
     const seller = destination?.type === 'seller' || notice.kind === 'seller_order_placed';
     const prepaid = destination?.type === 'prepaid';
     const order = group || seller || destination?.type === 'order' || notice.kind.startsWith('order_');
-    const typeLabel = notice.kind === 'announcement_promotions' ? 'Khuyến mãi'
+    const wallet = destination?.type === 'wallet';
+    const typeLabel = wallet ? 'Voucher' : notice.kind === 'announcement_promotions' ? 'Khuyến mãi'
       : notice.kind === 'announcement_news' ? 'Tin DOP Mart'
       : notice.kind.startsWith('classified_') ? 'Rao vặt'
       : prepaid ? 'Thẻ trả trước' : seller ? 'Gian hàng' : group ? 'Đơn nhóm' : order ? 'Đơn hàng' : '';
-    const actionLabel = prepaid ? 'Xem thẻ trả trước' : seller ? 'Xem đơn của quầy' : group ? 'Vào nhóm' : destination?.type === 'offer' ? 'Xem ưu đãi' : destination?.type === 'ads' ? (destination.focus?.commentId ? 'Xem bình luận' : destination.focus ? 'Xem tin' : 'Xem bảng tin') : 'Xem đơn hàng';
+    const actionLabel = wallet ? 'Mở ví voucher' : prepaid ? 'Xem thẻ trả trước' : seller ? 'Xem đơn của quầy' : group ? 'Vào nhóm' : destination?.type === 'offer' ? 'Xem ưu đãi' : destination?.type === 'ads' ? (destination.focus?.commentId ? 'Xem bình luận' : destination.focus ? 'Xem tin' : 'Xem bảng tin') : 'Xem đơn hàng';
     const financialLines = isPrepaidFinancialNotice(notice.body,notice.kind)?prepaidNoticeLines(notice.body,notice.kind).map(prepaidNoticeParts):null;
     return { ...notice, financialLines, destination, typeLabel, actionLabel, priority: !notice.readAt && order ? 0 : 1 };
   });

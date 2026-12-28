@@ -61,3 +61,26 @@ test('sign-in migrates guest lines by exact unit and keeps a rejected line',asyn
  assert.deepEqual(writes,['{"unitId":"pack4","quantity":1}','{"unitId":"single","quantity":2}'])
  assert.deepEqual(JSON.parse(store.getItem('dop_remote_guest_cart')!).map((row:{unitId:string})=>row.unitId),['single'])
 })
+test('wallet reconciles lost saves by issuer, preserves cap and checkout errors',async()=>{
+ const store=cache({dop_customer_access_token:'buyer'})
+ const base={code:'SAME10',kind:'fixed',value:1000,minimum:0,startsAt:null,endsAt:null,status:'available' as const,isNew:false,saved:true,ownUses:0}
+ const a={...base,id:'id-a',issuerName:'Gian A',partnerStoreId:'shop-a',saved:false}
+ const b={...base,id:'id-b',issuerName:'Gian B',partnerStoreId:'shop-b'}
+ let committed=false,full=false
+ const writes:string[]=[]
+ const api=createLiveCommerce('/api',store,async (path,init)=>{
+  if(path==='/api/commerce/voucher-catalog')return Response.json({signedIn:true,offers:[base]})
+  if(path==='/api/commerce/partner-voucher-catalog')return Response.json([{...a,saved:committed},b])
+  if(path==='/api/commerce/quote')return Response.json({code:'VOUCHER_EXPIRED',message:'Hết hạn',sellerStoreId:'shop-a'},{status:400})
+  writes.push(init?.method+' '+path)
+  if(full)return Response.json({code:'VOUCHER_WALLET_LIMIT',message:'Đã đủ 30 mã'},{status:409})
+  throw Error('response lost')
+ })
+ await assert.rejects(api.writeSaved(a,false),/response lost/)
+ committed=true
+ await api.writeSaved(a,false)
+ assert.deepEqual(writes,Array(2).fill('PUT /api/commerce/saved-partner-vouchers/id-a'))
+ full=true
+ await assert.rejects(api.writeSaved(a,false),{status:409,code:'VOUCHER_WALLET_LIMIT',message:'Đã đủ 30 mã'})
+ await assert.rejects(api.account('/quote','POST',{}),{code:'VOUCHER_EXPIRED',sellerStoreId:'shop-a'})
+})

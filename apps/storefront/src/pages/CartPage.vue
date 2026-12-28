@@ -109,7 +109,7 @@ const sellerCartGroups = computed(() => displayedSellerGroups(enriched.value, ro
 const hasPartnerSelection = computed(() => sellerCommerce && selected.value.some(row => productSeller(row.product).storeId));
 const hasSelfFulfilledSelection = computed(() => sellerCommerce && selected.value.some(row => productSeller(row.product).selfFulfilled));
 const dopSubtotal = computed(() => selected.value.filter(row => !productSeller(row.product).storeId).reduce((sum,row)=>sum+row.lineTotal,0));
-const selectedPartnerVouchers=computed(()=>v2?[]:displayedSellerGroups(selected.value,row=>row.product,sellerCommerce).flatMap(s=>s.storeId&&checkoutDraft.sellerVouchers?.[s.storeId]?[{storeId:s.storeId,name:s.name,code:checkoutDraft.sellerVouchers[s.storeId]!}]:[]));
+const selectedPartnerVouchers=computed(()=>!sellerCommerce?[]:displayedSellerGroups(selected.value,row=>row.product,sellerCommerce).flatMap(s=>s.storeId&&checkoutDraft.sellerVouchers?.[s.storeId]?[{storeId:s.storeId,name:s.name,code:checkoutDraft.sellerVouchers[s.storeId]!}]:[]));
 const promotionSubtotal = computed(() => selected.value.filter(row => isDopVoucherEligible(row.product,row.unitId,row.unitPrice))
   .reduce((sum,row)=>sum+row.lineTotal,0));
 
@@ -194,7 +194,7 @@ const unselectedCount = computed(
   () => enriched.value.filter((i) => !i.checked).length,
 );
 const savedCodes = computed(() =>
-  !v2&&!acceptsDopVoucher.value?[]:usableSavedCodes.value
+  sellerCommerce&&!acceptsDopVoucher.value?[]:usableSavedCodes.value
     .filter((code) => code !== checkoutState.coupon?.code)
     .slice(0, 3),
 );
@@ -643,6 +643,10 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id));
             <div v-if="checkoutDraft.voucher" class="v2-cart-voucher-picked" role="status">
               <span>Đã chọn {{ checkoutDraft.voucher }}. Kiểm tra mã tại thanh toán.</span>
               <button type="button" class="purchase-text-link" @click="chooseCheckoutVoucher(null)">Bỏ chọn</button>
+            </div>
+            <div v-for="p in selectedPartnerVouchers" :key="p.storeId" class="v2-cart-voucher-picked" role="status">
+              <span>{{p.name}} · Đã chọn {{p.code}}. Kiểm tra tại thanh toán.</span>
+              <button type="button" class="purchase-text-link" @click="chooseCheckoutPartnerVoucher(p.storeId,null)">Bỏ chọn</button>
             </div>
             <details v-if="savedCodes.length || voucherProgress?.unlocked" class="v2-cart-voucher-wallet">
               <summary>Ưu đãi của bạn</summary>

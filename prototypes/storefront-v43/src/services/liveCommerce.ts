@@ -1,5 +1,5 @@
 import type { PrepaidCard, PrepaidPlan, PrepaidPurchase, PrepaidSelection, PrepaidWallet } from '../domain/prepaid.ts'
-import type { VoucherCatalog } from '../domain/voucherCatalog.ts'
+import { voucherKey, type VoucherCatalog, type VoucherCatalogOffer } from '../domain/voucherCatalog.ts'
 import { subscribeNotificationEvents } from '../../../../apps/realtime-notifications.ts'
 import { readGuestCart, writeGuestCart } from '../../../../apps/storefront/src/utils/guestCart.ts'
 import { createId } from '../../../../apps/storefront/src/utils/createId.ts'
@@ -50,7 +50,7 @@ export function createLiveCommerce(base:string, storage:Storage, request=fetch, 
   })
   if(!res.ok){
    const detail=await res.json().catch(()=>null)
-   const voucherMessage=['VOUCHER_NO_BENEFIT','VOUCHER_MINIMUM_NOT_MET','VOUCHER_NOT_FOUND','VOUCHER_PAUSED','VOUCHER_NOT_STARTED','VOUCHER_EXPIRED','VOUCHER_EXHAUSTED','VOUCHER_SCOPE','VOUCHER_DAILY_LIMIT','VOUCHER_LOGIN_REQUIRED','VOUCHER_CAMPAIGN_CONFIGURATION'].includes(detail?.code)&&typeof detail?.message==='string'
+   const voucherMessage=['VOUCHER_WALLET_LIMIT','VOUCHER_ACCOUNT_LIMIT','VOUCHER_UNAVAILABLE','VOUCHER_NO_BENEFIT','VOUCHER_MINIMUM_NOT_MET','VOUCHER_NOT_FOUND','VOUCHER_PAUSED','VOUCHER_NOT_STARTED','VOUCHER_EXPIRED','VOUCHER_EXHAUSTED','VOUCHER_SCOPE','VOUCHER_DAILY_LIMIT','VOUCHER_LOGIN_REQUIRED','VOUCHER_CAMPAIGN_CONFIGURATION'].includes(detail?.code)&&typeof detail?.message==='string'
    // Reasons an order cannot go through are worded by the API so the shopper learns what to fix.
    const orderReason=['INSUFFICIENT_STOCK','PRODUCT_UNAVAILABLE','STORE_CLOSED'].includes(detail?.code)&&typeof detail?.message==='string'
    const message=voucherMessage||orderReason?detail.message:res.status===401?'Thông tin đăng nhập không hợp lệ hoặc phiên đã hết hạn.':
@@ -60,7 +60,8 @@ export function createLiveCommerce(base:string, storage:Storage, request=fetch, 
       ?detail.message:'Kiểm tra lại thông tin, số lượng hoặc mã giảm giá.'
     ):
     res.status===404?'Không tìm thấy dữ liệu.':'Chưa kết nối được API. Hãy thử lại.'
-   throw Object.assign(new Error(message),{status:res.status,detail:detail?.message,code:orderReason?detail.code:undefined})
+   throw Object.assign(new Error(message),{status:res.status,detail:detail?.message,code:orderReason||voucherMessage?detail.code:undefined,
+    sellerStoreId:typeof detail?.sellerStoreId==='string'?detail.sellerStoreId:undefined})
   }
   return res.json() as Promise<T>
  }
@@ -289,5 +290,30 @@ export function createLiveCommerce(base:string, storage:Storage, request=fetch, 
  const manageGift=(id:string,code?:string)=>prepaidRequest('/purchases/'+encodeURIComponent(id)+(code?'/rotate':'/cancel'),'POST',code?{code}:{})
  const prepaidBuy=(purchase:PrepaidSelection&{key:string})=>prepaidRequest<PrepaidPurchase>('/purchases','POST',purchase)
  const prepaidClaim=(code:string)=>prepaidRequest<PrepaidCard>('/claim','POST',{code})
- return {count,add,favorite,groupCreate,loadPendingGroupCreate,prepaidPlans,prepaidClaimPreview,prepaidWallet,manageGift,prepaidBuy,prepaidClaim,sellerRequest,sellerBase:base,voucherCatalog:()=>requestJson<VoucherCatalog>('/commerce/voucher-catalog'),rebuySnapshot,addRebuyLine,token,expire,inboxRequest,inboxEvents,authenticate,logout,account,cartRows,setGuestCartChecks,setQuantity,groupEvents,promotions:()=>requestJson<any[]>('/promotions').then(rows=>rows.filter(row=>row.kind!=='shipping'))}
+ async function voucherCatalog():Promise<VoucherCatalog>{
+  const owner=token()
+  const [dop,partners]=await Promise.all([
+   requestJson<VoucherCatalog>('/commerce/voucher-catalog'),
+   requestJson<VoucherCatalogOffer[]>('/commerce/partner-voucher-catalog').catch(()=>null),
+  ])
+  if(token()!==owner)throw Error('Phiên đã thay đổi. Vui lòng tải lại.')
+  if(!Array.isArray(partners)||partners.some(o=>!o.id||!o.partnerStoreId||!o.issuerName))return {...dop,partnerError:true}
+  return {...dop,offers:[...dop.offers,...partners]}
+ }
+ async function writeSaved(offer:VoucherCatalogOffer,remove:boolean){
+  if(offer.partnerStoreId&&(!offer.id||offer.id.startsWith('archived:')))throw Error('Mã không còn khả dụng.')
+  const path=offer.partnerStoreId?'/saved-partner-vouchers/'+encodeURIComponent(offer.id!):'/saved-vouchers/'+encodeURIComponent(offer.code)
+  const owner=token()
+  try{await account(path,remove?'DELETE':'PUT')}
+  catch(e){
+   const status=(e as {status?:number}).status
+   if(!owner||owner!==token()||(status&&status<500))throw e
+   // A lost response may follow a committed write. Check this issuer once.
+   const snapshot=await voucherCatalog()
+   if(!snapshot.signedIn||(offer.partnerStoreId&&snapshot.partnerError))throw e
+   const saved=snapshot.offers.some(o=>voucherKey(o)===voucherKey(offer)&&o.saved)
+   if(saved===remove)throw e
+  }
+ }
+ return {count,add,favorite,groupCreate,loadPendingGroupCreate,prepaidPlans,prepaidClaimPreview,prepaidWallet,manageGift,prepaidBuy,prepaidClaim,sellerRequest,sellerBase:base,voucherCatalog,writeSaved,rebuySnapshot,addRebuyLine,token,expire,inboxRequest,inboxEvents,authenticate,logout,account,cartRows,setGuestCartChecks,setQuantity,groupEvents}
 }

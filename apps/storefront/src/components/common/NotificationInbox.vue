@@ -65,12 +65,13 @@ const notices = computed(() => {
     const order = group || seller || destination?.startsWith('/orders?') || notice.kind.startsWith('order_');
     const prepaidTarget = prepaidDestination(destination);
     const prepaid = destination === '/prepaid' || prepaidTarget !== null;
-    const typeLabel = notice.kind === 'announcement_promotions' ? 'Khuyến mãi'
+    const wallet = voucherWalletDestination(destination);
+    const typeLabel = wallet ? 'Voucher' : notice.kind === 'announcement_promotions' ? 'Khuyến mãi'
       : notice.kind === 'announcement_news' ? 'Tin DOP Mart'
       : notice.kind.startsWith('classified_') ? 'Rao vặt'
       : prepaid ? 'Thẻ trả trước'
       : seller ? 'Gian hàng' : group ? 'Đơn nhóm' : order ? 'Đơn hàng' : '';
-    const actionLabel = prepaidTarget?.kind === 'purchase' ? 'Xem yêu cầu mua' : prepaidTarget?.kind === 'card' ? 'Xem thẻ' : prepaid ? 'Mở thẻ trả trước'
+    const actionLabel = wallet ? 'Mở ví voucher' : prepaidTarget?.kind === 'purchase' ? 'Xem yêu cầu mua' : prepaidTarget?.kind === 'card' ? 'Xem thẻ' : prepaid ? 'Mở thẻ trả trước'
       : seller ? 'Xem đơn của quầy' : group ? 'Vào nhóm' : destination === '/deals' ? 'Xem ưu đãi'
       : classifiedDestination(destination)?.commentId ? 'Xem bình luận'
       : classifiedDestination(destination) ? 'Xem tin' : destination === '/rao-vat' ? 'Xem bảng tin' : 'Xem đơn hàng';

@@ -61,7 +61,10 @@ export default defineConfig(({mode}) => ({
   define: { __STOREFRONT_DESIGN__: JSON.stringify('v43') },
   ...(mode === 'public-release' ? { publicDir: false } : {}),
   plugins: [liveHistory(), vue(), ...(mode === 'public-release' ? [publicReleaseAssets()] : [])],
-  resolve: { dedupe: ['vue'] },
+  resolve: {
+    dedupe: ['vue'],
+    alias: { '@storefront-pack-design': resolve(shared, 'storefront/src/utils/inactivePackCardDesign.ts') },
+  },
   server: localServer,
   preview: localServer,
   build: { sourcemap:false, ...(mode === 'public-release' ? {outDir:'dist-public'} : {}), rollupOptions: { output: { manualChunks: { motion: ['gsap','gsap/ScrollTrigger'], framework: ['vue','pinia','vue-router'] } } } },

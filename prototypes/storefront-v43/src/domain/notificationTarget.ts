@@ -1,4 +1,4 @@
-import { classifiedDestination, notificationDestination, prepaidDestination, sellerOrderNotificationId, type ClassifiedDestination } from '../../../../apps/storefront/src/utils/notificationDestination.ts'
+import { voucherWalletDestination, classifiedDestination, notificationDestination, prepaidDestination, sellerOrderNotificationId, type ClassifiedDestination } from '../../../../apps/storefront/src/utils/notificationDestination.ts'
 
 export type PrepaidFocus = {purchaseId:string; cardId?:never} | {cardId:string; purchaseId?:never}
 export function prepaidFocusFromSearch(query:string|undefined):PrepaidFocus|null{
@@ -6,7 +6,11 @@ export function prepaidFocusFromSearch(query:string|undefined):PrepaidFocus|null
  if(!target)return null
  return target.kind==='purchase'?{purchaseId:target.id}:{cardId:target.id}
 }
-type Target = ({ type:'order'; id:string } | { type:'group'; code:string } | {type:'offer'} | {type:'ads'; focus?:ClassifiedDestination} | {type:'seller';id:string} | {type:'prepaid';focus?:PrepaidFocus}) & {href:string}
+export function walletFocusFromSearch(query?:string){
+ if(!query||!voucherWalletDestination('/account?tab=vouchers&'+query))return null
+ return new URLSearchParams(query).get('partnerVoucher')
+}
+type Target = ({type:'wallet';focus:string|null} | { type:'order'; id:string } | { type:'group'; code:string } | {type:'offer'} | {type:'ads'; focus?:ClassifiedDestination} | {type:'seller';id:string} | {type:'prepaid';focus?:PrepaidFocus}) & {href:string}
 export function notificationTarget(value:unknown):Target|null{
  const destination=notificationDestination(value)
  if(!destination)return null
@@ -17,6 +21,10 @@ export function notificationTarget(value:unknown):Target|null{
   const focus=prepaidFocusFromSearch(destination.slice('/prepaid?'.length))
   if(!focus)return null
   return {type:'prepaid',href:destination.replace('/prepaid','#the-tra-truoc'),focus}
+ }
+ if(voucherWalletDestination(destination)){
+  const focus=walletFocusFromSearch(destination.split('&')[1])
+  return {type:'wallet',focus,href:'#vi-voucher'+(focus?'?partnerVoucher='+focus:'')}
  }
  if(destination==='/deals')return {type:'offer',href:'#khuyen-mai'}
  if(destination==='/rao-vat')return {type:'ads',href:'#rao-vat'}

@@ -11,7 +11,10 @@
     "isolatedModules": true,
     "noEmit": true,
     "skipLibCheck": true,
-    "paths": { "vue": ["./node_modules/vue"] },
+    "paths": {
+      "vue": ["./node_modules/vue"],
+      "@storefront-pack-design": ["../../apps/storefront/src/utils/inactivePackCardDesign.ts"]
+    },
     "types": ["vite/client"]
   },
   "include": ["src/**/*.ts", "src/**/*.vue"]

@@ -10,7 +10,7 @@ import {
   error,
   saveVoucher as storeVoucher,
   loadSavedVouchers,
-  loadPartnerVouchers,
+  loadPartnerVouchers, savePartnerVoucher, partnerVoucherIssue,
   voucherIssue,
 } from "../stores/deals";
 import { useBrowseBasket } from "../composables/useBrowseBasket";
@@ -44,6 +44,7 @@ const { lines: basketLines, forGroup, route: basketRoute } = useBrowseBasket();
 const basketCount = computed(() => basketLines.value.reduce((sum, line) => sum + line.qty, 0));
 import { voucherStatus, type VoucherStatus as StageVoucherStatus } from "../utils/savedVouchers";
 type StageVoucher = {
+  id?:string; issuerName?:string;
   code: string;
   kind: string | null;
   value: number | null;
@@ -58,7 +59,13 @@ type StageVoucher = {
 };
 const vouchers = ref<(VoucherItem & { endsAt?: string | null })[]>([]);
 const eligibleDopVouchers=computed(()=>vouchers.value.filter(v=>!voucherIssue(v.code)));
-const stageVouchers = ref<StageVoucher[]>([]);
+const dopOffers = ref<StageVoucher[]>([]);
+const stageVouchers = computed<StageVoucher[]>(()=>v3 ? [
+  ...dopOffers.value,
+  ...dealsState.partnerOffers.map(p=>({...p,kind:p.kind??null,value:p.value??null,minimum:p.minimum??null,
+    startsAt:null,ownUses:p.ownUses??null,saved:!!p.saved,
+    status:p.status==='available'&&partnerVoucherIssue(p)?'expired' as const:p.status})),
+] : dopOffers.value);
 const showAllVouchers = ref(false);
 const visibleStageVouchers = computed(() => showAllVouchers.value
   ? stageVouchers.value : stageVouchers.value.slice(0, 3));
@@ -75,7 +82,7 @@ function formatVoucherDate(value: string) {
   return voucherDate.format(new Date(value));
 }
 function isVoucherSaved(offer: StageVoucher) {
-  return dealsState.saved.includes(offer.code) || offer.saved;
+  return offer.saved || (!offer.id && dealsState.saved.includes(offer.code));
 }
 let voucherLoadSequence = 0;
 const voucherError = ref(false);
@@ -112,15 +119,20 @@ const dealItems = computed(() => comboOnlyDeals.value ? filteredDealCombos.value
 void loadProducts();
 
 function pruneExpiredVouchers() {
-  if (v2) return;
   const now = Date.now();
+  if (v3) {
+    for (const offer of dopOffers.value) {
+      if (offer.endsAt && Date.parse(offer.endsAt) <= now) offer.status = "expired";
+    }
+  }
+  if (v2) return;
   vouchers.value = vouchers.value.filter(v => !v.endsAt || Date.parse(v.endsAt) > now);
 }
 function trackVoucherExpiry() {
   clearTimeout(expiryTimer);
-  if (v2 || !mounted) return;
+  if ((v2 && !v3) || !mounted) return;
   pruneExpiredVouchers();
-  const ends = vouchers.value.map(v => Date.parse(v.endsAt || '')).filter(Number.isFinite);
+  const ends = (v3 ? dopOffers.value : vouchers.value).map(v => Date.parse(v.endsAt || '')).filter(t => t > Date.now());
   if (ends.length) expiryTimer = setTimeout(() => {
     pruneExpiredVouchers();
     trackVoucherExpiry();
@@ -133,7 +145,10 @@ async function loadVouchers(silent = false) {
   try {
     if (v2) {
       const result = await customer.request<{ offers: StageVoucher[] }>("/commerce/voucher-catalog");
-      if (sequence === voucherLoadSequence) stageVouchers.value = result.offers;
+      if (sequence === voucherLoadSequence) {
+        dopOffers.value = result.offers;
+        if(v3){ trackVoucherExpiry(); void loadPartnerVouchers(); }
+      }
       return;
     }
     const rows =
@@ -190,9 +205,9 @@ onMounted(() => {
 });
 onUnmounted(() => {
   mounted = false;
+  voucherLoadSequence++;
+  clearTimeout(expiryTimer);
   if (!v2) {
-    voucherLoadSequence++;
-    clearTimeout(expiryTimer);
     document.removeEventListener('visibilitychange', refreshDeals);
     window.removeEventListener('focus', refreshDeals);
     window.removeEventListener('online', refreshDeals);
@@ -201,16 +216,16 @@ onUnmounted(() => {
 if (v2) {
   watch(customer.connected, () => {
     // Do not show the previous account’s saved or historical vouchers during a reload.
-    stageVouchers.value = [];
+    dopOffers.value = [];
     showAllVouchers.value = false;
     void loadVouchers();
   }, { flush: "sync" });
 }
 
-async function saveVoucher(code: string) {
+async function saveVoucher(code: string, partnerId?:string) {
   if (voucherRevalidating.value || dealsState.walletBusy) return;
+  const offer = stageVouchers.value.find(v => v.code === code && v.id===partnerId);
   if (v2) {
-    const offer = stageVouchers.value.find(v => v.code === code);
     if (!offer || offer.status !== "available" || isVoucherSaved(offer) || dealsState.walletBusy) return;
   }
   if (!customer.connected.value) {
@@ -221,11 +236,11 @@ async function saveVoucher(code: string) {
   savingVoucherCode.value = code;
   let ok = false;
   try {
-    ok = await storeVoucher(code);
+    ok = partnerId ? await savePartnerVoucher(partnerId) : await storeVoucher(code);
   } finally {
     savingVoucherCode.value = '';
   }
-  if (!v2 && revision !== customer.sessionRevision()) return;
+  if (revision !== customer.sessionRevision()) return;
   if (!ok) {
     actions.showToast(dealsState.mutationError || (v2 ? "Chưa lưu được mã. Kiểm tra hiệu lực và thử lại." : "Chưa xác nhận được mã đã lưu. Kiểm tra hiệu lực và thử lại."), "error");
     if (v2) await loadVouchers();
@@ -245,7 +260,7 @@ async function saveVoucher(code: string) {
     return;
   }
   actions.showToast(
-    "Đã lưu mã " + code + ". Chọn mã đã lưu tại trang thanh toán.",
+    "Đã lưu mã " + code + (offer?.issuerName ? " · " + offer.issuerName : "") + ". Chọn mã đã lưu tại trang thanh toán.",
     "success",
   );
 }
@@ -346,6 +361,7 @@ function pick(id: string) {
         </div>
 
         <RouterLink v-if="!v3 && showPrepaidCards" class="purchase-text-link" to="/prepaid">Thẻ trả trước DOP Mart <ArrowRight :size="16" aria-hidden="true" /></RouterLink>
+        <p v-if="v3 && dealsState.partnerError" role="status">{{ dealsState.partnerError }} <button type="button" class="purchase-text-link" @click="loadPartnerVouchers(true)">Thử lại</button></p>
         <div v-if="vouchersLoading" class="commerce27-voucher-loading" role="status">
           <span class="commerce27-placeholder"></span><span class="commerce27-placeholder"></span>
           <span class="commerce27-placeholder"></span><span class="commerce27-sr-only">Đang tải mã ưu đãi</span>
@@ -354,7 +370,7 @@ function pick(id: string) {
           action-label="Thử lại" @action="loadVouchers" />
         <template v-else-if="stageVouchers.length">
           <ul id="v2-deals-offer-list" class="v2-deals-offer-list" aria-label="Mã ưu đãi">
-            <li v-for="offer in visibleStageVouchers" :key="offer.code" class="v2-deals-ticket"
+            <li v-for="offer in visibleStageVouchers" :key="offer.id?'partner:'+offer.id:'dop:'+offer.code" class="v2-deals-ticket"
               :data-status="offer.status" :data-kind="v3 ? offer.kind : undefined" :data-saved="isVoucherSaved(offer) || undefined">
               <div class="v2-deals-ticket-stub">
                 <Ticket :size="21" aria-hidden="true" />
@@ -363,6 +379,7 @@ function pick(id: string) {
               </div>
               <div class="v2-deals-ticket-body">
                 <h3>{{ offer.code }}</h3>
+                <p v-if="offer.issuerName">{{offer.issuerName}}</p>
                 <p v-if="offer.minimum !== null && offer.minimum > 0">Món nguyên giá từ {{ formatMoney(offer.minimum) }}</p>
                 <p v-if="offer.dailyAccountLimited">1 mã khai trương/ngày/tài khoản</p>
                 <p v-if="offer.endsAt && offer.status !== 'scheduled'">
@@ -375,8 +392,8 @@ function pick(id: string) {
                 <p v-if="offer.ownUses && offer.status !== 'available'">Bạn đã dùng mã này</p>
                 <button v-if="offer.status === 'available'" type="button" class="v2-deals-ticket-action"
                   :aria-disabled="isVoucherSaved(offer) || dealsState.walletBusy || undefined"
-                  :aria-label="(isVoucherSaved(offer) ? 'Đã lưu ' : 'Lưu mã ') + offer.code"
-                  @click="saveVoucher(offer.code)">
+                  :aria-label="(isVoucherSaved(offer) ? 'Đã lưu ' : 'Lưu mã ') + offer.code + (offer.id?' · '+offer.issuerName:'')"
+                  @click="saveVoucher(offer.code,offer.id)">
                   <Check v-if="isVoucherSaved(offer)" :size="15" aria-hidden="true" />
                   {{ isVoucherSaved(offer) ? 'Đã lưu' : 'Lưu mã' }}
                 </button>
@@ -527,7 +544,7 @@ function pick(id: string) {
               :is-saved="dealsState.saved.includes(v.code)"
               :busy="dealsState.walletBusy || voucherRevalidating"
               :saving="savingVoucherCode === v.code"
-              @save="saveVoucher"
+              @save="saveVoucher($event)"
             />
           </div>
           <div v-else class="coupon-strip-empty">

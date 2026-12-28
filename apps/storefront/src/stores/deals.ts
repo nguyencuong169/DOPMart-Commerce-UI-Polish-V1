@@ -7,7 +7,6 @@ import * as customer from '../services/customer';
 export { products, loading, error, loadProducts };
 export type WalletOffer = { code: string; kind?:string|null; value?:number|null; minimum?:number|null; accountLimit?:number; status: VoucherStatus; endsAt: string | null; dailyLimitResetsAt?:string; dailyAccountLimited?:boolean; ownUses?:number|null; saved?:boolean };
 export type PartnerOffer=WalletOffer & {id:string;partnerStoreId:string;issuerName:string;logoPath?:string|null;storeOpen:boolean;lastDiscount?:number};
-const isV1=__STOREFRONT_DESIGN__==='v1';
 const verifiesWallet = __STOREFRONT_DESIGN__ !== 'v2';
 export const dealsState = reactive({
   category: 'all',
@@ -76,7 +75,7 @@ let requestSequence = 0;
 let partnerSeq=0;
 let partnerPromise:Promise<boolean>|undefined;
 export function loadPartnerVouchers(force=false):Promise<boolean>{
-  if(!isV1)return Promise.resolve(false);
+  if(!verifiesWallet)return Promise.resolve(false);
   if(partnerPromise&&!force)return partnerPromise;
   const epoch=sessionEpoch,seq=++partnerSeq;
   dealsState.partnerLoading=true;
@@ -100,11 +99,11 @@ export async function loadSavedVouchers() {
   const epoch = sessionEpoch;
   const sequence = ++requestSequence;
   dealsState.walletLoading = true;
-  const partnerLoad=isV1?loadPartnerVouchers():Promise.resolve(false);
+  const partnerLoad=loadPartnerVouchers();
   dealsState.walletError = '';
   try {
     const rows = await customer.request<{ promotionCode: string }[]>('/commerce/saved-vouchers');
-    const catalog = verifiesWallet && (__STOREFRONT_DESIGN__ === "v1" || rows.length)
+    const catalog = verifiesWallet
       ? await customer.request<{offers: WalletOffer[]}>('/commerce/voucher-catalog')
       : { offers: [] };
     await partnerLoad;
@@ -137,18 +136,18 @@ function drainWalletRefresh(){
   void loadSavedVouchers();
 }
 export function refreshVoucherWallet(){
-  if(!isV1||!customer.connected.value)return;
+  if(!verifiesWallet||!customer.connected.value)return;
   refreshQueued=true;drainWalletRefresh();
 }
 function publishWalletChange(){
-  if(!isV1||typeof window==='undefined')return;
+  if(!verifiesWallet||typeof window==='undefined')return;
   try{localStorage.setItem(walletChangeKey,Date.now()+':'+Math.random());}catch{/* Focus/reconnect still re-reads. */}
 }
 export function voucherWalletChanged(){
-  if(!isV1||!customer.connected.value)return;
+  if(!verifiesWallet||!customer.connected.value)return;
   publishWalletChange();refreshVoucherWallet();
 }
-if(isV1&&typeof window!=='undefined'){
+if(verifiesWallet&&typeof window!=='undefined'){
   window.addEventListener('storage',event=>{if(event.key===walletChangeKey)refreshVoucherWallet();});
   const refreshVisibleWallet=()=>{
     if(document.visibilityState!=='visible')return;
@@ -194,7 +193,7 @@ async function mutateSavedVoucher(raw: string, method: 'PUT' | 'DELETE') {
     if(epoch===sessionEpoch)dealsState.mutationError=(error as {customerMessage?:string})?.customerMessage??"";
     // A timeout or dropped response can occur after the idempotent write committed.
     // Re-read the wallet, never automatically replay the mutation.
-    if (__STOREFRONT_DESIGN__ === 'v1' && epoch === sessionEpoch && customer.connected.value &&
+    if (verifiesWallet && epoch === sessionEpoch && customer.connected.value &&
         (status === undefined || status >= 500)) {
       const confirmed = await loadSavedVouchers();
       if (confirmed && epoch === sessionEpoch){
@@ -212,7 +211,7 @@ export const saveVoucher = (code: string) => mutateSavedVoucher(code, 'PUT');
 export const removeSavedVoucher = (code: string) => mutateSavedVoucher(code, 'DELETE');
 
 async function mutatePartnerVoucher(id:string,method:'PUT'|'DELETE'){
-  if(!isV1||!customer.connected.value||dealsState.walletBusy||!id||id.startsWith('archived:'))return false;
+  if(!verifiesWallet||!customer.connected.value||dealsState.walletBusy||!id||id.startsWith('archived:'))return false;
   const epoch=sessionEpoch;
   dealsState.walletBusy=true;dealsState.mutationError="";
   try{
