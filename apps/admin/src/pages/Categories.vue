@@ -153,6 +153,10 @@ async function saveImageStage() {
 
 async function save() {
   if (busy.value) return;
+  if (!editing.value && id.value.trim() === 'all') {
+    formError.value = 'Mã “all” dành cho bộ lọc Tất cả sản phẩm. Vui lòng chọn mã khác.';
+    return;
+  }
   busy.value = true;
   formError.value = '';
   try {

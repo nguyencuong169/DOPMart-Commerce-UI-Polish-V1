@@ -75,3 +75,30 @@ assert.equal(corrected.status,201,JSON.stringify(corrected.body));
 assert.equal(corrected.body.replayed,false);
 assert.notEqual(corrected.body.id,id);
 console.log('PASS: parallel cross-admin application allocates one SKU and stock; payload conflict, replay after newer edits, and rolled-back retry verified.');
+
+// A category remains in use even when its only SKU is hidden.
+const categoryId='qa-'+fileHash.slice(0,10);
+const categoryPath='/admin/categories/'+categoryId;
+const categoryName=async()=> (await request('/categories')).body.find(row=>row.id===categoryId)?.name;
+const createCategory=key=>request('/admin/categories',{method:'POST',token:owner,data:{id:key,name}});
+assert.equal((await createCategory(categoryId)).status,201);
+assert.equal((await createCategory(categoryId)).status,409);
+assert.equal(await categoryName(),name);
+assert.equal((await request(categoryPath,{method:'PATCH',token:owner,data:{name:name+' renamed'}})).status,200);
+assert.equal(await categoryName(),name+' renamed');
+const move=category=>request('/admin/products/'+id,{method:'PATCH',token:owner,
+ data:{name:hidden.name,category,price:hidden.price,active:true}});
+const remove=()=>request(categoryPath,{method:'DELETE',token:owner});
+assert.equal((await move(categoryId)).status,200);
+assert.equal((await detail()).body.category,categoryId);
+assert.equal((await remove()).status,409);
+assert.equal((await request('/admin/products/'+id,{method:'DELETE',token:owner})).status,200);
+assert.equal((await remove()).status,409);
+assert.equal((await move('drinks')).status,200);
+assert.equal((await remove()).status,200);
+assert.equal(await categoryName(),undefined);
+assert.equal((await move(categoryId)).status,400);
+assert.equal((await detail()).body.category,'drinks');
+console.log('PASS category rename, public detail, active and hidden SKU guards, deletion and stale assignment');
+assert.equal((await createCategory(' all ')).status,400);
+console.log('PASS reserved V1 all-products filter cannot become a category');
