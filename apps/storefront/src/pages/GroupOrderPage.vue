@@ -885,14 +885,14 @@ onUnmounted(()=>{disposed=true;reviewListObserver?.disconnect();stopStream();set
                 <summary>{{ quote && voucher ? "Mã ưu đãi · "+voucher : "Mã ưu đãi" }}</summary>
                 <p v-if="hasPartnerSale" class="gs-muted">Mỗi mã chỉ áp dụng cho món của bên phát hành.</p>
                 <p v-if="acceptsDopVoucher" class="purchase-note">Voucher DOP chỉ tính món lẻ nguyên giá. <template v-if="quote?.voucherEligibleSubtotal!==undefined">Giá trị hợp lệ: {{formatMoney(quote.voucherEligibleSubtotal)}}.</template></p>
-                <label v-if="acceptsDopVoucher">{{ hasPartnerSale ? 'Voucher DOP Mart' : 'Mã ưu đãi' }}<input v-model="voucher" @input="editVoucher" :readonly="!!quote" class="gs-input" maxlength="50" placeholder="Không bắt buộc"/></label>
+                <label v-if="acceptsDopVoucher" :data-voucher-issuer="v1Review?'dop':undefined">{{ hasPartnerSale ? 'Voucher DOP Mart' : 'Mã ưu đãi' }}<input v-model="voucher" @input="editVoucher" :readonly="!!quote" class="gs-input" maxlength="50" placeholder="Không bắt buộc"/></label>
                 <div v-if="acceptsDopVoucher" class="gs-muted">
                   <span v-if="voucherMode==='auto'">{{ quote && voucher ? 'Tự động áp dụng '+voucher : quote ? 'Chưa có mã phù hợp' : 'Tự động chọn mã tốt nhất khi kiểm tra' }}</span>
                   <button v-if="!quote && voucherMode!=='auto'" type="button" class="gs-link" @click="autoVoucher">Tự động chọn mã tốt nhất</button>
                   <button v-if="!quote && (voucher || voucherMode==='auto')" type="button" class="gs-link" @click="removeVoucher">Không dùng voucher</button>
                 </div>
                 <div v-for="seller in voucherGroups" :key="seller.storeId!">
-                  <label>Voucher · {{ seller.name }}
+                  <label :data-voucher-issuer="v1Review?'partner':undefined">Voucher · {{ seller.name }}
                     <input v-model="partnerVoucherInput[seller.storeId!]" :readonly="!!quote" class="gs-input" maxlength="50" placeholder="Không bắt buộc"/>
                   </label>
                   <PartnerVoucherChooser v-if="v1Review" :store-id="seller.storeId!" :code="partnerVoucherInput[seller.storeId!]"

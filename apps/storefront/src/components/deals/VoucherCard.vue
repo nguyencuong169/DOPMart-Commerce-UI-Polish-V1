@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { Check, LoaderCircle } from '@lucide/vue';
+import { Check, LoaderCircle, Store, Ticket } from '@lucide/vue';
 
 export interface VoucherItem {
   code: string;
   issuer?:string;
+  issuerKind?:'dop'|'partner';
   expiry?:string;
   title: string;
   desc: string;
@@ -20,13 +21,13 @@ const emit = defineEmits<{save: [code: string, amount: number]}>();
 </script>
 
 <template>
-  <article class="voucher-ticket" :class="v.tone">
+  <article class="voucher-ticket" :class="v.tone" :data-voucher-issuer="v.issuerKind ?? 'dop'">
     <div class="v1-voucher-value">
       <span>{{ v.benefitLabel }}</span>
       <strong>{{ v.benefit }}</strong>
     </div>
     <div class="v1-voucher-summary">
-      <small v-if="v.issuer" class="voucher-code">{{v.issuer}}</small>
+      <small v-if="v.issuer" class="voucher-code voucher-issuer-name"><Store v-if="v.issuerKind==='partner'" :size="14" aria-hidden="true"/><Ticket v-else :size="14" aria-hidden="true"/><span>{{v.issuer}}</span></small>
       <h3>{{ v.title }}</h3>
       <span v-if="v.title !== v.code" class="voucher-code">{{ v.code }}</span>
       <p class="voucher-ticket-description">{{ v.condition || v.desc }}</p>

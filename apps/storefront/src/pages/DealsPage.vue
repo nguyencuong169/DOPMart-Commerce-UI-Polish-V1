@@ -28,7 +28,7 @@ import { formatMoney } from "../utils/formatMoney";
 import { computed, ref, onMounted, onUnmounted, watch, defineAsyncComponent, nextTick } from "vue";
 import { useRouter } from "vue-router";
 
-import { initialLoading, hasCatalogSnapshot, comboCardArtwork, refreshProducts } from "../stores/catalog";
+import { initialLoading, hasCatalogSnapshot, comboCardArtwork, refreshProducts, categories } from "../stores/catalog";
 import { discountPercent } from "../utils/discountPercent";
 import { selectDealSpotlight } from "../utils/dealSpotlight";
 import DopSelect from "../components/common/DopSelect.vue";
@@ -306,8 +306,8 @@ function pick(id: string) {
               <p class="deals-slogan">Thêm vui cho giờ nghỉ văn phòng.</p>
 
               <div class="deals-hero-actions">
-                <button type="button" class="purchase-btn purchase-btn-primary" @click="pick('all')">
-                  <span>Xem món giảm giá</span><span aria-hidden="true">→</span>
+                <button type="button" class="purchase-btn purchase-btn-primary" aria-label="Xem món giảm giá" @click="pick('all')">
+                  <span>Món giảm giá</span><span class="v1-deals-desktop-verb" aria-hidden="true">→</span>
                 </button>
                 <a class="purchase-text-link deals-voucher-jump" href="#deals-vouchers"><Ticket :size="17" aria-hidden="true" /> Mã ưu đãi</a>
                 <RouterLink class="purchase-text-link deals-voucher-jump" to="/prepaid"><Gift :size="17" aria-hidden="true" /> DOP Gift</RouterLink>
@@ -425,6 +425,7 @@ function pick(id: string) {
           <div>
             <span class="v1-deals-mobile-kicker" aria-hidden="true">DOP DEALS</span>
             <h2 id="deals-hot-heading" class="section-heading">Sản phẩm đang giảm giá</h2>
+            <p v-if="dealsState.category !== 'all'" class="v1-deals-category-label">{{ categories.find(c=>c.id===dealsState.category)?.name }}</p>
           </div>
           <div class="v1-deals-list-tools">
             <DealsFilter v-model="dealsState.category" compact />
@@ -485,15 +486,16 @@ function pick(id: string) {
           id="deals-vouchers"
           aria-labelledby="deals-vouchers-heading"
         >
-          <div class="coupon-strip-head">
+          <div class="coupon-strip-head" data-voucher-issuer="dop">
             <Ticket class="coupon-strip-icon" :size="24" aria-hidden="true" />
             <div>
               <span class="v1-deals-mobile-kicker" aria-hidden="true">KHO MÃ</span>
               <h2 class="coupon-strip-title" id="deals-vouchers-heading" tabindex="-1">
-                Mã ưu đãi DOP Mart
+                Voucher DOP Mart
               </h2>
-              <p class="coupon-strip-desc">Lưu mã để sử dụng khi thanh toán.</p>
+              <p class="coupon-strip-desc">Dùng riêng cho món DOP Mart.</p>
             </div>
+            <span v-if="eligibleDopVouchers.length" class="voucher-shelf-count">{{ eligibleDopVouchers.length }} mã</span>
           </div>
 
           <p v-if="voucherStale && !voucherError" class="commerce214-stale" role="status">
@@ -517,7 +519,7 @@ function pick(id: string) {
             action-label="Thử lại"
             @action="loadVouchers"
           />
-          <div v-else-if="eligibleDopVouchers.length" class="voucher-strip" role="region" :aria-label="'Danh sách ' + eligibleDopVouchers.length + ' mã ưu đãi'">
+          <div v-else-if="eligibleDopVouchers.length" class="voucher-strip" role="region" :tabindex="eligibleDopVouchers.length>1?0:undefined" :aria-label="'Danh sách ' + eligibleDopVouchers.length + ' mã ưu đãi DOP Mart'">
             <VoucherCard
               v-for="v in eligibleDopVouchers"
               :key="v.code"

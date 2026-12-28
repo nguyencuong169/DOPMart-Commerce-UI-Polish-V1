@@ -1072,7 +1072,7 @@ async function submit() {
                 </button>
               </div>
             </div>
-            <label v-if="hasPartner && acceptsDopVoucher" class="market-seller-voucher-label" for="checkout-voucher">Voucher DOP Mart</label>
+            <label v-if="hasPartner && acceptsDopVoucher" class="market-seller-voucher-label" :data-voucher-issuer="!v2 ? 'dop' : undefined" for="checkout-voucher">Voucher DOP Mart</label>
             <div v-if="acceptsDopVoucher" class="checkout25-voucher">
               <input
                 id="checkout-voucher"
@@ -1129,7 +1129,7 @@ async function submit() {
             <button v-if="acceptsDopVoucher && voucherMode !== 'auto'" class="purchase-text-link" type="button"
               :disabled="quoteBusy || submitting || reviewRequired" @click="restoreAutomaticVoucher">Tự động chọn mã tốt nhất</button>
             <div v-for="seller in voucherSellers" :key="seller.storeId!" class="market-seller-voucher-slot">
-              <label class="market-seller-voucher-label" :for="'v1-voucher-' + seller.storeId">Voucher · {{ seller.name }}</label>
+              <label class="market-seller-voucher-label" :data-voucher-issuer="!v2 ? 'partner' : undefined" :for="'v1-voucher-' + seller.storeId">Voucher · {{ seller.name }}</label>
               <div class="checkout25-voucher">
                 <input
                   :id="'v1-voucher-' + seller.storeId" v-model="sellerVoucherInput[seller.storeId!]"

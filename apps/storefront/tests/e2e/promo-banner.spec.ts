@@ -150,7 +150,8 @@ test('V1 deals premium artwork fills its own stage without clipping or a separat
       const bounds = (node: Element) => node.getBoundingClientRect().toJSON();
       return {
         card: bounds(el), image: bounds(image), visual: bounds(visual),
-        copy: bounds(el.querySelector('.deals-hero-copy')!),
+        copy: bounds(el.querySelector(innerWidth < 768 ? '.deals-hero-brand' : '.deals-hero-copy')!),
+        actions: bounds(el.querySelector('.deals-hero-actions')!),
         background: getComputedStyle(el).backgroundImage,
         visualBackground: getComputedStyle(visual).backgroundColor,
         ratio: image.naturalWidth / image.naturalHeight,
@@ -161,12 +162,16 @@ test('V1 deals premium artwork fills its own stage without clipping or a separat
     expect(stage.visualBackground).toBe('rgba(0, 0, 0, 0)');
     expect(stage.fit).toBe('contain');
     expect(Math.abs(stage.image.width / stage.image.height - stage.ratio)).toBeLessThan(0.015);
-    expect(stage.image.width, "premium scale at " + width).toBeGreaterThanOrEqual(width < 768 ? 250 : width < 1280 ? 280 : width < 1920 ? 460 : 540);
+    expect(stage.image.width, "premium scale at " + width).toBeGreaterThanOrEqual(width < 768 ? 120 : width < 1280 ? 280 : width < 1920 ? 460 : 540);
     expect(stage.image.left).toBeGreaterThanOrEqual(stage.visual.left - 1);
     expect(stage.image.right).toBeLessThanOrEqual(stage.visual.right + 1);
     expect(stage.image.top).toBeGreaterThanOrEqual(stage.card.top);
     expect(stage.image.bottom).toBeLessThanOrEqual(stage.card.bottom + 1);
-    if (width < 768) expect(stage.image.top).toBeGreaterThanOrEqual(stage.copy.bottom);
+    if (width < 768) {
+      expect(stage.visual.left).toBeGreaterThanOrEqual(stage.copy.right-1);
+      expect(stage.actions.top).toBeGreaterThanOrEqual(stage.image.bottom-1);
+      expect(stage.card.height).toBeLessThanOrEqual(235);
+    }
     else expect(stage.visual.left).toBeGreaterThanOrEqual(stage.copy.right);
     await expect(card.getByRole('button', { name: 'Xem món giảm giá' })).toBeVisible();
     await expect(card.getByRole('link', { name: 'Mã ưu đãi' })).toBeVisible();

@@ -87,13 +87,14 @@ test('V1 refreshed offers keep voucher amounts, conditions and every action reac
   await expect(tickets.nth(0)).toContainText('10%');
   await expect(tickets.nth(1)).toContainText('10.000đ');
   await expect(tickets.nth(2)).toContainText('Giảm phí giao');
-  await expect(tickets.nth(2)).toContainText('Không yêu cầu đơn tối thiểu');
+  await expect(tickets.nth(2)).toContainText('Chỉ món nguyên giá');
   await expect(page.locator('.v1-deals-gift-shelf .deals-prepaid')).toHaveAttribute('href','/prepaid');
   for(const width of [320,375,390,430,431,767,768,1024,1440,1920,2560]){
     await page.setViewportSize({width,height:900});
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
     const controls=page.locator('.v1-deals-list-tools button, #deals-vouchers .btn-save-code, .deals-hero-actions > :is(button,a), .v1-deals-gift-shelf .deals-prepaid');
     for(const control of await controls.all()){
+      await control.scrollIntoViewIfNeeded();
       const rect=await control.boundingBox();
       expect(rect?.height).toBeGreaterThanOrEqual(43.5);
       expect(rect!.x).toBeGreaterThanOrEqual(-1);
@@ -104,7 +105,8 @@ test('V1 refreshed offers keep voucher amounts, conditions and every action reac
         const val=el.querySelector('.v1-voucher-value')!.getBoundingClientRect();
         const summary=el.querySelector('.v1-voucher-summary')!.getBoundingClientRect();
         const button=el.querySelector('button')!.getBoundingClientRect();
-        return val.right<=summary.left+1 && summary.right<=button.left+1 && el.scrollWidth<=el.clientWidth+1;
+        const separated=innerWidth<768 ? summary.bottom<=button.top+1 : summary.right<=button.left+1;
+        return val.right<=summary.left+1 && separated && el.scrollWidth<=el.clientWidth+1;
       }), 'ticket columns at '+width).toBe(true);
     }
   }

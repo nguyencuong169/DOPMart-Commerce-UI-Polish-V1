@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {computed, onMounted, ref} from 'vue';
+import { Store } from '@lucide/vue';
 import {useRouter,useRoute,RouterLink} from 'vue-router';
 import VoucherCard,{type VoucherItem} from './VoucherCard.vue';
 import {availablePartnerVouchers,dealsState,loadPartnerVouchers,savePartnerVoucher,type PartnerOffer} from '../../stores/deals';
@@ -12,7 +13,7 @@ const offers=computed(()=>availablePartnerVouchers(props.storeId));
 const saving=ref('');
 const date=new Intl.DateTimeFormat('vi-VN',{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Ho_Chi_Minh'});
 function item(p:PartnerOffer):VoucherItem{
-  return {code:p.code,title:p.code,issuer:p.issuerName,benefitLabel:'Giảm',benefit:p.kind==='percent'?p.value+'%':formatMoney(p.value??0),
+  return {code:p.code,title:p.code,issuer:p.issuerName,issuerKind:'partner',benefitLabel:'Giảm',benefit:p.kind==='percent'?p.value+'%':formatMoney(p.value??0),
     condition:(p.minimum?'Món nguyên giá từ '+formatMoney(p.minimum):'Chỉ món lẻ nguyên giá')+(p.accountLimit?' · '+p.accountLimit+' lượt/tài khoản':''),
     expiry:p.endsAt?'Đến '+date.format(new Date(p.endsAt)):'',desc:'',amount:p.value??0,tone:'peach'};
 }
@@ -30,12 +31,12 @@ onMounted(()=>{if(!dealsState.partnerOffers.length)void loadPartnerVouchers();})
 </script>
 <template>
   <section class="partner-voucher-shelf" v-if="offers.length||(!storeId&&dealsState.partnerError)" aria-label="Voucher gian hàng liên kết">
-    <div class="customer26-section-heading">
-      <h3>{{storeId?'Voucher của gian hàng':'Ưu đãi gian hàng liên kết'}}</h3>
+    <div class="partner-voucher-heading" data-voucher-issuer="partner">
+      <h3><Store :size="19" aria-hidden="true"/> {{storeId?'Voucher của gian hàng':'Voucher gian hàng liên kết'}} <span v-if="offers.length" class="voucher-shelf-count">{{offers.length}} mã</span></h3>
       <RouterLink v-if="connected&&offers.some(p=>p.saved)" to="/account?tab=vouchers" class="purchase-text-link">Kho mã của tôi</RouterLink>
     </div>
     <p v-if="dealsState.partnerError" role="status" class="purchase-note">{{dealsState.partnerError}} <button type="button" class="purchase-text-link" @click="loadPartnerVouchers(true)">Thử lại</button></p>
-    <div v-if="offers.length" class="voucher-strip">
+    <div v-if="offers.length" class="voucher-strip" role="region" :tabindex="offers.length>1?0:undefined" aria-label="Danh sách voucher gian hàng liên kết">
       <VoucherCard v-for="offer in offers" :key="offer.id" :v="item(offer)" :is-saved="!!offer.saved" :busy="dealsState.walletBusy||dealsState.partnerLoading" :saving="saving===offer.id" @save="save(offer)" />
     </div>
   </section>

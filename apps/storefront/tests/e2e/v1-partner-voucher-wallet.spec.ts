@@ -41,6 +41,25 @@ test('V1 partner issuer wallet, shop discovery and targeted checkout recovery',a
   await r.fulfill({json});
  });
  await page.goto('/deals?ui=v1');
+ await expect(page.locator('.voucher-ticket[data-voucher-issuer="dop"]')).toHaveCount(1);
+ await expect(page.locator('.voucher-ticket[data-voucher-issuer="partner"]')).toHaveCount(2);
+ const partnerRail=page.getByRole('region',{name:'Danh sách voucher gian hàng liên kết'});
+ await expect(partnerRail).toBeVisible();
+ const accent=await page.locator('.voucher-ticket').evaluateAll(els=>els.map(e=>getComputedStyle(e).getPropertyValue('--voucher-accent').trim()));
+ expect(accent[0]).not.toBe(accent[1]);expect(accent[1]).toBe(accent[2]);
+ if(page.viewportSize()!.width<768){
+  await partnerRail.scrollIntoViewIfNeeded();
+  // Pointer gesture through Chromium touch input, not a programmatic horizontal scroll.
+  const cdp=await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:1});
+  const box=(await partnerRail.boundingBox())!;const y=Math.min(box.y+30,page.viewportSize()!.height-90);
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:box.x+box.width-24,y}]});
+  for(let i=1;i<=8;i++)await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:box.x+box.width-24-(box.width-50)*i/8,y}]});
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  await expect.poll(()=>partnerRail.evaluate(el=>el.scrollLeft)).toBeGreaterThan(20);
+  await cdp.detach();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+ }
  await page.getByRole('button',{name:'Lưu mã '+code,exact:true}).click();
  await expect(page.getByRole('button',{name:'Đã lưu '+code,exact:true})).toBeDisabled();
  await page.getByRole('button',{name:'Lưu mã '+code+' · Gian hàng A'}).click();
@@ -51,6 +70,13 @@ test('V1 partner issuer wallet, shop discovery and targeted checkout recovery',a
  await page.goto('/account?tab=vouchers&ui=v1');
  await expect(page.locator('.customer212-voucher').filter({hasText:code})).toHaveCount(3);
  await expect(page.getByRole('button',{name:'Khả dụng (3)'})).toBeVisible();
+ await expect(page.locator('.customer212-voucher[data-voucher-issuer="dop"]')).toHaveCount(1);
+ await expect(page.locator('.customer212-voucher[data-voucher-issuer="partner"]')).toHaveCount(2);
+ if(page.viewportSize()!.width<768){
+  for(const control of await page.locator('.v1-wallet-toolbar button,.v1-wallet-links a,.customer216-voucher-actions button').all()){
+    const box=await control.boundingBox();expect(box?.height).toBeGreaterThanOrEqual(47.5);
+  }
+ }
  const filter=page.getByRole('button',{name:/^Bên phát hành:/});
  await expect(filter).toBeVisible();
  await filter.click();await page.getByRole('option',{name:'Gian hàng liên kết'}).click();

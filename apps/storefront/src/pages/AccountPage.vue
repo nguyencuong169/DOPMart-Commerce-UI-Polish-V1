@@ -28,6 +28,7 @@ import {
   ArrowDownUp,
   Check,
   Ticket,
+  Store,
   RefreshCw,
 } from "@lucide/vue";
 import { auth, showNotificationPreferences } from "../stores/auth";
@@ -1195,13 +1196,17 @@ const activeOrderArtwork = computed(() => {
                 </p>
               </div>
               <RouterLink
-                v-if="dealsState.saved.length||visiblePartnerCodes.length"
+                v-if="!v1Wallet && (dealsState.saved.length||visiblePartnerCodes.length)"
                 to="/deals"
                 class="purchase-text-link"
                 >Khám phá ưu đãi <ArrowRight :size="16"
               /></RouterLink>
             </div>
-            <RouterLink v-if="showPrepaidCards" to="/prepaid" class="purchase-btn purchase-btn-outline">
+            <nav v-if="v1Wallet" class="v1-wallet-links" aria-label="Liên kết ưu đãi">
+              <RouterLink to="/deals" class="purchase-text-link">Khám phá ưu đãi <ArrowRight :size="15" aria-hidden="true"/></RouterLink>
+              <RouterLink v-if="showPrepaidCards" to="/prepaid" class="purchase-text-link">DOP Gift <ArrowRight :size="15" aria-hidden="true"/></RouterLink>
+            </nav>
+            <RouterLink v-if="showPrepaidCards && !v1Wallet" to="/prepaid" class="purchase-btn purchase-btn-outline">
               Thẻ trả trước DOP Mart <ArrowRight :size="16" aria-hidden="true" />
             </RouterLink>
             <p v-if="dealsState.walletLoading" role="status">Đang tải ưu đãi đã lưu…</p>
@@ -1246,11 +1251,11 @@ const activeOrderArtwork = computed(() => {
               <article
                 v-for="row in walletRows"
                 :key="row.key" :id="row.partner ? 'partner-voucher-'+row.partner.id : undefined"
-                class="customer212-voucher"
+                class="customer212-voucher" :data-voucher-issuer="v1Wallet ? (row.partner ? 'partner' : 'dop') : undefined"
               >
-                <Ticket :size="24" />
+                <Ticket v-if="!v1Wallet" :size="24" />
                 <div>
-                  <small v-if="v1Wallet" class="wallet-issuer-name">{{row.issuer}}</small>
+                  <small v-if="v1Wallet" class="wallet-issuer-name voucher-issuer-name"><Store v-if="row.partner" :size="14" aria-hidden="true"/><Ticket v-else :size="14" aria-hidden="true"/><span>{{row.issuer}}</span></small>
                   <strong>{{row.code}}</strong>
                   <small class="wallet-voucher-status">{{row.issue || (row.saved?(v1Wallet?"Đã lưu":"MÃ ĐÃ LƯU"):(v1Wallet?"Đã sử dụng":"ĐÃ SỬ DỤNG"))}}</small>
                   <small v-if="v1Wallet&&walletBenefit(row)" class="wallet-benefit">{{walletBenefit(row)}}</small>
@@ -1278,10 +1283,10 @@ const activeOrderArtwork = computed(() => {
               </article>
             </div>
             </template>
-            <p v-if="dealsState.saved.length" class="purchase-note">
-              Bạn có thể chọn các mã đã lưu tại bước thanh toán.
-              <RouterLink to="/cart" class="purchase-text-link"
-                >Xem giỏ hàng</RouterLink
+            <p v-if="dealsState.saved.length || (v1Wallet && dealsState.partnerOffers.some(p=>p.saved))" class="purchase-note">
+              {{ v1Wallet ? "Dùng mã ở bước thanh toán." : "Bạn có thể chọn các mã đã lưu tại bước thanh toán." }}
+              <RouterLink to="/cart" :aria-label="v1Wallet ? 'Xem giỏ hàng' : undefined" class="purchase-text-link"
+                >{{ v1Wallet ? "Giỏ hàng" : "Xem giỏ hàng" }}</RouterLink
               >
             </p>
           </section>
