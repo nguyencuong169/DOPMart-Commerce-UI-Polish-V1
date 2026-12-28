@@ -58,6 +58,7 @@ const dailyVoucherObjects=[
 const voucherAccountObjects=['Promotion.column.accountLimit','Promotion.constraint.Promotion_accountLimit_nonnegative',
   'PartnerVoucher.column.accountLimit','PartnerVoucher.constraint.PartnerVoucher_accountLimit_nonnegative'];
 const giftScope='PrepaidCard.column.fullPriceOnly';
+const isPartnerWallet=(k:string)=>k.startsWith('SavedPartnerVoucher.');
 const isCostAdjustment = (k: string) => k.startsWith('OrderCostAdjustment.');
 const isCard = (k: string) =>
   k.startsWith('Prepaid') ||
@@ -88,7 +89,11 @@ export async function inspectSchema(db: Client, indexSql: string): Promise<Shape
   const costAbsent = ![...actual.keys()].some(isCostAdjustment);
   if (costAbsent && (await db.query(`SELECT to_regclass('public."OrderCostAdjustment"') IS NOT NULL AS occupied`)).rows[0].occupied)
     throw new Error('OrderCostAdjustment không phải bảng đúng cấu trúc; dừng đồng bộ.');
+  const walletAbsent=![...actual.keys()].some(isPartnerWallet);
+  if(walletAbsent&&(await db.query(`SELECT to_regclass('public."SavedPartnerVoucher"') IS NOT NULL AS occupied`)).rows[0].occupied)
+    throw new Error('SavedPartnerVoucher không phải bảng đúng cấu trúc; dừng đồng bộ.');
   const allowed = new Set([...bounds, allocation, ...indexes]);
+  if(walletAbsent)keys.filter(isPartnerWallet).forEach(k=>allowed.add(k));
   if (dailyVoucherObjects.every(k=>!actual.has(k))) dailyVoucherObjects.forEach(k=>allowed.add(k));
   if(voucherAccountObjects.every(k=>!actual.has(k)))voucherAccountObjects.forEach(k=>allowed.add(k));
   if(!actual.has(giftScope))allowed.add(giftScope);
@@ -102,14 +107,15 @@ export async function inspectSchema(db: Client, indexSql: string): Promise<Shape
   ];
   if (drift.length) throw new Error('Schema không hỗ trợ hoặc nâng cấp dở: ' + drift.slice(0, 12).join(', '));
   const tables = keys.filter((k) => k.includes('.table.') && actual.has(k)).map((k) => k.split('.')[0]);
-  if (tables.length !== (absent ? 40 : 44) - (costAbsent ? 1 : 0)) throw new Error('Sai số bảng trong hợp đồng schema.');
+  if (tables.length !== (absent ? 41 : 45) - (costAbsent ? 1 : 0) - (walletAbsent ? 1 : 0)) throw new Error('Sai số bảng trong hợp đồng schema.');
   return { cards: absent ? 'absent' : legacy ? 'legacy' : 'current',
     costAdjustments: costAbsent ? 'absent' : 'current', tables, missing };
 }
 
 // Only definitions from the pinned contract are executable, never live metadata.
-export async function migrate(db: Client, shape: Shape, cardSql: string, costAdjustmentSql: string) {
+export async function migrate(db: Client, shape: Shape, cardSql: string, costAdjustmentSql: string,partnerWalletSql:string) {
   if (shape.costAdjustments === 'absent') await db.query(costAdjustmentSql);
+  if(shape.missing.includes('SavedPartnerVoucher.table.SavedPartnerVoucher'))await db.query(partnerWalletSql);
   // Preserve terms of old codes (0 = reusable); new codes default to one use.
   for(const table of ['Promotion','PartnerVoucher']){
     if(!shape.missing.includes(table+'.column.accountLimit'))continue;

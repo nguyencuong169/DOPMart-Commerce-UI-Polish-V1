@@ -5,12 +5,17 @@ import { normalizeVoucher, voucherStatus, type VoucherStatus } from '../utils/sa
 import * as customer from '../services/customer';
 
 export { products, loading, error, loadProducts };
-type WalletOffer = { code: string; status: VoucherStatus; endsAt: string | null; dailyLimitResetsAt?:string; ownUses?:number|null; saved?:boolean };
+export type WalletOffer = { code: string; kind?:string|null; value?:number|null; minimum?:number|null; accountLimit?:number; status: VoucherStatus; endsAt: string | null; dailyLimitResetsAt?:string; ownUses?:number|null; saved?:boolean };
+export type PartnerOffer=WalletOffer & {id:string;partnerStoreId:string;issuerName:string;logoPath?:string|null;storeOpen:boolean;lastDiscount?:number};
+const isV1=__STOREFRONT_DESIGN__==='v1';
 const verifiesWallet = __STOREFRONT_DESIGN__ !== 'v2';
 export const dealsState = reactive({
   category: 'all',
   saved: [] as string[],
   offers: new Map<string, WalletOffer>(),
+  partnerOffers: [] as PartnerOffer[],
+  partnerLoading:false,
+  partnerError:"",
   walletLoading: false,
   walletError: '',
   walletBusy: false,
@@ -23,9 +28,28 @@ let expiryTimer: ReturnType<typeof setTimeout> | undefined;
 function trackExpiry() {
   clearTimeout(expiryTimer);
   now.value = Date.now();
-  const ends = [...dealsState.offers.values()].flatMap(o => [Date.parse(o.endsAt || ''), Date.parse(o.dailyLimitResetsAt||'')]).filter(t => t > now.value);
+  const ends = [...dealsState.offers.values(),...dealsState.partnerOffers].flatMap(o => [Date.parse(o.endsAt || ''), Date.parse(o.dailyLimitResetsAt||'')]).filter(t => t > now.value);
   if (ends.length) expiryTimer = setTimeout(trackExpiry, Math.min(2147483647, Math.min(...ends) - now.value + 1));
 }
+export function partnerVoucherIssue(offer:PartnerOffer) {
+  if(offer.endsAt&&Date.parse(offer.endsAt)<=now.value)return voucherStatus.expired;
+  return offer.status==='available'?'':voucherStatus[offer.status];
+}
+export function availablePartnerVouchers(storeId?:string){
+  return dealsState.partnerOffers.filter(p=>(!storeId||p.partnerStoreId===storeId)&&!partnerVoucherIssue(p))
+    .sort((a,b)=>Number(!!b.saved)-Number(!!a.saved)||a.minimum!-b.minimum!||a.code.localeCompare(b.code));
+}
+export const partnerWalletCodes=computed(()=>{
+  const groups={available:[] as PartnerOffer[],used:[] as PartnerOffer[],expired:[] as PartnerOffer[]};
+  for(const offer of dealsState.partnerOffers){
+    if(!offer.saved&&!(offer.ownUses??0))continue;
+    const issue=partnerVoucherIssue(offer);
+    if(issue===voucherStatus.used||(!offer.saved&&(offer.ownUses??0)>0))groups.used.push(offer);
+    else if(issue)groups.expired.push(offer);
+    else groups.available.push(offer);
+  }
+  return groups;
+});
 export function voucherIssue(code: string) {
   if (!verifiesWallet) return '';
   const offer = dealsState.offers.get(code);
@@ -49,18 +73,41 @@ export const walletCodes = computed(() => {
 });
 let sessionEpoch = 0;
 let requestSequence = 0;
+let partnerSeq=0;
+let partnerPromise:Promise<boolean>|undefined;
+export function loadPartnerVouchers(force=false):Promise<boolean>{
+  if(!isV1)return Promise.resolve(false);
+  if(partnerPromise&&!force)return partnerPromise;
+  const epoch=sessionEpoch,seq=++partnerSeq;
+  dealsState.partnerLoading=true;
+  dealsState.partnerError="";
+  const request=customer.request<PartnerOffer[]>('/commerce/partner-voucher-catalog').then(rows=>{
+    if(epoch!==sessionEpoch||seq!==partnerSeq)return false;
+    if(!Array.isArray(rows))throw Error("Invalid partner coupon catalog");
+    dealsState.partnerOffers=rows;trackExpiry();return true;
+  }).catch(()=>{
+    if(epoch===sessionEpoch&&seq===partnerSeq)dealsState.partnerError="Chưa tải được voucher gian hàng.";
+    return false;
+  }).finally(()=>{
+    if(seq===partnerSeq){dealsState.partnerLoading=false;partnerPromise=undefined;}
+  });
+  partnerPromise=request;
+  return request;
+}
 
 export async function loadSavedVouchers() {
   if (!customer.connected.value) return false;
   const epoch = sessionEpoch;
   const sequence = ++requestSequence;
   dealsState.walletLoading = true;
+  const partnerLoad=isV1?loadPartnerVouchers():Promise.resolve(false);
   dealsState.walletError = '';
   try {
     const rows = await customer.request<{ promotionCode: string }[]>('/commerce/saved-vouchers');
     const catalog = verifiesWallet && (__STOREFRONT_DESIGN__ === "v1" || rows.length)
       ? await customer.request<{offers: WalletOffer[]}>('/commerce/voucher-catalog')
       : { offers: [] };
+    await partnerLoad;
     if (epoch === sessionEpoch && sequence === requestSequence) {
       dealsState.offers = new Map(catalog.offers.map(offer => [offer.code, offer]));
       trackExpiry();
@@ -82,6 +129,7 @@ watch(customer.connected, connected => {
   sessionEpoch++;
   dealsState.saved = [];
   dealsState.offers.clear();
+  partnerSeq++;partnerPromise=undefined;dealsState.partnerOffers=[];dealsState.partnerLoading=false;dealsState.partnerError="";
   clearTimeout(expiryTimer);
   dealsState.walletLoading = false;
   dealsState.walletBusy = false;
@@ -122,6 +170,31 @@ async function mutateSavedVoucher(raw: string, method: 'PUT' | 'DELETE') {
 }
 export const saveVoucher = (code: string) => mutateSavedVoucher(code, 'PUT');
 export const removeSavedVoucher = (code: string) => mutateSavedVoucher(code, 'DELETE');
+
+async function mutatePartnerVoucher(id:string,method:'PUT'|'DELETE'){
+  if(!isV1||!customer.connected.value||dealsState.walletBusy||!id||id.startsWith('archived:'))return false;
+  const epoch=sessionEpoch;
+  dealsState.walletBusy=true;dealsState.mutationError="";
+  try{
+    await customer.request('/commerce/saved-partner-vouchers/'+encodeURIComponent(id),method);
+    if(epoch!==sessionEpoch)return false;
+    const row=dealsState.partnerOffers.find(p=>p.id===id);
+    if(row)row.saved=method==='PUT';
+    await loadPartnerVouchers(true);
+    return epoch===sessionEpoch;
+  }catch(e){
+    if(epoch!==sessionEpoch)return false;
+    const detail=e as {status?:number;customerMessage?:string};
+    dealsState.mutationError=detail.customerMessage??"";
+    if(detail.status===undefined||detail.status>=500){
+      if(await loadPartnerVouchers(true)&&epoch===sessionEpoch)
+        return Boolean(dealsState.partnerOffers.find(p=>p.id===id)?.saved)===(method==='PUT');
+    }
+    return false;
+  }finally{if(epoch===sessionEpoch)dealsState.walletBusy=false;}
+}
+export const savePartnerVoucher=(id:string)=>mutatePartnerVoucher(id,'PUT');
+export const removePartnerVoucher=(id:string)=>mutatePartnerVoucher(id,'DELETE');
 
 export const hotItems = computed(() => products.filter(p =>
   p.oldPrice != null && p.oldPrice > p.price &&

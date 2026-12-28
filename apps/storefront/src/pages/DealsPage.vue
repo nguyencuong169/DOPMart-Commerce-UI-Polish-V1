@@ -10,12 +10,15 @@ import {
   error,
   saveVoucher as storeVoucher,
   loadSavedVouchers,
+  loadPartnerVouchers,
+  voucherIssue,
 } from "../stores/deals";
 import { useBrowseBasket } from "../composables/useBrowseBasket";
 import EmptyState from "../components/common/EmptyState.vue";
 import ProductGrid from "../components/ProductGrid.vue";
 import VoucherCard, { type VoucherItem } from "../components/deals/VoucherCard.vue";
 import { ArrowDown, ArrowRight, Check, Gift, Ticket, ShoppingCart } from "@lucide/vue";
+import PartnerVoucherOffers from "../components/deals/PartnerVoucherOffers.vue";
 import DealsFilter from "../components/deals/DealsFilter.vue";
 import snackArtwork from "../assets/banner/premium-snack.webp";
 import snackCompact from "../assets/banner/compact/premium-snack-mobile.webp";
@@ -54,6 +57,7 @@ type StageVoucher = {
   accountLimit?:number;
 };
 const vouchers = ref<(VoucherItem & { endsAt?: string | null })[]>([]);
+const eligibleDopVouchers=computed(()=>vouchers.value.filter(v=>!voucherIssue(v.code)));
 const stageVouchers = ref<StageVoucher[]>([]);
 const showAllVouchers = ref(false);
 const visibleStageVouchers = computed(() => showAllVouchers.value
@@ -137,10 +141,13 @@ async function loadVouchers(silent = false) {
         { code: string; kind: string; value: number; minimum: number; endsAt?: string | null; dailyAccountLimited?:boolean; accountLimit?:number }[]
       >("/promotions");
     if (sequence !== voucherLoadSequence) return;
+    void loadPartnerVouchers();
     vouchers.value = rows.map((p) => ({
       code: p.code,
       endsAt: p.endsAt,
       title: p.code,
+      issuer:"DOP Mart",
+      expiry:p.endsAt?"Đến "+formatVoucherDate(p.endsAt):undefined,
       desc: `${p.kind === "percent" ? "Giảm " + p.value + "%" : p.kind === "shipping" ? "Giảm phí giao tối đa " + formatMoney(p.value) : "Giảm " + formatMoney(p.value)} ·\u00a0Đơn\u00a0từ\u00a0${formatMoney(p.minimum)}`,
       amount: p.kind === "percent" ? 0 : p.value,
       benefit: p.kind === "percent" ? p.value + "%" : formatMoney(p.value),
@@ -483,7 +490,7 @@ function pick(id: string) {
             <div>
               <span class="v1-deals-mobile-kicker" aria-hidden="true">KHO MÃ</span>
               <h2 class="coupon-strip-title" id="deals-vouchers-heading" tabindex="-1">
-                Mã ưu đãi
+                Mã ưu đãi DOP Mart
               </h2>
               <p class="coupon-strip-desc">Lưu mã để sử dụng khi thanh toán.</p>
             </div>
@@ -510,9 +517,9 @@ function pick(id: string) {
             action-label="Thử lại"
             @action="loadVouchers"
           />
-          <div v-else-if="vouchers.length" class="voucher-strip" role="region" :aria-label="'Danh sách ' + vouchers.length + ' mã ưu đãi'">
+          <div v-else-if="eligibleDopVouchers.length" class="voucher-strip" role="region" :aria-label="'Danh sách ' + eligibleDopVouchers.length + ' mã ưu đãi'">
             <VoucherCard
-              v-for="v in vouchers"
+              v-for="v in eligibleDopVouchers"
               :key="v.code"
               :v="v"
               :is-saved="dealsState.saved.includes(v.code)"
@@ -524,6 +531,7 @@ function pick(id: string) {
           <div v-else class="coupon-strip-empty">
             <p>Hiện chưa có voucher.</p><a href="#deals-hot-shelf" class="purchase-text-link">Xem sản phẩm giảm giá</a>
           </div>
+          <PartnerVoucherOffers />
         </div>
       </div>
     </section>

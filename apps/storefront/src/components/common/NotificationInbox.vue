@@ -5,7 +5,7 @@ import { useHeaderPopover } from '../../../../use-header-popover';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { connected, request, subscribeCustomerNotifications } from '../../services/customer';
 import { isPrepaidFinancialNotice, prepaidNoticeLines, prepaidNoticeParts } from '../../../../prepaid-commerce';
-import { classifiedDestination, notificationDestination, prepaidDestination, sellerOrderNotificationId } from '../../utils/notificationDestination';
+import { classifiedDestination, notificationDestination, prepaidDestination, sellerOrderNotificationId, voucherWalletDestination } from '../../utils/notificationDestination';
 
 const props = defineProps<{ expandedPage?: boolean }>();
 const v2 = __STOREFRONT_DESIGN__ !== 'v1';
@@ -324,6 +324,8 @@ function visit(event: MouseEvent, notice: Notice, destination: string) {
     window.dispatchEvent(new Event('dop:seller-order-open'));
   } else if ((destination === '/prepaid' || prepaidDestination(destination)) && router.resolve(destination).fullPath === route.fullPath) {
     window.dispatchEvent(new Event('dop:prepaid-notification-open'));
+  } else if (voucherWalletDestination(destination) && router.resolve(destination).fullPath===route.fullPath) {
+    window.dispatchEvent(new Event('dop:voucher-wallet-open'));
   } else if (classifiedDestination(destination) && route.fullPath === destination) {
     window.dispatchEvent(new Event('dop:classified-notification-open'));
   } else void router.push(destination);

@@ -4,6 +4,8 @@ import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { ArrowRight, Check, Clock3, Minus, Plus, Search, ShoppingCart, Store, UserRound, SlidersHorizontal } from '@lucide/vue';
 import { RouterLink, useRoute } from 'vue-router';
 import { readStageMarketShop, stageMarketLink } from '../utils/stageSellerDiscovery';
+import PartnerVoucherOffers from './deals/PartnerVoucherOffers.vue';
+import {loadPartnerVouchers} from '../stores/deals';
 import DopSelect from './common/DopSelect.vue';
 import ProductArtworkImage from './common/ProductArtworkImage.vue';
 import ProductCard from './ProductCard.vue';
@@ -25,7 +27,7 @@ const mobileCard = ref(__STOREFRONT_DESIGN__ === 'v1' &&
   typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches);
 function syncMobileCard() { mobileCard.value = !!mobileQuery?.matches; }
 function refreshVisibleMarket() {
-  if (!document.hidden) void loadPartnerStores();
+  if (!document.hidden) {void loadPartnerStores();if(__STOREFRONT_DESIGN__==='v1')void loadPartnerVouchers();}
 }
 onMounted(() => {
   active = true;
@@ -49,7 +51,7 @@ onUnmounted(() => {
 const boothFilter = ref<'all' | 'open' | 'closed'>('all');
 const shopQuery = ref('');
 const route = useRoute();
-const requestedShop = computed(() => __STOREFRONT_DESIGN__ === 'v3' && route.name === 'stage-community'
+const requestedShop = computed(() => (__STOREFRONT_DESIGN__ === 'v3' && route.name === 'stage-community'||__STOREFRONT_DESIGN__==='v1'&&route.name==='partner-market')
   ? readStageMarketShop(route.query.shop)
   : '');
 
@@ -235,7 +237,7 @@ async function quickAddDish(store: PartnerStorePublic, product: Product) {
         <div :class="stage ? 'market-content v2-office-wrap' : undefined">
         <h2 v-if="stage" class="commerce27-sr-only">Danh sách gian hàng</h2>
         <div v-if="requestedShop" class="v2-seller-market-return">
-          <RouterLink :to="stageMarketLink()">Mọi gian hàng <ArrowRight :size="16" aria-hidden="true" /></RouterLink>
+          <RouterLink  :to="v1?{name:'partner-market'}:stageMarketLink()">Mọi gian hàng <ArrowRight :size="16" aria-hidden="true" /></RouterLink>
         </div>
         <p v-if="partnerStores.length && !requestedShop && (!v3 || boothFilter !== 'all' || searchTerms.length)"
           class="market-results" role="status">{{ filteredBooths.length }} / {{ partnerStores.length }} gian hàng</p>
@@ -297,6 +299,7 @@ async function quickAddDish(store: PartnerStorePublic, product: Product) {
               <p v-if="!st.isOpenNow" class="pm1-note" role="status">
                 {{ st.availability === 'outside_hours' ? `Nhận đơn trong khung giờ ${st.dailyHours} (giờ Việt Nam). Bạn vẫn xem trước được kệ.` : 'Gian hàng đang tạm nghỉ nhận đơn mới.' }}
               </p>
+              <PartnerVoucherOffers v-if="st.voucherEligible!==false" :store-id="st.id" />
               <p v-if="hasMorePreviewProducts(st)" class="market-preview-label">Xem trước {{ visiblePreviewProducts(st).length }} / {{ st.activeProductCount }} món</p>
               <div v-if="st.previewProducts.length" class="pm1-cards product-grid">
                 <ProductCard

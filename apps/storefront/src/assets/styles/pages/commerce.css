@@ -4614,7 +4614,13 @@ html[data-storefront-design="v1"] :is(#orders-view, #account-view) .customer26-o
     margin:10px 0 0 auto;
     display:flex;
   }
-  #checkout-view.checkout-v1 .checkout-v1-vouchers .market-seller-voucher-slot {
+  #checkout-view.checkout-v1 .checkout-v1-vouchers div.market-seller-voucher-slot {
+    width:100%;
+    max-width:100%;
+    min-height:44px;
+    justify-self:stretch;
+  }
+  #checkout-view.checkout-v1 .checkout-v1-vouchers button.market-seller-voucher-slot {
     width:auto;
     max-width:100%;
     min-height:44px;

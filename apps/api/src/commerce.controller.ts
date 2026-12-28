@@ -1,3 +1,4 @@
+import { availableWalletCount, partnerVoucherCatalog, partnerVoucherCards, partnerWalletInclude } from './partner-voucher-catalog';
 import { guestExpiryMinutes } from './guest-expiry-policy';
 import { releaseReservedInventory, restoreOrderComboQuota } from './order-stock-release';
 import { customerRebuySummary } from './customer-rebuy-summary';
@@ -114,8 +115,8 @@ function int(v: unknown, min = 0, max = 100000000) {
 }
 type CheckoutPromotion = NonNullable<Parameters<typeof quote>[1]> & {code:string; quantityLimit:number; dailyAccountGroup?:string|null; accountLimit?:number};
 const voucherCurrency = new Intl.NumberFormat("vi-VN");
-function voucherError(code: string, message: string, exhausted = false): never {
-  const detail = { code, message };
+function voucherError(code: string, message: string, exhausted = false, sellerStoreId?:string): never {
+  const detail = { code, message, ...(sellerStoreId?{sellerStoreId}:{}) };
   if (exhausted) throw new ConflictException(detail);
   throw new BadRequestException(detail);
 }
@@ -234,7 +235,7 @@ async function checkoutBySeller(db: Prisma.TransactionClient, plan: SellerPlan, 
     throw new BadRequestException('Danh sách voucher gian hàng không hợp lệ.');
   const codes = new Map<string,string>(Object.entries(rawCodes ?? {}).map(([id, value]) => [id, str(value, 80).toUpperCase()]));
   for (const id of codes.keys()) {
-    if (!buckets.some(b => b.partnerStoreId === id && b.managedBySeller)) voucherError("VOUCHER_SCOPE", "Voucher không thuộc gian hàng trong phần đang thanh toán.");
+    if (!buckets.some(b => b.partnerStoreId === id && b.managedBySeller)) voucherError("VOUCHER_SCOPE", "Voucher không thuộc gian hàng trong phần đang thanh toán.",false,id);
   }
   if (promotion && !dopSubtotal) voucherError("VOUCHER_SCOPE", "Voucher DOP Mart chỉ áp dụng cho món DOP Mart.");
   const dopTotals = await checkoutTotals(db,dopSubtotal,voucherEligibleSubtotal,promotion,customerId,voucherAt);
@@ -249,21 +250,25 @@ async function checkoutBySeller(db: Prisma.TransactionClient, plan: SellerPlan, 
       const partnerVoucher = await db.partnerVoucher.findUnique({
         where: { partnerStoreId_code: { partnerStoreId: bucket.partnerStoreId, code } },
       });
-      if (!partnerVoucher) voucherError('VOUCHER_NOT_FOUND', 'Không tìm thấy voucher của ' + bucket.sellerName + '.');
-      assertVoucherActive(partnerVoucher,voucherAt);
+      const reject=(code:string,message:string,conflict=false):never=>voucherError(code,message,conflict,bucket.partnerStoreId!);
+      if(!partnerVoucher)throw reject('VOUCHER_NOT_FOUND','Không tìm thấy voucher của '+bucket.sellerName+'.');
+      if(!partnerVoucher.active)reject('VOUCHER_PAUSED','Voucher của '+bucket.sellerName+' đang tạm dừng.');
+      if(partnerVoucher.startsAt&&partnerVoucher.startsAt>voucherAt)reject('VOUCHER_NOT_STARTED','Voucher của '+bucket.sellerName+' chưa đến thời gian sử dụng.');
+      if(partnerVoucher.endsAt&&partnerVoucher.endsAt<=voucherAt)reject('VOUCHER_EXPIRED','Voucher của '+bucket.sellerName+' đã hết hạn.');
       if(partnerVoucher.accountLimit && await db.sellerOrder.count({where:{...sellerVoucherUsesWhere(bucket.partnerStoreId),voucherCode:code,order:{customerId}}})>=partnerVoucher.accountLimit)
-        voucherError('VOUCHER_ACCOUNT_LIMIT','Bạn đã dùng hết lượt voucher của '+bucket.sellerName+'.',true);
+        reject('VOUCHER_ACCOUNT_LIMIT','Bạn đã dùng hết lượt voucher của '+bucket.sellerName+'.',true);
       if (partnerVoucher.quantityLimit && await db.sellerOrder.count({
         where: { ...sellerVoucherUsesWhere(bucket.partnerStoreId), voucherCode: code },
-      }) >= partnerVoucher.quantityLimit) voucherError('VOUCHER_EXHAUSTED', 'Voucher của ' + bucket.sellerName + ' đã hết lượt.', true);
+      }) >= partnerVoucher.quantityLimit) reject('VOUCHER_EXHAUSTED', 'Voucher của ' + bucket.sellerName + ' đã hết lượt.', true);
       try { values = quote(eligible, partnerVoucher,voucherAt); values.subtotal=bucket.subtotal; values.total=bucket.subtotal+values.shippingFee-values.discount; }
       catch (error) {
         if (error instanceof VoucherMinimumError) throw new BadRequestException({
           code: "VOUCHER_MINIMUM_NOT_MET",
+          sellerStoreId:bucket.partnerStoreId,
           minimumSubtotal: error.minimum, eligibleSubtotal: error.subtotal, shortfall: error.shortfall,
           message: 'Voucher của ' + bucket.sellerName + ' yêu cầu mua từ ' + voucherCurrency.format(error.minimum) + 'đ; còn thiếu ' + voucherCurrency.format(error.shortfall) + 'đ món lẻ nguyên giá tại quầy này.',
         });
-        voucherError("VOUCHER_NO_BENEFIT", 'Voucher của ' + bucket.sellerName + ' không giảm tiền cho đơn này.');
+        reject("VOUCHER_NO_BENEFIT", 'Voucher của ' + bucket.sellerName + ' không giảm tiền cho đơn này.');
       }
     }
     specs.push({ ...bucket, shippingFee: values.shippingFee, discount: values.discount, total: values.total, voucherCode: code });
@@ -620,9 +625,7 @@ export class CommerceController {
         const [card]=await voucherAvailability(tx,customerId,[promotion],now);
         if(["paused","scheduled","expired"].includes(card.status))throw new NotFoundException({code:"VOUCHER_UNAVAILABLE",message:"Mã ưu đãi không còn khả dụng."});
         if(card.status!=='available')throw new ConflictException({code:"VOUCHER_UNAVAILABLE",message:"Mã ưu đãi không còn khả dụng."});
-        const saved=await tx.savedVoucher.findMany({where:{customerId},include:{promotion:true}});
-        const wallet=await voucherAvailability(tx,customerId,saved.map(row=>row.promotion),now);
-        if(wallet.filter(p=>p.status==='available'||p.status==='daily-limit').length>=30)
+        if(await availableWalletCount(tx,customerId,now)>=30)
           throw new ConflictException({code:"VOUCHER_WALLET_LIMIT",message:"Kho mã đã đủ 30 voucher. Bỏ lưu một mã khả dụng để lưu mã mới."});
         await tx.savedVoucher.createMany({data:{customerId,promotionCode},skipDuplicates:true});
         return {ok:true};
@@ -640,6 +643,33 @@ export class CommerceController {
     if (!promotionCode || promotionCode.length > 50) throw new BadRequestException("Invalid voucher");
     await this.db.savedVoucher.deleteMany({ where: { customerId, promotionCode } });
     return { ok: true };
+  }
+  @Get("partner-voucher-catalog") async partnerVoucherCatalog(@Headers("authorization") h?: string) {
+    const customerId=h?await this.customer(h):null;
+    return this.db.$transaction(tx=>partnerVoucherCatalog(tx,customerId,new Date()),{isolationLevel:"RepeatableRead"});
+  }
+  @Put("saved-partner-vouchers/:id") async savePartnerVoucher(@Headers("authorization") h:string,@Param("id") raw:string){
+    const customerId=await this.customer(h),partnerVoucherId=str(raw,200);
+    for(let attempt=0;attempt<4;attempt++){
+      try{return await this.db.$transaction(async tx=>{
+        if(await tx.savedPartnerVoucher.findUnique({where:{customerId_partnerVoucherId:{customerId,partnerVoucherId}}}))return {ok:true};
+        const voucher=await tx.partnerVoucher.findUnique({where:{id:partnerVoucherId},include:partnerWalletInclude});
+        if(!voucher)throw new NotFoundException("Không tìm thấy voucher gian hàng.");
+        const now=new Date(),[card]=await partnerVoucherCards(tx,[voucher],customerId,new Set(),now);
+        if(card.status!=='available')throw new ConflictException({code:"VOUCHER_UNAVAILABLE",message:"Voucher gian hàng không còn khả dụng."});
+        if(await availableWalletCount(tx,customerId,now)>=30)
+          throw new ConflictException({code:"VOUCHER_WALLET_LIMIT",message:"Kho đã đủ 30 voucher khả dụng. Bỏ lưu một mã để lưu mã mới."});
+        await tx.savedPartnerVoucher.createMany({data:{customerId,partnerVoucherId},skipDuplicates:true});
+        return {ok:true};
+      },{isolationLevel:"Serializable"});}
+      catch(e){if((e as {code?:string})?.code!=='P2034')throw e;if(attempt===3)throw new ConflictException("Kho mã vừa thay đổi. Hãy thử lại.");}
+    }
+    throw new ConflictException("Kho mã vừa thay đổi. Hãy thử lại.");
+  }
+  @Delete("saved-partner-vouchers/:id") async removeSavedPartnerVoucher(@Headers("authorization") h:string,@Param("id") raw:string){
+    const customerId=await this.customer(h),partnerVoucherId=str(raw,200);
+    await this.db.savedPartnerVoucher.deleteMany({where:{customerId,partnerVoucherId}});
+    return {ok:true};
   }
   @Post("quote") async preview(
     @Headers("authorization") h: string,

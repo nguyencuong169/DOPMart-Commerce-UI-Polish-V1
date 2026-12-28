@@ -97,6 +97,7 @@ model Customer {
   addresses CustomerAddress[]
   wishlist WishlistItem[]
   savedVouchers SavedVoucher[]
+  savedPartnerVouchers SavedPartnerVoucher[]
   notifications CustomerNotification[]
   notificationPreference CustomerNotificationPreference?
   ownedGroupOrders GroupOrder[] @relation("GroupOrderOwner")
@@ -223,6 +224,7 @@ model PartnerVoucher {
   active Boolean @default(false)
   startsAt DateTime?
   endsAt DateTime?
+  savedBy SavedPartnerVoucher[]
   @@unique([partnerStoreId, code])
 }
 
@@ -249,6 +251,16 @@ model SavedVoucher {
   promotion Promotion @relation(fields: [promotionCode], references: [code], onDelete: Cascade)
   @@id([customerId, promotionCode])
   @@index([promotionCode])
+}
+
+model SavedPartnerVoucher {
+  customerId String
+  partnerVoucherId String
+  savedAt DateTime @default(now())
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  voucher PartnerVoucher @relation(fields: [partnerVoucherId], references: [id], onDelete: Cascade)
+  @@id([customerId, partnerVoucherId])
+  @@index([partnerVoucherId])
 }
 
 model Combo {

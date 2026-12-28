@@ -49,3 +49,9 @@ it('opens an exact prepaid target with an explicit version without relaxing noti
     expect(prepaidPageDestination(url)).toBeNull();
   }
 });
+
+it('voucher reminders open only the exact issuer-qualified wallet target',()=>{
+ expect(notificationDestination('/account?tab=vouchers')).toBe('/account?tab=vouchers');
+ expect(notificationDestination('/account?tab=vouchers&partnerVoucher=voucher-a')).toBe('/account?tab=vouchers&partnerVoucher=voucher-a');
+ for(const url of ['/account?tab=vouchers&partnerVoucher=','/account?tab=vouchers&partnerVoucher=x&redirect=https://example.com','/account?tab=vouchers&partnerVoucher=a%2Fb','/account?tab=vouchers&partnerVoucher=a\n'])expect(notificationDestination(url)).toBeNull();
+});

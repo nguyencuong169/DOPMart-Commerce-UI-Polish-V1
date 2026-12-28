@@ -14,6 +14,8 @@ import GroupStudioShell from "../components/common/GroupStudioShell.vue";
 import GroupMemberAllocations from "../components/common/GroupMemberAllocations.vue";
 import GroupReadyDialog from "../components/common/GroupReadyDialog.vue";
 import OrderTracking from "../components/common/OrderTracking.vue";
+import PartnerVoucherChooser from "../components/deals/PartnerVoucherChooser.vue";
+import {loadSavedVouchers} from "../stores/deals";
 import * as customer from "../services/customer";
 import { shoppingReturn } from "../stores/shoppingJourney";
 import { actions, reloadRemoteCart } from "../runtime/storefront";
@@ -42,6 +44,7 @@ const voucherMode=ref<"auto"|"manual"|"none">("auto");
 function editVoucher(){ voucherMode.value = voucher.value.trim() ? "manual" : "none"; }
 function autoVoucher(){ voucherMode.value="auto"; voucher.value=""; }
 function removeVoucher(){ voucherMode.value="none"; voucher.value=""; }
+const partnerVoucherError=ref<{storeId:string;message:string}|null>(null);
 const partnerVoucherInput = ref<Record<string,string>>(Object.create(null));
 let reviewedVoucherPayload: { code?: string; sellerVoucherCodes?: Record<string,string> } = {};
 
@@ -553,7 +556,7 @@ watch(()=>group.value?.items,()=>{
 async function previewQuote(){
   if(!group.value||!group.value.isOwner||group.value.status!=="LOCKED"||busy.value||!synchronized.value||group.value.checkoutInProgress)return;
   if(!validateDelivery()||quote.value)return;
-  busy.value=true;failure.value="";quote.value=null;
+  busy.value=true;failure.value="";quote.value=null;partnerVoucherError.value=null;
   try{
     const room = group.value, groupId = room.id, session = customer.sessionRevision();
     const sellerVoucherCodes = selectedSellerVoucherCodes(voucherGroups.value.map(seller=>seller.storeId),partnerVoucherInput.value);
@@ -580,7 +583,11 @@ async function previewQuote(){
     quote.value = result;
     if(v1Review.value&&result.subtotal!==groupTotal.value) await loadGroup(true);
   }
-  catch(e){failure.value=(e as {customerMessage?:string})?.customerMessage || "Chưa xác nhận được giá hoặc tồn kho. Kiểm tra sản phẩm trong nhóm.";}
+  catch(e){const error=e as {customerMessage?:string;sellerStoreId?:string;reason?:string};
+    failure.value=error.customerMessage||"Chưa xác nhận được giá hoặc tồn kho. Kiểm tra sản phẩm trong nhóm.";
+    if(error.sellerStoreId)partnerVoucherError.value={storeId:error.sellerStoreId,message:failure.value};
+    if(error.reason?.startsWith("VOUCHER_"))void loadSavedVouchers();
+  }
   finally{busy.value=false;}
   if(reviewInline.value&&quote.value)await nextTick(()=>reviewHeading.value?.focus());
   else if(reviewInline.value&&failure.value)await nextTick(()=>document.querySelector<HTMLElement>(".gs-delivery-error")?.focus());
@@ -597,7 +604,12 @@ async function checkout(){
   try{
     await customer.request<customer.ServerOrder>("/commerce/group-orders/"+group.value.id+"/checkout","POST",{key:checkoutKey.value,recipient:delivery.value.recipient.trim(),phone:delivery.value.phone.trim(),address:delivery.value.address.trim(),payment:"cod",...reviewedVoucherPayload,expectedTotal:quote.value.total,reviewToken:quote.value.reviewToken});
     await loadGroup();
-  }catch(e){await loadGroup(true);if(String(group.value?.status)!=="ORDERED"){quote.value=null;failure.value=(e as {customerMessage?:string})?.customerMessage || "Chưa xác nhận được kết quả đặt hàng. Hãy kiểm tra lại giá và tồn kho trước khi thử lại.";}}
+  }catch(e){await loadGroup(true);if(String(group.value?.status)!=="ORDERED"){quote.value=null;
+    const error=e as {customerMessage?:string;sellerStoreId?:string;reason?:string};
+    failure.value=error.customerMessage || "Chưa xác nhận được kết quả đặt hàng. Hãy kiểm tra lại giá và tồn kho trước khi thử lại.";
+    if(error.sellerStoreId)partnerVoucherError.value={storeId:error.sellerStoreId,message:failure.value};
+    if(error.reason?.startsWith("VOUCHER_"))void loadSavedVouchers();
+  }}
   finally{busy.value=false;}
   if(stage.value==="order")await nextTick(()=>placedHeading.value?.focus());
   else if(reviewInline.value&&failure.value)await nextTick(()=>document.querySelector<HTMLElement>(".gs-delivery-error")?.focus());
@@ -621,7 +633,7 @@ onMounted(()=>{void loadGroup();ticker=window.setInterval(()=>{if(document.visib
 function refreshVisible(){if(document.visibilityState==="visible"){now.value=Date.now();void loadGroup(true);if(!realtime.value)startStream();}}
 watch([()=>group.value?.id,()=>group.value?.isMember,customer.connected],()=>startStream());
 onMounted(()=>{heartbeatTimer=window.setInterval(()=>{if(streamAbort&&Date.now()-lastEvent>35000){startStream();void loadGroup(true);}},5000);});
-watch(code,()=>{stopStream();unresolvedMutation=null;group.value=null;quote.value=null;savedAddresses.value=[];addressId.value='';deliveryErrors.value={};delivery.value={recipient:"",phone:"",address:""};voucher.value="";voucherMode.value="auto";partnerVoucherInput.value=Object.create(null);reviewedVoucherPayload={};readyConfirm.value=false;inviteOpen.value=false;showCart.value=false;synchronized.value=false;checkoutKey.value=createId();void loadGroup();});
+watch(code,()=>{stopStream();unresolvedMutation=null;group.value=null;quote.value=null;savedAddresses.value=[];addressId.value='';deliveryErrors.value={};delivery.value={recipient:"",phone:"",address:""};voucher.value="";voucherMode.value="auto";partnerVoucherInput.value=Object.create(null);partnerVoucherError.value=null;reviewedVoucherPayload={};readyConfirm.value=false;inviteOpen.value=false;showCart.value=false;synchronized.value=false;checkoutKey.value=createId();void loadGroup();});
 onMounted(()=>{document.addEventListener("visibilitychange",refreshVisible);window.addEventListener("online",refreshVisible);});
 onUnmounted(()=>{disposed=true;reviewListObserver?.disconnect();stopStream();setGroupPageStreamOwner(null);if(heartbeatTimer!==undefined)clearInterval(heartbeatTimer);document.removeEventListener("visibilitychange",refreshVisible);window.removeEventListener("online",refreshVisible);if(ticker)clearInterval(ticker);if(poller)clearInterval(poller);});
 </script>
@@ -879,9 +891,15 @@ onUnmounted(()=>{disposed=true;reviewListObserver?.disconnect();stopStream();set
                   <button v-if="!quote && voucherMode!=='auto'" type="button" class="gs-link" @click="autoVoucher">Tự động chọn mã tốt nhất</button>
                   <button v-if="!quote && (voucher || voucherMode==='auto')" type="button" class="gs-link" @click="removeVoucher">Không dùng voucher</button>
                 </div>
-                <label v-for="seller in voucherGroups" :key="seller.storeId!">Voucher · {{ seller.name }}
-                  <input v-model="partnerVoucherInput[seller.storeId!]" :readonly="!!quote" class="gs-input" maxlength="50" placeholder="Không bắt buộc"/>
-                </label>
+                <div v-for="seller in voucherGroups" :key="seller.storeId!">
+                  <label>Voucher · {{ seller.name }}
+                    <input v-model="partnerVoucherInput[seller.storeId!]" :readonly="!!quote" class="gs-input" maxlength="50" placeholder="Không bắt buộc"/>
+                  </label>
+                  <PartnerVoucherChooser v-if="v1Review" :store-id="seller.storeId!" :code="partnerVoucherInput[seller.storeId!]"
+                    :disabled="!!quote||busy" :error="partnerVoucherError?.storeId===seller.storeId?partnerVoucherError?.message:undefined"
+                    @pick="partnerVoucherInput[seller.storeId!]=$event;partnerVoucherError=null"
+                    @clear="partnerVoucherInput[seller.storeId!]='';partnerVoucherError=null" />
+                </div>
               </details>
               <div class="gs-checkout-wide gs-checkout-edit">
                 <button v-if="quote" type="button" class="gs-link" @click="editDelivery">Sửa thông tin nhận hàng / voucher</button>
