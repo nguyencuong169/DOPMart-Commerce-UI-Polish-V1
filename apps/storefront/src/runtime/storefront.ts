@@ -1,6 +1,6 @@
 import { notify, type FeedbackTone, type FeedbackAction } from '../stores/feedback';
 import { cartErrorMessage } from '../utils/cartErrors';
-import { checkoutDraft, clearCheckoutDraft } from '../stores/checkoutDraft';
+import { checkoutDraft, clearCheckoutDraft, restoreVoucherSelection } from '../stores/checkoutDraft';
 import { commerce, checkoutState, wishlistPending } from '../stores/commerce';
 import { catalog, products, loadProducts, resetCatalog } from '../stores/catalog';
 import { auth } from '../stores/auth';
@@ -401,6 +401,7 @@ export function initializeStorefront(){
     });
   }
 }
+watch(customer.checkoutOwner,owner=>restoreVoucherSelection(owner),{immediate:true,flush:'sync'});
 watch(customer.connected,(connected,previous)=>{
   resetCartRead();
   wishlistNeedsRead=true;

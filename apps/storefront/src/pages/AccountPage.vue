@@ -200,6 +200,11 @@ const visibleWalletCodes=computed(()=>v1Wallet?(walletIssuer.value==='partner'?[
 const visiblePartnerCodes=computed(()=>v1Wallet&&walletIssuer.value!=='dop'?partnerWalletCodes.value[walletTab.value]:[]);
 const walletCount=(tab:'available'|'used'|'expired')=>
   (walletIssuer.value!=='partner'?walletCodes.value[tab].length:0)+(walletIssuer.value!=='dop'?partnerWalletCodes.value[tab].length:0);
+const walletSourceUnknown=computed(()=>v1Wallet&&(
+  (walletIssuer.value!=='partner'&&!!dealsState.walletError)||
+  (walletIssuer.value!=='dop'&&!!dealsState.partnerError)));
+const walletSourceLoading=computed(()=>dealsState.walletLoading||
+  (v1Wallet&&walletIssuer.value!=='dop'&&dealsState.partnerLoading));
 const walletRows=computed(()=>[
   ...visibleWalletCodes.value.map(code=>({key:'dop:'+code,code,issuer:'DOP Mart',partner:null as PartnerOffer|null,offer:dealsState.offers.get(code),issue:voucherIssue(code),saved:dealsState.saved.includes(code)})),
   ...visiblePartnerCodes.value.map(p=>({key:'partner:'+p.id,code:p.code,issuer:p.issuerName,partner:p as PartnerOffer|null,offer:p,issue:partnerVoucherIssue(p),saved:!!p.saved})),
@@ -1209,7 +1214,7 @@ const activeOrderArtwork = computed(() => {
             <RouterLink v-if="showPrepaidCards && !v1Wallet" to="/prepaid" class="purchase-btn purchase-btn-outline">
               Thẻ trả trước DOP Mart <ArrowRight :size="16" aria-hidden="true" />
             </RouterLink>
-            <p v-if="dealsState.walletLoading" role="status">Đang tải ưu đãi đã lưu…</p>
+            <p v-if="walletSourceLoading && (!v1Wallet || !walletRows.length)" role="status">Đang tải ưu đãi đã lưu…</p>
             <EmptyState
               v-else-if="dealsState.walletError && !v1Wallet"
               variant="error"
@@ -1224,7 +1229,7 @@ const activeOrderArtwork = computed(() => {
                 <div class="v1-wallet-tabs" role="group" aria-label="Trạng thái voucher">
                   <button v-for="item in walletTabs" :key="item.key" type="button" class="purchase-btn"
                     :class="walletTab===item.key?'purchase-btn-primary':'purchase-btn-outline'" :aria-pressed="walletTab===item.key" @click="walletTab=item.key">
-                    {{ item.label }} ({{ walletCount(item.key) }})
+                    {{ item.label }} ({{ walletSourceUnknown ? "—" : walletCount(item.key) }})
                   </button>
                 </div>
                 <DopSelect class="v1-wallet-issuer" label="Bên phát hành" :show-label="false" :model-value="walletIssuer"
@@ -1232,7 +1237,7 @@ const activeOrderArtwork = computed(() => {
                   @change="walletIssuer=$event as 'all'|'dop'|'partner'" />
               </div>
             <EmptyState
-              v-if="!walletRows.length"
+              v-if="!walletRows.length && !walletSourceUnknown"
               class="purchase-empty"
               icon="voucher"
               heading-level="h3"
@@ -1247,7 +1252,7 @@ const activeOrderArtwork = computed(() => {
                 ></template
               >
             </EmptyState>
-            <div v-else class="customer212-vouchers">
+            <div v-else-if="walletRows.length" class="customer212-vouchers" :aria-busy="v1Wallet&&walletSourceLoading||undefined">
               <article
                 v-for="row in walletRows"
                 :key="row.key" :id="row.partner ? 'partner-voucher-'+row.partner.id : undefined"

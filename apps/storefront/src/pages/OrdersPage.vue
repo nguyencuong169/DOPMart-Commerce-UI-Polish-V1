@@ -42,6 +42,7 @@ import {
   normalizeSearch,
 } from "../stores/catalog";
 import { checkoutDraft, clearCheckoutDraft } from "../stores/checkoutDraft";
+import { voucherWalletChanged } from "../stores/deals";
 import { commerce, checkoutState } from "../stores/commerce";
 import CatalogProductArtwork from "../components/common/CatalogProductArtwork.vue";
 import { actions, reloadRemoteCart, personalCartSession } from "../runtime/storefront";
@@ -109,6 +110,7 @@ async function refreshOrders() {
       : owner !== checkoutOwner.value || (checkoutDraft.attempt?.key ?? pendingCheckout(owner)) !== key)) return;
     if (!v2) finishCheckout(owner, key);
     clearCheckoutDraft();
+    voucherWalletChanged();
     checkoutState.coupon = null;
     recoveryNotice.value = "";
     if (route.name === "orders") await router.replace({

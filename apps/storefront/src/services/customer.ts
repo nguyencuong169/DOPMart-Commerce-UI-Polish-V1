@@ -34,11 +34,44 @@ function clearCustomerSessionState() {
   Object.assign(auth.profile, { name: '', email: '', phone: '', dob: '' });
 }
 
+// V1 tabs share the browser's login. Never let a tab continue with the
+// previous account after another tab changes that login. Reload only on an
+// actual token transition; wallet updates use a separate, non-auth event.
+const v1Session=typeof __STOREFRONT_DESIGN__==='undefined'||__STOREFRONT_DESIGN__==='v1';
+let sessionChanging=false;
+function reconcileSharedSession(): boolean {
+  if (!v1Session || typeof window === 'undefined') return true;
+  if(sessionChanging)return false;
+  let stored:string;
+  try { stored=localStorage.getItem(TOKEN_KEY)||''; } catch { return true; }
+  if(stored===token)return true;
+  sessionChanging=true;
+  authRevision++;
+  token='';
+  connected.value=false;
+  clearCustomerSessionState();
+  restorePromise=null;
+  window.location.reload();
+  return false;
+}
+function removeStoredSession(expected:string) {
+  if(typeof localStorage==='undefined')return;
+  // An older tab's delayed 401/logout must not erase a newer login.
+  if(!v1Session||localStorage.getItem(TOKEN_KEY)===expected)
+    localStorage.removeItem(TOKEN_KEY);
+}
+if(v1Session&&typeof window!=='undefined'){
+  window.addEventListener('storage',event=>{if(event.key===TOKEN_KEY||event.key===null)reconcileSharedSession();});
+  const recheck=()=>{if(reconcileSharedSession())retryMissingProfile();};
+  window.addEventListener('pageshow',recheck);
+  window.addEventListener('focus',recheck);
+  window.addEventListener('online',recheck);
+}
 function expireUnauthorizedSession(sentToken: string) {
-  if (!sentToken || token !== sentToken) return;
+  if (!sentToken || token !== sentToken || !reconcileSharedSession()) return;
   token = '';
   authRevision++;
-  if (typeof localStorage !== 'undefined') localStorage.removeItem(TOKEN_KEY);
+  removeStoredSession(sentToken);
   connected.value = false;
   clearCustomerSessionState();
   restorePromise = null;
@@ -184,6 +217,7 @@ export async function request<T>(path: string, method = 'GET', body?: unknown, s
   const prepaidPath = path === '/commerce/prepaid' || path.startsWith('/commerce/prepaid/');
   const walletPath=path.startsWith('/commerce/saved-vouchers/')||path.startsWith('/commerce/saved-partner-vouchers/');
   const authenticatedPath = path.startsWith('/commerce/') || sellerPath;
+  if(authenticatedPath&&!reconcileSharedSession())throw Error('Session changed');
   // Seller imports and board photos are the only multipart requests; everything else is JSON.
   const fileUpload = (sellerPath || path.startsWith('/commerce/classifieds/')) && body instanceof FormData;
   const { signal: effectiveSignal, cleanup } = withTimeoutSignal(signal, fileUpload ? 60_000 : 30_000);
@@ -199,7 +233,7 @@ export async function request<T>(path: string, method = 'GET', body?: unknown, s
       body: body === undefined ? undefined : fileUpload ? body : JSON.stringify(body),
     });
     effectiveSignal.throwIfAborted();
-    if (authenticatedPath && token !== sentToken) throw Error('Session changed');
+    if (authenticatedPath && (!reconcileSharedSession() || token !== sentToken)) throw Error('Session changed');
     if (!r.ok) {
       if (r.status === 401 && authenticatedPath) expireUnauthorizedSession(sentToken);
       const detail = ((sellerPath || prepaidPath || walletPath) && [400,403,404,409,413,429].includes(r.status)) || r.status === 400 || r.status === 409
@@ -215,7 +249,7 @@ export async function request<T>(path: string, method = 'GET', body?: unknown, s
     }
     const result = await r.json() as T;
     effectiveSignal.throwIfAborted();
-    if (authenticatedPath && token !== sentToken) throw Error('Session changed');
+    if (authenticatedPath && (!reconcileSharedSession() || token !== sentToken)) throw Error('Session changed');
     return result;
   } finally { cleanup(); }
 }
@@ -237,22 +271,25 @@ export async function login(email: string, password: string, name?: string) {
 }
 
 export async function logout() {
+  const sentToken=token;
   try {
     await request('/commerce/logout', 'POST');
   } finally {
-    token = '';
-    authRevision++;
-    if (typeof localStorage !== 'undefined') localStorage.removeItem(TOKEN_KEY);
-    connected.value = false;
-    clearCustomerSessionState();
-    restorePromise = null;
+    if(!v1Session||(token===sentToken&&reconcileSharedSession())){
+      token = '';
+      authRevision++;
+      removeStoredSession(sentToken);
+      connected.value = false;
+      clearCustomerSessionState();
+      restorePromise = null;
+    }
   }
 }
 
 export function subscribeCustomerNotifications(onChange: () => void): () => void {
   return subscribeNotificationEvents(async signal => {
     const sentToken = token;
-    if (!sentToken || !connected.value || signal.aborted) throw Error('Notification session unavailable');
+    if (!sentToken || !connected.value || signal.aborted || !reconcileSharedSession()) throw Error('Notification session unavailable');
     const response = await fetch(base + '/commerce/notifications/events', {
       headers: { Accept: 'text/event-stream', Authorization: 'Bearer ' + sentToken },
       signal,
@@ -261,6 +298,7 @@ export function subscribeCustomerNotifications(onChange: () => void): () => void
       redirect: 'error',
     });
     if (!signal.aborted && response.status === 401) expireUnauthorizedSession(sentToken);
+    if(v1Session&&(!reconcileSharedSession()||token!==sentToken))throw Error('Session changed');
     return response;
   }, onChange);
 }
@@ -270,14 +308,17 @@ export async function streamGroupEvents(
   signal: AbortSignal,
   onEvent: (kind: string) => void,
 ) {
+  if(!reconcileSharedSession())throw Error('Session changed');
+  const sentToken=token;
   const response = await fetch(
     base + '/commerce/group-orders/' + encodeURIComponent(id) + '/events',
     {
-      headers: { Accept: 'text/event-stream', Authorization: 'Bearer ' + token },
+      headers: { Accept: 'text/event-stream', Authorization: 'Bearer ' + sentToken },
       signal,
       cache: 'no-store',
     },
   );
+  if(v1Session&&(!reconcileSharedSession()||token!==sentToken))throw Error('Session changed');
   if (
     !response.ok ||
     !response.body ||

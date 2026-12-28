@@ -36,7 +36,7 @@ import { auth } from "../stores/auth";
 import { pendingCheckout, markCheckout, finishCheckout } from "../utils/pendingCheckout";
 import { findServerOrder, rememberServerOrder } from "../stores/orders";
 import PartnerVoucherChooser from "../components/deals/PartnerVoucherChooser.vue";
-import { usableSavedCodes, voucherIssue, loadSavedVouchers } from "../stores/deals";
+import { usableSavedCodes, voucherIssue, loadSavedVouchers, voucherWalletChanged } from "../stores/deals";
 import { normalizeVoucher } from "../utils/savedVouchers";
 import { commerce, checkoutState } from "../stores/commerce";
 import {
@@ -290,6 +290,7 @@ async function reconcileCheckout(force = needsReconciliation || !!checkoutDraft.
     finishCheckout(owner, key);
     clearCheckoutDraft();
     checkoutState.coupon = null;
+    voucherWalletChanged();
     await router.replace({name: "orders", query: {order: existing.id, ...(existing.status === "cancelled" ? {recovered: "1"} : {created: "1"})}});
   } catch { if (epoch === recoveryEpoch && owner === customer.checkoutOwner.value) recovery.value = "failed"; }
 }
@@ -520,6 +521,22 @@ function changePrepaid(event: Event) {
   selectPrepaid(input.checked);
   input.checked = usePrepaid.value;
 }
+// In a cold offline reload the owner may only become known after the
+// checkout component mounted. Restore the per-tab voucher choices after
+// profile reconciliation, then obtain a fresh quote; never restore totals.
+if(!v2)watch(customer.checkoutOwner,(owner,previous)=>{
+  if(!owner||previous)return;
+  usePrepaid.value=checkoutDraft.usePrepaid===true;
+  reflectingQuote=true;
+  voucherMode.value=usePrepaid.value?'none':checkoutDraft.voucherMode??'auto';
+  voucher.value=voucherMode.value==='manual'?checkoutDraft.voucher??'':'';
+  appliedCode.value=normalizeVoucher(voucher.value);
+  sellerVoucherInput.value=Object.assign(Object.create(null),checkoutDraft.sellerVouchers);
+  reflectingQuote=false;
+  invalidateQuote();
+  void reconcileCheckout();
+  if(selected.value.length&&!voucherDirty.value)void preview();
+});
 watch(
   [signature, personalCartStatus, reviewRequired],
   ([nextSignature], previous) => {
@@ -720,6 +737,7 @@ async function submit() {
     serverQuote.value = null;
     checkoutState.coupon = null;
     clearCheckoutDraft();
+    voucherWalletChanged();
     const fulfilmentCount = sellerCommerce ? order.sellerOrders?.length ?? 0 : 0;
     const cancelled = order.status === "cancelled";
     if (cancelled) actions.showToast("Đơn hàng đã hủy. Không cần thanh toán.", "info");

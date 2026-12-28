@@ -7,22 +7,24 @@ const products=[
 ];
 const offers=stores.map((s,i)=>({id:'voucher-'+i,code,kind:'fixed',value:i?3000:2000,minimum:0,accountLimit:1,startsAt:null,endsAt:null as string|null,status:'available',partnerStoreId:s.id,issuerName:s.name,storeOpen:true,saved:false,ownUses:0}));
 test('V1 partner issuer wallet, shop discovery and targeted checkout recovery',async({page})=>{
- const rows=offers.map(p=>({...p}));let dopSaved=false,expired=false;
+ const rows=offers.map(p=>({...p}));let dopSaved=false,expired=false,walletOffline=false;
  const quotes:any[]=[];
  const cart=products.slice(0,2).map(p=>({productId:p.id,quantity:1,unitId:(p as any).units?.[0]?.id,unitName:p.unit,unitPrice:p.price,availableUnitStock:20,product:p}));
- await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','fixture-partner-wallet'));
- await page.route('**/uploads/products/qa/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="80" height="100"><rect width="80" height="100" fill="#dc2626"/></svg>'}));
- await page.route('**/api/**',async r=>{
+ await page.addInitScript(()=>{if(!sessionStorage.getItem('qa-initial-login')){localStorage.setItem('dop_customer_access_token','fixture-partner-wallet');sessionStorage.setItem('qa-initial-login','1');}});
+ await page.context().route('**/uploads/products/qa/**',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="80" height="100"><rect width="80" height="100" fill="#dc2626"/></svg>'}));
+ await page.context().route('**/api/**',async r=>{
   const path=new URL(r.request().url()).pathname,method=r.request().method();let json:unknown=[];
-  if(path==='/api/commerce/profile')json={id:'qa-customer',name:'QA',email:'qa@example.test'};
+  const other=r.request().headers().authorization==='Bearer fixture-other';
+  if(walletOffline&&['/api/commerce/saved-vouchers','/api/commerce/partner-voucher-catalog'].includes(path))return r.abort('failed');
+  if(path==='/api/commerce/profile')json={id:other?'qa-other':'qa-customer',name:other?'QA khác':'QA',email:'qa@example.test'};
   if(path==='/api/commerce/addresses')json=[{id:'office',recipient:'QA',phone:'0900000000',address:'Bàn QA'}];
   if(path==='/api/products')json=products;
   if(path==='/api/categories')json=[{id:'dry',name:'Đồ khô'}];
   if(path==='/api/partner-stores')json=stores.map((s,i)=>({...s,previewProducts:[products[i+1]]}));
   if(path==='/api/promotions')json=[{code,kind:'fixed',value:1000,minimum:0,accountLimit:1}];
-  if(path==='/api/commerce/saved-vouchers')json=dopSaved?[{promotionCode:code}]:[];
-  if(path==='/api/commerce/voucher-catalog')json={offers:[{code,kind:'fixed',value:1000,minimum:0,status:'available',saved:dopSaved,ownUses:0}]};
-  if(path==='/api/commerce/partner-voucher-catalog')json=rows.map(o=>({...o}));
+  if(path==='/api/commerce/saved-vouchers')json=dopSaved&&!other?[{promotionCode:code}]:[];
+  if(path==='/api/commerce/voucher-catalog')json={offers:[{code,kind:'fixed',value:1000,minimum:0,status:'available',saved:dopSaved&&!other,ownUses:0}]};
+  if(path==='/api/commerce/partner-voucher-catalog')json=rows.map(o=>({...o,saved:!other&&o.saved}));
   if(path==='/api/commerce/saved-vouchers/'+code){dopSaved=method==='PUT';json={ok:true};}
   if(path.startsWith('/api/commerce/saved-partner-vouchers/')){
    const id=path.split('/').at(-1);const offer=rows.find(o=>o.id===id)!;offer.saved=method==='PUT';json={ok:true};
@@ -79,13 +81,18 @@ test('V1 partner issuer wallet, shop discovery and targeted checkout recovery',a
   await cdp.detach();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  }
+ const second=await page.context().newPage();
+ await second.goto('/account?tab=vouchers&ui=v1');
+ await expect(second.getByRole('button',{name:'Khả dụng (0)'})).toBeVisible();
  await page.getByRole('button',{name:'Lưu mã '+code,exact:true}).click();
  await expect(page.getByRole('button',{name:'Đã lưu '+code,exact:true})).toBeDisabled();
  await page.getByRole('button',{name:'Lưu mã '+code+' · Gian hàng A'}).click();
  await expect(page.getByRole('button',{name:'Đã lưu '+code+' · Gian hàng A'})).toBeDisabled();
+ await expect(second.locator('.customer212-voucher').filter({hasText:code})).toHaveCount(2);
  await page.goto('/partner-stores?shop=shop-b&ui=v1');
  await page.getByRole('button',{name:'Lưu mã '+code+' · Gian hàng B'}).click();
  await expect(page.getByRole('button',{name:'Đã lưu '+code+' · Gian hàng B'})).toBeDisabled();
+ await expect(second.locator('.customer212-voucher').filter({hasText:code})).toHaveCount(3);
  await page.goto('/account?tab=vouchers&ui=v1');
  await expect(page.locator('.customer212-voucher').filter({hasText:code})).toHaveCount(3);
  await expect(page.getByRole('button',{name:'Khả dụng (3)'})).toBeVisible();
@@ -114,6 +121,12 @@ test('V1 partner issuer wallet, shop discovery and targeted checkout recovery',a
  await page.getByRole('button',{name:/SAME10 · giảm 2.000đ · Đã lưu/}).click();
  await expect(page.getByText('Đã áp dụng '+code+' · giảm 2.000đ')).toBeVisible();
  expect(quotes.at(-1).sellerVoucherCodes).toEqual({'shop-a':code});
+ const quoteCount=quotes.length;
+ await page.reload();
+ await expect(page.locator('#checkout-voucher')).toHaveValue(code);
+ await expect(page.getByLabel('Voucher · Gian hàng A')).toHaveValue(code);
+ await expect(page.getByText('Đã áp dụng '+code+' · giảm 2.000đ')).toBeVisible();
+ expect(quotes.length).toBeGreaterThan(quoteCount);
  expired=true;rows[0].status='expired';
  // Re-quote the same selection; the error belongs to A, not to DOP.
  await page.getByRole('button',{name:'Bỏ mã gian hàng này'}).click();
@@ -128,4 +141,24 @@ test('V1 partner issuer wallet, shop discovery and targeted checkout recovery',a
  await expect(page.locator('#partner-voucher-voucher-0')).toContainText('Đã hết hạn');
  await expect(page.getByRole('button',{name:'Chọn mã '+code+' · Gian hàng A'})).toHaveCount(0);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ // A cold API failure is not an empty wallet; reconnect retains the true list.
+ walletOffline=true;
+ const third=await page.context().newPage();
+ await third.goto('/account?tab=vouchers&ui=v1');
+ await expect(third.getByText('Chưa tải được mã đã lưu.',{exact:false})).toBeVisible();
+ await expect(third.getByText('Chưa có mã khả dụng',{exact:true})).toHaveCount(0);
+ await expect(third.getByRole('button',{name:'Khả dụng (—)'})).toBeVisible();
+ walletOffline=false;await third.evaluate(()=>window.dispatchEvent(new Event('online')));
+ await expect(third.locator('.customer212-voucher').filter({hasText:code})).toHaveCount(2);
+ // Switching authenticated user in one tab invalidates every old tab and old
+ // session-scoped voucher choices; no wallet details are passed in storage.
+ await third.evaluate(()=>localStorage.setItem('dop_customer_access_token','fixture-other'));
+ await expect(second.getByRole('button',{name:'Khả dụng (0)'})).toBeVisible();
+ await expect(second.locator('.customer212-voucher')).toHaveCount(0);
+ await expect.poll(()=>page.evaluate(()=>localStorage.getItem('dop_customer_access_token'))).toBe('fixture-other');
+ // A newer tab's logout must remove old private data without a manual refresh.
+ await third.evaluate(()=>localStorage.removeItem('dop_customer_access_token'));
+ await expect(second).toHaveURL(/\/login/);
+ await expect(second.locator('.customer212-voucher')).toHaveCount(0);
+ await third.close();await second.close();
 });

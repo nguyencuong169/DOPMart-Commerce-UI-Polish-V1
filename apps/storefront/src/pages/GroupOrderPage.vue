@@ -15,7 +15,7 @@ import GroupMemberAllocations from "../components/common/GroupMemberAllocations.
 import GroupReadyDialog from "../components/common/GroupReadyDialog.vue";
 import OrderTracking from "../components/common/OrderTracking.vue";
 import PartnerVoucherChooser from "../components/deals/PartnerVoucherChooser.vue";
-import {loadSavedVouchers} from "../stores/deals";
+import {loadSavedVouchers,voucherWalletChanged} from "../stores/deals";
 import * as customer from "../services/customer";
 import { shoppingReturn } from "../stores/shoppingJourney";
 import { actions, reloadRemoteCart } from "../runtime/storefront";
@@ -611,7 +611,7 @@ async function checkout(){
     if(error.reason?.startsWith("VOUCHER_"))void loadSavedVouchers();
   }}
   finally{busy.value=false;}
-  if(stage.value==="order")await nextTick(()=>placedHeading.value?.focus());
+  if(stage.value==="order"){if(group.value?.isOwner&&String(group.value?.status)==="ORDERED")voucherWalletChanged();await nextTick(()=>placedHeading.value?.focus());}
   else if(reviewInline.value&&failure.value)await nextTick(()=>document.querySelector<HTMLElement>(".gs-delivery-error")?.focus());
 }
 const reviewListEl = ref<HTMLElement | null>(null);

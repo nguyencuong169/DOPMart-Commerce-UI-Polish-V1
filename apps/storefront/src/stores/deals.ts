@@ -125,8 +125,44 @@ export async function loadSavedVouchers() {
   }
 }
 
+// Broadcast invalidation only (no voucher code, account details or balance).
+// Reads always come from the server of this tab's verified session.
+const walletChangeKey='dopmart.voucher-wallet.changed.v1';
+let refreshQueued=false;
+function drainWalletRefresh(){
+  if(!refreshQueued||!customer.connected.value||dealsState.walletBusy||dealsState.walletLoading)return;
+  refreshQueued=false;
+  // Invalidate any in-flight partner-only read that started before the event.
+  void loadPartnerVouchers(true);
+  void loadSavedVouchers();
+}
+export function refreshVoucherWallet(){
+  if(!isV1||!customer.connected.value)return;
+  refreshQueued=true;drainWalletRefresh();
+}
+function publishWalletChange(){
+  if(!isV1||typeof window==='undefined')return;
+  try{localStorage.setItem(walletChangeKey,Date.now()+':'+Math.random());}catch{/* Focus/reconnect still re-reads. */}
+}
+export function voucherWalletChanged(){
+  if(!isV1||!customer.connected.value)return;
+  publishWalletChange();refreshVoucherWallet();
+}
+if(isV1&&typeof window!=='undefined'){
+  window.addEventListener('storage',event=>{if(event.key===walletChangeKey)refreshVoucherWallet();});
+  const refreshVisibleWallet=()=>{
+    if(document.visibilityState!=='visible')return;
+    // Deals already revalidates its public promotion catalogue on these events.
+    if(/\/(account|cart|checkout|group-order|partner-stores)(?:\/|$)/.test(window.location.pathname))refreshVoucherWallet();
+  };
+  window.addEventListener('focus',refreshVisibleWallet);
+  window.addEventListener('online',refreshVisibleWallet);
+  document.addEventListener('visibilitychange',refreshVisibleWallet);
+  watch(()=>[dealsState.walletBusy,dealsState.walletLoading],drainWalletRefresh,{flush:'post'});
+}
 watch(customer.connected, connected => {
   sessionEpoch++;
+  refreshQueued=false;
   dealsState.saved = [];
   dealsState.offers.clear();
   partnerSeq++;partnerPromise=undefined;dealsState.partnerOffers=[];dealsState.partnerLoading=false;dealsState.partnerError="";
@@ -150,6 +186,7 @@ async function mutateSavedVoucher(raw: string, method: 'PUT' | 'DELETE') {
     dealsState.saved = method === 'DELETE'
       ? dealsState.saved.filter(value => value !== code)
       : [code, ...dealsState.saved.filter(value => value !== code)];
+    publishWalletChange();
     await loadSavedVouchers();
     return epoch === sessionEpoch;
   } catch (error) {
@@ -160,8 +197,11 @@ async function mutateSavedVoucher(raw: string, method: 'PUT' | 'DELETE') {
     if (__STOREFRONT_DESIGN__ === 'v1' && epoch === sessionEpoch && customer.connected.value &&
         (status === undefined || status >= 500)) {
       const confirmed = await loadSavedVouchers();
-      if (confirmed && epoch === sessionEpoch)
-        return method === 'PUT' ? dealsState.saved.includes(code) : !dealsState.saved.includes(code);
+      if (confirmed && epoch === sessionEpoch){
+        const matched=method === 'PUT' ? dealsState.saved.includes(code) : !dealsState.saved.includes(code);
+        if(matched)publishWalletChange();
+        return matched;
+      }
     }
     return false;
   } finally {
@@ -180,6 +220,7 @@ async function mutatePartnerVoucher(id:string,method:'PUT'|'DELETE'){
     if(epoch!==sessionEpoch)return false;
     const row=dealsState.partnerOffers.find(p=>p.id===id);
     if(row)row.saved=method==='PUT';
+    publishWalletChange();
     await loadPartnerVouchers(true);
     return epoch===sessionEpoch;
   }catch(e){
@@ -187,8 +228,11 @@ async function mutatePartnerVoucher(id:string,method:'PUT'|'DELETE'){
     const detail=e as {status?:number;customerMessage?:string};
     dealsState.mutationError=detail.customerMessage??"";
     if(detail.status===undefined||detail.status>=500){
-      if(await loadPartnerVouchers(true)&&epoch===sessionEpoch)
-        return Boolean(dealsState.partnerOffers.find(p=>p.id===id)?.saved)===(method==='PUT');
+      if(await loadPartnerVouchers(true)&&epoch===sessionEpoch){
+        const matched=Boolean(dealsState.partnerOffers.find(p=>p.id===id)?.saved)===(method==='PUT');
+        if(matched)publishWalletChange();
+        return matched;
+      }
     }
     return false;
   }finally{if(epoch===sessionEpoch)dealsState.walletBusy=false;}
