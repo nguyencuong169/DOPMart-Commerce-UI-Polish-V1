@@ -137,6 +137,8 @@ test('V1 cart group entry duration, invalid invite and lost response',async({pag
  await create.click();await expect(page.locator('#toast')).toContainText('Chưa xác nhận được nhóm');
  await page.reload();await expect(entry.getByRole('status')).toContainText('Chưa xác nhận nhóm trước');await expect(selector).toBeDisabled();
  await create.click();await expect(page).toHaveURL(/group-order\/probe-1/);
+ await expect(page.locator('#toast')).toContainText('Đã xác nhận nhóm. Kiểm tra món trong nhóm; món không khả dụng có thể còn ở giỏ cá nhân.');
+ await expect(page.locator('#toast')).not.toContainText('Chưa xác nhận được nhóm');
  expect(created).toHaveLength(2);expect(created[0].body.durationMinutes).toBe(60);expect(created[1].body.durationMinutes).toBe(60);
  expect(created[0].body.key).toBeTruthy();expect(created[1].body.key).toBe(created[0].body.key);expect(created[0].room.id).toBe(created[1].room.id);
 });
@@ -171,6 +173,7 @@ test('homepage group creation can recover lost response from the cart without co
  await expect(entry.getByRole('status')).toContainText('Chưa xác nhận nhóm trước');
  await entry.getByRole('button',{name:'Tạo nhóm',exact:true}).click();
  await expect(page).toHaveURL(/group-order\/home-recovery/);
+ await expect(page.locator('#toast')).toContainText('món không khả dụng có thể còn ở giỏ cá nhân');
  expect(created).toHaveLength(2);
  expect(created[0].body.key).toMatch(/^[0-9a-f-]{36}$/i);
  expect(created[1].body).toEqual(created[0].body);

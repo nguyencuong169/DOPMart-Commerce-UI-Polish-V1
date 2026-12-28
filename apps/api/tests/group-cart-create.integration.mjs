@@ -1,6 +1,6 @@
 // Run only against a disposable, freshly seeded local database and its API.
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, randomBytes, createHash } from 'node:crypto';
 import pg from 'pg';
 
 const database = new URL(process.env.DATABASE_URL);
@@ -28,13 +28,22 @@ async function api(path, method = 'GET', body) {
   return data;
 }
 const set = (product, unitId, quantity) => api('/commerce/cart/' + product, 'PUT', { unitId, quantity });
-const create = () => api(routes, 'POST', { durationMinutes:30 });
+const create = (key) => api(routes, 'POST', { durationMinutes:30, ...(key ? { key } : {}) });
 const cart = () => api('/commerce/cart');
 const lines = (items) => items.map(i => [i.productId, i.unitId, i.quantity])
   .sort((a, b) => String(a[0]).localeCompare(String(b[0])) || String(a[1]).localeCompare(String(b[1])));
 
 await db.connect();
 try {
+  const {rows:[marker]}=await db.query("SELECT current_database() AS name, obj_description(to_regnamespace('public'),'pg_namespace') AS marker");
+  assert.equal(marker.name,database.pathname.slice(1));
+  assert.equal(marker.marker,'DOP Mart disposable demo database');
+  const {rows:[seed]}=await db.query('SELECT id FROM "Customer" LIMIT 1');
+  assert.ok(seed,'use a db:setup QA database');
+  const probe=randomBytes(32).toString('base64url'),hash=createHash('sha256').update(probe).digest('hex');
+  await db.query('INSERT INTO "CustomerSession"(hash,"customerId","expiresAt") VALUES($1,$2,$3)',[hash,seed.id,new Date(Date.now()+60000).toISOString()]);
+  try { token=probe; assert.equal((await api('/commerce/profile')).id,seed.id,'API must point to the marked QA DB'); }
+  finally { token=undefined; await db.query('DELETE FROM "CustomerSession" WHERE hash=$1',[hash]); }
   const credentials = {name:'Nhóm kiểm thử', email:randomUUID() + '@example.test', password:'fixture-' + randomUUID()};
   await api('/customer/register', 'POST', credentials);
   ({ token } = await api('/customer/login', 'POST', credentials));
@@ -43,10 +52,24 @@ try {
 
   await db.query('UPDATE "Product" SET active=false WHERE id=$1', [stale]);
   try {
-    const mixed = await create();
+    const key=randomUUID();
+    const inventoryBefore=(await db.query('SELECT "productId",quantity,"reservedQuantity" FROM "Inventory" WHERE "productId"=ANY($1) ORDER BY "productId"',[[milk,stale]])).rows;
+    const mixed = await create(key);
     assert.equal(mixed.skippedCartLineCount,1);
     assert.deepEqual(lines(mixed.items),[[milk,box,1]]);
     assert.deepEqual(lines(await cart()),[[milk,box,1],[stale,stalePack,1]]);
+    // Replay after a committed response was lost. Even if availability changed, never recopy.
+    await db.query('UPDATE "Product" SET active=true WHERE id=$1', [stale]);
+    try {
+      const replay=await create(key);
+      assert.equal(replay.id,mixed.id);
+      assert.equal(replay.inviteCode,mixed.inviteCode);
+      assert.equal(replay.skippedCartLineCount,undefined,'the historical copy count is unknown, not zero');
+      assert.deepEqual(lines(replay.items),[[milk,box,1]]);
+      assert.deepEqual(lines(await cart()),[[milk,box,1],[stale,stalePack,1]]);
+      assert.deepEqual((await db.query('SELECT "productId",quantity,"reservedQuantity" FROM "Inventory" WHERE "productId"=ANY($1) ORDER BY "productId"',[[milk,stale]])).rows,inventoryBefore);
+      assert.equal((await db.query('SELECT count(*)::int AS n FROM "GroupOrder" WHERE "ownerId"=$1',[mixed.ownerId])).rows[0].n,1);
+    } finally { await db.query('UPDATE "Product" SET active=false WHERE id=$1', [stale]); }
     const group = routes + '/' + mixed.id;
     await api(group+'/ready','POST',{});
     const quote = await api(group+'/quote','POST',{});
@@ -70,8 +93,14 @@ try {
   const {rows:[inventory]} = await db.query('SELECT quantity, "reservedQuantity" FROM "Inventory" WHERE "productId"=$1',[milk]);
   await db.query('UPDATE "Inventory" SET quantity="reservedQuantity"+4 WHERE "productId"=$1',[milk]);
   try {
-    const group = await create();
-    assert.equal(group.skippedCartLineCount,1);
+    const key=randomUUID();
+    const [first,second]=await Promise.all([create(key),create(key)]);
+    assert.equal(first.id,second.id,'concurrent create with the same key returns one room');
+    assert.equal(first.inviteCode,second.inviteCode);
+    assert.equal([first,second].filter(result=>result.skippedCartLineCount===1).length,1);
+    assert.equal([first,second].filter(result=>result.skippedCartLineCount===undefined).length,1);
+    const group=first;
+    assert.deepEqual(lines(second.items),[[milk,box,1]]);
     assert.deepEqual(lines(group.items),[[milk,box,1]]);
     assert.deepEqual(lines(await cart()),[[milk,box,1],[milk,pack,1]]);
     const {rows:[after]} = await db.query('SELECT quantity, "reservedQuantity" FROM "Inventory" WHERE "productId"=$1',[milk]);
@@ -79,7 +108,7 @@ try {
   } finally {
     await db.query('UPDATE "Inventory" SET quantity=$2 WHERE "productId"=$1',[milk,inventory.quantity]);
   }
-  console.log('PASS stale-only invite, mixed cart, full owner cleanup at checkout and aggregate unit availability.');
+  console.log('PASS mixed cart, committed replay/concurrent creation, full owner cleanup at checkout and aggregate unit availability.');
 } finally {
   await db.end();
 }

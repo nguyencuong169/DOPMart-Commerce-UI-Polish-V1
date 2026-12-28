@@ -35,7 +35,10 @@ export const groupStageEntry = '/group-orders';
 export type CreatedGroup = { inviteCode: string; skippedCartLineCount?: number };
 
 export function groupCreateNotice(group: CreatedGroup) {
-  const count = group.skippedCartLineCount ?? 0;
+  const count = group.skippedCartLineCount;
+  // A recovered create returns the existing room, not the original copy count.
+  // Unknown is not zero: don't infer a historic count from either mutable cart.
+  if (count === undefined) return 'Đã xác nhận nhóm. Kiểm tra món trong nhóm; món không khả dụng có thể còn ở giỏ cá nhân.';
   return count > 0 ? `Đã tạo nhóm. ${count} dòng không khả dụng vẫn ở giỏ cá nhân.` : '';
 }
 
