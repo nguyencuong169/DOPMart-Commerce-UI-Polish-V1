@@ -57,7 +57,16 @@ try{
  assert.equal((await call(owner.token,base+'/'+room.id+'/checkout','POST',{...body,expectedTotal:q.total+1})).status,409);
  assert.deepEqual(rows(await ownCart(owner)),beforeCart);assert.deepEqual(rows(await ownCart(guest)),guestCart);
  assert.deepEqual((await db.query('SELECT "productId",quantity,"reservedQuantity" FROM "Inventory" ORDER BY "productId"')).rows,stockBefore);
- const order=await post(owner.token,base+'/'+room.id+'/checkout',body);
+ // Two tabs can submit different keys. A late request may replay the same order.
+ const attempts=await Promise.all([body,{...body,key:randomUUID()}].map(payload=>
+   call(owner.token,base+'/'+room.id+'/checkout','POST',payload)));
+ const accepted=attempts.filter(r=>r.status===201);
+ assert.ok(accepted.length>0 && attempts.every(r=>[201,409].includes(r.status)));
+ const order=accepted[0].body;
+ assert.ok(accepted.every(r=>r.body.id===order.id));
+ const saved=await db.query('SELECT id FROM "Order" WHERE "checkoutKey" LIKE $1',['GROUP:'+room.id+':%']);
+ assert.deepEqual(saved.rows,[{id:order.id}]);
+ console.log('PASS two concurrent checkout keys produce exactly one group order');
  assert.equal(order.total,q.total);
  // Owner personal cart is entirely gone once only, and member's cart is unchanged.
  assert.deepEqual(await ownCart(owner),[]);assert.deepEqual(rows(await ownCart(guest)),guestCart);
@@ -142,4 +151,19 @@ try{
  assert.equal(sellerRow.sellerOrderId,part.id);assert.equal(sellerRow.sellerStoreId,part.partnerStoreId);assert.equal(sellerRow.sellerName,part.sellerName);
  assert.deepEqual(await ownCart(owner),[]);assert.deepEqual(rows(await ownCart(guest)),guestCart);
  console.log('PASS owner cart full atomic cleanup and retry preservation, immutable member/pack/combos/component snapshots, auth/history after delivery, legacy prices + unknown fallback, mixed seller allocation');
+ const expired=await post(owner.token,base,{name:'QA hết hạn',durationMinutes:30});
+ const path=base+'/'+expired.id;
+ await post(guest.token,base+'/join',{inviteCode:expired.inviteCode});
+ await groupSet(guest,expired.id,milk,box,1);
+ const personal=rows(await ownCart(guest));
+ await db.query(`UPDATE "GroupOrder" SET "expiresAt"=now()-interval '1 minute' WHERE id=$1`,[expired.id]);
+ assert.equal((await call(owner.token,path+'/extend','POST',{minutes:15})).status,409);
+ assert.equal((await call(guest.token,path+'/items/'+milk,'PUT',{quantity:2,unitId:box})).status,409);
+ assert.equal((await call(owner.token,path+'/ready','POST',{})).status,409);
+ assert.equal((await call(outsider.token,base+'/join','POST',{inviteCode:expired.inviteCode})).status,409);
+ const closed=await group(owner,expired.id);
+ assert.equal(closed.status,'EXPIRED');
+ assert.ok(!closed.orderId);
+ assert.deepEqual(rows(await ownCart(guest)),personal);
+ console.log('PASS expired room rejects extension, edits, ready and join without changing personal cart');
 }finally{await db.end();}
