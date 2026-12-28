@@ -27,6 +27,8 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/api/products', route => route.fulfill({ json: products }));
   await page.route('**/api/categories', route => route.fulfill({ json: [{ id: 'drinks', name: 'Đồ uống' }] }));
   await page.route('**/api/combos', route => route.fulfill({ json: [] }));
+  await page.route('**/api/promotions', route => route.fulfill({ json: [] }));
+  await page.route('**/api/partner-stores', route => route.fulfill({ json: [] }));
   await page.emulateMedia({ reducedMotion: 'reduce' });
 });
 
@@ -85,9 +87,36 @@ test('group banner follows the first shelf; deals carry the voucher and precede 
   for (const id of shelves.filter(value => value !== 'new-shelf')) {
     expect(at(id)).toBeGreaterThan(at('group-order-banner'));
   }
-  // The voucher spans the break between the red deals and cream combo bands.
+  // The two community experiences are separated by the merchandising shelves.
+  expect(at('home-market-community')).toBeGreaterThan(at('group-order-banner'));
+  expect(at('home-classifieds-community')).toBeGreaterThan(at('home-market-community'));
+  if (at('sale-shelf') >= 0) expect(at('sale-shelf')).toBeGreaterThan(at('home-market-community'));
+  if (at('best-shelf') >= 0) expect(at('home-classifieds-community')).toBeLessThan(at('best-shelf'));
+  // The voucher stays alongside Deals; Combo closes the homepage in a red band.
   if (at('combo-shelf') >= 0 && at('sale-shelf') >= 0) {
     expect(at('home-voucher-break')).toBe(at('sale-shelf') + 1);
-    expect(at('combo-shelf')).toBe(at('home-voucher-break') + 1);
+    expect(at('home-classifieds-community')).toBe(at('home-voucher-break') + 1);
+    expect(at('combo-shelf')).toBe(ids.length - 1);
+  }
+});
+
+
+test('V1 home merchandising and community bands span the same full bleed rail', async ({ page }) => {
+  for (const width of [390, 768, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/?ui=v1');
+    await expect(page.locator('#new-shelf')).toBeVisible();
+    await expect(page.locator('#home-market-community')).toBeVisible();
+    const bounds = await page.locator('#storefront-view').evaluate(el => {
+      const root = el.getBoundingClientRect();
+      return [...el.querySelectorAll(':scope > :is(.commerce-shelf,.home-community,.home-mood,#group-order-banner,#home-voucher-break,.commerce28-home-recent)')]
+        .map(band => ({id:band.id, left: Math.abs(band.getBoundingClientRect().left-root.left), right: Math.abs(band.getBoundingClientRect().right-root.right)}));
+    });
+    expect(bounds.length).toBeGreaterThan(4);
+    for (const band of bounds) {
+      expect(band.left, `${band.id} left inset at ${width}px`).toBeLessThanOrEqual(1);
+      expect(band.right, `${band.id} right inset at ${width}px`).toBeLessThanOrEqual(1);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
 });

@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
-import { ArrowRight, ShoppingCart, UsersRound, Plus } from '@lucide/vue';
+import { Sparkles, CupSoda, Soup, Cookie, Wallet, RefreshCw, ShoppingCart, UsersRound, Plus } from '@lucide/vue';
 import { useBrowseBasket } from '../../composables/useBrowseBasket';
 import { products, refreshProducts, loading, error } from '../../stores/catalog';
 import { personalCartSession, personalCartStatus, refreshGuestCart, reloadRemoteCart } from '../../runtime/storefront';
@@ -13,6 +13,7 @@ import { addMoodPair, moodBudgets, moodIntents, selectMoodPairs, stillMatchesMoo
 import ProductCard from '../ProductCard.vue';
 import DopSelect from '../common/DopSelect.vue';
 
+const emit = defineEmits<{ 'shown-products': [ids: string[]] }>();
 const { lines, route, blocked, target, add, forGroup } = useBrowseBasket();
 const intent = ref<MoodIntent>('pair');
 const budget = ref<MoodBudget>(30000);
@@ -40,16 +41,20 @@ const attemptRoute = computed(() => {
 });
 const displayedGroup = computed(() => attemptBasket.value ? !!attemptBasket.value.code : forGroup.value);
 let alive = true;
-onBeforeUnmount(() => { alive = false; });
+onBeforeUnmount(() => { alive = false; emit('shown-products', []); });
 
 const choices = computed(() => selectMoodPairs(products, lines.value, intent.value, budget.value));
 const selectedPair = computed(() => choices.value.find(p => p.key === selectedKey.value) ?? choices.value[0]);
 const displayed = computed(() => attemptPair.value ?? selectedPair.value);
+// Exclude what the shopper sees, including a review pair, rather than every candidate.
+watch(displayed, pair => emit('shown-products', pair?.items.map(pick => pick.product.id) ?? []), { immediate: true });
 const controlsLocked = computed(() => pending.value || result.value === 'review');
 const canAdd = computed(() => !!selectedPair.value && !controlsLocked.value && result.value === 'idle' &&
   !blocked.value && !customer.busy.value && customer.sessionReady.value && !loading.value && !error.value &&
   (forGroup.value || personalCartStatus.value === 'ready'));
 const budgetOptions = moodBudgets.map(value => ({ value, label: 'Tối đa ' + formatMoney(value) }));
+const intentIcons = { pair: CupSoda, meal: Soup, sweet: Cookie } as const;
+const budgetUsed = computed(() => Math.min(100, ((displayed.value?.total ?? 0) / budget.value) * 100));
 
 function resetResult() {
   result.value = 'idle'; notice.value = ''; attemptPair.value = undefined; attemptBasket.value = undefined;
@@ -135,21 +140,34 @@ async function addPair() {
     <div class="container">
       <div class="mood-stage">
         <div class="mood-intro">
-          <p class="mood-kicker">DOP Mood</p>
-          <h2 id="home-mood-heading">Giờ nghỉ này,<br /> chọn gì ngon?</h2>
-          <p class="mood-sub">Chọn nhu cầu, giới hạn chi tiêu. DOP gợi ý món đang có tại DOP Mart.</p>
+          <p class="mood-kicker"><Sparkles :size="16" aria-hidden="true" /> DOP Mood</p>
+          <h2 id="home-mood-heading">Giờ nghỉ này,<br /> <span>chọn gì ngon?</span></h2>
+          <p class="mood-sub">Bạn chọn mood, DOP phối món vừa túi.</p>
           <div class="mood-intents" role="group" aria-label="Chọn nhu cầu">
             <button v-for="option in moodIntents" :key="option.id" type="button"
               :aria-pressed="intent === option.id" :disabled="controlsLocked"
-              @click="selectIntent(option.id)">{{ option.label }}</button>
+              @click="selectIntent(option.id)">
+              <component :is="intentIcons[option.id]" :size="19" aria-hidden="true" />
+              {{ option.label }}
+            </button>
           </div>
           <div class="mood-budget">
-            <DopSelect :model-value="budget" :options="budgetOptions" label="Ngân sách" :disabled="controlsLocked"
-              @change="selectBudget" />
+            <span class="mood-budget-label" aria-hidden="true"><Wallet :size="17" /> Ngân sách</span>
+            <DopSelect :model-value="budget" :options="budgetOptions" label="Ngân sách" :show-label="false"
+              variant="inverse" :disabled="controlsLocked" @change="selectBudget" />
           </div>
         </div>
 
         <div class="mood-pair" :aria-busy="loading || pending">
+          <div class="mood-pair-head">
+            <div class="mood-pair-label">
+              <span>Gợi ý theo lựa chọn</span>
+              <strong>Bộ đôi hợp mood</strong>
+            </div>
+            <button type="button" class="mood-swap" :disabled="controlsLocked || choices.length < 2" @click="swap">
+              <RefreshCw :size="16" aria-hidden="true" /> Đổi món
+            </button>
+          </div>
           <template v-if="displayed">
             <template v-for="(pick, i) in displayed.items" :key="pick.product.id">
               <span v-if="i" class="mood-plus" aria-hidden="true"><Plus :size="16" /></span>
@@ -170,16 +188,20 @@ async function addPair() {
           </span>
           <span class="mood-total-label">{{ displayed ? '2 món · tạm tính' : 'Chưa chọn món' }}</span>
           <strong class="mood-total">{{ displayed ? formatMoney(displayed.total) : '—' }}</strong>
-          <span v-if="displayed" class="mood-remaining">Còn {{ formatMoney(budget - displayed.total) }} trong ngân sách</span>
+          <div v-if="displayed" class="mood-allowance">
+            <div class="mood-meter" role="progressbar" aria-label="Ngân sách tạm tính"
+              :aria-valuemin="0" :aria-valuemax="budget" :aria-valuenow="displayed.total"
+              :aria-valuetext="formatMoney(displayed.total) + ' / ' + formatMoney(budget)">
+              <span :style="{ inlineSize: budgetUsed + '%' }"></span>
+            </div>
+            <span class="mood-remaining">Còn <b>{{ formatMoney(budget - displayed.total) }}</b> trong ngân sách</span>
+          </div>
           <div class="mood-actions">
             <RouterLink v-if="result !== 'idle' && attemptRoute" :to="attemptRoute" class="mood-add">
               <ShoppingCart :size="17" aria-hidden="true" /> {{ result === 'added' ? 'Mở giỏ' : 'Kiểm tra giỏ' }}
             </RouterLink>
             <button v-else-if="result === 'idle'" type="button" class="mood-add" :disabled="!canAdd" @click="addPair">
               <ShoppingCart :size="17" aria-hidden="true" /> {{ pending ? 'Đang thêm…' : 'Thêm 2 món' }}
-            </button>
-            <button type="button" class="mood-swap" :disabled="controlsLocked || choices.length < 2" @click="swap">
-              Đổi món <ArrowRight :size="14" aria-hidden="true" />
             </button>
           </div>
           <p v-if="notice" class="mood-notice" role="status">
@@ -205,62 +227,288 @@ async function addPair() {
 }
 .mood-stage {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr) minmax(0, .83fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr) minmax(0, .82fr);
+  align-items: stretch;
   background: var(--commerce-paper);
-  border: 1px solid color-mix(in srgb, var(--commerce-line) 86%, var(--commerce-action));
+  border: 1px solid var(--commerce-action-hover);
   border-radius: var(--commerce-panel-radius);
+  box-shadow: var(--commerce-panel-shadow);
 }
-.mood-intro, .mood-summary { display:flex; flex-direction:column; justify-content:center; gap: 9px; min-inline-size:0; padding: clamp(16px, 1.7vw, 24px); }
+.mood-intro, .mood-summary {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 12px;
+  min-inline-size: 0;
+  padding: clamp(16px, 1.8vw, 28px);
+}
 .mood-intro {
-  background: color-mix(in srgb, var(--commerce-action) 7%, var(--commerce-paper));
+  align-items: flex-start;
+  background: var(--commerce-action-hover);
   border-radius: var(--commerce-panel-radius) 0 0 var(--commerce-panel-radius);
+  color: var(--commerce-paper);
 }
-.mood-kicker { font-weight: 850; text-transform: uppercase; letter-spacing: .07em; font-size: 12px; color: var(--commerce-action); margin: 0; }
-.mood-intro h2 { color: var(--commerce-action-hover); font: 900 italic clamp(1.65rem, 2.5vw, 2.4rem)/1.13 var(--font-heading); letter-spacing: -.035em; margin: 0; }
-.mood-sub, .mood-meta { color: var(--commerce-muted); font-size: 12px; line-height:1.45; margin:0; }
-.mood-intents { display: flex; flex-wrap: wrap; gap: 5px; }
-.mood-intents button { min-height: 44px; padding-inline: 11px; border-radius: 999px; border: 1px solid var(--commerce-line); background:var(--commerce-paper); color:var(--commerce-ink); font-size: 12px; font-weight: 700; }
-.mood-intents button[aria-pressed="true"] { background:var(--commerce-action); border-color:var(--commerce-action); color:var(--commerce-paper); }
-.mood-budget { align-self:flex-start; max-inline-size:100%; }
-.mood-pair { display:grid; grid-template-columns:minmax(0,1fr) 26px minmax(0,1fr); align-items:center; gap:8px; min-inline-size:0; padding:16px; background:color-mix(in srgb, var(--commerce-promo-gold) 12%, var(--commerce-paper)); }
-.mood-item { min-inline-size:0; align-self:stretch; }
-.mood-plus { display:grid; place-items:center; align-self:center; width:26px; height:26px; background:var(--commerce-paper); border:1px solid var(--commerce-line); border-radius:50%; color:var(--commerce-action-hover); }
-.mood-empty { grid-column:1/-1; text-align:center; color:var(--commerce-muted); font-size:14px; margin:0; line-height:1.5; padding:12px; }
-.mood-summary { align-items:flex-start; border-inline-start:1px dashed var(--commerce-line); border-radius:0 var(--commerce-panel-radius) var(--commerce-panel-radius) 0; }
-.mood-destination { min-height: 25px; display:inline-flex; align-items:center; gap:5px; padding:4px 9px; font-size:12px; font-weight:700; color:var(--commerce-success); background:var(--commerce-success-bg); border-radius:999px; }
-.mood-total-label, .mood-remaining { font-size:12px; font-weight:650; color:var(--commerce-muted); line-height:1.4; }
-.mood-total { color:var(--commerce-action-hover); font:900 clamp(1.65rem,2.6vw,2.45rem)/1.1 var(--font-heading); letter-spacing:-.045em; }
-.mood-remaining { color:var(--commerce-success); }
+.mood-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--commerce-action-hover);
+  background: var(--commerce-promo-gold);
+  border-radius: 999px;
+  padding: 6px 11px;
+  font: 850 var(--commerce-caption-size)/1.3 var(--font-heading);
+  text-transform: uppercase;
+  letter-spacing: .1em;
+  margin: 0;
+}
+.mood-intro h2 {
+  margin: 0;
+  color: var(--commerce-paper);
+  font: italic 900 clamp(1.75rem, 2.85vw, 2.85rem)/1.04 var(--font-heading);
+  letter-spacing: -.045em;
+  text-wrap: balance;
+}
+.mood-intro h2 span { color: var(--commerce-promo-gold); }
+.mood-sub, .mood-meta {
+  color: var(--commerce-muted);
+  font: 500 var(--commerce-caption-size)/1.45 var(--font-body);
+  margin: 0;
+}
+.mood-sub { color: var(--commerce-paper); font-size: var(--commerce-body-size); }
+.mood-intents {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  align-items: stretch;
+  gap: 6px;
+  width: 100%;
+}
+.mood-intents button {
+  min-height: 58px;
+  min-width: 0;
+  padding: 7px 3px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  background: transparent;
+  border-radius: var(--commerce-control-radius);
+  border: 1px solid color-mix(in srgb, var(--commerce-paper) 44%, transparent);
+  color: var(--commerce-paper);
+  font: 700 var(--commerce-caption-size)/1.25 var(--font-body);
+  text-align: center;
+}
+.mood-intents button:not(:disabled):hover {
+  background: color-mix(in srgb, var(--commerce-paper) 15%, transparent);
+}
+.mood-intents button[aria-pressed="true"],
+.mood-intents button[aria-pressed="true"]:not(:disabled):hover {
+  background: var(--commerce-paper);
+  border-color: var(--commerce-paper);
+  color: var(--commerce-action-hover);
+}
+.mood-intents button[aria-pressed="true"] svg { stroke-width: 2.7px; }
+.mood-budget {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+  max-inline-size: 100%;
+  width: 100%;
+}
+.mood-budget-label {
+  display:flex;
+  gap:5px;
+  align-items:center;
+  font:650 var(--commerce-caption-size)/1.35 var(--font-body);
+  color:var(--commerce-paper);
+  white-space:nowrap;
+}
+.mood-budget-label svg { color:var(--commerce-promo-gold); flex:none; }
+.mood-pair {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) 28px minmax(0,1fr);
+  grid-template-rows: auto minmax(0,1fr);
+  align-content: center;
+  align-items: center;
+  gap: 10px;
+  min-inline-size: 0;
+  padding: clamp(12px,1.5vw,22px);
+  background: var(--commerce-promo-warm);
+}
+.mood-pair-head {
+  grid-column: 1/-1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.mood-pair-label { display: grid; gap: 3px; min-width: 0; }
+.mood-pair-label span {
+  color: var(--commerce-action-hover);
+  text-transform: uppercase;
+  letter-spacing: .07em;
+  font: 750 var(--commerce-caption-size)/1.2 var(--font-body);
+}
+.mood-pair-label strong {
+  font: 800 clamp(17px,1.6vw,24px)/1.25 var(--font-heading);
+  letter-spacing: -.025em;
+}
+.mood-item { min-inline-size: 0; align-self: stretch; }
+.mood-plus {
+  display: grid;
+  place-items: center;
+  align-self: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--commerce-action);
+  color: var(--commerce-paper);
+}
+.mood-empty {
+  grid-column: 1/-1;
+  text-align: center;
+  color: var(--commerce-muted);
+  font-size: var(--commerce-body-size);
+  margin: 0;
+  line-height: 1.5;
+  padding: 12px;
+}
+.mood-summary {
+  align-items: flex-start;
+  border-inline-start: 1px dashed var(--commerce-action-hover);
+  border-radius: 0 var(--commerce-panel-radius) var(--commerce-panel-radius) 0;
+}
+.mood-destination {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 26px;
+  padding: 4px 9px;
+  font: 700 var(--commerce-caption-size)/1.2 var(--font-body);
+  color: var(--commerce-success);
+  background: var(--commerce-success-bg);
+  border-radius: 999px;
+}
+.mood-total-label, .mood-remaining {
+  font: 650 var(--commerce-caption-size)/1.4 var(--font-body);
+  color: var(--commerce-muted);
+}
+.mood-total {
+  margin-block-start:-7px;
+  color: var(--commerce-action-hover);
+  font: 900 clamp(1.8rem,3.1vw,2.8rem)/1.08 var(--font-heading);
+  letter-spacing: -.045em;
+}
+.mood-allowance { display: grid; gap: 6px; width: 100%; }
+.mood-meter {
+  block-size: 6px;
+  inline-size: 100%;
+  border-radius: 999px;
+  background: var(--commerce-neutral);
+  overflow: hidden;
+}
+.mood-meter span {
+  display: block;
+  block-size: 100%;
+  border-radius: inherit;
+  background: var(--commerce-success);
+  transition: inline-size 180ms ease;
+}
+.mood-remaining b { color: var(--commerce-success); font-weight: 800; }
 .mood-actions { display:flex; flex-wrap:wrap; align-items:center; gap:4px; max-inline-size:100%; }
-.mood-add, .mood-swap { min-height:44px; display:inline-flex; align-items:center; justify-content:center; gap:5px; font-size:12px; font-weight:750; white-space:nowrap; }
-.mood-add { border-radius:999px; background:var(--commerce-action); color:var(--commerce-paper); padding-inline:13px; }
-.mood-swap { color:var(--commerce-action-hover); padding-inline:5px; }
-.mood-add:hover { background:var(--commerce-action-hover); }
-.mood-add:disabled, .mood-swap:disabled, .mood-intents button:disabled { opacity:.57; cursor:not-allowed; }
-.mood-notice { font-size:12px; color:var(--commerce-muted); margin:0; line-height:1.4; }
+.mood-add, .mood-swap {
+  min-height: var(--commerce-touch);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font: 750 var(--commerce-caption-size)/1.3 var(--font-body);
+  white-space: nowrap;
+}
+.mood-add {
+  border-radius: 999px;
+  background: var(--commerce-action);
+  color: var(--commerce-paper);
+  padding-inline: 15px;
+}
+.mood-add:hover:not(:disabled) { background: var(--commerce-action-hover); }
+.mood-swap {
+  padding-inline: 10px;
+  border-radius: 999px;
+  background: var(--commerce-paper);
+  color: var(--commerce-action-hover);
+  border: 1px solid var(--commerce-line);
+  flex: none;
+}
+.mood-swap:hover:not(:disabled) { border-color: var(--commerce-action); background: var(--commerce-action-soft); }
+.mood-add:disabled, .mood-swap:disabled {
+  color: var(--commerce-disabled-ink);
+  background: var(--commerce-disabled-bg);
+  cursor: not-allowed;
+}
+.mood-intents button:disabled { opacity: .65; cursor: not-allowed; }
+.mood-notice { font-size:var(--commerce-caption-size); color:var(--commerce-muted); margin:0; line-height:1.4; }
 .mood-notice a { color:var(--commerce-action-hover); text-decoration:underline; }
 .mood-stage :is(a,button):focus-visible { outline:2px solid var(--commerce-focus); outline-offset:2px; }
-@media(max-width:1080px) and (min-width:768px) {
-  .mood-stage { grid-template-columns: minmax(0,1fr) minmax(0,1.2fr); }
-  .mood-summary { grid-column:1/-1; border-inline-start:0; border-top:1px dashed var(--commerce-line); flex-direction:row; align-items:center; flex-wrap:wrap; }
+.mood-intro :is(a,button):focus-visible { outline-color:var(--commerce-promo-gold); }
+@media(prefers-reduced-motion: reduce) { .mood-meter span { transition:none; } }
+@media(max-width:1100px) and (min-width:768px) {
+  .mood-stage { grid-template-columns: minmax(0,1fr) minmax(0,1.4fr); }
+  .mood-intro { border-radius:var(--commerce-panel-radius) 0 0 0; }
+  .mood-pair { border-radius:0 var(--commerce-panel-radius) 0 0; }
+  .mood-summary {
+    grid-column:1/-1;
+    border-inline-start:0;
+    border-top:1px dashed var(--commerce-action-hover);
+    border-radius:0 0 var(--commerce-panel-radius) var(--commerce-panel-radius);
+    flex-direction:row;
+    align-items:center;
+    flex-wrap:wrap;
+  }
+  .mood-total { margin-block-start:0; }
+  .mood-allowance { flex:1 1 140px; }
 }
 @media(max-width:767px) {
   .home-mood { padding-block: 14px 18px; }
   .mood-stage { grid-template-columns: minmax(0,1fr); }
-  .mood-intro { border-radius:var(--commerce-panel-radius) var(--commerce-panel-radius) 0 0; gap:6px; }
-  .mood-intro, .mood-summary { padding:12px; }
-  .mood-intro h2 { font-size:clamp(1.4rem,6vw,1.75rem); }
+  .mood-intro {
+    border-radius:var(--commerce-panel-radius) var(--commerce-panel-radius) 0 0;
+    padding:10px 12px;
+    gap:6px;
+  }
+  .mood-intro h2 { font-size:clamp(20px,6vw,24px); }
   .mood-intro h2 br { display:none; }
-  .mood-sub, .mood-meta { font-size:12px; }
-  .mood-intents { gap:4px; }
-  .mood-intents button { padding-inline:9px; }
-  .mood-budget { width:auto; }
-  .mood-pair { gap:4px; padding:12px; }
-  .mood-summary { display:grid; grid-template-columns:minmax(0,1fr) auto; grid-template-rows:auto; align-content:start; gap:5px 8px; border-inline-start:0; border-top:1px dashed var(--commerce-line); border-radius:0 0 var(--commerce-panel-radius) var(--commerce-panel-radius); }
-  .mood-destination { justify-self:start; grid-column:1/-1; }
-  .mood-total-label, .mood-total, .mood-remaining { grid-column:1; }
-  .mood-actions { flex-direction:column; align-items:stretch; grid-column:2; grid-row:2/5; }
-  .mood-meta, .mood-notice { grid-column:1/-1; }
-  .mood-total { font-size:1.75rem; }
+  .mood-kicker { font-size:11px; padding:3px 9px; letter-spacing:.05em; }
+  .mood-sub { display:none; }
+  .mood-intents { gap:5px; }
+  .mood-intents button {
+    flex-direction:row;
+    gap:5px;
+    min-height:44px;
+    padding:6px 3px;
+  }
+  .mood-intents button svg { width:15px;height:15px;flex:none; }
+  .mood-pair { gap:5px; padding:8px; grid-template-columns:minmax(0,1fr) 24px minmax(0,1fr); }
+  .mood-plus { width:24px;height:24px; }
+  .mood-pair-label span { display:none; }
+  .mood-summary {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) auto;
+    align-content:start;
+    padding:9px 12px;
+    gap:4px 8px;
+    border-inline-start:0;
+    border-top:1px dashed var(--commerce-action-hover);
+    border-radius:0 0 var(--commerce-panel-radius) var(--commerce-panel-radius);
+  }
+  .mood-destination { justify-self:start; grid-column:1; grid-row:1; }
+  .mood-total-label { grid-column:2; grid-row:1; align-self:center; justify-self:end; text-align:end; }
+  .mood-total { grid-column:1; grid-row:2; align-self:center; margin-block-start:0; font-size:1.8rem; }
+  .mood-actions { grid-column:2; grid-row:2; align-self:center; justify-self:end; }
+  .mood-allowance { grid-column:1/-1; grid-row:3; gap:3px; }
+  /* Keep notices in natural reading order after the total, with or without a pair. */
+  .mood-notice, .mood-meta { grid-column:1/-1; overflow-wrap:anywhere; }
 }
 </style>

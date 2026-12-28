@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { mockVisualApi } from './visualFixture';
+import { mockVisualApi, product } from './visualFixture';
 
 test.beforeEach(({ page }) => mockVisualApi(page));
 
@@ -8,7 +8,7 @@ test('homepage has one category navigation and a campaign-colored masthead that 
   await page.goto('/');
   const layout = page.locator('.storefront-layout');
   const header = page.locator('.commerce-header');
-  const strip = page.locator('.top-strip');
+  await expect(page.locator('.top-strip')).toHaveCount(0);
   const hero = page.locator('#hero-section');
   await expect(header).toHaveCount(1);
   await expect(page.locator('.commerce-discovery, .commerce-menu')).toHaveCount(0);
@@ -32,17 +32,16 @@ test('homepage has one category navigation and a campaign-colored masthead that 
     expect(background).toContain('linear-gradient');
     await expect(surface).toHaveCSS('z-index','0');
     await expect(page.locator('.storefront-content')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
-    for (const el of [strip, header, hero.locator('.campaign-banner')]) {
+    for (const el of [header, hero.locator('.campaign-banner')]) {
       await expect(el).toHaveCSS('background-image', 'none');
       await expect(el).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     }
-    await expect(strip).toHaveCSS('border-bottom-width', '0px');
     await expect(header).toHaveCSS('border-bottom-color', 'rgba(0, 0, 0, 0)');
     await expect(header).toHaveCSS('box-shadow', 'none');
     await expect(header).toHaveCSS('backdrop-filter', 'none');
     const surfaceBox = (await surface.boundingBox())!;
     const heroEnd = (await hero.boundingBox())!;
-    const mastheadBox = (await strip.boundingBox()) ?? (await header.boundingBox())!;
+    const mastheadBox = (await header.boundingBox())!;
     expect(Math.abs(surfaceBox.y - mastheadBox.y)).toBeLessThanOrEqual(1);
     expect(Math.abs(surfaceBox.y + surfaceBox.height - heroEnd.y - heroEnd.height)).toBeLessThanOrEqual(1);
     const stageGlow = (await hero.locator('.campaign-glow').boundingBox())!;
@@ -69,7 +68,7 @@ test('homepage has one category navigation and a campaign-colored masthead that 
   await expect(header).toHaveCSS('background-color', 'rgb(255, 255, 255)');
   await expect(header).toHaveCSS('backdrop-filter', /blur/);
   await expect.poll(async () => Math.abs((await header.boundingBox())!.y)).toBeLessThanOrEqual(1);
-  await expect.poll(async () => { const box = await strip.boundingBox(); return box ? box.y + box.height : 0; }).toBeLessThanOrEqual(0);
+  await expect(page.locator('.top-strip')).toHaveCount(0);
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
   await expect(layout).toHaveAttribute('data-header-mode', 'campaign');
   const search = header.getByRole('searchbox', { name: 'Tìm sản phẩm' });
@@ -183,7 +182,7 @@ for (const width of [320, 390, 1440]) {
     await expect(layout).toHaveAttribute('data-home-theme','value');
     await expect(header).toHaveCSS('color','rgb(255, 255, 255)');
     await expect(header).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
-    await expect(page.locator('.top-strip')).toHaveCSS('color','rgb(255, 255, 255)');
+    await expect(page.locator('.top-strip')).toHaveCount(0);
     for (const control of await rail.locator('button, .campaign-chapter-number').all()) {
       await expect(control).toHaveCSS('color','rgb(255, 255, 255)');
     }
@@ -253,8 +252,8 @@ for (const width of [320, 390, 768, 1024, 1440, 1920]) {
         expect(pair.ratio,`${theme} ${pair.selector}`).toBeGreaterThanOrEqual(4.5);
       }
       const boxes=await page.evaluate(()=>{
-        const selectors=['.top-strip-hours-chip','.top-strip-icon','.commerce-header .brand-mart',
-          '.commerce-primary-nav > a','.saas-community-button','.mobile-menu-btn','.mobile-search-toggle',
+        const selectors=['.commerce-header .brand-mart',
+          '.commerce-primary-nav > a','.saas-community-button','.mobile-menu-btn','.mobile-search-toggle', '#hdr-cart-btn svg', '#hdr-group-cart-btn svg', '.commerce-notification-trigger svg',
           '.campaign-tab .campaign-chapter-number','.campaign-tab .campaign-chapter-name',
           '.campaign-controls svg','.campaign-title-primary','.campaign-description','.campaign-note'];
         return selectors.flatMap(selector=>Array.from(document.querySelectorAll<HTMLElement>(selector))
@@ -268,7 +267,7 @@ for (const width of [320, 390, 768, 1024, 1440, 1920]) {
       });
       expect(boxes.length).toBeGreaterThan(6);
       // Hide glyphs, not their layout or the rail's translucent background.
-      const style=await page.addStyleTag({content:'.top-strip,.top-strip *,.commerce-header,.campaign-navigation-v1 button,.campaign-title-primary,.campaign-description,.campaign-note{visibility:hidden!important;}'});
+      const style=await page.addStyleTag({content:'.commerce-header,.campaign-navigation-v1 button,.campaign-title-primary,.campaign-description,.campaign-note{visibility:hidden!important;}'});
       try {
         const png=(await page.screenshot({scale:'css',animations:'disabled'})).toString('base64');
         const minimum=await page.evaluate(async ({png,boxes})=>{
@@ -308,7 +307,6 @@ for (const width of [390, 1440]) {
       const frames=await page.evaluate(async ({index})=>{
         const layout=document.querySelector<HTMLElement>('.storefront-layout')!;
         const header=document.querySelector<HTMLElement>('.commerce-header')!;
-        const strip=document.querySelector<HTMLElement>('.top-strip')!;
         const surface=document.querySelector<HTMLElement>('.campaign-surface')!;
         const tab=document.querySelectorAll<HTMLButtonElement>('.campaign-tab')[index];
         const next=document.querySelector<HTMLButtonElement>('button[aria-label="Slide sau"]');
@@ -319,13 +317,12 @@ for (const width of [390, 1440]) {
         target.click();
         while(performance.now()-start<750 || (samples.length<6 && performance.now()-start<3000)){
           await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));
-          const h=getComputedStyle(header),s=getComputedStyle(strip);
+          const h=getComputedStyle(header);
           const sr=surface.getBoundingClientRect(),hr=header.getBoundingClientRect();
           samples.push({theme:layout.dataset.homeTheme,
             transparent:layout.dataset.headerMode==='campaign' &&
               h.backgroundColor==='rgba(0, 0, 0, 0)' && h.backgroundImage==='none' &&
               h.backdropFilter==='none' && h.boxShadow==='none' &&
-              s.backgroundColor==='rgba(0, 0, 0, 0)' && s.backgroundImage==='none' &&
               sr.top<=hr.top+1 && sr.bottom>=hr.bottom-1,
             motion:document.getAnimations().some(animation=>animation.playState==='running')});
         }
@@ -362,7 +359,7 @@ for (const viewport of [{width:320,height:568},{width:390,height:640},{width:390
       await expect(hero.locator('.campaign-description')).toBeHidden();
       await expect(hero.locator('.campaign-cta-desktop-label')).toBeHidden();
       await expect(hero.locator('.campaign-cta-mobile-label')).toBeVisible();
-      await expect(hero.locator('.campaign-cta')).toHaveAccessibleName(['Xem sản phẩm','Khám phá đồ uống','Khám phá mì ly'][index]);
+      await expect(hero.locator('.campaign-cta')).toHaveAccessibleName(['Chọn món','Khám phá đồ uống','Khám phá mì ly'][index]);
       const layout=await hero.evaluate(el=>{
         const rect=(name:string)=>el.querySelector(name)!.getBoundingClientRect(),
           art=rect('.campaign-art'),pack=rect('.campaign-pack'),cta=rect('.campaign-cta'),
@@ -427,3 +424,79 @@ for (const viewport of [{width:320,height:568},{width:390,height:640}]) {
     await expect(page).toHaveURL(/\/products(?:\?.*)?$/);
   });
 }
+
+
+test('V1 Catalog shortcuts share one heading row, reach live sections and retain every category', async ({page}) => {
+  await page.route('**/api/products', route => route.fulfill({json:[product, {
+    ...product, id:'combo:visual', name:'Combo kiểm thử', category:'combo',
+    comboItems:[{productId:product.id,qty:2}],
+  }]}));
+  await page.emulateMedia({reducedMotion:'reduce'});
+  for (const width of [320, 390, 1440]) {
+    await page.setViewportSize({width,height:width===320?568:844});
+    await page.goto('/');
+    const catalog=page.locator('#categories-bar');
+    const heading=catalog.locator('.section-heading');
+    const mood=catalog.getByRole('link',{name:/Mood ·/});
+    const combo=catalog.getByRole('link',{name:/Combo ·/});
+    const all=catalog.getByRole('button',{name:'Xem tất cả · DOP Catalog'});
+    await expect(mood).toHaveAttribute('href','#home-mood');
+    await expect(all).toBeVisible();
+    if(width<768) await expect(combo).toHaveAttribute('href','#combo-shelf');
+    else await expect(combo).toBeHidden();
+    const geometry=await catalog.locator('.section-head').evaluate(el=>{
+      const bounds=el.getBoundingClientRect();
+      const controls=[...el.querySelectorAll<HTMLAnchorElement|HTMLButtonElement>('a,button')].filter(control=>control.getClientRects().length>0);
+      const boxes=[el.querySelector('h2')!.getBoundingClientRect(),...controls.map(control=>control.getBoundingClientRect())];
+      return {fit:boxes.every((b,i)=>b.left>=bounds.left-1&&b.right<=bounds.right+1&&(!i||b.left>=boxes[i-1].right-1))&&el.querySelector('h2')!.scrollWidth<=el.querySelector('h2')!.clientWidth,
+        targets:controls.map(control=>({label:control.textContent?.trim(),width:control.getBoundingClientRect().width,height:control.getBoundingClientRect().height})),
+        oneLine:boxes.every(b=>b.top<boxes[0]!.bottom&&b.bottom>boxes[0]!.top)};
+    });
+    expect(geometry.fit && geometry.oneLine,JSON.stringify(geometry)).toBe(true);
+    for(const control of geometry.targets){
+      expect(control.width, JSON.stringify(control)).toBeGreaterThanOrEqual(44);
+      expect(control.height,JSON.stringify(control)).toBeGreaterThanOrEqual(44);
+    }
+    await expect(heading).toHaveText('DOP Catalog');
+    await expect(catalog.locator('.cat-card')).toHaveCount(2);
+    await mood.click();
+    await expect(page.locator('#home-mood-heading')).toBeFocused();
+    const visibleBelowHeader=async (selector:string)=>page.locator(selector).evaluate(el=>el.getBoundingClientRect().top>=document.querySelector('.commerce-header')!.getBoundingClientRect().bottom-1);
+    await expect.poll(()=>visibleBelowHeader('#home-mood-heading')).toBe(true);
+    if(width<768){
+      await combo.click();
+      await expect(page.locator('#combo-heading')).toBeFocused();
+      await expect.poll(()=>visibleBelowHeader('#combo-heading')).toBe(true);
+    }
+    await all.click();
+    await expect(page).toHaveURL(/\/products(?:\?.*)?$/);
+  }
+});
+
+test('V1 missing home shelves do not lead to dead Catalog shortcuts', async ({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.route('**/api/products',route=>route.fulfill({json:[]}));
+  await page.goto('/');
+  const catalog=page.locator('#categories-bar');
+  const combo=catalog.getByRole('link',{name:/Combo ·/});
+  await expect(page.locator('#home-mood,#combo-shelf')).toHaveCount(0);
+  await expect(catalog.getByRole('link',{name:/Mood ·/})).toHaveCount(0);
+  await expect(combo).toHaveAttribute('href','/products?category=combo');
+  await combo.click();
+  await expect(page).toHaveURL(/\/products\?category=combo$/);
+});
+
+test('V1 voucher banner keeps purchase policy and a content-sized mobile CTA', async ({page})=>{
+  await page.route('**/api/promotions',route=>route.fulfill({json:[{code:'OFFICE10',kind:'percent',value:10,minimum:50000}]}));
+  for(const width of [320,390,768]){
+    await page.setViewportSize({width,height:844});
+    await page.goto('/');
+    const band=page.locator('#home-voucher-break'), cta=band.getByRole('link',{name:'Xem mã giảm giá'});
+    await expect(cta).toHaveAttribute('href','/deals#deals-vouchers');
+    await expect(band).toContainText('Mỗi đơn 1 mã, không giảm trên combo hoặc món đã giảm.');
+    const bounds=(await cta.boundingBox())!, inner=(await band.locator('.deals-voucher-inner').boundingBox())!;
+    expect(bounds.height).toBeGreaterThanOrEqual(44);
+    expect(bounds.width).toBeGreaterThanOrEqual(44);
+    expect(bounds.width).toBeLessThan(inner.width*.8);
+  }
+});

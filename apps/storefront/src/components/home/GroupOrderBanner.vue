@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
 import { ArrowRight, UsersRound, LoaderCircle } from '@lucide/vue';
 import * as customer from '../../services/customer';
@@ -19,6 +19,7 @@ import ProductCard from '../ProductCard.vue';
 
 // Ids of the products already on the page's shelves, so the suggestions here are new to the shopper.
 const props = defineProps<{ excludeIds?: readonly string[]; smallestUnit?: boolean }>();
+const emit = defineEmits<{ 'shown-products': [ids: string[]] }>();
 const router = useRouter();
 const duration = ref(30);
 const durationOptions = [
@@ -114,6 +115,10 @@ const groupPicks = computed(() => {
   );
   return pickGroupProducts(available, new Set(props.excludeIds ?? []));
 });
+if (isV1) {
+  watch(groupPicks, picks => emit('shown-products', picks.map(product => product.id)), { immediate: true });
+  onBeforeUnmount(() => emit('shown-products', []));
+}
 </script>
 
 <template>

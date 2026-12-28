@@ -96,12 +96,12 @@
     background:var(--commerce-neutral); font-size:12px;
   }
 
-  .site-header.saas-header .commerce-notification-trigger,
+  :where([data-storefront-design="v3"]) .site-header.saas-header .commerce-notification-trigger,
   .site-header.saas-header .header-actions #hdr-account-btn {
     background:transparent !important; border-color:transparent !important; box-shadow:none;
     border-radius:var(--saas-nav-radius); color:inherit;
   }
-  .site-header.saas-header .commerce-notification-trigger:is(:hover,[aria-expanded="true"]),
+  :where([data-storefront-design="v3"]) .site-header.saas-header .commerce-notification-trigger:is(:hover,[aria-expanded="true"]),
   .site-header.saas-header .header-actions #hdr-account-btn:is(:hover,[aria-expanded="true"],[data-active]) {
     background:var(--saas-header-active) !important; color:var(--saas-header-active-ink);
   }
@@ -111,16 +111,16 @@
     display:block; align-self:center; flex:none; inline-size:1px; block-size:26px; margin-inline:5px;
     background:color-mix(in srgb,currentColor 18%,transparent);
   }
-  .site-header.saas-header .header-actions #hdr-cart-btn.commerce-cart-link {
+  :where([data-storefront-design="v3"]) .site-header.saas-header .header-actions #hdr-cart-btn.commerce-cart-link {
     display:inline-flex; justify-content:center; align-items:center; gap:7px; block-size:40px; inline-size:auto;
     padding-inline:11px; border:1px solid transparent !important; border-radius:var(--saas-nav-radius);
     background:var(--saas-cart-paper) !important; color:var(--saas-cart-ink) !important; white-space:nowrap;
   }
-  .site-header.saas-header .header-actions #hdr-cart-btn.commerce-cart-link:hover { background:var(--saas-cart-hover) !important; }
-  .site-header.saas-header .header-actions #hdr-cart-btn .cart-link-label {
+  :where([data-storefront-design="v3"]) .site-header.saas-header .header-actions #hdr-cart-btn.commerce-cart-link:hover { background:var(--saas-cart-hover) !important; }
+  :where([data-storefront-design="v3"]) .site-header.saas-header .header-actions #hdr-cart-btn .cart-link-label {
     display:inline; font:750 max(13px,var(--saas-nav-size))/1.2 var(--font-body); color:inherit;
   }
-  .site-header.saas-header .header-actions #hdr-cart-btn .badge-dot.show {
+  :where([data-storefront-design="v3"]) .site-header.saas-header .header-actions #hdr-cart-btn .badge-dot.show {
     position:static; inset:auto; transform:none; margin:0; inline-size:auto; min-inline-size:19px; block-size:19px;
     padding-inline:4px; border:0; border-radius:999px; background:var(--saas-cart-ink) !important;
     color:var(--saas-cart-paper) !important; line-height:19px;

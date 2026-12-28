@@ -221,7 +221,7 @@
 
   #home-voucher-break .deals-voucher-action {
     grid-column: auto;
-    justify-self: stretch;
+    justify-self: start;
   }
 }
 
@@ -231,13 +231,14 @@
   --home-shelf-ink: color-mix(in srgb, var(--commerce-status-info) 70%, var(--gray-700));
 }
 #storefront-view.commerce-home > #new-shelf,
+#storefront-view.commerce-home > #personal-shelf,
 #storefront-view.commerce-home > #sale-shelf {
   --home-shelf-ink: var(--commerce-action-hover);
 }
 #storefront-view.commerce-home > #best-shelf {
   --home-shelf-ink: color-mix(in srgb, var(--pantry-green) 70%, var(--gray-700));
   --home-kicker-paper: color-mix(in srgb, var(--pantry-green) 10%, var(--commerce-paper));
-  background: linear-gradient(var(--home-mint), var(--commerce-canvas) 50%);
+  background: linear-gradient(var(--home-mint), var(--home-ground) 75%);
 }
 #storefront-view.commerce-home .home-shelf-kicker {
   display: table;
@@ -249,22 +250,22 @@
   font: 800 12px/1.2 var(--font-body);
   letter-spacing: .065em;
 }
-#storefront-view.commerce-home > :is(#categories-bar, #new-shelf, #best-shelf) .section-head .section-heading {
+#storefront-view.commerce-home > :is(#categories-bar, #new-shelf, #best-shelf, #personal-shelf) .section-head .section-heading {
   margin: 0;
   color: var(--home-shelf-ink);
   font: italic 900 clamp(24px, 2.6vw, 38px)/1.1 var(--font-heading);
   letter-spacing: -.03em;
 }
-#storefront-view.commerce-home > :is(#categories-bar, #new-shelf, #sale-shelf, #best-shelf) .section-head .section-heading::before {
+#storefront-view.commerce-home > :is(#categories-bar, #new-shelf, #sale-shelf, #best-shelf, #personal-shelf) .section-head .section-heading::before {
   background: var(--home-shelf-ink);
 }
 #storefront-view.commerce-home > #sale-shelf .home-band-head .section-heading::before {
   background: var(--home-shelf-ink);
 }
-#storefront-view.commerce-home > :is(#categories-bar, #new-shelf, #best-shelf) .section-head .inline-link {
+#storefront-view.commerce-home > :is(#categories-bar, #new-shelf, #best-shelf, #personal-shelf) .section-head .inline-link {
   color: var(--home-shelf-ink);
 }
-#storefront-view.commerce-home > :is(#categories-bar, #new-shelf, #best-shelf) .section-head .inline-link:focus-visible {
+#storefront-view.commerce-home > :is(#categories-bar, #new-shelf, #best-shelf, #personal-shelf) .section-head .inline-link:focus-visible {
   outline-color: var(--home-shelf-ink);
 }
 #storefront-view.commerce-home > #combo-shelf .home-band-head .section-heading::before {

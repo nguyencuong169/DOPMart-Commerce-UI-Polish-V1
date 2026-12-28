@@ -2106,15 +2106,6 @@
   text-wrap: balance;
 }
 
-.storefront-layout .storefront-content #storefront-view.commerce-home > :is(.section-block,.commerce28-home-recent) {
-  width: 100%;
-  max-width: var(--container-max-width);
-  max-inline-size: var(--container-max-width);
-  box-sizing: border-box;
-  margin-inline: auto;
-  padding-inline: var(--commerce-page-gutter);
-}
-
 .storefront-layout #storefront-view.commerce-home .commerce28-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2228,15 +2219,31 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
   }
+  /* Home's two-column shelves stretch within each actual grid row only.
+     A horizontal rail instead receives the height of its currently visible
+     cards so a longer off-screen title cannot set every card's height. */
+  #storefront-view.commerce-home :is(.commerce-shelf-grid, .commerce28-grid):not(.commerce-adaptive-grid--combo) > .commerce-product-card:not(.commerce-combo-card) {
+    --card-copy-track: minmax(0, 1fr);
+    --card-block-align: stretch;
+  }
+  #storefront-view.commerce-home :is(.group-picks--v1, .community-offers) {
+    block-size: var(--home-visible-rail-height, auto);
+    min-block-size: 0;
+    overflow-y: hidden;
+  }
+  #storefront-view.commerce-home :is(.group-picks--v1, .community-offers) > .commerce-product-card:not(.commerce-combo-card) {
+    --card-copy-track: minmax(0, 1fr);
+    min-block-size: var(--home-visible-card-height, auto);
+  }
   /* Mobile Product-First Studio Card: DOP Mart is the stage, product is the model */
   .product-card.commerce-product-card {
     position: relative;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: "visual" "copy" "bottom";
-    grid-template-rows: auto auto auto;
+    grid-template-rows: auto var(--card-copy-track, auto) auto;
     align-items: start;
-    align-self: start;
+    align-self: var(--card-block-align, start);
     padding: 6px;
     gap: 4px;
     border-radius: var(--commerce-card-radius);

@@ -3,7 +3,7 @@ import type { Product } from '../../src/types';
 import { fileURLToPath } from 'node:url';
 import { mockSnackArtwork } from './visualFixture';
 
-const rows:Product[] = Array.from({length:30},(_,i)=>({
+const rows:Product[] = Array.from({length:42},(_,i)=>({
   id:'rail-'+i,name:'Món DOP '+i,category:i<18?'snacks':i<24?'drinks':'candy',price:10000,oldPrice:i<6?13000:null,
   badge:'',isNew:i>=6&&i<12,isFeatured:false,homeShelf:i<6?'sale':i<12?'new':i<18?'best':null,
   bestSellerRank:i>=12&&i<18?i-11:null,salesRank:i>=12&&i<18?i-11:null,
@@ -40,7 +40,7 @@ async function setup(page:Page, viewed=rows.slice(18,24), auditedArt=false) {
       unitName:'Gói 60g',unitMultiplier:1,unitPrice:10000,quantity:1,availableUnitStock:12,product:withArt(rows[0])}];
     else if(path==='/api/partner-stores') json=[{id:'demo-rail',name:'Gian hàng kiểm thử',tagline:'Món ngon',
       themeTone:'green',status:'ACTIVE',dailyHours:null,availability:'open',isOpenNow:true,
-      activeProductCount:8,inStockProductCount:8,availableProductCount:8,previewProducts:rows.slice(24).map(withArt)}];
+      activeProductCount:8,inStockProductCount:8,availableProductCount:8,previewProducts:rows.slice(24,30).map(withArt)}];
     return route.fulfill({json});
   });
   await page.route('**/uploads/products/fixture/**',route=>route.fulfill({contentType:'image/svg+xml',
@@ -150,4 +150,36 @@ test('V1 short recent home row stays centered with a combo',async({page})=>{
   await expect(cards).toHaveCount(3);
   const rail=await grid.boundingBox(), first=await cards.first().boundingBox(), last=await cards.last().boundingBox();
   expect(Math.abs(first!.x-rail!.x-(rail!.x+rail!.width-last!.x-last!.width))).toBeLessThan(2);
+});
+
+
+test('V1 home recommendations exclude actual contextual cards without changing editorial or recent shelves',async({page})=>{
+  await setup(page);
+  await page.setViewportSize({width:1440,height:900});
+  await page.goto('/?ui=v1');
+  const market=page.locator('#home-market-community');
+  await market.scrollIntoViewIfNeeded();
+  await expect(market.locator('.product-card:visible')).toHaveCount(6);
+  const personal=page.locator('#personal-shelf .product-card:visible');
+  await expect(personal).toHaveCount(5);
+  const read=()=>page.evaluate(()=>{
+    const ids=(selector:string)=>[...document.querySelectorAll<HTMLElement>(selector+' .product-card')].flatMap(c=>{
+      const a=c.querySelector<HTMLAnchorElement>('a.product-title');const id=a&&new URL(a.href).searchParams.get('id');
+      return id?[id]:[];
+    });
+    const contextual=['#home-mood','#group-order-banner','#home-market-community','#new-shelf','#sale-shelf','#best-shelf'].flatMap(ids);
+    return {contextual,market:ids('#home-market-community'),personal:ids('#personal-shelf'),recent:ids('.commerce28-home-recent')};
+  });
+  await expect.poll(async()=>{const x=await read();return x.personal.filter(id=>x.contextual.includes(id));}).toEqual([]);
+  const before=await read();
+  expect(new Set(before.personal).size).toBe(before.personal.length);
+  expect(before.recent).toEqual(rows.slice(18,24).map(row=>row.id));
+  expect(before.market).toHaveLength(6);
+  // Filter changes propagate actual displayed IDs and never re-introduce repeats.
+  await market.getByRole('button',{name:'Ưu đãi',exact:true}).click();
+  await expect(market.locator('.product-card')).toHaveCount(0);
+  await expect.poll(async()=>{const x=await read();return x.personal.filter(id=>x.contextual.includes(id));}).toEqual([]);
+  await market.getByRole('button',{name:'Mới nhất',exact:true}).click();
+  await expect(market.locator('.product-card:visible')).toHaveCount(6);
+  await expect.poll(async()=>{const x=await read();return x.personal.filter(id=>x.contextual.includes(id));}).toEqual([]);
 });

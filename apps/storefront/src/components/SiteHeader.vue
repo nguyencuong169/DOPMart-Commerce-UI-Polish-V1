@@ -460,9 +460,9 @@ async function navigateSuggestions(event:KeyboardEvent){
         </div>
       </div>
       <button v-else id="hdr-account-btn" class="icon-btn desktop-only-icon commerce-account-trigger" :class="{'is-signed-in':isSignedIn}" :aria-label="accountLabel" :data-action-label="accountLabel" :aria-current="accountActive?'page':undefined" @click="actions.toggleAccountView()"><span class="commerce-account-icon"><UserRound :size="19"/><Check v-if="isSignedIn" :size="10" class="commerce-account-check" aria-hidden="true"/></span><span class="commerce-account-label">{{ isSignedIn ? "Tài khoản" : "Đăng nhập" }}</span></button>
-      <span v-if="hasSaasHeader" class="saas-cart-divider" aria-hidden="true"></span>
-      <RouterLink id="hdr-cart-btn" to="/cart" @click="setShoppingMode('personal')" class="icon-btn commerce-cart-link" :data-action-label="!hasSaasHeader || groupMenuVisible ? personalCartLabel : undefined" :aria-current="cartActive?'page':undefined" :aria-label="`${personalCartLabel}, ${cartCount} sản phẩm`"><ShoppingCart :size="19" aria-hidden="true"/><span class="cart-link-label">{{personalCartLabel}}</span><span class="badge-dot commerce233-count" :key="cartCount" :class="{show:cartCount>0}" aria-hidden="true">{{cartCount>99?'99+':cartCount}}</span></RouterLink>
-      <RouterLink v-if="groupMenuVisible&&activeGroup" id="hdr-group-cart-btn" :to="{name:'group-order',params:{code:activeGroup.inviteCode}}" class="icon-btn desktop-only-icon commerce-cart-link group-header-link" :aria-current="route.name==='group-order'?'page':undefined" :aria-label="`Giỏ nhóm, ${groupCount} sản phẩm`" data-action-label="Giỏ nhóm"><UsersRound :size="19" aria-hidden="true"/><span class="cart-link-label">Giỏ nhóm</span><span v-if="groupCount" class="badge-dot show" aria-hidden="true">{{groupCount>99?'99+':groupCount}}</span></RouterLink>
+      <span v-if="hasSaasHeader && !v1" class="saas-cart-divider" aria-hidden="true"></span>
+      <RouterLink id="hdr-cart-btn" to="/cart" @click="setShoppingMode('personal')" class="icon-btn commerce-cart-link" :data-action-label="v1 || !hasSaasHeader || groupMenuVisible ? personalCartLabel : undefined" :aria-current="cartActive?'page':undefined" :aria-label="`${personalCartLabel}, ${cartCount} sản phẩm`"><ShoppingCart :size="19" aria-hidden="true"/><span v-if="!v1" class="cart-link-label">{{personalCartLabel}}</span><span class="badge-dot commerce233-count" :key="cartCount" :class="{show:cartCount>0}" aria-hidden="true">{{cartCount>99?'99+':cartCount}}</span></RouterLink>
+      <RouterLink v-if="groupMenuVisible&&activeGroup" id="hdr-group-cart-btn" :to="{name:'group-order',params:{code:activeGroup.inviteCode}}" class="icon-btn desktop-only-icon commerce-cart-link group-header-link" :aria-current="route.name==='group-order'?'page':undefined" :aria-label="`Giỏ nhóm, ${groupCount} sản phẩm`" data-action-label="Giỏ nhóm"><UsersRound :size="19" aria-hidden="true"/><span v-if="!v1" class="cart-link-label">Giỏ nhóm</span><span v-if="groupCount" class="badge-dot show" aria-hidden="true">{{groupCount>99?'99+':groupCount}}</span></RouterLink>
     </div>
   </div>
 </header>
@@ -494,11 +494,10 @@ async function navigateSuggestions(event:KeyboardEvent){
   }
   .site-header.commerce-header.mobile-search-active.has-notifications :deep(.commerce-notification-trigger) { visibility: hidden; }
 }
-.site-header .header-actions :is(.commerce-wishlist-trigger,#hdr-account-btn,#hdr-cart-btn,#hdr-group-cart-btn)[aria-current="page"]{background:var(--commerce-action)!important;color:var(--commerce-paper)!important;border-color:var(--commerce-action)!important}
-.site-header .header-actions :is(.commerce-wishlist-trigger,#hdr-account-btn,#hdr-cart-btn,#hdr-group-cart-btn)[aria-current="page"]:hover{background:var(--commerce-action-hover)!important;border-color:var(--commerce-action-hover)!important}
+.site-header .header-actions :is(.commerce-wishlist-trigger,#hdr-account-btn)[aria-current="page"]{background:var(--commerce-action)!important;color:var(--commerce-paper)!important;border-color:var(--commerce-action)!important}
+.site-header .header-actions :is(.commerce-wishlist-trigger,#hdr-account-btn)[aria-current="page"]:hover{background:var(--commerce-action-hover)!important;border-color:var(--commerce-action-hover)!important}
 .site-header #hdr-account-btn[aria-current="page"] :is(.commerce-account-icon,.commerce-account-label){color:var(--commerce-paper)!important}
 .site-header #hdr-account-btn[aria-current="page"] .commerce-account-check{background:var(--commerce-paper)!important;color:var(--commerce-action)!important;border-color:var(--commerce-action)}
-.site-header :is(#hdr-cart-btn,#hdr-group-cart-btn)[aria-current="page"] .badge-dot{background:var(--commerce-paper)!important;color:var(--commerce-action)!important}
 .site-header .group-header-link{position:relative;min-width:44px;white-space:nowrap}
 @media (min-width: 768px) and (max-width: 959px) {
   .site-header.has-notifications .header-actions .icon-btn[data-action-label],

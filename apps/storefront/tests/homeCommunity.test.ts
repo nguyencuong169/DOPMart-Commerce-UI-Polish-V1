@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PartnerStorePublic, Product, ProductUnit } from '../src/types';
-import { selectHomeCommunityOffers } from '../src/utils/homeCommunity';
+import { selectHomeCommunityOffers, selectHomeMarketPreviews, selectHomeBoardPreviews, selectHomeMarketRows, homeMarketRowTones, freshHomeMarketOffer, matchesHomeMarketOffer, type HomeBoardPreview } from '../src/utils/homeCommunity';
 
 function product(id: string, partnerStoreId: string, availableQuantity = 5): Product {
   const unit = (unitId: string, multiplier: number, price: number): ProductUnit => ({
@@ -61,5 +61,90 @@ describe('V1 community public shop previews', () => {
     expect(selectHomeCommunityOffers([store('one', [a, a, product('b', 'one'), product('c', 'one')])])
       .map(item => item.productId)).toEqual(['a', 'b']);
     expect(selectHomeCommunityOffers([])).toEqual([]);
+  });
+});
+
+
+describe('V1 homepage independent market and board cards', () => {
+  it('sorts newest available offers across shops and preserves the matching unit art and shop identity', () => {
+    const a = {...product('a', 'one'), createdAt:'2026-12-01'};
+    const b = {...product('b', 'two'), createdAt:'2026-12-15'};
+    b.units![1] = {...b.units![1]!, imagePath:'uploads/products/b/single.webp'};
+    expect(selectHomeMarketPreviews([store('one',[a]),store('two',[b])], 'new').map(r=>r.productId)).toEqual(['b','a']);
+    const preview=selectHomeMarketPreviews([store('one',[a]),store('two',[b])], 'new')[0]!;
+    expect(preview.product.imagePath).toBe('uploads/products/b/single.webp');
+    expect(preview.product.partnerStore?.name).toBe('Gian hàng two');
+    expect(preview.price).toBe(9000);
+  });
+  it('does not infer a smallest unit discount from the default pack price', () => {
+    const discounted = product('discount','one');
+    discounted.units![1]={...discounted.units![1]!, oldPrice:10000};
+    const regular = product('regular','one');
+    regular.oldPrice = 30000;
+    expect(selectHomeMarketPreviews([store('one',[regular,discounted])], 'deals').map(r=>r.productId)).toEqual(['discount']);
+    const expensive = product('expensive','one');
+    expensive.units![1]={...expensive.units![1]!, price:21000};
+    expect(selectHomeMarketPreviews([store('one',[regular,expensive])], 'budget').map(r=>r.productId)).toEqual(['regular']);
+  });
+  const now=Date.parse('2026-12-28T12:00:00Z');
+  function post(id:string, patch:Partial<HomeBoardPreview>={}):HomeBoardPreview {
+    return {id,title:id,type:'Cần bán',author:'Đồng nghiệp',created:now-1_000,until:now+10_000,
+      ended:false,expired:false,likeCount:0,commentCount:0,...patch};
+  }
+  it('keeps only real active visible posts, newest first and exact categories',()=>{
+    const rows=[post('a',{created:now-5_000}),post('b',{type:'Tặng đồ'}),
+      post('ended',{ended:true}),post('expired',{until:now}),post('future',{created:now+1}),
+      post('invalid',{id:'bad/post'}),post('a')];
+    expect(selectHomeBoardPreviews(rows,'new',now).map(r=>r.id)).toEqual(['b','a']);
+    expect(selectHomeBoardPreviews(rows,'Tặng đồ',now).map(r=>r.id)).toEqual(['b']);
+  });
+  it('uses actual reactions and replies for the interest filter, without fake popular posts',()=>{
+    const rows=[post('none'),post('heart',{likeCount:1}),post('reply',{commentCount:2})];
+    expect(selectHomeBoardPreviews(rows,'hot',now).map(r=>r.id)).toEqual(['reply','heart']);
+    expect(selectHomeBoardPreviews([post('zero')],'hot',now)).toEqual([]);
+  });
+});
+
+describe('V1 market stalls and purchase guard', () => {
+  it('fills two distinct sellers without repeated cards; a single seller splits across a generic follow-up row', () => {
+    const a = store('one', ['a','b','c','d','e'].map(id => product(id,'one')));
+    const b = store('two', ['f','g'].map(id => product(id,'two')));
+    const multiple=selectHomeMarketRows([a,b], 'new');
+    expect(multiple.map(row=>row.store?.id)).toEqual(['one','two']);
+    expect(multiple[0]?.offers.map(offer=>offer.productId)).toEqual(['a','b']);
+    expect(multiple[1]?.offers.map(offer=>offer.productId)).toEqual(['f','g']);
+    const solo=selectHomeMarketRows([a], 'new');
+    expect(solo.map(row=>row.store?.id??null)).toEqual([null,null]);
+    expect(solo.map(row=>row.offers.length)).toEqual([2,2]);
+    expect(new Set(solo.flatMap(row=>row.offers.map(offer=>offer.productId))).size).toBe(4);
+    const imbalanced=selectHomeMarketRows([
+      store('small',[product('a','small')]),
+      store('large',['b','c','d'].map(id=>product(id,'large'))),
+    ],'new');
+    expect(imbalanced.map(row=>row.store)).toEqual([null,null]);
+    expect(imbalanced.map(row=>row.offers.map(offer=>offer.productId))).toEqual([['a','b'],['c','d']]);
+    expect(imbalanced.flatMap(row=>row.offers.map(offer=>offer.storeId))).toEqual(['small','large','large','large']);
+    expect(selectHomeMarketRows([], 'new')).toEqual([{store:null,offers:[]}]);
+    expect(selectHomeMarketRows([store('one',[product('a','one')])],'new')).toHaveLength(1);
+  });
+  it('honors configured store colors and distinguishes generic or duplicate panels', () => {
+    const first = store('first', [], {themeTone:'navy'});
+    const second = store('second', [], {themeTone:'green'});
+    expect(homeMarketRowTones([{store:first,offers:[]},{store:second,offers:[]}])).toEqual(['navy','green']);
+    expect(homeMarketRowTones([{store:null,offers:[]},{store:first,offers:[]}])).toEqual(['community','navy']);
+    expect(new Set(homeMarketRowTones([{store:first,offers:[]},{store:{...second,themeTone:'navy'},offers:[]}])).size).toBe(2);
+    expect(new Set(homeMarketRowTones([{store:null,offers:[]},{store:null,offers:[]}])).size).toBe(2);
+  });
+  it('requires the advertised exact unit, price, seller and sufficient fresh stock', () => {
+    const p=product('single','one');
+    const shown=selectHomeMarketPreviews([store('one',[p])],'new')[0]!;
+    expect(matchesHomeMarketOffer(shown,p)).toBe(true);
+    expect(freshHomeMarketOffer([store('one',[p])],shown)?.unitId).toBe('single-single');
+    const changed={...p,units:p.units!.map(unit=>unit.multiplier===1?{...unit,price:unit.price+1}:unit)};
+    expect(matchesHomeMarketOffer(shown,changed)).toBe(false);
+    expect(freshHomeMarketOffer([store('one',[changed])],shown)).toBeUndefined();
+    expect(freshHomeMarketOffer([store('one',[p],{isOpenNow:false})],shown)).toBeUndefined();
+    expect(matchesHomeMarketOffer(shown,{...p,partnerStoreId:'two'})).toBe(false);
+    expect(matchesHomeMarketOffer(shown,{...p,inventory:{quantity:5,availableQuantity:0}})).toBe(false);
   });
 });

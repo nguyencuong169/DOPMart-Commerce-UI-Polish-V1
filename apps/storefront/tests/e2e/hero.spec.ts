@@ -37,7 +37,9 @@ test('campaign carousel presents one CTA per slide and navigates to the intended
     const note = hero.locator('.campaign-note');
     if (index === 1) await expect(note).toContainText('8:30 – 17:30');
     else await expect(note).toHaveCount(0);
-    await expect(hero.getByRole('button', { name: item.cta, exact: true })).toBeVisible();
+    const ctaName = index === 0 && await hero.locator('.campaign-cta-mobile-label').isVisible()
+      ? 'Chọn món' : item.cta;
+    await expect(hero.getByRole('button', { name: ctaName, exact: true })).toBeVisible();
     await expect.poll(() => hero.locator('img').evaluateAll(images => images.every(image => (image as HTMLImageElement).complete && (image as HTMLImageElement).naturalWidth > 0))).toBe(true);
     const fitsViewport = await hero.evaluate(el => el.scrollWidth <= el.clientWidth);
     expect(fitsViewport).toBe(true);
@@ -72,7 +74,7 @@ test('campaign carousel presents one CTA per slide and navigates to the intended
     await expect(hero.locator('.campaign-floor')).toHaveCount(1);
     await expect(hero.locator('.campaign-banner .campaign-navigation')).toHaveCount(1);
 
-    await hero.getByRole('button', { name: item.cta, exact: true }).click();
+    await hero.getByRole('button', { name: ctaName, exact: true }).click();
     await expect(page).toHaveURL(url => url.pathname + url.search === item.url);
     if (item.cta === 'Khám phá đồ uống') {
       await expect(page.locator('#catalog-view .product-card').first()).toBeVisible();

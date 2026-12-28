@@ -85,6 +85,7 @@ test('group banner: gold action, quiet duration picker, and no tinted halo band'
   await expect(banner).toBeVisible();
   await expect(banner).toHaveCSS('background-image', 'none');
   await expect(banner.locator('.dop-select--inverse')).toHaveCount(1);
+  await expect(banner.locator('.group-flow, .group-banner-kicker')).toHaveCount(0);
 
   const contrast = await banner.evaluate(section => {
     const cta = section.querySelector('.group-banner-cta') as HTMLElement;
@@ -367,23 +368,219 @@ test('hero edge is flat while the original footer dome is preserved, at every wi
   }
 });
 
-test('V1 optional community block is honest on an empty market; no private board request for guests', async ({ page }) => {
+test('V1 independent community blocks are honest on an empty market; no private board request for guests', async ({ page }) => {
   const requests:string[]=[];
   page.on('request',request=>requests.push(new URL(request.url()).pathname));
   await page.goto('/?ui=v1');
-  const community=page.locator('#home-community');
-  await community.scrollIntoViewIfNeeded();
-  await expect(community.getByRole('heading',{name:'Gần hơn mỗi ngày.'})).toBeVisible();
-  await expect(community.getByRole('heading',{name:'Gian hàng liên kết'})).toHaveCSS('color','rgb(255, 255, 255)');
-  await expect(community.getByRole('heading',{name:'Rao vặt nội bộ'})).toHaveCSS('color','rgb(255, 255, 255)');
-  await expect(community.getByText('Chưa có món sẵn hàng để giới thiệu. Xem các quầy để biết thêm.')).toBeVisible();
-  await expect(community.getByRole('link',{name:'Khám phá'})).toHaveAttribute('href', /partner/);
-  await expect(community.getByRole('link',{name:'Đăng nhập xem tin'})).toHaveAttribute('href', /login/);
+  const market=page.locator('#home-market-community'), board=page.locator('#home-classifieds-community');
+  await market.scrollIntoViewIfNeeded();
+  await expect(market.getByRole('heading',{name:'Gian hàng liên kết.'})).toBeVisible();
+  await expect(market.locator('.community-stall-awning span')).toHaveCount(11);
+  await expect(market.getByText('Chưa có món sẵn hàng để giới thiệu. Xem các quầy để biết thêm.')).toBeVisible();
+  await expect(market.getByRole('link',{name:'Khám phá gian hàng'})).toHaveAttribute('href', /partner-stores/);
+  await market.getByRole('button',{name:'Ưu đãi',exact:true}).click();
+  await expect(market.getByText('Chưa có món ưu đãi sẵn hàng.')).toBeVisible();
+  await board.scrollIntoViewIfNeeded();
+  await expect(board.getByRole('heading',{name:'Rao vặt nội bộ.'})).toHaveCSS('color','rgb(255, 255, 255)');
+  await expect(board.getByRole('link',{name:'Đăng nhập xem tin'})).toHaveAttribute('href', /login/);
+  await expect(board.getByRole('link',{name:'Mở bảng tin'})).toHaveAttribute('href', /rao-vat/);
+  await expect(board.locator('.community-all')).toHaveCount(0);
+  await expect(board.getByRole('link',{name:'Được quan tâm'})).toHaveAttribute('href', /xem=xu-huong/);
   expect(requests.some(path=>path.startsWith('/api/')&&path.includes('classifieds'))).toBe(false);
-  for(const selector of ['#categories-bar','#new-shelf','#sale-shelf','#best-shelf']){
-    const block=page.locator(selector);if(await block.count())await expect(block).toHaveCSS('background-image',/linear-gradient/);
+  expect(await page.locator('.home-community').count()).toBe(2);
+  for(const width of [1440,390,320]){
+    await page.setViewportSize({width,height:844});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   }
-  for(const selector of ['.home-mood','#group-order-banner','#home-community']){
-    const block=page.locator(selector);if(await block.count())await expect(block).toHaveCSS('background-image','none');
+});
+
+test('V1 market preview filters real exact-unit offers; board preview reads only active authorised entries', async ({page}) => {
+  const now=Date.now();
+  const boardPost=(id:string,title:string,patch:Record<string,unknown>={})=>({
+    id,title,type:'Cần bán',author:'Đồng nghiệp A',created:now-12000,until:now+86400000,
+    ended:false,expired:false,likeCount:0,commentCount:0,...patch
+  });
+  const entries=[boardPost('new','Tin mới nhất',{created:now-2000}),boardPost('hot','Tin được quan tâm',{commentCount:5}),
+    boardPost('gift','Tặng đồ thật',{type:'Tặng đồ'}),boardPost('ended','Tin đã kết thúc',{ended:true})];
+  const listing=(id:string,extra:Partial<Product>={})=>product(id,id,{
+    partnerStoreId:'booth',inventory:{quantity:10,availableQuantity:10},
+    units:[{id:id+'-single',productId:id,name:'Gói',multiplier:1,price:9000,oldPrice:null,imagePath:null,isDefault:true,sortOrder:0}],...extra
+  });
+  const sale=listing('Market ưu đãi');
+  sale.units![0]!.oldPrice=12000;
+  await page.route('**/api/partner-stores',route=>route.fulfill({json:[{
+    id:'booth',name:'Quầy thực',status:'ACTIVE',isOpenNow:true,availability:'open',
+    previewProducts:[listing('Market giá thường'),sale],
+  }]}));
+  await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','mock-browser-test'));
+  await page.route('**/api/commerce/**',route=>{
+    const path=new URL(route.request().url()).pathname;
+    return route.fulfill({json:path.endsWith('/classifieds')?{entries,mine:[boardPost('private','Tin riêng đã ẩn')],hiddenCount:0}
+      :path.endsWith('/profile')?{id:'qa',name:'Đồng nghiệp QA',email:'qa@example.test'}
+      :path.endsWith('/notifications')?{items:[],unreadCount:0}:[]});
+  });
+  await page.goto('/?ui=v1');
+  const market=page.locator('#home-market-community'), board=page.locator('#home-classifieds-community');
+  await market.scrollIntoViewIfNeeded();
+  await expect(market.locator('.commerce-product-card')).toHaveCount(2);
+  await expect(market.locator('.community-panel--market')).toHaveCount(2);
+  await expect(market.locator('.card-preview-only')).toHaveCount(0);
+  await market.getByRole('button',{name:'Ưu đãi',exact:true}).click();
+  await expect(market.locator('.commerce-product-card')).toHaveCount(1);
+  await expect(market.locator('.cart-add-btn')).toBeVisible();
+  await expect(market.locator('.product-title')).toContainText('Market ưu đãi');
+  await expect(market.locator('.product-title')).toHaveAttribute('href', /homeUnit=Market/);
+  await expect(market.locator('.v1-seller-chip')).toContainText('thực');
+  await board.scrollIntoViewIfNeeded();
+  await expect(board.getByText('Tin mới nhất',{exact:true})).toBeVisible();
+  await expect(board.getByText('Tin riêng đã ẩn',{exact:true})).toHaveCount(0);
+  await expect(board.getByText('Tin đã kết thúc',{exact:true})).toHaveCount(0);
+  await board.getByRole('button',{name:'Được quan tâm'}).click();
+  await expect(board.locator('.community-post')).toHaveCount(1);
+  await expect(board.locator('.community-post')).toHaveAttribute('href', /post=hot/);
+  await expect(board.getByRole('link',{name:'Xem thêm'})).toHaveAttribute('href', /xem=xu-huong/);
+  await board.getByRole('button',{name:'Tặng đồ'}).click();
+  await expect(board.getByText('Tặng đồ thật',{exact:true})).toBeVisible();
+});
+
+test('V1 mirrored linked stalls use the common live exact-unit cart and reject a fresh price change',async ({page})=>{
+  await page.setViewportSize({width:1440,height:900});
+  const regular=(id:string,storeId:string)=>product(id,'Món '+id,{
+    partnerStoreId:storeId,inventory:{quantity:10,availableQuantity:10},
+    units:[
+      {id:id+'-pack',productId:id,name:'Lốc 3',multiplier:3,price:24000,oldPrice:null,imagePath:null,isDefault:true,sortOrder:1},
+      {id:id+'-single',productId:id,name:'Gói',multiplier:1,price:9000,oldPrice:null,imagePath:null,isDefault:false,sortOrder:0},
+    ],
+    createdAt:'2026-12-24T00:00:00Z',
+  });
+  const a=regular('market-one','booth-one'), b=regular('market-two','booth-two');
+  const store=(id:string,p:Product)=>({id,name:'Gian hàng '+id,status:'ACTIVE',themeTone:id==='booth-one'?'navy':'green',isOpenNow:true,availability:'open',previewProducts:[p]});
+  let changed=false;
+  await page.route('**/api/products',route=>route.fulfill({json:[...products,a,b]}));
+  await page.route('**/api/partner-stores',route=>route.fulfill({json:[store('booth-one',a),
+    store('booth-two',changed?{...b,units:b.units!.map(u=>u.multiplier===1?{...u,price:9500}:u)}:b)]}));
+  await page.goto('/?ui=v1');
+  const market=page.locator('#home-market-community');
+  await market.scrollIntoViewIfNeeded();
+  const rows=market.locator('.community-panel--market');
+  await expect(rows).toHaveCount(2);
+  const geometry=await rows.evaluateAll(els=>els.map(el=>{
+    const intro=el.querySelector('.community-stall-intro')!.getBoundingClientRect();
+    const cards=el.querySelector('.community-stall-content')!.getBoundingClientRect();
+    return intro.x<cards.x;
+  }));
+  expect(geometry).toEqual([true,false]);
+  await expect(rows.nth(0)).toHaveAttribute('data-store-tone','navy');
+  await expect(rows.nth(1)).toHaveAttribute('data-store-tone','green');
+  const tones = await rows.evaluateAll(els=>els.map(el=>getComputedStyle(el.querySelector('.community-stall-intro')!).backgroundColor));
+  expect(new Set(tones).size).toBe(2);
+  await expect(rows.nth(0).locator('.community-stall-intro h3')).toHaveCSS('color','rgb(255, 255, 255)');
+  const board=page.locator('#home-classifieds-community');
+  const boardColors=await board.evaluate(el=>({
+    width:el.getBoundingClientRect().width,root:el.parentElement!.getBoundingClientRect().width,
+    bg:getComputedStyle(el).backgroundColor, inner:getComputedStyle(el.querySelector('.community-panel--board')!).backgroundColor,
+    title:getComputedStyle(el.querySelector('.community-content-head h3')!).color
+  }));
+  expect(boardColors.width).toBeCloseTo(boardColors.root,0);
+  expect(boardColors.bg).not.toBe('rgba(0, 0, 0, 0)');
+  expect(boardColors.inner).toBe('rgba(0, 0, 0, 0)');
+  expect(boardColors.title).toBe('rgb(255, 255, 255)');
+
+  await expect(market.locator('.community-stall-awning span')).toHaveCount(22);
+  const first=rows.nth(0).locator('.commerce-product-card');
+  const second=rows.nth(1).locator('.commerce-product-card');
+  await expect(first.locator('.product-title')).toHaveAttribute('href',/homeUnit=market-one-single/);
+  await expect(first.locator('.cart-add-btn')).toBeEnabled();
+  await expect(first.locator('.cart-add-btn')).toHaveCSS('color','rgb(255, 255, 255)');
+  await first.locator('.cart-add-btn').click();
+  await expect(first.locator('.card-qty-value')).toHaveText('1');
+  await first.getByRole('button',{name:/Tăng số lượng/}).click();
+  await expect(first.locator('.card-qty-value')).toHaveText('2');
+  const qty=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('dop_remote_guest_cart')||'[]')
+    .filter((x:{productId:string})=>x.productId==='market-one')
+    .map((x:{unitId:string;qty:number})=>[x.unitId,x.qty]));
+  expect(await qty()).toEqual([['market-one-single',2]]);
+  await first.getByRole('button',{name:/Giảm số lượng/}).click();
+  await expect(first.locator('.card-qty-value')).toHaveText('1');
+  expect(await qty()).toEqual([['market-one-single',1]]);
+  changed=true;
+  await second.locator('.cart-add-btn').click();
+  await expect(market.getByText(/Quầy, món, giá hoặc quy cách vừa thay đổi/)).toBeVisible();
+  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('dop_remote_guest_cart')||'[]')
+    .some((x:{productId:string})=>x.productId==='market-two'))).toBe(false);
+  for (const width of [390,320]){
+    await page.setViewportSize({width,height:844});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    const stacked=await rows.evaluateAll(els=>els.every(el=>el.querySelector('.community-stall-intro')!.getBoundingClientRect().y <
+      el.querySelector('.community-stall-content')!.getBoundingClientRect().y));
+    expect(stacked).toBe(true);
   }
+});
+
+test('V1 linked stall rails match desktop catalogue cards and a compact, reachable mobile swipe control', async ({page})=>{
+  const listings=(shop:string)=>Array.from({length:3},(_,index)=>{
+    const id=shop+'-item-'+index;
+    return product(id,'Món '+index+' · '+shop,{
+      partnerStoreId:shop,inventory:{quantity:10,availableQuantity:10},
+      units:[{id:id+'-single',productId:id,name:'Gói',multiplier:1,price:9000,oldPrice:null,imagePath:null,isDefault:true,sortOrder:0}],
+      createdAt:'2026-12-24T00:00:00Z',
+    });
+  });
+  const a=listings('shop-a'),b=listings('shop-b');
+  const stall=(id:string,items:Product[])=>({
+    id,name:id==='shop-a'?'Trạm Sữa & Tráng Miệng':'Bếp Nhà Mây',tagline:'Một vài món ngon từ quầy đồng nghiệp',
+    status:'ACTIVE',themeTone:id==='shop-a'?'navy':'orange',isOpenNow:true,availability:'open',previewProducts:items,
+  });
+  await page.route('**/api/products',route=>route.fulfill({json:[...products,...a,...b]}));
+  await page.route('**/api/partner-stores',route=>route.fulfill({json:[stall('shop-a',a),stall('shop-b',b)]}));
+  await page.setViewportSize({width:1440,height:900});
+  await page.goto('/?ui=v1');
+  const market=page.locator('#home-market-community');
+  await market.scrollIntoViewIfNeeded();
+  const cards=market.locator('.community-offers > .product-card');
+  await expect(cards).toHaveCount(6);
+  for(const width of [1440,1280]){
+    await page.setViewportSize({width,height:900});
+    const standard=await page.locator('#new-shelf .product-card').first().evaluate(el=>el.getBoundingClientRect().width);
+    for(const actual of await cards.evaluateAll(elements=>elements.map(el=>el.getBoundingClientRect().width))){
+      expect(actual, 'market card at '+width+'px').toBeCloseTo(standard,0);
+    }
+    await expect(market.locator('.community-swipe-cue:visible')).toHaveCount(0);
+  }
+  await page.setViewportSize({width:390,height:844});
+  const first=market.locator('.community-panel--market').first();
+  const cue=first.locator('.community-swipe-cue');
+  await expect(cue).toBeVisible();
+  const intro=await first.locator('.community-stall-intro').evaluate(el=>{
+    const title=el.querySelector('h3')!.getBoundingClientRect(),cta=el.querySelector('.community-stall-cta')!.getBoundingClientRect();
+    return {titleRight:title.right,ctaLeft:cta.left,ctaHeight:cta.height,
+      roof:el.querySelector('.community-stall-awning span')!.getBoundingClientRect().height};
+  });
+  expect(intro.ctaLeft).toBeGreaterThanOrEqual(intro.titleRight);
+  expect(intro.ctaHeight).toBeGreaterThanOrEqual(44);
+  expect(intro.roof).toBeCloseTo(25,0);
+  const rail=first.locator('.community-offers');
+  const bounds=()=>rail.evaluate(el=>({x:el.scrollLeft,limit:el.scrollWidth-el.clientWidth}));
+  const visibleCards=()=>rail.evaluate(el=>{
+    const track=el.getBoundingClientRect();
+    const cards=[...el.querySelectorAll(':scope > .product-card')].map(card=>card.getBoundingClientRect());
+    const shown=cards.filter(r=>r.left>=track.left-2 && r.right<=track.right+2);
+    return {count:shown.length,unclipped:shown.every(r=>r.top>=track.top-2&&r.bottom<=track.bottom+2)};
+  });
+  expect((await bounds()).limit).toBeGreaterThan(0);
+  await expect.poll(visibleCards).toEqual({count:2,unclipped:true});
+  await cue.click();
+  await expect(cue).toHaveText('Về đầu');
+  await expect.poll(async()=>{const x=await bounds();return Math.abs(x.limit-x.x)}).toBeLessThanOrEqual(2);
+  await expect.poll(visibleCards).toEqual({count:2,unclipped:true});
+  await cue.click();
+  await expect(cue).toHaveText('Vuốt xem thêm');
+  await expect.poll(async()=>(await bounds()).x).toBeLessThanOrEqual(2);
+  await page.setViewportSize({width:320,height:700});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  const within=await first.locator('.community-stall-intro').evaluate(el=>{
+    const r=el.getBoundingClientRect(), cta=el.querySelector('.community-stall-cta')!.getBoundingClientRect();
+    return cta.left>=r.left && cta.right<=r.right && cta.bottom<=r.bottom;
+  });
+  expect(within).toBe(true);
 });

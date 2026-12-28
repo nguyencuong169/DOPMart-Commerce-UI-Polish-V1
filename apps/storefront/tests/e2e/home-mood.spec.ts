@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import type { Product } from '../../src/types';
 
 const base = {
@@ -24,6 +24,29 @@ test.beforeEach(async ({page}) => {
   }));
   await page.emulateMedia({reducedMotion:'reduce'});
 });
+async function expectCompactMoodSummary(mood: Locator) {
+  const geometry = await mood.evaluate(el => {
+    const box = (selector: string) => el.querySelector(selector)!.getBoundingClientRect();
+    const center = (r: DOMRect) => r.top + r.height / 2;
+    const sameRow = (a: DOMRect, b: DOMRect) => Math.abs(center(a) - center(b)) <= 2;
+    const summary = box('.mood-summary');
+    const destination = box('.mood-destination'), label = box('.mood-total-label');
+    const total = box('.mood-total'), action = el.querySelector('.mood-actions .mood-add')?.getBoundingClientRect();
+    const allowance = el.querySelector('.mood-allowance')?.getBoundingClientRect(), meta = box('.mood-meta');
+    const notice = el.querySelector('.mood-notice')?.getBoundingClientRect();
+    return {
+      labelRow: sameRow(destination, label) && destination.right <= label.left + 1,
+      actionRow: !action || (sameRow(total, action) && total.right <= action.left + 1 && action.height >= 44),
+      fullMeter: !allowance || allowance.width >= summary.width - 26,
+      readingOrder: Math.max(total.bottom, action?.bottom ?? total.bottom) <= (allowance ?? notice ?? meta).top + 1 &&
+        (!allowance || allowance.bottom <= (notice ?? meta).top + 1) &&
+        (!notice || notice.bottom <= meta.top + 1),
+      noNoticeOverflow: !notice || (notice.left >= summary.left && notice.right <= summary.right),
+    };
+  });
+  expect(geometry).toEqual({labelRow:true,actionRow:true,fullMeter:true,readingOrder:true,noNoticeOverflow:true});
+}
+
 for (const width of [320,390,1440]) {
   test(`DOP Mood purchases exact small units and fits ${width}px`, async ({page}) => {
     await page.setViewportSize({width,height:844});
@@ -32,6 +55,27 @@ for (const width of [320,390,1440]) {
     await expect(mood.locator('.mood-total')).toContainText(/20[.,]700/);
     await expect(mood.getByText('Hộp 180ml',{exact:true})).toBeVisible();
     expect(await mood.evaluate(el=>el.scrollWidth <= el.clientWidth)).toBe(true);
+    if (width < 768) {
+      await expect(mood.locator('.mood-sub')).toBeHidden();
+      await expect(mood.locator('.mood-pair-label span')).toBeHidden();
+      const intents = mood.locator('.mood-intents button');
+      for (const button of await intents.all()) {
+        await expect(button).toHaveCSS('flex-direction','row');
+        expect(await button.evaluate(el => el.getBoundingClientRect().height >= 44 && el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+      }
+      await expectCompactMoodSummary(mood);
+      await mood.getByRole('button',{name:'Bữa phụ',exact:true}).click();
+      await expect(mood.locator('.mood-empty')).toBeVisible();
+      await expect(mood.getByRole('progressbar')).toHaveCount(0);
+      await expect(mood.getByRole('button',{name:'Thêm 2 món'})).toBeDisabled();
+      await expectCompactMoodSummary(mood);
+      await mood.getByRole('button',{name:'Snack + nước',exact:true}).click();
+      await expect(mood.locator('.mood-total')).toContainText(/20[.,]700/);
+    } else {
+      await expect(mood.locator('.mood-sub')).toBeVisible();
+      await expect(mood.locator('.mood-pair-label span')).toBeVisible();
+      await expect(mood.locator('.mood-intents button').first()).toHaveCSS('flex-direction','column');
+    }
     for(const item of await mood.locator('.mood-item').all()){
       const art=await item.locator('.product-media').boundingBox();
       const image=await item.locator('.product-media img').boundingBox();
@@ -50,6 +94,7 @@ for (const width of [320,390,1440]) {
     await mood.getByRole('button',{name:'Thêm 2 món'}).click();
     await expect(mood.getByText('Đã thêm 2 món vào giỏ.',{exact:true})).toBeVisible();
     await expect(mood.getByRole('link',{name:'Mở giỏ',exact:true})).toBeVisible();
+    if (width < 768) await expectCompactMoodSummary(mood);
     const cart = await page.evaluate(()=>JSON.parse(localStorage.getItem('dop_remote_guest_cart')||'[]'));
     expect(cart).toHaveLength(2);
     expect(cart).toEqual(expect.arrayContaining([
@@ -59,6 +104,7 @@ for (const width of [320,390,1440]) {
   });
 }
 test('DOP Mood refuses a stale displayed price before writing the cart', async ({page})=>{
+  await page.setViewportSize({width:390,height:844});
   await page.goto('/?ui=v1');
   const mood=page.locator('.home-mood');
   await expect(mood.getByRole('button',{name:'Thêm 2 món'})).toBeEnabled();
@@ -67,8 +113,10 @@ test('DOP Mood refuses a stale displayed price before writing the cart', async (
   await expect(mood.getByText(/Giá, tồn kho hoặc giỏ hàng đã thay đổi/)).toBeVisible();
   expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('dop_remote_guest_cart')||'[]'))).toEqual([]);
   await expect(mood.locator('.mood-total')).toContainText(/23[.,]500/);
+  await expectCompactMoodSummary(mood);
 });
 test('DOP Mood stops after one confirmed addition when the second product is no longer available', async({page})=>{
+  await page.setViewportSize({width:320,height:844});
   await page.goto('/?ui=v1');
   const mood=page.locator('.home-mood');
   await expect(mood.getByRole('button',{name:'Thêm 2 món'})).toBeEnabled();
@@ -80,6 +128,7 @@ test('DOP Mood stops after one confirmed addition when the second product is no 
   await expect(mood.getByText(/Đã xác nhận thêm 1 món/)).toBeVisible();
   await expect(mood.getByRole('link',{name:'Kiểm tra giỏ',exact:true})).toBeVisible();
   await expect(mood.getByRole('button',{name:'Thêm 2 món'})).toHaveCount(0);
+  await expectCompactMoodSummary(mood);
   expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('dop_remote_guest_cart')||'[]'))).toEqual([
     expect.objectContaining({productId:'mood-milk',unitId:'single',qty:1}),
   ]);
@@ -87,6 +136,7 @@ test('DOP Mood stops after one confirmed addition when the second product is no 
 
 for (const scenario of ['same-group', 'late-sync', 'second-ack-lost', 'second-dropped', 'switch-personal', 'member-revoked'] as const) {
 test(`DOP Mood group destination: ${scenario}`, async ({page})=>{
+  if (scenario === 'member-revoked') await page.setViewportSize({width:320,height:844});
   await page.addInitScript(()=>{
     localStorage.setItem('dop_customer_access_token','fixture-member');
     localStorage.setItem('dop_group_shopping_v1',JSON.stringify({code:'lunch',mode:'group',target:'lunch'}));
@@ -183,6 +233,7 @@ test(`DOP Mood group destination: ${scenario}`, async ({page})=>{
     } else {
       await expect(mood.getByRole('link',{name:'Kiểm tra giỏ',exact:true})).toHaveCount(0);
       await expect(mood.getByText(/Không thể mở giỏ ban đầu/)).toBeVisible();
+      await expectCompactMoodSummary(mood);
     }
     return;
   }
@@ -206,3 +257,40 @@ test(`DOP Mood group destination: ${scenario}`, async ({page})=>{
   await expect(mood.getByRole('link',{name:uncertainSecond?'Kiểm tra giỏ':'Mở giỏ',exact:true})).toHaveAttribute('href',/group-order\/lunch/);
 });
 }
+
+test('DOP Mood mobile intent icons, budget and swap keep an honest pair total', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const extra = [
+    { ...base, id: 'mood-extra-snack', name: 'Snack khác', price: 23000, oldPrice: null, category: 'snacks', unit: 'Gói',
+      imagePath: 'uploads/products/fixture/snack.webp' },
+    { ...base, id: 'mood-meal', name: 'Mì ly', price: 16000, oldPrice: null, category: 'noodles', unit: 'Ly',
+      imagePath: 'uploads/products/fixture/snack.webp' },
+    { ...base, id: 'mood-sweet', name: 'Kẹo', price: 9000, oldPrice: null, category: 'candy', unit: 'Gói',
+      imagePath: 'uploads/products/fixture/snack.webp' },
+  ];
+  await page.route('**/api/products', route => route.fulfill({ json: [...products, ...extra] }));
+  await page.goto('/?ui=v1');
+  const mood = page.locator('.home-mood');
+  const total = mood.locator('.mood-total');
+  const budgetMeter = mood.getByRole('progressbar', { name: 'Ngân sách tạm tính' });
+  const swap = mood.getByRole('button', { name: 'Đổi món' });
+  await expect(total).toHaveText(/20[.,]700/);
+  await expect(budgetMeter).toHaveAttribute('aria-valuenow', '20700');
+  await expect(swap).toBeDisabled(); // Only one pair fits the initial budget.
+  await mood.getByRole('button', { name: 'Bữa phụ', exact: true }).click();
+  await expect(total).toHaveText(/26[.,]500/);
+  await mood.getByRole('button', { name: 'Đồ ngọt', exact: true }).click();
+  await expect(total).toHaveText(/19[.,]500/);
+  await mood.getByRole('button', { name: 'Snack + nước', exact: true }).click();
+  await expect(total).toHaveText(/20[.,]700/);
+  await mood.getByRole('button', { name: /^Ngân sách:/ }).click();
+  await mood.getByRole('option', { name: /Tối đa.*50[.,]000/ }).click();
+  await expect(budgetMeter).toHaveAttribute('aria-valuemax', '50000');
+  await expect(swap).toBeEnabled();
+  await swap.click();
+  await expect(total).toHaveText(/33[.,]500/);
+  await expect(budgetMeter).toHaveAttribute('aria-valuenow', '33500');
+  await expect(mood.getByRole('button', { name: 'Snack + nước', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  expect(await mood.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('dop_remote_guest_cart') || '[]'))).toEqual([]);
+});

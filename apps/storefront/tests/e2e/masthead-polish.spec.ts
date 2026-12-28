@@ -153,6 +153,32 @@ for(const width of [960,1024,1280,1366,1440,1882,2048]){
     await expect(group.locator('.badge-dot')).toBeVisible();
     await expect(personal.locator('.badge-dot')).toBeVisible();
     await expect(bell).toBeVisible();
+    if (await page.locator('html').getAttribute('data-storefront-design') === 'v1') {
+      await expect(page.locator('.top-strip')).toHaveCount(0);
+      await expect(header.locator('.cart-link-label')).toHaveCount(0);
+      await expect(header.locator('.saas-cart-divider')).toHaveCount(0);
+      for (const slide of [0, 1, 2]) {
+        await page.locator('.campaign-tab').nth(slide).click();
+        await expect(page.locator('.storefront-layout')).toHaveAttribute('data-header-mode', 'campaign');
+        await page.mouse.move(width - 1, 899);
+        for (const control of [group, personal, bell]) {
+          await expect(control).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+          await expect(control).toHaveCSS('border-top-width', '0px');
+          await expect(control).toHaveCSS('color', 'rgb(255, 255, 255)');
+          const bounds = (await control.boundingBox())!;
+          expect(bounds.width).toBeGreaterThanOrEqual(44);
+          expect(bounds.height).toBeGreaterThanOrEqual(44);
+        }
+      }
+      await page.evaluate(() => window.scrollTo({ top: 500, behavior: 'instant' }));
+      await expect(page.locator('.storefront-layout')).toHaveAttribute('data-header-mode', 'standard');
+      for (const control of [group, personal, bell]) {
+        await expect(control).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+        await expect(control).toHaveCSS('border-top-width', '0px');
+      }
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+      await expect(page.locator('.storefront-layout')).toHaveAttribute('data-header-mode', 'campaign');
+    }
     await input.fill('Red Bull');
     await expect(page.locator('.commerce28-search-results')).toContainText('Red Bull 250 ml');
     const clear=header.getByRole('button',{name:'Xóa tìm kiếm'});
@@ -200,3 +226,32 @@ for(const width of [960,1024,1280,1366,1440,1882,2048]){
     expect(await noDocumentOverflow(page)).toBe(true);
   });
 }
+
+test('V1 mobile keeps notifications in the masthead and both carts in the dock', async ({page}) => {
+  await installFixture(page, true);
+  for (const width of [320,390,430]) {
+    await page.setViewportSize({width,height:844});
+    await page.goto('/');
+    test.skip(await page.locator('html').getAttribute('data-storefront-design') !== 'v1', 'V1 icon header');
+    const header=page.locator('.commerce-header');
+    const dock=page.locator('.mobile-bnav');
+    const bell=header.getByRole('button',{name:'Thông báo, 12 chưa đọc'});
+    await expect(bell).toBeVisible();
+    await expect(page.locator('.top-strip')).toHaveCount(0);
+    await expect(header.locator('#hdr-cart-btn')).toBeHidden();
+    await expect(header.locator('#hdr-group-cart-btn')).toBeHidden();
+    await expect(dock.getByRole('link',{name:'Giỏ cá nhân, 3 sản phẩm'})).toHaveAttribute('href','/cart');
+    await expect(dock.getByRole('link',{name:'Giỏ nhóm, 2 sản phẩm'})).toHaveAttribute('href','/group-order/demo-room');
+    await expect(bell).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+    await expect(bell).toHaveCSS('border-top-width','0px');
+    await expect(bell).toHaveCSS('color','rgb(255, 255, 255)');
+    const bounds=(await bell.boundingBox())!;
+    expect(bounds.width).toBeGreaterThanOrEqual(44);
+    expect(bounds.height).toBeGreaterThanOrEqual(44);
+    await bell.click();
+    await expect(bell).toHaveAttribute('aria-expanded','true');
+    await page.getByRole('button',{name:'Đóng thông báo'}).click();
+    await expect(bell).toHaveAttribute('aria-expanded','false');
+    expect(await noDocumentOverflow(page)).toBe(true);
+  }
+});

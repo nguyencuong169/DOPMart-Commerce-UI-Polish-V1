@@ -474,17 +474,23 @@ html[data-storefront-design="v1"] img[data-photo-calibrated][data-loaded]:not(.h
   max-height:none;
 }
 
-/* Keep the three/four visible packs gathered into the stage, not spread
-   across the wide mobile card. Preserve the centre of the last triangle cell. */
-.commerce-product-card .commerce223-combo-art:is([data-count="3"],[data-count="4"]) > .commerce223-combo-slot:nth-child(odd) {
-  justify-content:flex-end;
-  padding-inline-end:4px;
+/* Three and four packs share a two-row optical stage. Expand the transparent
+   canvas as a set until a visible pack reaches the cell inset; keep each pack's
+   calibrated proportions. Bound the group width on wide/mobile combo cards
+   rather than scattering small cans across the whole media area. */
+.commerce-product-card .commerce223-combo-art:is([data-count="3"],[data-count="4"]) {
+  max-inline-size:224px;
+  margin-inline:auto;
 }
-.commerce-product-card .commerce223-combo-art:is([data-count="3"],[data-count="4"]) > .commerce223-combo-slot:nth-child(even) {
-  justify-content:flex-start;
-  padding-inline-start:4px;
-}
-.commerce-product-card .commerce223-combo-art[data-count="3"] > .commerce223-combo-slot:nth-child(3) {
+.commerce-product-card .commerce223-combo-art:is([data-count="3"],[data-count="4"]) > .commerce223-combo-slot {
   justify-content:center;
-  padding-inline:0;
+}
+.commerce-product-card .commerce223-combo-art:is([data-count="3"],[data-count="4"]) > .commerce223-combo-slot > img {
+  --combo-grid-side:min(calc((100cqb - 6px) / var(--combo-fit-height,1)),calc((100cqi - 8px) / var(--combo-fit-width,1)),calc(min(100cqi,100cqb) * 1.35));
+  inline-size:max(0px,var(--combo-grid-side));
+  block-size:max(0px,var(--combo-grid-side));
+  max-inline-size:none;
+  max-block-size:none;
+  max-width:none;
+  max-height:none;
 }

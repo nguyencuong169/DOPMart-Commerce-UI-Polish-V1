@@ -1058,30 +1058,15 @@
   #login-view.commerce-login:not(.v2-login) .v1-signin-note { display:none; }
 }
 
-/* =========================================================================
-   V1 CAMPAIGN HEADER MICRO-POLISH (MOBILE BELL BORDER & SLIDE-2 CONTRAST)
-   ========================================================================= */
-@media (max-width: 767px) {
-  .storefront-layout[data-header-mode="campaign"] .site-header.commerce-header .commerce-notification-trigger {
-    background: transparent !important;
-    border-color: transparent !important;
-    box-shadow: none !important;
-  }
-
-  .storefront-layout[data-header-mode="campaign"] .site-header.commerce-header .commerce-notification-trigger:hover {
-    background: color-mix(in srgb, var(--commerce-paper) 16%, transparent) !important;
-  }
-}
-
+/* Keep the existing slide-2 account contrast. Cart and bell use the V1
+   borderless campaign actions in layouts/header.css. */
 @media (min-width: 960px) {
-  .storefront-layout[data-header-mode="campaign"][data-home-theme="break"] .site-header.commerce-header .commerce-notification-trigger,
   .storefront-layout[data-header-mode="campaign"][data-home-theme="break"] .site-header.commerce-header #hdr-account-btn.commerce-account-trigger {
     background: color-mix(in srgb, var(--commerce-ink) 28%, transparent) !important;
     border: 1px solid color-mix(in srgb, var(--commerce-paper) 42%, transparent) !important;
     color: var(--commerce-paper) !important;
   }
 
-  .storefront-layout[data-header-mode="campaign"][data-home-theme="break"] .site-header.commerce-header .commerce-notification-trigger:hover,
   .storefront-layout[data-header-mode="campaign"][data-home-theme="break"] .site-header.commerce-header #hdr-account-btn.commerce-account-trigger:hover {
     background: color-mix(in srgb, var(--commerce-ink) 44%, transparent) !important;
     border-color: color-mix(in srgb, var(--commerce-paper) 65%, transparent) !important;

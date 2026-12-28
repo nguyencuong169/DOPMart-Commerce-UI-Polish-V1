@@ -35,7 +35,7 @@ const motionPaused = computed(
 );
 const slide = computed(() => HERO_SLIDES[index.value]!);
 const isV2 = __STOREFRONT_DESIGN__ !== "v1";
-const v1CompactCta = { brand: "Xem", break: "Đồ uống", value: "Mì ly" } as const;
+const v1CompactCta = { brand: "Chọn món", break: "Đồ uống", value: "Mì ly" } as const;
 const mobileCopy = {
   brand: { eyebrow: "ĂN VẶT VĂN PHÒNG", cta: "Xem sản phẩm" },
   value: { eyebrow: "MÌ LY VĂN PHÒNG", cta: "Xem mì ly" },
@@ -313,7 +313,7 @@ onUnmounted(() => {
                 >
               </h1>
               <p class="campaign-description">{{ slide.description }}</p>
-              <button class="campaign-cta" type="button" :aria-label="isV2 ? undefined : slide.cta" @click="primary">
+              <button class="campaign-cta" type="button" :aria-label="isV2 || slide.id === 'brand' ? undefined : slide.cta" @click="primary">
                 <template v-if="!isV2">
                   <span class="campaign-cta-desktop-label">{{ slide.cta }}</span>
                   <span class="campaign-cta-mobile-label">{{ v1CompactCta[slide.id] }}</span>

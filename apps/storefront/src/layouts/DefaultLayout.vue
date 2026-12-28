@@ -144,7 +144,7 @@ const surface=ref<{height:number; glow:{left:string;top:string;width:string;heig
 let observer:ResizeObserver|undefined;
 function updateScroll(){scrolled.value=window.scrollY>24;}
 
-// Position a single background behind both masthead rows and the entire hero.
+// Position a single background behind the masthead and the entire hero.
 // The lighting uses the original art-stage geometry at every viewport width.
 function measureSurface(){
   const root=layout.value;
@@ -225,7 +225,8 @@ watch([isHome,activeHeroTheme],refreshSurface,{flush:'post'});
 </div>
 <a v-if="skipLink" class="skip-link" :href="skipLink.href" @click="skipToTarget">{{ skipLink.label }}</a>
 <span class="commerce27-sr-only" role="status" aria-live="polite">{{ routeAnnouncement }}</span>
-<TopStrip v-if="stageDesign === 'v1' || route.name === 'storefront'" :inert="drawerOpen" />
+<!-- V1 service details and design switch live in the footer, not a duplicate masthead row. -->
+<TopStrip v-if="stageDesign !== 'v1' && isHome" :inert="drawerOpen" />
 <SiteHeader :inert="drawerOpen" />
 <DrawerBackdrop />
 <MobileDrawer />

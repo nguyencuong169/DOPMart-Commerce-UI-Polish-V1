@@ -44,7 +44,7 @@ with sync_playwright() as p:
     expect(control.locator(".v2-pdp")).to_have_count(0)
     expect(control.locator("#pdp211-details")).to_have_count(1)
     expect(control.get_by_role("button", name="Mua ngay")).to_have_class(re.compile("purchase-btn-primary"))
-    expect(control.locator(".top-strip")).to_have_count(1)
+    expect(control.locator(".top-strip")).to_have_count(0)
     control.close()
     print("PASS V1 unchanged")
 

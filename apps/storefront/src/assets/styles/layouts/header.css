@@ -431,15 +431,18 @@
     }
 }
 
-.commerce-header .commerce-cart-link {
-  width: auto;
-  height: 40px;
-  padding: 0 13px;
-  gap: 7px;
-  background: var(--commerce-paper);
+/* V1 header actions are icon-only. The hit area stays 44px for mouse/touch,
+   with counts floating above the glyph, not expanding the menu. */
+.commerce-header :is(.commerce-cart-link, .commerce-notification-trigger) {
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
   color: var(--commerce-ink);
-  font-weight: 650;
-  font-size: 13.5px;
+  box-shadow: none;
 }
 
 .commerce-cart-link .badge-dot {
@@ -535,10 +538,6 @@
   }
   .site-header.commerce-header .header-actions {
     gap: 6px;
-  }
-  .commerce-header .commerce-cart-link {
-    width: 40px;
-    padding-inline: 0;
   }
   .commerce-header .commerce-search .search-field {
     padding-left: 36px;
@@ -1230,9 +1229,9 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
   opacity: .9;
 }
 
-/* The campaign backdrop ends in pale gold on the last slides, so the controls carry
-   their own dark tint (the masthead ink token): text stays above 4.5:1 on every slide. */
-.storefront-layout[data-header-mode="campaign"] .commerce-header :is(.commerce-wishlist-trigger, #hdr-account-btn, .commerce-cart-link) {
+/* Keep the existing account and wishlist treatment; purchase and notification
+   glyphs use the borderless action rules below. */
+.storefront-layout[data-header-mode="campaign"] .commerce-header :is(.commerce-wishlist-trigger, #hdr-account-btn) {
   background: color-mix(in srgb, var(--campaign-masthead-ink, var(--commerce-action-hover)) 80%, transparent);
   border: 1px solid color-mix(in srgb, var(--commerce-paper) 34%, transparent);
   color: var(--commerce-paper);
@@ -1270,27 +1269,22 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
   border-color: var(--campaign-masthead-ink);
 }
 
-.storefront-layout[data-header-mode="campaign"] .commerce-header .commerce-cart-link {
-  background: color-mix(in srgb, var(--campaign-masthead-ink, var(--commerce-action-hover)) 80%, transparent);
-  border: 1px solid color-mix(in srgb, var(--commerce-paper) 34%, transparent);
+/* Let the continuous hero supply the background. Quiet hover/pressed cues keep
+   the glyphs white without a permanent frame, on every campaign color. */
+.storefront-layout[data-header-mode="campaign"] .commerce-header :is(.commerce-cart-link, .commerce-notification-trigger) {
+  background: transparent;
+  border: 0;
   color: var(--commerce-paper);
 }
 
-.storefront-layout[data-header-mode="campaign"] .commerce-header .commerce-cart-link:hover,
-.storefront-layout[data-header-mode="campaign"] .commerce-header .commerce-cart-link[aria-current="page"] {
-  background: var(--commerce-paper);
-  border-color: var(--commerce-paper);
-  color: var(--campaign-masthead-ink);
-  transform: translateY(-1px);
+.storefront-layout[data-header-mode="campaign"] .commerce-header :is(.commerce-cart-link, .commerce-notification-trigger):is(:hover, [aria-current="page"], [aria-expanded="true"]) {
+  background: color-mix(in srgb, var(--commerce-ink) 18%, transparent);
+  color: var(--commerce-paper);
 }
 
-.storefront-layout[data-header-mode="campaign"] .commerce-header .commerce-cart-link:active {
+.storefront-layout[data-header-mode="campaign"] .commerce-header :is(.commerce-cart-link, .commerce-notification-trigger):active {
+  background: color-mix(in srgb, var(--commerce-ink) 28%, transparent);
   transform: translateY(0);
-}
-
-.storefront-layout[data-header-mode="campaign"] .commerce-header .commerce-cart-link:is(:hover, [aria-current="page"]) .badge-dot {
-  background: var(--campaign-masthead-ink);
-  color: var(--commerce-paper);
 }
 
 .storefront-layout[data-header-mode="campaign"] .commerce-header :is(button,a,input):focus-visible {
@@ -1307,8 +1301,8 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
   outline-offset: -2px;
 }
 
-/* Standard mode right-hand action controls (Wishlist, Account, Cart) */
-.storefront-layout[data-header-mode="standard"] .commerce-header :is(.commerce-wishlist-trigger, #hdr-account-btn, .commerce-cart-link) {
+/* Standard mode account and wishlist controls. Cart/bell share the icon treatment below. */
+.storefront-layout[data-header-mode="standard"] .commerce-header :is(.commerce-wishlist-trigger, #hdr-account-btn) {
   background: var(--commerce-paper);
   color: var(--commerce-ink);
   border: 1px solid var(--commerce-line);
@@ -1377,44 +1371,25 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
   color: var(--commerce-action-hover);
 }
 
-.storefront-layout[data-header-mode="standard"] .commerce-header .commerce-cart-link {
-  background: var(--commerce-paper);
-  border: 1px solid var(--commerce-line);
+/* The same controls sit on paper once the header sticks or leaves the hero. */
+.storefront-layout[data-header-mode="standard"] .commerce-header :is(.commerce-cart-link, .commerce-notification-trigger) {
+  background: transparent;
+  border: 0;
   color: var(--commerce-ink);
-  font-weight: 650;
 }
 
-.storefront-layout[data-header-mode="standard"] .commerce-header .commerce-cart-link:hover {
-  background: var(--commerce-action);
-  border-color: var(--commerce-action);
-  color: var(--commerce-paper);
-  transform: translateY(-1px);
-}
-
-.storefront-layout[data-header-mode="standard"] .commerce-header .commerce-cart-link:active {
-  background: var(--commerce-action-hover);
-  border-color: var(--commerce-action-hover);
-  color: var(--commerce-paper);
-  transform: translateY(0);
-}
-
-.storefront-layout[data-header-mode="standard"] .commerce-header .commerce-cart-link[aria-current="page"] {
-  background: var(--commerce-action);
-  border-color: var(--commerce-action);
-  color: var(--commerce-paper);
-}
-
-.storefront-layout[data-header-mode="standard"] .commerce-header .commerce-cart-link[aria-current="page"]:hover {
-  background: var(--commerce-action-hover);
-  border-color: var(--commerce-action-hover);
-}
-
-.storefront-layout[data-header-mode="standard"] .commerce-header .commerce-cart-link:is(:hover, :active, [aria-current="page"]) .badge-dot {
-  background: var(--commerce-paper);
+.storefront-layout[data-header-mode="standard"] .commerce-header :is(.commerce-cart-link, .commerce-notification-trigger):is(:hover, [aria-current="page"], [aria-expanded="true"]) {
+  background: var(--commerce-action-soft);
   color: var(--commerce-action);
 }
 
-.storefront-layout[data-header-mode="standard"] .commerce-header .commerce-cart-link:focus-visible {
+.storefront-layout[data-header-mode="standard"] .commerce-header :is(.commerce-cart-link, .commerce-notification-trigger):active {
+  background: color-mix(in srgb, var(--commerce-action) 12%, var(--commerce-neutral));
+  color: var(--commerce-action-hover);
+  transform: translateY(0);
+}
+
+.storefront-layout[data-header-mode="standard"] .commerce-header :is(.commerce-cart-link, .commerce-notification-trigger):focus-visible {
   outline: 2px solid var(--commerce-focus);
   outline-offset: 2px;
 }

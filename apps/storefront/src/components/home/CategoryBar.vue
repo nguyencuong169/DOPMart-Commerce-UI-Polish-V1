@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue';
-import { categories, categoriesError, categoriesLoading, loadCategories } from '../../stores/catalog';
+import { ArrowUpRight } from '@lucide/vue';
+import { useRouter } from 'vue-router';
+import { categories, categoriesError, categoriesLoading, loadCategories, products } from '../../stores/catalog';
 import { actions } from '../../runtime/storefront';
 import CategoryTile from '../common/CategoryTile.vue';
 import HorizontalCarousel from '../common/HorizontalCarousel.vue';
@@ -8,6 +10,28 @@ import SectionHeader from '../common/SectionHeader.vue';
 import EmptyState from '../common/EmptyState.vue';
 const v1 = __STOREFRONT_DESIGN__ === 'v1';
 const list = computed(() => categories);
+const router = useRouter();
+const showMoodShortcut = computed(() => products.length > 0);
+const hasCombo = computed(() => products.some(product => product.category === 'combo'));
+const comboHref = computed(() => hasCombo.value ? '#combo-shelf' : router.resolve({ name: 'catalog', query: { category: 'combo' } }).href);
+
+function followQuickLink(event: MouseEvent, id: 'home-mood' | 'combo-shelf') {
+  // Let modified clicks retain normal anchor behavior.
+  if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  const target = document.getElementById(id);
+  if (!target) {
+    if (id === 'combo-shelf') actions.openCatalogCategory('combo');
+    return;
+  }
+  // The existing scroll helper honors reduced motion and the page scroll-padding.
+  const heading = target.querySelector<HTMLElement>('h2');
+  if (heading) {
+    heading.setAttribute('tabindex', '-1');
+    heading.focus({ preventScroll: true });
+  }
+  actions.scrollToSection(id);
+}
 const showSkeleton = computed(() => categoriesLoading.value && !list.value.length);
 const SKELETON_COUNT = 7;
 const section = ref<HTMLElement | null>(null);
@@ -30,7 +54,18 @@ function openCategory(id: string) {
         heading-id="category-heading"
         action-label="Xem tất cả"
         @action="actions.openCatalogCategory('all')"
-      />
+      >
+        <template v-if="v1" #before-action>
+          <div class="catalog-quick-links">
+            <a v-if="showMoodShortcut" href="#home-mood" aria-label="Mood · Giờ nghỉ này, chọn gì ngon?" @click="followQuickLink($event, 'home-mood')">
+              Mood <ArrowUpRight :size="13" aria-hidden="true" />
+            </a>
+            <a class="catalog-quick-combo" :href="comboHref" aria-label="Combo · Khám phá combo" @click="followQuickLink($event, 'combo-shelf')">
+              Combo <ArrowUpRight :size="13" aria-hidden="true" />
+            </a>
+          </div>
+        </template>
+      </SectionHeader>
       <EmptyState
         v-if="categoriesError && !list.length"
         variant="error"

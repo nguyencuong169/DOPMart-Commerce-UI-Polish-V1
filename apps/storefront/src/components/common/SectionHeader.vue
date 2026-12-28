@@ -12,6 +12,7 @@ const emit=defineEmits<{action:[]}>();
       <p v-if="description && !compact" class="section-eyebrow shelf-description">{{description}}</p>
       <div v-else-if="$slots.eyebrow && !compact" class="section-eyebrow"><slot name="eyebrow"/></div>
     </div>
+    <slot name="before-action" />
     <button v-if="actionLabel" type="button" class="inline-link commerce218-section-action" :aria-label="compact ? actionLabel + ' · ' + title : undefined" @click="emit('action')"><span>{{actionLabel}}</span><ArrowRight v-if="compact" :size="18" aria-hidden="true" /></button>
   </div>
 </template>

@@ -184,6 +184,59 @@ for (const design of ['v1','v3'] as const) test(design+' combo cards preserve al
   }
 });
 
+test('V1 Home and catalog size three and four identical packs at the same larger optical unit', async ({ page }) => {
+  const pack = products.find(p => p.id === 'b')!;
+  // Combo requires two distinct products. Use the same calibrated photos to
+  // isolate optical geometry from differences in physical package size.
+  const secondPack = { ...pack, id: 'second-can', name: 'Red Bull khác' };
+  const repeated = [3, 4].map(count => ({
+    ...pack, id: 'combo:repeated-' + count, name: 'Combo ' + count + ' lon',
+    imagePath: null, category: 'combo', price: count * 10000, oldPrice: count * 12000,
+    comboItems: [{ productId: pack.id, qty: count - 1 }, { productId: secondPack.id, qty: 1 }],
+  }));
+  await page.route('**/api/products**', route => route.fulfill({ json: [pack, secondPack, ...repeated] }));
+  await page.route('**/api/categories', route => route.fulfill({ json: [
+    { id: 'snacks', name: 'Snack' }, { id: 'combo', name: 'Combo' },
+  ] }));
+  await page.route('**/api/combos', route => route.fulfill({ json: [] }));
+  await page.route('**/api/promotions', route => route.fulfill({ json: [] }));
+  await page.route('**/api/partner-stores', route => route.fulfill({ json: [] }));
+  await page.route('**/uploads/products/**', route => {
+    const path = new URL(route.request().url()).pathname;
+    return route.fulfill({ path: resolve(import.meta.dirname, '../../../api', path.slice(1)) });
+  });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  for (const path of ['/?ui=v1', '/combos?ui=v1']) {
+    await page.goto(path);
+    const art = page.locator(path.startsWith('/combos') ? '#catalog-view' : '#combo-shelf')
+      .locator('.commerce-product-card .commerce223-combo-art');
+    const scales: number[] = [];
+    for (const count of [3, 4]) {
+      const stage = art.and(page.locator('.commerce223-combo-art[data-count="' + count + '"]')).first();
+      await stage.scrollIntoViewIfNeeded();
+      await expect(stage.locator('img[data-photo-calibrated][data-loaded]')).toHaveCount(count);
+      const measurements = await stage.locator('.commerce223-combo-slot').evaluateAll(slots => slots.map(slot => {
+        const r = slot.getBoundingClientRect();
+        const img = slot.querySelector('img')!;
+        const p = img.getBoundingClientRect(), css = getComputedStyle(img);
+        const side = Math.min(p.width, p.height) / (parseFloat(css.scale) || 1);
+        const visibleWidth = side * parseFloat(css.getPropertyValue('--photo-width'));
+        const visibleHeight = side * parseFloat(css.getPropertyValue('--photo-edge'));
+        const bottom = p.bottom - side * parseFloat(css.getPropertyValue('--photo-foot'));
+        return { side, baseline: Math.min(r.width, r.height),
+          fits: p.x + p.width / 2 - visibleWidth / 2 >= r.left - 1 &&
+            p.x + p.width / 2 + visibleWidth / 2 <= r.right + 1 &&
+            bottom - visibleHeight >= r.top - 1 && bottom <= r.bottom + 1 };
+      }));
+      expect(measurements.every(p => p.fits)).toBe(true);
+      expect(measurements[0].side / measurements[0].baseline).toBeGreaterThan(1.1);
+      for (const item of measurements) expect(Math.abs(item.side - measurements[0].side)).toBeLessThan(1.1);
+      scales.push(measurements[0].side);
+    }
+    expect(Math.abs(scales[0] - scales[1])).toBeLessThan(1.1);
+  }
+});
+
 test('V3 Deals aligns product and combo cards and shows each discounted combo once', async ({ page }) => {
   await page.route('**/api/products**', route => route.fulfill({
     json: products.map(p => p.id === 'combo:4'
