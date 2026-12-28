@@ -68,7 +68,10 @@ async function measure(page:Page, selector:string, auditedArt=false) {
     const first=cards[0].getBoundingClientRect(), media=cards[0].querySelector('.product-media')!.getBoundingClientRect();
     const row=cards.filter(c=>{const r=c.getBoundingClientRect();return Math.abs(r.top-first.top)<2&&r.right<=bounds.right+3;});
     return {rail:bounds.width,width:first.width,media:media.height,gap:parseFloat(styles.columnGap),
-      firstRow:row.length,total:cards.length,scrollWidth:document.documentElement.scrollWidth,viewport:innerWidth};
+      firstRow:row.length,priceSize:getComputedStyle(cards[0].querySelector('.price-now')!).fontSize,
+      photoPadding:getComputedStyle(cards[0].querySelector('.product-media')!).padding,
+      cardPadding:getComputedStyle(cards[0]).padding,
+      total:cards.length,scrollWidth:document.documentElement.scrollWidth,viewport:innerWidth};
   });
 }
 
@@ -99,13 +102,16 @@ test('V1 full product shelves share 5-card gap and media; smaller rails never ov
       const g=await measure(page,selector,true);
       expect(g.total,selector).toBeGreaterThanOrEqual(Math.min(min,width===390?4:min));
       expect(g.scrollWidth,selector).toBeLessThanOrEqual(g.viewport);
+      expect(g.priceSize,selector).toBe(ref.priceSize);
+      expect(g.photoPadding,selector).toBe(ref.photoPadding);
+      expect(g.cardPadding,selector).toBe(ref.cardPadding);
       if(width>=1280){
         expect(g.firstRow,selector).toBeLessThanOrEqual(5);
         if(g.rail>=1000&&g.total>=5){
           expect(g.firstRow,selector).toBe(5);
           expect(g.gap,selector).toBe(16);
-          // Approved A+C V1 home has its own taller product stage; all other rails keep the catalogue scale.
-          const expectedMedia=path==='/'?Math.min(232,Math.max(190,width*.15)):ref.media;
+          // All standalone product cards now use the catalogue media scale.
+          const expectedMedia=ref.media;
           expect(Math.abs(g.media-expectedMedia),selector).toBeLessThan(2);
           expect(Math.abs(g.width-(g.rail-4*g.gap)/5),selector).toBeLessThan(4);
         }

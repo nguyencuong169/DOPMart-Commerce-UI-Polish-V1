@@ -384,7 +384,7 @@
 /* V1 showroom: retain the audited relative pack sizes. The square contain
    unit follows the smaller stage axis. Translate only to the common floor,
    accounting for each pack's transparent foot instead of equalising heights. */
-:is(.commerce-product-card:not(.commerce-combo-card) .product-media, .mood-art, .group-pick--v1 .group-pick-stage).has-product-floor {
+.commerce-product-card:not(.commerce-combo-card) .product-media.has-product-floor {
   container-type: size;
   display: grid;
   place-items: center;
@@ -393,7 +393,7 @@
   --product-floor-width: min(100cqi, calc(var(--product-showcase-side) * var(--product-floor-width-ratio) * 1.52));
   --product-floor-height: clamp(7px, calc(var(--product-floor-width) * .14), 15px);
 }
-:is(.commerce-product-card:not(.commerce-combo-card) .product-media, .mood-art, .group-pick--v1 .group-pick-stage).has-product-floor > img[data-photo-calibrated] {
+.commerce-product-card:not(.commerce-combo-card) .product-media.has-product-floor > img[data-photo-calibrated] {
   position: relative;
   inset: auto;
   width: var(--product-showcase-side);
@@ -406,7 +406,7 @@
   mix-blend-mode: normal;
   z-index: 1;
 }
-:is(.commerce-product-card:not(.commerce-combo-card) .product-media, .mood-art, .group-pick--v1 .group-pick-stage).has-product-floor:has(> img[data-loaded])::after {
+.commerce-product-card:not(.commerce-combo-card) .product-media.has-product-floor:has(> img[data-loaded])::after {
   /* The contact core follows the pack footprint, not the card width. */
   inset-block-start: calc(50% + var(--product-showcase-side) * var(--product-showcase-ground) + 3px);
   background: radial-gradient(closest-side,
@@ -415,18 +415,12 @@
     transparent 100%);
 }
 
-/* The old angled group picks now stand on the same floor when audited;
-   unaudited art keeps its original presentation. */
-.group-pick--v1 .group-pick-stage.has-product-floor > img[data-photo-calibrated] {
-  transform: none;
-}
-
 /* A flat pouch obscures the contact ellipse. One downward silhouette shadow,
    with a tighter blur at smaller widths, replaces it (no stacked halos). */
-:is(.commerce-product-card:not(.commerce-combo-card) .product-media, .mood-art, .group-pick--v1 .group-pick-stage).has-product-floor:has(> img[data-loaded][data-photo-bag])::after {
+.commerce-product-card:not(.commerce-combo-card) .product-media.has-product-floor:has(> img[data-loaded][data-photo-bag])::after {
   display: none;
 }
-:is(.commerce-product-card:not(.commerce-combo-card) .product-media, .mood-art, .group-pick--v1 .group-pick-stage).has-product-floor > img[data-loaded][data-photo-bag] {
+.commerce-product-card:not(.commerce-combo-card) .product-media.has-product-floor > img[data-loaded][data-photo-bag] {
   filter: drop-shadow(clamp(2px, 1.7cqb, 4px) clamp(5px, 4.8cqb, 9px) clamp(3px, 2.4cqb, 5px) color-mix(in srgb, var(--commerce-ink) 44%, transparent));
 }
 

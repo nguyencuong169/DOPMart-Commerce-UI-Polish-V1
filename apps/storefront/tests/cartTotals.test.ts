@@ -64,6 +64,14 @@ describe('V1 guest basket uses current sale-unit data', () => {
     const row=calculateCartTotals([pack],[{...product,inventory:{quantity:20}}],null,true).enriched[0];
     expect(row).toMatchObject({unitName:'Lốc 10 lon',unitMultiplier:10,stock:2});
   });
+  it('renders the selected pack photo or an honest empty state, never the base can', () => {
+    const product={...p,imagePath:'uploads/products/test/can.webp',units:[unit]};
+    const withoutPhoto=calculateCartTotals([pack],[product],null,true).enriched[0];
+    expect(withoutPhoto.product.imagePath).toBeNull();
+    expect(withoutPhoto.unitPrice).toBe(72000);
+    const withPhoto=calculateCartTotals([pack],[{...product,units:[{...unit,imagePath:'uploads/products/test/pack.webp'}]}],null,true).enriched[0];
+    expect(withPhoto.product.imagePath).toBe('uploads/products/test/pack.webp');
+  });
   it('does not silently convert a deleted guest sale unit to another unit', () => {
     const result=calculateCartTotals([pack],[{...p,units:[]}],null,true);
     expect(result.enriched).toEqual([]);

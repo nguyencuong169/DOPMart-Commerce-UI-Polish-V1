@@ -9,10 +9,8 @@ import { activeGroup, groupFresh, refreshGroup } from '../../stores/groupShoppin
 import * as customer from '../../services/customer';
 import { readGuestCart } from '../../utils/guestCart';
 import { formatMoney } from '../../utils/formatMoney';
-import { homeUnitDetailLink, smallestHomeUnit } from '../../utils/homeSaleUnit';
 import { addMoodPair, moodBudgets, moodIntents, selectMoodPairs, stillMatchesMoodPick, type MoodBudget, type MoodIntent, type MoodPair, type MoodPick } from '../../utils/homeMood';
-import ProductArtworkImage from '../common/ProductArtworkImage.vue';
-import { productFloorStyle } from '../../utils/productFloor';
+import ProductCard from '../ProductCard.vue';
 import DopSelect from '../common/DopSelect.vue';
 
 const { lines, route, blocked, target, add, forGroup } = useBrowseBasket();
@@ -74,10 +72,6 @@ function quantity(pick: MoodPick, basket = lines.value) {
   return basket.find(line => (line.productId ?? line.id.split(':')[0]) === pick.product.id &&
     (line.unitId ?? '') === pick.unitId)?.qty ?? 0;
 }
-function pickRoute(pick: MoodPick) {
-  return homeUnitDetailLink(pick.product.id, smallestHomeUnit(pick.product));
-}
-
 async function addPair() {
   if (!canAdd.value || !selectedPair.value) return;
   const pair = selectedPair.value, destination = target.value;
@@ -159,14 +153,8 @@ async function addPair() {
           <template v-if="displayed">
             <template v-for="(pick, i) in displayed.items" :key="pick.product.id">
               <span v-if="i" class="mood-plus" aria-hidden="true"><Plus :size="16" /></span>
-              <div class="mood-item">
-                <RouterLink :to="pickRoute(pick)" class="mood-art" :class="{ 'has-product-floor': productFloorStyle(pick.product.imagePath) }" :style="productFloorStyle(pick.product.imagePath)" :aria-label="'Xem ' + pick.product.name">
-                  <ProductArtworkImage :product="pick.product" alt="" responsive-sizes="(max-width: 767px) 42vw, 200px" />
-                </RouterLink>
-                <RouterLink :to="pickRoute(pick)" class="mood-name">{{ pick.product.name }}</RouterLink>
-                <span class="mood-unit">{{ pick.product.unit }}</span>
-                <strong class="mood-price">{{ formatMoney(pick.price) }}</strong>
-              </div>
+              <ProductCard class="mood-item" :product="pick.product"
+                :detail-unit="pick.product.units?.find(unit => unit.id === pick.unitId)" preview-only />
             </template>
           </template>
           <p v-else class="mood-empty" role="status">
@@ -235,14 +223,7 @@ async function addPair() {
 .mood-intents button[aria-pressed="true"] { background:var(--commerce-action); border-color:var(--commerce-action); color:var(--commerce-paper); }
 .mood-budget { align-self:flex-start; max-inline-size:100%; }
 .mood-pair { display:grid; grid-template-columns:minmax(0,1fr) 26px minmax(0,1fr); align-items:center; gap:8px; min-inline-size:0; padding:16px; background:color-mix(in srgb, var(--commerce-promo-gold) 12%, var(--commerce-paper)); }
-.mood-item { align-self:stretch; display:grid; grid-template-rows:150px auto auto auto; align-content:start; justify-items:center; text-align:center; gap:4px; min-width:0; }
-.mood-art { display:grid; place-items:center; position:relative; isolation:isolate; width:100%; height:150px; min-width:0; overflow:hidden; }
-.mood-art :deep(img), .mood-art :deep(.artwork-empty) { display:block; min-width:0; min-height:0; margin:0; object-fit:contain; }
-.mood-art:not(.has-product-floor) :deep(img), .mood-art :deep(.artwork-empty) { position:absolute; inset:0; width:100%; height:100%; max-width:100%; max-height:100%; }
-.mood-art :deep(.artwork-empty) { display:grid; place-items:center; }
-.mood-name { font-size:13px; line-height:1.3; font-weight:700; color: var(--commerce-ink); overflow-wrap:anywhere; }
-.mood-unit { color:var(--commerce-muted); font-size:12px; line-height:1.3; }
-.mood-price { color: var(--commerce-action-hover); font-size:16px; font-weight:800; line-height:1.3; font-variant-numeric:tabular-nums; }
+.mood-item { min-inline-size:0; align-self:stretch; }
 .mood-plus { display:grid; place-items:center; align-self:center; width:26px; height:26px; background:var(--commerce-paper); border:1px solid var(--commerce-line); border-radius:50%; color:var(--commerce-action-hover); }
 .mood-empty { grid-column:1/-1; text-align:center; color:var(--commerce-muted); font-size:14px; margin:0; line-height:1.5; padding:12px; }
 .mood-summary { align-items:flex-start; border-inline-start:1px dashed var(--commerce-line); border-radius:0 var(--commerce-panel-radius) var(--commerce-panel-radius) 0; }
@@ -275,9 +256,6 @@ async function addPair() {
   .mood-intents button { padding-inline:9px; }
   .mood-budget { width:auto; }
   .mood-pair { gap:4px; padding:12px; }
-  .mood-art { min-height:92px; height:clamp(100px,32vw,138px); }
-  .mood-item { grid-template-rows:clamp(100px,32vw,138px) auto auto auto; }
-  .mood-name { font-size:12px; }
   .mood-summary { display:grid; grid-template-columns:minmax(0,1fr) auto; grid-template-rows:auto; align-content:start; gap:5px 8px; border-inline-start:0; border-top:1px dashed var(--commerce-line); border-radius:0 0 var(--commerce-panel-radius) var(--commerce-panel-radius); }
   .mood-destination { justify-self:start; grid-column:1/-1; }
   .mood-total-label, .mood-total, .mood-remaining { grid-column:1; }

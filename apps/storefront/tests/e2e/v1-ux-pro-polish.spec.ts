@@ -125,8 +125,8 @@ test('V1 cart keeps group creation as secondary action',async({page})=>{
 });
 
 
-test('V1 mobile market stepper edits only the showcased unit and revalidates increases', async ({page}) => {
-  await page.setViewportSize({width:390,height:844});
+for (const width of [390,1440]) test('V1 market stepper edits only the showcased unit and revalidates increases at '+width+'px', async ({page}) => {
+  await page.setViewportSize({width,height:844});
   await fixture(page);
   const offer = {...product, partnerStoreId:store.id, units:[
     {...product.units[0],isDefault:false},
@@ -180,8 +180,8 @@ test('V1 mobile market stepper edits only the showcased unit and revalidates inc
   await expect(minus).toBeEnabled();
   for(const button of [plus,minus]){
     const rect=await button.boundingBox();
-    expect(rect!.height).toBeGreaterThanOrEqual(44);
-    expect(rect!.width).toBeGreaterThanOrEqual(44);
+    expect(rect!.height).toBeGreaterThanOrEqual(width<768?44:34);
+    expect(rect!.width).toBeGreaterThanOrEqual(width<768?44:34);
   }
   await minus.click();
   await expect(stepper.locator('.card-qty-value')).toHaveText('1');

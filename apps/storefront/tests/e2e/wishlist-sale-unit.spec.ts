@@ -90,9 +90,12 @@ for(const ui of ['v1','v2','v3'] as const) {
       await expect(row).toHaveCount(1);
       await expect(row).toContainText(pack.name);
       await expect(row).toContainText('141.400đ');
+      await expect(row.locator('.cart25-image img')).toHaveAttribute('src',/\/pack\.webp$/);
+      if(ui==='v1')await expect(row.locator('.cart25-image')).toHaveAttribute('href',/homeUnit=pack/);
       await page.goto('/checkout');
       await expect(page.locator('.checkout25-order-item')).toContainText(pack.name);
       await expect(page.locator('.checkout25-order-item')).toContainText('141.400đ');
+      await expect(page.locator('.checkout25-order-image img')).toHaveAttribute('src',/\/pack\.webp$/);
       await expect.poll(()=>api.personalQuotes.some(keys=>keys.length===1&&keys[0]==='drink:pack')).toBe(true);
       expect(api.groupWrites).toEqual([]);
     });
@@ -160,4 +163,28 @@ test('V1 Back from partial checkout keeps both sale units and the selected line 
  await expect(packRow.getByRole('checkbox')).not.toBeChecked();
  await expect(canRow.getByRole('checkbox')).toBeChecked();
  expect(api.personalWrites).toHaveLength(2);
+});
+
+test('V1 historical order rows show only the matching recorded pack without substituting missing units',async({page})=>{
+  await fixture(page);
+  const order={id:'test-order',status:'completed',createdAt:new Date().toISOString(),total:90700,payment:'COD',
+    items:[{productId:'drink',productNameAtSale:'Red Bull fixture',quantity:1,unitPrice:70700,unitId:'pack',unitName:pack.name,unitMultiplier:6},
+      {productId:'drink',productNameAtSale:'Quy cách cũ',quantity:1,unitPrice:20000,unitId:'removed',unitName:'Thùng cũ',unitMultiplier:2}]};
+  await page.route(url=>url.pathname==='/api/commerce/orders',route=>route.fulfill({json:{items:[order],total:1,counts:{all:1,delivered:1},activeCount:0}}));
+  await page.setViewportSize({width:390,height:844});
+  await page.goto('/orders?ui=v1');
+  await expect(page.locator('.customer26-order-product').first().locator('img')).toHaveAttribute('src',/\/pack\.webp$/);
+  await expect(page.locator('.customer26-order-product').nth(1).locator('.artwork-empty')).toBeVisible();
+  await page.getByRole('button',{name:'Chi tiết',exact:true}).first().click();
+  const line=page.locator('.v1-order-item-row');
+  await expect(line).toHaveCount(2);
+  await expect(line.first().locator('.transaction-product-thumb img')).toHaveAttribute('src',/\/pack\.webp$/);
+  await expect(line.first().getByRole('link',{name:'Red Bull fixture'})).toHaveAttribute('href',/homeUnit=pack/);
+  await expect(line.first()).toContainText('70.700đ');
+  await expect(line.nth(1).locator('.artwork-empty')).toBeVisible();
+  await expect(line.nth(1)).toContainText('20.000đ');
+  for(const width of [320,390,1440]){
+    await page.setViewportSize({width,height:900});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  }
 });

@@ -33,6 +33,24 @@ export function imageForSaleUnit(
   return (unit ? unit.imagePath : product.imagePath) ?? null;
 }
 
+/** Historical unit references must not borrow artwork from a different pack.
+ * Catalog images can change; this is the matching current photo, not a sale-time snapshot. */
+export function recordedUnitArtwork(product: Product, row: {
+  unitId?: string | null; unitName?: string | null; unitMultiplier?: number | null;
+  unavailableUnit?: boolean;
+}): Product {
+  if (product.category === 'combo') return product;
+  const units = product.units ?? [];
+  const sizeMatches = (unit: ProductUnit) => row.unitMultiplier == null || unit.multiplier === row.unitMultiplier;
+  const matches = row.unitId
+    ? units.filter(unit => unit.id === row.unitId && sizeMatches(unit))
+    : units.filter(unit => !!row.unitName && unit.name === row.unitName && sizeMatches(unit));
+  const legacyBase = !row.unitId && units.length === 0 && (row.unitMultiplier ?? 1) === 1;
+  return { ...product, imagePath: row.unavailableUnit ? null
+    : matches.length === 1 ? imageForSaleUnit(product, matches[0])
+    : legacyBase ? product.imagePath : null };
+}
+
 /** Site illustrations outside the homepage campaign hero are served by the API. */
 export function contentArtwork(file: 'premium-snack-mobile.webp' | 'group-order-team.jpg'): string {
   return apiOrigin() + '/uploads/content/' + file;

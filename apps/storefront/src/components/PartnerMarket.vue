@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { cardSellerLabel } from '../../../commerce-seller-label'
 import { computed, onMounted, onUnmounted, ref } from 'vue';
-import { ArrowRight, Check, Clock3, Minus, Plus, Search, ShoppingCart, Store, UserRound, SlidersHorizontal } from '@lucide/vue';
+import { ArrowRight, Check, Clock3, Plus, Search, Store, UserRound, SlidersHorizontal } from '@lucide/vue';
 import { RouterLink, useRoute } from 'vue-router';
 import { readStageMarketShop, stageMarketLink } from '../utils/stageSellerDiscovery';
 import PartnerVoucherOffers from './deals/PartnerVoucherOffers.vue';
@@ -9,10 +9,10 @@ import {loadPartnerVouchers} from '../stores/deals';
 import DopSelect from './common/DopSelect.vue';
 import ProductArtworkImage from './common/ProductArtworkImage.vue';
 import ProductCard from './ProductCard.vue';
-import { actions } from '../runtime/storefront';
+import { actions, personalCartSession } from '../runtime/storefront';
 import { useBrowseBasket } from '../composables/useBrowseBasket';
 import { hasPartnerStoresSnapshot, loadPartnerStores, refreshProducts, partnerStores, partnerStoresError, partnerStoresLoading, products } from '../stores/catalog';
-import { connected } from '../services/customer';
+import { connected, sessionRevision } from '../services/customer';
 import type { PartnerStorePublic, Product } from '../types';
 import { formatMoney } from '../utils/formatMoney';
 import { normalizeSearch } from '../utils/smartSearch';
@@ -22,20 +22,11 @@ import { sameStageOffer, stageArtwork, stageAvailable, stageBasketLine, stageBas
 defineProps<{ stage?: boolean }>();
 let active = false;
 let refreshTimer: number | undefined;
-let mobileQuery: MediaQueryList | undefined;
-const mobileCard = ref(__STOREFRONT_DESIGN__ === 'v1' &&
-  typeof window !== 'undefined' && window.matchMedia('(max-width: 767px)').matches);
-function syncMobileCard() { mobileCard.value = !!mobileQuery?.matches; }
 function refreshVisibleMarket() {
   if (!document.hidden) {void loadPartnerStores();if(__STOREFRONT_DESIGN__==='v1')void loadPartnerVouchers();}
 }
 onMounted(() => {
   active = true;
-  if (__STOREFRONT_DESIGN__ === 'v1') {
-    mobileQuery = window.matchMedia('(max-width: 767px)');
-    mobileQuery.addEventListener('change', syncMobileCard);
-    syncMobileCard();
-  }
   refreshVisibleMarket();
   document.addEventListener('visibilitychange', refreshVisibleMarket);
   window.addEventListener('online', refreshVisibleMarket);
@@ -43,7 +34,6 @@ onMounted(() => {
 });
 onUnmounted(() => {
   active = false;
-  mobileQuery?.removeEventListener('change', syncMobileCard);
   window.clearInterval(refreshTimer);
   document.removeEventListener('visibilitychange', refreshVisibleMarket);
   window.removeEventListener('online', refreshVisibleMarket);
@@ -127,44 +117,43 @@ function dishUnavailable(store: PartnerStorePublic, product: Product) {
 }
 
 async function decrementDish(product: Product) {
-  if (!mobileCard.value || addingSku.value || groupBlocked.value) return;
+  if (addingSku.value || groupBlocked.value) return;
   const line = stageBasketLine(product, basketLines.value);
   if (!line) return;
-  // Removing a selected pack does not create a new order, even if the
-  // seller has since closed. Increasing still uses quickAddDish below.
+  // Closing a booth blocks increases, not removal of an existing exact unit.
   addingSku.value = product.id;
   try { await step(line, -1); }
   finally { addingSku.value = null; }
 }
-
 async function quickAddDish(store: PartnerStorePublic, product: Product) {
-  if (addingSku.value || dishUnavailable(store, product)) return;
+  if (addingSku.value || dishUnavailable(store, product)) return false;
   const destination = target.value;
   const wasSignedIn = connected.value;
+  const session = sessionRevision(), cartSession = personalCartSession();
   addingSku.value = product.id;
   addFeedback.value = null;
   const report = (message: string) => { addFeedback.value = { storeId: store.id, message }; };
   try {
     await loadPartnerStores(true);
-    if (!active) return;
+    if (!active) return false;
     if (partnerStoresError.value) {
       report('Chưa xác nhận được tình trạng của quầy. Vui lòng thử lại.');
-      return;
+      return false;
     }
     const freshStore = partnerStores.find(st => st.id === store.id);
     if (!freshStore?.isOpenNow) {
       report(freshStore ? boothStatusLabel(freshStore) + '. Chưa thêm món.' : 'Gian hàng không còn nhận đơn.');
-      return;
+      return false;
     }
     const freshDish = freshStore.previewProducts.find(dish => dish.id === product.id);
     if (!freshDish || !sameStageOffer(product, freshDish)) {
       report('Món, giá hoặc quy cách vừa thay đổi. Xem lại kệ trước khi thêm.');
-      return;
+      return false;
     }
     const reason = dishUnavailable(freshStore, freshDish);
     if (reason) {
       report(reason + '. Chưa thêm món.');
-      return;
+      return false;
     }
     // The existing basket action reads its product from the main catalogue.
     const catalogHasOffer = () => {
@@ -172,16 +161,16 @@ async function quickAddDish(store: PartnerStorePublic, product: Product) {
       return current && sameStageOffer(freshDish, current) && stageAvailable(current);
     };
     if (!catalogHasOffer()) await refreshProducts();
-    if (!active) return;
-    if (destination !== target.value || wasSignedIn !== connected.value || groupBlocked.value) {
+    if (!active) return false;
+    if (destination !== target.value || wasSignedIn !== connected.value || session !== sessionRevision() || cartSession !== personalCartSession() || groupBlocked.value) {
       report('Giỏ đang chọn đã thay đổi. Vui lòng thử lại.');
-      return;
+      return false;
     }
     if (!catalogHasOffer()) {
       report('Chưa đồng bộ được giá hoặc tồn kho của món. Vui lòng thử lại.');
-      return;
+      return false;
     }
-    await add(freshDish.id, 1, stageUnit(freshDish)!.id, destination);
+    return await add(freshDish.id, 1, stageUnit(freshDish)!.id, destination);
   } finally {
     addingSku.value = null;
   }
@@ -304,42 +293,10 @@ async function quickAddDish(store: PartnerStorePublic, product: Product) {
               <div v-if="st.previewProducts.length" class="pm1-cards product-grid">
                 <ProductCard
                   v-for="prod in visiblePreviewProducts(st)" :key="prod.id"
-                  data-market-dish :product="cardProduct(st, prod)" :detail-unit="stageUnit(prod)"
+                  data-market-dish :product="{ ...prod, partnerStoreId: st.id, partnerStore: st }" :detail-unit="stageUnit(prod)"
+                  :purchase-guard="{ reason: dishUnavailable(st, prod), pending: addingSku !== null, busy: addingSku === prod.id, quantity: dishBasket(prod).quantity, add: () => quickAddDish(st, prod), remove: () => decrementDish(prod) }"
                   @wish="actions.toggleWish"
-                >
-                  <template #purchase>
-                    <div v-if="mobileCard && stageBasketLine(prod, basketLines)"
-                      class="card-qty-stepper" role="group" :aria-label="'Số lượng ' + prod.name + ' trong giỏ'"
-                      :aria-busy="addingSku === prod.id || undefined">
-                      <button type="button" class="card-qty-btn"
-                        :aria-label="dishBasket(prod).quantity === 1 ? 'Xóa ' + prod.name + ' khỏi giỏ' : 'Giảm số lượng ' + prod.name"
-                        :disabled="groupBlocked || addingSku === prod.id" @click="decrementDish(prod)">
-                        <Minus :size="14" aria-hidden="true" />
-                      </button>
-                      <span class="card-qty-value" aria-live="polite">{{ dishBasket(prod).quantity }}</span>
-                      <button type="button" class="card-qty-btn card-qty-btn--plus" data-market-pick
-                        :disabled="!!dishUnavailable(st, prod) || addingSku === prod.id"
-                        :aria-label="'Tăng số lượng ' + prod.name + (dishUnavailable(st,prod) ? ' — ' + dishUnavailable(st,prod) : '')"
-                        :title="dishUnavailable(st, prod) || 'Tăng số lượng'" @click="quickAddDish(st, prod)">
-                        <Plus :size="14" aria-hidden="true" />
-                      </button>
-                    </div>
-                    <button v-else type="button" class="cart-add-btn market-card-add" data-market-pick
-                      :class="{ added: dishBasket(prod).quantity > 0 && !dishUnavailable(st, prod) }"
-                      :disabled="!!dishUnavailable(st, prod) || addingSku === prod.id"
-                      :aria-busy="addingSku === prod.id || undefined"
-                      :aria-label="addingSku === prod.id ? 'Đang kiểm tra: ' + prod.name : (dishUnavailable(st, prod) ? dishUnavailable(st, prod) + ': ' : forGroup ? 'Thêm vào giỏ nhóm: ' : 'Thêm vào giỏ: ') + prod.name"
-                      :title="dishUnavailable(st, prod) || (forGroup ? 'Thêm vào giỏ nhóm' : 'Thêm vào giỏ')"
-                      @click="quickAddDish(st, prod)">
-                      <span v-if="addingSku === prod.id" aria-hidden="true">…</span>
-                      <span v-else-if="dishUnavailable(st, prod)" class="market-card-state">{{ dishUnavailable(st, prod) }}</span>
-                      <Check v-else-if="dishBasket(prod).quantity > 0" :size="17" aria-hidden="true" />
-                      <ShoppingCart v-else-if="mobileCard" :size="18" aria-hidden="true" />
-                      <Plus v-else :size="19" aria-hidden="true" />
-                      <span v-if="!dishUnavailable(st, prod) && dishBasket(prod).quantity > 0" class="sr-only">Trong giỏ · {{ dishBasket(prod).quantity }}</span>
-                    </button>
-                  </template>
-                </ProductCard>
+                />
               </div>
               <div v-else class="v2-booth-empty-menu">
                 <Store :size="22" :stroke-width="1.6" aria-hidden="true" />

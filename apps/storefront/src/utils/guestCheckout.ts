@@ -2,7 +2,7 @@ import type { CartItem } from '../types';
 import { readGuestCart, guestCartFingerprint, verifyGuestCartWrite } from './guestCart';
 import { withTimeoutSignal } from '../../../request-timeout';
 export type GuestLine = {productId:string;unitId:string;quantity:number};
-export type GuestDisplayLine = GuestLine & {name:string;unitName?:string;unitPrice:number;partner?:boolean;image?:string};
+export type GuestDisplayLine = GuestLine & {name:string;unitName?:string;unitPrice:number;partner?:boolean;image?:string;imagePath?:string|null};
 export type GuestDelivery = {method:'pickup'} | {method:'delivery';name:string;phone:string;floor:'14'|'20';note:string};
 export type GuestQuote = {subtotal:number;shippingFee:number;total:number;reviewToken:string;items:GuestDisplayLine[]};
 export type GuestReceipt = {id:string;total:number;status:string;method:'pickup'|'delivery';expiresAt?:string|null;statusKey?:string};

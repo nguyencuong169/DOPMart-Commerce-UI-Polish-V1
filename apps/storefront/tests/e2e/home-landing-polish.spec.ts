@@ -304,7 +304,7 @@ test('group banner suggests products the shelves are not already showing', async
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
 
-  const picks = page.locator('#group-order-banner .group-pick-name');
+  const picks = page.locator('#group-order-banner .group-picks--v1 .product-title');
   await expect(picks).toHaveCount(3);
   const names = await picks.allTextContents();
   const onShelves = await page.locator('.commerce-shelf .product-title').allTextContents();
@@ -314,7 +314,7 @@ test('group banner suggests products the shelves are not already showing', async
   expect(new Set(names).size).toBe(3);
   for(const width of [1440,390]){
     await page.setViewportSize({width,height:900});
-    const stages=page.locator('.group-pick--v1 .group-pick-stage.has-product-floor:visible');
+    const stages=page.locator('.group-picks--v1 .commerce-product-card .product-media.has-product-floor:visible');
     expect(await stages.count()).toBeGreaterThan(0);
     for(const stage of await stages.all()){
       await stage.scrollIntoViewIfNeeded();
@@ -328,13 +328,16 @@ test('group banner suggests products the shelves are not already showing', async
     }
   }
   await page.setViewportSize({width:1440,height:900});
-  const pick = page.locator('#group-order-banner .group-pick').first();
-  const link=pick.locator('.group-pick-link');
+  const pick = page.locator('#group-order-banner .group-picks--v1 .commerce-product-card').first();
+  const link=pick.locator('.product-media');
   await link.hover();
-  await expect(pick.locator('.group-pick-name')).toHaveCSS('text-decoration-line','none');
+  await expect(pick.locator('.product-title')).toHaveCSS('text-decoration-line','none');
   const id = new URL((await link.getAttribute('href'))!,page.url()).searchParams.get('id')!;
   await pick.getByRole('button',{name:/Thêm .* vào giỏ/}).click();
   await expect.poll(()=>page.evaluate(productId=>JSON.parse(localStorage.getItem('dop_remote_guest_cart')||'[]').find((x:{productId:string;qty:number})=>x.productId===productId)?.qty,id)).toBe(1);
+  await expect(pick.locator('.card-qty-value')).toHaveText('1');
+  await pick.getByRole('button',{name:/Tăng số lượng/}).click();
+  await expect(pick.locator('.card-qty-value')).toHaveText('2');
   await expect(page).toHaveURL(/\/$/);
 });
 

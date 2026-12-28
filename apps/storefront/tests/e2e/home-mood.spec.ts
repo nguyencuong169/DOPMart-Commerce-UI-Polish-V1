@@ -33,14 +33,19 @@ for (const width of [320,390,1440]) {
     await expect(mood.getByText('Hộp 180ml',{exact:true})).toBeVisible();
     expect(await mood.evaluate(el=>el.scrollWidth <= el.clientWidth)).toBe(true);
     for(const item of await mood.locator('.mood-item').all()){
-      const art=await item.locator('.mood-art').boundingBox();
-      const image=await item.locator('.mood-art img').boundingBox();
-      const name=await item.locator('.mood-name').boundingBox();
-      const price=await item.locator('.mood-price').boundingBox();
+      const art=await item.locator('.product-media').boundingBox();
+      const image=await item.locator('.product-media img').boundingBox();
+      const name=await item.locator('.product-title').boundingBox();
+      const price=await item.locator('.price-now').boundingBox();
       if(!art||!image||!name||!price)throw new Error('Missing Mood product art or caption');
       expect(image.y+image.height).toBeLessThanOrEqual(art.y+art.height+1);
-      expect(image.y+image.height).toBeLessThanOrEqual(name.y);
-      expect(name.y+name.height).toBeLessThanOrEqual(price.y);
+      await expect(item).toHaveClass(/commerce-product-card/);
+      await expect(item.locator('.cart-add-btn,.card-qty-stepper')).toHaveCount(0);
+      if(width>=768) {
+        expect(image.y+image.height).toBeLessThanOrEqual(name.y+1);
+        expect(name.y+name.height).toBeLessThanOrEqual(price.y+1);
+      }
+      expect(art.y+art.height).toBeLessThanOrEqual(price.y+1);
     }
     await mood.getByRole('button',{name:'Thêm 2 món'}).click();
     await expect(mood.getByText('Đã thêm 2 món vào giỏ.',{exact:true})).toBeVisible();

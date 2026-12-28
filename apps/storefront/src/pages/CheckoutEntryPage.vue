@@ -23,9 +23,10 @@ const guestRows=computed(()=>connected.value?guestBasket.value:commerce.cart);
 const rows=computed(()=>guestRows.value.filter(row=>row.checked!==false).map(row=>{
   const productId=row.productId||row.id.split(':')[0],unitId=row.unitId||'';
   const product=products.find(p=>p.id===productId)??row.product,unit=product?.units?.find(u=>u.id===unitId);
+  const imagePath=product && (!unitId || unit) ? imageForSaleUnit(product,unit) : null;
   return { productId,unitId,quantity:row.qty,name:product?.name??productId,unitPrice:unit?.price??row.unitPrice??product?.price??0,
     unitName:unit?.name??row.unitName,partner:Boolean(product?.partnerStoreId||product?.partnerStore),
-    image:resolveProductImageUrl(product?imageForSaleUnit(product,unit):null) };
+    imagePath,image:resolveProductImageUrl(imagePath) };
 }));
 const ready=computed(()=>sessionReady.value&&(!guestRows.value.length||hasCatalogSnapshot.value||Boolean(catalogError.value)));
 function syncGuestBasket(remaining:CartItem[]){

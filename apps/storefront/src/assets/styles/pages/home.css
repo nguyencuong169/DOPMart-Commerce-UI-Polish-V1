@@ -644,14 +644,6 @@
   background: var(--pantry-green);
 }
 
-#storefront-view.commerce-home #new-shelf .product-media {
-  background: var(--commerce-media-bg);
-}
-
-#storefront-view.commerce-home #featured-shelf .product-media {
-  background: var(--commerce-media-bg);
-}
-
 .home-banner {
   position: relative;
   isolation: isolate;
@@ -1341,29 +1333,6 @@
 @media (max-width: 767px) {
   #storefront-view.commerce-home::after {
     block-size: calc(24px - var(--home-space) + var(--home-curve));
-  }
-}
-
-/* Preserve the combo's existing information layout; the ordinary showroom
-   card is styled with the product card component. */
-.commerce-home .commerce-combo-card:not([data-partner-card]) .v1-seller-chip {
-  display: none;
-}
-.commerce-home .commerce-combo-card .commerce-card-copy > a.product-title {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  min-block-size: 2lh;
-}
-@media (max-width: 767px) {
-  .commerce-home .commerce-combo-card .price-col {
-    min-height: 20px;
-    align-items: baseline;
-  }
-  .commerce-home .commerce-combo-card .price-now {
-    font-size: 15px;
   }
 }
 

@@ -1,4 +1,5 @@
 import type { CartItem, Product } from '../types';
+import { imageForSaleUnit } from './productArtwork';
 export function needsCartQuantityReview(qty:number,stock:number):boolean {
   return !Number.isInteger(qty) || qty > Math.min(99,Math.floor(stock));
 }
@@ -22,7 +23,8 @@ export function calculateCartTotals(cart: CartItem[], products: Product[], coupo
     if (stock <= 0) return [];
     const qty = Math.min(stock, Math.max(1, Math.floor(item.qty)));
     const lineTotal = unitPrice * qty;
-    const displayProduct = unit?.imagePath ? { ...product, imagePath: unit.imagePath } : product;
+    const displayProduct = unit ? { ...product, imagePath: imageForSaleUnit(product, unit) }
+      : item.unitId ? { ...product, imagePath: null } : product;
     return [{
       ...item,
       productId: prodId,

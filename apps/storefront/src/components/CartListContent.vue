@@ -32,9 +32,9 @@ function itemProduct(item: CartItem) {
   const pid = item.productId || item.id.split(':')[0];
   const product = products.find(p => p.id === pid) ?? item.product;
   if (!product) return undefined;
-  if (item.unitId && product.units?.length) {
-    const matched = product.units.find(u => u.id === item.unitId);
-    if (matched) return { ...product, imagePath: imageForSaleUnit(product, matched) };
+  if (item.unitId) {
+    const matched = product.units?.find(u => u.id === item.unitId);
+    return { ...product, imagePath: matched ? imageForSaleUnit(product, matched) : null };
   }
   return product;
 }

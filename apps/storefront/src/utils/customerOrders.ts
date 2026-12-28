@@ -1,5 +1,6 @@
 import type { Product, CartItem, ProductUnit } from '../types';
 import type { Order } from '../stores/orders';
+import { recordedUnitArtwork } from './productArtwork';
 
 export const orderStatuses = [
   ['pending','Chờ xác nhận'], ['confirmed','Đã xác nhận'], ['shipping','Đang giao'],
@@ -96,8 +97,7 @@ export function accountRebuyCards(orders:readonly Order[], products:Product[], c
   return [...seen.values()].sort((a,b)=>Number(b.row.quantity>0)-Number(a.row.quantity>0)||b.purchases-a.purchases)
     .slice(0,limit).map(card=>{
       const product=catalog.get(card.row.id)!;
-      const unit=product.units?.find(u=>u.id===card.row.unitId);
-      return {...card,artwork:unit ? {...product,imagePath:unit.imagePath??product.imagePath} : product};
+      return {...card,artwork:recordedUnitArtwork(product,card.row)};
     });
 }
 
@@ -122,8 +122,7 @@ export function accountRebuyCardsFromSummary(summary:readonly RebuySummaryRow[],
   return [...seen.values()].sort((a,b)=>Number(b.row.quantity>0)-Number(a.row.quantity>0)||b.purchases-a.purchases)
     .slice(0,limit).map(card=>{
       const product=catalog.get(card.row.id)!;
-      const unit=product.units?.find(u=>u.id===card.row.unitId);
-      return {...card,artwork:unit?{...product,imagePath:unit.imagePath??product.imagePath}:product};
+      return {...card,artwork:recordedUnitArtwork(product,card.row)};
     });
 }
 

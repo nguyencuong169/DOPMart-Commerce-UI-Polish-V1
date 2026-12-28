@@ -79,7 +79,7 @@ const router = useRouter();
 const v2 = __STOREFRONT_DESIGN__ !== "v1";
 const showPrepaidCards = __STOREFRONT_DESIGN__ !== "v2";
 const isSignedIn = computed(() => customer.connected.value);
-import { contentArtwork } from "../utils/productArtwork";
+import { contentArtwork, recordedUnitArtwork } from "../utils/productArtwork";
 const titles: Record<string, string> = {
   overview: "Tài khoản của tôi",
   wishlist: "Sản phẩm yêu thích",
@@ -663,7 +663,7 @@ const activeOrderArtwork = computed(() => {
     const product = catalog.get(item.id);
     if (!product) return [];
     const unit = product.units?.find(u => u.id === item.unitId);
-    return [{ key: item.id + ':' + (item.unitId ?? ''), product: unit
+    return [{ key: item.id + ':' + (item.unitId ?? ''), product: !v2 ? recordedUnitArtwork(product,item) : unit
       ? { ...product, imagePath: unit.imagePath ?? product.imagePath }
       : product }];
   }).filter((item, index, rows) => rows.findIndex(row=>row.key===item.key)===index).slice(0,3);

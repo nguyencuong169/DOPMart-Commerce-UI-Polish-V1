@@ -40,8 +40,8 @@ watchEffect(() => {
     :responsive-sizes="COMPACT_PRODUCT_SIZES"
   />
   <ProductArtworkImage
-    v-else-if="!isCombo"
-    :product="product"
+    v-else
+    :product="isCombo && product ? { ...product, imagePath: null } : product"
     :eager="eager"
     :priority="priority"
     :responsive-sizes="COMPACT_PRODUCT_SIZES"

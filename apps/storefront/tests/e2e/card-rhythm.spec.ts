@@ -292,7 +292,7 @@ test('V1 audited packs retain scale and one common resting floor on mobile and d
   // The same footprint alignment applies to the new homepage pair.
   await page.setViewportSize({width:390,height:844});
   await page.goto('/?ui=v1');
-  const pair=page.locator('.mood-art.has-product-floor');
+  const pair=page.locator('.mood-item.commerce-product-card .product-media.has-product-floor');
   await expect(pair).toHaveCount(2);
   for(const stage of await pair.all()){
     await stage.scrollIntoViewIfNeeded();

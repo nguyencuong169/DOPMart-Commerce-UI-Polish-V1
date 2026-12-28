@@ -1,3 +1,4 @@
+import { recordedUnitArtwork } from '../src/utils/productArtwork';
 import { describe, it, expect } from 'vitest';
 import { normalizeOrderStatus, orderProgress, planRebuy, summarizeRebuy, matchesOrderStatus, orderStatusMessage, accountRebuyCards, accountRebuyCardsFromSummary, orderRebuyItems } from '../src/utils/customerOrders';
 import type { Order } from '../src/stores/orders';
@@ -132,5 +133,23 @@ describe('Claude V2 Account reorder cards',()=>{
     expect(orderRebuyItems({...bought,items:[line('box')],combos:[combo]})).toMatchObject([{id:'combo:snack'}]);
     expect(accountRebuyCards([order('low',12,[line('pack')])],[{...product,inventory:{quantity:3}}],[])[0].row).toMatchObject({unitId:'pack',quantity:0});
     expect(accountRebuyCards([order('removed',12,[{id:'gone',qty:1}])],[product],[])).toHaveLength(0);
+  });
+});
+
+describe('recorded order unit artwork',()=>{
+  const base={...PRODUCTS[0],imagePath:'uploads/products/test/base.webp',
+    units:[{id:'can',productId:PRODUCTS[0].id,name:'Lon',multiplier:1,price:10000,oldPrice:null,imagePath:'uploads/products/test/can.webp',isDefault:true,sortOrder:0},
+      {id:'pack',productId:PRODUCTS[0].id,name:'Lốc 6',multiplier:6,price:50000,oldPrice:null,imagePath:'uploads/products/test/pack.webp',isDefault:false,sortOrder:1}]};
+  it('uses an exact recorded sale unit and rejects a changed multiplier or missing image',()=>{
+    expect(recordedUnitArtwork(base,{unitId:'pack',unitMultiplier:6}).imagePath).toBe('uploads/products/test/pack.webp');
+    expect(recordedUnitArtwork(base,{unitId:'pack',unitMultiplier:4}).imagePath).toBeNull();
+    expect(recordedUnitArtwork({...base,units:base.units.map(u=>({...u,imagePath:null}))},{unitId:'pack',unitMultiplier:6}).imagePath).toBeNull();
+    expect(recordedUnitArtwork(base,{unitId:'deleted',unitName:'Lốc 6'}).imagePath).toBeNull();
+  });
+  it('recognizes unique legacy names and never guesses a historical pack',()=>{
+    expect(recordedUnitArtwork(base,{unitName:'Lốc 6',unitMultiplier:6}).imagePath).toBe('uploads/products/test/pack.webp');
+    expect(recordedUnitArtwork(base,{}).imagePath).toBeNull();
+    expect(recordedUnitArtwork({...base,units:[]},{unitMultiplier:1}).imagePath).toBe(base.imagePath);
+    expect(recordedUnitArtwork({...base,units:[]},{unitMultiplier:6}).imagePath).toBeNull();
   });
 });

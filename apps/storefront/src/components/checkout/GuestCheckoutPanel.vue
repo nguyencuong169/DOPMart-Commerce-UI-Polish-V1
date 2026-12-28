@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Check, MapPin, ShoppingBag, X } from '@lucide/vue';
 import { formatMoney } from '../../utils/formatMoney';
-import { productPhotoSize } from '../../../../product-photo-size';
+import CatalogProductArtwork from '../common/CatalogProductArtwork.vue';
 import type { CartItem } from '../../types';
 import { guestRequest, newGuestKey, pendingGuestKey, guestReceiptKey, plainGuestLines, readGuestAttempt, readGuestReceipt, consumeGuestPurchase, restoreGuestPurchase, guestConsumptionKey, saveGuestHandoff,
   type GuestDisplayLine, type GuestAttempt, type GuestQuote, type GuestReceipt, type GuestHandoff } from '../../utils/guestCheckout';
@@ -233,7 +233,7 @@ function leaveReceipt(destination:'back'|'browse'){
     </div>
     <aside class="guest-checkout-card guest-summary">
       <h2>Đơn hàng <small>{{rows.reduce((n,r)=>n+r.quantity,0)}} món</small></h2>
-      <ul class="guest-items"><li v-for="row in displayRows" :key="JSON.stringify([row.productId,row.unitId])"><img v-if="row.image" :key="row.image" :src="row.image" :data-photo-calibrated="v1Artwork && !!productPhotoSize(row.image) || undefined" @load="v1Artwork && (($event.currentTarget as HTMLImageElement).dataset.loaded = 'true')" alt="" width="44" height="44"><span><b>{{row.name}}</b><small>{{row.quantity}} × {{ row.unitName||'sản phẩm' }}</small></span><strong>{{formatMoney(row.unitPrice*row.quantity)}}</strong></li></ul>
+      <ul class="guest-items"><li v-for="row in displayRows" :key="JSON.stringify([row.productId,row.unitId])"><div v-if="v1Artwork" class="transaction-product-thumb"><CatalogProductArtwork :product="{ id:row.productId,name:row.name,unit:row.unitName||'',imagePath:row.imagePath }" alt="" /></div><img v-else-if="row.image" :key="row.image" :src="row.image" alt="" width="44" height="44"><span><b>{{row.name}}</b><small>{{row.quantity}} × {{ row.unitName||'sản phẩm' }}</small></span><strong>{{formatMoney(row.unitPrice*row.quantity)}}</strong></li></ul>
       <p v-if="quoteBusy" role="status">Đang kiểm tra giá và tồn kho…</p>
       <div v-if="quote" class="guest-totals"><p><span>Tạm tính</span><b>{{formatMoney(quote.subtotal)}}</b></p><p><span>Phí giao hàng</span><b>0đ</b></p><p class="guest-grand"><span>Tổng thanh toán</span><strong>{{formatMoney(quote.total)}}</strong></p></div>
       <p v-if="quoteError" class="guest-error" role="alert">{{quoteError}} <button type="button" class="guest-secondary" @click="refresh">Kiểm tra lại</button></p>

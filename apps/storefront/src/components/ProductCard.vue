@@ -36,7 +36,7 @@ import ComboArtwork from './common/ComboArtwork.vue';
 import { retailDescription } from '../../../combo-retail-comparison';
 import { comboRetailByProduct, comboRetailLines } from '../utils/comboComponents';
 const props = withDefaults(
-  defineProps<{ product: Product; loading?: boolean; eager?: boolean; stageAdd?: boolean; smallestUnit?: boolean; detailUnit?: ProductUnit; shelfContext?: ShelfBadgeContext; searchTitle?: SearchCardTitle; allUnits?: boolean }>(),
+  defineProps<{ product: Product; loading?: boolean; eager?: boolean; stageAdd?: boolean; smallestUnit?: boolean; detailUnit?: ProductUnit; shelfContext?: ShelfBadgeContext; searchTitle?: SearchCardTitle; allUnits?: boolean; previewOnly?: boolean; purchaseGuard?: { reason: string; pending: boolean; busy: boolean; quantity: number; add: () => Promise<boolean>; remove: () => Promise<void> } }>(),
   { shelfContext: 'default' },
 );
 const emit = defineEmits<{ wish: [id: string] }>();
@@ -68,7 +68,7 @@ const detailLink = computed(() => homeUnitDetailLink(props.product.id, homeUnit.
 const soldOut = computed(() => stockLimit(props.product, homeUnit.value?.multiplier) === 0);
 // V1 and V3: an unavailable card shows one notice in place of name, seller, size, price and cart, and cannot be opened.
 // V2 keeps its ribbon over the media.
-const unavailable = computed(() => soldOut.value && !props.loading && !slots.purchase && (!v2 || v3));
+const unavailable = computed(() => soldOut.value && !props.loading && !slots.purchase && !props.purchaseGuard && !props.previewOnly && (!v2 || v3));
 const legacyRibbon = computed(() => soldOut.value && !props.loading && !slots.purchase && v2 && !v3);
 const noticeClosed = computed(() => !!stageClosed.value || (!v2 && props.product.partnerStore?.isOpenNow === false));
 const stockNotice = computed(() => noticeClosed.value
@@ -104,12 +104,18 @@ onMounted(watchNotice);
 const badge = computed(() => resolveCardBadge(displayed.value, props.shelfContext));
 const priceUnitLabel = computed(() => homeUnit.value ? null : resolveCardPriceUnit(props.product));
 const { lines: basketLines, blocked: groupBlocked, forGroup, add, step, target } = useBrowseBasket();
+const guardReason = computed(() => props.purchaseGuard?.reason ?? '');
+const guardPending = computed(() => !!props.purchaseGuard?.pending);
+// The market supplies a fresh-offer adapter, but the actual buttons, exact-unit
+// quantity and focus restoration belong to this common card.
+const addDisplayed = (id: string, unitId?: string) => props.purchaseGuard
+  ? props.purchaseGuard.add() : add(id, 1, unitId);
 const addLabel = computed(() => forGroup.value ? 'Thêm vào giỏ nhóm' : 'Thêm vào giỏ');
 const cartLines = computed(() =>
   basketLines.value.filter(i => i.id === props.product.id || i.productId === props.product.id)
 );
 const unitPlan = computed(() => homeUnit.value ? purchasePlan(props.product, cartLines.value, 1, homeUnit.value) : null);
-const inCart = computed(() => unitPlan.value?.inCart ?? cartLines.value.reduce((sum, i) => sum + i.qty, 0));
+const inCart = computed(() => props.purchaseGuard?.quantity ?? unitPlan.value?.inCart ?? cartLines.value.reduce((sum, i) => sum + i.qty, 0));
 const primaryCartLine = computed(() => {
   const unit = homeUnit.value;
   return unit
@@ -253,7 +259,7 @@ async function restoreCartFocus(event: MouseEvent, id: string, delta: number) {
   target?.focus({ preventScroll: true });
 }
 async function addOne(event: MouseEvent) {
-  if (groupBlocked.value || adding.value || stepping.value || props.loading || soldOut.value) return;
+  if (groupBlocked.value || guardPending.value || guardReason.value || adding.value || stepping.value || props.loading || soldOut.value) return;
   if (hasUnits.value) {
     showUnitPicker.value = !showUnitPicker.value;
     return;
@@ -264,7 +270,7 @@ async function addOne(event: MouseEvent) {
   adding.value = true;
   try {
     const unitId = homeUnit.value?.id;
-    if (await add(id, 1, unitId) && alive && props.product.id === id && homeUnit.value?.id === unitId) confirm();
+    if (await addDisplayed(id, unitId) && alive && props.product.id === id && homeUnit.value?.id === unitId) confirm();
   } finally {
     adding.value = false;
     await restoreCartFocus(event, id, 1);
@@ -283,13 +289,15 @@ async function addWithUnit(u: ProductUnit) {
   }
 }
 async function stepQuantity(delta: number, event: MouseEvent) {
-  if (groupBlocked.value || stepping.value || adding.value || props.loading) return;
-  if (delta > 0 && (soldOut.value || atLimit.value)) return;
+  if (groupBlocked.value || guardPending.value || stepping.value || adding.value || props.loading) return;
+  if (delta > 0 && (soldOut.value || atLimit.value || guardReason.value)) return;
   const id = props.product.id;
   stepping.value = true;
   try {
-    if (inCart.value === 0 && delta > 0) {
-      await add(props.product.id, 1, homeUnit.value?.id);
+    if (delta > 0 && (props.purchaseGuard || inCart.value === 0)) {
+      await addDisplayed(id, homeUnit.value?.id);
+    } else if (delta < 0 && props.purchaseGuard) {
+      await props.purchaseGuard.remove();
     } else if (primaryCartLine.value) {
       await step(primaryCartLine.value, delta);
     }
@@ -314,7 +322,7 @@ onBeforeUnmount(() => {
     class="product-card commerce-product-card"
     :data-v2-shelf-sku="v2 ? product.id : undefined"
     :data-partner-card="!v2 && seller.storeId ? 'true' : undefined"
-    :class="{ loading, 'commerce-combo-card': product.category === 'combo', 'commerce-sold-out': soldOut && !loading && !$slots.purchase, 'has-unit-picker-open': showUnitPicker }"
+    :class="{ loading, 'commerce-combo-card': product.category === 'combo', 'commerce-sold-out': soldOut && !loading && !$slots.purchase && !purchaseGuard && !previewOnly, 'card-preview-only': previewOnly, 'has-unit-picker-open': showUnitPicker }"
     :aria-busy="loading || adding || stepping || wishing || undefined"
   >
     <div class="commerce-card-visual">
@@ -324,6 +332,7 @@ onBeforeUnmount(() => {
         <button
           type="button"
           class="wish-btn"
+          v-if="!previewOnly"
           :class="{ active: favorite }"
           :aria-pressed="favorite"
           :aria-label="withCardSpec('Yêu thích ' + product.name, displayed)"
@@ -365,6 +374,12 @@ onBeforeUnmount(() => {
     </div>
     <div ref="copyEl" class="commerce-card-copy">
       <StageSellerIdentity v-if="v3 && !loading && !isCombo" :product="product" compact-card />
+      <span v-if="!v2 && !loading" class="v1-seller-chip" :title="seller.name">
+        <img v-if="sellerLogo && sellerLogo !== failedSellerLogo" :key="sellerLogo" :src="sellerLogo" alt="" width="14" height="14" loading="lazy" @error="failedSellerLogo = sellerLogo" />
+        <Store v-else :size="14" aria-hidden="true" />
+        <span :class="{ 'v1-seller-full-name': !seller.storeId }">{{ cardSellerLabel(seller.name) }}</span>
+        <span v-if="!seller.storeId" class="v1-seller-short-name" aria-hidden="true">DOP</span>
+      </span>
       <RouterLink
         class="product-title"
         :class="{ 'product-title--search-variant': searchTitle }"
@@ -380,12 +395,6 @@ onBeforeUnmount(() => {
         </template>
         <template v-else>{{ product.name }}</template>
       </RouterLink>
-      <span v-if="!v2 && !loading" class="v1-seller-chip" :title="seller.name">
-        <img v-if="sellerLogo && sellerLogo !== failedSellerLogo" :key="sellerLogo" :src="sellerLogo" alt="" width="14" height="14" loading="lazy" @error="failedSellerLogo = sellerLogo" />
-        <Store v-else :size="14" aria-hidden="true" />
-        <span :class="{ 'v1-seller-full-name': !seller.storeId }">{{ cardSellerLabel(seller.name) }}</span>
-        <span v-if="!seller.storeId" class="v1-seller-short-name" aria-hidden="true">DOP</span>
-      </span>
       <div v-if="specLine || (stockInfo.isLow && !soldOut)" class="commerce-card-subinfo">
         <span v-if="specLine" class="commerce-units-tag" :class="{ 'commerce-units-tag--contents': isCombo }" :title="specLine">{{ specLine }}</span>
         <!-- In-stock is the default, so only low stock is announced; sold-out has its own ribbon. -->
@@ -396,14 +405,14 @@ onBeforeUnmount(() => {
       <PriceDisplay :price="displayed.price" :old-price="displayed.oldPrice" :unit-label="priceUnitLabel" :class="{ 'price-unit-repeated': !v2 && priceUnitLabel && priceUnitLabel === specLine }" />
 
       <slot v-if="$slots.purchase" name="purchase" />
-      <template v-else>
+      <template v-else-if="!previewOnly">
       <!-- Inline Quantity Stepper (- qty +) when single-unit item is already in cart -->
-      <div v-if="!hasUnits && inCart > 0 && !soldOut" class="card-qty-stepper" role="group" :aria-label="'Số lượng ' + product.name + ' trong giỏ'">
+      <div v-if="!hasUnits && inCart > 0 && (!soldOut || purchaseGuard)" class="card-qty-stepper" role="group" :aria-label="'Số lượng ' + product.name + ' trong giỏ'">
         <button
           type="button"
           class="card-qty-btn"
           :aria-label="inCart === 1 ? 'Xóa ' + product.name + ' khỏi giỏ' : 'Giảm số lượng ' + product.name"
-          :disabled="groupBlocked || loading || stepping || adding"
+          :disabled="groupBlocked || guardPending || loading || stepping || adding"
           @click="stepQuantity(-1, $event)"
         >
           <Minus :size="14" aria-hidden="true" />
@@ -412,8 +421,10 @@ onBeforeUnmount(() => {
         <button
           type="button"
           class="card-qty-btn card-qty-btn--plus"
-          :aria-label="'Tăng số lượng ' + product.name"
-          :disabled="groupBlocked || atLimit || loading || stepping || adding"
+          :aria-label="'Tăng số lượng ' + product.name + (guardReason ? ' — ' + guardReason : '')"
+          :title="guardReason || undefined"
+          :data-market-pick="purchaseGuard ? true : undefined"
+          :disabled="groupBlocked || guardPending || !!guardReason || soldOut || atLimit || loading || stepping || adding"
           @click="stepQuantity(1, $event)"
         >
           <Plus :size="14" aria-hidden="true" />
@@ -426,15 +437,17 @@ onBeforeUnmount(() => {
         ref="unitTriggerEl"
         type="button"
         class="cart-add-btn"
-        :class="{ added: showAdded, 'has-units': hasUnits, 'has-unit-cart': hasUnits && inCart > 0 }"
-        :aria-label="withCardSpec(hasUnits ? 'Chọn quy cách cho ' + product.name : 'Thêm ' + buyName + (forGroup ? ' vào giỏ nhóm' : ' vào giỏ'), displayed) + (!v2 && hasUnits && inCart > 0 ? ' — ' + inCart + ' trong giỏ' : '')"
+        :class="{ added: showAdded, 'has-units': hasUnits, 'has-unit-cart': hasUnits && inCart > 0, 'market-card-add': purchaseGuard }"
+        :data-market-pick="purchaseGuard ? true : undefined"
+        :aria-label="guardReason ? guardReason + ': ' + product.name : withCardSpec(hasUnits ? 'Chọn quy cách cho ' + product.name : 'Thêm ' + buyName + (forGroup ? ' vào giỏ nhóm' : ' vào giỏ'), displayed) + (!v2 && hasUnits && inCart > 0 ? ' — ' + inCart + ' trong giỏ' : '')"
         :aria-expanded="hasUnits ? showUnitPicker : undefined"
-        :title="soldOut ? 'Hết hàng' : atLimit ? 'Đã đạt giới hạn' : hasUnits ? 'Chọn quy cách' : addLabel"
-        :disabled="groupBlocked || soldOut || (!hasUnits && atLimit) || loading || adding"
+        :title="guardReason || (soldOut ? 'Hết hàng' : atLimit ? 'Đã đạt giới hạn' : hasUnits ? 'Chọn quy cách' : addLabel)"
+        :disabled="groupBlocked || guardPending || !!guardReason || soldOut || (!hasUnits && atLimit) || loading || adding"
         :aria-busy="adding || undefined"
         @click="addOne"
       >
-        <LoaderCircle v-if="adding" class="commerce214-spinner" :size="17" aria-hidden="true" />
+        <LoaderCircle v-if="adding || purchaseGuard?.busy" class="commerce214-spinner" :size="17" aria-hidden="true" />
+        <span v-else-if="guardReason" class="market-card-state card-action-state">{{ guardReason }}</span>
         <Check v-else-if="showAdded" :size="17" aria-hidden="true" />
         <Plus v-else-if="v2 && stageAdd && !isCombo" class="cart-add-cart-icon" :size="22" aria-hidden="true" />
         <ShoppingCart v-else class="cart-add-cart-icon" :size="18" aria-hidden="true" />

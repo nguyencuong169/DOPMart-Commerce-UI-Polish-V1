@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { homeUnitDetailLink } from "../utils/homeSaleUnit";
 import { displayedSellerGroups, productSeller } from "../utils/v1SellerDisplay";
 import { stageTone } from '@storefront-pack-tone';
 import BreadcrumbTrail from "../components/common/BreadcrumbTrail.vue";
@@ -423,7 +424,7 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id));
                     @change="actions.toggleCartItemCheck(item.id)"
                 /></label>
                 <RouterLink
-                  :to="{ name: 'pdp', query: { id: item.productId || item.id } }"
+                  :to="!v2 ? homeUnitDetailLink(item.productId || item.id, item.product.units?.find(u => u.id === item.unitId)) : { name: 'pdp', query: { id: item.productId || item.id } }"
                   class="cart25-image"
                   :data-stage-category="v2 && !v3 ? item.product.category : undefined"
                   :data-v2-tone="v3 ? 'pack' : undefined" :style="v3 && item.product.category !== 'combo' ? stageTone(item.product) : undefined"
@@ -432,7 +433,7 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id));
                 /></RouterLink>
                 <div class="cart25-product-copy">
                   <CartProductName
-                    :to="{ name: 'pdp', query: { id: item.productId || item.id } }"
+                    :to="!v2 ? homeUnitDetailLink(item.productId || item.id, item.product.units?.find(u => u.id === item.unitId)) : { name: 'pdp', query: { id: item.productId || item.id } }"
                     :name="item.product.name"
                   />
                   <span v-if="item.unitName" class="cart25-item-unit-badge">{{ item.unitName }}</span>

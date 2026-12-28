@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { recordedUnitArtwork } from "../utils/productArtwork";
+import { homeUnitDetailLink } from "../utils/homeSaleUnit";
 import BreadcrumbTrail from "../components/common/BreadcrumbTrail.vue";
 import EmptyState from "../components/common/EmptyState.vue";
 import PurchasePageHeader from "../components/common/PurchasePageHeader.vue";
@@ -142,6 +144,19 @@ const status = ref(initialStatus()),
   rebuying = ref(""),
   rebuyMessage = ref("");
 const product = (id: string) => products.find((p) => p.id === id);
+function orderArtwork(row: {id:string;unitId?:string|null;unitName?:string|null;unitMultiplier?:number|null;nameAtSale?:string|null;name?:string;unavailableUnit?:boolean}) {
+  const item = product(row.id);
+  return item ? recordedUnitArtwork(item,row) : {
+    id: row.id, name:row.nameAtSale || row.name || "Sản phẩm không còn bán", unit:row.unitName ?? "", imagePath:null,
+  };
+}
+function orderProductLink(row: {id:string;unitId?:string|null;unitName?:string|null;unitMultiplier?:number|null}) {
+  const item=product(row.id);
+  const matches=item?.units?.filter(unit => (row.unitId ? unit.id===row.unitId : !!row.unitName && unit.name===row.unitName)
+    && (row.unitMultiplier==null || unit.multiplier===row.unitMultiplier)) ?? [];
+  return !v2 ? homeUnitDetailLink(row.id,matches.length===1?matches[0]:undefined) : {name:'pdp',query:{id:row.id}};
+}
+
 const rebuyId = ref(
   route.query.rebuy === "1" && typeof route.query.order === "string"
     ? route.query.order
@@ -757,11 +772,11 @@ onUnmounted(() => {
                   :key="it.id+':'+index"
                   :is="product(it.id) ? RouterLink : 'div'"
                   :to="
-                    product(it.id) ? { name: 'pdp', query: { id: it.id } } : {}
+                    product(it.id) ? orderProductLink(it) : {}
                   "
                   class="customer26-order-product"
                   :aria-label="v2 ? (it.nameAtSale || product(it.id)?.name || 'Sản phẩm không còn bán') : undefined"
-                  ><CatalogProductArtwork :product="product(it.id)" :alt="!v2 ? '' : undefined" />
+                  ><CatalogProductArtwork :product="!v2 ? orderArtwork(it) : product(it.id)" :alt="!v2 ? '' : undefined" />
                   <div>
                     <strong>{{
                       it.nameAtSale || product(it.id)?.name || "Sản phẩm không còn bán"
@@ -879,7 +894,7 @@ onUnmounted(() => {
                     >
                       <CatalogProductArtwork :product="product(row.id)" alt="" />
                     </span>
-                    <CatalogProductArtwork v-else :product="product(row.id)" alt="" />
+                    <span v-else class="transaction-product-thumb"><CatalogProductArtwork :product="orderArtwork(row)" alt="" /></span>
                     <span
                       ><strong>{{ row.name }}</strong
                       ><small v-if="row.unitName">{{ row.unitName }}</small>
@@ -977,7 +992,7 @@ onUnmounted(() => {
                   v-for="(it,index) in sellerGroup.items"
                   :key="it.id+':'+index"
                   class="customer26-detail-line"
-                  :class="{ 'v3-order-item-row': v3 }"
+                  :class="{ 'v3-order-item-row': v3, 'v1-order-item-row': !v2 }"
                 >
                   <span
                     v-if="v3"
@@ -997,6 +1012,19 @@ onUnmounted(() => {
                       <template v-if="o.combos?.some(c => c.comboId === it.sourceComboId)"> · Thành phần combo, không tính thêm</template>
                     </small>
                   </div>
+                  <template v-else-if="!v2">
+                    <span class="transaction-product-thumb" title="Ảnh danh mục hiện tại">
+                      <CatalogProductArtwork :product="orderArtwork(it)" alt="" />
+                    </span>
+                    <div class="customer26-detail-copy">
+                      <component :is="product(it.id) ? RouterLink : 'span'"
+                        :to="product(it.id) ? orderProductLink(it) : undefined"
+                        :class="product(it.id) ? 'purchase-text-link' : undefined"
+                        >{{ it.nameAtSale || product(it.id)?.name || "Sản phẩm không còn bán" }}</component>
+                      <small><template v-if="it.unitName">{{ it.unitName }} · </template>× {{ it.qty }}</small>
+                      <small v-if="o.combos?.some(c => c.comboId === it.sourceComboId)">Thành phần combo · không tính thêm</small>
+                    </div>
+                  </template>
                   <template v-else>
                     <component
                       :is="product(it.id) ? RouterLink : 'span'"
