@@ -950,8 +950,8 @@ html[data-storefront-design="v1"] [data-voucher-issuer="dop"] {
   --voucher-tint:var(--commerce-action-soft);
 }
 html[data-storefront-design="v1"] [data-voucher-issuer="partner"] {
-  --voucher-accent:#125c67;
-  --voucher-tint:#e8f5f7;
+  --voucher-accent:var(--pantry-green);
+  --voucher-tint:color-mix(in srgb,var(--pantry-green) 10%,var(--commerce-paper));
 }
 html[data-storefront-design="v1"] [data-voucher-issuer] .voucher-issuer-name,
 html[data-storefront-design="v1"] #deals-view [data-voucher-issuer] .voucher-issuer-name {

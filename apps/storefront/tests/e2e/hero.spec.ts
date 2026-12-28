@@ -237,7 +237,11 @@ test('studio lighting fades on all edges and ice and condensation animate indepe
   await expect(lighting).toHaveCSS('background-image', /closest-side/);
   const rayMask = await lighting.evaluate(el => getComputedStyle(el, '::after').maskImage);
   expect(rayMask).toContain('closest-side');
-  expect(rayMask).toContain('94%');
+  // The approved V1 break/value spotlight is tighter than the original 94% mask,
+  // particularly on tablet, to protect the white copy from the bright rays.
+  const width = page.viewportSize()!.width;
+  const rayEnd = width >= 768 && width <= 1119 ? 65 : 76;
+  expect(rayMask).toMatch(new RegExp(`rgba\\(0,\\s*0,\\s*0,\\s*0\\)\\s+${rayEnd}%\\)$`));
   for (const selector of ['.campaign-ingredient--ice', '.campaign-condensation', '.campaign-droplet']) {
     await expect(hero.locator(selector).first()).toHaveCSS('animation-iteration-count', 'infinite');
     await expect(hero.locator(selector).first()).toHaveCSS('animation-play-state', 'running');
