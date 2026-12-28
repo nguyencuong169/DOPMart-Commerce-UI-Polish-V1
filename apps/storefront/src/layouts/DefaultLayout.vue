@@ -9,7 +9,8 @@ import SiteFooter from "../components/SiteFooter.vue"
 import MobileBnav from "../components/MobileBnav.vue"
 import Toast from "../components/Toast.vue"
 import { RouterView, useRoute } from "vue-router";
-import { computed, onMounted, onUnmounted, ref, watch, nextTick } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch, watchEffect, nextTick } from "vue";
+import { resolveRouteTitle } from "../router";
 import { activeHeroTheme } from "../stores/home";
 import { auth } from "../stores/auth";
 import { isGroupShoppingPage } from "../utils/groupLifecycle";
@@ -17,6 +18,16 @@ import { drawerOpen } from "../stores/mobileUi";
 import { mobileKeyboardVisible, searchDropdownSpace } from "../utils/mobileViewport";
 const route=useRoute();
 const stageDesign=__STOREFRONT_DESIGN__;
+const routeAnnouncement=ref('');
+let routeAnnounceReady=false;
+watchEffect(()=>{
+  const title=resolveRouteTitle(route);
+  if(typeof document!=='undefined')document.title=title;
+});
+watch(()=>[route.path,route.query.tab,route.query.category,route.query.id],()=>{
+  if(!routeAnnounceReady){routeAnnounceReady=true;return;}
+  routeAnnouncement.value=resolveRouteTitle(route);
+});
 const showBrowseGroup=computed(()=>route.name==='catalog'||route.name==='pdp');
 const showGroupMode = computed(() => shoppingForGroup.value && isGroupShoppingPage(route.name, route.query.tab ?? auth.tab));
 function resumeBrowseGroup(){if(document.visibilityState==='visible')void restoreGroup();}
@@ -213,6 +224,7 @@ watch([isHome,activeHeroTheme],refreshSurface,{flush:'post'});
   <div v-if="surface" class="campaign-surface-glow" :style="surface.glow"></div>
 </div>
 <a v-if="skipLink" class="skip-link" :href="skipLink.href" @click="skipToTarget">{{ skipLink.label }}</a>
+<span class="commerce27-sr-only" role="status" aria-live="polite">{{ routeAnnouncement }}</span>
 <TopStrip v-if="stageDesign === 'v1' || route.name === 'storefront'" :inert="drawerOpen" />
 <SiteHeader :inert="drawerOpen" />
 <DrawerBackdrop />

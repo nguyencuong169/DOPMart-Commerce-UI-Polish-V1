@@ -18,7 +18,7 @@ watch(() => props.open, (open) => {
     <h2 id="seller-discard-title">Bỏ thay đổi chưa lưu?</h2>
     <p id="seller-discard-help">Thay đổi sẽ mất nếu bạn tiếp tục mà chưa lưu.</p>
     <div class="seller-discard-actions">
-      <button type="button" class="seller-use-button" @click="emit('discard')">Bỏ thay đổi</button>
+      <button type="button" class="seller-use-button seller-danger" @click="emit('discard')">Bỏ thay đổi</button>
       <button type="button" class="seller-use-button seller-primary" autofocus @click="emit('keep')">Tiếp tục chỉnh sửa</button>
     </div>
   </dialog>

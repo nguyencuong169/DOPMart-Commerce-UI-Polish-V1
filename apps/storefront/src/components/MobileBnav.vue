@@ -34,6 +34,7 @@ const isSignedIn = () => (remote ? connected.value : auth.signedIn);
 const accountMenuAvailable = computed(
   () =>
     __STOREFRONT_DESIGN__ === "v1" &&
+    isSignedIn() &&
     ["account", "orders", "seller"].includes(String(route.name)),
 );
 const isAccountMenu = (item: NavigationItem) =>
@@ -89,7 +90,7 @@ const items = computed<NavigationItem[]>(() => {
       icon: UserRound,
       names:
         __STOREFRONT_DESIGN__ === "v1"
-          ? ["account", "orders", "seller", "login", "register"]
+          ? ["account", "orders", "seller", "prepaid", "login", "register"]
           : ["account", "orders", "login", "register"],
     },
   );

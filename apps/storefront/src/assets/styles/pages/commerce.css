@@ -2288,6 +2288,29 @@ html[data-storefront-design="v1"] :is(#orders-view, #account-view) .customer26-o
   white-space: nowrap;
 }
 
+.customer216-rebuy-bulk {
+  display: flex;
+  justify-content: flex-end;
+  padding-bottom: 6px;
+}
+
+.customer216-rebuy-entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  border-top: 1px solid var(--commerce-line);
+}
+
+.customer216-rebuy-entry > .customer216-rebuy-line {
+  border-top: 0;
+}
+
+.customer216-rebuy-view {
+  white-space: nowrap;
+  font-size: 12.5px;
+}
+
 .customer216-rebuy-total {
   display: flex;
   justify-content: space-between;
@@ -4505,6 +4528,7 @@ html[data-storefront-design="v1"] :is(#orders-view, #account-view) .customer26-o
   #checkout-view.checkout-v1 .checkout-v1-costs > :is(.checkout-prepaid-choice,.summary-total-row) { flex:1 0 100%; }
   #checkout-view.checkout-v1 .checkout-v1-costs-ready > .checkout-prepaid-choice { display:contents; }
   #checkout-view.checkout-v1 .checkout-v1-costs > .summary-total-row { margin-top:3px; }
+  #checkout-view.checkout-v1 .checkout-v1-costs-pending { opacity:.72; transition:opacity 140ms ease; }
 }
 @media (min-width:1200px) {
   #checkout-view.checkout-v1 .checkout-v1-tenders[data-choice="true"] { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }

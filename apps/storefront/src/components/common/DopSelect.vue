@@ -158,7 +158,7 @@ onBeforeUnmount(() => {
     ]"
     @keydown="key"
   >
-    <span v-if="showLabel !== false" class="dop-select-label">{{ label }}</span>
+    <span v-if="showLabel !== false" class="dop-select-label" @click="!disabled && trigger?.focus()">{{ label }}</span>
     <button
       ref="trigger"
       :id="triggerId"

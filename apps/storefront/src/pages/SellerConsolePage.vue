@@ -80,8 +80,12 @@ function submitProduct() {
   if (!Number.isFinite(productDraft.value.price) || Number(productDraft.value.price) < 1) {
     sellerErrors.productPrice = 'Nhập giá đơn vị cơ sở lớn hơn 0đ.';
   }
-  if (productDraft.value.oldPrice !== undefined && productDraft.value.oldPrice !== null && String(productDraft.value.oldPrice) !== '' && Number(productDraft.value.oldPrice) < 1) {
-    sellerErrors.productOldPrice = 'Giá trước giảm phải lớn hơn 0đ.';
+  if (productDraft.value.oldPrice !== undefined && productDraft.value.oldPrice !== null && String(productDraft.value.oldPrice) !== '') {
+    if (Number(productDraft.value.oldPrice) < 1) {
+      sellerErrors.productOldPrice = 'Giá trước giảm phải lớn hơn 0đ.';
+    } else if (Number.isFinite(productDraft.value.price) && Number(productDraft.value.oldPrice) <= Number(productDraft.value.price)) {
+      sellerErrors.productOldPrice = 'Giá trước giảm phải lớn hơn giá đơn vị cơ sở.';
+    }
   }
   let firstUnitFocus = '';
   for (const [i, u] of (productDraft.value.units ?? []).entries()) {
@@ -90,6 +94,15 @@ function submitProduct() {
     const minMult = u.id && u.multiplier === 1 ? 1 : 2;
     if (!Number.isInteger(u.multiplier) || Number(u.multiplier) < minMult) { sellerErrors[`unitMult-${i}`] = `Nhập số đơn vị từ ${minMult} trở lên.`; firstUnitFocus ||= `seller-unit-mult-${i}`; }
     if (!Number.isFinite(u.price) || Number(u.price) < 1) { sellerErrors[`unitPrice-${i}`] = 'Nhập giá quy cách lớn hơn 0đ.'; firstUnitFocus ||= `seller-unit-price-${i}`; }
+    if (u.oldPrice !== undefined && u.oldPrice !== null && String(u.oldPrice) !== '') {
+      if (Number(u.oldPrice) < 1) {
+        sellerErrors[`unitOldPrice-${i}`] = 'Giá trước giảm phải lớn hơn 0đ.';
+        firstUnitFocus ||= `seller-unit-old-price-${i}`;
+      } else if (Number.isFinite(u.price) && Number(u.oldPrice) <= Number(u.price)) {
+        sellerErrors[`unitOldPrice-${i}`] = 'Giá trước giảm phải lớn hơn giá quy cách.';
+        firstUnitFocus ||= `seller-unit-old-price-${i}`;
+      }
+    }
   }
   if (Object.keys(sellerErrors).length) {
     const first = sellerErrors.productName ? 'seller-product-name'
@@ -133,11 +146,15 @@ function submitVoucher() {
   if (!Number.isInteger(Number(voucherDraft.value.quantityLimit)) || Number(voucherDraft.value.quantityLimit) < 0) {
     sellerErrors.voucherLimit = 'Giới hạn lượt phải là số nguyên từ 0 trở lên.';
   }
+  if (voucherDraft.value.startsAt && voucherDraft.value.endsAt && Date.parse(voucherDraft.value.endsAt) <= Date.parse(voucherDraft.value.startsAt)) {
+    sellerErrors.voucherEndsAt = 'Thời gian kết thúc phải sau thời gian bắt đầu.';
+  }
   if (Object.keys(sellerErrors).length) {
     const first = sellerErrors.voucherCode ? 'seller-voucher-code'
       : sellerErrors.voucherValue ? 'seller-voucher-value'
       : sellerErrors.voucherMin ? 'seller-voucher-min'
-      : 'seller-voucher-limit';
+      : sellerErrors.voucherLimit ? 'seller-voucher-limit'
+      : 'seller-voucher-ends';
     void focusSellerField(first);
     return;
   }
@@ -382,10 +399,10 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
               <h4>Quy cách bán</h4>
               <p>Đơn vị cơ sở dùng giá ở trên. Thêm lốc hoặc gói nhiều món tại đây; hệ số đã lưu không thể thay đổi.</p>
               <div v-for="(unit, i) in productDraft.units" :key="unit.id ?? i" class="seller-unit-row" v-show="!unit.id || unit.multiplier !== 1">
-                <label>Tên quy cách <input :id="'seller-unit-name-'+i" v-model.trim="unit.name" required maxlength="40" :aria-invalid="sellerErrors['unitName-'+i] ? 'true' : undefined" @input="delete sellerErrors['unitName-'+i]" /><small v-if="sellerErrors['unitName-'+i]" class="seller-error" role="alert">{{ sellerErrors['unitName-'+i] }}</small></label>
-                <label>Số đơn vị <input :id="'seller-unit-mult-'+i" v-model.number="unit.multiplier" type="number" :min="unit.id && unit.multiplier === 1 ? 1 : 2" max="10000" step="1" required :readonly="Boolean(unit.id)" :aria-invalid="sellerErrors['unitMult-'+i] ? 'true' : undefined" @input="delete sellerErrors['unitMult-'+i]" /><small v-if="sellerErrors['unitMult-'+i]" class="seller-error" role="alert">{{ sellerErrors['unitMult-'+i] }}</small></label>
-                <label>Giá (đ) <input :id="'seller-unit-price-'+i" v-model.number="unit.price" type="number" min="1" max="100000000" step="1" required :aria-invalid="sellerErrors['unitPrice-'+i] ? 'true' : undefined" @input="delete sellerErrors['unitPrice-'+i]" /><small v-if="sellerErrors['unitPrice-'+i]" class="seller-error" role="alert">{{ sellerErrors['unitPrice-'+i] }}</small></label>
-                <label>Giá trước giảm (đ) <input v-model.number="unit.oldPrice" type="number" min="1" max="100000000" step="1" /></label>
+                <label>Tên quy cách <input :id="'seller-unit-name-'+i" v-model.trim="unit.name" required maxlength="40" :aria-invalid="sellerErrors['unitName-'+i] ? 'true' : undefined" :aria-describedby="sellerErrors['unitName-'+i] ? 'seller-err-unit-name-'+i : undefined" @input="delete sellerErrors['unitName-'+i]" /><small v-if="sellerErrors['unitName-'+i]" :id="'seller-err-unit-name-'+i" class="seller-error" role="alert">{{ sellerErrors['unitName-'+i] }}</small></label>
+                <label>Số đơn vị <input :id="'seller-unit-mult-'+i" v-model.number="unit.multiplier" type="number" :min="unit.id && unit.multiplier === 1 ? 1 : 2" max="10000" step="1" required :readonly="Boolean(unit.id)" :aria-invalid="sellerErrors['unitMult-'+i] ? 'true' : undefined" :aria-describedby="sellerErrors['unitMult-'+i] ? 'seller-err-unit-mult-'+i : undefined" @input="delete sellerErrors['unitMult-'+i]" /><small v-if="sellerErrors['unitMult-'+i]" :id="'seller-err-unit-mult-'+i" class="seller-error" role="alert">{{ sellerErrors['unitMult-'+i] }}</small></label>
+                <label>Giá (đ) <input :id="'seller-unit-price-'+i" v-model.number="unit.price" type="number" min="1" max="100000000" step="1" required :aria-invalid="sellerErrors['unitPrice-'+i] ? 'true' : undefined" :aria-describedby="sellerErrors['unitPrice-'+i] ? 'seller-err-unit-price-'+i : undefined" @input="delete sellerErrors['unitPrice-'+i]" /><small v-if="sellerErrors['unitPrice-'+i]" :id="'seller-err-unit-price-'+i" class="seller-error" role="alert">{{ sellerErrors['unitPrice-'+i] }}</small></label>
+                <label>Giá trước giảm (đ) <input :id="'seller-unit-old-price-'+i" v-model.number="unit.oldPrice" type="number" min="1" max="100000000" step="1" :aria-invalid="sellerErrors['unitOldPrice-'+i] ? 'true' : undefined" :aria-describedby="sellerErrors['unitOldPrice-'+i] ? 'seller-err-unit-old-price-'+i : undefined" @input="delete sellerErrors['unitOldPrice-'+i]" /><small v-if="sellerErrors['unitOldPrice-'+i]" :id="'seller-err-unit-old-price-'+i" class="seller-error" role="alert">{{ sellerErrors['unitOldPrice-'+i] }}</small></label>
                 <button type="button" class="purchase-btn purchase-btn-outline" v-if="!unit.id" @click="productDraft.units?.splice(i, 1)">Bỏ quy cách</button>
               </div>
               <button type="button" class="purchase-btn purchase-btn-outline" :disabled="(productDraft.units?.length ?? 0) >= 11" @click="addUnit">Thêm quy cách</button>
@@ -461,8 +478,8 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
           <label>Giới hạn lượt <input id="seller-voucher-limit" v-model.number="voucherDraft.quantityLimit" type="number" min="0" step="1" required :aria-invalid="sellerErrors.voucherLimit ? 'true' : undefined" :aria-describedby="sellerErrors.voucherLimit ? 'seller-err-voucher-limit' : undefined" @input="delete sellerErrors.voucherLimit" /><small v-if="sellerErrors.voucherLimit" id="seller-err-voucher-limit" class="seller-error" role="alert">{{ sellerErrors.voucherLimit }}</small><small>0 = không giới hạn.</small></label>
           <label>Lượt mỗi tài khoản <input v-model.number="voucherDraft.accountLimit" type="number" min="0" step="1" /><small>Mặc định 1, 0 = không giới hạn.</small></label>
           <label class="seller-check"><input v-model="voucherDraft.active" type="checkbox" /> Bật voucher</label>
-          <label>Bắt đầu (giờ Việt Nam) <input v-model="voucherDraft.startsAt" type="datetime-local" /></label>
-          <label>Kết thúc (giờ Việt Nam) <input v-model="voucherDraft.endsAt" type="datetime-local" /></label>
+          <label>Bắt đầu (giờ Việt Nam) <input v-model="voucherDraft.startsAt" type="datetime-local" @input="delete sellerErrors.voucherEndsAt" /></label>
+          <label>Kết thúc (giờ Việt Nam) <input id="seller-voucher-ends" v-model="voucherDraft.endsAt" type="datetime-local" :aria-invalid="sellerErrors.voucherEndsAt ? 'true' : undefined" :aria-describedby="sellerErrors.voucherEndsAt ? 'seller-err-voucher-ends' : undefined" @input="delete sellerErrors.voucherEndsAt" /><small v-if="sellerErrors.voucherEndsAt" id="seller-err-voucher-ends" class="seller-error" role="alert">{{ sellerErrors.voucherEndsAt }}</small></label>
           <div class="seller-controls seller-wide"><button class="purchase-btn purchase-btn-primary" type="submit">Lưu voucher</button><button type="button" class="purchase-btn purchase-btn-outline" @click="requestCloseDraft">Đóng</button></div>
         </fieldset>
       </form>

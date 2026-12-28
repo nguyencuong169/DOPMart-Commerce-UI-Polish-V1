@@ -788,6 +788,7 @@ async function sendComment(post: Classified) {
     t.busy = false;
   }
 }
+const deletingCommentId = ref('');
 async function removeComment(post: Classified, comment: ClassifiedComment) {
   const t = thread(post.id);
   if (t.busy) return;
@@ -797,6 +798,7 @@ async function removeComment(post: Classified, comment: ClassifiedComment) {
   const current = () => threads[post.id] === t;
   async function removed(count: unknown) {
     if (!current()) return;
+    if (deletingCommentId.value === comment.id) deletingCommentId.value = '';
     const removedIds = new Set(t.items.filter(c => c.id === comment.id || c.parentId === comment.id).map(c => c.id));
     t.items = t.items.filter(c => !removedIds.has(c.id));
     if (t.replyTo && removedIds.has(t.replyTo.id)) t.replyTo = null;
@@ -1322,7 +1324,14 @@ function askDelete(post: Classified) {
                             <Heart :size="13" aria-hidden="true" />{{ row.c.likeCount ? row.c.likeCount : 'Thích' }}
                           </button>
                           <button type="button" class="cf-link" @click="startReply(p, row.c)">Trả lời</button>
-                          <button v-if="row.c.own || p.own" type="button" class="cf-link" :disabled="thread(p.id).busy" @click="removeComment(p, row.c)">Xóa</button>
+                          <template v-if="row.c.own || p.own">
+                            <template v-if="deletingCommentId === row.c.id">
+                              <span class="cf-cdelete-ask">Xóa bình luận?</span>
+                              <button type="button" class="cf-link cf-link--danger" :disabled="thread(p.id).busy" @click="removeComment(p, row.c)">Xóa</button>
+                              <button type="button" class="cf-link" :disabled="thread(p.id).busy" @click="deletingCommentId = ''">Hủy</button>
+                            </template>
+                            <button v-else type="button" class="cf-link" :disabled="thread(p.id).busy" @click="deletingCommentId = row.c.id">Xóa</button>
+                          </template>
                         </template>
                         <span v-else-if="row.c.likeCount" class="cf-clike"><Heart :size="13" aria-hidden="true" />{{ row.c.likeCount }}</span>
                       </span>

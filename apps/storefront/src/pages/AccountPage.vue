@@ -484,7 +484,16 @@ async function removeAddress(id: string) {
   busy.value = true;
   addressError.value = "";
   const session = customer.sessionRevision();
-  const finish = () => { confirmDelete.value = ""; actions.showToast("Đã xóa địa chỉ"); };
+  const finish = () => {
+    confirmDelete.value = "";
+    actions.showToast("Đã xóa địa chỉ");
+    void nextTick(() => {
+      if (!document.activeElement || document.activeElement === document.body) {
+        (document.querySelector<HTMLButtonElement>("#account-view .customer26-section-heading button, #account-view .customer26-inline-empty button")
+          ?? document.getElementById("acct-addresses-heading"))?.focus();
+      }
+    });
+  };
   try {
     await customer.request("/commerce/addresses/" + encodeURIComponent(id), "DELETE");
     if (!currentAddressSession(session)) return;
@@ -845,8 +854,14 @@ const activeOrderArtwork = computed(() => {
                 </div>
                 <p v-if="rebuySummaryError" class="customer26-error" role="status">{{ rebuySummaryError }} <button type="button" class="purchase-text-link" @click="loadOrders()">Thử lại</button></p>
                 <div v-else-if="repeatCards.length" class="customer26-order-products">
-                  <div v-for="card in repeatCards" :key="card.row.key" class="customer26-order-product">
-                    <CatalogProductArtwork :product="card.artwork" :alt="card.row.name" />
+                  <div
+                    v-for="card in repeatCards"
+                    :key="card.row.key"
+                    class="customer26-order-product"
+                    :data-repeat-combo="card.artwork?.category === 'combo' || card.row.key.startsWith('combo:') || undefined"
+                    :data-repeat-partner="Boolean(card.artwork?.partnerStoreId || card.artwork?.partnerStore?.id) || undefined"
+                  >
+                    <CatalogProductArtwork :product="card.artwork" alt="" />
                     <div>
                       <strong>{{ card.row.name }}</strong>
                       <small>{{ card.row.unitName }}<template v-if="card.row.unitPrice !== null"> · {{ formatMoney(card.row.unitPrice) }}</template></small>
@@ -1304,7 +1319,7 @@ const activeOrderArtwork = computed(() => {
           <section v-else-if="tab === 'addresses'" class="purchase-panel">
             <div class="customer26-section-heading">
               <div>
-                <h2>Địa chỉ nhận hàng</h2>
+                <h2 id="acct-addresses-heading" tabindex="-1">Địa chỉ nhận hàng</h2>
                 <p>Lưu thông tin văn phòng hoặc nơi nhận hàng thường dùng.</p>
               </div>
               <button

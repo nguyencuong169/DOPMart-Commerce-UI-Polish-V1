@@ -48,6 +48,8 @@ for (const width of [390,1440]) test('V1 capped classified thread keeps the auth
   await page.goto('/rao-vat?ui=v1&post=qa-thread&comment=child');
   await expect(page.locator('#cf-comment-child')).toBeFocused();await expect(page.locator('#cf-comment-root')).toBeVisible();await expect(total).toHaveText('203');
   await page.locator('#cf-comment-root').getByRole('button',{name:'Xóa',exact:true}).click();
+  await expect(page.locator('#cf-comment-root').getByText('Xóa bình luận?')).toBeVisible();
+  await page.locator('#cf-comment-root').getByRole('button',{name:'Xóa',exact:true}).click();
   await expect(page.locator('#cf-comment-root')).toHaveCount(0);await expect(page.locator('#cf-comment-child')).toHaveCount(0);await expect(total).toHaveText('201');
   await expect(card.getByText('Chưa xóa được bình luận. Thử lại.')).toHaveCount(0);expect(deleteCalls).toBe(1);
   await page.evaluate(()=>document.getElementById('cf-post-title-qa-thread')?.scrollIntoView({block:'start'}));
@@ -57,6 +59,8 @@ for (const width of [390,1440]) test('V1 capped classified thread keeps the auth
   // c-0 may lie outside the refreshed 200-row window; load exact focus before trying it.
   await page.goto('/rao-vat?ui=v1&post=qa-thread&comment=c-0');
   await expect(page.locator('#cf-comment-c-0')).toBeFocused();
+  await page.locator('#cf-comment-c-0').getByRole('button',{name:'Xóa',exact:true}).click();
+  await expect(page.locator('#cf-comment-c-0').getByText('Xóa bình luận?')).toBeVisible();
   await page.locator('#cf-comment-c-0').getByRole('button',{name:'Xóa',exact:true}).click();
   await expect(card.getByText('Chưa xóa được bình luận. Thử lại.')).toBeVisible();
   await expect(page.locator('#cf-comment-c-0')).toHaveCount(1);await expect(total).toHaveText('201');

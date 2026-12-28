@@ -116,7 +116,7 @@
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   overflow: hidden;
-  background: white;
+  background: var(--commerce-paper);
   border: 1px solid var(--border-hairline);
   border-radius: 14px;
 }
@@ -324,9 +324,15 @@
 }
 
 @media (max-width: 767px) {
-  .acct-reorder .customer26-order-product:not(:has(> .artwork-empty)) strong {
+  .acct-reorder .customer26-order-product:has(> img):not([data-repeat-combo]):not([data-repeat-partner]) strong {
     position: absolute; width: 1px; height: 1px;
     overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+  .acct-reorder .customer26-order-product:is([data-repeat-combo], [data-repeat-partner]) strong {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
   }
 }
 @media (max-width: 600px) {

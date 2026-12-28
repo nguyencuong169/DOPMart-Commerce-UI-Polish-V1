@@ -834,6 +834,21 @@ function changeMode(register = !isReg.value) {
                     to="/deals#deals-vouchers"
                     class="commerce234-login-back purchase-text-link"
                     >Quay lại ưu đãi</RouterLink
+                  ><RouterLink
+                    v-else-if="prepaidLogin && redirectPath"
+                    :to="redirectPath"
+                    class="commerce234-login-back purchase-text-link"
+                    >Quay lại thẻ trả trước</RouterLink
+                  ><RouterLink
+                    v-else-if="redirectPath && /^\/rao-vat(?:[?#]|$)/.test(redirectPath)"
+                    :to="redirectPath"
+                    class="commerce234-login-back purchase-text-link"
+                    >Quay lại bảng tin</RouterLink
+                  ><RouterLink
+                    v-else-if="redirectPath && /^\/(?:partner-stores|community)(?:[?#]|$)/.test(redirectPath)"
+                    :to="redirectPath"
+                    class="commerce234-login-back purchase-text-link"
+                    >Quay lại gian hàng</RouterLink
                   >
                 </div>
               </div>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch, onMounted, onBeforeUnmount, nextTick } from 'vue';
 import { RouterLink, useRoute } from 'vue-router';
-import { LayoutDashboard, Package, Heart, MapPin, UserRound, Banknote, Settings, Bell, ChevronDown, ChevronRight, Ticket, UsersRound, Store, X } from '@lucide/vue';
+import { LayoutDashboard, Package, Heart, MapPin, UserRound, Banknote, Settings, Bell, ChevronDown, ChevronRight, Ticket, UsersRound, Store, Gift, X } from '@lucide/vue';
 import { remote } from '../../services/customer';
 import { auth, showNotificationPreferences } from '../../stores/auth';
 import { accountMenuOpen, setAccountMenuOpen } from '../../stores/mobileUi';
@@ -65,13 +65,14 @@ const links=computed(()=>[
  ...((v2 ? props.showNotificationPreferences : showNotificationPreferences.value) ? [{key:'notifications',label:'Thông báo',icon:Bell}]:[]),
  {key:'wishlist',label:'Yêu thích',icon:Heart},
  {key:'vouchers',label:'Mã ưu đãi',icon:Ticket},
+ ...(__STOREFRONT_DESIGN__!=='v2'?[{key:'prepaid',label:'Thẻ trả trước',icon:Gift}]:[]),
  {key:'addresses',label:'Sổ địa chỉ',icon:MapPin},
  {key:'profile',label:'Thông tin cá nhân',icon:UserRound},
  {key:'payments',label:'Thanh toán',icon:Banknote},
  ...(!remote?[{key:'settings',label:'Cài đặt',icon:Settings}]:[])
 ]);
 const v1Groups = [
-  {label:'Mua sắm',keys:['overview','orders','wishlist','vouchers']},
+  {label:'Mua sắm',keys:['overview','orders','wishlist','vouchers','prepaid']},
   {label:'Tài khoản',keys:['addresses','profile','payments','notifications','settings']},
   {label:'Gian hàng',keys:['seller']},
 ];
@@ -96,7 +97,7 @@ const navigation = computed(() => v2
     <nav id="account-sections" ref="nav" class="customer26-nav" aria-label="Điều hướng tài khoản">
       <template v-for="group in navigation" :key="group.label">
       <p v-if="group.label">{{ group.label }}</p>
-      <RouterLink v-for="link in group.links" :key="link.key" :to="link.key==='orders'||link.key==='group-orders'||link.key==='seller'?{name:link.key}:{name:'account',query:{tab:link.key}}" :aria-current="props.current===link.key?'page':undefined" @click="mobile && closeMenu()"><component :is="link.icon" :size="19" aria-hidden="true"/><span>{{link.label}}</span><ChevronRight class="customer26-nav-arrow" :size="15" aria-hidden="true"/></RouterLink>
+      <RouterLink v-for="link in group.links" :key="link.key" :to="link.key==='orders'||link.key==='group-orders'||link.key==='seller'||link.key==='prepaid'?{name:link.key}:{name:'account',query:{tab:link.key}}" :aria-current="props.current===link.key?'page':undefined" @click="mobile && closeMenu()"><component :is="link.icon" :size="19" aria-hidden="true"/><span>{{link.label}}</span><ChevronRight class="customer26-nav-arrow" :size="15" aria-hidden="true"/></RouterLink>
       </template>
     </nav>
     <div v-if="$slots.footer" class="customer26-sidebar-footer"><slot name="footer"/></div>

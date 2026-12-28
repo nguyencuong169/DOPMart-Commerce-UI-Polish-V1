@@ -235,6 +235,7 @@
 .group-studio .gs-button[aria-pressed="true"] { border-color:var(--commerce-action); background:var(--commerce-action-soft); color:var(--commerce-action); }
 .group-studio .gs-link { min-height:44px; display:inline-flex; align-items:center; color:var(--commerce-action); text-decoration:underline; text-underline-offset:3px; }
 .group-studio .gs-form { display:grid; gap:12px; }
+.group-studio .gs-form .gs-field,
 .group-studio .gs-form label { display:grid; gap:6px; font-size:.86rem; font-weight:700; }
 .group-studio :is(.gs-input,.dop-select-trigger) {
   box-sizing:border-box;

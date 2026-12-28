@@ -280,6 +280,13 @@ onBeforeUnmount(() => {
   right: -14px;
 }
 
+@media (pointer: coarse) {
+  .dop-carousel-nav {
+    width: 44px;
+    height: 44px;
+  }
+}
+
 @media (max-width: 767px) {
   .dop-carousel-nav {
     display: none;

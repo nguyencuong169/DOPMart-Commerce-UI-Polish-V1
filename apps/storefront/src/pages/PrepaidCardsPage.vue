@@ -19,7 +19,7 @@ import {
 import { prepaidPageDestination } from '../utils/notificationDestination';
 import {giftInput,giftStates} from '../../../prepaid-commerce'
 
-const recipient=ref(''),confirming=ref(''),managing=ref(false),manageError=ref(''),manageNotice=ref('')
+const recipient=ref(''),recipientError=ref(''),confirming=ref(''),managing=ref(false),manageError=ref(''),manageNotice=ref('')
 async function manage(row:PrepaidPurchase){
   if(managing.value || (v1 && walletError.value))return
   manageError.value=''
@@ -81,6 +81,7 @@ function selectAmount(id: string) {
 }
 function restoreAmountFocus() { amountTrigger.value?.focus({preventScroll:true}); }
 async function toggleEmail() {
+  recipientError.value = "";
   if (emailOpen.value) {
     // Collapsing an assigned recipient must not silently keep a hidden email.
     recipient.value = "";
@@ -349,6 +350,7 @@ watch(connected, value => {
     purchaseError.value = "";
     claimNotice.value = "";
     recipient.value = "";
+    recipientError.value = "";
     emailOpen.value = false;
   }
 }, { immediate: true });
@@ -393,6 +395,13 @@ function getMessage(error: unknown, fallback: string) {
 async function buyCard() {
   const plan = currentPlan.value;
   if (!plan || purchaseBusy.value) return;
+  recipientError.value = "";
+  if (v1 && connected.value && mode.value === "gift" && emailOpen.value && recipient.value.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient.value.trim())) {
+    recipientError.value = "Email người nhận chưa đúng định dạng.";
+    await nextTick();
+    recipientInput.value?.focus();
+    return;
+  }
   if (!connected.value) {
     const query = new URLSearchParams({ plan: plan.id, for: mode.value });
     await router.push(authPath(prepaidRoute + "?" + query, "prepaid-purchase"));
@@ -657,8 +666,8 @@ function shareLink(code: string) {
             <div v-if="displayedRequest.status === 'PENDING' || displayedRequest.claimCode" class="prepaid-request-meta">
               <small v-if="displayedRequest.designated">Chỉ người nhận chỉ định mới nhận được.</small>
               <small v-if="displayedRequest.linkExpiresAt">Hạn mã và liên kết: {{ dateText(displayedRequest.linkExpiresAt) }}</small>
-              <button type="button" class="purchase-text-link" :disabled="managing || (v1 && !!walletError)" @click="manage(displayedRequest)">{{ confirming === displayedRequest.id ? (displayedRequest.claimCode ? 'Xác nhận vô hiệu link cũ và cấp lại' : 'Xác nhận hủy yêu cầu') : (displayedRequest.claimCode ? 'Đổi liên kết' : 'Hủy yêu cầu') }}</button>
-              <button type="button" v-if="confirming === displayedRequest.id" class="purchase-text-link" :disabled="managing" @click="confirming=''">Quay lại</button>
+              <button type="button" :class="v1 && confirming === displayedRequest.id ? 'purchase-btn purchase-btn-danger' : 'purchase-text-link'" :disabled="managing || (v1 && !!walletError)" @click="manage(displayedRequest)">{{ confirming === displayedRequest.id ? (displayedRequest.claimCode ? 'Xác nhận vô hiệu link cũ và cấp lại' : 'Xác nhận hủy yêu cầu') : (displayedRequest.claimCode ? 'Đổi liên kết' : 'Hủy yêu cầu') }}</button>
+              <button type="button" v-if="confirming === displayedRequest.id" :class="v1 ? 'purchase-btn purchase-btn-outline' : 'purchase-text-link'" :disabled="managing" @click="confirming=''">Quay lại</button>
               <p v-if="confirming === displayedRequest.id && manageError" role="alert">{{ manageError }}</p>
             </div>
             <button type="button" class="purchase-btn purchase-btn-outline prepaid-another" :disabled="managing || purchaseBusy" @click="beginNewPurchase">Tạo yêu cầu khác</button>
@@ -667,7 +676,7 @@ function shareLink(code: string) {
           <p v-else-if="planError" class="prepaid-error" role="alert">{{ planError }} <button type="button" class="purchase-text-link" @click="loadPlans()">Thử lại</button></p>
           <p v-else-if="!plans.length" class="prepaid-muted">Chưa có gói thẻ đang bán.</p>
           <p v-else-if="v1 && connected && walletError" class="prepaid-muted">Kiểm tra lại ví thẻ trước khi tạo yêu cầu.</p>
-          <form v-else-if="v1" class="prepaid-v1-form" @submit.prevent="buyCard">
+          <form v-else-if="v1" class="prepaid-v1-form" novalidate @submit.prevent="buyCard">
             <fieldset class="prepaid-plans" :disabled="purchaseBusy">
               <legend class="sr-only">Chọn mệnh giá thẻ</legend>
               <label v-for="plan in plans" :key="plan.id" class="prepaid-ticket" :data-current="plan.id === choice" :data-denomination="v1Denomination(plan.faceValue)">
@@ -727,8 +736,20 @@ function shareLink(code: string) {
                 <template v-if="mode==='gift' && connected">
                   <div class="prepaid-v1-recipient-compact"><strong>Gửi bằng mã hoặc liên kết</strong><button type="button" class="purchase-text-link" :disabled="purchaseBusy" :aria-expanded="emailOpen" aria-controls="prepaid-v1-recipient-email" @click="toggleEmail">{{ emailOpen ? 'Bỏ chỉ định' : 'Chỉ định email →' }}</button></div>
                   <label v-if="emailOpen" id="prepaid-v1-recipient-email" class="prepaid-recipient">Email tài khoản nhận (không bắt buộc)
-                    <input ref="recipientInput" type="email" maxlength="254" class="checkout-input" v-model.trim="recipient" :disabled="purchaseBusy" />
-                    <small>Để trống nếu tặng bằng liên kết. Người mua không thể tự nhận. Bạn cần tự gửi link.</small>
+                    <input
+                      id="prepaid-recipient-input"
+                      ref="recipientInput"
+                      type="email"
+                      maxlength="254"
+                      class="checkout-input"
+                      v-model.trim="recipient"
+                      :disabled="purchaseBusy"
+                      :aria-invalid="recipientError ? 'true' : undefined"
+                      :aria-describedby="recipientError ? 'prepaid-recipient-error prepaid-recipient-hint' : 'prepaid-recipient-hint'"
+                      @input="recipientError = ''"
+                    />
+                    <small v-if="recipientError" id="prepaid-recipient-error" class="prepaid-error" role="alert">{{ recipientError }}</small>
+                    <small id="prepaid-recipient-hint">Để trống nếu tặng bằng liên kết. Người mua không thể tự nhận. Bạn cần tự gửi link.</small>
                   </label>
                   <p class="prepaid-v1-recipient-note">Chỉ phát hành sau khi đối soát tiền.</p>
                 </template>
@@ -889,8 +910,8 @@ function shareLink(code: string) {
               <small v-if="purchase.linkExpiresAt">Hạn mã và liên kết: {{ dateText(purchase.linkExpiresAt) }}. Hết hạn? Chọn Đổi liên kết.</small>
               <small v-if="purchase.designated">Chỉ tài khoản được chỉ định mới nhận được.</small>
               <small v-if="purchase.status==='PENDING' && purchase.expiresAt">Thanh toán trước {{ dateText(purchase.expiresAt) }}</small>
-              <button type="button" class="purchase-text-link" :disabled="managing || (v1 && !!walletError)" @click="manage(purchase)">{{ confirming===purchase.id ? (purchase.claimCode?'Xác nhận vô hiệu link cũ và cấp lại':'Xác nhận hủy yêu cầu') : (purchase.claimCode?'Đổi liên kết':'Hủy yêu cầu') }}</button>
-              <button type="button" v-if="confirming===purchase.id" class="purchase-text-link" :disabled="managing" @click="confirming=''">Quay lại</button>
+              <button type="button" :class="v1 && confirming===purchase.id ? 'purchase-btn purchase-btn-danger' : 'purchase-text-link'" :disabled="managing || (v1 && !!walletError)" @click="manage(purchase)">{{ confirming===purchase.id ? (purchase.claimCode?'Xác nhận vô hiệu link cũ và cấp lại':'Xác nhận hủy yêu cầu') : (purchase.claimCode?'Đổi liên kết':'Hủy yêu cầu') }}</button>
+              <button type="button" v-if="confirming===purchase.id" :class="v1 ? 'purchase-btn purchase-btn-outline' : 'purchase-text-link'" :disabled="managing" @click="confirming=''">Quay lại</button>
               <p v-if="confirming===purchase.id && manageError" role="alert">{{ manageError }}</p>
             </div>
               <template v-if="purchase.status === 'CONFIRMED' && purchase.mode === 'gift' && !purchase.claimed && purchase.claimCode">

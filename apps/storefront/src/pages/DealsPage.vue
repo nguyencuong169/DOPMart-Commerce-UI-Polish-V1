@@ -17,7 +17,7 @@ import { useBrowseBasket } from "../composables/useBrowseBasket";
 import EmptyState from "../components/common/EmptyState.vue";
 import ProductGrid from "../components/ProductGrid.vue";
 import VoucherCard, { type VoucherItem } from "../components/deals/VoucherCard.vue";
-import { ArrowDown, ArrowRight, Check, Gift, Ticket, ShoppingCart } from "@lucide/vue";
+import { ArrowDown, ArrowRight, ArrowUpDown, Check, Gift, Ticket, ShoppingCart } from "@lucide/vue";
 import PartnerVoucherOffers from "../components/deals/PartnerVoucherOffers.vue";
 import DealsFilter from "../components/deals/DealsFilter.vue";
 import snackArtwork from "../assets/banner/premium-snack.webp";
@@ -103,9 +103,15 @@ const comboDeals = computed(() =>
 // when the results include both individual products and combos.
 const spotlight = computed(() => v3 ? selectDealSpotlight(products, comboCardArtwork.value) : undefined);
 const dealSort = ref('default');
+const v1DealSortOptions = [
+  { value: 'default', label: 'Mặc định' },
+  { value: 'discount', label: 'Giảm nhiều nhất' },
+  { value: 'price-asc', label: 'Giá thấp đến cao' },
+  { value: 'price-desc', label: 'Giá cao đến thấp' },
+];
 const sortedDeals = computed(() => {
   const result = [...hotItems.value];
-  if (!v3) return result;
+  if (v2 && !v3) return result;
   if (dealSort.value === 'discount') return result.sort((a,b) => discountPercent(b.price,b.oldPrice) - discountPercent(a.price,a.oldPrice));
   if (dealSort.value === 'price-asc') return result.sort((a,b) => a.price-b.price);
   if (dealSort.value === 'price-desc') return result.sort((a,b) => b.price-a.price);
@@ -446,6 +452,17 @@ function pick(id: string) {
           </div>
           <div class="v1-deals-list-tools">
             <DealsFilter v-model="dealsState.category" compact />
+            <DopSelect
+              class="v1-select-toolbar v1-mobile-toolbar-icon"
+              label="Sắp xếp ưu đãi"
+              :show-label="false"
+              :model-value="dealSort"
+              :active="dealSort !== 'default'"
+              :options="v1DealSortOptions"
+              @change="dealSort = String($event)"
+            >
+              <template #trigger-icon><ArrowUpDown class="v1-mobile-toolbar-symbol" :size="18" aria-hidden="true" /></template>
+            </DopSelect>
             <button type="button" class="v1-deals-list-cart inline-link"
               :aria-label="`${forGroup ? 'Đến giỏ nhóm' : 'Đến giỏ hàng'} (${basketCount})`"
               @click="router.push(basketRoute)">

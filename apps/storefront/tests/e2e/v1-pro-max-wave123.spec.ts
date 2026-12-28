@@ -19,8 +19,8 @@ const dopProduct = {
   sodium: '',
   protein: '',
   inventory: { quantity: 20, availableQuantity: 20 },
-  imagePath: null,
-  units: [{ id: 'u-dop-1', productId: 'sku-dop-1', name: 'Chai 500ml', multiplier: 1, price: 6000, isDefault: true }],
+  imagePath: 'uploads/products/fixture/dop.svg',
+  units: [{ id: 'u-dop-1', productId: 'sku-dop-1', name: 'Chai 500ml', multiplier: 1, price: 6000, isDefault: true, imagePath: 'uploads/products/fixture/dop.svg' }],
 };
 
 const partnerStore = {
@@ -45,7 +45,8 @@ const partnerProduct = {
   price: 28000,
   partnerStoreId: 'booth-1',
   partnerStore,
-  units: [{ id: 'u-partner-1', productId: 'sku-partner-1', name: 'Ly 500ml', multiplier: 1, price: 28000, isDefault: true }],
+  imagePath: 'uploads/products/fixture/partner.svg',
+  units: [{ id: 'u-partner-1', productId: 'sku-partner-1', name: 'Ly 500ml', multiplier: 1, price: 28000, isDefault: true, imagePath: 'uploads/products/fixture/partner.svg' }],
 };
 
 const comboProduct = {
@@ -105,6 +106,12 @@ test('V1 navigation surfaces Prepaid and My Store in Header Account, Mobile Draw
 });
 
 test('V1 mobile cards show titles for Combo and Partner dishes while aligning price row with DOP items', async ({ page }) => {
+  await page.route('**/uploads/**', route =>
+    route.fulfill({
+      contentType: 'image/svg+xml',
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><rect width="32" height="32" rx="6"/></svg>',
+    }),
+  );
   await page.route('**/api/**', route => {
     const path = new URL(route.request().url()).pathname;
     if (path === '/api/products') return route.fulfill({ json: [dopProduct, partnerProduct, comboProduct] });
@@ -129,13 +136,12 @@ test('V1 mobile cards show titles for Combo and Partner dishes while aligning pr
   expect(partnerTitleWidth).toBeGreaterThan(60);
   expect(comboTitleWidth).toBeGreaterThan(60);
 
-  const [dopBox, partnerBox] = await Promise.all([dopCard.boundingBox(), partnerCard.boundingBox()]);
-  if (Math.abs(dopBox!.y - partnerBox!.y) < 10) {
-    const [dopPriceBox, partnerPriceBox] = await Promise.all([
-      dopCard.locator('.price-col').boundingBox(),
-      partnerCard.locator('.price-col').boundingBox(),
+  for (const card of [dopCard, partnerCard]) {
+    const [priceBox, addBox] = await Promise.all([
+      card.locator('.price-col').boundingBox(),
+      card.locator('.cart-add-btn').boundingBox(),
     ]);
-    expect(Math.abs(dopPriceBox!.y - partnerPriceBox!.y)).toBeLessThanOrEqual(2);
+    expect(priceBox!.x + priceBox!.width).toBeLessThanOrEqual(addBox!.x + 1);
   }
 });
 

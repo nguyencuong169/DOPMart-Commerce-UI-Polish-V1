@@ -456,7 +456,13 @@ onUnmounted(() => {
             role="group"
             aria-label="Điều khiển banner"
           >
-            <div class="campaign-chapters" role="group" aria-label="Trạng thái ba slide">
+            <div
+              class="campaign-chapters"
+              role="group"
+              aria-label="Trạng thái ba slide"
+              @keydown.left.prevent="select(index - 1)"
+              @keydown.right.prevent="select(index + 1)"
+            >
               <button v-for="(item, i) in HERO_SLIDES" :key="item.id" type="button"
                 class="campaign-dot campaign-tab" :class="{ 'is-active': i === index }"
                 :aria-label="'Slide ' + (i + 1) + ': ' + item.label" :aria-pressed="i === index"
@@ -513,7 +519,11 @@ onUnmounted(() => {
                 <path d="M7 5h3v14H7zm7 0h3v14h-3z" />
               </svg>
             </button>
-            <div class="campaign-pagination">
+            <div
+              class="campaign-pagination"
+              @keydown.left.prevent="select(index - 1)"
+              @keydown.right.prevent="select(index + 1)"
+            >
               <button
                 type="button"
                 class="campaign-arrow"
@@ -1439,6 +1449,11 @@ onUnmounted(() => {
   display: inline-block;
   color: var(--campaign-copy);
 }
+#hero-section.campaign-hero[data-theme="break"] .campaign-title-primary {
+  text-shadow:
+    0 2px 12px color-mix(in srgb, var(--commerce-ink) 44%, transparent),
+    0 1px 3px color-mix(in srgb, var(--commerce-ink) 34%, transparent);
+}
 #hero-section.campaign-hero .campaign-accent {
   display: inline-flex;
   align-items: center;
@@ -1510,6 +1525,17 @@ onUnmounted(() => {
   }
   #hero-section.campaign-hero .campaign-philosophy-highlight {
     padding: 5px 10px;
+  }
+}
+@media (max-width: 359px) {
+  #hero-section.campaign-hero .campaign-philosophy {
+    flex-wrap: wrap;
+    border-radius: 12px;
+  }
+  #hero-section.campaign-hero .campaign-philosophy-prefix,
+  #hero-section.campaign-hero .campaign-philosophy-highlight {
+    flex: 1 1 auto;
+    padding: 4px 8px;
   }
 }
 </style>

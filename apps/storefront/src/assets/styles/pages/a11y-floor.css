@@ -37,4 +37,13 @@
   .acc-action-link,
   .purchase-text-link,
   .customer26-search { min-height: 44px; }
+
+  /* Prevent iOS Safari auto-zoom (<16px) across all V1 text/search/form controls. */
+  html[data-storefront-design="v1"] .storefront-content :is(
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+    textarea,
+    select
+  ) {
+    font-size: 16px;
+  }
 }

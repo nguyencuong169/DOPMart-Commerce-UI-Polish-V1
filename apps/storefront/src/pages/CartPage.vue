@@ -265,6 +265,7 @@ async function changeQty(id: string, old: number, next: number) {
 // Removal is immediate; the toast offers "Hoàn tác" (8s) to put the same lines back.
 async function removeLines(ids: string[]) {
   if (busy.value || !ids.length) return;
+  const focusWasInsideCart = Boolean(document.activeElement?.closest(".cart25-items"));
   pending.value = true;
   const session = personalCartSession();
   const snapshot = commerce.cart.filter((line) => ids.includes(line.id))
@@ -280,6 +281,13 @@ async function removeLines(ids: string[]) {
   if (personalCartSession() !== session || personalCartStatus.value !== "ready") return;
   const removed = snapshot.filter((line) => !commerce.cart.some((item) => item.id === line.id));
   if (!removed.length) return;
+  if (!v2 && focusWasInsideCart) {
+    await nextTick();
+    if (!document.activeElement || document.activeElement === document.body || (document.activeElement as HTMLButtonElement).disabled) {
+      const nextTarget = document.querySelector<HTMLElement>(".cart25-toolbar input[type='checkbox'], .cart-empty-panel a, .cart-empty-panel button");
+      nextTarget?.focus({ preventScroll: true });
+    }
+  }
   const count = removed.reduce((sum, line) => sum + line.qty, 0);
   notify(removed.length === 1 ? "Đã xóa " + count + " sản phẩm khỏi giỏ" : "Đã xóa " + removed.length + " dòng (" + count + " sản phẩm) khỏi giỏ", "success", null, async () => {
     if (personalCartSession() !== session || busy.value) return;

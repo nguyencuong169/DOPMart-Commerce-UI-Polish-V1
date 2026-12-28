@@ -214,6 +214,19 @@ function toggleRebuyItem(id: string, checked: boolean) {
     ? excluded.value.filter((x) => x !== id)
     : [...new Set([...excluded.value, id])];
 }
+const rebuyAvailableKeys = computed(() =>
+  rebuyPlan.value.filter((row) => row.quantity > 0).map((row) => row.key),
+);
+const allRebuyChecked = computed(
+  () =>
+    rebuyAvailableKeys.value.length > 0 &&
+    rebuyAvailableKeys.value.every((key) => !excluded.value.includes(key)),
+);
+function toggleAllRebuy() {
+  manuallyExcluded.value = allRebuyChecked.value
+    ? [...rebuyAvailableKeys.value]
+    : [];
+}
 async function closeRebuy() {
   if (rebuying.value) return;
   const orderId = rebuyId.value;
@@ -867,9 +880,23 @@ onUnmounted(() => {
                   </button>
                 </p>
                 <template v-else>
-                  <label
+                  <div v-if="!v2 && rebuyAvailableKeys.length > 1" class="customer216-rebuy-bulk">
+                    <button
+                      type="button"
+                      class="purchase-text-link"
+                      :disabled="!!rebuying"
+                      @click="toggleAllRebuy"
+                    >
+                      {{ allRebuyChecked ? "Bỏ chọn tất cả" : "Chọn tất cả" }} ({{ rebuyAvailableKeys.length }})
+                    </button>
+                  </div>
+                  <div
                     v-for="row in rebuyPlan"
                     :key="row.key"
+                    :class="v2 ? undefined : 'customer216-rebuy-entry'"
+                    :style="v2 ? { display: 'contents' } : undefined"
+                  >
+                  <label
                     class="customer216-rebuy-line"
                     :class="{ unavailable: row.quantity === 0 }"
                   >
@@ -910,6 +937,15 @@ onUnmounted(() => {
                       formatMoney((row.unitPrice ?? 0) * row.quantity)
                     }}</strong>
                   </label>
+                  <RouterLink
+                    v-if="!v2 && product(row.id)"
+                    :to="orderProductLink(row)"
+                    class="purchase-text-link customer216-rebuy-view"
+                    :aria-label="'Xem chi tiết ' + row.name"
+                  >
+                    Xem món
+                  </RouterLink>
+                  </div>
                   <div class="customer216-rebuy-total">
                     <div>
                       <small

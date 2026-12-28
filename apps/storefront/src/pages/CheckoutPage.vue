@@ -181,6 +181,13 @@ const savedCodes = computed(() =>
   usableSavedCodes.value.filter((code) => code !== appliedCode.value),
 );
 const serverQuote = ref<customer.Quote | null>(null);
+const lastConfirmedQuote = ref<{ signature: string; quote: customer.Quote } | null>(null);
+const displayedQuote = computed(() =>
+  serverQuote.value ??
+  (!v2 && !quoteFailure.value && !sellerVoucherError.value && (voucherDirty.value || quoteBusy.value) && lastConfirmedQuote.value?.signature === signature.value
+    ? lastConfirmedQuote.value.quote
+    : null),
+);
 const voucherRejected = ref(false);
 const linePricesUnverified = computed(() =>
   !v2 && !!serverQuote.value && serverQuote.value.subtotal !== totals.value.subtotal,
@@ -391,6 +398,7 @@ function invalidateQuote() {
 }
 async function refreshChangedCart(message: string) {
   const owner = customer.checkoutOwner.value;
+  lastConfirmedQuote.value = null;
   refreshingQuoteCart = true;
   try { await reloadRemoteCart(); } catch { /* CartReadNotice owns the retry. */ }
   finally { refreshingQuoteCart = false; }
@@ -457,6 +465,7 @@ async function preview(requestedCode = appliedCode.value, sellerVoucherCodes = a
         return;
       }
       serverQuote.value = result;
+      lastConfirmedQuote.value = { signature: signature.value, quote: result };
       prepaidOffer.value = reviewedPrepaid ?? undefined;
       if (acceptsDopVoucher.value) {
         appliedCode.value = result.appliedVoucherCode ?? code;
@@ -513,6 +522,7 @@ function selectPrepaid(enabled: boolean) {
   sellerVoucherInput.value = Object.create(null);
   delete checkoutDraft.sellerVouchers;
   checkoutState.coupon = null;
+  lastConfirmedQuote.value = null;
   invalidateQuote();
   void preview();
 }
@@ -1239,20 +1249,28 @@ async function submit() {
             </label>
             <p id="checkout-prepaid-help">Chỉ dùng cho món DOP Mart. Không dùng đồng thời voucher; phần thiếu vẫn thanh toán COD.</p>
           </div>
-          <div class="checkout-v1-costs" :class="{ 'checkout-v1-costs-ready': !v2 && !!serverQuote }" :style="v2 ? { display: 'contents' } : undefined">
+          <div
+            class="checkout-v1-costs"
+            :class="{
+              'checkout-v1-costs-ready': !v2 && !!displayedQuote,
+              'checkout-v1-costs-pending': !v2 && !serverQuote && !!displayedQuote,
+            }"
+            :data-quote-pending="!v2 && !serverQuote && !!displayedQuote ? 'true' : undefined"
+            :style="v2 ? { display: 'contents' } : undefined"
+          >
           <CheckoutSummary
-            v-if="customer.remote && serverQuote"
-            :subtotal="serverQuote.subtotal"
-            :shipping-fee="serverQuote.shippingFee"
-            :shipping-discount="serverQuote.shippingDiscount"
-            :coupon-discount="serverQuote.merchandiseDiscount"
-            :coupon-code="serverQuote.merchandiseDiscount > 0 && !hasPartner ? (appliedCode || 'ưu đãi') : undefined"
+            v-if="customer.remote && displayedQuote"
+            :subtotal="displayedQuote.subtotal"
+            :shipping-fee="displayedQuote.shippingFee"
+            :shipping-discount="displayedQuote.shippingDiscount"
+            :coupon-discount="displayedQuote.merchandiseDiscount"
+            :coupon-code="displayedQuote.merchandiseDiscount > 0 && !hasPartner ? (appliedCode || 'ưu đãi') : undefined"
             :coupon-label="hasPartner ? 'Tổng ưu đãi' : undefined"
-            :grand-total="totalAmount"
-            :prepaid-amount="appliedPrepaid"
-             :prepaid-balance="v2 ? serverQuote.prepaid?.balance : undefined"
-            :prepaid-remaining="serverQuote.prepaid?.remaining"
-            :total-label="totalLabel"
+            :grand-total="serverQuote ? totalAmount : (displayedQuote.amountDue ?? displayedQuote.total)"
+            :prepaid-amount="serverQuote ? appliedPrepaid : (displayedQuote.prepaid?.applied ?? 0)"
+            :prepaid-balance="v2 ? displayedQuote.prepaid?.balance : undefined"
+            :prepaid-remaining="displayedQuote.prepaid?.remaining"
+            :total-label="serverQuote ? totalLabel : 'Tổng báo giá gần nhất'"
           />
           <template v-else-if="customer.remote">
             <div class="purchase-estimate">

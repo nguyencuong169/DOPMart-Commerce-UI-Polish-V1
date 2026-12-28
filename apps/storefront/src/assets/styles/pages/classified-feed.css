@@ -231,14 +231,15 @@ body:has(.cf) { overflow-x:clip; background:var(--commerce-neutral); }
 .cf-thumb--add { display:grid; place-content:center; justify-items:center; gap:4px; border:2px dashed var(--commerce-line); color:var(--commerce-ink); font:700 var(--commerce-caption-size)/1.2 var(--font-body); cursor:pointer; }
 .cf-thumb--add:hover { background:var(--commerce-neutral); }
 .cf-thumb-x { position:absolute; inset-block-start:4px; inset-inline-end:4px; display:grid; place-items:center; inline-size:26px; block-size:26px; padding:0; border:0; border-radius:50%; background:color-mix(in srgb, var(--commerce-ink) 78%, transparent); color:var(--commerce-paper); cursor:pointer; }
+.cf-thumb-x::after { content:""; position:absolute; inset-block-start:-4px; inset-inline-end:-4px; inline-size:44px; block-size:44px; }
 .cf-thumb-x:disabled, .cf-thumb--add:disabled { opacity:.5; cursor:default; }
 
 
-.cf-lightbox { inline-size:100vw; max-inline-size:100vw; block-size:100dvh; max-block-size:100dvh; margin:0; padding:0; border:0; background:transparent; color:white; }
+.cf-lightbox { inline-size:100vw; max-inline-size:100vw; block-size:100dvh; max-block-size:100dvh; margin:0; padding:0; border:0; background:transparent; color:var(--commerce-paper); }
 .cf-lightbox[open] { display:grid; place-items:center; }
 .cf-lightbox::backdrop { background:color-mix(in srgb, var(--commerce-ink) 88%, transparent); }
 .cf-lightbox img { max-inline-size:min(94vw, 1280px); max-block-size:88dvh; object-fit:contain; }
-.cf-lb-btn { position:absolute; display:grid; place-items:center; inline-size:48px; block-size:48px; padding:0; border:0; border-radius:50%; background:color-mix(in srgb, var(--commerce-ink) 70%, transparent); color:white; cursor:pointer; }
+.cf-lb-btn { position:absolute; display:grid; place-items:center; inline-size:48px; block-size:48px; padding:0; border:0; border-radius:50%; background:color-mix(in srgb, var(--commerce-ink) 70%, transparent); color:var(--commerce-paper); cursor:pointer; }
 .cf-lb-btn:hover { background:var(--commerce-ink); }
 .cf-lb-close { inset-block-start:16px; inset-inline-end:16px; }
 .cf-lb-prev { inset-inline-start:16px; inset-block-start:50%; transform:translateY(-50%); }
@@ -259,6 +260,7 @@ body:has(.cf) { overflow-x:clip; background:var(--commerce-neutral); }
 .cf-rail-toggle:hover { background:var(--commerce-neutral); }
 .cf-rail-toggle:focus-visible { outline:2px solid var(--commerce-focus); outline-offset:2px; }
 .cf-rail-toggle[aria-pressed=false] { color:var(--commerce-muted); }
+@media (pointer:coarse) { .cf-rail-toggle { inline-size:44px; block-size:44px; } }
 @media (max-width:767px) { .cf-rail-toggle { display:none; } .cf-rail[hidden], .cf-rail { display:grid !important; } }
 @media (min-width:768px) { .cf-layout.is-solo .cf-rail { display:none !important; } }
 .cf-leave-dialog {
@@ -303,7 +305,9 @@ body:has(.cf) { overflow-x:clip; background:var(--commerce-neutral); }
 }
 
 /* Reactions: four emoji under every post, one per colleague. */
-.cf-react-btn { display:inline-grid; place-items:center; inline-size:42px; block-size:42px; padding:0; border:0; border-radius:999px; background:transparent; font-size:1.2rem; line-height:1; cursor:pointer; filter:grayscale(.85); opacity:.78; transition:transform 120ms ease-out, filter 120ms ease-out, opacity 120ms ease-out; }
+.cf-react-btn { display:inline-grid; place-items:center; inline-size:44px; block-size:44px; padding:0; border:0; border-radius:999px; background:transparent; font-size:1.2rem; line-height:1; cursor:pointer; filter:grayscale(.85); opacity:.78; transition:transform 120ms ease-out, filter 120ms ease-out, opacity 120ms ease-out; }
+.cf-cdelete-ask { color:var(--commerce-ink); font-weight:600; }
+.cf-link.cf-link--danger { color:var(--error); font-weight:700; }
 .cf-react-btn:hover { background:var(--commerce-neutral); filter:none; opacity:1; transform:scale(1.1); }
 .cf-react-btn:focus-visible { outline:2px solid var(--commerce-focus); outline-offset:2px; }
 .cf-react-btn.is-on { background:var(--commerce-neutral); filter:none; opacity:1; box-shadow:inset 0 0 0 2px var(--commerce-action); }

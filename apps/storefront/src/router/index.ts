@@ -1,6 +1,6 @@
-import { createRouter, createWebHistory, type RouterScrollBehavior } from 'vue-router';
+import { createRouter, createWebHistory, type RouteLocationNormalizedLoaded, type RouterScrollBehavior } from 'vue-router';
 import { nextTick, ref } from 'vue';
-import {loadProducts} from '../stores/catalog';
+import {loadProducts, products} from '../stores/catalog';
 import {loadPartnerVouchers} from '../stores/deals';
 import {remote,connected,restoreSession} from '../services/customer';
 import {browseOrigin} from '../stores/shoppingJourney';
@@ -120,8 +120,53 @@ router.beforeEach(to=>{
   clearTimeout(progressTimer);routePending.value=false;pendingRoute=to.fullPath;
   progressTimer=setTimeout(()=>{if(pendingRoute===to.fullPath)routePending.value=true;},160);
 });
+const accountTabTitles: Record<string, string> = {
+  wishlist: 'Yêu thích',
+  vouchers: 'Mã ưu đãi',
+  addresses: 'Sổ địa chỉ',
+  profile: 'Thông tin cá nhân',
+  payments: 'Thanh toán',
+  notifications: 'Thông báo',
+  settings: 'Cài đặt',
+};
+export function resolveRouteTitle(to: Pick<RouteLocationNormalizedLoaded, 'name' | 'query'>): string {
+  const name = String(to.name ?? '');
+  if (name === 'storefront') return 'DOP Mart — Siêu thị ăn vặt văn phòng';
+  if (name === 'catalog') return `${to.query.category === 'combo' ? 'Combo' : 'Sản phẩm'} — DOP Mart`;
+  if (name === 'pdp') {
+    const item = typeof to.query.id === 'string' ? products.find(p => p.id === to.query.id) : undefined;
+    return `${item?.name || 'Chi tiết sản phẩm'} — DOP Mart`;
+  }
+  if (name === 'account') {
+    const tabLabel = typeof to.query.tab === 'string' ? accountTabTitles[to.query.tab] : undefined;
+    return `${tabLabel || 'Tài khoản'} — DOP Mart`;
+  }
+  if (name === 'login') return `${to.query.mode === 'register' ? 'Đăng ký' : 'Đăng nhập'} — DOP Mart`;
+  const staticTitles: Record<string, string> = {
+    deals: 'Ưu đãi',
+    cart: 'Giỏ hàng',
+    checkout: 'Thanh toán',
+    'group-orders': 'Đặt hàng nhóm',
+    'group-order': 'Phòng đặt nhóm',
+    orders: 'Đơn hàng của tôi',
+    register: 'Đăng ký',
+    prepaid: 'Thẻ trả trước',
+    'partner-market': 'Gian hàng liên kết',
+    'stage-community': 'Gian hàng liên kết',
+    seller: 'Gian hàng của tôi',
+    classifieds: 'Rao vặt',
+    'stage-classifieds': 'Rao vặt',
+    'stage-news': 'DOP News',
+    'not-found': 'Không tìm thấy trang',
+    'stage-not-found': 'Không tìm thấy trang',
+  };
+  return `${staticTitles[name] || 'Siêu thị ăn vặt văn phòng'} — DOP Mart`;
+}
 router.afterEach((to,from,failure)=>{
   finishRoute(to.fullPath);
-  if(!failure)browseOrigin.value=captureBrowseOrigin(browseOrigin.value,from,to,window.scrollY);
+  if(!failure){
+    browseOrigin.value=captureBrowseOrigin(browseOrigin.value,from,to,window.scrollY);
+    if(typeof document!=='undefined')document.title=resolveRouteTitle(to);
+  }
 });
 router.onError((_err,to)=>finishRoute(to.fullPath));

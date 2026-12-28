@@ -74,18 +74,25 @@ const v1QuickShelves = computed(() => {
   }));
 });
 const quickAddedId = ref<string | null>(null);
+const quickAddingId = ref<string | null>(null);
 let quickAddedTimer: ReturnType<typeof setTimeout> | undefined;
 function productAvailableQty(product: { inventory?: { availableQuantity?: number; quantity?: number } | null }) {
   return product.inventory?.availableQuantity ?? product.inventory?.quantity ?? 0;
 }
 async function quickAddFromSearch(productId: string) {
-  const ok = await actions.addToCart(productId, 1);
-  if (!ok) return;
-  quickAddedId.value = productId;
-  if (quickAddedTimer) clearTimeout(quickAddedTimer);
-  quickAddedTimer = setTimeout(() => {
-    if (quickAddedId.value === productId) quickAddedId.value = null;
-  }, 1200);
+  if (quickAddingId.value) return;
+  quickAddingId.value = productId;
+  try {
+    const ok = await actions.addToCart(productId, 1);
+    if (!ok) return;
+    quickAddedId.value = productId;
+    if (quickAddedTimer) clearTimeout(quickAddedTimer);
+    quickAddedTimer = setTimeout(() => {
+      if (quickAddedId.value === productId) quickAddedId.value = null;
+    }, 1200);
+  } finally {
+    if (quickAddingId.value === productId) quickAddingId.value = null;
+  }
 }
 async function openQuickShelf(categoryId: string) {
   focused.value = false;
@@ -277,7 +284,7 @@ async function navigateSuggestions(event:KeyboardEvent){
     }
     return;
   }
-  if(!['ArrowDown','ArrowUp'].includes(event.key)||(!query.value.trim()&&!discovery.queries.length))return;
+  if(!['ArrowDown','ArrowUp'].includes(event.key)||(!query.value.trim()&&!discovery.queries.length&&!v1))return;
   event.preventDefault();focused.value=true;await nextTick();
   const buttons=Array.from(searchForm.value?.querySelectorAll<HTMLButtonElement>('.commerce-suggestions button')??[]);
   const index=buttons.indexOf(document.activeElement as HTMLButtonElement);
@@ -371,7 +378,7 @@ async function navigateSuggestions(event:KeyboardEvent){
             </div>
           </div>
           <template v-else>
-            <div class="v1-search-results-head">
+            <div class="v1-search-results-head" role="status" aria-live="polite">
               <span class="v1-search-section-title">{{ catalogLoading && !hasCatalogSnapshot ? 'Đang tải sản phẩm…' : catalogError && !hasCatalogSnapshot ? 'Chưa tải được sản phẩm' : hits.length ? `Gợi ý sản phẩm (${hits.length})` : 'Chưa tìm thấy sản phẩm' }}</span>
             </div>
             <div v-if="quickResults.length" class="v1-search-results-list">
@@ -394,7 +401,8 @@ async function navigateSuggestions(event:KeyboardEvent){
                   class="v1-search-quick-add"
                   :class="{ 'is-added': quickAddedId === product.id }"
                   :aria-label="`${quickAddedId === product.id ? 'Đã thêm' : '+ Thêm'} ${product.name} ${product.unit}`"
-                  :disabled="soldOut"
+                  :aria-busy="quickAddingId === product.id || undefined"
+                  :disabled="soldOut || quickAddingId === product.id"
                   @mousedown.prevent
                   @click.stop="quickAddFromSearch(product.id)"
                 >

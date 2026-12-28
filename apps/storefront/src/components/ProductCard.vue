@@ -690,6 +690,17 @@ onBeforeUnmount(() => {
   outline: 2px solid var(--commerce-focus);
   outline-offset: 1px;
 }
+@media (pointer: coarse) {
+  .card-unit-close {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .card-unit-option {
+    min-height: 44px;
+  }
+}
 .card-unit-info {
   display: flex;
   align-items: baseline;
