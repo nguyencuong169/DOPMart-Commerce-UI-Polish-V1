@@ -1643,7 +1643,7 @@ export function createNativeCommerce({api,panel,go,registerSellerLeave,deferSell
    const page=(title,body,foot=null,back='account-back')=>customerPage(tab,title,body,foot,back,{hash:accountHash})
    try{
     const profile=await api.account('/profile')
-    if(!current())return
+    if(!alive())return
     if(tab==='profile'){
      const saving=ref(false),failure=ref('')
      const Body=()=>h('section',{class:'content-card stack'},[
@@ -1777,7 +1777,7 @@ export function createNativeCommerce({api,panel,go,registerSellerLeave,deferSell
      ]),button('Xem voucher',vouchers))
     }
     if(tab==='wishlist'){
-     const rows=await api.account('/wishlist');if(!current()||api.token()!==owner)return
+     const rows=await api.wishlist();if(!alive())return
      const mapped=rows.map(row=>{
       const key=wishlistItemId(row.productId)
       const item=key===undefined?undefined:itemFor(key)
@@ -1790,8 +1790,9 @@ export function createNativeCommerce({api,panel,go,registerSellerLeave,deferSell
      const valid=()=>current()&&api.token()===owner&&shoppingEpoch===epoch&&(shoppingForGroup()?shopping?.code:null)===basket
      const remove=async id=>{
       if(!current()||api.token()!==owner)throw Error('Phiên đã thay đổi.')
-      await api.account('/wishlist/'+esc(id),'DELETE')
-      if(current()&&api.token()===owner)favorites.value=favorites.value.filter(row=>row.id!==id)
+      await api.removeFavorite(id,owner)
+      if(!alive())throw Error('Phiên đã thay đổi.')
+      favorites.value=favorites.value.filter(row=>row.id!==id)
      }
      const add=async ids=>{
       const done=[]

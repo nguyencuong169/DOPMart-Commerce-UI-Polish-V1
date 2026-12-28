@@ -12,15 +12,19 @@ function order(body:Body,status='pending'){return {id:orderId,checkoutKey:body.k
   recipient:body.recipient,phone:body.phone,address:body.address,payment:'cod',subtotal:body.expectedTotal,items:[{productId:product.id,quantity:4,unitId:'single',unitName:'Lon',unitPrice:12500}]};}
 async function setup(page:Page, failure:'before'|'after'|'none'='none', stockConflict=false){
  const state={calls:[] as Body[],orders:[] as ReturnType<typeof order>[],cart:stockConflict?[{...line,unitId:'pack',unitName:'Lốc 6 lon',unitMultiplier:6,unitPrice:70700,quantity:7,availableUnitStock:7},line]:[line],ordersUnavailable:false,cartUnavailable:false,customer:owner,failRestore:false,writes:[] as any[],cartWriteMode:'normal' as 'normal'|'commit-lost'|'drop',wishes:[] as {productId:string}[],wishWrites:[] as string[],wishWriteMode:'normal' as 'normal'|'commit-lost'|'drop',wishReadFails:false,wishFailAfterWrite:false};
- await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','fixture-recovery'));
- await page.route(url=>url.pathname==='/'+product.imagePath,route=>route.fulfill({path:fileURLToPath(new URL('../../../api/'+product.imagePath,import.meta.url))}));
- await page.route('**/api/**',async route=>{
+ await page.addInitScript(()=>{
+  if(!localStorage.getItem('dop_customer_access_token'))localStorage.setItem('dop_customer_access_token','fixture-recovery');
+ });
+ await page.context().route('**/uploads/content/**',route=>route.fulfill({status:204}));
+ await page.context().route(url=>url.pathname==='/'+product.imagePath,route=>route.fulfill({path:fileURLToPath(new URL('../../../api/'+product.imagePath,import.meta.url))}));
+ await page.context().route('**/api/**',async route=>{
    const path=new URL(route.request().url()).pathname;
    let json:unknown=[];
    if(path==='/api/products')json=[product];
    if(path==='/api/products/'+product.id)json=product;
    if(path==='/api/categories')json=[{id:'drinks',name:'Đồ uống'}];
-   if(path==='/api/commerce/profile')json={id:state.customer,name:'QA',email:'qa@example.test',phone:'0900000000'};
+   const otherAccount=route.request().headers().authorization==='Bearer other';
+   if(path==='/api/commerce/profile')json={id:otherAccount?'qa-other':state.customer,name:'QA',email:'qa@example.test',phone:'0900000000'};
    if(path.startsWith('/api/commerce/cart/')&&route.request().method()==='PUT'){
      const b=route.request().postDataJSON();state.writes.push(b);
      if(b.quantity>0&&state.failRestore)return route.fulfill({status:409,json:{code:'STOCK_SHORT',message:'Không đủ tồn kho'}});
@@ -35,9 +39,10 @@ async function setup(page:Page, failure:'before'|'after'|'none'='none', stockCon
    }
    if(path==='/api/commerce/wishlist'){
      if(state.wishReadFails)return route.fulfill({status:503,json:{}});
-     json=state.wishes;
+     json=otherAccount?[]:state.wishes;
    }
    if(path.startsWith('/api/commerce/wishlist/')){
+     expect(path).toBe('/api/commerce/wishlist/'+product.id);
      const method=route.request().method();state.wishWrites.push(method);
      if(state.wishWriteMode==='drop')return route.abort('failed');
      if(method==='PUT')state.wishes=[{productId:product.id}];else state.wishes=[];
@@ -241,21 +246,156 @@ test('V1 cart committed quantity with lost response reconciles; dropped write ne
  state.cartWriteMode='drop';await plus.click();await expect(page.getByRole('button',{name:'Tải lại giỏ hàng',exact:true})).toBeVisible();await expect(plus).toBeDisabled();expect(state.writes).toHaveLength(2);expect(state.cart[0].quantity).toBe(5);
  await page.getByRole('button',{name:'Tải lại giỏ hàng',exact:true}).click();await expect(plus).toBeEnabled();await expect(qty.locator('output')).toHaveText('5');expect(state.writes).toHaveLength(2);
 });
-test('V1 lost wishlist add and remove responses reconcile exact state without repeat writes',async({page})=>{
+async function holdWishlist(tab:Page){
+ let release!:()=>void;
+ const gate=new Promise<void>(resolve=>{release=resolve});
+ let intercepted!:()=>void;
+ const pending=new Promise<void>(resolve=>{intercepted=resolve});
+ await tab.route('**/commerce/wishlist',async route=>{
+  intercepted();
+  await gate;
+  await route.fulfill({json:[{productId:product.id}]});
+ },{times:1});
+ return {pending,release};
+}
+
+for(const ui of ['v1','v3']){
+test(ui+' lost wishlist add and remove responses reconcile exact state without repeat writes',async({page})=>{
  const state=await setup(page);state.wishWriteMode='commit-lost';
- await Promise.all([page.waitForResponse(r=>new URL(r.url()).pathname==='/api/commerce/wishlist'&&r.ok()),page.goto('/product?ui=v1&id='+product.id)]);
+ await Promise.all([page.waitForResponse(r=>new URL(r.url()).pathname==='/api/commerce/wishlist'&&r.ok()),page.goto('/product?ui='+ui+'&id='+product.id)]);
  const wish=page.getByRole('button',{name:'Yêu thích '+product.name,exact:true}).first();await expect(wish).toHaveAttribute('aria-pressed','false');await wish.click();await expect(wish).toHaveAttribute('aria-pressed','true');
  await wish.click();await expect(wish).toHaveAttribute('aria-pressed','false');expect(state.wishWrites).toEqual(['PUT','DELETE']);expect(state.wishes).toHaveLength(0);
  state.wishWriteMode='drop';await wish.click();await expect(page.locator('#toast')).toContainText('Chưa xác nhận được thay đổi yêu thích');await expect(wish).toHaveAttribute('aria-pressed','false');expect(state.wishWrites).toEqual(['PUT','DELETE','PUT']);
 });
-test('V1 wishlist acknowledged write survives failed list read; stale view never determines another write',async({page})=>{
+test(ui+' wishlist acknowledged write survives failed list read; stale view never determines another write',async({page})=>{
  const state=await setup(page);state.wishFailAfterWrite=true;
- await Promise.all([page.waitForResponse(r=>new URL(r.url()).pathname==='/api/commerce/wishlist'&&r.ok()),page.goto('/product?ui=v1&id='+product.id)]);
+ await Promise.all([page.waitForResponse(r=>new URL(r.url()).pathname==='/api/commerce/wishlist'&&r.ok()),page.goto('/product?ui='+ui+'&id='+product.id)]);
  const wish=page.getByRole('button',{name:'Yêu thích '+product.name,exact:true}).first();await wish.click();await expect(wish).toHaveAttribute('aria-pressed','true');expect(state.wishWrites).toEqual(['PUT']);
  await wish.click();await expect(page.locator('#toast')).toContainText('Chưa cập nhật được danh sách yêu thích');expect(state.wishWrites).toEqual(['PUT']);
  state.wishReadFails=false;state.wishFailAfterWrite=false;state.wishes=[];await wish.click();await expect(wish).toHaveAttribute('aria-pressed','false');await expect(page.locator('#toast')).toContainText('Đã đối chiếu danh sách yêu thích');expect(state.wishWrites).toEqual(['PUT']);
  await wish.click();await expect(wish).toHaveAttribute('aria-pressed','true');expect(state.wishWrites).toEqual(['PUT','PUT']);
 });
+
+test(ui+' wishlist card retry after lost response and failed refresh never reverses a committed add',async({page})=>{
+ const state=await setup(page);
+ state.wishWriteMode='commit-lost';state.wishFailAfterWrite=true;
+ await page.goto('/products?ui='+ui);
+ const item=page.locator('.product-card').first();
+ await expect(item.locator('a.product-media')).toBeVisible();
+ const mobile=page.viewportSize()!.width<700;
+ if(mobile)await item.locator('a.product-media').click();
+ const card=mobile?page.locator('.pdp25-favorite:visible').first():item.locator('.wish-btn');
+ await card.click();
+ await expect(page.locator('#toast')).toContainText('Chưa xác nhận được');
+ await expect(card).toHaveAttribute('aria-pressed','false');
+ state.wishReadFails=false;state.wishFailAfterWrite=false;
+ await card.click();
+ await expect(card).toHaveAttribute('aria-pressed','true');
+ expect(state.wishWrites).toEqual(['PUT']);
+ await page.goto('/account?tab=wishlist&ui='+ui);
+ const saved=page.locator('.customer212-wish-card .wish-btn');
+ await expect(saved).toHaveAttribute('aria-pressed','true');
+ if(mobile&&!await saved.isVisible()){
+  await page.locator('.customer212-wish-card a.product-media').click();
+  await card.press('Enter');
+  await expect(card).toHaveAttribute('aria-pressed','false');
+  await page.goBack();
+  await expect(page.locator('.customer26-wishlist-heading')).toBeVisible();
+ }else await saved.press('Enter');
+ await expect(saved).toHaveCount(0);
+ expect(state.wishWrites).toEqual(['PUT','DELETE']);
+});
+test(ui+' wishlist two tabs reconcile stale detail and discard a late response after account switch',async({page,context})=>{
+ const state=await setup(page);
+ const other=await context.newPage();
+ const url='/product?ui='+ui+'&id='+product.id;
+ for(const tab of [page,other])await Promise.all([tab.waitForResponse('**/commerce/wishlist'),tab.goto(url)]);
+ const heart=(tab:Page)=>tab.locator('.pdp25-favorite:visible').first();
+ await heart(page).click();
+ await expect(heart(page)).toHaveAttribute('aria-pressed','true');
+ await heart(other).click();
+ await expect(heart(other)).toHaveAttribute('aria-pressed','true');
+ expect(state.wishWrites).toEqual(['PUT']);
+ const {pending,release}=await holdWishlist(other);
+ await heart(other).click();await pending;
+ // V1 reloads on a shared login change. V3 blocks the old tab until manual reload.
+ const restored=ui==='v1'?other.waitForResponse(r=>r.url().endsWith('/commerce/wishlist')&&r.request().headers().authorization==='Bearer other'&&r.ok()):null;
+ await page.evaluate(()=>localStorage.setItem('dop_customer_access_token','other'));
+ release();
+ await restored;
+ await expect(heart(other)).toBeEnabled();
+ await expect(heart(other)).toHaveAttribute('aria-pressed','false');
+ if(ui==='v3'){
+  await heart(other).click();
+  await expect(other.locator('#toast')).toContainText('Phiên đăng nhập đã thay đổi');
+ }else{
+  expect(await other.evaluate(()=>localStorage.getItem('dop_customer_access_token'))).toBe('other');
+ }
+ expect(state.wishWrites).toEqual(['PUT']);
+});
+}
+
+const v43=process.env.DOP_WISHLIST_V43_ORIGIN;
+if(v43){
+ const favorite=async(page:Page)=>{
+  await page.locator('.detail-favorite').first().waitFor({state:'attached'});
+  if(!await page.locator('.detail-favorite').first().isVisible())await page.locator('[data-act=product-info]:visible').first().click();
+  return page.locator('[data-act=favorite]:visible').first();
+ };
+ test('V43 wishlist shelf to detail, lost response, reload, safe retry and explicit list removal',async({page})=>{
+  const state=await setup(page);state.wishWriteMode='commit-lost';state.wishFailAfterWrite=true;
+  await page.goto(v43+'/#san-pham');
+  await page.locator('.shop-card-link[data-act=detail]').first().click();
+  await (await favorite(page)).click();
+  await expect(page.locator('#toast')).toContainText('Chưa xác nhận được');
+  expect(state.wishWrites).toEqual(['PUT']);
+  state.wishReadFails=false;state.wishFailAfterWrite=false;
+  await page.reload();
+  await (await favorite(page)).click();
+  await expect(page.locator('#toast')).toContainText('Món đã được lưu');
+  expect(state.wishWrites).toEqual(['PUT']);
+  await page.goto(v43+'/#yeu-thich');
+  const remove=page.getByRole('button',{name:'Bỏ lưu '+product.name});
+  await remove.click();
+  await expect(page.getByText('Chưa lưu món nào')).toBeVisible();
+  expect(state.wishWrites).toEqual(['PUT','DELETE']);
+ });
+ test('V43 wishlist two detail tabs never invert a stale click or write across sessions',async({page,context})=>{
+  const state=await setup(page);
+  await page.goto(v43+'/#san-pham');
+  await Promise.all([page.waitForResponse('**/commerce/wishlist'),page.locator('.shop-card-link[data-act=detail]').first().click()]);
+  const other=await context.newPage();
+  await Promise.all([other.waitForResponse('**/commerce/wishlist'),other.goto(page.url())]);
+  state.wishWriteMode='commit-lost';
+  await (await favorite(page)).click();
+  await expect(page.locator('#toast')).toContainText('Đã lưu yêu thích');
+  await (await favorite(other)).click();
+  await expect(other.locator('#toast')).toContainText('Món đã được lưu');
+  expect(state.wishWrites).toEqual(['PUT']);
+  await other.goto(v43+'/#yeu-thich');
+  const remove=other.getByRole('button',{name:'Bỏ lưu '+product.name});
+  await expect(remove).toBeVisible();
+  const barrier=await holdWishlist(other);
+  await remove.click();
+  await barrier.pending;
+  await page.evaluate(()=>localStorage.setItem('dop_customer_access_token','other'));
+  barrier.release();
+  await expect(remove).toHaveCount(0);
+  expect(state.wishWrites).toEqual(['PUT']);
+ });
+ test('V43 wishlist list retry after failed verification never issues another delete',async({page})=>{
+  const state=await setup(page);
+  state.wishes=[{productId:product.id}];state.wishWriteMode='commit-lost';state.wishFailAfterWrite=true;
+  await page.goto(v43+'/#yeu-thich');
+  const remove=page.getByRole('button',{name:'Bỏ lưu '+product.name});
+  await remove.click();
+  await expect(page.getByText(/Chưa bỏ lưu được/)).toBeVisible();
+  state.wishReadFails=false;
+  await remove.press('Enter');
+  await expect(page.getByText('Chưa lưu món nào')).toBeVisible();
+  expect(state.wishWrites).toEqual(['DELETE']);
+ });
+}
 
 test('V1 resumes during a slow cart read and gets the newer quantity from another tab',async({page})=>{
  const state=await setup(page);
@@ -265,11 +405,13 @@ test('V1 resumes during a slow cart read and gets the newer quantity from anothe
  const old=structuredClone(state.cart);
  let release!:()=>void;
  const gate=new Promise<void>(resolve=>{release=resolve;});
- await page.route('**/api/commerce/cart',async route=>{
+ let intercepted!:()=>void;
+ const pending=new Promise<void>(resolve=>{intercepted=resolve;});
+ await page.context().route('**/api/commerce/cart',async route=>{
+  intercepted();
   await gate;
   await route.fulfill({json:old});
  },{times:1});
- const pending=page.waitForRequest('**/api/commerce/cart');
  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
  await pending;
  state.cart[0].quantity=7;

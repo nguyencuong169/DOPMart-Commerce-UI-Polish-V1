@@ -1,3 +1,4 @@
+import { CUSTOMER_ACCESS_TOKEN_KEY } from '../../../../apps/storefront/src/utils/customerSession.ts'
 import { unavailableClassified } from '../../../../apps/storefront/src/utils/classifiedDestination.ts'
 import { classifiedDestination, sellerOrderFromSearch } from '../../../../apps/storefront/src/utils/notificationDestination.ts'
 import { captureCartArt, flyIntoCart } from './cartProductFlight'
@@ -1006,7 +1007,10 @@ async function go(view,i=0,mode='push',scroll=0,size=1,direction=1,requestedFilt
   }else stage.replaceChildren(screen)
   if(view==='group'&&!live)startGroup(screen)
  }
- if (live && !playing && (view==='detail'||view==='combo')) rememberRecentView(sessionStorage,itemFor(i)?.sourceId)
+ if (live && !playing && (view==='detail'||view==='combo')){
+  rememberRecentView(sessionStorage,itemFor(i)?.sourceId)
+  commerce?.prepareWishlist()
+ }
  syncChrome(view,i)
  if(isProduct&&!detailSide&&!flight)enterProduct(screen)
  if(isContent)rise($('.content-heading',screen),'9px',0,220,0)
@@ -3349,10 +3353,13 @@ document.addEventListener('click',e=>{
    if(commerce){
     if(!liveBusy){
      liveBusy=true
+     const owner=commerce.token(),version=revision
+     const current=()=>commerce.token()===owner&&version===revision&&target.isConnected
      void commerce.favorite(itemFor(route.view==='detail'?currentId():route.i)).then(result=>{
+      if(!current())return
       if(result===null)native.account('wishlist')
       else{closeDrawer();notify(result?'Đã lưu yêu thích':'Đã bỏ khỏi yêu thích')}
-     }).catch(e=>notify(e.message)).finally(()=>{liveBusy=false})
+     }).catch(e=>{if(current())notify(e.message)}).finally(()=>{liveBusy=false})
     }
     break
    }
@@ -3466,6 +3473,9 @@ function enforceDeadline(){
 window.setInterval(enforceDeadline,3000)
 window.addEventListener('focus',enforceDeadline)
 enforceDeadline()
+if(commerce)window.addEventListener('storage',event=>{
+ if((event.key===null||event.key===CUSTOMER_ACCESS_TOKEN_KEY)&&location.hash==='#yeu-thich')closeDrawer()
+})
 const native=commerce?createNativeCommerce({api:commerce,panel,go,registerSellerLeave,deferSellerExit,notify,addedToCart,close:closeDrawer,copy:copyText,
  refreshCount:refreshLiveCount,isOpen:()=>drawerOpen||!groupCheckoutHost.hidden,drawer,makeId,
  showGroupRoomPage,showGroupCheckoutPage,leaveGroupCheckoutPage,isGroupReviewEntry,groupCheckoutHost,onGroupShortcut:entry=>{chrome.groupShortcut=entry},onGroupMode:mode=>{chrome.groupMode=mode;addsToGroup.value=!!mode;groupPaused.value=!!mode?.blocked}}):null

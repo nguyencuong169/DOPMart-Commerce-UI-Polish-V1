@@ -4,6 +4,7 @@ import { subscribeNotificationEvents } from '../../../../apps/realtime-notificat
 import { readGuestCart, writeGuestCart } from '../../../../apps/storefront/src/utils/guestCart.ts'
 import { createId } from '../../../../apps/storefront/src/utils/createId.ts'
 import { createGroupWithRecovery, hasPendingGroupCreate, pendingGroupCreate, type GroupDraft } from '../../../../apps/storefront/src/utils/groupCreationIntent.ts'
+import { changeWishlist, validWishlist, type WishRow } from '../../../../apps/storefront/src/utils/wishlistRecovery.ts'
 import { CUSTOMER_ACCESS_TOKEN_KEY } from '../../../../apps/storefront/src/utils/customerSession.ts'
 import { resolveApiBaseUrl } from '../../../../apps/storefront/src/utils/apiBase.ts'
 import type { CartItem } from '../../../../apps/storefront/src/types/index.ts'
@@ -36,6 +37,7 @@ function assertAvailable(item:Product|Combo,line:ReturnType<typeof liveLine>,sel
 export function createLiveCommerce(base:string, storage:Storage, request=fetch, groupStorage?:Storage) {
  const token=()=>storage.getItem(CUSTOMER_ACCESS_TOKEN_KEY)
  function setToken(value:string|null){
+  if(value!==token()){wishOwner=null;wishIds.clear();++wishVersion}
   if(value) storage.setItem(CUSTOMER_ACCESS_TOKEN_KEY,value)
   else storage.removeItem(CUSTOMER_ACCESS_TOKEN_KEY)
   if(typeof window!=='undefined')window.dispatchEvent(new Event(liveSessionEvent))
@@ -242,15 +244,71 @@ export function createLiveCommerce(base:string, storage:Storage, request=fetch, 
    return 'unknown'
   }
  }
+ // The neutral detail button has no pressed state. Keep its baseline across
+ // slides so a change in another tab cannot turn a retry into its inverse.
+ let wishOwner:string|null=null, wishIds=new Set<string>(), wishVersion=0
+ let wishBusy=false
+ const readWishes=(key:string)=>api<WishRow[]>('/wishlist',key)
+ function rememberWishes(key:string,rows:WishRow[]){
+  wishOwner=key
+  wishIds=new Set(rows.map(row=>row.productId))
+ }
+ async function wishlist(){
+  const key=token(), version=++wishVersion
+  if(!key)throw Error('Vui lòng đăng nhập.')
+  const rows=validWishlist(await readWishes(key))
+  if(token()!==key)throw Error('Phiên đã thay đổi.')
+  if(version===wishVersion&&!wishBusy)rememberWishes(key,rows)
+  return rows
+ }
+ function prepareWishlist(){
+  if(token()&&wishOwner!==token()&&!wishBusy)void wishlist().catch(()=>{})
+ }
+ async function updateWish(key:string,id:string,remove:boolean){
+  const current=()=>token()===key
+  if(!current()||wishBusy)throw Error('Vui lòng kiểm tra lại danh sách yêu thích.')
+  wishBusy=true
+  ++wishVersion
+  // Only a read barrier survives a reload. Never persist the bearer or replay a write.
+  const marker='dop-v43-wish-check:'+id
+  let verifyOnly=false, attempted=false
+  try{verifyOnly=!remove&&sessionStorage.getItem(marker)==='1'}catch{}
+  try{
+   const result=await changeWishlist({
+    id,current,verifyOnly,expected:remove?true:wishOwner===key?wishIds.has(id):undefined,
+    read:()=>readWishes(key),
+    write:method=>{
+     attempted=true
+     try{sessionStorage.setItem(marker,'1')}catch{}
+     return api('/wishlist/'+encodeURIComponent(id),key,method)
+    },
+   }).catch(error=>{
+    // A definite rejection did not change state. A failed preflight must keep any previous barrier.
+    if(current()&&attempted){try{sessionStorage.removeItem(marker)}catch{}}
+    if(current()&&error?.status===401)expire(key)
+    throw error
+   })
+   if(!current())throw Error('Phiên đã thay đổi.')
+   if(result.rows)rememberWishes(key,result.rows)
+   else{
+    if(wishOwner!==key)rememberWishes(key,[])
+    if(result.saved)wishIds.add(id)
+    else wishIds.delete(id)
+   }
+   if(result.rows||result.outcome==='confirmed'){
+    try{sessionStorage.removeItem(marker)}catch{}
+   }
+   if(result.outcome==='unknown')throw Error('Chưa xác nhận được thay đổi yêu thích. Vui lòng thử lại.')
+   if(result.outcome==='refreshed'&&!remove)throw Error(result.saved?'Món đã được lưu. Kiểm tra rồi thao tác lại.':'Món chưa được lưu. Kiểm tra rồi thao tác lại.')
+   return result.saved
+  }finally{wishBusy=false}
+ }
  async function favorite(item:Product|Combo){
   const key=token()
   if(!key)return null
-  const {productId}=liveLine(item)
-  const rows=await api<{productId:string}[]>('/wishlist',key)
-  const saved=rows.some(x=>x.productId===productId)
-  await api('/wishlist/'+encodeURIComponent(productId),key,saved?'DELETE':'PUT')
-  return !saved
+  return updateWish(key,liveLine(item).productId,false)
  }
+ const removeFavorite=(id:string,owner:string)=>updateWish(owner,id,true)
  async function inboxRequest<T>(path:string,method='GET',body?:unknown){
   const key=token()
   if(!key)throw Error('Vui lòng đăng nhập.')
@@ -315,5 +373,5 @@ export function createLiveCommerce(base:string, storage:Storage, request=fetch, 
    if(saved===remove)throw e
   }
  }
- return {count,add,favorite,groupCreate,loadPendingGroupCreate,prepaidPlans,prepaidClaimPreview,prepaidWallet,manageGift,prepaidBuy,prepaidClaim,sellerRequest,sellerBase:base,voucherCatalog,writeSaved,rebuySnapshot,addRebuyLine,token,expire,inboxRequest,inboxEvents,authenticate,logout,account,cartRows,setGuestCartChecks,setQuantity,groupEvents}
+ return {count,add,favorite,removeFavorite,wishlist,prepareWishlist,groupCreate,loadPendingGroupCreate,prepaidPlans,prepaidClaimPreview,prepaidWallet,manageGift,prepaidBuy,prepaidClaim,sellerRequest,sellerBase:base,voucherCatalog,writeSaved,rebuySnapshot,addRebuyLine,token,expire,inboxRequest,inboxEvents,authenticate,logout,account,cartRows,setGuestCartChecks,setQuantity,groupEvents}
 }

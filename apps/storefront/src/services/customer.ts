@@ -15,6 +15,9 @@ let token = (typeof localStorage !== 'undefined' ? localStorage.getItem(TOKEN_KE
 // Compare a captured revision without exposing the bearer token to callers.
 let authRevision = 0;
 export const sessionRevision = () => authRevision;
+export function matchesStoredSession() {
+  return !!token && (typeof localStorage === 'undefined' || localStorage.getItem(TOKEN_KEY) === token);
+}
 export const connected = ref(false);
 export const sessionReady = ref(false);
 /** Stable authenticated customer ID, never inferred from email or display name. */
@@ -57,7 +60,7 @@ function reconcileSharedSession(): boolean {
 function removeStoredSession(expected:string) {
   if(typeof localStorage==='undefined')return;
   // An older tab's delayed 401/logout must not erase a newer login.
-  if(!v1Session||localStorage.getItem(TOKEN_KEY)===expected)
+  if(localStorage.getItem(TOKEN_KEY)===expected)
     localStorage.removeItem(TOKEN_KEY);
 }
 if(v1Session&&typeof window!=='undefined'){

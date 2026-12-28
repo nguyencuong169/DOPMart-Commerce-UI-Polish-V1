@@ -84,3 +84,46 @@ test('wallet reconciles lost saves by issuer, preserves cap and checkout errors'
  await assert.rejects(api.writeSaved(a,false),{status:409,code:'VOUCHER_WALLET_LIMIT',message:'Đã đủ 30 mã'})
  await assert.rejects(api.account('/quote','POST',{}),{code:'VOUCHER_EXPIRED',sellerStoreId:'shop-a'})
 })
+
+test('wishlist retries verify the exact product, preserve acknowledged changes and never repeat a lost write',async()=>{
+ const store=cache({dop_customer_access_token:'first'})
+ const item={...single,sourceId:'combo:one/two'}
+ const calls:string[]=[]
+ let saved=false,offline=false,acknowledge=false
+ const c=createLiveCommerce('/api',store,async(path,init)=>{
+  if(init?.method==='GET'){
+   if(offline)throw Error('offline')
+   return Response.json([{productId:'other'},...(saved?[{productId:item.sourceId}]:[])])
+  }
+  calls.push(init!.method+' '+path)
+  saved=init?.method==='PUT';offline=true
+  return acknowledge?Response.json({ok:true}):new Response(null,{status:503})
+ })
+ await assert.rejects(c.favorite(item),/Chưa xác nhận/)
+ await assert.rejects(c.favorite(item),/offline/)
+ offline=false
+ await assert.rejects(c.favorite(item),/đã được lưu/)
+ acknowledge=true
+ assert.equal(await c.favorite(item),false)
+ offline=false
+ assert.equal(await c.favorite(item),true)
+ assert.deepEqual(calls,['PUT','DELETE','PUT'].map(method=>method+' /api/commerce/wishlist/combo%3Aone%2Ftwo'))
+})
+
+test('wishlist rejects malformed lists, definite failures and late acknowledgements for an old account',async()=>{
+ const store=cache({dop_customer_access_token:'first'})
+ let reads=0,writes=0
+ const c=createLiveCommerce('/api',store,async(_,init)=>{
+  if(init?.method==='GET')return Response.json(++reads===1?[{}]:[])
+  if(++writes===1)return new Response(null,{status:409})
+  store.setItem('dop_customer_access_token','second')
+  return Response.json({ok:true})
+ })
+ await assert.rejects(c.favorite(single),/Chưa tải/)
+ assert.equal(writes,0)
+ await assert.rejects(c.favorite(single),{status:409})
+ assert.equal(reads,2)
+ await assert.rejects(c.favorite(single),/Phiên/)
+ await assert.rejects(c.removeFavorite('sku-8','first'))
+ assert.deepEqual([reads,writes],[3,2])
+})
