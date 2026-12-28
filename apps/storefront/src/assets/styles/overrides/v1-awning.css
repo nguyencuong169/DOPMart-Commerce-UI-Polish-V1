@@ -626,9 +626,6 @@
     gap: 9px;
   }
 
-  #login-view.commerce-login:not(.v2-login) .v1-login-actions {
-    margin-top: 14px;
-  }
 }
 
 @media (max-width: 767px) {
@@ -770,19 +767,22 @@
 /* V1 authentication only: a calm shopfront with a single awning and stable door. */
 #login-view.commerce-login:not(.v2-login) {
   --auth-field-height: 44px;
-  --auth-fields-gap: 10px;
+  --auth-fields-gap: 12px;
+  --auth-input-font-size: 14px;
+  --auth-title-size: 28px;
 }
-#login-view.commerce-login:not(.v2-login) .v1-login-main { justify-content: flex-start; }
+#login-view.commerce-login:not(.v2-login) .v1-login-main {
+  justify-content: flex-end;
+  /* Reserve the complete registration group, not blank space between fields. */
+  min-block-size: 466px;
+}
 #login-view.commerce-login:not(.v2-login) .v1-login-card .login-description {
-  min-block-size: 36px;
+  min-block-size: 0;
   box-sizing: border-box;
-  display:flex;
-  align-items:flex-start;
-  margin-block: 4px 12px;
-  border-bottom-style: solid;
+  padding-bottom: 0;
+  border: 0;
 }
 #login-view.commerce-login:not(.v2-login) .v1-login-fields {
-  min-block-size: 340px;
   gap: var(--auth-fields-gap);
 }
 #login-view.commerce-login:not(.v2-login) .v1-signin-note {
@@ -795,17 +795,11 @@
   font-size:var(--commerce-caption-size);
   line-height:1.5;
 }
-#login-view.commerce-login:not(.v2-login) .v1-pass-hint-row {
-  min-block-size: 36px;
-}
-#login-view.commerce-login:not(.v2-login) .v1-login-card .v1-login-actions { margin-top:auto; padding-top: 14px; }
+#login-view.commerce-login:not(.v2-login) .v1-login-card .v1-login-actions { margin-top:0; padding-top: var(--space-5); }
 
 /* Stabilize layout shift when switching login <-> register */
 #login-view.commerce-login:not(.v2-login) .v1-login-card .commerce-auth-error {
   min-height: 40px;
-}
-#login-view.commerce-login:not(.v2-login) .v1-login-card .login-description {
-  min-height: 2.5em;
 }
 #login-view.commerce-login:not(.v2-login) .v1-login-card {
   min-height: 0;
@@ -864,22 +858,12 @@
     border:1px solid var(--awning-cream-border);
     box-shadow:none;
     min-height:260px;
-    max-height:400px;
+    max-height: 430px;
     background:var(--awning-cream);
   }
   .v1-store-window-glare { display:none; }
-  #login-view.commerce-login:not(.v2-login) .v1-login-fields {
-    min-block-size: 272px;
-    justify-content: center;
-  }
   #login-view.commerce-login:not(.v2-login) .v1-login-fields .v1-field-group .commerce-auth-field {
     margin-bottom: 2px;
-  }
-  #login-view.commerce-login:not(.v2-login) .v1-pass-hint-row {
-    min-block-size: 20px;
-  }
-  #login-view.commerce-login:not(.v2-login) .v1-pass-hint-row:empty {
-    display: none;
   }
   .v1-store-door-bay {
     background:var(--awning-red-dark);
@@ -901,9 +885,8 @@
 @media (max-width:959px) {
   #login-view.commerce-login:not(.v2-login) {
     --auth-field-height:46px;
-    --auth-fields-gap:10px;
+    --auth-fields-gap:12px;
   }
-  #login-view.commerce-login:not(.v2-login) .v1-login-fields { min-block-size:300px; }
   #login-view.commerce-login:not(.v2-login) .v1-login-card .login-description { justify-content:center; text-align:center; }
   #login-view.commerce-login:not(.v2-login) .login-card.v1-login-card {
     box-shadow:0 8px 22px color-mix(in srgb,var(--commerce-ink) 9%,transparent);
@@ -1098,13 +1081,32 @@
   }
 }
 
-/* Mobile sign-in and sign-up follow the form rather than reserving a tall empty slot. */
+/* Mobile auth uses one continuous paper surface and a natural-height form group. */
 @media(max-width:767px) {
-  #login-view.commerce-login:not(.v2-login) .v1-store-door-bay { justify-content:center; }
-  #login-view.commerce-login:not(.v2-login) .login-card.v1-login-card { flex:0 0 auto; justify-content:flex-start; }
-  #login-view.commerce-login:not(.v2-login) .v1-login-main { flex:0 0 auto; }
-  #login-view.commerce-login:not(.v2-login) .v1-login-fields { min-block-size:0; }
-  #login-view.commerce-login:not(.v2-login) .v1-login-card .v1-login-actions { margin-top:0; padding-top:18px; }
+  #login-view.commerce-login:not(.v2-login) {
+    --auth-input-font-size: 16px;
+    --auth-title-size: 24px;
+  }
+  #login-view.commerce-login:not(.v2-login) .v1-store-door-bay { justify-content:flex-start; }
+  #login-view.commerce-login:not(.v2-login) .login-card.v1-login-card {
+    flex: 1 0 auto;
+    justify-content:center;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    padding-inline: var(--space-4);
+  }
+  #login-view.commerce-login:not(.v2-login) .v1-login-main {
+    flex: 0 0 auto;
+    min-block-size: 0;
+    justify-content: flex-start;
+  }
+  #login-view.commerce-login:not(.v2-login) .v1-login-card .login-mobile-brand {
+    margin-bottom: var(--space-2);
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+  #login-view.commerce-login:not(.v2-login) .v1-login-card .v1-login-actions { margin-top:0; padding-top:var(--space-4); }
 }
 
 @media (min-width:960px) {
@@ -1127,7 +1129,7 @@
   border-radius: 12px;
   border: 1px solid var(--commerce-field-line);
   background: var(--commerce-paper);
-  font-size: 14px;
+  font-size: var(--auth-input-font-size);
   color: var(--commerce-ink);
   transition: border-color 150ms var(--ease-out), box-shadow 150ms var(--ease-out),
     background-color 150ms var(--ease-out);
@@ -1163,7 +1165,7 @@
   font-size: 13px;
   font-weight: 600;
   color: var(--commerce-ink);
-  margin-bottom: 8px;
+  margin-bottom: 0;
   gap: 6px;
 }
 
@@ -1203,6 +1205,7 @@
   height: 46px;
   font-size: 14px;
   font-weight: 700;
+  box-shadow: none;
 }
 
 /* Loading spinner inside the submit button */
@@ -1241,7 +1244,7 @@
 
 /* Login title scale */
 #login-view.commerce-login:not(.v2-login) .v1-login-card h1.commerce-page-title {
-  font: 800 28px/1.25 var(--font-heading);
+  font: 800 var(--auth-title-size)/1.25 var(--font-heading);
   letter-spacing: -0.02em;
 }
 
@@ -1250,5 +1253,5 @@
   font-size: 14px;
   line-height: 1.5;
   color: var(--commerce-muted);
-  margin: 6px 0 16px;
+  margin: 6px 0 var(--space-4);
 }

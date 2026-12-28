@@ -366,9 +366,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/pages/LoginPage.vue": {
-    "mtime": 1798458035.1771793,
-    "seen": 1798458049.2146792,
-    "ast_hash": "e36059fb9a3c7bca30a4c8f159078a5b",
+    "mtime": 1798459012.7348254,
+    "seen": 1798459033.654368,
+    "ast_hash": "3d4b6851692f87ef13aa1cf10fff1aa0",
     "semantic_hash": ""
   },
   "apps/storefront/src/pages/OrdersPage.vue": {
@@ -2220,9 +2220,9 @@
     "semantic_hash": ""
   },
   ".ui-craft/brief.md": {
-    "mtime": 1798458035.2411768,
-    "seen": 1798458049.2158828,
-    "ast_hash": "f6892c093286ad3529844155c0894c45",
+    "mtime": 1798459012.7348254,
+    "seen": 1798459033.655908,
+    "ast_hash": "d217811f8c6a766cba0fd07fc189469e",
     "semantic_hash": ""
   },
   ".ui-craft/decisions.md": {
@@ -7728,9 +7728,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/v1-awning-login.spec.ts": {
-    "mtime": 1798458035.1771793,
-    "seen": 1798458049.2149682,
-    "ast_hash": "bddc86c9ce95943a74deaf48404ced9f",
+    "mtime": 1798459012.7348254,
+    "seen": 1798459033.6549942,
+    "ast_hash": "c71b1f19055f6a6fd355ff888e1c8e48",
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/images/v1-dopmart-window.webp": {
@@ -9798,9 +9798,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles/overrides/v1-awning.css": {
-    "mtime": 1798458035.1771793,
-    "seen": 1798458049.214303,
-    "ast_hash": "1f6379bc66473e646559d2a9e9635515",
+    "mtime": 1798459012.7348254,
+    "seen": 1798459033.654146,
+    "ast_hash": "925e727a94e0a97c6efebf40b4c823d8",
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles/pages/a11y-floor.css": {

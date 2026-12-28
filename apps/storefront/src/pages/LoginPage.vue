@@ -531,7 +531,7 @@ function changeMode(register = !isReg.value) {
                   ><ShoppingBasket :size="22" aria-hidden="true"
                 /></span>
                 <div>
-                  <strong>Đủ món cho giờ nghỉ</strong>
+                  <strong>Món ngon giờ nghỉ</strong>
                   <small>Snack, mì, nước lạnh & combo</small>
                 </div>
               </li>
@@ -549,8 +549,8 @@ function changeMode(register = !isReg.value) {
                   ><Store :size="22" aria-hidden="true"
                 /></span>
                 <div>
-                  <strong>DOP Community</strong>
-                  <small>Gian hàng liên kết & rao vặt</small>
+                  <strong>Gian hàng &amp; rao vặt</strong>
+                  <small>Kết nối cùng đồng nghiệp</small>
                 </div>
               </li>
               <li class="v1-showcase-pill">
@@ -558,8 +558,8 @@ function changeMode(register = !isReg.value) {
                   ><Sparkles :size="22" aria-hidden="true"
                 /></span>
                 <div>
-                  <strong>Tiện ích thông minh</strong>
-                  <small>Đơn hàng, ưu đãi & thông báo</small>
+                  <strong>Đơn hàng &amp; ưu đãi</strong>
+                  <small>Theo dõi đơn và thông báo</small>
                 </div>
               </li>
             </ul>
@@ -626,11 +626,11 @@ function changeMode(register = !isReg.value) {
                 <p class="login-description">
                   {{
                     prepaidLogin
-                      ? "Sau khi đăng nhập, bạn sẽ quay lại trang thẻ trả trước."
+                      ? `Sau khi ${isReg ? "tạo tài khoản" : "đăng nhập"}, bạn sẽ quay lại trang thẻ trả trước.`
                       : voucherLogin
-                        ? "Đăng nhập để lưu mã ưu đãi."
+                        ? `${isReg ? "Tạo tài khoản" : "Đăng nhập"} để lưu mã ưu đãi.`
                         : redirectPath
-                          ? "Đăng nhập để tiếp tục trải nghiệm DOP Mart."
+                          ? `${isReg ? "Tạo tài khoản" : "Đăng nhập"} để tiếp tục trải nghiệm DOP Mart.`
                           : isReg
                             ? "Tham gia DOP Mart ngay hôm nay."
                             : "Chào mừng trở lại DOP Mart!"
@@ -759,9 +759,8 @@ function changeMode(register = !isReg.value) {
                     >
                       {{ fieldErrors.password }}
                     </p>
-                    <div class="v1-pass-hint-row">
+                    <div v-if="isReg" class="v1-pass-hint-row">
                       <small
-                        v-if="isReg"
                         id="register-password-requirement"
                         class="purchase-note"
                         :data-complete="passwordLength >= 12 || undefined"
@@ -793,7 +792,9 @@ function changeMode(register = !isReg.value) {
                     ></span>
                     {{
                       customer.busy.value
-                        ? "Đang đăng nhập…"
+                        ? isReg
+                          ? "Đang tạo tài khoản…"
+                          : "Đang đăng nhập…"
                         : isReg
                           ? "Tạo tài khoản"
                           : "Đăng nhập"

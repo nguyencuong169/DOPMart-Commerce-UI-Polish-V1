@@ -160,7 +160,25 @@ test('V1 login and registration keep the same form and CTA geometry when switchi
       facade:(await page.locator('.v1-store-facade').boundingBox())!
     });
     await expect(form).toBeVisible();
+    await page.evaluate(async()=>{await document.fonts.ready;});
     const first=await size();
+    const checkSpacing=async()=>{
+      const geometry=await form.evaluate(el=>{
+        const heading=el.querySelector('.login-description')!.getBoundingClientRect();
+        const field=el.querySelector('.v1-field-group')!.getBoundingClientRect();
+        const last=el.querySelector('.v1-login-fields')!.getBoundingClientRect();
+        const cta=el.querySelector('.commerce-auth-submit')!.getBoundingClientRect();
+        const input=el.querySelector<HTMLInputElement>('#auth-contact')!;
+        return {beforeFields:field.top-heading.bottom,beforeAction:cta.top-last.bottom,inputFont:getComputedStyle(input).fontSize,ctaHeight:cta.height};
+      });
+      expect(geometry.beforeFields).toBeGreaterThanOrEqual(12);
+      expect(geometry.beforeFields).toBeLessThanOrEqual(24);
+      expect(geometry.beforeAction).toBeGreaterThanOrEqual(15); // allow one CSS pixel for fractional layout
+      expect(geometry.beforeAction).toBeLessThanOrEqual(24);
+      expect(geometry.ctaHeight).toBeGreaterThanOrEqual(44);
+      if(width<768)expect(geometry.inputFont).toBe('16px');
+    };
+    await checkSpacing();
     const benefits=page.getByRole('list',{name:'Tiện ích DOP Mart'});
     if(width>=960){
       await expect(benefits).toBeVisible();
@@ -181,11 +199,14 @@ test('V1 login and registration keep the same form and CTA geometry when switchi
       const upper=first.facade.y-(header.y+header.height);
       const lower=dock.y-(first.facade.y+first.facade.height);
       expect(upper).toBeGreaterThanOrEqual(12);
+      expect(upper).toBeLessThanOrEqual(20);
       expect(Math.abs(upper-lower)).toBeLessThanOrEqual(2);
     }
     await form.locator('.register-callout-box').getByRole('button',{name:'Đăng ký',exact:true}).click();
     await expect(form.getByRole('heading',{name:'Tạo tài khoản'})).toBeVisible();
+    await page.evaluate(async()=>{await document.fonts.ready;});
     const second=await size();
+    await checkSpacing();
     for(const k of ['form','facade','action'] as const){
       expect(Math.abs(first[k].width-second[k].width),width+' '+k+' width').toBeLessThanOrEqual(2);
       if(width>=768){
@@ -284,8 +305,11 @@ test('V1 rejected sign-in stays on form and a successful retry rejects an extern
 test('V1 duplicate registration leaves credentials editable and never attempts implicit sign-in', async ({page}) => {
   await fixture(page);
   let registrations = 0, logins = 0;
-  await page.route('**/api/customer/register', route => {
+  let releaseRegistration!:()=>void;
+  const pendingRegistration=new Promise<void>(resolve=>{releaseRegistration=resolve;});
+  await page.route('**/api/customer/register', async route => {
     registrations++;
+    await pendingRegistration;
     return route.fulfill({status:409, json:{message:'Customer already exists'}});
   });
   await page.route('**/api/customer/login', route => {
@@ -294,10 +318,15 @@ test('V1 duplicate registration leaves credentials editable and never attempts i
   });
   await page.goto('/register?ui=v1&redirect=%2Fdeals%23deals-vouchers');
   const form = page.locator('#login-view .v1-login-card');
+  await expect(form.locator('.login-description')).toHaveText('Tạo tài khoản để lưu mã ưu đãi.');
   await form.locator('#auth-name').fill('Người dùng thử');
   await form.locator('#auth-contact').fill('fixture@example.test');
   await form.locator('#auth-pass').fill('valid-fixture-password');
-  await form.getByRole('button',{name:'Tạo tài khoản',exact:true}).click();
+  try {
+    await form.getByRole('button',{name:'Tạo tài khoản',exact:true}).click();
+    await expect(form.getByRole('button',{name:'Đang tạo tài khoản…',exact:true})).toBeDisabled();
+    await expect(form).toHaveAttribute('aria-busy','true');
+  } finally { releaseRegistration(); }
   await expect(form.getByRole('alert')).toContainText('Không thể tạo tài khoản');
   await expect(form.locator('#auth-contact')).toBeEditable();
   await expect(form.locator('#auth-contact')).toHaveValue('fixture@example.test');
