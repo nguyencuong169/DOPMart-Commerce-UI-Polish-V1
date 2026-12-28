@@ -18,7 +18,8 @@ async function req(path, token, method = 'GET', body, status = method === 'POST'
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const result = await response.json();
-  assert.equal(response.status, status, method + ' ' + path + ' ' + JSON.stringify(response.ok ? {} : result));
+  const accepted = Array.isArray(status) ? status : [status];
+  assert.ok(accepted.includes(response.status), method + ' ' + path + ' ' + response.status + ' ' + JSON.stringify(response.ok ? {} : result));
   return result;
 }
 function login(email, staff = false) {
@@ -104,7 +105,22 @@ try {
     listener(first), listener(second), listener(guestOptOut),
   ]);
   const approvedNews = await getCampaignAudience(news.id);
-  const delivered = await publish(news.id,approvedNews);
+  // Two admins confirm the same revision. The second may see a serialization
+  // conflict or the committed result. Neither path may send twice.
+  const otherAdmin = (await login('tu.anh.admin@dopmart.vn', true)).accessToken;
+  const attempts = await Promise.all([manager, otherAdmin].map(token =>
+    req(campaigns + '/' + news.id + '/publish', token, 'POST', approvedNews, [201,409])));
+  const delivered = attempts.find(row => row.publishedAt);
+  assert.ok(delivered, 'At least one publish must commit');
+  for (const row of attempts) {
+    if (row.code === 'CAMPAIGN_CHANGED') continue;
+    assert.deepEqual(row, delivered);
+  }
+  const afterPublish = await req(campaigns + '/' + news.id, otherAdmin, 'PATCH', {
+    revision:delivered.revision,kind:'news',title:'Không được sửa sau khi gửi',body:'QA',
+  },409);
+  assert.equal(afterPublish.code,'CAMPAIGN_CHANGED');
+  assert.deepEqual(await req(campaigns + '/' + news.id, manager), delivered);
   assert.equal(delivered.recipientCount,1);
   assert.equal(delivered.revision,edited.revision+1);
   assert.deepEqual(await publish(news.id,approvedNews),delivered);
