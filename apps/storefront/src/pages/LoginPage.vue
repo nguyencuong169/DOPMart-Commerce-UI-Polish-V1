@@ -92,6 +92,19 @@ const wishlistLogin = computed(
 const voucherLogin = computed(
   () => redirectPath.value === "/deals#deals-vouchers",
 );
+const v1Description = computed(() => {
+  const action = isReg.value ? "Tạo tài khoản" : "Đăng nhập";
+  if (purchaseLogin.value)
+    return `${action} để tiếp tục thanh toán. Giỏ hàng được giữ lại.`;
+  if (prepaidLogin.value)
+    return `Sau khi ${isReg.value ? "tạo tài khoản" : "đăng nhập"}, bạn sẽ quay lại trang thẻ trả trước.`;
+  if (wishlistLogin.value)
+    return `${action} để lưu món yêu thích, sau đó quay lại trang đang xem.`;
+  if (voucherLogin.value)
+    return `${action} để lưu mã ưu đãi, sau đó quay lại mục Mã ưu đãi.`;
+  if (redirectPath.value) return `${action} để tiếp tục trải nghiệm DOP Mart.`;
+  return isReg.value ? "Tham gia DOP Mart ngay hôm nay." : "Chào mừng trở lại DOP Mart!";
+});
 function finishLogin() {
   const redirect = redirectPath.value;
   if (redirect) {
@@ -266,10 +279,10 @@ async function submit(eventOrMode?: Event | AuthMode) {
       setFailure("Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.");
     } else if (!v2 && register && status === 409) {
       setFailure("Không thể tạo tài khoản. Email đã được đăng ký. Hãy đăng nhập.");
-    } else if (!v2 && status && status >= 500) {
-      setFailure("Hệ thống đang gặp sự cố. Vui lòng thử lại sau.");
-    } else if (!v2 && !status) {
-      setFailure("Không thể kết nối đến máy chủ. Vui lòng kiểm tra kết nối và thử lại.");
+    } else if (!v2 && (!status || status >= 500)) {
+      setFailure(register
+        ? "Chưa xác nhận được tài khoản. Kiểm tra kết nối và thử đăng nhập nếu đã tạo."
+        : "Chưa xác nhận được đăng nhập. Kiểm tra kết nối và thử lại.");
     } else {
       setFailure(
         register
@@ -615,7 +628,7 @@ function changeMode(register = !isReg.value) {
                   Small Money. Big Happy.
                 </p>
               </div>
-              <div class="v1-login-main">
+              <div class="v1-login-main" :class="{ 'has-redirect': redirectPath }">
                 <h1
                   id="v1-auth-heading"
                   tabindex="-1"
@@ -623,19 +636,7 @@ function changeMode(register = !isReg.value) {
                 >
                   {{ isReg ? "Tạo tài khoản" : "Đăng nhập" }}
                 </h1>
-                <p class="login-description">
-                  {{
-                    prepaidLogin
-                      ? `Sau khi ${isReg ? "tạo tài khoản" : "đăng nhập"}, bạn sẽ quay lại trang thẻ trả trước.`
-                      : voucherLogin
-                        ? `${isReg ? "Tạo tài khoản" : "Đăng nhập"} để lưu mã ưu đãi.`
-                        : redirectPath
-                          ? `${isReg ? "Tạo tài khoản" : "Đăng nhập"} để tiếp tục trải nghiệm DOP Mart.`
-                          : isReg
-                            ? "Tham gia DOP Mart ngay hôm nay."
-                            : "Chào mừng trở lại DOP Mart!"
-                  }}
-                </p>
+                <p class="login-description">{{ v1Description }}</p>
                 <div class="v1-login-fields">
                   <div v-if="isReg" class="v1-field-group">
                     <label class="commerce-auth-field" for="auth-name"

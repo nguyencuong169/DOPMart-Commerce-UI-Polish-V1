@@ -13,6 +13,7 @@ async function fixture(page:Page){
   }
   if(path==='/api/customer/login'){
    state.logins++;const status=state.loginStatuses.shift()??201;
+   if(status===0)return route.abort('failed');
    return route.fulfill({status,json:status===201?{token:'fixture-auth-token'}:{message:'Authentication unavailable'}});
   }
   if(path==='/api/commerce/profile')return route.fulfill(state.profilesFail?{status:503,json:{}}:{json:profile});
@@ -66,14 +67,17 @@ test('V1 uncertain registration and duplicate retry offer explicit login without
  await expect(page).toHaveURL(url=>url.pathname==='/deals'&&url.hash==='#deals-vouchers');
 });
 test('V1 service outage and rate limiting are not shown as bad credentials',async({page})=>{
- const state=await fixture(page);state.loginStatuses=[503,429,201];
+ const state=await fixture(page);state.loginStatuses=[0,503,429,201];
  await page.goto('/login?ui=v1');await credentials(page);
  const button=form(page).getByRole('button',{name:'Đăng nhập',exact:true});
- await button.click();await expect(form(page).getByRole('alert')).toContainText('Chưa xác nhận được đăng nhập');
- expect(await page.evaluate(()=>localStorage.getItem('dop_customer_access_token'))).toBeNull();
+ for(const failure of ['network','503']){
+  await button.click();
+  await expect(form(page).getByRole('alert'),failure).toContainText('Chưa xác nhận được đăng nhập');
+  expect(await page.evaluate(()=>localStorage.getItem('dop_customer_access_token'))).toBeNull();
+ }
  await button.click();await expect(form(page).getByRole('alert')).toContainText('quá nhanh');
  await button.click();await expect(page).toHaveURL(/\/account(?:[?#]|$)/);
- expect(state.logins).toBe(3);
+ expect(state.logins).toBe(4);
 });
 test('V1 profile outage preserves guest basket and offers an explicit recovery entry after login',async({page})=>{
  const state=await fixture(page);state.profilesFail=true;

@@ -774,7 +774,14 @@
 #login-view.commerce-login:not(.v2-login) .v1-login-main {
   justify-content: flex-end;
   /* Reserve the complete registration group, not blank space between fields. */
-  min-block-size: 466px;
+  min-block-size: calc(466px + var(--auth-extra-line, 0px) + var(--auth-back-height, 0px));
+}
+#login-view.commerce-login:not(.v2-login) .v1-login-main.has-redirect {
+  /* Return instructions can wrap to a second line at 14px / 1.5. */
+  --auth-extra-line: 21px;
+}
+#login-view.commerce-login:not(.v2-login) .v1-login-main:has(.commerce234-login-back) {
+  --auth-back-height: 42px;
 }
 #login-view.commerce-login:not(.v2-login) .v1-login-card .login-description {
   min-block-size: 0;

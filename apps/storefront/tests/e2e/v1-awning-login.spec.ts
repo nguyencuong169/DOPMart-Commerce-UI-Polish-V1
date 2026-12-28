@@ -17,6 +17,38 @@ async function fixture(page:Page) {
   return writes;
 }
 
+test('V1 keeps the return instructions and destination when switching to registration',async({page})=>{
+  await fixture(page);
+  const form=page.locator('#login-view .v1-login-card');
+  const description=form.locator('.login-description');
+  const geometry=()=>form.evaluate(async el=>{
+    await document.fonts.ready;
+    const cta=el.querySelector('.commerce-auth-submit')!.getBoundingClientRect();
+    return {height:el.getBoundingClientRect().height, top:cta.top+scrollY};
+  });
+  for(const [redirect,intent,reason] of [
+    ['/checkout','','để tiếp tục thanh toán. Giỏ hàng được giữ lại.'],
+    ['/products?category=snacks','wishlist','để lưu món yêu thích, sau đó quay lại trang đang xem.'],
+    ['/deals#deals-vouchers','','để lưu mã ưu đãi, sau đó quay lại mục Mã ưu đãi.'],
+    ['/prepaid#nhan-the','prepaid-claim',''],
+    ['/prepaid?amount=200000','prepaid-purchase',''],
+  ]){
+    const query=new URLSearchParams({ui:'v1',redirect});
+    if(intent)query.set('intent',intent);
+    await page.goto('/login?'+query);
+    await expect(description).toHaveText(reason ? 'Đăng nhập '+reason : 'Sau khi đăng nhập, bạn sẽ quay lại trang thẻ trả trước.');
+    const before=await geometry();
+    await form.getByRole('button',{name:'Đăng ký',exact:true}).click();
+    await expect(page).toHaveURL(url=>url.pathname==='/register' && url.searchParams.get('redirect')===redirect && url.searchParams.get('intent')===(intent||null));
+    await expect(description).toHaveText(reason ? 'Tạo tài khoản '+reason : 'Sau khi tạo tài khoản, bạn sẽ quay lại trang thẻ trả trước.');
+    if(page.viewportSize()!.width>=768){
+      const after=await geometry();
+      expect(Math.abs(after.height-before.height),redirect+' form height').toBeLessThanOrEqual(2);
+      expect(Math.abs(after.top-before.top),redirect+' submit position').toBeLessThanOrEqual(2);
+    }
+  }
+});
+
 test('V1 registration validates fields and retains a safe voucher return without saving automatically',async({page})=>{
   const writes=await fixture(page);
   await page.setViewportSize({width:390,height:844});
@@ -166,7 +198,7 @@ test('V1 login and registration keep the same form and CTA geometry when switchi
       const geometry=await form.evaluate(el=>{
         const heading=el.querySelector('.login-description')!.getBoundingClientRect();
         const field=el.querySelector('.v1-field-group')!.getBoundingClientRect();
-        const last=el.querySelector('.v1-login-fields')!.getBoundingClientRect();
+        const last=el.querySelector('.v1-login-fields > :last-child')!.getBoundingClientRect();
         const cta=el.querySelector('.commerce-auth-submit')!.getBoundingClientRect();
         const input=el.querySelector<HTMLInputElement>('#auth-contact')!;
         return {beforeFields:field.top-heading.bottom,beforeAction:cta.top-last.bottom,inputFont:getComputedStyle(input).fontSize,ctaHeight:cta.height};
@@ -282,8 +314,11 @@ test('V1 compact footer preserves the signed-in cart selection switch guard',asy
 test('V1 rejected sign-in stays on form and a successful retry rejects an external redirect', async ({page}) => {
   await fixture(page);
   let loginAttempts = 0;
-  await page.route('**/api/customer/login', route => {
+  let releaseLogin!:()=>void;
+  const pendingLogin=new Promise<void>(resolve=>{releaseLogin=resolve;});
+  await page.route('**/api/customer/login', async route => {
     loginAttempts++;
+    await pendingLogin;
     return loginAttempts === 1
       ? route.fulfill({status:401, json:{message:'Invalid credentials'}})
       : route.fulfill({json:{token:'fixture-token'}});
@@ -292,7 +327,11 @@ test('V1 rejected sign-in stays on form and a successful retry rejects an extern
   const form = page.locator('#login-view .v1-login-card');
   await form.locator('#auth-contact').fill('fixture@example.test');
   await form.locator('#auth-pass').fill('incorrect-password');
-  await form.getByRole('button',{name:'Đăng nhập',exact:true}).click();
+  try {
+    await form.getByRole('button',{name:'Đăng nhập',exact:true}).click();
+    await expect(form.getByRole('button',{name:'Đang đăng nhập…',exact:true})).toBeDisabled();
+    await expect(form).toHaveAttribute('aria-busy','true');
+  } finally { releaseLogin(); }
   await expect(form.getByRole('alert')).toContainText('Email hoặc mật khẩu không chính xác');
   await expect(page).toHaveURL(/\/login\?/);
   expect(await page.evaluate(()=>localStorage.getItem('dop_customer_access_token'))).toBeNull();
@@ -318,7 +357,7 @@ test('V1 duplicate registration leaves credentials editable and never attempts i
   });
   await page.goto('/register?ui=v1&redirect=%2Fdeals%23deals-vouchers');
   const form = page.locator('#login-view .v1-login-card');
-  await expect(form.locator('.login-description')).toHaveText('Tạo tài khoản để lưu mã ưu đãi.');
+  await expect(form.locator('.login-description')).toHaveText('Tạo tài khoản để lưu mã ưu đãi, sau đó quay lại mục Mã ưu đãi.');
   await form.locator('#auth-name').fill('Người dùng thử');
   await form.locator('#auth-contact').fill('fixture@example.test');
   await form.locator('#auth-pass').fill('valid-fixture-password');
