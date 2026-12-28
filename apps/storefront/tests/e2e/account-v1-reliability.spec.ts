@@ -5,11 +5,19 @@ type Address={id:string;recipient:string;phone:string;address:string};
 async function fixture(page:Page){
  await page.route('**/uploads/content/premium-snack-mobile.webp*',route=>route.fulfill({path:resolve('../api/uploads/content/premium-snack-mobile.webp')}));
  await page.route('**/uploads/products/sku-04990/can.webp*',route=>route.fulfill({path:resolve('../api/uploads/products/sku-04990/can.webp')}));
- const state={wishlistFailure:false,addressFailure:false,addresses:[] as Address[],wishes:[] as {productId:string}[],posts:[] as Record<string,string>[],loseFirstAddress:false,orders:[] as any[]};
+ const state={wishlistFailure:false,addressFailure:false,addresses:[] as Address[],wishes:[] as {productId:string}[],posts:[] as Record<string,string>[],loseFirstAddress:false,orders:[] as any[],profile:{id:'fixture-customer',name:'QA',phone:'0901234567' as string|null,email:'qa@example.test'},profileWrites:[] as {name:string;phone:string|null}[],profileFailure:'normal' as 'normal'|'commit-lost'|'drop'};
  await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','fixture-customer'));
  await page.route('**/api/**',async route=>{
   const path=new URL(route.request().url()).pathname,method=route.request().method();
-  if(path==='/api/commerce/profile')return route.fulfill({json:{id:'fixture-customer',name:'QA',phone:'0901234567',email:'qa@example.test'}});
+  if(path==='/api/commerce/profile'){
+   if(method==='PATCH'){
+    const payload=route.request().postDataJSON();state.profileWrites.push(payload);
+    if(state.profileFailure==='drop')return route.abort('failed');
+    Object.assign(state.profile,payload);
+    if(state.profileFailure==='commit-lost')return route.abort('failed');
+   }
+   return route.fulfill({json:state.profile});
+  }
   if(path==='/api/products')return route.fulfill({json:[product]});
   if(path==='/api/commerce/orders')return route.fulfill({json:state.orders});
   if(path==='/api/commerce/wishlist')return route.fulfill(state.wishlistFailure?{status:503,json:{}}:{json:state.wishes});
@@ -100,4 +108,43 @@ test('V1 Account repeat row keeps a missing-product artwork fallback at compact 
  await expect(name).toHaveText(product.name);
  expect((await name.boundingBox())!.width).toBeGreaterThan(1);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+
+
+test('V1 profile reconciles a committed lost response without repeating the write',async({page})=>{
+ const state=await fixture(page);state.profileFailure='commit-lost';
+ await page.goto('/account?tab=profile&ui=v1');
+ const name=page.locator('#account-prof-name'), phone=page.locator('#account-prof-phone');
+ await expect(name).toHaveValue('QA');await name.fill('QA saved');await phone.fill('+84 901-234-567');
+ await page.getByRole('button',{name:'Lưu thay đổi',exact:true}).click();
+ await expect(page.getByText('Đã lưu thông tin cá nhân.',{exact:true})).toBeVisible();
+ expect(state.profileWrites).toHaveLength(1);expect(state.profile.phone).toBe('+84 901-234-567');
+ await page.reload();await expect(name).toHaveValue('QA saved');await expect(phone).toHaveValue('+84 901-234-567');
+});
+test('V1 dropped profile write preserves the draft and waits for explicit retry',async({page})=>{
+ const state=await fixture(page);state.profileFailure='drop';
+ await page.goto('/account?tab=profile&ui=v1');
+ const name=page.locator('#account-prof-name'), phone=page.locator('#account-prof-phone');
+ await expect(name).toHaveValue('QA');await name.fill('QA updated');await phone.fill('');
+ const save=page.getByRole('button',{name:'Lưu thay đổi',exact:true});await save.click();
+ await expect(page.getByText('Chưa xác nhận được thay đổi. Kiểm tra rồi lưu lại.',{exact:true})).toBeVisible();
+ await expect(name).toHaveValue('QA updated');await expect(phone).toHaveValue('');
+ expect(state.profileWrites).toHaveLength(1);expect(state.profile.name).toBe('QA');expect(state.profile.phone).toBe('0901234567');
+ state.profileFailure='normal';await save.click();await expect(page.getByText('Đã lưu thông tin cá nhân.',{exact:true})).toBeVisible();
+ expect(state.profileWrites).toHaveLength(2);expect(state.profileWrites[1]?.phone).toBeNull();
+ await page.reload();await expect(name).toHaveValue('QA updated');await expect(phone).toHaveValue('');
+});
+test('V1 profile recovery does not overwrite newer input typed while checking the save',async({page})=>{
+ const state=await fixture(page);state.profileFailure='commit-lost';
+ await page.goto('/account?tab=profile&ui=v1');
+ const name=page.locator('#account-prof-name');await expect(name).toHaveValue('QA');
+ let release!:()=>void;const blocked=new Promise<void>(resolve=>{release=resolve;});
+ await page.route('**/api/commerce/profile',async route=>{
+  if(route.request().method()!=='GET'||!state.profileWrites.length)return route.fallback();
+  await blocked;return route.fallback();
+ });
+ await name.fill('QA saved');await page.getByRole('button',{name:'Lưu thay đổi',exact:true}).click();
+ try{await expect.poll(()=>state.profileWrites.length).toBe(1);await name.fill('QA newer draft');}finally{release();}
+ await expect(page.getByText('Đã lưu thông tin trước đó. Nội dung mới chưa được lưu.',{exact:true})).toBeVisible();
+ await expect(name).toHaveValue('QA newer draft');expect(state.profile.name).toBe('QA saved');expect(state.profileWrites).toHaveLength(1);
 });

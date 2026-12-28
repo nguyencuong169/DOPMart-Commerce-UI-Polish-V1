@@ -451,6 +451,10 @@ async function saveProfile() {
     return;
   }
   busy.value = true;
+  const session = customer.sessionRevision();
+  const owner = customer.checkoutOwner.value;
+  const update = { name: draft.name.trim(), phone: draft.phone.trim() };
+  let attempted = false;
   try {
     // The form is blank until the profile loads; saving it would erase the stored phone.
     if (customer.remote && !customer.profileReady.value) {
@@ -459,8 +463,8 @@ async function saveProfile() {
         : "Chưa tải được thông tin của bạn nên chưa thể lưu. Vui lòng thử lại.";
       return;
     }
-    const update = { name: draft.name.trim(), phone: draft.phone.trim() };
     if (customer.remote) {
+      attempted = true;
       const saved = await customer.request<{
         name: string;
         email: string;
@@ -482,7 +486,28 @@ async function saveProfile() {
       });
     syncProfile();
     profileNotice.value = "Đã lưu thông tin cá nhân.";
-  } catch {
+  } catch (error) {
+    const current = () => customer.connected.value && session === customer.sessionRevision() && owner === customer.checkoutOwner.value;
+    const status = (error as { status?: number })?.status;
+    // A lost response is not a failed save. Confirm the exact requested fields, without another PATCH.
+    if (!v2 && attempted && owner && current() && (status === undefined || status >= 500)) {
+      try {
+        const saved = await customer.request<{ id: string; name: string; phone: string | null; email: string }>("/commerce/profile");
+        if (!current()) return;
+        if (saved.id === owner && saved.name === update.name && (saved.phone || "") === update.phone) {
+          Object.assign(auth.profile, { name: saved.name, phone: saved.phone || "", email: saved.email });
+          if (draft.name.trim() === update.name && draft.phone.trim() === update.phone) {
+            syncProfile();
+            profileNotice.value = "Đã lưu thông tin cá nhân.";
+          } else profileNotice.value = "Đã lưu thông tin trước đó. Nội dung mới chưa được lưu.";
+          return;
+        }
+      } catch { /* keep the draft available for an explicit retry */ }
+      if (!current()) return;
+      profileError.value = "Chưa xác nhận được thay đổi. Kiểm tra rồi lưu lại.";
+      return;
+    }
+    if (!v2 && customer.remote && !current()) return;
     profileError.value = "Không thể lưu thông tin. Vui lòng thử lại.";
   } finally {
     busy.value = false;
