@@ -390,9 +390,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/runtime/storefront.ts": {
-    "mtime": 1798439585.4733384,
-    "seen": 1798439593.3603559,
-    "ast_hash": "8cb51d6649971c624969da48b653564c",
+    "mtime": 1798442754.9822447,
+    "seen": 1798442772.5389917,
+    "ast_hash": "3b7a86feda0ab79ef7957af91014bc64",
     "semantic_hash": ""
   },
   "apps/storefront/src/services/catalog.ts": {
@@ -7392,9 +7392,9 @@
     "semantic_hash": ""
   },
   "scripts/commerce-integration.sh": {
-    "mtime": 1798439585.4192543,
-    "seen": 1798439593.3618205,
-    "ast_hash": "73d6d3dcd7f4459b27f411afcddbc8d9",
+    "mtime": 1798442754.954245,
+    "seen": 1798442772.540629,
+    "ast_hash": "664c605130ccbd513a6eb297bdacb177",
     "semantic_hash": ""
   },
   "docs/audit-v1-remediation.md": {
@@ -7704,9 +7704,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/cart-v1-reliability.spec.ts": {
-    "mtime": 1798439672.2156363,
-    "seen": 1798439679.768898,
-    "ast_hash": "5655ad90815b0504a180bf264267b042",
+    "mtime": 1798442754.9822447,
+    "seen": 1798442772.539455,
+    "ast_hash": "df6d6b4c004ffd2ef2c88ccccb79295f",
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/group-checkout-v1-workspace.spec.ts": {
@@ -8688,9 +8688,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/playwright.visual.config.ts": {
-    "mtime": 1798439584.2224064,
-    "seen": 1798439593.3596265,
-    "ast_hash": "8e6604c20e60f9c57ccd1e6959c9f340",
+    "mtime": 1798442754.9502451,
+    "seen": 1798442772.538408,
+    "ast_hash": "c9fba806b43151253628a070a7192093",
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/visualFixture.ts": {
