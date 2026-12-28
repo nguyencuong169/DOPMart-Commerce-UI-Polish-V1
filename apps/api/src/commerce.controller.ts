@@ -413,11 +413,13 @@ export class CommerceController {
     @Body() b: any,
   ) {
     const id = await this.customer(h);
+    const phone = b?.phone === null ? null : str(b?.phone, 30);
+    if (phone !== null) assertDeliveryPhone(phone);
     return this.db.customer.update({
       where: { id },
       data: {
         name: str(b?.name, 200),
-        phone: b.phone === null ? null : str(b.phone, 30),
+        phone,
       },
       select: { id: true, name: true, email: true, phone: true },
     });

@@ -23,3 +23,19 @@ const legacy=await ok(root,'POST',fields,alice);assert.notEqual(legacy.id,anothe
 await ok(root+'/'+first.id,'DELETE',undefined,alice);
 assert.equal((await ok(root,'GET',undefined,alice)).length,2);
 console.log('PASS address retry and concurrent create are idempotent; account isolation, changed payload conflict and legacy create');
+
+const profile = '/commerce/profile';
+const saved = await ok(profile, 'PATCH', { name: 'QA Profile', phone: '+84 901-234-567' }, alice);
+for (const phone of ['invalid', '12------', '12345678901234567']) {
+  assert.equal((await call(profile, 'PATCH', { name: 'Invalid edit', phone }, alice)).status, 400);
+  assert.deepEqual(await ok(profile, 'GET', undefined, alice), saved);
+}
+assert.equal((await ok(profile, 'PATCH', { name: saved.name, phone: null }, alice)).phone, null);
+assert.equal((await ok(profile, 'GET', undefined, bob)).name, 'Address QA B');
+await ok('/seller', 'GET', undefined, alice);
+await ok('/commerce/logout', 'POST', {}, alice);
+for (const path of [profile, root, '/commerce/orders', '/seller']) {
+  assert.equal((await call(path, 'GET', undefined, alice)).status, 401, path);
+}
+assert.equal((await ok(profile, 'GET', undefined, bob)).name, 'Address QA B');
+console.log('PASS profile validation, atomic rejection, phone removal, customer isolation and logout across Seller Hub and V1');

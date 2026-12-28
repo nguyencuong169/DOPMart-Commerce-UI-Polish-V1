@@ -69,6 +69,7 @@ type CustomerOrderPage = { page: number; pageSize: number; total: number; rows: 
 const history = ref<CustomerOrderPage | null>(null);
 const historyBusy = ref(false);
 const historyError = ref("");
+const requestedHistoryPage = ref(1);
 let historyRequest = 0;
 const historyPages = computed(() => Math.max(1, Math.ceil((history.value?.total ?? 0) / (history.value?.pageSize ?? 20))));
 const orderStatuses = {
@@ -98,6 +99,7 @@ function tierTone(tier: Customer["tier"]) {
 
 async function load(page = activePage.value) {
   clearTimeout(searchTimer);
+  activePage.value = page;
   const request = ++worklistRequest;
   const query = new URLSearchParams({ q: normalizedSearch.value, tier: activeTier.value, page: String(page) });
   busy.value = true;
@@ -146,6 +148,7 @@ function initials(name: string) {
 async function loadHistory(page = 1) {
   const customer = selected.value;
   if (!customer || historyBusy.value) return;
+  requestedHistoryPage.value = page;
   const request = ++historyRequest;
   historyBusy.value = true;
   historyError.value = "";
@@ -348,7 +351,7 @@ onUnmounted(() => {
           <template v-if="panelMode === 'orders'">
             <div :aria-busy="historyBusy">
               <PosError :message="historyError" tone="coral" />
-              <PosButton v-if="historyError" @click="loadHistory(history?.page ?? 1)">Thử lại</PosButton>
+              <PosButton v-if="historyError" @click="loadHistory(requestedHistoryPage)">Thử lại</PosButton>
               <PosSkeleton v-if="historyBusy && !history" :lines="3" :blocks="1" />
               <p v-else-if="history && !history.rows.length">Khách hàng này chưa có đơn do DOP Mart xử lý.</p>
               <ol v-else-if="history" class="customer-history-list">
