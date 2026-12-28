@@ -18,7 +18,7 @@ export function databaseName(value: string | undefined): string {
 
 type DbSelection = {url: string | undefined; source: 'profile' | 'process' | 'file'; ignoredOverride: boolean};
 
-// A profile deliberately selected by fresh db:sync:production/db:seed:production/db:prod/db:local is
+// A profile deliberately selected by db:production/db:local is
 // durable across PowerShell/VS Code restarts. Environment-only deployments
 // keep their original precedence. An explicit QA override must never silently
 // redirect test traffic to a live database.
@@ -29,7 +29,7 @@ export function selectDatabase(file: Record<string, string>, env: NodeJS.Process
     return {url: override ?? file.DATABASE_URL, source: override !== undefined ? 'process' : 'file', ignoredOverride: false};
   }
   if (profile !== 'production' && profile !== 'local')
-    throw new Error('DOPMART_DB_PROFILE trong .env không hợp lệ. Chạy db:prod hoặc db:local.');
+    throw new Error('DOPMART_DB_PROFILE trong .env không hợp lệ. Chạy db:production hoặc db:local.');
   const url = file.DATABASE_URL;
   const saved = file[profile === 'production' ? 'DATABASE_URL_PRODUCTION' : 'DATABASE_URL_LOCAL'];
   let parsed: URL;
@@ -40,7 +40,7 @@ export function selectDatabase(file: Record<string, string>, env: NodeJS.Process
       (parsed.searchParams.has('schema') && parsed.searchParams.get('schema') !== 'public') ||
       (profile === 'production') !== (databaseName(url) === PRODUCTION_DATABASE) ||
       (saved && saved !== url))
-    throw new Error('DATABASE_URL không khớp profile đã chọn. Chạy db:prod hoặc db:local; không reset dữ liệu.');
+    throw new Error('DATABASE_URL không khớp profile đã chọn. Chạy db:production hoặc db:local; không reset dữ liệu.');
   if (override && override !== url) {
     // Ignore only a stale known local/production profile on the same server.
     // Arbitrary test/QA or another server must fail closed rather than hit production.

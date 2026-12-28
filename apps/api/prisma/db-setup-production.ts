@@ -148,7 +148,7 @@ async function ensureDatabaseExists(target: ProductionTarget, adminUrl?: string)
       if ((error as { code?: string }).code !== '42501') throw error;
       if (!tryCreateDatabaseViaLocalPsql(target)) {
         throw new Error(
-          `Role PostgreSQL chưa có quyền CREATEDB. Thêm DATABASE_ADMIN_URL (tài khoản quản trị cùng host/port, database postgres) vào apps/api/.env rồi chạy lại npm run db:sync:production, ` +
+          `Role PostgreSQL chưa có quyền CREATEDB. Thêm DATABASE_ADMIN_URL (tài khoản quản trị cùng host/port, database postgres) vào apps/api/.env rồi chạy lại npm run db:production, ` +
           `hoặc tạo DB trống trong pgAdmin: CREATE DATABASE ${quoteIdent(target.dbName)} WITH OWNER = ${quoteIdent(target.appUser)} ENCODING 'UTF8' TEMPLATE template0;`
         );
       }
@@ -242,7 +242,7 @@ function validateResetConfirmation() {
   // Do not accept persistent environment flags or ambiguous aliases. Automation
   // must name the production DB explicitly on the command line each time.
   if (process.argv.includes('--reset') || process.env.DOPMART_CONFIRM_PROD_RESET)
-    throw new Error('Không hỗ trợ reset bằng cờ cũ hoặc biến môi trường; chạy npm run db:seed:production -w @dopmart/api và xác nhận tại terminal.');
+    throw new Error('Không hỗ trợ reset bằng cờ cũ hoặc biến môi trường; chạy quy trình DBA trong docs/database-workflow.md và xác nhận tại terminal.');
   const args = process.argv.slice(2).filter(a => a.startsWith('--confirm-reset'));
   if (args.length && (args.length !== 1 || args[0] !== '--confirm-reset=dopmart-production'))
     throw new Error('Xác nhận reset phải đúng --confirm-reset=dopmart-production.');
@@ -1035,7 +1035,7 @@ async function syncExistingProduction(db: Client, ddl: string, dml: string, targ
       if (!pending || plan.staffChanged || plan.connections)
         throw new Error('Không có báo cáo phù hợp hoặc tài khoản/kết nối chưa sẵn sàng.');
     } else if (pending) {
-      const warning = 'File tài khoản chưa cập nhật sau COMMIT. Chạy npm run db:sync:production -- --recover-report để đối chiếu và xuất lại.';
+      const warning = 'File tài khoản chưa cập nhật sau COMMIT. Chạy npm run db:production -- --recover-report để đối chiếu và xuất lại.';
       if (!backupOnly) throw new Error(warning);
       console.warn(warning);
     }
@@ -1144,7 +1144,7 @@ async function syncExistingProduction(db: Client, ddl: string, dml: string, targ
     if (result.command!=='COMMIT') throw new Error('PostgreSQL không xác nhận COMMIT.');
     committed = true;
     report?.publish();
-    console.log('Đã đồng bộ và đối soát thành công. Không thay đổi profile.');
+    console.log('Đã đồng bộ và đối soát thành công.');
   } catch (error) {
     if (!committed) {
       await db.query('ROLLBACK').catch(() => undefined);
@@ -1162,8 +1162,11 @@ async function syncExistingProduction(db: Client, ddl: string, dml: string, targ
 
 async function main() {
   const args = process.argv.slice(2);
-  if ((args.length === 1 && args[0] === '--verify-backup') ||
-      (args.length === 2 && args.includes('--sync') && args.includes('--verify-backup'))) {
+  // Root production entry includes --select-production. All maintenance modes remain read-only with respect to profiles.
+  const verifyArgs=args.filter(a=>a!=='--select-production');
+  if(new Set(args).size===args.length && (!args.includes('--select-production')||args.includes('--sync')) &&
+      ((verifyArgs.length === 1 && verifyArgs[0] === '--verify-backup') ||
+       (verifyArgs.length === 2 && verifyArgs.includes('--sync') && verifyArgs.includes('--verify-backup')))) {
     await verifyBackup();
     return;
   }
@@ -1173,10 +1176,10 @@ async function main() {
   const sync = process.argv.includes('--sync');
   if (sync && (explicit || process.argv.filter(a => a === '--sync').length > 1))
     throw new Error('Không kết hợp --sync với reset hoặc lặp --sync.');
-  if (sync && (new Set(args).size!==args.length || args.some(a=>!['--sync','--check','--backup','--restore-check','--recover-report','--opening-offers'].includes(a)) || args.filter(a=>!['--sync','--opening-offers'].includes(a)).length>1 || (activationRequested()&&args.some(a=>['--backup','--restore-check','--recover-report'].includes(a)))))
+  if (sync && (new Set(args).size!==args.length || args.some(a=>!['--sync','--check','--backup','--restore-check','--recover-report','--opening-offers','--select-production'].includes(a)) || args.filter(a=>!['--sync','--opening-offers','--select-production'].includes(a)).length>1 || (activationRequested()&&args.some(a=>['--backup','--restore-check','--recover-report'].includes(a)))))
     throw new Error('Tham số sync không hợp lệ. Không kết hợp nhiều chế độ.');
-  if (!sync && args.some(a=>a.startsWith('--opening-offers') || a.startsWith('--check') || a.startsWith('--confirm-sync') || a.startsWith('--sync')))
-    throw new Error('Tùy chọn kiểm tra chỉ dùng với db:sync:production.');
+  if (!sync && args.some(a=>a.startsWith('--select-production') || a.startsWith('--opening-offers') || a.startsWith('--check') || a.startsWith('--confirm-sync') || a.startsWith('--sync')))
+    throw new Error('Tùy chọn kiểm tra chỉ dùng với db:production.');
   if(activationRequested()&&Date.now()>=Date.parse(openingCampaign.end+'Z')) throw new Error('Chiến dịch 28–30/12/2026 đã hết hạn; không kích hoạt lại.');
   const file = existsSync(resolve('.env')) ? readDatabaseEnv() : readDatabaseEnv(resolve('..', '..'));
   const pinned = file[DB_PROFILE_KEY] && process.env[DB_PROFILE_KEY] !== 'environment';
@@ -1211,6 +1214,7 @@ async function runSetup(target: ProductionTarget, adminUrl: string | undefined, 
   // Fresh sync uses the existing bootstrap path, never the replacement path.
   // The normal upgrade path remains independent of the API connection profile.
   let freshProfile: ReturnType<typeof prepareProfile> | undefined;
+  let existingProfile: ReturnType<typeof prepareProfile> | undefined;
   const showInitialPlan = (exists: boolean) => {
     console.log(`Database đích: ${target.host}:${target.port}/${dbName}`);
     console.log(exists ? 'DB trống. Nạp DDL và DML production, xuất tài khoản và chọn profile production.' :
@@ -1242,7 +1246,16 @@ async function runSetup(target: ProductionTarget, adminUrl: string | undefined, 
     if (sync && state.populated) {
       if (freshProfile) throw new Error('DB đã có dữ liệu trong khi chuẩn bị khởi tạo. Chạy lại để kiểm tra; không ghi DB.');
       if (state.marker !== PROD_MARKER) throw new Error('--sync yêu cầu DB production DOP Mart đã khởi tạo hoặc DB trống.');
+      // Stage configuration first, and publish only after a successful sync or
+      // validated no-op. Checks, backup, restore and report recovery never switch.
+      if(process.argv.includes('--select-production')&&!check&&!maintenance)
+        existingProfile=prepareProfile('production',target.url);
       await syncExistingProduction(db, ddl, dml, target, state.oid);
+      if(existingProfile) {
+        try { existingProfile.publish(); }
+        catch { throw new Error('DB đã đối soát thành công nhưng chưa lưu được profile production. Kiểm tra .env và chạy lại npm run db:production; không reset DB.'); }
+        console.log('Đã chọn profile dopmart-production. Khởi động lại API để áp dụng.');
+      }
       return;
     }
     if (sync) {
@@ -1278,12 +1291,13 @@ async function runSetup(target: ProductionTarget, adminUrl: string | undefined, 
     }
     try { (profile ?? freshProfile)!.publish(); }
     catch {
-      throw new Error('DB production đã commit và đã xuất tài khoản, nhưng chưa chuyển được profile. Kiểm tra cả hai file .env và URL đích trước khi chạy db:prod. Không chạy reset lại.');
+      throw new Error('DB production đã commit và đã xuất tài khoản, nhưng chưa chuyển được profile. Kiểm tra cả hai file .env và URL đích trước khi chạy db:production. Không chạy reset lại.');
     }
     console.table(summary);
     console.log(`DOP Mart production DB đã sẵn sàng: ${dbName}. Khởi động lại API để áp dụng profile.`);
   } finally {
     freshProfile?.discard();
+    existingProfile?.discard();
     if (!handled) await db.end().catch(() => undefined);
   }
 }

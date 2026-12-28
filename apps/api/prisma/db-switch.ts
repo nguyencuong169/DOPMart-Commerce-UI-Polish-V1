@@ -51,7 +51,7 @@ async function main() {
     console.log(`Env file(s)       : ${envFiles.join(', ')}`);
     if (selection.ignoredOverride) console.warn('DATABASE_URL cũ trong terminal đã được bỏ qua theo profile trong .env.');
     else if (selection.source === 'process' && override !== undefined && override !== runtimeEnv.DATABASE_URL)
-      console.warn('DATABASE_URL trong terminal đang ghi đè .env. Chọn db:prod hoặc db:local để cố định profile.');
+      console.warn('DATABASE_URL trong terminal đang ghi đè .env. Chọn db:production hoặc db:local để cố định profile.');
     if (!effectiveUrl?.trim()) { process.exitCode = 1; return; }
     let parsed: URL;
     try {

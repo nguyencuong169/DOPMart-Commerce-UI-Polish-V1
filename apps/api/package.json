@@ -8,17 +8,7 @@
     "build": "nest build",
     "start": "node dist/src/main.js",
     "typecheck": "tsc --noEmit",
-    "db:setup": "node --import tsx prisma/db-setup.ts",
-    "db:sync:production": "node --import tsx prisma/db-setup-production.ts --sync",
-    "db:seed:production": "node --import tsx prisma/db-setup-production.ts",
-    "db:status": "node --import tsx prisma/db-switch.ts status",
-    "db:local": "node --import tsx prisma/db-switch.ts local",
-    "db:prod": "node --import tsx prisma/db-switch.ts production",
-    "db:validate": "prisma validate",
-    "db:generate": "prisma generate --schema prisma/schema.prisma",
-    "admin:create": "tsx prisma/create-admin.ts",
-    "test": "node --experimental-strip-types --test tests/*.test.mjs",
-    "db:extract:catalog": "node --import tsx prisma/db-extract-catalog.ts"
+    "test": "node --experimental-strip-types --test tests/*.test.mjs"
   },
   "dependencies": {
     "@nestjs/common": "11.2.15",

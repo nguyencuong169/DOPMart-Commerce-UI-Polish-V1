@@ -36,7 +36,7 @@ To start all four services after initial setup, run `npm run dev:all:v43`. Start
 
 ## Database operations
 
-Use the [database guide](docs/database-workflow.md) to select a profile, initialize a disposable demo, review an existing production database or plan a deliberate replacement. For a new or existing production database, use `npm run db:sync:production`. It initializes a new database with the production baseline or checks, backs up and reconciles an existing database, asking before changes. The destructive reset is available only in the API workspace. Store database credentials only on the API host. The [Windows setup guide](SETUP_AND_TEST_GUIDE.md) covers installation and application startup.
+Use the [database guide](docs/database-workflow.md) to select a profile, initialize a disposable demo, review an existing production database or plan a deliberate replacement. For a new or existing production database, use `npm run db:production`. It initializes a new database with the production baseline or checks, backs up and reconciles an existing database, asking before changes, then selects the production profile on success. All database npm scripts live at the root. Destructive reset is a documented DBA-only direct entry point, not an npm script. Store database credentials only on the API host. The [Windows setup guide](SETUP_AND_TEST_GUIDE.md) covers installation and application startup.
 
 ## In-app notifications
 

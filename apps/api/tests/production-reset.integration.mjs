@@ -122,7 +122,7 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
       encoding:'utf8',timeout:60000,stdio:['ignore','pipe','pipe'],
       ...(process.platform==='win32'?{shell:true}:{})
     });
-  const checkRootSync = () => rootCommand('db:sync:production','--','--check');
+  const checkRootSync = () => rootCommand('db:production','--','--check');
   const checkLogins = async (name, path) => {
     const accounts = await sql(name, 'SELECT email, "passwordHash" FROM "Staff" UNION ALL SELECT email, "passwordHash" FROM "Customer"');
     const pairs = new Map([...read(path).matchAll(/\x60([^\x60]+@dopmart\.vn)\x60 \| \x60([^\x60]+)\x60/g)].map(m => [m[1], m[2]]));
@@ -304,6 +304,33 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
     await checkLogins(active, report);
     assertNoStaging();
   });
+  await t.test('root production command validates and selects existing profile; check, failure and local switch do not mutate database',async()=>{
+    const initial=await sql(active,`SELECT count(*)::int AS n FROM "Product"`);
+    const oid=(await databases())[active];
+    rootCommand('db:local');
+    const savedLocal=read(profile), savedRoot=read(rootProfile);
+    assert.match(savedLocal,/DOPMART_DB_PROFILE=local/);
+    assert.match(rootCommand('db:production','--','--check'),/DB đã khớp/);
+    assert.equal(read(profile),savedLocal); assert.equal(read(rootProfile),savedRoot);
+    await sql(active,`UPDATE "Inventory" SET quantity=quantity+1 WHERE "productId"='sku-07156'`);
+    try {
+      assert.match(setup(['--sync','--select-production'],1,'sync-accept'),/stock=1/);
+      assert.equal(read(profile),savedLocal); assert.equal(read(rootProfile),savedRoot);
+    } finally {await sql(active,`UPDATE "Inventory" SET quantity=quantity-1 WHERE "productId"='sku-07156'`);}
+    assert.match(rootCommand('db:production'),/Đã chọn profile dopmart-production/);
+    for(const file of [profile,rootProfile]){
+      const content=read(file);
+      assert.match(content,/DOPMART_DB_PROFILE=production/);
+      assert.ok(content.includes('DATABASE_URL_LOCAL='+local));
+      assert.ok(content.includes('DATABASE_URL='+url(active)));
+    }
+    assert.equal((await databases())[active],oid);
+    assert.deepEqual(await sql(active,`SELECT count(*)::int AS n FROM "Product"`),initial);
+    assert.match(rootCommand('db:status'),/Active DB name\s*:\s*dopmart-production/);
+    const activeProfile=read(profile);
+    assert.match(rootCommand('db:production'),/DB đã khớp/);
+    assert.equal(read(profile),activeProfile);
+  });
   const sync = (fault='sync-accept', code=0) => setup(['--sync'],code,fault);
   const backupDir = privateBackup;
   const dumps = () => readdirSync(backupDir,{recursive:true}).filter(f => f.endsWith('.dump'));
@@ -391,7 +418,7 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
         [{active:false,category:'combo',inventory:0}]);
       const stable=await backupState(active);
       assert.match(checkRootSync(),/DB đã khớp/);
-      assert.match(rootCommand('db:sync:production'),/DB đã khớp/);
+      assert.match(rootCommand('db:production'),/DB đã khớp/);
       assert.deepEqual(await backupState(active),stable);
       assert.equal(dumps().length,backupCount);
       // Exact same code must still reject a missing inventory on a real SKU.
@@ -556,7 +583,7 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
       INSERT INTO "ClassifiedImage"(id,"postId",path) VALUES ('photo','restore-post','uploads/${path}')`);
     const before = await backupState(active);
     const prior = dumps();
-    assert.match(rootCommand('db:sync:production','--','--backup'),/Backup đã kiểm tra/);
+    assert.match(rootCommand('db:production','--','--backup'),/Backup đã kiểm tra/);
     assert.deepEqual(await backupState(active),before);
     const [fresh] = dumps().filter(name => !prior.includes(name));
     const archive = join(privateBackup,fresh);
@@ -570,7 +597,7 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
     env.DOPMART_RESTORE_URL = url(active);
     const check = (code=0) => setup(['--sync','--restore-check'],code);
     assert.match(check(1),/DB phục hồi riêng/);
-    assert.match(rootCommand('db:sync:production','--','--verify-backup'),/khớp SHA-256/);
+    assert.match(rootCommand('db:production','--','--verify-backup'),/khớp SHA-256/);
     writeFileSync(saved,'other');
     assert.match(setup(['--verify-backup'],1),/Ảnh sai SHA-256/);
     writeFileSync(saved,bytes);
@@ -586,7 +613,7 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
     const name = 'fixture_restore_check';
     env.DOPMART_RESTORE_URL = url(name);
     await restoreArchive(name,archive);
-    assert.match(rootCommand('db:sync:production','--','--restore-check'),/Chỉ đối chiếu/);
+    assert.match(rootCommand('db:production','--','--restore-check'),/Chỉ đối chiếu/);
     writeFileSync(join(stage,path),'newer bytes');
     assert.match(check(1),/Ảnh sai SHA-256/);
     writeFileSync(join(stage,path),bytes);
@@ -636,7 +663,7 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
       assert.match(setup(['--sync','--check'],1),/--recover-report/);
       assert.match(setup(['--sync'],1),/--recover-report/);
       assert.equal(read(report),old);
-      assert.match(rootCommand('db:sync:production','--','--recover-report'),/Đã xuất/);
+      assert.match(rootCommand('db:production','--','--recover-report'),/Đã xuất/);
       assert.notEqual(read(report),old);
       await checkLogins(active,report);
       assert.match(recover(1),/Không có báo cáo/);
@@ -830,8 +857,12 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
     assert.deepEqual(row,{combos:5,vouchers:5,markers:10});
     assert.match(setup(['--sync','--opening-offers'],0,'sync-opening-window-accept'),/DB đã khớp/);
     // Verify the actual root npm alias, including forwarding --check.
-    if(Date.now()<Date.parse('2026-12-30T17:00:00Z'))
-      assert.match(rootCommand('db:sync:production:opening-offers','--','--check'),/DB đã khớp/);
+    if(Date.now()<Date.parse('2026-12-30T17:00:00Z')) {
+      assert.match(rootCommand('db:production:opening-offers','--','--check'),/DB đã khớp/);
+      rootCommand('db:local');
+      assert.match(rootCommand('db:production:opening-offers'),/Đã chọn profile dopmart-production/);
+      assert.match(read(profile),/DOPMART_DB_PROFILE=production/);
+    }
   });
 
 });

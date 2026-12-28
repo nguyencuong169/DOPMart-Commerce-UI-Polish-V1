@@ -5,11 +5,11 @@ Mở Terminal trong VS Code ở thư mục gốc. **Chọn một việc. Không 
 | Cần làm gì? | Lệnh |
 |---|---|
 | Mở API, Admin và Storefront trên máy phát triển đã cài đặt | `npm run dev` |
-| Khởi tạo DB cửa hàng mới hoặc nâng cấp, giữ dữ liệu | `npm run db:sync:production` |
-| Nâng cấp và bật ưu đãi khai trương 28–30/12/2026 (giờ VN) | `npm run db:sync:production:opening-offers` |
+| Khởi tạo DB cửa hàng mới hoặc nâng cấp, giữ dữ liệu | `npm run db:production` |
+| Nâng cấp và bật ưu đãi khai trương 28–30/12/2026 (giờ VN) | `npm run db:production:opening-offers` |
 | Dựng lại dữ liệu demo, chấp nhận xóa DB demo trong schema public | `npm run db:setup` |
 
-Chỉ đổi giao diện thì không cần chạy lệnh DB. Máy mới xem [thiết lập Windows](../SETUP_AND_TEST_GUIDE.md). Nếu cần thêm V43, thay lệnh dev bằng `npm run dev:all:v43`. Nếu chưa chắc API đang dùng DB nào, xem `npm run db:status` trước khi mở ứng dụng.
+Tất cả npm script DB chỉ ở package.json gốc. `db:validate` và `db:generate` phục vụ QA/build, không phải bước nâng cấp production riêng. Chỉ đổi giao diện thì không cần chạy lệnh DB. Máy mới xem [thiết lập Windows](../SETUP_AND_TEST_GUIDE.md). Nếu cần thêm V43, thay lệnh dev bằng `npm run dev:all:v43`. Nếu chưa chắc API đang dùng DB nào, xem `npm run db:status` trước khi mở ứng dụng.
 
 <a id="kiem-tra"></a>
 ## Khởi tạo hoặc nâng cấp DB cửa hàng
@@ -17,18 +17,18 @@ Chỉ đổi giao diện thì không cần chạy lệnh DB. Máy mới xem [thi
 **Chuẩn bị một lần.** Máy có Node 22.18+, PostgreSQL 16+, các phụ thuộc đã cài bằng `npm ci` và công cụ pg_dump, pg_restore tương thích server. Windows tự tìm trong Program Files/PostgreSQL, sau đó dùng PATH. Với bản cài riêng, cấu hình PG_DUMP_PATH và PG_RESTORE_PATH trong môi trường API. Chọn ổ đủ chỗ và cấp quyền riêng cho thư mục backup.
 
 1. Kiểm tra `DATABASE_URL_PRODUCTION` trong `apps/api/.env` trỏ đến đúng máy, cổng, DB `dopmart-production`, schema public và role sở hữu DB. Kiểm tra cả cấu hình trong terminal. Đích của sync có thể khác DB hiện tại của API. Nếu DB chưa có và role thiếu CREATEDB, cấu hình một lần `DATABASE_ADMIN_URL` trỏ maintenance database `postgres` cùng host/port, hoặc tạo DB trống do role ứng dụng sở hữu. Dừng API, watcher, worker và các kết nối tới DB trước khi nâng cấp.
-2. Chạy **`npm run db:sync:production`**. Đọc dòng đích và danh sách thay đổi. Nếu DB đã khớp, lệnh kết thúc. Nếu chỉ muốn xem, nhấn Enter để hủy. Có thể kiểm tra khi API đang mở bằng `npm run db:sync:production -- --check` mà không ghi DB.
+2. Chạy **`npm run db:production`**. Đọc dòng đích và danh sách thay đổi. Nếu DB đã khớp, không ghi DB; lệnh chỉ chọn profile production. Nếu chỉ muốn xem, nhấn Enter để hủy. Có thể kiểm tra khi API đang mở bằng `npm run db:production -- --check` mà không ghi DB.
 3. Khi đúng đích và đã duyệt thay đổi, nhập chính xác **`SYNC dopmart-production`**. Với DB chưa có hoặc trống, lệnh khởi tạo từ `ddl.sql` + `dml.production.sql` trong một giao dịch, đối soát baseline, xuất tài khoản và chọn profile production. Với DB đã khởi tạo đúng marker, chương trình kiểm tra lại dữ liệu, tạo và kiểm tra backup, nâng cấp rồi đối soát trong cùng giao dịch trước COMMIT. Không cần chạy thêm lệnh seed, SQL tay hoặc preflight riêng.
 4. Khi báo thành công, lưu bản sao archive cùng checksum sang nơi bảo mật độc lập. Kiểm tra profile API, mở lại các dịch vụ cùng phiên bản, kiểm tra đăng nhập, đơn, tồn và thẻ. Nếu đang dùng bản build, triển khai bản build đã kiểm thử.
 
-**Ưu đãi khai trương:** chọn lệnh `npm run db:sync:production:opening-offers` **thay cho** sync mặc định nếu muốn tạo và bật ưu đãi ngay trong cùng giao dịch. Có thể chạy trước với `-- --check` để chỉ xem kế hoạch. Lệnh giữ 5 voucher và 5 combo từ manifest; chỉ bật những bản nháp gốc, đủ SKU/quy cách/tồn khả dụng, giữ bản đã sửa/xóa/tắt sau lần kích hoạt. Ba mã theo tài khoản/ngày có hạn mức 10 lượt/mã, dùng chung một mã/ngày, từ 00:00 28/12 tới trước 00:00 31/12 (giờ VN). Mã và combo thiếu điều kiện được báo bỏ qua; không tạo sản phẩm/tồn kho giả. Hết hạn không chạy lại được. Sync thông thường chỉ tạo bản nháp chưa bật; không cần lệnh SQL riêng. Local/test đã có `npm run db:setup -- --opening-offers` không reset.
+**Ưu đãi khai trương:** chọn lệnh `npm run db:production:opening-offers` **thay cho** sync mặc định nếu muốn tạo và bật ưu đãi ngay trong cùng giao dịch. Có thể chạy trước với `-- --check` để chỉ xem kế hoạch. Lệnh giữ 5 voucher và 5 combo từ manifest; chỉ bật những bản nháp gốc, đủ SKU/quy cách/tồn khả dụng, giữ bản đã sửa/xóa/tắt sau lần kích hoạt. Ba mã theo tài khoản/ngày có hạn mức 10 lượt/mã, dùng chung một mã/ngày, từ 00:00 28/12 tới trước 00:00 31/12 (giờ VN). Mã và combo thiếu điều kiện được báo bỏ qua; không tạo sản phẩm/tồn kho giả. Hết hạn không chạy lại được. Sync thông thường chỉ tạo bản nháp chưa bật; không cần lệnh SQL riêng. Local/test đã có `npm run db:setup -- --opening-offers` không reset.
 
-**Nếu gặp lỗi, dừng tại đó.** Không thử lệnh reset. Với `Lệch đối soát: holds=…/stock=…`, chạy `npm run db:sync:production -- --check` để xem SKU, tồn, tổng sổ kho, lượng giữ và đơn mở theo đơn vị cơ sở (tối đa 20 SKU). Combo là cấu hình bán, không có tồn kho riêng: bản ghi Product ẩn chỉ tham chiếu giỏ/yêu thích/nhóm được loại khỏi đối soát vật lý khi không có Inventory, đơn, phiếu nhập, quy cách, thành phần hoặc biến động kho. Không tự tạo tồn kho hay đặt lượng giữ về 0 để bỏ lỗi. Giữ log đã che bí mật, đường dẫn backup và file tài khoản. Trường hợp thiếu cột lẻ, sai định nghĩa index hoặc lệch tồn, cần kiểm tra nguồn dữ liệu trước khi chạy tiếp.
+**Nếu gặp lỗi, dừng tại đó.** Không thử lệnh reset. Với `Lệch đối soát: holds=…/stock=…`, chạy `npm run db:production -- --check` để xem SKU, tồn, tổng sổ kho, lượng giữ và đơn mở theo đơn vị cơ sở (tối đa 20 SKU). Combo là cấu hình bán, không có tồn kho riêng: bản ghi Product ẩn chỉ tham chiếu giỏ/yêu thích/nhóm được loại khỏi đối soát vật lý khi không có Inventory, đơn, phiếu nhập, quy cách, thành phần hoặc biến động kho. Không tự tạo tồn kho hay đặt lượng giữ về 0 để bỏ lỗi. Giữ log đã che bí mật, đường dẫn backup và file tài khoản. Trường hợp thiếu cột lẻ, sai định nghĩa index hoặc lệch tồn, cần kiểm tra nguồn dữ liệu trước khi chạy tiếp.
 
 <details>
 <summary>Phạm vi tự động và các trường hợp bị chặn</summary>
 
-- Chấp nhận DB production trống hoặc đã có marker chuẩn, UTF-8, không có schema riêng, không ở chế độ standby; DB đang vận hành phải UTC. Chỉ khởi tạo DB mới khi xác nhận đúng đích; không đổi profile trong luồng nâng cấp, không tự đóng kết nối. Chế độ kiểm tra chỉ đọc, kể cả DB chưa tồn tại. Nếu có thay đổi cần áp dụng, terminal phải xác nhận, không có cờ tự bỏ qua xác nhận.
+- Chấp nhận DB production trống hoặc đã có marker chuẩn, UTF-8, không có schema riêng, không ở chế độ standby; DB đang vận hành phải UTC. Chỉ khởi tạo DB mới khi xác nhận đúng đích; chỉ lưu profile production sau khi nâng cấp và đối soát thành công hoặc DB đã khớp; không tự đóng kết nối. Chế độ kiểm tra chỉ đọc, kể cả DB chưa tồn tại. Nếu có thay đổi cần áp dụng, terminal phải xác nhận, không có cờ tự bỏ qua xác nhận.
 - Kiểm cấu trúc 44 bảng theo catalog chuẩn. Chỉ cho phép thiếu các đối tượng được hỗ trợ. Bổ sung CHECK giá và hệ số ProductUnit nếu dữ liệu hợp lệ. Nếu hoàn toàn chưa có thẻ, tạo khối thẻ và đặt prepaidAmount đơn cũ bằng 0. Với cấu trúc 7db632a2, thêm 6 cột, thay 2 CHECK, cấp 24 giờ cho yêu cầu chờ và đặt lại mốc link thẻ chưa nhận. Schema hiện hành bỏ qua bước này. Trạng thái dở dang dừng để rà soát.
 - Thêm snapshot chia món đơn nhóm và 15 index trong DDL. Với bảng `OrderCostAdjustment`, tạo toàn bộ cấu trúc và 4 index (kể cả khóa chính và unique) nếu chưa có; nếu đúng cấu trúc giữ nguyên mọi bút toán; nếu lệch định nghĩa cột, CHECK, FK hoặc index, dừng. Không backfill giá vốn đơn cũ. Không xóa bảng điều chỉnh khi rollback bản API. Tạo hoặc sửa tên 4 Staff chuẩn nếu cần, giữ mật khẩu cũ. ID, email, vai trò, trạng thái khóa hoặc hash thiếu gây xung đột. Giữ file `PROD_LOGIN_ACCOUNTS.generated.md` và các bản lưu riêng tư. Sync chỉ công bố báo cáo khi có thay đổi Staff. Nếu bị gián đoạn, dùng quy trình khôi phục báo cáo bên dưới.
 - Thêm gói thiếu, giữ giá hiện có. Hai gói nháp seed 200k và 300k có thể được mở khi không có log Admin tắt và không có gói đang mở cùng mệnh giá. Không phát hành thẻ, sửa số dư hoặc nạp lại catalog. Khối nháp khai trương trong DML chỉ bổ sung combo tạm dừng và mã chưa bật còn thiếu; dùng giá quy cách cơ sở hiện tại, bỏ qua SKU không phù hợp, giữ nguyên các bản đã sửa/tạm dừng/xóa, không tự bật bán. Đối soát chính xác các dòng mới và giữ checksum mọi dòng cũ.
@@ -43,17 +43,17 @@ Chạy từ thư mục gốc trên máy đọc được đúng các ổ ảnh c�
 
 | Lệnh | Phạm vi |
 |---|---|
-| `npm run db:sync:production -- --backup` | Tạo một phiên bản riêng ngay cả khi không cần migration. Lấy khóa như sync, không chạy DDL, seed, đổi profile hay xuất tài khoản. |
-| `npm run db:sync:production -- --verify-backup` | Kiểm tra SHA-256 của manifest, dump và các ảnh trong thư mục tuyệt đối `DOPMART_ARCHIVE_DIR`. Không kết nối DB. |
-| `npm run db:sync:production -- --restore-check` | Đọc DB nguồn và DB đã phục hồi riêng, đối chiếu cả hai với manifest và đối soát nghiệp vụ. Không tự đổi tên, chọn profile, chuyển lưu lượng hoặc ghi vào DB. |
-| `npm run db:sync:production -- --recover-report` | Xuất lại báo cáo khi có mật khẩu trong file tạm khớp DB mà báo cáo hiện hành chưa có. Không thay đổi mật khẩu hoặc quyền. |
+| `npm run db:production -- --backup` | Tạo một phiên bản riêng ngay cả khi không cần migration. Lấy khóa như sync, không chạy DDL, seed, đổi profile hay xuất tài khoản. |
+| `npm run db:production -- --verify-backup` | Kiểm tra SHA-256 của manifest, dump và các ảnh trong thư mục tuyệt đối `DOPMART_ARCHIVE_DIR`. Không kết nối DB. |
+| `npm run db:production -- --restore-check` | Đọc DB nguồn và DB đã phục hồi riêng, đối chiếu cả hai với manifest và đối soát nghiệp vụ. Không tự đổi tên, chọn profile, chuyển lưu lượng hoặc ghi vào DB. |
+| `npm run db:production -- --recover-report` | Xuất lại báo cáo khi có mật khẩu trong file tạm khớp DB mà báo cáo hiện hành chưa có. Không thay đổi mật khẩu hoặc quyền. |
 
 Mỗi bản có `dopmart-production.dump`, `manifest.json`, hai file `.sha256` và `media/`. Chỉ dùng bản hoàn tất có manifest cuối cùng. Sync cũng tạo bản này trước khi thay đổi dữ liệu. Không tự xóa phiên bản cũ. Sao chép nguyên thư mục sang nơi bảo mật độc lập và giữ checksum ở nơi tin cậy. SHA-256 phát hiện hỏng file, không xác nhận nguồn phát hành.
 
 - Media gồm ảnh cục bộ được DB tham chiếu của sản phẩm, quy cách, logo đối tác, danh mục và Rao vặt chưa bị xóa. Dùng cùng đường dẫn với API qua `PRODUCT_IMAGES_ROOT`, `CATEGORY_IMAGES_ROOT`, `CLASSIFIED_IMAGES_ROOT` và ảnh sản phẩm đóng gói. Lưu đúng phiên bản ứng dụng cho tài nguyên tĩnh. Sao lưu riêng tệp ngoài phạm vi này, cấu hình, role, secret và báo cáo tài khoản. Không đưa thư mục ảnh riêng tư của Rao vặt lên web tĩnh.
 - Đặt `DOPMART_ARCHIVE_DIR` tới thư mục phiên bản cần kiểm tra. Kiểm tra checksum trước khi restore. Sau khi phục hồi theo hướng dẫn bên dưới, đặt `DOPMART_RESTORE_URL` tới DB trống ban đầu đã nhận dump, có tên khác `dopmart-production`, dùng role sở hữu DB. Đặt `DOPMART_RESTORE_MEDIA_DIR` tới **bản sao riêng** của `media/` chứa các thư mục con `products/`, `categories/`, `classifieds/` nếu có. Không dùng thư mục gốc của archive làm bản phục hồi.
-- Chạy `npm run db:sync:production -- --restore-check` trước khi mở ghi. Mã khác 0 yêu cầu dừng và điều tra. Lệnh so khớp nghiêm ngặt theo bảng, bao gồm đơn, giao dịch thẻ, tồn kho, phiên và nhật ký. Thay đổi hợp lệ sau migration cũng có thể gây chênh lệch. Đối chiếu thủ công các thay đổi này và các giao dịch mới, không tự ghi đè DB nguồn. Nếu nguồn không còn truy cập được, không thể kết luận đã đủ mọi giao dịch sau backup.
-- Nếu mất phản hồi COMMIT hoặc không công bố được báo cáo, giữ file tạm và chạy `npm run db:sync:production -- --check`. Khi có cảnh báo báo cáo cũ, kiểm tra đúng DB và chạy `npm run db:sync:production -- --recover-report`. Lệnh đọc các mật khẩu ứng viên, kiểm lại với hash trong DB, lưu bản báo cáo cũ và xuất lại qua file tạm. Mật khẩu không xác minh được sẽ không được in. Nếu thiếu file tạm, không có mật khẩu mới khớp hoặc Staff còn cần cập nhật, lệnh dừng. Giữ file tạm trong nơi riêng cho tới khi đã kiểm tra đăng nhập và xử lý theo quy định lưu giữ. Không chọn theo ngày sửa file.
+- Chạy `npm run db:production -- --restore-check` trước khi mở ghi. Mã khác 0 yêu cầu dừng và điều tra. Lệnh so khớp nghiêm ngặt theo bảng, bao gồm đơn, giao dịch thẻ, tồn kho, phiên và nhật ký. Thay đổi hợp lệ sau migration cũng có thể gây chênh lệch. Đối chiếu thủ công các thay đổi này và các giao dịch mới, không tự ghi đè DB nguồn. Nếu nguồn không còn truy cập được, không thể kết luận đã đủ mọi giao dịch sau backup.
+- Nếu mất phản hồi COMMIT hoặc không công bố được báo cáo, giữ file tạm và chạy `npm run db:production -- --check`. Khi có cảnh báo báo cáo cũ, kiểm tra đúng DB và chạy `npm run db:production -- --recover-report`. Lệnh đọc các mật khẩu ứng viên, kiểm lại với hash trong DB, lưu bản báo cáo cũ và xuất lại qua file tạm. Mật khẩu không xác minh được sẽ không được in. Nếu thiếu file tạm, không có mật khẩu mới khớp hoặc Staff còn cần cập nhật, lệnh dừng. Giữ file tạm trong nơi riêng cho tới khi đã kiểm tra đăng nhập và xử lý theo quy định lưu giữ. Không chọn theo ngày sửa file.
 
 <details>
 <summary>Backup và xử lý khi nâng cấp lỗi</summary>
@@ -71,7 +71,7 @@ Mỗi bản có `dopmart-production.dump`, `manifest.json`, hai file `.sha256` v
 <details>
 <summary>Đổi cấu hình kết nối · chỉ khi chủ động đổi môi trường</summary>
 
-Trong `apps/api/.env`, kiểm tra `DATABASE_URL_LOCAL` và `DATABASE_URL_PRODUCTION`. Chọn một trong `npm run db:local` hoặc `npm run db:prod` để lưu profile. Xác nhận bằng `npm run db:status` rồi khởi động lại API. Hai lệnh chọn profile thay đổi file cấu hình. Không dùng để kiểm tra hoặc nâng cấp. Không commit thông tin đăng nhập.
+Trong `apps/api/.env`, kiểm tra `DATABASE_URL_LOCAL` và `DATABASE_URL_PRODUCTION`. `npm run db:local` chỉ chọn profile local, không reset. `npm run db:production` kiểm tra/nâng cấp nếu cần rồi chọn profile production. `npm run db:status` chỉ đọc; khởi động lại API sau khi đổi profile. Không commit thông tin đăng nhập.
 
 </details>
 
@@ -89,7 +89,8 @@ Giữ nguyên `DATABASE_URL` và volume ảnh trên máy đang chạy API danh m
 Chạy trên host có đúng kết nối hiện tại của API (biến môi trường host hoặc `apps/api/.env`):
 
 ```sh
-npm run db:extract:catalog -w @dopmart/api
+cd apps/api
+node --import tsx prisma/db-extract-catalog.ts
 ```
 
 Cần `pg_dump` cùng major version hoặc mới hơn PostgreSQL server, trong PATH hoặc trỏ `PG_DUMP_PATH` tới executable. Lệnh dùng snapshot PostgreSQL chỉ đọc và xuất hai file trong `apps/api/prisma/catalog-baseline.generated/` (Git ignore):
@@ -106,7 +107,7 @@ Xem diff với DDL đã commit và kiểm tra tương thích `schema.prisma` tr�
 
 ## Reset demo đầy đủ bằng một lệnh
 
-Dừng API. Trong `apps/api/.env` trỏ `DATABASE_URL` đến PostgreSQL **local**, ví dụ `dopmart_demo`, thuộc quyền sở hữu role đăng nhập. `dopmart` bị chặn mặc định. Khi đã chọn profile bằng `db:local` / `db:prod`, kết nối trong .env được cố định, không bị biến terminal local/production cũ ghi đè. Để chạy QA trên DB fixture được chỉ định riêng, dùng tiến trình có `DOPMART_DB_PROFILE=environment` và DATABASE_URL của DB test. Nếu role có `CREATEDB`, script có thể tự tạo DB chưa tồn tại. Nếu không, tạo DB trống và chỉ định owner một lần ở pgAdmin.
+Dừng API. Trong `apps/api/.env` trỏ `DATABASE_URL` đến PostgreSQL **local**, ví dụ `dopmart_demo`, thuộc quyền sở hữu role đăng nhập. `dopmart` bị chặn mặc định. Khi đã chọn profile bằng `db:local` / `db:production`, kết nối trong .env được cố định, không bị biến terminal local/production cũ ghi đè. Để chạy QA trên DB fixture được chỉ định riêng, dùng tiến trình có `DOPMART_DB_PROFILE=environment` và DATABASE_URL của DB test. Nếu role có `CREATEDB`, script có thể tự tạo DB chưa tồn tại. Nếu không, tạo DB trống và chỉ định owner một lần ở pgAdmin.
 
 ```powershell
 npm run db:setup
@@ -124,7 +125,7 @@ DDL đặt múi giờ mặc định của database là UTC để thời điểm 
   - **Nổi bật**: 5 SKU đứng đầu bảng xếp hạng bán chạy đó.
   - **Khuyến mãi**: có giá gốc (`ProductUnit.oldPrice`) cao hơn giá bán, nhập ở form Sửa sản phẩm trong admin.
 - Mở **`TEST_LOGIN_ACCOUNTS.generated.md`** ở thư mục gốc để lấy username/password ngẫu nhiên của 6 vai trò nhân viên và 3 khách sau mỗi lần chạy. Mật khẩu cũ không còn dùng được; file bị Git ignore và không in mật khẩu ra terminal.
-- Lệnh luôn dùng bộ seed đã commit. Bản export từ `db:extract:catalog` chỉ phục vụ kiểm tra/đối chiếu; không tự thay bộ demo hoặc chép dữ liệu thật vào test. Ảnh trong thư mục API không bị đổi.
+- Lệnh luôn dùng bộ seed đã commit. Bản export từ `prisma/db-extract-catalog.ts` chỉ phục vụ kiểm tra/đối chiếu; không tự thay bộ demo hoặc chép dữ liệu thật vào test. Ảnh trong thư mục API không bị đổi.
 
 ### Chạy SQL trực tiếp trên DB demo trống
 
@@ -143,17 +144,18 @@ Tùy chọn này không tạo mật khẩu hoặc Prisma Client. Nếu cần mô
 
 ## Thay toàn bộ dữ liệu production · chỉ dành cho DBA
 
-Lệnh reset chỉ còn trong workspace API để tránh nhầm với sync ở thư mục gốc. Không dùng để khởi tạo, nâng cấp hoặc sửa lỗi; mọi trường hợp thông thường dùng `npm run db:sync:production`.
+Không còn npm script reset để tránh nhầm thao tác. DBA phải chạy trực tiếp entry point có xác nhận riêng. Không dùng để khởi tạo, nâng cấp hoặc sửa lỗi; mọi trường hợp thông thường dùng `npm run db:production`.
 
 Dừng API và đóng các kết nối production. Tạo và thử khôi phục bản sao độc lập trước khi thay DB đang có dữ liệu. Cấu hình `DATABASE_URL_PRODUCTION` trỏ đúng `dopmart-production`; nếu role ứng dụng thiếu quyền CREATEDB/đổi tên DB, dùng `DATABASE_ADMIN_URL` trỏ maintenance database `postgres` cùng host/port.
 
 ```powershell
-npm run db:seed:production -w @dopmart/api
+cd apps/api
+node --import tsx prisma/db-setup-production.ts
 ```
 
 - Với DB trống/chưa tồn tại, dùng lệnh sync theo quy trình trên. Baseline đã duyệt gồm 16 SKU, 17 quy cách, 66 đơn vị vật lý và phiếu PN-PROD-OPENING-01.
 - DB có dữ liệu và đúng marker production: terminal yêu cầu nhập chính xác `RESET dopmart-production`. DB chuẩn bị phải nạp và đối soát thành công trước khi đổi tên hai DB trong một transaction. DB cũ được giữ nguyên dưới tên backup có timestamp; DB mới mang tên production. Không xóa DB cũ, không ngắt kết nối của người khác. Nếu hủy, nạp thất bại hoặc đổi tên thất bại, DB cũ vẫn dùng được. Nếu cần khôi phục sau khi đã xác nhận thành công, DBA dừng API, giữ DB mới bằng cách đổi tên nó riêng rồi đổi tên backup về `dopmart-production`.
-- Lệnh tự tạo mật khẩu seed, lưu file tài khoản mới (file cũ được lưu riêng nếu có), và cố định profile production trong .env của API (đồng bộ .env ở gốc nếu có). Cấu hình chạy API, Prisma và PostgreSQL LISTEN/NOTIFY dùng chung profile; biến terminal cũ cùng server không thể làm API quay lại DB local. Không cần gọi thêm `db:prod`. Chỉ dùng `db:prod`/ `db:local` khi muốn đổi profile mà không reset dữ liệu.
+- Lệnh tự tạo mật khẩu seed, lưu file tài khoản mới (file cũ được lưu riêng nếu có), và cố định profile production trong .env của API (đồng bộ .env ở gốc nếu có). Cấu hình chạy API, Prisma và PostgreSQL LISTEN/NOTIFY dùng chung profile; biến terminal cũ cùng server không thể làm API quay lại DB local. Không cần chạy thêm lệnh. Để quay lại môi trường local, dùng `npm run db:local`; không reset dữ liệu.
 - **Reset là thay toàn bộ dữ liệu hoạt động**, bao gồm tài khoản, đơn hàng, tồn phát sinh, voucher/thẻ trả trước, gian hàng và Rao vặt, theo baseline production đã commit, không phải lệnh nâng cấp DB vận hành.
 
 
