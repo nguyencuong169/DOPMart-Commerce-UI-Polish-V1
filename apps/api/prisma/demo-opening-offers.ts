@@ -2,8 +2,12 @@
 // The production manifest remains inactive; this helper never accepts a remote target.
 import type { Client } from 'pg';
 
-const start = '2026-12-27T17:00:00.000Z'; // 28/12 00:00 Vietnam
-const end = '2026-12-30T17:00:00.000Z'; // 31/12 00:00 Vietnam, exclusive
+export const openingCampaign = {
+  start: '2026-12-27T17:00:00', // 28/12 00:00 Vietnam; UTC timestamp
+  end: '2026-12-30T17:00:00', // 31/12 00:00 Vietnam, exclusive
+  dailyQuota: 10,
+} as const;
+const {start,end}=openingCampaign;
 
 function section(sql: string, first: string, last: string) {
   const a = sql.indexOf(first), b = sql.indexOf(last, a + first.length);
@@ -42,9 +46,9 @@ export async function syncDemoOpeningOffers(db: Client, name: string, ddl: strin
   // Only known opening offers; deliberate expired/paused demo fixtures remain intact.
   const {rows:promotions}=await db.query(`UPDATE "Promotion" SET active=true,
     "startsAt"=$1::timestamp,"endsAt"=$2::timestamp,
-    "quantityLimit"=CASE WHEN "dailyAccountGroup" IS NOT NULL AND "quantityLimit"=0 THEN 10 ELSE "quantityLimit" END
+    "quantityLimit"=CASE WHEN "dailyAccountGroup" IS NOT NULL AND "quantityLimit"=0 THEN $4::int ELSE "quantityLimit" END
     WHERE id=ANY($3::text[]) AND kind IN ('fixed','percent')
-    RETURNING code,value,minimum,"quantityLimit",active,"startsAt","endsAt"`,[start,end,promoIds]);
+    RETURNING code,value,minimum,"quantityLimit",active,"startsAt","endsAt"`,[start,end,promoIds,openingCampaign.dailyQuota]);
   const {rows:combos}=await db.query(`UPDATE "Combo" AS c SET status='active',"isActive"=true,
     "startDate"=$1::timestamp,"endDate"=$2::timestamp
     WHERE c.id=ANY($3::text[]) AND (c."quantityLimit"=0 OR c."quantitySold"<c."quantityLimit")

@@ -3,6 +3,9 @@
 const fs = require('node:fs');
 const { Client } = require('pg');
 const fault = process.env.RESET_FIXTURE_FAULT;
+// Freeze only the campaign clock in explicitly named disposable test cases.
+if (fault?.startsWith('sync-opening-window')) Date.now = () => Date.parse('2026-12-28T10:00:00Z');
+if (fault === 'sync-opening-expired') Date.now = () => Date.parse('2026-12-30T17:00:00Z');
 const query = Client.prototype.query;
 let renames = 0, syncing = false;
 

@@ -13,6 +13,7 @@ import { Client } from 'pg';
 import { hashPassword, verifyPassword } from '../src/security';
 import { prepareProfile } from './profile-update';
 import { ensureSetupClient } from './setup-client';
+import { openingCampaign } from './demo-opening-offers';
 import { readDatabaseEnv, DB_PROFILE_KEY } from '../src/database-profile';
 
 const TARGET_DB_NAME = 'dopmart-production';
@@ -306,6 +307,12 @@ async function seedEmptyDatabase(db: Client, ddl: string, dml: string, report: L
     await verifyOpeningOffers(db,{...seeds,audits:[...seeds.combos,...seeds.promotions].map(o=>openingAudit(o.id)),skipped:[]});
     if(summary.combos!==seeds.combos.length||summary.vouchers!==seeds.promotions.length)
       throw new Error('Số bản nháp khai trương không khớp manifest.');
+    const activation=await planOpeningActivation(db,seeds,{combos:[],items:[],promotions:[],audits:[],skipped:[]});
+    await applyOpeningActivation(db,activation);
+    await verifyOpeningActivation(db,activation);
+    for(const skipped of activation.skipped) console.warn('Không kích hoạt: '+skipped);
+    if(activationRequested()) console.log('Kích hoạt ưu đãi khai trương: '+activation.rows.map(r=>r.code).join(', '));
+
 
     const { rows: unbalanced } = await db.query(`
       SELECT p.id AS "productId"
@@ -608,6 +615,24 @@ function openingAudit(id:string):OpeningAudit {
   return {id:'audit-opening-seed-'+id,staffId:null,action:'OPENING_OFFER_SEEDED:'+id};
 }
 
+// Reuse the sale-unit and current catalog price contract for both draft creation
+// and optional activation. Drafts can exist without available stock.
+async function priceOpeningCombo(db:Client, combo:OpeningCombo, lines:OpeningItem[]) {
+  const {rows}=await db.query(`SELECT p.id,u.price,u.multiplier,coalesce(inv.quantity-inv."reservedQuantity",0) AS available
+    FROM public."Product" p JOIN LATERAL (SELECT price,multiplier FROM public."ProductUnit" WHERE "productId"=p.id
+      AND ("isDefault" OR multiplier=1) ORDER BY "isDefault" DESC,"sortOrder",id LIMIT 1) u ON true
+    LEFT JOIN public."Inventory" inv ON inv."productId"=p.id
+    WHERE p.id=ANY($1::text[]) AND p.active AND p.category<>'combo' AND p."partnerStoreId" IS NULL
+    AND u.multiplier=1 AND u.price>0`,[lines.map(i=>i.productId)]);
+  if(rows.length!==lines.length) return {error:'thiếu SKU hoặc quy cách cơ sở hợp lệ'} as const;
+  const gross=lines.reduce((sum,line)=>sum+rows.find(r=>r.id===line.productId)!.price*line.qty,0);
+  const fixed=lines.every(i=>i.discountPct===null);
+  if(fixed&&gross<=combo.comboPrice) return {error:'giá lẻ hiện tại không cao hơn giá combo'} as const;
+  const price=fixed?combo.comboPrice:lines.reduce((sum,line)=>sum+Math.round(rows.find(r=>r.id===line.productId)!.price*line.qty*(100-line.discountPct!)/100),0);
+  if(!Number.isSafeInteger(price)||price<1||price>2000000000) return {error:'giá hiện tại ngoài phạm vi hợp lệ'} as const;
+  return {price,stock:lines.every(line=>rows.find(r=>r.id===line.productId)!.available>=line.qty)};
+}
+
 async function planOpeningOffers(db:Client, seeds:OpeningSeeds):Promise<OpeningPlan> {
   const plan:OpeningPlan={combos:[],items:[],promotions:[],audits:[],skipped:[]};
   if(!seeds.combos.length&&!seeds.promotions.length)return plan;
@@ -620,20 +645,9 @@ async function planOpeningOffers(db:Client, seeds:OpeningSeeds):Promise<OpeningP
   for (const combo of seeds.combos) {
     if(recorded(combo.id)||(await db.query('SELECT 1 FROM public."Combo" WHERE id=$1 OR upper(code)=$2',[combo.id,combo.code])).rowCount)continue;
     const lines=seeds.items.filter(i=>i.comboId===combo.id);
-    // API chooses the active SKU's default sale unit first, then base unit.
-    const {rows}=await db.query(`SELECT p.id,u.price,u.multiplier FROM public."Product" p
-      JOIN LATERAL (SELECT price,multiplier FROM public."ProductUnit" WHERE "productId"=p.id
-        AND ("isDefault" OR multiplier=1) ORDER BY "isDefault" DESC,"sortOrder",id LIMIT 1) u ON true
-      WHERE p.id=ANY($1::text[]) AND p.active AND p.category<>'combo' AND p."partnerStoreId" IS NULL
-      AND u.multiplier=1 AND u.price>0`,[lines.map(i=>i.productId)]);
-    if(rows.length!==lines.length) { plan.skipped.push(combo.code+' (thiếu SKU hoặc quy cách cơ sở hợp lệ)'); continue; }
-    const gross=lines.reduce((sum,line)=>sum+rows.find(r=>r.id===line.productId)!.price*line.qty,0);
-    const fixed=lines.every(i=>i.discountPct===null);
-    if(fixed&&gross<=combo.comboPrice){plan.skipped.push(combo.code+' (giá lẻ hiện tại không cao hơn giá combo)');continue;}
-    const comboPrice=fixed?combo.comboPrice:lines.reduce((sum,line)=>sum+Math.round(rows.find(r=>r.id===line.productId)!.price*line.qty*(100-line.discountPct!)/100),0);
-    if(!Number.isSafeInteger(comboPrice)||comboPrice<1||comboPrice>2000000000) {
-      plan.skipped.push(combo.code+' (giá hiện tại ngoài phạm vi hợp lệ)'); continue;
-    }
+    const priced=await priceOpeningCombo(db,combo,lines);
+    if ('error' in priced) { plan.skipped.push(combo.code+' ('+priced.error+')'); continue; }
+    const comboPrice=priced.price;
     plan.combos.push({...combo,comboPrice}); plan.items.push(...lines); plan.audits.push(openingAudit(combo.id));
   }
   for(const promotion of seeds.promotions) {
@@ -643,6 +657,80 @@ async function planOpeningOffers(db:Client, seeds:OpeningSeeds):Promise<OpeningP
     plan.promotions.push(promotion); plan.audits.push(openingAudit(promotion.id));
   }
   return plan;
+}
+
+type ActivationRow = { table:'Combo'|'Promotion'; id:string; code:string; before:Record<string,unknown>;
+  after:Record<string,unknown>; audit:OpeningAudit; newlyCreated:boolean };
+type ActivationPlan = { rows:ActivationRow[]; skipped:string[] };
+const activationRequested = () => process.argv.includes('--opening-offers');
+
+function activationAudit(id:string):OpeningAudit {
+  return {id:'audit-opening-activated-'+id,staffId:null,action:'OPENING_OFFER_ACTIVATED:'+id};
+}
+// An explicit run may activate untouched canonical drafts, not overwrite seller
+// or Admin changes. Once activated, the audit mark prevents a later reactivation.
+async function planOpeningActivation(db:Client,seeds:OpeningSeeds,drafts:OpeningPlan):Promise<ActivationPlan> {
+  const result:ActivationPlan={rows:[],skipped:[]};
+  if(!activationRequested()) return result;
+  const {start,end,dailyQuota}=openingCampaign;
+  if(Date.now()>=Date.parse(end+'Z')) throw new Error('Chiến dịch 28–30/12/2026 đã hết hạn; không kích hoạt lại.');
+  const ids=[...seeds.combos,...seeds.promotions].map(o=>o.id);
+  const {rows:history}=await db.query('SELECT id,action FROM public."AuditLog" WHERE id=ANY($1::text[]) OR action=ANY($2::text[])',
+    [ids.flatMap(id=>[openingAudit(id).id,activationAudit(id).id]),
+      [...ids.flatMap(id=>[openingAudit(id).action,activationAudit(id).action]),...seeds.promotions.map(p=>'PROMOTION:'+p.code)]]);
+  const seeded=(id:string)=>history.some(r=>r.id===openingAudit(id).id&&r.action===openingAudit(id).action);
+  const activated=(id:string)=>history.some(r=>r.id===activationAudit(id).id||r.action===activationAudit(id).action);
+  for(const combo of seeds.combos) {
+    if(activated(combo.id)) continue;
+    const fresh=drafts.combos.find(c=>c.id===combo.id);
+    const existing=(await db.query(`SELECT to_jsonb(t) - 'createdAt' AS row FROM public."Combo" t WHERE id=$1`,[combo.id])).rows[0]?.row;
+    // Require an original seed and exact component identity, quantities and price.
+    if(!fresh&&(!seeded(combo.id)||!existing)) {result.skipped.push(combo.code+' (không có bản nháp gốc)');continue;}
+    const lines=seeds.items.filter(i=>i.comboId===combo.id);
+    const priced=await priceOpeningCombo(db,combo,lines);
+    if('error' in priced||!priced.stock) {result.skipped.push(combo.code+' (thiếu SKU, giá hoặc tồn kho khả dụng)');continue;}
+    const expected={...combo,comboPrice:priced.price};
+    const components=fresh?drafts.items.filter(i=>i.comboId===combo.id):(await db.query('SELECT to_jsonb(t) AS row FROM public."ComboItem" t WHERE "comboId"=$1',[combo.id])).rows.map(r=>r.row);
+    if(!isDeepStrictEqual(fresh??existing,expected)||components.length!==lines.length||
+      lines.some(l=>!isDeepStrictEqual(l,components.find(c=>c.id===l.id)))) {
+      result.skipped.push(combo.code+' (bản nháp đã thay đổi; giữ nguyên)');continue;
+    }
+    result.rows.push({table:'Combo',id:combo.id,code:combo.code,before:expected,
+      after:{...expected,status:'active',startDate:start,endDate:end},audit:activationAudit(combo.id),newlyCreated:!!fresh});
+  }
+  for(const promotion of seeds.promotions) {
+    if(activated(promotion.id)) continue;
+    const fresh=drafts.promotions.find(p=>p.id===promotion.id);
+    const existing=(await db.query(`SELECT jsonb_build_object('dailyAccountGroup',null)||to_jsonb(t) AS row
+      FROM public."Promotion" t WHERE id=$1`,[promotion.id])).rows[0]?.row;
+    if(!fresh&&(!seeded(promotion.id)||history.some(r=>r.action==='PROMOTION:'+promotion.code)||!isDeepStrictEqual(existing,promotion))) {
+      result.skipped.push(promotion.code+' (không có bản nháp gốc hoặc đã chỉnh sửa; giữ nguyên)');continue;
+    }
+    if((await db.query('SELECT 1 FROM public."Order" WHERE upper("promotionCode")=$1 LIMIT 1',[promotion.code])).rowCount) {
+      result.skipped.push(promotion.code+' (đã được sử dụng; giữ nguyên)');continue;
+    }
+    result.rows.push({table:'Promotion',id:promotion.id,code:promotion.code,before:promotion,
+      after:{...promotion,active:true,startsAt:start,endsAt:end,quantityLimit:promotion.dailyAccountGroup?dailyQuota:promotion.quantityLimit},
+      audit:activationAudit(promotion.id),newlyCreated:!!fresh});
+  }
+  return result;
+}
+async function applyOpeningActivation(db:Client,plan:ActivationPlan) {
+  if(plan.rows.length&&Date.now()>=Date.parse(openingCampaign.end+'Z')) throw new Error('Chiến dịch đã hết hạn trước COMMIT.');
+  for(const r of plan.rows) {
+    const keys=r.table==='Combo'?['status','startDate','endDate']:['active','startsAt','endsAt','quantityLimit'];
+    await db.query('UPDATE public.'+quoteIdent(r.table)+' SET '+keys.map((k,i)=>quoteIdent(k)+'=$'+(i+1)).join(',')+' WHERE id=$'+(keys.length+1),
+      [...keys.map(k=>r.after[k]),r.id]);
+    await db.query('INSERT INTO public."AuditLog" (id,"staffId",action) VALUES ($1,$2,$3)',Object.values(r.audit));
+  }
+}
+async function verifyOpeningActivation(db:Client,plan:ActivationPlan) {
+  for(const r of plan.rows) {
+    const {rows:[found]}=await db.query(`SELECT to_jsonb(t)-'createdAt' AS row FROM public.`+quoteIdent(r.table)+' t WHERE id=$1',[r.id]);
+    const {rows:[audit]}=await db.query('SELECT id,"staffId",action FROM public."AuditLog" WHERE id=$1',[r.audit.id]);
+    if(!isDeepStrictEqual(found?.row,r.after)||!isDeepStrictEqual(audit,r.audit))
+      throw new Error('Kích hoạt ưu đãi khai trương không khớp kế hoạch: '+r.code);
+  }
 }
 
 const openingTables=(plan:OpeningPlan)=>({Combo:plan.combos,ComboItem:plan.items,Promotion:plan.promotions,AuditLog:plan.audits});
@@ -747,7 +835,12 @@ async function planSync(db: Client, indexSql: string, oid: string, seeds:Opening
   const offers=await planOpeningOffers(db,seeds);
   for (const row of offers.combos) steps.push('Tạo combo khai trương tạm dừng ' + row.code);
   for (const row of offers.promotions) steps.push('Tạo voucher khai trương chưa bật ' + row.code);
-  const rows = await snapshot(db, shape.tables, upgradedLegacy || shape.cards === 'legacy', false, excludeIds);
+  const activation=await planOpeningActivation(db,seeds,offers);
+  for(const row of activation.rows) steps.push('Kích hoạt ưu đãi 28–30/12/2026 (giờ VN): '+row.code);
+  const plannedExclusions={...excludeIds};
+  for(const r of activation.rows) if(!r.newlyCreated)
+    plannedExclusions[r.table]=[...(plannedExclusions[r.table]??[]),r.id];
+  const rows = await snapshot(db, shape.tables, upgradedLegacy || shape.cards === 'legacy', false, plannedExclusions);
   return {
     shape,
     steps,
@@ -757,6 +850,7 @@ async function planSync(db: Client, indexSql: string, oid: string, seeds:Opening
     enable,
     create,
     offers,
+    activation,
     rows,
     connections: state.other_connections as number,
   };
@@ -765,8 +859,17 @@ async function planSync(db: Client, indexSql: string, oid: string, seeds:Opening
 type SyncPlan = Awaited<ReturnType<typeof planSync>>;
 
 async function verifySync(db: Client, before: SyncPlan, indexSql: string, oid: string, seeds:OpeningSeeds) {
-  await verifyOpeningOffers(db,before.offers);
-  const after = await planSync(db, indexSql, oid, seeds, before.shape.cards === 'legacy', openingExclusions(before.offers));
+  // Verify everything inserted, with activated rows compared to their final state.
+  const activatedIds=new Set(before.activation.rows.map(r=>r.id));
+  await verifyOpeningOffers(db,{...before.offers,combos:before.offers.combos.filter(c=>!activatedIds.has(c.id)),
+    promotions:before.offers.promotions.filter(p=>!activatedIds.has(p.id))});
+  await verifyOpeningActivation(db,before.activation);
+  const excluded=openingExclusions(before.offers);
+  for(const r of before.activation.rows) {
+    if(!r.newlyCreated) excluded[r.table].push(r.id);
+    excluded.AuditLog.push(r.audit.id);
+  }
+  const after = await planSync(db, indexSql, oid, seeds, before.shape.cards === 'legacy', excluded);
   if (after.shape.missing.length || after.steps.length || after.connections)
     throw new Error('Chưa hoàn tất schema, tài khoản, gói thẻ hoặc phát sinh kết nối khác.');
   if (before.shape.cards === 'legacy') await verifyLifecycle(db);
@@ -821,6 +924,7 @@ async function verifySync(db: Client, before: SyncPlan, indexSql: string, oid: s
 
 async function confirmSync(initial = false) {
   const phrase = 'SYNC ' + TARGET_DB_NAME;
+  if(activationRequested()) console.log('Chế độ khai trương: chỉ kích hoạt bản nháp gốc hợp lệ, không ghi đè chỉnh sửa Admin.');
   if (!process.stdin.isTTY || !process.stdout.isTTY)
     throw new Error('Chưa xác nhận. Chạy trong terminal tương tác để duyệt kế hoạch.');
   const rl = createInterface({ input: process.stdin, output: process.stdout });
@@ -942,6 +1046,7 @@ async function syncExistingProduction(db: Client, ddl: string, dml: string, targ
   } finally { await db.query('ROLLBACK'); }
   console.log('Schema thẻ: %s; bảng giá vốn: %s. Đối soát kho, đơn hàng và thẻ đạt. Kết nối khác: %d.',plan.shape.cards,plan.shape.costAdjustments,plan.connections);
   for (const skipped of plan.offers.skipped) console.warn('Không tạo bản nháp khai trương: ' + skipped);
+  for(const skipped of plan.activation.skipped) console.warn('Không kích hoạt: '+skipped);
   if (!backupOnly && !recover && !plan.steps.length) {
     console.log('DB đã khớp. Không cần nâng cấp, không ghi dữ liệu.');
     return;
@@ -999,6 +1104,7 @@ async function syncExistingProduction(db: Client, ddl: string, dml: string, targ
     if (plan.shape.missing.some(k => k.includes('.index.'))) await db.query(indexes);
     if (plan.create.length || plan.enable.length) await db.query(planDml);
     await applyOpeningOffers(db,plan.offers);
+    await applyOpeningActivation(db,plan.activation);
     // Keep identities and passwords for existing accounts. Do not adopt other
     // staff with the same login or silently reactivate/upgrade their roles.
     for (const account of plan.staffChanged ? PRODUCTION_ACCOUNTS : []) {
@@ -1067,10 +1173,11 @@ async function main() {
   const sync = process.argv.includes('--sync');
   if (sync && (explicit || process.argv.filter(a => a === '--sync').length > 1))
     throw new Error('Không kết hợp --sync với reset hoặc lặp --sync.');
-  if (sync && (args.length>2 || args.some(a=>!['--sync','--check','--backup','--restore-check','--recover-report'].includes(a))))
+  if (sync && (new Set(args).size!==args.length || args.some(a=>!['--sync','--check','--backup','--restore-check','--recover-report','--opening-offers'].includes(a)) || args.filter(a=>!['--sync','--opening-offers'].includes(a)).length>1 || (activationRequested()&&args.some(a=>['--backup','--restore-check','--recover-report'].includes(a)))))
     throw new Error('Tham số sync không hợp lệ. Không kết hợp nhiều chế độ.');
-  if (!sync && args.some(a=>a.startsWith('--check') || a.startsWith('--confirm-sync') || a.startsWith('--sync')))
+  if (!sync && args.some(a=>a.startsWith('--opening-offers') || a.startsWith('--check') || a.startsWith('--confirm-sync') || a.startsWith('--sync')))
     throw new Error('Tùy chọn kiểm tra chỉ dùng với db:sync:production.');
+  if(activationRequested()&&Date.now()>=Date.parse(openingCampaign.end+'Z')) throw new Error('Chiến dịch 28–30/12/2026 đã hết hạn; không kích hoạt lại.');
   const file = existsSync(resolve('.env')) ? readDatabaseEnv() : readDatabaseEnv(resolve('..', '..'));
   const pinned = file[DB_PROFILE_KEY] && process.env[DB_PROFILE_KEY] !== 'environment';
   if (pinned && !['production','local'].includes(file[DB_PROFILE_KEY])) throw new Error('DOPMART_DB_PROFILE trong .env không hợp lệ.');
@@ -1108,6 +1215,7 @@ async function runSetup(target: ProductionTarget, adminUrl: string | undefined, 
     console.log(`Database đích: ${target.host}:${target.port}/${dbName}`);
     console.log(exists ? 'DB trống. Nạp DDL và DML production, xuất tài khoản và chọn profile production.' :
       'DB chưa tồn tại. Tạo DB, nạp DDL và DML production, xuất tài khoản và chọn profile production.');
+    if(activationRequested()) console.log('Kích hoạt ưu đãi khai trương hợp lệ 28–30/12/2026 (giờ VN) ngay khi khởi tạo.');
   };
   const prepareInitial = async () => {
     await confirmSync(true);

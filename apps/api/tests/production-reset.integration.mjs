@@ -29,7 +29,7 @@ function copyFixture(root) {
   const cwd = join(root, 'apps/api');
   for (const dir of ['src', 'prisma', 'node_modules/@prisma']) mkdirSync(join(cwd, dir), { recursive: true });
   for (const file of ['package.json', 'tsconfig.json', 'src/security.ts', 'src/database-profile.ts', 'src/media-roots.ts', 'prisma/production-media.ts',
-    'prisma/db-setup-production.ts', 'prisma/db-switch.ts', 'prisma/profile-update.ts', 'prisma/setup-client.ts',
+    'prisma/db-setup-production.ts', 'prisma/demo-opening-offers.ts', 'prisma/db-switch.ts', 'prisma/profile-update.ts', 'prisma/setup-client.ts',
     'prisma/production-schema.ts', 'prisma/production-schema.json',
     'prisma/production-backup.ts', 'prisma/production-reconcile.ts',
     'prisma/db-smoke-check.ts', 'prisma/schema.prisma', 'prisma/ddl.sql', 'prisma/dml.production.sql']) {
@@ -376,6 +376,49 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
     assert.equal(read(report),credentials);
     assert.deepEqual(readdirSync(privateBackup),[]);
   });
+  await t.test('combo cart identity is not physical stock; real inventory drift still blocks with exact SKU',async()=>{
+    const combo=openingManifest.combos[0], id='combo:'+combo.id;
+    const hadCategory=await count(`SELECT count(*)::int n FROM "Category" WHERE id='combo'`);
+    const backupCount=dumps().length;
+    // Real helper used by cart/group/wishlist, using the private fixture DB.
+    await query(`UPDATE "Combo" SET status='active' WHERE id='${combo.id}'`);
+    const script=`const {PrismaClient}=require('@prisma/client'); const {ensureComboReference}=require('./src/combo-offers.ts');
+      (async()=>{const db=new PrismaClient({datasourceUrl:process.env.DATABASE_URL});try{await ensureComboReference(db,${JSON.stringify(id)},1)}finally{await db.$disconnect()}})().catch(e=>{console.error(e.message);process.exitCode=1});`;
+    try {
+      const invoked=spawnSync(process.execPath,['--import','tsx','-e',script],{cwd:api,env:{...env,DATABASE_URL:url(active)},encoding:'utf8',timeout:30000});
+      assert.equal(invoked.status,0,invoked.stderr);
+      assert.deepEqual(await query(`SELECT active,category,(SELECT count(*)::int FROM "Inventory" WHERE "productId"=p.id) AS inventory FROM "Product" p WHERE id='${id}'`),
+        [{active:false,category:'combo',inventory:0}]);
+      const stable=await backupState(active);
+      assert.match(checkRootSync(),/DB đã khớp/);
+      assert.match(rootCommand('db:sync:production'),/DB đã khớp/);
+      assert.deepEqual(await backupState(active),stable);
+      assert.equal(dumps().length,backupCount);
+      // Exact same code must still reject a missing inventory on a real SKU.
+      const sku='sku-07156';
+      const [inv]=await query(`SELECT * FROM "Inventory" WHERE "productId"='${sku}'`);
+      await query(`DELETE FROM "Inventory" WHERE "productId"='${sku}'`);
+      try {
+        const failure=setup(['--sync','--check'],1);
+        assert.match(failure,/holds=1, stock=1/);
+        assert.match(failure,/sku-07156.*tồn=thiếu.*giữ=thiếu.*đơn mở=0/);
+        assert.doesNotMatch(failure,new RegExp(id));
+      } finally {
+        await query(`INSERT INTO "Inventory" ("productId",quantity,"reservedQuantity","updatedAt") VALUES ('${sku}',${inv.quantity},${inv.reservedQuantity},'${inv.updatedAt.toISOString()}')`);
+      }
+      // A synthetic identity with actual stock movement is not exempt.
+      await query(`INSERT INTO "StockMovement" (id,"productId",delta,reason) VALUES ('fixture-invalid-combo-stock','${id}',1,'QA')`);
+      try {
+        const failure=setup(['--sync','--check'],1);
+        assert.match(failure,/holds=1, stock=1/);
+        assert.match(failure,new RegExp(id));
+      } finally {await query(`DELETE FROM "StockMovement" WHERE id='fixture-invalid-combo-stock'`);}
+    } finally {
+      await query(`DELETE FROM "Product" WHERE id='${id}'; UPDATE "Combo" SET status='paused' WHERE id='${combo.id}'`);
+      if(!hadCategory)await query(`DELETE FROM "Category" WHERE id='combo' AND NOT EXISTS(SELECT 1 FROM "Product" WHERE category='combo')`);
+    }
+    assert.equal(dumps().length,backupCount);
+  });
   await t.test('dry run, missing confirmation, busy DB, cancellation and backup failures never migrate',async () => {
     await query('ALTER TABLE "GroupOrder" DROP COLUMN "memberAllocationSnapshot"');
     const missing = async () => assert.equal(await count(`SELECT count(*)::int n FROM information_schema.columns
@@ -717,6 +760,41 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
     assert.deepEqual(await backupState(active),after);
   });
 
+  await t.test('explicit opening sync: activate only untouched valid offers, audit, preserve ledger, and never reactivate',async()=>{
+    const before=await backupState(active), previousOid=(await databases())[active], loginBefore=read(report), profileBefore=read(profile);
+    const [fresh,edited]=openingManifest.promotions;
+    const fixed=openingManifest.combos.find(c=>c.code==='CB-KT-NHAI-MOI-MIENG');
+    // Restore one absent voucher (no seed record) to exercise creation and activation in one run.
+    await query(`DELETE FROM "Promotion" WHERE id='${fresh.id}'; DELETE FROM "AuditLog" WHERE id='audit-opening-seed-${fresh.id}';`);
+    const initial=await backupState(active);
+    const backupCount=dumps().length;
+    // Explicit expiry check precedes connection or writes.
+    assert.match(setup(['--sync','--opening-offers'],1,'sync-opening-expired'),/đã hết hạn/);
+    const preflight=setup(['--sync','--opening-offers','--check'],0,'sync-opening-window-check');
+    assert.match(preflight,/Kích hoạt ưu đãi 28–30\/12\/2026/);
+    assert.match(preflight,new RegExp('Tạo voucher khai trương chưa bật '+fresh.code));
+    assert.deepEqual(await backupState(active),initial);
+    assert.match(setup(['--sync','--opening-offers'],0,'sync-opening-window-accept'),/Đã đồng bộ và đối soát thành công/);
+    assert.equal(dumps().length,backupCount+1);
+    const after=await backupState(active);
+    for(const table of Object.keys(before))if(!['Combo','Promotion','AuditLog'].includes(table))assert.deepEqual(after[table],initial[table],table);
+    assert.equal((await databases())[active],previousOid);
+    assert.equal(read(report),loginBefore);assert.equal(read(profile),profileBefore);
+    assert.deepEqual(await query(`SELECT active,"quantityLimit","startsAt"::text AS start,"endsAt"::text AS end FROM "Promotion" WHERE id='${fresh.id}'`),
+      [{active:true,quantityLimit:fresh.quantityLimit,start:'2026-12-27 17:00:00',end:'2026-12-30 17:00:00'}]);
+    assert.deepEqual(await query(`SELECT value,active FROM "Promotion" WHERE id='${edited.id}'`),[{value:2500,active:true}]);
+    assert.equal(await count(`SELECT count(*)::int AS n FROM "Promotion" WHERE "dailyAccountGroup"='dop-opening-3day' AND active AND "quantityLimit"=10`),3);
+    assert.deepEqual(await query(`SELECT status,"comboPrice","startDate"::text AS start,"endDate"::text AS end FROM "Combo" WHERE id='${fixed.id}'`),
+      [{status:'active',comboPrice:28000,start:'2026-12-27 17:00:00',end:'2026-12-30 17:00:00'}]);
+    assert.match(setup(['--sync','--opening-offers'],0,'sync-opening-window-accept'),/DB đã khớp/);
+    assert.deepEqual(await backupState(active),after);
+    assert.equal(dumps().length,backupCount+1);
+    // Admin pauses after activation; even a subsequent explicit sync leaves it paused.
+    await query(`UPDATE "Combo" SET status='paused',"startDate"=NULL,"endDate"=NULL WHERE id='${fixed.id}'`);
+    assert.match(setup(['--sync','--opening-offers'],0,'sync-opening-window-accept'),/DB đã khớp/);
+    assert.equal(await count(`SELECT count(*)::int n FROM "Combo" WHERE id='${fixed.id}' AND status='paused'`),1);
+  });
+
   await t.test('inconclusive probe retains both DBs and both sets of credentials for recovery', async () => {
     const first = await databases();
     const previous = read(report);
@@ -736,4 +814,24 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
     await checkLogins(active, join(root, staged[0]));
     await checkLogins(added[0], report);
   });
+  await t.test('fresh explicit opening sync uses existing bootstrap and activates 5+5',async()=>{
+    // This cluster is private and created by this test. Rename, do not discard,
+    // the previous fixture database to exercise the missing-DB entry point.
+    await server.query(`ALTER DATABASE "${active}" RENAME TO "fixture_before_opening"`);
+    const offersCheck=setup(['--sync','--opening-offers','--check'],0,'sync-opening-window-check');
+    assert.match(offersCheck,/DB chưa tồn tại/);
+    assert.match(offersCheck,/Kích hoạt ưu đãi khai trương hợp lệ/);
+    assert.match(setup(['--sync','--opening-offers'],0,'sync-opening-window-accept'),/production DB đã sẵn sàng/);
+    await baseline();
+    const row=(await query(`SELECT
+      (SELECT count(*)::int FROM "Combo" WHERE status='active' AND "startDate"='2026-12-27 17:00:00' AND "endDate"='2026-12-30 17:00:00') AS combos,
+      (SELECT count(*)::int FROM "Promotion" WHERE active AND "startsAt"='2026-12-27 17:00:00' AND "endsAt"='2026-12-30 17:00:00') AS vouchers,
+      (SELECT count(*)::int FROM "AuditLog" WHERE action LIKE 'OPENING_OFFER_ACTIVATED:%') AS markers`))[0];
+    assert.deepEqual(row,{combos:5,vouchers:5,markers:10});
+    assert.match(setup(['--sync','--opening-offers'],0,'sync-opening-window-accept'),/DB đã khớp/);
+    // Verify the actual root npm alias, including forwarding --check.
+    if(Date.now()<Date.parse('2026-12-30T17:00:00Z'))
+      assert.match(rootCommand('db:sync:production:opening-offers','--','--check'),/DB đã khớp/);
+  });
+
 });

@@ -1,11 +1,12 @@
 # DOP Mart · Chạy trên Windows
 
-Mở Terminal trong VS Code ở thư mục gốc. **Chọn một việc. Không chạy lần lượt cả ba lệnh.**
+Mở Terminal trong VS Code ở thư mục gốc. **Chọn một việc. Không chạy lần lượt các lệnh.**
 
 | Cần làm gì? | Lệnh |
 |---|---|
 | Mở API, Admin và Storefront trên máy phát triển đã cài đặt | `npm run dev` |
 | Khởi tạo DB cửa hàng mới hoặc nâng cấp, giữ dữ liệu | `npm run db:sync:production` |
+| Nâng cấp và bật ưu đãi khai trương 28–30/12/2026 (giờ VN) | `npm run db:sync:production:opening-offers` |
 | Dựng lại dữ liệu demo, chấp nhận xóa DB demo trong schema public | `npm run db:setup` |
 
 Chỉ đổi giao diện thì không cần chạy lệnh DB. Máy mới xem [thiết lập Windows](../SETUP_AND_TEST_GUIDE.md). Nếu cần thêm V43, thay lệnh dev bằng `npm run dev:all:v43`. Nếu chưa chắc API đang dùng DB nào, xem `npm run db:status` trước khi mở ứng dụng.
@@ -20,7 +21,9 @@ Chỉ đổi giao diện thì không cần chạy lệnh DB. Máy mới xem [thi
 3. Khi đúng đích và đã duyệt thay đổi, nhập chính xác **`SYNC dopmart-production`**. Với DB chưa có hoặc trống, lệnh khởi tạo từ `ddl.sql` + `dml.production.sql` trong một giao dịch, đối soát baseline, xuất tài khoản và chọn profile production. Với DB đã khởi tạo đúng marker, chương trình kiểm tra lại dữ liệu, tạo và kiểm tra backup, nâng cấp rồi đối soát trong cùng giao dịch trước COMMIT. Không cần chạy thêm lệnh seed, SQL tay hoặc preflight riêng.
 4. Khi báo thành công, lưu bản sao archive cùng checksum sang nơi bảo mật độc lập. Kiểm tra profile API, mở lại các dịch vụ cùng phiên bản, kiểm tra đăng nhập, đơn, tồn và thẻ. Nếu đang dùng bản build, triển khai bản build đã kiểm thử.
 
-**Nếu gặp lỗi, dừng tại đó.** Không thử lệnh reset. Giữ log đã che bí mật, đường dẫn backup và file tài khoản. Trường hợp thiếu cột lẻ, sai định nghĩa index hoặc lệch tồn, cần kiểm tra nguồn dữ liệu trước khi chạy tiếp.
+**Ưu đãi khai trương:** chọn lệnh `npm run db:sync:production:opening-offers` **thay cho** sync mặc định nếu muốn tạo và bật ưu đãi ngay trong cùng giao dịch. Có thể chạy trước với `-- --check` để chỉ xem kế hoạch. Lệnh giữ 5 voucher và 5 combo từ manifest; chỉ bật những bản nháp gốc, đủ SKU/quy cách/tồn khả dụng, giữ bản đã sửa/xóa/tắt sau lần kích hoạt. Ba mã theo tài khoản/ngày có hạn mức 10 lượt/mã, dùng chung một mã/ngày, từ 00:00 28/12 tới trước 00:00 31/12 (giờ VN). Mã và combo thiếu điều kiện được báo bỏ qua; không tạo sản phẩm/tồn kho giả. Hết hạn không chạy lại được. Sync thông thường chỉ tạo bản nháp chưa bật; không cần lệnh SQL riêng. Local/test đã có `npm run db:setup -- --opening-offers` không reset.
+
+**Nếu gặp lỗi, dừng tại đó.** Không thử lệnh reset. Với `Lệch đối soát: holds=…/stock=…`, chạy `npm run db:sync:production -- --check` để xem SKU, tồn, tổng sổ kho, lượng giữ và đơn mở theo đơn vị cơ sở (tối đa 20 SKU). Combo là cấu hình bán, không có tồn kho riêng: bản ghi Product ẩn chỉ tham chiếu giỏ/yêu thích/nhóm được loại khỏi đối soát vật lý khi không có Inventory, đơn, phiếu nhập, quy cách, thành phần hoặc biến động kho. Không tự tạo tồn kho hay đặt lượng giữ về 0 để bỏ lỗi. Giữ log đã che bí mật, đường dẫn backup và file tài khoản. Trường hợp thiếu cột lẻ, sai định nghĩa index hoặc lệch tồn, cần kiểm tra nguồn dữ liệu trước khi chạy tiếp.
 
 <details>
 <summary>Phạm vi tự động và các trường hợp bị chặn</summary>

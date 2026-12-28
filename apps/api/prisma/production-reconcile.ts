@@ -1,7 +1,7 @@
 import type { Client } from 'pg';
 
 // Aggregate by sale snapshot and fulfillment. A cancelled seller can share an open order.
-const commerce = `WITH lines AS (
+const stockCtes = `WITH lines AS (
  SELECT l.*,coalesce(s.status,o.status) AS effective, s."orderId" AS part_parent, o.id AS parent_id
  FROM public."OrderItem" l LEFT JOIN public."Order" o ON o.id=l."orderId" LEFT JOIN public."SellerOrder" s ON s.id=l."sellerOrderId"
 ), held AS (
@@ -13,7 +13,21 @@ const commerce = `WITH lines AS (
  SELECT p.id,i."productId",i.quantity,i."reservedQuantity",coalesce(m.qty,0) booked,coalesce(h.qty,0) held
  FROM public."Product" p FULL JOIN public."Inventory" i ON p.id=i."productId"
  LEFT JOIN moved m ON m."productId"=p.id LEFT JOIN held h ON h."productId"=p.id
-), receipt AS (
+ -- ensureComboReference creates an inactive Product identity only for Cart,
+ -- Wishlist and GroupOrderItem. OrderItem/Inventory refer to physical SKUs.
+ -- Exclude ONLY the exact non-stock reference shape; any inventory/ledger,
+ -- receipt, sale unit, component or order-line evidence must still be checked.
+ WHERE NOT coalesce(p.id LIKE 'combo:%' AND length(p.id)>6 AND p.category='combo'
+   AND NOT p.active AND p."partnerStoreId" IS NULL AND i."productId" IS NULL
+   AND NOT EXISTS(SELECT 1 FROM public."StockMovement" x WHERE x."productId"=p.id)
+   AND NOT EXISTS(SELECT 1 FROM public."OrderItem" x WHERE x."productId"=p.id)
+   AND NOT EXISTS(SELECT 1 FROM public."StockReceiptItem" x WHERE x."productId"=p.id)
+   AND NOT EXISTS(SELECT 1 FROM public."ProductUnit" x WHERE x."productId"=p.id)
+   AND NOT EXISTS(SELECT 1 FROM public."ComboItem" x WHERE x."productId"=p.id),false)
+)`;
+const stockMismatch = 'id IS NULL OR "productId" IS NULL OR quantity<0 OR "reservedQuantity" NOT BETWEEN 0 AND quantity OR quantity<>booked';
+const holdMismatch = 'held IS DISTINCT FROM "reservedQuantity"';
+const commerce = `${stockCtes}, receipt AS (
  SELECT r.id,l."productId",l.quantity::numeric*l.multiplier AS qty FROM public."StockReceipt" r
  JOIN public."StockReceiptItem" l ON l."receiptId"=r.id WHERE r.status='CONFIRMED'
 ), posted AS (
@@ -29,8 +43,8 @@ const commerce = `WITH lines AS (
  SELECT "orderId",sum(quantity::numeric*"unitPrice") value FROM lines GROUP BY 1
 ), errors(k,n) AS (
  SELECT 'units',count(*) FROM public."ProductUnit" WHERE price<0 OR multiplier<=0
- UNION ALL SELECT 'stock',count(*) FROM stock WHERE id IS NULL OR "productId" IS NULL OR quantity<0 OR "reservedQuantity" NOT BETWEEN 0 AND quantity OR quantity<>booked
- UNION ALL SELECT 'holds',count(*) FROM stock WHERE held IS DISTINCT FROM "reservedQuantity"
+ UNION ALL SELECT 'stock',count(*) FROM stock WHERE ${stockMismatch}
+ UNION ALL SELECT 'holds',count(*) FROM stock WHERE ${holdMismatch}
  UNION ALL SELECT 'receipts',count(*) FROM receipt r FULL JOIN posted p USING(id,"productId") WHERE r.qty IS DISTINCT FROM p.qty OR r.qty<=0
  UNION ALL SELECT 'line_links',count(*) FROM lines l LEFT JOIN parts p ON p."orderId"=l."orderId"
  WHERE parent_id IS NULL OR "unitMultiplier"<=0 OR quantity<=0 OR ("sellerOrderId" IS NOT NULL AND part_parent IS DISTINCT FROM parent_id)
@@ -45,6 +59,12 @@ const commerce = `WITH lines AS (
  OR s.status NOT IN ('pending','confirmed','shipping','completed','cancelled')
 )
 SELECT k,n FROM errors WHERE n<>0 ORDER BY k`;
+
+const inventoryDetails = `${stockCtes}
+SELECT coalesce(id,"productId") sku, quantity, booked, "reservedQuantity" reserved, held,
+ coalesce(${stockMismatch},false) stock_error, ${holdMismatch} holds_error
+FROM stock WHERE (${stockMismatch}) OR (${holdMismatch})
+ORDER BY sku LIMIT 20`;
 
 const prepaid = `WITH ledger AS (
  SELECT "cardId",sum(amount) net,count(*) FILTER(WHERE kind='ISSUE') issued,
@@ -102,7 +122,14 @@ export async function reconcile(db: Client, cards: 'current' | 'legacy' | 'absen
   if (cards !== 'absent') errors.push(...(await db.query(prepaid, [cards === 'current'])).rows);
   if (costAdjustments === 'current') errors.push(...(await db.query(adjustments)).rows);
   if (errors.length) {
-    throw new Error('Lệch đối soát: ' + errors.map((r) => r.k + '=' + r.n).join(', '));
+    let message='Lệch đối soát: ' + errors.map((r) => r.k + '=' + r.n).join(', ');
+    if(errors.some(r=>r.k==='stock'||r.k==='holds')) {
+      const {rows}=await db.query(inventoryDetails);
+      const value=(n:unknown)=>n==null?'thiếu':String(n);
+      message+='\nSKU lệch (tối đa 20; số lượng quy đổi về đơn vị cơ sở):\n'+rows.map(r=>
+        `- ${JSON.stringify(r.sku)}: tồn=${value(r.quantity)}, sổ kho=${value(r.booked)}, giữ=${value(r.reserved)}, đơn mở=${value(r.held)} [${[r.stock_error?'stock':'',r.holds_error?'holds':''].filter(Boolean).join(',')}]`).join('\n');
+    }
+    throw new Error(message);
   }
 }
 
