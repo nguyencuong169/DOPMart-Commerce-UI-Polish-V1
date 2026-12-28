@@ -525,44 +525,44 @@ function changeMode(register = !isReg.value) {
               />
               <div class="v1-store-window-glare" aria-hidden="true"></div>
             </div>
-            <div class="v1-showcase-grid" aria-label="Tiện ích DOP Mart">
-              <div class="v1-showcase-pill">
+            <ul class="v1-showcase-grid" aria-label="Tiện ích DOP Mart" role="list">
+              <li class="v1-showcase-pill">
                 <span class="v1-showcase-icon"
-                  ><ShoppingBasket :size="16" aria-hidden="true"
+                  ><ShoppingBasket :size="22" aria-hidden="true"
                 /></span>
                 <div>
-                  <strong>Kho ăn vặt phong phú</strong>
+                  <strong>Đủ món cho giờ nghỉ</strong>
                   <small>Snack, mì, nước lạnh & combo</small>
                 </div>
-              </div>
-              <div class="v1-showcase-pill">
+              </li>
+              <li class="v1-showcase-pill">
                 <span class="v1-showcase-icon"
-                  ><UsersRound :size="16" aria-hidden="true"
+                  ><UsersRound :size="22" aria-hidden="true"
                 /></span>
                 <div>
-                  <strong>Đặt nhóm giao tận bàn</strong>
-                  <small>Gom đơn nhanh, miễn phí nội bộ</small>
+                  <strong>Đặt nhóm, giao tận bàn</strong>
+                  <small>Gom đơn · Miễn phí nội bộ</small>
                 </div>
-              </div>
-              <div class="v1-showcase-pill">
+              </li>
+              <li class="v1-showcase-pill">
                 <span class="v1-showcase-icon"
-                  ><Store :size="16" aria-hidden="true"
+                  ><Store :size="22" aria-hidden="true"
                 /></span>
                 <div>
                   <strong>DOP Community</strong>
                   <small>Gian hàng liên kết & rao vặt</small>
                 </div>
-              </div>
-              <div class="v1-showcase-pill">
+              </li>
+              <li class="v1-showcase-pill">
                 <span class="v1-showcase-icon"
-                  ><Sparkles :size="16" aria-hidden="true"
+                  ><Sparkles :size="22" aria-hidden="true"
                 /></span>
                 <div>
                   <strong>Tiện ích thông minh</strong>
-                  <small>Theo dõi đơn, ưu đãi & thông báo</small>
+                  <small>Đơn hàng, ưu đãi & thông báo</small>
                 </div>
-              </div>
-            </div>
+              </li>
+            </ul>
           </div>
           <div v-else class="login-intro">
             <p class="section-kicker">DOP Mart · Dành cho văn phòng</p>
@@ -625,11 +625,15 @@ function changeMode(register = !isReg.value) {
                 </h1>
                 <p class="login-description">
                   {{
-                    redirectPath
-                      ? "Đăng nhập để tiếp tục trải nghiệm DOP Mart."
-                      : isReg
-                        ? "Tham gia DOP Mart ngay hôm nay."
-                        : "Chào mừng trở lại DOP Mart!"
+                    prepaidLogin
+                      ? "Sau khi đăng nhập, bạn sẽ quay lại trang thẻ trả trước."
+                      : voucherLogin
+                        ? "Đăng nhập để lưu mã ưu đãi."
+                        : redirectPath
+                          ? "Đăng nhập để tiếp tục trải nghiệm DOP Mart."
+                          : isReg
+                            ? "Tham gia DOP Mart ngay hôm nay."
+                            : "Chào mừng trở lại DOP Mart!"
                   }}
                 </p>
                 <div class="v1-login-fields">

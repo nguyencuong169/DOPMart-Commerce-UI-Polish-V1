@@ -161,6 +161,20 @@ test('V1 login and registration keep the same form and CTA geometry when switchi
     });
     await expect(form).toBeVisible();
     const first=await size();
+    const benefits=page.getByRole('list',{name:'Tiện ích DOP Mart'});
+    if(width>=960){
+      await expect(benefits).toBeVisible();
+      await expect(benefits.getByRole('listitem')).toHaveCount(4);
+      const bounds=await benefits.evaluate(el=>{
+        const items=[...el.children].map(child=>child.getBoundingClientRect());
+        const frame=document.querySelector('.v1-store-window-frame')!.getBoundingClientRect();
+        const rail=el.getBoundingClientRect();
+        return {gap:rail.top-frame.bottom, fits:items.every(item=>item.left>=rail.left-1&&item.right<=rail.right+1&&item.bottom<=rail.bottom+1), columns:items[0].top===items[1].top&&items[2].top===items[3].top&&items[2].top>items[0].top};
+      });
+      expect(bounds.fits&&bounds.columns).toBe(true);
+      expect(bounds.gap).toBeGreaterThanOrEqual(12);
+      expect(bounds.gap).toBeLessThanOrEqual(32);
+    }else await expect(benefits).toBeHidden();
     if(width<768){
       const header=(await page.locator('.commerce-header').boundingBox())!;
       const dock=(await page.locator('.mobile-bnav').boundingBox())!;
@@ -258,7 +272,7 @@ test('V1 rejected sign-in stays on form and a successful retry rejects an extern
   await form.locator('#auth-contact').fill('fixture@example.test');
   await form.locator('#auth-pass').fill('incorrect-password');
   await form.getByRole('button',{name:'Đăng nhập',exact:true}).click();
-  await expect(form.getByRole('alert')).toContainText('Không thể đăng nhập');
+  await expect(form.getByRole('alert')).toContainText('Email hoặc mật khẩu không chính xác');
   await expect(page).toHaveURL(/\/login\?/);
   expect(await page.evaluate(()=>localStorage.getItem('dop_customer_access_token'))).toBeNull();
   await form.locator('#auth-pass').fill('valid-fixture-password');
