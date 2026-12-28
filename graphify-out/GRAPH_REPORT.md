@@ -1,9 +1,9 @@
-# Graph Report - dop-next-graph-work  (2026-12-28)
+# Graph Report - DOP Mart  (2026-12-28)
 
 ## Corpus Check
-- 1353 files · ~1,247,166 words
+- 1353 files · ~1,247,286 words
 - Verdict: corpus is large enough that graph structure adds value.
-- Unclassified: 104 file(s) not represented in the graph (top: .csv 39, .woff2 39, (none) 8)
+- Unclassified: 103 file(s) not represented in the graph (top: .csv 39, .woff2 39, (none) 7)
 
 ## Summary
 - 13286 nodes · 29054 edges · 412 communities (344 shown, 68 thin omitted)
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `8dc6e6a3`
+- Built from commit: `7b5437b7`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -421,8 +421,8 @@
   .ui-craft/brief.md → apps/admin/src/composables/useHeaderActions.ts
 - `AdminShell action and period controls` --references--> `provideHeaderActions()`  [INFERRED]
   .ui-craft/brief.md → apps/admin/src/composables/useHeaderActions.ts
-- `load()` --indirect_call--> `session()`  [INFERRED]
-  apps/storefront/src/components/common/NotificationPreferences.vue → prototypes/storefront-v43/tests/ui/product-purchase-parity.cjs
+- `manage()` --calls--> `update()`  [INFERRED]
+  prototypes/storefront-v43/src/pages/PrepaidPage.vue → apps/pack-retail-directive.ts
 
 ## Import Cycles
 - 2-file cycle: `apps/storefront/src/services/customer.ts -> apps/storefront/src/stores/auth.ts -> apps/storefront/src/services/customer.ts`
@@ -1813,7 +1813,7 @@ Cohesion: 0.50
 Nodes (4): base(), combo(), products, promotions
 
 ## Knowledge Gaps
-- **14 isolated node(s):** `RFC-4122`, `DOP_GROUP_CART_API`, `DOP_GROUP_CART_FIXTURE`, `DOP_GROUP_PARITY_FIXTURE`, `DOP_PREPAID_API` (+9 more)
+- **14 isolated node(s):** `DOPMART_DB_PROFILE`, `DOP_GROUP_PARITY_FIXTURE`, `DOP_QA_ORDER_WORKLIST`, `DOP_SELLER_CHECKOUT_FIXTURE`, `DOP_PREPAID_FIXTURE` (+9 more)
   These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 6075 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
 - **68 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
@@ -1821,15 +1821,15 @@ Nodes (4): base(), combo(), products, promotions
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `document()` connect `prepaid-cards.spec.ts` to `index-aiVaTCEW.js`, `ref_vue`, `storefront-documents.ts`?**
-  _High betweenness centrality (0.079) - this node is a cross-community bridge._
+  _High betweenness centrality (0.089) - this node is a cross-community bridge._
 - **Are the 13 inferred relationships involving `startStorefront()` (e.g. with `addedToCart()` and `adSessionChanged()`) actually correct?**
   _`startStorefront()` has 13 INFERRED edges - model-reasoned connections that need verification._
-- **What connects `RFC-4122`, `DOP_GROUP_CART_API`, `DOP_GROUP_CART_FIXTURE` to the rest of the system?**
+- **What connects `DOPMART_DB_PROFILE`, `DOP_GROUP_PARITY_FIXTURE`, `DOP_QA_ORDER_WORKLIST` to the rest of the system?**
   _14 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `index-aiVaTCEW.js` be split into smaller, more focused modules?**
   _Cohesion score 0.011523596780484346 - nodes in this community are weakly interconnected._
 - **Why does `startStorefront()` connect `startStorefront` to `ProductDetailTemplate.vue`, `controller.js`, `itemFor`, `common/NotificationInbox.vue`, `storefront/src/services/classifieds.ts`, `productTheme.ts`, `shelfNavigation.ts`, `storefront-v43/src/App.vue`, `animate`, `storefront-v43/src/components/ProductCard.vue`, `render`, `nativeCommerce.js`, `storefront-v43/src/main.ts`, `createClassifiedsApi`, `classifiedImages.ts`, `createNativeCommerce`, `domain/catalog.ts`?**
-  _High betweenness centrality (0.022) - this node is a cross-community bridge._
+  _High betweenness centrality (0.029) - this node is a cross-community bridge._
 - **Are the 11 inferred relationships involving `createNativeCommerce()` (e.g. with `authenticate()` and `buyNow()`) actually correct?**
   _`createNativeCommerce()` has 11 INFERRED edges - model-reasoned connections that need verification._
 - **Should `CheckoutPage-m46QRk39.js` be split into smaller, more focused modules?**

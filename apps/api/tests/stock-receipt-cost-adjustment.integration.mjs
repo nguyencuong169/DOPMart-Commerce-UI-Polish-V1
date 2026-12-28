@@ -146,6 +146,14 @@ try {
  p=body(13000);v=await preview(p);const newer=await buy(1);await patch(p,v,409);
  v=await preview(p);assert.equal(v.items[0].soldQuantity,43);r=await patch(p,v);
  if(!opening) {
+  // The correction puts the original 30 cans below cost. Freight is not profit.
+  const lossReport=await report(),loss=lossReport.rows.find(o=>o.id===old);
+  assert.equal(loss.cogs,30*13000);
+  assert.equal(loss.grossProfit,loss.netMerchandiseRevenue-loss.cogs);
+  assert.ok(loss.grossProfit<0);
+  assert.equal((await dashboard()).completedOrderNetProfit,
+    lossReport.summary.completedOrderNetMerchandiseRevenue-lossReport.summary.completedOrderCogs);
+  console.log('PASS corrected sale below cost, gross profit='+loss.grossProfit);
   await buy(29);await buy(28);assert.equal((await state()).quantity,0);
   p=body(12500);v=await preview(p);assert.equal(v.eligible,true);assert.equal(v.items[0].soldQuantity,100);assert.equal(v.items[0].inventoryDelta,'0');
   r=await patch(p,v);assert.equal((await state()).quantity,0);
@@ -206,6 +214,20 @@ try {
  console.log('PASS combo component cost correction + immutable offer and order');
  assert.deepEqual(await item(old),oldItem);assert.deepEqual(await item(fresh),freshItem);
  assert.ok(newer);
+ // Sell with an unknown cost, leaving all earlier sale snapshots intact.
+ await query('update "Product" set "costKnown"=false where id=$1',[id]);
+ const unknown=await buy(1),incomplete=await report();
+ assert.equal((await item(unknown)).unitCostAtSale,null);
+ const missing=incomplete.rows.find(o=>o.id===unknown);
+ assert.equal(missing.cogs,null);assert.equal(missing.grossProfit,null);
+ for(const summary of [incomplete.summary,await dashboard()]){
+  assert.equal(summary.completedOrderCostComplete,false);
+  assert.equal(summary.completedOrderCogs,null);
+  assert.equal(summary.completedOrderNetProfit,null);
+  assert.equal(summary.completedOrderNetMerchandiseRevenue,
+    revenue.summary.completedOrderNetMerchandiseRevenue+missing.netMerchandiseRevenue);
+ }
+ console.log('PASS missing cost preserves revenue and leaves COGS and profit unknown');
  console.log('PASS invoice correction: preview, holds/stale guards, original snapshots, report/CSV, multi-unit, repeated adjustment, current-only, audit, later receipt guard, opening='+opening);
  }
 } finally {await db.end();}

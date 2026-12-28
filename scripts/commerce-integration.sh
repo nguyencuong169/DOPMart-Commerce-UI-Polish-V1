@@ -22,7 +22,8 @@ stop_api() {
   fi
 }
 trap stop_api EXIT
-for suite in admin-order-worklist stock-receipt-pricing pack prepaid-issuance prepaid-checkout combo-prepaid seller-checkout voucher-lifecycle group-member-tracking group-cart-create group-cancel rate-limit product-image-lifecycle; do
+for suite in admin-order-worklist stock-receipt-pricing pack stock-receipt-cost-adjustment:{0,50} \
+  prepaid-issuance prepaid-checkout combo-prepaid seller-checkout voucher-lifecycle group-member-tracking group-cart-create group-cancel rate-limit product-image-lifecycle; do
   echo "Running $suite"
   node dist/prisma/db-setup.js
   report=../../TEST_LOGIN_ACCOUNTS.generated.md
@@ -31,9 +32,18 @@ for suite in admin-order-worklist stock-receipt-pricing pack prepaid-issuance pr
   [[ -n "$ADMIN_EMAIL" && -n "$ADMIN_PASSWORD" ]]
   export ADMIN_EMAIL ADMIN_PASSWORD DOP_QA_STAFF_EMAIL="$ADMIN_EMAIL" DOP_QA_STAFF_PASSWORD="$ADMIN_PASSWORD"
   export DOP_QA_PACK_DEFAULT=0
+  unset OPENING DOP_RECEIPT_UI_FIXTURE DOP_QA_WAREHOUSE_PASSWORD
   if [[ "$suite" == pack ]]; then
     suite=stock-receipt-pricing
     export DOP_QA_PACK_DEFAULT=1
+  elif [[ "$suite" == stock-receipt-cost-adjustment:* ]]; then
+    export OPENING="${suite##*:}"
+    suite=stock-receipt-cost-adjustment
+  fi
+  if [[ "$suite" == stock-receipt-* ]]; then
+    DOP_QA_WAREHOUSE_PASSWORD=$(awk -F'`' '/^\| WAREHOUSE_STAFF \|/{print $4; exit}' "$report")
+    [[ -n "$DOP_QA_WAREHOUSE_PASSWORD" ]]
+    export DOP_QA_WAREHOUSE_PASSWORD
   fi
   if [[ "$suite" == product-image-lifecycle ]]; then
     image_root=$(mktemp -d /tmp/dopmart-image-qa.XXXXXX)
