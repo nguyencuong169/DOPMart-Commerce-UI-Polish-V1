@@ -1,3 +1,4 @@
+import { applyCartRebuy, readRebuyRequest } from './cart-rebuy';
 import { availableWalletCount, partnerVoucherCatalog, partnerVoucherCards, partnerWalletInclude } from './partner-voucher-catalog';
 import { guestExpiryMinutes } from './guest-expiry-policy';
 import { releaseReservedInventory, restoreOrderComboQuota } from './order-stock-release';
@@ -758,6 +759,24 @@ export class CommerceController {
       };
     });
   }
+  @Post("cart/rebuy") async rebuy(@Headers("authorization") h:string,@Body() b:unknown){
+    const customerId=await this.customer(h),request=readRebuyRequest(b);
+    for(let i=0;i<4;i++){
+      try{
+        const result=await this.db.$transaction(async tx=>{
+          const result=await applyCartRebuy(tx,customerId,request);
+          if(result.groupId&&!result.replayed)await this.planGroupOrder(tx,result.groupId);
+          return result;
+        },{isolationLevel:'Serializable'});
+        if(result.groupId&&!result.replayed)invalidateGroup(result.groupId);
+        return result;
+      }catch(error){
+        const code=(error as {code?:string})?.code;
+        if(code!=='P2034'&&code!=='P2002')throw error;
+        if(i===3)throw new ConflictException({code:'REBUY_BUSY',message:'Giỏ vừa thay đổi. Kiểm tra lại trước khi mua lại.'});
+      }
+    }
+  }
   @Put("cart/:id") async set(
     @Headers("authorization") h: string,
     @Param("id") productId: string,
@@ -766,51 +785,71 @@ export class CommerceController {
     const customerId = await this.customer(h),
       quantity = int(b?.quantity, 0, 99);
     const unitId = typeof b?.unitId === "string" ? b.unitId.trim() : "";
-    if (!quantity) {
-      await this.db.cartItem.deleteMany({ where: { customerId, productId, unitId } });
-      return { ok: true };
-    }
-    if (managedComboId(productId) !== null && (unitId || (b.unitId !== undefined && typeof b.unitId !== "string")))
-      throw new BadRequestException("Combo does not accept a sale unit");
-    const isCombo = await ensureComboReference(this.db, productId, quantity);
-    if (!isCombo) {
-      const prod = await this.db.product.findFirst({
-        where: { id: productId, active: true, category: { not: "combo" } },
-        include: { partnerStore: true, inventory: true, units: true },
-      });
-      if (!prod) throw new NotFoundException();
-      if (prod.partnerStore && !partnerStoreIsOpen(prod.partnerStore)) {
-        throw storeClosed();
-      }
-      if (unitId) {
-        const unit = await this.db.productUnit.findFirst({
-          where: { id: unitId, productId },
-          select: { id: true },
-        });
-        if (!unit) throw new BadRequestException("Invalid product unit");
-      }
-      // Raising a line past what is on the shelf is refused here; lowering one never is, so a line
-      // that outgrew stock after a sale can still be trimmed. Checkout re-checks stock regardless.
-      const saleUnit = resolveSaleUnit(prod, unitId);
-      const inCart = (await this.db.cartItem.findUnique({
-        where: { customerId_productId_unitId: { customerId, productId, unitId } },
-        select: { quantity: true },
-      }))?.quantity ?? 0;
-      if (saleUnit && quantity > inCart) {
-        const onShelf = Math.max(0, (prod.inventory?.quantity ?? 0) - (prod.inventory?.reservedQuantity ?? 0));
-        const room = Math.floor(onShelf / saleUnit.multiplier);
-        if (quantity > room)
-          throw new ConflictException({
-            code: "INSUFFICIENT_STOCK",
-            message: room > 0 ? `Chỉ còn ${room} ${saleUnit.name || "sản phẩm"} trong kho.` : "Sản phẩm đã hết hàng.",
+    const expected = b?.expectedQuantity===undefined ? undefined : int(b.expectedQuantity,0,99);
+    try {
+      return await this.db.$transaction(async db => {
+        const previous=await db.cartItem.findUnique({where:{customerId_productId_unitId:{customerId,productId,unitId}},select:{quantity:true}});
+        if(expected!==undefined&&expected!==(previous?.quantity??0))
+          throw new ConflictException({code:'CART_CHANGED',message:'Giỏ hàng vừa thay đổi. Hãy kiểm tra số lượng mới.'});
+        if (!quantity) {
+          await db.cartItem.deleteMany({ where: { customerId, productId, unitId } });
+          return { ok: true };
+        }
+        if (managedComboId(productId) !== null && (unitId || (b.unitId !== undefined && typeof b.unitId !== "string")))
+          throw new BadRequestException("Combo does not accept a sale unit");
+        const isCombo = await ensureComboReference(db, productId, quantity);
+        if (!isCombo) {
+          const prod = await db.product.findFirst({
+            where: { id: productId, active: true, category: { not: "combo" } },
+            include: { partnerStore: true, inventory: true, units: true },
           });
-      }
+          if (!prod) throw new NotFoundException();
+          if (prod.partnerStore && !partnerStoreIsOpen(prod.partnerStore)) {
+            throw storeClosed();
+          }
+          if (unitId) {
+            const unit = await db.productUnit.findFirst({
+              where: { id: unitId, productId },
+              select: { id: true },
+            });
+            if (!unit) throw new BadRequestException("Invalid product unit");
+          }
+          // Raising a line past what is on the shelf is refused here; lowering one never is, so a line
+          // that outgrew stock after a sale can still be trimmed. Checkout re-checks stock regardless.
+          const saleUnit = resolveSaleUnit(prod, unitId);
+          const inCart = previous?.quantity ?? 0;
+          if(expected!==undefined&&saleUnit&&saleUnit.id===resolveSaleUnit(prod)?.id&&saleUnit.id){
+            const aliases=await db.cartItem.findMany({where:{customerId,productId,unitId:{in:['',saleUnit.id]}}});
+            const merged=quantity+aliases.filter(row=>row.unitId!==unitId).reduce((n,row)=>n+row.quantity,0);
+            const room=Math.floor(Math.max(0,(prod.inventory?.quantity??0)-(prod.inventory?.reservedQuantity??0))/saleUnit.multiplier);
+            if(quantity>inCart&&(merged>99||merged>room))
+              throw new ConflictException({code:'INSUFFICIENT_STOCK',message:'Không đủ tồn kho hoặc vượt giới hạn 99 sản phẩm cùng quy cách.'});
+            if(unitId!==saleUnit.id||aliases.some(row=>row.unitId!==unitId)){
+              await db.cartItem.deleteMany({where:{customerId,productId,unitId:''}});
+              return db.cartItem.upsert({where:{customerId_productId_unitId:{customerId,productId,unitId:saleUnit.id}},
+                create:{customerId,productId,unitId:saleUnit.id,quantity:merged},update:{quantity:merged}});
+            }
+          }
+          if (saleUnit && quantity > inCart) {
+            const onShelf = Math.max(0, (prod.inventory?.quantity ?? 0) - (prod.inventory?.reservedQuantity ?? 0));
+            const room = Math.floor(onShelf / saleUnit.multiplier);
+            if (quantity > room)
+              throw new ConflictException({
+                code: "INSUFFICIENT_STOCK",
+                message: room > 0 ? `Chỉ còn ${room} ${saleUnit.name || "sản phẩm"} trong kho.` : "Sản phẩm đã hết hàng.",
+              });
+          }
+        }
+        return db.cartItem.upsert({
+          where: { customerId_productId_unitId: { customerId, productId, unitId } },
+          create: { customerId, productId, unitId, quantity },
+          update: { quantity },
+        });
+      },{isolationLevel:'Serializable'});
+    } catch (error) {
+      if((error as {code?:string})?.code==='P2034')throw new ConflictException({code:'CART_CHANGED',message:'Giỏ hàng vừa thay đổi. Hãy kiểm tra số lượng mới.'});
+      throw error;
     }
-    return this.db.cartItem.upsert({
-      where: { customerId_productId_unitId: { customerId, productId, unitId } },
-      create: { customerId, productId, unitId, quantity },
-      update: { quantity },
-    });
   }
   /** Quote and checkout share a single server-authoritative price, selection and stock plan.
    * Legacy comboIds requests are still supported and counted as one set per occurrence. */

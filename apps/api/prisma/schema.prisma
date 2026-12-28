@@ -93,6 +93,7 @@ model Customer {
   passwordHash String?
   sessions CustomerSession[]
   cart CartItem[]
+  cartRebuys CartRebuy[]
   orders Order[]
   addresses CustomerAddress[]
   wishlist WishlistItem[]
@@ -401,6 +402,16 @@ model CartItem {
  product Product @relation(fields: [productId], references: [id])
  @@id([customerId, productId, unitId])
  @@index([productId])
+}
+
+// A completed batch addition is replayable even after a later cart edit or checkout.
+model CartRebuy {
+ customerId String
+ requestId String
+ requestHash String
+ createdAt DateTime @default(now())
+ customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+ @@id([customerId, requestId])
 }
 
 model ProductUnit {

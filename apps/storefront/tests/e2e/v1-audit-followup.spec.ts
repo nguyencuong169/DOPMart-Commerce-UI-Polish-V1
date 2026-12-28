@@ -122,8 +122,8 @@ test('V1 pair subtotal follows the selected pack and changes back for a can', as
   await page.getByRole('radio', {name: /Lốc 6 lon/}).click();
   await pair.getByRole('button', {name:'Thêm cả hai'}).click();
   await expect.poll(() => writes).toEqual([
-    {productId:'red',unitId:'pack',quantity:1},
-    {productId:'snack',unitId:'',quantity:1},
+    {productId:'red',unitId:'pack',quantity:1,expectedQuantity:0},
+    {productId:'snack',unitId:'',quantity:1,expectedQuantity:0},
   ]);
 });
 
@@ -171,10 +171,10 @@ test('V1 recovers a joined room on a second device and distinguishes failure fro
 test('V1 mobile detail updates exact selected unit and buys existing quantity without adding again', async ({page}) => {
   await page.setViewportSize({width:390,height:844});
   const rows=new Map<string,number>([['pack',1]]);
-  const writes:{unitId:string;quantity:number}[]=[];
+  const writes:{unitId:string;quantity:number;expectedQuantity:number}[]=[];
   await page.route('**/api/commerce/cart/red',async route=>{
-    const {unitId,quantity}=route.request().postDataJSON();
-    writes.push({unitId,quantity});
+    const {unitId,quantity,expectedQuantity}=route.request().postDataJSON();
+    writes.push({unitId,quantity,expectedQuantity});
     if(quantity)rows.set(unitId,quantity);else rows.delete(unitId);
     await route.fulfill({json:{ok:true}});
   });
@@ -204,7 +204,7 @@ test('V1 mobile detail updates exact selected unit and buys existing quantity wi
   await page.getByRole('button',{name:'Mua ngay',exact:true}).click();
   await expect(page).toHaveURL(/checkout/);
   expect(writes).toHaveLength(before);
-  expect(writes).toEqual([{unitId:'single',quantity:1},{unitId:'single',quantity:2},{unitId:'single',quantity:1},{unitId:'single',quantity:0}]);
+  expect(writes).toEqual([{unitId:'single',quantity:1,expectedQuantity:0},{unitId:'single',quantity:2,expectedQuantity:1},{unitId:'single',quantity:1,expectedQuantity:2},{unitId:'single',quantity:0,expectedQuantity:1}]);
   expect(rows.get('pack')).toBe(1);
 });
 

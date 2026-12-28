@@ -13,9 +13,28 @@ export function normalizeOrderStatus(status:string) {
 export function orderProgress(status:string) {
   return ['pending','confirmed','shipping','delivered'].indexOf(normalizeOrderStatus(status).key);
 }
-export type RebuyItem = {id:string;qty:number;unitId?:string|null;unitName?:string|null;unitMultiplier?:number|null;nameAtSale?:string|null};
+export type RebuyItem = {id:string;qty:number;unitId?:string|null;unitName?:string|null;unitMultiplier?:number|null;nameAtSale?:string|null;comboSignature?:string|null};
 export type RebuySummaryRow = {orderId:string;createdAt:string;purchases:number;item:RebuyItem};
-export function orderRebuyItems(order:Pick<Order,'items'|'combos'|'sellerOrders'>, receivedOnly = false):RebuyItem[] {
+function componentSignature(rows:{productId:string;unitId?:string|null;unitName?:string|null;unitMultiplier:number;quantity:number}[],sets=1):string|null {
+  if(!rows.length||!Number.isSafeInteger(sets)||sets<1)return null;
+  const totals=new Map<string,number>();
+  for(const r of rows){
+    if(!Number.isSafeInteger(r.quantity)||r.quantity<1||!Number.isSafeInteger(r.unitMultiplier)||r.unitMultiplier<1)return null;
+    const k=JSON.stringify([r.productId,r.unitId??'',r.unitName??'',r.unitMultiplier]);
+    totals.set(k,(totals.get(k)??0)+r.quantity);
+  }
+  if([...totals.values()].some(q=>q%sets!==0))return null;
+  return JSON.stringify([...totals].sort(([a],[b])=>a<b?-1:a>b?1:0).map(([k,q])=>[...JSON.parse(k),q/sets]));
+}
+const defaultUnit=(p:Product)=>p.units?.find(u=>u.isDefault)??p.units?.find(u=>u.multiplier===1);
+function comboComponents(p:Product,byProduct:Map<string,Product>){
+  return (p.comboItems??[]).flatMap(row=>{
+    const item=byProduct.get(row.productId);if(!item)return [];
+    const u=defaultUnit(item);
+    return [{productId:item.id,unitId:u?.id??'',unitName:u?.name??item.unit,unitMultiplier:u?.multiplier??1,quantity:row.qty}];
+  });
+}
+export function orderRebuyItems(order:Pick<Order,'items'|'combos'|'sellerOrders'>, receivedOnly = false, strict=false):RebuyItem[] {
   const parts = receivedOnly ? order.sellerOrders ?? [] : [];
   const delivered = new Set(parts.filter(p => normalizeOrderStatus(p.status).key === 'delivered').map(p => p.id));
   const received = (item: Order['items'][number]) => !parts.length || !!item.sellerOrderId && delivered.has(item.sellerOrderId);
@@ -26,12 +45,14 @@ export function orderRebuyItems(order:Pick<Order,'items'|'combos'|'sellerOrders'
     const lines = order.items.filter(i => i.sourceComboId === c.comboId);
     if (lines.length) return lines.every(received);
     return !provenance && parts.some(p => p.partnerStoreId === null && delivered.has(p.id));
-  }).map(c=>({id:'combo:'+c.comboId,qty:c.quantity}));
+  }).map(c=>({id:'combo:'+c.comboId,qty:c.quantity,...(strict?{
+    comboSignature:componentSignature(order.items.filter(i=>i.sourceComboId===c.comboId).map(i=>({productId:i.id,unitId:i.unitId,unitName:i.unitName,unitMultiplier:i.unitMultiplier??1,quantity:i.qty})),c.quantity)
+  }:{})}));
   // Transitional snapshots without provenance cannot distinguish standalone lines safely.
   return [...offers,...(order.items.some(i=>i.sourceComboId)?order.items.filter(i=>!i.sourceComboId && received(i)):[])];
 }
 
-function currentUnit(item:RebuyItem, product:Product) {
+function currentUnit(item:RebuyItem, product:Product, strict=false) {
   const units=product.units??[];
   const sameSize=(u:ProductUnit)=>item.unitMultiplier==null||u.multiplier===item.unitMultiplier;
   if(item.unitId)return units.find(u=>u.id===item.unitId&&sameSize(u))??null;
@@ -41,23 +62,42 @@ function currentUnit(item:RebuyItem, product:Product) {
   }
   if(units.length===1)return sameSize(units[0]!)?units[0]:null;
   if(units.length>1||(item.unitMultiplier??1)>1)return null; // Never guess a historical pack.
+  if(strict&&product.category!=='combo'&&item.unitName&&item.unitName!==product.unit)return null;
   return undefined; // Product without sale-unit records, e.g. a combo.
 }
 
 // Keep each historical sale unit separate and draw down the same base stock across units.
-export function planRebuy(items:RebuyItem[], products:Product[], cart:CartItem[], excluded:readonly string[]=[]) {
+export function planRebuy(items:RebuyItem[], products:Product[], cart:CartItem[], excluded:readonly string[]=[], options?:{strict:boolean;otherCart?:readonly CartItem[]}) {
   const byProduct=new Map(products.map(p=>[p.id,p]));
   const requested=new Map<string,{key:string;item:RebuyItem;unit:ProductUnit|null|undefined;requested:number}>();
   for(const item of items){
     if(!Number.isInteger(item.qty)||item.qty<=0)continue;
     const product=byProduct.get(item.id);
-    const unit=product?currentUnit(item,product):null;
+    const unit=product?currentUnit(item,product,options?.strict):null;
     const key=unit?.id?`${item.id}:${unit.id}`:unit===null&&(item.unitId||item.unitName)?JSON.stringify([item.id,item.unitId,item.unitName,item.unitMultiplier]):item.id;
     const previous=requested.get(key);
     if(previous)previous.requested+=item.qty;
     else requested.set(key,{key,item,unit,requested:item.qty});
   }
   const allocated=new Map<string,number>();
+  const strict=options?.strict===true, allCart=[...cart,...(options?.otherCart??[])];
+  const physical=new Map<string,number>(), offerCounts=new Map<string,number>();
+  const stockOf=(id:string)=>Math.floor(byProduct.get(id)?.inventory?.availableQuantity??byProduct.get(id)?.inventory?.quantity??0);
+  const rowProduct=(row:CartItem)=>row.productId??(byProduct.has(row.id)?row.id:[...byProduct.keys()].find(id=>row.id.startsWith(id+':'))??row.id);
+  const rawUnit=(row:CartItem,id:string)=>row.unitId??(row.id===id?'':row.id.slice(id.length+1));
+  const canonicalUnit=(p:Product,raw:string)=>raw||defaultUnit(p)?.id||'';
+  const addPhysical=(id:string,q:number)=>physical.set(id,(physical.get(id)??0)+q);
+  if(strict)for(const row of allCart){
+    const id=rowProduct(row),p=byProduct.get(id);if(!p)continue;
+    if(p.category==='combo'){
+      offerCounts.set(id,(offerCounts.get(id)??0)+row.qty);
+      for(const c of comboComponents(p,byProduct))addPhysical(c.productId,row.qty*c.quantity*c.unitMultiplier);
+    }else{
+      const u=p.units?.find(candidate=>candidate.id===canonicalUnit(p,rawUnit(row,id)));
+      addPhysical(id,row.qty*(u?.multiplier??row.unitMultiplier??1));
+    }
+  }
+
   return [...requested.values()].map(({key,item,unit,requested})=>{
     const p=byProduct.get(item.id),unitId=unit?.id??'', multiplier=unit?.multiplier??1;
     let inCart=0,baseInCart=0;
@@ -69,11 +109,29 @@ export function planRebuy(items:RebuyItem[], products:Product[], cart:CartItem[]
       if(rowUnitId===unitId)inCart+=row.qty;
     }
     const availableBase=Math.floor(p?.inventory?.availableQuantity??p?.inventory?.quantity??0)-baseInCart-(allocated.get(item.id)??0);
-    const quantity=p&&unit!==null?Math.max(0,Math.min(requested,99-inCart,Math.floor(availableBase/multiplier))):0;
+    let quantity=p&&unit!==null?Math.max(0,Math.min(requested,99-inCart,Math.floor(availableBase/multiplier))):0;
+    let comboChanged=false, liveSignature:string|null|undefined;
+    if(strict&&p&&unit!==null){
+      const ownCount=cart.filter(row=>rowProduct(row)===item.id&&canonicalUnit(p,rawUnit(row,item.id))===unitId).reduce((n,row)=>n+row.qty,0);
+      if(p.category==='combo'){
+        const c=comboComponents(p,byProduct);
+        liveSignature=c.length===(p.comboItems??[]).length?componentSignature(c):null;
+        comboChanged=item.comboSignature!==undefined&&(!item.comboSignature||item.comboSignature!==liveSignature);
+        const physicalRoom=c.length?Math.min(...c.map(line=>Math.floor((stockOf(line.productId)-(physical.get(line.productId)??0))/(line.quantity*line.unitMultiplier)))):0;
+        quantity=comboChanged?0:Math.max(0,Math.min(requested,99-ownCount,stockOf(p.id)-(offerCounts.get(p.id)??0),physicalRoom));
+        if(quantity&&!excluded.includes(key)){
+          offerCounts.set(p.id,(offerCounts.get(p.id)??0)+quantity);
+          for(const line of c)addPhysical(line.productId,quantity*line.quantity*line.unitMultiplier);
+        }
+      }else{
+        quantity=Math.max(0,Math.min(requested,99-ownCount,Math.floor((stockOf(p.id)-(physical.get(p.id)??0))/multiplier)));
+        if(quantity&&!excluded.includes(key))addPhysical(p.id,quantity*multiplier);
+      }
+    }
     if(quantity&&!excluded.includes(key))allocated.set(item.id,(allocated.get(item.id)??0)+quantity*multiplier);
     return {id:item.id,key,unitId,unitName:unit?.name??item.unitName,unitMultiplier:multiplier,
       name:p?.name??item.nameAtSale??'Sản phẩm không còn bán',requested,quantity,unitPrice:unit===null?null:unit?.price??p?.price??null,
-      unavailableUnit:!!p&&unit===null};
+      unavailableUnit:!!p&&unit===null,...(strict?{comboChanged,comboSignature:liveSignature??undefined}:{})};
   });
 }
 
@@ -83,14 +141,14 @@ export function summarizeRebuy(plan:ReturnType<typeof planRebuy>,excluded:readon
     subtotal:selected.reduce((sum,row)=>sum+row.quantity*(row.unitPrice??0),0)};
 }
 
-export function accountRebuyCards(orders:readonly Order[], products:Product[], cart:CartItem[], limit=4) {
+export function accountRebuyCards(orders:readonly Order[], products:Product[], cart:CartItem[], limit=4, options?:{strict:boolean;otherCart?:readonly CartItem[]}) {
   const catalog=new Map(products.map(product=>[product.id,product]));
   const seen=new Map<string, {orderId:string;row:ReturnType<typeof planRebuy>[number];purchases:number}>();
   const delivered=orders.filter(o=>normalizeOrderStatus(o.statusKey).key==='delivered')
     .sort((a,b)=>b.isoDate.localeCompare(a.isoDate));
   for(const order of delivered){
     const lines=orderRebuyItems(order, true);
-    const candidates=planRebuy(lines,products,cart);
+    const candidates=planRebuy(lines,products,cart,[],options);
     const keys=candidates.map(row=>row.key);
     for(const candidate of candidates){
       if(!catalog.has(candidate.id))continue;
@@ -98,7 +156,7 @@ export function accountRebuyCards(orders:readonly Order[], products:Product[], c
       if(existing){existing.purchases++;continue;}
       // Each card proposes a single exact sale unit; other historical variants do
       // not consume that item's availability unless the customer selects them.
-      const row=planRebuy(lines,products,cart,keys.filter(key=>key!==candidate.key))
+      const row=planRebuy(lines,products,cart,keys.filter(key=>key!==candidate.key),options)
         .find(item=>item.key===candidate.key)!;
       seen.set(candidate.key,{orderId:order.id,row,purchases:1});
     }
@@ -114,13 +172,13 @@ export function accountRebuyCards(orders:readonly Order[], products:Product[], c
 // delivered purchase counts, and the newest order's requested sale-unit quantity.
 // Availability, exact current unit, price and imagery remain client-authoritative
 // from the live catalog/cart, just as in the original accountRebuyCards.
-export function accountRebuyCardsFromSummary(summary:readonly RebuySummaryRow[],products:Product[],cart:CartItem[],limit=4){
+export function accountRebuyCardsFromSummary(summary:readonly RebuySummaryRow[],products:Product[],cart:CartItem[],limit=4,options?:{strict:boolean;otherCart?:readonly CartItem[]}){
   const catalog=new Map(products.map(product=>[product.id,product]));
   const seen=new Map<string,{orderId:string;row:ReturnType<typeof planRebuy>[number];purchases:number}>();
   for(const candidate of summary){
     const product=catalog.get(candidate.item.id);
     if(!product)continue;
-    const row=planRebuy([candidate.item],[product],cart)[0];
+    const row=planRebuy([candidate.item],options?.strict?products:[product],cart,[],options)[0];
     if(!row)continue;
     // The summary uses current sale-unit identity at query time. If catalog
     // changes before rendering, avoid duplicate cards; newest remains first.

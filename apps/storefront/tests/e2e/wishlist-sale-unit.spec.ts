@@ -84,7 +84,7 @@ for(const ui of ['v1','v2','v3'] as const) {
       await page.getByRole('checkbox',{name:'Chọn Red Bull fixture'}).check();
       await expect(page.locator('.customer212-selection')).toContainText('70.700đ');
       await page.getByRole('button',{name:'Thêm vào giỏ cá nhân',exact:true}).click();
-      await expect.poll(()=>api.personalWrites).toEqual([{unitId:'pack',quantity:1},{unitId:'pack',quantity:2}]);
+      await expect.poll(()=>api.personalWrites).toEqual(ui==='v1'?[{unitId:'pack',quantity:1,expectedQuantity:0},{unitId:'pack',quantity:2,expectedQuantity:1}]:[{unitId:'pack',quantity:1},{unitId:'pack',quantity:2}]);
       await page.goto('/cart');
       const row=page.locator('.cart25-row');
       await expect(row).toHaveCount(1);

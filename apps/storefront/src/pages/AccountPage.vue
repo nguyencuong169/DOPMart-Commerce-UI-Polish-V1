@@ -73,6 +73,7 @@ import {
 } from "../utils/wishlistSelection";
 import { dealsState, loadSavedVouchers, removeSavedVoucher, voucherIssue, walletCodes, partnerWalletCodes, partnerVoucherIssue, removePartnerVoucher, loadPartnerVouchers, type PartnerOffer } from "../stores/deals";
 import { chooseCheckoutVoucher, chooseCheckoutPartnerVoucher, checkoutDraft } from "../stores/checkoutDraft";
+import { groupSnapshotLines } from "../stores/groupShopping";
 import { useBrowseBasket } from "../composables/useBrowseBasket";
 const v2NotificationInbox = __STOREFRONT_DESIGN__ !== "v1";
 const router = useRouter();
@@ -685,7 +686,12 @@ const glanceMetrics = computed(() =>
     .map((key) => overviewMetrics.value.find((metric) => metric.key === key))
     .filter((metric): metric is NonNullable<typeof metric> => !!metric),
 );
-const repeatCards = computed(() => serverPaged.value ? accountRebuyCardsFromSummary(rebuySummary.value??[],products,commerce.cart,v2?4:2) : accountRebuyCards(orderState.orders,products,commerce.cart,v2?4:2));
+const repeatCards = computed(() => {
+  const basket=v2?commerce.cart:basketLines.value;
+  const options=v2?undefined:{strict:true,otherCart:forGroup.value?groupSnapshotLines(basketTarget.value,false):[]};
+  return serverPaged.value ? accountRebuyCardsFromSummary(rebuySummary.value??[],products,basket,v2?4:2,options)
+    : accountRebuyCards(orderState.orders,products,basket,v2?4:2,options);
+});
 const activeOrderArtwork = computed(() => {
   if (!activeOrders.value[0]) return [];
   const catalog = new Map(products.map(product => [product.id, product]));

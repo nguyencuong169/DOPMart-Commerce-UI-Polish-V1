@@ -172,17 +172,19 @@ function defaultUnitId(productId:string) {
 }
 
 // For the browsing UI only. Legacy empty IDs mean the default unit.
-export const groupCartLines=computed<CartItem[]>(()=>{
- if(activeGroup.value?.inviteCode!==groupTarget.value)return [];
- return (myGroupMember.value?.items??[]).map(row=>{
+/** Snapshot lines for one destination; other members count against shared stock. */
+export function groupSnapshotLines(code:string,mine=true):CartItem[]{
+ if(activeGroup.value?.inviteCode!==code)return [];
+ return activeGroup.value.members.filter(m=>Boolean(m.isMe)===mine).flatMap(m=>m.items.map(row=>{
   const product=products.find(p=>p.id===row.productId);
   const unitId=row.unitId||defaultUnitId(row.productId);
   const unit=product?.units?.find(u=>u.id===unitId);
   return {id:unitId?`${row.productId}:${unitId}`:row.productId,productId:row.productId,unitId,
     unitMultiplier:unit?.multiplier??1,unitPrice:row.product?.price??unit?.price??product?.price,
     qty:row.quantity,checked:true,stock:product?.inventory?.availableQuantity??product?.inventory?.quantity??0};
- });
-});
+ }));
+}
+export const groupCartLines=computed<CartItem[]>(()=>groupSnapshotLines(groupTarget.value));
 
 export async function changeGroupProduct(id:string,delta:number,unitId:string|undefined,target:string){
  if(!target||target!==groupTarget.value||groupBusy.value||groupRestoring.value||!canShopForGroup.value)return false;

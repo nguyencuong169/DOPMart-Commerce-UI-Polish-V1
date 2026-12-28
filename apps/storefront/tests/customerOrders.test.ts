@@ -172,3 +172,27 @@ describe('received-only account recommendations', () => {
     expect(orderRebuyItems({...order,items:order.items.slice(0,3),sellerOrders:[part('dop','cancelled',null),part('partner','completed','p1')]},true)).toEqual([]);
   });
 });
+
+
+describe('V1 reviewed rebuy stock and combo identity',()=>{
+  const product={...PRODUCTS[0],inventory:{quantity:4},units:[{id:'lon',productId:PRODUCTS[0].id,name:'Lon',multiplier:1,price:12000,isDefault:true,sortOrder:0}]};
+  const other={...PRODUCTS[1],inventory:{quantity:10}};
+  const combo={...PRODUCTS[0],id:'combo:c1',category:'combo',name:'Combo',price:18000,inventory:{quantity:4},comboItems:[{productId:product.id,qty:1},{productId:other.id,qty:1}]};
+  const snapshot={comboId:'c1',quantity:3,name:'Combo',unitPrice:18000};
+  const history={items:[{id:product.id,qty:3,unitId:'lon',unitName:'Lon',unitMultiplier:1,sourceComboId:'c1'},{id:other.id,qty:3,unitName:other.unit,unitMultiplier:1,sourceComboId:'c1'},{id:product.id,qty:3,unitId:'lon',unitName:'Lon',unitMultiplier:1}],combos:[snapshot]};
+  it('allocates physical stock across combo and standalone and merges the legacy default alias',()=>{
+    const lines=orderRebuyItems(history,false,true);
+    expect(planRebuy(lines,[product,other,combo],[],[],{strict:true}).map(r=>r.quantity)).toEqual([3,1]);
+    const cart=[{id:product.id,productId:product.id,unitId:'',qty:1,stock:4,checked:true}];
+    expect(planRebuy(lines,[product,other,combo],cart,[],{strict:true}).map(r=>r.quantity)).toEqual([3,0]);
+    const ample={...product,inventory:{quantity:200}};
+    expect(planRebuy([{id:product.id,qty:2,unitId:'lon',unitMultiplier:1}],[ample],[{...cart[0],qty:98}],[],{strict:true})[0].quantity).toBe(1);
+  });
+  it('rejects switched or unprovable historical components',()=>{
+    const lines=orderRebuyItems(history,false,true);
+    const changed={...combo,comboItems:[{productId:product.id,qty:2},{productId:other.id,qty:1}]};
+    expect(planRebuy(lines,[product,other,changed],[],[],{strict:true})[0]).toMatchObject({quantity:0,comboChanged:true});
+    const ambiguous=orderRebuyItems({...history,items:history.items.map(i=>({...i,sourceComboId:null}))},false,true);
+    expect(planRebuy(ambiguous,[product,other,combo],[],[],{strict:true})[0]).toMatchObject({quantity:0,comboChanged:true});
+  });
+});

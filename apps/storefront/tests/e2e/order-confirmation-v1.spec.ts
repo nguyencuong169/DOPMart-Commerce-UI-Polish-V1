@@ -14,7 +14,7 @@ const receipt = (page: Page) => page.getByRole('region',{name:'Xác nhận đơn
 const detailUrl = '/orders?order=' + id + '&ui=v1';
 const details = (page: Page) => page.getByRole('region', { name: 'Chi tiết đơn ' + id, exact: true });
 async function signed(page: Page, data: Record<string, unknown> = {}) {
-  const state = { order:{...order,...data},readFailed:false,catalogFailed:false,catalogPrice:product.price,catalogImagePath:product.imagePath as string | null,cartQuantity:0,cartFailed:false,writes:[] as number[] };
+  const state = { order:{...order,...data},readFailed:false,catalogFailed:false,catalogPrice:product.price,catalogImagePath:product.imagePath as string | null,cartQuantity:0,cartFailed:false,writes:[] as number[],rebuyKeys:[] as string[],rebuyResults:new Map<string,{added:number;groupId:null;replayed:boolean}>(),dropRebuy:false };
   await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','receipt-ui-fixture'));
   await page.route('**/uploads/products/sku-04990/can.webp*',route=>route.fulfill({path:fileURLToPath(new URL('../../../api/uploads/products/sku-04990/can.webp',import.meta.url))}));
   await page.route('**/api/**',route=>{
@@ -25,6 +25,17 @@ async function signed(page: Page, data: Record<string, unknown> = {}) {
     if(path==='/api/commerce/cart')return state.cartFailed
       ? route.fulfill({status:503,json:{message:'unavailable'}})
       : route.fulfill({json:state.cartQuantity?[{productId:product.id,quantity:state.cartQuantity,unitPrice:state.catalogPrice,unitName:product.unit,unitMultiplier:1,availableUnitStock:10,product:{...product,price:state.catalogPrice}}]:[]});
+    if(path==='/api/commerce/cart/rebuy'&&route.request().method()==='POST'){
+      const body=route.request().postDataJSON();
+      state.rebuyKeys.push(body.requestId);
+      const saved=state.rebuyResults.get(body.requestId);
+      if(saved)return route.fulfill({json:{...saved,replayed:true}});
+      const added=body.lines.reduce((n:number,l:{quantity:number})=>n+l.quantity,0);
+      state.cartQuantity+=added;state.writes.push(state.cartQuantity);
+      const result={added,groupId:null,replayed:false};state.rebuyResults.set(body.requestId,result);
+      if(state.dropRebuy){state.dropRebuy=false;return route.abort('failed');}
+      return route.fulfill({json:result});
+    }
     if(path==='/api/commerce/cart/'+product.id&&route.request().method()==='PUT'){
       const {quantity}=route.request().postDataJSON();state.writes.push(quantity);state.cartQuantity=quantity;return route.fulfill({json:{ok:true}});
     }
@@ -318,4 +329,22 @@ test('V1 mixed receipt distinguishes aggregate and each issuer voucher', async (
   await expect(panel.getByText(/Đã giảm.*1\.000đ.*DOP1/)).toBeVisible();
   await expect(panel.getByText(/Giảm lúc đặt.*2\.000đ.*PARTNER2/)).toBeVisible();
   await expect(panel.getByText('Ưu đãi sản phẩm · DOP1',{exact:true})).toHaveCount(0);
+});
+
+
+test('V1 pending rebuy replays one key after a lost acknowledgement and reload',async({page})=>{
+  const state=await signed(page);state.dropRebuy=true;
+  await page.goto(detailUrl+'&rebuy=1');
+  const chooser=page.getByRole('region',{name:'Chọn món muốn mua lại'});
+  await chooser.getByRole('button',{name:'Thêm món đã chọn'}).click();
+  await expect(chooser.getByRole('button',{name:'Thử lại yêu cầu'})).toBeVisible();
+  expect(state.cartQuantity).toBe(2);
+  state.cartFailed=true;
+  await page.reload();
+  await expect(chooser.getByRole('button',{name:'Thử lại yêu cầu'})).toBeVisible();
+  await chooser.getByRole('button',{name:'Thử lại yêu cầu'}).click();
+  await expect(page).toHaveURL(/cart/);
+  expect(state.writes).toEqual([2]);
+  expect(state.rebuyKeys.length).toBe(2);
+  expect(new Set(state.rebuyKeys).size).toBe(1);
 });

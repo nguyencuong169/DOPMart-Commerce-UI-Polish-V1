@@ -229,8 +229,10 @@ test('sticky signal and shopping destinations agree on mobile', async ({page}) =
     return !!bar && !!header && bar.y >= header.y + header.height - 1 && bar.y < 115;
   }).toBe(true);
   await page.goto('/deals');
-  await expect(page.getByRole('button',{name:/Đến giỏ nhóm \(0\)/})).toBeVisible();
-  await page.getByRole('button',{name:/Đến giỏ nhóm/}).click();
+  // Mobile Deals uses the canonical bottom navigation; the duplicate header cart was intentionally removed.
+  const dealsGroup=page.getByRole('navigation',{name:'Điều hướng di động'}).getByRole('link',{name:'Giỏ nhóm, 0 sản phẩm'});
+  await expect(dealsGroup).toBeVisible();
+  await dealsGroup.click();
   await expect(page).toHaveURL(/group-order\/lunch$/);
   await page.getByRole('link',{name:'Tiếp tục mua sắm',exact:true}).click();
   await page.goto('/account?tab=wishlist');

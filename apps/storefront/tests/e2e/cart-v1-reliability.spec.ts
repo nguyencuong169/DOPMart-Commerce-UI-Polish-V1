@@ -11,7 +11,7 @@ type Body={key:string;recipient:string;phone:string;address:string;expectedTotal
 function order(body:Body,status='pending'){return {id:orderId,checkoutKey:body.key,createdAt:'2026-12-24T08:00:00Z',status,total:body.expectedTotal,
   recipient:body.recipient,phone:body.phone,address:body.address,payment:'cod',subtotal:body.expectedTotal,items:[{productId:product.id,quantity:4,unitId:'single',unitName:'Lon',unitPrice:12500}]};}
 async function setup(page:Page, failure:'before'|'after'|'none'='none', stockConflict=false){
- const state={calls:[] as Body[],orders:[] as ReturnType<typeof order>[],cart:stockConflict?[{...line,unitId:'pack',unitName:'Lốc 6 lon',unitMultiplier:6,unitPrice:70700,quantity:7,availableUnitStock:7},line]:[line],ordersUnavailable:false,cartUnavailable:false,customer:owner,failRestore:false,writes:[] as any[],cartWriteMode:'normal' as 'normal'|'commit-lost'|'drop',wishes:[] as {productId:string}[],wishWrites:[] as string[],wishWriteMode:'normal' as 'normal'|'commit-lost'|'drop',wishReadFails:false,wishFailAfterWrite:false};
+ const state={calls:[] as Body[],orders:[] as ReturnType<typeof order>[],cart:stockConflict?[{...line,unitId:'pack',unitName:'Lốc 6 lon',unitMultiplier:6,unitPrice:70700,quantity:7,availableUnitStock:7},line]:[line],ordersUnavailable:false,cartUnavailable:false,customer:owner,failRestore:false,writes:[] as any[],cartWriteMode:'normal' as 'normal'|'commit-lost'|'drop',wishes:[] as {productId:string}[],wishWrites:[] as string[],wishWriteMode:'normal' as 'normal'|'commit-lost'|'drop',wishReadFails:false,wishFailAfterWrite:false,rebuyKeys:new Map<string,{added:number;groupId:null;replayed:boolean}>()};
  await page.addInitScript(()=>{
   if(!localStorage.getItem('dop_customer_access_token'))localStorage.setItem('dop_customer_access_token','fixture-recovery');
  });
@@ -25,6 +25,15 @@ async function setup(page:Page, failure:'before'|'after'|'none'='none', stockCon
    if(path==='/api/categories')json=[{id:'drinks',name:'Đồ uống'}];
    const otherAccount=route.request().headers().authorization==='Bearer other';
    if(path==='/api/commerce/profile')json={id:otherAccount?'qa-other':state.customer,name:'QA',email:'qa@example.test',phone:'0900000000'};
+   if(path==='/api/commerce/cart/rebuy'&&route.request().method()==='POST'){
+     const b=route.request().postDataJSON(),prior=state.rebuyKeys.get(b.requestId);
+     if(prior)return route.fulfill({json:{...prior,replayed:true}});
+     const added=b.lines.reduce((n:number,r:{quantity:number})=>n+r.quantity,0);
+     const quantity=(state.cart[0]?.quantity??0)+added;
+     state.writes.push(b);state.cart=[{...line,quantity}];
+     const result={added,groupId:null,replayed:false};state.rebuyKeys.set(b.requestId,result);
+     return route.fulfill({json:result});
+   }
    if(path.startsWith('/api/commerce/cart/')&&route.request().method()==='PUT'){
      const b=route.request().postDataJSON();state.writes.push(b);
      if(b.quantity>0&&state.failRestore)return route.fulfill({status:409,json:{code:'STOCK_SHORT',message:'Không đủ tồn kho'}});

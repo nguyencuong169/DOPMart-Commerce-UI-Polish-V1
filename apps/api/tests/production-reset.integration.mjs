@@ -149,7 +149,7 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
     assert.deepEqual(row, { sku: 16, units: 17, stock: 66, receipts: 1, staff: 4, customers: 3,
       orders: 0, promotions: openingManifest.promotions.length, combos: openingManifest.combos.length, plans: 5, balanced: 16 });
     assert.match(cli(['prisma/db-switch.ts', 'status']), /Product.createdAt\s*:\s*OK/);
-    assert.match(cli(['prisma/db-smoke-check.ts']), /all 45 models are queryable/);
+    assert.match(cli(['prisma/db-smoke-check.ts']), /all 46 models are queryable/);
   };
 
   const rootProfile = join(root, '.env');
@@ -822,6 +822,20 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
     const after=await backupState(active);
     for(const table of Object.keys(before))assert.deepEqual(after[table],before[table],table);
     assert.equal(after.SavedPartnerVoucher.count,'0');
+    assert.equal((await databases())[active],oid);
+    assert.equal(dumps().length,n+1);
+    assert.match(sync(),/DB đã khớp/);
+    assert.equal(dumps().length,n+1);
+  });
+  await t.test('missing CartRebuy ledger is additive and preserves every existing row',async()=>{
+    await query('DROP TABLE "CartRebuy"');
+    const before=await backupState(active),oid=(await databases())[active],n=dumps().length;
+    assert.match(setup(['--sync','--check']),/Thêm sổ chống ghi trùng Mua lại/);
+    assert.deepEqual(await backupState(active),before);
+    assert.match(sync(),/Đã đồng bộ và đối soát thành công/);
+    const after=await backupState(active);
+    for(const table of Object.keys(before))assert.deepEqual(after[table],before[table],table);
+    assert.equal(after.CartRebuy.count,'0');
     assert.equal((await databases())[active],oid);
     assert.equal(dumps().length,n+1);
     assert.match(sync(),/DB đã khớp/);

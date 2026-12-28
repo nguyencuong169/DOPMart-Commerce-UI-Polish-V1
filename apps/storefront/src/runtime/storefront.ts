@@ -154,8 +154,12 @@ async function remoteMutation(id:string,qty:number,absolute=false,unitId=''){
     if(desired>stock&&desired>old){showToast('Đã đạt số lượng tồn kho','error');return false;}
     const requestedQuantity = Math.max(0,Math.min(99,desired));
     const session = personalCartSession();
+    const defaultId=p?.units?.find(u=>u.isDefault)?.id??p?.units?.find(u=>u.multiplier===1)?.id;
+    const canonicalId=!v2&&requestedQuantity>0&&defaultId&&(!unitId||unitId===defaultId)?defaultId:unitId;
+    const expectedReadback=requestedQuantity+(!v2&&requestedQuantity>0&&defaultId&&(!unitId||unitId===defaultId)
+      ? commerce.cart.filter(i=>(i.productId||i.id)===id&&(i.unitId||'')!==unitId&&(!(i.unitId||'')||i.unitId===defaultId)).reduce((n,i)=>n+i.qty,0):0);
     try {
-      await customer.request('/commerce/cart/'+encodeURIComponent(id),'PUT',{quantity:requestedQuantity,unitId});
+      await customer.request('/commerce/cart/'+encodeURIComponent(id),'PUT',{quantity:requestedQuantity,unitId,...(!v2?{expectedQuantity:old}:{})});
     } catch (error) {
       if (v2) throw error;
       // A timeout may arrive after the absolute PUT committed. Do not use the
@@ -172,9 +176,9 @@ async function remoteMutation(id:string,qty:number,absolute=false,unitId=''){
         return false;
       }
       if (session !== personalCartSession() || !customer.connected.value) return false;
-      const actual = commerce.cart.find(i=>i.id===lineKey)?.qty ?? 0;
+      const actual = commerce.cart.find(i=>i.id===(canonicalId?`${id}:${canonicalId}`:id))?.qty ?? 0;
       if (uncertain) {
-        if (actual === requestedQuantity) {
+        if (actual === expectedReadback) {
           showToast('Đã đối chiếu số lượng với máy chủ.','info');
           return true;
         }

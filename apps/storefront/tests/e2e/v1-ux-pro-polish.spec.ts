@@ -167,7 +167,7 @@ for (const width of [390,1440]) test('V1 market stepper edits only the showcased
   const minus=stepper.getByRole('button',{name:/Giảm số lượng|Xóa/});
   await plus.click();
   await expect(stepper.locator('.card-qty-value')).toHaveText('2');
-  expect(writes).toEqual([{quantity:1,unitId:'u-1'},{quantity:2,unitId:'u-1'}]);
+  expect(writes).toEqual([{quantity:1,unitId:'u-1',expectedQuantity:0},{quantity:2,unitId:'u-1',expectedQuantity:1}]);
   stalePrice=true;
   await plus.click();
   await expect(page.getByText('Món, giá hoặc quy cách vừa thay đổi. Xem lại kệ trước khi thêm.')).toBeVisible();
@@ -189,7 +189,7 @@ for (const width of [390,1440]) test('V1 market stepper edits only the showcased
   await expect(stepper).toHaveCount(0);
   await expect(add).toBeDisabled();
   expect(writes).toEqual([
-    {quantity:1,unitId:'u-1'},{quantity:2,unitId:'u-1'},
-    {quantity:1,unitId:'u-1'},{quantity:0,unitId:'u-1'},
+    {quantity:1,unitId:'u-1',expectedQuantity:0},{quantity:2,unitId:'u-1',expectedQuantity:1},
+    {quantity:1,unitId:'u-1',expectedQuantity:2},{quantity:0,unitId:'u-1',expectedQuantity:1},
   ]);
 });

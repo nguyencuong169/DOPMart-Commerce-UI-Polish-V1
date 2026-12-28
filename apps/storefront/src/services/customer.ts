@@ -248,7 +248,7 @@ export async function request<T>(path: string, method = 'GET', body?: unknown, s
         reason: detail?.code,
         sellerStoreId: typeof detail?.sellerStoreId === "string" ? detail.sellerStoreId : undefined,
         customerMessage: (sellerPath || prepaidPath || walletPath) && typeof detail?.message === 'string' ? detail.message
-          : ((v1Session&&path.startsWith('/commerce/group-orders/')&&detail?.code==='CHECKOUT_REVIEW_REQUIRED')||['VOUCHER_NO_BENEFIT','VOUCHER_MINIMUM_NOT_MET','VOUCHER_NOT_FOUND','VOUCHER_PAUSED','VOUCHER_NOT_STARTED','VOUCHER_EXPIRED','VOUCHER_EXHAUSTED','VOUCHER_SCOPE','VOUCHER_DAILY_LIMIT','VOUCHER_ACCOUNT_LIMIT','VOUCHER_WALLET_LIMIT','VOUCHER_UNAVAILABLE','PREPAID_NO_ELIGIBLE','VOUCHER_LOGIN_REQUIRED','VOUCHER_CAMPAIGN_CONFIGURATION','INSUFFICIENT_STOCK','GROUP_STOCK_REOPENED','PRODUCT_UNAVAILABLE','STORE_CLOSED'].includes(detail?.code)) && typeof detail?.message === 'string' ? detail.message : undefined,
+          : ((v1Session&&path.startsWith('/commerce/group-orders/')&&detail?.code==='CHECKOUT_REVIEW_REQUIRED')||['REBUY_INVALID','REBUY_REVIEW_CHANGED','REBUY_STOCK_CHANGED','REBUY_GROUP_CLOSED','REBUY_KEY_CONFLICT','REBUY_BUSY','CART_CHANGED','VOUCHER_NO_BENEFIT','VOUCHER_MINIMUM_NOT_MET','VOUCHER_NOT_FOUND','VOUCHER_PAUSED','VOUCHER_NOT_STARTED','VOUCHER_EXPIRED','VOUCHER_EXHAUSTED','VOUCHER_SCOPE','VOUCHER_DAILY_LIMIT','VOUCHER_ACCOUNT_LIMIT','VOUCHER_WALLET_LIMIT','VOUCHER_UNAVAILABLE','PREPAID_NO_ELIGIBLE','VOUCHER_LOGIN_REQUIRED','VOUCHER_CAMPAIGN_CONFIGURATION','INSUFFICIENT_STOCK','GROUP_STOCK_REOPENED','PRODUCT_UNAVAILABLE','STORE_CLOSED'].includes(detail?.code)) && typeof detail?.message === 'string' ? detail.message : undefined,
       });
     }
     const result = await r.json() as T;

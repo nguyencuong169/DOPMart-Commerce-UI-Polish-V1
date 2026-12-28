@@ -103,3 +103,4 @@ run_integration group-stale-stock
 # Read-only recommendation and scoped SSE checks on the same disposable guest DB.
 export DOP_SECURITY_FIXTURE=1 DOP_SECURITY_API="$DOP_PREPAID_API"
 run_integration customer-rebuy-summary
+run_integration cart-rebuy

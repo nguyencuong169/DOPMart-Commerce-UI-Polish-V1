@@ -62,7 +62,9 @@ import {
   isActiveOrder,
 } from "../utils/customerOrders";
 import { pendingCheckout, finishCheckout } from "../utils/pendingCheckout";
-import { busy, remote, connected, checkoutOwner, refreshProfile, subscribeCustomerCommerce } from "../services/customer";
+import { busy, remote, connected, checkoutOwner, refreshProfile, subscribeCustomerCommerce, request } from "../services/customer";
+import { activeGroup, shoppingGroupCode, groupFresh, canAddGroup, groupRestoring, refreshGroup, groupSnapshotLines } from "../stores/groupShopping";
+import { pendingRebuy, saveRebuy, finishRebuy, type RebuyAttempt } from "../utils/pendingRebuy";
 import CustomerNav from "../components/common/CustomerNav.vue";
 import OrderTracking from "../components/common/OrderTracking.vue";
 import GroupMemberAllocations from "../components/common/GroupMemberAllocations.vue";
@@ -163,11 +165,31 @@ const rebuyId = ref(
     : "",
 );
 const manuallyExcluded = ref<string[] | null>(null);
+const rebuyGroupCode=ref(v2?'':shoppingGroupCode.value);
+const rebuyDestination=ref<'group'|'personal'>(rebuyGroupCode.value?'group':'personal');
+const pendingAttempt=ref<RebuyAttempt|null>(null);
+const pendingHere=computed(()=>!v2&&pendingAttempt.value?.orderId===rebuyId.value?pendingAttempt.value:null);
+const groupTargetValid=computed(()=>!!rebuyGroupCode.value&&activeGroup.value?.inviteCode===rebuyGroupCode.value&&groupFresh.value&&!groupRestoring.value&&canAddGroup());
+const toGroup=computed(()=>!v2&&rebuyDestination.value==='group');
+const rebuyOwnCart=computed(()=>toGroup.value?groupSnapshotLines(rebuyGroupCode.value):commerce.cart);
+const rebuyOtherCart=computed(()=>toGroup.value?groupSnapshotLines(rebuyGroupCode.value,false):[]);
+const rebuyOptions=computed(()=>({strict:!v2,otherCart:rebuyOtherCart.value}));
+function resetRebuyTarget(){
+  if(v2)return;
+  const saved=pendingAttempt.value;
+  rebuyGroupCode.value=saved?.orderId===rebuyId.value?saved.groupCode:shoppingGroupCode.value;
+  rebuyDestination.value=saved?.orderId===rebuyId.value?(saved.groupId?'group':'personal'):(rebuyGroupCode.value?'group':'personal');
+}
+if(!v2)watch(checkoutOwner,owner=>{
+  pendingAttempt.value=pendingRebuy(owner);
+  if(pendingHere.value)resetRebuyTarget();
+},{immediate:true,flush:'sync'});
+
 const rebuyOrder = computed(() =>
   orderState.orders.find((o) => o.id === rebuyId.value),
 );
 const receivedOnly = ref(!v2 && route.query.rebuyReceived === "1");
-const rebuyLines = computed(() => rebuyOrder.value ? orderRebuyItems(rebuyOrder.value, receivedOnly.value) : []);
+const rebuyLines = computed(() => rebuyOrder.value ? orderRebuyItems(rebuyOrder.value, receivedOnly.value, !v2) : []);
 const rebuyTarget = computed(() =>
   route.query.rebuy === "1" && route.query.order === rebuyId.value && typeof route.query.rebuyItem === "string"
     ? route.query.rebuyItem
@@ -175,8 +197,8 @@ const rebuyTarget = computed(() =>
 );
 const excluded = computed(() => manuallyExcluded.value ?? (rebuyTarget.value === null
   ? []
-  : planRebuy(rebuyLines.value, products, commerce.cart).map(row=>row.key).filter(key=>key!==rebuyTarget.value)));
-const rebuyPlan = computed(() => planRebuy(rebuyLines.value, products, commerce.cart, excluded.value));
+  : planRebuy(rebuyLines.value, products, rebuyOwnCart.value, [], rebuyOptions.value).map(row=>row.key).filter(key=>key!==rebuyTarget.value)));
+const rebuyPlan = computed(() => planRebuy(rebuyLines.value, products, rebuyOwnCart.value, excluded.value, rebuyOptions.value));
 const rebuySummary = computed(() =>
   summarizeRebuy(rebuyPlan.value, excluded.value),
 );
@@ -185,12 +207,19 @@ const rebuyReadError = ref(false);
 async function refreshRebuy() {
   if (v2 || !remote) { await loadProducts(); return !catalogError.value; }
   if (!connected.value || rebuyReading.value) return false;
+  const destination=rebuyDestination.value, code=rebuyGroupCode.value;
   const session = personalCartSession();
   rebuyReading.value = true;
   rebuyReadError.value = false;
   try {
     await refreshProducts();
     if (!connected.value || personalCartSession() !== session || catalogError.value) return false;
+    if(destination==='group'){
+      if(!code){rebuyReadError.value=true;return false;}
+      await refreshGroup(code);
+      if(!groupTargetValid.value||rebuyDestination.value!==destination||rebuyGroupCode.value!==code){rebuyReadError.value=true;return false;}
+      return connected.value&&personalCartSession()===session;
+    }
     try {
       await reloadRemoteCart();
     } catch (error) {
@@ -208,8 +237,14 @@ async function refreshRebuy() {
   }
 }
 if (!v2) watch(rebuyId, id => {
-  if (id) void refreshRebuy();
+  if(id){resetRebuyTarget();if(!pendingHere.value)void refreshRebuy();}
 }, {immediate: true});
+function chooseRebuyDestination(target:'group'|'personal'){
+  if(pendingHere.value||rebuying.value||rebuyReading.value||rebuyDestination.value===target)return;
+  rebuyDestination.value=target;
+  rebuyMessage.value='';
+  void refreshRebuy();
+}
 function toggleRebuyItem(id: string, checked: boolean) {
   manuallyExcluded.value = checked
     ? excluded.value.filter((x) => x !== id)
@@ -241,6 +276,9 @@ async function closeRebuy() {
 }
 async function openRebuy(o: Order) {
   if (rebuying.value) return;
+  if(pendingAttempt.value&&pendingAttempt.value.orderId!==o.id){
+    await router.push({name:'orders',query:{order:pendingAttempt.value.orderId,rebuy:'1'}});return;
+  }
   receivedOnly.value = false;
   rebuyId.value = o.id;
   if (splitOrders.value) expanded.value = o.id;
@@ -409,7 +447,67 @@ const delivery = (o: Order) =>
     .join(" · ");
 const orderBalance = (o: Order) =>
   o.remainingAmountDue ?? o.amountDue ?? Math.max(0, o.total - (o.prepaidAmount ?? 0));
+async function rebuyV1(o:Order){
+  if(rebuying.value||busy.value||!connected.value||rebuyId.value!==o.id)return;
+  const owner=checkoutOwner.value,session=personalCartSession();
+  if(!owner){await refreshProfile();rebuyMessage.value='Chưa xác nhận tài khoản. Thử lại.';return;}
+  const sameSession=()=>connected.value&&checkoutOwner.value===owner&&personalCartSession()===session;
+  let attempt=pendingHere.value;
+  if(pendingAttempt.value&&!attempt)return;
+  if(!attempt&&(catalogLoading.value||catalogError.value||rebuyReading.value||rebuyReadError.value||!rebuySummary.value.quantity||(toGroup.value&&!groupTargetValid.value)))return;
+  rebuying.value=o.id;rebuyMessage.value='';
+  try{
+    if(!attempt){
+      const before=JSON.stringify(rebuySummary.value.selected);
+      if(!await refreshRebuy()||!sameSession())return;
+      if(before!==JSON.stringify(rebuySummary.value.selected)){
+        rebuyMessage.value='Giá hoặc số lượng khả dụng vừa thay đổi. Kiểm tra lại thành phần và số lượng trước khi thêm.';return;
+      }
+      const selected=rebuySummary.value.selected;
+      if(!selected.length)return;
+      const groupId=toGroup.value&&groupTargetValid.value?activeGroup.value!.id:null;
+      if(toGroup.value&&!groupId){rebuyMessage.value='Nhóm không còn nhận món. Chưa thêm vào giỏ cá nhân.';return;}
+      attempt={requestId:crypto.randomUUID(),orderId:o.id,groupId,groupCode:groupId?rebuyGroupCode.value:'',
+        lines:selected.map(row=>({productId:row.id,unitId:row.unitId,quantity:row.quantity,unitMultiplier:row.unitMultiplier,unitPrice:row.unitPrice!,...(row.comboSignature?{comboSignature:row.comboSignature}:{})}))};
+      if(!saveRebuy(owner,attempt)){rebuyMessage.value='Chưa lưu được yêu cầu mua lại trên thiết bị. Thử lại trước khi gửi.';return;}
+      pendingAttempt.value=attempt;
+    }
+    const {groupCode,...body}=attempt;
+    let result:{added:number;groupId:string|null;replayed:boolean};
+    try{
+      result=await request('/commerce/cart/rebuy','POST',body,AbortSignal.timeout(12000));
+      if(!Number.isSafeInteger(result.added)||result.added!==body.lines.reduce((n,l)=>n+l.quantity,0)||result.groupId!==body.groupId)
+        throw Error('Unconfirmed rebuy response');
+    }catch(error){
+      if(!sameSession())return;
+      const e=error as {status?:number;customerMessage?:string};
+      if(e.status&&[400,403,404,409,422].includes(e.status)){
+        finishRebuy(owner,attempt.requestId);pendingAttempt.value=null;
+        rebuyMessage.value=e.customerMessage??'Chưa thêm món. Kiểm tra lại giỏ và danh mục.';
+        await refreshRebuy();
+      }else rebuyMessage.value='Chưa xác nhận được kết quả mua lại. Thử lại yêu cầu này, không gửi thêm lần mới.';
+      return;
+    }
+    // Acknowledgement is authoritative. Even if the next cart GET fails, do not
+    // ever recreate a delta for an already committed operation.
+    finishRebuy(owner,attempt.requestId);
+    if(!sameSession())return;
+    pendingAttempt.value=null;
+    if(result.groupId){
+      await refreshGroup(groupCode);
+      if(!sameSession())return;
+      actions.showToast(`Đã thêm ${result.added} sản phẩm vào giỏ nhóm`,'success');
+      if(route.name==='orders')await router.push({name:'group-order',params:{code:groupCode}});
+    }else{
+      try{await reloadRemoteCart();}catch{/* The cart page shows its own stale state. */}
+      if(!sameSession())return;
+      actions.showToast(`Đã thêm ${result.added} sản phẩm vào giỏ cá nhân`,'success','cart');
+      if(route.name==='orders')actions.switchView('cart');
+    }
+  }finally{rebuying.value='';}
+}
 async function rebuy(o: Order) {
+  if(!v2&&remote)return rebuyV1(o);
   if (
     rebuying.value ||
     busy.value ||
@@ -533,6 +631,10 @@ onUnmounted(() => {
   <main id="orders-view" class="account-view active customer26 purchase-page" :class="{ 'v2-orders': v2 }">
     <div class="container">
       <BreadcrumbTrail :parents="[{ label: 'Tài khoản', to: '/account' }]" current="Đơn hàng" />
+      <p v-if="!v2 && pendingAttempt && !pendingHere" class="customer26-error" role="status">
+        Có yêu cầu mua lại chưa xác nhận.
+        <RouterLink :to="{name:'orders',query:{order:pendingAttempt.orderId,rebuy:'1'}}" class="purchase-text-link">Kiểm tra yêu cầu</RouterLink>
+      </p>
 
       <section v-if="cancelledResult" class="purchase-panel" aria-label="Kết quả đặt hàng" role="status">
         <div class="purchase-panel-heading">
@@ -901,7 +1003,23 @@ onUnmounted(() => {
                     <X :size="20" aria-hidden="true" />
                   </button>
                 </div>
-                <p v-if="catalogLoading || rebuyReading" class="purchase-note" :role="v2 ? undefined : 'status'">
+                <div v-if="!v2" class="purchase-note">
+                  <strong>Thêm vào {{ toGroup ? 'giỏ nhóm' : 'giỏ cá nhân' }}</strong>
+                  <template v-if="rebuyGroupCode">
+                    <span v-if="toGroup && activeGroup?.inviteCode===rebuyGroupCode"> · {{ activeGroup.name }}</span>
+                    <button v-if="toGroup" type="button" class="purchase-text-link" :disabled="!!pendingHere || !!rebuying || rebuyReading" @click="chooseRebuyDestination('personal')">Đổi sang cá nhân</button>
+                    <button v-else type="button" class="purchase-text-link" :disabled="!!pendingHere || !!rebuying || rebuyReading || !groupTargetValid" @click="chooseRebuyDestination('group')">Đổi sang nhóm</button>
+                  </template>
+                </div>
+                <div v-if="pendingHere" class="purchase-note" role="status">
+                  Chưa xác nhận kết quả thêm {{ pendingHere.lines.reduce((n,l)=>n+l.quantity,0) }} món vào {{ pendingHere.groupId?'giỏ nhóm':'giỏ cá nhân' }}.
+                  <button type="button" class="purchase-btn purchase-btn-primary" :disabled="!!rebuying || !connected" @click="rebuy(o)">{{ rebuying ? 'Đang kiểm tra…' : 'Thử lại yêu cầu' }}</button>
+                </div>
+                <p v-else-if="!v2 && toGroup && !groupTargetValid && !rebuyReading" class="customer26-error" role="status">
+                  Nhóm chưa sẵn sàng hoặc đã chốt món. Không tự chuyển sang giỏ cá nhân.
+                  <button type="button" class="purchase-text-link" @click="refreshRebuy">Kiểm tra nhóm</button>
+                </p>
+                <p v-else-if="catalogLoading || rebuyReading" class="purchase-note" :role="v2 ? undefined : 'status'">
                   Đang kiểm tra sản phẩm…
                 </p>
                 <p v-else-if="catalogError || rebuyReadError" class="customer26-error">
@@ -956,7 +1074,8 @@ onUnmounted(() => {
                     <span
                       ><strong>{{ row.name }}</strong
                       ><small v-if="row.unitName">{{ row.unitName }}</small>
-                      <small v-if="row.unavailableUnit">Không còn đúng đơn vị đã mua</small>
+                      <small v-if="row.comboChanged">Combo đã thay đổi hoặc chưa xác minh thành phần cũ. Xem món hiện tại.</small>
+                      <small v-else-if="row.unavailableUnit">Không còn đúng đơn vị đã mua</small>
                       <small v-else-if="row.quantity === 0"
                         >Không thể thêm vào giỏ</small
                       ><small v-else-if="row.quantity < row.requested"
@@ -988,7 +1107,7 @@ onUnmounted(() => {
                     <button
                       type="button"
                       class="purchase-btn purchase-btn-primary"
-                      :disabled="!rebuySummary.quantity || !!rebuying || busy"
+                      :disabled="!rebuySummary.quantity || !!rebuying || busy || (!v2 && toGroup && !groupTargetValid)"
                       @click="rebuy(o)"
                     >
                       {{

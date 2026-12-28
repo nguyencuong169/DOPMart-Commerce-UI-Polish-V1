@@ -275,6 +275,16 @@ CREATE TABLE "CartItem" (
   PRIMARY KEY ("customerId", "productId", "unitId")
 );
 
+-- BEGIN CART_REBUY_DDL
+CREATE TABLE "CartRebuy" (
+  "customerId" TEXT NOT NULL REFERENCES "Customer"("id") ON UPDATE CASCADE ON DELETE CASCADE,
+  "requestId" TEXT NOT NULL,
+  "requestHash" TEXT NOT NULL,
+  "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY ("customerId", "requestId")
+);
+-- END CART_REBUY_DDL
+
 CREATE TABLE "CustomerAddress" (
   "id" TEXT PRIMARY KEY,
   "customerId" TEXT NOT NULL REFERENCES "Customer"("id") ON UPDATE CASCADE ON DELETE CASCADE,

@@ -773,6 +773,7 @@ async function planSync(db: Client, indexSql: string, oid: string, seeds:Opening
   if (shape.cards === 'legacy') steps.push('Nâng vòng đời thẻ cũ, tính lại hạn yêu cầu chờ và mốc link chưa nhận');
   if (shape.cards === 'absent') steps.push('Thêm các bảng thẻ và Order.prepaidAmount=0');
   if (shape.missing.includes('Promotion.column.dailyAccountGroup')) steps.push('Thêm chính sách voucher theo tài khoản/ngày và snapshot đơn hàng');
+  if(shape.missing.includes('CartRebuy.table.CartRebuy'))steps.push('Thêm sổ chống ghi trùng Mua lại, không thay đổi giỏ cũ');
   if(shape.missing.includes('SavedPartnerVoucher.table.SavedPartnerVoucher'))steps.push('Thêm kho voucher gian hàng liên kết, không đổi mã đã lưu DOP');
   if(shape.missing.includes('Promotion.column.accountLimit'))steps.push('Thêm giới hạn voucher theo tài khoản (giữ điều kiện mã cũ)');
   if(shape.cards!=='absent'&&shape.missing.includes('PrepaidCard.column.fullPriceOnly'))steps.push('Lưu phạm vi áp dụng của thẻ Gift, giữ quyền lợi thẻ cũ');
@@ -887,6 +888,8 @@ async function verifySync(db: Client, before: SyncPlan, indexSql: string, oid: s
     ['PrepaidPurchase', 'PrepaidCard', 'PrepaidEntry'].some((t) => !rows[t].startsWith('0:'))
   )
     throw new Error('Phát sinh giao dịch thẻ khi khởi tạo.');
+  if(before.shape.missing.includes('CartRebuy.table.CartRebuy')&&!rows.CartRebuy.startsWith('0:'))
+    throw new Error('Phát sinh yêu cầu mua lại khi nâng cấp.');
   if(before.shape.missing.includes('SavedPartnerVoucher.table.SavedPartnerVoucher')&&!rows.SavedPartnerVoucher.startsWith('0:'))
     throw new Error('Phát sinh mã đã lưu gian hàng khi nâng cấp.');
   if (before.shape.costAdjustments === 'absent' && !rows.OrderCostAdjustment.startsWith('0:'))
@@ -1025,6 +1028,7 @@ async function syncExistingProduction(db: Client, ddl: string, dml: string, targ
   additiveColumnSql(ddl);
   const cardDdl = block(ddl,'PREPAID_CARD_ADDITIVE_DDL',
     '60883d670e81f91a1f00f811bfcae9d8aaf12a55bd67f8b6d1d7f099656a9195');
+  const cartRebuyDdl = block(ddl,'CART_REBUY_DDL','a77dc1b94668dae8934da56408ee173dd0fde3017b3e88a294604e8bc9274837');
   const partnerWalletDdl = block(ddl,'PARTNER_VOUCHER_WALLET_DDL','05cd4e34f9bbbfa0f5dc4c0209df4a0da01d9845d186ba8f9ca3893856819908');
   const costAdjustmentDdl = block(ddl,'ORDER_COST_ADJUSTMENT_DDL',
     'cf5a9b856ec179d1de8ede3c86d7848e23980c29ab7e5cf5cad314a5bd7b5c8b');
@@ -1100,7 +1104,7 @@ async function syncExistingProduction(db: Client, ddl: string, dml: string, targ
     }
     console.log('3/4 Nâng cấp trong một giao dịch');
     await db.query('SET LOCAL search_path=public');
-    await migrate(db,plan.shape,cardDdl,costAdjustmentDdl,partnerWalletDdl);
+    await migrate(db,plan.shape,cardDdl,costAdjustmentDdl,partnerWalletDdl,cartRebuyDdl);
     if (plan.shape.missing.includes('GroupOrder.column.memberAllocationSnapshot'))
       await db.query(additiveColumnSql(ddl));
     // IF NOT EXISTS must not silently accept an incompatible pre-existing column.
