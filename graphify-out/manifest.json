@@ -4302,9 +4302,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/masthead-polish.spec.ts": {
-    "mtime": 1798422656.830529,
-    "seen": 1798422666.7792923,
-    "ast_hash": "92540e2e615878d8667377fde5ebc4d4",
+    "mtime": 1798428768.7512991,
+    "seen": 1798428795.3031948,
+    "ast_hash": "4e010b3e399a713dce209bcee7623e67",
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/src/domain/productTheme.ts": {

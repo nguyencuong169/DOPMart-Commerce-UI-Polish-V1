@@ -129,9 +129,9 @@ test('one breadcrumb style for two, three and four levels; About points to the r
   await expect(footer.getByRole('heading',{name:'Quầy DOP Mart',exact:true})).toBeInViewport();
 });
 
-test('desktop SaaS header fits both carts, unread bell and search, and closes dropdowns correctly',async({page})=>{
-  await installFixture(page,true);
-  for(const width of [960,1024,1280,1366,1440,1882,2048]){
+for(const width of [960,1024,1280,1366,1440,1882,2048]){
+  test(`desktop SaaS header fits both carts, unread bell and search, and closes dropdowns correctly at ${width}`,async({page})=>{
+    await installFixture(page,true);
     await page.setViewportSize({width,height:900});
     await page.goto('/');
     test.skip(await page.locator('html').getAttribute('data-storefront-design') === 'v2', 'V2 keeps the legacy header');
@@ -193,5 +193,5 @@ test('desktop SaaS header fits both carts, unread bell and search, and closes dr
     await input.press('Enter');
     await expect(page).toHaveURL(/\/products\?q=Red\+Bull$/);
     expect(await noDocumentOverflow(page)).toBe(true);
-  }
-});
+  });
+}
