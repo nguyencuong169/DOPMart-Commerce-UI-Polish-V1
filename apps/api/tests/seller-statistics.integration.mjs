@@ -67,7 +67,7 @@ try {
   const complete = await checkout(4,2,{coupon:true,mixed:true});
   await settle(complete);
   await move(await checkout(1,3),'cancelled','pending');
-  await checkout(1,1);
+  const pending = await checkout(1,1);
   const historical = await checkout(1,2);
   await settle(historical);
   // Date boundary fixture: only this disposable row is shifted back.
@@ -91,6 +91,29 @@ try {
   const staffDetails='/admin/partner-stores/revenue/'+store+'/products?period=today';
   assert.deepEqual((await api(staffDetails,staff)).products,today.products);
   await api(staffDetails,other,'GET',undefined,401);
+  // A quote is not a reservation. Pausing blocks new purchases, not existing fulfillment.
+  await setCart(product.id,product.units.find(u=>u.multiplier===1).id,1);
+  const quote=await api('/commerce/quote',buyer,'POST',{});
+  const stock=async()=> (await db.query(
+    'SELECT quantity, "reservedQuantity" FROM "Inventory" WHERE "productId"=$1',[product.id]
+  )).rows[0];
+  const held=await stock();
+  assert.deepEqual(held,{quantity:30,reservedQuantity:1});
+  const changeStatus=(expectedStatus,status)=>api('/admin/partner-stores/'+store+'/status',
+    staff,'PATCH',{expectedStatus,status});
+  await changeStatus('ACTIVE','PAUSED');
+  await api('/commerce/checkout',buyer,'POST',{
+    recipient:'Khách thử', phone:'0900000000', address:'Địa chỉ thử', payment:'cod',
+    expectedTotal:quote.total, reviewToken:quote.reviewToken, key:randomUUID(),
+  },409);
+  assert.deepEqual(await stock(),held);
+  await move(pending,'cancelled','pending');
+  assert.deepEqual(await stock(),{quantity:30,reservedQuantity:0});
+  assert.deepEqual((await api('/seller/statistics?period=today',owner)).totals,expected);
+  await changeStatus('PAUSED','ACTIVE');
+  assert.equal((await api('/commerce/quote',buyer,'POST',{})).total,quote.total);
+  assert.deepEqual((await api(staffDetails,staff)).products,today.products);
+  console.log('PASS paused store blocks stale checkout, existing cancellation releases one unit, revenue unchanged after reopening');
   if (process.env.DOP_STATS_BROWSER_FIXTURE) {
     const dir=process.env.DOP_STATS_BROWSER_FIXTURE;
     assert.ok(dir.startsWith('/tmp/dop-seller-qa.') && fs.statSync(dir).isDirectory());
