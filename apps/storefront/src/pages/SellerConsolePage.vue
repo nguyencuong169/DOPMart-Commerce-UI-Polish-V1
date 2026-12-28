@@ -14,7 +14,8 @@ import CustomerNav from '../components/common/CustomerNav.vue';
 import { request, connected } from '../services/customer';
 import { onBeforeRouteLeave, useRouter, useRoute } from 'vue-router';
 import { nextTick, reactive, ref, watch } from 'vue';
-import { RefreshCw, Search, X } from '@lucide/vue';
+import { RefreshCw, Search, Upload, X } from '@lucide/vue';
+import EmptyState from '../components/common/EmptyState.vue';
 import { auth } from '../stores/auth';
 import { sellerArtworkUrl } from '../utils/sellerArtwork';
 import { resolveApiBaseUrl } from '../utils/apiBase';
@@ -30,6 +31,15 @@ const { confirmLeave, refreshVoucherUsage, voucherUsageBusy, voucherUsageFailed,
     data,categories,orderPane,orderGroups,selectOrderPane,productSearch,productState,filteredProducts,history,historyPages,historyBusy,historyError,historySearch,historyQuery,loadHistory,searchHistory,queue,focusedOrderId,linkedOrderMissing,tab,loading,saving,error,notice,needsRefresh,shop,canOperate,canSeeOrders,ownerPaused,profile,productDraft,stockProduct,
     voucherDraft,orderAction,stock,load,clearDrafts,selectSection,saveProfile,editProduct,editStock,addUnit,
     saveProduct,uploadImage,editVoucher,saveVoucher,confirmAction,saveOrder,freeStock } = seller;
+const v1 = __STOREFRONT_DESIGN__ === 'v1';
+const importFileInput = ref<HTMLInputElement>();
+const importFileName = ref('');
+watch(importOpen, open => { if (!open) importFileName.value = ''; });
+function selectImportFile(event: Event) {
+  const file = (event.target as HTMLInputElement).files?.[0];
+  if (file) importFileName.value = file.name;
+  return previewImportFile(event);
+}
 const categoryInvalid = ref(false);
 const sellerErrors = reactive<Record<string, string>>({});
 function clearSellerErrors() {
@@ -294,7 +304,12 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
             :options="Array.from({length:draftExportParts},(_,i)=>({value:i+1,label:'Phần '+(i+1)}))"
             :disabled="saving || importBusy || needsRefresh" size="lg" @change="draftExportPart=Number($event)" />
           <button type="button" class="purchase-btn purchase-btn-outline" v-if="draftExportParts" :disabled="saving" @click="downloadImportDrafts">Tải danh sách cập nhật</button>
-          <label class="seller-file">Chọn tệp Excel
+          <div v-if="v1" class="seller-file">
+            <input ref="importFileInput" type="file" hidden accept=".xlsx" :disabled="importBusy || saving || needsRefresh" @change="selectImportFile">
+            <button class="purchase-btn purchase-btn-outline" type="button" :disabled="importBusy || saving || needsRefresh" @click="importFileInput?.click()"><Upload :size="16" aria-hidden="true" /> Chọn tệp Excel</button>
+            <small v-if="importFileName" role="status">{{ importFileName }}</small>
+          </div>
+          <label v-else class="seller-file">Chọn tệp Excel
             <input type="file" accept=".xlsx" :disabled="importBusy || saving || needsRefresh" @change="previewImportFile">
           </label>
         </div>
@@ -451,7 +466,8 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
           <div class="seller-controls seller-wide"><button class="purchase-btn purchase-btn-primary" type="submit">Lưu voucher</button><button type="button" class="purchase-btn purchase-btn-outline" @click="requestCloseDraft">Đóng</button></div>
         </fieldset>
       </form>
-      <p v-if="!data.vouchers?.length && !voucherDraft" class="seller-empty">Quầy chưa có voucher.</p>
+      <EmptyState v-if="v1 && !data.vouchers?.length && !voucherDraft" compact icon="voucher" message="Quầy chưa có voucher." />
+      <p v-else-if="!data.vouchers?.length && !voucherDraft" class="seller-empty">Quầy chưa có voucher.</p>
       <SellerVoucherList :items="data.vouchers ?? []" :busy="loading || saving || needsRefresh"
         :usage-failed="voucherUsageFailed" :usage-busy="voucherUsageBusy" @retry-usage="refreshVoucherUsage(true)" @edit="editVoucher" />
     </section>
@@ -484,7 +500,9 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
           <p v-if="historyError" role="alert">{{ historyError }} <button class="purchase-btn purchase-btn-outline" type="button" @click="loadHistory()">Thử lại</button></p>
           <p v-if="history && !historyBusy && !historyError" role="status">{{ history.total }} đơn đã kết thúc</p>
         </template>
-        <p v-if="!group.rows.length && !loading && !needsRefresh && (group.kind==='open' || (group.kind==='history' && history && !historyBusy && !historyError))"
+        <EmptyState v-if="v1 && !group.rows.length && !loading && !needsRefresh && (group.kind==='open' || (group.kind==='history' && history && !historyBusy && !historyError))"
+          compact icon="cart" :message="group.kind==='open' ? 'Không có đơn cần xử lý.' : historyQuery ? 'Không tìm thấy đơn phù hợp.' : 'Chưa có đơn đã kết thúc.'" />
+        <p v-else-if="!group.rows.length && !loading && !needsRefresh && (group.kind==='open' || (group.kind==='history' && history && !historyBusy && !historyError))"
           class="seller-empty">{{ group.kind==='open' ? 'Không có đơn cần xử lý.' : historyQuery ? 'Không tìm thấy đơn phù hợp.' : 'Chưa có đơn đã kết thúc.' }}</p>
         <ol class="seller-list seller-orders" :aria-label="group.kind==='linked' ? 'Đơn từ thông báo' : group.kind==='history' ? 'Kết quả lịch sử đơn' : 'Đơn cần xử lý'">
         <li v-for="order in group.rows" :key="order.id" :id="'seller-part-'+order.id"

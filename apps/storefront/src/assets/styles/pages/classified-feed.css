@@ -410,7 +410,7 @@ body:has(.cf) { overflow-x:clip; background:var(--commerce-neutral); }
 .cf-page .cf-masthead h1 { font-size:clamp(1.5rem,2.2vw,1.85rem); line-height:1.2; }
 .cf-page .cf-masthead-copy { border-inline-start:0; padding-inline-start:0; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:10px 18px; }
 .cf-page .cf-eyebrow { display:none; }
-.storefront-content > .cf-page .cf-is-guest .cf-masthead { padding:0 0 4px; border:0; border-radius:0; background:transparent; }
+.storefront-content > .cf-page .cf-is-guest .cf-masthead { padding:4px var(--space-3); border:0; border-radius:0; background:transparent; }
 .cf-page .cf-bar { inline-size:auto; margin:0 0 20px; border:1px solid var(--commerce-line); border-block-start:0; border-radius:0 0 var(--commerce-card-radius) var(--commerce-card-radius); }
 .cf-page .cf-bar-inner { padding-inline:clamp(12px,2.4vw,26px); }
 .cf-page .cf-bar-row { min-block-size:52px; }

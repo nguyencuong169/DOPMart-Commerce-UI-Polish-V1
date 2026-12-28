@@ -59,7 +59,8 @@ for(const width of [320,390,768,1440,1920]){
     await noOverflow();
     await enter('/my-store');
     await titleRole(page.locator('.seller-mast h1'),h1);
-    await card(page.locator('.seller-console'));
+    if(width<768)await continuousSurface(page.locator('.seller-console'),width);
+    else await card(page.locator('.seller-console'));
     // The default active section may differ on narrow and wide layouts.
     await page.locator('.seller-workspace-tabs').getByRole('button',{name:/Sản phẩm/}).click();
     await titleRole(page.locator('.seller-product-toolbar h2'),panel);

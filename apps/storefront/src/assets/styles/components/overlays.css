@@ -245,10 +245,11 @@
   white-space: normal;
   overflow: visible;
   border-radius: 13px;
-  background: var(--commerce-ink);
-  color: var(--commerce-paper);
-  border: 1px solid color-mix(in srgb, var(--commerce-paper) 14%, transparent);
-  box-shadow: 0 12px 28px color-mix(in srgb, var(--commerce-ink) 28%, transparent);
+  background: var(--commerce-paper);
+  color: var(--commerce-ink);
+  border: 1px solid var(--commerce-line);
+  border-inline-start: 3px solid var(--commerce-action);
+  box-shadow: 0 12px 28px color-mix(in srgb, var(--commerce-ink) 14%, transparent);
   font-size: 13px;
   font-weight: 600;
   line-height: 1.55;
@@ -256,8 +257,8 @@
 }
 
 .commerce27-toast.toast-msg[data-tone=error] {
-  background: var(--commerce-action-hover);
-  border-color: color-mix(in srgb, var(--commerce-paper) 18%, transparent);
+  background: var(--commerce-action-soft);
+  border-color: var(--commerce-action);
 }
 
 .commerce27-toast.show {
@@ -275,15 +276,15 @@
 }
 
 .commerce27-toast[data-tone=success] .commerce27-toast-content > svg {
-  color: var(--commerce-success-bg);
+  color: var(--commerce-success);
 }
 
 .commerce27-toast[data-tone=error] .commerce27-toast-content > svg {
-  color: var(--commerce-promo-gold);
+  color: var(--commerce-action-hover);
 }
 
 .commerce27-toast[data-tone=info] .commerce27-toast-content > svg {
-  color: var(--commerce-paper);
+  color: var(--commerce-status-info);
 }
 
 .commerce27-toast button {
@@ -292,13 +293,13 @@
   height: 44px;
   display: grid;
   place-items: center;
-  color: var(--commerce-paper);
+  color: var(--commerce-ink);
   border-radius: 8px;
-  background: color-mix(in srgb, var(--commerce-paper) 9%, transparent);
+  background: var(--commerce-neutral);
 }
 
 .commerce27-toast button:hover {
-  background: color-mix(in srgb, var(--commerce-paper) 16%, transparent);
+  background: var(--commerce-action-soft);
 }
 
 .commerce27-order-skeleton {
@@ -434,8 +435,8 @@
   justify-content: center;
   min-height: 44px;
   padding: 0 11px;
-  background: var(--commerce-paper);
-  color: var(--commerce-action-hover);
+  background: var(--commerce-action);
+  color: var(--commerce-paper);
   border-radius: 8px;
   font-weight: 750;
   text-decoration: none;
@@ -453,22 +454,22 @@
   display: inline-flex;
   padding: 0 11px;
   border: 0;
-  background: var(--commerce-paper);
-  color: var(--commerce-action-hover);
+  background: var(--commerce-action);
+  color: var(--commerce-paper);
   font: inherit;
   font-weight: 750;
   cursor: pointer;
 }
 .commerce27-toast button.commerce215-toast-action:hover {
-  background: var(--commerce-neutral);
+  background: var(--commerce-action-hover);
 }
 
 .commerce215-toast-action:hover {
-  background: var(--commerce-neutral);
+  background: var(--commerce-action-hover);
 }
 
 .commerce215-toast-action:focus-visible {
-  outline: 2px solid var(--commerce-paper);
+  outline: 2px solid var(--commerce-focus);
   outline-offset: 3px;
 }
 
@@ -617,7 +618,7 @@
 }
 
 .commerce27-toast :is(button,a):focus-visible {
-  outline: 2px solid var(--commerce-paper);
+  outline: 2px solid var(--commerce-focus);
   outline-offset: 2px;
 }
 
@@ -696,7 +697,7 @@
     bottom: var(--commerce-toast-bottom, auto);
     left: 50%;
     transform: translate(-50%, -10px);
-    box-shadow: 0 8px 22px color-mix(in srgb, var(--commerce-ink) 22%, transparent);
+    box-shadow: 0 8px 22px color-mix(in srgb, var(--commerce-ink) 14%, transparent);
     z-index: calc(var(--z-drawer) + 10);
   }
   .commerce27-toast.toast-msg.show,
@@ -715,22 +716,22 @@
   }
   .commerce27-toast.toast-msg .commerce215-toast-action {
     flex: none;
-    min-height: 40px;
-    height: 40px;
-    padding: 0 12px;
+    min-height: 44px;
+    height: 44px;
+    padding: 0 10px;
     font-size: 12px;
     font-weight: 700;
     white-space: nowrap;
     border-radius: 8px;
-    background: var(--commerce-paper);
-    color: var(--commerce-ink);
+    background: var(--commerce-action);
+    color: var(--commerce-paper);
   }
   .commerce27-toast.toast-msg button {
     flex: none;
-    width: 40px;
-    height: 40px;
-    min-width: 40px;
-    min-height: 40px;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
     border-radius: 8px;
   }
 }

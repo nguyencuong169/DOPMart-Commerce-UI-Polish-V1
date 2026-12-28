@@ -266,7 +266,7 @@ test('V1 tablet and desktop retain account main gutters',async({page})=>{
 });
 
 for (const width of [320,390,430]) {
-  test('V1 narrow product shelf reserves the same price/action rows with and without cart quantity '+width, async ({page}) => {
+  test('V1 mobile product shelf keeps price and add on one rail and quantity controls inside the card '+width, async ({page}) => {
     await page.setViewportSize({width,height:844});
     await fixture(page);
     const other = {...product,id:'qa-second-product',name:'Món thứ hai',oldPrice:undefined,price:15000};
@@ -277,14 +277,28 @@ for (const width of [320,390,430]) {
     await expect(cards.locator('.card-qty-stepper')).toHaveCount(1);
     await expect(cards.locator('.cart-add-btn')).toHaveCount(1);
     const rows=await cards.evaluateAll(elements=>elements.map(el=>getComputedStyle(el).gridTemplateAreas));
-    expect(rows).toEqual(['"visual" "copy" "price" "action"','"visual" "copy" "price" "action"']);
-    const [a,b]=await Promise.all([cards.nth(0).locator('.price-col').boundingBox(),cards.nth(1).locator('.price-col').boundingBox()]);
-    expect(Math.abs(a!.y-b!.y)).toBeLessThanOrEqual(2);
+    expect(rows).toEqual(['"visual" "copy" "bottom"','"visual" "copy" "bottom"']);
+    const [a,b]=await Promise.all([cards.nth(0).boundingBox(),cards.nth(1).boundingBox()]);
+    expect(Math.abs(a!.height-b!.height)).toBeLessThanOrEqual(2);
+    const addCard=cards.filter({has:page.locator('.cart-add-btn')});
+    const price=(await addCard.locator('.price-col').boundingBox())!;
+    const add=(await addCard.locator('.cart-add-btn').boundingBox())!;
+    expect(price.x+price.width).toBeLessThanOrEqual(add.x+1);
+    expect(price.y).toBeLessThan(add.y+add.height);
+    expect(price.y+price.height).toBeGreaterThan(add.y);
+    await expect(addCard.locator('.cart-add-btn svg')).toBeVisible();
+    const cartDisk=await addCard.locator('.cart-add-btn').evaluate(el=>{
+      const css=getComputedStyle(el);
+      return el.getBoundingClientRect().width-parseFloat(css.paddingInlineStart)-parseFloat(css.paddingInlineEnd);
+    });
+    const stepperDisk=await cards.locator('.card-qty-btn--plus').evaluate(el=>parseFloat(getComputedStyle(el,'::before').width));
+    expect(Math.abs(cartDisk-stepperDisk)).toBeLessThanOrEqual(1);
     for (const card of await cards.all()){
       const frame=await inside(page,card);
       const action=await inside(page,card.locator('.card-qty-stepper,.cart-add-btn'));
       const artwork=await inside(page,card.locator('.product-media'));
-      expect(Math.abs(action.x+action.width/2-frame.x-frame.width/2)).toBeLessThanOrEqual(2);
+      expect(action.x).toBeGreaterThanOrEqual(frame.x-1);
+      expect(action.x+action.width).toBeLessThanOrEqual(frame.x+frame.width+1);
       expect(artwork.width/frame.width).toBeGreaterThan(0.84);
       expect(artwork.height/artwork.width).toBeGreaterThan(0.85);
       await expect(card.locator('.v1-seller-chip')).toBeVisible();

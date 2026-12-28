@@ -938,6 +938,7 @@
   font-size: var(--commerce-caption-size);
   line-height: 1.4;
 }
+.customer26 .customer26-voucher-panel .purchase-note .purchase-text-link { white-space: nowrap; }
 
 .customer26 .customer216-voucher-actions .purchase-btn {
   white-space: normal;
@@ -1012,7 +1013,7 @@ html[data-storefront-design="v1"] :is(.market-seller-voucher-label,.gs-compact-s
 
 @media (max-width: 359px) {
   .customer26 .customer216-voucher-actions .purchase-btn {
-    flex: 1 1 100%;
+    flex: 0 0 auto;
   }
   .storefront-content .checkout25-voucher > * {
     flex-basis: 100%;

@@ -45,7 +45,7 @@ async function fixture(page:Page,partner=false,uncertain=false,cancelled=false,s
 async function enter(page:Page,version:string,origin:string){
  await page.goto(origin+(version==='v43'?'/#nhan-hang':'/checkout?ui='+version));
  if(version!=='v43')await expect(page.locator('html')).toHaveAttribute('data-storefront-design',version);
- await expect(page.getByRole('heading',{name:'Không cần tài khoản'})).toBeVisible();
+ await expect(page.getByRole('heading',{name:version==='v1'?'Đặt hàng nhanh':'Không cần tài khoản'})).toBeVisible();
 }
 for(const {version,origin} of targets)test.describe(version,()=>{
  for(const width of [390,1440])test('pickup and delivery options at '+width,async({page})=>{

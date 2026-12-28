@@ -654,6 +654,11 @@ void refreshComboContents();
                 <LoaderCircle v-if="wishing" class="commerce214-spinner" :size="20" aria-hidden="true"/>
                 <Heart v-else :size="20" :fill="favorite ? 'currentColor' : 'none'" aria-hidden="true"/>
               </button>
+              <span v-if="v1Mobile && p.inventory" class="pdp25-stock pdp25-stage-stock"
+                :class="{ out: soldOut || mobileSellerClosed }" aria-live="polite">
+                <span class="pdp25-stock-dot" aria-hidden="true" />
+                {{ mobileSellerClosed ? 'Quầy chưa nhận đơn' : soldOut ? 'Hết hàng' : 'Còn hàng' }}
+              </span>
               <button
                 v-if="hasArtwork"
                 type="button"
@@ -715,8 +720,8 @@ void refreshComboContents();
           </div>
           <div class="pdp25-info">
             <div class="pdp25-meta">
-              <span v-if="p.brand">{{ p.brand }}</span><span v-if="v2 && cat" class="v2-pdp-category">{{ cat.name }}</span><span
-                v-if="p.inventory"
+              <span v-if="p.brand" :class="{ 'pdp25-brand-repeated': !v2 && p.name.toLocaleLowerCase('vi-VN').includes(p.brand.toLocaleLowerCase('vi-VN')) }">{{ p.brand }}</span><span v-if="v2 && cat" class="v2-pdp-category">{{ cat.name }}</span><span
+                v-if="p.inventory && !v1Mobile"
                 class="pdp25-stock"
                 :class="{ out: soldOut }"
                 >{{ v3 && stageSellerClosedLabel(p) ? stageSellerClosedLabel(p) : !v2 && p.partnerStore?.isOpenNow === false ? "Quầy chưa nhận đơn" : soldOut ? "Hết hàng" : "Còn hàng" }}</span

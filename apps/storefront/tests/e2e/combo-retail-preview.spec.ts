@@ -133,6 +133,7 @@ test('V1 combo catalog detail navigation keeps exact 2, 3 and 4-pack artwork and
   const item=id&&expected.get(id);if(!item)throw Error('Unexpected combo '+id);
   await expect(page.locator('#pdp-view h1')).toHaveText(item.name);
   await expect(page.locator('.pdp25-stage .commerce223-combo-slot')).toHaveCount(item.count);
+  if(page.viewportSize()!.width<768) await expect(page.locator('.pdp25-mobile-add svg')).toBeVisible();
   await page.getByRole('button',{name:'Phóng to ảnh sản phẩm'}).click();
   const zoom=page.getByRole('dialog',{name:'Ảnh sản phẩm phóng to'});
   await expect(zoom.locator('.commerce223-combo-slot')).toHaveCount(item.count);
@@ -142,6 +143,14 @@ test('V1 combo catalog detail navigation keeps exact 2, 3 and 4-pack artwork and
  };
  await cards.first().locator('a.product-media').click();
  await assertCurrent(ids[0]!);
+ const originalViewport=page.viewportSize()!;
+ for(const width of [320,359,360,390]){
+  await page.setViewportSize({width,height:844});
+  const icon=page.locator('.pdp25-mobile-add svg');
+  await expect(icon).toBeVisible();
+  expect((await icon.boundingBox())!.width).toBeGreaterThanOrEqual(16);
+ }
+ await page.setViewportSize(originalViewport);
  await page.getByRole('link',{name:'Combo tiếp theo'}).click();await assertCurrent(ids[1]!);
  await page.getByRole('link',{name:'Combo tiếp theo'}).click();await assertCurrent(ids[2]!);
  await page.getByRole('link',{name:'Combo trước'}).click();await assertCurrent(ids[1]!);

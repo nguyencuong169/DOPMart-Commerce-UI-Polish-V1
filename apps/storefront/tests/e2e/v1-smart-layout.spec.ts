@@ -6,11 +6,13 @@ const product = {
   inventory:{quantity:1000,availableQuantity:1000},units:Array.from({length:11},(_,i)=>({
     id:'unit-'+i,productId:'sku-07617',name:i===0?'Lon 250ml':`Quy cách ${i+1} lon 250ml`,
     multiplier:i+1,price:11200*(i+1),isDefault:i===0,
+    imagePath:i===0?'uploads/products/fixture/can.webp':i===10?'uploads/products/fixture/pack.webp':null,
   })),
 };
 async function fixture(page:Page) {
   await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','qa-smart'));
   await page.emulateMedia({reducedMotion:'reduce'});
+  await page.route('**/uploads/products/fixture/**', r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="40" height="60"><rect width="40" height="60"/></svg>'}));
   await page.route('**/api/**', async r=>{
     const p=new URL(r.request().url()).pathname;
     const data=p==='/api/products'?[product]
@@ -52,6 +54,9 @@ for(const width of [320,390,1440]) test('V1 short-screen filters and 11-unit pic
   await card.getByRole('button',{name:/Chọn quy cách|Thêm Red Bull/i}).first().click();
   const picker=page.locator('.card-unit-popover');
   await expect(picker.locator('.card-unit-option')).toHaveCount(11);
+  await expect(picker.locator('.card-unit-option').first().locator('img')).toHaveAttribute('src',/\/can\.webp$/);
+  await expect(picker.locator('.card-unit-option').nth(1).locator('.artwork-empty')).toBeAttached();
+  await expect(picker.locator('.card-unit-option').last().locator('img')).toHaveAttribute('src',/\/pack\.webp$/);
   if (process.env.V1_LAYOUT_SHOTS) await page.screenshot({path:process.env.V1_LAYOUT_SHOTS+'/picker-'+width+'.png',animations:'disabled'});
   const list=picker.locator('.card-unit-list');
   expect(await list.evaluate(e=>e.scrollHeight>e.clientHeight)).toBe(true);

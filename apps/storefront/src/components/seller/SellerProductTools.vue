@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import DopSelect from '../common/DopSelect.vue';
-import { SlidersHorizontal } from '@lucide/vue';
+import { Plus, SlidersHorizontal } from '@lucide/vue';
 import SellerActionMenu from './SellerActionMenu.vue';
 import { sellerProductStatuses, type SellerProductStatus } from '../../composables/useSellerConsole';
 defineProps<{ total: number; shown: number; busy: boolean }>();
@@ -33,6 +33,7 @@ const emit = defineEmits<{ create: []; import: [] }>();
     <div class="seller-toolbar-actions">
       <button class="seller-use-button seller-wide-action" type="button" :disabled="busy" @click="emit('import')">Nhập nhanh</button>
       <button class="seller-use-button seller-primary" aria-label="Thêm sản phẩm" type="button" :disabled="busy" @click="emit('create')">
+        <Plus v-if="v1" :size="18" class="seller-mobile-add-icon" aria-hidden="true" />
         <span aria-hidden="true">+ Thêm<span class="seller-add-label"> sản phẩm</span></span>
       </button>
       <SellerActionMenu class="seller-narrow-action" label="Tác vụ sản phẩm khác" :disabled="busy">

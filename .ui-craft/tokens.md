@@ -38,3 +38,40 @@
      - sm: 0 1px 2px rgba(0,0,0,0.05)
      - md: 0 4px 6px rgba(0,0,0,0.07), 0 2px 4px rgba(0,0,0,0.05)
      - lg: 0 10px 15px rgba(0,0,0,0.1), 0 4px 6px rgba(0,0,0,0.05) -->
+
+## Storefront V1 (2026-12-28)
+
+Source of truth: `apps/storefront/src/assets/styles/tokens/design-tokens.css`,
+`overrides/commerce-v235.css` and the existing V1 component/page CSS. These
+are not tokens for V3 or V43.
+
+- Colors: use `--commerce-action`, `--commerce-action-hover`,
+  `--commerce-paper`, `--commerce-canvas`, `--commerce-ink`,
+  `--commerce-muted`, `--commerce-line`, and existing semantic status
+  tokens. Hero and campaign artwork retain their approved colors.
+- Functional typography: Be Vietnam Pro headings, Inter body/control/price.
+  Page title 28/24/20px (desktop/phone/≤359px); panel title 20/18px;
+  UI body 14px; captions 12px; text-entry mobile 16px. Monetary totals
+  and changing counts use tabular numbers. Source Serif 4 is retained for
+  editorial board post titles and facts; campaign display and ticket
+  value/brand art retain distinct roles.
+- Spacing: existing 4px grid, 8/12/16/24px steps; 12px mobile inner gutter
+  (8px narrow where defined). Main and navigation meet without outer gaps.
+- Radius: panel/card 16px; media/control 10px; circular cart controls.
+  Mobile cart, increase and decrease share a 30–34px visible disk inside
+  a 44×44px target.
+  Existing `--commerce-panel-shadow` and product floor-shadow calibration
+  are retained. Product images preserve actual packaging proportions.
+- Mobile shopping: packshot first; compact seller and unit metadata, price
+  and 44px icon add on the same rail; exact quantity uses two 44px targets.
+  At very narrow card widths the quantity state may consume an extra line
+  rather than overlap the price or shrink the touch targets. Partner/combo
+  identities and stock warnings retain their necessary text.
+- V1 message bar uses paper, semantic text/icon and DOP action accent
+  rather than an ink-colored background; the optional CTA and dismiss
+  have 44px targets. The unit picker uses exact sale-unit artwork
+  (placeholder if absent), compact thumbnail, unit label, availability,
+  explicit price and one add action. On mobile detail, stock sits at the
+  stage's lower left, aligned with zoom; title/seller stay left and
+  current-unit price sits right. The quantity rail and Buy now use equal
+  width and 44px height; do not conflate sale units.

@@ -50,9 +50,9 @@ function revealTab(event: FocusEvent) {
         <span v-if="name" class="seller-mast-status" :data-active="status === 'ACTIVE' && !paused">
           <span aria-hidden="true" />{{ label }}
         </span>
-        <button type="button" class="seller-rules-link seller-use-button" aria-haspopup="dialog" @click="emit('rules')">
+        <button type="button" class="seller-rules-link seller-use-button" aria-haspopup="dialog" :aria-label="v1Polish ? 'Nội quy gian hàng' : undefined" @click="emit('rules')">
           <ClipboardList :size="16" :stroke-width="1.8" aria-hidden="true" />
-          Nội quy gian hàng
+          <span v-if="v1Polish" class="seller-rules-label">Nội quy gian hàng</span><template v-else>Nội quy gian hàng</template>
         </button>
       </div>
     </div>

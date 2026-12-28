@@ -244,7 +244,7 @@ function unitInCartQty(unitId: string) {
 }
 // Vue replaces the add button with a stepper, and disables it during updates.
 async function restoreCartFocus(event: MouseEvent, id: string, delta: number) {
-  if (v2 || event.detail !== 0 || !cardEl.value?.closest('.commerce-home')) return;
+  if (v2 || event.detail !== 0 || !cardEl.value) return;
   await nextTick();
   if (!alive || props.product.id !== id) return;
   if (document.activeElement !== document.body && document.activeElement !== event.target) return;
@@ -383,7 +383,8 @@ onBeforeUnmount(() => {
       <span v-if="!v2 && !loading" class="v1-seller-chip" :title="seller.name">
         <img v-if="sellerLogo && sellerLogo !== failedSellerLogo" :key="sellerLogo" :src="sellerLogo" alt="" width="14" height="14" loading="lazy" @error="failedSellerLogo = sellerLogo" />
         <Store v-else :size="14" aria-hidden="true" />
-        <span>{{ cardSellerLabel(seller.name) }}</span>
+        <span :class="{ 'v1-seller-full-name': !seller.storeId }">{{ cardSellerLabel(seller.name) }}</span>
+        <span v-if="!seller.storeId" class="v1-seller-short-name" aria-hidden="true">DOP</span>
       </span>
       <div v-if="specLine || (stockInfo.isLow && !soldOut)" class="commerce-card-subinfo">
         <span v-if="specLine" class="commerce-units-tag" :class="{ 'commerce-units-tag--contents': isCombo }" :title="specLine">{{ specLine }}</span>
@@ -392,7 +393,7 @@ onBeforeUnmount(() => {
       </div>
     </div>
     <div ref="bottomEl" class="product-bottom">
-      <PriceDisplay :price="displayed.price" :old-price="displayed.oldPrice" :unit-label="priceUnitLabel" />
+      <PriceDisplay :price="displayed.price" :old-price="displayed.oldPrice" :unit-label="priceUnitLabel" :class="{ 'price-unit-repeated': !v2 && priceUnitLabel && priceUnitLabel === specLine }" />
 
       <slot v-if="$slots.purchase" name="purchase" />
       <template v-else>
@@ -492,12 +493,17 @@ onBeforeUnmount(() => {
           :disabled="groupBlocked || loading || adding || !unitCanAdd(u)"
           @click="addWithUnit(u)"
         >
+          <span v-if="!v2" class="card-unit-art" aria-hidden="true">
+            <ProductArtworkImage :product="homeUnitDisplay(product, u)" alt="" eager responsive-sizes="64px" />
+            <small v-if="u.multiplier > 1" class="card-unit-multiplier">×{{ u.multiplier }}</small>
+          </span>
           <span class="card-unit-info">
             <span class="card-unit-name">{{ u.name }}</span>
             <span v-if="!unitCanAdd(u)" class="card-unit-in-cart">Chưa đủ tồn</span>
             <span v-else-if="unitInCartQty(u.id) > 0" class="card-unit-in-cart">Đang có {{ unitInCartQty(u.id) }}</span>
           </span>
           <strong class="card-unit-price">{{ formatMoney(u.price) }}</strong>
+          <Plus v-if="!v2" class="card-unit-add-icon" :size="16" aria-hidden="true" />
         </button>
       </div>
     </div>

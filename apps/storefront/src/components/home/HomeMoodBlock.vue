@@ -161,7 +161,7 @@ async function addPair() {
               <span v-if="i" class="mood-plus" aria-hidden="true"><Plus :size="16" /></span>
               <div class="mood-item">
                 <RouterLink :to="pickRoute(pick)" class="mood-art" :class="{ 'has-product-floor': productFloorStyle(pick.product.imagePath) }" :style="productFloorStyle(pick.product.imagePath)" :aria-label="'Xem ' + pick.product.name">
-                  <ProductArtworkImage :product="pick.product" alt="" eager responsive-sizes="(max-width: 767px) 42vw, 200px" />
+                  <ProductArtworkImage :product="pick.product" alt="" responsive-sizes="(max-width: 767px) 42vw, 200px" />
                 </RouterLink>
                 <RouterLink :to="pickRoute(pick)" class="mood-name">{{ pick.product.name }}</RouterLink>
                 <span class="mood-unit">{{ pick.product.unit }}</span>
@@ -242,7 +242,7 @@ async function addPair() {
 .mood-art :deep(.artwork-empty) { display:grid; place-items:center; }
 .mood-name { font-size:13px; line-height:1.3; font-weight:700; color: var(--commerce-ink); overflow-wrap:anywhere; }
 .mood-unit { color:var(--commerce-muted); font-size:12px; line-height:1.3; }
-.mood-price { color: var(--commerce-action-hover); font-size:16px; font-weight:800; line-height:1.3; }
+.mood-price { color: var(--commerce-action-hover); font-size:16px; font-weight:800; line-height:1.3; font-variant-numeric:tabular-nums; }
 .mood-plus { display:grid; place-items:center; align-self:center; width:26px; height:26px; background:var(--commerce-paper); border:1px solid var(--commerce-line); border-radius:50%; color:var(--commerce-action-hover); }
 .mood-empty { grid-column:1/-1; text-align:center; color:var(--commerce-muted); font-size:14px; margin:0; line-height:1.5; padding:12px; }
 .mood-summary { align-items:flex-start; border-inline-start:1px dashed var(--commerce-line); border-radius:0 var(--commerce-panel-radius) var(--commerce-panel-radius) 0; }

@@ -468,7 +468,7 @@ async function removeV1Filter(change: Partial<CatalogFilters>) {
             </div>
           </section>
             <div class="catalog-toolbar-surface" :class="{'v3-catalog-toolbar':v3,'v1-catalog-toolbar':!v2}"><div ref="resultsHeading" class="catalog-heading-group" tabindex="-1">
-              <h1 v-if="!v2" class="commerce-page-title">{{ catalog.query ? `Kết quả cho “${catalog.query}”` : (selectedPartnerName || (isComboView ? 'Tất cả Combo' : (categories.find(c=>c.id===catalog.category)&&catalog.category!=='all' ? categories.find(c=>c.id===catalog.category)?.name : 'Tất cả sản phẩm'))) }}</h1>
+              <h1 v-if="!v2" class="commerce-page-title" :aria-label="!catalog.query && !selectedPartnerName && (isComboView || catalog.category==='all') ? (isComboView ? 'Tất cả Combo' : 'Tất cả sản phẩm') : undefined"><template v-if="!catalog.query && !selectedPartnerName && (isComboView || catalog.category==='all')"><span class="catalog-title-prefix">Tất cả </span>{{ isComboView ? 'Combo' : 'sản phẩm' }}</template><template v-else>{{ catalog.query ? `Kết quả cho “${catalog.query}”` : (selectedPartnerName || categories.find(c=>c.id===catalog.category)?.name || 'Tất cả sản phẩm') }}</template></h1>
               <p class="catalog-result-meta" aria-live="polite">{{ initialLoading ? 'Đang tải sản phẩm…' : error && !hasCatalogSnapshot ? 'Chưa tải được sản phẩm' : `${filtered.length} ${resultNoun}` }}</p>
               <span v-if="refreshing" class="commerce214-refresh-label" role="status">Đang cập nhật…</span>
             </div>

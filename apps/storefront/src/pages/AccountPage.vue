@@ -206,8 +206,8 @@ const walletRows=computed(()=>[
 ]);
 function walletBenefit(row:(typeof walletRows.value)[number]){
   const p=row.offer;
-  if(!p||p.value==null)return row.partner?.lastDiscount?'Đã giảm '+formatMoney(row.partner.lastDiscount):'';
-  return 'Giảm '+(p.kind==='percent'?p.value+'%':formatMoney(p.value))+(p.minimum?' · món nguyên giá từ '+formatMoney(p.minimum):' · món lẻ nguyên giá');
+  if(!p||p.value==null)return row.partner?.lastDiscount?'Đã giảm '+formatMoney(row.partner.lastDiscount):'Chưa có thông tin mức giảm';
+  return 'Giảm '+(p.kind==='percent'?p.value+'%':p.kind==='shipping'?'phí giao tối đa '+formatMoney(p.value):formatMoney(p.value))+(p.minimum==null?' · Chưa có thông tin điều kiện':p.minimum?' · món nguyên giá từ '+formatMoney(p.minimum):' · món lẻ nguyên giá');
 }
 async function removePartnerOffer(p:PartnerOffer){
   if(!await removePartnerVoucher(p.id)){actions.showToast(dealsState.mutationError||'Chưa bỏ lưu được mã.','error');return;}
@@ -1259,7 +1259,8 @@ const activeOrderArtwork = computed(() => {
                   <strong>{{row.code}}</strong>
                   <small class="wallet-voucher-status">{{row.issue || (row.saved?(v1Wallet?"Đã lưu":"MÃ ĐÃ LƯU"):(v1Wallet?"Đã sử dụng":"ĐÃ SỬ DỤNG"))}}</small>
                   <small v-if="v1Wallet&&walletBenefit(row)" class="wallet-benefit">{{walletBenefit(row)}}</small>
-                  <small v-if="v1Wallet&&row.offer?.endsAt">Đến {{walletDates.format(new Date(row.offer.endsAt))}}</small>
+                  <small v-if="v1Wallet&&row.offer?.endsAt&&Number.isFinite(Date.parse(row.offer.endsAt))">Đến {{walletDates.format(new Date(row.offer.endsAt))}}</small>
+                  <small v-if="v1Wallet&&!row.partner&&row.offer?.dailyAccountLimited">1 mã khai trương/ngày/tài khoản</small>
                   <small v-if="v1Wallet&&(row.offer?.ownUses??0)>0">Đã dùng {{row.offer?.ownUses}} lượt</small>
                   <small v-if="row.partner&&!row.partner.storeOpen&&!row.issue">Gian hàng chưa nhận đơn</small>
                 </div>

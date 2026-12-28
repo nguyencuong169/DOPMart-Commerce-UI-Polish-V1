@@ -1,7 +1,8 @@
 .seller-page .customer26-layout{margin-block:var(--space-4)}
 @media(max-width:767px){
  .seller-page.purchase-page{display:flex;flex-direction:column;padding-block:0;background:var(--commerce-paper)}
- .seller-page .customer26-layout{margin-block:0}
+ .seller-page .customer26-layout{margin-block:0;padding:0}
+ .seller-page > .container{padding-inline:0}
 }
 .seller-page .seller-console{min-width:0;display:grid;gap:var(--space-4);overflow-wrap:anywhere}
 .seller-page .seller-identity,.seller-page .seller-tabs{display:flex;gap:var(--space-3);align-items:center;flex-wrap:wrap}
@@ -136,7 +137,7 @@
   display:grid; grid-template-columns:minmax(0,1fr) auto; grid-template-areas:"title actions" "tools tools";
   column-gap:var(--space-3); row-gap:var(--space-2); align-items:center; min-width:0;
 }
-.seller-page .seller-console .seller-product-toolbar h2 { grid-area:title; margin:0; font-size:clamp(1rem,1.75vw,1.38rem); line-height:1.2; color:var(--seller-ink); }
+.seller-page .seller-console .seller-product-toolbar h2 { grid-area:title; margin:0; font:var(--commerce-panel-title-font); line-height:1.2; color:var(--seller-ink); }
 .seller-page .seller-console .seller-product-tools { grid-area:tools; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,auto); gap:var(--space-2) var(--space-2); align-items:center; min-width:0; }
 .seller-page .seller-console .seller-search-field { position:relative; display:block; min-width:0; }
 .seller-page .seller-console .seller-search-field svg { position:absolute; inset-inline-start:10px; inset-block-start:50%; transform:translateY(-50%); color:var(--seller-muted); pointer-events:none; }
@@ -145,10 +146,12 @@
   background:var(--seller-soft); color:var(--seller-ink); padding:var(--space-2) var(--space-2); margin:0;
 }
 .seller-page .seller-console .seller-product-tools input { padding-inline-start:33px; }
+.seller-page .seller-mobile-add-icon { display:none; }
 .seller-page .seller-console .seller-product-tools .seller-stock-dropdown { max-inline-size:10rem; }
 .seller-page .seller-console .seller-product-tools .seller-stock-dropdown .dop-select-trigger { min-height:44px; width:100%; }
 .seller-page .seller-select-field { display:grid; gap:var(--space-1); min-width:0; align-content:start; }
 .seller-page .seller-import-part { width:auto; min-width:8rem; }
+.seller-page .seller-file small { font-size:var(--commerce-caption-size); color:var(--seller-muted); overflow-wrap:anywhere; }
 .seller-page .seller-console .seller-result-count { grid-column:1/-1; color:var(--seller-muted); font-size:12px; }
 .seller-page .seller-console .seller-toolbar-actions { grid-area:actions; }
 .seller-page .seller-console :is(.seller-toolbar-actions,.seller-product-row-actions,.seller-profile-tools,.seller-order-switch) { display:flex; gap:var(--space-2); align-items:center; }
@@ -227,9 +230,14 @@
   .seller-page .seller-console .seller-result-count { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden; white-space:nowrap; }
 }
 @container seller-workspace (max-width:610px) {
+  .seller-page .seller-console { --seller-pad:var(--space-3); }
   .seller-page .seller-console .seller-workspace-tabs { gap:var(--space-0-5); padding-inline:var(--seller-pad); justify-content:space-between; }
   .seller-page .seller-console .seller-workspace-tabs button { min-width:44px; padding-inline:var(--space-1); font-size:clamp(.75rem,3.2cqi,.81rem); }
   .seller-page .seller-console .seller-add-label { display:none; }
+  .seller-page .seller-console .seller-toolbar-actions .seller-primary:has(.seller-mobile-add-icon) { width:44px; min-width:44px; padding:0; display:grid; place-items:center; }
+  .seller-page .seller-mobile-add-icon { display:block; }
+  .seller-page .seller-toolbar-actions .seller-primary:has(.seller-mobile-add-icon) > span { display:none; }
+  .seller-page .seller-console .seller-product-tools input { font-size:16px; }
   .seller-page .seller-console .seller-workspace-tabs small { margin-inline-start:var(--space-0-5); padding-inline:var(--space-0-5); }
   .seller-page .seller-console .seller-mast-status { max-inline-size:100%; white-space:normal; flex-shrink:1; }
   .seller-page .seller-console .seller-product-toolbar { column-gap:var(--space-2); }
@@ -240,10 +248,10 @@
   .seller-page .seller-console .seller-product-columns { display:none; }
   .seller-page .seller-console .seller-product-row {
     grid-template-columns:minmax(0,1fr) auto auto; gap:var(--space-1) var(--space-2); padding:var(--space-2) 0;
-    grid-template-areas:"id id actions" "price status actions" "stock stock actions"; border-block-end:0; border-block-start:1px solid var(--seller-line);
+    grid-template-areas:"id id actions" "price price status" "stock stock stock"; border-block-end:0; border-block-start:1px solid var(--seller-line);
   }
   .seller-page .seller-console .seller-product-id { grid-area:id; }
-  .seller-page .seller-console .seller-product-price { grid-area:price; padding-inline-start:44px; font-size:14px; }
+  .seller-page .seller-console .seller-product-price { grid-area:price; padding-inline-start:44px; font-size:14px; font-variant-numeric:tabular-nums; white-space:normal; }
   .seller-page .seller-console .seller-stock-line { grid-area:stock; padding-inline-start:44px; font-size:12px; }
   .seller-page .seller-console .seller-stock-line small { display:inline; }
   .seller-page .seller-console .seller-product-status { grid-area:status; font-size:12px; padding-inline:var(--space-1); }
@@ -852,6 +860,9 @@
 /* V1 seller tools retain form fields, but compact the search/action strip on phones. */
 .seller-page .seller-mobile-icon-action > svg { display:none; }
 @media (max-width:767px) {
+  .seller-page .seller-console .seller-mast-actions { flex-wrap:nowrap; }
+  .seller-page .seller-console .seller-mast-actions .seller-rules-link:has(.seller-rules-label) { min-width:44px; width:44px; padding:0; justify-content:center; }
+  .seller-page .seller-rules-label { display:none; }
   .seller-page .seller-header-note,
   .seller-page .seller-profile-card-head > div > p,
   .seller-page .seller-history-search-label { display:none; }

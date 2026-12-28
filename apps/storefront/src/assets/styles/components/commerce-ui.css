@@ -648,7 +648,7 @@ h6 {
   .purchase-step-separator {
     width: 10px;
   }
-  .purchase-action-bar .purchase-btn svg {
+  .purchase-action-bar .purchase-btn:not(.pdp25-mobile-add) svg:not(.commerce214-spinner) {
     display: none;
   }
   .purchase-rail-amount strong {
@@ -1190,8 +1190,9 @@ h6 {
     --quantity-dot: clamp(25px,7.5vw,32px);
   }
   #pdp-view .pdp25-mobile-basket .purchase-quantity {
-    --quantity-track-inset: 0 2px;
-    --quantity-dot: clamp(32px,9.3vw,38px);
+    grid-template-columns:44px minmax(0,1fr) 44px;
+    --quantity-track-inset: 0;
+    --quantity-dot: clamp(34px,9.3vw,38px);
   }
   :is(#cart-view .cart25-quantity,#pdp-view .pdp25-quantity-row,#pdp-view .pdp25-mobile-basket) .purchase-quantity::before {
     content:"";

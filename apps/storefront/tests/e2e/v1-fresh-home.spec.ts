@@ -64,14 +64,14 @@ for (const width of [320, 390, 768, 1440]) {
   });
 }
 
-for (const width of [390, 1440]) {
-  test(`V1 home keyboard focus follows cart controls at ${width}px`, async ({page}) => {
+for (const surface of ['home','catalog'] as const) for (const width of [390, 1440]) {
+  test(`V1 ${surface} keyboard focus follows cart controls at ${width}px`, async ({page}) => {
     await page.setViewportSize({width, height: 844});
     await page.route('**/api/products', route => route.fulfill({
       json: products.map(product => ({...product, inventory: {quantity: 2}})),
     }));
-    await page.goto('/?ui=v1');
-    const card = page.locator('#new-shelf .commerce-product-card').first();
+    await page.goto(surface==='home'?'/?ui=v1':'/products?ui=v1');
+    const card = page.locator(surface==='home'?'#new-shelf .commerce-product-card':'#catalog-results .commerce-product-card').first();
     const add = card.locator('.cart-add-btn');
     const plus = card.locator('.card-qty-btn--plus');
     const minus = card.locator('.card-qty-btn').first();

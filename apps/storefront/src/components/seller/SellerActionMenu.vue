@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref } from 'vue';
+import { Ellipsis } from '@lucide/vue';
+const v1 = __STOREFRONT_DESIGN__ === 'v1';
 
 defineProps<{ label: string; disabled?: boolean }>();
 const menu = ref<HTMLDetailsElement>();
@@ -36,7 +38,8 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', pointerOutside
 <template>
   <details ref="menu" class="seller-action-menu" @toggle="syncListener" @focusout="blur" @keydown.esc="escape">
     <summary ref="trigger" :aria-label="label" :aria-disabled="disabled || undefined" @click="disabled && $event.preventDefault()">
-      <span aria-hidden="true">⋯</span>
+      <Ellipsis v-if="v1" :size="20" aria-hidden="true" />
+      <span v-else aria-hidden="true">⋯</span>
     </summary>
     <div class="seller-action-pop" @click="($event.target as Element)?.closest('button') && close(true)">
       <slot />

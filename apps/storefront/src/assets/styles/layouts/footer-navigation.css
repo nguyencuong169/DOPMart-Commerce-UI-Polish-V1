@@ -733,8 +733,8 @@
     gap: 3px 8px;
     align-items: center;
   }
-  #pdp-view .pdp25-mobile-basket { display: grid; justify-content: center; min-width: 0; }
-  #pdp-view .pdp25-mobile-basket .purchase-quantity { width: fit-content; }
+  #pdp-view .pdp25-mobile-basket { display: grid; justify-items: center; min-width: 0; }
+  #pdp-view .pdp25-mobile-basket .purchase-quantity { width:100%; grid-template-columns:44px minmax(0,1fr) 44px; min-height:44px; }
   #pdp-view .pdp25-actions.purchase-mobile-rail .pdp211-mobile-price {
     font-size: 12px;
     line-height: 1.1;

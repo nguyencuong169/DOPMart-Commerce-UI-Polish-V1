@@ -212,7 +212,7 @@ function leaveReceipt(destination:'back'|'browse'){
   </section>
   <section v-else class="guest-checkout-layout" :class="{ 'has-purchase-rail': v1Rail && quote && !partner }">
     <div class="guest-checkout-main">
-      <div class="guest-checkout-banner"><div><p class="guest-kicker">{{ v1Rail ? 'ĐẶT NHANH' : 'CHECKOUT · ĐẶT NHANH' }}</p><h1>Không cần tài khoản</h1><p>Đặt hàng trong vài thao tác. Đăng nhập để dùng voucher, thẻ và theo dõi đơn.</p></div><button type="button" class="guest-secondary" @click="emit('login')">Đăng nhập</button></div>
+      <div class="guest-checkout-banner"><div><p class="guest-kicker">{{ v1Rail ? 'ĐẶT NHANH' : 'CHECKOUT · ĐẶT NHANH' }}</p><h1>{{ v1Rail ? "Đặt hàng nhanh" : "Không cần tài khoản" }}</h1><p>{{ v1Rail ? "Không cần tài khoản. " : "Đặt hàng trong vài thao tác. " }}Đăng nhập để dùng voucher, thẻ và theo dõi đơn.</p></div><button type="button" class="guest-secondary" @click="emit('login')">Đăng nhập</button></div>
       <div v-if="partner" class="guest-checkout-card" role="status"><h2>Món từ gian hàng liên kết</h2><p>Chủ gian hàng tự nhận và giao đơn. Đăng nhập để tiếp tục đúng quy trình của từng gian hàng, hoặc bỏ chọn các món đó.</p><button type="button" class="guest-primary" @click="emit('login')">Đăng nhập để đặt hàng</button></div>
       <form v-else id="guest-order-form" class="guest-checkout-card" novalidate @submit.prevent="submit">
         <h2><span class="guest-step">01</span> Hình thức nhận hàng</h2>

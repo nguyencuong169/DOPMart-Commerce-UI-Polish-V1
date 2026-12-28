@@ -129,21 +129,28 @@ test('V1 pair subtotal follows the selected pack and changes back for a can', as
 
 test('V1 wallet prevents selecting expired codes and keeps valid codes usable', async ({page}) => {
   await page.route('**/api/commerce/saved-vouchers', route => route.fulfill({
-    json: [{promotionCode: 'OLD'}, {promotionCode: 'OK'}],
+    json: [{promotionCode: 'OLD'}, {promotionCode: 'OK'}, {promotionCode: 'MISSING'}],
   }));
   await page.route('**/api/commerce/voucher-catalog', route => route.fulfill({
-    json: {offers: [{code: 'OLD', status: 'expired'}, {code: 'OK', status: 'available'}, {code:'USED',status:'used',ownUses:1,saved:false}]},
+    json: {offers: [{code: 'OLD', status: 'expired',kind:'percent',value:10,minimum:50000,endsAt:'2020-01-01T00:00:00Z'}, {code: 'OK', status: 'available',kind:'percent',value:15,minimum:75000}, {code:'USED',status:'used',ownUses:1,saved:false}]},
   }));
   await page.goto('/account?tab=vouchers&ui=v1');
   await expect(page.getByRole('button', {name: 'Chọn mã OK'})).toBeEnabled();
-  await page.getByRole('button',{name:'Hết hiệu lực (1)'}).click();
+  await page.getByRole('button',{name:'Hết hiệu lực (2)'}).click();
   const expired = page.locator('.customer212-voucher').filter({hasText: 'OLD'});
   await expect(expired).toContainText('Đã hết hạn');
   await expect(expired.getByRole('button', {name: /Chọn mã/})).toHaveCount(0);
+  await expect(expired).toContainText('Giảm 10%');
+  await expect(expired).toContainText('món nguyên giá từ 50.000đ');
+  const missing=page.locator('.customer212-voucher').filter({hasText:'MISSING'});
+  await expect(missing).toContainText('Chưa có thông tin mức giảm');
+  await expect(missing.getByRole('button',{name:/Chọn mã/})).toHaveCount(0);
   await page.getByRole('button',{name:'Đã dùng (1)'}).click();
   await expect(page.locator('.customer212-voucher').filter({hasText:'USED'})).toBeVisible();
   await expect(page.getByRole('button',{name:'Chọn mã USED'})).toHaveCount(0);
   await page.getByRole('button',{name:'Khả dụng (1)'}).click();
+  await expect(page.locator('.customer212-voucher').filter({hasText:'OK'})).toContainText('Giảm 15%');
+  await expect(page.locator('.customer212-voucher').filter({hasText:'OK'})).toContainText('món nguyên giá từ 75.000đ');
   await expect(page.getByRole('button', {name: 'Chọn mã OK'})).toBeEnabled();
 });
 
@@ -201,7 +208,7 @@ test('V1 mobile detail updates exact selected unit and buys existing quantity wi
   expect(rows.get('pack')).toBe(1);
 });
 
-for (const width of [320,390,430]) {
+for (const width of [320,359,360,390,430]) {
   test('V1 mobile detail compact disclosure, balanced rail and stage favorite '+width, async ({page}) => {
     await page.setViewportSize({width,height:844});
     let saved=true, quantity=0;
@@ -228,6 +235,17 @@ for (const width of [320,390,430]) {
     await expect(stage.locator('.pdp25-stage-favorite')).toBeVisible();
     await expect(rail.locator('.pdp25-favorite')).toHaveCount(0);
     const art=(await stage.boundingBox())!, h=(await heart.boundingBox())!;
+    const stock=stage.locator('.pdp25-stage-stock');
+    await expect(stock).toHaveText('Còn hàng');
+    await expect(page.locator('.pdp25-info .pdp25-stock')).toHaveCount(0);
+    const st=(await stock.boundingBox())!, zoom=(await stage.locator('.pdp211-zoom').boundingBox())!;
+    expect(st.x-art.x).toBeLessThanOrEqual(16);
+    expect(st.x+st.width).toBeLessThan(zoom.x);
+    expect(Math.abs(st.y+st.height/2-zoom.y-zoom.height/2)).toBeLessThanOrEqual(2);
+    const title=(await page.locator('.pdp25-info h1').boundingBox())!;
+    const price=(await page.locator('.pdp211-price-panel').boundingBox())!;
+    expect(title.x+title.width).toBeLessThanOrEqual(price.x+1);
+    expect(Math.abs(price.x+price.width-art.x-art.width)).toBeLessThanOrEqual(16);
     expect(h.width).toBeGreaterThanOrEqual(44);
     expect(h.height).toBeGreaterThanOrEqual(44);
     expect(art.x+art.width-h.x-h.width).toBeLessThanOrEqual(16);
@@ -236,6 +254,7 @@ for (const width of [320,390,430]) {
     await heart.click();await expect(heart).toHaveAttribute('aria-pressed','false');
     const feedback=page.locator('.commerce27-toast.toast-msg.show');
     await expect(feedback).toBeVisible();
+    await expect(feedback).toHaveCSS('background-color','rgb(255, 255, 255)');
     await expect.poll(async()=>{
       const box=await feedback.boundingBox(), dock=await rail.boundingBox();
       return !!box && !!dock && box.y>h.y+h.height && box.y+box.height<=dock.y+1;
@@ -250,6 +269,10 @@ for (const width of [320,390,430]) {
     await disclosure.click();await expect(page.locator('#pdp25-detail-content')).toBeHidden();
     const add=rail.getByRole('button',{name:'Thêm vào giỏ',exact:true});
     const buy=rail.getByRole('button',{name:'Mua ngay',exact:true});
+    await expect(add.locator('svg')).toBeVisible();
+    const icon=(await add.locator('svg').boundingBox())!;
+    expect(icon.width).toBeGreaterThanOrEqual(16);
+    expect(icon.height).toBeGreaterThanOrEqual(16);
     const a=(await add.boundingBox())!, b=(await buy.boundingBox())!;
     expect(a.height).toBe(44);expect(b.height).toBe(44);
     await add.click();
@@ -257,6 +280,11 @@ for (const width of [320,390,430]) {
     await expect(stepper.locator('output')).toHaveText('1');
     const q=(await stepper.boundingBox())!, b2=(await buy.boundingBox())!;
     expect(q.height).toBe(a.height);
+    expect(Math.abs(q.width-b2.width)).toBeLessThanOrEqual(1);
+    const plus=(await stepper.getByRole('button').last().boundingBox())!;
+    const count=(await stepper.locator('output').boundingBox())!;
+    expect(Math.abs(plus.x+plus.width-q.x-q.width)).toBeLessThanOrEqual(1);
+    expect(Math.abs(count.x+count.width/2-q.x-q.width/2)).toBeLessThanOrEqual(1);
     expect(Math.abs((a.x+a.width/2)-(q.x+q.width/2))).toBeLessThanOrEqual(1);
     expect(Math.abs(b.x-b2.x)).toBeLessThanOrEqual(1);
     for(const btn of await stepper.getByRole('button').all()){

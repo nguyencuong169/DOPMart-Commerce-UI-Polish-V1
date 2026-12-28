@@ -18,7 +18,7 @@ html[data-storefront-design="v1"] {
 html[data-storefront-design="v1"] :is(
   .cf-page .cf .cf-masthead h1,
   .seller-page .seller-console .seller-mast h1,
-  .guest-checkout-page .guest-checkout-banner h2,
+  .guest-checkout-page .guest-checkout-banner h1,
   #prepaid-view[data-prepaid-design="v1"] .prepaid-hero h1
 ) {
   font: var(--commerce-page-title-font);
@@ -28,7 +28,6 @@ html[data-storefront-design="v1"] :is(
 }
 html[data-storefront-design="v1"] :is(
   .seller-page .seller-console .seller-heading h2,
-  .seller-page .seller-console .seller-product-toolbar h2,
   .seller-page .seller-console .seller-statistics h2,
   .seller-page .seller-console .seller-editor h2,
   .guest-checkout-page :is(.guest-checkout-card,.guest-checkout-success) h2,
@@ -56,10 +55,10 @@ html[data-storefront-design="v1"] :is(
   overflow-wrap: anywhere;
 }
 html[data-storefront-design="v1"] .cf-page .cf .cf-post h3 {
-  font: 700 var(--commerce-section-size)/1.3 var(--font-heading);
+  font: 700 var(--commerce-section-size)/1.3 var(--cf-serif);
   letter-spacing: -.015em;
 }
-html[data-storefront-design="v1"] .cf-page .cf :is(h1,h2,h3) { font-family: var(--font-heading); }
+html[data-storefront-design="v1"] .cf-page .cf :is(h1,h2,h3):not(.cf-post h3) { font-family: var(--font-heading); }
 html[data-storefront-design="v1"] .storefront-content .acct-greeting h1 { font-weight: var(--commerce-heading-weight); }
 html[data-storefront-design="v1"] .storefront-content :is(.purchase-panel-heading,.checkout25-heading,.customer26-section-heading,.seller-heading) > :is(div,section) {
   min-inline-size: 0;
@@ -179,7 +178,12 @@ html[data-storefront-design="v1"] .storefront-content :is(.purchase-page,.group-
     box-shadow: var(--commerce-panel-shadow);
     padding: var(--v1-task-inset);
   }
-  html[data-storefront-design="v1"] .storefront-content #catalog-view.v1-catalog-unified .v1-catalog-panel {
+  html[data-storefront-design="v1"] .storefront-content .seller-page.purchase-page > .container {
+    padding-inline: 0;
+    width:100%;
+    max-width:none;
+  }
+  html[data-storefront-design="v1"] .storefront-content :is(#catalog-view.v1-catalog-unified .v1-catalog-panel,.seller-page .seller-console) {
     border-inline: 0;
     border-radius: 0;
     box-shadow: none;
@@ -214,5 +218,5 @@ html[data-storefront-design="v1"] .storefront-content :is(.purchase-page,.group-
     border-radius: 0;
     box-shadow: none;
   }
-  html[data-storefront-design="v1"] .guest-checkout-page .guest-checkout-banner h2 { font: var(--commerce-panel-title-font); }
+
 }

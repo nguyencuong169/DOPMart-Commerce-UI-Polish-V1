@@ -149,6 +149,7 @@
     min-block-size: 44px;
     padding: 4px 8px;
     border-radius: var(--commerce-control-radius);
+    background-clip: border-box;
     white-space: normal;
   }
   html[data-storefront-design="v1"] .market-v1 .commerce-product-card .market-card-state {

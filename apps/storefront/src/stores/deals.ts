@@ -5,7 +5,7 @@ import { normalizeVoucher, voucherStatus, type VoucherStatus } from '../utils/sa
 import * as customer from '../services/customer';
 
 export { products, loading, error, loadProducts };
-export type WalletOffer = { code: string; kind?:string|null; value?:number|null; minimum?:number|null; accountLimit?:number; status: VoucherStatus; endsAt: string | null; dailyLimitResetsAt?:string; ownUses?:number|null; saved?:boolean };
+export type WalletOffer = { code: string; kind?:string|null; value?:number|null; minimum?:number|null; accountLimit?:number; status: VoucherStatus; endsAt: string | null; dailyLimitResetsAt?:string; dailyAccountLimited?:boolean; ownUses?:number|null; saved?:boolean };
 export type PartnerOffer=WalletOffer & {id:string;partnerStoreId:string;issuerName:string;logoPath?:string|null;storeOpen:boolean;lastDiscount?:number};
 const isV1=__STOREFRONT_DESIGN__==='v1';
 const verifiesWallet = __STOREFRONT_DESIGN__ !== 'v2';

@@ -8,6 +8,7 @@ import { copyText } from "../../../clipboard-copy";
 import * as customer from "../services/customer";
 import { auth } from "../stores/auth";
 import { formatMoney } from "../utils/formatMoney";
+import EmptyState from "../components/common/EmptyState.vue";
 import { createId } from "../utils/createId";
 import { readPendingPrepaid, markPendingPrepaid, finishPendingPrepaid, type PendingPrepaid } from "../utils/pendingPrepaid";
 import {
@@ -844,7 +845,8 @@ function shareLink(code: string) {
             <button type="button" :aria-pressed="!showUsed" @click="showUsed = false">Đang dùng</button>
             <button type="button" :aria-pressed="showUsed" @click="showUsed = true">Đã dùng hết</button>
           </div>
-          <p v-if="!filterCards.length" class="prepaid-muted">{{ showUsed ? "Chưa có thẻ đã dùng hết." : "Bạn chưa có thẻ đang dùng." }}</p>
+          <EmptyState v-if="v1 && !filterCards.length" compact icon="voucher" :message="showUsed ? 'Chưa có thẻ đã dùng hết.' : 'Bạn chưa có thẻ đang dùng.'" />
+          <p v-else-if="!filterCards.length" class="prepaid-muted">{{ showUsed ? "Chưa có thẻ đã dùng hết." : "Bạn chưa có thẻ đang dùng." }}</p>
           <ul v-else class="prepaid-records">
             <li v-for="card in filterCards" :id="'prepaid-card-' + card.id" :key="card.id" :data-denomination="v1 ? v1Denomination(card.faceValue) : undefined" :data-status="v1 ? card.status : undefined" tabindex="-1">
               <details @toggle="inspectHistory(card.id, $event)">
@@ -873,7 +875,8 @@ function shareLink(code: string) {
           </div>
           <div :class="v1 ? 'prepaid-v1-wallet-column' : undefined" :style="v1 ? undefined : {display:'contents'}">
           <h3 v-if="v1 || requestHistory.length || !displayedRequest" id="prepaid-requests-title">Yêu cầu mua thẻ</h3>
-          <p v-if="!requestHistory.length && (v1 || !displayedRequest)" class="prepaid-muted">Chưa có yêu cầu mua.</p>
+          <EmptyState v-if="v1 && !requestHistory.length" compact icon="voucher" message="Chưa có yêu cầu mua." />
+          <p v-else-if="!requestHistory.length && !displayedRequest" class="prepaid-muted">Chưa có yêu cầu mua.</p>
           <ul v-else-if="requestHistory.length" class="prepaid-records prepaid-requests" aria-labelledby="prepaid-requests-title">
             <li v-for="purchase in requestHistory" :id="'prepaid-purchase-' + purchase.id" :key="purchase.id" :data-status="v1 ? purchase.status : undefined" tabindex="-1">
               <div class="prepaid-request-row"><div><strong>{{ purchase.name }}</strong> · {{ purchase.mode === "gift" ? "Gửi tặng" : "Mua cho mình" }}<small :class="v1 ? 'prepaid-v1-request-status' : undefined">{{ purchaseStatus(purchase) }}</small></div><b>{{ formatMoney(purchase.price) }}</b></div>

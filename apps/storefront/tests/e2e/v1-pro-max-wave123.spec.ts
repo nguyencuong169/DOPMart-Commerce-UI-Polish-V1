@@ -158,11 +158,12 @@ test('V1 Guest Checkout delays phone error until blur and surfaces missing deliv
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/checkout?ui=v1');
-  await expect(page.getByRole('heading', { level: 1, name: 'Không cần tài khoản' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Đặt hàng nhanh' })).toBeVisible();
   await page.getByRole('radio', { name: /DOP giao hàng/ }).check();
   await expect(page.locator('#guest-missing-hint')).toContainText('Tên người nhận');
 
   const phoneInput = page.getByLabel(/Số điện thoại/);
+  await expect(phoneInput).toHaveCSS('font-size','16px');
   await phoneInput.click();
   await phoneInput.pressSequentially('09');
   await expect(page.locator('#guest-phone-error')).toHaveCount(0);
