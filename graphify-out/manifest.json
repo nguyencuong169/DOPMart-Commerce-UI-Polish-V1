@@ -5436,9 +5436,9 @@
     "semantic_hash": ""
   },
   "qa/admin-product-xlsx.py": {
-    "mtime": 1798445489.3585558,
-    "seen": 1798445505.036359,
-    "ast_hash": "c29132caf93ace3ea918f8cf5dc5a13a",
+    "mtime": 1798445496.6934605,
+    "seen": 1798445524.1130142,
+    "ast_hash": "c7122b6ee114792ab133952e5a433da4",
     "semantic_hash": ""
   },
   "apps/api/src/product-import-receipt.ts": {
@@ -5448,15 +5448,15 @@
     "semantic_hash": ""
   },
   "apps/api/tests/product-import-retry.integration.mjs": {
-    "mtime": 1798445488.2554355,
-    "seen": 1798445505.0334477,
-    "ast_hash": "7b086459d67b80f704b50e97ced30c39",
+    "mtime": 1798445496.693708,
+    "seen": 1798445524.1073523,
+    "ast_hash": "792fd1282733daa95a9d2bdf176cde18",
     "semantic_hash": ""
   },
   "qa/admin-xlsx-retry.py": {
-    "mtime": 1798445489.3585558,
-    "seen": 1798445505.0363846,
-    "ast_hash": "745447bfacc402e55a945071ea5bfaaa",
+    "mtime": 1798445496.6936598,
+    "seen": 1798445524.1130342,
+    "ast_hash": "de1e37f98984337a42bdc4396556bdcd",
     "semantic_hash": ""
   },
   "qa/admin-catalog-ui.py": {

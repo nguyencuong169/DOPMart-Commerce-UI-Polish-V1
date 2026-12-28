@@ -157,7 +157,7 @@ with sync_playwright() as runner:
     upload(dialog, workbook([HEADER, [original["id"], MARK + " cập nhật", original["category"], 14000]]))
     expect(dialog.get_by_role("button", name="Nhập 1 dòng hợp lệ")).to_be_enabled()
     login = page.request.post(API + "/auth/login", data={
-        "email": os.environ["DOP_QA_SECOND_STAFF_EMAIL"], "password": os.environ["DOP_QA_STAFF_PASSWORD"],
+        "email": os.environ["DOP_QA_SECOND_STAFF_EMAIL"], "password": os.environ.get("DOP_QA_SECOND_STAFF_PASSWORD", os.environ["DOP_QA_STAFF_PASSWORD"]),
     })
     assert login.ok, login.text()
     second = {"Authorization": "Bearer " + login.json()["accessToken"]}

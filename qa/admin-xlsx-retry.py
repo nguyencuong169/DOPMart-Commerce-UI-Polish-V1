@@ -29,11 +29,11 @@ with xlsxwriter.Workbook(source, {"in_memory": True}) as workbook:
 CONTENT = source.getvalue()
 
 
-def login(page, email):
+def login(page, email, password=None):
     page.set_default_timeout(12000)
     page.goto(BASE + "/login")
     page.locator("input[type=email]").fill(email)
-    page.locator("input[type=password]").fill(os.environ["DOP_QA_STAFF_PASSWORD"])
+    page.locator("input[type=password]").fill(password or os.environ["DOP_QA_STAFF_PASSWORD"])
     page.locator("button[type=submit]").click()
     page.wait_for_url(BASE + "/")
     token = page.evaluate("localStorage.dopmart_access")
@@ -127,7 +127,7 @@ with sync_playwright() as runner:
         print("PASS: first confirmed row not resent, lost reply reconciles original SKU, pending row resumes, stock written once.")
 
         mobile = browser.new_page(viewport={"width": 375, "height": 812}, has_touch=True)
-        mobile_token = login(mobile, os.environ["DOP_QA_SECOND_STAFF_EMAIL"])
+        mobile_token = login(mobile, os.environ["DOP_QA_SECOND_STAFF_EMAIL"], os.environ.get("DOP_QA_SECOND_STAFF_PASSWORD"))
         assert mobile_token != token
         mobile.reload()
         mobile_dialog = open_import(mobile, mobile=True)
