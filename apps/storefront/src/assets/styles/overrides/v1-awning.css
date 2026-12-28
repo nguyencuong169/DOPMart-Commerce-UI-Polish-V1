@@ -787,7 +787,7 @@
   border-bottom-style: solid;
 }
 #login-view.commerce-login:not(.v2-login) .v1-login-fields {
-  min-block-size: 264px;
+  min-block-size: 340px;
   gap: var(--auth-fields-gap);
 }
 #login-view.commerce-login:not(.v2-login) .v1-signin-note {
@@ -800,13 +800,24 @@
   font-size:var(--commerce-caption-size);
   line-height:1.5;
 }
-#login-view.commerce-login:not(.v2-login) .v1-pass-hint-row { min-block-size: 18px; }
+#login-view.commerce-login:not(.v2-login) .v1-pass-hint-row {
+  min-block-size: 36px;
+}
 #login-view.commerce-login:not(.v2-login) .v1-login-card .v1-login-actions { margin-top:auto; padding-top: 14px; }
 
-#login-view.commerce-login:not(.v2-login) :is(button,a):focus-visible {
-  outline:2px solid var(--commerce-focus);
-  outline-offset:2px;
+/* Stabilize layout shift when switching login <-> register */
+#login-view.commerce-login:not(.v2-login) .v1-login-card .commerce-auth-error {
+  min-height: 40px;
 }
+#login-view.commerce-login:not(.v2-login) .v1-login-card .login-description {
+  min-height: 2.5em;
+}
+#login-view.commerce-login:not(.v2-login) .v1-login-card {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
 @media (min-width:960px) {
   .commerce-login:not(.v2-login) .login-shell-card.v1-store-facade {
     border-width:1px !important;
@@ -1061,4 +1072,157 @@
   html[data-storefront-design="v1"] #login-view .v1-fascia-slogan .v1-cutout-gold {
     color:color-mix(in srgb,var(--awning-accent) 45%,var(--awning-white));
   }
+}
+
+/* =========================================================================
+   V1 LOGIN REFINEMENTS — form fields, focus, errors, spacing, typography
+   ========================================================================= */
+
+/* Input fields: consistent height, radius, padding, subtle default border */
+#login-view.commerce-login:not(.v2-login) .v1-input-wrap .login-input,
+#login-view.commerce-login:not(.v2-login) .login-input-wrap .login-input {
+  height: 46px;
+  min-height: 46px;
+  padding-inline: 16px;
+  border-radius: 12px;
+  border: 1px solid var(--commerce-field-line);
+  background: var(--commerce-paper);
+  font-size: 14px;
+  color: var(--commerce-ink);
+  transition: border-color 150ms var(--ease-out), box-shadow 150ms var(--ease-out),
+    background-color 150ms var(--ease-out);
+}
+
+/* Password field keeps room for the eye toggle on the right */
+#login-view.commerce-login:not(.v2-login) .v1-input-wrap-pass .login-input {
+  padding-right: 50px;
+}
+
+#login-view.commerce-login:not(.v2-login) .v1-input-wrap .login-input:focus,
+#login-view.commerce-login:not(.v2-login) .login-input-wrap .login-input:focus-visible {
+  border-color: var(--commerce-action);
+  box-shadow: var(--focus-ring);
+  outline: 2px solid var(--commerce-focus);
+  outline-offset: 2px;
+  background: var(--commerce-paper);
+}
+
+#login-view.commerce-login:not(.v2-login) .v1-input-wrap.is-error .login-input {
+  border-color: var(--error);
+}
+
+#login-view.commerce-login:not(.v2-login) .v1-input-wrap .login-input:disabled,
+#login-view.commerce-login:not(.v2-login) .login-input-wrap .login-input:disabled {
+  background: var(--commerce-disabled-bg);
+  color: var(--commerce-disabled-ink);
+  cursor: not-allowed;
+}
+
+/* Field labels */
+#login-view.commerce-login:not(.v2-login) .v1-field-group .commerce-auth-field {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--commerce-ink);
+  margin-bottom: 8px;
+  gap: 6px;
+}
+
+/* Error state: light red background, subtle red border, warning icon */
+#login-view.commerce-login:not(.v2-login) .v1-login-card .commerce-auth-error {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--error) 12%, var(--commerce-paper));
+  border: 1px solid color-mix(in srgb, var(--error) 30%, transparent);
+  color: var(--error);
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+#login-view.commerce-login:not(.v2-login) .v1-error-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  font-size: 14px;
+  color: var(--error);
+}
+
+/* Submit button: refined height and text size */
+#login-view.commerce-login:not(.v2-login) .v1-login-card .commerce-auth-submit {
+  border-radius: 12px;
+  min-height: 46px;
+  height: 46px;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+/* Loading spinner inside the submit button */
+#login-view.commerce-login:not(.v2-login) .login-btn-loading {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  border: 2px solid color-mix(in srgb, var(--commerce-paper) 60%, transparent);
+  border-top-color: var(--commerce-paper);
+  border-radius: 50%;
+  animation: loginSpin 1200ms linear infinite;
+  flex: none;
+  margin-right: 8px;
+}
+
+@keyframes loginSpin {
+  to { transform: rotate(360deg); }
+}
+
+/* Feature cards: consistent gap and typography */
+#login-view.commerce-login:not(.v2-login) .v1-showcase-grid {
+  gap: 12px;
+}
+
+#login-view.commerce-login:not(.v2-login) .v1-showcase-pill strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+#login-view.commerce-login:not(.v2-login) .v1-showcase-pill small {
+  font-size: 11px;
+}
+
+/* Awning: softer shadow and balanced proportions */
+@media (min-width: 960px) {
+  #login-view.commerce-login:not(.v2-login) .v1-store-awning {
+    height: 30px;
+    margin-bottom: -30px;
+    background-size: 64px 30px, 64px 30px, 64px 12px;
+    filter: drop-shadow(0 2px 2px color-mix(in srgb, var(--commerce-ink) 14%, transparent));
+  }
+}
+
+/* Desktop container max-width for balanced proportions */
+@media (min-width: 960px) {
+  #login-view.commerce-login:not(.v2-login) > .container {
+    max-width: 1080px !important;
+  }
+}
+
+/* Login title scale */
+#login-view.commerce-login:not(.v2-login) .v1-login-card h1.commerce-page-title {
+  font: 800 28px/1.25 var(--font-heading);
+  letter-spacing: -0.02em;
+}
+
+/* Subtitle / description */
+#login-view.commerce-login:not(.v2-login) .v1-login-card .login-description {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--commerce-muted);
+  margin: 6px 0 16px;
 }

@@ -266,15 +266,15 @@ async function submit(eventOrMode?: Event | AuthMode) {
       setFailure("Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.");
     } else if (!v2 && register && status === 409) {
       setFailure("Không thể tạo tài khoản. Email đã được đăng ký. Hãy đăng nhập.");
-    } else if (!v2 && (!status || status >= 500)) {
-      setFailure(register
-        ? "Chưa xác nhận được tài khoản. Kiểm tra kết nối và thử đăng nhập nếu đã tạo."
-        : "Chưa xác nhận được đăng nhập. Kiểm tra kết nối và thử lại.");
+    } else if (!v2 && status && status >= 500) {
+      setFailure("Hệ thống đang gặp sự cố. Vui lòng thử lại sau.");
+    } else if (!v2 && !status) {
+      setFailure("Không thể kết nối đến máy chủ. Vui lòng kiểm tra kết nối và thử lại.");
     } else {
       setFailure(
         register
           ? "Không thể tạo tài khoản. Kiểm tra email hoặc thử đăng nhập nếu đã có tài khoản."
-          : "Không thể đăng nhập. Vui lòng kiểm tra thông tin và thử lại.",
+          : "Email hoặc mật khẩu không chính xác. Vui lòng thử lại.",
       );
     }
   } finally {
@@ -623,30 +623,13 @@ function changeMode(register = !isReg.value) {
                 >
                   {{ isReg ? "Tạo tài khoản" : "Đăng nhập" }}
                 </h1>
-                <p
-                  class="login-description"
-                  :class="{
-                    'v1-auth-generic-description':
-                      !purchaseLogin &&
-                      !prepaidLogin &&
-                      !wishlistLogin &&
-                      !voucherLogin,
-                  }"
-                >
+                <p class="login-description">
                   {{
-                    purchaseLogin
-                      ? "Đăng nhập để tiếp tục thanh toán. Giỏ hàng được giữ lại."
-                      : prepaidLogin
-                        ? "Sau khi đăng nhập, bạn sẽ quay lại trang thẻ trả trước."
-                        : wishlistLogin
-                          ? "Đăng nhập để lưu món yêu thích, sau đó quay lại trang đang xem."
-                          : voucherLogin
-                            ? "Đăng nhập để lưu mã ưu đãi, sau đó quay lại mục Mã ưu đãi."
-                            : redirectPath
-                              ? "Đăng nhập để tiếp tục."
-                              : isReg
-                                ? "Tham gia DOP Mart ngay hôm nay."
-                                : "Đăng nhập để tiếp tục mua sắm."
+                    redirectPath
+                      ? "Đăng nhập để tiếp tục trải nghiệm DOP Mart."
+                      : isReg
+                        ? "Tham gia DOP Mart ngay hôm nay."
+                        : "Chào mừng trở lại DOP Mart!"
                   }}
                 </p>
                 <div class="v1-login-fields">
@@ -781,20 +764,15 @@ function changeMode(register = !isReg.value) {
                       >
                         <template v-if="passwordLength >= 12">Đủ độ dài yêu cầu (12+ ký tự).</template>
                         <template v-else-if="password.length > 0">
-                          Tối thiểu 12 ký tự · còn thiếu {{ 12 - passwordLength }}.{{ password !== password.trim() ? " Không tính khoảng trắng đầu/cuối." : "" }}
+                          Tối thiểu 12 ký tự · còn thiếu {{ 12 - passwordLength }} ký
+                          tự.{{ password !== password.trim() ? " Không tính khoảng trắng đầu/cuối." : "" }}
                         </template>
                         <template v-else>Tối thiểu 12 ký tự để bảo vệ tài khoản.</template>
                       </small>
-                      <small v-else class="purchase-note"
-                        >Dùng mật khẩu tài khoản DOP Mart của bạn.</small
-                      >
                     </div>
                   </div>
-                  <p v-if="!isReg" class="v1-signin-note">
-                    Một tài khoản để lưu món yêu thích, theo dõi đơn hàng và ưu
-                    đãi.
-                  </p>
                   <p v-if="failure" class="commerce-auth-error" role="alert">
+                    <span class="v1-error-icon" aria-hidden="true">⚠</span>
                     {{ failure }}
                   </p>
                 </div>
@@ -804,14 +782,20 @@ function changeMode(register = !isReg.value) {
                     type="submit"
                     :disabled="customer.busy.value"
                   >
+                    <span
+                      v-if="customer.busy.value"
+                      class="login-btn-loading"
+                      aria-hidden="true"
+                    ></span>
                     {{
                       customer.busy.value
-                        ? "Đang xử lý…"
+                        ? "Đang đăng nhập…"
                         : isReg
                           ? "Tạo tài khoản"
                           : "Đăng nhập"
                     }}
                     <ArrowRight
+                      v-if="!customer.busy.value"
                       :size="18"
                       class="v1-submit-arrow"
                       aria-hidden="true"
