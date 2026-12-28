@@ -2168,7 +2168,9 @@ export class CommerceAdminController {
       });
       if (updated.count !== 1) throw stale();
       await tx.auditLog.create({ data: { staffId: req.staff.id, action: "PROMOTION:" + code } });
-      return tx.promotion.findUniqueOrThrow({ where: { id } });
+      // Checkout and cancellation can change usage while the admin form is open.
+      const usedCount = await tx.order.count({ where: { promotionCode: code, ...effectivePromotionUsage } });
+      return { id, code, ...normalized, usedCount };
     });
   }
   @Post("promotions") @RequireRoles(...managers) async createPromotion(@Body() body: any, @Req() req: any) {

@@ -10,9 +10,9 @@ const base = new URL(process.env.DOP_VOUCHER_API);
 assert.equal(base.hostname, '127.0.0.1');
 const db = new pg.Client({connectionString: database.href});
 let token;
-async function request(path, method='GET', body, errorCode) {
+async function request(path, method='GET', body, errorCode, auth=token) {
   const res = await fetch(base.href.replace(/\/$/,'')+path,{method,headers:{
-    'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})
+    'Content-Type':'application/json',...(auth?{Authorization:'Bearer '+auth}:{})
   },body:body===undefined?undefined:JSON.stringify(body)});
   const data=await res.json();
   if(errorCode){assert.ok([400,409].includes(res.status),JSON.stringify(data));assert.equal(data.code,errorCode);assert.ok(data.message);return data}
@@ -80,4 +80,55 @@ try {
   const ordered=await request('/commerce/checkout','POST',{key:randomUUID(),recipient:'QA',phone:'0900000000',address:'QA',payment:'cod',code:checkout.appliedVoucherCode||undefined,expectedTotal:checkout.total,reviewToken:checkout.reviewToken});
   assert.equal(ordered.total,checkout.total);
   console.log('PASS quote auto, removal, manual override, restore, six structured errors, group quote and persisted order, personal checkout');
+
+  // The admin opens the form before the last use. Usage changes do not edit the terms.
+  const {accessToken}=await request('/auth/login','POST',{
+    email:process.env.ADMIN_EMAIL,password:process.env.ADMIN_PASSWORD,
+  },undefined,null);
+  const admin=(path,method,body)=>request('/admin/'+path,method,body,undefined,accessToken);
+  const code='QA-'+randomUUID().slice(0,8).toUpperCase();
+  await request('/commerce/cart/sku-04990','PUT',{unitId:'unit-04990-can',quantity:3});
+  const basket={productIds:['sku-04990:unit-04990-can']};
+  const {subtotal}=await quote(basket);
+  assert.ok(subtotal>1500);
+  const expected={kind:'fixed',value:1500,active:true,quantityLimit:1,minimum:subtotal,startsAt:null,endsAt:null};
+  const {id}=await admin('promotions','POST',{code,...expected});
+  const toggle=async active=>{
+    const updated=await admin('promotions/'+code,'PATCH',{id,expected,changes:{active}});
+    expected.active=active;
+    return updated.usedCount;
+  };
+  const visible=async()=> (await request('/promotions')).some(p=>p.code===code);
+  const offer=await quote({...basket,code});
+  assert.equal(offer.discount,1500);
+  const payload={...basket,code,key:randomUUID(),recipient:'QA',phone:'0900000000',address:'QA',
+    payment:'cod',expectedTotal:offer.total,reviewToken:offer.reviewToken};
+  const sale=await request('/commerce/checkout','POST',payload);
+  assert.equal((await request('/commerce/checkout','POST',payload)).id,sale.id);
+  assert.equal(await toggle(false),1);
+  assert.equal(await toggle(true),1);
+  assert.equal(await visible(),false);
+  await admin('orders/'+sale.id,'PATCH',{status:'cancelled',expectedStatus:'pending'});
+  assert.equal(await toggle(false),0);
+  assert.equal(await toggle(true),0);
+  assert.equal(await visible(),true);
+  await request('/commerce/cart/sku-04990','PUT',{unitId:'unit-04990-can',quantity:3});
+  const renewed=await quote({...basket,code});
+  const delivered=await request('/commerce/checkout','POST',{
+    ...payload,key:randomUUID(),expectedTotal:renewed.total,reviewToken:renewed.reviewToken,
+  });
+  let expectedStatus='pending';
+  for(const status of ['confirmed','shipping','completed']){
+    await admin('orders/'+delivered.id,'PATCH',{status,expectedStatus});
+    expectedStatus=status;
+  }
+  const range=new URLSearchParams({from:new Date(Date.now()-3600000).toISOString(),
+    to:new Date(Date.now()+3600000).toISOString(),format:'workbook-data'});
+  const report=await admin('reports/revenue?'+range,'GET');
+  assert.ok(!report.rows.some(row=>row.id===sale.id));
+  const recorded=report.rows.filter(row=>row.promotionCode===code);
+  assert.deepEqual(recorded.map(row=>[row.id,row.merchandiseDiscount,row.netMerchandiseRevenue]),
+    [[delivered.id,1500,subtotal-1500]]);
+  console.log('PASS cancelled order excluded, restored voucher used once and delivered net revenue reconciled');
+  console.log('PASS minimum met exactly, one use on retry, admin usage and public availability after last use and cancellation');
 } finally {await db.end()}
