@@ -151,6 +151,7 @@ test('V1 deals premium artwork fills its own stage without clipping or a separat
       return {
         card: bounds(el), image: bounds(image), visual: bounds(visual),
         copy: bounds(el.querySelector('.deals-hero-copy')!),
+        heading: bounds(el.querySelector('.deals-hero-brand')!),
         actions: bounds(el.querySelector('.deals-hero-actions')!),
         background: getComputedStyle(el).backgroundImage,
         visualBackground: getComputedStyle(visual).backgroundColor,
@@ -162,12 +163,16 @@ test('V1 deals premium artwork fills its own stage without clipping or a separat
     expect(stage.visualBackground).toBe('rgba(0, 0, 0, 0)');
     expect(stage.fit).toBe('contain');
     expect(Math.abs(stage.image.width / stage.image.height - stage.ratio)).toBeLessThan(0.015);
-    expect(stage.image.width, "premium scale at " + width).toBeGreaterThanOrEqual(width < 768 ? 250 : width < 1280 ? 280 : width < 1920 ? 460 : 540);
+    expect(stage.image.width, "premium scale at " + width).toBeGreaterThanOrEqual(width < 768 ? Math.min(280,width-60) : width < 1280 ? 280 : width < 1920 ? 460 : 540);
     expect(stage.image.left).toBeGreaterThanOrEqual(stage.visual.left - 1);
     expect(stage.image.right).toBeLessThanOrEqual(stage.visual.right + 1);
     expect(stage.image.top).toBeGreaterThanOrEqual(stage.card.top);
     expect(stage.image.bottom).toBeLessThanOrEqual(stage.card.bottom + 1);
-    if (width < 768) expect(stage.image.top).toBeGreaterThanOrEqual(stage.copy.bottom);
+    if (width < 768) {
+      expect(stage.image.top).toBeGreaterThanOrEqual(stage.heading.bottom-1);
+      expect(stage.actions.top).toBeGreaterThanOrEqual(stage.image.bottom-1);
+      expect(stage.actions.width).toBeLessThanOrEqual(270);
+    }
     else expect(stage.visual.left).toBeGreaterThanOrEqual(stage.copy.right);
     if(width<768){
       await expect(card.getByRole('button',{name:'Xem món giảm giá'})).toBeHidden();

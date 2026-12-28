@@ -63,13 +63,17 @@ test('V1 temporary group loading error still offers a retry', async ({page}) => 
 
 test('V1 narrow Deals hero keeps two usable CTA and no redundant basket action', async ({page}) => {
   await page.setViewportSize({width:320,height:740});
+  await page.emulateMedia({reducedMotion:'reduce'});
   await page.goto('/deals');
+  await page.locator('.deals-hero-visual img').evaluate((img:HTMLImageElement)=>img.decode());
   const hero=page.locator('.deals-hero-actions');
   await expect(hero.getByRole('button',{name:'Xem món giảm giá'})).toBeHidden();
   const links=hero.getByRole('link');
   await expect(links).toHaveCount(2);
   const a=(await links.nth(0).boundingBox())!, b=(await links.nth(1).boundingBox())!;
-  expect(a.height).toBeGreaterThanOrEqual(47.5);expect(b.height).toBeGreaterThanOrEqual(47.5);
+  expect(a.height).toBeGreaterThanOrEqual(43.5);expect(b.height).toBeGreaterThanOrEqual(43.5);
+  const image=(await page.locator('.deals-hero-visual img').boundingBox())!;
+  expect(a.y).toBeGreaterThanOrEqual(image.y+image.height-1);expect(a.width).toBeLessThanOrEqual(132);
   expect(Math.abs(a.y-b.y)).toBeLessThan(2);expect(a.x+a.width).toBeLessThan(b.x);
   await expect(page.locator('.v1-deals-list-cart')).toBeHidden();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
