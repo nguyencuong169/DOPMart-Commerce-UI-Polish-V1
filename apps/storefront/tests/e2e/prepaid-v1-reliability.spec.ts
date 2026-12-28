@@ -17,7 +17,7 @@ async function fixture(page:Page, opts:{failWallet?:boolean;lostBuy?:boolean;los
   if(path==='/api/commerce/prepaid/purchases'&&method==='POST'){
    const key=route.request().postDataJSON().key;writes.push(key);
    if(opts.dropBuy&&writes.length===1)return route.abort('failed');
-   if(!purchases.some(row=>row.requestKey===key))purchases=[requestRow(key),...purchases];
+   if(!purchases.some(row=>row.requestKey===key)){const row=requestRow(key);purchases=[purchases.some(p=>p.id===row.id)?{...row,id:row.id+'-'+writes.length}:row,...purchases];}
    if(opts.lostBuy&&writes.length===1){if(opts.failWalletAfterBuy)failWallet=true;return route.abort('failed');}
    return route.fulfill({json:purchases.find(row=>row.requestKey===key)});
   }
@@ -86,4 +86,25 @@ test('V1 resolves the second explicit purchase, not an older pending request, af
  await expect(page.locator('#prepaid-purchase-qa-purchase')).toBeVisible();
  await expect(page.locator('#prepaid-purchase-prior-purchase')).toHaveCount(0);
  expect(f.writes).toHaveLength(1);
+});
+
+
+test('V1 recovered purchase permits a new explicit purchase of the same package',async({page})=>{
+ const f=await fixture(page,{lostBuy:true});await page.goto('/prepaid?ui=v1');await buy(page).click();
+ await expect(page.locator('#prepaid-purchase-qa-purchase')).toBeVisible();
+ await page.getByRole('button',{name:'Tạo yêu cầu khác',exact:true}).click();await buy(page).click();
+ await expect(page.locator('#prepaid-purchase-qa-purchase-2')).toBeVisible();
+ expect(f.writes).toHaveLength(2);expect(f.writes[0]).not.toBe(f.writes[1]);
+});
+
+
+test('V1 wallet recovery after an offline interval releases the resolved purchase key',async({page})=>{
+ const f=await fixture(page,{lostBuy:true,failWalletAfterBuy:true});await page.goto('/prepaid?ui=v1');await buy(page).click();
+ await expect(page.locator('.prepaid-shop').getByText('Chưa tải được thẻ và giao dịch.',{exact:false})).toBeVisible();
+ f.recoverWallet();const retry=page.locator('.prepaid-shop').getByRole('button',{name:'Thử lại',exact:true});
+ if(await retry.isVisible())await retry.click({timeout:1500}).catch(async()=>{await expect(retry).toHaveCount(0)});
+ await expect(page.locator('#prepaid-purchase-qa-purchase')).toBeVisible();expect(f.writes).toHaveLength(1);
+ await page.getByRole('button',{name:'Tạo yêu cầu khác',exact:true}).click();await buy(page).click();
+ await expect(page.locator('#prepaid-purchase-qa-purchase-2')).toBeVisible();
+ expect(f.writes).toHaveLength(2);expect(f.writes[0]).not.toBe(f.writes[1]);
 });

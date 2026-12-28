@@ -149,6 +149,8 @@ function reconcilePurchase(fresh: PrepaidWallet) {
   const attempt = pendingPurchase.value;
   const row = attempt && fresh.purchases.find(p => p.requestKey === attempt.key);
   if (!attempt || !row) return;
+  const action = JSON.stringify([attempt.planId, attempt.mode, attempt.recipientEmail]);
+  if (requestKeys.get(action) === attempt.key) requestKeys.delete(action);
   finishPendingPrepaid(verifiedOwner.value, attempt.key);
   pendingPurchase.value = null;
   recentPurchaseId.value = row.id;

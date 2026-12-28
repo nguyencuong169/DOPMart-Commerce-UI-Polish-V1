@@ -308,4 +308,35 @@ try {
   assert.deepEqual(adminPage2.entries.map(e=>e.balanceAfter),nextPage.entries.map(e=>e.balanceAfter));
   console.log('PASS scoped prepaid SSE, 121-entry balanceAfter history across customer/admin pagination');
 
+  // Exact recovery key with two indistinguishable same-plan purchases.
+  const a=await customer(), b=await customer();
+  const firstKey=randomUUID(), secondKey=randomUUID();
+  const intent=key=>({planId:plan.id,mode:'gift',key});
+  const oldIntent=await ok(a.token,prefix+'/purchases','POST',intent(firstKey));
+  const newIntent=await ok(a.token,prefix+'/purchases','POST',intent(secondKey));
+  assert.notEqual(oldIntent.id,newIntent.id);
+  assert.equal(oldIntent.requestKey,firstKey);
+  assert.equal(newIntent.requestKey,secondKey);
+  const replay=await ok(a.token,prefix+'/purchases','POST',intent(secondKey));
+  assert.equal(replay.id,newIntent.id);
+  assert.equal(replay.requestKey,secondKey);
+  const crossIntent=await ok(b.token,prefix+'/purchases','POST',intent(secondKey));
+  assert.notEqual(crossIntent.id,newIntent.id);
+  const rowsA=(await ok(a.token,prefix)).purchases;
+  const rowsB=(await ok(b.token,prefix)).purchases;
+  assert.deepEqual(rowsA.map(p=>[p.id,p.requestKey]).sort(),[[oldIntent.id,firstKey],[newIntent.id,secondKey]].sort());
+  assert.deepEqual(rowsB.map(p=>[p.id,p.requestKey]),[[crossIntent.id,secondKey]]);
+  const staffRows=(await ok(admin,adminPrefix+'?q='+newIntent.id)).purchases;
+  assert.equal(staffRows.length,1);
+  assert.equal(staffRows[0].id,newIntent.id);
+  assert.ok(!('requestKey' in staffRows[0]));
+  assert.ok(!JSON.stringify(await staffNotices(admin)).includes(secondKey));
+  const buyerAlerts=(await customerNotices(a.token)).filter(n=>n.href===purchaseHref(newIntent.id));
+  assert.equal(buyerAlerts.length,1);
+  const persisted=(await db.query('SELECT id, key, "buyerCustomerId" FROM "PrepaidPurchase" WHERE "buyerCustomerId" IN ($1,$2)',[a.id,b.id])).rows;
+  assert.equal(persisted.length,3);
+  assert.equal(persisted.filter(row=>row.key===secondKey).length,2);
+  assert.equal(persisted.find(row=>row.id===newIntent.id).buyerCustomerId,a.id);
+  console.log('PASS exact purchase recovery key: same-plan distinct intents, same-key retry, buyer isolation, same-key distinct buyer, no admin DTO/notification key leak');
+
 } finally {for(const stream of streams)stream.abort();await db.end();}
