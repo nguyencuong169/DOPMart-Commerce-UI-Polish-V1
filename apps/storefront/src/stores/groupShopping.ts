@@ -55,6 +55,7 @@ export const groupRestoring=ref(false);
 let stream:AbortController|undefined;
 let pageOwnedStreamId:string|null=null;
 let refreshSequence=0;
+let settledRefreshSequence=0;
 let reconnect:ReturnType<typeof setTimeout>|undefined;
 let reconnectDelay=1000;
 function stopStream(){
@@ -132,12 +133,19 @@ export async function refreshGroup(code=activeGroup.value?.inviteCode??pendingCo
  if(!code||!customer.connected.value)return;
  const version=generation,sequence=++refreshSequence;
  try{const next=await customer.request<Snapshot>('/commerce/group-orders/invite/'+encodeURIComponent(code));
- if(version!==generation||sequence!==refreshSequence||!customer.connected.value)return;
+ if(version!==generation||!customer.connected.value)return;
  if(next.inviteCode!==code)return;
+ // A newer SSE read may still be in flight when a confirmed write's read returns.
+ // In V1 accept that authorized snapshot unless a newer read has already settled.
+ // Membership loss and errors still require the latest request.
+ if(sequence!==refreshSequence&&(__STOREFRONT_DESIGN__!=='v1'||sequence<settledRefreshSequence||
+    !next.isMember||activeGroup.value?.inviteCode!==code))return;
+ settledRefreshSequence=sequence;
  if(!next.isMember){discardGroup(code);return;}
  if(!activeGroup.value||activeGroup.value.inviteCode===code)rememberGroup(next);
  }catch(error){
   if(version!==generation||sequence!==refreshSequence)return;
+  settledRefreshSequence=sequence;
   groupFresh.value=false;
   if((error as {status?:number}).status===404)discardGroup(code);
  }

@@ -80,7 +80,7 @@ test('DOP Mood stops after one confirmed addition when the second product is no 
   ]);
 });
 
-for (const scenario of ['same-group', 'switch-personal', 'member-revoked'] as const) {
+for (const scenario of ['same-group', 'late-sync', 'second-ack-lost', 'second-dropped', 'switch-personal', 'member-revoked'] as const) {
 test(`DOP Mood group destination: ${scenario}`, async ({page})=>{
   await page.addInitScript(()=>{
     localStorage.setItem('dop_customer_access_token','fixture-member');
@@ -90,7 +90,12 @@ test(`DOP Mood group destination: ${scenario}`, async ({page})=>{
       const url=input instanceof Request?input.url:String(input);
       if(!new URL(url,location.href).pathname.endsWith('/events'))return originalFetch(input,options);
       return Promise.resolve(new Response(new ReadableStream<Uint8Array>({
-        start(controller){controller.enqueue(new TextEncoder().encode('data: {"kind":"sync"}\n\n'));}
+        start(controller){
+          const send = () => controller.enqueue(new TextEncoder().encode('data: {"kind":"sync"}\n\n'));
+          if(new URL(url,location.href).pathname.includes('/group-orders/'))
+            (window as Window & { moodSync?: () => void }).moodSync = send;
+          send();
+        }
       }),{headers:{'Content-Type':'text/event-stream'}}));
     };
   });
@@ -99,6 +104,13 @@ test(`DOP Mood group destination: ${scenario}`, async ({page})=>{
   const groupWrites:{productId:string;unitId:string;quantity:number;expectedQuantity:number}[]=[];
   let personalWrites=0;
   let isMember=true;
+  const switchContext = scenario==='switch-personal' || scenario==='member-revoked';
+  const uncertainSecond = scenario==='second-ack-lost' || scenario==='second-dropped';
+  let delayedReads=0;
+  let secondReadStarted!:()=>void, releaseDelayedRead!:()=>void, delayedReadFinished!:()=>void;
+  const secondRead = new Promise<void>(resolve=>{secondReadStarted=resolve;});
+  const delayedRead = new Promise<void>(resolve=>{releaseDelayedRead=resolve;});
+  const finishedRead = new Promise<void>(resolve=>{delayedReadFinished=resolve;});
   let releaseFirst!:()=>void;
   const firstAcknowledgment=new Promise<void>(resolve=>{releaseFirst=resolve;});
   await page.route('**/api/**',async route=>{
@@ -109,28 +121,46 @@ test(`DOP Mood group destination: ${scenario}`, async ({page})=>{
       isOwner:false,isMember, members:[{id:'member',customerId:'member',isMe:true,customer:{id:'member',name:'Thành viên'},items:lines,readyAt:null}],
       items:lines,total:0,itemCount:lines.length});
     let json:unknown=[];
+    let staleRead=false;
     if(path==='/products')json=products;
     else if(path==='/categories')json=[{id:'drinks',name:'Đồ uống'},{id:'snacks',name:'Snack'}];
     else if(path==='/commerce/profile')json={id:'member',name:'Thành viên',email:'test@example.test'};
-    else if(path==='/commerce/group-orders/invite/lunch')json=snapshot();
+    else if(path==='/commerce/group-orders/invite/lunch'){
+      json=structuredClone(snapshot());
+      if(scenario==='late-sync' && groupWrites.length===1){
+        delayedReads++;
+        if(delayedReads===1){
+          // The explicit post-write GET returns while a newer SSE GET is still pending.
+          await page.evaluate(()=> (window as Window & { moodSync?: () => void }).moodSync?.());
+          await secondRead;
+        } else if(delayedReads===2){
+          secondReadStarted();
+          staleRead=true;
+          await delayedRead;
+        }
+      }
+    }
     else if(path.startsWith('/commerce/group-orders/group-1/items/')&&req.method()==='PUT'){
       const productId=path.split('/').at(-1)!;
       const {unitId,quantity,expectedQuantity}=req.postDataJSON();
       groupWrites.push({productId,unitId,quantity,expectedQuantity});
+      if(groupWrites.length===2 && scenario==='second-dropped')return route.abort('failed');
       const product=products.find(row=>row.id===productId)!;
       const unit=product.units?.find(row=>row.id===unitId);
       lines.push({id:productId+':'+unitId,productId,unitId,quantity,product:{...product,unit:unit?.name??product.unit,price:unit?.price??product.price}});
-      if(groupWrites.length===1&&scenario!=='same-group')await firstAcknowledgment;
+      if(groupWrites.length===1&&switchContext)await firstAcknowledgment;
+      if(groupWrites.length===2 && scenario==='second-ack-lost')return route.abort('failed');
       json=snapshot();
     } else if(path.startsWith('/commerce/cart')&&req.method()!=='GET')personalWrites++;
     await route.fulfill({json});
+    if(staleRead)delayedReadFinished();
   });
   await page.goto('/?ui=v1');
   const mood=page.locator('.home-mood');
   await expect(mood.locator('.mood-destination')).toHaveText('Giỏ nhóm');
   await expect(mood.getByRole('button',{name:'Thêm 2 món'})).toBeEnabled();
   await mood.getByRole('button',{name:'Thêm 2 món'}).click();
-  if(scenario!=='same-group'){
+  if(switchContext){
     try {
       await expect.poll(()=>groupWrites.length).toBe(1);
       if(scenario==='switch-personal'){
@@ -151,12 +181,23 @@ test(`DOP Mood group destination: ${scenario}`, async ({page})=>{
     }
     return;
   }
-  await expect(mood.getByText('Đã thêm 2 món vào giỏ.',{exact:true})).toBeVisible();
+  try {
+    if(uncertainSecond){
+      await expect(mood.getByText(/Đã xác nhận thêm 1 món/)).toBeVisible();
+      await expect(mood.getByRole('button',{name:'Thêm 2 món'})).toHaveCount(0);
+      expect(lines.map(line=>line.productId)).toEqual(scenario==='second-ack-lost'?['mood-milk','mood-snack']:['mood-milk']);
+    } else await expect(mood.getByText('Đã thêm 2 món vào giỏ.',{exact:true})).toBeVisible();
+  } finally { releaseDelayedRead(); }
+  if(scenario==='late-sync'){
+    await finishedRead;
+    await expect(page.locator('[aria-label="Giỏ nhóm, 2 sản phẩm"]').first()).toBeAttached();
+    await expect(page.locator('[aria-label="Giỏ nhóm, 1 sản phẩm"]')).toHaveCount(0);
+  }
   expect(groupWrites).toEqual([
     {productId:'mood-milk',unitId:'single',quantity:1,expectedQuantity:0},
     {productId:'mood-snack',unitId:'',quantity:1,expectedQuantity:0},
   ]);
   expect(personalWrites).toBe(0);
-  await expect(mood.getByRole('link',{name:'Mở giỏ',exact:true})).toHaveAttribute('href',/group-order\/lunch/);
+  await expect(mood.getByRole('link',{name:uncertainSecond?'Kiểm tra giỏ':'Mở giỏ',exact:true})).toHaveAttribute('href',/group-order\/lunch/);
 });
 }
