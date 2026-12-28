@@ -3,7 +3,7 @@ import { BadRequestException } from "@nestjs/common";
 import type { Prisma } from "@prisma/client";
 import type { PrismaService } from "./prisma.service";
 import { prepaidOrderAmounts } from "./prepaid-domain";
-import { publishCustomerInbox, publishDashboardChanges, publishStaffInbox } from "./notification-events";
+import { publishCustomerCommerce, publishCustomerInbox, publishDashboardChanges, publishStaffInbox } from "./notification-events";
 
 type OrderAudience = {
   id: string;
@@ -138,6 +138,7 @@ export async function notifyOrderPlaced(tx: Prisma.TransactionClient, order: Ord
     });
     await publishStaffInbox(tx);
   }
+  if(!isGuestCustomer(order.customerId))await publishCustomerCommerce(tx,order.customerId,"orders","wallet");
   if(fulfillment.managed)await notifySellerOwners(tx,order.id);
   await notifyOrderCustomers(
     tx,order,group,"order_placed",
@@ -174,6 +175,7 @@ export async function notifyFulfillmentCancelled(
 
 export async function notifyOrderStatus(tx: Prisma.TransactionClient, order: OrderAudience, status: string, group: GroupAudience | null, split=false) {
   if (!Object.hasOwn(statusCopy, status)) return;
+  if (!split && !isGuestCustomer(order.customerId)) await publishCustomerCommerce(tx,order.customerId,"orders",...(status==="cancelled"?["wallet" as const]:[]));
   // For split orders the seller-level departure is the only shipping alert.
   if(split && status==="shipping") return;
   const copy=split&&status==="completed"

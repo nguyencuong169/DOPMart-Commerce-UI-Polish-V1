@@ -637,6 +637,22 @@ async function logout() {
     busy.value = false;
   }
 }
+let stopOrderEvents: (() => void) | undefined;
+let accountOrdersTimer: ReturnType<typeof setTimeout> | undefined;
+let overviewRefreshNeeded = false, overviewRefreshRunning = false, overviewDisposed = false;
+function queueOverviewRefresh() {
+  if (v2 || overviewDisposed) return;
+  overviewRefreshNeeded = true;
+  if (tab.value !== 'overview' || !customer.connected.value || overviewRefreshRunning || ordersLoading.value || accountOrdersTimer) return;
+  accountOrdersTimer = setTimeout(async () => {
+    accountOrdersTimer = undefined;
+    if(overviewDisposed || tab.value !== 'overview' || !customer.connected.value) return;
+    overviewRefreshNeeded = false; overviewRefreshRunning = true;
+    try { await loadOrders(); }
+    finally { overviewRefreshRunning = false; if(overviewRefreshNeeded) queueOverviewRefresh(); }
+  },80);
+}
+watch([tab, ordersLoading], () => { if (overviewRefreshNeeded) queueOverviewRefresh(); });
 function reopenVoucherWallet(){
   if(!issuerWallet)return;
   if(!router.currentRoute.value.query.partnerVoucher){walletIssuer.value='all';walletTab.value='available';}
@@ -644,13 +660,14 @@ function reopenVoucherWallet(){
 }
 onMounted(() => {
   window.addEventListener('dop:voucher-wallet-open',reopenVoucherWallet);
+  if(!v2) stopOrderEvents = customer.subscribeCustomerCommerce(kind => { if(kind !== 'customer-wallet') queueOverviewRefresh(); });
   syncProfile();
   void loadOrders();
   void loadAddresses();
   if (tab.value === "wishlist" || (!v2 && tab.value === "overview")) void refreshWishes();
   if (!products.length && !catalogLoading.value) void loadProducts();
 });
-onUnmounted(()=>window.removeEventListener('dop:voucher-wallet-open',reopenVoucherWallet));
+onUnmounted(()=>{ overviewDisposed = true; stopOrderEvents?.(); clearTimeout(accountOrdersTimer); window.removeEventListener('dop:voucher-wallet-open',reopenVoucherWallet); });
 const snackArtwork = contentArtwork("premium-snack-mobile.webp");
 const overviewMetrics = computed(() => [
   { key:"orders", icon:Package, title:"Đơn đang xử lý", action:"Theo dõi đơn", to:{ name:"orders", query:{ status:"active" } },
@@ -867,11 +884,11 @@ const activeOrderArtwork = computed(() => {
                       <small>{{ card.row.unitName }}<template v-if="card.row.unitPrice !== null"> · {{ formatMoney(card.row.unitPrice) }}</template></small>
                       <small v-if="!card.row.quantity">Chưa thể thêm món</small>
                     </div>
-                    <RouterLink v-if="card.row.quantity > 0" :to="{ name: 'orders', query: { order: card.orderId, rebuy: '1', rebuyItem: card.row.key } }" class="purchase-text-link" :aria-label="'Mua lại ' + card.row.name"><Plus :size="20" aria-hidden="true" /></RouterLink>
+                    <RouterLink v-if="card.row.quantity > 0" :to="{ name: 'orders', query: { order: card.orderId, rebuy: '1', rebuyReceived: '1', rebuyItem: card.row.key } }" class="purchase-text-link" :aria-label="'Mua lại ' + card.row.name"><Plus :size="20" aria-hidden="true" /></RouterLink>
                   </div>
                 </div>
                 <RouterLink
-                  :to="{ name: 'orders', query: { order: latestDelivered.id, rebuy: '1' } }"
+                  :to="{ name: 'orders', query: { order: latestDelivered.id, rebuy: '1', rebuyReceived: '1' } }"
                   class="purchase-btn purchase-btn-primary"
                   >Chọn món mua lại <ArrowRight :size="16" aria-hidden="true"
                 /></RouterLink>

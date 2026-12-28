@@ -1,5 +1,5 @@
 import { withTimeoutSignal } from '../../../request-timeout';
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 import type { PrepaidQuote } from '../../../prepaid-commerce';
 export type { PrepaidQuote } from '../../../prepaid-commerce';
 import { subscribeNotificationEvents } from '../../../realtime-notifications';
@@ -290,7 +290,7 @@ export async function logout() {
   }
 }
 
-export function subscribeCustomerNotifications(onChange: () => void): () => void {
+function openCustomerEvents(onChange: () => void, onSignal?: (kind: string) => void): () => void {
   return subscribeNotificationEvents(async signal => {
     const sentToken = token;
     if (!sentToken || !connected.value || signal.aborted || !reconcileSharedSession()) throw Error('Notification session unavailable');
@@ -304,7 +304,39 @@ export function subscribeCustomerNotifications(onChange: () => void): () => void
     if (!signal.aborted && response.status === 401) expireUnauthorizedSession(sentToken);
     if(v1Session&&(!reconcileSharedSession()||token!==sentToken))throw Error('Session changed');
     return response;
-  }, onChange);
+  }, onChange, onSignal);
+}
+
+type CustomerCommerceEvent = 'customer-orders' | 'customer-wallet' | 'customer-resync';
+const inboxListeners = new Set<() => void>();
+const commerceListeners = new Set<(kind: CustomerCommerceEvent) => void>();
+let stopCustomerEvents: (() => void) | undefined;
+function syncCustomerEvents() {
+  if (!connected.value || (!inboxListeners.size && !commerceListeners.size)) {
+    stopCustomerEvents?.(); stopCustomerEvents = undefined;
+    return;
+  }
+  if (stopCustomerEvents) return;
+  stopCustomerEvents = openCustomerEvents(
+    () => { for (const listener of [...inboxListeners]) listener(); },
+    kind => {
+      if (kind === 'customer-orders' || kind === 'customer-wallet' || kind === 'customer-resync')
+        for (const listener of [...commerceListeners]) listener(kind);
+    },
+  );
+}
+if (v1Session) watch(connected, syncCustomerEvents, { flush: 'sync' });
+export function subscribeCustomerNotifications(onChange: () => void): () => void {
+  if (!v1Session) return openCustomerEvents(onChange);
+  inboxListeners.add(onChange);
+  syncCustomerEvents();
+  return () => { inboxListeners.delete(onChange); syncCustomerEvents(); };
+}
+export function subscribeCustomerCommerce(onChange: (kind: CustomerCommerceEvent) => void): () => void {
+  if (!v1Session) return () => {};
+  commerceListeners.add(onChange);
+  syncCustomerEvents();
+  return () => { commerceListeners.delete(onChange); syncCustomerEvents(); };
 }
 
 export async function streamGroupEvents(

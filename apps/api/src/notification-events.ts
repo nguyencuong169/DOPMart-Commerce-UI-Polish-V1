@@ -9,8 +9,9 @@ const dashboardScopes = ['orders', 'stock', 'finance', 'prepaid'] as const;
 export type DashboardScope = typeof dashboardScopes[number];
 type InboxAudience = { type: 'customer' | 'staff'; id: string };
 type Audience = InboxAudience & { inbox?: boolean; dashboard?: readonly DashboardScope[] };
-type Invalidation = InboxAudience | { type: 'staff-all' } | { type: 'resync' } | { type: 'dashboard'; scope: DashboardScope };
-type Signal = 'sync' | 'heartbeat' | 'dashboard-resync' | `dashboard-${DashboardScope}`;
+type CommerceScope = 'orders' | 'wallet';
+type Invalidation = { type: 'commerce'; id: string; scope: CommerceScope } | InboxAudience | { type: 'staff-all' } | { type: 'resync' } | { type: 'dashboard'; scope: DashboardScope };
+type Signal = 'customer-resync' | `customer-${CommerceScope}` | 'sync' | 'heartbeat' | 'dashboard-resync' | `dashboard-${DashboardScope}`;
 
 export function adminDashboardScopes(role: string): readonly DashboardScope[] {
   if (role === 'SUPER_ADMIN' || role === 'STORE_MANAGER') return dashboardScopes;
@@ -38,6 +39,16 @@ export async function publishCustomerInbox(tx: Prisma.TransactionClient, ids: It
     SELECT 1 FROM (
       SELECT pg_notify(${channel}, json_build_object('type', 'customer', 'id', recipient)::text)
       FROM unnest(ARRAY[${Prisma.join(recipients)}]::text[]) AS recipient
+    ) AS notification
+  `;
+}
+
+export async function publishCustomerCommerce(tx: Prisma.TransactionClient, id: string, ...scopes: CommerceScope[]) {
+  if (!scopes.length) return;
+  await tx.$queryRaw`
+    SELECT 1 FROM (
+      SELECT pg_notify(${channel}, json_build_object('type', 'commerce', 'id', ${id}, 'scope', scope)::text)
+      FROM unnest(ARRAY[${Prisma.join([...new Set(scopes)])}]::text[]) AS scope
     ) AS notification
   `;
 }
@@ -92,6 +103,7 @@ export class NotificationEvents implements OnModuleInit, OnModuleDestroy {
         const event = JSON.parse(msg.payload) as Invalidation;
         if (event.type === 'staff-all' ||
           (event.type === 'dashboard' && dashboardScopes.includes(event.scope)) ||
+          (event.type === 'commerce' && typeof event.id === 'string' && event.id.length <= 200 && (event.scope === 'orders' || event.scope === 'wallet')) ||
           ((event.type === 'customer' || event.type === 'staff') && typeof event.id === 'string' && event.id.length <= 200)) {
           this.events.next(event);
         }
@@ -121,7 +133,8 @@ export class NotificationEvents implements OnModuleInit, OnModuleDestroy {
     const inbox = audience.inbox !== false;
     const dashboards = audience.type === 'staff' ? audience.dashboard ?? [] : [];
     const initial: Signal[] = [...(inbox ? ['sync' as const] : []),
-      ...(dashboards.length ? ['dashboard-resync' as const] : [])];
+      ...(dashboards.length ? ['dashboard-resync' as const] : []),
+      ...(audience.type === 'customer' ? ['customer-resync' as const] : [])];
     return merge(
       of(...initial),
       ...(inbox ? [this.events.pipe(
@@ -132,6 +145,13 @@ export class NotificationEvents implements OnModuleInit, OnModuleDestroy {
         auditTime(30),
         map((): Signal => 'sync'),
       )] : []),
+      ...(audience.type === 'customer' ? [
+        this.events.pipe(filter(event => event.type === 'resync'), map((): Signal => 'customer-resync')),
+        ...(['orders', 'wallet'] as const).map(scope => this.events.pipe(
+          filter(event => event.type === 'commerce' && event.id === audience.id && event.scope === scope),
+          auditTime(30), map((): Signal => `customer-${scope}`),
+        )),
+      ] : []),
       ...(dashboards.length ? [this.events.pipe(
         filter(event => event.type === 'resync'),
         map((): Signal => 'dashboard-resync'),

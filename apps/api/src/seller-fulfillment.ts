@@ -6,7 +6,8 @@ import { requireSellerCustomer } from './seller.controller';
 import { PrismaService } from './prisma.service';
 import { invalidateGroup } from './group-order-events';
 import { notifyFulfillmentCancelled, notifyFulfillmentShipping, notifyOrderStatus } from './notifications';
-import { publishDashboardChanges } from './notification-events';
+import { isGuestCustomer } from './guest-checkout';
+import { publishCustomerCommerce, publishDashboardChanges } from './notification-events';
 
 const include = {
   items: { select: { id:true,productId:true,productNameAtSale:true,quantity:true,unitName:true,unitPrice:true,unitMultiplier:true } },
@@ -75,6 +76,7 @@ export async function refreshParentOrder(
   }
   if (event?.kind === 'shipping') await notifyFulfillmentShipping(tx,before,group,event.sellerName);
   if (partialCancellation) await notifyFulfillmentCancelled(tx,before,group,event.sellerName,status==='completed');
+  if(!isGuestCustomer(before.customerId)) await publishCustomerCommerce(tx,before.customerId,'orders',...(event?.kind==='cancelled'?['wallet' as const]:[]));
   await publishDashboardChanges(tx,'orders','stock','finance');
   return group?.id;
 }

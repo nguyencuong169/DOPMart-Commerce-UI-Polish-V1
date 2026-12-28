@@ -15,11 +15,20 @@ export function orderProgress(status:string) {
 }
 export type RebuyItem = {id:string;qty:number;unitId?:string|null;unitName?:string|null;unitMultiplier?:number|null;nameAtSale?:string|null};
 export type RebuySummaryRow = {orderId:string;createdAt:string;purchases:number;item:RebuyItem};
-export function orderRebuyItems(order:Pick<Order,'items'|'combos'>):RebuyItem[] {
-  if(!order.combos?.length)return order.items;
-  const offers=order.combos.map(c=>({id:'combo:'+c.comboId,qty:c.quantity}));
+export function orderRebuyItems(order:Pick<Order,'items'|'combos'|'sellerOrders'>, receivedOnly = false):RebuyItem[] {
+  const parts = receivedOnly ? order.sellerOrders ?? [] : [];
+  const delivered = new Set(parts.filter(p => normalizeOrderStatus(p.status).key === 'delivered').map(p => p.id));
+  const received = (item: Order['items'][number]) => !parts.length || !!item.sellerOrderId && delivered.has(item.sellerOrderId);
+  if(!order.combos?.length)return order.items.filter(received);
+  const provenance = order.items.some(i => i.sourceComboId);
+  const offers=order.combos.filter(c => {
+    if (!parts.length) return true;
+    const lines = order.items.filter(i => i.sourceComboId === c.comboId);
+    if (lines.length) return lines.every(received);
+    return !provenance && parts.some(p => p.partnerStoreId === null && delivered.has(p.id));
+  }).map(c=>({id:'combo:'+c.comboId,qty:c.quantity}));
   // Transitional snapshots without provenance cannot distinguish standalone lines safely.
-  return [...offers,...(order.items.some(i=>i.sourceComboId)?order.items.filter(i=>!i.sourceComboId):[])];
+  return [...offers,...(order.items.some(i=>i.sourceComboId)?order.items.filter(i=>!i.sourceComboId && received(i)):[])];
 }
 
 function currentUnit(item:RebuyItem, product:Product) {
@@ -80,7 +89,7 @@ export function accountRebuyCards(orders:readonly Order[], products:Product[], c
   const delivered=orders.filter(o=>normalizeOrderStatus(o.statusKey).key==='delivered')
     .sort((a,b)=>b.isoDate.localeCompare(a.isoDate));
   for(const order of delivered){
-    const lines=orderRebuyItems(order);
+    const lines=orderRebuyItems(order, true);
     const candidates=planRebuy(lines,products,cart);
     const keys=candidates.map(row=>row.key);
     for(const candidate of candidates){

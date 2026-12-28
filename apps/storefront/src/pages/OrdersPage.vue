@@ -62,7 +62,7 @@ import {
   isActiveOrder,
 } from "../utils/customerOrders";
 import { pendingCheckout, finishCheckout } from "../utils/pendingCheckout";
-import { busy, remote, connected, checkoutOwner, refreshProfile } from "../services/customer";
+import { busy, remote, connected, checkoutOwner, refreshProfile, subscribeCustomerCommerce } from "../services/customer";
 import CustomerNav from "../components/common/CustomerNav.vue";
 import OrderTracking from "../components/common/OrderTracking.vue";
 import GroupMemberAllocations from "../components/common/GroupMemberAllocations.vue";
@@ -166,7 +166,8 @@ const manuallyExcluded = ref<string[] | null>(null);
 const rebuyOrder = computed(() =>
   orderState.orders.find((o) => o.id === rebuyId.value),
 );
-const rebuyLines = computed(() => rebuyOrder.value ? orderRebuyItems(rebuyOrder.value) : []);
+const receivedOnly = ref(!v2 && route.query.rebuyReceived === "1");
+const rebuyLines = computed(() => rebuyOrder.value ? orderRebuyItems(rebuyOrder.value, receivedOnly.value) : []);
 const rebuyTarget = computed(() =>
   route.query.rebuy === "1" && route.query.order === rebuyId.value && typeof route.query.rebuyItem === "string"
     ? route.query.rebuyItem
@@ -240,6 +241,7 @@ async function closeRebuy() {
 }
 async function openRebuy(o: Order) {
   if (rebuying.value) return;
+  receivedOnly.value = false;
   rebuyId.value = o.id;
   if (splitOrders.value) expanded.value = o.id;
   manuallyExcluded.value = [];
@@ -289,7 +291,7 @@ const resultOrder = computed(() =>
 const cancelledResult = computed(() => resultOrder.value?.statusKey === "cancelled" ? resultOrder.value : undefined);
 const justCreated = computed(() => route.query.created === "1" && !cancelledResult.value ? resultOrder.value : undefined);
 const confirmationCompleted = computed(() => !v2 && justCreated.value?.statusKey === "delivered");
-const confirmationNeedsRefresh = computed(() => !v2 && !!justCreated.value && (ordersLoading.value || !!ordersError.value));
+const confirmationNeedsRefresh = computed(() => !v2 && !!justCreated.value && (ordersLoading.value || !!ordersError.value || orderOffline.value));
 const confirmationPartiallyCancelled = computed(() => !v2 &&
   justCreated.value?.sellerOrders?.some(part => part.status === "cancelled") === true);
 const confirmationAmount = computed(() => {
@@ -378,6 +380,7 @@ watch(
       route.query.rebuy === "1" && typeof route.query.order === "string"
         ? route.query.order
         : "";
+    receivedOnly.value = !v2 && route.query.rebuyReceived === "1";
     manuallyExcluded.value = null;
     await loadCurrentPage();
   },
@@ -469,6 +472,26 @@ async function rebuy(o: Order) {
 }
 const ORDER_REFRESH_INTERVAL = 15_000;
 let orderRefreshTimer: number | undefined;
+let orderEventsStop: (() => void) | undefined;
+let liveTimer: ReturnType<typeof setTimeout> | undefined;
+let liveRead = false, liveQueued = false, disposed = false;
+const orderOffline = ref(!v2 && typeof navigator !== 'undefined' && !navigator.onLine);
+function queueLiveRead() {
+  if (v2 || disposed) return;
+  liveQueued = true;
+  if (liveRead || ordersLoading.value || orderOffline.value || !connected.value || liveTimer) return;
+  liveTimer = setTimeout(async () => {
+    liveTimer = undefined;
+    if (disposed || orderOffline.value || !connected.value) return;
+    liveRead = true; liveQueued = false;
+    try { await loadCurrentPage(); }
+    finally { liveRead = false; if (liveQueued) queueLiveRead(); }
+  }, 80);
+}
+watch(ordersLoading, loading => { if (!loading && liveQueued) queueLiveRead(); });
+function orderWentOffline(){ orderOffline.value = true; }
+function orderWentOnline(){ orderOffline.value = false; queueLiveRead(); }
+
 function refreshWhenVisible() {
   if (document.visibilityState === "visible") void refreshOrders();
 }
@@ -480,6 +503,11 @@ onMounted(() => {
   }
   void refreshOrders();
   if (!products.length && !catalogLoading.value) void loadProducts();
+  if (!v2) {
+    orderEventsStop = subscribeCustomerCommerce(kind => { if (kind !== 'customer-wallet') queueLiveRead(); });
+    window.addEventListener('offline', orderWentOffline);
+    window.addEventListener('online', orderWentOnline);
+  }
   if (remote) {
     orderRefreshTimer = window.setInterval(() => {
       if (document.visibilityState === "visible" && connected.value) {
@@ -491,6 +519,9 @@ onMounted(() => {
   }
 });
 onUnmounted(() => {
+  disposed = true; orderEventsStop?.(); clearTimeout(liveTimer);
+  window.removeEventListener('offline', orderWentOffline);
+  window.removeEventListener('online', orderWentOnline);
   if(filterTimer)clearTimeout(filterTimer);
   splitMedia?.removeEventListener("change", updateSplitOrders);
   if (orderRefreshTimer !== undefined) window.clearInterval(orderRefreshTimer);
@@ -550,7 +581,7 @@ onUnmounted(() => {
           ><span v-else-if="justCreated.prepaidAmount">{{ prepaidPaymentLabel(justCreated) }}</span
           ><div v-if="confirmationNeedsRefresh" class="commerce226-confirm-refresh">
             <p role="status">{{ ordersLoading ? 'Đang cập nhật trạng thái đơn hàng…' : 'Chưa xác nhận được trạng thái hoặc số tiền mới nhất.' }}</p>
-            <button v-if="ordersError" type="button" class="purchase-text-link" @click="refreshOrders">Thử lại trạng thái đơn</button>
+            <button v-if="ordersError || orderOffline" type="button" class="purchase-text-link" @click="refreshOrders">Thử lại trạng thái đơn</button>
           </div><button type="button" class="purchase-btn purchase-btn-primary" @click="trackCreated(justCreated)">
             {{ v2 ? 'Theo dõi đơn' : 'Xem chi tiết đơn' }} <ArrowRight :size="16" aria-hidden="true" />
           </button><RouterLink
@@ -663,7 +694,7 @@ onUnmounted(() => {
             Đang cập nhật trạng thái đơn hàng…
           </p>
           <p
-            v-if="ordersError && orderState.orders.length && !confirmationNeedsRefresh && (v2 || !selectedOrderId)"
+            v-if="(ordersError || orderOffline) && orderState.orders.length && !confirmationNeedsRefresh && (v2 || !selectedOrderId)"
             class="commerce214-stale"
             role="status"
           >
@@ -999,7 +1030,7 @@ onUnmounted(() => {
                     <li v-for="seller in o.sellerOrders" :key="seller.id">
                       <span>{{ seller.sellerName }}</span>
                       <strong>{{ seller.status === 'cancelled' ? 'Không thu tiền' : formatMoney(seller.total) }}</strong>
-                      <small>{{ normalizeOrderStatus(seller.status).label }}<template v-if="seller.voucherCode && seller.discount"> · Đã giảm {{ formatMoney(seller.discount) }} ({{ seller.voucherCode }})</template></small>
+                      <small>{{ normalizeOrderStatus(seller.status).label }}<template v-if="seller.voucherCode && seller.discount"> · {{ !v2 && seller.status === 'cancelled' ? 'Giảm lúc đặt' : 'Đã giảm' }} {{ formatMoney(seller.discount) }} ({{ seller.voucherCode }})</template></small>
                     </li>
                   </ul>
                 </template>
@@ -1076,7 +1107,7 @@ onUnmounted(() => {
                 </div>
                 <div :class="v2 ? 'v2-order-side' : undefined" :style="!v2 ? { display: 'contents' } : undefined">
                 <div :class="v2 ? 'v2-order-cost' : undefined" :style="!v2 ? { display: 'contents' } : undefined">
-                <div v-if="!v2 && (ordersLoading || ordersError)" class="commerce214-stale" role="status">
+                <div v-if="!v2 && (ordersLoading || ordersError || orderOffline)" class="commerce214-stale" role="status">
                   {{ ordersLoading ? 'Đang cập nhật trạng thái đơn hàng…' : 'Chưa cập nhật được trạng thái. Đang hiển thị dữ liệu gần nhất.' }}
                   <button v-if="!ordersLoading" type="button" class="purchase-text-link" @click="refreshOrders">
                     Thử lại
@@ -1096,7 +1127,7 @@ onUnmounted(() => {
                     ><strong>{{ o.shippingFee === 0 ? 'Miễn phí' : formatMoney(o.shippingFee) }}</strong>
                   </div>
                   <div v-if="o.merchandiseDiscount" class="customer26-detail-line">
-                    <span>Ưu đãi sản phẩm{{ o.promotionCode ? ' · ' + o.promotionCode : '' }}</span>
+                    <span>{{ !v2 && o.sellerOrders?.length ? 'Tổng ưu đãi sản phẩm lúc đặt' : 'Ưu đãi sản phẩm' + (o.promotionCode ? ' · ' + o.promotionCode : '') }}</span>
                     <strong>−{{ formatMoney(o.merchandiseDiscount) }}</strong>
                   </div>
                   <div v-if="o.shippingDiscount" class="customer26-detail-line">

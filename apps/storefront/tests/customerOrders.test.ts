@@ -153,3 +153,22 @@ describe('recorded order unit artwork',()=>{
     expect(recordedUnitArtwork({...base,units:[]},{unitMultiplier:6}).imagePath).toBeNull();
   });
 });
+
+describe('received-only account recommendations', () => {
+  const part = (id: string, status: string, partnerStoreId: string | null) => ({id,status,partnerStoreId,sellerName:id,subtotal:100,shippingFee:0,discount:0,total:100,voucherCode:null});
+  const combo = {comboId:'c1',name:'Combo',quantity:1,unitPrice:100};
+  const order = {sellerOrders:[part('dop','completed',null),part('partner','cancelled','p1')],
+    items:[{id:'delivered',qty:1,sellerOrderId:'dop'},{id:'cancelled',qty:1,sellerOrderId:'partner'},
+      {id:'unknown',qty:1},{id:'component',qty:1,sellerOrderId:'dop',sourceComboId:'c1'}],combos:[combo]};
+  it('preserves manual receipt reorder but recommends only received lines and proven combos', () => {
+    expect(orderRebuyItems(order).map(i=>i.id)).toEqual(['combo:c1','delivered','cancelled','unknown']);
+    expect(orderRebuyItems(order,true).map(i=>i.id)).toEqual(['combo:c1','delivered']);
+  });
+  it('excludes a combo if any recorded component was cancelled', () => {
+    expect(orderRebuyItems({...order, items:[...order.items,{id:'other',qty:1,sellerOrderId:'partner',sourceComboId:'c1'}]},true).map(i=>i.id)).toEqual(['delivered']);
+  });
+  it('uses delivered DOP part for legacy combo snapshots, never guesses standalone provenance', () => {
+    expect(orderRebuyItems({...order,items:order.items.slice(0,3)},true).map(i=>i.id)).toEqual(['combo:c1']);
+    expect(orderRebuyItems({...order,items:order.items.slice(0,3),sellerOrders:[part('dop','cancelled',null),part('partner','completed','p1')]},true)).toEqual([]);
+  });
+});

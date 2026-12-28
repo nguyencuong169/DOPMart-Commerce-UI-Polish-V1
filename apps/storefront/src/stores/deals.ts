@@ -128,6 +128,7 @@ export async function loadSavedVouchers() {
 // Reads always come from the server of this tab's verified session.
 const walletChangeKey='dopmart.voucher-wallet.changed.v1';
 let refreshQueued=false;
+let commerceWalletTimer: ReturnType<typeof setTimeout> | undefined;
 function drainWalletRefresh(){
   if(!refreshQueued||!customer.connected.value||dealsState.walletBusy||dealsState.walletLoading)return;
   refreshQueued=false;
@@ -148,6 +149,11 @@ export function voucherWalletChanged(){
   publishWalletChange();refreshVoucherWallet();
 }
 if(verifiesWallet&&typeof window!=='undefined'){
+  if(__STOREFRONT_DESIGN__==='v1') customer.subscribeCustomerCommerce(kind => {
+    if(kind==='customer-orders' || !/\/(account|deals|cart|checkout|group-order|partner-stores)(?:\/|$)/.test(window.location.pathname)) return;
+    clearTimeout(commerceWalletTimer);
+    commerceWalletTimer=setTimeout(refreshVoucherWallet,80);
+  });
   window.addEventListener('storage',event=>{if(event.key===walletChangeKey)refreshVoucherWallet();});
   const refreshVisibleWallet=()=>{
     if(document.visibilityState!=='visible')return;
@@ -161,6 +167,7 @@ if(verifiesWallet&&typeof window!=='undefined'){
 }
 watch(customer.connected, connected => {
   sessionEpoch++;
+  clearTimeout(commerceWalletTimer);
   refreshQueued=false;
   dealsState.saved = [];
   dealsState.offers.clear();

@@ -124,3 +124,39 @@ describe('restoring a customer session', () => {
   });
 
 });
+
+
+describe('V1 customer event stream', () => {
+  afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+  it('shares one connection across inbox and commerce, ignores heartbeat and closes on logout', async () => {
+    vi.resetModules();
+    vi.useFakeTimers();
+    const storage = new Map([[KEY,'saved-token']]);
+    vi.stubGlobal('localStorage',{getItem:(k:string)=>storage.get(k)??null, setItem:(k:string,v:string)=>storage.set(k,v),removeItem:(k:string)=>storage.delete(k)});
+    let streamController!: ReadableStreamDefaultController<Uint8Array>;
+    let eventSignal: AbortSignal | undefined;
+    const stream = new ReadableStream<Uint8Array>({start(c){streamController=c;}});
+    const {customer,fetchMock} = await load(async (url,init) => {
+      if(url.endsWith('/notifications/events')){
+        eventSignal = init.signal ?? undefined;
+        return new Response(stream,{headers:{'content-type':'text/event-stream'}});
+      }
+      return reply(200,profile);
+    });
+    await customer.restoreSession();
+    const inbox=vi.fn(), orders=vi.fn(), wallet=vi.fn();
+    const stop1=customer.subscribeCustomerNotifications(inbox), stop2=customer.subscribeCustomerCommerce(orders), stop3=customer.subscribeCustomerCommerce(wallet);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetchMock.mock.calls.filter(([u])=>u.endsWith('/notifications/events'))).toHaveLength(1);
+    const encoder=new TextEncoder();
+    for(const kind of ['heartbeat','sync','customer-orders','customer-wallet'])streamController.enqueue(encoder.encode('data: '+JSON.stringify({kind})+'\n\n'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(inbox).toHaveBeenCalledTimes(1);
+    expect(orders.mock.calls.map(c=>c[0])).toEqual(['customer-orders','customer-wallet']);
+    expect(wallet).toHaveBeenCalledTimes(2);
+    customer.connected.value=false;
+    expect(eventSignal?.aborted).toBe(true);
+    stop1();stop2();stop3();
+    streamController.close();
+  });
+});

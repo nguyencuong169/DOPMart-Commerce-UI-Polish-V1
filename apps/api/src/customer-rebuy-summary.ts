@@ -19,12 +19,23 @@ export async function customerRebuySummary(tx:Prisma.TransactionClient, customer
    SELECT d.id AS "orderId",d."createdAt",'1:'||i.id AS position,
      i."productId",i."unitId",i."unitName",i."unitMultiplier",i."productNameAtSale" AS "nameAtSale",i.quantity,false AS combo
    FROM delivered d JOIN "OrderItem" i ON i."orderId"=d.id
-   WHERE i.quantity>0 AND (NOT d.combos OR (d.provenance AND coalesce(i."sourceComboId",'')=''))
+   WHERE i.quantity>0 AND (
+     NOT EXISTS (SELECT 1 FROM "SellerOrder" s WHERE s."orderId"=d.id)
+     OR EXISTS (SELECT 1 FROM "SellerOrder" s WHERE s.id=i."sellerOrderId" AND s."orderId"=d.id AND s.status IN ('completed','delivered'))
+   ) AND (NOT d.combos OR (d.provenance AND coalesce(i."sourceComboId",'')=''))
    UNION ALL
    SELECT d.id,d."createdAt",'0:'||c."comboId",'combo:'||c."comboId",
       NULL::text,NULL::text,NULL::integer,NULL::text,c.quantity,true
    FROM delivered d JOIN "OrderCombo" c ON c."orderId"=d.id
-   WHERE c.quantity>0
+   WHERE c.quantity>0 AND (
+     NOT EXISTS (SELECT 1 FROM "SellerOrder" s WHERE s."orderId"=d.id)
+     OR (EXISTS (SELECT 1 FROM "OrderItem" i WHERE i."orderId"=d.id AND i."sourceComboId"=c."comboId")
+         AND NOT EXISTS (SELECT 1 FROM "OrderItem" i
+           WHERE i."orderId"=d.id AND i."sourceComboId"=c."comboId"
+           AND NOT EXISTS (SELECT 1 FROM "SellerOrder" s WHERE s.id=i."sellerOrderId" AND s."orderId"=d.id AND s.status IN ('completed','delivered'))))
+     OR (NOT d.provenance AND EXISTS (SELECT 1 FROM "SellerOrder" s
+       WHERE s."orderId"=d.id AND s."partnerStoreId" IS NULL AND s.status IN ('completed','delivered')))
+   )
  ), identities AS (
    SELECT DISTINCT "productId","unitId","unitName","unitMultiplier",combo FROM raw
  ), identities_with_units AS (

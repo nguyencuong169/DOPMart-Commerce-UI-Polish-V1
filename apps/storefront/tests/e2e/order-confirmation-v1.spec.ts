@@ -14,13 +14,13 @@ const receipt = (page: Page) => page.getByRole('region',{name:'Xác nhận đơn
 const detailUrl = '/orders?order=' + id + '&ui=v1';
 const details = (page: Page) => page.getByRole('region', { name: 'Chi tiết đơn ' + id, exact: true });
 async function signed(page: Page, data: Record<string, unknown> = {}) {
-  const state = { order:{...order,...data},readFailed:false,catalogFailed:false,catalogPrice:product.price,cartQuantity:0,cartFailed:false,writes:[] as number[] };
+  const state = { order:{...order,...data},readFailed:false,catalogFailed:false,catalogPrice:product.price,catalogImagePath:product.imagePath as string | null,cartQuantity:0,cartFailed:false,writes:[] as number[] };
   await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','receipt-ui-fixture'));
   await page.route('**/uploads/products/sku-04990/can.webp*',route=>route.fulfill({path:fileURLToPath(new URL('../../../api/uploads/products/sku-04990/can.webp',import.meta.url))}));
   await page.route('**/api/**',route=>{
     const path=new URL(route.request().url()).pathname;
     if(path==='/api/products')return state.catalogFailed
-      ? route.fulfill({status:503,json:{message:'unavailable'}}) : route.fulfill({json:[{...product,price:state.catalogPrice}]});
+      ? route.fulfill({status:503,json:{message:'unavailable'}}) : route.fulfill({json:[{...product,price:state.catalogPrice,imagePath:state.catalogImagePath}]});
     if(path==='/api/commerce/profile')return route.fulfill({json:{id:'receipt-qa',name:'QA',phone:'0900000000'}});
     if(path==='/api/commerce/cart')return state.cartFailed
       ? route.fulfill({status:503,json:{message:'unavailable'}})
@@ -246,7 +246,8 @@ test('V1 account single-item rebuy deep link selects only the requested historic
 
 
 test('V1 missing product artwork retains a compact history row on desktop and mobile',async({page})=>{
-  await signed(page);
+  const state=await signed(page);
+  state.catalogImagePath=null;
   await page.goto(detailUrl);
   const row=page.locator('.customer26-order-product').first();
   const fallback=row.locator('.artwork-empty');
@@ -287,4 +288,34 @@ test('V1 compact order, account, cart and search product photos share one soft s
     await expect(result).toBeVisible();
     await expect(result).toHaveCSS('filter',/drop-shadow/);
   }
+});
+
+test('V1 order detail retains the receipt offline and refreshes on reconnect', async ({page})=>{
+  const state=await signed(page,{status:'shipping'});
+  await page.goto(detailUrl);
+  const panel=details(page);
+  await expect(panel.locator('[aria-current="step"]')).toHaveText('Đang giao');
+  await page.evaluate(()=>window.dispatchEvent(new Event('offline')));
+  await expect(panel.getByRole('status').filter({hasText:'Đang hiển thị dữ liệu gần nhất'})).toBeVisible();
+  state.order.status='completed';
+  await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+  await expect(panel.locator('[aria-current="step"]')).toHaveText('Đã giao',{timeout:5000});
+  await expect(panel.getByRole('status').filter({hasText:'Đang hiển thị dữ liệu gần nhất'})).toHaveCount(0);
+});
+
+test('V1 mixed receipt distinguishes aggregate and each issuer voucher', async ({page})=>{
+  const part=(id:string,sellerName:string,partnerStoreId:string|null,discount:number,voucherCode:string,status:string)=>({
+    id,sellerName,partnerStoreId,discount,voucherCode,status,subtotal:50000,shippingFee:0,total:50000-discount
+  });
+  await signed(page,{
+    status:'completed',promotionCode:'DOP1',merchandiseDiscount:3000,discount:3000,total:97000,
+    sellerOrders:[part('dop','DOP Mart',null,1000,'DOP1','completed'),part('partner','Gian hàng QA','qa',2000,'PARTNER2','cancelled')],
+    items:[{...order.items[0],quantity:1,sellerOrderId:'dop'},{...order.items[0],quantity:1,sellerOrderId:'partner'}]
+  });
+  await page.goto(detailUrl);
+  const panel=details(page);
+  await expect(panel.getByText('Tổng ưu đãi sản phẩm lúc đặt',{exact:true})).toBeVisible();
+  await expect(panel.getByText(/Đã giảm.*1\.000đ.*DOP1/)).toBeVisible();
+  await expect(panel.getByText(/Giảm lúc đặt.*2\.000đ.*PARTNER2/)).toBeVisible();
+  await expect(panel.getByText('Ưu đãi sản phẩm · DOP1',{exact:true})).toHaveCount(0);
 });
