@@ -19,7 +19,7 @@ export default defineConfig({
         'combo-retail-preview.spec.ts',
       ],
     },
-    { name: 'hero', testMatch: 'hero.spec.ts', grep: /@visual/ },
+    { name: 'hero', testMatch: 'hero.spec.ts' },
   ],
   workers: 2,
   forbidOnly: true,

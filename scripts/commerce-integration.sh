@@ -10,6 +10,22 @@ export DOP_VOUCHER_FIXTURE=1 DOP_VOUCHER_API="$DOP_PREPAID_API"
 export DOP_GROUP_CART_FIXTURE=1 DOP_GROUP_CART_API="$DOP_PREPAID_API"
 export DOP_RATE_FIXTURE=1 DOP_RATE_API="$DOP_PREPAID_API"
 image_root=
+guest_db=
+# Only manage a unique database created by this invocation on the guarded CI server.
+guest_database() {
+  DATABASE_URL="$seller_url" node --input-type=module - "$1" "$2" <<'JS'
+import { Client } from 'pg';
+const [action, name] = process.argv.slice(2);
+if (!['CREATE', 'DROP'].includes(action) || !/^dopmart_qa_guest_[a-f0-9]{24}$/.test(name)) process.exit(2);
+const db = new Client({ connectionString: process.env.DATABASE_URL });
+await db.connect();
+try {
+  await db.query(`${action} DATABASE "${name}"`);
+} finally {
+  await db.end();
+}
+JS
+}
 stop_api() {
   if [[ -n "${pid:-}" ]]; then
     kill "$pid" 2>/dev/null || true
@@ -21,9 +37,22 @@ stop_api() {
     unset image_root DOP_DISPOSABLE_IMAGE_QA DOP_IMAGE_QA_EMAIL DOP_IMAGE_QA_PASSWORD DOP_IMAGE_QA_ORIGIN PRODUCT_IMAGES_ROOT
   fi
 }
-trap stop_api EXIT
+run_integration() {
+  local suite=$1 log
+  node dist/src/main.js > /dev/null &
+  pid=$!
+  curl --retry 12 --retry-delay 1 --retry-connrefused -fsS "$DOP_PREPAID_API/categories" >/dev/null
+  kill -0 "$pid"
+  log=$(mktemp)
+  timeout 90 node "tests/$suite.integration.mjs" | tee "$log"
+  if grep -Eq 'skipped [1-9]|# SKIP' "$log"; then exit 1; fi
+  rm -f "$log"
+  stop_api
+}
+seller_url=$DATABASE_URL
+trap 'stop_api; if [[ -n "$guest_db" ]]; then guest_database DROP "$guest_db"; fi' EXIT
 for suite in admin-order-worklist stock-receipt-pricing pack stock-receipt-cost-adjustment:{0,50} \
-  prepaid-issuance prepaid-checkout combo-prepaid seller-checkout voucher-lifecycle group-member-tracking group-cart-create group-cancel rate-limit product-image-lifecycle; do
+  staff-access prepaid-issuance prepaid-checkout combo-prepaid seller-checkout voucher-lifecycle group-member-tracking group-cart-create group-cancel rate-limit product-image-lifecycle; do
   echo "Running $suite"
   node dist/prisma/db-setup.js
   report=../../TEST_LOGIN_ACCOUNTS.generated.md
@@ -50,13 +79,19 @@ for suite in admin-order-worklist stock-receipt-pricing pack stock-receipt-cost-
     export DOP_DISPOSABLE_IMAGE_QA=1 DOP_IMAGE_QA_EMAIL="$ADMIN_EMAIL" DOP_IMAGE_QA_PASSWORD="$ADMIN_PASSWORD"
     export DOP_IMAGE_QA_ORIGIN=http://127.0.0.1:3000 PRODUCT_IMAGES_ROOT="$image_root"
   fi
-  node dist/src/main.js > /dev/null &
-  pid=$!
-  curl --retry 12 --retry-delay 1 --retry-connrefused -fsS "$DOP_PREPAID_API/categories" >/dev/null
-  kill -0 "$pid"
-  log=$(mktemp)
-  timeout 90 node "tests/$suite.integration.mjs" | tee "$log"
-  if grep -Eq 'skipped [1-9]|# SKIP' "$log"; then exit 1; fi
-  rm -f "$log"
-  stop_api
+  if [[ "$suite" == staff-access ]]; then
+    export DOP_STAFF_ACCESS_FIXTURE=1 DOP_STAFF_ACCESS_API="$DOP_PREPAID_API" QA_PASSWORD="$ADMIN_PASSWORD"
+  fi
+  run_integration "$suite"
+  unset DOP_STAFF_ACCESS_FIXTURE DOP_STAFF_ACCESS_API QA_PASSWORD
 done
+
+# The address fixture refuses populated schemas, including the seller demo DB.
+suite=customer-address-idempotency
+echo "Running $suite"
+name=dopmart_qa_guest_$(node -p "require('node:crypto').randomBytes(12).toString('hex')")
+guest_database CREATE "$name"
+guest_db=$name
+export DATABASE_URL="${seller_url%/*}/$guest_db" DOP_GUEST_FIXTURE=1 DOP_GUEST_API="$DOP_PREPAID_API"
+DOP_GUEST_STAFF_EMAIL="$ADMIN_EMAIL" DOP_GUEST_STAFF_PASSWORD="$ADMIN_PASSWORD" node tests/guest-checkout.fixture.mjs
+run_integration "$suite"
