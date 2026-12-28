@@ -48,6 +48,25 @@ test('V1 partner issuer wallet, shop discovery and targeted checkout recovery',a
  const accent=await page.locator('.voucher-ticket').evaluateAll(els=>els.map(e=>getComputedStyle(e).getPropertyValue('--voucher-accent').trim()));
  expect(accent[0]).not.toBe(accent[1]);expect(accent[1]).toBe(accent[2]);
  if(page.viewportSize()!.width<768){
+  const trigger=page.getByRole('button',{name:'Menu ưu đãi'});
+  const menu=page.getByRole('dialog',{name:'Ưu đãi'});
+  await expect(trigger).toBeVisible();
+  await trigger.click();await expect(menu).toBeVisible();
+  await expect(menu.getByRole('link')).toHaveCount(4);
+  for(const link of await menu.getByRole('link').all())expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(47.5);
+  await page.keyboard.press('Escape');await expect(menu).toBeHidden();await expect(trigger).toBeFocused();
+  await trigger.click();await menu.getByRole('link',{name:'Voucher gian hàng liên kết'}).click();
+  await expect(page).toHaveURL(/#deals-partner-vouchers$/);await expect(menu).toBeHidden();
+  await expect(page.locator('#deals-partner-vouchers h3[tabindex]')).toBeFocused();
+  await trigger.click();await menu.getByRole('link',{name:'Voucher DOP Mart'}).click();
+  await expect(page).toHaveURL(/#deals-vouchers$/);
+  await trigger.click();await menu.getByRole('link',{name:'Món giảm giá'}).click();
+  await expect(page).toHaveURL(/#deals-hot-shelf$/);
+  await trigger.click();await menu.getByRole('link',{name:'DOP Gift'}).click();
+  await expect(page).toHaveURL(/\/prepaid/);
+  await expect(page.locator('.mobile-bnav').getByRole('link',{name:'Ưu đãi',exact:true})).toBeVisible();
+  await page.locator('.mobile-bnav').getByRole('link',{name:'Ưu đãi',exact:true}).click();
+  await expect(trigger).toBeVisible();
   await partnerRail.scrollIntoViewIfNeeded();
   // Pointer gesture through Chromium touch input, not a programmatic horizontal scroll.
   const cdp=await page.context().newCDPSession(page);

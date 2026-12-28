@@ -306,8 +306,8 @@ function pick(id: string) {
               <p class="deals-slogan">Thêm vui cho giờ nghỉ văn phòng.</p>
 
               <div class="deals-hero-actions">
-                <button type="button" class="purchase-btn purchase-btn-primary" aria-label="Xem món giảm giá" @click="pick('all')">
-                  <span>Món giảm giá</span><span class="v1-deals-desktop-verb" aria-hidden="true">→</span>
+                <button type="button" class="purchase-btn purchase-btn-primary v1-deals-desktop-cta" aria-label="Xem món giảm giá" @click="pick('all')">
+                  <span>Xem món giảm giá</span><span aria-hidden="true">→</span>
                 </button>
                 <a class="purchase-text-link deals-voucher-jump" href="#deals-vouchers"><Ticket :size="17" aria-hidden="true" /> Mã ưu đãi</a>
                 <RouterLink class="purchase-text-link deals-voucher-jump" to="/prepaid"><Gift :size="17" aria-hidden="true" /> DOP Gift</RouterLink>
@@ -424,7 +424,7 @@ function pick(id: string) {
         <div v-else class="v1-deals-list-head">
           <div>
             <span class="v1-deals-mobile-kicker" aria-hidden="true">DOP DEALS</span>
-            <h2 id="deals-hot-heading" class="section-heading">Sản phẩm đang giảm giá</h2>
+            <h2 id="deals-hot-heading" class="section-heading" tabindex="-1">Sản phẩm đang giảm giá</h2>
             <p v-if="dealsState.category !== 'all'" class="v1-deals-category-label">{{ categories.find(c=>c.id===dealsState.category)?.name }}</p>
           </div>
           <div class="v1-deals-list-tools">

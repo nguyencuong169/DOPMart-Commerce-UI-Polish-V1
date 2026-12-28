@@ -30,9 +30,9 @@ async function save(p:PartnerOffer){
 onMounted(()=>{if(!dealsState.partnerOffers.length)void loadPartnerVouchers();});
 </script>
 <template>
-  <section class="partner-voucher-shelf" v-if="offers.length||(!storeId&&dealsState.partnerError)" aria-label="Voucher gian hàng liên kết">
+  <section :id="storeId?undefined:'deals-partner-vouchers'" class="partner-voucher-shelf" v-if="offers.length||(!storeId&&dealsState.partnerError)" aria-label="Voucher gian hàng liên kết">
     <div class="partner-voucher-heading" data-voucher-issuer="partner">
-      <h3><Store :size="19" aria-hidden="true"/> {{storeId?'Voucher của gian hàng':'Voucher gian hàng liên kết'}} <span v-if="offers.length" class="voucher-shelf-count">{{offers.length}} mã</span></h3>
+      <h3 tabindex="-1"><Store :size="19" aria-hidden="true"/> {{storeId?'Voucher của gian hàng':'Voucher gian hàng liên kết'}} <span v-if="offers.length" class="voucher-shelf-count">{{offers.length}} mã</span></h3>
       <RouterLink v-if="connected&&offers.some(p=>p.saved)" to="/account?tab=vouchers" class="purchase-text-link">Kho mã của tôi</RouterLink>
     </div>
     <p v-if="dealsState.partnerError" role="status" class="purchase-note">{{dealsState.partnerError}} <button type="button" class="purchase-text-link" @click="loadPartnerVouchers(true)">Thử lại</button></p>

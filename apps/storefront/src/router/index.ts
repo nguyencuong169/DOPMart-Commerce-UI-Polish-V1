@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory, type RouterScrollBehavior } from 'vue-router';
 import { nextTick, ref } from 'vue';
 import {loadProducts} from '../stores/catalog';
+import {loadPartnerVouchers} from '../stores/deals';
 import {remote,connected,restoreSession} from '../services/customer';
 import {browseOrigin} from '../stores/shoppingJourney';
 import {captureBrowseOrigin,resumeBrowseScroll} from '../utils/shoppingJourney';
@@ -41,12 +42,12 @@ const scrollBehavior:RouterScrollBehavior=async(to,from,savedPosition)=>{
     const target=document.getElementById(to.hash.slice(1));
     if(target && router.currentRoute.value.fullPath===to.fullPath) return {el:target,top:to.hash==='#rao-vat'?90:130,behavior:'instant'};
   }
-  if(to.name==='deals'&&to.hash==='#deals-vouchers'){
+  if(to.name==='deals'&&(to.hash==='#deals-vouchers'||(!groupStage&&['#deals-hot-shelf','#deals-partner-vouchers'].includes(to.hash)))){
     // Only V1 has the asynchronous deals grid above the voucher shelf.
-    if(!groupStage)await loadProducts();
+    if(!groupStage){await loadProducts();if(to.hash==='#deals-partner-vouchers')await loadPartnerVouchers();}
     await nextTick();
     if(router.currentRoute.value.fullPath!==to.fullPath)return false;
-    const target=document.getElementById('deals-vouchers');
+    const target=document.getElementById(to.hash.slice(1))??document.getElementById('deals-vouchers');
     if(target)return {el:target,top:Number.parseFloat(getComputedStyle(target).scrollMarginTop)||0,behavior:'instant'};
   }
   if(to.name!==from.name||(to.name==='pdp'&&to.query.id!==from.query.id)||(__STOREFRONT_DESIGN__==='v1'&&to.name==='account'&&to.query.tab!==from.query.tab&&window.matchMedia('(max-width: 767px)').matches))return {top:0,left:0};

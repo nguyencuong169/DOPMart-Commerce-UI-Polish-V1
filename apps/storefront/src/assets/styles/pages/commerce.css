@@ -4631,8 +4631,8 @@ html[data-storefront-design="v1"] :is(#orders-view, #account-view) .customer26-o
 /* Mobile account menu stays in the existing bottom navigation. The desktop
    aside is the same component; native modal supplies focus trap and Escape. */
 @media (max-width: 767px) {
-  html:has(dialog#mobile-account-menu[open]) body { overflow: hidden; }
-  .customer26-layout > dialog.customer26-sidebar {
+  html:has(:is(dialog#mobile-account-menu,dialog#mobile-deals-menu)[open]) body { overflow: hidden; }
+  :is(.customer26-layout > dialog.customer26-sidebar,.mobile-bnav > dialog.mobile-context-sheet) {
     position: fixed;
     inset: auto 0 0;
     margin: 0;
@@ -4648,8 +4648,8 @@ html[data-storefront-design="v1"] :is(#orders-view, #account-view) .customer26-o
     border-radius: var(--commerce-panel-radius) var(--commerce-panel-radius) 0 0;
     box-shadow: var(--commerce-panel-shadow);
   }
-  .customer26-layout > dialog.customer26-sidebar:not([open]) { display: none; }
-  dialog#mobile-account-menu::backdrop {
+  :is(.customer26-layout > dialog.customer26-sidebar,.mobile-bnav > dialog.mobile-context-sheet):not([open]) { display: none; }
+  :is(dialog#mobile-account-menu,dialog#mobile-deals-menu)::backdrop {
     background: color-mix(in srgb, var(--commerce-ink) 42%, transparent);
   }
   .account-sheet-head {
@@ -4663,6 +4663,7 @@ html[data-storefront-design="v1"] :is(#orders-view, #account-view) .customer26-o
     padding-block-end: var(--space-2);
     background: var(--commerce-paper);
   }
+  .mobile-bnav > dialog.mobile-context-sheet .customer26-nav a[data-voucher-issuer] { color:var(--voucher-accent); }
   .account-sheet-head h2 { font: var(--commerce-panel-title-font); }
   .account-sheet-head button {
     display: grid;
@@ -4672,7 +4673,7 @@ html[data-storefront-design="v1"] :is(#orders-view, #account-view) .customer26-o
     border: 1px solid var(--commerce-line);
     border-radius: var(--commerce-control-radius);
   }
-  .customer26-layout > dialog.customer26-sidebar .customer26-nav {
+  :is(.customer26-layout > dialog.customer26-sidebar,.mobile-bnav > dialog.mobile-context-sheet) .customer26-nav {
     display: grid;
     grid-template-columns: repeat(2,minmax(0,1fr));
     gap: var(--space-2);
@@ -4682,10 +4683,11 @@ html[data-storefront-design="v1"] :is(#orders-view, #account-view) .customer26-o
     mask-image: none;
     -webkit-mask-image: none;
   }
-  .customer26-layout > dialog.customer26-sidebar .customer26-nav > p {
+  .mobile-bnav > dialog.mobile-context-sheet .customer26-nav { grid-template-columns:minmax(0,1fr); }
+  :is(.customer26-layout > dialog.customer26-sidebar,.mobile-bnav > dialog.mobile-context-sheet) .customer26-nav > p {
     margin: var(--space-2) 0 0;
   }
-  .customer26-layout > dialog.customer26-sidebar .customer26-nav a {
+  :is(.customer26-layout > dialog.customer26-sidebar,.mobile-bnav > dialog.mobile-context-sheet) .customer26-nav a {
     min-height: 48px;
     height: auto;
     padding: var(--space-2);
@@ -4696,13 +4698,13 @@ html[data-storefront-design="v1"] :is(#orders-view, #account-view) .customer26-o
     border: 1px solid var(--commerce-line);
     box-shadow: none;
   }
-  .customer26-layout > dialog.customer26-sidebar .customer26-nav a[aria-current="page"] {
+  :is(.customer26-layout > dialog.customer26-sidebar,.mobile-bnav > dialog.mobile-context-sheet) .customer26-nav a[aria-current="page"] {
     background: var(--commerce-action-soft);
     color: var(--commerce-action);
     border-color: var(--commerce-action);
   }
-  .customer26-layout > dialog.customer26-sidebar .customer26-nav svg { flex: none; }
-  .customer26-layout > dialog.customer26-sidebar .customer26-sidebar-footer { display: block; }
+  :is(.customer26-layout > dialog.customer26-sidebar,.mobile-bnav > dialog.mobile-context-sheet) .customer26-nav svg { flex: none; }
+  :is(.customer26-layout > dialog.customer26-sidebar,.mobile-bnav > dialog.mobile-context-sheet) .customer26-sidebar-footer { display: block; }
 }
 
 /* V1 short desktop checkout: keep amount and CTA outside the scroll body. */

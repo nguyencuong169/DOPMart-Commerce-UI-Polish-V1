@@ -170,7 +170,8 @@ for (const width of [320,390,430]) {
     expect((await inside(page,deal)).height).toBeGreaterThanOrEqual(44);
     await deal.click();await expect(page.getByRole('listbox')).toBeVisible();
     await page.keyboard.press('Escape');
-    await page.getByRole('button',{name:/^Đến giỏ hàng/}).click();
+    await expect(page.getByRole('button',{name:/^Đến giỏ hàng/})).toBeHidden();
+    await page.locator('.mobile-bnav').getByRole('link',{name:/^Giỏ hàng,/}).click();
     await expect(page).toHaveURL(/\/cart/);
     await page.goto('/group-order/missing?ui=v1');
     await expect(page.getByRole('alert').filter({hasText:'Không tìm thấy nhóm'})).toBeVisible();
