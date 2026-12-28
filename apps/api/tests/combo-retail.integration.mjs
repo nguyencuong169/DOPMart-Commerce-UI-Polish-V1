@@ -208,4 +208,32 @@ try {
    db.inventory.update({where:{productId},data:{quantity,reservedQuantity}})));
  }
 
+ // Opt in on a disposable run because the browser fixture needs the original stock.
+ if(process.env.DOP_COMBO_FULFILLMENT==='1'){
+  const baseline=await finance();
+  await cart(pid,2);
+  const basket={productIds:[pid],code:'QA69'};
+  const review=await request('/commerce/quote',token,basket);
+  assert.equal(review.total,120182);
+  const payload={...orderBody(review),...basket};
+  const paid=await request('/commerce/checkout',token,payload);
+  assert.equal((await request('/commerce/checkout',token,payload)).id,paid.id);
+  const checkStock=async(quantity,reserved)=>{
+   const row=await stock('qa-pack');
+   assert.deepEqual([row.quantity,row.reservedQuantity],[quantity,reserved]);
+  };
+  await checkStock(19,18);
+  await status(paid.id,'pending','confirmed');
+  await checkStock(19,18);
+  await status(paid.id,'confirmed','shipping');
+  await checkStock(19,18);
+  await status(paid.id,'shipping','completed');
+  await checkStock(3,2);
+  assert.equal((await stock('qa-odd')).quantity,bulkStock[1].quantity-2);
+  assert.equal(await sold(pack.id),2);
+  const final=await finance();
+  for(const [field,delta] of Object.entries({completedOrderRevenue:120182,completedOrderCogs:120000,completedOrderNetProfit:182}))
+   assert.equal(final[field]-baseline[field],delta,field);
+  console.log('PASS two sets × two four-packs, coupon, replay, physical delivery and net profit');
+ }
 } finally {await db.$disconnect();}
