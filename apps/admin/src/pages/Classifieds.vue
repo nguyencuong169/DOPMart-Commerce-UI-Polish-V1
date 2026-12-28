@@ -13,7 +13,7 @@ import { orderDateTime } from '../utils/orderDisplay';
 
 type Status = 'active' | 'ended' | 'expired' | 'removed';
 interface ReportedPost {
-  id: string; type: string; title: string; body: string; contact: string; detail: string | null; imageCount: number; ownerName: string;
+  id: string; version: number; type: string; title: string; body: string; contact: string; detail: string | null; imageCount: number; ownerName: string;
   created: number; until: number; status: Status; removedBy: 'management' | 'owner' | null; reportCount: number; lastReported: number;
   reasons: { reason: string; count: number }[];
 }
@@ -91,13 +91,15 @@ async function confirmRemove() {
   if (!post || removing.value) return;
   removing.value = true;
   try {
-    await adminRequest(`/classifieds/${encodeURIComponent(post.id)}/remove`, 'POST');
+    await adminRequest(`/classifieds/${encodeURIComponent(post.id)}/remove`, 'POST', { version: post.version });
     modalOpen.value = false;
     showToast('Đã gỡ tin khỏi bảng tin');
     await load();
   } catch (e) {
     modalOpen.value = false;
-    showToast(e instanceof AdminRequestError && e.status === 404 ? 'Tin đã được gỡ trước đó' : 'Chưa gỡ được tin. Thử lại sau.', 'coral');
+    showToast(e instanceof AdminRequestError && e.status === 409 ? 'Tin đã thay đổi. Vui lòng xem lại nội dung trước khi gỡ.'
+      : e instanceof AdminRequestError && e.status === 404 ? 'Tin đã được gỡ trước đó'
+      : 'Chưa gỡ được tin. Thử lại sau.', 'coral');
     await load();
   } finally {
     removing.value = false;

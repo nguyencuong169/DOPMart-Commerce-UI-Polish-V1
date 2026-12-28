@@ -171,13 +171,29 @@ export class ClassifiedsController {
         await lockOwner(tx, actor);
         await assertRoom(tx, actor, now);
       }
-      return tx.classifiedPost.updateMany({ where: { ...base, ...condition }, data: { ...data, version: { increment: 1 } } });
+      // Serialize with upload/replacement so an in-flight photo cannot outlive its post.
+      if (action === 'delete') {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'classified-images:' + id}))`;
+      }
+      const { count } = await tx.classifiedPost.updateMany({
+        where: { ...base, ...condition }, data: { ...data, version: { increment: 1 } },
+      });
+      // Only owner deletion is final. Moderation must preserve photos for restoration.
+      const photos = count && action === 'delete'
+        ? await tx.classifiedImage.updateManyAndReturn({
+            where: { postId: id, deletedAt: null }, data: { deletedAt: now }, select: { id: true, path: true },
+          })
+        : [];
+      return { count, photos };
     });
     if (!result.count) {
       const owned = await this.db.classifiedPost.findFirst({ where: { id, ownerId: actor, deletedAt: null }, select: { id: true } });
       if (!owned) throw new NotFoundException('Listing not found');
       throw new ConflictException('Listing changed or action no longer available');
     }
+    // Never unlink on rollback. A failed unlink must not prevent the other removals.
+    await Promise.all(result.photos.map(photo => this.images.remove(photo.path)
+      .catch(error => console.warn('[classified-image] owner deletion cleanup incomplete', photo.id, error))));
     return { ok: true };
   }
 
@@ -241,7 +257,7 @@ export class ClassifiedsController {
     const file = row && await this.images.read(row.path);
     if (!file) throw new NotFoundException('Image not found');
     res.setHeader('Content-Type', file.type);
-    res.setHeader('Cache-Control', 'private, max-age=3600');
+    res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
     res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
     res.end(file.buffer);
@@ -496,7 +512,7 @@ export class ClassifiedsAdminController {
       const reasons = new Map<string, number>();
       for (const report of row.reports) reasons.set(report.reason, (reasons.get(report.reason) ?? 0) + 1);
       return {
-        id: row.id, type: row.type, title: row.title, body: row.body, contact: row.contact, detail: row.detail, imageCount: row._count.images, ownerName: row.owner.name,
+        id: row.id, version: row.version, type: row.type, title: row.title, body: row.body, contact: row.contact, detail: row.detail, imageCount: row._count.images, ownerName: row.owner.name,
         created: row.createdAt.getTime(), until: row.expiresAt.getTime(), status: classifiedStatus(row, now),
         // Only management removals can be undone; an owner's own delete is final.
         removedBy: row.deletedAt ? (removedByManagement(actions, row.id) ? 'management' : 'owner') : null,
@@ -511,12 +527,19 @@ export class ClassifiedsAdminController {
   // and tells the owner in their inbox.
   @Post(':id/remove')
   @RequireRoles('SUPER_ADMIN', 'STORE_MANAGER')
-  async remove(@Param('id') id: string, @Req() req: { staff: { id: string } }) {
+  async remove(@Param('id') id: string, @Body() body: unknown, @Req() req: { staff: { id: string } }) {
+    const version = read(() => classifiedMutationVersion(body));
     await this.db.$transaction(async tx => {
-      const post = await tx.classifiedPost.findFirst({ where: { id, deletedAt: null }, select: { ownerId: true, title: true } });
-      if (!post) throw new NotFoundException('Listing not found');
-      const result = await tx.classifiedPost.updateMany({ where: { id, deletedAt: null }, data: { deletedAt: new Date(), version: { increment: 1 } } });
-      if (!result.count) throw new NotFoundException('Listing not found');
+      const result = await tx.classifiedPost.updateMany({
+        where: { id, deletedAt: null, version },
+        data: { deletedAt: new Date(), version: { increment: 1 } },
+      });
+      if (!result.count) {
+        const current = await tx.classifiedPost.findFirst({ where: { id, deletedAt: null }, select: { id: true } });
+        if (!current) throw new NotFoundException('Listing not found');
+        throw new ConflictException('Listing changed since review');
+      }
+      const post = await tx.classifiedPost.findUniqueOrThrow({ where: { id }, select: { ownerId: true, title: true } });
       await tx.auditLog.create({ data: { staffId: req.staff.id, action: CLASSIFIED_REMOVED_ACTION + id } });
       await tx.customerNotification.create({ data: {
         customerId: post.ownerId, kind: 'classified_removed', title: 'Tin rao vặt đã bị gỡ',

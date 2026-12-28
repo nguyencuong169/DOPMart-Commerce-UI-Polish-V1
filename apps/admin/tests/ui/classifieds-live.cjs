@@ -49,6 +49,16 @@ async function customer(){
   await page.getByRole('dialog').getByRole('button',{name:'Hủy',exact:true}).click();
   assert.ok((await api(route,'GET',undefined,owner)).mine.some(x=>x.id===post.id));
   await remove.click();
+  const revised='Nội dung mới '+randomUUID();
+  await api(route+'/'+post.id,'PATCH',{...draft,title,body:revised,version:post.version},owner);
+  const conflict=page.waitForResponse(r=>r.url().endsWith('/'+post.id+'/remove'));
+  await page.getByRole('dialog').getByRole('button',{name:'Gỡ tin',exact:true}).click();
+  assert.equal((await conflict).status(),409);
+  await page.getByText('Tin đã thay đổi. Vui lòng xem lại nội dung trước khi gỡ.',{exact:true}).waitFor();
+  await page.getByText(revised,{exact:true}).waitFor();
+  assert.equal((await api(route+'/'+post.id,'GET',undefined,owner)).body,revised);
+  assert.equal(await page.getByRole('dialog').count(),0);
+  await remove.click();
   await page.getByRole('dialog').getByRole('button',{name:'Gỡ tin',exact:true}).click();
   await remove.waitFor({state:'hidden'});
   assert.equal((await api(route,'GET',undefined,owner)).mine.some(x=>x.id===post.id),false);

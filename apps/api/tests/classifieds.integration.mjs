@@ -1,5 +1,7 @@
 // Opt-in only. Requires a disposable loopback PostgreSQL and matching running Nest API.
 // Never run against the operational database.
+import { readdir, stat } from 'node:fs/promises';
+import { join } from 'node:path';
 import assert from 'node:assert/strict';
 import { randomUUID, randomBytes, createHash } from 'node:crypto';
 import { Client } from 'pg';
@@ -255,8 +257,9 @@ try {
  const asB=(await ok(b,route)).entries.find(x=>x.id===p.id);assert.equal(asB.images.length,4);
  assert.notEqual(asB.images[0].url,asOwner.images[0].url,'links are per viewer');
  const served=await fetchImage(asB.images[0].url);
+ assert.match(served.headers.get('cache-control') ?? '', /\bno-store\b/i, 'a browser must check image availability again after moderation or replacement');
  assert.equal(served.status,200);assert.equal(served.headers.get('content-type'),'image/png');assert.deepEqual(Buffer.from(await served.arrayBuffer()),png);
- assert.equal((await fetchImage(asB.images[0].url.replace(/s=./,'s=x'))).status,404,'tampered signature');
+ assert.equal((await fetchImage(asB.images[0].url.replace(/s=(.)/, (_,first)=>first==='x'?'s=y':'s=x'))).status,404,'tampered signature');
  assert.equal((await fetchImage(asB.images[0].url.replace(/b=\d+/,'b=1'))).status,404,'expired bucket');
  assert.equal((await fetchImage(asB.images[0].url.replace(/c=[^&]+/,'c=someone-else'))).status,404,'link is bound to its viewer');
  assert.equal((await fetchImage('/commerce/classifieds/images/'+shots[0].id)).status,404,'bare id is not a link');
@@ -282,13 +285,38 @@ try {
  mine=(await ok(a,route)).mine.find(x=>x.id===p.id);assert.ok(mine.expired);
  await ok(a,item+'/renew','POST',{version:mine.version});
  mine=(await ok(a,route)).mine.find(x=>x.id===p.id);assert.equal(mine.expired,false);
+ // Inspect the actual files in the local fixture, not just the signed HTTP endpoint.
+ const activePhotos=async()=> (await db.query('SELECT path FROM "ClassifiedImage" WHERE "postId"=$1 AND "deletedAt" IS NULL',[p.id])).rows;
+ const files=(await activePhotos()).map(({path})=>{
+  assert.match(path,/^uploads\/classifieds\/[a-f0-9]{32}\/[a-f0-9-]{36}\.png$/);
+  return join(process.env.CLASSIFIED_IMAGES_ROOT || 'uploads/classifieds',path.slice('uploads/classifieds/'.length));
+ });
+ assert.equal(files.length,4);
+ assert.equal((await call(a,item+'/delete','POST',{version:mine.version-1})).status,409);
+ for(const file of files) assert.ok((await stat(file)).isFile());
  await ok(a,item+'/delete','POST',{version:mine.version});
+ for(const file of files) await assert.rejects(stat(file),{code:'ENOENT'},'owner deletion must unlink every photo');
+ assert.equal((await activePhotos()).length,0);
+ console.log('Owner deletion: four physical files removed, stale delete preserved them');
  assert.equal((await ok(a,route)).mine.some(x=>x.id===p.id),false);
  assert.equal((await call(a,item)).status,404,'exact link must not expose deleted posts');
  assert.equal((await ok(b,route)).entries.some(x=>x.id===p.id),false);
  const {rows:[deleted]}=await db.query('SELECT "deletedAt" FROM "ClassifiedPost" WHERE id=$1',[p.id]);assert.ok(deleted.deletedAt);
  assert.equal((await fetchImage(asB.images[1].url)).status,404,'photos of a deleted post stop loading');
  const {rows:[reports]}=await db.query('SELECT count(*)::int AS count FROM "ClassifiedReport" WHERE "postId"=$1',[p.id]);assert.equal(reports.count,1);
+ // An upload that loses the race must also clean up its staged file.
+ const racePost=await ok(a,route,'POST',{...draft,title:'QA photo race',requestId:randomUUID()});
+ const raceRoute=route+'/'+racePost.id;
+ assert.equal((await upload(a,raceRoute+'/images',png)).status,201);
+ const [adding,deleting]=await Promise.all([
+  upload(a,raceRoute+'/images',png),
+  call(a,raceRoute+'/delete','POST',{version:racePost.version}),
+ ]);
+ assert.ok([201,404].includes(adding.status));
+ assert.equal(deleting.status,201);
+ const folder=createHash('sha256').update(racePost.id).digest('hex').slice(0,32);
+ assert.deepEqual(await readdir(join(process.env.CLASSIFIED_IMAGES_ROOT || 'uploads/classifieds',folder)),[]);
+ console.log('Concurrent upload and owner deletion: no files left');
  await ok(a,'/commerce/logout','POST');assert.equal((await call(a)).status,401);
  // PostgreSQL stores Prisma timestamps without timezone; use UTC explicitly.
  const expiredSession=await db.query('UPDATE "CustomerSession" SET "expiresAt"=(CURRENT_TIMESTAMP AT TIME ZONE \'UTC\')-INTERVAL \'1 minute\' WHERE hash=$1',[createHash('sha256').update(c).digest('hex')]);
@@ -310,8 +338,20 @@ try {
   const targetRoute=route+'/'+target.id, adminRoute='/admin/classifieds/'+target.id;
   const expired=await ok(b,route,'POST',{...draft,title:'QA expired restore '+randomUUID(),requestId:randomUUID()});
   const expiredRoute=route+'/'+expired.id, expiredAdmin='/admin/classifieds/'+expired.id;
-  await ok(admin.accessToken,adminRoute+'/remove','POST');
-  await ok(admin.accessToken,expiredAdmin+'/remove','POST');
+  const photo=await upload(b,targetRoute+'/images',png);
+  assert.equal(photo.status,201);
+  const viewer=await customer('QA photo viewer');
+  const viewerPhoto=(await ok(viewer,targetRoute)).images[0].url;
+  assert.equal((await fetchImage(viewerPhoto)).status,200);
+  assert.equal((await call(admin.accessToken,adminRoute+'/remove','POST',{})).status,400);
+  assert.equal((await call(admin.accessToken,adminRoute+'/remove','POST',{version:target.version+1})).status,409);
+  assert.equal((await ok(b,targetRoute)).version,target.version);
+  assert.equal((await db.query('SELECT count(*)::int AS n FROM "AuditLog" WHERE action=$1',['CLASSIFIED_REMOVED:'+target.id])).rows[0].n,0);
+  assert.ok(!(await ok(b,'/commerce/notifications')).items.some(n=>n.kind==='classified_removed'&&n.body.includes(target.title.slice(0,60))));
+  await ok(admin.accessToken,adminRoute+'/remove','POST',{version:target.version});
+  assert.equal((await call(admin.accessToken,adminRoute+'/remove','POST',{version:target.version})).status,404);
+  assert.equal((await fetchImage(viewerPhoto)).status,404,'moderation hides the existing photo link');
+  await ok(admin.accessToken,expiredAdmin+'/remove','POST',{version:expired.version});
   await db.query(`UPDATE "ClassifiedPost" SET "createdAt"='2000-01-01', "expiresAt"='2000-01-08' WHERE id=$1`,[expired.id]);
   const slots=[];
   for(let i=0;i<9;i++) slots.push(await ok(b,route,'POST',{...draft,title:'QA cap slot '+i,requestId:randomUUID()}));
@@ -329,6 +369,9 @@ try {
   await ok(b,route+'/'+x.id+'/finish','POST',{version:x.version});
   const restores=await Promise.all([call(admin.accessToken,adminRoute+'/restore','POST'),call(admin.accessToken,adminRoute+'/restore','POST')]);
   assert.deepEqual(restores.map(r=>r.status).sort(),[201,404]);
+  const visibleAgain=await ok(viewer,targetRoute);
+  assert.equal(visibleAgain.images[0].id,photo.data.id);
+  assert.equal((await fetchImage(visibleAgain.images[0].url)).status,200,'restore preserves the photo');
   const restored=await ok(b,targetRoute);assert.equal(restored.expired,false);
   const {rows:[audit]}=await db.query('SELECT count(*)::int AS n FROM "AuditLog" WHERE action=$1',['CLASSIFIED_RESTORED:'+target.id]);
   assert.equal(audit.n,1,'one audit for the successful restore');
@@ -345,7 +388,7 @@ try {
    const post=await ok(b,route,'POST',{...draft,title:'QA restore '+state+' '+randomUUID(),requestId:randomUUID()});
    const listing=route+'/'+post.id, staffRoute='/admin/classifieds/'+post.id;
    if(state==='ended') await ok(b,listing+'/finish','POST',{version:post.version});
-   await ok(admin.accessToken,staffRoute+'/remove','POST');
+   await ok(admin.accessToken,staffRoute+'/remove','POST',{version:(await ok(b,listing)).version});
    assert.equal((await call(b,listing)).status,404);
    if(state==='expired') await db.query("UPDATE \"ClassifiedPost\" SET \"createdAt\"='2000-01-01', \"expiresAt\"='2000-01-08' WHERE id=$1",[post.id]);
    const lifetime=async()=>(await db.query('SELECT "expiresAt","endedAt","deletedAt" FROM "ClassifiedPost" WHERE id=$1',[post.id])).rows[0];
