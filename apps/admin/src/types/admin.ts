@@ -78,6 +78,7 @@ export interface Promotion {
   value: number;
   minimum: number;
   quantityLimit: number;
+  accountLimit?:number;
   active: boolean;
   startsAt: string | null;
   endsAt: string | null;
@@ -88,6 +89,7 @@ export interface PromotionUpsert {
   value: number;
   minimum: number;
   quantityLimit: number;
+  accountLimit?:number;
   active: boolean;
   startsAt: string | null;
   endsAt: string | null;

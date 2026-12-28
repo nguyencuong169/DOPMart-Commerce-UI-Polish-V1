@@ -109,11 +109,13 @@ export const error = ref('');
 export type Quote = {
   cartLines?: { id:string; quantity:number; unitPrice:number; unitName?:string; unitMultiplier?:number }[];
   prepaid?: PrepaidQuote;
+  giftPossible?:boolean;
   amountDue?: number;
   sellerOrders?: SellerQuote[];
   reviewToken: string;
   appliedVoucherCode?: string | null;
   voucherEligibleSubtotal?: number;
+  voucherRecommendation?: {code:string; discount:number; total:number; requiresConfirmation:boolean} | null;
   subtotal: number;
   shippingFee: number;
   discount: number;

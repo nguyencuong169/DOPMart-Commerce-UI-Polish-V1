@@ -196,7 +196,7 @@ try {
   await status(404,null,prefix+'/claim-preview','POST',{code:giftPaymentReference});
   await status(404,recipient.token,prefix+'/claim','POST',{code:giftPaymentReference});
   assert.equal(buyerWallet.cards.length,1,'gift never credits the purchaser');
-  assert.deepEqual(await ok(null,prefix+'/claim-preview','POST',{code}),{faceValue:300000});
+  assert.deepEqual(await ok(null,prefix+'/claim-preview','POST',{code}),{faceValue:300000,fullPriceOnly:true});
   await status(404,null,prefix+'/claim-preview','POST',{code:code.slice(0,-1)+(code.at(-1)==='A'?'B':'A')});
   await status(401,null,prefix+'/claim','POST',{code});
   await status(404,buyer.token,prefix+'/claim','POST',{code});

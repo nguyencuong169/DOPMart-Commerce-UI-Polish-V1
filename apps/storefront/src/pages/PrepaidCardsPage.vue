@@ -125,6 +125,7 @@ const claimBusy = ref(false), claimError = ref(""), claimNotice = ref("");
 const giftKey = "dop.prepaid.gift.v1";
 const claimCode = ref("");
 const giftValue = ref<number>();
+const giftFullPriceOnly=ref(false);
 const hasGiftLink = ref(false);
 const claimHeading = ref<HTMLElement>();
 const showUsed = ref(false), visibleGift = ref("");
@@ -172,12 +173,13 @@ async function readGiftValue(code: string) {
   claimPreviewAbort?.abort();
   claimPreviewAbort = null;
   giftValue.value = undefined;
+  giftFullPriceOnly.value=false;
   if (!code) return;
   const controller = new AbortController();
   claimPreviewAbort = controller;
   try {
-    const result = await customer.request<{ faceValue: number }>("/commerce/prepaid/claim-preview", "POST", { code }, controller.signal);
-    if (alive && current === claimEpoch && Number.isSafeInteger(result?.faceValue)) giftValue.value = result.faceValue;
+    const result = await customer.request<{ faceValue: number;fullPriceOnly?:boolean }>("/commerce/prepaid/claim-preview", "POST", { code }, controller.signal);
+    if (alive && current === claimEpoch && Number.isSafeInteger(result?.faceValue)) {giftValue.value = result.faceValue;giftFullPriceOnly.value=result.fullPriceOnly===true;}
   } catch { /* do not clear a code on transport error; claim shows explicit errors */ }
   finally { if (claimPreviewAbort === controller) claimPreviewAbort = null; }
 }
@@ -499,6 +501,7 @@ function finishClaim() {
   claimCode.value = "";
   hasGiftLink.value = false;
   giftValue.value = undefined;
+  giftFullPriceOnly.value=false;
   ++claimEpoch;
   showUsed.value = false;
   claimNotice.value = "Thẻ đã được lưu vào tài khoản của bạn.";
@@ -544,6 +547,7 @@ function cancelGift() {
   hasGiftLink.value = false;
   claimCode.value = "";
   giftValue.value = undefined;
+  giftFullPriceOnly.value=false;
   ++claimEpoch;
   claimError.value = "";
   void router.replace(prepaidRoute);
@@ -734,6 +738,7 @@ function shareLink(code: string) {
                 <div v-if="currentPlan" class="prepaid-v1-summary-values" aria-live="polite">
                   <p><span>Giá trị thẻ</span><b>{{ formatMoney(currentPlan.faceValue) }}</b></p>
                   <p v-if="currentPlan.faceValue > currentPlan.price"><span>Tiết kiệm</span><b class="prepaid-v1-summary-saving">{{ formatMoney(currentPlan.faceValue - currentPlan.price) }}</b></p>
+                  <p v-if="currentPlan.faceValue>currentPlan.price" class="purchase-note">Thẻ mua ưu đãi chỉ dùng cho món lẻ nguyên giá DOP Mart, không dùng combo hoặc món đang giảm.</p>
                   <p class="prepaid-v1-summary-total"><span>Giá mua</span><b>{{ formatMoney(currentPlan.price) }}</b></p>
                 </div>
                 <p v-else class="prepaid-muted">Chọn một mệnh giá để tiếp tục.</p>
@@ -797,6 +802,7 @@ function shareLink(code: string) {
             <small><LockKeyhole :size="14" aria-hidden="true"/> Thẻ sẽ vào ví của tài khoản này.</small>
           </aside>
           <p v-if="giftValue != null" class="prepaid-gift-value" :data-denomination="v1 ? v1Denomination(giftValue) : undefined"><span v-if="v1" class="prepaid-v1-gift-mark"><Gift :size="24" aria-hidden="true"/> DOP Gift</span><span v-if="v1">Mệnh giá</span><template v-else>Mệnh giá </template> <strong>{{ formatMoney(giftValue) }}</strong></p>
+          <p v-if="v1 && giftValue!=null && giftFullPriceOnly" class="purchase-note">Chỉ dùng cho món lẻ nguyên giá DOP Mart.</p>
           <p :class="['prepaid-muted', { 'sr-only': v1 && !hasClaimIntent }]">{{ connected ? "Mỗi thẻ chỉ được nhận một lần. Sau khi nhận, thẻ thuộc tài khoản đang đăng nhập." : "Đăng nhập hoặc tạo tài khoản để nhận thẻ. Bạn sẽ quay lại đúng thẻ này." }}</p>
           <form v-if="connected || !hasGiftLink" class="prepaid-claim-form" @submit.prevent="claimCard">
             <template v-if="!hasGiftLink">
@@ -844,7 +850,7 @@ function shareLink(code: string) {
               <details @toggle="inspectHistory(card.id, $event)">
                 <summary>
                   <span v-if="v1" class="prepaid-v1-owned-art" aria-hidden="true"><Gift :size="18"/><b>DOP Gift</b></span>
-                  <span :class="v1 ? 'prepaid-v1-owned-copy' : undefined"><strong>{{ card.name }}</strong><small>{{ v1 ? '••' : ' · •' }}{{ card.id.slice(-4) }} <span v-if="v1" class="prepaid-v1-card-state">{{ giftStates[card.status] || (card.status === 'ACTIVE' ? 'Đang dùng' : card.status === 'USED' ? 'Đã dùng hết' : 'Chưa nhận') }}</span><template v-else>{{ giftStates[card.status] }}</template></small></span>
+                  <span :class="v1 ? 'prepaid-v1-owned-copy' : undefined"><strong>{{ card.name }}</strong><small v-if="v1 && card.fullPriceOnly">Chỉ món lẻ nguyên giá</small><small>{{ v1 ? '••' : ' · •' }}{{ card.id.slice(-4) }} <span v-if="v1" class="prepaid-v1-card-state">{{ giftStates[card.status] || (card.status === 'ACTIVE' ? 'Đang dùng' : card.status === 'USED' ? 'Đã dùng hết' : 'Chưa nhận') }}</span><template v-else>{{ giftStates[card.status] }}</template></small></span>
                   <strong :class="v1 ? 'prepaid-v1-owned-balance' : undefined">{{ formatMoney(card.balance) }}</strong><ChevronDown v-if="v1" class="prepaid-v1-ledger-chevron" :size="16" aria-hidden="true"/>
                 </summary>
                 <p class="prepaid-muted prepaid-ledger-face">Mệnh giá {{ formatMoney(card.faceValue) }}<span v-if="v1"> · Lịch sử giao dịch</span></p>

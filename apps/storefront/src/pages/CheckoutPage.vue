@@ -35,7 +35,7 @@ import {
 import { auth } from "../stores/auth";
 import { pendingCheckout, markCheckout, finishCheckout } from "../utils/pendingCheckout";
 import { findServerOrder, rememberServerOrder } from "../stores/orders";
-import { usableSavedCodes, voucherIssue } from "../stores/deals";
+import { usableSavedCodes, voucherIssue, loadSavedVouchers } from "../stores/deals";
 import { normalizeVoucher } from "../utils/savedVouchers";
 import { commerce, checkoutState } from "../stores/commerce";
 import {
@@ -89,7 +89,7 @@ const supportsPrepaid = __STOREFRONT_DESIGN__ !== "v2";
 const usePrepaid = ref(supportsPrepaid && checkoutDraft.usePrepaid === true);
 const prepaidOffer = ref<customer.PrepaidQuote>();
 const showGiftChoice = computed(() => supportsPrepaid &&
-  (usePrepaid.value || Boolean(prepaidOffer.value && prepaidOffer.value.balance > 0 && prepaidOffer.value.eligible > 0)));
+  (usePrepaid.value || Boolean(prepaidOffer.value && prepaidOffer.value.balance > 0 && (serverQuote.value?.giftPossible ?? prepaidOffer.value.eligible > 0))));
 
 const reviewSnapshot = ref<{ fingerprint: string; quote: customer.Quote } | null>(null);
 const reviewTitle = ref<HTMLElement>();
@@ -303,7 +303,7 @@ const canOrder = computed(
     !reviewRequired.value &&
     !submitting.value &&
     !customer.busy.value &&
-    !!serverQuote.value && !quoteBusy.value,
+    !!serverQuote.value && !quoteBusy.value && (!usePrepaid.value||appliedPrepaid.value>0),
 );
 const priceReady = computed(
   () =>
@@ -424,7 +424,7 @@ async function preview(requestedCode = appliedCode.value, sellerVoucherCodes = a
     const result = await customer.request<customer.Quote>(
       "/commerce/quote",
       "POST",
-      { productIds: ids, code: code || undefined, autoVoucher: automatic,
+      { productIds: ids, code: code || undefined, autoVoucher: automatic, includeVoucherRecommendation: __STOREFRONT_DESIGN__ === "v1" && automatic,
         ...(Object.keys(sellerVoucherCodes).length ? {sellerVoucherCodes} : {}),
         ...(prepaid === undefined ? {} : {usePrepaid: prepaid}) },
       controller.signal,
@@ -467,6 +467,7 @@ async function preview(requestedCode = appliedCode.value, sellerVoucherCodes = a
     if (seq !== quoteSequence) return;
     const error = e as {status?: number; reason?: string; customerMessage?: string};
     voucherRejected.value = Boolean(code && error.reason?.startsWith("VOUCHER_"));
+    if(error.reason?.startsWith("VOUCHER_")) void loadSavedVouchers();
     // Server stock/selection conflicts can invalidate the visible basket.
     // Refresh once and wait for explicit review, rather than repeatedly
     // quoting the same stale selection or silently removing checked rows.
@@ -727,6 +728,7 @@ async function submit() {
     // A validation/stock rejection rolls back the server transaction. Network or
     // unexpected errors may have committed it, so retain the original attempt.
     const rejected = e instanceof Error && /^API (400|409)$/.test(e.message);
+    if((e as {reason?:string})?.reason?.startsWith("VOUCHER_"))void loadSavedVouchers();
     if (!v2 && owner !== customer.checkoutOwner.value) return;
     if (!v2 && rejected && (previousAttempt || recoveredKey)) {
       // This rejection says nothing about an earlier request with the same
@@ -1037,9 +1039,11 @@ async function submit() {
               </div>
             </div>
             <h2 v-if="!v2 && !usePrepaid" class="checkout-v1-voucher-title"><Ticket :size="18" aria-hidden="true"/> Voucher</h2>
-            <p v-if="usePrepaid" class="purchase-note" role="status">{{ v2 ? 'Đang dùng thẻ Gift. Bỏ chọn thẻ để dùng voucher.' : 'Đang dùng thẻ Gift. Chọn COD & voucher để dùng mã. Chỉ áp dụng cho món DOP Mart; phần thiếu trả COD.' }}</p>
+            <p v-if="!showGiftChoice && prepaidOffer && prepaidOffer.balance>0 && !prepaidOffer.eligible" class="purchase-note">Số dư Gift còn nhưng giỏ chưa có món đủ điều kiện sử dụng.</p>
+            <p v-if="usePrepaid && serverQuote && !appliedPrepaid" class="checkout25-error" role="alert">Không có số dư Gift phù hợp. Chọn COD &amp; voucher để tiếp tục.</p>
+            <p v-else-if="usePrepaid" class="purchase-note" role="status">{{ v2 ? 'Đang dùng thẻ Gift. Bỏ chọn thẻ để dùng voucher.' : 'Đang dùng thẻ Gift. Chọn COD & voucher để dùng mã. Chỉ áp dụng cho món DOP Mart đủ điều kiện; thẻ mua ưu đãi không dùng cho combo/món đang giảm. Phần thiếu trả COD.' }}</p>
             <template v-else>
-            <p v-if="acceptsDopVoucher" class="purchase-note">Voucher chỉ tính trên món lẻ nguyên giá DOP Mart. <template v-if="serverQuote?.voucherEligibleSubtotal !== undefined">Giá trị hợp lệ: {{ formatMoney(serverQuote.voucherEligibleSubtotal) }}.</template></p>
+            <p v-if="acceptsDopVoucher" class="purchase-note">Mỗi bên bán dùng tối đa một mã riêng. Voucher DOP chỉ tính món lẻ nguyên giá DOP Mart. <template v-if="serverQuote?.voucherEligibleSubtotal !== undefined">Giá trị hợp lệ: {{ formatMoney(serverQuote.voucherEligibleSubtotal) }}.</template></p>
             <p v-if="v3 && hasPartner" class="purchase-note market-voucher-help">Mỗi voucher chỉ áp dụng cho món của bên phát hành.</p>
             <div v-if="acceptsDopVoucher && savedCodes.length" class="checkout210-saved">
               <p>Mã bạn đã lưu</p>
@@ -1104,7 +1108,12 @@ async function submit() {
                 Xóa mã
               </button>
             </div>
-            <p v-if="acceptsDopVoucher && voucherMode === 'auto' && serverQuote && !appliedCode" class="checkout25-voucher-status">Chưa có mã phù hợp cho đơn này.</p>
+            <p v-if="acceptsDopVoucher && voucherMode === 'auto' && serverQuote && !appliedCode" class="checkout25-voucher-status">{{ serverQuote.voucherRecommendation ? "Có mã giới hạn lượt, hãy chọn nếu muốn dùng." : "Chưa có mã phù hợp cho đơn này." }}</p>
+            <div v-if="!usePrepaid && voucherMode==='auto' && serverQuote?.voucherRecommendation?.requiresConfirmation && serverQuote.voucherRecommendation.code!==appliedCode && serverQuote.voucherRecommendation.total<serverQuote.total"
+              class="checkout25-voucher-status">
+              <span>{{ serverQuote.voucherRecommendation.code }} · giảm {{ formatMoney(serverQuote.voucherRecommendation.discount) }} · giới hạn lượt</span>
+              <button type="button" class="purchase-text-link" :disabled="quoteBusy||submitting" @click="useSaved(serverQuote!.voucherRecommendation!.code)">Dùng mã này</button>
+            </div>
             <button v-if="acceptsDopVoucher && voucherMode !== 'auto'" class="purchase-text-link" type="button"
               :disabled="quoteBusy || submitting || reviewRequired" @click="restoreAutomaticVoucher">Tự động chọn mã tốt nhất</button>
             <div v-for="seller in voucherSellers" :key="seller.storeId!" class="market-seller-voucher-slot">
@@ -1116,6 +1125,9 @@ async function submit() {
                   autocapitalize="characters" :disabled="quoteBusy || submitting" @keydown.enter="applySellerVouchers"
                 />
               </div>
+              <small v-if="!v2 && !v3 && serverQuote?.sellerOrders?.some(part=>part.partnerStoreId===seller.storeId && part.voucherEligibleSubtotal!==undefined)" class="purchase-note">
+                Món lẻ nguyên giá tại quầy: {{formatMoney(serverQuote!.sellerOrders!.find(part=>part.partnerStoreId===seller.storeId)!.voucherEligibleSubtotal!)}}.
+              </small>
               <small v-if="serverQuote?.sellerOrders?.some(part => part.partnerStoreId === seller.storeId && part.voucherCode && part.discount > 0)"
                 class="checkout25-voucher-status" role="status">Đã áp dụng</small>
             </div>

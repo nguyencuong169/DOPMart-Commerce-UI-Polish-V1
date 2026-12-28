@@ -6,21 +6,28 @@ export function hasPrepaidVoucherConflict(body: {usePrepaid?: unknown; code?: un
 }
 
 /** Pure allocation for closed-loop DOP merchandise credit. Money is in whole đồng. */
-export function planPrepaid(cards: readonly {id:string; balance:number}[], eligible:number, enabled:boolean) {
+export function planPrepaid(cards: readonly {id:string; balance:number; fullPriceOnly?:boolean}[], eligible:number, enabled:boolean, fullPriceEligible=eligible) {
   const balance=cards.reduce((total,card)=>total+card.balance,0);
-  let needed=enabled?Math.min(balance,eligible):0;
-  const applied=needed;
+  // Unrestricted cards can pay any DOP merchandise. Restricted cards
+  // share the full-price allowance, even across multiple cards.
+  let needed=enabled?eligible:0, fullPriceRemaining=Math.min(eligible,fullPriceEligible);
+  let applied=0;
   const debits:{cardId:string;previousBalance:number;amount:number}[]=[];
   // Caller supplies oldest first; no expiry or cash-out in the initial scope.
   for(const card of cards){
     if(needed<=0)break;
-    const amount=Math.min(card.balance,needed);
+    const amount=Math.min(card.balance,needed,card.fullPriceOnly?fullPriceRemaining:needed);
     if(amount>0){
       debits.push({cardId:card.id,previousBalance:card.balance,amount});
       needed-=amount;
+      applied+=amount;
+      // Allocate unrestricted credit to non-eligible merchandise first.
+      fullPriceRemaining=card.fullPriceOnly?fullPriceRemaining-amount:Math.min(fullPriceRemaining,needed);
     }
   }
-  return {balance,eligible,applied,remaining:balance-applied,debits};
+  const restricted=cards.filter(c=>c.fullPriceOnly).reduce((n,c)=>n+c.balance,0);
+  const payableScope=restricted>0 ? Math.min(eligible,balance-restricted+fullPriceEligible) : eligible;
+  return {balance,eligible:payableScope,applied,remaining:balance-applied,debits};
 }
 
 export function prepaidOrderAmounts(order:{

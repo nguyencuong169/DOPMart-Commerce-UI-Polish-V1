@@ -219,6 +219,7 @@ model PartnerVoucher {
   value Int
   minimum Int @default(0)
   quantityLimit Int @default(0)
+  accountLimit Int @default(1)
   active Boolean @default(false)
   startsAt DateTime?
   endsAt DateTime?
@@ -232,6 +233,7 @@ model Promotion {
   value Int
   minimum Int @default(0)
   quantityLimit Int @default(0)
+  accountLimit Int @default(1)
   active Boolean @default(false)
   startsAt DateTime?
   endsAt DateTime?
@@ -686,6 +688,7 @@ model PrepaidPurchase {
 }
 
 model PrepaidCard {
+  fullPriceOnly Boolean @default(false)
   linkIssuedAt DateTime?
   revision Int @default(0)
   suspended Boolean @default(false)

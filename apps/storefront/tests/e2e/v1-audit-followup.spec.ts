@@ -128,12 +128,18 @@ test('V1 wallet prevents selecting expired codes and keeps valid codes usable', 
     json: [{promotionCode: 'OLD'}, {promotionCode: 'OK'}],
   }));
   await page.route('**/api/commerce/voucher-catalog', route => route.fulfill({
-    json: {offers: [{code: 'OLD', status: 'expired'}, {code: 'OK', status: 'available'}]},
+    json: {offers: [{code: 'OLD', status: 'expired'}, {code: 'OK', status: 'available'}, {code:'USED',status:'used',ownUses:1,saved:false}]},
   }));
   await page.goto('/account?tab=vouchers&ui=v1');
+  await expect(page.getByRole('button', {name: 'Chọn mã OK'})).toBeEnabled();
+  await page.getByRole('button',{name:'Hết hiệu lực (1)'}).click();
   const expired = page.locator('.customer212-voucher').filter({hasText: 'OLD'});
   await expect(expired).toContainText('Đã hết hạn');
   await expect(expired.getByRole('button', {name: /Chọn mã/})).toHaveCount(0);
+  await page.getByRole('button',{name:'Đã dùng (1)'}).click();
+  await expect(page.locator('.customer212-voucher').filter({hasText:'USED'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Chọn mã USED'})).toHaveCount(0);
+  await page.getByRole('button',{name:'Khả dụng (1)'}).click();
   await expect(page.getByRole('button', {name: 'Chọn mã OK'})).toBeEnabled();
 });
 

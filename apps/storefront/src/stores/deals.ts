@@ -5,7 +5,7 @@ import { normalizeVoucher, voucherStatus, type VoucherStatus } from '../utils/sa
 import * as customer from '../services/customer';
 
 export { products, loading, error, loadProducts };
-type WalletOffer = { code: string; status: VoucherStatus; endsAt: string | null; dailyLimitResetsAt?:string };
+type WalletOffer = { code: string; status: VoucherStatus; endsAt: string | null; dailyLimitResetsAt?:string; ownUses?:number|null; saved?:boolean };
 const verifiesWallet = __STOREFRONT_DESIGN__ !== 'v2';
 export const dealsState = reactive({
   category: 'all',
@@ -14,6 +14,7 @@ export const dealsState = reactive({
   walletLoading: false,
   walletError: '',
   walletBusy: false,
+  mutationError: '',
 });
 
 // Saved codes keep their order. The account catalog supplies availability, never the final quote.
@@ -35,6 +36,17 @@ export function voucherIssue(code: string) {
 }
 export const usableSavedCodes = computed(() => dealsState.saved.filter(code => !voucherIssue(code)));
 
+export const walletCodes = computed(() => {
+  const codes=[...new Set([...dealsState.saved,...[...dealsState.offers.values()].filter(o=>(o.ownUses??0)>0).map(o=>o.code)])];
+  const groups={available:[] as string[],used:[] as string[],expired:[] as string[]};
+  for(const code of codes){
+    const offer=dealsState.offers.get(code), issue=voucherIssue(code);
+    if(issue===voucherStatus.used || (!dealsState.saved.includes(code)&&(offer?.ownUses??0)>0))groups.used.push(code);
+    else if(issue && issue!==voucherStatus['daily-limit'])groups.expired.push(code);
+    else groups.available.push(code);
+  }
+  return groups;
+});
 let sessionEpoch = 0;
 let requestSequence = 0;
 
@@ -46,7 +58,7 @@ export async function loadSavedVouchers() {
   dealsState.walletError = '';
   try {
     const rows = await customer.request<{ promotionCode: string }[]>('/commerce/saved-vouchers');
-    const catalog = verifiesWallet && rows.length
+    const catalog = verifiesWallet && (__STOREFRONT_DESIGN__ === "v1" || rows.length)
       ? await customer.request<{offers: WalletOffer[]}>('/commerce/voucher-catalog')
       : { offers: [] };
     if (epoch === sessionEpoch && sequence === requestSequence) {
@@ -74,6 +86,7 @@ watch(customer.connected, connected => {
   dealsState.walletLoading = false;
   dealsState.walletBusy = false;
   dealsState.walletError = '';
+  dealsState.mutationError = '';
   if (connected) void loadSavedVouchers();
 }, { immediate: true, flush: 'sync' });
 
@@ -82,16 +95,18 @@ async function mutateSavedVoucher(raw: string, method: 'PUT' | 'DELETE') {
   if (!customer.connected.value || dealsState.walletBusy || !code || code.length > 50) return false;
   const epoch = sessionEpoch;
   dealsState.walletBusy = true;
+  dealsState.mutationError = '';
   try {
     await customer.request('/commerce/saved-vouchers/' + encodeURIComponent(code), method);
     if (epoch !== sessionEpoch) return false;
     dealsState.saved = method === 'DELETE'
       ? dealsState.saved.filter(value => value !== code)
-      : [code, ...dealsState.saved.filter(value => value !== code)].slice(0, 30);
+      : [code, ...dealsState.saved.filter(value => value !== code)];
     await loadSavedVouchers();
     return epoch === sessionEpoch;
   } catch (error) {
     const status = (error as {status?: number})?.status;
+    if(epoch===sessionEpoch)dealsState.mutationError=(error as {customerMessage?:string})?.customerMessage??"";
     // A timeout or dropped response can occur after the idempotent write committed.
     // Re-read the wallet, never automatically replay the mutation.
     if (__STOREFRONT_DESIGN__ === 'v1' && epoch === sessionEpoch && customer.connected.value &&

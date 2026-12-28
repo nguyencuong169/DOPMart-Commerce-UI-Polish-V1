@@ -33,3 +33,19 @@ test('Gift excludes DOP, auto and any seller voucher regardless of available bal
   for(const empty of [undefined,{}, {autoVoucher:false,code:'',sellerVoucherCodes:{}},{sellerVoucherCodes:{shop:''}}])
     assert.equal(hasPrepaidVoucherConflict({usePrepaid:true,...empty}),false);
 });
+
+test('discount-purchased cards share full-price scope; old cards cover the noneligible remainder without double allocation',()=>{
+ const restricted={id:'restricted',balance:200000,fullPriceOnly:true};
+ const old={id:'legacy',balance:40000};
+ assert.equal(planPrepaid([restricted],53400,true,0).applied,0);
+ assert.equal(planPrepaid([restricted],100000,true,30000).applied,30000);
+ for(const cards of [[restricted,old],[old,restricted]]){
+  const plan=planPrepaid(cards,100000,true,30000);
+  assert.equal(plan.applied,70000);
+  assert.equal(plan.eligible,70000);
+  assert.equal(plan.debits.find(d=>d.cardId==='restricted').amount,30000);
+ }
+ assert.equal(planPrepaid([{...restricted,balance:1000}],100000,true,30000).eligible,30000);
+ assert.equal(planPrepaid([restricted,{...restricted,id:'second'}],100000,true,30000).applied,30000);
+ assert.equal(planPrepaid([old],53400,true,0).applied,40000);
+});

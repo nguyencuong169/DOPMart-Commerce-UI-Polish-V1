@@ -297,11 +297,11 @@ WITH seed AS (
   {"id":"ci-prod-opening-nhai-moi-mieng-sku-22331","comboId":"prod-opening-nhai-moi-mieng","productId":"sku-22331","qty":1,"discountPct":null}
 ],
 "promotions":[
-  {"id":"prod-opening-voucher5","code":"KHAITRUONG5","kind":"percent","value":5,"minimum":30000,"quantityLimit":10,"active":false,"startsAt":null,"endsAt":null,"dailyAccountGroup":null},
-  {"id":"prod-opening-voucher3k","code":"KHAITRUONG3K","kind":"fixed","value":3000,"minimum":60000,"quantityLimit":5,"active":false,"startsAt":null,"endsAt":null,"dailyAccountGroup":null},
-  {"id":"prod-opening-khachmoi39","code":"KHACHMOI39","kind":"fixed","value":4000,"minimum":39000,"quantityLimit":0,"active":false,"startsAt":null,"endsAt":null,"dailyAccountGroup":"dop-opening-3day"},
-  {"id":"prod-opening-khachiu69","code":"KHACHIU69","kind":"fixed","value":9000,"minimum":69000,"quantityLimit":0,"active":false,"startsAt":null,"endsAt":null,"dailyAccountGroup":"dop-opening-3day"},
-  {"id":"prod-opening-thuongde99","code":"THUONGDE99","kind":"fixed","value":14000,"minimum":99000,"quantityLimit":0,"active":false,"startsAt":null,"endsAt":null,"dailyAccountGroup":"dop-opening-3day"}
+  {"id":"prod-opening-voucher5","code":"KHAITRUONG5","kind":"percent","value":5,"minimum":30000,"quantityLimit":10,"active":false,"startsAt":null,"endsAt":null,"dailyAccountGroup":null,"accountLimit":1},
+  {"id":"prod-opening-voucher3k","code":"KHAITRUONG3K","kind":"fixed","value":3000,"minimum":60000,"quantityLimit":5,"active":false,"startsAt":null,"endsAt":null,"dailyAccountGroup":null,"accountLimit":1},
+  {"id":"prod-opening-khachmoi39","code":"KHACHMOI39","kind":"fixed","value":4000,"minimum":39000,"quantityLimit":0,"active":false,"startsAt":null,"endsAt":null,"dailyAccountGroup":"dop-opening-3day","accountLimit":0},
+  {"id":"prod-opening-khachiu69","code":"KHACHIU69","kind":"fixed","value":9000,"minimum":69000,"quantityLimit":0,"active":false,"startsAt":null,"endsAt":null,"dailyAccountGroup":"dop-opening-3day","accountLimit":0},
+  {"id":"prod-opening-thuongde99","code":"THUONGDE99","kind":"fixed","value":14000,"minimum":99000,"quantityLimit":0,"active":false,"startsAt":null,"endsAt":null,"dailyAccountGroup":"dop-opening-3day","accountLimit":0}
 ]}
 $opening_offers$::jsonb AS data
 ), offers AS (
@@ -345,10 +345,10 @@ $opening_offers$::jsonb AS data
   FROM components c JOIN inserted i ON i.id = c."comboId"
   RETURNING id
 ), inserted_promotions AS (
-  INSERT INTO "Promotion" (id, code, kind, value, minimum, "quantityLimit", active, "startsAt", "endsAt", "dailyAccountGroup")
+  INSERT INTO "Promotion" (id, code, kind, value, minimum, "quantityLimit", active, "startsAt", "endsAt", "dailyAccountGroup", "accountLimit")
   SELECT v.* FROM seed, jsonb_to_recordset(data->'promotions') AS v(
     id text, code text, kind text, value integer, minimum integer, "quantityLimit" integer,
-    active boolean, "startsAt" timestamp, "endsAt" timestamp, "dailyAccountGroup" text)
+    active boolean, "startsAt" timestamp, "endsAt" timestamp, "dailyAccountGroup" text, "accountLimit" integer)
   WHERE NOT EXISTS (SELECT 1 FROM "AuditLog" a WHERE a.id = 'audit-opening-seed-' || v.id
     OR a.action IN ('OPENING_OFFER_SEEDED:' || v.id, 'PROMOTION:' || v.code))
     AND NOT EXISTS (SELECT 1 FROM "Order" o WHERE o."promotionCode" = v.code)

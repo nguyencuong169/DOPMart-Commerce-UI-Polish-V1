@@ -560,6 +560,7 @@ async function previewQuote(){
     const payload = {
       code: acceptsDopVoucher.value && voucherMode.value === "manual" ? voucher.value.trim() || undefined : undefined,
       autoVoucher: acceptsDopVoucher.value && voucherMode.value === "auto",
+      includeVoucherRecommendation: v1Review.value && voucherMode.value === "auto",
       ...(Object.keys(sellerVoucherCodes).length ? {sellerVoucherCodes} : {}),
     };
     const result = await customer.request<Quote>("/commerce/group-orders/"+groupId+"/quote","POST",payload);
@@ -583,6 +584,11 @@ async function previewQuote(){
   finally{busy.value=false;}
   if(reviewInline.value&&quote.value)await nextTick(()=>reviewHeading.value?.focus());
   else if(reviewInline.value&&failure.value)await nextTick(()=>document.querySelector<HTMLElement>(".gs-delivery-error")?.focus());
+}
+async function acceptLimitedVoucher(code:string){
+  quote.value=null;
+  voucher.value=code; voucherMode.value="manual";
+  await previewQuote();
 }
 async function checkout(){
   if(!group.value?.isOwner||group.value.status!=="LOCKED"||!quote.value||busy.value||group.value.checkoutInProgress||!synchronized.value)return;
@@ -866,7 +872,7 @@ onUnmounted(()=>{disposed=true;reviewListObserver?.disconnect();stopStream();set
               <details v-if="acceptsDopVoucher || voucherGroups.length" class="gs-compact-summary gs-checkout-wide">
                 <summary>{{ quote && voucher ? "Mã ưu đãi · "+voucher : "Mã ưu đãi" }}</summary>
                 <p v-if="hasPartnerSale" class="gs-muted">Mỗi mã chỉ áp dụng cho món của bên phát hành.</p>
-                <p v-if="acceptsDopVoucher" class="purchase-note">Voucher DOP chỉ tính món lẻ nguyên giá.</p>
+                <p v-if="acceptsDopVoucher" class="purchase-note">Voucher DOP chỉ tính món lẻ nguyên giá. <template v-if="quote?.voucherEligibleSubtotal!==undefined">Giá trị hợp lệ: {{formatMoney(quote.voucherEligibleSubtotal)}}.</template></p>
                 <label v-if="acceptsDopVoucher">{{ hasPartnerSale ? 'Voucher DOP Mart' : 'Mã ưu đãi' }}<input v-model="voucher" @input="editVoucher" :readonly="!!quote" class="gs-input" maxlength="50" placeholder="Không bắt buộc"/></label>
                 <div v-if="acceptsDopVoucher" class="gs-muted">
                   <span v-if="voucherMode==='auto'">{{ quote && voucher ? 'Tự động áp dụng '+voucher : quote ? 'Chưa có mã phù hợp' : 'Tự động chọn mã tốt nhất khi kiểm tra' }}</span>
@@ -898,7 +904,7 @@ onUnmounted(()=>{disposed=true;reviewListObserver?.disconnect();stopStream();set
               <details v-if="acceptsDopVoucher || voucherGroups.length" class="gs-compact-summary">
                 <summary>{{ quote && voucher ? "Mã ưu đãi · "+voucher : "Mã ưu đãi" }}</summary>
                 <p v-if="hasPartnerSale" class="gs-muted">Mỗi mã chỉ áp dụng cho món của bên phát hành.</p>
-                <p v-if="acceptsDopVoucher" class="purchase-note">Voucher DOP chỉ tính món lẻ nguyên giá.</p>
+                <p v-if="acceptsDopVoucher" class="purchase-note">Voucher DOP chỉ tính món lẻ nguyên giá. <template v-if="quote?.voucherEligibleSubtotal!==undefined">Giá trị hợp lệ: {{formatMoney(quote.voucherEligibleSubtotal)}}.</template></p>
                 <label v-if="acceptsDopVoucher">{{ hasPartnerSale ? 'Voucher DOP Mart' : 'Mã ưu đãi' }}<input v-model="voucher" @input="editVoucher" class="gs-input" maxlength="50" placeholder="Không bắt buộc"/></label>
                 <div v-if="acceptsDopVoucher" class="gs-muted">
                   <span v-if="voucherMode==='auto'">{{ quote && voucher ? 'Tự động áp dụng '+voucher : quote ? 'Chưa có mã phù hợp' : 'Tự động chọn mã tốt nhất khi kiểm tra' }}</span>
@@ -1056,6 +1062,10 @@ onUnmounted(()=>{disposed=true;reviewListObserver?.disconnect();stopStream();set
           <div class="gs-room-summary-value">
             <span>{{stage==='order'?(recordedSellerCancellation?'Tổng lúc đặt':'Tổng đơn nhóm'):quote?'Tổng thanh toán (COD)':'Tạm tính cả nhóm'}}</span>
             <strong>{{formatMoney(group.order?.total??quote?.total??groupTotal)}}</strong>
+            <div v-if="v1Review&&quote?.voucherRecommendation?.requiresConfirmation&&quote.voucherRecommendation.code!==voucher&&quote.voucherRecommendation.total<quote.total&&voucherMode==='auto'" class="gs-muted">
+              {{quote.voucherRecommendation.code}} · giảm {{formatMoney(quote.voucherRecommendation.discount)}} · giới hạn lượt
+              <button type="button" class="gs-link" :disabled="busy" @click="acceptLimitedVoucher(quote!.voucherRecommendation!.code)">Dùng mã này</button>
+            </div>
             <small v-if="quote&&stage==='payment'&&quote.discount">{{ voucher ? (voucherMode==='auto' ? "Tự động áp " : "Đã áp ")+voucher+" · " : "Đã trừ ưu đãi " }}{{formatMoney(quote.discount)}}</small>
           </div>
           <p v-if="stageRoom&&group.isOwner">Chờ {{group.members.length-readyCount}} thành viên chốt để thanh toán.</p>

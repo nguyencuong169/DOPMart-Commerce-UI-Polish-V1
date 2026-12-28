@@ -55,6 +55,9 @@ const dailyVoucherObjects=[
   'Promotion.column.dailyAccountGroup','Promotion.constraint.Promotion_daily_account_group_check',
   'Order.column.promotionDailyAccountGroup','Order.index.Order_daily_account_usage_idx',
 ];
+const voucherAccountObjects=['Promotion.column.accountLimit','Promotion.constraint.Promotion_accountLimit_nonnegative',
+  'PartnerVoucher.column.accountLimit','PartnerVoucher.constraint.PartnerVoucher_accountLimit_nonnegative'];
+const giftScope='PrepaidCard.column.fullPriceOnly';
 const isCostAdjustment = (k: string) => k.startsWith('OrderCostAdjustment.');
 const isCard = (k: string) =>
   k.startsWith('Prepaid') ||
@@ -87,6 +90,8 @@ export async function inspectSchema(db: Client, indexSql: string): Promise<Shape
     throw new Error('OrderCostAdjustment không phải bảng đúng cấu trúc; dừng đồng bộ.');
   const allowed = new Set([...bounds, allocation, ...indexes]);
   if (dailyVoucherObjects.every(k=>!actual.has(k))) dailyVoucherObjects.forEach(k=>allowed.add(k));
+  if(voucherAccountObjects.every(k=>!actual.has(k)))voucherAccountObjects.forEach(k=>allowed.add(k));
+  if(!actual.has(giftScope))allowed.add(giftScope);
   if (costAbsent) keys.filter(isCostAdjustment).forEach((k) => allowed.add(k));
   if (absent) keys.filter(isCard).forEach((k) => allowed.add(k));
   if (legacy) lifecycle.forEach((k) => allowed.add(k));
@@ -105,6 +110,16 @@ export async function inspectSchema(db: Client, indexSql: string): Promise<Shape
 // Only definitions from the pinned contract are executable, never live metadata.
 export async function migrate(db: Client, shape: Shape, cardSql: string, costAdjustmentSql: string) {
   if (shape.costAdjustments === 'absent') await db.query(costAdjustmentSql);
+  // Preserve terms of old codes (0 = reusable); new codes default to one use.
+  for(const table of ['Promotion','PartnerVoucher']){
+    if(!shape.missing.includes(table+'.column.accountLimit'))continue;
+    await db.query(`ALTER TABLE public."${table}" ADD COLUMN "accountLimit" INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE public."${table}" ALTER COLUMN "accountLimit" SET DEFAULT 1;
+      ALTER TABLE public."${table}" ADD CONSTRAINT "${table}_accountLimit_nonnegative" CHECK ("accountLimit" >= 0)`);
+  }
+  // Already issued Gift cards retain their original terms.
+  if(shape.cards!=='absent'&&shape.missing.includes(giftScope))
+    await db.query('ALTER TABLE public."PrepaidCard" ADD COLUMN "fullPriceOnly" BOOLEAN NOT NULL DEFAULT FALSE');
   // A wholly absent daily voucher policy is the only supported legacy state.
   // Existing order/promotion history receives nullable snapshots, never guessed retroactively.
   for (const key of dailyVoucherObjects) {

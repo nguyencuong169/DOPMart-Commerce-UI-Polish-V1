@@ -31,7 +31,7 @@ export function sellerProductStatus(row: Product): SellerProductStatus {
 }
 export type SellerVoucher = {
   id: string; code: string; kind: 'fixed' | 'percent'; value: number; minimum: number;
-  quantityLimit: number; usedCount?: number; startsAt?: string | null; endsAt?: string | null; active: boolean;
+  quantityLimit: number; accountLimit?:number; usedCount?: number; startsAt?: string | null; endsAt?: string | null; active: boolean;
 };
 type Voucher = SellerVoucher;
 type SellerData = { store: Shop | null; products?: Product[]; vouchers?: Voucher[] };
@@ -79,7 +79,7 @@ function blankProduct(): Product {
   return { id:'', name:'', category:'', unit:'', price:0, desc:'', brand:'', imagePath:'', active:false, units:[] };
 }
 function blankVoucher(): Voucher {
-  return { id:'', code:'', kind:'fixed', value:0, minimum:0, quantityLimit:0, active:false, startsAt:'', endsAt:'' };
+  return { id:'', code:'', kind:'fixed', value:0, minimum:0, quantityLimit:0, accountLimit:1, active:false, startsAt:'', endsAt:'' };
 }
 export function useSellerConsole(request: SellerRequest, expire?: () => void, linkedOrder?: () => unknown, onProductCover?: (id:string,path:string)=>void) {
   const data = ref<SellerData | null>(null), categories = ref<Category[]>([]), orders = ref<SellerPart[]>([]);
@@ -585,13 +585,13 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
   }
   function saveVoucher() {
     const row = voucherDraft.value; if (!row) return;
-    const { id, code, kind, value, minimum, quantityLimit, active } = row;
+    const { id, code, kind, value, minimum, quantityLimit, accountLimit, active } = row;
     const startsAt=readSchedule('startsAt',row), endsAt=readSchedule('endsAt',row);
     if(startsAt && endsAt && Date.parse(startsAt) >= Date.parse(endsAt)) {
       error.value = 'Thời điểm kết thúc phải sau thời điểm bắt đầu.'; return;
     }
     return mutate('/seller/vouchers'+(id?'/'+encodeURIComponent(id):''),id?'PATCH':'POST',
-      { ...(id?{}:{code}), kind,value,minimum,quantityLimit,active,startsAt,endsAt },
+      { ...(id?{}:{code}), kind,value,minimum,quantityLimit,accountLimit,active,startsAt,endsAt },
       id?'Đã lưu voucher.':'Đã tạo voucher.',clearDrafts);
   }
   function confirmAction(order: SellerPart, status: string) {

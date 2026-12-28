@@ -7,7 +7,7 @@ export type PrepaidPurchase = Omit<PrepaidPlan, 'active'> & {
   createdAt: string; confirmedAt?: string | null; claimed: boolean; claimCode?: string;
 };
 export type PrepaidCard = {
-  id: string; purchaseId: string; name: string; faceValue: number; balance: number;
+  id: string; purchaseId: string; name: string; faceValue: number; balance: number; fullPriceOnly?:boolean;
   status: 'UNCLAIMED' | 'ACTIVE' | 'USED' | 'SUSPENDED' | 'REVERSED'; createdAt: string; claimedAt?: string | null;
 };
 export type PrepaidEntry = {

@@ -570,7 +570,7 @@ type OpeningCombo = {
 };
 type OpeningItem = {id:string; comboId:string; productId:string; qty:number; discountPct:number|null};
 type OpeningPromotion = {id:string; code:string; kind:'fixed'|'percent'; value:number; minimum:number;
-  quantityLimit:number; active:false; startsAt:null; endsAt:null; dailyAccountGroup:string|null};
+  quantityLimit:number; active:false; startsAt:null; endsAt:null; dailyAccountGroup:string|null; accountLimit:number};
 type OpeningAudit = {id:string; staffId:null; action:string};
 type OpeningSeeds = {combos:OpeningCombo[];items:OpeningItem[];promotions:OpeningPromotion[]};
 type OpeningPlan = OpeningSeeds & {audits:OpeningAudit[];skipped:string[]};
@@ -597,9 +597,10 @@ function openingManifest(dml:string): OpeningSeeds {
         !id(c.id)||!code(c.code)||typeof c.name!=='string'||!c.name.trim()||(c.desc!==null&&typeof c.desc!=='string')||
         c.status!=='paused'||c.isActive!==true||c.quantitySold!==0||c.startDate!==null||c.endDate!==null||c.dailyHours!==null||
         !smallInt(c.quantityLimit,1,100000000)||!smallInt(c.comboPrice,1,2147483647)||!smallInt(c.discountPct,0,100))||
-      promotions.some(p=>!keys(p,['id','code','kind','value','minimum','quantityLimit','active','startsAt','endsAt','dailyAccountGroup'])||
+      promotions.some(p=>!keys(p,['id','code','kind','value','minimum','quantityLimit','active','startsAt','endsAt','dailyAccountGroup','accountLimit'])||
         !id(p.id)||!code(p.code)||!['fixed','percent'].includes(p.kind)||p.active!==false||
         p.startsAt!==null||p.endsAt!==null||!smallInt(p.value,1,p.kind==='percent'?100:100000000)||
+        p.accountLimit!==(p.dailyAccountGroup?0:1)||
         (p.dailyAccountGroup!==null&&!/^[a-z0-9-]{1,80}$/.test(p.dailyAccountGroup))||
         !smallInt(p.minimum,0,100000000)||!smallInt(p.quantityLimit,p.dailyAccountGroup===null?1:0,100000000))||
       items.some(i=>!keys(i,['id','comboId','productId','qty','discountPct'])||
@@ -701,16 +702,17 @@ async function planOpeningActivation(db:Client,seeds:OpeningSeeds,drafts:Opening
   for(const promotion of seeds.promotions) {
     if(activated(promotion.id)) continue;
     const fresh=drafts.promotions.find(p=>p.id===promotion.id);
-    const existing=(await db.query(`SELECT jsonb_build_object('dailyAccountGroup',null)||to_jsonb(t) AS row
+    const existing=(await db.query(`SELECT jsonb_build_object('dailyAccountGroup',null,'accountLimit',0)||to_jsonb(t) AS row
       FROM public."Promotion" t WHERE id=$1`,[promotion.id])).rows[0]?.row;
-    if(!fresh&&(!seeded(promotion.id)||history.some(r=>r.action==='PROMOTION:'+promotion.code)||!isDeepStrictEqual(existing,promotion))) {
+    if(!fresh&&(!seeded(promotion.id)||history.some(r=>r.action==='PROMOTION:'+promotion.code)||!isDeepStrictEqual(existing,promotion)&&!isDeepStrictEqual(existing,{...promotion,accountLimit:0}))) {
       result.skipped.push(promotion.code+' (không có bản nháp gốc hoặc đã chỉnh sửa; giữ nguyên)');continue;
     }
     if((await db.query('SELECT 1 FROM public."Order" WHERE upper("promotionCode")=$1 LIMIT 1',[promotion.code])).rowCount) {
       result.skipped.push(promotion.code+' (đã được sử dụng; giữ nguyên)');continue;
     }
-    result.rows.push({table:'Promotion',id:promotion.id,code:promotion.code,before:promotion,
-      after:{...promotion,active:true,startsAt:start,endsAt:end,quantityLimit:promotion.dailyAccountGroup?dailyQuota:promotion.quantityLimit},
+    const terms=fresh??existing??promotion;
+    result.rows.push({table:'Promotion',id:promotion.id,code:promotion.code,before:terms,
+      after:{...terms,active:true,startsAt:start,endsAt:end,quantityLimit:promotion.dailyAccountGroup?dailyQuota:promotion.quantityLimit},
       audit:activationAudit(promotion.id),newlyCreated:!!fresh});
   }
   return result;
@@ -771,6 +773,8 @@ async function planSync(db: Client, indexSql: string, oid: string, seeds:Opening
   if (shape.cards === 'legacy') steps.push('Nâng vòng đời thẻ cũ, tính lại hạn yêu cầu chờ và mốc link chưa nhận');
   if (shape.cards === 'absent') steps.push('Thêm các bảng thẻ và Order.prepaidAmount=0');
   if (shape.missing.includes('Promotion.column.dailyAccountGroup')) steps.push('Thêm chính sách voucher theo tài khoản/ngày và snapshot đơn hàng');
+  if(shape.missing.includes('Promotion.column.accountLimit'))steps.push('Thêm giới hạn voucher theo tài khoản (giữ điều kiện mã cũ)');
+  if(shape.cards!=='absent'&&shape.missing.includes('PrepaidCard.column.fullPriceOnly'))steps.push('Lưu phạm vi áp dụng của thẻ Gift, giữ quyền lợi thẻ cũ');
   if (shape.costAdjustments === 'absent') steps.push('Thêm bảng OrderCostAdjustment và các ràng buộc/index giá vốn; không backfill đơn cũ');
   const addedIndexes = shape.missing.filter(
     (k) => k.includes('.index.') && indexSql.includes('"' + k.split('.')[2] + '"'),
@@ -1017,7 +1021,7 @@ async function syncExistingProduction(db: Client, ddl: string, dml: string, targ
   const seeds=openingManifest(dml);
   additiveColumnSql(ddl);
   const cardDdl = block(ddl,'PREPAID_CARD_ADDITIVE_DDL',
-    'cf1ed1989d8cd753d0450f4f5776f780da90696ecd79d1aee2957f6f76ee02ef');
+    '60883d670e81f91a1f00f811bfcae9d8aaf12a55bd67f8b6d1d7f099656a9195');
   const costAdjustmentDdl = block(ddl,'ORDER_COST_ADJUSTMENT_DDL',
     'cf5a9b856ec179d1de8ede3c86d7848e23980c29ab7e5cf5cad314a5bd7b5c8b');
   const planDml = block(dml,'PREPAID_CARD_PRODUCTION_DML',

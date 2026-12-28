@@ -87,10 +87,11 @@ export function quote(subtotal:number,p:{kind:string;value:number;minimum:number
 export function dopVoucherEligibleSubtotal(
  lines: readonly ReviewLine[],
  products: ReadonlyMap<string,{partnerStoreId:string|null;oldPrice:number|null;units:readonly {id:string;oldPrice:number|null}[]}>,
+ sellerId:string|null=null,
 ) {
  return lines.reduce((sum,line)=>{
   const product=products.get(line.productId);
-  if(!product||product.partnerStoreId||line.sourceComboId)return sum;
+  if(!product||product.partnerStoreId!==sellerId||line.sourceComboId)return sum;
   const unit=line.unitId ? product.units.find(u=>u.id===line.unitId) : undefined;
   if(line.unitId&&!unit)return sum;
   const oldPrice=unit ? unit.oldPrice : product.oldPrice;

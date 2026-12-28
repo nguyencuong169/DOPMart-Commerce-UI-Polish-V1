@@ -431,31 +431,31 @@ ON CONFLICT ("comboId", "productId") DO UPDATE SET
 
 -- Demo vouchers: active discounts plus quota, expired, upcoming and paused scenarios.
 INSERT INTO "Promotion" (
-  "id", "code", "kind", "value", "minimum", "quantityLimit", "active", "startsAt", "endsAt"
+  "id", "code", "kind", "value", "minimum", "quantityLimit", "active", "startsAt", "endsAt", "accountLimit"
 ) VALUES
   -- Giảm % không giới hạn lượt
-  ('promo-demo-dop10',     'DOP10',     'percent', 10,     50000,  0,  true, CURRENT_TIMESTAMP - INTERVAL '1 day', CURRENT_TIMESTAMP + INTERVAL '30 days'),
+  ('promo-demo-dop10',     'DOP10',     'percent', 10,     50000,  0,  true, CURRENT_TIMESTAMP - INTERVAL '1 day', CURRENT_TIMESTAMP + INTERVAL '30 days', 0),
   -- Giảm % có giới hạn 50 lượt cho đơn văn phòng
-  ('promo-demo-office12',  'OFFICE12',  'percent', 12,    120000, 50,  true, CURRENT_TIMESTAMP - INTERVAL '1 day', CURRENT_TIMESTAMP + INTERVAL '30 days'),
+  ('promo-demo-office12',  'OFFICE12',  'percent', 12,    120000, 50,  true, CURRENT_TIMESTAMP - INTERVAL '1 day', CURRENT_TIMESTAMP + INTERVAL '30 days', 0),
   -- Giảm 15% tiệc cuối năm, giới hạn 30 lượt
-  ('promo-demo-yearend15', 'YEAREND15', 'percent', 15,    200000, 30,  true, CURRENT_TIMESTAMP - INTERVAL '1 day', CURRENT_TIMESTAMP + INTERVAL '30 days'),
+  ('promo-demo-yearend15', 'YEAREND15', 'percent', 15,    200000, 30,  true, CURRENT_TIMESTAMP - INTERVAL '1 day', CURRENT_TIMESTAMP + INTERVAL '30 days', 0),
   -- Giảm tiền cố định 10.000đ đơn từ 80.000đ (12.5%), không giới hạn lượt
-  ('promo-demo-giam10k',   'GIAM10K',   'fixed',   10000,  80000,  0,  true, CURRENT_TIMESTAMP - INTERVAL '1 day', CURRENT_TIMESTAMP + INTERVAL '30 days'),
+  ('promo-demo-giam10k',   'GIAM10K',   'fixed',   10000,  80000,  0,  true, CURRENT_TIMESTAMP - INTERVAL '1 day', CURRENT_TIMESTAMP + INTERVAL '30 days', 0),
   -- Giảm tiền cố định 15.000đ đơn từ 110.000đ (13.6%), giới hạn 40 lượt
-  ('promo-demo-giam15k',   'GIAM15K',   'fixed',   15000, 110000, 40,  true, CURRENT_TIMESTAMP - INTERVAL '1 day', CURRENT_TIMESTAMP + INTERVAL '30 days'),
+  ('promo-demo-giam15k',   'GIAM15K',   'fixed',   15000, 110000, 40,  true, CURRENT_TIMESTAMP - INTERVAL '1 day', CURRENT_TIMESTAMP + INTERVAL '30 days', 0),
   -- Giảm tiền cố định 20.000đ đơn từ 150.000đ (13.3%), giới hạn 25 lượt
-  ('promo-demo-giam20k',   'GIAM20K',   'fixed',   20000, 150000, 25,  true, CURRENT_TIMESTAMP - INTERVAL '1 day', CURRENT_TIMESTAMP + INTERVAL '30 days'),
+  ('promo-demo-giam20k',   'GIAM20K',   'fixed',   20000, 150000, 25,  true, CURRENT_TIMESTAMP - INTERVAL '1 day', CURRENT_TIMESTAMP + INTERVAL '30 days', 0),
   -- Giảm 12.000đ dịp Giáng Sinh đơn từ 90.000đ (13.3%), kết thúc sớm 25/12
-  ('promo-demo-noel12k',   'NOEL12K',   'fixed',   12000,  90000, 30,  true, CURRENT_TIMESTAMP - INTERVAL '1 day', CURRENT_TIMESTAMP + INTERVAL '7 days'),
+  ('promo-demo-noel12k',   'NOEL12K',   'fixed',   12000,  90000, 30,  true, CURRENT_TIMESTAMP - INTERVAL '1 day', CURRENT_TIMESTAMP + INTERVAL '7 days', 0),
   -- Giảm 30.000đ đơn nhóm lớn từ 220.000đ (13.6%), giới hạn 15 lượt
-  ('promo-demo-team30k',   'TEAM30K',   'fixed',   30000, 220000, 15,  true, CURRENT_TIMESTAMP - INTERVAL '1 day', CURRENT_TIMESTAMP + INTERVAL '30 days'),
+  ('promo-demo-team30k',   'TEAM30K',   'fixed',   30000, 220000, 15,  true, CURRENT_TIMESTAMP - INTERVAL '1 day', CURRENT_TIMESTAMP + INTERVAL '30 days', 0),
   -- Exactly one redemption, made by the delivered combo fixture.
-  ('promo-demo-used', 'DEMOHETLUOT', 'fixed', 10000, 80000, 1, true, NOW()-INTERVAL '7 days', NOW()+INTERVAL '7 days'),
-  ('promo-demo-expired', 'DEMOHETHAN', 'percent', 10, 50000, 10, true, NOW()-INTERVAL '7 days', NOW()-INTERVAL '1 day'),
-  ('promo-demo-upcoming', 'DEMOSAPMO', 'percent', 12, 60000, 12, true, NOW()+INTERVAL '1 day', NOW()+INTERVAL '8 days'),
-  ('promo-demo-paused', 'DEMOTAMNGUNG', 'fixed', 8000, 60000, 8, false, NOW()-INTERVAL '1 day', NOW()+INTERVAL '7 days'),
+  ('promo-demo-used', 'DEMOHETLUOT', 'fixed', 10000, 80000, 1, true, NOW()-INTERVAL '7 days', NOW()+INTERVAL '7 days', 0),
+  ('promo-demo-expired', 'DEMOHETHAN', 'percent', 10, 50000, 10, true, NOW()-INTERVAL '7 days', NOW()-INTERVAL '1 day', 0),
+  ('promo-demo-upcoming', 'DEMOSAPMO', 'percent', 12, 60000, 12, true, NOW()+INTERVAL '1 day', NOW()+INTERVAL '8 days', 0),
+  ('promo-demo-paused', 'DEMOTAMNGUNG', 'fixed', 8000, 60000, 8, false, NOW()-INTERVAL '1 day', NOW()+INTERVAL '7 days', 0),
   -- Internal shipping is already free; keep this legacy type inactive.
-  ('promo-demo-shipping', 'DEMOVANCHUYEN', 'shipping', 0, 0, 10, false, NULL, NULL)
+  ('promo-demo-shipping', 'DEMOVANCHUYEN', 'shipping', 0, 0, 10, false, NULL, NULL, 0)
 ON CONFLICT ("code") DO UPDATE SET
   "kind" = EXCLUDED."kind",
   "value" = EXCLUDED."value",
@@ -776,8 +776,8 @@ INSERT INTO "Inventory" ("productId","quantity","reservedQuantity","updatedAt")
 VALUES ('demo-seller-poca-68',24,0,NOW());
 INSERT INTO "StockMovement" ("id","productId","delta","reason","sellerCustomerId","sellerOperationKey")
 VALUES ('demo-seller-opening','demo-seller-poca-68',24,'SELLER_DEMO_OPENING','seed-customer-3','demo-seller-opening');
-INSERT INTO "PartnerVoucher" ("id","partnerStoreId","code","kind","value","minimum","quantityLimit","active")
-VALUES ('demo-seller-voucher','gian-hang-demo-tu-giao','XECHIEU2K','fixed',2000,9000,20,true);
+INSERT INTO "PartnerVoucher" ("id","partnerStoreId","code","kind","value","minimum","quantityLimit","active","accountLimit")
+VALUES ('demo-seller-voucher','gian-hang-demo-tu-giao','XECHIEU2K','fixed',2000,9000,20,true,0);
 
 -- Office classifieds demo. Use only synthetic contacts and the seeded customers.
 -- Match the seven-day posting window and seed moderation history without sending notifications.

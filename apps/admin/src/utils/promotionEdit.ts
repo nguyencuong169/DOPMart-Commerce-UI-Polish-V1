@@ -1,8 +1,8 @@
 import type { Promotion, PromotionUpsert } from "../types/admin";
 
 export function promotionTerms(p: PromotionUpsert): PromotionUpsert {
-  const {kind, value, minimum, quantityLimit, active, startsAt, endsAt} = p;
-  return {kind, value, minimum, quantityLimit, active, startsAt, endsAt};
+  const {kind, value, minimum, quantityLimit, accountLimit, active, startsAt, endsAt} = p;
+  return {kind, value, minimum, quantityLimit, ...(accountLimit===undefined?{}:{accountLimit}), active, startsAt, endsAt};
 }
 
 const vietnamDateTime = new Intl.DateTimeFormat("en-CA", {

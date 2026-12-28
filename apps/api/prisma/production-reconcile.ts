@@ -141,10 +141,12 @@ export async function snapshot(db: Client, tables: string[], legacy: boolean, ex
     if (!exact && (table === 'Staff' || table === 'PrepaidPlan')) continue; // checked separately
     let row = 'to_jsonb(t)';
     if (!exact && table === 'GroupOrder') row = `jsonb_build_object('memberAllocationSnapshot',null) || to_jsonb(t)`;
-    if (!exact && table === 'Promotion') row = "jsonb_build_object('dailyAccountGroup',null) || to_jsonb(t)";
+    if (!exact && table === 'Promotion') row = "jsonb_build_object('dailyAccountGroup',null,'accountLimit',0) || to_jsonb(t)";
+    if (!exact && table === 'PartnerVoucher') row = "jsonb_build_object('accountLimit',0) || to_jsonb(t)";
+    if (!exact && table === 'PrepaidCard') row = "jsonb_build_object('fullPriceOnly',false) || to_jsonb(t)";
     if (!exact && table === 'Order') row = `jsonb_build_object('prepaidAmount',0,'promotionDailyAccountGroup',null) || to_jsonb(t)`;
     if (legacy && table === 'PrepaidPurchase') row += " - ARRAY['recipientId','expiresAt']";
-    if (legacy && table === 'PrepaidCard') row += " - ARRAY['linkIssuedAt','revision','suspended','reversed']";
+    if (legacy && table === 'PrepaidCard') row = "("+row+") - ARRAY['linkIssuedAt','revision','suspended','reversed']";
     // Table names come only from the checked-in schema contract.
     const excluded = !exact ? excludeIds[table] : undefined;
     const where = excluded?.length ? ' WHERE NOT (id = ANY($1::text[]))' : '';

@@ -152,6 +152,7 @@ CREATE TABLE "Promotion" (
   "minimum" INTEGER NOT NULL DEFAULT 0 CHECK ("minimum" >= 0),
   "quantityLimit" INTEGER NOT NULL DEFAULT 0
     CONSTRAINT "Promotion_quantityLimit_nonnegative" CHECK ("quantityLimit" >= 0),
+  "accountLimit" INTEGER NOT NULL DEFAULT 1 CONSTRAINT "Promotion_accountLimit_nonnegative" CHECK ("accountLimit" >= 0),
   "active" BOOLEAN NOT NULL DEFAULT false,
   "startsAt" TIMESTAMP(3),
   "endsAt" TIMESTAMP(3),
@@ -544,7 +545,8 @@ CREATE TABLE "PartnerVoucher" (
     "value" INTEGER NOT NULL,
     "minimum" INTEGER NOT NULL DEFAULT 0,
     "quantityLimit" INTEGER NOT NULL DEFAULT 0,
-    "active" BOOLEAN NOT NULL DEFAULT false,
+    "accountLimit" INTEGER NOT NULL DEFAULT 1 CONSTRAINT "PartnerVoucher_accountLimit_nonnegative" CHECK ("accountLimit" >= 0),
+  "active" BOOLEAN NOT NULL DEFAULT false,
     "startsAt" TIMESTAMP(3),
     "endsAt" TIMESTAMP(3),
 
@@ -636,6 +638,7 @@ CREATE INDEX "PrepaidPurchase_buyerCustomerId_createdAt_idx" ON "PrepaidPurchase
 CREATE INDEX "PrepaidPurchase_status_createdAt_idx" ON "PrepaidPurchase"("status","createdAt");
 
 CREATE TABLE "PrepaidCard" (
+    "fullPriceOnly" BOOLEAN NOT NULL DEFAULT FALSE,
     "linkIssuedAt" TIMESTAMP(3),
     "revision" INTEGER NOT NULL DEFAULT 0,
     "suspended" BOOLEAN NOT NULL DEFAULT FALSE,

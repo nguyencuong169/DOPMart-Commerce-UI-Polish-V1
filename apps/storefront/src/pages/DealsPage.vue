@@ -51,6 +51,7 @@ type StageVoucher = {
   saved: boolean;
   ownUses: number | null;
   dailyAccountLimited?: boolean;
+  accountLimit?:number;
 };
 const vouchers = ref<(VoucherItem & { endsAt?: string | null })[]>([]);
 const stageVouchers = ref<StageVoucher[]>([]);
@@ -133,7 +134,7 @@ async function loadVouchers(silent = false) {
     }
     const rows =
       await customer.request<
-        { code: string; kind: string; value: number; minimum: number; endsAt?: string | null; dailyAccountLimited?:boolean }[]
+        { code: string; kind: string; value: number; minimum: number; endsAt?: string | null; dailyAccountLimited?:boolean; accountLimit?:number }[]
       >("/promotions");
     if (sequence !== voucherLoadSequence) return;
     vouchers.value = rows.map((p) => ({
@@ -144,7 +145,7 @@ async function loadVouchers(silent = false) {
       amount: p.kind === "percent" ? 0 : p.value,
       benefit: p.kind === "percent" ? p.value + "%" : formatMoney(p.value),
       benefitLabel: p.kind === "shipping" ? "Giảm phí giao tối đa" : "Giảm",
-      condition: (p.minimum > 0 ? "Món nguyên giá từ " + formatMoney(p.minimum) : "Chỉ món nguyên giá") + (p.dailyAccountLimited ? " · 1 mã khai trương/ngày/tài khoản" : ""),
+      condition: (p.minimum > 0 ? "Món nguyên giá từ " + formatMoney(p.minimum) : "Chỉ món nguyên giá") + (p.dailyAccountLimited ? " · 1 mã khai trương/ngày/tài khoản" : p.accountLimit ? " · "+p.accountLimit+" lượt/tài khoản" : ""),
       tone: "peach",
       icon: "ticket",
       iconBg: "var(--primary-tint)",
@@ -219,7 +220,7 @@ async function saveVoucher(code: string) {
   }
   if (!v2 && revision !== customer.sessionRevision()) return;
   if (!ok) {
-    actions.showToast(v2 ? "Chưa lưu được mã. Kiểm tra hiệu lực và thử lại." : "Chưa xác nhận được mã đã lưu. Kiểm tra hiệu lực và thử lại.", "error");
+    actions.showToast(dealsState.mutationError || (v2 ? "Chưa lưu được mã. Kiểm tra hiệu lực và thử lại." : "Chưa xác nhận được mã đã lưu. Kiểm tra hiệu lực và thử lại."), "error");
     if (v2) await loadVouchers();
     else if (customer.connected.value) {
       // A quota may have expired since the public catalogue was loaded. Re-read

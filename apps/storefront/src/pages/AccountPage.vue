@@ -70,7 +70,7 @@ import {
   wishlistDisplay,
   type WishlistFilter,
 } from "../utils/wishlistSelection";
-import { dealsState, loadSavedVouchers, removeSavedVoucher, voucherIssue } from "../stores/deals";
+import { dealsState, loadSavedVouchers, removeSavedVoucher, voucherIssue, walletCodes } from "../stores/deals";
 import { chooseCheckoutVoucher, checkoutDraft } from "../stores/checkoutDraft";
 import { useBrowseBasket } from "../composables/useBrowseBasket";
 const v2NotificationInbox = __STOREFRONT_DESIGN__ !== "v1";
@@ -191,6 +191,10 @@ async function addSelected() {
     bulkBusy.value = false;
   }
 }
+const v1Wallet=__STOREFRONT_DESIGN__ === 'v1';
+const walletTab=ref<'available'|'used'|'expired'>('available');
+const visibleWalletCodes=computed(()=>v1Wallet?walletCodes.value[walletTab.value]:dealsState.saved);
+const walletTabs=[{key:'available',label:'Khả dụng'},{key:'used',label:'Đã dùng'},{key:'expired',label:'Hết hiệu lực'}] as const;
 async function removeVoucher(code: string) {
   if (!(await removeSavedVoucher(code))) {
     actions.showToast("Chưa bỏ lưu được mã. Vui lòng thử lại.", "error");
@@ -1146,8 +1150,7 @@ const activeOrderArtwork = computed(() => {
               <div>
                 <h2>Kho mã ưu đãi</h2>
                 <p>
-                  Mã được lưu theo tài khoản. Điều kiện và hiệu lực được kiểm tra
-                  khi thanh toán.
+                  {{ v1Wallet ? "Tối đa 30 mã khả dụng. Mã đã dùng hoặc hết hiệu lực vẫn có thể xem lại." : "Mã được lưu theo tài khoản. Điều kiện và hiệu lực được kiểm tra khi thanh toán." }}
                 </p>
               </div>
               <RouterLink
@@ -1168,13 +1171,20 @@ const activeOrderArtwork = computed(() => {
               action-label="Thử lại"
               @action="loadSavedVouchers"
             />
+            <template v-else>
+              <div v-if="v1Wallet" class="customer216-voucher-actions" role="group" aria-label="Trạng thái voucher">
+                <button v-for="item in walletTabs" :key="item.key" type="button" class="purchase-btn"
+                  :class="walletTab===item.key?'purchase-btn-primary':'purchase-btn-outline'" :aria-pressed="walletTab===item.key" @click="walletTab=item.key">
+                  {{ item.label }} ({{ walletCodes[item.key].length }})
+                </button>
+              </div>
             <EmptyState
-              v-else-if="!dealsState.saved.length"
+              v-if="!visibleWalletCodes.length"
               class="purchase-empty"
               icon="voucher"
               heading-level="h3"
-              title="Chưa có mã đã lưu"
-              message="Lưu mã yêu thích tại trang ưu đãi để dùng khi đặt hàng."
+               :title="v1Wallet && walletTab !== 'available' ? 'Chưa có voucher ' + (walletTab==='used'?'đã dùng':'hết hiệu lực') : v1Wallet ? 'Chưa có mã khả dụng' : 'Chưa có mã đã lưu'"
+              :message="!v1Wallet || walletTab==='available'?'Lưu mã yêu thích tại trang ưu đãi để dùng khi đặt hàng.':'Các mã tương ứng sẽ xuất hiện tại đây.'"
             >
               <template #actions
                 ><RouterLink
@@ -1186,16 +1196,16 @@ const activeOrderArtwork = computed(() => {
             </EmptyState>
             <div v-else class="customer212-vouchers">
               <article
-                v-for="code in dealsState.saved"
+                v-for="code in visibleWalletCodes"
                 :key="code"
                 class="customer212-voucher"
               >
                 <Ticket :size="24" />
                 <div>
-                  <small>{{ voucherIssue(code) || "MÃ ĐÃ LƯU" }}</small><strong>{{ code }}</strong>
+                  <small>{{ voucherIssue(code) || (dealsState.saved.includes(code) ? "MÃ ĐÃ LƯU" : "ĐÃ SỬ DỤNG") }}</small><strong>{{ code }}</strong>
                 </div>
                 <div class="customer216-voucher-actions">
-                  <button v-if="!voucherIssue(code)"
+                  <button v-if="dealsState.saved.includes(code) && !voucherIssue(code)"
                     class="purchase-btn purchase-btn-primary"
                     type="button"
                     :aria-label="'Chọn mã ' + code"
@@ -1203,7 +1213,7 @@ const activeOrderArtwork = computed(() => {
                   >
                     Chọn mã</button
                   ><button
-                    class="purchase-text-link"
+                    v-if="dealsState.saved.includes(code)" class="purchase-text-link"
                     :aria-label="'Bỏ lưu ' + code"
                     :disabled="dealsState.walletBusy"
                     @click="removeVoucher(code)"
@@ -1213,6 +1223,7 @@ const activeOrderArtwork = computed(() => {
                 </div>
               </article>
             </div>
+            </template>
             <p v-if="dealsState.saved.length" class="purchase-note">
               Bạn có thể chọn các mã đã lưu tại bước thanh toán.
               <RouterLink to="/cart" class="purchase-text-link"

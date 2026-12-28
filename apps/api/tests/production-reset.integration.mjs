@@ -787,6 +787,31 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
     assert.deepEqual(await backupState(active),after);
   });
 
+  await t.test('voucher-account and Gift scope migration preserves old terms, ledger and OID',async()=>{
+    await query(`INSERT INTO "PrepaidPurchase"(id,"planId","buyerCustomerId",key,name,"faceValue",price,mode,status,"paymentReference","confirmedAt","confirmedByStaffId")
+      VALUES ('voucher-policy-legacy-buy','prod-prepaid-200','prod-user-cuongnh','voucher-policy-legacy','Legacy Gift',200000,190000,'self','CONFIRMED','fixture-policy-legacy',NOW(),(SELECT id FROM "Staff" WHERE role='SUPER_ADMIN' LIMIT 1));
+      INSERT INTO "PrepaidCard"(id,"purchaseId","ownerCustomerId","faceValue",balance,"claimedAt")
+      VALUES ('voucher-policy-legacy-card','voucher-policy-legacy-buy','prod-user-cuongnh',200000,200000,NOW());
+      INSERT INTO "PrepaidEntry"(id,"cardId",kind,amount) VALUES ('voucher-policy-legacy-entry','voucher-policy-legacy-card','ISSUE',200000);
+      ALTER TABLE "Promotion" DROP COLUMN "accountLimit";
+      ALTER TABLE "PartnerVoucher" DROP COLUMN "accountLimit";
+      ALTER TABLE "PrepaidCard" DROP COLUMN "fullPriceOnly";`);
+    const before=await backupState(active),oid=(await databases())[active], backupCount=dumps().length;
+    const check=setup(['--sync','--check']);
+    assert.match(check,/Thêm giới hạn voucher theo tài khoản/);
+    assert.match(check,/Lưu phạm vi áp dụng của thẻ Gift/);
+    assert.deepEqual(await backupState(active),before);
+    assert.match(sync(),/Đã đồng bộ và đối soát thành công/);
+    assert.equal((await databases())[active],oid);
+    assert.equal(dumps().length,backupCount+1);
+    assert.equal(await count('SELECT count(*)::int n FROM "Promotion" WHERE "accountLimit"<>0'),0);
+    assert.equal(await count('SELECT count(*)::int n FROM "PrepaidCard" WHERE "fullPriceOnly"'),0);
+    assert.deepEqual(await query(`SELECT balance,"fullPriceOnly" FROM "PrepaidCard" WHERE id='voucher-policy-legacy-card'`),[{balance:200000,fullPriceOnly:false}]);
+    for(const table of Object.keys(before))if(!['Promotion','PartnerVoucher','PrepaidCard'].includes(table))
+      assert.deepEqual((await backupState(active))[table],before[table],table);
+    assert.match(sync(),/DB đã khớp/);
+    assert.equal(dumps().length,backupCount+1);
+  });
   await t.test('explicit opening sync: activate only untouched valid offers, audit, preserve ledger, and never reactivate',async()=>{
     const before=await backupState(active), previousOid=(await databases())[active], loginBefore=read(report), profileBefore=read(profile);
     const [fresh,edited]=openingManifest.promotions;
