@@ -76,16 +76,18 @@ async function staff(email) {
   const password = line.split("`")[3];
   return (await req("/auth/login", { method: "POST", body: { email, password } })).accessToken;
 }
-async function customer() {
+async function customer(secondSession = false) {
   const body = { name: "QA Thông báo", email: randomUUID() + "@example.test", password: "Fixture-" + randomUUID() };
   await req("/customer/register", { method: "POST", body });
-  return (await req("/customer/login", { method: "POST", body })).token;
+  const login = async () => (await req("/customer/login", { method: "POST", body })).token;
+  return secondSession ? [await login(), await login()] : login();
 }
 
 const sales = await staff("tu.anh.admin@dopmart.vn");
 const secondSales = await staff("hung.cuong.admin@dopmart.vn");
 const catalogOnly = await staff("ngoc.anh.admin@dopmart.vn");
-const owner = await customer();
+const [owner, otherSession] = await customer(true);
+assert.notEqual(owner, otherSession);
 const member = await customer();
 const customerFeed = token => req("/commerce/notifications", { token });
 const staffFeed = token => req("/admin/notifications", { token });
@@ -170,10 +172,26 @@ try {
     (await customerFeed(owner)).items.filter(i => i.href === href).map(i => i.kind).sort(),
     ["order_completed","order_confirmed","order_placed","order_shipping"],
   );
-  await read("/commerce",placed.id,owner);
+  // Start a fresh listener after fulfillment so earlier order events cannot satisfy these waits.
+  const otherStream = await connectInbox("/commerce",otherSession);
+  assert.equal((await customerFeed(otherSession)).unreadCount,4);
+  const memberEvents = memberStream.count();
+  await Promise.all([read("/commerce",placed.id,owner),read("/commerce",placed.id,owner)]);
+  await otherStream.ready(2);
+  const synced = await customerFeed(otherSession);
   assert.equal((await customerFeed(owner)).unreadCount,3);
-  await readAll("/commerce",owner);
+  assert.equal(synced.unreadCount,3);
+  assert.ok(synced.items.find(item => item.id === placed.id).readAt);
+  const ownerEvents = ownerStream.count();
+  await readAll("/commerce",otherSession);
+  await Promise.all([ownerStream.ready(ownerEvents+1),otherStream.ready(3)]);
   assert.equal((await customerFeed(owner)).unreadCount,0);
+  await readAll("/commerce",owner);
+  await sleep(100);
+  assert.equal((await customerFeed(otherSession)).unreadCount,0);
+  assert.equal(otherStream.count(),3,"duplicate receipts must not trigger another sync");
+  assert.equal(memberStream.count(),memberEvents);
+  console.log("PASS two customer sessions: SSE and unread 4 to 3 to 0, duplicate reads and account isolation");
 
   await addItem(owner);
   const group = await req("/commerce/group-orders", { method:"POST",token:owner,body:{durationMinutes:30} });
