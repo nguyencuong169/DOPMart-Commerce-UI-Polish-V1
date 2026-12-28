@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { expect, test, type Page, type Locator } from '@playwright/test';
 import { mockSnackArtwork } from './visualFixture';
 import type { Product } from '../../src/types';
@@ -7,7 +8,7 @@ const product: Product = {
   category: 'noodles', brand: 'Ponnie', price: 33300, oldPrice: 38300,
   badge: '', isNew: false, isFeatured: true, desc: '', origin: 'Việt Nam',
   shelfLife: '', calories: '', sugar: '', sodium: '', protein: '',
-  inventory: { quantity: 20 }, imagePath: null,
+  inventory: { quantity: 20 }, imagePath: 'uploads/products/sku-75708/packshot.webp',
 };
 const profile = { id: 'qa-mobile', name: 'Nguyễn Minh Anh', email: 'qa@example.test', phone: '0900000000' };
 const store = {
@@ -18,6 +19,7 @@ const store = {
 };
 async function fixture(page: Page) {
   await mockSnackArtwork(page);
+  await page.route('**/'+product.imagePath+'*', route => route.fulfill({ path: fileURLToPath(new URL('../../../api/'+product.imagePath, import.meta.url)) }));
   await page.addInitScript(() => localStorage.setItem('dop_customer_access_token', 'qa-v1-mobile'));
   await page.route('**/api/**', async route => {
     const path = new URL(route.request().url()).pathname;
@@ -26,6 +28,7 @@ async function fixture(page: Page) {
       : path === '/api/products/'+product.id ? product
       : path === '/api/categories' ? [{id:'noodles',name:'Mì & xúc xích'}]
       : path === '/api/commerce/profile' ? profile
+      : path === '/api/commerce/voucher-catalog' ? {signedIn:true, offers:[]}
       : path === '/api/commerce/cart' ? [{productId:product.id, quantity:1, unitPrice:product.price, unitName:product.unit, availableUnitStock:20, product}]
       : path === '/api/partner-stores' ? [store]
       : path === '/api/seller' ? { store, products:[product], vouchers:[] }
@@ -279,7 +282,19 @@ for (const width of [320,390,430]) {
     const rows=await cards.evaluateAll(elements=>elements.map(el=>getComputedStyle(el).gridTemplateAreas));
     expect(rows).toEqual(['"visual" "copy" "bottom"','"visual" "copy" "bottom"']);
     const [a,b]=await Promise.all([cards.nth(0).boundingBox(),cards.nth(1).boundingBox()]);
-    expect(Math.abs(a!.height-b!.height)).toBeLessThanOrEqual(2);
+    // On narrow cards the quantity control must wrap when the two 44px targets
+    // and the full price cannot fit. Only that extra line may change card height.
+    const rail=cards.filter({has:page.locator('.card-qty-stepper')}).locator('.product-bottom');
+    const [railBox,amount,qty]=await Promise.all([rail.boundingBox(),rail.locator('.price-col').boundingBox(),rail.locator('.card-qty-stepper').boundingBox()]);
+    if(width===320){
+      expect(amount!.width+qty!.width).toBeGreaterThan(railBox!.width);
+      expect(qty!.y).toBeGreaterThanOrEqual(amount!.y+amount!.height);
+      const extra=qty!.y-amount!.y;
+      expect(extra-amount!.height).toBeLessThanOrEqual(4);
+      expect(Math.abs(Math.abs(a!.height-b!.height)-extra)).toBeLessThanOrEqual(2);
+    }else{
+      expect(Math.abs(a!.height-b!.height)).toBeLessThanOrEqual(2);
+    }
     const addCard=cards.filter({has:page.locator('.cart-add-btn')});
     const price=(await addCard.locator('.price-col').boundingBox())!;
     const add=(await addCard.locator('.cart-add-btn').boundingBox())!;
