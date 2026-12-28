@@ -14,6 +14,8 @@ import GroupStudioShell from "../components/common/GroupStudioShell.vue";
 import GroupMemberAllocations from "../components/common/GroupMemberAllocations.vue";
 import GroupReadyDialog from "../components/common/GroupReadyDialog.vue";
 import OrderTracking from "../components/common/OrderTracking.vue";
+import PartnerVoucherChooser from "../components/deals/PartnerVoucherChooser.vue";
+import {loadSavedVouchers} from "../stores/deals";
 import * as customer from "../services/customer";
 import { shoppingReturn } from "../stores/shoppingJourney";
 import { actions, reloadRemoteCart } from "../runtime/storefront";
@@ -42,6 +44,7 @@ const voucherMode=ref<"auto"|"manual"|"none">("auto");
 function editVoucher(){ voucherMode.value = voucher.value.trim() ? "manual" : "none"; }
 function autoVoucher(){ voucherMode.value="auto"; voucher.value=""; }
 function removeVoucher(){ voucherMode.value="none"; voucher.value=""; }
+const partnerVoucherError=ref<{storeId:string;message:string}|null>(null);
 const partnerVoucherInput = ref<Record<string,string>>(Object.create(null));
 let reviewedVoucherPayload: { code?: string; sellerVoucherCodes?: Record<string,string> } = {};
 
@@ -553,13 +556,14 @@ watch(()=>group.value?.items,()=>{
 async function previewQuote(){
   if(!group.value||!group.value.isOwner||group.value.status!=="LOCKED"||busy.value||!synchronized.value||group.value.checkoutInProgress)return;
   if(!validateDelivery()||quote.value)return;
-  busy.value=true;failure.value="";quote.value=null;
+  busy.value=true;failure.value="";quote.value=null;partnerVoucherError.value=null;
   try{
     const room = group.value, groupId = room.id, session = customer.sessionRevision();
     const sellerVoucherCodes = selectedSellerVoucherCodes(voucherGroups.value.map(seller=>seller.storeId),partnerVoucherInput.value);
     const payload = {
       code: acceptsDopVoucher.value && voucherMode.value === "manual" ? voucher.value.trim() || undefined : undefined,
       autoVoucher: acceptsDopVoucher.value && voucherMode.value === "auto",
+      includeVoucherRecommendation: v1Review.value && voucherMode.value === "auto",
       ...(Object.keys(sellerVoucherCodes).length ? {sellerVoucherCodes} : {}),
     };
     const result = await customer.request<Quote>("/commerce/group-orders/"+groupId+"/quote","POST",payload);
@@ -579,10 +583,19 @@ async function previewQuote(){
     quote.value = result;
     if(v1Review.value&&result.subtotal!==groupTotal.value) await loadGroup(true);
   }
-  catch(e){failure.value=(e as {customerMessage?:string})?.customerMessage || "Chưa xác nhận được giá hoặc tồn kho. Kiểm tra sản phẩm trong nhóm.";}
+  catch(e){const error=e as {customerMessage?:string;sellerStoreId?:string;reason?:string};
+    failure.value=error.customerMessage||"Chưa xác nhận được giá hoặc tồn kho. Kiểm tra sản phẩm trong nhóm.";
+    if(error.sellerStoreId)partnerVoucherError.value={storeId:error.sellerStoreId,message:failure.value};
+    if(error.reason?.startsWith("VOUCHER_"))void loadSavedVouchers();
+  }
   finally{busy.value=false;}
   if(reviewInline.value&&quote.value)await nextTick(()=>reviewHeading.value?.focus());
   else if(reviewInline.value&&failure.value)await nextTick(()=>document.querySelector<HTMLElement>(".gs-delivery-error")?.focus());
+}
+async function acceptLimitedVoucher(code:string){
+  quote.value=null;
+  voucher.value=code; voucherMode.value="manual";
+  await previewQuote();
 }
 async function checkout(){
   if(!group.value?.isOwner||group.value.status!=="LOCKED"||!quote.value||busy.value||group.value.checkoutInProgress||!synchronized.value)return;
@@ -591,7 +604,12 @@ async function checkout(){
   try{
     await customer.request<customer.ServerOrder>("/commerce/group-orders/"+group.value.id+"/checkout","POST",{key:checkoutKey.value,recipient:delivery.value.recipient.trim(),phone:delivery.value.phone.trim(),address:delivery.value.address.trim(),payment:"cod",...reviewedVoucherPayload,expectedTotal:quote.value.total,reviewToken:quote.value.reviewToken});
     await loadGroup();
-  }catch(e){await loadGroup(true);if(String(group.value?.status)!=="ORDERED"){quote.value=null;failure.value=(e as {customerMessage?:string})?.customerMessage || "Chưa xác nhận được kết quả đặt hàng. Hãy kiểm tra lại giá và tồn kho trước khi thử lại.";}}
+  }catch(e){await loadGroup(true);if(String(group.value?.status)!=="ORDERED"){quote.value=null;
+    const error=e as {customerMessage?:string;sellerStoreId?:string;reason?:string};
+    failure.value=error.customerMessage || "Chưa xác nhận được kết quả đặt hàng. Hãy kiểm tra lại giá và tồn kho trước khi thử lại.";
+    if(error.sellerStoreId)partnerVoucherError.value={storeId:error.sellerStoreId,message:failure.value};
+    if(error.reason?.startsWith("VOUCHER_"))void loadSavedVouchers();
+  }}
   finally{busy.value=false;}
   if(stage.value==="order")await nextTick(()=>placedHeading.value?.focus());
   else if(reviewInline.value&&failure.value)await nextTick(()=>document.querySelector<HTMLElement>(".gs-delivery-error")?.focus());
@@ -615,7 +633,7 @@ onMounted(()=>{void loadGroup();ticker=window.setInterval(()=>{if(document.visib
 function refreshVisible(){if(document.visibilityState==="visible"){now.value=Date.now();void loadGroup(true);if(!realtime.value)startStream();}}
 watch([()=>group.value?.id,()=>group.value?.isMember,customer.connected],()=>startStream());
 onMounted(()=>{heartbeatTimer=window.setInterval(()=>{if(streamAbort&&Date.now()-lastEvent>35000){startStream();void loadGroup(true);}},5000);});
-watch(code,()=>{stopStream();unresolvedMutation=null;group.value=null;quote.value=null;savedAddresses.value=[];addressId.value='';deliveryErrors.value={};delivery.value={recipient:"",phone:"",address:""};voucher.value="";voucherMode.value="auto";partnerVoucherInput.value=Object.create(null);reviewedVoucherPayload={};readyConfirm.value=false;inviteOpen.value=false;showCart.value=false;synchronized.value=false;checkoutKey.value=createId();void loadGroup();});
+watch(code,()=>{stopStream();unresolvedMutation=null;group.value=null;quote.value=null;savedAddresses.value=[];addressId.value='';deliveryErrors.value={};delivery.value={recipient:"",phone:"",address:""};voucher.value="";voucherMode.value="auto";partnerVoucherInput.value=Object.create(null);partnerVoucherError.value=null;reviewedVoucherPayload={};readyConfirm.value=false;inviteOpen.value=false;showCart.value=false;synchronized.value=false;checkoutKey.value=createId();void loadGroup();});
 onMounted(()=>{document.addEventListener("visibilitychange",refreshVisible);window.addEventListener("online",refreshVisible);});
 onUnmounted(()=>{disposed=true;reviewListObserver?.disconnect();stopStream();setGroupPageStreamOwner(null);if(heartbeatTimer!==undefined)clearInterval(heartbeatTimer);document.removeEventListener("visibilitychange",refreshVisible);window.removeEventListener("online",refreshVisible);if(ticker)clearInterval(ticker);if(poller)clearInterval(poller);});
 </script>
@@ -866,16 +884,22 @@ onUnmounted(()=>{disposed=true;reviewListObserver?.disconnect();stopStream();set
               <details v-if="acceptsDopVoucher || voucherGroups.length" class="gs-compact-summary gs-checkout-wide">
                 <summary>{{ quote && voucher ? "Mã ưu đãi · "+voucher : "Mã ưu đãi" }}</summary>
                 <p v-if="hasPartnerSale" class="gs-muted">Mỗi mã chỉ áp dụng cho món của bên phát hành.</p>
-                <p v-if="acceptsDopVoucher" class="purchase-note">Voucher DOP chỉ tính món lẻ nguyên giá.</p>
-                <label v-if="acceptsDopVoucher">{{ hasPartnerSale ? 'Voucher DOP Mart' : 'Mã ưu đãi' }}<input v-model="voucher" @input="editVoucher" :readonly="!!quote" class="gs-input" maxlength="50" placeholder="Không bắt buộc"/></label>
+                <p v-if="acceptsDopVoucher" class="purchase-note">Voucher DOP chỉ tính món lẻ nguyên giá. <template v-if="quote?.voucherEligibleSubtotal!==undefined">Giá trị hợp lệ: {{formatMoney(quote.voucherEligibleSubtotal)}}.</template></p>
+                <label v-if="acceptsDopVoucher" :data-voucher-issuer="v1Review?'dop':undefined">{{ hasPartnerSale ? 'Voucher DOP Mart' : 'Mã ưu đãi' }}<input v-model="voucher" @input="editVoucher" :readonly="!!quote" class="gs-input" maxlength="50" placeholder="Không bắt buộc"/></label>
                 <div v-if="acceptsDopVoucher" class="gs-muted">
                   <span v-if="voucherMode==='auto'">{{ quote && voucher ? 'Tự động áp dụng '+voucher : quote ? 'Chưa có mã phù hợp' : 'Tự động chọn mã tốt nhất khi kiểm tra' }}</span>
                   <button v-if="!quote && voucherMode!=='auto'" type="button" class="gs-link" @click="autoVoucher">Tự động chọn mã tốt nhất</button>
                   <button v-if="!quote && (voucher || voucherMode==='auto')" type="button" class="gs-link" @click="removeVoucher">Không dùng voucher</button>
                 </div>
-                <label v-for="seller in voucherGroups" :key="seller.storeId!">Voucher · {{ seller.name }}
-                  <input v-model="partnerVoucherInput[seller.storeId!]" :readonly="!!quote" class="gs-input" maxlength="50" placeholder="Không bắt buộc"/>
-                </label>
+                <div v-for="seller in voucherGroups" :key="seller.storeId!">
+                  <label :data-voucher-issuer="v1Review?'partner':undefined">Voucher · {{ seller.name }}
+                    <input v-model="partnerVoucherInput[seller.storeId!]" :readonly="!!quote" class="gs-input" maxlength="50" placeholder="Không bắt buộc"/>
+                  </label>
+                  <PartnerVoucherChooser v-if="v1Review" :store-id="seller.storeId!" :code="partnerVoucherInput[seller.storeId!]"
+                    :disabled="!!quote||busy" :error="partnerVoucherError?.storeId===seller.storeId?partnerVoucherError?.message:undefined"
+                    @pick="partnerVoucherInput[seller.storeId!]=$event;partnerVoucherError=null"
+                    @clear="partnerVoucherInput[seller.storeId!]='';partnerVoucherError=null" />
+                </div>
               </details>
               <div class="gs-checkout-wide gs-checkout-edit">
                 <button v-if="quote" type="button" class="gs-link" @click="editDelivery">Sửa thông tin nhận hàng / voucher</button>
@@ -898,7 +922,7 @@ onUnmounted(()=>{disposed=true;reviewListObserver?.disconnect();stopStream();set
               <details v-if="acceptsDopVoucher || voucherGroups.length" class="gs-compact-summary">
                 <summary>{{ quote && voucher ? "Mã ưu đãi · "+voucher : "Mã ưu đãi" }}</summary>
                 <p v-if="hasPartnerSale" class="gs-muted">Mỗi mã chỉ áp dụng cho món của bên phát hành.</p>
-                <p v-if="acceptsDopVoucher" class="purchase-note">Voucher DOP chỉ tính món lẻ nguyên giá.</p>
+                <p v-if="acceptsDopVoucher" class="purchase-note">Voucher DOP chỉ tính món lẻ nguyên giá. <template v-if="quote?.voucherEligibleSubtotal!==undefined">Giá trị hợp lệ: {{formatMoney(quote.voucherEligibleSubtotal)}}.</template></p>
                 <label v-if="acceptsDopVoucher">{{ hasPartnerSale ? 'Voucher DOP Mart' : 'Mã ưu đãi' }}<input v-model="voucher" @input="editVoucher" class="gs-input" maxlength="50" placeholder="Không bắt buộc"/></label>
                 <div v-if="acceptsDopVoucher" class="gs-muted">
                   <span v-if="voucherMode==='auto'">{{ quote && voucher ? 'Tự động áp dụng '+voucher : quote ? 'Chưa có mã phù hợp' : 'Tự động chọn mã tốt nhất khi kiểm tra' }}</span>
@@ -1056,6 +1080,10 @@ onUnmounted(()=>{disposed=true;reviewListObserver?.disconnect();stopStream();set
           <div class="gs-room-summary-value">
             <span>{{stage==='order'?(recordedSellerCancellation?'Tổng lúc đặt':'Tổng đơn nhóm'):quote?'Tổng thanh toán (COD)':'Tạm tính cả nhóm'}}</span>
             <strong>{{formatMoney(group.order?.total??quote?.total??groupTotal)}}</strong>
+            <div v-if="v1Review&&quote?.voucherRecommendation?.requiresConfirmation&&quote.voucherRecommendation.code!==voucher&&quote.voucherRecommendation.total<quote.total&&voucherMode==='auto'" class="gs-muted">
+              {{quote.voucherRecommendation.code}} · giảm {{formatMoney(quote.voucherRecommendation.discount)}} · giới hạn lượt
+              <button type="button" class="gs-link" :disabled="busy" @click="acceptLimitedVoucher(quote!.voucherRecommendation!.code)">Dùng mã này</button>
+            </div>
             <small v-if="quote&&stage==='payment'&&quote.discount">{{ voucher ? (voucherMode==='auto' ? "Tự động áp " : "Đã áp ")+voucher+" · " : "Đã trừ ưu đãi " }}{{formatMoney(quote.discount)}}</small>
           </div>
           <p v-if="stageRoom&&group.isOwner">Chờ {{group.members.length-readyCount}} thành viên chốt để thanh toán.</p>

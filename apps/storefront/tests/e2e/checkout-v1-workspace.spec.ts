@@ -7,7 +7,7 @@ const catalog = [
   {id:'sku-00341',name:'Lotte Xylitol chanh bạc hà',price:30600,unit:'Hũ 55.1g',category:'candy',imagePath:'uploads/products/sku-00341/studio-product.webp',qty:1}
 ].map(p=>({...p,active:true,inventory:{quantity:30,availableQuantity:30}}));
 const subtotal=catalog.reduce((sum,p)=>sum+p.qty*p.price,0);
-async function setup(page:Page, balance=100_000) {
+async function setup(page:Page, balance=100_000, limited=false) {
  const requests:any[]=[];
  await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','fixture-checkout-workspace'));
  for(const product of catalog)await page.route('**/'+product.imagePath+'*',route=>route.fulfill({path:fileURLToPath(new URL('../../../api/'+product.imagePath,import.meta.url))}));
@@ -22,9 +22,10 @@ async function setup(page:Page, balance=100_000) {
    if(path==='/api/commerce/quote'){
      const b=route.request().postDataJSON();requests.push(b);
      if(b.usePrepaid){expect(b.autoVoucher).toBe(false);expect(b.code).toBeUndefined();expect(b.sellerVoucherCodes).toBeUndefined();}
-     const discount=b.autoVoucher||b.code==='DOP5K'?5000:0;
+     const discount=b.code==='ONCE12K'?12000:b.autoVoucher||b.code==='DOP5K'?5000:0;
      const total=subtotal-discount,applied=b.usePrepaid?Math.min(balance,total):0;
-     json={subtotal,shippingFee:0,shippingDiscount:0,merchandiseDiscount:discount,discount,total,appliedVoucherCode:discount?'DOP5K':null,
+     json={subtotal,shippingFee:0,shippingDiscount:0,merchandiseDiscount:discount,discount,total,appliedVoucherCode:discount===12000?'ONCE12K':discount?'DOP5K':null,
+       ...(limited&&b.includeVoucherRecommendation?{voucherRecommendation:{code:'ONCE12K',discount:12000,total:subtotal-12000,requiresConfirmation:true}}:{}),
        reviewToken:'qa-'+total+'-'+applied,amountDue:total-applied,prepaid:{balance,eligible:total,applied,remaining:balance-applied}};
    }
    await route.fulfill({json});
@@ -222,4 +223,19 @@ for(const {width,height} of [{width:1366,height:768},{width:1024,height:600}]) t
   await expect(rail.locator('.purchase-rail-amount')).not.toContainText('Tạm tính');
   await page.evaluate(()=>scrollTo(0,0));
   await expect.poll(visibleInViewport).toBe(true);
+});
+
+test('V1 limited voucher is a suggestion until clicked, then can be removed without silently reapplying',async({page})=>{
+ const req=await setup(page,100000,true);
+ await page.goto('/checkout?ui=v1');
+ await expect(page.getByText('Tự động áp dụng DOP5K')).toBeVisible();
+ await expect(page.getByRole('button',{name:'Dùng mã này'})).toBeVisible();
+ expect(req.some(r=>r.code==='ONCE12K')).toBe(false);
+ await page.getByRole('button',{name:'Dùng mã này'}).click();
+ await expect(page.getByText('Đã áp dụng ONCE12K')).toBeVisible();
+ expect(req.at(-1).code).toBe('ONCE12K');
+ await page.getByRole('button',{name:'Xóa mã'}).click();
+ await expect(page.locator('#checkout-voucher')).toHaveValue('');
+ await expect(page.getByRole('button',{name:'Dùng mã này'})).toHaveCount(0);
+ expect(req.at(-1).autoVoucher).toBe(false);
 });

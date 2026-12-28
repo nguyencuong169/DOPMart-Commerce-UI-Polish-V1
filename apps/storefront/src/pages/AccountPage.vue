@@ -9,7 +9,7 @@ import {
   actions,
   reloadRemoteWishlist,
 } from "../runtime/storefront";
-import { computed, ref, reactive, watch, onMounted, nextTick } from "vue";
+import { computed, ref, reactive, watch, onMounted, onUnmounted, nextTick } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 import {
   ArrowRight,
@@ -28,6 +28,7 @@ import {
   ArrowDownUp,
   Check,
   Ticket,
+  Store,
   RefreshCw,
 } from "@lucide/vue";
 import { auth, showNotificationPreferences } from "../stores/auth";
@@ -70,8 +71,8 @@ import {
   wishlistDisplay,
   type WishlistFilter,
 } from "../utils/wishlistSelection";
-import { dealsState, loadSavedVouchers, removeSavedVoucher, voucherIssue } from "../stores/deals";
-import { chooseCheckoutVoucher, checkoutDraft } from "../stores/checkoutDraft";
+import { dealsState, loadSavedVouchers, removeSavedVoucher, voucherIssue, walletCodes, partnerWalletCodes, partnerVoucherIssue, removePartnerVoucher, loadPartnerVouchers, type PartnerOffer } from "../stores/deals";
+import { chooseCheckoutVoucher, chooseCheckoutPartnerVoucher, checkoutDraft } from "../stores/checkoutDraft";
 import { useBrowseBasket } from "../composables/useBrowseBasket";
 const v2NotificationInbox = __STOREFRONT_DESIGN__ !== "v1";
 const router = useRouter();
@@ -191,6 +192,44 @@ async function addSelected() {
     bulkBusy.value = false;
   }
 }
+const v1Wallet=__STOREFRONT_DESIGN__ === 'v1';
+const walletTab=ref<'available'|'used'|'expired'>('available');
+const walletIssuer=ref<'all'|'dop'|'partner'>('all');
+const walletDates=new Intl.DateTimeFormat('vi-VN',{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Ho_Chi_Minh'});
+const visibleWalletCodes=computed(()=>v1Wallet?(walletIssuer.value==='partner'?[]:walletCodes.value[walletTab.value]):dealsState.saved);
+const visiblePartnerCodes=computed(()=>v1Wallet&&walletIssuer.value!=='dop'?partnerWalletCodes.value[walletTab.value]:[]);
+const walletCount=(tab:'available'|'used'|'expired')=>
+  (walletIssuer.value!=='partner'?walletCodes.value[tab].length:0)+(walletIssuer.value!=='dop'?partnerWalletCodes.value[tab].length:0);
+const walletRows=computed(()=>[
+  ...visibleWalletCodes.value.map(code=>({key:'dop:'+code,code,issuer:'DOP Mart',partner:null as PartnerOffer|null,offer:dealsState.offers.get(code),issue:voucherIssue(code),saved:dealsState.saved.includes(code)})),
+  ...visiblePartnerCodes.value.map(p=>({key:'partner:'+p.id,code:p.code,issuer:p.issuerName,partner:p as PartnerOffer|null,offer:p,issue:partnerVoucherIssue(p),saved:!!p.saved})),
+]);
+function walletBenefit(row:(typeof walletRows.value)[number]){
+  const p=row.offer;
+  if(!p||p.value==null)return row.partner?.lastDiscount?'Đã giảm '+formatMoney(row.partner.lastDiscount):'';
+  return 'Giảm '+(p.kind==='percent'?p.value+'%':formatMoney(p.value))+(p.minimum?' · món nguyên giá từ '+formatMoney(p.minimum):' · món lẻ nguyên giá');
+}
+async function removePartnerOffer(p:PartnerOffer){
+  if(!await removePartnerVoucher(p.id)){actions.showToast(dealsState.mutationError||'Chưa bỏ lưu được mã.','error');return;}
+  if(checkoutDraft.sellerVouchers?.[p.partnerStoreId]===p.code)chooseCheckoutPartnerVoucher(p.partnerStoreId,null);
+  actions.showToast('Đã bỏ lưu '+p.code+' · '+p.issuerName);
+}
+function choosePartnerOffer(p:PartnerOffer){
+  if(partnerVoucherIssue(p))return;
+  chooseCheckoutPartnerVoucher(p.partnerStoreId,p.code);
+  const represented=commerce.cart.some(line=>products.find(prod=>prod.id===line.productId)?.partnerStoreId===p.partnerStoreId);
+  void router.push(represented?'/cart':{name:'partner-market',query:{shop:p.partnerStoreId}});
+}
+watch(()=>[router.currentRoute.value.query.partnerVoucher,dealsState.partnerLoading] as const,async ([raw,loading])=>{
+  if(!v1Wallet||loading||typeof raw!=='string')return;
+  const target=dealsState.partnerOffers.find(p=>p.id===raw&&p.saved);
+  if(!target)return;
+  walletIssuer.value='partner';
+  const found=(['available','used','expired'] as const).find(key=>partnerWalletCodes.value[key].some(p=>p.id===raw));
+  if(found)walletTab.value=found;
+  await nextTick();document.getElementById('partner-voucher-'+raw)?.scrollIntoView({block:'center'});
+},{immediate:true});
+const walletTabs=[{key:'available',label:'Khả dụng'},{key:'used',label:'Đã dùng'},{key:'expired',label:'Hết hiệu lực'}] as const;
 async function removeVoucher(code: string) {
   if (!(await removeSavedVoucher(code))) {
     actions.showToast("Chưa bỏ lưu được mã. Vui lòng thử lại.", "error");
@@ -580,19 +619,26 @@ async function logout() {
     busy.value = false;
   }
 }
+function reopenVoucherWallet(){
+  if(!v1Wallet)return;
+  if(!router.currentRoute.value.query.partnerVoucher){walletIssuer.value='all';walletTab.value='available';}
+  void loadSavedVouchers();
+}
 onMounted(() => {
+  window.addEventListener('dop:voucher-wallet-open',reopenVoucherWallet);
   syncProfile();
   void loadOrders();
   void loadAddresses();
   if (tab.value === "wishlist" || (!v2 && tab.value === "overview")) void refreshWishes();
   if (!products.length && !catalogLoading.value) void loadProducts();
 });
+onUnmounted(()=>window.removeEventListener('dop:voucher-wallet-open',reopenVoucherWallet));
 const snackArtwork = contentArtwork("premium-snack-mobile.webp");
 const overviewMetrics = computed(() => [
   { key:"orders", icon:Package, title:"Đơn đang xử lý", action:"Theo dõi đơn", to:{ name:"orders", query:{ status:"active" } },
     count:ordersLoading.value ? "…" : ordersError.value ? "—" : activeOrderCount.value },
   { key:"vouchers", icon:Ticket, title:"Mã đã lưu", action:"Mở kho mã", to:{ name:"account", query:{ tab:"vouchers" } },
-    count:dealsState.walletLoading ? "…" : dealsState.walletError ? "—" : dealsState.saved.length },
+    count:dealsState.walletLoading ? "…" : dealsState.walletError||v1Wallet&&dealsState.partnerError ? "—" : dealsState.saved.length+(v1Wallet?dealsState.partnerOffers.filter(p=>p.saved).length:0) },
   { key:"wishlist", icon:Heart, title:"Món yêu thích", action:"Xem danh sách", to:{ name:"account", query:{ tab:"wishlist" } },
     count:!v2 && wishLoading.value ? "…" : !v2 && wishError.value ? "—" : commerce.wishlist.length },
   { key:"addresses", icon:MapPin, title:"Địa chỉ đã lưu", action:"Quản lý địa chỉ", to:{ name:"account", query:{ tab:"addresses" } },
@@ -1146,35 +1192,52 @@ const activeOrderArtwork = computed(() => {
               <div>
                 <h2>Kho mã ưu đãi</h2>
                 <p>
-                  Mã được lưu theo tài khoản. Điều kiện và hiệu lực được kiểm tra
-                  khi thanh toán.
+                  {{ v1Wallet ? "Tối đa 30 mã khả dụng. Mã đã dùng hoặc hết hiệu lực vẫn có thể xem lại." : "Mã được lưu theo tài khoản. Điều kiện và hiệu lực được kiểm tra khi thanh toán." }}
                 </p>
               </div>
               <RouterLink
-                v-if="dealsState.saved.length"
+                v-if="!v1Wallet && (dealsState.saved.length||visiblePartnerCodes.length)"
                 to="/deals"
                 class="purchase-text-link"
                 >Khám phá ưu đãi <ArrowRight :size="16"
               /></RouterLink>
             </div>
-            <RouterLink v-if="showPrepaidCards" to="/prepaid" class="purchase-btn purchase-btn-outline">
+            <nav v-if="v1Wallet" class="v1-wallet-links" aria-label="Liên kết ưu đãi">
+              <RouterLink to="/deals" class="purchase-text-link">Khám phá ưu đãi <ArrowRight :size="15" aria-hidden="true"/></RouterLink>
+              <RouterLink v-if="showPrepaidCards" to="/prepaid" class="purchase-text-link">DOP Gift <ArrowRight :size="15" aria-hidden="true"/></RouterLink>
+            </nav>
+            <RouterLink v-if="showPrepaidCards && !v1Wallet" to="/prepaid" class="purchase-btn purchase-btn-outline">
               Thẻ trả trước DOP Mart <ArrowRight :size="16" aria-hidden="true" />
             </RouterLink>
             <p v-if="dealsState.walletLoading" role="status">Đang tải ưu đãi đã lưu…</p>
             <EmptyState
-              v-else-if="dealsState.walletError"
+              v-else-if="dealsState.walletError && !v1Wallet"
               variant="error"
               :message="dealsState.walletError"
               action-label="Thử lại"
               @action="loadSavedVouchers"
             />
+            <template v-else>
+              <p v-if="v1Wallet&&dealsState.walletError" class="purchase-note" role="status">{{dealsState.walletError}} <button class="purchase-text-link" type="button" @click="loadSavedVouchers">Thử lại</button></p>
+              <p v-if="v1Wallet&&dealsState.partnerError" class="purchase-note" role="status">{{dealsState.partnerError}} <button class="purchase-text-link" type="button" @click="loadPartnerVouchers(true)">Thử lại</button></p>
+              <div v-if="v1Wallet" class="v1-wallet-toolbar">
+                <div class="v1-wallet-tabs" role="group" aria-label="Trạng thái voucher">
+                  <button v-for="item in walletTabs" :key="item.key" type="button" class="purchase-btn"
+                    :class="walletTab===item.key?'purchase-btn-primary':'purchase-btn-outline'" :aria-pressed="walletTab===item.key" @click="walletTab=item.key">
+                    {{ item.label }} ({{ walletCount(item.key) }})
+                  </button>
+                </div>
+                <DopSelect class="v1-wallet-issuer" label="Bên phát hành" :show-label="false" :model-value="walletIssuer"
+                  :options="[{value:'all',label:'Tất cả bên phát hành'},{value:'dop',label:'DOP Mart'},{value:'partner',label:'Gian hàng liên kết'}]"
+                  @change="walletIssuer=$event as 'all'|'dop'|'partner'" />
+              </div>
             <EmptyState
-              v-else-if="!dealsState.saved.length"
+              v-if="!walletRows.length"
               class="purchase-empty"
               icon="voucher"
               heading-level="h3"
-              title="Chưa có mã đã lưu"
-              message="Lưu mã yêu thích tại trang ưu đãi để dùng khi đặt hàng."
+               :title="v1Wallet && walletTab !== 'available' ? 'Chưa có voucher ' + (walletTab==='used'?'đã dùng':'hết hiệu lực') : v1Wallet ? 'Chưa có mã khả dụng' : 'Chưa có mã đã lưu'"
+              :message="!v1Wallet || walletTab==='available'?'Lưu mã yêu thích tại trang ưu đãi để dùng khi đặt hàng.':'Các mã tương ứng sẽ xuất hiện tại đây.'"
             >
               <template #actions
                 ><RouterLink
@@ -1186,37 +1249,44 @@ const activeOrderArtwork = computed(() => {
             </EmptyState>
             <div v-else class="customer212-vouchers">
               <article
-                v-for="code in dealsState.saved"
-                :key="code"
-                class="customer212-voucher"
+                v-for="row in walletRows"
+                :key="row.key" :id="row.partner ? 'partner-voucher-'+row.partner.id : undefined"
+                class="customer212-voucher" :data-voucher-issuer="v1Wallet ? (row.partner ? 'partner' : 'dop') : undefined"
               >
-                <Ticket :size="24" />
+                <Ticket v-if="!v1Wallet" :size="24" />
                 <div>
-                  <small>{{ voucherIssue(code) || "MÃ ĐÃ LƯU" }}</small><strong>{{ code }}</strong>
+                  <small v-if="v1Wallet" class="wallet-issuer-name voucher-issuer-name"><Store v-if="row.partner" :size="14" aria-hidden="true"/><Ticket v-else :size="14" aria-hidden="true"/><span>{{row.issuer}}</span></small>
+                  <strong>{{row.code}}</strong>
+                  <small class="wallet-voucher-status">{{row.issue || (row.saved?(v1Wallet?"Đã lưu":"MÃ ĐÃ LƯU"):(v1Wallet?"Đã sử dụng":"ĐÃ SỬ DỤNG"))}}</small>
+                  <small v-if="v1Wallet&&walletBenefit(row)" class="wallet-benefit">{{walletBenefit(row)}}</small>
+                  <small v-if="v1Wallet&&row.offer?.endsAt">Đến {{walletDates.format(new Date(row.offer.endsAt))}}</small>
+                  <small v-if="v1Wallet&&(row.offer?.ownUses??0)>0">Đã dùng {{row.offer?.ownUses}} lượt</small>
+                  <small v-if="row.partner&&!row.partner.storeOpen&&!row.issue">Gian hàng chưa nhận đơn</small>
                 </div>
                 <div class="customer216-voucher-actions">
-                  <button v-if="!voucherIssue(code)"
+                  <button v-if="row.saved && !row.issue"
                     class="purchase-btn purchase-btn-primary"
                     type="button"
-                    :aria-label="'Chọn mã ' + code"
-                    @click="chooseVoucher(code)"
+                    :aria-label="'Chọn mã ' + row.code + (row.partner?' · '+row.issuer:'')"
+                    @click="row.partner?choosePartnerOffer(row.partner):chooseVoucher(row.code)"
                   >
                     Chọn mã</button
                   ><button
-                    class="purchase-text-link"
-                    :aria-label="'Bỏ lưu ' + code"
+                    v-if="row.saved" class="purchase-text-link"
+                    :aria-label="'Bỏ lưu ' + row.code + (row.partner?' · '+row.issuer:'')"
                     :disabled="dealsState.walletBusy"
-                    @click="removeVoucher(code)"
+                    @click="row.partner?removePartnerOffer(row.partner):removeVoucher(row.code)"
                   >
                     Bỏ lưu
                   </button>
                 </div>
               </article>
             </div>
-            <p v-if="dealsState.saved.length" class="purchase-note">
-              Bạn có thể chọn các mã đã lưu tại bước thanh toán.
-              <RouterLink to="/cart" class="purchase-text-link"
-                >Xem giỏ hàng</RouterLink
+            </template>
+            <p v-if="dealsState.saved.length || (v1Wallet && dealsState.partnerOffers.some(p=>p.saved))" class="purchase-note">
+              {{ v1Wallet ? "Dùng mã ở bước thanh toán." : "Bạn có thể chọn các mã đã lưu tại bước thanh toán." }}
+              <RouterLink to="/cart" :aria-label="v1Wallet ? 'Xem giỏ hàng' : undefined" class="purchase-text-link"
+                >{{ v1Wallet ? "Giỏ hàng" : "Xem giỏ hàng" }}</RouterLink
               >
             </p>
           </section>

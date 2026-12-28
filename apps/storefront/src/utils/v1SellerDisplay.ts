@@ -75,6 +75,7 @@ export interface SellerQuote {
   total: number;
   voucherCode: string | null;
   voucherEligible?: boolean;
+  voucherEligibleSubtotal?:number;
 }
 export interface SellerOrderSummary extends SellerQuote {
   id: string;

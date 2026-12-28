@@ -10,3 +10,9 @@ export function saveDeliveryDraft(fields:DeliveryFields){
 export function clearCheckoutDraft(){checkoutDraft.delivery=null;checkoutDraft.voucher=null;delete checkoutDraft.voucherMode;delete checkoutDraft.sellerVouchers;delete checkoutDraft.usePrepaid;checkoutDraft.attempt=null;}
 
 export function chooseCheckoutVoucher(code:string|null){checkoutDraft.voucher=code;checkoutDraft.voucherMode=code?"manual":"none";if(code)checkoutDraft.usePrepaid=false;}
+
+export function chooseCheckoutPartnerVoucher(storeId:string,code:string|null){
+  const codes={...checkoutDraft.sellerVouchers};
+  if(code){codes[storeId]=code;checkoutDraft.usePrepaid=false;}else delete codes[storeId];
+  if(Object.keys(codes).length)checkoutDraft.sellerVouchers=codes;else delete checkoutDraft.sellerVouchers;
+}

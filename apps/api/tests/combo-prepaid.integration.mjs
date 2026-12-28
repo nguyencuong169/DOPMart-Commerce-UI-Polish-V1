@@ -33,11 +33,29 @@ assert.equal(purchase.status,'PENDING');
 const wallet=()=>ok('/commerce/prepaid',{token});
 assert.equal((await wallet()).cards.length,0);
 await post('/admin/prepaid/purchases/'+purchase.id+'/confirm',{paymentReference:'QA-'+randomUUID()},staff);
-const card=()=>wallet().then(w=>w.cards.find(c=>c.purchaseId===purchase.id));
-assert.equal((await card()).balance,200000);
+const discountedCard=()=>wallet().then(w=>w.cards.find(c=>c.purchaseId===purchase.id));
+assert.equal((await discountedCard()).balance,200000);
+assert.equal((await discountedCard()).fullPriceOnly,true);
 const productId='combo:combo-demo-nang-luong';
 const item=encodeURIComponent(productId);
 await ok('/commerce/cart/'+item,{method:'PUT',token,body:{quantity:1}});
+const restricted=await post('/commerce/quote',{productIds:[productId],usePrepaid:true},token);
+assert.equal(restricted.total,53400);assert.equal(restricted.prepaid.applied,0);assert.equal(restricted.amountDue,53400);
+const ineligible=await request('/commerce/checkout',{method:'POST',token,body:{key:randomUUID(),recipient:'Gift QA',phone:'0900000000',address:'QA Office',payment:'cod',productIds:[productId],usePrepaid:true,expectedTotal:restricted.total,expectedPrepaidAmount:0,expectedAmountDue:restricted.total,reviewToken:restricted.reviewToken}});
+assert.equal(ineligible.status,400);assert.equal(ineligible.body.code,'PREPAID_NO_ELIGIBLE');
+assert.equal((await discountedCard()).balance,200000);
+await ok('/commerce/cart/sku-04990',{method:'PUT',token,body:{unitId:'unit-04990-can',quantity:4}});
+const mixed=await post('/commerce/quote',{productIds:[productId,'sku-04990:unit-04990-can'],usePrepaid:true},token);
+assert.equal(mixed.prepaid.applied,50000);assert.equal(mixed.amountDue,53400);
+const facePlan=plans.find(p=>p.faceValue===100000&&p.price===100000);
+assert.ok(facePlan);
+const face=await post('/commerce/prepaid/purchases',{planId:facePlan.id,mode:'self',key:randomUUID()},token);
+await post('/admin/prepaid/purchases/'+face.id+'/confirm',{paymentReference:'QA-'+randomUUID()},staff);
+const card=()=>wallet().then(w=>w.cards.find(c=>c.purchaseId===face.id));
+assert.equal((await card()).fullPriceOnly,false);
+assert.equal((await card()).balance,100000);
+const both=await post('/commerce/quote',{productIds:[productId,'sku-04990:unit-04990-can'],usePrepaid:true},token);
+assert.equal(both.prepaid.applied,103400);assert.equal(both.amountDue,0);
 const quote=await post('/commerce/quote',{productIds:[productId],usePrepaid:true},token);
 assert.equal(quote.total,53400);
 assert.equal(quote.prepaid.applied,53400);
@@ -47,7 +65,7 @@ const body={key:randomUUID(),recipient:'Combo QA',phone:'0900000000',address:'QA
 const stale = await request('/commerce/checkout',{method:'POST',token,
   body:{...body,expectedPrepaidAmount:quote.prepaid.applied-1}});
 assert.equal(stale.status,409);
-assert.equal((await card()).balance,200000);
+assert.equal((await card()).balance,100000);
 assert.equal((await ok('/commerce/orders',{token})).length,0);
 const [order, retry] = await Promise.all([
   post('/commerce/checkout',body,token),
@@ -56,8 +74,10 @@ const [order, retry] = await Promise.all([
 assert.equal(order.id,retry.id);
 assert.equal((await ok('/commerce/orders',{token})).filter(o=>o.checkoutKey===body.key).length,1);
 assert.equal(order.prepaidAmount,53400);assert.equal(order.amountDue,0);
-assert.equal((await card()).balance,146600);
+assert.equal((await card()).balance,46600);
 assert.equal((await post('/commerce/checkout',body,token)).id,order.id);
+assert.equal((await discountedCard()).balance,200000);
+await ok('/commerce/cart/sku-04990',{method:'PUT',token,body:{unitId:'unit-04990-can',quantity:0}});
 const group=await post('/commerce/group-orders',{name:'Combo QA',durationMinutes:30},token);
 const room='/commerce/group-orders/'+group.id;
 await ok(room+'/items/'+item,{method:'PUT',token,body:{quantity:1}});
@@ -66,17 +86,19 @@ const groupQuote=await post(room+'/quote',{},token);
 assert.equal(groupQuote.total,53400);
 const g=await post(room+'/checkout',{key:randomUUID(),recipient:'Group Combo QA',phone:'0900000000',
  address:'QA Office',payment:'cod',expectedTotal:groupQuote.total,reviewToken:groupQuote.reviewToken},token);
-assert.equal((await card()).balance,146600);
+assert.equal((await card()).balance,46600);
 const grouped=(await ok('/commerce/orders',{token})).find(x=>x.id===(g.orderId??g.id));
 assert.equal(grouped.total,53400);
 assert.equal(grouped.prepaidAmount,0);
-console.log('PASS personal Combo pays 53,400 once from prepaid with 0 COD; ordinary group Combo keeps COD and does not spend card value');
+console.log('PASS discounted Gift excludes combo; full-face Gift covers combo; group stays COD');
 
 const cancel = () => request('/admin/orders/'+order.id, {method:'PATCH',token:staff,
   body:{status:'cancelled',expectedStatus:'pending'}});
 assert.equal((await cancel()).status,200);
 assert.notEqual((await cancel()).status,200);
-assert.equal((await card()).balance,200000);
+assert.equal((await card()).balance,100000);
 assert.equal((await post('/commerce/checkout',body,token)).id,order.id);
-assert.equal((await card()).balance,200000);
+assert.equal((await card()).balance,100000);
 console.log('PASS stale combo quote, simultaneous retries, one debit, one refund and replay after cancellation');
+
+assert.equal((await discountedCard()).balance,200000);

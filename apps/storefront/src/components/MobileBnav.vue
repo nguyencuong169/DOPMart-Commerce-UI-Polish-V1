@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { RouterLink, useRoute } from "vue-router";
-import { computed, type Component } from "vue";
+import { RouterLink, useRoute, useRouter } from "vue-router";
+import { computed, ref, watch, onMounted, onBeforeUnmount, nextTick, type Component } from "vue";
 import {
   LayoutGrid,
   Gift,
@@ -9,6 +9,11 @@ import {
   UserRound,
   Check,
   ChevronUp,
+  ChevronRight,
+  Ticket,
+  Store,
+  Tag,
+  X,
 } from "@lucide/vue";
 import { cartCount } from "../stores/commerce";
 import {
@@ -19,9 +24,11 @@ import {
 } from "../stores/groupShopping";
 import { remote, connected } from "../services/customer";
 import { auth } from "../stores/auth";
+import { availablePartnerVouchers, dealsState } from "../stores/deals";
 import { accountMenuOpen, setAccountMenuOpen } from "../stores/mobileUi";
 
 const route = useRoute();
+const router = useRouter();
 const isV1 = __STOREFRONT_DESIGN__ === "v1";
 const isSignedIn = () => (remote ? connected.value : auth.signedIn);
 const accountMenuAvailable = computed(
@@ -89,7 +96,51 @@ const items = computed<NavigationItem[]>(() => {
   return navigation;
 });
 
+// Contextual navigation is opt-in per page. Away from Deals, the normal
+// destination link remains unchanged. Account retains its existing sheet.
+const dealsMenu = ref<HTMLDialogElement|null>(null);
+const dealsMenuOpen = ref(false);
+const isDealsMenu = (item: NavigationItem) => isV1 && route.name === "deals" && item.to === "/deals";
+const isContextMenu = (item: NavigationItem) => isAccountMenu(item) || isDealsMenu(item);
+const dealSections = computed(() => [
+  {hash:'#deals-hot-shelf',label:'Món giảm giá',icon:Tag},
+  {hash:'#deals-vouchers',label:'Voucher DOP Mart',icon:Ticket,issuer:'dop'},
+  ...(availablePartnerVouchers().length||dealsState.partnerError ? [{hash:'#deals-partner-vouchers',label:'Voucher gian hàng liên kết',icon:Store,issuer:'partner'}] : []),
+]);
+function closeDealsMenu(){
+  if(dealsMenu.value?.open)dealsMenu.value.close();
+  dealsMenuOpen.value=false;
+}
+function toggleDealsMenu(){
+  if(dealsMenuOpen.value){closeDealsMenu();return;}
+  if(dealsMenu.value && window.matchMedia('(max-width:767px)').matches){
+    dealsMenu.value.showModal();dealsMenuOpen.value=true;
+  }
+}
+function dealsBackdrop(event:MouseEvent){
+  const dialog=dealsMenu.value;
+  if(!dialog||event.target!==dialog)return;
+  const r=dialog.getBoundingClientRect();
+  if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)closeDealsMenu();
+}
+async function jumpDeals(hash:string){
+  closeDealsMenu();
+  if(route.name!=='deals')return;
+  if(route.hash!==hash)await router.push({path:route.path,query:route.query,hash});
+  await nextTick();
+  if(route.name!=='deals')return;
+  const target=document.getElementById(hash.slice(1));
+  target?.querySelector<HTMLElement>('h2,h3')?.focus({preventScroll:true});
+  target?.scrollIntoView({block:'start',behavior:'instant'});
+}
+let media:MediaQueryList|undefined;
+const onResize=()=>{if(!media?.matches)closeDealsMenu();};
+onMounted(()=>{if(isV1){media=window.matchMedia('(max-width:767px)');media.addEventListener('change',onResize);}});
+onBeforeUnmount(()=>{media?.removeEventListener('change',onResize);closeDealsMenu();});
+watch(()=>route.fullPath,closeDealsMenu);
+
 function handleItemClick(item: NavigationItem) {
+  if (isDealsMenu(item)) { toggleDealsMenu(); return; }
   if (isAccountMenu(item)) {
     setAccountMenuOpen(!accountMenuOpen.value);
     return;
@@ -105,14 +156,14 @@ function handleItemClick(item: NavigationItem) {
     aria-label="Điều hướng di động"
   >
     <component
-      :is="isAccountMenu(item) ? 'button' : RouterLink"
+      :is="isContextMenu(item) ? 'button' : RouterLink"
       v-for="item in items"
       :key="item.to"
-      :to="isAccountMenu(item) ? undefined : item.to"
-      :type="isAccountMenu(item) ? 'button' : undefined"
-      :aria-haspopup="isAccountMenu(item) ? 'dialog' : undefined"
-      :aria-expanded="isAccountMenu(item) ? accountMenuOpen : undefined"
-      :aria-controls="isAccountMenu(item) ? 'mobile-account-menu' : undefined"
+      :to="isContextMenu(item) ? undefined : item.to"
+      :type="isContextMenu(item) ? 'button' : undefined"
+      :aria-haspopup="isContextMenu(item) ? 'dialog' : undefined"
+      :aria-expanded="isDealsMenu(item) ? dealsMenuOpen : isAccountMenu(item) ? accountMenuOpen : undefined"
+      :aria-controls="isDealsMenu(item) ? 'mobile-deals-menu' : isAccountMenu(item) ? 'mobile-account-menu' : undefined"
       @click="handleItemClick(item)"
       class="bnav-item"
       :class="{
@@ -122,7 +173,7 @@ function handleItemClick(item: NavigationItem) {
       :aria-current="
         item.names.includes(String(route.name)) ? 'page' : undefined
       "
-      :aria-label="isAccountMenu(item) ? 'Menu tài khoản' : item.ariaLabel"
+      :aria-label="isDealsMenu(item) ? 'Menu ưu đãi' : isAccountMenu(item) ? 'Menu tài khoản' : item.ariaLabel"
     >
       <span
         class="bnav-icon-wrap"
@@ -153,7 +204,7 @@ function handleItemClick(item: NavigationItem) {
       </span>
       <span class="bnav-label"
         ><ChevronUp
-          v-if="isAccountMenu(item)"
+          v-if="isContextMenu(item)"
           class="bnav-account-chevron"
           :size="12"
           aria-hidden="true"
@@ -162,6 +213,19 @@ function handleItemClick(item: NavigationItem) {
         }}</span
       >
     </component>
+    <dialog v-if="isV1" ref="dealsMenu" id="mobile-deals-menu" class="mobile-context-sheet"
+      aria-labelledby="mobile-deals-title" @close="dealsMenuOpen=false" @click="dealsBackdrop">
+      <div class="account-sheet-head">
+        <h2 id="mobile-deals-title">Ưu đãi</h2>
+        <button type="button" aria-label="Đóng menu ưu đãi" autofocus @click="closeDealsMenu"><X :size="20" aria-hidden="true"/></button>
+      </div>
+      <div class="customer26-nav">
+        <a v-for="item in dealSections" :key="item.hash" :href="item.hash" :data-voucher-issuer="item.issuer" @click.prevent="jumpDeals(item.hash)">
+          <component :is="item.icon" :size="19" aria-hidden="true"/><span>{{item.label}}</span><ChevronRight :size="15" aria-hidden="true"/>
+        </a>
+        <RouterLink to="/prepaid" @click="closeDealsMenu"><Gift :size="19" aria-hidden="true"/><span>DOP Gift</span><ChevronRight :size="15" aria-hidden="true"/></RouterLink>
+      </div>
+    </dialog>
   </nav>
 </template>
 

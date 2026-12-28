@@ -31,7 +31,7 @@ import { discovery } from "../stores/discovery";
 import { recommendations } from "../utils/recommendations";
 import DiscoveryShelf from "../components/common/DiscoveryShelf.vue";
 import { commerce, checkoutState } from "../stores/commerce";
-import { chooseCheckoutVoucher, checkoutDraft } from "../stores/checkoutDraft";
+import { chooseCheckoutVoucher, chooseCheckoutPartnerVoucher, checkoutDraft } from "../stores/checkoutDraft";
 import { usableSavedCodes } from "../stores/deals";
 import * as customer from "../services/customer";
 import CartProductName from "../components/common/CartProductName.vue";
@@ -108,6 +108,7 @@ const sellerCartGroups = computed(() => displayedSellerGroups(enriched.value, ro
 const hasPartnerSelection = computed(() => sellerCommerce && selected.value.some(row => productSeller(row.product).storeId));
 const hasSelfFulfilledSelection = computed(() => sellerCommerce && selected.value.some(row => productSeller(row.product).selfFulfilled));
 const dopSubtotal = computed(() => selected.value.filter(row => !productSeller(row.product).storeId).reduce((sum,row)=>sum+row.lineTotal,0));
+const selectedPartnerVouchers=computed(()=>v2?[]:displayedSellerGroups(selected.value,row=>row.product,sellerCommerce).flatMap(s=>s.storeId&&checkoutDraft.sellerVouchers?.[s.storeId]?[{storeId:s.storeId,name:s.name,code:checkoutDraft.sellerVouchers[s.storeId]!}]:[]));
 const promotionSubtotal = computed(() => selected.value.filter(row => isDopVoucherEligible(row.product,row.unitId,row.unitPrice))
   .reduce((sum,row)=>sum+row.lineTotal,0));
 
@@ -192,7 +193,7 @@ const unselectedCount = computed(
   () => enriched.value.filter((i) => !i.checked).length,
 );
 const savedCodes = computed(() =>
-  usableSavedCodes.value
+  !v2&&!acceptsDopVoucher.value?[]:usableSavedCodes.value
     .filter((code) => code !== checkoutState.coupon?.code)
     .slice(0, 3),
 );
@@ -703,7 +704,7 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id));
             </div>
             <div
               v-if="
-                checkoutDraft.voucher &&
+                acceptsDopVoucher && checkoutDraft.voucher &&
                 checkoutDraft.voucher !== checkoutState.coupon?.code
               "
               class="cart215-voucher-note"
@@ -720,13 +721,17 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id));
                 Bỏ chọn
               </button>
             </div>
-            <p v-else class="purchase-note">
+            <p v-else-if="!selectedPartnerVouchers.length" class="purchase-note">
               {{
                 savedCodes.length
                   ? "Chọn mã đã lưu để kiểm tra tại thanh toán, hoặc nhập mã khác ở bước tiếp theo."
                   : "Khám phá và lưu mã ưu đãi, hoặc nhập mã trực tiếp ở bước thanh toán."
               }}
             </p>
+            <div v-for="p in selectedPartnerVouchers" :key="p.storeId" class="cart215-voucher-note" role="status">
+              <span>{{p.name}} · Đã chọn {{p.code}}. Kiểm tra tại thanh toán.</span>
+              <button class="purchase-text-link" type="button" @click="chooseCheckoutPartnerVoucher(p.storeId,null)">Bỏ chọn</button>
+            </div>
           </section>
           <p
             v-if="customer.remote && !customer.connected.value"

@@ -52,3 +52,11 @@ test('Vietnam midnight resets one shared daily allowance and requires three full
  assert.equal((await catalog.dailyVoucherGroupsUsed(db,null,[p],before)).size,0);
  assert.equal(calls,1);
 });
+
+test('personal voucher history does not consume global quota twice; per-code limit and legacy exceptions',()=>{
+ const limited={...row,accountLimit:1};
+ assert.equal(publicVoucherCard(limited,1,1,true,now).status,'used');
+ assert.equal(publicVoucherCard(limited,1,0,true,now).status,'available');
+ assert.equal(publicVoucherCard({...limited,accountLimit:0},1,9,true,now).status,'available');
+ assert.equal(publicVoucherCard({...limited,endsAt:now},1,1,true,now).status,'expired');
+});

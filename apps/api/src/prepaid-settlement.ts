@@ -9,10 +9,10 @@ export function prepaidReviewRequired() {
     message:'Giá hoặc số dư thẻ vừa thay đổi. Vui lòng kiểm tra lại số tiền trước khi xác nhận.',
   });
 }
-export async function preparePrepaid(tx:Prisma.TransactionClient,ownerCustomerId:string,eligible:number,enabled:boolean){
+export async function preparePrepaid(tx:Prisma.TransactionClient,ownerCustomerId:string,eligible:number,enabled:boolean,fullPriceEligible=eligible){
   const cards=await tx.prepaidCard.findMany({where:{ownerCustomerId,suspended:false,reversed:false,balance:{gt:0}},
-    select:{id:true,balance:true},orderBy:[{createdAt:'asc'},{id:'asc'}]});
-  return planPrepaid(cards,eligible,enabled);
+    select:{id:true,balance:true,fullPriceOnly:true},orderBy:[{createdAt:'asc'},{id:'asc'}]});
+  return planPrepaid(cards,eligible,enabled,fullPriceEligible);
 }
 
 export async function debitPrepaid(tx:Prisma.TransactionClient,ownerCustomerId:string,orderId:string,debits:ReturnType<typeof planPrepaid>['debits']){

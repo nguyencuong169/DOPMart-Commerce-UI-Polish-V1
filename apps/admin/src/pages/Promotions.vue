@@ -143,12 +143,12 @@ const drawerReceipt = ref<DrawerReceiptState | null>(null);
 const promoEditor = ref<Promotion | null>(null);
 const promoDraft = ref({
   kind: "percent" as Promotion["kind"], value: "" as string | number,
-  minimum: "" as string | number, quantityLimit: "" as string | number,
+  minimum: "" as string | number, quantityLimit: "" as string | number, accountLimit: 1 as string | number,
   active: false, startsAt: "", endsAt: "",
 });
 const creatingPromo = ref(false);
 const newCode = ref("");
-type PromoInput = "code" | "value" | "minimum" | "quantityLimit" | "startsAt" | "endsAt" | "active";
+type PromoInput = "code" | "value" | "minimum" | "quantityLimit" | "accountLimit" | "startsAt" | "endsAt" | "active";
 const promoFieldError = ref<{field: PromoInput; message: string} | null>(null);
 const promoEditorError = ref("");
 const promoEditorConflict = ref(false);
@@ -242,7 +242,7 @@ function mapPromotion(p: Promotion): PromoView {
     targetSku: "",
     targetCategory: "",
     name: `Mã ${p.code}`,
-    scope: [p.minimum > 0 ? `Món nguyên giá tối thiểu ${formatVnd(p.minimum)}` : "Chỉ món lẻ nguyên giá DOP", p.quantityLimit > 0 ? `Tối đa ${p.quantityLimit} lượt` : p.dailyAccountGroup ? "Chưa đặt giới hạn" : "Không giới hạn lượt", ...(p.dailyAccountGroup?["1 mã khai trương/ngày/tài khoản"]:[])].join(" • "),
+    scope: [p.minimum > 0 ? `Món nguyên giá tối thiểu ${formatVnd(p.minimum)}` : "Chỉ món lẻ nguyên giá DOP", p.quantityLimit > 0 ? `Tối đa ${p.quantityLimit} lượt` : p.dailyAccountGroup ? "Chưa đặt giới hạn" : "Không giới hạn lượt", ...(p.dailyAccountGroup?["1 mã khai trương/ngày/tài khoản"]:p.accountLimit?[p.accountLimit+" lượt/tài khoản"]:[])].join(" • "),
     discountPct: isPercent ? p.value : 0,
     maxDiscount: !isPercent ? p.value : 0,
     benefit:
@@ -460,7 +460,7 @@ async function togglePromoStatus(code: string) {
 function editPromo(code?: string) {
   if (promoEditorBusy.value) return;
   const p: Promotion | undefined = code === undefined
-    ? { id: "", code: "", kind: "percent", value: 0, minimum: 0, quantityLimit: 0,
+    ? { id: "", code: "", kind: "percent", value: 0, minimum: 0, quantityLimit: 0, accountLimit:1,
         active: false, startsAt: null, endsAt: null }
     : catalog.promotions.find(item => item.code === code);
   if (p) populatePromoEditor(p, code === undefined);
@@ -471,6 +471,7 @@ function populatePromoEditor(p: Promotion, creating: boolean) {
   promoEditor.value = { ...p };
   promoDraft.value = {
     ...promotionTerms(p),
+    accountLimit:p.accountLimit??0,
     startsAt: vietnamDateTimeInput(p.startsAt),
     endsAt: vietnamDateTimeInput(p.endsAt),
   };
@@ -530,6 +531,8 @@ async function saveEditedPromo() {
   if (minimum === null) return markPromoError("minimum", "Nhập số tiền nguyên từ 0 đến 100.000.000 ₫.");
   const quantityLimit = numberInput(draft.quantityLimit, 0, 100000000);
   if (quantityLimit === null) return markPromoError("quantityLimit", "Nhập số nguyên từ 0 đến 100.000.000.");
+  const accountLimit=numberInput(draft.accountLimit,0,100000000);
+  if(accountLimit===null)return markPromoError("accountLimit","Nhập số lượt mỗi tài khoản: 0 trở lên.");
   let startsAt: string | null, endsAt: string | null;
   try { startsAt = promotionDateValue(draft.startsAt, p.startsAt); }
   catch { return markPromoError("startsAt", "Thời gian bắt đầu không hợp lệ."); }
@@ -546,7 +549,7 @@ async function saveEditedPromo() {
     if(!endsAt||Date.parse(endsAt)-Date.parse(startsAt)!==3*86400000)
       return markPromoError("endsAt","Kết thúc lúc 00:00 sau đúng 3 ngày khai trương.");
   }
-  const terms = { ...draft, value, minimum, quantityLimit, startsAt, endsAt };
+  const terms = { ...draft, value, minimum, quantityLimit, accountLimit, startsAt, endsAt };
   const changes = promotionChanges(p, terms);
   if (!creating && !Object.keys(changes).length) { closeDrawer(); return; }
   promoEditorBusy.value = true;
@@ -1150,6 +1153,12 @@ watchEffect(()=>shellActions.setActions([
                   <small class="promo-form-hint" id="promo-limit-hint">{{ promoEditor.dailyAccountGroup ? "Bắt buộc > 0 khi bật. Mỗi tài khoản chỉ được dùng một mã trong nhóm khai trương mỗi ngày." : "0 = không giới hạn" }}</small>
                   <small v-if="promoFieldError?.field === 'quantityLimit'" class="promo-form-error" id="promo-quantityLimit-error" role="alert">{{ promoFieldError.message }}</small>
                 </div>
+              </div>
+              <div v-if="!promoEditor.dailyAccountGroup" class="pos-field">
+                <label for="editPromoAccountLimit">Lượt mỗi tài khoản</label>
+                <input id="editPromoAccountLimit" name="accountLimit" v-model="promoDraft.accountLimit" class="pos-input" type="number" min="0" step="1" inputmode="numeric" />
+                <small class="promo-form-hint">Mặc định 1 lượt/mã. 0 = không giới hạn.</small>
+                <small v-if="promoFieldError?.field==='accountLimit'" class="promo-form-error" role="alert">{{promoFieldError.message}}</small>
               </div>
               <p class="promo-form-hint" id="promo-schedule-hint">{{ promoEditor.dailyAccountGroup ? "Khai trương: lịch chung 3 ngày, bắt đầu 00:00 ngày đầu và kết thúc 00:00 ngày thứ tư (UTC+7). Bỏ trống chỉ khi tạm dừng." : "Lịch áp dụng · Giờ Việt Nam (UTC+7). Bỏ trống nếu không giới hạn." }}</p>
               <div class="promo-edit-grid">

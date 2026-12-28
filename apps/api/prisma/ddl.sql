@@ -152,6 +152,7 @@ CREATE TABLE "Promotion" (
   "minimum" INTEGER NOT NULL DEFAULT 0 CHECK ("minimum" >= 0),
   "quantityLimit" INTEGER NOT NULL DEFAULT 0
     CONSTRAINT "Promotion_quantityLimit_nonnegative" CHECK ("quantityLimit" >= 0),
+  "accountLimit" INTEGER NOT NULL DEFAULT 1 CONSTRAINT "Promotion_accountLimit_nonnegative" CHECK ("accountLimit" >= 0),
   "active" BOOLEAN NOT NULL DEFAULT false,
   "startsAt" TIMESTAMP(3),
   "endsAt" TIMESTAMP(3),
@@ -544,7 +545,8 @@ CREATE TABLE "PartnerVoucher" (
     "value" INTEGER NOT NULL,
     "minimum" INTEGER NOT NULL DEFAULT 0,
     "quantityLimit" INTEGER NOT NULL DEFAULT 0,
-    "active" BOOLEAN NOT NULL DEFAULT false,
+    "accountLimit" INTEGER NOT NULL DEFAULT 1 CONSTRAINT "PartnerVoucher_accountLimit_nonnegative" CHECK ("accountLimit" >= 0),
+  "active" BOOLEAN NOT NULL DEFAULT false,
     "startsAt" TIMESTAMP(3),
     "endsAt" TIMESTAMP(3),
 
@@ -562,6 +564,16 @@ CREATE UNIQUE INDEX "SellerOrder_orderId_sellerKey_key" ON "SellerOrder"("orderI
 
 -- CreateIndex
 CREATE UNIQUE INDEX "PartnerVoucher_partnerStoreId_code_key" ON "PartnerVoucher"("partnerStoreId", "code");
+
+-- BEGIN PARTNER_VOUCHER_WALLET_DDL
+CREATE TABLE "SavedPartnerVoucher" (
+  "customerId" TEXT NOT NULL REFERENCES "Customer"("id") ON UPDATE CASCADE ON DELETE CASCADE,
+  "partnerVoucherId" TEXT NOT NULL REFERENCES "PartnerVoucher"("id") ON UPDATE CASCADE ON DELETE CASCADE,
+  "savedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY ("customerId", "partnerVoucherId")
+);
+CREATE INDEX "SavedPartnerVoucher_partnerVoucherId_idx" ON "SavedPartnerVoucher"("partnerVoucherId");
+-- END PARTNER_VOUCHER_WALLET_DDL
 
 -- CreateIndex
 CREATE UNIQUE INDEX "PartnerStore_ownerCustomerId_key" ON "PartnerStore"("ownerCustomerId");
@@ -636,6 +648,7 @@ CREATE INDEX "PrepaidPurchase_buyerCustomerId_createdAt_idx" ON "PrepaidPurchase
 CREATE INDEX "PrepaidPurchase_status_createdAt_idx" ON "PrepaidPurchase"("status","createdAt");
 
 CREATE TABLE "PrepaidCard" (
+    "fullPriceOnly" BOOLEAN NOT NULL DEFAULT FALSE,
     "linkIssuedAt" TIMESTAMP(3),
     "revision" INTEGER NOT NULL DEFAULT 0,
     "suspended" BOOLEAN NOT NULL DEFAULT FALSE,

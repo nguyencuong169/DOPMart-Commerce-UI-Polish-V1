@@ -109,11 +109,13 @@ export const error = ref('');
 export type Quote = {
   cartLines?: { id:string; quantity:number; unitPrice:number; unitName?:string; unitMultiplier?:number }[];
   prepaid?: PrepaidQuote;
+  giftPossible?:boolean;
   amountDue?: number;
   sellerOrders?: SellerQuote[];
   reviewToken: string;
   appliedVoucherCode?: string | null;
   voucherEligibleSubtotal?: number;
+  voucherRecommendation?: {code:string; discount:number; total:number; requiresConfirmation:boolean} | null;
   subtotal: number;
   shippingFee: number;
   discount: number;
@@ -180,6 +182,7 @@ export async function request<T>(path: string, method = 'GET', body?: unknown, s
   const sentToken = token;
   const sellerPath = path === '/seller' || path.startsWith('/seller/');
   const prepaidPath = path === '/commerce/prepaid' || path.startsWith('/commerce/prepaid/');
+  const walletPath=path.startsWith('/commerce/saved-vouchers/')||path.startsWith('/commerce/saved-partner-vouchers/');
   const authenticatedPath = path.startsWith('/commerce/') || sellerPath;
   // Seller imports and board photos are the only multipart requests; everything else is JSON.
   const fileUpload = (sellerPath || path.startsWith('/commerce/classifieds/')) && body instanceof FormData;
@@ -199,14 +202,15 @@ export async function request<T>(path: string, method = 'GET', body?: unknown, s
     if (authenticatedPath && token !== sentToken) throw Error('Session changed');
     if (!r.ok) {
       if (r.status === 401 && authenticatedPath) expireUnauthorizedSession(sentToken);
-      const detail = ((sellerPath || prepaidPath) && [400,403,404,409,413,429].includes(r.status)) || r.status === 400 || r.status === 409
+      const detail = ((sellerPath || prepaidPath || walletPath) && [400,403,404,409,413,429].includes(r.status)) || r.status === 400 || r.status === 409
         ? await r.json().catch(() => null) : null;
       effectiveSignal.throwIfAborted();
       throw Object.assign(Error('API ' + r.status), {
         status: r.status,
         reason: detail?.code,
-        customerMessage: (sellerPath || prepaidPath) && typeof detail?.message === 'string' ? detail.message
-          : ['VOUCHER_NO_BENEFIT','VOUCHER_MINIMUM_NOT_MET','VOUCHER_NOT_FOUND','VOUCHER_PAUSED','VOUCHER_NOT_STARTED','VOUCHER_EXPIRED','VOUCHER_EXHAUSTED','VOUCHER_SCOPE','VOUCHER_DAILY_LIMIT','VOUCHER_LOGIN_REQUIRED','VOUCHER_CAMPAIGN_CONFIGURATION','INSUFFICIENT_STOCK','PRODUCT_UNAVAILABLE','STORE_CLOSED'].includes(detail?.code) && typeof detail?.message === 'string' ? detail.message : undefined,
+        sellerStoreId: typeof detail?.sellerStoreId === "string" ? detail.sellerStoreId : undefined,
+        customerMessage: (sellerPath || prepaidPath || walletPath) && typeof detail?.message === 'string' ? detail.message
+          : ['VOUCHER_NO_BENEFIT','VOUCHER_MINIMUM_NOT_MET','VOUCHER_NOT_FOUND','VOUCHER_PAUSED','VOUCHER_NOT_STARTED','VOUCHER_EXPIRED','VOUCHER_EXHAUSTED','VOUCHER_SCOPE','VOUCHER_DAILY_LIMIT','VOUCHER_ACCOUNT_LIMIT','VOUCHER_WALLET_LIMIT','VOUCHER_UNAVAILABLE','PREPAID_NO_ELIGIBLE','VOUCHER_LOGIN_REQUIRED','VOUCHER_CAMPAIGN_CONFIGURATION','INSUFFICIENT_STOCK','PRODUCT_UNAVAILABLE','STORE_CLOSED'].includes(detail?.code) && typeof detail?.message === 'string' ? detail.message : undefined,
       });
     }
     const result = await r.json() as T;

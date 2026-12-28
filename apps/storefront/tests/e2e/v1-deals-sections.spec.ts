@@ -87,13 +87,15 @@ test('V1 refreshed offers keep voucher amounts, conditions and every action reac
   await expect(tickets.nth(0)).toContainText('10%');
   await expect(tickets.nth(1)).toContainText('10.000đ');
   await expect(tickets.nth(2)).toContainText('Giảm phí giao');
-  await expect(tickets.nth(2)).toContainText('Không yêu cầu đơn tối thiểu');
+  await expect(tickets.nth(2)).toContainText('Chỉ món nguyên giá');
   await expect(page.locator('.v1-deals-gift-shelf .deals-prepaid')).toHaveAttribute('href','/prepaid');
   for(const width of [320,375,390,430,431,767,768,1024,1440,1920,2560]){
     await page.setViewportSize({width,height:900});
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
     const controls=page.locator('.v1-deals-list-tools button, #deals-vouchers .btn-save-code, .deals-hero-actions > :is(button,a), .v1-deals-gift-shelf .deals-prepaid');
     for(const control of await controls.all()){
+      if(!await control.isVisible())continue;
+      await control.scrollIntoViewIfNeeded();
       const rect=await control.boundingBox();
       expect(rect?.height).toBeGreaterThanOrEqual(43.5);
       expect(rect!.x).toBeGreaterThanOrEqual(-1);
@@ -104,7 +106,8 @@ test('V1 refreshed offers keep voucher amounts, conditions and every action reac
         const val=el.querySelector('.v1-voucher-value')!.getBoundingClientRect();
         const summary=el.querySelector('.v1-voucher-summary')!.getBoundingClientRect();
         const button=el.querySelector('button')!.getBoundingClientRect();
-        return val.right<=summary.left+1 && summary.right<=button.left+1 && el.scrollWidth<=el.clientWidth+1;
+        const separated=innerWidth<768 ? summary.bottom<=button.top+1 : summary.right<=button.left+1;
+        return val.right<=summary.left+1 && separated && el.scrollWidth<=el.clientWidth+1;
       }), 'ticket columns at '+width).toBe(true);
     }
   }
@@ -116,4 +119,31 @@ test('V1 refreshed offers keep voucher amounts, conditions and every action reac
   await page.goto('/deals?ui=v1');
   await page.locator('.deals-hero-actions').getByRole('link',{name:'DOP Gift'}).click();
   await expect(page).toHaveURL(/\/prepaid/);
+});
+
+test('V1 active Deals tab opens only relevant contextual links and closes on resize',async({page})=>{
+  await page.setViewportSize({width:320,height:740});
+  await setup(page,singles);
+  await page.goto('/deals?ui=v1');
+  const nav=page.locator('.mobile-bnav');
+  const trigger=nav.getByRole('button',{name:'Menu ưu đãi'});
+  const menu=page.getByRole('dialog',{name:'Ưu đãi'});
+  await trigger.click();
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole('link',{name:'Voucher gian hàng liên kết'})).toHaveCount(0);
+  await expect(menu.getByRole('link')).toHaveCount(3);
+  await page.mouse.click(12,80);
+  await expect(menu).toBeHidden();
+  await trigger.click();await expect(menu).toBeVisible();
+  await page.setViewportSize({width:1440,height:900});
+  await expect(menu).toBeHidden();
+  await expect(page.locator('.deals-hero-actions .v1-deals-desktop-cta')).toBeVisible();
+  await page.setViewportSize({width:320,height:740});
+  await trigger.click();await menu.getByRole('link',{name:'Món giảm giá'}).click();
+  await expect(page).toHaveURL(/#deals-hot-shelf$/);
+  await expect(page.locator('#deals-hot-heading')).toBeFocused();
+  await page.reload();await expect(page.locator('#deals-hot-heading')).toBeVisible();
+  await page.locator('.mobile-bnav').getByRole('link',{name:'Sản phẩm',exact:true}).click();
+  await expect(page).toHaveURL(/\/products/);
+  await expect(nav.getByRole('link',{name:'Ưu đãi',exact:true})).toBeVisible();
 });

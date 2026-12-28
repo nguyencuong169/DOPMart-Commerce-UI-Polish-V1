@@ -1,3 +1,4 @@
+import { VoucherExpiry } from "./voucher-expiry";
 import { GuestOrderExpiry } from './guest-order-expiry';
 import { PrepaidCardController, PrepaidCardAdminController } from './prepaid-card.controller';
 import { SellerController } from './seller.controller';
@@ -23,5 +24,5 @@ class HealthController {
   @Get('live') live(){return {status:'ok'};}
   @Get() async check(){if(!await this.db.isReady())throw new ServiceUnavailableException('Service unavailable');return {status:'ok',database:'connected'};}
 }
-@Module({imports:[ConfigModule.forRoot({isGlobal:true})],controllers:[PrepaidCardController,PrepaidCardAdminController,SellerController,SellerFulfillmentController,ClassifiedsController,ClassifiedsAdminController,StaffController,ContentController,ContentAdminController,CustomerController,CommerceController,CommerceAdminController,InventoryController,StockReceiptsController,HealthController,CatalogController,AuthController,AdminSecurityController,ComboController,ComboAdminController,PartnerStoreController,PartnerStoreAdminController],providers:[PrismaService,AuthService,StaffGuard,NotificationEvents,GuestOrderExpiry]})
+@Module({imports:[ConfigModule.forRoot({isGlobal:true})],controllers:[PrepaidCardController,PrepaidCardAdminController,SellerController,SellerFulfillmentController,ClassifiedsController,ClassifiedsAdminController,StaffController,ContentController,ContentAdminController,CustomerController,CommerceController,CommerceAdminController,InventoryController,StockReceiptsController,HealthController,CatalogController,AuthController,AdminSecurityController,ComboController,ComboAdminController,PartnerStoreController,PartnerStoreAdminController],providers:[PrismaService,AuthService,StaffGuard,NotificationEvents,GuestOrderExpiry,VoucherExpiry]})
 export class AppModule {}

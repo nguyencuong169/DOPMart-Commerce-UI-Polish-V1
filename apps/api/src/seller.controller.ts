@@ -175,10 +175,10 @@ async function writeUnits(
   }
 }
 
-const voucherKeys = ['code','kind','value','minimum','quantityLimit','active','startsAt','endsAt'] as const;
+const voucherKeys = ['code','kind','value','minimum','quantityLimit','accountLimit','active','startsAt','endsAt'] as const;
 export function sellerVoucherPayload(raw: unknown, current?: {
   code: string; kind: string; value: number; minimum: number; quantityLimit: number;
-  active: boolean; startsAt: Date | null; endsAt: Date | null;
+  accountLimit?:number; active: boolean; startsAt: Date | null; endsAt: Date | null;
 }) {
   const input = record(raw, voucherKeys);
   const code = input.code === undefined && current ? current.code : str(input.code, 'Mã voucher', 32).toUpperCase();
@@ -192,6 +192,7 @@ export function sellerVoucherPayload(raw: unknown, current?: {
   return {
     code, kind, value, startsAt, endsAt,
     minimum: input.minimum === undefined ? current?.minimum ?? 0 : num(input.minimum, 'Đơn tối thiểu', 0, 100000000),
+    ...(input.accountLimit===undefined?{}:{accountLimit:num(input.accountLimit,'Lượt mỗi tài khoản',0,1000000)}),
     quantityLimit: input.quantityLimit === undefined ? current?.quantityLimit ?? 0 : num(input.quantityLimit, 'Giới hạn lượt sử dụng', 0, 1000000),
     active: input.active === undefined ? current?.active ?? false : bool(input.active, 'Trạng thái voucher'),
   };

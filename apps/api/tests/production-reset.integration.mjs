@@ -149,7 +149,7 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
     assert.deepEqual(row, { sku: 16, units: 17, stock: 66, receipts: 1, staff: 4, customers: 3,
       orders: 0, promotions: openingManifest.promotions.length, combos: openingManifest.combos.length, plans: 5, balanced: 16 });
     assert.match(cli(['prisma/db-switch.ts', 'status']), /Product.createdAt\s*:\s*OK/);
-    assert.match(cli(['prisma/db-smoke-check.ts']), /all 44 models are queryable/);
+    assert.match(cli(['prisma/db-smoke-check.ts']), /all 45 models are queryable/);
   };
 
   const rootProfile = join(root, '.env');
@@ -787,6 +787,46 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
     assert.deepEqual(await backupState(active),after);
   });
 
+  await t.test('voucher-account and Gift scope migration preserves old terms, ledger and OID',async()=>{
+    await query(`INSERT INTO "PrepaidPurchase"(id,"planId","buyerCustomerId",key,name,"faceValue",price,mode,status,"paymentReference","confirmedAt","confirmedByStaffId")
+      VALUES ('voucher-policy-legacy-buy','prod-prepaid-200','prod-user-cuongnh','voucher-policy-legacy','Legacy Gift',200000,190000,'self','CONFIRMED','fixture-policy-legacy',NOW(),(SELECT id FROM "Staff" WHERE role='SUPER_ADMIN' LIMIT 1));
+      INSERT INTO "PrepaidCard"(id,"purchaseId","ownerCustomerId","faceValue",balance,"claimedAt")
+      VALUES ('voucher-policy-legacy-card','voucher-policy-legacy-buy','prod-user-cuongnh',200000,200000,NOW());
+      INSERT INTO "PrepaidEntry"(id,"cardId",kind,amount) VALUES ('voucher-policy-legacy-entry','voucher-policy-legacy-card','ISSUE',200000);
+      ALTER TABLE "Promotion" DROP COLUMN "accountLimit";
+      ALTER TABLE "PartnerVoucher" DROP COLUMN "accountLimit";
+      ALTER TABLE "PrepaidCard" DROP COLUMN "fullPriceOnly";`);
+    const before=await backupState(active),oid=(await databases())[active], backupCount=dumps().length;
+    const check=setup(['--sync','--check']);
+    assert.match(check,/Thêm giới hạn voucher theo tài khoản/);
+    assert.match(check,/Lưu phạm vi áp dụng của thẻ Gift/);
+    assert.deepEqual(await backupState(active),before);
+    assert.match(sync(),/Đã đồng bộ và đối soát thành công/);
+    assert.equal((await databases())[active],oid);
+    assert.equal(dumps().length,backupCount+1);
+    assert.equal(await count('SELECT count(*)::int n FROM "Promotion" WHERE "accountLimit"<>0'),0);
+    assert.equal(await count('SELECT count(*)::int n FROM "PrepaidCard" WHERE "fullPriceOnly"'),0);
+    assert.deepEqual(await query(`SELECT balance,"fullPriceOnly" FROM "PrepaidCard" WHERE id='voucher-policy-legacy-card'`),[{balance:200000,fullPriceOnly:false}]);
+    for(const table of Object.keys(before))if(!['Promotion','PartnerVoucher','PrepaidCard'].includes(table))
+      assert.deepEqual((await backupState(active))[table],before[table],table);
+    assert.match(sync(),/DB đã khớp/);
+    assert.equal(dumps().length,backupCount+1);
+  });
+  await t.test('missing GHLK wallet table is additive; preserves DOP wallet and existing history',async()=>{
+    await query(`INSERT INTO "SavedVoucher"("customerId","promotionCode") SELECT 'prod-user-cuongnh',code FROM "Promotion" LIMIT 1 ON CONFLICT DO NOTHING;
+      DROP TABLE "SavedPartnerVoucher";`);
+    const before=await backupState(active),oid=(await databases())[active],n=dumps().length;
+    assert.match(setup(['--sync','--check']),/Thêm kho voucher gian hàng liên kết/);
+    assert.deepEqual(await backupState(active),before);
+    assert.match(sync(),/Đã đồng bộ và đối soát thành công/);
+    const after=await backupState(active);
+    for(const table of Object.keys(before))assert.deepEqual(after[table],before[table],table);
+    assert.equal(after.SavedPartnerVoucher.count,'0');
+    assert.equal((await databases())[active],oid);
+    assert.equal(dumps().length,n+1);
+    assert.match(sync(),/DB đã khớp/);
+    assert.equal(dumps().length,n+1);
+  });
   await t.test('explicit opening sync: activate only untouched valid offers, audit, preserve ledger, and never reactivate',async()=>{
     const before=await backupState(active), previousOid=(await databases())[active], loginBefore=read(report), profileBefore=read(profile);
     const [fresh,edited]=openingManifest.promotions;

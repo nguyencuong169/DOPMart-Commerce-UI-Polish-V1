@@ -181,7 +181,7 @@ function purchaseDto(p:Purchase, showUnclaimedGift=false) {
 }
 function cardDto(c:Card) {
   return {
-    id:c.id, purchaseId:c.purchaseId, name:c.purchase.name, faceValue:c.faceValue, balance:c.balance,
+    id:c.id, purchaseId:c.purchaseId, name:c.purchase.name, faceValue:c.faceValue, balance:c.balance, fullPriceOnly:c.fullPriceOnly,
     revision:c.revision, status:c.reversed?"REVERSED":c.suspended?"SUSPENDED":!c.ownerCustomerId?'UNCLAIMED':c.balance>0?'ACTIVE':'USED',
     createdAt:c.createdAt, claimedAt:c.claimedAt,
   };
@@ -318,7 +318,7 @@ export class PrepaidCardController {
     const {purchaseId,revision} = await parseClaim(this.db,body);
     const card = await this.db.prepaidCard.findFirst({
       where:{purchaseId,revision,suspended:false,reversed:false,ownerCustomerId:null,purchase:{status:'CONFIRMED',mode:'gift'}},
-      select:{faceValue:true},
+      select:{faceValue:true,fullPriceOnly:true},
     });
     if (!card) throw unavailableGift();
     return card;
@@ -345,7 +345,7 @@ export class PrepaidCardController {
         await notifyCard(tx,claimed.purchase.buyerCustomerId,'Quà tặng đã được nhận',
           'Người nhận đã lưu thẻ tặng '+moneyText(claimed.faceValue)+' vào tài khoản của họ.','purchase',purchaseId);
         await notifyCard(tx,customerId,'Đã nhận thẻ tặng',
-          'Thẻ tặng '+moneyText(claimed.faceValue)+' đã vào ví. Số dư của thẻ: '+moneyText(claimed.balance)+'. Có thể dùng khi mua món DOP Mart.','card',claimed.id);
+          'Thẻ tặng '+moneyText(claimed.faceValue)+' đã vào ví. Số dư của thẻ: '+moneyText(claimed.balance)+'. '+(claimed.fullPriceOnly?'Chỉ dùng cho món lẻ nguyên giá DOP Mart.':'Có thể dùng khi mua món DOP Mart.'),'card',claimed.id);
         await publishDashboardChanges(tx,'prepaid');
       }
       return cardDto(claimed);
@@ -501,15 +501,15 @@ export class PrepaidCardAdminController {
         }
         const isSelf=purchase.mode==='self';
         const card=await tx.prepaidCard.create({data:{
-          purchaseId:id,linkIssuedAt:isSelf?null:confirmedAt,faceValue:purchase.faceValue,balance:purchase.faceValue,
+          purchaseId:id,linkIssuedAt:isSelf?null:confirmedAt,faceValue:purchase.faceValue,balance:purchase.faceValue,fullPriceOnly:purchase.price<purchase.faceValue,
           ownerCustomerId:isSelf?purchase.buyerCustomerId:null,claimedAt:isSelf?confirmedAt:null,
           entries:{create:{kind:'ISSUE',amount:purchase.faceValue}},
         },select:purchaseInclude.card.select});
         await tx.auditLog.create({data:{staffId:req.staff.id,action:'PREPAID_CONFIRM_PAYMENT:'+id}});
         await notifyCard(tx,purchase.buyerCustomerId,isSelf?'Thẻ đã được kích hoạt':'Đã phát hành thẻ tặng',
           'Đã xác nhận '+moneyText(purchase.price)+'. '+(isSelf
-            ? 'Thẻ '+moneyText(purchase.faceValue)+' đã vào ví và có thể dùng ngay.'
-            : 'Thẻ tặng '+moneyText(purchase.faceValue)+' đã sẵn sàng. Mở yêu cầu để gửi quà.'),
+            ? 'Thẻ '+moneyText(purchase.faceValue)+' đã vào ví và có thể dùng ngay.'+(purchase.price<purchase.faceValue?' Chỉ dùng cho món lẻ nguyên giá DOP Mart.':'')
+            : 'Thẻ tặng '+moneyText(purchase.faceValue)+' đã sẵn sàng. Mở yêu cầu để gửi quà.'+(purchase.price<purchase.faceValue?' Chỉ dùng cho món lẻ nguyên giá DOP Mart.':'')),
           'purchase',id);
         if(await reconcileStaffRequest(tx,purchase,'CONFIRMED'))await publishPrepaidManagerInbox(tx);
         await publishDashboardChanges(tx,'prepaid');
