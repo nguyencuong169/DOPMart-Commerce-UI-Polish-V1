@@ -9888,9 +9888,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles/pages/partner-market.css": {
-    "mtime": 1798472116.851204,
-    "seen": 1798472147.4176652,
-    "ast_hash": "acafcaacad78026c3eb8f1763ca85b7f",
+    "mtime": 1798478356.2278235,
+    "seen": 1798478400.2932024,
+    "ast_hash": "b7c046a7a9f2906dd0847c68414c5b17",
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles/pages/prepaid-cards.css": {
@@ -10359,6 +10359,12 @@
     "mtime": 1798469890.2586513,
     "seen": 1798472147.4187386,
     "ast_hash": "f1c8142266b9925ef86432f332150730",
+    "semantic_hash": ""
+  },
+  "apps/storefront/tests/e2e/market-search-layout.spec.ts": {
+    "mtime": 1798478356.2279444,
+    "seen": 1798478400.2937994,
+    "ast_hash": "ddbe3bc8d4064a72de256c3f7660fa8c",
     "semantic_hash": ""
   },
   "package-lock.json": {
