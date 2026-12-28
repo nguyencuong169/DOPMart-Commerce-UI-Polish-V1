@@ -21,6 +21,7 @@ const v2 = typeof __STOREFRONT_DESIGN__ !== 'undefined' && __STOREFRONT_DESIGN__
 export const usesLiveGuestStock = () => !v2 && customer.remote && !customer.connected.value;
 const cartReadPhase = ref<'loading' | 'ready' | 'error' | 'stale'>('loading');
 let verifiedCart = false;
+let wishlistNeedsRead = true;
 let cartReadSequence = 0;
 let cartSessionRevision = 0;
 export const personalCartSession = () => cartSessionRevision;
@@ -281,13 +282,42 @@ async function toggleWish(id:string){
   if(customer.remote&&customer.busy.value)return false;
   wishlistPending.value=id;
   const wasSaved=commerce.wishlist.includes(id);
+  const session=customer.sessionRevision();
+  const current=()=>customer.connected.value&&session===customer.sessionRevision();
   try{
     if(customer.remote){
       customer.busy.value=true;
-      await customer.request('/commerce/wishlist/'+encodeURIComponent(id),wasSaved?'DELETE':'PUT');
-      await reloadRemoteWishlist();
+      if(!v2&&wishlistNeedsRead){
+        await reloadRemoteWishlist();
+        if(!current())return false;
+        if(commerce.wishlist.includes(id)!==wasSaved){
+          showToast('Đã đối chiếu danh sách yêu thích. Kiểm tra rồi thao tác lại.','info');return false;
+        }
+      }
+      let acknowledged=false;
+      try{
+        await customer.request('/commerce/wishlist/'+encodeURIComponent(id),wasSaved?'DELETE':'PUT');
+        acknowledged=true;
+      }catch(error){
+        if(v2)throw error;
+        if(!current())return false;
+        const status=(error as {status?:number})?.status;
+        if(status&&status!==408&&status<500)throw error;
+      }
+      try{await reloadRemoteWishlist();}
+      catch(error){
+        if(v2)throw error;
+        if(!current())return false;
+        if(!acknowledged){showToast('Chưa xác nhận được thay đổi yêu thích. Vui lòng thử lại.','info','wishlist');return false;}
+        // The write was acknowledged. Reflect only its exact target while the rest of the list remains unverified.
+        if(wasSaved)commerce.wishlist=commerce.wishlist.filter(value=>value!==id);
+        else if(!commerce.wishlist.includes(id))commerce.wishlist.push(id);
+      }
+      if(!current())return false;
       if(commerce.wishlist.includes(id)===wasSaved){
-        showToast('Chưa cập nhật được danh sách yêu thích. Vui lòng thử lại.','error');return false;
+        if(v2)showToast('Chưa cập nhật được danh sách yêu thích. Vui lòng thử lại.','error');
+        else showToast('Chưa xác nhận được thay đổi yêu thích. Vui lòng thử lại.','info','wishlist');
+        return false;
       }
     }else{
       if(wasSaved)commerce.wishlist.splice(commerce.wishlist.indexOf(id),1);
@@ -297,8 +327,11 @@ async function toggleWish(id:string){
     const name=product(id)?.name??'Sản phẩm';
     showToast(wasSaved?'Đã bỏ '+name+' khỏi yêu thích':'Đã lưu '+name+' vào yêu thích','success',wasSaved?null:'wishlist');
     return true;
-  }catch(e){showToast(String(e),'error');return false;}
-  finally{wishlistPending.value=null;if(customer.remote)customer.busy.value=false;}
+  }catch(e){
+    if(v2)showToast(String(e),'error');
+    else if(current())showToast('Chưa cập nhật được danh sách yêu thích. Vui lòng thử lại.','error','wishlist');
+    return false;
+  }finally{wishlistPending.value=null;if(customer.remote)customer.busy.value=false;}
 }
 function toggleDrawer(open:boolean){setDrawerOpen(open);}
 function scrollToSection(id:string){
@@ -357,6 +390,7 @@ export function initializeStorefront(){
 }
 watch(customer.connected,(connected,previous)=>{
   resetCartRead();
+  wishlistNeedsRead=true;
   if(!connected&&previous){commerce.cart=readGuestCart(localStorage);commerce.wishlist=[];checkoutState.coupon=null;clearCheckoutDraft();}
   else if(connected&&!previous){
     commerce.cart=[];
@@ -365,7 +399,7 @@ watch(customer.connected,(connected,previous)=>{
 },{flush:'sync'});
 export function installHandlers(){}
 export function setNavigation(handler:typeof navigationHandler){navigationHandler=handler;}
-export function clearRemoteCart(){commerce.cart=readGuestCart(localStorage);commerce.wishlist=[];checkoutState.coupon=null;clearCheckoutDraft();}
+export function clearRemoteCart(){commerce.cart=readGuestCart(localStorage);commerce.wishlist=[];wishlistNeedsRead=true;checkoutState.coupon=null;clearCheckoutDraft();}
 export function checkoutDefaults(){return {name:auth.profile.name||'',phone:auth.profile.phone||'',street:'',city:'Thành phố Hà Nội',ward:'',save:false};}
 /** Catalog-owned fields a cart line must not overwrite on the shared product list. */
 function catalogCardFields(p:Product){
@@ -504,5 +538,12 @@ export async function claimGuestCart(reviewExistingCart=false,explicitHandoff=fa
   }
   return !adjusted&&!(reviewExistingCart&&serverIds.size>0&&initialGuest.length>0);
 }
-export async function reloadRemoteWishlist(){const rows=await customer.request<{productId:string}[]>('/commerce/wishlist');commerce.wishlist=rows.map(i=>i.productId);}
+export async function reloadRemoteWishlist(){
+  const session=customer.sessionRevision();
+  try{
+    const rows=await customer.request<{productId:string}[]>('/commerce/wishlist');
+    if(session!==customer.sessionRevision()||!customer.connected.value)throw Error('Wishlist read superseded');
+    commerce.wishlist=rows.map(i=>i.productId);wishlistNeedsRead=false;
+  }catch(error){if(session===customer.sessionRevision())wishlistNeedsRead=true;throw error;}
+}
 export function renderLoginPage(){switchView('login');}

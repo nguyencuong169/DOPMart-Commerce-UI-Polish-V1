@@ -11,24 +11,39 @@ type Body={key:string;recipient:string;phone:string;address:string;expectedTotal
 function order(body:Body,status='pending'){return {id:orderId,checkoutKey:body.key,createdAt:'2026-12-24T08:00:00Z',status,total:body.expectedTotal,
   recipient:body.recipient,phone:body.phone,address:body.address,payment:'cod',subtotal:body.expectedTotal,items:[{productId:product.id,quantity:4,unitId:'single',unitName:'Lon',unitPrice:12500}]};}
 async function setup(page:Page, failure:'before'|'after'|'none'='none', stockConflict=false){
- const state={calls:[] as Body[],orders:[] as ReturnType<typeof order>[],cart:stockConflict?[{...line,unitId:'pack',unitName:'Lốc 6 lon',unitMultiplier:6,unitPrice:70700,quantity:7,availableUnitStock:7},line]:[line],ordersUnavailable:false,cartUnavailable:false,customer:owner,failRestore:false,writes:[] as any[]};
+ const state={calls:[] as Body[],orders:[] as ReturnType<typeof order>[],cart:stockConflict?[{...line,unitId:'pack',unitName:'Lốc 6 lon',unitMultiplier:6,unitPrice:70700,quantity:7,availableUnitStock:7},line]:[line],ordersUnavailable:false,cartUnavailable:false,customer:owner,failRestore:false,writes:[] as any[],cartWriteMode:'normal' as 'normal'|'commit-lost'|'drop',wishes:[] as {productId:string}[],wishWrites:[] as string[],wishWriteMode:'normal' as 'normal'|'commit-lost'|'drop',wishReadFails:false,wishFailAfterWrite:false};
  await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','fixture-recovery'));
  await page.route('**/'+product.imagePath,route=>route.fulfill({path:fileURLToPath(new URL('../../../api/'+product.imagePath,import.meta.url))}));
  await page.route('**/api/**',async route=>{
    const path=new URL(route.request().url()).pathname;
    let json:unknown=[];
    if(path==='/api/products')json=[product];
+   if(path==='/api/products/'+product.id)json=product;
    if(path==='/api/categories')json=[{id:'drinks',name:'Đồ uống'}];
    if(path==='/api/commerce/profile')json={id:state.customer,name:'QA',email:'qa@example.test',phone:'0900000000'};
    if(path.startsWith('/api/commerce/cart/')&&route.request().method()==='PUT'){
      const b=route.request().postDataJSON();state.writes.push(b);
      if(b.quantity>0&&state.failRestore)return route.fulfill({status:409,json:{code:'STOCK_SHORT',message:'Không đủ tồn kho'}});
+     if(state.cartWriteMode==='drop')return route.abort('failed');
      state.cart=b.quantity?[{...line,quantity:b.quantity}]:[];
+     if(state.cartWriteMode==='commit-lost')return route.abort('failed');
      json={ok:true};
    }
    if(path==='/api/commerce/cart'){
      if(state.cartUnavailable)return route.fulfill({status:503,json:{message:'QA cart unavailable'}});
      json=state.cart;
+   }
+   if(path==='/api/commerce/wishlist'){
+     if(state.wishReadFails)return route.fulfill({status:503,json:{}});
+     json=state.wishes;
+   }
+   if(path.startsWith('/api/commerce/wishlist/')){
+     const method=route.request().method();state.wishWrites.push(method);
+     if(state.wishWriteMode==='drop')return route.abort('failed');
+     if(method==='PUT')state.wishes=[{productId:product.id}];else state.wishes=[];
+     if(state.wishFailAfterWrite)state.wishReadFails=true;
+     if(state.wishWriteMode==='commit-lost')return route.abort('failed');
+     json={ok:true};
    }
    if(path==='/api/commerce/addresses')json=[];
    if(path==='/api/commerce/orders'){
@@ -216,4 +231,28 @@ test('V3 homepage links to the shared hub and restores original draft after loss
  expect(bodies[1]).toEqual(bodies[0]);
  expect(state.writes).toEqual([]);
  expect(state.cart).toEqual([line]);
+});
+
+
+test('V1 cart committed quantity with lost response reconciles; dropped write needs explicit read',async({page})=>{
+ const state=await setup(page);state.cartWriteMode='commit-lost';await page.goto('/cart?ui=v1');
+ const qty=page.getByRole('group',{name:'Số lượng '+product.name}),plus=qty.getByRole('button',{name:/Tăng/});
+ await plus.click();await expect(qty.locator('output')).toHaveText('5');expect(state.writes).toHaveLength(1);expect(state.cart[0].quantity).toBe(5);
+ state.cartWriteMode='drop';await plus.click();await expect(page.getByRole('button',{name:'Tải lại giỏ hàng',exact:true})).toBeVisible();await expect(plus).toBeDisabled();expect(state.writes).toHaveLength(2);expect(state.cart[0].quantity).toBe(5);
+ await page.getByRole('button',{name:'Tải lại giỏ hàng',exact:true}).click();await expect(plus).toBeEnabled();await expect(qty.locator('output')).toHaveText('5');expect(state.writes).toHaveLength(2);
+});
+test('V1 lost wishlist add and remove responses reconcile exact state without repeat writes',async({page})=>{
+ const state=await setup(page);state.wishWriteMode='commit-lost';
+ await Promise.all([page.waitForResponse(r=>new URL(r.url()).pathname==='/api/commerce/wishlist'&&r.ok()),page.goto('/product?ui=v1&id='+product.id)]);
+ const wish=page.getByRole('button',{name:'Yêu thích '+product.name,exact:true}).first();await expect(wish).toHaveAttribute('aria-pressed','false');await wish.click();await expect(wish).toHaveAttribute('aria-pressed','true');
+ await wish.click();await expect(wish).toHaveAttribute('aria-pressed','false');expect(state.wishWrites).toEqual(['PUT','DELETE']);expect(state.wishes).toHaveLength(0);
+ state.wishWriteMode='drop';await wish.click();await expect(page.locator('#toast')).toContainText('Chưa xác nhận được thay đổi yêu thích');await expect(wish).toHaveAttribute('aria-pressed','false');expect(state.wishWrites).toEqual(['PUT','DELETE','PUT']);
+});
+test('V1 wishlist acknowledged write survives failed list read; stale view never determines another write',async({page})=>{
+ const state=await setup(page);state.wishFailAfterWrite=true;
+ await Promise.all([page.waitForResponse(r=>new URL(r.url()).pathname==='/api/commerce/wishlist'&&r.ok()),page.goto('/product?ui=v1&id='+product.id)]);
+ const wish=page.getByRole('button',{name:'Yêu thích '+product.name,exact:true}).first();await wish.click();await expect(wish).toHaveAttribute('aria-pressed','true');expect(state.wishWrites).toEqual(['PUT']);
+ await wish.click();await expect(page.locator('#toast')).toContainText('Chưa cập nhật được danh sách yêu thích');expect(state.wishWrites).toEqual(['PUT']);
+ state.wishReadFails=false;state.wishFailAfterWrite=false;state.wishes=[];await wish.click();await expect(wish).toHaveAttribute('aria-pressed','false');await expect(page.locator('#toast')).toContainText('Đã đối chiếu danh sách yêu thích');expect(state.wishWrites).toEqual(['PUT']);
+ await wish.click();await expect(wish).toHaveAttribute('aria-pressed','true');expect(state.wishWrites).toEqual(['PUT','PUT']);
 });
