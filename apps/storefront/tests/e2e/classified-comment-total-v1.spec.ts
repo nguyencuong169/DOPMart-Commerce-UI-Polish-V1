@@ -1,0 +1,64 @@
+import { expect, test } from '@playwright/test';
+import type { Classified, ClassifiedComment } from '../../src/services/classifieds';
+
+for (const width of [390,1440]) test('V1 capped classified thread keeps the authoritative total and verifies lost deletion '+width, async ({page}, info)=>{
+  const now=Date.now();
+  const post:Classified={id:'qa-thread',title:'Tin QA có 202 bình luận',type:'Chia sẻ',body:'Nội dung QA',contact:'Nhắn trong bình luận',detail:null,
+    own:true,created:now,until:now+86400000,ended:false,expired:false,version:1,author:'QA',likeCount:0,commentCount:202,liked:false,
+    reaction:null,reactions:{heart:0,haha:0,wow:0,sad:0},images:[]};
+  const item=(id:string,body:string,parentId:string|null=null,own=false):ClassifiedComment=>({id,body,parentId,author:'QA',own,created:now,likeCount:0,liked:false});
+  const root=item('root','Bình luận gốc cũ'),child=item('child','Trả lời cũ',root.id);
+  let comments=[root,child,...Array.from({length:200},(_,i)=>item('c-'+i,'Bình luận '+i))];
+  let writes=0,deleteCalls=0,failFirst=true;const keys:string[]=[];
+  await page.setViewportSize({width,height:900});await page.emulateMedia({reducedMotion:'reduce'});
+  await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','qa-board'));
+  await page.route('**/api/**',async route=>{
+    const {pathname,searchParams}=new URL(route.request().url());const method=route.request().method();
+    if(pathname.endsWith('/qa-thread/comments')&&method==='GET'){
+      const focus=searchParams.get('focus'),window=comments.slice(-200);
+      for(const target of comments.filter(c=>c.id===focus || (c.id===comments.find(c=>c.id===focus)?.parentId))) if(!window.some(c=>c.id===target.id))window.unshift(target);
+      return route.fulfill({json:{comments:window,commentCount:comments.length}});
+    }
+    if(pathname.endsWith('/qa-thread/comments')&&method==='POST'){
+      const {requestId,body}=route.request().postDataJSON();keys.push(requestId);
+      let created=comments.find(c=>c.id==='new');
+      if(!created){created=item('new',body,null,true);comments.push(created);writes++;}
+      if(failFirst){failFirst=false;return route.abort('failed');}
+      return route.fulfill({json:{...created,commentCount:comments.length}});
+    }
+    if(pathname.endsWith('/qa-thread/comments/root/delete')){
+      deleteCalls++;comments=comments.filter(c=>c.id!=='root'&&c.parentId!=='root');
+      return route.abort('failed'); // server committed; acknowledgement is lost
+    }
+    if(pathname.endsWith('/qa-thread/comments/c-0/delete'))return route.abort('failed'); // not committed
+    const current={...post,commentCount:comments.length};
+    return route.fulfill({json:pathname.endsWith('/classifieds')?{entries:[current],mine:[current],hiddenCount:0}
+      :pathname.endsWith('/classifieds/qa-thread')?current:pathname.endsWith('/profile')?{id:'qa',name:'QA'}:pathname.endsWith('/notifications')?{items:[],unreadCount:0}:[]});
+  });
+  await page.goto('/rao-vat?ui=v1');const card=page.locator('.cf-post').filter({has:page.getByRole('heading',{name:post.title,exact:true})});
+  const total=card.locator('.cf-act--comment .cf-act-count');
+  await expect(total).toHaveText('202');
+  await card.locator('.cf-act--comment').click();await expect(card.locator('.cf-comment')).toHaveCount(200);await expect(total).toHaveText('202');
+  await page.evaluate(()=>document.getElementById('cf-post-title-qa-thread')?.scrollIntoView({block:'start'}));
+  await page.screenshot({path:info.outputPath('thread-'+width+'.png')});
+  const composer=card.getByRole('combobox',{name:'Viết bình luận'});await composer.fill('Bình luận vừa gửi');
+  await card.getByRole('button',{name:'Gửi bình luận'}).click();await expect(card.getByText('Chưa gửi được bình luận. Thử lại.')).toBeVisible();
+  await card.getByRole('button',{name:'Gửi bình luận'}).click();await expect(total).toHaveText('203');expect(writes).toBe(1);expect(keys[0]).toBe(keys[1]);
+  // Focus URL can pull old root and child in addition to the ordinary cap.
+  await page.goto('/rao-vat?ui=v1&post=qa-thread&comment=child');
+  await expect(page.locator('#cf-comment-child')).toBeFocused();await expect(page.locator('#cf-comment-root')).toBeVisible();await expect(total).toHaveText('203');
+  await page.locator('#cf-comment-root').getByRole('button',{name:'Xóa',exact:true}).click();
+  await expect(page.locator('#cf-comment-root')).toHaveCount(0);await expect(page.locator('#cf-comment-child')).toHaveCount(0);await expect(total).toHaveText('201');
+  await expect(card.getByText('Chưa xóa được bình luận. Thử lại.')).toHaveCount(0);expect(deleteCalls).toBe(1);
+  await page.evaluate(()=>document.getElementById('cf-post-title-qa-thread')?.scrollIntoView({block:'start'}));
+  await page.screenshot({path:info.outputPath('deleted-'+width+'.png')});
+  // A failed-before-write deletion must remain visible; exact focus verifies it is still present.
+  await page.locator('#cf-comment-c-1').waitFor();
+  // c-0 may lie outside the refreshed 200-row window; load exact focus before trying it.
+  await page.goto('/rao-vat?ui=v1&post=qa-thread&comment=c-0');
+  await expect(page.locator('#cf-comment-c-0')).toBeFocused();
+  await page.locator('#cf-comment-c-0').getByRole('button',{name:'Xóa',exact:true}).click();
+  await expect(card.getByText('Chưa xóa được bình luận. Thử lại.')).toBeVisible();
+  await expect(page.locator('#cf-comment-c-0')).toHaveCount(1);await expect(total).toHaveText('201');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+});

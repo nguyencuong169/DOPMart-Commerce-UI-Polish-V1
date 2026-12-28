@@ -213,11 +213,29 @@ try {
  await db.query(`INSERT INTO "ClassifiedComment"(id,"postId","authorId",body,"createdAt")
    SELECT $1||'-'||n,$1,$2,'Newer comments',(CURRENT_TIMESTAMP AT TIME ZONE 'UTC')+interval '1 minute'
    FROM generate_series(1,200) AS n`,[oldPost.id,actorId]);
- assert.ok(!(await ok(a,oldItem+'/comments')).comments.some(row=>row.id===oldChild.id));
- const focused=(await ok(a,oldItem+'/comments?focus='+oldChild.id)).comments;
- assert.deepEqual(focused.slice(0,2).map(row=>row.id),[oldRoot.id,oldChild.id]);
- assert.equal((await ok(a,oldItem+'/comments?focus='+reply.id)).comments.length,200,'another post cannot be exposed');
+ const ordinary=await ok(a,oldItem+'/comments');
+ assert.equal(ordinary.comments.length,200);
+ assert.equal(ordinary.commentCount,202);
+ assert.ok(!ordinary.comments.some(row=>row.id===oldChild.id));
+ const focusResult=await ok(a,oldItem+'/comments?focus='+oldChild.id);
+ assert.equal(focusResult.commentCount,202);
+ assert.deepEqual(focusResult.comments.slice(0,2).map(row=>row.id),[oldRoot.id,oldChild.id]);
+ const foreignFocus=await ok(a,oldItem+'/comments?focus='+reply.id);
+ assert.equal(foreignFocus.comments.length,200,'another post cannot be exposed');
+ assert.equal(foreignFocus.commentCount,202);
  assert.equal((await call(a,oldItem+'/comments?focus=bad%20id')).status,400);
+ const intent={body:'One more comment after capped window',requestId:randomUUID()};
+ const extra=await ok(b,oldItem+'/comments','POST',intent);
+ assert.equal(extra.commentCount,203);
+ const replay=await ok(b,oldItem+'/comments','POST',intent);
+ assert.equal(replay.id,extra.id);assert.equal(replay.commentCount,203);
+ const removed=await ok(b,oldItem+'/comments/'+oldRoot.id+'/delete','POST');
+ assert.equal(removed.commentCount,201,'deleting the old root also deletes its child outside the window');
+ const after=await ok(b,oldItem+'/comments?focus='+oldRoot.id);
+ assert.equal(after.commentCount,201);assert.ok(!after.comments.some(row=>row.id===oldRoot.id||row.id===oldChild.id));
+ assert.equal((await ok(a,oldItem)).commentCount,201);
+ assert.equal((await ok(a,oldItem+'/comments/'+extra.id+'/delete','POST')).commentCount,200);
+ console.log('PASS authoritative comment total across capped/focused reads, same-key replay and cascading deletion');
  await ok(a,oldItem+'/delete','POST',{version:oldPost.version});
  assert.equal((await call(a,item+'/report','POST',{reason:'Tin trùng lặp'})).status,404);
  assert.equal((await call(b,item+'/report','POST',{reason:'bogus'})).status,400);

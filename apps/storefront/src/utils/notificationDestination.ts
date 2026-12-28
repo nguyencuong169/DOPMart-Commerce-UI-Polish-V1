@@ -7,6 +7,14 @@ export function classifiedDestination(value: unknown): ClassifiedDestination | n
   return { postId: match[1]!, ...(match[2] ? { commentId: match[2] } : {}) };
 }
 
+/** The local route may carry the storefront selector; notification hrefs stay canonical. */
+export function classifiedPageDestination(value: unknown): ClassifiedDestination | null {
+  const canonical = classifiedDestination(value);
+  if (canonical || typeof value !== 'string') return canonical;
+  const first = value.replace(/^\/rao-vat\?ui=v[123]&/, '/rao-vat?');
+  return classifiedDestination(first !== value ? first : value.replace(/&ui=v[123]$/, ''));
+}
+
 /** Strictly validate the seller suborder ID, not the customer order ID. */
 export function sellerOrderLinkId(value: unknown): string | null {
   return typeof value === 'string' && /^[a-z0-9_-]{1,100}$/i.test(value) && !/\s/.test(value)

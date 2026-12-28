@@ -5064,9 +5064,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/utils/notificationDestination.ts": {
-    "mtime": 1798467377.8300316,
-    "seen": 1798472147.418455,
-    "ast_hash": "c98c676b9ae26df63360b5f374da43cf",
+    "mtime": 1798480938.320647,
+    "seen": 1798481055.4168336,
+    "ast_hash": "e636ab8e1b58556304a70957e5cc1d0e",
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/notifications.spec.ts": {
@@ -5076,9 +5076,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/tests/notificationDestination.test.ts": {
-    "mtime": 1798467377.8340318,
-    "seen": 1798472147.4188213,
-    "ast_hash": "8bdc797a7a0f449073b36611c82c0ebb",
+    "mtime": 1798480938.3216968,
+    "seen": 1798481055.4171638,
+    "ast_hash": "07309e5b99cd4e269be6ae3a34de7dab",
     "semantic_hash": ""
   },
   "apps/admin/tests/notificationEventsAuth.test.ts": {
@@ -6180,15 +6180,15 @@
     "semantic_hash": ""
   },
   "apps/api/src/classifieds.controller.ts": {
-    "mtime": 1798472116.6191974,
-    "seen": 1798472147.4168015,
-    "ast_hash": "a7b95f6f87ca67c34c4a7f1b4e3dea06",
+    "mtime": 1798480711.6837218,
+    "seen": 1798481055.4125872,
+    "ast_hash": "d0869c21520e967b6639f922394ce826",
     "semantic_hash": ""
   },
   "apps/api/tests/classifieds.integration.mjs": {
-    "mtime": 1798472116.6191974,
-    "seen": 1798472147.4170077,
-    "ast_hash": "c6376a46202ef667c510531ae9045466",
+    "mtime": 1798480775.603907,
+    "seen": 1798481055.4132588,
+    "ast_hash": "128218a607fb70d2fcd7027b0e6270d0",
     "semantic_hash": ""
   },
   "apps/api/tests/classifieds.test.mjs": {
@@ -6534,9 +6534,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/services/classifieds.ts": {
-    "mtime": 1798449594.475249,
-    "seen": 1798472147.4180322,
-    "ast_hash": "cff120ff494564a1f1f5086f79704a8e",
+    "mtime": 1798480711.6839385,
+    "seen": 1798481055.415363,
+    "ast_hash": "9b25042061404fe6b2bd449937bf7fc0",
     "semantic_hash": ""
   },
   "apps/storefront/src/utils/holdAnchor.ts": {
@@ -6552,9 +6552,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/components/ClassifiedFeed.vue": {
-    "mtime": 1798449594.4623477,
-    "seen": 1798472147.417697,
-    "ast_hash": "421142259e4243fc9ac82097df41e224",
+    "mtime": 1798480938.321616,
+    "seen": 1798481055.415041,
+    "ast_hash": "1cba95192cf2dff1a55a059a364c836b",
     "semantic_hash": ""
   },
   "apps/storefront/src/design-v3/ClassifiedsStage.vue": {
@@ -10371,6 +10371,12 @@
     "mtime": 1798479766.0571303,
     "seen": 1798480068.4778266,
     "ast_hash": "2d1d2580b1d6743a8457b053dbbb3914",
+    "semantic_hash": ""
+  },
+  "apps/storefront/tests/e2e/classified-comment-total-v1.spec.ts": {
+    "mtime": 1798480938.343949,
+    "seen": 1798481055.4169824,
+    "ast_hash": "9f6145df6ffd6b9568b0d82c82a45596",
     "semantic_hash": ""
   },
   "package-lock.json": {

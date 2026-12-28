@@ -26,12 +26,12 @@ import { filtersFromQuery, filtersToQuery, type BoardFilters } from '../utils/cl
 import { holdNewPosts } from '../utils/classifiedRefresh';
 import { CLASSIFIED_IMAGE_BYTES, CLASSIFIED_IMAGE_MAX, imageProblem, prepareImage } from '../utils/classifiedImages';
 
-import { classifiedDestination } from '../utils/notificationDestination';
+import { classifiedPageDestination } from '../utils/notificationDestination';
 import { focusClassifiedItem, missingClassifiedComment, unavailableClassified } from '../utils/classifiedDestination';
 
 const route = useRoute();
 const router = useRouter();
-const linkedTarget = computed(() => classifiedDestination(route.fullPath));
+const linkedTarget = computed(() => classifiedPageDestination(route.fullPath));
 const linkedPost = ref<Classified | null>(null);
 const linkedMessage = ref('');
 const linkedCommentMissing = ref(false);
@@ -195,7 +195,7 @@ const reportingId = ref('');
 const reportReason = ref<string>(CLASSIFIED_REPORT_REASONS[0]);
 const deletingId = ref('');
 
-interface Thread { items: ClassifiedComment[]; loaded: boolean; busy: boolean; text: string; error: string; replyTo: ClassifiedComment | null; pending?: { intent: string; requestId: string } }
+interface Thread { items: ClassifiedComment[]; loaded: boolean; busy: boolean; revision: number; text: string; error: string; replyTo: ClassifiedComment | null; pending?: { intent: string; requestId: string } }
 const threads = reactive<Record<string, Thread>>({});
 const openThreads = ref<string[]>([]);
 
@@ -359,12 +359,14 @@ function forgetLinked(id: string) {
 }
 async function recheckLinked() {
   const post = linkedPost.value, revision = linkedRevision;
+  const threadRevision = post ? threads[post.id]?.revision : undefined;
   if (!post || linkedChecking || !connected.value || busyId.value || threads[post.id]?.busy) return;
   linkedChecking = true;
   try {
     const next = await classifiedsApi.detail(post.id);
     if (mounted && linkedRevision === revision && next.id === post.id) {
       if (view.value === 'new' && !isArchivedLink(post) && isArchivedLink(next)) view.value = 'mine';
+      if (threads[post.id]?.revision !== threadRevision || threads[post.id]?.busy) next.commentCount = linkedPost.value?.commentCount ?? next.commentCount;
       linkedPost.value = next;
     }
   } catch (error) {
@@ -707,22 +709,41 @@ const { selectedMentionRefs, clearMentionDraft, mentionOptions, mentionIndex, me
 });
 
 function thread(id: string): Thread {
-  if (!threads[id]) threads[id] = { items: [], loaded: false, busy: false, text: '', error: '', replyTo: null }
+  if (!threads[id]) threads[id] = { items: [], loaded: false, busy: false, revision: 0, text: '', error: '', replyTo: null }
   return threads[id]!
+}
+// A thread is a capped window; only an authoritative server total can update the feed.
+function applyCommentCount(id: string, count: unknown, post?: Classified): boolean {
+  if (typeof count !== 'number' || !Number.isSafeInteger(count) || count < 0) return false;
+  const copies = [post, linkedPost.value, ...snapshot.value.entries, ...snapshot.value.mine,
+    ...(latest?.entries ?? []), ...(latest?.mine ?? [])];
+  for (const copy of copies) if (copy?.id === id) copy.commentCount = count;
+  return true;
+}
+async function reconcileCommentCount(post: Classified, t: Thread, count: unknown) {
+  // Old deployments may not send the additive total yet; never infer it from the window.
+  if (applyCommentCount(post.id, count, post)) return;
+  try {
+    const current = await classifiedsApi.detail(post.id);
+    if (threads[post.id] === t) applyCommentCount(post.id, current.commentCount, post);
+  } catch { /* The next normal feed refresh will verify the total. */ }
 }
 async function loadThread(id: string, quiet = false) {
   const t = thread(id), pendingAtRead = t.pending;
+  if (t.busy) return;
+  const readRevision = ++t.revision;
+  const current = () => threads[id] === t && t.revision === readRevision && !t.busy && t.pending === pendingAtRead;
   try {
     const focus = linkedTarget.value?.postId === id ? linkedTarget.value.commentId : undefined;
-    const { comments } = await classifiedsApi.comments(id, focus);
-    if (threads[id] !== t || t.busy || t.pending !== pendingAtRead) return;
+    const { comments, commentCount } = await classifiedsApi.comments(id, focus);
+    if (!current()) return;
+    if (!Array.isArray(comments)) throw new Error('Invalid comments');
     t.items = comments;
     t.loaded = true;
     if (!t.pending) t.error = '';
-    const post = [...snapshot.value.entries, ...snapshot.value.mine].find(p => p.id === id);
-    if (post && !focus) post.commentCount = comments.length;
+    applyCommentCount(id, commentCount);
   } catch {
-    if (!quiet) t.error = 'Chưa tải được bình luận.';
+    if (current() && !quiet) t.error = 'Chưa tải được bình luận.';
   }
 }
 async function toggleThread(post: Classified) {
@@ -743,6 +764,7 @@ async function sendComment(post: Classified) {
   // Retrying the same unacknowledged draft uses its original key; a new intent gets a new key.
   if (t.pending?.intent !== intent) t.pending = { intent, requestId: newClassifiedRequestId() };
   t.busy = true;
+  t.revision++;
   t.error = '';
   try {
     const created = await classifiedsApi.comment(post.id, text, parentId, refs, t.pending.requestId);
@@ -755,7 +777,8 @@ async function sendComment(post: Classified) {
       t.text = '';
       t.replyTo = null;
     }
-    post.commentCount = t.items.length;
+    revision++; // Ignore a feed snapshot that began before this acknowledged write.
+    await reconcileCommentCount(post, t, created.commentCount);
   } catch (error) {
     const failure = error as { status?: number; reason?: string };
     t.error = failure?.reason === 'CLASSIFIED_COMMENT_REMOVED' ? 'Bình luận đã được gửi nhưng sau đó bị xóa.'
@@ -767,14 +790,41 @@ async function sendComment(post: Classified) {
 }
 async function removeComment(post: Classified, comment: ClassifiedComment) {
   const t = thread(post.id);
+  if (t.busy) return;
+  t.busy = true;
+  t.revision++;
+  t.error = '';
+  const current = () => threads[post.id] === t;
+  async function removed(count: unknown) {
+    if (!current()) return;
+    const removedIds = new Set(t.items.filter(c => c.id === comment.id || c.parentId === comment.id).map(c => c.id));
+    t.items = t.items.filter(c => !removedIds.has(c.id));
+    if (t.replyTo && removedIds.has(t.replyTo.id)) t.replyTo = null;
+    if (linkedTarget.value?.postId === post.id && linkedTarget.value.commentId &&
+      removedIds.has(linkedTarget.value.commentId)) linkedCommentMissing.value = true;
+    revision++;
+    await reconcileCommentCount(post, t, count);
+  }
   try {
-    await classifiedsApi.removeComment(post.id, comment.id);
-    // The server removes replies together with their comment.
-    t.items = t.items.filter(c => c.id !== comment.id && c.parentId !== comment.id);
-    if (t.replyTo && !t.items.some(c => c.id === t.replyTo!.id)) t.replyTo = null;
-    post.commentCount = t.items.length;
-  } catch {
-    t.error = 'Chưa xóa được bình luận. Thử lại.';
+    const result = await classifiedsApi.removeComment(post.id, comment.id);
+    await removed(result.commentCount);
+  } catch (error) {
+    if (!current()) return;
+    const status = (error as {status?: number})?.status;
+    if (status === undefined || status === 404 || status >= 500) {
+      try {
+        // Exact focus distinguishes a genuinely removed comment from one outside the 200-row window.
+        const verified = await classifiedsApi.comments(post.id, comment.id);
+        if (!current()) return;
+        if (Array.isArray(verified.comments) && !verified.comments.some(c => c.id === comment.id)) {
+          await removed(verified.commentCount);
+          return;
+        }
+      } catch { /* A failed read is not proof that deletion succeeded. */ }
+    }
+    if (current()) t.error = 'Chưa xóa được bình luận. Thử lại.';
+  } finally {
+    t.busy = false;
   }
 }
 
@@ -1272,7 +1322,7 @@ function askDelete(post: Classified) {
                             <Heart :size="13" aria-hidden="true" />{{ row.c.likeCount ? row.c.likeCount : 'Thích' }}
                           </button>
                           <button type="button" class="cf-link" @click="startReply(p, row.c)">Trả lời</button>
-                          <button v-if="row.c.own || p.own" type="button" class="cf-link" @click="removeComment(p, row.c)">Xóa</button>
+                          <button v-if="row.c.own || p.own" type="button" class="cf-link" :disabled="thread(p.id).busy" @click="removeComment(p, row.c)">Xóa</button>
                         </template>
                         <span v-else-if="row.c.likeCount" class="cf-clike"><Heart :size="13" aria-hidden="true" />{{ row.c.likeCount }}</span>
                       </span>

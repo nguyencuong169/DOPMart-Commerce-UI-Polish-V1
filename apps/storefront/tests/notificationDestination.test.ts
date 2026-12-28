@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { notificationDestination, prepaidPageDestination, sellerOrderFromSearch, sellerOrderLinkId } from '../src/utils/notificationDestination';
+import { classifiedPageDestination, notificationDestination, prepaidPageDestination, sellerOrderFromSearch, sellerOrderLinkId } from '../src/utils/notificationDestination';
 
 describe('Storefront notification destination', () => {
   it('links only to supported order and group views and the deals page', () => {
@@ -54,4 +54,19 @@ it('voucher reminders open only the exact issuer-qualified wallet target',()=>{
  expect(notificationDestination('/account?tab=vouchers')).toBe('/account?tab=vouchers');
  expect(notificationDestination('/account?tab=vouchers&partnerVoucher=voucher-a')).toBe('/account?tab=vouchers&partnerVoucher=voucher-a');
  for(const url of ['/account?tab=vouchers&partnerVoucher=','/account?tab=vouchers&partnerVoucher=x&redirect=https://example.com','/account?tab=vouchers&partnerVoucher=a%2Fb','/account?tab=vouchers&partnerVoucher=a\n'])expect(notificationDestination(url)).toBeNull();
+});
+
+
+it('opens an exact classified target with an explicit version without accepting extra notification params', () => {
+  for (const version of ['v1','v2','v3']) {
+    for (const target of ['post=post_1','post=post_1&comment=reply-2']) {
+      const expected = target.includes('comment') ? {postId:'post_1',commentId:'reply-2'} : {postId:'post_1',commentId:undefined};
+      for (const url of [`/rao-vat?ui=${version}&${target}`, `/rao-vat?${target}&ui=${version}`]) {
+        expect(classifiedPageDestination(url)).toEqual(expected);
+        expect(notificationDestination(url)).toBeNull();
+      }
+    }
+  }
+  for (const url of ['/rao-vat?ui=v1&post=x&ui=v2','/rao-vat?post=x&comment=y&ui=v4','/rao-vat?post=x&comment=y&redirect=z&ui=v1',
+    '/rao-vat?post=x%2Fy&ui=v1','/rao-vat?ui=v1&post=x#y','//example.com/rao-vat?post=x&ui=v1']) expect(classifiedPageDestination(url)).toBeNull();
 });

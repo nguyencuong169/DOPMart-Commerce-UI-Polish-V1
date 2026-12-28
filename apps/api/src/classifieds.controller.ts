@@ -308,26 +308,29 @@ export class ClassifiedsController {
   async comments(@Headers('authorization') header: string, @Param('id') postId: string, @Query('focus') focus?: string) {
     if (focus !== undefined && (typeof focus !== 'string' || !/^[a-zA-Z0-9_-]{1,100}$/.test(focus) || /\s/.test(focus))) throw new BadRequestException('Invalid comment');
     const actor = await this.actor(header), now = new Date();
-    // The poster can still read replies after the listing ended or expired; everyone else only while it is online.
-    const own = await this.db.classifiedPost.findFirst({ where: { id: postId, ownerId: actor, deletedAt: null }, select: { id: true } });
-    if (!own) await this.visiblePost(this.db, postId, actor, now);
-    const rows = await this.db.classifiedComment.findMany({
-      where: { postId, deletedAt: null }, select: commentSelect(actor), orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: THREAD_LIMIT,
-    });
-    if (focus) {
-      const focusRow = rows.find(row => row.id === focus) ?? await this.db.classifiedComment.findFirst({
-        where: { id: focus, postId, deletedAt: null }, select: commentSelect(actor),
+    return this.db.$transaction(async tx => {
+      // The poster can still read replies after the listing ended or expired; everyone else only while it is online.
+      const own = await tx.classifiedPost.findFirst({ where: { id: postId, ownerId: actor, deletedAt: null }, select: { id: true } });
+      if (!own) await this.visiblePost(tx, postId, actor, now);
+      const rows = await tx.classifiedComment.findMany({
+        where: { postId, deletedAt: null }, select: commentSelect(actor), orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: THREAD_LIMIT,
       });
-      if (focusRow && !rows.some(row => row.id === focusRow.id)) rows.push(focusRow);
-      if (focusRow?.parentId && !rows.some(row => row.id === focusRow.parentId)) {
-        const parent = await this.db.classifiedComment.findFirst({
-          where: { id: focusRow.parentId, postId, deletedAt: null }, select: commentSelect(actor),
+      if (focus) {
+        const focusRow = rows.find(row => row.id === focus) ?? await tx.classifiedComment.findFirst({
+          where: { id: focus, postId, deletedAt: null }, select: commentSelect(actor),
         });
-        if (parent) rows.push(parent);
-      }
-      rows.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-    } else rows.reverse();
-    return { comments: rows.map(row => commentView(row, actor)) };
+        if (focusRow && !rows.some(row => row.id === focusRow.id)) rows.push(focusRow);
+        if (focusRow?.parentId && !rows.some(row => row.id === focusRow.parentId)) {
+          const parent = await tx.classifiedComment.findFirst({
+            where: { id: focusRow.parentId, postId, deletedAt: null }, select: commentSelect(actor),
+          });
+          if (parent) rows.push(parent);
+        }
+        rows.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+      } else rows.reverse();
+      const commentCount = await tx.classifiedComment.count({ where: { postId, deletedAt: null } });
+      return { comments: rows.map(row => commentView(row, actor)), commentCount };
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
   }
 
   @Post(':id/comments')
@@ -351,7 +354,7 @@ export class ClassifiedsController {
         if (prior) {
           if (prior.id !== commentId) throw new ConflictException({ code: 'CLASSIFIED_COMMENT_REQUEST_CONFLICT', message: 'Mã gửi đã được dùng cho một bình luận khác.' });
           if (prior.deletedAt) throw new ConflictException({ code: 'CLASSIFIED_COMMENT_REMOVED', message: 'Bình luận đã được gửi nhưng sau đó bị xóa.' });
-          return commentView(prior, authorId);
+          return { ...commentView(prior, authorId), commentCount: await tx.classifiedComment.count({ where: { postId, deletedAt: null } }) };
         }
       }
       // A reply must answer a live comment of this same post; deeper replies flatten under the thread's first comment.
@@ -400,7 +403,7 @@ export class ClassifiedsController {
         } });
       }
       if (notify.length) await publishCustomerInbox(tx, notify.map(n => n.customerId));
-      return commentView(row, authorId);
+      return { ...commentView(row, authorId), commentCount: await tx.classifiedComment.count({ where: { postId, deletedAt: null } }) };
     });
   }
 
@@ -424,7 +427,7 @@ export class ClassifiedsController {
   async removeComment(@Headers('authorization') header: string, @Param('id') postId: string, @Param('commentId') commentId: string) {
     const actor = await this.actor(header);
     const now = new Date();
-    await this.db.$transaction(async tx => {
+    return this.db.$transaction(async tx => {
       const result = await tx.classifiedComment.updateMany({
         where: { id: commentId, postId, deletedAt: null, OR: [{ authorId: actor }, { post: { ownerId: actor } }] },
         data: { deletedAt: now },
@@ -432,8 +435,8 @@ export class ClassifiedsController {
       if (!result.count) throw new NotFoundException('Comment not found');
       // Replies hang off their comment, so they go with it.
       await tx.classifiedComment.updateMany({ where: { parentId: commentId, deletedAt: null }, data: { deletedAt: now } });
+      return { ok: true, commentCount: await tx.classifiedComment.count({ where: { postId, deletedAt: null } }) };
     });
-    return { ok: true };
   }
 
   // Only listings the caller can currently see (online, not hidden by their own report) accept reactions.

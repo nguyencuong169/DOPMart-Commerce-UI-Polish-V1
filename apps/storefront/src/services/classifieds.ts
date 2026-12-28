@@ -77,13 +77,13 @@ export const classifiedsApi = {
   reactors: (id: string) =>
     request<{ reactions: ClassifiedReactor[] }>(`/commerce/classifieds/${encodeURIComponent(id)}/reactions`),
   comments: (id: string, focus?: string) =>
-    request<{ comments: ClassifiedComment[] }>(`/commerce/classifieds/${encodeURIComponent(id)}/comments${focus ? '?focus=' + encodeURIComponent(focus) : ''}`),
+    request<{ comments: ClassifiedComment[]; commentCount?: number }>(`/commerce/classifieds/${encodeURIComponent(id)}/comments${focus ? '?focus=' + encodeURIComponent(focus) : ''}`),
   comment: (id: string, body: string, parentId?: string, mentionRefs?: string[], requestId?: string) =>
-    request<ClassifiedComment>(`/commerce/classifieds/${encodeURIComponent(id)}/comments`, 'POST', { body: body.trim(), ...(parentId ? { parentId } : {}), ...(mentionRefs?.length ? { mentionRefs } : {}), ...(requestId ? { requestId } : {}) }),
+    request<ClassifiedComment & { commentCount?: number }>(`/commerce/classifieds/${encodeURIComponent(id)}/comments`, 'POST', { body: body.trim(), ...(parentId ? { parentId } : {}), ...(mentionRefs?.length ? { mentionRefs } : {}), ...(requestId ? { requestId } : {}) }),
   likeComment: (id: string, commentId: string) =>
     request<{ liked: boolean; likeCount: number }>(`/commerce/classifieds/${encodeURIComponent(id)}/comments/${encodeURIComponent(commentId)}/like`, 'POST', {}),
   removeComment: (id: string, commentId: string) =>
-    request<{ ok: true }>(`/commerce/classifieds/${encodeURIComponent(id)}/comments/${encodeURIComponent(commentId)}/delete`, 'POST', {}),
+    request<{ ok: true; commentCount?: number }>(`/commerce/classifieds/${encodeURIComponent(id)}/comments/${encodeURIComponent(commentId)}/delete`, 'POST', {}),
   addImage: (id: string, file: File, replaceId?: string) => {
     const form = new FormData();
     form.append('file', file);
