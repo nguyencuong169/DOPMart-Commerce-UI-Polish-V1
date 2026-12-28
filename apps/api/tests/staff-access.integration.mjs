@@ -37,7 +37,7 @@ try {
   const staff = await request('/admin/staff', {
     method: 'POST', status: 201, token, body: { name: 'Nhân viên kiểm thử', email, role: original.role, password },
   });
-  const { accessToken: session } = await request('/auth/login', {
+  const { accessToken: session, refreshToken: oldRefresh } = await request('/auth/login', {
     method: 'POST', status: 201, body: { email, password },
   });
   const path = '/admin/staff/' + staff.id;
@@ -45,6 +45,13 @@ try {
     'SELECT count(*) FROM "AuditLog" WHERE action=$1', ['STAFF_ACCESS:' + staff.id],
   )).rows[0].count);
 
+  await request('/admin/customers/worklist', { token: session });
+  await request('/admin/staff', { token: session, status: 403 });
+  const self = await request('/auth/session', { token });
+  await request('/admin/staff/' + self.id, {
+    method: 'PATCH', token, status: 400,
+    body: { ...original, expected: { role: self.role, active: true } },
+  });
   const noOp = await request(path, { method: 'PATCH', token, body: { ...original, expected: original } });
   assert.deepEqual(noOp, staff);
   assert.equal(await auditCount(), 0);
@@ -65,6 +72,24 @@ try {
   assert.equal(await auditCount(), 1, 'rejected stale changes do not write an audit');
   await request(path, { method: 'PATCH', token, body: { ...next, expected: next } });
   assert.equal(await auditCount(), 1, 'a reviewed no-op does not write another audit');
+  const login = (status = 201) => request('/auth/login', { method: 'POST', status, body: { email, password } });
+  const rejectRefresh = refreshToken => request('/auth/refresh', {
+    method: 'POST', status: 401, body: { refreshToken },
+  });
+  await rejectRefresh(oldRefresh);
+  const warehouse = await login();
+  await request('/admin/customers/worklist', { token: warehouse.accessToken, status: 403 });
+  const locked = { ...next, active: false };
+  await request(path, { method: 'PATCH', token, body: { ...locked, expected: next } });
+  await request('/auth/session', { token: warehouse.accessToken, status: 401 });
+  await login(401);
+  await request(path, { method: 'PATCH', token, body: { ...next, expected: locked } });
+  await rejectRefresh(warehouse.refreshToken);
+  await request('/auth/session', { token: warehouse.accessToken, status: 401 });
+  const fresh = await login();
+  assert.equal((await request('/auth/session', { token: fresh.accessToken })).role, next.role);
+  assert.equal(await auditCount(), 3, 'role, lock and unlock each recorded once');
+  console.log('PASS staff permissions, self-edit rejection, lock, unlock, revoked refresh and fresh login');
 } finally {
   await db.end();
 }

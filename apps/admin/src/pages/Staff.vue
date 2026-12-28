@@ -28,7 +28,8 @@ const rows = ref<Row[]>([]);
 const drafts = ref<Record<string, Pick<Row, 'role' | 'active'>>>({});
 const pending = ref<Row | null>(null);
 const saving = ref(false);
-const accessConflicts = ref(new Set<string>());
+const accessConflicts = ref(new Map<string, 'changed' | 'unknown'>());
+const unverified = computed(() => pending.value && accessConflicts.value.get(pending.value.id) === 'unknown');
 const pendingConflict = computed(() => !!pending.value && accessConflicts.value.has(pending.value.id));
 const reloadAccessButton = ref<InstanceType<typeof PosButton> | null>(null);
 const saveError = ref('');
@@ -218,7 +219,21 @@ async function confirmSave() {
     await focusStaffRow(updated.id);
   } catch (e) {
     if (e instanceof AdminRequestError && e.status === 409 && e.code === 'STAFF_ACCESS_CHANGED') {
-      accessConflicts.value.add(row.id);
+      accessConflicts.value.set(row.id, 'changed');
+    } else if (!(e instanceof AdminRequestError) || e.status === 408 || e.status >= 500) {
+      // A lost response can follow a committed role change. Never replay the PATCH.
+      try {
+        const latest = await adminRequest<Row>('/staff/' + encodeURIComponent(row.id));
+        if (latest.role === draft.role && latest.active === draft.active) {
+          applySavedAccess(latest);
+          showToast('Đã đối chiếu. Quyền hiện tại khớp với thay đổi vừa chọn.', 'neon');
+          await focusStaffRow(row.id);
+        } else {
+          accessConflicts.value.set(row.id, 'unknown');
+        }
+      } catch {
+        accessConflicts.value.set(row.id, 'unknown');
+      }
     } else {
       saveError.value = 'Không lưu được quyền truy cập. Thử lại hoặc làm mới danh sách để kiểm tra.';
     }
@@ -380,14 +395,15 @@ watchEffect(() =>
 
     <PosModalSheet
       :is-open="pending !== null"
-      :title="pendingConflict ? 'Quyền truy cập đã thay đổi' : pendingDraft?.active === false && pending?.active ? 'Khóa quyền đăng nhập?' : 'Lưu quyền truy cập?'"
+      :title="unverified ? 'Cần kiểm tra quyền truy cập' : pendingConflict ? 'Quyền truy cập đã thay đổi' : pendingDraft?.active === false && pending?.active ? 'Khóa quyền đăng nhập?' : 'Lưu quyền truy cập?'"
       :tone="pendingConflict ? 'amber' : pendingDraft?.active === false && pending?.active ? 'coral' : 'amber'"
       :busy="saving"
       @update:is-open="open => { if (!open) pending = null; }"
     >
       <template v-if="pending && pendingDraft">
         <strong>{{ pending.name }}</strong><p class="staff-confirm-email">{{ pending.email }}</p>
-        <p v-if="pendingConflict" role="status">Một phiên khác đã thay đổi quyền của tài khoản này. Thao tác vừa rồi không được lưu. Tải lại sẽ bỏ bản chỉnh sửa của dòng này để bạn xem quyền mới nhất.</p>
+        <p v-if="unverified" role="status">Chưa xác nhận được thay đổi. Hãy tải lại quyền hiện tại trước khi chỉnh sửa tiếp.</p>
+        <p v-else-if="pendingConflict" role="status">Một phiên khác đã thay đổi quyền của tài khoản này. Thao tác vừa rồi không được lưu. Tải lại sẽ bỏ bản chỉnh sửa của dòng này để bạn xem quyền mới nhất.</p>
         <p v-else-if="pending.role !== pendingDraft.role">Vai trò: {{ roleLabels[pending.role] }} → {{ roleLabels[pendingDraft.role] }}</p>
         <p v-if="!pendingConflict && pending.active !== pendingDraft.active">Tài khoản: {{ pending.active ? 'Đang bật' : 'Đã khóa' }} → {{ pendingDraft.active ? 'Đang bật' : 'Đã khóa' }}</p>
         <p v-if="!pendingConflict">Phiên đăng nhập hiện tại sẽ kết thúc. {{ pendingDraft.active ? 'Nhân viên cần đăng nhập lại.' : 'Tài khoản sẽ không đăng nhập được.' }}</p>
