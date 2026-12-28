@@ -35,6 +35,7 @@ const motionPaused = computed(
 );
 const slide = computed(() => HERO_SLIDES[index.value]!);
 const isV2 = __STOREFRONT_DESIGN__ !== "v1";
+const v1CompactCta = { brand: "Xem", break: "Đồ uống", value: "Mì ly" } as const;
 const mobileCopy = {
   brand: { eyebrow: "ĂN VẶT VĂN PHÒNG", cta: "Xem sản phẩm" },
   value: { eyebrow: "MÌ LY VĂN PHÒNG", cta: "Xem mì ly" },
@@ -312,8 +313,12 @@ onUnmounted(() => {
                 >
               </h1>
               <p class="campaign-description">{{ slide.description }}</p>
-              <button class="campaign-cta" type="button" @click="primary">
-                {{ slide.cta }}
+              <button class="campaign-cta" type="button" :aria-label="isV2 ? undefined : slide.cta" @click="primary">
+                <template v-if="!isV2">
+                  <span class="campaign-cta-desktop-label">{{ slide.cta }}</span>
+                  <span class="campaign-cta-mobile-label">{{ v1CompactCta[slide.id] }}</span>
+                </template>
+                <template v-else>{{ slide.cta }}</template>
                 <svg
                   viewBox="0 0 24 24"
                   width="21"
@@ -446,6 +451,37 @@ onUnmounted(() => {
             </button>
           </div>
           <div
+            v-if="!isV2"
+            class="campaign-navigation campaign-navigation-v1"
+            role="group"
+            aria-label="Điều khiển banner"
+          >
+            <div class="campaign-chapters" role="group" aria-label="Trạng thái ba slide">
+              <button v-for="(item, i) in HERO_SLIDES" :key="item.id" type="button"
+                class="campaign-dot campaign-tab" :class="{ 'is-active': i === index }"
+                :aria-label="'Slide ' + (i + 1) + ': ' + item.label" :aria-pressed="i === index"
+                @click="select(i)">
+                <span class="campaign-chapter-number">{{ '0' + (i + 1) }}</span>
+                <span class="campaign-chapter-name">{{ ['Snack & niềm vui', 'Giờ nghỉ mát lạnh', 'Ăn ngon, giá tốt'][i] }}</span>
+              </button>
+            </div>
+            <span class="campaign-counter" aria-hidden="true">{{ index + 1 }}/{{ HERO_SLIDES.length }}</span>
+            <div class="campaign-controls">
+              <button type="button" class="campaign-pause"
+                :aria-label="paused ? 'Phát tự động' : 'Tạm dừng tự động'" @click="togglePause">
+                <svg v-if="paused" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m9 5 11 7-11 7Z" /></svg>
+                <svg v-else width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h3v14H7zm7 0h3v14h-3z" /></svg>
+              </button>
+              <button type="button" class="campaign-arrow" aria-label="Slide trước" @click="select(index - 1)">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m14 6-6 6 6 6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+              <button type="button" class="campaign-arrow" aria-label="Slide sau" @click="select(index + 1)">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m10 6 6 6-6 6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+            </div>
+          </div>
+          <div
+            v-else
             class="campaign-navigation"
             role="group"
             aria-label="Điều khiển banner"

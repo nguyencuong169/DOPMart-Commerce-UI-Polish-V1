@@ -25,9 +25,10 @@ test('homepage has one category navigation and a campaign-colored masthead that 
     const surface = page.locator('.campaign-surface');
     await expect(surface).toHaveCount(1);
     const background = await surface.evaluate(el => getComputedStyle(el).backgroundImage);
-    // Brand and value intentionally share the red gradient; their lighting differs.
+    // Each slide has its own product-led surface and lighting.
     const light = await surface.locator('.campaign-surface-glow').evaluate(el => getComputedStyle(el).backgroundImage);
-    colors.push(background + '|' + light);
+    colors.push(background);
+    expect(light).toContain('radial-gradient');
     expect(background).toContain('linear-gradient');
     await expect(surface).toHaveCSS('z-index','0');
     await expect(page.locator('.storefront-content')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
@@ -38,6 +39,7 @@ test('homepage has one category navigation and a campaign-colored masthead that 
     await expect(strip).toHaveCSS('border-bottom-width', '0px');
     await expect(header).toHaveCSS('border-bottom-color', 'rgba(0, 0, 0, 0)');
     await expect(header).toHaveCSS('box-shadow', 'none');
+    await expect(header).toHaveCSS('backdrop-filter', 'none');
     const surfaceBox = (await surface.boundingBox())!;
     const heroEnd = (await hero.boundingBox())!;
     const mastheadBox = (await strip.boundingBox()) ?? (await header.boundingBox())!;
@@ -51,9 +53,21 @@ test('homepage has one category navigation and a campaign-colored masthead that 
     expect(Math.abs(heroBox.y - (headerBox.y + headerBox.height))).toBeLessThanOrEqual(1);
   }
   expect(new Set(colors).size).toBe(3);
+  const rail=hero.locator('.campaign-navigation-v1');
+  await expect(rail.locator('.campaign-tab')).toHaveCount(3);
+  await expect(rail.locator('.campaign-tab[aria-pressed="true"]')).toHaveCount(1);
+  const chapters=await rail.locator('.campaign-chapters').boundingBox();
+  const arrows=await rail.locator('.campaign-controls').boundingBox();
+  expect(chapters!.x+chapters!.width).toBeLessThanOrEqual(arrows!.x+1);
+  for (const button of await rail.locator('button').all()) {
+    const rect=await button.boundingBox();
+    expect(rect!.width).toBeGreaterThanOrEqual(44);
+    expect(rect!.height).toBeGreaterThanOrEqual(44);
+  }
   await page.evaluate(() => window.scrollTo({ top: 500, behavior: 'instant' }));
   await expect(layout).toHaveAttribute('data-header-mode', 'standard');
   await expect(header).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(header).toHaveCSS('backdrop-filter', /blur/);
   await expect.poll(async () => Math.abs((await header.boundingBox())!.y)).toBeLessThanOrEqual(1);
   await expect.poll(async () => { const box = await strip.boundingBox(); return box ? box.y + box.height : 0; }).toBeLessThanOrEqual(0);
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
@@ -152,5 +166,264 @@ for (const width of [390, 768, 959]) {
     await page.goto('/');
     await expect(page.locator('.commerce-primary-nav')).toBeHidden();
     await expect(page.locator('.commerce-header').getByRole('button', { name: 'Mở menu' })).toBeVisible();
+  });
+}
+
+for (const width of [320, 390, 1440]) {
+  test(`sapphire hero retains white navigation on a continuous stage at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({width, height:900});
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await page.goto('/?ui=v1');
+    const layout=page.locator('.storefront-layout');
+    const header=page.locator('.commerce-header');
+    const hero=page.locator('#hero-section');
+    const rail=hero.locator('.campaign-navigation-v1');
+    await hero.locator('.campaign-tab').nth(2).click();
+    await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
+    await expect(layout).toHaveAttribute('data-home-theme','value');
+    await expect(header).toHaveCSS('color','rgb(255, 255, 255)');
+    await expect(header).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+    await expect(page.locator('.top-strip')).toHaveCSS('color','rgb(255, 255, 255)');
+    for (const control of await rail.locator('button, .campaign-chapter-number').all()) {
+      await expect(control).toHaveCSS('color','rgb(255, 255, 255)');
+    }
+    if(width>=960) {
+      for(const link of await header.locator('.commerce-primary-nav a:visible, .commerce-primary-nav .saas-community-button:visible').all())
+        await expect(link).toHaveCSS('color','rgb(255, 255, 255)');
+      const community=header.locator('.saas-community-button');
+      await community.hover();
+      await expect(community).toHaveCSS('color','rgb(255, 255, 255)');
+      await community.click();
+      await expect(community).toHaveCSS('color','rgb(255, 255, 255)');
+      await expect(page.locator('#storefront-community-links')).toBeVisible();
+      await community.click();
+    } else {
+      await expect(header.locator('.mobile-menu-btn')).toHaveCSS('color','rgb(255, 255, 255)');
+    }
+    const surface=page.locator('.campaign-surface');
+    await expect(surface).toHaveCSS('--campaign-top-shade','transparent');
+    await expect(rail).toHaveCSS('--campaign-navigation-ground','');
+    await expect(surface).toHaveCSS('background-color','rgb(32, 72, 128)');
+    await expect(hero.locator('.campaign-title-primary')).toHaveCSS('color','rgb(255, 255, 255)');
+    await expect(hero.locator('.campaign-description')).toHaveCSS('color','rgb(255, 255, 255)');
+    await page.evaluate(()=>window.scrollTo({top:500,behavior:'instant'}));
+    await expect(layout).toHaveAttribute('data-header-mode','standard');
+    await expect(header).toHaveCSS('background-color','rgb(255, 255, 255)');
+  });
+}
+
+
+// Measure the composited stage rather than just the two palette swatches: the
+// light rays are painted behind the small navigation labels at some widths.
+for (const width of [320, 390, 768, 1024, 1440, 1920]) {
+  test(`V1 hero keeps campaign text readable at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({width, height:900});
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await page.goto('/?ui=v1');
+    const hero=page.locator('#hero-section'), layout=page.locator('.storefront-layout');
+    for (const [index, theme] of [[0,'brand'],[1,'break'],[2,'value']] as const) {
+      await hero.locator('.campaign-tab').nth(index).click();
+      await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
+      await expect(layout).toHaveAttribute('data-home-theme',theme);
+      await expect(layout).toHaveAttribute('data-surface-ready','true');
+      await expect(page.locator('.commerce-header')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+      await page.mouse.move(width-1,899);
+      await page.evaluate(()=>document.fonts.ready);
+      // Solid accent pairs must be readable too, not only white navigation.
+      const accents=await page.evaluate(()=>{
+        const canvas=document.createElement('canvas');canvas.width=canvas.height=1;
+        const ctx=canvas.getContext('2d')!;
+        function rgba(color:string) {
+          ctx.clearRect(0,0,1,1);ctx.fillStyle=color;ctx.fillRect(0,0,1,1);
+          return Array.from(ctx.getImageData(0,0,1,1).data);
+        }
+        function luminance(c:number[]) {
+          const l=c.slice(0,3).map(n=>n/255<=.04045?n/255/12.92:((n/255+.055)/1.055)**2.4);
+          return .2126*l[0]+.7152*l[1]+.0722*l[2];
+        }
+        return ['.campaign-eyebrow','.campaign-accent','.campaign-cta','.campaign-philosophy-highlight'].map(selector=>{
+          const element=document.querySelector('#hero-section '+selector)!;
+          const css=getComputedStyle(element),fg=rgba(css.color),bg=rgba(css.backgroundColor);
+          const a=luminance(fg),b=luminance(bg);
+          return {selector,opaque:bg[3]===255&&fg[3]===255,ratio:(Math.max(a,b)+.05)/(Math.min(a,b)+.05)};
+        });
+      });
+      for(const pair of accents) {
+        expect(pair.opaque,`${theme} ${pair.selector}: solid color pair`).toBe(true);
+        expect(pair.ratio,`${theme} ${pair.selector}`).toBeGreaterThanOrEqual(4.5);
+      }
+      const boxes=await page.evaluate(()=>{
+        const selectors=['.top-strip-hours-chip','.top-strip-icon','.commerce-header .brand-mart',
+          '.commerce-primary-nav > a','.saas-community-button','.mobile-menu-btn','.mobile-search-toggle',
+          '.campaign-tab .campaign-chapter-number','.campaign-tab .campaign-chapter-name',
+          '.campaign-controls svg','.campaign-title-primary','.campaign-description','.campaign-note'];
+        return selectors.flatMap(selector=>Array.from(document.querySelectorAll<HTMLElement>(selector))
+          .flatMap(el=>{
+            const rect=el.getBoundingClientRect(), style=getComputedStyle(el);
+            if(style.color!=='rgb(255, 255, 255)'||style.visibility!=='visible'||rect.width<=0||rect.height<=0)return [];
+            const x=Math.max(0,Math.ceil(rect.left)),y=Math.max(0,Math.ceil(rect.top));
+            const right=Math.min(innerWidth,Math.floor(rect.right)),bottom=Math.min(innerHeight,Math.floor(rect.bottom));
+            return right>x&&bottom>y?[{selector,x,y,width:right-x,height:bottom-y}]:[];
+          }));
+      });
+      expect(boxes.length).toBeGreaterThan(6);
+      // Hide glyphs, not their layout or the rail's translucent background.
+      const style=await page.addStyleTag({content:'.top-strip,.top-strip *,.commerce-header,.campaign-navigation-v1 button,.campaign-title-primary,.campaign-description,.campaign-note{visibility:hidden!important;}'});
+      try {
+        const png=(await page.screenshot({scale:'css',animations:'disabled'})).toString('base64');
+        const minimum=await page.evaluate(async ({png,boxes})=>{
+          const img=new Image();img.src='data:image/png;base64,'+png;await img.decode();
+          const canvas=document.createElement('canvas');canvas.width=img.width;canvas.height=img.height;
+          const ctx=canvas.getContext('2d')!;ctx.drawImage(img,0,0);
+          const linear=Array.from({length:256},(_,n)=>n/255<=.04045?n/255/12.92:((n/255+.055)/1.055)**2.4);
+          return boxes.map(b=>{
+            const data=ctx.getImageData(b.x,b.y,b.width,b.height).data;let brightest=0;
+            for(let i=0;i<data.length;i+=4)brightest=Math.max(brightest,.2126*linear[data[i]]+.7152*linear[data[i+1]]+.0722*linear[data[i+2]]);
+            return {selector:b.selector,ratio:1.05/(brightest+.05)};
+          }).sort((a,b)=>a.ratio-b.ratio)[0];
+        },{png,boxes});
+        expect(minimum.ratio,`${theme} ${width}px ${minimum.selector}`).toBeGreaterThanOrEqual(4.5);
+      } finally {await style.evaluate(el=>el.parentNode?.removeChild(el));}
+      await expect(hero.locator('.campaign-tab[aria-pressed="true"]')).toHaveCount(1);
+      await hero.locator('.campaign-tab').nth(index).focus();
+      await expect(hero.locator('.campaign-tab').nth(index)).toBeFocused();
+      await expect(hero.locator('.campaign-tab').nth(index)).toHaveCSS('color','rgb(255, 255, 255)');
+    }
+  });
+}
+
+for (const width of [390, 1440]) {
+  test(`homepage masthead remains transparent throughout real slide motion at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({width, height:900});
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    await page.goto('/?ui=v1');
+    const layout=page.locator('.storefront-layout');
+    const header=page.locator('.commerce-header');
+    await expect(layout).toHaveAttribute('data-surface-ready','true');
+    await expect(layout).toHaveAttribute('data-home-theme','brand');
+    await expect.poll(()=>page.locator('.campaign-pack').evaluate((img:HTMLImageElement)=>img.complete&&img.naturalWidth>0)).toBe(true);
+    for (const [index, theme] of [[1,'break'],[2,'value'],[0,'brand']] as const) {
+      // Sample each painted frame from before the theme change through the
+      // slide's copy and artwork entrances (380ms plus scheduling headroom).
+      const frames=await page.evaluate(async ({index})=>{
+        const layout=document.querySelector<HTMLElement>('.storefront-layout')!;
+        const header=document.querySelector<HTMLElement>('.commerce-header')!;
+        const strip=document.querySelector<HTMLElement>('.top-strip')!;
+        const surface=document.querySelector<HTMLElement>('.campaign-surface')!;
+        const tab=document.querySelectorAll<HTMLButtonElement>('.campaign-tab')[index];
+        const next=document.querySelector<HTMLButtonElement>('button[aria-label="Slide sau"]');
+        const target=tab?.getClientRects().length?tab:next;
+        if(!target)throw new Error('No visible slide control');
+        const samples:{theme:string|undefined;transparent:boolean;motion:boolean}[]=[];
+        const start=performance.now();
+        target.click();
+        while(performance.now()-start<750 || (samples.length<6 && performance.now()-start<3000)){
+          await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));
+          const h=getComputedStyle(header),s=getComputedStyle(strip);
+          const sr=surface.getBoundingClientRect(),hr=header.getBoundingClientRect();
+          samples.push({theme:layout.dataset.homeTheme,
+            transparent:layout.dataset.headerMode==='campaign' &&
+              h.backgroundColor==='rgba(0, 0, 0, 0)' && h.backgroundImage==='none' &&
+              h.backdropFilter==='none' && h.boxShadow==='none' &&
+              s.backgroundColor==='rgba(0, 0, 0, 0)' && s.backgroundImage==='none' &&
+              sr.top<=hr.top+1 && sr.bottom>=hr.bottom-1,
+            motion:document.getAnimations().some(animation=>animation.playState==='running')});
+        }
+        return samples;
+      },{index});
+      expect(frames.length).toBeGreaterThan(3);
+      expect(frames.some(frame=>frame.theme===theme && frame.motion)).toBe(true);
+      expect(frames.filter(frame=>!frame.transparent)).toEqual([]);
+      await expect(layout).toHaveAttribute('data-home-theme',theme);
+    }
+    await page.evaluate(()=>window.scrollTo({top:500,behavior:'instant'}));
+    await expect(layout).toHaveAttribute('data-header-mode','standard');
+    await expect(header).toHaveCSS('background-color','rgb(255, 255, 255)');
+    await expect(header).toHaveCSS('backdrop-filter',/blur/);
+    await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
+    await expect(layout).toHaveAttribute('data-header-mode','campaign');
+    await expect(header).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+    await expect(header).toHaveCSS('backdrop-filter','none');
+  });
+}
+
+
+// V1 mobile hero uses one compact copy row and a larger, unoccluded
+// campaign stage; the navigation/CTA remain finger-sized and semantic.
+for (const viewport of [{width:320,height:568},{width:390,height:640},{width:390,height:844},{width:430,height:932}]) {
+  test(`mobile V1 premium hero prioritizes artwork at ${viewport.width}x${viewport.height}`, async ({page}) => {
+    await page.setViewportSize(viewport);
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await page.goto('/?ui=v1');
+    const hero=page.locator('#hero-section');
+    for(const index of [0,1,2]) {
+      await hero.locator('.campaign-tab').nth(index).click();
+      await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
+      await expect(hero.locator('.campaign-description')).toBeHidden();
+      await expect(hero.locator('.campaign-cta-desktop-label')).toBeHidden();
+      await expect(hero.locator('.campaign-cta-mobile-label')).toBeVisible();
+      await expect(hero.locator('.campaign-cta')).toHaveAccessibleName(['Xem sản phẩm','Khám phá đồ uống','Khám phá mì ly'][index]);
+      const layout=await hero.evaluate(el=>{
+        const rect=(name:string)=>el.querySelector(name)!.getBoundingClientRect(),
+          art=rect('.campaign-art'),pack=rect('.campaign-pack'),cta=rect('.campaign-cta'),
+          title=rect('.campaign-title'),accent=rect('.campaign-accent'),copy=rect('.campaign-copy'),
+          rail=rect('.campaign-navigation-v1');
+        return {font:parseFloat(getComputedStyle(el.querySelector('.campaign-title')!).fontSize),
+          artHeight:art.height,packWidth:pack.width,packLeft:pack.left,packRight:pack.right,
+          accentRight:accent.right,titleRight:title.right,ctaLeft:cta.left,ctaWidth:cta.width,ctaHeight:cta.height,
+          copyBottom:copy.bottom,artTop:art.top,artBottom:art.bottom,railTop:rail.top,
+          overflow:document.documentElement.scrollWidth>innerWidth};
+      });
+      expect(layout.font).toBeLessThanOrEqual(32);
+      expect(layout.artHeight).toBeGreaterThanOrEqual(viewport.width*.60);
+      expect(layout.packWidth).toBeGreaterThanOrEqual(viewport.width*.82);
+      expect(layout.packLeft).toBeGreaterThanOrEqual(0);
+      expect(layout.packRight).toBeLessThanOrEqual(viewport.width);
+      expect(Math.max(layout.titleRight,layout.accentRight)).toBeLessThanOrEqual(layout.ctaLeft-4);
+      expect(layout.ctaWidth).toBeGreaterThanOrEqual(44);
+      expect(layout.ctaHeight).toBeGreaterThanOrEqual(44);
+      expect(layout.copyBottom).toBeLessThanOrEqual(layout.artTop+1);
+      expect(layout.artBottom).toBeLessThanOrEqual(layout.railTop);
+      expect(layout.overflow).toBe(false);
+    }
+  });
+}
+
+for (const viewport of [{width:320,height:568},{width:390,height:640}]) {
+  test(`short V1 hero rail and first catalog tile at ${viewport.width}x${viewport.height}`, async ({page})=>{
+    await page.setViewportSize(viewport);
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await page.goto('/?ui=v1');
+    const hero=page.locator('#hero-section');
+    const first=page.locator('#categories-bar .cat-card').first();
+    await expect(first).toBeVisible();
+    for(const i of [0,1,2]){
+      await hero.locator('.campaign-tab').nth(i).click();
+      await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
+      const layout=await hero.evaluate(el=>{
+        const rect=(selector:string)=>el.querySelector(selector)!.getBoundingClientRect();
+        const rail=rect('.campaign-navigation-v1');
+        return {bottom:rail.bottom,art:rect('.campaign-art').bottom,copy:rect('.campaign-copy').bottom,
+          overflow:document.documentElement.scrollWidth>innerWidth,
+          targets:[...el.querySelectorAll('.campaign-navigation-v1 button')].every(button=>{
+            const b=button.getBoundingClientRect();return b.width>=44&&b.height>=44;
+          })};
+      });
+      expect(layout.art).toBeLessThanOrEqual(layout.bottom-48);
+      expect(layout.copy).toBeLessThanOrEqual(layout.bottom-48);
+      expect(layout.overflow).toBe(false);
+      expect(layout.targets).toBe(true);
+      // A very short phone can require a small scroll rather than shrinking
+      // the approved premium art or touch controls to illegible sizes.
+      await page.evaluate(()=>window.scrollTo({top:100,behavior:'instant'}));
+      await expect.poll(()=>first.evaluate(el=>{
+        const r=el.getBoundingClientRect();
+        const nav=document.querySelector('.mobile-bnav')!.getBoundingClientRect();
+        const y=Math.min(r.bottom,nav.top)-Math.min(12,r.height/2);
+        return y>=r.top&&document.elementFromPoint(r.left+r.width/2,y)?.closest('.cat-card')===el;
+      })).toBe(true);
+    }
+    await first.click();
+    await expect(page).toHaveURL(/\/products(?:\?.*)?$/);
   });
 }

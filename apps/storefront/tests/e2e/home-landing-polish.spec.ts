@@ -23,6 +23,7 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/api/categories', route => route.fulfill({ json: categories }));
   await page.route('**/api/combos', route => route.fulfill({ json: [] }));
   await page.route('**/api/promotions', route => route.fulfill({ json: [] }));
+  await page.route('**/api/partner-stores', route => route.fulfill({ json: [] }));
   await page.emulateMedia({ reducedMotion: 'reduce' });
 });
 
@@ -46,7 +47,7 @@ test('V1 DOP Catalog matches the editorial typography but uses a distinct navy a
   expect(catalogTitle[5]).not.toBe(newTitle[5]);
   await expect(category.locator('.cat-card')).toHaveCount(7);
   await page.setViewportSize({width:390,height:844});
-  await expect(category.locator('.section-head')).toBeHidden();
+  await expect(category.locator('.section-head')).toBeVisible();
   await expect(category.locator('.cat-card')).toHaveCount(7);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.setViewportSize({width:1440,height:900});
@@ -231,7 +232,7 @@ test('group banner suggests products the shelves are not already showing', async
   await expect(page).toHaveURL(/\/$/);
 });
 
-test('footer top uses the same dome as the hero edge, at every width', async ({ page }) => {
+test('hero edge is flat while the original footer dome is preserved, at every width', async ({ page }) => {
   for (const width of [390, 1440, 1920]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/');
@@ -243,12 +244,37 @@ test('footer top uses the same dome as the hero edge, at every width', async ({ 
       const [horizontal, vertical] = footer.borderTopLeftRadius.split(' ');
       return {
         horizontal, vertical: parseFloat(vertical), rightVertical: parseFloat(footer.borderTopRightRadius.split(' ')[1]),
-        bottom: footer.borderBottomLeftRadius, hero: parseFloat(hero.height),
+        bottom: footer.borderBottomLeftRadius, heroContent: hero.content, hero: parseFloat(hero.height),
+        categoryImage: getComputedStyle(document.querySelector('#categories-bar')!).backgroundImage,
       };
     });
     expect(edge.horizontal).toBe('50%');
-    expect(edge.vertical, `dome height at ${width}px`).toBeCloseTo(edge.hero, 1);
-    expect(edge.rightVertical).toBeCloseTo(edge.hero, 1);
+    const originalDome = Math.min(22, Math.max(6, width * .012));
+    expect(edge.vertical, `footer dome height at ${width}px`).toBeCloseTo(originalDome, 1);
+    expect(edge.rightVertical).toBeCloseTo(originalDome, 1);
+    expect(edge.heroContent).toBe('none');
+    expect(edge.categoryImage).toContain('linear-gradient');
     expect(edge.bottom).toBe('0px');
+  }
+});
+
+test('V1 optional community block is honest on an empty market; no private board request for guests', async ({ page }) => {
+  const requests:string[]=[];
+  page.on('request',request=>requests.push(new URL(request.url()).pathname));
+  await page.goto('/?ui=v1');
+  const community=page.locator('#home-community');
+  await community.scrollIntoViewIfNeeded();
+  await expect(community.getByRole('heading',{name:'Gần hơn mỗi ngày.'})).toBeVisible();
+  await expect(community.getByRole('heading',{name:'Gian hàng liên kết'})).toHaveCSS('color','rgb(255, 255, 255)');
+  await expect(community.getByRole('heading',{name:'Rao vặt nội bộ'})).toHaveCSS('color','rgb(255, 255, 255)');
+  await expect(community.getByText('Chưa có món sẵn hàng để giới thiệu. Xem các quầy để biết thêm.')).toBeVisible();
+  await expect(community.getByRole('link',{name:'Khám phá'})).toHaveAttribute('href', /partner/);
+  await expect(community.getByRole('link',{name:'Đăng nhập xem tin'})).toHaveAttribute('href', /login/);
+  expect(requests.some(path=>path.startsWith('/api/')&&path.includes('classifieds'))).toBe(false);
+  for(const selector of ['#categories-bar','#new-shelf','#sale-shelf','#best-shelf']){
+    const block=page.locator(selector);if(await block.count())await expect(block).toHaveCSS('background-image',/linear-gradient/);
+  }
+  for(const selector of ['.home-mood','#group-order-banner','#home-community']){
+    const block=page.locator(selector);if(await block.count())await expect(block).toHaveCSS('background-image','none');
   }
 });

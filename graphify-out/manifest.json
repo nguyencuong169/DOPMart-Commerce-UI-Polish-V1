@@ -276,9 +276,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/components/home/HeroBanner.vue": {
-    "mtime": 1798439584.302013,
-    "seen": 1798439593.3601682,
-    "ast_hash": "34ea7b17d2bb2024503f2c0acf5963ca",
+    "mtime": 1798441300.6170583,
+    "seen": 1798441491.6908765,
+    "ast_hash": "13381751046b86fe758ed1a659ea3b7c",
     "semantic_hash": ""
   },
   "apps/storefront/src/composables/useCartTotals.ts": {
@@ -360,9 +360,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/pages/HomePage.vue": {
-    "mtime": 1798439584.306936,
-    "seen": 1798439593.3603365,
-    "ast_hash": "48011cf8c0580a39883d640dee93cc5d",
+    "mtime": 1798441300.6173067,
+    "seen": 1798441491.690998,
+    "ast_hash": "584446f3ab6db57c7ff4b4a8132fd152",
     "semantic_hash": ""
   },
   "apps/storefront/src/pages/LoginPage.vue": {
@@ -762,15 +762,15 @@
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/hero.spec.ts": {
-    "mtime": 1798439584.315469,
-    "seen": 1798439593.360883,
-    "ast_hash": "93634c8a96fea9a92cf329de23fa9b67",
+    "mtime": 1798441300.6174316,
+    "seen": 1798441491.6914132,
+    "ast_hash": "e56db6b2517a8265a3d22883a68d9af3",
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/navigation.spec.ts": {
-    "mtime": 1798439584.315469,
-    "seen": 1798439593.3608909,
-    "ast_hash": "8d67dc672b041b311ee46fa8c19a4aeb",
+    "mtime": 1798441300.6174824,
+    "seen": 1798441491.6914194,
+    "ast_hash": "adb7219d66f966544c956cc3c4a57506",
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/polish.spec.ts": {
@@ -4302,9 +4302,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/masthead-polish.spec.ts": {
-    "mtime": 1798439584.315469,
-    "seen": 1798439593.3608887,
-    "ast_hash": "4e010b3e399a713dce209bcee7623e67",
+    "mtime": 1798441300.617474,
+    "seen": 1798441491.6914182,
+    "ast_hash": "5415d8765f7a286df586b82b457cc259",
     "semantic_hash": ""
   },
   "prototypes/storefront-v43/src/domain/productTheme.ts": {
@@ -4638,9 +4638,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/home-landing-polish.spec.ts": {
-    "mtime": 1798439584.315469,
-    "seen": 1798439593.3608868,
-    "ast_hash": "b7a24f119313db6ad2277ba646e07afb",
+    "mtime": 1798441300.6174538,
+    "seen": 1798441491.6914148,
+    "ast_hash": "a05e28ced76e9091dd70553ad0506651",
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/promo-banner.spec.ts": {
@@ -7410,9 +7410,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/v1-fresh-home.spec.ts": {
-    "mtime": 1798439584.315469,
-    "seen": 1798439593.3609416,
-    "ast_hash": "e141ef49fc2c93d99404b061f424e312",
+    "mtime": 1798441300.6174939,
+    "seen": 1798441491.6929467,
+    "ast_hash": "0960b2413243827f888838bd01ecb8b5",
     "semantic_hash": ""
   },
   "apps/storefront/tests/prepaid-notice-copy.test.ts": {
@@ -9750,9 +9750,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles/components/product-cards.css": {
-    "mtime": 1798439584.291262,
-    "seen": 1798439593.3599854,
-    "ast_hash": "0964b7678120efb84c074a17442b55d2",
+    "mtime": 1798441300.6170583,
+    "seen": 1798441491.690696,
+    "ast_hash": "bdad35ce4ed84f782b8fccd3b60b1ec1",
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles/layouts/footer-navigation.css": {
@@ -9762,9 +9762,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles/layouts/header.css": {
-    "mtime": 1798439584.2918322,
-    "seen": 1798439593.3599896,
-    "ast_hash": "16dcaae624c48d80b9dc755033ee7523",
+    "mtime": 1798441300.6170583,
+    "seen": 1798441491.6906993,
+    "ast_hash": "05fde1972501181896989cef542ef7df",
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles/main.css": {
@@ -9798,9 +9798,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles/overrides/v1-awning.css": {
-    "mtime": 1798439584.2920327,
-    "seen": 1798439593.3600006,
-    "ast_hash": "c8328bf9c101d6fba6cd6ba21cadbdea",
+    "mtime": 1798441300.6170583,
+    "seen": 1798441491.6907098,
+    "ast_hash": "8d5ac46b258d6bb962b21e0af36bb1a2",
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles/pages/a11y-floor.css": {
@@ -9876,9 +9876,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles/pages/home.css": {
-    "mtime": 1798439584.2924268,
-    "seen": 1798439593.3600252,
-    "ast_hash": "458efa82fc87c48ed2f6f1bfb4836d4e",
+    "mtime": 1798441300.6170583,
+    "seen": 1798441491.6907315,
+    "ast_hash": "427735334b2cd3b62d6541d2574ebf24",
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles/pages/mobile-layout.css": {
@@ -10269,6 +10269,48 @@
     "mtime": 1798439584.315469,
     "seen": 1798439593.3610156,
     "ast_hash": "c2991834c69ac15d0a1c268064298469",
+    "semantic_hash": ""
+  },
+  "apps/storefront/src/components/home/HomeCommunity.vue": {
+    "mtime": 1798441300.617296,
+    "seen": 1798441491.6908782,
+    "ast_hash": "4bdc984e0235a64efc5f4e45e95fa805",
+    "semantic_hash": ""
+  },
+  "apps/storefront/src/components/home/HomeMoodBlock.vue": {
+    "mtime": 1798441300.6173067,
+    "seen": 1798441491.6908805,
+    "ast_hash": "ab7199c2d4867a646abe130086411067",
+    "semantic_hash": ""
+  },
+  "apps/storefront/src/utils/homeCommunity.ts": {
+    "mtime": 1798441300.6173067,
+    "seen": 1798441491.6912608,
+    "ast_hash": "68fc3c2a85a1eaeac5bd8f0137d23f0e",
+    "semantic_hash": ""
+  },
+  "apps/storefront/src/utils/homeMood.ts": {
+    "mtime": 1798441300.6174316,
+    "seen": 1798441491.691263,
+    "ast_hash": "5866b4dc21f9fd87c3be1c94a65b60c8",
+    "semantic_hash": ""
+  },
+  "apps/storefront/tests/e2e/home-mood.spec.ts": {
+    "mtime": 1798441300.6174638,
+    "seen": 1798441491.691416,
+    "ast_hash": "927844f1f970c540e9550eda9d85c438",
+    "semantic_hash": ""
+  },
+  "apps/storefront/tests/homeCommunity.test.ts": {
+    "mtime": 1798441300.6174939,
+    "seen": 1798441491.6930265,
+    "ast_hash": "ce9c9f68436a023ca642e6ea26dba6db",
+    "semantic_hash": ""
+  },
+  "apps/storefront/tests/homeMood.test.ts": {
+    "mtime": 1798441300.6175065,
+    "seen": 1798441491.6930287,
+    "ast_hash": "9493445c86bbefc83b68809592fee512",
     "semantic_hash": ""
   },
   "package-lock.json": {

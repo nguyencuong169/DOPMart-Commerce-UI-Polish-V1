@@ -53,7 +53,11 @@ test('homepage combo shelf, five wide catalog columns and a balanced masthead on
       const bounds=await page.evaluate(()=>{
         const get=(s:string)=>document.querySelector(s)!.getBoundingClientRect();
         const masthead=get('.header-inner'),copy=get('.campaign-copy'),art=get('.campaign-art'),nav=get('.commerce-primary-nav'),search=get('.commerce-search'),actions=get('.header-actions');
-        return { left:Math.abs(masthead.left-copy.left),right:Math.abs(masthead.right-art.right),
+        // V1 copy stays on the masthead rail, but the approved larger artwork
+        // aligns to the outer hero grid rail instead of the narrower menu.
+        const banner=document.querySelector('.campaign-banner')!;
+        const outerRight=banner.getBoundingClientRect().right-parseFloat(getComputedStyle(banner).paddingRight);
+        return { left:Math.abs(masthead.left-copy.left),right:Math.abs(outerRight-art.right),
           gap:art.left-copy.right, navOverlap:nav.right-search.left, searchOverlap:search.right-actions.left,
           width:search.width };
       });

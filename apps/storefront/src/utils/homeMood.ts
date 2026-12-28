@@ -1,0 +1,84 @@
+import type { CartItem, Product } from '../types';
+import { homeUnitDisplay, smallestHomeUnit } from './homeSaleUnit';
+import { purchasePlan } from './productPurchase';
+import { matchesCatalogSource } from './v1SellerDisplay';
+
+export const moodIntents = [
+  { id: 'pair', label: 'Snack + nước', categories: ['drinks', 'snacks'] },
+  { id: 'meal', label: 'Bữa phụ', categories: ['noodles', 'drinks'] },
+  { id: 'sweet', label: 'Đồ ngọt', categories: ['candy', 'drinks'] },
+] as const;
+export type MoodIntent = typeof moodIntents[number]['id'];
+export const moodBudgets = [30000, 50000, 70000] as const;
+export type MoodBudget = typeof moodBudgets[number];
+export type MoodPick = { product: Product; unitId: string; multiplier: number; price: number };
+export type MoodPair = { key: string; items: readonly [MoodPick, MoodPick]; total: number };
+
+function validPrice(price: number) { return Number.isSafeInteger(price) && price >= 0; }
+
+/** Only actual DOP selling units: no fictitious bundles or cross-seller fulfilment. */
+function moodPick(product: Product): MoodPick | undefined {
+  if (!product.id || product.category === 'combo' ||
+      (product as Product & { active?: boolean }).active === false ||
+      !matchesCatalogSource(product, 'dop')) return;
+  const unit = smallestHomeUnit(product);
+  if (product.units?.length && !unit) return; // an invalid unit is not a legacy base SKU
+  const display = homeUnitDisplay(product, unit);
+  if (!validPrice(display.price)) return;
+  return { product: { ...display }, unitId: unit?.id ?? '', multiplier: unit?.multiplier ?? 1, price: display.price };
+}
+
+function canAdd(product: Product, lines: readonly CartItem[], pick: MoodPick) {
+  const unit = pick.unitId ? product.units?.find(u => u.id === pick.unitId) : undefined;
+  return (!pick.unitId || !!unit) && purchasePlan(product, lines, 1, unit).canAdd;
+}
+
+/** Re-read the same SKU and smallest unit; never substitute a different product or price. */
+export function stillMatchesMoodPick(pick: MoodPick, products: readonly Product[], lines: readonly CartItem[], requireCapacity = true) {
+  const product = products.find(p => p.id === pick.product.id);
+  if (!product) return false;
+  const current = moodPick(product);
+  return !!current && current.unitId === pick.unitId && current.multiplier === pick.multiplier &&
+    current.price === pick.price && current.product.category === pick.product.category &&
+    (!requireCapacity || canAdd(product, lines, current));
+}
+
+export function selectMoodPairs(products: readonly Product[], lines: readonly CartItem[], intent: MoodIntent, budget: number): MoodPair[] {
+  const categories = moodIntents.find(i => i.id === intent)?.categories;
+  if (!categories || !moodBudgets.some(value => value === budget)) return [];
+  // Each category is distinct. Keep the cheapest eligible choices first so a finite
+  // bounded pairing list cannot hide the only affordable pair in a large catalogue.
+  const picks = products.flatMap(product => {
+    const pick = moodPick(product);
+    return pick && categories.some(c => c === product.category) && canAdd(product, lines, pick) ? [pick] : [];
+  });
+  const byCategory = (category: string) => [...new Map(picks.filter(p => p.product.category === category)
+    .sort((a,b) => a.price - b.price).map(p => [p.product.id,p])).values()].slice(0,40);
+  const pairs: MoodPair[] = [];
+  for (const first of byCategory(categories[0])) for (const second of byCategory(categories[1])) {
+    const total = first.price + second.price;
+    if (first.product.id === second.product.id || total > budget) continue;
+    pairs.push({ key: JSON.stringify([first.product.id,first.unitId,second.product.id,second.unitId]), items:[first,second], total });
+  }
+  return pairs.sort((a,b) => a.total - b.total).slice(0,60);
+}
+
+/** Two normal cart operations, not an atomic bundle. Stop at the first failed or
+ * uncertain operation. The caller must present the basket for explicit review. */
+export async function addMoodPair(pair: MoodPair, hooks: {
+  prepare: (index: number) => Promise<boolean>;
+  add: (pick: MoodPick) => Promise<boolean>;
+}): Promise<{ confirmed: number; review: boolean }> {
+  let confirmed = 0;
+  try {
+    for (const [index,pick] of pair.items.entries()) {
+      if (!await hooks.prepare(index)) return { confirmed, review: confirmed > 0 };
+      // Even false can signify a write that committed before a timeout.
+      if (!await hooks.add(pick)) return { confirmed, review: true };
+      confirmed++;
+    }
+    return { confirmed, review: false };
+  } catch {
+    return { confirmed, review: true };
+  }
+}

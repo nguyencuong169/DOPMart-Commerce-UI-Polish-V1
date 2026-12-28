@@ -21,6 +21,8 @@ import { actions } from "../runtime/storefront";
 import ProductGrid from "../components/ProductGrid.vue";
 import HeroBanner from "../components/home/HeroBanner.vue";
 import CategoryBar from "../components/home/CategoryBar.vue";
+import HomeMoodBlock from "../components/home/HomeMoodBlock.vue";
+import HomeCommunity from "../components/home/HomeCommunity.vue";
 import DealsVoucherBar from "../components/home/DealsVoucherBar.vue";
 import GroupOrderBanner from "../components/home/GroupOrderBanner.vue";
 import EmptyState from "../components/common/EmptyState.vue";
@@ -131,6 +133,7 @@ onMounted(loadHome);
     <div id="top" tabindex="-1"></div>
     <HeroBanner />
     <CategoryBar v-if="!bothUnavailable && retrying !== 'both'" />
+    <HomeMoodBlock v-if="hasCatalogItems" />
     <div v-if="retrying" class="container commerce214-home-state" role="status">
       <p class="home-retry-progress">
         <LoaderCircle class="commerce214-spinner" :size="18" aria-hidden="true" />
@@ -297,6 +300,7 @@ onMounted(loadHome);
         @clear="clearViewed"
       />
     </div>
+    <HomeCommunity />
   </main>
 </template>
 

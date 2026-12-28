@@ -21,7 +21,7 @@
   height: 7px;
   border-radius: 50%;
   background: var(--awning-live);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--success) 28%, transparent);
+  box-shadow: 0 0 0 2px var(--campaign-live-ring, color-mix(in srgb, var(--success) 28%, transparent));
   flex: none;
 }
 

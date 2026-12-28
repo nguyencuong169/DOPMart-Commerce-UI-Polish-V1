@@ -161,3 +161,65 @@ test('V1 empty cart keeps original card widths and centers the trailing suggesti
   expect(Math.abs(bounds.left-bounds.right)).toBeLessThan(2);
   expect(Math.abs(bounds.firstWidth-bounds.lastWidth)).toBeLessThan(1);
 });
+
+for (const width of [320, 390, 1440]) {
+  test(`V1 home showroom keeps the art frame, identity and quick-cart access at ${width}px`, async ({page}) => {
+    await page.setViewportSize({width, height: 844});
+    await page.goto('/?ui=v1');
+    const card = page.locator('#new-shelf .commerce-product-card:not(.commerce-combo-card)').first();
+    const art = card.locator('.product-media');
+    const image = art.locator('img.product-img');
+    const merchant = card.locator('.v1-seller-chip');
+    const title = card.locator('.product-title');
+    const heart = card.locator('.wish-btn');
+    const add = card.locator('.cart-add-btn');
+    await expect(card).toBeVisible();
+    await expect(image).toHaveCSS('object-fit', 'contain');
+    await expect(merchant).toBeVisible();
+    await expect(merchant).toContainText('DOP Mart');
+    await expect(title).toHaveAccessibleName(/Sản phẩm/);
+    const stage = await art.boundingBox();
+    const icon = await heart.boundingBox();
+    if (!stage || !icon) throw new Error('Missing card artwork or favorite control');
+    expect(icon.width).toBeGreaterThanOrEqual(44);
+    expect(icon.height).toBeGreaterThanOrEqual(44);
+    expect(icon.y).toBeGreaterThanOrEqual(stage.y);
+    expect(icon.y + icon.height).toBeLessThanOrEqual(stage.y + stage.height);
+    expect(icon.x + icon.width).toBeLessThanOrEqual(stage.x + stage.width);
+    if (width < 768) {
+      expect(Math.abs(stage.width - stage.height)).toBeLessThan(2);
+      await expect(title).toHaveCSS('clip-path', 'inset(50%)');
+      await title.focus();
+      await expect(art).toHaveCSS('outline-style', 'solid');
+    } else {
+      expect(stage.height).toBeGreaterThanOrEqual(210);
+    }
+    const before = await add.boundingBox();
+    const beforeOffset = await add.evaluate(el => el.getBoundingClientRect().y - el.closest('.commerce-product-card')!.getBoundingClientRect().y);
+    expect(before?.height).toBeGreaterThanOrEqual(44);
+    await add.click();
+    await expect(card.locator('.card-qty-stepper')).toBeVisible();
+    const minus = card.locator('.card-qty-btn').first();
+    const after = await minus.boundingBox();
+    if (width < 768) {
+      expect(after?.height).toBeGreaterThanOrEqual(44);
+      const afterOffset = await minus.evaluate(el => el.getBoundingClientRect().y - el.closest('.commerce-product-card')!.getBoundingClientRect().y);
+      expect(Math.abs(afterOffset - beforeOffset)).toBeLessThanOrEqual(3);
+    }
+    await expect(card.locator('.card-qty-value')).toHaveText('1');
+    expect(await card.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+  });
+}
+
+test('V1 mobile home showroom keeps a readable name when artwork is absent', async ({page}) => {
+  await page.setViewportSize({width: 390, height: 844});
+  await page.route('**/api/products', route => route.fulfill({
+    json: products.map(product => ({...product,imagePath: ''})),
+  }));
+  await page.goto('/?ui=v1');
+  const card = page.locator('#new-shelf .commerce-product-card:not(.commerce-combo-card)').first();
+  await expect(card.locator('.artwork-empty')).toBeVisible();
+  const title = card.locator('.product-title');
+  await expect(title).toHaveCSS('clip-path', 'none');
+  expect((await title.boundingBox())?.width).toBeGreaterThan(2);
+});

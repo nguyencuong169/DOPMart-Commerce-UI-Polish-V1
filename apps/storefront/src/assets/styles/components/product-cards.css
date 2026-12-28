@@ -2722,9 +2722,108 @@
   .commerce-product-card .card-qty-btn--plus::before { background:var(--commerce-action); }
   .commerce-product-card .card-qty-value { min-width:18px; padding-inline:2px; }
 }
-/* Homepage showroom: scoped rhythm, independent from catalog and PDP. */
+/* Homepage showroom: keep the shelf's original artwork calibration and cart
+   controls, while giving each pack a larger, uninterrupted stage. */
+#storefront-view.commerce-home .commerce-product-card:not(.commerce-combo-card) {
+  gap: 6px;
+}
+#storefront-view.commerce-home .commerce-product-card:not(.commerce-combo-card) .product-top {
+  position: absolute;
+  inset: 5px 5px auto;
+  z-index: 2;
+  min-height: 0;
+  margin: 0;
+  align-items: flex-start;
+  justify-content: space-between;
+  pointer-events: none;
+}
+#storefront-view.commerce-home .commerce-product-card:not(.commerce-combo-card) .badge {
+  padding: 4px 6px;
+  border-radius: var(--commerce-control-radius);
+  font-size: 12px;
+  line-height: 1.2;
+}
+#storefront-view.commerce-home .commerce-product-card:not(.commerce-combo-card) .wish-btn {
+  display: inline-flex;
+  width: var(--commerce-touch);
+  height: var(--commerce-touch);
+  min-width: var(--commerce-touch);
+  min-height: var(--commerce-touch);
+  flex: 0 0 var(--commerce-touch);
+  margin: 0 0 0 auto;
+  border-radius: 50%;
+  border: 0;
+  background: var(--commerce-paper);
+  pointer-events: auto;
+}
+#storefront-view.commerce-home .commerce-product-card:not(.commerce-combo-card) .wish-btn:is(:hover,.active) {
+  color: var(--commerce-action);
+  background: var(--commerce-action-soft);
+}
+#storefront-view.commerce-home .commerce-product-card:not(.commerce-combo-card) .product-media {
+  padding: 7px;
+  height: clamp(190px, 15vw, 232px);
+  min-height: clamp(190px, 15vw, 232px);
+}
+#storefront-view.commerce-home .commerce-product-card:not(.commerce-combo-card) .commerce-card-copy > .v1-seller-chip {
+  order: -1;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--commerce-muted);
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+#storefront-view.commerce-home .commerce-product-card:not(.commerce-combo-card) .commerce-card-copy > a.product-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-block-size: 2lh;
+}
+#storefront-view.commerce-home .commerce-product-card .commerce-card-subinfo {
+  min-height: 1.4em;
+  margin-top: 0;
+}
+@media (min-width: 768px) {
+  #storefront-view.commerce-home .commerce-combo-card .commerce-card-subinfo { min-height: 0; }
+}
 @media (max-width:767px) {
-  #storefront-view.commerce-home .commerce-product-card .commerce-card-subinfo { min-height:1.4em; }
+  #storefront-view.commerce-home .commerce-product-card:not(.commerce-combo-card) {
+    gap: 4px;
+    padding: 5px;
+  }
+  #storefront-view.commerce-home .commerce-product-card:not(.commerce-combo-card) .product-media {
+    padding: 4px;
+    height: auto;
+    min-height: 0;
+    aspect-ratio: 1;
+  }
+  #storefront-view.commerce-home .commerce-product-card:not(.commerce-combo-card) .badge {
+    display: inline-flex;
+    font-size: 11px;
+  }
+  #storefront-view.commerce-home .commerce-product-card:not(.commerce-combo-card):has(.product-media img.product-img) .commerce-card-copy > a.product-title {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    min-block-size: 0;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  #storefront-view.commerce-home .commerce-product-card:not(.commerce-combo-card) .commerce-card-copy > .v1-seller-chip {
+    font-size: 11px;
+  }
+  #storefront-view.commerce-home .commerce-product-card:not(.commerce-combo-card) .price-col {
+    min-height: 24px;
+    align-items: baseline;
+  }
+  #storefront-view.commerce-home .commerce-product-card:not(.commerce-combo-card) .price-now {
+    font-size: clamp(15px,4vw,16px);
+  }
   #storefront-view.commerce-home .commerce-product-card .price-unit { white-space:normal; overflow-wrap:anywhere; }
   #storefront-view.commerce-home .commerce-product-card .product-media img.product-img { object-fit:contain; mix-blend-mode:normal; }
   #storefront-view.commerce-home .commerce-product-card .card-qty-stepper { justify-content:center; max-width:100%; }

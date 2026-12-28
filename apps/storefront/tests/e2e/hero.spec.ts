@@ -52,7 +52,7 @@ test('campaign carousel presents one CTA per slide and navigates to the intended
       await expect(hero.locator('.campaign-burst--back')).toHaveCSS('opacity', '0.72');
       await expect(hero.locator('.campaign-ingredient--ice')).toHaveCount(5);
       await expect(hero.locator('.campaign-droplet')).toHaveCount(6);
-      await expect(hero).toHaveCSS('--campaign-mid', '#f39b13');
+      expect(await hero.evaluate(el=>getComputedStyle(el).getPropertyValue('--campaign-mid').trim())).toBe(await hero.evaluate(el=>getComputedStyle(el).getPropertyValue('--v1-gift-jade-light').trim()));
     } else {
       await expect(hero.locator('.campaign-ingredient')).toHaveCount(6);
       if (item.cta === 'Khám phá mì ly') {
@@ -62,7 +62,8 @@ test('campaign carousel presents one CTA per slide and navigates to the intended
         await expect(hero.locator('.campaign-burst--front')).toHaveCSS('mask-image', /70%.*75%/);
         await expect(hero.locator('.campaign-pack')).toHaveAttribute('src', /premium-noodles-modern-corrected/);
         await expect(hero.locator('.campaign-pack')).toHaveCSS('z-index', '3');
-        await expect(hero).toHaveCSS('--campaign-light', '#ff9e32');
+        expect(await hero.evaluate(el=>getComputedStyle(el).getPropertyValue('--campaign-mid').trim())).toBe(await hero.evaluate(el=>getComputedStyle(el).getPropertyValue('--v1-gift-sapphire-light').trim()));
+        expect(await hero.evaluate(el=>getComputedStyle(el).getPropertyValue('--campaign-light').trim())).toBe(await hero.evaluate(el=>getComputedStyle(el.closest('.storefront-layout')!).getPropertyValue('--campaign-light').trim()));
       }
     }
     await expect(hero.locator('.campaign-philosophy')).toHaveText(/Ở nhà có vợ\s*–\s*Ở công ty có DOP/);
