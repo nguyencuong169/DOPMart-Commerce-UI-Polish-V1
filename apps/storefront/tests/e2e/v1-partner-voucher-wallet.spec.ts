@@ -6,9 +6,9 @@ const products=[
  ...stores.map((s,i)=>({id:'product-'+s.id,name:'Món '+s.name,price:20000,unit:'Gói',category:'dry',active:true,inventory:{quantity:20,availableQuantity:20},partnerStoreId:s.id,partnerStore:s,imagePath:'uploads/products/qa/test.webp',units:[{id:'unit-'+i,name:'Gói',price:20000,multiplier:1,isDefault:true}]})),
 ];
 const offers=stores.map((s,i)=>({id:'voucher-'+i,code,kind:'fixed',value:i?3000:2000,minimum:0,accountLimit:1,startsAt:null,endsAt:null as string|null,status:'available',partnerStoreId:s.id,issuerName:s.name,storeOpen:true,saved:false,ownUses:0}));
-async function fixture(page:Page){
+async function fixture(page:Page,dopSaved=false){
  const state={expired:false,full:false,walletOffline:false};
- const rows=offers.map(p=>({...p}));let dopSaved=false;
+ const rows=offers.map(p=>({...p}));
  const quotes:any[]=[],submitted:any[]=[];
  const cart=products.slice(0,2).map(p=>({productId:p.id,quantity:1,unitId:(p as any).units?.[0]?.id,unitName:p.unit,unitPrice:p.price,availableUnitStock:20,product:p}));
  await page.addInitScript(()=>{if(!sessionStorage.getItem('qa-initial-login')){localStorage.setItem('dop_customer_access_token','fixture-partner-wallet');sessionStorage.setItem('qa-initial-login','1');}});
@@ -224,16 +224,21 @@ for(const version of ['v3',...(v43?['v43']:[])]){
 
 for(const version of ['v1','v3',...(v43?['v43']:[])]){
  test(version+' expires a saved voucher while its wallet is open',async({page})=>{
-  const {rows}=await fixture(page);
+  const {rows}=await fixture(page,true);
   const now=Date.now();
   await page.clock.install({time:new Date(now)});
   rows[0].saved=true;
-  rows[0].endsAt=new Date(now+60000).toISOString();
+  rows[0].endsAt=new Date(now+10000).toISOString();
   rows[1].saved=true;
   await page.goto(version==='v43'?v43+'/#vi-voucher':'/account?tab=vouchers&ui='+version);
   const action=(name:string)=>page.getByRole('button',{name:(version==='v43'?'Dùng mã ':'Chọn mã ')+code+' · Gian hàng '+name,exact:true});
+  // Wait for both catalogues and stay below the 15s HTTP deadline when advancing the clock.
+  const dop=page.getByRole('button',{name:(version==='v43'?'Dùng mã ':'Chọn mã ')+code,exact:true});
+  await expect(dop).toBeVisible();
   await expect(action('A')).toBeVisible();
-  await page.clock.fastForward(61000);
+  await expect(action('B')).toBeVisible();
+  await page.clock.fastForward(11000);
+  await expect(dop).toBeVisible();
   await expect(action('A')).toHaveCount(0);
   await expect(action('B')).toBeVisible();
   if(version==='v1')await page.getByRole('button',{name:'Hết hiệu lực (1)'}).click();
