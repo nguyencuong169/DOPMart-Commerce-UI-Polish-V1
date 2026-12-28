@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Product } from '../../src/types';
+import { resolve } from 'node:path';
+import { existsSync } from 'node:fs';
 
 const product = (id: string, name: string, extra: Partial<Product> = {}): Product => ({
   id, name, price: 12000, oldPrice: null, category: 'snacks', badge: '', isNew: true, isFeatured: false, desc: '', unit: 'Gói',
@@ -197,12 +199,12 @@ test('footer: group ordering is reachable, categories match the catalog, text is
 });
 
 test('group banner suggests products the shelves are not already showing', async ({ page }) => {
-  const art = { imagePath: 'uploads/products/demo.webp' };
+  const art = { imagePath: 'uploads/products/sku-12255/packshot.webp' };
   const catalog = [
     // DOP New shows the first six new products. Snack 6, Nước 2 and Hạt 1 are the ones left off every shelf.
     ...[1, 2, 3, 4, 5, 6].map(n => product(`n${n}`, `Snack ${n}`, art)),
-    product('d1', 'Nước 1', { ...art, category: 'drinks' }), product('d2', 'Nước 2', { ...art, category: 'drinks' }),
-    product('k1', 'Hạt 1', { ...art, category: 'dry', isNew: false }),
+    product('d1', 'Nước 1', { imagePath:'uploads/products/sku-04990/can.webp', category: 'drinks' }), product('d2', 'Nước 2', { imagePath:'uploads/products/sku-04990/can.webp', category: 'drinks' }),
+    product('k1', 'Hạt 1', { imagePath:'uploads/products/sku-64384/packshot.webp', category: 'dry', isNew: false }),
   ];
   // Catalog order: Snack 1-5, Nước 1, then Snack 6 and Nước 2, so the shelf ends after Nước 1.
   const ordered = [...catalog.slice(0, 5), catalog[6], catalog[5], catalog[7], catalog[8]];
@@ -211,6 +213,10 @@ test('group banner suggests products the shelves are not already showing', async
     contentType: 'image/png',
     body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64'),
   }));
+  await page.route('**/uploads/products/**',route=>{
+    const name=resolve(import.meta.dirname,'../../../api',new URL(route.request().url()).pathname.slice(1));
+    return existsSync(name)?route.fulfill({path:name}):route.abort();
+  });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
 
@@ -222,6 +228,22 @@ test('group banner suggests products the shelves are not already showing', async
   for (const name of names) expect(onShelves, `"${name}" is already on a shelf`).not.toContain(name);
   // Shelf composition is data-driven; require distinct picks absent from rendered shelves.
   expect(new Set(names).size).toBe(3);
+  for(const width of [1440,390]){
+    await page.setViewportSize({width,height:900});
+    const stages=page.locator('.group-pick--v1 .group-pick-stage.has-product-floor:visible');
+    expect(await stages.count()).toBeGreaterThan(0);
+    for(const stage of await stages.all()){
+      await stage.scrollIntoViewIfNeeded();
+      const art=stage.locator('img[data-photo-calibrated][data-loaded]');
+      await expect(art).toBeVisible();
+      await expect(art).toHaveCSS('transform','none');
+      const bag=await art.getAttribute('data-photo-bag');
+      const floor=await stage.evaluate(el=>getComputedStyle(el,'::after').display);
+      expect(floor).toBe(bag?'none':'block');
+      await expect(art).toHaveCSS('filter',bag?/drop-shadow/: 'none');
+    }
+  }
+  await page.setViewportSize({width:1440,height:900});
   const pick = page.locator('#group-order-banner .group-pick').first();
   const link=pick.locator('.group-pick-link');
   await link.hover();

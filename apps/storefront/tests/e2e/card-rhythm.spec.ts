@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Product } from '../../src/types';
+import { resolve } from 'node:path';
+import { existsSync } from 'node:fs';
 
 function item(id: string, name: string, extra: Partial<Product> = {}): Product {
   return { id, name, price: 12000, oldPrice: null, category: 'snacks',
@@ -231,4 +233,84 @@ test('V1 separates Deals from Combo even when only combos are discounted', async
     else await page.goto('/deals?ui=v1');
     await expect(page.getByText('Hiện chưa có sản phẩm giảm giá trong mục này.')).toBeVisible();
   }
+});
+
+// Use actual audited art so transparent padding and pack shape are covered.
+test('V1 audited packs retain scale and one common resting floor on mobile and desktop', async ({page}) => {
+  const sample = [
+    item('milk180','TH 180ml',{imagePath:'uploads/products/sku-00058/box.webp',category:'drinks'}),
+    item('milk110','TH 110ml',{imagePath:'uploads/products/sku-00362/box.webp',category:'drinks'}),
+    item('can','Red Bull',{imagePath:'uploads/products/sku-04990/can.webp',category:'drinks'}),
+    item('bag','Snack',{imagePath:'uploads/products/sku-12255/packshot.webp'}),
+    item('noodles','Mì ly',{imagePath:'uploads/products/sku-52719/packshot.webp'}),
+    item('jar','Xylitol',{imagePath:'uploads/products/sku-00334/studio-product.webp'}),
+    item('unknown','Ảnh mới',{imagePath:'uploads/products/fixture/new.webp'}),
+    item('missing','Chưa có ảnh'),
+  ].map(product=>({...product,isNew:true}));
+  await page.route('**/api/**',route=>route.fulfill({json:[]}));
+  await page.route('**/api/products',route=>route.fulfill({json:sample}));
+  await page.route('**/api/categories',route=>route.fulfill({json:[{id:'snacks',name:'Snack'},{id:'drinks',name:'Đồ uống'}]}));
+  await page.route('**/uploads/products/**',route=>{
+    const name=new URL(route.request().url()).pathname;
+    if(name==='/uploads/products/fixture/new.webp') return route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="100" height="150"><rect width="100" height="150" fill="black"/></svg>'});
+    const path=resolve(import.meta.dirname,'../../../api',name.slice(1));
+    return existsSync(path)?route.fulfill({path}):route.abort();
+  });
+  await page.goto('/products?ui=v1');
+  const grid=page.locator('#catalog-view .product-grid').first();
+  await expect(grid.locator('.commerce-product-card')).toHaveCount(sample.length);
+  for(const width of [320,390,768,1440]){
+    await page.setViewportSize({width,height:900});
+    for(const media of await grid.locator('.product-media').all()){
+      await media.scrollIntoViewIfNeeded();
+      if(await media.locator('img').count()) await expect(media.locator('img[data-loaded]')).toBeVisible();
+    }
+    await page.mouse.move(0,0);
+    const metrics=await grid.locator('.product-media').evaluateAll(stages=>stages.map(stage=>{
+      const img=stage.querySelector('img'),r=stage.getBoundingClientRect(),floor=getComputedStyle(stage,'::after');
+      if(!img||!img.hasAttribute('data-photo-calibrated')) return {kind:'unknown',floor:floor.display,filter:img?getComputedStyle(img).filter:'none'};
+      const box=img.getBoundingClientRect(),css=getComputedStyle(img),scale=parseFloat(css.scale);
+      const side=Math.min(box.width,box.height)/scale;
+      const visibleHeight=side*parseFloat(css.getPropertyValue('--photo-edge'));
+      const foot=box.bottom-r.top-side*parseFloat(css.getPropertyValue('--photo-foot'));
+      const packWidth=side*parseFloat(css.getPropertyValue('--photo-width'));
+      return {kind:img.hasAttribute('data-photo-bag')?'bag':'solid',foot,side,edge:visibleHeight/side,top:foot-visibleHeight,height:r.height,packWidth,shadowWidth:parseFloat(floor.width),shadowTop:parseFloat(floor.top),floor:floor.display,filter:css.filter};
+    }));
+    const known=metrics.filter(m=>m.kind!=='unknown') as Array<{kind:string;foot:number;side:number;edge:number;top:number;height:number;packWidth:number;shadowWidth:number;shadowTop:number;floor:string;filter:string}>;
+    expect(known).toHaveLength(6);
+    expect(Math.max(...known.map(m=>m.foot))-Math.min(...known.map(m=>m.foot))).toBeLessThanOrEqual(2);
+    expect(known[0].edge).toBeGreaterThan(known[1].edge);
+    for(const m of known){
+      expect(m.top).toBeGreaterThanOrEqual(0);
+      expect(m.foot).toBeLessThan(m.height-2);
+      if(m.kind==='bag'){expect(m.floor).toBe('none');expect(m.filter).toContain('drop-shadow');}
+      else{expect(m.floor).toBe('block');expect(m.filter).toBe('none');expect(Math.abs(m.shadowTop-m.foot-3)).toBeLessThanOrEqual(2);expect(m.shadowWidth/m.packWidth).toBeCloseTo(1.52,1);}
+    }
+    for(const m of metrics.filter(m=>m.kind==='unknown')){expect(m.floor).toBe('none');expect(m.filter).toBe('none');}
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  }
+  // The same footprint alignment applies to the new homepage pair.
+  await page.setViewportSize({width:390,height:844});
+  await page.goto('/?ui=v1');
+  const pair=page.locator('.mood-art.has-product-floor');
+  await expect(pair).toHaveCount(2);
+  for(const stage of await pair.all()){
+    await stage.scrollIntoViewIfNeeded();
+    await expect(stage.locator('img[data-loaded]')).toBeVisible();
+  }
+  const feet=await pair.evaluateAll(stages=>stages.map(stage=>{
+    const img=stage.querySelector('img')!,box=img.getBoundingClientRect(),css=getComputedStyle(img);
+    return box.bottom-stage.getBoundingClientRect().top-Math.min(box.width,box.height)/parseFloat(css.scale)*parseFloat(css.getPropertyValue('--photo-foot'));
+  }));
+  expect(Math.abs(feet[0]-feet[1])).toBeLessThanOrEqual(2);
+  await expect(page.locator('#new-shelf .commerce-product-card .product-media.has-product-floor').first()).toBeVisible();
+  await page.route('**/api/products/milk180',route=>route.fulfill({json:sample[0]}));
+  await page.goto('/product?id=milk180&ui=v1');
+  const detail=page.locator('#pdp-view .pdp25-stage.has-product-floor');
+  await expect(detail.locator('img[data-loaded]')).toBeVisible();
+  expect(await detail.evaluate(el=>getComputedStyle(el,'::after').display)).toBe('block');
+  expect(await detail.evaluate(el=>parseFloat(getComputedStyle(el,'::after').width))).toBeGreaterThan(0);
+  const pairArt=page.locator('.pdp25-bundle-item img[data-photo-calibrated][data-loaded]').first();
+  await pairArt.scrollIntoViewIfNeeded();
+  await expect(pairArt).toHaveCSS('filter', /drop-shadow/);
 });

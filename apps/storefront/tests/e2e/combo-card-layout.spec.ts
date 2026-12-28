@@ -137,6 +137,16 @@ for (const design of ['v1','v3'] as const) test(design+' combo cards preserve al
   }
   expect(Math.max(...stageHeights)-Math.min(...stageHeights)).toBeLessThan(1.1);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  if(design==='v1'){
+    await page.route(url=>decodeURIComponent(url.pathname)==='/api/products/combo:2', route=>route.fulfill({json:products.find(p=>p.id==='combo:2')}));
+    await page.goto('/product?id=combo:2&ui=v1');
+    const packs=page.locator('#pdp-view .pdp25-stage .combo-has-floor img[data-photo-calibrated][data-loaded]');
+    await expect(packs).toHaveCount(2);
+    for(const pack of await packs.all()){
+      await expect(pack).toHaveCSS('filter',/drop-shadow/);
+      expect(await pack.evaluate(el=>getComputedStyle(el.parentElement!,'::after').display)).toBe('none');
+    }
+  }
   if (design === 'v3') {
     await page.goto('/?ui=v3');
     // The featured Combo uses StageCard in Home, rather than the catalog ProductCard.

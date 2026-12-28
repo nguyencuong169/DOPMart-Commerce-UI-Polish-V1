@@ -18,13 +18,20 @@ describe('detail floor footprint', () => {
     const measured = detailProductFloor(src('box.webp'), {
       ...photo, naturalWidth: 100, naturalHeight: 500,
     })!;
-    expect(parseFloat(measured['--detail-floor-top'])).toBeCloseTo(327.07, 1);
-    expect(parseFloat(measured['--detail-floor-width'])).toBeCloseTo(145.38, 1);
+    expect(parseFloat(measured['--detail-floor-top'])).toBeCloseTo(328.07, 1);
+    expect(parseFloat(measured['--detail-floor-width'])).toBeCloseTo(188.46, 1);
+  });
+  it('provides distinct calibrated card footprints, not one generic shadow width', () => {
+    const carton = productFloorStyle('uploads/products/sku-00058/box.webp')!;
+    const pack = productFloorStyle('uploads/products/sku-00058/packshot.webp')!;
+    expect(carton['--product-floor-width-ratio']).toBeLessThan(pack['--product-floor-width-ratio']);
+    expect(carton['--product-floor-foot-ratio']).toBeGreaterThan(pack['--product-floor-foot-ratio']);
   });
   it('does not invent a floor for missing, unaudited or not yet rendered photos', () => {
     expect(detailProductFloor('', photo)).toBeUndefined();
     expect(detailProductFloor(src('new-photo.webp'), photo)).toBeUndefined();
     expect(detailProductFloor(src('box.webp'), { ...photo, naturalHeight: 0 })).toBeUndefined();
-    expect(productFloorStyle(src('box.webp').slice(1))).toEqual({ '--product-floor-position': '81.92%' });
+    expect(productFloorStyle(src('box.webp').slice(1))).toMatchObject({ '--product-floor-position': '81.92%' });
+    expect(productFloorStyle('uploads/products/sku-00058/new-photo.webp')).toBeUndefined();
   });
 });

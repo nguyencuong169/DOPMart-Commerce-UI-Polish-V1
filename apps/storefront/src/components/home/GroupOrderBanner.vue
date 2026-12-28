@@ -18,6 +18,8 @@ import DopSelect from '../common/DopSelect.vue';
 import { useBrowseBasket } from '../../composables/useBrowseBasket';
 import { purchasePlan } from '../../utils/productPurchase';
 import { useTransientConfirmation } from '../../composables/useTransientConfirmation';
+import { productFloorStyle } from '../../utils/productFloor';
+import { productPhotoSize } from '../../../../product-photo-size';
 
 // Ids of the products already on the page's shelves, so the suggestions here are new to the shopper.
 const props = defineProps<{ excludeIds?: readonly string[]; smallestUnit?: boolean }>();
@@ -222,8 +224,8 @@ const groupPicks = computed(() => {
           <template v-if="isV1">
             <article v-for="product in groupPicks" :key="product.id" class="group-pick group-pick--v1">
               <RouterLink class="group-pick-link" :to="homeUnitDetailLink(product.id, unitFor(product))">
-                <span class="group-pick-stage has-product-floor">
-                  <img :src="imageFor(product)" :srcset="imageVariants(product)" :sizes="imageVariants(product) ? '200px' : undefined" width="200" height="200" alt="" loading="lazy" decoding="async" @load="($event.currentTarget as HTMLImageElement).dataset.loaded = 'true'" @error="imageFailed(product)"/>
+                <span class="group-pick-stage" :class="{ 'has-product-floor': productFloorStyle(displayFor(product).imagePath) }" :style="productFloorStyle(displayFor(product).imagePath)">
+                  <img :key="imageFor(product)" :data-photo-calibrated="!!productPhotoSize(imageFor(product)) || undefined" :data-photo-bag="productPhotoSize(imageFor(product))?.bag || undefined" :style="{ '--photo-scale': productPhotoSize(imageFor(product))?.scale }" :src="imageFor(product)" :srcset="imageVariants(product)" :sizes="imageVariants(product) ? '200px' : undefined" width="200" height="200" alt="" loading="lazy" decoding="async" @load="($event.currentTarget as HTMLImageElement).dataset.loaded = 'true'" @error="imageFailed(product)"/>
                 </span>
                 <span class="group-pick-name">{{ product.name }}</span>
                 <small>{{ unitFor(product)?.name || resolveCardPriceUnit(product) || product.unit }}</small>

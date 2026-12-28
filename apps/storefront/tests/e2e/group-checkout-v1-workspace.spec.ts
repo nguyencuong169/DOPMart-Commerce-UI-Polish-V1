@@ -107,6 +107,9 @@ for(const width of [320,390,768,1024,1366,1440,1920]){
      await expect(own).toContainText('Bạn');
      await expect(own).toContainText('Lốc 6 lon 250ml');
      await expect(own).toContainText('93.100đ');
+     const art=own.locator('img[data-photo-calibrated][data-loaded]').first();
+     await expect(art).toBeVisible();
+     await expect(art).toHaveCSS('filter',/drop-shadow/);
      await expect(summary.locator('.gs-member').nth(1)).toContainText('64.200đ');
      const rail=summary.locator('.gs-v1-review-rail');
      const a=(await rail.getByRole('button').boundingBox())!,r=(await rail.boundingBox())!;

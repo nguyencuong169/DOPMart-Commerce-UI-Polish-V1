@@ -57,6 +57,11 @@ for(const {version,origin} of targets)test.describe(version,()=>{
    const b=await panel.boundingBox();expect(b?.x).toBeCloseTo(0,0);expect(b?.width).toBeCloseTo(width,0);
   }
   await expect(submit).toBeEnabled();
+  if(version==='v1'){
+    const art=panel.locator('.guest-items img[data-photo-calibrated][data-loaded]').first();
+    await expect(art).toBeVisible();
+    await expect(art).toHaveCSS('filter',/drop-shadow/);
+  }
   await expect(panel.getByLabel('Tên người nhận')).toHaveCount(0);
   await page.screenshot({path:test.info().outputPath('pickup.png')});
   await panel.getByRole('radio',{name:/DOP giao hàng/}).check();
