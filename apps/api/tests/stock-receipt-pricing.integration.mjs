@@ -81,8 +81,21 @@ try {
   await call(draftUrl,{method:'PATCH',token:staff,expected:409,body:{expected:draft,reference,supplierName:'QA stale',items:updated.items}});
   const confirmUrl = draftUrl + '/confirm';
   await call(confirmUrl,{method:'POST',token:staff,expected:409,body:{expected:draft}});
-  const confirmed = await call(confirmUrl, { method: 'POST', body: { expected:updated }, token: staff });
+  // Two Admin tabs submit the same reviewed draft before either receives a response.
+  const submit = () => fetch(base + confirmUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + staff },
+    body: JSON.stringify({ expected: updated }),
+  });
+  const attempts = await Promise.all([submit(), submit()]);
+  assert.equal(attempts.filter(r => r.ok).length, 1);
+  assert.equal(attempts.filter(r => r.status === 409).length, 1);
+  const accepted = await attempts.find(r => r.ok).json();
+  const confirmed = await call(draftUrl, { token: staff });
+  assert.equal(confirmed.id, draft.id);
   assert.equal(confirmed.status, 'CONFIRMED');
+  assert.equal(accepted.status, confirmed.status);
+  assert.deepEqual(confirmed.items.map(({ product, ...line }) => line), accepted.items);
   const { rows: [expected] } = await db.query(`SELECT round((112::numeric*10250 + 60099)/118)::int AS cost,
     (round(round((112::numeric*10250 + 60099)/118) * 1.15 / 100) * 100)::int AS price`);
   assert.equal(expected.cost, 10238);
@@ -92,6 +105,8 @@ try {
   await call(confirmUrl, { method: 'POST', body: {}, token: staff, expected: 409 });
   assert.deepEqual(await state(), after);
   assert.deepEqual((await db.query('SELECT delta FROM "StockMovement" WHERE "receiptId"=$1', [draft.id])).rows, [{ delta: 6 }]);
+
+  console.log('PASS concurrent receipt confirmation, exact read-back, one movement and unchanged reservations');
 
   const data = await call('/products/' + sku);
   assert.equal(data.costPrice, undefined);

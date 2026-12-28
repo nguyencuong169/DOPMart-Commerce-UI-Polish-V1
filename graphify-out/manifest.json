@@ -4992,9 +4992,9 @@
     "semantic_hash": ""
   },
   "apps/api/tests/stock-receipt-pricing.integration.mjs": {
-    "mtime": 1798444386.3973727,
-    "seen": 1798444395.2927208,
-    "ast_hash": "155e6e3cc1c2ffcb567a314b9ab21aa0",
+    "mtime": 1798444180.2072093,
+    "seen": 1798444196.990576,
+    "ast_hash": "dffc4c09c70a5d1c17c49d7c7d74713d",
     "semantic_hash": ""
   },
   "apps/api/tests/stock-receipt-pricing.test.mjs": {
