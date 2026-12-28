@@ -271,7 +271,7 @@ test('V1 dark compact footer blocks switching versions during checkout on deskto
   const product={id:'fixture-item',name:'Món QA',price:15000,unit:'Gói',category:'snacks',active:true,inventory:{quantity:12,availableQuantity:12},units:[]};
   await page.addInitScript(()=>localStorage.setItem('dop_remote_guest_cart',JSON.stringify([{id:'fixture-item',productId:'fixture-item',qty:1,stock:12,unitPrice:15000,checked:true}])));
   await page.route('**/api/products',route=>route.fulfill({json:[product]}));
-  await page.route('**/api/commerce/guest/quote',route=>route.fulfill({json:{subtotal:15000,shippingFee:0,total:15000,reviewToken:'fixture-review',items:[{productId:'fixture-item',quantity:1,name:'Món QA',unitPrice:15000}]}}));
+  await page.route('**/api/commerce/guest/quote',route=>route.fulfill({json:{subtotal:15000,shippingFee:0,total:15000,reviewToken:'fixture-review',items:[{productId:'fixture-item',unitId:'',quantity:1,name:'Món QA',unitPrice:15000}]}}));
   for(const width of [1440,390]){
     await page.setViewportSize({width,height:900});
     await page.goto('/checkout?ui=v1');

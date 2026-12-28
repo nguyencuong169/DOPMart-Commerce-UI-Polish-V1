@@ -41,8 +41,14 @@ async function mockCart(context: BrowserContext, stock: number, account?: { quan
       return route.fulfill({ json: { ok: true } });
     }
     if (path === '/api/commerce/guest/quote') {
-      quotes.push(route.request().postDataJSON());
-      return route.fulfill({ json: { subtotal: 25000, total: 25000, reviewToken: 'mock' } });
+      const request=route.request().postDataJSON() as typeof quotes[number];
+      quotes.push(request);
+      const items=request.lines.map(line=>{
+        const unit=product.units.find(unit=>unit.id===line.unitId)!;
+        return {...line,name:product.name,unitName:unit.name,unitPrice:unit.price};
+      });
+      const subtotal=items.reduce((n,item)=>n+item.unitPrice*item.quantity,0);
+      return route.fulfill({ json: { subtotal, shippingFee:0, total:subtotal, reviewToken:'mock', items } });
     }
     return route.fulfill({ json: path === '/api/products' ? [listed] : [] });
   });

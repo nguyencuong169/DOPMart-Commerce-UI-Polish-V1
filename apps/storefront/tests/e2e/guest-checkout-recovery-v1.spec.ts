@@ -36,7 +36,8 @@ async function fixture(page:Page,mode:Mode,initialRows=guestRows) {
   }
   if(path==='/api/commerce/guest/quote'){
    const b=route.request().postDataJSON();state.guestQuotes.push(b);
-   json={subtotal:24000,shippingFee:0,total:24000,reviewToken:'guest-review',items:b.lines.map((line:any)=>({...line,name:product.name,unitName:'Lon',unitPrice:12000}))};
+   const subtotal=b.lines.reduce((n:number,line:{quantity:number})=>n+line.quantity*12000,0);
+   json={subtotal,shippingFee:0,total:subtotal,reviewToken:'guest-review',items:b.lines.map((line:any)=>({...line,name:product.name,unitName:'Lon',unitPrice:12000}))};
   }
   if(path==='/api/commerce/guest/checkout'){
    const b=route.request().postDataJSON();state.guestPosts.push(b);

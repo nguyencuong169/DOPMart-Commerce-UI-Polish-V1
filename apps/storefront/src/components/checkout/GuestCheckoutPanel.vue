@@ -4,7 +4,7 @@ import { Check, MapPin, ShoppingBag, X } from '@lucide/vue';
 import { formatMoney } from '../../utils/formatMoney';
 import CatalogProductArtwork from '../common/CatalogProductArtwork.vue';
 import type { CartItem } from '../../types';
-import { guestRequest, newGuestKey, pendingGuestKey, guestReceiptKey, plainGuestLines, readGuestAttempt, readGuestReceipt, consumeGuestPurchase, restoreGuestPurchase, guestConsumptionKey, saveGuestHandoff,
+import { guestRequest, newGuestKey, pendingGuestKey, guestReceiptKey, plainGuestLines, readGuestAttempt, readGuestReceipt, isGuestQuote, isGuestReceipt, consumeGuestPurchase, restoreGuestPurchase, guestConsumptionKey, saveGuestHandoff,
   type GuestDisplayLine, type GuestAttempt, type GuestQuote, type GuestReceipt, type GuestHandoff } from '../../utils/guestCheckout';
 const v1Artwork = __STOREFRONT_DESIGN__ === 'v1';
 const props=defineProps<{rows:GuestDisplayLine[];apiBase:string;ready:boolean;v1Rail?:boolean;syncCart?:()=>boolean;signedIn?:boolean;handoff?:GuestHandoff|null;remainingCount?:number;transferring?:boolean;transferError?:string}>();
@@ -44,7 +44,9 @@ async function refresh(){
   if(!props.ready||!lines.value.length||partner.value||attempt.value||receipt.value||props.signedIn||props.handoff)return;
   quoteBusy.value=true;
   try{
-    const result=await guestRequest<GuestQuote>(props.apiBase,'quote',{key:key.value,lines:lines.value});
+    const expected=lines.value;
+    const result=await guestRequest<unknown>(props.apiBase,'quote',{key:key.value,lines:expected});
+    if(!isGuestQuote(result,expected))throw new Error('Chưa nhận được báo giá đầy đủ. Vui lòng kiểm tra lại.');
     if(alive&&n===sequence)quote.value=result;
   }catch(e){
     if(alive&&n===sequence)quoteError.value=e instanceof Error?e.message:'Không tải được tổng tiền.';
@@ -57,22 +59,33 @@ async function refreshStatus(){
   if(statusBusy.value||!current?.statusKey||!/^[0-9a-f]{64}$/.test(current.statusKey)||!alive||document.hidden||['cancelled','completed'].includes(current.status))return;
   statusBusy.value=true;statusError.value='';
   try{
-    const result=await guestRequest<GuestReceipt>(props.apiBase,'status',{key:current.statusKey});
+    const result=await guestRequest<unknown>(props.apiBase,'status',{key:current.statusKey});
     if(!alive||receipt.value?.id!==current.id)return;
-    if(result.id!==current.id||!['pending','confirmed','shipping','completed','cancelled'].includes(result.status))throw new Error('Invalid status');
+    if(!isGuestReceipt(result)||result.id!==current.id||result.method!==current.method||result.total!==current.total)throw new Error('Invalid status');
     const next={...result,statusKey:current.statusKey};
     receipt.value=next;
     sessionStorage.setItem(guestReceiptKey,JSON.stringify(next));
   }catch{if(alive&&receipt.value?.id===current.id)statusError.value='Chưa kiểm tra được trạng thái mới nhất.';}
   finally{statusBusy.value=false;}
 }
+function resumeGuestCheckout(){
+  if(document.hidden)return;
+  if(receipt.value)void refreshStatus();
+  else if(props.v1Rail&&!attempt.value&&!sending.value)void refresh();
+}
 onMounted(()=>{
-  document.addEventListener('visibilitychange',refreshStatus);
-  window.addEventListener('online',refreshStatus);
+  document.addEventListener('visibilitychange',resumeGuestCheckout);
+  window.addEventListener('online',resumeGuestCheckout);
+  if(props.v1Rail)window.addEventListener('focus',resumeGuestCheckout);
   statusTimer=setInterval(()=>void refreshStatus(),60_000);
   if(receipt.value)void refreshStatus();
 });
-onBeforeUnmount(()=>{alive=false;sequence++;clearInterval(statusTimer);document.removeEventListener('visibilitychange',refreshStatus);window.removeEventListener('online',refreshStatus);});
+onBeforeUnmount(()=>{
+  alive=false;sequence++;clearInterval(statusTimer);
+  document.removeEventListener('visibilitychange',resumeGuestCheckout);
+  window.removeEventListener('online',resumeGuestCheckout);
+  window.removeEventListener('focus',resumeGuestCheckout);
+});
 async function reviewAgain(sent:GuestAttempt,nextKey:string,message:string){
   if(sent.delivery.method==='delivery'){
     method.value='delivery';name.value=sent.delivery.name;phone.value=sent.delivery.phone;floor.value=sent.delivery.floor;note.value=sent.delivery.note;
@@ -110,8 +123,10 @@ async function submit(){
   const sent=attempt.value;
   sending.value=true;error.value='';
   try{
-    const order=await guestRequest<GuestReceipt>(props.apiBase,'checkout',sent);
+    const order=await guestRequest<unknown>(props.apiBase,'checkout',sent);
     if(!alive)return; // A departed screen leaves the exact pending attempt recoverable.
+    // Never consume the basket or release the retry capability on an incomplete response.
+    if(!isGuestReceipt(order)||order.method!==sent.delivery.method||order.total!==sent.expectedTotal)throw new Error('Invalid receipt');
     // A replay can find an order cancelled by staff after the first response was lost.
     // Its key is permanently spent. Keep the basket and require explicit confirmation again.
     if(order.status==='cancelled'){
@@ -212,7 +227,7 @@ function leaveReceipt(destination:'back'|'browse'){
   </section>
   <section v-else class="guest-checkout-layout" :class="{ 'has-purchase-rail': v1Rail && quote && !partner }">
     <div class="guest-checkout-main">
-      <div class="guest-checkout-banner"><div><p class="guest-kicker">{{ v1Rail ? 'ĐẶT NHANH' : 'CHECKOUT · ĐẶT NHANH' }}</p><h1>{{ v1Rail ? "Đặt hàng nhanh" : "Không cần tài khoản" }}</h1><p>{{ v1Rail ? "Không cần tài khoản. " : "Đặt hàng trong vài thao tác. " }}Đăng nhập để dùng voucher, thẻ và theo dõi đơn.</p></div><button type="button" class="guest-secondary" @click="emit('login')">Đăng nhập</button></div>
+      <div class="guest-checkout-banner"><div><p class="guest-kicker">{{ v1Rail ? 'ĐẶT NHANH' : 'CHECKOUT · ĐẶT NHANH' }}</p><h1>{{ v1Rail ? "Đặt hàng nhanh" : "Không cần tài khoản" }}</h1><p>{{ v1Rail ? "Không cần tài khoản. " : "Đặt hàng trong vài thao tác. " }}Đăng nhập để dùng voucher, thẻ và theo dõi đơn.</p></div><button v-if="!v1Rail || !partner" type="button" class="guest-secondary" @click="emit('login')">Đăng nhập</button></div>
       <div v-if="partner" class="guest-checkout-card" role="status"><h2>Món từ gian hàng liên kết</h2><p>Chủ gian hàng tự nhận và giao đơn. Đăng nhập để tiếp tục đúng quy trình của từng gian hàng, hoặc bỏ chọn các món đó.</p><button type="button" class="guest-primary" @click="emit('login')">Đăng nhập để đặt hàng</button></div>
       <form v-else id="guest-order-form" class="guest-checkout-card" novalidate @submit.prevent="submit">
         <h2><span class="guest-step">01</span> Hình thức nhận hàng</h2>

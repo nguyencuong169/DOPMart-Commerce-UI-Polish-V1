@@ -7,6 +7,34 @@ export type GuestDelivery = {method:'pickup'} | {method:'delivery';name:string;p
 export type GuestQuote = {subtotal:number;shippingFee:number;total:number;reviewToken:string;items:GuestDisplayLine[]};
 export type GuestReceipt = {id:string;total:number;status:string;method:'pickup'|'delivery';expiresAt?:string|null;statusKey?:string};
 export type GuestAttempt = {key:string;lines:GuestLine[];delivery:GuestDelivery;reviewToken:string;expectedTotal:number};
+const isMoney=(value:unknown): value is number => typeof value==='number' && Number.isSafeInteger(value) && value>=0;
+const record=(value:unknown): value is Record<string,unknown> => !!value && typeof value==='object' && !Array.isArray(value);
+
+/** A 2xx response is not a quote unless its complete basket and payable amount agree. */
+export function isGuestQuote(value:unknown, expected:readonly GuestLine[]): value is GuestQuote {
+  if(!expected.length||!record(value)||!isMoney(value.subtotal)||value.shippingFee!==0||value.total!==value.subtotal||
+    typeof value.reviewToken!=='string'||!value.reviewToken.trim()||!Array.isArray(value.items)||value.items.length!==expected.length)return false;
+  const remaining=new Map(expected.map(line=>[JSON.stringify([line.productId,line.unitId]),line.quantity]));
+  if(remaining.size!==expected.length)return false;
+  let subtotal=0;
+  for(const item of value.items){
+    if(!record(item)||typeof item.productId!=='string'||typeof item.unitId!=='string'||
+      typeof item.name!=='string'||!item.name.trim()||!isMoney(item.unitPrice)||
+      typeof item.quantity!=='number'||!Number.isSafeInteger(item.quantity)||item.quantity<1)return false;
+    const id=JSON.stringify([item.productId,item.unitId]);
+    if(remaining.get(id)!==item.quantity)return false;
+    remaining.delete(id);
+    subtotal+=item.unitPrice*item.quantity;
+  }
+  return remaining.size===0&&Number.isSafeInteger(subtotal)&&subtotal===value.subtotal;
+}
+export function isGuestReceipt(value:unknown): value is GuestReceipt {
+  return record(value)&&typeof value.id==='string'&&!!value.id.trim()&&isMoney(value.total)&&
+    (value.method==='pickup'||value.method==='delivery')&&
+    typeof value.status==='string'&&['pending','confirmed','shipping','completed','cancelled'].includes(value.status)&&
+    (value.expiresAt===undefined||value.expiresAt===null||
+      (typeof value.expiresAt==='string'&&Number.isFinite(Date.parse(value.expiresAt))));
+}
 export const pendingGuestKey='dop_guest_checkout_pending_v1';
 export const guestReceiptKey='dop_guest_checkout_receipt_v1';
 // Keep only the recovery outcome in this tab so reloading a signed-in recovery
@@ -25,7 +53,7 @@ export function saveGuestHandoff(storage:Pick<Storage,'setItem'>,outcome:GuestHa
   storage.setItem(guestHandoffKey,JSON.stringify(outcome));
 }
 export function readGuestReceipt(storage:Pick<Storage,'getItem'>):GuestReceipt|null {
-  try { const r=JSON.parse(storage.getItem(guestReceiptKey)??'null');return r&&typeof r.id==='string'&&Number.isSafeInteger(r.total)&&['pickup','delivery'].includes(r.method)?r:null; }catch{return null;}
+  try { const r=JSON.parse(storage.getItem(guestReceiptKey)??'null');return isGuestReceipt(r)?r:null; }catch{return null;}
 }
 export const newGuestKey=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('');
 export const plainGuestLines=(rows:GuestDisplayLine[])=>rows.map(({productId,unitId,quantity})=>({productId,unitId,quantity}));
