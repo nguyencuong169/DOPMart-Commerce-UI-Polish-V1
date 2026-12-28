@@ -149,8 +149,11 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
   let importEpoch=0;
   const orderAction = ref<{ order: SellerPart; status: string } | null>(null);
   const stock = reactive({ delta: 0, reason: '' });
-  const profileSnapshot = () => JSON.stringify([profile.id, profile.name, profile.tagline, profile.description,
-    profile.contactInfo, profile.operationsContact, profile.dailyHours, ownerPaused.value]);
+  const profileSnapshotFor = (row: Partial<Shop>, paused = Boolean(row.ownerPaused)) => JSON.stringify([
+    row.id ?? '', row.name ?? '', row.tagline ?? '', row.description ?? '', row.contactInfo ?? '',
+    row.operationsContact ?? '', row.dailyHours ?? '', paused,
+  ]);
+  const profileSnapshot = () => profileSnapshotFor(profile, ownerPaused.value);
   const savedProfile = ref(profileSnapshot());
   const profileDirty = computed(() => profileSnapshot() !== savedProfile.value);
   const editorSnapshot = () => JSON.stringify([productDraft.value, stockProduct.value ? stock : null, voucherDraft.value]);
@@ -244,7 +247,7 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
     window.removeEventListener('dop:seller-order-open',reopenLinkedOrder);
     document.removeEventListener('visibilitychange',pollQueue);
   });
-  async function loadHistory(page = history.value?.page ?? 1) {
+  async function loadHistory(page = historyRequestedPage) {
     if(!alive||!canSeeOrders.value||tab.value!=='orders')return;
     historyRequestedPage=page;
     const rev=++historyRevision;
@@ -253,7 +256,9 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
     if(historyQuery.value)params.set('q',historyQuery.value);
     try {
       const result=await request<SellerHistory>('/seller/orders/history?'+params);
-      if(alive&&rev===historyRevision&&tab.value==='orders') history.value=result;
+      if(alive&&rev===historyRevision&&tab.value==='orders') {
+        history.value=result; historyRequestedPage=result.page;
+      }
     } catch(e) {
       if(alive&&rev===historyRevision&&tab.value==='orders') {
         historyError.value='Không tải được lịch sử đơn. Thử lại.';
@@ -355,7 +360,10 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
         tab.value = 'profile';
         hydrate = true;
       }
-      if (hydrate) hydrateProfile(view.store);
+      // A successful reread can acknowledge a profile write whose response was lost.
+      // Do not mark unsaved fields clean unless every editable value matches the server.
+      if (hydrate || (tab.value === 'profile' && view.store &&
+        profileSnapshot() === profileSnapshotFor(view.store))) hydrateProfile(view.store);
       needsRefresh.value = false;
       return true;
     } catch (e) {

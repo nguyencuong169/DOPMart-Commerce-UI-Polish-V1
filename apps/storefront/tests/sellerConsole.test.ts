@@ -87,6 +87,33 @@ describe('seller console shared by V1, V3 and V43',()=>{
     expect(ui.orderGroups.value).toEqual([{kind:'linked',rows:[cancelled]},{kind:'open',rows:[]}]);
   });
 
+  it('retries the requested history page but follows the accepted clamped page', async()=>{
+    const pages:number[]=[];
+    let fail=true;
+    const {ui}=mount(async<T>(path:string)=>{
+      if(path==='/seller')return seller as T;
+      if(path==='/seller/orders?scope=open')return [] as T;
+      if(path==='/seller/orders/queue')return {pending:0,open:0} as T;
+      if(path.startsWith('/seller/orders/history?')) {
+        const requested=Number(new URLSearchParams(path.split('?')[1]).get('page'));
+        pages.push(requested);
+        if(requested===2&&fail){fail=false;throw Error('Network');}
+        return {page:1,pageSize:20,total:1,items:[{...order,status:'completed'}]} as T;
+      }
+      throw Error(path);
+    });
+    await vi.waitFor(()=>expect(ui.queue.value).toEqual({pending:0,open:0}));
+    ui.selectSection('orders');
+    await vi.waitFor(()=>expect(ui.history.value?.page).toBe(1));
+    await vi.waitFor(()=>expect(ui.historyBusy.value).toBe(false));
+    await ui.loadHistory(2);
+    expect(ui.historyError.value).not.toBe('');
+    await ui.loadHistory();
+    expect(ui.historyError.value).toBe('');
+    await ui.loadHistory();
+    expect(pages.slice(-3)).toEqual([2,2,1]);
+  });
+
   it('keeps dirty product fields unless the owner confirms switching tabs or closing',async()=>{
     const calls=vi.fn((path:string)=>path==='/seller'?seller:path==='/categories'?[]:{pending:0,open:0});
     const {ui}=mount(async<T>(path:string)=>calls(path) as T);

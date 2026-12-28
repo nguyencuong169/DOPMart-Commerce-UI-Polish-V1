@@ -24,16 +24,17 @@ export function useSellerStatistics(request: SellerRequest, enabled: () => boole
   const period = ref<Period>('today'), report = ref<Report | null>(null);
   const busy = ref(false), error = ref('');
   const timeFmt = new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'short' });
-  let revision = 0;
+  let revision = 0, requestedPage = 1;
   onScopeDispose(() => { revision++; });
-  async function load(page = 1) {
+  async function load(page = requestedPage) {
     if (!enabled()) return;
+    requestedPage = page;
     const current = ++revision;
     busy.value = true;
     error.value = '';
     try {
       const result = await request<Report>('/seller/statistics?' + new URLSearchParams({ period: period.value, page: String(page) }));
-      if (current === revision) report.value = result;
+      if (current === revision) { report.value = result; requestedPage = result.page; }
     } catch (e) {
       if (current === revision) {
         if (typeof e === 'object' && e !== null && 'status' in e && e.status === 401) expire?.();
@@ -43,6 +44,7 @@ export function useSellerStatistics(request: SellerRequest, enabled: () => boole
   }
   watch([enabled, period], ([show]) => {
     revision++;
+    requestedPage = 1;
     report.value = null;
     error.value = '';
     busy.value = false;

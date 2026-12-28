@@ -419,7 +419,7 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
       <p v-if="statsBusy" role="status">Đang tải thống kê…</p>
       <template v-if="statsError">
         <p class="seller-error" role="alert">{{ statsError }}</p>
-        <button type="button" class="purchase-btn purchase-btn-outline" :disabled="statsBusy" @click="loadStats(statsReport?.page ?? 1)">Thử lại</button>
+        <button type="button" class="purchase-btn purchase-btn-outline" :disabled="statsBusy" @click="loadStats()">Thử lại</button>
       </template>
       <template v-if="statsReport && !statsError">
         <p>{{ rangeLabel(statsReport.from, statsReport.to) }}</p>
