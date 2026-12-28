@@ -1,6 +1,6 @@
 import { notify, type FeedbackTone, type FeedbackAction } from '../stores/feedback';
 import { cartErrorMessage } from '../utils/cartErrors';
-import { checkoutDraft, clearCheckoutDraft, restoreVoucherSelection } from '../stores/checkoutDraft';
+import { checkoutDraft, clearCheckoutDraft, restoreVoucherSelection, clearGroupVoucherSelection } from '../stores/checkoutDraft';
 import { commerce, checkoutState, wishlistPending } from '../stores/commerce';
 import { catalog, products, loadProducts, resetCatalog } from '../stores/catalog';
 import { auth } from '../stores/auth';
@@ -401,11 +401,11 @@ export function initializeStorefront(){
     });
   }
 }
-watch(customer.checkoutOwner,owner=>restoreVoucherSelection(owner),{immediate:true,flush:'sync'});
+watch(customer.checkoutOwner,(owner,previous)=>{if(previous&&previous!==owner)clearGroupVoucherSelection(previous);restoreVoucherSelection(owner);},{immediate:true,flush:'sync'});
 watch(customer.connected,(connected,previous)=>{
   resetCartRead();
   wishlistNeedsRead=true;
-  if(!connected&&previous){commerce.cart=readGuestCart(localStorage);commerce.wishlist=[];checkoutState.coupon=null;clearCheckoutDraft();}
+  if(!connected&&previous){commerce.cart=readGuestCart(localStorage);commerce.wishlist=[];checkoutState.coupon=null;clearCheckoutDraft();clearGroupVoucherSelection();}
   else if(connected&&!previous){
     commerce.cart=[];
     checkoutDraft.delivery=null;

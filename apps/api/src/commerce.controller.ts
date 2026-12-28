@@ -1491,17 +1491,17 @@ export class CommerceController {
           const requested=(b?.unitId as string|undefined)?.trim()??"";
           if(requested.length>200)throw new BadRequestException("Invalid sale unit");
           let unitId=requested;
+          let unavailable:Error|undefined;
           const comboId=managedComboId(productId);
           if(comboId!==null){
             if(requested)throw new BadRequestException("Combo does not accept a sale unit");
           }else{
             const product=await tx.product.findFirst({where:{id:productId,active:true,category:{not:"combo"}},
               include:{partnerStore:true,units:{orderBy:[{sortOrder:"asc"},{id:"asc"}]}}});
-            if(!product&&quantity)throw new NotFoundException("Product unavailable");
-            if(quantity&&product?.partnerStore&&!partnerStoreIsOpen(product.partnerStore))
-              throw storeClosed();
+            if(!product)unavailable=new NotFoundException("Product unavailable");
+            else if(product.partnerStore&&!partnerStoreIsOpen(product.partnerStore))unavailable=storeClosed();
             const sale=product?resolveSaleUnit(product,requested):null;
-            if(!sale&&quantity)throw new ConflictException("Group sale unit unavailable");
+            if(!sale&&!unavailable)unavailable=new ConflictException("Group sale unit unavailable");
             // Existing no-unit group rows still mean the advertised default, and are edited in place.
             const legacy=!requested?await tx.groupOrderItem.findUnique({
               where:{memberId_productId_unitId:{memberId:member.id,productId,unitId:""}},
@@ -1524,6 +1524,7 @@ export class CommerceController {
           // A stale group basket is not a reservation. Reductions must still work
           // when stock fell; the last ready and checkout validate the full plan.
           const increasing = quantity > (own?.quantity ?? 0);
+          if(increasing&&unavailable)throw unavailable;
           if(increasing&&comboId!==null)await ensureComboReference(tx,productId,quantity);
           await tx.groupOrderItem.upsert({where:key,create:{groupId:id,...exact,quantity},update:{quantity}});
           if(increasing)await this.planGroupOrder(tx,id);
@@ -1635,6 +1636,34 @@ export class CommerceController {
     invalidateGroup(id);
     return this.groupView(id,customerId);
   }
+  // V1 opts in after a failed review/checkout. Recheck in a separate serializable
+  // transaction: no stock/payment writes from a rejected checkout may survive.
+  private async reopenGroupForStock(id:string,customerId:string,revision:number|undefined,error:unknown){
+    const unavailable=(e:unknown)=>{
+      if(!(e instanceof ConflictException))return false;
+      const response=e.getResponse();
+      return (typeof response==='object'&&response!==null&&(response as {code?:string}).code==='INSUFFICIENT_STOCK')||
+        ['A product is unavailable','Group sale unit unavailable','Combo unavailable','Combo unavailable or insufficient stock'].includes(e.message);
+    };
+    if(revision===undefined||!unavailable(error))return false;
+    try{
+      const reopened=await this.groupMutation(async tx=>{
+        const current=await tx.groupOrder.findUnique({where:{id}});
+        if(!current||current.ownerId!==customerId||current.status!=='LOCKED'||current.orderId||current.revision!==revision)return false;
+        try{await this.planGroupOrder(tx,id);return false;}
+        catch(e){if(!unavailable(e))return false;}
+        await tx.groupOrderMember.updateMany({where:{groupId:id},data:{readyAt:null}});
+        await tx.groupOrder.update({where:{id},data:{status:'OPEN',closedAt:null,revision:{increment:1},
+          expiresAt:new Date(Math.max(current.expiresAt.getTime(),Date.now()+15*60000))}});
+        return true;
+      });
+      if(reopened)invalidateGroup(id);
+      return reopened;
+    }catch(e){if(e instanceof ConflictException)return false;throw e;}
+  }
+  private groupStockReopened(){
+    return new ConflictException({code:'GROUP_STOCK_REOPENED',message:'Có món không còn đủ hàng hoặc ngừng bán. Nhóm đã mở lại; từng thành viên cần kiểm tra và chốt món lại.'});
+  }
   @Post("group-orders/:id/quote") async quoteGroupOrder(
     @Headers("authorization") h: string,
     @Param("id") id: string,
@@ -1642,11 +1671,13 @@ export class CommerceController {
   ) {
     const customerId=await this.customer(h);
     if(prepaidPreference(b)===true)throw new BadRequestException('Thẻ trả trước chỉ dùng cho đơn cá nhân.');
-    return this.db.$transaction(async tx=>{
-      const group=await tx.groupOrder.findUnique({where:{id},select:{ownerId:true,status:true}});
+    let revision:number|undefined;
+    try{return await this.db.$transaction(async tx=>{
+      const group=await tx.groupOrder.findUnique({where:{id},select:{ownerId:true,status:true,revision:true}});
       if(!group)throw new NotFoundException();
       if(group.ownerId!==customerId)throw new UnauthorizedException();
       if(!groupCanCheckout(group.status,true))throw new ConflictException("Close the group before checkout");
+      revision=group.revision;
       const plan=await this.planGroupOrder(tx,id);
       const seller=await checkoutBySeller(tx,plan,b,customerId,b?.autoVoucher===true);
       const cartLines=plan.selections.map(row=>({id:row.groupItemId,quantity:row.quantity,unitPrice:row.unitPrice,
@@ -1654,8 +1685,13 @@ export class CommerceController {
       const recommendation=b?.includeVoucherRecommendation===true&&seller.voucherEligibleSubtotal>0
         ?(await recommendMerchandiseVoucher(tx,seller.voucherEligibleSubtotal,customerId,seller.voucherAt)).recommendation:null;
       if(recommendation)recommendation.total=seller.totals.total+seller.dopDiscount-recommendation.discount;
-      return {...seller.totals,cartLines,...(b?.includeVoucherRecommendation===true?{voucherRecommendation:recommendation}:{}),voucherEligibleSubtotal:seller.voucherEligibleSubtotal,appliedVoucherCode:seller.promotion?.code??null,sellerOrders:seller.publicGroups,reviewToken:checkoutReviewToken(id,plan,seller.reviewCode,seller.totals)};
-    },{isolationLevel:"RepeatableRead"});
+      return {...seller.totals,cartLines,...(b?.reopenOnStockConflict===true?{groupRevision:group.revision}:{}),...(b?.includeVoucherRecommendation===true?{voucherRecommendation:recommendation}:{}),voucherEligibleSubtotal:seller.voucherEligibleSubtotal,appliedVoucherCode:seller.promotion?.code??null,sellerOrders:seller.publicGroups,reviewToken:checkoutReviewToken(id,plan,seller.reviewCode,seller.totals)};
+    },{isolationLevel:"RepeatableRead"});}
+    catch(e){
+      if(b?.reopenOnStockConflict===true&&!activeGroupCheckouts.has(id)&&await this.reopenGroupForStock(id,customerId,revision,e))
+        throw this.groupStockReopened();
+      throw e;
+    }
   }
   @Post("group-orders/:id/checkout") async checkoutGroupOrder(
     @Headers("authorization") h: string,
@@ -1675,6 +1711,7 @@ export class CommerceController {
     if(activeGroupCheckouts.has(id))throw new ConflictException("Checkout already in progress");
     activeGroupCheckouts.add(id);
     invalidateGroup(id);
+    let revision:number|undefined;
     try {
       const result = await this.db.$transaction(
         async (tx) => {
@@ -1694,6 +1731,9 @@ export class CommerceController {
           }
           if (!groupCanCheckout(group.status, group.ownerId === customerId))
             throw new ConflictException("Group must be locked before checkout");
+          if(b?.groupRevision!==undefined&&b.groupRevision!==group.revision)
+            throw new ConflictException({code:'CHECKOUT_REVIEW_REQUIRED',message:'Nhóm vừa thay đổi. Kiểm tra lại tổng tiền trước khi đặt đơn.'});
+          revision=group.revision;
           const checkoutKey = "GROUP:" + id + ":" + key;
           const existing = await tx.order.findUnique({
             where: { customerId_checkoutKey: { customerId, checkoutKey } },
@@ -1768,6 +1808,8 @@ export class CommerceController {
         if (code === "P2034")
           throw new ConflictException("Group changed; retry");
       }
+      if(b?.reopenOnStockConflict===true&&await this.reopenGroupForStock(id,customerId,revision,e))
+        throw this.groupStockReopened();
       throw e;
     } finally {
       activeGroupCheckouts.delete(id);

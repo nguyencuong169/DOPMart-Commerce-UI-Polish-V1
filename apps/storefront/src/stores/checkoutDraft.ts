@@ -19,6 +19,39 @@ function safeSellerCodes(raw:unknown):Record<string,string>|undefined{
   }
   return Object.keys(result).length?result:undefined;
 }
+// Independent group drafts: a verified room owner and room ID scope each tab.
+const groupPrefix='dopmart.group.vouchers.v1.';
+type GroupVoucherSelection={mode:"auto"|"manual"|"none";code:string;sellers?:Record<string,string>};
+const groupOwnerPrefix=(owner:string)=>groupPrefix+encodeURIComponent(owner)+':';
+const groupKey=(owner:string,room:string)=>groupOwnerPrefix(owner)+encodeURIComponent(room);
+export function readGroupVoucherSelection(owner:string,room:string):GroupVoucherSelection|null{
+  if(!v1||!owner||!room)return null;
+  try{
+    const value=JSON.parse(sessionStorage.getItem(groupKey(owner,room))??'null');
+    if(!value||typeof value!=='object')return null;
+    const code=safeCode(value.code);
+    const mode=value.mode==='manual'&&code?'manual':value.mode==='none'?'none':'auto';
+    return {mode,code:mode==='manual'?code:'',sellers:safeSellerCodes(value.sellers)};
+  }catch{return null;}
+}
+export function saveGroupVoucherSelection(owner:string,room:string,selection:GroupVoucherSelection){
+  if(!v1||!owner||!room)return;
+  try{
+    const code=selection.mode==='manual'?safeCode(selection.code):'';
+    const sellers=safeSellerCodes(selection.sellers);
+    sessionStorage.setItem(groupKey(owner,room),JSON.stringify({mode:selection.mode,code,sellers}));
+  }catch{/* Storage is optional; a fresh server quote is always required. */}
+}
+export function clearGroupVoucherSelection(owner?:string,room?:string){
+  if(!v1)return;
+  try{
+    if(owner&&room){sessionStorage.removeItem(groupKey(owner,room));return;}
+    const prefix=owner?groupOwnerPrefix(owner):groupPrefix;
+    for(let i=sessionStorage.length-1;i>=0;i--){
+      const key=sessionStorage.key(i);if(key?.startsWith(prefix))sessionStorage.removeItem(key);
+    }
+  }catch{/* Other accounts cannot read this owner's selections. */}
+}
 function persistVoucherSelection(){
   if(!v1||!voucherOwner)return;
   try{

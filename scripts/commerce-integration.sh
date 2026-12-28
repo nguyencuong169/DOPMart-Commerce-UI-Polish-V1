@@ -95,3 +95,7 @@ guest_db=$name
 export DATABASE_URL="${seller_url%/*}/$guest_db" DOP_GUEST_FIXTURE=1 DOP_GUEST_API="$DOP_PREPAID_API"
 DOP_GUEST_STAFF_EMAIL="$ADMIN_EMAIL" DOP_GUEST_STAFF_PASSWORD="$ADMIN_PASSWORD" node tests/guest-checkout.fixture.mjs
 run_integration "$suite"
+
+# Reuse the isolated guest fixture; stock recovery releases no holds.
+export DOP_GUEST_STAFF_EMAIL="$ADMIN_EMAIL" DOP_GUEST_STAFF_PASSWORD="$ADMIN_PASSWORD"
+run_integration group-stale-stock

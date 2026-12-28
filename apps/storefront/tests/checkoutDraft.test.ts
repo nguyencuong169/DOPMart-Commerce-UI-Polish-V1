@@ -1,6 +1,6 @@
 import {describe,it,expect,afterEach,vi} from 'vitest';
 import { nextTick } from 'vue';
-import {checkoutDraft,saveDeliveryDraft,clearCheckoutDraft,restoreVoucherSelection,chooseCheckoutVoucher,chooseCheckoutPartnerVoucher} from '../src/stores/checkoutDraft';
+import {checkoutDraft,saveDeliveryDraft,clearCheckoutDraft,restoreVoucherSelection,chooseCheckoutVoucher,chooseCheckoutPartnerVoucher,readGroupVoucherSelection,saveGroupVoucherSelection,clearGroupVoucherSelection} from '../src/stores/checkoutDraft';
 afterEach(async()=>{clearCheckoutDraft();await nextTick();vi.unstubAllGlobals();});
 describe('session-only checkout draft',()=>{
   it('copies delivery fields without keeping the original form reference',()=>{
@@ -45,4 +45,24 @@ it('persists only scoped voucher choices and restores a different issuer indepen
   expect(checkoutDraft.sellerVouchers).toBeUndefined();
   clearCheckoutDraft();await nextTick();
   expect(memory.has(prefix+'customer-gift')).toBe(false);
+});
+
+it('group voucher selections are scoped by owner and room, malformed data cannot restore a quote',()=>{
+  const memory=new Map<string,string>();
+  vi.stubGlobal('sessionStorage',{getItem:(k:string)=>memory.get(k),setItem:(k:string,v:string)=>memory.set(k,v),removeItem:(k:string)=>memory.delete(k),get length(){return memory.size},key:(i:number)=>[...memory.keys()][i]});
+  saveGroupVoucherSelection('owner','room-a',{mode:'manual',code:' dop10 ',sellers:{partner:'same'}});
+  saveGroupVoucherSelection('owner','room-b',{mode:'auto',code:'AUTO',sellers:{partner:'OTHER'}});
+  saveGroupVoucherSelection('other','room-a',{mode:'none',code:''});
+  expect(readGroupVoucherSelection('owner','room-a')).toEqual({mode:'manual',code:'DOP10',sellers:{partner:'SAME'}});
+  expect(readGroupVoucherSelection('owner','room-b')).toEqual({mode:'auto',code:'',sellers:{partner:'OTHER'}});
+  expect(readGroupVoucherSelection('other','room-a')).toEqual({mode:'none',code:'',sellers:undefined});
+  expect(readGroupVoucherSelection('owner','unknown')).toBeNull();
+  clearGroupVoucherSelection('owner','room-a');expect(readGroupVoucherSelection('owner','room-a')).toBeNull();
+  expect(readGroupVoucherSelection('owner','room-b')).not.toBeNull();
+  clearGroupVoucherSelection('owner');expect(readGroupVoucherSelection('owner','room-b')).toBeNull();
+  expect(readGroupVoucherSelection('other','room-a')).not.toBeNull();
+  const storedKey=[...memory.keys()].find(key=>key.includes('dopmart.group.vouchers.v1.other:room-a'))!;
+  memory.set(storedKey,JSON.stringify({mode:'manual',code:'x'.repeat(51),sellers:[],delivery:{name:'private'},quote:{total:1}}));
+  expect(readGroupVoucherSelection('other','room-a')).toEqual({mode:'auto',code:'',sellers:undefined});
+  clearGroupVoucherSelection();expect(readGroupVoucherSelection('other','room-a')).toBeNull();
 });

@@ -16,6 +16,7 @@ import GroupReadyDialog from "../components/common/GroupReadyDialog.vue";
 import OrderTracking from "../components/common/OrderTracking.vue";
 import PartnerVoucherChooser from "../components/deals/PartnerVoucherChooser.vue";
 import {loadSavedVouchers,voucherWalletChanged} from "../stores/deals";
+import {readGroupVoucherSelection,saveGroupVoucherSelection,clearGroupVoucherSelection} from "../stores/checkoutDraft";
 import * as customer from "../services/customer";
 import { shoppingReturn } from "../stores/shoppingJourney";
 import { actions, reloadRemoteCart } from "../runtime/storefront";
@@ -47,6 +48,27 @@ function removeVoucher(){ voucherMode.value="none"; voucher.value=""; }
 const partnerVoucherError=ref<{storeId:string;message:string}|null>(null);
 const partnerVoucherInput = ref<Record<string,string>>(Object.create(null));
 let reviewedVoucherPayload: { code?: string; sellerVoucherCodes?: Record<string,string> } = {};
+let voucherDraftRoom:{owner:string;id:string}|null=null;
+// The authenticated room response proves ownership, even if profile loading is delayed.
+if(!groupStage){
+  watch([group,customer.connected],([room,connected])=>{
+    if(!room?.isOwner||!connected){voucherDraftRoom=null;return;}
+    if(!['OPEN','LOCKED'].includes(room.status)){
+      clearGroupVoucherSelection(room.ownerId,room.id);voucherDraftRoom=null;return;
+    }
+    if(voucherDraftRoom?.id===room.id&&voucherDraftRoom.owner===room.ownerId)return;
+    voucherDraftRoom=null;
+    const saved=readGroupVoucherSelection(room.ownerId,room.id);
+    voucherMode.value=saved?.mode??'auto';voucher.value=saved?.code??'';
+    partnerVoucherInput.value=Object.assign(Object.create(null),saved?.sellers);
+    voucherDraftRoom={owner:room.ownerId,id:room.id};
+  },{flush:'sync'});
+  watch([voucherMode,voucher,partnerVoucherInput],()=>{
+    const scope=voucherDraftRoom;
+    if(scope)saveGroupVoucherSelection(scope.owner,scope.id,{mode:voucherMode.value,code:voucher.value,sellers:partnerVoucherInput.value});
+  },{deep:true,flush:'sync'});
+}
+
 
 const delivery=ref({recipient:"",phone:"",address:""});
 const now=ref(Date.now());
@@ -147,13 +169,19 @@ async function refreshOwnerCart(){
   catch{ownerCartRefreshError.value=true;}
   finally{ownerCartRefreshing.value=false;}
 }
-watch(()=>group.value?.status,(status)=>{
+watch(()=>group.value?.status,(status,previous)=>{
   const g=group.value;
+  if(!groupStage&&previous==='LOCKED'&&status==='OPEN'){
+    quote.value=null;reviewedVoucherPayload={};
+    failure.value='Nhóm đã mở lại do có món không còn khả dụng. Kiểm tra giỏ và chốt món lại.';
+  }
+
   if(status!=='ORDERED'||!g?.isMember||!placedBoard.value)return;
   if(shoppingGroupCode.value===g.inviteCode)setShoppingMode('personal');
   if(g.isOwner && refreshedGroupOrder!==(g.orderId||g.id)){
     refreshedGroupOrder=g.orderId||g.id;
     void refreshOwnerCart();
+    if(!groupStage)voucherWalletChanged();
   }
 });
 const placedFallbackItems=computed(()=>{
@@ -548,22 +576,38 @@ function matchesRoomQuote(result:Quote) {
         (line.unitMultiplier===undefined||line.unitMultiplier===(row.unitMultiplier??1));
     });
 }
-watch(()=>group.value?.items,()=>{
-  if(!groupStage&&quote.value&&group.value?.status==='LOCKED'&&!matchesRoomQuote(quote.value)){
+watch([()=>group.value?.items,()=>group.value?.revision],()=>{
+  if(!groupStage&&quote.value&&group.value?.status==='LOCKED'&&(!matchesRoomQuote(quote.value)||(quote.value.groupRevision!==undefined&&group.value.revision!==quote.value.groupRevision))){
     quote.value=null;failure.value="Giá hoặc quy cách trong nhóm vừa thay đổi. Kiểm tra lại tổng tiền.";
   }
 });
+function reviewFailure(error:{customerMessage?:string;sellerStoreId?:string;reason?:string},fallback:string){
+  failure.value=error.customerMessage||fallback;
+  if(!groupStage){
+    partnerVoucherError.value=null; // One focused, issuer-specific error instead of two alerts.
+    if(['VOUCHER_EXPIRED','VOUCHER_EXHAUSTED','VOUCHER_ACCOUNT_LIMIT','VOUCHER_DAILY_LIMIT','VOUCHER_PAUSED','VOUCHER_NOT_STARTED','VOUCHER_NOT_FOUND','VOUCHER_UNAVAILABLE','VOUCHER_SCOPE'].includes(error.reason??'')){
+      if(error.sellerStoreId)delete partnerVoucherInput.value[error.sellerStoreId];
+      else if(voucherMode.value==='manual')removeVoucher();
+      else voucher.value='';
+    }
+    if(error.reason?.startsWith('VOUCHER_'))voucherWalletChanged();
+  }else{
+    if(error.sellerStoreId)partnerVoucherError.value={storeId:error.sellerStoreId,message:failure.value};
+    if(error.reason?.startsWith('VOUCHER_'))void loadSavedVouchers();
+  }
+}
 async function previewQuote(){
   if(!group.value||!group.value.isOwner||group.value.status!=="LOCKED"||busy.value||!synchronized.value||group.value.checkoutInProgress)return;
   if(!validateDelivery()||quote.value)return;
   busy.value=true;failure.value="";quote.value=null;partnerVoucherError.value=null;
+  const room = group.value, groupId = room.id, session = customer.sessionRevision();
   try{
-    const room = group.value, groupId = room.id, session = customer.sessionRevision();
     const sellerVoucherCodes = selectedSellerVoucherCodes(voucherGroups.value.map(seller=>seller.storeId),partnerVoucherInput.value);
     const payload = {
       code: acceptsDopVoucher.value && voucherMode.value === "manual" ? voucher.value.trim() || undefined : undefined,
       autoVoucher: acceptsDopVoucher.value && voucherMode.value === "auto",
       includeVoucherRecommendation: v1Review.value && voucherMode.value === "auto",
+      ...(!groupStage?{reopenOnStockConflict:true}:{}),
       ...(Object.keys(sellerVoucherCodes).length ? {sellerVoucherCodes} : {}),
     };
     const result = await customer.request<Quote>("/commerce/group-orders/"+groupId+"/quote","POST",payload);
@@ -584,13 +628,12 @@ async function previewQuote(){
     if(v1Review.value&&result.subtotal!==groupTotal.value) await loadGroup(true);
   }
   catch(e){const error=e as {customerMessage?:string;sellerStoreId?:string;reason?:string};
-    failure.value=error.customerMessage||"Chưa xác nhận được giá hoặc tồn kho. Kiểm tra sản phẩm trong nhóm.";
-    if(error.sellerStoreId)partnerVoucherError.value={storeId:error.sellerStoreId,message:failure.value};
-    if(error.reason?.startsWith("VOUCHER_"))void loadSavedVouchers();
+    if(error.reason==='GROUP_STOCK_REOPENED')await loadGroup(true);
+    if(mutationRoomIsCurrent(room,session))reviewFailure(error,"Chưa xác nhận được giá hoặc tồn kho. Kiểm tra sản phẩm trong nhóm.");
   }
   finally{busy.value=false;}
   if(reviewInline.value&&quote.value)await nextTick(()=>reviewHeading.value?.focus());
-  else if(reviewInline.value&&failure.value)await nextTick(()=>document.querySelector<HTMLElement>(".gs-delivery-error")?.focus());
+  else if((!groupStage||reviewInline.value)&&failure.value)await nextTick(()=>document.querySelector<HTMLElement>(".gs-delivery-error")?.focus());
 }
 async function acceptLimitedVoucher(code:string){
   quote.value=null;
@@ -601,18 +644,20 @@ async function checkout(){
   if(!group.value?.isOwner||group.value.status!=="LOCKED"||!quote.value||busy.value||group.value.checkoutInProgress||!synchronized.value)return;
   if(!validateDelivery())return;
   busy.value=true;failure.value="";
+  const room=group.value, session=customer.sessionRevision();
   try{
-    await customer.request<customer.ServerOrder>("/commerce/group-orders/"+group.value.id+"/checkout","POST",{key:checkoutKey.value,recipient:delivery.value.recipient.trim(),phone:delivery.value.phone.trim(),address:delivery.value.address.trim(),payment:"cod",...reviewedVoucherPayload,expectedTotal:quote.value.total,reviewToken:quote.value.reviewToken});
-    await loadGroup();
-  }catch(e){await loadGroup(true);if(String(group.value?.status)!=="ORDERED"){quote.value=null;
-    const error=e as {customerMessage?:string;sellerStoreId?:string;reason?:string};
-    failure.value=error.customerMessage || "Chưa xác nhận được kết quả đặt hàng. Hãy kiểm tra lại giá và tồn kho trước khi thử lại.";
-    if(error.sellerStoreId)partnerVoucherError.value={storeId:error.sellerStoreId,message:failure.value};
-    if(error.reason?.startsWith("VOUCHER_"))void loadSavedVouchers();
+    await customer.request<customer.ServerOrder>("/commerce/group-orders/"+room.id+"/checkout","POST",{key:checkoutKey.value,recipient:delivery.value.recipient.trim(),phone:delivery.value.phone.trim(),address:delivery.value.address.trim(),payment:"cod",...reviewedVoucherPayload,expectedTotal:quote.value.total,reviewToken:quote.value.reviewToken,...(!groupStage?{reopenOnStockConflict:true,groupRevision:quote.value.groupRevision}:{})});
+    if(mutationRoomIsCurrent(room,session))await loadGroup();
+  }catch(e){if(mutationRoomIsCurrent(room,session)){
+    await loadGroup(true);
+    if(mutationRoomIsCurrent(room,session)&&String(group.value?.status)!=="ORDERED"){
+      quote.value=null;
+      reviewFailure(e as {customerMessage?:string;sellerStoreId?:string;reason?:string},"Chưa xác nhận được kết quả đặt hàng. Hãy kiểm tra lại giá và tồn kho trước khi thử lại.");
+    }
   }}
   finally{busy.value=false;}
-  if(stage.value==="order"){if(group.value?.isOwner&&String(group.value?.status)==="ORDERED")voucherWalletChanged();await nextTick(()=>placedHeading.value?.focus());}
-  else if(reviewInline.value&&failure.value)await nextTick(()=>document.querySelector<HTMLElement>(".gs-delivery-error")?.focus());
+  if(stage.value==="order"){await nextTick(()=>placedHeading.value?.focus());}
+  else if((!groupStage||reviewInline.value)&&failure.value)await nextTick(()=>document.querySelector<HTMLElement>(".gs-delivery-error")?.focus());
 }
 const reviewListEl = ref<HTMLElement | null>(null);
 const reviewListScrollable = ref(false);
@@ -1059,13 +1104,13 @@ onUnmounted(()=>{disposed=true;reviewListObserver?.disconnect();stopStream();set
             <div v-if="quote" class="gs-v1-review-costs">
               <div class="gs-pair"><span>Tạm tính</span><strong>{{formatMoney(quote.subtotal)}}</strong></div>
               <div class="gs-pair"><span>Phí giao hàng</span><strong>{{quote.shippingFee===0?'Miễn phí':formatMoney(quote.shippingFee)}}</strong></div>
-              <div v-if="quote.merchandiseDiscount" class="gs-pair"><span>{{voucher?'Ưu đãi · '+voucher:'Ưu đãi sản phẩm'}}</span><strong class="gs-v1-savings">−{{formatMoney(quote.merchandiseDiscount)}}</strong></div>
+              <div v-if="quote.merchandiseDiscount" class="gs-pair"><span>{{!hasPartnerSale&&voucher?'Ưu đãi · '+voucher:'Ưu đãi sản phẩm'}}</span><strong class="gs-v1-savings">−{{formatMoney(quote.merchandiseDiscount)}}</strong></div>
               <div v-if="quote.shippingDiscount" class="gs-pair"><span>Ưu đãi vận chuyển</span><strong class="gs-v1-savings">−{{formatMoney(quote.shippingDiscount)}}</strong></div>
             </div>
             <details v-if="quote&&hasPartnerSale&&quote.sellerOrders?.length" class="gs-v1-seller-costs" open>
               <summary>Thanh toán theo bên bán</summary>
               <div v-for="part in quote.sellerOrders" :key="part.partnerStoreId??'dop'" class="gs-pair">
-                <span>{{part.sellerName}}<small v-if="part.voucherCode"> · {{part.voucherCode}}</small></span><strong>{{formatMoney(part.total)}}</strong>
+                <span>{{part.sellerName}}<small v-if="part.voucherCode"> · {{part.voucherCode}}<template v-if="part.discount"> · giảm {{formatMoney(part.discount)}}</template></small></span><strong>{{formatMoney(part.total)}}</strong>
               </div>
             </details>
             <div class="purchase-action-bar purchase-mobile-rail gs-v1-review-rail">
