@@ -32,14 +32,23 @@ try {
   assert.equal((await order()).status, 'shipping');
   const before = await snapshot();
   assert.ok(before.length);
-  const finish = async access => {
+  const change = async (access, status, expectedStatus) => {
     const response = await fetch(base + '/admin/orders/' + id, {
       method: 'PATCH',
       headers: {'Content-Type':'application/json', Authorization:'Bearer '+access},
-      body: JSON.stringify({ status: 'completed' }),
+      body: JSON.stringify({ status, expectedStatus }),
     });
     return { http: response.status, body: await response.json() };
   };
+  const finish = access => change(access, 'completed');
+  const rejectedCancel = async expectedStatus => {
+    const result = await change(first, 'cancelled', expectedStatus);
+    assert.equal(result.http, 409);
+    assert.equal(result.body.code, 'ORDER_STATE_CHANGED');
+    assert.equal((await order()).status, expectedStatus);
+  };
+  await rejectedCancel('shipping');
+  assert.deepEqual(await snapshot(), before);
   const results = await Promise.all([finish(first), finish(second)]);
   assert.deepEqual(results.map(r => r.http).sort(), [200, 409]);
   assert.equal(results.find(r => r.http === 409).body.code, 'ORDER_STATE_CHANGED');
@@ -47,6 +56,7 @@ try {
   assert.ok((await order()).completedAt);
   const expected = before.map(r => ({ ...r, quantity:r.quantity-r.demand, reservedQuantity:r.reservedQuantity-r.demand }));
   assert.deepEqual(await snapshot(), expected);
+  await rejectedCancel('completed');
   assert.equal((await finish(second)).body.code, 'ORDER_STATE_CHANGED');
   assert.deepEqual(await snapshot(), expected);
   const audit = await db.query('SELECT count(*)::int AS n FROM "AuditLog" WHERE action=$1', ['ORDER:'+id+':completed']);
