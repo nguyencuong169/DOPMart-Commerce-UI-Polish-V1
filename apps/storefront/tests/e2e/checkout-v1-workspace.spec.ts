@@ -10,7 +10,7 @@ const subtotal=catalog.reduce((sum,p)=>sum+p.qty*p.price,0);
 async function setup(page:Page, balance=100_000) {
  const requests:any[]=[];
  await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','fixture-checkout-workspace'));
- for(const product of catalog)await page.route('**/'+product.imagePath,route=>route.fulfill({path:fileURLToPath(new URL('../../../api/'+product.imagePath,import.meta.url))}));
+ for(const product of catalog)await page.route('**/'+product.imagePath+'*',route=>route.fulfill({path:fileURLToPath(new URL('../../../api/'+product.imagePath,import.meta.url))}));
  await page.route('**/api/**',async route=>{
    const path=new URL(route.request().url()).pathname;
    let json:unknown=[];
@@ -55,6 +55,11 @@ for(const width of [320,390,768,1024,1366,1440,1920]){
    await snapshot('voucher');
    const order=page.getByRole('complementary',{name:'Đơn hàng của bạn'});
    await expect(order.locator('.checkout25-order-item')).toHaveCount(3);
+   if(!before){
+     const art=order.locator('.checkout25-order-image img[data-photo-calibrated][data-loaded]').first();
+     await expect(art).toBeVisible();
+     await expect(art).toHaveCSS('filter',/drop-shadow/);
+   }
    if(!before){
      const form=page.locator('.checkout-v1-workspace');
      await expect(form.getByRole('heading',{name:'Thông tin giao hàng'})).toBeVisible();

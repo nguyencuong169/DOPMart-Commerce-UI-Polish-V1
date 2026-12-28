@@ -35,10 +35,10 @@ Client.prototype.query = async function (sql, ...args) {
   return result;
 };
 
-if (['publish','sync-publish'].includes(fault) || fault === 'profile') {
+if (['publish','sync-publish'].includes(fault) || ['profile','sync-profile'].includes(fault)) {
   const rename = fs.renameSync;
   fs.renameSync = (src, dest) => {
-    if (fault === 'profile' && dest === require('node:path').resolve('../..', '.env'))
+    if (['profile','sync-profile'].includes(fault) && dest === require('node:path').resolve('../..', '.env'))
       throw new Error('simulated root profile failure');
     if (['publish','sync-publish'].includes(fault) && String(dest).endsWith('PROD_LOGIN_ACCOUNTS.generated.md')) throw new Error('simulated publish failure');
     return rename(src, dest);
@@ -59,6 +59,14 @@ if (fault?.startsWith('sync-')) {
   if (fault==='sync-backup-in-repo') process.env.DOPMART_BACKUP_DIR = require('node:path').resolve('../..', 'unexpected-backup');
   if (fault==='sync-no-dump') process.env.PG_DUMP_PATH = '/does-not-exist/dump';
   if (fault==='sync-no-restore') process.env.PG_RESTORE_PATH = '/does-not-exist/restore';
+  if (fault==='sync-opening-drift') {
+    const original=Client.prototype.query;
+    Client.prototype.query=async function(sql,...args) {
+      if (String(sql).includes('SET CONSTRAINTS ALL IMMEDIATE'))
+        await original.call(this, `UPDATE public."Promotion" SET value=value+1 WHERE id='prod-opening-voucher5'`);
+      return original.call(this,sql,...args);
+    };
+  }
   if (fault==='sync-drift') {
     const original = Client.prototype.query;
     Client.prototype.query = async function (sql,...args) {

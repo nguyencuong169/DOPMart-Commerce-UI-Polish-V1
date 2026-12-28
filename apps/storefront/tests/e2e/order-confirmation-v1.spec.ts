@@ -1,8 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
+import { fileURLToPath } from 'node:url';
+import { mockSnackArtwork } from './visualFixture';
 
 const id = 'c0ef5f3d-9e4e-4663-8497-4cc8ea24a51a';
-const product = { id:'receipt-p',name:'Trà chanh DOP',category:'drinks',unit:'Lon',price:50000,
-  active:true,inventory:{quantity:10,availableQuantity:10} };
+const product = { id:'receipt-p',name:'Trà chanh DOP',category:'drinks',unit:'Lon',price:50000,brand:'DOP',
+  active:true, imagePath:'uploads/products/sku-04990/can.webp', inventory:{quantity:10,availableQuantity:10} };
 const order = { id,createdAt:'2026-12-24T08:00:00Z',status:'pending',subtotal:100000,total:100000,
   amountDue:100000,remainingAmountDue:100000,prepaidAmount:0,payment:'cod',recipient:'QA',
   phone:'0900000000',address:'Bàn A12 · Tầng 14',
@@ -14,6 +16,7 @@ const details = (page: Page) => page.getByRole('region', { name: 'Chi tiết đ�
 async function signed(page: Page, data: Record<string, unknown> = {}) {
   const state = { order:{...order,...data},readFailed:false,catalogFailed:false,catalogPrice:product.price,cartQuantity:0,cartFailed:false,writes:[] as number[] };
   await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','receipt-ui-fixture'));
+  await page.route('**/uploads/products/sku-04990/can.webp*',route=>route.fulfill({path:fileURLToPath(new URL('../../../api/uploads/products/sku-04990/can.webp',import.meta.url))}));
   await page.route('**/api/**',route=>{
     const path=new URL(route.request().url()).pathname;
     if(path==='/api/products')return state.catalogFailed
@@ -254,5 +257,34 @@ test('V1 missing product artwork retains a compact history row on desktop and mo
     expect(box!.width).toBeLessThanOrEqual(64);
     expect(box!.height).toBeLessThanOrEqual(64);
     expect(rowBox!.height).toBeLessThanOrEqual(100);
+  }
+});
+
+test('V1 compact order, account, cart and search product photos share one soft shadow', async ({page})=>{
+  const state=await signed(page);
+  await mockSnackArtwork(page);
+  state.cartQuantity=2;
+  await page.emulateMedia({reducedMotion:'reduce'});
+  for(const width of [390,1440]){
+    await page.setViewportSize({width,height:900});
+    for(const [path,selector] of [
+      [detailUrl,'.customer26-order-product img[data-photo-calibrated][data-loaded]'],
+      ['/account?tab=overview&ui=v1','.acct-active img[data-photo-calibrated][data-loaded]'],
+      ['/cart?ui=v1','.cart25-image img[data-photo-calibrated][data-loaded]'],
+    ] as const){
+      await page.goto(path);
+      const photo=page.locator(selector).first();
+      await expect(photo).toBeVisible();
+      await expect(photo).toHaveCSS('filter',/drop-shadow/);
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    }
+    await page.goto('/products?ui=v1');
+    await expect(page.locator('#catalog-view .commerce-product-card').first()).toBeVisible();
+    if(width<768)await page.getByRole('button',{name:'Mở tìm kiếm sản phẩm'}).click();
+    await page.getByRole('searchbox').click();
+    await page.getByRole('searchbox').fill('Trà chanh');
+    const result=page.locator('.v1-search-thumb img[data-photo-calibrated][data-loaded]').first();
+    await expect(result).toBeVisible();
+    await expect(result).toHaveCSS('filter',/drop-shadow/);
   }
 });

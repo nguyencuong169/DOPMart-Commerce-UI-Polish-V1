@@ -8,6 +8,7 @@ import { assertDemoTarget } from './demo-target';
 import { verifyDemoCatalog } from './demo-catalog-check';
 import { createDemoLoginReport } from './demo-login-report';
 import { ensureSetupClient } from './setup-client';
+import { syncDemoOpeningOffers } from './demo-opening-offers';
 
 const marker = 'DOP Mart disposable demo database';
 const loopback = `inet_server_addr() IN ('127.0.0.1'::inet, '::1'::inet)`;
@@ -86,6 +87,25 @@ async function main() {
   applyDatabaseProfile();
   if (process.env.NODE_ENV === 'production') throw new Error('db:setup is disabled in production.');
   const databaseUrl = process.env.DATABASE_URL;
+  const args = process.argv.slice(2);
+  if (args.length && (args.length!==1 || args[0]!=='--opening-offers')) throw new Error('Tham số db:setup không hợp lệ; không reset DB.');
+  const openingOnly = args[0]==='--opening-offers';
+  if (openingOnly) {
+    const name = assertDemoTarget(databaseUrl); // No reset confirmation accepted in sync-only mode.
+    const db = dbClient(databaseUrl!);
+    try {
+      await db.connect();
+      await db.query('BEGIN');
+      await db.query("SET LOCAL search_path TO public; SET LOCAL lock_timeout = '5s'; SET LOCAL TIME ZONE 'UTC'");
+      const {rows:[lock]}=await db.query('SELECT pg_try_advisory_xact_lock(742019,30) AS held');
+      if (!lock.held) throw new Error('Đang có thao tác setup DB.');
+      const result=await syncDemoOpeningOffers(db,name,readFileSync(resolve('prisma/ddl.sql'),'utf8'),readFileSync(resolve('prisma/dml.production.sql'),'utf8'));
+      await db.query('COMMIT');
+      console.log(JSON.stringify(result,null,2));
+    } catch(error) { await db.query('ROLLBACK').catch(()=>undefined); throw error; }
+    finally { await db.end(); }
+    return;
+  }
   const name = assertDemoTarget(databaseUrl, process.env.DOPMART_CONFIRM_LOCAL_RESET);
   ensureSetupClient();
   const explicitlyConfirmed = name === 'dopmart';
@@ -106,6 +126,10 @@ async function main() {
         const report = createDemoLoginReport(name);
         await db.query("SELECT set_config('dopmart.demo_password_hashes', $1, true)", [JSON.stringify(report.hashes)]);
         await db.query(dml);
+        if (name!=='dopmart') {
+          const opening=await syncDemoOpeningOffers(db,name,ddl,readFileSync(resolve('prisma/dml.production.sql'),'utf8'),true);
+          if(opening.missingCombos.length||opening.missingPromotions.length) throw new Error('Thiếu ưu đãi khai trương trong seed demo: '+JSON.stringify(opening));
+        }
         const inventory = await verifyDemoCatalog(db);
         console.table(inventory);
         report.stage();

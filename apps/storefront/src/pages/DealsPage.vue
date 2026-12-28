@@ -50,6 +50,7 @@ type StageVoucher = {
   status: StageVoucherStatus;
   saved: boolean;
   ownUses: number | null;
+  dailyAccountLimited?: boolean;
 };
 const vouchers = ref<(VoucherItem & { endsAt?: string | null })[]>([]);
 const stageVouchers = ref<StageVoucher[]>([]);
@@ -132,7 +133,7 @@ async function loadVouchers(silent = false) {
     }
     const rows =
       await customer.request<
-        { code: string; kind: string; value: number; minimum: number; endsAt?: string | null }[]
+        { code: string; kind: string; value: number; minimum: number; endsAt?: string | null; dailyAccountLimited?:boolean }[]
       >("/promotions");
     if (sequence !== voucherLoadSequence) return;
     vouchers.value = rows.map((p) => ({
@@ -143,7 +144,7 @@ async function loadVouchers(silent = false) {
       amount: p.kind === "percent" ? 0 : p.value,
       benefit: p.kind === "percent" ? p.value + "%" : formatMoney(p.value),
       benefitLabel: p.kind === "shipping" ? "Giảm phí giao tối đa" : "Giảm",
-      condition: p.minimum > 0 ? "Đơn từ " + formatMoney(p.minimum) : "Không yêu cầu đơn tối thiểu",
+      condition: (p.minimum > 0 ? "Đơn từ " + formatMoney(p.minimum) : "Không yêu cầu đơn tối thiểu") + (p.dailyAccountLimited ? " · 1 mã khai trương/ngày/tài khoản" : ""),
       tone: "peach",
       icon: "ticket",
       iconBg: "var(--primary-tint)",
@@ -355,6 +356,7 @@ function pick(id: string) {
               <div class="v2-deals-ticket-body">
                 <h3>{{ offer.code }}</h3>
                 <p v-if="offer.minimum !== null && offer.minimum > 0">Đơn từ {{ formatMoney(offer.minimum) }}</p>
+                <p v-if="offer.dailyAccountLimited">1 mã khai trương/ngày/tài khoản</p>
                 <p v-if="offer.endsAt && offer.status !== 'scheduled'">
                   {{ offer.status === 'expired' ? 'Hết hạn lúc' : 'Đến' }}
                   <time :datetime="offer.endsAt">{{ formatVoucherDate(offer.endsAt) }}</time>

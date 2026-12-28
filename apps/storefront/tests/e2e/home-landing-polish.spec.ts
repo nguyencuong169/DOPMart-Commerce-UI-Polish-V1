@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Product } from '../../src/types';
+import { resolve } from 'node:path';
+import { existsSync } from 'node:fs';
 
 const product = (id: string, name: string, extra: Partial<Product> = {}): Product => ({
   id, name, price: 12000, oldPrice: null, category: 'snacks', badge: '', isNew: true, isFeatured: false, desc: '', unit: 'Gói',
@@ -168,12 +170,19 @@ test('footer: group ordering is reachable, categories match the catalog, text is
   const footer = page.locator('footer#about-dop');
   await footer.scrollIntoViewIfNeeded();
 
-  await expect(footer.getByRole('navigation', { name: 'Mua sắm' }).getByRole('link')).toHaveText(
-    ['Tất cả sản phẩm', 'Gian hàng liên kết', 'Rao vặt', 'Đồ uống', 'Snack', 'Mì & Ăn liền', 'Bánh kẹo', 'Đồ khô', 'Combo'],
-  );
+  const sections = [
+    ['Danh mục', ['Đồ uống', 'Snack', 'Mì & Ăn liền', 'Bánh kẹo', 'Đồ khô', 'Combo']],
+    ['Mua sắm', ['Tất cả sản phẩm', 'Ưu đãi', 'Thẻ trả trước', 'Giỏ hàng']],
+    ['Cộng đồng', ['Đặt nhóm', 'Gian hàng liên kết', 'Rao vặt']],
+    ['Khách hàng', ['Tài khoản của tôi', 'Theo dõi đơn hàng']],
+  ] as const;
+  for(const [label,links] of sections){
+    await expect(footer.getByRole('navigation',{name:label,exact:true}).getByRole('link')).toHaveText([...links]);
+  }
+  await expect(footer.locator('.v1-desktop-footer-inner .v1-footer-meta .v1-footer-copyright')).toBeVisible();
   await expect(footer.getByRole('link', { name: 'Đặt nhóm' })).toHaveAttribute('href', '/cart#cart-group-order');
   await expect(footer.getByRole('link', { name: 'Ưu đãi' })).toHaveAttribute('href', '/deals');
-  await expect(footer.getByText('Miễn phí giao hàng nội bộ', {exact:true})).toBeVisible();
+  await expect(footer.locator('.v1-desktop-footer-inner').getByText('Giao tận bàn miễn phí', {exact:true})).toBeVisible();
 
   const sizes = await footer.locator('.v1-desktop-footer-inner').evaluate(el => {
     const px = (node: Element | null) => parseFloat(getComputedStyle(node!).fontSize);
@@ -187,7 +196,43 @@ test('footer: group ordering is reachable, categories match the catalog, text is
   expect(sizes.title, 'group titles').toBeGreaterThanOrEqual(14);
   expect(sizes.info, 'store info').toBeGreaterThanOrEqual(13);
   expect(sizes.bottom, 'copyright line').toBeGreaterThanOrEqual(12);
-  expect(sizes.height, 'footer stays compact').toBeLessThan(330);
+  expect(sizes.height, 'footer stays compact at 1440').toBeLessThan(224);
+  for(const width of [960,1024,1280,1920]){
+    await page.setViewportSize({width,height:900});
+    await expect(footer.locator('.v1-desktop-footer-inner')).toBeVisible();
+    const metrics=await footer.locator('.v1-desktop-footer-inner').evaluate(el=>{
+      const sections=Array.from(el.querySelectorAll(':scope > .footer-group'));
+      const tops=sections.map(g=>g.getBoundingClientRect().top);
+      const boxes=sections.map(g=>g.getBoundingClientRect());
+      return {height:el.closest('footer')!.getBoundingClientRect().height,
+        tops:Math.max(...tops)-Math.min(...tops),
+        columns:boxes.every((b,i)=>i===0||b.left>=boxes[i-1].right),
+        overflow:document.documentElement.scrollWidth>innerWidth,
+        meta:el.querySelector('.v1-footer-meta')!.getBoundingClientRect().height,
+        service:el.querySelector('.footer-service-content')!.getBoundingClientRect().height,
+        centerOffset:Math.abs((el.querySelector('.footer-service-content')!.getBoundingClientRect().left+el.querySelector('.footer-service-content')!.getBoundingClientRect().right)/2-(el.querySelector('.v1-footer-meta')!.getBoundingClientRect().left+el.querySelector('.v1-footer-meta')!.getBoundingClientRect().right)/2)};
+    });
+    expect(metrics.height,String(width)).toBeLessThan(224);
+    expect(metrics.tops).toBeLessThanOrEqual(1);
+    expect(metrics.columns).toBe(true);
+    expect(metrics.service).toBeLessThan(24);
+    expect(metrics.centerOffset).toBeLessThanOrEqual(1);
+    expect(metrics.overflow).toBe(false);
+  }
+  await page.setViewportSize({width:768,height:900});
+  const toggle=footer.locator('.v1-mobile-footer-toggle');
+  await expect(toggle).toHaveAttribute('aria-expanded','false');
+  await toggle.click();
+  const panel=footer.locator('#v1-mobile-footer-panel');
+  for(const [label,links] of sections){
+    const nav=panel.getByRole('navigation',{name:label,exact:true});
+    await expect(nav.getByRole('link')).toHaveText([...links]);
+    for(const link of await nav.getByRole('link').all())expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  }
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  expect((await footer.boundingBox())!.height).toBeLessThan(422);
+  await toggle.click();
+  await expect(panel).toBeHidden();
   for (const width of [320, 390]) {
     await page.setViewportSize({width,height:900});
     await expect(footer).toBeHidden();
@@ -196,13 +241,54 @@ test('footer: group ordering is reachable, categories match the catalog, text is
   }
 });
 
+test('V1 mobile quick menu fits narrow screens and uses canonical routes', async ({page}) => {
+  const api = [
+    {id:'combo',name:'Combo',sortOrder:6},{id:'sale',name:'Ưu đãi',sortOrder:7},
+    {id:'drinks',name:'Đồ uống',sortOrder:1},{id:'dry',name:'Đồ khô',sortOrder:5},
+    {id:'noodles',name:'Mì & Ăn liền',sortOrder:3},{id:'snacks',name:'Snack',sortOrder:2},
+    {id:'candy',name:'Bánh kẹo',sortOrder:4},
+  ];
+  await page.route('**/api/categories', r => r.fulfill({json:api}));
+  await page.setViewportSize({width:320,height:568});
+  await page.goto('/');
+  const launcher=page.locator('.mobile-menu-btn');
+  const drawer=page.getByRole('dialog',{name:'Menu danh mục và tiện ích'});
+  await launcher.click();
+  await expect(drawer.locator('.drawer-quick-btn')).toHaveText(['Tất cả','Đồ uống','Snack','Mì & Ăn liền','Bánh kẹo','Đồ khô','Combo','Ưu đãi']);
+  for (const width of [320,390,430]){
+    await page.setViewportSize({width,height:width===320?568:844});
+    const metrics=await drawer.evaluate(el=>{
+      const links=Array.from(el.querySelectorAll('.drawer-quick-btn,.drawer-link'));
+      return {scroll:el.scrollHeight-el.clientHeight,wide:el.scrollWidth-el.clientWidth,min:Math.min(...links.map(a=>a.getBoundingClientRect().height))};
+    });
+    expect(metrics.scroll).toBeLessThanOrEqual(1);
+    expect(metrics.wide).toBeLessThanOrEqual(1);
+    expect(metrics.min).toBeGreaterThanOrEqual(44);
+  }
+  await expect(drawer.getByRole('button',{name:'Đóng menu'})).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(launcher).toBeFocused();
+  await launcher.click();
+  await drawer.getByRole('link',{name:'Ưu đãi',exact:true}).click();
+  await expect(page).toHaveURL(/\/deals$/);
+  await expect(drawer).toBeHidden();
+  await launcher.click();
+  await expect(drawer.getByRole('link',{name:'Ưu đãi',exact:true})).toHaveAttribute('aria-current','page');
+  await page.keyboard.press('Escape');
+  await page.route('**/api/categories', r => r.fulfill({json:[]}));
+  await page.reload();
+  await launcher.click();
+  await expect(drawer.getByRole('link',{name:'Mì & Ăn liền'})).toHaveAttribute('href','/products?category=noodles');
+  await expect(drawer.getByRole('link',{name:'Bánh kẹo'})).toHaveAttribute('href','/products?category=candy');
+});
+
 test('group banner suggests products the shelves are not already showing', async ({ page }) => {
-  const art = { imagePath: 'uploads/products/demo.webp' };
+  const art = { imagePath: 'uploads/products/sku-12255/packshot.webp' };
   const catalog = [
     // DOP New shows the first six new products. Snack 6, Nước 2 and Hạt 1 are the ones left off every shelf.
     ...[1, 2, 3, 4, 5, 6].map(n => product(`n${n}`, `Snack ${n}`, art)),
-    product('d1', 'Nước 1', { ...art, category: 'drinks' }), product('d2', 'Nước 2', { ...art, category: 'drinks' }),
-    product('k1', 'Hạt 1', { ...art, category: 'dry', isNew: false }),
+    product('d1', 'Nước 1', { imagePath:'uploads/products/sku-04990/can.webp', category: 'drinks' }), product('d2', 'Nước 2', { imagePath:'uploads/products/sku-04990/can.webp', category: 'drinks' }),
+    product('k1', 'Hạt 1', { imagePath:'uploads/products/sku-64384/packshot.webp', category: 'dry', isNew: false }),
   ];
   // Catalog order: Snack 1-5, Nước 1, then Snack 6 and Nước 2, so the shelf ends after Nước 1.
   const ordered = [...catalog.slice(0, 5), catalog[6], catalog[5], catalog[7], catalog[8]];
@@ -211,6 +297,10 @@ test('group banner suggests products the shelves are not already showing', async
     contentType: 'image/png',
     body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64'),
   }));
+  await page.route('**/uploads/products/**',route=>{
+    const name=resolve(import.meta.dirname,'../../../api',new URL(route.request().url()).pathname.slice(1));
+    return existsSync(name)?route.fulfill({path:name}):route.abort();
+  });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
 
@@ -222,6 +312,22 @@ test('group banner suggests products the shelves are not already showing', async
   for (const name of names) expect(onShelves, `"${name}" is already on a shelf`).not.toContain(name);
   // Shelf composition is data-driven; require distinct picks absent from rendered shelves.
   expect(new Set(names).size).toBe(3);
+  for(const width of [1440,390]){
+    await page.setViewportSize({width,height:900});
+    const stages=page.locator('.group-pick--v1 .group-pick-stage.has-product-floor:visible');
+    expect(await stages.count()).toBeGreaterThan(0);
+    for(const stage of await stages.all()){
+      await stage.scrollIntoViewIfNeeded();
+      const art=stage.locator('img[data-photo-calibrated][data-loaded]');
+      await expect(art).toBeVisible();
+      await expect(art).toHaveCSS('transform','none');
+      const bag=await art.getAttribute('data-photo-bag');
+      const floor=await stage.evaluate(el=>getComputedStyle(el,'::after').display);
+      expect(floor).toBe(bag?'none':'block');
+      await expect(art).toHaveCSS('filter',bag?/drop-shadow/: 'none');
+    }
+  }
+  await page.setViewportSize({width:1440,height:900});
   const pick = page.locator('#group-order-banner .group-pick').first();
   const link=pick.locator('.group-pick-link');
   await link.hover();

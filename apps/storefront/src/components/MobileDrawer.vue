@@ -10,6 +10,7 @@ import { categories, loadCategories } from '../stores/catalog';
 import { communityNav, hasSaasHeader } from '../utils/storefrontCommunityNav';
 
 const route = useRoute();
+const v1 = __STOREFRONT_DESIGN__ === 'v1';
 const drawer = ref<HTMLElement | null>(null);
 const closeButton = ref<HTMLButtonElement | null>(null);
 let desktop: MediaQueryList | undefined;
@@ -19,6 +20,27 @@ let focusRevision = 0;
 loadCategories();
 
 const categoryLinks = computed(() => {
+  if (v1) {
+    const items = categories.length
+      ? [...categories].filter(cat => cat.id !== 'sale').sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
+      : [
+        { id: 'drinks', name: 'Đồ uống' },
+        { id: 'snacks', name: 'Snack' },
+        { id: 'noodles', name: 'Mì & Ăn liền' },
+        { id: 'candy', name: 'Bánh kẹo' },
+        { id: 'dry', name: 'Đồ khô' },
+        { id: 'combo', name: 'Combo' },
+      ];
+    return [
+      ...items.map(cat => ({
+        to: `/products?category=${encodeURIComponent(cat.id)}`,
+        label: cat.name,
+        icon: cat.id === 'combo' ? Boxes : Tag,
+        active: () => route.name === 'catalog' && route.query.category === cat.id,
+      })),
+      { to: '/deals', label: 'Ưu đãi', icon: Tag, active: () => route.name === 'deals' },
+    ];
+  }
   if (categories.length) {
     return categories.slice(0, 7).map((cat) => ({
       to: `/products?category=${encodeURIComponent(cat.id)}`,
@@ -39,8 +61,8 @@ const categoryLinks = computed(() => {
 });
 
 const personalLinks = [
-  { to: '/account?tab=wishlist', label: 'Sản phẩm yêu thích', icon: Heart, badge: () => wishlistCount.value, active: () => route.name === 'account' && route.query.tab === 'wishlist' },
-  { to: '/orders', label: 'Đơn hàng của tôi', icon: Package, badge: () => 0, active: () => route.name === 'orders' },
+  { to: '/account?tab=wishlist', label: v1 ? 'Yêu thích' : 'Sản phẩm yêu thích', icon: Heart, badge: () => wishlistCount.value, active: () => route.name === 'account' && route.query.tab === 'wishlist' },
+  { to: '/orders', label: v1 ? 'Đơn hàng' : 'Đơn hàng của tôi', icon: Package, badge: () => 0, active: () => route.name === 'orders' },
   ...(__STOREFRONT_DESIGN__ !== 'v2' ? [
     { to: '/prepaid', label: 'Thẻ trả trước', icon: Gift, badge: () => 0, active: () => route.name === 'prepaid' },
     { to: '/my-store', label: 'Gian hàng của tôi', icon: Store, badge: () => 0, active: () => route.name === 'seller' },
@@ -95,7 +117,7 @@ function openAbout() { setDrawerOpen(false); void actions.openStorefrontSection(
       <button ref="closeButton" type="button" aria-label="Đóng menu" class="modal-close" @click="setDrawerOpen(false)"><X :size="20" aria-hidden="true"/></button>
     </div>
     <nav class="commerce231-drawer-links" aria-label="Danh mục ngành hàng">
-      <p class="drawer-section-label">Danh mục mua nhanh</p>
+      <p class="drawer-section-label">{{ v1 ? 'Mua sắm nhanh' : 'Danh mục mua nhanh' }}</p>
       <div class="drawer-quick-grid">
         <RouterLink to="/products" class="drawer-quick-btn" :aria-current="route.name === 'catalog' && (!route.query.category || route.query.category === 'all') ? 'page' : undefined" @click="setDrawerOpen(false)">
           <LayoutGrid :size="16" aria-hidden="true"/><span>Tất cả</span>
@@ -113,7 +135,7 @@ function openAbout() { setDrawerOpen(false); void actions.openStorefrontSection(
         </RouterLink>
       </section>
 
-      <p class="drawer-section-label drawer-section-label--spaced">Tiện ích & Hỗ trợ</p>
+      <p class="drawer-section-label drawer-section-label--spaced">{{ v1 ? 'Tiện ích & Tài khoản' : 'Tiện ích & Hỗ trợ' }}</p>
       <RouterLink v-for="item in utilityLinks" :key="item.to" :to="item.to" class="drawer-link" :aria-current="item.active() ? 'page' : undefined" @click="setDrawerOpen(false)">
         <component :is="item.icon" :size="18" aria-hidden="true"/><span>{{ item.label }}</span><span v-if="item.badge() > 0" class="commerce231-drawer-count">{{ item.badge() > 99 ? '99+' : item.badge() }}</span>
       </RouterLink>

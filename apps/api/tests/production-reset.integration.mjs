@@ -23,6 +23,7 @@ const login = 'PROD_LOGIN_ACCOUNTS.generated.md';
 const reset = '--confirm-reset=' + active;
 const read = path => readFileSync(path, 'utf8');
 const secret = () => randomBytes(24).toString('hex');
+const openingManifest=JSON.parse(read(join(api,'prisma/dml.production.sql')).split('$opening_offers$')[1] || '{"combos":[],"items":[],"promotions":[]}');
 
 function copyFixture(root) {
   const cwd = join(root, 'apps/api');
@@ -146,7 +147,7 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
         JOIN "StockReceiptItem" l ON l."productId"=p.id AND l.quantity=i.quantity
         WHERE i.quantity=(SELECT sum(delta) FROM "StockMovement" WHERE "productId"=p.id)) AS balanced`);
     assert.deepEqual(row, { sku: 16, units: 17, stock: 66, receipts: 1, staff: 4, customers: 3,
-      orders: 0, promotions: 0, combos: 0, plans: 5, balanced: 16 });
+      orders: 0, promotions: openingManifest.promotions.length, combos: openingManifest.combos.length, plans: 5, balanced: 16 });
     assert.match(cli(['prisma/db-switch.ts', 'status']), /Product.createdAt\s*:\s*OK/);
     assert.match(cli(['prisma/db-smoke-check.ts']), /all 44 models are queryable/);
   };
@@ -164,18 +165,37 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
     } finally { rmSync(rootProfile, { recursive: true }); }
     assertNoStaging();
   });
+  await t.test('one root sync command checks missing production without creating it or requesting reset', async () => {
+    assert.match(checkRootSync(), /DB chưa tồn tại.*Chỉ kiểm tra/s);
+    assert.match(setup(['--sync'], 1), /Chưa xác nhận/);
+    assert.match(setup(['--sync'], 1, 'sync-cancel'), /Đã hủy/);
+    assert.match(setup(['--sync','--backup'], 1), /đã khởi tạo/);
+    assert.deepEqual(await databases(), {});
+    assert.ok(read(profile) === initial);
+    assertNoStaging();
+  });
   await t.test('first publication failure rolls back the schema and preserves prior credentials', async () => {
     writeFileSync(report, 'prior report', { mode: 0o600 });
-    assert.match(setup([], 1, 'publish'), /simulated publish failure/);
+    assert.match(setup(['--sync'], 1, 'sync-publish'), /simulated publish failure/);
     assert.equal((await sql(active, `SELECT to_regclass('public."Staff"') AS staff`))[0].staff, null);
     assert.ok(read(profile) === initial && read(report) === 'prior report');
     assert.deepEqual(readdirSync(root).filter(f => f.startsWith(login)), [login]);
     rmSync(report);
     assertNoStaging();
   });
+  await t.test('sync check on trống remains read-only and busy bootstrap is rejected', async () => {
+    assert.match(checkRootSync(), /DB trống.*Chỉ kiểm tra/s);
+    assert.match(setup(['--sync'],1), /Chưa xác nhận/);
+    const peer = await connect(url(active));
+    try { assert.match(setup(['--sync'],1,'sync-accept'), /Dừng API/); }
+    finally { await peer.end(); }
+    assert.equal((await sql(active, `SELECT to_regclass('public."Staff"') AS staff`))[0].staff, null);
+    assert.ok(read(profile) === initial);
+    assertNoStaging();
+  });
   await t.test('second profile rename failure restores the first file after a successful bootstrap', async () => {
     writeFileSync(rootProfile, 'ROOT=keep\n', { mode: 0o600 });
-    const log = setup([], 1, 'profile');
+    const log = setup(['--sync'], 1, 'sync-profile');
     assert.match(log, /DB production đã commit.*Không chạy reset lại/);
     assert.ok(read(profile) === initial && read(rootProfile) === 'ROOT=keep\n');
     assertNoStaging();
@@ -493,7 +513,7 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
       INSERT INTO "ClassifiedImage"(id,"postId",path) VALUES ('photo','restore-post','uploads/${path}')`);
     const before = await backupState(active);
     const prior = dumps();
-    assert.match(rootCommand('db:backup'),/Backup đã kiểm tra/);
+    assert.match(rootCommand('db:sync:production','--','--backup'),/Backup đã kiểm tra/);
     assert.deepEqual(await backupState(active),before);
     const [fresh] = dumps().filter(name => !prior.includes(name));
     const archive = join(privateBackup,fresh);
@@ -507,7 +527,7 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
     env.DOPMART_RESTORE_URL = url(active);
     const check = (code=0) => setup(['--sync','--restore-check'],code);
     assert.match(check(1),/DB phục hồi riêng/);
-    assert.match(rootCommand('db:backup:verify'),/khớp SHA-256/);
+    assert.match(rootCommand('db:sync:production','--','--verify-backup'),/khớp SHA-256/);
     writeFileSync(saved,'other');
     assert.match(setup(['--verify-backup'],1),/Ảnh sai SHA-256/);
     writeFileSync(saved,bytes);
@@ -523,7 +543,7 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
     const name = 'fixture_restore_check';
     env.DOPMART_RESTORE_URL = url(name);
     await restoreArchive(name,archive);
-    assert.match(rootCommand('db:restore:check'),/Chỉ đối chiếu/);
+    assert.match(rootCommand('db:sync:production','--','--restore-check'),/Chỉ đối chiếu/);
     writeFileSync(join(stage,path),'newer bytes');
     assert.match(check(1),/Ảnh sai SHA-256/);
     writeFileSync(join(stage,path),bytes);
@@ -570,10 +590,10 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
       const state = await backupState(active);
       const prior = dumps();
       assert.equal(read(report),old);
-      assert.match(setup(['--sync','--check'],1),/db:accounts:recover/);
-      assert.match(setup(['--sync'],1),/db:accounts:recover/);
+      assert.match(setup(['--sync','--check'],1),/--recover-report/);
+      assert.match(setup(['--sync'],1),/--recover-report/);
       assert.equal(read(report),old);
-      assert.match(rootCommand('db:accounts:recover'),/Đã xuất/);
+      assert.match(rootCommand('db:sync:production','--','--recover-report'),/Đã xuất/);
       assert.notEqual(read(report),old);
       await checkLogins(active,report);
       assert.match(recover(1),/Không có báo cáo/);
@@ -618,6 +638,85 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
     assert.equal(await count('SELECT count(*)::int n FROM "OrderCostAdjustment"'),0);
     assert.match(sync(),/DB đã khớp/);
   });
+  await t.test('opening drafts: only missing offers, live price, disabled and deleted intent preserved, exact rows and idempotent', async () => {
+    const [combo,archived,removed,unavailable]=openingManifest.combos;
+    const [promotion,editedPromotion]=openingManifest.promotions;
+    assert.equal(openingManifest.combos.length,5);
+    assert.equal(openingManifest.items.length,14);
+    assert.equal(openingManifest.promotions.length,5);
+    // Simulate a pre-campaign populated installation: some seeds genuinely absent,
+    // others edited/archived/removed by an operator and one SKU no longer eligible.
+    await query(`DELETE FROM "Combo" WHERE id IN ('${combo.id}','${removed.id}','${unavailable.id}');
+      DELETE FROM "Promotion" WHERE id='${promotion.id}';
+      DELETE FROM "AuditLog" WHERE id IN ('audit-opening-seed-${combo.id}','audit-opening-seed-${unavailable.id}','audit-opening-seed-${promotion.id}');
+      UPDATE "Combo" SET name='Operator archive', "isActive"=false WHERE id='${archived.id}';
+      UPDATE "Promotion" SET value=2500,active=true WHERE id='${editedPromotion.id}';
+      UPDATE "ProductUnit" SET price=price+100 WHERE id='unit-07156-box';
+      UPDATE "Product" SET active=false WHERE id='sku-21761';`);
+    const offerTables=['Combo','ComboItem','Promotion','AuditLog'];
+    const existingOffers=Object.fromEntries(await Promise.all(offerTables.map(async table=>[table,
+      await query('SELECT to_jsonb(t) AS row FROM "'+table+'" t ORDER BY id')])));
+    const before=await backupState(active), previousReport=read(report), previousProfile=read(profile), previousOid=(await databases())[active];
+    const plan=setup(['--sync','--check']);
+    assert.match(plan,new RegExp('Tạo combo khai trương tạm dừng '+combo.code));
+    assert.match(plan,new RegExp('Tạo voucher khai trương chưa bật '+promotion.code));
+    assert.match(plan,new RegExp('Không tạo bản nháp khai trương: '+unavailable.code));
+    assert.doesNotMatch(plan,new RegExp('Tạo combo khai trương tạm dừng '+removed.code));
+    assert.deepEqual(await backupState(active),before);
+    assert.match(sync('sync-opening-drift',1),/Bản nháp khai trương không khớp kế hoạch/);
+    assert.deepEqual(await backupState(active),before);
+    const backupCount=dumps().length;
+    assert.match(sync(),/Đã đồng bộ và đối soát thành công/);
+    assert.equal(dumps().length,backupCount+1);
+    const after=await backupState(active);
+    for (const table of Object.keys(before)) if(!offerTables.includes(table)) assert.deepEqual(after[table],before[table],table);
+    for (const table of offerTables) {
+      const rows=await query('SELECT to_jsonb(t) AS row FROM "'+table+'" t ORDER BY id');
+      for (const prior of existingOffers[table]) assert.deepEqual(rows.find(r=>r.row.id===prior.row.id),prior,table);
+    }
+    assert.deepEqual(await query(`SELECT "comboPrice",status,"isActive","quantitySold" FROM "Combo" WHERE id='${combo.id}'`),
+      [{comboPrice:combo.comboPrice+95,status:'paused',isActive:true,quantitySold:0}]);
+    assert.deepEqual(await query(`SELECT value,active FROM "Promotion" WHERE id='${promotion.id}'`),[{value:promotion.value,active:false}]);
+    assert.equal(await count(`SELECT count(*)::int n FROM "Combo" WHERE id IN ('${removed.id}','${unavailable.id}')`),0);
+    assert.equal(read(report),previousReport);
+    assert.equal(read(profile),previousProfile);
+    assert.equal((await databases())[active],previousOid);
+    assert.match(sync(),/DB đã khớp/);
+    assert.deepEqual(await backupState(active),after);
+    assert.equal(dumps().length,backupCount+1);
+  });
+
+  await t.test('missing campaign policy schema upgrades exactly and adds only inactive drafts',async()=>{
+    const restricted=openingManifest.promotions.filter(p=>p.dailyAccountGroup);
+    const fixed=openingManifest.combos.find(c=>c.code==='CB-KT-NHAI-MOI-MIENG');
+    assert.equal(restricted.length,3);
+    const quoted=ids=>ids.map(id=>"'"+id+"'").join(',');
+    await query(`DELETE FROM "Promotion" WHERE id IN (${quoted(restricted.map(p=>p.id))});
+      DELETE FROM "Combo" WHERE id='${fixed.id}';
+      DELETE FROM "AuditLog" WHERE id IN (${quoted([...restricted,fixed].map(p=>'audit-opening-seed-'+p.id))});
+      ALTER TABLE "Promotion" DROP COLUMN "dailyAccountGroup";
+      ALTER TABLE "Order" DROP COLUMN "promotionDailyAccountGroup";`);
+    const before=await backupState(active), previousOid=(await databases())[active];
+    const expectedPromos=await query('SELECT to_jsonb(p) AS row FROM "Promotion" p ORDER BY id');
+    const expectedOrders=await query('SELECT to_jsonb(o) AS row FROM "Order" o ORDER BY id');
+    const preflight=setup(['--sync','--check']);
+    assert.match(preflight,/Thêm chính sách voucher theo tài khoản\/ngày/);
+    assert.deepEqual(await backupState(active),before);
+    const backupCount=dumps().length;
+    assert.match(sync(),/Đã đồng bộ và đối soát thành công/);
+    assert.equal(dumps().length,backupCount+1);
+    assert.equal((await databases())[active],previousOid);
+    const after=await backupState(active);
+    for(const table of Object.keys(before))if(!['Combo','ComboItem','AuditLog','Promotion','Order'].includes(table))assert.deepEqual(after[table],before[table],table);
+    for(const {row} of expectedPromos)assert.deepEqual((await query(`SELECT to_jsonb(t)-'dailyAccountGroup' AS row FROM "Promotion" t WHERE id='${row.id}'`))[0].row,row);
+    assert.deepEqual(await query('SELECT to_jsonb(o)-\'promotionDailyAccountGroup\' AS row FROM "Order" o ORDER BY id'),expectedOrders);
+    assert.equal(await count(`SELECT count(*)::int n FROM "Promotion" WHERE "dailyAccountGroup"='dop-opening-3day' AND NOT active AND "quantityLimit"=0 AND "startsAt" IS NULL AND "endsAt" IS NULL`),3);
+    assert.equal(await count(`SELECT count(*)::int n FROM "ComboItem" WHERE "comboId"='${fixed.id}' AND "discountPct" IS NULL`),3);
+    assert.deepEqual(await query(`SELECT "comboPrice",status FROM "Combo" WHERE id='${fixed.id}'`),[{comboPrice:28000,status:'paused'}]);
+    assert.match(sync(),/DB đã khớp/);
+    assert.deepEqual(await backupState(active),after);
+  });
+
   await t.test('inconclusive probe retains both DBs and both sets of credentials for recovery', async () => {
     const first = await databases();
     const previous = read(report);

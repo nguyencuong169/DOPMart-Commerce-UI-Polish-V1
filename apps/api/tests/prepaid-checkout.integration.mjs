@@ -156,7 +156,31 @@ await put(dop,8);
 const direct=await query();
 const full=await post('/commerce/checkout',buy(direct),token);
 assert.equal(full.payment,'prepaid');assert.equal(full.amountDue,0);
-assert.equal((await cancel(full.id)).status,200);assert.equal((await card()).balance,200000);
+// Two staff screens act on the same pending order. A stale action must never refund twice.
+const changeFull=(status,expectedStatus)=>request('/admin/orders/'+full.id,{
+  method:'PATCH',token:staff,body:{status,expectedStatus},
+});
+const [confirmResult,cancelResult]=await Promise.all([
+  changeFull('confirmed','pending'),cancel(full.id),
+]);
+assert.deepEqual([confirmResult.status,cancelResult.status].sort(),[200,409]);
+const customerFull=async()=>(await ok('/commerce/orders',{token})).find(row=>row.id===full.id);
+if(confirmResult.status===200){
+  assert.equal((await customerFull()).status,'confirmed');
+  assert.equal((await card()).balance,200000-full.prepaidAmount);
+  assert.equal((await changeFull('cancelled','confirmed')).status,200);
+}
+assert.equal((await cancel(full.id)).status,409);
+assert.equal((await changeFull('confirmed','pending')).status,409);
+const cancelledFull=await customerFull();
+assert.equal(cancelledFull.status,'cancelled');
+assert.equal(cancelledFull.prepaidRefunded,full.prepaidAmount);
+assert.equal((await card()).balance,200000);
+const fullEntries=(await wallet()).entries.filter(e=>e.orderId===full.id);
+assert.deepEqual(fullEntries.map(e=>[e.kind,e.amount]).sort((a,b)=>a[0].localeCompare(b[0])),
+  [['DEBIT',-full.prepaidAmount],['REFUND',full.prepaidAmount]]);
+assert.equal((await orderNotice(full.id,'order_cancelled')).length,1);
+console.log('PASS concurrent confirm/cancel, stale actions rejected, one refund and notification, customer history');
 // Two different, individually affordable disjoint baskets cannot consume more than one balance.
 await put(dop,8);await put(dop2,10);
 const baskets=[dop,dop2].map(ids=>({productIds:[ids.join(':')]}));

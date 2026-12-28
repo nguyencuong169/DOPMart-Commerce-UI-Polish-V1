@@ -27,13 +27,15 @@ test('API catalog and commerce stay on the one configured Prisma datasource', ()
 test('setup is the only public demo seed command and does not use psql', () => {
   const main = JSON.parse(readFileSync(root('package.json'), 'utf8')).scripts;
   const api = JSON.parse(readFileSync(root('apps/api/package.json'), 'utf8')).scripts;
-  assert.equal(main['db:setup'], 'npm run db:setup -w @dopmart/api');
+  assert.equal(main['db:setup'], 'npm run db:setup -w @dopmart/api --');
   assert.equal(api['db:setup'], 'node --import tsx prisma/db-setup.ts');
   for (const scripts of [main, api]) {
     assert.deepEqual(Object.keys(scripts).filter(name => /^db:(?:seed|upgrade|update)(?::|$)/.test(name)), scripts===api ? ['db:seed:production'] : []);
     assert.equal(scripts['db:setup:production'], undefined);
   }
   assert.equal(main['db:seed:production'], undefined, 'destructive reset is intentionally API-only');
+  for (const scripts of [main, api]) for (const alias of ['db:backup','db:backup:verify','db:restore:check','db:accounts:recover'])
+    assert.equal(scripts[alias], undefined, 'maintenance options belong to db:sync:production');
   assert.equal(main['db:sync:production'], 'npm run db:sync:production -w @dopmart/api --');
   assert.equal(api['db:sync:production'], 'node --import tsx prisma/db-setup-production.ts --sync');
   assert.equal(api['db:seed:production'], 'node --import tsx prisma/db-setup-production.ts');

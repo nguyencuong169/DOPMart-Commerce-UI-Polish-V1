@@ -12,6 +12,7 @@ import { formatMoney } from '../../utils/formatMoney';
 import { homeUnitDetailLink, smallestHomeUnit } from '../../utils/homeSaleUnit';
 import { addMoodPair, moodBudgets, moodIntents, selectMoodPairs, stillMatchesMoodPick, type MoodBudget, type MoodIntent, type MoodPair, type MoodPick } from '../../utils/homeMood';
 import ProductArtworkImage from '../common/ProductArtworkImage.vue';
+import { productFloorStyle } from '../../utils/productFloor';
 import DopSelect from '../common/DopSelect.vue';
 
 const { lines, route, blocked, target, add, forGroup } = useBrowseBasket();
@@ -159,7 +160,7 @@ async function addPair() {
             <template v-for="(pick, i) in displayed.items" :key="pick.product.id">
               <span v-if="i" class="mood-plus" aria-hidden="true"><Plus :size="16" /></span>
               <div class="mood-item">
-                <RouterLink :to="pickRoute(pick)" class="mood-art" :aria-label="'Xem ' + pick.product.name">
+                <RouterLink :to="pickRoute(pick)" class="mood-art" :class="{ 'has-product-floor': productFloorStyle(pick.product.imagePath) }" :style="productFloorStyle(pick.product.imagePath)" :aria-label="'Xem ' + pick.product.name">
                   <ProductArtworkImage :product="pick.product" alt="" eager responsive-sizes="(max-width: 767px) 42vw, 200px" />
                 </RouterLink>
                 <RouterLink :to="pickRoute(pick)" class="mood-name">{{ pick.product.name }}</RouterLink>
@@ -236,7 +237,8 @@ async function addPair() {
 .mood-pair { display:grid; grid-template-columns:minmax(0,1fr) 26px minmax(0,1fr); align-items:center; gap:8px; min-inline-size:0; padding:16px; background:color-mix(in srgb, var(--commerce-promo-gold) 12%, var(--commerce-paper)); }
 .mood-item { align-self:stretch; display:grid; grid-template-rows:150px auto auto auto; align-content:start; justify-items:center; text-align:center; gap:4px; min-width:0; }
 .mood-art { display:grid; place-items:center; position:relative; isolation:isolate; width:100%; height:150px; min-width:0; overflow:hidden; }
-.mood-art :deep(img), .mood-art :deep(.artwork-empty) { position:absolute; display:block; inset:0; width:100%; height:100%; max-width:100%; max-height:100%; min-width:0; min-height:0; margin:0; object-fit:contain; }
+.mood-art :deep(img), .mood-art :deep(.artwork-empty) { display:block; min-width:0; min-height:0; margin:0; object-fit:contain; }
+.mood-art:not(.has-product-floor) :deep(img), .mood-art :deep(.artwork-empty) { position:absolute; inset:0; width:100%; height:100%; max-width:100%; max-height:100%; }
 .mood-art :deep(.artwork-empty) { display:grid; place-items:center; }
 .mood-name { font-size:13px; line-height:1.3; font-weight:700; color: var(--commerce-ink); overflow-wrap:anywhere; }
 .mood-unit { color:var(--commerce-muted); font-size:12px; line-height:1.3; }

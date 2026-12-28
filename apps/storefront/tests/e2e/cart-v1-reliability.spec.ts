@@ -256,3 +256,25 @@ test('V1 wishlist acknowledged write survives failed list read; stale view never
  state.wishReadFails=false;state.wishFailAfterWrite=false;state.wishes=[];await wish.click();await expect(wish).toHaveAttribute('aria-pressed','false');await expect(page.locator('#toast')).toContainText('Đã đối chiếu danh sách yêu thích');expect(state.wishWrites).toEqual(['PUT']);
  await wish.click();await expect(wish).toHaveAttribute('aria-pressed','true');expect(state.wishWrites).toEqual(['PUT','PUT']);
 });
+
+test('V1 resumes during a slow cart read and gets the newer quantity from another tab',async({page})=>{
+ const state=await setup(page);
+ await page.goto('/cart?ui=v1');
+ const qty=page.getByRole('group',{name:'Số lượng '+product.name}).locator('output');
+ await expect(qty).toHaveText('4');
+ const old=structuredClone(state.cart);
+ let release!:()=>void;
+ const gate=new Promise<void>(resolve=>{release=resolve;});
+ await page.route('**/api/commerce/cart',async route=>{
+  await gate;
+  await route.fulfill({json:old});
+ },{times:1});
+ const pending=page.waitForRequest('**/api/commerce/cart');
+ await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+ await pending;
+ state.cart[0].quantity=7;
+ await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+ release();
+ await expect(qty).toHaveText('7');
+ expect(state.writes).toHaveLength(0);
+});

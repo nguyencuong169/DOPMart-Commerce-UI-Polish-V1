@@ -362,6 +362,7 @@ export class InventoryController {
  @RequireRoles(...managers)
  async createCategory(@Body() b:any,@Req() req:any) {
   const id = str(b?.id), name = str(b?.name), meta = categoryMeta(b);
+  if (id === 'all') throw new BadRequestException('Mã “all” dành cho bộ lọc Tất cả sản phẩm. Vui lòng chọn mã khác.');
   return this.db.$transaction(async tx => {
    await this.lockCategoryImages(tx);
    if (await tx.category.findUnique({ where: { id } })) throw new ConflictException();

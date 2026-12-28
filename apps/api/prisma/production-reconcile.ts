@@ -108,21 +108,24 @@ export async function reconcile(db: Client, cards: 'current' | 'legacy' | 'absen
 
 // Compare all business rows, including historical prices, quantities and identifiers.
 // The only normalized fields are those introduced by this particular upgrade.
-export async function snapshot(db: Client, tables: string[], legacy: boolean, exact = false) {
+export async function snapshot(db: Client, tables: string[], legacy: boolean, exact = false, excludeIds: Record<string,string[]> = {}) {
   const digests: Record<string, string> = {};
   for (const table of tables) {
     if (!exact && (table === 'Staff' || table === 'PrepaidPlan')) continue; // checked separately
     let row = 'to_jsonb(t)';
     if (!exact && table === 'GroupOrder') row = `jsonb_build_object('memberAllocationSnapshot',null) || to_jsonb(t)`;
-    if (!exact && table === 'Order') row = `jsonb_build_object('prepaidAmount',0) || to_jsonb(t)`;
+    if (!exact && table === 'Promotion') row = "jsonb_build_object('dailyAccountGroup',null) || to_jsonb(t)";
+    if (!exact && table === 'Order') row = `jsonb_build_object('prepaidAmount',0,'promotionDailyAccountGroup',null) || to_jsonb(t)`;
     if (legacy && table === 'PrepaidPurchase') row += " - ARRAY['recipientId','expiresAt']";
     if (legacy && table === 'PrepaidCard') row += " - ARRAY['linkIssuedAt','revision','suspended','reversed']";
     // Table names come only from the checked-in schema contract.
+    const excluded = !exact ? excludeIds[table] : undefined;
+    const where = excluded?.length ? ' WHERE NOT (id = ANY($1::text[]))' : '';
     const {
       rows: [r],
     } = await db.query(`SELECT count(*) AS n,
        encode(sha256(coalesce(string_agg(h,''::bytea ORDER BY h),''::bytea)),'hex') AS digest
-       FROM (SELECT sha256(convert_to((${row})::text,'UTF8')) h FROM public."${table}" t) q`);
+       FROM (SELECT sha256(convert_to((${row})::text,'UTF8')) h FROM public."${table}" t${where}) q`, excluded?.length ? [excluded] : []);
     digests[table] = r.n + ':' + r.digest;
   }
   return digests;

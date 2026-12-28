@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { Product } from '../../src/types';
+import { fileURLToPath } from 'node:url';
+import { mockSnackArtwork } from './visualFixture';
 
 const rows:Product[] = Array.from({length:30},(_,i)=>({
   id:'rail-'+i,name:'Món DOP '+i,category:i<18?'snacks':i<24?'drinks':'candy',price:10000,oldPrice:i<6?13000:null,
@@ -11,8 +13,12 @@ const rows:Product[] = Array.from({length:30},(_,i)=>({
     imagePath:'uploads/products/fixture/rail.webp',isDefault:true,sortOrder:0}],
 }));
 
-async function setup(page:Page, viewed=rows.slice(18,24)) {
+async function setup(page:Page, viewed=rows.slice(18,24), auditedArt=false) {
   let hasCart=false;
+  await mockSnackArtwork(page);
+  const path='uploads/products/sku-04990/can.webp';
+  const withArt=(row:Product)=>auditedArt?{...row,imagePath:path,units:row.units?.map(unit=>({...unit,imagePath:path}))}:row;
+  if(auditedArt)await page.route('**/'+path+'*',route=>route.fulfill({path:fileURLToPath(new URL('../../../api/'+path,import.meta.url))}));
   await page.addInitScript((ids)=>{
     localStorage.setItem('dop_customer_access_token','rail-fixture');
     sessionStorage.setItem('dop_v28_discovery',JSON.stringify({viewed:ids,queries:[]}));
@@ -25,16 +31,16 @@ async function setup(page:Page, viewed=rows.slice(18,24)) {
   await page.route('**/api/**', route=>{
     const path=new URL(route.request().url()).pathname;
     let json:unknown=[];
-    if(path==='/api/products') json=rows.map(row=>viewed.find(item=>item.id===row.id)??row);
-    else if(path.startsWith('/api/products/')) json=rows.find(row=>row.id===path.split('/').at(-1));
+    if(path==='/api/products') json=rows.map(row=>withArt(viewed.find(item=>item.id===row.id)??row));
+    else if(path.startsWith('/api/products/')) json=rows.map(withArt).find(row=>row.id===path.split('/').at(-1));
     else if(path==='/api/categories') json=[{id:'snacks',name:'Snack'},{id:'drinks',name:'Đồ uống'},{id:'candy',name:'Bánh kẹo'},{id:'combo',name:'Combo'}];
     else if(path==='/api/commerce/profile') json={id:'rail-customer',name:'Khách kiểm thử',email:'rail@example.test'};
     else if(path==='/api/commerce/wishlist') json=rows.slice(0,8).map(row=>({productId:row.id}));
     else if(path==='/api/commerce/cart'&&hasCart) json=[{id:'line',productId:rows[0].id,unitId:'u-0',
-      unitName:'Gói 60g',unitMultiplier:1,unitPrice:10000,quantity:1,availableUnitStock:12,product:rows[0]}];
+      unitName:'Gói 60g',unitMultiplier:1,unitPrice:10000,quantity:1,availableUnitStock:12,product:withArt(rows[0])}];
     else if(path==='/api/partner-stores') json=[{id:'demo-rail',name:'Gian hàng kiểm thử',tagline:'Món ngon',
       themeTone:'green',status:'ACTIVE',dailyHours:null,availability:'open',isOpenNow:true,
-      activeProductCount:8,inStockProductCount:8,availableProductCount:8,previewProducts:rows.slice(24)}];
+      activeProductCount:8,inStockProductCount:8,availableProductCount:8,previewProducts:rows.slice(24).map(withArt)}];
     return route.fulfill({json});
   });
   await page.route('**/uploads/products/fixture/**',route=>route.fulfill({contentType:'image/svg+xml',
@@ -43,9 +49,19 @@ async function setup(page:Page, viewed=rows.slice(18,24)) {
   return ()=>{hasCart=true;};
 }
 
-async function measure(page:Page, selector:string) {
+async function measure(page:Page, selector:string, auditedArt=false) {
   const grid=page.locator(selector).first();
   await expect(grid.locator('.commerce-product-card:visible').first()).toBeVisible();
+  if(auditedArt){
+    const stage=grid.locator('.commerce-product-card:visible .product-media:has(img[data-photo-calibrated])').first();
+    await expect(async()=>{
+      await stage.scrollIntoViewIfNeeded({timeout:2000});
+      const img=stage.locator('img[data-photo-calibrated][data-loaded]');
+      await expect(img).toBeVisible({timeout:2000});
+      await expect(img).toHaveCSS('filter','none',{timeout:2000});
+      expect(await stage.evaluate(el=>getComputedStyle(el,'::after').display),selector).toBe('block');
+    }).toPass({timeout:10000});
+  }
   return grid.evaluate(el=>{
     const styles=getComputedStyle(el), bounds=el.getBoundingClientRect();
     const cards=[...el.querySelectorAll<HTMLElement>('.commerce-product-card')].filter(c=>c.getBoundingClientRect().width>0);
@@ -57,11 +73,12 @@ async function measure(page:Page, selector:string) {
 }
 
 test('V1 full product shelves share 5-card gap and media; smaller rails never overflow',async({page})=>{
-  const fillCart=await setup(page);
+  test.setTimeout(120_000);
+  const fillCart=await setup(page,undefined,true);
   for(const width of [1440,1920,390]){
     await page.setViewportSize({width,height:900});
     await page.goto('/products');
-    const ref=await measure(page,'#catalog-results .commerce-adaptive-grid');
+    const ref=await measure(page,'#catalog-results .commerce-adaptive-grid',true);
     expect(ref.firstRow).toBe(width>=1280?5:2);
     let lastPath='/products';
     for(const [path,selector,min] of [
@@ -79,7 +96,7 @@ test('V1 full product shelves share 5-card gap and media; smaller rails never ov
       ['/partner-stores','.market-v1 .pm1-cards',4],
     ] as const){
       if(path!==lastPath){await page.goto(path,{waitUntil:'domcontentloaded'});lastPath=path;}
-      const g=await measure(page,selector);
+      const g=await measure(page,selector,true);
       expect(g.total,selector).toBeGreaterThanOrEqual(Math.min(min,width===390?4:min));
       expect(g.scrollWidth,selector).toBeLessThanOrEqual(g.viewport);
       if(width>=1280){
@@ -87,7 +104,9 @@ test('V1 full product shelves share 5-card gap and media; smaller rails never ov
         if(g.rail>=1000&&g.total>=5){
           expect(g.firstRow,selector).toBe(5);
           expect(g.gap,selector).toBe(16);
-          expect(Math.abs(g.media-ref.media),selector).toBeLessThan(2);
+          // Approved A+C V1 home has its own taller product stage; all other rails keep the catalogue scale.
+          const expectedMedia=path==='/'?Math.min(232,Math.max(190,width*.15)):ref.media;
+          expect(Math.abs(g.media-expectedMedia),selector).toBeLessThan(2);
           expect(Math.abs(g.width-(g.rail-4*g.gap)/5),selector).toBeLessThan(4);
         }
       }
@@ -96,7 +115,7 @@ test('V1 full product shelves share 5-card gap and media; smaller rails never ov
   fillCart();
   await page.setViewportSize({width:1920,height:900});
   await page.goto('/cart');
-  const cross=await measure(page,'.cart-cross-sell-carousel');
+  const cross=await measure(page,'.cart-cross-sell-carousel',true);
   expect(cross.firstRow).toBe(5);
   expect(cross.gap).toBe(16);
   expect(cross.total).toBeGreaterThan(5);

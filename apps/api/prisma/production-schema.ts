@@ -51,6 +51,10 @@ const bounds = [
   'ProductUnit.constraint.ProductUnit_multiplier_positive',
 ];
 const allocation = 'GroupOrder.column.memberAllocationSnapshot';
+const dailyVoucherObjects=[
+  'Promotion.column.dailyAccountGroup','Promotion.constraint.Promotion_daily_account_group_check',
+  'Order.column.promotionDailyAccountGroup','Order.index.Order_daily_account_usage_idx',
+];
 const isCostAdjustment = (k: string) => k.startsWith('OrderCostAdjustment.');
 const isCard = (k: string) =>
   k.startsWith('Prepaid') ||
@@ -82,6 +86,7 @@ export async function inspectSchema(db: Client, indexSql: string): Promise<Shape
   if (costAbsent && (await db.query(`SELECT to_regclass('public."OrderCostAdjustment"') IS NOT NULL AS occupied`)).rows[0].occupied)
     throw new Error('OrderCostAdjustment không phải bảng đúng cấu trúc; dừng đồng bộ.');
   const allowed = new Set([...bounds, allocation, ...indexes]);
+  if (dailyVoucherObjects.every(k=>!actual.has(k))) dailyVoucherObjects.forEach(k=>allowed.add(k));
   if (costAbsent) keys.filter(isCostAdjustment).forEach((k) => allowed.add(k));
   if (absent) keys.filter(isCard).forEach((k) => allowed.add(k));
   if (legacy) lifecycle.forEach((k) => allowed.add(k));
@@ -100,6 +105,15 @@ export async function inspectSchema(db: Client, indexSql: string): Promise<Shape
 // Only definitions from the pinned contract are executable, never live metadata.
 export async function migrate(db: Client, shape: Shape, cardSql: string, costAdjustmentSql: string) {
   if (shape.costAdjustments === 'absent') await db.query(costAdjustmentSql);
+  // A wholly absent daily voucher policy is the only supported legacy state.
+  // Existing order/promotion history receives nullable snapshots, never guessed retroactively.
+  for (const key of dailyVoucherObjects) {
+    if (!shape.missing.includes(key)) continue;
+    const [table,kind,name]=key.split('.');
+    if(kind==='column')await db.query(`ALTER TABLE public."${table}" ADD COLUMN "${name}" ${expected[key]}`);
+    else if(kind==='constraint')await db.query(`ALTER TABLE public."${table}" ADD CONSTRAINT "${name}" ${expected[key]}`);
+    else await db.query(expected[key]);
+  }
   for (const key of bounds) {
     if (shape.missing.includes(key))
       await db.query(`ALTER TABLE public."ProductUnit" ADD CONSTRAINT "${key.split('.')[2]}" ${expected[key]}`);

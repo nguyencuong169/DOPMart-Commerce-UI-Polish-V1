@@ -11,7 +11,7 @@ import { sellerVoucherUsesWhere } from './seller-voucher-usage';
 import { dopOrderScope } from './dop-order-scope';
 import { advanceSellerOrder, refreshParentOrder } from './seller-fulfillment';
 import { combinedSellerStatus, buildSellerBuckets, sellerKeyOf, type SellerIdentity } from './seller-checkout-domain';
-import { effectivePromotionUsage, publicVoucherCard, voucherUsage } from './voucher-catalog';
+import { effectivePromotionUsage, publicVoucherCard, voucherUsage, dailyVoucherConfigurationValid, dailyVoucherGroupsUsed, type DailyVoucherPolicy } from './voucher-catalog';
 import { lineIdentity, resolveSaleUnit, type SellableProduct } from './sale-unit';
 import { merge, of, interval, filter, map, takeUntil, timer, concatMap, takeWhile, finalize } from "rxjs";
 import { SseConnectionLimiter } from "./rate-limit";
@@ -111,7 +111,7 @@ function int(v: unknown, min = 0, max = 100000000) {
     throw new BadRequestException("Invalid number");
   return v;
 }
-type CheckoutPromotion = NonNullable<Parameters<typeof quote>[1]> & {code:string; quantityLimit:number};
+type CheckoutPromotion = NonNullable<Parameters<typeof quote>[1]> & {code:string; quantityLimit:number; dailyAccountGroup?:string|null};
 const voucherCurrency = new Intl.NumberFormat("vi-VN");
 function voucherError(code: string, message: string, exhausted = false): never {
   const detail = { code, message };
@@ -123,22 +123,28 @@ function assertVoucherActive(p: Pick<CheckoutPromotion, "active"|"startsAt"|"end
   if (p.startsAt && p.startsAt > now) voucherError("VOUCHER_NOT_STARTED", "Mã ưu đãi chưa đến thời gian sử dụng.");
   if (p.endsAt && p.endsAt <= now) voucherError("VOUCHER_EXPIRED", "Mã ưu đãi đã hết hạn.");
 }
-async function recommendMerchandiseVoucher(db: Prisma.TransactionClient, subtotal: number) {
-  const now = new Date();
+async function recommendMerchandiseVoucher(db: Prisma.TransactionClient, subtotal: number, customerId:string, now=new Date()) {
   const rows = await db.promotion.findMany({
     where: { active: true, minimum: { lte: subtotal }, kind: { in: ["fixed", "percent"] }, AND: [
       { OR: [{ startsAt: null }, { startsAt: { lte: now } }] },
       { OR: [{ endsAt: null }, { endsAt: { gt: now } }] },
     ] },
   });
-  const used = await voucherUsage(db, rows);
-  const recommendation = bestVoucherRecommendation(subtotal, rows.map(p => ({...p, used: used.get(p.code) ?? 0})), now);
+  const usedGroups=await dailyVoucherGroupsUsed(db,customerId,rows,now);
+  const eligible=rows.filter(p=>dailyVoucherConfigurationValid(p)&&(!p.dailyAccountGroup||!usedGroups.has(p.dailyAccountGroup)));
+  const used = await voucherUsage(db, eligible);
+  const recommendation = bestVoucherRecommendation(subtotal, eligible.map(p => ({...p, used: used.get(p.code) ?? 0})), now);
   return { recommendation, promotion: rows.find(p => p.code === recommendation?.code) ?? null };
 }
-async function checkoutTotals(db: Pick<Prisma.TransactionClient, "order">,subtotal:number,promotion:CheckoutPromotion|null) {
-  if (promotion) assertVoucherActive(promotion);
+async function checkoutTotals(db: Pick<Prisma.TransactionClient, "order">,subtotal:number,promotion:CheckoutPromotion|null,customerId:string,now:Date) {
+  if (promotion) {
+    assertVoucherActive(promotion,now);
+    if(!dailyVoucherConfigurationValid(promotion)) voucherError("VOUCHER_CAMPAIGN_CONFIGURATION","Mã khai trương chưa có lịch và giới hạn hợp lệ.");
+    if(promotion.dailyAccountGroup&&(await dailyVoucherGroupsUsed(db,customerId,[promotion],now)).has(promotion.dailyAccountGroup))
+      voucherError("VOUCHER_DAILY_LIMIT","Bạn đã dùng một mã khai trương hôm nay. Mỗi tài khoản được dùng một mã/ngày (giờ Việt Nam).",true);
+  }
   let totals: ReturnType<typeof quote>;
-  try { totals = quote(subtotal,promotion); }
+  try { totals = quote(subtotal,promotion,now); }
   catch (error) {
     if(error instanceof VoucherMinimumError) {
       // Do not suggest a minimum for a code that has already used up its quota.
@@ -188,7 +194,8 @@ const groupHistoricalItems = {id:true,productId:true,unitId:true,quantity:true,u
 const groupHistoryMembers = {select:{id:true,customerId:true,customer:{select:{name:true}},items:{select:{id:true,productId:true,unitId:true,quantity:true,product:{select:{name:true,imagePath:true}}}}},orderBy:[{joinedAt:'asc'},{id:'asc'}]} satisfies Prisma.GroupOrder$membersArgs;
 
 
-async function checkoutBySeller(db: Prisma.TransactionClient, plan: SellerPlan, body: any, autoVoucher = false) {
+async function checkoutBySeller(db: Prisma.TransactionClient, plan: SellerPlan, body: any, customerId:string, autoVoucher = false) {
+  const voucherAt=new Date();
   // This is a whole-order tender rule, including partner vouchers and automatic selection.
   // Existing idempotent order reads occur before reaching this calculation.
   if (hasPrepaidVoucherConflict(body)) {
@@ -206,7 +213,7 @@ async function checkoutBySeller(db: Prisma.TransactionClient, plan: SellerPlan, 
   const dopSubtotal = buckets.find(b => !b.partnerStoreId)?.subtotal ?? 0;
   const promotion = body?.code
     ? await db.promotion.findUnique({ where: { code: str(body.code, 80).trim().toUpperCase() } })
-    : autoVoucher && dopSubtotal > 0 ? (await recommendMerchandiseVoucher(db, dopSubtotal)).promotion : null;
+    : autoVoucher && dopSubtotal > 0 ? (await recommendMerchandiseVoucher(db, dopSubtotal,customerId,voucherAt)).promotion : null;
   if (body?.code && !promotion) voucherError("VOUCHER_NOT_FOUND", "Không tìm thấy voucher DOP Mart.");
   const rawCodes = body?.sellerVoucherCodes;
   if (rawCodes !== undefined && (!rawCodes || typeof rawCodes !== 'object' || Array.isArray(rawCodes) || Object.keys(rawCodes).length > 30))
@@ -216,7 +223,7 @@ async function checkoutBySeller(db: Prisma.TransactionClient, plan: SellerPlan, 
     if (!buckets.some(b => b.partnerStoreId === id && b.managedBySeller)) voucherError("VOUCHER_SCOPE", "Voucher không thuộc gian hàng trong phần đang thanh toán.");
   }
   if (promotion && !dopSubtotal) voucherError("VOUCHER_SCOPE", "Voucher DOP Mart chỉ áp dụng cho món DOP Mart.");
-  const dopTotals = await checkoutTotals(db,dopSubtotal,promotion);
+  const dopTotals = await checkoutTotals(db,dopSubtotal,promotion,customerId,voucherAt);
   const specs = [];
   for (const bucket of buckets) {
     let values = bucket.partnerStoreId ? quote(bucket.subtotal, null) : dopTotals;
@@ -249,7 +256,7 @@ async function checkoutBySeller(db: Prisma.TransactionClient, plan: SellerPlan, 
   const split = specs.some(b => b.partnerStoreId !== null);
   const publicGroups = split ? specs.map(({ sellerKey: _key, managedBySeller: _managed, ...part }) => ({...part,voucherEligible:!part.partnerStoreId||_managed})) : [];
   const reviewCode = split ? JSON.stringify(specs.map(p => [p.sellerKey,p.sellerName,p.managedBySeller,p.voucherCode,p.subtotal,p.discount])) : promotion?.code ?? null;
-  return { totals, promotion, specs: split ? specs : [], publicGroups, reviewCode, dopSubtotal, storeByItem,
+  return { totals, promotion, voucherAt, specs: split ? specs : [], publicGroups, reviewCode, dopSubtotal, storeByItem,
     prepaidEligible: Math.max(0,dopSubtotal-dopTotals.merchandiseDiscount) };
 }
 
@@ -551,11 +558,12 @@ export class CommerceController {
         ]},
         ...(personalCodes.length?[{code:{in:personalCodes}}]:[]),
       ]},
-      select:{code:true,kind:true,value:true,minimum:true,quantityLimit:true,active:true,startsAt:true,endsAt:true},
+      select:{code:true,kind:true,value:true,minimum:true,quantityLimit:true,active:true,startsAt:true,endsAt:true,dailyAccountGroup:true},
       orderBy:[{startsAt:{sort:"desc",nulls:"last"}},{code:"asc"}],
     });
     const currentUsage = await voucherUsage(this.db, promotions);
-    const live = promotions.map(p=>publicVoucherCard(p,currentUsage.get(p.code)??0,customerId?(own.get(p.code)??0):null,saved.has(p.code),now));
+    const usedGroups=await dailyVoucherGroupsUsed(this.db,customerId,promotions,now);
+    const live = promotions.map(p=>publicVoucherCard(p,currentUsage.get(p.code)??0,customerId?(own.get(p.code)??0):null,saved.has(p.code),now,!!p.dailyAccountGroup&&usedGroups.has(p.dailyAccountGroup)));
     const currentCodes = new Set(live.map(p=>p.code));
     const old = customerId ? [...own.keys()].filter(code=>!currentCodes.has(code)) : [];
     const historical = old.length ? await this.db.order.findMany({
@@ -613,10 +621,10 @@ export class CommerceController {
     const customerId = await this.customer(h);
     return this.db.$transaction(async tx => {
       const plan = await this.planOrder(tx, customerId, b);
-      const seller = await checkoutBySeller(tx, plan, b, b?.autoVoucher === true);
+      const seller = await checkoutBySeller(tx, plan, b, customerId,b?.autoVoucher === true);
       const {totals, promotion, publicGroups, dopSubtotal} = seller;
       const recommendation = b?.includeVoucherRecommendation === true && prepaidPreference(b) !== true && !promotion && dopSubtotal > 0
-        ? (await recommendMerchandiseVoucher(tx, dopSubtotal)).recommendation : null;
+        ? (await recommendMerchandiseVoucher(tx, dopSubtotal,customerId,seller.voucherAt)).recommendation : null;
       const preference=prepaidPreference(b);
       const calculation=preference===undefined?undefined:
         await preparePrepaid(tx,customerId,seller.prepaidEligible,preference);
@@ -1579,7 +1587,7 @@ export class CommerceController {
       if(group.ownerId!==customerId)throw new UnauthorizedException();
       if(!groupCanCheckout(group.status,true))throw new ConflictException("Close the group before checkout");
       const plan=await this.planGroupOrder(tx,id);
-      const seller=await checkoutBySeller(tx,plan,b,b?.autoVoucher===true);
+      const seller=await checkoutBySeller(tx,plan,b,customerId,b?.autoVoucher===true);
       const cartLines=plan.selections.map(row=>({id:row.groupItemId,quantity:row.quantity,unitPrice:row.unitPrice,
         unitName:row.unitName??undefined,unitMultiplier:row.unitMultiplier??undefined}));
       return {...seller.totals,cartLines,appliedVoucherCode:seller.promotion?.code??null,sellerOrders:seller.publicGroups,reviewToken:checkoutReviewToken(id,plan,seller.reviewCode,seller.totals)};
@@ -1637,7 +1645,7 @@ export class CommerceController {
           }
           assertDeliveryPhone(phone);
           const plan = await this.planGroupOrder(tx, id);
-          const seller=await checkoutBySeller(tx,plan,b);
+          const seller=await checkoutBySeller(tx,plan,b,customerId);
           const {totals,promotion,reviewCode}=seller;
           if(seller.specs.some(p=>p.managedBySeller)&&typeof b?.reviewToken!=='string')
             throw new ConflictException({code:"CHECKOUT_REVIEW_REQUIRED",message:"Vui lòng kiểm tra phần đơn của từng gian hàng."});
@@ -1651,6 +1659,8 @@ export class CommerceController {
             promotionCode: promotion?.code ?? null,
             promotionKind: promotion?.kind ?? null,
             promotionValue: promotion?.value ?? null,
+            promotionDailyAccountGroup: promotion?.dailyAccountGroup ?? null,
+            ...(promotion?.dailyAccountGroup?{createdAt:seller.voucherAt}:{}),
             combos: {create:plan.snapshots},
           },plan,seller);
           for (const [comboId, quantity] of plan.managed)
@@ -1758,6 +1768,7 @@ export class CommerceController {
 
   @Post("guest/quote") async guestQuote(@Body() b:any) {
     const key=guestKey(b?.key);
+    if(b?.code||b?.autoVoucher===true) voucherError("VOUCHER_LOGIN_REQUIRED","Đăng nhập để sử dụng mã ưu đãi.");
     return this.db.$transaction(async tx=>{
       const {plan,totals,items}=await this.guestPlan(tx,b?.lines);
       return {...totals,items,reviewToken:checkoutReviewToken(key,plan,null,totals)};
@@ -1786,6 +1797,7 @@ export class CommerceController {
     const existing=()=>this.db.order.findUnique({where,select:{id:true,total:true,status:true,address:true}});
     const prior=await existing();
     if(prior)return guestReceipt(prior);
+    if(b?.code||b?.autoVoucher===true) voucherError("VOUCHER_LOGIN_REQUIRED","Đăng nhập để sử dụng mã ưu đãi.");
     const delivery=guestDelivery(b?.delivery);
     try{
       return await this.db.$transaction(async tx=>{
@@ -1851,7 +1863,7 @@ export class CommerceController {
           if (existing) return showPersonalOrder(existing);
           assertDeliveryPhone(phone);
           const plan = await this.planOrder(tx, customerId, b);
-          const seller=await checkoutBySeller(tx,plan,b);
+          const seller=await checkoutBySeller(tx,plan,b,customerId);
           const {totals,promotion}=seller;
           const credit=preference===undefined?undefined:await preparePrepaid(tx,customerId,seller.prepaidEligible,preference);
           const applied=credit?.applied??0, amountDue=totals.total-applied;
@@ -1870,6 +1882,8 @@ export class CommerceController {
             promotionCode: promotion?.code ?? null,
             promotionKind: promotion?.kind ?? null,
             promotionValue: promotion?.value ?? null,
+            promotionDailyAccountGroup: promotion?.dailyAccountGroup ?? null,
+            ...(promotion?.dailyAccountGroup?{createdAt:seller.voucherAt}:{}),
             combos: {create:plan.snapshots},
           },plan,seller);
           if(credit?.applied)await debitPrepaid(tx,customerId,order.id,credit.debits);
@@ -1908,6 +1922,21 @@ export class CommerceController {
     }
   }
 }
+async function assertDailyVoucherActivation(tx:Prisma.TransactionClient,p:DailyVoucherPolicy & {active:boolean},code:string){
+  if(!p.dailyAccountGroup||!p.active)return;
+  if(!dailyVoucherConfigurationValid(p)) throw new BadRequestException({code:"VOUCHER_CAMPAIGN_CONFIGURATION",
+    message:"Mã khai trương cần giới hạn lượt > 0 và lịch đủ 3 ngày, bắt đầu/kết thúc lúc 00:00 giờ Việt Nam."});
+  const conflict=await tx.promotion.findFirst({where:{code:{not:code},dailyAccountGroup:p.dailyAccountGroup,active:true,
+    OR:[{startsAt:null},{endsAt:null},{startsAt:{not:p.startsAt}},{endsAt:{not:p.endsAt}}]},select:{code:true}});
+  if(conflict)throw new ConflictException({code:"VOUCHER_CAMPAIGN_WINDOW",
+    message:"Các mã cùng chương trình khai trương phải dùng chung lịch 3 ngày. Kiểm tra mã "+conflict.code+"."});
+}
+const promotionChanged=()=>new ConflictException({code:"PROMOTION_CHANGED",message:"Mã đã thay đổi ở phiên khác. Tải lại mã trước khi sửa tiếp."});
+function rethrowPromotionConflict(error:unknown):never{
+  if((error as {code?:string})?.code==="P2034")throw promotionChanged();
+  throw error;
+}
+
 @Controller("admin")
 @UseGuards(StaffGuard)
 export class CommerceAdminController {
@@ -2131,9 +2160,7 @@ export class CommerceAdminController {
     if (!changes || typeof changes !== "object" || Array.isArray(changes) ||
         !Object.keys(changes).length || Object.keys(changes).some(key => !fields.some(field => field === key)))
       throw new BadRequestException("Thay đổi voucher không hợp lệ.");
-    const stale = () => new ConflictException({
-      code: "PROMOTION_CHANGED", message: "Mã đã thay đổi ở phiên khác. Tải lại mã trước khi sửa tiếp.",
-    });
+    const stale = promotionChanged;
     return this.db.$transaction(async tx => {
       const current = await tx.promotion.findUnique({ where: { code } });
       if (!current) throw new NotFoundException("Không tìm thấy mã giảm giá.");
@@ -2162,6 +2189,7 @@ export class CommerceAdminController {
       const start = dateField("startsAt"), end = dateField("endsAt");
       if (start && end && start >= end) throw new BadRequestException("Thời gian kết thúc phải sau thời gian bắt đầu.");
       const normalized = { ...merged, startsAt: start, endsAt: end };
+      await assertDailyVoucherActivation(tx,{...normalized,dailyAccountGroup:current.dailyAccountGroup},code);
       const updated = await tx.promotion.updateMany({
         where: { id, code, ...terms },
         data: Object.fromEntries(fields.filter(changed).map(key => [key, normalized[key]])),
@@ -2170,8 +2198,8 @@ export class CommerceAdminController {
       await tx.auditLog.create({ data: { staffId: req.staff.id, action: "PROMOTION:" + code } });
       // Checkout and cancellation can change usage while the admin form is open.
       const usedCount = await tx.order.count({ where: { promotionCode: code, ...effectivePromotionUsage } });
-      return { id, code, ...normalized, usedCount };
-    });
+      return { id, code, ...normalized, dailyAccountGroup:current.dailyAccountGroup, usedCount };
+    },{isolationLevel:"Serializable"}).catch(rethrowPromotionConflict);
   }
   @Post("promotions") @RequireRoles(...managers) async createPromotion(@Body() body: any, @Req() req: any) {
     const raw = str(body?.code, 50);
@@ -2189,6 +2217,7 @@ export class CommerceAdminController {
     return this.writePromotion(raw, b, req, false);
   }
   private async writePromotion(raw: string, b: any, req: any, createOnly: boolean) {
+    if(b?.dailyAccountGroup!==undefined)throw new BadRequestException("Không thể sửa quy tắc nhóm voucher.");
     const code = str(raw, 50).toUpperCase(),
       kind = str(b?.kind),
       value = int(b?.value, 1, kind === "percent" ? 100 : 100000000),
@@ -2220,6 +2249,8 @@ export class CommerceAdminController {
     };
     return this.db.$transaction(async (tx) => {
       const create = { code, ...data, quantityLimit: quantityLimit ?? 0 };
+      const current=await tx.promotion.findUnique({where:{code}});
+      if(current&&!createOnly)await assertDailyVoucherActivation(tx,{...current,...data},code);
       const p = createOnly
         ? await tx.promotion.create({ data: create }).catch(error => {
           if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002")
@@ -2231,6 +2262,6 @@ export class CommerceAdminController {
         data: { staffId: req.staff.id, action: "PROMOTION:" + code },
       });
       return p;
-    });
+    },{isolationLevel:"Serializable"}).catch(rethrowPromotionConflict);
   }
 }

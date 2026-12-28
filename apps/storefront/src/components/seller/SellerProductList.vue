@@ -2,6 +2,8 @@
 import { sellerProductStatus, sellerProductStatuses, sellerVnd, type SellerProduct } from '../../composables/useSellerConsole';
 import SellerActionMenu from './SellerActionMenu.vue';
 import SellerImagePicker from './SellerImagePicker.vue';
+import { productPhotoSize } from '../../../../product-photo-size';
+const v1Artwork = __STOREFRONT_DESIGN__ === 'v1';
 
 defineProps<{
   items: SellerProduct[];
@@ -27,7 +29,7 @@ const emit = defineEmits<{
     <ul class="seller-product-rows" aria-label="Danh sách sản phẩm của gian hàng">
       <li v-for="item in items" :key="item.id" class="seller-product-row">
         <div class="seller-product-id">
-          <img v-if="photo(item.imagePath)" :src="photo(item.imagePath)" alt="" width="38" height="44" />
+          <img v-if="photo(item.imagePath)" :key="photo(item.imagePath)" :src="photo(item.imagePath)" :data-photo-calibrated="v1Artwork && !!productPhotoSize(photo(item.imagePath)) || undefined" @load="v1Artwork && (($event.currentTarget as HTMLImageElement).dataset.loaded = 'true')" alt="" width="38" height="44" />
           <span v-else class="seller-product-placeholder" aria-hidden="true">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="m3 7 9-4 9 4v10l-9 4-9-4V7Zm0 0 9 4 9-4m-9 4v10M8 5l9 4"/></svg>
           </span>

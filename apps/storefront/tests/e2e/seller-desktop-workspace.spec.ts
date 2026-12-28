@@ -86,6 +86,11 @@ for (const { version, origin } of targets) test.describe(version.toUpperCase(), 
       const search = page.getByRole('searchbox', { name: 'Tìm sản phẩm của gian hàng' });
       await search.fill('Red Bull');
       const row = page.locator('.seller-product-row').filter({ has: page.getByText(product.name, { exact: true }) });
+      if(version==='v1'){
+        const art=row.locator('img[data-photo-calibrated][data-loaded]');
+        await expect(art).toBeVisible();
+        await expect(art).toHaveCSS('filter',/drop-shadow/);
+      }
       const edit = row.getByRole('button', { name: 'Sửa', exact: true });
       const before = await row.boundingBox();
       await edit.click();

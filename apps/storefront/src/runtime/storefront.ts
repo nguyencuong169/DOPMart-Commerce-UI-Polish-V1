@@ -65,12 +65,25 @@ export function useGuestCartRefresh() {
 /** V1 rereads the authoritative basket when entering or resuming either purchase page. */
 export function usePersonalCartRefresh() {
   if (v2) return;
+  // A read started before the tab resumed can still contain the old basket.
+  // Coalesce resume events without interrupting an in-flight cart mutation.
+  let pendingSession: number | undefined;
   const refresh = () => {
-    if (document.visibilityState !== 'visible' || !customer.connected.value ||
-      customer.busy.value || personalCartStatus.value === 'loading') return;
+    if (document.visibilityState !== 'visible' || !customer.connected.value) return;
+    if (customer.busy.value || personalCartStatus.value === 'loading') {
+      pendingSession = personalCartSession();
+      return;
+    }
+    pendingSession = undefined;
     void reloadRemoteCart().catch(() => {});
   };
-  refresh();
+  watch([personalCartStatus, customer.busy], ([status, busy]) => {
+    if (pendingSession === undefined || busy || status === 'loading') return;
+    const session = pendingSession;
+    pendingSession = undefined;
+    if (session === personalCartSession()) refresh();
+  });
+  if (personalCartStatus.value !== 'loading' && !customer.busy.value) refresh();
   onMounted(() => {
     document.addEventListener('visibilitychange', refresh);
     window.addEventListener('focus', refresh);
