@@ -1,3 +1,4 @@
+import type { Product } from '../types';
 import { formatMoney } from './formatMoney';
 
 export type PromoThreshold = {
@@ -13,6 +14,16 @@ export type VoucherProgressState = {
   code: string;
   label: string;
 };
+
+/** UI estimate only; the API revalidates the exact unit and price at checkout. */
+export function isDopVoucherEligible(product:Product|undefined|null,unitId:string|undefined,price:number) {
+  if(!product||product.id.startsWith('combo:')||product.category==='combo'||product.partnerStoreId||product.partnerStore?.id)return false;
+  const unit=unitId?product.units?.find(u=>u.id===unitId):
+    product.units?.find(u=>u.isDefault)??product.units?.find(u=>u.multiplier===1);
+  if(unitId&&product.units?.length&&!unit)return false;
+  const oldPrice=unit?unit.oldPrice:product.oldPrice;
+  return !(oldPrice!=null&&oldPrice>price);
+}
 
 export function promoBenefitText(promo: PromoThreshold): string {
   if (promo.kind === 'percent') return `giảm ${promo.value}%`;
@@ -39,7 +50,7 @@ export function computeVoucherProgress(
       unlocked: false,
       pct,
       code: nextPromo.code,
-      label: `Mua thêm ${formatMoney(missing)} để mở khóa mã ${nextPromo.code} (${promoBenefitText(nextPromo)})`,
+      label: `Thêm ${formatMoney(missing)} món nguyên giá để mở khóa mã ${nextPromo.code} (${promoBenefitText(nextPromo)})`,
     };
   }
   const bestUnlocked = [...promos].reverse().find((p) => subtotal >= p.minimum);
@@ -48,6 +59,6 @@ export function computeVoucherProgress(
     unlocked: true,
     pct: 100,
     code: bestUnlocked.code,
-    label: `Đơn đủ điều kiện dùng mã ${bestUnlocked.code} (${promoBenefitText(bestUnlocked)})`,
+    label: `Món nguyên giá đủ điều kiện dùng mã ${bestUnlocked.code} (${promoBenefitText(bestUnlocked)})`,
   };
 }

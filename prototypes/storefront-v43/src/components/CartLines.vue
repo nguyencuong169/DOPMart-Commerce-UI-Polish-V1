@@ -9,7 +9,7 @@ import { money } from '../domain/format'
 
 const props = defineProps<{ members: Member[]; discount: number; team: boolean; locked: boolean }>()
 const groups = computed(() => {
-  const shares = allocations(props.members, props.discount)
+  const shares = allocations(props.members, props.discount, true)
   return props.members.map(({ name, items }, index) => ({
     name, index, share: shares[index],
     lines: Object.entries(items).map(([id, count]) => ({ id, count, product: itemFor(id) })),

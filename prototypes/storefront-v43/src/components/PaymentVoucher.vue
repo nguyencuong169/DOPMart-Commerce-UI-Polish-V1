@@ -9,6 +9,7 @@ const props=withDefaults(defineProps<{
   activeCode: string
   automatic?: boolean
   activeDiscount?: number
+  eligibleSubtotal?: number
   recommendation?: Suggestion | null
   applying: boolean
   scopeLabel?: string
@@ -24,6 +25,7 @@ watch(()=>props.activeCode,()=>{if(manual.value)manual.value.open=false})
     <header class="payment-voucher-heading">
       <AppIcon name="ticket" /><h3 id="payment-voucher-title">{{ scopeLabel }}</h3>
     </header>
+    <p class="payment-voucher-empty">Chỉ món lẻ nguyên giá DOP Mart.<template v-if="eligibleSubtotal !== undefined"> Hợp lệ: {{ money(eligibleSubtotal) }}.</template></p>
     <div v-if="activeCode" class="payment-voucher-choice">
       <div id="payment-voucher-state" class="payment-voucher-description" role="status" tabindex="-1">
         <strong>{{ activeCode }}</strong>

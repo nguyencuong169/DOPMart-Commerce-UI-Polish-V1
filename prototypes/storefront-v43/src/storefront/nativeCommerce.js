@@ -320,17 +320,18 @@ export function createNativeCommerce({api,panel,go,registerSellerLeave,deferSell
    const isCurrent=!compactPayment&&code&&o.code===code
    if(!compactPayment){
     return h('div',{class:['cart-offer-row',isCurrent?'is-active':null],key:o.code},[
-     h('div',{class:'line-text'},[h('b',o.code),h('small','Giảm '+discount+(o.minimum?' · Đơn từ '+money(o.minimum):''))]),
+     h('div',{class:'line-text'},[h('b',o.code),h('small','Giảm '+discount+(o.minimum?' · Món nguyên giá từ '+money(o.minimum):''))]),
      button(isCurrent?'Đang dùng':'Áp dụng',()=>apply(isCurrent?'':o.code),'light',{'aria-label':(isCurrent?'Gỡ mã ':'Áp dụng ')+o.code}),
     ])
    }
    return h('div',{class:'row'},[
-    h('div',{class:'line-text'},[h('b',o.code),h('small',discount+(o.minimum?' · Từ '+money(o.minimum):''))]),
+    h('div',{class:'line-text'},[h('b',o.code),h('small',discount+(o.minimum?' · Món nguyên giá từ '+money(o.minimum):''))]),
     h('div',{class:'row-buttons'},[button('Áp dụng '+o.code,()=>apply(o.code))]),
    ])
   })
   if(!compactPayment){
    return h('div',{class:'cart-voucher-panel',onInput:clearVoucherFeedback},[
+    h('p',{class:'help'},'Voucher chỉ tính món lẻ nguyên giá DOP Mart.'),
     code?h('div',{class:'cart-voucher-active',role:'status'},[
      h('span',[voucherMode==='auto'?'Tự động áp dụng ':'Đang áp dụng ',h('strong',code)]),
      button('Gỡ mã',()=>apply(''),'light',{'aria-label':'Gỡ mã '+code}),
@@ -1009,7 +1010,7 @@ export function createNativeCommerce({api,panel,go,registerSellerLeave,deferSell
     default:()=>[
      showDop?h(PaymentVoucher,{
       activeCode:code,activeDiscount:hasPartner(selected)?undefined:quote?.discount,recommendation:quote?.voucherRecommendation,
-      scopeLabel:'Mã DOP Mart',showDiscount:!hasPartner(selected),automatic:voucherMode==='auto',onAuto:()=>apply('','auto'),
+      scopeLabel:'Mã DOP Mart',eligibleSubtotal:quote?.voucherEligibleSubtotal,showDiscount:!hasPartner(selected),automatic:voucherMode==='auto',onAuto:()=>apply('','auto'),
       applying:voucherApplying.value,onApply:offer=>apply(offer,'quick'),onRemove:()=>apply('','quick'),
      },{default:()=>voucherUI(true),'quick-feedback':()=>voucherError('quick')}):null,
      hasSeller?h(sellerVoucher(groupId)):null,
@@ -1697,7 +1698,7 @@ export function createNativeCommerce({api,panel,go,registerSellerLeave,deferSell
         ]:[glyph('ticket')]),
         h('div',{class:'customer-wallet-info'},[
          h('div',{class:'customer-wallet-title'},[h('b',promotionCode),h('small',{class:'customer-wallet-status','data-ready':available},availability)]),
-         h('div',{class:'customer-wallet-meta'},[offer?.minimum?h('span','Đơn từ '+money(offer.minimum)):null,
+         h('div',{class:'customer-wallet-meta'},[offer?.minimum?h('span','Món nguyên giá từ '+money(offer.minimum)):null,
           offer?.ownUses>0?h('span','Đã dùng '+offer.ownUses+' lần'):null]),
         ]),
         h('div',{class:'account-actions'},[

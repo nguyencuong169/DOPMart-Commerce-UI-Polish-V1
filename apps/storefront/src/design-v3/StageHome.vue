@@ -195,8 +195,8 @@ onBeforeUnmount(() => {
       <div class="v2-wrap v2-two" :data-combo-count="spotlight ? comboSize(spotlight) : undefined">
         <article class="v2-drop" :class="{'v3-offer-quiet': voucherEmpty}">
           <div class="v2-drop-stub"><small>VOUCHER</small><template v-if="offer"><strong>−{{ offer.value }}%</strong><span>cả đơn</span></template></div>
-          <div class="v2-drop-copy"><p class="v2-kicker">ƯU ĐÃI DOP MART</p><h2>{{ offer?'Giảm thêm '+offer.value+'% cho cả đơn':voucherEmpty?'Chưa có voucher mới':offerPhase==='error'?'Kho mã ưu đãi':offerPhase==='loading'?'Kho mã ưu đãi':'Khám phá mã giảm giá' }}</h2>
-            <p v-if="offer">Đơn từ {{ formatMoney(offer.minimum) }}. <template v-if="offerExpiry">Đến {{ offerExpiry }}. </template>Kiểm tra điều kiện khi thanh toán.</p>
+          <div class="v2-drop-copy"><p class="v2-kicker">ƯU ĐÃI DOP MART</p><h2>{{ offer?'Giảm '+offer.value+'% món nguyên giá':voucherEmpty?'Chưa có voucher mới':offerPhase==='error'?'Kho mã ưu đãi':offerPhase==='loading'?'Kho mã ưu đãi':'Khám phá mã giảm giá' }}</h2>
+            <p v-if="offer">Món lẻ nguyên giá từ {{ formatMoney(offer.minimum) }}. <template v-if="offerExpiry">Đến {{ offerExpiry }}. </template>Không cộng dồn với combo hoặc món đã giảm.</p>
             <div v-if="timeLeft.length" class="v2-offer-clock"><span>Còn</span><span v-for="part in timeLeft" :key="part.unit"><strong>{{ part.value }}</strong>{{ part.unit }}</span></div>
             <div v-if="offerPhase==='loading'" role="status">Đang tải voucher…</div>
             <div v-else-if="offerPhase==='error'" class="v2-voucher-actions"><p role="status">Chưa tải được voucher.</p><button class="v2-act" type="button" @click="loadHomeOffer">Thử lại</button></div>

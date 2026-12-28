@@ -16,7 +16,7 @@ defineProps<{
     <div class="voucher-copy">
       <span class="voucher-code">{{ offer.code }}</span>
       <h2>Giảm {{ money(offer.amount) }}</h2>
-      <p>Đơn từ {{ money(offer.min) }}</p>
+      <p>Món nguyên giá từ {{ money(offer.min) }}</p>
     </div>
     <span v-if="offer.expired" class="v-missing">Hết hạn</span>
     <span v-else-if="offer.min > subtotal" class="v-missing">Thiếu {{ money(offer.min - subtotal) }}</span>

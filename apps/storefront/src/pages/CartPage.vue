@@ -41,6 +41,7 @@ import { stockLimit, readGuestTransfer } from "../utils/guestCart";
 import { readGuestAttempt, readGuestHandoff } from "../utils/guestCheckout";
 import {
   computeVoucherProgress,
+  isDopVoucherEligible,
   normalizePromoThresholds,
   type PromoThreshold,
 } from "../utils/voucherProgress";
@@ -106,11 +107,11 @@ const selected = computed(() => totals.value.selectedItems);
 const sellerCartGroups = computed(() => displayedSellerGroups(enriched.value, row => row.product, sellerCommerce));
 const hasPartnerSelection = computed(() => sellerCommerce && selected.value.some(row => productSeller(row.product).storeId));
 const hasSelfFulfilledSelection = computed(() => sellerCommerce && selected.value.some(row => productSeller(row.product).selfFulfilled));
-const promotionSubtotal = computed(() => hasPartnerSelection.value
-  ? selected.value.filter(row => !productSeller(row.product).storeId).reduce((sum, row) => sum + row.lineTotal, 0)
-  : totals.value.subtotal);
+const dopSubtotal = computed(() => selected.value.filter(row => !productSeller(row.product).storeId).reduce((sum,row)=>sum+row.lineTotal,0));
+const promotionSubtotal = computed(() => selected.value.filter(row => isDopVoucherEligible(row.product,row.unitId,row.unitPrice))
+  .reduce((sum,row)=>sum+row.lineTotal,0));
 
-const acceptsDopVoucher = computed(() => !hasPartnerSelection.value || promotionSubtotal.value > 0);
+const acceptsDopVoucher = computed(() => !hasPartnerSelection.value || dopSubtotal.value > 0);
 
 const rawQty = (id: string) => commerce.cart.find((i) => i.id === id)?.qty ?? 0;
 const quantityNeedsReview = (id: string, stock: number) =>

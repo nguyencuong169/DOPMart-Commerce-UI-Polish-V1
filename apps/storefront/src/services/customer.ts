@@ -113,6 +113,7 @@ export type Quote = {
   sellerOrders?: SellerQuote[];
   reviewToken: string;
   appliedVoucherCode?: string | null;
+  voucherEligibleSubtotal?: number;
   subtotal: number;
   shippingFee: number;
   discount: number;

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { findCatalog, itemFor, knownItem, variantId } from '../src/domain/catalog.ts'
-import { allocations } from '../src/domain/cart.ts'
+import { allocations, voucherEligibleTotal } from '../src/domain/cart.ts'
 import { decodeSession } from '../src/domain/session.ts'
 
 test('search ignores Vietnamese accents and links a product to its combo', () => {
@@ -36,4 +36,13 @@ test('v24 selections and group names survive reload with invalid cart lines igno
  assert.deepEqual(session.group?.members[0].items, { 8: 2 })
  assert.equal(session.inGroup, true)
  assert.equal(decodeSession({ group: null, inGroup: true }).inGroup, false)
+})
+
+test('demo voucher ignores marked-down items and combos, including per-member splits',()=>{
+ const people=[{items:{'combo-2':1,0:1}},{items:{1:2}}]
+ assert.equal(voucherEligibleTotal(people[0].items),0)
+ assert.equal(voucherEligibleTotal(people[1].items),2*itemFor(1).price)
+ const bills=allocations(people,10000,true)
+ assert.equal(bills[0].off,0)
+ assert.equal(bills[1].off,10000)
 })

@@ -94,12 +94,14 @@ try {
  assert.equal(sum(rows,r=>r.product.price*r.quantity),69000);
  const q=await quote(ids);
  assert.equal(q.total,69000);
- // Ordinary fixed coupons can consume more than the whole gross margin.
+ // Combo-only baskets cannot use DOP vouchers, even when the total meets the minimum.
  await db.promotion.create({data:{code:'QA69',kind:'fixed',minimum:69000,value:9000,active:true}});
- const discounted=await request('/commerce/quote',token,{productIds:ids,code:'QA69'});
- const costs=sum(offers,offer=>offer[3]);
- assert.equal(discounted.total,60000);
- console.log('Voucher QA69', {total:discounted.total,profit:discounted.total-costs});
+ const denied=await request('/commerce/quote',token,{productIds:ids,code:'QA69'},'POST',400);
+ assert.equal(denied.code,'VOUCHER_MINIMUM_NOT_MET');
+ assert.equal(denied.eligibleSubtotal,0);
+ const automatic=await request('/commerce/quote',token,{productIds:ids,autoVoucher:true});
+ assert.deepEqual([automatic.total,automatic.discount,automatic.voucherEligibleSubtotal],[69000,0,0]);
+ console.log('PASS no manual or automatic voucher on combo-only basket');
  const body={...orderBody(q),productIds:ids};
  const receipt=await request('/commerce/checkout',token,body);
  assert.equal((await request('/commerce/checkout',token,body)).id,receipt.id);
@@ -212,9 +214,9 @@ try {
  if(process.env.DOP_COMBO_FULFILLMENT==='1'){
   const baseline=await finance();
   await cart(pid,2);
-  const basket={productIds:[pid],code:'QA69'};
+  const basket={productIds:[pid]};
   const review=await request('/commerce/quote',token,basket);
-  assert.equal(review.total,120182);
+  assert.equal(review.total,129182);
   const payload={...orderBody(review),...basket};
   const paid=await request('/commerce/checkout',token,payload);
   assert.equal((await request('/commerce/checkout',token,payload)).id,paid.id);
@@ -232,8 +234,8 @@ try {
   assert.equal((await stock('qa-odd')).quantity,bulkStock[1].quantity-2);
   assert.equal(await sold(pack.id),2);
   const final=await finance();
-  for(const [field,delta] of Object.entries({completedOrderRevenue:120182,completedOrderCogs:120000,completedOrderNetProfit:182}))
+  for(const [field,delta] of Object.entries({completedOrderRevenue:129182,completedOrderCogs:120000,completedOrderNetProfit:9182}))
    assert.equal(final[field]-baseline[field],delta,field);
-  console.log('PASS two sets × two four-packs, coupon, replay, physical delivery and net profit');
+  console.log('PASS two sets × two four-packs, no coupon, replay, physical delivery and net profit');
  }
 } finally {await db.$disconnect();}

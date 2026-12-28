@@ -1039,6 +1039,7 @@ async function submit() {
             <h2 v-if="!v2 && !usePrepaid" class="checkout-v1-voucher-title"><Ticket :size="18" aria-hidden="true"/> Voucher</h2>
             <p v-if="usePrepaid" class="purchase-note" role="status">{{ v2 ? 'Đang dùng thẻ Gift. Bỏ chọn thẻ để dùng voucher.' : 'Đang dùng thẻ Gift. Chọn COD & voucher để dùng mã. Chỉ áp dụng cho món DOP Mart; phần thiếu trả COD.' }}</p>
             <template v-else>
+            <p v-if="acceptsDopVoucher" class="purchase-note">Voucher chỉ tính trên món lẻ nguyên giá DOP Mart. <template v-if="serverQuote?.voucherEligibleSubtotal !== undefined">Giá trị hợp lệ: {{ formatMoney(serverQuote.voucherEligibleSubtotal) }}.</template></p>
             <p v-if="v3 && hasPartner" class="purchase-note market-voucher-help">Mỗi voucher chỉ áp dụng cho món của bên phát hành.</p>
             <div v-if="acceptsDopVoucher && savedCodes.length" class="checkout210-saved">
               <p>Mã bạn đã lưu</p>

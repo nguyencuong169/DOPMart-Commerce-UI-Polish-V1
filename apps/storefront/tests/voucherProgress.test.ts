@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   computeVoucherProgress,
+  isDopVoucherEligible,
   normalizePromoThresholds,
 } from '../src/utils/voucherProgress';
 
@@ -37,4 +38,15 @@ describe('voucherProgress', () => {
     expect(res?.code).toBe('GIAM20K');
     expect(res?.pct).toBe(100);
   });
+});
+
+it('uses the actual sale unit, not combo or linked-store prices, for voucher progress', () => {
+  const item = { id:'sku', category:'snacks', price:10000, oldPrice:12000,
+    units:[{id:'single',price:10000,oldPrice:null,isDefault:true,multiplier:1},
+      {id:'pack',price:35000,oldPrice:40000,multiplier:4}] } as unknown as import('../src/types').Product;
+  expect(isDopVoucherEligible(item,'single',10000)).toBe(true);
+  expect(isDopVoucherEligible(item,'pack',35000)).toBe(false);
+  expect(isDopVoucherEligible({...item,id:'combo:demo'},undefined,22000)).toBe(false);
+  expect(isDopVoucherEligible({...item,partnerStoreId:'s'},'single',10000)).toBe(false);
+  expect(isDopVoucherEligible({...item,units:[],oldPrice:12000},undefined,10000)).toBe(false);
 });

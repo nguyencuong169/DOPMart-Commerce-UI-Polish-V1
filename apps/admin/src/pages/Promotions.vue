@@ -242,15 +242,15 @@ function mapPromotion(p: Promotion): PromoView {
     targetSku: "",
     targetCategory: "",
     name: `Mã ${p.code}`,
-    scope: [p.minimum > 0 ? `Đơn tối thiểu ${formatVnd(p.minimum)}` : "Toàn bộ đơn hàng", p.quantityLimit > 0 ? `Tối đa ${p.quantityLimit} lượt` : p.dailyAccountGroup ? "Chưa đặt giới hạn" : "Không giới hạn lượt", ...(p.dailyAccountGroup?["1 mã khai trương/ngày/tài khoản"]:[])].join(" • "),
+    scope: [p.minimum > 0 ? `Món nguyên giá tối thiểu ${formatVnd(p.minimum)}` : "Chỉ món lẻ nguyên giá DOP", p.quantityLimit > 0 ? `Tối đa ${p.quantityLimit} lượt` : p.dailyAccountGroup ? "Chưa đặt giới hạn" : "Không giới hạn lượt", ...(p.dailyAccountGroup?["1 mã khai trương/ngày/tài khoản"]:[])].join(" • "),
     discountPct: isPercent ? p.value : 0,
     maxDiscount: !isPercent ? p.value : 0,
     benefit:
       p.kind === "shipping"
         ? "Không áp dụng: giao nội bộ đã miễn phí"
         : isPercent
-          ? `Giảm ${p.value}%${p.minimum > 0 ? ` (đơn từ ${formatVnd(p.minimum)})` : ""}`
-          : `Giảm ${formatVnd(p.value)}${p.minimum > 0 ? ` (đơn từ ${formatVnd(p.minimum)})` : ""}`,
+          ? `Giảm ${p.value}%${p.minimum > 0 ? ` (món nguyên giá từ ${formatVnd(p.minimum)})` : ""}`
+          : `Giảm ${formatVnd(p.value)}${p.minimum > 0 ? ` (món nguyên giá từ ${formatVnd(p.minimum)})` : ""}`,
     minOrder: p.minimum,
     minQty: 1,
     firstOrderOnly: false,
@@ -587,7 +587,7 @@ function openPromoCoupon(code: string) {
     valueLabel: p.noShippingBenefit ? "VOUCHER VẬN CHUYỂN CŨ" : "MỨC GIẢM",
     value: p.noShippingBenefit ? "Không áp dụng" : p.tag === "PERCENT" ? p.discountPct + "%" : formatVnd(p.maxDiscount),
     summary: p.noShippingBenefit ? "Giao nội bộ đã miễn phí."
-      : p.minOrder > 0 ? "Đơn tối thiểu " + formatVnd(p.minOrder) : "Không yêu cầu giá trị đơn tối thiểu",
+      : p.minOrder > 0 ? "Món nguyên giá tối thiểu " + formatVnd(p.minOrder) : "Không yêu cầu giá trị đơn tối thiểu",
     details: [
       { label: "Bắt đầu", value: p.startDate || "Không giới hạn" },
       { label: "Kết thúc", value: p.endDate || "Không hết hạn" },
@@ -1136,7 +1136,7 @@ watchEffect(()=>shellActions.setActions([
                   <small v-if="promoFieldError?.field === 'value'" class="promo-form-error" id="promo-value-error" role="alert">{{ promoFieldError.message }}</small>
                 </div>
                 <div class="pos-field">
-                  <label for="editPromoMin">Đơn tối thiểu (₫)</label>
+                  <label for="editPromoMin">Món nguyên giá tối thiểu (₫)</label>
                   <input id="editPromoMin" name="minimum" v-model="promoDraft.minimum" class="pos-input"
                     type="number" inputmode="numeric" step="1"
                     :aria-invalid="promoFieldError?.field === 'minimum'" :aria-describedby="promoFieldError?.field === 'minimum' ? 'promo-minimum-error' : undefined">

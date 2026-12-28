@@ -1,5 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {readFileSync} from 'node:fs';
+import {randomUUID} from 'node:crypto';
 
 // Run after combo-retail.integration.mjs. No routing, response overrides or cart seeding.
 test.skip(process.env.DOP_COMBO_FIXTURE!=='1','Requires the isolated PostgreSQL combo fixture');
@@ -114,4 +115,40 @@ for(const version of ['v1','v3','v43'])test(version+' mobile checkout quotes all
     expect(quote.items).toContainEqual(expect.objectContaining({name,quantity:1,unitPrice:price}));
   }
   await expect(page.locator('body')).toContainText('69.000');
+});
+
+// The same live checkout scope must apply in every design; no route mocks.
+for(const version of ['v1','v3','v43'])test(version+' voucher counts only full-price DOP items in mixed basket',async({page,request})=>{
+  const db=new URL(process.env.DATABASE_URL!);
+  expect(db.hostname).toBe('127.0.0.1');
+  expect(db.pathname).toMatch(/^\/dopmart_qa_combo_[a-z0-9_]+$/);
+  const report=readFileSync(new URL('../../../../TEST_LOGIN_ACCOUNTS.generated.md',import.meta.url),'utf8');
+  expect(report).toContain('DB: '+db.pathname.slice(1)+'.');
+  const v43=version==='v43';
+  const origin=v43?(process.env.DOP_COMBO_V43_ORIGIN&&fixtureOrigin(process.env.DOP_COMBO_V43_ORIGIN)):shop;
+  if(!origin)throw Error('Set DOP_COMBO_V43_ORIGIN for the live run');
+  const api=origin+'/api';
+  const creds={name:'Voucher scope UI',email:randomUUID()+'@example.test',password:'Fixture-'+randomUUID()};
+  expect((await request.post(api+'/customer/register',{data:creds})).ok()).toBeTruthy();
+  const {token}=await (await request.post(api+'/customer/login',{data:creds})).json();
+  const headers={Authorization:'Bearer '+token};
+  expect((await request.put(api+'/commerce/cart/sku-04990',{headers,data:{quantity:4,unitId:'unit-04990-can'}})).ok()).toBeTruthy();
+  expect((await request.put(api+'/commerce/cart/'+encodeURIComponent('combo:combo-demo-nang-luong'),{headers,data:{quantity:1}})).ok()).toBeTruthy();
+  await page.addInitScript(t=>localStorage.setItem('dop_customer_access_token',t),token);
+  const quotes:{subtotal:number;total:number;discount:number;voucherEligibleSubtotal:number}[]=[];
+  page.on('response',async response=>{
+    if(response.url().endsWith('/commerce/quote')&&response.ok())
+      try{quotes.push(await response.json());}catch{/* ignore unrelated invalid response */}
+  });
+  await page.setViewportSize({width:390,height:844});
+  await page.goto(origin+(v43?'/#gio-hang':'/checkout?ui='+version));
+  if(v43&&!quotes.length){
+    await page.waitForTimeout(1000);
+    if(!quotes.length)await page.goto(origin+'/#nhan-hang');
+  }
+  await expect.poll(()=>quotes.find(q=>q.subtotal===103400)?.voucherEligibleSubtotal).toBe(50000);
+  const quote=quotes.find(q=>q.subtotal===103400)!;
+  expect(quote.discount).toBeLessThanOrEqual(50000);
+  expect(quote.total).toBe(103400-quote.discount);
+  if(!v43)await expect(page.locator('body')).toContainText('Giá trị hợp lệ: 50.000');
 });

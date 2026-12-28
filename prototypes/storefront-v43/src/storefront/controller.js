@@ -71,7 +71,7 @@ import { catalog, stores, samples, themes, volumes, labels, variantId, ids,
  combos, comboByKey, itemFor, vouchers, shopSections, newProducts, suggestedBest, promotions, plain, knownItem, catalogState, isDemoSize, browseCombos, liveCategories, liveNew, itemCount, liveStockProblem, stockUnits, liveUnitOptions, liveStockRevision } from '../domain/catalog'
 import { packStyle } from '../domain/artwork'
 import { money, reduction } from '../domain/format'
-import { allocations, total } from '../domain/cart'
+import { allocations, total, voucherEligibleTotal } from '../domain/cart'
 
 
 /** Compatibility controller for the original motion, routes, and demo flows. */
@@ -167,9 +167,10 @@ const me=()=>groupMode()?state.group.members[state.group.active]:null
 const basket=()=>groupMode()?me().items:state.personal
 const members=()=>groupMode()?state.group.members:[{name:'',items:state.personal}]
 const sum=(prices=true)=>members().reduce((v,m)=>v+total(m.items,prices),0)
+const voucherSubtotal=()=>members().reduce((v,m)=>v+voucherEligibleTotal(m.items),0)
 const voucherCode=()=>groupMode()?state.group.voucher:state.voucher
 const selectedVoucher=()=>vouchers.find(v=>v.code===voucherCode())
-const discount=()=>{const v=selectedVoucher();return v&&sum()>=v.min&&!expiredCode(v)?v.amount:0}
+const discount=()=>{const v=selectedVoucher();return v&&voucherSubtotal()>=v.min&&!expiredCode(v)?Math.min(v.amount,voucherSubtotal()):0}
 const payable=()=>sum()-discount()
 function saveVoucher(code){
  if(groupMode())state.group.voucher=code
@@ -184,8 +185,8 @@ function setVoucher(code,fromCart){
   return
  }
  const v=vouchers.find(v=>v.code===code)
- if(v&&sum()<v.min){
-  const message='Cần thêm '+money(v.min-sum())+' để dùng mã '+v.code+'.'
+ if(v&&voucherSubtotal()<v.min){
+  const message='Cần thêm '+money(v.min-voucherSubtotal())+' món nguyên giá để dùng mã '+v.code+'.'
   if(fromCart)$('#voucher-message').textContent=message
   else notify(message,'cart','Xem giỏ')
   return
@@ -1687,11 +1688,11 @@ function add(i,n=1,origin=null){
 }
 
 function voucherOptions(inCart){
- return h(VoucherOptions,{subtotal:sum(),active:discount()?voucherCode():undefined,inCart,
+ return h(VoucherOptions,{subtotal:voucherSubtotal(),active:discount()?voucherCode():undefined,inCart,
   offers:vouchers.map(v=>({...v,expired:expiredCode(v)}))})
 }
 function cartVoucher(){
- const best=vouchers.filter(v=>!expiredCode(v)&&v.min<=sum()).sort((a,b)=>b.amount-a.amount)[0]
+ const best=vouchers.filter(v=>!expiredCode(v)&&v.min<=voucherSubtotal()).sort((a,b)=>b.amount-a.amount)[0]
  const hint=discount()?'Đang dùng '+voucherCode():best?best.code+' · Giảm '+money(best.amount):'Nhập mã'
  return h('details',{class:['cart-voucher',discount()?'has-active':null]},[
   h('summary',[h('span',{class:'cart-voucher-lead'},[glyph('ticket'),h('span','Mã giảm giá')]),h('small',hint)]),
@@ -1778,7 +1779,7 @@ function changeLine(b){
 }
 function receipt(){
  const all=members().filter(m=>total(m.items))
- const shares=allocations(all,discount())
+ const shares=allocations(all,discount(),true)
  const texts=[],parts=[]
  if(groupMode())texts.push(state.group.name+' · DOP Mart')
  else texts.push('DOP Mart')
@@ -1913,7 +1914,7 @@ function clearDraft(){
 const progressLabels=['Đã nhận đơn','Đang chuẩn bị','Đang giao','Đã nhận hàng']
 function splitSnapshot(){
  const all=members().filter(m=>total(m.items))
- const shares=allocations(all,discount())
+ const shares=allocations(all,discount(),true)
  return all.map((m,i)=>({who:m.name,net:shares[i].net,off:shares[i].off,lines:Object.entries(m.items).map(([id,n])=>({id,n,name:itemFor(id).name,unit:itemFor(id).unit,price:itemFor(id).price}))}))
 }
 
@@ -2095,8 +2096,9 @@ function groupPage(){
  if(!state.group||creatingProject)return projectEditor()
  const g=state.group,active=g.members[g.active]
  const gross=g.members.reduce((sum,m)=>sum+total(m.items),0)
- const offer=vouchers.find(v=>v.code===g.voucher&&v.min<=gross&&!expiredCode(v))
- const reduction=offer?.amount||0,bills=allocations(g.members,reduction)
+ const eligible=g.members.reduce((sum,m)=>sum+voucherEligibleTotal(m.items),0)
+ const offer=vouchers.find(v=>v.code===g.voucher&&v.min<=eligible&&!expiredCode(v))
+ const reduction=Math.min(eligible,offer?.amount||0),bills=allocations(g.members,reduction,true)
  const picked=g.members.filter(m=>total(m.items,false)>0).length
  const roster=g.members.map((m,i)=>{
   const bill=bills[i],count=total(m.items,false)

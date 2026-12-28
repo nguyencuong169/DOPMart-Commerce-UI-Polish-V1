@@ -40,10 +40,10 @@ onMounted(async () => {
         <TicketPercent v-else :size="compact ? 24 : 40" aria-hidden="true" />
       </div>
       <div class="deals-voucher-copy">
-        <h2 id="deals-voucher-heading">{{ offer ? 'Giảm thêm cho cả đơn' : statusHeading }}</h2>
+        <h2 id="deals-voucher-heading">{{ offer ? 'Ưu đãi món nguyên giá' : statusHeading }}</h2>
         <p v-if="!compact">
           {{ offer
-            ? `Giảm ${offer.value}% cho đơn từ ${formatMoney(offer.minimum)}. Dùng cùng hàng giảm giá và combo, mỗi đơn 1 mã.`
+            ? `Giảm ${offer.value}% cho món lẻ nguyên giá từ ${formatMoney(offer.minimum)}. Mỗi đơn 1 mã, không giảm trên combo hoặc món đã giảm.`
             : 'Xem các mã giảm giá đang có tại DOP Mart.' }}
         </p>
       </div>

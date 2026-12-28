@@ -52,10 +52,10 @@ test('combo header and deals voucher state concrete savings and how the code sta
     await expect(deals.getByRole('button', { name: 'Xem tất cả' })).toBeVisible();
 
     const voucher = page.locator('#home-voucher-break');
-    await expect(voucher.getByRole('heading', { name: 'Giảm thêm cho cả đơn' })).toBeVisible();
+    await expect(voucher.getByRole('heading', { name: 'Ưu đãi món nguyên giá' })).toBeVisible();
     // The lowest-minimum percent code is shown even though it is last in the API response.
-    await expect(voucher).toContainText('Giảm 10% cho đơn từ 50.000đ.');
-    await expect(voucher).toContainText('Dùng cùng hàng giảm giá và combo, mỗi đơn 1 mã.');
+    await expect(voucher).toContainText('Giảm 10% cho món lẻ nguyên giá từ 50.000đ.');
+    await expect(voucher).toContainText('Mỗi đơn 1 mã, không giảm trên combo hoặc món đã giảm.');
     await expect(voucher.locator('.deals-voucher-ticket')).toContainText('DOP10');
     await expect(voucher.getByRole('link', { name: 'Xem mã giảm giá' })).toHaveAttribute('href', '/deals#deals-vouchers');
 

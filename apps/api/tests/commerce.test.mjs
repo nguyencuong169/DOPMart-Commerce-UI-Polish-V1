@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { bestVoucherRecommendation, checkoutReviewToken, NoBenefitVoucherError, VoucherMinimumError, quote, transition, retailPriceFromCost, sanitizePublicProduct, sanitizeCustomerOrder, groupIsOpen, groupCanEditOwnItems, groupCanCheckout, groupCanCancel, groupCanLeave, groupAfterLeave } from "../src/commerce-domain.ts";
+import { dopVoucherEligibleSubtotal, bestVoucherRecommendation, checkoutReviewToken, NoBenefitVoucherError, VoucherMinimumError, quote, transition, retailPriceFromCost, sanitizePublicProduct, sanitizeCustomerOrder, groupIsOpen, groupCanEditOwnItems, groupCanCheckout, groupCanCancel, groupCanLeave, groupAfterLeave } from "../src/commerce-domain.ts";
 const p = {
   kind: "shipping",
   value: 20000,
@@ -98,3 +98,16 @@ assert.deepEqual(bestVoucherRecommendation(141400,[
  {...recBase,code:"BIG-PERCENT",value:13},
  {...recBase,code:"MORE-CASH",kind:"fixed",value:20000},
 ],recNow),{code:"MORE-CASH",discount:20000,total:121400});
+
+// Same SKU can be full-price in one unit, discounted in another, and part of a combo.
+assert.equal(dopVoucherEligibleSubtotal([
+ {productId:'a',unitId:'single',quantity:2,unitPrice:10000},
+ {productId:'a',unitId:'pack',quantity:1,unitPrice:35000},
+ {productId:'a',unitId:'single',sourceComboId:'combo-x',quantity:1,unitPrice:8000},
+ {productId:'b',quantity:1,unitPrice:20000},
+ {productId:'c',quantity:1,unitPrice:10000},
+],new Map([
+ ['a',{partnerStoreId:null,oldPrice:12000,units:[{id:'single',oldPrice:null},{id:'pack',oldPrice:40000}]}],
+ ['b',{partnerStoreId:'partner',oldPrice:null,units:[]}],
+ ['c',{partnerStoreId:null,oldPrice:12000,units:[]}],
+])),20000);

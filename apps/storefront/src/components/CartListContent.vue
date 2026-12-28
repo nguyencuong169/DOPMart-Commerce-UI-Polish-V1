@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { displayedSellerGroups, productSeller } from '../utils/v1SellerDisplay';
+import { displayedSellerGroups } from '../utils/v1SellerDisplay';
 import { computed, onMounted, ref } from 'vue';
 import { Truck, ArrowRight, Tag } from '@lucide/vue';
 import type { CartItem } from '../types';
@@ -8,6 +8,7 @@ import * as customer from '../services/customer';
 import { formatMoney } from '../utils/formatMoney';
 import {
   computeVoucherProgress,
+  isDopVoucherEligible,
   normalizePromoThresholds,
   type PromoThreshold,
 } from '../utils/voucherProgress';
@@ -61,9 +62,8 @@ const showSeller = __STOREFRONT_DESIGN__ !== 'v2';
 const itemGroups = computed(() => displayedSellerGroups(props.items, itemProduct, showSeller));
 const hasPartner = computed(() => itemGroups.value.some(group => group.storeId));
 const hasSelfFulfilled = computed(() => itemGroups.value.some(group => group.selfFulfilled));
-const dopSubtotal = computed(() => hasPartner.value
-  ? props.items.filter(item => !productSeller(itemProduct(item)).storeId).reduce((sum, item) => sum + itemUnitPrice(item) * item.qty, 0)
-  : total.value);
+const dopSubtotal = computed(() => props.items.filter(item => isDopVoucherEligible(itemProduct(item),item.unitId,itemUnitPrice(item)))
+  .reduce((sum,item)=>sum+itemUnitPrice(item)*item.qty,0));
 const voucherProgress = computed(() =>
   dopSubtotal.value > 0
     ? computeVoucherProgress(dopSubtotal.value, availablePromos.value)

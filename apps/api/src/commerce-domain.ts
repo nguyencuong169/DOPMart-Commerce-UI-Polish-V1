@@ -81,6 +81,23 @@ export function quote(subtotal:number,p:{kind:string;value:number;minimum:number
  if(p&&discount===0)throw new NoBenefitVoucherError();
  return {subtotal,shippingFee,discount,merchandiseDiscount,shippingDiscount,total:subtotal+shippingFee-discount};
 }
+/** DOP voucher scope is computed from the actual checkout lines, never from client subtotals.
+ * A standalone unit is full price only when its explicit reference price is not higher.
+ * The same SKU may appear separately in a combo and as a regular item. */
+export function dopVoucherEligibleSubtotal(
+ lines: readonly ReviewLine[],
+ products: ReadonlyMap<string,{partnerStoreId:string|null;oldPrice:number|null;units:readonly {id:string;oldPrice:number|null}[]}>,
+) {
+ return lines.reduce((sum,line)=>{
+  const product=products.get(line.productId);
+  if(!product||product.partnerStoreId||line.sourceComboId)return sum;
+  const unit=line.unitId ? product.units.find(u=>u.id===line.unitId) : undefined;
+  if(line.unitId&&!unit)return sum;
+  const oldPrice=unit ? unit.oldPrice : product.oldPrice;
+  return oldPrice!=null&&oldPrice>line.unitPrice?sum:sum+line.quantity*line.unitPrice;
+ },0);
+}
+
 /** Evaluate the same single-code quote used for checkout, without mutating a basket. */
 export function bestVoucherRecommendation(
  subtotal: number,

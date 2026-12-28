@@ -65,7 +65,7 @@ const saving=(o:VoucherCatalogOffer)=>o.value===null?'—':o.kind==='percent'?o.
 </script>
 
 <template>
-  <ContentPageTemplate title="Voucher" description="Điều kiện dùng mã được kiểm tra tại giỏ." class="v43-voucher-page">
+  <ContentPageTemplate title="Voucher" description="Mỗi đơn 1 mã DOP, chỉ tính món lẻ nguyên giá." class="v43-voucher-page">
     <template #heading-actions>
       <div class="v43-voucher-toolbar" role="group" aria-label="Lối tắt voucher">
         <BaseButton variant="light" class="v43-voucher-offers-link" icon="discount" href="#khuyen-mai"
@@ -116,8 +116,8 @@ const saving=(o:VoucherCatalogOffer)=>o.value===null?'—':o.kind==='percent'?o.
             <div class="v43-ticket-head">
               <div class="v43-ticket-code">
                 <h2>{{ offer.code }}</h2>
-                <p v-if="offer.minimum" class="v43-ticket-min"><span>Đơn từ</span> <strong>{{ money(offer.minimum) }}</strong></p>
-                <p v-else class="v43-ticket-min">{{ offer.minimum===null?'Không còn thông tin điều kiện':'Không yêu cầu đơn tối thiểu' }}</p>
+                <p v-if="offer.minimum" class="v43-ticket-min"><span>Món nguyên giá từ</span> <strong>{{ money(offer.minimum) }}</strong></p>
+                <p v-else class="v43-ticket-min">{{ offer.minimum===null?'Không còn thông tin điều kiện':'Chỉ món nguyên giá' }}</p>
               </div>
               <div v-if="offer.isNew||(offer.ownUses??0)>0" class="v43-ticket-flags">
                 <span v-if="offer.isNew" class="v43-ticket-new"><AppIcon name="spark" aria-hidden="true" />Mới mở</span>
