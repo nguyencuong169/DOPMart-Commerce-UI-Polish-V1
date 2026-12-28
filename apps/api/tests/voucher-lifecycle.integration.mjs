@@ -254,4 +254,31 @@ try {
   assert.equal((await request(scopePath+'/checkout','POST',teamPayload)).id,teamOrder.id);
   await admin('orders/'+teamOrder.id,'PATCH',{expectedStatus:'pending',status:'cancelled'});
   console.log('PASS full-price DOP voucher scope: selected regular unit only, same SKU discounted pack, combo, minimum, manual/auto, recommendation, discount cap, replay/cancel and group');
+  // The order was placed in December but delivered exactly at midnight in Vietnam.
+  // Use the disposable order only, leaving its amounts and promotion untouched.
+  const midnight='2025-12-31T17:00:00.000Z';
+  await db.query(`UPDATE "Order" SET "createdAt"='2025-12-31 16:59:59.999',
+    "completedAt"=$1::timestamp WHERE id=$2`,[midnight,delivered.id]);
+  for(const [from,to,included] of [
+    ['2025-12-30T17:00:00.000Z',midnight,false],
+    [midnight,'2026-01-01T17:00:00.000Z',true],
+  ]){
+    const workbook=await admin('reports/revenue?'+new URLSearchParams({from,to,format:'workbook-data'}),'GET');
+    const dashboard=await admin('dashboard?'+new URLSearchParams({from,to,chartFrom:from,chartTo:to}),'GET');
+    // The operation screen filters by placement, the financial screen by delivery.
+    const orders=await admin('orders/worklist?'+new URLSearchParams({
+      from,to,channel:'all',status:'completed',page:'1',q:delivered.id,
+    }),'GET');
+    assert.equal(orders.rows.some(row=>row.id===delivered.id),!included);
+    const matches=workbook.rows.filter(row=>row.id===delivered.id);
+    assert.equal(matches.length,Number(included));
+    if(included){
+      assert.equal(matches[0].recognizedAt,midnight);
+      assert.equal(matches[0].netMerchandiseRevenue,subtotal-1500);
+    }
+    for(const [key,value] of Object.entries(workbook.summary)) assert.equal(dashboard[key],value,key);
+    assert.equal(dashboard.dailyCompletedOrders.length,workbook.total);
+    assert.equal(dashboard.dailyCompletedOrders.filter(row=>row.createdAt===midnight).length,Number(included));
+  }
+  console.log('PASS Vietnam midnight at year-end: discounted order counted once by delivery across workbook and dashboard');
 } finally {await db.end()}
