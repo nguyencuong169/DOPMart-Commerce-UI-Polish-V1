@@ -32,7 +32,10 @@
 .dop-async-wrap { display:contents; }
 .dop-action-stack { display:inline-grid; grid-template:"stack" / minmax(0,1fr); align-items:center; justify-items:center; min-width:0; }
 .dop-action-copy { grid-area:stack; display:inline-flex; align-items:center; justify-content:center; gap:8px; min-width:0; white-space:nowrap; transition:opacity var(--motion-base) var(--ease-out); }
-.dop-action-ghost { grid-area:stack; display:inline-flex; align-items:center; justify-content:center; gap:8px; height:0; overflow:hidden; visibility:hidden; white-space:nowrap; pointer-events:none; }
+.dop-action-stack > .dop-action-ghost { grid-area:stack; display:inline-flex; align-items:center; justify-content:center; gap:8px; height:0; overflow:hidden; visibility:hidden; white-space:nowrap; pointer-events:none; }
+/* Generated measuring text keeps candidate labels out of the active DOM text
+   while preserving the intrinsic width of the same hidden grid track. */
+.dop-action-stack > .dop-action-ghost::after { content:attr(data-label); }
 .dop-action-ghost-icon { width:18px; flex:none; }
 .dop-action-icon { flex:none; }
 .dop-action-icon-only { min-inline-size:44px; }

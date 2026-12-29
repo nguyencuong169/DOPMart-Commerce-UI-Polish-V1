@@ -1599,12 +1599,12 @@ const activeOrderArtwork = computed(() => {
                     :label="choosingWallet===row.key?'Đang kiểm tra…':walletChoiceProblem(walletTarget(row))?.uncertain?'Kiểm tra lại':'Chọn mã'"
                     :phase="choosingWallet===row.key?'checking':walletChoiceProblem(walletTarget(row))?.uncertain?'recovery':'next'"
                     :disabled="walletBlocked||!!removalProblems[row.key]?.uncertain"
-                    icon="none" @click="chooseWalletRow(row)"/>
+                    icon="none" lock-width :phase-labels="{next:'Chọn mã',checking:'Đang kiểm tra…',recovery:'Kiểm tra lại'}" @click="chooseWalletRow(row)"/>
                   <DopAsyncButton v-if="row.saved" class="purchase-text-link" variant="ghost"
                     :aria-label="'Bỏ lưu ' + row.code + (row.partner?' · '+row.issuer:'')"
                     :label="changingWallet===row.key?(checkingWalletRemoval?'Đang kiểm tra…':'Đang bỏ lưu…'):removalProblems[row.key]?.uncertain?'Kiểm tra lại':'Bỏ lưu'"
                     :phase="changingWallet===row.key?(checkingWalletRemoval?'checking':'pending'):removalProblems[row.key]?.uncertain?'recovery':removalProblems[row.key]?'retry':'idle'"
-                    :disabled="walletBlocked" icon="none" @click="changeWalletRow(row)"/>
+                    :disabled="walletBlocked" icon="none" lock-width :phase-labels="{idle:'Bỏ lưu',pending:'Đang bỏ lưu…',checking:'Đang kiểm tra…',recovery:'Kiểm tra lại',retry:'Bỏ lưu'}" @click="changeWalletRow(row)"/>
                   <small v-if="removalProblems[row.key] || walletChoiceProblem(walletTarget(row))" role="alert">
                     {{ removalProblems[row.key]?.message || walletChoiceProblem(walletTarget(row))?.message }}
                   </small>
@@ -1797,7 +1797,8 @@ const activeOrderArtwork = computed(() => {
                 {{ formError }}
               </p>
               <div class="customer26-form-actions">
-                <DopAsyncButton v-if="!v2" type="submit" class="purchase-btn purchase-btn-primary"
+                <!-- Keep field focus until submit validation; blur can insert an error and move the button before pointer-up on mobile. -->
+                <DopAsyncButton v-if="!v2" type="submit" class="purchase-btn purchase-btn-primary" @mousedown.prevent
                   :label="addressChecking?'Đang kiểm tra…':busy?'Đang lưu…':addressRecovery?'Kiểm tra lại':'Lưu địa chỉ'" :phase="addressPhase" :disabled="busy"/>
                 <button v-else
                   class="purchase-btn purchase-btn-primary"
@@ -1888,7 +1889,8 @@ const activeOrderArtwork = computed(() => {
                 <Check v-if="v2||profilePhase==='success'" :size="18" aria-hidden="true" /> {{ profileNotice }}
               </p>
               <div class="customer26-form-actions">
-                <DopAsyncButton v-if="!v2" type="submit" class="purchase-btn purchase-btn-primary"
+                <!-- Keep field focus until submit validation; blur can insert an error and move the button before pointer-up on mobile. -->
+                <DopAsyncButton v-if="!v2" type="submit" class="purchase-btn purchase-btn-primary" @mousedown.prevent
                   :label="profileChecking?'Đang kiểm tra…':busy?'Đang lưu…':profileRecovery?'Kiểm tra lại':profilePhase==='success'?'Đã lưu':'Lưu thay đổi'"
                   :phase="profilePhase" :disabled="busy"/>
                 <button v-else

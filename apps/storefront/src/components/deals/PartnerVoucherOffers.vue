@@ -2,6 +2,7 @@
 import {computed, onMounted, ref} from 'vue';
 import { Store } from '@lucide/vue';
 import {useVoucherCardAction} from '../../composables/useVoucherCardAction';
+import {shoppingForGroup} from '../../stores/groupShopping';
 import {useRouter,useRoute,RouterLink} from 'vue-router';
 import VoucherCard,{type VoucherItem} from './VoucherCard.vue';
 import {availablePartnerVouchers,dealsState,loadPartnerVouchers,savePartnerVoucher,type PartnerOffer} from '../../stores/deals';
@@ -39,7 +40,7 @@ onMounted(()=>{if(!dealsState.partnerOffers.length)void loadPartnerVouchers();})
     </div>
     <p v-if="dealsState.partnerError&&!hideLoadError" role="status" class="purchase-note">{{dealsState.partnerError}} <button type="button" class="purchase-text-link" @click="loadPartnerVouchers(true)">Thử lại</button></p>
     <div v-if="offers.length" class="voucher-strip" role="region" :tabindex="offers.length>1?0:undefined" aria-label="Danh sách voucher gian hàng liên kết">
-      <VoucherCard v-for="offer in offers" :key="offer.id" :v="item(offer)" :is-saved="!!offer.saved"
+      <VoucherCard v-for="offer in offers" :key="offer.id" :v="item(offer)" :is-saved="!!offer.saved" :target-id="offer.id" :for-group="shoppingForGroup"
         :busy="dealsState.walletBusy||dealsState.partnerLoading||(v1&&(!!action.active.value||!!action.checking.value))"
         :saving="v1?action.active.value===action.key(offer):saving===offer.id"
         :checking="v1&&action.checking.value===action.key(offer)"

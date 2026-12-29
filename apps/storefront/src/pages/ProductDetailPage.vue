@@ -62,6 +62,8 @@ import { useHomeVisibleCardRows } from "../composables/useHomeVisibleCardRows";
 import HorizontalCarousel from "../components/common/HorizontalCarousel.vue";
 import SectionHeader from "../components/common/SectionHeader.vue";
 import QuantitySelector from "../components/common/QuantitySelector.vue";
+import SmartCartButton from "../components/common/SmartCartButton.vue";
+import { useCartActionScope } from "../composables/useCartActionScope";
 import { discovery, recordProductView, clearViewed } from "../stores/discovery";
 import { recommendations, resolveRecent } from "../utils/recommendations";
 import DiscoveryShelf from "../components/common/DiscoveryShelf.vue";
@@ -182,13 +184,23 @@ const mobileCount = computed(() => inCart.value || (mobileCanAdd.value ? 1 : 0))
 const mobileCanBuy = computed(() => !forGroup.value && mobileCount.value > 0
   && mobileCount.value <= plan.value.limit && !mobileSellerClosed.value);
 const mobileTotal = computed(() => currentUnitPrice.value * mobileCount.value);
+const cartActions = useCartActionScope();
+const mobileLineKey = computed(() => {
+  const id=p.value?.id ?? '', unitId=selectedUnit.value?.id;
+  const key=unitId ? `${id}:${unitId}` : id;
+  return target.value ? `group:${target.value}:${key}` : key;
+});
+const mobileLineAction = computed(() => cartActions.getLineState(mobileLineKey.value));
+const mobileCartMode = computed(() => mobileLineAction.value.busy && mobileLineAction.value.side==='add' ? 'add' :
+  inCart.value || (mobileLineAction.value.busy && mobileLineAction.value.side !== 'add') ? 'stepper' : 'add');
+
 const focusMobileBasket = async () => {
   await nextTick();
   const control = mobileBasketControl.value;
   // After replacing add with a stepper (or removing the last unit), keep
   // a focused keyboard control in the same purchase area.
   if (control && document.activeElement === document.body)
-    control.querySelector<HTMLButtonElement>('button:not(:disabled):last-child')?.focus();
+    (control.querySelector<HTMLButtonElement>('.purchase-quantity button:last-child:enabled') ?? control.querySelector<HTMLButtonElement>('button:enabled'))?.focus();
 };
 
 const soldOut = computed(() => plan.value.limit === 0);
@@ -588,7 +600,12 @@ async function mobilePurchase(buy = false) {
   try {
     // An empty selected-unit line adds exactly one; an existing line is paid
     // as-is. Never silently add an extra unit when the user taps Buy now.
-    if (!inCart.value && !(await add(product.id, 1, unitId, destination))) return;
+    if (!inCart.value) {
+      const ok=buy ? await add(product.id,1,unitId,destination) : await cartActions.runLineMutation(mobileLineKey.value,{
+        side:'add',confirmedQty:0,nextQty:1,work:()=>add(product.id,1,unitId,destination),
+      });
+      if(!ok)return;
+    }
     if (seq !== requestId || target.value !== destination
       || p.value?.id !== product.id || (selectedUnit.value?.id || "") !== unitId) return;
     if (buy) {
@@ -609,7 +626,13 @@ async function stepMobileBasket(quantity: number) {
   const restoreFocus = mobileBasketControl.value?.contains(document.activeElement) ?? false;
   const seq = requestId;
   pending.value = true;
-  try { await step(line, delta); } finally {
+  try {
+    const destination=target.value;
+    await cartActions.runLineMutation(mobileLineKey.value,{
+      side:delta>0?'inc':'dec',confirmedQty:line.qty,nextQty:quantity,
+      work:async()=>{const result=await step(line,delta);await nextTick();return result!==false && seq===requestId && destination===target.value && inCart.value===quantity;},
+    });
+  } finally {
     pending.value = false;
     if (restoreFocus && seq === requestId) void focusMobileBasket();
   }
@@ -1030,16 +1053,12 @@ void refreshComboContents();
                 }}</strong>
               </div>
               <div v-if="v1Mobile" ref="mobileBasketControl" class="pdp25-mobile-basket">
-                <QuantitySelector v-if="inCart" :model-value="inCart" :min="0"
-                  :max="mobileCanAdd ? plan.limit : inCart" :disabled="busy"
-                  :label="forGroup ? 'Số lượng trong giỏ nhóm' : 'Số lượng trong giỏ'"
-                  @update:model-value="stepMobileBasket"/>
-                <button v-else type="button" class="purchase-btn purchase-btn-outline pdp25-mobile-add"
-                  :disabled="busy || !mobileCanAdd" :aria-busy="pendingAction === 'add' || undefined"
-                  :aria-label="forGroup ? 'Thêm vào giỏ nhóm' : 'Thêm vào giỏ'" @click="mobilePurchase()">
-                  <LoaderCircle v-if="pendingAction === 'add'" :size="20" class="commerce214-spinner" aria-hidden="true"/>
-                  <ShoppingCart v-else :size="20" aria-hidden="true"/>
-                </button>
+                <SmartCartButton variant="rail" :mode="mobileCartMode" :product-name="p.name" :quantity="inCart"
+                  :optimistic-qty="mobileLineAction.optimisticQty" :pending-side="mobileLineAction.side"
+                  :busy="mobileLineAction.busy || pendingAction==='add'" :max="mobileCanAdd ? plan.limit : inCart" :min="0"
+                  :disabled="(busy && !mobileLineAction.busy) || (mobileCartMode==='add' && !mobileCanAdd)"
+                  :increase-disabled="!mobileCanAdd" :quantity-label="forGroup ? 'Số lượng trong giỏ nhóm' : 'Số lượng trong giỏ'"
+                  :add-label="forGroup ? 'Thêm vào giỏ nhóm' : 'Thêm vào giỏ'" @add="mobilePurchase()" @step="(delta)=>stepMobileBasket(inCart+delta)" />
               </div>
               <DopAsyncButton v-else class="purchase-btn"
                 :class="forGroup ? 'purchase-btn-primary' : 'purchase-btn-outline'"

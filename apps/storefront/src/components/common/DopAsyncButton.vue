@@ -56,10 +56,11 @@ function onClick(event: MouseEvent) {
     <button ref="button" v-bind="$attrs" class="dop-async-button"
       :class="['dop-action-'+variant, {'dop-action-icon-only': iconOnly}]"
       :type="type" :disabled="locked" :data-phase="phase" :aria-busy="isBusy || undefined"
-      :aria-describedby="describedBy" :aria-label="iconOnly ? label : undefined" @click="onClick">
+      :aria-describedby="describedBy ?? (typeof $attrs['aria-describedby'] === 'string' ? $attrs['aria-describedby'] : undefined)"
+      :aria-label="typeof $attrs['aria-label'] === 'string' ? $attrs['aria-label'] : iconOnly ? label : undefined" @click="onClick">
       <component :is="reserveWidth ? 'span' : PassThrough" :class="reserveWidth ? 'dop-action-stack' : undefined">
-        <span v-for="candidate in candidates" :key="candidate" class="dop-action-ghost" aria-hidden="true">
-          <span class="dop-action-ghost-icon" />{{ candidate }}
+        <span v-for="candidate in candidates" :key="candidate" class="dop-action-ghost" :data-label="candidate" aria-hidden="true">
+          <span class="dop-action-ghost-icon" />
         </span>
         <span class="dop-action-copy dop-action-active">
           <template v-if="iconAtStart">

@@ -293,7 +293,9 @@ test('V1 account common fields expose inline validation, focus first error and r
  await expect(name).not.toHaveAttribute('aria-invalid','true');
  await expect(phone).not.toHaveAttribute('aria-invalid','true');
  await expect(page.locator('#account-prof-email')).toHaveAttribute('readonly','');
- if(page.viewportSize()!.width<768)await page.getByRole('button',{name:'Menu tài khoản'}).click();
+ // The existing account navigation collapses through tablet widths.
+ const compactMenu=page.getByRole('button',{name:'Menu tài khoản'});
+ if(await compactMenu.isVisible())await compactMenu.click();
  await page.getByRole('navigation',{name:'Điều hướng tài khoản'}).getByRole('link',{name:'Sổ địa chỉ'}).click();
  await page.getByRole('button',{name:'Thêm địa chỉ',exact:true}).click();
  const address=page.locator('#account-addr-street');
