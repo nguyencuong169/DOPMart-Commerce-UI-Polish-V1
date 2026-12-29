@@ -18,6 +18,19 @@ export function compactOrderDate(isoDate:string, fallback:string){
   const date=new Date(isoDate);
   return Number.isFinite(date.valueOf()) ? shortOrderDate.format(date) : fallback;
 }
+// Use the same reference on the account overview, history and receipt. Long
+// generated IDs keep their distinctive suffix; this is presentation only.
+export function compactOrderReference(id:string){
+  return id.length <= 20 ? id : `…${id.slice(-8)}`;
+}
+export function orderReferenceSearch(input:string){
+  const query=input.trim();
+  // The display prefix does not belong to the original ID. Accept a pasted
+  // reference, but preserve ordinary product and group-name search text.
+  return query.match(/^#?(?:…|\.\.\.)([\w-]{8})$/)?.[1]
+    ?? query.match(/^#([\w-]+)$/)?.[1]
+    ?? query;
+}
 export function orderProgress(status:string) {
   return ['pending','confirmed','shipping','delivered'].indexOf(normalizeOrderStatus(status).key);
 }

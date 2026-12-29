@@ -1,0 +1,44 @@
+import {expect,test} from '@playwright/test';
+import {mockVisualApi} from './visualFixture';
+import {fileURLToPath} from 'node:url';
+const id='smart-milk';
+const box='uploads/products/sku-07156/box.webp',pack='uploads/products/sku-07156/packshot.webp';
+const units=[{id:'box',productId:id,name:'Hộp 180ml',multiplier:1,price:10500,oldPrice:null,imagePath:box,isDefault:false,sortOrder:0},{id:'pack',productId:id,name:'Lốc 4 hộp',multiplier:4,price:40300,oldPrice:null,imagePath:pack,isDefault:true,sortOrder:1}];
+const milk={id,name:'TH true MILK',category:'drinks',brand:'TH true MILK',unit:'Lốc 4 hộp',price:40300,active:true,imagePath:pack,inventory:{quantity:6,availableQuantity:6},units};
+for(const width of [320,390,1440])test('V1 exact smart cart states and stock '+width,async({page},testInfo)=>{
+ await page.setViewportSize({width,height:844});await page.emulateMedia({reducedMotion:'reduce'});await mockVisualApi(page);
+ await page.route('**/api/products',r=>r.fulfill({json:[milk]}));
+ for(const path of [box,pack])await page.route('**/'+path+'*',r=>r.fulfill({path:fileURLToPath(new URL('../../../api/'+path,import.meta.url))}));
+ await page.goto('/products?ui=v1');
+ const card=page.locator('#catalog-results .commerce-product-card').first(),rail=card.locator('.product-bottom'),art=card.locator('.product-media img'),price=rail.locator('.price-now');
+ const add=rail.locator('.cart-add-btn'),summary=rail.locator('.card-unit-summary'),inline=rail.locator('.card-qty-stepper');
+ const picker=card.getByRole('dialog',{name:/Chọn quy cách/});const single=picker.locator('.card-unit-option').filter({hasText:'Hộp 180ml'}).first(),large=picker.locator('.card-unit-option').filter({hasText:'Lốc 4 hộp'});
+ const count=async()=>JSON.parse(await page.evaluate(()=>localStorage.getItem('dop_remote_guest_cart')||'[]'));
+ const geometry=async()=>{const a=(await card.boundingBox())!,b=(await rail.boundingBox())!;return {h:a.height,rail:b.y};};
+ await expect(art).toHaveAttribute('src',/box\.webp/);await expect(price).toHaveText('10.500đ');await expect(add).toBeVisible();
+ const first=await geometry(),a=(await add.boundingBox())!,r=(await rail.boundingBox())!;expect(Math.abs(a.x+a.width/2-r.x-r.width/2)).toBeLessThanOrEqual(2);expect(a.height).toBeGreaterThanOrEqual(44);
+ await add.click();await expect(picker).toBeVisible();await expect(large.locator('img')).toHaveAttribute('src',/packshot\.webp/);
+ await large.getByRole('button',{name:/Thêm Lốc/}).click();await expect(large.locator('output')).toHaveText('1');
+ await expect(picker).toBeVisible();await expect(summary).toHaveText('1 lốc 4');
+ await single.getByRole('button',{name:/Thêm Hộp/}).click();await expect(single.locator('output')).toHaveText('1');await single.locator('.card-qty-btn--plus').click();await expect(single.locator('output')).toHaveText('2');
+ await expect(summary).toHaveText('2 hộp · 1 lốc 4');await expect(single.locator('.card-qty-btn--plus')).toBeDisabled();await expect(large.locator('.card-qty-btn--plus')).toBeDisabled();
+ await expect.poll(count).toEqual(expect.arrayContaining([expect.objectContaining({unitId:'box',qty:2}),expect.objectContaining({unitId:'pack',qty:1})]));
+ if(process.env.SMART_SHOTS)await page.screenshot({path:testInfo.outputPath('picker.png'),animations:'disabled'});
+ await page.keyboard.press('Escape');await expect(picker).toHaveCount(0);await expect(summary).toBeFocused();await expect(price).toHaveText('10.500đ');await expect(art).toHaveAttribute('src',/box\.webp/);
+ expect(Math.abs((await geometry()).h-first.h)).toBeLessThanOrEqual(1);
+ if(process.env.SMART_SHOTS)await page.screenshot({path:testInfo.outputPath('mixed.png'),animations:'disabled'});
+ await summary.click();await large.locator('.card-qty-btn').first().click();await expect(large.getByRole('button',{name:/Thêm Lốc/})).toBeVisible();await expect(single.locator('output')).toHaveText('2');await page.keyboard.press('Escape');
+ await expect(inline.locator('output')).toHaveText('2');await inline.locator('.card-qty-btn').first().click();await inline.locator('.card-qty-btn').first().click();await expect(add).toBeVisible();await expect.poll(count).toEqual([]);expect(Math.abs((await geometry()).h-first.h)).toBeLessThanOrEqual(1);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+});
+
+test('V1 smart cart summarizes more than two variants without losing each identity',async({page})=>{
+ await page.setViewportSize({width:320,height:844});await page.emulateMedia({reducedMotion:'reduce'});await mockVisualApi(page);
+ const tray={...units[1],id:'tray',name:'Thùng 8 hộp',multiplier:8,price:75000,isDefault:false};
+ const all=[...units,tray];await page.route('**/api/products',r=>r.fulfill({json:[{...milk,units:all,inventory:{quantity:30}}]}));
+ await page.addInitScript((all)=>localStorage.setItem('dop_remote_guest_cart',JSON.stringify(all.map(u=>({id:u.productId+':'+u.id,productId:u.productId,unitId:u.id,qty:1,stock:30,unitPrice:u.price,unitName:u.name,unitMultiplier:u.multiplier,checked:true})))),all);
+ await page.goto('/products?ui=v1');
+ const card=page.locator('#catalog-results .commerce-product-card').first(),summary=card.locator('.card-unit-summary');
+ await expect(summary).toHaveText('1 hộp · 1 lốc 4 · +1');await expect(summary).toHaveAccessibleName(/1 Hộp 180ml · 1 Lốc 4 hộp · 1 Thùng 8 hộp/);
+ await summary.click();await expect(card.getByRole('dialog',{name:/Chọn quy cách/}).locator('.card-unit-option output')).toHaveCount(3);
+});

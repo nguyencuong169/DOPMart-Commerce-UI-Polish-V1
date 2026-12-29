@@ -127,6 +127,20 @@ html[data-storefront-design="v1"] .card-unit-name { white-space: normal; overflo
   html[data-storefront-design="v1"] .card-unit-option .card-unit-add-icon { width:26px;height:26px;padding:5px; }
 }
 
+/* Exact-unit editor: no nested buttons; names, actual prices and controls stay distinct. */
+html[data-storefront-design="v1"] .smart-unit-option { grid-template-columns:42px minmax(0,1fr);grid-template-rows:auto 44px;cursor:default;gap:5px 8px; }
+html[data-storefront-design="v1"] .smart-unit-option .card-unit-art { grid-row:1; }
+html[data-storefront-design="v1"] .smart-unit-option .card-unit-price { grid-column:auto; }
+html[data-storefront-design="v1"] .smart-unit-option > :is(.cart-add-btn,.card-qty-stepper) { grid-row:2;grid-column:1/-1;justify-self:end; }
+html[data-storefront-design="v1"] .smart-unit-option > .card-qty-stepper { width:100%;grid-template-columns:44px minmax(0,1fr) 44px; }
+html[data-storefront-design="v1"] .smart-unit-option:hover { background:var(--commerce-paper);border-color:var(--commerce-line); }
+@media (max-width:767px) {
+  html[data-storefront-design="v1"] .smart-unit-option { grid-template-columns:44px minmax(0,1fr) auto;grid-template-rows:auto;gap:6px;min-height:64px; }
+  html[data-storefront-design="v1"] .smart-unit-option .card-unit-art { width:44px;height:44px;grid-row:1; }
+  html[data-storefront-design="v1"] .smart-unit-option > :is(.cart-add-btn,.card-qty-stepper) { grid-row:1;grid-column:3;justify-self:end; }
+  html[data-storefront-design="v1"] .smart-unit-option > .card-qty-stepper { width:112px; }
+}
+
 /* Same neutral scrim as the other dialogs; size the image to its available
    width, not an arbitrary tall mobile viewport. Never crop the artwork. */
 html[data-storefront-design="v1"] .pdp211-dialog::backdrop {

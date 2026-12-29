@@ -36,15 +36,13 @@ function lineUnit(product: Product, line: CartItem) {
     (!line.unitId ? product.units?.find(unit => unit.isDefault) ?? product.units?.[0] : undefined);
 }
 /** Retrieve only the showcased sale unit, never another pack of the same SKU. */
-export function stageBasketLine(product: Product, lines: readonly CartItem[]) {
-  const unit = stageUnit(product);
+export function stageBasketLine(product: Product, lines: readonly CartItem[], unit = stageUnit(product)) {
   if (!unit?.id) return undefined;
   return lines.find(line => line.qty > 0 && lineMatches(product, line) &&
     (line.unitId || lineUnit(product, line)?.id) === unit.id);
 }
 /** Same physical-stock budget as addToCart; the API still validates concurrent/group mutations. */
-export function stageBasketState(product: Product, lines: readonly CartItem[]) {
-  const unit = stageUnit(product);
+export function stageBasketState(product: Product, lines: readonly CartItem[], unit = stageUnit(product)) {
   let used = 0, quantity = 0;
   for (const line of lines) {
     if (!lineMatches(product, line)) continue;

@@ -27,7 +27,7 @@ test.beforeEach(async ({ page }) => {
 const realArtwork = 'uploads/products/sku-07156/box.webp';
 const cards = (page: Page) => page.locator('#catalog-view .product-grid .commerce-product-card');
 
-test('desktop names wrap to two lines, mobile cards keep the accessible link without reserving visual title space', async ({ page }) => {
+test('desktop names use natural one or two lines, mobile cards keep the accessible link without reserving visual title space', async ({ page }) => {
   // Only a real displayed packshot may replace the visible mobile product name.
   await page.route('**/api/products', route => route.fulfill({json:products.map(p=>({...p,imagePath:realArtwork}))}));
   await page.route('**/'+realArtwork+'*', route => route.fulfill({path:fileURLToPath(new URL('../../../api/'+realArtwork, import.meta.url))}));
@@ -46,12 +46,14 @@ test('desktop names wrap to two lines, mobile cards keep the accessible link wit
         clipPath: getComputedStyle(title).clipPath,
         titleHeight: title.getBoundingClientRect().height,
         specOffset: Math.round(card.querySelector('.commerce-units-tag')!.getBoundingClientRect().top - card.getBoundingClientRect().top),
+        row: Math.round(card.getBoundingClientRect().top),priceOffset: Math.round(card.querySelector('.price-now')!.getBoundingClientRect().top - card.getBoundingClientRect().top),
       };
     }));
     for (const item of metrics) {
       if (width >= 768) {
         expect(item.whiteSpace, `${item.name} @${width}`).toBe('normal');
-        expect(item.lines, `${item.name} @${width}`).toBe(2);
+        expect(item.lines, `${item.name} @${width}`).toBeGreaterThanOrEqual(1);
+        expect(item.lines, `${item.name} @${width}`).toBeLessThanOrEqual(2);
       } else {
         expect(item.clipPath).toBe('inset(50%)');
         expect(item.titleHeight).toBeLessThanOrEqual(1);
@@ -59,6 +61,7 @@ test('desktop names wrap to two lines, mobile cards keep the accessible link wit
     }
     // The look-alike milks keep their distinguishing words visible.
     if (width >= 768) {
+      expect(metrics.find(item => item.name === 'Snack Poca')!.lines).toBe(1);
       expect(metrics.find(item => item.name.includes('ít đường'))!.clipped).toBe(false);
       expect(metrics.find(item => item.name.includes('không đường'))!.clipped).toBe(false);
     } else {
@@ -69,7 +72,9 @@ test('desktop names wrap to two lines, mobile cards keep the accessible link wit
       await namedLink.focus();
       await expect(cards(page).first()).toHaveCSS('outline-style', 'solid');
     }
-    expect(new Set(metrics.map(item => item.specOffset)).size).toBe(1);
+    if(width>=768) {
+      for(const row of new Set(metrics.map(item=>item.row))) {const prices=metrics.filter(m=>m.row===row).map(m=>m.priceOffset);expect(Math.max(...prices)-Math.min(...prices)).toBeLessThanOrEqual(2);}
+    } else expect(new Set(metrics.map(item => item.specOffset)).size).toBe(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
 });
@@ -187,8 +192,8 @@ test('V1 catalog uses the same real unit artwork and price as detail while keepi
     await card.getByRole('button',{name:/Chọn quy cách cho/}).click();
     const picker = page.getByRole('dialog',{name:/Chọn quy cách/});
     await expect(picker).toBeVisible();
-    await expect(picker.getByRole('button',{name:/Hộp 180ml/}).locator('img')).toHaveAttribute('src', /\/box\.webp/);
-    await expect(picker.getByRole('button',{name:/Lốc 4 hộp/}).locator('img')).toHaveAttribute('src', /\/packshot\.webp/);
+    await expect(picker.locator('.card-unit-option').filter({hasText:'Hộp 180ml'}).locator('img')).toHaveAttribute('src', /\/box\.webp/);
+    await expect(picker.locator('.card-unit-option').filter({hasText:'Lốc 4 hộp'}).locator('img')).toHaveAttribute('src', /\/packshot\.webp/);
     await page.keyboard.press('Escape');
     await expect(picker).toHaveCount(0);
     await card.locator('.product-media').click();

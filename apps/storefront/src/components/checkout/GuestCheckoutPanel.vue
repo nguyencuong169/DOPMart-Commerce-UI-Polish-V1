@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { Check, MapPin, ShoppingBag, X } from '@lucide/vue';
+import { Check, ChevronRight, MapPin, ShoppingBag, X } from '@lucide/vue';
 import { formatMoney } from '../../utils/formatMoney';
 import CatalogProductArtwork from '../common/CatalogProductArtwork.vue';
 import type { CartItem } from '../../types';
@@ -19,6 +19,12 @@ const quote=ref<GuestQuote|null>(null), receipt=ref<GuestReceipt|null>(attempt.v
 const quoteBusy=ref(false), sending=ref(false), error=ref(''), quoteError=ref('');
 const statusBusy=ref(false),statusError=ref('');
 const rows= computed(()=>props.rows);
+const itemCount = computed(() => rows.value.reduce((sum,row) => sum+row.quantity,0));
+const summaryHeading = ref<HTMLElement|null>(null);
+function reviewOrderSummary() {
+  summaryHeading.value?.focus({preventScroll:true});
+  summaryHeading.value?.scrollIntoView({block:'start',behavior:'instant'});
+}
 const displayRows=computed(()=>rows.value.map(row=>{
   const verified=quote.value?.items?.find(i=>i.productId===row.productId&&i.unitId===row.unitId);
   return verified?{...row,...verified}:row;
@@ -289,7 +295,7 @@ function leaveReceipt(destination:'back'|'browse'){
       </form>
     </div>
     <aside class="guest-checkout-card guest-summary">
-      <h2>Đơn hàng <small>{{rows.reduce((n,r)=>n+r.quantity,0)}} món</small></h2>
+      <h2 :id="v1Rail ? 'guest-order-heading' : undefined" ref="summaryHeading" :tabindex="v1Rail ? -1 : undefined">Đơn hàng <small>{{itemCount}} món</small></h2>
       <ul class="guest-items"><li v-for="row in displayRows" :key="JSON.stringify([row.productId,row.unitId])"><div v-if="v1Artwork" class="transaction-product-thumb"><CatalogProductArtwork :product="{ id:row.productId,name:row.name,unit:row.unitName||'',imagePath:row.imagePath }" alt="" /></div><img v-else-if="row.image" :key="row.image" :src="row.image" alt="" width="44" height="44"><span><b>{{row.name}}</b><small>{{row.quantity}} × {{ row.unitName||'sản phẩm' }}</small></span><strong>{{formatMoney(row.unitPrice*row.quantity)}}</strong></li></ul>
       <p v-if="quoteBusy" role="status">Đang kiểm tra giá và tồn kho…</p>
       <div v-if="quote" class="guest-totals"><p><span>Tạm tính</span><b>{{formatMoney(quote.subtotal)}}</b></p><p><span>Phí giao hàng</span><b>0đ</b></p><p class="guest-grand"><span>Tổng thanh toán</span><strong>{{formatMoney(quote.total)}}</strong></p></div>
@@ -300,7 +306,11 @@ function leaveReceipt(destination:'back'|'browse'){
       </p>
       <div v-if="!partner" class="guest-confirm-rail" :class="{ 'purchase-mobile-rail': v1Rail && quote }"
         :style="v1Rail ? undefined : {display:'contents'}">
-        <p v-if="v1Rail && quote" class="guest-v1-rail-amount"><span>Tổng thanh toán</span><strong>{{formatMoney(quote.total)}}</strong></p>
+        <button v-if="v1Rail && quote" type="button" class="guest-v1-rail-amount checkout-v1-rail-review"
+          aria-controls="guest-order-heading" :aria-label="`Xem đơn • ${itemCount} sản phẩm, Tổng thanh toán: ${formatMoney(quote.total)}`" @click="reviewOrderSummary">
+          <small>Tổng thanh toán</small><strong>{{formatMoney(quote.total)}}</strong>
+          <span class="checkout-v1-rail-count" aria-hidden="true">{{itemCount}} món <ChevronRight :size="14" /></span>
+        </button>
         <button type="submit" form="guest-order-form" class="guest-primary" :disabled="!quote||!valid||quoteBusy||sending">{{sending?'Đang đặt hàng…':'Xác nhận đặt hàng'}}</button>
       </div>
       <button type="button" class="guest-secondary" @click="emit('back')">Về giỏ hàng</button>

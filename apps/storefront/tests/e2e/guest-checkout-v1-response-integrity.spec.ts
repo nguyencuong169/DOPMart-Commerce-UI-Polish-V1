@@ -110,3 +110,38 @@ for(const {version,origin} of targets)for(const width of [390,1440])test.describ
     await expect(submit(page)).toHaveCount(0);expect(s.quotes).toBe(0);expect(s.posts).toHaveLength(0);
   });
 });
+
+for(const width of [320,390]) test('V1 guest mobile review retains selected count, quoted amount and delivery guard at '+width,async({page})=>{
+  await page.setViewportSize({width,height:width===320?568:844});
+  const s=await fixture(page);
+  await enter(page,'v1',targets[0]!.origin);
+  const review=page.getByRole('button',{name:/Xem đơn • 2 sản phẩm, Tổng thanh toán: 24.000đ/});
+  await expect(review).toBeInViewport();
+  await expect(review).toContainText('2 món');
+  const reviewMoney = await review.locator('strong').boundingBox();
+  const reviewCount = await review.locator('.checkout-v1-rail-count').boundingBox();
+  expect(Math.abs(reviewMoney!.y+reviewMoney!.height/2-reviewCount!.y-reviewCount!.height/2)).toBeLessThanOrEqual(3);
+  expect(await review.locator('strong').evaluate(el=>{const range=document.createRange();range.selectNodeContents(el);return range.getClientRects().length;})).toBe(1);
+  expect((await review.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await expect(page.locator('.guest-grand')).toBeHidden();
+  await expect(submit(page)).toBeEnabled();
+  if(process.env.CHECKOUT_COMPACT_SHOTS)await page.screenshot({path:process.env.CHECKOUT_COMPACT_SHOTS+'/guest-'+width+'.png',animations:'disabled'});
+  await review.click();
+  await expect(page.locator('#guest-order-heading')).toBeFocused();
+  if(process.env.CHECKOUT_COMPACT_SHOTS)await page.screenshot({path:process.env.CHECKOUT_COMPACT_SHOTS+'/guest-review-'+width+'.png',animations:'disabled'});
+  await expect(page.locator('#guest-order-heading')).toBeInViewport();
+  const back=page.locator('.guest-summary > .guest-secondary');
+  const backRect=(await back.boundingBox())!, summaryRect=(await page.locator('.guest-summary').boundingBox())!;
+  expect(backRect.height).toBeGreaterThanOrEqual(44);expect(backRect.width).toBeLessThan(summaryRect.width-50);
+  expect(s.posts).toHaveLength(0);
+  await page.getByRole('radio',{name:/DOP giao hàng/}).check();
+  await expect(submit(page)).toBeDisabled();
+  await page.locator('#guest-name').fill('Đồng nghiệp QA');
+  await page.getByRole('radio',{name:'Tầng 14',exact:true}).check();
+  await expect(submit(page)).toBeEnabled();
+  await review.focus();
+  await review.press('Enter');
+  await expect(page.locator('#guest-order-heading')).toBeFocused();
+  expect(s.posts).toHaveLength(0);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});

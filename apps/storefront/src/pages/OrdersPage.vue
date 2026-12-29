@@ -60,6 +60,8 @@ import {
   summarizeRebuy,
   orderStatusMessage,
   compactOrderDate,
+  compactOrderReference,
+  orderReferenceSearch,
   isActiveOrder,
 } from "../utils/customerOrders";
 import { pendingCheckout, finishCheckout } from "../utils/pendingCheckout";
@@ -295,11 +297,18 @@ watch([() => rebuyOrder.value?.id, rebuyTarget], async ([id, target]) => {
     document.getElementById("rebuy-heading")?.focus();
   }
 }, { flush: "post", immediate: true });
+const revealedOrderCode = ref('');
+const displayOrderCode = (id:string) => v2 || revealedOrderCode.value === id ? id : compactOrderReference(id);
+if (!v2) watch(checkoutOwner, () => { revealedOrderCode.value = ''; });
 async function copyOrder(id: string) {
   try {
     await navigator.clipboard.writeText(id);
+    if (!v2 && revealedOrderCode.value === id) revealedOrderCode.value = '';
     actions.showToast("Đã sao chép mã đơn", "success");
   } catch {
+    // If clipboard permission is unavailable, expose the full selectable
+    // reference rather than leaving the user with only the display suffix.
+    if (!v2) revealedOrderCode.value = id;
     actions.showToast(
       "Chưa sao chép được mã đơn. Bạn có thể chọn mã để sao chép.",
       "error",
@@ -307,6 +316,7 @@ async function copyOrder(id: string) {
   }
 }
 
+const searchQuery = computed(() => v2 ? search.value.trim() : orderReferenceSearch(search.value));
 const filtered = computed(() =>
   serverPaged.value ? orderState.orders : orderState.orders
     .filter(
@@ -314,7 +324,7 @@ const filtered = computed(() =>
         matchesOrderStatus(o.statusKey, status.value) &&
         normalizeSearch(
           [o.id, o.groupOrder?.name||'', ...(o.groupOrder?.memberAllocations??[]).flatMap(m=>[m.customerName,...m.items.map(i=>i.productName)]), ...(o.combos??[]).map(c=>c.name), ...o.items.map((i) => i.nameAtSale ?? product(i.id)?.name ?? i.id)].join(" "),
-        ).includes(normalizeSearch(search.value.trim())),
+        ).includes(normalizeSearch(searchQuery.value)),
     )
     .sort((a, b) =>
       sort.value === "old"
@@ -393,7 +403,7 @@ async function trackCreated(o: Order) {
 }
 function loadCurrentPage() {
   const exact = typeof route.query.order === "string" && search.value === route.query.order && status.value === "all";
-  return loadOrders({page:page.value,limit:5,status:status.value,sort:sort.value,...(exact?{id:route.query.order as string}:{q:search.value.trim()})});
+  return loadOrders({page:page.value,limit:5,status:status.value,sort:sort.value,...(exact?{id:route.query.order as string}:{q:searchQuery.value})});
 }
 let filterTimer:ReturnType<typeof setTimeout>|undefined;
 watch([status, search, sort], () => {
@@ -666,7 +676,10 @@ onUnmounted(() => {
           </p>
           <p v-if="justCreated.groupOrder" class="customer26-group-order-tag">Đơn nhóm · {{ justCreated.groupOrder.name }}</p>
           <div class="commerce226-confirm-code">
-            <strong>#{{ justCreated.id }}</strong
+            <strong :title="v2 ? undefined : justCreated.id">
+              <template v-if="displayOrderCode(justCreated.id) !== justCreated.id"><span aria-hidden="true">#{{ displayOrderCode(justCreated.id) }}</span><span class="commerce27-sr-only">#{{ justCreated.id }}</span></template>
+              <template v-else>#{{ justCreated.id }}</template>
+            </strong
             ><button
               type="button"
               class="customer216-copy"
@@ -885,7 +898,7 @@ onUnmounted(() => {
                 <div>
                   <p class="customer26-muted"><time v-if="!v2" :datetime="o.isoDate" :title="o.dateLabel">{{ compactOrderDate(o.isoDate, o.dateLabel) }}</time><template v-else>{{ o.dateLabel }}</template></p><span v-if="o.groupOrder" class="customer26-group-order-tag">Đơn nhóm · {{ o.groupOrder.name }}</span>
                   <div class="customer216-order-code">
-                    <h2>#{{ o.id }}</h2>
+                    <h2 :title="v2 ? undefined : o.id" :aria-label="v2 ? undefined : '#' + o.id">#{{ displayOrderCode(o.id) }}</h2>
                     <button
                       type="button"
                       class="customer216-copy"

@@ -135,6 +135,16 @@ test('completed guest receipt replaces the pay-on-receipt label', async ({page})
 test('confirmation opens and focuses the exact order details', async ({page})=>{
   await signed(page);
   await page.goto(url);
+  const reference=receipt(page).locator('.commerce226-confirm-code strong');
+  await expect(reference).toHaveAttribute('title',id);
+  await expect(reference.locator('[aria-hidden="true"]')).toHaveText('#…'+id.slice(-8));
+  await expect(reference.locator('.commerce27-sr-only')).toHaveText('#'+id);
+  await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:(code:string)=>{sessionStorage.setItem('qa_order_copy',code);return Promise.resolve();}}}));
+  await receipt(page).getByRole('button',{name:'Sao chép mã đơn vừa tạo '+id,exact:true}).click();
+  expect(await page.evaluate(()=>sessionStorage.getItem('qa_order_copy'))).toBe(id);
+  await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:()=>Promise.reject(new Error('clipboard denied'))}}));
+  await receipt(page).getByRole('button',{name:'Sao chép mã đơn vừa tạo '+id,exact:true}).click();
+  await expect(reference).toHaveText('#'+id);
   const toggle=page.getByRole('button',{name:'Thu gọn chi tiết',exact:true});
   const detail=page.getByRole('region',{name:'Chi tiết đơn '+id,exact:true});
   await expect(toggle).toHaveAttribute('aria-controls','order-detail-'+id);

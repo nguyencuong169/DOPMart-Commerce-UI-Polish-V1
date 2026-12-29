@@ -1,12 +1,24 @@
 import { recordedUnitArtwork } from '../src/utils/productArtwork';
 import { describe, it, expect } from 'vitest';
-import { normalizeOrderStatus, orderProgress, planRebuy, summarizeRebuy, matchesOrderStatus, orderStatusMessage, accountRebuyCards, accountRebuyCardsFromSummary, orderRebuyItems, compactOrderDate } from '../src/utils/customerOrders';
+import { normalizeOrderStatus, orderProgress, planRebuy, summarizeRebuy, matchesOrderStatus, orderStatusMessage, accountRebuyCards, accountRebuyCardsFromSummary, orderRebuyItems, compactOrderDate, compactOrderReference, orderReferenceSearch } from '../src/utils/customerOrders';
 import type { Order } from '../src/stores/orders';
 import { PRODUCTS } from './fixtures/catalog';
 describe('customer order experience',()=>{
   it('formats a compact V1 order timestamp in the office timezone without changing the recorded moment',()=>{
     expect(compactOrderDate('2026-12-31T17:00:15Z','fallback')).toBe('00:00 01/01/2027');
     expect(compactOrderDate('invalid','timestamp unavailable')).toBe('timestamp unavailable');
+  });
+  it('uses a compact order reference only for display and accepts the displayed suffix in search',()=>{
+    const uuid='c0ef5f3d-9e4e-4663-8497-4cc8ea24a51a';
+    const cuid='cmjrrv5h800005t4bpfk3o1z2';
+    expect(compactOrderReference(uuid)).toBe('…ea24a51a');
+    expect(compactOrderReference(cuid)).toBe('…pfk3o1z2');
+    expect(compactOrderReference('history-001')).toBe('history-001');
+    expect(orderReferenceSearch('#'+compactOrderReference(uuid))).toBe('ea24a51a');
+    expect(orderReferenceSearch('...pfk3o1z2')).toBe('pfk3o1z2');
+    expect(orderReferenceSearch(uuid)).toBe(uuid);
+    expect(orderReferenceSearch('#history-001')).toBe('history-001');
+    expect(orderReferenceSearch(' Trà chanh #1 ')).toBe('Trà chanh #1');
   });
   it('normalizes server states and keeps confirmed visible',()=>{
     expect(normalizeOrderStatus('completed')).toEqual({key:'delivered',label:'Đã giao'});

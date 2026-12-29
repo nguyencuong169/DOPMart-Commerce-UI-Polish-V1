@@ -13,7 +13,7 @@ import { actions, personalCartSession } from '../runtime/storefront';
 import { useBrowseBasket } from '../composables/useBrowseBasket';
 import { hasPartnerStoresSnapshot, loadPartnerStores, refreshProducts, partnerStores, partnerStoresError, partnerStoresLoading, products } from '../stores/catalog';
 import { connected, sessionRevision } from '../services/customer';
-import type { PartnerStorePublic, Product } from '../types';
+import type { PartnerStorePublic, Product, ProductUnit } from '../types';
 import { formatMoney } from '../utils/formatMoney';
 import { normalizeSearch } from '../utils/smartSearch';
 import { homeUnitDetailLink } from '../utils/homeSaleUnit';
@@ -106,27 +106,30 @@ function dishBasket(product: Product) {
   return stageBasketState(product, basketLines.value);
 }
 
-function dishUnavailable(store: PartnerStorePublic, product: Product) {
+function selectedOffer(product: Product, unit?: ProductUnit): Product { return unit ? {...product, units: [unit]} : product; }
+function dishUnavailable(store: PartnerStorePublic, product: Product, unit?: ProductUnit) {
+  const offer = selectedOffer(product, unit);
   if (!store.isOpenNow) return store.availability === 'outside_hours' ? 'Ngoài giờ' : 'Tạm nghỉ';
   if (partnerStoresError.value) return 'Chưa xác nhận';
-  if (!stageUnit(product)?.id) return 'Chưa có quy cách';
-  if (!stageAvailable(product)) return 'Hết hàng';
+  if (!stageUnit(offer)?.id) return 'Chưa có quy cách';
+  if (!stageAvailable(offer)) return 'Hết hàng';
   if (groupBlocked.value) return 'Giỏ nhóm đã khóa';
-  if (dishBasket(product).atLimit) return 'Đã đủ';
+  if (stageBasketState(product,basketLines.value,unit).atLimit) return 'Đã đủ';
   return '';
 }
 
-async function decrementDish(product: Product) {
+async function decrementDish(product: Product, unit?: ProductUnit) {
   if (addingSku.value || groupBlocked.value) return;
-  const line = stageBasketLine(product, basketLines.value);
+  const line = stageBasketLine(product,basketLines.value,unit);
   if (!line) return;
   // Closing a booth blocks increases, not removal of an existing exact unit.
   addingSku.value = product.id;
   try { await step(line, -1); }
   finally { addingSku.value = null; }
 }
-async function quickAddDish(store: PartnerStorePublic, product: Product) {
-  if (addingSku.value || dishUnavailable(store, product)) return false;
+async function quickAddDish(store: PartnerStorePublic, product: Product, unit?: ProductUnit) {
+  if (addingSku.value || dishUnavailable(store, product, unit)) return false;
+  const offer = selectedOffer(product, unit);
   const destination = target.value;
   const wasSignedIn = connected.value;
   const session = sessionRevision(), cartSession = personalCartSession();
@@ -146,11 +149,12 @@ async function quickAddDish(store: PartnerStorePublic, product: Product) {
       return false;
     }
     const freshDish = freshStore.previewProducts.find(dish => dish.id === product.id);
-    if (!freshDish || !sameStageOffer(product, freshDish)) {
+    const freshUnit = unit ? freshDish?.units?.find(u=>u.id===unit.id) : undefined;
+    if (!freshDish || (unit && !freshUnit) || !sameStageOffer(offer, selectedOffer(freshDish, freshUnit))) {
       report('Món, giá hoặc quy cách vừa thay đổi. Xem lại kệ trước khi thêm.');
       return false;
     }
-    const reason = dishUnavailable(freshStore, freshDish);
+    const reason = dishUnavailable(freshStore, freshDish, freshUnit);
     if (reason) {
       report(reason + '. Chưa thêm món.');
       return false;
@@ -158,7 +162,8 @@ async function quickAddDish(store: PartnerStorePublic, product: Product) {
     // The existing basket action reads its product from the main catalogue.
     const catalogHasOffer = () => {
       const current = products.find(dish => dish.id === freshDish.id);
-      return current && sameStageOffer(freshDish, current) && stageAvailable(current);
+      const currentUnit = unit ? current?.units?.find(u=>u.id===unit.id) : undefined;
+      return current && (!unit || currentUnit) && sameStageOffer(selectedOffer(freshDish, freshUnit), selectedOffer(current, currentUnit)) && stageAvailable(selectedOffer(current, currentUnit));
     };
     if (!catalogHasOffer()) await refreshProducts();
     if (!active) return false;
@@ -170,7 +175,7 @@ async function quickAddDish(store: PartnerStorePublic, product: Product) {
       report('Chưa đồng bộ được giá hoặc tồn kho của món. Vui lòng thử lại.');
       return false;
     }
-    return await add(freshDish.id, 1, stageUnit(freshDish)!.id, destination);
+    return await add(freshDish.id, 1, stageUnit(selectedOffer(freshDish, freshUnit))!.id, destination);
   } finally {
     addingSku.value = null;
   }
@@ -297,7 +302,7 @@ async function quickAddDish(store: PartnerStorePublic, product: Product) {
                 <ProductCard
                   v-for="prod in visiblePreviewProducts(st)" :key="prod.id"
                   data-market-dish :product="{ ...prod, partnerStoreId: st.id, partnerStore: st }" :detail-unit="stageUnit(prod)"
-                  :purchase-guard="{ reason: dishUnavailable(st, prod), pending: addingSku !== null, busy: addingSku === prod.id, quantity: dishBasket(prod).quantity, add: () => quickAddDish(st, prod), remove: () => decrementDish(prod) }"
+                  :purchase-guard="{ reason: dishUnavailable(st, prod), pending: addingSku !== null, busy: addingSku === prod.id, quantity: dishBasket(prod).quantity, add: () => quickAddDish(st, prod), remove: () => decrementDish(prod), addUnit: (unit) => quickAddDish(st, prod, unit), removeUnit: (unit) => decrementDish(prod, unit), unitReason: (unit) => dishUnavailable(st, prod, unit) }"
                   @wish="actions.toggleWish"
                 />
               </div>

@@ -6,7 +6,7 @@ import BreadcrumbTrail from "../components/common/BreadcrumbTrail.vue";
 import EmptyState from "../components/common/EmptyState.vue";
 import PurchasePageHeader from "../components/common/PurchasePageHeader.vue";
 import DopSelect from "../components/common/DopSelect.vue";
-import { computed, ref, watch, reactive, nextTick, onUnmounted } from "vue";
+import { computed, ref, watch, reactive, nextTick, onMounted, onUnmounted } from "vue";
 import { RouterLink, useRouter } from "vue-router";
 import {
   ArrowLeft,
@@ -17,6 +17,7 @@ import {
   Clock3,
   MapPin,
   ShoppingBag,
+  ChevronRight,
   Ticket,
   LockKeyhole,
   AlertCircle,
@@ -67,6 +68,19 @@ const router = useRouter();
 const v2 = __STOREFRONT_DESIGN__ !== "v1";
 usePersonalCartRefresh();
 const v3 = __STOREFRONT_DESIGN__ === "v3";
+const summaryHeading = ref<HTMLElement|null>(null);
+// Keep the desktop/tablet amount as display-only, and make the one mobile
+// amount surface a second, non-submitting way to review the actual order.
+const compactQuery = !v2 ? window.matchMedia('(max-width: 767px)') : null;
+const compactRail = ref(compactQuery?.matches ?? false);
+const syncCompactRail = () => { compactRail.value = compactQuery?.matches ?? false; };
+onMounted(() => compactQuery?.addEventListener('change', syncCompactRail));
+onUnmounted(() => compactQuery?.removeEventListener('change', syncCompactRail));
+function reviewOrderSummary() {
+  if (!compactRail.value) return;
+  summaryHeading.value?.focus({preventScroll:true});
+  summaryHeading.value?.scrollIntoView({block:'start',behavior:'instant'});
+}
 const summaryBody = ref<HTMLElement|null>(null);
 const summaryScrollable = ref(false);
 watch(summaryBody, (element, _, cleanup) => {
@@ -1191,7 +1205,7 @@ async function submit() {
           <div class="purchase-panel-heading checkout25-heading">
             <ShoppingBag :size="23" aria-hidden="true" />
             <div>
-              <h2>Đơn hàng của bạn</h2>
+              <h2 :id="!v2 ? 'checkout-order-heading' : undefined" ref="summaryHeading" :tabindex="!v2 ? -1 : undefined">Đơn hàng của bạn</h2>
               <p :class="{ 'sr-only': v2 }">{{ selectedCount }} sản phẩm</p>
             </div>
           </div>
@@ -1394,11 +1408,15 @@ async function submit() {
               </template>
               <template v-else>Kiểm tra lại giá và ưu đãi trước khi xác nhận.</template>
             </p>
-            <div class="purchase-rail-amount">
-              <small>{{ totalLabel }}</small><strong>{{
-                formatMoney(totalAmount)
-              }}</strong>
-            </div>
+            <component :is="compactRail ? 'button' : 'div'" class="purchase-rail-amount"
+              :class="{ 'checkout-v1-rail-review': compactRail }"
+              :type="compactRail ? 'button' : undefined"
+              :aria-controls="compactRail ? 'checkout-order-heading' : undefined"
+              :aria-label="compactRail ? `Xem đơn • ${selectedCount} sản phẩm, ${totalLabel}: ${formatMoney(totalAmount)}` : undefined"
+              @click="reviewOrderSummary">
+              <small>{{ totalLabel }}</small><strong>{{ formatMoney(totalAmount) }}</strong>
+              <span v-if="compactRail" class="checkout-v1-rail-count" aria-hidden="true">{{ selectedCount }} món <ChevronRight :size="14" /></span>
+            </component>
             <button v-if="checkExistingOrder" type="button" :disabled="submitting || customer.busy.value"
               @click="reconcileCheckout(true)" class="purchase-btn purchase-btn-primary">Kiểm tra đơn hàng</button>
             <RouterLink v-else-if="stockConflict || selectedUnavailable.length" to="/cart" class="purchase-btn purchase-btn-primary">Sửa giỏ hàng</RouterLink>

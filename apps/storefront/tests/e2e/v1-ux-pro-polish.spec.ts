@@ -162,19 +162,23 @@ for (const width of [390,1440]) test('V1 market stepper edits only the showcased
   });
   await page.goto('/partner-stores?ui=v1');
   const card=page.locator('.market-v1 [data-market-dish]').first();
-  const add=card.locator('.market-card-add');
-  const stepper=card.locator('.card-qty-stepper');
-  await expect(add).toBeEnabled();
-  // The bulk line in the same SKU must not make this smallest-unit offer look selected.
-  await expect(stepper).toHaveCount(0);
+  const summary=card.locator('.card-unit-summary');
+  const picker=card.getByRole('dialog',{name:/Chọn quy cách/});
+  const row=picker.locator('.card-unit-option').filter({hasText:'Lon'});
+  const selected=row.locator('.card-qty-stepper');
+  const plus=selected.getByRole('button',{name:/Tăng số lượng/});
+  const minus=selected.getByRole('button',{name:/Giảm số lượng/});
+  // Large pack is already selected; do not show a misleading single-unit stepper.
+  await expect(summary).toHaveText('1 lốc 6');
+  await expect(card.locator('.product-bottom .card-qty-stepper')).toHaveCount(0);
+  await summary.click();
+  await expect(picker).toBeVisible();
   const readsBeforeAdd=marketReads;
-  await add.click();
-  await expect(stepper.locator('.card-qty-value')).toHaveText('1');
+  await row.getByRole('button',{name:/Thêm Lon/}).click();
+  await expect(selected.locator('output')).toHaveText('1');
   expect(marketReads).toBeGreaterThan(readsBeforeAdd);
-  const plus=stepper.getByRole('button',{name:/Tăng số lượng/});
-  const minus=stepper.getByRole('button',{name:/Giảm số lượng|Xóa/});
   await plus.click();
-  await expect(stepper.locator('.card-qty-value')).toHaveText('2');
+  await expect(selected.locator('output')).toHaveText('2');
   expect(writes).toEqual([{quantity:1,unitId:'u-1',expectedQuantity:0},{quantity:2,unitId:'u-1',expectedQuantity:1}]);
   stalePrice=true;
   await plus.click();
@@ -183,19 +187,21 @@ for (const width of [390,1440]) test('V1 market stepper edits only the showcased
   stalePrice=false;
   isOpen=false;
   await page.reload();
-  await expect(stepper.locator('.card-qty-value')).toHaveText('2');
+  await summary.click();
+  await expect(selected.locator('output')).toHaveText('2');
   await expect(plus).toBeDisabled();
   await expect(minus).toBeEnabled();
   for(const button of [plus,minus]){
     const rect=await button.boundingBox();
-    expect(rect!.height).toBeGreaterThanOrEqual(width<768?44:34);
-    expect(rect!.width).toBeGreaterThanOrEqual(width<768?44:34);
+    expect(rect!.height).toBeGreaterThanOrEqual(44);
+    expect(rect!.width).toBeGreaterThanOrEqual(44);
   }
   await minus.click();
-  await expect(stepper.locator('.card-qty-value')).toHaveText('1');
+  await expect(selected.locator('output')).toHaveText('1');
   await minus.click();
-  await expect(stepper).toHaveCount(0);
-  await expect(add).toBeDisabled();
+  await expect(selected).toHaveCount(0);
+  await expect(row.getByRole('button',{name:/Thêm Lon/})).toBeDisabled();
+  await expect(summary).toHaveText('1 lốc 6');
   expect(writes).toEqual([
     {quantity:1,unitId:'u-1',expectedQuantity:0},{quantity:2,unitId:'u-1',expectedQuantity:1},
     {quantity:1,unitId:'u-1',expectedQuantity:2},{quantity:0,unitId:'u-1',expectedQuantity:1},

@@ -104,3 +104,57 @@ test('V1 late second page cannot replace a newer cancelled-order search',async({
  await expect(page.getByRole('heading',{name:'#late-page'})).toHaveCount(0);
  await expect(page.getByRole('heading',{name:'#cancelled-target'})).toBeVisible();
 });
+
+for(const width of [320,390,1440])test(`V1 compact order reference keeps full copy, search and deep link at ${width}px`, async({page})=>{
+ const id='c0ef5f3d-9e4e-4663-8497-4cc8ea24a51a';
+ const otherId='aaabbbcc-dddd-4444-8888-ffffea24a51a';
+ const sharedSuffix='ea24a51a';
+ const rows=[id,otherId,'history-001'].map((code,i)=>({id:code,createdAt:new Date(Date.UTC(2026,11,24-i,8)).toISOString(),status:'pending',total:100000+i*1000,subtotal:100000+i*1000,payment:'cod',items:[{productId:'sku',productNameAtSale:'QA '+i,quantity:1,unitPrice:100000+i*1000}]}));
+ const queries:URLSearchParams[]=[];
+ await page.setViewportSize({width,height:width===320?568:900});
+ await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','fixture-history-refs'));
+ await page.route('**/api/**',async route=>{
+   const u=new URL(route.request().url());
+   if(u.pathname==='/api/commerce/profile')return route.fulfill({json:{id:'qa',name:'QA',email:'qa@example.test'}});
+   if(u.pathname==='/api/commerce/orders'){
+     queries.push(u.searchParams);const exact=u.searchParams.get('id'),query=u.searchParams.get('q')?.toLowerCase()??'';
+     const items=rows.filter(r=>(!exact||r.id===exact)&&(!query||r.id.toLowerCase().includes(query)));
+     return route.fulfill({json:u.searchParams.get('meta')==='1'?{items,total:items.length,counts:{all:3,pending:3,active:3},activeCount:3}:items});
+   }
+   return route.fulfill({json:[]});
+ });
+ await page.goto('/orders?ui=v1');
+ const heading=page.getByRole('heading',{name:'#'+id,exact:true});
+ await expect(heading).toHaveText('#…'+sharedSuffix);
+ await expect(heading).toHaveAttribute('title',id);
+ await expect(page.getByRole('heading',{name:'#history-001',exact:true})).toHaveText('#history-001');
+ expect(await heading.evaluate(el=>{
+   const range=document.createRange();range.selectNodeContents(el);
+   return range.getClientRects().length;
+ })).toBe(1);
+ const copy=page.getByRole('button',{name:'Sao chép mã đơn '+id,exact:true});
+ const box=await copy.boundingBox();expect(box!.width).toBeGreaterThanOrEqual(44);expect(box!.height).toBeGreaterThanOrEqual(44);
+ await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:(code:string)=>{sessionStorage.setItem('qa_order_copy',code);return Promise.resolve();}}}));
+ await copy.click();
+ expect(await page.evaluate(()=>sessionStorage.getItem('qa_order_copy'))).toBe(id);
+ await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:()=>Promise.reject(new Error('clipboard denied'))}}));
+ await copy.click();
+ await expect(heading).toHaveText('#'+id);
+ await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:(code:string)=>{sessionStorage.setItem('qa_order_copy',code);return Promise.resolve();}}}));
+ await copy.click();await expect(heading).toHaveText('#…'+sharedSuffix);
+ const search=page.getByRole('textbox',{name:'Tìm theo mã đơn hoặc sản phẩm'});
+ await search.fill('#…'+sharedSuffix);
+ await expect(page.getByRole('heading',{name:'#history-001',exact:true})).toHaveCount(0);
+ await expect(page.getByRole('heading',{name:'#'+otherId,exact:true})).toBeVisible();
+ expect(queries.some(q=>q.get('q')===sharedSuffix)).toBeTruthy();
+ await search.fill(id);
+ await expect(page.getByRole('heading',{name:'#'+otherId,exact:true})).toHaveCount(0);
+ expect(queries.some(q=>q.get('q')===id)).toBeTruthy();
+ await page.goto('/orders?ui=v1&order='+id);
+ await expect(heading).toHaveText('#…'+sharedSuffix);
+ await expect(page.getByRole('region',{name:'Chi tiết đơn '+id,exact:true})).toBeVisible();
+ expect(queries.some(q=>q.get('id')===id)).toBeTruthy();
+ await expect(page.getByRole('heading',{name:'#'+otherId,exact:true})).toHaveCount(0);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
+ if(process.env.ORDER_HISTORY_SHOTS) await page.screenshot({path:process.env.ORDER_HISTORY_SHOTS+'/order-ref-'+width+'.png',fullPage:true,animations:'disabled'});
+});

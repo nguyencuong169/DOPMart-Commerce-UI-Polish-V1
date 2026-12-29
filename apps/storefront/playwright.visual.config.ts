@@ -32,6 +32,12 @@ export default defineConfig({
         // These suites own their viewport loops and exercise the mocked
         // catalogue/basket and authoritative group read-recovery contracts.
         'v1-fresh-home.spec.ts',
+        'v1-smart-cart-control.spec.ts',
+        'cart-v1-stock-review.spec.ts',
+        'checkout-v1-workspace.spec.ts',
+        'checkout-recovery-v1.spec.ts',
+        'order-confirmation-v1.spec.ts',
+        'guest-checkout-recovery-v1.spec.ts',
         'group-cart-continue.spec.ts',
         'group-checkout-v1-workspace.spec.ts',
         'group-ready-dialog.spec.ts',
@@ -43,6 +49,7 @@ export default defineConfig({
       name: 'wallet-'+width, testMatch: 'v1-partner-voucher-wallet.spec.ts',
       use: { viewport: { width, height: width===320?568:width===390?844:900 } },
     })),
+    { name: 'order-history-v1', testMatch: 'customer-order-pagination.spec.ts', grep: /\bV1\b|\bv1:/ },
     { name: 'hero', testMatch: 'hero.spec.ts' },
   ],
   workers: 2,

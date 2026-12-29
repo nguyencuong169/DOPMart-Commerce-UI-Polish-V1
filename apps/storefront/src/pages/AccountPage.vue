@@ -65,7 +65,7 @@ import NotificationInbox from "../components/common/NotificationInbox.vue";
 import ProductCard from "../components/ProductCard.vue";
 import CatalogProductArtwork from "../components/common/CatalogProductArtwork.vue";
 import OrderTracking from "../components/common/OrderTracking.vue";
-import { accountRebuyCards, accountRebuyCardsFromSummary, isActiveOrder, compactOrderDate } from "../utils/customerOrders";
+import { accountRebuyCards, accountRebuyCardsFromSummary, isActiveOrder, compactOrderDate, compactOrderReference } from "../utils/customerOrders";
 import {
   filterWishProducts,
   planWishlistSelection,
@@ -276,8 +276,8 @@ const filteredWishes = computed(() => {
             commerce.wishlist.indexOf(b.id) - commerce.wishlist.indexOf(a.id),
         );
 });
-// V1 overview shows long generated ids by their last 8 characters (the leading ones are time-based and repeat); the full id stays in the title and on the order page.
-const orderRef = (id: string) => (v2 || id.length <= 20 ? id : `…${id.slice(-8)}`);
+// V1 overview shares the history/receipt display reference; links keep the full ID.
+const orderRef = (id: string) => v2 ? id : compactOrderReference(id);
 // V1 overview: the order being tracked has its own card, so the recent list skips it.
 const recentOrders = computed(() => {
   const trackedId = v2 ? undefined : activeOrders.value[0]?.id;

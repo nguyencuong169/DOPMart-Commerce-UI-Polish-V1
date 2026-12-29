@@ -105,9 +105,14 @@
 
 @media (max-width:899px) {
   .market-v1 .pm1-row { grid-template-columns:minmax(0,1fr); }
-  .market-v1 .pm1-stall-body { padding-block:14px 16px; }
-  .market-v1 .pm1-facts { display:flex; flex-wrap:wrap; gap:6px 16px; margin-block-end:4px; }
-  .market-v1 .pm1-visit { align-self:flex-start; }
+  .market-v1 .pm1-awning { block-size:22px;background-size:56px 12px,56px 12px,100% 10px;background-position:0 10px,0 10px,0 0; }
+  .market-v1 .pm1-stall-body { display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 8px;padding:10px 12px 12px;align-items:center; }
+  .market-v1 .pm1-status { grid-column:1/-1;justify-self:start; }
+  .market-v1 .pm1-stall h3 { grid-column:1; font-size:1.1rem; }
+  .market-v1 .pm1-tagline { grid-column:1/-1; font-size:.86rem; }
+  .market-v1 .pm1-facts { grid-column:1/-1;display:flex; flex-wrap:wrap; gap:4px 10px; margin:0; }
+  .market-v1 .pm1-visit { grid-row:2;grid-column:2;align-self:center;margin:0;min-block-size:44px;padding-inline:8px;font-size:.82rem;white-space:normal; }
+  .market-v1 .pm1-visit svg { flex:none; }
 }
 
 /* Product list narrowed to one stall: stall banner above the list. */

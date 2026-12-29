@@ -352,13 +352,14 @@ for (const width of [320,390,768,1440]) {
     expect(label.height).toBeLessThanOrEqual(24);
     await expect(seller.locator('.price-now')).toHaveText('123.456đ');
     await expect(seller.locator('.price-was')).toHaveText('150.000đ');
-    const multi=cards.filter({has:page.getByRole('button',{name:/Chọn quy cách cho TH true MILK/})});
-    const add=multi.getByRole('button',{name:/Chọn quy cách cho TH true MILK/});
-    await expect(add).toHaveAccessibleName(/3 trong giỏ/);
-    await expect(add.locator('.cart-unit-badge-count')).toHaveText('3');
+    const multi=cards.filter({has:page.locator('.card-unit-summary')});
+    const add=multi.locator('.card-unit-summary');
+    await expect(add).toHaveAccessibleName(/2 Hộp 180ml · 1 Lốc 4 hộp/);
+    await expect(add).toHaveText(/2 hộp · 1 lốc 4/);
+    await expect(multi.locator('.cart-unit-badge-count')).toHaveCount(0);
     await expect(multi.locator('.card-qty-stepper')).toHaveCount(0);
     const box=await inside(page,add);
-    expect(box.width).toBeCloseTo(44,0);expect(box.height).toBeCloseTo(44,0);
+    expect(box.width).toBeGreaterThanOrEqual(44);expect(box.height).toBeCloseTo(44,0);
     if(width<768){
       const dopCards=cards.locator('.v1-seller-chip[title="DOP Mart"]');
       for(const brand of await dopCards.all()){
@@ -376,9 +377,9 @@ for (const width of [320,390,768,1440]) {
     await add.click();
     const picker=page.getByRole('dialog',{name:/Chọn quy cách/});
     await expect(picker).toBeVisible();
-    await expect(picker.getByRole('button',{name:/Hộp 180ml/})).toContainText('Đang có 2');
-    await expect(picker.getByRole('button',{name:/Lốc 4 hộp/})).toContainText('Đang có 1');
-    await expect(picker.getByRole('button',{name:/Lốc 4 hộp/}).locator('img')).toHaveAttribute('src',/packshot\.webp/);
+    await expect(picker.getByRole('group',{name:'Số lượng Hộp 180ml trong giỏ'}).locator('output')).toHaveText('2');
+    await expect(picker.getByRole('group',{name:'Số lượng Lốc 4 hộp trong giỏ'}).locator('output')).toHaveText('1');
+    await expect(picker.locator('.card-unit-option').filter({hasText:'Lốc 4 hộp'}).locator('img')).toHaveAttribute('src',/packshot\.webp/);
     await expect(picker.locator('.card-unit-art img[data-loaded]')).toHaveCount(2);
     if(process.env.HEADER_F_SHOTS)await page.screenshot({path:testInfo.outputPath('catalog-unit-picker.png'),animations:'disabled'});
     await page.keyboard.press('Escape');
@@ -414,7 +415,7 @@ for (const width of [320,390,430]) {
     expect(Math.abs(add.y-qty!.y)).toBeLessThanOrEqual(1);
     expect(price.y+price.height).toBeLessThanOrEqual(add.y);
     const addRail=(await addCard.locator('.product-bottom').boundingBox())!;
-    expect(Math.abs(addRail.x+addRail.width-add.x-add.width)).toBeLessThanOrEqual(1);
+    expect(Math.abs(addRail.x+addRail.width/2-add.x-add.width/2)).toBeLessThanOrEqual(1);
     const plus=(await rail.locator('.card-qty-btn--plus').boundingBox())!;
     expect(Math.abs(qty!.x+qty!.width-plus.x-plus.width)).toBeLessThanOrEqual(1);
     const minus=rail.locator('.card-qty-btn').first();

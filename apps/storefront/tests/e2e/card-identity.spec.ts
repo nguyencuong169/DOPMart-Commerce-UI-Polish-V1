@@ -56,7 +56,7 @@ test('each card has one link, a distinct accessible name and one spec line', asy
       const card=cards.filter({has:page.getByRole('link',{name,exact:true})});
       await expect(card.locator('.commerce-units-tag')).toHaveText('Hộp '+size);
       await expect(card).toContainText('7.000đ');
-      await expect(card.getByRole('button',{name:'Thêm TH true MILK ít đường vào giỏ, Hộp '+size})).toHaveCount(1);
+      await expect(card.getByRole('button',{name:'Chọn quy cách cho TH true MILK ít đường, Hộp '+size})).toHaveCount(1);
       await expect(card).not.toContainText('Lốc 4 hộp');
     }
     await expect(cards.filter({has:page.getByRole('link',{name:/Kẹo dẻo Zoo Jelly/})}).locator('.commerce-units-tag')).toHaveText('Gói 100g');

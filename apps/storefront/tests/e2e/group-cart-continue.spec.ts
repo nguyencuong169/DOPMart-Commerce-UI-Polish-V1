@@ -608,3 +608,27 @@ for(const width of [320,390,430,768,1024,1440])test(`V1 group and personal cart 
   await page.locator('.cart25-group-return').click();
   await expect(group.locator('.gs-own-subtotal strong')).toHaveText('125.700đ');
 });
+
+for(const width of [320,1440])test(`V1 group smart cart edits each unit without touching personal basket at ${width}px`,async({page})=>{
+  await page.setViewportSize({width,height:900});
+  const {writes,personalWrites}=await fixture(page);
+  await page.goto('/group-order/lunch');
+  await page.getByRole('link',{name:'Tiếp tục mua sắm'}).click();
+  await expect(page.getByTestId('group-shopping-mode')).toHaveText('Đang mua cho nhóm');
+  const card=page.locator('#catalog-results .commerce-product-card').filter({hasText:'Red Bull Extra'});
+  const rail=card.locator('.product-bottom'),dialog=card.getByRole('dialog',{name:/Chọn quy cách/});
+  await rail.locator('.cart-add-btn').click();
+  const can=dialog.locator('.card-unit-option').filter({hasText:'Lon'}).first();
+  const pack=dialog.locator('.card-unit-option').filter({hasText:'Lốc 6 lon'});
+  await can.getByRole('button',{name:/Thêm Lon/}).click();
+  await expect(can.locator('output')).toHaveText('1');
+  await pack.getByRole('button',{name:/Thêm Lốc 6 lon/}).click();
+  await expect(pack.locator('output')).toHaveText('1');
+  await expect(rail.locator('.card-unit-summary')).toHaveText('1 lon · 1 lốc 6');
+  await pack.locator('.card-qty-btn').first().click();
+  await expect(pack.locator('output')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(rail.locator('output')).toHaveText('1');
+  expect(writes).toEqual([{id:'product-2',unitId:'can',quantity:1},{id:'product-2',unitId:'six',quantity:1},{id:'product-2',unitId:'six',quantity:0}]);
+  expect(personalWrites).toEqual([]);
+});
