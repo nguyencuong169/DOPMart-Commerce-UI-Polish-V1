@@ -396,3 +396,60 @@ for (const width of [320, 390, 767, 768, 1024, 1366, 1440, 1920, 2560]) {
     }
   });
 }
+
+for (const width of [320,390,430]) {
+  test('V1 F dock opens contextual menus immediately and slides to selection '+width, async ({page}) => {
+    await page.setViewportSize({width,height:844});
+    await fixture(page);
+    await page.goto('/products?ui=v1');
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    const dock=page.locator('.mobile-bnav');
+    const track=dock.locator('.bnav-active-track');
+    const deals=dock.locator('button[aria-label="Menu ưu đãi"]');
+    const account=dock.locator('button[aria-label="Menu tài khoản"]');
+    await expect(dock.getByRole('link',{name:'Sản phẩm'})).toBeVisible();
+    for(const item of await dock.locator('.bnav-item').all()){
+      await expect(item.locator('.bnav-label')).toBeHidden();
+      const rect=await inside(page,item);
+      expect(rect.width).toBeGreaterThanOrEqual(44);
+      expect(rect.height).toBeGreaterThanOrEqual(44);
+      expect(await item.getAttribute('aria-label')).toBeTruthy();
+    }
+    const initial=await track.boundingBox();
+    await deals.click();
+    const dealDialog=page.getByRole('dialog',{name:'Ưu đãi',exact:true});
+    await expect(dealDialog).toBeVisible();
+    await expect(page).toHaveURL(/\/products/);
+    await expect(deals).toHaveAttribute('aria-expanded','true');
+    await expect(deals).toHaveClass(/bnav-item--selected/);
+    await expect.poll(async()=>Math.abs((await track.boundingBox())!.x+(await track.boundingBox())!.width/2-(await deals.boundingBox())!.x-(await deals.boundingBox())!.width/2)).toBeLessThan(2);
+    expect((await track.boundingBox())!.x).toBeGreaterThan(initial!.x);
+    const sheet=await inside(page,dealDialog);
+    expect(sheet.y+sheet.height).toBeLessThanOrEqual((await dock.boundingBox())!.y+1);
+    await page.keyboard.press('Escape');
+    await expect(dealDialog).toBeHidden();
+    await expect(deals).toBeFocused();
+    await expect(dock.getByRole('link',{name:'Sản phẩm'})).toHaveClass(/bnav-item--selected/);
+    await account.click();
+    const accountDialog=page.getByRole('dialog',{name:'Menu tài khoản'});
+    await expect(accountDialog).toBeVisible();
+    await expect(page).toHaveURL(/\/products/);
+    await expect(account).toHaveClass(/bnav-item--selected/);
+    await expect(accountDialog.getByRole('link',{name:'Đơn hàng',exact:true})).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(accountDialog).toBeHidden();
+    await deals.click();
+    await dealDialog.getByRole('link',{name:'Voucher DOP Mart',exact:true}).click();
+    await expect(page).toHaveURL(/\/deals.*#deals-vouchers$/);
+    await expect(dealDialog).toBeHidden();
+    await expect(deals).toHaveClass(/bnav-item--selected/);
+    await page.emulateMedia({reducedMotion:'reduce'});
+    await expect(track).toHaveCSS('transition-duration','0s');
+    await account.click();
+    await expect(accountDialog).toBeVisible();
+    await accountDialog.getByRole('link',{name:'Đơn hàng',exact:true}).click();
+    await expect(page).toHaveURL(/\/orders/);
+    await expect(accountDialog).toBeHidden();
+    await expect(page.locator('#mobile-account-menu')).toHaveCount(1);
+  });
+}

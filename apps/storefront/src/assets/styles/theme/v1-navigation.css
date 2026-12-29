@@ -1,0 +1,277 @@
+/* V1 F: one state vocabulary across header, popovers and the mobile dock. */
+html[data-storefront-design="v1"] {
+  --v1-nav-accent: var(--commerce-action-hover);
+  --v1-nav-selected-paper: var(--commerce-canvas);
+  --v1-nav-selected-ink: var(--v1-nav-accent);
+}
+
+/* Preserve the campaign stage; hover/open and active remain distinct. */
+html[data-storefront-design="v1"] .storefront-layout .commerce-header {
+  --saas-header-active: var(--commerce-neutral);
+  --saas-header-active-ink: var(--v1-nav-accent);
+}
+html[data-storefront-design="v1"] .storefront-layout[data-header-mode="campaign"] .commerce-header {
+  --saas-header-active: color-mix(in srgb, var(--commerce-paper) 16%, transparent);
+  --saas-header-active-ink: var(--commerce-paper);
+}
+html[data-storefront-design="v1"] .storefront-layout .commerce-header :is(.commerce-primary-nav > a,.saas-community-button) {
+  border-radius: 999px;
+  transition: background-color var(--motion-base) var(--ease-out), color var(--motion-base) var(--ease-out);
+}
+html[data-storefront-design="v1"] .storefront-layout .commerce-header :is(.commerce-primary-nav > a,.saas-community-button):hover {
+  background: var(--saas-header-active);
+  color: var(--saas-header-active-ink);
+}
+html[data-storefront-design="v1"] .storefront-layout .commerce-header :is(.commerce-primary-nav > a[aria-current="page"],.saas-community-button[data-active]) {
+  background: var(--v1-nav-accent);
+  color: var(--commerce-paper);
+  border-color: transparent;
+}
+html[data-storefront-design="v1"] .storefront-layout[data-header-mode="campaign"] .commerce-header :is(.commerce-primary-nav > a[aria-current="page"],.saas-community-button[data-active]) {
+  background: var(--v1-nav-selected-paper);
+  color: var(--campaign-masthead-ink, var(--v1-nav-accent));
+  border-color: transparent;
+}
+html[data-storefront-design="v1"] .commerce-header .saas-community-button[aria-expanded="true"]:not([data-active]) {
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+/* Header controls share the same quiet hover and explicit opened treatment. */
+html[data-storefront-design="v1"] .storefront-layout[data-header-mode="standard"] .commerce-header :is(.mobile-menu-btn,.mobile-search-toggle,.commerce-notification-trigger):hover {
+  background: var(--commerce-neutral);
+  color: var(--v1-nav-accent);
+}
+html[data-storefront-design="v1"] .storefront-layout[data-header-mode="standard"] .commerce-header :is(.mobile-menu-btn,.mobile-search-toggle,.commerce-notification-trigger)[aria-expanded="true"] {
+  background: var(--commerce-canvas);
+  color: var(--v1-nav-accent);
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+html[data-storefront-design="v1"] .storefront-layout[data-header-mode="campaign"] .commerce-header :is(.mobile-menu-btn,.mobile-search-toggle,.commerce-notification-trigger)[aria-expanded="true"] {
+  background: var(--v1-nav-selected-paper);
+  color: var(--campaign-masthead-ink, var(--v1-nav-accent));
+}
+html[data-storefront-design="v1"] .storefront-layout .site-header.saas-header .header-actions #hdr-account-btn[data-active] {
+  background: var(--v1-nav-accent) !important;
+  color: var(--commerce-paper);
+}
+html[data-storefront-design="v1"] .storefront-layout .site-header.saas-header .header-actions #hdr-account-btn[data-active] :is(.commerce-account-icon,.commerce-account-label) { color: inherit; }
+html[data-storefront-design="v1"] .storefront-layout[data-header-mode="campaign"] .site-header.saas-header .header-actions #hdr-account-btn[data-active] {
+  background: var(--v1-nav-selected-paper) !important;
+  color: var(--campaign-masthead-ink, var(--v1-nav-accent));
+}
+html[data-storefront-design="v1"] .site-header.saas-header.commerce-header .saas-links,
+html[data-storefront-design="v1"] .commerce-header .commerce-suggestions.v1-awning-popup {
+  background: var(--commerce-paper);
+  color: var(--commerce-ink);
+  border: 1px solid var(--commerce-line);
+  border-radius: var(--commerce-panel-radius);
+  box-shadow: var(--commerce-panel-shadow);
+}
+html[data-storefront-design="v1"] .site-header.saas-header.commerce-header .saas-links > a {
+  min-height: 44px;
+  border-radius: var(--commerce-control-radius);
+  color: var(--commerce-ink) !important;
+  transition: background-color var(--motion-base) var(--ease-out), color var(--motion-base) var(--ease-out);
+}
+html[data-storefront-design="v1"] .site-header.saas-header.commerce-header .saas-links > a:hover:not([aria-current="page"]) {
+  background: var(--commerce-neutral) !important;
+}
+html[data-storefront-design="v1"] .site-header.saas-header.commerce-header .saas-links > a[aria-current="page"] {
+  background: var(--v1-nav-accent) !important;
+  color: var(--commerce-paper) !important;
+}
+html[data-storefront-design="v1"] .saas-community .saas-link-copy small { display: none; }
+html[data-storefront-design="v1"] .saas-links .saas-link-icon {
+  background: var(--commerce-neutral);
+  color: var(--v1-nav-accent);
+}
+html[data-storefront-design="v1"] .saas-links > a[aria-current="page"] :is(svg,.saas-link-icon) { color: inherit; }
+html[data-storefront-design="v1"] .saas-links > a[aria-current="page"] .saas-link-icon {
+  background: color-mix(in srgb,var(--commerce-paper) 18%,transparent);
+}
+html[data-storefront-design="v1"] .commerce-suggestions.v1-awning-popup button:not(.v1-search-quick-add):hover {
+  background: var(--commerce-neutral);
+  color: var(--commerce-ink);
+}
+html[data-storefront-design="v1"] .commerce-suggestions.v1-awning-popup :is(.v1-recent-chip,.v1-shelf-tile) {
+  background: var(--commerce-canvas);
+  color: var(--commerce-ink);
+}
+html[data-storefront-design="v1"] .commerce-suggestions.v1-awning-popup button.v1-search-quick-add:not(:disabled):not(.is-added) {
+  background: var(--v1-nav-accent);
+  color: var(--commerce-paper);
+}
+html[data-storefront-design="v1"] .mobile-drawer .drawer-link:hover:not([aria-current="page"]) { background: var(--commerce-neutral); }
+html[data-storefront-design="v1"] .mobile-drawer .drawer-link[aria-current="page"] {
+  background: var(--v1-nav-accent);
+  color: var(--commerce-paper);
+}
+html[data-storefront-design="v1"] .mobile-drawer .drawer-link[aria-current="page"] svg { color: inherit; }
+
+@keyframes v1-nav-popup-enter {
+  from { opacity: 0; translate: 0 -6px; }
+  to { opacity: 1; translate: 0 0; }
+}
+html[data-storefront-design="v1"] .site-header .saas-links:not([style*="display: none"]),
+html[data-storefront-design="v1"] .commerce-header .commerce-suggestions.v1-awning-popup {
+  animation: v1-nav-popup-enter var(--motion-normal) var(--ease-out) both;
+}
+
+@media (max-width: 767px) {
+  html[data-storefront-design="v1"] .storefront-layout .mobile-bnav {
+    --bnav-cols: 4;
+    --bnav-gap: 4px;
+    --bnav-inset: 6px;
+    padding-inline: var(--bnav-inset);
+    gap: var(--bnav-gap);
+    background: var(--v1-nav-accent);
+    border-top: 0;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+  html[data-storefront-design="v1"] .storefront-layout .mobile-bnav.mobile-bnav--group-active {
+    --bnav-cols: 5;
+    padding-inline: var(--bnav-inset);
+    gap: var(--bnav-gap);
+  }
+  html[data-storefront-design="v1"] .mobile-bnav .bnav-active-track {
+    position: absolute;
+    inset: 4px auto auto var(--bnav-inset);
+    width: calc((100% - 2 * var(--bnav-inset) - (var(--bnav-cols) - 1) * var(--bnav-gap)) / var(--bnav-cols));
+    height: 48px;
+    display: grid;
+    place-items: center;
+    z-index: 1;
+    pointer-events: none;
+    transform: translateX(calc(var(--bnav-index) * (100% + var(--bnav-gap))));
+    transition: transform var(--motion-normal) var(--ease-out), opacity var(--motion-base) var(--ease-out);
+  }
+  html[data-storefront-design="v1"] .mobile-bnav .bnav-active-track.is-hidden { opacity: 0; }
+  html[data-storefront-design="v1"] .mobile-bnav .bnav-active-track > span {
+    width: min(52px, 100%);
+    height: 42px;
+    border-radius: 999px;
+    background: var(--v1-nav-selected-paper);
+  }
+  html[data-storefront-design="v1"] .mobile-bnav .bnav-item {
+    color: var(--commerce-paper);
+    background: transparent;
+    min-height: 44px;
+    min-width: 44px;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+    border-radius: 999px;
+    transition: color var(--motion-base) var(--ease-out);
+  }
+  html[data-storefront-design="v1"] .mobile-bnav .bnav-item:is(.active,:hover,:active) {
+    color: var(--commerce-paper);
+    background: transparent;
+    transform: none;
+  }
+  html[data-storefront-design="v1"] .mobile-bnav .bnav-item.bnav-item--selected {
+    color: var(--v1-nav-selected-ink);
+    background: transparent;
+  }
+  html[data-storefront-design="v1"] .mobile-bnav .bnav-item .bnav-icon-wrap {
+    width: 44px;
+    height: 42px;
+    color: inherit;
+    background: transparent !important;
+  }
+  html[data-storefront-design="v1"] .mobile-bnav .bnav-item :is(.bnav-label,.bnav-account-chevron) { display: none; }
+  html[data-storefront-design="v1"] .mobile-bnav .bnav-item:focus-visible {
+    outline: 2px solid var(--commerce-paper);
+    outline-offset: -2px;
+  }
+  html[data-storefront-design="v1"] .mobile-bnav .bnav-item :is(.bnav-badge,.bnav-account-check) {
+    background: var(--v1-nav-selected-paper);
+    color: var(--v1-nav-accent);
+    border-color: var(--v1-nav-accent);
+  }
+  html[data-storefront-design="v1"] .mobile-bnav .bnav-item .bnav-badge { top: 0; right: 0; }
+  html[data-storefront-design="v1"] .mobile-bnav .bnav-item .bnav-account-check { right: 1px; bottom: 2px; }
+  html[data-storefront-design="v1"] .mobile-bnav .bnav-item--selected :is(.bnav-badge,.bnav-account-check) {
+    background: var(--v1-nav-accent);
+    color: var(--commerce-paper);
+    border-color: var(--v1-nav-selected-paper);
+  }
+  /* Native dialog retains keyboard/focus/Escape; dock stays below. */
+  html[data-storefront-design="v1"] :is(dialog#mobile-account-menu,dialog#mobile-deals-menu) {
+    position: fixed;
+    inset: auto 8px calc(64px + env(safe-area-inset-bottom,0px));
+    margin: 0;
+    width: auto;
+    max-width: none;
+    inline-size: auto;
+    max-inline-size: none;
+    max-block-size: min(680px, calc(100dvh - 80px - env(safe-area-inset-bottom,0px)));
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 8px;
+    border: 1px solid var(--commerce-line);
+    border-radius: var(--commerce-panel-radius);
+    background: var(--commerce-paper);
+    color: var(--commerce-ink);
+    box-shadow: var(--commerce-panel-shadow);
+  }
+  html[data-storefront-design="v1"] :is(dialog#mobile-account-menu,dialog#mobile-deals-menu):not([open]) { display: none; }
+  html[data-storefront-design="v1"] :is(dialog#mobile-account-menu,dialog#mobile-deals-menu)[open] {
+    display: block;
+    animation: v1-nav-sheet-enter var(--motion-normal) var(--ease-out) both;
+  }
+  @keyframes v1-nav-sheet-enter {
+    from { opacity: 0; translate: 0 8px; }
+    to { opacity: 1; translate: 0 0; }
+  }
+  html[data-storefront-design="v1"] :is(dialog#mobile-account-menu,dialog#mobile-deals-menu)::backdrop {
+    background: color-mix(in srgb,var(--commerce-ink) 30%,transparent);
+  }
+  html[data-storefront-design="v1"] :is(dialog#mobile-account-menu,dialog#mobile-deals-menu) .customer26-nav {
+    display: grid;
+    grid-template-columns: minmax(0,1fr);
+    gap: 4px;
+    padding: 0;
+    margin: 0;
+    overflow: visible;
+    mask-image: none;
+  }
+  html[data-storefront-design="v1"] :is(dialog#mobile-account-menu,dialog#mobile-deals-menu) .customer26-nav > p {
+    margin: 8px 8px 2px;
+    color: var(--commerce-muted);
+  }
+  html[data-storefront-design="v1"] :is(dialog#mobile-account-menu,dialog#mobile-deals-menu) .customer26-nav > a {
+    display: grid;
+    grid-template-columns: 22px minmax(0,1fr) 16px;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    height: auto;
+    padding: 6px 10px;
+    border: 1px solid transparent;
+    border-radius: var(--commerce-control-radius);
+    background: var(--commerce-paper);
+    color: var(--commerce-ink);
+    white-space: normal;
+    line-height: 1.35;
+    text-decoration: none;
+    box-shadow: none;
+  }
+  html[data-storefront-design="v1"] :is(dialog#mobile-account-menu,dialog#mobile-deals-menu) .customer26-nav > a svg { color: var(--v1-nav-accent); }
+  html[data-storefront-design="v1"] :is(dialog#mobile-account-menu,dialog#mobile-deals-menu) .customer26-nav > a:hover:not([aria-current="page"]) { background: var(--commerce-neutral); }
+  html[data-storefront-design="v1"] :is(dialog#mobile-account-menu,dialog#mobile-deals-menu) .customer26-nav > a[aria-current="page"] {
+    background: var(--v1-nav-accent);
+    color: var(--commerce-paper);
+    border-color: transparent;
+  }
+  html[data-storefront-design="v1"] :is(dialog#mobile-account-menu,dialog#mobile-deals-menu) .customer26-nav > a[aria-current="page"] svg { color: inherit; }
+  html[data-storefront-design="v1"] :is(dialog#mobile-account-menu,dialog#mobile-deals-menu) .account-sheet-head button {
+    background: var(--commerce-neutral);
+    color: var(--commerce-ink);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-storefront-design="v1"] :is(.mobile-bnav .bnav-item,.bnav-active-track,.saas-links,.commerce-primary-nav > a,.saas-community-button,.commerce-suggestions.v1-awning-popup,dialog#mobile-account-menu,dialog#mobile-deals-menu) {
+    animation: none !important;
+    transition: none !important;
+  }
+}

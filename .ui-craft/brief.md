@@ -365,3 +365,12 @@ Before marking work complete:
 - V1 phiên đăng nhập và realtime: 401 chỉ cho phiên không hợp lệ hoặc hết hạn, 403 cho thiếu quyền nhóm. Khi phiên bị thu hồi, bỏ ngay trang/draft riêng tư và yêu cầu đăng nhập lại trên tuyến cần xác thực. Không đăng xuất vì mất quyền nhóm. Dùng cùng kênh PostgreSQL LISTEN/NOTIFY hiện có để phát tín hiệu theo tài khoản/phòng; chỉ đọc snapshot đã xác thực, gộp lần đọc khi đang ghi, không tăng polling hay thay đổi CSS. Tùy chọn nhận tin đối soát bằng GET khi mất phản hồi; không tự gửi lại PATCH. Lưu/bỏ voucher DOP và GHLK, giỏ cá nhân và thay đổi nhóm phải đồng bộ qua thiết bị/tiến trình API, vẫn giữ nguyên CAS, quote và nghiệp vụ chống trùng.
 
 - V1 giao dịch đa thiết bị: PostgreSQL giữ advisory lock cấp transaction trong lúc checkout nhóm; node khác đọc cùng khóa, không cho hủy hoặc mở lại vì thiếu hàng cho tới khi khóa tự giải phóng. Khi triển khai, dừng toàn bộ API phiên bản cũ có quyền ghi đơn trước khi khởi động API mới; không chạy lẫn hai giao thức khóa. Hồ sơ và địa chỉ gửi snapshot từng trường đã xem; API chỉ ghi trường thực sự thay đổi, trả 409 nếu cùng trường đã đổi, giữ bản nháp và hiện giá trị hiện tại để người dùng quyết định. Xóa địa chỉ đã thay đổi cũng yêu cầu xem lại. Yêu thích và đổi link Gift phát tín hiệu theo tài khoản trên SSE hiện có, không thêm polling hay tạo thông báo giả; chỉ chia sẻ link Gift mới sau khi đối soát.
+
+
+### Approved V1 navigation — F (2026-12-29)
+
+- V1 mobile dock: icon-only, equal hit targets (at least 44px), existing 56px + safe area footprint; accessible labels remain in the DOM. This supersedes the visible mobile dock label requirement.
+- Red dock, cream sliding indicator, red selected icon and white default icon. Use existing semantic commerce tokens, never a new pink surface.
+- Deals and signed-in account open their contextual menu on the first tap from any eligible V1 mobile page, without changing route until a destination is chosen. Guests retain the sign-in link. Native modal focus, Escape, backdrop dismissal, actual route and voucher destinations are preserved.
+- Mobile account/deals, desktop community/account and search share rounded paper surfaces, neutral hover, red selected state, and consistent icon/label hierarchy. Campaign masthead retains its own background and uses a cream active state.
+- Shared indicator: motion-normal / ease-out; popup entrance: motion-normal / ease-out. Respect reduced-motion. No changes to V2, V3, V43 navigation.

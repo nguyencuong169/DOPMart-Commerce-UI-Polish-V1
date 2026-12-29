@@ -56,3 +56,6 @@
 
 /* V1 task-card and functional typography contract. */
 @import "./theme/v1-visual-system.css";
+
+/* Approved V1 navigation F: shared states and icon-only sliding dock. */
+@import "./theme/v1-navigation.css";
