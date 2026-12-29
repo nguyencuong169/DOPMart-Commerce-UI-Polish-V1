@@ -26,7 +26,7 @@
 .acct-greeting h1 {
   margin: 0;
   color: var(--commerce-paper);
-  font: 750 var(--commerce-title-size)/1.25 var(--font-heading);
+  font: 700 var(--commerce-title-size)/1.2 var(--font-heading);
   letter-spacing: -.03em;
   overflow-wrap: anywhere;
 }
@@ -82,6 +82,10 @@
 
 .acct-logout:disabled {
   opacity: .6;
+  cursor: not-allowed;
+}
+
+.acct-logout[aria-busy="true"] {
   cursor: wait;
 }
 
@@ -205,7 +209,7 @@
 .acct-active h2,
 .acct-reorder h2 {
   margin: 0;
-  font: 750 18px/1.3 var(--font-heading);
+  font: 700 var(--commerce-panel-heading-size)/1.3 var(--font-heading);
   letter-spacing: -.02em;
 }
 
@@ -232,13 +236,22 @@
 .acct-active-links {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 var(--space-5);
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
 }
 
 .acct-active-links .purchase-text-link {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
+}
+.acct-active-amount {
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+.acct-active-amount strong {
+  display: block;
+  font: 750 var(--commerce-panel-heading-size)/1.2 var(--font-body);
 }
 
 .acct-reorder {
@@ -313,6 +326,8 @@
   .acct-focus {
     grid-template-columns: minmax(0, 1fr);
   }
+  .acct-active h2, .acct-reorder h2 { font-size: 18px; }
+  .acct-active-amount strong { font-size: 20px; }
   .acct-focus.is-single .acct-reorder {
     grid-template-columns: 44px minmax(0, 1fr);
     align-items: start;

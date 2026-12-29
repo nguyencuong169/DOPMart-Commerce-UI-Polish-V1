@@ -47,7 +47,7 @@ function revealTab(event: FocusEvent) {
       </div>
       <h1 v-else-if="!inDrawer" class="seller-mast-empty-title">Gian hàng của tôi</h1>
       <div class="seller-mast-actions">
-        <span v-if="name" class="seller-mast-status" :data-active="status === 'ACTIVE' && !paused">
+        <span v-if="name" class="seller-mast-status" :data-active="status === 'ACTIVE' && !paused" :data-status="v1Polish?(paused?'PAUSED':status):undefined">
           <span aria-hidden="true" />{{ label }}
         </span>
         <button type="button" class="seller-rules-link seller-use-button" aria-haspopup="dialog" :aria-label="v1Polish ? 'Nội quy gian hàng' : undefined" @click="emit('rules')">

@@ -4,13 +4,14 @@
    Use one boundary per workspace, rather than nesting a card around every div. */
 html[data-storefront-design="v1"] {
   --v1-task-inset: var(--space-4);
+  --v1-subheading-size: var(--space-4);
   --v1-task-gap: var(--space-3);
   --v1-task-border: var(--commerce-line);
   --v1-task-radius: var(--commerce-panel-radius);
   --v1-task-paper: var(--commerce-paper);
 }
 @media (max-width: 767px) {
-  html[data-storefront-design="v1"] { --v1-task-inset: var(--space-3); }
+  html[data-storefront-design="v1"] { --v1-task-inset: var(--space-3); --v1-subheading-size: var(--commerce-body-size); }
 }
 
 /* Page and panel headings with functional, not campaign, hierarchy. The
@@ -34,8 +35,7 @@ html[data-storefront-design="v1"] :is(
   #prepaid-view[data-prepaid-design="v1"] .prepaid-panel h2,
   #prepaid-view[data-prepaid-design="v1"] .prepaid-v1-sheet-head h2,
   .cf-page .cf .cf-rail h2,
-  .cf-page .cf .cf-form h2,
-  .market-v1 .pm1-stall h3
+  .cf-page .cf .cf-form h2
 ) {
   font: var(--commerce-panel-title-font);
   letter-spacing: -.02em;
@@ -46,8 +46,7 @@ html[data-storefront-design="v1"] :is(
   .seller-page .seller-console .seller-profile-card-head h3,
   .seller-page .seller-console .seller-panel h3,
   .seller-page .seller-console .seller-editor h3,
-  #prepaid-view[data-prepaid-design="v1"] .prepaid-panel h3,
-  .checkout-v1 .checkout-v1-voucher-title
+  #prepaid-view[data-prepaid-design="v1"] .prepaid-panel h3
 ) {
   font-family: var(--font-heading);
   font-weight: 700;
@@ -55,7 +54,7 @@ html[data-storefront-design="v1"] :is(
   overflow-wrap: anywhere;
 }
 html[data-storefront-design="v1"] .cf-page .cf .cf-post h3 {
-  font: 700 var(--commerce-section-size)/1.3 var(--cf-serif);
+  font: 700 var(--v1-subheading-size)/1.35 var(--cf-serif);
   letter-spacing: -.015em;
 }
 html[data-storefront-design="v1"] .cf-page .cf :is(h1,h2,h3):not(.cf-post h3) { font-family: var(--font-heading); }

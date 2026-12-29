@@ -84,7 +84,13 @@ const query = ref('');
 const boardSearch = ref<HTMLInputElement | InstanceType<typeof DopSearchField> | null>(null);
 const PAGE = 8;
 const visible = ref(PAGE);
+type BoardFeedback = 'neutral' | 'success' | 'warning' | 'danger' | 'info' | 'recovery';
 const notice = ref('');
+const noticeFeedback = ref<BoardFeedback>('neutral');
+function setNotice(message: string, feedback: BoardFeedback = 'neutral') {
+  notice.value = message;
+  noticeFeedback.value = feedback;
+}
 const busyId = ref('');
 const busyAction=ref<'finish'|'renew'|'delete'|'report'|''>('');
 const now = ref(Date.now());
@@ -93,6 +99,11 @@ const formOpen = ref(false);
 const editing = ref<Classified | null>(null);
 const draft = reactive<ClassifiedDraft>({ type: 'Chia sẻ', title: '', body: '', contact: '', detail: '' });
 const formError = ref('');
+const formFeedback = ref<BoardFeedback>('danger');
+function setFormError(message: string, feedback: BoardFeedback = 'danger') {
+  formError.value = message;
+  formFeedback.value = feedback;
+}
 const editConflict = ref(false);
 const latestEdit = ref<Classified | null>(null);
 const loadingLatest = ref(false);
@@ -508,12 +519,12 @@ const loginTarget = computed(() => ({ name: 'login', query: { redirect: route.fu
 
 function fail(error: unknown, fallback: string) {
   const status = (error as { status?: number })?.status;
-  if (status === 429) notice.value = 'Bạn thao tác hơi nhiều. Đợi một chút rồi thử lại.';
+  if (status === 429) setNotice('Bạn thao tác hơi nhiều. Đợi một chút rồi thử lại.', 'warning');
   else if (status === 409 || status === 404) {
-    notice.value = 'Tin vừa thay đổi ở nơi khác. Đã tải lại bảng tin, hãy thử lại.';
+    setNotice('Tin vừa thay đổi ở nơi khác. Đã tải lại bảng tin, hãy thử lại.', 'warning');
     void load(false);
-  } else if (status === 401) notice.value = 'Phiên đăng nhập đã hết hạn.';
-  else notice.value = fallback;
+  } else if (status === 401) setNotice('Phiên đăng nhập đã hết hạn.', 'danger');
+  else setNotice(fallback, 'danger');
 }
 
 // Writing is never lost by accident (V1 and V3): a new post is kept as a draft while typing, and an edit asks before it is dropped.
@@ -568,7 +579,7 @@ function startOver() {
     offerPendingDraft.value = false;
     if (v1Board) fieldValidation.reset();
     Object.assign(draft, pending.draft);
-    formError.value = 'Đã khôi phục nội dung lần gửi trước. Bấm Đăng bài để kiểm tra kết quả.';
+    setFormError('Đã khôi phục nội dung lần gửi trước. Bấm Đăng bài để kiểm tra kết quả.', 'info');
     return;
   }
   dropDraft(draftOwner());
@@ -583,7 +594,7 @@ function cancelForm() {
   if (redesignedBoard && editing.value && editTouched()) { discarding.value = true; return; }
   const kept = redesignedBoard && !editing.value && draftHasText(draft), hadPhotos = shots.value.length > 0;
   closeForm();
-  if (kept) notice.value = hadPhotos ? 'Đã lưu nháp, trừ ảnh. Bấm Đăng bài để viết tiếp.' : 'Đã lưu nháp. Bấm Đăng bài để viết tiếp.';
+  if (kept) setNotice(hadPhotos ? 'Đã lưu nháp, trừ ảnh. Bấm Đăng bài để viết tiếp.' : 'Đã lưu nháp. Bấm Đăng bài để viết tiếp.');
 }
 
 function openForm(post?: Classified) {
@@ -607,7 +618,7 @@ function openForm(post?: Classified) {
     ? { type: post.type, title: post.title, body: post.body, contact: post.contact === CONTACT_FALLBACK ? '' : post.contact, detail: post.detail ?? '' }
     : saved?.draft ?? (v1Board ? readPendingCreate(draftOwner())?.draft : undefined) ?? { type: fallbackType, title: '', body: '', contact: '', detail: '' });
   if (saved) restoredAt.value = new Date(saved.savedAt).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
-  formError.value = '';
+  setFormError('');
   offerPendingDraft.value = false;
   formSubmitted.value = false;
   if (v1Board) fieldValidation.reset();
@@ -626,7 +637,7 @@ function closeForm() {
   editing.value = null;
   editConflict.value = false;
   latestEdit.value = null;
-  formError.value = '';
+  setFormError('');
   offerPendingDraft.value = false;
   formSubmitted.value = false;
   if (v1Board) fieldValidation.reset();
@@ -641,18 +652,18 @@ async function loadLatestEdit() {
   const current = editing.value;
   if (!current || loadingLatest.value) return;
   loadingLatest.value = true;
-  formError.value = '';
+  setFormError('');
   try {
     const latest = await classifiedsApi.detail(current.id);
     if (editing.value !== current) return;
     if (!latest.own || classifiedState(latest) !== 'active') {
-      formError.value = 'Bài không còn mở để sửa. Bản nháp vẫn ở đây.';
+      setFormError('Bài không còn mở để sửa. Bản nháp vẫn ở đây.');
       return;
     }
     latestEdit.value = latest;
     void nextTick(() => conflictArea.value?.focus());
   } catch {
-    if (editing.value === current) formError.value = 'Chưa tải được bản mới. Bản nháp vẫn ở đây.';
+    if (editing.value === current) setFormError('Chưa tải được bản mới. Bản nháp vẫn ở đây.');
   } finally {
     loadingLatest.value = false;
   }
@@ -665,7 +676,7 @@ function continueWithDraft() {
   removedImages.value = removedImages.value.filter(id => keptImages.value.some(image => image.id === id));
   editConflict.value = false;
   latestEdit.value = null;
-  formError.value = '';
+  setFormError('');
   void nextTick(() => titleInput.value?.focus());
 }
 const draftFromPost = (post: Classified): ClassifiedDraft => ({ type: post.type, title: post.title, body: post.body, contact: post.contact, detail: post.detail ?? '' });
@@ -682,7 +693,7 @@ async function createV1(owner: string, intent: ClassifiedDraft, current: () => b
     if (state.removed) {
       clearPendingCreate(owner, pending!.requestId);
       requestId = newClassifiedRequestId();
-      formError.value = 'Lần đăng trước đã được xử lý nhưng bài không còn hiển thị. Bấm Đăng bài nếu muốn tạo bài mới.';
+      setFormError('Lần đăng trước đã được xử lý nhưng bài không còn hiển thị. Bấm Đăng bài nếu muốn tạo bài mới.', 'warning');
       return null;
     }
     if (state.post) {
@@ -691,7 +702,7 @@ async function createV1(owner: string, intent: ClassifiedDraft, current: () => b
       clearPendingCreate(owner, pending!.requestId);
       requestId = newClassifiedRequestId();
       if (!sameDraft(intent, pending!.draft)) {
-        formError.value = 'Nội dung lần gửi trước đã được đăng. Bấm Đăng bài lần nữa nếu muốn đăng nội dung mới.';
+        setFormError('Nội dung lần gửi trước đã được đăng. Bấm Đăng bài lần nữa nếu muốn đăng nội dung mới.', 'warning');
         return null;
       }
       if (!sameDraft(draftFromPost(state.post), pending!.draft)) {
@@ -699,7 +710,7 @@ async function createV1(owner: string, intent: ClassifiedDraft, current: () => b
         keptImages.value = [...state.post.images];
         editConflict.value = true;
         latestEdit.value = state.post;
-        formError.value = 'Bài đã được đăng nhưng nội dung đã thay đổi. Kiểm tra trước khi lưu tiếp.';
+        setFormError('Bài đã được đăng nhưng nội dung đã thay đổi. Kiểm tra trước khi lưu tiếp.', 'warning');
         return null;
       }
       return state.post;
@@ -708,17 +719,17 @@ async function createV1(owner: string, intent: ClassifiedDraft, current: () => b
   };
   if (pending) {
     let verified: Classified | null | undefined;
-    try { verified = await verify(); } catch { if (current()) formError.value = 'Chưa xác nhận được lần đăng trước. Bấm Đăng bài để kiểm tra lại.'; return null; }
+    try { verified = await verify(); } catch { if (current()) setFormError('Chưa xác nhận được lần đăng trước. Bấm Đăng bài để kiểm tra lại.', 'recovery'); return null; }
     if (verified !== undefined) return verified;
     if (!sameDraft(pending.draft, intent)) {
       offerPendingDraft.value = true;
-      formError.value = 'Lần đăng trước chưa được xác nhận. Kiểm tra nội dung cũ trước khi đăng bài khác.';
+      setFormError('Lần đăng trước chưa được xác nhận. Kiểm tra nội dung cũ trước khi đăng bài khác.', 'recovery');
       return null;
     }
   } else {
     pending = { requestId: requestId, draft: intent };
     if (!savePendingCreate(owner, pending)) {
-      formError.value = 'Chưa lưu được khóa chống đăng trùng. Kiểm tra bộ nhớ trình duyệt và thử lại.';
+      setFormError('Chưa lưu được khóa chống đăng trùng. Kiểm tra bộ nhớ trình duyệt và thử lại.');
       return null;
     }
   }
@@ -735,7 +746,7 @@ async function createV1(owner: string, intent: ClassifiedDraft, current: () => b
       throw error;
     }
     try { const verified = await verify(); if (verified !== undefined) return verified; } catch { /* Keep the pending key. */ }
-    if (current()) formError.value = 'Chưa xác nhận được lần đăng. Bấm Đăng bài để kiểm tra lại.';
+    if (current()) setFormError('Chưa xác nhận được lần đăng. Bấm Đăng bài để kiểm tra lại.', 'recovery');
     return null;
   }
 }
@@ -760,7 +771,7 @@ async function editV1(post: Classified, intent: ClassifiedDraft, current: () => 
       if (result) return sameDraft(draftFromPost(result), intent) ? result : await editV1(result, intent, current);
     } catch (error) {
       if (!uncertainError(error)) throw error;
-      formError.value = 'Chưa xác nhận được lần lưu trước. Bấm Lưu bài để kiểm tra lại.';
+      setFormError('Chưa xác nhận được lần lưu trước. Bấm Lưu bài để kiểm tra lại.', 'recovery');
       return null;
     }
   }
@@ -781,7 +792,7 @@ async function editV1(post: Classified, intent: ClassifiedDraft, current: () => 
     } catch (readError) {
       if (!uncertainError(readError)) throw readError;
     }
-    if (current()) formError.value = 'Chưa xác nhận được lần lưu. Bấm Lưu bài để kiểm tra lại.';
+    if (current()) setFormError('Chưa xác nhận được lần lưu. Bấm Lưu bài để kiểm tra lại.', 'recovery');
     return null;
   }
 }
@@ -794,9 +805,9 @@ async function submitV1() {
     if (!state.post || classifiedState(state.post) !== 'active' || state.post.version !== original.version) {
       editConflict.value = true;
       latestEdit.value = state.post && classifiedState(state.post) === 'active' ? state.post : null;
-      formError.value = !state.post || classifiedState(state.post) !== 'active'
+      setFormError(!state.post || classifiedState(state.post) !== 'active'
         ? 'Bài không còn mở để sửa. Bản nháp và ảnh vẫn ở đây.'
-        : 'Bài đã thay đổi. Kiểm tra trước khi lưu ảnh.';
+        : 'Bài đã thay đổi. Kiểm tra trước khi lưu ảnh.', 'warning');
       return;
     }
   }
@@ -810,26 +821,26 @@ async function submitV1() {
   if (hasPhotos && !await syncImagesV1(saved.id, current)) {
     if (!current()) return;
     editing.value = { ...saved, images: [...keptImages.value] };
-    formError.value = 'Đã lưu nội dung bài. Còn ảnh chưa xác nhận; bấm Lưu bài để kiểm tra lại.';
+    setFormError('Đã lưu nội dung bài. Còn ảnh chưa xác nhận; bấm Lưu bài để kiểm tra lại.', 'recovery');
     try {
       const state = await classifiedsApi.operationState(saved.id);
       if (!current()) return;
       if (!state.post || classifiedState(state.post) !== 'active') {
         editConflict.value = true;
         latestEdit.value = null;
-        formError.value = 'Bài không còn mở để sửa. Ảnh chưa lưu vẫn ở đây.';
+        setFormError('Bài không còn mở để sửa. Ảnh chưa lưu vẫn ở đây.');
       }
     } catch { /* Preserve the pending keyed photo on an uncertain read. */ }
     await load(false);
     return;
   }
   if (!current()) return;
-  notice.value = wasNew ? 'Đã đăng. Bài hiển thị 7 ngày.' : 'Đã lưu bài.';
+  setNotice(wasNew ? 'Đã đăng. Bài hiển thị 7 ngày.' : 'Đã lưu bài.', 'success');
   view.value = 'new'; clearFilters(); closeForm(); await load(false);
 }
 async function submit() {
   if (saving.value || editConflict.value || validatingForm.value) return;
-  formError.value = '';
+  setFormError('');
   offerPendingDraft.value = false;
   formSubmitted.value = true;
   if (v1Board) {
@@ -847,7 +858,7 @@ async function submit() {
     return;
   }
   if (formImages.value.length > CLASSIFIED_IMAGE_MAX) {
-    formError.value = `Bài đã có thêm ảnh. Chọn lại để còn tối đa ${CLASSIFIED_IMAGE_MAX} ảnh.`;
+    setFormError(`Bài đã có thêm ảnh. Chọn lại để còn tối đa ${CLASSIFIED_IMAGE_MAX} ảnh.`, 'warning');
     return;
   }
   saving.value = true;
@@ -865,9 +876,9 @@ async function submit() {
     }
     // The post is saved at this point; photos follow and a failed photo never loses the post.
     const failed = shots.value.length || removedImages.value.length ? await syncImages(postId) : 0;
-    notice.value = failed
+    setNotice(failed
       ? `Đã lưu bài, nhưng ${failed} ảnh chưa cập nhật được. Bấm Sửa để thử lại.`
-      : editing.value ? 'Đã lưu bài.' : 'Đã đăng. Bài hiển thị 7 ngày.';
+      : editing.value ? 'Đã lưu bài.' : 'Đã đăng. Bài hiển thị 7 ngày.', failed ? 'warning' : 'success');
     view.value = 'new';
     clearFilters();
     closeForm();
@@ -875,21 +886,21 @@ async function submit() {
   } catch (error) {
     if (v1Board && (sessionRevision() !== savingSession || !mounted)) return;
     const status = (error as { status?: number })?.status;
-    if (status === 429) formError.value = 'Bạn đang có 10 bài hiển thị. Kết thúc hoặc xóa bớt bài trước khi đăng thêm.';
-    else if (status === 400) formError.value = 'Nội dung chưa hợp lệ. Kiểm tra lại các trường.';
+    if (status === 429) setFormError('Bạn đang có 10 bài hiển thị. Kết thúc hoặc xóa bớt bài trước khi đăng thêm.', 'warning');
+    else if (status === 400) setFormError('Nội dung chưa hợp lệ. Kiểm tra lại các trường.');
     else if (status === 409 && !editing.value) {
       requestId = newClassifiedRequestId();
-      formError.value = 'Không đăng được bài này. Thử lại.';
+      setFormError('Không đăng được bài này. Thử lại.');
     } else if (status === 409 && editing.value) {
       editConflict.value = true;
       latestEdit.value = null;
       void nextTick(() => conflictArea.value?.focus());
     } else if (status === 404 && editing.value) {
       editConflict.value = true;
-      formError.value = 'Không tìm thấy bài để lưu. Bản nháp vẫn ở đây.';
+      setFormError('Không tìm thấy bài để lưu. Bản nháp vẫn ở đây.');
       void nextTick(() => conflictArea.value?.focus());
     }
-    else formError.value = 'Chưa lưu được bài. Kiểm tra kết nối rồi thử lại.';
+    else setFormError('Chưa lưu được bài. Kiểm tra kết nối rồi thử lại.');
   } finally {
     saving.value = false;
     progress.value = '';
@@ -915,13 +926,13 @@ async function boardAction<T>(key: string, write: () => Promise<unknown>, check:
       pendingBoardActions.delete(key);
       if (verified !== null) await complete(verified);
       else {
-        notice.value = 'Chưa xác nhận thao tác đã thành công. Đã kiểm tra, hãy thử lại.';
+        setNotice('Chưa xác nhận thao tác đã thành công. Đã kiểm tra, hãy thử lại.', 'warning');
         await load(false);
       }
     } catch {
       if (!current()) return;
       pendingBoardActions.set(key, { session, retry });
-      notice.value = 'Chưa xác nhận được kết quả. Bấm lại để kiểm tra, không gửi lại thao tác.';
+      setNotice('Chưa xác nhận được kết quả. Bấm lại để kiểm tra, không gửi lại thao tác.', 'recovery');
     } finally {
       if (boardCheckingKey.value === key) boardCheckingKey.value = '';
     }
@@ -976,7 +987,7 @@ async function changeV1(post: Classified, action: 'finish' | 'renew' | 'delete')
   }, async verified => {
     if (action === 'delete') dropFromBoard(post.id, true);
     else if (verified?.post) applyOwnerPost(verified.post);
-    notice.value = message;
+    setNotice(message, 'success');
     deletingId.value = '';
     deletePostReview.value = null;
     await load(false);
@@ -993,11 +1004,11 @@ async function change(post: Classified, action: 'finish' | 'renew' | 'delete') {
     if (v1Board) { await changeV1(post, action); return; }
     await classifiedsApi.change(post.id, post.version, action);
     if (action === 'delete') forgetLinked(post.id);
-    notice.value = action === 'finish' ? 'Đã kết thúc bài.' : action === 'renew' ? 'Đã gia hạn thêm 7 ngày.' : 'Đã xóa bài.';
+    setNotice(action === 'finish' ? 'Đã kết thúc bài.' : action === 'renew' ? 'Đã gia hạn thêm 7 ngày.' : 'Đã xóa bài.', 'success');
     deletingId.value = '';
     await load(false);
   } catch (error) {
-    if ((error as { status?: number })?.status === 429) notice.value = 'Bạn đang có 10 bài hiển thị. Kết thúc hoặc xóa bớt bài trước khi gia hạn thêm.';
+    if ((error as { status?: number })?.status === 429) setNotice('Bạn đang có 10 bài hiển thị. Kết thúc hoặc xóa bớt bài trước khi gia hạn thêm.', 'warning');
     else fail(error, 'Chưa thực hiện được. Thử lại sau.');
   } finally {
     busyId.value = '';busyAction.value='';
@@ -1015,7 +1026,7 @@ async function sendReport(post: Classified) {
         async () => {
           dropFromBoard(post.id);
           reportingId.value = '';
-          notice.value = 'Đã báo cáo và ẩn bài khỏi bảng tin của bạn.';
+          setNotice('Đã báo cáo và ẩn bài khỏi bảng tin của bạn.', 'success');
           await load(false);
         }, 'Chưa gửi được báo cáo. Thử lại sau.');
       return;
@@ -1023,7 +1034,7 @@ async function sendReport(post: Classified) {
     await classifiedsApi.report(post.id, reportReason.value);
     forgetLinked(post.id);
     reportingId.value = '';
-    notice.value = 'Đã báo cáo và ẩn bài khỏi bảng tin của bạn.';
+    setNotice('Đã báo cáo và ẩn bài khỏi bảng tin của bạn.', 'success');
     await load(false);
   } catch (error) {
     fail(error, 'Chưa gửi được báo cáo. Thử lại sau.');
@@ -1038,14 +1049,14 @@ async function restoreHidden() {
     try {
       await boardAction('restore-hidden', () => classifiedsApi.restore(),
         async () => (await classifiedsApi.hiddenState()).hiddenCount === 0 ? true : null,
-        async () => { notice.value = 'Đã hiện lại các bài đã ẩn.'; await load(false); },
+        async () => { setNotice('Đã hiện lại các bài đã ẩn.', 'success'); await load(false); },
         'Chưa hiện lại được bài đã ẩn.');
     } finally { busyId.value = ''; }
     return;
   }
   try {
     await classifiedsApi.restore();
-    notice.value = 'Đã hiện lại các bài đã ẩn.';
+    setNotice('Đã hiện lại các bài đã ẩn.', 'success');
     await load(false);
   } catch (error) {
     fail(error, 'Chưa hiện lại được bài đã ẩn.');
@@ -1100,7 +1111,7 @@ async function react(post: Classified, kind: ClassifiedReactionKind) {
       revision++;
       if (linkedPost.value?.id === post.id) linkedReactionRevision++;
       uncertainReactions.delete(post.id);
-      if ([reactionCheckMessage, reactionFailureMessage].includes(notice.value)) notice.value = '';
+      if ([reactionCheckMessage, reactionFailureMessage].includes(notice.value)) setNotice('');
     }
     for (const p of copies()) apply(p, result);
     if (v1Board) refreshOpen(post);
@@ -1135,7 +1146,7 @@ async function react(post: Classified, kind: ClassifiedReactionKind) {
       if (!current()) return;
       uncertainReactions.set(post.id, owner);
       for (const p of copies()) apply(p, was);
-      notice.value = reactionCheckMessage;
+      setNotice(reactionCheckMessage, 'recovery');
     } else {
       for (const p of copies()) apply(p, was);
       fail(error, 'Chưa gửi được cảm xúc. Thử lại sau.');
@@ -1448,7 +1459,7 @@ function startReport(post: Classified) {
 }
 function askDelete(post: Classified) {
   deletingId.value = post.id;
-  if (v1Board) { deletePostReview.value = { ...post }; notice.value = ''; }
+  if (v1Board) { deletePostReview.value = { ...post }; setNotice(''); }
   else void nextTick(() => document.getElementById(`cf-delete-${post.id}`)?.focus());
 }
 function cancelDelete() { deletingId.value = ''; deletePostReview.value = null; }
@@ -1482,7 +1493,7 @@ function askDeleteComment(postId: string, id: string) {
       <span v-if="stageBoard" class="cf-stage-word" aria-hidden="true">KẾT NỐI</span>
     </header>
 
-    <div v-if="!sessionReady" class="cf-state" role="status">Đang kiểm tra đăng nhập…</div>
+    <div v-if="!sessionReady" class="cf-state" :data-feedback="v1Board ? 'info' : undefined" role="status">Đang kiểm tra đăng nhập…</div>
     <div v-else-if="!connected && redesignedBoard" class="cf-welcome">
       <section class="cf-welcome-intro" aria-labelledby="cf-welcome-title">
         <span class="cf-welcome-icon" aria-hidden="true"><MessageCircle :size="36" :stroke-width="1.8" /></span>
@@ -1643,7 +1654,7 @@ function askDeleteComment(postId: string, id: string) {
               <small>{{ draft.contact.length }}/{{ CLASSIFIED_LIMITS.contact }}</small>
             </label>
             <section v-if="editConflict" ref="conflictArea" tabindex="-1" aria-label="Đối chiếu bản mới">
-              <p class="cf-error" role="alert">Bài đã thay đổi ở phiên khác. Bản nháp của bạn vẫn ở đây.</p>
+              <p class="cf-error" :data-feedback="v1Board ? 'warning' : undefined" role="alert">Bài đã thay đổi ở phiên khác. Bản nháp của bạn vẫn ở đây.</p>
               <div v-if="latestEdit">
                 <strong>Bản đang đăng: {{ latestEdit.title }}</strong>
                 <p>{{ latestEdit.body }}</p>
@@ -1654,9 +1665,9 @@ function askDeleteComment(postId: string, id: string) {
               <DopAsyncButton v-else-if="v1Board" class="cf-btn" variant="outline" icon="search" :phase="loadingLatest?'checking':'idle'" :label="loadingLatest?'Đang tải…':'Tải bản mới để đối chiếu'" @click="loadLatestEdit"/>
               <button v-else type="button" class="cf-btn" :disabled="loadingLatest" @click="loadLatestEdit">{{ loadingLatest ? 'Đang tải…' : 'Tải bản mới để đối chiếu' }}</button>
             </section>
-            <p v-if="formError" class="cf-error" role="alert">{{ formError }} <button v-if="offerPendingDraft" type="button" class="cf-link" :disabled="v1Board && (saving || validatingForm || loadingLatest)" @click="startOver">Khôi phục nội dung lần gửi trước</button></p>
+            <p v-if="formError" class="cf-error" :data-feedback="v1Board ? formFeedback : undefined" role="alert">{{ formError }} <button v-if="offerPendingDraft" type="button" class="cf-link" :disabled="v1Board && (saving || validatingForm || loadingLatest)" @click="startOver">Khôi phục nội dung lần gửi trước</button></p>
             <div class="cf-row">
-              <DopAsyncButton v-if="v1Board" type="submit" class="cf-btn cf-btn--solid" :label="saving?progress||'Đang lưu…':editing?'Lưu bài':'Đăng bài'" :phase="saving?'pending':'idle'" :disabled="saving||editConflict"/>
+              <DopAsyncButton v-if="v1Board" type="submit" class="cf-btn cf-btn--solid" :label="saving?progress||'Đang lưu…':editing?'Lưu bài':'Đăng bài'" :phase="saving?'pending':formError && formFeedback==='recovery'?'recovery':'idle'" :disabled="saving||editConflict"/>
               <button v-else type="submit" class="cf-btn cf-btn--solid" :disabled="saving || editConflict">{{ saving ? progress || 'Đang lưu…' : editing ? 'Lưu bài' : 'Đăng bài' }}</button>
               <template v-if="!v1Board && discarding">
                 <span class="cf-ask">Bỏ các thay đổi?</span>
@@ -1670,7 +1681,7 @@ function askDeleteComment(postId: string, id: string) {
           </form>
         </div>
 
-        <p v-if="notice" class="cf-notice" role="status">{{ notice }}</p>
+        <p v-if="notice" class="cf-notice" :data-feedback="v1Board ? noticeFeedback : undefined" role="status">{{ notice }}</p>
         <p v-if="snapshot.hiddenCount && view !== 'mine'" class="cf-hidden">
           Bạn đã ẩn {{ snapshot.hiddenCount }} bài.
           <button v-if="v1Board" type="button" class="cf-link dop-inline-action" :data-phase="boardActionPhase('restore-hidden',busyId==='restore-hidden')" :disabled="!!busyId" :aria-busy="boardActionPhase('restore-hidden',busyId==='restore-hidden')==='pending'||boardActionPhase('restore-hidden',busyId==='restore-hidden')==='checking'||undefined" @click="restoreHidden">{{ boardActionPhase('restore-hidden',busyId==='restore-hidden')==='checking'?'Đang kiểm tra…':busyId==='restore-hidden'?'Đang hiện lại…':boardActionPhase('restore-hidden',false)==='recovery'?'Kiểm tra lại':'Hiện lại' }}</button>
@@ -1880,7 +1891,7 @@ function askDeleteComment(postId: string, id: string) {
                   </li>
                 </ul>
                 <p v-else-if="thread(p.id).loaded" class="cf-thread-note">{{ canReact(p) ? 'Chưa có bình luận. Mở lời đi nào.' : 'Bài này chưa có bình luận.' }}</p>
-                <p v-if="thread(p.id).error" class="cf-error" role="alert">{{ thread(p.id).error }}</p>
+                <p v-if="thread(p.id).error" class="cf-error" :data-feedback="v1Board && thread(p.id).error===commentLikeCheckMessage?'recovery':undefined" role="alert">{{ thread(p.id).error }}</p>
                 <p v-if="thread(p.id).replyTo" class="cf-replying">
                   <Reply :size="14" aria-hidden="true" />Đang trả lời {{ thread(p.id).replyTo!.author }}
                   <button type="button" class="cf-link" aria-label="Hủy trả lời" :disabled="v1Board && thread(p.id).busy" @click="thread(p.id).replyTo = null"><X :size="14" aria-hidden="true" /></button>

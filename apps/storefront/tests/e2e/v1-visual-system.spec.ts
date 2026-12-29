@@ -6,7 +6,7 @@ async function fixture(page:Page){
   await page.emulateMedia({reducedMotion:'reduce'});
   await mockVisualApi(page);
 }
-async function titleRole(title:Locator,size:number,weight=800){
+async function titleRole(title:Locator,size:number,weight=700){
   await expect(title).toBeVisible();
   await expect(title).toHaveCSS('font-size',size+'px');
   await expect(title).toHaveCSS('font-weight',String(weight));
@@ -61,7 +61,7 @@ for(const width of [320,390,767,768,1024,1366,1440,1920,2560]){
     await page.setViewportSize({width,height:900});
     await fixture(page);
     const h1=width<360?20:width<768?24:28;
-    const panel=width<768?18:20;
+    const panel=width<360?18:width<768?20:22;
     const enter=async(url:string)=>{await page.goto(url+(url.includes('?')?'&':'?')+'ui=v1');await expect(page.locator('html')).toHaveAttribute('data-storefront-design','v1');};
     const noOverflow=async()=>expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
     await enter('/products');
@@ -95,7 +95,7 @@ for(const width of [320,390,767,768,1024,1366,1440,1920,2560]){
     else await card(page.locator('.seller-console'));
     // The default active section may differ on narrow and wide layouts.
     await page.locator('.seller-workspace-tabs').getByRole('button',{name:/Sản phẩm/}).click();
-    await titleRole(page.locator('.seller-product-toolbar h2'),panel);
+    await titleRole(page.locator('.seller-product-toolbar h2'),panel,800);
     await alignedSurface(page, '.customer26-layout', width);
     await searchRow(page.locator('.seller-search-field'), page.locator('#seller-stock-filter'));
     await noOverflow();
@@ -125,7 +125,7 @@ for(const width of [320,390,767,768,1024,1366,1440,1920,2560]){
     await noOverflow();
     await enter('/prepaid');
     await titleRole(page.locator('.prepaid-hero h1'),h1);
-    await titleRole(page.locator('#prepaid-plans-title'),panel);
+    await titleRole(page.locator('#prepaid-plans-title'),panel,800);
     await card(page.locator('.prepaid-v1-task-frame'));
     await alignedSurface(page, '.prepaid-hero', width);
     await alignedSurface(page, '.prepaid-v1-task-frame', width);

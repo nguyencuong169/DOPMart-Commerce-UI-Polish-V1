@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import DopAsyncButton from './DopAsyncButton.vue';
-import { Bell, Newspaper, Tag } from '@lucide/vue';
+import { Bell, Newspaper, Tag, LoaderCircle } from '@lucide/vue';
 import { onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import { connected, request, subscribeCustomerCommerce } from '../../services/customer';
 
@@ -66,10 +66,10 @@ async function load() {
   if (!isActive(session) || loading.value || saving.value) return;
   const owner = session;
   loading.value = true;
-  failedLoad.value = false;
+  if(!v1)failedLoad.value = false;
   try {
     const result = validate(await request<Preferences>(endpoint));
-    if (isActive(owner)) acceptSnapshot(result);
+    if (isActive(owner)) { failedLoad.value=false; acceptSnapshot(result); }
   } catch {
     if (isActive(owner)) failedLoad.value = true;
   } finally {
@@ -186,7 +186,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="purchase-panel notification-preferences" :aria-labelledby="headingId" :aria-describedby="headingId + '-summary'">
+  <section class="purchase-panel notification-preferences" :data-retail="v1?'v1':undefined" :aria-labelledby="headingId" :aria-describedby="headingId + '-summary'">
     <div class="customer26-section-heading">
       <div>
         <h2 :id="headingId">Tùy chọn nhận tin</h2>
@@ -195,10 +195,12 @@ onBeforeUnmount(() => {
       <Bell :size="24" class="customer26-accent" aria-hidden="true" />
     </div>
 
-    <p v-if="loading" class="preference-feedback" role="status">Đang tải tùy chọn…</p>
+    <p v-if="loading&&(!v1||!failedLoad)" class="preference-feedback" role="status">Đang tải tùy chọn…</p>
     <div v-else-if="failedLoad" class="preference-feedback preference-feedback--error" role="status">
       <span>Chưa tải được tùy chọn nhận tin.</span>
-      <button type="button" class="purchase-btn purchase-btn-outline" @click="load">Thử lại</button>
+      <DopAsyncButton v-if="v1" class="purchase-btn purchase-btn-outline" variant="outline" icon="refresh"
+        :phase="loading?'checking':'retry'" :label="loading?'Đang tải…':'Thử lại'" :disabled="saving" @click="load"/>
+      <button v-else type="button" class="purchase-btn purchase-btn-outline" @click="load">Thử lại</button>
     </div>
 
     <div v-if="preferences" class="preference-list" :aria-busy="saving || undefined">
@@ -223,13 +225,14 @@ onBeforeUnmount(() => {
         </span>
         <span class="preference-indicator" aria-hidden="true">
           <span class="preference-track"></span>
-          <small>{{ v1&&savingKey===choice.key?'Đang lưu…':preferences[choice.key] ? 'Bật' : 'Tắt' }}</small>
+          <small v-if="v1&&savingKey===choice.key" class="dop-inline-action" data-phase="pending"><LoaderCircle class="dop-action-icon" :size="13" aria-hidden="true"/> Đang lưu…</small>
+          <small v-else>{{ preferences[choice.key] ? 'Bật' : 'Tắt' }}</small>
         </span>
       </button>
     </div>
 
-    <p v-if="(!v1&&saving) || notice" class="preference-feedback" role="status">{{ saving ? 'Đang lưu…' : notice }}</p>
-    <div v-if="failedChange || retryingChange" class="preference-feedback preference-feedback--error" role="status">
+    <p v-if="(!v1&&saving) || notice" class="preference-feedback" :data-tone="v1&&notice==='Đã lưu tùy chọn.'?'success':undefined" role="status">{{ saving ? 'Đang lưu…' : notice }}</p>
+    <div v-if="failedChange || retryingChange" class="preference-feedback preference-feedback--error" :data-tone="v1?'recovery':undefined" role="status">
       <span>Chưa xác nhận được thay đổi.</span>
       <DopAsyncButton v-if="v1" class="purchase-btn purchase-btn-outline" variant="outline" icon="refresh"
         :label="retryingChange?'Đang kiểm tra…':'Thử lưu lại'" :phase="retryingChange?'checking':'retry'"
@@ -322,4 +325,8 @@ onBeforeUnmount(() => {
   font-size: 13px;
 }
 .preference-feedback--error { color: var(--commerce-action-hover); }
+[data-retail="v1"] .preference-indicator { min-inline-size:80px; }
+[data-retail="v1"] .preference-indicator .dop-inline-action {
+  display:inline-flex; align-items:center; gap:var(--space-1); white-space:nowrap;
+}
 </style>

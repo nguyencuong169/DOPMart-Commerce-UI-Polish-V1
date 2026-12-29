@@ -1227,6 +1227,14 @@
   #storefront-view.commerce-home #hero-section .campaign-philosophy { font-size: 11px; }
   .storefront-layout #hero-section .campaign-art { aspect-ratio: 1.36; }
 }
+@media (max-width: 340px) {
+  #storefront-view.commerce-home #hero-section .campaign-title {
+    font-size: clamp(20px, 7.15cqi, 23px);
+  }
+  #storefront-view.commerce-home #hero-section .campaign-title .campaign-accent {
+    padding-inline: 7px;
+  }
+}
 @media (max-width: 390px) and (max-height: 680px) {
   .storefront-layout #hero-section .campaign-art { aspect-ratio: 1.46; }
   .storefront-layout #hero-section .campaign-banner { padding-top: 8px; }

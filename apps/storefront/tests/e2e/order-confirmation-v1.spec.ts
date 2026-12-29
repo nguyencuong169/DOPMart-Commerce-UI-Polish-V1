@@ -360,3 +360,28 @@ test('V1 pending rebuy replays one key after a lost acknowledgement and reload',
   expect(state.rebuyKeys.length).toBe(2);
   expect(new Set(state.rebuyKeys).size).toBe(1);
 });
+
+test('V1 order list uses secondary row actions and exact monetary totals',async({page})=>{
+ await signed(page,{status:'shipping',merchandiseDiscount:10000,total:90000,amountDue:90000,remainingAmountDue:90000});
+ await page.goto(detailUrl);
+ const footer=page.locator('.customer26-order-footer');
+ await expect(footer.getByRole('button',{name:'Mua lại',exact:true})).toHaveClass(/purchase-btn-outline/);
+ await expect(footer.locator('.purchase-btn-primary')).toHaveCount(0);
+ const total=details(page).locator('.customer212-total strong');
+ await expect(total).toHaveText('90.000đ');
+});
+
+
+for(const status of ['shipping','completed']) test('V1 retail order timeline separates current from completed '+status,async({page})=>{
+  await signed(page,{status});
+  await page.goto(detailUrl);
+  const timeline=details(page).locator('.customer26-timeline');
+  await expect(timeline).toBeVisible();
+  const complete=timeline.locator('[data-step-state="complete"]');
+  await expect(complete).toHaveCount(status==='shipping'?2:4);
+  if(status==='shipping'){
+    const current=timeline.locator('[data-step-state="current"]');
+    await expect(current).toHaveCount(1);
+    await expect(timeline.locator('[data-step-state="future"]')).toHaveCount(1);
+  } else await expect(timeline.locator('[data-step-state="current"]')).toHaveCount(0);
+});

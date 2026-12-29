@@ -587,6 +587,11 @@ button.pdp25-bundle-item:hover {
   color: var(--commerce-action);
   font-size: clamp(32px,3.5vw,45px);
 }
+html[data-storefront-design="v1"] #pdp-view .pdp25-prices strong {
+  font-size: clamp(20px,4.8vw,28px);
+  font-weight: 800;
+  line-height: 1.2;
+}
 
 .pdp211-discount {
   background: var(--commerce-action);

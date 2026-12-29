@@ -192,3 +192,27 @@ test('V1 guest form fields surface inline validation and autofocus the invalid f
  await expect(submit(page)).toBeEnabled();
  expect(s.posts).toHaveLength(0);
 });
+
+for(const width of [390,1440]) test('V1 guest flow preserves selection, payment, processing and receipt '+width,async({page})=>{
+ await page.setViewportSize({width,height:width===390?844:900});
+ const state=await fixture(page);
+ await enter(page,'v1',targets[0]!.origin);
+ const delivery=page.getByRole('radio',{name:/DOP giao hàng/});
+ await delivery.check();
+ await expect(delivery).toBeChecked();
+ await expect(page.locator('.guest-methods label[data-selected="true"]')).toHaveCount(1);
+ await page.getByRole('radio',{name:/Tự đến lấy hàng/}).check();
+ await expect(submit(page)).toBeEnabled();
+ const total=width<768?page.locator('.guest-v1-rail-amount strong'):page.locator('.guest-grand strong');
+ await expect(total).toBeVisible();
+ let release!:()=>void;const gate=new Promise<void>(resolve=>release=resolve);let requests=0;
+ await page.route('**/api/commerce/guest/checkout',async route=>{requests++;await gate;await route.fallback();});
+ try{
+  await submit(page).click();await expect.poll(()=>requests).toBe(1);
+  const waiting=page.getByRole('button',{name:'Đang kiểm tra…',exact:true});
+  await expect(waiting).toBeDisabled();
+  await expect(waiting).toHaveAttribute('aria-busy','true');
+ }finally{release();}
+ await expect(page.getByRole('heading',{name:'Đã nhận đơn của bạn!'})).toBeVisible();
+ expect(state.posts).toHaveLength(1);
+});

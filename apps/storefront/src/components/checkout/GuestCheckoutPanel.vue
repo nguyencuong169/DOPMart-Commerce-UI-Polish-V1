@@ -269,7 +269,7 @@ function leaveReceipt(destination:'back'|'browse'){
 
 </script>
 <template>
-  <section v-if="receipt && !foreignPending" class="guest-checkout-success" aria-live="polite">
+  <section v-if="receipt && !foreignPending" class="guest-checkout-success" :data-state="v1Rail?receipt.status:undefined" aria-live="polite">
     <span class="guest-success-mark" aria-hidden="true">
       <X v-if="receipt.status==='cancelled'" :size="24" aria-hidden="true" />
       <Check v-else :size="24" aria-hidden="true" />
@@ -281,10 +281,10 @@ function leaveReceipt(destination:'back'|'browse'){
     <div class="guest-receipt-code"><small>Mã đơn hàng</small><strong ref="receiptCode">{{receipt.id}}</strong><button type="button" class="guest-secondary" :disabled="v1Rail && copying" :aria-busy="v1Rail && copying||undefined" @click="copyCode">{{ v1Rail && copying ? 'Đang sao chép…' : copied ? 'Đã sao chép' : 'Sao chép' }}</button>
       <p v-if="v1Rail && copyFailed" class="guest-error" role="alert">Không sao chép được. Hãy chọn mã đơn để sao chép thủ công.</p>
     </div>
-    <p v-if="receipt.status==='pending'">{{receipt.statusKey?'Đang chờ DOP xác nhận':'Đơn chờ xác nhận lúc đặt; liên hệ DOP để kiểm tra trạng thái mới nhất'}}<span v-if="receipt.expiresAt"> · Có thể tự hủy nếu chưa xác nhận trước {{new Date(receipt.expiresAt).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})}}</span>.</p>
-    <p v-if="receipt.status==='confirmed'">DOP đã xác nhận đơn.</p>
-    <p v-if="receipt.status==='shipping'">DOP đang giao hàng.</p>
-    <p v-if="receipt.status==='completed'">Đơn đã hoàn thành.</p>
+    <p v-if="receipt.status==='pending'" :class="{'guest-receipt-status':v1Rail}" data-status="pending">{{receipt.statusKey?'Đang chờ DOP xác nhận':'Đơn chờ xác nhận lúc đặt; liên hệ DOP để kiểm tra trạng thái mới nhất'}}<span v-if="receipt.expiresAt"> · Có thể tự hủy nếu chưa xác nhận trước {{new Date(receipt.expiresAt).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'})}}</span>.</p>
+    <p v-if="receipt.status==='confirmed'" :class="{'guest-receipt-status':v1Rail}" data-status="confirmed">DOP đã xác nhận đơn.</p>
+    <p v-if="receipt.status==='shipping'" :class="{'guest-receipt-status':v1Rail}" data-status="shipping">DOP đang giao hàng.</p>
+    <p v-if="receipt.status==='completed'" :class="{'guest-receipt-status':v1Rail}" data-status="completed">Đơn đã hoàn thành.</p>
     <p v-if="statusError" role="status">{{statusError}}</p>
     <template v-if="receipt.statusKey&&!['cancelled','completed'].includes(receipt.status)">
       <DopAsyncButton v-if="v1Rail" class="guest-secondary" variant="outline" icon="search" :phase="checkingStatus?'checking':'idle'"
@@ -317,17 +317,17 @@ function leaveReceipt(destination:'back'|'browse'){
   <section v-else-if="handoff?.kind==='review'" class="guest-checkout-success" aria-live="polite">
     <p class="guest-kicker">KIỂM TRA GIỎ HÀNG</p>
     <h1>Kiểm tra lại giỏ khách</h1>
-    <p role="alert" class="guest-error">{{handoff.message}}</p>
+    <p role="alert" class="guest-error" :class="{'guest-handoff-message':v1Rail}">{{handoff.message}}</p>
     <p>Giỏ khách vẫn được giữ. Kiểm tra số lượng trong giỏ trước khi đặt đơn mới.</p>
     <p v-if="transferError" class="guest-error" role="status">{{transferError}}</p>
-    <button v-if="claimLogin" type="button" class="guest-primary" @click="emit('login')">Đăng nhập để đối soát giỏ</button>
+    <button v-if="claimLogin" type="button" :class="v1Rail&&foreignPending?'guest-secondary':'guest-primary'" :disabled="v1Rail&&transferring" @click="emit('login')">Đăng nhập để đối soát giỏ</button>
     <template v-if="foreignPending">
       <DopAsyncButton v-if="v1Rail" class="guest-primary" :phase="handoffPending('reconcile')?'checking':'recovery'" :disabled="transferring"
         :label="handoffPending('reconcile')?'Đang kiểm tra…':'Đối soát đơn khách'" @click="handoffAction('reconcile')"/>
       <button v-else type="button" class="guest-primary" :disabled="transferring" @click="emit('reconcile',false)">{{transferring?'Đang kiểm tra…':'Đối soát đơn khách'}}</button>
     </template>
     <template v-if="foreignPending && canAbandon">
-      <DopAsyncButton v-if="v1Rail" class="guest-secondary" variant="outline" :phase="handoffPending('abandon')?'checking':'idle'" :disabled="transferring"
+      <DopAsyncButton v-if="v1Rail" class="guest-secondary purchase-btn-danger" variant="danger" :phase="handoffPending('abandon')?'checking':'idle'" :disabled="transferring"
         icon="none" :label="handoffPending('abandon')?'Đang xác nhận kết quả…':'Hủy lần đặt chưa ghi nhận và giữ giỏ'" @click="handoffAction('abandon')"/>
       <button v-else type="button" class="guest-secondary" :disabled="transferring" @click="emit('reconcile',true)">Hủy lần đặt chưa ghi nhận và giữ giỏ</button>
     </template>
@@ -336,7 +336,7 @@ function leaveReceipt(destination:'back'|'browse'){
         :label="handoffPending('transfer')?'Đang chuyển…':'Chuyển món còn lại vào giỏ'" @click="handoffAction('transfer')"/>
       <button v-else type="button" class="guest-primary" :disabled="transferring" @click="emit('transfer')">{{transferring?'Đang chuyển…':'Chuyển món còn lại vào giỏ'}}</button>
     </template>
-    <button type="button" :class="signedIn && (remainingCount || pendingClaim)?'guest-secondary':'guest-primary'" :disabled="transferring" @click="emit('back')">{{signedIn && (remainingCount || pendingClaim)?'Giữ món ở giỏ khách':'Về giỏ hàng'}}</button>
+    <button type="button" :class="(v1Rail&&(claimLogin||foreignPending)) || (signedIn && (remainingCount || pendingClaim))?'guest-secondary':'guest-primary'" :disabled="transferring" @click="emit('back')">{{signedIn && (remainingCount || pendingClaim)?'Giữ món ở giỏ khách':'Về giỏ hàng'}}</button>
   </section>
   <div v-else-if="!ready" class="guest-checkout-success" role="status">Đang tải giỏ hàng…</div>
   <section v-else-if="!rows.length" class="guest-checkout-success">
@@ -369,7 +369,7 @@ function leaveReceipt(destination:'back'|'browse'){
           <p v-if="!v1Rail && showPhoneError" id="guest-phone-error" class="guest-error" role="alert">Số điện thoại chưa hợp lệ (8–15 chữ số).</p>
           <fieldset class="guest-floor" aria-label="Vị trí nhận hàng"
             :aria-describedby="v1Rail&&floorTouched&&!floor?'guest-floor-error':undefined" @focusout="v1Rail && touchFloor($event)">
-            <legend>Vị trí nhận hàng *</legend><label v-for="option in ['14','20']" :key="option" :data-selected="floor===option">
+            <legend>Vị trí nhận hàng <span v-if="v1Rail" aria-hidden="true">*</span><template v-else>*</template></legend><label v-for="option in ['14','20']" :key="option" :data-selected="floor===option">
               <input :id="v1Rail?'guest-floor-'+option:undefined" v-model="floor" name="guest-floor" type="radio" :value="option" required
                 :aria-invalid="v1Rail&&floorTouched&&!floor || undefined"> Tầng {{option}}</label>
             <p v-if="v1Rail&&floorTouched&&!floor" id="guest-floor-error" class="dop-field-error guest-error" role="alert">Chọn tầng nhận hàng.</p>
@@ -385,7 +385,7 @@ function leaveReceipt(destination:'back'|'browse'){
     <aside class="guest-checkout-card guest-summary">
       <h2 :id="v1Rail ? 'guest-order-heading' : undefined" ref="summaryHeading" :tabindex="v1Rail ? -1 : undefined">Đơn hàng <small>{{itemCount}} món</small></h2>
       <ul class="guest-items"><li v-for="row in displayRows" :key="JSON.stringify([row.productId,row.unitId])"><div v-if="v1Artwork" class="transaction-product-thumb"><CatalogProductArtwork :product="{ id:row.productId,name:row.name,unit:row.unitName||'',imagePath:row.imagePath }" alt="" /></div><img v-else-if="row.image" :key="row.image" :src="row.image" alt="" width="44" height="44"><span><b>{{row.name}}</b><small>{{row.quantity}} × {{ row.unitName||'sản phẩm' }}</small></span><strong>{{formatMoney(row.unitPrice*row.quantity)}}</strong></li></ul>
-      <p v-if="quoteBusy" role="status">Đang kiểm tra giá và tồn kho…</p>
+      <p v-if="quoteBusy" role="status" :class="{'guest-quote-checking':v1Rail}">Đang kiểm tra giá và tồn kho…</p>
       <div v-if="quote" class="guest-totals"><p><span>Tạm tính</span><b>{{formatMoney(quote.subtotal)}}</b></p><p><span>Phí giao hàng</span><b>0đ</b></p><p class="guest-grand"><span>Tổng thanh toán</span><strong>{{formatMoney(quote.total)}}</strong></p></div>
       <p v-if="quoteError" class="guest-error" role="alert">{{quoteError}} <button v-if="!v1Rail" type="button" class="guest-secondary" @click="refresh()">Kiểm tra lại</button></p>
       <DopAsyncButton v-if="v1Rail&&(quoteError||retryingQuote)" class="guest-secondary" variant="outline" icon="search"

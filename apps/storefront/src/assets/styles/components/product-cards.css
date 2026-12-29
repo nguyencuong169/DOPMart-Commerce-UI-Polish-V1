@@ -1716,6 +1716,11 @@
 .commerce-product-card .price-now {
   color: var(--commerce-action);
 }
+html[data-storefront-design="v1"] .commerce-product-card .price-col .price-now {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.4;
+}
 
 .commerce-product-card .badge-sale {
   color: var(--commerce-paper);

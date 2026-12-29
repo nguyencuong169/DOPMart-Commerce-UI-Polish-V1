@@ -21,7 +21,7 @@
 .guest-checkout-page .guest-methods small {display:block;margin-top:4px}
 .guest-checkout-page .guest-fields {display:grid;gap:11px;grid-template-columns:repeat(2,minmax(0,1fr));border-block-start:1px solid var(--gc-line);padding-block-start:14px}
 .guest-checkout-page .guest-fields h2,.guest-checkout-page .guest-fields .guest-floor,.guest-checkout-page .guest-fields label:has(textarea),.guest-checkout-page .guest-fields .dop-field:has(textarea),.guest-checkout-page .guest-fields .guest-error {grid-column:1/-1}
-.guest-checkout-page .guest-fields label:not(.guest-floor label) {display:grid;gap:5px;min-width:0;font-size:.88rem;font-weight:750}
+.guest-checkout-page .guest-fields label:not(.guest-floor label,.dop-field-label) {display:grid;gap:5px;min-width:0;font-size:.88rem;font-weight:750}
 .guest-checkout-page .guest-fields .guest-field-caption {display:flex;align-items:baseline;gap:5px;color:var(--gc-ink)}
 .guest-checkout-page .guest-field-caption em {font-style:normal;color:var(--gc-accent)}
 .guest-checkout-page .guest-field-caption small {margin-inline-start:auto;font-weight:400}
@@ -84,6 +84,32 @@
  .guest-checkout-page .guest-checkout-banner p:not(.guest-kicker) {grid-column:1/-1;grid-row:3;margin:2px 0 0;}
  .guest-checkout-page .guest-checkout-banner button {grid-row:1/3;grid-column:2;align-self:center;}
 }
+html[data-storefront-design="v1"] .guest-checkout-page {
+  --gc-radius:var(--commerce-panel-radius);
+  font-size:var(--commerce-body-size);line-height:var(--commerce-body-leading);
+}
+html[data-storefront-design="v1"] .guest-checkout-page :is(.guest-checkout-layout,.guest-checkout-main) {gap:16px;}
+html[data-storefront-design="v1"] .guest-checkout-page :is(.guest-checkout-card,.guest-checkout-banner,.guest-checkout-success) {padding:16px;gap:12px;
+}
+html[data-storefront-design="v1"] .guest-checkout-page h1 {font:var(--commerce-page-title-font);}
+html[data-storefront-design="v1"] .guest-checkout-page h2 {font:var(--commerce-panel-title-font);}
+html[data-storefront-design="v1"] .guest-checkout-page .guest-kicker {font-size:var(--commerce-caption-size);font-weight:600;}
+html[data-storefront-design="v1"] .guest-checkout-page .guest-methods label {border-radius:var(--commerce-control-radius);}
+html[data-storefront-design="v1"] .guest-checkout-page :is(.guest-methods,.guest-floor) label:has(input:focus-visible) {outline-offset:2px;
+}
+html[data-storefront-design="v1"] .guest-checkout-page .guest-methods b {font-weight:650;}
+html[data-storefront-design="v1"] .guest-checkout-page .guest-fields {gap:12px;padding-block-start:12px;}
+html[data-storefront-design="v1"] .guest-checkout-page .guest-floor legend {font-size:13px;font-weight:600;line-height:1.45;}
+html[data-storefront-design="v1"] .guest-checkout-page .guest-floor label {font-size:14px;font-weight:650;}
+html[data-storefront-design="v1"] .guest-checkout-page small {font-size:var(--commerce-caption-size);}
+html[data-storefront-design="v1"] .guest-checkout-page .guest-grand strong {font-size:24px;font-weight:800;}
+html[data-storefront-design="v1"] .guest-checkout-page :is(.guest-primary,.guest-secondary) {font-size:14px;line-height:1.4;font-weight:650;}
+html[data-storefront-design="v1"] .guest-checkout-page .guest-primary[aria-busy="true"] {opacity:1;}
+html[data-storefront-design="v1"] .guest-checkout-page .guest-error {font-size:13px;font-weight:650;}
+html[data-storefront-design="v1"] .guest-checkout-page .guest-summary-help {font-size:var(--commerce-caption-size);}
+html[data-storefront-design="v1"] .guest-checkout-page .guest-receipt-status {border-radius:var(--commerce-control-radius);padding:8px 12px;font-size:var(--commerce-caption-size);font-weight:600;
+}
+html[data-storefront-design="v1"] .guest-checkout-page :is(.guest-handoff-message,.guest-quote-checking) { border-radius:var(--commerce-control-radius);padding:8px 12px; }
 
 /* Guest checkout has one real submit button in DOM, even when it becomes fixed.
    Other storefront versions keep the original flow via display:contents. */
@@ -105,13 +131,18 @@ html[data-storefront-design="v1"] .guest-v1-rail-amount { display:none; }
     display:grid;gap:2px;margin:0;min-width:0;font-size:12px;line-height:1.2;color:var(--commerce-muted);
   }
   html[data-storefront-design="v1"] .guest-confirm-rail .guest-v1-rail-amount strong {
-    font:800 17px/1.2 var(--font-body);color:var(--commerce-action);font-variant-numeric:tabular-nums;
+    font:800 clamp(17px,5vw,22px)/1.2 var(--font-body);color:var(--commerce-action);font-variant-numeric:tabular-nums;
     overflow-wrap:anywhere;
   }
   html[data-storefront-design="v1"] .guest-checkout-page .guest-confirm-rail .guest-primary {
-    min-height:44px;min-width:0;padding:8px 10px;font-size:13px;white-space:normal;
+    min-height:44px;min-width:0;padding:8px 10px;font-size:14px;white-space:normal;
   }
   html[data-storefront-design="v1"] .storefront-layout[data-keyboard-open=true] .guest-confirm-rail.purchase-mobile-rail {
     position:static;inset:auto;max-width:none;margin:0;padding:10px 0 0;
   }
+}
+@media (max-width:767px) {
+  html[data-storefront-design="v1"] .guest-checkout-page :is(.guest-checkout-layout,.guest-checkout-main) {gap:12px;}
+  html[data-storefront-design="v1"] .guest-checkout-page :is(.guest-checkout-card,.guest-checkout-banner,.guest-checkout-success) {padding:12px;}
+  html[data-storefront-design="v1"] .guest-checkout-page .guest-grand strong {font-size:22px;}
 }

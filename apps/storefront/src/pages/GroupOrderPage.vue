@@ -1517,7 +1517,7 @@ onUnmounted(()=>{disposed=true;clearTimeout(inviteCopyTimer);reviewListObserver?
 .gs-placed-workspace :deep(.gs-inner) { padding-block-start:10px; }
 .gs-placed-v1 { grid-template-columns:minmax(0,1fr) minmax(300px,clamp(300px,27vw,396px));gap:clamp(14px,1.5vw,22px);align-items:start; }
 .gs-placed-v1 .gs-placed-overview { display:contents; }
-.gs-placed-v1 .gs-placed-left,.gs-placed-v1 .gs-placed-summary { min-width:0;padding:18px;border:1px solid var(--commerce-line);border-radius:var(--commerce-panel-radius);background:var(--commerce-paper); }
+.gs-placed-v1 .gs-placed-left,.gs-placed-v1 .gs-placed-summary { min-width:0;padding:16px;border:1px solid var(--commerce-line);border-radius:var(--commerce-panel-radius);background:var(--commerce-paper); }
 .gs-placed-v1 .gs-placed-left { display:grid;grid-column:1;grid-row:1;gap:18px;align-content:start; }
 .gs-placed-v1 .gs-placed-title { align-self:start;gap:5px;padding:0 0 16px;border-bottom:1px solid var(--commerce-line); }
 .gs-placed-v1 .gs-placed-title h1 { font:var(--commerce-page-title-font);line-height:1.2; }
@@ -1531,7 +1531,7 @@ onUnmounted(()=>{disposed=true;clearTimeout(inviteCopyTimer);reviewListObserver?
 .gs-placed-v1 .gs-placed-timeline-wrap :deep(.customer212-tracking) { background:transparent;border:0;border-radius:0;padding:0; }
 .gs-placed-v1 .gs-placed-payment { padding:14px 0 0;background:transparent;border:0;border-top:1px solid var(--commerce-line);border-radius:0;gap:8px; }
 .gs-placed-v1 .gs-placed-total { gap:4px; }
-.gs-placed-v1 .gs-placed-total strong { font-size:clamp(1.55rem,2vw,2rem); }
+.gs-placed-v1 .gs-placed-total strong { font-size:clamp(24px,2vw,28px);font-weight:800; }
 .gs-placed-v1 .gs-placed-actions { display:grid;grid-template-columns:minmax(0,1fr);gap:8px; }
 .gs-placed-v1 .gs-placed-actions > .gs-button { width:100%;justify-content:center;min-height:46px;font-size:.9rem; }
 .gs-placed-v1 .gs-placed-main { min-width:0;display:grid;align-content:start;gap:14px; }
@@ -1543,9 +1543,9 @@ onUnmounted(()=>{disposed=true;clearTimeout(inviteCopyTimer);reviewListObserver?
   .gs-placed-v1 .gs-placed-left { grid-column:1;grid-row:1;gap:14px; }
   .gs-placed-v1 .gs-placed-title { padding-bottom:12px; }
   .gs-placed-v1 .gs-placed-summary { grid-column:1;grid-row:2;position:static;gap:10px; }
-  .gs-placed-v1 .gs-placed-summary-heading { font-size:1rem; }
+  .gs-placed-v1 .gs-placed-summary-heading { font:var(--commerce-panel-title-font); }
   .gs-placed-v1 .gs-placed-payment { gap:5px;padding:10px 0 0; }
-  .gs-placed-v1 .gs-placed-total strong { font-size:1.45rem; }
+  .gs-placed-v1 .gs-placed-total strong { font-size:24px; }
 }
 @media(max-width:900px){
   .gs-placed-overview { grid-template-columns:minmax(0,1fr) minmax(0,1fr); }

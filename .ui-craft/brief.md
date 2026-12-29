@@ -423,3 +423,16 @@ Before marking work complete:
 ### V1 group basket disclosures — 2026-12-29
 - Active group step 1 remains one full-bleed workspace with individual bordered disclosures: own basket open initially; colleague baskets closed initially and show name, item count, readiness and subtotal. Each open basket uses identical unframed, proportion-preserving product artwork, and the desktop four-column list. On mobile the product artwork spans the name/spec and pricing rows on the left; the specification and shared 44px exact-unit stepper align on the upper information row, with unit price × at left and exact line total at right directly below. Long amounts may wrap as whole tokens within the lower price row without shrinking touch targets. Transactional amounts (unit prices, line totals and subtotals) always retain exact VND digits and Vietnamese thousands separators, including 100.000đ and 1.000.000.000đ. Never abbreviate or round amounts in cart/checkout; compact approximate figures belong only to non-transactional summaries with accessible exact values. Keep signs legible in neutral ink. Colleague quantities are ordinary read-only numbers. Decrement to zero is the sole item removal action; member removal is named and confirmed separately. Only the main CTA uses the primary action color; secondary management uses neutral tokens.
 - On mobile in the active open group, the existing group tab opens the contextual management sheet (invite, copy, owner-only extension and member removal, cancel or leave according to role). No duplicate management controls in the content. Keep the locked checkout's header cancellation reachable because its dedicated purchase rail intentionally hides the mobile dock. All actions keep the existing room/session guards and confirmed readback; no new API or DB behavior. Other versions remain independent.
+
+### V1 structural and smart UI polish (29/12/2026)
+Preserve the existing master palette, issuer colors, campaign artwork, focus,
+selection and all semantic state colors. The proposed Retail palette changes
+were not approved for rollout. Do not introduce new color roles or tokens.
+Keep H1 28/24/20px weight 700, panel and section headings 22/20/18px weight 800,
+body/control 14px, label 13px/600, caption 12px, existing 4px spacing grid,
+44px touch targets, separate panel headings with spacing/dividers, and exact
+tabular amounts. Maintain a single primary action per task, secondary and
+destructive controls using existing common variants; no new color scheme.
+Use real pending and recovery states for notifications, classified actions,
+guest checkout and account controls; keep existing request locking and exact
+readback. Preserve the latest group basket disclosures and contextual dock.

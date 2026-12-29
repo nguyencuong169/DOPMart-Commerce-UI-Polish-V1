@@ -755,7 +755,7 @@ onUnmounted(() => {
               ><RouterLink
                 v-if="count('all')"
                 to="/products"
-                class="purchase-btn purchase-btn-primary"
+                class="purchase-btn" :class="v2?'purchase-btn-primary':'purchase-btn-outline'"
                 >Mua sắm <ArrowRight :size="17" aria-hidden="true" /></RouterLink
             ></template>
           </PurchasePageHeader>
@@ -1015,7 +1015,7 @@ onUnmounted(() => {
                   </button><button
                     v-if="!splitOrders"
                     :id="v2 ? undefined : `order-rebuy-${o.id}`"
-                    class="purchase-btn purchase-btn-primary"
+                    class="purchase-btn" :class="v2?'purchase-btn-primary':'purchase-btn-outline'"
                     type="button"
                     :disabled="
                       !!rebuying || busy || (v2 && (catalogLoading || !!catalogError))
@@ -1400,6 +1400,9 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
+:global(html[data-storefront-design="v1"]) .customer26-group-order-tag {
+  font-weight:650;
+}
 .order-delivery dl {
   display: grid;
   gap: var(--space-2);

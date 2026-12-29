@@ -4,6 +4,7 @@ import BreadcrumbTrail from "../components/common/BreadcrumbTrail.vue";
 import EmptyState from "../components/common/EmptyState.vue";
 import PurchasePageHeader from "../components/common/PurchasePageHeader.vue";
 import DopSelect from "../components/common/DopSelect.vue";
+import DopSearchField from "../components/common/DopSearchField.vue";
 import DopAsyncButton from "../components/common/DopAsyncButton.vue";
 import DopFormField from "../components/common/DopFormField.vue";
 import { useFieldValidation } from "../composables/useFieldValidation";
@@ -1132,12 +1133,12 @@ const activeOrderArtwork = computed(() => {
                   <span class="customer26-status" :data-status="activeOrders[0].statusKey">{{ activeOrders[0].status }}</span>
                 </div>
                 <OrderTracking :status="activeOrders[0].statusKey" compact />
-                <div v-if="activeOrderArtwork.length" class="customer26-order-product">
+                <div class="customer26-order-product">
                   <CatalogProductArtwork v-for="item in activeOrderArtwork" :key="item.key" :product="item.product" alt="" />
-                  <div><small>Tổng lúc đặt</small><strong>{{ formatMoney(activeOrders[0].total) }}</strong></div>
+                  <div class="acct-active-amount"><small>Tổng lúc đặt</small><strong>{{ formatMoney(activeOrders[0].total) }}</strong></div>
                 </div>
                 <div class="acct-active-links">
-                  <RouterLink :to="{ name: 'orders', query: { order: activeOrders[0].id } }" class="purchase-text-link">
+                  <RouterLink :to="{ name: 'orders', query: { order: activeOrders[0].id } }" class="purchase-btn purchase-btn-primary">
                     Xem chi tiết đơn hàng <ArrowRight :size="16" aria-hidden="true" />
                   </RouterLink>
                   <RouterLink v-if="activeOrderCount > 1" :to="{ name: 'orders', query: { status: 'active' } }" class="purchase-text-link">
@@ -1171,7 +1172,7 @@ const activeOrderArtwork = computed(() => {
                 </div>
                 <RouterLink
                   :to="{ name: 'orders', query: { order: latestDelivered.id, rebuy: '1', rebuyReceived: '1' } }"
-                  class="purchase-btn purchase-btn-primary"
+                  class="purchase-btn" :class="activeOrders.length?'purchase-btn-outline':'purchase-btn-primary'"
                   >Chọn món mua lại <ArrowRight :size="16" aria-hidden="true"
                 /></RouterLink>
               </section>
@@ -1366,7 +1367,9 @@ const activeOrderArtwork = computed(() => {
               </button>
             </div>
             <div v-if="commerce.wishlist.length" class="customer26-search-row" :class="{ 'v1-wish-search-actions': !v2 }">
-              <label class="customer26-search"
+              <DopSearchField v-if="!v2" v-model="search" class="customer26-search"
+                label="Tìm sản phẩm yêu thích" placeholder="Tìm món" clear-label="Xóa từ khóa tìm món"/>
+              <label v-else class="customer26-search"
                 ><Search :size="18" /><input
                   v-model="search"
                   aria-label="Tìm sản phẩm yêu thích"
@@ -1552,7 +1555,7 @@ const activeOrderArtwork = computed(() => {
                     {{ item.label }} ({{ walletSourceUnknown ? "—" : walletCount(item.key) }})
                   </button>
                 </div>
-                <DopSelect class="v1-wallet-issuer" label="Bên phát hành" :show-label="false" :model-value="walletIssuer"
+                <DopSelect class="v1-wallet-issuer" label="Bên phát hành" :show-label="false" :model-value="walletIssuer" :active="walletIssuer!=='all'"
                   :options="[{value:'all',label:'Tất cả bên phát hành'},{value:'dop',label:'DOP Mart'},{value:'partner',label:'Gian hàng liên kết'}]"
                   @change="walletIssuer=$event as 'all'|'dop'|'partner'" />
               </div>
@@ -1881,8 +1884,8 @@ const activeOrderArtwork = computed(() => {
               <p v-if="profileError" class="customer26-error" role="alert">
                 {{ profileError }}
               </p>
-              <p v-if="profileNotice" class="customer26-success" role="status">
-                <Check :size="18" aria-hidden="true" /> {{ profileNotice }}
+              <p v-if="profileNotice"  :class="!v2&&profilePhase!=='success'?'purchase-note':'customer26-success'" role="status">
+                <Check v-if="v2||profilePhase==='success'" :size="18" aria-hidden="true" /> {{ profileNotice }}
               </p>
               <div class="customer26-form-actions">
                 <DopAsyncButton v-if="!v2" type="submit" class="purchase-btn purchase-btn-primary"

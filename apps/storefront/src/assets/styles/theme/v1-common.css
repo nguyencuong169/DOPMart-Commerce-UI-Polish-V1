@@ -21,7 +21,7 @@
   /* Error text/icon on a light tinted surface; keep --error for field borders. */
   --v1-error-ink: #b91c1c;
   --v1-radius-panel: 16px;
-  --v1-radius-control: 11px;
+  --v1-radius-control: var(--commerce-control-radius);
   --v1-shadow-panel: 0 2px 10px color-mix(in srgb, var(--commerce-action-hover) 5%, transparent);
   --v1-shadow-control: 0 2px 0 color-mix(in srgb, var(--commerce-action-hover) 14%, transparent);
 }
@@ -43,7 +43,7 @@
   position: relative;
   overflow: hidden;
   background: linear-gradient(180deg, var(--v1-surface-warm) 0%, var(--v1-surface) 100%);
-  border: 1.5px solid var(--v1-border);
+  border: 1px solid var(--v1-border);
   border-radius: var(--v1-radius-panel);
 }
 
@@ -63,8 +63,9 @@
   align-items: center;
   gap: 6px;
   color: var(--v1-brand);
-  font-weight: 800;
+  font-weight: 650;
   letter-spacing: 0.06em;
+  font-size: var(--commerce-caption-size);
 }
 
 /* -------------------------------------------------------------------------
@@ -73,10 +74,15 @@
 .storefront-content .section-head.commerce218-section-head .section-kicker {
   font-weight: 800;
 }
+.storefront-content :is(.purchase-panel,.v1-group-panel) > .purchase-panel-heading:not(.checkout25-heading),
+.storefront-content .customer26-content > .purchase-panel > .customer26-section-heading:has(h2) {
+  padding-block-end: var(--space-2);
+  border-block-end: 1px solid var(--commerce-line);
+}
 
 .storefront-content .section-head.commerce218-section-head .commerce218-section-action {
   color: var(--v1-brand);
-  font-weight: 700;
+  font-weight: 600;
   border-radius: 999px;
   transition: color 0.16s ease, background-color 0.16s ease;
 }
@@ -545,7 +551,7 @@
 .storefront-content .customer26-nav a[aria-current="page"] {
   background: var(--v1-brand-soft);
   color: var(--v1-brand);
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .storefront-content .customer26-nav a:hover:not([aria-current="page"]) {
@@ -569,7 +575,7 @@
 
 .storefront-content .purchase-text-link {
   color: var(--v1-brand);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .storefront-content .purchase-text-link:hover {

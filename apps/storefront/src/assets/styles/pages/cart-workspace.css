@@ -2,6 +2,7 @@
 .cart-workspace {
   --cart-workspace-panel-padding: clamp(14px, 1.65vw, 24px);
 }
+html[data-storefront-design="v1"] .cart-workspace { --cart-workspace-panel-padding:16px; }
 
 #cart-view.cart-workspace .purchase-layout { align-items: start; }
 #cart-view.cart-workspace .purchase-stepped-action { gap:12px; }
@@ -60,13 +61,14 @@
 }
 #cart-view.cart-workspace .cart-empty-panel ~ .cart-group-entry .cart-group-cta:hover:not(:disabled) { background: var(--commerce-action-soft); }
 @media (max-width: 767px) {
-  .cart-workspace { --cart-workspace-panel-padding:12px; }
+  .cart-workspace, html[data-storefront-design="v1"] .cart-workspace { --cart-workspace-panel-padding:12px; }
   #cart-view.cart-workspace :is(.purchase-layout,.purchase-column) { gap:12px; }
   #cart-view.cart-workspace .cart-empty-panel .commerce29-state-title { grid-row: 1 / span 2; }
   #cart-view.cart-workspace .cart-group-entry { padding: 10px 12px; gap: 4px; }
   #cart-view.cart-workspace .cart-group-intro { gap: 8px; }
   #cart-view.cart-workspace .cart-group-emblem { width: 36px; height: 36px; }
   #cart-view.cart-workspace .cart-group-info h2 { font-size: 16px; }
+  html[data-storefront-design="v1"] #cart-view.cart-workspace .cart-group-info h2 { font:var(--commerce-panel-title-font); }
   #cart-view.cart-workspace .cart-group-info p { font-size: 12px; line-height: 1.4; text-wrap: pretty; }
 }
 

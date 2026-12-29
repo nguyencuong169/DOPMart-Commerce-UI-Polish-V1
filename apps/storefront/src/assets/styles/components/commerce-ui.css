@@ -208,7 +208,7 @@ h6 {
 
 .purchase-kicker {
   color: var(--primary);
-  font-weight: 750;
+  font-weight: 650;
   font-size: 12px;
   line-height: 1.5;
   letter-spacing: .08em;
@@ -461,6 +461,7 @@ h6 {
 .purchase-text-link:not(:disabled):hover {
   text-decoration: none;
   color: var(--commerce-action-hover);
+  text-underline-offset: 3px;
 }
 
 .purchase-action-bar {
@@ -636,6 +637,7 @@ h6 {
 .purchase-page .purchase-text-link,
 .purchase-kicker {
   color: var(--commerce-action);
+  font-weight: 650;
 }
 
 #cart-view.purchase-page,
@@ -1193,6 +1195,7 @@ h6 {
     background: var(--commerce-action-soft);
     color: var(--commerce-action-hover);
     text-decoration: none;
+  text-underline-offset: 3px;
   }
 }
 

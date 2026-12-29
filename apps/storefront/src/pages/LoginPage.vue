@@ -86,8 +86,8 @@ type PasskeyPhase =
 const passwordPhase = ref<PasswordPhase>("idle");
 const passkeyPhase = ref<PasskeyPhase>("idle");
 const passkeyMessage = ref("");
-const passkeyMessageTone = ref<"neutral" | "error">("neutral");
-const failureTone = ref<"error" | "success">("error");
+const passkeyMessageTone = ref<"neutral" | "error" | "warning">("neutral");
+const failureTone = ref<"error" | "success" | "warning">("error");
 const credentialFailure = ref(false);
 const submitLatch = ref(false);
 const uiLocked = computed(() => customer.busy.value || submitLatch.value);
@@ -438,7 +438,9 @@ async function loginWithPasskey() {
     const code = error as { name?: string; status?: number };
     const cancelled =
       code.name === "NotAllowedError" || code.name === "AbortError";
-    passkeyMessageTone.value = cancelled ? "neutral" : "error";
+    passkeyMessageTone.value = cancelled ? "neutral"
+      : code.status === 429 || (passkeyPhase.value === "checking" && (!code.status || code.status >= 500))
+        ? "warning" : "error";
     passkeyMessage.value = cancelled
       ? "Đã đóng xác thực Passkey. Bạn có thể tiếp tục bằng mật khẩu."
       : code.status === 429
@@ -570,6 +572,7 @@ async function submit(eventOrMode?: Event | AuthMode) {
     }
     if (!v2 && status === 429) {
       passwordPhase.value = "retry";
+      failureTone.value = "warning";
       setFailure("Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.");
     } else if (!v2 && register && status === 409) {
       passwordPhase.value = "recovery";
@@ -580,6 +583,7 @@ async function submit(eventOrMode?: Event | AuthMode) {
       pendingFieldFocus = "contact";
     } else if (!v2 && (!status || status >= 500)) {
       passwordPhase.value = register ? "recovery" : "retry";
+      failureTone.value = "warning";
       setFailure(
         register
           ? "Chưa xác nhận được tài khoản. Kiểm tra kết nối và thử đăng nhập trước khi tạo lại."
@@ -1052,7 +1056,7 @@ function changeMode(register = !isReg.value) {
                       passwordPhase === 'success' ? 'success' : failureTone
                     "
                     :role="
-                      passwordPhase !== 'success' && failureTone === 'error'
+                      passwordPhase !== 'success' && failureTone !== 'success'
                         ? 'alert'
                         : 'status'
                     "
@@ -1095,11 +1099,11 @@ function changeMode(register = !isReg.value) {
                         passkeyPhase === 'success'
                           ? 'success'
                           : passkeyPhase === 'waiting'
-                            ? 'neutral'
+                            ? 'info'
                             : passkeyMessageTone
                       "
                       :role="
-                        passkeyMessageTone === 'error' &&
+                        passkeyMessageTone !== 'neutral' &&
                         passkeyPhase === 'retry'
                           ? 'alert'
                           : 'status'

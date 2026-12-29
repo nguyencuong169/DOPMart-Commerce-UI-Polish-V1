@@ -18,6 +18,14 @@ for (const width of [320, 375, 390, 430, 767, 768, 1024, 1366, 1440, 1920]) {
     const input = toolbar.getByRole('searchbox', {name:'Tìm gian hàng'});
     const chips = toolbar.getByRole('group', {name:'Lọc trạng thái gian hàng'});
     await expect(input).toBeVisible();
+    // Availability labels remain visible independently of stall artwork.
+    const openStatus=page.locator('[data-store-id="qa-open"] .pm1-status');
+    const pausedStatus=page.locator('[data-store-id="qa-paused"] .pm1-status');
+    const closedStatus=page.locator('[data-store-id="qa-closed"] .pm1-status');
+    await expect(openStatus).toBeVisible();
+    await expect(pausedStatus).toBeVisible();
+    await expect(closedStatus).toBeVisible();
+    await expect(openStatus).toHaveCSS('font-size','12px');
     await page.evaluate(() => document.fonts.ready);
     if (width === 1440 || width === 390) {
       await page.screenshot({ path:testInfo.outputPath('market-'+width+'.png') });
@@ -107,6 +115,8 @@ test('V1 partner previews count only visible cards and align real mobile rows af
     }
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
   }
-  await booth.getByRole('link',{name:'Khám phá gian hàng'}).click();
+  const visit=booth.getByRole('link',{name:'Khám phá gian hàng'});
+  await expect(visit).toHaveCSS('font-size','14px');
+  await visit.click();
   await expect(page).toHaveURL(/store=qa-big/);
 });

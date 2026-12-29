@@ -935,7 +935,7 @@
   height: 46px;
   min-height: 46px;
   padding-inline: 16px;
-  border-radius: 12px;
+  border-radius: var(--commerce-control-radius);
   border: 1px solid var(--commerce-field-line);
   background: var(--commerce-paper);
   font-size: var(--auth-input-font-size);
@@ -1011,7 +1011,7 @@
 #login-view.commerce-login:not(.v2-login) .v1-login-card .dop-action-status[data-tone="success"] { color:var(--success); }
 /* Submit button: refined height and text size */
 #login-view.commerce-login:not(.v2-login) .v1-login-card .commerce-auth-submit {
-  border-radius: 12px;
+  border-radius: var(--commerce-control-radius);
   min-height: 46px;
   height: 46px;
   font-size: 14px;
@@ -1032,8 +1032,12 @@
 
 /* Login title scale */
 #login-view.commerce-login:not(.v2-login) .v1-login-card h1.commerce-page-title {
-  font: 800 var(--auth-title-size)/1.25 var(--font-heading);
+  font: 700 var(--auth-title-size)/1.2 var(--font-heading);
   letter-spacing: -0.02em;
+}
+
+@media (max-width: 359px) {
+  #login-view.commerce-login:not(.v2-login) .v1-login-card { --auth-title-size: var(--commerce-title-size); }
 }
 
 /* Subtitle / description */

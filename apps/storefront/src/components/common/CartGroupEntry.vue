@@ -105,9 +105,9 @@ function joinGroup() {
         </div>
         <DopSelect :model-value="duration" :options="options" label="Thời gian mở nhóm"
           :show-label="false" size="lg" :disabled="busy||pendingCreate" @change="duration = Number($event)" />
-        <DopAsyncButton v-if="isV1" class="purchase-btn purchase-btn-outline cart-group-cta" :class="{'cart-group-cta--hub':groupHub}"
+        <DopAsyncButton v-if="isV1" class="purchase-btn cart-group-cta" :class="[groupHub?'purchase-btn-primary':'purchase-btn-outline',{'cart-group-cta--hub':groupHub}]"
           :label="busy?(pendingCreate?'Đang kiểm tra…':'Đang tạo nhóm…'):pendingCreate?'Kiểm tra nhóm':'Tạo nhóm'" :phase="busy?(pendingCreate?'checking':'pending'):pendingCreate?'recovery':'idle'"
-          variant="outline" :disabled="busy" @click="createGroup"/>
+          :variant="groupHub?'primary':'outline'" :disabled="busy" @click="createGroup"/>
         <button v-else type="button" class="purchase-btn purchase-btn-outline cart-group-cta" :class="{ 'cart-group-cta--hub': groupHub }" :disabled="busy" @click="createGroup">
           {{ busy ? 'Đang tạo nhóm…' : 'Tạo nhóm' }}
         </button>

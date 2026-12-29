@@ -17,7 +17,7 @@ onBeforeUnmount(()=>{if(dialog.value?.open)dialog.value.close();});
 
 <template>
   <Teleport to="body">
-    <dialog ref="dialog" class="group-ready-dialog" :aria-labelledby="titleId" :aria-describedby="descId"
+    <dialog ref="dialog" class="group-ready-dialog" :data-retail="v1||undefined" :aria-labelledby="titleId" :aria-describedby="descId"
       @cancel="cancel" @click="backdrop">
       <div class="grd-inner" :aria-busy="busy||undefined">
         <button type="button" class="grd-close" aria-label="Đóng xác nhận chốt món" :disabled="busy" @click="close"><X :size="21" aria-hidden="true"/></button>
@@ -79,4 +79,5 @@ onBeforeUnmount(()=>{if(dialog.value?.open)dialog.value.close();});
 .grd-secondary:hover:not(:disabled) { background:var(--commerce-neutral); }
 .group-ready-dialog button:disabled { opacity:.6;cursor:not-allowed; }
 .group-ready-dialog button:focus-visible { outline:2px solid var(--commerce-focus);outline-offset:2px; }
+.group-ready-dialog[data-retail=true] .grd-title h2 { font:var(--commerce-panel-title-font); }
 </style>

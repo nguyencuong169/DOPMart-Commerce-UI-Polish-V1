@@ -1927,9 +1927,9 @@
 }
 #catalog-view.v1-catalog-unified .v1-catalog-toolbar .catalog-heading-group h1 {
   margin:0;
-  font-size:clamp(17px,1.65vw,25px);
+  font:var(--commerce-page-title-font);
   overflow-wrap:anywhere;
-  line-height:1.17;
+  line-height:1.2;
 }
 #catalog-view.v1-catalog-unified .catalog-title-prefix { color:inherit; }
 #catalog-view.v1-catalog-unified .v1-catalog-toolbar .catalog-heading-group .catalog-result-meta { display:block; margin:4px 0 0; font-size:12px; }
@@ -1941,7 +1941,7 @@
   background:transparent; color:var(--commerce-ink); font-size:13px; font-weight:650; white-space:nowrap;
 }
 .v1-catalog-categories .is-empty:not([aria-pressed="true"]) { color:var(--commerce-muted); }
-.v1-catalog-categories button[aria-pressed="true"] { font-weight:750; color:var(--commerce-action-hover); }
+.v1-catalog-categories button[aria-pressed="true"] { font-weight:700; color:var(--commerce-action-hover); }
 .v1-catalog-categories button[aria-pressed="true"]::after {
   content:""; position:absolute; inset:auto 9px 0; height:2px; border-radius:999px; background:var(--commerce-action);
 }
@@ -1954,7 +1954,7 @@
 .v1-catalog-filter-toggle {
   display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:var(--commerce-touch);
   width:auto; inline-size:auto; padding:0 9px; border:1px solid var(--commerce-line); border-radius:8px;
-  background:var(--commerce-paper); color:var(--commerce-ink); font-size:13px; font-weight:650; white-space:nowrap;
+  background:var(--commerce-paper); color:var(--commerce-ink); font-size:14px; font-weight:650; white-space:nowrap;
 }
 .v1-catalog-filter-toggle small {
   display:grid; place-items:center; min-width:17px; min-height:17px; padding:0 4px; border-radius:999px;
@@ -2017,7 +2017,7 @@
 }
 @container (max-width:540px) {
   #catalog-view.v1-catalog-unified .v1-catalog-toolbar { min-height:52px; gap:0 2px; margin-bottom:8px; }
-  #catalog-view.v1-catalog-unified .v1-catalog-toolbar .catalog-heading-group h1 { font-size:clamp(16px,4.6vw,20px); }
+  #catalog-view.v1-catalog-unified .v1-catalog-toolbar .catalog-heading-group h1 { font-size:var(--commerce-title-size); }
   .v1-catalog-tools { gap:2px; }
   .v1-catalog-controls { gap:0; padding:0; border:0; }
   #catalog-view .v1-catalog-controls :is(.dop-select-trigger,.v1-catalog-filter-toggle) {

@@ -198,7 +198,7 @@ async function addPair() {
             <span class="mood-remaining">Còn <b>{{ formatMoney(budget - displayed.total) }}</b> trong ngân sách</span>
           </div>
           <div class="mood-actions">
-            <RouterLink v-if="result !== 'idle' && attemptRoute" :to="attemptRoute" class="mood-add">
+            <RouterLink v-if="result !== 'idle' && attemptRoute" :to="attemptRoute" class="mood-add" :data-phase="result === 'added' ? 'next' : 'recovery'">
               <ShoppingCart :size="17" aria-hidden="true" /> {{ result === 'added' ? 'Mở giỏ' : 'Kiểm tra giỏ' }}
             </RouterLink>
             <DopAsyncButton v-else-if="result==='idle'" class="mood-add" :label="pending?'Đang thêm…':'Thêm 2 món'" :phase="pending?'pending':'idle'" :disabled="!canAdd" @click="addPair"/>
@@ -397,7 +397,7 @@ async function addPair() {
 .mood-total {
   margin-block-start:-7px;
   color: var(--commerce-action-hover);
-  font: 900 clamp(1.8rem,3.1vw,2.8rem)/1.08 var(--font-heading);
+  font: 800 clamp(20px,3.1vw,28px)/1.2 var(--font-heading);
   letter-spacing: -.045em;
 }
 .mood-allowance { display: grid; gap: 6px; width: 100%; }
@@ -415,7 +415,7 @@ async function addPair() {
   background: var(--commerce-success);
   transition: inline-size 180ms ease;
 }
-.mood-remaining b { color: var(--commerce-success); font-weight: 800; }
+.mood-remaining b { color: var(--commerce-success); font-weight: 700; }
 .mood-actions { display:flex; flex-wrap:wrap; align-items:center; gap:4px; max-inline-size:100%; }
 .mood-add, .mood-swap {
   min-height: var(--commerce-touch);
@@ -427,7 +427,7 @@ async function addPair() {
   white-space: nowrap;
 }
 .mood-add {
-  border-radius: 999px;
+  border-radius: var(--commerce-control-radius);
   background: var(--commerce-action);
   color: var(--commerce-paper);
   padding-inline: 15px;
@@ -435,13 +435,16 @@ async function addPair() {
 .mood-add:hover:not(:disabled) { background: var(--commerce-action-hover); }
 .mood-swap {
   padding-inline: 10px;
-  border-radius: 999px;
+  border-radius: var(--commerce-control-radius);
   background: var(--commerce-paper);
   color: var(--commerce-action-hover);
   border: 1px solid var(--commerce-line);
   flex: none;
 }
 .mood-swap:hover:not(:disabled) { border-color: var(--commerce-action); background: var(--commerce-action-soft); }
+.mood-swap:disabled {
+  cursor: not-allowed;
+}
 .mood-add:disabled, .mood-swap:disabled {
   color: var(--commerce-disabled-ink);
   background: var(--commerce-disabled-bg);

@@ -250,7 +250,7 @@ const labels:Record<string,string>={pending:v2?"Chờ duyệt":normalizeOrderSta
         <RouterLink v-if="current" class="v1-group-list-row" :to="{name:'group-order',params:{code:current.inviteCode}}">
           <UsersRound class="v1-group-icon" :size="22" aria-hidden="true" />
           <span class="v1-group-list-copy"><strong>{{ current.name }}</strong><small>{{ current.members.length }} người · {{ current.isOwner ? 'Trưởng nhóm' : 'Thành viên' }}</small></span>
-          <span class="v1-group-state"><Clock3 :size="15" aria-hidden="true" /> {{ currentNote }}</span>
+          <span class="v1-group-state" :data-status="current.status"><Clock3 :size="15" aria-hidden="true" /> {{ currentNote }}</span>
           <ArrowRight :size="18" aria-hidden="true"/>
         </RouterLink>
         <div v-if="current?.status==='OPEN'" class="v1-group-actions">
@@ -263,7 +263,7 @@ const labels:Record<string,string>={pending:v2?"Chờ duyệt":normalizeOrderSta
           <span class="v1-group-list-copy"><strong>{{ room.name }}</strong>
             <small>{{ room.memberCount }} người · {{ room.isOwner ? 'Trưởng nhóm' : 'Thành viên' }}</small>
           </span>
-          <span class="v1-group-state">{{ room.status === 'LOCKED' ? 'Đã chốt nhóm' : room.status === 'ORDERED' ? 'Đang theo dõi đơn' : 'Đang mở' }}</span>
+          <span class="v1-group-state" :data-status="room.status">{{ room.status === 'LOCKED' ? 'Đã chốt nhóm' : room.status === 'ORDERED' ? 'Đang theo dõi đơn' : 'Đang mở' }}</span>
           <ArrowRight :size="18" aria-hidden="true" />
         </RouterLink>
       </section>
@@ -285,7 +285,7 @@ const labels:Record<string,string>={pending:v2?"Chờ duyệt":normalizeOrderSta
         <div class="purchase-panel-heading"><h2 id="group-history-title">Lịch sử đơn nhóm</h2></div>
         <RouterLink v-for="g in historyRows" :key="g.id" :to="{name:'group-order',params:{code:g.inviteCode}}" class="v1-group-list-row">
           <UsersRound class="v1-group-icon" :size="21" aria-hidden="true"/>
-          <span class="v1-group-list-copy"><strong>{{g.name}}</strong><small>{{labels[g.order?.status??'']||'Đã đặt hàng'}} · {{g.isOwner?'Trưởng nhóm':'Thành viên'}}<template v-if="g.amountLabel"> · {{g.amountLabel}}</template></small></span>
+          <span class="v1-group-list-copy"><strong>{{g.name}}</strong><small><span class="v1-group-state" :data-status="g.order?.status">{{labels[g.order?.status??'']||'Đã đặt hàng'}}</span> · {{g.isOwner?'Trưởng nhóm':'Thành viên'}}<template v-if="g.amountLabel"> · {{g.amountLabel}}</template></small></span>
           <strong v-if="g.displayTotal!==undefined" class="v1-group-total">{{formatMoney(g.displayTotal)}}</strong><ArrowRight :size="18" aria-hidden="true"/>
         </RouterLink>
       </section>

@@ -390,7 +390,7 @@ onBeforeUnmount(() => {
   <Teleport to="body" :disabled="expandedPage">
     <component :is="expandedPage ? 'section' : 'dialog'" :id="panelId" ref="dialog"
       :class="expandedPage ? 'purchase-panel v2-notification-page' : ['storefront-notifications', v2 && 'v2-notification-popup']"
-      :popover="!expandedPage && anchored ? 'manual' : undefined" :aria-labelledby="titleId"
+      :data-retail="!v2?'v1':undefined" :popover="!expandedPage && anchored ? 'manual' : undefined" :aria-labelledby="titleId"
       @close="onClose" @click.self="close()">
       <div class="notification-panel">
         <header class="notification-head">
@@ -428,7 +428,11 @@ onBeforeUnmount(() => {
 
         <div v-if="readError || loadError" class="notification-feedback" role="status">
           <span>{{ readError ? 'Chưa đánh dấu được. Vui lòng thử lại.' : 'Chưa tải được thông báo.' }}</span>
-          <button v-if="loadError" type="button" class="notification-action" :disabled="loading || saving" @click="refresh">Thử lại</button>
+          <button v-if="loadError" type="button" class="notification-action" :class="{'dop-inline-action':!v2}" :data-phase="!v2&&loading?'checking':undefined"
+            :disabled="loading || saving" :aria-busy="!v2&&loading||undefined" @click="refresh">
+            <LoaderCircle v-if="!v2&&loading" class="dop-action-icon" :size="16" aria-hidden="true"/>
+            {{ !v2&&loading?'Đang tải…':'Thử lại' }}
+          </button>
         </div>
 
         <div class="notification-scroll" :aria-busy="(loading && !snapshot) || saving || undefined">
@@ -792,5 +796,17 @@ onBeforeUnmount(() => {
   .notification-action { min-height: 44px; }
   .notification-row { gap: 10px; padding-inline: 14px 8px; }
   .notification-toolbar { padding-inline: 14px 8px; }
+}
+[data-retail="v1"] .notification-head h2 { font:700 20px/1.3 var(--font-heading); }
+[data-retail="v1"] :is(.notification-close,.notification-read) { width:44px; height:44px; }
+[data-retail="v1"] :is(.notification-tabs button,.notification-action) { min-height:44px; font-size:14px; }
+[data-retail="v1"] .notification-tabs button[aria-pressed='true'] {
+  font-weight:700;
+}
+[data-retail="v1"] .notification-row--unread .notification-row-copy strong { font-weight:700; }
+[data-retail="v1"] :is(.notification-action,.notification-read)[aria-busy='true'] { opacity:1;
+}
+@media (max-width:767px) {
+  [data-retail="v1"] .notification-head h2 { font-size:18px; }
 }
 </style>

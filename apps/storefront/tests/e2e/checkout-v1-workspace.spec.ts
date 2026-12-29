@@ -66,6 +66,14 @@ for(const width of [320,390,768,1024,1366,1440,1920]){
      const form=page.locator('.checkout-v1-workspace');
      await expect(form.getByRole('heading',{name:'Thông tin giao hàng'})).toBeVisible();
      await expect(form.getByRole('heading',{name:'Phương thức thanh toán'})).toBeVisible();
+     // Section headers must read as a higher tier than form elements; the
+     // selected tender remains unique.
+     for(const heading of ['Thông tin giao hàng','Phương thức thanh toán','Voucher']){
+       const title=form.getByRole('heading',{name:heading,exact:true});
+       await expect(title).toHaveCSS('font-size',(width<360?18:width<768?20:22)+'px');
+       await expect(title).toHaveCSS('font-weight','800');
+     }
+     await expect(form.locator('.checkout-v1-tender[data-selected="true"]')).toHaveCount(1);
      await expect(form.getByRole('radio')).toHaveCount(2);
      await expect(order.getByRole('radio')).toHaveCount(0);
      for(const prop of ['padding-top','border-top-width','border-top-left-radius','background-color']){

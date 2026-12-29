@@ -232,7 +232,7 @@ async function quickAddDish(store: PartnerStorePublic, product: Product, unit?: 
           </div>
         </header>
         <div :class="stage ? 'market-content v2-office-wrap' : undefined">
-        <h2 v-if="stage" class="commerce27-sr-only">Danh sách gian hàng</h2>
+        <h2 v-if="stage || v1" class="commerce27-sr-only">Danh sách gian hàng</h2>
         <div v-if="requestedShop" class="v2-seller-market-return">
           <RouterLink  :to="v1?{name:'partner-market'}:stageMarketLink()">Mọi gian hàng <ArrowRight :size="16" aria-hidden="true" /></RouterLink>
         </div>
@@ -243,11 +243,11 @@ async function quickAddDish(store: PartnerStorePublic, product: Product, unit?: 
           Chưa xác nhận được tình trạng của quầy. Bạn vẫn có thể xem thực đơn. <button type="button" :class="v1 ? 'purchase-text-link' : undefined" @click="loadPartnerStores(true)">Thử lại</button>
         </p>
 
-        <div v-if="partnerStoresLoading && !hasPartnerStoresSnapshot" class="v2-office-box v2-office-shop-empty" role="status">
+        <div v-if="partnerStoresLoading && !hasPartnerStoresSnapshot" class="v2-office-box v2-office-shop-empty" :data-feedback="v1 ? 'info' : undefined" role="status">
           <Store :size="30" :stroke-width="1.5" aria-hidden="true" />
           <p>Đang tải danh sách gian hàng liên kết…</p>
         </div>
-        <div v-else-if="partnerStoresError && !partnerStores.length" class="v2-office-box v2-office-shop-empty">
+        <div v-else-if="partnerStoresError && !partnerStores.length" class="v2-office-box v2-office-shop-empty" :data-feedback="v1 ? 'danger' : undefined">
           <Store :size="30" :stroke-width="1.5" aria-hidden="true" />
           <p>Chưa tải được danh sách gian hàng. Vui lòng thử lại.</p>
           <button type="button" :class="v1 ? 'purchase-btn purchase-btn-outline' : 'v2-office-action'" @click="loadPartnerStores(true)">Thử lại</button>
@@ -272,7 +272,7 @@ async function quickAddDish(store: PartnerStorePublic, product: Product, unit?: 
         <div v-else-if="v1" class="pm1-list">
           <article
             v-for="st in filteredBooths" :key="st.id" class="pm1-row"
-            :data-store-id="st.id" :data-store-tone="st.themeTone" :data-store-closed="!st.isOpenNow || undefined"
+            :data-store-id="st.id" :data-store-tone="st.themeTone" :data-store-closed="!st.isOpenNow || undefined" :data-store-availability="st.availability"
           >
             <div class="pm1-stall">
               <span class="pm1-awning" aria-hidden="true"></span>

@@ -50,12 +50,13 @@ are not tokens for V3 or V43.
   `--commerce-muted`, `--commerce-line`, and existing semantic status
   tokens. Hero and campaign artwork retain their approved colors.
 - Functional typography: Be Vietnam Pro headings, Inter body/control/price.
-  Page title 28/24/20px (desktop/phone/≤359px); panel title 20/18px;
-  UI body 14px; captions 12px; text-entry mobile 16px. Monetary totals
+  Page title 28/24/20px (desktop/phone/≤359px), weight 700;
+  panel and section title 22/20/18px, weight 800; subheading 16/14px.
+  UI body 14px/1.55; labels 13px/600; captions 12px; text-entry mobile 16px. Monetary totals
   and changing counts use tabular numbers. Source Serif 4 is retained for
   editorial board post titles and facts; campaign display and ticket
   value/brand art retain distinct roles.
-- Spacing: existing 4px grid, 8/12/16/24px steps; 12px mobile inner gutter
+- Spacing: existing 4px grid, 4/8/12/16/24/32px steps; 12px mobile inner gutter
   (8px narrow where defined). Main and navigation meet without outer gaps.
 - Radius: panel/card 16px; media/control 10px; circular cart controls.
   Mobile cart, increase and decrease share a 30–34px visible disk inside

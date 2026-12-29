@@ -1327,7 +1327,7 @@ void refreshComboContents();
               <p v-else-if="!pairAttempt && !bundle.canAdd" class="pdp211-pair-warning">
                 Kiểm tra số lượng trong giỏ hoặc chọn món khác.
               </p>
-              <DopAsyncButton class="purchase-btn purchase-btn-primary" :label="pairLabel" :icon="pairComplete?'arrow':'plus'"
+              <DopAsyncButton class="purchase-btn purchase-btn-outline" variant="outline" :label="pairLabel" :icon="pairComplete?'arrow':'plus'"
                 :phase="pairPending ? 'pending' : pairComplete ? 'next' : pairAttempt ? 'recovery' : 'idle'"
                 :disabled="pairAttempt ? pending || customer.busy.value : !canStartPair" @click="addBundle"/>
               <RouterLink v-if="!pairAttempt" :to="basketRoute" class="purchase-text-link"

@@ -379,7 +379,7 @@ test('V1 voucher next action ignores an unselected qualifying partner item',asyn
  const selected=page.getByRole('checkbox',{name:'Chọn Món Gian hàng A',exact:true});
  await expect(selected).toBeChecked();await selected.uncheck();await expect(selected).not.toBeChecked();
  // Keep the current in-app basket selection. A cold reload intentionally reads a fresh cart.
- await page.getByRole('link',{name:'Ưu đãi',exact:true}).first().click();
+ await page.getByRole('link',{name:'Xem ưu đãi',exact:true}).first().click();
  await expect(page).toHaveURL(/\/deals/);
  const use=page.getByRole('button',{name:'Sử dụng '+code+' · Gian hàng A'});
  await expect(use).toBeEnabled();await use.click();

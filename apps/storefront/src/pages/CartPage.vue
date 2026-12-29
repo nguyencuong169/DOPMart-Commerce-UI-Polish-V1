@@ -437,10 +437,10 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id),t
               ><span>Thành tiền</span><span></span>
             </div>
             <template v-for="sellerGroup in sellerCartGroups" :key="sellerGroup.storeId ? 'seller:' + sellerGroup.storeId : 'dop'">
-              <h2 v-if="sellerGroup.name" class="market-seller-group" :data-store-id="sellerGroup.storeId ?? ''">
+              <component :is="v2 ? 'h2' : 'h3'" v-if="sellerGroup.name" class="market-seller-group" :data-store-id="sellerGroup.storeId ?? ''">
                 {{ sellerGroup.name }}
                 <small>{{ sellerGroup.lines.length }} mặt hàng · {{ sellerGroup.selfFulfilled ? 'Gian hàng tự giao' : 'DOP Mart giao' }}</small>
-              </h2>
+              </component>
             <article v-for="item in sellerGroup.lines" :key="item.id" class="cart25-row">
               <div class="cart25-product">
                 <label class="purchase-check cart25-item-check"
@@ -602,7 +602,7 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id),t
                 "Sản phẩm không khả dụng"
               }}</span
               >
-              <DopAsyncButton v-if="!v2" variant="ghost" icon="none" class="purchase-text-link"
+              <DopAsyncButton v-if="!v2" variant="ghost" icon="none" class="purchase-text-link cart25-remove-unavailable"
                 :label="removing?.id===item.id ? 'Đang xóa…' : 'Xóa'" :phase="removing?.id===item.id ? 'pending' : 'idle'"
                 :disabled="busy" @click="remove(item.id)" />
               <button v-else
@@ -948,11 +948,13 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id),t
   background: var(--commerce-action);
   transition: width 220ms var(--ease-out);
 }
+#cart-view:not(.v2-cart) .cart-voucher-fill { transition:width 180ms var(--ease-out); }
 .cart-voucher-progress.is-unlocked .cart-voucher-fill {
   background: var(--commerce-success);
 }
 @media (prefers-reduced-motion: reduce) {
-  .cart-voucher-fill {
+  .cart-voucher-fill,
+  #cart-view:not(.v2-cart) .cart-voucher-fill {
     transition: none;
   }
 }

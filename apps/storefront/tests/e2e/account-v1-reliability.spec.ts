@@ -303,3 +303,19 @@ test('V1 account common fields expose inline validation, focus first error and r
  await expect(page.locator('#account-addr-street-err')).toHaveText('Nhập địa chỉ nhận hàng đầy đủ.');
  expect(state.posts).toHaveLength(0);
 });
+
+test('V1 account highlights one next action, with secondary glance shortcuts',async({page})=>{
+ const state=await fixture(page);
+ const base={createdAt:'2026-12-27T12:00:00Z',total:24000,items:[{productId:'red',quantity:2,unitPrice:12000,unitId:'u',unitName:'Lon',unitMultiplier:1}]};
+ state.orders=[{...base,id:'active-retail',status:'shipping'},{...base,id:'repeat-retail',status:'completed'}];
+ await page.goto('/account?ui=v1');
+ const focus=page.locator('.acct-focus');
+ await expect(focus.locator('.acct-active .purchase-btn-primary')).toHaveText(/Xem chi tiết đơn hàng/);
+ await expect(focus.locator('.acct-reorder .purchase-btn-outline')).toHaveText(/Chọn món mua lại/);
+ await expect(focus.locator('.purchase-btn-primary')).toHaveCount(1);
+ await expect(focus.locator('.acct-active-amount')).toContainText('24.000đ');
+ state.orders=[state.orders[1]];
+ await page.reload();
+ await expect(focus.locator('.acct-active')).toHaveCount(0);
+ await expect(focus.locator('.acct-reorder .purchase-btn-primary')).toHaveText(/Chọn món mua lại/);
+});

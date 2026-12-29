@@ -232,3 +232,28 @@ test('V1 recovers a committed preference with lost acknowledgement by reading, n
   await expect(page.getByText('Chưa xác nhận được thay đổi.')).toHaveCount(0);
   expect(updates).toEqual([{token:'fixture-a',change:{news:true}}]);
 });
+
+test('V1 notification preferences shows pending on the initiating switch only',async({page})=>{
+ const {updates}=await fixture(page);
+ await page.goto(settingsPath+'&ui=v1');
+ const news=page.getByRole('switch',{name:'Tin DOP Mart'});
+ const promo=page.getByRole('switch',{name:'Khuyến mãi'});
+ await expect(news).not.toBeChecked();
+ let release!:()=>void;const gate=new Promise<void>(resolve=>{release=resolve;});
+ let requests=0;
+ await page.route('**'+prefsPath,async route=>{
+   if(route.request().method()==='PATCH'){requests++;await gate;}
+   await route.fallback();
+ });
+ await news.click();
+ try{
+  await expect.poll(()=>requests).toBe(1);
+  await expect(news).toHaveAttribute('aria-busy','true');
+  await expect(promo).not.toHaveAttribute('aria-busy','true');
+  await expect(news).not.toBeChecked(); // until the write is confirmed
+  await expect(news).toContainText('Đang lưu…');
+  await expect(promo).toHaveAttribute('aria-disabled','true');
+ }finally{release();}
+ await expect(news).toBeChecked();
+ expect(updates).toHaveLength(1);
+});

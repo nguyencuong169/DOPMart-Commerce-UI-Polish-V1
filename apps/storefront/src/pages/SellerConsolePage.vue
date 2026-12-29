@@ -631,7 +631,7 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
           <form class="seller-fields seller-history-search" role="search" aria-label="Tìm trong lịch sử đơn của quầy" @submit.prevent="v1?runHistorySearch():searchHistory()">
             <label><span class="seller-history-search-label">Mã đơn hoặc mã phần đơn</span><input v-model="historySearch" aria-label="Mã đơn hoặc mã phần đơn" placeholder="Tìm mã đơn" type="search" maxlength="80" /></label>
             <div class="seller-controls">
-              <DopAsyncButton v-if="v1" class="purchase-btn purchase-btn-outline seller-mobile-icon-action" type="submit" variant="outline" icon="search" aria-label="Tìm đơn" title="Tìm đơn"
+              <DopAsyncButton v-if="v1" class="purchase-btn purchase-btn-outline seller-mobile-icon-action seller-search-submit" type="submit" variant="outline" icon="search" aria-label="Tìm đơn" title="Tìm đơn"
                 :label="historyOrigin==='search'?'Đang tìm…':'Tìm đơn'" :phase="historyBusy&&historyOrigin==='search'?'checking':'idle'" :disabled="historyBusy"/>
               <button v-else class="purchase-btn purchase-btn-outline seller-mobile-icon-action" type="submit" aria-label="Tìm đơn" title="Tìm đơn" :disabled="historyBusy"><Search :size="18" aria-hidden="true" /><span>Tìm đơn</span></button>
               <DopAsyncButton v-if="v1&&(historyQuery||historySearch||historyOrigin==='clear')" class="purchase-btn purchase-btn-outline seller-mobile-icon-action" variant="outline" icon="none" aria-label="Xóa tìm kiếm" title="Xóa tìm kiếm"
@@ -654,7 +654,7 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
         <li v-for="order in group.rows" :key="order.id" :id="'seller-part-'+order.id"
           :aria-current="focusedOrderId === order.id ? 'true' : undefined" :tabindex="focusedOrderId === order.id ? -1 : undefined" class="seller-row">
           <div class="seller-head-row">
-            <div><strong>Đơn {{ order.orderId }}</strong><small v-if="focusedOrderId === order.id" class="seller-order-link">Đơn từ thông báo</small><p>{{ sellerDate(order.createdAt) }} · {{ sellerStatus[order.status] || order.status }}</p></div>
+            <div><strong>Đơn {{ order.orderId }}</strong><small v-if="focusedOrderId === order.id" class="seller-order-link">Đơn từ thông báo</small><p>{{ sellerDate(order.createdAt) }} · <span :class="v1?'seller-order-status':undefined" :data-status="v1?order.status:undefined">{{ sellerStatus[order.status] || order.status }}</span></p></div>
             <strong>{{ sellerVnd(order.total) }}</strong>
           </div>
           <details class="seller-order-detail" :open="focusedOrderId === order.id || undefined">
@@ -676,7 +676,7 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
             <div class="seller-controls"><button type="button" class="purchase-btn" :class="orderAction.status === 'cancelled' ? ['purchase-btn-danger', { 'seller-confirm-cancel': desktop }] : 'purchase-btn-primary'" :disabled="loading || saving || needsRefresh" @click="saveOrder" :aria-busy="v1&&saving||undefined">{{ v1&&saving?'Đang cập nhật…':orderAction.status === 'cancelled' ? 'Hủy phần đơn' : 'Xác nhận' }}</button><button type="button" class="purchase-btn purchase-btn-outline" :disabled="saving" @click="clearDrafts">Quay lại</button></div>
           </div>
           <div v-else class="seller-controls">
-            <button type="button" class="purchase-btn" :class="status === 'cancelled' ? 'purchase-btn-outline' : 'purchase-btn-primary'" v-for="(label,status) in sellerOrderActions[order.status]" :key="status"
+            <button type="button" class="purchase-btn"  :class="v1?['purchase-btn-outline',status==='cancelled'?'seller-order-cancel-action':'']:status==='cancelled'?'purchase-btn-outline':'purchase-btn-primary'" v-for="(label,status) in sellerOrderActions[order.status]" :key="status"
               :disabled="loading || saving || needsRefresh" @click="confirmAction(order,String(status))">{{ label }}</button>
           </div>
           <V1ConfirmationDialog v-if="v1 && orderAction?.order.id === order.id"
