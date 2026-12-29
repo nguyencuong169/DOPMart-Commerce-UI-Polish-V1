@@ -16,7 +16,7 @@ const stale = 'sku-07617', stalePack = 'unit-07617-pack';
 const routes = '/commerce/group-orders';
 let token;
 
-async function api(path, method = 'GET', body) {
+async function api(path, method = 'GET', body, expectedStatus) {
   const response = await fetch(apiBase.href.replace(/\/$/, '') + path, {
     method, headers: {
       'Content-Type': 'application/json',
@@ -24,11 +24,12 @@ async function api(path, method = 'GET', body) {
     }, body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = await response.json();
-  assert.ok(response.ok, `${method} ${path}: ${response.status} ${JSON.stringify(data)}`);
+  if (expectedStatus !== undefined) assert.equal(response.status,expectedStatus,`${method} ${path}: ${response.status} ${JSON.stringify(data)}`);
+  else assert.ok(response.ok, `${method} ${path}: ${response.status} ${JSON.stringify(data)}`);
   return data;
 }
 const set = (product, unitId, quantity) => api('/commerce/cart/' + product, 'PUT', { unitId, quantity });
-const create = (key) => api(routes, 'POST', { durationMinutes:30, ...(key ? { key } : {}) });
+const create = (key) => api(routes, 'POST', { name:'  Nhóm kiểm thử giỏ  ', durationMinutes:30, ...(key ? { key } : {}) });
 const cart = () => api('/commerce/cart');
 const lines = (items) => items.map(i => [i.productId, i.unitId, i.quantity])
   .sort((a, b) => String(a[0]).localeCompare(String(b[0])) || String(a[1]).localeCompare(String(b[1])));
@@ -50,11 +51,24 @@ try {
   await set(milk,box,1);
   await set(stale,stalePack,1);
 
+  const profile=await api('/commerce/profile');
+  const ownerRoomCount=async()=>(await db.query('SELECT count(*)::int AS n FROM "GroupOrder" WHERE "ownerId"=$1',[profile.id])).rows[0].n;
+  const beforeInvalid=await ownerRoomCount(), beforeInvalidCart=lines(await cart());
+  const beforeInvalidStock=(await db.query('SELECT "productId",quantity,"reservedQuantity" FROM "Inventory" WHERE "productId"=ANY($1) ORDER BY "productId"',[[milk,stale]])).rows;
+  for(const body of [{},{name:''},{name:' 	 '},{name:42},{name:'x'.repeat(101)}]){
+    const invalid=await api(routes,'POST',{...body,durationMinutes:30,key:randomUUID()},400);
+    assert.equal(invalid.code,'INVALID_GROUP_NAME');
+  }
+  assert.equal(await ownerRoomCount(),beforeInvalid,'invalid group names must never create rooms');
+  assert.deepEqual(lines(await cart()),beforeInvalidCart);
+  assert.deepEqual((await db.query('SELECT "productId",quantity,"reservedQuantity" FROM "Inventory" WHERE "productId"=ANY($1) ORDER BY "productId"',[[milk,stale]])).rows,beforeInvalidStock);
+
   await db.query('UPDATE "Product" SET active=false WHERE id=$1', [stale]);
   try {
     const key=randomUUID();
     const inventoryBefore=(await db.query('SELECT "productId",quantity,"reservedQuantity" FROM "Inventory" WHERE "productId"=ANY($1) ORDER BY "productId"',[[milk,stale]])).rows;
     const mixed = await create(key);
+    assert.equal(mixed.name,'Nhóm kiểm thử giỏ');
     assert.equal(mixed.skippedCartLineCount,1);
     assert.deepEqual(lines(mixed.items),[[milk,box,1]]);
     assert.deepEqual(lines(await cart()),[[milk,box,1],[stale,stalePack,1]]);
@@ -64,6 +78,8 @@ try {
       const replay=await create(key);
       assert.equal(replay.id,mixed.id);
       assert.equal(replay.inviteCode,mixed.inviteCode);
+      const legacyReplay=await api(routes,'POST',{durationMinutes:30,key});
+      assert.equal(legacyReplay.id,mixed.id,'already-committed legacy calls recover instead of duplicating');
       assert.equal(replay.skippedCartLineCount,undefined,'the historical copy count is unknown, not zero');
       assert.deepEqual(lines(replay.items),[[milk,box,1]]);
       assert.deepEqual(lines(await cart()),[[milk,box,1],[stale,stalePack,1]]);
@@ -115,7 +131,7 @@ try {
   } finally {
     await db.query('UPDATE "Inventory" SET quantity=$2 WHERE "productId"=$1',[milk,inventory.quantity]);
   }
-  console.log('PASS mixed cart, committed replay/concurrent creation, full owner cleanup at checkout and aggregate unit availability.');
+  console.log('PASS required trimmed name, unchanged cart/stock on rejection, mixed cart, committed replay/concurrent creation, full owner cleanup at checkout and aggregate unit availability.');
 } finally {
   await db.end();
 }

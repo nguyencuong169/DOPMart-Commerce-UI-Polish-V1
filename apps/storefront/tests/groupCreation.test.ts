@@ -70,6 +70,36 @@ describe('shared storefront group creation recovery', () => {
     await expect(createGroupWithRecovery(original)).rejects.toThrow('Customer identity unavailable');
     expect(customer.request).not.toHaveBeenCalled();
   });
+  it('requires a nonblank trimmed name before starting a fresh intent',async()=>{
+    const owner='test-required-group-name';
+    customer.checkoutOwner.value=owner;
+    for(const name of ['', '  \t ', 'x'.repeat(101)]) {
+      await expect(createGroupWithRecovery({name,durationMinutes:30})).rejects.toThrow(/tên nhóm/i);
+      expect(pendingGroupCreate(owner)).toBeNull();
+    }
+    expect(customer.request).not.toHaveBeenCalled();
+    customer.request.mockRejectedValueOnce(Error('Lost response'));
+    await expect(createGroupWithRecovery({name:'  Dự án kiểm thử  ',durationMinutes:30})).rejects.toThrow('Lost response');
+    const first=customer.request.mock.calls[0][2];
+    expect(first.name).toBe('Dự án kiểm thử');
+    // A blank new UI draft never overrides an existing, ambiguous creation.
+    customer.request.mockResolvedValueOnce({inviteCode:'original-room'});
+    await createGroupWithRecovery({name:'',durationMinutes:15});
+    expect(customer.request.mock.calls[1][2]).toEqual(first);
+    expect(pendingGroupCreate(owner)).toBeNull();
+  });
+  it('releases a rejected name intent only on a definitive validation response',async()=>{
+    const owner='test-invalid-name-recovery';
+    customer.checkoutOwner.value=owner;
+    customer.request.mockRejectedValueOnce(Object.assign(Error('Vui lòng nhập tên nhóm.'),{status:400,reason:'INVALID_GROUP_NAME'}));
+    await expect(createGroupWithRecovery(original)).rejects.toThrow('Vui lòng nhập tên nhóm.');
+    expect(pendingGroupCreate(owner)).toBeNull();
+    const first=customer.request.mock.calls[0][2];
+    customer.request.mockResolvedValueOnce({inviteCode:'corrected-room'});
+    await createGroupWithRecovery(next);
+    expect(customer.request.mock.calls[1][2]).toMatchObject(next);
+    expect(customer.request.mock.calls[1][2].key).not.toBe(first.key);
+  });
   it('does not create until a verified customer identity is available', async () => {
     customer.refreshProfile.mockResolvedValueOnce(false);
     await expect(createGroupWithRecovery(original)).rejects.toThrow('Customer identity unavailable');

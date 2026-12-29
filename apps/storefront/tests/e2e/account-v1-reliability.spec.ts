@@ -198,7 +198,16 @@ test('V1 lost address create, edit and delete reconcile exact persisted rows wit
  await page.getByRole('button',{name:'Lưu địa chỉ',exact:true}).click();
  const row=page.locator('.customer26-address');await expect(row).toContainText('Bàn mới');expect(state.addresses).toHaveLength(1);
  await row.getByRole('button',{name:'Chỉnh sửa',exact:true}).click();await page.locator('#account-addr-street').fill('Bàn đã sửa');await page.getByRole('button',{name:'Lưu địa chỉ',exact:true}).click();await expect(row).toContainText('Bàn đã sửa');
- await row.getByRole('button',{name:'Xóa',exact:true}).click();await row.getByRole('button',{name:'Xác nhận',exact:true}).click();await expect(row).toHaveCount(0);await expect(page.getByText('Chưa lưu địa chỉ nào.')).toBeVisible();
+ const remove=row.getByRole('button',{name:'Xóa',exact:true});await remove.click();
+ const confirm=page.getByRole('dialog',{name:'Xóa địa chỉ này?'});await expect(confirm).toBeVisible();
+ await expect(confirm.getByRole('button',{name:'Hủy',exact:true})).toBeFocused();
+ await page.keyboard.press('Shift+Tab');await expect(confirm.getByRole('button',{name:'Xác nhận',exact:true})).toBeFocused();
+ await page.keyboard.press('Tab');await expect(confirm.getByRole('button',{name:'Hủy',exact:true})).toBeFocused();
+ await page.keyboard.press('Escape');await expect(confirm).toHaveCount(0);await expect(remove).toBeFocused();
+ expect(state.addressMutations).toEqual(['POST','PATCH']);
+ await remove.click();await expect(confirm).toBeVisible();await page.mouse.click(3,3);await expect(confirm).toHaveCount(0);await expect(remove).toBeFocused();
+ expect(state.addressMutations).toEqual(['POST','PATCH']);
+ await remove.click();await confirm.getByRole('button',{name:'Xác nhận',exact:true}).click();await expect(row).toHaveCount(0);await expect(page.getByText('Chưa lưu địa chỉ nào.')).toBeVisible();
  expect(state.addressMutations).toEqual(['POST','PATCH','DELETE']);expect(state.addresses).toHaveLength(0);
 });
 test('V1 a dropped create never mistakes an older identical address for the new intent',async({page})=>{

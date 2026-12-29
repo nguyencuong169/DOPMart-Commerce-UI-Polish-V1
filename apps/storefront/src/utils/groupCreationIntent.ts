@@ -3,6 +3,12 @@
  * A retry after a lost response must repeat the original name and duration. */
 export type GroupDraft = { name: string; durationMinutes: number };
 export type PendingGroupCreate = GroupDraft & { key: string };
+export const GROUP_NAME_MAX_LENGTH = 100;
+export function groupNameIssue(value: unknown): string {
+  if (typeof value !== 'string' || !value.trim()) return 'Vui lòng nhập tên nhóm / dự án.';
+  return value.trim().length > GROUP_NAME_MAX_LENGTH ? 'Tên nhóm tối đa 100 ký tự.' : '';
+}
+
 type IntentStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem' | 'key' | 'length'>;
 const prefix = 'dopmart.group.create.pending.';
 const keyPattern = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
@@ -37,7 +43,12 @@ export function hasPendingGroupCreate(storage = tabStorage()): boolean {
 }
 
 export function beginGroupCreate(owner: string, draft: GroupDraft, createKey: () => string, storage = tabStorage()): PendingGroupCreate {
-  const pending = pendingGroupCreate(owner, storage) || { ...draft, key: createKey() };
+  let pending = pendingGroupCreate(owner, storage);
+  if (!pending) {
+    const issue = groupNameIssue(draft.name);
+    if (issue) throw new Error(issue);
+    pending = { ...draft, name: draft.name.trim(), key: createKey() };
+  }
   inMemory.set(owner, pending);
   try { storage?.setItem(prefix + owner, JSON.stringify(pending)); } catch { /* same-tab memory fallback */ }
   return pending;
@@ -60,7 +71,16 @@ export async function createGroupWithRecovery<T>(draft: GroupDraft, context: {
 }): Promise<T> {
   if (!context.owner || !context.current()) throw Error('Customer identity unavailable');
   const pending = beginGroupCreate(context.owner, draft, context.createKey, context.storage);
-  const group = await context.submit(pending);
+  let group: T;
+  try {
+    group = await context.submit(pending);
+  } catch (error) {
+    const failure = error as { reason?: string; code?: string; status?: number } | null;
+    if (context.current() && failure?.status === 400 && (failure.reason === 'INVALID_GROUP_NAME' || failure.code === 'INVALID_GROUP_NAME')) {
+      finishGroupCreate(context.owner, pending.key, context.storage);
+    }
+    throw error;
+  }
   if (!context.current()) throw Error('Customer session changed');
   // An unconfirmed operation must remain recoverable. No cart writes here:
   // copying eligible lines once is part of the API's idempotent transaction.

@@ -139,7 +139,7 @@ with sync_playwright() as p:
         hu, mu = pane(host, v43_host), pane(member, not v43_host)
         entry = host.locator("#stage .v43-public-hub" if v43_host else "#cart-group-order")
         expect(entry).to_be_visible()
-        expect(host.get_by_label("Tên nhóm")).to_have_count(0)
+        entry.get_by_label("Tên nhóm / dự án",exact=True).fill("QA group parity")
         entry.get_by_role("button", name="Tạo nhóm", exact=True).click()
         expect(host).to_have_url(re.compile(r"(#tham-gia|/group-order)/[A-Za-z0-9_-]+$"))
         code = host.url.rsplit("/", 1)[-1]

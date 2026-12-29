@@ -395,8 +395,32 @@
   transition:width 180ms ease-out;
 }
 .group-studio[data-presentation="commerce"] .gs-own-cart > .gs-button { justify-self:start; }
-/* V1 live group cart: same image/identity/quantity/extended-price hierarchy as
-   the personal basket. Keep the completed-order and checkout surfaces intact. */
+/* V1 Step 1 is one contiguous commerce workspace: title, progress, own
+   basket and member list share one paper surface. Keep the personal-basket
+   row grid and the independent checkout/completed-order surfaces intact. */
+.group-studio.gs-v1-cart-room[data-presentation="commerce"] .gs-overview {
+  border-radius:var(--commerce-panel-radius) var(--commerce-panel-radius) 0 0;
+  border-block-end:0;
+  padding-block-end:0;
+}
+.group-studio.gs-v1-cart-room[data-presentation="commerce"] .gs-scroll {
+  border:1px solid var(--commerce-line);
+  border-block-start:0;
+  border-radius:0 0 var(--commerce-panel-radius) var(--commerce-panel-radius);
+  background:var(--commerce-paper);
+}
+.group-studio.gs-v1-cart-room[data-presentation="commerce"] .gs-inner { padding:0; gap:0; }
+.group-studio.gs-v1-cart-room[data-presentation="commerce"] .gs-sections {
+  gap:0; align-items:stretch;
+}
+.group-studio.gs-v1-cart-room[data-presentation="commerce"] :is(.gs-sections > .gs-desk,.gs-roster,.gs-inner > .gs-form) {
+  padding:var(--gs-panel-padding);
+  border:0;
+  border-block-start:1px solid var(--commerce-line);
+  border-radius:0;
+  background:transparent;
+  box-shadow:none;
+}
 .group-studio.gs-v1-cart-room .gs-own-cart {
   grid-template-columns:minmax(0,1fr) max-content;
   gap:10px 12px;
@@ -416,13 +440,42 @@
   font-variant-numeric:tabular-nums;
 }
 .group-studio.gs-v1-cart-room .gs-own-subtotal small { font-size:var(--commerce-caption-size); }
-.group-studio.gs-v1-cart-room .gs-own-member { gap:8px; padding-top:10px; }
+.group-studio.gs-v1-cart-room .gs-own-member { gap:6px; padding-top:8px; }
+.group-studio.gs-v1-cart-room .gs-own-cart > .gs-own-subtotal,
+.group-studio.gs-v1-cart-room .gs-own-cart > .gs-button { align-self:center; }
+.group-studio.gs-v1-cart-room .gs-own-cart > .gs-button { min-height:44px; }
+.group-studio.gs-v1-cart-room .gs-own-cart > .gs-roster-heading {
+  display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:4px 12px;
+}
+.group-studio.gs-v1-cart-room .gs-own-cart > .gs-roster-heading .gs-muted { white-space:nowrap; }
+.group-studio.gs-v1-cart-room .gs-roster > .gs-roster-heading {
+  display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px 12px; align-items:center;
+}
+.group-studio.gs-v1-cart-room .gs-roster > .gs-roster-heading h2 { grid-column:1; }
+.group-studio.gs-v1-cart-room .gs-roster > .gs-roster-heading > .gs-muted { grid-column:1; }
+.group-studio.gs-v1-cart-room .gs-roster-heading .gs-roster-total {
+  grid-column:2; grid-row:1/span 2; align-self:center; justify-self:end;
+  display:grid; justify-items:end; gap:2px; padding:0;
+  background:transparent; margin:0;
+}
+.group-studio.gs-v1-cart-room .gs-roster-total > span { color:var(--commerce-muted); font-size:var(--commerce-caption-size); font-weight:600; }
+.group-studio.gs-v1-cart-room .gs-roster-total > strong { font-size:18px; }
+.group-studio.gs-v1-cart-room .gs-member-remove {
+  justify-self:start; padding-inline:10px; color:var(--commerce-action);
+  border-color:var(--commerce-line); font-size:var(--commerce-caption-size);
+}
+.group-studio.gs-v1-cart-room .gs-member-remove:hover:not(:disabled) { background:var(--commerce-action-soft); }
+.group-studio.gs-v1-cart-room .gs-checkout-footer > span { text-wrap:pretty; }
+.group-studio.gs-v1-cart-room .gs-step-separator { color:var(--commerce-muted); flex:none; margin-inline-start:auto; }
+.group-studio.gs-v1-cart-room .gs-meta-sync-dot { display:none; width:8px; height:8px; flex:none; border-radius:50%; background:var(--commerce-status-warning); }
+.group-studio.gs-v1-cart-room .gs-meta-sync[data-synced="true"] .gs-meta-sync-dot { background:var(--commerce-success); }
+.group-studio.gs-v1-cart-room .gs-steps { padding-inline:0; }
 .group-studio.gs-v1-cart-room .gs-member-head { align-items:center; gap:8px; }
 .group-studio.gs-v1-cart-room .gs-name { display:grid; gap:2px; }
 .group-studio.gs-v1-cart-room .gs-colleague-status { display:grid; justify-items:end; gap:4px; }
 .group-studio.gs-v1-cart-room .gs-colleague-subtotal { color:var(--commerce-action); font-size:14px; }
 .group-studio.gs-v1-cart-room .gs-cart-action-short { display:none; }
-.group-studio.gs-v1-cart-room .gs-roster-heading .gs-roster-total { margin-top:4px; }
+
 
 
 /* Reuse the personal basket's cart25 grid and media/quantity components.
@@ -440,7 +493,7 @@
 .group-studio.gs-v1-cart-room .cart25-unit-price { font-variant-numeric:tabular-nums; }
 .group-studio.gs-v1-cart-room .gs-read-quantity { font-size:var(--commerce-body-size); font-variant-numeric:tabular-nums; }
 .group-studio.gs-v1-cart-room .cart25-product-copy .cart25-mobile-price strong { color:var(--commerce-action); }
-.group-studio.gs-v1-cart-room .gs-foot-total { margin-top:2px; padding:10px 12px; }
+.group-studio.gs-v1-cart-room .gs-foot-total:not(.gs-roster-total) { margin-top:2px; padding:10px 12px; }
 @media (min-width:768px) {
   .group-studio.gs-v1-cart-room .cart25-quantity { min-width:0; }
 }
@@ -456,8 +509,8 @@
     align-items:center;
   }
   .group-studio.gs-v1-cart-room .gs-steps li {
-    display:flex; justify-content:center; align-items:center;
-    min-height:36px; gap:5px; font-size:12px;
+    display:flex; justify-content:flex-start; align-items:center;
+    min-height:36px; gap:6px; font-size:12px;
   }
   .group-studio.gs-v1-cart-room .gs-steps li > span { flex:none; width:26px; min-height:26px; }
   .group-studio.gs-v1-cart-room .gs-steps li::after { display:none; }
@@ -466,14 +519,20 @@
   .group-studio.gs-v1-cart-room .gs-status-actions > .gs-button { padding-inline:10px; font-size:12px; }
 }
 @media (max-width:767px) {
-  .group-studio.gs-v1-cart-room .gs-overview { padding:10px 12px 0; }
+  .group-studio.gs-v1-cart-room[data-presentation="commerce"].container { padding-block:0; }
+  .group-studio.gs-v1-cart-room[data-presentation="commerce"] .gs-overview { padding:10px 12px 0; border-radius:0; border-inline:0; }
+  .group-studio.gs-v1-cart-room[data-presentation="commerce"] .gs-scroll { border-radius:0; border-inline:0; border-block-end:0; }
+  .group-studio.gs-v1-cart-room[data-presentation="commerce"].container { min-height:100%; display:flex; flex-direction:column; }
+  .group-studio.gs-v1-cart-room[data-presentation="commerce"] .gs-scroll { flex:1 0 auto; }
   .group-studio.gs-v1-cart-room .gs-intro > p:not(.gs-kicker) { display:none; }
   .group-studio.gs-v1-cart-room .gs-head-tools { margin-block-start:6px; gap:6px; flex-wrap:wrap; }
   .group-studio.gs-v1-cart-room .gs-head-tools > .gs-button { flex:0 1 auto; padding-inline:10px; }
   .group-studio.gs-v1-cart-room .gs-cart-action-label { display:none; }
   .group-studio.gs-v1-cart-room .gs-cart-action-short { display:inline; }
-  .group-studio.gs-v1-cart-room :is(.gs-inner,.gs-sections) { gap:12px; }
-  .group-studio.gs-v1-cart-room .gs-inner { padding-top:12px; }
+  .group-studio.gs-v1-cart-room .gs-own-cart > .gs-roster-heading { align-items:flex-start; flex-direction:column; gap:2px; }
+  .group-studio.gs-v1-cart-room .gs-roster > .gs-roster-heading { gap:3px 8px; }
+  .group-studio.gs-v1-cart-room .gs-roster-total > strong { font-size:16px; }
+  .group-studio.gs-v1-cart-room .gs-step-separator { display:none; }
   .group-studio.gs-v1-cart-room .gs-steps { margin-top:8px; }
   .group-studio.gs-v1-cart-room .gs-steps li {
     display:flex;
@@ -500,6 +559,16 @@
   .group-studio.gs-v1-cart-room .gs-own-cart { grid-template-columns:minmax(0,1fr) max-content; gap:6px; }
   .group-studio.gs-v1-cart-room .gs-own-cart > .gs-button { padding-inline:8px; }
   .group-studio.gs-v1-cart-room .gs-own-subtotal strong { font-size:16px; }
+  /* At 320px keep the three actions on one row; copy link is a labelled
+     icon action and the destructive action retains its full text. */
+  .group-studio.gs-v1-cart-room .gs-head-tools { gap:6px; }
+  .group-studio.gs-v1-cart-room .gs-head-tools > .gs-button { padding-inline:8px; gap:5px; }
+  .group-studio.gs-v1-cart-room .gs-invite-trigger { width:44px; min-width:44px; padding:0; }
+  .group-studio.gs-v1-cart-room .gs-invite-trigger .gs-cart-action-short { display:none; }
+  .group-studio.gs-v1-cart-room .gs-meta-sync-dot { display:inline-block; }
+  .group-studio.gs-v1-cart-room .gs-meta-sync-copy {
+    position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
+  }
 }
 
 .group-studio[data-presentation="commerce"] .gs-checkout-footer { display:grid; gap:6px; }
@@ -539,14 +608,11 @@
   .group-studio[data-presentation="commerce"] .gs-ready-progress span { transition:none; }
 }
 
-/* V1 cancellation is a secondary outlined action, always in the room header.
-   Confirmation remains inline and uses the same server guards. */
-.group-studio :is(.gs-v1-exit-confirm,.gs-exit-trigger) { border:1px solid var(--commerce-line); border-radius:var(--commerce-control-radius); }
+/* V1 cancellation stays a secondary outline in the room header; the
+   common native dialog owns confirmation, errors and acknowledgement. */
+.group-studio .gs-exit-trigger { border:1px solid var(--commerce-line); border-radius:var(--commerce-control-radius); }
 .group-studio .gs-exit-trigger:not(:disabled) { color:var(--commerce-action); background:var(--commerce-paper); border-color:var(--commerce-action); }
 .group-studio .gs-exit-trigger:hover:not(:disabled) { background:var(--commerce-action-soft); }
-.group-studio .gs-v1-exit-confirm { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; background:var(--commerce-paper); padding:12px; gap:12px; }
-.group-studio .gs-v1-exit-confirm .gs-danger:not(:disabled) { background:var(--commerce-action); color:var(--commerce-paper); border-color:var(--commerce-action); }
-.group-studio .gs-v1-exit-confirm .gs-exit-actions { margin-inline-start:auto; }
 .group-studio.gs-v1-locked-header .gs-locked-tools { flex-wrap:wrap; justify-content:flex-end; gap:6px 12px; }
 @media (max-width:767px) {
   .group-studio.gs-v1-locked-header .gs-locked-tools { width:auto; margin:0; justify-content:space-between; }

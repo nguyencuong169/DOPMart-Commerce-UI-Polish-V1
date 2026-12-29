@@ -36,7 +36,7 @@ const owner = await customer('Trưởng nhóm hủy'), member = await customer('
 const join = async (token, g) => ok(token, routes + '/join', 'POST', { inviteCode: g.inviteCode });
 
 // 1. A member leaves: their lines go, the group stays open for the rest.
-let g = await ok(owner, routes, 'POST', { durationMinutes: 30 });
+let g = await ok(owner, routes, 'POST', { name: "Nhóm kiểm thử hủy", durationMinutes: 30 });
 await join(member, g);
 await add(member, g.id, 1);
 assert.equal((await call(member, `${routes}/${g.id}/cancel`, 'POST')).status, 403, 'members cannot cancel');
@@ -50,7 +50,7 @@ assert.equal(view.itemCount ?? view.items?.length ?? 0, 0);
 assert.equal((await call(member, `${routes}/${g.id}/items/${product}`, 'PUT', { quantity: 1, unitId: pack })).status, 403, 'left member cannot edit');
 
 // 2. An idle member no longer blocks the lock: leaving locks a group whose other members are ready.
-g = await ok(owner, routes, 'POST', { durationMinutes: 30 });
+g = await ok(owner, routes, 'POST', { name: "Nhóm kiểm thử hủy", durationMinutes: 30 });
 await join(member, g); await join(idle, g);
 await add(member, g.id, 1);
 await ok(member, `${routes}/${g.id}/ready`, 'POST');
@@ -77,14 +77,14 @@ assert.equal((await group(member, g.id)).status, 'CANCELLED', 'members see the c
 // 4. An open group with a copied owner cart: cancelling leaves the personal cart untouched.
 await ok(owner, '/commerce/cart/' + product, 'PUT', { quantity: 1, unitId: pack });
 const before = await ok(owner, '/commerce/cart');
-g = await ok(owner, routes, 'POST', { durationMinutes: 15 });
+g = await ok(owner, routes, 'POST', { name: "Nhóm kiểm thử hết hạn", durationMinutes: 15 });
 assert.equal((await ok(owner, `${routes}/${g.id}/cancel`, 'POST')).status, 'CANCELLED');
 assert.deepEqual((await ok(owner, '/commerce/cart')).map(i => [i.productId, i.unitId, i.quantity]),
   before.map(i => [i.productId, i.unitId, i.quantity]));
 assert.equal((await call(owner, `${routes}/${g.id}/items/${product}`, 'PUT', { quantity: 2, unitId: pack })).status, 409);
 
 // 5. The owner removes an idle member: their items go, and the ready members' group locks.
-g = await ok(owner, routes, 'POST', { durationMinutes: 30 });
+g = await ok(owner, routes, 'POST', { name: "Nhóm kiểm thử hủy", durationMinutes: 30 });
 await join(member, g); await join(idle, g);
 await add(member, g.id, 1); await add(idle, g.id, 1);
 await ok(member, `${routes}/${g.id}/ready`, 'POST');

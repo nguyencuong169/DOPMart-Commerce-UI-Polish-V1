@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import DopAsyncButton from "./common/DopAsyncButton.vue";
+import V1ConfirmationDialog from './common/V1ConfirmationDialog.vue';
 import DopSelect from './common/DopSelect.vue';
 // "Rao vặt DOP": the office board as a small social feed. Markup and behaviour are shared by V1 and V3;
 // each version styles the same `cf-*` classes from its own stylesheet.
@@ -234,6 +235,7 @@ function stepShot(by: number) {
 const reportingId = ref('');
 const reportReason = ref<string>(CLASSIFIED_REPORT_REASONS[0]);
 const deletingId = ref('');
+const deletePostReview = ref<Classified | null>(null);
 
 interface Thread { items: ClassifiedComment[]; loaded: boolean; busy: boolean; operation?:'send'|'remove'; revision: number; text: string; error: string; replyTo: ClassifiedComment | null; pending?: { intent: string; requestId: string } }
 const threads = reactive<Record<string, Thread>>({});
@@ -350,6 +352,7 @@ watch(connected, ok => {
     for (const id of Object.keys(threads)) delete threads[id];
     clearReactors();
     clearMentions();
+    if (v1Board) { deletingId.value = ''; deletePostReview.value = null; deletingCommentId.value = ''; }
     closeForm();
   }
 });
@@ -916,7 +919,11 @@ async function changeV1(post: Classified, action: 'finish' | 'renew' | 'delete')
     else if (verified?.post) applyOwnerPost(verified.post);
     notice.value = message;
     deletingId.value = '';
+    deletePostReview.value = null;
     await load(false);
+    if (action === 'delete') void nextTick(() => {
+      if (document.activeElement === document.body) (primaryPostButton.value ?? composerButton.value)?.focus({ preventScroll: true });
+    });
   }, 'Chưa thực hiện được. Thử lại sau.');
 }
 async function change(post: Classified, action: 'finish' | 'renew' | 'delete') {
@@ -1172,6 +1179,9 @@ async function removeComment(post: Classified, comment: ClassifiedComment) {
       removedIds.has(linkedTarget.value.commentId)) linkedCommentMissing.value = true;
     revision++;
     await reconcileCommentCount(post, t, count);
+    if (v1Board) void nextTick(() => {
+      if (document.activeElement === document.body) (document.getElementById(`cf-reply-${post.id}`) ?? document.getElementById(`cf-post-${post.id}`)?.querySelector<HTMLElement>('.cf-act--comment'))?.focus({ preventScroll: true });
+    });
   }
   try {
     const result = await classifiedsApi.removeComment(post.id, comment.id);
@@ -1356,7 +1366,13 @@ function startReport(post: Classified) {
 }
 function askDelete(post: Classified) {
   deletingId.value = post.id;
-  void nextTick(() => document.getElementById(`cf-delete-${post.id}`)?.focus());
+  if (v1Board) { deletePostReview.value = { ...post }; notice.value = ''; }
+  else void nextTick(() => document.getElementById(`cf-delete-${post.id}`)?.focus());
+}
+function cancelDelete() { deletingId.value = ''; deletePostReview.value = null; }
+function askDeleteComment(postId: string, id: string) {
+  deletingCommentId.value = id;
+  if (v1Board) thread(postId).error = '';
 }
 </script>
 
@@ -1545,13 +1561,15 @@ function askDelete(post: Classified) {
             <div class="cf-row">
               <DopAsyncButton v-if="v1Board" type="submit" class="cf-btn cf-btn--solid" :label="saving?progress||'Đang lưu…':editing?'Lưu bài':'Đăng bài'" :phase="saving?'pending':'idle'" :disabled="saving||editConflict"/>
               <button v-else type="submit" class="cf-btn cf-btn--solid" :disabled="saving || editConflict">{{ saving ? progress || 'Đang lưu…' : editing ? 'Lưu bài' : 'Đăng bài' }}</button>
-              <template v-if="discarding">
+              <template v-if="!v1Board && discarding">
                 <span class="cf-ask">Bỏ các thay đổi?</span>
                 <button type="button" class="cf-btn" @click="closeForm">Bỏ thay đổi</button>
                 <button type="button" class="cf-btn" @click="discarding = false">Sửa tiếp</button>
               </template>
               <button v-else type="button" class="cf-btn" :disabled="saving || loadingLatest" @click="cancelForm">{{ redesignedBoard && !editing && draftHasText(draft) ? 'Lưu nháp và đóng' : 'Hủy' }}</button>
             </div>
+            <V1ConfirmationDialog v-if="v1Board && discarding" title="Bỏ các thay đổi?" message="Những thay đổi hoặc ảnh chưa lưu sẽ bị bỏ. Bài đã đăng trước đó không thay đổi."
+              confirm-label="Bỏ thay đổi" cancel-label="Sửa tiếp" @confirm="closeForm" @cancel="discarding = false" />
           </form>
         </div>
 
@@ -1623,7 +1641,9 @@ function askDelete(post: Classified) {
                   <p v-else-if="reactorsOf(p.id).error" class="cf-error" role="alert">Chưa tải được danh sách.</p>
                   <ul v-else><li v-for="(who, i) in reactorsOf(p.id).items" :key="i"><span aria-hidden="true">{{ emojiOf(who.reaction) }}</span>{{ who.own ? `${who.author} (bạn)` : who.author }}</li></ul>
                 </div>
-                <div v-if="deletingId === p.id" class="cf-confirm" role="group" aria-label="Xác nhận xóa bài">
+                <V1ConfirmationDialog v-if="v1Board && deletingId === p.id && deletePostReview" title="Xóa bài này?" :message="`Bài “${deletePostReview.title}” sẽ bị gỡ khỏi bảng tin.`"
+                  confirm-label="Xóa bài" cancel-label="Giữ lại" :busy="!!busyId" :error="notice" @confirm="change(deletePostReview, 'delete')" @cancel="cancelDelete" />
+                <div v-else-if="!v1Board && deletingId === p.id" class="cf-confirm" role="group" aria-label="Xác nhận xóa bài">
                   <span class="cf-ask">Xóa bài này?</span>
                   <button :id="`cf-delete-${p.id}`" type="button" class="cf-act cf-act--danger" :disabled="!!busyId" @click="change(p, 'delete')" :aria-busy="v1Board&&busyId===p.id&&busyAction==='delete'||undefined"><Trash :size="18" aria-hidden="true" />{{v1Board&&busyId===p.id&&busyAction==='delete'?'Đang xóa…':'Xóa bài'}}</button>
                   <button type="button" class="cf-act" :disabled="v1Board&&!!busyId" @click="deletingId = ''">Giữ lại</button>
@@ -1739,16 +1759,19 @@ function askDelete(post: Classified) {
                           </button>
                           <button type="button" class="cf-link" @click="startReply(p, row.c)">Trả lời</button>
                           <template v-if="row.c.own || p.own">
-                            <template v-if="deletingCommentId === row.c.id">
+                            <template v-if="!v1Board && deletingCommentId === row.c.id">
                               <span class="cf-cdelete-ask">Xóa bình luận?</span>
                               <button type="button" class="cf-link cf-link--danger" :disabled="thread(p.id).busy" @click="removeComment(p, row.c)" :aria-busy="v1Board&&thread(p.id).operation==='remove'||undefined">{{v1Board&&thread(p.id).operation==='remove'?'Đang xóa…':'Xóa'}}</button>
                               <button type="button" class="cf-link" :disabled="thread(p.id).busy" @click="deletingCommentId = ''">Hủy</button>
                             </template>
-                            <button v-else type="button" class="cf-link" :disabled="thread(p.id).busy" @click="deletingCommentId = row.c.id">Xóa</button>
+                            <button v-else type="button" class="cf-link" :disabled="thread(p.id).busy" @click="askDeleteComment(p.id, row.c.id)">Xóa</button>
                           </template>
                         </template>
                         <span v-else-if="row.c.likeCount" class="cf-clike"><Heart :size="13" aria-hidden="true" />{{ row.c.likeCount }}</span>
                       </span>
+                      <V1ConfirmationDialog v-if="v1Board && deletingCommentId === row.c.id" title="Xóa bình luận?" message="Bình luận và các phản hồi trực tiếp (nếu có) sẽ được gỡ khỏi bài viết."
+                        confirm-label="Xóa" cancel-label="Hủy" :busy="thread(p.id).busy" :error="thread(p.id).error"
+                        @confirm="removeComment(p, row.c)" @cancel="deletingCommentId = ''" />
                     </div>
                   </li>
                 </ul>

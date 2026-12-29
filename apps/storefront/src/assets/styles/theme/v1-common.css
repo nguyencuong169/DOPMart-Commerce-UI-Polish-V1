@@ -238,6 +238,41 @@
   transform: translateY(1px);
 }
 
+/* One native modal surface for destructive confirmations and acknowledged
+   outcomes. Keep ordinary editors inline; reuse the existing button tokens. */
+.storefront-content .v1-confirmation-dialog {
+  box-sizing: border-box;
+  inline-size: min(440px, calc(100vw - 28px));
+  max-inline-size: 100%;
+  max-block-size: calc(100dvh - 28px);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--commerce-line);
+  border-radius: var(--v1-radius-panel);
+  background: var(--v1-surface);
+  color: var(--v1-ink);
+  box-shadow: 0 18px 40px color-mix(in srgb, var(--commerce-ink) 24%, transparent);
+}
+.storefront-content .v1-confirmation-dialog::backdrop {
+  background: color-mix(in srgb, var(--commerce-ink) 56%, transparent);
+}
+.v1-confirmation-content {
+  padding: clamp(16px, 5vw, 24px);
+  display: grid;
+  gap: var(--space-3);
+  overflow-wrap: anywhere;
+}
+.v1-confirmation-content h2 { margin: 0; color: var(--v1-ink); font: var(--commerce-panel-title-font); }
+.v1-confirmation-content p { margin: 0; color: var(--v1-muted); line-height: 1.45; }
+.v1-confirmation-content .v1-confirmation-error { color: var(--v1-error-ink); }
+.v1-confirmation-icon { display: grid; place-items: center; inline-size: 44px; block-size: 44px; border-radius: 50%; color: var(--v1-error-ink); background: color-mix(in srgb, var(--error) 9%, var(--commerce-paper)); }
+.v1-confirmation-dialog[data-tone="primary"] .v1-confirmation-icon { color: var(--v1-brand); background: var(--v1-brand-soft); }
+.v1-confirmation-dialog[data-tone="success"] .v1-confirmation-icon { color: var(--commerce-success); background: var(--commerce-success-bg); }
+.v1-confirmation-actions { display: flex; gap: var(--space-2); justify-content: flex-end; flex-wrap: wrap; }
+.v1-confirmation-actions .purchase-btn { min-block-size: 44px; min-inline-size: 44px; max-inline-size: 100%; overflow-wrap: anywhere; }
+
 /* -------------------------------------------------------------------------
    6. FORM CONTROLS (DopSelect, QuantitySelector, Inputs)
    ------------------------------------------------------------------------- */

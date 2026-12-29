@@ -61,7 +61,11 @@ test('V1 claimed gift with lost response reconciles to exact wallet card rather 
 });
 test('V1 committed cancellation lost response refreshes pending request to cancelled',async({page})=>{
  const f=await fixture(page,{lostCancel:true});await page.goto('/prepaid?ui=v1');
- await page.getByRole('button',{name:'Hủy yêu cầu',exact:true}).click();await page.getByRole('button',{name:'Xác nhận hủy yêu cầu',exact:true}).click();
+ const trigger=page.getByRole('button',{name:'Hủy yêu cầu',exact:true});await trigger.click();
+ const confirm=page.getByRole('dialog',{name:'Hủy yêu cầu mua thẻ?'});await expect(confirm.getByRole('button',{name:'Quay lại'})).toBeFocused();
+ await page.keyboard.press('Escape');await expect(confirm).toHaveCount(0);await expect(trigger).toBeFocused();expect(f.cancels()).toBe(0);
+ await trigger.click();await expect(confirm).toBeVisible();await page.mouse.click(3,3);await expect(confirm).toHaveCount(0);expect(f.cancels()).toBe(0);
+ await trigger.click();await confirm.getByRole('button',{name:'Xác nhận hủy yêu cầu',exact:true}).click();
  await expect(page.locator('.prepaid-request-state')).toHaveText('Đã hủy');expect(f.cancels()).toBe(1);
 });
 test('V1 claim cannot be submitted until the receiving account profile is verified',async({page})=>{

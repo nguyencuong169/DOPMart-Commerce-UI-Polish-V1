@@ -37,6 +37,8 @@
   margin-top: 4px;
 }
 
+.group-banner-name { display:grid; gap:4px; flex:1 0 100%; max-width:390px; min-width:0; font-size:.875rem; font-weight:700; }
+.group-banner-name .group-invite-input { width:100%; }
 .group-duration-field :deep(.dop-select-trigger) {
   min-height: 44px;
 }

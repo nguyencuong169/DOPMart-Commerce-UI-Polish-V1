@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import DopAsyncButton from "../components/common/DopAsyncButton.vue";
+import V1ConfirmationDialog from '../components/common/V1ConfirmationDialog.vue';
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import { ArrowRight, Check, ChevronDown, Gift, Info, LockKeyhole, Sparkles, UserRound, WalletCards, Wallet, RefreshCw, X } from "@lucide/vue";
@@ -22,7 +23,7 @@ import {giftInput,giftStates} from '../../../prepaid-commerce'
 
 const recipient=ref(''),recipientError=ref(''),confirming=ref(''),managing=ref(false),manageError=ref(''),manageNotice=ref('')
 async function manage(row:PrepaidPurchase){
-  if(managing.value || (v1 && walletError.value))return
+  if(managing.value || (v1 && (walletError.value || loadingWallet.value)))return
   manageError.value=''
   manageNotice.value=''
   if(confirming.value!==row.id){confirming.value=row.id;return}
@@ -116,6 +117,7 @@ const v1Denomination = (face: number) => ({100000:'jade',200000:'sapphire',30000
 const purchaseLabel = computed(() => purchaseBusy.value ? 'Đang ghi nhận…' : !connected.value ? 'Đăng nhập để mua thẻ' : currentPlan.value ? 'Tạo yêu cầu mua · ' + formatMoney(currentPlan.value.price) : 'Tạo yêu cầu mua');
 
 const requestHistory = computed(() => (wallet.value?.purchases ?? []).filter(row => v1 || row.id !== displayedRequest.value?.id));
+const confirmingRequest = computed(() => wallet.value?.purchases.find(row => row.id === confirming.value));
 const shortReference = (value:string) => value.length > 8 ? '…' + value.slice(-8) : value;
 const target = computed(() => prepaidPageDestination(route.fullPath));
 let targetPending = false;
@@ -679,9 +681,9 @@ function shareLink(code: string) {
             <div v-if="displayedRequest.status === 'PENDING' || displayedRequest.claimCode" class="prepaid-request-meta">
               <small v-if="displayedRequest.designated">Chỉ người nhận chỉ định mới nhận được.</small>
               <small v-if="displayedRequest.linkExpiresAt">Hạn mã và liên kết: {{ dateText(displayedRequest.linkExpiresAt) }}</small>
-              <button type="button" :class="v1 && confirming === displayedRequest.id ? 'purchase-btn purchase-btn-danger' : 'purchase-text-link'" :disabled="managing || (v1 && (loadingWallet || !!walletError))" @click="manage(displayedRequest)" :aria-busy="v1&&managing&&confirming===displayedRequest.id||undefined">{{ v1&&managing&&confirming===displayedRequest.id?'Đang xử lý…':confirming === displayedRequest.id ? (displayedRequest.claimCode ? 'Xác nhận vô hiệu link cũ và cấp lại' : 'Xác nhận hủy yêu cầu') : (displayedRequest.claimCode ? 'Đổi liên kết' : 'Hủy yêu cầu') }}</button>
-              <button type="button" v-if="confirming === displayedRequest.id" :class="v1 ? 'purchase-btn purchase-btn-outline' : 'purchase-text-link'" :disabled="managing" @click="confirming=''">Quay lại</button>
-              <p v-if="confirming === displayedRequest.id && manageError" role="alert">{{ manageError }}</p>
+              <button type="button" class="purchase-text-link" :disabled="managing || (v1 && (loadingWallet || !!walletError))" @click="manage(displayedRequest)">{{ !v1 && confirming === displayedRequest.id ? (displayedRequest.claimCode ? 'Xác nhận vô hiệu link cũ và cấp lại' : 'Xác nhận hủy yêu cầu') : (displayedRequest.claimCode ? 'Đổi liên kết' : 'Hủy yêu cầu') }}</button>
+              <button type="button" v-if="!v1 && confirming === displayedRequest.id" class="purchase-text-link" :disabled="managing" @click="confirming=''">Quay lại</button>
+              <p v-if="!v1 && confirming === displayedRequest.id && manageError" role="alert">{{ manageError }}</p>
             </div>
             <button type="button" class="purchase-btn purchase-btn-outline prepaid-another" :disabled="managing || purchaseBusy" @click="beginNewPurchase">Tạo yêu cầu khác</button>
           </div>
@@ -927,9 +929,9 @@ function shareLink(code: string) {
               <small v-if="purchase.linkExpiresAt">Hạn mã và liên kết: {{ dateText(purchase.linkExpiresAt) }}. Hết hạn? Chọn Đổi liên kết.</small>
               <small v-if="purchase.designated">Chỉ tài khoản được chỉ định mới nhận được.</small>
               <small v-if="purchase.status==='PENDING' && purchase.expiresAt">Thanh toán trước {{ dateText(purchase.expiresAt) }}</small>
-              <button type="button" :class="v1 && confirming===purchase.id ? 'purchase-btn purchase-btn-danger' : 'purchase-text-link'" :disabled="managing || (v1 && (loadingWallet || !!walletError))" @click="manage(purchase)" :aria-busy="v1&&managing&&confirming===purchase.id||undefined">{{ v1&&managing&&confirming===purchase.id?'Đang xử lý…':confirming===purchase.id ? (purchase.claimCode?'Xác nhận vô hiệu link cũ và cấp lại':'Xác nhận hủy yêu cầu') : (purchase.claimCode?'Đổi liên kết':'Hủy yêu cầu') }}</button>
-              <button type="button" v-if="confirming===purchase.id" :class="v1 ? 'purchase-btn purchase-btn-outline' : 'purchase-text-link'" :disabled="managing" @click="confirming=''">Quay lại</button>
-              <p v-if="confirming===purchase.id && manageError" role="alert">{{ manageError }}</p>
+              <button type="button" class="purchase-text-link" :disabled="managing || (v1 && (loadingWallet || !!walletError))" @click="manage(purchase)">{{ !v1 && confirming===purchase.id ? (purchase.claimCode?'Xác nhận vô hiệu link cũ và cấp lại':'Xác nhận hủy yêu cầu') : (purchase.claimCode?'Đổi liên kết':'Hủy yêu cầu') }}</button>
+              <button type="button" v-if="!v1 && confirming===purchase.id" class="purchase-text-link" :disabled="managing" @click="confirming=''">Quay lại</button>
+              <p v-if="!v1 && confirming===purchase.id && manageError" role="alert">{{ manageError }}</p>
             </div>
               <template v-if="purchase.status === 'CONFIRMED' && purchase.mode === 'gift' && !purchase.claimed && purchase.claimCode">
                 <button class="purchase-btn purchase-btn-outline" type="button" :disabled="v1 && !!walletError" :aria-expanded="visibleGift === purchase.id" :aria-controls="'prepaid-gift-'+purchase.id" @click="revealGift(purchase.id)">{{ visibleGift === purchase.id ? "Ẩn thông tin nhận quà" : "Gửi quà" }}</button>
@@ -944,5 +946,11 @@ function shareLink(code: string) {
       </section>
       </div>
     </div>
+    <V1ConfirmationDialog v-if="v1 && confirmingRequest"
+      :title="confirmingRequest.claimCode ? 'Đổi liên kết nhận quà?' : 'Hủy yêu cầu mua thẻ?'"
+      :message="confirmingRequest.claimCode ? 'Mã và liên kết cũ sẽ mất hiệu lực. Bạn cần gửi mã hoặc liên kết mới cho người nhận.' : 'Yêu cầu đang chờ thanh toán sẽ bị hủy. Bạn có thể tạo yêu cầu mua thẻ mới nếu muốn.'"
+      :confirm-label="confirmingRequest.claimCode ? 'Xác nhận vô hiệu link cũ và cấp lại' : 'Xác nhận hủy yêu cầu'"
+      :busy="managing" :can-confirm="!loadingWallet && !walletError" :error="manageError || walletError"
+      @confirm="manage(confirmingRequest)" @cancel="confirming=''" />
   </main>
 </template>

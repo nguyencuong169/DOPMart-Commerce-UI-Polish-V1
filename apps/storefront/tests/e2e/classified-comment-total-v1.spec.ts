@@ -1,6 +1,38 @@
 import { expect, test } from '@playwright/test';
 import type { Classified, ClassifiedComment } from '../../src/services/classifieds';
 
+test('V1 classified owner reviews destructive choices in one modal before writing',async({page})=>{
+  const now=Date.now();
+  const post:Classified={id:'qa-delete',title:'Tin thử của tôi',type:'Chia sẻ',body:'Nội dung QA',contact:'Nhắn trong bình luận',detail:null,
+    own:true,created:now,until:now+86400000,ended:false,expired:false,version:3,author:'QA',likeCount:0,commentCount:0,liked:false,
+    reaction:null,reactions:{heart:0,haha:0,wow:0,sad:0},images:[]};
+  let removed=false;const writes:unknown[]=[];
+  let release!:()=>void;const pending=new Promise<void>(resolve=>release=resolve);
+  await page.setViewportSize({width:390,height:844});await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','qa-board'));
+  await page.route('**/api/**',async route=>{
+    const {pathname}=new URL(route.request().url());
+    if(pathname.endsWith('/qa-delete/delete')){writes.push(route.request().postDataJSON());await pending;removed=true;return route.fulfill({json:{ok:true}});}
+    return route.fulfill({json:pathname.endsWith('/classifieds')?{entries:removed?[]:[post],mine:removed?[]:[post],hiddenCount:0}
+      :pathname.endsWith('/profile')?{id:'qa',name:'QA'}:pathname.endsWith('/notifications')?{items:[],unreadCount:0}:[]});
+  });
+  await page.goto('/rao-vat?ui=v1');const card=page.locator('#cf-post-'+post.id);await expect(card).toBeVisible();
+  await card.getByRole('button',{name:'Sửa',exact:true}).click();const form=page.locator('.cf-form');
+  const title=form.getByLabel('Tiêu đề');await title.fill('Bản nháp chưa lưu');await form.getByRole('button',{name:'Hủy',exact:true}).click();
+  const discard=page.getByRole('dialog',{name:'Bỏ các thay đổi?'});await expect(discard.getByRole('button',{name:'Sửa tiếp'})).toBeFocused();
+  await page.keyboard.press('Escape');await expect(discard).toHaveCount(0);await expect(title).toHaveValue('Bản nháp chưa lưu');
+  await form.getByRole('button',{name:'Hủy',exact:true}).click();await discard.getByRole('button',{name:'Bỏ thay đổi'}).click();await expect(form).toHaveCount(0);expect(writes).toHaveLength(0);
+  async function ask(){await card.getByRole('button',{name:'Thêm thao tác'}).click();await card.getByRole('button',{name:'Xóa bài',exact:true}).click();}
+  const confirm=page.getByRole('dialog',{name:'Xóa bài này?'});await ask();await expect(confirm.getByRole('button',{name:'Giữ lại'})).toBeFocused();
+  await page.keyboard.press('Escape');await expect(confirm).toHaveCount(0);expect(writes).toHaveLength(0);
+  await ask();await expect(confirm).toBeVisible();await page.mouse.click(3,3);await expect(confirm).toHaveCount(0);expect(writes).toHaveLength(0);
+  await ask();try{
+    await confirm.getByRole('button',{name:'Xóa bài',exact:true}).click();await expect(confirm.getByRole('button',{name:'Đang xử lý…'})).toBeDisabled();
+    await page.keyboard.press('Escape');await expect(confirm).toBeVisible();await page.mouse.click(3,3);await expect(confirm).toBeVisible();
+    expect(writes).toEqual([{version:3}]);
+  }finally{release();}
+  await expect(card).toHaveCount(0);await expect(confirm).toHaveCount(0);expect(writes).toHaveLength(1);
+});
+
 for (const width of [390,1440]) test('V1 capped classified thread keeps the authoritative total and verifies lost deletion '+width, async ({page}, info)=>{
   const now=Date.now();
   const post:Classified={id:'qa-thread',title:'Tin QA có 202 bình luận',type:'Chia sẻ',body:'Nội dung QA',contact:'Nhắn trong bình luận',detail:null,
@@ -48,8 +80,10 @@ for (const width of [390,1440]) test('V1 capped classified thread keeps the auth
   await page.goto('/rao-vat?ui=v1&post=qa-thread&comment=child');
   await expect(page.locator('#cf-comment-child')).toBeFocused();await expect(page.locator('#cf-comment-root')).toBeVisible();await expect(total).toHaveText('203');
   await page.locator('#cf-comment-root').getByRole('button',{name:'Xóa',exact:true}).click();
-  await expect(page.locator('#cf-comment-root').getByText('Xóa bình luận?')).toBeVisible();
+  const confirm=page.getByRole('dialog',{name:'Xóa bình luận?'});await expect(confirm.getByRole('button',{name:'Hủy',exact:true})).toBeFocused();
+  await page.keyboard.press('Escape');await expect(confirm).toHaveCount(0);expect(deleteCalls).toBe(0);
   await page.locator('#cf-comment-root').getByRole('button',{name:'Xóa',exact:true}).click();
+  await confirm.getByRole('button',{name:'Xóa',exact:true}).click();
   await expect(page.locator('#cf-comment-root')).toHaveCount(0);await expect(page.locator('#cf-comment-child')).toHaveCount(0);await expect(total).toHaveText('201');
   await expect(card.getByText('Chưa xóa được bình luận. Thử lại.')).toHaveCount(0);expect(deleteCalls).toBe(1);
   await page.evaluate(()=>document.getElementById('cf-post-title-qa-thread')?.scrollIntoView({block:'start'}));
@@ -60,9 +94,9 @@ for (const width of [390,1440]) test('V1 capped classified thread keeps the auth
   await page.goto('/rao-vat?ui=v1&post=qa-thread&comment=c-0');
   await expect(page.locator('#cf-comment-c-0')).toBeFocused();
   await page.locator('#cf-comment-c-0').getByRole('button',{name:'Xóa',exact:true}).click();
-  await expect(page.locator('#cf-comment-c-0').getByText('Xóa bình luận?')).toBeVisible();
-  await page.locator('#cf-comment-c-0').getByRole('button',{name:'Xóa',exact:true}).click();
-  await expect(card.getByText('Chưa xóa được bình luận. Thử lại.')).toBeVisible();
+  await expect(confirm).toBeVisible();
+  await confirm.getByRole('button',{name:'Xóa',exact:true}).click();
+  await expect(confirm.getByRole('alert')).toHaveText('Chưa xóa được bình luận. Thử lại.');
   await expect(page.locator('#cf-comment-c-0')).toHaveCount(1);await expect(total).toHaveText('201');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });

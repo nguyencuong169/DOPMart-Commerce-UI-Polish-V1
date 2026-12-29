@@ -13,6 +13,7 @@ import { stockLimit } from '../../utils/guestCart';
 import { resolveCardPriceUnit } from '../../utils/productCardDisplay';
 import { groupCartEntry, groupCreateNotice, parseGroupInvite, type CreatedGroup } from '../../utils/groupLifecycle';
 import { createGroupWithRecovery, pendingGroupCreate } from '../../utils/groupCreation';
+import { GROUP_NAME_MAX_LENGTH, groupNameIssue } from '../../utils/groupCreationIntent';
 import { formatMoney } from '../../utils/formatMoney';
 import { pickGroupProducts } from '../../utils/groupPicks';
 import DopSelect from '../common/DopSelect.vue';
@@ -23,6 +24,8 @@ const props = defineProps<{ excludeIds?: readonly string[]; smallestUnit?: boole
 const emit = defineEmits<{ 'shown-products': [ids: string[]] }>();
 const router = useRouter();
 const groupName = ref("");
+const nameError = ref("");
+const nameInput = ref<HTMLInputElement>();
 const duration = ref(30);
 const durationOptions = [
   { value: 15, label: 'Mở 15 phút' },
@@ -34,6 +37,7 @@ const pendingCreate = ref(false);
 function refreshPending(owner = customer.checkoutOwner.value) {
   const pending = pendingGroupCreate(owner);
   pendingCreate.value = Boolean(pending);
+  nameError.value = '';
   duration.value = pending?.durationMinutes ?? 30;
   groupName.value = pending?.name ?? "";
 }
@@ -64,16 +68,20 @@ async function handleCreateGroup() {
     void router.push({ name: 'login', query: { redirect: groupCartEntry } });
     return;
   }
+  nameError.value = pendingCreate.value ? '' : groupNameIssue(groupName.value);
+  if (nameError.value) { await nextTick(); nameInput.value?.focus(); return; }
   busy.value = true;
   try {
-    const group = await createGroupWithRecovery<CreatedGroup>({ name: groupName.value.trim() || 'Đơn nhóm DOP Mart', durationMinutes: duration.value });
+    const group = await createGroupWithRecovery<CreatedGroup>({ name: groupName.value.trim(), durationMinutes: duration.value });
     pendingCreate.value = false;
     await router.push({ name: 'group-order', params: { code: group.inviteCode } });
     const notice = groupCreateNotice(group);
     if (notice) actions.showToast(notice);
-  } catch {
+  } catch (error) {
     refreshPending();
-    actions.showToast(isV1 && pendingCreate.value ? 'Chưa xác nhận được nhóm. Bấm Kiểm tra nhóm để kiểm tra lại.' : 'Chưa xác nhận được nhóm. Bấm Tạo nhóm để kiểm tra lại.', 'error');
+    if ((error as {reason?:string})?.reason === 'INVALID_GROUP_NAME' && !pendingCreate.value) {
+      nameError.value = groupNameIssue(groupName.value) || 'Vui lòng kiểm tra lại tên nhóm / dự án.';
+    } else actions.showToast(isV1 && pendingCreate.value ? 'Chưa xác nhận được nhóm. Bấm Kiểm tra nhóm để kiểm tra lại.' : 'Chưa xác nhận được nhóm. Bấm Tạo nhóm để kiểm tra lại.', 'error');
   } finally {
     busy.value = false;
   }
@@ -139,7 +147,12 @@ if (isV1) {
           </p>
 
           <div class="group-banner-actions">
-            <label v-if="isV1" class="group-banner-name"><span>Tên nhóm / dự án</span><input v-model="groupName" class="group-invite-input" type="text" maxlength="100" placeholder="Ví dụ: Team Marketing" :disabled="busy || pendingCreate" /></label>
+            <div class="group-banner-name">
+              <label for="home-group-name">Tên nhóm / dự án</label>
+              <input id="home-group-name" ref="nameInput" v-model="groupName" class="group-invite-input" type="text" required :maxlength="GROUP_NAME_MAX_LENGTH" placeholder="Ví dụ: Team Marketing" :disabled="busy || pendingCreate"
+                :aria-invalid="nameError ? 'true' : undefined" :aria-describedby="nameError ? 'home-group-name-error' : undefined" @input="nameError && (nameError = groupNameIssue(groupName))" @keydown.enter.prevent="handleCreateGroup" />
+              <p v-if="nameError" id="home-group-name-error" class="group-invite-error" role="alert">{{ nameError }}</p>
+            </div>
             <div class="group-duration-field">
               <DopSelect
                 :model-value="duration"

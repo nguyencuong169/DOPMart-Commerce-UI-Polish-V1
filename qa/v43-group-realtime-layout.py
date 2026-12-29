@@ -99,7 +99,7 @@ with sync_playwright() as p:
     member, md = session(member_token, 390, 844)
     device, dd = session(member_token, 375, 812)
     host.goto(BASE + "/#dat-hang-nhom")
-    expect(hd.get_by_label("Tên nhóm")).to_have_count(0)
+    hd.get_by_label("Tên nhóm / dự án",exact=True).fill("QA realtime group")
     hd.get_by_role("button", name="Tạo nhóm").click()
     expect(host).to_have_url(re.compile("#tham-gia/[A-Za-z0-9_-]+$"))
     room = host.url

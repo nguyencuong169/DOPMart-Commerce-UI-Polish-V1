@@ -7,6 +7,7 @@ import BreadcrumbTrail from '../components/common/BreadcrumbTrail.vue';
 import CartGroupEntry from '../components/common/CartGroupEntry.vue';
 import EmptyState from '../components/common/EmptyState.vue';
 import { createGroupWithRecovery, pendingGroupCreate } from '../utils/groupCreation';
+import { GROUP_NAME_MAX_LENGTH, groupNameIssue } from '../utils/groupCreationIntent';
 // The stage hub (V2/V3) is styled by group-studio.css. It used to arrive through
 // GroupStudioShell; import it here so the hub keeps its styles without the shell.
 import '@storefront-group-studio.css';
@@ -26,9 +27,12 @@ const duration=ref(30);
 const creating=ref(false);
 const pendingCreate=ref(false);
 const createError=ref('');
+const nameError=ref('');
+const nameInput=ref<HTMLInputElement>();
 function restorePending(owner:string){
   const pending=pendingGroupCreate(owner);
   pendingCreate.value=Boolean(pending);
+  nameError.value='';
   if(pending){groupName.value=pending.name;duration.value=pending.durationMinutes;createError.value='Chưa xác nhận được nhóm. Bấm tạo nhóm để kiểm tra lại.';}
   else {createError.value='';groupName.value='';duration.value=30;}
 }
@@ -54,21 +58,24 @@ async function createGroup(){
     await router.push({name:'login',query:{redirect:__STOREFRONT_DESIGN__ !== 'v1' ? groupStageEntry+'#v2-group-create' : groupStageEntry}});
     return;
   }
+  nameError.value=pendingCreate.value?'':groupNameIssue(groupName.value);
+  if(nameError.value){nameInput.value?.focus();return;}
   creating.value=true;
   createError.value='';
   try{
     const group=await createGroupWithRecovery<CreatedGroup>({
-      name:groupName.value.trim()||'Đơn nhóm DOP Mart',durationMinutes:duration.value,
+      name:groupName.value.trim(),durationMinutes:duration.value,
     });
     pendingCreate.value=false;
     await router.push({name:'group-order',params:{code:group.inviteCode}});
     const notice=groupCreateNotice(group);
     if(notice)actions.showToast(notice);
-  }catch{
+  }catch(error){
     const pending=pendingGroupCreate(customer.checkoutOwner.value);
     pendingCreate.value=Boolean(pending);
     if(pending){groupName.value=pending.name;duration.value=pending.durationMinutes;}
-    createError.value='Chưa xác nhận được nhóm. Bấm tạo nhóm để kiểm tra lại.';
+    if((error as {reason?:string})?.reason==='INVALID_GROUP_NAME'&&!pending)nameError.value=groupNameIssue(groupName.value)||'Vui lòng kiểm tra lại tên nhóm.';
+    else createError.value='Chưa xác nhận được nhóm. Bấm tạo nhóm để kiểm tra lại.';
   }finally{creating.value=false;}
 }
 function enterInvite(){
@@ -167,11 +174,13 @@ const labels:Record<string,string>={pending:v2?"Chờ duyệt":normalizeOrderSta
             <p class="v2-group-kicker">BƯỚC 1 · TẠO NHÓM</p>
             <h2 id="v2-group-create-title">Mở đơn cho cả team</h2>
           </header>
-          <form class="v2-group-entry-form" @submit.prevent="createGroup">
+          <form class="v2-group-entry-form" novalidate @submit.prevent="createGroup">
             <template v-if="signedIn&&remote">
               <div class="v2-group-field">
                 <label for="v2-group-name">Tên nhóm</label>
-                <input id="v2-group-name" v-model="groupName" type="text" maxlength="100" placeholder="Ví dụ: Team mình · chiều thứ Sáu" :disabled="creating||pendingCreate" />
+                <input id="v2-group-name" ref="nameInput" v-model="groupName" type="text" required :maxlength="GROUP_NAME_MAX_LENGTH" placeholder="Ví dụ: Team mình · chiều thứ Sáu" :disabled="creating||pendingCreate"
+                  :aria-invalid="nameError?'true':undefined" :aria-describedby="nameError?'v2-group-name-error':undefined" @input="nameError && (nameError = groupNameIssue(groupName))" />
+                <p v-if="nameError" id="v2-group-name-error" class="v2-group-form-error" role="alert">{{nameError}}</p>
               </div>
               <fieldset :disabled="creating||pendingCreate">
                 <legend>Thời gian mở nhóm</legend>

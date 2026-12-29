@@ -90,12 +90,12 @@
   --gs-panel-padding: var(--cart-workspace-panel-padding);
 }
 
-.group-studio.cart-workspace[data-presentation="commerce"] :is(.gs-overview,.gs-sections > .gs-desk,.gs-roster,.gs-inner > .gs-form,.gs-inner > .gs-desk) {
+.group-studio.cart-workspace[data-presentation="commerce"]:not(.gs-v1-cart-room) :is(.gs-overview,.gs-sections > .gs-desk,.gs-roster,.gs-inner > .gs-form,.gs-inner > .gs-desk) {
   border-radius: var(--commerce-panel-radius);
   box-shadow: var(--commerce-panel-shadow);
 }
 
-.group-studio.cart-workspace[data-presentation="commerce"] :is(.gs-inner,.gs-sections) { gap: var(--commerce-section-gap); }
+.group-studio.cart-workspace[data-presentation="commerce"]:not(.gs-v1-cart-room) :is(.gs-inner,.gs-sections) { gap: var(--commerce-section-gap); }
 
 /* The optional group entry follows the actual basket in V1. */
 html[data-storefront-design="v1"] #cart-view.cart-workspace .purchase-column > .cart-group-entry { margin:0; }

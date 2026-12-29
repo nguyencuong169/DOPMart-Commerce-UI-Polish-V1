@@ -30,7 +30,7 @@ try{
   assert.equal(Number((await db.query('SELECT COUNT(*) FROM "GroupOrder" WHERE "ownerId"=$1',[owner.id])).rows[0].count),1);
   const other=await make(member,createKey);assert.notEqual(other.id,room.id);
   await ok(member.token,root+'/'+other.id+'/cancel','POST',{});
-  assert.equal((await call(owner.token,root,'POST',{durationMinutes:30,key:'not-a-key'})).status,400);
+  assert.equal((await call(owner.token,root,'POST',{name:'Nhóm mã không hợp lệ',durationMinutes:30,key:'not-a-key'})).status,400);
   await join(member,room);
   await ok(member.token,root+'/'+room.id+'/items/'+sku,'PUT',{unitId:unit,quantity:2});
   await ok(member.token,root+'/'+room.id+'/ready','POST',{});await ok(owner.token,root+'/'+room.id+'/ready','POST',{});

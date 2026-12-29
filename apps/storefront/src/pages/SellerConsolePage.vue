@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import DopAsyncButton from "../components/common/DopAsyncButton.vue";
+import V1ConfirmationDialog from '../components/common/V1ConfirmationDialog.vue';
 import { useSellerDesktopWorkspace } from '../composables/useSellerDesktopWorkspace';
 import SellerRulesDialog from '../components/seller/SellerRulesDialog.vue';
 import SellerDiscardDialog from '../components/seller/SellerDiscardDialog.vue';
@@ -33,6 +34,11 @@ const { reviewConflict, confirmLeave, refreshVoucherUsage, voucherUsageBusy, vou
     voucherDraft,orderAction,stock,load,clearDrafts,selectSection,saveProfile,editProduct,editStock,addUnit,
     saveProduct,uploadImage,editVoucher,saveVoucher,confirmAction,saveOrder,freeStock } = seller;
 const v1 = __STOREFRONT_DESIGN__ === 'v1';
+async function commitOrderAction() {
+  await saveOrder();
+  await nextTick();
+  if (document.activeElement === document.body) document.querySelector<HTMLElement>('.seller-order-switch [aria-pressed="true"]')?.focus({ preventScroll: true });
+}
 const importFileInput = ref<HTMLInputElement>();
 const importFileName = ref('');
 watch(importOpen, open => { if (!open) importFileName.value = ''; });
@@ -180,7 +186,9 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
         <CustomerNav current="seller" />
 <div class="seller-console" :aria-busy="loading || saving">
     <SellerRulesDialog notice-board ref="rulesDialog" :ready="Boolean(data) && !loading && !needsRefresh" :registered="Boolean(shop)" />
-    <SellerDiscardDialog :open="Boolean(discardAction)" @keep="keepDraft" @discard="discardDraft" />
+    <V1ConfirmationDialog v-if="v1 && discardAction" title="Bỏ thay đổi chưa lưu?" message="Thay đổi sẽ mất nếu bạn tiếp tục mà chưa lưu."
+      confirm-label="Bỏ thay đổi" cancel-label="Tiếp tục chỉnh sửa" @confirm="discardDraft" @cancel="keepDraft" />
+    <SellerDiscardDialog v-if="!v1" :open="Boolean(discardAction)" @keep="keepDraft" @discard="discardDraft" />
     <SellerWorkspaceHeader v1-polish :name="shop?.name" :logo="imageUrl(shop?.logoPath, 'logo')"
       :status="shop?.status" :paused="shop?.ownerPaused" :can-operate="canOperate" :can-see-orders="canSeeOrders"
       :saving="saving" :active="tab" :pending="queue?.pending ?? 0" @navigate="selectSection" @rules="rulesDialog?.showRules()" />
@@ -542,7 +550,7 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
           </ul>
           <p v-if="order.discount">Voucher {{ order.voucherCode }}: −{{ sellerVnd(order.discount) }}</p>
           </details>
-          <div v-if="orderAction?.order.id === order.id" class="seller-editor">
+          <div v-if="!v1 && orderAction?.order.id === order.id" class="seller-editor">
             <h3 id="seller-order-review" tabindex="-1">Xác nhận: {{ sellerOrderActions[order.status]?.[orderAction.status] }}</h3>
             <p v-if="orderAction.status === 'cancelled'">Hủy phần đơn của quầy và giải phóng hàng đang giữ cho phần đơn này.</p>
             <p v-else-if="orderAction.status === 'completed'">Xác nhận chỉ khi khách đã nhận hàng. Tồn thực sẽ giảm theo các món đã giao.</p>
@@ -552,6 +560,11 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
             <button type="button" class="purchase-btn" :class="status === 'cancelled' ? 'purchase-btn-outline' : 'purchase-btn-primary'" v-for="(label,status) in sellerOrderActions[order.status]" :key="status"
               :disabled="loading || saving || needsRefresh" @click="confirmAction(order,String(status))">{{ label }}</button>
           </div>
+          <V1ConfirmationDialog v-if="v1 && orderAction?.order.id === order.id"
+            :title="'Xác nhận: ' + (sellerOrderActions[orderAction.order.status]?.[orderAction.status] ?? 'Cập nhật trạng thái đơn')"
+            :message="orderAction.status === 'cancelled' ? 'Hủy phần đơn của quầy và giải phóng hàng đang giữ cho phần đơn này.' : orderAction.status === 'completed' ? 'Xác nhận chỉ khi khách đã nhận hàng. Tồn thực sẽ giảm theo các món đã giao.' : orderAction.status === 'shipping' ? 'Phần đơn sẽ chuyển sang Đang giao.' : 'Phần đơn sẽ chuyển sang Đã xác nhận.'"
+            :tone="orderAction.status === 'cancelled' ? 'danger' : 'primary'" :confirm-label="orderAction.status === 'cancelled' ? 'Hủy phần đơn' : 'Xác nhận'"
+            :busy="loading || saving" :can-confirm="!needsRefresh" @confirm="commitOrderAction" @cancel="clearDrafts" />
         </li>
       </ol>
         <nav v-if="group.kind==='history' && history && historyPages>1" class="seller-controls" aria-label="Phân trang lịch sử đơn">

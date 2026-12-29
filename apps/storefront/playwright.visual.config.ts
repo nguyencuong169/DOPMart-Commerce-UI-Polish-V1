@@ -41,9 +41,17 @@ export default defineConfig({
         'group-cart-continue.spec.ts',
         'group-checkout-v1-workspace.spec.ts',
         'group-ready-dialog.spec.ts',
+        'group-invite-polish.spec.ts',
         'combo-retail-preview.spec.ts',
         'guest-checkout-v1-response-integrity.spec.ts',
       ],
+    },
+    {
+      name: 'v1-confirmation-regression',
+      testMatch: ['account-v1-reliability.spec.ts','prepaid-cards.spec.ts','prepaid-v1-reliability.spec.ts',
+        'seller-desktop-workspace.spec.ts','cart-v1-reliability.spec.ts','v1-pro-max-wave45.spec.ts'],
+      grep: /V1 lost address create, edit and delete|V1 acknowledged address mutations|V1 address reviewed edit|prepaid v1.*creates a pending request|V1 committed cancellation lost response|V1.*desktop keeps the filtered row|V1.*desktop stock writes once|V1.*seller decision modal|V1 Wave 4-5: Classifieds confirms comment deletion|V1 cart group entry duration|homepage group creation can recover|V3 homepage links to the shared hub/,
+      grepInvert: /V3.*seller decision modal/,
     },
     ...[1440,390,320].map(width => ({
       name: 'wallet-'+width, testMatch: 'v1-partner-voucher-wallet.spec.ts',

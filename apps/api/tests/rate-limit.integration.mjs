@@ -45,7 +45,7 @@ try {
  // Group SSE must stop when a member loses access, and release the per-owner
  // connection quota. Keep this on other accounts so the 300-write probe is exact.
  const owner=customers[2].token,member=customers[3].token;
- const room=await ok('/api/commerce/group-orders',{durationMinutes:30},owner);
+ const room=await ok('/api/commerce/group-orders',{name:'Nhóm kiểm thử rate limit',durationMinutes:30},owner);
  const groupPath='/api/commerce/group-orders/'+room.id;
  await ok('/api/commerce/group-orders/join',{inviteCode:room.inviteCode},member);
  const streams=[];

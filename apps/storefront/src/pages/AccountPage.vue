@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import V1ConfirmationDialog from '../components/common/V1ConfirmationDialog.vue';
 import BreadcrumbTrail from "../components/common/BreadcrumbTrail.vue";
 import EmptyState from "../components/common/EmptyState.vue";
 import PurchasePageHeader from "../components/common/PurchasePageHeader.vue";
@@ -577,6 +578,11 @@ async function saveAddress() {
 function confirmAddressRemoval(row:Address){
   confirmDelete.value=row.id;
   addressDeleteReview={id:row.id,fields:addressFields(row)};
+  if (!v2) addressError.value = '';
+}
+function cancelAddressRemoval() {
+  confirmDelete.value = '';
+  addressDeleteReview = undefined;
 }
 const removingAddress=ref("");
 async function removeAddress(id: string) {
@@ -1551,7 +1557,9 @@ const activeOrderArtwork = computed(() => {
                     Xóa
                   </button>
                 </div>
-                <div v-if="confirmDelete === a.id" class="customer26-confirm">
+                <V1ConfirmationDialog v-if="!v2 && confirmDelete === a.id" title="Xóa địa chỉ này?" :message="`Địa chỉ ${a.detail} sẽ bị xóa khỏi sổ địa chỉ của bạn.`"
+                  confirm-label="Xác nhận" cancel-label="Hủy" :busy="busy" :error="addressError" @confirm="removeAddress(a.id)" @cancel="cancelAddressRemoval" />
+                <div v-else-if="v2 && confirmDelete === a.id" class="customer26-confirm">
                   <span>Xóa địa chỉ này?</span
                   ><button
                     class="purchase-btn purchase-btn-danger"

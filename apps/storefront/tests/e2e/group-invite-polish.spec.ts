@@ -70,19 +70,21 @@ for (const width of [320,390,1440]) {
   });
 }
 
-test('V1 owner cancellation keeps confirmation and replaces stale cart with a terminal state',async ({page})=>{
+test('V1 owner cancellation acknowledges success in a native dialog before home',async ({page})=>{
   const state=await roomFixture(page,'OPEN',true,true);
   await page.goto('/group-order/fixture-invite?ui=v1');
   await page.getByRole('button',{name:'Hủy nhóm',exact:true}).click();
-  await expect(page.getByRole('group',{name:'Xác nhận hủy nhóm'})).toBeVisible();
+  await expect(page.getByRole('dialog',{name:'Xác nhận hủy nhóm'})).toBeVisible();
   await page.getByRole('button',{name:'Giữ nhóm',exact:true}).click();
   expect(state.cancels).toBe(0);
   await page.getByRole('button',{name:'Hủy nhóm',exact:true}).click();
   await page.getByRole('button',{name:'Xác nhận hủy nhóm',exact:true}).click();
-  await expect(page.getByTestId('group-invite-state').getByRole('heading',{name:'Nhóm đã hủy'})).toBeVisible();
+  const result=page.getByRole('dialog',{name:'Nhóm đã hủy'}); await expect(result).toBeVisible();
+  await expect(page.getByTestId('group-invite-state')).toHaveCount(0);
   expect(state.cancels).toBe(1);
   await expect(page.getByRole('button',{name:'Xác nhận hủy nhóm',exact:true})).toHaveCount(0);
-  await expect(page.getByRole('region',{name:'Giỏ hàng của bạn'})).toHaveCount(0);
+  await result.getByRole('button',{name:'OK, về trang chủ'}).click();
+  await expect(page).toHaveURL(/\/(?:\?ui=v1)?$/);
 });
 
 for(const [status,title] of [['EXPIRED','Lời mời đã hết hạn'],['LOCKED','Nhóm đã chốt món'],['ORDERED','Nhóm đã đặt hàng']] as const) {

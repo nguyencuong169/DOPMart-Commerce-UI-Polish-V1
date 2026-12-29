@@ -23,7 +23,7 @@ const add=(g,quantity,expectedQuantity)=>ok(groups+'/'+g.id+'/items/'+sku,'PUT',
 try{
  const initial=await stock();assert.equal(initial.reservedQuantity,0);assert.ok(initial.quantity>=5);
  for(const action of ['ready','remove']){
-   const g=await ok(groups,'POST',{durationMinutes:30,key:randomUUID()},owner);
+   const g=await ok(groups,'POST',{name:"Nhóm kiểm thử tồn kho",durationMinutes:30,key:randomUUID()},owner);
    await ok(groups+'/join','POST',{inviteCode:g.inviteCode},member);
    await add(g,5,0);await ready(g,owner);
    await adjust(2-initial.quantity);
@@ -48,7 +48,7 @@ try{
  }
  // V1 recovery is opt-in. Legacy clients keep the old locked-room contract.
  for(const phase of ['quote','checkout']){
-   const g=await ok(groups,'POST',{durationMinutes:30,key:randomUUID()},owner);
+   const g=await ok(groups,'POST',{name:"Nhóm kiểm thử tồn kho",durationMinutes:30,key:randomUUID()},owner);
    await ok(groups+'/join','POST',{inviteCode:g.inviteCode},member);
    await add(g,5,0);await ready(g,owner);await ready(g,member);
    const path=groups+'/'+g.id;
@@ -72,7 +72,7 @@ try{
    assert.equal((await stock()).reservedQuantity,0);
  }
  // A discontinued unit must be removable one step at a time after reopening.
- const unavailable=await ok(groups,'POST',{durationMinutes:30,key:randomUUID()},owner);
+ const unavailable=await ok(groups,'POST',{name:"Nhóm kiểm thử tồn kho",durationMinutes:30,key:randomUUID()},owner);
  await ok(groups+'/join','POST',{inviteCode:unavailable.inviteCode},member);
  await add(unavailable,3,0);
  await ok(groups+'/'+unavailable.id+'/items/GUEST-OTHER','PUT',{quantity:1},member);

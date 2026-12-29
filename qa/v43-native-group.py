@@ -22,7 +22,7 @@ def create(name):
     user={"name":name,"email":uuid.uuid4().hex+"@example.test","password":password}
     call("/customer/register","POST",user)
     return user,call("/customer/login","POST",user)["token"]
-GROUP="Đơn nhóm DOP Mart"
+GROUP="QA Nhóm DOP Mart"
 leader,leader_token=create("Minh trưởng nhóm")
 member,member_token=create("Linh thành viên")
 with sync_playwright() as p:
@@ -41,8 +41,15 @@ with sync_playwright() as p:
         assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
         page.screenshot(path=str(shots/(str(size["width"])+"-group-"+key+".png")),animations="disabled")
     host.goto(root+"/#dat-hang-nhom")
-    # Storefront parity: groups get the fixed default name; there is no name field.
-    expect(hd.get_by_label("Tên nhóm")).to_have_count(0)
+    # Blank or whitespace cannot create a room, then an explicit name is submitted.
+    create_hub=host.locator("#stage .v43-public-hub")
+    name_input=create_hub.get_by_label("Tên nhóm / dự án",exact=True)
+    create_hub.get_by_role("button",name="Tạo nhóm",exact=True).click()
+    expect(name_input).to_be_focused()
+    name_input.fill("   ")
+    create_hub.get_by_role("button",name="Tạo nhóm",exact=True).click()
+    expect(host).to_have_url(re.compile("#dat-hang-nhom$"))
+    name_input.fill("  "+GROUP+"  ")
     expect(host.locator("#stage .v43-public-hub").get_by_role("combobox",name="Thời gian mở nhóm")).to_have_text("30 phút")
     host.locator("#stage .v43-public-hub").get_by_role("button",name="Tạo nhóm",exact=True).click()
     expect(host).to_have_url(re.compile("#tham-gia/[A-Za-z0-9_-]+"))

@@ -8,11 +8,14 @@ import { actions } from '../../runtime/storefront';
 import { groupCartEntry, groupCreateNotice, parseGroupInvite, type CreatedGroup } from '../../utils/groupLifecycle';
 import DopSelect from './DopSelect.vue';
 import { createGroupWithRecovery, pendingGroupCreate } from '../../utils/groupCreation';
+import { GROUP_NAME_MAX_LENGTH, groupNameIssue } from '../../utils/groupCreationIntent';
 
 const props = defineProps<{ groupHub?: boolean }>();
 const router = useRouter();
 const isV1 = __STOREFRONT_DESIGN__ === "v1";
 const groupName = ref("");
+const nameError = ref("");
+const nameInput = ref<HTMLInputElement>();
 const duration = ref(30);
 const options = [15, 30, 60].map(value => ({ value, label: `${value} phút` }));
 const busy = ref(false);
@@ -20,6 +23,7 @@ const pendingCreate=ref(false);
 watch(customer.checkoutOwner,owner=>{
   const pending=pendingGroupCreate(owner);
   pendingCreate.value=!!pending;
+  nameError.value='';
   duration.value=pending?.durationMinutes??30;
   groupName.value=pending?.name??"";
 },{immediate:true});
@@ -47,18 +51,22 @@ async function createGroup() {
     void router.push({ name: 'login', query: { redirect: props.groupHub ? '/group-orders#cart-group-order' : groupCartEntry } });
     return;
   }
+  nameError.value = pendingCreate.value ? '' : groupNameIssue(groupName.value);
+  if (nameError.value) { await nextTick(); nameInput.value?.focus(); return; }
   busy.value = true;
   try {
-    const group = await createGroupWithRecovery<CreatedGroup>({name:groupName.value.trim()||'Đơn nhóm DOP Mart', durationMinutes:duration.value});
+    const group = await createGroupWithRecovery<CreatedGroup>({name:groupName.value.trim(), durationMinutes:duration.value});
     await router.push({ name: 'group-order', params: { code: group.inviteCode } });
     pendingCreate.value=false;
     const notice = groupCreateNotice(group);
     if (notice) actions.showToast(notice);
-  } catch {
+  } catch (error) {
     const pending=pendingGroupCreate(customer.checkoutOwner.value);
     pendingCreate.value=!!pending;
     if(pending){groupName.value=pending.name;duration.value=pending.durationMinutes;}
-    actions.showToast(isV1 && pendingCreate.value ? 'Chưa xác nhận được nhóm. Bấm Kiểm tra nhóm để kiểm tra lại.' : 'Chưa xác nhận được nhóm. Bấm Tạo nhóm để kiểm tra lại.', 'error');
+    if ((error as {reason?:string})?.reason === 'INVALID_GROUP_NAME' && !pending) {
+      nameError.value = groupNameIssue(groupName.value) || 'Vui lòng kiểm tra lại tên nhóm / dự án.';
+    } else actions.showToast(isV1 && pendingCreate.value ? 'Chưa xác nhận được nhóm. Bấm Kiểm tra nhóm để kiểm tra lại.' : 'Chưa xác nhận được nhóm. Bấm Tạo nhóm để kiểm tra lại.', 'error');
   } finally {
     busy.value = false;
   }
@@ -84,7 +92,11 @@ function joinGroup() {
       </div>
     </div>
       <div class="cart-group-controls" :class="{'cart-group-controls--named':isV1}">
-        <label v-if="isV1" class="cart-group-name"><span>Tên nhóm / dự án</span><input v-model="groupName" type="text" class="checkout-input" maxlength="100" placeholder="Ví dụ: Team Marketing" :disabled="busy||pendingCreate" /></label>
+        <div class="cart-group-name">
+          <label for="cart-group-name">Tên nhóm / dự án</label>
+          <input id="cart-group-name" ref="nameInput" v-model="groupName" type="text" class="checkout-input" required :maxlength="GROUP_NAME_MAX_LENGTH" placeholder="Ví dụ: Team Marketing" :disabled="busy||pendingCreate"
+            :aria-invalid="nameError ? 'true' : undefined" :aria-describedby="nameError ? 'cart-group-name-error' : undefined" @input="nameError && (nameError = groupNameIssue(groupName))" @keydown.enter.prevent="createGroup" />
+        </div>
         <DopSelect :model-value="duration" :options="options" label="Thời gian mở nhóm"
           :show-label="false" size="lg" :disabled="busy||pendingCreate" @change="duration = Number($event)" />
         <DopAsyncButton v-if="isV1" class="purchase-btn purchase-btn-outline cart-group-cta" :class="{'cart-group-cta--hub':groupHub}"
@@ -93,6 +105,7 @@ function joinGroup() {
         <button v-else type="button" class="purchase-btn purchase-btn-outline cart-group-cta" :class="{ 'cart-group-cta--hub': groupHub }" :disabled="busy" @click="createGroup">
           {{ busy ? 'Đang tạo nhóm…' : 'Tạo nhóm' }}
         </button>
+        <p v-if="nameError" id="cart-group-name-error" class="cart-group-name-error" role="alert">{{ nameError }}</p>
       </div>
       <div class="cart-group-links">
         <button ref="inviteToggle" type="button" class="purchase-text-link" :aria-expanded="inviteOpen"
@@ -121,7 +134,8 @@ function joinGroup() {
 .cart-group-controls--named { grid-template-columns:minmax(0,1fr) auto auto; }
 .cart-group-name { display:grid; gap:4px; min-width:0; font-size:var(--commerce-caption-size); font-weight:700; }
 .cart-group-name input { width:100%; min-width:0; min-height:44px; }
-.cart-group-controls--named > :not(.cart-group-name) { align-self:end; }
+.cart-group-name-error { grid-column:1/-1; color:var(--commerce-action); font-size:var(--commerce-caption-size); margin:0; }
+.cart-group-controls--named > :not(.cart-group-name,.cart-group-name-error) { align-self:end; }
 .cart-group-controls :deep(.dop-select-trigger) { min-height:44px; height:44px; }
 .cart-group-entry .cart-group-controls .cart-group-cta { margin:0; min-height:44px; white-space:nowrap; padding-inline:12px; background:var(--commerce-paper); color:var(--commerce-action); border-color:var(--commerce-action); }
 .cart-group-entry .cart-group-controls .cart-group-cta:hover:not(:disabled) { background:var(--commerce-action-soft); }

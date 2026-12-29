@@ -160,7 +160,12 @@ test('V1 cart group entry duration, invalid invite and lost response',async({pag
  await entry.getByRole('button',{name:'Vào nhóm'}).click();
  await expect(entry.getByRole('alert')).toBeVisible();await input.press('Escape');
  await expect(entry.getByRole('button',{name:'Nhập mã mời'})).toBeFocused();
- const name=entry.getByRole('textbox',{name:'Tên nhóm / dự án'});await name.fill('Team kiểm thử');
+ const name=entry.getByRole('textbox',{name:'Tên nhóm / dự án'});
+ await entry.getByRole('button',{name:'Tạo nhóm'}).click();
+ await expect(name).toBeFocused();await expect(name).toHaveAttribute('aria-invalid','true');expect(created).toHaveLength(0);
+ await name.fill('   ');await entry.getByRole('button',{name:'Tạo nhóm'}).click();
+ await expect(name).toBeFocused();await expect(entry.getByRole('alert')).toContainText('tên nhóm');expect(created).toHaveLength(0);
+ await name.fill('  Team kiểm thử  ');
  if(shots)await entry.screenshot({path:shots+'/group-create-cart-desktop.png',animations:'disabled'});
  await page.setViewportSize({width:390,height:844});
  if(shots)await entry.screenshot({path:shots+'/group-create-cart-mobile.png',animations:'disabled'});
@@ -192,7 +197,11 @@ test('homepage group creation can recover lost response from the cart without co
  await page.route('**/api/commerce/group-orders/invite/home-recovery',route=>route.fulfill({json:room}));
  await page.goto('/?ui=v1');
  const banner=page.locator('#group-order-banner');
- const name=banner.getByRole('textbox',{name:'Tên nhóm / dự án'});await name.fill('Dự án DOP');
+ const name=banner.getByRole('textbox',{name:'Tên nhóm / dự án'});
+ await banner.getByRole('button',{name:'Tạo nhóm',exact:true}).click();
+ await expect(name).toBeFocused();await expect(name).toHaveAttribute('aria-invalid','true');expect(created).toHaveLength(0);
+ await name.fill('   ');await name.press('Enter');await expect(name).toBeFocused();expect(created).toHaveLength(0);
+ await name.fill('  Dự án DOP  ');
  if(shots)await banner.screenshot({path:shots+'/group-create-home.png',animations:'disabled'});
  const duration=banner.getByRole('button',{name:/Thời gian mở nhóm:/});
  await expect(duration).toBeVisible();
@@ -240,7 +249,10 @@ test('V3 homepage links to the shared hub and restores original draft after loss
  await expect(page).toHaveURL(/group-orders/);
  const form=page.locator('#v2-group-create');
  const name=form.getByLabel('Tên nhóm');
- await name.fill('Nhóm test 60 phút');
+ await form.getByRole('button',{name:'Tạo nhóm & lấy link mời'}).click();
+ await expect(name).toBeFocused();await expect(name).toHaveAttribute('aria-invalid','true');expect(bodies).toHaveLength(0);
+ await name.fill('   ');await form.getByRole('button',{name:'Tạo nhóm & lấy link mời'}).click();expect(bodies).toHaveLength(0);
+ await name.fill('  Nhóm test 60 phút  ');
  await form.getByRole('radio',{name:'60 phút'}).check();
  const create=form.getByRole('button',{name:'Tạo nhóm & lấy link mời'});
  await create.click();

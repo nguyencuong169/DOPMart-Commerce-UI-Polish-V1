@@ -89,6 +89,7 @@ with sync_playwright() as playwright:
         page.goto(root+"/")
         page.locator(".office-link[data-act=group]").filter(visible=True).first.click()
         expect(page).to_have_url(root+"/live/cart#cart-group-order")
+        page.get_by_label("Tên nhóm / dự án",exact=True).fill("QA nhóm V43")
         with page.expect_response(lambda r:r.request.method=="POST" and r.url.endswith("/commerce/group-orders")) as created:
             page.get_by_role("button",name="Tạo nhóm",exact=True).click()
         assert created.value.ok

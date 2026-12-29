@@ -1344,10 +1344,6 @@ export class CommerceController {
       duration = int(b?.durationMinutes ?? 30, 15, 60);
     if (![15, 30, 60].includes(duration))
       throw new BadRequestException("Duration must be 15, 30 or 60 minutes");
-    const name =
-      typeof b?.name === "string" && b.name.trim()
-        ? str(b.name, 100)
-        : "Đơn nhóm DOP Mart";
     // Use the existing primary key as a durable, owner-scoped idempotency identity.
     // Invite codes remain randomly generated secrets, independent of the client key.
     const key = b?.key === undefined ? undefined : str(b.key, 100);
@@ -1362,6 +1358,15 @@ export class CommerceController {
     };
     const prior = await replay();
     if (prior) return prior;
+    // A room cannot be created without an intentional project/group name.
+    // Already-committed keys replay above, including legacy requests whose
+    // original caller omitted the name, so deployments never duplicate a room.
+    const name = typeof b?.name === "string" ? b.name.trim() : "";
+    if (!name || name.length > 100)
+      throw new BadRequestException({
+        code:"INVALID_GROUP_NAME",field:"name",
+        message:name ? "Tên nhóm tối đa 100 ký tự." : "Vui lòng nhập tên nhóm / dự án.",
+      });
     const group = await this.groupMutation(async (tx) => {
       const row = await tx.groupOrder.create({
         data: {

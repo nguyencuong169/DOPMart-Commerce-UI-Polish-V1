@@ -54,7 +54,7 @@ export function createLiveCommerce(base:string, storage:Storage, request=fetch, 
    const detail=await res.json().catch(()=>null)
    const voucherMessage=['VOUCHER_WALLET_LIMIT','VOUCHER_ACCOUNT_LIMIT','VOUCHER_UNAVAILABLE','VOUCHER_NO_BENEFIT','VOUCHER_MINIMUM_NOT_MET','VOUCHER_NOT_FOUND','VOUCHER_PAUSED','VOUCHER_NOT_STARTED','VOUCHER_EXPIRED','VOUCHER_EXHAUSTED','VOUCHER_SCOPE','VOUCHER_DAILY_LIMIT','VOUCHER_LOGIN_REQUIRED','VOUCHER_CAMPAIGN_CONFIGURATION'].includes(detail?.code)&&typeof detail?.message==='string'
    // Reasons an order cannot go through are worded by the API so the shopper learns what to fix.
-   const orderReason=['INSUFFICIENT_STOCK','PRODUCT_UNAVAILABLE','STORE_CLOSED'].includes(detail?.code)&&typeof detail?.message==='string'
+   const orderReason=['INSUFFICIENT_STOCK','PRODUCT_UNAVAILABLE','STORE_CLOSED','INVALID_GROUP_NAME'].includes(detail?.code)&&typeof detail?.message==='string'
    const message=voucherMessage||orderReason?detail.message:res.status===401?'Thông tin đăng nhập không hợp lệ hoặc phiên đã hết hạn.':
     res.status===429?'Thử lại sau ít phút.':res.status===409?'Dữ liệu đã thay đổi hoặc thao tác chưa thực hiện được.':
     res.status===400?(

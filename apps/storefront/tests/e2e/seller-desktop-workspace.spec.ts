@@ -192,12 +192,36 @@ for (const { version, origin } of targets) test.describe(version.toUpperCase(), 
     const part = page.locator('#seller-part-' + order.id);
     await expect(part).toHaveAttribute('aria-current', 'true');
     await part.getByRole('button', { name: 'Hủy phần đơn', exact: true }).click();
-    await expect(part.getByRole('heading', { name: 'Xác nhận: Hủy phần đơn' })).toBeFocused();
-    await expect(part.getByRole('button', { name: 'Hủy phần đơn', exact: true })).toHaveClass(/seller-confirm-cancel/);
+    const confirm = page.getByRole('dialog', { name: 'Xác nhận: Hủy phần đơn' });
+    if (version === 'v1') {
+      await expect(confirm.getByRole('button', { name: 'Quay lại', exact: true })).toBeFocused();
+      await expect(confirm.getByRole('button', { name: 'Hủy phần đơn', exact: true })).toHaveClass(/purchase-btn-danger/);
+    } else {
+      await expect(part.getByRole('heading', { name: 'Xác nhận: Hủy phần đơn' })).toBeFocused();
+      await expect(part.getByRole('button', { name: 'Hủy phần đơn', exact: true })).toHaveClass(/seller-confirm-cancel/);
+    }
     if (process.env.DOP_SELLER_PREVIEW_DIR)
       await page.screenshot({path: `${process.env.DOP_SELLER_PREVIEW_DIR}/${version.toUpperCase()}-1440-Huy-phan-don.png`});
-    await part.getByRole('button', { name: 'Quay lại', exact: true }).click();
+    await (version === 'v1' ? confirm : part).getByRole('button', { name: 'Quay lại', exact: true }).click();
     expect(writes).toHaveLength(1);
+  });
+
+  test('V1 seller decision modal cancels safely and sends one reviewed order update', async ({page}) => {
+    test.skip(version !== 'v1', 'V1 modal only');
+    const writes=await sellerFixture(page);
+    for(const width of [320,390,1440]){
+      await page.setViewportSize({width,height:width===320?568:900});await page.goto(sellerUrl(order.id));
+      const part=page.locator('#seller-part-'+order.id), trigger=part.getByRole('button',{name:'Hủy phần đơn',exact:true});
+      await trigger.click();const dialog=page.getByRole('dialog',{name:'Xác nhận: Hủy phần đơn'});
+      await expect(dialog).toBeVisible();await expect(dialog.getByRole('button',{name:'Quay lại',exact:true})).toBeFocused();
+      const bounds=await dialog.boundingBox();expect(bounds!.x).toBeGreaterThanOrEqual(0);expect(bounds!.x+bounds!.width).toBeLessThanOrEqual(width+1);
+      await page.keyboard.press('Escape');await expect(dialog).toHaveCount(0);await expect(trigger).toBeFocused();
+      await trigger.click();await expect(dialog).toBeVisible();await page.mouse.click(3,3);await expect(dialog).toHaveCount(0);expect(writes).toHaveLength(0);
+    }
+    await page.locator('#seller-part-'+order.id).getByRole('button',{name:'Hủy phần đơn',exact:true}).click();
+    const dialog=page.getByRole('dialog',{name:'Xác nhận: Hủy phần đơn'});
+    await dialog.getByRole('button',{name:'Hủy phần đơn',exact:true}).click();
+    await expect(dialog).toHaveCount(0);expect(writes).toEqual([{path:'/api/seller/orders/'+order.id,body:{status:'cancelled',expectedStatus:'pending'}}]);
   });
 
   test('desktop stock save keeps the operator’s place in a long table', async ({ page }, info) => {

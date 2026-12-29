@@ -126,6 +126,23 @@ for (const width of [320, 390, 1440]) {
     expect(mineBox.y + mineBox.height).toBeLessThan(othersBox.y);
     const ownPanel=await page.locator('.gs-sections > .gs-desk').boundingBox();
     expect(Math.abs(ownPanel!.width-othersBox.width)).toBeLessThanOrEqual(1);
+    // Step 1 is physically contiguous: no independent shadow/card or exterior
+    // gap separates the title, own table and colleague roster.
+    const surface=await page.locator('.gs-v1-cart-room').evaluate(root=>{
+      const head=root.querySelector<HTMLElement>('.gs-overview')!,body=root.querySelector<HTMLElement>('.gs-scroll')!;
+      const mine=root.querySelector<HTMLElement>('.gs-sections > .gs-desk')!,others=root.querySelector<HTMLElement>('.gs-roster')!;
+      return {gap:body.getBoundingClientRect().top-head.getBoundingClientRect().bottom,
+              bodyTop:getComputedStyle(body).borderTopWidth,headBottom:getComputedStyle(head).borderBottomWidth,
+              sectionGap:others.getBoundingClientRect().top-mine.getBoundingClientRect().bottom,
+              sectionShadow:getComputedStyle(mine).boxShadow,rosterShadow:getComputedStyle(others).boxShadow,
+              headColor:getComputedStyle(head).backgroundColor,bodyColor:getComputedStyle(body).backgroundColor};
+    });
+    expect(Math.abs(surface.gap)).toBeLessThanOrEqual(1);
+    expect(Math.abs(surface.sectionGap)).toBeLessThanOrEqual(1);
+    expect(surface.bodyTop).toBe('0px');expect(surface.headBottom).toBe('0px');
+    expect(surface.sectionShadow).toBe('none');expect(surface.rosterShadow).toBe('none');
+    expect(surface.headColor).toBe(surface.bodyColor);
+    await expect(page.getByRole('region',{name:'Bước 1 · Giỏ hàng nhóm'})).toBeVisible();
     await expect(cart.getByText('Chọn sản phẩm', {exact: true})).toHaveCount(0);
     await expect(cart.getByRole('searchbox')).toHaveCount(0);
     const continueLink = page.getByRole('link', {name: 'Tiếp tục mua sắm', exact: true});

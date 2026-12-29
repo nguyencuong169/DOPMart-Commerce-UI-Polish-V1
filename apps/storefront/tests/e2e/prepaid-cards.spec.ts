@@ -186,6 +186,7 @@ for (const [design, explicitOrigin] of [['v1', includesV1], ['v3', includesV3]] 
       });
       let purchase: Record<string, unknown> | null = null;
       let requestCount = 0;
+      let rotateCount = 0;
       let pending = true;
       let currentCode=giftCode;
       await page.route('**/api/**', async route => {
@@ -201,6 +202,7 @@ for (const [design, explicitOrigin] of [['v1', includesV1], ['v3', includesV3]] 
           json = purchase;
         }
         if(path === '/api/commerce/prepaid/purchases/request-310/rotate'){
+          rotateCount++;
           expect(route.request().postDataJSON()).toEqual({code:giftCode});
           currentCode='newcode.'+'Y'.repeat(43);
           json={ok:true};
@@ -242,11 +244,17 @@ for (const [design, explicitOrigin] of [['v1', includesV1], ['v3', includesV3]] 
       await expect(page.getByRole('button', { name: 'Gửi quà', exact: true })).toBeVisible();
       await page.getByRole('button', { name: 'Gửi quà', exact: true }).click();
       await expect(page.getByLabel('Liên kết nhận quà')).toHaveValue(/\/prepaid#claim=gift0123\./);
-      await page.getByRole('button',{name:'Đổi liên kết'}).click();
-      await page.getByRole('button',{name:'Xác nhận vô hiệu link cũ và cấp lại'}).click();
+      const rotate=page.getByRole('button',{name:'Đổi liên kết'});await rotate.click();
+      if(design==='v1'){
+        const confirm=page.getByRole('dialog',{name:'Đổi liên kết nhận quà?'});await expect(confirm).toBeVisible();
+        await expect(confirm.getByRole('button',{name:'Quay lại'})).toBeFocused();await page.keyboard.press('Escape');
+        await expect(confirm).toHaveCount(0);await expect(rotate).toBeFocused();expect(rotateCount).toBe(0);
+        await rotate.click();await confirm.getByRole('button',{name:'Xác nhận vô hiệu link cũ và cấp lại'}).click();
+      }else await page.getByRole('button',{name:'Xác nhận vô hiệu link cũ và cấp lại'}).click();
       await page.getByRole('button',{name:'Gửi quà',exact:true}).click();
       await expect(page.getByLabel('Liên kết nhận quà')).toHaveValue(/#claim=newcode/);
       expect(requestCount).toBe(1);
+      expect(rotateCount).toBe(1);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     });
 

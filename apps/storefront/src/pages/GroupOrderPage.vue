@@ -14,6 +14,7 @@ import { validateDelivery as validateDeliveryFields, type DeliveryErrors, type D
 import GroupStudioShell from "../components/common/GroupStudioShell.vue";
 import GroupMemberAllocations from "../components/common/GroupMemberAllocations.vue";
 import GroupReadyDialog from "../components/common/GroupReadyDialog.vue";
+import V1ConfirmationDialog from "../components/common/V1ConfirmationDialog.vue";
 import OrderTracking from "../components/common/OrderTracking.vue";
 import PartnerVoucherChooser from "../components/deals/PartnerVoucherChooser.vue";
 import {loadSavedVouchers,voucherWalletChanged} from "../stores/deals";
@@ -40,6 +41,13 @@ const code=computed(()=>String(route.params.code||""));
 const inviteLink=computed(()=>new URL(router.resolve({name:"group-order",params:{code:code.value}}).href,window.location.origin).href);
 const inviteInput=ref<HTMLInputElement|null>(null);
 const group=ref<Group|null>(null),loading=ref(true),busy=ref(false),failure=ref("");
+// Local acknowledgement is scoped to the exact room and authenticated session.
+// Remote cancellation / an old invite still uses the normal read-only terminal state.
+type ExitScope = { code:string; roomId:string; session:number };
+const exitCompleted=ref<ExitScope|null>(null);
+const localExitCompleted=computed(()=>!!exitCompleted.value && customer.connected.value &&
+  exitCompleted.value.code===code.value && exitCompleted.value.roomId===group.value?.id &&
+  exitCompleted.value.session===customer.sessionRevision());
 const inviteUnavailable=ref(false);
 const voucher=ref(""),quote=ref<Quote|null>(null);
 const voucherMode=ref<"auto"|"manual"|"none">("auto");
@@ -84,7 +92,7 @@ const closedInviteTitle=computed(()=>({
 const inviteHub={name:"group-orders",hash:groupStage?"":"#cart-group-order"};
 // A single task-focused card for the V1 invitation and terminal room state.
 // Do not restyle the active cart, checkout, or the distinct V2/V3 stages.
-const focusState=computed(()=>!groupStage && !!group.value
+const focusState=computed(()=>!groupStage && !!group.value && !localExitCompleted.value
   && (!group.value.isMember || ['CANCELLED','EXPIRED'].includes(group.value.status)));
 const focusHeading=ref<HTMLElement|null>(null);
 const focusTitle=computed(()=>!group.value?.isMember
@@ -361,7 +369,10 @@ function acceptSnapshot(next:Group,select=!group.value?.isMember){
     group.value=next;
     if(lostMembership){
       forgetGroup(next.inviteCode);
-      readyConfirm.value=false;exitConfirm.value=false;unresolvedMutation=null;
+      readyConfirm.value=false;
+      // An initiated leave may be confirmed by this authoritative read. Do not
+      // discard its pending callback before reconciliation.
+      if(!exitIntent.value){exitConfirm.value=false;unresolvedMutation=null;}
       failure.value="Bạn không còn là thành viên của nhóm này.";
     }
     if(next.isMember)rememberGroup(next,{select});
@@ -370,7 +381,7 @@ function acceptSnapshot(next:Group,select=!group.value?.isMember){
 const checkoutKey=ref(createId());
 const fulfillmentLabels:Record<string,string>={pending:groupStage?"Chờ duyệt":normalizeOrderStatus("pending").label,confirmed:"Đã xác nhận",shipping:"Đang giao",completed:"Đã giao",cancelled:"Đã hủy"};
 let pendingRefresh: { silent: boolean; promise: Promise<void> } | null = null;
-let unresolvedMutation: { room:Group; session:number; matches:(current:Group)=>boolean; mismatch:string; onConfirmed?:()=>void } | null = null;
+let unresolvedMutation: { room:Group; session:number; matches:(current:Group)=>boolean; mismatch:string; onConfirmed?:()=>void; onMismatch?:()=>void } | null = null;
 async function loadGroup(silent=false):Promise<void>{
   if(!code.value||disposed||(silent&&inviteUnavailable.value))return;
   if(inFlight){
@@ -394,7 +405,7 @@ async function loadGroup(silent=false):Promise<void>{
         if(unresolved&&mutationRoomIsCurrent(unresolved.room,unresolved.session)){
           unresolvedMutation=null;
           if(unresolved.matches(group.value!)){failure.value="";unresolved.onConfirmed?.();}
-          else failure.value=unresolved.mismatch;
+          else {failure.value=unresolved.mismatch;unresolved.onMismatch?.();}
         }}
     }catch(error){
       if(requestedCode!==code.value||disposed||session!==customer.sessionRevision())return;
@@ -414,11 +425,11 @@ async function loadGroup(silent=false):Promise<void>{
 // A failed HTTP response is not a failed mutation. Re-read the room and
 // accept only its current authoritative state, never resend the write here.
 const mutationRoomIsCurrent=(room:Group,session:number)=>!disposed&&customer.connected.value&&session===customer.sessionRevision()&&code.value===room.inviteCode&&group.value?.id===room.id;
-async function reconcileMutation(room:Group, session:number, matches:(current:Group)=>boolean, mismatch:string, onConfirmed?:()=>void) {
+async function reconcileMutation(room:Group, session:number, matches:(current:Group)=>boolean, mismatch:string, onConfirmed?:()=>void, onMismatch?:()=>void) {
   await loadGroup(true);
   if(!mutationRoomIsCurrent(room,session))return false;
   if(!synchronized.value){
-    unresolvedMutation={room,session,matches,mismatch,onConfirmed};
+    unresolvedMutation={room,session,matches,mismatch,onConfirmed,onMismatch};
     failure.value="Chưa xác nhận được thay đổi. Đợi đồng bộ nhóm trước khi thao tác lại.";
     return false;
   }
@@ -513,50 +524,97 @@ async function confirmReady(){
 }
 // Owner cancels the whole group; a member leaves it and their group items go with them.
 const exitConfirm=ref(false);
+const exitIntent=ref<ExitScope|null>(null);
 const pendingGroupAction=ref<"exit"|"extend"|"remove"|"">("");
-const exitPanel=ref<HTMLElement>();
 const exitButton=ref<HTMLButtonElement>();
-async function toggleExit(){
+const exitAckBusy=ref(false);
+function toggleExit(){
+  if(busy.value)return;
   exitConfirm.value=!exitConfirm.value;
-  await nextTick();
-  if(exitConfirm.value)exitPanel.value?.focus();
-  else exitButton.value?.focus();
+  if(exitConfirm.value)failure.value="";
 }
 const canExit=computed(()=>{
   const g=group.value;
   return !!g?.isMember&&!finished.value&&!g.order&&!g.checkoutInProgress&&(g.isOwner?(isOpen.value||g.status==="LOCKED"):isOpen.value);
 });
-watch(canExit,value=>{if(!value)exitConfirm.value=false;});
+watch(canExit,value=>{if(!value&&!exitIntent.value)exitConfirm.value=false;});
 // Owner only, while open: removing an idle colleague lets the ready ones lock the group.
 const removeTarget=ref("");
+const removingMember=ref<string|null>(null);
+const removeName=computed(()=>group.value?.members?.find(m=>m.id===removeTarget.value)?.customer.name||"thành viên");
 const canRemove=computed(()=>!!group.value?.isOwner&&isOpen.value&&synchronized.value);
-watch(canRemove,value=>{if(!value)removeTarget.value="";});
+watch(canRemove,value=>{if(!value && !removingMember.value)removeTarget.value="";});
+function promptRemove(memberId:string){if(!busy.value&&canRemove.value){failure.value="";removeTarget.value=memberId;}}
 async function removeMember(memberId:string){
   const g=group.value, session=customer.sessionRevision();
-  if(!g||!canRemove.value||busy.value)return;
-  busy.value=true;pendingGroupAction.value="remove";failure.value="";
-  try{const next=await customer.request<Group>("/commerce/group-orders/"+g.id+"/members/"+encodeURIComponent(memberId),"DELETE");if(mutationRoomIsCurrent(g,session))acceptSnapshot(next);}
-  catch{if(mutationRoomIsCurrent(g,session))await reconcileMutation(g,session,current=>current.isMember&&!current.members.some(m=>m.id===memberId),"Thành viên vẫn trong nhóm. Kiểm tra trạng thái trước khi thử lại.");}
-  finally{removeTarget.value="";busy.value=false;pendingGroupAction.value="";}
+  if(!g||!canRemove.value||busy.value||removingMember.value||!g.members.some(m=>m.id===memberId&&m.customerId!==g.ownerId))return;
+  busy.value=true;pendingGroupAction.value="remove";failure.value="";removingMember.value=memberId;
+  const clear=()=>{if(mutationRoomIsCurrent(g,session)){removeTarget.value="";removingMember.value=null;}};
+  const mismatch=()=>{if(mutationRoomIsCurrent(g,session))removingMember.value=null;};
+  try{
+    const next=await customer.request<Group>("/commerce/group-orders/"+g.id+"/members/"+encodeURIComponent(memberId),"DELETE");
+    if(mutationRoomIsCurrent(g,session)){acceptSnapshot(next);clear();}
+  }catch{
+    if(mutationRoomIsCurrent(g,session)){
+      const confirmed=await reconcileMutation(g,session,current=>current.isMember&&!current.members.some(m=>m.id===memberId),
+        "Thành viên vẫn trong nhóm. Kiểm tra trạng thái trước khi thử lại.",clear,mismatch);
+      if(confirmed)clear();else if(synchronized.value)mismatch();
+    }
+  }finally{if(groupStage){removeTarget.value="";removingMember.value=null;}busy.value=false;pendingGroupAction.value="";}
+}
+function completeV1Cancel(g:Group, session:number){
+  if(!mutationRoomIsCurrent(g,session)||group.value?.status!=="CANCELLED")return;
+  exitCompleted.value={code:g.inviteCode,roomId:g.id,session};
+  exitIntent.value=null;exitConfirm.value=false;failure.value="";
+  // Cancel is transactional on the server. Drop only this exact room locally;
+  // never move group items into, or clear, the personal basket.
+  forgetGroup(g.inviteCode);
+}
+async function acknowledgeCancellation(){
+  const done=exitCompleted.value;
+  if(!done||!localExitCompleted.value||exitAckBusy.value)return;
+  exitAckBusy.value=true;
+  forgetGroup(done.code);
+  try{await router.replace("/");}
+  finally{exitAckBusy.value=false;}
 }
 async function exitGroup(){
   const g=group.value, session=customer.sessionRevision();
-  if(!g||!canExit.value||busy.value||!synchronized.value)return;
+  if(!g||!canExit.value||busy.value||!synchronized.value||exitIntent.value)return;
   busy.value=true;pendingGroupAction.value="exit";failure.value="";
-  const leaveConfirmed=async()=>{forgetGroup(g.inviteCode);setShoppingMode("personal");await router.push("/cart");};
+  if(!groupStage)exitIntent.value={code:g.inviteCode,roomId:g.id,session};
+  const leaveConfirmed=async()=>{
+    if(!mutationRoomIsCurrent(g,session))return;
+    forgetGroup(g.inviteCode);
+    if(groupStage)setShoppingMode("personal");
+    exitIntent.value=null;exitConfirm.value=false;
+    await router.push("/cart");
+  };
+  const cancelled=()=>{
+    if(groupStage)setShoppingMode("personal");else completeV1Cancel(g,session);
+  };
+  const mismatch=()=>{if(mutationRoomIsCurrent(g,session))exitIntent.value=null;};
+  const recover=async()=>{
+    if(!mutationRoomIsCurrent(g,session))return;
+    const confirmed=await reconcileMutation(g,session,current=>g.isOwner?current.status==="CANCELLED":!current.isMember,
+      g.isOwner?"Trạng thái hiện tại chưa hủy. Kiểm tra trạng thái nhóm trước khi thử lại.":"Bạn vẫn trong nhóm. Kiểm tra trạng thái trước khi thử lại.",
+      ()=>{if(g.isOwner)cancelled();else void leaveConfirmed();},mismatch);
+    if(confirmed){if(g.isOwner)cancelled();else await leaveConfirmed();}
+    else if(synchronized.value)mismatch();
+  };
   try{
-    if(g.isOwner){const next=await customer.request<Group>("/commerce/group-orders/"+g.id+"/cancel","POST",{});if(mutationRoomIsCurrent(g,session)){acceptSnapshot(next);if(group.value?.status==="CANCELLED")setShoppingMode("personal");}}
-    else{await customer.request("/commerce/group-orders/"+g.id+"/leave","POST",{});if(mutationRoomIsCurrent(g,session))await leaveConfirmed();}
-    exitConfirm.value=false;
-  }catch{
-    exitConfirm.value=false;
-    if(mutationRoomIsCurrent(g,session)){
-      const confirmed=await reconcileMutation(g,session,current=>g.isOwner?current.status==="CANCELLED":!current.isMember,
-        g.isOwner?"Trạng thái hiện tại chưa hủy. Kiểm tra trạng thái nhóm trước khi thử lại.":"Bạn vẫn trong nhóm. Kiểm tra trạng thái trước khi thử lại.",
-        ()=>{if(g.isOwner)setShoppingMode("personal");else void leaveConfirmed();});
-      if(confirmed){if(g.isOwner)setShoppingMode("personal");else await leaveConfirmed();}
+    if(g.isOwner){
+      const next=await customer.request<Group>("/commerce/group-orders/"+g.id+"/cancel","POST",{});
+      if(mutationRoomIsCurrent(g,session)){
+        acceptSnapshot(next);
+        if(group.value?.status==="CANCELLED")cancelled();else await recover();
+      }
+    }else{
+      await customer.request("/commerce/group-orders/"+g.id+"/leave","POST",{});
+      if(mutationRoomIsCurrent(g,session))await leaveConfirmed();
     }
-  }finally{busy.value=false;pendingGroupAction.value="";}
+  }catch{await recover();}
+  finally{if(groupStage)exitConfirm.value=false;busy.value=false;pendingGroupAction.value="";}
 }
 async function extendGroup(){
   const g=group.value, session=customer.sessionRevision();
@@ -699,14 +757,15 @@ watch([reviewListEl, v1Review, () => group.value?.members?.length, groupQuantity
 onMounted(()=>{void loadGroup();ticker=window.setInterval(()=>{if(document.visibilityState==="visible")now.value=Date.now();},1000);poller=window.setInterval(()=>{if(!busy.value&&document.visibilityState==="visible"&&(!realtime.value||Date.now()-lastSnapshot>15000))void loadGroup(true);},2500);});
 function refreshVisible(){if(document.visibilityState==="visible"){now.value=Date.now();void loadGroup(true);if(!realtime.value)startStream();}}
 watch([()=>group.value?.id,()=>group.value?.isMember,customer.connected],()=>startStream());
+watch(customer.connected,connected=>{if(!connected){exitConfirm.value=false;exitIntent.value=null;exitCompleted.value=null;removeTarget.value="";removingMember.value=null;unresolvedMutation=null;}});
 onMounted(()=>{heartbeatTimer=window.setInterval(()=>{if(streamAbort&&Date.now()-lastEvent>35000){startStream();void loadGroup(true);}},5000);});
-watch(code,()=>{stopStream();unresolvedMutation=null;group.value=null;quote.value=null;savedAddresses.value=[];addressId.value='';deliveryErrors.value={};delivery.value={recipient:"",phone:"",address:""};voucher.value="";voucherMode.value="auto";partnerVoucherInput.value=Object.create(null);partnerVoucherError.value=null;reviewedVoucherPayload={};readyConfirm.value=false;inviteOpen.value=false;showCart.value=false;synchronized.value=false;checkoutKey.value=createId();void loadGroup();});
+watch(code,()=>{stopStream();unresolvedMutation=null;exitIntent.value=null;exitCompleted.value=null;exitConfirm.value=false;removeTarget.value="";removingMember.value=null;group.value=null;quote.value=null;savedAddresses.value=[];addressId.value='';deliveryErrors.value={};delivery.value={recipient:"",phone:"",address:""};voucher.value="";voucherMode.value="auto";partnerVoucherInput.value=Object.create(null);partnerVoucherError.value=null;reviewedVoucherPayload={};readyConfirm.value=false;inviteOpen.value=false;showCart.value=false;synchronized.value=false;checkoutKey.value=createId();void loadGroup();});
 onMounted(()=>{document.addEventListener("visibilitychange",refreshVisible);window.addEventListener("online",refreshVisible);});
 onUnmounted(()=>{disposed=true;reviewListObserver?.disconnect();stopStream();setGroupPageStreamOwner(null);if(heartbeatTimer!==undefined)clearInterval(heartbeatTimer);document.removeEventListener("visibilitychange",refreshVisible);window.removeEventListener("online",refreshVisible);if(ticker)clearInterval(ticker);if(poller)clearInterval(poller);});
 </script>
 
 <template>
-  <GroupStudioShell ref="shell" presentation="commerce"  :stage-room="stageRoom&&!placedBoard" :stage-flow="stageFlow&&!placedBoard" :class="{'gs-room-workspace':roomWorkspace&&!placedBoard,'gs-focus-state':focusState,'gs-placed-workspace':placedBoard,'gs-v1-review':v1Review,'gs-v1-cart-room':!groupStage && stage==='cart' && group?.isMember && isOpen,'gs-v1-locked-header':v1LockedHeader,'has-purchase-rail':v1Review}" :focus-state="focusState||placedBoard" :kicker="stageKicker" :title="group?.name || 'Đặt hàng nhóm'" :back="groupStage || placedBoard ? groupStageEntry : '/cart'" :back-crumb="placedBoard ? 'Nhóm của tôi' : groupStage ? 'Đặt nhóm' : 'Giỏ hàng'" :back-label="placedBoard ? 'Về Nhóm của tôi' : groupStage ? 'Về trang Đặt nhóm' : 'Về giỏ hàng'">
+  <GroupStudioShell ref="shell" presentation="commerce"  :stage-room="stageRoom&&!placedBoard" :stage-flow="stageFlow&&!placedBoard" :class="{'gs-room-workspace':roomWorkspace&&!placedBoard,'gs-focus-state':focusState,'gs-placed-workspace':placedBoard,'gs-v1-review':v1Review,'gs-v1-cart-room':!groupStage && stage==='cart' && group?.isMember && (isOpen||localExitCompleted),'gs-v1-locked-header':v1LockedHeader,'has-purchase-rail':v1Review}" :focus-state="focusState||placedBoard" :kicker="stageKicker" :title="group?.name || 'Đặt hàng nhóm'" :back="groupStage || placedBoard ? groupStageEntry : '/cart'" :back-crumb="placedBoard ? 'Nhóm của tôi' : groupStage ? 'Đặt nhóm' : 'Giỏ hàng'" :back-label="placedBoard ? 'Về Nhóm của tôi' : groupStage ? 'Về trang Đặt nhóm' : 'Về giỏ hàng'">
     <template v-if="v1LockedHeader" #title-meta>
       <div class="gs-locked-status">
         <strong class="group-order-state" data-status="LOCKED">{{statusLabel}}</strong>
@@ -716,7 +775,7 @@ onUnmounted(()=>{disposed=true;reviewListObserver?.disconnect();stopStream();set
     <template v-if="group?.isMember" #tools>
       <div v-if="v1LockedHeader" class="gs-head-tools gs-locked-tools">
         <RouterLink to="/products" class="gs-locked-personal" @click="setShoppingMode('personal')">Mua cá nhân <ArrowRight :size="16" aria-hidden="true"/></RouterLink>
-        <button v-if="canExit" ref="exitButton" type="button" class="gs-button gs-exit-trigger" :aria-expanded="exitConfirm" aria-controls="gs-exit-confirm" :disabled="busy" @click="toggleExit"><CircleX :size="16" aria-hidden="true"/> Hủy nhóm</button>
+        <button v-if="canExit" ref="exitButton" type="button" class="gs-button gs-exit-trigger" aria-haspopup="dialog" :disabled="busy" @click="toggleExit"><CircleX :size="16" aria-hidden="true"/> Hủy nhóm</button>
       </div>
       <div v-else-if="stageRoom" class="gs-room-clock">
         <span>Chốt sau</span>
@@ -731,16 +790,16 @@ onUnmounted(()=>{disposed=true;reviewListObserver?.disconnect();stopStream();set
           <ArrowLeft :size="16" aria-hidden="true"/><template v-if="!groupStage && stage==='cart'"><span class="gs-cart-action-label">Tiếp tục mua sắm</span><span class="gs-cart-action-short">Chọn món</span></template><template v-else> Tiếp tục mua sắm</template>
         </RouterLink>
         <RouterLink v-else to="/products" class="gs-button gs-head-action" @click="setShoppingMode('personal')">Mua cá nhân</RouterLink>
-        <button v-if="isOpen" type="button" class="gs-button gs-head-action" :aria-expanded="inviteOpen" aria-controls="group-invite" aria-label="Mời thành viên"
+        <button v-if="isOpen" type="button" class="gs-button gs-head-action gs-invite-trigger" :aria-expanded="inviteOpen" aria-controls="group-invite" aria-label="Mời thành viên"
           @click="inviteOpen=!inviteOpen"><Link :size="16" aria-hidden="true"/><template v-if="!groupStage"><span class="gs-cart-action-label">Mời thành viên</span><span class="gs-cart-action-short">Mời</span></template><template v-else> Mời thành viên</template></button>
-        <button v-if="!groupStage&&canExit" ref="exitButton" type="button" class="gs-button gs-exit-trigger" :aria-expanded="exitConfirm" aria-controls="gs-exit-confirm" :disabled="busy" @click="toggleExit"><CircleX :size="16" aria-hidden="true"/> {{group.isOwner?'Hủy nhóm':'Rời nhóm'}}</button>
+        <button v-if="!groupStage&&canExit" ref="exitButton" type="button" class="gs-button gs-exit-trigger" aria-haspopup="dialog" :disabled="busy" @click="toggleExit"><CircleX :size="16" aria-hidden="true"/> {{group.isOwner?'Hủy nhóm':'Rời nhóm'}}</button>
       </div>
     </template>
     <template v-if="group?.isMember" #progress>
       <ol class="gs-steps" aria-label="Các bước đặt nhóm">
         <li v-if="groupStage" :data-complete="group.members.length>1||progressStage!=='cart'"><span aria-hidden="true"><Check v-if="group.members.length>1||progressStage!=='cart'" :size="15"/><template v-else>1</template></span>Mời thành viên</li>
-        <li :data-complete="progressStage!=='cart'" :aria-current="progressStage==='cart'?'step':undefined"><span aria-hidden="true"><Check v-if="progressStage!=='cart'" :size="15"/><template v-else>{{groupStage?2:1}}</template></span><span v-if="v1LockedHeader" class="gs-step-text">Giỏ hàng nhóm</span><template v-else>Giỏ hàng nhóm</template><ChevronRight v-if="v1LockedHeader" class="gs-step-separator" :size="12" aria-hidden="true"/></li>
-        <li :data-complete="progressStage==='order'" :aria-current="progressStage==='delivery'||progressStage==='payment'?'step':undefined"><span aria-hidden="true"><Check v-if="progressStage==='order'" :size="15"/><template v-else>{{groupStage?3:2}}</template></span><span v-if="v1LockedHeader" class="gs-step-text">{{group.isOwner?'Thanh toán':'Chờ trưởng nhóm đặt đơn'}}</span><template v-else>Thanh toán</template><ChevronRight v-if="v1LockedHeader" class="gs-step-separator" :size="12" aria-hidden="true"/></li>
+        <li :data-complete="progressStage!=='cart'" :aria-current="progressStage==='cart'?'step':undefined"><span aria-hidden="true"><Check v-if="progressStage!=='cart'" :size="15"/><template v-else>{{groupStage?2:1}}</template></span><span v-if="v1LockedHeader" class="gs-step-text">Giỏ hàng nhóm</span><template v-else>Giỏ hàng nhóm</template><ChevronRight v-if="v1LockedHeader||(!groupStage&&isOpen)" class="gs-step-separator" :size="12" aria-hidden="true"/></li>
+        <li :data-complete="progressStage==='order'" :aria-current="progressStage==='delivery'||progressStage==='payment'?'step':undefined"><span aria-hidden="true"><Check v-if="progressStage==='order'" :size="15"/><template v-else>{{groupStage?3:2}}</template></span><span v-if="v1LockedHeader" class="gs-step-text">{{group.isOwner?'Thanh toán':'Chờ trưởng nhóm đặt đơn'}}</span><template v-else>Thanh toán</template><ChevronRight v-if="v1LockedHeader||(!groupStage&&isOpen)" class="gs-step-separator" :size="12" aria-hidden="true"/></li>
         <li :data-complete="progressStage==='order'" :aria-current="progressStage==='order'?'step':undefined"><span aria-hidden="true"><Check v-if="progressStage==='order'" :size="15"/><template v-else>{{groupStage?4:3}}</template></span><span v-if="v1LockedHeader" class="gs-step-text">Theo dõi đơn</span><template v-else>Theo dõi đơn</template></li>
       </ol>
     </template>
@@ -758,7 +817,7 @@ onUnmounted(()=>{disposed=true;reviewListObserver?.disconnect();stopStream();set
         <strong class="group-order-state" :data-status="group.isMember?group.status:inviteStatus">{{statusLabel}}</strong>
         <span v-if="stageFlow" class="gs-flow-description">{{stageDescription}}</span>
         <span v-if="isOpen"><Clock3 :size="14" aria-hidden="true"/> Còn <strong>{{remainingLabel}}</strong></span>
-        <span v-if="group.isMember" role="status">{{ !synchronized ? 'Đang kết nối lại' : realtime ? 'Đồng bộ trực tiếp' : 'Đồng bộ định kỳ' }}</span>
+        <span v-if="group.isMember" class="gs-meta-sync" :data-synced="synchronized" role="status"><i v-if="!groupStage" class="gs-meta-sync-dot" aria-hidden="true"></i><span class="gs-meta-sync-copy">{{ !synchronized ? 'Đang kết nối lại' : realtime ? 'Đồng bộ trực tiếp' : 'Đồng bộ định kỳ' }}</span></span>
         <div v-if="isOpen&&group.isMember" class="gs-status-actions">
           <button v-if="groupStage" type="button" class="gs-button" :disabled="busy" @click="copyInvite"><Copy :size="16" aria-hidden="true"/> Sao chép link mời</button>
           <button v-if="group.isOwner" type="button" class="gs-button" aria-label="Gia hạn 30 phút" :aria-busy="!groupStage&&pendingGroupAction==='extend'||undefined" :disabled="busy||!synchronized" @click="extendGroup"><template v-if="!groupStage"><span class="gs-cart-action-label">{{pendingGroupAction==='extend'?'Đang gia hạn…':'Gia hạn 30 phút'}}</span><span class="gs-cart-action-short">{{pendingGroupAction==='extend'?'Đang gia hạn…':'Gia hạn'}}</span></template><template v-else>Gia hạn 30 phút</template></button>
@@ -779,14 +838,7 @@ onUnmounted(()=>{disposed=true;reviewListObserver?.disconnect();stopStream();set
           <button type="button" class="gs-button" aria-label="Sao chép link mời" @click="copyInvite"><Copy :size="16" aria-hidden="true"/> Sao chép</button>
         </div>
       </div>
-      <section v-if="!groupStage&&canExit&&exitConfirm" id="gs-exit-confirm" ref="exitPanel" tabindex="-1" class="gs-exit gs-v1-exit-confirm" role="group" :aria-label="group.isOwner?'Xác nhận hủy nhóm':'Xác nhận rời nhóm'">
-        <div><h2>{{group.isOwner?'Hủy nhóm này?':'Rời nhóm này?'}}</h2>
-          <p class="gs-muted">{{group.isOwner?'Nhóm giải tán, món đã chọn trong nhóm bị xóa. Giỏ cá nhân giữ nguyên.':'Món bạn đã chọn trong nhóm sẽ bị bỏ. Bạn có thể vào lại khi nhóm còn mở.'}}</p></div>
-        <div class="gs-exit-actions">
-          <button type="button" class="gs-button gs-danger purchase-btn-danger" :disabled="busy||!synchronized" @click="exitGroup" :aria-busy="!groupStage&&pendingGroupAction==='exit'||undefined">{{!groupStage&&pendingGroupAction==='exit'?(group.isOwner?'Đang hủy nhóm…':'Đang rời nhóm…'):group.isOwner?'Xác nhận hủy nhóm':'Xác nhận rời nhóm'}}</button>
-          <button type="button" class="gs-button" :disabled="busy" @click="toggleExit">Giữ nhóm</button>
-        </div>
-      </section>
+
       <div v-if="placedBoard" class="gs-placed-board" :class="{'gs-placed-v3':packTones,'gs-placed-v1':placedV1}" :style="{'--gs-placed-max':placedBoardWidth}">
         <section class="gs-placed-overview" aria-labelledby="gs-placed-title">
           <div class="gs-placed-left" :style="placedV1?undefined:{display:'contents'}">
@@ -903,7 +955,7 @@ onUnmounted(()=>{disposed=true;reviewListObserver?.disconnect();stopStream();set
           <RouterLink class="gs-button" :to="inviteHub">Về Nhóm của tôi</RouterLink>
         </template>
       </section>
-      <div v-else class="gs-sections">
+      <div v-else class="gs-sections" :data-step="!groupStage&&isOpen?1:undefined" :role="!groupStage&&isOpen?'region':undefined" :aria-label="!groupStage&&isOpen?'Bước 1 · Giỏ hàng nhóm':undefined">
         <div class="gs-desk">
           <p v-if="failure" class="gs-delivery-error gs-muted" tabindex="-1" role="alert">{{failure}}</p>
           <section v-if="stage==='cart'&&!(stageFlow&&!group.isOwner)" class="gs-own-cart" aria-label="Giỏ hàng của bạn">
@@ -952,7 +1004,7 @@ onUnmounted(()=>{disposed=true;reviewListObserver?.disconnect();stopStream();set
               </template>
               <p v-if="!myMember.items.length" class="gs-muted">Chưa chọn sản phẩm.</p>
             </div>
-            <div v-if="!groupStage && isOpen && myMember?.items.length" class="gs-own-subtotal"><small>Tạm tính của bạn</small><strong>{{formatMoney(memberItemTotal(myMember))}}</strong></div>
+            <div v-if="!groupStage && isOpen && myMember" class="gs-own-subtotal"><small>Tạm tính của bạn</small><strong>{{formatMoney(memberItemTotal(myMember))}}</strong></div>
             <button v-if="canEdit" type="button" class="gs-button gs-primary" :disabled="busy||!groupQuantity" @click="closeGroup">
               <LockKeyhole :size="16" aria-hidden="true"/>Xác nhận chọn xong
             </button>
@@ -1098,7 +1150,7 @@ onUnmounted(()=>{disposed=true;reviewListObserver?.disconnect();stopStream();set
           <div class="gs-roster-heading">
             <h2 v-if="roomWorkspace">Thành viên <span>· {{readyCount}}/{{group.members.length}} đã chốt</span></h2>
             <h2 v-else><UsersRound :size="19" aria-hidden="true"/> {{v1Review?'Đơn hàng nhóm':'Giỏ hàng đồng nghiệp'}}</h2>
-            <p v-if="!roomWorkspace" class="gs-muted">{{readyCount}}/{{group.members.length}} đã chốt · {{groupQuantity}} sản phẩm<span class="sr-only"> · {{realtime?'Đồng bộ trực tiếp':'Đồng bộ định kỳ'}}</span></p>
+            <p v-if="!roomWorkspace" class="gs-muted">{{readyCount}}/{{group.members.length}} đã chốt · {{groupQuantity}} món<span class="sr-only"> · {{realtime?'Đồng bộ trực tiếp':'Đồng bộ định kỳ'}}</span></p>
             <span v-else class="sr-only" role="status">{{ !synchronized ? 'Đang kết nối lại' : realtime ? 'Đồng bộ trực tiếp' : 'Đồng bộ định kỳ' }}</span>
             <div v-if="!groupStage&&isOpen&&group.isMember" class="gs-foot-total gs-roster-total"><span>Tổng đơn nhóm</span><strong>{{formatMoney(groupTotal)}}</strong></div>
           </div>
@@ -1156,7 +1208,8 @@ onUnmounted(()=>{disposed=true;reviewListObserver?.disconnect();stopStream();set
               </template>
               <p v-if="!member.items.length" class="gs-muted">Chưa chọn món</p>
               <template v-if="canRemove&&member.customerId!==group.ownerId">
-                <div v-if="removeTarget===member.id" class="gs-compact-summary gs-remove-confirm" role="group" :aria-label="'Xác nhận xóa '+member.customer.name+' khỏi nhóm'">
+                <button v-if="!groupStage" type="button" class="gs-button gs-member-remove" aria-haspopup="dialog" :disabled="busy||!!removingMember" @click="promptRemove(member.id)"><Trash2 :size="15" aria-hidden="true"/> Xóa khỏi nhóm</button>
+                <div v-else-if="removeTarget===member.id" class="gs-compact-summary gs-remove-confirm" role="group" :aria-label="'Xác nhận xóa '+member.customer.name+' khỏi nhóm'">
                   <p>Xóa {{member.customer.name}} khỏi nhóm? Món họ đã chọn sẽ bị bỏ.</p>
                   <div class="gs-exit-actions">
                     <button type="button" class="gs-button gs-danger purchase-btn-danger" :disabled="busy||!synchronized" @click="removeMember(member.id)" :aria-busy="!groupStage&&pendingGroupAction==='remove'||undefined">{{!groupStage&&pendingGroupAction==='remove'?'Đang xóa…':'Xóa khỏi nhóm'}}</button>
@@ -1255,6 +1308,21 @@ onUnmounted(()=>{disposed=true;reviewListObserver?.disconnect();stopStream();set
       <button v-else-if="stage==='payment'" type="button" class="gs-button gs-primary" :disabled="reviewBusy" @click="checkout"><ShoppingBag :size="16" aria-hidden="true"/>{{group.checkoutInProgress||busy?'Đang xử lý…':'Xác nhận đặt hàng (COD)'}}</button>
       <RouterLink v-else-if="finished&&group.isOwner" to="/group-orders" class="gs-button gs-primary">Lịch sử đơn nhóm</RouterLink>
     </template>
+    <V1ConfirmationDialog v-if="!groupStage&&exitConfirm&&group&&!localExitCompleted" key="exit-confirm"
+      :title="group.isOwner?'Xác nhận hủy nhóm':'Xác nhận rời nhóm'"
+      :message="group.isOwner?'Nhóm sẽ giải tán và toàn bộ món đã chọn trong nhóm bị xóa. Giỏ cá nhân giữ nguyên.':'Món bạn đã chọn trong nhóm sẽ bị bỏ. Bạn có thể vào lại khi nhóm còn mở.'"
+      :confirm-label="group.isOwner?'Xác nhận hủy nhóm':'Xác nhận rời nhóm'" cancel-label="Giữ nhóm"
+      :busy="busy" :can-confirm="canExit&&synchronized&&!exitIntent" :error="failure"
+      :status="!synchronized?'Đang kết nối lại để xác nhận trạng thái nhóm.':''"
+      @cancel="toggleExit" @confirm="exitGroup" />
+    <V1ConfirmationDialog v-if="!groupStage&&localExitCompleted" key="exit-complete"
+      title="Nhóm đã hủy" message="Đã hủy nhóm thành công. Không có đơn hàng được tạo; giỏ cá nhân vẫn giữ nguyên."
+      success confirm-label="OK, về trang chủ" :busy="exitAckBusy" @confirm="acknowledgeCancellation" />
+    <V1ConfirmationDialog v-if="!groupStage&&removeTarget&&group" key="remove-member"
+      :title="'Xác nhận xóa '+removeName+' khỏi nhóm'" :message="'Món '+removeName+' đã chọn trong nhóm sẽ bị bỏ. Giỏ cá nhân của thành viên vẫn giữ nguyên.'"
+      confirm-label="Xóa khỏi nhóm" cancel-label="Giữ lại" :busy="busy" :can-confirm="canRemove&&!removingMember"
+      :error="failure" :status="!synchronized?'Đang kết nối lại để xác nhận trạng thái nhóm.':''"
+      @cancel="removeTarget=''" @confirm="removeMember(removeTarget)" />
     <GroupReadyDialog v-if="readyPopup&&readyConfirm&&group" :owner="group.isOwner"
       :last="readyCount===group.members.length-1" :quantity="readyDialogQty" :subtotal="readyDialogSubtotal"
       :busy="busy" :can-confirm="canEdit&&!!groupQuantity" :error="readyError"

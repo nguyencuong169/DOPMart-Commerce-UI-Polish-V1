@@ -194,7 +194,7 @@ try {
   console.log("PASS two customer sessions: SSE and unread 4 to 3 to 0, duplicate reads and account isolation");
 
   await addItem(owner);
-  const group = await req("/commerce/group-orders", { method:"POST",token:owner,body:{durationMinutes:30} });
+  const group = await req("/commerce/group-orders", { method:"POST",token:owner,body:{name:"Nhóm kiểm thử thông báo",durationMinutes:30} });
   await req("/commerce/group-orders/join", { method:"POST",token:member,body:{inviteCode:group.inviteCode} });
   const room = "/commerce/group-orders/" + group.id;
   await req(room + "/ready", { method:"POST",token:owner,body:{} });

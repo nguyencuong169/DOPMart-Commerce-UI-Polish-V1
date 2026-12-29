@@ -303,12 +303,13 @@ test('V1 Wave 4-5: Classifieds confirms comment deletion and Account mobile repe
 
   await comment.getByRole('button', { name: 'Xóa', exact: true }).click();
   expect(deleteCalls).toBe(0);
-  await expect(comment.getByText('Xóa bình luận?')).toBeVisible();
-  await comment.getByRole('button', { name: 'Hủy', exact: true }).click();
-  await expect(comment.getByText('Xóa bình luận?')).toHaveCount(0);
+  const confirm = page.getByRole('dialog', { name: 'Xóa bình luận?' });
+  await expect(confirm).toBeVisible();
+  await confirm.getByRole('button', { name: 'Hủy', exact: true }).click();
+  await expect(confirm).toHaveCount(0);
 
   await comment.getByRole('button', { name: 'Xóa', exact: true }).click();
-  await comment.getByRole('button', { name: 'Xóa', exact: true }).click();
+  await confirm.getByRole('button', { name: 'Xóa', exact: true }).click();
   await expect(comment).toHaveCount(0);
   expect(deleteCalls).toBe(1);
 
