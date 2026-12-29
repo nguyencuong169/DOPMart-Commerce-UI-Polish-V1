@@ -16,6 +16,7 @@ import { PRODUCT_CARD_SIZES, COMBO_CARD_SIZES } from '../../../product-artwork-v
 import type { SearchCardTitle } from '../utils/searchCardTitle';
 import PriceDisplay from './common/PriceDisplay.vue';
 import { smallestHomeUnit, browseSaleUnit, homeUnitDisplay, homeUnitDetailLink } from '../utils/homeSaleUnit';
+import QuantitySelector from './common/QuantitySelector.vue';
 import { purchasePlan } from '../utils/productPurchase';
 import { stockLimit } from '../utils/guestCart';
 import { formatMoney } from '../utils/formatMoney';
@@ -417,7 +418,15 @@ onBeforeUnmount(() => {
       <slot v-if="$slots.purchase" name="purchase" />
       <template v-else-if="!previewOnly">
       <!-- Inline Quantity Stepper (- qty +) when single-unit item is already in cart -->
-      <div v-if="!hasUnits && inCart > 0 && (!soldOut || purchaseGuard)" class="card-qty-stepper" role="group" :aria-label="'Số lượng ' + product.name + ' trong giỏ'">
+      <QuantitySelector v-if="!v2 && !hasUnits && inCart > 0 && (!soldOut || purchaseGuard)"
+        card :model-value="inCart" :min="0" :label="'Số lượng ' + product.name + ' trong giỏ'"
+        :decrease-label="inCart === 1 ? 'Xóa ' + product.name + ' khỏi giỏ' : 'Giảm số lượng ' + product.name"
+        :increase-label="'Tăng số lượng ' + product.name + (guardReason ? ' — ' + guardReason : '')"
+        :increase-title="guardReason || undefined" :market-pick="!!purchaseGuard"
+        :disabled="groupBlocked || guardPending || loading || stepping || adding"
+        :increase-disabled="!!guardReason || soldOut || atLimit"
+        @step="stepQuantity"/>
+      <div v-else-if="!hasUnits && inCart > 0 && (!soldOut || purchaseGuard)" class="card-qty-stepper" role="group" :aria-label="'Số lượng ' + product.name + ' trong giỏ'">
         <button
           type="button"
           class="card-qty-btn"

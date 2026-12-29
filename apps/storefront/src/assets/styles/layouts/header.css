@@ -1157,7 +1157,7 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
   --saas-header-active-ink: var(--commerce-paper);
 }
 
-.commerce-header .commerce-suggestions button:hover {
+.commerce-header .commerce-suggestions button:not(.card-qty-btn):hover {
   background: var(--commerce-paper);
   color: var(--commerce-action);
 }
@@ -1504,7 +1504,7 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
 .v1-shelf-grid {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
-.commerce-suggestions.v1-awning-popup button {
+.commerce-suggestions.v1-awning-popup button:not(.card-qty-btn) {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1523,7 +1523,6 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
   flex-direction: column;
   text-align: center;
 }
-.v1-hot-thumb,
 .v1-search-thumb,
 .v1-shelf-media {
   display: grid;
@@ -1535,9 +1534,8 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
   border-radius: 8px;
   background: var(--commerce-canvas);
 }
-.v1-hot-thumb { width: 40px; height: 40px; }
 .v1-shelf-media { width: 100%; }
-:is(.v1-hot-thumb, .v1-search-thumb, .v1-shelf-media) > :is(img, .artwork-empty) {
+:is(.v1-search-thumb, .v1-shelf-media) > :is(img, .artwork-empty) {
   width: 100%;
   height: 100%;
   min-block-size: 0;
@@ -1556,7 +1554,7 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
 
 .v1-search-result-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 68px;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   min-height: 76px;
   padding: 4px;
@@ -1570,8 +1568,7 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
   min-width: 0;
   gap: 2px;
 }
-.v1-search-name,
-.v1-hot-label {
+.v1-search-name {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -1595,16 +1592,12 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
   justify-content: center;
   background: var(--commerce-action);
   color: var(--commerce-paper);
-  padding-inline: 4px;
-  font-size: 13px;
+  padding: 0;
+  width:44px; height:44px; min-width:44px; border-radius:9999px;
 }
 .commerce-suggestions.v1-awning-popup .v1-search-quick-add:is(:hover, :active) {
   background: var(--commerce-action-hover);
   color: var(--commerce-paper);
-}
-.commerce-suggestions.v1-awning-popup .v1-search-quick-add.is-added {
-  background: var(--commerce-success-bg);
-  color: var(--commerce-success);
 }
 .commerce-suggestions.v1-awning-popup .v1-search-quick-add:disabled {
   background: var(--commerce-disabled-bg);

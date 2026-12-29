@@ -71,6 +71,13 @@ try {
       assert.equal((await db.query('SELECT count(*)::int AS n FROM "GroupOrder" WHERE "ownerId"=$1',[mixed.ownerId])).rows[0].n,1);
     } finally { await db.query('UPDATE "Product" SET active=false WHERE id=$1', [stale]); }
     const group = routes + '/' + mixed.id;
+    // A copied SKU is not reserved by either draft. Both destinations accept
+    // independent absolute updates without treating the other as an order.
+    await set(milk,box,2);
+    await api(group+'/items/'+milk,'PUT',{unitId:box,quantity:3,expectedQuantity:1});
+    assert.deepEqual(lines((await api(group)).items),[[milk,box,3]]);
+    assert.deepEqual(lines(await cart()),[[milk,box,2],[stale,stalePack,1]]);
+    assert.deepEqual((await db.query('SELECT "productId",quantity,"reservedQuantity" FROM "Inventory" WHERE "productId"=ANY($1) ORDER BY "productId"',[[milk,stale]])).rows,inventoryBefore);
     await api(group+'/ready','POST',{});
     const quote = await api(group+'/quote','POST',{});
     await api(group+'/checkout','POST',{

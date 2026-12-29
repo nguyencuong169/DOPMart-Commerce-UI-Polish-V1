@@ -10,6 +10,8 @@ import { createGroupWithRecovery, pendingGroupCreate } from '../../utils/groupCr
 
 const props = defineProps<{ groupHub?: boolean }>();
 const router = useRouter();
+const isV1 = __STOREFRONT_DESIGN__ === "v1";
+const groupName = ref("");
 const duration = ref(30);
 const options = [15, 30, 60].map(value => ({ value, label: `${value} phút` }));
 const busy = ref(false);
@@ -18,6 +20,7 @@ watch(customer.checkoutOwner,owner=>{
   const pending=pendingGroupCreate(owner);
   pendingCreate.value=!!pending;
   duration.value=pending?.durationMinutes??30;
+  groupName.value=pending?.name??"";
 },{immediate:true});
 const inviteOpen = ref(false);
 const inviteValue = ref('');
@@ -45,13 +48,15 @@ async function createGroup() {
   }
   busy.value = true;
   try {
-    const group = await createGroupWithRecovery<CreatedGroup>({name:'Đơn nhóm DOP Mart', durationMinutes:duration.value});
+    const group = await createGroupWithRecovery<CreatedGroup>({name:groupName.value.trim()||'Đơn nhóm DOP Mart', durationMinutes:duration.value});
     await router.push({ name: 'group-order', params: { code: group.inviteCode } });
     pendingCreate.value=false;
     const notice = groupCreateNotice(group);
     if (notice) actions.showToast(notice);
   } catch {
-    pendingCreate.value=!!pendingGroupCreate(customer.checkoutOwner.value);
+    const pending=pendingGroupCreate(customer.checkoutOwner.value);
+    pendingCreate.value=!!pending;
+    if(pending){groupName.value=pending.name;duration.value=pending.durationMinutes;}
     actions.showToast('Chưa xác nhận được nhóm. Bấm Tạo nhóm để kiểm tra lại.', 'error');
   } finally {
     busy.value = false;
@@ -77,7 +82,8 @@ function joinGroup() {
         <p>Món khả dụng trong giỏ được đưa vào nhóm. Trưởng nhóm đặt chung.</p>
       </div>
     </div>
-      <div class="cart-group-controls">
+      <div class="cart-group-controls" :class="{'cart-group-controls--named':isV1}">
+        <label v-if="isV1" class="cart-group-name"><span>Tên nhóm / dự án</span><input v-model="groupName" type="text" class="checkout-input" maxlength="100" placeholder="Ví dụ: Team Marketing" :disabled="busy||pendingCreate" /></label>
         <DopSelect :model-value="duration" :options="options" label="Thời gian mở nhóm"
           :show-label="false" size="lg" :disabled="busy||pendingCreate" @change="duration = Number($event)" />
         <button type="button" class="purchase-btn purchase-btn-outline cart-group-cta" :class="{ 'cart-group-cta--hub': groupHub }" :disabled="busy" @click="createGroup">
@@ -108,6 +114,10 @@ function joinGroup() {
 .cart-group-info h2 { margin:0; font:750 var(--commerce-panel-heading-size)/1.3 var(--font-heading); }
 .cart-group-info p { margin:3px 0 0; color:var(--commerce-muted); font-size:.875rem; line-height:1.4; }
 .cart-group-controls { display:grid; grid-template-columns:minmax(100px,1fr) minmax(104px,1fr); align-items:center; gap:8px; }
+.cart-group-controls--named { grid-template-columns:minmax(0,1fr) auto auto; }
+.cart-group-name { display:grid; gap:4px; min-width:0; font-size:var(--commerce-caption-size); font-weight:700; }
+.cart-group-name input { width:100%; min-width:0; min-height:44px; }
+.cart-group-controls--named > :not(.cart-group-name) { align-self:end; }
 .cart-group-controls :deep(.dop-select-trigger) { min-height:44px; height:44px; }
 .cart-group-entry .cart-group-controls .cart-group-cta { margin:0; min-height:44px; white-space:nowrap; padding-inline:12px; background:var(--commerce-paper); color:var(--commerce-action); border-color:var(--commerce-action); }
 .cart-group-entry .cart-group-controls .cart-group-cta:hover:not(:disabled) { background:var(--commerce-action-soft); }
@@ -133,9 +143,15 @@ function joinGroup() {
   .cart-group-entry { grid-template-columns:minmax(0,1fr) auto auto; gap:12px 20px; }
   .cart-group-intro { grid-row:auto; }
   .cart-group-controls { grid-column:2; grid-row:1; }
+  .cart-group-entry:has(.cart-group-controls--named) { grid-template-columns:minmax(0,1fr) minmax(0,1.4fr); }
+  .cart-group-entry:has(.cart-group-controls--named) .cart-group-links { grid-column:2; grid-row:2; }
   .cart-group-links { grid-column:3; grid-row:1; }
 }
 @media (max-width:767px) {
   .cart-group-entry { gap:8px; }
+}
+@media (max-width:999px) {
+  .cart-group-controls--named { grid-template-columns:minmax(0,1fr) auto; }
+  .cart-group-name { grid-column:1/-1; }
 }
 </style>

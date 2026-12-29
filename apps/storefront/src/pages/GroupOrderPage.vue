@@ -4,7 +4,7 @@ import { displayedSellerGroups, hasMatchingSellerBreakdown, nonCancelledSellerTo
 import type { Product } from "../types";
 import { computed, nextTick, onMounted, onUnmounted, ref, watch, watchEffect } from "vue";
 import { onBeforeRouteLeave, useRoute, useRouter, RouterLink } from "vue-router";
-import { ArrowLeft, Check, ChevronDown, ChevronRight, Clock3, Copy, Link, LockKeyhole, ShoppingBag, UsersRound, CircleX, CircleAlert, ArrowRight } from "@lucide/vue";
+import { ArrowLeft, Check, ChevronDown, ChevronRight, Clock3, Copy, Link, LockKeyhole, ShoppingBag, UsersRound, CircleX, CircleAlert, ArrowRight, Trash2, Pencil } from "@lucide/vue";
 import CatalogProductArtwork from "../components/common/CatalogProductArtwork.vue";
 import { stageTone } from '@storefront-pack-tone';
 import QuantitySelector from "../components/common/QuantitySelector.vue";
@@ -32,9 +32,9 @@ type Quote = customer.Quote;
 const route=useRoute(),router=useRouter();
 const groupStage=__STOREFRONT_DESIGN__ !== 'v1';
 const sellerCommerce=__STOREFRONT_DESIGN__ !== 'v2';
-// V3 paints each photo on its own pack colour, as in the cart. V1/V2 keep the bare photo (the frame has display: contents).
+// V3 paints its own pack colour. The V1 open room uses a neutral photo frame like its personal cart.
 const packTones=__STOREFRONT_DESIGN__ === 'v3';
-const photoFrame=(product:{id:string;imagePath?:string|null})=>!packTones?{display:'contents'}:product.id.startsWith('combo:')?undefined:stageTone(product);
+const photoFrame=(product:{id:string;imagePath?:string|null})=>!groupStage&&(isOpen.value&&stage.value==='cart'||reviewing.value)?undefined:!packTones?{display:'contents'}:product.id.startsWith('combo:')?undefined:stageTone(product);
 const code=computed(()=>String(route.params.code||""));
 const inviteLink=computed(()=>new URL(router.resolve({name:"group-order",params:{code:code.value}}).href,window.location.origin).href);
 const inviteInput=ref<HTMLInputElement|null>(null);
@@ -512,6 +512,14 @@ async function confirmReady(){
 }
 // Owner cancels the whole group; a member leaves it and their group items go with them.
 const exitConfirm=ref(false);
+const exitPanel=ref<HTMLElement>();
+const exitButton=ref<HTMLButtonElement>();
+async function toggleExit(){
+  exitConfirm.value=!exitConfirm.value;
+  await nextTick();
+  if(exitConfirm.value)exitPanel.value?.focus();
+  else exitButton.value?.focus();
+}
 const canExit=computed(()=>{
   const g=group.value;
   return !!g?.isMember&&!finished.value&&!g.order&&!g.checkoutInProgress&&(g.isOwner?(isOpen.value||g.status==="LOCKED"):isOpen.value);
@@ -696,7 +704,7 @@ onUnmounted(()=>{disposed=true;reviewListObserver?.disconnect();stopStream();set
 </script>
 
 <template>
-  <GroupStudioShell ref="shell" presentation="commerce"  :stage-room="stageRoom&&!placedBoard" :stage-flow="stageFlow&&!placedBoard" :class="{'gs-room-workspace':roomWorkspace&&!placedBoard,'gs-focus-state':focusState,'gs-placed-workspace':placedBoard,'gs-v1-review':v1Review,'gs-v1-locked-header':v1LockedHeader,'has-purchase-rail':v1Review}" :focus-state="focusState||placedBoard" :kicker="stageKicker" :title="group?.name || 'Đặt hàng nhóm'" :back="groupStage || placedBoard ? groupStageEntry : '/cart'" :back-crumb="placedBoard ? 'Nhóm của tôi' : groupStage ? 'Đặt nhóm' : 'Giỏ hàng'" :back-label="placedBoard ? 'Về Nhóm của tôi' : groupStage ? 'Về trang Đặt nhóm' : 'Về giỏ hàng'">
+  <GroupStudioShell ref="shell" presentation="commerce"  :stage-room="stageRoom&&!placedBoard" :stage-flow="stageFlow&&!placedBoard" :class="{'gs-room-workspace':roomWorkspace&&!placedBoard,'gs-focus-state':focusState,'gs-placed-workspace':placedBoard,'gs-v1-review':v1Review,'gs-v1-cart-room':!groupStage && stage==='cart' && group?.isMember && isOpen,'gs-v1-locked-header':v1LockedHeader,'has-purchase-rail':v1Review}" :focus-state="focusState||placedBoard" :kicker="stageKicker" :title="group?.name || 'Đặt hàng nhóm'" :back="groupStage || placedBoard ? groupStageEntry : '/cart'" :back-crumb="placedBoard ? 'Nhóm của tôi' : groupStage ? 'Đặt nhóm' : 'Giỏ hàng'" :back-label="placedBoard ? 'Về Nhóm của tôi' : groupStage ? 'Về trang Đặt nhóm' : 'Về giỏ hàng'">
     <template v-if="v1LockedHeader" #title-meta>
       <div class="gs-locked-status">
         <strong class="group-order-state" data-status="LOCKED">{{statusLabel}}</strong>
@@ -704,7 +712,10 @@ onUnmounted(()=>{disposed=true;reviewListObserver?.disconnect();stopStream();set
       </div>
     </template>
     <template v-if="group?.isMember" #tools>
-      <RouterLink v-if="v1LockedHeader" to="/products" class="gs-locked-personal" @click="setShoppingMode('personal')">Mua cá nhân <ArrowRight :size="16" aria-hidden="true"/></RouterLink>
+      <div v-if="v1LockedHeader" class="gs-head-tools gs-locked-tools">
+        <RouterLink to="/products" class="gs-locked-personal" @click="setShoppingMode('personal')">Mua cá nhân <ArrowRight :size="16" aria-hidden="true"/></RouterLink>
+        <button v-if="canExit" ref="exitButton" type="button" class="gs-button gs-exit-trigger" :aria-expanded="exitConfirm" aria-controls="gs-exit-confirm" :disabled="busy" @click="toggleExit"><CircleX :size="16" aria-hidden="true"/> Hủy nhóm</button>
+      </div>
       <div v-else-if="stageRoom" class="gs-room-clock">
         <span>Chốt sau</span>
         <strong>{{remainingLabel}}</strong>
@@ -714,12 +725,13 @@ onUnmounted(()=>{disposed=true;reviewListObserver?.disconnect();stopStream();set
         </button>
       </div>
       <div v-else class="gs-head-tools" :class="{'gs-flow-tools':stageFlow}">
-        <RouterLink v-if="canEdit" :to="shoppingReturn" class="gs-button gs-head-action gs-continue-shopping">
-          <ArrowLeft :size="16" aria-hidden="true"/> Tiếp tục mua sắm
+        <RouterLink v-if="canEdit" :to="shoppingReturn" class="gs-button gs-head-action gs-continue-shopping" aria-label="Tiếp tục mua sắm">
+          <ArrowLeft :size="16" aria-hidden="true"/><template v-if="!groupStage && stage==='cart'"><span class="gs-cart-action-label">Tiếp tục mua sắm</span><span class="gs-cart-action-short">Chọn món</span></template><template v-else> Tiếp tục mua sắm</template>
         </RouterLink>
         <RouterLink v-else to="/products" class="gs-button gs-head-action" @click="setShoppingMode('personal')">Mua cá nhân</RouterLink>
-        <button v-if="isOpen" type="button" class="gs-button gs-head-action" :aria-expanded="inviteOpen" aria-controls="group-invite"
-          @click="inviteOpen=!inviteOpen"><Link :size="16" aria-hidden="true"/> Mời thành viên</button>
+        <button v-if="isOpen" type="button" class="gs-button gs-head-action" :aria-expanded="inviteOpen" aria-controls="group-invite" aria-label="Mời thành viên"
+          @click="inviteOpen=!inviteOpen"><Link :size="16" aria-hidden="true"/><template v-if="!groupStage"><span class="gs-cart-action-label">Mời thành viên</span><span class="gs-cart-action-short">Mời</span></template><template v-else> Mời thành viên</template></button>
+        <button v-if="!groupStage&&canExit" ref="exitButton" type="button" class="gs-button gs-exit-trigger" :aria-expanded="exitConfirm" aria-controls="gs-exit-confirm" :disabled="busy" @click="toggleExit"><CircleX :size="16" aria-hidden="true"/> {{group.isOwner?'Hủy nhóm':'Rời nhóm'}}</button>
       </div>
     </template>
     <template v-if="group?.isMember" #progress>
@@ -746,8 +758,8 @@ onUnmounted(()=>{disposed=true;reviewListObserver?.disconnect();stopStream();set
         <span v-if="isOpen"><Clock3 :size="14" aria-hidden="true"/> Còn <strong>{{remainingLabel}}</strong></span>
         <span v-if="group.isMember" role="status">{{ !synchronized ? 'Đang kết nối lại' : realtime ? 'Đồng bộ trực tiếp' : 'Đồng bộ định kỳ' }}</span>
         <div v-if="isOpen&&group.isMember" class="gs-status-actions">
-          <button type="button" class="gs-button" :disabled="busy" @click="copyInvite"><Copy :size="16" aria-hidden="true"/> Sao chép link mời</button>
-          <button v-if="group.isOwner" type="button" class="gs-button" :disabled="busy||!synchronized" @click="extendGroup">Gia hạn 30 phút</button>
+          <button v-if="groupStage" type="button" class="gs-button" :disabled="busy" @click="copyInvite"><Copy :size="16" aria-hidden="true"/> Sao chép link mời</button>
+          <button v-if="group.isOwner" type="button" class="gs-button" aria-label="Gia hạn 30 phút" :disabled="busy||!synchronized" @click="extendGroup"><template v-if="!groupStage"><span class="gs-cart-action-label">Gia hạn 30 phút</span><span class="gs-cart-action-short">Gia hạn</span></template><template v-else>Gia hạn 30 phút</template></button>
         </div>
       </div>
     </template>
@@ -765,6 +777,14 @@ onUnmounted(()=>{disposed=true;reviewListObserver?.disconnect();stopStream();set
           <button type="button" class="gs-button" aria-label="Sao chép link mời" @click="copyInvite"><Copy :size="16" aria-hidden="true"/> Sao chép</button>
         </div>
       </div>
+      <section v-if="!groupStage&&canExit&&exitConfirm" id="gs-exit-confirm" ref="exitPanel" tabindex="-1" class="gs-exit gs-v1-exit-confirm" role="group" :aria-label="group.isOwner?'Xác nhận hủy nhóm':'Xác nhận rời nhóm'">
+        <div><h2>{{group.isOwner?'Hủy nhóm này?':'Rời nhóm này?'}}</h2>
+          <p class="gs-muted">{{group.isOwner?'Nhóm giải tán, món đã chọn trong nhóm bị xóa. Giỏ cá nhân giữ nguyên.':'Món bạn đã chọn trong nhóm sẽ bị bỏ. Bạn có thể vào lại khi nhóm còn mở.'}}</p></div>
+        <div class="gs-exit-actions">
+          <button type="button" class="gs-button gs-danger purchase-btn-danger" :disabled="busy||!synchronized" @click="exitGroup">{{group.isOwner?'Xác nhận hủy nhóm':'Xác nhận rời nhóm'}}</button>
+          <button type="button" class="gs-button" :disabled="busy" @click="toggleExit">Giữ nhóm</button>
+        </div>
+      </section>
       <div v-if="placedBoard" class="gs-placed-board" :class="{'gs-placed-v3':packTones,'gs-placed-v1':placedV1}" :style="{'--gs-placed-max':placedBoardWidth}">
         <section class="gs-placed-overview" aria-labelledby="gs-placed-title">
           <div class="gs-placed-left" :style="placedV1?undefined:{display:'contents'}">
@@ -904,15 +924,32 @@ onUnmounted(()=>{disposed=true;reviewListObserver?.disconnect();stopStream();set
                 <div class="gs-name"><strong>{{myMember.customer.name}}</strong></div>
                 <span class="gs-ready" :class="{'gs-ready-on':myMember.readyAt}"><Check v-if="myMember.readyAt" :size="14" aria-hidden="true"/>{{myMember.readyAt?'Đã chốt':'Đang chọn'}}</span>
               </div>
+              <template v-if="!groupStage&&isOpen">
+                <div v-if="myMember.items.length" class="cart25-table-head" aria-hidden="true"><span>Sản phẩm</span><span>Đơn giá</span><span>Số lượng</span><span>Thành tiền</span><span></span></div>
+                <article v-for="item in myMember.items" :key="item.id" class="cart25-row gs-line" :class="{'gs-line-edit':canEdit}">
+                  <div class="cart25-product"><span class="cart25-image gs-photo-tile"><CatalogProductArtwork class="gs-photo" :product="item.product"/></span>
+                    <div class="cart25-product-copy"><strong class="cart25-product-name">{{item.product.name}}</strong><span class="cart25-item-unit-badge">{{item.product.unit}}</span><span v-if="hasPartnerSale" class="market-seller-chip">{{productSeller(item.product).name}}</span>
+                      <span class="cart25-mobile-price"><small v-if="item.quantity>1">{{formatMoney(item.product.price)}} × {{item.quantity}} =</small><strong>{{formatMoney(item.quantity*item.product.price)}}</strong></span>
+                    </div>
+                  </div>
+                  <div class="cart25-unit-price"><strong>{{formatMoney(item.product.price)}}</strong></div>
+                  <div class="cart25-quantity gs-qty"><QuantitySelector v-if="canEdit" :model-value="item.quantity" :min="0" :max="99" :disabled="busy" :label="'Số lượng '+item.product.name" @update:model-value="setQuantity(item.productId,$event,item.unitId)" /><span v-else class="gs-read-quantity">{{item.quantity}}</span></div>
+                  <strong class="cart25-line-total gs-line-price">{{formatMoney(item.quantity*item.product.price)}}</strong>
+                  <button v-if="canEdit" class="cart25-trash" type="button" :aria-label="'Xóa '+item.product.name" :disabled="busy" @click="setQuantity(item.productId,0,item.unitId)"><Trash2 :size="19" aria-hidden="true"/></button>
+                </article>
+              </template>
+              <template v-else>
               <div v-for="item in myMember.items" :key="item.id" class="gs-line" :class="{'gs-line-edit':canEdit}">
                 <span class="gs-photo-tile" :data-v2-tone="packTones ? 'pack' : undefined" :style="photoFrame(item.product)"><CatalogProductArtwork class="gs-photo" :product="item.product"/></span>
-                <div class="gs-item-name"><strong>{{item.product.name}}</strong><span class="gs-muted">{{item.product.unit}}<template v-if="!canEdit"> · SL {{item.quantity}}</template></span><span v-if="hasPartnerSale" class="market-seller-chip">{{ productSeller(item.product).name }}</span></div>
+                <div class="gs-item-name"><strong>{{item.product.name}}</strong><span class="gs-muted">{{item.product.unit}}<template v-if="!canEdit"> · SL {{item.quantity}}</template></span><small v-if="!groupStage && isOpen && item.quantity>1" class="gs-unit-calculation">{{formatMoney(item.product.price)}} × {{item.quantity}}</small><span v-if="hasPartnerSale" class="market-seller-chip">{{ productSeller(item.product).name }}</span></div>
                 <strong class="gs-line-price">{{formatMoney(item.quantity*item.product.price)}}</strong>
                 <QuantitySelector v-if="canEdit" class="gs-qty" :model-value="item.quantity" :min="0" :max="99" :disabled="busy"
                   :label="'Số lượng '+item.product.name" @update:model-value="setQuantity(item.productId,$event,item.unitId)" />
               </div>
+              </template>
               <p v-if="!myMember.items.length" class="gs-muted">Chưa chọn sản phẩm.</p>
             </div>
+            <div v-if="!groupStage && isOpen && myMember?.items.length" class="gs-own-subtotal"><small>Tạm tính của bạn</small><strong>{{formatMoney(memberItemTotal(myMember))}}</strong></div>
             <button v-if="canEdit" type="button" class="gs-button gs-primary" :disabled="busy||!groupQuantity" @click="closeGroup">
               <LockKeyhole :size="16" aria-hidden="true"/>Xác nhận chọn xong
             </button>
@@ -921,15 +958,20 @@ onUnmounted(()=>{disposed=true;reviewListObserver?.disconnect();stopStream();set
           <section v-if="!group.isOwner&&group.status==='LOCKED'" class="gs-desk" role="status">
             <h2 id="gs-locked-heading" tabindex="-1">Giỏ hàng đã khóa</h2><p class="gs-muted">{{group.checkoutInProgress?'Trưởng nhóm đang đặt hàng.':'Chờ trưởng nhóm đặt cho cả nhóm.'}}</p>
           </section>
-          <section v-if="reviewInline" class="gs-desk gs-checkout-delivery" aria-labelledby="gs-checkout-delivery-title"
+          <section v-if="reviewInline" class="gs-desk gs-checkout-delivery" :data-step="v1Review?'2':undefined" aria-labelledby="gs-checkout-delivery-title"
             :data-testid="quote?'group-payment-panel':undefined">
             <header class="gs-checkout-card-title">
-              <h2 id="gs-checkout-delivery-title" ref="reviewHeading" tabindex="-1"><span v-if="quote" class="sr-only">Kiểm tra · </span>Thông tin nhận hàng</h2>
+              <div v-if="v1Review" class="gs-review-stage-label"><span>2 · Thanh toán</span><strong>{{quote?'Đã kiểm tra tổng tiền':'Nhập thông tin nhận hàng'}}</strong></div>
+              <h2 id="gs-checkout-delivery-title" ref="reviewHeading" tabindex="-1"><template v-if="v1Review">{{quote?'Kiểm tra & xác nhận đơn':'Thông tin nhận hàng'}}</template><template v-else><span v-if="quote" class="sr-only">Kiểm tra · </span>Thông tin nhận hàng</template></h2>
               <p class="gs-muted">{{ hasSelfFulfilledSale
                 ? 'Quầy tự vận hành giao và thu tiền cho phần của mình theo thông tin bên dưới.'
                 : 'DOP giao chung một lần theo thông tin bên dưới.' }}</p>
             </header>
-            <form id="group-delivery" class="gs-form group-order-checkout" novalidate @submit.prevent="previewQuote">
+            <div v-if="v1Review&&quote" class="gs-reviewed-delivery">
+              <div class="gs-reviewed-heading"><h3>Thông tin nhận hàng</h3><button type="button" class="gs-button gs-review-edit" aria-label="Sửa thông tin nhận hàng / voucher" @click="editDelivery"><Pencil :size="14" aria-hidden="true"/> Sửa</button></div>
+              <dl><div><dt>Người nhận</dt><dd>{{delivery.recipient}}</dd></div><div><dt>Điện thoại</dt><dd>{{delivery.phone}}</dd></div><div><dt>Địa chỉ</dt><dd>{{delivery.address}}</dd></div><div><dt>Ưu đãi</dt><dd>{{voucher||'Không dùng mã DOP'}}<template v-if="hasPartnerSale"> · Xem chi tiết bên bán</template></dd></div></dl>
+            </div>
+            <form v-show="!v1Review||!quote" id="group-delivery" class="gs-form group-order-checkout" novalidate @submit.prevent="previewQuote">
               <div v-if="v1Review && savedAddresses.length" class="gs-checkout-wide gs-address-choice">
                 <span>Địa chỉ đã lưu</span>
                 <DopSelect :model-value="addressId" :options="[{value:'',label:'Nhập địa chỉ mới'},...savedAddressOptions]" label="Địa chỉ đã lưu" :show-label="false" size="lg" :disabled="!!quote||busy" @change="chooseGroupAddress(String($event))" />
@@ -959,11 +1001,11 @@ onUnmounted(()=>{disposed=true;reviewListObserver?.disconnect();stopStream();set
                 </div>
               </details>
               <div class="gs-checkout-wide gs-checkout-edit">
-                <button v-if="quote" type="button" class="gs-link" @click="editDelivery">Sửa thông tin nhận hàng / voucher</button>
+                <button v-if="quote&&!v1Review" type="button" class="gs-link" @click="editDelivery">Sửa thông tin nhận hàng / voucher</button>
                 <p v-else class="gs-muted">{{ hasSelfFulfilledSale ? 'Ghi rõ tầng, bàn hoặc phòng để các bên giao đúng chỗ.' : 'Ghi rõ tầng, bàn hoặc phòng để DOP giao tận nơi.' }}</p>
               </div>
             </form>
-            <div class="gs-checkout-cod">
+            <div class="gs-checkout-cod" :data-confirmed="v1Review&&!!quote">
               <h3>Phương thức thanh toán</h3>
               <p class="gs-flow-cod"><LockKeyhole :size="16" aria-hidden="true"/> Trưởng nhóm thanh toán khi nhận hàng (COD).</p><p v-if="!groupStage||packTones" class="gs-muted">Giỏ cá nhân của trưởng nhóm sẽ được dọn khi đặt đơn thành công.</p>
             </div>
@@ -1036,7 +1078,7 @@ onUnmounted(()=>{disposed=true;reviewListObserver?.disconnect();stopStream();set
           </section>
           <section v-if="group.status==='EXPIRED'" class="gs-desk"><h2 id="gs-terminal-heading" tabindex="-1">Nhóm đã hết giờ</h2><p class="gs-muted">Không có đơn được tạo. Hãy nhờ trưởng nhóm mở phiên mới.</p></section>
           <section v-if="group.status==='CANCELLED'" class="gs-desk" role="status"><h2 id="gs-terminal-heading" tabindex="-1">Nhóm đã hủy</h2><p class="gs-muted">{{group.isOwner?'Bạn đã hủy nhóm. Không có đơn được tạo; giỏ cá nhân vẫn giữ nguyên.':'Trưởng nhóm đã hủy nhóm. Không có đơn được tạo.'}}</p></section>
-          <section v-if="canExit" class="gs-exit" :aria-label="group.isOwner?'Hủy nhóm':'Rời nhóm'">
+          <section v-if="groupStage&&canExit" class="gs-exit" :aria-label="group.isOwner?'Hủy nhóm':'Rời nhóm'">
             <button v-if="!exitConfirm" type="button" class="gs-link" @click="exitConfirm=true">{{group.isOwner?'Hủy nhóm':'Rời nhóm'}}</button>
             <div v-else class="gs-compact-summary gs-exit-confirm" role="group" :aria-label="group.isOwner?'Xác nhận hủy nhóm':'Xác nhận rời nhóm'">
               <h2>{{group.isOwner?'Hủy nhóm này?':'Rời nhóm này?'}}</h2>
@@ -1055,6 +1097,7 @@ onUnmounted(()=>{disposed=true;reviewListObserver?.disconnect();stopStream();set
             <h2 v-else><UsersRound :size="19" aria-hidden="true"/> {{v1Review?'Đơn hàng nhóm':'Giỏ hàng đồng nghiệp'}}</h2>
             <p v-if="!roomWorkspace" class="gs-muted">{{readyCount}}/{{group.members.length}} đã chốt · {{groupQuantity}} sản phẩm<span class="sr-only"> · {{realtime?'Đồng bộ trực tiếp':'Đồng bộ định kỳ'}}</span></p>
             <span v-else class="sr-only" role="status">{{ !synchronized ? 'Đang kết nối lại' : realtime ? 'Đồng bộ trực tiếp' : 'Đồng bộ định kỳ' }}</span>
+            <div v-if="!groupStage&&isOpen&&group.isMember" class="gs-foot-total gs-roster-total"><span>Tổng đơn nhóm</span><strong>{{formatMoney(groupTotal)}}</strong></div>
           </div>
           <button v-if="!roomWorkspace&&reviewing&&!wide&&!v1Review" class="gs-button" :aria-expanded="showCart" aria-controls="group-cart-items" @click="showCart=!showCart">{{showCart?'Ẩn chi tiết':'Xem '+groupQuantity+' món'}}</button>
           <div v-if="!v1Review" class="gs-ready-progress" role="progressbar" aria-label="Thành viên đã sẵn sàng" :aria-valuenow="readyCount" :aria-valuemax="group.members.length" :aria-valuemin="0">
@@ -1078,19 +1121,36 @@ onUnmounted(()=>{disposed=true;reviewListObserver?.disconnect();stopStream();set
                 </button>
               </div>
               <div v-if="!roomWorkspace" class="gs-member-head" :class="{'gs-v1-review-member-head':v1Review}">
-                <div class="gs-name"><strong>{{member.customer.name}}<small v-if="v1Review&&member.isMe" class="gs-v1-own-label">Bạn</small></strong><small>{{member.customerId===group.ownerId?'Trưởng nhóm':v1Review?'Thành viên':''}}<template v-if="v1Review"> · {{memberItemCount(member)}} món</template></small></div>
+                <div class="gs-name"><strong>{{member.customer.name}}<small v-if="v1Review&&member.isMe" class="gs-v1-own-label">Bạn</small></strong><small>{{member.customerId===group.ownerId?'Trưởng nhóm':(v1Review||(!groupStage&&isOpen))?'Thành viên':''}}<template v-if="v1Review||(!groupStage&&isOpen)"> · {{memberItemCount(member)}} món</template></small></div>
                 <strong v-if="v1Review" class="gs-v1-review-member-total">{{formatMoney(memberItemTotal(member))}}</strong>
+                <div v-else-if="!groupStage&&isOpen" class="gs-colleague-status"><span class="gs-ready" :class="{'gs-ready-on':member.readyAt}"><Check v-if="member.readyAt" :size="14" aria-hidden="true"/>{{member.readyAt?'Đã chốt':'Đang chọn'}}</span><strong class="gs-colleague-subtotal">{{formatMoney(memberItemTotal(member))}}</strong></div>
                 <span v-else class="gs-ready" :class="{'gs-ready-on':member.readyAt}"><Check v-if="member.readyAt" :size="14" aria-hidden="true"/>{{member.readyAt?'Đã chốt':'Đang chọn'}}</span>
               </div>
               <div :id="roomWorkspace?'gs-room-detail-'+member.id:undefined"
                 :class="roomWorkspace?'gs-room-member-details':undefined"
                 :style="roomWorkspace?undefined:{display:'contents'}"
                 :hidden="roomWorkspace&&(member.isMe||roomMemberDetails!==member.id)">
+              <template v-if="!groupStage&&isOpen">
+                <div v-if="member.items.length" class="cart25-table-head" aria-hidden="true"><span>Sản phẩm</span><span>Đơn giá</span><span>Số lượng</span><span>Thành tiền</span><span></span></div>
+                <article v-for="item in member.items" :key="item.id" class="cart25-row gs-line">
+                  <div class="cart25-product"><span class="cart25-image gs-photo-tile"><CatalogProductArtwork class="gs-photo" :product="item.product"/></span>
+                    <div class="cart25-product-copy"><strong class="cart25-product-name">{{item.product.name}}</strong><span class="cart25-item-unit-badge">{{item.product.unit}}</span><span v-if="hasPartnerSale" class="market-seller-chip">{{productSeller(item.product).name}}</span>
+                      <span class="cart25-mobile-price"><small v-if="item.quantity>1">{{formatMoney(item.product.price)}} × {{item.quantity}} =</small><strong>{{formatMoney(item.quantity*item.product.price)}}</strong></span>
+                    </div>
+                  </div>
+                  <div class="cart25-unit-price"><strong>{{formatMoney(item.product.price)}}</strong></div>
+                  <div class="cart25-quantity gs-qty"><span  class="gs-read-quantity">{{item.quantity}}</span></div>
+                  <strong class="cart25-line-total gs-line-price">{{formatMoney(item.quantity*item.product.price)}}</strong>
+
+                </article>
+              </template>
+              <template v-else>
               <div v-for="item in member.items" :key="item.id" class="gs-line">
                 <span class="gs-photo-tile" :data-v2-tone="packTones ? 'pack' : undefined" :style="photoFrame(item.product)"><CatalogProductArtwork class="gs-photo" :product="item.product"/></span>
-                <div class="gs-item-name"><strong>{{item.product.name}}</strong><span class="gs-muted">{{item.product.unit}} · SL {{item.quantity}}</span><span v-if="hasPartnerSale" class="market-seller-chip">{{ productSeller(item.product).name }}</span></div>
+                <div class="gs-item-name"><strong>{{item.product.name}}</strong><span class="gs-muted">{{item.product.unit}} · SL {{item.quantity}}</span><small v-if="!groupStage&&isOpen&&item.quantity>1" class="gs-unit-calculation">{{formatMoney(item.product.price)}} × {{item.quantity}}</small><span v-if="hasPartnerSale" class="market-seller-chip">{{ productSeller(item.product).name }}</span></div>
                 <strong class="gs-line-price">{{formatMoney(item.quantity*item.product.price)}}</strong>
               </div>
+              </template>
               <p v-if="!member.items.length" class="gs-muted">Chưa chọn món</p>
               <template v-if="canRemove&&member.customerId!==group.ownerId">
                 <div v-if="removeTarget===member.id" class="gs-compact-summary gs-remove-confirm" role="group" :aria-label="'Xác nhận xóa '+member.customer.name+' khỏi nhóm'">
@@ -1106,7 +1166,7 @@ onUnmounted(()=>{disposed=true;reviewListObserver?.disconnect();stopStream();set
             </div>
             <p v-if="!v1Review&&!roomWorkspace&&group.members.length<=1" class="gs-muted">Chưa có đồng nghiệp tham gia.</p>
           </div>
-          <div v-if="!roomWorkspace&&!reviewInline&&!reviewing&&(groupStage||stage==='cart'||!group.isMember)" class="gs-foot-total"><span>{{ recordedSellerCancellation ? 'Tổng lúc đặt' : 'Tổng đơn nhóm' }}</span><strong>{{formatMoney(group.order?.total??groupTotal)}}</strong></div>
+          <div v-if="!roomWorkspace&&!reviewInline&&!reviewing&&(groupStage||stage==='cart'||!group.isMember)&&(groupStage||!isOpen||!group.isMember)" class="gs-foot-total"><span>{{ recordedSellerCancellation ? 'Tổng lúc đặt' : 'Tổng đơn nhóm' }}</span><strong>{{formatMoney(group.order?.total??groupTotal)}}</strong></div>
           <div v-if="!roomWorkspace&&group.isOwner&&stage==='cart'" class="gs-checkout-footer">
             <span v-if="!groupStage">Còn {{group.members.length-readyCount}} thành viên chưa chốt · thanh toán khi cả nhóm chốt.</span>
             <template v-else><span>Thanh toán sau khi cả nhóm chốt.</span><button type="button" class="gs-button gs-primary" disabled>Tiếp tục thanh toán</button></template>
@@ -1125,7 +1185,7 @@ onUnmounted(()=>{disposed=true;reviewListObserver?.disconnect();stopStream();set
                 <span>{{part.sellerName}}<small v-if="part.voucherCode"> · {{part.voucherCode}}<template v-if="part.discount"> · giảm {{formatMoney(part.discount)}}</template></small></span><strong>{{formatMoney(part.total)}}</strong>
               </div>
             </details>
-            <div class="purchase-action-bar purchase-mobile-rail gs-v1-review-rail">
+            <div class="purchase-action-bar purchase-mobile-rail gs-v1-review-rail" :data-reviewed="!!quote">
               <div class="purchase-rail-amount"><small>{{quote?'Tổng thanh toán (COD)':'Tạm tính cả nhóm'}}</small><strong>{{formatMoney(quote?.total??groupTotal)}}</strong></div>
               <button v-if="stage==='delivery'" ref="reviewAction" type="submit" form="group-delivery" class="gs-button gs-primary purchase-btn purchase-btn-primary" :disabled="reviewBusy">{{busy?'Đang kiểm tra…':'Kiểm tra tổng tiền'}}<ArrowRight :size="16" aria-hidden="true"/></button>
               <button v-else type="button" class="gs-button gs-primary purchase-btn purchase-btn-primary" :disabled="reviewBusy" @click="checkout">{{group.checkoutInProgress||busy?'Đang xử lý…':'Xác nhận đặt hàng (COD)'}}<ArrowRight :size="16" aria-hidden="true"/></button>
@@ -1205,32 +1265,32 @@ onUnmounted(()=>{disposed=true;reviewListObserver?.disconnect();stopStream();set
 .gs-name small { color:var(--gs-muted); font-size:.78rem; }
 .gs-ready { display:inline-flex; align-items:center; gap:5px; padding:3px 8px; border-radius:24px; background:var(--gs-control); font-size:.79rem; white-space:nowrap; }
 .gs-ready-on { background:var(--gs-selected); }
-.gs-line { display:grid; grid-template-columns:64px minmax(0,1fr) max-content; align-items:center; gap:10px; min-width:0; }
+.gs-line:not(.cart25-row) { display:grid; grid-template-columns:64px minmax(0,1fr) max-content; align-items:center; gap:10px; min-width:0; }
 .gs-line .gs-photo { width:64px; height:64px; }
 .gs-photo :deep(img) { filter:none; object-fit:contain; padding:4px; }
 .gs-item-name { display:grid; min-width:0; overflow-wrap:anywhere; gap:2px; }
 .gs-item-name strong { font-size:.91rem; }
 .gs-line-price { white-space:nowrap; font-size:.91rem; font-variant-numeric:tabular-nums; }
-.gs-qty { grid-column:2/4; justify-self:start; }
+.gs-qty:not(.cart25-quantity) { grid-column:2/4; justify-self:start; }
 .gs-roster-heading { display:grid; gap:4px; }
-.gs-own-member .gs-line + .gs-line { border-top:1px solid var(--gs-line); padding-top:8px; }
+.gs-own-member .gs-line + .gs-line:not(.cart25-row) { border-top:1px solid var(--gs-line); padding-top:8px; }
 .gs-delivery-error { border-inline-start:3px solid var(--gs-line); padding-inline-start:10px; }
 @media (min-width:1100px) {
-  .gs-line-edit { grid-template-columns:64px minmax(0,1fr) max-content max-content; }
-  .gs-line-edit .gs-qty { grid-column:auto; }
+  .gs-line-edit:not(.cart25-row) { grid-template-columns:64px minmax(0,1fr) max-content max-content; }
+  .gs-line-edit:not(.cart25-row) .gs-qty { grid-column:auto; }
 }
 @media (max-width:640px) {
-  .gs-line { grid-template-columns:52px minmax(0,1fr) max-content; }
+  .gs-line:not(.cart25-row) { grid-template-columns:52px minmax(0,1fr) max-content; }
   .gs-line .gs-photo { width:52px; height:52px; }
   /* Keep product, extended price and quantity visible without a third row. */
-  .gs-line-edit {
+  .gs-line-edit:not(.cart25-row) {
     grid-template-columns:52px minmax(120px,1fr) minmax(0,max-content);
     gap:4px 8px;
   }
-  .gs-line-edit .gs-photo { grid-area:1 / 1 / 3; }
-  .gs-line-edit .gs-item-name { grid-area:1 / 2 / 2 / 4; }
-  .gs-line-edit .gs-qty { grid-area:2 / 2; }
-  .gs-line-edit .gs-line-price {
+  .gs-line-edit:not(.cart25-row) .gs-photo { grid-area:1 / 1 / 3; }
+  .gs-line-edit:not(.cart25-row) .gs-item-name { grid-area:1 / 2 / 2 / 4; }
+  .gs-line-edit:not(.cart25-row) .gs-qty { grid-area:2 / 2; }
+  .gs-line-edit:not(.cart25-row) .gs-line-price {
     grid-area:2 / 3;
     justify-self:end;
     text-align:end;

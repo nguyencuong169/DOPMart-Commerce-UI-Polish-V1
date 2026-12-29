@@ -1,6 +1,7 @@
 /* V1 F: one state vocabulary across header, popovers and the mobile dock. */
 html[data-storefront-design="v1"] {
   --v1-nav-accent: var(--commerce-action-hover);
+  --v1-nav-action-hover: color-mix(in srgb, var(--v1-nav-accent) 88%, var(--commerce-ink));
   --v1-nav-selected-paper: var(--commerce-canvas);
   --v1-nav-selected-ink: var(--v1-nav-accent);
 }
@@ -34,6 +35,51 @@ html[data-storefront-design="v1"] .storefront-layout[data-header-mode="campaign"
 }
 html[data-storefront-design="v1"] .commerce-header .saas-community-button[aria-expanded="true"]:not([data-active]) {
   box-shadow: inset 0 0 0 1px currentColor;
+}
+/* The F search is one continuous control; focus is a crisp navigation
+   accent, not the old translucent pink ring. Keep the mobile field size. */
+html[data-storefront-design="v1"] .storefront-layout .site-header.commerce-header.saas-header .commerce-search .search-field:is(:focus,:focus-visible) {
+  background: var(--commerce-paper);
+  border-color: var(--v1-nav-accent);
+  outline: 2px solid var(--v1-nav-accent);
+  outline-offset: -1px;
+  box-shadow: none;
+}
+@media (min-width: 768px) {
+  html[data-storefront-design="v1"] .storefront-layout .site-header.commerce-header.saas-header .commerce-search .search-field {
+    padding-inline: 12px 52px;
+  }
+  html[data-storefront-design="v1"] .storefront-layout .site-header.commerce-header.saas-header .commerce-search:has(.commerce-clear) .search-field {
+    padding-inline-end: 80px;
+  }
+  html[data-storefront-design="v1"] .site-header.commerce-header.saas-header .commerce-search .commerce-search-icon { display: none; }
+  html[data-storefront-design="v1"] .site-header.commerce-header.saas-header .commerce-search .commerce-clear {
+    inset-inline-end: 44px;
+    width: 28px;
+  }
+  html[data-storefront-design="v1"] .storefront-layout .site-header.commerce-header.saas-header .commerce-search .commerce-search-submit {
+    display: grid;
+    place-items: center;
+    inset: 0 0 0 auto;
+    inline-size: 44px;
+    min-inline-size: 44px;
+    block-size: auto;
+    padding: 0;
+    border-radius: 0 var(--commerce-control-radius) var(--commerce-control-radius) 0;
+    background: var(--v1-nav-accent);
+    color: var(--commerce-paper);
+  }
+  html[data-storefront-design="v1"] .storefront-layout .site-header.commerce-header.saas-header .commerce-search .commerce-search-submit:is(:hover,:active) {
+    background: var(--v1-nav-action-hover);
+    color: var(--commerce-paper);
+    transform: none;
+  }
+  html[data-storefront-design="v1"] .site-header.commerce-header.saas-header .commerce-search-submit:focus-visible {
+    outline: 2px solid var(--commerce-paper);
+    outline-offset: -4px;
+  }
+  html[data-storefront-design="v1"] .commerce-search-submit-label { display: none; }
+  html[data-storefront-design="v1"] .commerce-search-submit .commerce-search-submit-icon { display: block; }
 }
 /* Header controls share the same quiet hover and explicit opened treatment. */
 html[data-storefront-design="v1"] .storefront-layout[data-header-mode="standard"] .commerce-header :is(.mobile-menu-btn,.mobile-search-toggle,.commerce-notification-trigger):hover {
@@ -88,17 +134,13 @@ html[data-storefront-design="v1"] .saas-links > a[aria-current="page"] :is(svg,.
 html[data-storefront-design="v1"] .saas-links > a[aria-current="page"] .saas-link-icon {
   background: color-mix(in srgb,var(--commerce-paper) 18%,transparent);
 }
-html[data-storefront-design="v1"] .commerce-suggestions.v1-awning-popup button:not(.v1-search-quick-add):hover {
+html[data-storefront-design="v1"] .commerce-suggestions.v1-awning-popup button:not(.v1-search-quick-add,.card-qty-btn):hover {
   background: var(--commerce-neutral);
   color: var(--commerce-ink);
 }
 html[data-storefront-design="v1"] .commerce-suggestions.v1-awning-popup :is(.v1-recent-chip,.v1-shelf-tile) {
   background: var(--commerce-canvas);
   color: var(--commerce-ink);
-}
-html[data-storefront-design="v1"] .commerce-suggestions.v1-awning-popup button.v1-search-quick-add:not(:disabled):not(.is-added) {
-  background: var(--v1-nav-accent);
-  color: var(--commerce-paper);
 }
 html[data-storefront-design="v1"] .mobile-drawer .drawer-link:hover:not([aria-current="page"]) { background: var(--commerce-neutral); }
 html[data-storefront-design="v1"] .mobile-drawer .drawer-link[aria-current="page"] {

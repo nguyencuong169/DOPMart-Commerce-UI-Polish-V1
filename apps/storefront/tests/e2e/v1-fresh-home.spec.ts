@@ -51,17 +51,86 @@ for (const width of [320, 390, 768, 1440]) {
     expect(await row.evaluate(el => el.getBoundingClientRect().height)).toBeLessThanOrEqual(100);
     expect(button.height).toBe(44);
     await expect(popup.getByRole('button', {name: /Xem tất cả kết quả/})).toHaveCSS('height', '44px');
-    const actionColor = await row.locator('.v1-search-price').evaluate(el => getComputedStyle(el).color);
+    // The approved F navigation gives actions a deeper red than catalogue prices.
+    // Resolve the semantic token rather than requiring both surfaces to use one colour.
+    const actionColor = await add.evaluate(el => {
+      const probe=document.createElement('span');
+      probe.style.color='var(--commerce-action)';
+      el.append(probe);const color=getComputedStyle(probe).color;probe.remove();return color;
+    });
     await expect(add).toHaveCSS('background-color', actionColor);
+    await add.hover();
+    await expect(add).not.toHaveCSS('background-color', actionColor);
+    await page.mouse.move(0,0);
+    await expect(add).toHaveCSS('background-color',actionColor);
     await expect(popup.getByRole('button', {name: /Thêm Lotte Xylitol Cool/})).toBeDisabled();
     expect(await popup.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
 
-    await add.click();
-    await expect(row.getByRole('button', {name: /^Đã thêm/})).toBeVisible();
+    await add.focus(); await page.keyboard.press('Enter');
+    await expect(row.locator('.card-qty-value')).toHaveText('1');
+    await expect(row.locator('.card-qty-btn--plus')).toBeFocused();
+    for(const control of await row.locator('.card-qty-btn').all()) {
+      const box=(await control.boundingBox())!;expect(box.height).toBeGreaterThanOrEqual(width<768?44:34);expect(box.width).toBeGreaterThanOrEqual(width<768?44:34);
+    }
+    await row.getByRole('button',{name:/Tăng số lượng/}).click();
+    await expect(row.locator('.card-qty-value')).toHaveText('2');
+    await row.getByRole('button',{name:/Giảm số lượng/}).click();
+    await expect(row.locator('.card-qty-value')).toHaveText('1');
     await expect(page.locator('[aria-label^="Giỏ hàng, 1"]').first()).toBeAttached();
     await expect(popup).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(popup).toBeHidden();
+  });
+}
+
+for (const width of [320, 390, 768, 960, 1440]) {
+  test(`V1 F search has one crisp focus and full-height submit at ${width}px`, async ({page},testInfo) => {
+    await page.setViewportSize({width,height:width<768?844:900});
+    await page.goto('/products?ui=v1');
+    if(width<768) await page.getByRole('button',{name:'Mở tìm kiếm sản phẩm'}).click();
+    const field=page.getByRole('searchbox',{name:'Tìm sản phẩm'});
+    await field.click();
+    const colors=await field.evaluate(el=>{
+      const probe=document.createElement('span');
+      probe.style.transition='none';
+      el.parentElement!.append(probe);
+      const color=(token:string)=>{probe.style.backgroundColor=`var(${token})`;return getComputedStyle(probe).backgroundColor;};
+      const result={accent:color('--v1-nav-accent'),hover:color('--v1-nav-action-hover'),paper:color('--commerce-paper')};
+      probe.remove();return result;
+    });
+    await expect(field).toHaveCSS('border-top-color',colors.accent);
+    await expect(field).toHaveCSS('outline-color',colors.accent);
+    await expect(field).toHaveCSS('box-shadow','none');
+    const submit=page.locator('.commerce-search-submit');
+    if(width>=768){
+      await expect(submit).toBeVisible();
+      const f=(await field.boundingBox())!, b=(await submit.boundingBox())!;
+      expect(Math.abs(f.y-b.y)).toBeLessThanOrEqual(1);
+      expect(Math.abs(f.height-b.height)).toBeLessThanOrEqual(1);
+      expect(Math.abs(f.x+f.width-b.x-b.width)).toBeLessThanOrEqual(1);
+      expect(b.width).toBeGreaterThanOrEqual(44);
+      await expect(submit).toHaveCSS('background-color',colors.accent);
+      await submit.hover();
+      // CSS color() and oklab() can serialize the same colour differently.
+      await expect.poll(()=>submit.evaluate((el,expected)=>{
+        const c=document.createElement('canvas');c.width=c.height=1;
+        const ctx=c.getContext('2d')!;
+        const rgba=(value:string)=>{ctx.clearRect(0,0,1,1);ctx.fillStyle=value;ctx.fillRect(0,0,1,1);return [...ctx.getImageData(0,0,1,1).data];};
+        const actual=rgba(getComputedStyle(el).backgroundColor),target=rgba(expected);
+        return Math.max(...actual.map((v,i)=>Math.abs(v-target[i]!)));
+      },colors.hover)).toBeLessThanOrEqual(1);
+      await expect(submit).toHaveCSS('color',colors.paper);
+      await field.fill('Sản phẩm 1');
+      const clear=page.getByRole('button',{name:'Xóa tìm kiếm'});
+      const c=(await clear.boundingBox())!;
+      expect(c.x+c.width).toBeLessThanOrEqual(b.x+1);
+      await submit.click();
+      await expect(page).toHaveURL(/q=S/);
+    }else{
+      await expect(submit).toBeHidden();
+      await expect(field).toHaveCSS('height','40px'); // existing compact mobile field
+    }
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   });
 }
 
@@ -79,16 +148,25 @@ for(const width of [320,390,1440])test(`V1 search uses the available unit and tr
   await page.route('**/api/products',route=>route.fulfill({json:all}));
   await page.route('**/api/products/*',route=>route.fulfill({json:all.find(p=>p.id===decodeURIComponent(new URL(route.request().url()).pathname.split('/').at(-1)!))??{}}));
   await page.route('**/uploads/products/**',route=>route.fulfill({path:resolve(import.meta.dirname,'../../../api',new URL(route.request().url()).pathname.slice(1))}));
-  await page.goto('/?ui=v1');
+  await page.goto('/products?ui=v1');
   if(width<768)await page.getByRole('button',{name:'Mở tìm kiếm sản phẩm'}).click();
   const input=page.getByRole('searchbox',{name:'Tìm sản phẩm'});
   await input.click();
   const popup=page.locator('#commerce28-search-suggestions');
   const hotTitle=await popup.locator('.v1-search-section-title').filter({hasText:/giờ nghỉ/}).textContent();
-  const hot=popup.locator('.v1-hot-chip').filter({hasText:'Red Bull'});
+  const hot=popup.locator('.v1-search-result-row').filter({hasText:'Red Bull'});
   await expect(hot.locator('img[data-loaded]')).toHaveCount(1);
   expect(await hot.locator('img').evaluate(el=>new URL((el as HTMLImageElement).currentSrc).pathname)).toBe('/'+can);
-  await expect(popup.locator('.v1-hot-chip').filter({hasText:'Ponnie'})).toHaveCount(0);
+  await expect(popup.locator('.v1-search-result-row').filter({hasText:'Ponnie'})).toHaveCount(0);
+  await expect(hot.locator('.v1-search-price')).toHaveText('12.500đ');
+  await expect(hot.locator('.v1-search-unit')).toHaveText('Lon');
+  await hot.locator('img').evaluate(el=>(el as HTMLImageElement).decode());
+  await popup.screenshot({path:testInfo.outputPath('search-suggestions.png')});
+  await page.screenshot({path:testInfo.outputPath('search-suggestions-full.png')});
+  await hot.getByRole('button',{name:/\+ Thêm Red Bull Lon/}).click();
+  await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('dop_remote_guest_cart')||'[]'))).toMatchObject([{productId:drink.id,unitId:'can',unitMultiplier:1,qty:1,unitPrice:12500}]);
+  await expect(hot.locator('.card-qty-btn--plus')).toBeDisabled();
+  await popup.screenshot({path:testInfo.outputPath('search-quantity.png')});
   await input.fill('red bull');
   const row=popup.locator('.v1-search-result-row').filter({has:page.getByText('Red Bull',{exact:true})});
   await expect(row).toHaveCount(1);
@@ -99,9 +177,8 @@ for(const width of [320,390,1440])test(`V1 search uses the available unit and tr
   await expect(row.locator('.v1-search-price')).toHaveText('12.500đ');
   await expect(row.locator('.v1-search-unit')).toHaveText('Lon');
   expect(await row.locator('img').evaluate(el=>new URL((el as HTMLImageElement).currentSrc).pathname)).toBe('/'+can);
-  await row.getByRole('button',{name:/\+ Thêm/}).click();
-  await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('dop_remote_guest_cart')||'[]'))).toMatchObject([{productId:drink.id,unitId:'can',unitMultiplier:1,qty:1,unitPrice:12500}]);
-  await expect(row.locator('.v1-search-quick-add')).toBeDisabled();
+  // The typed results and discovery reuse the same basket and stock limit.
+  await expect(row.locator('.card-qty-btn--plus')).toBeDisabled();
   // The detail page agrees with the search card; no silent transfer to the lốc.
   await row.locator('.v1-search-result-main').click();
   await expect(page).toHaveURL(/product\?id=sku-04990$/);

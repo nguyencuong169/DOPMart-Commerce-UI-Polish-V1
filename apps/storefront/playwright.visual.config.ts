@@ -29,6 +29,12 @@ export default defineConfig({
         'home-mood.spec.ts',
         'home-visible-card-rows.spec.ts',
         'v1-product-rail-consistency.spec.ts',
+        // These suites own their viewport loops and exercise the mocked
+        // catalogue/basket and authoritative group read-recovery contracts.
+        'v1-fresh-home.spec.ts',
+        'group-cart-continue.spec.ts',
+        'group-checkout-v1-workspace.spec.ts',
+        'group-ready-dialog.spec.ts',
         'combo-retail-preview.spec.ts',
         'guest-checkout-v1-response-integrity.spec.ts',
       ],

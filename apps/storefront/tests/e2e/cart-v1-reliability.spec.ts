@@ -160,15 +160,19 @@ test('V1 cart group entry duration, invalid invite and lost response',async({pag
  await entry.getByRole('button',{name:'Vào nhóm'}).click();
  await expect(entry.getByRole('alert')).toBeVisible();await input.press('Escape');
  await expect(entry.getByRole('button',{name:'Nhập mã mời'})).toBeFocused();
+ const name=entry.getByRole('textbox',{name:'Tên nhóm / dự án'});await name.fill('Team kiểm thử');
+ if(shots)await entry.screenshot({path:shots+'/group-create-cart-desktop.png',animations:'disabled'});
+ await page.setViewportSize({width:390,height:844});
+ if(shots)await entry.screenshot({path:shots+'/group-create-cart-mobile.png',animations:'disabled'});
  const selector=entry.getByRole('button',{name:/Thời gian mở nhóm:/});
  await selector.click();await page.getByRole('option',{name:'60 phút'}).click();
  const create=entry.getByRole('button',{name:'Tạo nhóm'});
  await create.click();await expect(page.locator('#toast')).toContainText('Chưa xác nhận được nhóm');
- await page.reload();await expect(entry.getByRole('status')).toContainText('Chưa xác nhận nhóm trước');await expect(selector).toBeDisabled();
+ await page.reload();await expect(entry.getByRole('status')).toContainText('Chưa xác nhận nhóm trước');await expect(selector).toBeDisabled();await expect(name).toBeDisabled();await expect(name).toHaveValue('Team kiểm thử');
  await create.click();await expect(page).toHaveURL(/group-order\/probe-1/);
  await expect(page.locator('#toast')).toContainText('Đã xác nhận nhóm. Kiểm tra món trong nhóm; món không khả dụng có thể còn ở giỏ cá nhân.');
  await expect(page.locator('#toast')).not.toContainText('Chưa xác nhận được nhóm');
- expect(created).toHaveLength(2);expect(created[0].body.durationMinutes).toBe(60);expect(created[1].body.durationMinutes).toBe(60);
+ expect(created).toHaveLength(2);expect(created[0].body.durationMinutes).toBe(60);expect(created[1].body.durationMinutes).toBe(60);expect(created[0].body.name).toBe('Team kiểm thử');expect(created[1].body.name).toBe('Team kiểm thử');
  expect(created[0].body.key).toBeTruthy();expect(created[1].body.key).toBe(created[0].body.key);expect(created[0].room.id).toBe(created[1].room.id);
 });
 
@@ -188,6 +192,8 @@ test('homepage group creation can recover lost response from the cart without co
  await page.route('**/api/commerce/group-orders/invite/home-recovery',route=>route.fulfill({json:room}));
  await page.goto('/?ui=v1');
  const banner=page.locator('#group-order-banner');
+ const name=banner.getByRole('textbox',{name:'Tên nhóm / dự án'});await name.fill('Dự án DOP');
+ if(shots)await banner.screenshot({path:shots+'/group-create-home.png',animations:'disabled'});
  const duration=banner.getByRole('button',{name:/Thời gian mở nhóm:/});
  await expect(duration).toBeVisible();
  await duration.click();await page.getByRole('option',{name:'Mở 60 phút'}).click();
@@ -196,17 +202,22 @@ test('homepage group creation can recover lost response from the cart without co
  await page.reload();
  await expect(duration).toBeDisabled();
  await expect(duration).toContainText('60 phút');
- // The other entrypoint sees exactly the same pending operation.
+ // Both other V1 entrypoints see exactly the same pending operation.
+ await page.goto('/group-orders?ui=v1');
+ const hub=page.getByRole('region',{name:'Gom đơn cùng đồng nghiệp'});
+ await expect(hub.getByRole('textbox',{name:'Tên nhóm / dự án'})).toHaveValue('Dự án DOP');
+ await expect(hub.getByRole('textbox',{name:'Tên nhóm / dự án'})).toBeDisabled();
  await page.goto('/cart?ui=v1');
  const entry=page.getByRole('region',{name:'Gom đơn cùng đồng nghiệp'});
  await expect(entry.getByRole('status')).toContainText('Chưa xác nhận nhóm trước');
+ await expect(entry.getByRole('textbox',{name:'Tên nhóm / dự án'})).toHaveValue('Dự án DOP');
  await entry.getByRole('button',{name:'Tạo nhóm',exact:true}).click();
  await expect(page).toHaveURL(/group-order\/home-recovery/);
  await expect(page.locator('#toast')).toContainText('món không khả dụng có thể còn ở giỏ cá nhân');
  expect(created).toHaveLength(2);
  expect(created[0].body.key).toMatch(/^[0-9a-f-]{36}$/i);
  expect(created[1].body).toEqual(created[0].body);
- expect(created[0].body.durationMinutes).toBe(60);
+ expect(created[0].body.durationMinutes).toBe(60);expect(created[0].body.name).toBe('Dự án DOP');
  expect(state.writes).toEqual([]);
  expect(state.cart).toEqual([line]);
 });

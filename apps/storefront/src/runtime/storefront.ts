@@ -74,15 +74,17 @@ export function useGuestCartRefresh() {
 // A signal during a mutation or an earlier snapshot is not lost.
 let queuedCartSession:number|undefined;
 let cartRefreshTimer:ReturnType<typeof setTimeout>|undefined;
+let backgroundCartRead = false;
 function drainCartRefresh() {
-  if(queuedCartSession===undefined||cartRefreshTimer||customer.busy.value||personalCartStatus.value==='loading')return;
+  if(queuedCartSession===undefined||cartRefreshTimer||backgroundCartRead||customer.busy.value||personalCartStatus.value==='loading')return;
   if(!customer.connected.value||queuedCartSession!==personalCartSession()){queuedCartSession=undefined;return;}
   cartRefreshTimer=setTimeout(()=>{
     cartRefreshTimer=undefined;
     if(customer.busy.value||personalCartStatus.value==='loading')return;
     if(!customer.connected.value||queuedCartSession!==personalCartSession()){queuedCartSession=undefined;return;}
     queuedCartSession=undefined;
-    void reloadRemoteCart().catch(()=>{});
+    backgroundCartRead=true;
+    void reloadRemoteCart(true).catch(()=>{}).finally(()=>{backgroundCartRead=false;drainCartRefresh();});
   },80);
 }
 function queueCartRefresh() {
@@ -124,7 +126,7 @@ export function usePersonalCartRefresh() {
   const refresh=()=>{if(document.visibilityState==='visible')queueCartRefresh();};
   // Initial bootstrap already owns its first read; don't silently retry a failed
   // first load simply because the purchase page mounted.
-  if(personalCartStatus.value!=='loading'&&!customer.busy.value&&customer.connected.value)void reloadRemoteCart().catch(()=>{});
+  if(personalCartStatus.value!=='loading'&&!customer.busy.value&&customer.connected.value)queueCartRefresh();
   onMounted(()=>{
     document.addEventListener('visibilitychange',refresh);
     window.addEventListener('focus',refresh);
@@ -495,15 +497,19 @@ function catalogCardFields(p:Product){
   const {price,oldPrice,imagePath,unit,badge,isNew,isFeatured,homeShelf,bestSellerRank,salesRank,createdAt}=p;
   return {price,oldPrice,imagePath,unit,badge,isNew,isFeatured,homeShelf,bestSellerRank,salesRank,createdAt};
 }
-export async function reloadRemoteCart(){
+export async function reloadRemoteCart(background = false){
   const sequence = ++cartReadSequence;
-  cartReadPhase.value = 'loading';
+  // A verified basket remains usable during quiet realtime reconciliation.
+  // Writes still send expectedQuantity and the mutation's own read supersedes this one.
+  const quiet = !v2 && background && verifiedCart && cartReadPhase.value === 'ready';
+  if (!quiet) cartReadPhase.value = 'loading';
   try {
     const rows = await customer.request<customer.ServerCart>(
       '/commerce/cart', 'GET', undefined, AbortSignal.timeout(12_000),
     );
-    if (!products.length) await loadProducts();
-    if (sequence !== cartReadSequence || !customer.connected.value) throw Error('Cart read superseded');
+    // Server cart lines include their product snapshot; a slow public catalog must not block cart readiness.
+    if (!products.length && (v2 || rows.some(row=>!row.product))) await loadProducts();
+    if (sequence !== cartReadSequence || !customer.connected.value || (quiet && customer.busy.value)) throw Error('Cart read superseded');
     commerce.cart=rows.map(i=>{
       const cached=product(i.productId);
       const fresh=i.product;
@@ -532,7 +538,7 @@ export async function reloadRemoteCart(){
     verifiedCart = true;
     cartReadPhase.value = 'ready';
   } catch (error) {
-    if (sequence === cartReadSequence && customer.connected.value) {
+    if (sequence === cartReadSequence && customer.connected.value && !(quiet && customer.busy.value)) {
       cartReadPhase.value = verifiedCart && commerce.cart.length ? 'stale' : 'error';
     }
     throw error;

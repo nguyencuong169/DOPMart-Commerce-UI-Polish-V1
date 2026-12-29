@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import {fileURLToPath} from 'node:url';
 
 const products = ['Bánh gạo DOP', 'Khoai tây DOP', 'Red Bull Extra'].map((name, i) => ({
   id: 'product-' + i, name, price: 15000, oldPrice: null, category: 'snacks', badge: '',
@@ -8,7 +9,7 @@ const products = ['Bánh gạo DOP', 'Khoai tây DOP', 'Red Bull Extra'].map((na
     {id: 'six', name: 'Lốc 6 lon', multiplier: 6, price: 84000}]} : {}),
 }));
 
-async function fixture(page: Page, ready = false) {
+async function fixture(page: Page, ready = false, copied = false) {
   await page.addInitScript(() => {
     localStorage.setItem('dop_customer_access_token', 'fixture-member');
     // Model a persistent SSE connection. Fulfilling a single mocked frame
@@ -34,6 +35,8 @@ async function fixture(page: Page, ready = false) {
   const writes: {id: string; unitId: string; quantity: number}[] = [];
   const personalWrites: string[] = [];
   const lines: {id: string; productId: string; unitId: string; quantity: number; product: typeof products[number]}[] = [];
+  const personal = [{productId:"product-0",unitId:"",quantity:4,product:products[0]}];
+  if(copied) lines.push({id:"product-0",...personal[0]});
   await page.route('**/api/**', async route => {
     const request = route.request();
     const path = new URL(request.url()).pathname.replace(/^\/api/, '');
@@ -57,8 +60,17 @@ async function fixture(page: Page, ready = false) {
         product: {...product, unit: unit?.name ?? product.unit, price: unit?.price ?? product.price}});
       json = snapshot;
     } else if (path === '/commerce/cart' || path.startsWith('/commerce/cart/')) {
-      if (request.method() !== 'GET') personalWrites.push(path);
-      json = [{productId: 'product-0', quantity: 4, product: products[0]}];
+      if (request.method() !== 'GET') {
+        personalWrites.push(path);
+        if(copied){
+          const id=path.split('/').at(-1)!;
+          const {quantity,unitId}=request.postDataJSON();
+          const index=personal.findIndex(row=>row.productId===id&&row.unitId===(unitId||''));
+          if(index>=0)personal.splice(index,1);
+          if(quantity)personal.push({productId:id,unitId:unitId||'',quantity,product:products.find(p=>p.id===id)!});
+        }
+      }
+      json = personal;
     } else if (path === '/commerce/wishlist') json = [{productId: 'product-1'}];
     else if (path === '/commerce/profile') json = {id: 'member', name: 'Thành viên', email: 'test@example.test'};
     else if (path === '/products') json = products;
@@ -85,12 +97,10 @@ for (const width of [320, 390, 1440]) {
     await expect(others).toBeVisible();
     const [mineBox, othersBox] = await Promise.all([cart.boundingBox(), others.boundingBox()]);
     if (!mineBox || !othersBox) throw new Error('Expected both cart panels');
-    if (width >= 901) {
-      expect(mineBox.x + mineBox.width).toBeLessThan(othersBox.x);
-      expect(Math.abs(mineBox.y - othersBox.y)).toBeLessThan(32);
-    } else {
-      expect(mineBox.y + mineBox.height).toBeLessThan(othersBox.y);
-    }
+    // V1 stacks full-width member tables at every viewport so their columns match.
+    expect(mineBox.y + mineBox.height).toBeLessThan(othersBox.y);
+    const ownPanel=await page.locator('.gs-sections > .gs-desk').boundingBox();
+    expect(Math.abs(ownPanel!.width-othersBox.width)).toBeLessThanOrEqual(1);
     await expect(cart.getByText('Chọn sản phẩm', {exact: true})).toHaveCount(0);
     await expect(cart.getByRole('searchbox')).toHaveCount(0);
     const continueLink = page.getByRole('link', {name: 'Tiếp tục mua sắm', exact: true});
@@ -126,17 +136,25 @@ for (const width of [320, 390, 1440]) {
 for(const width of [320,390,1440])test(`V1 header quick add uses the current group basket at ${width}px`,async({page})=>{
   await page.setViewportSize({width,height:900});
   const {writes,personalWrites}=await fixture(page);
+  const artwork='uploads/products/fixture/red-bull.svg';
+  await page.route('**/api/products',route=>route.fulfill({json:products.map(p=>p.id==='product-2'?{...p,imagePath:artwork,units:p.units?.map(u=>({...u,imagePath:artwork}))}:p)}));
+  await page.route('**/uploads/products/fixture/red-bull.svg',route=>route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="40" height="80"><rect width="40" height="80"/></svg>'}));
   await page.goto('/group-order/lunch');
   await page.getByRole('link',{name:'Tiếp tục mua sắm'}).click();
   await expect(page.getByTestId('group-shopping-mode')).toHaveText('Đang mua cho nhóm');
   if(width<768)await page.getByRole('button',{name:'Mở tìm kiếm sản phẩm'}).click();
-  await page.getByRole('searchbox',{name:'Tìm sản phẩm'}).fill('red bull');
+  const input=page.getByRole('searchbox',{name:'Tìm sản phẩm'});
+  await input.click();
   const row=page.locator('.v1-search-result-row').filter({hasText:'Red Bull Extra'});
   await expect(row.locator('.v1-search-unit')).toHaveText('Lon');
   await row.getByRole('button',{name:/\+ Thêm Red Bull Extra Lon vào giỏ nhóm/}).click();
   await expect.poll(()=>writes).toEqual([{id:'product-2',unitId:'can',quantity:1}]);
   expect(personalWrites).toEqual([]);
-  await expect(row.getByRole('button',{name:/Đã thêm Red Bull Extra Lon vào giỏ nhóm/})).toBeVisible();
+  await expect(row.locator('.card-qty-value')).toHaveText('1');
+  await input.fill('red bull');
+  await row.getByRole('button',{name:/Tăng số lượng/}).click();
+  await expect.poll(()=>writes).toEqual([{id:'product-2',unitId:'can',quantity:1},{id:'product-2',unitId:'can',quantity:2}]);
+  expect(personalWrites).toEqual([]);
 });
 
 test('homepage link can leave the room directly, but confirmed members cannot resume group shopping', async ({page}) => {
@@ -414,4 +432,143 @@ test('payment settings show one page title and keep the COD details', async ({pa
     await expect(account.getByText('Thanh toán khi nhận hàng (COD)',{exact:true})).toBeVisible();
     await expect(account.getByText('Không cần lưu thông tin thẻ.',{exact:true})).toBeVisible();
   }
+});
+
+for(const width of [320,390,1440])test(`V1 copied SKU stays independent and personal cart can edit during resync at ${width}px`,async({page},testInfo)=>{
+  await page.setViewportSize({width,height:900});
+  const {writes,personalWrites}=await fixture(page,false,true);
+  await page.goto('/group-order/lunch');
+  const room=page.getByRole('region',{name:'Giỏ hàng của bạn'});
+  await expect(room.locator('.purchase-quantity output')).toHaveText('4');
+  await room.getByRole('button',{name:/Tăng số lượng bánh gạo/i}).click();
+  await expect(room.locator('.purchase-quantity output')).toHaveText('5');
+  expect(personalWrites).toEqual([]);
+  await page.screenshot({path:testInfo.outputPath('group-cart.png')});
+  await page.getByRole('link',{name:'Tiếp tục mua sắm'}).click();
+  const card=page.locator('.commerce-product-card').filter({has:page.getByRole('link',{name:/^Bánh gạo DOP/})}).first();
+  await expect(card.locator('.card-qty-value')).toHaveText('5');
+  for(const button of await card.locator('.card-qty-btn').all()){
+    const rect=(await button.boundingBox())!;
+    if(width<768)expect(rect.width).toBeGreaterThanOrEqual(44);
+  }
+  await page.locator('a[aria-label="Giỏ cá nhân, 4 sản phẩm"]:visible').first().click();
+  await expect(page).toHaveURL(/\/cart$/);
+  const personal=page.locator('#cart-view .purchase-quantity').first();
+  await expect(personal.locator('output')).toHaveText('4');
+  await expect(personal.getByRole('button',{name:/Tăng/})).toBeEnabled();
+  let release:()=>void=()=>{};
+  let started=false, lateReleased=false;
+  const wait=new Promise<void>(resolve=>{release=resolve;});
+  // Hold one background read open without delaying the mutation's fresh read.
+  await page.route('**/api/commerce/cart',async route=>{
+    if(!started){started=true;await wait;await route.fulfill({json:[{productId:'product-0',unitId:'',quantity:4,product:products[0]}]});lateReleased=true;return;}
+    await route.fallback();
+  });
+  try {
+    await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+    await expect.poll(()=>started).toBe(true);
+    await expect(personal.getByRole('button',{name:/Tăng/})).toBeEnabled();
+    await personal.getByRole('button',{name:/Tăng/}).click();
+    await expect.poll(()=>personalWrites).toEqual(['/commerce/cart/product-0']);
+    await expect(personal.locator('output')).toHaveText('5');
+    await expect(page.getByText('Đang tải giỏ hàng…',{exact:true})).toHaveCount(0);
+  }finally{release();}
+  await expect.poll(()=>lateReleased).toBe(true);
+  await expect(personal.getByRole('button',{name:/Tăng/})).toBeEnabled();
+  await expect(personal.locator('output')).toHaveText('5');
+  await personal.getByRole('button',{name:/Tăng/}).click();
+  await expect(personal.locator('output')).toHaveText('6');
+  await page.screenshot({path:testInfo.outputPath('personal-cart.png')});
+  await page.getByRole('link',{name:'Tiếp tục mua sắm'}).click();
+  await page.locator('a[aria-label="Giỏ nhóm, 5 sản phẩm"]:visible').first().click();
+  await expect(room.locator('.purchase-quantity output')).toHaveText('5');
+  expect(writes).toEqual([{id:'product-0',unitId:'',quantity:5}]);
+});
+
+const layoutProducts=[
+  {id:'sku-07617',name:'Red Bull Extra',price:11200,unit:'Lon 250ml',imagePath:'uploads/products/sku-07617/packshot.webp'},
+  {id:'sku-00058',name:'TH true MILK không đường',price:11500,unit:'Hộp 180ml',imagePath:'uploads/products/sku-00058/box.webp'},
+  {id:'sku-00341',name:'Lotte Xylitol chanh bạc hà',price:30600,unit:'Hũ 55.1g',imagePath:'uploads/products/sku-00341/studio-product.webp'},
+].map((p,i)=>({...p,active:true,category:i===2?'candy':'drinks',inventory:{quantity:99,availableQuantity:99}}));
+
+for(const width of [320,390,430,768,1024,1440])test(`V1 group and personal cart shared information layout ${width}px`,async({page},testInfo)=>{
+  await page.setViewportSize({width,height:900});
+  await fixture(page);
+  const own=layoutProducts.map((product,i)=>({id:'own-'+i,productId:product.id,unitId:'',quantity:[2,1,3][i],product}));
+  const other=[{id:'other-0',productId:layoutProducts[1].id,unitId:'',quantity:2,product:layoutProducts[1]}];
+  for(const p of layoutProducts)await page.route('**/'+p.imagePath+'*',route=>route.fulfill({path:fileURLToPath(new URL('../../../api/'+p.imagePath,import.meta.url))}));
+  await page.route('**/api/products',route=>route.fulfill({json:layoutProducts}));
+  await page.route('**/api/commerce/cart',route=>route.fulfill({json:own.map(i=>({...i,unitName:i.product.unit,unitPrice:i.product.price,availableUnitStock:99}))}));
+  await page.route('**/api/commerce/group-orders/invite/lunch',route=>route.fulfill({json:{
+    id:'group-1',inviteCode:'lunch',name:'Giờ nghỉ cùng team',status:'OPEN',revision:1,expiresAt:new Date(Date.now()+120000).toISOString(),
+    ownerId:'member',owner:{id:'member',name:'Minh Anh'},isOwner:true,isMember:true,
+    members:[{id:'member',customerId:'member',isMe:true,customer:{id:'member',name:'Minh Anh'},items:own,readyAt:null},
+      {id:'other',customerId:'other',isMe:false,customer:{id:'other',name:'Hồng Nhung'},items:other,readyAt:'2026-12-15T12:00:00Z'}],
+    items:[...own,...other],total:148700,itemCount:8,
+  }}));
+  await page.goto('/group-order/lunch?ui=v1');
+  const group=page.getByRole('region',{name:'Giỏ hàng của bạn'});
+  await expect(group.locator('.gs-line')).toHaveCount(3);
+  await expect(group.locator('img.gs-photo[data-loaded]')).toHaveCount(3);
+  if([390,1440].includes(width)){
+    await group.locator('img').evaluateAll(async images=>{await Promise.all(images.map(i=>(i as HTMLImageElement).decode()));await new Promise<void>(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r())));});
+    await page.screenshot({path:testInfo.outputPath('group-cart.png'),fullPage:true,animations:'disabled'});
+  }
+  const baseline=!!process.env.CART_LAYOUT_BASELINE;
+  if(!baseline){
+    await expect(group.locator('.gs-own-subtotal strong')).toHaveText('125.700đ');
+    await expect(page.locator('.gs-colleague-subtotal')).toHaveText('23.000đ');
+    await expect(page.locator('.gs-roster-total strong')).toHaveText('148.700đ');
+    await expect(page.locator('.gs-roster .cart25-row .cart25-trash')).toHaveCount(0);
+    await expect(page.getByRole('button',{name:'Hủy nhóm',exact:true})).toBeVisible();
+    const btn=group.getByRole('button',{name:'Xác nhận chọn xong'});
+    const area=(await group.boundingBox())!,action=(await btn.boundingBox())!;
+    expect(action.width).toBeLessThan(area.width);expect(action.height).toBeGreaterThanOrEqual(44);
+    for(const row of await group.locator('.gs-line').all()){
+      const frame=(await row.boundingBox())!, photo=(await row.locator('.gs-photo-tile').boundingBox())!;
+      const qty=(await row.locator('.gs-qty').boundingBox())!;
+      const trash=(await row.locator('.cart25-trash').boundingBox())!;
+      expect(photo.width).toBeGreaterThanOrEqual(width<768?70:64);
+      expect(qty.x+qty.width).toBeLessThanOrEqual(frame.x+frame.width+1);
+      if(width<768){
+        const rail=(await row.locator('.cart25-mobile-price').boundingBox())!,amount=(await row.locator('.cart25-mobile-price strong').boundingBox())!;
+        expect(Math.abs(rail.x+rail.width-amount.x-amount.width)).toBeLessThanOrEqual(1);
+        expect(trash.x+trash.width).toBeLessThanOrEqual(photo.x+1);
+        expect(trash.height).toBeGreaterThanOrEqual(44);
+      }else{
+        const price=(await row.locator('.gs-line-price').boundingBox())!;
+        expect(price.x).toBeGreaterThanOrEqual(qty.x+qty.width-1);
+      }
+      expect(await row.evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(width<768?3:width<1200?4:5);
+    }
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  }
+  await page.goto('/cart?ui=v1');
+  await expect(page.locator('.cart25-row')).toHaveCount(3);
+  await expect(page.locator('.cart25-image img[data-loaded]')).toHaveCount(3);
+  if([390,1440].includes(width)){
+    await page.locator('.cart25-image img').evaluateAll(async images=>{await Promise.all(images.map(i=>(i as HTMLImageElement).decode()));await new Promise<void>(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r())));});
+    await page.screenshot({path:testInfo.outputPath('personal-cart.png'),fullPage:true,animations:'disabled'});
+  }
+  if(baseline)return;
+  await expect(page.getByRole('heading',{name:'Giỏ cá nhân',exact:true,level:2})).toBeVisible();
+  await expect(page.locator('.cart25-group-return')).toBeVisible();
+  for(const row of await page.locator('.cart25-row').all()){
+    const frame=(await row.boundingBox())!,photo=(await row.locator('.cart25-image').boundingBox())!;
+    const qty=(await row.locator('.purchase-quantity').boundingBox())!,trash=(await row.locator('.cart25-trash').boundingBox())!;
+    expect(photo.width).toBeGreaterThanOrEqual(width<768?70:64);
+    expect(qty.x+qty.width).toBeLessThanOrEqual(frame.x+frame.width+1);
+    if(width<768){
+      const check=(await row.locator('.cart25-item-check').boundingBox())!;
+      expect(check.width).toBeGreaterThanOrEqual(44);
+      expect(trash.height).toBeGreaterThanOrEqual(44);
+      expect(Math.abs(trash.x-check.x)).toBeLessThanOrEqual(1);
+      expect(qty.x).toBeGreaterThanOrEqual(photo.x+photo.width-1);
+      const priceRail=(await row.locator('.cart25-mobile-price').boundingBox())!, amount=(await row.locator('.cart25-mobile-price strong').boundingBox())!;
+      expect(Math.abs(priceRail.x+priceRail.width-amount.x-amount.width)).toBeLessThanOrEqual(1);
+    }
+  }
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await page.locator('.cart25-group-return').click();
+  await expect(group.locator('.gs-own-subtotal strong')).toHaveText('125.700đ');
 });

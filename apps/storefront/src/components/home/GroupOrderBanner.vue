@@ -21,6 +21,7 @@ import ProductCard from '../ProductCard.vue';
 const props = defineProps<{ excludeIds?: readonly string[]; smallestUnit?: boolean }>();
 const emit = defineEmits<{ 'shown-products': [ids: string[]] }>();
 const router = useRouter();
+const groupName = ref("");
 const duration = ref(30);
 const durationOptions = [
   { value: 15, label: 'Mở 15 phút' },
@@ -33,6 +34,7 @@ function refreshPending(owner = customer.checkoutOwner.value) {
   const pending = pendingGroupCreate(owner);
   pendingCreate.value = Boolean(pending);
   duration.value = pending?.durationMinutes ?? 30;
+  groupName.value = pending?.name ?? "";
 }
 watch(customer.checkoutOwner, refreshPending, { immediate: true });
 const showInviteInput = ref(false);
@@ -63,7 +65,7 @@ async function handleCreateGroup() {
   }
   busy.value = true;
   try {
-    const group = await createGroupWithRecovery<CreatedGroup>({ name: 'Đơn nhóm DOP Mart', durationMinutes: duration.value });
+    const group = await createGroupWithRecovery<CreatedGroup>({ name: groupName.value.trim() || 'Đơn nhóm DOP Mart', durationMinutes: duration.value });
     pendingCreate.value = false;
     await router.push({ name: 'group-order', params: { code: group.inviteCode } });
     const notice = groupCreateNotice(group);
@@ -136,6 +138,7 @@ if (isV1) {
           </p>
 
           <div class="group-banner-actions">
+            <label v-if="isV1" class="group-banner-name"><span>Tên nhóm / dự án</span><input v-model="groupName" class="group-invite-input" type="text" maxlength="100" placeholder="Ví dụ: Team Marketing" :disabled="busy || pendingCreate" /></label>
             <div class="group-duration-field">
               <DopSelect
                 :model-value="duration"
@@ -273,6 +276,9 @@ if (isV1) {
   width: 100%;
   margin-top: 4px;
 }
+
+.group-banner-name { display:grid; gap:4px; flex:1 0 100%; max-width:none; min-width:0; font-size:var(--commerce-caption-size); font-weight:700; color:var(--commerce-paper); }
+.group-banner-name .group-invite-input { width:100%; max-width:390px; }
 
 .group-invite-error {
   flex: 1 1 100%;

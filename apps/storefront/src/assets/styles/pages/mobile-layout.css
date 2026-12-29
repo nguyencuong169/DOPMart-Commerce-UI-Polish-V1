@@ -15,24 +15,6 @@
     padding-block: 4px;
   }
 
-  /* The selected checkbox remains 18px visually but its label is tappable over a
-     real 44px square. Reallocate existing row space rather than shrink text. */
-  html[data-storefront-design="v1"] #cart-view .cart25-row {
-    grid-template-columns: 44px 64px minmax(0,1fr) 44px;
-    column-gap: 6px;
-  }
-  html[data-storefront-design="v1"] #cart-view .cart25-item-check {
-    display: grid;
-    place-items: center;
-    width: 44px;
-    min-height: 44px;
-    margin: 0;
-  }
-  html[data-storefront-design="v1"] #cart-view .cart25-image {
-    width: 64px;
-    height: 64px;
-  }
-
   html[data-storefront-design="v1"] .cf-page .cf-search,
   html[data-storefront-design="v1"] .cf-page .cf-search input {
     min-height: 44px;

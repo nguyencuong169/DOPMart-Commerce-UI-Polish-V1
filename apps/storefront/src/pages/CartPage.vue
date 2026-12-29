@@ -12,6 +12,7 @@ import {
   ArrowRight,
   Trash2,
   Truck,
+  UsersRound,
   Ticket,
   LockKeyhole,
   AlertCircle,
@@ -348,8 +349,8 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id));
         <template #action
           ><RouterLink :to="shoppingReturn" class="purchase-text-link"
             ><ArrowLeft :size="17" aria-hidden="true" /> Tiếp tục mua
-            sắm</RouterLink
-          ></template
+            sắm</RouterLink>
+          <RouterLink v-if="groupMenuVisible && activeGroup" :to="{name:'group-order',params:{code:activeGroup.inviteCode}}" class="purchase-text-link cart25-group-return"><UsersRound :size="17" aria-hidden="true"/> Giỏ nhóm</RouterLink></template
         >
       </PurchasePageHeader>
       <p v-if="guestRecoveryAvailable" class="purchase-note" role="status">
@@ -401,20 +402,22 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id));
             aria-label="Sản phẩm trong giỏ hàng"
           >
             <div class="cart25-toolbar">
+              <div v-if="!v2" class="cart25-toolbar-title"><h2>{{ cartTitle }}</h2><small>{{ enriched.length }} mặt hàng</small></div>
               <label class="purchase-check"
                 ><input
                   type="checkbox"
                   :checked="allChecked"
+                  :aria-label="!v2 ? 'Chọn tất cả (' + enriched.length + ')' : undefined"
                   :indeterminate="partlyChecked"
                   :disabled="busy"
                   @change="toggleAll"
                 />
-                <span>Chọn tất cả ({{ v2 ? selected.length + "/" + enriched.length : enriched.length }})</span></label
+                <span>{{ v2 ? 'Chọn tất cả (' + selected.length + '/' + enriched.length + ')' : 'Tất cả' }}</span></label
               >
               <button
                 type="button"
                 class="purchase-text-link cart25-remove-selected"
-                :aria-label="v2 ? 'Xóa đã chọn' : undefined"
+                aria-label="Xóa đã chọn"
                 :disabled="!selected.length || busy"
                 @click="removeSelected"
               >
@@ -453,7 +456,7 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id));
                     :to="!v2 ? homeUnitDetailLink(item.productId || item.id, item.product.units?.find(u => u.id === item.unitId)) : { name: 'pdp', query: { id: item.productId || item.id } }"
                     :name="item.product.name"
                   />
-                  <span v-if="item.unitName" class="cart25-item-unit-badge">{{ item.unitName }}</span>
+                  <span v-if="item.unitName || (!v2 && item.product.unit)" class="cart25-item-unit-badge">{{ item.unitName || item.product.unit }}</span>
                   <small v-if="v2 && !item.checked" class="v2-cart-unselected">Không tính vào đơn</small>
                   <small class="cart25-stock" :class="{ 'cart25-stock--review': !v2 && quantityNeedsReview(item.id, item.stock) }"
                     v-if="item.product.inventory && (!v2 || quantityNeedsReview(item.id, item.stock))"
@@ -880,11 +883,9 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id));
   align-self: flex-start;
   font-size: 12px;
   font-weight: 600;
-  padding: 1px 7px;
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--commerce-action) 12%, transparent);
-  color: var(--commerce-action);
-  margin-top: 1px;
+  padding: 0;
+  color: var(--commerce-muted);
+  margin-top: 0;
 }
 .cart-voucher-progress {
   display: flex;

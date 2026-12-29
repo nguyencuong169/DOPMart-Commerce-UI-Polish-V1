@@ -338,16 +338,33 @@
 }
 
 .storefront-content .purchase-quantity {
-  background: var(--v1-surface-warm);
-  border: 1.5px solid var(--v1-border-strong);
-  border-radius: var(--v1-radius-control);
+  background: var(--commerce-neutral);
+  border: 1px solid var(--commerce-line);
+  border-radius: 9999px;
+  align-items:center;
 }
-
+.storefront-content .purchase-quantity button {
+  display:grid;
+  place-items:center;
+  border-radius:9999px;
+  color:var(--commerce-ink);
+  background:var(--commerce-paper);
+}
+.storefront-content .purchase-quantity button:last-child {
+  background:var(--commerce-action);
+  color:var(--commerce-paper);
+}
 .storefront-content .purchase-quantity button:hover:not(:disabled) {
-  background: var(--v1-brand-soft);
-  color: var(--v1-brand);
+  background:var(--commerce-action-hover);
+  color:var(--commerce-paper);
 }
-
+.storefront-content .purchase-quantity button:disabled {opacity:.45;}
+@media(max-width:767px) {
+  .storefront-content .purchase-quantity {
+    border:0;
+    background:transparent;
+  }
+}
 /* -------------------------------------------------------------------------
    7. CUSTOMER NAVIGATION SIDEBAR (CustomerNav)
    ------------------------------------------------------------------------- */

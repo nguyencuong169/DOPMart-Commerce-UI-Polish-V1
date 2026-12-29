@@ -20,6 +20,7 @@ import { purchasePlan } from '../utils/productPurchase';
 import { useBrowseBasket } from '../composables/useBrowseBasket';
 import { stockLimit } from '../utils/guestCart';
 import { resolveCategoryImageUrl } from '../utils/productArtwork';
+import QuantitySelector from "./common/QuantitySelector.vue";
 import ProductArtworkImage from './common/ProductArtworkImage.vue';
 import CatalogProductArtwork from './common/CatalogProductArtwork.vue';
 import { COMPACT_PRODUCT_SIZES } from '../../../product-artwork-variants';
@@ -44,7 +45,7 @@ const searchForm=ref<HTMLFormElement|null>(null), searchInput=ref<HTMLInputEleme
 const v1 = __STOREFRONT_DESIGN__ === 'v1';
 const v2 = __STOREFRONT_DESIGN__ !== 'v1';
 const v3 = __STOREFRONT_DESIGN__ === 'v3';
-const {lines:browseLines,blocked:browseBlocked,forGroup:browseForGroup,target:browseTarget,add:browseAdd}=useBrowseBasket();
+const {lines:browseLines,blocked:browseBlocked,forGroup:browseForGroup,target:browseTarget,add:browseAdd,step:browseStep}=useBrowseBasket();
 const isSticky = ref(false);
 const v1FallbackHotTerms = ['Combo', 'Snack', 'Đồ uống'];
 const v1PreferredShelfIds = ['snacks', 'drinks', 'instant', 'sweets', 'combo'];
@@ -52,7 +53,7 @@ const v1HotProducts = computed(() => {
   const inStock = products.flatMap(product=>{
     const unit=browseSaleUnit(product);
     const displayed=unit ? homeUnitDisplay(product,unit) : product;
-    return !stageSellerClosedLabel(product) && stockLimit(product,unit?.multiplier)>0 && displayed.imagePath ? [displayed] : [];
+    return !stageSellerClosedLabel(product) && stockLimit(product,unit?.multiplier)>0 && displayed.imagePath ? [product] : [];
   });
   const ranked = [...inStock].sort((a, b) => {
     const aRank = typeof a.salesRank === 'number' && a.salesRank > 0 ? a.salesRank : Number.POSITIVE_INFINITY;
@@ -82,24 +83,28 @@ const v1QuickShelves = computed(() => {
     fallbackProduct: products.find(p => p.category === cat.id && p.imagePath) ?? null,
   }));
 });
-const quickAddedId = ref<string | null>(null);
 const quickAddingId = ref<string | null>(null);
-let quickAddedTimer: ReturnType<typeof setTimeout> | undefined;
-watch(browseTarget,()=>{quickAddedId.value=null;});
-async function quickAddFromSearch(productId: string, unitId?:string) {
+async function quickAddFromSearch(productId: string, unitId?:string, delta=1, event?:MouseEvent) {
   if (quickAddingId.value || browseBlocked.value) return;
   const target=browseTarget.value;
+  const row=(event?.currentTarget as HTMLElement|null)?.closest(".v1-search-result-row");
+  const keepRowFocus=event?.detail===0 || row?.contains(document.activeElement);
   quickAddingId.value = productId;
   try {
-    const ok = await browseAdd(productId, 1, unitId, target);
-    if (!ok || target!==browseTarget.value) return;
-    quickAddedId.value = productId;
-    if (quickAddedTimer) clearTimeout(quickAddedTimer);
-    quickAddedTimer = setTimeout(() => {
-      if (quickAddedId.value === productId) quickAddedId.value = null;
-    }, 1200);
+    if(delta>0) await browseAdd(productId,delta,unitId,target);
+    else {
+      const line=browseLines.value.find(row=>(row.productId||row.id)===productId && (row.unitId||'')===(unitId||''));
+      if(line && target===browseTarget.value)await browseStep(line,delta);
+    }
   } finally {
     if (quickAddingId.value === productId) quickAddingId.value = null;
+    if(row && keepRowFocus && focused.value && target===browseTarget.value){
+      await nextTick();
+      if(document.activeElement===document.body || row.contains(document.activeElement)){
+        const button=row.querySelector<HTMLButtonElement>('.card-qty-btn--plus:enabled,.v1-search-quick-add:enabled') ?? row.querySelector<HTMLButtonElement>('.card-qty-btn:enabled,.v1-search-result-main');
+        button?.focus({preventScroll:true});
+      }
+    }
   }
 }
 async function openQuickShelf(categoryId: string) {
@@ -219,7 +224,6 @@ onMounted(() => {
 });
 onBeforeUnmount(() => {
   if (v1) window.removeEventListener('scroll', updateSticky);
-  if (quickAddedTimer) clearTimeout(quickAddedTimer);
   document.removeEventListener('pointerdown', handleDocumentPointerDown);
   headerDesktop?.removeEventListener('change', syncHeaderViewport);
 });
@@ -243,14 +247,15 @@ const hits = computed(() => {
 const suggestions = computed(() => hits.value.slice(0, 5));
 // The search card advertises the same sellable unit as ordinary browse and
 // detail. Always add that exact unit to the currently selected basket.
-const quickResults = computed(() => suggestions.value.map(({ product }) => {
+const quickResults = computed(() => (query.value.trim() ? suggestions.value.map(({product})=>product) : v1HotProducts.value).map(product => {
   const unit = browseSaleUnit(product);
   const closed = stageSellerClosedLabel(product);
   const soldOut=stockLimit(product, unit?.multiplier) === 0;
   const atLimit=!purchasePlan(product,browseLines.value,1,unit).canAdd;
+  const quantity=browseLines.value.find(row=>(row.productId||row.id)===product.id && (row.unitId||'')===(unit?.id||''))?.qty??0;
   return {
     product: unit ? homeUnitDisplay(product, unit) : product,
-    unitId: unit?.id,
+    unitId: unit?.id, quantity,
     soldOut, closed,
     canAdd: !closed && !soldOut && !atLimit && !browseBlocked.value,
     reason: closed || (soldOut?'Hết hàng':atLimit?'Đã đạt số lượng tối đa':browseBlocked.value?'Kiểm tra trạng thái nhóm':''),
@@ -301,7 +306,7 @@ async function navigateSuggestions(event:KeyboardEvent){
   }
   if(!['ArrowDown','ArrowUp'].includes(event.key)||(!query.value.trim()&&!discovery.queries.length&&!v1))return;
   event.preventDefault();focused.value=true;await nextTick();
-  const buttons=Array.from(searchForm.value?.querySelectorAll<HTMLButtonElement>('.commerce-suggestions button')??[]);
+  const buttons=Array.from(searchForm.value?.querySelectorAll<HTMLButtonElement>('.commerce-suggestions button:not(:disabled)')??[]);
   const index=buttons.indexOf(document.activeElement as HTMLButtonElement);
   if(event.key==='ArrowDown')buttons[Math.min(index+1,buttons.length-1)]?.focus();
   else if(index>0)buttons[index-1]?.focus();else if(index===0)searchInput.value?.focus();else buttons[buttons.length-1]?.focus();
@@ -338,7 +343,7 @@ async function navigateSuggestions(event:KeyboardEvent){
         </div>
       </div>
     </nav>
-    <form ref="searchForm" class="header-search commerce-search" :class="{'mobile-search-open': mobileSearchOpen}" role="search" @keydown="navigateSuggestions" @submit.prevent="search()" @focusout="(e)=>{if(!(e.currentTarget as HTMLElement)?.contains(e.relatedTarget as Node)) focused=false}">
+    <form ref="searchForm" class="header-search commerce-search" :class="{'mobile-search-open': mobileSearchOpen}" role="search" @keydown="navigateSuggestions" @submit.prevent="search()" @focusout="(e)=>{if(!(e.currentTarget as HTMLElement)?.contains(e.relatedTarget as Node) && (e.relatedTarget || !quickAddingId)) focused=false}">
       <Search class="commerce-search-icon" :size="19" aria-hidden="true"/>
       <input ref="searchInput" id="desktop-search" v-model="query" class="search-field" type="search" enterkeyhint="search" aria-label="Tìm sản phẩm" placeholder="Tìm sản phẩm..." autocomplete="off" @focus="onSearchFocus" @click="onSearchFocus" @input="focused=true" :aria-controls="showSuggestions?'commerce28-search-suggestions':undefined" maxlength="120"/>
       <button v-if="query" type="button" class="commerce-clear" aria-label="Xóa tìm kiếm" @click="clearQuery"><X :size="17" aria-hidden="true"/></button>
@@ -348,8 +353,8 @@ async function navigateSuggestions(event:KeyboardEvent){
       </button>
       <div v-if="showSuggestions" id="commerce28-search-suggestions" class="commerce-suggestions commerce28-search-results" :class="{ 'v1-awning-popup': v1 }">
         <template v-if="v1">
-          <div v-if="!query.trim()" class="v1-search-discovery">
-            <div v-if="discovery.queries.length" class="v1-search-section">
+          <div class="v1-search-discovery">
+            <div v-if="!query.trim() && discovery.queries.length" class="v1-search-section">
               <div class="v1-search-section-head">
                 <span class="v1-search-section-title">Tìm gần đây</span>
                 <button type="button" class="v1-search-clear-history" aria-label="Xóa lịch sử tìm kiếm" @mousedown.prevent @click="clearHistory">Xóa</button>
@@ -361,22 +366,56 @@ async function navigateSuggestions(event:KeyboardEvent){
               </div>
             </div>
             <div class="v1-search-section">
-              <div class="v1-search-section-head">
-                <span class="v1-search-section-title">{{ v1HotTitle }}</span>
+              <div class="v1-search-results-head" :role="query.trim() ? 'status' : undefined" :aria-live="query.trim() ? 'polite' : undefined">
+                <span class="v1-search-section-title">{{ !query.trim() ? v1HotTitle : catalogLoading && !hasCatalogSnapshot ? 'Đang tải sản phẩm…' : catalogError && !hasCatalogSnapshot ? 'Chưa tải được sản phẩm' : hits.length ? `Gợi ý sản phẩm (${hits.length})` : 'Chưa tìm thấy sản phẩm' }}</span>
               </div>
-              <div v-if="v1HotProducts.length" class="v1-hot-chips">
-                <button v-for="item in v1HotProducts" :key="item.id" type="button" class="v1-hot-chip has-thumb" @click="select(item.id)">
-                  <span class="v1-hot-thumb"><ProductArtworkImage :product="item" alt="" :responsive-sizes="COMPACT_PRODUCT_SIZES"/></span>
-                  <span class="v1-hot-label">{{ item.name }}</span>
-                </button>
+              <div v-if="quickResults.length" class="v1-search-results-list">
+                <div v-for="{ product, soldOut, closed, unitId, quantity, canAdd, reason } in quickResults" :key="product.id" class="v1-search-result-row">
+                  <button type="button" class="v1-search-result-main" @click="select(product.id)">
+                    <span class="v1-search-thumb"><CatalogProductArtwork v-if="product.category==='combo'" :product="product" alt="" eager/><ProductArtworkImage v-else :product="product" alt="" :responsive-sizes="COMPACT_PRODUCT_SIZES"/></span>
+                    <span class="v1-search-info">
+                      <strong class="v1-search-name">{{ product.name }}</strong>
+                      <span v-if="product.unit" class="v1-search-unit">{{ product.unit }}</span>
+                      <span class="v1-search-meta">
+                        <b class="v1-search-price">{{ formatMoney(product.price) }}</b>
+                        <span v-if="closed" class="v1-search-badge is-out">{{ closed }}</span>
+                        <span v-else-if="soldOut" class="v1-search-badge is-out">Hết hàng</span>
+                        <span v-else-if="product.oldPrice != null && product.oldPrice > product.price" class="v1-search-badge is-save">Tiết kiệm</span>
+                        <span v-else class="v1-search-badge is-in">Còn hàng</span>
+                      </span>
+                    </span>
+                  </button>
+                  <QuantitySelector v-if="quantity>0" card class="v1-search-quantity"
+                    :model-value="quantity" :min="0" :label="'Số lượng '+product.name+' '+product.unit"
+                    :disabled="browseBlocked || quickAddingId !== null" :increase-disabled="!canAdd" :increase-title="reason"
+                    @mousedown.prevent @step="(delta,event)=>quickAddFromSearch(product.id,unitId,delta,event)"/>
+                  <button v-else
+                    type="button"
+                    class="v1-search-quick-add"
+                    :aria-label="`+ Thêm ${product.name} ${product.unit}${browseForGroup ? ' vào giỏ nhóm' : ''}`"
+                    :title="reason || (browseForGroup ? 'Thêm vào giỏ nhóm' : 'Thêm vào giỏ')"
+                    :aria-busy="quickAddingId === product.id || undefined"
+                    :disabled="!canAdd || quickAddingId !== null"
+                    @mousedown.prevent
+                    @click.stop="quickAddFromSearch(product.id, unitId, 1, $event)"
+                  ><ShoppingCart :size="19" aria-hidden="true"/></button>
+                </div>
               </div>
-              <div v-else class="v1-hot-chips">
+              <div v-else-if="!query.trim()" class="v1-hot-chips">
                 <button v-for="term in v1FallbackHotTerms" :key="term" type="button" class="v1-hot-chip" @click="search(term)">
                   <Flame :size="13" aria-hidden="true"/><span>{{ term }}</span>
                 </button>
               </div>
+              <template v-if="query.trim()">
+                <p v-if="!hits.length && !catalogLoading && !catalogError" class="commerce28-search-note">Thử tên thương hiệu hoặc danh mục như “bim bim”, “mì ly”.</p>
+                <p v-if="catalogError && !hasCatalogSnapshot" class="commerce28-search-note">Mở trang sản phẩm để thử tải lại danh mục.</p>
+                <button v-if="hits.length" type="submit" class="v1-search-all-bar">
+                  <span>Xem tất cả kết quả cho “{{ query.trim() }}”</span>
+                  <ArrowRight :size="15" aria-hidden="true"/>
+                </button>
+              </template>
             </div>
-            <div class="v1-search-section">
+            <div v-if="!query.trim()" class="v1-search-section">
               <div class="v1-search-section-head">
                 <span class="v1-search-section-title">Chọn nhanh kệ hàng</span>
               </div>
@@ -392,48 +431,6 @@ async function navigateSuggestions(event:KeyboardEvent){
               </div>
             </div>
           </div>
-          <template v-else>
-            <div class="v1-search-results-head" role="status" aria-live="polite">
-              <span class="v1-search-section-title">{{ catalogLoading && !hasCatalogSnapshot ? 'Đang tải sản phẩm…' : catalogError && !hasCatalogSnapshot ? 'Chưa tải được sản phẩm' : hits.length ? `Gợi ý sản phẩm (${hits.length})` : 'Chưa tìm thấy sản phẩm' }}</span>
-            </div>
-            <div v-if="quickResults.length" class="v1-search-results-list">
-              <div v-for="{ product, soldOut, closed, unitId, canAdd, reason } in quickResults" :key="product.id" class="v1-search-result-row">
-                <button type="button" class="v1-search-result-main" @click="select(product.id)">
-                  <span class="v1-search-thumb"><CatalogProductArtwork v-if="product.category==='combo'" :product="product" alt="" eager/><ProductArtworkImage v-else :product="product" alt="" :responsive-sizes="COMPACT_PRODUCT_SIZES"/></span>
-                  <span class="v1-search-info">
-                    <strong class="v1-search-name">{{ product.name }}</strong>
-                    <span v-if="product.unit" class="v1-search-unit">{{ product.unit }}</span>
-                    <span class="v1-search-meta">
-                      <b class="v1-search-price">{{ formatMoney(product.price) }}</b>
-                      <span v-if="closed" class="v1-search-badge is-out">{{ closed }}</span>
-                      <span v-else-if="soldOut" class="v1-search-badge is-out">Hết hàng</span>
-                      <span v-else-if="product.oldPrice != null && product.oldPrice > product.price" class="v1-search-badge is-save">Tiết kiệm</span>
-                      <span v-else class="v1-search-badge is-in">Còn hàng</span>
-                    </span>
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  class="v1-search-quick-add"
-                  :class="{ 'is-added': quickAddedId === product.id }"
-                  :aria-label="`${quickAddedId === product.id ? 'Đã thêm' : '+ Thêm'} ${product.name} ${product.unit}${browseForGroup ? ' vào giỏ nhóm' : ''}`"
-                  :title="reason || (browseForGroup ? 'Thêm vào giỏ nhóm' : 'Thêm vào giỏ')"
-                  :aria-busy="quickAddingId === product.id || undefined"
-                  :disabled="!canAdd || quickAddingId !== null"
-                  @mousedown.prevent
-                  @click.stop="quickAddFromSearch(product.id, unitId)"
-                >
-                  {{ quickAddedId === product.id ? 'Đã thêm' : '+ Thêm' }}
-                </button>
-              </div>
-            </div>
-            <p v-if="!hits.length && !catalogLoading && !catalogError" class="commerce28-search-note">Thử tên thương hiệu hoặc danh mục như “bim bim”, “mì ly”.</p>
-            <p v-if="catalogError && !hasCatalogSnapshot" class="commerce28-search-note">Mở trang sản phẩm để thử tải lại danh mục.</p>
-            <button v-if="hits.length" type="submit" class="v1-search-all-bar">
-              <span>Xem tất cả kết quả cho “{{ query.trim() }}”</span>
-              <ArrowRight :size="15" aria-hidden="true"/>
-            </button>
-          </template>
         </template>
         <template v-else>
           <template v-if="!query.trim()">

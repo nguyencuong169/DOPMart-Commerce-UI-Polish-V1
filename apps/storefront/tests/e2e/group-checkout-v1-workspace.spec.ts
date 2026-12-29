@@ -122,9 +122,13 @@ for(const width of [320,390,768,1024,1366,1440,1920]){
      expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
      if(width>=768){expect(a.width).toBeLessThanOrEqual(260);expect(a.width).toBeLessThan(r.width);}
      if(width>=901){const left=(await page.locator('.gs-sections > .gs-desk').boundingBox())!,right=(await summary.boundingBox())!;expect(Math.abs(left.width-right.width)).toBeLessThanOrEqual(1);}
-     if(width===1440) expect(await summary.locator('.gs-v1-review-items').evaluate(el=>el.scrollHeight-el.clientHeight)).toBeLessThanOrEqual(1);
+     if(width===1440){
+       const metrics=await summary.locator('.gs-v1-review-items').evaluate(el=>({h:el.clientHeight,scroll:el.scrollHeight,style:getComputedStyle(el).cssText,max:getComputedStyle(el).maxHeight,overflow:getComputedStyle(el).overflowY,children:Array.from(el.children).map(c=>({h:c.getBoundingClientRect().height,top:c.getBoundingClientRect().top,bottom:c.getBoundingClientRect().bottom,margin:getComputedStyle(c).margin,rows:Array.from(c.querySelectorAll('.gs-line')).map(x=>({height:x.getBoundingClientRect().height,bottom:x.getBoundingClientRect().bottom,scroll:x.scrollHeight,client:x.clientHeight}))}))}));
+       expect(metrics.scroll-metrics.h,JSON.stringify(metrics)).toBeLessThanOrEqual(1);
+     }
      if([390,1440].includes(width))await shot(page,'group-'+stage,width);
    };
+   await expect(page.locator('.gs-review-stage-label')).toContainText('Nhập thông tin nhận hàng');
    await result('delivery');
    await primary.click();
    await expect(page.getByRole('alert').filter({hasText:'Kiểm tra thông tin nhận hàng'})).toBeVisible();
@@ -140,6 +144,9 @@ for(const width of [320,390,768,1024,1366,1440,1920]){
    await page.getByRole('button',{name:'Tự động chọn mã tốt nhất'}).click();
    await primary.click();await expect(page.getByTestId('group-payment-panel')).toBeVisible();
    expect(state.quoteRequests.at(-1).autoVoucher).toBe(true);
+   await expect(page.locator('.gs-reviewed-delivery')).toContainText('Văn phòng DOP');
+   await expect(recipient).toBeHidden();
+   await expect(page.locator('.gs-review-stage-label')).toContainText('Đã kiểm tra tổng tiền');
    await result('payment');
    await page.getByRole('button',{name:'Sửa thông tin nhận hàng / voucher'}).click();
    await expect(primary).toBeVisible();

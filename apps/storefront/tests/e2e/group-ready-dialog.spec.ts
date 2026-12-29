@@ -218,3 +218,22 @@ test('V1 removed member sees invitation preview without losing their valid accou
  await expect(page.getByRole('button',{name:'Tham gia nhóm'})).toBeVisible();
  expect(await page.evaluate(()=>localStorage.getItem('dop_customer_access_token'))).toBe('fixture-ready');
 });
+
+for (const status of ['OPEN','LOCKED']) test('V1 mobile header cancel is visible and requires confirmation '+status,async({page})=>{
+  await page.setViewportSize({width:320,height:844});
+  const state=await roomFixture(page,true,false);state.status=status;
+  await page.goto('/group-order/ready-fixture?ui=v1');
+  const cancel=page.locator('.gs-head').getByRole('button',{name:'Hủy nhóm',exact:true});
+  await expect(cancel).toBeVisible();
+  const box=(await cancel.boundingBox())!;expect(box.height).toBeGreaterThanOrEqual(44);
+  expect(box.y+box.height).toBeLessThanOrEqual(844);
+  await cancel.click();
+  const confirm=page.getByRole('group',{name:'Xác nhận hủy nhóm'});
+  await expect(confirm).toBeFocused();
+  await expect(confirm).toContainText('Giỏ cá nhân giữ nguyên');
+  await confirm.getByRole('button',{name:'Giữ nhóm'}).click();
+  await expect(cancel).toBeFocused();expect(state.mutationCalls).toBe(0);
+  await cancel.click();await confirm.getByRole('button',{name:'Xác nhận hủy nhóm'}).click();
+  await expect(page.getByRole('heading',{name:'Nhóm đã hủy',exact:true})).toBeVisible();
+  expect(state.status).toBe('CANCELLED');expect(state.mutationCalls).toBe(1);
+});
