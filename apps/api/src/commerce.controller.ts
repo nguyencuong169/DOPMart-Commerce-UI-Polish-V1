@@ -1,3 +1,4 @@
+import { applyCartClaim, readCartClaim } from './cart-claim';
 import { applyCartRebuy, readRebuyRequest } from './cart-rebuy';
 import { availableWalletCount, partnerVoucherCatalog, partnerVoucherCards, partnerWalletInclude } from './partner-voucher-catalog';
 import { guestExpiryMinutes } from './guest-expiry-policy';
@@ -5,7 +6,7 @@ import { releaseReservedInventory, restoreOrderComboQuota } from './order-stock-
 import { customerRebuySummary } from './customer-rebuy-summary';
 import { customerOrderPage, customerOrderFilter, customerOrderIds, customerOrderCounts } from './customer-order-page';
 import { guestPendingPolicy, guestPendingAllowed } from './guest-pending-policy';
-import { isGuestCustomer, isGuestEmail, guestIdentity, guestKey, guestLines, guestDelivery, guestReceipt, GUEST_PICKUP_ADDRESS } from './guest-checkout';
+import { isGuestCustomer, isGuestEmail, guestIdentity, guestKey, guestLines, guestDelivery, guestReceipt, guestRecoveryProof, validGuestRecoveryProof, GUEST_CUSTOMER_PREFIX, GUEST_PICKUP_ADDRESS } from './guest-checkout';
 import { createGroupMemberSnapshot, groupAllocationFor, compatibilityGroupItems, type PlannedGroupSelection } from './group-member-allocation';
 import { hasPrepaidVoucherConflict, prepaidOrderAmounts } from './prepaid-domain';
 import { debitPrepaid, preparePrepaid, prepaidReviewRequired, refundPrepaid } from './prepaid-settlement';
@@ -774,6 +775,17 @@ export class CommerceController {
         const code=(error as {code?:string})?.code;
         if(code!=='P2034'&&code!=='P2002')throw error;
         if(i===3)throw new ConflictException({code:'REBUY_BUSY',message:'Giỏ vừa thay đổi. Kiểm tra lại trước khi mua lại.'});
+      }
+    }
+  }
+  @Post("cart/claim") async claimCart(@Headers("authorization") h:string,@Body() b:unknown){
+    const customerId=await this.customer(h),claim=readCartClaim(b);
+    for(let i=0;i<4;i++){
+      try{return await this.db.$transaction(tx=>applyCartClaim(tx,customerId,claim),{isolationLevel:'Serializable'});}
+      catch(error){
+        const code=(error as {code?:string})?.code;
+        if(code!=='P2034'&&code!=='P2002')throw error;
+        if(i===3)throw new ConflictException({code:'CART_CLAIM_BUSY',message:'Giỏ hàng vừa thay đổi. Vui lòng thử lại cùng yêu cầu.'});
       }
     }
   }
@@ -1916,7 +1928,8 @@ export class CommerceController {
     if(b?.code||b?.autoVoucher===true) voucherError("VOUCHER_LOGIN_REQUIRED","Đăng nhập để sử dụng mã ưu đãi.");
     return this.db.$transaction(async tx=>{
       const {plan,totals,items}=await this.guestPlan(tx,b?.lines);
-      return {...totals,items,reviewToken:checkoutReviewToken(key,plan,null,totals)};
+      const recoveryId=guestIdentity(key).id.slice(GUEST_CUSTOMER_PREFIX.length);
+      return {...totals,items,recoveryId,recoveryProof:guestRecoveryProof(recoveryId),reviewToken:checkoutReviewToken(key,plan,null,totals)};
     },{isolationLevel:"RepeatableRead"});
   }
 
@@ -1933,6 +1946,29 @@ export class CommerceController {
     return {...guestReceipt(order),expiresAt:order.status==='pending'&&minutes?new Date(+order.createdAt+minutes*60_000):null};
   }
 
+  // Shared browser recovery uses a digest, not the secret checkout capability.
+  // An explicit abandon only fences an unrecorded attempt; it never cancels an order.
+  @Post("guest/reconcile") async reconcileGuest(@Body() b:any){
+    if(typeof b?.recoveryId!=='string'||! /^[0-9a-f]{64}$/.test(b.recoveryId)||!validGuestRecoveryProof(b.recoveryId,b.recoveryProof))
+      throw new BadRequestException('Mã đối soát không hợp lệ.');
+    const id=GUEST_CUSTOMER_PREFIX+b.recoveryId;
+    const fence={customerId_requestId:{customerId:id,requestId:'guest-attempt-abandoned-v1'}};
+    for(let i=0;i<4;i++){
+      try{return await this.db.$transaction(async tx=>{
+        if(b.abandon===true)await tx.customer.upsert({where:{id},create:{id,email:id+'@dopmart.invalid',name:'Khách đặt nhanh'},update:{}});
+        const order=await tx.order.findFirst({where:{customerId:id},select:{status:true}});
+        if(order)return {outcome:order.status==='cancelled'?'retained':'consumed'};
+        if(await tx.cartRebuy.findUnique({where:fence}))return {outcome:'retained'};
+        if(b.abandon!==true)return {outcome:'pending'};
+        await tx.cartRebuy.create({data:{customerId:id,requestId:'guest-attempt-abandoned-v1',requestHash:'guest-reconcile-abandoned-v1'}});
+        return {outcome:'retained'};
+      },{isolationLevel:'Serializable'});}
+      catch(error){
+        const code=(error as {code?:string})?.code;
+        if((code!=='P2034'&&code!=='P2002')||i===3)throw error;
+      }
+    }
+  }
   @Post("guest/checkout") async guestCheckout(@Body() b:any) {
     const key=guestKey(b?.key);
     // The 256-bit capability is never returned or stored in plaintext. The same key
@@ -1948,6 +1984,10 @@ export class CommerceController {
       return await this.db.$transaction(async tx=>{
         const prior=await tx.order.findUnique({where,select:{id:true,total:true,status:true,address:true}});
         if(prior)return guestReceipt(prior);
+        const identity=await tx.customer.upsert({where:{id:guest.id},create:guest,update:{}});
+        if(identity.email!==guest.email||identity.passwordHash)throw new ConflictException('Không thể tiếp nhận đơn đặt nhanh.');
+        if(await tx.cartRebuy.findUnique({where:{customerId_requestId:{customerId:guest.id,requestId:'guest-attempt-abandoned-v1'}}}))
+          throw new ConflictException({code:'GUEST_RECONCILED',message:'Lần đặt trước đã được đối soát và giữ lại giỏ. Vui lòng kiểm tra giỏ.'});
         const {plan,totals}=await this.guestPlan(tx,b?.lines);
         if(typeof b?.reviewToken!=='string')throw new ConflictException({code:'CHECKOUT_REVIEW_REQUIRED',message:'Vui lòng kiểm tra lại đơn hàng.'});
         assertCheckoutReview(b,totals.total,checkoutReviewToken(key,plan,null,totals));
@@ -1965,8 +2005,6 @@ export class CommerceController {
         const nextUnits=[...plan.deductions.values()].reduce((sum,qty)=>sum+qty,0);
         if(!guestPendingAllowed(guestPendingPolicy(),pendingOrders,pendingUnits,nextUnits))
           throw new HttpException({code:'GUEST_PENDING_LIMIT',message:'Đặt nhanh đang đạt giới hạn tiếp nhận. Bạn có thể đăng nhập hoặc thử lại sau khi DOP xử lý các đơn đang chờ.'},HttpStatus.TOO_MANY_REQUESTS);
-        const identity=await tx.customer.upsert({where:{id:guest.id},create:guest,update:{}});
-        if(identity.email!==guest.email||identity.passwordHash)throw new ConflictException('Không thể tiếp nhận đơn đặt nhanh.');
         const order=await tx.order.create({data:{
           customerId:guest.id,checkoutKey:key,sourceChannel:DOP_APP_ORDER_SOURCE,
           recipient:delivery.recipient,phone:delivery.phone,address:delivery.address,payment:'cod',

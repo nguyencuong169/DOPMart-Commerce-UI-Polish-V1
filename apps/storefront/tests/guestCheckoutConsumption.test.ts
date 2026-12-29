@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { consumeGuestPurchase, restoreGuestPurchase, type GuestAttempt } from '../src/utils/guestCheckout';
+import { consumeGuestPurchase, restoreGuestPurchase, saveSharedGuestCheckout, finishSharedGuestCheckout, readSharedGuestCheckout, type GuestAttempt } from '../src/utils/guestCheckout';
 import { GUEST_CART_KEY, readGuestCart } from '../src/utils/guestCart';
 
-function memoryStorage(){const values=new Map<string,string>();return {getItem:(k:string)=>values.get(k)??null,setItem:(k:string,v:string)=>{values.set(k,v);}};}
+function memoryStorage(){const values=new Map<string,string>();return {getItem:(k:string)=>values.get(k)??null,setItem:(k:string,v:string)=>{values.set(k,v);},removeItem:(k:string)=>values.delete(k)};}
 const attempt:GuestAttempt={key:'a'.repeat(64),lines:[{productId:'a',unitId:'u',quantity:2}],delivery:{method:'pickup'},reviewToken:'review',expectedTotal:24000};
 const basket=[{id:'a:u',productId:'a',unitId:'u',qty:4,stock:9,checked:true},{id:'b',productId:'b',qty:1,stock:9,checked:false}];
 
@@ -37,4 +37,13 @@ describe('guest receipt consumption',()=>{
   expect(consumeGuestPurchase(session,cart,attempt)[0].qty).toBe(2);
   expect(consumeGuestPurchase(session,cart,attempt)[0].qty).toBe(2);
  });
+});
+
+it('shared receipt can be resolved in another tab exactly once without sharing the private key',()=>{
+ const cart=memoryStorage();cart.setItem(GUEST_CART_KEY,JSON.stringify(basket));
+ const id='b'.repeat(64);
+ saveSharedGuestCheckout(cart,{id,proof:'c'.repeat(64),lines:attempt.lines});
+ expect(finishSharedGuestCheckout(cart as unknown as Storage,id,true)[0].qty).toBe(2);
+ expect(readSharedGuestCheckout(cart)).toBeNull();
+ expect(finishSharedGuestCheckout(cart as unknown as Storage,id,true)[0].qty).toBe(2);
 });

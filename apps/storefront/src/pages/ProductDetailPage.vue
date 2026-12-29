@@ -501,7 +501,7 @@ async function addProduct(buy = false) {
     if (seq !== requestId || target.value !== destination) return; // Do not redirect a customer who navigated to another item.
     if (buy) {
       // With an explicit unit, buy only that line, not every pack of the SKU.
-      actions.selectOnlyCartItem(unitId ? `${product.id}:${unitId}` : product.id);
+      if(!(await actions.selectOnlyCartItem(unitId ? `${product.id}:${unitId}` : product.id)))return;
       actions.proceedToCheckout();
     } else confirm();
   } finally {
@@ -523,7 +523,7 @@ async function mobilePurchase(buy = false) {
     if (seq !== requestId || target.value !== destination
       || p.value?.id !== product.id || (selectedUnit.value?.id || "") !== unitId) return;
     if (buy) {
-      actions.selectOnlyCartItem(unitId ? `${product.id}:${unitId}` : product.id);
+      if(!(await actions.selectOnlyCartItem(unitId ? `${product.id}:${unitId}` : product.id)))return;
       actions.proceedToCheckout();
     } else confirm();
   } finally {

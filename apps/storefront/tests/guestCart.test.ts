@@ -4,12 +4,13 @@ const {storage,fakeStorage,session}=vi.hoisted(()=>{
   const storage=new Map<string,string>();
   const fakeStorage={getItem:(key:string)=>storage.get(key)??null,setItem:(key:string,value:string)=>{storage.set(key,value);},removeItem:(key:string)=>{storage.delete(key);}};
   vi.stubGlobal('localStorage',fakeStorage);
+  vi.stubGlobal('navigator',{onLine:true,locks:{request:async(_name:string,callback:()=>unknown)=>callback()}});
   const session=new Map<string,string>();
   vi.stubGlobal('sessionStorage',{getItem:(key:string)=>session.get(key)??null,setItem:(key:string,value:string)=>session.set(key,value),removeItem:(key:string)=>session.delete(key)});
   return {storage,fakeStorage,session};
 });
 const server=vi.hoisted(()=>({request:vi.fn(),push:vi.fn()}));
-vi.mock('../src/services/customer',async()=>{const {ref}=await import('vue');return {remote:true,connected:ref(false),sessionReady:ref(true),busy:ref(false),checkoutOwner:ref('qa-owner'),sessionRevision:()=>1,request:server.request};});
+vi.mock('../src/services/customer',async()=>{const {ref}=await import('vue');return {remote:true,connected:ref(false),sessionReady:ref(true),busy:ref(false),checkoutOwner:ref('qa-owner'),sessionRevision:()=>1,matchesStoredSession:()=>true,request:server.request};});
 vi.mock('../src/router',async()=>{const {ref}=await import('vue');return {router:{currentRoute:ref({name:'storefront',query:{}}),push:server.push}};});
 import { actions, claimGuestCart } from '../src/runtime/storefront';
 import { commerce, checkoutState } from '../src/stores/commerce';
@@ -61,7 +62,7 @@ describe('guest shopping and product navigation',()=>{
     connected.value=true;
     let quantity=1;
     server.request.mockImplementation(async(path:string,method?:string,body?:{quantity:number})=>{
-      if(method==='PUT'){quantity=body!.quantity;return {};}
+      if(method==='POST'){const added=body!.quantity;quantity+=added;return {added,replayed:false};}
       return [{productId:id,quantity}];
     });
     expect(await claimGuestCart()).toBe(true);
@@ -71,30 +72,35 @@ describe('guest shopping and product navigation',()=>{
   });
   it('requires review if a guest checkout merges into an existing account cart',async()=>{
     const id=products[0].id;await actions.addToCart(id);connected.value=true;let quantity=1;
-    server.request.mockImplementation(async(_path:string,method?:string,body?:{quantity:number})=>{if(method==='PUT'){quantity=body!.quantity;return {};}return [{productId:id,quantity}];});
+    server.request.mockImplementation(async(_path:string,method?:string,body?:{quantity:number})=>{if(method==='POST'){const added=body!.quantity;quantity+=added;return {added,replayed:false};}return [{productId:id,quantity}];});
     expect(await claimGuestCart(true)).toBe(false);expect(commerce.cart[0].qty).toBe(2);
   });
   it('preserves the unchecked guest selection on login',async()=>{
-    const id=products[0].id;await actions.addToCart(id);actions.toggleCartItemCheck(id);
+    const id=products[0].id;await actions.addToCart(id);await actions.toggleCartItemCheck(id);
     connected.value=true;let quantity=0;
-    server.request.mockImplementation(async(_path:string,method?:string,body?:{quantity:number})=>{if(method==='PUT'){quantity=body!.quantity;return {};}return quantity?[{productId:id,quantity}]:[];});
+    server.request.mockImplementation(async(_path:string,method?:string,body?:{quantity:number})=>{if(method==='POST'){const added=body!.quantity;quantity+=added;return {added,replayed:false};}return quantity?[{productId:id,quantity}]:[];});
     expect(await claimGuestCart()).toBe(true);expect(commerce.cart[0].checked).toBe(false);
   });
   it('preserves an unchecked new guest line when the transfer commits, its response/read fail, and the cart is reopened',async()=>{
     const id=products[0].id;
-    await actions.addToCart(id);actions.toggleCartItemCheck(id);connected.value=true;
-    let quantity=0,unavailable=false,writes=0;
-    server.request.mockImplementation(async(_path:string,method?:string,body?:{quantity:number})=>{
-      if(method==='PUT'){quantity=body!.quantity;writes++;unavailable=true;throw Error('response lost');}
+    await actions.addToCart(id);await actions.toggleCartItemCheck(id);connected.value=true;
+    let quantity=0,unavailable=false,writes=0;const keys:string[]=[];
+    server.request.mockImplementation(async(_path:string,method?:string,body?:{quantity:number;requestId:string})=>{
+      if(method==='POST'){
+        keys.push(body!.requestId);
+        if(!writes){quantity+=body!.quantity;writes++;unavailable=true;}
+        if(unavailable)throw Error('response lost');
+        return {added:body!.quantity,replayed:true};
+      }
       if(unavailable)throw Error('read unavailable');
       return quantity?[{productId:id,quantity}]:[];
     });
     await expect(claimGuestCart()).rejects.toThrow();
     expect(quantity).toBe(1);expect(readGuestCart(fakeStorage)[0].checked).toBe(false);
-    // The persisted attempt is in this tab, but a reopened cart loses its in-memory selection.
+    // The persisted request is browser-shared; reopening the cart replays its exact key.
     commerce.cart=[];unavailable=false;
     await expect(claimGuestCart(false,true)).resolves.toBe(true);
-    expect(writes).toBe(1);expect(readGuestCart(fakeStorage)).toEqual([]);
+    expect(writes).toBe(1);expect(new Set(keys).size).toBe(1);expect(readGuestCart(fakeStorage)).toEqual([]);
     expect(commerce.cart[0].qty).toBe(1);expect(commerce.cart[0].checked).toBe(false);
   });
   it('allows a guest to continue to checkout',async()=>{

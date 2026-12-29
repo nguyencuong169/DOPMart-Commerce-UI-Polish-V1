@@ -4,7 +4,7 @@ import { withTimeoutSignal } from '../../../request-timeout';
 export type GuestLine = {productId:string;unitId:string;quantity:number};
 export type GuestDisplayLine = GuestLine & {name:string;unitName?:string;unitPrice:number;partner?:boolean;image?:string;imagePath?:string|null};
 export type GuestDelivery = {method:'pickup'} | {method:'delivery';name:string;phone:string;floor:'14'|'20';note:string};
-export type GuestQuote = {subtotal:number;shippingFee:number;total:number;reviewToken:string;items:GuestDisplayLine[]};
+export type GuestQuote = {subtotal:number;shippingFee:number;total:number;reviewToken:string;items:GuestDisplayLine[];recoveryId?:string;recoveryProof?:string};
 export type GuestReceipt = {id:string;total:number;status:string;method:'pickup'|'delivery';expiresAt?:string|null;statusKey?:string};
 export type GuestAttempt = {key:string;lines:GuestLine[];delivery:GuestDelivery;reviewToken:string;expectedTotal:number};
 const isMoney=(value:unknown): value is number => typeof value==='number' && Number.isSafeInteger(value) && value>=0;
@@ -106,7 +106,7 @@ export function restoreGuestPurchase(storage:Pick<Storage,'getItem'>,cart:Pick<S
   verifyGuestCartWrite(cart,before);
   return before;
 }
-export async function guestRequest<T>(base:string,path:'quote'|'checkout'|'status',body:unknown):Promise<T>{
+export async function guestRequest<T>(base:string,path:'quote'|'checkout'|'status'|'reconcile',body:unknown):Promise<T>{
   const deadline=withTimeoutSignal(undefined,30000);
   try{
     const response=await fetch(base.replace(/\/$/,'')+'/commerce/guest/'+path,{
@@ -117,4 +117,32 @@ export async function guestRequest<T>(base:string,path:'quote'|'checkout'|'statu
     if(!json)throw new Error('Chưa nhận được phản hồi.');
     return json as T;
   }finally{deadline.cleanup();}
+}
+
+// Only a signed, outcome-only recovery proof and product quantities are shared.
+// The actual order capability, delivery details and full payload stay in the tab.
+export const sharedGuestCheckoutKey='dop_guest_checkout_fence_v1';
+export const sharedGuestTabKey='dop_guest_checkout_fence_tab_v1';
+export type SharedGuestCheckout={id:string;proof?:string;lines:GuestLine[]};
+export function readSharedGuestCheckout(storage:Pick<Storage,'getItem'>):SharedGuestCheckout|null{
+  try{
+    const f=JSON.parse(storage.getItem(sharedGuestCheckoutKey)??'null');
+    return f&&typeof f.id==='string'&&/^[0-9a-f]{64}$/.test(f.id)&&Array.isArray(f.lines)&&f.lines.length&&
+      f.lines.every((l:GuestLine)=>typeof l.productId==='string'&&typeof l.unitId==='string'&&Number.isInteger(l.quantity)&&l.quantity>0)?f:null;
+  }catch{return null;}
+}
+export function saveSharedGuestCheckout(storage:Pick<Storage,'getItem'|'setItem'>,fence:SharedGuestCheckout){
+  storage.setItem(sharedGuestCheckoutKey,JSON.stringify(fence));
+  if(readSharedGuestCheckout(storage)?.id!==fence.id)throw Error('Chưa lưu được phiên đặt hàng.');
+}
+/** Caller holds the browser basket lock. A missing/replaced fence means another tab
+ * already resolved it; never subtract again. Retain the marker on storage failure. */
+export function finishSharedGuestCheckout(storage:Storage,id:string,consumed:boolean):CartItem[]{
+  const fence=readSharedGuestCheckout(storage);
+  if(!fence||fence.id!==id)return readGuestCart(storage);
+  const attempt:GuestAttempt={key:id,lines:fence.lines,delivery:{method:'pickup'},reviewToken:'',expectedTotal:0};
+  const rows=consumed?consumeGuestPurchase(storage,storage,attempt):restoreGuestPurchase(storage,storage,attempt);
+  storage.removeItem(sharedGuestCheckoutKey);
+  storage.removeItem(guestConsumptionKey);
+  return rows;
 }

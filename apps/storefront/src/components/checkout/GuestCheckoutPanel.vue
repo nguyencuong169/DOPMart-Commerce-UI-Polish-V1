@@ -4,16 +4,18 @@ import { Check, MapPin, ShoppingBag, X } from '@lucide/vue';
 import { formatMoney } from '../../utils/formatMoney';
 import CatalogProductArtwork from '../common/CatalogProductArtwork.vue';
 import type { CartItem } from '../../types';
-import { guestRequest, newGuestKey, pendingGuestKey, guestReceiptKey, plainGuestLines, readGuestAttempt, readGuestReceipt, isGuestQuote, isGuestReceipt, consumeGuestPurchase, restoreGuestPurchase, guestConsumptionKey, saveGuestHandoff,
+import { CUSTOMER_ACCESS_TOKEN_KEY } from '../../utils/customerSession';
+import { withGuestBasketLock, readGuestClaim, readGuestCart, guestCartFingerprint } from '../../utils/guestCart';
+import { guestRequest, newGuestKey, pendingGuestKey, guestReceiptKey, plainGuestLines, readGuestAttempt, readGuestReceipt, isGuestQuote, isGuestReceipt, consumeGuestPurchase, restoreGuestPurchase, guestConsumptionKey, saveGuestHandoff, readSharedGuestCheckout, saveSharedGuestCheckout, finishSharedGuestCheckout, sharedGuestTabKey,
   type GuestDisplayLine, type GuestAttempt, type GuestQuote, type GuestReceipt, type GuestHandoff } from '../../utils/guestCheckout';
 const v1Artwork = __STOREFRONT_DESIGN__ === 'v1';
-const props=defineProps<{rows:GuestDisplayLine[];apiBase:string;ready:boolean;v1Rail?:boolean;syncCart?:()=>boolean;signedIn?:boolean;handoff?:GuestHandoff|null;remainingCount?:number;transferring?:boolean;transferError?:string}>();
-const emit=defineEmits<{login:[];back:[];browse:[];purchased:[remaining:CartItem[]];restored:[rows:CartItem[]];reviewed:[message:string];transfer:[]}>();
+const props=defineProps<{rows:GuestDisplayLine[];apiBase:string;ready:boolean;v1Rail?:boolean;syncCart?:()=>boolean;signedIn?:boolean;handoff?:GuestHandoff|null;remainingCount?:number;transferring?:boolean;transferError?:string;foreignPending?:boolean;canAbandon?:boolean;claimLogin?:boolean;pendingClaim?:boolean}>();
+const emit=defineEmits<{login:[];back:[];browse:[];purchased:[remaining:CartItem[]];restored:[rows:CartItem[]];reviewed:[message:string];transfer:[];reconcile:[abandon:boolean]}>();
 const attempt=ref<GuestAttempt|null>(readGuestAttempt(sessionStorage));
 const key=ref(attempt.value?.key??newGuestKey());
 const method=ref<'pickup'|'delivery'>('pickup');
 const name=ref(''), phone=ref(''), floor=ref<'14'|'20'|''>(''), note=ref('');
-const quote=ref<GuestQuote|null>(null), receipt=ref<GuestReceipt|null>(attempt.value?null:readGuestReceipt(sessionStorage));
+const quote=ref<GuestQuote|null>(null), receipt=ref<GuestReceipt|null>(attempt.value||props.foreignPending?null:readGuestReceipt(sessionStorage));
 const quoteBusy=ref(false), sending=ref(false), error=ref(''), quoteError=ref('');
 const statusBusy=ref(false),statusError=ref('');
 const rows= computed(()=>props.rows);
@@ -90,10 +92,12 @@ async function reviewAgain(sent:GuestAttempt,nextKey:string,message:string){
   if(sent.delivery.method==='delivery'){
     method.value='delivery';name.value=sent.delivery.name;phone.value=sent.delivery.phone;floor.value=sent.delivery.floor;note.value=sent.delivery.note;
   }
-  const restored=restoreGuestPurchase(sessionStorage,localStorage,sent);
+  const sharedId=props.v1Rail?sessionStorage.getItem(sharedGuestTabKey):null;
+  const restored=sharedId?await withGuestBasketLock(()=>finishSharedGuestCheckout(localStorage,sharedId,false)):restoreGuestPurchase(sessionStorage,localStorage,sent);
   emit('restored',restored);
   if(props.signedIn)saveGuestHandoff(sessionStorage,{kind:'review',message});
   sessionStorage.removeItem(pendingGuestKey);
+  sessionStorage.removeItem(sharedGuestTabKey);
   sessionStorage.removeItem(guestConsumptionKey);
   attempt.value=null;
   key.value=nextKey;
@@ -102,8 +106,11 @@ async function reviewAgain(sent:GuestAttempt,nextKey:string,message:string){
   await refresh();
 }
 async function submit(){
-  if(sending.value||receipt.value)return;
+  if(sending.value||receipt.value||props.foreignPending)return;
   if(!attempt.value){
+    if(!props.v1Rail&&(readSharedGuestCheckout(localStorage)||readGuestClaim(localStorage))){
+      error.value='Giỏ khách đang chờ đối soát ở V1. Kiểm tra trước khi đặt đơn mới.';return;
+    }
     if(props.signedIn||props.handoff||!quote.value||!valid.value||partner.value||quoteBusy.value)return;
     if(props.syncCart?.()){
       error.value='Giỏ hàng đã thay đổi. Kiểm tra lại các món trước khi đặt hàng.';
@@ -114,10 +121,26 @@ async function submit(){
       delivery:method.value==='pickup'?{method:'pickup'}:{method:'delivery',name:name.value.trim(),phone:phone.value.trim(),floor:floor.value as '14'|'20',note:note.value.trim()},
       reviewToken:quote.value.reviewToken,expectedTotal:quote.value.total,
     };
-    // Keep the exact submitted request only in the current tab until a definitive result.
-    // Stored before the request so refreshing after a lost response cannot duplicate an order.
-    try{sessionStorage.setItem(pendingGuestKey,JSON.stringify(attempt.value));}catch{
-      attempt.value=null;error.value='Trình duyệt không lưu được phiên đặt hàng. Hãy bật lưu trữ phiên hoặc đăng nhập.';return;
+    // Persist exact request privately. The shared marker contains only the
+    // server's outcome-only proof and lines, never delivery or the secret key.
+    const captured=attempt.value, verified=quote.value;
+    sending.value=true;
+    try{
+      if(props.v1Rail){
+        const before=guestCartFingerprint(readGuestCart(localStorage));
+        await withGuestBasketLock(()=>{
+          if(readSharedGuestCheckout(localStorage)||readGuestClaim(localStorage)||props.signedIn||localStorage.getItem(CUSTOMER_ACCESS_TOKEN_KEY)||
+              guestCartFingerprint(readGuestCart(localStorage))!==before||props.syncCart?.())
+            throw Error('Giỏ khách đang thay đổi hoặc có đơn chờ xác nhận. Kiểm tra lại.');
+          const id=verified.recoveryId??newGuestKey();
+          sessionStorage.setItem(pendingGuestKey,JSON.stringify(captured));
+          sessionStorage.setItem(sharedGuestTabKey,id);
+          saveSharedGuestCheckout(localStorage,{id,proof:verified.recoveryProof,lines:captured.lines});
+        });
+      }else sessionStorage.setItem(pendingGuestKey,JSON.stringify(captured));
+    }catch(e){
+      sessionStorage.removeItem(pendingGuestKey);sessionStorage.removeItem(sharedGuestTabKey);
+      attempt.value=null;sending.value=false;error.value=e instanceof Error?e.message:'Trình duyệt không lưu được phiên đặt hàng.';return;
     }
   }
   const sent=attempt.value;
@@ -136,11 +159,13 @@ async function submit(){
     // Record and verify consumption before releasing the pending capability.
     // If storage fails, re-entering uses the same key and the saved consumption
     // marker; no login or transfer may use the still-unresolved guest basket.
-    const remaining=consumeGuestPurchase(sessionStorage,localStorage,sent);
+    const sharedId=props.v1Rail?sessionStorage.getItem(sharedGuestTabKey):null;
+    const remaining=sharedId?await withGuestBasketLock(()=>finishSharedGuestCheckout(localStorage,sharedId,true)):consumeGuestPurchase(sessionStorage,localStorage,sent);
     const stored={...order,statusKey:sent.key};
     sessionStorage.setItem(guestReceiptKey,JSON.stringify(stored));
     if(props.signedIn)saveGuestHandoff(sessionStorage,{kind:'receipt'});
     sessionStorage.removeItem(pendingGuestKey);
+    sessionStorage.removeItem(sharedGuestTabKey);
     sessionStorage.removeItem(guestConsumptionKey);
     attempt.value=null;receipt.value=stored;
     void refreshStatus();
@@ -150,8 +175,22 @@ async function submit(){
     const status=(e as {status?:number})?.status;
     if(status===400||status===409||(status===429&&(e as {code?:string}).code==='GUEST_PENDING_LIMIT')){
       // Known rejection: retain key and contact values; require a fresh server quote.
-      try{await reviewAgain(sent,sent.key,(e instanceof Error?e.message:'Đơn chưa được tạo.')+' Vui lòng kiểm tra lại.');}
-      catch{error.value='Chưa lưu được trạng thái đơn. Hãy kiểm tra lại, không chuyển giỏ khi chưa xác nhận.';}
+      try{
+        let nextKey=(e as {code?:string}).code==='GUEST_RECONCILED'?newGuestKey():sent.key;
+        const sharedId=props.v1Rail?sessionStorage.getItem(sharedGuestTabKey):null;
+        const fence=sharedId?readSharedGuestCheckout(localStorage):null;
+        if(fence?.id===sharedId&&fence?.proof&&nextKey===sent.key){
+          // A business rejection can race another replay of the same key.
+          // Fence it before clearing the shared marker or letting the user place again.
+          const result=await guestRequest<{outcome:string}>(props.apiBase,'reconcile',{recoveryId:fence.id,recoveryProof:fence.proof,abandon:true});
+          if(result.outcome!=='retained'){
+            error.value='Chưa xác nhận được kết quả. Nhấn kiểm tra lại để nhận đúng đơn nếu đã ghi nhận.';
+            return;
+          }
+          nextKey=newGuestKey();
+        }
+        await reviewAgain(sent,nextKey,(e instanceof Error?e.message:'Đơn chưa được tạo.')+' Vui lòng kiểm tra lại.');
+      }catch{error.value='Chưa lưu được trạng thái đơn. Hãy kiểm tra lại, không chuyển giỏ khi chưa xác nhận.';}
     }else error.value='Chưa xác nhận được kết quả. Nhấn kiểm tra lại để tiếp tục đúng đơn này, không đặt trùng.';
   }finally{sending.value=false;}
 }
@@ -169,14 +208,14 @@ async function copyCode(){
   }
 }
 function leaveReceipt(destination:'back'|'browse'){
-  if(!props.signedIn||!props.handoff||!props.remainingCount)sessionStorage.removeItem(guestReceiptKey);
+  if(!props.signedIn||!props.handoff||(!props.remainingCount&&!props.pendingClaim))sessionStorage.removeItem(guestReceiptKey);
   receipt.value=null;
   if(destination==='back')emit('back');else emit('browse');
 }
 
 </script>
 <template>
-  <section v-if="receipt" class="guest-checkout-success" aria-live="polite">
+  <section v-if="receipt && !foreignPending" class="guest-checkout-success" aria-live="polite">
     <span class="guest-success-mark" aria-hidden="true">
       <X v-if="receipt.status==='cancelled'" :size="24" aria-hidden="true" />
       <Check v-else :size="24" aria-hidden="true" />
@@ -198,8 +237,8 @@ function leaveReceipt(destination:'back'|'browse'){
     <template v-if="signedIn && handoff">
       <p v-if="remainingCount">Món đã đặt đã được bỏ khỏi giỏ khách. Chỉ chuyển các món còn lại khi bạn chọn.</p>
       <p v-if="transferError" role="alert" class="guest-error">{{transferError}}</p>
-      <button v-if="remainingCount" type="button" class="guest-primary" :disabled="transferring" @click="emit('transfer')">{{transferring?'Đang chuyển…':'Chuyển món còn lại vào giỏ'}}</button>
-      <button type="button" :class="remainingCount?'guest-secondary':'guest-primary'" :disabled="transferring" @click="leaveReceipt('back')">{{remainingCount?'Giữ món ở giỏ khách':'Về giỏ hàng'}}</button>
+      <button v-if="remainingCount || pendingClaim" type="button" class="guest-primary" :disabled="transferring" @click="emit('transfer')">{{transferring?'Đang chuyển…':'Chuyển món còn lại vào giỏ'}}</button>
+      <button type="button" :class="remainingCount || pendingClaim?'guest-secondary':'guest-primary'" :disabled="transferring" @click="leaveReceipt('back')">{{remainingCount || pendingClaim?'Giữ món ở giỏ khách':'Về giỏ hàng'}}</button>
     </template>
     <template v-else>
       <button type="button" class="guest-primary" @click="leaveReceipt('browse')">Tiếp tục mua sắm</button>
@@ -218,8 +257,11 @@ function leaveReceipt(destination:'back'|'browse'){
     <p role="alert" class="guest-error">{{handoff.message}}</p>
     <p>Giỏ khách vẫn được giữ. Kiểm tra số lượng trong giỏ trước khi đặt đơn mới.</p>
     <p v-if="transferError" class="guest-error" role="status">{{transferError}}</p>
-    <button v-if="signedIn && remainingCount" type="button" class="guest-primary" :disabled="transferring" @click="emit('transfer')">{{transferring?'Đang chuyển…':'Chuyển món còn lại vào giỏ'}}</button>
-    <button type="button" :class="signedIn && remainingCount?'guest-secondary':'guest-primary'" :disabled="transferring" @click="emit('back')">{{signedIn && remainingCount?'Giữ món ở giỏ khách':'Về giỏ hàng'}}</button>
+    <button v-if="claimLogin" type="button" class="guest-primary" @click="emit('login')">Đăng nhập để đối soát giỏ</button>
+    <button v-if="foreignPending" type="button" class="guest-primary" :disabled="transferring" @click="emit('reconcile',false)">{{transferring?'Đang kiểm tra…':'Đối soát đơn khách'}}</button>
+    <button v-if="foreignPending && canAbandon" type="button" class="guest-secondary" :disabled="transferring" @click="emit('reconcile',true)">Hủy lần đặt chưa ghi nhận và giữ giỏ</button>
+    <button v-else-if="!foreignPending && signedIn && (remainingCount || pendingClaim)" type="button" class="guest-primary" :disabled="transferring" @click="emit('transfer')">{{transferring?'Đang chuyển…':'Chuyển món còn lại vào giỏ'}}</button>
+    <button type="button" :class="signedIn && (remainingCount || pendingClaim)?'guest-secondary':'guest-primary'" :disabled="transferring" @click="emit('back')">{{signedIn && (remainingCount || pendingClaim)?'Giữ món ở giỏ khách':'Về giỏ hàng'}}</button>
   </section>
   <div v-else-if="!ready" class="guest-checkout-success" role="status">Đang tải giỏ hàng…</div>
   <section v-else-if="!rows.length" class="guest-checkout-success">

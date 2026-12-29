@@ -439,6 +439,7 @@ test('trust proxy defaults off and only accepts explicit valid addresses or CIDR
 test('guest receipt polling cannot consume checkout or login quota', async () => {
  const {ApiRatePolicy,apiBudgetName}=await import('../src/rate-limit.ts');
  assert.equal(apiBudgetName('POST','/API/commerce/guest/status'),'guestStatus');
+ assert.equal(apiBudgetName('POST','/API/commerce/guest/reconcile'),'guestCheckout');
  const policy=new ApiRatePolicy({API_RATE_GUEST_STATUS_IP:'2',API_RATE_GUEST_STATUS_GLOBAL:'4'});
  assert.ok(policy.take('POST','/api/commerce/guest/status','office',0));
  assert.ok(policy.take('POST','/api/commerce/guest/status','office',0));

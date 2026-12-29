@@ -371,7 +371,7 @@ export class UserRateLimiter {
 const LOGIN = /^\/api\/(?:auth|customer)\/login\/?$/i;
 const REGISTER = /^\/api\/customer\/register\/?$/i;
 const REFRESH = /^\/api\/auth\/refresh\/?$/i;
-const GUEST_CHECKOUT = /^\/api\/commerce\/guest\/checkout\/?$/i;
+const GUEST_CHECKOUT = /^\/api\/commerce\/guest\/(?:checkout|reconcile)\/?$/i;
 const GUEST_STATUS = /^\/api\/commerce\/guest\/status\/?$/i;
 const CHECKOUT = /^\/api\/commerce\/(checkout|quote|guest\/(checkout|quote)|group-orders\/[^/]+\/(checkout|quote)|prepaid\/(purchases|claim|claim-preview))\/?$/i;
 const UPLOAD = /^\/api\/(commerce\/classifieds\/[^/]+\/images|seller\/(?:logo|products\/(?:import\/(?:preview|commit)|[^/]+\/image))|admin\/(products\/import-row|(products|categories)\/[^/]+\/images))\/?$/i;

@@ -104,3 +104,5 @@ run_integration group-stale-stock
 export DOP_SECURITY_FIXTURE=1 DOP_SECURITY_API="$DOP_PREPAID_API"
 run_integration customer-rebuy-summary
 run_integration cart-rebuy
+
+run_integration cart-claim

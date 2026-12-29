@@ -16,8 +16,8 @@ import * as customer from '../services/customer';
 import { router } from '../router';
 import type { CartItem, Product } from '../types';
 import { computed, ref, watch, onMounted, onUnmounted } from 'vue';
-import { readGuestCart, writeGuestCart, stockLimit, mergeQuantity, GUEST_CART_KEY, GUEST_TRANSFER_KEY, readGuestTransfer, subtractGuestQuantity, guestCartFingerprint, verifyGuestCartWrite, type GuestTransfer } from '../utils/guestCart';
-import { readGuestAttempt, readGuestHandoff, saveGuestHandoff } from '../utils/guestCheckout';
+import { readGuestCart, writeGuestCart, stockLimit, mergeQuantity, GUEST_CART_KEY, GUEST_TRANSFER_KEY, readGuestTransfer, subtractGuestQuantity, guestCartFingerprint, verifyGuestCartWrite, type GuestTransfer, withGuestBasketLock, readGuestClaim, saveGuestClaim, GUEST_CLAIM_KEY, guestRequestId, type GuestClaim } from '../utils/guestCart';
+import { readGuestAttempt, readGuestHandoff, saveGuestHandoff, readSharedGuestCheckout, sharedGuestCheckoutKey } from '../utils/guestCheckout';
 
 const v2 = typeof __STOREFRONT_DESIGN__ !== 'undefined' && __STOREFRONT_DESIGN__ !== 'v1';
 export const usesLiveGuestStock = () => !v2 && customer.remote && !customer.connected.value;
@@ -107,7 +107,7 @@ function resetCartRead() {
 }
 let navigationHandler: ((view:string,tab?:string,productId?:string)=>void)|undefined;
 function persist(){
-  if(!customer.connected.value)writeGuestCart(localStorage,commerce.cart);
+  if(!customer.connected.value&&!writeGuestCart(localStorage,commerce.cart)&&!v2)throw Error('Chưa lưu được giỏ khách.');
 }
 function showToast(message:string,tone:FeedbackTone='info',action:FeedbackAction|null=null){
   notify(message,tone,action);
@@ -204,7 +204,23 @@ async function remoteMutation(id:string,qty:number,absolute=false,unitId=''){
     return true;
   }catch(e){showToast(cartErrorMessage(e),'error');return false;}finally{customer.busy.value=false;}
 }
+function legacyGuestBlocked(){
+  if(!v2||customer.connected.value||(!readGuestClaim(localStorage)&&!readSharedGuestCheckout(localStorage)))return false;
+  showToast('Giỏ khách đang chờ đối soát ở V1. Kiểm tra lại trước khi thay đổi.','info','cart');return true;
+}
+async function guestEdit<T>(work:()=>T,failed:Awaited<T>):Promise<Awaited<T>>{
+  try{return await withGuestBasketLock(()=>{
+    if(customer.connected.value||localStorage.getItem(CUSTOMER_ACCESS_TOKEN_KEY))throw Error('Phiên đã thay đổi. Tải lại trang.');
+    if(readGuestClaim(localStorage)||readSharedGuestCheckout(localStorage))throw Error('Giỏ khách đang chờ xác nhận. Kiểm tra lại trước khi thay đổi.');
+    refreshGuestCart();return work();
+  });}catch(e){refreshGuestCart();showToast(e instanceof Error?e.message:'Chưa đồng bộ được giỏ khách.','info','cart');return failed;}
+}
 async function addToCart(id:string,qty=1,unitId=''){
+  if(legacyGuestBlocked())return false;
+  if(usesLiveGuestStock())return guestEdit(()=>addToCartInner(id,qty,unitId),false);
+  return addToCartInner(id,qty,unitId);
+}
+async function addToCartInner(id:string,qty=1,unitId=''){
   const p=product(id);
   if(!p){showToast('Chưa tìm thấy sản phẩm. Vui lòng thử lại.','error');return false;}
   const unit=unitId ? p.units?.find(u=>u.id===unitId) : (p.units?.find(u=>u.isDefault) || p.units?.[0]);
@@ -262,6 +278,11 @@ async function addToCart(id:string,qty=1,unitId=''){
   showToast('Đã thêm '+(qty>1?qty+' × ':'')+p.name+unitSuffix+' vào giỏ','success','cart');return true;
 }
 async function changeCart(lineKey:string,delta:number){
+  if(legacyGuestBlocked())return;
+  if(usesLiveGuestStock())return guestEdit(()=>changeCartInner(lineKey,delta),undefined);
+  return changeCartInner(lineKey,delta);
+}
+async function changeCartInner(lineKey:string,delta:number){
   if(refreshGuestCart()){
     showToast('Giỏ hàng đã thay đổi. Kiểm tra lại số lượng trước khi cập nhật.');
     return;
@@ -289,6 +310,11 @@ async function changeCart(lineKey:string,delta:number){
   persist();
 }
 async function removeCartItem(lineKey:string){
+  if(legacyGuestBlocked())return;
+  if(usesLiveGuestStock())return guestEdit(()=>removeCartItemInner(lineKey),undefined);
+  return removeCartItemInner(lineKey);
+}
+async function removeCartItemInner(lineKey:string){
   const item=commerce.cart.find(i=>i.id===lineKey);
   const prodId = item?.productId || lineKey.split(':')[0];
   const unitId = item?.unitId || '';
@@ -360,11 +386,17 @@ function scrollToSection(id:string){
   section?.scrollIntoView({behavior,block:'start'});
 }
 async function openStorefrontSection(id='top'){if(router.currentRoute.value.name!=='storefront')await router.push({name:'storefront'});requestAnimationFrame(()=>scrollToSection(id));}
-function selectOnlyCartItem(id:string){commerce.cart.forEach(i=>i.checked=i.id===id||i.productId===id);persist();}
-function toggleCartItemCheck(id:string){const item=commerce.cart.find(i=>i.id===id);if(item)item.checked=!item.checked;persist();}
-function toggleAllCartChecks(){const all=commerce.cart.every(i=>i.checked);commerce.cart.forEach(i=>i.checked=!all);persist();}
+async function editChecks(work:()=>void){
+  if(legacyGuestBlocked())return false;
+  if(usesLiveGuestStock())return guestEdit(()=>{work();persist();return true;},false);
+  work();persist();return true;
+}
+function selectOnlyCartItem(id:string){return editChecks(()=>{commerce.cart.forEach(i=>i.checked=i.id===id||i.productId===id);});}
+function toggleCartItemCheck(id:string){return editChecks(()=>{const item=commerce.cart.find(i=>i.id===id);if(item)item.checked=!item.checked;});}
+function toggleAllCartChecks(){return editChecks(()=>{const all=commerce.cart.every(i=>i.checked);commerce.cart.forEach(i=>i.checked=!all);});}
 function totals(){return calculateCartTotals(commerce.cart,products,checkoutState.coupon,usesLiveGuestStock());}
 function proceedToCheckout(){
+  if(legacyGuestBlocked())return;
   if(personalCartStatus.value!=='ready')return;
   if(refreshGuestCart()){
     showToast('Giỏ hàng đã thay đổi. Kiểm tra lại các món trước khi thanh toán.');
@@ -469,7 +501,102 @@ export async function reloadRemoteCart(){
 }
 // A pending guest checkout owns its original lines until the user resolves it.
 // The same authenticated account must own every read/write/consumption in a transfer.
-export async function claimGuestCart(reviewExistingCart=false,explicitHandoff=false){
+export async function claimGuestCart(reviewExistingCart=false,explicitHandoff=false):Promise<boolean>{
+  if(v2||readGuestTransfer(sessionStorage)){
+    if(readSharedGuestCheckout(localStorage)||readGuestClaim(localStorage)){
+      showToast('Giỏ khách đang chờ đối soát ở V1. Kiểm tra lại trước khi chuyển.','info','cart');return false;
+    }
+    return claimGuestCartLegacy(reviewExistingCart,explicitHandoff);
+  }
+  const session=customer.sessionRevision();
+  const current=()=>customer.connected.value&&customer.sessionRevision()===session&&customer.matchesStoredSession();
+  await reloadRemoteCart();
+  if(!current())return false;
+  if(readGuestAttempt(sessionStorage)||readSharedGuestCheckout(localStorage)||(!explicitHandoff&&readGuestHandoff(sessionStorage)))return false;
+  if(!readGuestCart(localStorage).length&&!readGuestClaim(localStorage))return true;
+  if(!customer.checkoutOwner.value)await customer.refreshProfile();
+  const owner=customer.checkoutOwner.value;
+  const owns=()=>current()&&owner&&customer.checkoutOwner.value===owner;
+  if(!owns())throw Error('Chưa xác nhận được tài khoản để chuyển giỏ khách.');
+  const hadCart=commerce.cart.length>0;
+  const initial=readGuestCart(localStorage);
+  // Snapshot the guest line IDs for this round; a partial transfer remains for later review.
+  let adjusted=false;
+  const attempted=new Set<string>();
+  const unchecked=new Set<string>();
+  try{
+    while(true){
+      const op=await withGuestBasketLock(()=>{
+        if(!owns()||readGuestAttempt(sessionStorage)||readSharedGuestCheckout(localStorage))throw Error('Giỏ khách đang chờ xác nhận.');
+        const pending=readGuestClaim(localStorage);
+        if(pending){
+          if(pending.owner!==owner)throw Error('Lần chuyển giỏ trước thuộc tài khoản khác. Đăng nhập lại đúng tài khoản để đối soát.');
+          return pending;
+        }
+        const guestRows=readGuestCart(localStorage),row=guestRows.find(i=>!attempted.has(i.id));
+        if(!row)return null;
+        const prodId=row.productId||row.id.split(':')[0];
+        const p=product(prodId);
+        const defaultUnit=p?.units?.find(u=>u.isDefault)??p?.units?.find(u=>u.multiplier===1);
+        const request={requestId:guestRequestId(),productId:prodId,unitId:row.unitId||'',quantity:row.qty,unitMultiplier:row.unitMultiplier};
+        const lineId=row.unitId||defaultUnit?.id||'';
+        const existing=commerce.cart.some(i=>(i.productId||i.id)===prodId&&((i.unitId||'')===lineId||(!i.unitId&&lineId===defaultUnit?.id)));
+        const next:GuestClaim={owner,id:row.id,request,restoreUnchecked:!existing&&row.checked===false,before:guestCartFingerprint(guestRows)};
+        saveGuestClaim(localStorage,next);return next;
+      });
+      if(!op)break;
+      let added:number;
+      try{
+        const send=async()=>{
+          const reply=await customer.request<{added:number;replayed:boolean}>('/commerce/cart/claim','POST',op.request);
+          if(!Number.isInteger(reply?.added)||reply.added<0||reply.added>op.request.quantity||typeof reply.replayed!=='boolean')throw Error('Chưa nhận được xác nhận chuyển giỏ.');
+          return reply.added;
+        };
+        try{added=await send();}
+        catch(e){
+          const status=(e as {status?:number})?.status;
+          if(!owns()||!navigator.onLine||(status&&status!==408&&status<500))throw e;
+          added=await send(); // exact same persisted key, one bounded recovery attempt
+        }
+      }catch(e){
+        if(!owns())throw e;
+        // Every accepted count, including zero on unavailable stock/unit, is
+        // a durable result. Only that result may release the browser marker.
+        throw Error('Chưa xác nhận được lần chuyển giỏ trước. Hãy thử lại cùng yêu cầu.');
+      }
+      if(!owns())throw Error('Phiên đăng nhập đã thay đổi.');
+      await withGuestBasketLock(()=>{
+        if(!owns())throw Error('Phiên đăng nhập đã thay đổi.');
+        const saved=readGuestClaim(localStorage);
+        if(saved?.request.requestId!==op.request.requestId)return; // already consumed by another tab
+        const rows=readGuestCart(localStorage),before=guestCartFingerprint(rows);
+        if(saved.after!==undefined&&before===saved.after){localStorage.removeItem(GUEST_CLAIM_KEY);return;}
+        if(saved.before!==undefined&&before!==saved.before)throw Error('Giỏ khách đã thay đổi. Không chuyển thêm trước khi đối soát.');
+        const rest=subtractGuestQuantity(rows,op.id,added),after=guestCartFingerprint(rest);
+        saveGuestClaim(localStorage,{...saved,before,after});
+        verifyGuestCartWrite(localStorage,rest);
+        localStorage.removeItem(GUEST_CLAIM_KEY);
+      });
+      attempted.add(op.id);
+      if(added<op.request.quantity)adjusted=true;
+      if(op.restoreUnchecked&&added){
+        const p=product(op.request.productId),u=op.request.unitId||p?.units?.find(u=>u.isDefault)?.id||p?.units?.find(u=>u.multiplier===1)?.id||'';
+        unchecked.add(u?op.request.productId+':'+u:op.request.productId);
+      }
+    }
+  }finally{
+    if(owns()){
+      await reloadRemoteCart();
+      if(owns())for(const row of commerce.cart)if(unchecked.has(row.id))row.checked=false;
+    }
+  }
+  if(adjusted){
+    if(!readGuestHandoff(sessionStorage))saveGuestHandoff(sessionStorage,{kind:'review',message:'Một số món chưa chuyển đủ do tồn kho hoặc quy cách. Các món còn lại vẫn được giữ trong giỏ khách.',deferred:!explicitHandoff});
+    showToast('Một số món chưa thể chuyển đủ vào giỏ. Vui lòng kiểm tra lại.','info');
+  }
+  return !adjusted&&!(reviewExistingCart&&hadCart&&initial.length>0);
+}
+async function claimGuestCartLegacy(reviewExistingCart=false,explicitHandoff=false):Promise<boolean>{
   const session=customer.sessionRevision();
   const currentSession=()=>customer.connected.value&&customer.sessionRevision()===session;
   await reloadRemoteCart();
@@ -512,6 +639,7 @@ export async function claimGuestCart(reviewExistingCart=false,explicitHandoff=fa
       const line=commerce.cart.find(x=>x.id===(pending.lineKey??pending.id));
       if(line)line.checked=false;
     }
+    if(!v2)return claimGuestCart(reviewExistingCart,true);
   }
   let adjusted=false;
   const transferred=readGuestCart(localStorage);
@@ -555,6 +683,11 @@ export async function claimGuestCart(reviewExistingCart=false,explicitHandoff=fa
     showToast('Một số món chưa thể chuyển đủ vào giỏ do tồn kho. Vui lòng kiểm tra lại.','info');
   }
   return !adjusted&&!(reviewExistingCart&&serverIds.size>0&&initialGuest.length>0);
+}
+export const guestRecoveryRevision=ref(0);
+if(typeof window!=='undefined'&&!v2){
+  window.addEventListener('storage',event=>{if(event.key===GUEST_CART_KEY||event.key===null)refreshGuestCart();if(event.key===null||[GUEST_CART_KEY,GUEST_CLAIM_KEY,sharedGuestCheckoutKey].includes(event.key))guestRecoveryRevision.value++;});
+  window.addEventListener('focus',refreshGuestCart);
 }
 if(typeof window!=='undefined')window.addEventListener('storage',event=>{
   if((event.key===CUSTOMER_ACCESS_TOKEN_KEY||event.key===null)&&!customer.matchesStoredSession()){

@@ -404,7 +404,8 @@ model CartItem {
  @@index([productId])
 }
 
-// A completed batch addition is replayable even after a later cart edit or checkout.
+// Durable additive cart requests (rebuy and guest claim), plus guest reconciliation fences.
+// Domain-separated requestHash values prevent cross-operation replay.
 model CartRebuy {
  customerId String
  requestId String

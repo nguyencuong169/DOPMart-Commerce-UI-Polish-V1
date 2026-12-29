@@ -18,7 +18,7 @@ import {
   Plus,
   Check,
 } from "@lucide/vue";
-import { actions, personalCartRead, personalCartSession, personalCartStatus, retryPersonalCart, useGuestCartRefresh, usePersonalCartRefresh, usesLiveGuestStock } from "../runtime/storefront";
+import { actions, personalCartRead, personalCartSession, personalCartStatus, retryPersonalCart, useGuestCartRefresh, usePersonalCartRefresh, usesLiveGuestStock, guestRecoveryRevision } from "../runtime/storefront";
 import CartReadNotice from "../components/common/CartReadNotice.vue";
 import { notify } from "../stores/feedback";
 import {
@@ -38,8 +38,8 @@ import * as customer from "../services/customer";
 import CartProductName from "../components/common/CartProductName.vue";
 import CatalogProductArtwork from "../components/common/CatalogProductArtwork.vue";
 import PriceDisplay from "../components/common/PriceDisplay.vue";
-import { stockLimit, readGuestTransfer } from "../utils/guestCart";
-import { readGuestAttempt, readGuestHandoff } from "../utils/guestCheckout";
+import { stockLimit, readGuestTransfer, readGuestClaim, readGuestCart } from "../utils/guestCart";
+import { readGuestAttempt, readGuestHandoff, readSharedGuestCheckout } from "../utils/guestCheckout";
 import {
   computeVoucherProgress,
   isDopVoucherEligible,
@@ -70,10 +70,18 @@ const sellerCommerce = !v2 || v3;
 const cartTitle = computed(() => groupMenuVisible.value ? "Giỏ cá nhân" : "Giỏ hàng");
 // The guest operation remains in this tab. A deferred residual can be moved
 // explicitly without forcing every future checkout to open the guest receipt.
-const pendingGuestOrder = computed(() => customer.connected.value && !!readGuestAttempt(sessionStorage));
-const guestRecoveryAvailable = computed(() => customer.connected.value && (
-  pendingGuestOrder.value || !!readGuestHandoff(sessionStorage) || !!readGuestTransfer(sessionStorage)
-));
+const pendingGuestOrder = computed(() => {
+  void guestRecoveryRevision.value;
+  return (customer.connected.value && !!readGuestAttempt(sessionStorage))||(!v2&&!!readSharedGuestCheckout(localStorage));
+});
+const blockedGuestClaim=computed(()=>{void guestRecoveryRevision.value;return !v2&&!customer.connected.value&&!!readGuestClaim(localStorage);});
+const guestRecoveryAvailable = computed(() => {
+  void guestRecoveryRevision.value;
+  return blockedGuestClaim.value || pendingGuestOrder.value || (customer.connected.value && (
+    !!readGuestHandoff(sessionStorage) || !!readGuestTransfer(sessionStorage) ||
+    (!v2&&(!!readGuestClaim(localStorage)||readGuestCart(localStorage).length>0))
+  ));
+});
 // V1: with nothing to pay for, the page answers "what is in my basket" first and leaves the checkout steps out.
 const cartBlank = computed(() => !v2 && !commerce.cart.length);
 const blankState = computed(() => personalCartRead.value === "loading"
@@ -237,10 +245,11 @@ function keepVoucher() {
 const totalAmount = computed(() =>
   customer.remote ? totals.value.subtotal : totals.value.grandTotal,
 );
-function toggleAll() {
+async function toggleAll() {
+  if(!v2&&usesLiveGuestStock()){await actions.toggleAllCartChecks();return;}
   const next = !allChecked.value;
   for (const item of enriched.value)
-    if (item.checked !== next) actions.toggleCartItemCheck(item.id);
+    if (item.checked !== next) await actions.toggleCartItemCheck(item.id);
 }
 async function changeQty(id: string, old: number, next: number) {
   if (busy.value || next === old) return;
@@ -300,7 +309,7 @@ async function removeLines(ids: string[]) {
         restored = restored && ok;
         if (!v2 && ok && personalCartSession() === session) {
           const item = commerce.cart.find(item => item.id === line.id);
-          if (item && (item.checked !== false) !== line.checked) actions.toggleCartItemCheck(item.id);
+          if (item && (item.checked !== false) !== line.checked) await actions.toggleCartItemCheck(item.id);
         }
       }
       if (personalCartSession() !== session) return;
@@ -345,8 +354,8 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id));
       </PurchasePageHeader>
       <p v-if="guestRecoveryAvailable" class="purchase-note" role="status">
         {{pendingGuestOrder ? "Đơn khách trước chưa xác nhận." : "Giỏ khách còn món chưa chuyển."}}
-        <RouterLink :to="{name:'checkout',query:{guest:'1'}}" class="purchase-text-link">
-          {{pendingGuestOrder?'Kiểm tra đơn khách':'Kiểm tra giỏ khách'}} <ArrowRight :size="16" aria-hidden="true" />
+        <RouterLink :to="blockedGuestClaim?{name:'login',query:{redirect:'/cart'}}:{name:'checkout',query:{guest:'1'}}" class="purchase-text-link">
+          {{blockedGuestClaim?'Đăng nhập để đối soát':pendingGuestOrder?'Kiểm tra đơn khách':'Kiểm tra giỏ khách'}} <ArrowRight :size="16" aria-hidden="true" />
         </RouterLink>
       </p>
       <CartReadNotice v-if="(v2 || !cartBlank) && personalCartStatus !== 'ready'"

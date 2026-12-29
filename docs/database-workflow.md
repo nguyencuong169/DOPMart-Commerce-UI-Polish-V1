@@ -25,7 +25,7 @@ Tất cả npm script DB chỉ ở package.json gốc. `db:validate` và `db:gen
 
 **Kho voucher chung:** cùng lệnh production tạo bảng SavedPartnerVoucher khi thiếu; khóa khách hàng + ID mã của gian hàng, không đổi các mã DOP đã lưu. Không reset, không thêm npm script.
 
-**Mua lại V1:** cùng lệnh production bổ sung bảng CartRebuy khi thiếu để ghi nhận mỗi yêu cầu thêm món đúng một lần, kể cả mất phản hồi hoặc reload. Giữ nguyên giỏ, đơn và tồn hiện có, không cần SQL hay npm script riêng. Nâng cấp DB trước khi chạy API mới.
+**Mua lại và chuyển giỏ khách V1:** cùng lệnh production bổ sung bảng CartRebuy khi thiếu để ghi nhận mỗi yêu cầu thêm món đúng một lần, kể cả mất phản hồi hoặc reload. Giữ nguyên giỏ, đơn và tồn hiện có, không cần SQL hay npm script riêng. Chuyển giỏ và đối soát lần đặt khách dùng chung ledger đã có, phân biệt loại yêu cầu; không phát sinh migration mới nếu CartRebuy đã tồn tại. Nâng cấp DB trước khi chạy API mới.
 
 **Quy tắc voucher/Gift mới:** cùng lệnh production bổ sung giới hạn lượt theo tài khoản (mã đang phát hành giữ nguyên điều kiện; mã tạo mới mặc định 1 lượt, có thể cấu hình 0), và cờ phạm vi thẻ Gift. Thẻ đã phát hành giữ quyền lợi; thẻ mua dưới mệnh giá phát hành sau nâng cấp chỉ dùng cho món lẻ nguyên giá DOP. Không cần chạy SQL hoặc npm script bổ sung.
 

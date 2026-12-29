@@ -9,14 +9,14 @@ const guestRows=[{id:sku+':'+unit,productId:sku,unitId:unit,unitName:'Lon',unitP
 const getGuest=(page:Page)=>page.evaluate(()=>JSON.parse(localStorage.getItem('dop_remote_guest_cart')??'[]'));
 type Mode='committed'|'not-committed'|'cancelled'|'rejected';
 async function fixture(page:Page,mode:Mode,initialRows=guestRows) {
- const state={cart:[row(product,3,unit),row(account,1)],guestPosts:[] as any[],guestQuotes:[] as any[],orders:[] as string[],cartWrites:[] as any[],transferFailure:'' as 'before'|'after'|'',stock:40,guestStatus:'pending',statusKeys:[] as string[]};
+ const state={cart:[row(product,3,unit),row(account,1)],guestPosts:[] as any[],guestQuotes:[] as any[],orders:[] as string[],cartWrites:[] as any[],transferFailure:'' as 'before'|'after'|'after-all'|'',stock:40,guestStatus:'pending',statusKeys:[] as string[],claimKeys:new Map<string,number>()};
  await page.addInitScript(rows=>{
   if(!sessionStorage.getItem('guest-recovery-init')){
    sessionStorage.setItem('guest-recovery-init','yes');
    localStorage.setItem('dop_remote_guest_cart',JSON.stringify(rows));
   }
  },initialRows);
- await page.route('**/api/**',async route=>{
+ await page.context().route('**/api/**',async route=>{
   const path=new URL(route.request().url()).pathname;let json:unknown=[];
   if(path==='/api/products')json=[{...product,inventory:{quantity:state.stock,availableQuantity:state.stock}},extra,account];
   if(path==='/api/products/'+sku)json={...product,inventory:{quantity:state.stock,availableQuantity:state.stock}};
@@ -24,6 +24,22 @@ async function fixture(page:Page,mode:Mode,initialRows=guestRows) {
   if(path==='/api/customer/login')json={token:'qa-signed-in'};
   if(path==='/api/commerce/profile')json={id:'qa-signed-in',name:'QA',email:'qa@example.test',phone:'0900000000'};
   if(path==='/api/commerce/cart')json=state.cart.map(r=>r.productId===sku?{...r,availableUnitStock:state.stock,product:{...r.product,inventory:{quantity:state.stock,availableQuantity:state.stock}}}:r);
+  if(path==='/api/commerce/cart/claim'&&route.request().method()==='POST'){
+   const b=route.request().postDataJSON(),id=b.productId;
+   state.cartWrites.push({id,...b});
+   if(id===sku&&state.transferFailure==='before')return route.abort('failed');
+   const prior=state.claimKeys.get(b.requestId);
+   if(prior!==undefined)return id===sku&&state.transferFailure==='after-all'?route.abort('failed'):route.fulfill({json:{added:prior,replayed:true}});
+   const p=[product,extra,account].find(p=>p.id===id)!;
+   const old=state.cart.find(x=>x.productId===id&&x.unitId===b.unitId)?.quantity??0;
+   const added=Math.max(0,Math.min(b.quantity,(id===sku?state.stock:40)-old));
+   state.cart=state.cart.filter(x=>x.productId!==id||x.unitId!==b.unitId);
+   if(old+added)state.cart.push(row(p,old+added,b.unitId));
+   state.claimKeys.set(b.requestId,added);
+   if(id===sku&&state.transferFailure==='after-all')return route.abort('failed');
+   if(id===sku&&state.transferFailure==='after'){state.transferFailure='';return route.abort('failed');}
+   return route.fulfill({json:{added,replayed:false}});
+  }
   if(path.startsWith('/api/commerce/cart/')&&route.request().method()==='PUT'){
    const b=route.request().postDataJSON(),id=path.split('/').at(-1)!;
    state.cartWrites.push({id,...b});
@@ -37,7 +53,7 @@ async function fixture(page:Page,mode:Mode,initialRows=guestRows) {
   if(path==='/api/commerce/guest/quote'){
    const b=route.request().postDataJSON();state.guestQuotes.push(b);
    const subtotal=b.lines.reduce((n:number,line:{quantity:number})=>n+line.quantity*12000,0);
-   json={subtotal,shippingFee:0,total:subtotal,reviewToken:'guest-review',items:b.lines.map((line:any)=>({...line,name:product.name,unitName:'Lon',unitPrice:12000}))};
+   json={subtotal,shippingFee:0,total:subtotal,reviewToken:'guest-review',recoveryId:'d'.repeat(64),recoveryProof:'e'.repeat(64),items:b.lines.map((line:any)=>({...line,name:product.name,unitName:'Lon',unitPrice:12000}))};
   }
   if(path==='/api/commerce/guest/checkout'){
    const b=route.request().postDataJSON();state.guestPosts.push(b);
@@ -48,6 +64,11 @@ async function fixture(page:Page,mode:Mode,initialRows=guestRows) {
    if(mode==='rejected')return route.fulfill({status:409,json:{code:'INSUFFICIENT_STOCK',message:'Có món đã hết hoặc không đủ hàng.'}});
    if(!state.orders.length)state.orders.push('guest-order-qa');
    json={id:'guest-order-qa',total:24000,status:mode==='cancelled'?'cancelled':'pending',method:'pickup'};
+  }
+  if(path==='/api/commerce/guest/reconcile'){
+   const b=route.request().postDataJSON();expect(b.recoveryId).toBe('d'.repeat(64));
+   expect(b.recoveryProof).toBe('e'.repeat(64));expect(b.key).toBeUndefined();
+   json={outcome:state.orders.length?(mode==='cancelled'?'retained':'consumed'):(b.abandon?'retained':'pending')};
   }
   if(path==='/api/commerce/guest/status'){
    const b=route.request().postDataJSON();state.statusKeys.push(b.key);
@@ -155,7 +176,8 @@ for(const failure of ['before','after','partial'] as const){
   if(failure==='after'){
    await expect(page).toHaveURL(/\/cart/);
    expect(s.cart.find(r=>r.productId===sku)?.quantity).toBe(5);
-   expect(s.cartWrites.filter(x=>x.id===sku)).toHaveLength(1);
+   expect(s.cartWrites.filter(x=>x.id===sku)).toHaveLength(2);
+   expect(new Set(s.cartWrites.filter(x=>x.id===sku).map(x=>x.requestId)).size).toBe(1);
    expect(await getGuest(page)).toEqual([]);
   }else if(failure==='partial'){
    await expect(page.getByText('Một số món chưa chuyển được.',{exact:false})).toBeVisible();
@@ -164,12 +186,15 @@ for(const failure of ['before','after','partial'] as const){
   }else{
    await expect(page.getByText('Chưa xác nhận được lần chuyển giỏ trước.',{exact:false}).first()).toBeVisible();
    expect(s.cart.find(r=>r.productId===sku)?.quantity).toBe(3);
-   expect(s.cartWrites.filter(x=>x.id===sku)).toHaveLength(1);
+   expect(s.cartWrites.filter(x=>x.id===sku)).toHaveLength(2);
    expect((await getGuest(page))[0].qty).toBe(2);
+   s.transferFailure='';
    await page.getByRole('button',{name:'Chuyển món còn lại vào giỏ'}).click();
-   await expect(page.getByText('Chưa xác nhận được lần chuyển giỏ trước.',{exact:false}).first()).toBeVisible();
-   expect(s.cartWrites.filter(x=>x.id===sku)).toHaveLength(1);
-   expect((await getGuest(page))[0].qty).toBe(2);
+   await expect(page).toHaveURL(/\/cart/);
+   expect(s.cart.find(r=>r.productId===sku)?.quantity).toBe(5);
+   expect(s.cartWrites.filter(x=>x.id===sku)).toHaveLength(3);
+   expect(new Set(s.cartWrites.filter(x=>x.id===sku).map(x=>x.requestId)).size).toBe(1);
+   expect(await getGuest(page)).toEqual([]);
   }
  });
 }
@@ -240,4 +265,80 @@ test('V1 guest oversold basket decreases one at a time in detail and cart, with 
  expect((await getGuest(page)).map((r:any)=>[r.productId,r.qty,r.checked])).toEqual([[other,1,false]]);
  expect(state.cartWrites).toEqual([]);
  expect(state.guestPosts).toEqual([]);
+});
+
+
+test('V1 guest checkout lost acknowledgement is reconciled from a different tab without re-adding purchased units',async({page})=>{
+ const s=await fixture(page,'committed');
+ await page.goto('/checkout?ui=v1');
+ await page.getByRole('button',{name:'Xác nhận đặt hàng',exact:true}).click();
+ await expect(page.getByText('Chưa xác nhận được kết quả.',{exact:false})).toBeVisible();
+ const fence=await page.evaluate(()=>localStorage.getItem('dop_guest_checkout_fence_v1'));
+ expect(fence).toBeTruthy();expect(fence).not.toContain(s.guestPosts[0].key);expect(fence).not.toContain('delivery');
+ const otherTab=await page.context().newPage();
+ try{
+  await otherTab.goto('/login?redirect=/cart&ui=v1');
+  await otherTab.locator('#auth-contact').fill('qa@example.test');
+  await otherTab.locator('#auth-pass').fill('fixture-password');
+  await otherTab.getByRole('button',{name:'Đăng nhập',exact:true}).last().click();
+  await expect(otherTab).toHaveURL(url=>url.pathname==='/cart');
+  expect(s.cartWrites).toHaveLength(0);
+  await otherTab.getByRole('link',{name:'Kiểm tra đơn khách'}).click();
+  await otherTab.getByRole('button',{name:'Đối soát đơn khách'}).click();
+  await expect(otherTab.getByText('Đơn khách đã được ghi nhận.',{exact:false})).toBeVisible();
+  expect((await getGuest(otherTab)).map((r:any)=>[r.productId,r.qty])).toEqual([[other,1]]);
+  await otherTab.getByRole('button',{name:'Chuyển món còn lại vào giỏ'}).click();
+  await expect(otherTab).toHaveURL(url=>url.pathname==='/cart');
+  expect(s.cart.find(r=>r.productId===sku)?.quantity).toBe(3);
+  expect(s.cart.find(r=>r.productId===other)?.quantity).toBe(1);
+  expect(s.guestPosts).toHaveLength(1);
+ }finally{await otherTab.close();}
+});
+
+test('V1 pending cart claim follows the basket to a new tab and replays only the original request',async({page})=>{
+ const s=await fixture(page,'not-committed');s.transferFailure='after-all';
+ await page.goto('/login?redirect=/cart&ui=v1');
+ await page.locator('#auth-contact').fill('qa@example.test');await page.locator('#auth-pass').fill('fixture-password');
+ await page.getByRole('button',{name:'Đăng nhập',exact:true}).last().click();
+ await expect(page).toHaveURL(url=>url.pathname==='/cart');
+ await expect(page.getByRole('link',{name:'Kiểm tra giỏ khách'})).toBeVisible();
+ await expect.poll(()=>s.cart.find(r=>r.productId===sku)?.quantity).toBe(5);
+ expect((await getGuest(page))[0].qty).toBe(2);
+ const otherTab=await page.context().newPage();
+ try{
+   await otherTab.goto('/cart?ui=v1');
+   await expect(otherTab.getByRole('link',{name:'Kiểm tra giỏ khách'})).toBeVisible();
+   s.transferFailure='';
+   await otherTab.getByRole('link',{name:'Kiểm tra giỏ khách'}).click();
+   await otherTab.getByRole('button',{name:'Chuyển món còn lại vào giỏ'}).click();
+   await expect(otherTab).toHaveURL(url=>url.pathname==='/cart');
+   expect(s.cart.find(r=>r.productId===sku)?.quantity).toBe(5);
+   expect(new Set(s.cartWrites.filter(x=>x.id===sku).map(x=>x.requestId)).size).toBe(1);
+   expect(await getGuest(otherTab)).toEqual([]);
+ }finally{await otherTab.close();}
+});
+
+test('V1 interrupted last guest consumption can finish the marker even when no guest lines remain',async({page})=>{
+ const s=await fixture(page,'not-committed',[guestRows[0]]);s.transferFailure='after-all';
+ await page.goto('/login?redirect=/cart&ui=v1');
+ await page.locator('#auth-contact').fill('qa@example.test');await page.locator('#auth-pass').fill('fixture-password');
+ await page.getByRole('button',{name:'Đăng nhập',exact:true}).last().click();
+ await expect(page).toHaveURL(url=>url.pathname==='/cart');
+ await expect(page.getByRole('link',{name:'Kiểm tra giỏ khách'})).toBeVisible();
+ await expect.poll(()=>s.cart.find(r=>r.productId===sku)?.quantity).toBe(5);
+ await page.evaluate(()=>{
+   const key='dop_guest_cart_claim_v1',pending=JSON.parse(localStorage.getItem(key)!);
+   pending.after='[]';localStorage.setItem(key,JSON.stringify(pending));
+   localStorage.setItem('dop_remote_guest_cart','[]');
+ });
+ s.transferFailure='';
+ const otherTab=await page.context().newPage();
+ try{
+   await otherTab.goto('/cart?ui=v1');await otherTab.getByRole('link',{name:'Kiểm tra giỏ khách'}).click();
+   await otherTab.getByRole('button',{name:'Chuyển món còn lại vào giỏ'}).click();
+   await expect(otherTab).toHaveURL(url=>url.pathname==='/cart');
+   expect(s.cart.find(r=>r.productId===sku)?.quantity).toBe(5);
+   expect(await otherTab.evaluate(()=>localStorage.getItem('dop_guest_cart_claim_v1'))).toBeNull();
+   expect(await getGuest(otherTab)).toEqual([]);
+ }finally{await otherTab.close();}
 });

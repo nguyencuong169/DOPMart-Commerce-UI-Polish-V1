@@ -18,7 +18,7 @@ import {
 import { isSafeJourneyRedirect } from "../utils/shoppingJourney";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import { auth } from "../stores/auth";
-import { readGuestAttempt, readGuestHandoff, saveGuestHandoff } from "../utils/guestCheckout";
+import { readGuestAttempt, readGuestHandoff, saveGuestHandoff, readSharedGuestCheckout } from "../utils/guestCheckout";
 import { readGuestCart, readGuestTransfer } from "../utils/guestCart";
 import {
   Eye,
@@ -225,7 +225,7 @@ async function submit(eventOrMode?: Event | AuthMode) {
       });
       auth.signedIn = true;
     }
-    const guestRecovery = Boolean(readGuestAttempt(sessionStorage)||readGuestHandoff(sessionStorage)||readGuestTransfer(sessionStorage));
+    const guestRecovery = Boolean(readGuestAttempt(sessionStorage)||readGuestHandoff(sessionStorage)||readGuestTransfer(sessionStorage)||(!v2&&readSharedGuestCheckout(localStorage)));
     const results = await Promise.allSettled([
       claimGuestCart(purchaseLogin.value),
       reloadRemoteWishlist(),

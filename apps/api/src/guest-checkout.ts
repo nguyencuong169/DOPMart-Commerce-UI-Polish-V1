@@ -1,3 +1,4 @@
+import { createHmac, timingSafeEqual } from 'node:crypto';
 import { BadRequestException } from '@nestjs/common';
 import { digest } from './security';
 
@@ -47,4 +48,14 @@ export function guestDelivery(body: any) {
 export const GUEST_PICKUP_ADDRESS='Tự đến lấy tại DOP Mart';
 export function guestReceipt(order:{id:string;total:number;status:string;address:string}) {
   return {id:order.id,total:order.total,status:order.status,method:order.address===GUEST_PICKUP_ADDRESS?'pickup':'delivery'};
+}
+
+// Recover only the purchase outcome, not receipt/contact details or the order replay key.
+export function guestRecoveryProof(id:string) {
+  const secret=process.env.JWT_SECRET;
+  if(!secret||secret.length<32)throw Error('JWT_SECRET required');
+  return createHmac('sha256',secret).update('guest-reconcile-v1:'+id).digest('hex');
+}
+export function validGuestRecoveryProof(id:string,proof:unknown) {
+  return typeof proof==='string'&&/^[0-9a-f]{64}$/.test(proof)&&timingSafeEqual(Buffer.from(proof,'hex'),Buffer.from(guestRecoveryProof(id),'hex'));
 }
