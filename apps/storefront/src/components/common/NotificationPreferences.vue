@@ -20,6 +20,19 @@ const failedChange = ref<PreferenceChange | null>(null);
 const notice = ref('');
 let mounted = false;
 let session = 0;
+let changes: BroadcastChannel | undefined;
+let refreshPending = false;
+
+// Re-read the current session's settings, never share account data between tabs.
+function refreshFromPeer() {
+  if (!isActive(session)) return;
+  refreshPending = true;
+  if (loading.value || saving.value) return;
+  refreshPending = false;
+  notice.value = '';
+  failedChange.value = null;
+  void load();
+}
 
 function isActive(owner: number) {
   return mounted && connected.value && session === owner;
@@ -43,7 +56,10 @@ async function load() {
   } catch {
     if (isActive(owner)) failedLoad.value = true;
   } finally {
-    if (isActive(owner)) loading.value = false;
+    if (isActive(owner)) {
+      loading.value = false;
+      if (refreshPending) refreshFromPeer();
+    }
   }
 }
 
@@ -59,11 +75,15 @@ async function save(change: PreferenceChange) {
     if (isActive(owner)) {
       preferences.value = result;
       notice.value = 'Đã lưu tùy chọn.';
+      changes?.postMessage('saved');
     }
   } catch {
     if (isActive(owner)) failedChange.value = change;
   } finally {
-    if (isActive(owner)) saving.value = false;
+    if (isActive(owner)) {
+      saving.value = false;
+      if (refreshPending) refreshFromPeer();
+    }
   }
 }
 
@@ -73,6 +93,7 @@ function toggle(key: keyof Preferences) {
 
 watch(connected, signedIn => {
   ++session;
+  refreshPending = false;
   preferences.value = null;
   loading.value = false;
   saving.value = false;
@@ -84,9 +105,17 @@ watch(connected, signedIn => {
 
 onMounted(() => {
   mounted = true;
+  if (__STOREFRONT_DESIGN__ === 'v1' && typeof BroadcastChannel !== 'undefined') {
+    changes = new BroadcastChannel('dop-notification-preferences');
+    changes.onmessage = event => {
+      if (event.data === 'saved') refreshFromPeer();
+    };
+  }
   void load();
 });
 onBeforeUnmount(() => {
+  changes?.close();
+  changes = undefined;
   mounted = false;
   ++session;
 });

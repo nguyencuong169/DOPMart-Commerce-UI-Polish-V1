@@ -21,7 +21,7 @@ async function fixture(page: Page, options: { signedIn?: boolean; fetchFailure?:
   let loads = 0, fetchFailure = options.fetchFailure, saveFailure = options.saveFailure;
   if (options.signedIn !== false) await page.addInitScript(() => localStorage.setItem('dop_customer_access_token', 'fixture-a'));
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.route('**/api/**', async route => {
+  await page.context().route('**/api/**', async route => {
     const path = new URL(route.request().url()).pathname;
     const token = (route.request().headers().authorization ?? '').replace(/^Bearer /, '');
     if (path === prefsPath) {
@@ -200,4 +200,21 @@ test('a pending save from a signed-out account cannot overwrite the new account 
   await expect.poll(() => updates).toEqual([{ token: 'fixture-a', change: { news: true } }]);
   await expect(newsSwitch).not.toBeChecked();
   await expect(page.getByRole('switch', { name: 'Khuyến mãi' })).toBeChecked();
+});
+
+test('V1 tabs refresh confirmed preferences in both directions without extra writes', async ({ page }) => {
+  const { updates } = await fixture(page);
+  await page.goto(settingsPath);
+  const peer = await page.context().newPage();
+  await peer.goto(settingsPath);
+  const toggle = (tab: Page, name: string) => tab.getByRole('switch', { name, exact: true });
+  await expect(toggle(peer, 'Tin DOP Mart')).not.toBeChecked();
+  await toggle(page, 'Tin DOP Mart').click();
+  await expect(toggle(peer, 'Tin DOP Mart')).toBeChecked();
+  await toggle(peer, 'Khuyến mãi').click();
+  await expect(toggle(page, 'Khuyến mãi')).toBeChecked();
+  await toggle(page, 'Tin DOP Mart').click();
+  await expect(toggle(peer, 'Tin DOP Mart')).not.toBeChecked();
+  await expect(toggle(peer, 'Khuyến mãi')).toBeChecked();
+  expect(updates.map(update => update.change)).toEqual([{ news: true }, { promotions: true }, { news: false }]);
 });
