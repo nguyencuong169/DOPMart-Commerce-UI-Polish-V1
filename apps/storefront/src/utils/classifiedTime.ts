@@ -32,6 +32,8 @@ export function classifiedAgo(created: number, now = Date.now()): string {
 
 /** Compact name for tight rows ("Khách hàng kiểm thử 01" → "thử 01", "Nguyễn Văn An" → "An"); callers keep the full name in a title. */
 export function classifiedShortName(full: string): string {
-  const words = full.trim().split(/\s+/), last = words[words.length - 1] ?? full;
+  const name = full.trim();
+  if (['Đồng nghiệp', 'Người mua', 'Khách hàng'].includes(name)) return name;
+  const words = name.split(/\s+/), last = words[words.length - 1] ?? full;
   return /^\d+$/.test(last) && words.length > 1 ? `${words[words.length - 2]} ${last}` : last;
 }

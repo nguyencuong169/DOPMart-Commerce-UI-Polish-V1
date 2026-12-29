@@ -149,5 +149,7 @@ describe('chuyên mục fields and comment threads', () => {
     expect(classifiedShortName('Khách hàng kiểm thử 01')).toBe('thử 01');
     expect(classifiedShortName('Nguyễn Văn An')).toBe('An');
     expect(classifiedShortName('An')).toBe('An');
+    expect(classifiedShortName(' Đồng nghiệp ')).toBe('Đồng nghiệp');
+    expect(classifiedShortName('Người mua')).toBe('Người mua');
   });
 });

@@ -289,7 +289,10 @@ async function quickAddDish(store: PartnerStorePublic, product: Product) {
                 {{ st.availability === 'outside_hours' ? `Nhận đơn trong khung giờ ${st.dailyHours} (giờ Việt Nam). Bạn vẫn xem trước được kệ.` : 'Gian hàng đang tạm nghỉ nhận đơn mới.' }}
               </p>
               <PartnerVoucherOffers v-if="st.voucherEligible!==false" :store-id="st.id" />
-              <p v-if="hasMorePreviewProducts(st)" class="market-preview-label">Xem trước {{ visiblePreviewProducts(st).length }} / {{ st.activeProductCount }} món</p>
+              <template v-for="limit in [3, 4, 5]" :key="limit">
+                <p v-if="st.previewProducts.length && Math.min(limit, st.previewProducts.length) < st.activeProductCount"
+                  class="market-preview-label pm1-preview-count" :data-preview-limit="limit">Xem trước {{ Math.min(limit, st.previewProducts.length) }} / {{ st.activeProductCount }} món</p>
+              </template>
               <div v-if="st.previewProducts.length" class="pm1-cards product-grid">
                 <ProductCard
                   v-for="prod in visiblePreviewProducts(st)" :key="prod.id"

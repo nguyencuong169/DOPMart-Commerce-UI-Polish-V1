@@ -428,6 +428,9 @@ test('V1 board distinguishes unavailable data from empty and retains a loaded fe
   await failed.getByRole('button',{name:'Tải lại',exact:true}).click();
   const post=page.locator('#cf-post-network-post');
   await expect(post).toBeVisible();
+  await expect(page.locator('.cf-composer-prompt')).toContainText('Bạn muốn rao gì hôm nay?');
+  await expect(page.locator('.cf-desktop-stories .cf-story-name')).toHaveText('Đồng nghiệp');
+  await expect(page.locator('.cf-board strong')).toHaveText('Đồng nghiệp');
   await expect(failed).toHaveCount(0);
   const before=reads;
   state='offline';

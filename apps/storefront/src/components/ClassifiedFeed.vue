@@ -104,12 +104,8 @@ const v1Select = __STOREFRONT_DESIGN__ === 'v1';
 const reactionNote = ref('');
 let composerTrigger: HTMLElement | null = null;
 
-/** Vietnamese names are called by the given name (the last word); a trailing number keeps its word, e.g. "thử 01". */
-function storyName(full: string) {
-  const words = full.trim().split(/\s+/);
-  const last = words[words.length - 1] ?? full;
-  return /^\d+$/.test(last) && words.length > 1 ? `${words[words.length - 2]} ${last}` : last;
-}
+/** Keep the same colleague name in stories, composer and the rankings. */
+const storyName = classifiedShortName;
 
 // Photos: ones already on the post (when editing) plus new picks that upload after the post is saved.
 interface Shot { key: string; file: File; preview: string }
@@ -204,6 +200,9 @@ let revision = 0;
 let mounted = false;
 
 const myName = computed(() => auth.profile.name || 'Bạn');
+const composerPrompt = computed(() => ['Bạn', 'Đồng nghiệp', 'Người mua', 'Khách hàng'].includes(myName.value.trim())
+  ? 'Bạn muốn rao gì hôm nay?'
+  : `${v1Board ? storyName(myName.value) : myName.value} ơi, bạn muốn rao gì hôm nay?`);
 // Vietnamese names lead with the family name, so the avatar uses the given (last) name's letter.
 // Six fixed tones so the same colleague always wears the same colour; each version paints them from its own tokens.
 function authorTone(name: string) {
@@ -1068,7 +1067,7 @@ function askDelete(post: Classified) {
           <template v-if="!formOpen">
             <span class="cf-avatar" :data-tone="v1Board ? authorTone(myName) : undefined" aria-hidden="true">{{ initial(myName) }}</span>
             <button ref="composerButton" type="button" class="cf-composer-prompt" @click="openForm()">
-              {{ typeFilter === 'all' ? `${v1Board ? storyName(myName) : myName} ơi, bạn muốn rao gì hôm nay?` : `Đăng bài ${typeFilter}: ${kindOf(typeFilter).hint.toLowerCase()}` }}
+              {{ typeFilter === 'all' ? composerPrompt : `Đăng bài ${typeFilter}: ${kindOf(typeFilter).hint.toLowerCase()}` }}
             </button>
           </template>
           <form v-else ref="formEl" class="cf-form" novalidate @submit.prevent="submit">
