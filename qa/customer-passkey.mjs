@@ -89,16 +89,20 @@ try{
    const second = await context.newPage();
    try {
      await second.goto(site+'/login?ui=v1');
+     let settled=false,verifiedOk=false;
      await page.route('**/passkeys/login/verify',async route=>{
        const verified = await route.fetch();
-       assert.ok(verified.ok());
+       verifiedOk=verified.ok();
        await second.evaluate(t=>localStorage.setItem('dop_customer_access_token',t),b.token);
-       await route.fulfill({response:verified});
+       // Changing tabs can cancel the old browser request on navigation. The server reply was
+       // already obtained; a missing page-level response event is expected in that case.
+       try{await route.fulfill({response:verified});}catch{/* old request was cancelled */}
+       settled=true;
      },{times:1});
      const button = page.getByRole('button',{name:'Đăng nhập bằng Passkey'});
-     const response = page.waitForResponse(r=>r.url().endsWith('/passkeys/login/verify'));
      await button.click();
-     assert.ok((await response).ok());
+     assert.ok(await waitFor(()=>settled,10000),'The server verification must finish');
+     assert.ok(verifiedOk);
      await page.waitForFunction(()=>location.pathname!=='/login'||document.querySelector('.v1-passkey-submit:enabled'));
      assert.ok(await token()===b.token);
      assert.equal((await call('/commerce/profile','GET',undefined,await token())).data.id,b.id);

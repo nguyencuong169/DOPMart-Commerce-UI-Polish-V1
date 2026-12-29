@@ -57,6 +57,9 @@
   .btn-save-code:hover {
     transform: none !important;
     box-shadow: none !important;
+  }
+  /* Reduced motion must not erase the smart control's semantic success/next colors. */
+  .btn-save-code:hover:not(.dop-async-button) {
     background-color: inherit !important;
     color: inherit !important;
     border-color: inherit !important;
@@ -659,7 +662,7 @@ h6 {
 }
 
 #cart-view .purchase-action-bar .purchase-btn-primary:disabled,
-#checkout-view .purchase-action-bar .purchase-btn-primary:disabled {
+#checkout-view .purchase-action-bar .purchase-btn-primary:disabled:not(.dop-async-button[data-phase="pending"]):not(.dop-async-button[data-phase="checking"]) {
   background: var(--commerce-neutral);
   color: var(--commerce-muted);
 }

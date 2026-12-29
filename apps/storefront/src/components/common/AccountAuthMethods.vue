@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import DopAsyncButton from './DopAsyncButton.vue';
 import { onMounted, onBeforeUnmount, nextTick, ref } from 'vue';
 import * as customer from '../../services/customer';
 import { useFieldValidation } from '../../composables/useFieldValidation';
 type Passkey={id:string;label:string;createdAt:string;lastUsedAt:string|null};
 const enabled=ref(false),passkeyEnabled=ref(false),keys=ref<Passkey[]>([]),busy=ref(false),notice=ref(''),error=ref(''),loaded=ref(false);
+const phase=ref<'idle'|'pending'|'waiting'|'checking'>('idle');
 const action=ref<'add'|'remove'|null>(null),selected=ref<Passkey|null>(null),label=ref('Thiết bị của tôi'),password=ref('');
 let disposed=false,cancelNative:(()=>void)|undefined;
 const validation=useFieldValidation(['label','password'] as const,
@@ -32,7 +34,7 @@ async function confirm(){
  if(busy.value||!action.value||!(await validation.validateAll(action.value==='add'?['label','password']:['password'])))return;
  if(busy.value||!action.value)return;
  const kind=action.value,revision=customer.sessionRevision();let affectedId:string|undefined;let sent=false;
- busy.value=true;error.value='';notice.value='';
+ busy.value=true;phase.value='pending';error.value='';notice.value='';
  try{
   if(action.value==='add'){
    const {startRegistration,WebAuthnAbortService}=await import('@simplewebauthn/browser');
@@ -40,7 +42,9 @@ async function confirm(){
    const start=await customer.request<{requestId:string;options:Parameters<typeof startRegistration>[0]['optionsJSON']}>('/customer/auth-methods/passkeys/enroll/options','POST',{label:label.value,password:password.value});
    password.value='';
    if(disposed||customer.sessionRevision()!==revision)return;
+   phase.value='waiting';
    const response=await startRegistration({optionsJSON:start.options});
+   phase.value='pending';
    if(disposed||customer.sessionRevision()!==revision)throw Error('Phiên đăng nhập đã thay đổi');
    affectedId=response.id;sent=true;
    await customer.request('/customer/auth-methods/passkeys/enroll/verify','POST',{requestId:start.requestId,response});
@@ -50,7 +54,7 @@ async function confirm(){
    await customer.request('/customer/auth-methods/passkeys/revoke','POST',{id:selected.value?.id,password:password.value});
    notice.value='Đã gỡ Passkey. Các lần đăng nhập mới sẽ không dùng được khóa này.';
   }
-  cancel();await refresh();
+  cancel();phase.value='checking';await refresh();
  }catch(e){
   if(disposed||customer.sessionRevision()!==revision)return;
   const failure=e as {status?:number;name?:string};
@@ -59,11 +63,11 @@ async function confirm(){
   else if(failure.status===409)error.value='Passkey đã tồn tại hoặc tài khoản đã đủ 10 Passkey.';
   else if(failure.name==='NotAllowedError'||failure.name==='AbortError')error.value='Bạn đã đóng xác thực Passkey. Không có khóa mới được thêm.';
   else error.value='Chưa xác nhận được thay đổi. Kiểm tra danh sách trước khi thử lại.';
-  password.value='';const rows=await refresh();
+  password.value='';phase.value='checking';const rows=await refresh();
   if(sent&&affectedId&&rows&&failure.status!==403&&((kind==='add'&&rows.some(x=>x.id===affectedId))||(kind==='remove'&&!rows.some(x=>x.id===affectedId)))){
     error.value='';notice.value=kind==='add'?'Đã thêm Passkey.':'Đã gỡ Passkey. Các lần đăng nhập mới sẽ không dùng được khóa này.';cancel();
   }
- }finally{cancelNative=undefined;busy.value=false;if(errors.password)await validation.focus('password');}
+ }finally{cancelNative=undefined;busy.value=false;phase.value='idle';if(errors.password)await validation.focus('password');}
 }
 </script>
 <template>
@@ -90,7 +94,7 @@ async function confirm(){
     <small v-if="errors.password" id="auth-method-password-error" class="customer26-error" role="alert">{{errors.password}}</small>
    </label>
    </div>
-   <div class="customer26-form-actions"><button type="button" class="purchase-btn purchase-btn-outline" :disabled="busy" @click="cancel">Hủy</button><button type="submit" class="purchase-btn purchase-btn-primary" :disabled="busy">{{busy?'Đang xác thực…':action==='add'?'Tạo Passkey':'Xác nhận gỡ'}}</button></div>
+   <div class="customer26-form-actions"><button type="button" class="purchase-btn purchase-btn-outline" :disabled="busy" @click="cancel">Hủy</button><DopAsyncButton type="submit" class="purchase-btn purchase-btn-primary" :phase="phase" :disabled="busy" icon="key" :label="phase==='waiting'?'Chờ thiết bị…':phase==='checking'?'Đang kiểm tra…':busy?'Đang xác thực…':action==='add'?'Tạo Passkey':'Xác nhận gỡ'"/></div>
   </form>
   <p v-if="error" class="customer26-error" role="alert">{{error}} <button type="button" class="purchase-text-link" :disabled="busy" @click="refresh">Tải lại</button></p>
   <p v-if="notice" class="customer26-success" role="status">{{notice}}</p>

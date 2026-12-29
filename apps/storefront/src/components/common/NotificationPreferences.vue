@@ -15,6 +15,7 @@ const headingId = useId();
 const preferences = ref<Preferences | null>(null);
 const loading = ref(false);
 const saving = ref(false);
+const savingKey=ref<keyof Preferences|null>(null);
 const failedLoad = ref(false);
 const failedChange = ref<PreferenceChange | null>(null);
 const notice = ref('');
@@ -81,6 +82,7 @@ async function save(change: PreferenceChange, retry = false) {
   if (!isActive(session) || !preferences.value || saving.value || loading.value) return;
   const owner = session;
   saving.value = true;
+  savingKey.value=change.key;
   failedChange.value = null;
   notice.value = '';
   try {
@@ -121,6 +123,7 @@ async function save(change: PreferenceChange, retry = false) {
   } finally {
     if (isActive(owner)) {
       saving.value = false;
+      savingKey.value=null;
       if (refreshPending) refreshFromPeer();
     }
   }
@@ -139,6 +142,7 @@ watch(connected, signedIn => {
   preferences.value = null;
   loading.value = false;
   saving.value = false;
+  savingKey.value=null;
   failedLoad.value = false;
   failedChange.value = null;
   notice.value = '';
@@ -202,7 +206,7 @@ onBeforeUnmount(() => {
         :aria-label="choice.title"
         :aria-describedby="`${headingId}-${choice.key}`"
         :aria-checked="preferences[choice.key]"
-        :aria-disabled="(saving || loading) || undefined"
+        :aria-disabled="(saving || loading) || undefined" :aria-busy="v1&&savingKey===choice.key||undefined"
         @click="toggle(choice.key)"
       >
         <span class="preference-icon">
@@ -214,12 +218,12 @@ onBeforeUnmount(() => {
         </span>
         <span class="preference-indicator" aria-hidden="true">
           <span class="preference-track"></span>
-          <small>{{ preferences[choice.key] ? 'Bật' : 'Tắt' }}</small>
+          <small>{{ v1&&savingKey===choice.key?'Đang lưu…':preferences[choice.key] ? 'Bật' : 'Tắt' }}</small>
         </span>
       </button>
     </div>
 
-    <p v-if="saving || notice" class="preference-feedback" role="status">{{ saving ? 'Đang lưu…' : notice }}</p>
+    <p v-if="(!v1&&saving) || notice" class="preference-feedback" role="status">{{ saving ? 'Đang lưu…' : notice }}</p>
     <div v-if="failedChange" class="preference-feedback preference-feedback--error" role="status">
       <span>Chưa xác nhận được thay đổi.</span>
       <button type="button" class="purchase-btn purchase-btn-outline" @click="save(failedChange, true)">Thử lưu lại</button>

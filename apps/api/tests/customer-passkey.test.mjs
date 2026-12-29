@@ -12,3 +12,16 @@ test('loopback HTTP is allowed only outside production; LAN HTTP is not',()=>{
  assert.equal(cfg('http://localhost:5173','localhost'),null);
  assert.equal(cfg('http://192.168.1.5:5173','192.168.1.5','development'),null);
 });
+
+test('normal npm dev defaults to the fixed localhost storefront, never a production or partial configuration',()=>{
+ const expected={origin:'http://localhost:5173',rpId:'localhost'};
+ assert.deepEqual(customerPasskeyConfig({npm_lifecycle_event:'dev'}),expected);
+ assert.deepEqual(customerPasskeyConfig({NODE_ENV:'development',CUSTOMER_PASSKEY_ORIGIN:' ',CUSTOMER_PASSKEY_RP_ID:''}),expected);
+ assert.equal(customerPasskeyConfig({NODE_ENV:'production',npm_lifecycle_event:'dev'}),null);
+ assert.equal(customerPasskeyConfig({npm_lifecycle_event:'start'}),null);
+ assert.equal(customerPasskeyConfig({NODE_ENV:'test'}),null);
+ assert.equal(customerPasskeyConfig({NODE_ENV:'development',CUSTOMER_PASSKEY_ORIGIN:'http://localhost:5173'}),null);
+ assert.equal(customerPasskeyConfig({NODE_ENV:'development',CUSTOMER_PASSKEY_RP_ID:'localhost'}),null);
+ assert.deepEqual(cfg('http://localhost:4174','localhost','development'),{origin:'http://localhost:4174',rpId:'localhost'});
+ assert.equal(cfg('http://192.168.1.5:5173','192.168.1.5','development'),null);
+});

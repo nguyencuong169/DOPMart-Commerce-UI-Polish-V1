@@ -19,6 +19,7 @@ export const dealsState = reactive({
   walletError: '',
   walletBusy: false,
   mutationError: '',
+  mutationUncertain: false,
 });
 
 // Saved codes keep their order. The account catalog supplies availability, never the final quote.
@@ -177,6 +178,7 @@ watch(customer.connected, connected => {
   dealsState.walletBusy = false;
   dealsState.walletError = '';
   dealsState.mutationError = '';
+  dealsState.mutationUncertain = false;
   if (connected) void loadSavedVouchers();
 }, { immediate: true, flush: 'sync' });
 
@@ -186,6 +188,7 @@ async function mutateSavedVoucher(raw: string, method: 'PUT' | 'DELETE') {
   const epoch = sessionEpoch;
   dealsState.walletBusy = true;
   dealsState.mutationError = '';
+  dealsState.mutationUncertain = false;
   try {
     await customer.request('/commerce/saved-vouchers/' + encodeURIComponent(code), method);
     if (epoch !== sessionEpoch) return false;
@@ -197,15 +200,15 @@ async function mutateSavedVoucher(raw: string, method: 'PUT' | 'DELETE') {
     return epoch === sessionEpoch;
   } catch (error) {
     const status = (error as {status?: number})?.status;
-    if(epoch===sessionEpoch)dealsState.mutationError=(error as {customerMessage?:string})?.customerMessage??"";
+    if(epoch===sessionEpoch){dealsState.mutationError=(error as {customerMessage?:string})?.customerMessage??"";dealsState.mutationUncertain=status===undefined||status===408||status>=500;}
     // A timeout or dropped response can occur after the idempotent write committed.
     // Re-read the wallet, never automatically replay the mutation.
     if (verifiesWallet && epoch === sessionEpoch && customer.connected.value &&
-        (status === undefined || status >= 500)) {
+        (status === undefined || status === 408 || status >= 500)) {
       const confirmed = await loadSavedVouchers();
       if (confirmed && epoch === sessionEpoch){
         const matched=method === 'PUT' ? dealsState.saved.includes(code) : !dealsState.saved.includes(code);
-        if(matched)publishWalletChange();
+        if(matched){dealsState.mutationUncertain=false;publishWalletChange();}
         return matched;
       }
     }
@@ -220,7 +223,7 @@ export const removeSavedVoucher = (code: string) => mutateSavedVoucher(code, 'DE
 async function mutatePartnerVoucher(id:string,method:'PUT'|'DELETE'){
   if(!verifiesWallet||!customer.connected.value||dealsState.walletBusy||!id||id.startsWith('archived:'))return false;
   const epoch=sessionEpoch;
-  dealsState.walletBusy=true;dealsState.mutationError="";
+  dealsState.walletBusy=true;dealsState.mutationError="";dealsState.mutationUncertain=false;
   try{
     await customer.request('/commerce/saved-partner-vouchers/'+encodeURIComponent(id),method);
     if(epoch!==sessionEpoch)return false;
@@ -232,11 +235,11 @@ async function mutatePartnerVoucher(id:string,method:'PUT'|'DELETE'){
   }catch(e){
     if(epoch!==sessionEpoch)return false;
     const detail=e as {status?:number;customerMessage?:string};
-    dealsState.mutationError=detail.customerMessage??"";
-    if(detail.status===undefined||detail.status>=500){
+    dealsState.mutationError=detail.customerMessage??"";dealsState.mutationUncertain=detail.status===undefined||detail.status===408||detail.status>=500;
+    if(detail.status===undefined||detail.status===408||detail.status>=500){
       if(await loadPartnerVouchers(true)&&epoch===sessionEpoch){
         const matched=Boolean(dealsState.partnerOffers.find(p=>p.id===id)?.saved)===(method==='PUT');
-        if(matched)publishWalletChange();
+        if(matched){dealsState.mutationUncertain=false;publishWalletChange();}
         return matched;
       }
     }

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {computed, onMounted, ref} from 'vue';
 import { Store } from '@lucide/vue';
+import {useVoucherCardAction} from '../../composables/useVoucherCardAction';
 import {useRouter,useRoute,RouterLink} from 'vue-router';
 import VoucherCard,{type VoucherItem} from './VoucherCard.vue';
 import {availablePartnerVouchers,dealsState,loadPartnerVouchers,savePartnerVoucher,type PartnerOffer} from '../../stores/deals';
@@ -9,6 +10,7 @@ import {actions} from '../../runtime/storefront';
 import {formatMoney} from '../../utils/formatMoney';
 const props=defineProps<{storeId?:string}>();
 const router=useRouter(),route=useRoute();
+const v1=__STOREFRONT_DESIGN__==='v1', action=useVoucherCardAction();
 const offers=computed(()=>availablePartnerVouchers(props.storeId));
 const saving=ref('');
 const date=new Intl.DateTimeFormat('vi-VN',{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Ho_Chi_Minh'});
@@ -37,7 +39,12 @@ onMounted(()=>{if(!dealsState.partnerOffers.length)void loadPartnerVouchers();})
     </div>
     <p v-if="dealsState.partnerError" role="status" class="purchase-note">{{dealsState.partnerError}} <button type="button" class="purchase-text-link" @click="loadPartnerVouchers(true)">Thử lại</button></p>
     <div v-if="offers.length" class="voucher-strip" role="region" :tabindex="offers.length>1?0:undefined" aria-label="Danh sách voucher gian hàng liên kết">
-      <VoucherCard v-for="offer in offers" :key="offer.id" :v="item(offer)" :is-saved="!!offer.saved" :busy="dealsState.walletBusy||dealsState.partnerLoading" :saving="saving===offer.id" @save="save(offer)" />
+      <VoucherCard v-for="offer in offers" :key="offer.id" :v="item(offer)" :is-saved="!!offer.saved"
+        :busy="dealsState.walletBusy||dealsState.partnerLoading||(v1&&(!!action.active.value||!!action.checking.value))"
+        :saving="v1?action.active.value===action.key(offer):saving===offer.id"
+        :checking="v1&&action.checking.value===action.key(offer)"
+        :problem="v1?action.problem(offer):undefined"
+        @save="v1?action.save(offer):save(offer)" @check="action.check(offer)" @use="action.use(offer)" />
     </div>
   </section>
 </template>

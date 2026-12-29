@@ -7,7 +7,7 @@ const products=[
 ];
 const offers=stores.map((s,i)=>({id:'voucher-'+i,code,kind:'fixed',value:i?3000:2000,minimum:0,accountLimit:1,startsAt:null,endsAt:null as string|null,status:'available',partnerStoreId:s.id,issuerName:s.name,storeOpen:true,saved:false,ownUses:0}));
 async function fixture(page:Page,dopSaved=false){
- const state={expired:false,full:false,walletOffline:false};
+ const state={expired:false,full:false,walletOffline:false,holdSave:null as Promise<void>|null};
  const rows=offers.map(p=>({...p}));
  const quotes:any[]=[],submitted:any[]=[];
  const cart=products.slice(0,2).map(p=>({productId:p.id,quantity:1,unitId:(p as any).units?.[0]?.id,unitName:p.unit,unitPrice:p.price,availableUnitStock:20,product:p}));
@@ -30,6 +30,7 @@ async function fixture(page:Page,dopSaved=false){
   if(path==='/api/commerce/partner-voucher-catalog')json=rows.map(o=>({...o,saved:!other&&o.saved}));
   if(path==='/api/commerce/saved-vouchers/'+code){dopSaved=method==='PUT';json={ok:true};}
   if(path.startsWith('/api/commerce/saved-partner-vouchers/')){
+   if(method==='PUT'&&state.holdSave)await state.holdSave;
    if(state.full&&method==='PUT')return r.fulfill({status:409,json:{code:'VOUCHER_WALLET_LIMIT',message:'Kho đã đủ 30 voucher khả dụng.'}});
    const id=path.split('/').at(-1);const offer=rows.find(o=>o.id===id)!;offer.saved=method==='PUT';json={ok:true};
   }
@@ -107,13 +108,13 @@ test('V1 partner issuer wallet, shop discovery and targeted checkout recovery',a
  await second.goto('/account?tab=vouchers&ui=v1');
  await expect(second.getByRole('button',{name:'Khả dụng (0)'})).toBeVisible();
  await page.getByRole('button',{name:'Lưu mã '+code,exact:true}).click();
- await expect(page.getByRole('button',{name:'Đã lưu '+code,exact:true})).toBeDisabled();
+ await expect(page.getByRole('button',{name:'Sử dụng '+code,exact:true})).toBeEnabled();
  await page.getByRole('button',{name:'Lưu mã '+code+' · Gian hàng A'}).click();
- await expect(page.getByRole('button',{name:'Đã lưu '+code+' · Gian hàng A'})).toBeDisabled();
+ await expect(page.getByRole('button',{name:'Sử dụng '+code+' · Gian hàng A'})).toBeEnabled();
  await expect(second.locator('.customer212-voucher').filter({hasText:code})).toHaveCount(2);
  await page.goto('/partner-stores?shop=shop-b&ui=v1');
  await page.getByRole('button',{name:'Lưu mã '+code+' · Gian hàng B'}).click();
- await expect(page.getByRole('button',{name:'Đã lưu '+code+' · Gian hàng B'})).toBeDisabled();
+ await expect(page.getByRole('button',{name:'Sử dụng '+code+' · Gian hàng B'})).toBeEnabled();
  await expect(second.locator('.customer212-voucher').filter({hasText:code})).toHaveCount(3);
  await page.goto('/account?tab=vouchers&ui=v1');
  await expect(page.locator('.customer212-voucher').filter({hasText:code})).toHaveCount(3);
@@ -328,3 +329,75 @@ for(const version of ['v1','v3',...(v43?['v43']:[])]){
   expect(submitted).toHaveLength(1);
  });
 }
+
+test('V1 saved voucher confirms green then offers golden next action; use reads exact issuer without consuming it',async({page})=>{
+ await page.emulateMedia({reducedMotion:'reduce'});
+ const {rows,state,submitted,quotes}=await fixture(page);
+ let release=()=>{};state.holdSave=new Promise<void>(r=>{release=r});
+ let writes=0;page.on('request',r=>{if(r.method()==='PUT'&&r.url().includes('/saved-partner-vouchers/'))writes++;});
+ await page.goto('/deals?ui=v1');
+ const card=page.locator('.voucher-ticket[data-voucher-issuer="partner"]').filter({hasText:'Gian hàng A'});
+ const button=card.locator('button.dop-async-button');
+ await card.scrollIntoViewIfNeeded();
+ const preview=process.env.DOP_SMART_PREVIEW_DIR;
+ if(preview)await card.screenshot({path:preview+'/voucher-idle.png'});
+ await card.getByRole('button',{name:'Lưu mã '+code+' · Gian hàng A'}).click();
+ await expect(button).toHaveAttribute('data-phase','pending');
+ await expect(button).toBeDisabled();
+ await expect(button).toHaveAttribute('aria-busy','true');
+ await expect.poll(()=>writes).toBe(1);
+ // Direct clicks and keyboard submissions cannot start a duplicate while the response is withheld.
+ await button.evaluate(el=>(el as HTMLButtonElement).click());
+ expect(writes).toBe(1);
+ if(preview)await card.screenshot({path:preview+'/voucher-pending.png'});
+ // Keep the pointer on the held control: reduced-motion hover must preserve state colors.
+ release();
+ await expect(button).toHaveAttribute('data-phase','success');
+ await expect(button).toBeDisabled();
+ expect(await button.evaluate(el=>{const probe=document.createElement('span');probe.style.color='var(--success)';el.append(probe);const value=getComputedStyle(probe).color;probe.remove();return getComputedStyle(el).backgroundColor===value;})).toBe(true);
+ if(preview)await card.screenshot({path:preview+'/voucher-success.png'});
+ const use=card.getByRole('button',{name:'Sử dụng '+code+' · Gian hàng A'});
+ await expect(use).toBeEnabled();await expect(use).toHaveAttribute('data-phase','next');
+ const hoverGold=await use.evaluate(el=>getComputedStyle(el).backgroundColor.match(/\d+/g)?.map(Number));
+ expect(hoverGold?.[0]).toBeGreaterThan(200);expect(hoverGold?.[1]).toBeGreaterThan(140);expect(hoverGold?.[2]).toBeLessThan(100);
+ await page.mouse.move(0,0);
+ await expect.poll(()=>use.evaluate(el=>getComputedStyle(el).backgroundColor)).toBe('rgb(255, 197, 49)');
+ if(preview)await card.screenshot({path:preview+'/voucher-next.png'});
+ expect(rows[0].saved).toBe(true);expect(rows[1].saved).toBe(false);expect(writes).toBe(1);
+ await page.reload();await expect(use).toBeEnabled();
+ await use.click();await expect(page).toHaveURL(/\/cart(?:[?#]|$)/);
+ expect(writes).toBe(1);expect(submitted).toHaveLength(0);
+ await page.getByRole('button',{name:/^Thanh toán/}).click();
+ await expect(page.getByLabel('Voucher · Gian hàng A')).toHaveValue(code);
+ await expect.poll(()=>quotes.at(-1)?.sellerVoucherCodes).toEqual({'shop-a':code});
+ expect(submitted).toHaveLength(0);
+});
+
+test('V1 voucher next action ignores an unselected qualifying partner item',async({page})=>{
+ const {rows,submitted}=await fixture(page);rows[0].saved=true;
+ await page.goto('/cart?ui=v1');
+ const selected=page.getByRole('checkbox',{name:'Chọn Món Gian hàng A',exact:true});
+ await expect(selected).toBeChecked();await selected.uncheck();await expect(selected).not.toBeChecked();
+ // Keep the current in-app basket selection. A cold reload intentionally reads a fresh cart.
+ await page.getByRole('link',{name:'Ưu đãi',exact:true}).first().click();
+ await expect(page).toHaveURL(/\/deals/);
+ const use=page.getByRole('button',{name:'Sử dụng '+code+' · Gian hàng A'});
+ await expect(use).toBeEnabled();await use.click();
+ await expect(page).toHaveURL(/partner-stores\?[^#]*shop=shop-a/);
+ expect(submitted).toHaveLength(0);
+});
+
+
+test('V1 DOP voucher keeps semantic green and gold even with reduced-motion hover on mobile',async({page})=>{
+ await page.setViewportSize({width:390,height:844});await page.emulateMedia({reducedMotion:'reduce'});
+ await fixture(page);await page.goto('/deals?ui=v1');
+ const card=page.locator('.voucher-ticket[data-voucher-issuer="dop"]').filter({hasText:code});
+ const button=card.locator('button.dop-async-button');
+ await card.getByRole('button',{name:'Lưu mã '+code,exact:true}).click();
+ await expect(button).toHaveAttribute('data-phase','success');
+ expect(await button.evaluate(el=>{const probe=document.createElement('span');probe.style.color='var(--success)';el.append(probe);const value=getComputedStyle(probe).color;probe.remove();return getComputedStyle(el).backgroundColor===value;})).toBe(true);
+ await expect(button).toHaveAttribute('data-phase','next');await expect(button).toBeEnabled();
+ // Hover styling may darken the gold token slightly, but may never become inherited white.
+ const rgb=await button.evaluate(el=>getComputedStyle(el).backgroundColor.match(/\d+/g)?.map(Number));
+ expect(rgb?.[0]).toBeGreaterThan(200);expect(rgb?.[1]).toBeGreaterThan(140);expect(rgb?.[2]).toBeLessThan(100);
+});

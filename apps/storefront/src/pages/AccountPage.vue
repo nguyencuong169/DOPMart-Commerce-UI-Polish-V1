@@ -3,6 +3,7 @@ import BreadcrumbTrail from "../components/common/BreadcrumbTrail.vue";
 import EmptyState from "../components/common/EmptyState.vue";
 import PurchasePageHeader from "../components/common/PurchasePageHeader.vue";
 import DopSelect from "../components/common/DopSelect.vue";
+import DopAsyncButton from "../components/common/DopAsyncButton.vue";
 import * as customer from "../services/customer";
 import AccountAuthMethods from "../components/common/AccountAuthMethods.vue";
 import {
@@ -324,6 +325,16 @@ const busy = ref(false),
   formError = ref(""),
   profileError = ref(""),
   profileNotice = ref("");
+const profileRecovery=ref(false), addressRecovery=ref(false), addressNotice=ref('');
+const profileChecking=ref(false), addressChecking=ref(false);
+let reviewProfileRead:(()=>Promise<void>)|undefined, reviewAddressRead:(()=>Promise<void>)|undefined;
+function clearProfileRecovery(){profileRecovery.value=false;reviewProfileRead=undefined;}
+function clearAddressRecovery(){addressRecovery.value=false;reviewAddressRead=undefined;}
+const profilePhase=computed(()=>profileChecking.value?'checking':busy.value?'pending':profileRecovery.value?'recovery':
+  profileNotice.value==="Đã lưu thông tin cá nhân."?'success':profileError.value?'retry':'idle');
+const addressPhase=computed(()=>addressChecking.value?'checking':busy.value?'pending':addressRecovery.value?'recovery':formError.value?'retry':'idle');
+watch(customer.connected,()=>{clearProfileRecovery();clearAddressRecovery();addressNotice.value='';},{flush:'sync'});
+
 const editing = ref(""),
   showAddressForm = ref(false),
   confirmDelete = ref("");
@@ -369,6 +380,7 @@ watch(tab, () => {
   formError.value = "";
   profileError.value = "";
   profileNotice.value = "";
+  addressNotice.value = "";
   showAddressForm.value = false;
   confirmDelete.value = "";
   stopSelecting();
@@ -415,6 +427,7 @@ function clearAddressErrors() {
   delete addressFieldErrors.street;
 }
 function openAddress(a?: Address) {
+  clearAddressRecovery();addressNotice.value="";
   editing.value = a?.id || "";
   addressBaseline=a?addressFields(a):undefined;
   Object.assign(address, {
@@ -428,6 +441,7 @@ function openAddress(a?: Address) {
   showAddressForm.value = true;
 }
 function closeAddress() {
+  clearAddressRecovery();
   showAddressForm.value = false;
   editing.value = "";
   addressBaseline=undefined;
@@ -436,6 +450,11 @@ function closeAddress() {
 }
 async function saveAddress() {
   if (busy.value) return;
+  if(!v2&&addressRecovery.value&&reviewAddressRead){
+    busy.value=true;addressChecking.value=true;
+    try{await reviewAddressRead();}finally{addressChecking.value=false;busy.value=false;}
+    return;
+  }
   formError.value = "";
   clearAddressErrors();
   const errors = validateDelivery(address);
@@ -475,7 +494,8 @@ async function saveAddress() {
   const finish = () => {
     if (!id) addressCreateIntent = undefined;
     closeAddress();
-    actions.showToast("Đã lưu địa chỉ");
+    if(!v2)addressNotice.value="Đã lưu địa chỉ";
+    else actions.showToast("Đã lưu địa chỉ");
   };
   try {
     const result = await customer.request<RemoteAddress>(
@@ -526,7 +546,27 @@ async function saveAddress() {
           return;
         }
       } catch { /* retain draft and creation key for explicit retry */ }
-      if (currentAddressSession(session)) formError.value = "Chưa xác nhận được địa chỉ. Vui lòng thử lại.";
+      if (currentAddressSession(session)) {
+        formError.value = "Chưa xác nhận được địa chỉ. Kiểm tra lại trước khi lưu.";
+        addressRecovery.value=true;
+        reviewAddressRead=async()=>{
+          try{
+            const rows=id?await loadAddresses():key?await customer.request<RemoteAddress[]>("/commerce/addresses?creationKey="+encodeURIComponent(key)):null;
+            if(!currentAddressSession(session))return;
+            if(!rows){formError.value="Chưa kiểm tra được địa chỉ. Thử lại khi có kết nối.";return;}
+            const confirmed=rows.find(row=>(!id||row.id===id)&&matches(row));
+            if(confirmed){
+              if(!id){const fresh=await loadAddresses();if(!currentAddressSession(session))return;if(!fresh)rememberConfirmedAddress(confirmed);}
+              clearAddressRecovery();
+              if(id&&expected)applyConfirmed(confirmed);else finish();
+              return;
+            }
+            clearAddressRecovery();
+            // An unmatched read is not a successful write; preserve the exact create key and reviewed draft.
+            formError.value="Chưa thấy thay đổi trong sổ địa chỉ. Kiểm tra rồi lưu lại.";
+          }catch{if(currentAddressSession(session))formError.value="Chưa kiểm tra được địa chỉ. Thử lại khi có kết nối.";}
+        };
+      }
       return;
     }
     if (currentAddressSession(session)) formError.value = "Không thể lưu địa chỉ. Vui lòng thử lại.";
@@ -538,9 +578,11 @@ function confirmAddressRemoval(row:Address){
   confirmDelete.value=row.id;
   addressDeleteReview={id:row.id,fields:addressFields(row)};
 }
+const removingAddress=ref("");
 async function removeAddress(id: string) {
   if (busy.value) return;
   busy.value = true;
+  removingAddress.value=id;
   addressError.value = "";
   const session = customer.sessionRevision();
   const finish = () => {
@@ -584,10 +626,16 @@ async function removeAddress(id: string) {
     addressError.value = "Không thể xóa địa chỉ. Vui lòng thử lại.";
   } finally {
     busy.value = false;
+    removingAddress.value="";
   }
 }
 async function saveProfile() {
-  if (busy.value) return;
+  if (busy.value || (!v2&&profilePhase.value==='success')) return;
+  if(!v2&&profileRecovery.value&&reviewProfileRead){
+    busy.value=true;profileChecking.value=true;
+    try{await reviewProfileRead();}finally{profileChecking.value=false;busy.value=false;}
+    return;
+  }
   profileNotice.value = "";
   profileError.value = "";
   delete profileFieldErrors.name;
@@ -692,6 +740,22 @@ async function saveProfile() {
       } catch { /* keep the draft available for an explicit retry */ }
       if (!current()) return;
       profileError.value = "Chưa xác nhận được thay đổi. Kiểm tra rồi lưu lại.";
+      profileRecovery.value=true;
+      reviewProfileRead=async()=>{
+        try{
+          const saved=await customer.request<SavedProfile>("/commerce/profile");
+          if(!current()||saved.id!==owner)return;
+          const latest=readValues(saved);
+          clearProfileRecovery();
+          if(touched.every(key=>latest[key]===update[key])){applyConfirmed(saved);profileError.value="";return;}
+          const draftNow={name:draft.name.trim(),phone:draft.phone.trim()};
+          const conflicts=reviewConflict(expected,draftNow,latest,profileKeys,profileLabels);
+          Object.assign(auth.profile,{...latest,email:saved.email});profileBaseline=latest;
+          for(const key of profileKeys)if(draftNow[key]===expected[key])draft[key]=latest[key];
+          draft.email=saved.email;
+          profileError.value=conflicts?"Thông tin vừa thay đổi trên thiết bị khác. Giá trị hiện tại: "+conflicts+". Kiểm tra rồi lưu lại.":"Chưa thấy thay đổi đã lưu. Kiểm tra thông tin rồi lưu lại.";
+        }catch{if(current())profileError.value="Chưa kiểm tra được hồ sơ. Thử lại khi có kết nối.";}
+      };
       return;
     }
     if (!v2 && customer.remote && !current()) return;
@@ -1297,7 +1361,9 @@ const activeOrderArtwork = computed(() => {
                   {{ formatMoney(selectedPlan.total) }}</small
                 >
               </div>
-              <button
+              <DopAsyncButton v-if="!v2" class="purchase-btn purchase-btn-primary" :label="bulkBusy?'Đang thêm…':forGroup?'Thêm vào giỏ nhóm':'Thêm vào giỏ cá nhân'"
+                :phase="bulkBusy?'pending':'idle'" :disabled="bulkBusy||customer.busy.value||groupBasketBlocked||!selectedPlan.eligible.length" @click="addSelected"/>
+              <button v-else
                 class="purchase-btn purchase-btn-primary"
                 :disabled="
                   bulkBusy ||
@@ -1446,6 +1512,7 @@ const activeOrderArtwork = computed(() => {
                 <Plus :size="16" aria-hidden="true" /> Thêm địa chỉ
               </button>
             </div>
+            <p v-if="!v2&&addressNotice" role="status" class="customer26-success"><Check :size="18" aria-hidden="true" />{{ addressNotice }}</p>
             <p v-if="addressLoading">Đang tải địa chỉ…</p>
             <p v-if="addressError" class="customer26-error">
               {{ addressError }}
@@ -1489,11 +1556,13 @@ const activeOrderArtwork = computed(() => {
                   ><button
                     class="purchase-btn purchase-btn-danger"
                     :disabled="busy"
+                    :aria-busy="!v2&&removingAddress===a.id||undefined"
                     @click="removeAddress(a.id)"
                   >
-                    Xác nhận</button
+                    {{!v2&&removingAddress===a.id?'Đang xóa…':'Xác nhận'}}</button
                   ><button
                     class="purchase-btn purchase-btn-outline"
+                    :disabled="!v2&&busy"
                     @click="confirmDelete = ''"
                   >
                     Hủy
@@ -1578,7 +1647,9 @@ const activeOrderArtwork = computed(() => {
                 {{ formError }}
               </p>
               <div class="customer26-form-actions">
-                <button
+                <DopAsyncButton v-if="!v2" type="submit" class="purchase-btn purchase-btn-primary"
+                  :label="addressChecking?'Đang kiểm tra…':busy?'Đang lưu…':addressRecovery?'Kiểm tra lại':'Lưu địa chỉ'" :phase="addressPhase" :disabled="busy"/>
+                <button v-else
                   class="purchase-btn purchase-btn-primary"
                   :disabled="busy"
                 >
@@ -1614,7 +1685,7 @@ const activeOrderArtwork = computed(() => {
                     maxlength="200"
                     :aria-invalid="profileFieldErrors.name ? 'true' : undefined"
                     :aria-describedby="profileFieldErrors.name ? 'account-prof-name-err' : undefined"
-                    @input="delete profileFieldErrors.name"
+                    @input="delete profileFieldErrors.name; if(!v2)profileNotice=''"
                   /><small v-if="profileFieldErrors.name" id="account-prof-name-err" class="customer26-error" role="alert">{{ profileFieldErrors.name }}</small></label
                 ><label
                   >Điện thoại<input
@@ -1626,7 +1697,7 @@ const activeOrderArtwork = computed(() => {
                     maxlength="30"
                     :aria-invalid="profileFieldErrors.phone ? 'true' : undefined"
                     :aria-describedby="profileFieldErrors.phone ? 'account-prof-phone-err' : undefined"
-                    @input="delete profileFieldErrors.phone"
+                    @input="delete profileFieldErrors.phone; if(!v2)profileNotice=''"
                   /><small v-if="profileFieldErrors.phone" id="account-prof-phone-err" class="customer26-error" role="alert">{{ profileFieldErrors.phone }}</small></label
                 ><label
                   >Email<input
@@ -1653,7 +1724,10 @@ const activeOrderArtwork = computed(() => {
                 <Check :size="18" aria-hidden="true" /> {{ profileNotice }}
               </p>
               <div class="customer26-form-actions">
-                <button
+                <DopAsyncButton v-if="!v2" type="submit" class="purchase-btn purchase-btn-primary"
+                  :label="profileChecking?'Đang kiểm tra…':busy?'Đang lưu…':profileRecovery?'Kiểm tra lại':profilePhase==='success'?'Đã lưu':'Lưu thay đổi'"
+                  :phase="profilePhase" :disabled="busy"/>
+                <button v-else
                   type="submit"
                   class="purchase-btn purchase-btn-primary"
                   :disabled="busy"

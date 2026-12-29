@@ -4,7 +4,7 @@ const code='gift-123.'+'X'.repeat(43);
 const requestRow=(key:string)=>({...plan,id:'qa-purchase',planId:plan.id,mode:'self',status:'PENDING',claimed:false,requestKey:key,createdAt:new Date().toISOString()});
 const card={id:'qa-card',purchaseId:'gift-123',name:plan.name,faceValue:200000,balance:200000,status:'ACTIVE',createdAt:new Date().toISOString()};
 const buy=(p:Page)=>p.locator('.prepaid-v1-form button[type=submit]');
-async function fixture(page:Page, opts:{failWallet?:boolean;lostBuy?:boolean;lostClaim?:boolean;lostCancel?:boolean;dropBuy?:boolean;failProfile?:boolean;failWalletAfterBuy?:boolean;priorPurchase?:boolean}={}) {
+async function fixture(page:Page, opts:{failWallet?:boolean;lostBuy?:boolean;lostClaim?:boolean;lostCancel?:boolean;dropBuy?:boolean;failProfile?:boolean;failWalletAfterBuy?:boolean;priorPurchase?:boolean;holdBuy?:Promise<void>}={}) {
  let failWallet=!!opts.failWallet, failProfile=!!opts.failProfile, purchases:ReturnType<typeof requestRow>[]=[], cards:typeof card[]=[], writes:string[]=[], claims=0, cancels=0;
  if(opts.lostCancel)purchases=[requestRow('existing')];
  if(opts.priorPurchase)purchases=[{...requestRow('prior-key'),id:'prior-purchase'}];
@@ -16,6 +16,7 @@ async function fixture(page:Page, opts:{failWallet?:boolean;lostBuy?:boolean;los
   if(path==='/api/commerce/prepaid')return failWallet?route.fulfill({status:503,json:{}}):route.fulfill({json:{purchases,cards,entries:[]}});
   if(path==='/api/commerce/prepaid/purchases'&&method==='POST'){
    const key=route.request().postDataJSON().key;writes.push(key);
+   if(opts.holdBuy)await opts.holdBuy;
    if(opts.dropBuy&&writes.length===1)return route.abort('failed');
    if(!purchases.some(row=>row.requestKey===key)){const row=requestRow(key);purchases=[purchases.some(p=>p.id===row.id)?{...row,id:row.id+'-'+writes.length}:row,...purchases];}
    if(opts.lostBuy&&writes.length===1){if(opts.failWalletAfterBuy)failWallet=true;return route.abort('failed');}
@@ -107,4 +108,15 @@ test('V1 wallet recovery after an offline interval releases the resolved purchas
  await page.getByRole('button',{name:'Tạo yêu cầu khác',exact:true}).click();await buy(page).click();
  await expect(page.locator('#prepaid-purchase-qa-purchase-2')).toBeVisible();
  expect(f.writes).toHaveLength(2);expect(f.writes[0]).not.toBe(f.writes[1]);
+});
+
+
+test('V1 first Gift purchase shows a locked waiting control before any recovery message',async({page})=>{
+ let release=()=>{};const holdBuy=new Promise<void>(r=>release=r);
+ const f=await fixture(page,{holdBuy});await page.goto('/prepaid?ui=v1');await buy(page).click();
+ const waiting=page.getByRole('button',{name:'Đang ghi nhận…',exact:true});
+ await expect(waiting).toBeDisabled();await expect(waiting).toHaveAttribute('aria-busy','true');
+ await expect(page.getByText('Yêu cầu mua thẻ chưa được xác nhận.',{exact:true})).toHaveCount(0);
+ await waiting.evaluate(el=>(el as HTMLButtonElement).click());await expect.poll(()=>f.writes.length).toBe(1);
+ release();await expect(page.locator('#prepaid-purchase-qa-purchase')).toBeVisible();expect(f.writes).toHaveLength(1);
 });

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DopAsyncButton from "../common/DopAsyncButton.vue";
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 import { Sparkles, CupSoda, Soup, Cookie, Wallet, RefreshCw, ShoppingCart, UsersRound, Plus } from '@lucide/vue';
@@ -200,9 +201,7 @@ async function addPair() {
             <RouterLink v-if="result !== 'idle' && attemptRoute" :to="attemptRoute" class="mood-add">
               <ShoppingCart :size="17" aria-hidden="true" /> {{ result === 'added' ? 'Mở giỏ' : 'Kiểm tra giỏ' }}
             </RouterLink>
-            <button v-else-if="result === 'idle'" type="button" class="mood-add" :disabled="!canAdd" @click="addPair">
-              <ShoppingCart :size="17" aria-hidden="true" /> {{ pending ? 'Đang thêm…' : 'Thêm 2 món' }}
-            </button>
+            <DopAsyncButton v-else-if="result==='idle'" class="mood-add" :label="pending?'Đang thêm…':'Thêm 2 món'" :phase="pending?'pending':'idle'" :disabled="!canAdd" @click="addPair"/>
           </div>
           <p v-if="notice" class="mood-notice" role="status">
             {{ notice }}

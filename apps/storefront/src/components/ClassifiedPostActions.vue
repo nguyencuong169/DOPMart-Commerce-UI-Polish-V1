@@ -3,11 +3,11 @@
 // Each version styles the `cf-*` classes from its own stylesheet.
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import { Check, Ellipsis, Flag, Handshake, Heart, Link, MessageCircle, Pencil, Repeat, SmilePlus, Trash, UsersRound } from '@lucide/vue';
+import { Check, Ellipsis, Flag, Handshake, Heart, Link, LoaderCircle, MessageCircle, Pencil, Repeat, SmilePlus, Trash, UsersRound } from '@lucide/vue';
 import { CLASSIFIED_REACTIONS, classifiedState, type Classified, type ClassifiedReactionKind } from '../services/classifieds';
 import { contactAction } from '../utils/classifiedContact';
 
-const props = defineProps<{ post: Classified; readOnly: boolean; threadOpen: boolean; reactorsOpen: boolean; busy: boolean }>();
+const props = defineProps<{ post: Classified; readOnly: boolean; threadOpen: boolean; reactorsOpen: boolean; busy: boolean; pendingAction?: "finish"|"renew"|"delete"|"report"|"" }>();
 const emit = defineEmits<{
   react: [kind: ClassifiedReactionKind]; thread: []; ask: []; reactors: []; report: [];
   edit: []; finish: []; renew: []; remove: [];
@@ -96,8 +96,8 @@ async function copyLink() {
       <template v-else>
         <a v-if="step?.href" class="cf-step" :href="step.href" :title="post.contact" :target="step.href.startsWith('https:') ? '_blank' : undefined" rel="noopener noreferrer">{{ step.label }}<span class="commerce27-sr-only"> cho {{ post.author }}</span></a>
         <button v-else-if="step" type="button" class="cf-step" @click="emit('ask')">{{ step.label }}</button>
-        <button v-else-if="post.own && active" type="button" class="cf-step cf-step--own" :disabled="busy" @click="emit('edit')"><Pencil :size="16" aria-hidden="true" />Sửa</button>
-        <button v-else-if="post.own" type="button" class="cf-step cf-step--own" :disabled="busy" @click="emit('renew')"><Repeat :size="16" aria-hidden="true" />Gia hạn 7 ngày</button>
+        <button v-else-if="post.own && active" type="button" class="cf-step cf-step--own" :disabled="busy" @click="emit('edit')" :aria-busy="pendingAction==='finish'||undefined"><LoaderCircle v-if="pendingAction==='finish'" :size="16" aria-hidden="true"/><Pencil v-else :size="16" aria-hidden="true" />{{pendingAction==='finish'?'Đang kết thúc…':'Sửa'}}</button>
+        <button v-else-if="post.own" type="button" class="cf-step cf-step--own" :disabled="busy" @click="emit('renew')" :aria-busy="pendingAction==='renew'||undefined"><LoaderCircle v-if="pendingAction==='renew'" :size="16" aria-hidden="true"/><Repeat v-else :size="16" aria-hidden="true" />{{pendingAction==='renew'?'Đang gia hạn…':'Gia hạn 7 ngày'}}</button>
         <div class="cf-overflow">
           <button type="button" class="cf-act" aria-label="Thêm thao tác" title="Thêm thao tác" :aria-expanded="open === 'menu'" @click="toggle('menu')"><Ellipsis :size="20" aria-hidden="true" /></button>
           <div v-if="open === 'menu'" class="cf-pop cf-menu" :data-up="menuUp" role="group" aria-label="Thao tác với bài">

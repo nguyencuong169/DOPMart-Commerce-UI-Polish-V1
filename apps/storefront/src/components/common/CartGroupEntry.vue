@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DopAsyncButton from "./DopAsyncButton.vue";
 import { nextTick, ref, watch } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
 import { ArrowRight, Link, UsersRound } from '@lucide/vue';
@@ -57,7 +58,7 @@ async function createGroup() {
     const pending=pendingGroupCreate(customer.checkoutOwner.value);
     pendingCreate.value=!!pending;
     if(pending){groupName.value=pending.name;duration.value=pending.durationMinutes;}
-    actions.showToast('Chưa xác nhận được nhóm. Bấm Tạo nhóm để kiểm tra lại.', 'error');
+    actions.showToast(isV1 && pendingCreate.value ? 'Chưa xác nhận được nhóm. Bấm Kiểm tra nhóm để kiểm tra lại.' : 'Chưa xác nhận được nhóm. Bấm Tạo nhóm để kiểm tra lại.', 'error');
   } finally {
     busy.value = false;
   }
@@ -86,7 +87,10 @@ function joinGroup() {
         <label v-if="isV1" class="cart-group-name"><span>Tên nhóm / dự án</span><input v-model="groupName" type="text" class="checkout-input" maxlength="100" placeholder="Ví dụ: Team Marketing" :disabled="busy||pendingCreate" /></label>
         <DopSelect :model-value="duration" :options="options" label="Thời gian mở nhóm"
           :show-label="false" size="lg" :disabled="busy||pendingCreate" @change="duration = Number($event)" />
-        <button type="button" class="purchase-btn purchase-btn-outline cart-group-cta" :class="{ 'cart-group-cta--hub': groupHub }" :disabled="busy" @click="createGroup">
+        <DopAsyncButton v-if="isV1" class="purchase-btn purchase-btn-outline cart-group-cta" :class="{'cart-group-cta--hub':groupHub}"
+          :label="busy?(pendingCreate?'Đang kiểm tra…':'Đang tạo nhóm…'):pendingCreate?'Kiểm tra nhóm':'Tạo nhóm'" :phase="busy?(pendingCreate?'checking':'pending'):pendingCreate?'recovery':'idle'"
+          variant="outline" :disabled="busy" @click="createGroup"/>
+        <button v-else type="button" class="purchase-btn purchase-btn-outline cart-group-cta" :class="{ 'cart-group-cta--hub': groupHub }" :disabled="busy" @click="createGroup">
           {{ busy ? 'Đang tạo nhóm…' : 'Tạo nhóm' }}
         </button>
       </div>
@@ -95,7 +99,7 @@ function joinGroup() {
           aria-controls="cart-group-invite" @click="toggleInvite"><Link :size="15" aria-hidden="true" /> {{ inviteOpen ? 'Đóng nhập mã' : 'Nhập mã mời' }}</button>
         <RouterLink v-if="!groupHub" to="/group-orders" class="purchase-text-link">Nhóm của tôi <ArrowRight :size="15" aria-hidden="true" /></RouterLink>
       </div>
-      <p v-if="pendingCreate" role="status" class="cart-group-pending">Chưa xác nhận nhóm trước. Bấm Tạo nhóm để kiểm tra lại.</p>
+      <p v-if="pendingCreate" role="status" class="cart-group-pending">Chưa xác nhận nhóm trước. Bấm {{isV1 ? 'Kiểm tra nhóm' : 'Tạo nhóm'}} để kiểm tra lại.</p>
       <form id="cart-group-invite" v-show="inviteOpen" class="cart-group-invite" @submit.prevent="joinGroup" @keydown.esc.prevent="toggleInvite">
         <label for="cart-group-code">Mã mời hoặc link nhóm</label>
         <input id="cart-group-code" ref="inviteInput" v-model="inviteValue" type="text" class="checkout-input"

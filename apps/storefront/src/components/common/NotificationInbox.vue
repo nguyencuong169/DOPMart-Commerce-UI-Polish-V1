@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowRight, Bell, Check, CheckCheck, CreditCard, Newspaper, Package, Settings, Tag, UsersRound, X } from '@lucide/vue';
+import { ArrowRight, Bell, Check, CheckCheck, LoaderCircle, CreditCard, Newspaper, Package, Settings, Tag, UsersRound, X } from '@lucide/vue';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import { useHeaderPopover } from '../../../../use-header-popover';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
@@ -55,6 +55,7 @@ const loading = ref(false);
 const loadError = ref(false);
 const readError = ref(false);
 const saving = ref(false);
+const receiptTarget=ref<string|null>(null);
 const unread = computed(() => snapshot.value?.unreadCount ?? 0);
 const triggerLabel = computed(() => unread.value ? `Thông báo, ${unread.value} chưa đọc` : 'Thông báo');
 const notices = computed(() => {
@@ -270,6 +271,7 @@ async function markRead(id?: string) {
   loading.value = false;
   readError.value = false;
   saving.value = true;
+  receiptTarget.value=id??"*";
   let saved = false;
   try {
     const result = await (id
@@ -295,6 +297,7 @@ async function markRead(id?: string) {
   } finally {
     if (isActive(owner)) {
       saving.value = false;
+  receiptTarget.value=null;
       if (saved) requestLiveRefresh();
       else if (!snapshot.value) requestLiveRefresh();
       else drainRefresh();
@@ -345,6 +348,7 @@ watch(connected, active => {
   filter.value = filterFromRoute();
   loading.value = false;
   saving.value = false;
+  receiptTarget.value=null;
   readError.value = false;
   loadError.value = false;
   close();
@@ -412,13 +416,13 @@ onBeforeUnmount(() => {
               Chưa đọc<span v-if="unread" class="notification-tab-count" aria-hidden="true">{{ unread > 99 ? '99+' : unread }}</span>
             </button>
           </div>
-          <button v-if="unread" type="button" class="notification-action notification-read-all" :aria-label="v2 ? 'Đánh dấu tất cả đã đọc' : undefined" :aria-disabled="saving || undefined" @click="markWithFocus($event)">
-            <CheckCheck :size="16" aria-hidden="true" /><span class="notification-read-all-full">Đánh dấu tất cả đã đọc</span><span class="notification-read-all-short" :aria-hidden="v2 ? true : undefined">Đọc hết</span>
+          <button v-if="unread" type="button" class="notification-action notification-read-all" :aria-label="v2 ? 'Đánh dấu tất cả đã đọc' : undefined" :aria-disabled="saving || undefined" :aria-busy="!v2&&receiptTarget==='*'||undefined" @click="markWithFocus($event)">
+            <LoaderCircle v-if="!v2&&receiptTarget==='*'" :size="16" aria-hidden="true"/><CheckCheck v-else :size="16" aria-hidden="true" /><span class="notification-read-all-full">{{!v2&&receiptTarget==='*'?'Đang lưu…':'Đánh dấu tất cả đã đọc'}}</span><span class="notification-read-all-short" :aria-hidden="v2 ? true : undefined">{{!v2&&receiptTarget==='*'?'Đang lưu…':'Đọc hết'}}</span>
           </button>
         </div>
         <div v-else-if="unread" class="notification-toolbar">
-          <button type="button" class="notification-action notification-read-all" :aria-label="v2 ? 'Đánh dấu tất cả đã đọc' : undefined" :aria-disabled="saving || undefined" @click="markWithFocus($event)">
-            <CheckCheck :size="16" aria-hidden="true" /><span class="notification-read-all-full">Đánh dấu tất cả đã đọc</span><span class="notification-read-all-short" :aria-hidden="v2 ? true : undefined">Đọc hết</span>
+          <button type="button" class="notification-action notification-read-all" :aria-label="v2 ? 'Đánh dấu tất cả đã đọc' : undefined" :aria-disabled="saving || undefined" :aria-busy="!v2&&receiptTarget==='*'||undefined" @click="markWithFocus($event)">
+            <LoaderCircle v-if="!v2&&receiptTarget==='*'" :size="16" aria-hidden="true"/><CheckCheck v-else :size="16" aria-hidden="true" /><span class="notification-read-all-full">{{!v2&&receiptTarget==='*'?'Đang lưu…':'Đánh dấu tất cả đã đọc'}}</span><span class="notification-read-all-short" :aria-hidden="v2 ? true : undefined">{{!v2&&receiptTarget==='*'?'Đang lưu…':'Đọc hết'}}</span>
           </button>
         </div>
 
@@ -459,9 +463,9 @@ onBeforeUnmount(() => {
               </div>
               <button
                 v-if="!notice.readAt" type="button" class="notification-read"
-                :aria-label="`Đánh dấu đã đọc: ${notice.title}`" :aria-disabled="saving || undefined"
+                :aria-label="`Đánh dấu đã đọc: ${notice.title}`" :aria-disabled="saving || undefined" :aria-busy="!v2&&receiptTarget===notice.id||undefined"
                 @click="markWithFocus($event, notice.id)"
-              ><Check :size="18" aria-hidden="true" /></button>
+              ><LoaderCircle v-if="!v2&&receiptTarget===notice.id" :size="18" aria-hidden="true"/><Check v-else :size="18" aria-hidden="true" /></button>
             </li>
             </template>
           </ol>

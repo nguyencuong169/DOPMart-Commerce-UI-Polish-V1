@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DopAsyncButton from "../components/common/DopAsyncButton.vue";
 import { normalizeOrderStatus } from "../utils/customerOrders";
 import { displayedSellerGroups, hasMatchingSellerBreakdown, nonCancelledSellerTotal, productSeller, selectedSellerVoucherCodes, type SellerOrderSummary } from "../utils/v1SellerDisplay";
 import type { Product } from "../types";
@@ -259,7 +260,7 @@ function checkDeliveryField(field:keyof DeliveryFields){
 }
 
 const reviewHeading=ref<HTMLElement|null>(null);
-const reviewAction=ref<HTMLButtonElement|null>(null);
+const reviewAction=ref<{focus:()=>void}|null>(null);
 const placedHeading=ref<HTMLElement|null>(null);
 function editDelivery(){
   quote.value=null;
@@ -512,6 +513,7 @@ async function confirmReady(){
 }
 // Owner cancels the whole group; a member leaves it and their group items go with them.
 const exitConfirm=ref(false);
+const pendingGroupAction=ref<"exit"|"extend"|"remove"|"">("");
 const exitPanel=ref<HTMLElement>();
 const exitButton=ref<HTMLButtonElement>();
 async function toggleExit(){
@@ -532,15 +534,15 @@ watch(canRemove,value=>{if(!value)removeTarget.value="";});
 async function removeMember(memberId:string){
   const g=group.value, session=customer.sessionRevision();
   if(!g||!canRemove.value||busy.value)return;
-  busy.value=true;failure.value="";
+  busy.value=true;pendingGroupAction.value="remove";failure.value="";
   try{const next=await customer.request<Group>("/commerce/group-orders/"+g.id+"/members/"+encodeURIComponent(memberId),"DELETE");if(mutationRoomIsCurrent(g,session))acceptSnapshot(next);}
   catch{if(mutationRoomIsCurrent(g,session))await reconcileMutation(g,session,current=>current.isMember&&!current.members.some(m=>m.id===memberId),"Thành viên vẫn trong nhóm. Kiểm tra trạng thái trước khi thử lại.");}
-  finally{removeTarget.value="";busy.value=false;}
+  finally{removeTarget.value="";busy.value=false;pendingGroupAction.value="";}
 }
 async function exitGroup(){
   const g=group.value, session=customer.sessionRevision();
   if(!g||!canExit.value||busy.value||!synchronized.value)return;
-  busy.value=true;failure.value="";
+  busy.value=true;pendingGroupAction.value="exit";failure.value="";
   const leaveConfirmed=async()=>{forgetGroup(g.inviteCode);setShoppingMode("personal");await router.push("/cart");};
   try{
     if(g.isOwner){const next=await customer.request<Group>("/commerce/group-orders/"+g.id+"/cancel","POST",{});if(mutationRoomIsCurrent(g,session)){acceptSnapshot(next);if(group.value?.status==="CANCELLED")setShoppingMode("personal");}}
@@ -554,12 +556,12 @@ async function exitGroup(){
         ()=>{if(g.isOwner)setShoppingMode("personal");else void leaveConfirmed();});
       if(confirmed){if(g.isOwner)setShoppingMode("personal");else await leaveConfirmed();}
     }
-  }finally{busy.value=false;}
+  }finally{busy.value=false;pendingGroupAction.value="";}
 }
 async function extendGroup(){
   const g=group.value, session=customer.sessionRevision();
   if(!g?.isOwner||!isOpen.value||busy.value||!synchronized.value)return;
-  busy.value=true;failure.value="";
+  busy.value=true;pendingGroupAction.value="extend";failure.value="";
   try{
     const next=await customer.request<Group>("/commerce/group-orders/"+g.id+"/extend","POST",{minutes:30});
     if(mutationRoomIsCurrent(g,session))acceptSnapshot(next);
@@ -569,7 +571,7 @@ async function extendGroup(){
       current=>Date.parse(current.expiresAt)>=Date.parse(g.expiresAt)+30*60000,
       "Thời hạn hiện tại chưa tăng 30 phút. Kiểm tra thời gian còn lại trước khi thử lại.");
   }
-  finally{busy.value=false;}
+  finally{busy.value=false;pendingGroupAction.value="";}
 }
 async function copyInvite(){
   failure.value="";
@@ -759,7 +761,7 @@ onUnmounted(()=>{disposed=true;reviewListObserver?.disconnect();stopStream();set
         <span v-if="group.isMember" role="status">{{ !synchronized ? 'Đang kết nối lại' : realtime ? 'Đồng bộ trực tiếp' : 'Đồng bộ định kỳ' }}</span>
         <div v-if="isOpen&&group.isMember" class="gs-status-actions">
           <button v-if="groupStage" type="button" class="gs-button" :disabled="busy" @click="copyInvite"><Copy :size="16" aria-hidden="true"/> Sao chép link mời</button>
-          <button v-if="group.isOwner" type="button" class="gs-button" aria-label="Gia hạn 30 phút" :disabled="busy||!synchronized" @click="extendGroup"><template v-if="!groupStage"><span class="gs-cart-action-label">Gia hạn 30 phút</span><span class="gs-cart-action-short">Gia hạn</span></template><template v-else>Gia hạn 30 phút</template></button>
+          <button v-if="group.isOwner" type="button" class="gs-button" aria-label="Gia hạn 30 phút" :aria-busy="!groupStage&&pendingGroupAction==='extend'||undefined" :disabled="busy||!synchronized" @click="extendGroup"><template v-if="!groupStage"><span class="gs-cart-action-label">{{pendingGroupAction==='extend'?'Đang gia hạn…':'Gia hạn 30 phút'}}</span><span class="gs-cart-action-short">{{pendingGroupAction==='extend'?'Đang gia hạn…':'Gia hạn'}}</span></template><template v-else>Gia hạn 30 phút</template></button>
         </div>
       </div>
     </template>
@@ -781,7 +783,7 @@ onUnmounted(()=>{disposed=true;reviewListObserver?.disconnect();stopStream();set
         <div><h2>{{group.isOwner?'Hủy nhóm này?':'Rời nhóm này?'}}</h2>
           <p class="gs-muted">{{group.isOwner?'Nhóm giải tán, món đã chọn trong nhóm bị xóa. Giỏ cá nhân giữ nguyên.':'Món bạn đã chọn trong nhóm sẽ bị bỏ. Bạn có thể vào lại khi nhóm còn mở.'}}</p></div>
         <div class="gs-exit-actions">
-          <button type="button" class="gs-button gs-danger purchase-btn-danger" :disabled="busy||!synchronized" @click="exitGroup">{{group.isOwner?'Xác nhận hủy nhóm':'Xác nhận rời nhóm'}}</button>
+          <button type="button" class="gs-button gs-danger purchase-btn-danger" :disabled="busy||!synchronized" @click="exitGroup" :aria-busy="!groupStage&&pendingGroupAction==='exit'||undefined">{{!groupStage&&pendingGroupAction==='exit'?(group.isOwner?'Đang hủy nhóm…':'Đang rời nhóm…'):group.isOwner?'Xác nhận hủy nhóm':'Xác nhận rời nhóm'}}</button>
           <button type="button" class="gs-button" :disabled="busy" @click="toggleExit">Giữ nhóm</button>
         </div>
       </section>
@@ -877,7 +879,8 @@ onUnmounted(()=>{disposed=true;reviewListObserver?.disconnect();stopStream();set
         <p v-if="isOpen && failure" class="gs-focus-error" role="alert"><CircleAlert :size="18" aria-hidden="true"/><span>{{failure}}</span></p>
         <p v-else-if="isOpen && !synchronized" class="gs-focus-reconnect" role="status">Đang kết nối lại…</p>
         <div class="gs-focus-actions">
-          <button v-if="isOpen" type="button" class="gs-button gs-primary"
+          <DopAsyncButton v-if="isOpen&&!groupStage" class="gs-button gs-primary" :label="busy?'Đang tham gia…':'Tham gia nhóm'" :phase="busy?'pending':'idle'" :disabled="busy||!synchronized||!isOpen" @click="joinGroup"/>
+          <button v-else-if="isOpen" type="button" class="gs-button gs-primary"
             :disabled="busy||!synchronized||!isOpen" @click="joinGroup">
             {{busy?'Đang tham gia…':'Tham gia nhóm'}} <ArrowRight :size="18" aria-hidden="true"/>
           </button>
@@ -1084,7 +1087,7 @@ onUnmounted(()=>{disposed=true;reviewListObserver?.disconnect();stopStream();set
               <h2>{{group.isOwner?'Hủy nhóm này?':'Rời nhóm này?'}}</h2>
               <p class="gs-muted">{{group.isOwner?'Nhóm giải tán: món mọi người đã chọn trong nhóm sẽ bị xóa, không ai đặt đơn được nữa. Giỏ cá nhân giữ nguyên.':'Món bạn đã chọn trong nhóm sẽ bị bỏ. Bạn có thể vào lại bằng link mời khi nhóm còn mở.'}}</p>
               <div class="gs-exit-actions">
-                <button type="button" class="gs-button gs-danger purchase-btn-danger" :disabled="busy||!synchronized" @click="exitGroup">{{group.isOwner?'Xác nhận hủy nhóm':'Xác nhận rời nhóm'}}</button>
+                <button type="button" class="gs-button gs-danger purchase-btn-danger" :disabled="busy||!synchronized" @click="exitGroup" :aria-busy="!groupStage&&pendingGroupAction==='exit'||undefined">{{!groupStage&&pendingGroupAction==='exit'?(group.isOwner?'Đang hủy nhóm…':'Đang rời nhóm…'):group.isOwner?'Xác nhận hủy nhóm':'Xác nhận rời nhóm'}}</button>
                 <button type="button" class="gs-button" :disabled="busy" @click="exitConfirm=false">Giữ nhóm</button>
               </div>
             </div>
@@ -1156,7 +1159,7 @@ onUnmounted(()=>{disposed=true;reviewListObserver?.disconnect();stopStream();set
                 <div v-if="removeTarget===member.id" class="gs-compact-summary gs-remove-confirm" role="group" :aria-label="'Xác nhận xóa '+member.customer.name+' khỏi nhóm'">
                   <p>Xóa {{member.customer.name}} khỏi nhóm? Món họ đã chọn sẽ bị bỏ.</p>
                   <div class="gs-exit-actions">
-                    <button type="button" class="gs-button gs-danger purchase-btn-danger" :disabled="busy||!synchronized" @click="removeMember(member.id)">Xóa khỏi nhóm</button>
+                    <button type="button" class="gs-button gs-danger purchase-btn-danger" :disabled="busy||!synchronized" @click="removeMember(member.id)" :aria-busy="!groupStage&&pendingGroupAction==='remove'||undefined">{{!groupStage&&pendingGroupAction==='remove'?'Đang xóa…':'Xóa khỏi nhóm'}}</button>
                     <button type="button" class="gs-button" :disabled="busy" @click="removeTarget=''">Giữ lại</button>
                   </div>
                 </div>
@@ -1187,8 +1190,10 @@ onUnmounted(()=>{disposed=true;reviewListObserver?.disconnect();stopStream();set
             </details>
             <div class="purchase-action-bar purchase-mobile-rail gs-v1-review-rail" :data-reviewed="!!quote">
               <div class="purchase-rail-amount"><small>{{quote?'Tổng thanh toán (COD)':'Tạm tính cả nhóm'}}</small><strong>{{formatMoney(quote?.total??groupTotal)}}</strong></div>
-              <button v-if="stage==='delivery'" ref="reviewAction" type="submit" form="group-delivery" class="gs-button gs-primary purchase-btn purchase-btn-primary" :disabled="reviewBusy">{{busy?'Đang kiểm tra…':'Kiểm tra tổng tiền'}}<ArrowRight :size="16" aria-hidden="true"/></button>
-              <button v-else type="button" class="gs-button gs-primary purchase-btn purchase-btn-primary" :disabled="reviewBusy" @click="checkout">{{group.checkoutInProgress||busy?'Đang xử lý…':'Xác nhận đặt hàng (COD)'}}<ArrowRight :size="16" aria-hidden="true"/></button>
+              <DopAsyncButton v-if="stage==='delivery'" ref="reviewAction" type="submit" form="group-delivery" class="gs-button gs-primary purchase-btn purchase-btn-primary"
+                :label="busy?'Đang kiểm tra…':'Kiểm tra tổng tiền'" :phase="busy?'checking':'idle'" :disabled="reviewBusy"/>
+              <DopAsyncButton v-else class="gs-button gs-primary purchase-btn purchase-btn-primary" :label="group.checkoutInProgress||busy?'Đang xử lý…':'Xác nhận đặt hàng (COD)'"
+                :phase="group.checkoutInProgress||busy?'pending':'idle'" :disabled="reviewBusy" @click="checkout"/>
             </div>
           </template>
         </section>

@@ -100,7 +100,7 @@ test('V1 address retry after a lost POST response reuses one creation key',async
  await page.locator('#account-addr-phone').fill('0901234567');
  await page.locator('#account-addr-street').fill('Bàn QA');
  await page.getByRole('button',{name:'Lưu địa chỉ'}).click();
- await expect(page.getByText('Chưa xác nhận được địa chỉ. Vui lòng thử lại.')).toBeVisible();
+ await expect(page.getByText('Chưa xác nhận được địa chỉ. Kiểm tra lại trước khi lưu.')).toBeVisible();
  await page.getByRole('button',{name:'Hủy',exact:true}).click();await page.getByRole('button',{name:'Thêm địa chỉ',exact:true}).click();
  await page.locator('#account-addr-name').fill('QA');await page.locator('#account-addr-phone').fill('0901234567');await page.locator('#account-addr-street').fill('Bàn QA');
  await page.getByRole('button',{name:'Lưu địa chỉ'}).click();
@@ -170,7 +170,7 @@ test('V1 dropped profile write preserves the draft and waits for explicit retry'
  await expect(page.getByText('Chưa xác nhận được thay đổi. Kiểm tra rồi lưu lại.',{exact:true})).toBeVisible();
  await expect(name).toHaveValue('QA updated');await expect(phone).toHaveValue('');
  expect(state.profileWrites).toHaveLength(1);expect(state.profile.name).toBe('QA');expect(state.profile.phone).toBe('0901234567');
- state.profileFailure='normal';await save.click();await expect(page.getByText('Đã lưu thông tin cá nhân.',{exact:true})).toBeVisible();
+ state.profileFailure='normal';await page.getByRole('button',{name:'Kiểm tra lại',exact:true}).click();await expect(page.getByText('Chưa thấy thay đổi đã lưu. Kiểm tra thông tin rồi lưu lại.')).toBeVisible();expect(state.profileWrites).toHaveLength(1);await save.click();await expect(page.getByText('Đã lưu thông tin cá nhân.',{exact:true})).toBeVisible();
  expect(state.profileWrites).toHaveLength(2);expect(state.profileWrites[1]?.phone).toBeNull();
  await page.reload();await expect(name).toHaveValue('QA updated');await expect(phone).toHaveValue('');
 });
@@ -205,8 +205,8 @@ test('V1 a dropped create never mistakes an older identical address for the new 
  const state=await fixture(page);state.addressWriteFailure='drop';state.addresses=[{id:'existing',recipient:'QA',phone:'0901234567',address:'Bàn QA'}];
  await page.goto('/account?tab=addresses&ui=v1');await page.getByRole('button',{name:'Thêm địa chỉ',exact:true}).click();await page.locator('#account-addr-street').fill('Bàn QA');
  await page.getByRole('button',{name:'Lưu địa chỉ',exact:true}).click();
- await expect(page.getByText('Chưa xác nhận được địa chỉ. Vui lòng thử lại.')).toBeVisible();await expect(page.locator('#account-addr-street')).toHaveValue('Bàn QA');expect(state.addresses).toHaveLength(1);
- state.addressWriteFailure='normal';await page.getByRole('button',{name:'Lưu địa chỉ',exact:true}).click();await expect(page.locator('.customer26-address')).toHaveCount(2);expect(state.posts[0]?.key).toBe(state.posts[1]?.key);
+ await expect(page.getByText('Chưa xác nhận được địa chỉ. Kiểm tra lại trước khi lưu.')).toBeVisible();await expect(page.locator('#account-addr-street')).toHaveValue('Bàn QA');expect(state.addresses).toHaveLength(1);
+ state.addressWriteFailure='normal';await page.getByRole('button',{name:'Kiểm tra lại',exact:true}).click();await expect(page.getByText('Chưa thấy thay đổi trong sổ địa chỉ. Kiểm tra rồi lưu lại.')).toBeVisible();expect(state.posts).toHaveLength(1);await page.getByRole('button',{name:'Lưu địa chỉ',exact:true}).click();await expect(page.locator('.customer26-address')).toHaveCount(2);expect(state.posts[0]?.key).toBe(state.posts[1]?.key);
 });
 test('V1 acknowledged address mutations remain visible when the list refresh fails',async({page})=>{
  const state=await fixture(page);state.addressFailAfterWrite=true;
@@ -251,4 +251,20 @@ test('V1 address reviewed edit merges independent fields, surfaces conflict, blo
  await row.getByRole('button',{name:'Xác nhận',exact:true}).click();
  await expect(page.getByText('Địa chỉ vừa thay đổi trên thiết bị khác. Kiểm tra lại trước khi xóa.')).toBeVisible();
  expect(state.addresses).toHaveLength(1);await expect(row).toContainText('Bàn mới hơn');
+});
+
+test('V1 unknown profile write checks concurrent values before an intentional new save',async({page})=>{
+ const state=await fixture(page);state.profileFailure='drop';
+ await page.goto('/account?tab=profile&ui=v1');
+ const name=page.locator('#account-prof-name');await expect(name).toHaveValue('QA');
+ await name.fill('QA my draft');await page.getByRole('button',{name:'Lưu thay đổi',exact:true}).click();
+ const check=page.getByRole('button',{name:'Kiểm tra lại',exact:true});await expect(check).toBeVisible();
+ state.profile.name='QA newer device';state.profileFailure='normal';
+ await check.click();
+ await expect(page.getByText(/Giá trị hiện tại: Họ và tên: QA newer device/)).toBeVisible();
+ await expect(name).toHaveValue('QA my draft');
+ expect(state.profileWrites).toHaveLength(1);expect(state.profile.name).toBe('QA newer device');
+ await page.getByRole('button',{name:'Lưu thay đổi',exact:true}).click();
+ await expect(page.getByText('Đã lưu thông tin cá nhân.',{exact:true})).toBeVisible();
+ expect(state.profileWrites).toHaveLength(2);expect(state.profile.name).toBe('QA my draft');
 });

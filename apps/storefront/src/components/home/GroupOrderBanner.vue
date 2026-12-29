@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DopAsyncButton from "../common/DopAsyncButton.vue";
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
 import { ArrowRight, UsersRound, LoaderCircle } from '@lucide/vue';
@@ -72,7 +73,7 @@ async function handleCreateGroup() {
     if (notice) actions.showToast(notice);
   } catch {
     refreshPending();
-    actions.showToast('Chưa xác nhận được nhóm. Bấm Tạo nhóm để kiểm tra lại.', 'error');
+    actions.showToast(isV1 && pendingCreate.value ? 'Chưa xác nhận được nhóm. Bấm Kiểm tra nhóm để kiểm tra lại.' : 'Chưa xác nhận được nhóm. Bấm Tạo nhóm để kiểm tra lại.', 'error');
   } finally {
     busy.value = false;
   }
@@ -152,7 +153,10 @@ if (isV1) {
               />
             </div>
 
-            <button
+            <DopAsyncButton v-if="isV1" class="home-banner-button home-banner-button--primary group-banner-cta"
+              :label="busy?(pendingCreate?'Đang kiểm tra…':'Đang tạo phòng…'):pendingCreate?'Kiểm tra nhóm':'Tạo nhóm'" :phase="busy?(pendingCreate?'checking':'pending'):pendingCreate?'recovery':'idle'"
+              :disabled="busy" @click="handleCreateGroup"/>
+            <button v-else
               type="button"
               class="home-banner-button home-banner-button--primary group-banner-cta"
               :disabled="busy"

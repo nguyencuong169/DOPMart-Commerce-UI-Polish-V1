@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import DopAsyncButton from "./DopAsyncButton.vue";
 import { onMounted, onBeforeUnmount, nextTick, ref, useId } from 'vue';
 import { LockKeyhole, X, CircleAlert, Check } from '@lucide/vue';
 import { formatMoney } from '../../utils/formatMoney';
 const props=defineProps<{owner:boolean;last:boolean;quantity:number;subtotal:number;busy:boolean;canConfirm:boolean;error?:string}>();
+const v1=__STOREFRONT_DESIGN__==='v1';
 const emit=defineEmits<{cancel:[];confirm:[]}>();
 const dialog=ref<HTMLDialogElement|null>(null),cancelButton=ref<HTMLButtonElement|null>(null);
 const titleId=useId(),descId=useId();
@@ -41,7 +43,8 @@ onBeforeUnmount(()=>{if(dialog.value?.open)dialog.value.close();});
         <p v-if="error" class="grd-error" role="alert">{{error}}</p>
         <p v-else-if="!canConfirm&&!busy" class="grd-error" role="status">Đang đồng bộ nhóm. Chờ kết nối lại để chốt.</p>
         <div class="grd-actions">
-          <button type="button" class="grd-primary" :disabled="busy||!canConfirm" @click="emit('confirm')"><Check :size="18" aria-hidden="true"/>{{busy?'Đang chốt…':'Chốt món'}}</button>
+          <DopAsyncButton v-if="v1" class="grd-primary" :label="busy?'Đang chốt…':'Chốt món'" :phase="busy?'pending':'idle'" :disabled="busy||!canConfirm" @click="emit('confirm')"/>
+          <button v-else type="button" class="grd-primary" :disabled="busy||!canConfirm" @click="emit('confirm')"><Check :size="18" aria-hidden="true"/>{{busy?'Đang chốt…':'Chốt món'}}</button>
           <button ref="cancelButton" type="button" class="grd-secondary" :disabled="busy" @click="close">Tiếp tục chọn món</button>
         </div>
       </div>

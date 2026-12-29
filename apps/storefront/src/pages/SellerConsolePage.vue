@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DopAsyncButton from "../components/common/DopAsyncButton.vue";
 import { useSellerDesktopWorkspace } from '../composables/useSellerDesktopWorkspace';
 import SellerRulesDialog from '../components/seller/SellerRulesDialog.vue';
 import SellerDiscardDialog from '../components/seller/SellerDiscardDialog.vue';
@@ -275,7 +276,7 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
                 Bằng việc {{ shop ? 'cập nhật hồ sơ' : 'gửi đăng ký' }}, bạn đồng ý tuân thủ
                 <button type="button" class="seller-inline-link" aria-haspopup="dialog" @click="rulesDialog?.showRules()">Bảng nội quy gian hàng</button>.
               </p>
-              <button class="purchase-btn purchase-btn-primary" type="submit">{{ shop ? 'Lưu hồ sơ' : 'Gửi đăng ký' }}</button>
+              <DopAsyncButton v-if="v1" class="purchase-btn purchase-btn-primary" type="submit" :label="saving?(shop?'Đang lưu…':'Đang gửi…'):shop?'Lưu hồ sơ':'Gửi đăng ký'" :phase="saving?'pending':'idle'"/><button v-else class="purchase-btn purchase-btn-primary" type="submit">{{ shop ? 'Lưu hồ sơ' : 'Gửi đăng ký' }}</button>
             </div>
           </fieldset>
         </form>
@@ -363,7 +364,7 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
             </li>
           </ul>
           <p v-if="!importPreview.reviewToken" role="status">Sửa các dòng lỗi nếu có, rồi xem trước lại. Bảng không thay đổi sẽ không cần lưu.</p>
-          <button type="button" class="purchase-btn purchase-btn-primary" :disabled="!importPreview.reviewToken || saving || loading || needsRefresh" @click="commitImport">Xác nhận lưu nháp</button>
+          <DopAsyncButton v-if="v1" type="button" class="purchase-btn purchase-btn-primary" :disabled="!importPreview.reviewToken || saving || loading || needsRefresh" @click="commitImport" :label="saving?'Đang lưu…':'Xác nhận lưu nháp'" :phase="saving?'pending':'idle'"/><button v-else type="button" class="purchase-btn purchase-btn-primary" :disabled="!importPreview.reviewToken || saving || loading || needsRefresh" @click="commitImport">Xác nhận lưu nháp</button>
         </template>
       </section>
       <component v-if="editorActive" :is="desktop ? 'dialog' : 'div'" ref="editorSurface"
@@ -408,7 +409,7 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
               </div>
               <button type="button" class="purchase-btn purchase-btn-outline" :disabled="(productDraft.units?.length ?? 0) >= 11" @click="addUnit">Thêm quy cách</button>
             </div>
-            <div class="seller-controls seller-wide"><button class="purchase-btn purchase-btn-primary" type="submit">Lưu sản phẩm</button><button v-if="!desktop" type="button" class="purchase-btn purchase-btn-outline" @click="requestCloseDraft">Đóng</button></div>
+            <div class="seller-controls seller-wide"><DopAsyncButton v-if="v1" class="purchase-btn purchase-btn-primary" type="submit" :label="saving?'Đang lưu…':'Lưu sản phẩm'" :phase="saving?'pending':'idle'"/><button v-else class="purchase-btn purchase-btn-primary" type="submit">Lưu sản phẩm</button><button v-if="!desktop" type="button" class="purchase-btn purchase-btn-outline" @click="requestCloseDraft">Đóng</button></div>
           </fieldset>
         </form>
         <form v-if="stockProduct" class="seller-editor" novalidate @submit.prevent="handleStockSubmit">
@@ -417,7 +418,7 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
           <fieldset class="seller-fields" :disabled="loading || saving || needsRefresh">
             <label>Số lượng thay đổi <input id="seller-stock-delta" v-model.number="stock.delta" type="number" step="1" required :min="-freeStock(stockProduct)" :aria-invalid="sellerErrors.stockDelta ? 'true' : undefined" :aria-describedby="sellerErrors.stockDelta ? 'seller-err-stock-delta' : undefined" @input="delete sellerErrors.stockDelta" /><small v-if="sellerErrors.stockDelta" id="seller-err-stock-delta" class="seller-error" role="alert">{{ sellerErrors.stockDelta }}</small><small>Số dương để nhập, số âm để giảm tồn khả dụng.</small></label>
             <label>Lý do <input id="seller-stock-reason" v-model.trim="stock.reason" required maxlength="180" :aria-invalid="sellerErrors.stockReason ? 'true' : undefined" :aria-describedby="sellerErrors.stockReason ? 'seller-err-stock-reason' : undefined" @input="delete sellerErrors.stockReason" /><small v-if="sellerErrors.stockReason" id="seller-err-stock-reason" class="seller-error" role="alert">{{ sellerErrors.stockReason }}</small></label>
-            <div class="seller-controls seller-wide"><button class="purchase-btn purchase-btn-primary" type="submit">Xác nhận cập nhật tồn</button><button v-if="!desktop" type="button" class="purchase-btn purchase-btn-outline" @click="requestCloseDraft">Đóng</button></div>
+            <div class="seller-controls seller-wide"><DopAsyncButton v-if="v1" class="purchase-btn purchase-btn-primary" type="submit" :label="saving?'Đang cập nhật…':'Xác nhận cập nhật tồn'" :phase="saving?'pending':'idle'"/><button v-else class="purchase-btn purchase-btn-primary" type="submit">Xác nhận cập nhật tồn</button><button v-if="!desktop" type="button" class="purchase-btn purchase-btn-outline" @click="requestCloseDraft">Đóng</button></div>
           </fieldset>
         </form>
       </component>
@@ -481,7 +482,7 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
           <label class="seller-check"><input v-model="voucherDraft.active" type="checkbox" /> Bật voucher</label>
           <label>Bắt đầu (giờ Việt Nam) <input v-model="voucherDraft.startsAt" type="datetime-local" @input="delete sellerErrors.voucherEndsAt" /></label>
           <label>Kết thúc (giờ Việt Nam) <input id="seller-voucher-ends" v-model="voucherDraft.endsAt" type="datetime-local" :aria-invalid="sellerErrors.voucherEndsAt ? 'true' : undefined" :aria-describedby="sellerErrors.voucherEndsAt ? 'seller-err-voucher-ends' : undefined" @input="delete sellerErrors.voucherEndsAt" /><small v-if="sellerErrors.voucherEndsAt" id="seller-err-voucher-ends" class="seller-error" role="alert">{{ sellerErrors.voucherEndsAt }}</small></label>
-          <div class="seller-controls seller-wide"><button class="purchase-btn purchase-btn-primary" type="submit">Lưu voucher</button><button type="button" class="purchase-btn purchase-btn-outline" @click="requestCloseDraft">Đóng</button></div>
+          <div class="seller-controls seller-wide"><DopAsyncButton v-if="v1" class="purchase-btn purchase-btn-primary" type="submit" :label="saving?'Đang lưu…':'Lưu voucher'" :phase="saving?'pending':'idle'"/><button v-else class="purchase-btn purchase-btn-primary" type="submit">Lưu voucher</button><button type="button" class="purchase-btn purchase-btn-outline" @click="requestCloseDraft">Đóng</button></div>
         </fieldset>
       </form>
       <EmptyState v-if="v1 && !data.vouchers?.length && !voucherDraft" compact icon="voucher" message="Quầy chưa có voucher." />
@@ -545,7 +546,7 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
             <h3 id="seller-order-review" tabindex="-1">Xác nhận: {{ sellerOrderActions[order.status]?.[orderAction.status] }}</h3>
             <p v-if="orderAction.status === 'cancelled'">Hủy phần đơn của quầy và giải phóng hàng đang giữ cho phần đơn này.</p>
             <p v-else-if="orderAction.status === 'completed'">Xác nhận chỉ khi khách đã nhận hàng. Tồn thực sẽ giảm theo các món đã giao.</p>
-            <div class="seller-controls"><button type="button" class="purchase-btn" :class="orderAction.status === 'cancelled' ? ['purchase-btn-danger', { 'seller-confirm-cancel': desktop }] : 'purchase-btn-primary'" :disabled="loading || saving || needsRefresh" @click="saveOrder">{{ orderAction.status === 'cancelled' ? 'Hủy phần đơn' : 'Xác nhận' }}</button><button type="button" class="purchase-btn purchase-btn-outline" :disabled="saving" @click="clearDrafts">Quay lại</button></div>
+            <div class="seller-controls"><button type="button" class="purchase-btn" :class="orderAction.status === 'cancelled' ? ['purchase-btn-danger', { 'seller-confirm-cancel': desktop }] : 'purchase-btn-primary'" :disabled="loading || saving || needsRefresh" @click="saveOrder" :aria-busy="v1&&saving||undefined">{{ v1&&saving?'Đang cập nhật…':orderAction.status === 'cancelled' ? 'Hủy phần đơn' : 'Xác nhận' }}</button><button type="button" class="purchase-btn purchase-btn-outline" :disabled="saving" @click="clearDrafts">Quay lại</button></div>
           </div>
           <div v-else class="seller-controls">
             <button type="button" class="purchase-btn" :class="status === 'cancelled' ? 'purchase-btn-outline' : 'purchase-btn-primary'" v-for="(label,status) in sellerOrderActions[order.status]" :key="status"

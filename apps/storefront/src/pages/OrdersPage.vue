@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DopAsyncButton from "../components/common/DopAsyncButton.vue";
 import { recordedUnitArtwork } from "../utils/productArtwork";
 import { homeUnitDetailLink } from "../utils/homeSaleUnit";
 import BreadcrumbTrail from "../components/common/BreadcrumbTrail.vue";
@@ -1027,7 +1028,8 @@ onUnmounted(() => {
                 </div>
                 <div v-if="pendingHere" class="purchase-note" role="status">
                   Chưa xác nhận kết quả thêm {{ pendingHere.lines.reduce((n,l)=>n+l.quantity,0) }} món vào {{ pendingHere.groupId?'giỏ nhóm':'giỏ cá nhân' }}.
-                  <button type="button" class="purchase-btn purchase-btn-primary" :disabled="!!rebuying || !connected" @click="rebuy(o)">{{ rebuying ? 'Đang kiểm tra…' : 'Thử lại yêu cầu' }}</button>
+                  <DopAsyncButton v-if="!v2" class="purchase-btn purchase-btn-primary" :label="rebuying?'Đang kiểm tra…':'Thử lại yêu cầu'" :phase="rebuying?'checking':'recovery'" :disabled="!!rebuying||!connected" @click="rebuy(o)"/>
+                  <button v-else type="button" class="purchase-btn purchase-btn-primary" :disabled="!!rebuying || !connected" @click="rebuy(o)">{{ rebuying ? 'Đang kiểm tra…' : 'Thử lại yêu cầu' }}</button>
                 </div>
                 <p v-else-if="!v2 && toGroup && !groupTargetValid && !rebuyReading" class="customer26-error" role="status">
                   Nhóm chưa sẵn sàng hoặc đã chốt món. Không tự chuyển sang giỏ cá nhân.
@@ -1118,7 +1120,9 @@ onUnmounted(() => {
                       ><strong>{{ formatMoney(rebuySummary.subtotal) }}</strong
                       ><small>Chưa gồm phí giao hàng và ưu đãi.</small>
                     </div>
-                    <button
+                    <DopAsyncButton v-if="!v2" class="purchase-btn purchase-btn-primary" :label="rebuying===o.id?'Đang thêm…':'Thêm món đã chọn'"
+                      :phase="rebuying===o.id?'pending':'idle'" :disabled="!rebuySummary.quantity||!!rebuying||busy||(toGroup&&!groupTargetValid)" @click="rebuy(o)"/>
+                    <button v-else
                       type="button"
                       class="purchase-btn purchase-btn-primary"
                       :disabled="!rebuySummary.quantity || !!rebuying || busy || (!v2 && toGroup && !groupTargetValid)"

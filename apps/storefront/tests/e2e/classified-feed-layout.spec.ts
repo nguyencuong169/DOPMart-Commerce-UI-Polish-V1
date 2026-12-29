@@ -548,3 +548,34 @@ test('comment retry reuses committed intent and does not append a refreshed comm
   await expect(post.getByText('Nội dung sau khi sửa', { exact: true })).toHaveCount(1);
   expect(submitted[4]!.requestId).not.toEqual(submitted[3]!.requestId);
 });
+
+test('V1 actual post actions keep finish and renew locked with visible waiting state',async({page})=>{
+ const now=Date.now();
+ let post:Classified={id:'smart-listing',author:'QA',title:'Bài thử trạng thái',type:'Cần bán',body:'Thông tin mẫu',contact:'Nhắn mình',detail:'50.000đ',created:now,until:now+86400000,own:true,ended:false,expired:false,version:1,likeCount:0,commentCount:0,liked:false,reaction:null,reactions:{heart:0,haha:0,wow:0,sad:0},images:[]};
+ let release=()=>{};let gate=new Promise<void>(r=>release=r);const writes:string[]=[];
+ await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','fixture-smart-classified'));
+ await page.route('**/api/**',async route=>{
+  const path=new URL(route.request().url()).pathname;
+  if(path.endsWith('/classifieds/smart-listing/finish')||path.endsWith('/classifieds/smart-listing/renew')){
+   const action=path.split('/').at(-1)!;writes.push(action);await gate;
+   post={...post,ended:action==='finish',version:post.version+1,until:action==='renew'?post.until+7*86400000:post.until};
+   return route.fulfill({json:{ok:true}});
+  }
+  if(path.endsWith('/classifieds'))return route.fulfill({json:{entries:[post],mine:[post],hiddenCount:0}});
+  if(path.endsWith('/profile'))return route.fulfill({json:{id:'qa',name:'QA',email:'qa@example.test'}});
+  if(path.endsWith('/notifications'))return route.fulfill({json:{unreadCount:0,items:[]}});
+  return route.fulfill({json:[]});
+ });
+ await page.goto('/rao-vat?ui=v1');
+ const card=page.locator('.cf-feed .cf-post').filter({hasText:post.title}).first();
+ await card.getByRole('button',{name:'Thêm thao tác'}).click();
+ await card.getByRole('button',{name:'Kết thúc bài',exact:true}).click();
+ const finish=card.getByRole('button',{name:'Đang kết thúc…'});
+ await expect(finish).toBeDisabled();await expect(finish).toHaveAttribute('aria-busy','true');
+ await expect.poll(()=>writes).toEqual(['finish']);release();
+ const renew=card.getByRole('button',{name:'Gia hạn 7 ngày'});await expect(renew).toBeEnabled();
+ gate=new Promise<void>(r=>release=r);await renew.click();
+ const waiting=card.getByRole('button',{name:'Đang gia hạn…'});await expect(waiting).toBeDisabled();await expect(waiting).toHaveAttribute('aria-busy','true');
+ await expect.poll(()=>writes).toEqual(['finish','renew']);release();
+ await expect(card.getByRole('button',{name:'Sửa',exact:true})).toBeEnabled();
+});

@@ -169,7 +169,7 @@ test('V1 cart group entry duration, invalid invite and lost response',async({pag
  const create=entry.getByRole('button',{name:'Tạo nhóm'});
  await create.click();await expect(page.locator('#toast')).toContainText('Chưa xác nhận được nhóm');
  await page.reload();await expect(entry.getByRole('status')).toContainText('Chưa xác nhận nhóm trước');await expect(selector).toBeDisabled();await expect(name).toBeDisabled();await expect(name).toHaveValue('Team kiểm thử');
- await create.click();await expect(page).toHaveURL(/group-order\/probe-1/);
+ await entry.getByRole('button',{name:'Kiểm tra nhóm'}).click();await expect(page).toHaveURL(/group-order\/probe-1/);
  await expect(page.locator('#toast')).toContainText('Đã xác nhận nhóm. Kiểm tra món trong nhóm; món không khả dụng có thể còn ở giỏ cá nhân.');
  await expect(page.locator('#toast')).not.toContainText('Chưa xác nhận được nhóm');
  expect(created).toHaveLength(2);expect(created[0].body.durationMinutes).toBe(60);expect(created[1].body.durationMinutes).toBe(60);expect(created[0].body.name).toBe('Team kiểm thử');expect(created[1].body.name).toBe('Team kiểm thử');
@@ -211,7 +211,7 @@ test('homepage group creation can recover lost response from the cart without co
  const entry=page.getByRole('region',{name:'Gom đơn cùng đồng nghiệp'});
  await expect(entry.getByRole('status')).toContainText('Chưa xác nhận nhóm trước');
  await expect(entry.getByRole('textbox',{name:'Tên nhóm / dự án'})).toHaveValue('Dự án DOP');
- await entry.getByRole('button',{name:'Tạo nhóm',exact:true}).click();
+ await entry.getByRole('button',{name:'Kiểm tra nhóm',exact:true}).click();
  await expect(page).toHaveURL(/group-order\/home-recovery/);
  await expect(page.locator('#toast')).toContainText('món không khả dụng có thể còn ở giỏ cá nhân');
  expect(created).toHaveLength(2);

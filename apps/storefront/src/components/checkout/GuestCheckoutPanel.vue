@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DopAsyncButton from "../common/DopAsyncButton.vue";
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { Check, ChevronRight, MapPin, ShoppingBag, X } from '@lucide/vue';
 import { formatMoney } from '../../utils/formatMoney';
@@ -255,7 +256,8 @@ function leaveReceipt(destination:'back'|'browse'){
     <p class="guest-kicker">KIỂM TRA ĐƠN</p><h1>Đang xác nhận đơn đặt nhanh</h1>
     <p>Giữ nguyên mã phiên và tổng tiền {{formatMoney(attempt.expectedTotal)}} để tránh đặt trùng. Kiểm tra lại có thể hoàn tất đơn này nếu đơn chưa được ghi nhận.</p>
     <p v-if="error" role="alert" class="guest-error">{{error}}</p>
-    <button type="button" class="guest-primary" :disabled="sending" @click="submit">{{sending?'Đang gửi…':'Kiểm tra lại đơn'}}</button>
+    <DopAsyncButton v-if="v1Rail" class="guest-primary" :label="sending?'Đang kiểm tra…':'Kiểm tra lại đơn'" :phase="sending?'checking':'recovery'" :disabled="sending" @click="submit"/>
+        <button v-else type="button" class="guest-primary" :disabled="sending" @click="submit">{{sending?'Đang gửi…':'Kiểm tra lại đơn'}}</button>
   </div>
   <section v-else-if="handoff?.kind==='review'" class="guest-checkout-success" aria-live="polite">
     <p class="guest-kicker">KIỂM TRA GIỎ HÀNG</p>
@@ -311,7 +313,9 @@ function leaveReceipt(destination:'back'|'browse'){
           <small>Tổng thanh toán</small><strong>{{formatMoney(quote.total)}}</strong>
           <span class="checkout-v1-rail-count" aria-hidden="true">{{itemCount}} món <ChevronRight :size="14" /></span>
         </button>
-        <button type="submit" form="guest-order-form" class="guest-primary" :disabled="!quote||!valid||quoteBusy||sending">{{sending?'Đang đặt hàng…':'Xác nhận đặt hàng'}}</button>
+        <DopAsyncButton v-if="v1Rail" type="submit" form="guest-order-form" class="guest-primary" :label="sending?'Đang đặt hàng…':'Xác nhận đặt hàng'"
+          :phase="sending?'pending':'idle'" :disabled="!quote||!valid||quoteBusy||sending"/>
+        <button v-else type="submit" form="guest-order-form" class="guest-primary" :disabled="!quote||!valid||quoteBusy||sending">{{sending?'Đang đặt hàng…':'Xác nhận đặt hàng'}}</button>
       </div>
       <button type="button" class="guest-secondary" @click="emit('back')">Về giỏ hàng</button>
       <p class="guest-summary-help">Đăng nhập không bắt buộc đối với đơn DOP Mart. Giá và tồn kho được kiểm tra trước khi đặt.</p>

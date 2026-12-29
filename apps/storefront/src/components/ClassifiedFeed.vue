@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DopAsyncButton from "./common/DopAsyncButton.vue";
 import DopSelect from './common/DopSelect.vue';
 // "Rao vặt DOP": the office board as a small social feed. Markup and behaviour are shared by V1 and V3;
 // each version styles the same `cf-*` classes from its own stylesheet.
@@ -7,6 +8,7 @@ import { onBeforeRouteLeave, RouterLink, useRoute, useRouter } from 'vue-router'
 import {
   ArrowRight, ArrowUp, Banknote, Clock, UserRound, ChevronDown, ChevronLeft, ChevronRight, Compass, Flame, Flag, Gift, Handshake, Headphones, Heart, ImagePlus, MapPin, Megaphone, MessageCircle, Pencil, Repeat, ShieldCheck,
   PanelRightClose, PanelRightOpen, Reply, Search, Send, ShoppingBag, Sparkles, Tag, Trash, Trophy, Utensils, X,
+  LoaderCircle,
 } from '@lucide/vue';
 import { connected, sessionReady, sessionRevision } from '../services/customer';
 import { auth } from '../stores/auth';
@@ -78,6 +80,7 @@ const PAGE = 8;
 const visible = ref(PAGE);
 const notice = ref('');
 const busyId = ref('');
+const busyAction=ref<'finish'|'renew'|'delete'|'report'|''>('');
 const now = ref(Date.now());
 
 const formOpen = ref(false);
@@ -232,7 +235,7 @@ const reportingId = ref('');
 const reportReason = ref<string>(CLASSIFIED_REPORT_REASONS[0]);
 const deletingId = ref('');
 
-interface Thread { items: ClassifiedComment[]; loaded: boolean; busy: boolean; revision: number; text: string; error: string; replyTo: ClassifiedComment | null; pending?: { intent: string; requestId: string } }
+interface Thread { items: ClassifiedComment[]; loaded: boolean; busy: boolean; operation?:'send'|'remove'; revision: number; text: string; error: string; replyTo: ClassifiedComment | null; pending?: { intent: string; requestId: string } }
 const threads = reactive<Record<string, Thread>>({});
 const openThreads = ref<string[]>([]);
 
@@ -919,6 +922,7 @@ async function changeV1(post: Classified, action: 'finish' | 'renew' | 'delete')
 async function change(post: Classified, action: 'finish' | 'renew' | 'delete') {
   if (busyId.value) return;
   busyId.value = post.id;
+  busyAction.value=action;
   try {
     if (v1Board) { await changeV1(post, action); return; }
     await classifiedsApi.change(post.id, post.version, action);
@@ -930,13 +934,14 @@ async function change(post: Classified, action: 'finish' | 'renew' | 'delete') {
     if ((error as { status?: number })?.status === 429) notice.value = 'Bạn đang có 10 bài hiển thị. Kết thúc hoặc xóa bớt bài trước khi gia hạn thêm.';
     else fail(error, 'Chưa thực hiện được. Thử lại sau.');
   } finally {
-    busyId.value = '';
+    busyId.value = '';busyAction.value='';
     void recheckLinked();
   }
 }
 async function sendReport(post: Classified) {
   if (busyId.value) return;
   busyId.value = post.id;
+  busyAction.value='report';
   try {
     if (v1Board) {
       await boardAction('report:' + post.id, () => classifiedsApi.report(post.id, reportReason.value),
@@ -957,7 +962,7 @@ async function sendReport(post: Classified) {
   } catch (error) {
     fail(error, 'Chưa gửi được báo cáo. Thử lại sau.');
   } finally {
-    busyId.value = '';
+    busyId.value = '';busyAction.value='';
   }
 }
 async function restoreHidden() {
@@ -1124,7 +1129,7 @@ async function sendComment(post: Classified) {
   const intent = JSON.stringify([text, parentId ?? null, refs]);
   // Retrying the same unacknowledged draft uses its original key; a new intent gets a new key.
   if (t.pending?.intent !== intent) t.pending = { intent, requestId: newClassifiedRequestId() };
-  t.busy = true;
+  t.busy = true;t.operation='send';
   t.revision++;
   t.error = '';
   try {
@@ -1146,14 +1151,14 @@ async function sendComment(post: Classified) {
       : failure?.reason === 'CLASSIFIED_COMMENT_REQUEST_CONFLICT' ? 'Lần gửi này đã được dùng cho nội dung khác. Hãy sửa nội dung trước khi gửi lại.'
       : failure?.status === 429 ? 'Bạn đã bình luận khá nhiều trong bài này.' : 'Chưa gửi được bình luận. Thử lại.';
   } finally {
-    t.busy = false;
+    t.busy = false;t.operation=undefined;
   }
 }
 const deletingCommentId = ref('');
 async function removeComment(post: Classified, comment: ClassifiedComment) {
   const t = thread(post.id);
   if (t.busy) return;
-  t.busy = true;
+  t.busy = true;t.operation='remove';
   t.revision++;
   t.error = '';
   const current = () => threads[post.id] === t;
@@ -1187,7 +1192,7 @@ async function removeComment(post: Classified, comment: ClassifiedComment) {
     }
     if (current()) t.error = 'Chưa xóa được bình luận. Thử lại.';
   } finally {
-    t.busy = false;
+    t.busy = false;t.operation=undefined;
   }
 }
 
@@ -1538,7 +1543,8 @@ function askDelete(post: Classified) {
             </section>
             <p v-if="formError" class="cf-error" role="alert">{{ formError }} <button v-if="offerPendingDraft" type="button" class="cf-link" @click="startOver">Khôi phục nội dung lần gửi trước</button></p>
             <div class="cf-row">
-              <button type="submit" class="cf-btn cf-btn--solid" :disabled="saving || editConflict">{{ saving ? progress || 'Đang lưu…' : editing ? 'Lưu bài' : 'Đăng bài' }}</button>
+              <DopAsyncButton v-if="v1Board" type="submit" class="cf-btn cf-btn--solid" :label="saving?progress||'Đang lưu…':editing?'Lưu bài':'Đăng bài'" :phase="saving?'pending':'idle'" :disabled="saving||editConflict"/>
+              <button v-else type="submit" class="cf-btn cf-btn--solid" :disabled="saving || editConflict">{{ saving ? progress || 'Đang lưu…' : editing ? 'Lưu bài' : 'Đăng bài' }}</button>
               <template v-if="discarding">
                 <span class="cf-ask">Bỏ các thay đổi?</span>
                 <button type="button" class="cf-btn" @click="closeForm">Bỏ thay đổi</button>
@@ -1609,7 +1615,7 @@ function askDelete(post: Classified) {
                     <span v-if="p.images.length > 1" aria-hidden="true">1/{{ p.images.length }}</span>
                   </button>
                 </div>
-                <ClassifiedPostActions :post="p" :read-only="isArchivedLink(p)" :thread-open="openThreads.includes(p.id)" :reactors-open="reactorsOf(p.id).open" :busy="!!busyId"
+                <ClassifiedPostActions :post="p" :read-only="isArchivedLink(p)" :thread-open="openThreads.includes(p.id)" :reactors-open="reactorsOf(p.id).open" :busy="!!busyId" :pending-action="v1Board&&busyId===p.id?busyAction:undefined"
                   @react="kind => react(p, kind)" @thread="toggleThread(p)" @ask="askPoster(p)" @reactors="toggleReactors(p)" @report="startReport(p)"
                   @edit="openForm(p)" @finish="change(p, 'finish')" @renew="change(p, 'renew')" @remove="askDelete(p)" />
                 <div v-if="hasReactions(p) && reactorsOf(p.id).open" class="cf-reactors">
@@ -1619,8 +1625,8 @@ function askDelete(post: Classified) {
                 </div>
                 <div v-if="deletingId === p.id" class="cf-confirm" role="group" aria-label="Xác nhận xóa bài">
                   <span class="cf-ask">Xóa bài này?</span>
-                  <button :id="`cf-delete-${p.id}`" type="button" class="cf-act cf-act--danger" :disabled="!!busyId" @click="change(p, 'delete')"><Trash :size="18" aria-hidden="true" />Xóa bài</button>
-                  <button type="button" class="cf-act" @click="deletingId = ''">Giữ lại</button>
+                  <button :id="`cf-delete-${p.id}`" type="button" class="cf-act cf-act--danger" :disabled="!!busyId" @click="change(p, 'delete')" :aria-busy="v1Board&&busyId===p.id&&busyAction==='delete'||undefined"><Trash :size="18" aria-hidden="true" />{{v1Board&&busyId===p.id&&busyAction==='delete'?'Đang xóa…':'Xóa bài'}}</button>
+                  <button type="button" class="cf-act" :disabled="v1Board&&!!busyId" @click="deletingId = ''">Giữ lại</button>
                 </div>
                 <div v-if="reportingId === p.id" class="cf-report">
                   <p class="cf-report-note">Báo cáo được gửi để xem xét. Tin chỉ ẩn với tài khoản của bạn.</p>
@@ -1632,8 +1638,8 @@ function askDelete(post: Classified) {
                       <option v-for="r in CLASSIFIED_REPORT_REASONS" :key="r" :value="r">{{ r }}</option>
                     </select>
                   </label>
-                  <button type="button" class="cf-act cf-act--danger" :disabled="!!busyId" @click="sendReport(p)">Gửi báo cáo</button>
-                  <button type="button" class="cf-act" @click="reportingId = ''">Hủy</button>
+                  <button type="button" class="cf-act cf-act--danger" :disabled="!!busyId" @click="sendReport(p)" :aria-busy="v1Board&&busyId===p.id&&busyAction==='report'||undefined">{{v1Board&&busyId===p.id&&busyAction==='report'?'Đang gửi…':'Gửi báo cáo'}}</button>
+                  <button type="button" class="cf-act" :disabled="v1Board&&!!busyId" @click="reportingId = ''">Hủy</button>
                 </div>
               </template>
               <template v-else>
@@ -1688,13 +1694,13 @@ function askDelete(post: Classified) {
                   <template v-else-if="p.own">
                     <template v-if="deletingId === p.id">
                       <span class="cf-ask">Xóa bài này?</span>
-                      <button type="button" class="cf-act cf-act--danger" :disabled="!!busyId" @click="change(p, 'delete')"><Trash :size="18" aria-hidden="true" />Xóa bài</button>
-                      <button type="button" class="cf-act" @click="deletingId = ''">Giữ lại</button>
+                      <button type="button" class="cf-act cf-act--danger" :disabled="!!busyId" @click="change(p, 'delete')" :aria-busy="v1Board&&busyId===p.id&&busyAction==='delete'||undefined"><Trash :size="18" aria-hidden="true" />{{v1Board&&busyId===p.id&&busyAction==='delete'?'Đang xóa…':'Xóa bài'}}</button>
+                      <button type="button" class="cf-act" :disabled="v1Board&&!!busyId" @click="deletingId = ''">Giữ lại</button>
                     </template>
                     <template v-else>
                       <button v-if="classifiedState(p) === 'active'" type="button" class="cf-act" :disabled="!!busyId" @click="openForm(p)"><Pencil :size="18" aria-hidden="true" />Sửa</button>
-                      <button v-if="classifiedState(p) === 'active'" type="button" class="cf-act" :disabled="!!busyId" @click="change(p, 'finish')"><Handshake :size="18" aria-hidden="true" />Kết thúc</button>
-                      <button v-else type="button" class="cf-act" :disabled="!!busyId" @click="change(p, 'renew')"><Repeat :size="18" aria-hidden="true" />Gia hạn 7 ngày</button>
+                      <button v-if="classifiedState(p) === 'active'" type="button" class="cf-act" :disabled="!!busyId" @click="change(p, 'finish')" :aria-busy="v1Board&&busyId===p.id&&busyAction==='finish'||undefined"><Handshake :size="18" aria-hidden="true" />{{v1Board&&busyId===p.id&&busyAction==='finish'?'Đang kết thúc…':'Kết thúc'}}</button>
+                      <button v-else type="button" class="cf-act" :disabled="!!busyId" @click="change(p, 'renew')" :aria-busy="v1Board&&busyId===p.id&&busyAction==='renew'||undefined"><Repeat :size="18" aria-hidden="true" />{{v1Board&&busyId===p.id&&busyAction==='renew'?'Đang gia hạn…':'Gia hạn 7 ngày'}}</button>
                       <button type="button" class="cf-act" :disabled="!!busyId" @click="deletingId = p.id"><Trash :size="18" aria-hidden="true" />Xóa</button>
                     </template>
                   </template>
@@ -1709,8 +1715,8 @@ function askDelete(post: Classified) {
                           <option v-for="r in CLASSIFIED_REPORT_REASONS" :key="r" :value="r">{{ r }}</option>
                         </select>
                       </label>
-                      <button type="button" class="cf-act cf-act--danger" :disabled="!!busyId" @click="sendReport(p)">Gửi báo cáo</button>
-                      <button type="button" class="cf-act" @click="reportingId = ''">Hủy</button>
+                      <button type="button" class="cf-act cf-act--danger" :disabled="!!busyId" @click="sendReport(p)" :aria-busy="v1Board&&busyId===p.id&&busyAction==='report'||undefined">{{v1Board&&busyId===p.id&&busyAction==='report'?'Đang gửi…':'Gửi báo cáo'}}</button>
+                      <button type="button" class="cf-act" :disabled="v1Board&&!!busyId" @click="reportingId = ''">Hủy</button>
                     </div>
                     <button v-else type="button" class="cf-act cf-act--quiet" aria-label="Báo cáo" title="Báo cáo" @click="reportingId = p.id; reportReason = CLASSIFIED_REPORT_REASONS[0]"><Flag :size="18" aria-hidden="true" /><span class="cf-act-label">Báo cáo</span></button>
                   </template>
@@ -1735,7 +1741,7 @@ function askDelete(post: Classified) {
                           <template v-if="row.c.own || p.own">
                             <template v-if="deletingCommentId === row.c.id">
                               <span class="cf-cdelete-ask">Xóa bình luận?</span>
-                              <button type="button" class="cf-link cf-link--danger" :disabled="thread(p.id).busy" @click="removeComment(p, row.c)">Xóa</button>
+                              <button type="button" class="cf-link cf-link--danger" :disabled="thread(p.id).busy" @click="removeComment(p, row.c)" :aria-busy="v1Board&&thread(p.id).operation==='remove'||undefined">{{v1Board&&thread(p.id).operation==='remove'?'Đang xóa…':'Xóa'}}</button>
                               <button type="button" class="cf-link" :disabled="thread(p.id).busy" @click="deletingCommentId = ''">Hủy</button>
                             </template>
                             <button v-else type="button" class="cf-link" :disabled="thread(p.id).busy" @click="deletingCommentId = row.c.id">Xóa</button>
@@ -1761,7 +1767,7 @@ function askDelete(post: Classified) {
                       <span class="cf-avatar cf-avatar--sm" :data-tone="authorTone(person.name)" aria-hidden="true">{{ initial(person.name) }}</span><span>{{ person.name }}<small v-if="person.hint" class="cf-mention-hint">{{ person.hint }}</small></span>
                     </li>
                   </ul>
-                  <button type="submit" class="cf-btn cf-btn--solid cf-send" :disabled="thread(p.id).busy || !thread(p.id).text.trim()" aria-label="Gửi bình luận"><Send :size="18" aria-hidden="true" /></button>
+                  <button type="submit" class="cf-btn cf-btn--solid cf-send" :disabled="thread(p.id).busy || !thread(p.id).text.trim()" aria-label="Gửi bình luận" :aria-busy="v1Board&&thread(p.id).operation==='send'||undefined"><LoaderCircle v-if="v1Board&&thread(p.id).operation==='send'" :size="18" aria-hidden="true"/><Send v-else :size="18" aria-hidden="true" /></button>
                 </form>
                 <p v-else class="cf-thread-note">Bài đã đóng nên không nhận thêm bình luận.</p>
               </div>

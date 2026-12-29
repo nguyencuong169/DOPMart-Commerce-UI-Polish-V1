@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DopAsyncButton from "../components/common/DopAsyncButton.vue";
 import { readPrepaidQuote } from "../../../prepaid-commerce";
 import { displayedSellerGroups, hasMatchingSellerBreakdown, productSeller, selectedSellerVoucherCodes } from "../utils/v1SellerDisplay";
 import { stageTone } from '@storefront-pack-tone';
@@ -108,7 +109,7 @@ const showGiftChoice = computed(() => supportsPrepaid &&
 
 const reviewSnapshot = ref<{ fingerprint: string; quote: customer.Quote } | null>(null);
 const reviewTitle = ref<HTMLElement>();
-const reviewButton = ref<HTMLButtonElement>();
+const reviewButton = ref<{focus:()=>void}>();
 const totals = useCartTotals();
 const selected = computed(() => totals.value.selectedItems);
 const sellerGroups = computed(() => displayedSellerGroups(selected.value, row => row.product, sellerCommerce));
@@ -852,7 +853,9 @@ async function submit() {
           <strong>{{ recovery === 'checking' ? 'Đang kiểm tra giao dịch trước…' : 'Chưa kiểm tra được giao dịch trước' }}</strong>
           <p v-if="recovery === 'failed'">Hãy kiểm tra lại để tránh đặt trùng.</p>
         </div>
-        <button v-if="recovery === 'failed'" type="button" class="purchase-btn purchase-btn-outline" @click="reconcileCheckout()">Kiểm tra lại</button>
+        <DopAsyncButton v-if="!v2" class="purchase-btn purchase-btn-outline" variant="outline"
+          :label="recovery==='checking'?'Đang kiểm tra…':'Kiểm tra lại'" :phase="recovery==='checking'?'checking':'recovery'" @click="reconcileCheckout()"/>
+        <button v-else-if="recovery === 'failed'" type="button" class="purchase-btn purchase-btn-outline" @click="reconcileCheckout()">Kiểm tra lại</button>
       </section>
       <CartReadNotice v-else-if="personalCartStatus !== 'ready'"
         :phase="personalCartStatus" :disabled="customer.busy.value" @retry="retryPersonalCart" />
@@ -1128,7 +1131,10 @@ async function submit() {
                 enterkeyhint="done"
                 :disabled="submitting || quoteBusy"
                 @keydown.enter="applyVoucherFromKeyboard"
-              /><button
+              /><DopAsyncButton v-if="!v2" class="purchase-btn purchase-btn-outline" variant="outline"
+                :label="quoteBusy?'Đang kiểm tra…':'Áp dụng'" :phase="quoteBusy?'checking':'idle'" icon="none"
+                :disabled="quoteBusy||submitting||reviewRequired" @click="applyVoucher"/>
+              <button v-else
                 type="button"
                 class="purchase-btn purchase-btn-outline"
                 :disabled="quoteBusy || submitting || reviewRequired"
@@ -1297,7 +1303,10 @@ async function submit() {
                   : "Xác nhận tổng tiền để tiếp tục đặt hàng."
               }}
             </p>
-            <button
+            <DopAsyncButton v-if="!v2" class="purchase-btn purchase-btn-outline checkout25-quote-retry" variant="outline"
+              :label="quoteBusy?'Đang kiểm tra…':'Kiểm tra tổng tiền'" :phase="quoteBusy?'checking':'idle'" icon="search"
+              :disabled="quoteBusy||submitting||reviewRequired||voucherDirty" @click="preview()"/>
+            <button v-else
               type="button"
               class="purchase-btn purchase-btn-outline checkout25-quote-retry"
               :disabled="
@@ -1417,12 +1426,20 @@ async function submit() {
               <small>{{ totalLabel }}</small><strong>{{ formatMoney(totalAmount) }}</strong>
               <span v-if="compactRail" class="checkout-v1-rail-count" aria-hidden="true">{{ selectedCount }} món <ChevronRight :size="14" /></span>
             </component>
-            <button v-if="checkExistingOrder" type="button" :disabled="submitting || customer.busy.value"
+            <DopAsyncButton v-if="checkExistingOrder&&!v2" class="purchase-btn purchase-btn-primary" phase="recovery" label="Kiểm tra đơn hàng"
+              :disabled="submitting||customer.busy.value" @click="reconcileCheckout(true)"/>
+            <button v-else-if="checkExistingOrder" type="button" :disabled="submitting || customer.busy.value"
               @click="reconcileCheckout(true)" class="purchase-btn purchase-btn-primary">Kiểm tra đơn hàng</button>
             <RouterLink v-else-if="stockConflict || selectedUnavailable.length" to="/cart" class="purchase-btn purchase-btn-primary">Sửa giỏ hàng</RouterLink>
             <button v-else-if="previousPayment" type="button"
               class="purchase-btn purchase-btn-primary" aria-describedby="checkout-price-review"
               :disabled="!canOrder" @click="acknowledgePriceChange">Đã xem lại tổng tiền</button>
+            <DopAsyncButton v-else-if="!v2" class="purchase-btn purchase-btn-primary" ref="reviewButton"
+              :type="deliveryNeedsAttention?'button':'submit'" form="checkout-order-form"
+              :label="submitting?'Đang đặt hàng…':deliveryNeedsAttention?'Bổ sung thông tin':'Xác nhận đặt hàng'"
+              :phase="submitting?'pending':'idle'" :disabled="deliveryNeedsAttention?submitting:!canOrder"
+              :described-by="deliveryNeedsAttention?'checkout-delivery-reminder':undefined"
+              @click="deliveryNeedsAttention && focusDeliveryField()"/>
             <button v-else
               class="purchase-btn purchase-btn-primary"
               :type="deliveryNeedsAttention ? 'button' : 'submit'"

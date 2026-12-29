@@ -13,6 +13,7 @@ import {
   loadPartnerVouchers, savePartnerVoucher, partnerVoucherIssue,
   voucherIssue,
 } from "../stores/deals";
+import { useVoucherCardAction } from "../composables/useVoucherCardAction";
 import { useBrowseBasket } from "../composables/useBrowseBasket";
 import EmptyState from "../components/common/EmptyState.vue";
 import ProductGrid from "../components/ProductGrid.vue";
@@ -35,6 +36,7 @@ import DopSelect from "../components/common/DopSelect.vue";
 import * as customer from "../services/customer";
 
 const router = useRouter();
+const voucherAction=useVoucherCardAction();
 const v2 = __STOREFRONT_DESIGN__ !== "v1";
 const showPrepaidCards = __STOREFRONT_DESIGN__ !== "v2";
 const v3 = __STOREFRONT_DESIGN__ === "v3";
@@ -269,6 +271,19 @@ async function saveVoucher(code: string, partnerId?:string) {
     "Đã lưu mã " + code + (offer?.issuerName ? " · " + offer.issuerName : "") + ". Chọn mã đã lưu tại trang thanh toán.",
     "success",
   );
+}
+async function saveV1Voucher(v:VoucherItem){
+  const focus=document.activeElement;
+  await voucherAction.save(v);
+  if(voucherAction.problem(v)){
+    voucherRevalidating.value=true;
+    try{await loadVouchers(true);}
+    finally{
+      voucherRevalidating.value=false;await nextTick();
+      if(!eligibleDopVouchers.value.some(row=>row.code===v.code)&&focus instanceof HTMLElement&&!focus.isConnected&&document.activeElement===document.body)
+        document.getElementById('deals-vouchers-heading')?.focus();
+    }
+  }
 }
 function pick(id: string) {
   dealsState.category = id === 'sale' ? 'all' : id;
@@ -559,9 +574,13 @@ function pick(id: string) {
               :key="v.code"
               :v="v"
               :is-saved="dealsState.saved.includes(v.code)"
-              :busy="dealsState.walletBusy || voucherRevalidating"
-              :saving="savingVoucherCode === v.code"
-              @save="saveVoucher($event)"
+              :busy="dealsState.walletBusy || voucherRevalidating || !!voucherAction.active.value || !!voucherAction.checking.value"
+              :saving="voucherAction.active.value===voucherAction.key(v)"
+              :checking="voucherAction.checking.value===voucherAction.key(v)"
+              :problem="voucherAction.problem(v)"
+              @save="saveV1Voucher(v)"
+              @check="voucherAction.check(v)"
+              @use="voucherAction.use(v)"
             />
           </div>
           <div v-else class="coupon-strip-empty">
