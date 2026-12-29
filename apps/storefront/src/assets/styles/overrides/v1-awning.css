@@ -319,8 +319,7 @@
   .v1-showcase-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0 var(--space-4);
-    border-top: 1px solid var(--awning-cream-border);
+    gap: var(--space-3) var(--space-4);
     width: 100%;
     flex: none;
     list-style: none;
@@ -332,12 +331,11 @@
     display: flex;
     align-items: center;
     gap: var(--space-3);
-    padding: var(--space-3) 0;
+    padding: var(--space-2-5) var(--space-3);
     min-width: 0;
-  }
-
-  .v1-showcase-pill:nth-child(n + 3) {
-    border-top: 1px solid var(--awning-cream-border);
+    background: var(--commerce-neutral);
+    border: 1px solid var(--commerce-control-line);
+    border-radius: 10px;
   }
 
   .v1-showcase-icon {
