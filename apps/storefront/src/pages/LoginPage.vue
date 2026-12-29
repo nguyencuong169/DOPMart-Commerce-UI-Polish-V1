@@ -1,11 +1,7 @@
 <script setup lang="ts">
 import BreadcrumbTrail from "../components/common/BreadcrumbTrail.vue";
 import * as customer from "../services/customer";
-import {
-  claimGuestCart,
-  reloadRemoteWishlist,
-  actions,
-} from "../runtime/storefront";
+import { claimGuestCart, reloadRemoteWishlist, actions } from "../runtime/storefront";
 import {
   computed,
   nextTick,
@@ -18,7 +14,12 @@ import {
 import { isSafeJourneyRedirect } from "../utils/shoppingJourney";
 import { RouterLink, useRoute, useRouter } from "vue-router";
 import { auth } from "../stores/auth";
-import { readGuestAttempt, readGuestHandoff, saveGuestHandoff, readSharedGuestCheckout } from "../utils/guestCheckout";
+import {
+  readGuestAttempt,
+  readGuestHandoff,
+  saveGuestHandoff,
+  readSharedGuestCheckout,
+} from "../utils/guestCheckout";
 import { readGuestCart, readGuestTransfer } from "../utils/guestCart";
 import {
   Eye,
@@ -41,11 +42,9 @@ const showDesktopWindow = ref(desktopWindowQuery?.matches ?? false);
 const updateDesktopWindow = (event: MediaQueryListEvent) => {
   showDesktopWindow.value = event.matches;
 };
-onMounted(() =>
-  desktopWindowQuery?.addEventListener("change", updateDesktopWindow),
-);
+onMounted(() => desktopWindowQuery?.addEventListener("change", updateDesktopWindow));
 onBeforeUnmount(() =>
-  desktopWindowQuery?.removeEventListener("change", updateDesktopWindow),
+  desktopWindowQuery?.removeEventListener("change", updateDesktopWindow)
 );
 const isReg = ref(route.name === "register" || route.query.mode === "register"),
   visible = ref(false),
@@ -72,11 +71,11 @@ watch(
       failure.value = "";
       clearFieldErrors();
     }
-  },
+  }
 );
 const router = useRouter();
 const redirectPath = computed(() =>
-  isSafeJourneyRedirect(route.query.redirect) ? route.query.redirect : null,
+  isSafeJourneyRedirect(route.query.redirect) ? route.query.redirect : null
 );
 const purchaseLogin = computed(() => redirectPath.value === "/checkout");
 const prepaidLogin = computed(
@@ -84,20 +83,20 @@ const prepaidLogin = computed(
     (route.query.intent === "prepaid-claim" ||
       route.query.intent === "prepaid-purchase") &&
     !!redirectPath.value &&
-    /^\/prepaid(?:[?#]|$)/.test(redirectPath.value),
+    /^\/prepaid(?:[?#]|$)/.test(redirectPath.value)
 );
 const wishlistLogin = computed(
-  () => route.query.intent === "wishlist" && !!redirectPath.value,
+  () => route.query.intent === "wishlist" && !!redirectPath.value
 );
-const voucherLogin = computed(
-  () => redirectPath.value === "/deals#deals-vouchers",
-);
+const voucherLogin = computed(() => redirectPath.value === "/deals#deals-vouchers");
 const v1Description = computed(() => {
   const action = isReg.value ? "Tạo tài khoản" : "Đăng nhập";
   if (purchaseLogin.value)
     return `${action} để tiếp tục thanh toán. Giỏ hàng được giữ lại.`;
   if (prepaidLogin.value)
-    return `Sau khi ${isReg.value ? "tạo tài khoản" : "đăng nhập"}, bạn sẽ quay lại trang thẻ trả trước.`;
+    return `Sau khi ${
+      isReg.value ? "tạo tài khoản" : "đăng nhập"
+    }, bạn sẽ quay lại trang thẻ trả trước.`;
   if (wishlistLogin.value)
     return `${action} để lưu món yêu thích, sau đó quay lại trang đang xem.`;
   if (voucherLogin.value)
@@ -119,9 +118,9 @@ const authModes = [
 ] as const;
 const v3 = __STOREFRONT_DESIGN__ === "v3";
 const visibleAuthModes = computed(() =>
-  v3 ? authModes.filter((mode) => mode.register === isReg.value) : authModes,
+  v3 ? authModes.filter((mode) => mode.register === isReg.value) : authModes
 );
-type AuthMode = (typeof authModes)[number]["key"];
+type AuthMode = typeof authModes[number]["key"];
 const stageForms = reactive({
   signin: { name: "", contact: "", password: "", failure: "", visible: false },
   signup: { name: "", contact: "", password: "", failure: "", visible: false },
@@ -130,13 +129,10 @@ async function switchStageMode(register: boolean) {
   if (customer.busy.value) return;
   isReg.value = register;
   await nextTick();
-  document
-    .getElementById(register ? "v2-signup-heading" : "v2-signin-heading")
-    ?.focus();
+  document.getElementById(register ? "v2-signup-heading" : "v2-signin-heading")?.focus();
 }
 async function submit(eventOrMode?: Event | AuthMode) {
-  const stage =
-    typeof eventOrMode === "string" ? stageForms[eventOrMode] : null;
+  const stage = typeof eventOrMode === "string" ? stageForms[eventOrMode] : null;
   const register = stage ? eventOrMode === "signup" : isReg.value;
   const form = stage ?? {
     name: name.value,
@@ -176,8 +172,8 @@ async function submit(eventOrMode?: Event | AuthMode) {
           fieldErrors.name
             ? "auth-name"
             : fieldErrors.contact
-              ? "auth-contact"
-              : "auth-pass",
+            ? "auth-contact"
+            : "auth-pass"
         )
         ?.focus();
       return;
@@ -190,7 +186,7 @@ async function submit(eventOrMode?: Event | AuthMode) {
     setFailure(
       register
         ? "Nhập đầy đủ thông tin và mật khẩu tối thiểu 12 ký tự."
-        : "Vui lòng nhập thông tin đăng nhập.",
+        : "Vui lòng nhập thông tin đăng nhập."
     );
     return;
   }
@@ -200,17 +196,24 @@ async function submit(eventOrMode?: Event | AuthMode) {
     await customer.login(
       form.contact.trim(),
       form.password,
-      register ? form.name.trim() : undefined,
+      register ? form.name.trim() : undefined
     );
     const loginSession = customer.sessionRevision();
     if (!v2) {
       // An accepted login and an unavailable profile are different outcomes.
       // Reuse the session restore path (including owner/revision guards and retry).
-      if (!(await customer.restoreSession()) || !customer.connected.value || customer.sessionRevision() !== loginSession) {
+      if (
+        !(await customer.restoreSession()) ||
+        !customer.connected.value ||
+        customer.sessionRevision() !== loginSession
+      ) {
         throw Object.assign(Error("Session unavailable"), { status: 401 });
       }
       if (!customer.profileReady.value) {
-        actions.showToast("Đã đăng nhập. Chưa tải được hồ sơ; hệ thống sẽ thử lại.", "info");
+        actions.showToast(
+          "Đã đăng nhập. Chưa tải được hồ sơ; hệ thống sẽ thử lại.",
+          "info"
+        );
       }
     } else {
       const profile = await customer.request<{
@@ -225,40 +228,61 @@ async function submit(eventOrMode?: Event | AuthMode) {
       });
       auth.signedIn = true;
     }
-    const guestRecovery = Boolean(readGuestAttempt(sessionStorage)||readGuestHandoff(sessionStorage)||readGuestTransfer(sessionStorage)||(!v2&&readSharedGuestCheckout(localStorage)));
+    const guestRecovery = Boolean(
+      readGuestAttempt(sessionStorage) ||
+        readGuestHandoff(sessionStorage) ||
+        readGuestTransfer(sessionStorage) ||
+        (!v2 && readSharedGuestCheckout(localStorage))
+    );
     const results = await Promise.allSettled([
       claimGuestCart(purchaseLogin.value),
       reloadRemoteWishlist(),
     ]);
-    if (!v2 && (!customer.connected.value || customer.sessionRevision() !== loginSession)) {
+    if (
+      !v2 &&
+      (!customer.connected.value || customer.sessionRevision() !== loginSession)
+    ) {
       throw Object.assign(Error("Session unavailable"), { status: 401 });
     }
-    if (!v2 && (results[0].status === "rejected" || results[0].value === false) &&
-        readGuestCart(localStorage).length && !readGuestAttempt(sessionStorage) &&
-        !readGuestHandoff(sessionStorage) && !readGuestTransfer(sessionStorage)) {
+    if (
+      !v2 &&
+      (results[0].status === "rejected" || results[0].value === false) &&
+      readGuestCart(localStorage).length &&
+      !readGuestAttempt(sessionStorage) &&
+      !readGuestHandoff(sessionStorage) &&
+      !readGuestTransfer(sessionStorage)
+    ) {
       // A failure before the first transfer write still leaves a guest basket to review.
       try {
         saveGuestHandoff(sessionStorage, {
           kind: "review",
-          message: "Giỏ khách chưa chuyển được. Hãy kiểm tra rồi chuyển vào giỏ tài khoản.",
+          message:
+            "Giỏ khách chưa chuyển được. Hãy kiểm tra rồi chuyển vào giỏ tài khoản.",
           deferred: true,
         });
       } catch {
         // A storage failure must not relabel a successful authentication.
-        actions.showToast("Đã đăng nhập nhưng chưa lưu được trạng thái giỏ khách.", "info");
+        actions.showToast(
+          "Đã đăng nhập nhưng chưa lưu được trạng thái giỏ khách.",
+          "info"
+        );
       }
     }
     if (results.some((x) => x.status === "rejected"))
       actions.showToast(
-        "Đã đăng nhập; một số dữ liệu mua sắm chưa đồng bộ được. Vui lòng kiểm tra giỏ hàng.",
+        "Đã đăng nhập; một số dữ liệu mua sắm chưa đồng bộ được. Vui lòng kiểm tra giỏ hàng."
       );
     if (stage) stage.password = "";
     else password.value = "";
     if (guestRecovery) {
       // Respect a deliberately requested Gift/wishlist/other journey. The
       // guest cart is still held; a later checkout opens the recovery panel.
-      actions.showToast("Đơn hoặc giỏ khách trước cần kiểm tra. Giỏ tài khoản chưa nhận các món này.", "info");
-      if (!redirectPath.value || purchaseLogin.value) void router.replace({ name: "checkout" });
+      actions.showToast(
+        "Đơn hoặc giỏ khách trước cần kiểm tra. Giỏ tài khoản chưa nhận các món này.",
+        "info"
+      );
+      if (!redirectPath.value || purchaseLogin.value)
+        void router.replace({ name: "checkout" });
       else finishLogin();
       return;
     }
@@ -266,28 +290,28 @@ async function submit(eventOrMode?: Event | AuthMode) {
       !prepaidLogin.value &&
       (results[0].status === "rejected" || results[0].value === false)
     ) {
-      actions.showToast(
-        "Vui lòng kiểm tra giỏ hàng sau khi đồng bộ trước khi đặt hàng.",
-      );
+      actions.showToast("Vui lòng kiểm tra giỏ hàng sau khi đồng bộ trước khi đặt hàng.");
       void router.replace({ name: "cart" });
       return;
     }
     finishLogin();
   } catch (error) {
-    const status = (error as {status?: number})?.status;
+    const status = (error as { status?: number })?.status;
     if (!v2 && status === 429) {
       setFailure("Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.");
     } else if (!v2 && register && status === 409) {
       setFailure("Không thể tạo tài khoản. Email đã được đăng ký. Hãy đăng nhập.");
     } else if (!v2 && (!status || status >= 500)) {
-      setFailure(register
-        ? "Chưa xác nhận được tài khoản. Kiểm tra kết nối và thử đăng nhập nếu đã tạo."
-        : "Chưa xác nhận được đăng nhập. Kiểm tra kết nối và thử lại.");
+      setFailure(
+        register
+          ? "Chưa xác nhận được tài khoản. Kiểm tra kết nối và thử đăng nhập nếu đã tạo."
+          : "Chưa xác nhận được đăng nhập. Kiểm tra kết nối và thử lại."
+      );
     } else {
       setFailure(
         register
           ? "Không thể tạo tài khoản. Kiểm tra email hoặc thử đăng nhập nếu đã có tài khoản."
-          : "Email hoặc mật khẩu không chính xác. Vui lòng thử lại.",
+          : "Email hoặc mật khẩu không chính xác. Vui lòng thử lại."
       );
     }
   } finally {
@@ -307,10 +331,7 @@ function changeMode(register = !isReg.value) {
     .replace({ name: register ? "register" : "login", query: nextQuery })
     .then(() => nextTick())
     .then(() => {
-      if (!v2)
-        document
-          .getElementById("v1-auth-heading")
-          ?.focus({ preventScroll: true });
+      if (!v2) document.getElementById("v1-auth-heading")?.focus({ preventScroll: true });
     });
 }
 </script>
@@ -323,10 +344,7 @@ function changeMode(register = !isReg.value) {
     <div v-if="v2" class="v2-auth-stage">
       <section class="v2-auth-hero">
         <div class="v2-auth-hero-copy">
-          <RouterLink
-            to="/"
-            class="v2-auth-wordmark"
-            aria-label="DOP Mart – Trang chủ"
+          <RouterLink to="/" class="v2-auth-wordmark" aria-label="DOP Mart – Trang chủ"
             >DOP&nbsp;<span>Mart</span></RouterLink
           >
           <h1>Ở nhà có vợ,<br />ở công ty có DOP.</h1>
@@ -343,11 +361,7 @@ function changeMode(register = !isReg.value) {
         :aria-busy="customer.busy.value || undefined"
         @submit.prevent="submit(mode.key)"
       >
-        <div
-          class="v2-auth-choices"
-          role="group"
-          aria-label="Đăng nhập hoặc đăng ký"
-        >
+        <div class="v2-auth-choices" role="group" aria-label="Đăng nhập hoặc đăng ký">
           <button
             type="button"
             :aria-pressed="!mode.register"
@@ -371,12 +385,12 @@ function changeMode(register = !isReg.value) {
             purchaseLogin
               ? "Đăng nhập để tiếp tục thanh toán. Giỏ hàng được giữ lại."
               : prepaidLogin
-                ? "Sau khi đăng nhập, bạn sẽ quay lại trang thẻ trả trước."
-                : wishlistLogin
-                  ? "Sau khi đăng nhập, bạn sẽ quay lại sản phẩm đang xem."
-                  : mode.register
-                    ? "Dùng email công ty để đồng nghiệp mời bạn vào đơn nhóm."
-                    : "Đăng nhập để xem giỏ, đơn và mã đã lưu."
+              ? "Sau khi đăng nhập, bạn sẽ quay lại trang thẻ trả trước."
+              : wishlistLogin
+              ? "Sau khi đăng nhập, bạn sẽ quay lại sản phẩm đang xem."
+              : mode.register
+              ? "Dùng email công ty để đồng nghiệp mời bạn vào đơn nhóm."
+              : "Đăng nhập để xem giỏ, đơn và mã đã lưu."
           }}
         </p>
         <div class="v2-auth-fields">
@@ -407,9 +421,7 @@ function changeMode(register = !isReg.value) {
                 v-model="stageForms[mode.key].password"
                 :type="stageForms[mode.key].visible ? 'text' : 'password'"
                 :disabled="customer.busy.value"
-                :autocomplete="
-                  mode.register ? 'new-password' : 'current-password'
-                "
+                :autocomplete="mode.register ? 'new-password' : 'current-password'"
                 required
                 :minlength="mode.register ? 12 : 6"
                 maxlength="128"
@@ -418,8 +430,8 @@ function changeMode(register = !isReg.value) {
                   stageForms[mode.key].failure
                     ? `v2-${mode.key}-error`
                     : mode.register
-                      ? 'v2-password-minimum'
-                      : undefined
+                    ? 'v2-password-minimum'
+                    : undefined
                 "
               />
               <button
@@ -428,9 +440,7 @@ function changeMode(register = !isReg.value) {
                   stageForms[mode.key].visible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'
                 "
                 :aria-pressed="stageForms[mode.key].visible"
-                @click="
-                  stageForms[mode.key].visible = !stageForms[mode.key].visible
-                "
+                @click="stageForms[mode.key].visible = !stageForms[mode.key].visible"
               >
                 <EyeOff v-if="stageForms[mode.key].visible" :size="18" /><Eye
                   v-else
@@ -445,8 +455,7 @@ function changeMode(register = !isReg.value) {
                   stageForms.signup.password.length < 12
                 "
               >
-                Còn thiếu {{ 12 - stageForms.signup.password.length }} ký
-                tự.</template
+                Còn thiếu {{ 12 - stageForms.signup.password.length }} ký tự.</template
               ></small
             >
             <p
@@ -466,17 +475,13 @@ function changeMode(register = !isReg.value) {
             ></span>
           </div>
         </div>
-        <button
-          class="v2-auth-submit"
-          :disabled="customer.busy.value"
-          type="submit"
-        >
+        <button class="v2-auth-submit" :disabled="customer.busy.value" type="submit">
           {{
             customer.busy.value
               ? "Đang xử lý…"
               : mode.register
-                ? "Tạo tài khoản"
-                : "Đăng nhập"
+              ? "Tạo tài khoản"
+              : "Đăng nhập"
           }}
         </button>
         <div class="v2-auth-cross">
@@ -502,10 +507,7 @@ function changeMode(register = !isReg.value) {
     </div>
     <div v-else class="container">
       <BreadcrumbTrail :current="isReg ? 'Đăng ký' : 'Đăng nhập'" />
-      <div
-        class="login-shell-card purchase-panel"
-        :class="{ 'v1-store-facade': !v2 }"
-      >
+      <div class="login-shell-card purchase-panel" :class="{ 'v1-store-facade': !v2 }">
         <div v-if="!v2" class="v1-store-header">
           <div class="v1-store-fascia">
             <div class="v1-fascia-brand">
@@ -521,8 +523,7 @@ function changeMode(register = !isReg.value) {
               <span class="v1-cutout-word v1-cutout-gold">Big Happy</span>
             </div>
             <span class="v1-fascia-hours"
-              ><span class="v1-live-dot" aria-hidden="true"></span>8:30 –
-              17:30</span
+              ><span class="v1-live-dot" aria-hidden="true"></span>8:30 – 17:30</span
             >
           </div>
           <div class="v1-store-awning" aria-hidden="true"></div>
@@ -583,14 +584,10 @@ function changeMode(register = !isReg.value) {
               Ở nhà có vợ,<br /><span>ở công ty có DOP.</span>
             </p>
             <p class="login-brand-promise">Giờ nghỉ vui hơn, mỗi ngày.</p>
-            <p>
-              Đăng nhập để lưu món yêu thích, quản lý giỏ hàng và theo dõi đơn
-              hàng.
-            </p>
+            <p>Đăng nhập để lưu món yêu thích, quản lý giỏ hàng và theo dõi đơn hàng.</p>
             <div class="login-benefits">
               <span
-                ><ShoppingBasket :size="18" aria-hidden="true" /> Mua sắm thuận
-                tiện</span
+                ><ShoppingBasket :size="18" aria-hidden="true" /> Mua sắm thuận tiện</span
               ><span
                 ><HeartHandshake :size="18" aria-hidden="true" /> Dành cho đồng
                 nghiệp</span
@@ -608,8 +605,7 @@ function changeMode(register = !isReg.value) {
               <div v-if="!v2" class="v1-login-stripe" aria-hidden="true"></div>
               <div class="login-mobile-brand" aria-hidden="true">
                 <div v-if="v2" class="brand-logo login-brand-mark">
-                  <span class="brand-dop">DOP</span>&nbsp;<span
-                    class="brand-mart"
+                  <span class="brand-dop">DOP</span>&nbsp;<span class="brand-mart"
                     >Mart</span
                   ><span class="brand-sparks">✦</span>
                 </div>
@@ -618,30 +614,20 @@ function changeMode(register = !isReg.value) {
                   class="v1-mobile-slogan-cutout"
                   aria-label="Small Money - Big Happy"
                 >
-                  <span class="v1-cutout-word v1-cutout-light"
-                    >Small Money</span
-                  >
+                  <span class="v1-cutout-word v1-cutout-light">Small Money</span>
                   <span class="v1-cutout-sep" aria-hidden="true">✦</span>
                   <span class="v1-cutout-word v1-cutout-gold">Big Happy</span>
                 </div>
-                <p v-else class="login-brand-tagline">
-                  Small Money. Big Happy.
-                </p>
+                <p v-else class="login-brand-tagline">Small Money. Big Happy.</p>
               </div>
               <div class="v1-login-main" :class="{ 'has-redirect': redirectPath }">
-                <h1
-                  id="v1-auth-heading"
-                  tabindex="-1"
-                  class="commerce-page-title"
-                >
+                <h1 id="v1-auth-heading" tabindex="-1" class="commerce-page-title">
                   {{ isReg ? "Tạo tài khoản" : "Đăng nhập" }}
                 </h1>
                 <p class="login-description">{{ v1Description }}</p>
                 <div class="v1-login-fields">
                   <div v-if="isReg" class="v1-field-group">
-                    <label class="commerce-auth-field" for="auth-name"
-                      >Họ và tên</label
-                    >
+                    <label class="commerce-auth-field" for="auth-name">Họ và tên</label>
                     <div
                       class="v1-input-wrap"
                       :class="{ 'is-error': !!fieldErrors.name }"
@@ -672,9 +658,7 @@ function changeMode(register = !isReg.value) {
                     </p>
                   </div>
                   <div class="v1-field-group">
-                    <label class="commerce-auth-field" for="auth-contact"
-                      >Email</label
-                    >
+                    <label class="commerce-auth-field" for="auth-contact">Email</label>
                     <div
                       class="v1-input-wrap"
                       :class="{ 'is-error': !!fieldErrors.contact }"
@@ -706,9 +690,7 @@ function changeMode(register = !isReg.value) {
                     </p>
                   </div>
                   <div class="v1-field-group">
-                    <label class="commerce-auth-field" for="auth-pass"
-                      >Mật khẩu</label
-                    >
+                    <label class="commerce-auth-field" for="auth-pass">Mật khẩu</label>
                     <div
                       class="login-input-wrap v1-input-wrap v1-input-wrap-pass"
                       :class="{ 'is-error': !!fieldErrors.password }"
@@ -726,13 +708,11 @@ function changeMode(register = !isReg.value) {
                           fieldErrors.password
                             ? 'auth-pass-error'
                             : isReg
-                              ? 'register-password-requirement'
-                              : undefined
+                            ? 'register-password-requirement'
+                            : undefined
                         "
                         :type="visible ? 'text' : 'password'"
-                        :autocomplete="
-                          isReg ? 'new-password' : 'current-password'
-                        "
+                        :autocomplete="isReg ? 'new-password' : 'current-password'"
                         required
                         :minlength="isReg ? 12 : 6"
                         maxlength="128"
@@ -766,12 +746,20 @@ function changeMode(register = !isReg.value) {
                         class="purchase-note"
                         :data-complete="passwordLength >= 12 || undefined"
                       >
-                        <template v-if="passwordLength >= 12">Đủ độ dài yêu cầu (12+ ký tự).</template>
+                        <template v-if="passwordLength >= 12"
+                          >Đủ độ dài yêu cầu (12+ ký tự).</template
+                        >
                         <template v-else-if="password.length > 0">
                           Tối thiểu 12 ký tự · còn thiếu {{ 12 - passwordLength }} ký
-                          tự.{{ password !== password.trim() ? " Không tính khoảng trắng đầu/cuối." : "" }}
+                          tự.{{
+                            password !== password.trim()
+                              ? " Không tính khoảng trắng đầu/cuối."
+                              : ""
+                          }}
                         </template>
-                        <template v-else>Tối thiểu 12 ký tự để bảo vệ tài khoản.</template>
+                        <template v-else
+                          >Tối thiểu 12 ký tự để bảo vệ tài khoản.</template
+                        >
                       </small>
                     </div>
                   </div>
@@ -797,8 +785,8 @@ function changeMode(register = !isReg.value) {
                           ? "Đang tạo tài khoản…"
                           : "Đang đăng nhập…"
                         : isReg
-                          ? "Tạo tài khoản"
-                          : "Đăng nhập"
+                        ? "Tạo tài khoản"
+                        : "Đăng nhập"
                     }}
                     <ArrowRight
                       v-if="!customer.busy.value"
@@ -808,9 +796,8 @@ function changeMode(register = !isReg.value) {
                     />
                   </button>
                   <div v-if="!v2" class="register-callout-box">
-                    <span>{{
-                      isReg ? "Đã có tài khoản?" : "Chưa có tài khoản?"
-                    }}</span><button
+                    <span>{{ isReg ? "Đã có tài khoản?" : "Chưa có tài khoản?" }}</span
+                    ><button
                       type="button"
                       class="acc-action-link"
                       :disabled="customer.busy.value"
@@ -845,7 +832,10 @@ function changeMode(register = !isReg.value) {
                     class="commerce234-login-back purchase-text-link"
                     >Quay lại bảng tin</RouterLink
                   ><RouterLink
-                    v-else-if="redirectPath && /^\/(?:partner-stores|community)(?:[?#]|$)/.test(redirectPath)"
+                    v-else-if="
+                      redirectPath &&
+                      /^\/(?:partner-stores|community)(?:[?#]|$)/.test(redirectPath)
+                    "
                     :to="redirectPath"
                     class="commerce234-login-back purchase-text-link"
                     >Quay lại gian hàng</RouterLink

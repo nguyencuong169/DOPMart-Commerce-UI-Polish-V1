@@ -2,6 +2,7 @@
   "$schema": "https://app.kilo.ai/config.json",
   "indexing": {
     "provider": "kilo",
-    "enabled": false
+    "enabled": true,
+    "model": "nvidia/nemotron-3.5-embed-8b:free"
   }
 }
