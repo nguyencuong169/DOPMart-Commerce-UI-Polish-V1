@@ -75,6 +75,7 @@ with sync_playwright() as pw:
     with customer.expect_response(lambda r: r.url.endswith('/addresses') and r.request.method == 'POST') as saved:
         customer.get_by_role('button', name='Lưu địa chỉ', exact=True).click()
     assert saved.value.ok
+    address_id = saved.value.json()['id']
     customer.reload()
     expect(customer.get_by_text(fields['street'], exact=True).first).to_be_visible()
     customer.goto(store + '/checkout?ui=v1')
@@ -84,4 +85,58 @@ with sync_playwright() as pw:
         expect(customer.locator('#chk-' + key)).to_have_value(value)
     assert history() == before
     print(f'PASS V1 {width}px saved recipient, phone and address at checkout, {len(before)} historical orders unchanged')
+
+    with customer.expect_response(lambda r: r.url.endswith('/commerce/checkout') and r.request.method == 'POST') as placed:
+        customer.get_by_role('button', name='Xác nhận đặt hàng', exact=True).click()
+    assert placed.value.ok, placed.value.status
+    order_id = placed.value.json()['id']
+    snapshot = {'id': order_id, 'recipient': fields['name'], 'phone': fields['phone'], 'address': fields['street']}
+
+    def verify_address(expected):
+        with customer.expect_response(lambda r: r.url.endswith('/commerce/addresses') and r.request.method == 'GET') as response:
+            customer.reload()
+        assert response.value.ok
+        matches = [row for row in response.value.json() if row['id'] == address_id]
+        if expected is None:
+            assert matches == []
+        else:
+            assert len(matches) == 1
+            entry = matches[0]
+            assert (entry['recipient'], entry['phone'], entry['address']) == (
+                expected['name'], expected['phone'], expected['street'])
+
+    def verify_order(stage):
+        rows = history()
+        assert [row for row in rows if row['id'] != order_id] == before
+        assert [row for row in rows if row['id'] == order_id] == [snapshot]
+        customer.goto(store + '/orders?order=' + order_id + '&ui=v1')
+        delivery = customer.locator(f'[aria-labelledby="order-delivery-{order_id}"]')
+        for value in fields.values():
+            expect(delivery).to_contain_text(value)
+        staff.goto(admin + '/orders')
+        row = staff.locator(f'[data-order-id="{order_id}"]:visible')
+        row.get_by_role('button', name='Xem đơn & biên lai').click()
+        receipt = staff.get_by_role('dialog', name='Đơn ' + order_id, exact=True)
+        for value in fields.values():
+            expect(receipt.locator('.r80-delivery-info')).to_contain_text(value)
+        print(f'PASS {stage}: V1, Admin and PostgreSQL agree on {order_id}')
+
+    verify_order('placed')
+    customer.goto(store + '/account?tab=addresses')
+    entry = customer.locator('.customer26-address').filter(has_text=fields['street'])
+    entry.get_by_role('button', name='Chỉnh sửa', exact=True).click()
+    changed = {'name': 'QA New Recipient', 'phone': '0900123456', 'street': 'Bàn QA 327'}
+    for key, value in changed.items():
+        customer.locator('#account-addr-' + key).fill(value)
+    customer.get_by_role('button', name='Lưu địa chỉ', exact=True).click()
+    edited = customer.locator('.customer26-address').filter(has_text=changed['street'])
+    expect(edited).to_be_visible()
+    verify_address(changed)
+    verify_order('address edited')
+    customer.goto(store + '/account?tab=addresses')
+    edited.get_by_role('button', name='Xóa', exact=True).click()
+    edited.get_by_role('button', name='Xác nhận', exact=True).click()
+    expect(edited).to_have_count(0)
+    verify_address(None)
+    verify_order('address deleted')
     browser.close()
