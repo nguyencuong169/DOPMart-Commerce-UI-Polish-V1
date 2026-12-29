@@ -1,3 +1,5 @@
+import { reviewedCustomerEdit } from "./reviewed-customer-edit";
+import { groupCheckoutInProgress, tryGroupCheckoutLock } from "./group-checkout-lock";
 import { applyCartClaim, readCartClaim } from './cart-claim';
 import { applyCartRebuy, readRebuyRequest } from './cart-rebuy';
 import { availableWalletCount, partnerVoucherCatalog, partnerVoucherCards, partnerWalletInclude } from './partner-voucher-catalog';
@@ -97,7 +99,6 @@ function selection(b: any) {
 const stockShort = () => new ConflictException({ code: "INSUFFICIENT_STOCK", message: "Có món đã hết hoặc không đủ hàng. Kiểm tra lại đơn trước khi xác nhận." });
 const productUnavailable = () => new ConflictException({ code: "PRODUCT_UNAVAILABLE", message: "Có món đã ngừng bán. Kiểm tra lại đơn trước khi xác nhận." });
 const storeClosed = () => new ConflictException({ code: "STORE_CLOSED", message: "Gian hàng liên kết hiện đang tạm nghỉ hoặc ngoài giờ mở bán." });
-const activeGroupCheckouts = new Set<string>();
 const sales = ["SUPER_ADMIN", "STORE_MANAGER", "SALES_STAFF"];
 const managers = ["SUPER_ADMIN", "STORE_MANAGER", "PRODUCT_MANAGER"];
 function str(v: unknown, max = 254) {
@@ -449,13 +450,24 @@ export class CommerceController {
     const id = await this.customer(h);
     const phone = b?.phone === null ? null : str(b?.phone, 30);
     if (phone !== null) assertDeliveryPhone(phone);
-    return this.db.customer.update({
-      where: { id },
-      data: {
-        name: str(b?.name, 200),
-        phone,
-      },
-      select: { id: true, name: true, email: true, phone: true },
+    const name=str(b?.name,200), desired={name,phone};
+    const select={id:true,name:true,email:true,phone:true} as const;
+    // Older clients keep the full-form contract. V1 supplies the baseline of
+    // what was reviewed; only changed fields participate in the atomic CAS.
+    if(b?.expected===undefined)return this.db.customer.update({where:{id},data:desired,select});
+    const {expected,changed}=reviewedCustomerEdit(b.expected,desired,{name:200,phone:30},["phone"]);
+    const data:Prisma.CustomerUpdateManyMutationInput={}, AND:Prisma.CustomerWhereInput[]=[];
+    if(changed.includes("name")){data.name=name;AND.push({OR:[{name:expected.name},{name}]});}
+    if(changed.includes("phone")){
+      data.phone=phone;
+      AND.push({OR:[{phone:expected.phone},{phone},...(expected.phone===null?[{phone:""}]:[])]});
+    }
+    return this.db.$transaction(async tx=>{
+      if(changed.length){
+        const written=await tx.customer.updateMany({where:{id,AND},data});
+        if(!written.count)throw new ConflictException({code:"PROFILE_CHANGED",message:"Thông tin vừa thay đổi trên thiết bị khác. Kiểm tra lại trước khi lưu."});
+      }
+      return tx.customer.findUniqueOrThrow({where:{id},select});
     });
   }
   private addressCreationId(customerId: string, raw: unknown) {
@@ -498,25 +510,49 @@ export class CommerceController {
     @Param("id") id: string,
     @Body() b: any,
   ) {
-    const r = await this.db.customerAddress.updateMany({
-      where: { id, customerId: await this.customer(h) },
-      data: {
-        recipient: str(b?.recipient, 200),
-        phone: str(b?.phone, 30),
-        address: str(b?.address, 500),
-      },
+    const customerId=await this.customer(h);
+    const desired={recipient:str(b?.recipient,200),phone:str(b?.phone,30),address:str(b?.address,500)};
+    if(b?.expected===undefined){
+      const r=await this.db.customerAddress.updateMany({where:{id,customerId},data:desired});
+      if(!r.count)throw new NotFoundException();
+      return {ok:true};
+    }
+    const {expected,changed}=reviewedCustomerEdit(b.expected,desired,{recipient:200,phone:30,address:500});
+    const data:Prisma.CustomerAddressUpdateManyMutationInput={},AND:Prisma.CustomerAddressWhereInput[]=[];
+    for(const key of changed){
+      data[key]=desired[key];
+      AND.push({OR:[{[key]:expected[key]},{[key]:desired[key]}]});
+    }
+    return this.db.$transaction(async tx=>{
+      if(changed.length){
+        const written=await tx.customerAddress.updateMany({where:{id,customerId,AND},data});
+        if(!written.count){
+          if(!await tx.customerAddress.findFirst({where:{id,customerId},select:{id:true}}))throw new NotFoundException();
+          throw new ConflictException({code:"ADDRESS_CHANGED",message:"Địa chỉ vừa thay đổi trên thiết bị khác. Kiểm tra lại trước khi lưu."});
+        }
+      }
+      const row=await tx.customerAddress.findFirst({where:{id,customerId}});
+      if(!row)throw new NotFoundException();
+      return {ok:true,...row};
     });
-    if (!r.count) throw new NotFoundException();
-    return { ok: true };
   }
   @Delete("addresses/:id") async deleteAddress(
     @Headers("authorization") h: string,
     @Param("id") id: string,
+    @Body() b?: any,
   ) {
-    await this.db.customerAddress.deleteMany({
-      where: { id, customerId: await this.customer(h) },
+    const customerId=await this.customer(h);
+    if(b?.expected===undefined){
+      await this.db.customerAddress.deleteMany({where:{id,customerId}});
+      return {ok:true};
+    }
+    const {expected}=reviewedCustomerEdit(b.expected,{recipient:"",phone:"",address:""},{recipient:200,phone:30,address:500});
+    return this.db.$transaction(async tx=>{
+      const removed=await tx.customerAddress.deleteMany({where:{id,customerId,...expected}});
+      if(!removed.count&&await tx.customerAddress.findFirst({where:{id,customerId},select:{id:true}}))
+        throw new ConflictException({code:"ADDRESS_CHANGED",message:"Địa chỉ vừa thay đổi. Kiểm tra lại trước khi xóa."});
+      return {ok:true};
     });
-    return { ok: true };
   }
   @Get("wishlist") async wishlist(@Headers("authorization") h: string) {
     const rows = await this.db.wishlistItem.findMany({
@@ -548,20 +584,22 @@ export class CommerceController {
       }))
     )
       throw new NotFoundException();
-    return this.db.wishlistItem.upsert({
-      where: { customerId_productId: { customerId, productId } },
-      create: { customerId, productId },
-      update: {},
+    return this.db.$transaction(async tx=>{
+      const created=await tx.wishlistItem.createMany({data:{customerId,productId},skipDuplicates:true});
+      if(created.count)await publishCustomerCommerce(tx,customerId,"wishlist");
+      return {customerId,productId};
     });
   }
   @Delete("wishlist/:id") async unfavorite(
     @Headers("authorization") h: string,
     @Param("id") productId: string,
   ) {
-    await this.db.wishlistItem.deleteMany({
-      where: { customerId: await this.customer(h), productId },
+    const customerId=await this.customer(h);
+    await this.db.$transaction(async tx=>{
+      const removed=await tx.wishlistItem.deleteMany({where:{customerId,productId}});
+      if(removed.count)await publishCustomerCommerce(tx,customerId,"wishlist");
     });
-    return { ok: true };
+    return {ok:true};
   }
   @Get("voucher-catalog") async voucherCatalog(@Headers("authorization") h?: string) {
     const customerId = h ? await this.customer(h) : null;
@@ -1122,7 +1160,7 @@ export class CommerceController {
       memberAllocationSnapshot: undefined,
       ownerCartSnapshot: undefined,
       ...allocation,
-      checkoutInProgress: group.status==="LOCKED" && activeGroupCheckouts.has(id),
+      checkoutInProgress: group.status==="LOCKED" && await groupCheckoutInProgress(this.db,id),
       members,
       items,
       isOwner: group.ownerId === customerId,
@@ -1630,8 +1668,9 @@ export class CommerceController {
       if(!group)throw new NotFoundException();
       if(group.ownerId!==customerId)throw new ForbiddenException();
       if(group.status==="CANCELLED")return;
-      if(!groupCanCancel(group.status,true,activeGroupCheckouts.has(id)))
-        throw new ConflictException(group.status==="ORDERED"?"Group already ordered":activeGroupCheckouts.has(id)?"Checkout already in progress":"Group cannot be cancelled");
+      if(!await tryGroupCheckoutLock(tx,id,false))throw new ConflictException("Checkout already in progress");
+      if(!groupCanCancel(group.status,true,false))
+        throw new ConflictException(group.status==="ORDERED"?"Group already ordered":"Group cannot be cancelled");
       // Disbanding drops every member's group basket (nothing moves into personal carts);
       // the owner's personal cart was only copied at creation, so it stays as it was.
       await tx.groupOrderItem.deleteMany({where:{groupId:id}});
@@ -1717,6 +1756,7 @@ export class CommerceController {
     if(revision===undefined||!unavailable(error))return false;
     try{
       const reopened=await this.groupMutation(async tx=>{
+        if(!await tryGroupCheckoutLock(tx,id,false))return false;
         const current=await tx.groupOrder.findUnique({where:{id}});
         if(!current||current.ownerId!==customerId||current.status!=='LOCKED'||current.orderId||current.revision!==revision)return false;
         try{await this.planGroupOrder(tx,id);return false;}
@@ -1757,7 +1797,7 @@ export class CommerceController {
       return {...seller.totals,cartLines,...(b?.reopenOnStockConflict===true?{groupRevision:group.revision}:{}),...(b?.includeVoucherRecommendation===true?{voucherRecommendation:recommendation}:{}),voucherEligibleSubtotal:seller.voucherEligibleSubtotal,appliedVoucherCode:seller.promotion?.code??null,sellerOrders:seller.publicGroups,reviewToken:checkoutReviewToken(id,plan,seller.reviewCode,seller.totals)};
     },{isolationLevel:"RepeatableRead"});}
     catch(e){
-      if(b?.reopenOnStockConflict===true&&!activeGroupCheckouts.has(id)&&await this.reopenGroupForStock(id,customerId,revision,e))
+      if(b?.reopenOnStockConflict===true&&await this.reopenGroupForStock(id,customerId,revision,e))
         throw this.groupStockReopened();
       throw e;
     }
@@ -1777,13 +1817,16 @@ export class CommerceController {
     const before=await this.db.groupOrder.findUnique({where:{id},select:{ownerId:true,status:true}});
     if(!before)throw new NotFoundException();
     if(before.ownerId!==customerId)throw new ForbiddenException();
-    if(activeGroupCheckouts.has(id))throw new ConflictException("Checkout already in progress");
-    activeGroupCheckouts.add(id);
-    await invalidateGroup(this.db,id);
+    let locked=false;
     let revision:number|undefined;
     try {
       const result = await this.db.$transaction(
         async (tx) => {
+          if(!await tryGroupCheckoutLock(tx,id,true))throw new ConflictException("Checkout already in progress");
+          locked=true;
+          // An existing dedicated LISTEN connection publishes the start without
+          // taking a second Prisma pool slot while this transaction owns the lock.
+          this.notificationEvents.groupCheckoutStarted(id);
           const group = await tx.groupOrder.findUnique({
             where: { id }, include: { members: groupHistoryMembers },
           });
@@ -1861,7 +1904,6 @@ export class CommerceController {
         },
         { isolationLevel: "Serializable" },
       );
-      await invalidateGroup(this.db,id);
       return result;
     } catch (e) {
       const code = (e as { code?: string })?.code;
@@ -1872,7 +1914,7 @@ export class CommerceController {
             where: { id: group.orderId },
             include: customerCheckoutInclude,
           });
-          if (order) { await invalidateGroup(this.db,id); return {...sanitizeCustomerOrder(order),groupOrder:{id:group.id,name:group.name,ownerId:group.ownerId,inviteCode:group.inviteCode,...groupAllocationFor(group,order)}}; }
+          if (order) { return {...sanitizeCustomerOrder(order),groupOrder:{id:group.id,name:group.name,ownerId:group.ownerId,inviteCode:group.inviteCode,...groupAllocationFor(group,order)}}; }
         }
         if (code === "P2034")
           throw new ConflictException("Group changed; retry");
@@ -1881,8 +1923,7 @@ export class CommerceController {
         throw this.groupStockReopened();
       throw e;
     } finally {
-      activeGroupCheckouts.delete(id);
-      await invalidateGroup(this.db,id);
+      if(locked)await invalidateGroup(this.db,id);
     }
   }
   @Get("orders/rebuy-summary") async rebuySummary(@Headers("authorization") h?: string,@Query("page") page?:unknown,@Query("limit") limit?:unknown) {

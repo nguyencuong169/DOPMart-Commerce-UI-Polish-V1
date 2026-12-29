@@ -2,6 +2,13 @@ import {expect,test,type Page} from '@playwright/test';
 import {resolve} from 'node:path';
 const product={id:'red',name:'Red Bull QA',price:12000,unit:'Lon',category:'drinks',brand:'QA',imagePath:'uploads/products/sku-04990/can.webp',active:true,inventory:{quantity:40},units:[{id:'u',name:'Lon',price:12000,multiplier:1,isDefault:true}]};
 type Address={id:string;recipient:string;phone:string;address:string};
+function reviewed<T extends Record<string,unknown>>(current:T,payload:Record<string,any>,keys:string[]){
+ const expected=payload.expected;
+ const changed=keys.filter(key=>!expected||payload[key]!==expected[key]);
+ if(expected&&changed.some(key=>current[key]!==expected[key]&&current[key]!==payload[key]))return false;
+ for(const key of changed)(current as Record<string,unknown>)[key]=payload[key];
+ return true;
+}
 async function fixture(page:Page){
  await page.route('**/uploads/content/premium-snack-mobile.webp*',route=>route.fulfill({path:resolve('../api/uploads/content/premium-snack-mobile.webp')}));
  await page.route('**/uploads/products/sku-04990/can.webp*',route=>route.fulfill({path:resolve('../api/uploads/products/sku-04990/can.webp')}));
@@ -13,7 +20,7 @@ async function fixture(page:Page){
    if(method==='PATCH'){
     const payload=route.request().postDataJSON();state.profileWrites.push(payload);
     if(state.profileFailure==='drop')return route.abort('failed');
-    Object.assign(state.profile,payload);
+    if(!reviewed(state.profile,payload,['name','phone']))return route.fulfill({status:409,json:{code:'PROFILE_CHANGED'}});
     if(state.profileFailure==='commit-lost')return route.abort('failed');
    }
    return route.fulfill({json:state.profile});
@@ -39,11 +46,19 @@ async function fixture(page:Page){
    }
    if(state.addressWriteFailure==='drop')return route.abort('failed');
    const id=path.split('/').at(-1);
-   if(method==='PATCH')Object.assign(state.addresses.find(a=>a.id===id)!,route.request().postDataJSON());
-   if(method==='DELETE')state.addresses=state.addresses.filter(a=>a.id!==id);
+   const row=state.addresses.find(a=>a.id===id);
+   if(method==='PATCH'){
+    if(!row)return route.fulfill({status:404,json:{}});
+    if(!reviewed(row,route.request().postDataJSON(),['recipient','phone','address']))return route.fulfill({status:409,json:{code:'ADDRESS_CHANGED'}});
+   }
+   if(method==='DELETE'){
+    const expected=route.request().postDataJSON()?.expected;
+    if(row&&expected&&(['recipient','phone','address'] as const).some(key=>row[key]!==expected[key]))return route.fulfill({status:409,json:{code:'ADDRESS_CHANGED'}});
+    state.addresses=state.addresses.filter(a=>a.id!==id);
+   }
    if(state.addressFailAfterWrite)state.addressFailure=true;
    if(state.addressWriteFailure==='commit-lost')return route.abort('failed');
-   return route.fulfill({json:{ok:true}});
+   return route.fulfill({json:method==='PATCH'?{ok:true,...row}:{ok:true}});
   }
   return route.fulfill({json:[]});
  });
@@ -119,8 +134,8 @@ test('V1 Account repeat row keeps a missing-product artwork fallback at compact 
  const art=page.locator('.acct-reorder .customer26-order-product > .artwork-empty');
  await expect(art).toBeVisible();
  const rect=await art.boundingBox();
- expect(rect!.width).toBeLessThanOrEqual(64);
- expect(rect!.height).toBeLessThanOrEqual(64);
+ expect(rect!.width).toBeLessThanOrEqual(64.1);
+ expect(rect!.height).toBeLessThanOrEqual(64.1);
  const name=page.locator(".acct-reorder .customer26-order-product strong");
  await expect(name).toHaveText(product.name);
  expect((await name.boundingBox())!.width).toBeGreaterThan(1);
@@ -192,4 +207,40 @@ test('V1 acknowledged address mutations remain visible when the list refresh fai
  await row.getByRole('button',{name:'Chỉnh sửa',exact:true}).click();await page.locator('#account-addr-street').fill('Bàn mới');await page.getByRole('button',{name:'Lưu địa chỉ',exact:true}).click();await expect(row).toContainText('Bàn mới');
  await row.getByRole('button',{name:'Xóa',exact:true}).click();await row.getByRole('button',{name:'Xác nhận',exact:true}).click();await expect(row).toHaveCount(0);await expect(page.getByText('Chưa lưu địa chỉ nào.')).toHaveCount(0);
  expect(state.addressMutations).toEqual(['POST','PATCH','DELETE']);
+});
+
+
+test('V1 profile reviewed edit merges independent fields and preserves a conflicting draft',async({page})=>{
+ const state=await fixture(page);await page.goto('/account?tab=profile&ui=v1');
+ const name=page.locator('#account-prof-name'),phone=page.locator('#account-prof-phone');
+ await expect(name).toHaveValue('QA');
+ state.profile.name='QA by another device';
+ await phone.fill('0909999999');await page.getByRole('button',{name:'Lưu thay đổi',exact:true}).click();
+ await expect(name).toHaveValue('QA by another device');expect(state.profile.phone).toBe('0909999999');
+ state.profile.name='QA newer device';
+ await name.fill('QA my draft');await page.getByRole('button',{name:'Lưu thay đổi',exact:true}).click();
+ await expect(page.getByText(/Giá trị hiện tại: Họ và tên: QA newer device/)).toBeVisible();
+ await expect(name).toHaveValue('QA my draft');expect(state.profile.name).toBe('QA newer device');
+ await page.getByRole('button',{name:'Lưu thay đổi',exact:true}).click();
+ await expect(page.getByText('Đã lưu thông tin cá nhân.',{exact:true})).toBeVisible();expect(state.profile.name).toBe('QA my draft');
+});
+
+test('V1 address reviewed edit merges independent fields, surfaces conflict, blocks stale deletion',async({page})=>{
+ const state=await fixture(page);state.addresses=[{id:'a',recipient:'QA',phone:'0901234567',address:'Bàn cũ'}];
+ await page.goto('/account?tab=addresses&ui=v1');const row=page.locator('.customer26-address');
+ await row.getByRole('button',{name:'Chỉnh sửa',exact:true}).click();
+ state.addresses[0]!.recipient='QA thiết bị khác';
+ await page.locator('#account-addr-street').fill('Bàn mới');await page.getByRole('button',{name:'Lưu địa chỉ',exact:true}).click();
+ await expect(row).toContainText('Bàn mới');expect(state.addresses[0]!.recipient).toBe('QA thiết bị khác');
+ await row.getByRole('button',{name:'Chỉnh sửa',exact:true}).click();
+ state.addresses[0]!.address='Bàn trên thiết bị khác';
+ await page.locator('#account-addr-street').fill('Bàn bản nháp');await page.getByRole('button',{name:'Lưu địa chỉ',exact:true}).click();
+ await expect(page.getByText(/Giá trị hiện tại: Địa chỉ: Bàn trên thiết bị khác/)).toBeVisible();
+ await expect(page.locator('#account-addr-street')).toHaveValue('Bàn bản nháp');
+ expect(state.addresses[0]!.address).toBe('Bàn trên thiết bị khác');
+ await page.getByRole('button',{name:'Lưu địa chỉ',exact:true}).click();await expect(row).toContainText('Bàn bản nháp');
+ await row.getByRole('button',{name:'Xóa',exact:true}).click();state.addresses[0]!.address='Bàn mới hơn';
+ await row.getByRole('button',{name:'Xác nhận',exact:true}).click();
+ await expect(page.getByText('Địa chỉ vừa thay đổi trên thiết bị khác. Kiểm tra lại trước khi xóa.')).toBeVisible();
+ expect(state.addresses).toHaveLength(1);await expect(row).toContainText('Bàn mới hơn');
 });

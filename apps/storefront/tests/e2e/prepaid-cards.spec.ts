@@ -425,7 +425,7 @@ for (const [design, explicitOrigin] of [['v1', includesV1], ['v3', includesV3]] 
       await expect(page.locator('.purchase-rail-amount strong')).toHaveText('60.000đ');
       await page.locator('#checkout-voucher').fill('DOP10');
       await page.locator('#checkout-voucher').press('Enter');
-      await expect(page.getByText('Đã áp dụng DOP10',{exact:true})).toBeVisible();
+      await expect(page.getByText(design==='v1'?'Đã áp dụng DOP10 · giảm 6.000đ':'Đã áp dụng DOP10',{exact:true})).toBeVisible();
       await option.check();
       await expect(page.locator('.purchase-rail-amount strong')).toHaveText('0đ');
       await optOut();

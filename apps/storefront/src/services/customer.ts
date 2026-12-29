@@ -310,7 +310,7 @@ function openCustomerEvents(onChange: () => void, onSignal?: (kind: string) => v
   }, onChange, onSignal);
 }
 
-type CustomerCommerceEvent = 'customer-orders' | 'customer-wallet' | 'customer-cart' | 'customer-preferences' | 'customer-resync';
+type CustomerCommerceEvent = 'customer-orders' | 'customer-wallet' | 'customer-cart' | 'customer-preferences' | 'customer-wishlist' | 'customer-prepaid' | 'customer-resync';
 const inboxListeners = new Set<() => void>();
 const commerceListeners = new Set<(kind: CustomerCommerceEvent) => void>();
 let stopCustomerEvents: (() => void) | undefined;
@@ -323,7 +323,7 @@ function syncCustomerEvents() {
   stopCustomerEvents = openCustomerEvents(
     () => { for (const listener of [...inboxListeners]) listener(); },
     kind => {
-      if (kind === 'customer-orders' || kind === 'customer-wallet' || kind === 'customer-cart' || kind === 'customer-preferences' || kind === 'customer-resync')
+      if (kind === 'customer-orders' || kind === 'customer-wallet' || kind === 'customer-cart' || kind === 'customer-preferences' || kind === 'customer-wishlist' || kind === 'customer-prepaid' || kind === 'customer-resync')
         for (const listener of [...commerceListeners]) listener(kind);
     },
   );

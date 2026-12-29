@@ -25,6 +25,10 @@ const cartReadPhase = ref<'loading' | 'ready' | 'error' | 'stale'>('loading');
 let verifiedCart = false;
 const legacyWishlist = typeof __STOREFRONT_DESIGN__ !== 'undefined' && __STOREFRONT_DESIGN__ === 'v2';
 let wishlistReadSequence = 0;
+let wishlistReadCount=0, wishlistVerified=false;
+let pendingWishlistSession:number|undefined;
+let wishlistRefreshTimer:ReturnType<typeof setTimeout>|undefined;
+export const wishlistSnapshotRevision=ref(0);
 const readWishlist = () => customer.request<WishRow[]>('/commerce/wishlist');
 let cartReadSequence = 0;
 let cartSessionRevision = 0;
@@ -86,11 +90,33 @@ function queueCartRefresh() {
   queuedCartSession=personalCartSession();
   drainCartRefresh();
 }
+function drainWishlistRefresh() {
+  if(pendingWishlistSession===undefined||wishlistRefreshTimer||wishlistReadCount||customer.busy.value||wishlistPending.value!==null)return;
+  if(!customer.connected.value||pendingWishlistSession!==customer.sessionRevision()){pendingWishlistSession=undefined;return;}
+  wishlistRefreshTimer=setTimeout(()=>{
+    wishlistRefreshTimer=undefined;
+    if(wishlistReadCount||customer.busy.value||wishlistPending.value!==null)return;
+    if(!customer.connected.value||pendingWishlistSession!==customer.sessionRevision()){pendingWishlistSession=undefined;return;}
+    pendingWishlistSession=undefined;
+    void reloadRemoteWishlist().catch(()=>{});
+  },80);
+}
+function queueWishlistRefresh(){
+  if(!customer.connected.value)return;
+  pendingWishlistSession=customer.sessionRevision();
+  drainWishlistRefresh();
+}
 if(!v2&&typeof window!=='undefined'){
   customer.subscribeCustomerCommerce(kind=>{
     if(kind==='customer-cart'||(kind==='customer-resync'&&(verifiedCart||personalCartStatus.value!=='loading')))queueCartRefresh();
+    if(kind==='customer-wishlist'||(kind==='customer-resync'&&wishlistVerified))queueWishlistRefresh();
   });
   watch([personalCartStatus,customer.busy],drainCartRefresh);
+  watch([customer.busy,wishlistPending],drainWishlistRefresh);
+  const resumeWishlist=()=>{if(document.visibilityState==='visible'&&wishlistVerified)queueWishlistRefresh();};
+  window.addEventListener('focus',resumeWishlist);
+  window.addEventListener('online',resumeWishlist);
+  document.addEventListener('visibilitychange',resumeWishlist);
 }
 /** V1 rereads the authoritative basket when entering or resuming either purchase page. */
 export function usePersonalCartRefresh() {
@@ -453,6 +479,7 @@ watch(customer.checkoutOwner,(owner,previous)=>{if(previous&&previous!==owner)cl
 watch(customer.connected,(connected,previous)=>{
   resetCartRead();
   ++wishlistReadSequence;
+  clearTimeout(wishlistRefreshTimer);wishlistRefreshTimer=undefined;pendingWishlistSession=undefined;wishlistVerified=false;
   if(!connected&&previous){commerce.cart=readGuestCart(localStorage);commerce.wishlist=[];checkoutState.coupon=null;clearCheckoutDraft();clearGroupVoucherSelection();}
   else if(connected&&!previous){
     commerce.cart=[];
@@ -710,8 +737,18 @@ if(typeof window!=='undefined')window.addEventListener('storage',event=>{
 export async function reloadRemoteWishlist(){
   const session=customer.sessionRevision(),sequence=++wishlistReadSequence;
   if(!customer.matchesStoredSession())throw Error('Wishlist session changed');
-  const rows=validWishlist(await readWishlist());
-  if(session!==customer.sessionRevision()||!customer.connected.value||!customer.matchesStoredSession())throw Error('Wishlist session changed');
-  if(sequence===wishlistReadSequence)commerce.wishlist=rows.map(row=>row.productId);
+  wishlistReadCount++;
+  try{
+    const rows=validWishlist(await readWishlist());
+    if(session!==customer.sessionRevision()||!customer.connected.value||!customer.matchesStoredSession())throw Error('Wishlist session changed');
+    if(sequence===wishlistReadSequence){
+      commerce.wishlist=rows.map(row=>row.productId);
+      wishlistVerified=true;
+      wishlistSnapshotRevision.value++;
+    }
+  }finally{
+    wishlistReadCount--;
+    if(!v2)drainWishlistRefresh();
+  }
 }
 export function renderLoginPage(){switchView('login');}

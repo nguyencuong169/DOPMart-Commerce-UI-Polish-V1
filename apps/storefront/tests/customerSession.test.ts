@@ -158,11 +158,11 @@ describe('V1 customer event stream', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(fetchMock.mock.calls.filter(([u])=>u.endsWith('/notifications/events'))).toHaveLength(1);
     const encoder=new TextEncoder();
-    for(const kind of ['heartbeat','sync','customer-orders','customer-wallet','customer-cart','customer-preferences'])streamController.enqueue(encoder.encode('data: '+JSON.stringify({kind})+'\n\n'));
+    for(const kind of ['heartbeat','sync','customer-orders','customer-wallet','customer-cart','customer-preferences','customer-wishlist','customer-prepaid'])streamController.enqueue(encoder.encode('data: '+JSON.stringify({kind})+'\n\n'));
     await vi.advanceTimersByTimeAsync(0);
     expect(inbox).toHaveBeenCalledTimes(1);
-    expect(orders.mock.calls.map(c=>c[0])).toEqual(['customer-orders','customer-wallet','customer-cart','customer-preferences']);
-    expect(wallet).toHaveBeenCalledTimes(4);
+    expect(orders.mock.calls.map(c=>c[0])).toEqual(['customer-orders','customer-wallet','customer-cart','customer-preferences','customer-wishlist','customer-prepaid']);
+    expect(wallet).toHaveBeenCalledTimes(6);
     customer.connected.value=false;
     expect(eventSignal?.aborted).toBe(true);
     stop1();stop2();stop3();

@@ -8,7 +8,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { RequireRoles, StaffGuard } from './auth';
 import { PrismaService } from './prisma.service';
 import { RateLimiter, clientIp } from './rate-limit';
-import { publishCustomerInbox, publishDashboardChanges, publishStaffInbox } from './notification-events';
+import { publishCustomerInbox, publishDashboardChanges, publishStaffInbox, publishCustomerCommerce } from './notification-events';
 import { moneyText, prepaidHref, prepaidManagerRoles, prepaidRequestKind } from './notifications';
 import { digest } from './security';
 
@@ -306,6 +306,7 @@ export class PrepaidCardController {
         const changed=await tx.prepaidCard.updateMany({where:{...key,suspended:false,reversed:false,ownerCustomerId:null,
           purchase:{buyerCustomerId,mode:'gift',status:'CONFIRMED'}},data:{revision:{increment:1},linkIssuedAt:new Date()}});
         if(!changed.count)throw unavailableGift();
+        await publishCustomerCommerce(tx,buyerCustomerId,'prepaid');
         await publishDashboardChanges(tx,'prepaid');
       });
     }else throw invalid('Thao tác không hợp lệ.');

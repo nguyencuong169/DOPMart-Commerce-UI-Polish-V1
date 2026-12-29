@@ -8,6 +8,7 @@ import {
   clearRemoteCart,
   actions,
   reloadRemoteWishlist,
+  wishlistSnapshotRevision,
 } from "../runtime/storefront";
 import { computed, ref, reactive, watch, onMounted, onUnmounted, nextTick } from "vue";
 import { RouterLink, useRouter } from "vue-router";
@@ -150,6 +151,7 @@ watch(wishes, (rows) => {
     rows.some((p) => p.id === id),
   );
 });
+if(!v2)watch(wishlistSnapshotRevision,()=>{wishError.value="";});
 async function refreshWishes() {
   if (wishLoading.value) return;
   wishLoading.value = true;
@@ -327,6 +329,23 @@ const editing = ref(""),
 const address = reactive({ label: "", name: "", phone: "", street: "" });
 let addressCreateIntent: {session:number;fields:string;key:string}|undefined;
 const draft = reactive({ name: "", phone: "", email: "", dob: "" });
+type ProfileFields={name:string;phone:string};
+type AddressFields={recipient:string;phone:string;address:string};
+let profileBaseline:ProfileFields={name:"",phone:""};
+let addressBaseline:AddressFields|undefined;
+let addressDeleteReview:{id:string;fields:AddressFields}|undefined;
+const profileKeys=["name","phone"] as const;
+const addressKeys=["recipient","phone","address"] as const;
+const addressLabels={recipient:"Người nhận",phone:"Điện thoại",address:"Địa chỉ"};
+const profileLabels={name:"Họ và tên",phone:"Điện thoại"};
+const addressFields=(row:Address):AddressFields=>({recipient:row.recipient??row.label,phone:row.phone??"",address:row.detail});
+const addressDraft=():AddressFields=>({recipient:address.name.trim(),phone:address.phone.trim(),address:address.street.trim()});
+function fillAddressFields(next:AddressFields){Object.assign(address,{name:next.recipient,phone:next.phone,street:next.address});}
+function reviewConflict<T extends Record<string,string>>(before:T,desired:T,latest:T,keys:readonly (keyof T)[],labels:Record<keyof T,string>) {
+  const changed=keys.filter(key=>desired[key]!==before[key]&&latest[key]!==before[key]&&latest[key]!==desired[key]);
+  return changed.map(key=>labels[key]+": "+(latest[key]||"chưa có")).join("; ");
+}
+
 function syncProfile() {
   Object.assign(draft, {
     name: auth.profile.name,
@@ -334,6 +353,7 @@ function syncProfile() {
     email: auth.profile.email,
     dob: auth.profile.dob,
   });
+  profileBaseline={name:auth.profile.name,phone:auth.profile.phone};
 }
 watch(customer.profileReady, (ready) => {
   if (ready) syncProfile();
@@ -395,6 +415,7 @@ function clearAddressErrors() {
 }
 function openAddress(a?: Address) {
   editing.value = a?.id || "";
+  addressBaseline=a?addressFields(a):undefined;
   Object.assign(address, {
     label: a?.label || "",
     name: a?.recipient || auth.profile.name,
@@ -408,6 +429,7 @@ function openAddress(a?: Address) {
 function closeAddress() {
   showAddressForm.value = false;
   editing.value = "";
+  addressBaseline=undefined;
   formError.value = "";
   clearAddressErrors();
 }
@@ -426,10 +448,22 @@ async function saveAddress() {
     return;
   }
   busy.value = true;
-  const fields = { recipient: address.name.trim(), phone: address.phone.trim(), address: address.street.trim() };
+  const fields=addressDraft();
   const id = editing.value;
   const session = customer.sessionRevision();
-  const matches = (row: RemoteAddress) => row.recipient === fields.recipient && row.phone === fields.phone && row.address === fields.address;
+  const expected=!v2&&id&&addressBaseline?{...addressBaseline}:undefined;
+  const touched=expected?addressKeys.filter(key=>fields[key]!==expected[key]):addressKeys;
+  const matches=(row:RemoteAddress)=>touched.every(key=>row[key]===fields[key]);
+  function applyConfirmed(row:RemoteAddress){
+    if(!expected||!id){finish();return;}
+    const current=addressDraft(),latest={recipient:row.recipient,phone:row.phone,address:row.address};
+    const newer=addressKeys.some(key=>current[key]!==fields[key]);
+    addressBaseline=latest;
+    if(!newer){finish();return;}
+    // Preserve input typed while the write/read-back was in flight.
+    fillAddressFields(Object.fromEntries(addressKeys.map(key=>[key,current[key]!==fields[key]?current[key]:latest[key]])) as AddressFields);
+    formError.value="Đã lưu địa chỉ trước đó. Nội dung mới chưa được lưu.";
+  }
   if (!v2 && !id) {
     const fingerprint = JSON.stringify(fields);
     if (addressCreateIntent?.session !== session || addressCreateIntent.fields !== fingerprint) {
@@ -445,17 +479,35 @@ async function saveAddress() {
   try {
     const result = await customer.request<RemoteAddress>(
       "/commerce/addresses" + (id ? "/" + encodeURIComponent(id) : ""),
-      id ? "PATCH" : "POST", key ? { ...fields, key } : fields,
+      id ? "PATCH" : "POST", key ? { ...fields, key } : expected ? {...fields,expected} : fields,
     );
     if (!currentAddressSession(session)) return;
     const rows = await loadAddresses();
     if (!currentAddressSession(session)) return;
     // A successful write is authoritative even when the subsequent list read fails.
-    if (!v2 && !rows) rememberConfirmedAddress(id ? { id, ...fields } : result);
-    finish();
+    const confirmed=rows?.find(row=>row.id===(id||result.id))
+      ?? (typeof result?.id==="string"&&typeof result?.recipient==="string"?result:undefined)
+      ?? (id?{id,...fields}:undefined);
+    if(!v2&&!rows&&confirmed)rememberConfirmedAddress(confirmed);
+    if(!v2&&id&&confirmed)applyConfirmed(confirmed);
+    else finish();
   } catch (error) {
     if (!currentAddressSession(session)) return;
     const status = (error as { status?: number })?.status;
+    if(!v2&&id&&expected&&(status===409||status===404)){
+      const rows=await loadAddresses();
+      if(!currentAddressSession(session))return;
+      const latest=rows?.find(row=>row.id===id);
+      if(latest){
+        const current=addressDraft();
+        const values={recipient:latest.recipient,phone:latest.phone,address:latest.address};
+        const conflicts=reviewConflict(expected,current,values,addressKeys,addressLabels);
+        addressBaseline=values;
+        fillAddressFields(Object.fromEntries(addressKeys.map(key=>[key,current[key]!==expected[key]?current[key]:values[key]])) as AddressFields);
+        formError.value="Địa chỉ vừa thay đổi trên thiết bị khác. "+(conflicts?"Giá trị hiện tại: "+conflicts+". ":"")+"Kiểm tra rồi lưu lại.";
+      }else formError.value=rows?"Địa chỉ không còn tồn tại. Đóng form và kiểm tra lại danh sách.":"Chưa tải được địa chỉ mới. Kiểm tra kết nối rồi thử lại.";
+      return;
+    }
     if (!v2 && (status === undefined || status >= 500)) {
       try {
         // Look up the exact creation key, never a coincidentally identical address.
@@ -468,7 +520,8 @@ async function saveAddress() {
             if (!currentAddressSession(session)) return;
             if (!fresh) rememberConfirmedAddress(confirmed);
           }
-          finish();
+          if(id&&expected)applyConfirmed(confirmed);
+          else finish();
           return;
         }
       } catch { /* retain draft and creation key for explicit retry */ }
@@ -479,6 +532,10 @@ async function saveAddress() {
   } finally {
     busy.value = false;
   }
+}
+function confirmAddressRemoval(row:Address){
+  confirmDelete.value=row.id;
+  addressDeleteReview={id:row.id,fields:addressFields(row)};
 }
 async function removeAddress(id: string) {
   if (busy.value) return;
@@ -496,7 +553,8 @@ async function removeAddress(id: string) {
     });
   };
   try {
-    await customer.request("/commerce/addresses/" + encodeURIComponent(id), "DELETE");
+    await customer.request("/commerce/addresses/" + encodeURIComponent(id), "DELETE",
+      !v2&&addressDeleteReview?.id===id?{expected:addressDeleteReview.fields}:undefined);
     if (!currentAddressSession(session)) return;
     const rows = await loadAddresses();
     if (!currentAddressSession(session)) return;
@@ -508,6 +566,13 @@ async function removeAddress(id: string) {
   } catch (error) {
     if (!currentAddressSession(session)) return;
     const status = (error as { status?: number })?.status;
+    if(!v2&&status===409){
+      await loadAddresses();
+      if(!currentAddressSession(session))return;
+      confirmDelete.value="";addressDeleteReview=undefined;
+      addressError.value="Địa chỉ vừa thay đổi trên thiết bị khác. Kiểm tra lại trước khi xóa.";
+      return;
+    }
     if (!v2 && (status === undefined || status >= 500)) {
       const rows = await loadAddresses();
       if (!currentAddressSession(session)) return;
@@ -548,6 +613,20 @@ async function saveProfile() {
   const session = customer.sessionRevision();
   const owner = customer.checkoutOwner.value;
   const update = { name: draft.name.trim(), phone: draft.phone.trim() };
+  const expected={...profileBaseline};
+  const touched=profileKeys.filter(key=>update[key]!==expected[key]);
+  type SavedProfile={id?:string;name:string;phone:string|null;email:string};
+  const readValues=(saved:SavedProfile):ProfileFields=>({name:saved.name,phone:saved.phone||""});
+  const applyConfirmed=(saved:SavedProfile)=>{
+    const current={name:draft.name.trim(),phone:draft.phone.trim()};
+    const latest=readValues(saved);
+    Object.assign(auth.profile,{...latest,email:saved.email});
+    profileBaseline=latest;
+    const newer=profileKeys.some(key=>current[key]!==update[key]);
+    for(const key of profileKeys)if(current[key]===update[key])draft[key]=latest[key];
+    draft.email=saved.email;
+    profileNotice.value=newer?"Đã lưu thông tin trước đó. Nội dung mới chưa được lưu.":"Đã lưu thông tin cá nhân.";
+  };
   let attempted = false;
   try {
     // The form is blank until the profile loads; saving it would erase the stored phone.
@@ -566,7 +645,9 @@ async function saveProfile() {
       }>("/commerce/profile", "PATCH", {
         ...update,
         phone: update.phone || null,
+        ...(!v2?{expected:{name:expected.name,phone:expected.phone||null}}:{}),
       });
+      if(!v2){applyConfirmed(saved);return;}
       Object.assign(auth.profile, {
         name: saved.name,
         phone: saved.phone || "",
@@ -583,17 +664,28 @@ async function saveProfile() {
   } catch (error) {
     const current = () => customer.connected.value && session === customer.sessionRevision() && owner === customer.checkoutOwner.value;
     const status = (error as { status?: number })?.status;
-    // A lost response is not a failed save. Confirm the exact requested fields, without another PATCH.
+    if(!v2&&attempted&&owner&&current()&&status===409){
+      try{
+        const saved=await customer.request<SavedProfile>("/commerce/profile");
+        if(!current()||saved.id!==owner)return;
+        const latest=readValues(saved),draftNow={name:draft.name.trim(),phone:draft.phone.trim()};
+        const conflicts=reviewConflict(expected,draftNow,latest,profileKeys,profileLabels);
+        Object.assign(auth.profile,{...latest,email:saved.email});
+        profileBaseline=latest;
+        for(const key of profileKeys)if(draftNow[key]===expected[key])draft[key]=latest[key];
+        draft.email=saved.email;
+        profileError.value="Thông tin vừa thay đổi trên thiết bị khác. "+(conflicts?"Giá trị hiện tại: "+conflicts+". ":"")+"Kiểm tra rồi lưu lại.";
+      }catch{if(current())profileError.value="Chưa tải được thông tin mới. Kiểm tra kết nối rồi thử lại.";}
+      return;
+    }
+    // A lost response is not a failed save. Confirm only the reviewed changed
+    // fields, not unrelated fields concurrently edited on another device.
     if (!v2 && attempted && owner && current() && (status === undefined || status >= 500)) {
       try {
         const saved = await customer.request<{ id: string; name: string; phone: string | null; email: string }>("/commerce/profile");
         if (!current()) return;
-        if (saved.id === owner && saved.name === update.name && (saved.phone || "") === update.phone) {
-          Object.assign(auth.profile, { name: saved.name, phone: saved.phone || "", email: saved.email });
-          if (draft.name.trim() === update.name && draft.phone.trim() === update.phone) {
-            syncProfile();
-            profileNotice.value = "Đã lưu thông tin cá nhân.";
-          } else profileNotice.value = "Đã lưu thông tin trước đó. Nội dung mới chưa được lưu.";
+        if(saved.id===owner&&touched.every(key=>readValues(saved)[key]===update[key])){
+          applyConfirmed(saved);
           return;
         }
       } catch { /* keep the draft available for an explicit retry */ }
@@ -1386,7 +1478,7 @@ const activeOrderArtwork = computed(() => {
                   ><button
                     class="purchase-text-link"
                     :disabled="busy"
-                    @click="confirmDelete = a.id"
+                    @click="confirmAddressRemoval(a)"
                   >
                     Xóa
                   </button>

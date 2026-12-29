@@ -168,3 +168,6 @@ node --import tsx prisma/db-setup-production.ts
 Bản baseline có 4 tài khoản nhân viên, 3 khách và 5 gói thẻ. DB lưu tên backup cùng cluster không thay thế bản sao độc lập. Bảo vệ file tài khoản và đổi mật khẩu khi bàn giao. Nếu cần thay DB, role bảo trì cần quyền tạo và đổi tên DB. Cấu hình bí mật ngoài Git và gỡ quyền bảo trì khỏi cấu hình sau khi hoàn thành.
 
 </details>
+
+### Nâng cấp API có khóa checkout nhóm dùng chung
+Bản sử dụng khóa PostgreSQL cấp transaction không cần migration mới. Nếu đang chạy nhiều tiến trình API, hãy dừng/drain **toàn bộ tiến trình API phiên bản cũ** (đặc biệt tiến trình có quyền đặt/hủy đơn) rồi mới khởi động các tiến trình phiên bản mới. Không chạy đồng thời API cũ dùng khóa trong bộ nhớ và API mới dùng khóa PostgreSQL. Chờ yêu cầu đang xử lý kết thúc, hoặc kiểm tra lại trạng thái đơn trên máy chủ nếu kết nối đã mất; không gửi lại bằng mã yêu cầu mới. Khóa tự giải phóng khi giao dịch kết thúc hoặc tiến trình mất kết nối.

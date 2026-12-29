@@ -9,7 +9,7 @@ const dashboardScopes = ['orders', 'stock', 'finance', 'prepaid'] as const;
 export type DashboardScope = typeof dashboardScopes[number];
 type InboxAudience = { type: 'customer' | 'staff'; id: string };
 type Audience = InboxAudience & { inbox?: boolean; dashboard?: readonly DashboardScope[] };
-const commerceScopes = ['orders', 'wallet', 'cart', 'preferences'] as const;
+const commerceScopes = ['orders', 'wallet', 'cart', 'preferences', 'wishlist', 'prepaid'] as const;
 type CommerceScope = typeof commerceScopes[number];
 type Invalidation = { type: 'group'; id: string } | { type: 'commerce'; id: string; scope: CommerceScope } | InboxAudience | { type: 'staff-all' } | { type: 'resync' } | { type: 'dashboard'; scope: DashboardScope };
 type Signal = 'customer-resync' | `customer-${CommerceScope}` | 'sync' | 'heartbeat' | 'dashboard-resync' | `dashboard-${DashboardScope}`;
@@ -135,6 +135,13 @@ export class NotificationEvents implements OnModuleInit, OnModuleDestroy {
     } catch {
       disconnected();
     }
+  }
+
+  groupCheckoutStarted(id: string) {
+    // Publish outside the transaction so peers can read the granted advisory
+    // lock immediately. Signals carry no state; completion re-reads the DB.
+    const client=this.client;
+    if(client)void client.query('SELECT pg_notify($1,$2)',[channel,JSON.stringify({type:'group',id})]).catch(()=>{});
   }
 
   groupChanges(id: string) {
