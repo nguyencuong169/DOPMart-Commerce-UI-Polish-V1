@@ -102,7 +102,7 @@ onBeforeUnmount(() => media?.removeEventListener("change", syncViewport));
                 <span class="brand-dop">DOP</span><span class="brand-mart">Mart</span>
                 <span class="brand-sparks" aria-hidden="true">✦</span>
               </RouterLink>
-              <strong class="v1-brand-card-slogan">Small Money. Big Happy.</strong>
+              <strong class="v1-brand-card-slogan">Small Money. Big Happiness.</strong>
               <p class="v1-brand-card-sub">Ở nhà có vợ. Ở công ty có DOP.</p>
             </div>
             <p class="v1-mobile-footer-service">
@@ -157,7 +157,7 @@ onBeforeUnmount(() => media?.removeEventListener("change", syncViewport));
               <span class="brand-dop">DOP</span><span class="brand-mart">Mart</span>
               <span class="brand-sparks" aria-hidden="true">✦</span>
             </RouterLink>
-            <strong class="v1-brand-card-slogan">Small Money. Big Happy.</strong>
+            <strong class="v1-brand-card-slogan">Small Money. Big Happiness.</strong>
             <p class="v1-brand-card-sub">Ở nhà có vợ. Ở công ty có DOP.</p>
           </div>
         </section>

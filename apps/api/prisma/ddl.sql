@@ -267,6 +267,34 @@ CREATE TABLE "CustomerSession" (
   "expiresAt" TIMESTAMP(3) NOT NULL
 );
 
+-- BEGIN CUSTOMER_AUTH_DDL
+CREATE TABLE "CustomerPasskey" (
+  "id" TEXT PRIMARY KEY,
+  "customerId" TEXT NOT NULL REFERENCES "Customer"("id") ON UPDATE CASCADE ON DELETE CASCADE,
+  "rpId" TEXT NOT NULL,
+  "publicKey" BYTEA NOT NULL,
+  "counter" BIGINT NOT NULL DEFAULT 0 CHECK ("counter" BETWEEN 0 AND 4294967295),
+  "transports" TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[],
+  "label" TEXT NOT NULL,
+  "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "lastUsedAt" TIMESTAMP(3)
+);
+CREATE INDEX "CustomerPasskey_customerId_idx" ON "CustomerPasskey"("customerId");
+
+CREATE TABLE "CustomerAuthChallenge" (
+  "id" TEXT PRIMARY KEY,
+  "purpose" TEXT NOT NULL CHECK ("purpose" IN ('passkey-register','passkey-login')),
+  "challenge" TEXT NOT NULL,
+  "customerId" TEXT REFERENCES "Customer"("id") ON UPDATE CASCADE ON DELETE CASCADE,
+  "sessionHash" TEXT,
+  "context" JSONB,
+  "expiresAt" TIMESTAMP(3) NOT NULL
+);
+CREATE INDEX "CustomerAuthChallenge_expiresAt_idx" ON "CustomerAuthChallenge"("expiresAt");
+CREATE INDEX "CustomerAuthChallenge_customerId_idx" ON "CustomerAuthChallenge"("customerId");
+
+-- END CUSTOMER_AUTH_DDL
+
 CREATE TABLE "CartItem" (
   "customerId" TEXT NOT NULL REFERENCES "Customer"("id") ON UPDATE CASCADE ON DELETE CASCADE,
   "productId" TEXT NOT NULL REFERENCES "Product"("id") ON UPDATE CASCADE ON DELETE RESTRICT,

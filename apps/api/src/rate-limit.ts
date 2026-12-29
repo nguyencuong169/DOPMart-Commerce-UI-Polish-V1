@@ -177,13 +177,15 @@ export async function resolveRateLimitIdentity(req: LimiterRequest, lookup?: Ses
  }
 }
 
-type AuthScope = 'staff-login' | 'staff-refresh' | 'customer-login' | 'customer-register';
+type AuthScope = 'staff-login' | 'staff-refresh' | 'customer-login' | 'customer-register' | 'customer-auth-reauth';
 export function authRateLimitScope(path: string): AuthScope | null {
  switch (path.toLowerCase().replace(/\/$/, '')) {
   case '/api/auth/login': return 'staff-login';
   case '/api/auth/refresh': return 'staff-refresh';
   case '/api/customer/login': return 'customer-login';
   case '/api/customer/register': return 'customer-register';
+  case '/api/customer/auth-methods/passkeys/enroll/options':
+  case '/api/customer/auth-methods/passkeys/revoke': return 'customer-auth-reauth';
   default: return null;
  }
 }
@@ -369,6 +371,7 @@ export class UserRateLimiter {
 // Route budgets are deliberately separate: an office-wide login burst cannot consume
 // the refresh or registration budget, and SSE reconnects do not exhaust shared reads.
 const LOGIN = /^\/api\/(?:auth|customer)\/login\/?$/i;
+const CUSTOMER_ALT_AUTH = /^\/api\/customer\/auth-methods\/passkeys\//i;
 const REGISTER = /^\/api\/customer\/register\/?$/i;
 const REFRESH = /^\/api\/auth\/refresh\/?$/i;
 const GUEST_CHECKOUT = /^\/api\/commerce\/guest\/(?:checkout|reconcile)\/?$/i;
@@ -394,7 +397,7 @@ export function apiBudgetName(method: string, path: string): BudgetName {
   return EXPENSIVE_READ.test(path) ? 'expensiveRead' : 'read';
  }
  if (verb === 'POST') {
-  if (LOGIN.test(path)) return 'login';
+  if (LOGIN.test(path)||CUSTOMER_ALT_AUTH.test(path)) return 'login';
   if (REGISTER.test(path)) return 'register';
   if (REFRESH.test(path)) return 'refresh';
   if (GUEST_CHECKOUT.test(path)) return 'guestCheckout';

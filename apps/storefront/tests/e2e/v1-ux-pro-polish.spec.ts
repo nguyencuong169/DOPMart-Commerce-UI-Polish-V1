@@ -83,10 +83,12 @@ for(const width of [390,1366]) test('V1 visible label and semantic list '+width,
     await expect(filters.getByRole('button',{name:/Đang nhận đơn · 1/})).toBeVisible();
   }
 });
-test('V1 auth fascia contrast is not dependent on large text',async({page})=>{
+test('V1 mobile auth slogan contrast remains readable after removing the desktop fascia',async({page})=>{
   await page.setViewportSize({width:1366,height:768});await fixture(page,true);
   await page.goto('/login?ui=v1');
-  const text=page.locator('.v1-fascia-slogan .v1-cutout-gold');
+  await expect(page.locator('.v1-store-header,.v1-store-awning')).toHaveCount(0);
+  await page.setViewportSize({width:375,height:812});
+  const text=page.locator('.v1-mobile-slogan-cutout .v1-cutout-gold');
   await expect(text).toBeVisible();
   const ratio=await text.evaluate(e=>{
     const ctx=document.createElement('canvas').getContext('2d')!;
@@ -94,7 +96,7 @@ test('V1 auth fascia contrast is not dependent on large text',async({page})=>{
     function luminance(v:number[]){return v.map(n=>n/255).map(n=>n<=.04045?n/12.92:((n+.055)/1.055)**2.4).reduce((a,n,i)=>a+n*[.2126,.7152,.0722][i],0);}
     const s=getComputedStyle(e);
     // Resolve the custom property through a temporary paint probe, not CSS string parsing.
-    const probe=document.createElement('i');probe.style.color='var(--awning-red)';e.append(probe);
+    const probe=document.createElement('i');probe.style.color='var(--commerce-paper)';e.append(probe);
     const bg=getComputedStyle(probe).color;probe.remove();
     const a=luminance(rgb(s.color)),b=luminance(rgb(bg));
     return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);

@@ -33,6 +33,7 @@ const router = useRouter();
 const isV1 = __STOREFRONT_DESIGN__ === "v1";
 const isSignedIn = () => (remote ? connected.value : auth.signedIn);
 const accountMenuAvailable = computed(() => isV1 && isSignedIn());
+const authDock = computed(() => isV1 && ['login','register'].includes(String(route.name)));
 const accountWorkspace = computed(() => ["account", "orders", "seller"].includes(String(route.name)));
 const mobileViewport = ref(typeof window !== "undefined" && window.matchMedia("(max-width:767px)").matches);
 const isAccountMenu = (item: NavigationItem) =>
@@ -160,7 +161,7 @@ function handleItemClick(item: NavigationItem) {
 <template>
   <nav
     class="mobile-bnav mobile-bnav--flat"
-    :class="{ 'mobile-bnav--group-active': hasActiveGroup }"
+    :class="{ 'mobile-bnav--group-active': hasActiveGroup, 'mobile-bnav--auth': authDock }"
     aria-label="Điều hướng di động"
   >
     <span v-if="isV1" class="bnav-active-track" :class="{ 'is-hidden': selectedIndex < 0 }"

@@ -221,6 +221,33 @@ html[data-storefront-design="v1"] .commerce-header .commerce-suggestions.v1-awni
     background: transparent !important;
   }
   html[data-storefront-design="v1"] .mobile-bnav .bnav-item :is(.bnav-label,.bnav-account-chevron) { display: none; }
+  /* Login/register: use the common dock with readable labels, keeping the
+     approved icon-only navigation elsewhere. The dock footprint is unchanged. */
+  html[data-storefront-design="v1"] .mobile-bnav.mobile-bnav--auth .bnav-item {
+    gap: 1px;
+    border-radius: var(--commerce-control-radius);
+  }
+  html[data-storefront-design="v1"] .mobile-bnav.mobile-bnav--auth .bnav-icon-wrap {
+    height: 28px;
+  }
+  html[data-storefront-design="v1"] .mobile-bnav.mobile-bnav--auth .bnav-active-track {
+    height: 28px;
+    /* Match the centered icon/label stack: 48px track, 28px icon, 1px gap, 13.2px label. */
+    inset-block-start: calc(4px + (48px - 28px - 1px - 1.2 * 11px) / 2);
+  }
+  html[data-storefront-design="v1"] .mobile-bnav.mobile-bnav--auth .bnav-active-track > span {
+    width: 48px;
+    height: 28px;
+  }
+  html[data-storefront-design="v1"] .mobile-bnav.mobile-bnav--auth .bnav-item .bnav-label {
+    display: block;
+    color: var(--commerce-paper);
+    font-size: 11px;
+    line-height: 1.2;
+  }
+  html[data-storefront-design="v1"] .mobile-bnav.mobile-bnav--auth .bnav-item--selected .bnav-label {
+    font-weight: 750;
+  }
   html[data-storefront-design="v1"] .mobile-bnav .bnav-item:focus-visible {
     outline: 2px solid var(--commerce-paper);
     outline-offset: -2px;

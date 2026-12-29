@@ -92,6 +92,8 @@ model Customer {
   phone String?
   passwordHash String?
   sessions CustomerSession[]
+  passkeys CustomerPasskey[]
+  authChallenges CustomerAuthChallenge[]
   cart CartItem[]
   cartRebuys CartRebuy[]
   orders Order[]
@@ -393,6 +395,32 @@ model CustomerSession {
  @@index([expiresAt])
  @@index([customerId])
 }
+model CustomerPasskey {
+  id String @id
+  customerId String
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  rpId String
+  publicKey Bytes
+  counter BigInt @default(0)
+  transports String[] @default([])
+  label String
+  createdAt DateTime @default(now())
+  lastUsedAt DateTime?
+  @@index([customerId])
+}
+model CustomerAuthChallenge {
+  id String @id
+  purpose String
+  challenge String
+  customerId String?
+  customer Customer? @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  sessionHash String?
+  context Json?
+  expiresAt DateTime
+  @@index([expiresAt])
+  @@index([customerId])
+}
+
 model CartItem {
  customerId String
  productId String

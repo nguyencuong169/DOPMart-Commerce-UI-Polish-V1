@@ -54,6 +54,10 @@
 @import "./pages/desktop-layout.css";
 @import "./pages/ux-pro-polish.css";
 
+
+/* V1 composable form fields and stateful action buttons. */
+@import "./theme/v1-form-controls.css";
+
 /* V1 task-card and functional typography contract. */
 @import "./theme/v1-visual-system.css";
 

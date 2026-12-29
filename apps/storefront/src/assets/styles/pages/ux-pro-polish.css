@@ -16,12 +16,6 @@
   html[data-storefront-design="v1"] .mobile-bnav.mobile-bnav--group-active { gap:1px; padding-inline:2px; }
   html[data-storefront-design="v1"] .mobile-bnav.mobile-bnav--group-active .bnav-item { padding-inline:1px; }
 }
-@media (min-width:960px) {
-  /* Keep the fascia artwork/palette; lighten only this text role. */
-  html[data-storefront-design="v1"] #login-view .v1-fascia-slogan .v1-cutout-gold {
-    color:color-mix(in srgb,var(--awning-accent) 45%,var(--awning-white));
-  }
-}
 
 /* A purchase must keep one primary action, even when group ordering is available. */
 html[data-storefront-design="v1"] #cart-view.cart-workspace .cart-group-entry .cart-group-cta:not(:disabled) {

@@ -27,9 +27,9 @@ describe('V1 approved layout cascade', () => {
     expect(imports.filter(item => item === visual)).toHaveLength(1);
     const nav = './theme/v1-navigation.css';
     expect(imports.filter(item => item === nav)).toHaveLength(1);
-    expect(imports.slice(-2)).toEqual([visual, nav]);
+    expect(imports.slice(-3)).toEqual(['./theme/v1-form-controls.css', visual, nav]);
     for (const version of ['v2', 'v3']) {
-      expect(cssImports('styles-' + version + '/main.css').some(item => item.includes('v1-visual-system.css') || item.includes('v1-navigation.css'))).toBe(false);
+      expect(cssImports('styles-' + version + '/main.css').some(item => item.includes('v1-visual-system.css') || item.includes('v1-navigation.css') || item.includes('v1-form-controls.css'))).toBe(false);
     }
   });
 
