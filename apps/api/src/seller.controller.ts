@@ -14,6 +14,7 @@ import { partnerDeliveredProducts, partnerDeliveredVolumes, partnerRevenueNet, p
 import { PrismaService } from './prisma.service';
 import { ProductImageStorage, assertCoverNotShared, isManagedProductImage } from './product-image-storage';
 import { digest } from './security';
+import { requireSellerReviewFields, reviewedSellerEdit } from './reviewed-seller-edit';
 
 const productInclude = {
   inventory: true,
@@ -23,6 +24,8 @@ const operationalStatuses = ['ACTIVE', 'PAUSED'];
 const unitsLimit = 12;
 
 const profileKeys = ['name', 'tagline', 'description', 'contactInfo', 'operationsContact', 'dailyHours'] as const;
+const profileReviewKeys = [...profileKeys, 'ownerPaused'] as const;
+const productReviewKeys = ['name','category','unit','price','oldPrice','description','brand','active','units'] as const;
 const fileOptions = imageUploadOptions(5 * 1024 * 1024);
 
 function record(raw: unknown, keys: readonly string[]) {
@@ -330,7 +333,7 @@ export class SellerController {
   @Patch('profile')
   async profile(@Headers('authorization') header: string, @Body() raw: unknown) {
     const actor = await requireSellerCustomer(this.db, header);
-    const body = record(raw, [...profileKeys, 'ownerPaused']);
+    const body = record(raw, [...profileReviewKeys, 'expected']);
     const data = {
       ...profilePayload(body, false),
       ...(body.ownerPaused === undefined ? {} : {ownerPaused:bool(body.ownerPaused,'Tạm nghỉ')}),
@@ -338,7 +341,23 @@ export class SellerController {
     if (!Object.keys(data).length) throw new BadRequestException('Không có thông tin thay đổi.');
     return this.db.$transaction(async tx => {
       const store = await ownedSellerStore(tx, actor, true);
-      return tx.partnerStore.update({where: {id:store.id,ownerCustomerId:actor,status:store.status}, data, select:privateStoreSelect});
+      let patch = data;
+      if (body.expected !== undefined) {
+        const expected = record(body.expected, profileReviewKeys);
+        requireSellerReviewFields(expected, body, profileReviewKeys);
+        const normalize = (row: Record<string,unknown>, baseline = false) => ({
+          ...profilePayload({...row,operationsContact: baseline && !row.operationsContact ? undefined : row.operationsContact}, false),
+          operationsContact: str(row.operationsContact ?? '', 'Liên hệ vận hành', 180, !baseline),
+          ownerPaused: bool(row.ownerPaused, 'Tạm nghỉ'),
+        });
+        const current = {
+          name:store.name,tagline:store.tagline,description:store.description,contactInfo:store.contactInfo,
+          operationsContact:store.operationsContact ?? '',dailyHours:store.dailyHours,ownerPaused:store.ownerPaused,
+        };
+        patch = reviewedSellerEdit(normalize(expected,true),normalize(body),normalize(current,true));
+      }
+      if (!Object.keys(patch).length) return privateStore(store);
+      return tx.partnerStore.update({where: {id:store.id,ownerCustomerId:actor,status:store.status}, data:patch, select:privateStoreSelect});
     }, {isolationLevel:'Serializable'}).catch(translate);
   }
 
@@ -382,12 +401,32 @@ export class SellerController {
   }
 
   private async writeProduct(tx: Prisma.TransactionClient, storeId: string, id: string | null, raw: unknown, newId?: string) {
-    const input = record(raw, ['name','category','unit','price','oldPrice','description','brand','active','units']);
+    const input = record(raw, id ? [...productReviewKeys,'expected'] : productReviewKeys);
     if (!Object.keys(input).length) throw new BadRequestException('Không có thông tin thay đổi.');
-    const unitSpecs = input.units === undefined ? null : normalizeUnits(input.units);
-    const data = productPayload(input);
     const current = id ? await tx.product.findFirst({where:{id,partnerStoreId:storeId, category:{not:'combo'}},include:productInclude}) : null;
     if (id && !current) throw new NotFoundException('Không tìm thấy sản phẩm của gian hàng.');
+    let edit = input;
+    if (current && input.expected !== undefined) {
+      const expected = record(input.expected,productReviewKeys);
+      requireSellerReviewFields(expected,input,productReviewKeys,['units']);
+      const normalize = (row: Record<string,unknown>) => {
+        const d=productPayload(row);
+        return {name:d.name,category:d.category,unit:d.unit,price:d.price,oldPrice:d.oldPrice,
+          description:d.desc,brand:d.brand,active:d.active,
+          units:row.units===undefined?undefined:normalizeUnits(row.units).map(u=>({...u,isDefault:u.multiplier===1}))};
+      };
+      const now = {
+        name:current.name,category:current.category,unit:current.unit,price:current.price,oldPrice:current.oldPrice,
+        description:current.desc,brand:current.brand,active:current.active,
+        units: current.units.length ? current.units.map(({id,name,multiplier,price,oldPrice})=>({id,name,multiplier,price,oldPrice,isDefault:multiplier===1})) : undefined,
+      };
+      edit = reviewedSellerEdit(normalize(expected),normalize(input),normalize(now),[['unit','price','oldPrice','units']]);
+      if (!Object.keys(edit).length) return sanitizePublicProduct(current);
+      // Normalized new units use id:null; writeUnits accepts absent IDs.
+      if (Array.isArray(edit.units)) edit.units=edit.units.map(({id,...unit})=>id===null?unit:{...unit,id});
+    }
+    const unitSpecs = edit.units === undefined ? null : normalizeUnits(edit.units);
+    const data = productPayload(edit);
     const category = data.category ?? current?.category;
     if (!category || !(await tx.category.findUnique({where:{id:category},select:{id:true}}))) throw new BadRequestException('Danh mục không tồn tại.');
     const base = unitSpecs?.find(row => row.multiplier === 1);
@@ -615,9 +654,24 @@ export class SellerController {
       const store = await ownedSellerStore(tx, actor);
       const current = await tx.partnerVoucher.findFirst({where:{id,partnerStoreId:store.id}});
       if (!current) throw new NotFoundException('Không tìm thấy voucher của gian hàng.');
-      const data = sellerVoucherPayload(raw,current);
-      if (data.code !== current.code) throw new BadRequestException('Không đổi mã đã tạo; hãy tắt mã cũ rồi tạo mã mới.');
-      return tx.partnerVoucher.update({where:{id,partnerStoreId:store.id},data});
+      const {expected: reviewed, ...input}=record(raw,[...voucherKeys,'expected']);
+      const desired = sellerVoucherPayload(input,current);
+      if (desired.code !== current.code) throw new BadRequestException('Không đổi mã đã tạo; hãy tắt mã cũ rồi tạo mã mới.');
+      if (reviewed === undefined) return tx.partnerVoucher.update({where:{id,partnerStoreId:store.id},data:desired});
+      const expected = record(reviewed,voucherKeys);
+      requireSellerReviewFields(expected,input,voucherKeys.filter(key=>key!=='code'));
+      const actual = sellerVoucherPayload({
+        code:current.code,kind:current.kind,value:current.value,minimum:current.minimum,quantityLimit:current.quantityLimit,
+        accountLimit:current.accountLimit,active:current.active,startsAt:current.startsAt?.toISOString()??null,endsAt:current.endsAt?.toISOString()??null,
+      },current);
+      const before = sellerVoucherPayload(expected,current);
+      if (before.code!==current.code) throw new BadRequestException('Mã voucher không khớp dữ liệu đối chiếu.');
+      const patch = reviewedSellerEdit(before,desired,actual,[['kind','value'],['startsAt','endsAt']]);
+      if (!Object.keys(patch).length) return current;
+      // Validate the merged voucher too, not just the stale form. Keep dates canonical.
+      sellerVoucherPayload({...actual,...patch,startsAt:(patch.startsAt===undefined?actual.startsAt:patch.startsAt)?.toISOString()??null,
+        endsAt:(patch.endsAt===undefined?actual.endsAt:patch.endsAt)?.toISOString()??null},current);
+      return tx.partnerVoucher.update({where:{id,partnerStoreId:store.id},data:patch});
     },{isolationLevel:'Serializable'}).catch(translate);
   }
 }

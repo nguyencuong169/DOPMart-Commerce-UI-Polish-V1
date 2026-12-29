@@ -82,3 +82,33 @@ test('V1 seller preserves an unsaved draft when the failed request never reached
   await expect(page.getByRole('dialog')).toBeVisible();
   await expect(tab(/Hồ sơ/)).toHaveAttribute('aria-pressed','true');
 });
+
+test('V1 seller retains a conflicting profile draft until explicitly discarding and reviewing the latest data',async({page})=>{
+  const {tab}=await setup(page);
+  await tab(/Hồ sơ/).click();
+  const name=page.locator('#seller-profile-name');
+  await name.fill('Tên từ bản đang sửa');
+  let writes=0;
+  await page.route('**/api/seller/profile',async route=>{
+    if(route.request().method()!=='PATCH')return route.fallback();
+    writes++;
+    const body=route.request().postDataJSON();
+    expect(body.expected.name).toBe(store.name);
+    expect(body.name).toBe('Tên từ bản đang sửa');
+    await route.fulfill({status:409,json:{code:'SELLER_EDIT_CHANGED',message:'Thông tin bạn đang sửa đã thay đổi trên thiết bị khác. Tải lại dữ liệu và kiểm tra trước khi lưu.'}});
+  });
+  await page.getByRole('button',{name:'Lưu hồ sơ',exact:true}).click();
+  await expect(page.getByRole('alert').filter({hasText:'thiết bị khác'})).toBeVisible();
+  await expect(name).toHaveValue('Tên từ bản đang sửa');
+  await expect(page.getByRole('button',{name:'Lưu hồ sơ',exact:true})).toBeDisabled();
+  const reload=page.getByRole('button',{name:'Tải lại dữ liệu',exact:true});
+  await reload.click();
+  await page.getByRole('button',{name:'Tiếp tục chỉnh sửa',exact:true}).click();
+  await expect(name).toHaveValue('Tên từ bản đang sửa');
+  await page.route('**/api/seller',route=>route.fulfill({json:{store:{...store,name:'Tên mới trên máy khác'},products:[],vouchers:[]}}));
+  await reload.click();
+  await page.getByRole('button',{name:'Bỏ thay đổi',exact:true}).click();
+  await expect(name).toHaveValue('Tên mới trên máy khác');
+  await expect(page.getByRole('button',{name:'Lưu hồ sơ',exact:true})).toBeEnabled();
+  expect(writes).toBe(1);
+});

@@ -27,7 +27,7 @@ watch(connected,value=>{if(!value)void router.replace({name:'login',query:{redir
 const imageUrl = (raw: unknown, kind: 'logo' | 'product') => sellerArtworkUrl(raw, kind, resolveApiBaseUrl(import.meta.env.VITE_API_BASE_URL));
 const seller = useSellerConsole(request, undefined, () => route.name === 'seller' ? route.query.order : null);
 const rulesDialog = ref<InstanceType<typeof SellerRulesDialog>>();
-const { confirmLeave, refreshVoucherUsage, voucherUsageBusy, voucherUsageFailed, discardAction, keepDraft, discardDraft, requestCloseDraft, reloadSeller, importOpen, importText, importBusy, importError, importPreview, startImport, downloadImportTemplate, downloadImportDrafts, draftExportPart, draftExportParts, importTextChanged, previewImportPaste, previewImportFile, commitImport,
+const { reviewConflict, confirmLeave, refreshVoucherUsage, voucherUsageBusy, voucherUsageFailed, discardAction, keepDraft, discardDraft, requestCloseDraft, reloadSeller, importOpen, importText, importBusy, importError, importPreview, startImport, downloadImportTemplate, downloadImportDrafts, draftExportPart, draftExportParts, importTextChanged, previewImportPaste, previewImportFile, commitImport,
     data,categories,orderPane,orderGroups,selectOrderPane,productSearch,productState,filteredProducts,history,historyPages,historyBusy,historyError,historySearch,historyQuery,loadHistory,searchHistory,queue,focusedOrderId,linkedOrderMissing,tab,loading,saving,error,notice,needsRefresh,shop,canOperate,canSeeOrders,ownerPaused,profile,productDraft,stockProduct,
     voucherDraft,orderAction,stock,load,clearDrafts,selectSection,saveProfile,editProduct,editStock,addUnit,
     saveProduct,uploadImage,editVoucher,saveVoucher,confirmAction,saveOrder,freeStock } = seller;
@@ -187,7 +187,7 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
   <p v-if="notice" class="seller-note" role="status">{{ notice }}</p>
   <p v-if="linkedOrderMissing" id="seller-order-link-fallback" class="seller-order-link" tabindex="-1" role="status">Không tìm thấy đơn được liên kết trong danh sách của bạn.</p>
   <div v-if="loading" class="seller-controls" role="status">Đang tải gian hàng…</div>
-  <div v-else-if="needsRefresh" class="seller-controls">
+  <div v-else-if="needsRefresh && !desktopEditor" class="seller-controls">
     <button id="v1-seller-refresh" type="button" class="purchase-btn purchase-btn-outline" :disabled="saving" @click="reloadSeller">Tải lại dữ liệu</button>
   </div>
 
@@ -378,6 +378,7 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
           <button type="button" class="purchase-btn purchase-btn-outline" :disabled="saving" @click="requestCloseDraft">Đóng</button>
         </header>
         <p v-if="desktop && error" class="seller-error" role="alert">{{ error }}</p>
+        <button v-if="desktop && reviewConflict" type="button" class="purchase-btn purchase-btn-outline" :disabled="loading || saving" @click="reloadSeller">Tải lại dữ liệu</button>
         <form v-if="productDraft" class="seller-editor" novalidate @submit.prevent="submitProduct">
           <h3 v-if="!desktop">{{ productDraft.id ? 'Sửa sản phẩm' : 'Sản phẩm mới' }}</h3>
           <fieldset class="seller-fields" :disabled="loading || saving || needsRefresh">

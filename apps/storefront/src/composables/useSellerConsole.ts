@@ -89,6 +89,8 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
   const focusedOrderId = ref(routeOrderId());
   const tab = ref<(typeof sellerSections)[number]['id']>(focusedOrderId.value ? 'orders' : 'profile');
   const loading = ref(true), saving = ref(false), error = ref(''), notice = ref(''), needsRefresh = ref(false);
+  const reviewedEdits = typeof __STOREFRONT_DESIGN__ !== 'undefined' && __STOREFRONT_DESIGN__ === 'v1';
+  const reviewConflict = ref(false);
   const shop = computed(() => data.value?.store ?? null);
   const canOperate = computed(() => ['ACTIVE','PAUSED'].includes(shop.value?.status ?? ''));
   const ownerPaused = ref(false);
@@ -155,6 +157,13 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
   ]);
   const profileSnapshot = () => profileSnapshotFor(profile, ownerPaused.value);
   const savedProfile = ref(profileSnapshot());
+  const profileEditBody = () => {
+    const {id: _id, logoPath: _image, ...fields} = profile;
+    return {...fields,ownerPaused:ownerPaused.value};
+  };
+  let profileBaseline: ReturnType<typeof profileEditBody> | undefined;
+  let productBaseline: ReturnType<typeof productEditBody> | undefined;
+  let voucherBaseline: ReturnType<typeof voucherReviewBody> | undefined;
   const profileDirty = computed(() => profileSnapshot() !== savedProfile.value);
   const editorSnapshot = () => JSON.stringify([productDraft.value, stockProduct.value ? stock : null, voucherDraft.value]);
   const savedEditor = ref(editorSnapshot());
@@ -194,7 +203,14 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
     action?.();
   }
   function requestCloseDraft() { withDraftConfirmation(clearDrafts); }
-  function reloadSeller() { return load(!profileDirty.value); }
+  function reloadSeller() {
+    if (!reviewConflict.value) return load(!profileDirty.value);
+    // Explicitly discard an obsolete draft only after the existing confirmation
+    // and a successful authoritative read. Never silently rebase a conflict.
+    withDraftConfirmation(() => {
+      void load(true).then(ok=>{if(ok){clearDrafts();reviewConflict.value=false;}});
+    }, true);
+  }
 
   const voucherUsageBusy = ref(false);
   const voucherUsageFailed = ref(false);
@@ -322,6 +338,7 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
     ownerPaused.value = Boolean(row?.ownerPaused);
     for (const key of Object.keys(profile) as (keyof typeof profile)[]) profile[key] = row?.[key] ?? '';
     savedProfile.value = profileSnapshot();
+    profileBaseline = row ? profileEditBody() : undefined;
   }
   function canOpenSection(section: typeof tab.value) {
     return section === 'profile' || canOperate.value ||
@@ -390,6 +407,7 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
   });
   function clearDrafts() {
     productDraft.value = null; stockProduct.value = null; voucherDraft.value = null; orderAction.value = null;
+    productBaseline=undefined; voucherBaseline=undefined;
     closeImport();
     savedEditor.value = editorSnapshot();
   }
@@ -432,7 +450,7 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
       if (tab.value === 'profile') hydrateProfile(shop.value);
       tab.value = section;
       if (section === 'orders') orderPane.value = 'open';
-      clearDrafts(); notice.value = '';
+      clearDrafts(); reviewConflict.value=false; notice.value = '';
       if(section!=='orders'){ focusedOrderId.value=null; linkedExtra.value=null; missingOrderId.value=null; revealOnLoad=false; historyRevision++; historyBusy.value=false; }
       void load(section === 'profile').then(()=>pollQueue());
     }, true);
@@ -455,6 +473,12 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
       if (!alive) return;
       error.value = messageFor(e);
       if (statusOf(e)===401) expire?.();
+      if (reviewedEdits && method==='PATCH' && body && typeof body==='object' && 'expected' in body &&
+          statusOf(e)===409 && (('reason' in (e as object) && (e as {reason?: string}).reason==='SELLER_EDIT_CHANGED') ||
+            /thông tin vừa thay đổi/i.test(error.value))) {
+        reviewConflict.value=true; needsRefresh.value=true;
+        return;
+      }
       if (path.endsWith('/stock') || path.startsWith('/seller/orders/') || String(error.value).includes('Tải lại')) {
         // A lost response could mean the operation has already been recorded. Never resend from stale state.
         clearDrafts(); needsRefresh.value = true;
@@ -464,7 +488,7 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
   function saveProfile() {
     const { id, logoPath: _image, ...fields } = profile;
     return shop.value
-      ? mutate('/seller/profile','PATCH',{...fields,ownerPaused:ownerPaused.value},'Đã lưu hồ sơ gian hàng.')
+      ? mutate('/seller/profile','PATCH',{...fields,ownerPaused:ownerPaused.value,...(reviewedEdits&&profileBaseline?{expected:profileBaseline}:{})},'Đã lưu hồ sơ gian hàng.')
       : mutate('/seller/register','POST',{id,...fields},'Đã gửi hồ sơ đăng ký.');
   }
   async function focusEditor(id: string) { await nextTick(); if(alive) document.getElementById(id)?.focus(); }
@@ -472,6 +496,7 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
     withDraftConfirmation(() => {
       clearDrafts();
       productDraft.value = row ? {...row,units:(row.units ?? []).map(u => ({...u}))} : {...blankProduct(),category:categories.value[0]?.id ?? ''};
+      if(reviewedEdits&&row) productBaseline=productEditBody(row);
       savedEditor.value = editorSnapshot();
       void focusEditor('seller-product-name');
     });
@@ -492,11 +517,15 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
     return [clean({...base,multiplier:1,name:row.unit,price:row.price,oldPrice:row.oldPrice,isDefault:true}),
       ...current.filter(u=>u.multiplier!==1).map(clean)];
   }
+  function productEditBody(row: Product) {
+    const {name, category, unit, price, oldPrice, desc, brand, active} = row;
+    return {name,category,unit,price,oldPrice:oldPrice||null,description:desc??'',brand:brand??'',active,units:saleUnits(row)};
+  }
   function saveProduct() {
     const row = productDraft.value; if (!row) return;
-    const { id, name, category, unit, price, oldPrice, desc, brand, active } = row;
+    const {id}=row;
     return mutate('/seller/products'+(id?'/'+encodeURIComponent(id):''),id?'PATCH':'POST',
-      {name,category,unit,price,oldPrice:oldPrice||null,description:desc,brand,active,units:saleUnits(row)},
+      {...productEditBody(row),...(reviewedEdits&&id&&productBaseline?{expected:productBaseline}:{})},
       id?'Đã lưu sản phẩm.':'Đã tạo sản phẩm.',clearDrafts);
   }
   function resetImportReview() { importEpoch++; importBusy.value=false; importPreview.value=null; importRows.value=[]; importError.value=''; }
@@ -585,12 +614,18 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
     withDraftConfirmation(() => {
       clearDrafts();
       voucherDraft.value = row ? {...row,startsAt:toLocal(row.startsAt),endsAt:toLocal(row.endsAt)} : blankVoucher();
+      if(reviewedEdits&&row) voucherBaseline=voucherReviewBody(row);
       savedEditor.value = editorSnapshot();
       void focusEditor('seller-voucher-code');
     });
   }
+  function voucherReviewBody(row: Voucher) {
+    const {kind,value,minimum,quantityLimit,accountLimit,active}=row;
+    return {kind,value,minimum,quantityLimit,accountLimit:accountLimit??1,active,
+      startsAt:row.startsAt||null,endsAt:row.endsAt||null};
+  }
   function readSchedule(field: 'startsAt'|'endsAt', row: Voucher) {
-    const saved = data.value?.vouchers?.find(v => v.id === row.id)?.[field];
+    const saved = reviewedEdits&&voucherBaseline ? voucherBaseline[field] : data.value?.vouchers?.find(v => v.id === row.id)?.[field];
     return saved && toLocal(saved) === row[field] ? saved : toTimestamp(row[field] ?? '');
   }
   function saveVoucher() {
@@ -601,7 +636,8 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
       error.value = 'Thời điểm kết thúc phải sau thời điểm bắt đầu.'; return;
     }
     return mutate('/seller/vouchers'+(id?'/'+encodeURIComponent(id):''),id?'PATCH':'POST',
-      { ...(id?{}:{code}), kind,value,minimum,quantityLimit,accountLimit,active,startsAt,endsAt },
+      { ...(id?{}:{code}), kind,value,minimum,quantityLimit,accountLimit:reviewedEdits?accountLimit??1:accountLimit,active,startsAt,endsAt,
+        ...(reviewedEdits&&id&&voucherBaseline?{expected:voucherBaseline}:{}) },
       id?'Đã lưu voucher.':'Đã tạo voucher.',clearDrafts);
   }
   function confirmAction(order: SellerPart, status: string) {
@@ -612,7 +648,7 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
     return mutate('/seller/orders/'+encodeURIComponent(action.order.id),'PATCH',{status:action.status,expectedStatus:action.order.status},
       'Đã cập nhật trạng thái đơn.',clearDrafts);
   }
-  return { confirmLeave, discardConsoleDrafts, refreshVoucherUsage, voucherUsageBusy, voucherUsageFailed, discardAction, discardDraft, keepDraft, requestCloseDraft, reloadSeller, importOpen, importText, importBusy, importError, importPreview, startImport, closeImport, downloadImportTemplate, downloadImportDrafts, draftExportPart, draftExportParts, importTextChanged, previewImportPaste, previewImportFile, commitImport,
+  return { reviewConflict, confirmLeave, discardConsoleDrafts, refreshVoucherUsage, voucherUsageBusy, voucherUsageFailed, discardAction, discardDraft, keepDraft, requestCloseDraft, reloadSeller, importOpen, importText, importBusy, importError, importPreview, startImport, closeImport, downloadImportTemplate, downloadImportDrafts, draftExportPart, draftExportParts, importTextChanged, previewImportPaste, previewImportFile, commitImport,
     data,categories,openOrders,historyOrders,linkedSettledOrder,orderPane,orderGroups,selectOrderPane,productSearch,productState,filteredProducts,history,historyPages,historyBusy,historyError,historySearch,historyQuery,loadHistory,searchHistory,queue,focusedOrderId,linkedOrderMissing,tab,loading,saving,error,notice,needsRefresh,shop,canOperate,canSeeOrders,ownerPaused,profile,productDraft,stockProduct,
     voucherDraft,orderAction,stock,load,clearDrafts,selectSection,saveProfile,editProduct,editStock,addUnit,
     saveProduct,saveStock,uploadImage,editVoucher,saveVoucher,confirmAction,saveOrder,freeStock };

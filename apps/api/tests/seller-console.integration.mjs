@@ -186,6 +186,56 @@ try {
   await check(400,a.token,'/seller/vouchers/'+av.id,'PATCH',{startsAt:'2026-02-30T03:00:00+07:00'});
   await check(400,a.token,'/seller/vouchers/'+av.id,'PATCH',{startsAt:'2030-01-03T00:00:00+07:00',endsAt:'2030-01-02T00:00:00+07:00'});
   assert.equal((await ok(a.token,'/seller/vouchers/'+av.id,'PATCH',{active:false})).active,false);
+  // The exact V1 reviewed form: independent fields merge, coupled price/pack
+  // edits and same-field conflicts are atomic; older clients may still PATCH.
+  const profileForm = ({name,tagline,description,contactInfo,operationsContact,dailyHours,ownerPaused}) =>
+    ({name,tagline,description,contactInfo,operationsContact:operationsContact??'',dailyHours:dailyHours??'',ownerPaused});
+  const ps = profileForm((await ok(a.token)).store);
+  await ok(a.token,'/seller/profile','PATCH',{name:'QA đổi tên',ownerPaused:true});
+  const merged = await ok(a.token,'/seller/profile','PATCH',{...ps,operationsContact:'QA liên hệ mới',expected:ps});
+  assert.equal(merged.name,'QA đổi tên');
+  assert.equal(merged.ownerPaused,true);
+  assert.equal(merged.operationsContact,'QA liên hệ mới');
+  const conflict = await call(a.token,'/seller/profile','PATCH',{...ps,name:'QA tên xung đột',tagline:'Không được lưu',expected:ps});
+  assert.equal(conflict.status,409);
+  assert.equal(conflict.data.code,'SELLER_EDIT_CHANGED');
+  assert.equal((await ok(a.token)).store.tagline,ps.tagline);
+  await check(400,a.token,'/seller/profile','PATCH',{...ps,expected:{name:ps.name}});
+  await ok(a.token,'/seller/profile','PATCH',{...profileForm(merged),ownerPaused:false,expected:profileForm(merged)});
+  console.log('PASS reviewed seller profile preserves name + pause; rejects conflicting field atomically');
+  const productForm = ({name,category,unit,price,oldPrice,desc,brand,active,units}) =>
+    ({name,category,unit,price,oldPrice:oldPrice??null,description:desc??'',brand:brand??'',active,
+      units:units.map(({id,name,multiplier,price,oldPrice,isDefault})=>({id,name,multiplier,price,oldPrice:oldPrice??null,isDefault}))});
+  const pp = productForm((await ok(a.token)).products.find(row=>row.id===id));
+  await ok(a.token,path,'PATCH',{price:17000,active:false});
+  const pd={...pp,description:'Mô tả đã sửa'};
+  const kept = await ok(a.token,path,'PATCH',{...pd,expected:pp});
+  assert.equal(kept.price,17000);assert.equal(kept.units[0].price,17000);
+  assert.equal(kept.active,false);assert.equal(kept.desc,pd.description);
+  const replay=await ok(a.token,path,'PATCH',{...pd,expected:pp});
+  assert.equal(replay.desc,pd.description);
+  const stalePricing=await call(a.token,path,'PATCH',{...pp,price:18000,
+    units:pp.units.map(row=>row.multiplier===1?{...row,price:18000}:row),brand:'Không được lưu',expected:pp});
+  assert.equal(stalePricing.status,409);assert.equal(stalePricing.data.code,'SELLER_EDIT_CHANGED');
+  assert.equal((await ok(a.token)).products.find(row=>row.id===id).brand,pp.brand);
+  const fresh=productForm(kept);
+  const updated=await ok(a.token,path,'PATCH',{...fresh,price:18000,
+    units:[...fresh.units.map(row=>row.multiplier===1?{...row,price:18000}:row),{name:'Lốc 6',multiplier:6,price:100000,isDefault:false}],expected:fresh});
+  assert.equal(updated.price,18000);assert.equal(updated.units.length,3);
+  assert.equal(updated.inventory.quantity,3);
+  console.log('PASS reviewed product preserves price/state/stock; rejects stale pricing and allows reviewed new pack');
+  const voucherForm = ({kind,value,minimum,quantityLimit,accountLimit,active,startsAt,endsAt}) =>
+    ({kind,value,minimum,quantityLimit,accountLimit,active,startsAt,endsAt});
+  await ok(a.token,'/seller/vouchers/'+av.id,'PATCH',{active:true});
+  const vp = voucherForm((await ok(a.token)).vouchers.find(row=>row.id===av.id));
+  await ok(a.token,'/seller/vouchers/'+av.id,'PATCH',{active:false});
+  const keptVoucher=await ok(a.token,'/seller/vouchers/'+av.id,'PATCH',{...vp,value:4000,expected:vp});
+  assert.equal(keptVoucher.active,false);assert.equal(keptVoucher.value,4000);
+  const staleVoucher=await call(a.token,'/seller/vouchers/'+av.id,'PATCH',{...vp,value:5000,minimum:13000,expected:vp});
+  assert.equal(staleVoucher.status,409);assert.equal(staleVoucher.data.code,'SELLER_EDIT_CHANGED');
+  assert.equal((await ok(a.token)).vouchers.find(row=>row.id===av.id).minimum,vp.minimum);
+  await check(400,a.token,'/seller/vouchers/'+av.id,'PATCH',{...vp,expected:{...vp,active:'false'}});
+  console.log('PASS reviewed voucher preserves disabled state; rejects stale benefit change atomically');
   assert.deepEqual((await ok(b.token)).products,[]);
   assert.equal((await ok(b.token)).vouchers[0].active,true);
   if (accessToken) {

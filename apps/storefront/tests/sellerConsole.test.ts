@@ -329,6 +329,39 @@ describe('seller console shared by V1, V3 and V43',()=>{
     });
   });
 
+  it('V1 sends the original reviewed voucher snapshot and keeps conflicts until explicit reload',async()=>{
+    vi.stubGlobal('__STOREFRONT_DESIGN__','v1');
+    let latest={...voucher,accountLimit:1};
+    const calls=vi.fn((path:string,_method?:string,_body?:unknown)=>{
+      if(path==='/seller')return {...seller,vouchers:[latest]};
+      if(path==='/seller/orders/queue')return {pending:0,open:0};
+      if(path==='/seller/vouchers/'+voucher.id)throw Object.assign(Error('conflict'),{status:409,reason:'SELLER_EDIT_CHANGED',customerMessage:'Thông tin đã thay đổi. Tải lại dữ liệu.'});
+      throw Error(path);
+    });
+    const request:SellerRequest=async<T>(path:string,method?:string,body?:unknown)=>calls(path,method,body) as T;
+    const {ui}=mount(request);
+    await vi.waitFor(()=>expect(ui.loading.value).toBe(false));
+    ui.selectSection('vouchers');
+    await vi.waitFor(()=>expect(ui.loading.value).toBe(false));
+    ui.editVoucher(latest);
+    ui.voucherDraft.value!.value=4000;
+    latest={...latest,value:3000,active:false};
+    await ui.saveVoucher();
+    expect(calls).toHaveBeenCalledWith('/seller/vouchers/voucher-1','PATCH',expect.objectContaining({value:4000,expected:expect.objectContaining({value:2000,active:true,startsAt:voucher.startsAt})}));
+    expect(ui.reviewConflict.value).toBe(true);
+    expect(ui.voucherDraft.value!.value).toBe(4000);
+    expect(ui.needsRefresh.value).toBe(true);
+    ui.reloadSeller();
+    expect(ui.discardAction.value).toBeTruthy();
+    ui.keepDraft();
+    expect(ui.voucherDraft.value!.value).toBe(4000);
+    ui.reloadSeller();
+    ui.discardDraft();
+    await vi.waitFor(()=>expect(ui.reviewConflict.value).toBe(false));
+    expect(ui.voucherDraft.value).toBeNull();
+    expect(ui.data.value!.vouchers![0].value).toBe(3000);
+  });
+
   it('keeps the linked order when it moves to history, without confusing a transient failure with 404',async()=>{
     let latest=[order];
     let result:SellerPart|undefined;
