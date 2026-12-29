@@ -564,6 +564,7 @@ for(const width of [320,390,430,768,1024,1440])test(`V1 group and personal cart 
   if([390,1440].includes(width)){
     await group.locator('img').evaluateAll(async images=>{await Promise.all(images.map(i=>(i as HTMLImageElement).decode()));await new Promise<void>(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r())));});
     await page.screenshot({path:testInfo.outputPath('group-cart.png'),fullPage:true,animations:'disabled'});
+    if(width===390)await page.screenshot({path:testInfo.outputPath('group-own-viewport.png'),animations:'disabled'});
   }
   const baseline=!!process.env.CART_LAYOUT_BASELINE;
   if(!baseline){
@@ -571,7 +572,39 @@ for(const width of [320,390,430,768,1024,1440])test(`V1 group and personal cart 
     await expect(page.locator('.gs-colleague-subtotal')).toHaveText('23.000đ');
     await expect(page.locator('.gs-roster-total strong')).toHaveText('148.700đ');
     await expect(page.locator('.gs-roster .cart25-row .cart25-trash')).toHaveCount(0);
-    await expect(page.getByRole('button',{name:'Hủy nhóm',exact:true})).toBeVisible();
+    const peerToggle=page.getByRole('button',{name:'Giỏ hàng của Hồng Nhung'});
+    await expect(peerToggle).toHaveAttribute('aria-expanded','false');
+    await expect(page.locator('.gs-roster .cart25-row')).toBeHidden();
+    const ownToggle=group.getByRole('button',{name:/Giỏ hàng của bạn/});
+    await expect(ownToggle).toHaveAttribute('aria-expanded','true');
+    await ownToggle.click();await expect(group.locator('.gs-line').first()).toBeHidden();
+    await ownToggle.click();await expect(group.locator('.gs-line').first()).toBeVisible();
+    await peerToggle.click();await expect(page.locator('.gs-roster .cart25-row')).toBeVisible();
+    await expect(page.locator('.gs-roster .purchase-quantity')).toHaveCount(0);
+    if(width<768){
+      await expect(page.locator('.gs-head').getByRole('button',{name:'Hủy nhóm',exact:true})).toBeHidden();
+      await page.getByRole('button',{name:'Menu đặt hàng nhóm'}).click();
+      const menu=page.getByRole('dialog',{name:'Đặt hàng nhóm'});
+      await expect(menu.getByRole('button',{name:'Gia hạn 30 phút'})).toBeVisible();
+      await expect(menu.getByRole('button',{name:'Hủy nhóm',exact:true})).toBeVisible();
+      await menu.getByRole('button',{name:'Xóa thành viên'}).click();
+      await expect(menu.getByRole('button',{name:'Xóa Hồng Nhung'})).toBeVisible();
+      if(width===390)await page.screenshot({path:testInfo.outputPath('group-menu.png')});
+      await page.keyboard.press('Escape');
+    }else await expect(page.getByRole('button',{name:'Hủy nhóm',exact:true})).toBeVisible();
+    const peerPhoto=(await page.locator('.gs-roster .cart25-image').boundingBox())!, ownPhoto=(await group.locator('.cart25-image').nth(1).boundingBox())!;
+    expect(Math.abs(peerPhoto.height-ownPhoto.height)).toBeLessThanOrEqual(1);
+    expect(Math.abs(peerPhoto.width-ownPhoto.width)).toBeLessThanOrEqual(1);
+    if(width<768){
+      const peerQty=(await page.locator('.gs-roster .gs-qty').boundingBox())!, mineQty=(await group.locator('.gs-qty').nth(1).boundingBox())!;
+      expect(Math.abs(peerQty.width-mineQty.width)).toBeLessThanOrEqual(1);
+      expect(Math.abs(peerQty.x-mineQty.x)).toBeLessThanOrEqual(1);
+    }
+    if([320,390,1440].includes(width)){
+      await page.evaluate(()=>scrollTo(0,0));await page.waitForTimeout(200);
+      await page.screenshot({path:testInfo.outputPath('group-expanded.png'),fullPage:true,animations:'disabled'});
+      if(width===390){await peerToggle.scrollIntoViewIfNeeded();await page.screenshot({path:testInfo.outputPath('group-peer-viewport.png')});}
+    }
     const btn=group.getByRole('button',{name:'Xác nhận chọn xong'});
     const area=(await group.boundingBox())!,action=(await btn.boundingBox())!;
     expect(action.width).toBeLessThan(area.width);expect(action.height).toBeGreaterThanOrEqual(44);
@@ -579,19 +612,28 @@ for(const width of [320,390,430,768,1024,1440])test(`V1 group and personal cart 
       await commonStepperGeometry(row.locator('.purchase-quantity'));
       const frame=(await row.boundingBox())!, photo=(await row.locator('.gs-photo-tile').boundingBox())!;
       const qty=(await row.locator('.gs-qty').boundingBox())!;
-      const trash=(await row.locator('.cart25-trash').boundingBox())!;
+      await expect(row.locator('.cart25-trash')).toHaveCount(0);
       expect(photo.width).toBeGreaterThanOrEqual(width<768?70:64);
       expect(qty.x+qty.width).toBeLessThanOrEqual(frame.x+frame.width+1);
       if(width<768){
-        const rail=(await row.locator('.cart25-mobile-price').boundingBox())!,amount=(await row.locator('.cart25-mobile-price strong').boundingBox())!;
-        expect(Math.abs(rail.x+rail.width-amount.x-amount.width)).toBeLessThanOrEqual(1);
-        expect(trash.x+trash.width).toBeLessThanOrEqual(photo.x+1);
-        expect(trash.height).toBeGreaterThanOrEqual(44);
+        const unit=(await row.locator('.cart25-unit-price').boundingBox())!,amount=(await row.locator('.cart25-line-total').boundingBox())!,rail=(await row.locator('.gs-calc-prices').boundingBox())!;
+        const title=(await row.locator('.cart25-product-name').boundingBox())!, meta=(await row.locator('.gs-cart-copy-meta').boundingBox())!;
+        expect(rail.x).toBeGreaterThanOrEqual(photo.x+photo.width-1);
+        expect(Math.abs(rail.x-title.x)).toBeLessThanOrEqual(1);
+        expect(rail.y).toBeGreaterThanOrEqual(qty.y+qty.height-1);
+        expect(meta.x+meta.width).toBeLessThanOrEqual(qty.x+1);
+        expect(Math.abs(meta.y+meta.height/2-qty.y-qty.height/2)).toBeLessThanOrEqual(2);
+        expect(unit.x+unit.width).toBeLessThan(amount.x);
+        expect(Math.abs(unit.y+unit.height/2-amount.y-amount.height/2)).toBeLessThanOrEqual(3);
+        expect(amount.y).toBeGreaterThanOrEqual(qty.y+qty.height-1);
+        expect(Math.abs(amount.x+amount.width-qty.x-qty.width)).toBeLessThanOrEqual(1);
+        expect(Math.abs(amount.x+amount.width-rail.x-rail.width)).toBeLessThanOrEqual(1);
+        expect(await row.locator('.cart25-image').evaluate(el=>getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
       }else{
         const price=(await row.locator('.gs-line-price').boundingBox())!;
         expect(price.x).toBeGreaterThanOrEqual(qty.x+qty.width-1);
       }
-      expect(await row.evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(width<768?3:width<1200?4:5);
+      expect(await row.evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(width<768?3:4);
     }
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   }
@@ -648,4 +690,73 @@ for(const width of [320,1440])test(`V1 group smart cart edits each unit without 
   await expect(rail.locator('output')).toHaveText('1');
   expect(writes).toEqual([{id:'product-2',unitId:'can',quantity:1},{id:'product-2',unitId:'six',quantity:1},{id:'product-2',unitId:'six',quantity:0}]);
   expect(personalWrites).toEqual([]);
+});
+
+
+// Hypothetical high-value fixture (no API/DB mutations): the arithmetic and
+// collapsed basket summaries must retain exact VND digits at every viewport.
+for(const width of [320,390,430,768,1440])test(`V1 group cart exact large money and no overlap ${width}px`,async({page},testInfo)=>{
+  await page.setViewportSize({width,height:900});
+  await fixture(page);
+  const products=layoutProducts.map((p,i)=>({...p,price:[100000,125000,500000000][i]}));
+  const own=products.map((product,i)=>({id:'large-own-'+i,productId:product.id,unitId:'',quantity:[2,8,2][i],product}));
+  const peerProduct={...products[2],price:1000000001};
+  const other=[{id:'large-peer',productId:peerProduct.id,unitId:'',quantity:1,product:peerProduct}];
+  for(const p of products)await page.route('**/'+p.imagePath+'*',route=>route.fulfill({path:fileURLToPath(new URL('../../../api/'+p.imagePath,import.meta.url))}));
+  await page.route('**/api/products',route=>route.fulfill({json:products}));
+  await page.route('**/api/commerce/group-orders/invite/lunch',route=>route.fulfill({json:{
+    id:'group-1',inviteCode:'lunch',name:'Kiểm thử số tiền lớn',status:'OPEN',revision:1,expiresAt:new Date(Date.now()+120000).toISOString(),
+    ownerId:'member',owner:{id:'member',name:'Minh Anh'},isOwner:true,isMember:true,
+    members:[{id:'member',customerId:'member',isMe:true,customer:{id:'member',name:'Minh Anh'},items:own,readyAt:null},
+      {id:'other',customerId:'other',isMe:false,customer:{id:'other',name:'Hồng Nhung'},items:other,readyAt:'2026-12-15T12:00:00Z'}],
+    items:[...own,...other],total:2001200001,itemCount:13,
+  }}));
+  await page.goto('/group-order/lunch?ui=v1');
+  const group=page.getByRole('region',{name:'Giỏ hàng của bạn'});
+  await expect(group.locator('.cart25-unit-price')).toHaveText(['100.000đ','125.000đ','500.000.000đ']);
+  await expect(group.locator('.cart25-line-total')).toHaveText(['200.000đ','1.000.000đ','1.000.000.000đ']);
+  await expect(group.locator('.gs-own-subtotal strong')).toHaveText('1.001.200.000đ');
+  await expect(page.locator('.gs-colleague-subtotal')).toHaveText('1.000.000.001đ');
+  await expect(page.locator('.gs-roster-total strong')).toHaveText('2.001.200.001đ');
+  await page.getByRole('button',{name:'Giỏ hàng của Hồng Nhung'}).click();
+  await expect(page.locator('.gs-roster .cart25-line-total')).toHaveText('1.000.000.001đ');
+  for(const row of await page.locator('.cart25-row.gs-line').all()){
+    const rowRect=(await row.boundingBox())!;
+    const elements=['.cart25-unit-price','.gs-qty','.cart25-line-total'];
+    const bounds=await Promise.all(elements.map(x=>row.locator(x).boundingBox()));
+    for(const b of bounds){
+      expect(b).not.toBeNull();
+      expect(b!.x).toBeGreaterThanOrEqual(rowRect.x-1);
+      expect(b!.x+b!.width).toBeLessThanOrEqual(rowRect.x+rowRect.width+1);
+    }
+    for(let i=0;i<bounds.length;i++)for(let j=i+1;j<bounds.length;j++){
+      const a=bounds[i]!,b=bounds[j]!;
+      const overlap=Math.min(a.x+a.width,b.x+b.width)-Math.max(a.x,b.x)>1 && Math.min(a.y+a.height,b.y+b.height)-Math.max(a.y,b.y)>1;
+      expect(overlap).toBe(false);
+    }
+    for(const money of await row.locator('.cart25-unit-price strong,.cart25-line-total').all()){
+      expect(await money.evaluate(el=>{const range=document.createRange();range.selectNodeContents(el);const a=range.getBoundingClientRect(),b=el.getBoundingClientRect();return a.left>=b.left-1&&a.right<=b.right+1;})).toBe(true);
+    }
+    if(await row.locator('.purchase-quantity').count())await commonStepperGeometry(row.locator('.purchase-quantity'));
+    if(width<768){
+      await expect(row.getByRole('group',{name:'Thành tiền',exact:true})).toBeVisible();
+      const rail=(await row.locator('.gs-calc-prices').boundingBox())!,image=(await row.locator('.cart25-image').boundingBox())!;
+      expect(rail.x).toBeGreaterThanOrEqual(image.x+image.width-1);
+      for(const b of bounds){expect(b!.x).toBeGreaterThanOrEqual(rail.x-1);expect(b!.x+b!.width).toBeLessThanOrEqual(rail.x+rail.width+1);}
+      const qty=bounds[1]!,amount=bounds[2]!;
+      expect(amount.y).toBeGreaterThanOrEqual(qty.y+qty.height-1);
+      expect(Math.abs(amount.x+amount.width-qty.x-qty.width)).toBeLessThanOrEqual(1);
+      const meta=(await row.locator('.gs-cart-copy-meta').boundingBox())!;
+      expect(meta.x+meta.width).toBeLessThanOrEqual(qty.x+1);
+      expect(Math.abs(meta.y+meta.height/2-qty.y-qty.height/2)).toBeLessThanOrEqual(2);
+      if(Math.abs(bounds[0]!.y-amount.y)<4)expect(bounds[0]!.x+bounds[0]!.width).toBeLessThanOrEqual(amount.x+1);
+      else expect(amount.y).toBeGreaterThanOrEqual(bounds[0]!.y+bounds[0]!.height-1);
+    }
+  }
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  if([320,390,1440].includes(width)){
+    await page.evaluate(()=>scrollTo(0,0));await page.waitForTimeout(150);
+    await page.screenshot({path:testInfo.outputPath('large-money.png'),animations:'disabled'});
+    if(width<768){await page.locator('.gs-roster .cart25-row').scrollIntoViewIfNeeded();await page.screenshot({path:testInfo.outputPath('large-money-peer.png')});}
+  }
 });

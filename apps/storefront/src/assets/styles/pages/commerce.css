@@ -777,11 +777,11 @@
 
 @media (min-width: 768px) and (max-width: 1199px) {
   :is(#cart-view,.gs-v1-cart-room) .cart25-row {
-    grid-template-columns:minmax(0,1fr) max-content minmax(68px,max-content) 44px;
+    grid-template-columns:var(--cart25-tablet-columns,minmax(0,1fr) max-content minmax(68px,max-content) 44px);
     gap:8px;
   }
   :is(#cart-view,.gs-v1-cart-room) .cart25-product { grid-column:1; }
-  :is(#cart-view,.gs-v1-cart-room) .cart25-quantity { grid-column:2; padding-inline-start:0; }
+  :is(#cart-view,.gs-v1-cart-room) .cart25-quantity { grid-column:var(--cart25-tablet-quantity-column,2); padding-inline-start:0; }
   :is(#cart-view,.gs-v1-cart-room) .cart25-mobile-price > strong { display:none; }
   :is(#cart-view,.gs-v1-cart-room) .cart25-mobile-price { margin:0; }
   :is(#cart-view,.gs-v1-cart-room) .cart25-image { width:64px; height:64px; }
@@ -3616,16 +3616,16 @@ html[data-storefront-design="v1"] :is(#orders-view, #account-view) .customer26-o
   #cart-view .cart25-remove-suffix,
   #cart-view .cart25-unit-suffix,
   #cart-view .cart25-stock:not(.cart25-stock--review),
-  :is(#cart-view,.gs-v1-cart-room) .cart25-line-total,
+  #cart-view .cart25-line-total,
   #cart-view .cart25-selection {
     display: none;
   }
   :is(#cart-view,.gs-v1-cart-room) .cart25-row {
     display: grid;
-    grid-template-columns: 44px clamp(70px,21vw,84px) minmax(0, 1fr);
-    grid-template-rows: auto minmax(44px,auto);
-    column-gap: 6px;
-    row-gap: 2px;
+    grid-template-columns:var(--cart25-mobile-columns,44px clamp(70px,21vw,84px) minmax(0,1fr));
+    grid-template-rows:var(--cart25-mobile-rows,auto minmax(44px,auto));
+    column-gap:var(--cart25-column-gap,6px);
+    row-gap:var(--cart25-row-gap,2px);
     align-items: center;
     padding: 8px 0;
     border-top:0;
@@ -3636,7 +3636,7 @@ html[data-storefront-design="v1"] :is(#orders-view, #account-view) .customer26-o
     padding-bottom: 2px;
   }
   :is(#cart-view,.gs-v1-cart-room) .cart25-product {
-    display: contents;
+    display:var(--cart25-product-display,contents);
   }
   :is(#cart-view,.gs-v1-cart-room) .cart25-item-check {
     grid-column: 1;
@@ -3653,24 +3653,24 @@ html[data-storefront-design="v1"] :is(#orders-view, #account-view) .customer26-o
     border-radius: 9999px;
   }
   :is(#cart-view,.gs-v1-cart-room) .cart25-image {
-    grid-column: 2;
-    grid-row: 1 / 3;
-    width: clamp(70px,21vw,84px);
-    height: clamp(70px,21vw,84px);
-    padding: 5px;
-    border-radius:var(--commerce-media-radius);
-    background: var(--commerce-media-bg);
+    grid-column:var(--cart25-image-column,2);
+    grid-row:var(--cart25-image-rows,1/3);
+    width:var(--cart25-image-size,clamp(70px,21vw,84px));
+    height:var(--cart25-image-size,clamp(70px,21vw,84px));
+    padding:var(--cart25-image-padding,5px);
+    border-radius:var(--cart25-image-radius,var(--commerce-media-radius));
+    background:var(--cart25-image-background,var(--commerce-media-bg));
     border: 0;
     align-self: center;
   }
   :is(#cart-view,.gs-v1-cart-room) .cart25-product-copy {
-    grid-column: 3;
+    grid-column:var(--cart25-copy-column,3);
     grid-row: 1;
-    display: flex;
+    display:var(--cart25-copy-display,flex);
     flex-direction: column;
     gap: 2px;
     min-width: 0;
-    align-self: end;
+    align-self:var(--cart25-copy-align,end);
   }
   :is(#cart-view,.gs-v1-cart-room) .cart25-product-name {
     font-size: 13.5px;
@@ -3701,11 +3701,11 @@ html[data-storefront-design="v1"] :is(#orders-view, #account-view) .customer26-o
     white-space: nowrap;
   }
   :is(#cart-view,.gs-v1-cart-room) .cart25-quantity {
-    grid-column: 3;
-    grid-row: 2;
+    grid-column:var(--cart25-quantity-column,3);
+    grid-row:var(--cart25-quantity-row,2);
     padding-left: 0;
-    justify-self: start;
-    align-self: start;
+    justify-self:var(--cart25-quantity-justify,start);
+    align-self:var(--cart25-quantity-align,start);
   }
   :is(#cart-view,.gs-v1-cart-room) .cart25-trash {
     grid-column: 1;
@@ -4807,7 +4807,7 @@ html[data-storefront-design="v1"] :is(#orders-view, #account-view) .customer26-o
   :is(.customer26-layout > dialog.customer26-sidebar,.mobile-bnav > dialog.mobile-context-sheet) .customer26-nav > p {
     margin: var(--space-2) 0 0;
   }
-  :is(.customer26-layout > dialog.customer26-sidebar,.mobile-bnav > dialog.mobile-context-sheet) .customer26-nav a {
+  :is(.customer26-layout > dialog.customer26-sidebar,.mobile-bnav > dialog.mobile-context-sheet) .customer26-nav :is(a,.group-dock-action) {
     min-height: 48px;
     height: auto;
     padding: var(--space-2);

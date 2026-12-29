@@ -178,9 +178,9 @@ test('V1 reconciles a lost cancel response without issuing a second cancel',asyn
 test('V1 reconciles a lost member-removal response',async({page})=>{
  const state=await roomFixture(page,true,false);state.loseMutation=true;
  await page.goto('/group-order/ready-fixture?ui=v1');
- await page.getByRole('button',{name:'Xóa khỏi nhóm',exact:true}).click();
+ await page.getByRole('button',{name:'Xóa Hương khỏi nhóm',exact:true}).click();
  await page.getByRole('dialog',{name:'Xác nhận xóa Hương khỏi nhóm'}).getByRole('button',{name:'Xóa khỏi nhóm',exact:true}).click();
- await expect(page.getByRole('button',{name:'Xóa khỏi nhóm',exact:true})).toHaveCount(0);
+ await expect(page.getByRole('button',{name:'Xóa Hương khỏi nhóm',exact:true})).toHaveCount(0);
  await expect(page.locator('.gs-delivery-error')).toHaveCount(0);
  expect(state.mutationCalls).toBe(1);expect(state.removed).toBe(true);
 });
@@ -226,11 +226,14 @@ test('V1 removed member sees invitation preview without losing their valid accou
  expect(await page.evaluate(()=>localStorage.getItem('dop_customer_access_token'))).toBe('fixture-ready');
 });
 
-for (const status of ['OPEN','LOCKED']) test('V1 mobile header cancel is visible and requires confirmation '+status,async({page})=>{
+for (const status of ['OPEN','LOCKED']) test('V1 mobile dock cancel is visible and requires confirmation '+status,async({page})=>{
   await page.setViewportSize({width:320,height:844});
   const state=await roomFixture(page,true,false);state.status=status;
   await page.goto('/group-order/ready-fixture?ui=v1');
-  const cancel=page.locator('.gs-head').getByRole('button',{name:'Hủy nhóm',exact:true});
+  const dock=page.getByRole('button',{name:'Menu đặt hàng nhóm'});
+  const headerCancel=page.locator('.gs-head').getByRole('button',{name:'Hủy nhóm',exact:true});
+  if(status==='OPEN'){await expect(headerCancel).toBeHidden();await dock.click();}
+  const cancel=status==='OPEN'?page.getByRole('dialog',{name:'Đặt hàng nhóm'}).getByRole('button',{name:'Hủy nhóm',exact:true}):headerCancel;
   await expect(cancel).toBeVisible();
   const box=(await cancel.boundingBox())!;expect(box.height).toBeGreaterThanOrEqual(44);
   expect(box.y+box.height).toBeLessThanOrEqual(844);
@@ -240,8 +243,8 @@ for (const status of ['OPEN','LOCKED']) test('V1 mobile header cancel is visible
   await expect(confirm.getByRole('button',{name:'Giữ nhóm'})).toBeFocused();
   await expect(confirm).toContainText('Giỏ cá nhân giữ nguyên');
   await confirm.getByRole('button',{name:'Giữ nhóm'}).click();
-  await expect(cancel).toBeFocused();expect(state.mutationCalls).toBe(0);
-  await cancel.click();await confirm.getByRole('button',{name:'Xác nhận hủy nhóm'}).click();
+  await expect(status==='OPEN'?dock:headerCancel).toBeFocused();expect(state.mutationCalls).toBe(0);
+  if(status==='OPEN')await dock.click();await cancel.click();await confirm.getByRole('button',{name:'Xác nhận hủy nhóm'}).click();
   const result=page.getByRole('dialog',{name:'Nhóm đã hủy'});
   await expect(result).toBeVisible();
   await expect(result.getByRole('button',{name:'OK, về trang chủ'})).toBeFocused();
@@ -284,4 +287,37 @@ test('V1 group extension locks the exact common CTA while server response is pen
   await extend.evaluate(el=>(el as HTMLButtonElement).click());expect(started).toBe(1);
  }finally{release();}
  await expect(extend).toBeEnabled();expect(state.extensions).toBe(1);expect(state.mutationCalls).toBe(1);
+});
+
+
+for(const owner of [true,false])test('V1 mobile contextual group actions and exact decrement '+owner,async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  const state=await roomFixture(page,owner,false);
+  await page.goto('/group-order/ready-fixture?ui=v1');
+  const own=page.getByRole('region',{name:'Giỏ hàng của bạn'});
+  const stepper=own.locator('.purchase-quantity');
+  await expect(stepper.locator('output')).toHaveText('2');
+  await stepper.getByRole('button',{name:/Giảm số lượng/}).click();
+  await expect(stepper.locator('output')).toHaveText('1');
+  await stepper.getByRole('button',{name:/Xóa Red Bull Extra/}).click();
+  await expect(stepper).toHaveCount(0);expect(state.qty).toBe(0);
+  const dock=page.getByRole('button',{name:'Menu đặt hàng nhóm'});await dock.click();
+  const menu=page.getByRole('dialog',{name:'Đặt hàng nhóm'});
+  await expect(menu.getByRole('button',{name:'Mời thành viên'})).toBeVisible();
+  if(owner){
+    await menu.getByRole('button',{name:'Gia hạn 30 phút'}).click();
+    await expect.poll(()=>state.extensions).toBe(1);
+    await dock.click();await menu.getByRole('button',{name:'Xóa thành viên'}).click();
+    await menu.getByRole('button',{name:'Xóa Hương'}).click();
+    const dialog=page.getByRole('dialog',{name:'Xác nhận xóa Hương khỏi nhóm'});
+    await expect(dialog).toBeVisible();await dialog.getByRole('button',{name:'Giữ lại'}).click();expect(state.removed).toBe(false);
+    await dock.click();await menu.getByRole('button',{name:'Xóa thành viên'}).click();await menu.getByRole('button',{name:'Xóa Hương'}).click();
+    await dialog.getByRole('button',{name:'Xóa khỏi nhóm'}).click();
+    await expect.poll(()=>state.removed).toBe(true);
+  }else{
+    await expect(menu.getByRole('button',{name:'Gia hạn 30 phút'})).toHaveCount(0);
+    await expect(menu.getByRole('button',{name:'Xóa thành viên'})).toHaveCount(0);
+    await expect(menu.getByRole('button',{name:'Rời nhóm'})).toBeVisible();
+    await page.keyboard.press('Escape');
+  }
 });

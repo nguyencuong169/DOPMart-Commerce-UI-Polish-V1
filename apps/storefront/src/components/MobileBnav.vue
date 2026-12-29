@@ -9,11 +9,12 @@ import {
   UserRound,
   Check,
   ChevronUp,
+  ChevronDown,
   ChevronRight,
   Ticket,
   Store,
   Tag,
-  X,
+  X, Link, Copy, Clock3, UserRoundMinus, CircleX,
 } from "@lucide/vue";
 import { cartCount } from "../stores/commerce";
 import {
@@ -25,7 +26,7 @@ import {
 import { remote, connected } from "../services/customer";
 import { auth } from "../stores/auth";
 import { availablePartnerVouchers, dealsState, loadPartnerVouchers } from "../stores/deals";
-import { accountMenuOpen, setAccountMenuOpen } from "../stores/mobileUi";
+import { accountMenuOpen, setAccountMenuOpen, groupDock, type GroupDockAction } from "../stores/mobileUi";
 import CustomerNav from "./common/CustomerNav.vue";
 
 const route = useRoute();
@@ -100,8 +101,27 @@ const items = computed<NavigationItem[]>(() => {
 const dealsMenu = ref<HTMLDialogElement|null>(null);
 const dealsMenuOpen = ref(false);
 const isDealsMenu = (item: NavigationItem) => isV1 && item.to === "/deals";
-const isContextMenu = (item: NavigationItem) => isAccountMenu(item) || isDealsMenu(item);
+const groupMenu=ref<HTMLDialogElement|null>(null), groupMenuOpen=ref(false), showRemoveMembers=ref(false);
+const groupContext=computed(()=>isV1&&route.name==='group-order'&&groupDock.value?.code===String(route.params.code||'')?groupDock.value:null);
+const isGroupMenu=(item:NavigationItem)=>!!groupContext.value && item.names.includes('group-order');
+const groupActions=computed(()=>groupContext.value?.actions.filter(a=>!a.id.startsWith('remove:'))??[]);
+const removeActions=computed(()=>groupContext.value?.actions.filter(a=>a.id.startsWith('remove:'))??[]);
+const groupActionIcons:Record<string,Component>={invite:Link,copy:Copy,extend:Clock3,exit:CircleX};
+function closeGroupMenu(){if(groupMenu.value?.open)groupMenu.value.close();groupMenuOpen.value=false;showRemoveMembers.value=false;}
+function toggleGroupMenu(){
+  if(groupMenuOpen.value){closeGroupMenu();return;}
+  if(!groupContext.value||!groupMenu.value||!mobileViewport.value)return;
+  closeDealsMenu();setAccountMenuOpen(false);groupMenuOpen.value=true;groupMenu.value.showModal();
+}
+function groupBackdrop(event:MouseEvent){const d=groupMenu.value;if(!d||event.target!==d)return;const r=d.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)closeGroupMenu();}
+function runGroupAction(action:GroupDockAction){
+  const current=groupContext.value?.actions.find(a=>a.id===action.id);
+  if(!current||current.disabled)return;closeGroupMenu();void nextTick(current.run);
+}
+watch(()=>groupContext.value?[groupContext.value.code,groupContext.value.roomId,groupContext.value.session].join(':'):'',closeGroupMenu);
+const isContextMenu = (item: NavigationItem) => isAccountMenu(item) || isDealsMenu(item) || isGroupMenu(item);
 const selectedIndex = computed(() => items.value.findIndex(item =>
+  groupMenuOpen.value ? isGroupMenu(item) :
   dealsMenuOpen.value ? isDealsMenu(item) :
   accountMenuOpen.value ? isAccountMenu(item) :
   item.names.includes(String(route.name)) || (route.name === "storefront" && item.to === "/products")
@@ -118,7 +138,7 @@ function closeDealsMenu(){
 function toggleDealsMenu(){
   if(dealsMenuOpen.value){closeDealsMenu();return;}
   if(dealsMenu.value && window.matchMedia('(max-width:767px)').matches){
-    setAccountMenuOpen(false);
+    closeGroupMenu();setAccountMenuOpen(false);
     dealsMenuOpen.value=true;dealsMenu.value.showModal();
     if(route.name !== "deals") void loadPartnerVouchers();
   }
@@ -141,16 +161,17 @@ async function jumpDeals(hash:string){
   target?.scrollIntoView({block:'start',behavior:'instant'});
 }
 let media:MediaQueryList|undefined;
-const onResize=()=>{mobileViewport.value=!!media?.matches;if(!media?.matches)closeDealsMenu();};
+const onResize=()=>{mobileViewport.value=!!media?.matches;if(!media?.matches){closeDealsMenu();closeGroupMenu();}};
 onMounted(()=>{if(isV1){media=window.matchMedia('(max-width:767px)');media.addEventListener('change',onResize);}});
-onBeforeUnmount(()=>{media?.removeEventListener('change',onResize);closeDealsMenu();});
-watch(()=>route.fullPath,closeDealsMenu);
+onBeforeUnmount(()=>{media?.removeEventListener('change',onResize);closeDealsMenu();closeGroupMenu();});
+watch(()=>route.fullPath,()=>{closeDealsMenu();closeGroupMenu();});
 watch(accountMenuAvailable, available => { if (!available) setAccountMenuOpen(false); });
 
 function handleItemClick(item: NavigationItem) {
+  if (isGroupMenu(item)) { toggleGroupMenu(); return; }
   if (isDealsMenu(item)) { toggleDealsMenu(); return; }
   if (isAccountMenu(item)) {
-    closeDealsMenu();
+    closeDealsMenu();closeGroupMenu();
     setAccountMenuOpen(!accountMenuOpen.value);
     return;
   }
@@ -173,8 +194,8 @@ function handleItemClick(item: NavigationItem) {
       :to="isContextMenu(item) ? undefined : item.to"
       :type="isContextMenu(item) ? 'button' : undefined"
       :aria-haspopup="isContextMenu(item) ? 'dialog' : undefined"
-      :aria-expanded="isDealsMenu(item) ? dealsMenuOpen : isAccountMenu(item) ? accountMenuOpen : undefined"
-      :aria-controls="isDealsMenu(item) ? 'mobile-deals-menu' : isAccountMenu(item) ? 'mobile-account-menu' : undefined"
+      :aria-expanded="isGroupMenu(item) ? groupMenuOpen : isDealsMenu(item) ? dealsMenuOpen : isAccountMenu(item) ? accountMenuOpen : undefined"
+      :aria-controls="isGroupMenu(item) ? 'mobile-group-menu' : isDealsMenu(item) ? 'mobile-deals-menu' : isAccountMenu(item) ? 'mobile-account-menu' : undefined"
       @click="handleItemClick(item)"
       class="bnav-item"
       :class="{
@@ -185,7 +206,7 @@ function handleItemClick(item: NavigationItem) {
       :aria-current="
         item.names.includes(String(route.name)) ? 'page' : undefined
       "
-      :aria-label="isDealsMenu(item) ? 'Menu ưu đãi' : isAccountMenu(item) ? 'Menu tài khoản' : item.ariaLabel || (isV1 ? (item.to === '/account' && !isSignedIn() ? 'Đăng nhập' : item.label) : undefined)"
+      :aria-label="isGroupMenu(item) ? 'Menu đặt hàng nhóm' : isDealsMenu(item) ? 'Menu ưu đãi' : isAccountMenu(item) ? 'Menu tài khoản' : item.ariaLabel || (isV1 ? (item.to === '/account' && !isSignedIn() ? 'Đăng nhập' : item.label) : undefined)"
     >
       <span
         class="bnav-icon-wrap"
@@ -239,12 +260,29 @@ function handleItemClick(item: NavigationItem) {
         <RouterLink to="/prepaid" @click="closeDealsMenu"><Gift :size="19" aria-hidden="true"/><span>DOP Gift</span><ChevronRight :size="15" aria-hidden="true"/></RouterLink>
       </div>
     </dialog>
+    <dialog v-if="isV1" ref="groupMenu" id="mobile-group-menu" class="mobile-context-sheet" aria-labelledby="mobile-group-title" @close="groupMenuOpen=false;showRemoveMembers=false" @click="groupBackdrop">
+      <div class="account-sheet-head"><h2 id="mobile-group-title">Đặt hàng nhóm</h2><button type="button" aria-label="Đóng menu đặt hàng nhóm" autofocus @click="closeGroupMenu"><X :size="20" aria-hidden="true"/></button></div>
+      <div class="customer26-nav">
+        <template v-for="action in groupActions" :key="action.id">
+          <button v-if="action.id==='exit'&&removeActions.length" type="button" class="group-dock-action" :aria-expanded="showRemoveMembers" aria-controls="mobile-group-remove-members" @click="showRemoveMembers=!showRemoveMembers"><UserRoundMinus :size="19" aria-hidden="true"/><span>Xóa thành viên</span><ChevronDown :size="15" aria-hidden="true"/></button>
+          <div v-if="action.id==='exit'&&removeActions.length" v-show="showRemoveMembers" id="mobile-group-remove-members" class="group-dock-members">
+            <button v-for="member in removeActions" :key="member.id" type="button" class="group-dock-action" :disabled="member.disabled" @click="runGroupAction(member)"><UserRoundMinus :size="17" aria-hidden="true"/><span>{{member.label}}</span><ChevronRight :size="15" aria-hidden="true"/></button>
+          </div>
+          <button type="button" class="group-dock-action" :disabled="action.disabled" @click="runGroupAction(action)"><component :is="groupActionIcons[action.id]" :size="19" aria-hidden="true"/><span>{{action.label}}</span><ChevronRight :size="15" aria-hidden="true"/></button>
+        </template>
+      </div>
+    </dialog>
     <CustomerNav v-if="isV1 && mobileViewport && accountMenuAvailable && !accountWorkspace"
       :current="route.name === 'prepaid' ? 'prepaid' : ''" />
   </nav>
 </template>
 
 <style scoped>
+.group-dock-action { display:flex; align-items:center; width:100%; min-height:48px; gap:8px; text-align:start; background:var(--commerce-paper); color:var(--commerce-ink); cursor:pointer; font:inherit; font-weight:600; }
+.group-dock-action > span { flex:1; }
+.group-dock-action:disabled { color:var(--commerce-muted); cursor:not-allowed; }
+.group-dock-members { display:grid; gap:4px; padding-inline-start:12px; }
+
 /* Flat, uniform 5-tab mobile bottom navigation (zero raised button or glow) */
 .mobile-bnav.mobile-bnav--group-active {
   grid-template-columns: repeat(5, minmax(0, 1fr));
