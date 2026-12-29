@@ -1,7 +1,7 @@
 # Graph Report - dop-cart-claim-audit  (2026-12-29)
 
 ## Corpus Check
-- 1402 files · ~1,317,044 words
+- 1402 files · ~1,317,554 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 103 file(s) not represented in the graph (top: .csv 39, .woff2 39, (none) 7)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `16753e07`
+- Built from commit: `b3cc289b`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -1864,15 +1864,15 @@ Nodes (4): comboProduct, dopProduct, partnerProduct, partnerStore
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `document()` connect `prepaid-cards.spec.ts` to `index-aiVaTCEW.js`, `sellerConsole.test.ts`, `ref_node_fs`?**
-  _High betweenness centrality (0.085) - this node is a cross-community bridge._
+  _High betweenness centrality (0.073) - this node is a cross-community bridge._
 - **Are the 13 inferred relationships involving `startStorefront()` (e.g. with `addedToCart()` and `adSessionChanged()`) actually correct?**
   _`startStorefront()` has 13 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `DATABASE_URL`, `DOP_GROUP_CART_API`, `DOP_GROUP_CART_FIXTURE` to the rest of the system?**
   _21 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `index-aiVaTCEW.js` be split into smaller, more focused modules?**
   _Cohesion score 0.01157591056617382 - nodes in this community are weakly interconnected._
-- **Why does `Product` connect `storefront/src/types/index.ts` to `stores/catalog.ts`, `design-v2/StageHome.vue`, `ProductDetailPage.vue`, `HomePage.vue`, `GroupOrderBanner.vue`, `GroupOrderPage.vue`, `OrdersPage.vue`, `customer.ts`, `PartnerMarket.vue`, `design-v3/packTone.ts`, `design-v3/StageHome.vue`, `CatalogPage.vue`, `storefront/src/components/ProductCard.vue`, `runtime/storefront.ts`, `formatMoney`, `ComboArtwork.vue`, `ref_node_fs`, `deals-v1-reliability.spec.ts`, `guest-checkout-recovery-v1.spec.ts`, `home-visible-card-rows.spec.ts`, `deal-studio.spec.ts`, `v1-audit-remediation.spec.ts`, `catalog-group2.spec.ts`, `catalog-group3.spec.ts`, `catalog-polish.spec.ts`, `visualFixture.ts`, `masthead-polish.spec.ts`, `promo-banner.spec.ts`, `v1-deals-sections.spec.ts`, `HomeCommunity.vue`?**
-  _High betweenness centrality (0.031) - this node is a cross-community bridge._
+- **Why does `resolveSaleUnit()` connect `PrismaService` to `commerce.controller.ts`, `storefront/src/types/index.ts`, `CommerceController`, `@prisma/client`, `rebuy.ts`?**
+  _High betweenness centrality (0.032) - this node is a cross-community bridge._
 - **Are the 11 inferred relationships involving `createNativeCommerce()` (e.g. with `authenticate()` and `buyNow()`) actually correct?**
   _`createNativeCommerce()` has 11 INFERRED edges - model-reasoned connections that need verification._
 - **Should `CheckoutPage-m46QRk39.js` be split into smaller, more focused modules?**
