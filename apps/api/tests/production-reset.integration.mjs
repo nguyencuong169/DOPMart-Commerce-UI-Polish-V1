@@ -149,7 +149,7 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
     assert.deepEqual(row, { sku: 16, units: 17, stock: 66, receipts: 1, staff: 4, customers: 3,
       orders: 0, promotions: openingManifest.promotions.length, combos: openingManifest.combos.length, plans: 5, balanced: 16 });
     assert.match(cli(['prisma/db-switch.ts', 'status']), /Product.createdAt\s*:\s*OK/);
-    assert.match(cli(['prisma/db-smoke-check.ts']), /all 46 models are queryable/);
+    assert.match(cli(['prisma/db-smoke-check.ts']), /all 48 models are queryable/);
   };
 
   const rootProfile = join(root, '.env');
@@ -826,6 +826,32 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
     assert.equal(dumps().length,n+1);
     assert.match(sync(),/DB đã khớp/);
     assert.equal(dumps().length,n+1);
+  });
+  await t.test('Passkey migration requires both tables absent and preserves existing sessions and carts', async () => {
+    await query(`INSERT INTO "CustomerSession"(hash,"customerId","expiresAt")
+        VALUES ('fixture-passkey-session','prod-user-cuongnh',now()+interval '1 day');
+      INSERT INTO "CartItem"("customerId","productId","unitId",quantity)
+        SELECT 'prod-user-cuongnh',"productId",id,1 FROM "ProductUnit" WHERE "isDefault" LIMIT 1;
+      DROP TABLE "CustomerAuthChallenge"`);
+    const partial = await backupState(active), prior = dumps().length;
+    assert.ok(Number(partial.CartItem.count) > 0 && Number(partial.CustomerSession.count) > 0);
+    assert.match(sync('sync-accept', 1), /nâng cấp dở.*CustomerAuthChallenge/);
+    assert.deepEqual(await backupState(active), partial);
+    assert.equal(dumps().length, prior);
+
+    await query('DROP TABLE "CustomerPasskey"');
+    const before = await backupState(active), oid = (await databases())[active];
+    assert.match(setup(['--sync','--check']), /Thêm bảng Passkey và challenge/);
+    assert.deepEqual(await backupState(active), before);
+    assert.match(await syncAndRestore('fixture_restore_passkey'), /Đã đồng bộ và đối soát thành công/);
+    const after = await backupState(active);
+    assert.equal(after.CustomerPasskey.count, '0');
+    assert.equal(after.CustomerAuthChallenge.count, '0');
+    for (const table of Object.keys(before)) assert.deepEqual(after[table], before[table], table);
+    assert.equal((await databases())[active], oid);
+    assert.match(sync(), /DB đã khớp/);
+    assert.deepEqual(await backupState(active), after);
+    assert.equal(dumps().length, prior + 1);
   });
   await t.test('missing CartRebuy ledger is additive and preserves every existing row',async()=>{
     await query('DROP TABLE "CartRebuy"');

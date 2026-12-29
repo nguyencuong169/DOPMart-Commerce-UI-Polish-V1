@@ -27,6 +27,11 @@ try {
 JS
 }
 stop_api() {
+  if [[ -n "${preview_pid:-}" ]]; then
+    kill "$preview_pid" 2>/dev/null || true
+    wait "$preview_pid" || true
+    unset preview_pid
+  fi
   if [[ -n "${replica_pid:-}" ]]; then
     kill "$replica_pid" 2>/dev/null || true
     wait "$replica_pid" || true
@@ -42,12 +47,15 @@ stop_api() {
     unset image_root DOP_DISPOSABLE_IMAGE_QA DOP_IMAGE_QA_EMAIL DOP_IMAGE_QA_PASSWORD DOP_IMAGE_QA_ORIGIN PRODUCT_IMAGES_ROOT
   fi
 }
-run_integration() {
-  local suite=$1 log
+start_api() {
   node dist/src/main.js > /dev/null &
   pid=$!
   curl --retry 12 --retry-delay 1 --retry-connrefused -fsS "$DOP_PREPAID_API/categories" >/dev/null
   kill -0 "$pid"
+}
+run_integration() {
+  local suite=$1 log
+  start_api
   if [[ "$suite" == customer-realtime ]]; then
     # Verify LISTEN/NOTIFY with two independently running API processes.
     PORT=3001 API_HOST=127.0.0.1 node dist/src/main.js > /dev/null &
@@ -64,6 +72,20 @@ run_integration() {
 }
 seller_url=$DATABASE_URL
 trap 'stop_api; if [[ -n "$guest_db" ]]; then guest_database DROP "$guest_db"; fi' EXIT
+# Run once on the marked demo schema, before the seller loop resets it.
+if [[ "${DOP_PASSKEY_QA:-}" == 1 ]]; then
+  echo "Running customer-passkey (V1)"
+  node dist/prisma/db-setup.js
+  site=http://localhost:4173
+  CUSTOMER_PASSKEY_ORIGIN="$site" CUSTOMER_PASSKEY_RP_ID=localhost API_HOST=127.0.0.1 start_api
+  (cd ../storefront && DOP_DEV_LAN=0 exec ../../node_modules/.bin/vite preview --host localhost --port 4173 --strictPort) &
+  preview_pid=$!
+  curl --retry 12 --retry-delay 1 --retry-connrefused -fsS "$site/api/customer/auth-methods" >/dev/null
+  kill -0 "$preview_pid"
+  DOP_PASSKEY_QA_SITE="$site" DOP_PASSKEY_QA_API="$DOP_PREPAID_API" timeout 180 node ../../qa/customer-passkey.mjs
+  stop_api
+fi
+
 for suite in admin-order-worklist stock-receipt-pricing pack stock-receipt-cost-adjustment:{0,50} \
   staff-access prepaid-issuance prepaid-checkout combo-prepaid seller-checkout voucher-lifecycle partner-voucher-wallet group-member-tracking group-cart-create group-cancel rate-limit product-image-lifecycle; do
   echo "Running $suite"

@@ -52,6 +52,9 @@ try{
  const expired=await call(authBase+'/passkeys/login/options','POST');await db.customerAuthChallenge.update({where:{id:digest(expired.data.requestId)},data:{expiresAt:new Date(Date.now()-1000)}});
  assert.equal((await call(authBase+'/passkeys/login/verify','POST',{requestId:expired.data.requestId,response:actualAssertion.response})).status,400);assert.equal(await db.customerSession.count({where:{customerId:a.id}}),before);return 'one-use and expiry, no extra session';});
  await check('P06','Revoke by owner and recover password',async()=>{
+ assert.equal((await call(authBase+'/passkeys/revoke','POST',{id:passkeyId,password:b.password},b.token)).status,404);
+ assert.equal((await call(authBase+'/passkeys/revoke','POST',{id:passkeyId,password:'wrong-password'},a.token)).status,403);
+ assert.equal(await db.customerPasskey.count({where:{id:passkeyId,customerId:a.id}}),1);
  await page.setViewportSize({width:1440,height:900});await profile();await page.getByRole('button',{name:'Gỡ',exact:true}).click();await page.locator('#auth-method-password').fill(a.password);await page.getByRole('button',{name:'Xác nhận gỡ'}).click();await page.getByText(/Đã gỡ Passkey/).waitFor();assert.equal(await db.customerPasskey.count({where:{customerId:a.id}}),0);await logout();await page.goto(site+'/login?ui=v1');await page.getByRole('button',{name:'Đăng nhập bằng Passkey'}).click();await page.getByText(/Chưa xác thực được Passkey/).waitFor();assert.equal(await token(),null);await login();return 'revoked credential fails fresh native sign-in; password fallback works';});
  await check('P07','Lost enrollment and revoke acknowledgments reconcile exact credential',async()=>{
  await profile();
@@ -63,18 +66,81 @@ try{
   await check('P08','Parallel duplicate assertion produces exactly one session',async()=>{
  await profile();await page.getByRole('button',{name:'Thêm Passkey'}).click();await page.locator('#auth-method-password').fill(a.password);await page.getByRole('button',{name:'Tạo Passkey'}).click();await page.getByText('Đã thêm Passkey.',{exact:true}).waitFor();await logout();
  await page.goto(site+'/login?ui=v1');const before=await db.customerSession.count({where:{customerId:a.id}});
- await page.route('**/passkeys/login/verify',async route=>{const results=await Promise.all([route.fetch(),route.fetch()]);assert.equal(results.filter(r=>r.ok()).length,1);await route.fulfill({response:results.find(r=>r.ok())});},{times:1});
+ await page.route('**/passkeys/login/verify',async route=>{const results=await Promise.all([route.fetch(),route.fetch()]);assert.deepEqual(results.map(r=>r.status()).sort(),[201,400]);await route.fulfill({response:results.find(r=>r.ok())});},{times:1});
  await page.getByRole('button',{name:'Đăng nhập bằng Passkey'}).click();await page.waitForURL(u=>u.pathname==='/account');
  assert.equal(await db.customerSession.count({where:{customerId:a.id}}),before+1);return 'identical parallel verify: only one session';
  });
- await check('P09','Multi-tab session change during assertion never replaces newer login',async()=>{
- await logout();await page.goto(site+'/login?ui=v1');
- const second=await context.newPage();await second.goto(site+'/login?ui=v1');
- let held,release;const gate=new Promise(r=>{release=r});const intercepted=new Promise(r=>{held=r});
- await page.route('**/passkeys/login/verify',async route=>{held();await gate;try{await route.continue();}catch{}},{times:1});
- await page.getByRole('button',{name:'Đăng nhập bằng Passkey'}).click();await Promise.race([intercepted,sleep(8000).then(()=>{throw Error('No intercepted assertion')})]);
- await second.evaluate(t=>localStorage.setItem('dop_customer_access_token',t),b.token);await page.waitForTimeout(300);release();
- await sleep(500);assert.ok(await waitFor(async()=>await token()===b.token));assert.equal((await call('/commerce/profile','GET',undefined,await token())).data.id,b.id);await second.close();return 'older passkey result does not replace new tab account';
+ const unit = await db.productUnit.findFirstOrThrow({
+   where: {isDefault:true, multiplier:1, product:{active:true, partnerStoreId:null, category:{not:'combo'}, inventory:{quantity:{gte:8}}}},
+   orderBy:{id:'asc'},
+ });
+ const line = {productId:unit.productId, unitId:unit.id};
+ const assertCart = async (customer, quantity) => {
+   const rows = await db.cartItem.findMany({where:{customerId:customer.id}, select:{productId:true, unitId:true, quantity:true}});
+   assert.deepEqual(rows, [{...line, quantity}]);
+ };
+ await check('P09','A delayed Passkey response cannot replace the new account or its cart',async()=>{
+   await logout();
+   for (const [owner,quantity] of [[a,2],[b,4]]) {
+     const r = await call('/commerce/cart/'+encodeURIComponent(unit.productId),'PUT',{unitId:unit.id, quantity},owner.token);
+     assert.equal(r.status,200);
+   }
+   await page.goto(site+'/login?ui=v1');
+   const second = await context.newPage();
+   try {
+     await second.goto(site+'/login?ui=v1');
+     await page.route('**/passkeys/login/verify',async route=>{
+       const verified = await route.fetch();
+       assert.ok(verified.ok());
+       await second.evaluate(t=>localStorage.setItem('dop_customer_access_token',t),b.token);
+       await route.fulfill({response:verified});
+     },{times:1});
+     const button = page.getByRole('button',{name:'Đăng nhập bằng Passkey'});
+     const response = page.waitForResponse(r=>r.url().endsWith('/passkeys/login/verify'));
+     await button.click();
+     assert.ok((await response).ok());
+     await page.waitForFunction(()=>location.pathname!=='/login'||document.querySelector('.v1-passkey-submit:enabled'));
+     assert.ok(await token()===b.token);
+     assert.equal((await call('/commerce/profile','GET',undefined,await token())).data.id,b.id);
+     await assertCart(a,2);
+     await assertCart(b,4);
+   } finally { await second.close(); }
+ });
+ await check('P10','Lost login response retains guest cart, fresh retry claims the exact unit once',async()=>{
+   await logout();
+   await page.goto(site+'/login?ui=v1');
+   const guest = [{...line,id:unit.productId+':'+unit.id,qty:3,stock:8,unitMultiplier:1,checked:true}];
+   const guestCart = ()=>page.evaluate(()=>JSON.parse(localStorage.getItem('dop_remote_guest_cart')||'[]'));
+   await page.evaluate(rows=>localStorage.setItem('dop_remote_guest_cart',JSON.stringify(rows)),guest);
+   const sessions = ()=>db.customerSession.count({where:{customerId:a.id}});
+   const before = await sessions();
+   let lost;
+   await page.route('**/passkeys/login/verify',async route=>{
+     lost = route.request().postDataJSON();
+     const verified = await route.fetch();
+     assert.ok(verified.ok());
+     await route.abort('failed');
+   },{times:1});
+   await page.getByRole('button',{name:'Đăng nhập bằng Passkey'}).click();
+   await page.getByText(/Chưa xác nhận được kết quả Passkey/).waitFor();
+   assert.ok(await token()===null);
+   assert.equal(await sessions(),before+1);
+   assert.equal((await call(authBase+'/passkeys/login/verify','POST',lost)).status,400);
+   assert.deepEqual(await guestCart(),guest);
+   await assertCart(a,2);
+   await assertCart(b,4);
+
+   const retry = page.waitForRequest('**/passkeys/login/verify');
+   await page.getByRole('button',{name:'Thử lại Passkey'}).click();
+   assert.ok((await retry).postDataJSON().requestId!==lost.requestId);
+   await page.waitForURL(u=>u.pathname==='/account');
+   assert.equal((await call('/commerce/profile','GET',undefined,await token())).data.id,a.id);
+   assert.equal(await sessions(),before+2);
+   assert.deepEqual(await guestCart(),[]);
+   await profile();
+   await assertCart(a,5);
+   await assertCart(b,4);
+   return 'guest 3 + A 2 = 5 after reload, B stays 4';
  });
   console.log('SUMMARY',JSON.stringify(results));if(results.some(x=>x.status==='FAIL'))process.exitCode=1;
 }finally{await writeFile(out+'/live-results.json',JSON.stringify(results,null,2));await browser?.close();await db.$disconnect()}

@@ -49,6 +49,8 @@ export default defineConfig({
       name: 'wallet-'+width, testMatch: 'v1-partner-voucher-wallet.spec.ts',
       use: { viewport: { width, height: width===320?568:width===390?844:900 } },
     })),
+    // Mock only browser availability, cancellation and UI locking. Real WebAuthn runs in commerce-integration.
+    { name: 'auth-method-v1', testMatch: 'auth-v1-reliability.spec.ts', grep: /\bpasskey\b/i },
     { name: 'order-history-v1', testMatch: 'customer-order-pagination.spec.ts', grep: /\bV1\b|\bv1:/ },
     { name: 'hero', testMatch: 'hero.spec.ts' },
   ],

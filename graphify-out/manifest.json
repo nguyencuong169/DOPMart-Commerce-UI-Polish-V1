@@ -1086,9 +1086,9 @@
     "semantic_hash": ""
   },
   ".github/workflows/qa.yml": {
-    "mtime": 1798534628.010002,
-    "seen": 1798534664.8947344,
-    "ast_hash": "937d96293141b474292ef8a88facee07",
+    "mtime": 1798535582.124391,
+    "seen": 1798535597.418443,
+    "ast_hash": "c6dc33c6312d602d9fdf9444282a814c",
     "semantic_hash": ""
   },
   ".vscode/settings.json": {
@@ -1494,9 +1494,9 @@
     "semantic_hash": ""
   },
   "apps/api/prisma/db-smoke-check.ts": {
-    "mtime": 1798534628.0973375,
-    "seen": 1798534664.8952994,
-    "ast_hash": "16cfc6e4de224a68ad78bbb36b429d23",
+    "mtime": 1798535582.124391,
+    "seen": 1798535597.4187593,
+    "ast_hash": "7f31f5d14e12826a807b8e7f8c664656",
     "semantic_hash": ""
   },
   "apps/api/prisma/types.ts": {
@@ -2388,9 +2388,9 @@
     "semantic_hash": ""
   },
   "docs/database-workflow.md": {
-    "mtime": 1798534628.4813294,
-    "seen": 1798534664.8976617,
-    "ast_hash": "d6d0262a693d0db6384d7b1db8a4ebcf",
+    "mtime": 1798535582.124391,
+    "seen": 1798535597.42125,
+    "ast_hash": "14ed864041b82661f35b12761a1c8ca3",
     "semantic_hash": ""
   },
   "docs/group-order-realtime.md": {
@@ -7392,9 +7392,9 @@
     "semantic_hash": ""
   },
   "scripts/commerce-integration.sh": {
-    "mtime": 1798534629.717741,
-    "seen": 1798534664.8972917,
-    "ast_hash": "bfa2cead7a18ee13b2bb059cb4cd3537",
+    "mtime": 1798535582.124391,
+    "seen": 1798535597.4211133,
+    "ast_hash": "3a07050af63f1637ac89682c82a4f4c9",
     "semantic_hash": ""
   },
   "docs/audit-v1-remediation.md": {
@@ -7602,9 +7602,9 @@
     "semantic_hash": ""
   },
   "apps/api/tests/production-reset.integration.mjs": {
-    "mtime": 1798534628.1177542,
-    "seen": 1798534664.8956273,
-    "ast_hash": "7ccb6f664869fd1408db2299fd9dfa3e",
+    "mtime": 1798535582.124391,
+    "seen": 1798535597.4191477,
+    "ast_hash": "d3821191e9b9223444ad0a4380369bd8",
     "semantic_hash": ""
   },
   "apps/combo-retail-comparison.ts": {
@@ -8688,9 +8688,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/playwright.visual.config.ts": {
-    "mtime": 1798534629.83374,
-    "seen": 1798534664.895829,
-    "ast_hash": "5667d73cfb00e4af180e5ab14a592ee1",
+    "mtime": 1798535613.4587255,
+    "seen": 1798535621.7383811,
+    "ast_hash": "c6c73ce74f67b63467ffbcf9626cb1c2",
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/visualFixture.ts": {
@@ -9042,9 +9042,9 @@
     "semantic_hash": ""
   },
   "qa/customer-passkey.mjs": {
-    "mtime": 1798534629.705741,
-    "seen": 1798534664.8971734,
-    "ast_hash": "c224812056f4ebdd27ed6ec1bb77a0a9",
+    "mtime": 1798535582.124391,
+    "seen": 1798535597.4209654,
+    "ast_hash": "818eda6c4d76bc169db4384ad76fe4a5",
     "semantic_hash": ""
   },
   "apps/storefront/src/components/common/DopAsyncButton.vue": {
