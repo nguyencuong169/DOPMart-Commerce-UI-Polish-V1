@@ -3653,12 +3653,22 @@ html[data-storefront-design="v1"] :is(#orders-view, #account-view) .customer26-o
     color: var(--commerce-ink);
   }
   #cart-view .cart25-mobile-price {
-    display: block;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 6px;
+    row-gap: 1px;
     font-size: 15px;
     font-weight: 800;
     letter-spacing: -0.015em;
     color: var(--commerce-action);
     margin: 0;
+  }
+  #cart-view .cart25-mobile-price small {
+    color: var(--commerce-muted);
+    font-size: var(--commerce-caption-size);
+    font-weight: 500;
+    white-space: nowrap;
   }
   #cart-view .cart25-quantity {
     grid-column: 3;
@@ -3696,8 +3706,9 @@ html[data-storefront-design="v1"] :is(#orders-view, #account-view) .customer26-o
   #cart-view .purchase-empty p,
   #cart-view .cart25-team p,
   #cart-view .purchase-summary .purchase-panel-heading,
-  #cart-view .purchase-summary .purchase-note,
-  #cart-view .purchase-summary .checkout210-guest,
+  #cart-view .purchase-summary .purchase-note:not(.cart25-guest-restricted),
+  #cart-view .purchase-summary .checkout210-guest:not(.cart25-guest-restricted),
+  #cart-view:not(.v2-cart) .purchase-summary:has(.purchase-action-bar) :is(.purchase-estimate,.summary-total-row),
   #cart-view .purchase-summary .purchase-summary-foot,
   #cart-view .commerce224-cross-sell .purchase-panel-heading p,
   #cart-view .commerce224-budget label,

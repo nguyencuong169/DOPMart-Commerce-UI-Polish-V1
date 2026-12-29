@@ -1133,8 +1133,7 @@ async function submit() {
                   appliedCode &&
                   serverQuote
                 "
-                >{{ voucherMode === "auto" ? "Tự động áp dụng" : "Đã áp dụng" }} {{ appliedCode }}</span>
-              <small v-if="!v2&&normalizeVoucher(voucher)===appliedCode&&appliedCode&&serverQuote">· giảm {{formatMoney(serverQuote.sellerOrders?.find(p=>!p.partnerStoreId)?.discount??serverQuote.discount)}}</small>
+                >{{ voucherMode === "auto" ? "Tự động áp dụng" : "Đã áp dụng" }} {{ appliedCode }}<template v-if="!v2"> · giảm {{formatMoney(serverQuote.sellerOrders?.find(p=>!p.partnerStoreId)?.discount??serverQuote.discount)}}</template></span>
               <span
                 v-if="voucherDirty && !quoteFailure && !(appliedCode&&serverQuote)"
                 class="checkout210-pending"

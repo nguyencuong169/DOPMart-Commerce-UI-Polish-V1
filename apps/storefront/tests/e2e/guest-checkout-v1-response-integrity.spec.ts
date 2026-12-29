@@ -58,7 +58,10 @@ for(const width of [390,1440]){
   });
   test('V1 partner restriction offers one login action and no guest submit '+width,async({page})=>{
     const s=await fixture(page,true);
-    await page.setViewportSize({width,height:900});await page.goto('/checkout?ui=v1');
+    await page.setViewportSize({width,height:900});await page.goto('/cart?ui=v1');
+    await expect(page.locator('.cart25-guest-restricted')).toBeVisible();
+    await expect(page.locator('.cart25-guest-restricted')).toContainText('Cần đăng nhập để đặt hàng.');
+    await page.getByRole('button',{name:/^Thanh toán/}).click();
     await expect(page.getByRole('heading',{name:'Món từ gian hàng liên kết'})).toBeVisible();
     await expect(page.locator('.guest-checkout-layout').getByRole('button',{name:/^Đăng nhập(?: để đặt hàng)?$/})).toHaveCount(1);
     await expect(submit(page)).toHaveCount(0);expect(s.quotes).toBe(0);expect(s.posts).toHaveLength(0);

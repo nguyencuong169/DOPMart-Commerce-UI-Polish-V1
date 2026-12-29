@@ -53,6 +53,7 @@ for(const width of [320,390,768,1024,1366,1440,1920]){
      await page.evaluate(()=>scrollTo(0,0));
      await page.screenshot({path:process.env.CHECKOUT_SHOTS+'/'+name+'-'+width+'.png',fullPage:true,animations:'disabled'});
    };
+   await expect(page.locator('.checkout25-voucher-status').filter({hasText:'Tự động áp dụng DOP5K'})).toContainText('DOP5K · giảm 5.000đ');
    await snapshot('voucher');
    const order=page.getByRole('complementary',{name:'Đơn hàng của bạn'});
    await expect(order.locator('.checkout25-order-item')).toHaveCount(3);
@@ -136,7 +137,7 @@ test('V1 no balance remains ordinary COD, no fake chooser',async({page})=>{
  await expect(page.locator('#checkout-voucher')).toBeVisible();
 });
 
-for (const width of [390,1024,1440,1920]) {
+for (const width of [320,390,1024,1440,1920]) {
   test('V1 cart payment action '+width,async({page})=>{
     await page.setViewportSize({width,height:900});
     await setup(page);
@@ -152,6 +153,16 @@ for (const width of [390,1024,1440,1920]) {
     const a=(await action.boundingBox())!;
     const rail=(await summary.locator('.purchase-action-bar').boundingBox())!;
     expect(a.height).toBeGreaterThanOrEqual(44);
+    if(width<768){
+      await expect(summary.locator('.purchase-estimate')).toBeHidden();
+      await expect(summary.locator('.purchase-rail-amount strong')).toHaveText('64.500đ');
+      const first=page.locator('.cart25-row').first().locator('.cart25-mobile-price');
+      await expect(first).toBeVisible();
+      await expect(first.locator('small')).toHaveText('11.200đ × 2 =');
+      await expect(first.locator('strong')).toHaveText('22.400đ');
+      await expect(page.locator('.cart25-row').nth(1).locator('.cart25-mobile-price strong')).toHaveText('11.500đ');
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    }
     if(width>=768){
       expect(a.width).toBeLessThanOrEqual(260);
       expect(a.width).toBeLessThan(rail.width);

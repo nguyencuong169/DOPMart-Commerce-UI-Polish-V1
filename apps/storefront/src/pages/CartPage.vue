@@ -458,9 +458,15 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id));
                   <small class="cart25-stock" :class="{ 'cart25-stock--review': !v2 && quantityNeedsReview(item.id, item.stock) }"
                     v-if="item.product.inventory && (!v2 || quantityNeedsReview(item.id, item.stock))"
                     ><template v-if="!v2 && quantityNeedsReview(item.id, item.stock)">Đã chọn {{ rawQty(item.id) }} · </template>Còn {{ item.stock }} {{ item.unitName || 'sản phẩm' }}</small
-                  ><span v-if="!v2" class="cart25-mobile-price"
-                    >{{ formatMoney(item.unitPrice ?? item.product.price) }}<span class="cart25-unit-suffix"> / {{ item.unitName || 'sản phẩm' }}</span></span
-                  >
+                  ><span v-if="!v2" class="cart25-mobile-price">
+                    <template v-if="quantityNeedsReview(item.id, item.stock)">
+                      {{ formatMoney(item.unitPrice ?? item.product.price) }}<span class="cart25-unit-suffix"> / {{ item.unitName || 'sản phẩm' }}</span>
+                    </template>
+                    <template v-else>
+                      <small v-if="item.qty > 1">{{ formatMoney(item.unitPrice ?? item.product.price) }} × {{ item.qty }} =</small>
+                      <strong>{{ formatMoney(item.lineTotal) }}</strong>
+                    </template>
+                  </span>
                 </div>
               </div>
               <div v-if="!v2" class="cart25-unit-price">
@@ -758,8 +764,9 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id));
           <p
             v-if="customer.remote && !customer.connected.value"
             class="purchase-note checkout210-guest"
+            :class="{ 'cart25-guest-restricted': !v2 && hasPartnerSelection }"
           >
-            <LockKeyhole :size="17" aria-hidden="true" /> {{ v2 && !v3 ? 'Đăng nhập ở bước tiếp theo. Giỏ hàng của bạn vẫn được giữ lại.' : 'Đặt nhanh không cần đăng nhập cho món DOP Mart. Đăng nhập để đặt món gian hàng liên kết hoặc dùng ví voucher.' }}
+            <LockKeyhole :size="17" aria-hidden="true" /> {{ v2 && !v3 ? 'Đăng nhập ở bước tiếp theo. Giỏ hàng của bạn vẫn được giữ lại.' : !v2 && hasPartnerSelection ? 'Giỏ có món gian hàng liên kết. Cần đăng nhập để đặt hàng.' : 'Đặt nhanh không cần đăng nhập cho món DOP Mart. Đăng nhập để đặt món gian hàng liên kết hoặc dùng ví voucher.' }}
           </p>
           <div
             v-if="enriched.length && !selected.length"

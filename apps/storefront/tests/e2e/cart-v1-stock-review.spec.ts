@@ -93,12 +93,15 @@ test('guest confirmation rechecks saved quantities before sending a new order', 
 });
 
 test('guest quantity can increase after restock and survives reload', async ({ page, context }) => {
+  await page.setViewportSize({width:390,height:844});
   const quotes = await mockCart(context, 12);
   await seedGuest(page, [guestLine(single, 2, 2)]);
   await page.goto('/cart?ui=v1');
   const row = page.locator('.cart25-row');
   await row.getByRole('button', { name: /^Tăng/ }).click();
   await expect(row.locator('output')).toHaveText('3');
+  await expect(row.locator('.cart25-mobile-price small')).toHaveText('12.500đ × 3 =');
+  await expect(row.locator('.cart25-mobile-price strong')).toHaveText('37.500đ');
   await page.reload();
   await expect(row.locator('output')).toHaveText('3');
   await pay(page).click();
@@ -106,12 +109,14 @@ test('guest quantity can increase after restock and survives reload', async ({ p
 });
 
 test('oversold quantities stay visible with a correction next to the blocked checkout', async ({ page, context }) => {
+  await page.setViewportSize({width:320,height:700});
   await mockCart(context, 3);
   await seedGuest(page, [guestLine(single, 5, 10)]);
   await page.goto('/cart?ui=v1');
   const row = page.locator('.cart25-row');
   await expect(row.locator('output')).toHaveText('5');
   await expect(row.getByText('Đã chọn 5 · Còn 3 Lon 250 ml')).toBeVisible();
+  await expect(row.locator('.cart25-mobile-price strong')).toHaveCount(0);
   const rail = page.locator('#cart-view .purchase-action-bar');
   await expect(rail.getByRole('alert')).toBeInViewport({ ratio: 1 });
   await expect(rail.locator('.purchase-rail-amount')).toContainText('Chờ cập nhật');
@@ -119,6 +124,7 @@ test('oversold quantities stay visible with a correction next to the blocked che
   await row.getByRole('button', { name: 'Giảm còn 3', exact: true }).click();
   await expect(row.locator('output')).toHaveText('3');
   await expect(rail.locator('.purchase-rail-amount')).toContainText('37.500đ');
+  await expect(row.locator('.cart25-mobile-price strong')).toHaveText('37.500đ');
   await expect(pay(page)).toBeEnabled();
 });
 
