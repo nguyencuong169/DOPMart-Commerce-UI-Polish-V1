@@ -137,7 +137,7 @@ test('V1 Wave 4-5: Prepaid syncs CustomerNav and MobileBnav active state, valida
 
   await expect(page).toHaveURL(/\/prepaid/);
   await expect(page).toHaveTitle('Thẻ trả trước — DOP Mart');
-  await expect(page.locator('.mobile-bnav').getByRole('link', { name: 'Tài khoản' })).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('.mobile-bnav').getByRole('button', { name: 'Menu tài khoản' })).toHaveAttribute('aria-current', 'page');
 
   await page.getByRole('radio', { name: 'Gửi tặng' }).check();
   await page.getByRole('button', { name: /Chỉ định email/ }).click();

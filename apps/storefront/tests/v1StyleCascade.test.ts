@@ -21,13 +21,15 @@ describe('V1 approved layout cascade', () => {
     }
   });
 
-  it('loads the V1 visual contract once, last, and does not leak it to other storefronts', () => {
+  it('loads the V1 visual contract and approved F navigation last, once and only in V1', () => {
     const visual = './theme/v1-visual-system.css';
     const imports = cssImports('styles/main.css');
     expect(imports.filter(item => item === visual)).toHaveLength(1);
-    expect(imports.at(-1)).toBe(visual);
+    const nav = './theme/v1-navigation.css';
+    expect(imports.filter(item => item === nav)).toHaveLength(1);
+    expect(imports.slice(-2)).toEqual([visual, nav]);
     for (const version of ['v2', 'v3']) {
-      expect(cssImports('styles-' + version + '/main.css').some(item => item.includes('v1-visual-system.css'))).toBe(false);
+      expect(cssImports('styles-' + version + '/main.css').some(item => item.includes('v1-visual-system.css') || item.includes('v1-navigation.css'))).toBe(false);
     }
   });
 

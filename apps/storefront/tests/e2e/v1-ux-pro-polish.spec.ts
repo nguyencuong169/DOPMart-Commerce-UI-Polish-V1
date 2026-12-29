@@ -46,7 +46,13 @@ for(const width of [320,390]) test('V1 unclipped account and active group nav '+
   await page.goto('/group-order/qa-room?ui=v1');
   const nav=page.locator('.mobile-bnav--group-active .bnav-label');
   await expect(nav).toHaveCount(5);
-  expect(await nav.evaluateAll(els=>els.every(el=>el.scrollWidth<=el.clientWidth+1))).toBe(true);
+  await expect(nav.first()).toBeHidden();
+  const activeDock=page.locator('.mobile-bnav--group-active');
+  const groupTab=activeDock.getByRole('link',{name:/Giỏ nhóm,/});
+  const track=activeDock.locator('.bnav-active-track');
+  await expect(groupTab).toHaveClass(/bnav-item--selected/);
+  await expect.poll(async()=>Math.abs((await track.boundingBox())!.x+(await track.boundingBox())!.width/2-(await groupTab.boundingBox())!.x-(await groupTab.boundingBox())!.width/2)).toBeLessThan(2);
+  await expect(activeDock.getByRole('button',{name:'Menu tài khoản'})).toBeVisible();
   expect(await page.locator('.mobile-bnav--group-active .bnav-item').evaluateAll(els=>els.every(el=>{const r=el.getBoundingClientRect();return r.width>=44&&r.height>=44;}))).toBe(true);
   await page.goto('/my-store?ui=v1');
   const tab=page.locator('.seller-workspace-tabs');

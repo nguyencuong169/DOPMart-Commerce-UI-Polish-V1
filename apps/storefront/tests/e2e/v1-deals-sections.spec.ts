@@ -133,7 +133,7 @@ test('V1 active Deals tab opens only relevant contextual links and closes on res
   await trigger.click();
   await expect(menu).toBeVisible();
   await expect(menu.getByRole('link',{name:'Voucher gian hàng liên kết'})).toHaveCount(0);
-  await expect(menu.getByRole('link')).toHaveCount(3);
+  await expect(menu.getByRole('link')).toHaveCount(4);
   await page.mouse.click(12,80);
   await expect(menu).toBeHidden();
   await trigger.click();await expect(menu).toBeVisible();
@@ -147,7 +147,12 @@ test('V1 active Deals tab opens only relevant contextual links and closes on res
   await page.reload();await expect(page.locator('#deals-hot-heading')).toBeVisible();
   await page.locator('.mobile-bnav').getByRole('link',{name:'Sản phẩm',exact:true}).click();
   await expect(page).toHaveURL(/\/products/);
-  await expect(nav.getByRole('link',{name:'Ưu đãi',exact:true})).toBeVisible();
+  await expect(trigger).toBeVisible();
+  await trigger.click();
+  await expect(menu).toBeVisible();
+  await expect(page).toHaveURL(/\/products/);
+  await menu.getByRole('link',{name:'Tất cả ưu đãi',exact:true}).click();
+  await expect(page).toHaveURL(/\/deals/);
 });
 
 

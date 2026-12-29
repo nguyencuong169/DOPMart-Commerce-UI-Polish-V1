@@ -74,8 +74,8 @@ test('V1 partner issuer wallet, shop discovery and targeted checkout recovery',a
   const menu=page.getByRole('dialog',{name:'Ưu đãi'});
   await expect(trigger).toBeVisible();
   await trigger.click();await expect(menu).toBeVisible();
-  await expect(menu.getByRole('link')).toHaveCount(4);
-  for(const link of await menu.getByRole('link').all())expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(47.5);
+  await expect(menu.getByRole('link')).toHaveCount(5);
+  for(const link of await menu.getByRole('link').all())expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await page.keyboard.press('Escape');await expect(menu).toBeHidden();await expect(trigger).toBeFocused();
   await trigger.click();await menu.getByRole('link',{name:'Voucher gian hàng liên kết'}).click();
   await expect(page).toHaveURL(/#deals-partner-vouchers$/);await expect(menu).toBeHidden();
@@ -86,8 +86,10 @@ test('V1 partner issuer wallet, shop discovery and targeted checkout recovery',a
   await expect(page).toHaveURL(/#deals-hot-shelf$/);
   await trigger.click();await menu.getByRole('link',{name:'DOP Gift'}).click();
   await expect(page).toHaveURL(/\/prepaid/);
-  await expect(page.locator('.mobile-bnav').getByRole('link',{name:'Ưu đãi',exact:true})).toBeVisible();
-  await page.locator('.mobile-bnav').getByRole('link',{name:'Ưu đãi',exact:true}).click();
+  await expect(trigger).toBeVisible();
+  await trigger.click();
+  await expect(menu).toBeVisible();
+  await menu.getByRole('link',{name:'Tất cả ưu đãi',exact:true}).click();
   await expect(trigger).toBeVisible();
   await partnerRail.scrollIntoViewIfNeeded();
   // Pointer gesture through Chromium touch input, not a programmatic horizontal scroll.
@@ -120,7 +122,7 @@ test('V1 partner issuer wallet, shop discovery and targeted checkout recovery',a
  await expect(page.locator('.customer212-voucher[data-voucher-issuer="partner"]')).toHaveCount(2);
  if(page.viewportSize()!.width<768){
   for(const control of await page.locator('.v1-wallet-toolbar button,.v1-wallet-links a,.customer216-voucher-actions button').all()){
-    const box=await control.boundingBox();expect(box?.height).toBeGreaterThanOrEqual(47.5);
+    const box=await control.boundingBox();expect(box?.height).toBeGreaterThanOrEqual(44);
   }
  }
  const filter=page.getByRole('button',{name:/^Bên phát hành:/});

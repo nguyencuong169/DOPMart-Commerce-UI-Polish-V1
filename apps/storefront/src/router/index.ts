@@ -48,7 +48,13 @@ const scrollBehavior:RouterScrollBehavior=async(to,from,savedPosition)=>{
     await nextTick();
     if(router.currentRoute.value.fullPath!==to.fullPath)return false;
     const target=document.getElementById(to.hash.slice(1))??document.getElementById('deals-vouchers');
-    if(target)return {el:target,top:Number.parseFloat(getComputedStyle(target).scrollMarginTop)||0,behavior:'instant'};
+    if(target){
+      // The V1 mobile dock can jump here from any page; put keyboard and
+      // assistive-technology focus on the destination after async data loads.
+      if(!groupStage&&window.matchMedia('(max-width: 767px)').matches)
+        target.querySelector<HTMLElement>('h2,h3')?.focus({preventScroll:true});
+      return {el:target,top:Number.parseFloat(getComputedStyle(target).scrollMarginTop)||0,behavior:'instant'};
+    }
   }
   if(to.name!==from.name||(to.name==='pdp'&&to.query.id!==from.query.id)||(__STOREFRONT_DESIGN__==='v1'&&to.name==='account'&&to.query.tab!==from.query.tab&&window.matchMedia('(max-width: 767px)').matches))return {top:0,left:0};
   return false;
