@@ -8,7 +8,7 @@ import {
   ArrowRight, ArrowUp, Banknote, Clock, UserRound, ChevronDown, ChevronLeft, ChevronRight, Compass, Flame, Flag, Gift, Handshake, Headphones, Heart, ImagePlus, MapPin, Megaphone, MessageCircle, Pencil, Repeat, ShieldCheck,
   PanelRightClose, PanelRightOpen, Reply, Search, Send, ShoppingBag, Sparkles, Tag, Trash, Trophy, Utensils, X,
 } from '@lucide/vue';
-import { connected, sessionReady } from '../services/customer';
+import { connected, sessionReady, sessionRevision } from '../services/customer';
 import { auth } from '../stores/auth';
 import {
   CLASSIFIED_COMMENT_LIMIT, CLASSIFIED_LIMITS, CLASSIFIED_REPORT_REASONS, CLASSIFIED_TYPES, CONTACT_FALLBACK,
@@ -37,6 +37,7 @@ const linkedMessage = ref('');
 const linkedCommentMissing = ref(false);
 const linkedRetry = ref(false);
 let linkedRevision = 0;
+let linkedReactionRevision = 0;
 let linkedChecking = false;
 const POLL_MS = 10_000;
 
@@ -357,13 +358,13 @@ function forgetLinked(id: string) {
   openThreads.value = openThreads.value.filter(open => open !== id);
 }
 async function recheckLinked() {
-  const post = linkedPost.value, revision = linkedRevision;
+  const post = linkedPost.value, revision = linkedRevision, reactionRevision = linkedReactionRevision;
   const threadRevision = post ? threads[post.id]?.revision : undefined;
   if (!post || linkedChecking || !connected.value || busyId.value || threads[post.id]?.busy) return;
   linkedChecking = true;
   try {
     const next = await classifiedsApi.detail(post.id);
-    if (mounted && linkedRevision === revision && next.id === post.id) {
+    if (mounted && linkedRevision === revision && linkedReactionRevision === reactionRevision && next.id === post.id) {
       if (view.value === 'new' && !isArchivedLink(post) && isArchivedLink(next)) view.value = 'mine';
       if (threads[post.id]?.revision !== threadRevision || threads[post.id]?.busy) next.commentCount = linkedPost.value?.commentCount ?? next.commentCount;
       linkedPost.value = next;
@@ -663,30 +664,72 @@ async function restoreHidden() {
   }
 }
 
-// Reactions are optimistic: the emoji answers the tap at once and rolls back if the server refuses.
+// V1 writes an explicit state and verifies uncertain responses before accepting another toggle.
 const reacting = new Set<string>();
+const uncertainReactions = new Map<string, number>();
+const uncertainCommentLikes = new Map<string, number>();
+const reactionCheckMessage = 'Chưa xác nhận được cảm xúc. Bấm lại để kiểm tra.';
+const reactionFailureMessage = 'Chưa cập nhật được cảm xúc. Thử lại.';
+const commentLikeCheckMessage = 'Chưa xác nhận được lượt thích. Bấm lại để kiểm tra.';
+const commentLikeFailureMessage = 'Chưa cập nhật được lượt thích. Thử lại.';
 const hasReactions = (p: Classified) => p.likeCount > 0;
 async function react(post: Classified, kind: ClassifiedReactionKind) {
   if (reacting.has(post.id)) return;
   reacting.add(post.id);
+  const owner = sessionRevision();
+  const current = () => mounted && connected.value && sessionRevision() === owner;
   const was = { liked: post.liked, likeCount: post.likeCount, reaction: post.reaction, reactions: { ...post.reactions } };
   const apply = (p: Classified, next: typeof was) => { p.liked = next.liked; p.likeCount = next.likeCount; p.reaction = next.reaction; p.reactions = { ...next.reactions }; };
   const optimistic = { liked: was.reaction !== kind, likeCount: was.likeCount, reaction: was.reaction === kind ? null : kind, reactions: { ...was.reactions } };
   if (was.reaction) { optimistic.reactions[was.reaction] = Math.max(0, optimistic.reactions[was.reaction] - 1); optimistic.likeCount -= 1; }
   if (optimistic.reaction) { optimistic.reactions[optimistic.reaction] += 1; optimistic.likeCount += 1; }
-  apply(post, optimistic);
-  // A refresh may swap the snapshot while the request is out, so settle every copy of this post by id.
-  const copies = () => [...snapshot.value.entries, ...snapshot.value.mine].filter(p => p.id === post.id);
-  try {
-    const result = await classifiedsApi.react(post.id, kind);
-    for (const p of [post, ...copies()]) apply(p, result);
+  const copies = () => [post, linkedPost.value, ...snapshot.value.entries, ...snapshot.value.mine,
+    ...(latest?.entries ?? []), ...(latest?.mine ?? [])].filter((p): p is Classified => p?.id === post.id);
+  const settle = (result: typeof was) => {
+    if (!current()) return;
+    if (v1Board) {
+      revision++;
+      if (linkedPost.value?.id === post.id) linkedReactionRevision++;
+      uncertainReactions.delete(post.id);
+      if ([reactionCheckMessage, reactionFailureMessage].includes(notice.value)) notice.value = '';
+    }
+    for (const p of copies()) apply(p, result);
     if (redesignedBoard) {
       const label = CLASSIFIED_REACTIONS.find(r => r.kind === result.reaction)?.label;
       reactionNote.value = `${label ? `Đã chọn ${label}` : 'Đã bỏ cảm xúc'}. Bài có ${result.likeCount} cảm xúc.`;
     }
+  };
+  const checking = v1Board && uncertainReactions.get(post.id) === owner;
+  try {
+    if (checking) {
+      const verified = await classifiedsApi.detail(post.id);
+      if (verified.id !== post.id) throw new Error('Invalid post');
+      settle(verified);
+      return;
+    }
+    apply(post, optimistic);
+    settle(await classifiedsApi.react(post.id, kind, v1Board ? optimistic.reaction : undefined));
   } catch (error) {
-    for (const p of [post, ...copies()]) apply(p, was);
-    fail(error, 'Chưa gửi được cảm xúc. Thử lại sau.');
+    if (!current()) return;
+    if (v1Board) {
+      // Never replay a mutation after a lost response. Read the exact post, not a possibly capped feed.
+      if (!checking) {
+        try {
+          const verified = await classifiedsApi.detail(post.id);
+          if (verified.id !== post.id) throw new Error('Invalid post');
+          settle(verified);
+          if (current() && verified.reaction !== optimistic.reaction) fail(error, reactionFailureMessage);
+          return;
+        } catch { /* Neither response established the current state. */ }
+      }
+      if (!current()) return;
+      uncertainReactions.set(post.id, owner);
+      for (const p of copies()) apply(p, was);
+      notice.value = reactionCheckMessage;
+    } else {
+      for (const p of copies()) apply(p, was);
+      fail(error, 'Chưa gửi được cảm xúc. Thử lại sau.');
+    }
   } finally {
     reacting.delete(post.id);
   }
@@ -739,7 +782,7 @@ async function loadThread(id: string, quiet = false) {
     if (!Array.isArray(comments)) throw new Error('Invalid comments');
     t.items = comments;
     t.loaded = true;
-    if (!t.pending) t.error = '';
+    if (!t.pending && t.error !== commentLikeCheckMessage) t.error = '';
     applyCommentCount(id, commentCount);
   } catch {
     if (current() && !quiet) t.error = 'Chưa tải được bình luận.';
@@ -855,18 +898,65 @@ async function startReply(post: Classified, comment: ClassifiedComment) {
 const likingComment = new Set<string>();
 async function toggleCommentLike(post: Classified, comment: ClassifiedComment) {
   if (likingComment.has(comment.id)) return;
+  const t = thread(post.id), owner = sessionRevision();
+  if (v1Board && t.busy) return;
   likingComment.add(comment.id);
+  const current = () => mounted && connected.value && sessionRevision() === owner && threads[post.id] === t;
   const was = { liked: comment.liked, likeCount: comment.likeCount };
-  comment.liked = !was.liked;
-  comment.likeCount = Math.max(0, was.likeCount + (comment.liked ? 1 : -1));
-  // A refresh can swap the thread while the request is out, so settle the live copy by id too.
-  const live = () => thread(post.id).items.find(c => c.id === comment.id);
-  try {
-    const result = await classifiedsApi.likeComment(post.id, comment.id);
+  const desired = !was.liked;
+  const live = () => t.items.find(c => c.id === comment.id);
+  const apply = (result: typeof was) => {
+    if (!current()) return;
     for (const c of [comment, live()]) if (c) { c.liked = result.liked; c.likeCount = result.likeCount; }
+  };
+  const settle = (result: typeof was) => {
+    if (!current()) return;
+    if (v1Board) {
+      t.revision++;
+      uncertainCommentLikes.delete(comment.id);
+      if ([commentLikeCheckMessage, commentLikeFailureMessage].includes(t.error)) t.error = '';
+    }
+    apply(result);
+  };
+  const verify = async () => {
+    const { comments, commentCount } = await classifiedsApi.comments(post.id, comment.id);
+    if (!Array.isArray(comments)) throw new Error('Invalid comments');
+    const verified = comments.find(c => c.id === comment.id);
+    if (!current()) return;
+    if (!verified) {
+      t.revision++;
+      uncertainCommentLikes.delete(comment.id);
+      t.items = t.items.filter(c => c.id !== comment.id && c.parentId !== comment.id);
+      applyCommentCount(post.id, commentCount, post);
+      t.error = 'Bình luận không còn hiển thị.';
+      return;
+    }
+    settle(verified);
+    return verified;
+  };
+  const checking = v1Board && uncertainCommentLikes.get(comment.id) === owner;
+  try {
+    if (checking) { await verify(); return; }
+    apply({ liked: desired, likeCount: Math.max(0, was.likeCount + (desired ? 1 : -1)) });
+    settle(await classifiedsApi.likeComment(post.id, comment.id, v1Board ? desired : undefined));
   } catch {
-    for (const c of [comment, live()]) if (c) { c.liked = was.liked; c.likeCount = was.likeCount; }
-    thread(post.id).error = 'Chưa thích được bình luận. Thử lại.';
+    if (!current()) return;
+    if (v1Board) {
+      if (!checking) {
+        try {
+          const verified = await verify();
+          if (current() && verified && verified.liked !== desired) t.error = commentLikeFailureMessage;
+          return;
+        } catch { /* Require a successful exact read before another mutation. */ }
+      }
+      if (!current()) return;
+      uncertainCommentLikes.set(comment.id, owner);
+      apply(was);
+      t.error = commentLikeCheckMessage;
+    } else {
+      apply(was);
+      t.error = 'Chưa thích được bình luận. Thử lại.';
+    }
   } finally {
     likingComment.delete(comment.id);
   }

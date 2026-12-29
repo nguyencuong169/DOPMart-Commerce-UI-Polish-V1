@@ -72,16 +72,16 @@ export const classifiedsApi = {
     request<{ ok: true }>(`/commerce/classifieds/${encodeURIComponent(id)}/${action}`, 'POST', { version }),
   report: (id: string, reason: string) =>
     request<{ ok: true }>(`/commerce/classifieds/${encodeURIComponent(id)}/report`, 'POST', { reason }),
-  react: (id: string, reaction: ClassifiedReactionKind) =>
-    request<{ liked: boolean; reaction: ClassifiedReactionKind | null; likeCount: number; reactions: ClassifiedReactionCounts }>(`/commerce/classifieds/${encodeURIComponent(id)}/like`, 'POST', { reaction }),
+  react: (id: string, reaction: ClassifiedReactionKind, desiredReaction?: ClassifiedReactionKind | null) =>
+    request<{ liked: boolean; reaction: ClassifiedReactionKind | null; likeCount: number; reactions: ClassifiedReactionCounts }>(`/commerce/classifieds/${encodeURIComponent(id)}/like`, 'POST', { reaction, ...(desiredReaction !== undefined ? { desiredReaction } : {}) }),
   reactors: (id: string) =>
     request<{ reactions: ClassifiedReactor[] }>(`/commerce/classifieds/${encodeURIComponent(id)}/reactions`),
   comments: (id: string, focus?: string) =>
     request<{ comments: ClassifiedComment[]; commentCount?: number }>(`/commerce/classifieds/${encodeURIComponent(id)}/comments${focus ? '?focus=' + encodeURIComponent(focus) : ''}`),
   comment: (id: string, body: string, parentId?: string, mentionRefs?: string[], requestId?: string) =>
     request<ClassifiedComment & { commentCount?: number }>(`/commerce/classifieds/${encodeURIComponent(id)}/comments`, 'POST', { body: body.trim(), ...(parentId ? { parentId } : {}), ...(mentionRefs?.length ? { mentionRefs } : {}), ...(requestId ? { requestId } : {}) }),
-  likeComment: (id: string, commentId: string) =>
-    request<{ liked: boolean; likeCount: number }>(`/commerce/classifieds/${encodeURIComponent(id)}/comments/${encodeURIComponent(commentId)}/like`, 'POST', {}),
+  likeComment: (id: string, commentId: string, desiredLiked?: boolean) =>
+    request<{ liked: boolean; likeCount: number }>(`/commerce/classifieds/${encodeURIComponent(id)}/comments/${encodeURIComponent(commentId)}/like`, 'POST', desiredLiked === undefined ? {} : { desiredLiked }),
   removeComment: (id: string, commentId: string) =>
     request<{ ok: true; commentCount?: number }>(`/commerce/classifieds/${encodeURIComponent(id)}/comments/${encodeURIComponent(commentId)}/delete`, 'POST', {}),
   addImage: (id: string, file: File, replaceId?: string) => {

@@ -18,6 +18,8 @@ export default defineConfig({
         'v1-mobile-layout.spec.ts',
         'v1-desktop-layout.spec.ts',
         'market-search-layout.spec.ts',
+        'classified-comment-total-v1.spec.ts',
+        'classified-notification-target.spec.ts',
         'v1-dropdown-system.spec.ts',
         'prepaid-v1-layout.spec.ts',
         'masthead-polish.spec.ts',

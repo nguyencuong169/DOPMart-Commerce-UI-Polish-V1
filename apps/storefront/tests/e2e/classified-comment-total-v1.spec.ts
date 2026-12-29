@@ -66,3 +66,76 @@ for (const width of [390,1440]) test('V1 capped classified thread keeps the auth
   await expect(page.locator('#cf-comment-c-0')).toHaveCount(1);await expect(total).toHaveText('201');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });
+
+for (const width of [390,1440]) test('V1 reactions verify lost responses without replay '+width, async ({page})=>{
+  const now=Date.now();
+  const post:Classified={id:'qa-react',title:'Tin QA cảm xúc',type:'Chia sẻ',body:'Nội dung QA',contact:'Nhắn trong bình luận',detail:null,
+    own:false,created:now,until:now+86400000,ended:false,expired:false,version:1,author:'QA',likeCount:0,commentCount:1,liked:false,
+    reaction:null,reactions:{heart:0,haha:0,wow:0,sad:0},images:[]};
+  const comment:ClassifiedComment={id:'older',body:'Bình luận cũ',parentId:null,author:'QA',own:false,created:now,likeCount:0,liked:false};
+  let postWrites=0, commentWrites=0, postReads=0, commentReads=0, blockReads=false, blockWrites=false;
+  await page.setViewportSize({width,height:900});await page.emulateMedia({reducedMotion:'reduce'});
+  await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','qa-board'));
+  await page.route('**/api/**',async route=>{
+    const {pathname,searchParams}=new URL(route.request().url());const method=route.request().method();
+    if(pathname.endsWith('/qa-react/like')){
+      const {desiredReaction}=route.request().postDataJSON();
+      expect(desiredReaction).toBeDefined();postWrites++;
+      if(blockWrites)return route.abort('failed');
+      post.reaction=desiredReaction;post.liked=desiredReaction!==null;post.likeCount=Number(post.liked);
+      post.reactions.heart=post.likeCount;
+      return route.abort('failed');
+    }
+    if(pathname.endsWith('/qa-react/comments/older/like')){
+      const {desiredLiked}=route.request().postDataJSON();expect(typeof desiredLiked).toBe('boolean');commentWrites++;
+      if(blockWrites)return route.abort('failed');
+      comment.liked=desiredLiked;comment.likeCount=Number(desiredLiked);
+      return route.abort('failed');
+    }
+    if(pathname.endsWith('/qa-react')&&method==='GET'){
+      postReads++;
+      return blockReads?route.abort('failed'):route.fulfill({json:post});
+    }
+    if(pathname.endsWith('/qa-react/comments')&&method==='GET'){
+      if(searchParams.get('focus')==='older'){
+        commentReads++;
+        if(blockReads)return route.abort('failed');
+      }
+      return route.fulfill({json:{comments:[comment],commentCount:1}});
+    }
+    return route.fulfill({json:pathname.endsWith('/classifieds')?{entries:[post],mine:[],hiddenCount:0}
+      :pathname.endsWith('/profile')?{id:'qa',name:'QA'}:pathname.endsWith('/notifications')?{items:[],unreadCount:0}:[]});
+  });
+  await page.goto('/rao-vat?ui=v1');const card=page.locator('.cf-post').filter({has:page.getByRole('heading',{name:post.title,exact:true})});
+  const like=card.locator('.cf-like-main');
+  await like.click();await expect.poll(()=>postReads).toBeGreaterThan(0);
+  await expect(like).toHaveAttribute('aria-pressed','true');expect(postWrites).toBe(1);
+  await card.locator('.cf-act--comment').click();const clike=card.locator('.cf-clike');
+  await clike.click();await expect.poll(()=>commentReads).toBeGreaterThan(0);
+  await expect(clike).toHaveAttribute('aria-pressed','true');expect(commentWrites).toBe(1);
+  // Both writes commit but response AND exact read are lost. Next click reads only.
+  blockReads=true;
+  await like.click();await expect(page.getByText('Chưa xác nhận được cảm xúc. Bấm lại để kiểm tra.')).toBeVisible();
+  await clike.click();await expect(card.getByText('Chưa xác nhận được lượt thích. Bấm lại để kiểm tra.')).toBeVisible();
+  expect(postWrites).toBe(2);expect(commentWrites).toBe(2);
+  blockReads=false;
+  await like.click();await expect(page.getByText('Chưa xác nhận được cảm xúc. Bấm lại để kiểm tra.')).toHaveCount(0);
+  await expect(like).toHaveAttribute('aria-pressed','false');
+  await clike.click();await expect(card.getByText('Chưa xác nhận được lượt thích. Bấm lại để kiểm tra.')).toHaveCount(0);
+  await expect(clike).toHaveAttribute('aria-pressed','false');
+  expect(postWrites).toBe(2);expect(commentWrites).toBe(2);
+  await like.click();await expect.poll(()=>postWrites).toBe(3);await expect(like).toHaveAttribute('aria-pressed','true');
+  await clike.click();await expect.poll(()=>commentWrites).toBe(3);await expect(clike).toHaveAttribute('aria-pressed','true');
+  // A request that never reached the server is different from a lost acknowledgement.
+  blockWrites=true;
+  await like.click();await expect(page.getByText('Chưa cập nhật được cảm xúc. Thử lại.')).toBeVisible();
+  await expect(like).toHaveAttribute('aria-pressed','true');
+  await clike.click();await expect(card.getByText('Chưa cập nhật được lượt thích. Thử lại.')).toBeVisible();
+  await expect(clike).toHaveAttribute('aria-pressed','true');
+  blockWrites=false;
+  await like.click();await expect(page.getByText('Chưa cập nhật được cảm xúc. Thử lại.')).toHaveCount(0);
+  await clike.click();await expect(card.getByText('Chưa cập nhật được lượt thích. Thử lại.')).toHaveCount(0);
+  await expect(like).toHaveAttribute('aria-pressed','false');
+  await expect(clike).toHaveAttribute('aria-pressed','false');
+  expect(postWrites).toBe(5);expect(commentWrites).toBe(5);
+});

@@ -263,28 +263,31 @@ export class ClassifiedsController {
     res.end(file.buffer);
   }
 
-  // One reaction per person: the same one again removes it, another one swaps it. The composite key makes parallel taps safe.
+  // Explicit desired state is safe to repeat; old clients retain the toggle contract.
   @Post(':id/like')
-  async like(@Headers('authorization') header: string, @Param('id') postId: string, @Body() body: { reaction?: unknown } | undefined) {
+  async like(@Headers('authorization') header: string, @Param('id') postId: string, @Body() body: { reaction?: unknown; desiredReaction?: unknown } | undefined) {
     const customerId = await this.actor(header), now = new Date();
     const reaction = read(() => classifiedReaction(body?.reaction));
+    const explicit = body?.desiredReaction !== undefined;
+    const desired = explicit && body.desiredReaction !== null ? read(() => classifiedReaction(body.desiredReaction)) : null;
     return this.db.$transaction(async tx => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'classified-like:' + postId + ':' + customerId}))`;
       const post = await this.visiblePost(tx, postId, customerId, now);
       const current = await tx.classifiedLike.findUnique({ where: { postId_customerId: { postId, customerId } }, select: { reaction: true } });
-      if (current?.reaction === reaction) await tx.classifiedLike.deleteMany({ where: { postId, customerId } });
-      else await tx.classifiedLike.upsert({ where: { postId_customerId: { postId, customerId } }, create: { postId, customerId, reaction }, update: { reaction } });
+      const mine = explicit ? desired : current?.reaction === reaction ? null : reaction;
+      if (mine === null) await tx.classifiedLike.deleteMany({ where: { postId, customerId } });
+      else if (current?.reaction !== mine) await tx.classifiedLike.upsert({ where: { postId_customerId: { postId, customerId } }, create: { postId, customerId, reaction: mine }, update: { reaction: mine } });
       const rows = await tx.classifiedLike.findMany({ where: { postId }, select: { reaction: true } });
-      const mine = current?.reaction === reaction ? null : reaction;
       // Tell the poster once per colleague and post, so changing a reaction back and forth never floods the inbox.
-      if (mine && post.ownerId !== customerId) {
+      if (mine && !current && post.ownerId !== customerId) {
         const who = await tx.customer.findUnique({ where: { id: customerId }, select: { name: true } });
         const body = post.title.slice(0, 50), lead = `${who?.name ?? 'Một đồng nghiệp'} thả cảm xúc`;
-        const seen = await tx.customerNotification.findFirst({ where: { customerId: post.ownerId, kind: 'classified_reaction', body, title: { startsWith: lead } }, select: { id: true } });
-        if (!seen) {
-          await tx.customerNotification.create({ data: { customerId: post.ownerId, kind: 'classified_reaction', title: `${lead} cho tin của bạn`, body, href: `/rao-vat?post=${postId}` } });
-          await publishCustomerInbox(tx, [post.ownerId]);
-        }
+        // Names and titles are display text and may collide or change. The stored ID is the deduplication identity.
+        const id = 'cr-' + digest(JSON.stringify(['classified-reaction-v1', postId, customerId])).slice(0, 60);
+        const created = await tx.customerNotification.createMany({ data: {
+          id, customerId: post.ownerId, kind: 'classified_reaction', title: `${lead} cho tin của bạn`, body, href: `/rao-vat?post=${postId}`,
+        }, skipDuplicates: true });
+        if (created.count) await publishCustomerInbox(tx, [post.ownerId]);
       }
       return { liked: mine !== null, reaction: mine, likeCount: rows.length, reactions: classifiedReactionCounts(rows) };
     });
@@ -407,18 +410,22 @@ export class ClassifiedsController {
     });
   }
 
-  // Like on a comment is a toggle too; only comments of a post the caller can currently see accept it.
+  // Keep legacy toggle requests; explicit desiredLiked requests can be repeated safely.
   @Post(':id/comments/:commentId/like')
-  async likeComment(@Headers('authorization') header: string, @Param('id') postId: string, @Param('commentId') commentId: string) {
+  async likeComment(@Headers('authorization') header: string, @Param('id') postId: string, @Param('commentId') commentId: string, @Body() body?: { desiredLiked?: unknown }) {
     const customerId = await this.actor(header), now = new Date();
+    if (body?.desiredLiked !== undefined && typeof body.desiredLiked !== 'boolean') throw new BadRequestException('Invalid desiredLiked');
     return this.db.$transaction(async tx => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'classified-comment-like:' + commentId + ':' + customerId}))`;
       await this.visiblePost(tx, postId, customerId, now);
       const comment = await tx.classifiedComment.findFirst({ where: { id: commentId, postId, deletedAt: null }, select: { id: true } });
       if (!comment) throw new NotFoundException('Comment not found');
-      const removed = await tx.classifiedCommentLike.deleteMany({ where: { commentId, customerId } });
-      if (!removed.count) await tx.classifiedCommentLike.createMany({ data: { commentId, customerId }, skipDuplicates: true });
+      const current = await tx.classifiedCommentLike.findUnique({ where: { commentId_customerId: { commentId, customerId } }, select: { commentId: true } });
+      const liked = typeof body?.desiredLiked === 'boolean' ? body.desiredLiked : !current;
+      if (liked && !current) await tx.classifiedCommentLike.createMany({ data: { commentId, customerId }, skipDuplicates: true });
+      else if (!liked && current) await tx.classifiedCommentLike.deleteMany({ where: { commentId, customerId } });
       const likeCount = await tx.classifiedCommentLike.count({ where: { commentId } });
-      return { liked: !removed.count, likeCount };
+      return { liked, likeCount };
     });
   }
 
