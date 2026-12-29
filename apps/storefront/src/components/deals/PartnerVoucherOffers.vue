@@ -8,7 +8,7 @@ import {availablePartnerVouchers,dealsState,loadPartnerVouchers,savePartnerVouch
 import {connected,sessionRevision} from '../../services/customer';
 import {actions} from '../../runtime/storefront';
 import {formatMoney} from '../../utils/formatMoney';
-const props=defineProps<{storeId?:string}>();
+const props=defineProps<{storeId?:string;hideLoadError?:boolean}>();
 const router=useRouter(),route=useRoute();
 const v1=__STOREFRONT_DESIGN__==='v1', action=useVoucherCardAction();
 const offers=computed(()=>availablePartnerVouchers(props.storeId));
@@ -37,7 +37,7 @@ onMounted(()=>{if(!dealsState.partnerOffers.length)void loadPartnerVouchers();})
       <h3 tabindex="-1"><Store :size="19" aria-hidden="true"/> {{storeId?'Voucher của gian hàng':'Voucher gian hàng liên kết'}} <span v-if="offers.length" class="voucher-shelf-count">{{offers.length}} mã</span></h3>
       <RouterLink v-if="connected&&offers.some(p=>p.saved)" to="/account?tab=vouchers" class="purchase-text-link">Kho mã của tôi</RouterLink>
     </div>
-    <p v-if="dealsState.partnerError" role="status" class="purchase-note">{{dealsState.partnerError}} <button type="button" class="purchase-text-link" @click="loadPartnerVouchers(true)">Thử lại</button></p>
+    <p v-if="dealsState.partnerError&&!hideLoadError" role="status" class="purchase-note">{{dealsState.partnerError}} <button type="button" class="purchase-text-link" @click="loadPartnerVouchers(true)">Thử lại</button></p>
     <div v-if="offers.length" class="voucher-strip" role="region" :tabindex="offers.length>1?0:undefined" aria-label="Danh sách voucher gian hàng liên kết">
       <VoucherCard v-for="offer in offers" :key="offer.id" :v="item(offer)" :is-saved="!!offer.saved"
         :busy="dealsState.walletBusy||dealsState.partnerLoading||(v1&&(!!action.active.value||!!action.checking.value))"

@@ -105,7 +105,12 @@ const categoryGate=createRequestGate(async()=>{
   return rows;
 },60_000);
 const comboGate=createRequestGate(()=>request<ComboDefinition[]>('/combos'),5_000);
-const partnerStoreGate=createRequestGate(()=>request<PartnerStorePublic[]>('/partner-stores','GET',undefined,AbortSignal.timeout(8000)),5_000);
+const partnerStoreGate=createRequestGate(async()=>{
+  const rows=await request<PartnerStorePublic[]>('/partner-stores','GET',undefined,AbortSignal.timeout(8000));
+  if(!Array.isArray(rows)||rows.some(row=>!row||typeof row.id!=='string'||typeof row.name!=='string'||
+    typeof row.isOpenNow!=='boolean'||!Array.isArray(row.previewProducts)))throw new Error('Invalid partner store catalog');
+  return rows;
+},5_000);
 let productTask:Promise<void>|undefined, categoryTask:Promise<void>|undefined, comboTask:Promise<void>|undefined, partnerStoreTask:Promise<void>|undefined;
 export function loadProducts():Promise<void> { return loadProductSnapshot(false); }
 export function refreshProducts():Promise<void> { return loadProductSnapshot(true); }
@@ -148,7 +153,7 @@ export function loadPartnerStores(force = false):Promise<void> {
   partnerStoresLoading.value=true;
   partnerStoresError.value=null;
   partnerStoreTask=partnerStoreGate.get(force).then(data=>{
-    partnerStores.splice(0,partnerStores.length,...(data||[]));
+    partnerStores.splice(0,partnerStores.length,...data);
     hasPartnerStoresSnapshot.value=true;
   }).catch(e=>{
     partnerStoresError.value=e instanceof Error?e.message:String(e);

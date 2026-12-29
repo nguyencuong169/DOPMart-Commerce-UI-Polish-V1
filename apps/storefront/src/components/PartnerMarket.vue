@@ -6,7 +6,7 @@ import { ArrowRight, Check, Clock3, Plus, Search, Store, UserRound, SlidersHoriz
 import { RouterLink, useRoute } from 'vue-router';
 import { readStageMarketShop, stageMarketLink } from '../utils/stageSellerDiscovery';
 import PartnerVoucherOffers from './deals/PartnerVoucherOffers.vue';
-import {loadPartnerVouchers} from '../stores/deals';
+import {dealsState, loadPartnerVouchers} from '../stores/deals';
 import DopSelect from './common/DopSelect.vue';
 import ProductArtworkImage from './common/ProductArtworkImage.vue';
 import ProductCard from './ProductCard.vue';
@@ -18,7 +18,7 @@ import type { PartnerStorePublic, Product, ProductUnit } from '../types';
 import { formatMoney } from '../utils/formatMoney';
 import { normalizeSearch } from '../utils/smartSearch';
 import { homeUnitDetailLink } from '../utils/homeSaleUnit';
-import { sameStageOffer, stageArtwork, stageAvailable, stageBasketLine, stageBasketState, stageUnit } from '../utils/stageSalePresentation';
+import { sameStageOffer, stageArtwork, stageAvailable, stageBasketLine, stageBasketState, stageOfferId, stageUnit } from '../utils/stageSalePresentation';
 
 defineProps<{ stage?: boolean }>();
 let active = false;
@@ -26,18 +26,39 @@ let refreshTimer: number | undefined;
 function refreshVisibleMarket() {
   if (!document.hidden) {void loadPartnerStores();if(__STOREFRONT_DESIGN__==='v1')void loadPartnerVouchers();}
 }
+let resumeTask: Promise<void> | undefined;
+let resumeAgain = false;
+function resumeVisibleMarket() {
+  if (__STOREFRONT_DESIGN__ !== 'v1') return refreshVisibleMarket();
+  if (document.hidden) return;
+  if (resumeTask) { resumeAgain = true; return; }
+  // A return/reconnect must not reuse a five-second-old booth snapshot.
+  // If a read was already running, follow it with a fresh snapshot.
+  const pending = partnerStoresLoading.value;
+  resumeTask = loadPartnerStores(true).then(async () => {
+    if (pending && active && !document.hidden) await loadPartnerStores(true);
+  }).finally(() => {
+    resumeTask = undefined;
+    const again = resumeAgain;
+    resumeAgain = false;
+    if (again && active && !document.hidden) resumeVisibleMarket();
+  });
+  void loadPartnerVouchers(true);
+}
 onMounted(() => {
   active = true;
-  refreshVisibleMarket();
-  document.addEventListener('visibilitychange', refreshVisibleMarket);
-  window.addEventListener('online', refreshVisibleMarket);
+  resumeVisibleMarket();
+  document.addEventListener('visibilitychange', resumeVisibleMarket);
+  window.addEventListener('online', resumeVisibleMarket);
+  if (__STOREFRONT_DESIGN__ === 'v1') window.addEventListener('focus', resumeVisibleMarket);
   refreshTimer = window.setInterval(refreshVisibleMarket, 25_000);
 });
 onUnmounted(() => {
   active = false;
   window.clearInterval(refreshTimer);
-  document.removeEventListener('visibilitychange', refreshVisibleMarket);
-  window.removeEventListener('online', refreshVisibleMarket);
+  document.removeEventListener('visibilitychange', resumeVisibleMarket);
+  window.removeEventListener('online', resumeVisibleMarket);
+  window.removeEventListener('focus', resumeVisibleMarket);
 });
 const boothFilter = ref<'all' | 'open' | 'closed'>('all');
 const shopQuery = ref('');
@@ -112,7 +133,7 @@ function dishUnavailable(store: PartnerStorePublic, product: Product, unit?: Pro
   const offer = selectedOffer(product, unit);
   if (!store.isOpenNow) return store.availability === 'outside_hours' ? 'Ngoài giờ' : 'Tạm nghỉ';
   if (partnerStoresError.value) return 'Chưa xác nhận';
-  if (!stageUnit(offer)?.id) return 'Chưa có quy cách';
+  if (stageOfferId(offer, v1) === undefined) return 'Chưa có quy cách';
   if (!stageAvailable(offer)) return 'Hết hàng';
   if (groupBlocked.value) return 'Giỏ nhóm đã khóa';
   if (stageBasketState(product,basketLines.value,unit).atLimit) return 'Đã đủ';
@@ -121,7 +142,7 @@ function dishUnavailable(store: PartnerStorePublic, product: Product, unit?: Pro
 
 async function decrementDish(product: Product, unit?: ProductUnit) {
   if (addingSku.value || groupBlocked.value) return;
-  const line = stageBasketLine(product,basketLines.value,unit);
+  const line = stageBasketLine(product,basketLines.value,unit,v1);
   if (!line) return;
   // Closing a booth blocks increases, not removal of an existing exact unit.
   addingSku.value = product.id;
@@ -151,7 +172,7 @@ async function quickAddDish(store: PartnerStorePublic, product: Product, unit?: 
     }
     const freshDish = freshStore.previewProducts.find(dish => dish.id === product.id);
     const freshUnit = unit ? freshDish?.units?.find(u=>u.id===unit.id) : undefined;
-    if (!freshDish || (unit && !freshUnit) || !sameStageOffer(offer, selectedOffer(freshDish, freshUnit))) {
+    if (!freshDish || (unit && !freshUnit) || !sameStageOffer(offer, selectedOffer(freshDish, freshUnit), v1)) {
       report('Món, giá hoặc quy cách vừa thay đổi. Xem lại kệ trước khi thêm.');
       return false;
     }
@@ -164,7 +185,7 @@ async function quickAddDish(store: PartnerStorePublic, product: Product, unit?: 
     const catalogHasOffer = () => {
       const current = products.find(dish => dish.id === freshDish.id);
       const currentUnit = unit ? current?.units?.find(u=>u.id===unit.id) : undefined;
-      return current && (!unit || currentUnit) && sameStageOffer(selectedOffer(freshDish, freshUnit), selectedOffer(current, currentUnit)) && stageAvailable(selectedOffer(current, currentUnit));
+      return current && (!unit || currentUnit) && sameStageOffer(selectedOffer(freshDish, freshUnit), selectedOffer(current, currentUnit), v1) && stageAvailable(selectedOffer(current, currentUnit));
     };
     if (!catalogHasOffer()) await refreshProducts();
     if (!active) return false;
@@ -176,7 +197,8 @@ async function quickAddDish(store: PartnerStorePublic, product: Product, unit?: 
       report('Chưa đồng bộ được giá hoặc tồn kho của món. Vui lòng thử lại.');
       return false;
     }
-    return await add(freshDish.id, 1, stageUnit(selectedOffer(freshDish, freshUnit))!.id, destination);
+    const unitId = stageOfferId(selectedOffer(freshDish, freshUnit), v1);
+    return unitId === undefined ? false : await add(freshDish.id, 1, unitId, destination);
   } finally {
     addingSku.value = null;
   }
@@ -243,6 +265,9 @@ async function quickAddDish(store: PartnerStorePublic, product: Product, unit?: 
           Chưa xác nhận được tình trạng của quầy. Bạn vẫn có thể xem thực đơn. <button type="button" :class="v1 ? 'purchase-text-link' : undefined" @click="loadPartnerStores(true)">Thử lại</button>
         </p>
 
+        <p v-if="v1 && dealsState.partnerError && filteredBooths.some(st => st.voucherEligible !== false)" class="purchase-note" role="status">
+          {{ dealsState.partnerError }} <button type="button" class="purchase-text-link" @click="loadPartnerVouchers(true)">Thử lại</button>
+        </p>
         <div v-if="partnerStoresLoading && !hasPartnerStoresSnapshot" class="v2-office-box v2-office-shop-empty" :data-feedback="v1 ? 'info' : undefined" role="status">
           <Store :size="30" :stroke-width="1.5" aria-hidden="true" />
           <p>Đang tải danh sách gian hàng liên kết…</p>
@@ -296,7 +321,7 @@ async function quickAddDish(store: PartnerStorePublic, product: Product, unit?: 
               <p v-if="!st.isOpenNow" class="pm1-note" role="status">
                 {{ st.availability === 'outside_hours' ? `Nhận đơn trong khung giờ ${st.dailyHours} (giờ Việt Nam). Bạn vẫn xem trước được kệ.` : 'Gian hàng đang tạm nghỉ nhận đơn mới.' }}
               </p>
-              <PartnerVoucherOffers v-if="st.voucherEligible!==false" :store-id="st.id" />
+              <PartnerVoucherOffers v-if="st.voucherEligible!==false" :store-id="st.id" hide-load-error />
               <template v-for="limit in [3, 4, 5]" :key="limit">
                 <p v-if="st.previewProducts.length && Math.min(limit, st.previewProducts.length) < st.activeProductCount"
                   class="market-preview-label pm1-preview-count" :data-preview-limit="limit">Xem trước {{ Math.min(limit, st.previewProducts.length) }} / {{ st.activeProductCount }} món</p>

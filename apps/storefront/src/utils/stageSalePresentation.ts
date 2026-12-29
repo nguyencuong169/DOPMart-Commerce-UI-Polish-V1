@@ -12,11 +12,21 @@ export function stageUnit(product: Product): ProductUnit | undefined {
   }
   return smallest;
 }
+// Only an explicitly empty unit list proves a legacy base offer. An invalid
+// or missing unit snapshot (or an unknown explicit pack) is not a base offer.
+export function stageOfferId(product: Product, allowBase = false): string | undefined {
+  const unit = stageUnit(product);
+  if (unit?.id) return unit.id;
+  if (allowBase && Array.isArray(product.units) && product.units.length === 0) return '';
+}
 // Guard the offered pack and price after a fresh read; availability is checked separately.
-export function sameStageOffer(shown: Product, fresh: Product) {
+export function sameStageOffer(shown: Product, fresh: Product, allowBase = false) {
+  if (shown.id !== fresh.id || shown.partnerStoreId !== fresh.partnerStoreId) return false;
   const a = stageUnit(shown), b = stageUnit(fresh);
-  return !!a?.id && !!b?.id && shown.id === fresh.id &&
-    shown.partnerStoreId === fresh.partnerStoreId && a.id === b.id &&
+  if (allowBase && stageOfferId(shown, true) === '' && stageOfferId(fresh, true) === '') {
+    return shown.unit === fresh.unit && shown.price === fresh.price;
+  }
+  return !!a?.id && !!b?.id && a.id === b.id &&
     a.name === b.name && a.multiplier === b.multiplier && a.price === b.price;
 }
 export function stageStock(product: Product) {
@@ -36,7 +46,11 @@ function lineUnit(product: Product, line: CartItem) {
     (!line.unitId ? product.units?.find(unit => unit.isDefault) ?? product.units?.[0] : undefined);
 }
 /** Retrieve only the showcased sale unit, never another pack of the same SKU. */
-export function stageBasketLine(product: Product, lines: readonly CartItem[], unit = stageUnit(product)) {
+export function stageBasketLine(product: Product, lines: readonly CartItem[], unit = stageUnit(product), allowBase = false) {
+  if (allowBase && !unit && stageOfferId(product, true) === '') {
+    return lines.find(line => line.qty > 0 && lineMatches(product, line) &&
+      !line.unitId && (line.unitMultiplier ?? 1) === 1);
+  }
   if (!unit?.id) return undefined;
   return lines.find(line => line.qty > 0 && lineMatches(product, line) &&
     (line.unitId || lineUnit(product, line)?.id) === unit.id);

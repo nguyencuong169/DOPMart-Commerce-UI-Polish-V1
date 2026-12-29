@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Product, ProductUnit, CartItem } from '../src/types';
-import { stageBasketLine, stageBasketState as sharedStageBasketState } from '../src/utils/stageSalePresentation';
+import { sameStageOffer, stageBasketLine, stageBasketState as sharedStageBasketState } from '../src/utils/stageSalePresentation';
 import { stageAvailable, stageArtwork, stageBasketState, stageComboProductIds, stageComboShelf, stageUnit, pickMoodProduct, stageWord, offerAvailable } from '../src/design-v2/stageMerchandising';
 
 const unit = (id: string, multiplier: number, extra: Partial<ProductUnit> = {}): ProductUnit => ({
@@ -26,6 +26,23 @@ describe('shared linked-store showcased unit', () => {
     expect(stageBasketLine(p,[bulk,other])).toBeUndefined();
     expect(stageBasketLine(p,[{...single,qty:0}])).toBeUndefined();
     expect(stageBasketLine(p,[line({id:'sku',productId:undefined,unitId:undefined})])).toBeUndefined();
+  });
+  it('allows a genuine unitless V1 offer without converting a stale explicit pack', () => {
+    const base=product('sku',{units:[],price:12000,unit:'Lon',partnerStoreId:'shop'});
+    const same={...base};
+    expect(sameStageOffer(base,same,true)).toBe(true);
+    expect(sameStageOffer(base,same)).toBe(false);
+    expect(sameStageOffer(base,{...same,price:13000},true)).toBe(false);
+    expect(sameStageOffer(base,{...same,unit:'Lốc'},true)).toBe(false);
+    expect(sameStageOffer(base,{...same,partnerStoreId:'other'},true)).toBe(false);
+    expect(sameStageOffer(base,{...same,units:[unit('new',1)]},true)).toBe(false);
+    expect(sameStageOffer(base,{...same,units:undefined},true)).toBe(false);
+    expect(sameStageOffer(base,{...same,units:[unit('',1)]},true)).toBe(false);
+    const legacy=line({id:'sku',unitId:'',unitMultiplier:1});
+    const stale=line({id:'sku:old',unitId:'old'});
+    expect(stageBasketLine(base,[stale,legacy],undefined,true)).toBe(legacy);
+    expect(stageBasketLine(base,[stale],undefined,true)).toBeUndefined();
+    expect(stageBasketLine(base,[legacy])).toBeUndefined();
   });
   it('resolves a legacy line only when the default pack is the showcased unit', () => {
     const p = product('sku',{units:[unit('single',1,{isDefault:true}),unit('bulk',6)]});
