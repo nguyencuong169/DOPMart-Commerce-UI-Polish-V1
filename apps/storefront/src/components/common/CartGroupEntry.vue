@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import DopAsyncButton from "./DopAsyncButton.vue";
+import DopFormField from "./DopFormField.vue";
 import { nextTick, ref, watch } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
 import { ArrowRight, Link, UsersRound } from '@lucide/vue';
@@ -92,7 +93,12 @@ function joinGroup() {
       </div>
     </div>
       <div class="cart-group-controls" :class="{'cart-group-controls--named':isV1}">
-        <div class="cart-group-name">
+        <DopFormField v-if="isV1" class="cart-group-name" id="cart-group-name" label="Tên nhóm / dự án"
+          :error="nameError" error-id="cart-group-name-error" :state="busy?'pending':pendingCreate?'disabled':'idle'" v-slot="{attrs}">
+          <input v-bind="attrs" ref="nameInput" v-model="groupName" type="text" class="checkout-input" required :maxlength="GROUP_NAME_MAX_LENGTH" placeholder="Ví dụ: Team Marketing" :disabled="busy||pendingCreate"
+            @input="nameError && (nameError = groupNameIssue(groupName))" @keydown.enter.prevent="createGroup" />
+        </DopFormField>
+        <div v-else class="cart-group-name">
           <label for="cart-group-name">Tên nhóm / dự án</label>
           <input id="cart-group-name" ref="nameInput" v-model="groupName" type="text" class="checkout-input" required :maxlength="GROUP_NAME_MAX_LENGTH" placeholder="Ví dụ: Team Marketing" :disabled="busy||pendingCreate"
             :aria-invalid="nameError ? 'true' : undefined" :aria-describedby="nameError ? 'cart-group-name-error' : undefined" @input="nameError && (nameError = groupNameIssue(groupName))" @keydown.enter.prevent="createGroup" />
@@ -105,7 +111,7 @@ function joinGroup() {
         <button v-else type="button" class="purchase-btn purchase-btn-outline cart-group-cta" :class="{ 'cart-group-cta--hub': groupHub }" :disabled="busy" @click="createGroup">
           {{ busy ? 'Đang tạo nhóm…' : 'Tạo nhóm' }}
         </button>
-        <p v-if="nameError" id="cart-group-name-error" class="cart-group-name-error" role="alert">{{ nameError }}</p>
+        <p v-if="!isV1 && nameError" id="cart-group-name-error" class="cart-group-name-error" role="alert">{{ nameError }}</p>
       </div>
       <div class="cart-group-links">
         <button ref="inviteToggle" type="button" class="purchase-text-link" :aria-expanded="inviteOpen"
@@ -114,11 +120,17 @@ function joinGroup() {
       </div>
       <p v-if="pendingCreate" role="status" class="cart-group-pending">Chưa xác nhận nhóm trước. Bấm {{isV1 ? 'Kiểm tra nhóm' : 'Tạo nhóm'}} để kiểm tra lại.</p>
       <form id="cart-group-invite" v-show="inviteOpen" class="cart-group-invite" @submit.prevent="joinGroup" @keydown.esc.prevent="toggleInvite">
+        <DopFormField v-if="isV1" id="cart-group-code" label="Mã mời hoặc link nhóm" :error="inviteError" error-id="cart-group-invite-error" v-slot="{attrs}">
+          <input v-bind="attrs" ref="inviteInput" v-model="inviteValue" type="text" class="checkout-input"
+            autocomplete="off" placeholder="Nhập mã hoặc dán link" @input="inviteError = ''" />
+        </DopFormField>
+        <template v-else>
         <label for="cart-group-code">Mã mời hoặc link nhóm</label>
         <input id="cart-group-code" ref="inviteInput" v-model="inviteValue" type="text" class="checkout-input"
           autocomplete="off" placeholder="Nhập mã hoặc dán link" :aria-invalid="inviteError ? 'true' : undefined"
           :aria-describedby="inviteError ? 'cart-group-invite-error' : undefined" @input="inviteError = ''" />
         <div v-if="inviteError" id="cart-group-invite-error" role="alert">{{ inviteError }}</div>
+        </template>
         <button type="submit" class="purchase-btn purchase-btn-outline">Vào nhóm</button>
       </form>
   </section>
@@ -135,9 +147,9 @@ function joinGroup() {
 .cart-group-name { display:grid; gap:4px; min-width:0; font-size:var(--commerce-caption-size); font-weight:700; }
 .cart-group-name input { width:100%; min-width:0; min-height:44px; }
 .cart-group-name-error { grid-column:1/-1; color:var(--commerce-action); font-size:var(--commerce-caption-size); margin:0; }
-.cart-group-controls--named > :not(.cart-group-name,.cart-group-name-error) { align-self:end; }
+.cart-group-controls--named > :not(.cart-group-name,.cart-group-name-error) { align-self:start; margin-block-start:calc(var(--commerce-caption-size) * 1.5 + 5px); }
 .cart-group-controls :deep(.dop-select-trigger) { min-height:44px; height:44px; }
-.cart-group-entry .cart-group-controls .cart-group-cta { margin:0; min-height:44px; white-space:nowrap; padding-inline:12px; background:var(--commerce-paper); color:var(--commerce-action); border-color:var(--commerce-action); }
+.cart-group-entry .cart-group-controls .cart-group-cta { margin-inline:0; min-height:44px; white-space:nowrap; padding-inline:12px; background:var(--commerce-paper); color:var(--commerce-action); border-color:var(--commerce-action); }
 .cart-group-entry .cart-group-controls .cart-group-cta:hover:not(:disabled) { background:var(--commerce-action-soft); }
 .cart-group-entry .cart-group-controls .cart-group-cta--hub:not(:disabled) {
   background:var(--commerce-action); color:var(--commerce-paper);
@@ -171,5 +183,6 @@ function joinGroup() {
 @media (max-width:999px) {
   .cart-group-controls--named { grid-template-columns:minmax(0,1fr) auto; }
   .cart-group-name { grid-column:1/-1; }
+  .cart-group-controls--named > :not(.cart-group-name,.cart-group-name-error) { margin-block-start:0; }
 }
 </style>

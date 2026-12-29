@@ -4,6 +4,7 @@ import { computed } from 'vue';
 const props = withDefaults(defineProps<{
   id: string;
   label: string;
+  required?: boolean;
   error?: string;
   hint?: string;
   hintId?: string;
@@ -31,7 +32,7 @@ const controlAttrs = computed(() => ({
 
 <template>
   <div class="dop-field" :data-state="error ? 'invalid' : state" :aria-busy="state === 'pending' || undefined">
-    <label :for="id" class="dop-field-label" :class="labelClass">{{ label }}</label>
+    <label :for="id" class="dop-field-label" :class="labelClass"><span><span>{{ label }}</span><span v-if="required" aria-hidden="true" class="dop-field-required"> *</span></span></label>
     <div class="dop-field-control" :class="[controlClass, { 'is-error': !!error }]">
       <slot name="prefix" />
       <slot :attrs="controlAttrs" />

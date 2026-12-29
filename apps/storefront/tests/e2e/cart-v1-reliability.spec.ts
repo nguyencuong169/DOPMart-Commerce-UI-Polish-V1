@@ -452,3 +452,27 @@ test('V1 resumes during a slow cart read and gets the newer quantity from anothe
  await expect(qty).toHaveText('7');
  expect(state.writes).toHaveLength(0);
 });
+
+test('V1 cart remove shows pending on the exact row, locks input and sends once',async({page})=>{
+  await setup(page);
+  await page.setViewportSize({width:390,height:844});
+  let release=()=>{};const gate=new Promise<void>(r=>release=r);let writes=0;
+  await page.route('**/api/commerce/cart/**',async route=>{
+    if(route.request().method()==='PUT'&&route.request().postDataJSON()?.quantity===0){writes++;await gate;}
+    await route.fallback();
+  });
+  await page.goto('/cart?ui=v1');
+  const remove=page.locator('.cart25-row .cart25-trash');
+  await expect(remove).toBeEnabled();
+  try{
+    await remove.click();
+    await expect.poll(()=>writes).toBe(1);
+    await expect(remove).toHaveAttribute('aria-busy','true');
+    await expect(remove).toBeDisabled();
+    await expect(page.getByRole('button',{name:'Xóa đã chọn'})).toBeDisabled();
+    await expect(page.getByRole('button',{name:'Xóa đã chọn'}).locator('svg')).toBeVisible();
+    await remove.evaluate((e:HTMLButtonElement)=>e.click());
+    expect(writes).toBe(1);
+  }finally{release();}
+  await expect(page.getByRole('button',{name:'Hoàn tác'})).toBeVisible();
+});

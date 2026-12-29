@@ -290,3 +290,36 @@ for (const { version, origin } of targets) test.describe(version.toUpperCase(), 
     await expect(page.getByRole('heading', { name: 'Hồ sơ gian hàng' })).toBeVisible();
   });
 });
+
+test('V1 seller import preview/commit keep the exact waiting CTA and block duplicate requests',async({page})=>{
+ await page.setViewportSize({width:1440,height:900});
+ const writes=await sellerFixture(page);
+ let releasePreview=()=>{},releaseCommit=()=>{};
+ const previewGate=new Promise<void>(r=>releasePreview=r),commitGate=new Promise<void>(r=>releaseCommit=r);
+ let previews=0,commits=0;
+ await page.route('**/api/seller/products/import/preview',async route=>{
+  previews++;await previewGate;return route.fulfill({json:{reviewToken:'qa-review',rows:[{row:1,productId:'',action:'create',fields:{name:'Bánh thử',category:'drinks',unit:'Gói',price:12000,oldPrice:null}}]}});
+ });
+ await page.route('**/api/seller/products/import/commit',async route=>{commits++;await commitGate;return route.fallback();});
+ await page.goto((process.env.DOP_SELLER_V1_ORIGIN??'')+'/my-store?ui=v1');
+ await page.locator('.seller-workspace-tabs').getByRole('button',{name:'Sản phẩm'}).click();
+ const importTrigger=page.getByRole('button',{name:'Nhập nhanh',exact:true});
+ await importTrigger.click();
+ const paste=page.locator('#seller-import-paste');
+ await paste.fill('Mã hệ thống (để trống khi tạo mới)\tTên sản phẩm\tDanh mục\tĐơn vị\tGiá bán (VND)\tGiá gốc (VND)\tThương hiệu\tMô tả\n\tBánh thử\tĐồ uống\tGói\t12000\t\t\t');
+ try{
+  await page.getByRole('button',{name:'Xem trước',exact:true}).click();await expect.poll(()=>previews).toBe(1);
+  const waiting=page.getByRole('button',{name:'Đang kiểm tra…',exact:true});
+  await expect(waiting).toHaveAttribute('aria-busy','true');await expect(waiting).toBeDisabled();
+  await waiting.evaluate(el=>(el as HTMLButtonElement).click());expect(previews).toBe(1);
+ }finally{releasePreview();}
+ const commit=page.getByRole('button',{name:'Xác nhận lưu nháp',exact:true});
+ try{
+  await commit.click();await expect.poll(()=>commits).toBe(1);
+  const waiting=page.getByRole('button',{name:'Đang lưu…',exact:true});
+  await expect(waiting).toHaveAttribute('aria-busy','true');await expect(waiting).toBeDisabled();
+  await waiting.evaluate(el=>(el as HTMLButtonElement).click());expect(commits).toBe(1);
+ }finally{releaseCommit();}
+ await expect(page.getByText('Đã lưu sản phẩm nháp.',{exact:true})).toBeVisible();
+ expect(writes.filter(row=>row.path==='/api/seller/products/import/commit')).toHaveLength(1);
+});

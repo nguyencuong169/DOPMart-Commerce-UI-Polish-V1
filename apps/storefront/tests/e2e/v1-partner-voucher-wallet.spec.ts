@@ -7,7 +7,7 @@ const products=[
 ];
 const offers=stores.map((s,i)=>({id:'voucher-'+i,code,kind:'fixed',value:i?3000:2000,minimum:0,accountLimit:1,startsAt:null,endsAt:null as string|null,status:'available',partnerStoreId:s.id,issuerName:s.name,storeOpen:true,saved:false,ownUses:0}));
 async function fixture(page:Page,dopSaved=false){
- const state={expired:false,full:false,walletOffline:false,holdSave:null as Promise<void>|null};
+ const state={expired:false,full:false,walletOffline:false,groupOpen:false,holdSave:null as Promise<void>|null};
  const rows=offers.map(p=>({...p}));
  const quotes:any[]=[],submitted:any[]=[];
  const cart=products.slice(0,2).map(p=>({productId:p.id,quantity:1,unitId:(p as any).units?.[0]?.id,unitName:p.unit,unitPrice:p.price,availableUnitStock:20,product:p}));
@@ -38,9 +38,9 @@ async function fixture(page:Page,dopSaved=false){
   if(['/api/commerce/group-orders/invite/qa-group','/api/commerce/group-orders/fixture-group'].includes(path)){
    const items=cart.map((line,i)=>({...line,id:'line-'+i}));
    const owner={id:'qa-customer',name:'QA Buyer'};
-   json={id:'fixture-group',inviteCode:'qa-group',name:'Nhóm QA',status:'LOCKED',ownerId:owner.id,owner,
+   json={id:'fixture-group',inviteCode:'qa-group',name:'Nhóm QA',status:state.groupOpen?'OPEN':'LOCKED',ownerId:owner.id,owner,
     createdAt:new Date().toISOString(),expiresAt:new Date(Date.now()+1200000).toISOString(),revision:1,isOwner:true,isMember:true,checkoutInProgress:false,
-    members:[{id:'member',customerId:owner.id,customer:owner,isMe:true,readyAt:new Date().toISOString(),items}],items,itemCount:2,total:70000};
+    members:[{id:'member',customerId:owner.id,customer:owner,isMe:true,readyAt:state.groupOpen?null:new Date().toISOString(),items}],items,itemCount:2,total:70000};
   }
   if(path==='/api/commerce/group-orders/fixture-group/checkout'||path==='/api/commerce/checkout'){
    submitted.push(r.request().postDataJSON());
@@ -400,4 +400,172 @@ test('V1 DOP voucher keeps semantic green and gold even with reduced-motion hove
  // Hover styling may darken the gold token slightly, but may never become inherited white.
  const rgb=await button.evaluate(el=>getComputedStyle(el).backgroundColor.match(/\d+/g)?.map(Number));
  expect(rgb?.[0]).toBeGreaterThan(200);expect(rgb?.[1]).toBeGreaterThan(140);expect(rgb?.[2]).toBeLessThan(100);
+});
+
+test('V1 wallet uses the same selected-cart eligibility as the offers shelf',async({page})=>{
+ const {rows,submitted}=await fixture(page);rows[0].saved=true;
+ await page.goto('/cart?ui=v1');
+ const selected=page.getByRole('checkbox',{name:'Chọn Món Gian hàng A',exact:true});
+ await expect(selected).toBeChecked();await selected.uncheck();await expect(selected).not.toBeChecked();
+ if(page.viewportSize()!.width<768){
+  // The mobile purchase rail replaces the dock on /cart. Navigate
+  // through the live home link, not a full reload which refreshes selection.
+  await page.getByRole('link',{name:'DOP Mart — Trang chủ',exact:true}).click();
+  await page.getByRole('button',{name:'Menu tài khoản'}).click();
+ }else{
+  await page.locator('#hdr-account-btn').click();
+  await page.locator('#storefront-account-links').getByRole('link',{name:'Thông tin cá nhân'}).click();
+ }
+ await page.getByRole('navigation',{name:'Điều hướng tài khoản'}).getByRole('link',{name:'Mã ưu đãi'}).click();
+ await page.getByRole('button',{name:'Chọn mã '+code+' · Gian hàng A',exact:true}).click();
+ await expect(page).toHaveURL(/partner-stores\?[^#]*shop=shop-a/);
+ expect(submitted).toHaveLength(0);
+});
+
+test('V1 wallet pending removal locks the exact card and reads unknown results without replay',async({page})=>{
+ const {rows,state}=await fixture(page,true);rows[0].saved=true;rows[1].saved=true;
+ await page.goto('/account?tab=vouchers&ui=v1');
+ const card=page.locator('.customer212-voucher').filter({hasText:'Gian hàng A'});
+ const next=card.getByRole('button',{name:'Chọn mã '+code+' · Gian hàng A',exact:true});
+ await expect(next).toHaveAttribute('data-phase','next');
+ const accent=await next.evaluate(el=>{const temp=document.createElement('span');temp.style.backgroundColor='var(--accent)';el.append(temp);const color=getComputedStyle(temp).backgroundColor;temp.remove();return color});
+ await expect(next).toHaveCSS('background-color',accent);
+
+ const remove=card.getByRole('button',{name:'Bỏ lưu '+code+' · Gian hàng A',exact:true});
+ const choose=card.getByRole('button',{name:'Chọn mã '+code+' · Gian hàng A',exact:true});
+ const initialWidth=(await remove.boundingBox())!.width;
+ let release!:()=>void;const gate=new Promise<void>(resolve=>{release=resolve;});let deletes=0;
+ await page.route('**/api/commerce/saved-partner-vouchers/voucher-0',async route=>{
+  if(route.request().method()!=='DELETE')return route.fallback();
+  deletes++;await gate;
+  // Write committed but response lost and wallet read-back unavailable.
+  rows[0].saved=false;state.walletOffline=true;return route.abort('failed');
+ });
+ await remove.click();
+ try{
+  await expect.poll(()=>deletes).toBe(1);
+  await expect(remove).toBeDisabled();await expect(remove).toHaveAttribute('aria-busy','true');
+  await expect(remove).toContainText('Đang bỏ lưu');
+  expect(Math.abs((await remove.boundingBox())!.width-initialWidth)).toBeLessThan(1);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
+  await expect(choose).toBeDisabled();await choose.evaluate(el=>(el as HTMLButtonElement).click());
+  expect(deletes).toBe(1);
+ }finally{release();}
+ await expect(remove).toHaveAttribute('data-phase','recovery');
+ await expect(remove).toContainText('Kiểm tra lại');await expect(choose).toBeDisabled();
+ state.walletOffline=false;await remove.click();
+ await expect(card).toHaveCount(0);expect(deletes).toBe(1);
+ await expect(page.getByRole('button',{name:'Bỏ lưu '+code+' · Gian hàng B',exact:true})).toBeEnabled();
+ await expect(page.getByRole('button',{name:'Bỏ lưu '+code,exact:true})).toBeEnabled();
+});
+
+test('V1 wallet opens the selected group and never changes a personal voucher draft',async({page})=>{
+ const {rows,state,submitted}=await fixture(page,true);rows[0].saved=true;state.groupOpen=true;
+ await page.addInitScript(()=>{
+  localStorage.setItem('dop_group_shopping_v1',JSON.stringify({code:'qa-group',mode:'group',target:'qa-group'}));
+  sessionStorage.setItem('dopmart.checkout.vouchers.v1.qa-customer',JSON.stringify({mode:'manual',code:'SAME10',gift:false}));
+ });
+ await page.goto('/account?tab=vouchers&ui=v1');
+ await expect(page.getByRole('button',{name:'Chọn mã '+code+' · Gian hàng A',exact:true})).toBeEnabled();
+ await page.getByRole('button',{name:'Chọn mã '+code+' · Gian hàng A',exact:true}).click();
+ await expect(page).toHaveURL(/\/group-order\/qa-group/);
+ const selection=await page.evaluate(()=>JSON.parse(sessionStorage.getItem('dopmart.checkout.vouchers.v1.qa-customer')||'null'));
+ expect(selection.code).toBe('SAME10');expect(selection.sellers).toBeUndefined();
+ expect(submitted).toHaveLength(0);
+});
+
+test('V1 checkout quote shows pending only on the triggering issuer and prevents competing actions',async({page})=>{
+ const {quotes}=await fixture(page,true);
+ await page.goto('/checkout?ui=v1');
+ const dopInput=page.locator('#checkout-voucher');
+ const dopButton=page.locator('.checkout25-voucher button').first();
+ const sellerInput=page.getByLabel('Voucher · Gian hàng A',{exact:true});
+ await expect(dopButton).toBeEnabled();await expect(sellerInput).toBeEnabled();
+ // Enter before clicking any partner voucher, then apply DOP's own code.
+ await dopInput.fill(code);
+ let release!:()=>void;let gate=new Promise<void>(resolve=>{release=resolve;});
+ let requests=0;let target:'dop'|'seller'='dop';
+ await page.route('**/api/commerce/quote',async route=>{
+  const body=route.request().postDataJSON();
+  if((target==='dop'&&body.code===code)||(target==='seller'&&body.sellerVoucherCodes?.['shop-a']===code)){
+   requests++;await gate;
+  }
+  await route.fallback();
+ });
+ try{
+  await dopButton.click();
+  await expect.poll(()=>requests).toBe(1);
+  await expect(dopButton).toHaveAttribute('aria-busy','true');
+  await expect(dopButton).toHaveText('Đang kiểm tra…');
+  await expect(sellerInput).toBeDisabled();
+  await expect(page.getByRole('button',{name:'Xóa mã',exact:true})).toBeDisabled();
+  await dopButton.dispatchEvent('click');
+  expect(requests).toBe(1);
+ }finally{release();}
+ await expect(page.getByText('Đã áp dụng '+code+' · giảm 1.000đ',{exact:true})).toBeVisible();
+ await expect(dopButton).toBeEnabled();
+ target='seller';requests=0;gate=new Promise<void>(resolve=>{release=resolve;});
+ await sellerInput.fill(code);
+ const sellerButton=page.locator('button.dop-async-button.market-seller-voucher-slot');
+ try{
+  await sellerButton.click();
+  await expect.poll(()=>requests).toBe(1);
+  await expect(sellerButton).toHaveAttribute('aria-busy','true');
+  await expect(sellerButton).toHaveText('Đang kiểm tra voucher gian hàng…');
+  await expect(sellerButton).toBeDisabled();
+  await expect(dopButton).toBeDisabled();
+  await expect(dopButton).toHaveText('Áp dụng');
+  await expect(dopButton).not.toHaveAttribute('aria-busy','true');
+  await expect(page.getByRole('button',{name:'Xóa mã',exact:true})).toBeDisabled();
+  await sellerButton.dispatchEvent('click');await dopButton.dispatchEvent('click');
+  expect(requests).toBe(1);
+ }finally{release();}
+ await expect(page.getByText('Đã áp dụng '+code+' · giảm 2.000đ',{exact:true})).toBeVisible();
+ await expect(dopButton).toBeEnabled();
+ expect(quotes.at(-1).code).toBe(code);
+ expect(quotes.at(-1).sellerVoucherCodes).toEqual({'shop-a':code});
+});
+
+test('V1 checkout saved partner chooser keeps its exact pending control while checking',async({page})=>{
+ const {rows}=await fixture(page);
+ rows[0].saved=true;
+ await page.goto('/checkout?ui=v1');
+ const field=page.getByLabel('Voucher · Gian hàng A',{exact:true});
+ await expect(field).toBeEnabled();
+ const group=page.locator('div.market-seller-voucher-slot');
+ await group.getByText('Chọn voucher của gian hàng (1)',{exact:true}).click();
+ const chooser=group.locator('details button').first();
+ await expect(chooser).toBeEnabled();
+ let release!:()=>void;const gate=new Promise<void>(resolve=>{release=resolve;});let requests=0;
+ await page.route('**/api/commerce/quote',async route=>{
+  if(route.request().postDataJSON().sellerVoucherCodes?.['shop-a']===code){requests++;await gate;}
+  await route.fallback();
+ });
+ try{
+  await chooser.click();
+  await expect.poll(()=>requests).toBe(1);
+  await expect(chooser).toBeDisabled();
+  await expect(chooser).toHaveAttribute('aria-busy','true');
+  await expect(chooser).toContainText('Đang kiểm tra…');
+  await expect(group.getByRole('button',{name:'Bỏ mã gian hàng này'})).toBeDisabled();
+  await expect(page.locator('.checkout25-voucher button').first()).toHaveText('Áp dụng');
+  await expect(page.locator('.checkout25-voucher button').first()).not.toHaveAttribute('aria-busy','true');
+ }finally{release();}
+ await expect(page.getByText('Đã áp dụng '+code+' · giảm 2.000đ',{exact:true})).toBeVisible();
+ expect(requests).toBe(1);
+});
+
+test('V1 checkout normalized unchanged seller code does not quote again on Enter',async({page})=>{
+ const {quotes}=await fixture(page);
+ await page.goto('/checkout?ui=v1');
+ const sellerInput=page.getByLabel('Voucher · Gian hàng A',{exact:true});
+ await expect(sellerInput).toBeEnabled();await sellerInput.fill(code);
+ await page.getByRole('button',{name:'Kiểm tra voucher gian hàng',exact:true}).click();
+ await expect(page.getByText('Đã áp dụng '+code+' · giảm 2.000đ',{exact:true})).toBeVisible();
+ await expect(sellerInput).toBeEnabled();
+ const count=quotes.length;
+ await sellerInput.fill('  '+code.toLowerCase()+'  ');
+ await sellerInput.press('Enter');
+ await expect(page.getByText('Đã áp dụng '+code+' · giảm 2.000đ',{exact:true})).toBeVisible();
+ expect(quotes).toHaveLength(count);
 });

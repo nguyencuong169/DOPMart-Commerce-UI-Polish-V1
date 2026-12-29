@@ -41,7 +41,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', pointerOutside
       <Ellipsis v-if="v1" :size="20" aria-hidden="true" />
       <span v-else aria-hidden="true">⋯</span>
     </summary>
-    <div class="seller-action-pop" @click="($event.target as Element)?.closest('button') && close(true)">
+    <div class="seller-action-pop" @click="($event.target as Element)?.closest('button') && (!v1 || !($event.target as Element)?.closest('.seller-image-picker')) && close(true)">
       <slot />
     </div>
   </details>

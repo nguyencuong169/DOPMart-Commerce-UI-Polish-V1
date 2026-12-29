@@ -270,3 +270,18 @@ test("V1 cancel request with lost response and unavailable read waits for author
   await result.getByRole('button',{name:'OK, về trang chủ'}).click();
   await expect(page).toHaveURL(/\/(?:\?ui=v1)?$/);
 });
+
+test('V1 group extension locks the exact common CTA while server response is pending',async({page})=>{
+ const state=await roomFixture(page,true,false);
+ let release=()=>{};const gate=new Promise<void>(r=>release=r);let started=0;
+ await page.route('**/api/commerce/group-orders/ready-room/extend',async route=>{started++;await gate;return route.fallback();});
+ await page.goto('/group-order/ready-fixture?ui=v1');
+ const extend=page.getByRole('button',{name:'Gia hạn 30 phút'});
+ try{
+  await extend.click();await expect.poll(()=>started).toBe(1);
+  await expect(extend).toHaveClass(/dop-async-button/);await expect(extend).toHaveAttribute('aria-busy','true');await expect(extend).toBeDisabled();
+  await expect(extend).toContainText('Đang gia hạn…');
+  await extend.evaluate(el=>(el as HTMLButtonElement).click());expect(started).toBe(1);
+ }finally{release();}
+ await expect(extend).toBeEnabled();expect(state.extensions).toBe(1);expect(state.mutationCalls).toBe(1);
+});

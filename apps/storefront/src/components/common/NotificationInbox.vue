@@ -416,13 +416,13 @@ onBeforeUnmount(() => {
               Chưa đọc<span v-if="unread" class="notification-tab-count" aria-hidden="true">{{ unread > 99 ? '99+' : unread }}</span>
             </button>
           </div>
-          <button v-if="unread" type="button" class="notification-action notification-read-all" :aria-label="v2 ? 'Đánh dấu tất cả đã đọc' : undefined" :aria-disabled="saving || undefined" :aria-busy="!v2&&receiptTarget==='*'||undefined" @click="markWithFocus($event)">
-            <LoaderCircle v-if="!v2&&receiptTarget==='*'" :size="16" aria-hidden="true"/><CheckCheck v-else :size="16" aria-hidden="true" /><span class="notification-read-all-full">{{!v2&&receiptTarget==='*'?'Đang lưu…':'Đánh dấu tất cả đã đọc'}}</span><span class="notification-read-all-short" :aria-hidden="v2 ? true : undefined">{{!v2&&receiptTarget==='*'?'Đang lưu…':'Đọc hết'}}</span>
+          <button v-if="unread" type="button" class="notification-action notification-read-all" :class="{'dop-inline-action':!v2}" :data-phase="!v2&&receiptTarget==='*'?'pending':undefined" :aria-label="v2 ? 'Đánh dấu tất cả đã đọc' : undefined" :aria-disabled="saving || undefined" :aria-busy="!v2&&receiptTarget==='*'||undefined" @click="markWithFocus($event)">
+            <LoaderCircle class="dop-action-icon" v-if="!v2&&receiptTarget==='*'" :size="16" aria-hidden="true"/><CheckCheck v-else :size="16" aria-hidden="true" /><span class="notification-read-all-full">{{!v2&&receiptTarget==='*'?'Đang lưu…':'Đánh dấu tất cả đã đọc'}}</span><span class="notification-read-all-short" :aria-hidden="v2 ? true : undefined">{{!v2&&receiptTarget==='*'?'Đang lưu…':'Đọc hết'}}</span>
           </button>
         </div>
         <div v-else-if="unread" class="notification-toolbar">
-          <button type="button" class="notification-action notification-read-all" :aria-label="v2 ? 'Đánh dấu tất cả đã đọc' : undefined" :aria-disabled="saving || undefined" :aria-busy="!v2&&receiptTarget==='*'||undefined" @click="markWithFocus($event)">
-            <LoaderCircle v-if="!v2&&receiptTarget==='*'" :size="16" aria-hidden="true"/><CheckCheck v-else :size="16" aria-hidden="true" /><span class="notification-read-all-full">{{!v2&&receiptTarget==='*'?'Đang lưu…':'Đánh dấu tất cả đã đọc'}}</span><span class="notification-read-all-short" :aria-hidden="v2 ? true : undefined">{{!v2&&receiptTarget==='*'?'Đang lưu…':'Đọc hết'}}</span>
+          <button type="button" class="notification-action notification-read-all" :class="{'dop-inline-action':!v2}" :data-phase="!v2&&receiptTarget==='*'?'pending':undefined" :aria-label="v2 ? 'Đánh dấu tất cả đã đọc' : undefined" :aria-disabled="saving || undefined" :aria-busy="!v2&&receiptTarget==='*'||undefined" @click="markWithFocus($event)">
+            <LoaderCircle class="dop-action-icon" v-if="!v2&&receiptTarget==='*'" :size="16" aria-hidden="true"/><CheckCheck v-else :size="16" aria-hidden="true" /><span class="notification-read-all-full">{{!v2&&receiptTarget==='*'?'Đang lưu…':'Đánh dấu tất cả đã đọc'}}</span><span class="notification-read-all-short" :aria-hidden="v2 ? true : undefined">{{!v2&&receiptTarget==='*'?'Đang lưu…':'Đọc hết'}}</span>
           </button>
         </div>
 
@@ -462,10 +462,10 @@ onBeforeUnmount(() => {
                 </RouterLink>
               </div>
               <button
-                v-if="!notice.readAt" type="button" class="notification-read"
+                v-if="!notice.readAt" type="button" class="notification-read" :class="{'dop-inline-action':!v2}" :data-phase="!v2&&receiptTarget===notice.id?'pending':undefined"
                 :aria-label="`Đánh dấu đã đọc: ${notice.title}`" :aria-disabled="saving || undefined" :aria-busy="!v2&&receiptTarget===notice.id||undefined"
                 @click="markWithFocus($event, notice.id)"
-              ><LoaderCircle v-if="!v2&&receiptTarget===notice.id" :size="18" aria-hidden="true"/><Check v-else :size="18" aria-hidden="true" /></button>
+              ><LoaderCircle class="dop-action-icon" v-if="!v2&&receiptTarget===notice.id" :size="18" aria-hidden="true"/><Check v-else :size="18" aria-hidden="true" /></button>
             </li>
             </template>
           </ol>

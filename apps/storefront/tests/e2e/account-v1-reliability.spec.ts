@@ -277,3 +277,29 @@ test('V1 unknown profile write checks concurrent values before an intentional ne
  await expect(page.getByText('Đã lưu thông tin cá nhân.',{exact:true})).toBeVisible();
  expect(state.profileWrites).toHaveLength(2);expect(state.profile.name).toBe('QA my draft');
 });
+
+test('V1 account common fields expose inline validation, focus first error and retain readonly email',async({page})=>{
+ const state=await fixture(page);
+ await page.goto('/account?tab=profile&ui=v1');
+ const name=page.locator('#account-prof-name'),phone=page.locator('#account-prof-phone');
+ await expect(name).toHaveValue('QA');
+ await expect(name.locator('xpath=ancestor::*[contains(@class,"dop-field")][1]')).toBeVisible();
+ await name.fill('');await phone.fill('abc');
+ await page.getByRole('button',{name:'Lưu thay đổi',exact:true}).click();
+ await expect(name).toBeFocused();await expect(name).toHaveAttribute('aria-invalid','true');
+ await expect(page.locator('#account-prof-name-err')).toHaveText('Nhập họ và tên hợp lệ.');
+ expect(state.profileWrites).toHaveLength(0);
+ await name.fill('QA');await phone.fill('');
+ await expect(name).not.toHaveAttribute('aria-invalid','true');
+ await expect(phone).not.toHaveAttribute('aria-invalid','true');
+ await expect(page.locator('#account-prof-email')).toHaveAttribute('readonly','');
+ if(page.viewportSize()!.width<768)await page.getByRole('button',{name:'Menu tài khoản'}).click();
+ await page.getByRole('navigation',{name:'Điều hướng tài khoản'}).getByRole('link',{name:'Sổ địa chỉ'}).click();
+ await page.getByRole('button',{name:'Thêm địa chỉ',exact:true}).click();
+ const address=page.locator('#account-addr-street');
+ await page.locator('#account-addr-name').fill('QA');await page.locator('#account-addr-phone').fill('0901234567');
+ await page.getByRole('button',{name:'Lưu địa chỉ',exact:true}).click();
+ await expect(address).toBeFocused();await expect(address).toHaveAttribute('aria-invalid','true');
+ await expect(page.locator('#account-addr-street-err')).toHaveText('Nhập địa chỉ nhận hàng đầy đủ.');
+ expect(state.posts).toHaveLength(0);
+});

@@ -75,7 +75,10 @@
     --commerce-decision-label-size: 0.75rem;
     --commerce-card-title: 13px;
     --commerce-card-leading: 1.34;
-    --commerce-nav-space: var(--commerce-nav-measured,calc(64px + env(safe-area-inset-bottom,0px)));
+    /* A measurement can still be zero from a hidden dock on a prior
+       purchase route. Reserve the visible dock immediately when returning;
+       the rail/keyboard selectors explicitly reset this token when hidden. */
+    --commerce-nav-space: max(var(--commerce-nav-measured,0px),calc(64px + env(safe-area-inset-bottom,0px)));
     --commerce-rail-space: var(--commerce-rail-measured,0px);
     /* The measured controls include an 8px safety gutter. On V1 phones the
        shell meets the dock; content spacing belongs to the inner surfaces. */

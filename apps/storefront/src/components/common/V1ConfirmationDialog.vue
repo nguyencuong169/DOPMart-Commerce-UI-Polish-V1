@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, ref, useId } from 'vue';
 import { CircleAlert, CheckCircle2 } from '@lucide/vue';
+import DopAsyncButton from './DopAsyncButton.vue';
 import { trapTab } from '../../utils/modalFocus';
 
 const props = withDefaults(defineProps<{
@@ -11,7 +12,7 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{ confirm: []; cancel: [] }>();
 const dialog = ref<HTMLDialogElement | null>(null);
 const cancelButton = ref<HTMLButtonElement | null>(null);
-const confirmButton = ref<HTMLButtonElement | null>(null);
+const confirmButton = ref<InstanceType<typeof DopAsyncButton> | null>(null);
 const titleId = useId(), messageId = useId();
 let trigger: HTMLElement | null = null;
 let backdropStart = false;
@@ -63,8 +64,10 @@ onBeforeUnmount(() => {
       <p v-if="status" role="status">{{ status }}</p>
       <div class="v1-confirmation-actions">
         <button v-if="!success" ref="cancelButton" type="button" class="purchase-btn purchase-btn-outline" :disabled="busy" @click="dismiss">{{ cancelLabel }}</button>
-        <button ref="confirmButton" type="button" class="purchase-btn" :class="!success && tone === 'danger' ? 'purchase-btn-danger' : 'purchase-btn-primary'"
-          :disabled="busy || !canConfirm" @click="confirm">{{ busy ? 'Đang xử lý…' : confirmLabel || (success ? 'Đã hiểu' : 'Xác nhận') }}</button>
+        <DopAsyncButton ref="confirmButton" type="button" icon="none" class="purchase-btn" :class="!success && tone === 'danger' ? 'purchase-btn-danger' : 'purchase-btn-primary'"
+          :variant="!success && tone === 'danger' ? 'danger' : 'primary'" :phase="busy ? 'pending' : 'idle'"
+          :label="busy ? 'Đang xử lý…' : confirmLabel || (success ? 'Đã hiểu' : 'Xác nhận')"
+          :disabled="!canConfirm" @click="confirm" />
       </div>
     </div>
   </dialog>

@@ -3,6 +3,7 @@ import { homeUnitDetailLink } from "../utils/homeSaleUnit";
 import { displayedSellerGroups, productSeller } from "../utils/v1SellerDisplay";
 import { stageTone } from '@storefront-pack-tone';
 import BreadcrumbTrail from "../components/common/BreadcrumbTrail.vue";
+import DopAsyncButton from "../components/common/DopAsyncButton.vue";
 import EmptyState from "../components/common/EmptyState.vue";
 import PurchasePageHeader from "../components/common/PurchasePageHeader.vue";
 import { computed, nextTick, ref, onMounted, onUnmounted, watch } from "vue";
@@ -231,6 +232,7 @@ const unavailable = computed(() =>
   commerce.cart.filter((i) => !enriched.value.some((x) => x.id === i.id)),
 );
 const pending = ref(false);
+const removing = ref<{id:string; bulk:boolean}|null>(null);
 const busy = computed(() => pending.value || customer.busy.value || personalCartStatus.value !== "ready");
 const totalLabel = computed(() => personalCartStatus.value === "stale" ? "Tạm tính trước đó"
   : selectedUnavailable.value ? "Tạm tính phần còn hàng"
@@ -273,7 +275,7 @@ async function changeQty(id: string, old: number, next: number) {
   }
 }
 // Removal is immediate; the toast offers "Hoàn tác" (8s) to put the same lines back.
-async function removeLines(ids: string[]) {
+async function removeLines(ids: string[], bulk=false) {
   if (busy.value || !ids.length) return;
   const focusWasInsideCart = Boolean(document.activeElement?.closest(".cart25-items"));
   pending.value = true;
@@ -283,9 +285,11 @@ async function removeLines(ids: string[]) {
   try {
     for (const id of ids) {
       if (personalCartSession() !== session || personalCartStatus.value !== "ready") break;
+      if (!v2) removing.value={id,bulk};
       await actions.removeCartItem(id);
     }
   } finally {
+    removing.value=null;
     pending.value = false;
   }
   if (personalCartSession() !== session || personalCartStatus.value !== "ready") return;
@@ -323,7 +327,7 @@ async function removeLines(ids: string[]) {
   });
 }
 const remove = (id: string) => removeLines([id]);
-const removeSelected = () => removeLines(selected.value.map((item) => item.id));
+const removeSelected = () => removeLines(selected.value.map((item) => item.id),true);
 </script>
 <template>
   <main
@@ -414,7 +418,11 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id));
                 />
                 <span>{{ v2 ? 'Chọn tất cả (' + selected.length + '/' + enriched.length + ')' : 'Tất cả' }}</span></label
               >
-              <button
+              <DopAsyncButton v-if="!v2" type="button" class="purchase-text-link cart25-remove-selected"
+                icon="trash" variant="ghost" :phase="removing?.bulk ? 'pending' : 'idle'"
+                :label="removing?.bulk ? 'Đang xóa…' : 'Xóa đã chọn'" aria-label="Xóa đã chọn"
+                :disabled="!selected.length || busy" @click="removeSelected" />
+              <button v-else
                 type="button"
                 class="purchase-text-link cart25-remove-selected"
                 aria-label="Xóa đã chọn"
@@ -519,7 +527,10 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id));
                   {{ formatMoney((itemOldPrice(item) ?? 0) * item.qty) }}
                 </del>
               </strong>
-              <button
+              <DopAsyncButton v-if="!v2" icon="trash" icon-only variant="ghost" class="cart25-trash"
+                :label="(removing?.id===item.id ? 'Đang xóa ' : 'Xóa ') + item.product.name" :phase="removing?.id===item.id ? 'pending' : 'idle'"
+                :disabled="busy" @click="remove(item.id)" />
+              <button v-else
                 class="cart25-trash"
                 type="button"
                 :aria-label="'Xóa ' + item.product.name"
@@ -590,7 +601,11 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id));
                 products.find((p) => p.id === item.id)?.name ||
                 "Sản phẩm không khả dụng"
               }}</span
-              ><button
+              >
+              <DopAsyncButton v-if="!v2" variant="ghost" icon="none" class="purchase-text-link"
+                :label="removing?.id===item.id ? 'Đang xóa…' : 'Xóa'" :phase="removing?.id===item.id ? 'pending' : 'idle'"
+                :disabled="busy" @click="remove(item.id)" />
+              <button v-else
                 type="button"
                 class="purchase-text-link"
                 :disabled="busy"

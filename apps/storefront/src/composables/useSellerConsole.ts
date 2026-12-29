@@ -580,10 +580,13 @@ export function useSellerConsole(request: SellerRequest, expire?: () => void, li
   }
   async function commitImport() {
     const reviewToken=importPreview.value?.reviewToken;
-    if(!reviewToken || !importRows.value.length || importBusy.value || saving.value)return;
+    if(!reviewToken || !importRows.value.length || importBusy.value || saving.value || loading.value || needsRefresh.value)return;
     const rows=importRows.value;
-    resetImportReview();
+    // Keep V1's confirmed preview and exact button rendered until the write settles.
+    // The token is always invalidated afterwards; a rejected/unknown write must be reviewed again.
+    if(!reviewedEdits)resetImportReview();
     await mutate('/seller/products/import/commit','POST',{rows,reviewToken},'Đã lưu sản phẩm nháp.',closeImport);
+    if(reviewedEdits&&importOpen.value)resetImportReview();
   }
   async function saveStock({ restoreFilterFocus = true } = {}) {
     const row = stockProduct.value; if (!row || !stock.delta) return;

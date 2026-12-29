@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import DopAsyncButton from "../components/common/DopAsyncButton.vue";
+import DopFormField from "../components/common/DopFormField.vue";
 import { readPrepaidQuote } from "../../../prepaid-commerce";
 import { displayedSellerGroups, hasMatchingSellerBreakdown, productSeller, selectedSellerVoucherCodes } from "../utils/v1SellerDisplay";
 import { stageTone } from '@storefront-pack-tone';
@@ -212,6 +213,18 @@ const quoteBusy = ref(false),
   failure = ref(""),
   addressFailure = ref(""),
   submitting = ref(false);
+// The quote is shared by all checkout controls, but only the initiating action
+// should show progress. An automatic refresh must not impersonate a voucher click.
+type QuoteIntent =
+  | { kind: "refresh" | "total" | "dop" | "remove-dop" | "auto" | "seller-check" | "prepaid" }
+  | { kind: "saved-dop" | "recommended-dop"; code: string }
+  | { kind: "seller-select"; storeId: string; code: string };
+const quoteIntent = ref<QuoteIntent | null>(null);
+const quoteAction = (kind: QuoteIntent["kind"]) => quoteBusy.value && quoteIntent.value?.kind === kind;
+const savedQuoteAction = (code: string) => quoteBusy.value && quoteIntent.value?.kind === "saved-dop" && quoteIntent.value.code === code;
+const sellerQuoteAction = (storeId: string) => quoteBusy.value && quoteIntent.value?.kind === "seller-select" && quoteIntent.value.storeId === storeId ? quoteIntent.value.code : undefined;
+const quoteControlsLocked = computed(() => quoteBusy.value || submitting.value || reviewRequired.value);
+const visibleRecommendationQuote = computed(() => !v2 && quoteAction("recommended-dop") ? lastConfirmedQuote.value?.quote : serverQuote.value);
 let quoteSequence = 0;
 let activeQuoteKey = "";
 const savedAddresses = ref<
@@ -408,6 +421,7 @@ function invalidateQuote() {
   activeQuoteKey = "";
   serverQuote.value = null;
   quoteBusy.value = false;
+  quoteIntent.value = null;
   quoteFailure.value = "";
   voucherRejected.value = false;
 }
@@ -420,7 +434,7 @@ async function refreshChangedCart(message: string) {
   if (checkoutAlive && customer.connected.value && owner === customer.checkoutOwner.value)
     quoteFailure.value = message;
 }
-async function preview(requestedCode = appliedCode.value, sellerVoucherCodes = appliedSellerVouchers.value) {
+async function preview(requestedCode = appliedCode.value, sellerVoucherCodes = appliedSellerVouchers.value, intent: QuoteIntent = { kind: "refresh" }) {
   const usingCard = supportsPrepaid && usePrepaid.value;
   const automatic = !usingCard && acceptsDopVoucher.value && voucherMode.value === "auto";
   const code = !usingCard && acceptsDopVoucher.value && !automatic ? requestedCode : "";
@@ -446,6 +460,7 @@ async function preview(requestedCode = appliedCode.value, sellerVoucherCodes = a
   quoteFailure.value = "";
   voucherRejected.value = false;
   sellerVoucherError.value=null;
+  quoteIntent.value = intent;
   quoteBusy.value = true;
   try {
     const result = await customer.request<customer.Quote>(
@@ -520,6 +535,7 @@ async function preview(requestedCode = appliedCode.value, sellerVoucherCodes = a
     if (quoteAbort === controller) quoteAbort = null;
     if (seq === quoteSequence) {
       quoteBusy.value = false;
+      quoteIntent.value = null;
       activeQuoteKey = "";
     }
   }
@@ -533,13 +549,13 @@ function selectPrepaid(enabled: boolean) {
   reflectingQuote = true;
   voucher.value = "";
   appliedCode.value = "";
-  reflectingQuote = false;
   sellerVoucherInput.value = Object.create(null);
+  reflectingQuote = false;
   delete checkoutDraft.sellerVouchers;
   checkoutState.coupon = null;
   lastConfirmedQuote.value = null;
   invalidateQuote();
-  void preview();
+  void preview(appliedCode.value, appliedSellerVouchers.value, { kind: "prepaid" });
 }
 function changePrepaid(event: Event) {
   const input = event.currentTarget as HTMLInputElement;
@@ -582,66 +598,80 @@ watch(
   },
   { flush: "sync" },
 );
-watch(() => JSON.stringify(typedSellerVouchers.value), () => {
+watch(() => JSON.stringify(v2 ? typedSellerVouchers.value
+  : selectedSellerVoucherCodes(Object.keys(sellerVoucherInput.value), sellerVoucherInput.value)), () => {
+  if (!v2 && reflectingQuote) return;
   invalidateQuote();
   if (!voucherDirty.value) void preview();
-});
+}, { flush: v2 ? "pre" : "sync" });
 async function selectSellerVoucher(storeId:string,code:string){
   if(usePrepaid.value||submitting.value||quoteBusy.value||reviewRequired.value)return;
+  if (!v2) reflectingQuote = true;
   sellerVoucherInput.value[storeId]=code;
+  if (!v2) reflectingQuote = false;
   sellerVoucherError.value=null;
-  await nextTick();
-  await preview(appliedCode.value,typedSellerVouchers.value);
+  // V1 enters the pending state synchronously, before another click/Enter
+  // can trigger a second request. Don't let the input watcher start a quote.
+  if (v2) await nextTick();
+  await preview(appliedCode.value,typedSellerVouchers.value,{kind:"seller-select",storeId,code});
 }
 function applySellerVouchers(event?: KeyboardEvent) {
   if (event?.isComposing) return;
   event?.preventDefault();
-  if (usePrepaid.value || submitting.value || quoteBusy.value || reviewRequired.value) return;
-  void preview(appliedCode.value, typedSellerVouchers.value);
+  if (usePrepaid.value || submitting.value || quoteBusy.value || reviewRequired.value || (!v2 && !sellerVoucherDirty.value)) return;
+  void preview(appliedCode.value, typedSellerVouchers.value, { kind: "seller-check" });
 }
 onUnmounted(() => {
   quoteSequence++;
   quoteAbort?.abort();
   quoteAbort = null;
 });
-async function applyVoucher() {
-  if (usePrepaid.value || submitting.value || quoteBusy.value || reviewRequired.value) return;
+async function applyVoucher(savedCode?: string, recommendation = false) {
+  if (usePrepaid.value || quoteControlsLocked.value) return;
   const trigger = document.activeElement;
-  const code = normalizeVoucher(voucher.value);
+  const code = normalizeVoucher(savedCode ?? voucher.value);
+  if (!v2) reflectingQuote = true;
   voucher.value = code;
   setVoucherMode(code ? "manual" : "none", code);
-  await nextTick();
-  await preview(code);
+  if (!v2) reflectingQuote = false;
+  if (v2) await nextTick();
+  await preview(code, appliedSellerVouchers.value, savedCode === undefined ? { kind: "dop" } : { kind: recommendation ? "recommended-dop" : "saved-dop", code });
   if (!v2 && quoteFailure.value && (document.activeElement === trigger || document.activeElement === document.body)) {
     await nextTick();
     document.getElementById("checkout-quote-error")?.scrollIntoView({ block: "center", behavior: "instant" });
     document.getElementById("checkout-voucher")?.focus({ preventScroll: true });
   }
 }
-async function useSaved(code: string) {
-  if (usePrepaid.value) return;
+async function useSaved(code: string, recommendation = false) {
+  if (usePrepaid.value || (!v2 && quoteControlsLocked.value)) return;
+  if (!v2) { await applyVoucher(code,recommendation); return; }
   voucher.value = code;
   await nextTick();
   void applyVoucher();
 }
 async function removeVoucher() {
+  if (!v2 && (quoteBusy.value || submitting.value)) return;
   setVoucherMode("none");
   reflectingQuote = true;
   voucher.value = "";
   appliedCode.value = "";
   reflectingQuote = false;
   invalidateQuote();
-  await preview("");
+  await preview("", appliedSellerVouchers.value, { kind: "remove-dop" });
 }
 async function restoreAutomaticVoucher() {
-  if (usePrepaid.value) return;
+  if (usePrepaid.value || (!v2 && quoteControlsLocked.value)) return;
   setVoucherMode("auto");
   reflectingQuote = true;
   voucher.value = "";
   appliedCode.value = "";
   reflectingQuote = false;
   invalidateQuote();
-  await preview("");
+  await preview("", appliedSellerVouchers.value, { kind: "auto" });
+}
+function retryQuote() {
+  if (quoteControlsLocked.value || voucherDirty.value) return;
+  void preview(appliedCode.value, appliedSellerVouchers.value, { kind: "total" });
 }
 function validateField(field: keyof DeliveryFields) {
   touched.add(field);
@@ -944,10 +974,31 @@ async function submit() {
             </div>
             <div v-if="addressFailure">
               <p class="purchase-note" :role="v2 ? undefined : 'status'">{{ addressFailure }}</p>
-              <button v-if="!v2" type="button" class="purchase-text-link" :disabled="addressLoading || submitting"
-                @click="retrySavedAddresses">{{ addressLoading ? "Đang tải địa chỉ…" : "Tải lại địa chỉ đã lưu" }}</button>
+              <DopAsyncButton v-if="!v2" class="purchase-text-link" variant="outline" icon="none"
+                :phase="addressLoading?'checking':'idle'" :disabled="submitting"
+                :label="addressLoading?'Đang tải địa chỉ…':'Tải lại địa chỉ đã lưu'" @click="retrySavedAddresses"/>
             </div>
-            <div class="checkout25-fields">
+            <div v-if="!v2" class="checkout25-fields">
+              <DopFormField id="chk-name" label="Họ và tên" required class="checkout25-field"
+                :error="fieldErrors.name" :state="submitting?'disabled':'idle'" v-slot="{attrs}">
+                <input v-bind="attrs" type="text" class="checkout-input" autocomplete="name" placeholder="Tên người nhận"
+                  maxlength="200" required v-model="form.name" :disabled="submitting" enterkeyhint="next"
+                  @input="updateField('name')" @blur="validateField('name')" @keydown.enter="focusNext($event,'phone')"/>
+              </DopFormField>
+              <DopFormField id="chk-phone" label="Số điện thoại" required class="checkout25-field"
+                :error="fieldErrors.phone" :state="submitting?'disabled':'idle'" v-slot="{attrs}">
+                <input v-bind="attrs" type="tel" inputmode="tel" class="checkout-input" autocomplete="tel" placeholder="Số điện thoại liên hệ"
+                  maxlength="30" required v-model="form.phone" :disabled="submitting" enterkeyhint="next"
+                  @input="updateField('phone')" @blur="validateField('phone')" @keydown.enter="focusNext($event,'street')"/>
+              </DopFormField>
+              <DopFormField id="chk-street" label="Địa chỉ nhận hàng" required class="checkout25-field full"
+                :error="fieldErrors.street" :state="submitting?'disabled':'idle'" v-slot="{attrs}">
+                <textarea v-bind="attrs" :rows="2" class="checkout-input" autocomplete="street-address" maxlength="500" required
+                  v-model="form.street" placeholder="Số nhà, đường, phường, tỉnh/thành, tòa nhà hoặc phòng ban..."
+                  :disabled="submitting" @input="updateField('street')" @blur="validateField('street')"/>
+              </DopFormField>
+            </div>
+            <div v-else class="checkout25-fields">
               <div class="checkout25-field">
                 <label for="chk-name">Họ và tên <span>*</span></label>
                 <input
@@ -1110,10 +1161,11 @@ async function submit() {
                   type="button"
                   class="checkout210-code"
                   :disabled="submitting || quoteBusy"
+                  :aria-busy="!v2 && savedQuoteAction(code) || undefined"
                   @click="useSaved(code)"
                 >
                   <Ticket :size="15" aria-hidden="true" />{{ code }}
-                  <span>Áp dụng</span>
+                  <span>{{ !v2 && savedQuoteAction(code) ? "Đang kiểm tra…" : "Áp dụng" }}</span>
                 </button>
               </div>
             </div>
@@ -1125,26 +1177,26 @@ async function submit() {
                 class="checkout-input"
                 v-model="voucher"
                 :aria-invalid="!v2 && voucherRejected ? true : undefined"
-                :aria-describedby="!v2 && quoteFailure ? 'checkout-quote-error' : undefined"
+                :aria-describedby="!v2 && quoteFailure && !sellerVoucherError ? 'checkout-quote-error' : undefined"
                 placeholder="Nhập mã ưu đãi"
                 maxlength="50"
                 enterkeyhint="done"
                 :disabled="submitting || quoteBusy"
                 @keydown.enter="applyVoucherFromKeyboard"
               /><DopAsyncButton v-if="!v2" class="purchase-btn purchase-btn-outline" variant="outline"
-                :label="quoteBusy?'Đang kiểm tra…':'Áp dụng'" :phase="quoteBusy?'checking':'idle'" icon="none"
-                :disabled="quoteBusy||submitting||reviewRequired" @click="applyVoucher"/>
+                :label="quoteAction('dop')?'Đang kiểm tra…':'Áp dụng'" :phase="quoteAction('dop')?'checking':'idle'" icon="none"
+                :disabled="quoteBusy||submitting||reviewRequired" @click="applyVoucher()"/>
               <button v-else
                 type="button"
                 class="purchase-btn purchase-btn-outline"
                 :disabled="quoteBusy || submitting || reviewRequired"
-                @click="applyVoucher"
+                @click="applyVoucher()"
               >
                 {{ quoteBusy ? "Đang kiểm tra…" : "Áp dụng" }}
               </button>
             </div>
             <div
-              v-if="acceptsDopVoucher && (voucher || checkoutState.coupon)"
+              v-if="acceptsDopVoucher && (voucher || checkoutState.coupon || (!v2 && quoteAction('remove-dop')))"
               class="checkout25-voucher-status"
             >
               <span
@@ -1161,27 +1213,32 @@ async function submit() {
               ><button
                 class="purchase-text-link"
                 type="button"
-                :disabled="submitting"
+                :disabled="submitting || (!v2 && quoteBusy)"
+                :aria-busy="!v2 && quoteAction('remove-dop') || undefined"
                 @click="removeVoucher"
               >
-                Xóa mã
+                {{ !v2 && quoteAction('remove-dop') ? "Đang gỡ mã…" : "Xóa mã" }}
               </button>
             </div>
             <p v-if="acceptsDopVoucher && voucherMode === 'auto' && serverQuote && !appliedCode" class="checkout25-voucher-status">{{ serverQuote.voucherRecommendation ? "Có mã giới hạn lượt, hãy chọn nếu muốn dùng." : "Chưa có mã phù hợp cho đơn này." }}</p>
-            <div v-if="!usePrepaid && voucherMode==='auto' && serverQuote?.voucherRecommendation?.requiresConfirmation && serverQuote.voucherRecommendation.code!==appliedCode && serverQuote.voucherRecommendation.total<serverQuote.total"
+            <div v-if="!usePrepaid && (voucherMode==='auto' || (!v2 && quoteAction('recommended-dop'))) && visibleRecommendationQuote?.voucherRecommendation?.requiresConfirmation && visibleRecommendationQuote.voucherRecommendation.code!==appliedCode && visibleRecommendationQuote.voucherRecommendation.total<visibleRecommendationQuote.total"
               class="checkout25-voucher-status">
-              <span>{{ serverQuote.voucherRecommendation.code }} · giảm {{ formatMoney(serverQuote.voucherRecommendation.discount) }} · giới hạn lượt</span>
-              <button type="button" class="purchase-text-link" :disabled="quoteBusy||submitting" @click="useSaved(serverQuote!.voucherRecommendation!.code)">Dùng mã này</button>
+              <span>{{ visibleRecommendationQuote.voucherRecommendation.code }} · giảm {{ formatMoney(visibleRecommendationQuote.voucherRecommendation.discount) }} · giới hạn lượt</span>
+              <button type="button" class="purchase-text-link" :disabled="quoteBusy||submitting" :aria-busy="!v2 && quoteAction('recommended-dop') || undefined"
+                @click="useSaved(visibleRecommendationQuote!.voucherRecommendation!.code,true)">{{ !v2 && quoteAction('recommended-dop') ? "Đang kiểm tra…" : "Dùng mã này" }}</button>
             </div>
-            <button v-if="acceptsDopVoucher && voucherMode !== 'auto'" class="purchase-text-link" type="button"
-              :disabled="quoteBusy || submitting || reviewRequired" @click="restoreAutomaticVoucher">Tự động chọn mã tốt nhất</button>
+            <button v-if="acceptsDopVoucher && (voucherMode !== 'auto' || (!v2 && quoteAction('auto')))" class="purchase-text-link" type="button"
+              :disabled="quoteBusy || submitting || reviewRequired" :aria-busy="!v2 && quoteAction('auto') || undefined" @click="restoreAutomaticVoucher">{{ !v2 && quoteAction('auto') ? "Đang tìm mã tốt nhất…" : "Tự động chọn mã tốt nhất" }}</button>
             <div v-for="seller in voucherSellers" :key="seller.storeId!" class="market-seller-voucher-slot">
               <label class="market-seller-voucher-label" :data-voucher-issuer="!v2 ? 'partner' : undefined" :for="'v1-voucher-' + seller.storeId">Voucher · {{ seller.name }}</label>
               <div class="checkout25-voucher">
                 <input
                   :id="'v1-voucher-' + seller.storeId" v-model="sellerVoucherInput[seller.storeId!]"
                   class="checkout-input" type="text" placeholder="Nhập mã của gian hàng" maxlength="50"
-                  autocapitalize="characters" :disabled="quoteBusy || submitting" @keydown.enter="applySellerVouchers"
+                  autocapitalize="characters" :disabled="quoteBusy || submitting"
+                  :aria-invalid="!v2 && sellerVoucherError?.storeId===seller.storeId || undefined"
+                  :aria-describedby="!v2 && sellerVoucherError?.storeId===seller.storeId ? 'v1-voucher-error-'+seller.storeId : undefined"
+                  @keydown.enter="applySellerVouchers"
                 />
               </div>
               <small v-if="!v2 && !v3 && serverQuote?.sellerOrders?.some(part=>part.partnerStoreId===seller.storeId && part.voucherEligibleSubtotal!==undefined)" class="purchase-note">
@@ -1189,11 +1246,18 @@ async function submit() {
               </small>
               <PartnerVoucherChooser v-if="!v2 || v3" :store-id="seller.storeId!" :code="sellerVoucherInput[seller.storeId!]"
                 :disabled="quoteBusy||submitting||reviewRequired" :error="sellerVoucherError?.storeId===seller.storeId?sellerVoucherError?.message:undefined"
+                :checking-code="!v2 ? sellerQuoteAction(seller.storeId!) : undefined"
+                :error-id="!v2 ? 'v1-voucher-error-'+seller.storeId : undefined"
                 @pick="selectSellerVoucher(seller.storeId!,$event)" @clear="selectSellerVoucher(seller.storeId!,'')" />
               <small v-if="serverQuote?.sellerOrders?.some(part => part.partnerStoreId === seller.storeId && part.voucherCode && part.discount > 0)"
                 class="checkout25-voucher-status" role="status">Đã áp dụng {{serverQuote!.sellerOrders!.find(p=>p.partnerStoreId===seller.storeId)!.voucherCode}} · giảm {{formatMoney(serverQuote!.sellerOrders!.find(p=>p.partnerStoreId===seller.storeId)!.discount)}}</small>
             </div>
-            <button v-if="voucherSellers.length && (v2 || sellerVoucherDirty)" class="purchase-btn purchase-btn-outline market-seller-voucher-slot" type="button"
+            <DopAsyncButton v-if="!v2 && voucherSellers.length && (sellerVoucherDirty || quoteAction('seller-check'))"
+              class="purchase-btn purchase-btn-outline market-seller-voucher-slot" variant="outline" icon="none"
+              :label="quoteAction('seller-check') ? 'Đang kiểm tra voucher gian hàng…' : 'Kiểm tra voucher gian hàng'"
+              :phase="quoteAction('seller-check')?'checking':'idle'"
+              :disabled="quoteControlsLocked || !sellerVoucherDirty" @click="applySellerVouchers()"/>
+            <button v-else-if="v2 && voucherSellers.length" class="purchase-btn purchase-btn-outline market-seller-voucher-slot" type="button"
               :disabled="quoteBusy || submitting || reviewRequired || !sellerVoucherDirty" @click="applySellerVouchers()"
             >Kiểm tra voucher gian hàng</button>
             </template>
@@ -1303,10 +1367,7 @@ async function submit() {
                   : "Xác nhận tổng tiền để tiếp tục đặt hàng."
               }}
             </p>
-            <DopAsyncButton v-if="!v2" class="purchase-btn purchase-btn-outline checkout25-quote-retry" variant="outline"
-              :label="quoteBusy?'Đang kiểm tra…':'Kiểm tra tổng tiền'" :phase="quoteBusy?'checking':'idle'" icon="search"
-              :disabled="quoteBusy||submitting||reviewRequired||voucherDirty" @click="preview()"/>
-            <button v-else
+            <button v-if="v2"
               type="button"
               class="purchase-btn purchase-btn-outline checkout25-quote-retry"
               :disabled="
@@ -1317,6 +1378,10 @@ async function submit() {
               {{ quoteBusy ? "Đang kiểm tra…" : "Kiểm tra tổng tiền" }}
             </button>
           </template>
+          <DopAsyncButton v-if="!v2 && customer.remote && (!displayedQuote || quoteAction('total'))"
+            class="purchase-btn purchase-btn-outline checkout25-quote-retry" variant="outline"
+            :label="quoteAction('total')?'Đang kiểm tra…':'Kiểm tra tổng tiền'" :phase="quoteAction('total')?'checking':'idle'" icon="search"
+            :disabled="quoteControlsLocked||voucherDirty" @click="retryQuote()"/>
           </div>
           <p
             v-if="voucherDirty"

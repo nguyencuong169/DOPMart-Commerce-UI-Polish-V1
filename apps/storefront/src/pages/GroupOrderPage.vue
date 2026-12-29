@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import DopAsyncButton from "../components/common/DopAsyncButton.vue";
+import DopFormField from "../components/common/DopFormField.vue";
+import { copyText } from "../../../clipboard-copy";
 import { normalizeOrderStatus } from "../utils/customerOrders";
 import { displayedSellerGroups, hasMatchingSellerBreakdown, nonCancelledSellerTotal, productSeller, selectedSellerVoucherCodes, type SellerOrderSummary } from "../utils/v1SellerDisplay";
 import type { Product } from "../types";
@@ -169,6 +171,10 @@ const placedV1=__STOREFRONT_DESIGN__==='v1';
 const placedBoardWidth=computed(()=>{const n=group.value?.memberAllocations?.length??group.value?.members?.length??0;return n<=2?"1040px":n===3?"1200px":"100%";});
 const placedBoard=computed(()=>__STOREFRONT_DESIGN__!=='v2' && !!group.value?.isMember && group.value.status==='ORDERED');
 const ownerCartRefreshError=ref(false),ownerCartRefreshing=ref(false);
+const inviteCopying=ref(false),copiedInvite=ref("");
+let inviteCopyTimer: ReturnType<typeof setTimeout> | undefined;
+const pendingQuantity=ref("");
+const itemKey=(productId:string,unitId?:string)=>JSON.stringify([productId,unitId??""]);
 let refreshedGroupOrder='';
 async function refreshOwnerCart(){
   const g=group.value;
@@ -473,11 +479,11 @@ async function joinGroup(){
   }
   finally{busy.value=false;}
 }
-async function setQuantity(productId:string,quantity:number,unitId=""){
+async function setQuantity(productId:string,quantity:number,unitId="",fromDelete=false){
   const g=group.value, session=customer.sessionRevision();
   if(!g||!canEdit.value||busy.value)return;
   const currentQuantity=()=>myItems.value.find(i=>i.productId===productId&&(i.unitId??"")===unitId)?.quantity??0;
-  busy.value=true;failure.value="";
+  busy.value=true;pendingQuantity.value=fromDelete?itemKey(productId,unitId):"";failure.value="";
   try{
     await customer.request("/commerce/group-orders/"+g.id+"/items/"+encodeURIComponent(productId),"PUT",{quantity,unitId,expectedQuantity:currentQuantity()});
     if(mutationRoomIsCurrent(g,session))await reconcileMutation(g,session,current=>current.isMember&&currentQuantity()===quantity,"Số lượng hiện tại khác yêu cầu. Kiểm tra lại giỏ nhóm.");
@@ -490,7 +496,7 @@ async function setQuantity(productId:string,quantity:number,unitId=""){
       await reconcileMutation(g,session,current=>current.isMember&&currentQuantity()===quantity,mismatch);
     }
   }
-  finally{busy.value=false;}
+  finally{busy.value=false;pendingQuantity.value="";}
 }
 async function closeGroup(event?:MouseEvent){
   if(!group.value||!canEdit.value||busy.value||!groupQuantity.value)return;
@@ -631,7 +637,28 @@ async function extendGroup(){
   }
   finally{busy.value=false;pendingGroupAction.value="";}
 }
-async function copyInvite(){
+async function copyInvite(event?: MouseEvent){
+  if(!groupStage){
+    if(inviteCopying.value)return;
+    const value=inviteLink.value, session=customer.sessionRevision();
+    inviteCopying.value=true;
+    failure.value="";
+    try{
+      const copied=await copyText(value,event?.currentTarget as HTMLElement|null);
+      if(disposed || session!==customer.sessionRevision() || value!==inviteLink.value)return;
+      if(copied){
+        copiedInvite.value=value;
+        clearTimeout(inviteCopyTimer);
+        inviteCopyTimer=setTimeout(()=>{copiedInvite.value="";},1800);
+      }else{
+        inviteOpen.value=true;await nextTick();
+        if(disposed || session!==customer.sessionRevision() || value!==inviteLink.value)return;
+        inviteInput.value?.focus();inviteInput.value?.select();
+        failure.value="Hãy sao chép thủ công link mời đang hiển thị bên dưới.";
+      }
+    } finally{inviteCopying.value=false;}
+    return;
+  }
   failure.value="";
   try {
     if (window.isSecureContext && navigator.clipboard?.writeText) {
@@ -761,7 +788,7 @@ watch(customer.connected,connected=>{if(!connected){exitConfirm.value=false;exit
 onMounted(()=>{heartbeatTimer=window.setInterval(()=>{if(streamAbort&&Date.now()-lastEvent>35000){startStream();void loadGroup(true);}},5000);});
 watch(code,()=>{stopStream();unresolvedMutation=null;exitIntent.value=null;exitCompleted.value=null;exitConfirm.value=false;removeTarget.value="";removingMember.value=null;group.value=null;quote.value=null;savedAddresses.value=[];addressId.value='';deliveryErrors.value={};delivery.value={recipient:"",phone:"",address:""};voucher.value="";voucherMode.value="auto";partnerVoucherInput.value=Object.create(null);partnerVoucherError.value=null;reviewedVoucherPayload={};readyConfirm.value=false;inviteOpen.value=false;showCart.value=false;synchronized.value=false;checkoutKey.value=createId();void loadGroup();});
 onMounted(()=>{document.addEventListener("visibilitychange",refreshVisible);window.addEventListener("online",refreshVisible);});
-onUnmounted(()=>{disposed=true;reviewListObserver?.disconnect();stopStream();setGroupPageStreamOwner(null);if(heartbeatTimer!==undefined)clearInterval(heartbeatTimer);document.removeEventListener("visibilitychange",refreshVisible);window.removeEventListener("online",refreshVisible);if(ticker)clearInterval(ticker);if(poller)clearInterval(poller);});
+onUnmounted(()=>{disposed=true;clearTimeout(inviteCopyTimer);reviewListObserver?.disconnect();stopStream();setGroupPageStreamOwner(null);if(heartbeatTimer!==undefined)clearInterval(heartbeatTimer);document.removeEventListener("visibilitychange",refreshVisible);window.removeEventListener("online",refreshVisible);if(ticker)clearInterval(ticker);if(poller)clearInterval(poller);});
 </script>
 
 <template>
@@ -820,7 +847,10 @@ onUnmounted(()=>{disposed=true;reviewListObserver?.disconnect();stopStream();set
         <span v-if="group.isMember" class="gs-meta-sync" :data-synced="synchronized" role="status"><i v-if="!groupStage" class="gs-meta-sync-dot" aria-hidden="true"></i><span class="gs-meta-sync-copy">{{ !synchronized ? 'Đang kết nối lại' : realtime ? 'Đồng bộ trực tiếp' : 'Đồng bộ định kỳ' }}</span></span>
         <div v-if="isOpen&&group.isMember" class="gs-status-actions">
           <button v-if="groupStage" type="button" class="gs-button" :disabled="busy" @click="copyInvite"><Copy :size="16" aria-hidden="true"/> Sao chép link mời</button>
-          <button v-if="group.isOwner" type="button" class="gs-button" aria-label="Gia hạn 30 phút" :aria-busy="!groupStage&&pendingGroupAction==='extend'||undefined" :disabled="busy||!synchronized" @click="extendGroup"><template v-if="!groupStage"><span class="gs-cart-action-label">{{pendingGroupAction==='extend'?'Đang gia hạn…':'Gia hạn 30 phút'}}</span><span class="gs-cart-action-short">{{pendingGroupAction==='extend'?'Đang gia hạn…':'Gia hạn'}}</span></template><template v-else>Gia hạn 30 phút</template></button>
+          <DopAsyncButton v-if="group.isOwner&&!groupStage" class="gs-button" variant="outline" icon="none" aria-label="Gia hạn 30 phút"
+            :label="pendingGroupAction==='extend'?'Đang gia hạn…':'Gia hạn 30 phút'" :mobile-label="pendingGroupAction==='extend'?'Đang gia hạn…':'Gia hạn'"
+            :phase="pendingGroupAction==='extend'?'pending':'idle'" :disabled="busy||!synchronized" @click="extendGroup" />
+          <button v-else-if="group.isOwner" type="button" class="gs-button" aria-label="Gia hạn 30 phút" :disabled="busy||!synchronized" @click="extendGroup">Gia hạn 30 phút</button>
         </div>
       </div>
     </template>
@@ -828,6 +858,7 @@ onUnmounted(()=>{disposed=true;reviewListObserver?.disconnect();stopStream();set
     <div v-else-if="failure&&!group" class="gs-actions" :class="{'gs-v1-load-failure':!groupStage}">
       <span role="alert">{{failure}}</span>
       <RouterLink v-if="inviteUnavailable" class="gs-button" :to="inviteHub">Về Nhóm của tôi</RouterLink>
+      <DopAsyncButton v-else-if="!groupStage" class="gs-button" variant="outline" icon="refresh" label="Thử lại" phase="retry" @click="loadGroup()" />
       <button v-else type="button" class="gs-button" @click="loadGroup()">Thử lại</button>
     </div>
     <template v-else-if="group">
@@ -835,7 +866,10 @@ onUnmounted(()=>{disposed=true;reviewListObserver?.disconnect();stopStream();set
         <label for="group-invite-url">Link mời tham gia nhóm</label>
         <div class="gs-invite-row">
           <input id="group-invite-url" ref="inviteInput" :value="inviteLink" readonly class="gs-input" @focus="inviteInput?.select()"/>
-          <button type="button" class="gs-button" aria-label="Sao chép link mời" @click="copyInvite"><Copy :size="16" aria-hidden="true"/> Sao chép</button>
+          <DopAsyncButton v-if="!groupStage" class="gs-button" variant="outline" icon="copy" aria-label="Sao chép link mời"
+            :label="inviteCopying?'Đang sao chép…':copiedInvite===inviteLink?'Đã sao chép':'Sao chép'"
+            :phase="inviteCopying?'pending':copiedInvite===inviteLink?'success':'idle'" @click="copyInvite" />
+          <button v-else type="button" class="gs-button" aria-label="Sao chép link mời" @click="copyInvite"><Copy :size="16" aria-hidden="true"/> Sao chép</button>
         </div>
       </div>
 
@@ -860,7 +894,8 @@ onUnmounted(()=>{disposed=true;reviewListObserver?.disconnect();stopStream();set
 
             <div v-if="!placedV1" id="gs-placed-actions-slot" :hidden="!wide"></div>
             <p v-if="ownerCartRefreshError" class="gs-cart-sync" role="status">Đơn đã đặt. Chưa đồng bộ được giỏ cá nhân.
-              <button type="button" class="gs-link" :disabled="ownerCartRefreshing" @click="refreshOwnerCart">Làm mới giỏ</button>
+              <DopAsyncButton v-if="!groupStage" class="gs-link" variant="ghost" icon="refresh" :label="ownerCartRefreshing?'Đang làm mới…':'Làm mới giỏ'" :phase="ownerCartRefreshing?'checking':'retry'" @click="refreshOwnerCart"/>
+              <button v-else type="button" class="gs-link" :disabled="ownerCartRefreshing" @click="refreshOwnerCart">Làm mới giỏ</button>
             </p>
           </div>
           <aside v-if="group.order" class="gs-placed-payment" aria-label="Tổng tiền đơn nhóm">
@@ -990,7 +1025,8 @@ onUnmounted(()=>{disposed=true;reviewListObserver?.disconnect();stopStream();set
                   <div class="cart25-unit-price"><strong>{{formatMoney(item.product.price)}}</strong></div>
                   <div class="cart25-quantity gs-qty"><QuantitySelector v-if="canEdit" :model-value="item.quantity" :min="0" :max="99" :disabled="busy" :label="'Số lượng '+item.product.name" @update:model-value="setQuantity(item.productId,$event,item.unitId)" /><span v-else class="gs-read-quantity">{{item.quantity}}</span></div>
                   <strong class="cart25-line-total gs-line-price">{{formatMoney(item.quantity*item.product.price)}}</strong>
-                  <button v-if="canEdit" class="cart25-trash" type="button" :aria-label="'Xóa '+item.product.name" :disabled="busy" @click="setQuantity(item.productId,0,item.unitId)"><Trash2 :size="19" aria-hidden="true"/></button>
+                  <DopAsyncButton v-if="canEdit" class="cart25-trash" variant="ghost" icon="trash" icon-only
+                    :label="'Xóa '+item.product.name" :phase="pendingQuantity===itemKey(item.productId,item.unitId)?'pending':'idle'" :disabled="busy" @click="setQuantity(item.productId,0,item.unitId,true)" />
                 </article>
               </template>
               <template v-else>
@@ -1032,9 +1068,18 @@ onUnmounted(()=>{disposed=true;reviewListObserver?.disconnect();stopStream();set
                 <DopSelect :model-value="addressId" :options="[{value:'',label:'Nhập địa chỉ mới'},...savedAddressOptions]" label="Địa chỉ đã lưu" :show-label="false" size="lg" :disabled="!!quote||busy" @change="chooseGroupAddress(String($event))" />
               </div>
               <p v-if="v1Review && addressFailure" class="gs-muted gs-checkout-wide">Chưa tải được địa chỉ đã lưu. Bạn vẫn có thể nhập địa chỉ mới.</p>
-              <div class="gs-field"><label for="gs-recipient"><span><span>Người nhận</span><span v-if="v1Review" aria-hidden="true" class="gs-required"> *</span></span></label><input id="gs-recipient" v-model="delivery.recipient" :readonly="!!quote" :required="v1Review" :aria-invalid="v1Review&&deliveryErrors.name?'true':undefined" :aria-describedby="v1Review&&deliveryErrors.name?'gs-err-name':undefined" @input="clearDeliveryField('name')" @blur="checkDeliveryField('name')" class="gs-input" maxlength="200" autocomplete="name"/><small v-if="v1Review&&deliveryErrors.name" id="gs-err-name" class="gs-field-error" role="alert">{{deliveryErrors.name}}</small></div>
-              <div class="gs-field"><label for="gs-phone"><span><span>Số điện thoại</span><span v-if="v1Review" aria-hidden="true" class="gs-required"> *</span></span></label><input id="gs-phone" v-model="delivery.phone" :readonly="!!quote" :required="v1Review" :aria-invalid="v1Review&&deliveryErrors.phone?'true':undefined" :aria-describedby="v1Review&&deliveryErrors.phone?'gs-err-phone':undefined" @input="clearDeliveryField('phone')" @blur="checkDeliveryField('phone')" class="gs-input" maxlength="30" inputmode="tel" autocomplete="tel"/><small v-if="v1Review&&deliveryErrors.phone" id="gs-err-phone" class="gs-field-error" role="alert">{{deliveryErrors.phone}}</small></div>
-              <div class="gs-field gs-checkout-wide"><label for="gs-address"><span><span>Địa chỉ giao hàng</span><span v-if="v1Review" aria-hidden="true" class="gs-required"> *</span></span></label><textarea id="gs-address" v-model="delivery.address" :readonly="!!quote" :required="v1Review" :aria-invalid="v1Review&&deliveryErrors.street?'true':undefined" :aria-describedby="v1Review&&deliveryErrors.street?'gs-err-street':undefined" @input="clearDeliveryField('street')" @blur="checkDeliveryField('street')" class="gs-input" rows="2" maxlength="500" autocomplete="street-address"></textarea><small v-if="v1Review&&deliveryErrors.street" id="gs-err-street" class="gs-field-error" role="alert">{{deliveryErrors.street}}</small></div>
+              <DopFormField v-if="v1Review" id="gs-recipient" class="gs-field" label="Người nhận" required error-id="gs-err-name" :error="deliveryErrors.name" :state="busy?'pending':'idle'" v-slot="{attrs}">
+                <input v-bind="attrs" v-model="delivery.recipient" :readonly="!!quote||busy" required @input="clearDeliveryField('name')" @blur="checkDeliveryField('name')" class="gs-input" maxlength="200" autocomplete="name"/>
+              </DopFormField>
+              <div v-else class="gs-field"><label for="gs-recipient"><span><span>Người nhận</span><span v-if="v1Review" aria-hidden="true" class="gs-required"> *</span></span></label><input id="gs-recipient" v-model="delivery.recipient" :readonly="!!quote" :required="v1Review" :aria-invalid="v1Review&&deliveryErrors.name?'true':undefined" :aria-describedby="v1Review&&deliveryErrors.name?'gs-err-name':undefined" @input="clearDeliveryField('name')" @blur="checkDeliveryField('name')" class="gs-input" maxlength="200" autocomplete="name"/><small v-if="v1Review&&deliveryErrors.name" id="gs-err-name" class="gs-field-error" role="alert">{{deliveryErrors.name}}</small></div>
+              <DopFormField v-if="v1Review" id="gs-phone" class="gs-field" label="Số điện thoại" required error-id="gs-err-phone" :error="deliveryErrors.phone" :state="busy?'pending':'idle'" v-slot="{attrs}">
+                <input v-bind="attrs" v-model="delivery.phone" :readonly="!!quote||busy" required @input="clearDeliveryField('phone')" @blur="checkDeliveryField('phone')" class="gs-input" maxlength="30" inputmode="tel" autocomplete="tel"/>
+              </DopFormField>
+              <div v-else class="gs-field"><label for="gs-phone"><span><span>Số điện thoại</span><span v-if="v1Review" aria-hidden="true" class="gs-required"> *</span></span></label><input id="gs-phone" v-model="delivery.phone" :readonly="!!quote" :required="v1Review" :aria-invalid="v1Review&&deliveryErrors.phone?'true':undefined" :aria-describedby="v1Review&&deliveryErrors.phone?'gs-err-phone':undefined" @input="clearDeliveryField('phone')" @blur="checkDeliveryField('phone')" class="gs-input" maxlength="30" inputmode="tel" autocomplete="tel"/><small v-if="v1Review&&deliveryErrors.phone" id="gs-err-phone" class="gs-field-error" role="alert">{{deliveryErrors.phone}}</small></div>
+              <DopFormField v-if="v1Review" id="gs-address" class="gs-field gs-checkout-wide" label="Địa chỉ giao hàng" required error-id="gs-err-street" :error="deliveryErrors.street" :state="busy?'pending':'idle'" v-slot="{attrs}">
+                <textarea v-bind="attrs" v-model="delivery.address" :readonly="!!quote||busy" required @input="clearDeliveryField('street')" @blur="checkDeliveryField('street')" class="gs-input" rows="2" maxlength="500" autocomplete="street-address"></textarea>
+              </DopFormField>
+              <div v-else class="gs-field gs-checkout-wide"><label for="gs-address"><span><span>Địa chỉ giao hàng</span><span v-if="v1Review" aria-hidden="true" class="gs-required"> *</span></span></label><textarea id="gs-address" v-model="delivery.address" :readonly="!!quote" :required="v1Review" :aria-invalid="v1Review&&deliveryErrors.street?'true':undefined" :aria-describedby="v1Review&&deliveryErrors.street?'gs-err-street':undefined" @input="clearDeliveryField('street')" @blur="checkDeliveryField('street')" class="gs-input" rows="2" maxlength="500" autocomplete="street-address"></textarea><small v-if="v1Review&&deliveryErrors.street" id="gs-err-street" class="gs-field-error" role="alert">{{deliveryErrors.street}}</small></div>
               <details v-if="acceptsDopVoucher || voucherGroups.length" class="gs-compact-summary gs-checkout-wide">
                 <summary>{{ quote && voucher ? "Mã ưu đãi · "+voucher : "Mã ưu đãi" }}</summary>
                 <p v-if="hasPartnerSale" class="gs-muted">Mỗi mã chỉ áp dụng cho món của bên phát hành.</p>

@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref, watch } from 'vue';
+import DopAsyncButton from '../common/DopAsyncButton.vue';
+const v1=__STOREFRONT_DESIGN__==='v1';
 import { sellerDate, sellerVnd, type SellerVoucher } from '../../composables/useSellerConsole';
 import { nextSellerVoucherBoundary, sellerVoucherRemaining, sellerVoucherState, sellerVoucherStateLabels } from '../../utils/sellerVoucherState';
 
@@ -28,7 +30,8 @@ watch(() => props.items, updateClock);
 
 <template>
   <p v-if="usageFailed" class="seller-note" role="status">Chưa cập nhật được số lượt. Đang giữ số liệu lần trước.</p>
-  <button v-if="usageFailed" type="button" class="seller-use-button" :disabled="busy || usageBusy" @click="emit('retryUsage')">
+  <DopAsyncButton v-if="v1&&usageFailed" class="seller-use-button" variant="outline" icon="refresh" :label="usageBusy?'Đang cập nhật…':'Thử cập nhật số lượt'" :phase="usageBusy?'checking':'retry'" :disabled="busy" @click="emit('retryUsage')"/>
+  <button v-else-if="usageFailed" type="button" class="seller-use-button" :disabled="busy || usageBusy" @click="emit('retryUsage')">
     Thử cập nhật số lượt
   </button>
   <ul v-if="items.length" class="seller-voucher-list" aria-label="Voucher của gian hàng">

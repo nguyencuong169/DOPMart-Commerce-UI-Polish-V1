@@ -124,3 +124,13 @@ test('V1 first Gift purchase shows a locked waiting control before any recovery 
  await waiting.evaluate(el=>(el as HTMLButtonElement).click());await expect.poll(()=>f.writes.length).toBe(1);
  release();await expect(page.locator('#prepaid-purchase-qa-purchase')).toBeVisible();expect(f.writes).toHaveLength(1);
 });
+
+test('V1 invalid gift code stays in the common field and focuses the exact input without claiming',async({page})=>{
+ const f=await fixture(page);await page.goto('/prepaid?ui=v1');
+ await page.getByRole('navigation',{name:'Tác vụ thẻ trả trước'}).getByRole('button',{name:'Nhận quà',exact:true}).click();
+ const input=page.locator('#prepaid-claim-code');await input.fill('abc');
+ const claim=page.getByRole('button',{name:'Nhận thẻ vào tài khoản này',exact:true});await expect(claim).toBeEnabled();await claim.click();
+ await expect(input).toBeFocused();await expect(input).toHaveAttribute('aria-invalid','true');
+ await expect(input.locator('xpath=ancestor::div[contains(@class,"dop-field-control")]/..').locator('#prepaid-claim-error')).toContainText('Mã nhận quà không hợp lệ');
+ await input.fill(code);await expect(input).not.toHaveAttribute('aria-invalid','true');expect(f.claims()).toBe(0);
+});

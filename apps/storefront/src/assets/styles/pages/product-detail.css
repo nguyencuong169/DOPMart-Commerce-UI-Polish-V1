@@ -461,7 +461,7 @@ button.pdp25-bundle-item:hover {
 }
 
 @media (max-width: 359px) {
-  .pdp25-actions .purchase-btn:not(.pdp25-favorite,.pdp25-mobile-add) svg:not(.commerce214-spinner) {
+  .pdp25-actions .purchase-btn:not(.pdp25-favorite,.pdp25-mobile-add,[aria-busy=true]) svg:not(.commerce214-spinner) {
     display: none;
   }
 }
@@ -659,12 +659,12 @@ button.pdp25-bundle-item:hover {
   min-height: 50px;
 }
 
-#pdp-view .pdp25-actions .purchase-btn-primary,
-#pdp-view .pdp211-bundle-summary .purchase-btn-primary {
+#pdp-view .pdp25-actions .purchase-btn-primary:not(.dop-async-button:not([data-phase="idle"])),
+#pdp-view .pdp211-bundle-summary .purchase-btn-primary:not(.dop-async-button:not([data-phase="idle"])) {
   background: var(--commerce-action);
 }
 
-#pdp-view .pdp25-actions .purchase-btn-primary:disabled {
+#pdp-view .pdp25-actions .purchase-btn-primary:disabled:not(.dop-async-button:not([data-phase="idle"])) {
   background: var(--commerce-neutral);
   color: var(--commerce-action);
 }
@@ -1187,8 +1187,8 @@ button.pdp25-bundle-item:hover {
   cursor: progress;
 }
 
-#pdp-view .pdp25-actions .purchase-btn-primary[aria-busy=true],
-#pdp-view .pdp211-bundle-summary .purchase-btn-primary[aria-busy=true] {
+#pdp-view .pdp25-actions .purchase-btn-primary[aria-busy=true]:not(.dop-async-button),
+#pdp-view .pdp211-bundle-summary .purchase-btn-primary[aria-busy=true]:not(.dop-async-button) {
   background: var(--commerce-action);
   color: var(--commerce-paper);
   border-color: var(--commerce-action);

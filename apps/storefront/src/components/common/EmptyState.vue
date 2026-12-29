@@ -1,14 +1,18 @@
 <script setup lang="ts">
 import { PackageOpen, AlertCircle, Search, ArrowRight, RefreshCw, ShoppingBasket, ShoppingBag, Heart, Ticket } from '@lucide/vue';
+import DopAsyncButton from './DopAsyncButton.vue';
 withDefaults(defineProps<{
   message:string;
   title?:string;
   actionLabel?:string;
+  actionBusy?:boolean;
+  actionDisabled?:boolean;
   variant?:'empty'|'error'|'search';
   icon?:'package'|'cart'|'checkout'|'wishlist'|'voucher';
   headingLevel?:'h1'|'h2'|'h3';
   compact?:boolean;
 }>(),{variant:'empty',icon:'package',headingLevel:'h3',compact:false});
+const v1=__STOREFRONT_DESIGN__==='v1';
 const emit=defineEmits<{action:[]}>();
 </script>
 <template>
@@ -28,7 +32,10 @@ const emit=defineEmits<{action:[]}>();
     </div>
     <div v-if="actionLabel || $slots.actions" class="commerce29-state-actions">
       <slot name="actions">
-        <button v-if="actionLabel" type="button" class="purchase-btn purchase-btn-outline" @click="emit('action')"><RefreshCw v-if="variant==='error'" :size="17" aria-hidden="true"/>{{actionLabel}}<ArrowRight v-if="variant!=='error'" :size="17" aria-hidden="true"/></button>
+        <DopAsyncButton v-if="actionLabel && v1 && variant==='error'" class="purchase-btn purchase-btn-outline"
+          variant="outline" icon="refresh" :phase="actionBusy?'checking':'idle'"
+          :label="actionBusy?'Đang tải…':actionLabel" :disabled="actionDisabled" @click="emit('action')" />
+        <button v-else-if="actionLabel" type="button" class="purchase-btn purchase-btn-outline" @click="emit('action')"><RefreshCw v-if="variant==='error'" :size="17" aria-hidden="true"/>{{actionLabel}}<ArrowRight v-if="variant!=='error'" :size="17" aria-hidden="true"/></button>
       </slot>
     </div>
   </div>

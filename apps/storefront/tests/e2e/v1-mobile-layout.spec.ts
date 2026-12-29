@@ -82,7 +82,7 @@ for (const width of [320,390,430]) {
     await expect(orderEmpty).toHaveCSS('border-top-style','dashed');
     const emptyBackground=await orderEmpty.evaluate(el=>getComputedStyle(el).backgroundColor);
     const refresh=page.getByRole('button',{name:'Làm mới trạng thái'});
-    await expect(refresh.locator('span')).toBeHidden();
+    await expect(refresh.locator('.dop-action-copy > span')).toBeHidden();
     await expect(refresh.locator('svg')).toBeVisible();
     expect((await inside(page,refresh)).width).toBeGreaterThanOrEqual(44);
     await expect(page.getByRole('button',{name:/^Lọc trạng thái đơn:/})).toHaveCount(0);

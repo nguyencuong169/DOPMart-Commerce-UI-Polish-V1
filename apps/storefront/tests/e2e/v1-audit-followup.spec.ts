@@ -471,6 +471,10 @@ for(const width of [390,1440])test('V1 wishlist Back restores exact product cont
   await expect(cards).toHaveCount(many.length);
   await expect.poll(()=>page.evaluate(saved=>Math.abs(scrollY-saved),scroll)).toBeLessThan(12);
   await expect(link).toBeInViewport();
+  if(width===390)expect(await page.evaluate(()=>{
+    const layout=document.querySelector<HTMLElement>('.storefront-layout')!,dock=document.querySelector<HTMLElement>('.mobile-bnav')!;
+    return Math.round(parseFloat(getComputedStyle(layout).paddingBottom))>=Math.round(dock.getBoundingClientRect().height);
+  })).toBe(true);
 });
 
 test('V1 account menu navigates all personal tabs and restores wishlist scroll on actual Back',async({page})=>{

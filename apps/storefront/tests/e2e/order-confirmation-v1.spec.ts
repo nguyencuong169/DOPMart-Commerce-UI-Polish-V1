@@ -201,6 +201,8 @@ test('guest receipt reports clipboard rejection and keeps the full code', async 
     Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
       writeText:()=>Promise.reject(new DOMException('clipboard access denied','NotAllowedError')),
     }});
+    // Both browser clipboard routes must fail to exercise the manual fallback.
+    Object.defineProperty(document,'execCommand',{configurable:true,value:()=>false});
   });
   await confirmation.getByRole('button',{name:'Sao chép',exact:true}).click();
   await expect(confirmation.getByRole('alert')).toContainText('sao chép thủ công');

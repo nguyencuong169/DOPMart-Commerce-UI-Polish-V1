@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 import { mockVisualApi, product } from './visualFixture';
 
-for (const width of [320, 390, 767, 768, 1024, 1366, 1440, 1920]) {
+for (const width of [320, 375, 390, 430, 767, 768, 1024, 1366, 1440, 1920]) {
   test('V1 market search fills the available toolbar width at '+width+'px', async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -49,6 +49,14 @@ for (const width of [320, 390, 767, 768, 1024, 1366, 1440, 1920]) {
     await expect(page.locator('.pm1-row')).toHaveCount(1);
     await input.fill('nước');
     await expect(page.locator('.pm1-row')).toHaveCount(0);
+    const clear=toolbar.getByRole('button',{name:'Xóa từ khóa tìm gian hàng'});
+    const clearBox=(await clear.boundingBox())!;
+    expect(clearBox.width).toBeGreaterThanOrEqual(44);
+    expect(clearBox.height).toBeGreaterThanOrEqual(44);
+    await clear.click();
+    await expect(input).toHaveValue('');
+    await expect(input).toBeFocused();
+    await expect(page.locator('.pm1-row')).toHaveCount(1);
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
   });
 }

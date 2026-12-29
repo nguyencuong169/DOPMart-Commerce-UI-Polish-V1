@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DopSearchField from "../components/common/DopSearchField.vue";
 import DopAsyncButton from "../components/common/DopAsyncButton.vue";
 import { recordedUnitArtwork } from "../utils/productArtwork";
 import { homeUnitDetailLink } from "../utils/homeSaleUnit";
@@ -99,6 +100,12 @@ const tabs = v2
 const route = useRoute(),
   router = useRouter();
 const recoveryNotice = ref("");
+const manualOrderRead=ref(false);
+async function readOrdersAgain(){
+  if (manualOrderRead.value||ordersLoading.value) return;
+  manualOrderRead.value=true;
+  try { await refreshOrders(); } finally { manualOrderRead.value=false; }
+}
 async function refreshOrders() {
   await loadCurrentPage();
   if (!connected.value || busy.value) return;
@@ -299,22 +306,39 @@ watch([() => rebuyOrder.value?.id, rebuyTarget], async ([id, target]) => {
   }
 }, { flush: "post", immediate: true });
 const revealedOrderCode = ref('');
+const copiedOrderCode = ref('');
+const copyingOrderCode = ref('');
+let copyTimeout:ReturnType<typeof setTimeout>|undefined;
+let copySequence=0;
+if (!v2) {
+  watch(checkoutOwner,()=>{++copySequence;clearTimeout(copyTimeout);copiedOrderCode.value='';copyingOrderCode.value='';},{flush:'sync'});
+  onUnmounted(()=>{++copySequence;clearTimeout(copyTimeout);});
+}
 const displayOrderCode = (id:string) => v2 || revealedOrderCode.value === id ? id : compactOrderReference(id);
 if (!v2) watch(checkoutOwner, () => { revealedOrderCode.value = ''; });
 async function copyOrder(id: string) {
+  if (!v2 && copyingOrderCode.value) return;
+  const seq=++copySequence;
+  if (!v2) { clearTimeout(copyTimeout); copiedOrderCode.value=''; copyingOrderCode.value=id; }
   try {
     await navigator.clipboard.writeText(id);
+    if (!v2 && seq!==copySequence) return;
+    if (!v2) {
+      copiedOrderCode.value=id;
+      copyTimeout=setTimeout(()=>{ if(seq===copySequence) copiedOrderCode.value=''; }, 1500);
+    }
     if (!v2 && revealedOrderCode.value === id) revealedOrderCode.value = '';
     actions.showToast("Đã sao chép mã đơn", "success");
   } catch {
     // If clipboard permission is unavailable, expose the full selectable
     // reference rather than leaving the user with only the display suffix.
+    if (!v2 && seq!==copySequence) return;
     if (!v2) revealedOrderCode.value = id;
     actions.showToast(
       "Chưa sao chép được mã đơn. Bạn có thể chọn mã để sao chép.",
       "error",
     );
-  }
+  } finally { if (!v2 && seq===copySequence) copyingOrderCode.value=''; }
 }
 
 const searchQuery = computed(() => v2 ? search.value.trim() : orderReferenceSearch(search.value));
@@ -681,7 +705,12 @@ onUnmounted(() => {
               <template v-if="displayOrderCode(justCreated.id) !== justCreated.id"><span aria-hidden="true">#{{ displayOrderCode(justCreated.id) }}</span><span class="commerce27-sr-only">#{{ justCreated.id }}</span></template>
               <template v-else>#{{ justCreated.id }}</template>
             </strong
-            ><button
+            >
+            <DopAsyncButton v-if="!v2" class="customer216-copy" variant="ghost" icon="copy" icon-only :aria-label="'Sao chép mã đơn vừa tạo '+justCreated.id"
+              :label="(copiedOrderCode===justCreated.id?'Đã sao chép mã đơn vừa tạo ':copyingOrderCode===justCreated.id?'Đang sao chép mã đơn vừa tạo ':'Sao chép mã đơn vừa tạo ')+justCreated.id"
+              :phase="copiedOrderCode===justCreated.id?'success':copyingOrderCode===justCreated.id?'pending':'idle'"
+              :disabled="!!copyingOrderCode" @click="copyOrder(justCreated.id)" />
+            <button v-else
               type="button"
               class="customer216-copy"
               :aria-label="'Sao chép mã đơn vừa tạo ' + justCreated.id"
@@ -760,7 +789,9 @@ onUnmounted(() => {
               </button>
             </div>
             <div v-if="v2 || count('all')" class="customer26-search-row">
-              <label class="customer26-search"
+              <DopSearchField v-if="!v2" v-model="search" class="customer26-search"
+                label="Tìm theo mã đơn hoặc sản phẩm" placeholder="Tìm đơn hàng" clear-label="Xóa từ khóa tìm đơn" />
+              <label v-else class="customer26-search"
                 ><Search :size="18" aria-hidden="true" /><input
                   v-model="search"
                   aria-label="Tìm theo mã đơn hoặc sản phẩm"
@@ -791,8 +822,11 @@ onUnmounted(() => {
               <p v-if="v2 || count('all')" class="customer26-muted" aria-live="polite">
                 {{ serverPaged ? ordersTotal : filtered.length }} đơn hàng
               </p>
+              <DopAsyncButton v-if="remote && !v2" class="purchase-text-link order-refresh-action" variant="ghost" icon="refresh"
+                :label="manualOrderRead?'Đang tải…':'Làm mới trạng thái'" :phase="manualOrderRead?'checking':'idle'"
+                :disabled="ordersLoading" aria-label="Làm mới trạng thái" title="Làm mới trạng thái" @click="readOrdersAgain" />
               <button
-                v-if="remote"
+                v-else-if="remote"
                 class="purchase-text-link order-refresh-action"
                 :disabled="ordersLoading"
                 aria-label="Làm mới trạng thái"
@@ -842,8 +876,8 @@ onUnmounted(() => {
             heading-level="h2"
             title="Chưa tải được đơn hàng"
             :message="ordersError"
-            action-label="Thử lại"
-            @action="refreshOrders"
+            action-label="Thử lại" :action-busy="manualOrderRead" :action-disabled="ordersLoading"
+            @action="v2 ? refreshOrders() : readOrdersAgain()"
           />
           <EmptyState
             v-else-if="!items.length"
@@ -900,7 +934,11 @@ onUnmounted(() => {
                   <p class="customer26-muted"><time v-if="!v2" :datetime="o.isoDate" :title="o.dateLabel">{{ compactOrderDate(o.isoDate, o.dateLabel) }}</time><template v-else>{{ o.dateLabel }}</template></p><span v-if="o.groupOrder" class="customer26-group-order-tag">Đơn nhóm · {{ o.groupOrder.name }}</span>
                   <div class="customer216-order-code">
                     <h2 :title="v2 ? undefined : o.id" :aria-label="v2 ? undefined : '#' + o.id">#{{ displayOrderCode(o.id) }}</h2>
-                    <button
+                    <DopAsyncButton v-if="!v2" class="customer216-copy" variant="ghost" icon="copy" icon-only :aria-label="'Sao chép mã đơn '+o.id"
+                      :label="(copiedOrderCode===o.id?'Đã sao chép mã đơn ':copyingOrderCode===o.id?'Đang sao chép mã đơn ':'Sao chép mã đơn ')+o.id"
+                      :phase="copiedOrderCode===o.id?'success':copyingOrderCode===o.id?'pending':'idle'"
+                      :disabled="!!copyingOrderCode" @click="copyOrder(o.id)" />
+                    <button v-else
                       type="button"
                       class="customer216-copy"
                       :aria-label="'Sao chép mã đơn ' + o.id"

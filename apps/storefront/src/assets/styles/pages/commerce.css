@@ -3610,7 +3610,8 @@ html[data-storefront-design="v1"] :is(#orders-view, #account-view) .customer26-o
     justify-content:center;
     flex:none;
   }
-  #cart-view .cart25-remove-selected > span { display:none; }
+  #cart-view .cart25-remove-selected > span:not(.dop-action-copy),
+  #cart-view .cart25-remove-selected .dop-action-copy > span { display:none; }
   #cart-view .cart25-toolbar-title h2 { font-size:16px; }
   #cart-view .cart25-remove-suffix,
   #cart-view .cart25-unit-suffix,
@@ -3925,7 +3926,8 @@ html[data-storefront-design="v1"] :is(#orders-view, #account-view) .customer26-o
     margin:0; padding:0;
     border-radius: var(--commerce-control-radius); background: var(--commerce-neutral);
   }
-  #orders-view .v1-account-toolbar .order-refresh-action span { display: none; }
+  #orders-view .v1-account-toolbar .order-refresh-action > span:not(.dop-action-copy),
+  #orders-view .v1-account-toolbar .order-refresh-action .dop-action-copy > span { display: none; }
   #orders-view .v1-account-toolbar:not(:has(.order-refresh-action)) .customer26-search { margin-inline-end:0; }
   #account-view .customer26-voucher-panel {
     display: grid;
@@ -4915,8 +4917,10 @@ html[data-storefront-design="v1"] #orders-view .v1-orders-empty-toolbar .custome
 html[data-storefront-design="v1"] #orders-view .v1-orders-empty-toolbar .order-refresh-action {
   display:inline-flex; align-items:center; justify-content:center; width:auto; min-height:44px; padding-inline:10px; gap:6px;
 }
-html[data-storefront-design="v1"] #orders-view .v1-orders-empty-toolbar .order-refresh-action span { display:inline; }
+html[data-storefront-design="v1"] #orders-view .v1-orders-empty-toolbar .order-refresh-action > span:not(.dop-action-copy),
+html[data-storefront-design="v1"] #orders-view .v1-orders-empty-toolbar .order-refresh-action .dop-action-copy > span { display:inline; }
 @media(max-width:767px) {
   html[data-storefront-design="v1"] #orders-view .v1-orders-empty-toolbar .order-refresh-action { inline-size:44px; padding:0; }
-  html[data-storefront-design="v1"] #orders-view .v1-orders-empty-toolbar .order-refresh-action span { display:none; }
+  html[data-storefront-design="v1"] #orders-view .v1-orders-empty-toolbar .order-refresh-action > span:not(.dop-action-copy),
+  html[data-storefront-design="v1"] #orders-view .v1-orders-empty-toolbar .order-refresh-action .dop-action-copy > span { display:none; }
 }

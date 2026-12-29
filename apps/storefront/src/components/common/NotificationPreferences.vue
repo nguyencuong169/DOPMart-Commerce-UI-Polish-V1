@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DopAsyncButton from './DopAsyncButton.vue';
 import { Bell, Newspaper, Tag } from '@lucide/vue';
 import { onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import { connected, request, subscribeCustomerCommerce } from '../../services/customer';
@@ -18,6 +19,7 @@ const saving = ref(false);
 const savingKey=ref<keyof Preferences|null>(null);
 const failedLoad = ref(false);
 const failedChange = ref<PreferenceChange | null>(null);
+const retryingChange = ref<PreferenceChange | null>(null);
 const notice = ref('');
 let mounted = false;
 let session = 0;
@@ -83,6 +85,7 @@ async function save(change: PreferenceChange, retry = false) {
   const owner = session;
   saving.value = true;
   savingKey.value=change.key;
+  retryingChange.value=v1&&retry?change:null;
   failedChange.value = null;
   notice.value = '';
   try {
@@ -124,6 +127,7 @@ async function save(change: PreferenceChange, retry = false) {
     if (isActive(owner)) {
       saving.value = false;
       savingKey.value=null;
+      retryingChange.value=null;
       if (refreshPending) refreshFromPeer();
     }
   }
@@ -145,6 +149,7 @@ watch(connected, signedIn => {
   savingKey.value=null;
   failedLoad.value = false;
   failedChange.value = null;
+  retryingChange.value=null;
   notice.value = '';
   if (signedIn) void load();
 }, { flush: 'sync' });
@@ -224,9 +229,12 @@ onBeforeUnmount(() => {
     </div>
 
     <p v-if="(!v1&&saving) || notice" class="preference-feedback" role="status">{{ saving ? 'Đang lưu…' : notice }}</p>
-    <div v-if="failedChange" class="preference-feedback preference-feedback--error" role="status">
+    <div v-if="failedChange || retryingChange" class="preference-feedback preference-feedback--error" role="status">
       <span>Chưa xác nhận được thay đổi.</span>
-      <button type="button" class="purchase-btn purchase-btn-outline" @click="save(failedChange, true)">Thử lưu lại</button>
+      <DopAsyncButton v-if="v1" class="purchase-btn purchase-btn-outline" variant="outline" icon="refresh"
+        :label="retryingChange?'Đang kiểm tra…':'Thử lưu lại'" :phase="retryingChange?'checking':'retry'"
+        :disabled="loading||saving" @click="failedChange && save(failedChange,true)" />
+      <button v-else-if="failedChange" type="button" class="purchase-btn purchase-btn-outline" @click="save(failedChange, true)">Thử lưu lại</button>
     </div>
   </section>
 </template>

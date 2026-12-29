@@ -648,21 +648,21 @@
   }
 }
 
-.storefront-layout :is(.purchase-page,.commerce-login,.commerce27-state,.commerce-home,.deals-view) :is(.purchase-btn-primary,.commerce-auth-submit,.cart-group-cta,.btn-pill-primary):not(:disabled):not([aria-busy=true]):not(.commerce233-confirmed) {
+.storefront-layout :is(.purchase-page,.commerce-login,.commerce27-state,.commerce-home,.deals-view) :is(.purchase-btn-primary,.commerce-auth-submit,.cart-group-cta,.btn-pill-primary):not(:disabled):not([aria-busy=true]):not(.commerce233-confirmed):not(:where(.dop-async-button[data-phase="next"])) {
   background: var(--commerce-action);
   border-color: var(--commerce-action);
   color: var(--commerce-paper);
 }
 
 @media (hover: hover) {
-  .storefront-layout :is(.purchase-page,.commerce-login,.commerce27-state,.commerce-home,.deals-view) :is(.purchase-btn-primary,.commerce-auth-submit,.cart-group-cta,.btn-pill-primary):not(:disabled):not([aria-busy=true]):not(.commerce233-confirmed):hover {
+  .storefront-layout :is(.purchase-page,.commerce-login,.commerce27-state,.commerce-home,.deals-view) :is(.purchase-btn-primary,.commerce-auth-submit,.cart-group-cta,.btn-pill-primary):not(:disabled):not([aria-busy=true]):not(.commerce233-confirmed):not(:where(.dop-async-button[data-phase="next"])):hover {
     background: var(--commerce-action-hover);
     border-color: var(--commerce-action-hover);
     color: var(--commerce-paper);
   }
 }
 
-.storefront-layout :is(.purchase-page,.commerce-login,.commerce27-state,.commerce-home,.deals-view) :is(.purchase-btn-primary,.commerce-auth-submit,.cart-group-cta,.btn-pill-primary):not(:disabled):not([aria-busy=true]):not(.commerce233-confirmed):active {
+.storefront-layout :is(.purchase-page,.commerce-login,.commerce27-state,.commerce-home,.deals-view) :is(.purchase-btn-primary,.commerce-auth-submit,.cart-group-cta,.btn-pill-primary):not(:disabled):not([aria-busy=true]):not(.commerce233-confirmed):not(:where(.dop-async-button[data-phase="next"])):active {
   background: var(--commerce-action-hover);
   border-color: var(--commerce-action-hover);
   color: var(--commerce-paper);

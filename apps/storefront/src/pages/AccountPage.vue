@@ -5,6 +5,9 @@ import EmptyState from "../components/common/EmptyState.vue";
 import PurchasePageHeader from "../components/common/PurchasePageHeader.vue";
 import DopSelect from "../components/common/DopSelect.vue";
 import DopAsyncButton from "../components/common/DopAsyncButton.vue";
+import DopFormField from "../components/common/DopFormField.vue";
+import { useFieldValidation } from "../composables/useFieldValidation";
+import { useVoucherCardAction } from "../composables/useVoucherCardAction";
 import * as customer from "../services/customer";
 import AccountAuthMethods from "../components/common/AccountAuthMethods.vue";
 import {
@@ -216,6 +219,63 @@ const walletRows=computed(()=>[
   ...visibleWalletCodes.value.map(code=>({key:'dop:'+code,code,issuer:'DOP Mart',partner:null as PartnerOffer|null,offer:dealsState.offers.get(code),issue:voucherIssue(code),saved:dealsState.saved.includes(code)})),
   ...visiblePartnerCodes.value.map(p=>({key:'partner:'+p.id,code:p.code,issuer:p.issuerName,partner:p as PartnerOffer|null,offer:p,issue:partnerVoucherIssue(p),saved:!!p.saved})),
 ]);
+type WalletRow=(typeof walletRows.value)[number];
+const { checking: choosingWallet, problem: walletChoiceProblem, check: checkWalletChoice, use: useWalletChoice }=useVoucherCardAction();
+const walletTarget=(row:WalletRow)=>({code:row.code,id:row.partner?.id});
+const changingWallet=ref('');
+const checkingWalletRemoval=ref(false);
+const removalProblems=reactive<Record<string,{message:string;uncertain:boolean}>>({});
+const walletBlocked=computed(()=>!!changingWallet.value||!!choosingWallet.value||dealsState.walletBusy||walletSourceLoading.value);
+watch(customer.connected,()=>{
+  changingWallet.value='';checkingWalletRemoval.value=false;
+  for(const key of Object.keys(removalProblems))delete removalProblems[key];
+},{flush:'sync'});
+function confirmedWalletRemoval(row:WalletRow){
+  // Match the exact issuer, not a same-named voucher in another store.
+  if(row.partner){
+    if(checkoutDraft.sellerVouchers?.[row.partner.partnerStoreId]===row.code)
+      chooseCheckoutPartnerVoucher(row.partner.partnerStoreId,null);
+  }else if(checkoutDraft.voucher===row.code)chooseCheckoutVoucher(null);
+  delete removalProblems[row.key];
+  actions.showToast('Đã bỏ lưu '+row.code+' · '+row.issuer);
+}
+async function changeWalletRow(row:WalletRow){
+  if(walletBlocked.value||!customer.connected.value||!row.saved)return;
+  const revision=customer.sessionRevision(),key=row.key;
+  changingWallet.value=key;
+  const uncertain=removalProblems[key]?.uncertain;
+  checkingWalletRemoval.value=!!uncertain;
+  try{
+    if(uncertain){
+      // Recover by reading; a lost response must not cause an automatic DELETE.
+      const ok=row.partner?await loadPartnerVouchers(true):await loadSavedVouchers();
+      if(revision!==customer.sessionRevision())return;
+      if(!ok){
+        removalProblems[key]={message:'Chưa kiểm tra được mã đã lưu. Thử lại khi có kết nối.',uncertain:true};
+        return;
+      }
+      const saved=row.partner?dealsState.partnerOffers.some(p=>p.id===row.partner?.id&&p.saved):dealsState.saved.includes(row.code);
+      if(!saved)confirmedWalletRemoval(row);
+      else delete removalProblems[key];
+      return;
+    }
+    delete removalProblems[key];
+    const ok=row.partner?await removePartnerVoucher(row.partner.id):await removeSavedVoucher(row.code);
+    if(revision!==customer.sessionRevision())return;
+    if(ok)confirmedWalletRemoval(row);
+    else removalProblems[key]={message:dealsState.mutationUncertain?'Chưa xác nhận được việc bỏ lưu. Kiểm tra lại.':dealsState.mutationError||'Chưa bỏ lưu được mã. Vui lòng thử lại.',uncertain:dealsState.mutationUncertain};
+  }finally{
+    if(revision===customer.sessionRevision()&&changingWallet.value===key){
+      changingWallet.value='';checkingWalletRemoval.value=false;
+    }
+  }
+}
+async function chooseWalletRow(row:WalletRow){
+  if(walletBlocked.value||removalProblems[row.key]?.uncertain||!row.saved||row.issue)return;
+  const target=walletTarget(row);
+  if(walletChoiceProblem(target)?.uncertain)await checkWalletChoice(target);
+  else await useWalletChoice(target);
+}
 function walletBenefit(row:(typeof walletRows.value)[number]){
   const p=row.offer;
   if(!p||p.value==null)return row.partner?.lastDiscount?'Đã giảm '+formatMoney(row.partner.lastDiscount):'Chưa có thông tin mức giảm';
@@ -378,6 +438,7 @@ if (__STOREFRONT_DESIGN__ !== 'v2') {
 }
 watch(tab, () => {
   syncProfile();
+  profileValidation.reset();addressValidation.reset();
   formError.value = "";
   profileError.value = "";
   profileNotice.value = "";
@@ -420,14 +481,22 @@ function addressContact(a: Address) {
   const name = !v2 && a.recipient === a.label ? "" : a.recipient;
   return [name, a.phone].filter(Boolean).join(" · ");
 }
+const addressValidation=useFieldValidation(['name','phone','street'] as const,
+  field=>validateDelivery(address)[field]||'',field=>document.getElementById('account-addr-'+field));
+const profileValidation=useFieldValidation(['name','phone'] as const,field=>{
+  if(field==='name')return !draft.name.trim()||draft.name.trim().length>200?'Nhập họ và tên hợp lệ.':'';
+  return draft.phone.trim()&&validateDelivery({name:draft.name.trim()||'Khách',phone:draft.phone,street:'Địa chỉ'}).phone?'Nhập số điện thoại hợp lệ.':'';
+},field=>document.getElementById('account-prof-'+field));
 const addressFieldErrors = reactive<{ name?: string; phone?: string; street?: string }>({});
 const profileFieldErrors = reactive<{ name?: string; phone?: string }>({});
 function clearAddressErrors() {
+  addressValidation.reset();
   delete addressFieldErrors.name;
   delete addressFieldErrors.phone;
   delete addressFieldErrors.street;
 }
 function openAddress(a?: Address) {
+  if(busy.value)return;
   clearAddressRecovery();addressNotice.value="";
   editing.value = a?.id || "";
   addressBaseline=a?addressFields(a):undefined;
@@ -457,6 +526,9 @@ async function saveAddress() {
     return;
   }
   formError.value = "";
+  if(!v2){if(!(await addressValidation.validateAll(['name','phone','street'])))return;if(tab.value!=='addresses'||!showAddressForm.value)return;}
+  if(busy.value)return;
+  if(v2){
   clearAddressErrors();
   const errors = validateDelivery(address);
   if (Object.keys(errors).length) {
@@ -467,6 +539,7 @@ async function saveAddress() {
     const firstId = errors.name ? "account-addr-name" : errors.phone ? "account-addr-phone" : "account-addr-street";
     document.getElementById(firstId)?.focus();
     return;
+  }
   }
   busy.value = true;
   const fields=addressDraft();
@@ -516,6 +589,10 @@ async function saveAddress() {
   } catch (error) {
     if (!currentAddressSession(session)) return;
     const status = (error as { status?: number })?.status;
+    if(!v2&&(error as {reason?:string})?.reason==='INVALID_DELIVERY_PHONE'){
+      addressValidation.setServerError('phone','Nhập số điện thoại hợp lệ.');
+      await addressValidation.focus('phone');return;
+    }
     if(!v2&&id&&expected&&(status===409||status===404)){
       const rows=await loadAddresses();
       if(!currentAddressSession(session))return;
@@ -576,15 +653,19 @@ async function saveAddress() {
   }
 }
 function confirmAddressRemoval(row:Address){
+  if(busy.value)return;
+  addressDeleteUncertain.value=false;
   confirmDelete.value=row.id;
   addressDeleteReview={id:row.id,fields:addressFields(row)};
   if (!v2) addressError.value = '';
 }
 function cancelAddressRemoval() {
+  addressDeleteUncertain.value=false;
   confirmDelete.value = '';
   addressDeleteReview = undefined;
 }
 const removingAddress=ref("");
+const addressDeleteUncertain=ref(false);
 async function removeAddress(id: string) {
   if (busy.value) return;
   busy.value = true;
@@ -593,6 +674,7 @@ async function removeAddress(id: string) {
   const session = customer.sessionRevision();
   const finish = () => {
     confirmDelete.value = "";
+    addressDeleteUncertain.value=false;
     actions.showToast("Đã xóa địa chỉ");
     void nextTick(() => {
       if (!document.activeElement || document.activeElement === document.body) {
@@ -602,6 +684,22 @@ async function removeAddress(id: string) {
     });
   };
   try {
+    if(!v2&&addressDeleteUncertain.value){
+      const rows=await loadAddresses();
+      if(!currentAddressSession(session))return;
+      if(!rows){addressError.value="Chưa kiểm tra được việc xóa địa chỉ. Thử lại khi có kết nối.";return;}
+      const latest=rows.find(row=>row.id===id);
+      if(!latest){finish();return;}
+      addressDeleteUncertain.value=false;
+      const reviewed=addressDeleteReview?.fields;
+      if(!reviewed||addressKeys.some(key=>latest[key]!==reviewed[key])){
+        confirmDelete.value="";addressDeleteReview=undefined;
+        addressError.value="Địa chỉ vừa thay đổi trên thiết bị khác. Kiểm tra lại trước khi xóa.";
+        return;
+      }
+      addressError.value="Địa chỉ vẫn còn. Xác nhận nếu bạn muốn xóa.";
+      return;
+    }
     await customer.request("/commerce/addresses/" + encodeURIComponent(id), "DELETE",
       !v2&&addressDeleteReview?.id===id?{expected:addressDeleteReview.fields}:undefined);
     if (!currentAddressSession(session)) return;
@@ -626,7 +724,8 @@ async function removeAddress(id: string) {
       const rows = await loadAddresses();
       if (!currentAddressSession(session)) return;
       if (rows && !rows.some(row => row.id === id)) { finish(); return; }
-      addressError.value = "Chưa xác nhận được việc xóa địa chỉ. Vui lòng thử lại.";
+      addressDeleteUncertain.value=true;
+      addressError.value = "Chưa xác nhận được việc xóa địa chỉ. Kiểm tra lại trước khi xóa.";
       return;
     }
     addressError.value = "Không thể xóa địa chỉ. Vui lòng thử lại.";
@@ -644,6 +743,9 @@ async function saveProfile() {
   }
   profileNotice.value = "";
   profileError.value = "";
+  if(!v2){if(!(await profileValidation.validateAll(['name','phone'])))return;if(tab.value!=='profile')return;}
+  if(busy.value)return;
+  if(v2){
   delete profileFieldErrors.name;
   delete profileFieldErrors.phone;
   if (!draft.name.trim() || draft.name.trim().length > 200) {
@@ -663,6 +765,7 @@ async function saveProfile() {
     await nextTick();
     document.getElementById(profileFieldErrors.name ? "account-prof-name" : "account-prof-phone")?.focus();
     return;
+  }
   }
   busy.value = true;
   const session = customer.sessionRevision();
@@ -702,7 +805,10 @@ async function saveProfile() {
         phone: update.phone || null,
         ...(!v2?{expected:{name:expected.name,phone:expected.phone||null}}:{}),
       });
-      if(!v2){applyConfirmed(saved);return;}
+      if(!v2){
+        if(customer.connected.value&&session===customer.sessionRevision()&&owner===customer.checkoutOwner.value)applyConfirmed(saved);
+        return;
+      }
       Object.assign(auth.profile, {
         name: saved.name,
         phone: saved.phone || "",
@@ -719,6 +825,10 @@ async function saveProfile() {
   } catch (error) {
     const current = () => customer.connected.value && session === customer.sessionRevision() && owner === customer.checkoutOwner.value;
     const status = (error as { status?: number })?.status;
+    if(!v2&&attempted&&current()&&(error as {reason?:string})?.reason==='INVALID_DELIVERY_PHONE'){
+      profileValidation.setServerError('phone','Nhập số điện thoại hợp lệ.');
+      await profileValidation.focus('phone');return;
+    }
     if(!v2&&attempted&&owner&&current()&&status===409){
       try{
         const saved=await customer.request<SavedProfile>("/commerce/profile");
@@ -770,9 +880,11 @@ async function saveProfile() {
     busy.value = false;
   }
 }
+const logoutBusy=ref(false);
 async function logout() {
   if (busy.value) return;
   busy.value = true;
+  logoutBusy.value=true;
   try {
     if (customer.remote) {
       try {
@@ -799,6 +911,7 @@ async function logout() {
     actions.switchView("login");
   } finally {
     busy.value = false;
+    logoutBusy.value=false;
   }
 }
 let stopOrderEvents: (() => void) | undefined;
@@ -879,8 +992,8 @@ const activeOrderArtwork = computed(() => {
       <div class="customer26-layout">
         <CustomerNav v-if="!v2 || tab !== 'notifications'" :current="tab" :show-notification-preferences="showNotificationPreferences">
           <template v-if="!v2 && isSignedIn" #footer>
-            <button type="button" class="acct-logout" :disabled="busy" @click="logout">
-              <LogOut :size="19" aria-hidden="true" /><span>{{ busy ? "Đang đăng xuất…" : "Đăng xuất" }}</span>
+            <button type="button" class="acct-logout" :disabled="busy" :aria-busy="logoutBusy||undefined" @click="logout">
+              <LogOut :size="19" aria-hidden="true"/><span>{{ logoutBusy ? "Đang đăng xuất…" : "Đăng xuất" }}</span>
             </button>
           </template>
         </CustomerNav>
@@ -1235,7 +1348,7 @@ const activeOrderArtwork = computed(() => {
               </button>
             </p>
             <p v-if="wishError" class="customer26-error" role="alert">
-              {{ wishError }} <button v-if="!v2" type="button" class="purchase-text-link" @click="refreshWishes">Thử lại</button>
+              {{ wishError }} <DopAsyncButton v-if="!v2" class="purchase-text-link" variant="ghost" icon="refresh" :phase="wishLoading?'checking':'idle'" :label="wishLoading?'Đang tải…':'Thử lại'" @click="refreshWishes"/>
             </p>
             <p v-else-if="!v2 && wishLoading && !wishes.length" role="status" class="customer26-muted">Đang tải danh sách đã lưu…</p>
             <div
@@ -1267,8 +1380,8 @@ const activeOrderArtwork = computed(() => {
                 @change="sort = String($event)"
               />
               <div v-else class="customer212-actions">
-                <button v-if="customer.remote" type="button" class="purchase-btn purchase-btn-outline"
-                  :disabled="wishLoading" aria-label="Làm mới" title="Làm mới" @click="refreshWishes"><RefreshCw :size="16" aria-hidden="true" /></button>
+                <DopAsyncButton v-if="customer.remote" class="purchase-btn purchase-btn-outline" variant="outline" icon="refresh" icon-only
+                  :phase="wishLoading?'checking':'idle'" :label="wishLoading?'Đang làm mới…':'Làm mới'" title="Làm mới" @click="refreshWishes"/>
                 <button v-if="wishes.length" type="button" class="purchase-btn purchase-btn-outline v1-wish-select" :disabled="bulkBusy"
                   :aria-pressed="selecting" :aria-label="selecting ? 'Hủy chọn' : 'Chọn món'" :title="selecting ? 'Hủy chọn' : 'Chọn món'"
                   @click="selecting ? stopSelecting() : (selecting = true)"><span>{{ selecting ? "Hủy chọn" : "Chọn món" }}</span><span class="v1-wish-select-compact">{{ selecting ? "Hủy" : "Chọn" }}</span></button>
@@ -1430,8 +1543,8 @@ const activeOrderArtwork = computed(() => {
               @action="loadSavedVouchers"
             />
             <template v-else>
-              <p v-if="v1Wallet&&dealsState.walletError" class="purchase-note" role="status">{{dealsState.walletError}} <button class="purchase-text-link" type="button" @click="loadSavedVouchers">Thử lại</button></p>
-              <p v-if="issuerWallet&&dealsState.partnerError" class="purchase-note" role="status">{{dealsState.partnerError}} <button class="purchase-text-link" type="button" @click="loadPartnerVouchers(true)">Thử lại</button></p>
+              <p v-if="v1Wallet&&dealsState.walletError" class="purchase-note" role="status">{{dealsState.walletError}} <DopAsyncButton variant="ghost" icon="refresh" class="purchase-text-link" :phase="dealsState.walletLoading?'checking':'idle'" :disabled="!!changingWallet||!!choosingWallet||dealsState.walletBusy" :label="dealsState.walletLoading?'Đang tải…':'Thử lại'" @click="loadSavedVouchers"/></p>
+              <p v-if="issuerWallet&&dealsState.partnerError" class="purchase-note" role="status">{{dealsState.partnerError}} <DopAsyncButton v-if="v1Wallet" variant="ghost" icon="refresh" class="purchase-text-link" :phase="dealsState.partnerLoading?'checking':'idle'" :disabled="!!changingWallet||!!choosingWallet||dealsState.walletBusy" :label="dealsState.partnerLoading?'Đang tải…':'Thử lại'" @click="loadPartnerVouchers(true)"/><button v-else class="purchase-text-link" type="button" @click="loadPartnerVouchers(true)">Thử lại</button></p>
               <div v-if="v1Wallet" class="v1-wallet-toolbar">
                 <div class="v1-wallet-tabs" role="group" aria-label="Trạng thái voucher">
                   <button v-for="item in walletTabs" :key="item.key" type="button" class="purchase-btn"
@@ -1477,7 +1590,23 @@ const activeOrderArtwork = computed(() => {
                   <small v-if="v1Wallet&&(row.offer?.ownUses??0)>0">Đã dùng {{row.offer?.ownUses}} lượt</small>
                   <small v-if="row.partner&&!row.partner.storeOpen&&!row.issue">Gian hàng chưa nhận đơn</small>
                 </div>
-                <div class="customer216-voucher-actions">
+                <div v-if="v1Wallet" class="customer216-voucher-actions">
+                  <DopAsyncButton v-if="row.saved && !row.issue" class="purchase-btn purchase-btn-primary"
+                    :aria-label="'Chọn mã ' + row.code + (row.partner?' · '+row.issuer:'')"
+                    :label="choosingWallet===row.key?'Đang kiểm tra…':walletChoiceProblem(walletTarget(row))?.uncertain?'Kiểm tra lại':'Chọn mã'"
+                    :phase="choosingWallet===row.key?'checking':walletChoiceProblem(walletTarget(row))?.uncertain?'recovery':'next'"
+                    :disabled="walletBlocked||!!removalProblems[row.key]?.uncertain"
+                    icon="none" @click="chooseWalletRow(row)"/>
+                  <DopAsyncButton v-if="row.saved" class="purchase-text-link" variant="ghost"
+                    :aria-label="'Bỏ lưu ' + row.code + (row.partner?' · '+row.issuer:'')"
+                    :label="changingWallet===row.key?(checkingWalletRemoval?'Đang kiểm tra…':'Đang bỏ lưu…'):removalProblems[row.key]?.uncertain?'Kiểm tra lại':'Bỏ lưu'"
+                    :phase="changingWallet===row.key?(checkingWalletRemoval?'checking':'pending'):removalProblems[row.key]?.uncertain?'recovery':removalProblems[row.key]?'retry':'idle'"
+                    :disabled="walletBlocked" icon="none" @click="changeWalletRow(row)"/>
+                  <small v-if="removalProblems[row.key] || walletChoiceProblem(walletTarget(row))" role="alert">
+                    {{ removalProblems[row.key]?.message || walletChoiceProblem(walletTarget(row))?.message }}
+                  </small>
+                </div>
+                <div v-else class="customer216-voucher-actions">
                   <button v-if="row.saved && !row.issue"
                     class="purchase-btn purchase-btn-primary"
                     type="button"
@@ -1522,13 +1651,9 @@ const activeOrderArtwork = computed(() => {
             <p v-if="addressLoading">Đang tải địa chỉ…</p>
             <p v-if="addressError" class="customer26-error">
               {{ addressError }}
-              <button
-                v-if="customer.remote"
-                class="purchase-text-link"
-                @click="loadAddresses"
-              >
-                Thử lại
-              </button>
+              <DopAsyncButton v-if="!v2&&customer.remote&&!confirmDelete" class="purchase-text-link" variant="ghost" icon="refresh"
+                :phase="addressLoading?'checking':'idle'" :disabled="busy" :label="addressLoading?'Đang tải…':'Thử lại'" @click="loadAddresses"/>
+              <button v-else-if="v2&&customer.remote" class="purchase-text-link" @click="loadAddresses">Thử lại</button>
             </p>
             <div
               v-for="a in auth.addresses"
@@ -1558,7 +1683,7 @@ const activeOrderArtwork = computed(() => {
                   </button>
                 </div>
                 <V1ConfirmationDialog v-if="!v2 && confirmDelete === a.id" title="Xóa địa chỉ này?" :message="`Địa chỉ ${a.detail} sẽ bị xóa khỏi sổ địa chỉ của bạn.`"
-                  confirm-label="Xác nhận" cancel-label="Hủy" :busy="busy" :error="addressError" @confirm="removeAddress(a.id)" @cancel="cancelAddressRemoval" />
+                   :confirm-label="addressDeleteUncertain?'Kiểm tra lại':'Xác nhận'" cancel-label="Hủy" :busy="busy" :error="addressError" @confirm="removeAddress(a.id)" @cancel="cancelAddressRemoval" />
                 <div v-else-if="v2 && confirmDelete === a.id" class="customer26-confirm">
                   <span>Xóa địa chỉ này?</span
                   ><button
@@ -1603,7 +1728,21 @@ const activeOrderArtwork = computed(() => {
               @submit.prevent="saveAddress"
             >
               <h3>{{ editing ? "Chỉnh sửa địa chỉ" : "Thêm địa chỉ mới" }}</h3>
-              <div class="customer26-fields">
+              <div v-if="!v2" class="customer26-fields">
+                <DopFormField v-if="!customer.remote" id="account-addr-label" label="Tên địa chỉ">
+                  <template #default="{attrs}"><input v-bind="attrs" class="checkout-input" v-model="address.label" maxlength="100" placeholder="Ví dụ: Văn phòng"/></template>
+                </DopFormField>
+                <DopFormField id="account-addr-name" label="Người nhận" :error="addressValidation.errors.name" error-id="account-addr-name-err" :state="busy?'pending':'idle'">
+                  <template #default="{attrs}"><input v-bind="attrs" class="checkout-input" v-model="address.name" autocomplete="name" required maxlength="200" @blur="addressValidation.blur('name')" @input="nextTick(()=>addressValidation.change('name'))"/></template>
+                </DopFormField>
+                <DopFormField id="account-addr-phone" label="Điện thoại" :error="addressValidation.errors.phone" error-id="account-addr-phone-err" :state="busy?'pending':'idle'">
+                  <template #default="{attrs}"><input v-bind="attrs" class="checkout-input" v-model="address.phone" autocomplete="tel" type="tel" required maxlength="30" @blur="addressValidation.blur('phone')" @input="nextTick(()=>addressValidation.change('phone'))"/></template>
+                </DopFormField>
+                <DopFormField class="full" id="account-addr-street" label="Địa chỉ chi tiết" :error="addressValidation.errors.street" error-id="account-addr-street-err" :state="busy?'pending':'idle'">
+                  <template #default="{attrs}"><textarea v-bind="attrs" class="checkout-input" v-model="address.street" autocomplete="street-address" rows="3" required maxlength="500" @blur="addressValidation.blur('street')" @input="nextTick(()=>addressValidation.change('street'))"/></template>
+                </DopFormField>
+              </div>
+              <div v-else class="customer26-fields">
                 <label v-if="!customer.remote"
                   >Tên địa chỉ<input
                     class="checkout-input"
@@ -1682,7 +1821,21 @@ const activeOrderArtwork = computed(() => {
               <UserRound :size="25" class="customer26-accent" aria-hidden="true" />
             </div>
             <form class="customer26-form" novalidate @submit.prevent="saveProfile">
-              <div class="customer26-fields">
+              <div v-if="!v2" class="customer26-fields">
+                <DopFormField id="account-prof-name" label="Họ và tên" :error="profileValidation.errors.name" error-id="account-prof-name-err" :state="busy?'pending':'idle'">
+                  <template #default="{attrs}"><input v-bind="attrs" class="checkout-input" v-model="draft.name" autocomplete="name" required maxlength="200" @blur="profileValidation.blur('name')" @input="profileNotice='';nextTick(()=>profileValidation.change('name'))"/></template>
+                </DopFormField>
+                <DopFormField id="account-prof-phone" label="Điện thoại" :error="profileValidation.errors.phone" error-id="account-prof-phone-err" :state="busy?'pending':'idle'">
+                  <template #default="{attrs}"><input v-bind="attrs" class="checkout-input" v-model="draft.phone" type="tel" autocomplete="tel" maxlength="30" @blur="profileValidation.blur('phone')" @input="profileNotice='';nextTick(()=>profileValidation.change('phone'))"/></template>
+                </DopFormField>
+                <DopFormField id="account-prof-email" label="Email" :hint="customer.remote?'Email dùng để đăng nhập, không đổi được.':''" hint-id="v2-account-email-hint" :state="customer.remote?'readonly':'idle'">
+                  <template #default="{attrs}"><input v-bind="attrs" class="checkout-input" v-model="draft.email" type="email" autocomplete="email" :readonly="customer.remote"/></template>
+                </DopFormField>
+                <DopFormField v-if="!customer.remote" id="account-prof-dob" label="Ngày sinh">
+                  <template #default="{attrs}"><input v-bind="attrs" class="checkout-input" v-model="draft.dob" placeholder="DD/MM/YYYY" autocomplete="bday"/></template>
+                </DopFormField>
+              </div>
+              <div v-else class="customer26-fields">
                 <label
                   >Họ và tên<input
                     id="account-prof-name"

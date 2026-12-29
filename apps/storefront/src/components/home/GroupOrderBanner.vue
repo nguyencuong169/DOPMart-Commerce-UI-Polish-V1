@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import DopAsyncButton from "../common/DopAsyncButton.vue";
+import DopFormField from "../common/DopFormField.vue";
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
 import { ArrowRight, UsersRound, LoaderCircle } from '@lucide/vue';
@@ -147,7 +148,12 @@ if (isV1) {
           </p>
 
           <div class="group-banner-actions">
-            <div class="group-banner-name">
+            <DopFormField v-if="isV1" class="group-banner-name" id="home-group-name" label="Tên nhóm / dự án"
+              :error="nameError" error-id="home-group-name-error" :state="busy?'pending':pendingCreate?'disabled':'idle'" v-slot="{attrs}">
+              <input v-bind="attrs" ref="nameInput" v-model="groupName" class="group-invite-input" type="text" required :maxlength="GROUP_NAME_MAX_LENGTH" placeholder="Ví dụ: Team Marketing" :disabled="busy || pendingCreate"
+                @input="nameError && (nameError = groupNameIssue(groupName))" @keydown.enter.prevent="handleCreateGroup" />
+            </DopFormField>
+            <div v-else class="group-banner-name">
               <label for="home-group-name">Tên nhóm / dự án</label>
               <input id="home-group-name" ref="nameInput" v-model="groupName" class="group-invite-input" type="text" required :maxlength="GROUP_NAME_MAX_LENGTH" placeholder="Ví dụ: Team Marketing" :disabled="busy || pendingCreate"
                 :aria-invalid="nameError ? 'true' : undefined" :aria-describedby="nameError ? 'home-group-name-error' : undefined" @input="nameError && (nameError = groupNameIssue(groupName))" @keydown.enter.prevent="handleCreateGroup" />
@@ -198,6 +204,11 @@ if (isV1) {
             novalidate
             @submit.prevent="handleJoinByCode"
           >
+            <DopFormField v-if="isV1" class="group-invite-field" id="home-group-invite-code" label="Mã mời hoặc link nhóm" label-class="sr-only"
+              :error="inviteError" error-id="home-group-invite-error" v-slot="{attrs}">
+              <input v-bind="attrs" ref="inviteInputRef" v-model="inviteCode" type="text" class="group-invite-input" placeholder="Nhập mã mời nhóm" autocomplete="off" @input="inviteError = ''" />
+            </DopFormField>
+            <template v-else>
             <label class="sr-only" for="home-group-invite-code">Mã mời hoặc link nhóm</label>
             <input
               id="home-group-invite-code"
@@ -211,10 +222,11 @@ if (isV1) {
               :aria-describedby="inviteError ? 'home-group-invite-error' : undefined"
               @input="inviteError = ''"
             />
+            </template>
             <button type="submit" class="home-banner-button group-invite-submit">
               Vào nhóm
             </button>
-            <p v-if="inviteError" id="home-group-invite-error" class="group-invite-error" role="alert">
+            <p v-if="!isV1 && inviteError" id="home-group-invite-error" class="group-invite-error" role="alert">
               {{ inviteError }}
             </p>
           </form>
@@ -296,6 +308,10 @@ if (isV1) {
 
 .group-banner-name { display:grid; gap:4px; flex:1 0 100%; max-width:none; min-width:0; font-size:var(--commerce-caption-size); font-weight:700; color:var(--commerce-paper); }
 .group-banner-name .group-invite-input { width:100%; max-width:390px; }
+.group-banner-name :deep(.dop-field-label) { color:inherit; font:inherit; }
+.group-invite-field { flex:1 1 auto; }
+:is(.group-banner-name,.group-invite-field) :deep(.dop-field-error) { color:var(--commerce-promo-gold); }
+.group-invite-form:has(.group-invite-field) { align-items:start; }
 
 .group-invite-error {
   flex: 1 1 100%;

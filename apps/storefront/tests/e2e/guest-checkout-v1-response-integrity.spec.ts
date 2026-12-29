@@ -9,6 +9,7 @@ async function fixture(page:Page,partner=false){
   const state={price:12000,invalidQuote:false,invalidReceipt:false,invalidStatus:false,status:'pending',posts:[] as GuestAttempt[],quotes:0};
   await page.addInitScript(rows=>{if(!sessionStorage.getItem('guest-integrity-init')){sessionStorage.setItem('guest-integrity-init','yes');localStorage.setItem('dop_remote_guest_cart',JSON.stringify(rows));}
     Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async()=>{throw Error('Denied');}}});
+    document.execCommand=()=>false; // Deny both native clipboard and shared legacy fallback.
   },basket);
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.route('**/api/**',async route=>{
@@ -144,4 +145,50 @@ for(const width of [320,390]) test('V1 guest mobile review retains selected coun
   await expect(page.locator('#guest-order-heading')).toBeFocused();
   expect(s.posts).toHaveLength(0);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+
+test('V1 guest quote retry locks its own action and coalesces same-basket online/focus',async({page})=>{
+ const s=await fixture(page);s.invalidQuote=true;
+ await enter(page,'v1',targets[0]!.origin);
+ const retry=page.locator('.guest-summary button.dop-async-button').filter({hasText:'Kiểm tra lại'});
+ await expect(retry).toBeVisible();
+ s.invalidQuote=false;
+ let release!:()=>void;const gate=new Promise<void>(resolve=>{release=resolve;});let retries=0;
+ await page.route('**/api/commerce/guest/quote',async route=>{retries++;await gate;await route.fallback();});
+ const action=page.locator('.guest-summary button.dop-async-button[data-phase="checking"]');
+ try{
+  await retry.click();await expect.poll(()=>retries).toBe(1);
+  await expect(action).toHaveText('Đang kiểm tra…');await expect(action).toHaveAttribute('aria-busy','true');
+  await expect(action).toBeDisabled();await expect(submit(page)).toBeDisabled();
+  await page.evaluate(()=>{window.dispatchEvent(new Event('online'));window.dispatchEvent(new Event('focus'));});
+  await action.dispatchEvent('click');
+  expect(retries).toBe(1);
+ }finally{release();}
+ await expect(submit(page)).toBeEnabled();
+ expect(retries).toBe(1);expect(s.posts).toHaveLength(0);
+});
+
+test('V1 guest form fields surface inline validation and autofocus the invalid field',async({page})=>{
+ const s=await fixture(page);
+ await enter(page,'v1',targets[0]!.origin);
+ await page.getByRole('radio',{name:/DOP giao hàng/}).check();
+ const name=page.locator('#guest-name'),phone=page.locator('#guest-phone');
+ await name.focus();await name.blur();
+ await expect(name).toHaveAttribute('aria-invalid','true');
+ await expect(page.locator('#guest-name-error')).toHaveAttribute('role','alert');
+ await name.fill('Đồng nghiệp QA');
+ await name.press('Enter');
+ await expect(phone).toBeFocused();
+ await phone.fill('123');await phone.blur();
+ await expect(phone).toHaveAttribute('aria-invalid','true');
+ await expect(phone).toHaveAttribute('aria-describedby','guest-phone-error');
+ await expect(page.locator('#guest-phone-error')).toHaveAttribute('role','alert');
+ await expect(submit(page)).toBeDisabled();
+ await page.locator('form#guest-order-form').dispatchEvent('submit');
+ await expect(phone).toBeFocused();
+ await phone.fill('0900000000');
+ await expect(phone).not.toHaveAttribute('aria-invalid','true');
+ await page.getByRole('radio',{name:'Tầng 14',exact:true}).check();
+ await expect(submit(page)).toBeEnabled();
+ expect(s.posts).toHaveLength(0);
 });

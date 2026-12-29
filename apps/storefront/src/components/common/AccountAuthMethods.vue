@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import DopAsyncButton from './DopAsyncButton.vue';
+import DopFormField from './DopFormField.vue';
+import DopPasswordField from './DopPasswordField.vue';
 import { onMounted, onBeforeUnmount, nextTick, ref } from 'vue';
 import * as customer from '../../services/customer';
 import { useFieldValidation } from '../../composables/useFieldValidation';
@@ -7,15 +9,19 @@ type Passkey={id:string;label:string;createdAt:string;lastUsedAt:string|null};
 const enabled=ref(false),passkeyEnabled=ref(false),keys=ref<Passkey[]>([]),busy=ref(false),notice=ref(''),error=ref(''),loaded=ref(false);
 const phase=ref<'idle'|'pending'|'waiting'|'checking'>('idle');
 const action=ref<'add'|'remove'|null>(null),selected=ref<Passkey|null>(null),label=ref('Thiết bị của tôi'),password=ref('');
+const passwordVisible=ref(false);
 let disposed=false,cancelNative:(()=>void)|undefined;
 const validation=useFieldValidation(['label','password'] as const,
  field=>field==='label'?(!label.value.trim()?'Nhập tên thiết bị.':''):(!password.value.trim()?'Nhập mật khẩu để xác nhận.':''),
  field=>document.getElementById('auth-method-'+field));
 const errors=validation.errors;
+const refreshing=ref(false);
 async function refresh(){
- if(!passkeyEnabled.value)return null;
- try{const rows=await customer.request<Passkey[]>('/customer/auth-methods/passkeys');if(!disposed){keys.value=rows;loaded.value=true;}return rows;}
+ if(!passkeyEnabled.value||refreshing.value)return null;
+ refreshing.value=true;
+ try{const rows=await customer.request<Passkey[]>('/customer/auth-methods/passkeys');if(!disposed){keys.value=rows;loaded.value=true;if(error.value==='Chưa tải được danh sách Passkey. Thử lại.')error.value='';}return rows;}
  catch{if(!disposed)error.value='Chưa tải được danh sách Passkey. Thử lại.';return null;}
+ finally{refreshing.value=false;}
 }
 onMounted(async()=>{
  if(!window.isSecureContext)return;
@@ -28,11 +34,11 @@ onMounted(async()=>{
  }catch{/* disabled/unavailable leaves existing account UI intact */}
 });
 onBeforeUnmount(()=>{disposed=true;cancelNative?.();password.value='';});
-function start(kind:'add'|'remove',key?:Passkey){if(busy.value)return;action.value=kind;selected.value=key??null;label.value='Thiết bị của tôi';password.value='';error.value='';notice.value='';validation.reset();}
-function cancel(){action.value=null;selected.value=null;password.value='';validation.reset();}
+function start(kind:'add'|'remove',key?:Passkey){if(busy.value||refreshing.value)return;action.value=kind;selected.value=key??null;label.value='Thiết bị của tôi';password.value='';passwordVisible.value=false;error.value='';notice.value='';validation.reset();}
+function cancel(){action.value=null;selected.value=null;password.value='';passwordVisible.value=false;validation.reset();}
 async function confirm(){
- if(busy.value||!action.value||!(await validation.validateAll(action.value==='add'?['label','password']:['password'])))return;
- if(busy.value||!action.value)return;
+ if(busy.value||refreshing.value||!action.value||!(await validation.validateAll(action.value==='add'?['label','password']:['password'])))return;
+ if(busy.value||refreshing.value||!action.value)return;
  const kind=action.value,revision=customer.sessionRevision();let affectedId:string|undefined;let sent=false;
  busy.value=true;phase.value='pending';error.value='';notice.value='';
  try{
@@ -79,24 +85,21 @@ async function confirm(){
   <p v-if="passkeyEnabled && loaded && !keys.length">Chưa có Passkey.</p>
   <div v-for="key in keys" :key="key.id" class="customer26-address">
    <div><strong>{{key.label}}</strong><p>{{key.lastUsedAt?'Dùng lần cuối: '+new Date(key.lastUsedAt).toLocaleDateString('vi-VN'):'Chưa sử dụng'}}</p></div>
-   <button type="button" class="purchase-btn purchase-btn-outline" :disabled="busy||!!action" @click="start('remove',key)">Gỡ</button>
+   <button type="button" class="purchase-btn purchase-btn-outline" :disabled="busy||refreshing||!!action" @click="start('remove',key)">Gỡ</button>
   </div>
-  <button v-if="passkeyEnabled && !action" type="button" class="purchase-btn purchase-btn-outline" :disabled="busy" @click="start('add')">Thêm Passkey</button>
+  <button v-if="passkeyEnabled && !action" type="button" class="purchase-btn purchase-btn-outline" :disabled="busy||refreshing" @click="start('add')">Thêm Passkey</button>
   <form v-if="action" class="customer26-form" novalidate @submit.prevent="confirm">
    <p>{{action==='add'?'Xác nhận mật khẩu để thêm Passkey. Chọn vân tay, khuôn mặt, PIN hoặc điện thoại trong cửa sổ hệ thống.':'Gỡ '+selected?.label+'? Mật khẩu vẫn dùng được.'}}</p>
    <div class="customer26-fields">
-   <label v-if="action==='add'" for="auth-method-label">Tên thiết bị
-    <input id="auth-method-label" v-model="label" class="checkout-input" maxlength="80" :disabled="busy" :aria-invalid="!!errors.label" :aria-describedby="errors.label ? 'auth-method-label-error' : undefined" @blur="validation.blur('label')" @input="nextTick(()=>validation.change('label'))" />
-    <small v-if="errors.label" id="auth-method-label-error" class="customer26-error" role="alert">{{errors.label}}</small>
-   </label>
-   <label for="auth-method-password">Mật khẩu
-    <input id="auth-method-password" v-model="password" class="checkout-input" type="password" autocomplete="current-password" maxlength="128" :disabled="busy" :aria-invalid="!!errors.password" :aria-describedby="errors.password ? 'auth-method-password-error' : undefined" @blur="validation.blur('password')" @input="nextTick(()=>validation.change('password'))" />
-    <small v-if="errors.password" id="auth-method-password-error" class="customer26-error" role="alert">{{errors.password}}</small>
-   </label>
+   <DopFormField v-if="action==='add'" id="auth-method-label" label="Tên thiết bị" :error="errors.label" :state="busy?'disabled':'idle'">
+    <template #default="{attrs}"><input v-bind="attrs" v-model="label" class="checkout-input" maxlength="80" :disabled="busy" @blur="validation.blur('label')" @input="nextTick(()=>validation.change('label'))"/></template>
+   </DopFormField>
+   <DopPasswordField id="auth-method-password" v-model="password" v-model:visible="passwordVisible" mode="current" :minimum="1"
+    input-class="checkout-input" :error="errors.password" :disabled="busy" @blur="validation.blur('password')" @input="nextTick(()=>validation.change('password'))"/>
    </div>
-   <div class="customer26-form-actions"><button type="button" class="purchase-btn purchase-btn-outline" :disabled="busy" @click="cancel">Hủy</button><DopAsyncButton type="submit" class="purchase-btn purchase-btn-primary" :phase="phase" :disabled="busy" icon="key" :label="phase==='waiting'?'Chờ thiết bị…':phase==='checking'?'Đang kiểm tra…':busy?'Đang xác thực…':action==='add'?'Tạo Passkey':'Xác nhận gỡ'"/></div>
+   <div class="customer26-form-actions"><button type="button" class="purchase-btn purchase-btn-outline" :disabled="busy" @click="cancel">Hủy</button><DopAsyncButton type="submit" class="purchase-btn purchase-btn-primary" :phase="phase" :disabled="busy||refreshing" icon="key" :label="phase==='waiting'?'Chờ thiết bị…':phase==='checking'?'Đang kiểm tra…':busy?'Đang xác thực…':action==='add'?'Tạo Passkey':'Xác nhận gỡ'"/></div>
   </form>
-  <p v-if="error" class="customer26-error" role="alert">{{error}} <button type="button" class="purchase-text-link" :disabled="busy" @click="refresh">Tải lại</button></p>
+  <p v-if="error" class="customer26-error" role="alert">{{error}} <DopAsyncButton class="purchase-text-link" variant="ghost" icon="refresh" :disabled="busy" :phase="refreshing?'checking':'idle'" :label="refreshing?'Đang tải…':'Tải lại'" @click="refresh"/></p>
   <p v-if="notice" class="customer26-success" role="status">{{notice}}</p>
  </section>
 </template>

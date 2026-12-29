@@ -46,7 +46,7 @@ for(const version of ['v1','v2','v3']) test(version+': bounded history reaches o
  if(process.env.ORDER_HISTORY_SHOTS) await page.screenshot({path:process.env.ORDER_HISTORY_SHOTS+'/'+version+'-'+page.viewportSize()?.width+'.png',fullPage:true,animations:'disabled'});
  await page.getByRole('button',{name:'Trang sau',exact:true}).click();
  await expect(page.getByRole('heading',{name:'#history-120'})).toBeVisible();
- await page.getByRole('textbox',{name:'Tìm theo mã đơn hoặc sản phẩm'}).fill('history-001');
+ await page.getByRole(version==='v1'?'searchbox':'textbox',{name:'Tìm theo mã đơn hoặc sản phẩm'}).fill('history-001');
  await expect(page.getByRole('heading',{name:'#history-001'})).toBeVisible();
  if(version==='v1'){
    const active=page.locator('.customer26-order').filter({has:page.getByRole('heading',{name:'#history-001'})});
@@ -54,7 +54,7 @@ for(const version of ['v1','v2','v3']) test(version+': bounded history reaches o
  }
  expect(queries.some(q=>q.get('q')==='history-001')).toBeTruthy();
  // A no-match page must retain filters so users can recover without leaving.
- const search=page.getByRole('textbox',{name:'Tìm theo mã đơn hoặc sản phẩm'});
+ const search=page.getByRole(version==='v1'?'searchbox':'textbox',{name:'Tìm theo mã đơn hoặc sản phẩm'});
  await search.fill('no matching order');
  await expect(page.getByText('Không tìm thấy đơn hàng',{exact:true})).toBeVisible();
  await expect(search).toBeVisible();
@@ -90,7 +90,7 @@ test('V1 late second page cannot replace a newer cancelled-order search',async({
  await expect(page.getByRole('heading',{name:'#initial-row'})).toBeVisible();
  await page.getByRole('button',{name:'Trang sau',exact:true}).click();
  await requested;
- await page.getByRole('textbox',{name:'Tìm theo mã đơn hoặc sản phẩm'}).fill('cancelled-target');
+ await page.getByRole('searchbox',{name:'Tìm theo mã đơn hoặc sản phẩm'}).fill('cancelled-target');
  await expect(page.getByRole('heading',{name:'#cancelled-target'})).toBeVisible();
  await expect(page.getByText('Đã hủy',{exact:true}).first()).toBeVisible();
  const cancelled=page.locator('.customer26-order').filter({has:page.getByRole('heading',{name:'#cancelled-target'})});
@@ -133,7 +133,9 @@ for(const width of [320,390,1440])test(`V1 compact order reference keeps full co
    return range.getClientRects().length;
  })).toBe(1);
  const copy=page.getByRole('button',{name:'Sao chép mã đơn '+id,exact:true});
- const box=await copy.boundingBox();expect(box!.width).toBeGreaterThanOrEqual(44);expect(box!.height).toBeGreaterThanOrEqual(44);
+ const box=await copy.boundingBox();
+ // Chromium can expose subpixel float roundoff (43.99994 for 44px).
+ expect(Math.round(box!.width*100)/100).toBeGreaterThanOrEqual(44);expect(Math.round(box!.height*100)/100).toBeGreaterThanOrEqual(44);
  await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:(code:string)=>{sessionStorage.setItem('qa_order_copy',code);return Promise.resolve();}}}));
  await copy.click();
  expect(await page.evaluate(()=>sessionStorage.getItem('qa_order_copy'))).toBe(id);
@@ -142,7 +144,7 @@ for(const width of [320,390,1440])test(`V1 compact order reference keeps full co
  await expect(heading).toHaveText('#'+id);
  await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:(code:string)=>{sessionStorage.setItem('qa_order_copy',code);return Promise.resolve();}}}));
  await copy.click();await expect(heading).toHaveText('#…'+sharedSuffix);
- const search=page.getByRole('textbox',{name:'Tìm theo mã đơn hoặc sản phẩm'});
+ const search=page.getByRole('searchbox',{name:'Tìm theo mã đơn hoặc sản phẩm'});
  await search.fill('#…'+sharedSuffix);
  await expect(page.getByRole('heading',{name:'#history-001',exact:true})).toHaveCount(0);
  await expect(page.getByRole('heading',{name:'#'+otherId,exact:true})).toBeVisible();

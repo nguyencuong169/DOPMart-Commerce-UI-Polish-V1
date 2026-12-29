@@ -15,6 +15,17 @@ describe('cart removal undo',()=>{
     expect(undo).toHaveBeenCalledTimes(1);
     expect(feedback.visible).toBe(false);
   });
+  it('V1 keeps the exact undo in a single locked waiting state and preserves newer feedback',async()=>{
+    let release=()=>{};const gate=new Promise<void>(r=>release=r);
+    const undo=vi.fn(async()=>{await gate;notify('Đã hoàn tác','success');});
+    notify('Đã xóa','success',null,undo);
+    const pending=undoFeedback(true);
+    expect(feedback).toMatchObject({visible:true,undo:true,undoBusy:true});
+    await undoFeedback(true);
+    expect(undo).toHaveBeenCalledTimes(1);
+    release();await pending;
+    expect(feedback).toMatchObject({visible:true,undo:false,undoBusy:false,message:'Đã hoàn tác'});
+  });
   it('drops the undo when another message replaces it',async()=>{
     const undo=vi.fn();
     notify('Đã xóa','success',null,undo);

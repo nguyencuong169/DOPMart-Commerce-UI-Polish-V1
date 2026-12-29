@@ -150,13 +150,21 @@ for (const width of [390,1440]) test('V1 reactions verify lost responses without
   // Both writes commit but response AND exact read are lost. Next click reads only.
   blockReads=true;
   await like.click();await expect(page.getByText('Chưa xác nhận được cảm xúc. Bấm lại để kiểm tra.')).toBeVisible();
+  await expect(like).toHaveAttribute('data-phase','recovery');
+  await expect(like).toHaveAccessibleName('Kiểm tra cảm xúc');
+  await expect(like).toBeEnabled();await expect(card.locator('.cf-like-pick')).toBeDisabled();
   await clike.click();await expect(card.getByText('Chưa xác nhận được lượt thích. Bấm lại để kiểm tra.')).toBeVisible();
+  await expect(clike).toHaveAttribute('data-phase','recovery');
+  await expect(clike).toHaveAccessibleName('Kiểm tra lượt thích');
   expect(postWrites).toBe(2);expect(commentWrites).toBe(2);
   blockReads=false;
   await like.click();await expect(page.getByText('Chưa xác nhận được cảm xúc. Bấm lại để kiểm tra.')).toHaveCount(0);
   await expect(like).toHaveAttribute('aria-pressed','false');
+  await expect(like).toHaveAttribute('data-phase','idle');
+  await expect(card.locator('.cf-like-pick')).toBeEnabled();
   await clike.click();await expect(card.getByText('Chưa xác nhận được lượt thích. Bấm lại để kiểm tra.')).toHaveCount(0);
   await expect(clike).toHaveAttribute('aria-pressed','false');
+  await expect(clike).toHaveAttribute('data-phase','idle');
   expect(postWrites).toBe(2);expect(commentWrites).toBe(2);
   await like.click();await expect.poll(()=>postWrites).toBe(3);await expect(like).toHaveAttribute('aria-pressed','true');
   await clike.click();await expect.poll(()=>commentWrites).toBe(3);await expect(clike).toHaveAttribute('aria-pressed','true');
@@ -241,4 +249,128 @@ test('V1 open reactor roster refreshes even when the total stays the same', asyn
   await expect(people).toContainText('😮');
   await expect(people).not.toContainText('❤️');
   expect(rosterReads).toBeGreaterThan(1);
+});
+
+
+// Delay only the clicked post/comment, and verify that independent entities remain usable.
+for (const width of [320,390,1440]) test('V1 reaction and comment controls lock only the entity pending, with visible phases '+width, async ({page})=>{
+  const now=Date.now();
+  const makePost=(id:string,title:string):Classified=>({id,title,type:'Cần bán',body:'Nội dung QA',
+    detail:'10.000đ',contact:'Pantry',own:false,created:now,until:now+86400000,ended:false,expired:false,version:1,author:'QA',
+    likeCount:0,commentCount:2,liked:false,reaction:null,reactions:{heart:0,haha:0,wow:0,sad:0},images:[]});
+  const post=makePost('qa-smart-a','Tin QA A'),other=makePost('qa-smart-b','Tin QA B');
+  const makeComment=(id:string):ClassifiedComment=>({id,body:'Bình luận '+id,parentId:null,author:'QA',own:false,created:now,likeCount:0,liked:false});
+  const comments=[makeComment('a'),makeComment('b')];
+  let postWrites=0,commentWrites=0;
+  let releasePost!:()=>void,releaseComment!:()=>void,releaseRead!:()=>void;
+  const postGate=new Promise<void>(r=>releasePost=r),commentGate=new Promise<void>(r=>releaseComment=r),readGate=new Promise<void>(r=>releaseRead=r);
+  await page.setViewportSize({width,height:900});await page.emulateMedia({reducedMotion:'reduce'});
+  await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','qa-board'));
+  await page.route('**/api/**',async route=>{
+    const path=new URL(route.request().url()).pathname;
+    if(path.endsWith('/qa-smart-a/like')){
+      postWrites++;await postGate;
+      post.liked=true;post.reaction='heart';post.likeCount=1;post.reactions.heart=1;
+      return route.abort('failed'); // acknowledgement lost; exact read must be a different checking state.
+    }
+    if(path.endsWith('/qa-smart-a')&&route.request().method()==='GET'){await readGate;return route.fulfill({json:post});}
+    if(path.endsWith('/qa-smart-a/comments/a/like')){
+      commentWrites++;await commentGate;
+      comments[0]!.liked=true;comments[0]!.likeCount=1;
+      return route.fulfill({json:{liked:true,likeCount:1}});
+    }
+    return route.fulfill({json:path.endsWith('/qa-smart-a/comments')?{comments,commentCount:2}
+      :path.endsWith('/classifieds')?{entries:[post,other],mine:[],hiddenCount:0}
+      :path.endsWith('/profile')?{id:'qa',name:'QA',email:'qa@example.test'}
+      :path.endsWith('/notifications')?{items:[],unreadCount:0}:[]});
+  });
+  await page.goto('/rao-vat?ui=v1');
+  const card=page.locator('#cf-post-'+post.id),like=card.locator('.cf-like-main'),picker=card.locator('.cf-like-pick');
+  await card.locator('.cf-act--comment').click();
+  const commentLike=card.locator('#cf-comment-a .cf-clike'),otherComment=card.locator('#cf-comment-b .cf-clike');
+  try {
+    await like.click();await expect.poll(()=>postWrites).toBe(1);
+    await expect(like).toBeDisabled();await expect(like).toHaveAttribute('aria-busy','true');
+    await expect(like).toHaveAttribute('data-phase','pending');await expect(picker).toBeDisabled();
+    await expect(page.locator('#cf-post-qa-smart-b .cf-like-main')).toBeEnabled();
+    await like.evaluate(el=>(el as HTMLButtonElement).click());expect(postWrites).toBe(1);
+    await commentLike.click();await expect.poll(()=>commentWrites).toBe(1);
+    await expect(commentLike).toHaveAttribute('aria-busy','true');await expect(commentLike).toBeDisabled();
+    await expect(otherComment).toBeEnabled();
+    await commentLike.evaluate(el=>(el as HTMLButtonElement).click());expect(commentWrites).toBe(1);
+    releasePost();await expect(like).toHaveAttribute('data-phase','checking');
+    await expect(picker).toBeDisabled();await expect(like).toBeDisabled();expect(postWrites).toBe(1);
+    releaseRead();releaseComment();
+    await expect(like).toHaveAttribute('data-phase','idle');await expect(like).toHaveAttribute('aria-pressed','true');
+    await expect(commentLike).toHaveAttribute('data-phase','idle');await expect(commentLike).toHaveAttribute('aria-pressed','true');
+    await expect(picker).toBeEnabled();
+    expect(postWrites).toBe(1);expect(commentWrites).toBe(1);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  } finally { releasePost();releaseRead();releaseComment(); }
+});
+
+test('V1 restore-hidden confirms exact result before allowing another write',async({page})=>{
+  let hiddenCount=1,writes=0,checks=0,readable=false;
+  let release!:()=>void;const gate=new Promise<void>(r=>release=r);
+  await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','qa-board'));
+  await page.route('**/api/**',async route=>{
+    const path=new URL(route.request().url()).pathname;
+    if(path.endsWith('/classifieds/restore')){
+      writes++;await gate;hiddenCount=0;return route.abort('failed');
+    }
+    if(path.endsWith('/classifieds/hidden-state')){
+      checks++;
+      return readable?route.fulfill({json:{hiddenCount}}):route.abort('failed');
+    }
+    return route.fulfill({json:path.endsWith('/classifieds')?{entries:[],mine:[],hiddenCount}
+     :path.endsWith('/profile')?{id:'qa',name:'QA',email:'qa@example.test'}
+     :path.endsWith('/notifications')?{items:[],unreadCount:0}:[]});
+  });
+  await page.goto('/rao-vat?ui=v1');const button=page.locator('.cf-hidden button');
+  try {
+    await button.click();await expect.poll(()=>writes).toBe(1);
+    await expect(button).toHaveText('Đang hiện lại…');await expect(button).toBeDisabled();await expect(button).toHaveAttribute('aria-busy','true');
+    await button.evaluate(el=>(el as HTMLButtonElement).click());expect(writes).toBe(1);
+    release();
+    await expect(button).toHaveAttribute('data-phase','recovery');await expect(button).toHaveText('Kiểm tra lại');await expect(button).toBeEnabled();
+    readable=true;
+    await button.click();
+    await expect(button).toHaveCount(0);await expect(page.getByText('Đã hiện lại các bài đã ẩn.')).toBeVisible();expect(writes).toBe(1);expect(checks).toBeGreaterThanOrEqual(2);
+  } finally {release();}
+});
+
+test('V1 board common search and inline form validation keep controls usable at 320px',async({page})=>{
+  const now=Date.now();
+  const post:Classified={id:'qa-form',title:'Tin QA kiểm tra form',type:'Chia sẻ',body:'Nội dung QA',contact:'Nhắn trong bình luận',detail:null,
+    own:false,created:now,until:now+86400000,ended:false,expired:false,version:1,author:'QA',likeCount:0,commentCount:0,liked:false,
+    reaction:null,reactions:{heart:0,haha:0,wow:0,sad:0},images:[]};
+  let writes=0;
+  await page.setViewportSize({width:320,height:568});await page.emulateMedia({reducedMotion:'reduce'});
+  await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','qa-board'));
+  await page.route('**/api/**',async route=>{
+    const path=new URL(route.request().url()).pathname;
+    if(path.endsWith('/classifieds')&&route.request().method()==='POST'){writes++;return route.fulfill({status:400,json:{message:'Invalid'}});}
+    return route.fulfill({json:path.endsWith('/classifieds')?{entries:[post],mine:[],hiddenCount:0}
+      :path.endsWith('/profile')?{id:'qa',name:'QA',email:'qa@example.test'}:path.endsWith('/notifications')?{items:[],unreadCount:0}:[]});
+  });
+  await page.goto('/rao-vat?ui=v1');const search=page.getByRole('searchbox',{name:'Tìm bài rao vặt'});
+  await search.fill('Không tìm thấy');
+  const clear=page.getByRole('button',{name:'Xóa từ khóa tìm kiếm'});
+  await expect(clear).toBeVisible();
+  const box=await clear.boundingBox();expect(box?.width).toBeGreaterThanOrEqual(44);expect(box?.height).toBeGreaterThanOrEqual(44);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  await clear.click();await expect(search).toHaveValue('');await expect(search).toBeFocused();
+  await page.locator('.cf-bar-post').click();
+  const form=page.locator('.cf-form');
+  await form.getByRole('button',{name:'Cần bán',exact:true}).click();
+  const title=form.getByLabel('Tiêu đề'),price=form.getByLabel('Giá bán'),body=form.getByLabel('Nội dung');
+  await title.fill('');
+  await body.focus();await expect(title).toHaveAttribute('aria-invalid','true');await expect(title).toHaveAccessibleDescription('Nhập tiêu đề.');
+  await title.fill('Bàn phím QA');await expect(title).not.toHaveAttribute('aria-invalid','true');
+  await form.getByRole('button',{name:'Đăng bài',exact:true}).click();
+  await expect(price).toBeFocused();await expect(price).toHaveAttribute('aria-invalid','true');
+  await expect(price).toHaveAccessibleDescription('Nhập giá bán.');
+  await expect(form.locator('.dop-field')).toHaveCount(4);
+  expect(writes).toBe(0);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });

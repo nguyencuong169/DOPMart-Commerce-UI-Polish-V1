@@ -6,8 +6,9 @@ import { stageTones } from '@storefront-pack-tone';
 import { packCardPaint, packCardMotif, packCardWord, packComboStagePaint } from '@storefront-pack-design';
 import BreadcrumbTrail from "../components/common/BreadcrumbTrail.vue";
 import EmptyState from "../components/common/EmptyState.vue";
+import DopAsyncButton from "../components/common/DopAsyncButton.vue";
 import { computed, defineAsyncComponent, ref, watch, nextTick, onBeforeUnmount, onMounted } from "vue";
-import { RouterLink, useRoute } from "vue-router";
+import { RouterLink, useRoute, useRouter } from "vue-router";
 import {
   ArrowRight,
   ChevronRight,
@@ -27,7 +28,8 @@ import {
   LoaderCircle,
 } from "@lucide/vue";
 import * as customer from "../services/customer";
-import { actions } from "../runtime/storefront";
+import { actions, personalCartSession, personalCartStatus, refreshGuestCart, reloadRemoteCart } from "../runtime/storefront";
+import { activeGroup, groupFresh, refreshGroup } from "../stores/groupShopping";
 import { useBrowseBasket } from "../composables/useBrowseBasket";
 import { commerce, wishlistPending } from "../stores/commerce";
 import { useTransientConfirmation } from "../composables/useTransientConfirmation";
@@ -36,6 +38,8 @@ import {
   products,
   categories,
   loadProducts,
+  refreshProducts,
+  error as catalogError,
   loadCategories,
   comboComposition,
   comboCardArtwork,
@@ -49,7 +53,8 @@ import ProductArtworkImage from "../components/common/ProductArtworkImage.vue";
 import { getProductArtwork, imageForSaleUnit, NO_PRODUCT_ARTWORK } from "../utils/productArtwork";
 import { smallestHomeUnit } from "../utils/homeSaleUnit";
 import { purchasePlan, pairPlan } from "../utils/productPurchase";
-import { stockLimit } from "../utils/guestCart";
+import { stockLimit, readGuestCart } from "../utils/guestCart";
+import { pdpPairPick, pdpPairKey, readPdpPair, writePdpPair, stillMatchesPdpPairPick, pdpPairQuantity, type PdpPairAttempt, type PdpPairPick } from "../utils/pdpPairRecovery";
 import { discountPercent } from "../utils/discountPercent";
 import { formatMoney } from "../utils/formatMoney";
 import ProductCard from "../components/ProductCard.vue";
@@ -86,7 +91,7 @@ function onUnitKeydown(event: KeyboardEvent, index: number) {
   handleRadioKeys(event, at, usable.map(u => u.id), id => { selectedUnitId.value = id; });
 }
 
-const route = useRoute();
+const route = useRoute(), router = useRouter();
 const v2 = __STOREFRONT_DESIGN__ !== 'v1';
 const v3 = __STOREFRONT_DESIGN__ === 'v3';
 const phoneMedia = !v2 && typeof window !== 'undefined' ? window.matchMedia('(max-width: 767px)') : null;
@@ -243,6 +248,67 @@ const bundle = computed(() => {
   if (!first || !second) return pairPlan(first,second,basketLines.value);
   return {canAdd:first.id!==second.id && canPair(first) && canPair(second), subtotal:pairPrice(first)+pairPrice(second)};
 });
+// A pair is two independent cart writes, not an orderable combo. Acknowledged
+// and uncertain legs must survive reload; neither is automatically replayed.
+const pairAttempt = ref<PdpPairAttempt | null>(null);
+const pairNotice = ref("");
+const pairStorageKey = computed(() => {
+  if (v2 || !customer.sessionReady.value || !productId.value) return "";
+  const owner = customer.connected.value ? customer.checkoutOwner.value : "guest";
+  return owner ? pdpPairKey(customer.connected.value ? "customer:" + owner : owner, productId.value) : "";
+});
+watch(pairStorageKey, key => {
+  pairNotice.value = "";
+  try { pairAttempt.value = key ? readPdpPair(sessionStorage, key, productId.value) : null; }
+  catch { pairAttempt.value = null; }
+}, { immediate: true, flush: "sync" });
+const pairConfirmed = computed(() => pairAttempt.value?.items.filter(item => item.state === "confirmed").length ?? 0);
+const pairPending = computed(() => pendingAction.value === "bundle");
+const pairComplete = computed(() => pairConfirmed.value === 2);
+const pairTotal = computed(() => pairAttempt.value?.items.reduce((sum, item) => sum + item.price, 0) ?? bundle.value.subtotal);
+const pairBasketLabel = computed(() => (pairAttempt.value ? !!pairAttempt.value.destination : forGroup.value) ? "giỏ nhóm" : "giỏ cá nhân");
+const pairStatus = computed(() => {
+  if (pairPending.value || !pairAttempt.value) return pairNotice.value;
+  const [first, second] = pairAttempt.value.items;
+  const describe = (item: typeof first) => item.name + " (" + item.unitName + ")";
+  if (pairComplete.value) return "Đã thêm đủ 2 món vào " + pairBasketLabel.value + ": " + describe(first) + " + " + describe(second) + ".";
+  const summary = pairConfirmed.value ? "Đã xác nhận thêm 1 món. Món còn lại chưa được xác nhận." : "Chưa xác nhận được thay đổi.";
+  return summary + " Kiểm tra " + pairBasketLabel.value + " trước khi tiếp tục: " + describe(first) + " + " + describe(second) + ".";
+});
+const pairLabel = computed(() => pairPending.value ? "Đang thêm " + Math.min(2, pairConfirmed.value + 1) + "/2…"
+  : pairComplete.value ? "Mở giỏ" : pairAttempt.value ? "Kiểm tra giỏ" : forGroup.value ? "Thêm cả hai vào giỏ nhóm" : "Thêm cả hai");
+const canStartPair = computed(() => !!pairStorageKey.value && !busy.value && bundle.value.canAdd &&
+  (forGroup.value || personalCartStatus.value === "ready"));
+function attemptedArtwork(pick: PdpPairPick) {
+  const item = products.find(row => row.id === pick.productId);
+  if (!item) return null;
+  const unit = item.units?.find(row => row.id === pick.unitId);
+  if (pick.unitId && !unit) return null;
+  return { ...item, imagePath: imageForSaleUnit(item, unit) };
+}
+function attemptedState(pick: PdpPairPick) {
+  return pick.state === "confirmed" ? "Đã xác nhận" : pick.state === "uncertain" ? "Chưa xác nhận" : "Chưa thêm";
+}
+function rememberPair(key: string, value: PdpPairAttempt) {
+  writePdpPair(sessionStorage, key, value);
+  if (pairStorageKey.value === key) pairAttempt.value = JSON.parse(JSON.stringify(value));
+}
+async function reviewPairBasket() {
+  const journal = pairStorageKey.value, attempt = pairAttempt.value;
+  if (!journal || !attempt || pending.value || customer.busy.value) return;
+  const destination = !attempt.destination ? "/cart"
+    : groupFresh.value && activeGroup.value?.inviteCode === attempt.destination && activeGroup.value.isMember
+      ? { name: "group-order", params: { code: attempt.destination } } : { name: "group-orders" };
+  // This action is navigation/read review only. The next explicit purchase
+  // after visiting the original basket may start a new pair.
+  const session = customer.sessionRevision();
+  const navigation = await router.push(destination);
+  const expectedRoute = typeof destination === "string" ? "cart" : destination.name;
+  if (!navigation && session === customer.sessionRevision() && router.currentRoute.value.name === expectedRoute) {
+    try { sessionStorage.removeItem(journal); } catch { /* leave the conservative marker */ }
+    if (pairStorageKey.value === journal) pairAttempt.value = null;
+  }
+}
 // V1 lists as many recent products as the home shelves (one full row, up to six).
 const RELATED_LIMIT = 6;
 const recentlyViewed = computed(() =>
@@ -549,24 +615,88 @@ async function stepMobileBasket(quantity: number) {
   }
 }
 async function addBundle() {
-  const product = p.value,
-    other = companion.value, destination = target.value;
-  if (!product || !other || busy.value || !bundle.value.canAdd) return;
+  const product = p.value, other = companion.value, destination = target.value;
+  if (v2) {
+    // Keep the existing stage-version interaction unchanged.
+    if (!product || !other || busy.value || !bundle.value.canAdd) return;
+    pending.value = true;
+    pendingAction.value = "bundle";
+    try {
+      if (await add(product.id, 1, pairUnit(product)?.id, destination)) {
+        if (await add(other.id, 1, pairUnit(other)?.id, destination))
+          actions.showToast("Đã thêm cả hai sản phẩm vào giỏ", "success");
+        else actions.showToast("Đã thêm " + product.name + "; sản phẩm mua cùng chưa được thêm. Vui lòng kiểm tra giỏ hàng.", "info");
+      }
+    } finally {
+      pending.value = false;
+      pendingAction.value = null;
+    }
+    return;
+  }
+  if (pairAttempt.value) { await reviewPairBasket(); return; }
+  if (!product || !other || !canStartPair.value) return;
+  const journal = pairStorageKey.value, seq = requestId;
+  const connected = customer.connected.value, session = customer.sessionRevision(), cartSession = personalCartSession();
+  const owner = customer.checkoutOwner.value;
+  const attempt: PdpPairAttempt = {
+    destination, items: [pdpPairPick(product, pairUnit(product)), pdpPairPick(other, pairUnit(other))],
+  };
+  const sameContext = () => route.name === "pdp" && seq === requestId && journal === pairStorageKey.value &&
+    destination === target.value && connected === customer.connected.value && session === customer.sessionRevision() &&
+    cartSession === personalCartSession() && (!connected || (owner && owner === customer.checkoutOwner.value));
+  const basketVerified = () => sameContext() && (destination
+    ? groupFresh.value && activeGroup.value?.inviteCode === destination && activeGroup.value.isMember
+    : personalCartStatus.value === "ready");
+  const refreshBasket = async () => {
+    if (!sameContext()) return false;
+    try {
+      if (destination) await refreshGroup(destination);
+      else if (connected) await reloadRemoteCart();
+      else refreshGuestCart();
+      return basketVerified();
+    } catch { return false; }
+  };
   pending.value = true;
   pendingAction.value = "bundle";
+  pairNotice.value = "";
   try {
-    if (await add(product.id, 1, pairUnit(product)?.id, destination)) {
-      if (await add(other.id, 1, pairUnit(other)?.id, destination))
-        actions.showToast("Đã thêm cả hai sản phẩm vào giỏ", "success");
-      else
-        actions.showToast(
-          "Đã thêm " +
-            product.name +
-            "; sản phẩm mua cùng chưa được thêm. Vui lòng kiểm tra giỏ hàng.",
-          "info",
-        );
+    for (const [index, pick] of attempt.items.entries()) {
+      // Revalidate the exact remaining items before every leg. A price, stock,
+      // membership or target change pauses the original pair; never substitute.
+      if (!await refreshBasket()) break;
+      await refreshProducts();
+      if (!sameContext() || groupBlocked.value || customer.busy.value || catalogError.value ||
+          !attempt.items.slice(index).every(item => stillMatchesPdpPairPick(item, products, basketLines.value))) break;
+      const previous = pdpPairQuantity(pick, basketLines.value);
+      // Persist the ambiguous state BEFORE sending a write (including guest
+      // storage). If journaling is unavailable, do not start this leg.
+      pick.state = "uncertain";
+      try { rememberPair(journal, attempt); } catch {
+        pick.state = "remaining";
+        if (pairStorageKey.value === journal) pairNotice.value = "Chưa lưu được trạng thái mua cùng. Không gửi lần thêm này.";
+        break;
+      }
+      let acknowledged = false;
+      try { acknowledged = await add(pick.productId, 1, pick.unitId || undefined, destination); }
+      catch { /* the failure may have occurred after a write committed */ }
+      if (!sameContext()) break;
+      // False or a missing read-back is ambiguous; do a fresh read, but never
+      // retry an absent/uncertain mutation. An exact expected quantity satisfies
+      // this leg (even if another tab made that equivalent addition).
+      if (!acknowledged || !basketVerified() || pdpPairQuantity(pick, basketLines.value) !== previous + 1) {
+        if (!await refreshBasket()) break;
+      }
+      if (!basketVerified()) break;
+      const actual = pdpPairQuantity(pick, !connected && !destination ? readGuestCart(localStorage) : basketLines.value);
+      if (actual !== previous + 1) break;
+      pick.state = "confirmed";
+      try { rememberPair(journal, attempt); } catch { break; }
     }
-  } finally {
+  } catch { /* preserve the most recent conservative journal */ }
+  finally {
+    if (pairStorageKey.value === journal && !pairAttempt.value && !pairNotice.value) {
+      pairNotice.value = "Giá, tồn kho hoặc giỏ hàng chưa sẵn sàng. Kiểm tra lại trước khi thêm.";
+    }
     pending.value = false;
     pendingAction.value = null;
   }
@@ -911,51 +1041,20 @@ void refreshComboContents();
                   <ShoppingCart v-else :size="20" aria-hidden="true"/>
                 </button>
               </div>
-              <button
-                v-else
-                type="button"
-                class="purchase-btn"
-                :class="{'purchase-btn-primary': forGroup || v2, 'purchase-btn-outline': !forGroup && !v2, 'commerce233-confirmed': added }"
-                :disabled="busy || !maxQty"
-                :aria-busy="pendingAction === 'add' || undefined"
-                @click="addProduct()"
-              >
-                <LoaderCircle
-                  v-if="pendingAction === 'add'"
-                  class="commerce214-spinner"
-                  :size="19"
-                  aria-hidden="true"
-                /><Check
-                  v-else-if="added"
-                  :size="19"
-                  aria-hidden="true"
-                /><ShoppingCart v-else :size="19" aria-hidden="true" />{{
-                  pendingAction === "add"
-                    ? "Đang thêm"
-                    : added
-                      ? "Đã thêm"
-                      : forGroup ? "Thêm vào giỏ nhóm" : "Thêm vào giỏ"
-                }}
-              </button>
+              <DopAsyncButton v-else class="purchase-btn"
+                :class="forGroup ? 'purchase-btn-primary' : 'purchase-btn-outline'"
+                :variant="forGroup ? 'primary' : 'outline'" icon="cart"
+                :label="pendingAction === 'add' ? 'Đang thêm…' : added ? 'Đã thêm' : forGroup ? 'Thêm vào giỏ nhóm' : 'Thêm vào giỏ'"
+                :phase="pendingAction === 'add' ? 'pending' : added ? 'success' : 'idle'"
+                :disabled="busy || !maxQty" @click="addProduct()"/>
               <RouterLink v-if="forGroup" :to="basketRoute" class="purchase-btn purchase-btn-outline">
                 Xem giỏ nhóm <ArrowRight :size="18" aria-hidden="true" />
               </RouterLink>
-              <button v-else
-                type="button"
-                class="purchase-btn"
-                :class="v2 ? 'purchase-btn-outline' : 'purchase-btn-primary'"
+              <DopAsyncButton v-else class="purchase-btn purchase-btn-primary"
+                :label="pendingAction === 'buy' ? 'Đang xử lý…' : 'Mua ngay'"
+                :phase="pendingAction === 'buy' ? 'pending' : 'idle'"
                 :disabled="busy || !(v1Mobile ? mobileCanBuy : plan.canBuy)"
-                :aria-busy="pendingAction === 'buy' || undefined"
-                @click="v1Mobile ? mobilePurchase(true) : addProduct(true)"
-              >
-                {{ pendingAction === "buy" ? "Đang xử lý" : "Mua ngay" }}
-                <LoaderCircle
-                  v-if="pendingAction === 'buy'"
-                  class="commerce214-spinner"
-                  :size="18"
-                  aria-hidden="true"
-                /><ArrowRight v-else :size="18" aria-hidden="true" />
-              </button>
+                @click="v1Mobile ? mobilePurchase(true) : addProduct(true)"/>
               <button v-if="!v1Mobile"
                 type="button"
                 class="purchase-btn pdp25-favorite"
@@ -1143,7 +1242,7 @@ void refreshComboContents();
           </div>
         </section>
         <section
-          v-if="!v2 && companion"
+          v-if="!v2 && (companion || pairAttempt)"
           class="purchase-panel pdp25-bundle"
           aria-labelledby="bundle-heading"
         >
@@ -1154,6 +1253,17 @@ void refreshComboContents();
             </p>
           </div>
           <div class="pdp211-bundle-layout">
+            <template v-if="pairAttempt">
+              <div v-for="(pick, index) in pairAttempt.items" :key="pick.productId" :class="index === 0 ? 'pdp211-pair-primary' : 'pdp211-pair-choices'">
+                <p class="pdp211-pair-label">{{ index === 0 ? 'Sản phẩm lần thêm trước' : 'Món đi kèm lần thêm trước' }}</p>
+                <div class="pdp25-bundle-item">
+                  <ProductArtworkImage v-if="attemptedArtwork(pick)" :product="attemptedArtwork(pick)!" />
+                  <div><strong>{{ pick.name }}</strong><small class="pdp211-pair-unit">{{ pick.unitName }}</small>
+                    <small>{{ formatMoney(pick.price) }}</small><small>{{ attemptedState(pick) }}</small></div>
+                </div>
+              </div>
+            </template>
+            <template v-else>
             <div class="pdp211-pair-primary">
               <p class="pdp211-pair-label">Sản phẩm đang xem</p>
               <div class="pdp25-bundle-item">
@@ -1187,7 +1297,7 @@ void refreshComboContents();
                     :value="option.id"
                     :checked="companion?.id === option.id"
                     :disabled="
-                      busy || !canPair(option)
+                      busy || !!pairAttempt || !canPair(option)
                     "
                     @change="selectedPairId = option.id"
                   />
@@ -1208,30 +1318,21 @@ void refreshComboContents();
                 /></RouterLink>
               </div>
             </div>
+            </template>
             <div class="pdp211-bundle-summary">
-              <span>Tổng 2 sản phẩm</span
-              ><strong aria-live="polite" style="font-variant-numeric: tabular-nums">{{ formatMoney(bundle.subtotal) }}</strong>
-              <p>Giá bán hiện tại · theo quy cách trên</p>
-              <p v-if="!bundle.canAdd" class="pdp211-pair-warning">
+              <span>{{ pairAttempt ? 'Tổng lần thêm trước' : 'Tổng 2 sản phẩm' }}</span>
+              <strong aria-live="polite" style="font-variant-numeric: tabular-nums">{{ formatMoney(pairTotal) }}</strong>
+              <p v-if="!pairAttempt">Giá bán hiện tại · theo quy cách trên</p>
+              <p v-if="pairStatus" role="status" class="pdp211-pair-warning">{{ pairStatus }}</p>
+              <p v-else-if="!pairAttempt && !bundle.canAdd" class="pdp211-pair-warning">
                 Kiểm tra số lượng trong giỏ hoặc chọn món khác.
               </p>
-              <button
-                type="button"
-                :disabled="busy || !bundle.canAdd"
-                class="purchase-btn purchase-btn-primary"
-                :aria-busy="pendingAction === 'bundle' || undefined"
-                @click="addBundle"
-              >
-                {{ pendingAction === "bundle" ? "Đang thêm" : forGroup ? "Thêm cả hai vào giỏ nhóm" : "Thêm cả hai" }}
-                <LoaderCircle
-                  v-if="pendingAction === 'bundle'"
-                  class="commerce214-spinner"
-                  :size="16"
-                  aria-hidden="true"
-                /><Plus v-else :size="16" aria-hidden="true" /></button
-              ><RouterLink :to="basketRoute" class="purchase-text-link"
-                >{{ forGroup ? "Xem giỏ nhóm" : "Xem giỏ hàng" }} <ArrowRight :size="15"
-              /></RouterLink>
+              <DopAsyncButton class="purchase-btn purchase-btn-primary" :label="pairLabel" :icon="pairComplete?'arrow':'plus'"
+                :phase="pairPending ? 'pending' : pairComplete ? 'next' : pairAttempt ? 'recovery' : 'idle'"
+                :disabled="pairAttempt ? pending || customer.busy.value : !canStartPair" @click="addBundle"/>
+              <RouterLink v-if="!pairAttempt" :to="basketRoute" class="purchase-text-link"
+                >{{ forGroup ? "Xem giỏ nhóm" : "Xem giỏ hàng" }} <ArrowRight :size="15" aria-hidden="true"/>
+              </RouterLink>
             </div>
           </div>
         </section>

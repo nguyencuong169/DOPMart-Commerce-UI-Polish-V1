@@ -20,12 +20,13 @@
 .guest-checkout-page small {color:var(--gc-muted);font-size:.78rem;line-height:1.35}
 .guest-checkout-page .guest-methods small {display:block;margin-top:4px}
 .guest-checkout-page .guest-fields {display:grid;gap:11px;grid-template-columns:repeat(2,minmax(0,1fr));border-block-start:1px solid var(--gc-line);padding-block-start:14px}
-.guest-checkout-page .guest-fields h2,.guest-checkout-page .guest-fields .guest-floor,.guest-checkout-page .guest-fields label:has(textarea),.guest-checkout-page .guest-fields .guest-error {grid-column:1/-1}
+.guest-checkout-page .guest-fields h2,.guest-checkout-page .guest-fields .guest-floor,.guest-checkout-page .guest-fields label:has(textarea),.guest-checkout-page .guest-fields .dop-field:has(textarea),.guest-checkout-page .guest-fields .guest-error {grid-column:1/-1}
 .guest-checkout-page .guest-fields label:not(.guest-floor label) {display:grid;gap:5px;min-width:0;font-size:.88rem;font-weight:750}
 .guest-checkout-page .guest-fields .guest-field-caption {display:flex;align-items:baseline;gap:5px;color:var(--gc-ink)}
 .guest-checkout-page .guest-field-caption em {font-style:normal;color:var(--gc-accent)}
 .guest-checkout-page .guest-field-caption small {margin-inline-start:auto;font-weight:400}
 .guest-checkout-page .guest-fields :is(input:not([type=radio]),textarea) {box-sizing:border-box;padding:10px 12px;border:1px solid var(--gc-line);border-radius:var(--commerce-control-radius);min-height:44px;width:100%;min-width:0;background:var(--gc-paper);color:var(--gc-ink);font:inherit;font-weight:400}
+.guest-checkout-page .guest-fields .dop-field-control.is-error :is(input,textarea) {border-color:var(--error)}
 .guest-checkout-page .guest-fields input::placeholder,.guest-checkout-page .guest-fields textarea::placeholder {color:var(--gc-muted)}
 .guest-checkout-page .guest-floor {grid-template-columns:repeat(2,minmax(0,1fr))}
 .guest-checkout-page .guest-floor legend {font-size:.88rem;font-weight:750;margin-bottom:6px}

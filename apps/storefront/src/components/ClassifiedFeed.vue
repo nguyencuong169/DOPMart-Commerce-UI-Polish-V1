@@ -1,15 +1,17 @@
 <script setup lang="ts">
 import DopAsyncButton from "./common/DopAsyncButton.vue";
+import DopFormField from "./common/DopFormField.vue";
+import DopSearchField from "./common/DopSearchField.vue";
 import V1ConfirmationDialog from './common/V1ConfirmationDialog.vue';
 import DopSelect from './common/DopSelect.vue';
 // "Rao vặt DOP": the office board as a small social feed. Markup and behaviour are shared by V1 and V3;
 // each version styles the same `cf-*` classes from its own stylesheet.
-import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch, type Component } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, reactive, shallowReactive, ref, watch, type Component } from 'vue';
 import { onBeforeRouteLeave, RouterLink, useRoute, useRouter } from 'vue-router';
 import {
   ArrowRight, ArrowUp, Banknote, Clock, UserRound, ChevronDown, ChevronLeft, ChevronRight, Compass, Flame, Flag, Gift, Handshake, Headphones, Heart, ImagePlus, MapPin, Megaphone, MessageCircle, Pencil, Repeat, ShieldCheck,
   PanelRightClose, PanelRightOpen, Reply, Search, Send, ShoppingBag, Sparkles, Tag, Trash, Trophy, Utensils, X,
-  LoaderCircle,
+  LoaderCircle, RotateCw,
 } from '@lucide/vue';
 import { connected, sessionReady, sessionRevision } from '../services/customer';
 import { auth } from '../stores/auth';
@@ -23,6 +25,7 @@ import { normalizeSearch } from '../utils/smartSearch';
 import { mentionParts } from '../utils/classifiedMentions';
 import { useClassifiedMentionPicker, useClassifiedReactors } from '../composables/useClassifiedMentions';
 import { useBoardLayout } from '../composables/useBoardLayout';
+import { useFieldValidation } from '../composables/useFieldValidation';
 import ClassifiedPostActions from './ClassifiedPostActions.vue';
 import { draftHasText, dropDraft, readDraft, saveDraft, readPendingCreate, savePendingCreate, clearPendingCreate } from '../utils/classifiedDraftStore';
 import { filtersFromQuery, filtersToQuery, type BoardFilters } from '../utils/classifiedFilters';
@@ -70,13 +73,15 @@ function toggleRail() {
 }
 const loaded = ref(false);
 const loadFailed = ref(false);
+const manualLoadBusy = ref(false);
+const linkedOpening = ref(false);
 // One place for every way of narrowing the board: view, chuyên mục, chủ đề (#tag) and search.
 const view = ref<'new' | 'hot' | 'mine'>('new');
 const typeFilter = ref<'all' | ClassifiedType>('all');
 const tagFilter = ref('');
 const authorFilter = ref('');
 const query = ref('');
-const boardSearch = ref<HTMLInputElement | null>(null);
+const boardSearch = ref<HTMLInputElement | InstanceType<typeof DopSearchField> | null>(null);
 const PAGE = 8;
 const visible = ref(PAGE);
 const notice = ref('');
@@ -93,8 +98,22 @@ const latestEdit = ref<Classified | null>(null);
 const loadingLatest = ref(false);
 const conflictArea = ref<HTMLElement | null>(null);
 const formSubmitted = ref(false);
-const fieldErrors = computed(() => formSubmitted.value ? draftErrors(draft) : {});
 const formEl = ref<HTMLFormElement | null>(null);
+const draftFields = ['type', 'title', 'detail', 'body', 'contact'] as const;
+const fieldValidation = useFieldValidation(draftFields,
+  field => draftErrors(draft)[field] ?? '',
+  field => formEl.value?.querySelector<HTMLElement>(field === 'type' ? '.cf-kind' : `#cf-${field}-field`) ?? null,
+);
+const fieldErrors = computed(() => v1Board ? fieldValidation.errors : formSubmitted.value ? draftErrors(draft) : {});
+const validatingForm = ref(false);
+function chooseDraftType(type: ClassifiedType) {
+  draft.type = type;
+  if (v1Board) {
+    fieldValidation.change('type');
+    fieldValidation.change('detail');
+    fieldValidation.change('contact');
+  }
+}
 const saving = ref(false);
 let requestId = newClassifiedRequestId();
 const titleInput = ref<HTMLInputElement | null>(null);
@@ -130,6 +149,7 @@ function clearShots() {
 }
 function pickFiles(event: Event) {
   const input = event.target as HTMLInputElement;
+  if (v1Board && saving.value) { input.value = ''; return; }
   imageError.value = '';
   for (const file of Array.from(input.files ?? [])) {
     if (formImages.value.length >= CLASSIFIED_IMAGE_MAX) { imageError.value = `Mỗi bài tối đa ${CLASSIFIED_IMAGE_MAX} ảnh.`; break; }
@@ -284,7 +304,7 @@ function showWaiting() {
   });
 }
 async function load(quiet = true) {
-  if (!connected.value) return;
+  if (!connected.value || (v1Board && quiet && manualLoadBusy.value)) return;
   const mine = ++revision;
   try {
     const next = await classifiedsApi.list();
@@ -302,6 +322,12 @@ async function load(quiet = true) {
   } catch {
     if (mine === revision) loadFailed.value = true;
   }
+}
+async function retryFeed() {
+  if (!v1Board) { await load(false); return; }
+  if (manualLoadBusy.value || !connected.value) return;
+  manualLoadBusy.value = true;
+  try { await load(false); } finally { manualLoadBusy.value = false; }
 }
 function visibleRefresh() {
   if (document.hidden) return;
@@ -352,7 +378,11 @@ watch(connected, ok => {
     for (const id of Object.keys(threads)) delete threads[id];
     clearReactors();
     clearMentions();
-    if (v1Board) { deletingId.value = ''; deletePostReview.value = null; deletingCommentId.value = ''; }
+    if (v1Board) {
+      deletingId.value = ''; deletePostReview.value = null; deletingCommentId.value = '';
+      reacting.clear(); likingComment.clear(); uncertainReactions.clear(); uncertainCommentLikes.clear();
+      pendingBoardActions.clear();
+    }
     closeForm();
   }
 });
@@ -408,7 +438,7 @@ function forgetLinked(id: string) {
 async function recheckLinked() {
   const post = linkedPost.value, revision = linkedRevision, reactionRevision = linkedReactionRevision;
   const threadRevision = post ? threads[post.id]?.revision : undefined;
-  if (!post || linkedChecking || !connected.value || busyId.value || threads[post.id]?.busy) return;
+  if (!post || linkedChecking || !connected.value || busyId.value || threads[post.id]?.busy || (v1Board && reactionInFlight(post.id))) return;
   linkedChecking = true;
   try {
     const next = await classifiedsApi.detail(post.id);
@@ -426,14 +456,18 @@ async function recheckLinked() {
 }
 function reopenLinked() { void openLinked(); }
 watch([connected, linkedTarget], () => { if (mounted) void openLinked(); });
-async function openLinked() {
+async function openLinked(manualRetry = false) {
+  if (v1Board && manualRetry && linkedOpening.value) return;
   const revision = ++linkedRevision, target = linkedTarget.value;
   const current = () => mounted && connected.value && linkedRevision === revision;
   linkedPost.value = null;
-  linkedMessage.value = '';
+  if (!v1Board || !manualRetry) {
+    linkedMessage.value = '';
+    linkedRetry.value = false;
+  }
   linkedCommentMissing.value = false;
-  linkedRetry.value = false;
-  if (!target || !connected.value) return;
+  if (!target || !connected.value) { linkedOpening.value = false; return; }
+  linkedOpening.value = true;
   try {
     const post = await classifiedsApi.detail(target.postId);
     if (!current()) return;
@@ -441,6 +475,8 @@ async function openLinked() {
     view.value = isArchivedLink(post) ? 'mine' : 'new';
     clearFilters();
     linkedPost.value = post;
+    linkedMessage.value = '';
+    linkedRetry.value = false;
     if (target.commentId) {
       if (!openThreads.value.includes(post.id)) openThreads.value = [...openThreads.value, post.id];
       await loadThread(post.id);
@@ -456,6 +492,8 @@ async function openLinked() {
     linkedMessage.value = linkedRetry.value ? 'Chưa mở được tin từ thông báo.' : unavailableClassified;
     await nextTick();
     if (current()) focusClassifiedItem('cf-linked-message');
+  } finally {
+    if (linkedRevision === revision) linkedOpening.value = false;
   }
 }
 
@@ -523,10 +561,12 @@ function showForm() {
   });
 }
 function startOver() {
+  if (v1Board && (saving.value || validatingForm.value || loadingLatest.value)) return;
   const pending = v1Board && readPendingCreate(draftOwner());
   if (pending) {
     clearShots();
     offerPendingDraft.value = false;
+    if (v1Board) fieldValidation.reset();
     Object.assign(draft, pending.draft);
     formError.value = 'Đã khôi phục nội dung lần gửi trước. Bấm Đăng bài để kiểm tra kết quả.';
     return;
@@ -536,6 +576,7 @@ function startOver() {
   Object.assign(draft, { type: typeFilter.value === 'all' ? '' : typeFilter.value, title: '', body: '', contact: '', detail: '' });
   restoredAt.value = '';
   formSubmitted.value = false;
+  if (v1Board) fieldValidation.reset();
   titleInput.value?.focus();
 }
 function cancelForm() {
@@ -569,6 +610,7 @@ function openForm(post?: Classified) {
   formError.value = '';
   offerPendingDraft.value = false;
   formSubmitted.value = false;
+  if (v1Board) fieldValidation.reset();
   imageError.value = '';
   clearShots();
   keptImages.value = post?.images ? [...post.images] : [];
@@ -587,6 +629,7 @@ function closeForm() {
   formError.value = '';
   offerPendingDraft.value = false;
   formSubmitted.value = false;
+  if (v1Board) fieldValidation.reset();
   void nextTick(() => {
     const trigger = composerTrigger?.isConnected ? composerTrigger
       : composerTrigger?.classList.contains('cf-composer-prompt') ? composerButton.value : primaryPostButton.value;
@@ -785,11 +828,18 @@ async function submitV1() {
   view.value = 'new'; clearFilters(); closeForm(); await load(false);
 }
 async function submit() {
-  if (saving.value || editConflict.value) return;
+  if (saving.value || editConflict.value || validatingForm.value) return;
   formError.value = '';
   offerPendingDraft.value = false;
   formSubmitted.value = true;
-  if (Object.keys(fieldErrors.value).length) {
+  if (v1Board) {
+    const session = sessionRevision();
+    validatingForm.value = true;
+    try {
+      if (!await fieldValidation.validateAll(draftFields) || !mounted || !connected.value ||
+        sessionRevision() !== session || !formOpen.value) return;
+    } finally { validatingForm.value = false; }
+  } else if (Object.keys(fieldErrors.value).length) {
     await nextTick();
     const firstInvalid = formEl.value?.querySelector<HTMLElement>(fieldErrors.value.type ? '.cf-kind' : '[aria-invalid="true"]');
     firstInvalid?.focus({ preventScroll: true });
@@ -845,13 +895,20 @@ async function submit() {
     progress.value = '';
   }
 }
-const pendingBoardActions = new Map<string, { session: number; retry: () => Promise<void> }>();
+const pendingBoardActions = shallowReactive(new Map<string, { session: number; retry: () => Promise<void> }>());
+const boardCheckingKey = ref('');
+function boardActionPhase(key: string, writing: boolean) {
+  if (boardCheckingKey.value === key || (writing && pendingBoardActions.get(key)?.session === sessionRevision())) return 'checking';
+  if (writing) return 'pending';
+  return pendingBoardActions.get(key)?.session === sessionRevision() ? 'recovery' : 'idle';
+}
 async function boardAction<T>(key: string, write: () => Promise<unknown>, check: () => Promise<T | null>, complete: (verified?: T) => Promise<void>, fallback: string) {
   const session = sessionRevision();
   const current = () => mounted && connected.value && sessionRevision() === session;
   const previous = pendingBoardActions.get(key);
   if (previous?.session === session) { await previous.retry(); return; }
   const retry = async () => {
+    boardCheckingKey.value = key;
     try {
       const verified = await check();
       if (!current()) return;
@@ -865,6 +922,8 @@ async function boardAction<T>(key: string, write: () => Promise<unknown>, check:
       if (!current()) return;
       pendingBoardActions.set(key, { session, retry });
       notice.value = 'Chưa xác nhận được kết quả. Bấm lại để kiểm tra, không gửi lại thao tác.';
+    } finally {
+      if (boardCheckingKey.value === key) boardCheckingKey.value = '';
     }
   };
   try {
@@ -994,18 +1053,39 @@ async function restoreHidden() {
 }
 
 // V1 writes an explicit state and verifies uncertain responses before accepting another toggle.
-const reacting = new Set<string>();
-const uncertainReactions = new Map<string, number>();
-const uncertainCommentLikes = new Map<string, number>();
+type TogglePhase = 'idle' | 'pending' | 'checking' | 'recovery';
+type ToggleOperation = { owner: number; run: symbol; phase: 'pending' | 'checking' };
+const reacting = shallowReactive(new Map<string, ToggleOperation>());
+const likingComment = shallowReactive(new Map<string, ToggleOperation>());
+const uncertainReactions = shallowReactive(new Map<string, number>());
+const uncertainCommentLikes = shallowReactive(new Map<string, number>());
+function togglePhase(id: string, operations: Map<string, ToggleOperation>, uncertain: Map<string, number>): TogglePhase {
+  const operation = operations.get(id);
+  if (operation?.owner === sessionRevision()) return operation.phase;
+  return uncertain.get(id) === sessionRevision() ? 'recovery' : 'idle';
+}
+const reactionPhase = (id: string) => togglePhase(id, reacting, uncertainReactions);
+const commentLikePhase = (id: string) => togglePhase(id, likingComment, uncertainCommentLikes);
+const reactionInFlight = (id: string) => ['pending', 'checking'].includes(reactionPhase(id));
+const commentLikeInFlight = (id: string) => ['pending', 'checking'].includes(commentLikePhase(id));
+function beginToggle(id: string, operations: Map<string, ToggleOperation>, checking: boolean) {
+  const owner = sessionRevision(), run = Symbol();
+  operations.set(id, { owner, run, phase: checking ? 'checking' : 'pending' });
+  return {
+    checking: () => { if (operations.get(id)?.run === run) operations.set(id, { owner, run, phase: 'checking' }); },
+    end: () => { if (operations.get(id)?.run === run) operations.delete(id); },
+  };
+}
 const reactionCheckMessage = 'Chưa xác nhận được cảm xúc. Bấm lại để kiểm tra.';
 const reactionFailureMessage = 'Chưa cập nhật được cảm xúc. Thử lại.';
 const commentLikeCheckMessage = 'Chưa xác nhận được lượt thích. Bấm lại để kiểm tra.';
 const commentLikeFailureMessage = 'Chưa cập nhật được lượt thích. Thử lại.';
 const hasReactions = (p: Classified) => p.likeCount > 0;
 async function react(post: Classified, kind: ClassifiedReactionKind) {
-  if (reacting.has(post.id)) return;
-  reacting.add(post.id);
+  if (reactionInFlight(post.id)) return;
   const owner = sessionRevision();
+  const checking = v1Board && uncertainReactions.get(post.id) === owner;
+  const operation = beginToggle(post.id, reacting, checking);
   const current = () => mounted && connected.value && sessionRevision() === owner;
   const was = { liked: post.liked, likeCount: post.likeCount, reaction: post.reaction, reactions: { ...post.reactions } };
   const apply = (p: Classified, next: typeof was) => { p.liked = next.liked; p.likeCount = next.likeCount; p.reaction = next.reaction; p.reactions = { ...next.reactions }; };
@@ -1029,7 +1109,6 @@ async function react(post: Classified, kind: ClassifiedReactionKind) {
       reactionNote.value = `${label ? `Đã chọn ${label}` : 'Đã bỏ cảm xúc'}. Bài có ${result.likeCount} cảm xúc.`;
     }
   };
-  const checking = v1Board && uncertainReactions.get(post.id) === owner;
   try {
     if (checking) {
       const verified = await classifiedsApi.detail(post.id);
@@ -1044,6 +1123,7 @@ async function react(post: Classified, kind: ClassifiedReactionKind) {
     if (v1Board) {
       // Never replay a mutation after a lost response. Read the exact post, not a possibly capped feed.
       if (!checking) {
+        operation.checking();
         try {
           const verified = await classifiedsApi.detail(post.id);
           if (verified.id !== post.id) throw new Error('Invalid post');
@@ -1061,7 +1141,7 @@ async function react(post: Classified, kind: ClassifiedReactionKind) {
       fail(error, 'Chưa gửi được cảm xúc. Thử lại sau.');
     }
   } finally {
-    reacting.delete(post.id);
+    operation.end();
   }
 }
 
@@ -1164,7 +1244,7 @@ async function sendComment(post: Classified) {
 const deletingCommentId = ref('');
 async function removeComment(post: Classified, comment: ClassifiedComment) {
   const t = thread(post.id);
-  if (t.busy) return;
+  if (t.busy || (v1Board && commentLikeInFlight(comment.id))) return;
   t.busy = true;t.operation='remove';
   t.revision++;
   t.error = '';
@@ -1225,16 +1305,17 @@ function keepReplyInView(event: Event) {
   }));
 }
 async function startReply(post: Classified, comment: ClassifiedComment) {
+  if (v1Board && thread(post.id).busy) return;
   thread(post.id).replyTo = comment;
   await nextTick();
   document.getElementById(`cf-reply-${post.id}`)?.focus();
 }
-const likingComment = new Set<string>();
 async function toggleCommentLike(post: Classified, comment: ClassifiedComment) {
-  if (likingComment.has(comment.id)) return;
+  if (commentLikeInFlight(comment.id)) return;
   const t = thread(post.id), owner = sessionRevision();
   if (v1Board && t.busy) return;
-  likingComment.add(comment.id);
+  const checking = v1Board && uncertainCommentLikes.get(comment.id) === owner;
+  const operation = beginToggle(comment.id, likingComment, checking);
   const current = () => mounted && connected.value && sessionRevision() === owner && threads[post.id] === t;
   const was = { liked: comment.liked, likeCount: comment.likeCount };
   const desired = !was.liked;
@@ -1268,7 +1349,6 @@ async function toggleCommentLike(post: Classified, comment: ClassifiedComment) {
     settle(verified);
     return verified;
   };
-  const checking = v1Board && uncertainCommentLikes.get(comment.id) === owner;
   try {
     if (checking) { await verify(); return; }
     apply({ liked: desired, likeCount: Math.max(0, was.likeCount + (desired ? 1 : -1)) });
@@ -1277,6 +1357,7 @@ async function toggleCommentLike(post: Classified, comment: ClassifiedComment) {
     if (!current()) return;
     if (v1Board) {
       if (!checking) {
+        operation.checking();
         try {
           const verified = await verify();
           if (current() && verified && verified.liked !== desired) t.error = commentLikeFailureMessage;
@@ -1292,7 +1373,7 @@ async function toggleCommentLike(post: Classified, comment: ClassifiedComment) {
       t.error = 'Chưa thích được bình luận. Thử lại.';
     }
   } finally {
-    likingComment.delete(comment.id);
+    operation.end();
   }
 }
 const detailIcon = (type: string) => (type === 'Cần bán' || type === 'Cần mua' || type === 'Trao đổi' ? Banknote : MapPin);
@@ -1360,6 +1441,7 @@ async function askPoster(post: Classified) {
   document.getElementById(`cf-reply-${post.id}`)?.focus();
 }
 function startReport(post: Classified) {
+  if (v1Board && busyId.value) return;
   reportReason.value = CLASSIFIED_REPORT_REASONS[0];
   reportingId.value = post.id;
   void nextTick(() => document.getElementById(`cf-report-${post.id}`)?.focus());
@@ -1371,6 +1453,7 @@ function askDelete(post: Classified) {
 }
 function cancelDelete() { deletingId.value = ''; deletePostReview.value = null; }
 function askDeleteComment(postId: string, id: string) {
+  if (v1Board && (thread(postId).busy || commentLikeInFlight(id))) return;
   deletingCommentId.value = id;
   if (v1Board) thread(postId).error = '';
 }
@@ -1443,7 +1526,8 @@ function askDeleteComment(postId: string, id: string) {
               <button type="button" :aria-pressed="view === 'mine'" @click="view = 'mine'"><UserRound v-if="v1Board" :size="16" aria-hidden="true" />Của tôi<span v-if="snapshot.mine.length">{{ snapshot.mine.length }}</span></button>
             </div>
             <div class="cf-bar-actions">
-              <label class="cf-search"><Search :size="18" aria-hidden="true" />
+              <DopSearchField v-if="v1Board" ref="boardSearch" v-model="query" class="cf-search" label="Tìm bài rao vặt" placeholder="Tìm bài"/>
+              <label v-else class="cf-search"><Search :size="18" aria-hidden="true" />
                 <input ref="boardSearch" v-model="query" type="search" aria-label="Tìm bài rao vặt" placeholder="Tìm bài" />
               </label>
               <button type="button" class="cf-rail-toggle" aria-controls="cf-rail" :aria-pressed="railOpen" :aria-label="railOpen ? 'Ẩn bảng Góc DOP' : 'Hiện bảng Góc DOP'" :title="railOpen ? 'Ẩn bảng Góc DOP' : 'Hiện bảng Góc DOP'" @click="toggleRail">
@@ -1502,27 +1586,36 @@ function askDeleteComment(postId: string, id: string) {
           </template>
           <form v-else ref="formEl" class="cf-form" novalidate @submit.prevent="submit">
             <h2>{{ editing ? 'Sửa bài' : 'Đăng bài mới' }}</h2>
-            <p v-if="restoredAt" class="cf-draft-note" role="status">Đã mở lại nháp lúc {{ restoredAt }}. Ảnh cần chọn lại. <button type="button" class="cf-link" @click="startOver">Xóa nháp</button></p>
+            <p v-if="restoredAt" class="cf-draft-note" role="status">Đã mở lại nháp lúc {{ restoredAt }}. Ảnh cần chọn lại. <button type="button" class="cf-link" :disabled="v1Board && (saving || validatingForm || loadingLatest)" @click="startOver">Xóa nháp</button></p>
             <fieldset class="cf-kinds">
               <legend>Chuyên mục</legend>
               <button v-for="t in CLASSIFIED_TYPES" :key="t" type="button" class="cf-kind" :data-kind="kindOf(t).key"
-                :aria-pressed="draft.type === t" :disabled="saving" @click="draft.type = t">
+                :aria-pressed="draft.type === t" :disabled="saving" @click="chooseDraftType(t)">
                 <component :is="kindOf(t).icon" :size="16" aria-hidden="true" />{{ t }}
               </button>
             </fieldset>
             <p v-if="fieldErrors.type" class="cf-error cf-field-error" role="alert">{{ fieldErrors.type }}</p>
             <p v-else class="cf-kind-hint">{{ draft.type ? kindOf(draft.type).hint : 'Chọn chuyên mục để hiện đúng ô cần điền.' }}</p>
-            <label>Tiêu đề
+            <DopFormField v-if="v1Board" id="cf-title-field" label="Tiêu đề" :error="fieldErrors.title" error-id="cf-error-title" :hint="`${draft.title.length}/${CLASSIFIED_LIMITS.title}`" :state="saving?'disabled':'idle'">
+              <template #default="{attrs}"><input v-bind="attrs" ref="titleInput" v-model="draft.title" @blur="fieldValidation.blur('title')" @input="fieldValidation.change('title')" :maxlength="CLASSIFIED_LIMITS.title" :placeholder="`Ví dụ: ${kindOf(draft.type).title}`" :disabled="saving" autocomplete="off" /></template>
+            </DopFormField>
+            <label v-else>Tiêu đề
               <input ref="titleInput" v-model="draft.title" :aria-invalid="fieldErrors.title ? 'true' : undefined" :aria-describedby="fieldErrors.title ? 'cf-error-title' : undefined" :maxlength="CLASSIFIED_LIMITS.title" :placeholder="`Ví dụ: ${kindOf(draft.type).title}`" :disabled="saving" autocomplete="off" />
               <span v-if="fieldErrors.title" id="cf-error-title" class="cf-error cf-field-error">{{ fieldErrors.title }}</span>
               <small>{{ draft.title.length }}/{{ CLASSIFIED_LIMITS.title }}</small>
             </label>
-            <label v-if="detailSpec(draft.type)">{{ detailSpec(draft.type)!.label }}<em v-if="!detailSpec(draft.type)!.required"> (không bắt buộc)</em>
+            <DopFormField v-if="v1Board && detailSpec(draft.type)" id="cf-detail-field" :label="detailSpec(draft.type)!.label + (detailSpec(draft.type)!.required?'':' (không bắt buộc)')" :error="fieldErrors.detail" error-id="cf-error-detail" :hint="`${draft.detail.length}/${CLASSIFIED_LIMITS.detail}`" :state="saving?'disabled':'idle'">
+              <template #default="{attrs}"><input v-bind="attrs" v-model="draft.detail" @blur="fieldValidation.blur('detail')" @input="fieldValidation.change('detail')" :maxlength="CLASSIFIED_LIMITS.detail" :placeholder="detailSpec(draft.type)!.placeholder" :disabled="saving" autocomplete="off" /></template>
+            </DopFormField>
+            <label v-else-if="detailSpec(draft.type)">{{ detailSpec(draft.type)!.label }}<em v-if="!detailSpec(draft.type)!.required"> (không bắt buộc)</em>
               <input v-model="draft.detail" :aria-invalid="fieldErrors.detail ? 'true' : undefined" :aria-describedby="fieldErrors.detail ? 'cf-error-detail' : undefined" :maxlength="CLASSIFIED_LIMITS.detail" :placeholder="detailSpec(draft.type)!.placeholder" :disabled="saving" autocomplete="off" />
               <span v-if="fieldErrors.detail" id="cf-error-detail" class="cf-error cf-field-error">{{ fieldErrors.detail }}</span>
               <small>{{ draft.detail.length }}/{{ CLASSIFIED_LIMITS.detail }}</small>
             </label>
-            <label>Nội dung
+            <DopFormField v-if="v1Board" id="cf-body-field" label="Nội dung" :error="fieldErrors.body" error-id="cf-error-body" :hint="`${draft.body.length}/${CLASSIFIED_LIMITS.body}`" :state="saving?'disabled':'idle'">
+              <template #default="{attrs}"><textarea v-bind="attrs" v-model="draft.body" @blur="fieldValidation.blur('body')" @input="fieldValidation.change('body')" rows="4" :maxlength="CLASSIFIED_LIMITS.body" :placeholder="kindOf(draft.type).body" :disabled="saving"></textarea></template>
+            </DopFormField>
+            <label v-else>Nội dung
               <textarea v-model="draft.body" :aria-invalid="fieldErrors.body ? 'true' : undefined" :aria-describedby="fieldErrors.body ? 'cf-error-body' : undefined" rows="4" :maxlength="CLASSIFIED_LIMITS.body" :placeholder="kindOf(draft.type).body" :disabled="saving"></textarea>
               <span v-if="fieldErrors.body" id="cf-error-body" class="cf-error cf-field-error">{{ fieldErrors.body }}</span>
               <small>{{ draft.body.length }}/{{ CLASSIFIED_LIMITS.body }}</small>
@@ -1538,10 +1631,13 @@ function askDeleteComment(postId: string, id: string) {
                   <button type="button" class="cf-thumb cf-thumb--add" :disabled="saving" @click="fileInput?.click()"><ImagePlus :size="20" aria-hidden="true" /><span>Thêm ảnh</span></button>
                 </li>
               </ul>
-              <input ref="fileInput" type="file" class="cf-file" hidden multiple accept="image/jpeg,image/png,image/webp" aria-label="Chọn ảnh" @change="pickFiles" />
+              <input ref="fileInput" type="file" class="cf-file" hidden multiple accept="image/jpeg,image/png,image/webp" aria-label="Chọn ảnh" :disabled="v1Board && saving" @change="pickFiles" />
               <p v-if="imageError" class="cf-error" role="alert">{{ imageError }}</p>
             </div>
-            <label v-if="needsContact(draft.type)">Liên hệ
+            <DopFormField v-if="v1Board && needsContact(draft.type)" id="cf-contact-field" label="Liên hệ" :error="fieldErrors.contact" error-id="cf-error-contact" :hint="`${draft.contact.length}/${CLASSIFIED_LIMITS.contact}`" :state="saving?'disabled':'idle'">
+              <template #default="{attrs}"><input v-bind="attrs" v-model="draft.contact" @blur="fieldValidation.blur('contact')" @input="fieldValidation.change('contact')" :maxlength="CLASSIFIED_LIMITS.contact" placeholder="Tầng, bàn hoặc Zalo" :disabled="saving" autocomplete="off" /></template>
+            </DopFormField>
+            <label v-else-if="needsContact(draft.type)">Liên hệ
               <input v-model="draft.contact" :aria-invalid="fieldErrors.contact ? 'true' : undefined" :aria-describedby="fieldErrors.contact ? 'cf-error-contact' : undefined" :maxlength="CLASSIFIED_LIMITS.contact" placeholder="Tầng, bàn hoặc Zalo" :disabled="saving" autocomplete="off" />
               <span v-if="fieldErrors.contact" id="cf-error-contact" class="cf-error cf-field-error">{{ fieldErrors.contact }}</span>
               <small>{{ draft.contact.length }}/{{ CLASSIFIED_LIMITS.contact }}</small>
@@ -1555,9 +1651,10 @@ function askDeleteComment(postId: string, id: string) {
                 <p>Đối chiếu xong, tiếp tục chỉnh bản nháp. Khi bấm Lưu bài, nội dung trong form sẽ thay bản đang đăng.</p>
                 <button type="button" class="cf-btn" @click="continueWithDraft">Tiếp tục với bản nháp</button>
               </div>
+              <DopAsyncButton v-else-if="v1Board" class="cf-btn" variant="outline" icon="search" :phase="loadingLatest?'checking':'idle'" :label="loadingLatest?'Đang tải…':'Tải bản mới để đối chiếu'" @click="loadLatestEdit"/>
               <button v-else type="button" class="cf-btn" :disabled="loadingLatest" @click="loadLatestEdit">{{ loadingLatest ? 'Đang tải…' : 'Tải bản mới để đối chiếu' }}</button>
             </section>
-            <p v-if="formError" class="cf-error" role="alert">{{ formError }} <button v-if="offerPendingDraft" type="button" class="cf-link" @click="startOver">Khôi phục nội dung lần gửi trước</button></p>
+            <p v-if="formError" class="cf-error" role="alert">{{ formError }} <button v-if="offerPendingDraft" type="button" class="cf-link" :disabled="v1Board && (saving || validatingForm || loadingLatest)" @click="startOver">Khôi phục nội dung lần gửi trước</button></p>
             <div class="cf-row">
               <DopAsyncButton v-if="v1Board" type="submit" class="cf-btn cf-btn--solid" :label="saving?progress||'Đang lưu…':editing?'Lưu bài':'Đăng bài'" :phase="saving?'pending':'idle'" :disabled="saving||editConflict"/>
               <button v-else type="submit" class="cf-btn cf-btn--solid" :disabled="saving || editConflict">{{ saving ? progress || 'Đang lưu…' : editing ? 'Lưu bài' : 'Đăng bài' }}</button>
@@ -1575,20 +1672,22 @@ function askDeleteComment(postId: string, id: string) {
 
         <p v-if="notice" class="cf-notice" role="status">{{ notice }}</p>
         <p v-if="snapshot.hiddenCount && view !== 'mine'" class="cf-hidden">
-          Bạn đã ẩn {{ snapshot.hiddenCount }} bài. <button type="button" class="cf-link" @click="restoreHidden">Hiện lại</button>
+          Bạn đã ẩn {{ snapshot.hiddenCount }} bài.
+          <button v-if="v1Board" type="button" class="cf-link dop-inline-action" :data-phase="boardActionPhase('restore-hidden',busyId==='restore-hidden')" :disabled="!!busyId" :aria-busy="boardActionPhase('restore-hidden',busyId==='restore-hidden')==='pending'||boardActionPhase('restore-hidden',busyId==='restore-hidden')==='checking'||undefined" @click="restoreHidden">{{ boardActionPhase('restore-hidden',busyId==='restore-hidden')==='checking'?'Đang kiểm tra…':busyId==='restore-hidden'?'Đang hiện lại…':boardActionPhase('restore-hidden',false)==='recovery'?'Kiểm tra lại':'Hiện lại' }}</button>
+          <button v-else type="button" class="cf-link" @click="restoreHidden">Hiện lại</button>
         </p>
 
         <p v-if="linkedMessage" id="cf-linked-message" class="cf-thread-note" role="status" tabindex="-1">
-          {{ linkedMessage }} <button v-if="linkedRetry" type="button" class="cf-link" @click="openLinked">Thử lại</button>
+          {{ linkedMessage }} <button v-if="linkedRetry" type="button" class="cf-link" :disabled="v1Board && linkedOpening" :aria-busy="v1Board && linkedOpening||undefined" @click="openLinked(true)">{{ v1Board && linkedOpening?'Đang kiểm tra…':'Thử lại' }}</button>
         </p>
         <p v-if="loadFailed && (loaded || linkedPost)" class="cf-notice" role="alert">
-          Chưa tải được bảng tin mới. Đang giữ nội dung đã tải. <button type="button" class="cf-link" @click="load(false)">Tải lại</button>
+          Chưa tải được bảng tin mới. Đang giữ nội dung đã tải. <button type="button" class="cf-link" :disabled="v1Board && manualLoadBusy" :aria-busy="v1Board && manualLoadBusy||undefined" @click="retryFeed">{{ v1Board && manualLoadBusy?'Đang tải…':'Tải lại' }}</button>
         </p>
         <ul v-if="!loaded && !loadFailed && !linkedPost" class="cf-feed cf-feed--loading" role="status" aria-label="Đang tải bảng tin">
           <li v-for="n in 3" :key="n" class="cf-post cf-skeleton" aria-hidden="true"><i></i><i></i><i></i></li>
         </ul>
         <p v-else-if="loadFailed && !loaded && !linkedPost" class="cf-state" role="alert">
-          Chưa tải được bảng tin. <button type="button" class="cf-link" @click="load(false)">Tải lại</button>
+          Chưa tải được bảng tin. <button type="button" class="cf-link" :disabled="v1Board && manualLoadBusy" :aria-busy="v1Board && manualLoadBusy||undefined" @click="retryFeed">{{ v1Board && manualLoadBusy?'Đang tải…':'Tải lại' }}</button>
         </p>
         <div v-else-if="!shown.length" class="cf-state" :class="{ 'cf-state--designed': redesignedBoard }" role="status">
           <template v-if="redesignedBoard">
@@ -1633,7 +1732,7 @@ function askDeleteComment(postId: string, id: string) {
                     <span v-if="p.images.length > 1" aria-hidden="true">1/{{ p.images.length }}</span>
                   </button>
                 </div>
-                <ClassifiedPostActions :post="p" :read-only="isArchivedLink(p)" :thread-open="openThreads.includes(p.id)" :reactors-open="reactorsOf(p.id).open" :busy="!!busyId" :pending-action="v1Board&&busyId===p.id?busyAction:undefined"
+                <ClassifiedPostActions :reaction-phase="v1Board?reactionPhase(p.id):undefined" :post="p" :read-only="isArchivedLink(p)" :thread-open="openThreads.includes(p.id)" :reactors-open="reactorsOf(p.id).open" :busy="!!busyId" :pending-action="v1Board && busyId===p.id?busyAction:undefined"
                   @react="kind => react(p, kind)" @thread="toggleThread(p)" @ask="askPoster(p)" @reactors="toggleReactors(p)" @report="startReport(p)"
                   @edit="openForm(p)" @finish="change(p, 'finish')" @renew="change(p, 'renew')" @remove="askDelete(p)" />
                 <div v-if="hasReactions(p) && reactorsOf(p.id).open" class="cf-reactors">
@@ -1645,8 +1744,8 @@ function askDeleteComment(postId: string, id: string) {
                   confirm-label="Xóa bài" cancel-label="Giữ lại" :busy="!!busyId" :error="notice" @confirm="change(deletePostReview, 'delete')" @cancel="cancelDelete" />
                 <div v-else-if="!v1Board && deletingId === p.id" class="cf-confirm" role="group" aria-label="Xác nhận xóa bài">
                   <span class="cf-ask">Xóa bài này?</span>
-                  <button :id="`cf-delete-${p.id}`" type="button" class="cf-act cf-act--danger" :disabled="!!busyId" @click="change(p, 'delete')" :aria-busy="v1Board&&busyId===p.id&&busyAction==='delete'||undefined"><Trash :size="18" aria-hidden="true" />{{v1Board&&busyId===p.id&&busyAction==='delete'?'Đang xóa…':'Xóa bài'}}</button>
-                  <button type="button" class="cf-act" :disabled="v1Board&&!!busyId" @click="deletingId = ''">Giữ lại</button>
+                  <button :id="`cf-delete-${p.id}`" type="button" class="cf-act cf-act--danger" :disabled="!!busyId" @click="change(p, 'delete')" :aria-busy="v1Board && busyId===p.id && busyAction==='delete'||undefined"><Trash :size="18" aria-hidden="true" />{{v1Board && busyId===p.id && busyAction==='delete'?'Đang xóa…':'Xóa bài'}}</button>
+                  <button type="button" class="cf-act" :disabled="v1Board && !!busyId" @click="deletingId = ''">Giữ lại</button>
                 </div>
                 <div v-if="reportingId === p.id" class="cf-report">
                   <p class="cf-report-note">Báo cáo được gửi để xem xét. Tin chỉ ẩn với tài khoản của bạn.</p>
@@ -1658,8 +1757,9 @@ function askDeleteComment(postId: string, id: string) {
                       <option v-for="r in CLASSIFIED_REPORT_REASONS" :key="r" :value="r">{{ r }}</option>
                     </select>
                   </label>
-                  <button type="button" class="cf-act cf-act--danger" :disabled="!!busyId" @click="sendReport(p)" :aria-busy="v1Board&&busyId===p.id&&busyAction==='report'||undefined">{{v1Board&&busyId===p.id&&busyAction==='report'?'Đang gửi…':'Gửi báo cáo'}}</button>
-                  <button type="button" class="cf-act" :disabled="v1Board&&!!busyId" @click="reportingId = ''">Hủy</button>
+                  <DopAsyncButton v-if="v1Board" class="cf-act cf-act--danger" variant="danger" :phase="boardActionPhase('report:'+p.id,busyId===p.id && busyAction==='report')" :label="boardActionPhase('report:'+p.id,busyId===p.id && busyAction==='report')==='checking'?'Đang kiểm tra…':busyId===p.id && busyAction==='report'?'Đang gửi…':boardActionPhase('report:'+p.id,false)==='recovery'?'Kiểm tra lại':'Gửi báo cáo'" :disabled="!!busyId" @click="sendReport(p)"/>
+                  <button v-else type="button" class="cf-act cf-act--danger" :disabled="!!busyId" @click="sendReport(p)">Gửi báo cáo</button>
+                  <button type="button" class="cf-act" :disabled="v1Board && !!busyId" @click="reportingId = ''">Hủy</button>
                 </div>
               </template>
               <template v-else>
@@ -1714,13 +1814,13 @@ function askDeleteComment(postId: string, id: string) {
                   <template v-else-if="p.own">
                     <template v-if="deletingId === p.id">
                       <span class="cf-ask">Xóa bài này?</span>
-                      <button type="button" class="cf-act cf-act--danger" :disabled="!!busyId" @click="change(p, 'delete')" :aria-busy="v1Board&&busyId===p.id&&busyAction==='delete'||undefined"><Trash :size="18" aria-hidden="true" />{{v1Board&&busyId===p.id&&busyAction==='delete'?'Đang xóa…':'Xóa bài'}}</button>
-                      <button type="button" class="cf-act" :disabled="v1Board&&!!busyId" @click="deletingId = ''">Giữ lại</button>
+                      <button type="button" class="cf-act cf-act--danger" :disabled="!!busyId" @click="change(p, 'delete')" :aria-busy="v1Board && busyId===p.id && busyAction==='delete'||undefined"><Trash :size="18" aria-hidden="true" />{{v1Board && busyId===p.id && busyAction==='delete'?'Đang xóa…':'Xóa bài'}}</button>
+                      <button type="button" class="cf-act" :disabled="v1Board && !!busyId" @click="deletingId = ''">Giữ lại</button>
                     </template>
                     <template v-else>
                       <button v-if="classifiedState(p) === 'active'" type="button" class="cf-act" :disabled="!!busyId" @click="openForm(p)"><Pencil :size="18" aria-hidden="true" />Sửa</button>
-                      <button v-if="classifiedState(p) === 'active'" type="button" class="cf-act" :disabled="!!busyId" @click="change(p, 'finish')" :aria-busy="v1Board&&busyId===p.id&&busyAction==='finish'||undefined"><Handshake :size="18" aria-hidden="true" />{{v1Board&&busyId===p.id&&busyAction==='finish'?'Đang kết thúc…':'Kết thúc'}}</button>
-                      <button v-else type="button" class="cf-act" :disabled="!!busyId" @click="change(p, 'renew')" :aria-busy="v1Board&&busyId===p.id&&busyAction==='renew'||undefined"><Repeat :size="18" aria-hidden="true" />{{v1Board&&busyId===p.id&&busyAction==='renew'?'Đang gia hạn…':'Gia hạn 7 ngày'}}</button>
+                      <button v-if="classifiedState(p) === 'active'" type="button" class="cf-act" :disabled="!!busyId" @click="change(p, 'finish')" :aria-busy="v1Board && busyId===p.id && busyAction==='finish'||undefined"><Handshake :size="18" aria-hidden="true" />{{v1Board && busyId===p.id && busyAction==='finish'?'Đang kết thúc…':'Kết thúc'}}</button>
+                      <button v-else type="button" class="cf-act" :disabled="!!busyId" @click="change(p, 'renew')" :aria-busy="v1Board && busyId===p.id && busyAction==='renew'||undefined"><Repeat :size="18" aria-hidden="true" />{{v1Board && busyId===p.id && busyAction==='renew'?'Đang gia hạn…':'Gia hạn 7 ngày'}}</button>
                       <button type="button" class="cf-act" :disabled="!!busyId" @click="deletingId = p.id"><Trash :size="18" aria-hidden="true" />Xóa</button>
                     </template>
                   </template>
@@ -1735,8 +1835,8 @@ function askDeleteComment(postId: string, id: string) {
                           <option v-for="r in CLASSIFIED_REPORT_REASONS" :key="r" :value="r">{{ r }}</option>
                         </select>
                       </label>
-                      <button type="button" class="cf-act cf-act--danger" :disabled="!!busyId" @click="sendReport(p)" :aria-busy="v1Board&&busyId===p.id&&busyAction==='report'||undefined">{{v1Board&&busyId===p.id&&busyAction==='report'?'Đang gửi…':'Gửi báo cáo'}}</button>
-                      <button type="button" class="cf-act" :disabled="v1Board&&!!busyId" @click="reportingId = ''">Hủy</button>
+                      <button type="button" class="cf-act cf-act--danger" :disabled="!!busyId" @click="sendReport(p)" :aria-busy="v1Board && busyId===p.id && busyAction==='report'||undefined">{{v1Board && busyId===p.id && busyAction==='report'?'Đang gửi…':'Gửi báo cáo'}}</button>
+                      <button type="button" class="cf-act" :disabled="v1Board && !!busyId" @click="reportingId = ''">Hủy</button>
                     </div>
                     <button v-else type="button" class="cf-act cf-act--quiet" aria-label="Báo cáo" title="Báo cáo" @click="reportingId = p.id; reportReason = CLASSIFIED_REPORT_REASONS[0]"><Flag :size="18" aria-hidden="true" /><span class="cf-act-label">Báo cáo</span></button>
                   </template>
@@ -1754,17 +1854,21 @@ function askDeleteComment(postId: string, id: string) {
                       <p><template v-for="(part, i) in mentionParts(row.c.body)" :key="i"><span v-if="part.mention" class="cf-mention">{{ part.text }}</span><template v-else>{{ part.text }}</template></template></p>
                       <span class="cf-cmeta">{{ classifiedAgo(row.c.created, now) }}
                         <template v-if="canReact(p)">
-                          <button type="button" class="cf-link cf-clike" :class="{ 'is-on': row.c.liked }" :aria-pressed="row.c.liked" :aria-label="row.c.likeCount ? `Thích, ${row.c.likeCount} lượt thích` : 'Thích'" @click="toggleCommentLike(p, row.c)">
-                            <Heart :size="13" aria-hidden="true" />{{ row.c.likeCount ? row.c.likeCount : 'Thích' }}
+                          <button type="button" class="cf-link cf-clike" :class="{ 'is-on': row.c.liked && (!v1Board || commentLikePhase(row.c.id)==='idle'), 'dop-inline-action':v1Board }" :aria-pressed="v1Board && commentLikePhase(row.c.id)==='recovery'?undefined:row.c.liked" :aria-label="v1Board && commentLikeInFlight(row.c.id)?(commentLikePhase(row.c.id)==='checking'?'Đang kiểm tra lượt thích':'Đang cập nhật lượt thích'):v1Board && commentLikePhase(row.c.id)==='recovery'?'Kiểm tra lượt thích':row.c.likeCount ? `Thích, ${row.c.likeCount} lượt thích` : 'Thích'"
+                            :data-phase="v1Board?commentLikePhase(row.c.id):undefined" :disabled="v1Board && (thread(p.id).busy||commentLikeInFlight(row.c.id))" :aria-busy="v1Board && commentLikeInFlight(row.c.id)||undefined" @click="toggleCommentLike(p, row.c)">
+                            <LoaderCircle v-if="v1Board && commentLikeInFlight(row.c.id)" :size="13" aria-hidden="true" class="dop-action-icon"/>
+                            <RotateCw v-else-if="v1Board && commentLikePhase(row.c.id)==='recovery'" :size="13" aria-hidden="true"/>
+                            <Heart v-else :size="13" aria-hidden="true" />
+                            {{ v1Board && commentLikePhase(row.c.id)==='recovery'?'Kiểm tra':row.c.likeCount ? row.c.likeCount : 'Thích' }}
                           </button>
-                          <button type="button" class="cf-link" @click="startReply(p, row.c)">Trả lời</button>
+                          <button type="button" class="cf-link" :disabled="v1Board && thread(p.id).busy" @click="startReply(p, row.c)">Trả lời</button>
                           <template v-if="row.c.own || p.own">
                             <template v-if="!v1Board && deletingCommentId === row.c.id">
                               <span class="cf-cdelete-ask">Xóa bình luận?</span>
-                              <button type="button" class="cf-link cf-link--danger" :disabled="thread(p.id).busy" @click="removeComment(p, row.c)" :aria-busy="v1Board&&thread(p.id).operation==='remove'||undefined">{{v1Board&&thread(p.id).operation==='remove'?'Đang xóa…':'Xóa'}}</button>
+                              <button type="button" class="cf-link cf-link--danger" :disabled="thread(p.id).busy" @click="removeComment(p, row.c)" :aria-busy="v1Board && thread(p.id).operation==='remove'||undefined">{{v1Board && thread(p.id).operation==='remove'?'Đang xóa…':'Xóa'}}</button>
                               <button type="button" class="cf-link" :disabled="thread(p.id).busy" @click="deletingCommentId = ''">Hủy</button>
                             </template>
-                            <button v-else type="button" class="cf-link" :disabled="thread(p.id).busy" @click="askDeleteComment(p.id, row.c.id)">Xóa</button>
+                            <button v-else type="button" class="cf-link" :disabled="thread(p.id).busy||(v1Board && commentLikeInFlight(row.c.id))" @click="askDeleteComment(p.id, row.c.id)">Xóa</button>
                           </template>
                         </template>
                         <span v-else-if="row.c.likeCount" class="cf-clike"><Heart :size="13" aria-hidden="true" />{{ row.c.likeCount }}</span>
@@ -1779,7 +1883,7 @@ function askDeleteComment(postId: string, id: string) {
                 <p v-if="thread(p.id).error" class="cf-error" role="alert">{{ thread(p.id).error }}</p>
                 <p v-if="thread(p.id).replyTo" class="cf-replying">
                   <Reply :size="14" aria-hidden="true" />Đang trả lời {{ thread(p.id).replyTo!.author }}
-                  <button type="button" class="cf-link" aria-label="Hủy trả lời" @click="thread(p.id).replyTo = null"><X :size="14" aria-hidden="true" /></button>
+                  <button type="button" class="cf-link" aria-label="Hủy trả lời" :disabled="v1Board && thread(p.id).busy" @click="thread(p.id).replyTo = null"><X :size="14" aria-hidden="true" /></button>
                 </p>
                 <form v-if="canReact(p)" class="cf-reply" @focusin="keepReplyInView" @input="keepReplyInView" @submit.prevent="sendComment(p)">
                   <span class="cf-avatar cf-avatar--sm" :data-tone="redesignedBoard ? authorTone(myName) : undefined" aria-hidden="true">{{ initial(myName) }}</span>
@@ -1790,7 +1894,8 @@ function askDeleteComment(postId: string, id: string) {
                       <span class="cf-avatar cf-avatar--sm" :data-tone="authorTone(person.name)" aria-hidden="true">{{ initial(person.name) }}</span><span>{{ person.name }}<small v-if="person.hint" class="cf-mention-hint">{{ person.hint }}</small></span>
                     </li>
                   </ul>
-                  <button type="submit" class="cf-btn cf-btn--solid cf-send" :disabled="thread(p.id).busy || !thread(p.id).text.trim()" aria-label="Gửi bình luận" :aria-busy="v1Board&&thread(p.id).operation==='send'||undefined"><LoaderCircle v-if="v1Board&&thread(p.id).operation==='send'" :size="18" aria-hidden="true"/><Send v-else :size="18" aria-hidden="true" /></button>
+                  <DopAsyncButton v-if="v1Board" type="submit" class="cf-btn cf-btn--solid cf-send" icon-only icon="none" :label="thread(p.id).operation==='send'?'Đang gửi bình luận':'Gửi bình luận'" :phase="thread(p.id).operation==='send'?'pending':'idle'" :disabled="thread(p.id).busy || !thread(p.id).text.trim()"><Send v-if="thread(p.id).operation!=='send'" :size="18" aria-hidden="true"/></DopAsyncButton>
+                  <button v-else type="submit" class="cf-btn cf-btn--solid cf-send" :disabled="thread(p.id).busy || !thread(p.id).text.trim()" aria-label="Gửi bình luận"><Send :size="18" aria-hidden="true" /></button>
                 </form>
                 <p v-else class="cf-thread-note">Bài đã đóng nên không nhận thêm bình luận.</p>
               </div>

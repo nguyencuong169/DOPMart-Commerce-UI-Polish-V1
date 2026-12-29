@@ -44,7 +44,9 @@ export function useVoucherCardAction() {
   async function use(v:Target) {
     if(blocked()||!customer.connected.value||!saved(v)||problem(v)?.uncertain)return;
     // A read here is intentional: a stale saved state cannot select an expired or revoked offer.
-    const k=key(v), revision=customer.sessionRevision();checking.value=k;
+    const k=key(v), revision=customer.sessionRevision(), sourcePath=route.fullPath;
+    const groupCode=shoppingForGroup.value?shoppingGroupCode.value:'';
+    checking.value=k;
     try{
       if(!(v.id?await loadPartnerVouchers(true):await loadSavedVouchers())||revision!==customer.sessionRevision()){
         if(revision===customer.sessionRevision())problems[k]={message:'Chưa kiểm tra được hiệu lực mã. Kiểm tra lại.',uncertain:true};
@@ -52,9 +54,12 @@ export function useVoucherCardAction() {
       }
       if(!saved(v)||issue(v))return;
       delete problems[k];
-      if(shoppingForGroup.value){
+      // The user may navigate or switch baskets while the issuer read is pending.
+      // A late response must not select in a different basket or force navigation.
+      if(route.fullPath!==sourcePath||(shoppingForGroup.value?shoppingGroupCode.value:'')!==groupCode)return;
+      if(groupCode){
         // Group checkout has its own reviewed quote and leader permissions. Never touch the personal draft.
-        if(shoppingGroupCode.value)await router.push({name:'group-order',params:{code:shoppingGroupCode.value}});
+        await router.push({name:'group-order',params:{code:groupCode}});
         return;
       }
       const p=v.id?dealsState.partnerOffers.find(row=>row.id===v.id):undefined;

@@ -22,7 +22,22 @@ const GroupOrdersPage = () => import('../pages/GroupOrdersPage.vue');
 const groupStage = __STOREFRONT_DESIGN__ !== 'v1';
 const fromV43 = import.meta.env.BASE_URL === '/live/';
 const scrollBehavior:RouterScrollBehavior=async(to,from,savedPosition)=>{
-  if(savedPosition)return savedPosition;
+  if(savedPosition){
+    // The V1 mobile PDP swaps the fixed dock for its purchase rail. During
+    // Back, the restored view can render one frame before the dock reservation
+    // and list geometry settle; scrolling then clamps the saved offset.
+    if(!groupStage&&from.name==='pdp'&&['catalog','deals','account'].includes(String(to.name))&&
+      window.matchMedia('(max-width: 767px)').matches&&savedPosition.top>0){
+      await nextTick();
+      for(let frame=0;frame<8;frame++){
+        await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));
+        if(router.currentRoute.value.fullPath!==to.fullPath)return false;
+        if(document.documentElement.scrollHeight-window.innerHeight>=savedPosition.top-1)break;
+      }
+      return {...savedPosition,behavior:'instant'};
+    }
+    return savedPosition;
+  }
   const resumeTop=resumeBrowseScroll(browseOrigin.value,from,to);
   if(resumeTop!==null)return {top:resumeTop,left:0,behavior:'instant'};
   if(to.name==='cart'&&to.hash===groupCartEntryHash){

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DopSearchField from "./common/DopSearchField.vue";
 import { cardSellerLabel } from '../../../commerce-seller-label'
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { ArrowRight, Check, Clock3, Plus, Search, Store, UserRound, SlidersHorizontal } from '@lucide/vue';
@@ -211,7 +212,9 @@ async function quickAddDish(store: PartnerStorePublic, product: Product, unit?: 
             <button type="button" :aria-pressed="boothFilter === 'closed'" @click="boothFilter = 'closed'"><span :class="{'v1-market-filter-full':v1}">Chưa nhận đơn</span> · {{ closedBoothCount }}</button>
           </div>
 
-          <label class="market-search">
+          <DopSearchField v-if="v1" v-model="shopQuery" class="market-search" :maxlength="100"
+            label="Tìm gian hàng" placeholder="Tìm gian hàng…" clear-label="Xóa từ khóa tìm gian hàng" />
+          <label v-else class="market-search">
             <Search :size="18" aria-hidden="true"/>
             <input v-model="shopQuery" type="search" maxlength="100" aria-label="Tìm gian hàng" placeholder="Tìm gian hàng…">
           </label>
