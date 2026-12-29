@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { shallowRef } from 'vue';
+import { computed, shallowRef, watch } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
 import { ArrowRight, Compass, Search, ShoppingBag } from '@lucide/vue';
 import BreadcrumbTrail from '../components/common/BreadcrumbTrail.vue';
@@ -7,6 +7,12 @@ import BreadcrumbTrail from '../components/common/BreadcrumbTrail.vue';
 const route = useRoute();
 const router = useRouter();
 const query = shallowRef('');
+const pathExpanded = shallowRef(false);
+const longPath = computed(() => route.path.length > 80);
+const displayPath = computed(() => longPath.value && !pathExpanded.value
+  ? `${route.path.slice(0, 55)}…${route.path.slice(-24)}`
+  : route.path);
+watch(() => route.path, () => { pathExpanded.value = false; });
 
 function submitSearch() {
   const term = query.value.trim();
@@ -25,9 +31,17 @@ function submitSearch() {
         <p class="v1-not-found-kicker">DOP MART · LỖI 404</p>
         <h1 id="v1-not-found-title" class="commerce-page-title">Không tìm thấy trang này</h1>
         <p class="v1-not-found-desc">
-          Đường dẫn <code class="v1-not-found-path">{{ route.path }}</code> không tồn tại hoặc đã thay đổi.
+          Đường dẫn <code id="v1-not-found-path" class="v1-not-found-path">{{ displayPath }}</code> không tồn tại hoặc đã thay đổi.
           Bạn có thể tìm nhanh món đang cần hoặc quay về kệ hàng DOP Mart.
         </p>
+        <button
+          v-if="longPath"
+          type="button"
+          class="purchase-text-link v1-not-found-path-toggle"
+          :aria-expanded="pathExpanded"
+          aria-controls="v1-not-found-path"
+          @click="pathExpanded = !pathExpanded"
+        >{{ pathExpanded ? 'Thu gọn đường dẫn' : 'Xem đường dẫn đầy đủ' }}</button>
 
         <form class="v1-not-found-search" role="search" @submit.prevent="submitSearch">
           <label class="v1-not-found-label" for="v1-not-found-input">Tìm nhanh sản phẩm</label>
@@ -38,7 +52,7 @@ function submitSearch() {
               type="search"
               maxlength="120"
               class="checkout-input v1-not-found-input"
-              placeholder="Nhập tên món, thương hiệu hoặc danh mục…"
+              placeholder="Tên món, thương hiệu"
             />
             <button type="submit" class="purchase-btn purchase-btn-outline v1-not-found-submit">
               <Search :size="17" aria-hidden="true" />
@@ -117,6 +131,13 @@ function submitSearch() {
   color: var(--v1-ink);
   font-size: 0.92em;
   overflow-wrap: anywhere;
+}
+
+.v1-not-found-card .v1-not-found-path-toggle {
+  padding-inline: 0;
+  margin-inline: 0;
+  min-height: 44px;
+  margin-block: -8px;
 }
 
 .v1-not-found-search {

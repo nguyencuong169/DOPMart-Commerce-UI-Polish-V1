@@ -70,9 +70,9 @@ test('V1 lost cart PUT and failed read: lock checkout until exact basket reread'
  s.cartUnavailable=false;await page.getByRole('button',{name:'Tải lại giỏ hàng'}).click();await expect(qty(page).locator('output')).toHaveText('2');await expect(pay(page)).toBeEnabled();
 });
 for(const width of [390,1440]) test('V1 quote stock conflict retains selected unavailable line and blocks shortened checkout '+width,async({page})=>{
- await page.setViewportSize({width,height:900});const s=await setup(page,'quote-stock',true);await page.goto('/checkout?ui=v1');await expect.poll(()=>s.quoteReads).toBeGreaterThan(0);await page.waitForTimeout(350);
- await shot(page,'quote-stock-'+width);
- expect(s.cartReads).toBeGreaterThan(1);await expect(page.getByText(/bỏ chọn|không khả dụng|hết hàng/i).first()).toBeVisible();
+ await page.setViewportSize({width,height:900});const s=await setup(page,'quote-stock',true);await page.goto('/checkout?ui=v1');await expect.poll(()=>s.quoteReads).toBeGreaterThan(0);
+ await expect.poll(()=>s.cartReads).toBeGreaterThan(1);
+ await shot(page,'quote-stock-'+width);await expect(page.getByText(/bỏ chọn|không khả dụng|hết hàng/i).first()).toBeVisible();
  await expect(confirm(page)).toHaveCount(0);expect(s.calls).toHaveLength(0);
  await page.getByRole('link',{name:'Quay lại giỏ hàng'}).click();await expect(page).toHaveURL(/\/cart/);await expect(pay(page)).toBeDisabled();
  await expect(page.getByRole('region',{name:'Sản phẩm không khả dụng'})).toContainText(a.name);
@@ -94,8 +94,10 @@ test('V1 retry rejection retains pending key, checks history, reloads stock, req
  const s=await setup(page,'retry-stock',true);await page.goto('/checkout?ui=v1');await delivery(page);
  await expect(confirm(page)).toBeEnabled();await confirm(page).click();await expect(page.getByText('Chưa xác nhận được đơn hàng.',{exact:false})).toBeVisible();
  const key=s.calls[0].key, reads=s.cartReads, history=s.historyReads;
- await confirm(page).click();await expect.poll(()=>s.calls.length).toBe(2);await page.waitForTimeout(350);await shot(page,'retry-stock');
- expect(s.calls[1].key).toBe(key);expect(s.historyReads).toBeGreaterThan(history);expect(s.cartReads).toBeGreaterThan(reads);
+ await confirm(page).click();await expect.poll(()=>s.calls.length).toBe(2);
+ await expect.poll(()=>s.historyReads).toBeGreaterThan(history);
+ await expect.poll(()=>s.cartReads).toBeGreaterThan(reads);await shot(page,'retry-stock');
+ expect(s.calls[1].key).toBe(key);
  expect(await page.evaluate(k=>sessionStorage.getItem(k),marker)).toBe(key);await expect(confirm(page)).toHaveCount(0);
  await page.getByRole('link',{name:'Quay lại giỏ hàng'}).click();await page.getByRole('checkbox',{name:'Chọn '+a.name}).uncheck();
  await pay(page).click();await delivery(page);await expect(confirm(page)).toBeEnabled();expect(s.calls).toHaveLength(2);
