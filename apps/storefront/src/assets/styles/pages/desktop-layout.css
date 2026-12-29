@@ -141,6 +141,7 @@
      account content surface. Optional fourth field keeps its 2-col layout. */
   html[data-storefront-design="v1"] .customer26 .customer26-profile-panel .customer26-fields:has(> label:nth-child(3):last-child) {
     grid-template-columns: minmax(0,1fr) minmax(0,.72fr) minmax(0,1.25fr);
+    align-items: start; /* The email hint must not stretch adjacent labels. */
   }
   html[data-storefront-design="v1"] .customer26 .customer26-profile-panel .checkout-input[readonly] {
     background: var(--commerce-neutral);

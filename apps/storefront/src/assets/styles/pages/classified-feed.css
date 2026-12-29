@@ -54,7 +54,7 @@ body:has(.cf) { overflow-x:clip; background:var(--commerce-neutral); }
 .cf-views button:hover { color:var(--commerce-ink); }
 .cf-views button[aria-pressed=true] { color:var(--commerce-ink); font-weight:700; border-block-end-color:var(--commerce-action); }
 .cf-views button span { padding:1px 7px; border-radius:999px; background:var(--commerce-neutral); font-size:var(--commerce-caption-size); font-weight:700; font-variant-numeric:tabular-nums; }
-.cf-search { display:flex; inline-size:220px; min-inline-size:112px; align-items:center; gap:8px; flex:0 1 220px; min-block-size:40px; margin-block:4px; padding-inline:12px; border-radius:999px; background:var(--commerce-neutral); color:var(--commerce-muted); }
+.cf-search { display:flex; inline-size:220px; min-inline-size:112px; align-items:center; gap:8px; flex:0 1 220px; min-block-size:var(--commerce-touch); margin-block:2px; padding-inline:var(--space-3); border-radius:999px; background:var(--commerce-neutral); color:var(--commerce-muted); }
 .cf-search input { flex:1; inline-size:0; min-inline-size:0; min-block-size:36px; border:0; outline:0; background:transparent; color:var(--commerce-ink); font:400 .875rem/1.4 var(--font-body); }
 .cf-search:focus-within { outline:2px solid var(--commerce-focus); outline-offset:2px; }
 

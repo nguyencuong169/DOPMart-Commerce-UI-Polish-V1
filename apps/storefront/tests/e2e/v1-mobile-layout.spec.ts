@@ -370,3 +370,30 @@ for (const width of [320,390,430]) {
     }
   });
 }
+
+for (const width of [320, 390, 767, 768, 1024, 1366, 1440, 1920, 2560]) {
+  test('V1 cart and checkout keep both cards on the same content edges '+width, async ({page}) => {
+    await page.setViewportSize({width, height:900});
+    await fixture(page);
+    for (const [path, selector] of [['/cart', '.cart25-items'], ['/checkout', '#checkout-order-form']]) {
+      await page.goto(path+'?ui=v1');
+      const layout = page.locator('.purchase-layout');
+      const start = page.locator(selector), end = page.locator('.purchase-summary');
+      for (const card of [start, end]) {
+        await expect(card).toBeVisible();
+        await expect(card).toHaveCSS('padding-inline-start', width < 768 ? '12px' : '16px');
+        await expect(card).toHaveCSS('padding-inline-end', width < 768 ? '12px' : '16px');
+        await expect(card).toHaveCSS('border-top-left-radius', '16px');
+      }
+      const a = await inside(page, start), b = await inside(page, end), frame = await inside(page, layout);
+      expect(Math.abs(a.x - frame.x)).toBeLessThanOrEqual(1);
+      expect(Math.abs(b.x + b.width - frame.x - frame.width)).toBeLessThanOrEqual(1);
+      if (width < 960) {
+        expect(Math.abs(a.width - b.width)).toBeLessThanOrEqual(1);
+        expect(b.y).toBeGreaterThanOrEqual(a.y + a.height - 1);
+      } else {
+        expect(b.x).toBeGreaterThan(a.x + a.width);
+      }
+    }
+  });
+}

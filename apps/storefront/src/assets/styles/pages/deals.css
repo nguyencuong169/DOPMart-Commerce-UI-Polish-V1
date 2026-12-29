@@ -1750,10 +1750,3 @@ html[data-storefront-design="v1"] :is(.market-seller-voucher-label,.gs-compact-s
 @media (max-width:767px) {
   #deals-view.v1-deals-refresh .v1-deals-list-tools .v1-select-toolbar { flex:0 0 48px; inline-size:48px; }
 }
-@media(max-width:767px) {
-  /* The image shelf stays full bleed; keep the text and controls at a readable inset. */
-  #deals-view.v1-deals-refresh .v1-deals-list-head,
-  #deals-view.v1-deals-refresh .coupon-strip-head {
-    margin-inline:max(0px,calc(12px - var(--commerce-page-gutter)));
-  }
-}

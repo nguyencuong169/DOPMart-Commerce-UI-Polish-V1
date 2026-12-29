@@ -89,7 +89,7 @@
   --seller-hover: var(--commerce-action-hover);
   --seller-disabled-surface: var(--commerce-disabled-bg);
   --seller-disabled-ink: var(--commerce-disabled-ink);
-  --seller-pad: var(--space-4);
+  --seller-pad: var(--v1-task-inset);
   --seller-row-grid: minmax(0, 1.6fr) minmax(5.7rem,.75fr) minmax(8.4rem,1fr) minmax(5.25rem,.65fr) auto;
   display:grid; gap:0; min-width:0; container: seller-workspace / inline-size;
   border:0; border-radius:var(--commerce-panel-radius); background:var(--seller-paper); color:var(--seller-ink);
@@ -230,7 +230,6 @@
   .seller-page .seller-console .seller-result-count { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden; white-space:nowrap; }
 }
 @container seller-workspace (max-width:610px) {
-  .seller-page .seller-console { --seller-pad:var(--space-3); }
   .seller-page .seller-console .seller-workspace-tabs { gap:var(--space-0-5); padding-inline:var(--seller-pad); justify-content:space-between; }
   .seller-page .seller-console .seller-workspace-tabs button { min-width:44px; padding-inline:var(--space-1); font-size:clamp(.75rem,3.2cqi,.81rem); }
   .seller-page .seller-console .seller-add-label { display:none; }

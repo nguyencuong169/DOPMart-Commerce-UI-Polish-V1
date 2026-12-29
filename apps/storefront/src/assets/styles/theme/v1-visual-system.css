@@ -70,6 +70,26 @@ html[data-storefront-design="v1"] .storefront-content :is(.purchase-summary,.gue
   font-variant-numeric: tabular-nums;
 }
 
+/* A route-level container must keep the same cap as nested containers.
+   The board, auth and recovery views keep their own reading widths. */
+html[data-storefront-design="v1"] .storefront-content > .market-v1.container,
+html[data-storefront-design="v1"] #prepaid-view .prepaid-shell {
+  max-inline-size: var(--container-max-width);
+  margin-inline: auto;
+}
+
+/* Align functional cards without changing the height of sticky actions. */
+html[data-storefront-design="v1"] .storefront-content :is(
+  #cart-view :is(.cart25-items,.purchase-summary),
+  #cart-group-order,
+  #group-orders-view .v1-group-panel,
+  #orders-view .customer26-order,
+  #account-view .customer26-content > section.purchase-panel,
+  #prepaid-view[data-prepaid-design="v1"] .prepaid-v1-task-frame .prepaid-panel
+) {
+  padding-inline: var(--v1-task-inset);
+}
+
 /* Shared task-card geometry. Preserve the distinct empty-state styling,
    illustrated auth surface, group status hierarchy and responsive rails. */
 html[data-storefront-design="v1"] .storefront-content :is(
@@ -213,7 +233,7 @@ html[data-storefront-design="v1"] .storefront-content :is(.purchase-page,.group-
     border-radius: 0;
   }
   html[data-storefront-design="v1"] .storefront-content .market-v1 #v2-office-shops.partner-market {
-    padding: var(--space-2);
+    padding: var(--v1-task-inset);
     border-inline: 0;
     border-radius: 0;
     box-shadow: none;

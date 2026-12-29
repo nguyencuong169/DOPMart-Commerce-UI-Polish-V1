@@ -29,7 +29,34 @@ async function continuousSurface(surface:Locator,width:number){
     return !!b && Math.abs(b.x)<=1 && Math.abs(b.width-width)<=1;
   }).toBe(true);
 }
-for(const width of [320,390,768,1440,1920]){
+async function alignedSurface(page: Page, selector: string, width: number, inset = false) {
+  const surface = page.locator(selector);
+  await expect(surface).toBeVisible();
+  const {left, right, available, padding} = await surface.evaluate(el => {
+    const rect = el.getBoundingClientRect();
+    const style = getComputedStyle(el);
+    return {left: rect.left, right: rect.right, available: document.body.clientWidth,
+      padding: [style.paddingLeft, style.paddingRight]};
+  });
+  // Use the layout width, excluding any reserved desktop scrollbar.
+  const edge = width < 768 ? 0 : Math.max(0, (available - 1920) / 2) + Math.min(56, width * .03);
+  expect(Math.abs(left - edge), selector + ' left').toBeLessThanOrEqual(1);
+  expect(Math.abs(available - right - edge), selector + ' right').toBeLessThanOrEqual(1);
+  if (inset) expect(padding, selector).toEqual(Array(2).fill(width < 768 ? '12px' : '16px'));
+}
+
+async function searchRow(field: Locator, action: Locator) {
+  await expect(field).toBeVisible();
+  await expect(action).toBeVisible();
+  const a = (await field.boundingBox())!, b = (await action.boundingBox())!;
+  expect(a.width).toBeGreaterThan(140);
+  expect(Math.min(a.height, b.height, b.width)).toBeGreaterThanOrEqual(44);
+  expect(Math.abs(a.y + a.height / 2 - b.y - b.height / 2)).toBeLessThanOrEqual(1);
+  expect(b.x - a.x - a.width).toBeGreaterThanOrEqual(0);
+  expect(b.x - a.x - a.width).toBeLessThanOrEqual(12);
+}
+
+for(const width of [320,390,767,768,1024,1366,1440,1920,2560]){
   test('V1 task-card and typography roles '+width,async({page})=>{
     await page.setViewportSize({width,height:900});
     await fixture(page);
@@ -41,14 +68,17 @@ for(const width of [320,390,768,1440,1920]){
     await titleRole(page.locator('.v1-catalog-toolbar h1'),h1);
     if(width<768)await continuousSurface(page.locator('.v1-catalog-panel'),width);
     else await card(page.locator('.v1-catalog-panel'));
+    await alignedSurface(page, '.v1-catalog-panel', width, true);
     await noOverflow();
     await enter('/deals');
     if(width<768)await continuousSurface(page.locator('#deals-hot-shelf > .container'),width);
     else await card(page.locator('#deals-hot-shelf > .container'));
+    await alignedSurface(page, '#deals-hot-shelf > .container', width, true);
     await noOverflow();
     await enter('/rao-vat');
     await titleRole(page.locator('.cf-masthead h1'),h1);
     await card(page.locator('.cf-main'),true);
+    await expect(page.locator('.cf-search')).toHaveCSS('min-block-size', '44px');
     await noOverflow();
     await enter('/partner-stores');
     await titleRole(page.locator('.market-v1-hero h1'),h1);
@@ -56,6 +86,8 @@ for(const width of [320,390,768,1440,1920]){
       await continuousSurface(page.locator('.partner-market'),width);
       await card(page.locator('.pm1-row').first());
     }else await card(page.locator('.partner-market'));
+    await alignedSurface(page, '.market-v1-hero', width);
+    await alignedSurface(page, '.partner-market', width, true);
     await noOverflow();
     await enter('/my-store');
     await titleRole(page.locator('.seller-mast h1'),h1);
@@ -64,9 +96,26 @@ for(const width of [320,390,768,1440,1920]){
     // The default active section may differ on narrow and wide layouts.
     await page.locator('.seller-workspace-tabs').getByRole('button',{name:/Sản phẩm/}).click();
     await titleRole(page.locator('.seller-product-toolbar h2'),panel);
+    await alignedSurface(page, '.customer26-layout', width);
+    await searchRow(page.locator('.seller-search-field'), page.locator('#seller-stock-filter'));
     await noOverflow();
     await enter('/account?tab=wishlist');
     await card(page.locator('.v1-wish-listing'));
+    await alignedSurface(page, '.customer26-layout', width);
+    await searchRow(page.locator('.v1-wish-search-actions .customer26-search'), page.locator('.v1-wish-search-actions button.purchase-btn').first());
+    await noOverflow();
+    // The empty history intentionally hides the search and filter controls.
+    await page.route('**/api/commerce/orders*', route => route.fulfill({json: {
+      items: [{id:'layout-order', createdAt:'2026-12-24T08:00:00Z', status:'completed',
+        subtotal:product.price, total:product.price, payment:'cod',
+        items:[{productId:product.id, productNameAtSale:product.name, quantity:1, unitPrice:product.price}]}],
+      total:1, counts:{all:1, completed:1, delivered:1}, activeCount:0,
+    }}));
+    await enter('/orders');
+    await alignedSurface(page, '.customer26-layout', width);
+    await card(page.locator('.customer26-order').first());
+    const nextControl = width < 768 ? '.orders-status-select' : '.customer26-search-row';
+    await searchRow(page.locator('.customer26-search'), page.locator(nextControl+' .dop-select-trigger'));
     await noOverflow();
     await enter('/account?tab=profile');
     await card(page.locator('.customer26-profile-panel'));
@@ -78,11 +127,14 @@ for(const width of [320,390,768,1440,1920]){
     await titleRole(page.locator('.prepaid-hero h1'),h1);
     await titleRole(page.locator('#prepaid-plans-title'),panel);
     await card(page.locator('.prepaid-v1-task-frame'));
+    await alignedSurface(page, '.prepaid-hero', width);
+    await alignedSurface(page, '.prepaid-v1-task-frame', width);
     await noOverflow();
     await enter('/product?id='+product.id);
     await titleRole(page.locator('.pdp25-info h1'),h1);
     if(width<768)await continuousSurface(page.locator('.pdp25-info'),width);
     else await card(page.locator('.pdp25-hero'));
+    await alignedSurface(page, '.pdp25-hero', width);
     await noOverflow();
   });
 }

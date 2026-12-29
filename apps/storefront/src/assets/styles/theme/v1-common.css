@@ -254,7 +254,7 @@
 }
 .storefront-content .dop-select.v1-select-toolbar > .dop-select-trigger {
   width: auto;
-  min-height: 38px;
+  min-height: var(--commerce-touch);
   padding: 0 9px;
   border-color: var(--commerce-line);
   border-radius: 8px;
@@ -287,9 +287,6 @@
    name/value and native listbox behavior. Forms retain full field text. */
 .storefront-content .v1-mobile-toolbar-symbol { display:none; }
 @media (max-width:767px) {
-  .storefront-content .dop-select.v1-select-toolbar > .dop-select-trigger {
-    min-height: 44px;
-  }
   .storefront-content .dop-select.v1-mobile-toolbar-icon {
     flex:0 0 44px;
     inline-size:44px;

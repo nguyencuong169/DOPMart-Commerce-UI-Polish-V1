@@ -21,11 +21,10 @@
 .market-v1 .partner-market { scroll-margin-top:90px; }
 .market-v1 .market-tools, .market-v1 .v2-booth-filters { display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
 .market-v1 .market-tools { justify-content:space-between; margin-block-end:12px; }
-.market-v1 .market-search { display:flex; align-items:center; gap:8px; padding:0 12px; min-height:44px; }
-.market-v1 .market-search input { min-inline-size:0; min-height:44px; background:transparent; border:0; }
+.market-v1 .market-search { display:flex; align-items:center; gap:8px; padding:0 var(--space-3); min-height:var(--commerce-touch); }
+.market-v1 .market-search input { flex:1; min-inline-size:0; min-height:calc(var(--commerce-touch) - 2px); background:transparent; border:0; }
 @media (min-width:768px) {
   .market-v1 .market-search { flex:1 1 180px; min-inline-size:0; }
-  .market-v1 .market-search input { flex:1; }
 }
 .market-v1 :is(.market-search,.v2-booth-filters button,.v2-office-action) {
   border:1px solid var(--commerce-line); border-radius:var(--commerce-control-radius); background:var(--commerce-paper); color:var(--commerce-ink);
@@ -132,7 +131,6 @@
     padding-inline: 9px;
   }
   .market-v1 .market-search { flex: 1 1 100%; }
-  .market-v1 .market-search input { flex: 1; }
 }
 
 /* Invite enrollment only when the directory is confirmed empty. */

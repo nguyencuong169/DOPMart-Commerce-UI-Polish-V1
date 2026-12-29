@@ -1147,7 +1147,7 @@
   width: 184px;
   flex: 0 0 184px;
   max-width: 45%;
-  min-height: 46px;
+  min-height: var(--commerce-touch);
   font-size: 14px;
 }
 
@@ -4077,15 +4077,13 @@ html[data-storefront-design="v1"] :is(#orders-view, #account-view) .customer26-o
     gap: var(--space-2);
   }
   .customer26 .customer26-search {
-    min-height: 48px;
-    height: 48px;
+    min-height: var(--commerce-touch);
     padding: 0 var(--space-3);
     border-radius: var(--commerce-control-radius);
     background: var(--commerce-neutral);
     border: 1px solid color-mix(in srgb, var(--commerce-line) 75%, transparent);
   }
   .customer26 .customer26-search input {
-    min-height: var(--commerce-touch);
     font-size: 16px;
   }
   .customer26 .customer26-search-row .dop-select {
@@ -4309,7 +4307,7 @@ html[data-storefront-design="v1"] :is(#orders-view, #account-view) .customer26-o
   #account-view .v1-wish-listing .v1-wish-tools { justify-content:flex-end; margin-inline-start:auto; gap:var(--space-1); }
   #account-view .v1-wish-listing .customer26-wishlist-heading h2 { display:none; }
   #account-view .v1-wish-count { display:block; font-size:var(--commerce-caption-size); color:var(--commerce-muted); white-space:nowrap; }
-  #account-view .v1-wish-listing .v1-wish-search-actions { margin:0 0 var(--space-3); gap:var(--space-2); }
+  #account-view .v1-wish-listing .v1-wish-search-actions { margin:0 0 var(--space-3); flex-wrap:nowrap; }
   #account-view .v1-wish-listing .v1-wish-search-actions .customer212-actions .purchase-btn {
     min-width:44px; min-height:44px; padding-inline:var(--space-2);
     border:0; background:var(--commerce-neutral); border-radius:var(--commerce-control-radius); box-shadow:none;
@@ -4441,7 +4439,7 @@ html[data-storefront-design="v1"] :is(#orders-view, #account-view) .customer26-o
   align-items: start;
 }
 .storefront-content #checkout-view.checkout-v1 :is(#checkout-order-form.purchase-panel,.checkout-v1-summary.purchase-panel) {
-  padding: clamp(16px, 1.5vw, 22px);
+  padding: clamp(16px, 1.5vw, 22px) var(--v1-task-inset);
   border: 1px solid var(--commerce-line);
   border-radius: var(--commerce-panel-radius);
   background: var(--commerce-paper);
@@ -4549,7 +4547,7 @@ html[data-storefront-design="v1"] :is(#orders-view, #account-view) .customer26-o
   .storefront-content #checkout-view.checkout-v1 .purchase-layout { grid-template-columns:minmax(0,1fr); }
 }
 @media (max-width:767px) {
-  .storefront-content #checkout-view.checkout-v1 :is(#checkout-order-form.purchase-panel,.checkout-v1-summary.purchase-panel) { padding:14px; }
+  .storefront-content #checkout-view.checkout-v1 :is(#checkout-order-form.purchase-panel,.checkout-v1-summary.purchase-panel) { padding-block:14px; }
   .checkout-v1-payment { margin-top:14px; padding-top:14px; }
   .checkout-v1-tenders { grid-template-columns:minmax(0,1fr); gap:8px; }
   .checkout-v1-tender { min-height:58px; padding:9px 11px; }
