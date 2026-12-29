@@ -1757,6 +1757,12 @@
     "ast_hash": "7eae2cc0c0c0a49f76740136be55acef",
     "semantic_hash": ""
   },
+  "qa/customer-profile-delivery.py": {
+    "mtime": 1798514208.8570263,
+    "seen": 1798514219.9416502,
+    "ast_hash": "e82f0da8824fe2aa53ce622b485b486d",
+    "semantic_hash": ""
+  },
   "qa/acceptance.mjs": {
     "mtime": 1798497314.2531424,
     "seen": 1798503792.725849,
