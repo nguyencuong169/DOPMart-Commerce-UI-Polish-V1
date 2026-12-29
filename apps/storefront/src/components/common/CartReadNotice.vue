@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import { AlertCircle } from '@lucide/vue';
+import DopAsyncButton from './DopAsyncButton.vue';
+
+const v1 = __STOREFRONT_DESIGN__ === 'v1';
 
 defineProps<{
   phase: 'loading' | 'error' | 'stale';
@@ -22,7 +25,12 @@ defineEmits<{ retry: [] }>();
           : 'Kiểm tra kết nối rồi thử lại để xem sản phẩm trong giỏ.' }}
       </p>
     </div>
-    <button v-if="phase !== 'loading'" type="button" class="purchase-btn purchase-btn-primary"
+    <DopAsyncButton v-if="v1" class="purchase-btn purchase-btn-primary" variant="primary" icon="refresh" lock-width live
+      :phase="phase === 'loading' ? 'checking' : 'recovery'"
+      :phase-labels="{ checking: 'Đang tải lại…', recovery: 'Tải lại giỏ hàng' }"
+      :label="phase === 'loading' ? 'Đang tải lại…' : 'Tải lại giỏ hàng'"
+      :disabled="disabled" @click="$emit('retry')" />
+    <button v-else-if="phase !== 'loading'" type="button" class="purchase-btn purchase-btn-primary"
       :disabled="disabled" @click="$emit('retry')">Tải lại giỏ hàng</button>
   </section>
 </template>

@@ -29,12 +29,16 @@
 @media(prefers-reduced-motion:reduce){.dop-password-length > span{transition:none}}
 
 .dop-async-button { position:relative; display:inline-flex; align-items:center; justify-content:center; overflow:hidden; min-height:44px; transition:background-color 180ms var(--ease-out),border-color 180ms var(--ease-out),color 180ms var(--ease-out),transform 120ms var(--ease-out); }
-.dop-action-copy { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-width:0; animation:dop-action-appear 160ms var(--ease-out) both; }
+.dop-async-wrap { display:contents; }
+.dop-action-stack { display:inline-grid; grid-template:"stack" / minmax(0,1fr); align-items:center; justify-items:center; min-width:0; }
+.dop-action-copy { grid-area:stack; display:inline-flex; align-items:center; justify-content:center; gap:8px; min-width:0; white-space:nowrap; transition:opacity var(--motion-base) var(--ease-out); }
+.dop-action-ghost { grid-area:stack; display:inline-flex; align-items:center; justify-content:center; gap:8px; height:0; overflow:hidden; visibility:hidden; white-space:nowrap; pointer-events:none; }
+.dop-action-ghost-icon { width:18px; flex:none; }
 .dop-action-icon { flex:none; }
 .dop-action-icon-only { min-inline-size:44px; }
 .dop-async-button.dop-action-icon-only::after { content:none; }
 .dop-async-button:active:not(:disabled) { transform:scale(.985); }
-:is(.dop-async-button,.dop-inline-action):is([data-phase="pending"],[data-phase="checking"]) .dop-action-icon { animation:dop-action-spin 800ms linear infinite; }
+:is(.dop-async-button,.dop-inline-action):is([data-phase="pending"],[data-phase="checking"],[data-phase="redirecting"]) .dop-action-icon { animation:dop-action-spin 800ms linear infinite; }
 .dop-async-button[data-phase="waiting"] .dop-action-icon { animation:dop-action-pulse 1300ms ease-in-out infinite; }
 html[data-storefront-design="v1"] .dop-async-button.dop-action-primary:is([data-phase="pending"],[data-phase="waiting"],[data-phase="checking"]):disabled { opacity:1;
 }
@@ -48,14 +52,17 @@ html[data-storefront-design="v1"] .dop-async-button.dop-action-danger:is([data-p
   background:color-mix(in srgb, var(--error) 9%, var(--commerce-paper)); border-color:var(--error); color:var(--error); opacity:1;
 }
 html[data-storefront-design="v1"] .dop-async-button.dop-action-ghost:is([data-phase="pending"],[data-phase="checking"]):disabled { opacity:1; }
-html[data-storefront-design="v1"] .dop-async-button[data-phase="success"]:disabled {
+html[data-storefront-design="v1"] .dop-async-button[data-phase="success"]:disabled,
+html[data-storefront-design="v1"] .dop-async-button.dop-action-primary[data-phase="redirecting"]:disabled {
   background:var(--success); border-color:var(--success); color:var(--commerce-paper); opacity:1;
 }
-.dop-async-button:is([data-phase="pending"],[data-phase="checking"])::after {
+html[data-storefront-design="v1"] .dop-async-button[data-phase="error"]:not(:disabled) {
+  background:color-mix(in srgb,var(--error) 9%,var(--commerce-paper)); border-color:var(--error); color:var(--v1-error-ink,var(--error));
+}
+.dop-async-button:is([data-phase="pending"],[data-phase="checking"],[data-phase="redirecting"])::after {
   position:absolute; inset-inline-start:0; bottom:0; width:32%; height:2px; content:'';
   background:color-mix(in srgb,currentColor 70%,transparent); animation:dop-action-sweep 1400ms ease-in-out infinite;
 }
-@keyframes dop-action-appear{from{opacity:0;transform:translateY(2px)}to{opacity:1;transform:translateY(0)}}
 @keyframes dop-action-spin{to{transform:rotate(360deg)}}
 @keyframes dop-action-pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.65;transform:scale(.93)}}
 @keyframes dop-action-sweep{from{transform:translateX(-100%)}to{transform:translateX(315%)}}

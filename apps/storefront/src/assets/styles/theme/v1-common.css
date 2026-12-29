@@ -492,6 +492,13 @@
   font-size:13px;
   font-weight:750;
   color:var(--commerce-ink);
+  font-variant-numeric:tabular-nums;
+}
+.storefront-layout :is(.purchase-quantity,.card-qty-stepper) .dop-qty-spinner { animation:dop-action-spin 800ms linear infinite; }
+.storefront-layout :is(.purchase-quantity,.card-qty-stepper) output[data-optimistic="true"] { opacity:.72; }
+.storefront-layout :is(.purchase-quantity,.card-qty-stepper) button:is([aria-busy="true"],[data-pending-lock="true"]):disabled { opacity:1; }
+@media(prefers-reduced-motion:reduce) {
+  .storefront-layout :is(.purchase-quantity,.card-qty-stepper) .dop-qty-spinner { animation:none!important; transition:none!important; }
 }
 
 .commerce-product-card .cart-add-btn:not(:has(.card-action-state)),
