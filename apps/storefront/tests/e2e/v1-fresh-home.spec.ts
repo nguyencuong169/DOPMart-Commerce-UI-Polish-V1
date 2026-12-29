@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import {resolve} from 'node:path';
 import type { Product } from '../../src/types';
 
 const products: Product[] = Array.from({length: 12}, (_, index) => ({
@@ -63,6 +64,61 @@ for (const width of [320, 390, 768, 1440]) {
     await expect(popup).toBeHidden();
   });
 }
+
+for(const width of [320,390,1440])test(`V1 search uses the available unit and truthful stock at ${width}px`,async({page},testInfo)=>{
+  await page.setViewportSize({width,height:width===320?568:844});
+  const can='uploads/products/sku-04990/can.webp', pack='uploads/products/sku-04990/pack.webp';
+  const drink={...products[0],id:'sku-04990',name:'Red Bull',category:'drinks',price:70700,unit:'Lốc 6 lon',imagePath:pack,
+    units:[{id:'pack',name:'Lốc 6 lon',price:70700,multiplier:6,isDefault:true,imagePath:pack},{id:'can',name:'Lon',price:12500,multiplier:1,oldPrice:14000,imagePath:can}],
+    inventory:{quantity:12,availableQuantity:1}};
+  const noodle={...products[1],id:'sku-51138',name:'Mì ly Handy Hảo Hảo',price:17100,unit:'Ly 67g',category:'instant',imagePath:'uploads/products/sku-51138/packshot.webp'};
+  const closed={...products[2],id:'sku-75708',name:'Xúc xích Ponnie',price:33300,unit:'Gói 4 cây',imagePath:'uploads/products/sku-75708/packshot.webp',partnerStoreId:'seller-qa',partnerStore:{id:'seller-qa',name:'Gian hàng QA',isOpenNow:false,availability:'outside_hours',selfFulfilled:true}};
+  const snack={...products[4],id:'sku-12255',name:'Snack Oishi',price:9300,unit:'Gói',imagePath:'uploads/products/sku-12255/packshot.webp'};
+  const combo={...products[3],id:'combo:search',name:'Combo cứu đói',category:'combo',unit:'Combo',imagePath:null,price:26400,oldPrice:null,comboItems:[{productId:snack.id,qty:1},{productId:noodle.id,qty:1}]};
+  const all=[drink,noodle,closed,snack,combo];
+  await page.route('**/api/products',route=>route.fulfill({json:all}));
+  await page.route('**/api/products/*',route=>route.fulfill({json:all.find(p=>p.id===decodeURIComponent(new URL(route.request().url()).pathname.split('/').at(-1)!))??{}}));
+  await page.route('**/uploads/products/**',route=>route.fulfill({path:resolve(import.meta.dirname,'../../../api',new URL(route.request().url()).pathname.slice(1))}));
+  await page.goto('/?ui=v1');
+  if(width<768)await page.getByRole('button',{name:'Mở tìm kiếm sản phẩm'}).click();
+  const input=page.getByRole('searchbox',{name:'Tìm sản phẩm'});
+  await input.click();
+  const popup=page.locator('#commerce28-search-suggestions');
+  const hotTitle=await popup.locator('.v1-search-section-title').filter({hasText:/giờ nghỉ/}).textContent();
+  const hot=popup.locator('.v1-hot-chip').filter({hasText:'Red Bull'});
+  await expect(hot.locator('img[data-loaded]')).toHaveCount(1);
+  expect(await hot.locator('img').evaluate(el=>new URL((el as HTMLImageElement).currentSrc).pathname)).toBe('/'+can);
+  await expect(popup.locator('.v1-hot-chip').filter({hasText:'Ponnie'})).toHaveCount(0);
+  await input.fill('red bull');
+  const row=popup.locator('.v1-search-result-row').filter({has:page.getByText('Red Bull',{exact:true})});
+  await expect(row).toHaveCount(1);
+  await expect(row.locator('img[data-loaded]')).toHaveCount(1);
+  await row.locator('img').evaluate(el=>(el as HTMLImageElement).decode());
+  await popup.screenshot({path:testInfo.outputPath('search.png')});
+  expect(hotTitle).toBe('Gợi ý giờ nghỉ');
+  await expect(row.locator('.v1-search-price')).toHaveText('12.500đ');
+  await expect(row.locator('.v1-search-unit')).toHaveText('Lon');
+  expect(await row.locator('img').evaluate(el=>new URL((el as HTMLImageElement).currentSrc).pathname)).toBe('/'+can);
+  await row.getByRole('button',{name:/\+ Thêm/}).click();
+  await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('dop_remote_guest_cart')||'[]'))).toMatchObject([{productId:drink.id,unitId:'can',unitMultiplier:1,qty:1,unitPrice:12500}]);
+  await expect(row.locator('.v1-search-quick-add')).toBeDisabled();
+  // The detail page agrees with the search card; no silent transfer to the lốc.
+  await row.locator('.v1-search-result-main').click();
+  await expect(page).toHaveURL(/product\?id=sku-04990$/);
+  await expect(page.locator('#pdp-view').getByText('12.500đ',{exact:true}).first()).toBeVisible();
+  if(width<768)await page.getByRole('button',{name:'Mở tìm kiếm sản phẩm'}).click();
+  await input.fill('ponnie');
+  const paused=popup.locator('.v1-search-result-row').filter({hasText:'Xúc xích Ponnie'});
+  await expect(paused.getByText('Ngoài giờ mở bán',{exact:true})).toBeVisible();
+  await expect(paused.locator('.v1-search-quick-add')).toBeDisabled();
+  await input.fill('combo cứu đói');
+  const comboRow=popup.locator('.v1-search-result-row').filter({hasText:'Combo cứu đói'});
+  await expect(comboRow.locator('.v1-search-badge')).toHaveText('Còn hàng');
+  await expect(comboRow.locator('.v1-search-thumb .commerce223-combo-slot img[data-loaded]')).toHaveCount(2);
+  await comboRow.locator('img').evaluateAll(imgs=>Promise.all(imgs.map(img=>(img as HTMLImageElement).decode())));
+  await popup.screenshot({path:testInfo.outputPath('search-combo.png')});
+  expect(await popup.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+});
 
 for (const surface of ['home','catalog'] as const) for (const width of [390, 1440]) {
   test(`V1 ${surface} keyboard focus follows cart controls at ${width}px`, async ({page}) => {
@@ -179,23 +235,28 @@ for (const width of [320, 390, 1440]) {
     await expect(merchant).toContainText('DOP Mart');
     await expect(title).toHaveAccessibleName(/Sản phẩm/);
     const stage = await art.boundingBox();
-    const icon = await heart.boundingBox();
-    if (!stage || !icon) throw new Error('Missing card artwork or favorite control');
-    expect(icon.width).toBeGreaterThanOrEqual(44);
-    expect(icon.height).toBeGreaterThanOrEqual(44);
-    expect(icon.y).toBeGreaterThanOrEqual(stage.y);
-    expect(icon.y + icon.height).toBeLessThanOrEqual(stage.y + stage.height);
-    expect(icon.x + icon.width).toBeLessThanOrEqual(stage.x + stage.width);
+    if (!stage) throw new Error('Missing card artwork');
     if (width < 768) {
+      // Approved mobile design leaves the packshot unobstructed; favorite
+      // remains in Product Detail, not a floating mobile browse-card control.
+      await expect(heart).toBeHidden();
       expect(Math.abs(stage.width - stage.height)).toBeLessThan(2);
       await expect(title).toHaveCSS('clip-path', 'inset(50%)');
       await title.focus();
       await expect(art).toHaveCSS('outline-style', 'solid');
     } else {
-      expect(stage.height).toBeGreaterThanOrEqual(210);
+      // Desktop favorite is a dedicated 44px header-row control, above
+      // the photo rather than overlaying the product's package.
+      const icon=await heart.boundingBox(), bounds=await card.boundingBox();
+      expect(icon).not.toBeNull();
+      expect(icon!.width).toBeGreaterThanOrEqual(44);
+      expect(icon!.height).toBeGreaterThanOrEqual(44);
+      expect(icon!.y+icon!.height).toBeLessThanOrEqual(stage.y+1);
+      expect(icon!.x).toBeGreaterThanOrEqual(bounds!.x);
+      expect(icon!.x+icon!.width).toBeLessThanOrEqual(bounds!.x+bounds!.width+1);
+      expect(stage.height).toBeGreaterThanOrEqual(164);
     }
     const before = await add.boundingBox();
-    const beforeOffset = await add.evaluate(el => el.getBoundingClientRect().y - el.closest('.commerce-product-card')!.getBoundingClientRect().y);
     expect(before?.height).toBeGreaterThanOrEqual(44);
     await add.click();
     await expect(card.locator('.card-qty-stepper')).toBeVisible();
@@ -203,8 +264,26 @@ for (const width of [320, 390, 1440]) {
     const after = await minus.boundingBox();
     if (width < 768) {
       expect(after?.height).toBeGreaterThanOrEqual(44);
-      const afterOffset = await minus.evaluate(el => el.getBoundingClientRect().y - el.closest('.commerce-product-card')!.getBoundingClientRect().y);
-      expect(Math.abs(afterOffset - beforeOffset)).toBeLessThanOrEqual(3);
+      const geometry=await card.locator('.product-bottom').evaluate(el=>{
+        const price=el.querySelector('.price-col')!, stepper=el.querySelector('.card-qty-stepper')!;
+        const rail=el.getBoundingClientRect(), p=price.getBoundingClientRect(), q=stepper.getBoundingClientRect();
+        const priceWidth=Math.max(...[...price.children].map(node=>{
+          const r=document.createRange();r.selectNodeContents(node);return r.getBoundingClientRect().width;
+        }));
+        const gap=parseFloat(getComputedStyle(el).columnGap)||0;
+        return {fits:priceWidth+q.width+gap<=rail.width+1,
+          verticalOffset:Math.abs((p.top+p.bottom-q.top-q.bottom)/2),
+          separated:p.bottom<=q.top+1,inside:q.left>=rail.left-1&&q.right<=rail.right+1};
+      });
+      // At 320px the two full-size touch targets may require a separate row.
+      // Keep price and stepper side by side only when their content really fits.
+      expect(geometry.inside).toBe(true);
+      if(geometry.fits)expect(geometry.verticalOffset).toBeLessThanOrEqual(3);
+      else expect(geometry.separated).toBe(true);
+      const afterStage=(await art.boundingBox())!;
+      expect(Math.abs(afterStage.height-stage.height)).toBeLessThan(1);
+      expect(Math.abs(afterStage.width-stage.width)).toBeLessThan(1);
+      expect((await card.locator('.card-qty-btn--plus').boundingBox())!.height).toBeGreaterThanOrEqual(44);
     }
     await expect(card.locator('.card-qty-value')).toHaveText('1');
     expect(await card.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);

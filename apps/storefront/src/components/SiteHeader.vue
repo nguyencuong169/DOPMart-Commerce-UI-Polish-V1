@@ -15,10 +15,13 @@ import { productSeller } from '../utils/v1SellerDisplay';
 import { rankProducts } from '../utils/smartSearch';
 import { discovery, recordSearch, clearSearchHistory } from '../stores/discovery';
 import { formatMoney } from '../utils/formatMoney';
-import { homeUnitDisplay } from '../utils/homeSaleUnit';
+import { browseSaleUnit, homeUnitDisplay } from '../utils/homeSaleUnit';
+import { purchasePlan } from '../utils/productPurchase';
+import { useBrowseBasket } from '../composables/useBrowseBasket';
 import { stockLimit } from '../utils/guestCart';
 import { resolveCategoryImageUrl } from '../utils/productArtwork';
 import ProductArtworkImage from './common/ProductArtworkImage.vue';
+import CatalogProductArtwork from './common/CatalogProductArtwork.vue';
 import { COMPACT_PRODUCT_SIZES } from '../../../product-artwork-variants';
 import NotificationInbox from './common/NotificationInbox.vue';
 import { actions } from '../runtime/storefront';
@@ -41,11 +44,16 @@ const searchForm=ref<HTMLFormElement|null>(null), searchInput=ref<HTMLInputEleme
 const v1 = __STOREFRONT_DESIGN__ === 'v1';
 const v2 = __STOREFRONT_DESIGN__ !== 'v1';
 const v3 = __STOREFRONT_DESIGN__ === 'v3';
+const {lines:browseLines,blocked:browseBlocked,forGroup:browseForGroup,target:browseTarget,add:browseAdd}=useBrowseBasket();
 const isSticky = ref(false);
 const v1FallbackHotTerms = ['Combo', 'Snack', 'Đồ uống'];
 const v1PreferredShelfIds = ['snacks', 'drinks', 'instant', 'sweets', 'combo'];
 const v1HotProducts = computed(() => {
-  const inStock = products.filter(p => productAvailableQty(p) > 0 && p.imagePath);
+  const inStock = products.flatMap(product=>{
+    const unit=browseSaleUnit(product);
+    const displayed=unit ? homeUnitDisplay(product,unit) : product;
+    return !stageSellerClosedLabel(product) && stockLimit(product,unit?.multiplier)>0 && displayed.imagePath ? [displayed] : [];
+  });
   const ranked = [...inStock].sort((a, b) => {
     const aRank = typeof a.salesRank === 'number' && a.salesRank > 0 ? a.salesRank : Number.POSITIVE_INFINITY;
     const bRank = typeof b.salesRank === 'number' && b.salesRank > 0 ? b.salesRank : Number.POSITIVE_INFINITY;
@@ -54,6 +62,7 @@ const v1HotProducts = computed(() => {
   });
   return ranked.slice(0, 3);
 });
+const v1HotTitle=computed(()=>v1HotProducts.value.length>0 && v1HotProducts.value.every(p=>typeof p.salesRank==='number' && p.salesRank>0)?'Đang hot giờ nghỉ':'Gợi ý giờ nghỉ');
 const v1QuickShelves = computed(() => {
   const realCats = categories.filter(c => c.id !== 'all' && c.id !== 'sale');
   const ordered = [...realCats].sort((a, b) => {
@@ -76,15 +85,14 @@ const v1QuickShelves = computed(() => {
 const quickAddedId = ref<string | null>(null);
 const quickAddingId = ref<string | null>(null);
 let quickAddedTimer: ReturnType<typeof setTimeout> | undefined;
-function productAvailableQty(product: { inventory?: { availableQuantity?: number; quantity?: number } | null }) {
-  return product.inventory?.availableQuantity ?? product.inventory?.quantity ?? 0;
-}
-async function quickAddFromSearch(productId: string) {
-  if (quickAddingId.value) return;
+watch(browseTarget,()=>{quickAddedId.value=null;});
+async function quickAddFromSearch(productId: string, unitId?:string) {
+  if (quickAddingId.value || browseBlocked.value) return;
+  const target=browseTarget.value;
   quickAddingId.value = productId;
   try {
-    const ok = await actions.addToCart(productId, 1);
-    if (!ok) return;
+    const ok = await browseAdd(productId, 1, unitId, target);
+    if (!ok || target!==browseTarget.value) return;
     quickAddedId.value = productId;
     if (quickAddedTimer) clearTimeout(quickAddedTimer);
     quickAddedTimer = setTimeout(() => {
@@ -233,12 +241,19 @@ const hits = computed(() => {
   return rankProducts(searchable, query.value, categories, v3 ? stageSellerSearchText : undefined);
 });
 const suggestions = computed(() => hits.value.slice(0, 5));
-// Quick add uses the default selling unit, which may differ from the homepage pack.
+// The search card advertises the same sellable unit as ordinary browse and
+// detail. Always add that exact unit to the currently selected basket.
 const quickResults = computed(() => suggestions.value.map(({ product }) => {
-  const unit = product.units?.find(item => item.isDefault) ?? product.units?.[0];
+  const unit = browseSaleUnit(product);
+  const closed = stageSellerClosedLabel(product);
+  const soldOut=stockLimit(product, unit?.multiplier) === 0;
+  const atLimit=!purchasePlan(product,browseLines.value,1,unit).canAdd;
   return {
-    product: homeUnitDisplay(product, unit),
-    soldOut: stockLimit(product, unit?.multiplier) === 0,
+    product: unit ? homeUnitDisplay(product, unit) : product,
+    unitId: unit?.id,
+    soldOut, closed,
+    canAdd: !closed && !soldOut && !atLimit && !browseBlocked.value,
+    reason: closed || (soldOut?'Hết hàng':atLimit?'Đã đạt số lượng tối đa':browseBlocked.value?'Kiểm tra trạng thái nhóm':''),
   };
 }));
 const showSuggestions = computed(() => focused.value);
@@ -347,7 +362,7 @@ async function navigateSuggestions(event:KeyboardEvent){
             </div>
             <div class="v1-search-section">
               <div class="v1-search-section-head">
-                <span class="v1-search-section-title">Đang hot giờ nghỉ</span>
+                <span class="v1-search-section-title">{{ v1HotTitle }}</span>
               </div>
               <div v-if="v1HotProducts.length" class="v1-hot-chips">
                 <button v-for="item in v1HotProducts" :key="item.id" type="button" class="v1-hot-chip has-thumb" @click="select(item.id)">
@@ -382,16 +397,17 @@ async function navigateSuggestions(event:KeyboardEvent){
               <span class="v1-search-section-title">{{ catalogLoading && !hasCatalogSnapshot ? 'Đang tải sản phẩm…' : catalogError && !hasCatalogSnapshot ? 'Chưa tải được sản phẩm' : hits.length ? `Gợi ý sản phẩm (${hits.length})` : 'Chưa tìm thấy sản phẩm' }}</span>
             </div>
             <div v-if="quickResults.length" class="v1-search-results-list">
-              <div v-for="{ product, soldOut } in quickResults" :key="product.id" class="v1-search-result-row">
+              <div v-for="{ product, soldOut, closed, unitId, canAdd, reason } in quickResults" :key="product.id" class="v1-search-result-row">
                 <button type="button" class="v1-search-result-main" @click="select(product.id)">
-                  <span class="v1-search-thumb"><ProductArtworkImage :product="product" alt="" :responsive-sizes="COMPACT_PRODUCT_SIZES"/></span>
+                  <span class="v1-search-thumb"><CatalogProductArtwork v-if="product.category==='combo'" :product="product" alt="" eager/><ProductArtworkImage v-else :product="product" alt="" :responsive-sizes="COMPACT_PRODUCT_SIZES"/></span>
                   <span class="v1-search-info">
                     <strong class="v1-search-name">{{ product.name }}</strong>
                     <span v-if="product.unit" class="v1-search-unit">{{ product.unit }}</span>
                     <span class="v1-search-meta">
                       <b class="v1-search-price">{{ formatMoney(product.price) }}</b>
-                      <span v-if="soldOut" class="v1-search-badge is-out">Hết hàng</span>
-                      <span v-else-if="(product.oldPrice && product.oldPrice > product.price) || product.category === 'combo'" class="v1-search-badge is-save">Tiết kiệm</span>
+                      <span v-if="closed" class="v1-search-badge is-out">{{ closed }}</span>
+                      <span v-else-if="soldOut" class="v1-search-badge is-out">Hết hàng</span>
+                      <span v-else-if="product.oldPrice != null && product.oldPrice > product.price" class="v1-search-badge is-save">Tiết kiệm</span>
                       <span v-else class="v1-search-badge is-in">Còn hàng</span>
                     </span>
                   </span>
@@ -400,11 +416,12 @@ async function navigateSuggestions(event:KeyboardEvent){
                   type="button"
                   class="v1-search-quick-add"
                   :class="{ 'is-added': quickAddedId === product.id }"
-                  :aria-label="`${quickAddedId === product.id ? 'Đã thêm' : '+ Thêm'} ${product.name} ${product.unit}`"
+                  :aria-label="`${quickAddedId === product.id ? 'Đã thêm' : '+ Thêm'} ${product.name} ${product.unit}${browseForGroup ? ' vào giỏ nhóm' : ''}`"
+                  :title="reason || (browseForGroup ? 'Thêm vào giỏ nhóm' : 'Thêm vào giỏ')"
                   :aria-busy="quickAddingId === product.id || undefined"
-                  :disabled="soldOut || quickAddingId === product.id"
+                  :disabled="!canAdd || quickAddingId !== null"
                   @mousedown.prevent
-                  @click.stop="quickAddFromSearch(product.id)"
+                  @click.stop="quickAddFromSearch(product.id, unitId)"
                 >
                   {{ quickAddedId === product.id ? 'Đã thêm' : '+ Thêm' }}
                 </button>

@@ -123,6 +123,22 @@ for (const width of [320, 390, 1440]) {
   });
 }
 
+for(const width of [320,390,1440])test(`V1 header quick add uses the current group basket at ${width}px`,async({page})=>{
+  await page.setViewportSize({width,height:900});
+  const {writes,personalWrites}=await fixture(page);
+  await page.goto('/group-order/lunch');
+  await page.getByRole('link',{name:'Tiếp tục mua sắm'}).click();
+  await expect(page.getByTestId('group-shopping-mode')).toHaveText('Đang mua cho nhóm');
+  if(width<768)await page.getByRole('button',{name:'Mở tìm kiếm sản phẩm'}).click();
+  await page.getByRole('searchbox',{name:'Tìm sản phẩm'}).fill('red bull');
+  const row=page.locator('.v1-search-result-row').filter({hasText:'Red Bull Extra'});
+  await expect(row.locator('.v1-search-unit')).toHaveText('Lon');
+  await row.getByRole('button',{name:/\+ Thêm Red Bull Extra Lon vào giỏ nhóm/}).click();
+  await expect.poll(()=>writes).toEqual([{id:'product-2',unitId:'can',quantity:1}]);
+  expect(personalWrites).toEqual([]);
+  await expect(row.getByRole('button',{name:/Đã thêm Red Bull Extra Lon vào giỏ nhóm/})).toBeVisible();
+});
+
 test('homepage link can leave the room directly, but confirmed members cannot resume group shopping', async ({page}) => {
   const accepted = await fixture(page);
   await page.goto('/group-order/lunch');

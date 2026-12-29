@@ -1544,6 +1544,16 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
   object-fit: contain;
 }
 .v1-shelf-media:not(.is-packshot) img { object-fit: cover; }
+/* Real component photos in the small combo search thumbnail; never add
+   a duplicate canvas or shrink the search row's existing hit target. */
+.v1-search-thumb > .commerce223-combo-art {
+  padding: 2px;
+  gap: 1px;
+}
+.v1-search-thumb > .commerce223-combo-art > .commerce223-combo-slot {
+  overflow: hidden;
+}
+
 .v1-search-result-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 68px;
