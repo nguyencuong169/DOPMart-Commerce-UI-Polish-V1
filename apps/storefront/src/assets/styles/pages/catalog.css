@@ -1997,7 +1997,15 @@
 #catalog-view.v1-catalog-unified .catalog-extra-filters .catalog-sheet-handle { display:none; }
 #catalog-view.v1-catalog-unified .catalog-extra-filters .catalog-sheet-title-row,
 #catalog-view.v1-catalog-unified .catalog-extra-filters .catalog-sheet-actions { display:flex; align-items:center; justify-content:space-between; gap:8px; }
-#catalog-view.v1-catalog-unified .catalog-extra-filters .catalog-sheet-actions .purchase-btn { min-height:44px; flex:1 1 auto; }
+#catalog-view.v1-catalog-unified .catalog-extra-filters .catalog-sheet-actions .purchase-btn { min-height:44px; }
+@media (min-width:768px) {
+  #catalog-view.v1-catalog-unified .catalog-extra-filters .catalog-sheet-actions { justify-content:flex-end; flex-wrap:wrap; }
+  #catalog-view.v1-catalog-unified .catalog-extra-filters .catalog-sheet-actions .purchase-btn { flex:0 1 auto; inline-size:auto; max-inline-size:100%; }
+  #catalog-view.v1-catalog-unified .catalog-extra-filters .catalog-sheet-actions .catalog-sheet-reset { margin-inline-end:auto; }
+}
+@media (max-width:767px) {
+  #catalog-view.v1-catalog-unified .catalog-extra-filters .catalog-sheet-actions .purchase-btn { flex:1 1 auto; }
+}
 @container (max-width:1060px) {
   .v1-catalog-panel .v1-catalog-categories { display:none; }
   #catalog-view .v1-catalog-tools .v1-catalog-category-menu { display:grid; }

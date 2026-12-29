@@ -63,9 +63,19 @@ const favorite = computed(() => commerce.wishlist.includes(props.product.id));
 // Explicit offers (wishlist) bind presentation, detail and purchase to one unit.
 // The smallest-unit catalog behavior remains V1-only.
 const homeUnit = computed(() => props.detailUnit ?? (!v2 && props.smallestUnit ? smallestHomeUnit(props.product) : undefined));
-const displayed = computed(() => homeUnit.value ? homeUnitDisplay(props.product, homeUnit.value) : props.product);
+// Keep the multi-unit quick picker in browse cards, but present the same
+// sale unit (price, photo, spec) that the detail page initially opens.
+const browseUnit = computed(() => {
+  if (v2 || props.product.category === 'combo') return;
+  const units = props.product.units ?? [];
+  const preferred = units.find(unit => unit.isDefault) ?? units[0];
+  if (!preferred || !props.product.inventory || units.length < 2 || stockLimit(props.product, preferred.multiplier) > 0) return preferred;
+  return units.find(unit => stockLimit(props.product, unit.multiplier) > 0) ?? preferred;
+});
+const displayUnit = computed(() => homeUnit.value ?? browseUnit.value);
+const displayed = computed(() => displayUnit.value ? homeUnitDisplay(props.product, displayUnit.value) : props.product);
 const detailLink = computed(() => homeUnitDetailLink(props.product.id, homeUnit.value));
-const soldOut = computed(() => stockLimit(props.product, homeUnit.value?.multiplier) === 0);
+const soldOut = computed(() => stockLimit(props.product, displayUnit.value?.multiplier) === 0);
 // V1 and V3: an unavailable card shows one notice in place of name, seller, size, price and cart, and cannot be opened.
 // V2 keeps its ribbon over the media.
 const unavailable = computed(() => soldOut.value && !props.loading && !slots.purchase && !props.purchaseGuard && !props.previewOnly && (!v2 || v3));
@@ -102,7 +112,7 @@ function watchNotice() {
 watch(unavailable, () => { void nextTick(watchNotice); });
 onMounted(watchNotice);
 const badge = computed(() => resolveCardBadge(displayed.value, props.shelfContext));
-const priceUnitLabel = computed(() => homeUnit.value ? null : resolveCardPriceUnit(props.product));
+const priceUnitLabel = computed(() => homeUnit.value ? null : browseUnit.value && (props.product.units?.length ?? 0) > 1 ? browseUnit.value.name : resolveCardPriceUnit(props.product));
 const { lines: basketLines, blocked: groupBlocked, forGroup, add, step, target } = useBrowseBasket();
 const guardReason = computed(() => props.purchaseGuard?.reason ?? '');
 const guardPending = computed(() => !!props.purchaseGuard?.pending);
@@ -133,8 +143,10 @@ const atLimit = computed(() => {
   return inCart.value >= stockLimit(props.product);
 });
 const physicalStock = computed(() => props.product.inventory?.quantity ?? 0);
-const displayedStock = computed(() => Math.floor(physicalStock.value / (homeUnit.value?.multiplier ?? 1)));
-const stockInfo = computed(() => resolveStockDisplay(displayedStock.value));
+const displayedStock = computed(() => Math.floor(physicalStock.value / (displayUnit.value?.multiplier ?? 1)));
+// A low-stock caption is a purchase promise: report available, not reserved stock.
+const stockInfo = computed(() => resolveStockDisplay(v2
+  ? displayedStock.value : stockLimit(props.product, displayUnit.value?.multiplier)));
 const adding = ref(false);
 const stepping = ref(false);
 const { confirmed: showAdded, confirm, clear } = useTransientConfirmation();
@@ -154,7 +166,11 @@ const floorShadowStyle = computed(() =>
 const specLine = computed(() =>
   isCombo.value
     ? (__STOREFRONT_DESIGN__ === 'v2' ? resolveComboContents(comboComposition.value.get(props.product.id) ?? []) : '')
-    : homeUnit.value?.name ?? (props.allUnits ? resolveCardSpec(props.product) : props.product.unit?.trim() ?? ''),
+    : homeUnit.value?.name ?? (browseUnit.value
+      ? props.allUnits && (props.product.units?.length ?? 0) > 1
+        ? props.product.units!.filter(unit => unit.id !== browseUnit.value?.id).map(unit => unit.name.trim()).filter(Boolean).join(' · ')
+        : browseUnit.value.name
+      : props.allUnits ? resolveCardSpec(props.product) : props.product.unit?.trim() ?? ''),
 );
 // Accessible names carry the spec, so same-name products stay distinguishable.
 const titleLabel = computed(() => {

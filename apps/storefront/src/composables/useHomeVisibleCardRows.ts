@@ -33,12 +33,12 @@ function setHeight(node: HTMLElement, property: string, value?: number) {
 }
 
 /**
- * V1 Home's mobile group & linked-market rails have two visible cards and a
- * third off-screen. Equalize only the cards intersecting the rail; a lengthy
+ * V1 mobile horizontal product rails show two visible cards and may have
+ * further cards off-screen. Equalize only the cards intersecting the rail; a lengthy
  * off-screen card must not increase their height. Recompute after scrolling,
  * layout changes and asynchronous shelf/cart updates. Grid shelves use CSS.
  */
-export function useHomeVisibleCardRows(root: Ref<HTMLElement | null>) {
+export function useHomeVisibleCardRows(root: Ref<HTMLElement | null>, railSelector = RAILS) {
   let query: MediaQueryList | undefined;
   let resize: ResizeObserver | undefined;
   let mutation: MutationObserver | undefined;
@@ -69,7 +69,7 @@ export function useHomeVisibleCardRows(root: Ref<HTMLElement | null>) {
 
     // Read all layouts before writing any sizes so adjacent shelves cannot
     // change coordinates part-way through this frame.
-    for (const rail of home.querySelectorAll<HTMLElement>(RAILS)) {
+    for (const rail of home.querySelectorAll<HTMLElement>(railSelector)) {
       targets.add(rail);
       const track = rail.getBoundingClientRect();
       const left = track.left + rail.clientLeft;
@@ -111,7 +111,7 @@ export function useHomeVisibleCardRows(root: Ref<HTMLElement | null>) {
   }
 
   function onScroll(event: Event) {
-    if (event.target instanceof HTMLElement && event.target.matches(RAILS)) schedule();
+    if (event.target instanceof HTMLElement && event.target.matches(railSelector)) schedule();
   }
 
   onMounted(() => {

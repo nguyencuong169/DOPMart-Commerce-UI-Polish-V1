@@ -53,6 +53,7 @@ import { stockLimit } from "../utils/guestCart";
 import { discountPercent } from "../utils/discountPercent";
 import { formatMoney } from "../utils/formatMoney";
 import ProductCard from "../components/ProductCard.vue";
+import { useHomeVisibleCardRows } from "../composables/useHomeVisibleCardRows";
 import HorizontalCarousel from "../components/common/HorizontalCarousel.vue";
 import SectionHeader from "../components/common/SectionHeader.vue";
 import QuantitySelector from "../components/common/QuantitySelector.vue";
@@ -293,6 +294,8 @@ const detailSurface = computed(() => !v3 ? undefined : p.value?.category === 'co
 const detailWord = computed(() => detailSurface.value === 'color' && !soldOut.value
   ? packCardWord(displayProduct.value) : undefined);
 const detailStage = ref<HTMLElement | null>(null);
+const detailPage = ref<HTMLElement | null>(null);
+if (!v2) useHomeVisibleCardRows(detailPage, ".pdp211-related-carousel");
 const detailFloor = useDetailProductFloor(detailStage,
   computed(() => v3 || comboArt.value.length ? undefined : displayProduct.value?.imagePath));
 
@@ -575,6 +578,7 @@ void refreshComboContents();
 <template>
   <main
     id="pdp-view"
+    ref="detailPage"
     tabindex="-1"
     class="pdp-view active purchase-page pdp25"
     :class="{ 'has-purchase-rail': p, 'v2-pdp': v2 }"
@@ -669,21 +673,8 @@ void refreshComboContents();
                 <ZoomIn :size="20" aria-hidden="true" />
               </button>
             </div>
-            <div v-if="!v2" class="pdp211-photo-caption">
-              <span>{{
-                hasArtwork && comboArt.length
-                  ? "Hình ảnh các món trong combo"
-                  : hasArtwork
-                    ? "Hình ảnh sản phẩm"
-                    : "Chưa có hình ảnh sản phẩm"
-              }}</span><button
-                v-if="hasArtwork"
-                type="button"
-                class="purchase-text-link"
-                @click="showZoom"
-              >
-                Xem ảnh lớn <ZoomIn :size="15" aria-hidden="true" />
-              </button>
+            <div v-if="!v2 && !hasArtwork" class="pdp211-photo-caption">
+              <span>Chưa có hình ảnh sản phẩm</span>
             </div>
             <div v-if="!v2" class="pdp211-quick-facts">
               <span v-if="packagingName"><PackageCheck :size="17" aria-hidden="true" />{{ packagingName }}</span

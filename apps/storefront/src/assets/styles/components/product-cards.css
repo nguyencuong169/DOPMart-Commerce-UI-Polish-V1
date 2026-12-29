@@ -2219,19 +2219,18 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
   }
-  /* Home's two-column shelves stretch within each actual grid row only.
-     A horizontal rail instead receives the height of its currently visible
-     cards so a longer off-screen title cannot set every card's height. */
-  #storefront-view.commerce-home :is(.commerce-shelf-grid, .commerce28-grid):not(.commerce-adaptive-grid--combo) > .commerce-product-card:not(.commerce-combo-card) {
+  /* Ordinary V1 two-column shelves stretch within each actual grid row.
+     Horizontal rails receive the height of their currently visible cards. */
+  :is(#storefront-view.commerce-home :is(.commerce-shelf-grid, .commerce28-grid), #catalog-view .catalog213-results > .product-grid, #pdp-view .pdp25-related .product-grid):not(.commerce-adaptive-grid--combo) > .commerce-product-card:not(.commerce-combo-card) {
     --card-copy-track: minmax(0, 1fr);
     --card-block-align: stretch;
   }
-  #storefront-view.commerce-home :is(.group-picks--v1, .community-offers) {
+  :is(#storefront-view.commerce-home :is(.group-picks--v1, .community-offers), #pdp-view .pdp211-related-carousel) {
     block-size: var(--home-visible-rail-height, auto);
     min-block-size: 0;
     overflow-y: hidden;
   }
-  #storefront-view.commerce-home :is(.group-picks--v1, .community-offers) > .commerce-product-card:not(.commerce-combo-card) {
+  :is(#storefront-view.commerce-home :is(.group-picks--v1, .community-offers), #pdp-view .pdp211-related-carousel) > .commerce-product-card:not(.commerce-combo-card) {
     --card-copy-track: minmax(0, 1fr);
     min-block-size: var(--home-visible-card-height, auto);
   }
@@ -2327,25 +2326,32 @@
   /* Packshot is the identity for regular DOP products. Keep shop and displayed
      sale unit on one compact metadata line; partner names and low-stock notices
      retain the room they need. */
-  .commerce-product-card:not(.commerce-combo-card,[data-partner-card]):has(.product-media img.product-img) .commerce-card-copy:not(:has(.commerce-stock-quantity)) {
+  .commerce-product-card:not(.commerce-combo-card,[data-partner-card]):has(.product-media img.product-img) .commerce-card-copy {
     display: grid;
     grid-template-columns: minmax(0,1fr) minmax(0,auto);
     align-items: center;
     gap: 3px;
   }
-  .commerce-product-card:not(.commerce-combo-card,[data-partner-card]):has(.product-media img.product-img) .commerce-card-copy:not(:has(.commerce-stock-quantity)) > .v1-seller-chip {
+  .commerce-product-card:not(.commerce-combo-card,[data-partner-card]):has(.product-media img.product-img) .commerce-card-copy > .v1-seller-chip {
     grid-column: 1;
     padding: 0;
     border: 0;
     background: transparent;
     font-size: var(--commerce-caption-size);
   }
-  .commerce-product-card:not(.commerce-combo-card,[data-partner-card]):has(.product-media img.product-img) .commerce-card-copy:not(:has(.commerce-stock-quantity)) > .commerce-card-subinfo {
+  .commerce-product-card:not(.commerce-combo-card,[data-partner-card]):has(.product-media img.product-img) .commerce-card-copy > .commerce-card-subinfo {
+    display: contents;
+  }
+  .commerce-product-card:not(.commerce-combo-card,[data-partner-card]):has(.product-media img.product-img) .commerce-card-copy .commerce-units-tag {
     grid-column: 2;
     max-inline-size: min(96px, 60cqi);
     min-block-size: 0;
     margin: 0;
     text-align: end;
+  }
+  .commerce-product-card:not(.commerce-combo-card,[data-partner-card]):has(.product-media img.product-img) .commerce-card-copy .commerce-stock-quantity {
+    grid-column: 1/-1;
+    margin: 0;
   }
   .commerce-product-card:has(.product-title:focus-visible) .product-media {
     outline: 2px solid var(--commerce-focus);
