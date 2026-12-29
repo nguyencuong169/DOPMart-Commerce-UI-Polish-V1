@@ -1,0 +1,26 @@
+{
+  "name": "DOP Mart QA before merge",
+  "target": "branch",
+  "enforcement": "disabled",
+  "conditions": {
+    "ref_name": {
+      "include": ["refs/heads/master"],
+      "exclude": []
+    }
+  },
+  "rules": [
+    {
+      "type": "required_status_checks",
+      "parameters": {
+        "strict_required_status_checks_policy": true,
+        "required_status_checks": [
+          { "context": "verify", "integration_id": 15368 },
+          { "context": "commerce-integration (C)", "integration_id": 15368 },
+          { "context": "commerce-integration (C.utf8)", "integration_id": 15368 },
+          { "context": "production-sync-fixture", "integration_id": 15368 },
+          { "context": "visual", "integration_id": 15368 }
+        ]
+      }
+    }
+  ]
+}

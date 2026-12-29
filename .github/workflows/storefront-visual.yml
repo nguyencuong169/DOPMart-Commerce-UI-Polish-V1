@@ -24,6 +24,12 @@ jobs:
         run: |
           npm ci
           npm ci --prefix prototypes/storefront-v43
+      - name: Audit V43 production dependencies
+        working-directory: prototypes/storefront-v43
+        run: npm audit --omit=dev --audit-level=high
+      - name: Audit all V43 dependencies including development tools
+        working-directory: prototypes/storefront-v43
+        run: npm audit --include=dev --audit-level=high
       - name: Build Storefront and verify V43
         run: |
           npm run build -w @dopmart/storefront

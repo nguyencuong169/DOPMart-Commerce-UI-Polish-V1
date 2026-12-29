@@ -1086,9 +1086,9 @@
     "semantic_hash": ""
   },
   ".github/workflows/qa.yml": {
-    "mtime": 1798544620.9807684,
-    "seen": 1798544629.69478,
-    "ast_hash": "c6dc33c6312d602d9fdf9444282a814c",
+    "mtime": 1798551433.9389524,
+    "seen": 1798551525.389344,
+    "ast_hash": "8967468a521e6a6094af5cfb86665bef",
     "semantic_hash": ""
   },
   ".vscode/settings.json": {
@@ -8682,9 +8682,9 @@
     "semantic_hash": ""
   },
   ".github/workflows/storefront-visual.yml": {
-    "mtime": 1798544620.9807684,
-    "seen": 1798544629.6947827,
-    "ast_hash": "013177a80cf3112b1c41c7511dc424bd",
+    "mtime": 1798551433.9389524,
+    "seen": 1798551525.3893478,
+    "ast_hash": "f3ebe2e86ff2858f18ad2c1fc90d88fd",
     "semantic_hash": ""
   },
   "apps/storefront/playwright.visual.config.ts": {
@@ -10617,6 +10617,18 @@
     "mtime": 1798544621.6827905,
     "seen": 1798544629.6977048,
     "ast_hash": "5cc1d339a2a9da41f6e34c4922fcf445",
+    "semantic_hash": ""
+  },
+  ".github/dependabot.yml": {
+    "mtime": 1798551433.935201,
+    "seen": 1798551525.389336,
+    "ast_hash": "a68d51c1f608492f211eeb0a41acc835",
+    "semantic_hash": ""
+  },
+  ".github/rulesets/master.json": {
+    "mtime": 1798551433.935201,
+    "seen": 1798551525.3893394,
+    "ast_hash": "cd3b6b79c1ef40bf9b59c8b78e017c97",
     "semantic_hash": ""
   }
 }

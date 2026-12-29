@@ -1,0 +1,25 @@
+version: 2
+updates:
+  # The root lockfile covers the Admin, API and Storefront npm workspaces.
+  - package-ecosystem: npm
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Asia/Ho_Chi_Minh
+    groups:
+      workspace-minor-patch:
+        update-types: [minor, patch]
+
+  # V43 has its own lockfile and release cycle.
+  - package-ecosystem: npm
+    directory: "/prototypes/storefront-v43"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "09:00"
+      timezone: Asia/Ho_Chi_Minh
+    groups:
+      v43-minor-patch:
+        update-types: [minor, patch]

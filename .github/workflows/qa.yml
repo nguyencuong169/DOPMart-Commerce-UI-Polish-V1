@@ -36,6 +36,10 @@ jobs:
           npm run lint:colors -- "$BASE" HEAD
       - name: Install dependencies
         run: npm ci
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
+      - name: Audit all dependencies including development tools
+        run: npm audit --include=dev --audit-level=high
       - name: Recreate disposable database from canonical SQL
         run: npm run db:setup
       - run: npm run typecheck
