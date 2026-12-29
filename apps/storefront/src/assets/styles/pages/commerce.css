@@ -145,12 +145,6 @@
   }
 }
 
-.brand-dop {
-  background: var(--brand-coral);
-  color: var(--commerce-paper);
-  box-shadow: none;
-}
-
 .brand-sparks {
   color: var(--brand-coral);
 }
@@ -3711,20 +3705,6 @@ html[data-storefront-design="v1"] :is(#orders-view, #account-view) .customer26-o
     padding-left: 0;
     justify-self: start;
     align-self: start;
-  }
-  :is(#cart-view,.gs-v1-cart-room) .cart25-quantity .purchase-quantity {
-    height: 44px;
-    min-height: 44px;
-    border-radius: 9999px;
-    border: 0;
-    padding: 0;
-  }
-  :is(#cart-view,.gs-v1-cart-room) .cart25-quantity .purchase-quantity button {
-    width: 44px;
-    height: 44px;
-    min-width: 44px;
-    min-height: 44px;
-    border-radius: 9999px;
   }
   :is(#cart-view,.gs-v1-cart-room) .cart25-trash {
     grid-column: 1;

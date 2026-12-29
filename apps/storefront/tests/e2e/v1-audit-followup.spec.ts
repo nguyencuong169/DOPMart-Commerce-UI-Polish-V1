@@ -275,11 +275,18 @@ for (const width of [320,359,360,390,430]) {
     expect(icon.height).toBeGreaterThanOrEqual(16);
     const a=(await add.boundingBox())!, b=(await buy.boundingBox())!;
     expect(a.height).toBe(44);expect(b.height).toBe(44);
+    await expect(add).toHaveCSS('background-clip','content-box');
+    const disk=await add.evaluate(el=>{
+      const css=getComputedStyle(el);
+      return el.getBoundingClientRect().width-parseFloat(css.paddingInlineStart)-parseFloat(css.paddingInlineEnd);
+    });
+    expect(disk).toBeCloseTo(44,0);
     await add.click();
     const stepper=rail.locator('.purchase-quantity');
     await expect(stepper.locator('output')).toHaveText('1');
     const q=(await stepper.boundingBox())!, b2=(await buy.boundingBox())!;
     expect(q.height).toBe(a.height);
+    expect(disk).toBeCloseTo(await stepper.locator('button').last().evaluate(el=>parseFloat(getComputedStyle(el,'::before').width)),0);
     expect(Math.abs(q.width-b2.width)).toBeLessThanOrEqual(1);
     const plus=(await stepper.getByRole('button').last().boundingBox())!;
     const count=(await stepper.locator('output').boundingBox())!;

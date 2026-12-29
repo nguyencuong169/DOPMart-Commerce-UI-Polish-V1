@@ -334,6 +334,8 @@ for (const width of [320, 390, 1440]) {
       expect(stage.height).toBeGreaterThanOrEqual(164);
     }
     const before = await add.boundingBox();
+    const beforePrice=await card.locator('.price-now').boundingBox();
+    const beforeFrame=(await card.boundingBox())!;
     expect(before?.height).toBeGreaterThanOrEqual(44);
     await add.click();
     await expect(card.locator('.card-qty-stepper')).toBeVisible();
@@ -344,19 +346,14 @@ for (const width of [320, 390, 1440]) {
       const geometry=await card.locator('.product-bottom').evaluate(el=>{
         const price=el.querySelector('.price-col')!, stepper=el.querySelector('.card-qty-stepper')!;
         const rail=el.getBoundingClientRect(), p=price.getBoundingClientRect(), q=stepper.getBoundingClientRect();
-        const priceWidth=Math.max(...[...price.children].map(node=>{
-          const r=document.createRange();r.selectNodeContents(node);return r.getBoundingClientRect().width;
-        }));
-        const gap=parseFloat(getComputedStyle(el).columnGap)||0;
-        return {fits:priceWidth+q.width+gap<=rail.width+1,
-          verticalOffset:Math.abs((p.top+p.bottom-q.top-q.bottom)/2),
-          separated:p.bottom<=q.top+1,inside:q.left>=rail.left-1&&q.right<=rail.right+1};
+        return {separated:p.bottom<=q.top+1,inside:q.left>=rail.left-1&&q.right<=rail.right+1,
+          fills:Math.abs(q.width-rail.width)<=1};
       });
-      // At 320px the two full-size touch targets may require a separate row.
-      // Keep price and stepper side by side only when their content really fits.
-      expect(geometry.inside).toBe(true);
-      if(geometry.fits)expect(geometry.verticalOffset).toBeLessThanOrEqual(3);
-      else expect(geometry.separated).toBe(true);
+      expect(geometry).toEqual({inside:true,separated:true,fills:true});
+      const afterPrice=(await card.locator('.price-now').boundingBox())!;
+      const afterFrame=(await card.boundingBox())!;
+      expect(Math.abs((afterPrice.y-afterFrame.y)-(beforePrice!.y-beforeFrame.y))).toBeLessThanOrEqual(1);
+      expect(Math.abs((after!.y-afterFrame.y)-(before!.y-beforeFrame.y))).toBeLessThanOrEqual(1);
       const afterStage=(await art.boundingBox())!;
       expect(Math.abs(afterStage.height-stage.height)).toBeLessThan(1);
       expect(Math.abs(afterStage.width-stage.width)).toBeLessThan(1);

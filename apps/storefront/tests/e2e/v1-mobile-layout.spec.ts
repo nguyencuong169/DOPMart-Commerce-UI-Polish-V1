@@ -268,8 +268,126 @@ test('V1 tablet and desktop retain account main gutters',async({page})=>{
   }
 });
 
+for (const width of [768,1024,1440]) {
+  test('V1 desktop product shelf retains full-size matched cart and quantity disks '+width, async ({page},testInfo) => {
+    await page.setViewportSize({width,height:900});
+    await fixture(page);
+    const other = {...product,id:'sku-00058',name:'TH true MILK không đường',brand:'TH true MILK',unit:'Hộp 180ml',category:'drinks',oldPrice:undefined,price:11500,imagePath:'uploads/products/sku-00058/box.webp'};
+    await page.route('**/'+other.imagePath+'*', route => route.fulfill({path:fileURLToPath(new URL('../../../api/'+other.imagePath,import.meta.url))}));
+    await page.route('**/api/products',route=>route.fulfill({json:[product,other]}));
+    await page.goto('/products?ui=v1');
+    const cards=page.locator('#catalog-results .commerce-product-card');
+    await expect(cards).toHaveCount(2);
+    const add=cards.locator('.cart-add-btn');
+    const stepper=cards.locator('.card-qty-stepper');
+    await expect(stepper).toHaveCount(1);
+    await expect(add).toHaveCount(1);
+    await expect(add).toBeVisible();
+    await expect(stepper).toBeVisible();
+    const disk=await add.evaluate(el=>{
+      const css=getComputedStyle(el);
+      return el.getBoundingClientRect().width-parseFloat(css.paddingInlineStart)-parseFloat(css.paddingInlineEnd);
+    });
+    expect(disk).toBeCloseTo(44,0);
+    const metrics=await cards.evaluateAll(els=>els.map(card=>{
+      const price=card.querySelector('.price-now')!.getBoundingClientRect();
+      const title=card.querySelector('.product-title')!.getBoundingClientRect();
+      const spec=card.querySelector('.commerce-units-tag')!.getBoundingClientRect();
+      const action=card.querySelector('.cart-add-btn,.card-qty-stepper')!.getBoundingClientRect();
+      return {priceY:price.y,actionY:action.y,specGap:spec.y-title.bottom,height:card.getBoundingClientRect().height};
+    }));
+    expect(Math.abs(metrics[0]!.priceY-metrics[1]!.priceY)).toBeLessThanOrEqual(2);
+    expect(Math.abs(metrics[0]!.actionY-metrics[1]!.actionY)).toBeLessThanOrEqual(2);
+    expect(Math.abs(metrics[0]!.height-metrics[1]!.height)).toBeLessThanOrEqual(2);
+    for (const m of metrics) {expect(m.specGap).toBeGreaterThanOrEqual(0);expect(m.specGap).toBeLessThanOrEqual(9);}
+    for(const button of await stepper.getByRole('button').all()){
+      const hit=await inside(page,button);
+      expect(hit.width).toBeCloseTo(44,0);
+      expect(hit.height).toBeCloseTo(44,0);
+      expect(await button.evaluate(el=>parseFloat(getComputedStyle(el,'::before').width))).toBeCloseTo(disk,0);
+    }
+    for(const card of await cards.all()){
+      const frame=await inside(page,card);
+      const action=await inside(page,card.locator('.cart-add-btn,.card-qty-stepper'));
+      expect(action.x).toBeGreaterThanOrEqual(frame.x-1);
+      expect(action.x+action.width).toBeLessThanOrEqual(frame.x+frame.width+1);
+    }
+    if(process.env.HEADER_F_SHOTS)await page.screenshot({path:testInfo.outputPath('catalog-desktop.png'),animations:'disabled'});
+  });
+}
+
+// Exercise the less-common card states with the same component and real packaging.
+for (const width of [320,390,768,1440]) {
+  test('V1 product card keeps long seller, sale price and multi-unit state readable '+width, async ({page},testInfo) => {
+    await page.setViewportSize({width,height:900});
+    await fixture(page);
+    const longSeller='Đặc sản nhà làm của đồng nghiệp tầng 20 - gian hàng mùa lễ hội';
+    const milk={...product,id:'sku-07156',name:'TH true MILK Hilo tự nhiên',brand:'TH true MILK',
+      unit:'Hộp 180ml',category:'drinks',price:10500,oldPrice:null,imagePath:'uploads/products/sku-07156/box.webp',
+      units:[
+        {id:'box',productId:'sku-07156',name:'Hộp 180ml',multiplier:1,price:10500,oldPrice:null,imagePath:'uploads/products/sku-07156/box.webp',isDefault:true,sortOrder:0},
+        {id:'pack',productId:'sku-07156',name:'Lốc 4 hộp',multiplier:4,price:40300,oldPrice:null,imagePath:'uploads/products/sku-07156/packshot.webp',isDefault:false,sortOrder:1},
+      ],inventory:{quantity:100}};
+    const linked={...product,id:'long-seller-ponnie',name:'Xúc xích heo Ponnie vị nguyên bản gói đặc biệt',price:123456,oldPrice:150000,
+      partnerStoreId:store.id,partnerStore:{...store,name:longSeller,selfFulfilled:true}};
+    await page.route('**/uploads/products/sku-07156/**',route=>{
+      const file=new URL(route.request().url()).pathname.endsWith('/box.webp')?'box.webp':'packshot.webp';
+      return route.fulfill({path:fileURLToPath(new URL('../../../api/uploads/products/sku-07156/'+file,import.meta.url))});
+    });
+    await page.route('**/api/products',route=>route.fulfill({json:[product,milk,linked]}));
+    await page.route('**/api/commerce/cart',route=>route.fulfill({json:[
+      {productId:product.id,quantity:1,unitPrice:product.price,unitName:product.unit,availableUnitStock:20,product},
+      {productId:milk.id,unitId:'box',quantity:2,unitPrice:10500,unitName:'Hộp 180ml',unitMultiplier:1,availableUnitStock:100,product:milk},
+      {productId:milk.id,unitId:'pack',quantity:1,unitPrice:40300,unitName:'Lốc 4 hộp',unitMultiplier:4,availableUnitStock:25,product:milk},
+    ]}));
+    await page.goto('/products?ui=v1');
+    const cards=page.locator('#catalog-results .commerce-product-card');
+    await expect(cards).toHaveCount(3);
+    const seller=cards.filter({has:page.locator('[title="'+longSeller+'"]')});
+    const chip=seller.locator('.v1-seller-chip');
+    await expect(chip).toHaveAttribute('title',longSeller);
+    await expect(chip).toContainText(longSeller);
+    const frame=await inside(page,seller), label=await inside(page,chip);
+    expect(label.width).toBeLessThanOrEqual(frame.width);
+    expect(label.height).toBeLessThanOrEqual(24);
+    await expect(seller.locator('.price-now')).toHaveText('123.456đ');
+    await expect(seller.locator('.price-was')).toHaveText('150.000đ');
+    const multi=cards.filter({has:page.getByRole('button',{name:/Chọn quy cách cho TH true MILK/})});
+    const add=multi.getByRole('button',{name:/Chọn quy cách cho TH true MILK/});
+    await expect(add).toHaveAccessibleName(/3 trong giỏ/);
+    await expect(add.locator('.cart-unit-badge-count')).toHaveText('3');
+    await expect(multi.locator('.card-qty-stepper')).toHaveCount(0);
+    const box=await inside(page,add);
+    expect(box.width).toBeCloseTo(44,0);expect(box.height).toBeCloseTo(44,0);
+    if(width<768){
+      const dopCards=cards.locator('.v1-seller-chip[title="DOP Mart"]');
+      for(const brand of await dopCards.all()){
+        const visible=await brand.evaluate(el=>{
+          const short=el.querySelector('.v1-seller-short-name')! as HTMLElement;
+          const full=el.querySelector('.v1-seller-full-name')! as HTMLElement;
+          const name=getComputedStyle(short).display==='none'?full:short;
+          return {text:name.textContent,clipped:name.scrollWidth>name.clientWidth+1,chipWidth:el.clientWidth,nameWidth:name.clientWidth,textWidth:name.scrollWidth};
+        });
+        expect(visible.clipped,JSON.stringify(visible)).toBe(false);
+        expect(['DOP','DOP Mart']).toContain(visible.text);
+      }
+    }
+    if(process.env.HEADER_F_SHOTS)await page.screenshot({path:testInfo.outputPath('catalog-states.png'),animations:'disabled'});
+    await add.click();
+    const picker=page.getByRole('dialog',{name:/Chọn quy cách/});
+    await expect(picker).toBeVisible();
+    await expect(picker.getByRole('button',{name:/Hộp 180ml/})).toContainText('Đang có 2');
+    await expect(picker.getByRole('button',{name:/Lốc 4 hộp/})).toContainText('Đang có 1');
+    await expect(picker.getByRole('button',{name:/Lốc 4 hộp/}).locator('img')).toHaveAttribute('src',/packshot\.webp/);
+    await expect(picker.locator('.card-unit-art img[data-loaded]')).toHaveCount(2);
+    if(process.env.HEADER_F_SHOTS)await page.screenshot({path:testInfo.outputPath('catalog-unit-picker.png'),animations:'disabled'});
+    await page.keyboard.press('Escape');
+    await expect(picker).toHaveCount(0);await expect(add).toBeFocused();
+  });
+}
+
 for (const width of [320,390,430]) {
-  test('V1 mobile product shelf keeps price and add on one rail and quantity controls inside the card '+width, async ({page}) => {
+  test('V1 mobile product shelf keeps price above a stable full-width quantity row '+width, async ({page}) => {
     await page.setViewportSize({width,height:844});
     await fixture(page);
     const other = {...product,id:'qa-second-product',name:'Món thứ hai',oldPrice:undefined,price:15000};
@@ -282,31 +400,33 @@ for (const width of [320,390,430]) {
     const rows=await cards.evaluateAll(elements=>elements.map(el=>getComputedStyle(el).gridTemplateAreas));
     expect(rows).toEqual(['"visual" "copy" "bottom"','"visual" "copy" "bottom"']);
     const [a,b]=await Promise.all([cards.nth(0).boundingBox(),cards.nth(1).boundingBox()]);
-    // On narrow cards the quantity control must wrap when the two 44px targets
-    // and the full price cannot fit. Both cards in the actual grid row stay aligned.
     const rail=cards.filter({has:page.locator('.card-qty-stepper')}).locator('.product-bottom');
     const [railBox,amount,qty]=await Promise.all([rail.boundingBox(),rail.locator('.price-col').boundingBox(),rail.locator('.card-qty-stepper').boundingBox()]);
-    if(width===320){
-      expect(amount!.width+qty!.width).toBeGreaterThan(railBox!.width);
-      expect(qty!.y).toBeGreaterThanOrEqual(amount!.y+amount!.height);
-      const extra=qty!.y-amount!.y;
-      expect(extra-amount!.height).toBeLessThanOrEqual(4);
-    }
+    expect(qty!.y).toBeGreaterThanOrEqual(amount!.y+amount!.height);
+    expect(qty!.y-amount!.y-amount!.height).toBeLessThanOrEqual(5);
+    expect(qty!.width).toBeCloseTo(railBox!.width,0);
     expect(Math.abs(a!.height-b!.height)).toBeLessThanOrEqual(2);
     expect(Math.abs(a!.y+a!.height-b!.y-b!.height)).toBeLessThanOrEqual(2);
     const addCard=cards.filter({has:page.locator('.cart-add-btn')});
     const price=(await addCard.locator('.price-col').boundingBox())!;
     const add=(await addCard.locator('.cart-add-btn').boundingBox())!;
-    expect(price.x+price.width).toBeLessThanOrEqual(add.x+1);
-    expect(price.y).toBeLessThan(add.y+add.height);
-    expect(price.y+price.height).toBeGreaterThan(add.y);
+    expect(Math.abs(price.y-amount!.y)).toBeLessThanOrEqual(1);
+    expect(Math.abs(add.y-qty!.y)).toBeLessThanOrEqual(1);
+    expect(price.y+price.height).toBeLessThanOrEqual(add.y);
+    const addRail=(await addCard.locator('.product-bottom').boundingBox())!;
+    expect(Math.abs(addRail.x+addRail.width-add.x-add.width)).toBeLessThanOrEqual(1);
+    const plus=(await rail.locator('.card-qty-btn--plus').boundingBox())!;
+    expect(Math.abs(qty!.x+qty!.width-plus.x-plus.width)).toBeLessThanOrEqual(1);
+    const minus=rail.locator('.card-qty-btn').first();
+    expect(await minus.evaluate(el=>getComputedStyle(el,'::before').boxShadow)).not.toBe('none');
     await expect(addCard.locator('.cart-add-btn svg')).toBeVisible();
     const cartDisk=await addCard.locator('.cart-add-btn').evaluate(el=>{
       const css=getComputedStyle(el);
       return el.getBoundingClientRect().width-parseFloat(css.paddingInlineStart)-parseFloat(css.paddingInlineEnd);
     });
     const stepperDisk=await cards.locator('.card-qty-btn--plus').evaluate(el=>parseFloat(getComputedStyle(el,'::before').width));
-    expect(Math.abs(cartDisk-stepperDisk)).toBeLessThanOrEqual(1);
+    expect(cartDisk).toBeCloseTo(44,0);
+    expect(stepperDisk).toBeCloseTo(44,0);
     for (const card of await cards.all()){
       const frame=await inside(page,card);
       const action=await inside(page,card.locator('.card-qty-stepper,.cart-add-btn'));

@@ -3,6 +3,15 @@ import { mockVisualApi, product } from './visualFixture';
 
 test.beforeEach(({ page }) => mockVisualApi(page));
 
+// The compact standard header and dock now use one F surface.
+async function expectStandardHeader(page: import('@playwright/test').Page){
+  const header=page.locator('.commerce-header');
+  const mobile=(page.viewportSize()?.width??1440)<768;
+  const color=mobile?await page.locator('.mobile-bnav').evaluate(el=>getComputedStyle(el).backgroundColor):'rgb(255, 255, 255)';
+  await expect(header).toHaveCSS('background-color',color);
+  await expect(header).toHaveCSS('backdrop-filter',mobile?'none':/blur/);
+}
+
 test('homepage has one category navigation and a campaign-colored masthead that becomes sticky on scroll', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
@@ -65,8 +74,7 @@ test('homepage has one category navigation and a campaign-colored masthead that 
   }
   await page.evaluate(() => window.scrollTo({ top: 500, behavior: 'instant' }));
   await expect(layout).toHaveAttribute('data-header-mode', 'standard');
-  await expect(header).toHaveCSS('background-color', 'rgb(255, 255, 255)');
-  await expect(header).toHaveCSS('backdrop-filter', /blur/);
+  await expectStandardHeader(page);
   await expect.poll(async () => Math.abs((await header.boundingBox())!.y)).toBeLessThanOrEqual(1);
   await expect(page.locator('.top-strip')).toHaveCount(0);
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
@@ -81,7 +89,7 @@ test('homepage has one category navigation and a campaign-colored masthead that 
   await expect(layout).not.toHaveAttribute('data-home-theme', /.+/);
   await expect(page.locator('.campaign-surface')).toHaveCount(0);
   await expect(layout).toHaveAttribute('data-header-mode', 'standard');
-  await expect(header).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expectStandardHeader(page);
 });
 
 test('catalog exposes one category control and one filter dialog at each width', async ({ page }) => {
@@ -207,7 +215,7 @@ for (const width of [320, 390, 1440]) {
     await expect(hero.locator('.campaign-description')).toHaveCSS('color','rgb(255, 255, 255)');
     await page.evaluate(()=>window.scrollTo({top:500,behavior:'instant'}));
     await expect(layout).toHaveAttribute('data-header-mode','standard');
-    await expect(header).toHaveCSS('background-color','rgb(255, 255, 255)');
+    await expectStandardHeader(page);
   });
 }
 
@@ -335,8 +343,7 @@ for (const width of [390, 1440]) {
     }
     await page.evaluate(()=>window.scrollTo({top:500,behavior:'instant'}));
     await expect(layout).toHaveAttribute('data-header-mode','standard');
-    await expect(header).toHaveCSS('background-color','rgb(255, 255, 255)');
-    await expect(header).toHaveCSS('backdrop-filter',/blur/);
+    await expectStandardHeader(page);
     await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
     await expect(layout).toHaveAttribute('data-header-mode','campaign');
     await expect(header).toHaveCSS('background-color','rgba(0, 0, 0, 0)');

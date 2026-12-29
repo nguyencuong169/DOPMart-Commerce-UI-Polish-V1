@@ -1456,14 +1456,6 @@ button.pdp25-bundle-item:hover {
     border-top: 1px solid color-mix(in srgb, var(--commerce-line) 65%, transparent);
     border-bottom: 1px solid color-mix(in srgb, var(--commerce-line) 65%, transparent);
   }
-  #pdp-view .pdp25-mobile-basket .purchase-quantity {
-    border-radius: 9999px;
-    border: 0;
-    padding: 0;
-  }
-  #pdp-view .pdp25-mobile-basket .purchase-quantity button {
-    border-radius: 9999px;
-  }
   #pdp-view .pdp25-subtotal {
     display: none;
   }

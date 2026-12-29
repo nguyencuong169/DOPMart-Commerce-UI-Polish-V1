@@ -1,5 +1,30 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Locator } from '@playwright/test';
 import {fileURLToPath} from 'node:url';
+
+// Compare visible disks as well as the hit areas; CSS class names alone do
+// not prove that the shared component renders at the same size.
+async function commonStepperGeometry(stepper:Locator){
+  await expect(stepper).toBeVisible();
+  const expectedDisk=44;
+  const actual=await stepper.evaluate(el=>({
+    height:el.getBoundingClientRect().height,
+    targets:Array.from(el.querySelectorAll('button')).map(b=>({
+      w:b.getBoundingClientRect().width,h:b.getBoundingClientRect().height,
+      disk:parseFloat(getComputedStyle(b,'::before').width),
+      color:getComputedStyle(b,'::before').backgroundColor,
+    })),
+    track:getComputedStyle(el,'::before').backgroundColor,
+  }));
+  expect(actual.height).toBeCloseTo(44,0);
+  expect(actual.targets).toHaveLength(2);
+  for(const target of actual.targets){
+    expect(target.w).toBeCloseTo(44,0);
+    expect(target.h).toBeCloseTo(44,0);
+    expect(target.disk).toBeCloseTo(expectedDisk,0);
+  }
+  expect(actual.targets[0].color).not.toBe(actual.targets[1].color);
+  return actual;
+}
 
 const products = ['Bánh gạo DOP', 'Khoai tây DOP', 'Red Bull Extra'].map((name, i) => ({
   id: 'product-' + i, name, price: 15000, oldPrice: null, category: 'snacks', badge: '',
@@ -147,10 +172,19 @@ for(const width of [320,390,1440])test(`V1 header quick add uses the current gro
   await input.click();
   const row=page.locator('.v1-search-result-row').filter({hasText:'Red Bull Extra'});
   await expect(row.locator('.v1-search-unit')).toHaveText('Lon');
-  await row.getByRole('button',{name:/\+ Thêm Red Bull Extra Lon vào giỏ nhóm/}).click();
+  const add=row.getByRole('button',{name:/\+ Thêm Red Bull Extra Lon vào giỏ nhóm/});
+  const addDisk=await add.evaluate(el=>{
+    const style=getComputedStyle(el),box=el.getBoundingClientRect();
+    return {w:box.width,h:box.height,disk:box.width-parseFloat(style.paddingInlineStart)-parseFloat(style.paddingInlineEnd)};
+  });
+  expect(addDisk.w).toBeCloseTo(44,0); expect(addDisk.h).toBeCloseTo(44,0);
+  await expect(add).toHaveCSS('background-clip','content-box');
+  await add.click();
   await expect.poll(()=>writes).toEqual([{id:'product-2',unitId:'can',quantity:1}]);
   expect(personalWrites).toEqual([]);
   await expect(row.locator('.card-qty-value')).toHaveText('1');
+  const geometry=await commonStepperGeometry(row.locator('.card-qty-stepper'));
+  expect(addDisk.disk).toBeCloseTo(geometry.targets[1].disk,0);
   await input.fill('red bull');
   await row.getByRole('button',{name:/Tăng số lượng/}).click();
   await expect.poll(()=>writes).toEqual([{id:'product-2',unitId:'can',quantity:1},{id:'product-2',unitId:'can',quantity:2}]);
@@ -525,6 +559,7 @@ for(const width of [320,390,430,768,1024,1440])test(`V1 group and personal cart 
     const area=(await group.boundingBox())!,action=(await btn.boundingBox())!;
     expect(action.width).toBeLessThan(area.width);expect(action.height).toBeGreaterThanOrEqual(44);
     for(const row of await group.locator('.gs-line').all()){
+      await commonStepperGeometry(row.locator('.purchase-quantity'));
       const frame=(await row.boundingBox())!, photo=(await row.locator('.gs-photo-tile').boundingBox())!;
       const qty=(await row.locator('.gs-qty').boundingBox())!;
       const trash=(await row.locator('.cart25-trash').boundingBox())!;
@@ -554,6 +589,7 @@ for(const width of [320,390,430,768,1024,1440])test(`V1 group and personal cart 
   await expect(page.getByRole('heading',{name:'Giỏ cá nhân',exact:true,level:2})).toBeVisible();
   await expect(page.locator('.cart25-group-return')).toBeVisible();
   for(const row of await page.locator('.cart25-row').all()){
+    await commonStepperGeometry(row.locator('.purchase-quantity'));
     const frame=(await row.boundingBox())!,photo=(await row.locator('.cart25-image').boundingBox())!;
     const qty=(await row.locator('.purchase-quantity').boundingBox())!,trash=(await row.locator('.cart25-trash').boundingBox())!;
     expect(photo.width).toBeGreaterThanOrEqual(width<768?70:64);

@@ -899,10 +899,6 @@
   .commerce-product-card .product-title:hover {
     color: var(--primary);
   }
-  .commerce-product-card .cart-add-btn:not(:disabled):not(.added):hover {
-    background: var(--primary);
-    color: var(--commerce-paper);
-  }
   #categories-bar.commerce-categories .cat-card:hover {
     transform: translateY(-2px);
   }
@@ -999,10 +995,6 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .commerce-product-card .cart-add-btn:not(:disabled):not(.added):hover {
-    background: var(--commerce-neutral);
-    border-color: var(--commerce-action);
-  }
   .commerce-product-card .wish-btn:hover {
     border-color: var(--commerce-action);
   }
@@ -1730,24 +1722,6 @@
   background: var(--commerce-action);
 }
 
-.commerce-product-card .cart-add-btn:not(:disabled):not(.added) {
-  background: var(--commerce-action);
-  color: var(--commerce-paper);
-  border-color: var(--commerce-action);
-}
-
-.commerce-product-card .cart-add-btn:not(:disabled):not(.added):hover {
-  background: var(--commerce-action-hover);
-  color: var(--commerce-paper);
-  border-color: var(--commerce-action-hover);
-}
-
-.commerce-product-card .cart-add-btn.added {
-  background: var(--commerce-success-bg);
-  color: var(--commerce-success);
-  border-color: color-mix(in srgb, var(--commerce-success) 26%, var(--commerce-paper));
-}
-
 .commerce-product-card .wish-btn:not(.active) {
   background: var(--commerce-paper);
   color: var(--commerce-muted);
@@ -1989,21 +1963,12 @@
 
 .commerce-product-card .cart-add-btn[aria-busy=true] {
   cursor: progress;
-  background: var(--commerce-action);
-  color: var(--commerce-paper);
-  border-color: var(--commerce-action);
 }
 
 .commerce-product-card .wish-btn[aria-busy=true] {
   color: var(--commerce-action);
   background: var(--commerce-paper);
   cursor: progress;
-}
-
-.commerce-product-card .cart-add-btn.added:disabled {
-  background: var(--commerce-success-bg);
-  color: var(--commerce-success);
-  border-color: color-mix(in srgb, var(--commerce-success) 26%, var(--commerce-paper));
 }
 
 .commerce-product-card .cart-add-btn svg {
@@ -2334,6 +2299,9 @@
   }
   .commerce-product-card:not(.commerce-combo-card,[data-partner-card]):has(.product-media img.product-img) .commerce-card-copy > .v1-seller-chip {
     grid-column: 1;
+    width:100%;
+    container-name:commerce-seller;
+    container-type:inline-size;
     padding: 0;
     border: 0;
     background: transparent;
@@ -2403,61 +2371,13 @@
     font-size: 12px;
     color: var(--commerce-muted);
   }
-  /* Match the stepper disks visually while keeping a 44px click area. */
   .commerce-product-card .cart-add-btn {
-    grid-area: auto;
-    align-self: center;
-    justify-self: end;
-    width: 44px;
-    height: 44px;
-    min-width: 44px;
-    min-height: 44px;
-    padding: calc((44px - var(--card-action-dot)) / 2);
-    gap: 0;
-    border-radius: 9999px;
-    background: var(--commerce-action);
-    color: var(--commerce-paper);
-    border: 0;
-    box-shadow: none;
+    grid-area:auto;
+    align-self:center;
+    justify-self:end;
   }
-  .commerce-product-card .cart-add-btn:not(:disabled):active {
-    background: var(--commerce-action-hover);
-    color: var(--commerce-paper);
-    border-color: var(--commerce-action-hover);
-  }
-  .commerce-product-card .cart-add-btn.added {
-    background: var(--commerce-success-bg);
-    color: var(--commerce-success);
-    border-color: color-mix(in srgb, var(--commerce-success) 26%, var(--commerce-paper));
-  }
-  .commerce-product-card .cart-add-btn .add-caption {
-    display: none;
-  }
-  .commerce-product-card .cart-add-btn .cart-add-cart-icon {
-    display: inline-block;
-    width: 19px;
-    height: 19px;
-  }
-  /* State backgrounds stay inside the same round visual footprint. */
-  .commerce-product-card .cart-add-btn:is(:not(:disabled):not(.added):hover,:not(:disabled),:disabled,.added) {
-    background-clip: content-box;
-  }
-  :is(.commerce-product-card,.v1-awning-popup) .card-qty-stepper {
-    grid-area: auto;
-    align-self: center;
-    justify-self: end;
-    height: 38px;
-    border-radius: 9999px;
-    background: var(--commerce-neutral);
-    border: 1px solid color-mix(in srgb, var(--commerce-line) 70%, transparent);
-  }
-  :is(.commerce-product-card,.v1-awning-popup) .card-qty-btn {
-    width: 28px;
-    height: 34px;
-    min-width: 28px;
-    min-height: 34px;
-    border-radius: 9999px;
-  }
+  .commerce-product-card .cart-add-btn .add-caption { display:none; }
+  .commerce-product-card .cart-add-btn .cart-add-cart-icon { display:inline-block; }
   #deals-view .commerce28-shelf-head,
   #storefront-view.commerce-home .commerce28-shelf-head {
     flex-wrap: nowrap;
@@ -2527,20 +2447,7 @@
   .commerce-product-card .cart-add-btn .add-caption {
     display: none;
   }
-  .commerce-product-card .cart-add-btn {
-    width: var(--commerce-touch);
-    height: var(--commerce-touch);
-    min-width: var(--commerce-touch);
-    min-height: var(--commerce-touch);
-    padding: 0;
-    gap: 0;
-    border-radius: 9999px;
-  }
-  .commerce-product-card .cart-add-btn .cart-add-cart-icon {
-    display: inline-block;
-    width: 18px;
-    height: 18px;
-  }
+  .commerce-product-card .cart-add-btn .cart-add-cart-icon { display:inline-block; }
   .commerce-product-card .price-now {
     font-size: 16px;
     font-weight: 800;
@@ -2598,53 +2505,6 @@
   }
 }
 
-:is(.commerce-product-card,.v1-awning-popup) .card-qty-stepper {
-  display: inline-flex;
-  align-items: center;
-  justify-self: end;
-  gap: 2px;
-  height: 40px;
-  padding: 2px;
-  border-radius: 9999px;
-  background: var(--commerce-neutral);
-  border: 1px solid var(--commerce-line);
-}
-
-:is(.commerce-product-card,.v1-awning-popup) .card-qty-btn {
-  width: 34px;
-  height: 34px;
-  min-width: 34px;
-  min-height: 34px;
-  padding: 0;
-  border-radius: 9999px;
-  border: 0;
-  background: var(--commerce-paper);
-  color: var(--commerce-ink);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-}
-
-:is(.commerce-product-card,.v1-awning-popup) .card-qty-btn--plus {
-  background: var(--commerce-action);
-  color: var(--commerce-paper);
-}
-:is(.commerce-product-card,.v1-awning-popup) .card-qty-btn--plus:not(:disabled):hover { background:var(--commerce-action-hover); color:var(--commerce-paper); }
-
-:is(.commerce-product-card,.v1-awning-popup) .card-qty-btn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-:is(.commerce-product-card,.v1-awning-popup) .card-qty-value {
-  min-width: 22px;
-  padding: 0 3px;
-  text-align: center;
-  font-size: 13px;
-  font-weight: 750;
-  color: var(--commerce-ink);
-}
 
 :is(#categories-bar, #deals-category-sec).commerce-categories .cat-card.shared-category-tile,
 #storefront-view.commerce-home #categories-bar .cat-card.shared-category-tile,
@@ -2738,54 +2598,8 @@
   background: var(--commerce-media-bg);
 }
 
-/* Compact price and quick-cart rail; quantity keeps separate 44px touch targets. */
-@media (max-width:767px) {
-  :is(.commerce-product-card,.v1-awning-popup) { --card-action-dot:clamp(34px,20cqi,38px); }
+@media(max-width:767px) {
   .commerce-product-card .product-top .badge.badge-sale { display:inline-flex; font-size:12px; line-height:1.2; padding:3px 6px; }
-  /* Scale the visible capsule with the card. The transparent 44px button
-     footprints keep minus/plus tappable even on the narrowest grid. */
-  :is(.commerce-product-card,.v1-awning-popup) .card-qty-stepper {
-    --card-stepper-dot:var(--card-action-dot);
-    --card-stepper-track:calc(var(--card-stepper-dot) + 4px);
-    min-height:44px;
-    height:44px;
-    padding:0;
-    gap:0;
-    border:0;
-    position:relative;
-    isolation:isolate;
-    justify-self:center;
-    width:fit-content;
-    background:transparent;
-  }
-  :is(.commerce-product-card,.v1-awning-popup) .card-qty-stepper::before {
-    content:"";
-    position:absolute;
-    inset-inline:calc((44px - var(--card-stepper-dot))/2 - 2px);
-    inset-block:calc((44px - var(--card-stepper-track))/2);
-    z-index:-1;
-    border:1px solid var(--commerce-line);
-    border-radius:9999px;
-    background:var(--commerce-neutral);
-    pointer-events:none;
-  }
-  :is(.commerce-product-card,.v1-awning-popup) .card-qty-btn {
-    min-width:44px; width:44px; min-height:44px; height:44px;
-    position:relative; isolation:isolate; background:transparent;
-  }
-  :is(.commerce-product-card,.v1-awning-popup) .card-qty-btn::before {
-    content:"";
-    position:absolute;
-    width:var(--card-stepper-dot);
-    height:var(--card-stepper-dot);
-    border-radius:50%;
-    background:var(--commerce-paper);
-    z-index:-1;
-  }
-  :is(.commerce-product-card,.v1-awning-popup) .card-qty-btn--plus::before { background:var(--commerce-action); }
-  :is(.commerce-product-card,.v1-awning-popup) .card-qty-btn--plus:not(:disabled):hover { background:transparent; }
-  :is(.commerce-product-card,.v1-awning-popup) .card-qty-btn--plus:not(:disabled):hover::before { background:var(--commerce-action-hover); }
-  :is(.commerce-product-card,.v1-awning-popup) .card-qty-value { min-width:16px; padding-inline:1px; }
 }
 .commerce-product-card:not(.commerce-combo-card) .product-media > img.product-img {
   position: relative;
@@ -2800,52 +2614,93 @@
   background: var(--commerce-media-bg);
 }
 
-/* Keep price and quantity on a single rail whenever their actual content
-   fits; wrap only when required, preserving the two 44px targets. */
+/* On phones, price is always directly below the seller/spec. Reserve the
+   same action row whether the exact unit is absent or already in the basket. */
 @media (max-width:767px) {
-  .commerce-product-card .product-bottom:has(.card-qty-stepper) {
-    display:flex;
-    flex-wrap:wrap;
-    align-items:center;
-    justify-content:space-between;
-    gap:3px 2px;
+  .commerce-product-card .product-bottom:has(> :is(.cart-add-btn,.card-qty-stepper)) {
+    display:grid;
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:auto auto;
+    align-items:start;
+    gap:4px;
     padding-inline:0;
   }
-  .commerce-product-card .product-bottom:has(.card-qty-stepper) .price-col {
-    flex:1 0 max-content;
+  .commerce-product-card .product-bottom:has(> :is(.cart-add-btn,.card-qty-stepper)) > .price-col {
+    grid-row:1;
+    flex-direction:row;
+    flex-wrap:wrap;
+    align-items:baseline;
+    align-self:start;
+    justify-content:flex-start;
+    gap:2px 6px;
+    min-block-size:18px;
     max-width:100%;
   }
-  .commerce-product-card .product-bottom:has(.card-qty-stepper) .card-qty-stepper {
-    flex:none;
-    margin-inline:auto;
-    width:fit-content;
+  .storefront-layout .commerce-product-card .product-bottom > .card-qty-stepper {
+    grid-row:2;
+    grid-template-columns:var(--v1-quantity-hit) minmax(0,1fr) var(--v1-quantity-hit);
+    justify-self:stretch;
+    width:100%;
+  }
+  .commerce-product-card .product-bottom > .cart-add-btn {
+    grid-row:2;
+    justify-self:end;
   }
 }
 @media (min-width:768px) {
-  @container commerce-card (max-width:170px) {
-    .commerce-product-card .product-bottom:has(.card-qty-stepper) {
+  /* Anchor the first price baseline in a stable buying rail. An available
+     price can sit next to its old price, or the old price can wrap below. */
+  .commerce-product-card .product-bottom:has(> :is(.cart-add-btn,.card-qty-stepper)) > .price-col {
+    flex-direction:row;
+    flex-wrap:wrap;
+    align-content:flex-start;
+    align-items:baseline;
+    align-self:stretch;
+    justify-content:flex-start;
+    min-block-size:44px;
+    padding-block:3px;
+    gap:1px 6px;
+  }
+  /* The narrow-card layout must not depend on cart state. Both states
+     reserve price and a dedicated action row before the first add. */
+  @container commerce-card (max-width:190px) {
+    .commerce-product-card .product-bottom:has(> :is(.cart-add-btn,.card-qty-stepper)) {
       grid-template-columns:minmax(0,1fr);
-      justify-items:start;
-      gap:6px;
+      grid-template-rows:auto auto;
+      align-items:start;
+      gap:4px;
     }
-    .commerce-product-card .product-bottom:has(.card-qty-stepper) .card-qty-stepper {
-      justify-self:stretch;
-      justify-content:space-between;
-      width:100%;
+    .commerce-product-card .product-bottom:has(> :is(.cart-add-btn,.card-qty-stepper)) > .price-col {
+      grid-row:1;
+      min-block-size:18px;
+      padding-block:0;
+    }
+    .storefront-layout .commerce-product-card .product-bottom > .card-qty-stepper {
+      grid-row:2;
+      justify-self:end;
+      width:fit-content;
+    }
+    .commerce-product-card .product-bottom > .cart-add-btn {
+      grid-row:2;
+      justify-self:end;
     }
   }
-}
-
-@media (min-width: 768px) {
+  /* Keep seller, title and unit together. Reserve a compact minimum on
+     the whole copy block; taller titles grow the grid row naturally. */
+  .commerce-product-card .commerce-card-copy {
+    align-content:start;
+    align-items:start;
+    min-block-size:68px;
+  }
   .commerce-product-card .commerce-card-copy > a.product-title {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    white-space: normal;
-    overflow: hidden;
-    overflow-wrap: break-word;
-    min-height: 2lh;
+    display:-webkit-box;
+    -webkit-box-orient:vertical;
+    -webkit-line-clamp:2;
+    line-clamp:2;
+    white-space:normal;
+    overflow:hidden;
+    overflow-wrap:anywhere;
+    min-height:0;
   }
   .commerce-product-card .commerce-card-copy > .product-title--search-variant {
     display:block;
@@ -2890,6 +2745,14 @@
 
 
 /* The reason is part of the standard disabled purchase action, including narrow cards. */
+/* Multi-unit cards open the actual unit chooser, not a misleading aggregate
+   stepper. Their count badge uses the same red/paper hierarchy as navigation. */
+.storefront-layout .commerce-product-card .cart-unit-badge-count {
+  background:var(--commerce-paper);
+  color:var(--commerce-action-hover);
+  border-color:var(--commerce-action);
+}
+
 .commerce-product-card .cart-add-btn:has(.card-action-state) {
   inline-size:fit-content;
   max-inline-size:100%;
@@ -2906,13 +2769,15 @@
   white-space:normal;
   text-align:center;
 }
-@container commerce-card (min-width:192px) {
-  .commerce-product-card .product-bottom:has(.card-action-state) {
-    grid-template-columns:minmax(0,1fr) minmax(0,116px);
-  }
-  .commerce-product-card .cart-add-btn:has(.card-action-state) {
-    inline-size:100%;
-    min-inline-size:44px;
+@media (min-width:768px) {
+  @container commerce-card (min-width:192px) {
+    .commerce-product-card .product-bottom:has(.card-action-state) {
+      grid-template-columns:minmax(0,1fr) minmax(0,116px);
+    }
+    .commerce-product-card .cart-add-btn:has(.card-action-state) {
+      inline-size:100%;
+      min-inline-size:44px;
+    }
   }
 }
 .commerce-product-card.card-preview-only .product-bottom {

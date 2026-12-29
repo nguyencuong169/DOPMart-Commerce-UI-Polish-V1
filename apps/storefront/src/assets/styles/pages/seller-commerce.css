@@ -32,11 +32,21 @@
   }
   .commerce-product-card:not(.commerce-combo-card,[data-partner-card]) .v1-seller-chip .v1-seller-short-name { display:block; }
 }
+@media(max-width:767px) {
+  /* Abbreviate DOP Mart only when the spec actually consumes the space;
+     never show the awkward truncated DOP… on a common retail card. */
+  @container commerce-seller (max-width:75px) {
+    .v1-seller-chip .v1-seller-full-name {
+      position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);
+    }
+    .v1-seller-chip .v1-seller-short-name {display:block;}
+  }
+}
 .commerce-card-copy > .v1-seller-chip {
   justify-self: start;
   font-size: 12px;
-  white-space: normal;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  overflow-wrap: normal;
   border-radius: var(--commerce-control-radius);
 }
 .v1-seller-byline {

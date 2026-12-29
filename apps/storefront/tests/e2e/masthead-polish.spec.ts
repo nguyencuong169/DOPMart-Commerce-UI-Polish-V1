@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { Product } from '../../src/types';
+import { fileURLToPath } from 'node:url';
 
 const products:Product[] = Array.from({length:25},(_,i)=>({
   id:'product-'+i, name:i===0?'Red Bull 250 ml':`Món ăn văn phòng ${i}`, price:15000, oldPrice:null,
@@ -255,3 +256,132 @@ test('V1 mobile keeps notifications in the masthead and both carts in the dock',
     expect(await noDocumentOverflow(page)).toBe(true);
   }
 });
+
+for(const width of [320,390,430]){
+  test(`V1 mobile F masthead matches dock and all header overlays at ${width}px`,async({page},testInfo)=>{
+    await page.setViewportSize({width,height:844});
+    await installFixture(page,true);
+    const pictured=[
+      {name:'Red Bull Extra 250 ml',price:12500,unit:'Lon 250ml',category:'drinks',imagePath:'uploads/products/sku-07617/packshot.webp'},
+      {name:'TH true MILK không đường',price:11500,unit:'Hộp 180ml',category:'drinks',imagePath:'uploads/products/sku-00058/box.webp'},
+      {name:'Lotte Xylitol chanh bạc hà',price:30600,unit:'Hũ 55.1g',category:'sweets',imagePath:'uploads/products/sku-00341/studio-product.webp'},
+    ];
+    const picturedProducts=pictured.map((pack,i)=>({...products[i]!,...pack,active:true}));
+    await page.route('**/api/products',r=>r.fulfill({json:picturedProducts}));
+    await page.route('**/api/categories',r=>r.fulfill({json:[{id:'drinks',name:'Đồ uống'},{id:'sweets',name:'Bánh kẹo'}]}));
+    for(const pack of pictured)await page.route('**/'+pack.imagePath+'*',r=>r.fulfill({path:fileURLToPath(new URL('../../../api/'+pack.imagePath,import.meta.url))}));
+    await page.route('**/api/commerce/notifications',r=>r.fulfill({json:{items:[
+      {id:'fixture-header-notice',kind:'order_shipping',title:'Đơn hàng đang giao',body:'DOP Mart đang giao đơn của bạn.',href:'/orders?order=qa-order',createdAt:'2026-12-28T08:00:00Z',readAt:null}
+    ],unreadCount:1}}));
+    await page.goto('/products?ui=v1');
+    const header=page.locator('.site-header'),dock=page.locator('.mobile-bnav');
+    const color=await dock.evaluate(el=>getComputedStyle(el).backgroundColor);
+    const paper=await dock.locator('.bnav-active-track > span').evaluate(el=>getComputedStyle(el).backgroundColor);
+    const logo=header.getByRole('link',{name:'DOP Mart — Trang chủ'});
+    await expect(header).toHaveCSS('background-color',color);
+    await expect(logo.locator('.brand-dop')).toHaveCSS('background-color','rgb(255, 197, 49)');
+    await expect(logo.locator('.brand-dop')).toHaveCSS('color','rgb(24, 24, 27)');
+    const menu=header.getByRole('button',{name:'Mở menu'});
+    const search=header.getByRole('button',{name:'Mở tìm kiếm sản phẩm'});
+    const bell=header.getByRole('button',{name:'Thông báo, 1 chưa đọc'});
+    for(const control of [menu,search,bell]){
+      await expect(control).toHaveCSS('color','rgb(255, 255, 255)');
+      const box=(await control.boundingBox())!;expect(box.width).toBeGreaterThanOrEqual(44);expect(box.height).toBeGreaterThanOrEqual(44);
+    }
+    await expect(bell.locator('.notification-count')).toHaveCSS('color',color);
+    const screenshot=async(name:string)=>{if(process.env.HEADER_F_SHOTS)await page.screenshot({path:testInfo.outputPath(name+'.png'),animations:'disabled'});};
+    await expect(page.locator('.product-card img[data-loaded]').first()).toBeVisible();
+    const unselected=page.locator('.commerce-product-card .cart-add-btn:not(:disabled)').first();
+    await expect(unselected).toHaveCSS('background-clip','content-box');
+    const addMetric=await unselected.evaluate(el=>({hit:el.getBoundingClientRect().width,disk:el.getBoundingClientRect().width-parseFloat(getComputedStyle(el).paddingInlineStart)-parseFloat(getComputedStyle(el).paddingInlineEnd)}));
+    const selected=page.locator('.commerce-product-card .card-qty-stepper .card-qty-btn--plus').first();
+    expect(addMetric.hit).toBeCloseTo(44,0);
+    expect(addMetric.disk).toBeCloseTo(44,0);
+    expect(addMetric.disk).toBeCloseTo(await selected.evaluate(el=>parseFloat(getComputedStyle(el,'::before').width)),0);
+    await screenshot('header-standard');
+    await menu.click();
+    const drawer=page.getByRole('dialog',{name:'Menu danh mục và tiện ích'});
+    await expect(drawer).toBeVisible();
+    const current=drawer.locator('.drawer-quick-btn[aria-current="page"]');
+    await expect(current).toHaveCSS('background-color',color);
+    await expect(current).toHaveCSS('color','rgb(255, 255, 255)');
+    await expect(drawer.getByRole('button',{name:'Đóng menu'})).toBeFocused();
+    await screenshot('header-drawer');
+    await page.keyboard.press('Escape');await expect(menu).toBeFocused();
+    await search.click();
+    const input=header.getByRole('searchbox',{name:'Tìm sản phẩm'});
+    await expect(input).toBeFocused();
+    await expect(header.getByRole('button',{name:'Đóng tìm kiếm'})).toHaveCSS('background-color',paper);
+    await expect(input).toHaveCSS('background-color','rgb(255, 255, 255)');
+    await expect(input).toHaveCSS('outline-color',color);
+    await input.fill('red bull');
+    const popup=header.locator('.v1-awning-popup');
+    await expect(popup).toBeVisible();
+    await expect(popup).toHaveCSS('background-color','rgb(255, 255, 255)');
+    await screenshot('header-search');
+    await page.keyboard.press('Escape');await expect(search).toBeFocused();
+    await bell.click();
+    const notice=page.getByRole('dialog',{name:'Thông báo',exact:true});
+    await expect(notice).toBeVisible();
+    await expect(notice.locator('.notification-tabs button[aria-pressed="true"]')).toHaveCSS('background-color',color);
+    await expect(notice.locator('.notification-tabs button[aria-pressed="true"]')).toHaveCSS('color','rgb(255, 255, 255)');
+    await notice.getByRole('button',{name:/Chưa đọc/}).click();
+    await expect(notice.getByRole('button',{name:/Chưa đọc/})).toHaveCSS('background-color',color);
+    await screenshot('header-notifications');
+    await page.keyboard.press('Escape');await expect(bell).toBeFocused();
+    await page.goto('/?ui=v1');
+    const layout=page.locator('.storefront-layout');
+    await expect(layout).toHaveAttribute('data-header-mode','campaign');
+    await expect(header).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+    await page.evaluate(()=>scrollTo({top:500,behavior:'instant'}));
+    await expect(layout).toHaveAttribute('data-header-mode','standard');
+    await expect(header).toHaveCSS('background-color',color);
+    await screenshot('header-sticky-home');
+    await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}));
+    await expect(layout).toHaveAttribute('data-header-mode','campaign');
+    await expect(header).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+    expect(await noDocumentOverflow(page)).toBe(true);
+  });
+}
+
+for (const width of [320, 390, 768, 1440]) {
+  test(`V1 DOP wordmark stays gold across campaign, standard header and navigation at ${width}px`, async ({ page }, testInfo) => {
+    await installFixture(page);
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/?ui=v1');
+    test.skip(await page.locator('html').getAttribute('data-storefront-design') !== 'v1', 'V1 wordmark only');
+    const header = page.locator('.site-header .brand-logo');
+    const gold = 'rgb(255, 197, 49)';
+    const ink = 'rgb(24, 24, 27)';
+    const check = async (logo: ReturnType<Page['locator']>, shot: string) => {
+      await expect(logo).toBeVisible();
+      await expect(logo.locator('.brand-dop')).toHaveCSS('background-color', gold);
+      await expect(logo.locator('.brand-dop')).toHaveCSS('color', ink);
+      await expect(logo.locator('.brand-mart')).toBeVisible();
+      if (process.env.DOP_LOGO_SHOTS) await logo.screenshot({ path: testInfo.outputPath(shot + '.png') });
+    };
+    for (const slide of [0, 1, 2]) {
+      await page.locator('.campaign-tab').nth(slide).click();
+      await expect(page.locator('.campaign-tab').nth(slide)).toHaveAttribute('aria-pressed', 'true');
+      await check(header, 'hero-' + slide);
+      await expect(header.locator('.brand-mart')).toHaveCSS('color', 'rgb(255, 255, 255)');
+    }
+    await page.evaluate(() => window.scrollTo(0, 1000));
+    await expect(page.locator('.storefront-layout')).toHaveAttribute('data-header-mode', 'standard');
+    await check(header, 'sticky');
+    await page.goto('/products?ui=v1');
+    await check(header, 'catalog');
+    if (width < 960) {
+      await page.getByRole('button', { name: 'Mở menu', exact: true }).click();
+      await check(page.locator('#mobile-drawer .brand-logo'), 'drawer');
+      await page.keyboard.press('Escape');
+    }
+    if (width >= 768) {
+      const footer = page.locator('footer#about-dop');
+      await footer.scrollIntoViewIfNeeded();
+      if (width < 960) await footer.locator('.v1-mobile-footer-toggle').click();
+      await check(footer.locator('.brand-logo:visible'), 'footer');
+    }
+    expect(await noDocumentOverflow(page)).toBe(true);
+  });
+}

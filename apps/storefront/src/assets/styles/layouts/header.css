@@ -106,14 +106,15 @@
 }
 
 .brand-dop {
-  background-color: var(--primary);
-  color: var(--bg-surface);
+  /* V1 wordmark is independent of the red commerce action colour. */
+  background-color: var(--accent);
+  color: var(--text-primary);
   font-size: var(--text-base);
   font-weight: 800;
   padding: var(--space-1) var(--space-2-5);
   border-radius: var(--radius-pill);
   letter-spacing: -0.02em;
-  box-shadow: 0 2px 8px color-mix(in srgb, var(--commerce-action) 35%, transparent);
+  box-shadow: none;
 }
 
 .brand-mart {
@@ -783,11 +784,6 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
   }
 }
 
-.storefront-layout .brand-logo .brand-dop {
-  background: var(--commerce-action) !important;
-  color: var(--commerce-paper) !important;
-}
-
 @media (max-width: 959px) {
   .mobile-drawer .drawer-section-label {
     margin: 4px 4px 2px;
@@ -1206,11 +1202,6 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
   }
 }
 
-.storefront-layout[data-header-mode="campaign"] .commerce-header .brand-dop {
-  background: var(--commerce-paper);
-  color: var(--campaign-masthead-ink);
-}
-
 .storefront-layout[data-header-mode="campaign"] .commerce-header .brand-mart,
 .storefront-layout[data-header-mode="campaign"] .commerce-header .brand-sparks,
 .storefront-layout[data-header-mode="campaign"] .commerce-header .commerce-clear,
@@ -1504,7 +1495,7 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
 .v1-shelf-grid {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
-.commerce-suggestions.v1-awning-popup button:not(.card-qty-btn) {
+.commerce-suggestions.v1-awning-popup button:not(.card-qty-btn,.v1-search-quick-add) {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1588,22 +1579,6 @@ html:has(.storefront-layout[data-drawer-open=true]) body {
   color: var(--commerce-action);
 }
 .commerce-suggestions .v1-search-all-bar { justify-content: center; }
-.commerce-suggestions.v1-awning-popup .v1-search-quick-add {
-  justify-content: center;
-  background: var(--commerce-action);
-  color: var(--commerce-paper);
-  padding: 0;
-  width:44px; height:44px; min-width:44px; border-radius:9999px;
-}
-.commerce-suggestions.v1-awning-popup .v1-search-quick-add:is(:hover, :active) {
-  background: var(--commerce-action-hover);
-  color: var(--commerce-paper);
-}
-.commerce-suggestions.v1-awning-popup .v1-search-quick-add:disabled {
-  background: var(--commerce-disabled-bg);
-  color: var(--commerce-disabled-ink);
-  cursor: not-allowed;
-}
 .site-header.commerce-header .commerce-suggestions.v1-awning-popup button:focus-visible {
   outline: 2px solid var(--commerce-focus);
   outline-offset: 1px;

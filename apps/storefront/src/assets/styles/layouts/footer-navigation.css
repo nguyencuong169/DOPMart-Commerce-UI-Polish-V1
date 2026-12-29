@@ -763,11 +763,6 @@
     width: 16px;
     height: 16px;
   }
-  #pdp-view .pdp25-actions.purchase-mobile-rail .pdp25-mobile-add {
-    width: 44px;
-    padding: 0;
-    border-radius: 9999px;
-  }
   .storefront-layout[data-keyboard-open="true"] .purchase-mobile-rail {
     position: static;
     inset: auto;

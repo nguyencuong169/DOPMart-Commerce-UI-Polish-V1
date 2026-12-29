@@ -339,33 +339,150 @@
   }
 }
 
-.storefront-content .purchase-quantity {
-  background: var(--commerce-neutral);
-  border: 1px solid var(--commerce-line);
-  border-radius: 9999px;
-  align-items:center;
+/* One V1 quantity control: retain the full 44px visible action and hit
+   area on desktop and mobile. Compact the count/layout, not the targets. */
+.storefront-layout {
+  --v1-quantity-hit: var(--commerce-touch);
+  --v1-quantity-dot: var(--v1-quantity-hit);
+  --v1-quantity-track: var(--v1-quantity-hit);
+  --v1-quantity-count: 22px;
 }
-.storefront-content .purchase-quantity button {
+.storefront-layout :is(.purchase-quantity,.card-qty-stepper) {
+  display:inline-grid;
+  grid-template-columns:var(--v1-quantity-hit) minmax(var(--v1-quantity-count),max-content) var(--v1-quantity-hit);
+  align-items:center;
+  width:fit-content;
+  min-width:0;
+  height:var(--v1-quantity-hit);
+  min-height:var(--v1-quantity-hit);
+  padding:0;
+  gap:0;
+  border:0;
+  border-radius:9999px;
+  background:transparent;
+  position:relative;
+  isolation:isolate;
+  overflow:visible;
+  font-variant-numeric:tabular-nums;
+}
+.storefront-layout :is(.purchase-quantity,.card-qty-stepper)::before {
+  content:"";
+  position:absolute;
+  inset-inline:max(0px,calc((var(--v1-quantity-hit) - var(--v1-quantity-dot))/2 - 2px));
+  inset-block:calc((var(--v1-quantity-hit) - var(--v1-quantity-track))/2);
+  z-index:-1;
+  border:1px solid color-mix(in srgb,var(--commerce-control-line) 85%,var(--commerce-paper));
+  border-radius:9999px;
+  background:var(--commerce-neutral);
+  pointer-events:none;
+}
+.storefront-layout :is(.purchase-quantity,.card-qty-stepper) button {
   display:grid;
   place-items:center;
+  width:var(--v1-quantity-hit);
+  min-width:var(--v1-quantity-hit);
+  height:var(--v1-quantity-hit);
+  min-height:var(--v1-quantity-hit);
+  padding:0;
+  border:0;
   border-radius:9999px;
   color:var(--commerce-ink);
+  background:transparent;
+  position:relative;
+  isolation:isolate;
+  cursor:pointer;
+  transition:transform 160ms ease, color 160ms ease;
+}
+.storefront-layout :is(.purchase-quantity,.card-qty-stepper) button:not(:disabled):active { transform:scale(.93); }
+.storefront-layout :is(.purchase-quantity,.card-qty-stepper) button::before {
+  content:"";
+  position:absolute;
+  width:var(--v1-quantity-dot);
+  height:var(--v1-quantity-dot);
+  border-radius:50%;
   background:var(--commerce-paper);
+  z-index:-1;
+  transition:background-color 160ms ease;
 }
-.storefront-content .purchase-quantity button:last-child {
+/* A visible circular outline separates the decrement from the paper/track
+   even when a card sits on a white surface; it does not reduce its hit size. */
+.storefront-layout :is(.purchase-quantity,.card-qty-stepper) button:first-child::before {
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--commerce-muted) 85%,var(--commerce-paper));
+}
+.storefront-layout :is(.purchase-quantity,.card-qty-stepper) button:last-child {
+  color:var(--commerce-paper);
+}
+.storefront-layout :is(.purchase-quantity,.card-qty-stepper) button:last-child::before {
   background:var(--commerce-action);
-  color:var(--commerce-paper);
 }
-.storefront-content .purchase-quantity button:hover:not(:disabled) {
+.storefront-layout :is(.purchase-quantity,.card-qty-stepper) button:first-child:not(:disabled):is(:hover,:active)::before {
+  background:var(--commerce-action-soft);
+}
+.storefront-layout :is(.purchase-quantity,.card-qty-stepper) button:last-child:not(:disabled):is(:hover,:active)::before {
   background:var(--commerce-action-hover);
+}
+.storefront-layout :is(.purchase-quantity,.card-qty-stepper) button:disabled { opacity:.45; cursor:not-allowed; }
+.storefront-layout :is(.purchase-quantity,.card-qty-stepper) button:focus-visible { outline-offset:-3px; }
+.storefront-layout :is(.purchase-quantity,.card-qty-stepper) output {
+  display:grid;
+  place-items:center;
+  min-width:var(--v1-quantity-count);
+  padding-inline:2px;
+  font-size:13px;
+  font-weight:750;
+  color:var(--commerce-ink);
+}
+
+.commerce-product-card .cart-add-btn:not(:has(.card-action-state)),
+.commerce-suggestions.v1-awning-popup button.v1-search-quick-add,
+#pdp-view .pdp25-actions.purchase-mobile-rail .pdp25-mobile-add {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  flex:none;
+  width:var(--v1-quantity-hit);
+  height:var(--v1-quantity-hit);
+  min-width:var(--v1-quantity-hit);
+  min-height:var(--v1-quantity-hit);
+  padding:calc((var(--v1-quantity-hit) - var(--v1-quantity-dot))/2);
+  gap:0;
+  border:0;
+  box-shadow:none;
+  border-radius:9999px;
+  background:var(--commerce-action);
+  background-clip:content-box;
   color:var(--commerce-paper);
 }
-.storefront-content .purchase-quantity button:disabled {opacity:.45;}
-@media(max-width:767px) {
-  .storefront-content .purchase-quantity {
-    border:0;
-    background:transparent;
-  }
+.commerce-product-card .cart-add-btn:not(:has(.card-action-state)):not(:disabled):not(.added):is(:hover,:active),
+.commerce-suggestions.v1-awning-popup button.v1-search-quick-add:not(:disabled):is(:hover,:active),
+#pdp-view .pdp25-actions.purchase-mobile-rail .pdp25-mobile-add:not(:disabled):is(:hover,:active) {
+  background:var(--commerce-action-hover);
+  background-clip:content-box;
+  color:var(--commerce-paper);
+}
+.commerce-product-card .cart-add-btn:not(:has(.card-action-state)):disabled,
+.commerce-suggestions.v1-awning-popup button.v1-search-quick-add:disabled,
+#pdp-view .pdp25-actions.purchase-mobile-rail .pdp25-mobile-add:disabled {
+  background:var(--commerce-neutral);
+  background-clip:content-box;
+  color:var(--commerce-muted);
+}
+.commerce-product-card .cart-add-btn:not(:has(.card-action-state))[aria-busy="true"] {
+  background:var(--commerce-action);
+  background-clip:content-box;
+  color:var(--commerce-paper);
+  cursor:progress;
+}
+.commerce-product-card .cart-add-btn:not(:has(.card-action-state)).added {
+  background:var(--commerce-success-bg);
+  background-clip:content-box;
+  color:var(--commerce-success);
+}
+.commerce-product-card .cart-add-btn:not(:has(.card-action-state)) svg,
+.commerce-suggestions.v1-awning-popup button.v1-search-quick-add svg,
+#pdp-view .pdp25-actions.purchase-mobile-rail .pdp25-mobile-add svg {
+  width:19px;
+  height:19px;
 }
 /* -------------------------------------------------------------------------
    7. CUSTOMER NAVIGATION SIDEBAR (CustomerNav)
