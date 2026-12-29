@@ -602,7 +602,7 @@ onMounted(() => {
   void refreshOrders();
   if (!products.length && !catalogLoading.value) void loadProducts();
   if (!v2) {
-    orderEventsStop = subscribeCustomerCommerce(kind => { if (kind !== 'customer-wallet') queueLiveRead(); });
+    orderEventsStop = subscribeCustomerCommerce(kind => { if (kind === 'customer-orders'||kind === 'customer-resync') queueLiveRead(); });
     window.addEventListener('offline', orderWentOffline);
     window.addEventListener('online', orderWentOnline);
   }

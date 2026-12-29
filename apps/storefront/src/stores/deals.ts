@@ -150,7 +150,7 @@ export function voucherWalletChanged(){
 }
 if(verifiesWallet&&typeof window!=='undefined'){
   if(__STOREFRONT_DESIGN__==='v1') customer.subscribeCustomerCommerce(kind => {
-    if(kind==='customer-orders' || !/\/(account|deals|cart|checkout|group-order|partner-stores)(?:\/|$)/.test(window.location.pathname)) return;
+    if((kind!=='customer-wallet'&&kind!=='customer-resync') || !/\/(account|deals|cart|checkout|group-order|partner-stores)(?:\/|$)/.test(window.location.pathname)) return;
     clearTimeout(commerceWalletTimer);
     commerceWalletTimer=setTimeout(refreshVoucherWallet,80);
   });

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Bell, Newspaper, Tag } from '@lucide/vue';
 import { onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
-import { connected, request } from '../../services/customer';
+import { connected, request, subscribeCustomerCommerce } from '../../services/customer';
 
 type Preferences = { news: boolean; promotions: boolean };
 type PreferenceChange = { key: keyof Preferences; enabled: boolean };
@@ -22,16 +22,21 @@ let mounted = false;
 let session = 0;
 let changes: BroadcastChannel | undefined;
 let refreshPending = false;
+let refreshTimer:ReturnType<typeof setTimeout>|undefined;
+let stopEvents:(()=>void)|undefined;
+const v1=__STOREFRONT_DESIGN__==='v1';
 
 // Re-read the current session's settings, never share account data between tabs.
 function refreshFromPeer() {
   if (!isActive(session)) return;
   refreshPending = true;
-  if (loading.value || saving.value) return;
-  refreshPending = false;
-  notice.value = '';
-  failedChange.value = null;
-  void load();
+  if (loading.value || saving.value || refreshTimer) return;
+  refreshTimer=setTimeout(()=>{
+    refreshTimer=undefined;
+    if(!isActive(session)||loading.value||saving.value)return;
+    refreshPending=false;
+    void load();
+  },80);
 }
 
 function isActive(owner: number) {
@@ -45,6 +50,15 @@ function validate(value: Preferences) {
   return value;
 }
 
+function acceptSnapshot(result: Preferences) {
+  preferences.value=result;
+  const failed=failedChange.value;
+  if(v1&&failed&&result[failed.key]===failed.enabled){
+    failedChange.value=null;
+    notice.value='Đã lưu tùy chọn.';
+  }
+}
+
 async function load() {
   if (!isActive(session) || loading.value || saving.value) return;
   const owner = session;
@@ -52,7 +66,7 @@ async function load() {
   failedLoad.value = false;
   try {
     const result = validate(await request<Preferences>(endpoint));
-    if (isActive(owner)) preferences.value = result;
+    if (isActive(owner)) acceptSnapshot(result);
   } catch {
     if (isActive(owner)) failedLoad.value = true;
   } finally {
@@ -63,13 +77,24 @@ async function load() {
   }
 }
 
-async function save(change: PreferenceChange) {
+async function save(change: PreferenceChange, retry = false) {
   if (!isActive(session) || !preferences.value || saving.value || loading.value) return;
   const owner = session;
   saving.value = true;
   failedChange.value = null;
   notice.value = '';
   try {
+    // An explicit retry starts with the latest server state. Never replay a
+    // possibly committed write just because the acknowledgement was lost.
+    if(v1&&retry){
+      const current=validate(await request<Preferences>(endpoint));
+      if(!isActive(owner))return;
+      preferences.value=current;
+      if(current[change.key]===change.enabled){
+        notice.value='Đã lưu tùy chọn.';
+        return;
+      }
+    }
     // Keep the last confirmed setting visible until the server confirms the new choice.
     const result = validate(await request<Preferences>(endpoint, 'PATCH', { [change.key]: change.enabled }));
     if (isActive(owner)) {
@@ -77,7 +102,21 @@ async function save(change: PreferenceChange) {
       notice.value = 'Đã lưu tùy chọn.';
       changes?.postMessage('saved');
     }
-  } catch {
+  } catch(error) {
+    if(!isActive(owner))return;
+    const status=(error as {status?:number})?.status;
+    if(v1&&(!status||status===408||status>=500)){
+      try {
+        const current=validate(await request<Preferences>(endpoint));
+        if(!isActive(owner))return;
+        preferences.value=current;
+        if(current[change.key]===change.enabled){
+          notice.value='Đã lưu tùy chọn.';
+          changes?.postMessage('saved');
+          return;
+        }
+      }catch{/* Keep the last confirmed values and require an explicit retry. */}
+    }
     if (isActive(owner)) failedChange.value = change;
   } finally {
     if (isActive(owner)) {
@@ -87,12 +126,15 @@ async function save(change: PreferenceChange) {
   }
 }
 
+function refreshVisible(){if(document.visibilityState==='visible')refreshFromPeer();}
+
 function toggle(key: keyof Preferences) {
   if (preferences.value) void save({ key, enabled: !preferences.value[key] });
 }
 
 watch(connected, signedIn => {
   ++session;
+  clearTimeout(refreshTimer);refreshTimer=undefined;
   refreshPending = false;
   preferences.value = null;
   loading.value = false;
@@ -105,7 +147,13 @@ watch(connected, signedIn => {
 
 onMounted(() => {
   mounted = true;
-  if (__STOREFRONT_DESIGN__ === 'v1' && typeof BroadcastChannel !== 'undefined') {
+  if(v1){
+    stopEvents=subscribeCustomerCommerce(kind=>{if(kind==='customer-preferences'||kind==='customer-resync')refreshFromPeer();});
+    window.addEventListener('online',refreshVisible);
+    window.addEventListener('focus',refreshVisible);
+    document.addEventListener('visibilitychange',refreshVisible);
+  }
+  if (v1 && typeof BroadcastChannel !== 'undefined') {
     changes = new BroadcastChannel('dop-notification-preferences');
     changes.onmessage = event => {
       if (event.data === 'saved') refreshFromPeer();
@@ -116,6 +164,13 @@ onMounted(() => {
 onBeforeUnmount(() => {
   changes?.close();
   changes = undefined;
+  stopEvents?.();
+  clearTimeout(refreshTimer);refreshTimer=undefined;
+  if(v1){
+    window.removeEventListener('online',refreshVisible);
+    window.removeEventListener('focus',refreshVisible);
+    document.removeEventListener('visibilitychange',refreshVisible);
+  }
   mounted = false;
   ++session;
 });
@@ -147,7 +202,7 @@ onBeforeUnmount(() => {
         :aria-label="choice.title"
         :aria-describedby="`${headingId}-${choice.key}`"
         :aria-checked="preferences[choice.key]"
-        :aria-disabled="saving || undefined"
+        :aria-disabled="(saving || loading) || undefined"
         @click="toggle(choice.key)"
       >
         <span class="preference-icon">
@@ -167,7 +222,7 @@ onBeforeUnmount(() => {
     <p v-if="saving || notice" class="preference-feedback" role="status">{{ saving ? 'Đang lưu…' : notice }}</p>
     <div v-if="failedChange" class="preference-feedback preference-feedback--error" role="status">
       <span>Chưa xác nhận được thay đổi.</span>
-      <button type="button" class="purchase-btn purchase-btn-outline" @click="save(failedChange)">Thử lưu lại</button>
+      <button type="button" class="purchase-btn purchase-btn-outline" @click="save(failedChange, true)">Thử lưu lại</button>
     </div>
   </section>
 </template>

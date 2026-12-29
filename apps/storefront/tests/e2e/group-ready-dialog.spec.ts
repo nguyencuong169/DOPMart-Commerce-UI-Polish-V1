@@ -4,7 +4,7 @@ import {resolve} from 'node:path';
 
 const product={id:'sku-07617',name:'Red Bull Extra',unit:'Lon 250ml',price:11200,imagePath:'uploads/products/sku-07617/can.webp',category:'drinks',active:true,inventory:{quantity:80},units:[]};
 async function roomFixture(page:Page,owner:boolean,last:boolean){
-  const state={status:'OPEN',ready:false,requests:0,revision:1,fail:false,otherReady:last,qty:2,mutationCalls:0,loseMutation:false,loseRead:false,loseReadOnMutation:false,left:false,removed:false,extensions:0};
+  const state={status:'OPEN',ready:false,requests:0,revision:1,fail:false,otherReady:last,qty:2,mutationCalls:0,loseMutation:false,loseRead:false,loseReadOnMutation:false,left:false,removed:false,extensions:0,removedBeforeWrite:false};
   const customerId=owner?'host':'member';
   const expiresAt=new Date(Date.now()+28*60000).toISOString();
   await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','fixture-ready'));
@@ -20,10 +20,15 @@ async function roomFixture(page:Page,owner:boolean,last:boolean){
     const path=new URL(route.request().url()).pathname;
     if(path.endsWith('/group-orders/invite/ready-fixture')){
       if(state.loseRead)return route.abort('failed');
+      if(state.removedBeforeWrite&&state.left){
+        const {members,items,total,itemCount,...preview}=snapshot();
+        return route.fulfill({json:preview});
+      }
       return route.fulfill({json:snapshot()});
     }
     if(path.includes('/group-orders/ready-room/items/') || /\/group-orders\/ready-room\/(cancel|leave|extend|members\/guest-member)$/.test(path)){
       state.mutationCalls++;state.revision++;
+      if(state.removedBeforeWrite){state.left=true;return route.fulfill({status:403,json:{message:'Join this group first'}});}
       if(path.includes('/items/'))state.qty=route.request().postDataJSON().quantity;
       else if(path.endsWith('/cancel'))state.status='CANCELLED';
       else if(path.endsWith('/leave'))state.left=true;
@@ -198,4 +203,18 @@ test('V1 concurrent member quantity conflict keeps authoritative quantity and al
   await expect(page.getByRole('alert').filter({hasText:'Chưa cập nhật số lượng'})).toHaveCount(0);
   expect(attempts).toBe(2);
   expect(state.mutationCalls).toBe(1);
+});
+
+
+test('V1 removed member sees invitation preview without losing their valid account',async({page})=>{
+ const state=await roomFixture(page,false,false);
+ await page.goto('/group-order/ready-fixture?ui=v1');
+ const plus=page.getByRole('button',{name:'Tăng số lượng red bull extra'});
+ await expect(plus).toBeEnabled();
+ state.removedBeforeWrite=true;
+ await plus.click();
+ await expect(page.getByText('Bạn không còn là thành viên của nhóm này.')).toBeVisible();
+ await expect(plus).toHaveCount(0);
+ await expect(page.getByRole('button',{name:'Tham gia nhóm'})).toBeVisible();
+ expect(await page.evaluate(()=>localStorage.getItem('dop_customer_access_token'))).toBe('fixture-ready');
 });

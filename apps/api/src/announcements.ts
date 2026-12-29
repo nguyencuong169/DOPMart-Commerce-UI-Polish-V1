@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { publishCustomerInbox } from './notification-events';
+import { publishCustomerInbox, publishCustomerCommerce } from './notification-events';
 import type { PrismaService } from './prisma.service';
 
 type Topic = 'news' | 'promotions';
@@ -55,7 +55,8 @@ export async function saveNotificationPreferences(db: PrismaService, customerId:
   const promotions = input.promotions as boolean | undefined;
   // Independent patches from two devices must not reset the other topic.
   // A native UPSERT covers simultaneous first-time opt-ins as well.
-  const [result] = await db.$queryRaw<{ news: boolean; promotions: boolean }[]>`
+  return db.$transaction(async tx=>{
+    const [result] = await tx.$queryRaw<{ news: boolean; promotions: boolean }[]>`
     INSERT INTO "CustomerNotificationPreference" ("customerId", "news", "promotions", "updatedAt")
     VALUES (${customerId}, COALESCE(${news ?? null}::boolean, false), COALESCE(${promotions ?? null}::boolean, false), CURRENT_TIMESTAMP)
     ON CONFLICT ("customerId") DO UPDATE SET
@@ -64,7 +65,9 @@ export async function saveNotificationPreferences(db: PrismaService, customerId:
       "updatedAt" = CURRENT_TIMESTAMP
     RETURNING "news", "promotions"
   `;
-  return result;
+    await publishCustomerCommerce(tx,customerId,"preferences");
+    return result;
+  });
 }
 
 export function listAnnouncementCampaigns(db: PrismaService) {

@@ -66,7 +66,7 @@ try {
   const capped=await req(groupPath+'/events',undefined,member);
   assert.equal(capped.status,429);
   await ok(groupPath+'/leave',{},member);
-  assert.equal((await req(groupPath,undefined,member)).status,401);
+  assert.equal((await req(groupPath,undefined,member)).status,403);
   for(const stream of opened) assert.equal((await stream.reader.read()).done,true,'Removed member must receive no further group signal');
   await ok('/api/commerce/group-orders/join',{inviteCode:room.inviteCode},member);
   await openGroupStream(member); // the prior five leases must have been released

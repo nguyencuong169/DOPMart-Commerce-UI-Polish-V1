@@ -39,7 +39,7 @@ const join = async (token, g) => ok(token, routes + '/join', 'POST', { inviteCod
 let g = await ok(owner, routes, 'POST', { durationMinutes: 30 });
 await join(member, g);
 await add(member, g.id, 1);
-assert.equal((await call(member, `${routes}/${g.id}/cancel`, 'POST')).status, 401, 'members cannot cancel');
+assert.equal((await call(member, `${routes}/${g.id}/cancel`, 'POST')).status, 403, 'members cannot cancel');
 assert.equal((await call(owner, `${routes}/${g.id}/leave`, 'POST')).status, 409, 'owner cannot leave');
 assert.deepEqual(await ok(member, `${routes}/${g.id}/leave`, 'POST'), { ok: true, left: true });
 assert.deepEqual(await ok(member, `${routes}/${g.id}/leave`, 'POST'), { ok: true, left: false }, 'leave is idempotent');
@@ -47,7 +47,7 @@ let view = await group(owner, g.id);
 assert.equal(view.status, 'OPEN');
 assert.equal(view.members.length, 1);
 assert.equal(view.itemCount ?? view.items?.length ?? 0, 0);
-assert.equal((await call(member, `${routes}/${g.id}/items/${product}`, 'PUT', { quantity: 1, unitId: pack })).status, 401, 'left member cannot edit');
+assert.equal((await call(member, `${routes}/${g.id}/items/${product}`, 'PUT', { quantity: 1, unitId: pack })).status, 403, 'left member cannot edit');
 
 // 2. An idle member no longer blocks the lock: leaving locks a group whose other members are ready.
 g = await ok(owner, routes, 'POST', { durationMinutes: 30 });
@@ -91,7 +91,7 @@ await ok(member, `${routes}/${g.id}/ready`, 'POST');
 await ok(owner, `${routes}/${g.id}/ready`, 'POST');
 const idleId = (await group(owner, g.id)).members.find(m => m.customer.name === 'Thành viên chưa chốt').id;
 const ownerId = (await group(owner, g.id)).members.find(m => m.isMe).id;
-assert.equal((await call(member, `${routes}/${g.id}/members/${idleId}`, 'DELETE')).status, 401, 'only the owner removes');
+assert.equal((await call(member, `${routes}/${g.id}/members/${idleId}`, 'DELETE')).status, 403, 'only the owner removes');
 assert.equal((await call(owner, `${routes}/${g.id}/members/${ownerId}`, 'DELETE')).status, 409, 'owner cannot remove self');
 view = await ok(owner, `${routes}/${g.id}/members/${idleId}`, 'DELETE');
 assert.equal(view.status, 'LOCKED');

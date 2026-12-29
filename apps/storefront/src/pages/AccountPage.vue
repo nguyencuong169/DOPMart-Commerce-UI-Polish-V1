@@ -661,7 +661,7 @@ function reopenVoucherWallet(){
 }
 onMounted(() => {
   window.addEventListener('dop:voucher-wallet-open',reopenVoucherWallet);
-  if(!v2) stopOrderEvents = customer.subscribeCustomerCommerce(kind => { if(kind !== 'customer-wallet') queueOverviewRefresh(); });
+  if(!v2) stopOrderEvents = customer.subscribeCustomerCommerce(kind => { if(kind === 'customer-orders'||kind === 'customer-resync') queueOverviewRefresh(); });
   syncProfile();
   void loadOrders();
   void loadAddresses();

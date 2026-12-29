@@ -94,3 +94,19 @@ test('V1 profile outage preserves guest basket and offers an explicit recovery e
  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('dop_remote_guest_cart')||'[]')[0]?.qty)).toBe(2);
  await expect(page.getByRole('link',{name:'Kiểm tra giỏ khách'})).toHaveAttribute('href',/checkout\?guest=1/);
 });
+
+
+test('V1 server expiry immediately unmounts an open protected view and requests login',async({page})=>{
+  await fixture(page);
+  await page.addInitScript(()=>{if(!sessionStorage.getItem('expiry-fixture')){sessionStorage.setItem('expiry-fixture','1');localStorage.setItem('dop_customer_access_token','fixture-auth-token');}});
+  let expired=false;
+  await page.route('**/api/commerce/notifications/events',route=>route.fulfill({
+    status:expired?401:503,json:{}
+  }));
+  await page.goto('/account?tab=profile&ui=v1');
+  await expect(page.locator('#account-prof-name')).toHaveValue(profile.name);
+  expired=true;
+  await expect(page).toHaveURL(url=>url.pathname==='/login'&&(url.searchParams.get('redirect')??'').startsWith('/account'),{timeout:12000});
+  await expect(page.locator('#account-prof-name')).toHaveCount(0);
+  expect(await page.evaluate(()=>localStorage.getItem('dop_customer_access_token'))).toBeNull();
+});

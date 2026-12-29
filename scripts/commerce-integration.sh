@@ -27,6 +27,11 @@ try {
 JS
 }
 stop_api() {
+  if [[ -n "${replica_pid:-}" ]]; then
+    kill "$replica_pid" 2>/dev/null || true
+    wait "$replica_pid" || true
+    unset replica_pid DOP_REALTIME_STREAM_API
+  fi
   if [[ -n "${pid:-}" ]]; then
     kill "$pid" 2>/dev/null || true
     wait "$pid" || true
@@ -43,6 +48,14 @@ run_integration() {
   pid=$!
   curl --retry 12 --retry-delay 1 --retry-connrefused -fsS "$DOP_PREPAID_API/categories" >/dev/null
   kill -0 "$pid"
+  if [[ "$suite" == customer-realtime ]]; then
+    # Verify LISTEN/NOTIFY with two independently running API processes.
+    PORT=3001 API_HOST=127.0.0.1 node dist/src/main.js > /dev/null &
+    replica_pid=$!
+    export DOP_REALTIME_STREAM_API=http://127.0.0.1:3001/api
+    curl --retry 12 --retry-delay 1 --retry-connrefused -fsS "$DOP_REALTIME_STREAM_API/categories" >/dev/null
+    kill -0 "$replica_pid"
+  fi
   log=$(mktemp)
   timeout 90 node "tests/$suite.integration.mjs" | tee "$log"
   if grep -Eq 'skipped [1-9]|# SKIP' "$log"; then exit 1; fi
@@ -106,3 +119,4 @@ run_integration customer-rebuy-summary
 run_integration cart-rebuy
 
 run_integration cart-claim
+run_integration customer-realtime

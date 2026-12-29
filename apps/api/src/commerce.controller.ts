@@ -16,9 +16,8 @@ import { advanceSellerOrder, refreshParentOrder } from './seller-fulfillment';
 import { combinedSellerStatus, buildSellerBuckets, sellerKeyOf, type SellerIdentity } from './seller-checkout-domain';
 import { effectivePromotionUsage, publicVoucherCard, voucherUsage, dailyVoucherConfigurationValid, dailyVoucherGroupsUsed, accountVoucherBlocked, ownVoucherUsage, voucherAvailability, type DailyVoucherPolicy } from './voucher-catalog';
 import { lineIdentity, resolveSaleUnit, type SellableProduct } from './sale-unit';
-import { merge, of, interval, filter, map, takeUntil, timer, concatMap, takeWhile, finalize } from "rxjs";
+import { merge, of, interval, map, takeUntil, timer, concatMap, takeWhile, finalize } from "rxjs";
 import { SseConnectionLimiter } from "./rate-limit";
-import { invalidateGroup, groupInvalidations } from "./group-order-events";
 import {
   Controller,
   Sse,
@@ -37,6 +36,7 @@ import {
   BadRequestException,
   ConflictException,
   UnauthorizedException,
+  ForbiddenException,
   NotFoundException,
   HttpException,
   HttpStatus,
@@ -48,7 +48,7 @@ import { notificationPreferences, saveNotificationPreferences } from "./announce
 import { orderItemImage } from "./order-item-image";
 import { Prisma } from "@prisma/client";
 import { AuthService, StaffGuard, RequireRoles } from "./auth";
-import { NotificationEvents, adminDashboardScopes, publishDashboardChanges } from "./notification-events";
+import { NotificationEvents, adminDashboardScopes, publishDashboardChanges, invalidateGroup, publishCustomerCommerce } from "./notification-events";
 import { digest, randomToken, hashPasswordAsync, verifyPasswordAsync, PasswordWorkBusy } from "./security";
 import {
   quote,
@@ -629,7 +629,8 @@ export class CommerceController {
         if(card.status!=='available')throw new ConflictException({code:"VOUCHER_UNAVAILABLE",message:"Mã ưu đãi không còn khả dụng."});
         if(await availableWalletCount(tx,customerId,now)>=30)
           throw new ConflictException({code:"VOUCHER_WALLET_LIMIT",message:"Kho mã đã đủ 30 voucher. Bỏ lưu một mã khả dụng để lưu mã mới."});
-        await tx.savedVoucher.createMany({data:{customerId,promotionCode},skipDuplicates:true});
+        const saved=await tx.savedVoucher.createMany({data:{customerId,promotionCode},skipDuplicates:true});
+        if(saved.count)await publishCustomerCommerce(tx,customerId,"wallet");
         return {ok:true};
       },{isolationLevel:"Serializable"});}
       catch(e){if((e as {code?:string})?.code!=='P2034')throw e;if(attempt===3)throw new ConflictException("Kho mã vừa thay đổi. Hãy thử lại.");}
@@ -643,7 +644,10 @@ export class CommerceController {
     const customerId = await this.customer(h);
     const promotionCode = raw.trim().toUpperCase();
     if (!promotionCode || promotionCode.length > 50) throw new BadRequestException("Invalid voucher");
-    await this.db.savedVoucher.deleteMany({ where: { customerId, promotionCode } });
+    await this.db.$transaction(async tx=>{
+      const removed=await tx.savedVoucher.deleteMany({ where: { customerId, promotionCode } });
+      if(removed.count)await publishCustomerCommerce(tx,customerId,"wallet");
+    });
     return { ok: true };
   }
   @Get("partner-voucher-catalog") async partnerVoucherCatalog(@Headers("authorization") h?: string) {
@@ -661,7 +665,8 @@ export class CommerceController {
         if(card.status!=='available')throw new ConflictException({code:"VOUCHER_UNAVAILABLE",message:"Voucher gian hàng không còn khả dụng."});
         if(await availableWalletCount(tx,customerId,now)>=30)
           throw new ConflictException({code:"VOUCHER_WALLET_LIMIT",message:"Kho đã đủ 30 voucher khả dụng. Bỏ lưu một mã để lưu mã mới."});
-        await tx.savedPartnerVoucher.createMany({data:{customerId,partnerVoucherId},skipDuplicates:true});
+        const saved=await tx.savedPartnerVoucher.createMany({data:{customerId,partnerVoucherId},skipDuplicates:true});
+        if(saved.count)await publishCustomerCommerce(tx,customerId,"wallet");
         return {ok:true};
       },{isolationLevel:"Serializable"});}
       catch(e){if((e as {code?:string})?.code!=='P2034')throw e;if(attempt===3)throw new ConflictException("Kho mã vừa thay đổi. Hãy thử lại.");}
@@ -670,7 +675,10 @@ export class CommerceController {
   }
   @Delete("saved-partner-vouchers/:id") async removeSavedPartnerVoucher(@Headers("authorization") h:string,@Param("id") raw:string){
     const customerId=await this.customer(h),partnerVoucherId=str(raw,200);
-    await this.db.savedPartnerVoucher.deleteMany({where:{customerId,partnerVoucherId}});
+    await this.db.$transaction(async tx=>{
+      const removed=await tx.savedPartnerVoucher.deleteMany({where:{customerId,partnerVoucherId}});
+      if(removed.count)await publishCustomerCommerce(tx,customerId,"wallet");
+    });
     return {ok:true};
   }
   @Post("quote") async preview(
@@ -767,9 +775,10 @@ export class CommerceController {
         const result=await this.db.$transaction(async tx=>{
           const result=await applyCartRebuy(tx,customerId,request);
           if(result.groupId&&!result.replayed)await this.planGroupOrder(tx,result.groupId);
+          else if(!result.replayed&&result.added)await publishCustomerCommerce(tx,customerId,"cart");
           return result;
         },{isolationLevel:'Serializable'});
-        if(result.groupId&&!result.replayed)invalidateGroup(result.groupId);
+        if(result.groupId&&!result.replayed)await invalidateGroup(this.db,result.groupId);
         return result;
       }catch(error){
         const code=(error as {code?:string})?.code;
@@ -781,7 +790,11 @@ export class CommerceController {
   @Post("cart/claim") async claimCart(@Headers("authorization") h:string,@Body() b:unknown){
     const customerId=await this.customer(h),claim=readCartClaim(b);
     for(let i=0;i<4;i++){
-      try{return await this.db.$transaction(tx=>applyCartClaim(tx,customerId,claim),{isolationLevel:'Serializable'});}
+      try{return await this.db.$transaction(async tx=>{
+        const result=await applyCartClaim(tx,customerId,claim);
+        if(result.added&&!result.replayed)await publishCustomerCommerce(tx,customerId,"cart");
+        return result;
+      },{isolationLevel:'Serializable'});}
       catch(error){
         const code=(error as {code?:string})?.code;
         if(code!=='P2034'&&code!=='P2002')throw error;
@@ -804,7 +817,8 @@ export class CommerceController {
         if(expected!==undefined&&expected!==(previous?.quantity??0))
           throw new ConflictException({code:'CART_CHANGED',message:'Giỏ hàng vừa thay đổi. Hãy kiểm tra số lượng mới.'});
         if (!quantity) {
-          await db.cartItem.deleteMany({ where: { customerId, productId, unitId } });
+          const removed=await db.cartItem.deleteMany({ where: { customerId, productId, unitId } });
+          if(removed.count)await publishCustomerCommerce(db,customerId,"cart");
           return { ok: true };
         }
         if (managedComboId(productId) !== null && (unitId || (b.unitId !== undefined && typeof b.unitId !== "string")))
@@ -838,8 +852,10 @@ export class CommerceController {
               throw new ConflictException({code:'INSUFFICIENT_STOCK',message:'Không đủ tồn kho hoặc vượt giới hạn 99 sản phẩm cùng quy cách.'});
             if(unitId!==saleUnit.id||aliases.some(row=>row.unitId!==unitId)){
               await db.cartItem.deleteMany({where:{customerId,productId,unitId:''}});
-              return db.cartItem.upsert({where:{customerId_productId_unitId:{customerId,productId,unitId:saleUnit.id}},
+              const row=await db.cartItem.upsert({where:{customerId_productId_unitId:{customerId,productId,unitId:saleUnit.id}},
                 create:{customerId,productId,unitId:saleUnit.id,quantity:merged},update:{quantity:merged}});
+              await publishCustomerCommerce(db,customerId,"cart");
+              return row;
             }
           }
           if (saleUnit && quantity > inCart) {
@@ -852,11 +868,13 @@ export class CommerceController {
               });
           }
         }
-        return db.cartItem.upsert({
+        const row=await db.cartItem.upsert({
           where: { customerId_productId_unitId: { customerId, productId, unitId } },
           create: { customerId, productId, unitId, quantity },
           update: { quantity },
         });
+        if(previous?.quantity!==quantity)await publishCustomerCommerce(db,customerId,"cart");
+        return row;
       },{isolationLevel:'Serializable'});
     } catch (error) {
       if((error as {code?:string})?.code==='P2034')throw new ConflictException({code:'CART_CHANGED',message:'Giỏ hàng vừa thay đổi. Hãy kiểm tra số lượng mới.'});
@@ -1082,11 +1100,11 @@ export class CommerceController {
       },
     });
     if (!group) {
-      if (await this.db.groupOrder.findUnique({where:{id},select:{id:true}})) throw new UnauthorizedException("Join this group first");
+      if (await this.db.groupOrder.findUnique({where:{id},select:{id:true}})) throw new ForbiddenException("Join this group first");
       throw new NotFoundException("Group order not found");
     }
     const isMember = group.members.some((m) => m.customerId === customerId);
-    if (!isMember) throw new UnauthorizedException("Join this group first");
+    if (!isMember) throw new ForbiddenException("Join this group first");
     const ordered=group.status==='ORDERED';
     const allocation=groupAllocationFor(group,ordered?(group.order??null):null);
     const items=ordered?compatibilityGroupItems(id,allocation.memberAllocations):await this.decorateGroupItems(group.items);
@@ -1238,7 +1256,7 @@ export class CommerceController {
       where: { id, status: "OPEN", expiresAt: { lte: new Date() } },
       data: { status: "EXPIRED", revision: { increment: 1 } },
     });
-    if(expired.count)invalidateGroup(id);
+    if(expired.count)await invalidateGroup(this.db,id);
   }
   // A fresh browser has no saved invite. Only return rooms this customer belongs to.
   @Get("group-orders/active")
@@ -1424,7 +1442,7 @@ export class CommerceController {
       await tx.groupOrder.update({where:{id:group.id},data:{revision:{increment:1}}});
       return group.id;
     });
-    invalidateGroup(id);
+    await invalidateGroup(this.db,id);
     return this.groupView(id,customerId);
   }
   private async groupMutation<T>(fn:(tx:Prisma.TransactionClient)=>Promise<T>):Promise<T>{
@@ -1439,7 +1457,7 @@ export class CommerceController {
       const group=await tx.groupOrder.findUnique({where:{id},include:{members:true}});
       if(!group)throw new NotFoundException();
       const member=group.members.find(m=>m.customerId===customerId);
-      if(!member)throw new UnauthorizedException();
+      if(!member)throw new ForbiddenException();
       if(member.readyAt)return;
       if(!groupIsOpen(group.status,group.expiresAt))throw new ConflictException("Group is closed");
       const allReady=group.members.every(m=>m.id===member.id||m.readyAt!==null);
@@ -1461,7 +1479,7 @@ export class CommerceController {
       await tx.groupOrderMember.update({where:{id:member.id},data:{readyAt:now}});
       await tx.groupOrder.update({where:{id},data:{revision:{increment:1},...(allReady?{status:"LOCKED",closedAt:now}:{})}});
     });
-    invalidateGroup(id);
+    await invalidateGroup(this.db,id);
     if(lockFailure)throw lockFailure;
     return this.groupView(id,customerId);
   }
@@ -1471,7 +1489,7 @@ export class CommerceController {
   async groupEvents(@Headers("authorization") h:string,@Param("id") id:string){
     const customerId=await this.customer(h);
     const member=await this.db.groupOrderMember.findUnique({where:{groupId_customerId:{groupId:id,customerId}}});
-    if(!member)throw new UnauthorizedException("Join this group first");
+    if(!member)throw new ForbiddenException("Join this group first");
     const ownerKey=`group:${customerId}`;
     if(!this.groupSseLimiter.acquire(ownerKey)){
       throw new HttpException("Quá nhiều kết nối nhóm đang mở.", HttpStatus.TOO_MANY_REQUESTS);
@@ -1479,7 +1497,7 @@ export class CommerceController {
     const hash=digest(h.slice(7));
     return merge(
       of("sync"),
-      groupInvalidations.pipe(filter(event=>event.groupId===id),map(()=>"sync")),
+      this.notificationEvents.groupChanges(id).pipe(map(()=>"sync")),
       interval(15000).pipe(map(()=>"heartbeat")),
     ).pipe(
       concatMap(async kind=>{
@@ -1527,7 +1545,7 @@ export class CommerceController {
             throw new ConflictException("Group is closed");
           const member = group.members.find((m) => m.customerId === customerId);
           if (!member)
-            throw new UnauthorizedException("Join this group first");
+            throw new ForbiddenException("Join this group first");
           if (
             !groupCanEditOwnItems(
               group.status,
@@ -1535,7 +1553,7 @@ export class CommerceController {
               Boolean(member),
             )
           )
-            throw new UnauthorizedException("Join this group first");
+            throw new ForbiddenException("Join this group first");
           if (member.readyAt) throw new ConflictException("Member already ready");
           await tx.groupOrder.update({where:{id},data:{revision:{increment:1}}});
           if(b?.unitId!==undefined&&typeof b.unitId!=="string")throw new BadRequestException("Invalid sale unit");
@@ -1583,7 +1601,7 @@ export class CommerceController {
         },
         { isolationLevel: "Serializable" },
       );
-      invalidateGroup(id);
+      await invalidateGroup(this.db,id);
       return result;
     } catch (e) {
       if ((e as { code?: string })?.code === "P2034")
@@ -1599,7 +1617,7 @@ export class CommerceController {
     const customerId=await this.customer(h);
     const group=await this.db.groupOrder.findUnique({where:{id}});
     if(!group)throw new NotFoundException();
-    if(group.ownerId!==customerId)throw new UnauthorizedException();
+    if(group.ownerId!==customerId)throw new ForbiddenException();
     return this.readyGroupOrder(h,id);
   }
   @Post("group-orders/:id/cancel") async cancelGroupOrder(
@@ -1610,7 +1628,7 @@ export class CommerceController {
     await this.groupMutation(async tx=>{
       const group=await tx.groupOrder.findUnique({where:{id}});
       if(!group)throw new NotFoundException();
-      if(group.ownerId!==customerId)throw new UnauthorizedException();
+      if(group.ownerId!==customerId)throw new ForbiddenException();
       if(group.status==="CANCELLED")return;
       if(!groupCanCancel(group.status,true,activeGroupCheckouts.has(id)))
         throw new ConflictException(group.status==="ORDERED"?"Group already ordered":activeGroupCheckouts.has(id)?"Checkout already in progress":"Group cannot be cancelled");
@@ -1619,7 +1637,7 @@ export class CommerceController {
       await tx.groupOrderItem.deleteMany({where:{groupId:id}});
       await tx.groupOrder.update({where:{id},data:{status:"CANCELLED",closedAt:new Date(),revision:{increment:1}}});
     });
-    invalidateGroup(id);
+    await invalidateGroup(this.db,id);
     return this.groupView(id,customerId);
   }
   /** Removes one member and their group items, then re-evaluates the lock (shared by leave and remove). */
@@ -1643,7 +1661,7 @@ export class CommerceController {
     const removed=await this.groupMutation(async tx=>{
       const group=await tx.groupOrder.findUnique({where:{id},include:{members:true}});
       if(!group)throw new NotFoundException();
-      if(group.ownerId!==customerId)throw new UnauthorizedException();
+      if(group.ownerId!==customerId)throw new ForbiddenException();
       const member=group.members.find(m=>m.id===memberId);
       if(!member)return false;
       if(member.customerId===group.ownerId)throw new ConflictException("The owner cannot be removed; cancel the group instead");
@@ -1651,7 +1669,7 @@ export class CommerceController {
       await this.dropMember(tx,id,group.members,member.id);
       return true;
     });
-    if(removed)invalidateGroup(id);
+    if(removed)await invalidateGroup(this.db,id);
     return this.groupView(id,customerId);
   }
   @Post("group-orders/:id/leave") async leaveGroupOrder(
@@ -1669,7 +1687,7 @@ export class CommerceController {
       await this.dropMember(tx,id,group.members,member.id);
       return true;
     });
-    if(left)invalidateGroup(id);
+    if(left)await invalidateGroup(this.db,id);
     return {ok:true,left};
   }
   @Post("group-orders/:id/extend") async extendGroupOrder(
@@ -1680,11 +1698,11 @@ export class CommerceController {
     await this.groupMutation(async tx=>{
       const group=await tx.groupOrder.findUnique({where:{id}});
       if(!group)throw new NotFoundException();
-      if(group.ownerId!==customerId)throw new UnauthorizedException();
+      if(group.ownerId!==customerId)throw new ForbiddenException();
       if(!groupIsOpen(group.status,group.expiresAt))throw new ConflictException("Group cannot be extended");
       await tx.groupOrder.update({where:{id},data:{expiresAt:new Date(group.expiresAt.getTime()+minutes*60000),revision:{increment:1}}});
     });
-    invalidateGroup(id);
+    await invalidateGroup(this.db,id);
     return this.groupView(id,customerId);
   }
   // V1 opts in after a failed review/checkout. Recheck in a separate serializable
@@ -1708,7 +1726,7 @@ export class CommerceController {
           expiresAt:new Date(Math.max(current.expiresAt.getTime(),Date.now()+15*60000))}});
         return true;
       });
-      if(reopened)invalidateGroup(id);
+      if(reopened)await invalidateGroup(this.db,id);
       return reopened;
     }catch(e){if(e instanceof ConflictException)return false;throw e;}
   }
@@ -1726,7 +1744,7 @@ export class CommerceController {
     try{return await this.db.$transaction(async tx=>{
       const group=await tx.groupOrder.findUnique({where:{id},select:{ownerId:true,status:true,revision:true}});
       if(!group)throw new NotFoundException();
-      if(group.ownerId!==customerId)throw new UnauthorizedException();
+      if(group.ownerId!==customerId)throw new ForbiddenException();
       if(!groupCanCheckout(group.status,true))throw new ConflictException("Close the group before checkout");
       revision=group.revision;
       const plan=await this.planGroupOrder(tx,id);
@@ -1758,10 +1776,10 @@ export class CommerceController {
     if (b?.payment !== "cod") throw new BadRequestException("COD only");
     const before=await this.db.groupOrder.findUnique({where:{id},select:{ownerId:true,status:true}});
     if(!before)throw new NotFoundException();
-    if(before.ownerId!==customerId)throw new UnauthorizedException();
+    if(before.ownerId!==customerId)throw new ForbiddenException();
     if(activeGroupCheckouts.has(id))throw new ConflictException("Checkout already in progress");
     activeGroupCheckouts.add(id);
-    invalidateGroup(id);
+    await invalidateGroup(this.db,id);
     let revision:number|undefined;
     try {
       const result = await this.db.$transaction(
@@ -1770,7 +1788,7 @@ export class CommerceController {
             where: { id }, include: { members: groupHistoryMembers },
           });
           if (!group) throw new NotFoundException();
-          if (group.ownerId !== customerId) throw new UnauthorizedException();
+          if (group.ownerId !== customerId) throw new ForbiddenException();
           if (group.status === "ORDERED" && group.orderId) {
             const done = await tx.order.findUnique({
               where: { id: group.orderId },
@@ -1843,7 +1861,7 @@ export class CommerceController {
         },
         { isolationLevel: "Serializable" },
       );
-      invalidateGroup(id);
+      await invalidateGroup(this.db,id);
       return result;
     } catch (e) {
       const code = (e as { code?: string })?.code;
@@ -1854,7 +1872,7 @@ export class CommerceController {
             where: { id: group.orderId },
             include: customerCheckoutInclude,
           });
-          if (order) { invalidateGroup(id); return {...sanitizeCustomerOrder(order),groupOrder:{id:group.id,name:group.name,ownerId:group.ownerId,inviteCode:group.inviteCode,...groupAllocationFor(group,order)}}; }
+          if (order) { await invalidateGroup(this.db,id); return {...sanitizeCustomerOrder(order),groupOrder:{id:group.id,name:group.name,ownerId:group.ownerId,inviteCode:group.inviteCode,...groupAllocationFor(group,order)}}; }
         }
         if (code === "P2034")
           throw new ConflictException("Group changed; retry");
@@ -1864,7 +1882,7 @@ export class CommerceController {
       throw e;
     } finally {
       activeGroupCheckouts.delete(id);
-      invalidateGroup(id);
+      await invalidateGroup(this.db,id);
     }
   }
   @Get("orders/rebuy-summary") async rebuySummary(@Headers("authorization") h?: string,@Query("page") page?:unknown,@Query("limit") limit?:unknown) {
@@ -2319,7 +2337,7 @@ export class CommerceAdminController {
       if ((error as { code?: string })?.code === "P2034") throw orderChanged();
       throw error;
     });
-    if(result.groupId)invalidateGroup(result.groupId);
+    if(result.groupId)await invalidateGroup(this.db,result.groupId);
     return {ok:true};
   }
   @Get("promotions") @RequireRoles(...managers) async promotions() {

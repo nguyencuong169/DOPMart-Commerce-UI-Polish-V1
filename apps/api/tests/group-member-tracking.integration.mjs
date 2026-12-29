@@ -51,7 +51,7 @@ try{
  const q=await post(owner.token,base+'/'+room.id+'/quote',{});
  const body=checkoutInput(q);
  // Non-owner/non-member and failed review must not mutate personal carts, stock or order.
- assert.equal((await call(guest.token,base+'/'+room.id+'/checkout','POST',body)).status,401);
+ assert.equal((await call(guest.token,base+'/'+room.id+'/checkout','POST',body)).status,403);
  const beforeCart=rows(await ownCart(owner)),guestCart=rows(await ownCart(guest));
  const stockBefore=(await db.query('SELECT "productId",quantity,"reservedQuantity" FROM "Inventory" ORDER BY "productId"')).rows;
  assert.equal((await call(owner.token,base+'/'+room.id+'/checkout','POST',{...body,expectedTotal:q.total+1})).status,409);
@@ -82,7 +82,7 @@ try{
  const receipts=await ok(owner.token,'/commerce/orders');
  assert.deepEqual(receipts.find(r=>r.id===order.id).groupOrder.memberAllocations,snapshot);
  assert.equal((await ok(guest.token,'/commerce/orders')).some(r=>r.id===order.id),false);
- assert.equal((await call(outsider.token,base+'/'+room.id)).status,401);
+ assert.equal((await call(outsider.token,base+'/'+room.id)).status,403);
  const outsideInvite=await ok(outsider.token,base+'/invite/'+room.inviteCode);
  assert.equal(outsideInvite.memberAllocations,undefined);
  assert.equal(outsideInvite.items,undefined);

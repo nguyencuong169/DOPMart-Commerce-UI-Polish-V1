@@ -138,7 +138,7 @@ export async function notifyOrderPlaced(tx: Prisma.TransactionClient, order: Ord
     });
     await publishStaffInbox(tx);
   }
-  if(!isGuestCustomer(order.customerId))await publishCustomerCommerce(tx,order.customerId,"orders","wallet");
+  if(!isGuestCustomer(order.customerId))await publishCustomerCommerce(tx,order.customerId,"orders","wallet","cart");
   if(fulfillment.managed)await notifySellerOwners(tx,order.id);
   await notifyOrderCustomers(
     tx,order,group,"order_placed",

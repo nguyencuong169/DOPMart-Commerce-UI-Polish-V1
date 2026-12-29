@@ -20,6 +20,8 @@ export function matchesStoredSession() {
 }
 export const connected = ref(false);
 export const sessionReady = ref(false);
+// Changes only when the server actually rejects this browser’s current token.
+export const expiredSession = ref(0);
 /** Stable authenticated customer ID, never inferred from email or display name. */
 export const checkoutOwner = ref("");
 /** False while a kept session still lacks its profile; forms must not save blanks over it. */
@@ -78,6 +80,7 @@ function expireUnauthorizedSession(sentToken: string) {
   connected.value = false;
   clearCustomerSessionState();
   restorePromise = null;
+  if(v1Session) expiredSession.value++;
 }
 
 async function readProfile() {
@@ -307,7 +310,7 @@ function openCustomerEvents(onChange: () => void, onSignal?: (kind: string) => v
   }, onChange, onSignal);
 }
 
-type CustomerCommerceEvent = 'customer-orders' | 'customer-wallet' | 'customer-resync';
+type CustomerCommerceEvent = 'customer-orders' | 'customer-wallet' | 'customer-cart' | 'customer-preferences' | 'customer-resync';
 const inboxListeners = new Set<() => void>();
 const commerceListeners = new Set<(kind: CustomerCommerceEvent) => void>();
 let stopCustomerEvents: (() => void) | undefined;
@@ -320,7 +323,7 @@ function syncCustomerEvents() {
   stopCustomerEvents = openCustomerEvents(
     () => { for (const listener of [...inboxListeners]) listener(); },
     kind => {
-      if (kind === 'customer-orders' || kind === 'customer-wallet' || kind === 'customer-resync')
+      if (kind === 'customer-orders' || kind === 'customer-wallet' || kind === 'customer-cart' || kind === 'customer-preferences' || kind === 'customer-resync')
         for (const listener of [...commerceListeners]) listener(kind);
     },
   );

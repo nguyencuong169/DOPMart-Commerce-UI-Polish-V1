@@ -66,40 +66,52 @@ export function useGuestCartRefresh() {
     window.removeEventListener('focus', refreshGuestCart);
   });
 }
+// One coalesced read queue for all V1 pages, including the header cart count.
+// A signal during a mutation or an earlier snapshot is not lost.
+let queuedCartSession:number|undefined;
+let cartRefreshTimer:ReturnType<typeof setTimeout>|undefined;
+function drainCartRefresh() {
+  if(queuedCartSession===undefined||cartRefreshTimer||customer.busy.value||personalCartStatus.value==='loading')return;
+  if(!customer.connected.value||queuedCartSession!==personalCartSession()){queuedCartSession=undefined;return;}
+  cartRefreshTimer=setTimeout(()=>{
+    cartRefreshTimer=undefined;
+    if(customer.busy.value||personalCartStatus.value==='loading')return;
+    if(!customer.connected.value||queuedCartSession!==personalCartSession()){queuedCartSession=undefined;return;}
+    queuedCartSession=undefined;
+    void reloadRemoteCart().catch(()=>{});
+  },80);
+}
+function queueCartRefresh() {
+  if(!customer.connected.value)return;
+  queuedCartSession=personalCartSession();
+  drainCartRefresh();
+}
+if(!v2&&typeof window!=='undefined'){
+  customer.subscribeCustomerCommerce(kind=>{
+    if(kind==='customer-cart'||(kind==='customer-resync'&&(verifiedCart||personalCartStatus.value!=='loading')))queueCartRefresh();
+  });
+  watch([personalCartStatus,customer.busy],drainCartRefresh);
+}
 /** V1 rereads the authoritative basket when entering or resuming either purchase page. */
 export function usePersonalCartRefresh() {
-  if (v2) return;
-  // A read started before the tab resumed can still contain the old basket.
-  // Coalesce resume events without interrupting an in-flight cart mutation.
-  let pendingSession: number | undefined;
-  const refresh = () => {
-    if (document.visibilityState !== 'visible' || !customer.connected.value) return;
-    if (customer.busy.value || personalCartStatus.value === 'loading') {
-      pendingSession = personalCartSession();
-      return;
-    }
-    pendingSession = undefined;
-    void reloadRemoteCart().catch(() => {});
-  };
-  watch([personalCartStatus, customer.busy], ([status, busy]) => {
-    if (pendingSession === undefined || busy || status === 'loading') return;
-    const session = pendingSession;
-    pendingSession = undefined;
-    if (session === personalCartSession()) refresh();
+  if(v2)return;
+  const refresh=()=>{if(document.visibilityState==='visible')queueCartRefresh();};
+  // Initial bootstrap already owns its first read; don't silently retry a failed
+  // first load simply because the purchase page mounted.
+  if(personalCartStatus.value!=='loading'&&!customer.busy.value&&customer.connected.value)void reloadRemoteCart().catch(()=>{});
+  onMounted(()=>{
+    document.addEventListener('visibilitychange',refresh);
+    window.addEventListener('focus',refresh);
+    window.addEventListener('online',refresh);
   });
-  if (personalCartStatus.value !== 'loading' && !customer.busy.value) refresh();
-  onMounted(() => {
-    document.addEventListener('visibilitychange', refresh);
-    window.addEventListener('focus', refresh);
-    window.addEventListener('online', refresh);
-  });
-  onUnmounted(() => {
-    document.removeEventListener('visibilitychange', refresh);
-    window.removeEventListener('focus', refresh);
-    window.removeEventListener('online', refresh);
+  onUnmounted(()=>{
+    document.removeEventListener('visibilitychange',refresh);
+    window.removeEventListener('focus',refresh);
+    window.removeEventListener('online',refresh);
   });
 }
 function resetCartRead() {
+  clearTimeout(cartRefreshTimer);cartRefreshTimer=undefined;queuedCartSession=undefined;
   cartReadSequence++;
   cartSessionRevision++;
   verifiedCart = false;

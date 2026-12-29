@@ -58,7 +58,7 @@ try{
    try{
      assert.equal((await call(path+'/quote','POST',{},owner)).status,409);
      assert.equal((await read(g)).status,'LOCKED','old clients do not reopen');
-     assert.equal((await call(path+'/quote','POST',{reopenOnStockConflict:true},member)).status,401);
+     assert.equal((await call(path+'/quote','POST',{reopenOnStockConflict:true},member)).status,403);
      const result=await call(path+'/'+phase,'POST',{...body,reopenOnStockConflict:true},owner);
      assert.equal(result.status,409);assert.equal(result.data.code,'GROUP_STOCK_REOPENED');
      const reopened=await read(g);assert.equal(reopened.status,'OPEN');assert.ok(reopened.members.every(m=>m.readyAt===null));

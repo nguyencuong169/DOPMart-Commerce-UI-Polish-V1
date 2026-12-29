@@ -10,7 +10,8 @@ import MobileBnav from "../components/MobileBnav.vue"
 import Toast from "../components/Toast.vue"
 import { RouterView, useRoute } from "vue-router";
 import { computed, onMounted, onUnmounted, ref, watch, watchEffect, nextTick } from "vue";
-import { resolveRouteTitle } from "../router";
+import { resolveRouteTitle, customerOnlyRoute } from "../router";
+import { connected, expiredSession } from "../services/customer";
 import { activeHeroTheme } from "../stores/home";
 import { auth } from "../stores/auth";
 import { isGroupShoppingPage } from "../utils/groupLifecycle";
@@ -18,6 +19,7 @@ import { drawerOpen } from "../stores/mobileUi";
 import { mobileKeyboardVisible, searchDropdownSpace } from "../utils/mobileViewport";
 const route=useRoute();
 const stageDesign=__STOREFRONT_DESIGN__;
+const privateViewBlocked=computed(()=>stageDesign==='v1'&&!connected.value&&customerOnlyRoute(route.name));
 const routeAnnouncement=ref('');
 let routeAnnounceReady=false;
 watchEffect(()=>{
@@ -232,7 +234,7 @@ watch([isHome,activeHeroTheme],refreshSurface,{flush:'post'});
 <MobileDrawer />
 <div ref="content" class="storefront-content" :inert="drawerOpen">
   <GroupBrowseShortcut v-if="(showBrowseGroup && browseGroup) || showGroupMode" :room="browseGroup" />
-  <RouterView />
+  <RouterView v-if="!privateViewBlocked" :key="stageDesign==='v1'?expiredSession:0" />
 </div>
 <SiteFooter :inert="drawerOpen" />
 <MobileBnav :inert="drawerOpen" />

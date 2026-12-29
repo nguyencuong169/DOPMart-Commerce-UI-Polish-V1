@@ -11,14 +11,14 @@ const news = {
   href: null, createdAt: '2026-12-19T07:00:00Z', readAt: null as string | null,
 };
 
-async function fixture(page: Page, options: { signedIn?: boolean; fetchFailure?: boolean; saveFailure?: boolean } = {}) {
+async function fixture(page: Page, options: { signedIn?: boolean; fetchFailure?: boolean; saveFailure?: boolean; lostSave?: boolean } = {}) {
   const inbox = [promo, news].map(item => ({ ...item }));
   const preferences = new Map([
     ['fixture-a', { news: false, promotions: false }],
     ['fixture-b', { news: false, promotions: true }],
   ]);
   const updates: Array<{ token: string; change: Record<string, boolean> }> = [];
-  let loads = 0, fetchFailure = options.fetchFailure, saveFailure = options.saveFailure;
+  let loads = 0, fetchFailure = options.fetchFailure, saveFailure = options.saveFailure, lostSave=options.lostSave;
   if (options.signedIn !== false) await page.addInitScript(() => localStorage.setItem('dop_customer_access_token', 'fixture-a'));
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.context().route('**/api/**', async route => {
@@ -41,6 +41,7 @@ async function fixture(page: Page, options: { signedIn?: boolean; fetchFailure?:
           return route.fulfill({ status: 503, json: {} });
         }
         Object.assign(values, change);
+        if(lostSave){lostSave=false;return route.abort('failed');}
       } else return route.fulfill({ status: 405, json: {} });
       return route.fulfill({ json: values });
     }
@@ -217,4 +218,17 @@ test('V1 tabs refresh confirmed preferences in both directions without extra wri
   await expect(toggle(peer, 'Tin DOP Mart')).not.toBeChecked();
   await expect(toggle(peer, 'Khuyến mãi')).toBeChecked();
   expect(updates.map(update => update.change)).toEqual([{ news: true }, { promotions: true }, { news: false }]);
+});
+
+
+test('V1 recovers a committed preference with lost acknowledgement by reading, not replaying', async ({page})=>{
+  const {updates}=await fixture(page,{lostSave:true});
+  await page.goto(settingsPath+'&ui=v1');
+  const news=page.getByRole('switch',{name:'Tin DOP Mart'});
+  await expect(news).not.toBeChecked();
+  await news.click();
+  await expect(news).toBeChecked();
+  await expect(page.getByText('Đã lưu tùy chọn.')).toBeVisible();
+  await expect(page.getByText('Chưa xác nhận được thay đổi.')).toHaveCount(0);
+  expect(updates).toEqual([{token:'fixture-a',change:{news:true}}]);
 });

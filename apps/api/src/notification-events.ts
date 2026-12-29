@@ -9,8 +9,9 @@ const dashboardScopes = ['orders', 'stock', 'finance', 'prepaid'] as const;
 export type DashboardScope = typeof dashboardScopes[number];
 type InboxAudience = { type: 'customer' | 'staff'; id: string };
 type Audience = InboxAudience & { inbox?: boolean; dashboard?: readonly DashboardScope[] };
-type CommerceScope = 'orders' | 'wallet';
-type Invalidation = { type: 'commerce'; id: string; scope: CommerceScope } | InboxAudience | { type: 'staff-all' } | { type: 'resync' } | { type: 'dashboard'; scope: DashboardScope };
+const commerceScopes = ['orders', 'wallet', 'cart', 'preferences'] as const;
+type CommerceScope = typeof commerceScopes[number];
+type Invalidation = { type: 'group'; id: string } | { type: 'commerce'; id: string; scope: CommerceScope } | InboxAudience | { type: 'staff-all' } | { type: 'resync' } | { type: 'dashboard'; scope: DashboardScope };
 type Signal = 'customer-resync' | `customer-${CommerceScope}` | 'sync' | 'heartbeat' | 'dashboard-resync' | `dashboard-${DashboardScope}`;
 
 export function adminDashboardScopes(role: string): readonly DashboardScope[] {
@@ -51,6 +52,17 @@ export async function publishCustomerCommerce(tx: Prisma.TransactionClient, id: 
       FROM unnest(ARRAY[${Prisma.join([...new Set(scopes)])}]::text[]) AS scope
     ) AS notification
   `;
+}
+
+// Group mutations are already committed at these call sites. Publishing a
+// signal must not turn a successful write into an error if LISTEN is degraded.
+// Clients reconcile authoritative state on reconnect and the existing fallback.
+export async function invalidateGroup(db: Pick<Prisma.TransactionClient, '$queryRaw'>, id: string) {
+  try {
+    await db.$queryRaw`SELECT 1 FROM (SELECT pg_notify(${channel}, ${JSON.stringify({type:'group',id})})) AS notification`;
+  } catch {
+    new Logger(NotificationEvents.name).warn('Group invalidation unavailable; snapshot fallback remains available.');
+  }
 }
 
 export async function publishStaffInbox(tx: Prisma.TransactionClient, staffId?: string) {
@@ -103,8 +115,8 @@ export class NotificationEvents implements OnModuleInit, OnModuleDestroy {
         const event = JSON.parse(msg.payload) as Invalidation;
         if (event.type === 'staff-all' ||
           (event.type === 'dashboard' && dashboardScopes.includes(event.scope)) ||
-          (event.type === 'commerce' && typeof event.id === 'string' && event.id.length <= 200 && (event.scope === 'orders' || event.scope === 'wallet')) ||
-          ((event.type === 'customer' || event.type === 'staff') && typeof event.id === 'string' && event.id.length <= 200)) {
+          (event.type === 'commerce' && typeof event.id === 'string' && event.id.length <= 200 && commerceScopes.includes(event.scope)) ||
+          ((event.type === 'customer' || event.type === 'staff' || event.type === 'group') && typeof event.id === 'string' && event.id.length <= 200)) {
           this.events.next(event);
         }
       } catch {
@@ -123,6 +135,10 @@ export class NotificationEvents implements OnModuleInit, OnModuleDestroy {
     } catch {
       disconnected();
     }
+  }
+
+  groupChanges(id: string) {
+    return this.events.pipe(filter(event => event.type === 'resync' || (event.type === 'group' && event.id === id)), auditTime(30));
   }
 
   stream(audience: Audience, authorized: () => Promise<boolean>) {
@@ -147,7 +163,7 @@ export class NotificationEvents implements OnModuleInit, OnModuleDestroy {
       )] : []),
       ...(audience.type === 'customer' ? [
         this.events.pipe(filter(event => event.type === 'resync'), map((): Signal => 'customer-resync')),
-        ...(['orders', 'wallet'] as const).map(scope => this.events.pipe(
+        ...commerceScopes.map(scope => this.events.pipe(
           filter(event => event.type === 'commerce' && event.id === audience.id && event.scope === scope),
           auditTime(30), map((): Signal => `customer-${scope}`),
         )),

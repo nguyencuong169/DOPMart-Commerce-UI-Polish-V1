@@ -356,7 +356,13 @@ const synchronized=ref(false);
 function acceptSnapshot(next:Group,select=!group.value?.isMember){
   if(disposed||next.inviteCode!==code.value)return;
   if(!group.value||next.id!==group.value.id||(next.revision??0)>=(group.value.revision??0)){
+    const lostMembership=!groupStage&&group.value?.isMember&&!next.isMember;
     group.value=next;
+    if(lostMembership){
+      forgetGroup(next.inviteCode);
+      readyConfirm.value=false;exitConfirm.value=false;unresolvedMutation=null;
+      failure.value="Bạn không còn là thành viên của nhóm này.";
+    }
     if(next.isMember)rememberGroup(next,{select});
   }
 }
@@ -416,6 +422,7 @@ async function reconcileMutation(room:Group, session:number, matches:(current:Gr
     return false;
   }
   if(matches(group.value!))return true;
+  if(!groupStage&&room.isMember&&!group.value?.isMember){failure.value="Bạn không còn là thành viên của nhóm này.";return false;}
   failure.value=mismatch;
   return false;
 }
@@ -671,7 +678,7 @@ function measureReviewList() {
   const el = reviewListEl.value;
   reviewListScrollable.value = Boolean(el && el.scrollHeight > el.clientHeight + 1);
 }
-watch([reviewListEl, v1Review, () => group.value?.members.length, groupQuantity], () => {
+watch([reviewListEl, v1Review, () => group.value?.members?.length, groupQuantity], () => {
   reviewListObserver?.disconnect();
   if (v1Review.value && reviewListEl.value && typeof ResizeObserver !== 'undefined') {
     reviewListObserver = new ResizeObserver(measureReviewList);

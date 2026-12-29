@@ -132,7 +132,7 @@ test('V1 partner issuer wallet, shop discovery and targeted checkout recovery',a
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  await page.getByRole('button',{name:'Chọn mã '+code,exact:true}).click();
  await page.getByRole('button',{name:/^Thanh toán/}).click();
- await expect(page.getByText('Đã áp dụng '+code,{exact:true})).toBeVisible();
+ await expect(page.getByText('Đã áp dụng '+code+' · giảm 1.000đ',{exact:true})).toBeVisible();
  await expect(page.getByLabel('Voucher · Gian hàng A')).toBeVisible();
  const ratio=await page.locator('div.market-seller-voucher-slot').evaluate(el=>el.getBoundingClientRect().width/(el.parentElement?.getBoundingClientRect().width??1));
  expect(ratio).toBeGreaterThan(.85);
@@ -155,7 +155,7 @@ test('V1 partner issuer wallet, shop discovery and targeted checkout recovery',a
  await expect(page.getByRole('alert').filter({hasText:'Voucher của Gian hàng A đã hết hạn'})).toBeVisible();
  await expect(page.locator('#checkout-voucher')).toHaveValue(code);
  await page.getByRole('button',{name:'Bỏ mã gian hàng này'}).click();
- await expect(page.getByText('Đã áp dụng '+code,{exact:true})).toBeVisible();
+ await expect(page.getByText('Đã áp dụng '+code+' · giảm 1.000đ',{exact:true})).toBeVisible();
  expect(quotes.at(-1).code).toBe(code);expect(quotes.at(-1).sellerVoucherCodes).toBeUndefined();
  await page.goto('/account?tab=vouchers&partnerVoucher=voucher-0&ui=v1');
  await expect(page.locator('#partner-voucher-voucher-0')).toContainText('Đã hết hạn');

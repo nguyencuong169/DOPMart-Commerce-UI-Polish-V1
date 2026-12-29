@@ -1,8 +1,8 @@
 import { createRouter, createWebHistory, type RouteLocationNormalizedLoaded, type RouterScrollBehavior } from 'vue-router';
-import { nextTick, ref } from 'vue';
+import { nextTick, ref, watch } from 'vue';
 import {loadProducts, products} from '../stores/catalog';
 import {loadPartnerVouchers} from '../stores/deals';
-import {remote,connected,restoreSession} from '../services/customer';
+import {remote,connected,restoreSession,expiredSession} from '../services/customer';
 import {browseOrigin} from '../stores/shoppingJourney';
 import {captureBrowseOrigin,resumeBrowseScroll} from '../utils/shoppingJourney';
 import {groupCartEntryHash} from '../utils/groupLifecycle';
@@ -95,6 +95,11 @@ export const router = createRouter({ history: createWebHistory(routeBase),
   ]),
 ] });
 
+export function customerOnlyRoute(name: unknown) {
+  return ['account','orders','group-order','seller'].includes(String(name))
+    || (__STOREFRONT_DESIGN__ === 'v2' && name==='checkout')
+    || (!groupStage && name==='group-orders');
+}
 router.beforeEach(async to=>{
   if((__STOREFRONT_DESIGN__ !== 'v2' || import.meta.env.VITE_PREVIEW_PREPAID_V2 === '1') && to.name === 'storefront' && to.hash.startsWith('#nhan-the?')){
     const code = parsePrepaidGiftFragment(to.hash);
@@ -105,10 +110,16 @@ router.beforeEach(async to=>{
     return false;
   }
   if(remote)await restoreSession();
-  const customerOnly=['account','orders','group-order','seller'].includes(String(to.name))
-    || (__STOREFRONT_DESIGN__ === 'v2' && to.name==='checkout')
-    || (!groupStage && to.name==='group-orders');
-  return remote&&customerOnly&&!connected.value?{name:'login',query:{redirect:to.fullPath}}:true;
+  return remote&&customerOnlyRoute(to.name)&&!connected.value?{name:'login',query:{redirect:to.fullPath}}:true;
+});
+
+// The navigation guard alone does not run when an already-open page loses
+// its server session. The layout also unmounts private views immediately.
+if(!groupStage)watch(expiredSession,()=>{
+  if(connected.value)return;
+  const route=router.currentRoute.value;
+  if(customerOnlyRoute(route.name)||route.name==='checkout')
+    void router.replace({name:'login',query:{redirect:route.fullPath}});
 });
 
 // Display a lightweight progress line only when loading a route actually takes time.

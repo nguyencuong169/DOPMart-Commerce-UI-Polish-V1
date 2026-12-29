@@ -4,10 +4,9 @@ import { transition } from './commerce-domain';
 import { combinedSellerStatus } from './seller-checkout-domain';
 import { requireSellerCustomer } from './seller.controller';
 import { PrismaService } from './prisma.service';
-import { invalidateGroup } from './group-order-events';
 import { notifyFulfillmentCancelled, notifyFulfillmentShipping, notifyOrderStatus } from './notifications';
 import { isGuestCustomer } from './guest-checkout';
-import { publishCustomerCommerce, publishDashboardChanges } from './notification-events';
+import { publishCustomerCommerce, publishDashboardChanges, invalidateGroup } from './notification-events';
 
 const include = {
   items: { select: { id:true,productId:true,productNameAtSale:true,quantity:true,unitName:true,unitPrice:true,unitMultiplier:true } },
@@ -155,7 +154,7 @@ export class SellerFulfillmentController {
       const groupId=await refreshParentOrder(tx,part.orderId,event);
       return {groupId, status:body.status};
     },{isolationLevel:'Serializable'}).catch(sellerWriteConflict);
-    if(result.groupId)invalidateGroup(result.groupId);
+    if(result.groupId)await invalidateGroup(this.db,result.groupId);
     return {id,status:result.status};
   }
 }
