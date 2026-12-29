@@ -497,19 +497,6 @@
   font-weight: 600;
 }
 
-#login-view.commerce-login:not(.v2-login) .v1-login-card .commerce-auth-error {
-  margin: 0;
-  padding: 8px 12px;
-  border-radius: 8px;
-  background: var(--commerce-action-soft);
-  border: 1px solid color-mix(in srgb, var(--error) 24%, transparent);
-  color: var(--error);
-  font-family: var(--font-body);
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 1.4;
-}
-
 #login-view.commerce-login:not(.v2-login) .v1-login-actions {
   display: flex;
   flex-direction: column;
@@ -631,8 +618,8 @@
 @media (max-width: 767px) {
   #login-view.commerce-login:not(.v2-login) {
     --v1-auth-mobile-flex: 1 0 auto;
-    /* The mobile shell already reserves the dock footprint; keep equal form insets. */
-    --v1-auth-mobile-padding: var(--space-4) 0;
+    /* The mobile canopy joins the header; the shell reserves the dock footprint. */
+    --v1-auth-mobile-padding: 0 0 var(--space-4);
     --v1-auth-mobile-surface: var(--commerce-paper);
   }
 }
@@ -1171,7 +1158,7 @@
   border-radius: 10px;
   background: color-mix(in srgb, var(--error) 12%, var(--commerce-paper));
   border: 1px solid color-mix(in srgb, var(--error) 30%, transparent);
-  color: var(--error);
+  color: var(--v1-error-ink);
   font-family: var(--font-body);
   font-size: 13px;
   font-weight: 600;
@@ -1187,7 +1174,7 @@
   height: 16px;
   flex: none;
   font-size: 14px;
-  color: var(--error);
+  color: var(--v1-error-ink);
 }
 
 /* Submit button: refined height and text size */

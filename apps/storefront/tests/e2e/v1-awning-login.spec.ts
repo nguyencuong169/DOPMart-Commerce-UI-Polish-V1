@@ -180,7 +180,7 @@ test('V1 uses the original global header and dock; the compact footer stays dark
   }
 });
 
-test('V1 login and registration keep the same form and CTA geometry when switching modes',async({page})=>{
+test('V1 login and registration preserve width and desktop/tablet form and CTA geometry when switching modes',async({page})=>{
   await fixture(page);
   for(const width of [320,390,768,960,1440,1920]){
     await page.setViewportSize({width,height:900});
@@ -230,9 +230,9 @@ test('V1 login and registration keep the same form and CTA geometry when switchi
       const dock=(await page.locator('.mobile-bnav').boundingBox())!;
       const upper=first.facade.y-(header.y+header.height);
       const lower=dock.y-(first.facade.y+first.facade.height);
-      expect(upper).toBeGreaterThanOrEqual(12);
-      expect(upper).toBeLessThanOrEqual(20);
-      expect(Math.abs(upper-lower)).toBeLessThanOrEqual(2);
+      expect(Math.abs(upper)).toBeLessThanOrEqual(1);
+      expect(lower).toBeGreaterThanOrEqual(0);
+      expect(lower).toBeLessThanOrEqual(20);
     }
     await form.locator('.register-callout-box').getByRole('button',{name:'Đăng ký',exact:true}).click();
     await expect(form.getByRole('heading',{name:'Tạo tài khoản'})).toBeVisible();
@@ -366,10 +366,80 @@ test('V1 duplicate registration leaves credentials editable and never attempts i
     await expect(form.getByRole('button',{name:'Đang tạo tài khoản…',exact:true})).toBeDisabled();
     await expect(form).toHaveAttribute('aria-busy','true');
   } finally { releaseRegistration(); }
-  await expect(form.getByRole('alert')).toContainText('Không thể tạo tài khoản');
+  await expect(form.locator('#auth-contact-error')).toContainText('Email đã được đăng ký');
+  await expect(form.locator('#auth-contact')).toBeFocused();
+  await expect(form.locator('#auth-contact')).toHaveAttribute('aria-invalid','true');
   await expect(form.locator('#auth-contact')).toBeEditable();
   await expect(form.locator('#auth-contact')).toHaveValue('fixture@example.test');
   expect(registrations).toBe(1);
   expect(logins).toBe(0);
   expect(await page.evaluate(()=>localStorage.getItem('dop_customer_access_token'))).toBeNull();
+});
+
+
+test('V1 auth alert has readable contrast on the tinted error surface', async ({page}) => {
+  await fixture(page);
+  await page.route('**/api/customer/login', route => route.fulfill({status:401,json:{message:'invalid'}}));
+  await page.route('**/api/customer/register', route => route.fulfill({status:503,json:{message:'temporarily unavailable'}}));
+  for (const [path, action] of [['login','Đăng nhập'],['register','Tạo tài khoản']]) {
+    await page.goto('/'+path+'?ui=v1');
+    const form=page.locator('.v1-login-card');
+    if(path==='register') await form.locator('#auth-name').fill('Người dùng thử');
+    await form.locator('#auth-contact').fill('fixture@example.test');
+    await form.locator('#auth-pass').fill('long-password-123');
+    await form.getByRole('button',{name:action,exact:true}).click();
+    const alert=form.locator('.commerce-auth-error');
+    await expect(alert).toBeVisible();
+    const contrast=await alert.evaluate(el=>{
+      const css=getComputedStyle(el), canvas=document.createElement('canvas');
+      canvas.width=canvas.height=1;
+      const ctx=canvas.getContext('2d')!;
+      const rgb=(value:string)=>{
+        ctx.clearRect(0,0,1,1);ctx.fillStyle=value;ctx.fillRect(0,0,1,1);
+        return Array.from(ctx.getImageData(0,0,1,1).data).slice(0,3);
+      };
+      const lum=(c:number[])=>c.map(x=>x/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4)
+        .reduce((sum,x,i)=>sum+x*[.2126,.7152,.0722][i],0);
+      const fg=lum(rgb(css.color)),bg=lum(rgb(css.backgroundColor));
+      return (Math.max(fg,bg)+.05)/(Math.min(fg,bg)+.05);
+    });
+    expect(contrast,path+' error contrast').toBeGreaterThanOrEqual(4.5);
+  }
+});
+
+test('V1 mobile auth joins header with balanced form and reachable controls at real viewport heights', async ({page}) => {
+  await fixture(page);
+  for(const [width,height] of [[320,568],[375,667],[390,844],[430,932],[768,900],[959,900]]) {
+    await page.setViewportSize({width,height});
+    for(const [path,action] of [['login','Đăng nhập'],['register','Tạo tài khoản']]){
+      await page.goto('/'+path+'?ui=v1');
+      const form=page.locator('.v1-login-card');
+      await expect(form.getByRole('heading',{name:action})).toBeVisible();
+      await page.evaluate(()=>document.fonts.ready);
+      const geometry=await form.evaluate(el=>{
+        const stripe=el.querySelector('.v1-login-stripe')!.getBoundingClientRect();
+        const heading=el.querySelector('h1')!.getBoundingClientRect();
+        const header=document.querySelector('.commerce-header')!.getBoundingClientRect();
+        const fields=el.querySelector('.v1-login-fields')!.getBoundingClientRect();
+        const cta=el.querySelector('.commerce-auth-submit')!.getBoundingClientRect();
+        return {gap:heading.top-stripe.bottom,topGap:stripe.top-header.bottom,alignment:getComputedStyle(el).justifyContent,ctaGap:cta.top-fields.bottom,overflow:document.documentElement.scrollWidth>innerWidth};
+      });
+      expect(geometry.gap,width+' '+path+' awning-to-heading gap').toBeGreaterThanOrEqual(0);
+      if(width<768){
+        expect(Math.abs(geometry.topGap),width+' '+path+' canopy flush to header').toBeLessThanOrEqual(1);
+        expect(geometry.alignment).toBe('center');
+      }
+      expect(geometry.ctaGap).toBeGreaterThanOrEqual(15);
+      expect(geometry.ctaGap).toBeLessThanOrEqual(24);
+      expect(geometry.overflow).toBe(false);
+      await form.getByRole('button',{name:action,exact:true}).scrollIntoViewIfNeeded();
+      const visible=await form.evaluate(el=>{
+        const cta=el.querySelector('.commerce-auth-submit')!.getBoundingClientRect();
+        const dock=document.querySelector('.mobile-bnav')!;
+        const dockBox=dock.getBoundingClientRect();
+        return cta.top>=0 && cta.bottom<=(dockBox.height&&getComputedStyle(dock).position==='fixed'?dockBox.top:innerHeight)+1;
+      });
+      expect(visible,width+' '+path+' CTA reachable').toBe(true);
+    }
+  }
 });

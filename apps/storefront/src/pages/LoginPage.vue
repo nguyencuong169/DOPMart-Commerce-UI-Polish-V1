@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import BreadcrumbTrail from "../components/common/BreadcrumbTrail.vue";
+import { useFieldValidation } from "../composables/useFieldValidation";
+import { authFields, authFieldError, type AuthField } from "../utils/authValidation";
 import * as customer from "../services/customer";
 import {
   claimGuestCart,
@@ -53,13 +55,26 @@ const isReg = ref(route.name === "register" || route.query.mode === "register"),
   contact = ref(""),
   password = ref(""),
   failure = ref("");
-const fieldErrors = reactive({ name: "", contact: "", password: "" });
+const fieldValues = { name, contact, password };
+const fieldIds: Record<AuthField, string> = { name: "auth-name", contact: "auth-contact", password: "auth-pass" };
+const validation = useFieldValidation(
+  authFields,
+  field => authFieldError(field, fieldValues[field].value, isReg.value),
+  field => document.getElementById(fieldIds[field]),
+);
+const fieldErrors = validation.errors;
 // The existing customer API trims outer whitespace before checking password length.
 const passwordLength = computed(() => password.value.trim().length);
-function clearFieldErrors() {
-  fieldErrors.name = "";
-  fieldErrors.contact = "";
-  fieldErrors.password = "";
+const clearFieldErrors = validation.reset;
+function fieldChanged(field: AuthField) {
+  // Vue v-model updates in the input event; defer the validation read to that update.
+  void nextTick(() => validation.change(field));
+}
+function advanceField(event: KeyboardEvent, from: AuthField, to: AuthField) {
+  if (event.isComposing || event.keyCode === 229) return;
+  event.preventDefault();
+  if (validation.blur(from)) void validation.focus(to);
+  else void validation.focus(from);
 }
 watch(
   () => [route.name, route.query.mode],
@@ -148,40 +163,10 @@ async function submit(eventOrMode?: Event | AuthMode) {
     else failure.value = text;
   };
   setFailure("");
-  if (!stage) clearFieldErrors();
   const emailText = form.contact.trim();
   const minPass = register ? 12 : 6;
-  const effectiveLength = stage ? form.password.length : form.password.trim().length;
-  const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailText);
   if (!stage) {
-    if (register && !form.name.trim()) {
-      fieldErrors.name = "Vui lòng nhập họ và tên.";
-    }
-    if (!emailText) {
-      fieldErrors.contact = "Vui lòng nhập email.";
-    } else if (!emailValid) {
-      fieldErrors.contact = "Email chưa đúng định dạng.";
-    }
-    if (!effectiveLength) {
-      fieldErrors.password = "Vui lòng nhập mật khẩu.";
-    } else if (effectiveLength < minPass) {
-      fieldErrors.password = register
-        ? `Mật khẩu cần tối thiểu 12 ký tự (còn thiếu ${12 - effectiveLength}).`
-        : "Mật khẩu cần tối thiểu 6 ký tự.";
-    }
-    if (fieldErrors.name || fieldErrors.contact || fieldErrors.password) {
-      await nextTick();
-      document
-        .getElementById(
-          fieldErrors.name
-            ? "auth-name"
-            : fieldErrors.contact
-              ? "auth-contact"
-              : "auth-pass",
-        )
-        ?.focus();
-      return;
-    }
+    if (!(await validation.validateAll(register ? authFields : ['contact', 'password']))) return;
   } else if (
     !emailText ||
     form.password.length < minPass ||
@@ -196,11 +181,19 @@ async function submit(eventOrMode?: Event | AuthMode) {
   }
   if (customer.busy.value) return;
   customer.busy.value = true;
+  let registrationConfirmed = false;
+  let pendingFieldFocus: AuthField | undefined;
   try {
+    // V1 distinguishes a confirmed account creation from the subsequent
+    // sign-in. A lost sign-in response must never send the registration again.
+    if (!v2 && register) {
+      await customer.register(form.contact.trim(), form.password, form.name.trim());
+      registrationConfirmed = true;
+    }
     await customer.login(
       form.contact.trim(),
       form.password,
-      register ? form.name.trim() : undefined,
+      v2 && register ? form.name.trim() : undefined,
     );
     const loginSession = customer.sessionRevision();
     if (!v2) {
@@ -275,10 +268,23 @@ async function submit(eventOrMode?: Event | AuthMode) {
     finishLogin();
   } catch (error) {
     const status = (error as {status?: number})?.status;
+    if (!v2 && registrationConfirmed) {
+      const message = status === 429
+        ? "Đã tạo tài khoản. Vui lòng đăng nhập lại sau ít phút."
+        : "Đã tạo tài khoản. Chưa hoàn tất đăng nhập; vui lòng đăng nhập lại.";
+      if (route.name === "register" || (route.name === "login" && route.query.mode === "register")) {
+        await replaceAuthMode(false, message);
+      } else {
+        // Do not pull the customer back to auth if they left while waiting.
+        actions.showToast(message, "info");
+      }
+      return;
+    }
     if (!v2 && status === 429) {
       setFailure("Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.");
     } else if (!v2 && register && status === 409) {
-      setFailure("Không thể tạo tài khoản. Email đã được đăng ký. Hãy đăng nhập.");
+      validation.setServerError("contact", "Email đã được đăng ký. Hãy đăng nhập.");
+      pendingFieldFocus = "contact";
     } else if (!v2 && (!status || status >= 500)) {
       setFailure(register
         ? "Chưa xác nhận được tài khoản. Kiểm tra kết nối và thử đăng nhập nếu đã tạo."
@@ -289,29 +295,32 @@ async function submit(eventOrMode?: Event | AuthMode) {
           ? "Không thể tạo tài khoản. Kiểm tra email hoặc thử đăng nhập nếu đã có tài khoản."
           : "Email hoặc mật khẩu không chính xác. Vui lòng thử lại.",
       );
+      // A generic credential failure must not reveal whether an email exists.
+      if (!v2 && !register && status === 401) pendingFieldFocus = "password";
     }
   } finally {
     customer.busy.value = false;
+    if (pendingFieldFocus) await validation.focus(pendingFieldFocus);
   }
 }
-function changeMode(register = !isReg.value) {
-  if (register === isReg.value || customer.busy.value) return;
+async function replaceAuthMode(register: boolean, message = "") {
   isReg.value = register;
-  failure.value = "";
+  failure.value = message;
   clearFieldErrors();
   password.value = "";
   visible.value = false;
   const nextQuery = { ...route.query };
   delete nextQuery.mode;
-  void router
-    .replace({ name: register ? "register" : "login", query: nextQuery })
-    .then(() => nextTick())
-    .then(() => {
-      if (!v2)
-        document
-          .getElementById("v1-auth-heading")
-          ?.focus({ preventScroll: true });
-    });
+  await router.replace({ name: register ? "register" : "login", query: nextQuery });
+  await nextTick();
+  if (!v2)
+    document
+      .getElementById("v1-auth-heading")
+      ?.focus({ preventScroll: true });
+}
+function changeMode(register = !isReg.value) {
+  if (register === isReg.value || customer.busy.value) return;
+  void replaceAuthMode(register);
 }
 </script>
 <template>
@@ -659,7 +668,10 @@ function changeMode(register = !isReg.value) {
                         autocomplete="name"
                         maxlength="200"
                         required
-                        @input="fieldErrors.name = ''"
+                        enterkeyhint="next"
+                        @blur="validation.blur('name')"
+                        @input="fieldChanged('name')"
+                        @keydown.enter="advanceField($event, 'name', 'contact')"
                       />
                     </div>
                     <p
@@ -693,7 +705,13 @@ function changeMode(register = !isReg.value) {
                         :autocomplete="isReg ? 'email' : 'username'"
                         maxlength="254"
                         required
-                        @input="fieldErrors.contact = ''"
+                        inputmode="email"
+                        autocapitalize="none"
+                        spellcheck="false"
+                        enterkeyhint="next"
+                        @blur="validation.blur('contact')"
+                        @input="fieldChanged('contact')"
+                        @keydown.enter="advanceField($event, 'contact', 'password')"
                       />
                     </div>
                     <p
@@ -736,7 +754,9 @@ function changeMode(register = !isReg.value) {
                         required
                         :minlength="isReg ? 12 : 6"
                         maxlength="128"
-                        @input="fieldErrors.password = ''"
+                        enterkeyhint="go"
+                        @blur="validation.blur('password')"
+                        @input="fieldChanged('password')"
                       />
                       <button
                         type="button"
@@ -760,7 +780,7 @@ function changeMode(register = !isReg.value) {
                     >
                       {{ fieldErrors.password }}
                     </p>
-                    <div v-if="isReg" class="v1-pass-hint-row">
+                    <div v-if="isReg && !fieldErrors.password" class="v1-pass-hint-row">
                       <small
                         id="register-password-requirement"
                         class="purchase-note"

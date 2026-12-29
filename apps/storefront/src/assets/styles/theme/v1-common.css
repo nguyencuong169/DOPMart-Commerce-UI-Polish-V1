@@ -18,6 +18,8 @@
   --v1-gold: var(--accent);
   --v1-ink: var(--commerce-ink);
   --v1-muted: var(--commerce-muted);
+  /* Error text/icon on a light tinted surface; keep --error for field borders. */
+  --v1-error-ink: #b91c1c;
   --v1-radius-panel: 16px;
   --v1-radius-control: 11px;
   --v1-shadow-panel: 0 2px 10px color-mix(in srgb, var(--commerce-action-hover) 5%, transparent);

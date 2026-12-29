@@ -110,3 +110,78 @@ test('V1 server expiry immediately unmounts an open protected view and requests 
   await expect(page.locator('#account-prof-name')).toHaveCount(0);
   expect(await page.evaluate(()=>localStorage.getItem('dop_customer_access_token'))).toBeNull();
 });
+
+test('V1 confirmed registration recovers as sign-in when the subsequent login fails',async({page})=>{
+ for(const status of [0,401,429,503]){
+  const state=await fixture(page);state.loginStatuses=[status,201];
+  await page.goto('/register?ui=v1&redirect=%2Fdeals%23deals-vouchers');
+  await credentials(page,true);
+  await form(page).getByRole('button',{name:'Tạo tài khoản',exact:true}).click();
+  await expect(page).toHaveURL(url=>url.pathname==='/login'&&url.searchParams.get('redirect')==='/deals#deals-vouchers');
+  await expect(form(page).getByRole('alert')).toContainText('Đã tạo tài khoản');
+  await expect(page.locator('#auth-contact')).toHaveValue(profile.email);
+  await expect(page.locator('#auth-pass')).toHaveValue('');
+  expect(await page.evaluate(()=>localStorage.getItem('dop_customer_access_token'))).toBeNull();
+  expect(state.registrations).toBe(1);expect(state.logins).toBe(1);
+  await page.locator('#auth-pass').fill(password);
+  await form(page).getByRole('button',{name:'Đăng nhập',exact:true}).click();
+  await expect(page).toHaveURL(url=>url.pathname==='/deals'&&url.hash==='#deals-vouchers');
+  expect(state.registrations).toBe(1);expect(state.logins).toBe(2);
+  await page.evaluate(()=>localStorage.clear());await page.unroute('**/api/**');
+ }
+});
+
+
+test('V1 progressive field validation, next-key navigation and focus only on submit', async ({page})=>{
+ const state=await fixture(page);
+ await page.setViewportSize({width:390,height:844});
+ await page.goto('/register?ui=v1');
+ const f=form(page),name=f.locator('#auth-name'),email=f.locator('#auth-contact'),pass=f.locator('#auth-pass');
+ await expect(f.locator('.v1-field-error')).toHaveCount(0);
+ await email.fill('not-an-email');
+ await expect(f.locator('#auth-contact-error')).toHaveCount(0); // no premature errors
+ await pass.focus();
+ await expect(f.locator('#auth-contact-error')).toBeVisible();
+ await expect(pass).toBeFocused(); // blur must not steal focus
+ await email.fill('invalid');
+ await expect(f.locator('#auth-contact-error')).toBeVisible(); // no false green while editing
+ await email.fill(profile.email);
+ await expect(f.locator('#auth-contact-error')).toHaveCount(0);
+ await name.fill(profile.name);
+ await name.press('Enter');
+ await expect(email).toBeFocused();
+ expect(state.registrations).toBe(0);
+ await email.press('Enter');
+ await expect(pass).toBeFocused();
+ await pass.fill('short');
+ await pass.press('Enter');
+ await expect(pass).toBeFocused();
+ await expect(f.locator('#auth-pass-error')).toContainText('còn thiếu');
+ await expect(f.locator('#register-password-requirement')).toHaveCount(0); // not repeated
+ expect(state.registrations).toBe(0);
+ await pass.fill(password);
+ await expect(f.locator('#auth-pass-error')).toHaveCount(0);
+ await expect(f.locator('#register-password-requirement')).toContainText('Đủ độ dài');
+ await pass.press('Enter');
+ await expect(page).toHaveURL(/\/account/);
+ expect(state.registrations).toBe(1);expect(state.logins).toBe(1);
+});
+
+test('V1 API duplicate focuses email and persists until changed; generic credential failure focuses password',async({page})=>{
+ const state=await fixture(page);state.registerStatuses=[409,201];state.loginStatuses=[401];
+ await page.goto('/register?ui=v1');await credentials(page,true);
+ const f=form(page),email=f.locator('#auth-contact'),pass=f.locator('#auth-pass');
+ await f.getByRole('button',{name:'Tạo tài khoản',exact:true}).click();
+ await expect(f.locator('#auth-contact-error')).toContainText('Email đã được đăng ký');
+ await expect(email).toBeFocused();await expect(email).toHaveAttribute('aria-invalid','true');
+ await pass.focus();await expect(f.locator('#auth-contact-error')).toBeVisible();
+ await f.getByRole('button',{name:'Tạo tài khoản',exact:true}).click();
+ await expect(email).toBeFocused();expect(state.registrations).toBe(1);
+ await email.fill('new@example.test');await expect(f.locator('#auth-contact-error')).toHaveCount(0);
+ await f.getByRole('button',{name:'Đăng nhập',exact:true}).click();
+ await pass.fill(password);
+ await f.getByRole('button',{name:'Đăng nhập',exact:true}).click();
+ await expect(f.locator('.commerce-auth-error')).toContainText('Email hoặc mật khẩu không chính xác');
+ await expect(pass).toBeFocused();await expect(email).not.toHaveAttribute('aria-invalid','true');
+ expect(state.logins).toBe(1);
+});

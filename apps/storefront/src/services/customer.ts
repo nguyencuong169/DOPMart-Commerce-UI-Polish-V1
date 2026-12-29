@@ -261,8 +261,12 @@ export async function request<T>(path: string, method = 'GET', body?: unknown, s
   } finally { cleanup(); }
 }
 
+export function register(email: string, password: string, name: string) {
+  return request<{ id: string }>('/customer/register', 'POST', { email, password, name });
+}
+
 export async function login(email: string, password: string, name?: string) {
-  if (name) await request('/customer/register', 'POST', { email, password, name });
+  if (name) await register(email, password, name);
   const result = await request<{ token: string }>('/customer/login', 'POST', { email, password });
   if (connected.value) {
     connected.value = false;
