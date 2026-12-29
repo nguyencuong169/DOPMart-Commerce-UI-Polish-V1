@@ -4614,9 +4614,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/card-identity.spec.ts": {
-    "mtime": 1798497313.9285138,
-    "seen": 1798503792.7254155,
-    "ast_hash": "116f894b8b11f16832f44a392a45822a",
+    "mtime": 1798507495.8371348,
+    "seen": 1798507500.3424604,
+    "ast_hash": "8161f4ff11613e18dce299f5bb7135b4",
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/catalog-group2.spec.ts": {
@@ -4632,9 +4632,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/home-landing-polish.spec.ts": {
-    "mtime": 1798497313.928614,
-    "seen": 1798503792.7254555,
-    "ast_hash": "402e2398b5986261945d0679bfe9b91a",
+    "mtime": 1798507495.8372746,
+    "seen": 1798507500.3425133,
+    "ast_hash": "fb55555e34bf4e9d4fa24caa47b457d1",
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/promo-banner.spec.ts": {
@@ -8682,9 +8682,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/playwright.visual.config.ts": {
-    "mtime": 1798503776.7322702,
-    "seen": 1798503792.7247975,
-    "ast_hash": "29f82a52fc9090779faee172e032ac96",
+    "mtime": 1798507431.909103,
+    "seen": 1798507440.279655,
+    "ast_hash": "74e856137185183e2f66b487ef3c932b",
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/visualFixture.ts": {

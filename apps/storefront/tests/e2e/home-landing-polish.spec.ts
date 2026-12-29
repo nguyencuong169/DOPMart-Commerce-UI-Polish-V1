@@ -250,6 +250,7 @@ test('V1 mobile quick menu fits narrow screens and uses canonical routes', async
     {id:'candy',name:'Bánh kẹo',sortOrder:4},
   ];
   await page.route('**/api/categories', r => r.fulfill({json:api}));
+  await page.route('**/api/commerce/partner-voucher-catalog', r => r.fulfill({json:[]}));
   await page.setViewportSize({width:320,height:568});
   await page.goto('/');
   const launcher=page.locator('.mobile-menu-btn');
@@ -343,10 +344,11 @@ test('group banner suggests products the shelves are not already showing', async
 });
 
 test('hero edge is flat while the original footer dome is preserved, at every width', async ({ page }) => {
-  for (const width of [390, 1440, 1920]) {
+  for (const width of [320, 390, 1440, 1920]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/');
     await expect(page.locator('#categories-bar .cat-card')).toHaveCount(7);
+    await expect(page.locator('#storefront-view > #combo-shelf:last-child')).toBeVisible();
     const edge = await page.evaluate(() => {
       const footer = getComputedStyle(document.querySelector('footer#about-dop')!);
       const hero = getComputedStyle(document.querySelector('#categories-bar')!, '::before');
@@ -356,6 +358,8 @@ test('hero edge is flat while the original footer dome is preserved, at every wi
         horizontal, vertical: parseFloat(vertical), rightVertical: parseFloat(footer.borderTopRightRadius.split(' ')[1]),
         bottom: footer.borderBottomLeftRadius, heroContent: hero.content, hero: parseFloat(hero.height),
         categoryImage: getComputedStyle(document.querySelector('#categories-bar')!).backgroundImage,
+        combo: getComputedStyle(document.querySelector('#combo-shelf')!).backgroundColor,
+        tail: getComputedStyle(document.querySelector('#storefront-view')!, '::after').backgroundColor,
       };
     });
     expect(edge.horizontal).toBe('50%');
@@ -364,6 +368,8 @@ test('hero edge is flat while the original footer dome is preserved, at every wi
     expect(edge.rightVertical).toBeCloseTo(originalDome, 1);
     expect(edge.heroContent).toBe('none');
     expect(edge.categoryImage).toContain('linear-gradient');
+    expect(edge.combo).not.toBe('rgba(0, 0, 0, 0)');
+    expect(edge.tail, `color below Combo at ${width}px`).toBe(edge.combo);
     expect(edge.bottom).toBe('0px');
   }
 });

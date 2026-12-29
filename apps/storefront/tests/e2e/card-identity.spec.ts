@@ -102,7 +102,7 @@ test('group banner follows the first shelf; deals carry the voucher and precede 
 
 
 test('V1 home merchandising and community bands span the same full bleed rail', async ({ page }) => {
-  for (const width of [390, 768, 1440, 1920]) {
+  for (const width of [320, 390, 768, 1440, 1920]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/?ui=v1');
     await expect(page.locator('#new-shelf')).toBeVisible();
