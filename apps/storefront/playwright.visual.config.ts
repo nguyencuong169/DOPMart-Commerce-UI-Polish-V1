@@ -2,9 +2,10 @@ import { defineConfig } from '@playwright/test';
 import base from './playwright.config';
 
 const v43 = 'http://127.0.0.1:4175';
-// The existing combo fixture discovers V43 when the spec is loaded.
+// The preview specs discover V43 when loaded.
 process.env.DOP_COMBO_V43_ORIGIN = v43;
 process.env.DOP_WALLET_V43_ORIGIN = v43;
+process.env.DOP_GUEST_V43_ORIGIN = v43;
 
 export default defineConfig({
   ...base,
@@ -27,6 +28,7 @@ export default defineConfig({
         'home-visible-card-rows.spec.ts',
         'v1-product-rail-consistency.spec.ts',
         'combo-retail-preview.spec.ts',
+        'guest-checkout-v1-response-integrity.spec.ts',
       ],
     },
     ...[1440,390,320].map(width => ({

@@ -1,23 +1,18 @@
 import { expect, test, type Page } from '@playwright/test';
 import {fileURLToPath} from 'node:url';
+import {enter,guestPartner,targets} from './guestCheckoutTargets';
 const product={id:'guest-qa',name:'Red Bull 250ml',price:12000,unit:'Lon',category:'drinks',brand:'Red Bull',active:true,imagePath:'uploads/products/sku-04990/can.webp',inventory:{quantity:12,availableQuantity:12},units:[{id:'guest-unit',name:'Lon',price:12000,multiplier:1,isDefault:true,imagePath:'uploads/products/sku-04990/can.webp'}]};
 const other={...product,id:'guest-other',name:'Món chưa chọn',units:[]};
-const targets=[
- {version:'v1',origin:process.env.DOP_GUEST_V1_ORIGIN??''},
- {version:'v3',origin:process.env.DOP_GUEST_V3_ORIGIN??''},
- ...(process.env.DOP_GUEST_V43_ORIGIN?[{version:'v43',origin:process.env.DOP_GUEST_V43_ORIGIN}]:[]),
-];
 async function fixture(page:Page,partner=false,uncertain=false,cancelled=false,statusAfter?:()=>string){
  const requests:any[]=[];
- const productRows=[partner?{...product,partnerStoreId:'fixture-partner',partnerStore:{id:'fixture-partner',name:'Gian hàng QA',selfFulfilled:true,isOpenNow:true}}:product,other];
+ const productRows=[partner?{...product,partnerStoreId:guestPartner.id,partnerStore:guestPartner}:product,other];
  await page.addInitScript(({rows})=>{
   if(!sessionStorage.getItem('guest-fixture-init')){
    sessionStorage.setItem('guest-fixture-init','yes');
    localStorage.setItem('dop_remote_guest_cart',JSON.stringify(rows));
   }
  },{rows:[{id:'guest-qa:guest-unit',productId:'guest-qa',unitId:'guest-unit',qty:2,stock:12,unitPrice:12000,unitName:'Lon',checked:true},{id:'guest-other',productId:'guest-other',qty:1,stock:12,unitPrice:12000,checked:false}]});
- await page.route('**/uploads/products/sku-04990/can.webp',route=>route.fulfill({path:fileURLToPath(new URL('../../../api/uploads/products/sku-04990/can.webp',import.meta.url))}));
- await page.route('**/uploads/content/v43-reference-bottles.webp',route=>route.fulfill({path:fileURLToPath(new URL('../../../api/uploads/content/v43-reference-bottles.webp',import.meta.url))}));
+ await page.route(url=>url.pathname==='/'+product.imagePath,route=>route.fulfill({path:fileURLToPath(new URL('../../../api/uploads/products/sku-04990/can.webp',import.meta.url))}));
  await page.route(url=>url.pathname.startsWith('/api/'),async route=>{
   const p=new URL(route.request().url()).pathname;let json:unknown=[];
   if(p==='/api/products')json=productRows;
@@ -41,11 +36,6 @@ async function fixture(page:Page,partner=false,uncertain=false,cancelled=false,s
   await route.fulfill({json});
  });
  return requests;
-}
-async function enter(page:Page,version:string,origin:string){
- await page.goto(origin+(version==='v43'?'/#nhan-hang':'/checkout?ui='+version));
- if(version!=='v43')await expect(page.locator('html')).toHaveAttribute('data-storefront-design',version);
- await expect(page.getByRole('heading',{name:version==='v1'?'Đặt hàng nhanh':'Không cần tài khoản'})).toBeVisible();
 }
 for(const {version,origin} of targets)test.describe(version,()=>{
  for(const width of [390,1440])test('pickup and delivery options at '+width,async({page})=>{
