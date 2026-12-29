@@ -45,9 +45,19 @@ html[data-storefront-design="v1"] #catalog-view.v1-catalog-unified .catalog-extr
 html[data-storefront-design="v1"] .card-unit-popover {
   display: flex;
   flex-direction: column;
-  max-height: min(calc(100% - 16px),360px);
+  max-height: min(calc(100% - 16px),320px);
   overflow: hidden;
+  box-sizing:border-box;
 }
+/* Native top-layer popover stays in the card DOM but is not clipped by its container. */
+html[data-storefront-design="v1"] .card-unit-popover:popover-open {
+  position:fixed;
+  inset-block-start:auto;
+  inset-inline-end:auto;
+  margin:0;
+  padding:6px;
+}
+html[data-storefront-design="v1"] .card-unit-popover:popover-open::backdrop { background:transparent; pointer-events:auto; }
 html[data-storefront-design="v1"] .card-unit-header { flex: none; }
 html[data-storefront-design="v1"] .card-unit-list {
   min-height: 0;
@@ -85,7 +95,7 @@ html[data-storefront-design="v1"] .card-unit-art {
   flex:none;
 }
 html[data-storefront-design="v1"] .card-unit-art img {
-  width:100%;height:100%;object-fit:contain;padding:3px;
+  width:100%;height:100%;object-fit:contain;padding:1px;
 }
 html[data-storefront-design="v1"] .card-unit-art .artwork-empty {
   min-block-size:0;aspect-ratio:auto;
@@ -103,7 +113,7 @@ html[data-storefront-design="v1"] .card-unit-option:disabled { cursor:not-allowe
 html[data-storefront-design="v1"] .card-unit-info { flex-direction: column; align-items: flex-start; gap: 2px; }
 html[data-storefront-design="v1"] .card-unit-name { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
 @media (max-width:767px) {
-  html[data-storefront-design="v1"] .card-unit-popover { max-height: min(70dvh,520px); padding:14px 12px 12px; border-radius:var(--commerce-panel-radius); }
+  html[data-storefront-design="v1"] .card-unit-popover { inset-inline:0; width:100%; max-width:none; inset-block-end:max(var(--commerce-nav-space,64px),var(--commerce-rail-space,0px)); max-height:min(70dvh,520px); padding:14px 12px 12px; border-radius:var(--commerce-panel-radius) var(--commerce-panel-radius) 0 0; }
   html[data-storefront-design="v1"] .card-unit-header { padding:0 3px 10px; border-bottom:1px solid var(--commerce-line); }
   html[data-storefront-design="v1"] .card-unit-title { font:var(--commerce-panel-title-font); }
   html[data-storefront-design="v1"] .card-unit-product { font-size:var(--commerce-caption-size); }
@@ -127,18 +137,70 @@ html[data-storefront-design="v1"] .card-unit-name { white-space: normal; overflo
   html[data-storefront-design="v1"] .card-unit-option .card-unit-add-icon { width:26px;height:26px;padding:5px; }
 }
 
-/* Exact-unit editor: no nested buttons; names, actual prices and controls stay distinct. */
-html[data-storefront-design="v1"] .smart-unit-option { grid-template-columns:42px minmax(0,1fr);grid-template-rows:auto 44px;cursor:default;gap:5px 8px; }
-html[data-storefront-design="v1"] .smart-unit-option .card-unit-art { grid-row:1; }
-html[data-storefront-design="v1"] .smart-unit-option .card-unit-price { grid-column:auto; }
-html[data-storefront-design="v1"] .smart-unit-option > :is(.cart-add-btn,.card-qty-stepper) { grid-row:2;grid-column:1/-1;justify-self:end; }
-html[data-storefront-design="v1"] .smart-unit-option > .card-qty-stepper { width:100%;grid-template-columns:44px minmax(0,1fr) 44px; }
-html[data-storefront-design="v1"] .smart-unit-option:hover { background:var(--commerce-paper);border-color:var(--commerce-line); }
+/* Exact-unit editor: art, unit/price and cart control share one row.
+   Reserve the stepper width in both states so adding a pack cannot move
+   the artwork or change the row height. */
+html[data-storefront-design="v1"] .smart-unit-option {
+  --picker-art-size:64px;
+  --picker-action-width:128px;
+  --v1-quantity-count:36px;
+  grid-template-columns:var(--picker-art-size) minmax(0,1fr) var(--picker-action-width);
+  grid-template-rows:auto;
+  align-items:center;
+  gap:7px;
+  min-height:92px;
+  padding:5px;
+  cursor:default;
+}
+html[data-storefront-design="v1"] .smart-unit-option .card-unit-art {
+  grid-row:1;
+  width:var(--picker-art-size);
+  height:var(--picker-art-size);
+}
+html[data-storefront-design="v1"] .smart-unit-option .card-unit-info {
+  grid-column:2;
+  grid-row:1;
+  min-width:0;
+}
+html[data-storefront-design="v1"] .smart-unit-option .card-unit-price { grid-column:auto; font-size:14px; white-space:normal; overflow-wrap:anywhere; }
+html[data-storefront-design="v1"] .smart-unit-option .card-unit-in-cart { white-space:normal; overflow-wrap:anywhere; }
+html[data-storefront-design="v1"] .smart-unit-option > :is(.cart-add-btn,.card-qty-stepper) { grid-row:1; grid-column:3; justify-self:end; }
+html[data-storefront-design="v1"] .smart-unit-option > .card-qty-stepper { width:var(--picker-action-width); grid-template-columns:var(--v1-quantity-hit) minmax(0,1fr) var(--v1-quantity-hit); }
+html[data-storefront-design="v1"] .smart-unit-option:not(:disabled):hover { background:var(--commerce-paper);border-color:var(--commerce-line); }
 @media (max-width:767px) {
-  html[data-storefront-design="v1"] .smart-unit-option { grid-template-columns:44px minmax(0,1fr) auto;grid-template-rows:auto;gap:6px;min-height:64px; }
-  html[data-storefront-design="v1"] .smart-unit-option .card-unit-art { width:44px;height:44px;grid-row:1; }
-  html[data-storefront-design="v1"] .smart-unit-option > :is(.cart-add-btn,.card-qty-stepper) { grid-row:1;grid-column:3;justify-self:end; }
-  html[data-storefront-design="v1"] .smart-unit-option > .card-qty-stepper { width:112px; }
+  html[data-storefront-design="v1"] .card-unit-popover:popover-open {
+    inset-inline:0;
+    width:100%;
+    max-width:none;
+    margin:0;
+    inset-block-end:max(var(--commerce-nav-space,64px), var(--commerce-rail-space,0px));
+    padding:12px;
+    border-radius:var(--commerce-panel-radius) var(--commerce-panel-radius) 0 0;
+    max-height:min(70dvh,520px);
+  }
+  html[data-storefront-design="v1"] .card-unit-popover:popover-open::backdrop {
+    background:color-mix(in srgb,var(--commerce-ink) 42%,transparent);
+    pointer-events:auto;
+  }
+  html[data-storefront-design="v1"] .smart-unit-option { --picker-art-size:72px;--picker-action-width:136px;gap:8px;min-height:86px; }
+}
+@media (max-width:359px) {
+  html[data-storefront-design="v1"] .smart-unit-option { --picker-art-size:60px;--picker-action-width:124px; padding:4px; gap:6px; min-height:84px; }
+  html[data-storefront-design="v1"] .smart-unit-option .card-unit-name { font-size:12.5px; }
+  html[data-storefront-design="v1"] .smart-unit-option .card-unit-price { font-size:13px; }
+}
+/* The non-popover fallback on older engines remains inside its anchor. */
+@media (min-width:768px) {
+  @container commerce-card (max-width:319px) {
+    html[data-storefront-design="v1"] .card-unit-popover:not([popover]) .smart-unit-option {
+      --picker-art-size:56px;
+      grid-template-columns:var(--picker-art-size) minmax(0,1fr);
+      grid-template-rows:auto 44px;
+    }
+    html[data-storefront-design="v1"] .card-unit-popover:not([popover]) .smart-unit-option > :is(.cart-add-btn,.card-qty-stepper) {
+      grid-column:1/-1;grid-row:2;
+    }
+  }
 }
 
 /* Same neutral scrim as the other dialogs; size the image to its available

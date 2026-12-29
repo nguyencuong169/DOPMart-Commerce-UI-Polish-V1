@@ -79,7 +79,7 @@ test('V1 narrow Deals hero keeps two usable CTA and no redundant basket action',
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
-test('V1 narrow card shows the photo and seller, keeps a named detail link, then opens at quantity one', async ({page}) => {
+test('V1 narrow card shows the photo and accessible seller identity, keeps a named detail link, then opens at quantity one', async ({page}) => {
   await page.setViewportSize({width: 320, height: 760});
   await page.goto('/products?ui=v1');
   const card = page.locator('#catalog-results .commerce-product-card').first();
@@ -89,7 +89,8 @@ test('V1 narrow card shows the photo and seller, keeps a named detail link, then
   await expect(title).toHaveCSS('clip-path', 'inset(50%)');
   await expect(card.getByRole('link')).toHaveCount(1);
   await expect(card.locator('.commerce-units-tag')).toBeVisible();
-  await expect(card.locator('.v1-seller-chip')).toHaveCSS('font-size', '12px');
+  await expect(card.locator('.v1-seller-chip')).toHaveCount(0);
+  await expect(title).toHaveAttribute('aria-description','Gian hàng: DOP Mart');
   await card.locator('a.product-media').click();
   await expect(page.locator('.pdp25-mobile-basket').getByRole('button',{name:'Thêm vào giỏ',exact:true})).toBeVisible();
   await expect(page.locator('.pdp25-quantity-row')).toHaveCount(0);

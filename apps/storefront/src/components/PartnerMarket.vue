@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import DopSearchField from "./common/DopSearchField.vue";
-import { cardSellerLabel } from '../../../commerce-seller-label'
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { ArrowRight, Check, Clock3, Plus, Search, Store, UserRound, SlidersHorizontal } from '@lucide/vue';
 import { RouterLink, useRoute } from 'vue-router';
@@ -428,7 +427,6 @@ async function quickAddDish(store: PartnerStorePublic, product: Product, unit?: 
                     <ProductArtworkImage :product="stageArtwork(prod)" alt="" />
                   </RouterLink>
                   <div class="v2-booth-dish-body">
-                    <span v-if="v1" class="v1-seller-chip" :title="st.name"><Store :size="14" aria-hidden="true" /><span>{{ cardSellerLabel(st.name) }}</span></span>
                     <RouterLink class="v2-booth-dish-name" :to="homeUnitDetailLink(prod.id, stageUnit(prod))">
                       {{ prod.name }}
                     </RouterLink>

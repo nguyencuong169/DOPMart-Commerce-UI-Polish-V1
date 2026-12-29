@@ -1,11 +1,9 @@
 <script setup lang="ts">
-import { cardSellerLabel } from '../../../commerce-seller-label'
 import { stageSellerClosedLabel } from "../utils/stageSellerDiscovery";
 import { productSeller } from "../utils/v1SellerDisplay";
-import { resolveProductImageUrl } from "../utils/productArtwork";
 import { defineAsyncComponent, computed, ref, watch, nextTick, onMounted, onBeforeUnmount, useSlots, type ComponentPublicInstance } from 'vue';
 import { RouterLink } from 'vue-router';
-import { Heart, Plus, Minus, ShoppingCart, Check, LoaderCircle, Store, X, PackageX, Hourglass, Clock, ChevronDown } from '@lucide/vue';
+import { Heart, Plus, Minus, ShoppingCart, Check, LoaderCircle, X, PackageX, Hourglass, Clock, ChevronDown } from '@lucide/vue';
 import type { Product, ProductUnit, CartItem } from '../types';
 import { productFloorStyle } from '../utils/productFloor';
 import { commerce, wishlistPending } from '../stores/commerce';
@@ -60,8 +58,6 @@ const bottomEl = ref<HTMLElement | null>(null);
 const slots = useSlots();
 const seller = computed(() => productSeller(props.product));
 const stageClosed = computed(() => v3 ? stageSellerClosedLabel(props.product) : "");
-const failedSellerLogo = ref('');
-const sellerLogo = computed(() => !v2 ? resolveProductImageUrl(props.product.partnerStore?.logoPath) : "");
 const favorite = computed(() => commerce.wishlist.includes(props.product.id));
 // Explicit offers (wishlist) bind presentation, detail and purchase to one unit.
 // The smallest-unit catalog behavior remains V1-only.
@@ -203,6 +199,26 @@ let pickerOpener: HTMLElement | null = null;
 let pickerSession = -1;
 let pickerBasketSession: ReturnType<typeof personalCartSession> | undefined;
 let alive = true;
+// V1 uses the browser top layer so a six-column card never constrains the
+// exact-unit editor or clips it inside a horizontal shelf.
+const pickerPosition = ref<Record<string, string>>({});
+const nativePicker = !v2 && typeof HTMLElement !== 'undefined' && 'showPopover' in HTMLElement.prototype;
+function positionPicker() {
+  if (!nativePicker || !showUnitPicker.value || !cardEl.value) return;
+  if (window.innerWidth < 768) {
+    pickerPosition.value = {};
+    return;
+  }
+  const anchor = cardEl.value.getBoundingClientRect();
+  const width = Math.min(Math.max(anchor.width, 304), 320, window.innerWidth - 24);
+  const height = Math.min(320, window.innerHeight - 24);
+  pickerPosition.value = {
+    width: width + 'px',
+    left: Math.max(12, Math.min(anchor.right - width, window.innerWidth - width - 12)) + 'px',
+    bottom: Math.max(12, Math.min(window.innerHeight - anchor.bottom, window.innerHeight - height - 12)) + 'px',
+    maxHeight: height + 'px',
+  };
+}
 
 function unitCanAdd(u: ProductUnit) {
   return !props.purchaseGuard?.unitReason?.(u) && purchasePlan(props.product, cartLines.value, 1, u).canAdd;
@@ -222,11 +238,34 @@ function closeUnitPicker(restoreFocus = false) {
   }
 }
 
+function isNativeBackdropPress(event: MouseEvent) {
+  if (!nativePicker || !unitDialogEl.value) return false;
+  const dialog = unitDialogEl.value;
+  const rect = dialog.getBoundingClientRect();
+  const outside = event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom;
+  return !dialog.contains(event.target as Node | null) || ((event.type === 'pointerdown' || event.detail > 0) && outside);
+}
+
 function onDocumentPointerDown(event: PointerEvent) {
   if (!showUnitPicker.value) return;
+  if (isNativeBackdropPress(event)) {
+    // Keep the top layer in place through pointerup/click so an outside
+    // press cannot activate the underlying card after dismissing.
+    event.preventDefault();
+    event.stopPropagation();
+    return;
+  }
   const target = event.target as Node | null;
-  if (target && cardEl.value && !cardEl.value.contains(target)) {
+  if (target && cardEl.value && !cardEl.value.contains(target) && !unitDialogEl.value?.contains(target)) {
     closeUnitPicker(false);
+  }
+}
+
+function onDocumentPickerClick(event: MouseEvent) {
+  if (showUnitPicker.value && isNativeBackdropPress(event)) {
+    event.preventDefault();
+    event.stopPropagation();
+    closeUnitPicker(true);
   }
 }
 
@@ -255,18 +294,28 @@ function onDocumentKeyDown(event: KeyboardEvent) {
 
 watch(showUnitPicker, async (open) => {
   if (open) {
-    document.addEventListener('pointerdown', onDocumentPointerDown);
+    document.addEventListener('pointerdown', onDocumentPointerDown, nativePicker);
+    if (nativePicker) document.addEventListener('click', onDocumentPickerClick, true);
     document.addEventListener('keydown', onDocumentKeyDown);
     await nextTick();
     if (showUnitPicker.value && unitDialogEl.value) {
+      if (nativePicker) {
+        positionPicker();
+        unitDialogEl.value.showPopover();
+        window.addEventListener('resize', positionPicker);
+        window.addEventListener('scroll', positionPicker, true);
+      }
       const firstChoice = unitDialogEl.value.querySelector<HTMLElement>(
         '.card-unit-list button:not([disabled]), .card-unit-close',
       );
       firstChoice?.focus({ preventScroll: true });
     }
   } else {
-    document.removeEventListener('pointerdown', onDocumentPointerDown);
+    document.removeEventListener('pointerdown', onDocumentPointerDown, nativePicker);
+    document.removeEventListener('click', onDocumentPickerClick, true);
     document.removeEventListener('keydown', onDocumentKeyDown);
+    window.removeEventListener('resize', positionPicker);
+    window.removeEventListener('scroll', positionPicker, true);
   }
 });
 
@@ -368,8 +417,11 @@ async function stepQuantity(delta: number, event: MouseEvent) {
 onBeforeUnmount(() => {
   alive = false;
   noticeObserver?.disconnect();
-  document.removeEventListener('pointerdown', onDocumentPointerDown);
+  document.removeEventListener('pointerdown', onDocumentPointerDown, nativePicker);
+  document.removeEventListener('click', onDocumentPickerClick, true);
   document.removeEventListener('keydown', onDocumentKeyDown);
+  window.removeEventListener('resize', positionPicker);
+  window.removeEventListener('scroll', positionPicker, true);
 });
 </script>
 
@@ -425,6 +477,7 @@ onBeforeUnmount(() => {
         <ComboArtwork v-if="components.length" :items="components" :remaining="cardArtwork?.remaining" :eager="eager" :responsive-sizes="COMBO_CARD_SIZES" :retail="(!v2 || v3) && !loading ? retail : undefined" floor />
         <ProductArtworkImage v-else-if="!isCombo" class="product-img" :product="displayed" :eager="eager" :responsive-sizes="PRODUCT_CARD_SIZES" />
       </RouterLink>
+      <span v-if="!v2 && stockInfo.isLow && !soldOut && !loading" class="commerce-stock-quantity card-stock-on-stage" data-low="true">{{ stockInfo.caption }}</span>
       <div v-if="legacyRibbon" class="commerce-stock-ribbon" :data-state="stageClosed || (!v2 && product.partnerStore?.isOpenNow === false) ? 'closed' : displayedStock > 0 ? 'held' : 'out'">
         <component :is="stageClosed || (!v2 && product.partnerStore?.isOpenNow === false) ? Clock : displayedStock > 0 ? Hourglass : PackageX" v-if="!v2" class="commerce-stock-icon" :size="26" :stroke-width="1.6" aria-hidden="true" />
         <strong>{{ stageClosed || (!v2 && product.partnerStore?.isOpenNow === false ? 'Quầy tạm nghỉ' : displayedStock > 0 ? 'Tạm hết hàng' : 'Hết hàng') }}</strong>
@@ -433,18 +486,13 @@ onBeforeUnmount(() => {
     </div>
     <div ref="copyEl" class="commerce-card-copy">
       <StageSellerIdentity v-if="v3 && !loading && !isCombo" :product="product" compact-card />
-      <span v-if="!v2 && !loading" class="v1-seller-chip" :title="seller.name">
-        <img v-if="sellerLogo && sellerLogo !== failedSellerLogo" :key="sellerLogo" :src="sellerLogo" alt="" width="14" height="14" loading="lazy" @error="failedSellerLogo = sellerLogo" />
-        <Store v-else :size="14" aria-hidden="true" />
-        <span :class="{ 'v1-seller-full-name': !seller.storeId }">{{ cardSellerLabel(seller.name) }}</span>
-        <span v-if="!seller.storeId" class="v1-seller-short-name" aria-hidden="true">DOP</span>
-      </span>
       <RouterLink
         class="product-title"
         :class="{ 'product-title--search-variant': searchTitle }"
         :aria-label="retailAria ? (titleLabel || product.name)+'. Giá lẻ: '+retailAria : titleLabel"
         :to="detailLink"
         :title="product.name"
+        :aria-description="!v2 ? 'Gian hàng: ' + seller.name : undefined"
         :aria-disabled="loading || undefined"
         @click="loading && $event.preventDefault()"
       >
@@ -454,22 +502,22 @@ onBeforeUnmount(() => {
         </template>
         <template v-else>{{ product.name }}</template>
       </RouterLink>
-      <div v-if="specLine || (stockInfo.isLow && !soldOut)" class="commerce-card-subinfo">
+      <div v-if="specLine || (v2 && stockInfo.isLow && !soldOut)" class="commerce-card-subinfo">
         <button v-if="specLine && smartMulti" ref="specTriggerEl" class="commerce-units-tag card-unit-trigger" type="button" :aria-label="'Đổi quy cách cho '+product.name" :aria-expanded="showUnitPicker" @click.stop="openUnitPicker($event)" :title="specLine"><span>{{ specLine }}</span><ChevronDown :size="12" aria-hidden="true" /></button>
         <span v-else-if="specLine" class="commerce-units-tag" :class="{ 'commerce-units-tag--contents': isCombo }" :title="specLine">{{ specLine }}</span>
         <!-- In-stock is the default, so only low stock is announced; sold-out has its own ribbon. -->
-        <span v-if="stockInfo.isLow && !soldOut" class="commerce-stock-quantity" data-low="true">{{ stockInfo.caption }}</span>
+        <span v-if="v2 && stockInfo.isLow && !soldOut" class="commerce-stock-quantity card-stock-in-copy" data-low="true">{{ stockInfo.caption }}</span>
       </div>
     </div>
-    <div ref="bottomEl" class="product-bottom">
+    <div ref="bottomEl" class="product-bottom" :class="{ 'card-wide-price': !v2 && (inCart >= 100 || [displayed.price, displayed.oldPrice].some(amount => amount != null && formatMoney(amount).length > 7)) }">
       <PriceDisplay :price="displayed.price" :old-price="displayed.oldPrice" :unit-label="priceUnitLabel" :class="{ 'price-unit-repeated': !v2 && priceUnitLabel && priceUnitLabel === specLine }" />
 
       <slot v-if="$slots.purchase" name="purchase" />
       <template v-else-if="!previewOnly">
       <!-- Inline Quantity Stepper (- qty +) when single-unit item is already in cart -->
-      <button v-if="smartSummary" ref="unitTriggerEl" type="button" class="card-unit-summary" :aria-label="'Trong giỏ: '+summaryFull+'. Chỉnh quy cách cho '+product.name" :title="summaryFull" :aria-expanded="showUnitPicker" :disabled="groupBlocked || guardPending || loading || stepping || adding" @click="openUnitPicker($event)"><span>{{ summaryText }}</span><ChevronDown :size="14" aria-hidden="true"/></button>
+      <button v-if="smartSummary" ref="unitTriggerEl" type="button" class="card-unit-summary" :aria-description="seller.storeId ? 'Gian hàng: ' + seller.name : undefined" :aria-label="'Trong giỏ: '+summaryFull+'. Chỉnh quy cách cho '+product.name" :title="summaryFull" :aria-expanded="showUnitPicker" :disabled="groupBlocked || guardPending || loading || stepping || adding" @click="openUnitPicker($event)"><span>{{ summaryText }}</span><ChevronDown :size="14" aria-hidden="true"/></button>
       <QuantitySelector v-else-if="!v2 && (!hasUnits || smartInline) && inCart > 0 && (!soldOut || purchaseGuard)"
-        card :model-value="inCart" :min="0" :label="'Số lượng ' + product.name + ' trong giỏ'"
+        card :model-value="inCart" :min="0" :aria-description="seller.storeId ? 'Gian hàng: ' + seller.name : undefined" :label="'Số lượng ' + product.name + ' trong giỏ'"
         :decrease-label="inCart === 1 ? 'Xóa ' + product.name + ' khỏi giỏ' : 'Giảm số lượng ' + product.name"
         :increase-label="'Tăng số lượng ' + product.name + (guardReason ? ' — ' + guardReason : '')"
         :increase-title="guardReason || undefined" :market-pick="!!purchaseGuard"
@@ -509,6 +557,7 @@ onBeforeUnmount(() => {
         :class="{ added: showAdded, 'has-units': hasUnits, 'has-unit-cart': !smartMulti && hasUnits && inCart > 0, 'market-card-add': purchaseGuard }"
         :data-market-pick="purchaseGuard ? true : undefined"
         :aria-label="guardReason ? guardReason + ': ' + product.name : withCardSpec(hasUnits ? 'Chọn quy cách cho ' + product.name : 'Thêm ' + buyName + (forGroup ? ' vào giỏ nhóm' : ' vào giỏ'), displayed) + (!v2 && !smartMulti && hasUnits && inCart > 0 ? ' — ' + inCart + ' trong giỏ' : '')"
+        :aria-description="!v2 && seller.storeId ? 'Gian hàng: ' + seller.name : undefined"
         :aria-expanded="hasUnits ? showUnitPicker : undefined"
         :title="guardReason || (soldOut ? 'Hết hàng' : atLimit ? 'Đã đạt giới hạn' : hasUnits ? 'Chọn quy cách' : addLabel)"
         :disabled="groupBlocked || guardPending || (!smartMulti && (!!guardReason || soldOut || (!hasUnits && atLimit))) || loading || adding"
@@ -541,7 +590,7 @@ onBeforeUnmount(() => {
 
     <!-- Mobile Backdrop for Bottom-Sheet Unit Picker -->
     <div
-      v-if="showUnitPicker"
+      v-if="showUnitPicker && !nativePicker"
       class="card-unit-backdrop"
       aria-hidden="true"
       @click.stop="closeUnitPicker(false)"
@@ -552,8 +601,10 @@ onBeforeUnmount(() => {
       v-if="showUnitPicker"
       ref="unitDialogEl"
       class="card-unit-popover" tabindex="-1"
+      :popover="nativePicker ? 'manual' : undefined" :style="nativePicker ? pickerPosition : undefined"
       role="dialog"
       aria-modal="true"
+      :aria-description="!v2 && seller.storeId ? 'Gian hàng: ' + seller.name : undefined"
       :aria-label="'Chọn quy cách cho ' + product.name + ' · ' + addLabel"
       @click.stop
     >
@@ -569,7 +620,7 @@ onBeforeUnmount(() => {
       <div class="card-unit-list">
         <template v-if="smartMulti">
           <div v-for="u in units" :key="u.id" class="card-unit-option smart-unit-option">
-            <span class="card-unit-art" aria-hidden="true"><ProductArtworkImage :product="homeUnitDisplay(product,u)" alt="" eager responsive-sizes="64px"/><small v-if="u.multiplier>1" class="card-unit-multiplier">×{{u.multiplier}}</small></span>
+            <span class="card-unit-art" aria-hidden="true"><ProductArtworkImage :product="homeUnitDisplay(product,u)" alt="" eager/><small v-if="u.multiplier>1" class="card-unit-multiplier">×{{u.multiplier}}</small></span>
             <span class="card-unit-info"><span class="card-unit-name">{{u.name}}</span><strong class="card-unit-price">{{formatMoney(u.price)}}</strong><small v-if="!unitCanAdd(u)" class="card-unit-in-cart">{{purchaseGuard?.unitReason?.(u) || 'Chưa đủ tồn'}}</small></span>
             <QuantitySelector v-if="unitInCartQty(u.id)>0" card :model-value="unitInCartQty(u.id)" :min="0" :label="'Số lượng '+u.name+' trong giỏ'" :disabled="groupBlocked || guardPending || loading || adding || stepping" :increase-disabled="!unitCanAdd(u)" @step="(delta,event)=>stepUnit(u,delta,event)"/>
             <button v-else type="button" class="cart-add-btn" :aria-label="'Thêm '+u.name+' — '+formatMoney(u.price)" :disabled="groupBlocked || guardPending || loading || adding || stepping || !unitCanAdd(u)" @click="stepUnit(u,1,$event)"><ShoppingCart :size="18" aria-hidden="true"/></button>
@@ -585,7 +636,7 @@ onBeforeUnmount(() => {
           @click="addWithUnit(u)"
         >
           <span v-if="!v2" class="card-unit-art" aria-hidden="true">
-            <ProductArtworkImage :product="homeUnitDisplay(product, u)" alt="" eager responsive-sizes="64px" />
+            <ProductArtworkImage :product="homeUnitDisplay(product, u)" alt="" eager />
             <small v-if="u.multiplier > 1" class="card-unit-multiplier">×{{ u.multiplier }}</small>
           </span>
           <span class="card-unit-info">

@@ -5,15 +5,15 @@
   --v1-gift-jade-light: #137e70;
   --v1-gift-sapphire-deep: #204880;
   --v1-gift-sapphire-light: #3568a7;
-  --v1-gift-ruby-deep: #851d30;
-  --v1-gift-ruby-light: #b93448;
+  --v1-gift-ruby-deep: var(--commerce-action);
+  --v1-gift-ruby-light: var(--commerce-action);
   --v1-gift-gold-deep: #d0a14d;
   --v1-gift-gold-light: #ffdc86;
   --v1-gift-gold-ink: #442b10;
   --v1-gift-amethyst-deep: #28234a;
   --v1-gift-amethyst-light: #63518f;
-  --primary: #FF5B57;
-  --primary-hover: #E84A46;
+  --primary: var(--commerce-action);
+  --primary-hover: var(--commerce-action);
   --primary-soft: #FFF0EE;
   --primary-tint: #FFF7F6;
   --accent: #FFC531;
@@ -28,6 +28,8 @@
   --surface-sunken: var(--gray-100);
   --bg-surface: var(--surface-raised);
   --text-primary: #18181B;
+  /* Logo-only black, approved red/black wordmark. */
+  --v1-logo-ink: black;
   --text-secondary: #52525B;
   --text-tertiary: var(--gray-400);
   --text-inverse: var(--gray-50);
@@ -70,7 +72,7 @@
   --modal-max-width: 460px;
   --toast-bottom: 82px;
   --success: var(--pantry-green);
-  --error: #DC2626;
+  --error: var(--commerce-action);
   --font-body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-heading: 'Be Vietnam Pro', 'Inter', sans-serif;
   --text-xs: 13px;
@@ -127,7 +129,7 @@
   --shadow-float: 0 12px 28px rgba(23, 20, 13, 0.14);
   --shadow-ambient: 0 0 20px rgba(23, 20, 13, 0.06);
   --shadow-direct: 0 4px 12px rgba(23, 20, 13, 0.08);
-  --focus-ring: 0 0 0 3px rgba(255, 91, 87, 0.18);
+  --focus-ring: 0 0 0 3px color-mix(in srgb, var(--commerce-focus) 18%, transparent);
   --control-height-sm: 36px;
   --control-height-lg: 48px;
   --motion-fast: 100ms;

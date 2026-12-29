@@ -269,7 +269,7 @@ test('V1 tablet and desktop retain account main gutters',async({page})=>{
 });
 
 for (const width of [768,1024,1440]) {
-  test('V1 desktop product shelf retains full-size matched cart and quantity disks '+width, async ({page},testInfo) => {
+  test('V1 desktop product shelf retains compact matched cart and quantity disks with full hit targets '+width, async ({page},testInfo) => {
     await page.setViewportSize({width,height:900});
     await fixture(page);
     const other = {...product,id:'sku-00058',name:'TH true MILK không đường',brand:'TH true MILK',unit:'Hộp 180ml',category:'drinks',oldPrice:undefined,price:11500,imagePath:'uploads/products/sku-00058/box.webp'};
@@ -288,13 +288,14 @@ for (const width of [768,1024,1440]) {
       const css=getComputedStyle(el);
       return el.getBoundingClientRect().width-parseFloat(css.paddingInlineStart)-parseFloat(css.paddingInlineEnd);
     });
-    expect(disk).toBeCloseTo(44,0);
+    expect(disk).toBeCloseTo(40,0);
     const metrics=await cards.evaluateAll(els=>els.map(card=>{
       const price=card.querySelector('.price-now')!.getBoundingClientRect();
+      const old=card.querySelector('.price-was')?.getBoundingClientRect();
       const title=card.querySelector('.product-title')!.getBoundingClientRect();
       const spec=card.querySelector('.commerce-units-tag')!.getBoundingClientRect();
       const action=card.querySelector('.cart-add-btn,.card-qty-stepper')!.getBoundingClientRect();
-      return {priceY:price.y,actionY:action.y,specGap:spec.y-title.bottom,height:card.getBoundingClientRect().height};
+      return {priceY:((old?.top??price.top)+price.bottom)/2,actionY:action.y+action.height/2,specGap:spec.y-title.bottom,height:card.getBoundingClientRect().height};
     }));
     expect(Math.abs(metrics[0]!.priceY-metrics[1]!.priceY)).toBeLessThanOrEqual(2);
     expect(Math.abs(metrics[0]!.actionY-metrics[1]!.actionY)).toBeLessThanOrEqual(2);
@@ -343,13 +344,9 @@ for (const width of [320,390,768,1440]) {
     await page.goto('/products?ui=v1');
     const cards=page.locator('#catalog-results .commerce-product-card');
     await expect(cards).toHaveCount(3);
-    const seller=cards.filter({has:page.locator('[title="'+longSeller+'"]')});
-    const chip=seller.locator('.v1-seller-chip');
-    await expect(chip).toHaveAttribute('title',longSeller);
-    await expect(chip).toContainText(longSeller);
-    const frame=await inside(page,seller), label=await inside(page,chip);
-    expect(label.width).toBeLessThanOrEqual(frame.width);
-    expect(label.height).toBeLessThanOrEqual(24);
+    const seller=cards.filter({has:page.locator('[aria-description="Gian hàng: '+longSeller+'"]')});
+    await expect(seller.locator('.v1-seller-chip')).toHaveCount(0);
+    await expect(seller.locator('.product-title')).toHaveAttribute('aria-description','Gian hàng: '+longSeller);
     await expect(seller.locator('.price-now')).toHaveText('123.456đ');
     await expect(seller.locator('.price-was')).toHaveText('150.000đ');
     const multi=cards.filter({has:page.locator('.card-unit-summary')});
@@ -360,19 +357,7 @@ for (const width of [320,390,768,1440]) {
     await expect(multi.locator('.card-qty-stepper')).toHaveCount(0);
     const box=await inside(page,add);
     expect(box.width).toBeGreaterThanOrEqual(44);expect(box.height).toBeCloseTo(44,0);
-    if(width<768){
-      const dopCards=cards.locator('.v1-seller-chip[title="DOP Mart"]');
-      for(const brand of await dopCards.all()){
-        const visible=await brand.evaluate(el=>{
-          const short=el.querySelector('.v1-seller-short-name')! as HTMLElement;
-          const full=el.querySelector('.v1-seller-full-name')! as HTMLElement;
-          const name=getComputedStyle(short).display==='none'?full:short;
-          return {text:name.textContent,clipped:name.scrollWidth>name.clientWidth+1,chipWidth:el.clientWidth,nameWidth:name.clientWidth,textWidth:name.scrollWidth};
-        });
-        expect(visible.clipped,JSON.stringify(visible)).toBe(false);
-        expect(['DOP','DOP Mart']).toContain(visible.text);
-      }
-    }
+    await expect(cards.locator('.product-title[aria-description="Gian hàng: DOP Mart"]')).toHaveCount(2);
     if(process.env.HEADER_F_SHOTS)await page.screenshot({path:testInfo.outputPath('catalog-states.png'),animations:'disabled'});
     await add.click();
     const picker=page.getByRole('dialog',{name:/Chọn quy cách/});
@@ -388,7 +373,7 @@ for (const width of [320,390,768,1440]) {
 }
 
 for (const width of [320,390,430]) {
-  test('V1 mobile product shelf keeps price above a stable full-width quantity row '+width, async ({page}) => {
+  test('V1 mobile product shelf aligns price and touch-safe cart controls '+width, async ({page}) => {
     await page.setViewportSize({width,height:844});
     await fixture(page);
     const other = {...product,id:'qa-second-product',name:'Món thứ hai',oldPrice:undefined,price:15000};
@@ -403,19 +388,27 @@ for (const width of [320,390,430]) {
     const [a,b]=await Promise.all([cards.nth(0).boundingBox(),cards.nth(1).boundingBox()]);
     const rail=cards.filter({has:page.locator('.card-qty-stepper')}).locator('.product-bottom');
     const [railBox,amount,qty]=await Promise.all([rail.boundingBox(),rail.locator('.price-col').boundingBox(),rail.locator('.card-qty-stepper').boundingBox()]);
-    expect(qty!.y).toBeGreaterThanOrEqual(amount!.y+amount!.height);
-    expect(qty!.y-amount!.y-amount!.height).toBeLessThanOrEqual(5);
-    expect(qty!.width).toBeCloseTo(railBox!.width,0);
+    const narrow=railBox!.width<164;
+    const current=(await rail.locator('.price-now').boundingBox())!;
+    const oldPrice=await rail.locator('.price-was').boundingBox();
+    const priceCenter=((oldPrice?.y??current.y)+current.y+current.height)/2;
+    if(narrow){
+      expect(qty!.y).toBeGreaterThanOrEqual(amount!.y+amount!.height);
+      expect(qty!.width).toBeCloseTo(railBox!.width,0);
+    }else{
+      expect(Math.abs(priceCenter-qty!.y-qty!.height/2)).toBeLessThanOrEqual(2);
+      expect(current.x+current.width).toBeLessThanOrEqual(qty!.x+1);
+    }
     expect(Math.abs(a!.height-b!.height)).toBeLessThanOrEqual(2);
     expect(Math.abs(a!.y+a!.height-b!.y-b!.height)).toBeLessThanOrEqual(2);
     const addCard=cards.filter({has:page.locator('.cart-add-btn')});
-    const price=(await addCard.locator('.price-col').boundingBox())!;
+    const price=(await addCard.locator('.price-now').boundingBox())!;
     const add=(await addCard.locator('.cart-add-btn').boundingBox())!;
-    expect(Math.abs(price.y-amount!.y)).toBeLessThanOrEqual(1);
-    expect(Math.abs(add.y-qty!.y)).toBeLessThanOrEqual(1);
-    expect(price.y+price.height).toBeLessThanOrEqual(add.y);
+    expect(Math.abs(price.y+price.height/2-add.y-add.height/2)).toBeLessThanOrEqual(2);
+    expect(price.x+price.width).toBeLessThanOrEqual(add.x+1);
+    if(!narrow)expect(Math.abs(price.y+price.height/2-priceCenter)).toBeLessThanOrEqual(2);
     const addRail=(await addCard.locator('.product-bottom').boundingBox())!;
-    expect(Math.abs(addRail.x+addRail.width/2-add.x-add.width/2)).toBeLessThanOrEqual(1);
+    expect(Math.abs(addRail.x+addRail.width-add.x-add.width)).toBeLessThanOrEqual(2);
     const plus=(await rail.locator('.card-qty-btn--plus').boundingBox())!;
     expect(Math.abs(qty!.x+qty!.width-plus.x-plus.width)).toBeLessThanOrEqual(1);
     const minus=rail.locator('.card-qty-btn').first();
@@ -426,8 +419,8 @@ for (const width of [320,390,430]) {
       return el.getBoundingClientRect().width-parseFloat(css.paddingInlineStart)-parseFloat(css.paddingInlineEnd);
     });
     const stepperDisk=await cards.locator('.card-qty-btn--plus').evaluate(el=>parseFloat(getComputedStyle(el,'::before').width));
-    expect(cartDisk).toBeCloseTo(44,0);
-    expect(stepperDisk).toBeCloseTo(44,0);
+    expect(cartDisk).toBeCloseTo(width<=359?34:36,0);
+    expect(stepperDisk).toBeCloseTo(width<=359?34:36,0);
     for (const card of await cards.all()){
       const frame=await inside(page,card);
       const action=await inside(page,card.locator('.card-qty-stepper,.cart-add-btn'));
@@ -436,7 +429,8 @@ for (const width of [320,390,430]) {
       expect(action.x+action.width).toBeLessThanOrEqual(frame.x+frame.width+1);
       expect(artwork.width/frame.width).toBeGreaterThan(0.84);
       expect(artwork.height/artwork.width).toBeGreaterThan(0.85);
-      await expect(card.locator('.v1-seller-chip')).toBeVisible();
+      await expect(card.locator('.v1-seller-chip')).toHaveCount(0);
+      await expect(card.locator('.product-title')).toHaveAttribute('aria-description','Gian hàng: DOP Mart');
       await expect(card.locator('.commerce-units-tag')).toBeVisible();
       expect(await card.locator('.product-title').evaluate(el=>el.getBoundingClientRect().width)).toBeLessThanOrEqual(2);
       for(const button of await card.locator('.card-qty-stepper button,.cart-add-btn').all()){

@@ -106,15 +106,15 @@
 }
 
 .brand-dop {
-  /* V1 wordmark is independent of the red commerce action colour. */
-  background-color: var(--accent);
-  color: var(--text-primary);
+  /* V1 logo uses the same red as commerce with the approved dark lettering. */
+  background-color: var(--commerce-action);
+  color: var(--v1-logo-ink);
   font-size: var(--text-base);
   font-weight: 800;
   padding: var(--space-1) var(--space-2-5);
   border-radius: var(--radius-pill);
   letter-spacing: -0.02em;
-  box-shadow: none;
+  box-shadow: inset 0 0 0 1px var(--commerce-paper);
 }
 
 .brand-mart {

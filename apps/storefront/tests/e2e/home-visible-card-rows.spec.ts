@@ -10,7 +10,7 @@ const item = (id: string, name: string, extra: Partial<Product> = {}): Product =
 const group = [
   item('group-a','Snack',{category:'snacks'}),
   item('group-b','Nước',{category:'drinks',price:19000}),
-  item('group-c','Hạt',{category:'dry',inventory:{quantity:3,availableQuantity:3}}),
+  item('group-c','Hạt',{category:'dry',price:125000,inventory:{quantity:3,availableQuantity:3}}),
 ];
 function stallProducts(shop: string) {
   return Array.from({length:3},(_,i)=>{
@@ -18,8 +18,9 @@ function stallProducts(shop: string) {
     return item(id,name,{
       partnerStoreId:shop, homeShelf:'new', isNew:true,
       createdAt: '2026-12-2'+(6-i)+'T12:00:00Z',
+      price:i===2?125000:12000,
       inventory:{quantity:i===2?3:20,availableQuantity:i===2?3:20},
-      units:[{id:id+'-single',productId:id,name:'Gói',multiplier:1,price:12000,oldPrice:null,
+      units:[{id:id+'-single',productId:id,name:'Gói',multiplier:1,price:i===2?125000:12000,oldPrice:null,
         imagePath:'uploads/products/fixture/snack.webp',isDefault:true,sortOrder:0}],
     });
   });
@@ -39,8 +40,9 @@ async function geometry(rail: Locator) {
       const rect=card.getBoundingClientRect();
       const bottom=card.querySelector('.product-bottom')!.getBoundingClientRect();
       const price=card.querySelector('.price-now')!.getBoundingClientRect();
+      const oldPrice=card.querySelector('.price-was')?.getBoundingClientRect();
       const action=card.querySelector('.cart-add-btn,.card-qty-stepper')!.getBoundingClientRect();
-      return {h:rect.height,y:rect.top,end:rect.bottom,bottom:bottom.y,price:price.y,action:action.y,
+      return {h:rect.height,y:rect.top,end:rect.bottom,bottom:bottom.y,price:((oldPrice?.top??price.top)+price.bottom)/2,action:action.y,wide:card.querySelector('.product-bottom')?.classList.contains('card-wide-price')??false,
         touch:action.height,visible:rect.width>0 && rect.left>=view.left-2 && rect.right<=view.right+2,
         unclipped:rect.top>=view.top-1 && rect.bottom<=view.bottom+1};
     });
@@ -49,7 +51,11 @@ async function geometry(rail: Locator) {
 }
 function equal(a: number,b: number) {return Math.abs(a-b)<=2;}
 function rowAligned(a: Awaited<ReturnType<typeof geometry>>['cards'][number], b: typeof a) {
-  return equal(a.h,b.h)&&equal(a.end,b.end)&&equal(a.bottom,b.bottom)&&equal(a.price,b.price)&&equal(a.action,b.action);
+  return equal(a.h,b.h)&&equal(a.end,b.end)&&
+    // Long exact amounts require a dedicated action row. The visible cards
+    // must still align at their outer edges; a one-row price must not be
+    // forced to wrap simply to imitate the offscreen card.
+    ((a.wide!==b.wide)|| (equal(a.bottom,b.bottom)&&equal(a.price,b.price)&&equal(a.action,b.action)));
 }
 
 for(const width of [320,390]) {

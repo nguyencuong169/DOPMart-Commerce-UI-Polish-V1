@@ -436,7 +436,8 @@ test('V1 market preview filters real exact-unit offers; board preview reads only
   await expect(market.locator('.cart-add-btn')).toBeVisible();
   await expect(market.locator('.product-title')).toContainText('Market ưu đãi');
   await expect(market.locator('.product-title')).toHaveAttribute('href', /homeUnit=Market/);
-  await expect(market.locator('.v1-seller-chip')).toContainText('thực');
+  await expect(market.locator('.v1-seller-chip')).toHaveCount(0);
+  await expect(market.locator('.product-title')).toHaveAttribute('aria-description',/thực/);
   await board.scrollIntoViewIfNeeded();
   await expect(board.getByText('Tin mới nhất',{exact:true})).toBeVisible();
   await expect(board.getByText('Tin riêng đã ẩn',{exact:true})).toHaveCount(0);

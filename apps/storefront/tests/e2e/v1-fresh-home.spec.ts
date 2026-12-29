@@ -308,8 +308,8 @@ for (const width of [320, 390, 1440]) {
     const add = card.locator('.cart-add-btn');
     await expect(card).toBeVisible();
     await expect(image).toHaveCSS('object-fit', 'contain');
-    await expect(merchant).toBeVisible();
-    await expect(merchant).toContainText('DOP Mart');
+    await expect(merchant).toHaveCount(0);
+    await expect(title).toHaveAttribute('aria-description','Gian hàng: DOP Mart');
     await expect(title).toHaveAccessibleName(/Sản phẩm/);
     const stage = await art.boundingBox();
     if (!stage) throw new Error('Missing card artwork');
@@ -322,13 +322,14 @@ for (const width of [320, 390, 1440]) {
       await title.focus();
       await expect(art).toHaveCSS('outline-style', 'solid');
     } else {
-      // Desktop favorite is a dedicated 44px header-row control, above
-      // the photo rather than overlaying the product's package.
+      // Desktop favorite stays 44px and clears the package. It may overlap
+      // the blank cream padding, not the rendered artwork.
       const icon=await heart.boundingBox(), bounds=await card.boundingBox();
       expect(icon).not.toBeNull();
       expect(icon!.width).toBeGreaterThanOrEqual(44);
       expect(icon!.height).toBeGreaterThanOrEqual(44);
-      expect(icon!.y+icon!.height).toBeLessThanOrEqual(stage.y+1);
+      const artwork=(await image.boundingBox())!;
+      expect(icon!.y+icon!.height).toBeLessThanOrEqual(artwork.y+1);
       expect(icon!.x).toBeGreaterThanOrEqual(bounds!.x);
       expect(icon!.x+icon!.width).toBeLessThanOrEqual(bounds!.x+bounds!.width+1);
       expect(stage.height).toBeGreaterThanOrEqual(164);

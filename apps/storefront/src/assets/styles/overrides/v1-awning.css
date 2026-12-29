@@ -4,7 +4,7 @@
 
 :root {
   --awning-red: var(--commerce-action);
-  --awning-red-mid: color-mix(in srgb, var(--commerce-action) 89%, var(--commerce-ink));
+  --awning-red-mid: var(--commerce-action);
   --awning-red-dark: var(--commerce-action-hover);
   --awning-cream: var(--commerce-media-bg);
   --awning-cream-border: color-mix(in srgb, var(--commerce-control-line) 75%, var(--commerce-promo-gold));

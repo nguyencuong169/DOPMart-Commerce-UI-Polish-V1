@@ -65,7 +65,7 @@ test('Combo cards keep a visible frame across home and the dedicated catalog', a
   }
 });
 
-test('V1 ordinary browsing rails use five wide cards; combo geometry stays independent', async ({page}) => {
+test('V1 catalog uses six wide cards; editorial and combo geometry stay independent', async ({page}) => {
   const ordinary = Array.from({length:8}, (_, i) => item('shelf-'+i, 'Món ưu đãi '+i, {
     oldPrice: 18000, homeShelf: 'sale',
   }));
@@ -120,7 +120,7 @@ test('V1 ordinary browsing rails use five wide cards; combo geometry stays indep
     for (const [width, expected] of matrix) {
       await page.setViewportSize({width,height:900});
       const label = (suffix || 'all products')+' at '+width;
-      expect(await columns(selector), label).toBe(isCombo ? expected-1 : width >= 1280 ? 5 : expected);
+      expect(await columns(selector), label).toBe(isCombo ? expected-1 : width >= 1440 ? 6 : width >= 1280 ? 5 : expected);
       expect(await noOverflow(), label).toBe(true);
       if (width >= 1440) {
         const panel = page.locator('#catalog-view .v1-catalog-panel');

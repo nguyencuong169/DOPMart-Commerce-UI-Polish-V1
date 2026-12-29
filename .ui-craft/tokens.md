@@ -45,7 +45,7 @@ Source of truth: `apps/storefront/src/assets/styles/tokens/design-tokens.css`,
 `overrides/commerce-v235.css` and the existing V1 component/page CSS. These
 are not tokens for V3 or V43.
 
-- Colors: use `--commerce-action`, `--commerce-action-hover`,
+- Colors: the approved V1 cart/action red is #B82D35; hover and focus use the same red with distinct feedback. The DOP mark uses that red and exact black lettering. Use `--commerce-action`, `--commerce-action-hover`,
   `--commerce-paper`, `--commerce-canvas`, `--commerce-ink`,
   `--commerce-muted`, `--commerce-line`, and existing semantic status
   tokens. Hero and campaign artwork retain their approved colors.
@@ -59,19 +59,18 @@ are not tokens for V3 or V43.
 - Spacing: existing 4px grid, 4/8/12/16/24/32px steps; 12px mobile inner gutter
   (8px narrow where defined). Main and navigation meet without outer gaps.
 - Radius: panel/card 16px; media/control 10px; circular cart controls.
-  Mobile cart, increase and decrease share a 30–34px visible disk inside
-  a 44×44px target.
+  Browse-card cart and quantity buttons use 40px desktop, 36px mobile, 34px on phones ≤359px disks within 44px targets. The exact-unit picker and transactional controls retain their approved geometry.
   Existing `--commerce-panel-shadow` and product floor-shadow calibration
   are retained. Product images preserve actual packaging proportions.
-- Mobile shopping: packshot first; compact seller and unit metadata, price
+- Mobile shopping: packshot first; compact exact-unit metadata (seller identity on detail and accessible label), price
   and 44px icon add on the same rail; exact quantity uses two 44px targets.
   At very narrow card widths the quantity state may consume an extra line
   rather than overlap the price or shrink the touch targets. Partner/combo
-  identities and stock warnings retain their necessary text.
+  identities remain accessible; the low-stock caption occupies the reserved cream stage footer, below artwork and contact shadow.
 - V1 message bar uses paper, semantic text/icon and DOP action accent
   rather than an ink-colored background; the optional CTA and dismiss
   have 44px targets. The unit picker uses exact sale-unit artwork
-  (placeholder if absent), compact thumbnail, unit label, availability,
+  (placeholder if absent), original exact-unit image in a 60–72px frame, unit label, availability,
   explicit price and one add action. On mobile detail, stock sits at the
   stage's lower left, aligned with zoom; title/seller stay left and
   current-unit price sits right. The quantity rail and Buy now use equal

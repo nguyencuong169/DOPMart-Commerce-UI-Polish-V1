@@ -193,6 +193,11 @@
 @media (min-width: 1440px) {
   @container commerce-card-rail (min-width: 1280px) {
     .commerce-adaptive-grid { --commerce-product-columns: 6; }
+    #catalog-view.v1-catalog-unified .commerce-adaptive-grid {
+      --commerce-product-columns:6;
+      --commerce-max-columns:6;
+      --commerce-grid-gap:var(--v1-wide-card-gap);
+    }
   }
 }
 
@@ -310,6 +315,18 @@
 }
 
 
+/* The full catalogue has six ordinary slots; incomplete rows remain centred. */
+@media (min-width:1440px) {
+  @container commerce-card-rail (min-width:1280px) {
+    .storefront-layout #catalog-view.v1-catalog-unified .commerce-grid-rail .product-grid.commerce-adaptive-grid:not(#best-shelf *):not(#deals-hot-grid):not(#cart-view:has(.cart-empty-panel) *):not(.commerce-adaptive-grid--combo):not(:has(> .commerce-combo-card)):has(> .commerce-product-card):not(:has(> :not(.commerce-product-card))):has(> .commerce-product-card:nth-child(6n + 1):nth-last-child(1)) > .commerce-product-card:nth-last-child(-n + 1) { --last-row-shift-6: 2.5; }
+    .storefront-layout #catalog-view.v1-catalog-unified .commerce-grid-rail .product-grid.commerce-adaptive-grid:not(#best-shelf *):not(#deals-hot-grid):not(#cart-view:has(.cart-empty-panel) *):not(.commerce-adaptive-grid--combo):not(:has(> .commerce-combo-card)):has(> .commerce-product-card):not(:has(> :not(.commerce-product-card))):has(> .commerce-product-card:nth-child(6n + 1):nth-last-child(2)) > .commerce-product-card:nth-last-child(-n + 2) { --last-row-shift-6: 2; }
+    .storefront-layout #catalog-view.v1-catalog-unified .commerce-grid-rail .product-grid.commerce-adaptive-grid:not(#best-shelf *):not(#deals-hot-grid):not(#cart-view:has(.cart-empty-panel) *):not(.commerce-adaptive-grid--combo):not(:has(> .commerce-combo-card)):has(> .commerce-product-card):not(:has(> :not(.commerce-product-card))):has(> .commerce-product-card:nth-child(6n + 1):nth-last-child(3)) > .commerce-product-card:nth-last-child(-n + 3) { --last-row-shift-6: 1.5; }
+    .storefront-layout #catalog-view.v1-catalog-unified .commerce-grid-rail .product-grid.commerce-adaptive-grid:not(#best-shelf *):not(#deals-hot-grid):not(#cart-view:has(.cart-empty-panel) *):not(.commerce-adaptive-grid--combo):not(:has(> .commerce-combo-card)):has(> .commerce-product-card):not(:has(> :not(.commerce-product-card))):has(> .commerce-product-card:nth-child(6n + 1):nth-last-child(4)) > .commerce-product-card:nth-last-child(-n + 4) { --last-row-shift-6: 1; }
+    .storefront-layout #catalog-view.v1-catalog-unified .commerce-grid-rail .product-grid.commerce-adaptive-grid:not(#best-shelf *):not(#deals-hot-grid):not(#cart-view:has(.cart-empty-panel) *):not(.commerce-adaptive-grid--combo):not(:has(> .commerce-combo-card)):has(> .commerce-product-card):not(:has(> :not(.commerce-product-card))):has(> .commerce-product-card:nth-child(6n + 1):nth-last-child(5)) > .commerce-product-card:nth-last-child(-n + 5) { --last-row-shift-6: 0.5; }
+    .storefront-layout #catalog-view.v1-catalog-unified .commerce-grid-rail .product-grid.commerce-adaptive-grid:not(#best-shelf *):not(#deals-hot-grid):not(#cart-view:has(.cart-empty-panel) *):not(.commerce-adaptive-grid--combo):not(:has(> .commerce-combo-card)):has(> .commerce-product-card):not(:has(> :not(.commerce-product-card))) > .commerce-product-card { inset-inline-start:calc((100% + var(--commerce-grid-gap)) * var(--last-row-shift-6,0)); }
+  }
+}
+
 /* --- Product Floor (product-floor.css) --- */
 /* One floor treatment: a soft, light contact shadow centred under the pack.
    No long cast: on light cards a dark streak reads as dirt, not depth.
@@ -389,9 +406,14 @@
   display: grid;
   place-items: center;
   --product-showcase-side: min(100cqi,100cqb);
-  --product-showcase-ground: .44;
+  --product-showcase-ground: .42;
   --product-floor-width: min(100cqi, calc(var(--product-showcase-side) * var(--product-floor-width-ratio) * 1.52));
   --product-floor-height: clamp(7px, calc(var(--product-floor-width) * .14), 15px);
+}
+@media(max-width:767px) {
+  .commerce-product-card:not(.commerce-combo-card) .product-media.has-product-floor {
+    --product-showcase-ground: .40;
+  }
 }
 .commerce-product-card:not(.commerce-combo-card) .product-media.has-product-floor > img[data-photo-calibrated] {
   position: relative;
@@ -408,7 +430,7 @@
 }
 .commerce-product-card:not(.commerce-combo-card) .product-media.has-product-floor:has(> img[data-loaded])::after {
   /* The contact core follows the pack footprint, not the card width. */
-  inset-block-start: calc(50% + var(--product-showcase-side) * var(--product-showcase-ground) + 3px);
+  inset-block-start: calc(50% + var(--card-media-floor-offset,0px) + var(--product-showcase-side) * var(--product-showcase-ground) + 3px);
   background: radial-gradient(closest-side,
     color-mix(in srgb, var(--commerce-ink) 55%, transparent) 12%,
     color-mix(in srgb, var(--commerce-ink) 24%, transparent) 56%,

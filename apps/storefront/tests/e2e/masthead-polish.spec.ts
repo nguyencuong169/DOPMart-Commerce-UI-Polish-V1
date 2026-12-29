@@ -279,8 +279,9 @@ for(const width of [320,390,430]){
     const paper=await dock.locator('.bnav-active-track > span').evaluate(el=>getComputedStyle(el).backgroundColor);
     const logo=header.getByRole('link',{name:'DOP Mart — Trang chủ'});
     await expect(header).toHaveCSS('background-color',color);
-    await expect(logo.locator('.brand-dop')).toHaveCSS('background-color','rgb(255, 197, 49)');
-    await expect(logo.locator('.brand-dop')).toHaveCSS('color','rgb(24, 24, 27)');
+    expect(color).toBe('rgb(184, 45, 53)');
+    await expect(logo.locator('.brand-dop')).toHaveCSS('background-color','rgb(184, 45, 53)');
+    await expect(logo.locator('.brand-dop')).toHaveCSS('color','rgb(0, 0, 0)');
     const menu=header.getByRole('button',{name:'Mở menu'});
     const search=header.getByRole('button',{name:'Mở tìm kiếm sản phẩm'});
     const bell=header.getByRole('button',{name:'Thông báo, 1 chưa đọc'});
@@ -296,7 +297,7 @@ for(const width of [320,390,430]){
     const addMetric=await unselected.evaluate(el=>({hit:el.getBoundingClientRect().width,disk:el.getBoundingClientRect().width-parseFloat(getComputedStyle(el).paddingInlineStart)-parseFloat(getComputedStyle(el).paddingInlineEnd)}));
     const selected=page.locator('.commerce-product-card .card-qty-stepper .card-qty-btn--plus').first();
     expect(addMetric.hit).toBeCloseTo(44,0);
-    expect(addMetric.disk).toBeCloseTo(44,0);
+    expect(addMetric.disk).toBeCloseTo(width<=359?34:36,0);
     expect(addMetric.disk).toBeCloseTo(await selected.evaluate(el=>parseFloat(getComputedStyle(el,'::before').width)),0);
     await screenshot('header-standard');
     await menu.click();
@@ -345,17 +346,17 @@ for(const width of [320,390,430]){
 }
 
 for (const width of [320, 390, 768, 1440]) {
-  test(`V1 DOP wordmark stays gold across campaign, standard header and navigation at ${width}px`, async ({ page }, testInfo) => {
+  test(`V1 DOP wordmark stays red with dark ink across campaign, standard header and navigation at ${width}px`, async ({ page }, testInfo) => {
     await installFixture(page);
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/?ui=v1');
     test.skip(await page.locator('html').getAttribute('data-storefront-design') !== 'v1', 'V1 wordmark only');
     const header = page.locator('.site-header .brand-logo');
-    const gold = 'rgb(255, 197, 49)';
-    const ink = 'rgb(24, 24, 27)';
+    const red = 'rgb(184, 45, 53)';
+    const ink = 'rgb(0, 0, 0)';
     const check = async (logo: ReturnType<Page['locator']>, shot: string) => {
       await expect(logo).toBeVisible();
-      await expect(logo.locator('.brand-dop')).toHaveCSS('background-color', gold);
+      await expect(logo.locator('.brand-dop')).toHaveCSS('background-color', red);
       await expect(logo.locator('.brand-dop')).toHaveCSS('color', ink);
       await expect(logo.locator('.brand-mart')).toBeVisible();
       if (process.env.DOP_LOGO_SHOTS) await logo.screenshot({ path: testInfo.outputPath(shot + '.png') });

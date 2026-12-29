@@ -1771,8 +1771,8 @@ html[data-storefront-design="v1"] .commerce-product-card .price-col .price-now {
   border-radius: var(--commerce-card-radius);
   border: 1px solid var(--commerce-line);
   box-shadow: var(--commerce-panel-shadow);
-  padding: 12px 12px 14px;
-  gap: 10px;
+  padding: 12px 12px 8px;
+  gap: 6px;
 }
 
 .commerce-product-card .product-media,
@@ -1813,6 +1813,22 @@ html[data-storefront-design="v1"] .commerce-product-card .price-col .price-now {
   overflow: hidden;
 }
 
+/* Use the quiet cream stage footer in the approved reference. The media
+   padding and calibrated floor reserve this lane before the caption is shown. */
+.storefront-layout .product-card.commerce-product-card .commerce-stock-quantity.card-stock-on-stage {
+  display:block;
+  position:absolute;
+  inset:auto auto 4px 5px;
+  z-index:2;
+  max-width:calc(100% - 10px);
+  margin:0;
+  padding:0;
+  pointer-events:none;
+  color:var(--commerce-status-warning);
+  font-size:12px;
+  line-height:1.25;
+  white-space:nowrap;
+}
 .commerce-product-card .commerce-stock-quantity {
   margin-top: 2px;
   font-size: 12px;
@@ -2255,7 +2271,8 @@ html[data-storefront-design="v1"] .commerce-product-card .price-col .price-now {
   }
   .commerce-product-card .product-media,
   .commerce-product-card.commerce-combo-card .product-media {
-    padding: 6px 4px;
+    --card-media-floor-offset:-7px;
+    padding: 4px 4px 18px;
     border-radius: var(--commerce-media-radius);
     background: var(--commerce-media-bg);
     border: 0;
@@ -2271,7 +2288,7 @@ html[data-storefront-design="v1"] .commerce-product-card .price-col .price-now {
     grid-template-rows:auto minmax(0,1fr) auto;
   }
   .commerce-product-card.commerce-combo-card .product-media {
-    padding: 4px;
+    padding: 4px 4px 18px;
   }
   .commerce-product-card.commerce-combo-card:not(:has(.commerce223-combo-art:is([data-count="3"],[data-count="4"]))) .product-media {
     aspect-ratio: 4 / 3;
@@ -2291,53 +2308,26 @@ html[data-storefront-design="v1"] .commerce-product-card .price-col .price-now {
     overflow: hidden;
     margin: 0;
     padding-inline: 3px;
-    gap: 2px;
+    /* Seller identity remains on detail and accessible link description. */
+    display:grid;
+    grid-template-columns:minmax(0,1fr);
+    align-items:start;
+    gap:2px;
   }
-  /* Packshot is the identity for regular DOP products. Keep shop and displayed
-     sale unit on one compact metadata line; partner names and low-stock notices
-     retain the room they need. */
-  .commerce-product-card:not(.commerce-combo-card,[data-partner-card]):has(.product-media img.product-img) .commerce-card-copy {
-    display: grid;
-    grid-template-columns: minmax(0,1fr) minmax(0,auto);
-    align-items: center;
-    gap: 3px;
-  }
-  .commerce-product-card:not(.commerce-combo-card,[data-partner-card]):has(.product-media img.product-img) .commerce-card-copy > .v1-seller-chip {
-    grid-column: 1;
-    width:100%;
-    container-name:commerce-seller;
-    container-type:inline-size;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    font-size: var(--commerce-caption-size);
-  }
-  .commerce-product-card:not(.commerce-combo-card,[data-partner-card]):has(.product-media img.product-img) .commerce-card-copy > .commerce-card-subinfo {
-    display: contents;
-  }
-  .commerce-product-card:not(.commerce-combo-card,[data-partner-card]):has(.product-media img.product-img) .commerce-card-copy .commerce-units-tag {
-    grid-column: 2;
-    max-inline-size: min(96px, 60cqi);
-    min-block-size: 0;
-    margin: 0;
-    text-align: end;
-  }
-  .commerce-product-card:not(.commerce-combo-card,[data-partner-card]):has(.product-media img.product-img) .commerce-card-copy .commerce-stock-quantity {
-    grid-column: 1/-1;
-    margin: 0;
+  .commerce-product-card .commerce-card-copy .commerce-units-tag {
+    max-inline-size:100%;
+    min-block-size:0;
+    margin:0;
+    text-align:start;
   }
   .commerce-product-card:has(.product-title:focus-visible) .product-media {
     outline: 2px solid var(--commerce-focus);
     outline-offset: 2px;
   }
-  .commerce-product-card .commerce-card-copy > .v1-seller-chip {
-    white-space: nowrap;
-    max-width: 100%;
-  }
   .storefront-layout .product-card.commerce-product-card .commerce-stock-quantity {
     display: none;
   }
-  .storefront-layout .product-card.commerce-product-card .commerce-stock-quantity[data-low="true"] {
+  .storefront-layout .product-card.commerce-product-card :is(.card-stock-in-copy,.card-stock-on-stage)[data-low="true"] {
     display: block;
   }
   .commerce-product-card .product-bottom {
@@ -2457,19 +2447,28 @@ html[data-storefront-design="v1"] .commerce-product-card .price-col .price-now {
     font-size: 16px;
     font-weight: 800;
   }
+  .commerce-product-card .commerce-card-visual {
+    background: var(--commerce-media-bg);
+    border-radius: var(--commerce-media-radius);
+  }
+  /* Keep the favorite's 44px hit area while reclaiming the empty top
+     strip. The media's existing 14px padding protects the artwork. */
   .commerce-product-card .product-top {
-    position: static;
+    position: relative;
     inset: auto;
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: space-between;
-    min-height: 36px;
-    margin-bottom: 4px;
+    height: 32px;
+    min-height: 32px;
+    margin-bottom: 0;
+    padding-inline: 6px;
     gap: 6px;
     pointer-events: auto;
   }
   .commerce-product-card .badge {
     padding: 2px 7px;
+    margin-block-start: 8px;
     border-radius: 6px;
     font-size: 12px;
     font-weight: 700;
@@ -2481,7 +2480,7 @@ html[data-storefront-design="v1"] .commerce-product-card .price-col .price-now {
     min-width: 44px;
     min-height: 44px;
     flex: 0 0 44px;
-    margin: -6px -6px -4px 0;
+    margin: 0;
     border-radius: 9999px;
     border: 0;
     background: transparent;
@@ -2503,7 +2502,8 @@ html[data-storefront-design="v1"] .commerce-product-card .price-col .price-now {
   }
   .commerce-product-card .product-media,
   .commerce-product-card.commerce-combo-card .product-media {
-    padding: 14px;
+    --card-media-floor-offset:-6px;
+    padding: 8px 14px 20px;
     background: var(--commerce-media-bg);
     border: 0;
     border-radius: var(--commerce-media-radius);
@@ -2619,98 +2619,156 @@ html[data-storefront-design="v1"] .commerce-product-card .price-col .price-now {
   background: var(--commerce-media-bg);
 }
 
-/* On phones, price is always directly below the seller/spec. Reserve the
-   same action row whether the exact unit is absent or already in the basket. */
-@media (max-width:767px) {
+/* The crossed-out reference price is above the payable amount. Only card
+   prices change order: other PriceDisplay usages retain their own pattern. */
+.commerce-product-card .price-col > .price-was { grid-row:1; }
+.commerce-product-card .price-col > .price-main { grid-row:2; }
+
+/* One compact price/action row wherever the full 44px-target stepper and
+   exact price fit. Center the action against the full two-line discounted
+   price group (or the single regular price). No blank track after the price. */
+.commerce-product-card .product-bottom:has(> :is(.cart-add-btn,.card-qty-stepper,.card-unit-summary)) {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) 110px;
+  grid-template-rows:minmax(44px,auto);
+  align-items:center;
+  gap:0 4px;
+  padding-inline:0;
+  min-block-size:44px;
+}
+.commerce-product-card .product-bottom:has(> :is(.cart-add-btn,.card-qty-stepper,.card-unit-summary)) > .price-col {
+  display:grid;
+  grid-column:1;
+  grid-row:1;
+  grid-template-rows:auto auto;
+  align-content:center;
+  align-items:center;
+  align-self:center;
+  justify-content:start;
+  min-block-size:44px;
+  padding-block:0;
+  row-gap:0;
+}
+.storefront-layout .commerce-product-card .product-bottom > :is(.cart-add-btn,.card-qty-stepper,.card-unit-summary) {
+  grid-column:2;
+  grid-row:1;
+  justify-self:end;
+}
+.storefront-layout .commerce-product-card .product-bottom > :is(.card-qty-stepper,.card-unit-summary) {
+  width:100%;
+}
+/* In a 164–175px card (the two-column 390px phone grid), reclaim
+   the count interval, not the 44px hit targets. Larger counts or prices
+   retain the full-width rail. */
+@container commerce-card (min-width:164px) and (max-width:175px) {
   .commerce-product-card .product-bottom:has(> :is(.cart-add-btn,.card-qty-stepper,.card-unit-summary)) {
-    display:grid;
+    grid-template-columns:minmax(0,1fr) 104px;
+    column-gap:2px;
+  }
+  .storefront-layout .commerce-product-card .product-bottom > .card-qty-stepper {
+    --v1-quantity-count:16px;
+    grid-template-columns:var(--v1-quantity-hit) minmax(0,1fr) var(--v1-quantity-hit);
+  }
+}
+/* An exact price and two 44px targets cannot be squeezed into the smallest
+   card. Expanded quantity uses a dedicated row only when required. */
+@container commerce-card (max-width:163px) {
+  .commerce-product-card .product-bottom:has(> :is(.cart-add-btn,.card-qty-stepper,.card-unit-summary)) {
     grid-template-columns:minmax(0,1fr);
-    grid-template-rows:auto auto;
+    grid-template-rows:auto 44px;
     align-items:start;
-    gap:4px;
-    padding-inline:0;
+    min-block-size:0;
+    gap:2px 0;
   }
   .commerce-product-card .product-bottom:has(> :is(.cart-add-btn,.card-qty-stepper,.card-unit-summary)) > .price-col {
     grid-row:1;
-    flex-direction:row;
-    flex-wrap:wrap;
-    align-items:baseline;
+    grid-template-rows:auto auto;
+    min-block-size:0;
     align-self:start;
-    justify-content:flex-start;
-    gap:2px 6px;
-    min-block-size:18px;
-    max-width:100%;
   }
-  .storefront-layout .commerce-product-card .product-bottom > .card-qty-stepper {
+  .storefront-layout .commerce-product-card .product-bottom > :is(.cart-add-btn,.card-qty-stepper,.card-unit-summary) {
+    grid-column:1;
     grid-row:2;
+    justify-self:center;
+  }
+  .storefront-layout .commerce-product-card .product-bottom > :is(.card-qty-stepper,.card-unit-summary) {
     grid-template-columns:var(--v1-quantity-hit) minmax(0,1fr) var(--v1-quantity-hit);
     justify-self:stretch;
     width:100%;
   }
-  .commerce-product-card .product-bottom > .cart-add-btn {
-    grid-row:2;
-    justify-self:center;
+  /* An unselected SKU needs only one 44px control, so do not leave an
+     entire blank action row. A full stepper expands beneath the price
+     only when there is physically insufficient inline space. */
+  .commerce-product-card .product-bottom:not(.card-wide-price):has(> .cart-add-btn):not(:has(> .cart-add-btn .card-action-state)) {
+    grid-template-columns:minmax(0,1fr) var(--v1-quantity-hit);
+    grid-template-rows:minmax(44px,auto);
+    align-items:center;
+    gap:0 4px;
+  }
+  .commerce-product-card .product-bottom:not(.card-wide-price):has(> .cart-add-btn):not(:has(> .cart-add-btn .card-action-state)) > .price-col {
+    grid-template-rows:auto auto;
+    align-self:center;
+    min-block-size:44px;
+  }
+  .storefront-layout .commerce-product-card .product-bottom:not(.card-wide-price) > .cart-add-btn:not(:has(.card-action-state)) {
+    grid-column:2;
+    grid-row:1;
+    justify-self:end;
   }
 }
+.commerce-product-card .product-bottom.card-wide-price:has(> :is(.cart-add-btn,.card-qty-stepper,.card-unit-summary)) {
+  grid-template-columns:minmax(0,1fr);
+  grid-template-rows:auto 44px;
+  min-block-size:0;
+  gap:2px 0;
+}
+.commerce-product-card .product-bottom.card-wide-price > .price-col {
+  grid-template-rows:auto auto;
+  min-block-size:0;
+}
+.storefront-layout .commerce-product-card .product-bottom.card-wide-price > :is(.cart-add-btn,.card-qty-stepper,.card-unit-summary) {
+  grid-column:1;
+  grid-row:2;
+  justify-self:center;
+}
+.storefront-layout .commerce-product-card .product-bottom.card-wide-price > .card-qty-stepper {
+  --v1-quantity-count:22px;
+}
 @media (min-width:768px) {
-  /* Anchor the first price baseline in a stable buying rail. An available
-     price can sit next to its old price, or the old price can wrap below. */
-  .commerce-product-card .product-bottom:has(> :is(.cart-add-btn,.card-qty-stepper,.card-unit-summary)) > .price-col {
-    flex-direction:row;
-    flex-wrap:wrap;
-    align-content:flex-start;
-    align-items:baseline;
-    align-self:stretch;
-    justify-content:flex-start;
-    min-block-size:44px;
-    padding-block:3px;
-    gap:1px 6px;
+  @container commerce-card (max-width:210px) {
+    .commerce-product-card .product-bottom .price-now { font-size:14px; }
+    .commerce-product-card .product-bottom .price-was { font-size:12px; }
   }
-  /* The narrow-card layout must not depend on cart state. Both states
-     reserve price and a dedicated action row before the first add. */
-  @container commerce-card (max-width:190px) {
-    .commerce-product-card .product-bottom:has(> :is(.cart-add-btn,.card-qty-stepper,.card-unit-summary)) {
-      grid-template-columns:minmax(0,1fr);
-      grid-template-rows:auto auto;
-      align-items:start;
-      gap:4px;
-    }
-    .commerce-product-card .product-bottom:has(> :is(.cart-add-btn,.card-qty-stepper,.card-unit-summary)) > .price-col {
-      grid-row:1;
-      min-block-size:18px;
-      padding-block:0;
-    }
-    .storefront-layout .commerce-product-card .product-bottom > .card-qty-stepper {
-      grid-row:2;
-      justify-self:end;
-      width:fit-content;
-    }
-    .commerce-product-card .product-bottom > .cart-add-btn {
-      grid-row:2;
-      justify-self:end;
-    }
-  }
-  /* Keep seller, title and unit together. Reserve a compact minimum on
-     the whole copy block; taller titles grow the grid row naturally. */
+  /* Single line title (full original in the detail link/tooltip), then
+     the exact sale unit; use a stable compact copy row in every cart state. */
   .commerce-product-card .commerce-card-copy {
     align-content:start;
     align-items:start;
-    min-block-size:68px;
+    min-block-size:36px;
+    gap:2px;
   }
   .commerce-product-card .commerce-card-copy > a.product-title {
-    display:-webkit-box;
-    -webkit-box-orient:vertical;
-    -webkit-line-clamp:2;
-    line-clamp:2;
-    white-space:normal;
+    display:block;
+    white-space:nowrap;
     overflow:hidden;
-    overflow-wrap:anywhere;
+    text-overflow:ellipsis;
     min-height:0;
   }
   .commerce-product-card .commerce-card-copy > .product-title--search-variant {
-    display:block;
-    -webkit-line-clamp:unset;
-    line-clamp:none;
+    display:flex;
+    gap:4px;
+    align-items:baseline;
+  }
+  .commerce-product-card .product-title--search-variant .product-title__search-main {
+    min-width:0;
+    flex:1 1 auto;
+  }
+  .commerce-product-card .product-title--search-variant .product-title__search-variant {
+    flex:0 0 auto;
+    max-width:65%;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
   }
 }
 
@@ -2731,17 +2789,12 @@ html[data-storefront-design="v1"] .commerce-product-card .price-col .price-now {
 }
 .commerce-combo-card [data-pack-retail-open] > .combo-pack-price,
 .commerce-combo-card:has(.product-title:focus-visible) [data-pack-retail] > .combo-pack-price { display:block; }
-/* The packshot mask removes only a verified white exterior. Keep the same
-   white paper across both slots, even if a remote image cannot be sampled. */
-.commerce-product-card.commerce-combo-card .product-media { background:var(--commerce-paper); }
+
 
 /* V1 combo information has a consistent reading order and quiet spacing.
    Artwork dimensions and the existing purchase controls stay unchanged. */
 .storefront-content .commerce-combo-card .commerce-card-copy {
-  display:flex; flex-direction:column; align-items:flex-start; gap:5px;
-}
-.storefront-content .commerce-combo-card .commerce-card-copy > .v1-seller-chip {
-  order:-1; margin:0;
+  display:flex; flex-direction:column; align-items:flex-start; gap:2px;
 }
 .storefront-content .commerce-combo-card .commerce-card-copy > a.product-title {
   min-block-size:0; margin:0; line-height:1.35;
@@ -2751,7 +2804,7 @@ html[data-storefront-design="v1"] .commerce-product-card .price-col .price-now {
 
 /* The reason is part of the standard disabled purchase action, including narrow cards. */
 /* The card holds the showcased sale unit; a larger or mixed basket opens the exact-unit editor. */
-.commerce-product-card .commerce-units-tag.card-unit-trigger { display:inline-flex;align-items:center;gap:3px;min-height:24px;padding:0;border:0;background:transparent;color:var(--commerce-muted);cursor:pointer;text-align:start;justify-content:flex-end; }
+.commerce-product-card .commerce-units-tag.card-unit-trigger { display:inline-flex;align-items:center;gap:3px;min-height:24px;padding:0;border:0;background:transparent;color:var(--commerce-muted);cursor:pointer;text-align:start;justify-content:flex-start; }
 .commerce-product-card .card-unit-trigger > span { min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
 .commerce-product-card .card-unit-trigger svg { flex:none; }
 .commerce-product-card .card-unit-summary { display:flex;align-items:center;justify-content:center;gap:4px;min-width:0;min-height:44px;padding:4px 7px;border:0;border-radius:var(--radius-pill); background:var(--commerce-action);color:var(--commerce-paper);font:750 12px/1.2 var(--font-body);text-align:center;cursor:pointer; }
@@ -2760,10 +2813,9 @@ html[data-storefront-design="v1"] .commerce-product-card .price-col .price-now {
 .commerce-product-card .card-unit-summary:not(:disabled):hover { background:var(--commerce-action-hover); }
 .commerce-product-card .card-unit-summary:disabled { opacity:.65;cursor:not-allowed; }
 .commerce-product-card .card-unit-summary:focus-visible,.commerce-product-card .card-unit-trigger:focus-visible { outline:2px solid var(--commerce-focus);outline-offset:2px; }
-.commerce-product-card.smart-cart-multi .product-bottom { display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto 44px;align-items:start;gap:4px; }
-.commerce-product-card.smart-cart-multi .product-bottom > .price-col { grid-row:1;min-block-size:18px;padding-block:0; }
-.commerce-product-card.smart-cart-multi .product-bottom > :is(.card-unit-summary,.card-qty-stepper) { grid-row:2;justify-self:stretch;inline-size:100%; }
-.commerce-product-card.smart-cart-multi .product-bottom > .cart-add-btn { grid-row:2;justify-self:center; }
+@media (max-width:767px) {
+  .commerce-product-card .commerce-units-tag.card-unit-trigger { justify-content:flex-start; }
+}
 @media (max-width:767px) {
   .commerce-product-card.smart-cart-morph .product-bottom > :is(.card-qty-stepper,.card-unit-summary) { animation:v1-cart-expand var(--motion-base) var(--ease-out) both; }
   .commerce-product-card.smart-cart-morph .product-bottom > .cart-add-btn { animation:v1-cart-contract var(--motion-base) var(--ease-out) both; }
@@ -2802,7 +2854,9 @@ html[data-storefront-design="v1"] .commerce-product-card .price-col .price-now {
 .commerce-product-card.card-preview-only .product-bottom {
   grid-template-columns:minmax(0,1fr);
   min-height:0;
+  row-gap:2px;
 }
+.commerce-product-card.card-preview-only .price-col { display:grid; grid-template-rows:auto auto; }
 @media (max-width: 767px) {
   /* The same mobile title policy on every card: real packshots lead, with accessible name and focus reveal. */
   .commerce-product-card:not(.commerce-combo-card, [data-partner-card="true"]):has(.product-media img.product-img) .commerce-card-copy > .product-title:not(:focus-visible) {
@@ -2844,17 +2898,14 @@ html[data-storefront-design="v1"] .commerce-product-card .price-col .price-now {
   }
   .commerce-product-card:is(.commerce-combo-card, [data-partner-card="true"], :not(:has(.product-media img.product-img))) .commerce-card-copy > .product-title {
     position: static;
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
+    display: block;
     width: 100%;
     height: auto;
     max-height: none;
     clip-path: none;
     overflow: hidden;
-    white-space: normal;
-    overflow-wrap: anywhere;
+    white-space: nowrap;
+    text-overflow: ellipsis;
     font-size: 13px;
     font-weight: 700;
     line-height: 1.3;

@@ -243,13 +243,17 @@ for (const [width, terminal] of [[390, 'completed'], [1440, 'cancelled']] as con
     await expect(groupCart(0)).toHaveCount(0);
     // Simulate a user opening their invite on this same window.
     await page.goto('/group-order/lunch');
-    // In an open V1 mobile room, master intentionally swaps the group link
-    // for contextual management. Outside that room it remains a basket link.
+    // In an open V1 mobile room, the contextual management button replaces
+    // the group cart link. Outside the room it remains a counted basket link.
     if (width < 768) {
-      const management = nav.getByRole('button', {name: 'Menu đặt hàng nhóm'});
+      const management = nav.getByRole('button', {name: 'Menu đặt hàng nhóm', exact: true});
       await expect(management).toBeVisible();
+      await expect(management).toHaveAttribute('aria-haspopup', 'dialog');
       await expect(management.locator('.bnav-badge')).toHaveCount(0);
       await expect(groupCart(0)).toHaveCount(0);
+      await management.click();
+      await expect(page.locator('#mobile-group-menu')).toBeVisible();
+      await page.getByRole('button', {name: 'Đóng menu đặt hàng nhóm'}).click();
     } else {
       await expect(groupCart(0)).toBeVisible();
       await expect(badge(0)).toHaveCount(0);

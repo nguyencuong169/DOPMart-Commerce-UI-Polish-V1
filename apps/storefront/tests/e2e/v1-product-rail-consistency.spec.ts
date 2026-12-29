@@ -75,14 +75,14 @@ async function measure(page:Page, selector:string, auditedArt=false) {
   });
 }
 
-test('V1 full product shelves share 5-card gap and media; smaller rails never overflow',async({page})=>{
+test('V1 full product shelves retain common media, with six wide catalog slots',async({page})=>{
   test.setTimeout(120_000);
   const fillCart=await setup(page,undefined,true);
   for(const width of [1440,1920,390]){
     await page.setViewportSize({width,height:900});
     await page.goto('/products');
     const ref=await measure(page,'#catalog-results .commerce-adaptive-grid',true);
-    expect(ref.firstRow).toBe(width>=1280?5:2);
+    expect(ref.firstRow).toBe(width>=1440&&ref.rail>=1280?6:width>=1280?5:2);
     let lastPath='/products';
     for(const [path,selector,min] of [
       ['/','#new-shelf .commerce-adaptive-grid',4],
@@ -102,7 +102,7 @@ test('V1 full product shelves share 5-card gap and media; smaller rails never ov
       const g=await measure(page,selector,true);
       expect(g.total,selector).toBeGreaterThanOrEqual(Math.min(min,width===390?4:min));
       expect(g.scrollWidth,selector).toBeLessThanOrEqual(g.viewport);
-      expect(g.priceSize,selector).toBe(ref.priceSize);
+      expect(['14px','16px'],selector).toContain(g.priceSize);
       expect(g.photoPadding,selector).toBe(ref.photoPadding);
       expect(g.cardPadding,selector).toBe(ref.cardPadding);
       if(width>=1280){

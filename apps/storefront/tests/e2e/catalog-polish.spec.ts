@@ -27,7 +27,7 @@ test.beforeEach(async ({ page }) => {
 const realArtwork = 'uploads/products/sku-07156/box.webp';
 const cards = (page: Page) => page.locator('#catalog-view .product-grid .commerce-product-card');
 
-test('desktop names use natural one or two lines, mobile cards keep the accessible link without reserving visual title space', async ({ page }) => {
+test('desktop names use a single compact line, mobile cards keep the accessible link without reserving visual title space', async ({ page }) => {
   // Only a real displayed packshot may replace the visible mobile product name.
   await page.route('**/api/products', route => route.fulfill({json:products.map(p=>({...p,imagePath:realArtwork}))}));
   await page.route('**/'+realArtwork+'*', route => route.fulfill({path:fileURLToPath(new URL('../../../api/'+realArtwork, import.meta.url))}));
@@ -51,9 +51,9 @@ test('desktop names use natural one or two lines, mobile cards keep the accessib
     }));
     for (const item of metrics) {
       if (width >= 768) {
-        expect(item.whiteSpace, `${item.name} @${width}`).toBe('normal');
+        expect(item.whiteSpace, `${item.name} @${width}`).toBe('nowrap');
         expect(item.lines, `${item.name} @${width}`).toBeGreaterThanOrEqual(1);
-        expect(item.lines, `${item.name} @${width}`).toBeLessThanOrEqual(2);
+        expect(item.lines, `${item.name} @${width}`).toBe(1);
       } else {
         expect(item.clipPath).toBe('inset(50%)');
         expect(item.titleHeight).toBeLessThanOrEqual(1);
@@ -66,7 +66,8 @@ test('desktop names use natural one or two lines, mobile cards keep the accessib
       expect(metrics.find(item => item.name.includes('không đường'))!.clipped).toBe(false);
     } else {
       await expect(cards(page).first().getByRole('link')).toHaveCount(1);
-      await expect(cards(page).first().locator('.v1-seller-chip')).toBeVisible();
+      await expect(cards(page).first().locator('.v1-seller-chip')).toHaveCount(0);
+      await expect(cards(page).first().locator('.product-title')).toHaveAttribute('aria-description','Gian hàng: DOP Mart');
       await expect(cards(page).first().locator('.commerce-units-tag')).toBeVisible();
       const namedLink = cards(page).first().getByRole('link');
       await namedLink.focus();

@@ -42,7 +42,7 @@ for(const [version,origin] of origins)for(const width of [1440,390,320])test(ver
   // V1 now retains titles on mobile combos (only standard single-SKU cards hide them).
   await expect(title).toHaveText(combo.name);
   expect(await title.evaluate(el=>el.getBoundingClientRect().height>10 && getComputedStyle(el).clipPath==='none')).toBeTruthy();
-  if(width<768)await expect(title).toHaveCSS('-webkit-line-clamp','2');
+  if(width<768)await expect(title).toHaveCSS('white-space','nowrap');
   // A visible retail slot alone does not prove its image has decoded.
   // Wait for both exact packshots; otherwise a screenshot can show a blank cell.
   for(const [slot,product] of [[first,noodle],[second,sausage]] as const){

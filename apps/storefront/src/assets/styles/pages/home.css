@@ -1337,6 +1337,14 @@
 /* Product-led colors from V1 tokens: evergreen for cold drinks, sapphire/gold
    for noodles, red retained for brand. The shared surface extends under the
    transparent menu; the artwork, motion and knockout typography stay intact. */
+#storefront-view.commerce-home #hero-section.campaign-hero[data-theme="brand"] {
+  --campaign-deep: var(--commerce-action);
+  --campaign-mid: var(--commerce-action);
+  --hero-ko-bg: var(--commerce-action);
+  --hero-eyebrow-text: var(--commerce-action);
+  --hero-eyebrow-shadow: var(--commerce-action);
+  --hero-pill-hl-text: var(--commerce-action);
+}
 #storefront-view.commerce-home #hero-section.campaign-hero[data-theme="break"] {
   --campaign-deep: var(--v1-gift-jade-deep);
   --campaign-mid: var(--v1-gift-jade-light);

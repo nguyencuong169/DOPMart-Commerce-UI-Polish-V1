@@ -1826,8 +1826,9 @@ html[data-storefront-design="v1"] #pdp-view .pdp25-prices strong {
 #pdp-view .pdp25-related--short .product-title {
   min-block-size: 0;
   height: auto;
-  white-space: normal;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
 }
 #pdp-view .pdp25-related--short .product-bottom {
   grid-area: price;
