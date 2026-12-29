@@ -499,7 +499,7 @@ function resetFilters() {
 
           <span v-if="archivedLink(item)">Chỉ xem</span>
           <div v-else-if="item.own" class="v43-ad-actions">
-            <IconButton action="edit-ad" icon="edit" label="Sửa tin của bạn" :data-id="item.index" :disabled="busy" />
+            <IconButton v-if="!item.expired && canReact(item.post)" action="edit-ad" icon="edit" label="Sửa tin của bạn" :data-id="item.index" :disabled="busy" />
             <IconButton action="delete-ad" icon="trash" label="Xóa tin của bạn" :data-id="item.index" :disabled="busy" />
           </div>
           <button v-else type="button" class="v43-ad-ico" data-act="report-ad" :data-id="item.index" :disabled="busy" aria-label="Ẩn / Báo cáo" title="Ẩn / Báo cáo"><AppIcon name="flag" /></button>

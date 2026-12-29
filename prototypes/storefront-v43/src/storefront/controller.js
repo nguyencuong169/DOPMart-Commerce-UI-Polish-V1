@@ -2693,7 +2693,7 @@ function adPhotoPicker(post,locked=()=>false){
  return {View,sync,release,rebase,count:()=>visible().length,dirty:()=>state.shots.length>0||state.removed.length>0}
 }
 function openLiveAdEditor(post){
- if(!adSession||adSession!==commerce.token()||post&&!post.own)return
+ if(!adSession||adSession!==commerce.token()||post&&(!post.own||post.ended||post.expired||post.until&&post.until<=Date.now()))return
  const requestId=makeId()
  const feedback=reactive({busy:false,error:'',step:'',conflict:false,latest:null,loadingLatest:false})
  const photos=adPhotoPicker(post,()=>feedback.busy)

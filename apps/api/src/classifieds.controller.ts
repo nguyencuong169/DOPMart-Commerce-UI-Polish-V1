@@ -16,6 +16,16 @@ const FEED_LIMIT = 150;
 const THREAD_LIMIT = 200;
 const read = <T>(fn: () => T): T => { try { return fn(); } catch { throw new BadRequestException('Invalid classifieds data'); } };
 const activeWhere = (now: Date): Prisma.ClassifiedPostWhereInput => ({ deletedAt: null, endedAt: null, expiresAt: { gt: now } });
+const visibleWhere = (actor: string, now: Date): Prisma.ClassifiedPostWhereInput => ({
+  ...activeWhere(now), reports: { none: { reporterId: actor, hiddenAt: { not: null } } },
+});
+const readableWhere = (actor: string, now: Date): Prisma.ClassifiedPostWhereInput => ({
+  deletedAt: null, OR: [{ ownerId: actor }, visibleWhere(actor, now)],
+});
+// Every mutation of a listing or its children shares this transaction lock across API processes.
+async function lockPost(tx: Prisma.TransactionClient, postId: string) {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'classified-post:' + postId}))`;
+}
 // All operations that can add an active listing serialize on the same owner key.
 async function lockOwner(tx: Prisma.TransactionClient, ownerId: string) {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'classifieds:' + ownerId}))`;
@@ -72,7 +82,7 @@ class ClassifiedUploadGuard implements CanActivate {
     if (typeof header!=='string'||!header.startsWith('Bearer ')||header.length>200) throw new UnauthorizedException();
     const session=await this.db.customerSession.findUnique({where:{hash:digest(header.slice(7))}});
     if(!session||session.expiresAt<=new Date())throw new UnauthorizedException();
-    if(!await this.db.classifiedPost.findFirst({where:{id:req.params.id,ownerId:session.customerId,deletedAt:null},select:{id:true}}))throw new NotFoundException('Listing not found');
+    if(!await this.db.classifiedPost.findFirst({where:{id:req.params.id,ownerId:session.customerId,...activeWhere(new Date())},select:{id:true}}))throw new NotFoundException('Listing not found');
     req.uploadActor=session.customerId;
     return true;
   }
@@ -97,7 +107,7 @@ export class ClassifiedsController {
     const actor = await this.actor(header), now = new Date();
     return this.db.$transaction(async tx => {
       const visible = await tx.classifiedPost.findMany({
-        where: { ...activeWhere(now), reports: { none: { reporterId: actor, hiddenAt: { not: null } } } },
+        where: visibleWhere(actor, now),
         select: feedSelect(actor), orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: FEED_LIMIT,
       });
       const mine = await tx.classifiedPost.findMany({
@@ -153,10 +163,7 @@ export class ClassifiedsController {
   async detail(@Headers('authorization') header: string, @Param('id') id: string) {
     const actor = await this.actor(header), now = new Date();
     const row = await this.db.classifiedPost.findFirst({
-      where: { id, deletedAt: null, OR: [
-        { ownerId: actor },
-        { ...activeWhere(now), reports: { none: { reporterId: actor, hiddenAt: { not: null } } } },
-      ] },
+      where: { id, ...readableWhere(actor, now) },
       select: feedSelect(actor),
     });
     if (!row) throw new NotFoundException('Listing not found');
@@ -200,21 +207,16 @@ export class ClassifiedsController {
     return this.mutate(await this.actor(header), id, read(() => classifiedMutationVersion(body)), 'delete');
   }
   private async mutate(actor: string, id: string, version: number, action: 'edit'|'finish'|'renew'|'delete', draft?: ReturnType<typeof classifiedDraft>) {
-    const now = new Date();
     const base = { id, ownerId: actor, deletedAt: null, version };
-    const condition = action === 'finish' ? activeWhere(now) : action === 'renew'
-      ? { OR: [{ endedAt: { not: null } }, { expiresAt: { lte: now } }] } : {};
-    const data = action === 'finish' ? { endedAt: now } : action === 'renew' ? { endedAt: null, expiresAt: classifiedExpiry(now) }
-      : action === 'delete' ? { deletedAt: now } : draft!;
     const result = await this.db.$transaction(async tx => {
-      if (action === 'renew') {
-        await lockOwner(tx, actor);
-        await assertRoom(tx, actor, now);
-      }
-      // Serialize with upload/replacement so an in-flight photo cannot outlive its post.
-      if (action === 'delete') {
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'classified-images:' + id}))`;
-      }
+      if (action === 'renew') await lockOwner(tx, actor);
+      await lockPost(tx, id);
+      const now = new Date();
+      if (action === 'renew') await assertRoom(tx, actor, now);
+      const condition = action === 'finish' || action === 'edit' ? activeWhere(now) : action === 'renew'
+        ? { OR: [{ endedAt: { not: null } }, { expiresAt: { lte: now } }] } : {};
+      const data = action === 'finish' ? { endedAt: now } : action === 'renew' ? { endedAt: null, expiresAt: classifiedExpiry(now) }
+        : action === 'delete' ? { deletedAt: now } : draft!;
       const { count } = await tx.classifiedPost.updateMany({
         where: { ...base, ...condition }, data: { ...data, version: { increment: 1 } },
       });
@@ -249,15 +251,15 @@ export class ClassifiedsController {
     const requestId = key === undefined ? undefined : read(() => classifiedRequestId({ requestId: key }));
     const prefix = requestId ? photoRequestPrefix(postId, actor, requestId) : undefined;
     const imageId = prefix ? prefix + digest(JSON.stringify([replaceId ?? null, createHash('sha256').update(file.buffer).digest('hex')])).slice(0, 30) : undefined;
-    const post = await this.db.classifiedPost.findFirst({ where: { id: postId, ownerId: actor, deletedAt: null }, select: { id: true } });
+    const post = await this.db.classifiedPost.findFirst({ where: { id: postId, ownerId: actor, ...activeWhere(new Date()) }, select: { id: true } });
     if (!post) throw new NotFoundException('Listing not found');
     // Validate and store first; the row only appears once the file is safely on disk.
     const path = await this.images.save(postId, file.buffer);
     let result: { id: string; previousPath?: string; reused?: boolean };
     try {
       result = await this.db.$transaction(async tx => {
-        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'classified-images:' + postId}))`;
-        const owned = await tx.classifiedPost.findFirst({ where: { id: postId, ownerId: actor, deletedAt: null }, select: { id: true } });
+        await lockPost(tx, postId);
+        const owned = await tx.classifiedPost.findFirst({ where: { id: postId, ownerId: actor, ...activeWhere(new Date()) }, select: { id: true } });
         if (!owned) throw new NotFoundException('Listing not found');
         if (prefix) {
           const existing = await tx.classifiedImage.findFirst({ where: { postId, id: { startsWith: prefix } }, select: { id: true, deletedAt: true } });
@@ -293,18 +295,25 @@ export class ClassifiedsController {
   @Post(':id/images/:imageId/delete')
   async removeImage(@Headers('authorization') header: string, @Param('id') postId: string, @Param('imageId') imageId: string) {
     const actor = await this.actor(header);
-    const image = await this.db.classifiedImage.findFirst({ where: { id: imageId, postId, deletedAt: null, post: { ownerId: actor, deletedAt: null } }, select: { id: true, path: true } });
-    if (!image) throw new NotFoundException('Image not found');
-    await this.db.classifiedImage.updateMany({ where: { id: image.id, deletedAt: null }, data: { deletedAt: new Date() } });
+    const image = await this.db.$transaction(async tx => {
+      await lockPost(tx, postId);
+      const image = await tx.classifiedImage.findFirst({ where: {
+        id: imageId, postId, deletedAt: null, post: { ownerId: actor, ...activeWhere(new Date()) },
+      }, select: { id: true, path: true } });
+      if (!image) throw new NotFoundException('Image not found');
+      await tx.classifiedImage.update({ where: { id: image.id }, data: { deletedAt: new Date() } });
+      return image;
+    });
     await this.images.remove(image.path).catch(error => console.warn('[classified-image] cleanup incomplete', image.id, error));
     return { ok: true };
   }
 
-  // The link in the feed is the credential (see classifiedImageLink). Photos of removed posts stop loading at once.
+  // The signed link identifies its viewer; visibility is checked again on every image read.
   @Get('images/:imageId')
   async image(@Param('imageId') imageId: string, @Query() query: { c?: unknown; b?: unknown; s?: unknown }, @Res() res: { setHeader(name: string, value: string): void; end(body: Buffer): void }) {
-    if (!verifyClassifiedImageLink(imageSecret(), imageId, query, new Date())) throw new NotFoundException('Image not found');
-    const row = await this.db.classifiedImage.findFirst({ where: { id: imageId, deletedAt: null, post: { deletedAt: null } }, select: { path: true } });
+    const now = new Date();
+    if (typeof query.c !== 'string' || !verifyClassifiedImageLink(imageSecret(), imageId, query, now)) throw new NotFoundException('Image not found');
+    const row = await this.db.classifiedImage.findFirst({ where: { id: imageId, deletedAt: null, post: readableWhere(query.c, now) }, select: { path: true } });
     const file = row && await this.images.read(row.path);
     if (!file) throw new NotFoundException('Image not found');
     res.setHeader('Content-Type', file.type);
@@ -317,13 +326,13 @@ export class ClassifiedsController {
   // Explicit desired state is safe to repeat; old clients retain the toggle contract.
   @Post(':id/like')
   async like(@Headers('authorization') header: string, @Param('id') postId: string, @Body() body: { reaction?: unknown; desiredReaction?: unknown } | undefined) {
-    const customerId = await this.actor(header), now = new Date();
+    const customerId = await this.actor(header);
     const reaction = read(() => classifiedReaction(body?.reaction));
     const explicit = body?.desiredReaction !== undefined;
     const desired = explicit && body.desiredReaction !== null ? read(() => classifiedReaction(body.desiredReaction)) : null;
     return this.db.$transaction(async tx => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'classified-like:' + postId + ':' + customerId}))`;
-      const post = await this.visiblePost(tx, postId, customerId, now);
+      await lockPost(tx, postId);
+      const post = await this.visiblePost(tx, postId, customerId, new Date());
       const current = await tx.classifiedLike.findUnique({ where: { postId_customerId: { postId, customerId } }, select: { reaction: true } });
       const mine = explicit ? desired : current?.reaction === reaction ? null : reaction;
       if (mine === null) await tx.classifiedLike.deleteMany({ where: { postId, customerId } });
@@ -349,12 +358,15 @@ export class ClassifiedsController {
   @Header('Cache-Control', 'private, no-store')
   async reactions(@Headers('authorization') header: string, @Param('id') postId: string) {
     const actor = await this.actor(header);
-    await this.visiblePost(this.db, postId, actor, new Date());
-    const rows = await this.db.classifiedLike.findMany({
-      where: { postId }, orderBy: [{ createdAt: 'desc' }, { customerId: 'asc' }], take: 100,
-      select: { customerId: true, reaction: true, customer: { select: { name: true } } },
-    });
-    return { reactions: rows.map(row => ({ author: row.customer.name, mentionRef: mentionRef(postId, row.customerId), reaction: row.reaction, own: row.customerId === actor })) };
+    return this.db.$transaction(async tx => {
+      const post = await tx.classifiedPost.findFirst({ where: { id: postId, ...readableWhere(actor, new Date()) }, select: { id: true } });
+      if (!post) throw new NotFoundException('Listing not found');
+      const rows = await tx.classifiedLike.findMany({
+        where: { postId }, orderBy: [{ createdAt: 'desc' }, { customerId: 'asc' }], take: 100,
+        select: { customerId: true, reaction: true, customer: { select: { name: true } } },
+      });
+      return { reactions: rows.map(row => ({ author: row.customer.name, mentionRef: mentionRef(postId, row.customerId), reaction: row.reaction, own: row.customerId === actor })) };
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
   }
 
   @Get(':id/comments')
@@ -364,8 +376,8 @@ export class ClassifiedsController {
     const actor = await this.actor(header), now = new Date();
     return this.db.$transaction(async tx => {
       // The poster can still read replies after the listing ended or expired; everyone else only while it is online.
-      const own = await tx.classifiedPost.findFirst({ where: { id: postId, ownerId: actor, deletedAt: null }, select: { id: true } });
-      if (!own) await this.visiblePost(tx, postId, actor, now);
+      const post = await tx.classifiedPost.findFirst({ where: { id: postId, ...readableWhere(actor, now) }, select: { id: true } });
+      if (!post) throw new NotFoundException('Listing not found');
       const rows = await tx.classifiedComment.findMany({
         where: { postId, deletedAt: null }, select: commentSelect(actor), orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: THREAD_LIMIT,
       });
@@ -397,10 +409,10 @@ export class ClassifiedsController {
     const prefix = requestId ? 'c-' + digest(JSON.stringify(['classified-comment-v1', authorId, postId, requestId])).slice(0, 30) + '-' : undefined;
     const commentId = prefix ? prefix + digest(JSON.stringify([text, parentId, [...refs].sort()])).slice(0, 31) : undefined;
     return this.db.$transaction(async tx => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'classified-comment:' + authorId}))`;
-      const post = await this.visiblePost(tx, postId, authorId, now);
+      await lockPost(tx, postId);
+      const post = await this.visiblePost(tx, postId, authorId, new Date());
       if (prefix) {
-        // The same per-author transaction lock protects lookup, insert and notification fan-out.
+        // The post transaction lock protects lookup, insert, cascade deletion and notification fan-out.
         // Include soft-deleted comments so a retry cannot resurrect one.
         const prior = await tx.classifiedComment.findFirst({
           where: { postId, authorId, id: { startsWith: prefix } }, select: { ...commentSelect(authorId), deletedAt: true },
@@ -464,11 +476,11 @@ export class ClassifiedsController {
   // Keep legacy toggle requests; explicit desiredLiked requests can be repeated safely.
   @Post(':id/comments/:commentId/like')
   async likeComment(@Headers('authorization') header: string, @Param('id') postId: string, @Param('commentId') commentId: string, @Body() body?: { desiredLiked?: unknown }) {
-    const customerId = await this.actor(header), now = new Date();
+    const customerId = await this.actor(header);
     if (body?.desiredLiked !== undefined && typeof body.desiredLiked !== 'boolean') throw new BadRequestException('Invalid desiredLiked');
     return this.db.$transaction(async tx => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'classified-comment-like:' + commentId + ':' + customerId}))`;
-      await this.visiblePost(tx, postId, customerId, now);
+      await lockPost(tx, postId);
+      await this.visiblePost(tx, postId, customerId, new Date());
       const comment = await tx.classifiedComment.findFirst({ where: { id: commentId, postId, deletedAt: null }, select: { id: true } });
       if (!comment) throw new NotFoundException('Comment not found');
       const current = await tx.classifiedCommentLike.findUnique({ where: { commentId_customerId: { commentId, customerId } }, select: { commentId: true } });
@@ -486,6 +498,8 @@ export class ClassifiedsController {
     const actor = await this.actor(header);
     const now = new Date();
     return this.db.$transaction(async tx => {
+      await lockPost(tx, postId);
+      await this.visiblePost(tx, postId, actor, new Date());
       const result = await tx.classifiedComment.updateMany({
         where: { id: commentId, postId, deletedAt: null, OR: [{ authorId: actor }, { post: { ownerId: actor } }] },
         data: { deletedAt: now },
@@ -500,7 +514,7 @@ export class ClassifiedsController {
   // Only listings the caller can currently see (online, not hidden by their own report) accept reactions.
   private async visiblePost(tx: Prisma.TransactionClient | PrismaService, postId: string, actor: string, now: Date) {
     const post = await tx.classifiedPost.findFirst({
-      where: { id: postId, ...activeWhere(now), reports: { none: { reporterId: actor, hiddenAt: { not: null } } } },
+      where: { id: postId, ...visibleWhere(actor, now) },
       select: { id: true, ownerId: true, title: true },
     });
     if (!post) throw new NotFoundException('Listing not found');
@@ -511,7 +525,8 @@ export class ClassifiedsController {
   async report(@Headers('authorization') header: string, @Param('id') postId: string, @Body() body: unknown) {
     const reporterId = await this.actor(header), reason = read(() => classifiedReason(body)), now = new Date();
     await this.db.$transaction(async tx => {
-      const post = await tx.classifiedPost.findFirst({ where: { id: postId, ownerId: { not: reporterId }, ...activeWhere(now) }, select: { id: true } });
+      await lockPost(tx, postId);
+      const post = await tx.classifiedPost.findFirst({ where: { id: postId, ownerId: { not: reporterId }, ...activeWhere(new Date()) }, select: { id: true } });
       if (!post) throw new NotFoundException('Listing not found');
       // Keep the first report as evidence. Restore clears only the reporter's hide flag.
       await tx.classifiedReport.createMany({ data: { postId, reporterId, reason, createdAt: now, hiddenAt: now }, skipDuplicates: true });
@@ -591,6 +606,7 @@ export class ClassifiedsAdminController {
   async remove(@Param('id') id: string, @Body() body: unknown, @Req() req: { staff: { id: string } }) {
     const version = read(() => classifiedMutationVersion(body));
     await this.db.$transaction(async tx => {
+      await lockPost(tx, id);
       const result = await tx.classifiedPost.updateMany({
         where: { id, deletedAt: null, version },
         data: { deletedAt: new Date(), version: { increment: 1 } },
@@ -619,6 +635,7 @@ export class ClassifiedsAdminController {
       const owner = await tx.classifiedPost.findFirst({ where: { id, deletedAt: { not: null } }, select: { ownerId: true } });
       if (!owner) throw new NotFoundException('Listing not found');
       await lockOwner(tx, owner.ownerId);
+      await lockPost(tx, id);
       // A concurrent restore may have completed while waiting for the owner lock.
       const post = await tx.classifiedPost.findFirst({
         where: { id, deletedAt: { not: null } },

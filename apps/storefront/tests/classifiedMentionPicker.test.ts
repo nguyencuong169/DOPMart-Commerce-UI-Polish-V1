@@ -20,6 +20,22 @@ describe('classified mentions', () => {
     expect(reactors.people(post)).toEqual([]);
   });
 
+  it('refreshes an open roster when the reaction changes without changing the total', async () => {
+    const post = { id: 'p', count: 1, reaction: 'heart' };
+    const fetchPeople = vi.fn().mockResolvedValueOnce(['heart']).mockResolvedValueOnce(['wow']).mockResolvedValueOnce(['another wow']);
+    const reactors = useClassifiedReactors<typeof post, string>(p => p.id, p => p.count, fetchPeople, p => p.reaction);
+    await reactors.prime(post);
+    expect(reactors.people(post)).toEqual(['heart']);
+    post.reaction = 'wow';
+    expect(reactors.people(post)).toEqual([]);
+    await reactors.prime(post);
+    expect(reactors.people(post)).toEqual(['wow']);
+    reactors.reactorsOf(post.id).open = true;
+    reactors.refreshOpen(post);
+    await vi.waitFor(() => expect(reactors.people(post)).toEqual(['another wow']));
+    expect(fetchPeople).toHaveBeenCalledTimes(3);
+  });
+
   it('announces the selected option; Tab and Escape do not edit the draft', () => {
     const post = { id: 'p', text: 'Hẹn bạn @ha' };
     const picker = useClassifiedMentionPicker<typeof post>({

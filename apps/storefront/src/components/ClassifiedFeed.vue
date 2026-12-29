@@ -293,6 +293,7 @@ async function load(quiet = true) {
     if (!held) rankHot();
     loaded.value = true;
     loadFailed.value = false;
+    if (v1Board) for (const post of new Map([...snapshot.value.entries, ...snapshot.value.mine].map(row => [row.id,row])).values()) refreshOpen(post);
   } catch {
     if (mine === revision) loadFailed.value = true;
   }
@@ -409,6 +410,7 @@ async function recheckLinked() {
       if (view.value === 'new' && !isArchivedLink(post) && isArchivedLink(next)) view.value = 'mine';
       if (threads[post.id]?.revision !== threadRevision || threads[post.id]?.busy) next.commentCount = linkedPost.value?.commentCount ?? next.commentCount;
       linkedPost.value = next;
+      if (v1Board && !snapshot.value.entries.some(row => row.id === next.id) && !snapshot.value.mine.some(row => row.id === next.id)) refreshOpen(next);
     }
   } catch (error) {
     if (mounted && linkedRevision === revision && (error as { status?: number }).status === 404) forgetLinked(post.id);
@@ -737,6 +739,18 @@ async function editV1(post: Classified, intent: ClassifiedDraft, current: () => 
 async function submitV1() {
   const owner = draftOwner(), session = sessionRevision(), intent = trimDraft(draft), original = editing.value;
   const current = () => mounted && connected.value && sessionRevision() === session && formOpen.value;
+  if (original && !pendingEdit && sameDraft(draftFromPost(original), intent) && (shots.value.length || removedImages.value.length)) {
+    const state = await classifiedsApi.operationState(original.id);
+    if (!current()) return;
+    if (!state.post || classifiedState(state.post) !== 'active' || state.post.version !== original.version) {
+      editConflict.value = true;
+      latestEdit.value = state.post && classifiedState(state.post) === 'active' ? state.post : null;
+      formError.value = !state.post || classifiedState(state.post) !== 'active'
+        ? 'Bài không còn mở để sửa. Bản nháp và ảnh vẫn ở đây.'
+        : 'Bài đã thay đổi. Kiểm tra trước khi lưu ảnh.';
+      return;
+    }
+  }
   const saved = original ? await editV1(original, intent, current) : await createV1(owner, intent, current);
   if (!saved || !current()) return;
   const wasNew = !original;
@@ -748,6 +762,15 @@ async function submitV1() {
     if (!current()) return;
     editing.value = { ...saved, images: [...keptImages.value] };
     formError.value = 'Đã lưu nội dung bài. Còn ảnh chưa xác nhận; bấm Lưu bài để kiểm tra lại.';
+    try {
+      const state = await classifiedsApi.operationState(saved.id);
+      if (!current()) return;
+      if (!state.post || classifiedState(state.post) !== 'active') {
+        editConflict.value = true;
+        latestEdit.value = null;
+        formError.value = 'Bài không còn mở để sửa. Ảnh chưa lưu vẫn ở đây.';
+      }
+    } catch { /* Preserve the pending keyed photo on an uncertain read. */ }
     await load(false);
     return;
   }
@@ -988,6 +1011,7 @@ async function react(post: Classified, kind: ClassifiedReactionKind) {
       if ([reactionCheckMessage, reactionFailureMessage].includes(notice.value)) notice.value = '';
     }
     for (const p of copies()) apply(p, result);
+    if (v1Board) refreshOpen(post);
     if (redesignedBoard) {
       const label = CLASSIFIED_REACTIONS.find(r => r.kind === result.reaction)?.label;
       reactionNote.value = `${label ? `Đã chọn ${label}` : 'Đã bỏ cảm xúc'}. Bài có ${result.likeCount} cảm xúc.`;
@@ -1030,8 +1054,9 @@ async function react(post: Classified, kind: ClassifiedReactionKind) {
 }
 
 // The reactor list and the mention picker share one post-local lookup.
-const { reactorsOf, toggleReactors, prime, people, clear: clearReactors } = useClassifiedReactors<Classified, ClassifiedReactor>(
+const { reactorsOf, toggleReactors, prime, people, refreshOpen, clear: clearReactors } = useClassifiedReactors<Classified, ClassifiedReactor>(
   post => post.id, post => post.likeCount, async post => (await classifiedsApi.reactors(post.id)).reactions,
+  v1Board ? post => JSON.stringify([post.reaction, post.reactions]) : undefined,
 );
 const emojiOf = (kind: ClassifiedReactionKind) => CLASSIFIED_REACTIONS.find(r => r.kind === kind)?.emoji ?? '';
 const { selectedMentionRefs, clearMentionDraft, mentionOptions, mentionIndex, mentionListId, mentionOptionId, mentionActiveId, mentionFocus, mentionBlur, mentionBeforeInput, mentionInput, mentionKey, pickMention, clear: clearMentions } = useClassifiedMentionPicker<Classified>({
@@ -1588,7 +1613,7 @@ function askDelete(post: Classified) {
                   @react="kind => react(p, kind)" @thread="toggleThread(p)" @ask="askPoster(p)" @reactors="toggleReactors(p)" @report="startReport(p)"
                   @edit="openForm(p)" @finish="change(p, 'finish')" @renew="change(p, 'renew')" @remove="askDelete(p)" />
                 <div v-if="hasReactions(p) && reactorsOf(p.id).open" class="cf-reactors">
-                  <p v-if="reactorsOf(p.id).loading" class="cf-thread-note" role="status">Đang tải…</p>
+                  <p v-if="reactorsOf(p.id).loading && (!v1Board || !reactorsOf(p.id).items.length)" class="cf-thread-note" role="status">Đang tải…</p>
                   <p v-else-if="reactorsOf(p.id).error" class="cf-error" role="alert">Chưa tải được danh sách.</p>
                   <ul v-else><li v-for="(who, i) in reactorsOf(p.id).items" :key="i"><span aria-hidden="true">{{ emojiOf(who.reaction) }}</span>{{ who.own ? `${who.author} (bạn)` : who.author }}</li></ul>
                 </div>
@@ -1641,7 +1666,7 @@ function askDelete(post: Classified) {
                   <button type="button" class="cf-link" @click="toggleThread(p)">{{ p.commentCount }} bình luận</button>
                 </div>
                 <div v-if="hasReactions(p) && reactorsOf(p.id).open" class="cf-reactors">
-                  <p v-if="reactorsOf(p.id).loading" class="cf-thread-note" role="status">Đang tải…</p>
+                  <p v-if="reactorsOf(p.id).loading && (!v1Board || !reactorsOf(p.id).items.length)" class="cf-thread-note" role="status">Đang tải…</p>
                   <p v-else-if="reactorsOf(p.id).error" class="cf-error" role="alert">Chưa tải được danh sách.</p>
                   <ul v-else><li v-for="(who, i) in reactorsOf(p.id).items" :key="i"><span aria-hidden="true">{{ emojiOf(who.reaction) }}</span>{{ who.own ? `${who.author} (bạn)` : who.author }}</li></ul>
                 </div>

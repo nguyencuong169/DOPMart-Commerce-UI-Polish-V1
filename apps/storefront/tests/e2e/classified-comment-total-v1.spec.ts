@@ -176,3 +176,35 @@ test('V1 create keeps its pending key through reload and verifies instead of rep
   await expect(page.getByText('Đã đăng. Bài hiển thị 7 ngày.')).toBeVisible();
   expect(writes).toBe(1);
 });
+
+test('V1 open reactor roster refreshes even when the total stays the same', async ({page})=>{
+  const now=Date.now();
+  let reaction:'heart'|'wow'='heart', rosterReads=0;
+  const snapshot=():Classified=>({id:'qa-roster',title:'Tin QA danh sách cảm xúc',type:'Chia sẻ',body:'Nội dung QA',contact:'Nhắn trong bình luận',detail:null,
+    own:true,created:now,until:now+86400000,ended:false,expired:false,version:1,author:'QA',likeCount:1,commentCount:0,liked:false,
+    reaction:null,reactions:{heart:Number(reaction==='heart'),haha:0,wow:Number(reaction==='wow'),sad:0},images:[]});
+  await page.setViewportSize({width:390,height:844});
+  await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','qa-board'));
+  await page.route('**/api/**',async route=>{
+    const path=new URL(route.request().url()).pathname;
+    if(path.endsWith('/qa-roster/reactions')) {
+      rosterReads++;
+      return route.fulfill({json:{reactions:[{author:'Đồng nghiệp QA',reaction,own:false}]}});
+    }
+    const post=snapshot();
+    return route.fulfill({json:path.endsWith('/classifieds')?{entries:[post],mine:[post],hiddenCount:0}
+      :path.endsWith('/profile')?{id:'qa',name:'QA',email:'qa@example.test'}:path.endsWith('/notifications')?{items:[],unreadCount:0}:[]});
+  });
+  await page.goto('/rao-vat?ui=v1');
+  const row=page.locator('.cf-post').filter({has:page.getByRole('heading',{name:'Tin QA danh sách cảm xúc'})});
+  await row.getByRole('button',{name:'Thêm thao tác'}).click();
+  await row.getByRole('button',{name:/Xem ai đã thả cảm xúc/}).click();
+  const people=row.locator('.cf-reactors');
+  await expect(people).toContainText('❤️');
+  reaction='wow';
+  await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+  await expect(row.locator('.cf-like-emoji')).toContainText('😮');
+  await expect(people).toContainText('😮');
+  await expect(people).not.toContainText('❤️');
+  expect(rosterReads).toBeGreaterThan(1);
+});

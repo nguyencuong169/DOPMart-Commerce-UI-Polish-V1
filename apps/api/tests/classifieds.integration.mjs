@@ -268,6 +268,25 @@ try {
  assert.equal(after.commentCount,201);assert.ok(!after.comments.some(row=>row.id===oldRoot.id||row.id===oldChild.id));
  assert.equal((await ok(a,oldItem)).commentCount,201);
  assert.equal((await ok(a,oldItem+'/comments/'+extra.id+'/delete','POST')).commentCount,200);
+ // Force the historical race: reply inserted, notification blocked; root deletion must wait for the same post lock.
+ const concurrentRoot=await ok(b,oldItem+'/comments','POST',{body:'Concurrent root',requestId:randomUUID()});
+ const gate=new Client({connectionString:database.href});await gate.connect();await gate.query('BEGIN');
+ await gate.query('LOCK TABLE "CustomerNotification" IN SHARE MODE');
+ const pendingReply=call(c,oldItem+'/comments','POST',{body:'Concurrent reply',parentId:concurrentRoot.id,requestId:randomUUID()});
+ let pendingDelete;
+ const waitLock=async sql=>{
+  for(let i=0;i<50;i++){if(Number((await gate.query(sql)).rows[0].count)>0)return true;await new Promise(r=>setTimeout(r,50));}
+  return false;
+ };
+ try {
+  assert.ok(await waitLock("SELECT count(*) FROM pg_locks l JOIN pg_class c ON c.oid=l.relation WHERE c.relname='CustomerNotification' AND NOT granted"));
+  pendingDelete=call(a,oldItem+'/comments/'+concurrentRoot.id+'/delete','POST');
+  assert.ok(await waitLock("SELECT count(*) FROM pg_locks WHERE locktype='advisory' AND NOT granted"),'root deletion must serialize with reply');
+ } finally { await gate.query('COMMIT');await gate.end(); }
+ const replyResult=await pendingReply, deleteResult=await pendingDelete;
+ assert.equal(replyResult.status,201);assert.equal(deleteResult.status,201);
+ assert.ok((await db.query('SELECT "deletedAt" FROM "ClassifiedComment" WHERE id=$1',[replyResult.data.id])).rows[0].deletedAt);
+ assert.equal((await ok(a,oldItem+'/comments')).commentCount,200);
  console.log('PASS authoritative comment total across capped/focused reads, same-key replay and cascading deletion');
  await ok(a,oldItem+'/delete','POST',{version:oldPost.version});
  assert.equal((await call(a,item+'/report','POST',{reason:'Tin trùng lặp'})).status,404);
@@ -318,6 +337,11 @@ try {
  const asOwner=(await ok(a,route)).mine.find(x=>x.id===p.id);assert.equal(asOwner.images.length,4);assert.ok(asOwner.images.some(image=>image.id===swap.data.id));
  const asB=(await ok(b,route)).entries.find(x=>x.id===p.id);assert.equal(asB.images.length,4);
  assert.notEqual(asB.images[0].url,asOwner.images[0].url,'links are per viewer');
+ await ok(b,item+'/report','POST',{reason:'Tin trùng lặp'});
+ assert.equal((await fetchImage(asB.images[0].url)).status,404,'viewer report revokes old signed link');
+ assert.equal((await fetchImage(asOwner.images[0].url)).status,200,'another viewer remains unaffected');
+ await ok(b,route+'/restore','POST');
+ assert.equal((await fetchImage(asB.images[0].url)).status,200,'restored visibility restores the still-valid link');
  const served=await fetchImage(asB.images[0].url);
  assert.match(served.headers.get('cache-control') ?? '', /\bno-store\b/i, 'a browser must check image availability again after moderation or replacement');
  assert.equal(served.status,200);assert.equal(served.headers.get('content-type'),'image/png');assert.deepEqual(Buffer.from(await served.arrayBuffer()),png);
@@ -341,6 +365,13 @@ try {
  await ok(a,item+'/finish','POST',{version:mine.version});
  assert.equal((await ok(c,route)).entries.some(x=>x.id===p.id),false);
  mine=(await ok(a,route)).mine.find(x=>x.id===p.id);assert.ok(mine.expired);
+ assert.equal((await call(a,item,'PATCH',{...update,version:mine.version})).status,409,'archive cannot be edited');
+ assert.equal((await upload(a,item+'/images',png)).status,404,'archive cannot add a photo');
+ assert.equal((await call(a,item+'/images/'+mine.images[0].id+'/delete','POST')).status,404,'archive cannot remove a photo');
+ assert.equal((await call(b,item+'/reactions')).status,404);
+ assert.ok(Array.isArray((await ok(a,item+'/reactions')).reactions),'owner can read archived reactions');
+ assert.equal((await fetchImage((await ok(a,item)).images[0].url)).status,200,'owner can read archived photos');
+ assert.equal((await fetchImage(asB.images[1].url)).status,404,'old nonowner link revoked on closure');
  await ok(a,item+'/renew','POST',{version:mine.version});
  assert.equal((await ok(c,route)).entries.some(x=>x.id===p.id),true);
  // Simulate server time passing using only the disposable fixture row.

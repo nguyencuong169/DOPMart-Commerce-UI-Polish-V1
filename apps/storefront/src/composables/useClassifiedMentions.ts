@@ -1,30 +1,38 @@
 import { reactive } from 'vue';
 import { applyMention, classifiedMentionOptions, mentionQuery, mentionToken, type MentionPerson } from '../utils/classifiedMentions';
 
-export function useClassifiedReactors<Post, Reactor>(key: (post: Post) => string, count: (post: Post) => number, fetchPeople: (post: Post) => Promise<Reactor[]>) {
-  interface Entry { open: boolean; loading: boolean; items: Reactor[]; error: boolean; loadedAt: number; failedAt: number; count: number }
+export function useClassifiedReactors<Post, Reactor>(key: (post: Post) => string, count: (post: Post) => number, fetchPeople: (post: Post) => Promise<Reactor[]>, fingerprint?: (post: Post) => string) {
+  interface Entry { open: boolean; loading: boolean; items: Reactor[]; error: boolean; loadedAt: number; failedAt: number; count: number; stamp: string }
   const entries = reactive(new Map<string, Entry>()) as Map<string, Entry>;
+  const pendingRefresh = new Map<string, Post>();
   function reactorsOf(id: string) {
-    if (!entries.has(id)) entries.set(id, { open: false, loading: false, items: [], error: false, loadedAt: -Infinity, failedAt: -Infinity, count: 0 });
+    if (!entries.has(id)) entries.set(id, { open: false, loading: false, items: [], error: false, loadedAt: -Infinity, failedAt: -Infinity, count: 0, stamp: '' });
     return entries.get(id)!;
   }
-  async function prime(post: Post, explicit = false) {
+  async function prime(post: Post, explicit = false, force = false) {
     const id = key(post), total = count(post);
     if (!id || !total) return;
-    const entry = reactorsOf(id), now = Date.now();
-    if (entry.loading || (!entry.error && total === entry.count && now - entry.loadedAt < 30_000) ||
-        (!explicit && entry.error && now - entry.failedAt < 3_000)) return;
+    const entry = reactorsOf(id), now = Date.now(), stamp = fingerprint?.(post) ?? '';
+    if (entry.loading) { if (force) pendingRefresh.set(id, post); return; }
+    if (!force && ((!entry.error && total === entry.count && stamp === entry.stamp && now - entry.loadedAt < 30_000) ||
+        (!explicit && entry.error && now - entry.failedAt < 3_000))) return;
     entry.loading = true;
     entry.error = false;
     try {
       entry.items = await fetchPeople(post);
       entry.count = total;
+      entry.stamp = stamp;
       entry.loadedAt = Date.now();
     } catch {
       entry.error = true;
       entry.failedAt = Date.now();
     } finally {
       entry.loading = false;
+      const next = pendingRefresh.get(id);
+      if (entries.get(id) === entry && next) {
+        pendingRefresh.delete(id);
+        if (entry.open) void prime(next, true, true);
+      }
     }
   }
   function toggleReactors(post: Post) {
@@ -32,13 +40,14 @@ export function useClassifiedReactors<Post, Reactor>(key: (post: Post) => string
     if (!id) return;
     const entry = reactorsOf(id);
     entry.open = !entry.open;
-    if (entry.open) void prime(post, true);
+    if (entry.open) void prime(post, true, !!fingerprint);
   }
+  function refreshOpen(post: Post) { if (entries.get(key(post))?.open) void prime(post, true, true); }
   function people(post: Post): readonly Reactor[] {
     const entry = entries.get(key(post));
-    return entry && count(post) > 0 && count(post) === entry.count ? entry.items : [];
+    return entry && count(post) > 0 && count(post) === entry.count && (fingerprint?.(post) ?? '') === entry.stamp ? entry.items : [];
   }
-  return { reactorsOf, toggleReactors, prime, people, clear: () => entries.clear() };
+  return { reactorsOf, toggleReactors, prime, people, refreshOpen, clear: () => { entries.clear(); pendingRefresh.clear(); } };
 }
 
 export function useClassifiedMentionPicker<Post>(config: {
