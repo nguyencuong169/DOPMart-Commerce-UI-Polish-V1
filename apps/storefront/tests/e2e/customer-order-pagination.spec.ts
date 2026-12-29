@@ -27,11 +27,31 @@ for(const version of ['v1','v2','v3']) test(version+': bounded history reaches o
  await page.goto('/orders?ui='+version);
  await expect(page.getByText('Trang 1 / 25',{exact:true})).toBeVisible();
  await expect(page.getByRole('heading',{name:'#history-125'})).toBeVisible();
+ if(version==='v1'){
+   const card=page.locator('.customer26-order').filter({has:page.getByRole('heading',{name:'#history-125'})});
+   await expect(card.locator('time')).toHaveText('07:00 05/05/2025');
+   await expect(card.locator('time')).toHaveAttribute('datetime',rows[124]!.createdAt);
+   await expect(card.locator('.customer26-status')).toHaveText('Đã giao');
+   const note=card.locator('.customer212-order-status-note');
+   if(page.viewportSize()!.width<768){
+     await expect(note).toBeHidden();
+     if(page.viewportSize()!.width===320 && page.viewportSize()!.height===568){
+       const dock=await page.locator('.mobile-bnav').boundingBox();
+       const action=await card.getByRole('button',{name:'Mua lại',exact:true}).boundingBox();
+       expect(action!.y+action!.height).toBeLessThanOrEqual(dock!.y+1);
+       expect(action!.height).toBeGreaterThanOrEqual(44);
+     }
+   }else await expect(note).toBeVisible();
+ }
  if(process.env.ORDER_HISTORY_SHOTS) await page.screenshot({path:process.env.ORDER_HISTORY_SHOTS+'/'+version+'-'+page.viewportSize()?.width+'.png',fullPage:true,animations:'disabled'});
  await page.getByRole('button',{name:'Trang sau',exact:true}).click();
  await expect(page.getByRole('heading',{name:'#history-120'})).toBeVisible();
  await page.getByRole('textbox',{name:'Tìm theo mã đơn hoặc sản phẩm'}).fill('history-001');
  await expect(page.getByRole('heading',{name:'#history-001'})).toBeVisible();
+ if(version==='v1'){
+   const active=page.locator('.customer26-order').filter({has:page.getByRole('heading',{name:'#history-001'})});
+   await expect(active.locator('.customer216-inline-tracking')).toBeVisible();
+ }
  expect(queries.some(q=>q.get('q')==='history-001')).toBeTruthy();
  // A no-match page must retain filters so users can recover without leaving.
  const search=page.getByRole('textbox',{name:'Tìm theo mã đơn hoặc sản phẩm'});
@@ -73,6 +93,10 @@ test('V1 late second page cannot replace a newer cancelled-order search',async({
  await page.getByRole('textbox',{name:'Tìm theo mã đơn hoặc sản phẩm'}).fill('cancelled-target');
  await expect(page.getByRole('heading',{name:'#cancelled-target'})).toBeVisible();
  await expect(page.getByText('Đã hủy',{exact:true}).first()).toBeVisible();
+ const cancelled=page.locator('.customer26-order').filter({has:page.getByRole('heading',{name:'#cancelled-target'})});
+ const cancelledNote=cancelled.locator('.customer212-order-status-note');
+ if(page.viewportSize()!.width<768)await expect(cancelledNote).toBeHidden();
+ else await expect(cancelledNote).toBeVisible();
  const lateResponse=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/commerce/orders'&&new URL(r.url()).searchParams.get('page')==='2');
  release();
  await lateResponse;

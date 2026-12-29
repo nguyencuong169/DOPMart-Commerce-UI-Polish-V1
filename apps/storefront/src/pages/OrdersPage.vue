@@ -59,6 +59,7 @@ import {
   orderRebuyItems,
   summarizeRebuy,
   orderStatusMessage,
+  compactOrderDate,
   isActiveOrder,
 } from "../utils/customerOrders";
 import { pendingCheckout, finishCheckout } from "../utils/pendingCheckout";
@@ -882,7 +883,7 @@ onUnmounted(() => {
             >
               <div class="customer26-order-head">
                 <div>
-                  <p class="customer26-muted">{{ o.dateLabel }}</p><span v-if="o.groupOrder" class="customer26-group-order-tag">Đơn nhóm · {{ o.groupOrder.name }}</span>
+                  <p class="customer26-muted"><time v-if="!v2" :datetime="o.isoDate" :title="o.dateLabel">{{ compactOrderDate(o.isoDate, o.dateLabel) }}</time><template v-else>{{ o.dateLabel }}</template></p><span v-if="o.groupOrder" class="customer26-group-order-tag">Đơn nhóm · {{ o.groupOrder.name }}</span>
                   <div class="customer216-order-code">
                     <h2>#{{ o.id }}</h2>
                     <button
@@ -905,7 +906,7 @@ onUnmounted(() => {
                 compact
                 class="customer216-inline-tracking"
               />
-              <p v-else-if="!splitOrders" class="customer212-order-status-note">
+              <p v-else-if="!splitOrders" class="customer212-order-status-note" :data-status="!v2 ? o.statusKey : undefined">
                 {{ orderStatusMessage(o.statusKey) }}
               </p>
               <div v-if="!splitOrders && o.combos?.length && (v2 || selectedOrderId !== o.id || groupPacking(o))" class="purchase-note"><strong>Combo đã mua</strong><div v-for="c in o.combos" :key="c.comboId">{{ c.name }} × {{ c.quantity }} · {{ formatMoney(c.unitPrice*c.quantity) }}</div><small>Giá combo đã nằm trong tổng đơn; bên dưới là các sản phẩm thành phần và sản phẩm lẻ.</small></div>

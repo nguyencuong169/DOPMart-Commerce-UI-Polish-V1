@@ -10,6 +10,14 @@ export function normalizeOrderStatus(status:string) {
   const key=status==='completed'?'delivered':status;
   return {key,label:orderStatuses.find(([k])=>k===key)?.[1]??'Trạng thái chưa xác định'};
 }
+const shortOrderDate = new Intl.DateTimeFormat('vi-VN',{
+  timeZone:'Asia/Ho_Chi_Minh',hour:'2-digit',minute:'2-digit',
+  day:'2-digit',month:'2-digit',year:'numeric',hourCycle:'h23',
+});
+export function compactOrderDate(isoDate:string, fallback:string){
+  const date=new Date(isoDate);
+  return Number.isFinite(date.valueOf()) ? shortOrderDate.format(date) : fallback;
+}
 export function orderProgress(status:string) {
   return ['pending','confirmed','shipping','delivered'].indexOf(normalizeOrderStatus(status).key);
 }

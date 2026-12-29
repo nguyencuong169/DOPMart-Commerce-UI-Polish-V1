@@ -4201,6 +4201,17 @@ html[data-storefront-design="v1"] :is(#orders-view, #account-view) .customer26-o
     white-space: nowrap;
     overflow-wrap: normal;
   }
+  /* Terminal status is already explicit in the badge. Keep active/unknown
+     messages and tracking visible; compact the history only on phones. */
+  #orders-view .customer212-order-status-note:is([data-status="delivered"],[data-status="cancelled"]) {
+    display: none;
+  }
+  #orders-view .customer26-order-head {
+    padding-block-end: var(--space-2);
+  }
+  #orders-view .customer26-order-products {
+    padding-block: var(--space-3);
+  }
   .customer26 .customer26-order-product > img,
   html[data-storefront-design="v1"] :is(#orders-view, #account-view) .customer26-order-product > .artwork-empty {
     width: 54px;

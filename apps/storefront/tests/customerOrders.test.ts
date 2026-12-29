@@ -1,9 +1,13 @@
 import { recordedUnitArtwork } from '../src/utils/productArtwork';
 import { describe, it, expect } from 'vitest';
-import { normalizeOrderStatus, orderProgress, planRebuy, summarizeRebuy, matchesOrderStatus, orderStatusMessage, accountRebuyCards, accountRebuyCardsFromSummary, orderRebuyItems } from '../src/utils/customerOrders';
+import { normalizeOrderStatus, orderProgress, planRebuy, summarizeRebuy, matchesOrderStatus, orderStatusMessage, accountRebuyCards, accountRebuyCardsFromSummary, orderRebuyItems, compactOrderDate } from '../src/utils/customerOrders';
 import type { Order } from '../src/stores/orders';
 import { PRODUCTS } from './fixtures/catalog';
 describe('customer order experience',()=>{
+  it('formats a compact V1 order timestamp in the office timezone without changing the recorded moment',()=>{
+    expect(compactOrderDate('2026-12-31T17:00:15Z','fallback')).toBe('00:00 01/01/2027');
+    expect(compactOrderDate('invalid','timestamp unavailable')).toBe('timestamp unavailable');
+  });
   it('normalizes server states and keeps confirmed visible',()=>{
     expect(normalizeOrderStatus('completed')).toEqual({key:'delivered',label:'Đã giao'});
     expect(normalizeOrderStatus('confirmed').label).toBe('Đã xác nhận');

@@ -64,7 +64,7 @@ import NotificationInbox from "../components/common/NotificationInbox.vue";
 import ProductCard from "../components/ProductCard.vue";
 import CatalogProductArtwork from "../components/common/CatalogProductArtwork.vue";
 import OrderTracking from "../components/common/OrderTracking.vue";
-import { accountRebuyCards, accountRebuyCardsFromSummary, isActiveOrder } from "../utils/customerOrders";
+import { accountRebuyCards, accountRebuyCardsFromSummary, isActiveOrder, compactOrderDate } from "../utils/customerOrders";
 import {
   filterWishProducts,
   planWishlistSelection,
@@ -942,7 +942,7 @@ const activeOrderArtwork = computed(() => {
                     <h2 id="acct-active-title">Đơn đang xử lý</h2>
                     <p class="acct-active-meta">
                       <span class="acct-order-id" :title="activeOrders[0].id">#{{ orderRef(activeOrders[0].id) }}</span>
-                      <span>{{ activeOrders[0].dateLabel }} · {{ activeOrders[0].items.reduce((sum, item) => sum + item.qty, 0) }} món</span>
+                      <span><time :datetime="activeOrders[0].isoDate" :title="activeOrders[0].dateLabel">{{ compactOrderDate(activeOrders[0].isoDate, activeOrders[0].dateLabel) }}</time> · {{ activeOrders[0].items.reduce((sum, item) => sum + item.qty, 0) }} món</span>
                     </p>
                   </div>
                   <span class="customer26-status" :data-status="activeOrders[0].statusKey">{{ activeOrders[0].status }}</span>
@@ -1062,7 +1062,7 @@ const activeOrderArtwork = computed(() => {
                 /></span>
                 <div>
                   <strong :title="o.id">#{{ orderRef(o.id) }}</strong
-                  ><small>{{ o.dateLabel }}<template v-if="!v2 && recentAmounts.get(o.id)?.label"> · {{ recentAmounts.get(o.id)?.label }}</template></small>
+                  ><small><time v-if="!v2" :datetime="o.isoDate" :title="o.dateLabel">{{ compactOrderDate(o.isoDate, o.dateLabel) }}</time><template v-else>{{ o.dateLabel }}</template><template v-if="!v2 && recentAmounts.get(o.id)?.label"> · {{ recentAmounts.get(o.id)?.label }}</template></small>
                 </div>
                 <span class="customer26-status" :data-status="o.statusKey">{{
                   o.status
@@ -1116,8 +1116,8 @@ const activeOrderArtwork = computed(() => {
             <div class="customer26-section-heading customer26-wishlist-heading">
               <div>
                 <h2>Danh sách đã lưu</h2>
-                <span v-if="!v2" class="v1-wish-count" aria-live="polite">{{ commerce.wishlist.length }} món</span>
-                <p>
+                <span v-if="!v2 && !wishLoading && !wishError" class="v1-wish-count" aria-live="polite">{{ commerce.wishlist.length }} món</span>
+                <p v-if="v2 || (!wishLoading && !wishError)">
                   {{ commerce.wishlist.length }} sản phẩm yêu thích · thêm vào
                   giỏ bất cứ lúc nào.
                 </p>

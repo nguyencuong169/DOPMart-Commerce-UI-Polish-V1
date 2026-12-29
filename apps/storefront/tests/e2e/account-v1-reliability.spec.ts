@@ -70,10 +70,18 @@ test('V1 wishlist read failure offers retry instead of false empty',async({page}
  await expect(page.getByText('Chưa tải được danh sách đã lưu.')).toBeVisible();
  if(process.env.CAPTURE_ACCOUNT) await page.screenshot({path:'/tmp/09-wishlist-'+process.env.CAPTURE_ACCOUNT+'-'+page.viewportSize()?.width+'.png',fullPage:true});
  await expect(page.getByText('Chưa có món yêu thích',{exact:true})).toHaveCount(0);
+ await expect(page.locator('.v1-wish-count')).toHaveCount(0);
  state.wishlistFailure=false;state.wishes=[{productId:'red'}];
  await page.getByRole('button',{name:'Thử lại',exact:true}).click();
  await expect(page.locator('.customer212-wish-card')).toHaveCount(1);
  await expect(page.getByText('Chưa tải được danh sách đã lưu.')).toHaveCount(0);
+ await expect(page.locator('.v1-wish-count')).toHaveText('1 món');
+ state.wishlistFailure=true;await page.getByRole('button',{name:'Làm mới',exact:true}).click();
+ await expect(page.getByText('Chưa tải được danh sách đã lưu.')).toBeVisible();
+ await expect(page.locator('.v1-wish-count')).toHaveCount(0);
+ await expect(page.locator('.customer212-wish-card')).toHaveCount(1);
+ state.wishlistFailure=false;await page.getByRole('button',{name:'Thử lại',exact:true}).click();
+ await expect(page.locator('.v1-wish-count')).toHaveText('1 món');
 });
 test('V1 address outage is not a true empty state; reload restores the saved row',async({page})=>{
  const state=await fixture(page);state.addressFailure=true;
