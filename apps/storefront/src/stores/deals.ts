@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia';
 import { reactive, computed, ref, watch } from 'vue';
-import { products, loading, error, loadProducts } from './catalog';
+import { products, loading, error, loadProducts, listingDiscount } from './catalog';
 import { normalizeVoucher, voucherStatus, type VoucherStatus } from '../utils/savedVouchers';
 import * as customer from '../services/customer';
 
@@ -247,7 +247,7 @@ export const savePartnerVoucher=(id:string)=>mutatePartnerVoucher(id,'PUT');
 export const removePartnerVoucher=(id:string)=>mutatePartnerVoucher(id,'DELETE');
 
 export const hotItems = computed(() => products.filter(p =>
-  p.oldPrice != null && p.oldPrice > p.price &&
+  listingDiscount(p) &&
   (__STOREFRONT_DESIGN__ !== 'v1' || p.category !== 'combo') &&
   (dealsState.category === 'all' || p.category === dealsState.category),
 ));

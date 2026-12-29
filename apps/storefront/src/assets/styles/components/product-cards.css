@@ -2221,7 +2221,7 @@
   }
   /* Ordinary V1 two-column shelves stretch within each actual grid row.
      Horizontal rails receive the height of their currently visible cards. */
-  :is(#storefront-view.commerce-home :is(.commerce-shelf-grid, .commerce28-grid), #catalog-view .catalog213-results > .product-grid, #pdp-view .pdp25-related .product-grid, .market-v1 .pm1-cards):not(.commerce-adaptive-grid--combo) > .commerce-product-card:not(.commerce-combo-card) {
+  :is(#storefront-view.commerce-home :is(.commerce-shelf-grid, .commerce28-grid), #catalog-view .catalog213-results > .product-grid, #pdp-view .pdp25-related .product-grid, .market-v1 .pm1-cards, #deals-view #deals-hot-grid):not(.commerce-adaptive-grid--combo) > .commerce-product-card:not(.commerce-combo-card) {
     --card-copy-track: minmax(0, 1fr);
     --card-block-align: stretch;
   }

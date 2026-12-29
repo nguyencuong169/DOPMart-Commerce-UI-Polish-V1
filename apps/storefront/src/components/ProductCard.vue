@@ -15,7 +15,7 @@ import ProductArtworkImage from './common/ProductArtworkImage.vue';
 import { PRODUCT_CARD_SIZES, COMBO_CARD_SIZES } from '../../../product-artwork-variants';
 import type { SearchCardTitle } from '../utils/searchCardTitle';
 import PriceDisplay from './common/PriceDisplay.vue';
-import { smallestHomeUnit, homeUnitDisplay, homeUnitDetailLink } from '../utils/homeSaleUnit';
+import { smallestHomeUnit, browseSaleUnit, homeUnitDisplay, homeUnitDetailLink } from '../utils/homeSaleUnit';
 import { purchasePlan } from '../utils/productPurchase';
 import { stockLimit } from '../utils/guestCart';
 import { formatMoney } from '../utils/formatMoney';
@@ -65,13 +65,7 @@ const favorite = computed(() => commerce.wishlist.includes(props.product.id));
 const homeUnit = computed(() => props.detailUnit ?? (!v2 && props.smallestUnit ? smallestHomeUnit(props.product) : undefined));
 // Keep the multi-unit quick picker in browse cards, but present the same
 // sale unit (price, photo, spec) that the detail page initially opens.
-const browseUnit = computed(() => {
-  if (v2 || props.product.category === 'combo') return;
-  const units = props.product.units ?? [];
-  const preferred = units.find(unit => unit.isDefault) ?? units[0];
-  if (!preferred || !props.product.inventory || units.length < 2 || stockLimit(props.product, preferred.multiplier) > 0) return preferred;
-  return units.find(unit => stockLimit(props.product, unit.multiplier) > 0) ?? preferred;
-});
+const browseUnit = computed(() => v2 ? undefined : browseSaleUnit(props.product));
 const displayUnit = computed(() => homeUnit.value ?? browseUnit.value);
 const displayed = computed(() => displayUnit.value ? homeUnitDisplay(props.product, displayUnit.value) : props.product);
 const detailLink = computed(() => homeUnitDetailLink(props.product.id, homeUnit.value));

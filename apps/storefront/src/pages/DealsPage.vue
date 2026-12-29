@@ -28,7 +28,7 @@ import { formatMoney } from "../utils/formatMoney";
 import { computed, ref, onMounted, onUnmounted, watch, defineAsyncComponent, nextTick } from "vue";
 import { useRouter } from "vue-router";
 
-import { initialLoading, hasCatalogSnapshot, comboCardArtwork, refreshProducts, categories } from "../stores/catalog";
+import { initialLoading, hasCatalogSnapshot, comboCardArtwork, refreshProducts, categories, listingPrices, listingDiscountPercent } from "../stores/catalog";
 import { discountPercent } from "../utils/discountPercent";
 import { selectDealSpotlight } from "../utils/dealSpotlight";
 import DopSelect from "../components/common/DopSelect.vue";
@@ -112,9 +112,9 @@ const v1DealSortOptions = [
 const sortedDeals = computed(() => {
   const result = [...hotItems.value];
   if (v2 && !v3) return result;
-  if (dealSort.value === 'discount') return result.sort((a,b) => discountPercent(b.price,b.oldPrice) - discountPercent(a.price,a.oldPrice));
-  if (dealSort.value === 'price-asc') return result.sort((a,b) => a.price-b.price);
-  if (dealSort.value === 'price-desc') return result.sort((a,b) => b.price-a.price);
+  if (dealSort.value === 'discount') return result.sort((a,b) => listingDiscountPercent(b) - listingDiscountPercent(a));
+  if (dealSort.value === 'price-asc') return result.sort((a,b) => listingPrices(a).price-listingPrices(b).price);
+  if (dealSort.value === 'price-desc') return result.sort((a,b) => listingPrices(b).price-listingPrices(a).price);
   return result;
 });
 const filteredDealProducts = computed(() => sortedDeals.value.filter(p => p.category !== 'combo'));

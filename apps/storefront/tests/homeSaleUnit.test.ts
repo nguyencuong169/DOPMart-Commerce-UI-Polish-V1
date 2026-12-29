@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Product, ProductUnit } from '../src/types';
-import { homeUnitDetailLink, homeUnitDisplay, smallestHomeUnit } from '../src/utils/homeSaleUnit';
+import { homeUnitDetailLink, homeUnitDisplay, smallestHomeUnit, browseSaleUnit, browseOfferPrices } from '../src/utils/homeSaleUnit';
 import { purchasePlan } from '../src/utils/productPurchase';
 
 const box: ProductUnit = {
@@ -44,4 +44,14 @@ describe('V1 homepage sale unit', () => {
     rows[1].qty++;
     expect(purchasePlan(milk, rows, 1, smallestHomeUnit(milk))).toMatchObject({ inCart: 2, limit: 2, canAdd: false });
   });
+});
+
+
+it('uses the actual stock-fulfillable displayed unit and never borrows the default pack discount', () => {
+  const pack = {id:'pack',productId:'qa',name:'Lốc 6',price:60000,oldPrice:80000,multiplier:6,isDefault:true,sortOrder:0};
+  const single = {id:'single',productId:'qa',name:'Lon',price:12000,oldPrice:null,multiplier:1,isDefault:false,sortOrder:1};
+  const product={id:'qa',category:'drinks',price:60000,oldPrice:80000,units:[pack,single],inventory:{quantity:8,availableQuantity:2}} as Product;
+  expect(browseSaleUnit(product)?.id).toBe('single');
+  expect(browseOfferPrices(product)).toEqual({price:12000,oldPrice:null});
+  expect(browseOfferPrices({...product,inventory:{quantity:8,availableQuantity:8}})).toEqual({price:60000,oldPrice:80000});
 });

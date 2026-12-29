@@ -1,5 +1,6 @@
 import type { Product, ProductUnit } from '../types';
 import { imageForSaleUnit } from './productArtwork';
+import { stockLimit } from './guestCart';
 
 // An actual selling unit, not a computed per-item price for a pack.
 export function smallestHomeUnit(product: Pick<Product, 'category' | 'units'>): ProductUnit | undefined {
@@ -13,6 +14,20 @@ export function smallestHomeUnit(product: Pick<Product, 'category' | 'units'>): 
       unit.sortOrder - best.sortOrder || (unit.id < best.id ? -1 : Number(unit.id > best.id));
     return order < 0 ? unit : best;
   }, undefined);
+}
+
+// Ordinary V1 browse cards and detail prefer the default sellable unit.
+export function browseSaleUnit(product: Product): ProductUnit | undefined {
+  if (product.category === 'combo') return;
+  const units = product.units ?? [];
+  const preferred = units.find(unit => unit.isDefault) ?? units[0];
+  if (!preferred || !product.inventory || units.length < 2 || stockLimit(product, preferred.multiplier) > 0) return preferred;
+  return units.find(unit => stockLimit(product, unit.multiplier) > 0) ?? preferred;
+}
+
+export function browseOfferPrices(product: Product): Pick<Product, 'price' | 'oldPrice'> {
+  const unit = browseSaleUnit(product);
+  return unit ? {price:unit.price,oldPrice:unit.oldPrice??null} : product;
 }
 
 export function homeUnitDisplay(product: Product, unit = smallestHomeUnit(product)): Product {

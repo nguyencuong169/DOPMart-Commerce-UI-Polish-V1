@@ -194,7 +194,7 @@ onBeforeUnmount(() => {
     <section v-stage-motion class="v2-week" :class="{'v3-week-quiet': voucherEmpty && comboEmpty}" aria-label="Ưu đãi nổi bật">
       <div class="v2-wrap v2-two" :data-combo-count="spotlight ? comboSize(spotlight) : undefined">
         <article class="v2-drop" :class="{'v3-offer-quiet': voucherEmpty}">
-          <div class="v2-drop-stub"><small>VOUCHER</small><template v-if="offer"><strong>−{{ offer.value }}%</strong><span>cả đơn</span></template></div>
+          <div class="v2-drop-stub"><small>VOUCHER</small><template v-if="offer"><strong>−{{ offer.value }}%</strong><span>nguyên giá</span></template></div>
           <div class="v2-drop-copy"><p class="v2-kicker">ƯU ĐÃI DOP MART</p><h2>{{ offer?'Giảm '+offer.value+'% món nguyên giá':voucherEmpty?'Chưa có voucher mới':offerPhase==='error'?'Kho mã ưu đãi':offerPhase==='loading'?'Kho mã ưu đãi':'Khám phá mã giảm giá' }}</h2>
             <p v-if="offer">Món lẻ nguyên giá từ {{ formatMoney(offer.minimum) }}. <template v-if="offerExpiry">Đến {{ offerExpiry }}. </template>Không cộng dồn với combo hoặc món đã giảm.</p>
             <div v-if="timeLeft.length" class="v2-offer-clock"><span>Còn</span><span v-for="part in timeLeft" :key="part.unit"><strong>{{ part.value }}</strong>{{ part.unit }}</span></div>

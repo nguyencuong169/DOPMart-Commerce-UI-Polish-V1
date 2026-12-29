@@ -43,6 +43,21 @@ for(const [version,origin] of origins)for(const width of [1440,390,320])test(ver
   await expect(title).toHaveText(combo.name);
   expect(await title.evaluate(el=>el.getBoundingClientRect().height>10 && getComputedStyle(el).clipPath==='none')).toBeTruthy();
   if(width<768)await expect(title).toHaveCSS('-webkit-line-clamp','2');
+  // A visible retail slot alone does not prove its image has decoded.
+  // Wait for both exact packshots; otherwise a screenshot can show a blank cell.
+  for(const [slot,product] of [[first,noodle],[second,sausage]] as const){
+   const photo=slot.locator('img');
+   await expect(photo).toBeVisible();
+   await expect(photo).toHaveAttribute('data-loaded','true');
+   await expect.poll(()=>photo.evaluate(async el=>{
+    const img=el as HTMLImageElement;
+    if(!img.complete || !img.naturalWidth || !img.naturalHeight)return false;
+    await img.decode();
+    const box=img.getBoundingClientRect(),style=getComputedStyle(img);
+    return box.width>0 && box.height>0 && style.visibility==='visible' && Number(style.opacity)>0;
+   })).toBe(true);
+   expect(await photo.evaluate(el=>new URL((el as HTMLImageElement).currentSrc).pathname)).toBe('/'+product.imagePath);
+  }
   await page.locator('#combo-shelf').screenshot({path:testInfo.outputPath('section.png')});
  }
  if(process.env.DOP_COMBO_OPAQUE_FIXTURE)await expect(card.locator('[data-combo-matte]')).toHaveCount(1,{timeout:10000});

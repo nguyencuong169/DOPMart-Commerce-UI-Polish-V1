@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import {fileURLToPath} from 'node:url';
 import type { Product } from '../../src/types';
 
 const item = (id: string, name: string, extra: Partial<Product> = {}): Product => ({
@@ -15,6 +16,7 @@ async function setup(page: Page, products: Product[]) {
   await page.route('**/api/**', route => {
     const path = new URL(route.request().url()).pathname;
     if (path === '/api/products') return route.fulfill({json: products});
+    if (path.startsWith('/api/products/')) return route.fulfill({json:products.find(p=>p.id===decodeURIComponent(path.split('/').at(-1)!))??null});
     if (path === '/api/categories') return route.fulfill({json: [{id:'snacks',name:'Snack'}, {id:'combo',name:'Combo'}]});
     return route.fulfill({json: []});
   });
@@ -146,4 +148,49 @@ test('V1 active Deals tab opens only relevant contextual links and closes on res
   await page.locator('.mobile-bnav').getByRole('link',{name:'Sản phẩm',exact:true}).click();
   await expect(page).toHaveURL(/\/products/);
   await expect(nav.getByRole('link',{name:'Ưu đãi',exact:true})).toBeVisible();
+});
+
+
+test('V1 deals and catalog filter and order by the actual displayed unit, with equal mobile card rows',async({page})=>{
+  const box='uploads/products/sku-07156/box.webp', pack='uploads/products/sku-07156/packshot.webp';
+  const make=(id:string, name:string, packOld:number|null, singlePrice:number, singleOld:number|null, stock:number)=>item(id,name,{
+    price:60000,oldPrice:packOld,unit:'Lốc 6 hộp',imagePath:pack,inventory:{quantity:8,availableQuantity:stock},
+    units:[
+      {id:id+'-pack',productId:id,name:'Lốc 6 hộp',multiplier:6,price:60000,oldPrice:packOld,isDefault:true,sortOrder:0,imagePath:pack},
+      {id:id+'-single',productId:id,name:'Hộp 180ml',multiplier:1,price:singlePrice,oldPrice:singleOld,isDefault:false,sortOrder:1,imagePath:box},
+    ],
+  });
+  const rows=[
+    make('hidden-sale','Lốc ưu đãi nhưng đã hết tồn quy cách',70000,10000,null,2),
+    make('actual-sale','Hộp đang giảm giá',null,8000,10000,2),
+    item('plain-sale','Món giảm giá thứ hai',{price:9000,oldPrice:10000,imagePath:box}),
+    make('pack-sale','Lốc ưu đãi còn hàng',80000,13000,null,8),
+  ];
+  await setup(page,rows);
+  await page.route('**/uploads/products/sku-07156/**',route=>route.fulfill({path:fileURLToPath(new URL('../../../api/'+(new URL(route.request().url()).pathname.endsWith('/box.webp')?box:pack),import.meta.url))}));
+  for(const width of [320,390,430,1440]){
+    await page.setViewportSize({width,height:844});
+    await page.goto('/deals?ui=v1');
+    const cards=page.locator('#deals-hot-grid > .commerce-product-card');
+    await expect(cards).toHaveCount(3);
+    await expect(cards.locator('.product-title')).toHaveText([rows[1].name,rows[2].name,rows[3].name]);
+    await expect(cards.first().locator('.price-now')).toHaveText('8.000đ');
+    await expect(cards.first().locator('.product-img')).toHaveAttribute('src',/box\.webp/);
+    await page.getByRole('button',{name:/^Sắp xếp ưu đãi:/}).click();
+    await page.getByRole('option',{name:'Giá thấp đến cao'}).click();
+    await expect(cards.locator('.price-now')).toHaveText(['8.000đ','9.000đ','60.000đ']);
+    if(width<768){
+      const pair=await cards.evaluateAll(list=>list.slice(0,2).map(el=>({h:el.getBoundingClientRect().height,bottom:el.querySelector('.product-bottom')!.getBoundingClientRect().bottom})));
+      expect(Math.abs(pair[0]!.h-pair[1]!.h)).toBeLessThanOrEqual(1);
+      // The single add icon and multi-unit picker have a 2px optical baseline difference.
+      expect(Math.abs(pair[0]!.bottom-pair[1]!.bottom)).toBeLessThanOrEqual(2);
+    }
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  }
+  await page.goto('/products?ui=v1&quick=sale&maxPrice=10000&sort=price-asc');
+  const results=page.locator('#catalog-view .product-grid .commerce-product-card');
+  await expect(results).toHaveCount(2);
+  await expect(results.locator('.price-now')).toHaveText(['8.000đ','9.000đ']);
+  await results.first().locator('.product-media').click();
+  await expect(page.locator('.pdp25-prices strong')).toHaveText('8.000đ');
 });

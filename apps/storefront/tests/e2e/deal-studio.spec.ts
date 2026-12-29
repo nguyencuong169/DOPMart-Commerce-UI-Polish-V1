@@ -176,7 +176,14 @@ test('V3 has honest compact homepage sections after an empty response, not on er
   // The promotion section must return to its full display when eligible offers arrive.
   await fixture(page,[...campaign,combo],{offers});
   await page.goto('/?ui=v3');
-  await expect(page.locator('.v2-drop')).toContainText('Giảm thêm');
+  await expect(page.locator('.v2-drop')).toContainText('Giảm 20% món nguyên giá');
+  await expect(page.locator('.v2-drop-stub')).toContainText('nguyên giá');
+  await expect(page.locator('.v2-drop')).not.toContainText('cả đơn');
+  for(const width of [320,390,1440]){
+    await page.setViewportSize({width,height:844});
+    const stub=page.locator('.v2-drop-stub');
+    expect(await stub.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+  }
   await expect(page.locator('.v3-week-quiet')).toHaveCount(0);
   await expect(page.locator('.v3-offer-quiet')).toHaveCount(0);
 });
