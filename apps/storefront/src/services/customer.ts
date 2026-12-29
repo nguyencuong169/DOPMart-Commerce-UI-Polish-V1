@@ -223,7 +223,7 @@ export async function request<T>(path: string, method = 'GET', body?: unknown, s
   const sellerPath = path === '/seller' || path.startsWith('/seller/');
   const prepaidPath = path === '/commerce/prepaid' || path.startsWith('/commerce/prepaid/');
   const walletPath=path.startsWith('/commerce/saved-vouchers/')||path.startsWith('/commerce/saved-partner-vouchers/');
-  const authenticatedPath = path.startsWith('/commerce/') || sellerPath;
+  const authenticatedPath = path.startsWith('/commerce/') || sellerPath || (path.startsWith('/customer/auth-methods/passkeys') && !path.startsWith('/customer/auth-methods/passkeys/login/'));
   if(authenticatedPath&&!reconcileSharedSession())throw Error('Session changed');
   // Seller imports and board photos are the only multipart requests; everything else is JSON.
   const fileUpload = (sellerPath || path.startsWith('/commerce/classifieds/')) && body instanceof FormData;
@@ -268,14 +268,18 @@ export function register(email: string, password: string, name: string) {
 export async function login(email: string, password: string, name?: string) {
   if (name) await register(email, password, name);
   const result = await request<{ token: string }>('/customer/login', 'POST', { email, password });
+  acceptSession(result.token);
+}
+
+export function acceptSession(nextToken:string) {
   if (connected.value) {
     connected.value = false;
     clearCustomerSessionState();
   }
-  token = result.token;
+  token = nextToken;
   authRevision++;
   profileReady.value = false;
-  if (typeof localStorage !== 'undefined') localStorage.setItem(TOKEN_KEY, result.token);
+  if (typeof localStorage !== 'undefined') localStorage.setItem(TOKEN_KEY, nextToken);
   connected.value = true;
   sessionReady.value = true;
   restorePromise = null;

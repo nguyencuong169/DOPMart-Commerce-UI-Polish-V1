@@ -15,7 +15,7 @@ export function authFieldError(field: AuthField, value: string, register: boolea
   if (!clean) return 'Vui lòng nhập mật khẩu.';
   if (value.length > 128) return 'Mật khẩu tối đa 128 ký tự.';
   if (clean.length < (register ? 12 : 6)) {
-    return register ? `Mật khẩu cần tối thiểu 12 ký tự (còn thiếu ${12 - clean.length}).` : 'Mật khẩu cần tối thiểu 6 ký tự.';
+    return register ? `Mật khẩu cần tối thiểu 12 ký tự (còn thiếu ${12 - clean.length} ký tự).` : 'Mật khẩu cần tối thiểu 6 ký tự.';
   }
   return '';
 }

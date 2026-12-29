@@ -301,7 +301,7 @@ onUnmounted(() => {
                 class="campaign-title"
                 :aria-label="
                   slide.id === 'brand'
-                    ? 'Small Money – Big Happiness'
+                    ? 'Small Money. Big Happiness.'
                     : undefined
                 "
               >

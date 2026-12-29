@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import BreadcrumbTrail from "../components/common/BreadcrumbTrail.vue";
+import DopFormField from "../components/common/DopFormField.vue";
+import DopPasswordField from "../components/common/DopPasswordField.vue";
+import DopAsyncButton from "../components/common/DopAsyncButton.vue";
 import { useFieldValidation } from "../composables/useFieldValidation";
 import { authFields, authFieldError, type AuthField } from "../utils/authValidation";
 import * as customer from "../services/customer";
@@ -29,7 +32,6 @@ import {
   UsersRound,
   Store,
   Sparkles,
-  ArrowRight,
   HeartHandshake,
 } from "@lucide/vue";
 import storeWindowArt from "../assets/images/v1-dopmart-window.webp";
@@ -63,12 +65,52 @@ const validation = useFieldValidation(
   field => document.getElementById(fieldIds[field]),
 );
 const fieldErrors = validation.errors;
-// The existing customer API trims outer whitespace before checking password length.
-const passwordLength = computed(() => password.value.trim().length);
 const clearFieldErrors = validation.reset;
+type PasswordPhase = 'idle' | 'submitting' | 'created' | 'retry' | 'recovery' | 'success';
+type PasskeyPhase = 'idle' | 'preparing' | 'waiting' | 'checking' | 'retry' | 'success';
+const passwordPhase = ref<PasswordPhase>('idle');
+const passkeyPhase = ref<PasskeyPhase>('idle');
+const passkeyMessage = ref('');
+const passkeyMessageTone = ref<'neutral' | 'error'>('neutral');
+const failureTone = ref<'error' | 'success'>('error');
+const credentialFailure = ref(false);
+const submitLatch = ref(false);
+const uiLocked = computed(() => customer.busy.value || submitLatch.value);
+const passwordButtonPhase = computed(() => passwordPhase.value==='submitting'||passwordPhase.value==='created'?'pending':passwordPhase.value);
+const passwordButtonLabel = computed(() => {
+  switch(passwordPhase.value){
+    case 'submitting': return isReg.value?'Đang tạo tài khoản…':'Đang đăng nhập…';
+    case 'created': return 'Đã tạo · Đang đăng nhập…';
+    case 'success': return isReg.value?'Hoàn tất':'Đã đăng nhập';
+    case 'retry': return 'Thử lại';
+    case 'recovery': return 'Thử đăng nhập';
+    default:return isReg.value?'Tạo tài khoản':'Đăng nhập';
+  }
+});
+const passkeyButtonPhase = computed(() => passkeyPhase.value==='preparing'||passkeyPhase.value==='checking'?'pending':passkeyPhase.value);
+const passkeyButtonLabel = computed(() => ({
+  idle:'Đăng nhập bằng Passkey', preparing:'Đang chuẩn bị Passkey…', waiting:'Xác thực trên thiết bị…',
+  checking:'Đang kiểm tra Passkey…', retry:'Thử lại Passkey', success:'Đã đăng nhập',
+})[passkeyPhase.value]);
+const liveStatus = computed(() => ['preparing','waiting','checking','success'].includes(passkeyPhase.value)
+  ? passkeyButtonLabel.value
+  : ['submitting','created','success'].includes(passwordPhase.value) ? passwordButtonLabel.value : '');
+function resetAuthPresentation() {
+  passwordPhase.value='idle';passkeyPhase.value='idle';failureTone.value='error';
+  passkeyMessage.value='';credentialFailure.value=false;
+}
 function fieldChanged(field: AuthField) {
   // Vue v-model updates in the input event; defer the validation read to that update.
-  void nextTick(() => validation.change(field));
+  void nextTick(() => {
+    validation.change(field);
+    if (credentialFailure.value && (field==='contact'||field==='password')) {
+      credentialFailure.value=false;
+      if(field==='contact') validation.change('password');
+    }
+    if(passwordPhase.value==='retry' || (passwordPhase.value==='recovery'&&field==='contact')){
+      passwordPhase.value='idle';failure.value='';
+    }
+  });
 }
 function advanceField(event: KeyboardEvent, from: AuthField, to: AuthField) {
   if (event.isComposing || event.keyCode === 229) return;
@@ -85,6 +127,7 @@ watch(
       password.value = "";
       visible.value = false;
       failure.value = "";
+      resetAuthPresentation();
       clearFieldErrors();
     }
   },
@@ -149,10 +192,154 @@ async function switchStageMode(register: boolean) {
     .getElementById(register ? "v2-signup-heading" : "v2-signin-heading")
     ?.focus();
 }
+async function completeAuthentication(stage?: {password:string}|null) {
+  const loginSession = customer.sessionRevision();
+  if (!v2) {
+    // An accepted login and an unavailable profile are different outcomes.
+    // Reuse the session restore path (including owner/revision guards and retry).
+    if (!(await customer.restoreSession()) || !customer.connected.value || customer.sessionRevision() !== loginSession) {
+      throw Object.assign(Error("Session unavailable"), { status: 401 });
+    }
+    if (!customer.profileReady.value) {
+      actions.showToast("Đã đăng nhập. Chưa tải được hồ sơ; hệ thống sẽ thử lại.", "info");
+    }
+  } else {
+    const profile = await customer.request<{
+      name: string;
+      email: string;
+      phone: string | null;
+    }>("/commerce/profile");
+    Object.assign(auth.profile, {
+      name: profile.name,
+      email: profile.email,
+      phone: profile.phone || "",
+    });
+    auth.signedIn = true;
+  }
+  const guestRecovery = Boolean(readGuestAttempt(sessionStorage)||readGuestHandoff(sessionStorage)||readGuestTransfer(sessionStorage)||(!v2&&readSharedGuestCheckout(localStorage)));
+  const results = await Promise.allSettled([
+    claimGuestCart(purchaseLogin.value),
+    reloadRemoteWishlist(),
+  ]);
+  if (!v2 && (!customer.connected.value || customer.sessionRevision() !== loginSession)) {
+    throw Object.assign(Error("Session unavailable"), { status: 401 });
+  }
+  if (!v2 && (results[0].status === "rejected" || results[0].value === false) &&
+      readGuestCart(localStorage).length && !readGuestAttempt(sessionStorage) &&
+      !readGuestHandoff(sessionStorage) && !readGuestTransfer(sessionStorage)) {
+    // A failure before the first transfer write still leaves a guest basket to review.
+    try {
+      saveGuestHandoff(sessionStorage, {
+        kind: "review",
+        message: "Giỏ khách chưa chuyển được. Hãy kiểm tra rồi chuyển vào giỏ tài khoản.",
+        deferred: true,
+      });
+    } catch {
+      // A storage failure must not relabel a successful authentication.
+      actions.showToast("Đã đăng nhập nhưng chưa lưu được trạng thái giỏ khách.", "info");
+    }
+  }
+  if (results.some((x) => x.status === "rejected"))
+    actions.showToast(
+      "Đã đăng nhập; một số dữ liệu mua sắm chưa đồng bộ được. Vui lòng kiểm tra giỏ hàng.",
+    );
+  if (!v2) {
+    // A checkmark is shown only after the session and guest handoff have been confirmed.
+    if (disposedPasskey || !['login','register'].includes(String(route.name))) return;
+    if (passkeyBusy.value) passkeyPhase.value='success';
+    else passwordPhase.value='success';
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+      await new Promise<void>(resolve=>window.setTimeout(resolve,180));
+    if (disposedPasskey || !['login','register'].includes(String(route.name))) return;
+    if (!customer.connected.value || customer.sessionRevision()!==loginSession)
+      throw Object.assign(Error('Session unavailable'),{status:401});
+  }
+  if (stage) stage.password = "";
+  else password.value = "";
+  if (guestRecovery) {
+    // Respect a deliberately requested Gift/wishlist/other journey. The
+    // guest cart is still held; a later checkout opens the recovery panel.
+    actions.showToast("Đơn hoặc giỏ khách trước cần kiểm tra. Giỏ tài khoản chưa nhận các món này.", "info");
+    if (!redirectPath.value || purchaseLogin.value) void router.replace({ name: "checkout" });
+    else finishLogin();
+    return;
+  }
+  if (
+    !prepaidLogin.value &&
+    (results[0].status === "rejected" || results[0].value === false)
+  ) {
+    actions.showToast(
+      "Vui lòng kiểm tra giỏ hàng sau khi đồng bộ trước khi đặt hàng.",
+    );
+    void router.replace({ name: "cart" });
+    return;
+  }
+  finishLogin();
+}
+const passkeyEnabled=ref(false),passkeyBusy=ref(false);
+let disposedPasskey=false,cancelPasskey:(()=>void)|undefined;
+onBeforeUnmount(()=>{disposedPasskey=true;cancelPasskey?.();});
+onMounted(async()=>{
+  if(v2||!window.isSecureContext)return;
+  try{
+    const methods=await customer.request<{passkey:boolean;origin:string|null}>('/customer/auth-methods');
+    if(!disposedPasskey)passkeyEnabled.value=methods?.passkey===true&&methods.origin===window.location.origin&&!!window.PublicKeyCredential&&typeof navigator.credentials?.get==='function';
+  }catch{/* password remains available */}
+});
+async function loginWithPasskey(){
+  if(v2||!passkeyEnabled.value||uiLocked.value)return;
+  customer.busy.value=true;
+  passkeyBusy.value=true;
+  passwordPhase.value='idle';
+  passkeyPhase.value='preparing';
+  passkeyMessage.value='';
+  credentialFailure.value=false;
+  failure.value="";
+  clearFieldErrors();
+  const revision=customer.sessionRevision(),stored=localStorage.getItem('dop_customer_access_token');
+  try{
+    const {startAuthentication,WebAuthnAbortService}=await import('@simplewebauthn/browser');
+    cancelPasskey=()=>WebAuthnAbortService.cancelCeremony();
+    const start=await customer.request<{requestId:string;options:Parameters<typeof startAuthentication>[0]['optionsJSON']}>('/customer/auth-methods/passkeys/login/options','POST');
+    if(disposedPasskey||route.name!=='login')return;
+    passkeyPhase.value='waiting';
+    const response=await startAuthentication({optionsJSON:start.options});
+    if(disposedPasskey||route.name!=='login'||customer.sessionRevision()!==revision||localStorage.getItem('dop_customer_access_token')!==stored)return;
+    passkeyPhase.value='checking';
+    const result=await customer.request<{token:string}>('/customer/auth-methods/passkeys/login/verify','POST',{requestId:start.requestId,response});
+    if(disposedPasskey||route.name!=='login'||customer.sessionRevision()!==revision||localStorage.getItem('dop_customer_access_token')!==stored)return;
+    customer.acceptSession(result.token);
+    await completeAuthentication();
+  }catch(error){
+    if(disposedPasskey)return;
+    const code=(error as {name?:string;status?:number});
+    const cancelled=code.name==='NotAllowedError'||code.name==='AbortError';
+    passkeyMessageTone.value=cancelled?'neutral':'error';
+    passkeyMessage.value=cancelled
+      ? 'Đã đóng xác thực Passkey. Bạn có thể tiếp tục bằng mật khẩu.'
+      : code.status===429 ? 'Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.'
+      : passkeyPhase.value==='checking' && (!code.status||code.status>=500)
+        ? 'Chưa xác nhận được kết quả Passkey. Kiểm tra kết nối rồi thử lại.'
+        : 'Chưa xác thực được Passkey. Thử lại hoặc đăng nhập bằng mật khẩu.';
+    passkeyPhase.value='retry';
+  }finally{
+    if(['preparing','waiting','checking'].includes(passkeyPhase.value))passkeyPhase.value='idle';
+    cancelPasskey=undefined;passkeyBusy.value=false;customer.busy.value=false;
+  }
+}
 async function submit(eventOrMode?: Event | AuthMode) {
   const stage =
     typeof eventOrMode === "string" ? stageForms[eventOrMode] : null;
   const register = stage ? eventOrMode === "signup" : isReg.value;
+  if(!stage){
+    if(uiLocked.value)return;
+    if(register && passwordPhase.value==='recovery'){
+      await replaceAuthMode(false);
+      return;
+    }
+    // Lock synchronously before await/validation; repeated Enter cannot race the request.
+    submitLatch.value=true;
+  }
   const form = stage ?? {
     name: name.value,
     contact: contact.value,
@@ -163,10 +350,19 @@ async function submit(eventOrMode?: Event | AuthMode) {
     else failure.value = text;
   };
   setFailure("");
+  if(!stage){failureTone.value='error';passkeyMessage.value='';passkeyPhase.value='idle';}
   const emailText = form.contact.trim();
   const minPass = register ? 12 : 6;
   if (!stage) {
-    if (!(await validation.validateAll(register ? authFields : ['contact', 'password']))) return;
+    // An intentional retry may submit the same valid syntax again; field-server
+    // errors remain on edit/blur until a retry or corrected value.
+    if(credentialFailure.value){credentialFailure.value=false;validation.change('password');}
+    try {
+      if (!(await validation.validateAll(register ? authFields : ['contact', 'password']))) return;
+      if(disposedPasskey || !['login','register'].includes(String(route.name)) || customer.busy.value)return;
+      customer.busy.value=true;
+      passwordPhase.value='submitting';
+    } finally { submitLatch.value=false; }
   } else if (
     !emailText ||
     form.password.length < minPass ||
@@ -179,9 +375,12 @@ async function submit(eventOrMode?: Event | AuthMode) {
     );
     return;
   }
-  if (customer.busy.value) return;
-  customer.busy.value = true;
+  if(stage){
+    if (customer.busy.value) return;
+    customer.busy.value = true;
+  }
   let registrationConfirmed = false;
+  let loginAccepted = false;
   let pendingFieldFocus: AuthField | undefined;
   try {
     // V1 distinguishes a confirmed account creation from the subsequent
@@ -189,83 +388,15 @@ async function submit(eventOrMode?: Event | AuthMode) {
     if (!v2 && register) {
       await customer.register(form.contact.trim(), form.password, form.name.trim());
       registrationConfirmed = true;
+      passwordPhase.value='created';
     }
     await customer.login(
       form.contact.trim(),
       form.password,
       v2 && register ? form.name.trim() : undefined,
     );
-    const loginSession = customer.sessionRevision();
-    if (!v2) {
-      // An accepted login and an unavailable profile are different outcomes.
-      // Reuse the session restore path (including owner/revision guards and retry).
-      if (!(await customer.restoreSession()) || !customer.connected.value || customer.sessionRevision() !== loginSession) {
-        throw Object.assign(Error("Session unavailable"), { status: 401 });
-      }
-      if (!customer.profileReady.value) {
-        actions.showToast("Đã đăng nhập. Chưa tải được hồ sơ; hệ thống sẽ thử lại.", "info");
-      }
-    } else {
-      const profile = await customer.request<{
-        name: string;
-        email: string;
-        phone: string | null;
-      }>("/commerce/profile");
-      Object.assign(auth.profile, {
-        name: profile.name,
-        email: profile.email,
-        phone: profile.phone || "",
-      });
-      auth.signedIn = true;
-    }
-    const guestRecovery = Boolean(readGuestAttempt(sessionStorage)||readGuestHandoff(sessionStorage)||readGuestTransfer(sessionStorage)||(!v2&&readSharedGuestCheckout(localStorage)));
-    const results = await Promise.allSettled([
-      claimGuestCart(purchaseLogin.value),
-      reloadRemoteWishlist(),
-    ]);
-    if (!v2 && (!customer.connected.value || customer.sessionRevision() !== loginSession)) {
-      throw Object.assign(Error("Session unavailable"), { status: 401 });
-    }
-    if (!v2 && (results[0].status === "rejected" || results[0].value === false) &&
-        readGuestCart(localStorage).length && !readGuestAttempt(sessionStorage) &&
-        !readGuestHandoff(sessionStorage) && !readGuestTransfer(sessionStorage)) {
-      // A failure before the first transfer write still leaves a guest basket to review.
-      try {
-        saveGuestHandoff(sessionStorage, {
-          kind: "review",
-          message: "Giỏ khách chưa chuyển được. Hãy kiểm tra rồi chuyển vào giỏ tài khoản.",
-          deferred: true,
-        });
-      } catch {
-        // A storage failure must not relabel a successful authentication.
-        actions.showToast("Đã đăng nhập nhưng chưa lưu được trạng thái giỏ khách.", "info");
-      }
-    }
-    if (results.some((x) => x.status === "rejected"))
-      actions.showToast(
-        "Đã đăng nhập; một số dữ liệu mua sắm chưa đồng bộ được. Vui lòng kiểm tra giỏ hàng.",
-      );
-    if (stage) stage.password = "";
-    else password.value = "";
-    if (guestRecovery) {
-      // Respect a deliberately requested Gift/wishlist/other journey. The
-      // guest cart is still held; a later checkout opens the recovery panel.
-      actions.showToast("Đơn hoặc giỏ khách trước cần kiểm tra. Giỏ tài khoản chưa nhận các món này.", "info");
-      if (!redirectPath.value || purchaseLogin.value) void router.replace({ name: "checkout" });
-      else finishLogin();
-      return;
-    }
-    if (
-      !prepaidLogin.value &&
-      (results[0].status === "rejected" || results[0].value === false)
-    ) {
-      actions.showToast(
-        "Vui lòng kiểm tra giỏ hàng sau khi đồng bộ trước khi đặt hàng.",
-      );
-      void router.replace({ name: "cart" });
-      return;
-    }
-    finishLogin();
+    loginAccepted = true;
+    await completeAuthentication(stage);
   } catch (error) {
     const status = (error as {status?: number})?.status;
     if (!v2 && registrationConfirmed) {
@@ -274,6 +405,7 @@ async function submit(eventOrMode?: Event | AuthMode) {
         : "Đã tạo tài khoản. Chưa hoàn tất đăng nhập; vui lòng đăng nhập lại.";
       if (route.name === "register" || (route.name === "login" && route.query.mode === "register")) {
         await replaceAuthMode(false, message);
+        failureTone.value='success';
       } else {
         // Do not pull the customer back to auth if they left while waiting.
         actions.showToast(message, "info");
@@ -281,22 +413,30 @@ async function submit(eventOrMode?: Event | AuthMode) {
       return;
     }
     if (!v2 && status === 429) {
+      passwordPhase.value='retry';
       setFailure("Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.");
     } else if (!v2 && register && status === 409) {
+      passwordPhase.value='recovery';
       validation.setServerError("contact", "Email đã được đăng ký. Hãy đăng nhập.");
       pendingFieldFocus = "contact";
     } else if (!v2 && (!status || status >= 500)) {
+      passwordPhase.value=register?'recovery':'retry';
       setFailure(register
-        ? "Chưa xác nhận được tài khoản. Kiểm tra kết nối và thử đăng nhập nếu đã tạo."
+        ? "Chưa xác nhận được tài khoản. Kiểm tra kết nối và thử đăng nhập trước khi tạo lại."
         : "Chưa xác nhận được đăng nhập. Kiểm tra kết nối và thử lại.");
+    } else if(!v2 && !register && loginAccepted){
+      passwordPhase.value='retry';
+      setFailure('Phiên đăng nhập chưa khả dụng. Vui lòng đăng nhập lại.');
+    } else if(!v2 && !register && status===401){
+      passwordPhase.value='retry';
+      credentialFailure.value=true;
+      validation.setServerError('password','Email hoặc mật khẩu không chính xác.');
+      pendingFieldFocus='password';
     } else {
-      setFailure(
-        register
-          ? "Không thể tạo tài khoản. Kiểm tra email hoặc thử đăng nhập nếu đã có tài khoản."
-          : "Email hoặc mật khẩu không chính xác. Vui lòng thử lại.",
-      );
-      // A generic credential failure must not reveal whether an email exists.
-      if (!v2 && !register && status === 401) pendingFieldFocus = "password";
+      if(!v2)passwordPhase.value='retry';
+      setFailure(register
+        ? "Không thể tạo tài khoản. Kiểm tra email hoặc thử đăng nhập nếu đã có tài khoản."
+        : "Email hoặc mật khẩu không chính xác. Vui lòng thử lại.");
     }
   } finally {
     customer.busy.value = false;
@@ -305,6 +445,7 @@ async function submit(eventOrMode?: Event | AuthMode) {
 }
 async function replaceAuthMode(register: boolean, message = "") {
   isReg.value = register;
+  resetAuthPresentation();
   failure.value = message;
   clearFieldErrors();
   password.value = "";
@@ -319,7 +460,7 @@ async function replaceAuthMode(register: boolean, message = "") {
       ?.focus({ preventScroll: true });
 }
 function changeMode(register = !isReg.value) {
-  if (register === isReg.value || customer.busy.value) return;
+  if (register === isReg.value || uiLocked.value) return;
   void replaceAuthMode(register);
 }
 </script>
@@ -511,31 +652,11 @@ function changeMode(register = !isReg.value) {
     </div>
     <div v-else class="container">
       <BreadcrumbTrail :current="isReg ? 'Đăng ký' : 'Đăng nhập'" />
+      <span class="v1-auth-live-status" role="status" aria-live="polite">{{ liveStatus }}</span>
       <div
         class="login-shell-card purchase-panel"
         :class="{ 'v1-store-facade': !v2 }"
       >
-        <div v-if="!v2" class="v1-store-header">
-          <div class="v1-store-fascia">
-            <div class="v1-fascia-brand">
-              <span class="v1-fascia-logo"
-                ><b>DOP</b> Mart
-                <span class="brand-sparks" aria-hidden="true">✦</span></span
-              >
-              <span class="v1-fascia-pill">Siêu thị văn phòng</span>
-            </div>
-            <div class="v1-fascia-slogan" aria-label="Small Money - Big Happy">
-              <span class="v1-cutout-word v1-cutout-light">Small Money</span>
-              <span class="v1-cutout-sep" aria-hidden="true">✦</span>
-              <span class="v1-cutout-word v1-cutout-gold">Big Happy</span>
-            </div>
-            <span class="v1-fascia-hours"
-              ><span class="v1-live-dot" aria-hidden="true"></span>8:30 –
-              17:30</span
-            >
-          </div>
-          <div class="v1-store-awning" aria-hidden="true"></div>
-        </div>
         <div class="login-grid" :class="{ 'v1-store-body': !v2 }">
           <div v-if="!v2" class="login-intro v1-store-window-bay">
             <div class="v1-store-window-frame">
@@ -625,16 +746,16 @@ function changeMode(register = !isReg.value) {
                 <div
                   v-if="!v2"
                   class="v1-mobile-slogan-cutout"
-                  aria-label="Small Money - Big Happy"
+                  aria-label="Small Money. Big Happiness."
                 >
                   <span class="v1-cutout-word v1-cutout-light"
-                    >Small Money</span
+                    >Small Money.</span
                   >
                   <span class="v1-cutout-sep" aria-hidden="true">✦</span>
-                  <span class="v1-cutout-word v1-cutout-gold">Big Happy</span>
+                  <span class="v1-cutout-word v1-cutout-gold">Big Happiness.</span>
                 </div>
                 <p v-else class="login-brand-tagline">
-                  Small Money. Big Happy.
+                  Small Money. Big Happiness.
                 </p>
               </div>
               <div class="v1-login-main" :class="{ 'has-redirect': redirectPath }">
@@ -646,194 +767,66 @@ function changeMode(register = !isReg.value) {
                   {{ isReg ? "Tạo tài khoản" : "Đăng nhập" }}
                 </h1>
                 <p class="login-description">{{ v1Description }}</p>
-                <div class="v1-login-fields">
-                  <div v-if="isReg" class="v1-field-group">
-                    <label class="commerce-auth-field" for="auth-name"
-                      >Họ và tên</label
-                    >
-                    <div
-                      class="v1-input-wrap"
-                      :class="{ 'is-error': !!fieldErrors.name }"
-                    >
-                      <input
-                        id="auth-name"
-                        v-model="name"
-                        class="login-input"
-                        placeholder="Nguyễn Văn A"
-                        :disabled="customer.busy.value"
-                        :aria-invalid="!!fieldErrors.name || undefined"
-                        :aria-describedby="
-                          fieldErrors.name ? 'auth-name-error' : undefined
-                        "
-                        autocomplete="name"
-                        maxlength="200"
-                        required
-                        enterkeyhint="next"
-                        @blur="validation.blur('name')"
-                        @input="fieldChanged('name')"
-                        @keydown.enter="advanceField($event, 'name', 'contact')"
-                      />
-                    </div>
-                    <p
-                      v-if="fieldErrors.name"
-                      id="auth-name-error"
-                      class="v1-field-error"
-                      role="alert"
-                    >
-                      {{ fieldErrors.name }}
-                    </p>
-                  </div>
-                  <div class="v1-field-group">
-                    <label class="commerce-auth-field" for="auth-contact"
-                      >Email</label
-                    >
-                    <div
-                      class="v1-input-wrap"
-                      :class="{ 'is-error': !!fieldErrors.contact }"
-                    >
-                      <input
-                        id="auth-contact"
-                        v-model="contact"
-                        class="login-input"
-                        placeholder="ten@congty.vn"
-                        :disabled="customer.busy.value"
-                        :aria-invalid="!!fieldErrors.contact || undefined"
-                        :aria-describedby="
-                          fieldErrors.contact ? 'auth-contact-error' : undefined
-                        "
-                        type="email"
-                        :autocomplete="isReg ? 'email' : 'username'"
-                        maxlength="254"
-                        required
-                        inputmode="email"
-                        autocapitalize="none"
-                        spellcheck="false"
-                        enterkeyhint="next"
-                        @blur="validation.blur('contact')"
-                        @input="fieldChanged('contact')"
-                        @keydown.enter="advanceField($event, 'contact', 'password')"
-                      />
-                    </div>
-                    <p
-                      v-if="fieldErrors.contact"
-                      id="auth-contact-error"
-                      class="v1-field-error"
-                      role="alert"
-                    >
-                      {{ fieldErrors.contact }}
-                    </p>
-                  </div>
-                  <div class="v1-field-group">
-                    <label class="commerce-auth-field" for="auth-pass"
-                      >Mật khẩu</label
-                    >
-                    <div
-                      class="login-input-wrap v1-input-wrap v1-input-wrap-pass"
-                      :class="{ 'is-error': !!fieldErrors.password }"
-                    >
-                      <input
-                        id="auth-pass"
-                        v-model="password"
-                        class="login-input"
-                        :placeholder="
-                          isReg ? 'Tối thiểu 12 ký tự' : 'Nhập mật khẩu của bạn'
-                        "
-                        :disabled="customer.busy.value"
-                        :aria-invalid="!!fieldErrors.password || undefined"
-                        :aria-describedby="
-                          fieldErrors.password
-                            ? 'auth-pass-error'
-                            : isReg
-                              ? 'register-password-requirement'
-                              : undefined
-                        "
-                        :type="visible ? 'text' : 'password'"
-                        :autocomplete="
-                          isReg ? 'new-password' : 'current-password'
-                        "
-                        required
-                        :minlength="isReg ? 12 : 6"
-                        maxlength="128"
-                        enterkeyhint="go"
-                        @blur="validation.blur('password')"
-                        @input="fieldChanged('password')"
-                      />
-                      <button
-                        type="button"
-                        class="login-eye-btn"
-                        :aria-label="visible ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'"
-                        :aria-pressed="visible"
-                        @click="visible = !visible"
-                      >
-                        <EyeOff v-if="visible" :size="18" aria-hidden="true" /><Eye
-                          v-else
-                          :size="18"
-                          aria-hidden="true"
-                        />
-                      </button>
-                    </div>
-                    <p
-                      v-if="fieldErrors.password"
-                      id="auth-pass-error"
-                      class="v1-field-error"
-                      role="alert"
-                    >
-                      {{ fieldErrors.password }}
-                    </p>
-                    <div v-if="isReg && !fieldErrors.password" class="v1-pass-hint-row">
-                      <small
-                        id="register-password-requirement"
-                        class="purchase-note"
-                        :data-complete="passwordLength >= 12 || undefined"
-                      >
-                        <template v-if="passwordLength >= 12">Đủ độ dài yêu cầu (12+ ký tự).</template>
-                        <template v-else-if="password.length > 0">
-                          Tối thiểu 12 ký tự · còn thiếu {{ 12 - passwordLength }} ký
-                          tự.{{ password !== password.trim() ? " Không tính khoảng trắng đầu/cuối." : "" }}
-                        </template>
-                        <template v-else>Tối thiểu 12 ký tự để bảo vệ tài khoản.</template>
-                      </small>
-                    </div>
-                  </div>
-                  <p v-if="failure" class="commerce-auth-error" role="alert">
-                    <span class="v1-error-icon" aria-hidden="true">⚠</span>
-                    {{ failure }}
-                  </p>
+                <div class="v1-login-fields" :key="isReg ? 'register' : 'login'">
+                  <DopFormField v-if="isReg" id="auth-name" label="Họ và tên" class="v1-field-group"
+                    label-class="commerce-auth-field" control-class="v1-input-wrap"
+                    :error="fieldErrors.name" :state="customer.busy.value ? 'disabled' : 'idle'">
+                    <template #default="{ attrs }">
+                      <input v-bind="attrs" v-model="name" class="login-input" placeholder="Nguyễn Văn A"
+                        :disabled="customer.busy.value" autocomplete="name" maxlength="200" required enterkeyhint="next"
+                        @blur="validation.blur('name')" @input="fieldChanged('name')"
+                        @keydown.enter="advanceField($event, 'name', 'contact')" />
+                    </template>
+                  </DopFormField>
+                  <DopFormField id="auth-contact" label="Email" class="v1-field-group"
+                    label-class="commerce-auth-field" control-class="v1-input-wrap"
+                    :error="fieldErrors.contact" :described-by="credentialFailure ? 'auth-pass-error' : undefined"
+                    :state="customer.busy.value ? 'disabled' : 'idle'">
+                    <template #default="{ attrs }">
+                      <input v-bind="attrs" v-model="contact" class="login-input" placeholder="ten@congty.vn"
+                        :disabled="customer.busy.value" type="email" :autocomplete="isReg ? 'email' : 'username webauthn'"
+                        maxlength="254" required inputmode="email" autocapitalize="none" spellcheck="false" enterkeyhint="next"
+                        @blur="validation.blur('contact')" @input="fieldChanged('contact')"
+                        @keydown.enter="advanceField($event, 'contact', 'password')" />
+                    </template>
+                  </DopFormField>
+                  <DopPasswordField id="auth-pass" v-model="password" v-model:visible="visible"
+                    class="v1-field-group" label-class="commerce-auth-field"
+                    control-class="login-input-wrap v1-input-wrap v1-input-wrap-pass"
+                    input-class="login-input" eye-class="login-eye-btn"
+                    :feedback-class="isReg ? 'v1-pass-hint-row' : undefined"
+                    :mode="isReg ? 'new' : 'current'" :minimum="isReg ? 12 : 6"
+                    :placeholder="isReg ? undefined : 'Nhập mật khẩu của bạn'"
+                    :error="fieldErrors.password" hint-id="register-password-requirement"
+                    :disabled="customer.busy.value"
+                    @blur="validation.blur('password')" @input="fieldChanged('password')" />
                 </div>
                 <div class="v1-login-actions">
-                  <button
-                    class="btn-pill-primary commerce-auth-submit"
-                    type="submit"
-                    :disabled="customer.busy.value"
-                  >
-                    <span
-                      v-if="customer.busy.value"
-                      class="login-btn-loading"
-                      aria-hidden="true"
-                    ></span>
-                    {{
-                      customer.busy.value
-                        ? isReg
-                          ? "Đang tạo tài khoản…"
-                          : "Đang đăng nhập…"
-                        : isReg
-                          ? "Tạo tài khoản"
-                          : "Đăng nhập"
-                    }}
-                    <ArrowRight
-                      v-if="!customer.busy.value"
-                      :size="18"
-                      class="v1-submit-arrow"
-                      aria-hidden="true"
-                    />
-                  </button>
+                  <DopAsyncButton class="btn-pill-primary commerce-auth-submit" type="submit"
+                    :label="passwordButtonLabel" :phase="passwordButtonPhase" :disabled="uiLocked"
+                    :described-by="failure || passwordPhase==='success' ? 'v1-auth-action-message' : undefined" />
+                  <p v-if="failure || passwordPhase==='success'" id="v1-auth-action-message" class="commerce-auth-error dop-action-status"
+                    :data-tone="passwordPhase==='success' ? 'success' : failureTone"
+                    :role="passwordPhase!=='success' && failureTone==='error' ? 'alert' : 'status'">{{ passwordPhase==='success' ? 'Đang chuyển đến tài khoản…' : failure }}</p>
+                  <template v-if="passkeyEnabled && !isReg">
+                    <div class="v1-passkey-divider" aria-hidden="true">hoặc</div>
+                    <DopAsyncButton class="purchase-btn purchase-btn-outline v1-passkey-submit" variant="outline" icon="key"
+                      :label="passkeyButtonLabel" :phase="passkeyButtonPhase" :disabled="uiLocked"
+                      :described-by="passkeyMessage || passkeyPhase==='waiting' || passkeyPhase==='success' ? 'v1-passkey-message' : undefined"
+                      @click="loginWithPasskey" />
+                    <p v-if="passkeyMessage || passkeyPhase==='waiting' || passkeyPhase==='success'" id="v1-passkey-message" class="dop-action-status"
+                      :data-tone="passkeyPhase==='success' ? 'success' : passkeyPhase==='waiting' ? 'neutral' : passkeyMessageTone"
+                      :role="passkeyMessageTone==='error' && passkeyPhase==='retry' ? 'alert' : 'status'">
+                      {{ passkeyPhase==='success' ? 'Đang chuyển đến tài khoản…' : passkeyPhase==='waiting' ? 'Tiếp tục trên cửa sổ xác thực của thiết bị.' : passkeyMessage }}
+                    </p>
+                  </template>
                   <div v-if="!v2" class="register-callout-box">
                     <span>{{
                       isReg ? "Đã có tài khoản?" : "Chưa có tài khoản?"
                     }}</span><button
                       type="button"
                       class="acc-action-link"
-                      :disabled="customer.busy.value"
+                      :disabled="uiLocked"
                       @click="changeMode()"
                     >
                       {{ isReg ? "Đăng nhập" : "Đăng ký" }}
@@ -871,14 +864,6 @@ function changeMode(register = !isReg.value) {
                     >Quay lại gian hàng</RouterLink
                   >
                 </div>
-              </div>
-              <div
-                v-if="!v2"
-                class="v1-mobile-card-foot"
-                aria-label="Giờ phục vụ DOP Mart"
-              >
-                <span class="v1-live-dot" aria-hidden="true"></span>
-                <span>8:30 – 17:30 · Giao tận bàn miễn phí nội bộ</span>
               </div>
             </form>
           </div>

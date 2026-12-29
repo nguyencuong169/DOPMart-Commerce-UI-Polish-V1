@@ -4,6 +4,7 @@ import EmptyState from "../components/common/EmptyState.vue";
 import PurchasePageHeader from "../components/common/PurchasePageHeader.vue";
 import DopSelect from "../components/common/DopSelect.vue";
 import * as customer from "../services/customer";
+import AccountAuthMethods from "../components/common/AccountAuthMethods.vue";
 import {
   clearRemoteCart,
   actions,
@@ -1661,6 +1662,7 @@ const activeOrderArtwork = computed(() => {
                 </button>
               </div>
             </form>
+            <AccountAuthMethods v-if="!v2 && isSignedIn" />
           </section>
           <template v-else-if="tab === 'notifications' && showNotificationPreferences">
             <div v-if="v2NotificationInbox" class="v2-notification-board">

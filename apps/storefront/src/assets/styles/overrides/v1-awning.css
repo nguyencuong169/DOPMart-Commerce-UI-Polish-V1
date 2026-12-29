@@ -57,7 +57,6 @@
   max-width: 100% !important;
 }
 
-.v1-store-header,
 .v1-store-window-bay {
   display: none;
 }
@@ -125,12 +124,6 @@
     overflow: hidden !important;
   }
 
-  .v1-store-header {
-    display: block;
-    position: relative;
-    background: transparent;
-  }
-
   .v1-store-fascia {
     position: relative;
     z-index: 3;
@@ -145,122 +138,6 @@
       linear-gradient(180deg, color-mix(in srgb, var(--commerce-action) 85%, var(--commerce-paper)) 0%, var(--awning-red) 55%, var(--awning-red-dark) 100%);
     border-bottom: 3px solid var(--awning-accent);
     box-shadow: inset 0 1px 0 color-mix(in srgb, var(--commerce-paper) 24%, transparent), inset 0 -1px 0 color-mix(in srgb, var(--commerce-ink) 16%, transparent);
-  }
-
-  .v1-fascia-brand {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    min-width: 0;
-  }
-
-  .v1-fascia-logo {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    color: var(--awning-white);
-    font: 800 18.5px/1 var(--font-heading);
-    letter-spacing: -0.02em;
-    white-space: nowrap;
-  }
-
-  .v1-fascia-logo b {
-    display: inline-flex;
-    align-items: center;
-    padding: 4px 11px;
-    border-radius: 999px;
-    background: var(--awning-white);
-    color: var(--awning-red);
-    font: 900 14.5px/1.1 var(--font-heading);
-  }
-
-  .v1-fascia-logo .brand-sparks {
-    color: var(--awning-accent);
-    font-size: 14px;
-  }
-
-  .v1-fascia-pill {
-    display: inline-flex;
-    align-items: center;
-    padding: 5px 12px;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--commerce-paper) 14%, transparent);
-    border: 1px solid color-mix(in srgb, var(--commerce-paper) 24%, transparent);
-    color: var(--awning-white);
-    font: 700 11.5px/1.1 var(--font-heading);
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    white-space: nowrap;
-  }
-
-  .v1-fascia-slogan {
-    display: inline-flex;
-    align-items: center;
-    gap: 9px;
-    white-space: nowrap;
-  }
-
-  .v1-fascia-slogan .v1-cutout-word {
-    display: inline-flex;
-    align-items: center;
-    padding: 6px 13px;
-    border-radius: 8px;
-    font: 900 12.5px/1.1 var(--font-heading);
-    letter-spacing: -0.01em;
-    text-transform: uppercase;
-    white-space: nowrap;
-  }
-
-  .v1-fascia-slogan .v1-cutout-light {
-    background: var(--awning-cream);
-    color: var(--awning-ink);
-    border: 1.5px solid var(--awning-ink);
-    box-shadow: 0 2px 0 var(--awning-ink);
-    transform: rotate(-1.5deg);
-  }
-
-  .v1-fascia-slogan .v1-cutout-sep {
-    color: var(--awning-accent);
-    font-size: 12px;
-    font-weight: 900;
-  }
-
-  .v1-fascia-slogan .v1-cutout-gold {
-    background: var(--awning-accent);
-    color: var(--awning-ink);
-    border: 1.5px solid var(--awning-ink);
-    box-shadow: 0 2px 0 var(--awning-ink);
-    transform: rotate(1.2deg);
-  }
-
-  .v1-fascia-hours {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 6px 13px;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--commerce-ink) 34%, transparent);
-    border: 1px solid color-mix(in srgb, var(--commerce-paper) 18%, transparent);
-    color: var(--awning-white);
-    font: 700 12.5px/1 var(--font-body);
-    white-space: nowrap;
-  }
-
-  .v1-store-awning {
-    position: relative;
-    z-index: 2;
-    height: 26px;
-    background:
-      radial-gradient(circle at 20px 6px, var(--awning-red) 0 20px, transparent 20.6px),
-      radial-gradient(circle at 60px 6px, var(--awning-white) 0 20px, transparent 20.6px),
-      repeating-linear-gradient(90deg, var(--awning-red) 0 40px, var(--awning-white) 40px 80px);
-    background-size: 80px 26px, 80px 26px, 80px 6px;
-    background-repeat: repeat-x;
-    background-position: 0 0, 0 0, 0 0;
-    background-color: transparent;
-    margin-bottom: -26px;
-    filter: drop-shadow(0 5px 5px color-mix(in srgb, var(--commerce-ink) 22%, transparent));
-    pointer-events: none;
   }
 
   .commerce-login:not(.v2-login) .login-grid.v1-store-body {
@@ -420,10 +297,6 @@
   width: 100%;
 }
 
-.v1-mobile-card-foot {
-  display: none;
-}
-
 #login-view.commerce-login:not(.v2-login) .v1-login-card h1.commerce-page-title {
   font: var(--commerce-page-title-font);
   letter-spacing: -0.02em;
@@ -467,41 +340,36 @@
   border-color: var(--error);
 }
 
-#login-view.commerce-login:not(.v2-login) .v1-field-error {
-  margin: 0;
-  font-family: var(--font-body);
-  font-size: 12.5px;
-  font-weight: 550;
-  line-height: 1.35;
-  color: var(--error);
+#login-view.commerce-login:not(.v2-login) .v1-auth-live-status {
+  position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
 }
-
-#login-view.commerce-login:not(.v2-login) .v1-pass-hint-row {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin-top: 2px;
-}
-
-#login-view.commerce-login:not(.v2-login) .v1-login-card .purchase-note {
-  display: block;
-  margin: 0;
-  font-family: var(--font-body);
-  font-size: 12px;
-  line-height: 1.35;
-  color: var(--text-secondary);
-}
-
-#login-view.commerce-login:not(.v2-login) .v1-login-card .purchase-note[data-complete="true"] {
-  color: var(--success);
-  font-weight: 600;
-}
-
 #login-view.commerce-login:not(.v2-login) .v1-login-actions {
   display: flex;
   flex-direction: column;
   margin-top: 22px;
   padding-top: 0;
+}
+
+#login-view.commerce-login:not(.v2-login) .v1-passkey-divider {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-block: var(--space-2);
+  color: var(--commerce-muted);
+  font-size: var(--commerce-caption-size);
+}
+#login-view.commerce-login:not(.v2-login) .v1-passkey-divider::before,
+#login-view.commerce-login:not(.v2-login) .v1-passkey-divider::after {
+  content: "";
+  flex: 1;
+  border-block-start: 1px solid var(--commerce-line);
+}
+#login-view.commerce-login:not(.v2-login) .v1-login-actions > .v1-passkey-submit {
+  min-height: 46px;
+  gap: var(--space-2);
+}
+#login-view.commerce-login:not(.v2-login) .v1-login-actions > .v1-passkey-submit:not(:disabled) {
+  border-color: var(--commerce-field-line);
 }
 
 #login-view.commerce-login:not(.v2-login) .v1-login-card .register-callout-box {
@@ -524,7 +392,9 @@
 #login-view.commerce-login:not(.v2-login) .v1-login-card .register-callout-box .acc-action-link {
   display: inline-flex;
   align-items: center;
-  min-height: 28px;
+  min-height: 44px;
+  min-width: 44px;
+  justify-content: center;
   color: var(--commerce-action);
   font-family: var(--font-body);
   font-weight: 700;
@@ -624,8 +494,7 @@
   }
 }
 @media (max-width: 959px) {
-  .commerce-login:not(.v2-login) .login-intro.v1-store-window-bay,
-  .commerce-login:not(.v2-login) .v1-store-header { display:none !important; }
+  .commerce-login:not(.v2-login) .login-intro.v1-store-window-bay { display:none !important; }
   .commerce-login:not(.v2-login) .breadcrumb-trail {
     display: none !important;
   }
@@ -722,22 +591,6 @@
     min-height: 44px;
     padding: 0 6px;
   }
-
-  .v1-mobile-card-foot {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-    gap: 6px;
-    margin-top: 10px;
-    padding-top: 10px;
-    border-top: 1px solid var(--border-hairline);
-    color: var(--text-secondary);
-    font-size: 12px;
-    font-weight: 500;
-    line-height: 1.4;
-  }
 }
 
 @media (max-width: 359px) {
@@ -759,8 +612,8 @@
   --auth-title-size: 28px;
 }
 #login-view.commerce-login:not(.v2-login) .v1-login-main {
-  justify-content: flex-end;
-  /* Reserve the complete registration group, not blank space between fields. */
+  justify-content: center;
+  /* Reserve the full group symmetrically on desktop and tablet. */
   min-block-size: calc(466px + var(--auth-extra-line, 0px) + var(--auth-back-height, 0px));
 }
 #login-view.commerce-login:not(.v2-login) .v1-login-main.has-redirect {
@@ -814,36 +667,8 @@
     border-bottom:1px solid var(--awning-red-dark);
     box-shadow:none;
   }
-  .v1-fascia-pill {
-    border:0; background:none; padding:0;
-    font-size:11px; color:var(--awning-white);
-  }
-  .v1-fascia-slogan { gap:5px; }
-  .v1-fascia-slogan .v1-cutout-word {
-    color:var(--awning-white);
-    background:none;
-    box-shadow:none;
-    border:0;
-    transform:none;
-    padding:0;
-    font-size:14px;
-    text-transform:none;
-  }
-  .v1-fascia-slogan .v1-cutout-gold { color:var(--awning-accent); }
-  .v1-fascia-hours { background:none; border:0; padding:0; }
-  .v1-store-awning {
-    height:32px;
-    margin-bottom:-32px;
-    background:
-      radial-gradient(ellipse 18px 18px at 18px 14px, var(--awning-red) 0 98%, transparent 100%),
-      radial-gradient(ellipse 18px 18px at 54px 14px, var(--awning-white) 0 98%, transparent 100%),
-      repeating-linear-gradient(90deg,var(--awning-red) 0 36px,var(--awning-white) 36px 72px);
-    background-size:72px 32px,72px 32px,72px 14px;
-    background-repeat:repeat-x;
-    filter:drop-shadow(0 3px 2px color-mix(in srgb,var(--commerce-ink) 17%,transparent));
-  }
   .commerce-login:not(.v2-login) .login-shell-card .v1-store-window-bay {
-    padding: 42px var(--space-6) var(--space-4);
+    padding: var(--space-6);
     gap: var(--space-4);
     background: var(--awning-cream);
     justify-content: space-between;
@@ -862,19 +687,20 @@
   .v1-store-door-bay {
     background:var(--awning-red-dark);
     border-left:0;
-    padding:42px 18px 18px;
+    padding:var(--space-6);
   }
   .v1-store-door-bay::before { display:none; }
+  #login-view.commerce-login:not(.v2-login) .v1-login-main {
+    flex: 0 0 auto;
+    justify-content: flex-start;
+  }
   .commerce-login:not(.v2-login) .login-card.v1-login-card {
-    padding:20px 24px 18px;
-    justify-content:flex-start;
+    padding:var(--space-6);
+    justify-content:center;
     border:0;
     border-radius:14px;
     box-shadow:none;
   }
-}
-@media (min-width:960px) and (max-width:1100px) {
-  .v1-fascia-pill { display:none; }
 }
 @media (max-width:959px) {
   #login-view.commerce-login:not(.v2-login) {
@@ -1036,7 +862,6 @@
 #login-view.commerce-login:not(.v2-login) .v1-login-card .register-callout-box {
   padding:0; min-block-size:44px; background:transparent !important; border:0 !important; box-shadow:none !important;
 }
-#login-view.commerce-login:not(.v2-login) .register-callout-box .acc-action-link { min-height:44px; display:inline-flex; align-items:center; }
 @media (max-width:959px) {
   #login-view.commerce-login:not(.v2-login) .login-card.v1-login-card { padding-top:32px; }
 }
@@ -1069,11 +894,11 @@
   #login-view.commerce-login:not(.v2-login) .v1-store-door-bay { justify-content:flex-start; }
   #login-view.commerce-login:not(.v2-login) .login-card.v1-login-card {
     flex: 1 0 auto;
-    justify-content:center;
+    justify-content:flex-start;
     border: 0;
     border-radius: 0;
     box-shadow: none;
-    padding-inline: var(--space-4);
+    padding: calc(23px + var(--space-6)) var(--space-4) var(--space-4);
   }
   #login-view.commerce-login:not(.v2-login) .v1-login-main {
     flex: 0 0 auto;
@@ -1081,17 +906,24 @@
     justify-content: flex-start;
   }
   #login-view.commerce-login:not(.v2-login) .v1-login-card .login-mobile-brand {
+    margin-top: 0;
     margin-bottom: var(--space-2);
     padding-bottom: 0;
     border-bottom: 0;
   }
   #login-view.commerce-login:not(.v2-login) .v1-login-card .v1-login-actions { margin-top:0; padding-top:var(--space-4); }
-}
-
-@media (min-width:960px) {
-  /* Keep the fascia artwork/palette; lighten only this text role. */
-  html[data-storefront-design="v1"] #login-view .v1-fascia-slogan .v1-cutout-gold {
-    color:color-mix(in srgb,var(--awning-accent) 45%,var(--awning-white));
+  .storefront-layout[data-keyboard-open="true"] #login-view.commerce-login:not(.v2-login) .v1-login-actions {
+    padding-block-start: calc(var(--space-4) + 46px);
+  }
+  .storefront-layout[data-keyboard-open="true"] #login-view.commerce-login:not(.v2-login) .commerce-auth-submit {
+    position: fixed;
+    inset-inline: var(--space-4);
+    bottom: calc(var(--commerce-keyboard-inset, 0px) + var(--space-2));
+    width: auto;
+    z-index: var(--z-sticky);
+  }
+  .storefront-layout[data-keyboard-open="true"] #login-view.commerce-login:not(.v2-login) .login-input {
+    scroll-margin-block-end: calc(46px + var(--space-4));
   }
 }
 
@@ -1112,6 +944,21 @@
   color: var(--commerce-ink);
   transition: border-color 150ms var(--ease-out), box-shadow 150ms var(--ease-out),
     background-color 150ms var(--ease-out);
+}
+
+#login-view.commerce-login:not(.v2-login) .login-input::placeholder {
+  color: var(--commerce-muted);
+  font-weight: 400;
+  opacity: 1;
+}
+#login-view.commerce-login:not(.v2-login) .login-eye-btn {
+  min-width: 44px;
+  min-height: 44px;
+  right: var(--space-1);
+}
+#login-view.commerce-login:not(.v2-login) .v1-login-card :is(button,a):focus-visible {
+  outline: 2px solid var(--commerce-focus);
+  outline-offset: 2px;
 }
 
 /* Password field keeps room for the eye toggle on the right */
@@ -1148,35 +995,22 @@
   gap: 6px;
 }
 
-/* Error state: light red background, subtle red border, warning icon */
-#login-view.commerce-login:not(.v2-login) .v1-login-card .commerce-auth-error {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 0 12px;
-  padding: 10px 14px;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--error) 12%, var(--commerce-paper));
-  border: 1px solid color-mix(in srgb, var(--error) 30%, transparent);
-  color: var(--v1-error-ink);
+/* Field errors belong to DopFormField; only non-field action messages sit under their CTA. */
+#login-view.commerce-login:not(.v2-login) .v1-login-card .dop-action-status {
+  display:block;
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  color: var(--commerce-muted);
   font-family: var(--font-body);
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 12.5px;
+  font-weight: 500;
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
-
-#login-view.commerce-login:not(.v2-login) .v1-error-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 16px;
-  height: 16px;
-  flex: none;
-  font-size: 14px;
-  color: var(--v1-error-ink);
-}
-
+#login-view.commerce-login:not(.v2-login) .v1-login-card .dop-action-status[data-tone="error"] { color:var(--v1-error-ink); }
+#login-view.commerce-login:not(.v2-login) .v1-login-card .dop-action-status[data-tone="success"] { color:var(--success); }
 /* Submit button: refined height and text size */
 #login-view.commerce-login:not(.v2-login) .v1-login-card .commerce-auth-submit {
   border-radius: 12px;
@@ -1187,37 +1021,14 @@
   box-shadow: none;
 }
 
-/* Loading spinner inside the submit button */
-#login-view.commerce-login:not(.v2-login) .login-btn-loading {
-  display: inline-block;
-  width: 16px;
-  height: 16px;
-  border: 2px solid color-mix(in srgb, var(--commerce-paper) 60%, transparent);
-  border-top-color: var(--commerce-paper);
-  border-radius: 50%;
-  animation: loginSpin 1200ms linear infinite;
-  flex: none;
-  margin-right: 8px;
-}
-
-@keyframes loginSpin {
-  to { transform: rotate(360deg); }
-}
-
 /* Awning: softer shadow and balanced proportions */
-@media (min-width: 960px) {
-  #login-view.commerce-login:not(.v2-login) .v1-store-awning {
-    height: 30px;
-    margin-bottom: -30px;
-    background-size: 64px 30px, 64px 30px, 64px 12px;
-    filter: drop-shadow(0 2px 2px color-mix(in srgb, var(--commerce-ink) 14%, transparent));
-  }
-}
 
-/* Desktop container max-width for balanced proportions */
+/* Auth and its footer use the existing masthead content edges. */
 @media (min-width: 960px) {
-  #login-view.commerce-login:not(.v2-login) > .container {
-    max-width: 1080px !important;
+  .storefront-layout:has(#login-view.commerce-login:not(.v2-login)) .v1-footer-disclosure .v1-desktop-footer-inner {
+    width: min(calc(100% - 2 * var(--commerce-page-gutter)), var(--commerce-masthead-width));
+    max-width: var(--commerce-masthead-width);
+    padding-inline: 0;
   }
 }
 

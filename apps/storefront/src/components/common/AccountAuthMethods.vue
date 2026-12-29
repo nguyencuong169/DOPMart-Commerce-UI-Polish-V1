@@ -1,0 +1,98 @@
+<script setup lang="ts">
+import { onMounted, onBeforeUnmount, nextTick, ref } from 'vue';
+import * as customer from '../../services/customer';
+import { useFieldValidation } from '../../composables/useFieldValidation';
+type Passkey={id:string;label:string;createdAt:string;lastUsedAt:string|null};
+const enabled=ref(false),passkeyEnabled=ref(false),keys=ref<Passkey[]>([]),busy=ref(false),notice=ref(''),error=ref(''),loaded=ref(false);
+const action=ref<'add'|'remove'|null>(null),selected=ref<Passkey|null>(null),label=ref('Thiết bị của tôi'),password=ref('');
+let disposed=false,cancelNative:(()=>void)|undefined;
+const validation=useFieldValidation(['label','password'] as const,
+ field=>field==='label'?(!label.value.trim()?'Nhập tên thiết bị.':''):(!password.value.trim()?'Nhập mật khẩu để xác nhận.':''),
+ field=>document.getElementById('auth-method-'+field));
+const errors=validation.errors;
+async function refresh(){
+ if(!passkeyEnabled.value)return null;
+ try{const rows=await customer.request<Passkey[]>('/customer/auth-methods/passkeys');if(!disposed){keys.value=rows;loaded.value=true;}return rows;}
+ catch{if(!disposed)error.value='Chưa tải được danh sách Passkey. Thử lại.';return null;}
+}
+onMounted(async()=>{
+ if(!window.isSecureContext)return;
+ try{
+  const methods=await customer.request<{passkey:boolean;origin:string|null}>('/customer/auth-methods');
+  if(disposed)return;
+  passkeyEnabled.value=methods?.passkey===true&&methods.origin===window.location.origin&&!!window.PublicKeyCredential;
+  enabled.value=passkeyEnabled.value;
+  await refresh();
+ }catch{/* disabled/unavailable leaves existing account UI intact */}
+});
+onBeforeUnmount(()=>{disposed=true;cancelNative?.();password.value='';});
+function start(kind:'add'|'remove',key?:Passkey){if(busy.value)return;action.value=kind;selected.value=key??null;label.value='Thiết bị của tôi';password.value='';error.value='';notice.value='';validation.reset();}
+function cancel(){action.value=null;selected.value=null;password.value='';validation.reset();}
+async function confirm(){
+ if(busy.value||!action.value||!(await validation.validateAll(action.value==='add'?['label','password']:['password'])))return;
+ if(busy.value||!action.value)return;
+ const kind=action.value,revision=customer.sessionRevision();let affectedId:string|undefined;let sent=false;
+ busy.value=true;error.value='';notice.value='';
+ try{
+  if(action.value==='add'){
+   const {startRegistration,WebAuthnAbortService}=await import('@simplewebauthn/browser');
+   cancelNative=()=>WebAuthnAbortService.cancelCeremony();
+   const start=await customer.request<{requestId:string;options:Parameters<typeof startRegistration>[0]['optionsJSON']}>('/customer/auth-methods/passkeys/enroll/options','POST',{label:label.value,password:password.value});
+   password.value='';
+   if(disposed||customer.sessionRevision()!==revision)return;
+   const response=await startRegistration({optionsJSON:start.options});
+   if(disposed||customer.sessionRevision()!==revision)throw Error('Phiên đăng nhập đã thay đổi');
+   affectedId=response.id;sent=true;
+   await customer.request('/customer/auth-methods/passkeys/enroll/verify','POST',{requestId:start.requestId,response});
+   notice.value='Đã thêm Passkey.';
+  }else if(action.value==='remove'){
+   affectedId=selected.value?.id;sent=true;
+   await customer.request('/customer/auth-methods/passkeys/revoke','POST',{id:selected.value?.id,password:password.value});
+   notice.value='Đã gỡ Passkey. Các lần đăng nhập mới sẽ không dùng được khóa này.';
+  }
+  cancel();await refresh();
+ }catch(e){
+  if(disposed||customer.sessionRevision()!==revision)return;
+  const failure=e as {status?:number;name?:string};
+  if(failure.status===403){validation.setServerError('password','Mật khẩu chưa đúng.');}
+  else if(failure.status===429)error.value='Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.';
+  else if(failure.status===409)error.value='Passkey đã tồn tại hoặc tài khoản đã đủ 10 Passkey.';
+  else if(failure.name==='NotAllowedError'||failure.name==='AbortError')error.value='Bạn đã đóng xác thực Passkey. Không có khóa mới được thêm.';
+  else error.value='Chưa xác nhận được thay đổi. Kiểm tra danh sách trước khi thử lại.';
+  password.value='';const rows=await refresh();
+  if(sent&&affectedId&&rows&&failure.status!==403&&((kind==='add'&&rows.some(x=>x.id===affectedId))||(kind==='remove'&&!rows.some(x=>x.id===affectedId)))){
+    error.value='';notice.value=kind==='add'?'Đã thêm Passkey.':'Đã gỡ Passkey. Các lần đăng nhập mới sẽ không dùng được khóa này.';cancel();
+  }
+ }finally{cancelNative=undefined;busy.value=false;if(errors.password)await validation.focus('password');}
+}
+</script>
+<template>
+ <section v-if="enabled" class="customer26-form" aria-labelledby="auth-method-title">
+  <div class="customer26-section-heading">
+   <div><h2 id="auth-method-title">Bảo mật tài khoản</h2>
+   <p>Passkey đăng nhập bằng vân tay, khuôn mặt hoặc PIN thiết bị. Mật khẩu vẫn được giữ để khôi phục.</p></div>
+  </div>
+  <p v-if="passkeyEnabled && loaded && !keys.length">Chưa có Passkey.</p>
+  <div v-for="key in keys" :key="key.id" class="customer26-address">
+   <div><strong>{{key.label}}</strong><p>{{key.lastUsedAt?'Dùng lần cuối: '+new Date(key.lastUsedAt).toLocaleDateString('vi-VN'):'Chưa sử dụng'}}</p></div>
+   <button type="button" class="purchase-btn purchase-btn-outline" :disabled="busy||!!action" @click="start('remove',key)">Gỡ</button>
+  </div>
+  <button v-if="passkeyEnabled && !action" type="button" class="purchase-btn purchase-btn-outline" :disabled="busy" @click="start('add')">Thêm Passkey</button>
+  <form v-if="action" class="customer26-form" novalidate @submit.prevent="confirm">
+   <p>{{action==='add'?'Xác nhận mật khẩu để thêm Passkey. Chọn vân tay, khuôn mặt, PIN hoặc điện thoại trong cửa sổ hệ thống.':'Gỡ '+selected?.label+'? Mật khẩu vẫn dùng được.'}}</p>
+   <div class="customer26-fields">
+   <label v-if="action==='add'" for="auth-method-label">Tên thiết bị
+    <input id="auth-method-label" v-model="label" class="checkout-input" maxlength="80" :disabled="busy" :aria-invalid="!!errors.label" :aria-describedby="errors.label ? 'auth-method-label-error' : undefined" @blur="validation.blur('label')" @input="nextTick(()=>validation.change('label'))" />
+    <small v-if="errors.label" id="auth-method-label-error" class="customer26-error" role="alert">{{errors.label}}</small>
+   </label>
+   <label for="auth-method-password">Mật khẩu
+    <input id="auth-method-password" v-model="password" class="checkout-input" type="password" autocomplete="current-password" maxlength="128" :disabled="busy" :aria-invalid="!!errors.password" :aria-describedby="errors.password ? 'auth-method-password-error' : undefined" @blur="validation.blur('password')" @input="nextTick(()=>validation.change('password'))" />
+    <small v-if="errors.password" id="auth-method-password-error" class="customer26-error" role="alert">{{errors.password}}</small>
+   </label>
+   </div>
+   <div class="customer26-form-actions"><button type="button" class="purchase-btn purchase-btn-outline" :disabled="busy" @click="cancel">Hủy</button><button type="submit" class="purchase-btn purchase-btn-primary" :disabled="busy">{{busy?'Đang xác thực…':action==='add'?'Tạo Passkey':'Xác nhận gỡ'}}</button></div>
+  </form>
+  <p v-if="error" class="customer26-error" role="alert">{{error}} <button type="button" class="purchase-text-link" :disabled="busy" @click="refresh">Tải lại</button></p>
+  <p v-if="notice" class="customer26-success" role="status">{{notice}}</p>
+ </section>
+</template>
