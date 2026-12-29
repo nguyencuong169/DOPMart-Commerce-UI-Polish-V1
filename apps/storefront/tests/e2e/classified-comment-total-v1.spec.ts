@@ -139,3 +139,40 @@ for (const width of [390,1440]) test('V1 reactions verify lost responses without
   await expect(clike).toHaveAttribute('aria-pressed','false');
   expect(postWrites).toBe(5);expect(commentWrites).toBe(5);
 });
+
+test('V1 create keeps its pending key through reload and verifies instead of reposting', async ({page})=>{
+  const now=Date.now(), email='qa@example.test';
+  const sample:Classified={id:'qa-create',title:'Tin QA mẫu',type:'Chia sẻ',body:'Nội dung',contact:'Nhắn trong bình luận',detail:null,
+    own:false,created:now,until:now+86400000,ended:false,expired:false,version:1,author:'QA',likeCount:0,commentCount:0,liked:false,
+    reaction:null,reactions:{heart:0,haha:0,wow:0,sad:0},images:[]};
+  let saved:Classified|null=null, key='', writes=0, readable=false;
+  await page.setViewportSize({width:390,height:844});
+  await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','qa-board'));
+  await page.route('**/api/**',async route=>{
+    const req=route.request(), path=new URL(req.url()).pathname;
+    if(path.endsWith('/classifieds')&&req.method()==='POST'){
+      const payload=req.postDataJSON();writes++;key=payload.requestId;
+      saved={...sample,...payload,id:'qa-created',own:true,detail:null};
+      return route.abort('failed');
+    }
+    if(path.includes('/classifieds/requests/')){
+      expect(path.endsWith('/'+key)).toBe(true);
+      return readable?route.fulfill({json:{post:saved,removed:false}}):route.abort('failed');
+    }
+    return route.fulfill({json:path.endsWith('/classifieds')?{entries:saved?[saved,sample]:[sample],mine:saved?[saved]:[],hiddenCount:0}
+      :path.endsWith('/profile')?{id:'qa',name:'QA',email}:path.endsWith('/notifications')?{items:[],unreadCount:0}:[]});
+  });
+  await page.goto('/rao-vat?ui=v1'); const compose=page.getByRole('button',{name:'Đăng bài',exact:true}).first(), form=page.locator('.cf-form');
+  await compose.click();await form.getByRole('button',{name:'Chia sẻ',exact:true}).click();
+  await form.getByRole('textbox',{name:/Tiêu đề/}).fill('Tin QA chưa rõ kết quả');
+  await form.getByRole('textbox',{name:/Nội dung/}).fill('Nội dung QA');
+  await form.getByRole('button',{name:'Đăng bài',exact:true}).click();
+  await expect(form.getByText('Chưa xác nhận được lần đăng. Bấm Đăng bài để kiểm tra lại.')).toBeVisible();
+  expect(writes).toBe(1);
+  await page.reload();await compose.click();
+  await expect(form.getByRole('textbox',{name:/Tiêu đề/})).toHaveValue('Tin QA chưa rõ kết quả');
+  readable=true;
+  await form.getByRole('button',{name:'Đăng bài',exact:true}).click();
+  await expect(page.getByText('Đã đăng. Bài hiển thị 7 ngày.')).toBeVisible();
+  expect(writes).toBe(1);
+});

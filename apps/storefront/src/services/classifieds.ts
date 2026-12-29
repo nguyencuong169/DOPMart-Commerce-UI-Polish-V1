@@ -64,6 +64,10 @@ export const classifiedImageSrc = (image: ClassifiedImage) => apiUrl(image.url);
 export const classifiedsApi = {
   list: () => request<ClassifiedSnapshot>('/commerce/classifieds'),
   detail: (id: string) => request<Classified>(`/commerce/classifieds/${encodeURIComponent(id)}`),
+  createdRequest: (requestId: string) => request<{ post: Classified | null; removed: boolean }>(`/commerce/classifieds/requests/${encodeURIComponent(requestId)}`),
+  operationState: (id: string) => request<{ post: Classified | null; removed: boolean; hidden: boolean }>(`/commerce/classifieds/${encodeURIComponent(id)}/operation-state`),
+  hiddenState: () => request<{ hiddenCount: number }>('/commerce/classifieds/hidden-state'),
+  photoRequest: (id: string, requestId: string) => request<{ image: ClassifiedImage | null; removed: boolean }>(`/commerce/classifieds/${encodeURIComponent(id)}/images/requests/${encodeURIComponent(requestId)}`),
   create: (draft: ClassifiedDraft, requestId: string) =>
     request<Classified>('/commerce/classifieds', 'POST', { ...trimDraft(draft), requestId }),
   edit: (id: string, version: number, draft: ClassifiedDraft) =>
@@ -84,10 +88,13 @@ export const classifiedsApi = {
     request<{ liked: boolean; likeCount: number }>(`/commerce/classifieds/${encodeURIComponent(id)}/comments/${encodeURIComponent(commentId)}/like`, 'POST', desiredLiked === undefined ? {} : { desiredLiked }),
   removeComment: (id: string, commentId: string) =>
     request<{ ok: true; commentCount?: number }>(`/commerce/classifieds/${encodeURIComponent(id)}/comments/${encodeURIComponent(commentId)}/delete`, 'POST', {}),
-  addImage: (id: string, file: File, replaceId?: string) => {
+  addImage: (id: string, file: File, replaceId?: string, requestId?: string) => {
     const form = new FormData();
     form.append('file', file);
-    return request<ClassifiedImage>(`/commerce/classifieds/${encodeURIComponent(id)}/images${replaceId ? '?replace=' + encodeURIComponent(replaceId) : ''}`, 'POST', form);
+    const query = new URLSearchParams();
+    if (replaceId) query.set('replace', replaceId);
+    if (requestId) query.set('requestId', requestId);
+    return request<ClassifiedImage>(`/commerce/classifieds/${encodeURIComponent(id)}/images${query.size ? '?' + query.toString() : ''}`, 'POST', form);
   },
   removeImage: (id: string, imageId: string) =>
     request<{ ok: true }>(`/commerce/classifieds/${encodeURIComponent(id)}/images/${encodeURIComponent(imageId)}/delete`, 'POST', {}),

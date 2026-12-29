@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { contactAction, contactPhone } from '../src/utils/classifiedContact';
-import { dropDraft, readDraft, saveDraft } from '../src/utils/classifiedDraftStore';
+import { dropDraft, readDraft, saveDraft, readPendingCreate, savePendingCreate, clearPendingCreate } from '../src/utils/classifiedDraftStore';
 import { filtersFromQuery, filtersToQuery } from '../src/utils/classifiedFilters';
 import { holdNewPosts } from '../src/utils/classifiedRefresh';
 
@@ -65,6 +65,18 @@ describe('post draft', () => {
     expect(readDraft('vy@dop.vn', 2_000)).not.toBeNull();
     saveDraft('vy@dop.vn', { ...draft, title: ' ' }, 1_500);
     expect(readDraft('vy@dop.vn', 2_000)).toBeNull();
+  });
+  it('keeps the submitted create key separate from edited or removed draft text', () => {
+    const pending={requestId:'a'.repeat(36),draft};
+    expect(savePendingCreate('vy@dop.vn',pending)).toBe(true);
+    saveDraft('vy@dop.vn',{...draft,title:'Khác'});
+    dropDraft('vy@dop.vn');
+    expect(readPendingCreate('vy@dop.vn')).toEqual(pending);
+    expect(readPendingCreate('other@dop.vn')).toBeNull();
+    clearPendingCreate('vy@dop.vn','b'.repeat(36));
+    expect(readPendingCreate('vy@dop.vn')).toEqual(pending);
+    clearPendingCreate('vy@dop.vn',pending.requestId);
+    expect(readPendingCreate('vy@dop.vn')).toBeNull();
   });
   it('survives a broken or blocked store', () => {
     localStorage.setItem('dop_classified_draft', '{');

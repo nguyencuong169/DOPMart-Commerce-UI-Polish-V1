@@ -13,7 +13,7 @@ import { auth } from '../stores/auth';
 import {
   CLASSIFIED_COMMENT_LIMIT, CLASSIFIED_LIMITS, CLASSIFIED_REPORT_REASONS, CLASSIFIED_TYPES, CONTACT_FALLBACK,
   classifiedAgo, classifiedBodyParts, classifiedShortName, commentThreads, detailSpec, classifiedHotScore, classifiedRemaining, classifiedState, classifiedTags,
-  BOARD_POINTS, CLASSIFIED_REACTIONS, classifiedImageSrc, hotPostIds, classifiedsApi, draftErrors, leaderboard, needsContact, newClassifiedRequestId, recentAuthors, trendingTags,
+  BOARD_POINTS, CLASSIFIED_REACTIONS, classifiedImageSrc, hotPostIds, classifiedsApi, draftErrors, leaderboard, needsContact, newClassifiedRequestId, recentAuthors, trendingTags, trimDraft,
   type Classified, type ClassifiedComment, type ClassifiedImage, type ClassifiedDraft, type ClassifiedReactionKind, type ClassifiedReactor, type ClassifiedSnapshot, type ClassifiedType,
 } from '../services/classifieds';
 import { normalizeSearch } from '../utils/smartSearch';
@@ -21,7 +21,7 @@ import { mentionParts } from '../utils/classifiedMentions';
 import { useClassifiedMentionPicker, useClassifiedReactors } from '../composables/useClassifiedMentions';
 import { useBoardLayout } from '../composables/useBoardLayout';
 import ClassifiedPostActions from './ClassifiedPostActions.vue';
-import { draftHasText, dropDraft, readDraft, saveDraft } from '../utils/classifiedDraftStore';
+import { draftHasText, dropDraft, readDraft, saveDraft, readPendingCreate, savePendingCreate, clearPendingCreate } from '../utils/classifiedDraftStore';
 import { filtersFromQuery, filtersToQuery, type BoardFilters } from '../utils/classifiedFilters';
 import { holdNewPosts } from '../utils/classifiedRefresh';
 import { CLASSIFIED_IMAGE_BYTES, CLASSIFIED_IMAGE_MAX, imageProblem, prepareImage } from '../utils/classifiedImages';
@@ -109,7 +109,7 @@ let composerTrigger: HTMLElement | null = null;
 const storyName = classifiedShortName;
 
 // Photos: ones already on the post (when editing) plus new picks that upload after the post is saved.
-interface Shot { key: string; file: File; preview: string }
+interface Shot { key: string; file: File; preview: string; requestId?: string; prepared?: File; replaceId?: string | null }
 const shots = ref<Shot[]>([]);
 const keptImages = ref<ClassifiedImage[]>([]);
 const removedImages = ref<string[]>([]);
@@ -132,7 +132,7 @@ function pickFiles(event: Event) {
     const problem = imageProblem(file);
     // Phone photos are shrunk before upload, so only absurd sizes are refused up front.
     if (problem || file.size > CLASSIFIED_IMAGE_BYTES * 8) { imageError.value = problem || 'Ảnh quá lớn.'; continue; }
-    shots.value = [...shots.value, { key: `${file.name}-${file.size}-${Date.now()}-${shots.value.length}`, file, preview: URL.createObjectURL(file) }];
+    shots.value = [...shots.value, { key: `${file.name}-${file.size}-${Date.now()}-${shots.value.length}`, file, preview: URL.createObjectURL(file), ...(v1Board ? { requestId: newClassifiedRequestId() } : {}) }];
   }
   input.value = '';
 }
@@ -159,6 +159,46 @@ async function syncImages(id: string): Promise<number> {
   else for (const imageId of extraRemovals) await classifiedsApi.removeImage(id, imageId).catch(() => { failed++; });
   progress.value = '';
   return failed;
+}
+
+// V1 keeps failed photos in the editor. A successful read-back consumes the same shot and replacement slot.
+async function syncImagesV1(id: string, current: () => boolean): Promise<boolean> {
+  while (shots.value.length && current()) {
+    const shot = shots.value[0]!;
+    if (shot.replaceId === undefined) shot.replaceId = removedImages.value[0] ?? null;
+    const replaceId = shot.replaceId ?? undefined;
+    const key = shot.requestId ?? (shot.requestId = newClassifiedRequestId());
+    progress.value = 'Đang cập nhật ảnh…';
+    let result: ClassifiedImage | null = null;
+    try {
+      shot.prepared ??= await prepareImage(shot.file);
+      if (!current()) return false;
+      result = await classifiedsApi.addImage(id, shot.prepared, replaceId, key);
+    } catch {
+      if (!current()) return false;
+      try { result = (await classifiedsApi.photoRequest(id, key)).image; } catch { /* Unknown: retain the same upload key. */ }
+    }
+    if (!current() || !result) return false;
+    keptImages.value = [...keptImages.value.filter(img => img.id !== replaceId && img.id !== result!.id), result];
+    if (replaceId) removedImages.value = removedImages.value.filter(x => x !== replaceId);
+    URL.revokeObjectURL(shot.preview);
+    shots.value = shots.value.filter(x => x.key !== shot.key);
+  }
+  while (removedImages.value.length && current()) {
+    const imageId = removedImages.value[0]!;
+    try { await classifiedsApi.removeImage(id, imageId); }
+    catch {
+      if (!current()) return false;
+      try {
+        const state = await classifiedsApi.operationState(id);
+        if (!state.post || state.post.images.some(img => img.id === imageId)) return false;
+      } catch { return false; }
+    }
+    if (!current()) return false;
+    removedImages.value = removedImages.value.filter(x => x !== imageId);
+    keptImages.value = keptImages.value.filter(img => img.id !== imageId);
+  }
+  return current();
 }
 
 // Full-screen viewer for a post's photos.
@@ -261,6 +301,7 @@ function visibleRefresh() {
   if (document.hidden) return;
   void load();
   void recheckLinked();
+  void recheckBoardActions();
   for (const id of openThreads.value) void loadThread(id, true);
 }
 function start() {
@@ -432,6 +473,7 @@ function fail(error: unknown, fallback: string) {
 // Writing is never lost by accident (V1 and V3): a new post is kept as a draft while typing, and an edit asks before it is dropped.
 const discarding = ref(false);
 const restoredAt = ref('');
+const offerPendingDraft = ref(false);
 const draftOwner = () => auth.profile.email;
 const editTouched = () => !!editing.value && (shots.value.length > 0 || removedImages.value.length > 0
   || draft.type !== editing.value.type || draft.title !== editing.value.title || draft.body !== editing.value.body
@@ -473,6 +515,14 @@ function showForm() {
   });
 }
 function startOver() {
+  const pending = v1Board && readPendingCreate(draftOwner());
+  if (pending) {
+    clearShots();
+    offerPendingDraft.value = false;
+    Object.assign(draft, pending.draft);
+    formError.value = 'Đã khôi phục nội dung lần gửi trước. Bấm Đăng bài để kiểm tra kết quả.';
+    return;
+  }
   dropDraft(draftOwner());
   clearShots();
   Object.assign(draft, { type: typeFilter.value === 'all' ? '' : typeFilter.value, title: '', body: '', contact: '', detail: '' });
@@ -506,9 +556,10 @@ function openForm(post?: Classified) {
   const saved = redesignedBoard && !post ? readDraft(draftOwner()) : null;
   Object.assign(draft, post
     ? { type: post.type, title: post.title, body: post.body, contact: post.contact === CONTACT_FALLBACK ? '' : post.contact, detail: post.detail ?? '' }
-    : saved?.draft ?? { type: fallbackType, title: '', body: '', contact: '', detail: '' });
+    : saved?.draft ?? (v1Board ? readPendingCreate(draftOwner())?.draft : undefined) ?? { type: fallbackType, title: '', body: '', contact: '', detail: '' });
   if (saved) restoredAt.value = new Date(saved.savedAt).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
   formError.value = '';
+  offerPendingDraft.value = false;
   formSubmitted.value = false;
   imageError.value = '';
   clearShots();
@@ -526,6 +577,7 @@ function closeForm() {
   editConflict.value = false;
   latestEdit.value = null;
   formError.value = '';
+  offerPendingDraft.value = false;
   formSubmitted.value = false;
   void nextTick(() => {
     const trigger = composerTrigger?.isConnected ? composerTrigger
@@ -565,9 +617,148 @@ function continueWithDraft() {
   formError.value = '';
   void nextTick(() => titleInput.value?.focus());
 }
+const draftFromPost = (post: Classified): ClassifiedDraft => ({ type: post.type, title: post.title, body: post.body, contact: post.contact, detail: post.detail ?? '' });
+const sameDraft = (a: ClassifiedDraft, b: ClassifiedDraft) => JSON.stringify(trimDraft(a)) === JSON.stringify(trimDraft(b));
+const uncertainError = (error: unknown) => {
+  const status = (error as { status?: number })?.status;
+  return status === undefined || status >= 500;
+};
+async function createV1(owner: string, intent: ClassifiedDraft, current: () => boolean): Promise<Classified | null> {
+  let pending = readPendingCreate(owner);
+  const verify = async () => {
+    const state = await classifiedsApi.createdRequest(pending!.requestId);
+    if (!current()) return null;
+    if (state.removed) {
+      clearPendingCreate(owner, pending!.requestId);
+      requestId = newClassifiedRequestId();
+      formError.value = 'Lần đăng trước đã được xử lý nhưng bài không còn hiển thị. Bấm Đăng bài nếu muốn tạo bài mới.';
+      return null;
+    }
+    if (state.post) {
+      if (!state.post.own) throw new Error('Invalid create result');
+      // Another edit may have changed the already created post; never create a second copy.
+      clearPendingCreate(owner, pending!.requestId);
+      requestId = newClassifiedRequestId();
+      if (!sameDraft(intent, pending!.draft)) {
+        formError.value = 'Nội dung lần gửi trước đã được đăng. Bấm Đăng bài lần nữa nếu muốn đăng nội dung mới.';
+        return null;
+      }
+      if (!sameDraft(draftFromPost(state.post), pending!.draft)) {
+        editing.value = state.post;
+        keptImages.value = [...state.post.images];
+        editConflict.value = true;
+        latestEdit.value = state.post;
+        formError.value = 'Bài đã được đăng nhưng nội dung đã thay đổi. Kiểm tra trước khi lưu tiếp.';
+        return null;
+      }
+      return state.post;
+    }
+    return undefined;
+  };
+  if (pending) {
+    let verified: Classified | null | undefined;
+    try { verified = await verify(); } catch { if (current()) formError.value = 'Chưa xác nhận được lần đăng trước. Bấm Đăng bài để kiểm tra lại.'; return null; }
+    if (verified !== undefined) return verified;
+    if (!sameDraft(pending.draft, intent)) {
+      offerPendingDraft.value = true;
+      formError.value = 'Lần đăng trước chưa được xác nhận. Kiểm tra nội dung cũ trước khi đăng bài khác.';
+      return null;
+    }
+  } else {
+    pending = { requestId: requestId, draft: intent };
+    if (!savePendingCreate(owner, pending)) {
+      formError.value = 'Chưa lưu được khóa chống đăng trùng. Kiểm tra bộ nhớ trình duyệt và thử lại.';
+      return null;
+    }
+  }
+  try {
+    const created = await classifiedsApi.create(pending.draft, pending.requestId);
+    if (!current()) return null;
+    clearPendingCreate(owner, pending.requestId);
+    return created;
+  } catch (error) {
+    if (!current()) return null;
+    const status = (error as {status?:number})?.status;
+    if (status === 400 || status === 429) {
+      clearPendingCreate(owner, pending.requestId);
+      throw error;
+    }
+    try { const verified = await verify(); if (verified !== undefined) return verified; } catch { /* Keep the pending key. */ }
+    if (current()) formError.value = 'Chưa xác nhận được lần đăng. Bấm Đăng bài để kiểm tra lại.';
+    return null;
+  }
+}
+let pendingEdit: { id: string; version: number; intent: ClassifiedDraft } | null = null;
+async function editV1(post: Classified, intent: ClassifiedDraft, current: () => boolean): Promise<Classified | null> {
+  const verify = async (attempt: NonNullable<typeof pendingEdit>) => {
+    const state = await classifiedsApi.operationState(post.id);
+    if (!current()) return null;
+    if (!state.post) { pendingEdit = null; throw Object.assign(new Error('Listing not found'), { status: 404 }); }
+    if (state.post.version === attempt.version + 1 && sameDraft(draftFromPost(state.post), attempt.intent)) {
+      pendingEdit = null;
+      return state.post;
+    }
+    if (state.post.version !== attempt.version) { pendingEdit = null; throw Object.assign(new Error('Listing changed'), { status: 409 }); }
+    pendingEdit = null;
+    return undefined;
+  };
+  if (pendingEdit?.id === post.id) {
+    try {
+      const result = await verify(pendingEdit);
+      if (result === null) return null;
+      if (result) return sameDraft(draftFromPost(result), intent) ? result : await editV1(result, intent, current);
+    } catch (error) {
+      if (!uncertainError(error)) throw error;
+      formError.value = 'Chưa xác nhận được lần lưu trước. Bấm Lưu bài để kiểm tra lại.';
+      return null;
+    }
+  }
+  if (!current()) return null;
+  if (sameDraft(draftFromPost(post), intent)) return post;
+  pendingEdit = { id: post.id, version: post.version, intent };
+  try {
+    await classifiedsApi.edit(post.id, post.version, intent);
+    if (!current()) return null;
+    pendingEdit = null;
+    return { ...post, ...intent, detail: intent.detail || null, version: post.version + 1 };
+  } catch (error) {
+    if (!current()) return null;
+    if (!uncertainError(error)) { pendingEdit = null; throw error; }
+    try {
+      const verified = await verify(pendingEdit!);
+      if (verified !== undefined) return verified;
+    } catch (readError) {
+      if (!uncertainError(readError)) throw readError;
+    }
+    if (current()) formError.value = 'Chưa xác nhận được lần lưu. Bấm Lưu bài để kiểm tra lại.';
+    return null;
+  }
+}
+async function submitV1() {
+  const owner = draftOwner(), session = sessionRevision(), intent = trimDraft(draft), original = editing.value;
+  const current = () => mounted && connected.value && sessionRevision() === session && formOpen.value;
+  const saved = original ? await editV1(original, intent, current) : await createV1(owner, intent, current);
+  if (!saved || !current()) return;
+  const wasNew = !original;
+  if (wasNew) { requestId = newClassifiedRequestId(); dropDraft(owner); }
+  editing.value = saved;
+  // The confirmed text is the new baseline. Only unconfirmed photos remain in the editor.
+  const hasPhotos = shots.value.length || removedImages.value.length;
+  if (hasPhotos && !await syncImagesV1(saved.id, current)) {
+    if (!current()) return;
+    editing.value = { ...saved, images: [...keptImages.value] };
+    formError.value = 'Đã lưu nội dung bài. Còn ảnh chưa xác nhận; bấm Lưu bài để kiểm tra lại.';
+    await load(false);
+    return;
+  }
+  if (!current()) return;
+  notice.value = wasNew ? 'Đã đăng. Bài hiển thị 7 ngày.' : 'Đã lưu bài.';
+  view.value = 'new'; clearFilters(); closeForm(); await load(false);
+}
 async function submit() {
   if (saving.value || editConflict.value) return;
   formError.value = '';
+  offerPendingDraft.value = false;
   formSubmitted.value = true;
   if (Object.keys(fieldErrors.value).length) {
     await nextTick();
@@ -581,7 +772,9 @@ async function submit() {
     return;
   }
   saving.value = true;
+  const savingSession = sessionRevision();
   try {
+    if (v1Board) { await submitV1(); return; }
     let postId: string;
     if (editing.value) {
       postId = editing.value.id;
@@ -601,6 +794,7 @@ async function submit() {
     closeForm();
     await load(false);
   } catch (error) {
+    if (v1Board && (sessionRevision() !== savingSession || !mounted)) return;
     const status = (error as { status?: number })?.status;
     if (status === 429) formError.value = 'Bạn đang có 10 bài hiển thị. Kết thúc hoặc xóa bớt bài trước khi đăng thêm.';
     else if (status === 400) formError.value = 'Nội dung chưa hợp lệ. Kiểm tra lại các trường.';
@@ -622,10 +816,88 @@ async function submit() {
     progress.value = '';
   }
 }
+const pendingBoardActions = new Map<string, { session: number; retry: () => Promise<void> }>();
+async function boardAction<T>(key: string, write: () => Promise<unknown>, check: () => Promise<T | null>, complete: (verified?: T) => Promise<void>, fallback: string) {
+  const session = sessionRevision();
+  const current = () => mounted && connected.value && sessionRevision() === session;
+  const previous = pendingBoardActions.get(key);
+  if (previous?.session === session) { await previous.retry(); return; }
+  const retry = async () => {
+    try {
+      const verified = await check();
+      if (!current()) return;
+      pendingBoardActions.delete(key);
+      if (verified !== null) await complete(verified);
+      else {
+        notice.value = 'Chưa xác nhận thao tác đã thành công. Đã kiểm tra, hãy thử lại.';
+        await load(false);
+      }
+    } catch {
+      if (!current()) return;
+      pendingBoardActions.set(key, { session, retry });
+      notice.value = 'Chưa xác nhận được kết quả. Bấm lại để kiểm tra, không gửi lại thao tác.';
+    }
+  };
+  try {
+    await write();
+    if (current()) await complete();
+  } catch (error) {
+    if (!current()) return;
+    if (!uncertainError(error) && ![404,409].includes((error as {status?:number})?.status ?? 0)) {
+      fail(error, fallback);
+      return;
+    }
+    await retry();
+  }
+}
+// If polling removes an action button (e.g. the already deleted post), still reconcile its exact result.
+async function recheckBoardActions() {
+  if (!v1Board || busyId.value || !connected.value) return;
+  const session = sessionRevision();
+  for (const [key, action] of pendingBoardActions) {
+    if (action.session !== session) { pendingBoardActions.delete(key); continue; }
+    busyId.value = 'verify-board';
+    try { await action.retry(); } finally { busyId.value = ''; }
+    if (sessionRevision() !== session) break;
+  }
+}
+function dropFromBoard(id: string, own = false) {
+  revision++;
+  for (const state of [snapshot.value, latest]) if (state) {
+    state.entries = state.entries.filter(row => row.id !== id);
+    if (own) state.mine = state.mine.filter(row => row.id !== id);
+  }
+  forgetLinked(id);
+}
+function applyOwnerPost(post: Classified) {
+  revision++;
+  for (const state of [snapshot.value, latest]) if (state) {
+    state.mine = state.mine.map(row => row.id === post.id ? post : row);
+    state.entries = state.entries.filter(row => row.id !== post.id);
+    if (classifiedState(post) === 'active') state.entries = [post, ...state.entries].sort((a,b) => b.created - a.created || b.id.localeCompare(a.id));
+  }
+  if (linkedPost.value?.id === post.id) linkedPost.value = post;
+}
+async function changeV1(post: Classified, action: 'finish' | 'renew' | 'delete') {
+  const message = action === 'finish' ? 'Đã kết thúc bài.' : action === 'renew' ? 'Đã gia hạn thêm 7 ngày.' : 'Đã xóa bài.';
+  await boardAction(action + ':' + post.id, () => classifiedsApi.change(post.id, post.version, action), async () => {
+    const state = await classifiedsApi.operationState(post.id);
+    if (action === 'delete') return state.removed ? state : null;
+    if (!state.post || state.post.version <= post.version) return null;
+    return (action === 'finish' ? state.post.ended : classifiedState(state.post) === 'active' && state.post.until > post.until) ? state : null;
+  }, async verified => {
+    if (action === 'delete') dropFromBoard(post.id, true);
+    else if (verified?.post) applyOwnerPost(verified.post);
+    notice.value = message;
+    deletingId.value = '';
+    await load(false);
+  }, 'Chưa thực hiện được. Thử lại sau.');
+}
 async function change(post: Classified, action: 'finish' | 'renew' | 'delete') {
   if (busyId.value) return;
   busyId.value = post.id;
   try {
+    if (v1Board) { await changeV1(post, action); return; }
     await classifiedsApi.change(post.id, post.version, action);
     if (action === 'delete') forgetLinked(post.id);
     notice.value = action === 'finish' ? 'Đã kết thúc bài.' : action === 'renew' ? 'Đã gia hạn thêm 7 ngày.' : 'Đã xóa bài.';
@@ -643,6 +915,17 @@ async function sendReport(post: Classified) {
   if (busyId.value) return;
   busyId.value = post.id;
   try {
+    if (v1Board) {
+      await boardAction('report:' + post.id, () => classifiedsApi.report(post.id, reportReason.value),
+        async () => (await classifiedsApi.operationState(post.id)).hidden ? true : null,
+        async () => {
+          dropFromBoard(post.id);
+          reportingId.value = '';
+          notice.value = 'Đã báo cáo và ẩn bài khỏi bảng tin của bạn.';
+          await load(false);
+        }, 'Chưa gửi được báo cáo. Thử lại sau.');
+      return;
+    }
     await classifiedsApi.report(post.id, reportReason.value);
     forgetLinked(post.id);
     reportingId.value = '';
@@ -655,6 +938,17 @@ async function sendReport(post: Classified) {
   }
 }
 async function restoreHidden() {
+  if (v1Board) {
+    if (busyId.value) return;
+    busyId.value = 'restore-hidden';
+    try {
+      await boardAction('restore-hidden', () => classifiedsApi.restore(),
+        async () => (await classifiedsApi.hiddenState()).hiddenCount === 0 ? true : null,
+        async () => { notice.value = 'Đã hiện lại các bài đã ẩn.'; await load(false); },
+        'Chưa hiện lại được bài đã ẩn.');
+    } finally { busyId.value = ''; }
+    return;
+  }
   try {
     await classifiedsApi.restore();
     notice.value = 'Đã hiện lại các bài đã ẩn.';
@@ -1217,7 +1511,7 @@ function askDelete(post: Classified) {
               </div>
               <button v-else type="button" class="cf-btn" :disabled="loadingLatest" @click="loadLatestEdit">{{ loadingLatest ? 'Đang tải…' : 'Tải bản mới để đối chiếu' }}</button>
             </section>
-            <p v-if="formError" class="cf-error" role="alert">{{ formError }}</p>
+            <p v-if="formError" class="cf-error" role="alert">{{ formError }} <button v-if="offerPendingDraft" type="button" class="cf-link" @click="startOver">Khôi phục nội dung lần gửi trước</button></p>
             <div class="cf-row">
               <button type="submit" class="cf-btn cf-btn--solid" :disabled="saving || editConflict">{{ saving ? progress || 'Đang lưu…' : editing ? 'Lưu bài' : 'Đăng bài' }}</button>
               <template v-if="discarding">

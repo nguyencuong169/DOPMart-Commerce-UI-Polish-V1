@@ -1,4 +1,4 @@
-import { createHmac } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 import { BadRequestException, Body, ConflictException, Controller, Get, Header, Headers, NotFoundException, HttpException, HttpStatus, Param, Patch, Post, Req, Res, UnauthorizedException, UploadedFile, UseGuards, UseInterceptors, Query, Injectable, CanActivate, ExecutionContext } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { imageUploadOptions, UploadConcurrencyInterceptor } from './upload-protection';
@@ -37,6 +37,8 @@ const feedSelect = (actor: string) => ({
 type Record = Prisma.ClassifiedPostGetPayload<{ select: typeof publicSelect }>;
 type FeedRecord = Prisma.ClassifiedPostGetPayload<{ select: ReturnType<typeof feedSelect> }>;
 const imageSecret = () => process.env.JWT_SECRET ?? '';
+const photoRequestPrefix = (postId: string, actor: string, requestId: string) =>
+  'ci-' + digest(JSON.stringify(['classified-image-v1', postId, actor, requestId])).slice(0, 30) + '-';
 // Post-scoped references distinguish colleagues without exposing customer IDs.
 const mentionRef = (postId: string, customerId: string) =>
   createHmac('sha256', imageSecret()).update(JSON.stringify(['classified-mention', postId, customerId])).digest('hex').slice(0, 24);
@@ -105,6 +107,44 @@ export class ClassifiedsController {
       const hiddenCount = await tx.classifiedReport.count({ where: { reporterId: actor, hiddenAt: { not: null }, post: activeWhere(now) } });
       return { entries: visible.map(row => view(row, actor, now)), mine: mine.map(row => view(row, actor, now)), hiddenCount };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+  }
+
+  // Exact status reads are account-scoped, including rows outside capped lists.
+  @Get('requests/:requestId')
+  @Header('Cache-Control', 'private, no-store')
+  async createdRequest(@Headers('authorization') header: string, @Param('requestId') key: string) {
+    const actor = await this.actor(header), requestId = read(() => classifiedRequestId({ requestId: key }));
+    const row = await this.db.classifiedPost.findUnique({ where: { ownerId_requestId: { ownerId: actor, requestId } }, select: feedSelect(actor) });
+    return { post: row && !row.deletedAt ? view(row, actor, new Date()) : null, removed: !!row?.deletedAt };
+  }
+
+  @Get('hidden-state')
+  @Header('Cache-Control', 'private, no-store')
+  async hiddenState(@Headers('authorization') header: string) {
+    const actor = await this.actor(header);
+    return { hiddenCount: await this.db.classifiedReport.count({ where: { reporterId: actor, hiddenAt: { not: null } } }) };
+  }
+
+  @Get(':id/operation-state')
+  @Header('Cache-Control', 'private, no-store')
+  async operationState(@Headers('authorization') header: string, @Param('id') id: string) {
+    const actor = await this.actor(header);
+    const [row, report] = await this.db.$transaction([
+      this.db.classifiedPost.findFirst({ where: { id, ownerId: actor }, select: feedSelect(actor) }),
+      this.db.classifiedReport.findUnique({ where: { postId_reporterId: { postId: id, reporterId: actor } }, select: { hiddenAt: true } }),
+    ], { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+    return { post: row && !row.deletedAt ? view(row, actor, new Date()) : null, removed: !!row?.deletedAt, hidden: !!report?.hiddenAt };
+  }
+
+  @Get(':id/images/requests/:requestId')
+  @Header('Cache-Control', 'private, no-store')
+  async photoRequest(@Headers('authorization') header: string, @Param('id') postId: string, @Param('requestId') key: string) {
+    const actor = await this.actor(header), requestId = read(() => classifiedRequestId({ requestId: key }));
+    const row = await this.db.classifiedImage.findFirst({
+      where: { postId, post: { ownerId: actor, deletedAt: null }, id: { startsWith: photoRequestPrefix(postId, actor, requestId) } },
+      select: { id: true, deletedAt: true },
+    });
+    return { image: row && !row.deletedAt ? { id: row.id, url: classifiedImageLink(imageSecret(), row.id, actor, new Date()) } : null, removed: !!row?.deletedAt };
   }
 
   // A notification can point beyond the capped feed. Use the same access rule for exact lookup.
@@ -201,21 +241,31 @@ export class ClassifiedsController {
   @Post(':id/images')
   @UseGuards(ClassifiedUploadGuard)
   @UseInterceptors(UploadConcurrencyInterceptor, FileInterceptor('file', imageUploadOptions(CLASSIFIED_IMAGE_MAX_BYTES)))
-  async addImage(@Headers('authorization') header: string, @Param('id') postId: string, @UploadedFile() file?: { buffer: Buffer }, @Query('replace') replaceId?: unknown) {
+  async addImage(@Headers('authorization') header: string, @Param('id') postId: string, @UploadedFile() file?: { buffer: Buffer }, @Query('replace') replaceId?: unknown, @Query('requestId') key?: unknown) {
     const actor = await this.actor(header), now = new Date();
     if (!file?.buffer) throw new BadRequestException('Image required');
     if (replaceId !== undefined && (typeof replaceId !== 'string' || !replaceId.trim() || replaceId.length > 200))
       throw new BadRequestException('Invalid replacement image');
+    const requestId = key === undefined ? undefined : read(() => classifiedRequestId({ requestId: key }));
+    const prefix = requestId ? photoRequestPrefix(postId, actor, requestId) : undefined;
+    const imageId = prefix ? prefix + digest(JSON.stringify([replaceId ?? null, createHash('sha256').update(file.buffer).digest('hex')])).slice(0, 30) : undefined;
     const post = await this.db.classifiedPost.findFirst({ where: { id: postId, ownerId: actor, deletedAt: null }, select: { id: true } });
     if (!post) throw new NotFoundException('Listing not found');
     // Validate and store first; the row only appears once the file is safely on disk.
     const path = await this.images.save(postId, file.buffer);
-    let result: { id: string; previousPath?: string };
+    let result: { id: string; previousPath?: string; reused?: boolean };
     try {
       result = await this.db.$transaction(async tx => {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'classified-images:' + postId}))`;
         const owned = await tx.classifiedPost.findFirst({ where: { id: postId, ownerId: actor, deletedAt: null }, select: { id: true } });
         if (!owned) throw new NotFoundException('Listing not found');
+        if (prefix) {
+          const existing = await tx.classifiedImage.findFirst({ where: { postId, id: { startsWith: prefix } }, select: { id: true, deletedAt: true } });
+          if (existing) {
+            if (existing.id !== imageId || existing.deletedAt) throw new ConflictException('Image request already used or removed');
+            return { id: existing.id, reused: true };
+          }
+        }
         let previous: { id: string; path: string; createdAt: Date } | null = null;
         if (typeof replaceId === 'string') {
           const where = { id: replaceId, postId, deletedAt: null };
@@ -227,13 +277,14 @@ export class ClassifiedsController {
         } else if (await tx.classifiedImage.count({ where: { postId, deletedAt: null } }) >= MAX_CLASSIFIED_IMAGES) {
           throw new HttpException(`Mỗi bài tối đa ${MAX_CLASSIFIED_IMAGES} ảnh.`, HttpStatus.TOO_MANY_REQUESTS);
         }
-        const row = await tx.classifiedImage.create({ data: { postId, path, createdAt: previous?.createdAt ?? now }, select: { id: true } });
+        const row = await tx.classifiedImage.create({ data: { ...(imageId ? { id: imageId } : {}), postId, path, createdAt: previous?.createdAt ?? now }, select: { id: true } });
         return { id: row.id, previousPath: previous?.path };
       });
     } catch (error) {
       await this.images.remove(path).catch(() => {});
       throw error;
     }
+    if (result.reused) await this.images.remove(path).catch(error => console.warn('[classified-image] replay cleanup incomplete', result.id, error));
     if (result.previousPath) await this.images.remove(result.previousPath)
       .catch(error => console.warn('[classified-image] replacement cleanup incomplete', replaceId, error));
     return { id: result.id, url: classifiedImageLink(imageSecret(), result.id, actor, now) };

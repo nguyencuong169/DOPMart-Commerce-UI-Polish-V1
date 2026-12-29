@@ -30,3 +30,27 @@ export function dropDraft(owner: string): void {
     if (JSON.parse(localStorage.getItem(KEY) ?? 'null')?.owner === owner) localStorage.removeItem(KEY);
   } catch { /* storage may be blocked */ }
 }
+
+/** An uncertain create lives independently of the editable draft; never recycle its key on refresh. */
+export interface PendingClassifiedCreate { requestId: string; draft: ClassifiedDraft }
+const PENDING_KEY = 'dop_classified_create:';
+export function readPendingCreate(owner: string): PendingClassifiedCreate | null {
+  try {
+    const value = JSON.parse(localStorage.getItem(PENDING_KEY + owner) ?? 'null');
+    if (!owner || !/^[a-zA-Z0-9_-]{24,64}$/.test(value?.requestId ?? '') ||
+      !FIELDS.every(f => typeof value?.draft?.[f] === 'string')) return null;
+    return { requestId: value.requestId, draft: Object.fromEntries(FIELDS.map(f => [f, value.draft[f]])) as unknown as ClassifiedDraft };
+  } catch { return null; }
+}
+export function savePendingCreate(owner: string, pending: PendingClassifiedCreate): boolean {
+  try {
+    if (!owner) return false;
+    localStorage.setItem(PENDING_KEY + owner, JSON.stringify(pending));
+    return true;
+  } catch { return false; }
+}
+export function clearPendingCreate(owner: string, requestId: string): void {
+  try {
+    if (readPendingCreate(owner)?.requestId === requestId) localStorage.removeItem(PENDING_KEY + owner);
+  } catch { /* Retaining the key is safer than allocating another. */ }
+}

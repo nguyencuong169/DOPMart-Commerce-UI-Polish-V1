@@ -68,6 +68,12 @@ try {
  const before=Date.now();
  const [p,duplicate]=await Promise.all([ok(a,route,'POST',draft),ok(a,route,'POST',draft)]);
  assert.equal(p.id,duplicate.id);
+ assert.equal((await ok(a,route+'/requests/'+draft.requestId)).post.id,p.id);
+ assert.deepEqual(await ok(b,route+'/requests/'+draft.requestId),{post:null,removed:false});
+ assert.equal((await call(null,route+'/requests/'+draft.requestId)).status,401);
+ assert.equal((await call(a,route+'/requests/invalid')).status,400);
+ assert.equal((await ok(a,route+'/'+p.id+'/operation-state')).post.version,p.version);
+ assert.deepEqual(await ok(b,route+'/'+p.id+'/operation-state'),{post:null,removed:false,hidden:false});
  assert.equal(p.until-p.created,7*86400000);
  assert.ok(p.created>=before-1000&&p.created<=Date.now()+1000);
  const item=route+'/'+p.id;
@@ -272,7 +278,11 @@ try {
  assert.equal((await call(b,item)).status,404,'exact link must not bypass reader hide');
  assert.equal((await ok(c,route)).entries.some(x=>x.id===p.id),true);
  assert.equal((await call(b,'/admin/classifieds/reports')).status,401);
+ assert.equal((await ok(b,item+'/operation-state')).hidden,true);
+ assert.equal((await ok(b,route+'/hidden-state')).hiddenCount,1);
  await ok(b,route+'/restore','POST');
+ assert.equal((await ok(b,item+'/operation-state')).hidden,false);
+ assert.equal((await ok(b,route+'/hidden-state')).hiddenCount,0);
  assert.equal((await ok(b,route)).entries.some(x=>x.id===p.id),true);
  const {rows:[report]}=await db.query('SELECT count(*)::int AS count FROM "ClassifiedReport" WHERE "postId"=$1 AND "hiddenAt" IS NULL',[p.id]);
  assert.equal(report.count,1);
@@ -283,7 +293,14 @@ try {
  assert.equal((await upload(a,item+'/images',null)).status,400,'file required');
  assert.equal((await upload(a,item+'/images',Buffer.from('<html>not an image</html>'),'x.png')).status,400,'content must be a real image');
  assert.equal((await upload(a,item+'/images',Buffer.alloc(5*1024*1024+1,1))).status,413,'size limit');
- const shots=[];for(let i=0;i<4;i++){const r=await upload(a,item+'/images',png);assert.equal(r.status,201,JSON.stringify(r));shots.push(r.data);}
+ const photoKey=randomUUID(),photoPath=item+'/images?requestId='+photoKey;
+ const shots=[];for(let i=0;i<4;i++){const r=await upload(a,i===0?photoPath:item+'/images',png);assert.equal(r.status,201,JSON.stringify(r));shots.push(r.data);}
+ const photoRead=item+'/images/requests/'+photoKey;
+ assert.equal((await ok(a,photoRead)).image.id,shots[0].id);
+ assert.deepEqual(await ok(b,photoRead),{image:null,removed:false});
+ const repeats=await Promise.all([upload(a,photoPath,png),upload(a,photoPath,png)]);
+ assert.ok(repeats.every(r=>r.status===201&&r.data.id===shots[0].id),'same upload key stays idempotent even at capacity');
+ assert.equal((await upload(a,photoPath+'&replace='+shots[1].id,png)).status,409,'one key cannot replace a different slot');
  assert.equal((await upload(a,item+'/images',png)).status,429,'fifth photo is refused');
  // A failed replacement must leave the original signed image usable, even at capacity.
  const target = item+'/images?replace='+encodeURIComponent(shots[2].id);
@@ -310,6 +327,8 @@ try {
  assert.equal((await fetchImage('/commerce/classifieds/images/'+shots[0].id)).status,404,'bare id is not a link');
  assert.equal((await call(b,item+'/images/'+shots[0].id+'/delete','POST')).status,404,'only the poster removes photos');
  await ok(a,item+'/images/'+shots[0].id+'/delete','POST');
+ assert.deepEqual(await ok(a,photoRead),{image:null,removed:true});
+ assert.equal((await upload(a,photoPath,png)).status,409,'deleted image cannot be resurrected by a replay');
  assert.equal((await fetchImage(asOwner.images.find(image=>image.id===shots[0].id).url)).status,404,'removed photo stops loading');
  assert.equal((await ok(a,route)).mine.find(x=>x.id===p.id).images.length,3);
  assert.equal((await upload(a,item+'/images',png)).status,201,'a freed slot can be used again');
