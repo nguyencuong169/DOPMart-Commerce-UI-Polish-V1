@@ -283,7 +283,7 @@ for (const width of [320,390,430]) {
     expect(rows).toEqual(['"visual" "copy" "bottom"','"visual" "copy" "bottom"']);
     const [a,b]=await Promise.all([cards.nth(0).boundingBox(),cards.nth(1).boundingBox()]);
     // On narrow cards the quantity control must wrap when the two 44px targets
-    // and the full price cannot fit. Only that extra line may change card height.
+    // and the full price cannot fit. Both cards in the actual grid row stay aligned.
     const rail=cards.filter({has:page.locator('.card-qty-stepper')}).locator('.product-bottom');
     const [railBox,amount,qty]=await Promise.all([rail.boundingBox(),rail.locator('.price-col').boundingBox(),rail.locator('.card-qty-stepper').boundingBox()]);
     if(width===320){
@@ -291,10 +291,9 @@ for (const width of [320,390,430]) {
       expect(qty!.y).toBeGreaterThanOrEqual(amount!.y+amount!.height);
       const extra=qty!.y-amount!.y;
       expect(extra-amount!.height).toBeLessThanOrEqual(4);
-      expect(Math.abs(Math.abs(a!.height-b!.height)-extra)).toBeLessThanOrEqual(2);
-    }else{
-      expect(Math.abs(a!.height-b!.height)).toBeLessThanOrEqual(2);
     }
+    expect(Math.abs(a!.height-b!.height)).toBeLessThanOrEqual(2);
+    expect(Math.abs(a!.y+a!.height-b!.y-b!.height)).toBeLessThanOrEqual(2);
     const addCard=cards.filter({has:page.locator('.cart-add-btn')});
     const price=(await addCard.locator('.price-col').boundingBox())!;
     const add=(await addCard.locator('.cart-add-btn').boundingBox())!;
