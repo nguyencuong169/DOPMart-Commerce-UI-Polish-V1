@@ -1,0 +1,673 @@
+import { expect, test } from '@playwright/test';
+import type { Product } from '../../src/types';
+
+const product: Product = {
+  id:'home-freshness',name:'Snack kiểm tra',price:12000,oldPrice:null,category:'snacks',
+  badge:'',isNew:true,isFeatured:false,desc:'',unit:'Gói',brand:'DOP',origin:'',shelfLife:'',
+  calories:'',sugar:'',sodium:'',protein:'',inventory:{quantity:10},imagePath:null,
+};
+
+for(const width of [390,1440])test('Home independently refreshes catalog and promotion snapshots at '+width, async ({page})=>{
+  let price=12000, label='Snack', available=true, fail=false;
+  const counts={products:0,categories:0,combos:0,promotions:0};
+  await page.setViewportSize({width,height:900});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.route('**/api/**', route=>{
+    const path=new URL(route.request().url()).pathname.slice(5);
+    if(path in counts)counts[path as keyof typeof counts]++;
+    if(path==='products')return fail?route.fulfill({status:503,json:{}}):route.fulfill({json:[{...product,price}]});
+    if(path==='categories')return route.fulfill({json:[{id:'snacks',name:label}]});
+    if(path==='promotions')return fail?route.fulfill({status:503,json:{}}):route.fulfill({json:available?[{code:'P10',kind:'percent',value:10,minimum:10000}]:[]});
+    return route.fulfill({json:[]});
+  });
+  await page.goto('/?ui=v1');
+  const shelf=page.locator('#new-shelf'), voucher=page.locator('#home-voucher-break');
+  await expect(shelf.locator('.price-now')).toHaveText('12.000đ');
+  await expect(voucher).toContainText('P10');
+  const prior={...counts};
+  price=21000;label='Đồ ăn vặt mới';available=false;
+  await page.evaluate(()=>{window.dispatchEvent(new Event('focus'));window.dispatchEvent(new Event('online'));document.dispatchEvent(new Event('visibilitychange'));});
+  await expect(shelf.locator('.price-now')).toHaveText('21.000đ');
+  await expect(page.locator('#categories-bar')).toContainText(label);
+  await expect(voucher).toHaveAttribute('data-voucher-status','empty');
+  expect(counts).toEqual({products:prior.products+1,categories:prior.categories+1,combos:prior.combos+1,promotions:prior.promotions+1});
+  await shelf.locator('.cart-add-btn').click();
+  const stepper=shelf.locator('.card-qty-stepper');
+  await expect(stepper).toBeVisible();
+  fail=true;
+  await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+  await expect(page.locator('.commerce214-home-state')).toContainText('Chưa cập nhật được sản phẩm');
+  await expect(stepper.locator('.card-qty-btn--plus')).toBeDisabled();
+  await expect(stepper.locator('.card-qty-btn').first()).toBeEnabled();
+  await stepper.locator('.card-qty-btn').first().click();
+  await expect(shelf.locator('.cart-add-btn')).toBeDisabled();
+  await expect(voucher).toHaveAttribute('data-voucher-status','error');
+  fail=false;available=true;
+  await voucher.getByRole('button',{name:'Thử lại'}).click();
+  await expect(voucher).toContainText('P10');
+  await page.locator('.commerce214-home-state').getByRole('button',{name:'Thử lại'}).click();
+  await expect(shelf.locator('.cart-add-btn')).toBeEnabled();
+});
+
+test('Home retains legitimate group and voucher entries when product catalogue is empty', async ({page})=>{
+  await page.route('**/api/**',route=>route.fulfill({json:[]}));
+  await page.goto('/?ui=v1');
+  await expect(page.getByText('Chưa có sản phẩm để giới thiệu',{exact:true})).toBeVisible();
+  await expect(page.locator('#categories-bar')).toContainText('Chưa có danh mục đang hiển thị');
+  await expect(page.locator('#group-order-banner').getByRole('button',{name:'Tạo nhóm'})).toBeVisible();
+  await expect(page.locator('#home-voucher-break')).toHaveAttribute('data-voucher-status','empty');
+});
+
+test('Home clears advertised voucher at exact expiry without waiting for periodic refresh',async({page})=>{
+  await page.clock.install();
+  const endsAt=new Date(Date.now()+10_000).toISOString();
+  let calls=0;
+  await page.route('**/api/**',route=>{
+    const path=new URL(route.request().url()).pathname;
+    return route.fulfill({json:path==='/api/products'?[product]:path==='/api/promotions' && ++calls===1?[{code:'END',kind:'percent',value:10,minimum:10000,endsAt}]:[]});
+  });
+  await page.goto('/?ui=v1');
+  const voucher=page.locator('#home-voucher-break');
+  await expect(voucher).toContainText('END');
+  await page.clock.fastForward(11000);
+  await expect(voucher).toHaveAttribute('data-voucher-status','empty');
+  await expect(voucher).not.toContainText('END');
+  expect(calls).toBeGreaterThanOrEqual(2);
+});
+
+test('Home visible poll refreshes once per interval and stops after leaving Home',async({page})=>{
+  await page.clock.install();
+  let calls=0;
+  let price=12000;
+  await page.route('**/api/**',route=>{
+    const path=new URL(route.request().url()).pathname;
+    if(path==='/api/products'){calls++;return route.fulfill({json:[{...product,price}]});}
+    return route.fulfill({json:[]});
+  });
+  await page.goto('/?ui=v1');
+  const shelf=page.locator('#new-shelf');
+  await expect(shelf.locator('.price-now')).toHaveText('12.000đ');
+  const initial=calls;price=25000;
+  await page.clock.fastForward(26_000);
+  await expect(shelf.locator('.price-now')).toHaveText('25.000đ');
+  expect(calls).toBe(initial+1);
+  // Navigate via app router, then count only further background requests.
+  await page.locator('#categories-bar').getByRole('button',{name:'Xem tất cả · DOP Catalog'}).click();
+  await expect(page).toHaveURL(/\/products/);
+  await page.waitForTimeout(100);
+  const left=calls;
+  await page.clock.fastForward(55_000);
+  expect(calls).toBe(left);
+});
+
+test('Home community retains authorized stale board snapshot, but discards it on permission denial',async({page})=>{
+  const now=Date.now();
+  const entries=[{id:'public',title:'Tin nội bộ đã xác nhận',type:'Cần bán',author:'Đồng nghiệp',created:now-500,until:now+86400000,ended:false,expired:false,likeCount:1,commentCount:0}];
+  let boardStatus=200;
+  await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','mock-browser-test'));
+  await page.route('**/api/**',route=>{
+    const path=new URL(route.request().url()).pathname;
+    if(path.endsWith('/classifieds'))return route.fulfill({status:boardStatus,json:boardStatus===200?{entries,mine:[],hiddenCount:0}:{}});
+    return route.fulfill({json:path==='/api/products'?[product]:path.endsWith('/profile')?{id:'qa',name:'QA',email:'qa@example.test'}:path.endsWith('/notifications')?{items:[],unreadCount:0}:[]});
+  });
+  await page.goto('/?ui=v1');
+  const board=page.locator('#home-classifieds-community');
+  await board.scrollIntoViewIfNeeded();
+  await expect(board).toContainText('Tin nội bộ đã xác nhận');
+  boardStatus=503;
+  await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+  await expect(board).toContainText('Chưa cập nhật được bảng tin');
+  await expect(board).toContainText('Tin nội bộ đã xác nhận');
+  boardStatus=403;
+  await board.getByRole('button',{name:'Thử lại'}).click();
+  await expect(board).not.toContainText('Tin nội bộ đã xác nhận');
+});
+
+test('HOME-01 narrow viewport keeps extreme price, long labels and retry controls reachable',async({page})=>{
+  let failed=false;
+  const long='Món ăn vặt siêu dài '.repeat(10);
+  const large={...product,name:long,price:1_000_000_000,oldPrice:1_300_000_000,inventory:{quantity:999,availableQuantity:999}};
+  await page.setViewportSize({width:320,height:568});
+  await page.route('**/api/**',route=>{
+    const path=new URL(route.request().url()).pathname;
+    if(path==='/api/products')return route.fulfill({status:failed?503:200,json:failed?{}:[large]});
+    if(path==='/api/categories')return route.fulfill({json:[{id:'snacks',name:long}]});
+    return route.fulfill({json:path==='/api/promotions'?[{code:'DOP_HOME_LONG_CODE_2026_123456789',kind:'percent',value:10,minimum:100000}]:[]});
+  });
+  await page.goto('/?ui=v1');
+  await expect(page.locator('#sale-shelf .price-now')).toHaveText('1.000.000.000đ');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  const amount=page.locator('#sale-shelf .price-now');
+  expect(await amount.evaluate(el=>el.getBoundingClientRect().right<=el.closest('.product-bottom')!.getBoundingClientRect().right+1)).toBe(true);
+  failed=true;
+  await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+  await expect(page.locator('.commerce214-home-state')).toContainText('Chưa cập nhật được sản phẩm');
+  await expect(page.locator('#sale-shelf .cart-add-btn')).toBeDisabled();
+  await expect(page.locator('.commerce214-home-state').getByRole('button',{name:'Thử lại'})).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+
+test('HOME-01 first-load Mood slot stays before shelves while the catalog is delayed',async({page})=>{
+  let release!:()=>void;
+  const pending=new Promise<void>(resolve=>{release=resolve});
+  await page.setViewportSize({width:390,height:844});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.route('**/api/**',async route=>{
+    const path=new URL(route.request().url()).pathname;
+    if(path==='/api/products'){await pending;return route.fulfill({json:[product,{...product,id:'drink',category:'drinks',name:'Nước uống'}]});}
+    return route.fulfill({json:path==='/api/categories'?[{id:'snacks',name:'Snack'},{id:'drinks',name:'Đồ uống'}]:[]});
+  });
+  await page.goto('/?ui=v1',{waitUntil:'domcontentloaded'});
+  const mood=page.locator('#home-mood');
+  try {
+    await expect(mood).toContainText('Đang tải gợi ý…');
+    await expect(mood.getByRole('button',{name:'Thêm 2 món'})).toBeDisabled();
+    await expect(page.locator('#categories-bar .catalog-quick-links a[href="#home-mood"]')).toBeVisible();
+    await expect(page.locator('#new-shelf')).toBeAttached();
+    const order=await page.locator('.commerce-home').evaluate(el=>Array.from(el.children).map(c=>c.id));
+    expect(order.indexOf('home-mood')).toBeLessThan(order.indexOf('new-shelf'));
+  }finally{release();}
+  await expect(mood.getByRole('button',{name:'Thêm 2 món'})).toBeEnabled();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+
+test('R3-03 a failed voucher refresh invalidates its timer even when the tab is hidden',async({page})=>{
+  await page.clock.install();
+  const endsAt=new Date(Date.now()+10_000).toISOString();
+  let fail=false;
+  await page.route('**/api/**',route=>{
+    const path=new URL(route.request().url()).pathname;
+    if(path==='/api/promotions')return fail?route.fulfill({status:503,json:{}}):route.fulfill({json:[{code:'SOON',kind:'percent',value:10,minimum:10000,endsAt}]});
+    return route.fulfill({json:path==='/api/products'?[product]:[]});
+  });
+  await page.goto('/?ui=v1');const voucher=page.locator('#home-voucher-break');
+  await expect(voucher).toContainText('SOON');
+  fail=true;await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+  await expect(voucher).toHaveAttribute('data-voucher-status','error');
+  await page.evaluate(()=>Object.defineProperty(document,'hidden',{configurable:true,value:true}));
+  await page.clock.fastForward(11_000);
+  await expect(voucher).toHaveAttribute('data-voucher-status','error');
+  await expect(voucher.getByRole('button',{name:'Thử lại'})).toBeVisible();
+  await page.evaluate(()=>Object.defineProperty(document,'hidden',{configurable:true,value:false}));
+  await voucher.getByRole('button',{name:'Thử lại'}).click();
+  await expect(voucher).toHaveAttribute('data-voucher-status','error');
+  fail=false;
+  await voucher.getByRole('button',{name:'Thử lại'}).click();
+  // The expired offer must never be advertised even if the response contains it.
+  await expect(voucher).toHaveAttribute('data-voucher-status','empty');
+  await expect(voucher).not.toContainText('SOON');
+});
+
+test('R3-05 Home blocks combo increase when its independent snapshot fails or disagrees',async({page})=>{
+  const a={...product,id:'qa-a',name:'Snack A'},b={...product,id:'qa-b',name:'Snack B'};
+  const combo:Product={...product,id:'combo:qa-home',name:'Combo QA độc lập',price:22000,category:'combo',isNew:false,
+    comboItems:[{productId:a.id,qty:1},{productId:b.id,qty:1}]};
+  let mode:'ok'|'fail'|'malformed'|'mismatch'|'slow'='ok';
+  let releaseSlow!:()=>void;const slow=new Promise<void>(resolve=>{releaseSlow=resolve});
+  const definition={id:'qa-home',name:combo.name,comboPrice:combo.price,isActive:true,status:'active',items:combo.comboItems};
+  await page.route('**/api/**',async route=>{
+    const path=new URL(route.request().url()).pathname;
+    if(path==='/api/combos'){
+      if(mode==='slow')await slow;
+      if(mode==='fail')return route.fulfill({status:503,json:{}});
+      if(mode==='malformed')return route.fulfill({json:[{...definition,itemsResolved:{invalid:true}}]});
+      return route.fulfill({json:[mode==='mismatch'?{...definition,items:[{productId:a.id,qty:2},{productId:b.id,qty:1}]}:definition]});
+    }
+    return route.fulfill({json:path==='/api/products'?[a,b,combo]:[]});
+  });
+  await page.setViewportSize({width:1440,height:900});await page.goto('/?ui=v1');
+  const card=page.locator('#combo-shelf .commerce-product-card').first();
+  await expect(card.locator('.cart-add-btn')).toBeEnabled();
+  await card.locator('.cart-add-btn').click();
+  await expect(card.locator('.card-qty-value')).toHaveText('1');
+  const refresh=()=>page.evaluate(()=>window.dispatchEvent(new Event('online')));
+  mode='fail';await refresh();
+  await expect(card.locator('.card-qty-btn--plus')).toBeDisabled();
+  await expect(page.locator('.commerce214-stale').filter({hasText:'thành phần combo'})).toBeVisible();
+  await expect(page.locator('#new-shelf .cart-add-btn').first()).toBeEnabled();
+  // Header search must use the same guard while Home is active, not a different add path.
+  const search=page.getByRole('searchbox',{name:'Tìm sản phẩm'});await search.fill('Combo QA');
+  const row=page.locator('#commerce28-search-suggestions .v1-search-result-row').filter({hasText:combo.name});
+  await expect(row.locator('.card-qty-btn--plus')).toBeDisabled();
+  await search.press('Escape');
+  await expect(card.locator('.card-qty-btn').first()).toBeEnabled();
+  await card.locator('.card-qty-btn').first().click();await expect(card.locator('.cart-add-btn')).toBeDisabled();
+  mode='malformed';
+  const malformed=page.waitForResponse(r=>r.url().endsWith('/api/combos'));
+  await refresh();await (await malformed).finished();
+  await expect(page.locator('.commerce214-stale').filter({hasText:'Chưa cập nhật được thành phần combo'})).toBeVisible();
+  await expect(card.locator('.cart-add-btn')).toBeDisabled();
+  mode='mismatch';
+  const mismatch=page.waitForResponse(r=>r.url().endsWith('/api/combos'));
+  await page.locator('.commerce214-stale').filter({hasText:'Chưa cập nhật được thành phần combo'}).getByRole('button',{name:'Thử lại'}).click();
+  await (await mismatch).finished();
+  await expect(page.locator('.commerce214-stale').filter({hasText:'Thành phần combo vừa thay đổi'})).toBeVisible();
+  await expect(card.locator('.cart-add-btn')).toBeDisabled();
+  mode='ok';await page.locator('.commerce214-stale').filter({hasText:'Thành phần combo vừa thay đổi'}).getByRole('button',{name:'Thử lại'}).click();
+  await expect(card.locator('.cart-add-btn')).toBeEnabled();
+  await expect(page.locator('.commerce214-stale').filter({hasText:'Thành phần combo vừa thay đổi'})).toHaveCount(0);
+  mode='slow';const started=page.waitForRequest(r=>r.url().endsWith('/api/combos'));
+  await refresh();await started;
+  try {
+    await expect(card.locator('.cart-add-btn')).toBeDisabled();
+    await expect(page.locator('#new-shelf .cart-add-btn').first()).toBeEnabled();
+  }finally{releaseSlow();}
+  await expect(card.locator('.cart-add-btn')).toBeEnabled();
+});
+
+const qaUnit=(id:string,multiplier:number,isDefault:boolean)=>({id,productId:product.id,name:multiplier===1?'Gói lẻ':'Lốc '+multiplier+' gói',multiplier,price:12000*multiplier,oldPrice:null,imagePath:null,isDefault,sortOrder:multiplier});
+const guestRow=(id:string,unitId:string|undefined,multiplier:number,qty=1)=>({id,productId:product.id,unitId,unitMultiplier:multiplier,unitPrice:12000*multiplier,qty,stock:10,checked:true});
+const readHomeGuest=(page:import('@playwright/test').Page)=>page.evaluate(()=>JSON.parse(localStorage.getItem('dop_remote_guest_cart')||'[]'));
+for(const width of [390,1440])test('H5-01 canonical aliases cannot exceed current physical stock at '+width,async({page})=>{
+  await page.setViewportSize({width,height:900});
+  const pack=qaUnit('pack',4,true);
+  const rows=[guestRow(product.id,undefined,2),guestRow(product.id+':pack','pack',4)];
+  await page.addInitScript(rows=>localStorage.setItem('dop_remote_guest_cart',JSON.stringify(rows)),rows);
+  await page.route('**/api/**',route=>route.fulfill({json:new URL(route.request().url()).pathname==='/api/products'?[{...product,units:[pack],inventory:{quantity:10,availableQuantity:10}}]:[]}));
+  await page.goto('/?ui=v1');
+  const card=page.locator('#new-shelf .commerce-product-card').first();
+  await expect(card.locator('.card-qty-stepper')).toContainText('2');
+  await expect(card.locator('.card-qty-btn--plus')).toBeDisabled();
+  expect(await readHomeGuest(page)).toHaveLength(2);
+  await card.locator('.card-qty-btn').first().click();
+  await expect(card.locator('.card-qty-stepper')).toContainText('1');
+  await expect(card.locator('.card-qty-btn--plus')).toBeEnabled();
+  await card.locator('.card-qty-btn--plus').click();
+  await expect(card.locator('.card-qty-stepper')).toContainText('2');
+  expect((await readHomeGuest(page)).reduce((sum:number,row:{qty:number})=>sum+row.qty*4,0)).toBe(8);
+});
+
+test('H5-02 variant picker uses the current multiplier (including after stock changes)',async({page})=>{
+  const rows=[guestRow(product.id+':one','one',1),guestRow(product.id+':pack','pack',2)];
+  let multiplier=4;
+  await page.addInitScript(rows=>localStorage.setItem('dop_remote_guest_cart',JSON.stringify(rows)),rows);
+  await page.route('**/api/**',route=>route.fulfill({json:new URL(route.request().url()).pathname==='/api/products'?[{...product,units:[qaUnit('one',1,true),qaUnit('pack',multiplier,false)],inventory:{quantity:5,availableQuantity:5}}]:[]}));
+  await page.goto('/?ui=v1');
+  const card=page.locator('#new-shelf .commerce-product-card').first();
+  await card.locator('.card-unit-summary').click();
+  const picker=card.getByRole('dialog',{name:/Chọn quy cách/});
+  const row=picker.locator('.card-unit-option').filter({hasText:'Gói lẻ'});
+  await expect(row.locator('.card-qty-btn--plus')).toBeDisabled();
+  multiplier=2;
+  await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+  await expect(row.locator('.card-qty-btn--plus')).toBeEnabled();
+  await row.locator('.card-qty-btn--plus').click();
+  await expect(row.locator('.card-qty-value')).toHaveText('2');
+  expect((await readHomeGuest(page)).reduce((sum:number,row:{qty:number,unitId:string})=>sum+row.qty*(row.unitId==='pack'?2:1),0)).toBe(4);
+});
+
+for(const width of [320,390,430,1440])test('H5-03 sold-out selected product retains a safe cart review link at '+width,async({page})=>{
+  await page.setViewportSize({width,height:900});
+  let stock=5;
+  await page.route('**/api/**',route=>route.fulfill({json:new URL(route.request().url()).pathname==='/api/products'?[{...product,inventory:{quantity:stock,availableQuantity:stock}}]:[]}));
+  await page.goto('/?ui=v1');
+  const card=page.locator('#new-shelf .commerce-product-card').first();
+  await card.locator('.cart-add-btn').click();
+  await expect(card.locator('.card-qty-stepper')).toBeVisible();
+  stock=0;
+  await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+  await expect(card).toHaveClass(/commerce-sold-out/);
+  const review=card.getByRole('link',{name:/Kiểm tra giỏ/});
+  await expect(review).toBeVisible();
+  await expect(review).toHaveAttribute('href','/cart');
+  await expect(card.locator('.cart-add-btn')).not.toBeVisible();
+  expect(await readHomeGuest(page)).toHaveLength(1);
+});
+
+test('H5-04 malformed catalog nested rows preserve last good snapshot and retry',async({page})=>{
+  let bad=true;
+  const errors:string[]=[];page.on('pageerror',error=>errors.push(error.message));
+  await page.route('**/api/**',route=>route.fulfill({json:new URL(route.request().url()).pathname==='/api/products'?[bad?{...product,units:[null]}:product]:[]}));
+  await page.goto('/?ui=v1');
+  const state=page.locator('.commerce214-home-state');
+  await expect(state.getByRole('button',{name:'Thử lại'})).toBeVisible();
+  bad=false;await state.getByRole('button',{name:'Thử lại'}).click();
+  const card=page.locator('#new-shelf .commerce-product-card').first();
+  await expect(card.locator('.cart-add-btn')).toBeEnabled();
+  bad=true;await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+  await expect(state.getByRole('button',{name:'Thử lại'})).toBeVisible();
+  await expect(card).toBeVisible();
+  await expect(card.locator('.cart-add-btn')).toBeDisabled();
+  bad=false;await state.getByRole('button',{name:'Thử lại'}).click();
+  await expect(card.locator('.cart-add-btn')).toBeEnabled();
+  expect(errors).toEqual([]);
+});
+
+test('H5-05 malformed linked seller preview preserves stale read-only display and retry',async({page})=>{
+  let bad=false;const errors:string[]=[];page.on('pageerror',error=>errors.push(error.message));
+  const sellerProduct={...product,id:'seller-sku',name:'Món quầy QA',partnerStoreId:'seller-qa',inventory:{quantity:5,availableQuantity:5},units:[{...qaUnit('one',1,true),productId:'seller-sku'}]};
+  const seller={id:'seller-qa',name:'Gian hàng QA',isOpenNow:true,status:'ACTIVE',availability:'open',themeTone:'green',activeProductCount:1,inStockProductCount:1,availableProductCount:1};
+  await page.route('**/api/**',route=>{
+    const path=new URL(route.request().url()).pathname;
+    return route.fulfill({json:path==='/api/partner-stores'?[{...seller,previewProducts:bad?[null]:[sellerProduct]}]:path==='/api/products'?[product,sellerProduct]:[]});
+  });
+  await page.goto('/?ui=v1');
+  const market=page.locator('#home-market-community');
+  await market.scrollIntoViewIfNeeded();
+  await expect(market.getByText('Món quầy QA',{exact:true}).first()).toBeVisible();
+  bad=true;await page.waitForTimeout(5200);
+  await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+  await expect(market).toContainText('Chưa cập nhật được món từ gian hàng');
+  await expect(market.getByText('Món quầy QA',{exact:true}).first()).toBeVisible();
+  await expect(market.locator('.cart-add-btn').first()).toBeDisabled();
+  bad=false;await market.getByRole('button',{name:'Thử lại'}).click();
+  await expect(market).not.toContainText('Chưa cập nhật được món từ gian hàng');
+  expect(errors).toEqual([]);
+});
+
+for(const width of [320,390,1440])test('H7-01 malformed category snapshot preserves last good tiles and retry at '+width,async({page})=>{
+  await page.setViewportSize({width,height:900});
+  let categories:unknown=[null];
+  const errors:string[]=[];page.on('pageerror',error=>errors.push(error.message));
+  await page.route('**/api/**',route=>{
+    const path=new URL(route.request().url()).pathname;
+    return route.fulfill({json:path==='/api/categories'?categories:path==='/api/products'?[product]:[]});
+  });
+  await page.goto('/?ui=v1');
+  const root=page.locator('#categories-bar');
+  await expect(root.getByText('Chưa tải được danh mục')).toBeVisible();
+  categories=[{id:'snacks',name:'Danh mục QA'}];
+  await root.getByRole('button',{name:'Thử lại'}).click();
+  await expect(root.getByText('Danh mục QA',{exact:true})).toBeVisible();
+  for(const malformed of [[null],[{id:123,name:'Invalid'}],[{id:'x',name:'A'},{id:'x',name:'B'}]]){
+    categories=malformed;await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+    await expect(root.getByText('Chưa cập nhật được danh mục.')).toBeVisible();
+    await expect(root.getByText('Danh mục QA',{exact:true})).toBeVisible();
+    categories=[{id:'snacks',name:'Danh mục QA'}];await root.getByRole('button',{name:'Thử lại'}).click();
+    await expect(root.getByRole('button',{name:'Thử lại'})).toHaveCount(0);
+    // Error text clears when the retry starts, not when the new snapshot arrives.
+    await expect(root).toHaveAttribute('aria-busy','false');
+    await expect(root.getByText('Danh mục QA',{exact:true})).toBeVisible();
+  }
+  categories=[];await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+  await expect(root).toContainText('Chưa có danh mục đang hiển thị');
+  expect(errors).toEqual([]);
+});
+
+test('H7-02 invalid voucher terms never advertise, fixed and empty remain valid',async({page})=>{
+  const good={code:'GOOD',kind:'percent',value:20,minimum:10000};
+  let rows:unknown=[{...good,minimum:-10000}];
+  await page.route('**/api/**',route=>route.fulfill({json:new URL(route.request().url()).pathname==='/api/promotions'?rows:[]}));
+  await page.goto('/?ui=v1');
+  const banner=page.locator('#home-voucher-break');
+  await expect(banner).toHaveAttribute('data-voucher-status','error');
+  await expect(banner).not.toContainText('-10.000đ');
+  for(const invalid of [{...good,minimum:'10000'},{...good,value:101},{...good,endsAt:'invalid'}]){
+    rows=[invalid];await banner.getByRole('button',{name:'Thử lại'}).click();
+    await expect(banner).not.toHaveAttribute('aria-busy','true');
+    await expect(banner).toHaveAttribute('data-voucher-status','error');
+    await expect(banner).not.toContainText('GOOD');
+  }
+  rows=[{...good,kind:'fixed',value:10000}];await banner.getByRole('button',{name:'Thử lại'}).click();
+  await expect(banner).toHaveAttribute('data-voucher-status','available');
+  await expect(banner.locator('.deals-voucher-ticket strong')).toHaveCount(0);
+  rows=[good];await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+  await expect(banner).toContainText('GOOD');
+  rows=[];await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+  await expect(banner).toHaveAttribute('data-voucher-status','empty');
+});
+
+const boardFixture=(now:number,id='qa-post',until=now+86400000)=>({id,title:'Tin '+id,type:'Cần bán',author:'Đồng nghiệp',created:now-1000,until,ended:false,expired:false,likeCount:1,commentCount:2});
+for(const width of [390,1440])test('H7-03 malformed board data cannot replace last good authorized preview at '+width,async({page})=>{
+  await page.setViewportSize({width,height:900});
+  const post=boardFixture(Date.now());
+  let entries:unknown=[post];let boardStatus=200;
+  const errors:string[]=[];page.on('pageerror',error=>errors.push(error.message));
+  await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','mock-browser-test'));
+  await page.route('**/api/**',route=>{
+    const path=new URL(route.request().url()).pathname;
+    return path.endsWith('/classifieds')?route.fulfill({status:boardStatus,json:{entries,mine:[],hiddenCount:0}}):route.fulfill({json:path.endsWith('/profile')?{id:'qa',name:'QA',email:'qa@example.test'}:path.endsWith('/notifications')?{items:[],unreadCount:0}:[]});
+  });
+  await page.goto('/?ui=v1');
+  const board=page.locator('#home-classifieds-community');await board.scrollIntoViewIfNeeded();
+  await expect(board.getByText(post.title,{exact:true})).toBeVisible();
+  for(const malformed of [[{...post,author:42}],[{...post,id:123},{...post,id:456}],[post,post],[{...post,likeCount:'1'}]]){
+    entries=malformed;await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+    await expect(board.getByText('Chưa cập nhật được bảng tin.')).toBeVisible();
+    await expect(board.getByText(post.title,{exact:true})).toBeVisible();
+    entries=[post];await board.getByRole('button',{name:'Thử lại'}).click();
+    await expect(board.getByRole('button',{name:'Thử lại'})).toHaveCount(0);
+  }
+  boardStatus=403;await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+  await expect(board.getByText(post.title,{exact:true})).toHaveCount(0);
+  await expect(board.getByRole('button',{name:'Thử lại'})).toBeVisible();
+  boardStatus=200;entries=[];await board.getByRole('button',{name:'Thử lại'}).click();
+  await expect(board).toContainText('Chưa có tin đang hiển thị');
+  expect(errors).toEqual([]);
+});
+
+test('H7-04 board expiry hides each post on time even when later fetches fail',async({page})=>{
+  await page.clock.install();
+  const now=Date.now(),first=boardFixture(now,'one',now+10_000),second=boardFixture(now,'two',now+15_000);
+  let fail=false;
+  await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','mock-browser-test'));
+  await page.route('**/api/**',route=>{
+    const path=new URL(route.request().url()).pathname;
+    if(path.endsWith('/classifieds'))return fail?route.fulfill({status:503,json:{}}):route.fulfill({json:{entries:[first,second],mine:[],hiddenCount:0}});
+    return route.fulfill({json:path.endsWith('/profile')?{id:'qa',name:'QA',email:'qa@example.test'}:path.endsWith('/notifications')?{items:[],unreadCount:0}:[]});
+  });
+  await page.goto('/?ui=v1');
+  const board=page.locator('#home-classifieds-community');await board.scrollIntoViewIfNeeded();
+  await expect(board.getByText(first.title,{exact:true})).toBeVisible();
+  await expect(board.getByText(second.title,{exact:true})).toBeVisible();
+  fail=true;await page.clock.fastForward(11_000);
+  await expect(board.getByText(first.title,{exact:true})).toHaveCount(0);
+  await expect(board.getByText(second.title,{exact:true})).toBeVisible();
+  await page.clock.fastForward(6_000);
+  await expect(board.getByText(second.title,{exact:true})).toHaveCount(0);
+  await expect(board.getByRole('button',{name:'Thử lại'})).toBeVisible();
+});
+
+for(const width of [390,1440])test('H7-05 stale market clearly distinguishes unconfirmed stock and permits cart review at '+width,async({page})=>{
+  await page.setViewportSize({width,height:900});
+  let failed=false,closed=false,slow=false,release:(()=>void)|undefined;
+  const sellerProduct={...product,id:'seller-sku',name:'Món quầy QA',partnerStoreId:'seller-qa',inventory:{quantity:5,availableQuantity:5},units:[{...qaUnit('one',1,true),productId:'seller-sku'}]};
+  const seller={id:'seller-qa',name:'Gian hàng QA',isOpenNow:true,status:'ACTIVE',availability:'open',themeTone:'green',activeProductCount:1,inStockProductCount:1,availableProductCount:1};
+  await page.route('**/api/**',async route=>{
+    const path=new URL(route.request().url()).pathname;
+    if(path==='/api/partner-stores'){
+      if(slow)await new Promise<void>(resolve=>release=resolve);
+      return failed?route.fulfill({status:503,json:{}}):route.fulfill({json:[{...seller,isOpenNow:!closed,availability:closed?'paused':'open',previewProducts:[sellerProduct]}]});
+    }
+    return route.fulfill({json:path==='/api/products'?[sellerProduct]:[]});
+  });
+  await page.goto('/?ui=v1');
+  const market=page.locator('#home-market-community');await market.scrollIntoViewIfNeeded();
+  const card=market.locator('.commerce-product-card').first();
+  await expect(market.locator('.community-stall-kicker')).toHaveText('ĐANG NHẬN ĐƠN');
+  await expect(card.locator('.card-stock-on-stage')).toBeVisible();
+  await card.locator('.cart-add-btn').click();
+  await expect(card.locator('.card-qty-stepper')).toBeVisible();
+  failed=true;slow=true;await page.waitForTimeout(5200);
+  await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+  await expect(market.locator('.community-stall-kicker')).toHaveText('ĐANG XÁC MINH');
+  await expect(card.locator('.card-stock-on-stage')).toHaveCount(0);
+  await expect(card.locator('.card-qty-btn--plus')).toBeDisabled();
+  await expect.poll(()=>typeof release).toBe('function');
+  release!();slow=false;
+  await expect(market.locator('.community-stall-kicker')).toHaveText('CHƯA XÁC NHẬN');
+  await expect(card.locator('.card-qty-btn').first()).toBeEnabled();
+  await card.locator('.card-qty-btn').first().click();
+  await expect(card.locator('.cart-add-btn')).toBeDisabled();
+  failed=false;await market.getByRole('button',{name:'Thử lại'}).click();
+  await expect(market.locator('.community-stall-kicker')).toHaveText('ĐANG NHẬN ĐƠN');
+  await expect(card.locator('.card-stock-on-stage')).toBeVisible();
+  failed=true;await page.waitForTimeout(5200);await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+  await expect(market.getByRole('button',{name:'Thử lại'})).toBeVisible();
+  failed=false;closed=true;await market.getByRole('button',{name:'Thử lại'}).click();
+  await expect(market.locator('.commerce-product-card')).toHaveCount(0);
+  await expect(market).not.toContainText('ĐANG NHẬN ĐƠN');
+});
+
+test('H7-04 hidden board expires locally without a fetch and refreshes on visibility',async({page})=>{
+  await page.clock.install();
+  const now=Date.now(),post=boardFixture(now,'hidden',now+10_000);
+  let reads=0;
+  await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','mock-browser-test'));
+  await page.route('**/api/**',route=>{
+    const path=new URL(route.request().url()).pathname;
+    if(path.endsWith('/classifieds')){reads++;return route.fulfill({json:{entries:[post],mine:[],hiddenCount:0}});}
+    return route.fulfill({json:path.endsWith('/profile')?{id:'qa',name:'QA',email:'qa@example.test'}:path.endsWith('/notifications')?{items:[],unreadCount:0}:[]});
+  });
+  await page.goto('/?ui=v1');
+  const board=page.locator('#home-classifieds-community');await board.scrollIntoViewIfNeeded();
+  await expect(board.getByText(post.title,{exact:true})).toBeVisible();
+  const initialReads=reads;
+  await page.evaluate(()=>Object.defineProperty(document,'hidden',{configurable:true,value:true}));
+  await page.clock.fastForward(11_000);
+  await expect(board.getByText(post.title,{exact:true})).toHaveCount(0);
+  expect(reads).toBe(initialReads);
+  await page.evaluate(()=>{Object.defineProperty(document,'hidden',{configurable:true,value:false});document.dispatchEvent(new Event('visibilitychange'));});
+  await expect.poll(()=>reads).toBe(initialReads+1);
+  await expect(board.getByText(post.title,{exact:true})).toHaveCount(0);
+});
+
+for(const width of [390,1440])test('H9-05 Home card and quick search never assert stale stock at '+width,async({page})=>{
+  await page.setViewportSize({width,height:900});
+  let failed=false;
+  await page.route('**/api/**',route=>{
+    const path=new URL(route.request().url()).pathname;
+    return path==='/api/products'&&failed?route.fulfill({status:503,json:{}}):route.fulfill({json:path==='/api/products'?[{...product,inventory:{quantity:5,availableQuantity:5}}]:[]});
+  });
+  await page.goto('/?ui=v1');
+  const card=page.locator('#new-shelf .commerce-product-card').first();
+  await expect(card.locator('.card-stock-on-stage')).toBeVisible();
+  failed=true;await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+  const state=page.locator('.commerce214-home-state');
+  await expect(state).toContainText('Chưa cập nhật được sản phẩm');
+  await expect(card.locator('.card-stock-on-stage')).toHaveCount(0);
+  const mobile=page.getByRole('button',{name:'Mở tìm kiếm sản phẩm'});
+  if(await mobile.isVisible())await mobile.click();
+  const search=page.locator('input[type=search]').filter({visible:true}).first();
+  if(await search.count())await search.fill(product.name);
+  else await page.locator('input[placeholder*="Tìm"]').filter({visible:true}).first().fill(product.name);
+  const row=page.locator('.v1-search-result-row').first();
+  await expect(row.locator('.v1-search-badge')).toHaveText('Chưa xác nhận');
+  await expect(row.locator('.v1-search-quick-add')).toBeDisabled();
+  failed=false;await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+  await expect(row.locator('.v1-search-badge')).toHaveText('Còn hàng');
+  await expect(row.locator('.v1-search-quick-add')).toBeEnabled();
+  await expect(card.locator('.card-stock-on-stage')).toBeVisible();
+});
+
+for (const width of [320,390,430,1440]) {
+  test('H11-01/02 Home headlines never promise stale Deals or unverified Combo savings at '+width, async({page})=>{
+    await page.setViewportSize({width,height:900});
+    const a={...product,id:'a',price:12000,oldPrice:16000,homeShelf:'sale'}, b={...product,id:'b'};
+    const combo={...product,id:'combo:qa',category:'combo',price:18000,oldPrice:26000,comboItems:[{productId:'a',qty:1},{productId:'b',qty:1}]};
+    const def={id:'qa',name:'QA combo',comboPrice:18000,isActive:true,status:'active',items:combo.comboItems};
+    let failProducts=false,failCombos=false;
+    await page.route('**/api/**',route=>{
+      const path=new URL(route.request().url()).pathname;
+      if(path==='/api/products')return failProducts?route.fulfill({status:503,json:{}}):route.fulfill({json:[a,b,combo]});
+      if(path==='/api/combos')return failCombos?route.fulfill({status:503,json:{}}):route.fulfill({json:[def]});
+      return route.fulfill({json:[]});
+    });
+    await page.goto('/?ui=v1');
+    const deal=page.locator('#sale-shelf .home-band-copy'),combos=page.locator('#combo-shelf .home-band-copy');
+    await expect(deal).toContainText('Giảm đến 25% hôm nay');
+    await expect(combos).toContainText('Tiết kiệm đến 30%');
+    failCombos=true;await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+    await expect(combos).toContainText('Đang xác minh ưu đãi combo.');
+    await expect(page.locator('#combo-shelf .cart-add-btn')).toBeDisabled();
+    await expect(deal).toContainText('Giảm đến 25% hôm nay');
+    failProducts=true;await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+    await expect(deal).toContainText('Đang xác minh ưu đãi');
+    await expect(page.locator('#sale-shelf .cart-add-btn')).toBeDisabled();
+    failProducts=false;failCombos=false;await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+    await expect(deal).toContainText('Giảm đến 25% hôm nay');
+    await expect(combos).toContainText('Tiết kiệm đến 30%');
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);
+  });
+  test('H11-03 Home guest draft survives auth, never submits implicitly at '+width, async({page})=>{
+    await page.setViewportSize({width,height:900});
+    const posts:unknown[]=[];
+    await page.route('**/api/**',route=>{
+      const path=new URL(route.request().url()).pathname;
+      if(path==='/api/customer/login')return route.fulfill({json:{token:'fixture-token'}});
+      if(path==='/api/commerce/profile')return route.fulfill({json:{id:route.request().headers().authorization==='Bearer other-token'?'other-owner':'fixture-owner',name:'QA',email:'fixture@example.test'}});
+      if(path==='/api/commerce/group-orders'&&route.request().method()==='POST'){posts.push(route.request().postDataJSON());return route.fulfill({json:{inviteCode:'fixture-room'}});}
+      return route.fulfill({json:path==='/api/products'?[product]:path.endsWith('/notifications')?{items:[],unreadCount:0}:[]});
+    });
+    await page.goto('/?ui=v1');
+    const banner=page.locator('#group-order-banner'),name=banner.locator('#home-group-name'),duration=banner.getByRole('button',{name:/Thời gian mở nhóm:/});
+    await banner.getByRole('button',{name:'Tạo nhóm',exact:true}).click();
+    await expect(name).toHaveAttribute('aria-invalid','true');
+    expect(new URL(page.url()).pathname).toBe('/');
+    await name.fill('Team QA Marketing');await duration.click();await page.getByRole('option',{name:'Mở 60 phút'}).click();
+    await banner.getByRole('button',{name:'Tạo nhóm',exact:true}).click();
+    await expect(page).toHaveURL(url=>url.pathname==='/login'&&url.searchParams.get('redirect')==='/#group-order-banner');
+    expect(posts).toHaveLength(0);
+    await page.goBack();
+    await expect(name).toHaveValue('Team QA Marketing');await expect(duration).toContainText('60 phút');
+    await banner.getByRole('button',{name:'Tạo nhóm',exact:true}).click();
+    const form=page.locator('#login-view .v1-login-card');
+    await form.locator('#auth-contact').fill('fixture@example.test');
+    await form.locator('#auth-pass').fill('valid-fixture-password');
+    await form.getByRole('button',{name:'Đăng nhập',exact:true}).click();
+    await expect(page).toHaveURL(url=>url.pathname==='/'&&url.hash==='#group-order-banner');
+    await expect(name).toHaveValue('Team QA Marketing');await expect(duration).toContainText('60 phút');
+    await page.reload();await expect(name).toHaveValue('Team QA Marketing');await expect(duration).toContainText('60 phút');
+    expect(posts).toHaveLength(0);
+    const draft=await page.evaluate(()=>JSON.parse(sessionStorage.getItem('dopmart.home.group.draft.v1')||'{}'));
+    expect(draft.owner).toBe('fixture-owner');
+    await page.evaluate(()=>localStorage.setItem('dop_customer_access_token','other-token'));
+    await page.reload();await expect(name).toHaveValue('');await expect(duration).toContainText('30 phút');expect(posts).toHaveLength(0);
+    await page.evaluate(()=>localStorage.setItem('dop_customer_access_token','fixture-token'));
+    await page.reload();await expect(name).toHaveValue('Team QA Marketing');await expect(duration).toContainText('60 phút');
+    await banner.getByRole('button',{name:'Tạo nhóm',exact:true}).click();
+    await expect(page).toHaveURL(/group-order\/fixture-room/);expect(posts).toHaveLength(1);
+    expect(posts[0]).toMatchObject({name:'Team QA Marketing',durationMinutes:60});
+  });
+  test('H11-04 queued invalidation during pending Home reads triggers one trailing refresh at '+width,async({page})=>{
+    await page.setViewportSize({width,height:900});
+    const counts={products:0,promotions:0}; let price=12000,available=true,hold=false;
+    let release!:()=>void;const gate=new Promise<void>(r=>release=r);
+    await page.route('**/api/**',async route=>{
+      const path=new URL(route.request().url()).pathname.slice(5);
+      if(path==='products'||path==='promotions'){
+        counts[path]++;
+        const json=path==='products'?[{...product,price}]:available?[{code:'Q10',kind:'percent',value:10,minimum:0}]:[];
+        if(hold)await gate;
+        return route.fulfill({json});
+      }
+      return route.fulfill({json:[]});
+    });
+    await page.goto('/?ui=v1');
+    const priceLabel=page.locator('#new-shelf .price-now'),voucher=page.locator('#home-voucher-break');
+    await expect(priceLabel).toHaveText('12.000đ');await expect(voucher).toContainText('Q10');
+    await expect(voucher).not.toHaveAttribute('aria-busy','true');
+    const baseline={...counts};hold=true;
+    await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+    await expect.poll(()=>counts).toEqual({products:baseline.products+1,promotions:baseline.promotions+1});
+    price=21000;available=false;
+    await page.evaluate(()=>{window.dispatchEvent(new Event('online'));window.dispatchEvent(new Event('focus'));window.dispatchEvent(new Event('online'));});
+    hold=false;release();
+    await expect(priceLabel).toHaveText('21.000đ');await expect(voucher).toHaveAttribute('data-voucher-status','empty');
+    await expect(voucher).not.toContainText('Q10');
+    expect(counts).toEqual({products:baseline.products+2,promotions:baseline.promotions+2});
+  });
+  test('H11-05 corrupted create success keeps original room key until explicit Home retry at '+width,async({page})=>{
+    await page.setViewportSize({width,height:900});
+    await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','fixture-token'));
+    const posts:unknown[]=[];
+    await page.route('**/api/**',route=>{
+      const path=new URL(route.request().url()).pathname;
+      if(path==='/api/commerce/profile')return route.fulfill({json:{id:'fixture-owner',name:'QA',email:'fixture@example.test'}});
+      if(path==='/api/commerce/group-orders'&&route.request().method()==='POST'){
+        posts.push(route.request().postDataJSON());
+        return route.fulfill({json:posts.length===1?{}:{inviteCode:'same-room'}});
+      }
+      return route.fulfill({json:path==='/api/products'?[product]:path.endsWith('/notifications')?{items:[],unreadCount:0}:[]});
+    });
+    await page.goto('/?ui=v1');
+    const banner=page.locator('#group-order-banner'),name=banner.locator('#home-group-name');
+    await name.fill('Team QA');
+    await banner.getByRole('button',{name:'Tạo nhóm',exact:true}).click();
+    const retry=banner.getByRole('button',{name:'Kiểm tra nhóm',exact:true});
+    await expect(retry).toBeVisible();await expect(name).toBeDisabled();expect(posts).toHaveLength(1);
+    await page.reload();await expect(retry).toBeVisible();await expect(name).toHaveValue('Team QA');expect(posts).toHaveLength(1);
+    await retry.click();await expect(page).toHaveURL(/group-order\/same-room/);
+    expect(posts).toHaveLength(2);expect(posts[1]).toEqual(posts[0]);
+  });
+}

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import DopAsyncButton from "../common/DopAsyncButton.vue";
-import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
 import { Sparkles, CupSoda, Soup, Cookie, Wallet, RefreshCw, ShoppingCart, UsersRound, Plus } from '@lucide/vue';
 import { useBrowseBasket } from '../../composables/useBrowseBasket';
@@ -8,18 +8,28 @@ import { products, refreshProducts, loading, error } from '../../stores/catalog'
 import { personalCartSession, personalCartStatus, refreshGuestCart, reloadRemoteCart } from '../../runtime/storefront';
 import { activeGroup, groupFresh, refreshGroup } from '../../stores/groupShopping';
 import * as customer from '../../services/customer';
-import { readGuestCart } from '../../utils/guestCart';
+import { readGuestCart, withGuestBasketLock } from '../../utils/guestCart';
+import { cartUnitQuantity } from '../../utils/productPurchase';
+import { createId } from '../../utils/createId';
 import { formatMoney } from '../../utils/formatMoney';
 import { addMoodPair, moodBudgets, moodIntents, selectMoodPairs, stillMatchesMoodPick, type MoodBudget, type MoodIntent, type MoodPair, type MoodPick } from '../../utils/homeMood';
+import { clearMoodRecovery, moodRecoveryKey, readMoodRecovery, writeMoodRecovery, type MoodRecovery } from '../../utils/homeMoodRecovery';
 import ProductCard from '../ProductCard.vue';
 import DopSelect from '../common/DopSelect.vue';
 
+const props = defineProps<{catalogPending?:boolean}>();
 const emit = defineEmits<{ 'shown-products': [ids: string[]] }>();
 const { lines, route, blocked, target, add, forGroup } = useBrowseBasket();
 const intent = ref<MoodIntent>('pair');
 const budget = ref<MoodBudget>(30000);
 const selectedKey = ref('');
 const pending = ref(false);
+const durable = __STOREFRONT_DESIGN__ === 'v1';
+const ownerKey = computed(() => !customer.sessionReady.value ? '' : customer.connected.value
+  ? (customer.checkoutOwner.value ? moodRecoveryKey('customer:'+customer.checkoutOwner.value) : '')
+  : moodRecoveryKey('guest'));
+const recoveryError = ref(false);
+const checking = ref(false);
 const result = ref<'idle' | 'added' | 'review'>('idle');
 const notice = ref('');
 const attemptPair = ref<MoodPair>();
@@ -42,16 +52,177 @@ const attemptRoute = computed(() => {
 });
 const displayedGroup = computed(() => attemptBasket.value ? !!attemptBasket.value.code : forGroup.value);
 let alive = true;
-onBeforeUnmount(() => { alive = false; emit('shown-products', []); });
+function recover() {
+  if (!durable || pending.value || !ownerKey.value) return;
+  recoveryError.value = false;
+  try {
+    let journal = readMoodRecovery(localStorage, ownerKey.value);
+    if (!journal && target.value) {
+      // The user can continue in another basket without treating an inaccessible
+      // group as proof of failure. Keep that unresolved attempt for returning.
+      const deferred=deferredKey(ownerKey.value,target.value);
+      journal=readMoodRecovery(localStorage,deferred);
+
+    }
+    if (!journal) {
+      // A different tab may have completed review; do not infer whether an
+      // uncertain mutation succeeded solely from the deleted storage key.
+      if (result.value==='review') notice.value='Phiên kiểm tra giỏ đã thay đổi. Kiểm tra lại giỏ trước khi chọn món.';
+      return;
+    }
+    attemptPair.value = undefined;
+    attemptBasket.value = { code: journal.destination, connected: customer.connected.value,
+      session: customer.sessionRevision(), cartSession: personalCartSession(), owner: customer.checkoutOwner.value };
+    result.value = 'review';
+    notice.value = journal.confirmed === 2 && !journal.uncertain
+      ? 'Đã xác nhận thêm 2 món trước đó. Kiểm tra giỏ trước khi tiếp tục.'
+      : 'Có lần thêm 2 món chưa được xác nhận đầy đủ. Kiểm tra giỏ trước khi tiếp tục.';
+  } catch {
+    recoveryError.value = true;
+    notice.value = 'Chưa đọc được trạng thái lần thêm món trước. Kiểm tra giỏ trước khi tiếp tục.';
+  }
+}
+watch(ownerKey, () => {
+  if (!durable || pending.value) return;
+  resetResult();
+  recover();
+}, {immediate: true, flush:'sync'});
+function deferredKey(key:string,destination:string) { return key+':deferred:'+JSON.stringify(destination); }
+// Watch only when idle, not after an in-flight switch whose notice names the
+// original basket. Explicit defer remains required for that case.
+watch(target, () => { if (result.value==='idle') recover(); });
+async function deferReview() {
+  const key=ownerKey.value, destination=target.value;
+  if (!durable || pending.value || checking.value || !key || !attemptSessionMatches.value) return;
+  const defer=()=>withGuestBasketLock(()=>{
+    if (!alive || key!==ownerKey.value || target.value!==destination || !attemptSessionMatches.value) return;
+    const journal=readMoodRecovery(localStorage,key);
+    if (!journal?.destination || journal.destination===destination ||
+      (journal.activeUntil && journal.activeUntil>Date.now())) return;
+    const archived=deferredKey(key,journal.destination);
+    if(readMoodRecovery(localStorage,archived)) return;
+    writeMoodRecovery(localStorage,archived,journal);
+    if(readMoodRecovery(localStorage,key)?.id===journal.id) clearMoodRecovery(localStorage,key);
+    resetResult();
+    recover();
+  });
+  checking.value=true;
+  try {
+    if (typeof navigator.locks!=='undefined') await navigator.locks.request(key,{ifAvailable:true},lock=>lock?defer():Promise.resolve());
+    else await defer();
+  } catch { notice.value='Chưa lưu được lần thử cũ. Vui lòng kiểm tra lại.'; }
+  finally { checking.value=false; }
+}
+function storageChange(event: StorageEvent) {
+  const key=ownerKey.value;
+  if (!key || (event.key!==null && event.key!==key &&
+    event.key!==deferredKey(key,target.value) &&
+    (!attemptBasket.value || event.key!==deferredKey(key,attemptBasket.value.code)))) return;
+  recover();
+  // A removal in another tab does not authorize replay. Verify the original
+  // basket, then unlock this tab only if no replacement journal appeared.
+  if (event.newValue===null && result.value==='review' &&
+    attemptSessionMatches.value && attemptBasket.value?.code===target.value) {
+    void reviewAndRestart(true);
+  }
+}
+onMounted(() => { if (durable) window.addEventListener('storage', storageChange); });
+onBeforeUnmount(() => { alive = false; window.removeEventListener('storage', storageChange); emit('shown-products', []); });
+async function retryMoodBasket() {
+  if (pending.value || checking.value || !ownerKey.value) return;
+  const key=ownerKey.value, destination=target.value, session=customer.sessionRevision(), cartSession=personalCartSession();
+  checking.value=true;
+  try {
+    if (destination) await refreshGroup(destination);
+    else if (customer.connected.value) await reloadRemoteCart();
+    else refreshGuestCart();
+    if (!alive || key!==ownerKey.value || destination!==target.value || session!==customer.sessionRevision() || cartSession!==personalCartSession()) return;
+    recover();
+    if (!recoveryError.value && result.value==='idle' && !blocked.value &&
+      (destination || personalCartStatus.value==='ready')) notice.value='';
+  } catch { if(alive && key===ownerKey.value) notice.value='Chưa kiểm tra được giỏ. Vui lòng thử lại.'; }
+  finally { checking.value=false; }
+}
+let queuedStorageReview=false;
+async function reviewAndRestart(waitForLock=false) {
+  const key=ownerKey.value, destination=target.value;
+  if (!key || !alive || (waitForLock && queuedStorageReview)) return;
+  if(waitForLock)queuedStorageReview=true;
+  const reconcileCurrent=async()=>{
+    if(!alive || ownerKey.value!==key || target.value!==destination || result.value!=='review')return;
+    // The event announces removal, not permission to clear a new journal
+    // created while this tab was waiting. New attempts require explicit review.
+    if(waitForLock && (readMoodRecovery(localStorage,key) || readMoodRecovery(localStorage,deferredKey(key,destination)))){
+      recover();return;
+    }
+    await reconcileReview();
+  };
+  try {
+    if (typeof navigator.locks !== 'undefined') {
+      // A StorageEvent can be delivered before the resolving tab releases its
+      // lock. Queue this read-only reconciliation rather than drop the event.
+      await navigator.locks.request(key,waitForLock?{}:{ifAvailable:true}, async lock => {
+        if(lock)await reconcileCurrent();
+        else if (alive && ownerKey.value===key && result.value==='review') notice.value='Giỏ đang được kiểm tra ở tab khác. Vui lòng thử lại.';
+      });
+    } else await reconcileCurrent();
+  } catch { if(alive && ownerKey.value===key) notice.value='Chưa kiểm tra được giỏ. Vui lòng thử lại.'; }
+  finally { if(waitForLock)queuedStorageReview=false; }
+}
+async function reconcileReview() {
+  if (!durable || pending.value || checking.value || !ownerKey.value) return;
+  const key = ownerKey.value, session=customer.sessionRevision(), cartSession=personalCartSession();
+  checking.value=true;
+  try {
+    // No mutation or replay. If original room is inaccessible the shopper must
+    // switch to it before clearing, rather than treat another basket as proof.
+    const destination=target.value;
+    const active=readMoodRecovery(localStorage,key);
+    const journalKey=active?key:deferredKey(key,destination);
+    const journal = active ?? readMoodRecovery(localStorage,journalKey);
+    if (!attemptSessionMatches.value || attemptBasket.value?.code!==destination ||
+      (journal && journal.destination!==destination)) return;
+    if (journal?.activeUntil && journal.activeUntil>Date.now()) {
+      notice.value='Lần thêm món có thể còn đang xử lý ở tab khác. Chờ một phút rồi kiểm tra lại.';
+      return;
+    }
+    if (destination) await refreshGroup(destination);
+    else if (customer.connected.value) await reloadRemoteCart();
+    else refreshGuestCart();
+    const stillCurrent=()=>alive && key===ownerKey.value && session===customer.sessionRevision() &&
+      cartSession===personalCartSession() && destination===target.value && attemptSessionMatches.value &&
+      (destination ? groupFresh.value && activeGroup.value?.isMember && activeGroup.value.inviteCode===destination : personalCartStatus.value==='ready');
+    if (!stillCurrent()) return;
+    const updated=await withGuestBasketLock(()=>{
+      if (!stillCurrent()) return false;
+      const latestActive=readMoodRecovery(localStorage,key);
+      const latestDeferred=readMoodRecovery(localStorage,deferredKey(key,destination));
+      const latest=latestActive ?? latestDeferred;
+      const latestKey=latestActive?key:deferredKey(key,destination);
+      // If a new attempt was started during the GET, preserve it. Also do not
+      // clear an archived journal while a different active attempt exists.
+      if (journal && latest && (latest.id!==journal.id || latestKey!==journalKey)) return false;
+      if (!journal && latest) return false;
+      if (latest) {
+        if (latest.activeUntil && latest.activeUntil>Date.now()) return false;
+        clearMoodRecovery(localStorage,latestKey);
+      }
+      return true;
+    });
+    if (!updated || !stillCurrent()) { recover(); return; }
+    resetResult();
+  } catch { notice.value='Chưa kiểm tra được giỏ. Vui lòng thử lại.'; }
+  finally { checking.value=false; }
+}
 
 const choices = computed(() => selectMoodPairs(products, lines.value, intent.value, budget.value));
 const selectedPair = computed(() => choices.value.find(p => p.key === selectedKey.value) ?? choices.value[0]);
-const displayed = computed(() => attemptPair.value ?? selectedPair.value);
+const displayed = computed(() => attemptPair.value ?? (result.value === 'review' ? undefined : selectedPair.value));
 // Exclude what the shopper sees, including a review pair, rather than every candidate.
 watch(displayed, pair => emit('shown-products', pair?.items.map(pick => pick.product.id) ?? []), { immediate: true });
-const controlsLocked = computed(() => pending.value || result.value === 'review');
+const controlsLocked = computed(() => pending.value || checking.value || recoveryError.value || result.value === 'review');
 const canAdd = computed(() => !!selectedPair.value && !controlsLocked.value && result.value === 'idle' &&
-  !blocked.value && !customer.busy.value && customer.sessionReady.value && !loading.value && !error.value &&
+  (!durable || !!ownerKey.value) && !blocked.value && !customer.busy.value && customer.sessionReady.value && !loading.value && !props.catalogPending && !error.value &&
   (forGroup.value || personalCartStatus.value === 'ready'));
 const budgetOptions = moodBudgets.map(value => ({ value, label: 'Tối đa ' + formatMoney(value) }));
 const intentIcons = { pair: CupSoda, meal: Soup, sweet: Cookie } as const;
@@ -75,12 +246,44 @@ function swap() {
   resetResult();
 }
 function quantity(pick: MoodPick, basket = lines.value) {
-  return basket.find(line => (line.productId ?? line.id.split(':')[0]) === pick.product.id &&
-    (line.unitId ?? '') === pick.unitId)?.qty ?? 0;
+  return cartUnitQuantity(products.find(product=>product.id===pick.product.id) ?? pick.product,basket,pick.unitId);
 }
 async function addPair() {
+  if (!canAdd.value) return;
+  const key=ownerKey.value, session=customer.sessionRevision(), cartSession=personalCartSession(), destination=target.value;
+  if (durable && typeof navigator.locks !== 'undefined') {
+    await navigator.locks.request(key, {ifAvailable:true}, async lock => {
+      if (lock && key===ownerKey.value && alive && session===customer.sessionRevision() && cartSession===personalCartSession() && destination===target.value) await runPair();
+    });
+  } else await runPair();
+}
+async function runPair() {
   if (!canAdd.value || !selectedPair.value) return;
   const pair = selectedPair.value, destination = target.value;
+  const key = ownerKey.value, initialSession=customer.sessionRevision(), initialCartSession=personalCartSession();
+  let journal: MoodRecovery = { id:createId(), destination, picks: pair.items.map(p => ({productId:p.product.id,unitId:p.unitId})) as MoodRecovery['picks'],
+    confirmed:0, uncertain:false };
+  if (durable) {
+    recover();
+    if (result.value==='review' || recoveryError.value) return;
+    // On office HTTP fallback, serialize the read/claim using the existing
+    // IndexedDB guest-basket mutex. Never hold that mutex during cart writes.
+    // The durable lease prevents another tab clearing the marker while active.
+    if (typeof navigator.locks === 'undefined') {
+      try {
+        journal={...journal,activeUntil:Date.now()+60_000};
+        const claimed=await withGuestBasketLock(()=>{
+          if (readMoodRecovery(localStorage,key)) return false;
+          writeMoodRecovery(localStorage,key,journal);return true;
+        });
+        if (!claimed) { recover();return; }
+        if (!alive || key!==ownerKey.value || destination!==target.value || initialSession!==customer.sessionRevision() || initialCartSession!==personalCartSession()) {
+          if (readMoodRecovery(localStorage,key)?.id===journal.id) clearMoodRecovery(localStorage,key);
+          return;
+        }
+      } catch { recoveryError.value=true;notice.value='Chưa lưu được lần thêm món. Kiểm tra giỏ trước khi thử lại.';return; }
+    }
+  }
   const session = customer.sessionRevision(), cartSession = personalCartSession(), connected = customer.connected.value;
   const sameContext = () => alive && target.value === destination && session === customer.sessionRevision() &&
     cartSession === personalCartSession() && connected === customer.connected.value;
@@ -88,6 +291,7 @@ async function addPair() {
   // never has a second item silently written to a different basket.
   pending.value = true; attemptPair.value = pair; notice.value = '';
   attemptBasket.value = { code: destination, connected, session, cartSession, owner: customer.checkoutOwner.value };
+  let mutationStarted=false;
   try {
     const outcome = await addMoodPair(pair, {
       async prepare(index) {
@@ -103,20 +307,46 @@ async function addPair() {
       async add(pick) {
         if (!sameContext()) return false;
         const prior = quantity(pick);
+        if (durable) {
+          const found=readMoodRecovery(localStorage,key);
+          if (found && found.id!==journal.id || journal.activeUntil && !found) return false;
+          journal={...journal,uncertain:true,...(journal.activeUntil ? {activeUntil:Date.now()+60_000}: {})};
+          writeMoodRecovery(localStorage,key,journal);
+        }
         // Existing per-SKU actions handle exact sale units, authoritative cart
         // refresh, group quantity conflicts, and stock/price safeguards.
+        mutationStarted=true;
         if (!await add(pick.product.id, 1, pick.unitId || undefined, destination) || !sameContext()) return false;
         // Guest action can report success despite a failed storage write;
         // do not claim success or add the second item without read-back.
         if (!connected && !destination) {
           let saved: ReturnType<typeof readGuestCart>;
           try { saved = readGuestCart(localStorage); } catch { return false; }
-          return quantity(pick, saved) === prior + 1;
+          if (quantity(pick, saved) !== prior+1) return false;
+        } else if (quantity(pick)!==prior+1 || (destination && blocked.value)) return false;
+        if (durable) {
+          if (readMoodRecovery(localStorage,key)?.id!==journal.id) return false;
+          journal={...journal,confirmed:(journal.confirmed+1) as MoodRecovery['confirmed'],uncertain:false};
+          writeMoodRecovery(localStorage,key,journal);
         }
-        return quantity(pick) === prior + 1 && (!destination || !blocked.value);
+        return true;
       },
     });
+    if (durable && journal.activeUntil) {
+      journal={...journal,activeUntil:0};
+      try { if (readMoodRecovery(localStorage,key)?.id===journal.id) writeMoodRecovery(localStorage,key,journal); } catch { /* wait for original lease to expire */ }
+    }
+    if (durable && (!mutationStarted || (!journal.uncertain && ((outcome.confirmed===2 && !outcome.review) || (!outcome.confirmed && !outcome.review))))) {
+      try { if (readMoodRecovery(localStorage,key)?.id===journal.id) clearMoodRecovery(localStorage,key); } catch { /* durable review remains safe */ }
+    }
     if (!alive) return;
+    if (durable && !mutationStarted) {
+      // A failed preflight (including an exception) cannot have changed the
+      // cart. Never strand the shopper in a journal-less uncertain write.
+      resetResult();
+      if (sameContext()) notice.value='Giá, tồn kho hoặc giỏ hàng đã thay đổi. Hãy xem gợi ý mới trước khi thêm.';
+      return;
+    }
     if (!sameContext()) {
       result.value = 'review'; notice.value = 'Giỏ hàng đã thay đổi. Kiểm tra giỏ trước khi tiếp tục.';
     } else if (outcome.confirmed === 2 && !outcome.review) {
@@ -132,6 +362,8 @@ async function addPair() {
     }
   } finally {
     pending.value = false;
+    if (durable && key!==ownerKey.value) { resetResult(); recover(); }
+    else if (durable && !mutationStarted) recover();
   }
 }
 </script>
@@ -159,7 +391,7 @@ async function addPair() {
           </div>
         </div>
 
-        <div class="mood-pair" :aria-busy="loading || pending">
+        <div class="mood-pair" :aria-busy="loading || catalogPending || pending">
           <div class="mood-pair-head">
             <div class="mood-pair-label">
               <span>Gợi ý theo lựa chọn</span>
@@ -177,7 +409,7 @@ async function addPair() {
             </template>
           </template>
           <p v-else class="mood-empty" role="status">
-            {{ loading ? 'Đang tải gợi ý…' : error ? 'Chưa tải được gợi ý. Vui lòng thử lại khi có kết nối.' : 'Chưa có cặp món phù hợp. Thử nhu cầu khác hoặc tăng ngân sách.' }}
+            {{ loading || catalogPending ? 'Đang tải gợi ý…' : error ? 'Chưa tải được gợi ý. Vui lòng thử lại khi có kết nối.' : 'Chưa có cặp món phù hợp. Thử nhu cầu khác hoặc tăng ngân sách.' }}
           </p>
         </div>
 
@@ -205,6 +437,12 @@ async function addPair() {
           </div>
           <p v-if="notice" class="mood-notice" role="status">
             {{ notice }}
+            <button v-if="durable && result==='idle' && (recoveryError || (!forGroup && personalCartStatus!=='ready') || blocked)" type="button"
+              class="purchase-text-link" :disabled="checking" @click="retryMoodBasket">{{ checking ? 'Đang kiểm tra…' : 'Thử lại' }}</button>
+            <button v-if="durable && result==='review' && attemptRoute && attemptBasket?.code===target" type="button"
+              class="purchase-text-link" :disabled="checking" @click="reviewAndRestart()">{{ checking ? 'Đang kiểm tra…' : 'Đã xem giỏ, chọn lại' }}</button>
+            <button v-if="durable && result==='review' && attemptSessionMatches && attemptBasket?.code && attemptBasket.code!==target" type="button"
+              class="purchase-text-link" :disabled="checking" @click="deferReview">Giữ lần thử cũ, chọn cho giỏ khác</button>
             <template v-if="result !== 'idle' && !attemptRoute"> Không thể mở giỏ ban đầu. Kiểm tra lại tài khoản và quyền truy cập giỏ trước khi mua tiếp.</template>
           </p>
           <p v-else-if="blocked || (!forGroup && personalCartStatus === 'stale')" class="mood-notice" role="status">

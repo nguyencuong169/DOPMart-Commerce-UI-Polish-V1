@@ -1,3 +1,4 @@
+import { validCatalogSnapshot, validCategorySnapshot, validPartnerSnapshot } from '../utils/catalogSnapshot';
 import { comboCardPackshots } from '../../../combo-card-packshots';
 import { stockLimit } from '../utils/guestCart';
 import { defineStore } from 'pinia';
@@ -23,6 +24,7 @@ export const comboComponents = computed(()=>new Map([...comboComposition.value].
 export const comboCardArtwork = computed(() => new Map([...comboComposition.value].map(([id, lines]) => [id, comboCardPackshots(lines)])));
 export const categories = reactive<Category[]>([]);
 export const categoriesLoading = ref(false);
+export const hasCategorySnapshot = ref(false);
 export const categoriesError = ref<string | null>(null);
 export const partnerStores = reactive<PartnerStorePublic[]>([]);
 export const partnerStoresLoading = ref(false);
@@ -93,22 +95,89 @@ export function resetCatalog() {
   Object.assign(catalog, DEFAULT_FILTERS);
 }
 
+// Home now polls. Preserve reactive row identity for unchanged authoritative
+// snapshots so all shelves, photos and visible-row observers do not re-render
+// every time a GET returns the same JSON. Changed or reordered rows still replace.
+function refreshSnapshot<T>(target: T[], data: T[]) {
+  if (target.length === data.length && target.every((row, index) => JSON.stringify(row) === JSON.stringify(data[index]))) return;
+  target.splice(0,target.length,...data);
+}
+
+// Order the two independent public-catalog and authenticated-cart reads by
+// request start, not completion. Cart responses own their own line snapshots;
+// only a later read may reconcile the shared catalog's purchase fields.
+let observationClock=0, latestCatalogObservation=0;
+const newerCartObservations=new Map<string,{version:number;product:Product & {active:boolean}}>();
+export const beginCatalogObservation=()=>++observationClock;
+function withCartPurchaseFields(catalogProduct:Product, fresh:Product):Product {
+  return {...catalogProduct,units:fresh.units??catalogProduct.units,
+    variants:fresh.variants??catalogProduct.variants,inventory:fresh.inventory??catalogProduct.inventory};
+}
+export function observeCartProduct(version:number, fresh:Product & {active:boolean}) {
+  if(version<=latestCatalogObservation || (newerCartObservations.get(fresh.id)?.version??0)>version ||
+    (fresh.active!==true && fresh.active!==false))return;
+  newerCartObservations.set(fresh.id,{version,product:fresh});
+  const index=products.findIndex(p=>p.id===fresh.id);
+  if(index<0)return; // a private cart must never add a SKU to a public catalog
+  if(fresh.active===false)products.splice(index,1);
+  else products.splice(index,1,withCartPurchaseFields(products[index]!,fresh));
+}
+function applyProductObservation(version:number, data:Product[]) {
+  latestCatalogObservation=version;
+  const reconciled=data.flatMap(row=>{
+    const newer=newerCartObservations.get(row.id);
+    if(!newer || newer.version<=version)return [row];
+    return newer.product.active===false ? [] : [withCartPurchaseFields(row,newer.product)];
+  });
+  for(const [id,entry] of newerCartObservations)if(entry.version<=version)newerCartObservations.delete(id);
+  refreshSnapshot(products,reconciled);
+}
+
 // Keep a short-lived catalog snapshot across routes; never duplicate in-flight reads.
 const productGate=createRequestGate(async()=>{
   const rows=await catalogService.list();
-  if(!Array.isArray(rows))throw new Error('Invalid product catalog');
+  if(!Array.isArray(rows) || (typeof __STOREFRONT_DESIGN__==='undefined' || __STOREFRONT_DESIGN__==='v1') && !validCatalogSnapshot(rows))throw new Error('Invalid product catalog');
   return rows;
 },5_000);
 const categoryGate=createRequestGate(async()=>{
   const rows=await request<Category[]>('/categories');
-  if(!Array.isArray(rows))throw new Error('Invalid category catalog');
+  if(!Array.isArray(rows) || (typeof __STOREFRONT_DESIGN__==='undefined' || __STOREFRONT_DESIGN__==='v1') && !validCategorySnapshot(rows))throw new Error('Invalid category catalog');
   return rows;
 },60_000);
-const comboGate=createRequestGate(()=>request<ComboDefinition[]>('/combos'),5_000);
+const comboGate=createRequestGate(async()=>{
+  const rows=await request<ComboDefinition[]>('/combos');
+  if(!Array.isArray(rows) || rows.some(row=>!row || typeof row.id!=='string' || typeof row.name!=='string' ||
+    (row.items!==undefined && (!Array.isArray(row.items) || row.items.some(item=>!item || typeof item.productId!=='string' || !Number.isSafeInteger(item.qty) || item.qty<=0))) ||
+    (row.itemsResolved!==undefined && (!Array.isArray(row.itemsResolved) || row.itemsResolved.some(item=>!item || typeof item.productId!=='string')))))
+    throw new Error('Invalid combo catalog');
+  return rows;
+},5_000);
+export const combosError = ref<string|null>(null);
+export const combosLoading=ref(false);
+export const hasComboSnapshot=ref(false);
+// Home is the only consumer of this stricter presentation guard. An explicit
+// catalog combo composition is cross-checked against the artwork source.
+export function homeComboPurchaseReason(product:Product|undefined):string {
+  if(product?.category!=='combo')return '';
+  if(combosError.value)return 'Chưa cập nhật được thành phần combo';
+  if(combosLoading.value || !hasComboSnapshot.value)return 'Đang cập nhật thành phần combo';
+  const definition=combos.find(row=>row.id===product.id || 'combo:'+row.id===product.id);
+  if(product.id.startsWith('combo:') && (!definition || definition.isActive===false ||
+    (definition.status!==undefined && definition.status!=='active')))return 'Chưa xác nhận thành phần combo';
+  if(definition && Number.isFinite(definition.comboPrice) && definition.comboPrice!==product.price)return 'Giá combo vừa thay đổi';
+  const composition=comboComposition.value.get(product.id);
+  if(!composition?.length)return 'Chưa xác nhận thành phần combo';
+  if(product.comboItems?.length){
+    const expected=new Map(product.comboItems.map(item=>[item.productId,item.qty]));
+    if(expected.size!==product.comboItems.length || expected.size!==composition.length ||
+      composition.some(item=>expected.get(item.product.id)!==item.quantity))return 'Thành phần combo vừa thay đổi';
+  }
+  return '';
+}
 const partnerStoreGate=createRequestGate(async()=>{
   const rows=await request<PartnerStorePublic[]>('/partner-stores','GET',undefined,AbortSignal.timeout(8000));
   if(!Array.isArray(rows)||rows.some(row=>!row||typeof row.id!=='string'||typeof row.name!=='string'||
-    typeof row.isOpenNow!=='boolean'||!Array.isArray(row.previewProducts)))throw new Error('Invalid partner store catalog');
+    typeof row.isOpenNow!=='boolean'||!Array.isArray(row.previewProducts)) || (typeof __STOREFRONT_DESIGN__==='undefined' || __STOREFRONT_DESIGN__==='v1') && !validPartnerSnapshot(rows))throw new Error('Invalid partner store catalog');
   return rows;
 },5_000);
 let productTask:Promise<void>|undefined, categoryTask:Promise<void>|undefined, comboTask:Promise<void>|undefined, partnerStoreTask:Promise<void>|undefined;
@@ -117,21 +186,26 @@ export function refreshProducts():Promise<void> { return loadProductSnapshot(tru
 function loadProductSnapshot(force: boolean):Promise<void> {
   if(productTask)return productTask;
   if(!force&&productGate.fresh()&&!error.value)return Promise.resolve();
+  const needsRefresh=force||!!error.value;
   loading.value=true;error.value=null;
-  productTask=productGate.get(force).then(data=>{
-    products.splice(0,products.length,...data);
+  const version=beginCatalogObservation();
+  productTask=productGate.get(needsRefresh).then(data=>{
+    if(typeof __STOREFRONT_DESIGN__==='undefined' || __STOREFRONT_DESIGN__==='v1')applyProductObservation(version,data);
+    else refreshSnapshot(products,data);
     hasCatalogSnapshot.value=true;
   }).catch(e=>{error.value=e instanceof Error?e.message:String(e);}).finally(()=>{loading.value=false;productTask=undefined;});
   return productTask;
 }
-export function loadCategories():Promise<void> {
+export function loadCategories(force = false):Promise<void> {
   if(!remote)return Promise.resolve();
   if(categoryTask)return categoryTask;
-  if(categoryGate.fresh()&&!categoriesError.value)return Promise.resolve();
+  if(!force&&categoryGate.fresh()&&!categoriesError.value)return Promise.resolve();
+  const needsRefresh=force||!!categoriesError.value;
   categoriesLoading.value=true;
   categoriesError.value=null;
-  categoryTask=categoryGate.get().then(data=>{
-    categories.splice(0,categories.length,...data);
+  categoryTask=categoryGate.get(needsRefresh).then(data=>{
+    refreshSnapshot(categories,data);
+    hasCategorySnapshot.value = true;
   }).catch(e=>{
     categoriesError.value=e instanceof Error?e.message:String(e);
   }).finally(()=>{
@@ -140,20 +214,22 @@ export function loadCategories():Promise<void> {
   });
   return categoryTask;
 }
-export function loadCombos():Promise<void> {
-  if(!remote||comboGate.fresh())return Promise.resolve();
+export function loadCombos(force = false):Promise<void> {
+  if(!remote||(!force&&comboGate.fresh()&&!combosError.value))return Promise.resolve();
   if(comboTask)return comboTask;
-  comboTask=comboGate.get().then(data=>{combos.splice(0,combos.length,...(data||[]));}).catch(e=>{console.error('loadCombos',e);}).finally(()=>{comboTask=undefined;});
+  combosLoading.value=true;
+  comboTask=comboGate.get(force||!!combosError.value).then(data=>{refreshSnapshot(combos,data);hasComboSnapshot.value=true;combosError.value=null;}).catch(e=>{combosError.value=e instanceof Error?e.message:String(e);}).finally(()=>{combosLoading.value=false;comboTask=undefined;});
   return comboTask;
 }
 export function loadPartnerStores(force = false):Promise<void> {
   if(!remote)return Promise.resolve();
   if(partnerStoreTask)return partnerStoreTask;
   if(!force && partnerStoreGate.fresh() && !partnerStoresError.value)return Promise.resolve();
+  const needsRefresh=force||!!partnerStoresError.value;
   partnerStoresLoading.value=true;
   partnerStoresError.value=null;
-  partnerStoreTask=partnerStoreGate.get(force).then(data=>{
-    partnerStores.splice(0,partnerStores.length,...data);
+  partnerStoreTask=partnerStoreGate.get(needsRefresh).then(data=>{
+    refreshSnapshot(partnerStores,data);
     hasPartnerStoresSnapshot.value=true;
   }).catch(e=>{
     partnerStoresError.value=e instanceof Error?e.message:String(e);
@@ -182,6 +258,7 @@ export const useCatalogStore = defineStore('catalog', () => ({
   hasCatalogSnapshot,refreshing,initialLoading,
   error,
   loadProducts,
+  combosError,
   loadCategories,
   loadCombos,
   loadPartnerStores,

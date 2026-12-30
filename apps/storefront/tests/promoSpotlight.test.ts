@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Product } from '../src/types';
 import { discountPercent } from '../src/utils/discountPercent';
-import { comboDealsOf, maxComboSaving, pickHeadlineOffer, pickSpotlightCombo } from '../src/utils/promoSpotlight';
+import { comboDealsOf, maxComboSaving, pickHeadlineOffer, pickSpotlightCombo, validPromotionSnapshot, currentlyAdvertisablePromotions } from '../src/utils/promoSpotlight';
 
 const combo = (id: string, price: number, oldPrice: number | null, quantity = 10, extra: Partial<Product> = {}): Product => ({
   id, name: id, price, oldPrice, category: 'combo', badge: '', isNew: false, isFeatured: false, desc: '', unit: 'gói',
@@ -64,5 +64,23 @@ describe('combo spotlight', () => {
       combo('a', 20000, 25000), combo('b', 16000, 20000),
     ]))?.id).toBe('b');
     expect(pickSpotlightCombo([])).toBeNull();
+  });
+});
+
+describe('HOME-01 public voucher contract',()=>{
+  const valid=promo('VALID','percent',20,10000);
+  it('accepts empty, fixed and percent promotions, filtering future, expired, inactive and shipping',()=>{
+    const now=Date.parse('2026-12-30T00:00:00Z');
+    const input=[valid,promo('FIX','fixed',10000,0),{...valid,code:'FUTURE',startsAt:new Date(now+1000).toISOString()},{...valid,code:'END',endsAt:new Date(now).toISOString()},{...valid,code:'OFF',active:false},promo('SHIP','shipping',0,0)];
+    expect(validPromotionSnapshot([])).toBe(true);
+    expect(validPromotionSnapshot(input)).toBe(true);
+    expect(currentlyAdvertisablePromotions(input,now).map(row=>row.code)).toEqual(['VALID','FIX']);
+  });
+  it.each([null,{...valid,minimum:-100},{...valid,minimum:'100'},{...valid,minimum:undefined},{...valid,value:101},{...valid,value:'20'},{...valid,endsAt:'bad-date'},{...valid,startsAt:'2026-12-31',endsAt:'2026-12-30'}])('rejects malformed promotions %j',row=>{
+    expect(validPromotionSnapshot([row])).toBe(false);
+  });
+  it('rejects duplicate codes and does not choose a corrupt minimum',()=>{
+    expect(validPromotionSnapshot([valid,valid])).toBe(false);
+    expect(pickHeadlineOffer([{...valid,minimum:-100}])).toBeUndefined();
   });
 });

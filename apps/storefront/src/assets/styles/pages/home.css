@@ -1059,6 +1059,12 @@
     --home-space: 8px;
     --home-heading-gap: 8px;
   }
+  /* Compact Home state actions retain their intrinsic size and touch target. */
+  #storefront-view.commerce-home .commerce29-state--compact .commerce29-state-actions,
+  #storefront-view.commerce-home .commerce29-state--compact .purchase-btn {
+    width:auto;
+    max-width:100%;
+  }
   #storefront-view.commerce-home > #categories-bar.commerce-categories:not(#hero-section) {
     padding-top: 10px;
   }
@@ -1343,6 +1349,10 @@
 #storefront-view.commerce-home #hero-section.campaign-hero[data-theme="brand"] {
   --campaign-deep: var(--commerce-action);
   --campaign-mid: var(--commerce-action);
+  --campaign-light: var(--v1-hero-brand-light);
+  --campaign-accent: var(--v1-hero-brand-accent);
+  --campaign-muted: var(--v1-hero-brand-muted);
+  --campaign-copy: var(--commerce-paper);
   --hero-ko-bg: var(--commerce-action);
   --hero-eyebrow-text: var(--commerce-action);
   --hero-eyebrow-shadow: var(--commerce-action);

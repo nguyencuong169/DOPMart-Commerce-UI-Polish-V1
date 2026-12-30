@@ -1,10 +1,12 @@
+import { validServerCartSnapshot } from '../utils/catalogSnapshot';
+import { belongsToProduct, canonicalCartUnit, purchasePlan } from '../utils/productPurchase';
 import { notify, type FeedbackTone, type FeedbackAction } from '../stores/feedback';
 import { changeWishlist, validWishlist, type WishRow } from '../utils/wishlistRecovery';
 import { CUSTOMER_ACCESS_TOKEN_KEY } from '../utils/customerSession';
 import { cartErrorMessage } from '../utils/cartErrors';
 import { checkoutDraft, clearCheckoutDraft, restoreVoucherSelection, clearGroupVoucherSelection } from '../stores/checkoutDraft';
 import { commerce, checkoutState, wishlistPending } from '../stores/commerce';
-import { catalog, products, loadProducts, resetCatalog } from '../stores/catalog';
+import { catalog, products, loadProducts, resetCatalog, beginCatalogObservation, observeCartProduct } from '../stores/catalog';
 import { auth } from '../stores/auth';
 import { orderState } from '../stores/orders';
 import { modalState } from '../stores/modal';
@@ -87,7 +89,7 @@ function drainCartRefresh() {
     void reloadRemoteCart(true).catch(()=>{}).finally(()=>{backgroundCartRead=false;drainCartRefresh();});
   },80);
 }
-function queueCartRefresh() {
+export function queueCartRefresh() {
   if(!customer.connected.value)return;
   queuedCartSession=personalCartSession();
   drainCartRefresh();
@@ -264,6 +266,7 @@ async function addToCartInner(id:string,qty=1,unitId=''){
   const p=product(id);
   if(!p){showToast('Chưa tìm thấy sản phẩm. Vui lòng thử lại.','error');return false;}
   const unit=unitId ? p.units?.find(u=>u.id===unitId) : (p.units?.find(u=>u.isDefault) || p.units?.[0]);
+  if(!v2 && unitId && !unit){showToast('Quy cách đã thay đổi. Vui lòng kiểm tra giỏ.','error');return false;}
   const effectiveUnitId = unit?.id || unitId || '';
   const mult = unit?.multiplier || 1;
   const unitPrice = unit?.price ?? p.price;
@@ -287,7 +290,8 @@ async function addToCartInner(id:string,qty=1,unitId=''){
   const remainingBase = Math.max(0, baseStock - otherLinesBase);
   const maxCanAdd = Math.floor(remainingBase / mult);
 
-  if(qty > Math.max(0, maxCanAdd - current)){
+  const canAdd = !v2 ? purchasePlan(p,commerce.cart,qty,unit).addQuantity >= qty : qty <= Math.max(0,maxCanAdd-current);
+  if(!canAdd){
     showToast('Không đủ số lượng để thêm vào giỏ. Vui lòng kiểm tra tồn kho.','error');
     return false;
   }
@@ -329,8 +333,9 @@ async function changeCartInner(lineKey:string,delta:number){
   }
   const item=commerce.cart.find(i=>i.id===lineKey);
   if(!item)return;
-  const prodId = item.productId || item.id.split(':')[0];
-  const unitId = item.unitId || '';
+  const liveGuestProduct = usesLiveGuestStock() ? products.find(p => belongsToProduct(item,p)) : undefined;
+  const prodId = liveGuestProduct?.id || item.productId || item.id.split(':')[0];
+  const unitId = liveGuestProduct ? canonicalCartUnit(item,liveGuestProduct) : item.unitId || '';
   if(customer.remote&&customer.connected.value){await remoteMutation(prodId,delta,false,unitId);return;}
   const p=product(prodId);
   const useLiveStock=usesLiveGuestStock() && p?.inventory!==undefined;
@@ -340,7 +345,11 @@ async function changeCartInner(lineKey:string,delta:number){
   const next=item.qty+delta;
   // Decreasing a stale basket is an explicit edit, not stock reconciliation.
   // Only increases must fit current stock; keep the remaining intent for review.
-  if(delta>0&&next>(useLiveStock ? maxStock : Math.min(99,item.stock,maxStock))){
+  const currentUnit = p?.units?.find(u=>u.id===unitId);
+  const stockBlocked = usesLiveGuestStock()
+    ? !p || (!!unitId && !currentUnit) || purchasePlan(p,commerce.cart,delta,currentUnit).addQuantity < delta
+    : next>Math.min(99,item.stock,maxStock);
+  if(delta>0&&stockBlocked){
     showToast('Đã đạt số lượng tồn kho','error');return;
   }
   item.qty=Math.max(0,next);
@@ -499,6 +508,7 @@ function catalogCardFields(p:Product){
 }
 export async function reloadRemoteCart(background = false){
   const sequence = ++cartReadSequence;
+  const catalogObservation=beginCatalogObservation();
   // A verified basket remains usable during quiet realtime reconciliation.
   // Writes still send expectedQuantity and the mutation's own read supersedes this one.
   const quiet = !v2 && background && verifiedCart && cartReadPhase.value === 'ready';
@@ -507,16 +517,17 @@ export async function reloadRemoteCart(background = false){
     const rows = await customer.request<customer.ServerCart>(
       '/commerce/cart', 'GET', undefined, AbortSignal.timeout(12_000),
     );
+    if(!v2 && !validServerCartSnapshot(rows))throw Error('Invalid cart snapshot');
     // Server cart lines include their product snapshot; a slow public catalog must not block cart readiness.
     if (!products.length && (v2 || rows.some(row=>!row.product))) await loadProducts();
     if (sequence !== cartReadSequence || !customer.connected.value || (quiet && customer.busy.value)) throw Error('Cart read superseded');
-    commerce.cart=rows.map(i=>{
+    const nextCart=rows.map(i=>{
       const cached=product(i.productId);
       const fresh=i.product;
       const index=products.findIndex(p=>p.id===i.productId);
       // A cart line carries its own unit's price/image and no shelf facts: refresh stock and unit data, never the catalog card.
-      if(fresh?.active===true&&index>=0)products.splice(index,1,{...fresh,...catalogCardFields(products[index]),units:fresh.units??cached?.units,variants:fresh.variants??cached?.variants,inventory:fresh.inventory??cached?.inventory});
-      else if(fresh?.active===false&&index>=0)products.splice(index,1);
+      if(v2&&fresh?.active===true&&index>=0)products.splice(index,1,{...fresh,...catalogCardFields(products[index]),units:fresh.units??cached?.units,variants:fresh.variants??cached?.variants,inventory:fresh.inventory??cached?.inventory});
+      else if(v2&&fresh?.active===false&&index>=0)products.splice(index,1);
       const current=fresh?{...fresh,units:fresh.units??cached?.units,variants:fresh.variants??cached?.variants,inventory:fresh.inventory??cached?.inventory}:cached;
       const unitId = i.unitId || '';
       const lineKey = unitId ? `${i.productId}:${unitId}` : i.productId;
@@ -535,6 +546,9 @@ export async function reloadRemoteCart(background = false){
         product: current
       };
     });
+    // The complete response was validated and transformed before mutation.
+    if(!v2)for(const row of rows)if(row.product)observeCartProduct(catalogObservation,row.product);
+    commerce.cart=nextCart;
     verifiedCart = true;
     cartReadPhase.value = 'ready';
   } catch (error) {

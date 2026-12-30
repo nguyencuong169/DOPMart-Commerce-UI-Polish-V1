@@ -97,6 +97,25 @@ const compactArtwork = new Map([
 function heroSrcset(source: string) {
   return responsiveHeroSrcset(source, compactArtwork.get(source));
 }
+// A failed responsive candidate can still recover from the other real packshot.
+// Do not substitute an unrelated product or repeatedly fetch a failed URL.
+function recoverCampaignImage(event: Event) {
+  if (isV2) return;
+  const img = event.currentTarget as HTMLImageElement;
+  const original = img.getAttribute("src") || "";
+  const alternate = compactArtwork.get(original);
+  if (!img.dataset.artworkRetry && alternate) {
+    img.dataset.artworkRetry = "true";
+    const failedCompact = img.currentSrc.endsWith(alternate);
+    img.removeAttribute("srcset");
+    img.removeAttribute("sizes");
+    img.src = failedCompact ? original : alternate;
+    return;
+  }
+  img.style.visibility = "hidden";
+  img.dataset.artworkFailed = "true";
+}
+
 
 const { start: startTimer, stop: stopTimer } = createHeroAutoplay(
   () => !motionPaused.value,
@@ -129,7 +148,7 @@ function warmNext() {
     }
   ).connection;
   if (!canWarmHero(connection)) return;
-  const upcomingSlides = HERO_SLIDES.filter((_, i) => i !== index.value);
+  const upcomingSlides = isV2 ? HERO_SLIDES.filter((_, i) => i !== index.value) : [HERO_SLIDES[(index.value + 1) % HERO_SLIDES.length]!];
   if (!upcomingSlides.length) return;
   const prefetch = () => {
     idleHandle = undefined;
@@ -359,6 +378,7 @@ onUnmounted(() => {
               :sizes="heroSizes"
               alt=""
               decoding="async"
+              @error="recoverCampaignImage"
             />
             <div class="campaign-floor"></div>
             <img
@@ -368,6 +388,7 @@ onUnmounted(() => {
               :sizes="heroSizes"
               alt=""
               decoding="async"
+              @error="recoverCampaignImage"
               width="1448"
               height="1086"
               :fetchpriority="index === 0 ? 'high' : 'auto'"
@@ -383,6 +404,7 @@ onUnmounted(() => {
               :sizes="heroSizes"
               alt=""
               decoding="async"
+              @error="recoverCampaignImage"
             />
             <span
               v-for="(piece, i) in visual.pieces"

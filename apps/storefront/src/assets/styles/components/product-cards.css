@@ -2087,7 +2087,7 @@ html[data-storefront-design="v1"] .commerce-product-card .price-col .price-now {
   color: var(--commerce-ink);
 }
 
-.commerce-stock-notice__text > span:not(.sr-only) {
+.commerce-stock-notice__text > :is(span:not(.sr-only),a) {
   font-size: 12px;
   color: var(--commerce-muted);
   text-wrap: balance;
@@ -2696,6 +2696,11 @@ html[data-storefront-design="v1"] .commerce-product-card .price-col .price-now {
     grid-template-columns:var(--v1-quantity-hit) minmax(0,1fr) var(--v1-quantity-hit);
     justify-self:stretch;
     width:100%;
+  }
+  /* Preserve the price baseline when a narrow Home card expands to a
+     second action row. The additional row has its full touch targets. */
+  .commerce-home .commerce-product-card .product-bottom:has(> :is(.card-qty-stepper,.card-unit-summary)) > .price-col {
+    min-block-size:44px;
   }
   /* An unselected SKU needs only one 44px control, so do not leave an
      entire blank action row. A full stepper expands beneath the price

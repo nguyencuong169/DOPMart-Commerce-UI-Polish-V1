@@ -34,6 +34,13 @@ export const groupStageEntry = '/group-orders';
 
 export type CreatedGroup = { inviteCode: string; skippedCartLineCount?: number };
 
+export function validCreatedGroup(value: unknown): value is CreatedGroup {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const group = value as Partial<CreatedGroup>;
+  return typeof group.inviteCode === 'string' && /^[A-Za-z0-9_-]{1,200}$/.test(group.inviteCode) &&
+    (group.skippedCartLineCount === undefined || (Number.isSafeInteger(group.skippedCartLineCount) && group.skippedCartLineCount >= 0));
+}
+
 export function groupCreateNotice(group: CreatedGroup) {
   const count = group.skippedCartLineCount;
   // A recovered create returns the existing room, not the original copy count.

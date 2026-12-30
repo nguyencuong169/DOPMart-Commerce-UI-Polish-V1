@@ -2,7 +2,7 @@
 import { computed, nextTick, ref } from 'vue';
 import { ArrowUpRight } from '@lucide/vue';
 import { useRouter } from 'vue-router';
-import { categories, categoriesError, categoriesLoading, loadCategories, products } from '../../stores/catalog';
+import { categories, categoriesError, categoriesLoading, hasCategorySnapshot, hasCatalogSnapshot, error, loadCategories, products } from '../../stores/catalog';
 import { actions } from '../../runtime/storefront';
 import CategoryTile from '../common/CategoryTile.vue';
 import HorizontalCarousel from '../common/HorizontalCarousel.vue';
@@ -11,7 +11,7 @@ import EmptyState from '../common/EmptyState.vue';
 const v1 = __STOREFRONT_DESIGN__ === 'v1';
 const list = computed(() => categories);
 const router = useRouter();
-const showMoodShortcut = computed(() => products.length > 0);
+const showMoodShortcut = computed(() => products.length > 0 || (v1 && !hasCatalogSnapshot.value && !error.value));
 const hasCombo = computed(() => products.some(product => product.category === 'combo'));
 const comboHref = computed(() => hasCombo.value ? '#combo-shelf' : router.resolve({ name: 'catalog', query: { category: 'combo' } }).href);
 
@@ -32,11 +32,11 @@ function followQuickLink(event: MouseEvent, id: 'home-mood' | 'combo-shelf') {
   }
   actions.scrollToSection(id);
 }
-const showSkeleton = computed(() => categoriesLoading.value && !list.value.length);
+const showSkeleton = computed(() => !list.value.length && (categoriesLoading.value || (v1 && !hasCategorySnapshot.value && !categoriesError.value)));
 const SKELETON_COUNT = 7;
 const section = ref<HTMLElement | null>(null);
 async function retryCategories() {
-  await loadCategories();
+  await loadCategories(true);
   await nextTick();
   if (document.activeElement !== document.body) return;
   section.value?.querySelector<HTMLElement>('.commerce27-state button, .commerce214-stale button, [data-category]')?.focus();
@@ -46,7 +46,7 @@ function openCategory(id: string) {
 }
 </script>
 <template>
-  <section v-if="list.length || showSkeleton || categoriesError" ref="section" id="categories-bar" class="section-block commerce-categories" aria-labelledby="category-heading" :aria-busy="categoriesLoading">
+  <section v-if="v1 || list.length || showSkeleton || categoriesError" ref="section" id="categories-bar" class="section-block commerce-categories" aria-labelledby="category-heading" :aria-busy="categoriesLoading || showSkeleton">
     <div class="container">
       <SectionHeader
         compact
@@ -80,6 +80,7 @@ function openCategory(id: string) {
         Chưa cập nhật được danh mục.
         <button type="button" class="purchase-text-link" @click="retryCategories">Thử lại</button>
       </p>
+      <p v-if="v1 && !list.length && !showSkeleton && !categoriesError" role="status" class="commerce214-stale">Chưa có danh mục đang hiển thị. <button type="button" class="purchase-text-link" @click="retryCategories">Tải lại</button></p>
       <HorizontalCarousel
         v-if="list.length || showSkeleton"
         label="Danh mục sản phẩm"

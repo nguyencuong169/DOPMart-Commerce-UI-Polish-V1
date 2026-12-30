@@ -8,6 +8,7 @@ const customer = vi.hoisted(() => ({
 }));
 vi.mock('../src/services/customer', () => customer);
 import { createGroupWithRecovery, pendingGroupCreate } from '../src/utils/groupCreation';
+import { validCreatedGroup } from '../src/utils/groupLifecycle';
 
 const original = { name: 'QA original room', durationMinutes: 60 };
 const next = { name: 'QA new room', durationMinutes: 15 };
@@ -104,5 +105,22 @@ describe('shared storefront group creation recovery', () => {
     customer.refreshProfile.mockResolvedValueOnce(false);
     await expect(createGroupWithRecovery(original)).rejects.toThrow('Customer identity unavailable');
     expect(customer.request).not.toHaveBeenCalled();
+  });
+});
+
+describe('HOME-01 H11-05: confirmed response before releasing intent', () => {
+  it.each([null, {}, [], {inviteCode:''}, {inviteCode:'https://example.test/group-order/room'}, {inviteCode:'room/other'}, {inviteCode:'room',skippedCartLineCount:-1}])('retains exact intent on malformed HTTP success %j', async (body) => {
+    const owner = 'home-response-' + JSON.stringify(body);
+    customer.checkoutOwner.value = owner;
+    customer.connected.value = true;
+    customer.request.mockReset();
+    customer.request.mockResolvedValueOnce(body);
+    await expect(createGroupWithRecovery(original, () => true, validCreatedGroup)).rejects.toThrow('Group creation response unconfirmed');
+    const intent = pendingGroupCreate(owner);
+    expect(intent).toMatchObject(original);
+    customer.request.mockResolvedValueOnce({inviteCode:'same-room'});
+    await expect(createGroupWithRecovery(next, () => true, validCreatedGroup)).resolves.toEqual({inviteCode:'same-room'});
+    expect(customer.request.mock.calls[1][2]).toEqual(intent);
+    expect(pendingGroupCreate(owner)).toBeNull();
   });
 });

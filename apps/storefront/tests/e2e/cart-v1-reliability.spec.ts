@@ -476,3 +476,40 @@ test('V1 cart remove shows pending on the exact row, locks input and sends once'
   }finally{release();}
   await expect(page.getByRole('button',{name:'Hoàn tác'})).toBeVisible();
 });
+
+test('GRP-02 homepage pending create disables join and preserves intent after leaving', async ({page}) => {
+  await setup(page);
+  let release!:()=>void;
+  const delayed = new Promise<void>(resolve=>release=resolve);
+  const bodies: unknown[]=[];
+  const room={id:'home-created',inviteCode:'home-late',name:'Dự án DOP',status:'OPEN',ownerId:owner,
+    owner:{id:owner,name:'QA'},isOwner:true,isMember:true,members:[],items:[],
+    createdAt:new Date().toISOString(),expiresAt:new Date(Date.now()+3600000).toISOString(),revision:1,total:0,itemCount:0};
+  await page.route('**/api/commerce/group-orders',async route=>{
+    if(route.request().method()!=='POST')return route.fulfill({json:[]});
+    bodies.push(route.request().postDataJSON());
+    if(bodies.length===1) await delayed;
+    return route.fulfill({json:room});
+  });
+  await page.route('**/api/commerce/group-orders/invite/home-late',route=>route.fulfill({json:room}));
+  await page.goto('/?ui=v1');
+  const banner=page.locator('#group-order-banner');
+  await banner.getByRole('button',{name:'Nhập mã mời'}).click();
+  await banner.getByRole('textbox',{name:'Tên nhóm / dự án'}).fill('Dự án DOP');
+  await banner.getByRole('button',{name:'Tạo nhóm',exact:true}).click();
+  try {
+    await expect.poll(()=>bodies.length).toBe(1);
+    await expect(banner.getByRole('button',{name:'Vào nhóm'})).toBeDisabled();
+    await expect(banner.getByRole('button',{name:'Đóng nhập mã'})).toBeDisabled();
+    // Router navigation, not a full document reload, exercises the alive guard.
+    await page.getByRole('link',{name:'Sản phẩm',exact:true}).first().click();
+    await expect(page).toHaveURL(/\/products/);
+  } finally { release(); }
+  await expect(page).toHaveURL(/\/products/);
+  await page.getByRole('link',{name:'DOP Mart — Trang chủ'}).first().click();
+  await expect(banner.getByRole('button',{name:'Kiểm tra nhóm'})).toBeVisible();
+  await banner.getByRole('button',{name:'Kiểm tra nhóm'}).click();
+  await expect(page).toHaveURL(/group-order\/home-late/);
+  expect(bodies).toHaveLength(2);
+  expect(bodies[1]).toEqual(bodies[0]);
+});

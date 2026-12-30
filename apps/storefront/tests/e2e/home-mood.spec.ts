@@ -132,6 +132,24 @@ test('DOP Mood stops after one confirmed addition when the second product is no 
   expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('dop_remote_guest_cart')||'[]'))).toEqual([
     expect.objectContaining({productId:'mood-milk',unitId:'single',qty:1}),
   ]);
+  const other = await page.context().newPage();
+  try {
+    await other.route('**/api/**',route=>route.fulfill({json:[]}));
+    await other.route('**/api/products',route=>route.fulfill({json:products}));
+    await other.route('**/api/categories',route=>route.fulfill({json:[]}));
+    await other.goto('/?ui=v1');
+    const otherMood=other.locator('.home-mood');
+    await expect(otherMood.getByText(/Có lần thêm 2 món chưa được xác nhận đầy đủ/)).toBeVisible();
+    await expect(otherMood.getByRole('button',{name:'Thêm 2 món'})).toHaveCount(0);
+  } finally { await other.close(); }
+  await page.reload();
+  await expect(mood.getByText(/Có lần thêm 2 món chưa được xác nhận đầy đủ/)).toBeVisible();
+  await expect(mood.getByRole('button',{name:'Thêm 2 món'})).toHaveCount(0);
+  await expect(mood.getByRole('link',{name:'Kiểm tra giỏ',exact:true})).toBeVisible();
+  const before = await page.evaluate(()=>JSON.parse(localStorage.getItem('dop_remote_guest_cart')||'[]'));
+  await mood.getByRole('button',{name:'Đã xem giỏ, chọn lại'}).click();
+  await expect(mood.getByRole('button',{name:'Thêm 2 món'})).toBeVisible();
+  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('dop_remote_guest_cart')||'[]'))).toEqual(before);
 });
 
 for (const scenario of ['same-group', 'late-sync', 'second-ack-lost', 'second-dropped', 'switch-personal', 'member-revoked'] as const) {
@@ -230,6 +248,15 @@ test(`DOP Mood group destination: ${scenario}`, async ({page})=>{
     if(scenario==='switch-personal'){
       await expect(mood.getByRole('link',{name:'Kiểm tra giỏ',exact:true})).toHaveAttribute('href',/group-order\/lunch/);
       await expect(mood.locator('.mood-destination')).toHaveText('Giỏ nhóm');
+      await mood.getByRole('button',{name:'Giữ lần thử cũ, chọn cho giỏ khác'}).click();
+      await expect(mood.locator('.mood-destination')).toHaveText('Giỏ cá nhân');
+      await expect(mood.getByRole('button',{name:'Thêm 2 món'})).toBeVisible();
+      await expect.poll(()=>page.evaluate(()=>Object.keys(localStorage).some(key=>key.includes('dop.home-mood.v1:')&&key.includes(':deferred:')))).toBe(true);
+      await page.getByRole('button',{name:'Mua nhóm',exact:true}).click();
+      await expect(mood.getByRole('button',{name:'Thêm 2 món'})).toHaveCount(0);
+      await expect(mood.getByRole('link',{name:'Kiểm tra giỏ',exact:true})).toHaveAttribute('href',/group-order\/lunch/);
+      expect(groupWrites).toHaveLength(1);
+      expect(personalWrites).toBe(0);
     } else {
       await expect(mood.getByRole('link',{name:'Kiểm tra giỏ',exact:true})).toHaveCount(0);
       await expect(mood.getByText(/Không thể mở giỏ ban đầu/)).toBeVisible();
@@ -293,4 +320,126 @@ test('DOP Mood mobile intent icons, budget and swap keep an honest pair total', 
   await expect(mood.getByRole('button', { name: 'Snack + nước', exact: true })).toHaveAttribute('aria-pressed', 'true');
   expect(await mood.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('dop_remote_guest_cart') || '[]'))).toEqual([]);
+});
+
+test('R3-01 Mood failed preflight can retry a fresh read without replaying a mutation',async({page})=>{
+  await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','fixture-preflight'));
+  let fail=false,reads=0,writes=0;
+  await page.route('**/api/**',route=>{
+    const path=new URL(route.request().url()).pathname;
+    if(path==='/api/commerce/cart' && route.request().method()==='GET'){
+      reads++;return fail?route.fulfill({status:503,json:{}}):route.fulfill({json:[]});
+    }
+    if(path.startsWith('/api/commerce/cart')&&route.request().method()!=='GET')writes++;
+    return route.fulfill({json:path==='/api/products'?products:path.endsWith('/profile')?{id:'preflight',name:'QA',email:'qa@example.test'}:[]});
+  });
+  await page.goto('/?ui=v1');
+  const mood=page.locator('.home-mood'),add=mood.getByRole('button',{name:'Thêm 2 món'});
+  await expect(add).toBeEnabled();
+  const initial=reads;fail=true;
+  await add.click();
+  await expect(mood.getByText(/Giá, tồn kho hoặc giỏ hàng đã thay đổi/)).toBeVisible();
+  await expect(mood.getByRole('button',{name:'Thử lại',exact:true})).toBeEnabled();
+  expect(writes).toBe(0);
+  await expect.poll(()=>reads).toBeGreaterThan(initial);
+  expect(await page.evaluate(()=>Object.keys(localStorage).filter(key=>key.startsWith('dop.home-mood.v1:')))).toEqual([]);
+  fail=false;
+  await mood.getByRole('button',{name:'Thử lại',exact:true}).click();
+  await expect(add).toBeEnabled();
+  expect(writes).toBe(0);
+});
+
+test('R3-02 archived Mood review resolved in one tab refreshes the same group in the other tab',async({page,context})=>{
+  const key='dop.home-mood.v1:'+JSON.stringify('customer:review-member')+':deferred:'+JSON.stringify('review-room');
+  const journal={id:'fixture-old-attempt',destination:'review-room',picks:[{productId:'mood-milk',unitId:'single'},{productId:'mood-snack',unitId:''}],confirmed:1,uncertain:true};
+  await context.addInitScript(({key,journal})=>{
+    if(!localStorage.getItem('qa-review-mood-init')){
+      localStorage.setItem('qa-review-mood-init','1');
+      localStorage.setItem('dop_customer_access_token','fixture-review-member');
+      localStorage.setItem('dop_group_shopping_v1',JSON.stringify({code:'review-room',mode:'group',target:'review-room'}));
+      localStorage.setItem(key,JSON.stringify(journal));
+    }
+    const original=window.fetch.bind(window);
+    window.fetch=(input,options)=>{
+      if(!new URL(input instanceof Request?input.url:String(input),location.href).pathname.endsWith('/events'))return original(input,options);
+      return Promise.resolve(new Response(new ReadableStream<Uint8Array>({start(){}}),{headers:{'Content-Type':'text/event-stream'}}));
+    };
+  },{key,journal});
+  let writes=0;const reads=new Map<string,number>();
+  const install=async(tab:typeof page,id:string)=>{
+    await tab.route('**/api/**',route=>{
+      const path=new URL(route.request().url()).pathname;
+      if(route.request().method()!=='GET'&&path.includes('/commerce/'))writes++;
+      if(path.endsWith('/invite/review-room')){
+        reads.set(id,(reads.get(id)??0)+1);
+        return route.fulfill({json:{id:'review-group',inviteCode:'review-room',name:'Review nhóm',status:'OPEN',revision:1,
+          expiresAt:new Date(Date.now()+120000).toISOString(),ownerId:'host',owner:{id:'host',name:'Host'},isOwner:false,isMember:true,
+          members:[{id:'review-member',customerId:'review-member',isMe:true,customer:{id:'review-member',name:'QA'},items:[],readyAt:null}],items:[],total:0,itemCount:0}});
+      }
+      return route.fulfill({json:path==='/api/products'?products:path.endsWith('/profile')?{id:'review-member',name:'QA',email:'qa@example.test'}:[]});
+    });
+    await tab.emulateMedia({reducedMotion:'reduce'});
+  };
+  const other=await context.newPage();
+  try{
+    await install(page,'a');await install(other,'b');
+    await page.goto('/?ui=v1');await other.goto('/?ui=v1');
+    const mood=(tab:typeof page)=>tab.locator('.home-mood');
+    const review=(tab:typeof page)=>mood(tab).getByRole('button',{name:'Đã xem giỏ, chọn lại'});
+    await expect(review(page)).toBeVisible();await expect(review(other)).toBeVisible();
+    const before=reads.get('b')??0;
+    // A storage event belonging to a different owner must not resolve this room.
+    await other.evaluate(()=>window.dispatchEvent(new StorageEvent('storage',{
+      key:'dop.home-mood.v1:'+JSON.stringify('customer:another-owner')+':deferred:'+JSON.stringify('review-room'),newValue:null})));
+    await expect(review(other)).toBeVisible();
+    // A delayed removal event is not proof if the journal is present again.
+    await other.evaluate(async key=>{
+      window.dispatchEvent(new StorageEvent('storage',{key,newValue:null}));
+      await navigator.locks.request('dop.home-mood.v1:'+JSON.stringify('customer:review-member'),()=>{});
+    },key);
+    await expect(review(other)).toBeVisible();
+    expect(await other.evaluate(key=>localStorage.getItem(key),key)).not.toBeNull();
+    // Use the rendered review button's DOM click in this two-tab fixture.
+    // Bringing a background tab to foreground can detach the control while
+    // its group snapshot revalidates; do not accidentally click it twice.
+    await review(page).evaluate(el=>(el as HTMLButtonElement).click());
+    await expect(mood(page).getByRole('button',{name:'Thêm 2 món'})).toBeEnabled();
+    // The StorageEvent can arrive before tab A releases its lock. B queues a
+    // read-only reconciliation and unlocks without another user click or PUT.
+    await expect(mood(other).getByRole('button',{name:'Thêm 2 món'})).toBeEnabled();
+    await expect.poll(()=>reads.get('b')??0).toBeGreaterThan(before);
+    expect(writes).toBe(0);
+    expect(await other.evaluate(key=>localStorage.getItem(key),key)).toBeNull();
+  }finally{await other.close();}
+});
+
+test('H9-04 confirmed canonical default alias merge does not strand the second Mood item',async({page})=>{
+  const milk={...products[0],price:10500,unit:'Hộp 180ml',units:[{...products[0].units![1],isDefault:true}]};
+  const snack=products[1];
+  const row=(p:Product,quantity:number,unitId='')=>({productId:p.id,quantity,unitId,unitMultiplier:1,unitPrice:p.price,availableUnitStock:10,product:{...p,active:true}});
+  let cart=[row(milk,1,'')];const writes:{id:string;quantity:number;unitId:string;expectedQuantity:number}[]=[];
+  await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','fixture-alias'));
+  await page.route('**/api/**',route=>{
+    const path=new URL(route.request().url()).pathname;
+    if(path==='/api/products')return route.fulfill({json:[milk,snack]});
+    if(path==='/api/commerce/cart')return route.fulfill({json:cart});
+    if(path.includes('/commerce/cart/')&&route.request().method()==='PUT'){
+      const id=decodeURIComponent(path.split('/').at(-1)!),body=route.request().postDataJSON();
+      writes.push({id,...body});
+      if(id===milk.id){
+        // The server folds only the extra empty-unit alias into a successful
+        // canonical default-unit PUT (CommerceController.set).
+        const aliases=cart.filter(i=>i.productId===id&&!i.unitId).reduce((sum,i)=>sum+i.quantity,0);
+        cart=cart.filter(i=>i.productId!==id);cart.push(row(milk,body.quantity+aliases,'single'));
+      }else{cart=cart.filter(i=>i.productId!==id);cart.push(row(snack,body.quantity));}
+      return route.fulfill({json:{ok:true}});
+    }
+    return route.fulfill({json:path.endsWith('/profile')?{id:'alias-owner',name:'QA',email:'qa@example.test'}:path.endsWith('/notifications')?{items:[],unreadCount:0}:[]});
+  });
+  await page.goto('/?ui=v1');
+  const mood=page.locator('.home-mood'),button=mood.getByRole('button',{name:'Thêm 2 món'});
+  await expect(button).toBeEnabled();await button.click();
+  await expect(mood.getByText('Đã thêm 2 món vào giỏ.',{exact:true})).toBeVisible();
+  expect(writes).toEqual([{id:milk.id,quantity:1,unitId:'single',expectedQuantity:0},{id:snack.id,quantity:1,unitId:'',expectedQuantity:0}]);
+  expect(cart.map(({productId,quantity,unitId})=>({productId,quantity,unitId}))).toEqual([{productId:milk.id,quantity:2,unitId:'single'},{productId:snack.id,quantity:1,unitId:''}]);
 });

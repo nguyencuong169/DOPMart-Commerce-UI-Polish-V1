@@ -882,11 +882,32 @@ export class CommerceController {
           // that outgrew stock after a sale can still be trimmed. Checkout re-checks stock regardless.
           const saleUnit = resolveSaleUnit(prod, unitId);
           const inCart = previous?.quantity ?? 0;
+          // All sale units draw from one physical SKU. Read the whole predicate
+          // inside this Serializable transaction so concurrent requests inserting
+          // different unit rows cannot each consume the same available stock.
+          const siblings = quantity > inCart
+            ? await db.cartItem.findMany({where:{customerId,productId},select:{unitId:true,quantity:true}})
+            : [];
+          if (saleUnit && quantity > inCart) {
+            const onShelf = Math.max(0, (prod.inventory?.quantity ?? 0) - (prod.inventory?.reservedQuantity ?? 0));
+            let usedBase = 0;
+            for (const row of siblings) {
+              if (row.unitId === unitId) continue;
+              const sibling = resolveSaleUnit(prod,row.unitId);
+              if (!sibling) throw new ConflictException({code:'CART_CHANGED',message:'Quy cách trong giỏ đã thay đổi. Hãy kiểm tra lại giỏ hàng.'});
+              usedBase += row.quantity * sibling.multiplier;
+            }
+            const room = Math.floor(Math.max(0,onShelf-usedBase)/saleUnit.multiplier);
+            if (quantity > room) throw new ConflictException({
+              code:'INSUFFICIENT_STOCK',
+              message:room>0 ? `Chỉ còn ${room} ${saleUnit.name || 'sản phẩm'} khả dụng cho quy cách này.` : 'Không đủ tồn kho cho các quy cách trong giỏ.',
+            });
+          }
           if(expected!==undefined&&saleUnit&&saleUnit.id===resolveSaleUnit(prod)?.id&&saleUnit.id){
-            const aliases=await db.cartItem.findMany({where:{customerId,productId,unitId:{in:['',saleUnit.id]}}});
+            const aliases=quantity>inCart?siblings.filter(row=>!row.unitId||row.unitId===saleUnit.id):
+              await db.cartItem.findMany({where:{customerId,productId,unitId:{in:['',saleUnit.id]}}});
             const merged=quantity+aliases.filter(row=>row.unitId!==unitId).reduce((n,row)=>n+row.quantity,0);
-            const room=Math.floor(Math.max(0,(prod.inventory?.quantity??0)-(prod.inventory?.reservedQuantity??0))/saleUnit.multiplier);
-            if(quantity>inCart&&(merged>99||merged>room))
+            if(quantity>inCart&&merged>99)
               throw new ConflictException({code:'INSUFFICIENT_STOCK',message:'Không đủ tồn kho hoặc vượt giới hạn 99 sản phẩm cùng quy cách.'});
             if(unitId!==saleUnit.id||aliases.some(row=>row.unitId!==unitId)){
               await db.cartItem.deleteMany({where:{customerId,productId,unitId:''}});
@@ -895,15 +916,6 @@ export class CommerceController {
               await publishCustomerCommerce(db,customerId,"cart");
               return row;
             }
-          }
-          if (saleUnit && quantity > inCart) {
-            const onShelf = Math.max(0, (prod.inventory?.quantity ?? 0) - (prod.inventory?.reservedQuantity ?? 0));
-            const room = Math.floor(onShelf / saleUnit.multiplier);
-            if (quantity > room)
-              throw new ConflictException({
-                code: "INSUFFICIENT_STOCK",
-                message: room > 0 ? `Chỉ còn ${room} ${saleUnit.name || "sản phẩm"} trong kho.` : "Sản phẩm đã hết hàng.",
-              });
           }
         }
         const row=await db.cartItem.upsert({

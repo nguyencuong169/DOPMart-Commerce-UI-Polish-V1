@@ -163,17 +163,40 @@ export function matchesHomeMarketOffer(shown: HomeMarketPreview, current: Produc
     typeof available === 'number' && Number.isFinite(available) && available >= b.multiplier;
 }
 
+// Validate the public preview contract before replacing an authenticated snapshot.
+// Expired/ended rows are well-formed; visibility is a separate time-dependent rule.
+export function validHomeBoardPreview(post: unknown): post is HomeBoardPreview {
+  if (!post || typeof post!=='object') return false;
+  const p=post as Record<string,unknown>;
+  return typeof p.id==='string' && /^[a-zA-Z0-9_-]{1,100}$/.test(p.id) &&
+    typeof p.title==='string' && !!p.title.trim() && typeof p.author==='string' &&
+    CLASSIFIED_TYPES.some(type=>type===p.type) &&
+    typeof p.created==='number' && Number.isFinite(p.created) &&
+    typeof p.until==='number' && Number.isFinite(p.until) &&
+    typeof p.ended==='boolean' && typeof p.expired==='boolean' &&
+    typeof p.likeCount==='number' && Number.isSafeInteger(p.likeCount) && p.likeCount>=0 &&
+    typeof p.commentCount==='number' && Number.isSafeInteger(p.commentCount) && p.commentCount>=0;
+}
+export function validHomeBoardSnapshot(entries: unknown): entries is HomeBoardPreview[] {
+  return Array.isArray(entries) && entries.every(validHomeBoardPreview) &&
+    new Set(entries.map(post=>post.id)).size===entries.length;
+}
+export function nextHomeBoardExpiry(entries: readonly HomeBoardPreview[], now: number): number | undefined {
+  let earliest=Infinity;
+  for(const post of entries) {
+    if(validHomeBoardPreview(post) && !post.ended && !post.expired && post.until>now)
+      earliest=Math.min(earliest,post.until);
+  }
+  return Number.isFinite(earliest) ? earliest : undefined;
+}
+
 /** Only visible, currently active entries from the authenticated board, never
  * the separate 'mine' feed (which also contains ended and expired posts). */
 export function selectHomeBoardPreviews(entries: readonly HomeBoardPreview[], filter: HomeBoardFilter, now = Date.now()): HomeBoardPreview[] {
   const seen = new Set<string>();
   let rows = entries.filter(post => {
-    if (!post || !/^[a-zA-Z0-9_-]{1,100}$/.test(post.id ?? '') || seen.has(post.id) ||
-        typeof post.title !== 'string' || !post.title.trim() || typeof post.author !== 'string' ||
-        !Number.isFinite(post.created) || post.created > now || !Number.isFinite(post.until) || post.until <= now ||
-        post.ended || post.expired || !CLASSIFIED_TYPES.some(type => type === post.type) ||
-        !Number.isSafeInteger(post.likeCount) || post.likeCount < 0 ||
-        !Number.isSafeInteger(post.commentCount) || post.commentCount < 0) return false;
+    if (!validHomeBoardPreview(post) || seen.has(post.id) || post.created>now || post.until<=now ||
+        post.ended || post.expired) return false;
     seen.add(post.id);
     return true;
   });

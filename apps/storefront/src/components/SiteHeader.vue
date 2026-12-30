@@ -6,7 +6,7 @@ import { Search, Menu, Heart, UserRound, ShoppingCart, UsersRound, X, Clock3, Ar
 import { cartCount, wishlistCount } from '../stores/commerce';
 import { activeGroup, groupCount, groupMenuVisible, setShoppingMode } from '../stores/groupShopping';
 import { drawerOpen } from '../stores/mobileUi';
-import { products, categories, loading as catalogLoading, error as catalogError, hasCatalogSnapshot } from '../stores/catalog';
+import { products, categories, loading as catalogLoading, error as catalogError, hasCatalogSnapshot, homeComboPurchaseReason } from '../stores/catalog';
 import { clearCatalogSearch } from '../utils/catalogNavigation';
 import { stageSellerClosedLabel, stageSellerSearchText } from '../utils/stageSellerDiscovery';
 import { matchesCatalogSource } from '../utils/v1SellerDisplay';
@@ -16,7 +16,7 @@ import { rankProducts } from '../utils/smartSearch';
 import { discovery, recordSearch, clearSearchHistory } from '../stores/discovery';
 import { formatMoney } from '../utils/formatMoney';
 import { browseSaleUnit, homeUnitDisplay } from '../utils/homeSaleUnit';
-import { purchasePlan } from '../utils/productPurchase';
+import { belongsToProduct, canonicalCartUnit, purchasePlan } from '../utils/productPurchase';
 import { useBrowseBasket } from '../composables/useBrowseBasket';
 import { stockLimit } from '../utils/guestCart';
 import { resolveCategoryImageUrl } from '../utils/productArtwork';
@@ -45,7 +45,7 @@ const searchForm=ref<HTMLFormElement|null>(null), searchInput=ref<HTMLInputEleme
 const v1 = __STOREFRONT_DESIGN__ === 'v1';
 const v2 = __STOREFRONT_DESIGN__ !== 'v1';
 const v3 = __STOREFRONT_DESIGN__ === 'v3';
-const {lines:browseLines,blocked:browseBlocked,forGroup:browseForGroup,target:browseTarget,add:browseAdd,step:browseStep}=useBrowseBasket();
+const {lines:browseLines,blocked:browseBlocked,blockedReason:browseBlockedReason,forGroup:browseForGroup,target:browseTarget,add:browseAdd,step:browseStep}=useBrowseBasket();
 const isSticky = ref(false);
 const v1FallbackHotTerms = ['Combo', 'Snack', 'Đồ uống'];
 const v1PreferredShelfIds = ['snacks', 'drinks', 'instant', 'sweets', 'combo'];
@@ -84,8 +84,12 @@ const v1QuickShelves = computed(() => {
   }));
 });
 const quickAddingId = ref<string | null>(null);
+function homeSearchPurchaseReason(productId:string) {
+  return v1 && route.path==='/' ? catalogError.value ? 'Chưa cập nhật được sản phẩm' :
+    catalogLoading.value ? 'Đang cập nhật sản phẩm' : homeComboPurchaseReason(products.find(p=>p.id===productId)) : '';
+}
 async function quickAddFromSearch(productId: string, unitId?:string, delta=1, event?:MouseEvent) {
-  if (quickAddingId.value || browseBlocked.value) return;
+  if (quickAddingId.value || browseBlocked.value || (delta>0 && homeSearchPurchaseReason(productId))) return;
   const target=browseTarget.value;
   const row=(event?.currentTarget as HTMLElement|null)?.closest(".v1-search-result-row");
   const keepRowFocus=event?.detail===0 || row?.contains(document.activeElement);
@@ -93,7 +97,8 @@ async function quickAddFromSearch(productId: string, unitId?:string, delta=1, ev
   try {
     if(delta>0) await browseAdd(productId,delta,unitId,target);
     else {
-      const line=browseLines.value.find(row=>(row.productId||row.id)===productId && (row.unitId||'')===(unitId||''));
+      const product=products.find(p=>p.id===productId);
+      const line=product && browseLines.value.find(row=>belongsToProduct(row,product) && canonicalCartUnit(row,product)===(unitId||''));
       if(line && target===browseTarget.value)await browseStep(line,delta);
     }
   } finally {
@@ -251,16 +256,19 @@ const quickResults = computed(() => (query.value.trim() ? suggestions.value.map(
   const unit = browseSaleUnit(product);
   const closed = stageSellerClosedLabel(product);
   const soldOut=stockLimit(product, unit?.multiplier) === 0;
-  const atLimit=!purchasePlan(product,browseLines.value,1,unit).canAdd;
-  const quantity=browseLines.value.find(row=>(row.productId||row.id)===product.id && (row.unitId||'')===(unit?.id||''))?.qty??0;
+  const plan=purchasePlan(product,browseLines.value,1,unit);
+  const atLimit=!plan.canAdd;
+  const purchaseReason=homeSearchPurchaseReason(product.id);
+  const quantity=plan.inCart;
   return {
     product: unit ? homeUnitDisplay(product, unit) : product,
     unitId: unit?.id, quantity,
     soldOut, closed,
-    canAdd: !closed && !soldOut && !atLimit && !browseBlocked.value,
-    reason: closed || (soldOut?'Hết hàng':atLimit?'Đã đạt số lượng tối đa':browseBlocked.value?'Kiểm tra trạng thái nhóm':''),
+    canAdd: !closed && !soldOut && !atLimit && !browseBlocked.value && !purchaseReason,
+    reason: purchaseReason || closed || (soldOut?'Hết hàng':atLimit?'Đã đạt số lượng tối đa':browseBlocked.value?(v1 && route.path==='/' ? browseBlockedReason.value : 'Kiểm tra trạng thái nhóm') : ''),
   };
 }));
+const homeStockUnconfirmed = computed(()=>v1 && route.path==='/' && (!!catalogError.value || catalogLoading.value));
 const showSuggestions = computed(() => focused.value);
 async function search(value=query.value){
   const term=value.trim();
@@ -378,7 +386,8 @@ async function navigateSuggestions(event:KeyboardEvent){
                       <span v-if="product.unit" class="v1-search-unit">{{ product.unit }}</span>
                       <span class="v1-search-meta">
                         <b class="v1-search-price">{{ formatMoney(product.price) }}</b>
-                        <span v-if="closed" class="v1-search-badge is-out">{{ closed }}</span>
+                        <span v-if="homeStockUnconfirmed" class="v1-search-badge is-out">{{ catalogError ? 'Chưa xác nhận' : 'Đang cập nhật' }}</span>
+                        <span v-else-if="closed" class="v1-search-badge is-out">{{ closed }}</span>
                         <span v-else-if="soldOut" class="v1-search-badge is-out">Hết hàng</span>
                         <span v-else-if="product.oldPrice != null && product.oldPrice > product.price" class="v1-search-badge is-save">Tiết kiệm</span>
                         <span v-else class="v1-search-badge is-in">Còn hàng</span>

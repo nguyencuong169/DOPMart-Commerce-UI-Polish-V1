@@ -5,6 +5,7 @@ export interface ComboDefinition {
   name: string;
   comboPrice: number;
   isActive?: boolean;
+  status?: string;
   items?: { productId: string; qty: number }[];
   // API-resolved current product artwork; imagePath is the only supported image source.
   itemsResolved?: { productId: string; imagePath?: string | null; name?: string }[];

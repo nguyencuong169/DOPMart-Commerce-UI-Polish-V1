@@ -1,14 +1,31 @@
 import type { CartItem, Product } from '../types';
+import { smallestHomeUnit } from './homeSaleUnit';
+import { purchasePlan } from './productPurchase';
 
 const pairings:Record<string,string[]>={
   drinks:['snacks','noodles','candy','dry'],snacks:['drinks','candy','dry'],noodles:['drinks','snacks','dry'],
   candy:['drinks','snacks'],dry:['drinks','snacks','noodles'],combo:['drinks','candy','snacks']
 };
+// Product ids (including "combo:...") are opaque. Never split an id at ":".
+// A legacy line without productId can only be matched by its known sale-unit key.
+function productIdentity(item: CartItem, products: ReadonlyMap<string, Product>): string {
+  if (item.productId) return item.productId;
+  if (item.product?.id) return item.product.id;
+  if (products.has(item.id)) return item.id;
+  for (const p of products.values()) {
+    if (p.units?.some(unit => item.id === p.id + ':' + unit.id)) return p.id;
+  }
+  return item.id;
+}
+
 export function availableQuantity(product:Product,cart:readonly CartItem[]){
-  const stock = product.inventory !== undefined
-    ? (product.inventory?.availableQuantity ?? product.inventory?.quantity ?? 0)
-    : 99;
-  return Math.max(0,Math.min(99,stock)-(cart.find(item=>item.id===product.id)?.qty??0));
+  const smallest = smallestHomeUnit(product);
+  if (product.units?.length && !smallest && product.category !== 'combo') return 0;
+  // Recommendations with legacy snapshots still use the historical 99-unit
+  // display fallback, but known inventory and all cart-unit accounting share
+  // the exact planner that guards actual mutations.
+  const current = product.inventory === undefined ? {...product,inventory:{quantity:99}} : product;
+  return purchasePlan(current,cart,99,smallest).maxAdd;
 }
 export function resolveRecent(products:readonly Product[],ids:readonly string[],excludeId='',limit=5){
   const lookup=new Map(products.map(p=>[p.id,p]));
@@ -20,8 +37,10 @@ export function recommendations(products:readonly Product[],context:{viewed?:rea
   const preferences=new Map<string,number>();
   function add(id:string,weight:number){const p=byId.get(id);if(p)preferences.set(p.category,(preferences.get(p.category)??0)+weight);}
   viewed.slice(0,8).forEach((id,index)=>add(id,Math.max(1,5-index)));
-  wishlist.forEach(id=>add(id,5));cart.forEach(item=>add(item.id,7));
-  const excluded=new Set([...(context.exclude??[]),...anchor.map(p=>p.id),...cart.map(i=>i.id)]);
+  wishlist.forEach(id=>add(id,5));
+  const cartIds = [...new Set(cart.map(item=>productIdentity(item,byId)))];
+  cartIds.forEach(id=>add(id,7));
+  const excluded=new Set([...(context.exclude??[]),...anchor.map(p=>p.id),...cartIds]);
   if(context.mode==='personal')for(const id of wishlist)excluded.add(id);
   if(context.mode==='personal')for(const id of viewed)excluded.add(id);
   const candidates=products.filter(p=>{

@@ -54,9 +54,13 @@ const v1GiftTokens = new Map([
   ['--v1-gift-gold-ink','#442b10'],
   ['--v1-gift-amethyst-deep','#28234a'], ['--v1-gift-amethyst-light','#63518f'],
 ]);
+// Existing V1 campaign shades moved verbatim from HeroBanner's local palette.
+const v1HeroTokens = new Map([
+  ['--v1-hero-brand-light','#ff922e'], ['--v1-hero-brand-accent','#ffdc49'], ['--v1-hero-brand-muted','#fff5e8'],
+]);
 function removeApprovedStageDeclarations(path, source){
-  if(path===root+'assets/styles/tokens/design-tokens.css')return source.replace(/^([ \t]*)(--v1-gift-[\w-]+):\s*(#[\da-f]{6});[ \t]*$/gim,
-    (line,indent,name,value)=>v1GiftTokens.get(name)===value.toLowerCase()?indent+name+': var(--approved-v1-gift-color);':line);
+  if(path===root+'assets/styles/tokens/design-tokens.css')return source.replace(/^([ \t]*)(--v1-(?:gift|hero)-[\w-]+):\s*(#[\da-f]{6});[ \t]*$/gim,
+    (line,indent,name,value)=>(v1GiftTokens.get(name)??v1HeroTokens.get(name))===value.toLowerCase()?indent+name+': var(--approved-v1-gift-color);':line);
   if(path!==v2Root+'tokens/stage-v2.css'&&path!==v3Root+'tokens/stage-v2.css')return source;
   return source.replace(/^([ \t]*)(--v2-stage-[\w-]+):\s*(#[\da-f]{6});[ \t]*$/gim,
     (line,indent,name,value)=>(stageTokens.get(name) ?? packStageTokens.get(name))===value.toLowerCase()?indent+name+': var(--approved-stage-color);':line);
@@ -93,7 +97,9 @@ function main(){
   assert.deepEqual(additions('a{color:#abc}','a{color:#abc}b{color:#abc}'),['#abc']);
   assert.deepEqual(additions('','#abc:hover{color:currentColor} a{fill:url(#abc)}'),[]);
   assert.deepEqual(additions('','a{color:rgb(\n1,2,3)}'),['rgb(1,2,3)']);
-  console.log('Color guard self-tests passed (6).');return;
+  assert.deepEqual(colors(removeApprovedStageDeclarations(root+'assets/styles/tokens/design-tokens.css','--v1-hero-brand-light:#ff922e;')),[]);
+  assert.deepEqual(colors(removeApprovedStageDeclarations(root+'assets/styles/tokens/design-tokens.css','--v1-hero-brand-light:#ff922f;')),['#ff922f']);
+  console.log('Color guard self-tests passed (8).');return;
  }
  const [base,head='HEAD']=process.argv.slice(2);if(!base)throw new Error('Usage: lint:colors -- <base> <head>');
  const paths=git('diff','--no-renames','--name-only','--diff-filter=AM','-z',base,head,'--',root).split('\0').filter(p=>/\.(css|scss|vue|ts|tsx|js|jsx|html|svg)$/.test(p));

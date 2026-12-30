@@ -1,5 +1,22 @@
 import type { CartItem, Product, ProductUnit } from '../types';
-import { stockLimit } from './guestCart';
+// Product identifiers (including combo:...) are opaque. Explicit IDs win;
+// legacy keys without productId can only match the SKU or one of its known units.
+export function belongsToProduct(line: CartItem, product: Product): boolean {
+  const explicit = line.productId || line.product?.id;
+  return explicit ? explicit === product.id : line.id === product.id ||
+    (!!line.unitId && line.id === product.id + ':' + line.unitId) ||
+    !!product.units?.some(unit => line.id === product.id + ':' + unit.id);
+}
+export function canonicalCartUnit(line: CartItem, product: Product): string {
+  if (line.unitId) return line.unitId;
+  if (line.id !== product.id && line.id.startsWith(product.id + ':')) return line.id.slice(product.id.length + 1);
+  return product.units?.find(unit => unit.isDefault)?.id ?? product.units?.[0]?.id ?? '';
+}
+export function cartUnitQuantity(product: Product, cart: readonly CartItem[], unitId: string): number {
+  return cart.filter(line => belongsToProduct(line, product) && canonicalCartUnit(line, product) === unitId)
+    .reduce((sum, line) => sum + line.qty, 0);
+}
+
 
 export function purchasePlan(
   product: Product | null | undefined,
@@ -21,33 +38,30 @@ export function purchasePlan(
     };
   }
 
-  const multiplier = selectedUnit?.multiplier || 1;
-  const price = selectedUnit?.price ?? product.price;
-
-  // Available base stock from inventory
+  const unit = selectedUnit
+    ? product.units?.find(row => row.id === selectedUnit.id) ?? (product.units === undefined ? selectedUnit : undefined)
+    : product.units?.find(row => row.isDefault) ?? product.units?.[0];
+  const multiplier = unit?.multiplier ?? 1;
+  const price = unit?.price ?? product.price;
+  const unitId = unit?.id ?? '';
   const baseAvailable = Math.max(0, Math.floor(product.inventory?.availableQuantity ?? product.inventory?.quantity ?? 0));
-
-  // Base stock already consumed by other units of this product in cart
-  const otherLinesBaseUsage = cart.reduce((sum, item) => {
-    const prodId = item.productId || item.id.split(':')[0];
-    if (prodId === product.id) {
-      const itemUnitId = item.unitId || '';
-      const currentUnitId = selectedUnit?.id || '';
-      if (itemUnitId !== currentUnitId) {
-        const itemMult = item.unitMultiplier || (item.unitId ? product.units?.find(u => u.id === item.unitId)?.multiplier : 1) || 1;
-        return sum + item.qty * itemMult;
-      }
+  const ownLines = cart.filter(line => belongsToProduct(line, product));
+  let uncertain = !!selectedUnit && !unit || !Number.isSafeInteger(multiplier) || multiplier < 1;
+  let otherLinesBaseUsage = 0;
+  let inCart = 0;
+  for (const line of ownLines) {
+    const id = canonicalCartUnit(line, product);
+    const current = product.units?.find(row => row.id === id);
+    const mult = current?.multiplier ?? (id === '' && !product.units?.length ? 1 : undefined);
+    if (!mult || !Number.isSafeInteger(mult) || mult < 1 || !Number.isSafeInteger(line.qty) || line.qty < 0) {
+      uncertain = true;
+      continue;
     }
-    return sum;
-  }, 0);
-
-  // Remaining base units available for this unit
+    if (id === unitId) inCart += line.qty;
+    else otherLinesBaseUsage += line.qty * mult;
+  }
   const remainingBaseForThisUnit = Math.max(0, baseAvailable - otherLinesBaseUsage);
-  const unitLimit = Math.max(0, Math.min(99, Math.floor(remainingBaseForThisUnit / multiplier)));
-
-  // Current quantity of THIS unit in cart
-  const lineKey = selectedUnit ? `${product.id}:${selectedUnit.id}` : product.id;
-  const inCart = cart.find(item => item.id === lineKey || (item.productId === product.id && item.unitId === (selectedUnit?.id || '')))?.qty ?? 0;
+  const unitLimit = uncertain ? 0 : Math.max(0, Math.min(99, Math.floor(remainingBaseForThisUnit / multiplier)));
 
   const maxAdd = Math.max(0, unitLimit - inCart);
   const addQuantity = Math.min(maxAdd, Math.max(1, Math.floor(requested) || 1));
@@ -60,7 +74,7 @@ export function purchasePlan(
     addQuantity,
     checkoutQuantity,
     canAdd: addQuantity > 0,
-    canBuy: checkoutQuantity > 0 && checkoutQuantity <= unitLimit,
+    canBuy: !uncertain && checkoutQuantity > 0 && checkoutQuantity <= unitLimit,
     addSubtotal: price * addQuantity,
     checkoutSubtotal: price * checkoutQuantity,
   };

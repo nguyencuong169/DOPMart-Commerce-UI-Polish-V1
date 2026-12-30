@@ -68,6 +68,7 @@ export async function createGroupWithRecovery<T>(draft: GroupDraft, context: {
   createKey: () => string;
   submit: (pending: PendingGroupCreate) => Promise<T>;
   storage?: IntentStorage;
+  validateResponse?: (value: unknown) => boolean;
 }): Promise<T> {
   if (!context.owner || !context.current()) throw Error('Customer identity unavailable');
   const pending = beginGroupCreate(context.owner, draft, context.createKey, context.storage);
@@ -82,6 +83,7 @@ export async function createGroupWithRecovery<T>(draft: GroupDraft, context: {
     throw error;
   }
   if (!context.current()) throw Error('Customer session changed');
+  if (context.validateResponse && !context.validateResponse(group)) throw Error('Group creation response unconfirmed');
   // An unconfirmed operation must remain recoverable. No cart writes here:
   // copying eligible lines once is part of the API's idempotent transaction.
   finishGroupCreate(context.owner, pending.key, context.storage);

@@ -87,7 +87,7 @@ if [[ "${DOP_PASSKEY_QA:-}" == 1 ]]; then
 fi
 
 for suite in admin-order-worklist stock-receipt-pricing pack stock-receipt-cost-adjustment:{0,50} \
-  staff-access prepaid-issuance prepaid-checkout combo-prepaid seller-checkout voucher-lifecycle partner-voucher-wallet group-member-tracking group-cart-create group-cancel rate-limit product-image-lifecycle; do
+  staff-access prepaid-issuance prepaid-checkout combo-prepaid seller-checkout voucher-lifecycle partner-voucher-wallet group-member-tracking group-cart-create home-cart-stock group-cancel rate-limit product-image-lifecycle; do
   echo "Running $suite"
   node dist/prisma/db-setup.js
   report=../../TEST_LOGIN_ACCOUNTS.generated.md

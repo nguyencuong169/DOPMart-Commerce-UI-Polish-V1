@@ -273,3 +273,29 @@ test('keyboard focus on carousel controls pauses until explicitly resumed', { ta
   await page.clock.fastForward(6600);
   await expect(hero.locator('.campaign-counter')).toHaveText('2/3');
 });
+
+test('V1 hero recovers from a failed mobile candidate without substituting a product', async ({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.route('**/assets/premium-snack-mobile-*.webp', route=>route.abort());
+  await page.goto('/?ui=v1');
+  const hero=page.locator('#hero-section');
+  const art=hero.locator('.campaign-pack');
+  await expect(art).toHaveAttribute('data-artwork-retry','true');
+  await expect.poll(()=>art.evaluate((el:HTMLImageElement)=>el.complete&&el.naturalWidth>0)).toBe(true);
+  await expect(art).toBeVisible();
+  await expect(hero.locator('.campaign-cta')).toBeVisible();
+});
+test('V1 hero keeps layout and CTA usable if both real assets fail', async ({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await page.route('**/assets/premium-snack*.webp', route=>route.abort());
+  await page.goto('/?ui=v1');
+  const hero=page.locator('#hero-section');
+  const art=hero.locator('.campaign-pack');
+  await expect(art).toHaveAttribute('data-artwork-failed','true');
+  await expect(art).toBeHidden();
+  await expect(hero.locator('.campaign-cta')).toBeVisible();
+  await selectSlide(hero,1);
+  await expect.poll(()=>hero.locator('.campaign-pack').evaluate((el:HTMLImageElement)=>el.complete&&el.naturalWidth>0)).toBe(true);
+});

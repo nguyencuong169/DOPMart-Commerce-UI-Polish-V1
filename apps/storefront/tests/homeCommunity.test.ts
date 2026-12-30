@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PartnerStorePublic, Product, ProductUnit } from '../src/types';
-import { selectHomeCommunityOffers, selectHomeMarketPreviews, selectHomeBoardPreviews, selectHomeMarketRows, homeMarketRowTones, freshHomeMarketOffer, matchesHomeMarketOffer, type HomeBoardPreview } from '../src/utils/homeCommunity';
+import { selectHomeCommunityOffers, selectHomeMarketPreviews, selectHomeBoardPreviews, selectHomeMarketRows, homeMarketRowTones, freshHomeMarketOffer, matchesHomeMarketOffer, validHomeBoardSnapshot, nextHomeBoardExpiry, type HomeBoardPreview } from '../src/utils/homeCommunity';
 
 function product(id: string, partnerStoreId: string, availableQuantity = 5): Product {
   const unit = (unitId: string, multiplier: number, price: number): ProductUnit => ({
@@ -146,5 +146,28 @@ describe('V1 market stalls and purchase guard', () => {
     expect(freshHomeMarketOffer([store('one',[p],{isOpenNow:false})],shown)).toBeUndefined();
     expect(matchesHomeMarketOffer(shown,{...p,partnerStoreId:'two'})).toBe(false);
     expect(matchesHomeMarketOffer(shown,{...p,inventory:{quantity:5,availableQuantity:0}})).toBe(false);
+  });
+});
+
+describe('HOME-01 board snapshot validation and expiry',()=>{
+  const now=Date.parse('2026-12-30T00:00:00Z');
+  const valid:HomeBoardPreview={id:'post',title:'Tin QA',type:'Cần bán',author:'QA',created:now-1000,until:now+1000,ended:false,expired:false,likeCount:1,commentCount:2};
+  it('accepts empty and well-formed ended, expired and current posts without confusing shape with eligibility',()=>{
+    expect(validHomeBoardSnapshot([])).toBe(true);
+    expect(validHomeBoardSnapshot([valid,{...valid,id:'expired',until:now,expired:true}])).toBe(true);
+    expect(selectHomeBoardPreviews([valid,{...valid,id:'expired',until:now,expired:true}],'new',now).map(p=>p.id)).toEqual(['post']);
+  });
+  it.each([null,{...valid,id:123},{...valid,author:42},{...valid,likeCount:'1'},{...valid,ended:'false'},{...valid,created:'2026-12-29'}])('rejects malformed post %j',row=>{
+    expect(validHomeBoardSnapshot([row])).toBe(false);
+  });
+  it('rejects duplicate IDs and never throws in numeric-ID tie sorting',()=>{
+    expect(validHomeBoardSnapshot([valid,valid])).toBe(false);
+    expect(selectHomeBoardPreviews([{...valid,id:123},{...valid,id:456}] as unknown as HomeBoardPreview[],'new',now)).toEqual([]);
+  });
+  it('schedules only nearest active expiry and advances to the next',()=>{
+    const rows=[valid,{...valid,id:'later',until:now+3000},{...valid,id:'ended',ended:true,until:now+200}];
+    expect(nextHomeBoardExpiry(rows,now)).toBe(now+1000);
+    expect(nextHomeBoardExpiry(rows,now+1000)).toBe(now+3000);
+    expect(nextHomeBoardExpiry(rows,now+3000)).toBeUndefined();
   });
 });

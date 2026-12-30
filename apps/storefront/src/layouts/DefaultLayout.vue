@@ -30,7 +30,9 @@ watch(()=>[route.path,route.query.tab,route.query.category,route.query.id],()=>{
   if(!routeAnnounceReady){routeAnnounceReady=true;return;}
   routeAnnouncement.value=resolveRouteTitle(route);
 });
-const showBrowseGroup=computed(()=>route.name==='catalog'||route.name==='pdp');
+// Once a shopper chooses personal mode on V1 Home, keep the existing
+// active-room switch reachable without leaving Home. No extra dock slot.
+const showBrowseGroup=computed(()=>route.name==='catalog'||route.name==='pdp'||(stageDesign==='v1'&&route.name==='storefront'));
 const showGroupMode = computed(() => shoppingForGroup.value && isGroupShoppingPage(route.name, route.query.tab ?? auth.tab));
 function resumeBrowseGroup(){if(document.visibilityState==='visible')void restoreGroup();}
 const isHome=computed(()=>route.name==='storefront');

@@ -23,7 +23,7 @@ const categories = ['Đồ uống', 'Snack', 'Mì & Ăn liền', 'Bánh kẹo', 
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/products', route => route.fulfill({ json: products }));
   await page.route('**/api/categories', route => route.fulfill({ json: categories }));
-  await page.route('**/api/combos', route => route.fulfill({ json: [] }));
+  await page.route('**/api/combos', route => route.fulfill({ json: [{id:'x',name:'Combo X',comboPrice:15000,isActive:true,items:products.at(-1)!.comboItems}] }));
   await page.route('**/api/promotions', route => route.fulfill({ json: [] }));
   await page.route('**/api/partner-stores', route => route.fulfill({ json: [] }));
   await page.emulateMedia({ reducedMotion: 'reduce' });

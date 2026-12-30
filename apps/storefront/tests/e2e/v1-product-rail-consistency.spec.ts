@@ -21,7 +21,7 @@ async function setup(page:Page, viewed=rows.slice(18,24), auditedArt=false) {
   if(auditedArt)await page.route('**/'+path+'*',route=>route.fulfill({path:fileURLToPath(new URL('../../../api/'+path,import.meta.url))}));
   await page.addInitScript((ids)=>{
     localStorage.setItem('dop_customer_access_token','rail-fixture');
-    sessionStorage.setItem('dop_v28_discovery',JSON.stringify({viewed:ids,queries:[]}));
+    sessionStorage.setItem('dop_v28_discovery',JSON.stringify({viewed:ids,queries:[],owner:'customer:rail-customer'}));
     const original=window.fetch.bind(window);
     window.fetch=(input,init)=>{
       if(!new URL(input instanceof Request?input.url:String(input),location.href).pathname.endsWith('/events')) return original(input,init);

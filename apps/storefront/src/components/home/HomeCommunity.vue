@@ -10,30 +10,32 @@ import { connected, checkoutOwner, request, sessionReady, sessionRevision } from
 import type { ClassifiedSnapshot } from '../../services/classifieds';
 import { classifiedAgo, classifiedShortName } from '../../utils/classifiedTime';
 import { filtersToQuery } from '../../utils/classifiedFilters';
-import { selectHomeMarketRows, homeMarketRowTones, freshHomeMarketOffer, matchesHomeMarketOffer, selectHomeBoardPreviews, type HomeMarketPreview, type HomeMarketFilter, type HomeBoardFilter, type HomeBoardPreview } from '../../utils/homeCommunity';
+import { selectHomeMarketRows, homeMarketRowTones, freshHomeMarketOffer, matchesHomeMarketOffer, selectHomeBoardPreviews, validHomeBoardSnapshot, nextHomeBoardExpiry, type HomeMarketPreview, type HomeMarketFilter, type HomeBoardFilter, type HomeBoardPreview } from '../../utils/homeCommunity';
 import ProductCard from '../ProductCard.vue';
 import { useBrowseBasket } from '../../composables/useBrowseBasket';
 import { actions, personalCartSession } from '../../runtime/storefront';
-import { purchasePlan } from '../../utils/productPurchase';
+import { belongsToProduct, canonicalCartUnit, purchasePlan } from '../../utils/productPurchase';
 import { readStageMarketShop } from '../../utils/stageSellerDiscovery';
 import type { PartnerStorePublic } from '../../types';
 
 const props = defineProps<{ section: 'market' | 'classifieds' }>();
 const emit = defineEmits<{ 'shown-products': [ids: readonly string[]] }>();
 const root = ref<HTMLElement | null>(null);
+const v1 = __STOREFRONT_DESIGN__ === 'v1';
 const isMarket = computed(() => props.section === 'market');
 const marketFilters = [
   {value:'new', label:'Mới nhất'}, {value:'deals', label:'Ưu đãi'}, {value:'budget', label:'≤ 20.000đ'},
 ] as const;
 const marketFilter = ref<HomeMarketFilter>('new');
 const hasRequested = ref(false);
-const marketReady = computed(() => hasRequested.value && hasPartnerStoresSnapshot.value && !partnerStoresError.value);
+const marketAvailabilityUnconfirmed = computed(()=>v1 && (partnerStoresLoading.value || !!partnerStoresError.value));
+const marketReady = computed(() => hasRequested.value && hasPartnerStoresSnapshot.value && (v1 || !partnerStoresError.value));
 const marketRows = computed(() => selectHomeMarketRows(marketReady.value ? partnerStores : [], marketFilter.value));
 const marketRowTones = computed(() => homeMarketRowTones(marketRows.value));
 watch(marketRows, rows => {
   if (isMarket.value) emit('shown-products', rows.flatMap(row => row.offers.map(offer => offer.productId)));
 }, {immediate: true});
-const { lines: basketLines, blocked: groupBlocked, add, step, target } = useBrowseBasket();
+const { lines: basketLines, blocked: groupBlocked, blockedReason: basketBlockedReason, add, step, target } = useBrowseBasket();
 const addingSku = ref<string | null>(null);
 const marketFeedback = ref('');
 // A visible cue complements the existing native horizontal rail. It also
@@ -63,7 +65,7 @@ function marketPlan(offer: HomeMarketPreview) {
 function marketUnavailable(offer: HomeMarketPreview) {
   if (partnerStoresError.value || partnerStoresLoading.value) return 'Chưa xác nhận';
   if (!marketUnit(offer)?.id) return 'Chưa có quy cách';
-  if (groupBlocked.value) return 'Giỏ nhóm đã khóa';
+  if (groupBlocked.value) return basketBlockedReason.value || 'Giỏ nhóm đã khóa';
   if (!marketPlan(offer).canAdd) return 'Đã đủ';
   return '';
 }
@@ -74,7 +76,7 @@ function marketRoute(store: PartnerStorePublic | null) {
 async function decrementMarket(offer: HomeMarketPreview) {
   if (addingSku.value || groupBlocked.value) return;
   const line = basketLines.value.find(item => item.qty > 0 &&
-    (item.id === offer.productId + ':' + offer.unitId || (item.productId === offer.productId && item.unitId === offer.unitId)));
+    belongsToProduct(item,offer.product) && canonicalCartUnit(item,offer.product) === offer.unitId);
   if (!line) return;
   addingSku.value = offer.productId;
   try { await step(line, -1); }
@@ -117,7 +119,7 @@ const boardBusy = ref(false);
 const boardFailed = ref(false);
 const boardLoaded = ref(false);
 const now = ref(Date.now());
-const boardPosts = computed(() => !connected.value || !sessionReady.value || boardFailed.value
+const boardPosts = computed(() => !connected.value || !sessionReady.value || (!v1 && boardFailed.value)
   ? [] : selectHomeBoardPreviews(boardEntries.value, boardFilter.value, now.value));
 const boardTopics = [
   {name: 'Cần bán', icon: Tag, note:'Món đồ còn dùng tốt'},
@@ -137,8 +139,24 @@ let nearViewport = false;
 let alive = true;
 let boardRequest: AbortController | undefined;
 let boardRevision = 0;
+let boardExpiryTimer: ReturnType<typeof setTimeout> | undefined;
+function scheduleBoardExpiry() {
+  clearTimeout(boardExpiryTimer);
+  boardExpiryTimer=undefined;
+  if (!v1 || !alive || isMarket.value || !connected.value || !sessionReady.value) return;
+  const current=Date.now();
+  const expiry=nextHomeBoardExpiry(boardEntries.value,current);
+  if (expiry===undefined) return;
+  boardExpiryTimer=setTimeout(()=>{
+    // Expiry is a local visibility boundary, even during an API outage or in a hidden tab.
+    now.value=Date.now();
+    scheduleBoardExpiry();
+    if(nearViewport && !document.hidden) void refreshBoard();
+  },Math.min(2_147_483_647,Math.max(0,expiry-current)));
+}
 function resetBoard() {
   ++boardRevision;
+  clearTimeout(boardExpiryTimer);boardExpiryTimer=undefined;
   boardRequest?.abort();
   boardRequest = undefined;
   boardEntries.value = [];
@@ -162,7 +180,7 @@ async function refreshBoard() {
     // contact details, body text or signed image links.
     const snapshot = await request<ClassifiedSnapshot>('/commerce/classifieds', 'GET', undefined, controller.signal);
     if (!current()) return;
-    if (!Array.isArray(snapshot?.entries)) throw Error('Invalid board preview');
+    if (!Array.isArray(snapshot?.entries) || (v1 && !validHomeBoardSnapshot(snapshot.entries))) throw Error('Invalid board preview');
     boardEntries.value = snapshot.entries.map(p => ({
       id:p.id, title:p.title, type:p.type, author:p.author, created:p.created,
       until:p.until, ended:p.ended, expired:p.expired, likeCount:p.likeCount, commentCount:p.commentCount,
@@ -170,10 +188,14 @@ async function refreshBoard() {
     now.value = Date.now();
     boardLoaded.value = true;
     boardFailed.value = false;
-  } catch {
+    scheduleBoardExpiry();
+  } catch (error) {
     if (current()) {
-      boardEntries.value = [];
+      const denied = [401,403].includes((error as {status?:number})?.status??0);
+      if(!v1 || denied)boardEntries.value = [];
       boardFailed.value = true;
+      now.value=Date.now();
+      scheduleBoardExpiry();
     }
   } finally {
     if (boardRequest === controller) {
@@ -184,6 +206,7 @@ async function refreshBoard() {
 }
 function refreshVisible() {
   now.value = Date.now();
+  scheduleBoardExpiry();
   if (!nearViewport || document.hidden) return;
   if (isMarket.value) {
     hasRequested.value = true;
@@ -243,12 +266,13 @@ onBeforeUnmount(() => {
             </button>
           </div>
         </header>
+        <p v-if="v1 && partnerStoresError && marketReady && marketRows.some(row=>row.offers.length)" role="status" class="community-market-feedback">Chưa cập nhật được món từ gian hàng. <button type="button" class="community-retry" @click="retryMarket">Thử lại</button></p>
         <p v-if="marketFeedback" role="status" class="community-market-feedback">{{ marketFeedback }}</p>
         <div v-for="(row,index) in marketRows" :key="row.store?.id || 'market-' + index"
           class="community-panel community-panel--market" :data-store-tone="marketRowTones[index]" :class="{'community-panel--mirror':index%2===1,'community-panel--one':row.offers.length===1,'community-panel--two':row.offers.length===2}">
           <header class="community-stall-intro">
             <div class="community-stall-awning" aria-hidden="true"><span v-for="n in 11" :key="n"></span></div>
-            <p class="community-stall-kicker"><Store :size="15" aria-hidden="true" /> {{ row.store ? 'ĐANG NHẬN ĐƠN' : 'GIAN HÀNG ĐỒNG NGHIỆP' }}</p>
+            <p class="community-stall-kicker"><Store :size="15" aria-hidden="true" /> {{ marketAvailabilityUnconfirmed && row.offers.length ? (partnerStoresError ? 'CHƯA XÁC NHẬN' : 'ĐANG XÁC MINH') : row.store ? 'ĐANG NHẬN ĐƠN' : 'GIAN HÀNG ĐỒNG NGHIỆP' }}</p>
             <h3>{{ row.store?.name || (index ? 'Khám phá thêm' : 'Mua gần, thêm gắn kết') }}</h3>
             <p class="community-stall-description">{{ row.store?.tagline?.trim() || (row.store ? 'Món ngon từ quầy của đồng nghiệp.' : 'Ủng hộ quầy nhỏ của đồng nghiệp ngay tại văn phòng.') }}</p>
             <RouterLink :to="marketRoute(row.store)" class="community-stall-cta">
@@ -262,7 +286,7 @@ onBeforeUnmount(() => {
                 <ProductCard v-for="offer in row.offers" :key="offer.productId" :product="offer.product"
                   :detail-unit="marketUnit(offer)"
                   :purchase-guard="{reason:marketUnavailable(offer),pending:addingSku!==null,busy:addingSku===offer.productId,
-                    quantity:marketPlan(offer).inCart, add:()=>addMarket(offer),remove:()=>decrementMarket(offer)}"
+                    quantity:marketPlan(offer).inCart, availabilityUnconfirmed:marketAvailabilityUnconfirmed, add:()=>addMarket(offer),remove:()=>decrementMarket(offer)}"
                   @wish="actions.toggleWish" />
               </div>
               <button v-if="row.offers.length>2" type="button" class="community-swipe-cue"
@@ -320,6 +344,7 @@ onBeforeUnmount(() => {
               {{ filter.label }}
             </RouterLink>
           </div>
+          <p v-if="v1 && boardFailed && boardPosts.length" role="status" class="community-status">Chưa cập nhật được bảng tin. <button type="button" class="community-retry" @click="refreshBoard">Thử lại</button></p>
           <ul v-if="boardPosts.length" class="community-posts" aria-label="Tin từ đồng nghiệp">
             <li v-for="post in boardPosts" :key="post.id">
               <RouterLink :to="{name:'classifieds',query:{post:post.id}}" class="community-post">

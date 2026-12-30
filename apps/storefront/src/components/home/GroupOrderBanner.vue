@@ -12,7 +12,7 @@ import { productThumbnailSrcset } from '../../../../product-artwork-variants';
 import { smallestHomeUnit, homeUnitDisplay, homeUnitDetailLink } from '../../utils/homeSaleUnit';
 import { stockLimit } from '../../utils/guestCart';
 import { resolveCardPriceUnit } from '../../utils/productCardDisplay';
-import { groupCartEntry, groupCreateNotice, parseGroupInvite, type CreatedGroup } from '../../utils/groupLifecycle';
+import { groupCartEntry, groupCreateNotice, parseGroupInvite, validCreatedGroup, type CreatedGroup } from '../../utils/groupLifecycle';
 import { createGroupWithRecovery, pendingGroupCreate } from '../../utils/groupCreation';
 import { GROUP_NAME_MAX_LENGTH, groupNameIssue } from '../../utils/groupCreationIntent';
 import { formatMoney } from '../../utils/formatMoney';
@@ -24,6 +24,9 @@ import ProductCard from '../ProductCard.vue';
 const props = defineProps<{ excludeIds?: readonly string[]; smallestUnit?: boolean }>();
 const emit = defineEmits<{ 'shown-products': [ids: string[]] }>();
 const router = useRouter();
+const isV1 = __STOREFRONT_DESIGN__ === 'v1';
+let alive = true;
+onBeforeUnmount(() => { alive = false; });
 const groupName = ref("");
 const nameError = ref("");
 const nameInput = ref<HTMLInputElement>();
@@ -35,12 +38,41 @@ const durationOptions = [
 ];
 const busy = ref(false);
 const pendingCreate = ref(false);
+// Unsubmitted guest text is not a server creation intent. Keep it local to this
+// tab, expire it, and bind it to the first verified returning account.
+const draftKey = 'dopmart.home.group.draft.v1';
+const draftTtl = 60 * 60_000;
+type HomeDraft = { name: string; durationMinutes: number; owner: string; expiresAt: number };
+function writeDraft(draft: HomeDraft) {
+  try { sessionStorage.setItem(draftKey, JSON.stringify(draft)); } catch { /* storage unavailable */ }
+}
+function readDraft(owner: string): HomeDraft | null {
+  if (!isV1) return null;
+  try {
+    const raw = sessionStorage.getItem(draftKey);
+    if (!raw) return null;
+    const draft = JSON.parse(raw) as HomeDraft;
+    if (groupNameIssue(draft?.name) || ![15, 30, 60].includes(draft?.durationMinutes) ||
+        typeof draft.owner !== 'string' || !Number.isFinite(draft.expiresAt) || draft.expiresAt <= Date.now()) {
+      sessionStorage.removeItem(draftKey); return null;
+    }
+    if (draft.owner && draft.owner !== owner) return null;
+    if (owner && !draft.owner) { draft.owner = owner; writeDraft(draft); }
+    return draft;
+  } catch { return null; }
+}
+function clearDraft(owner: string) {
+  if (readDraft(owner)?.owner === owner) {
+    try { sessionStorage.removeItem(draftKey); } catch { /* storage unavailable */ }
+  }
+}
 function refreshPending(owner = customer.checkoutOwner.value) {
   const pending = pendingGroupCreate(owner);
   pendingCreate.value = Boolean(pending);
   nameError.value = '';
-  duration.value = pending?.durationMinutes ?? 30;
-  groupName.value = pending?.name ?? "";
+  const draft = pending ?? readDraft(owner);
+  duration.value = draft?.durationMinutes ?? 30;
+  groupName.value = draft?.name ?? "";
 }
 watch(customer.checkoutOwner, refreshPending, { immediate: true });
 const showInviteInput = ref(false);
@@ -49,6 +81,7 @@ const inviteError = ref('');
 const inviteInputRef = ref<HTMLInputElement | null>(null);
 
 async function toggleInviteInput() {
+  if (busy.value && isV1) return;
   showInviteInput.value = !showInviteInput.value;
   inviteError.value = '';
   if (showInviteInput.value) {
@@ -64,21 +97,30 @@ async function handleCreateGroup() {
     actions.showToast('Đặt nhóm cần kết nối API và tài khoản khách hàng.', 'error');
     return;
   }
+  if (isV1 || customer.connected.value) {
+    nameError.value = pendingCreate.value ? '' : groupNameIssue(groupName.value);
+    if (nameError.value) { await nextTick(); nameInput.value?.focus(); return; }
+  }
   if (!customer.connected.value) {
+    if (isV1) writeDraft({ name: groupName.value.trim(), durationMinutes: duration.value, owner: '', expiresAt: Date.now() + draftTtl });
     actions.showToast('Đăng nhập để mở phòng đặt đơn nhóm cùng đồng nghiệp.');
-    void router.push({ name: 'login', query: { redirect: groupCartEntry } });
+    void router.push({ name: 'login', query: { redirect: isV1 ? '/#group-order-banner' : groupCartEntry } });
     return;
   }
-  nameError.value = pendingCreate.value ? '' : groupNameIssue(groupName.value);
-  if (nameError.value) { await nextTick(); nameInput.value?.focus(); return; }
   busy.value = true;
+  const session = customer.sessionRevision(), route = router.currentRoute.value.fullPath;
+  const current = () => alive && router.currentRoute.value.fullPath === route &&
+    customer.sessionRevision() === session;
   try {
-    const group = await createGroupWithRecovery<CreatedGroup>({ name: groupName.value.trim(), durationMinutes: duration.value });
+    const group = await createGroupWithRecovery<CreatedGroup>({ name: groupName.value.trim(), durationMinutes: duration.value }, isV1 ? current : undefined, isV1 ? validCreatedGroup : undefined);
+    if (isV1 && !current()) return;
     pendingCreate.value = false;
+    if (isV1) clearDraft(customer.checkoutOwner.value);
     await router.push({ name: 'group-order', params: { code: group.inviteCode } });
     const notice = groupCreateNotice(group);
-    if (notice) actions.showToast(notice);
+    if (notice && (!isV1 || customer.sessionRevision() === session)) actions.showToast(notice);
   } catch (error) {
+    if (isV1 && !current()) return;
     refreshPending();
     if ((error as {reason?:string})?.reason === 'INVALID_GROUP_NAME' && !pendingCreate.value) {
       nameError.value = groupNameIssue(groupName.value) || 'Vui lòng kiểm tra lại tên nhóm / dự án.';
@@ -89,6 +131,7 @@ async function handleCreateGroup() {
 }
 
 function handleJoinByCode() {
+  if (isV1 && busy.value) return;
   const code = parseGroupInvite(inviteCode.value);
   if (!code) {
     inviteError.value = 'Nhập mã mời hợp lệ hoặc dán link phòng nhóm.';
@@ -119,7 +162,6 @@ function displayFor(product: (typeof products)[number]) {
 function imageFor(product: (typeof products)[number]) {
   return getProductArtwork(displayFor(product));
 }
-const isV1 = __STOREFRONT_DESIGN__ === 'v1';
 const groupPicks = computed(() => {
   const available = products.filter(product =>
     product.category !== 'combo' && stockLimit(product, unitFor(product)?.multiplier) > 0 &&
@@ -190,6 +232,7 @@ if (isV1) {
               type="button"
               class="home-banner-link group-invite-toggle"
               :class="{ 'btn-ghost': isV1 }"
+              :disabled="isV1 && busy"
               :aria-expanded="showInviteInput"
               aria-controls="home-group-invite-form"
               @click="toggleInviteInput"
@@ -207,7 +250,7 @@ if (isV1) {
           >
             <DopFormField v-if="isV1" class="group-invite-field" id="home-group-invite-code" label="Mã mời hoặc link nhóm" label-class="sr-only"
               :error="inviteError" error-id="home-group-invite-error" v-slot="{attrs}">
-              <input v-bind="attrs" ref="inviteInputRef" v-model="inviteCode" type="text" class="group-invite-input" placeholder="Nhập mã mời nhóm" autocomplete="off" @input="inviteError = ''" />
+              <input v-bind="attrs" ref="inviteInputRef" v-model="inviteCode" type="text" class="group-invite-input" placeholder="Nhập mã mời nhóm" autocomplete="off" :disabled="busy" @input="inviteError = ''" />
             </DopFormField>
             <template v-else>
             <label class="sr-only" for="home-group-invite-code">Mã mời hoặc link nhóm</label>
@@ -224,7 +267,7 @@ if (isV1) {
               @input="inviteError = ''"
             />
             </template>
-            <button type="submit" class="home-banner-button group-invite-submit" :class="{ 'btn-secondary': isV1 }">
+            <button type="submit" class="home-banner-button group-invite-submit" :class="{ 'btn-secondary': isV1 }" :disabled="isV1 && busy">
               Vào nhóm
             </button>
             <p v-if="!isV1 && inviteError" id="home-group-invite-error" class="group-invite-error" role="alert">

@@ -60,7 +60,8 @@ for (const width of [320, 390, 768, 1440]) {
     });
     await expect(add).toHaveCSS('background-color', actionColor);
     await add.hover();
-    await expect(add).not.toHaveCSS('background-color', actionColor);
+    await expect(add).toHaveCSS('background-color', actionColor);
+    await expect(add).not.toHaveCSS('box-shadow', 'none');
     await page.mouse.move(0,0);
     await expect(add).toHaveCSS('background-color',actionColor);
     await expect(popup.getByRole('button', {name: /Thêm Lotte Xylitol Cool/})).toBeDisabled();
@@ -328,8 +329,14 @@ for (const width of [320, 390, 1440]) {
       expect(icon).not.toBeNull();
       expect(icon!.width).toBeGreaterThanOrEqual(44);
       expect(icon!.height).toBeGreaterThanOrEqual(44);
-      const artwork=(await image.boundingBox())!;
-      expect(icon!.y+icon!.height).toBeLessThanOrEqual(artwork.y+1);
+      // Object-fit contain keeps the visible pixels centered in the image box.
+      // A corner hit target may touch blank padding, never the painted image.
+      const artwork=await image.evaluate((el: HTMLImageElement)=>{
+        const r=el.getBoundingClientRect(), scale=Math.min(r.width/el.naturalWidth,r.height/el.naturalHeight);
+        const w=el.naturalWidth*scale,h=el.naturalHeight*scale;
+        return {left:r.left+(r.width-w)/2,right:r.left+(r.width+w)/2,top:r.top+(r.height-h)/2,bottom:r.top+(r.height+h)/2};
+      });
+      expect(icon!.y+icon!.height<=artwork.top+1 || icon!.x>=artwork.right-1 || icon!.x+icon!.width<=artwork.left+1 || icon!.y>=artwork.bottom-1).toBe(true);
       expect(icon!.x).toBeGreaterThanOrEqual(bounds!.x);
       expect(icon!.x+icon!.width).toBeLessThanOrEqual(bounds!.x+bounds!.width+1);
       expect(stage.height).toBeGreaterThanOrEqual(164);
@@ -347,14 +354,17 @@ for (const width of [320, 390, 1440]) {
       const geometry=await card.locator('.product-bottom').evaluate(el=>{
         const price=el.querySelector('.price-col')!, stepper=el.querySelector('.card-qty-stepper')!;
         const rail=el.getBoundingClientRect(), p=price.getBoundingClientRect(), q=stepper.getBoundingClientRect();
-        return {separated:p.bottom<=q.top+1,inside:q.left>=rail.left-1&&q.right<=rail.right+1,
-          fills:Math.abs(q.width-rail.width)<=1};
+        return {stacked:p.bottom<=q.top+1,inside:q.left>=rail.left-1&&q.right<=rail.right+1,
+          fills:Math.abs(q.width-rail.width)<=1, inline:p.right<=q.left+1&&Math.abs((p.top+p.bottom-q.top-q.bottom)/2)<=1};
       });
-      expect(geometry).toEqual({inside:true,separated:true,fills:true});
+      expect(geometry.inside).toBe(true);
+      if(width===320) expect(geometry.stacked&&geometry.fills).toBe(true);
+      else expect(geometry.inline).toBe(true);
       const afterPrice=(await card.locator('.price-now').boundingBox())!;
       const afterFrame=(await card.boundingBox())!;
       expect(Math.abs((afterPrice.y-afterFrame.y)-(beforePrice!.y-beforeFrame.y))).toBeLessThanOrEqual(1);
-      expect(Math.abs((after!.y-afterFrame.y)-(before!.y-beforeFrame.y))).toBeLessThanOrEqual(1);
+      if(width===320) expect(after!.y).toBeGreaterThan(afterPrice.y+afterPrice.height);
+      else expect(Math.abs((after!.y-afterFrame.y)-(before!.y-beforeFrame.y))).toBeLessThanOrEqual(1);
       const afterStage=(await art.boundingBox())!;
       expect(Math.abs(afterStage.height-stage.height)).toBeLessThan(1);
       expect(Math.abs(afterStage.width-stage.width)).toBeLessThan(1);
@@ -376,4 +386,40 @@ test('V1 mobile home showroom keeps a readable name when artwork is absent', asy
   const title = card.locator('.product-title');
   await expect(title).toHaveCSS('clip-path', 'none');
   expect((await title.boundingBox())?.width).toBeGreaterThan(2);
+});
+
+test('V1 Homepage favorite target does not obscure real packshot silhouettes', async ({page},testInfo) => {
+  const samples=[
+    {...products[0],id:'sku-04990',name:'Red Bull',category:'drinks',imagePath:'uploads/products/sku-04990/can.webp'},
+    {...products[1],id:'sku-12255',name:'Snack Oishi',imagePath:'uploads/products/sku-12255/packshot.webp'},
+    {...products[2],id:'sku-00058',name:'TH true MILK',category:'drinks',imagePath:'uploads/products/sku-00058/box.webp'},
+  ].map(p=>({...p,homeShelf:'new' as const,isNew:true}));
+  await page.route('**/api/products',route=>route.fulfill({json:samples}));
+  await page.route('**/uploads/products/**',route=>route.fulfill({path:resolve(process.cwd(),'../api',new URL(route.request().url()).pathname.slice(1))}));
+  await page.setViewportSize({width:1440,height:900});
+  await page.goto('/?ui=v1');
+  const cards=page.locator('#new-shelf .commerce-product-card');
+  await expect(cards).toHaveCount(3);
+  for(const card of await cards.all()){
+    await card.scrollIntoViewIfNeeded();
+    const img=card.locator('img.product-img');
+    await expect.poll(()=>img.evaluate((el:HTMLImageElement)=>el.complete && el.naturalWidth>0)).toBe(true);
+    const overlap=await card.evaluate(el=>{
+      const image=el.querySelector<HTMLImageElement>('img.product-img')!;
+      const heart=el.querySelector('.wish-btn')!.getBoundingClientRect();
+      const r=image.getBoundingClientRect(), scale=Math.min(r.width/image.naturalWidth,r.height/image.naturalHeight);
+      const left=r.left+(r.width-image.naturalWidth*scale)/2,top=r.top+(r.height-image.naturalHeight*scale)/2;
+      const x=Math.max(0,Math.floor((heart.left-left)/scale)), y=Math.max(0,Math.floor((heart.top-top)/scale));
+      const right=Math.min(image.naturalWidth,Math.ceil((heart.right-left)/scale)), bottom=Math.min(image.naturalHeight,Math.ceil((heart.bottom-top)/scale));
+      if(x>=right||y>=bottom)return 0;
+      const canvas=document.createElement('canvas');canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;
+      const context=canvas.getContext('2d')!;context.drawImage(image,0,0);
+      const pixels=context.getImageData(x,y,right-x,bottom-y).data;
+      let count=0;for(let i=3;i<pixels.length;i+=4)if(pixels[i]>127)count++;return count;
+    });
+    expect(overlap).toBe(0);
+  }
+  await page.locator('#new-shelf').screenshot({path:testInfo.outputPath('homepage-real-art-desktop.png'),animations:'disabled'});
+  await page.setViewportSize({width:390,height:844});
+  await page.locator('#new-shelf').screenshot({path:testInfo.outputPath('homepage-real-art-mobile.png'),animations:'disabled'});
 });

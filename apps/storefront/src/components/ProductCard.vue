@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { stageSellerClosedLabel } from "../utils/stageSellerDiscovery";
 import { productSeller } from "../utils/v1SellerDisplay";
-import { defineAsyncComponent, computed, ref, watch, nextTick, onMounted, onBeforeUnmount, useSlots, type ComponentPublicInstance } from 'vue';
+import { defineAsyncComponent, computed, ref, watch, nextTick, onMounted, onBeforeUnmount, inject, useSlots, type ComputedRef, type ComponentPublicInstance } from 'vue';
 import { RouterLink } from 'vue-router';
 import { Heart, Plus, Minus, ShoppingCart, Check, LoaderCircle, X, PackageX, Hourglass, Clock, ChevronDown } from '@lucide/vue';
 import type { Product, ProductUnit, CartItem } from '../types';
@@ -17,7 +17,7 @@ import type { SearchCardTitle } from '../utils/searchCardTitle';
 import PriceDisplay from './common/PriceDisplay.vue';
 import { smallestHomeUnit, browseSaleUnit, homeUnitDisplay, homeUnitDetailLink } from '../utils/homeSaleUnit';
 import QuantitySelector from './common/QuantitySelector.vue';
-import { purchasePlan } from '../utils/productPurchase';
+import { belongsToProduct, canonicalCartUnit, cartUnitQuantity, purchasePlan } from '../utils/productPurchase';
 import { stockLimit } from '../utils/guestCart';
 import { formatMoney } from '../utils/formatMoney';
 import {
@@ -30,14 +30,14 @@ import {
   type ShelfBadgeContext,
 } from '../utils/productCardDisplay';
 
-import { comboComposition, comboComponents, comboCardArtwork } from '../stores/catalog';
+import { comboComposition, comboComponents, comboCardArtwork, homeComboPurchaseReason } from '../stores/catalog';
 import PackStageCard from '@storefront-pack-card';
 import { arrangeComboCardPacks } from '@storefront-pack-design';
 import ComboArtwork from './common/ComboArtwork.vue';
 import { retailDescription } from '../../../combo-retail-comparison';
 import { comboRetailByProduct, comboRetailLines } from '../utils/comboComponents';
 const props = withDefaults(
-  defineProps<{ product: Product; loading?: boolean; eager?: boolean; stageAdd?: boolean; smallestUnit?: boolean; detailUnit?: ProductUnit; shelfContext?: ShelfBadgeContext; searchTitle?: SearchCardTitle; allUnits?: boolean; previewOnly?: boolean; purchaseGuard?: { reason: string; pending: boolean; busy: boolean; quantity: number; add: () => Promise<boolean>; remove: () => Promise<void>; addUnit?: (unit: ProductUnit) => Promise<boolean>; removeUnit?: (unit: ProductUnit) => Promise<void>; unitReason?: (unit: ProductUnit) => string } }>(),
+  defineProps<{ product: Product; loading?: boolean; eager?: boolean; stageAdd?: boolean; smallestUnit?: boolean; detailUnit?: ProductUnit; shelfContext?: ShelfBadgeContext; searchTitle?: SearchCardTitle; allUnits?: boolean; previewOnly?: boolean; purchaseGuard?: { reason: string; pending: boolean; busy: boolean; quantity: number; availabilityUnconfirmed?: boolean; add: () => Promise<boolean>; remove: () => Promise<void>; addUnit?: (unit: ProductUnit) => Promise<boolean>; removeUnit?: (unit: ProductUnit) => Promise<void>; unitReason?: (unit: ProductUnit) => string } }>(),
   { shelfContext: 'default' },
 );
 const emit = defineEmits<{ wish: [id: string] }>();
@@ -73,8 +73,11 @@ const soldOut = computed(() => stockLimit(props.product, displayUnit.value?.mult
 // V2 keeps its ribbon over the media.
 const unavailable = computed(() => soldOut.value && !props.loading && !slots.purchase && !props.purchaseGuard && !props.previewOnly && (!v2 || v3));
 const legacyRibbon = computed(() => soldOut.value && !props.loading && !slots.purchase && v2 && !v3);
+const homePurchaseReason = inject<ComputedRef<string>>('home-catalog-purchase-reason');
 const noticeClosed = computed(() => !!stageClosed.value || (!v2 && props.product.partnerStore?.isOpenNow === false));
-const stockNotice = computed(() => noticeClosed.value
+const stockNotice = computed(() => homePurchaseReason?.value
+  ? { state:'closed', icon:Clock, title:'Chưa xác nhận', reason:homePurchaseReason.value }
+  : noticeClosed.value
   ? { state: 'closed', icon: Clock, title: stageClosed.value || 'Quầy tạm nghỉ', reason: 'Gian hàng chưa nhận đơn' }
   : displayedStock.value > 0
     ? { state: 'held', icon: Hourglass, title: 'Tạm hết hàng', reason: 'Số lượng đang được giữ cho các đơn khác' }
@@ -106,8 +109,9 @@ watch(unavailable, () => { void nextTick(watchNotice); });
 onMounted(watchNotice);
 const badge = computed(() => resolveCardBadge(displayed.value, props.shelfContext));
 const priceUnitLabel = computed(() => homeUnit.value ? null : browseUnit.value && (props.product.units?.length ?? 0) > 1 ? browseUnit.value.name : resolveCardPriceUnit(props.product));
-const { lines: basketLines, blocked: groupBlocked, forGroup, add, step, target } = useBrowseBasket();
-const guardReason = computed(() => props.purchaseGuard?.reason ?? '');
+const { lines: basketLines, blocked: groupBlocked, blockedReason: basketBlockedReason, forGroup, add, step, target, route: basketRoute } = useBrowseBasket();
+const guardReason = computed(() => (homePurchaseReason ? basketBlockedReason.value : '') || (props.purchaseGuard ? props.purchaseGuard.reason :
+  homePurchaseReason ? homePurchaseReason.value || homeComboPurchaseReason(props.product) : ''));
 const guardPending = computed(() => !!props.purchaseGuard?.pending);
 // The market supplies a fresh-offer adapter, but the actual buttons, exact-unit
 // quantity and focus restoration belong to this common card.
@@ -115,14 +119,15 @@ const addDisplayed = (id: string, unitId?: string) => props.purchaseGuard
   ? props.purchaseGuard.add() : add(id, 1, unitId);
 const addLabel = computed(() => forGroup.value ? 'Thêm vào giỏ nhóm' : 'Thêm vào giỏ');
 const cartLines = computed(() =>
-  basketLines.value.filter(i => i.id === props.product.id || i.productId === props.product.id)
+  basketLines.value.filter(i => !v2 ? belongsToProduct(i, props.product) : i.id === props.product.id || i.productId === props.product.id)
 );
-const exactUnit = (line: CartItem) => line.unitId || (line.id.startsWith(props.product.id + ':') ? line.id.slice(props.product.id.length + 1) : props.product.units?.find(u => u.isDefault)?.id ?? props.product.units?.[0]?.id);
+const homeBasketReview = computed(() => !v2 && !!homePurchaseReason && cartLines.value.some(line=>line.qty>0));
+const exactUnit = (line: CartItem) => canonicalCartUnit(line, props.product);
 const primaryCartLine = computed(() => !v2 && displayUnit.value
   ? cartLines.value.find(i => exactUnit(i) === displayUnit.value?.id)
   : homeUnit.value ? cartLines.value.find(i => i.unitId === homeUnit.value?.id || i.id === `${props.product.id}:${homeUnit.value?.id}`) : cartLines.value[0]);
 const unitPlan = computed(() => displayUnit.value ? purchasePlan(props.product, cartLines.value, 1, displayUnit.value) : null);
-const inCart = computed(() => props.purchaseGuard?.quantity ?? (!v2 && displayUnit.value ? primaryCartLine.value?.qty ?? 0 : unitPlan.value?.inCart ?? cartLines.value.reduce((sum, i) => sum + i.qty, 0)));
+const inCart = computed(() => props.purchaseGuard?.quantity ?? (!v2 && displayUnit.value ? cartUnitQuantity(props.product, cartLines.value, displayUnit.value.id) : unitPlan.value?.inCart ?? cartLines.value.reduce((sum, i) => sum + i.qty, 0)));
 const atLimit = computed(() => {
   if (unitPlan.value) return !unitPlan.value.canAdd;
   if (hasUnits.value) {
@@ -131,7 +136,7 @@ const atLimit = computed(() => {
     const minMult = Math.min(...units.value.map(u => u.multiplier || 1));
     return baseStock - usedBase < minMult;
   }
-  return inCart.value >= stockLimit(props.product);
+  return !v2 ? !purchasePlan(props.product,cartLines.value,1).canAdd : inCart.value >= stockLimit(props.product);
 });
 const physicalStock = computed(() => props.product.inventory?.quantity ?? 0);
 const displayedStock = computed(() => Math.floor(physicalStock.value / (displayUnit.value?.multiplier ?? 1)));
@@ -221,7 +226,7 @@ function positionPicker() {
 }
 
 function unitCanAdd(u: ProductUnit) {
-  return !props.purchaseGuard?.unitReason?.(u) && purchasePlan(props.product, cartLines.value, 1, u).canAdd;
+  return !(!props.purchaseGuard && homePurchaseReason?.value) && !props.purchaseGuard?.unitReason?.(u) && purchasePlan(props.product, cartLines.value, 1, u).canAdd;
 }
 
 function openUnitPicker(event?: MouseEvent) {
@@ -334,7 +339,7 @@ const components = computed(() => {
 });
 // V3 shares a single paint/backdrop shell with the homepage. Other designs retain the article.
 function unitInCartQty(unitId: string) {
-  return cartLines.value.find(i => (!v2 ? exactUnit(i) : i.unitId) === unitId)?.qty ?? 0;
+  return !v2 ? cartUnitQuantity(props.product,cartLines.value,unitId) : cartLines.value.find(i => i.unitId === unitId)?.qty ?? 0;
 }
 // Vue replaces the add button with a stepper, and disables it during updates.
 async function restoreCartFocus(event: MouseEvent, id: string, delta: number) {
@@ -477,7 +482,7 @@ onBeforeUnmount(() => {
         <ComboArtwork v-if="components.length" :items="components" :remaining="cardArtwork?.remaining" :eager="eager" :responsive-sizes="COMBO_CARD_SIZES" :retail="(!v2 || v3) && !loading ? retail : undefined" floor />
         <ProductArtworkImage v-else-if="!isCombo" class="product-img" :product="displayed" :eager="eager" :responsive-sizes="PRODUCT_CARD_SIZES" />
       </RouterLink>
-      <span v-if="!v2 && stockInfo.isLow && !soldOut && !loading" class="commerce-stock-quantity card-stock-on-stage" data-low="true">{{ stockInfo.caption }}</span>
+      <span v-if="!v2 && stockInfo.isLow && !soldOut && !loading && !purchaseGuard?.availabilityUnconfirmed && !homePurchaseReason" class="commerce-stock-quantity card-stock-on-stage" data-low="true">{{ stockInfo.caption }}</span>
       <div v-if="legacyRibbon" class="commerce-stock-ribbon" :data-state="stageClosed || (!v2 && product.partnerStore?.isOpenNow === false) ? 'closed' : displayedStock > 0 ? 'held' : 'out'">
         <component :is="stageClosed || (!v2 && product.partnerStore?.isOpenNow === false) ? Clock : displayedStock > 0 ? Hourglass : PackageX" v-if="!v2" class="commerce-stock-icon" :size="26" :stroke-width="1.6" aria-hidden="true" />
         <strong>{{ stageClosed || (!v2 && product.partnerStore?.isOpenNow === false ? 'Quầy tạm nghỉ' : displayedStock > 0 ? 'Tạm hết hàng' : 'Hết hàng') }}</strong>
@@ -565,7 +570,7 @@ onBeforeUnmount(() => {
         @click="addOne"
       >
         <LoaderCircle v-if="adding || purchaseGuard?.busy" class="commerce214-spinner" :size="17" aria-hidden="true" />
-        <span v-else-if="guardReason" class="market-card-state card-action-state">{{ guardReason }}</span>
+        <span v-else-if="purchaseGuard && guardReason" class="market-card-state card-action-state">{{ guardReason }}</span>
         <Check v-else-if="showAdded" :size="17" aria-hidden="true" />
         <Plus v-else-if="v2 && stageAdd && !isCombo" class="cart-add-cart-icon" :size="22" aria-hidden="true" />
         <ShoppingCart v-else class="cart-add-cart-icon" :size="18" aria-hidden="true" />
@@ -584,7 +589,8 @@ onBeforeUnmount(() => {
       <span class="commerce-stock-notice__text">
         <span class="sr-only">{{ product.name }}: </span>
         <strong>{{ stockNotice.title }}</strong>
-        <span>{{ stockNotice.reason }}</span>
+        <RouterLink v-if="homeBasketReview" :to="basketRoute" :aria-label="'Kiểm tra giỏ: '+product.name">Kiểm tra giỏ</RouterLink>
+        <span v-else>{{ stockNotice.reason }}</span>
       </span>
     </div>
 
@@ -621,7 +627,7 @@ onBeforeUnmount(() => {
         <template v-if="smartMulti">
           <div v-for="u in units" :key="u.id" class="card-unit-option smart-unit-option">
             <span class="card-unit-art" aria-hidden="true"><ProductArtworkImage :product="homeUnitDisplay(product,u)" alt="" eager/><small v-if="u.multiplier>1" class="card-unit-multiplier">×{{u.multiplier}}</small></span>
-            <span class="card-unit-info"><span class="card-unit-name">{{u.name}}</span><strong class="card-unit-price">{{formatMoney(u.price)}}</strong><small v-if="!unitCanAdd(u)" class="card-unit-in-cart">{{purchaseGuard?.unitReason?.(u) || 'Chưa đủ tồn'}}</small></span>
+            <span class="card-unit-info"><span class="card-unit-name">{{u.name}}</span><strong class="card-unit-price">{{formatMoney(u.price)}}</strong><small v-if="!unitCanAdd(u)" class="card-unit-in-cart">{{purchaseGuard?.unitReason?.(u) || guardReason || 'Chưa đủ tồn'}}</small></span>
             <QuantitySelector v-if="unitInCartQty(u.id)>0" card :model-value="unitInCartQty(u.id)" :min="0" :label="'Số lượng '+u.name+' trong giỏ'" :disabled="groupBlocked || guardPending || loading || adding || stepping" :increase-disabled="!unitCanAdd(u)" @step="(delta,event)=>stepUnit(u,delta,event)"/>
             <button v-else type="button" class="btn-primary cart-add-btn" :aria-label="'Thêm '+u.name+' — '+formatMoney(u.price)" :disabled="groupBlocked || guardPending || loading || adding || stepping || !unitCanAdd(u)" @click="stepUnit(u,1,$event)"><ShoppingCart :size="18" aria-hidden="true"/></button>
           </div>

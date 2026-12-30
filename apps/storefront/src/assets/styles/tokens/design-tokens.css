@@ -1,5 +1,9 @@
 /* DOP Mart Storefront — Core Design Tokens */
 :root {
+  /* V1 Hero: approved brand artwork accents, retained verbatim. */
+  --v1-hero-brand-light: #ff922e;
+  --v1-hero-brand-accent: #ffdc49;
+  --v1-hero-brand-muted: #fff5e8;
   /* Approved V1 gift-card editions; no cross-version tokens. */
   --v1-gift-jade-deep: #075b56;
   --v1-gift-jade-light: #137e70;

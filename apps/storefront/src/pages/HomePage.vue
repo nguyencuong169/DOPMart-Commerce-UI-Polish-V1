@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref } from "vue";
+import { computed, nextTick, onMounted, onBeforeUnmount, provide, ref } from "vue";
 import { useHomeVisibleCardRows } from "../composables/useHomeVisibleCardRows";
 import { useScrollReveal } from "../composables/useScrollReveal";
 import {
@@ -10,15 +10,21 @@ import {
   categoriesError,
   loadCategories,
   loadCombos,
+  combosError,
+  combosLoading,
+  homeComboPurchaseReason,
   loading,
   error,
   initialLoading,
+  hasCatalogSnapshot,
 } from "../stores/catalog";
 import { discovery, clearViewed } from "../stores/discovery";
 import { commerce } from "../stores/commerce";
 import { recommendations, resolveRecent } from "../utils/recommendations";
 import DiscoveryShelf from "../components/common/DiscoveryShelf.vue";
-import { actions } from "../runtime/storefront";
+import { actions, personalCartStatus, queueCartRefresh, retryPersonalCart } from "../runtime/storefront";
+import { connected, busy as customerBusy } from "../services/customer";
+import { shoppingForGroup } from "../stores/groupShopping";
 import ProductGrid from "../components/ProductGrid.vue";
 import HeroBanner from "../components/home/HeroBanner.vue";
 import CategoryBar from "../components/home/CategoryBar.vue";
@@ -32,12 +38,16 @@ import { RouterLink } from "vue-router";
 import { ArrowRight, LoaderCircle } from "@lucide/vue";
 import { comboDealsOf, maxComboSaving } from "../utils/promoSpotlight";
 import { homeUnitDisplay } from "../utils/homeSaleUnit";
+import { stockLimit } from "../utils/guestCart";
 import { discountPercent } from "../utils/discountPercent";
 import { bestShelfPresentation, deepestDiscountFirst, newestFirst } from "../utils/homeShelfOrder";
 const HOME_SHELF_LIMIT = 6;
 const HOME_COMBO_LIMIT = 5;
 const HOME_DEALS_LIMIT = 6;
 const homeRoot = ref<HTMLElement | null>(null);
+const v1Home = __STOREFRONT_DESIGN__ === "v1";
+// Keep the storefront-wide card contract unchanged outside this page.
+if(v1Home) provide("home-catalog-purchase-reason",computed(()=>error.value ? "Chưa cập nhật được sản phẩm" : loading.value ? "Đang cập nhật sản phẩm" : ""));
 useScrollReveal(homeRoot);
 useHomeVisibleCardRows(homeRoot);
 const recent = computed(() => resolveRecent(products, discovery.viewed, "", HOME_SHELF_LIMIT));
@@ -46,8 +56,11 @@ const retrying = ref<"products" | "both" | null>(null);
 const bothUnavailable = computed(() =>
   !hasCatalogItems.value && !categories.length && Boolean(error.value && categoriesError.value),
 );
+// Reserve the existing Mood feature ahead of the loading shelf so a slow
+// first response does not move a visible DOP New skeleton down the viewport.
+const moodPending = computed(() => v1Home && !hasCatalogSnapshot.value && !error.value && !retrying.value);
 const showEmptyCatalog = computed(
-  () => !loading.value && !initialLoading.value && !error.value && !hasCatalogItems.value,
+  () => (!v1Home || hasCatalogSnapshot.value) && !loading.value && !initialLoading.value && !error.value && !hasCatalogItems.value,
 );
 // The earlier blocks report real currently displayed products. Personal
 // suggestions depend on them, never the other way around (avoids a changing
@@ -113,24 +126,80 @@ const shelves = computed(() => {
     : editorialShelves.value;
 });
 const comboShelf = computed(() => shelves.value.find(shelf => shelf.id === "combo"));
+const comboReviewReason=computed(()=>!v1Home || combosLoading.value ? '' :
+  combosError.value ? 'Chưa cập nhật được thành phần combo' :
+  comboShelf.value?.items.map(homeComboPurchaseReason).find(Boolean) || '');
+function retryComboSnapshot() {
+  if(combosLoading.value)return;
+  const task = Promise.all([refreshProducts(),loadCombos(true)]);
+  if (v1Home && !refreshTask) trackHomeRefresh(task);
+}
 // Same rounding as the card badge, and sold-out combos never drive the headline.
-const comboSaving = computed(() => maxComboSaving(comboDealsOf(products)));
+const catalogHeadlineUnverified = computed(() => v1Home && (loading.value || !!error.value || !hasCatalogSnapshot.value));
+const comboSaving = computed(() => catalogHeadlineUnverified.value ? 0 : maxComboSaving(comboDealsOf(
+  v1Home ? (comboShelf.value?.items ?? []).filter(p => !homeComboPurchaseReason(p) && stockLimit(p) > 0) : products,
+)));
+const comboHeadlineUnverified = computed(() => v1Home && (catalogHeadlineUnverified.value ||
+  (comboShelf.value?.items.length ?? 0) > 0 && !comboShelf.value?.items.some(p => !homeComboPurchaseReason(p))));
 const dealsShelf = computed(() => shelves.value.find((shelf) => shelf.id === "sale")?.items ?? []);
-const dealSaving = computed(() => Math.max(0, ...dealsShelf.value.map(p => {
+const dealSaving = computed(() => catalogHeadlineUnverified.value ? 0 : Math.max(0, ...dealsShelf.value.map(p => {
   const { price, oldPrice } = homeUnitDisplay(p);
   return discountPercent(price, oldPrice);
 })));
 function loadHome() {
-  void Promise.all([loadProducts(), loadCategories(), loadCombos()]);
+  const task = Promise.all([loadProducts(), loadCategories(), loadCombos()]);
+  if (v1Home) trackHomeRefresh(task);
 }
+let refreshTimer: ReturnType<typeof setInterval> | undefined;
+let refreshTask: Promise<unknown> | undefined;
+let alive = true;
+let refreshQueued = false;
+let refreshScheduled = false;
+function trackHomeRefresh(task: Promise<unknown>) {
+  refreshTask = task.finally(() => { refreshTask = undefined; drainHomeRefresh(); });
+}
+function drainHomeRefresh() {
+  if (!alive || document.hidden || refreshTask || retrying.value || !refreshQueued || refreshScheduled) return;
+  // Same-turn focus/online/visibility bursts are one request. An invalidation
+  // arriving after that request starts must get one trailing authoritative read.
+  refreshScheduled = true;
+  queueMicrotask(() => {
+    refreshScheduled = false;
+    if (!alive || document.hidden || refreshTask || retrying.value || !refreshQueued) return;
+    refreshQueued = false;
+    trackHomeRefresh(Promise.all([refreshProducts(), loadCategories(true), loadCombos(true)]));
+  });
+}
+function refreshVisibleHome() {
+  if(!v1Home || !alive || document.hidden) return;
+  if(personalCartStatus.value!=='loading')queueCartRefresh();
+  refreshQueued = true;
+  drainHomeRefresh();
+}
+onMounted(()=>{
+  loadHome();
+  if(!v1Home)return;
+  window.addEventListener("focus",refreshVisibleHome);
+  window.addEventListener("online",refreshVisibleHome);
+  document.addEventListener("visibilitychange",refreshVisibleHome);
+  refreshTimer=setInterval(refreshVisibleHome,25_000);
+});
+onBeforeUnmount(()=>{
+  alive=false;
+  if(refreshTimer!==undefined)clearInterval(refreshTimer);
+  window.removeEventListener("focus",refreshVisibleHome);
+  window.removeEventListener("online",refreshVisibleHome);
+  document.removeEventListener("visibilitychange",refreshVisibleHome);
+});
 async function retryHome() {
   if (retrying.value || loading.value) return;
   retrying.value = bothUnavailable.value ? "both" : "products";
   try {
     // A successful empty list can still be cached when the user requests a reload.
-    await Promise.all([refreshProducts(), retrying.value === "both" && loadCategories()]);
+    await Promise.all([refreshProducts(), retrying.value === "both" && loadCategories(true)]);
   } finally {
     retrying.value = null;
+    drainHomeRefresh();
   }
   await nextTick();
   if (document.activeElement !== document.body) return;
@@ -139,14 +208,28 @@ async function retryHome() {
   );
   target?.focus();
 }
-onMounted(loadHome);
+const historyNotice = ref('');
+async function clearHomeViewed() {
+  clearViewed();
+  historyNotice.value = 'Đã xóa lịch sử xem.';
+  await nextTick();
+  // The section containing the active clear button disappears. Give keyboard
+  // focus a stable destination on this screen, never the document body.
+  if (document.activeElement === document.body) homeRoot.value?.focus({preventScroll:true});
+}
 </script>
 <template>
   <main id="storefront-view" ref="homeRoot" class="commerce-home" lang="vi" tabindex="-1">
     <div id="top" tabindex="-1"></div>
     <HeroBanner />
     <CategoryBar v-if="!bothUnavailable && retrying !== 'both'" />
-    <HomeMoodBlock v-if="hasCatalogItems" @shown-products="moodShownIds = $event" />
+    <div v-if="v1Home && connected && !shoppingForGroup && (personalCartStatus==='stale' || personalCartStatus==='error')" class="container" data-home-cart-status>
+      <p class="commerce214-stale" role="status">
+        Chưa xác nhận được giỏ hàng cá nhân.
+        <button type="button" class="purchase-text-link" :disabled="customerBusy" @click="retryPersonalCart">Thử lại giỏ hàng</button>
+      </p>
+    </div>
+    <HomeMoodBlock v-if="hasCatalogItems || moodPending" :catalog-pending="moodPending" @shown-products="moodShownIds = $event" />
     <div v-if="retrying" class="container commerce214-home-state" role="status">
       <p class="home-retry-progress">
         <LoaderCircle class="commerce214-spinner" :size="18" aria-hidden="true" />
@@ -192,7 +275,7 @@ onMounted(loadHome);
           <div class="home-band-head">
             <div class="home-band-copy">
               <h2 id="sale-heading" class="section-heading">{{ shelf.title }}</h2>
-              <p>{{ dealSaving > 0 ? `Giảm đến ${dealSaving}% hôm nay.` : 'Hàng đang giảm giá tại DOP Mart.' }}</p>
+              <p>{{ catalogHeadlineUnverified ? 'Đang xác minh ưu đãi tại DOP Mart.' : dealSaving > 0 ? `Giảm đến ${dealSaving}% hôm nay.` : 'Hàng đang giảm giá tại DOP Mart.' }}</p>
             </div>
             <div class="home-band-tools">
               <button type="button" class="btn-ghost inline-link home-band-link" @click="actions.openCollection(shelf.title, shelf.mode)">
@@ -253,21 +336,25 @@ onMounted(loadHome);
           </div>
         </div>
       </section>
-      <DealsVoucherBar v-if="shelf.id === 'sale' && hasCatalogItems" />
+      <DealsVoucherBar v-if="shelf.id === 'sale' && (hasCatalogItems || v1Home)" />
       <!-- Group ordering is the main reason to pick DOP, so it follows the first shelf. -->
-      <GroupOrderBanner v-if="shelf.id === 'new' && hasCatalogItems" :exclude-ids="groupExcludeIds" smallest-unit @shown-products="groupShownIds = $event" />
+      <GroupOrderBanner v-if="shelf.id === 'new' && (hasCatalogItems || v1Home)" :exclude-ids="groupExcludeIds" smallest-unit @shown-products="groupShownIds = $event" />
       <!-- Community discovery is woven into the shopping journey rather than one
            combined footer panel. Each feature owns its own title, filters and CTA. -->
       <HomeCommunity v-if="shelf.id === 'new'" section="market" @shown-products="marketShownIds = $event" />
       <HomeCommunity v-if="shelf.id === 'sale'" section="classifieds" />
     </template>
-    <section v-if="!hasCatalogItems && error && !retrying" class="section-block home-voucher-fallback">
+    <section v-if="!v1Home && !hasCatalogItems && error && !retrying" class="section-block home-voucher-fallback">
       <div class="container">
         <RouterLink to="/deals" class="btn-secondary home-banner-link">
           Voucher DOP <ArrowRight :size="16" aria-hidden="true" />
         </RouterLink>
       </div>
     </section>
+    <p class="commerce27-sr-only" role="status">{{ historyNotice }}</p>
+    <p v-if="comboReviewReason && comboShelf?.items.length" class="container commerce214-stale" role="status">
+      {{comboReviewReason}}. <button type="button" class="purchase-text-link" @click="retryComboSnapshot">Thử lại</button>
+    </p>
     <div v-if="recent.length" class="container commerce28-home-recent" data-reveal>
       <DiscoveryShelf
         :items="recent"
@@ -276,7 +363,7 @@ onMounted(loadHome);
         kind="recent"
         smallest-unit
         clearable
-        @clear="clearViewed"
+        @clear="clearHomeViewed"
       />
     </div>
     <!-- DOP Combo: one link in the section header, no filler tiles. -->
@@ -293,7 +380,7 @@ onMounted(loadHome);
             <h2 id="combo-heading" class="section-heading">{{ comboShelf.title }}</h2>
             <p>
               <strong>{{ comboSaving > 0 ? 'Combo ăn vặt, rẻ hơn mua lẻ.' : 'Phối món theo combo.' }}</strong>
-              {{ comboSaving > 0 ? `Tiết kiệm đến ${comboSaving}%.` : 'Chọn trọn bộ món yêu thích.' }}
+              {{ comboHeadlineUnverified ? 'Đang xác minh ưu đãi combo.' : comboSaving > 0 ? `Tiết kiệm đến ${comboSaving}%.` : 'Chọn trọn bộ món yêu thích.' }}
             </p>
           </div>
           <div class="home-band-tools">
