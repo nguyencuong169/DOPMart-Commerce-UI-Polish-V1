@@ -449,7 +449,7 @@ const base:Product={id:'qa19-drink',name:'Nước QA19',price:10000,oldPrice:nul
 const drink={...base,units:[],active:true};
 const snack={...base,id:'qa19-snack',name:'Snack QA19',category:'snacks',unit:'Gói',price:12000,units:[],active:true};
 const unrelated={...snack,id:'qa19-unrelated',name:'Kẹo QA19',category:'candy',price:1000};
-for(const group of [false,true])for(const scenario of ['price','removed','unchanged'] as const)test('H19 completed '+(group?'group':'personal')+' Mood reflects independently changed basket '+scenario,async({page})=>{
+for(const group of [false,true])for(const scenario of [...['price','removed','unchanged'],...(group?['disabled','renamed','stock-zero']:[])])test((['disabled','renamed','stock-zero'].includes(scenario)?'H20':'H19')+' completed '+(group?'group':'personal')+' Mood reflects independently changed basket '+scenario,async({page})=>{
  await page.addInitScript(group=>{
   localStorage.setItem('dop_customer_access_token','qa19-owner');
   if(group)localStorage.setItem('dop_group_shopping_v1',JSON.stringify({code:'qa19',mode:'group',target:'qa19'}));
@@ -461,12 +461,12 @@ for(const group of [false,true])for(const scenario of ['price','removed','unchan
  },group);
  let changed=false,cartReads=0,writes=0,nextRevision=0;
  const qty=new Map<string,number>();
- const current=(id:string)=>id===drink.id?{...drink,price:changed&&scenario==='price'?45000:10000}:id===snack.id?snack:unrelated;
- const cart=()=>[...qty].map(([id,quantity])=>({id,productId:id,unitId:'',unitName:current(id).unit,unitMultiplier:1,unitPrice:current(id).price,availableUnitStock:20,quantity,product:current(id)}));
+ const current=(id:string)=>id===drink.id?{...drink,price:changed&&scenario==='price'?45000:10000,active:!(changed&&scenario==='disabled'),name:changed&&scenario==='renamed'?'Nước QA19 mới':drink.name,inventory:changed&&scenario==='stock-zero'?{quantity:0,availableQuantity:0}:drink.inventory}:id===snack.id?snack:unrelated;
+ const cart=()=>[...qty].map(([id,quantity])=>({id,productId:id,unitId:'',unitName:current(id).unit,unitMultiplier:1,unitPrice:current(id).price,availableUnitStock:current(id).inventory!.availableQuantity,quantity,product:current(id)}));
  await page.route('**/api/**',async r=>{
   const path=new URL(r.request().url()).pathname;
   const method=r.request().method();
-  if(path==='/api/products')return r.fulfill({json:[current(drink.id),snack,unrelated]});
+  if(path==='/api/products')return r.fulfill({json:[group&&['disabled','renamed','stock-zero'].includes(scenario)?drink:current(drink.id),snack,unrelated]});
   if(path==='/api/categories')return r.fulfill({json:[{id:'drinks',name:'Đồ uống'},{id:'snacks',name:'Snack'}]});
   if(path.endsWith('/profile'))return r.fulfill({json:{id:'qa19-owner',name:'QA',email:'qa@example.test'}});
   if(path.endsWith('/cart')){if(!group)cartReads++;return r.fulfill({json:group?[]:cart()});}

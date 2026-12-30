@@ -1,10 +1,11 @@
 import { ref, computed, watch } from 'vue';
 import * as customer from '../services/customer';
 import { products } from './catalog';
-import type { CartItem, Product } from '../types';
+import type { CartItem } from '../types';
+import { groupHomePurchasePlan, groupPurchaseState, type GroupPurchaseObservation } from '../utils/productPurchase';
 import { groupBrowseLabel, isGroupFinished } from '../utils/groupLifecycle';
 
-type Snapshot = { isOwner?:boolean; order?:{status:string}|null; id:string; inviteCode:string; name:string; status:string; expiresAt:string; isMember:boolean; revision?:number; members:{isMe?:boolean;readyAt?:string|null;items:{productId:string;unitId?:string;unitMultiplier?:number|null;availableUnitStock?:number;quantity:number;product?:Partial<Product> & {price:number;unit:string;active?:boolean}}[]}[] };
+type Snapshot = { isOwner?:boolean; order?:{status:string}|null; id:string; inviteCode:string; name:string; status:string; expiresAt:string; isMember:boolean; revision?:number; members:{isMe?:boolean;readyAt?:string|null;items:Omit<GroupPurchaseObservation,'mine'>[]}[] };
 type GroupHistory = {id:string;inviteCode:string;name:string;status:string;expiresAt:string;isOwner:boolean;order?:{status:string;total:number;sellerOrders?:{status:string;total:number}[]}|null};
 export const groupHistory=ref<GroupHistory[]>([]);
 export const groupMenuVisible=computed(()=>!!activeGroup.value&&!isGroupFinished(activeGroup.value));
@@ -186,7 +187,24 @@ export function groupSnapshotLines(code:string,mine=true):CartItem[]{
 }
 export const groupCartLines=computed<CartItem[]>(()=>groupSnapshotLines(groupTarget.value));
 
-export async function changeGroupProduct(id:string,delta:number,unitId:string|undefined,target:string){
+// Only the selected, fresh, authorized room contributes Home purchase evidence.
+// Do not merge selected-pack prices into the global catalogue.
+export const homeGroupObservations=computed<GroupPurchaseObservation[]>(()=>{
+ const room=activeGroup.value;
+ if(!groupFresh.value || !customer.connected.value || !room?.isMember || room.inviteCode!==groupTarget.value)return [];
+ return room.members.flatMap(member=>member.items.map(row=>({...row,mine:!!member.isMe})));
+});
+export const homeGroupCatalogConflicts=computed(()=>{
+ const rows=homeGroupObservations.value;
+ if(!rows.length)return '';
+ const ids=new Set(rows.map(row=>row.productId));
+ return products.filter(product=>ids.has(product.id)).flatMap(product=>{
+  const conflict=groupPurchaseState(product,rows).conflict;
+  return conflict?[JSON.stringify([activeGroup.value?.id,product.id,conflict])]:[];
+ }).sort().join('|');
+});
+
+export async function changeGroupProduct(id:string,delta:number,unitId:string|undefined,target:string,verifyHomeIncrease=false){
  if(!target||target!==groupTarget.value||groupBusy.value||groupRestoring.value||!canShopForGroup.value)return false;
  const group=activeGroup.value;
  if(!group||!Number.isSafeInteger(delta)||delta===0)return false;
@@ -200,6 +218,12 @@ export async function changeGroupProduct(id:string,delta:number,unitId:string|un
     ??(requested===defaultId?mine.find(i=>i.productId===id&&!i.unitId):undefined);
   const old=row?.quantity??0,quantity=old+delta;
   if(quantity<0||quantity>99)return false;
+  if(verifyHomeIncrease&&delta>0){
+    const product=products.find(p=>p.id===id);
+    if(!product || (requested && !product.units?.some(u=>u.id===requested)))return false;
+    const plan=groupHomePurchasePlan(product,groupCartLines.value,homeGroupObservations.value,delta,product.units?.find(u=>u.id===requested));
+    if(plan.maxAdd<delta)return false;
+  }
   await customer.request('/commerce/group-orders/'+encodeURIComponent(group.id)+'/items/'+encodeURIComponent(id),'PUT',{unitId:row?.unitId??requested,quantity,expectedQuantity:old});
   await refreshGroup(target);return true;
  }catch{await refreshGroup(target);return false;}finally{groupBusy.value=false;}

@@ -13,9 +13,9 @@ import { filtersToQuery } from '../../utils/classifiedFilters';
 import { selectHomeMarketRows, homeMarketRowTones, freshHomeMarketOffer, matchesHomeMarketOffer, homeMarketObservationConflict, selectHomeBoardPreviews, validHomeBoardSnapshot, nextHomeBoardExpiry, type HomeMarketPreview, type HomeMarketFilter, type HomeBoardFilter, type HomeBoardPreview } from '../../utils/homeCommunity';
 import ProductCard from '../ProductCard.vue';
 import { useBrowseBasket } from '../../composables/useBrowseBasket';
-import { activeGroup, groupFresh, groupSnapshotLines, refreshGroup } from '../../stores/groupShopping';
+import { refreshGroup } from '../../stores/groupShopping';
 import { actions, personalCartSession, reloadRemoteCart } from '../../runtime/storefront';
-import { belongsToProduct, canonicalCartUnit, purchasePlan } from '../../utils/productPurchase';
+import { belongsToProduct, canonicalCartUnit } from '../../utils/productPurchase';
 import { readStageMarketShop } from '../../utils/stageSellerDiscovery';
 import type { PartnerStorePublic } from '../../types';
 
@@ -37,7 +37,7 @@ const marketRowTones = computed(() => homeMarketRowTones(marketRows.value));
 watch(marketRows, rows => {
   if (isMarket.value) emit('shown-products', rows.flatMap(row => row.offers.map(offer => offer.productId)));
 }, {immediate: true});
-const { lines: basketLines, blocked: groupBlocked, blockedReason: basketBlockedReason, add, step, target } = useBrowseBasket();
+const { lines: basketLines, groupPlan, groupConflict, blocked: groupBlocked, blockedReason: basketBlockedReason, add, step, target } = useBrowseBasket();
 const addingSku = ref<string | null>(null);
 const marketFeedback = ref('');
 // A visible cue complements the existing native horizontal rail. It also
@@ -62,11 +62,7 @@ function marketUnit(offer: HomeMarketPreview) {
   return offer.product.units?.find(unit => unit.id === offer.unitId);
 }
 function marketPlan(offer: HomeMarketPreview) {
-  const own=purchasePlan(offer.product,basketLines.value,1,marketUnit(offer));
-  if(!v1 || !target.value)return own;
-  // Group stock is shared, but the stepper always displays only my quantity.
-  const combined=purchasePlan(offer.product,[...basketLines.value,...groupSnapshotLines(target.value,false)],1,marketUnit(offer));
-  return {...own,canAdd:combined.canAdd};
+  return groupPlan(offer.product,1,marketUnit(offer));
 }
 // Absence after a known catalogue observation means a listing may have been
 // disabled. An independently loaded public preview is not inherently invalid.
@@ -81,16 +77,8 @@ function marketConflict(offer: HomeMarketPreview) {
     if(conflict)conflicts.push('catalog:'+conflict);
   } else if(hasCatalogSnapshot.value && knownCatalogIds.has(offer.productId)) conflicts.push('catalog:removed');
   if(target.value){
-    if(groupFresh.value && activeGroup.value?.inviteCode===target.value){
-      for(const row of activeGroup.value.members.flatMap(member=>member.items)){
-        if(row.productId!==offer.productId || row.quantity<=0)continue;
-        const unitId=row.unitId||canonicalCartUnit({id:row.productId,qty:row.quantity,stock:0,checked:true},offer.product);
-        const conflict=homeMarketObservationConflict(offer,row.product??{},{
-          unitId,unitName:row.product?.unit,unitMultiplier:row.unitMultiplier,unitPrice:row.product?.price,stock:row.availableUnitStock,
-        });
-        if(conflict)conflicts.push('group:'+unitId+':'+conflict);
-      }
-    }
+    const conflict=groupConflict(offer.product);
+    if(conflict)conflicts.push('group:'+conflict);
   } else if(connected.value){
     for(const line of basketLines.value){
       if(line.qty<=0 || !belongsToProduct(line,offer.product))continue;

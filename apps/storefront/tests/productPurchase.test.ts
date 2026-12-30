@@ -1,5 +1,5 @@
 import { describe,it,expect } from 'vitest';
-import { purchasePlan,pairPlan } from '../src/utils/productPurchase';
+import { purchasePlan,pairPlan,groupHomePurchasePlan,groupPurchaseState, type GroupPurchaseObservation } from '../src/utils/productPurchase';
 import { PRODUCTS } from './fixtures/catalog';
 import type { CartItem } from '../src/types';
 const primary={...PRODUCTS[0],inventory:{quantity:5}};
@@ -55,5 +55,42 @@ describe('HOME-01 physical stock across legacy and canonical units',()=>{
   it('treats combo IDs as opaque, rather than splitting by colon',()=>{
     const combo={...primary,id:'combo:special',category:'combo',inventory:{quantity:2}};
     expect(purchasePlan(combo,[line(combo.id,2)],1)).toMatchObject({inCart:2,canAdd:false,canBuy:true});
+  });
+});
+
+
+describe('HOME-01 H20 authoritative shared group stock',()=>{
+  const single={id:'single',productId:primary.id,name:'Gói',multiplier:1,price:9000,oldPrice:null,imagePath:null,isDefault:true,sortOrder:0};
+  const pack={...single,id:'pack',name:'Lốc 6',multiplier:6,price:48000,isDefault:false,sortOrder:1};
+  const sku={...primary,units:[single,pack],inventory:{quantity:20,availableQuantity:20}};
+  const row=(mine:boolean,quantity:number,unit=single,stock=20):GroupPurchaseObservation=>({
+    mine,productId:sku.id,unitId:unit.id,unitMultiplier:unit.multiplier,quantity,availableUnitStock:Math.floor(stock/unit.multiplier),
+    product:{name:sku.name,active:true,unit:unit.name,price:unit.price,inventory:{quantity:stock+2,reservedQuantity:2}},
+  });
+  const mine={...line(sku.id+':single',1),productId:sku.id,unitId:'single'};
+  it('separates my stepper from the whole group and recovers capacity after another member decreases',()=>{
+    expect(groupHomePurchasePlan(sku,[mine],[row(true,1),row(false,19)],1,single)).toMatchObject({inCart:1,usedBase:20,maxAdd:0,canAdd:false});
+    expect(groupHomePurchasePlan(sku,[mine],[row(true,1),row(false,18)],1,single)).toMatchObject({inCart:1,usedBase:19,maxAdd:1,canAdd:true});
+  });
+  it('uses base availability across packs without mistaking a pack count for physical stock',()=>{
+    const observed=row(true,1,pack,6);
+    expect(groupPurchaseState(sku,[observed]).conflict).toContain('availableBase');
+    expect(groupHomePurchasePlan({...sku,inventory:{quantity:8,availableQuantity:6}},[],[observed],1,single)).toMatchObject({conflict:'',maxAdd:0,canAdd:false});
+    expect(groupHomePurchasePlan({...sku,inventory:{quantity:9,availableQuantity:7}},[],[row(true,1,pack,7)],1,single)).toMatchObject({conflict:'',maxAdd:1,canAdd:true});
+  });
+  it('locks stale selected terms, removed units and unavailable product despite unchanged price',()=>{
+    const disabled=row(true,1);disabled.product!.active=false;
+    const renamed=row(true,1);renamed.product!.name='Mới';
+    for(const observed of [disabled,renamed,{...row(true,1),unitId:'removed',unitMultiplier:null}]){
+      expect(groupHomePurchasePlan(sku,[mine],[observed],1,single).canAdd).toBe(false);
+      expect(groupPurchaseState(sku,[observed]).conflict).not.toBe('');
+    }
+  });
+  it('caps each shopper at 99, not all members together, and does not infer base stock from rounded pack stock',()=>{
+    const large={...sku,inventory:{quantity:200,availableQuantity:200}};
+    expect(groupHomePurchasePlan(large,[mine],[row(true,1,single,200),row(false,99,single,200)],1,single)).toMatchObject({inCart:1,maxAdd:98,canAdd:true});
+    const raw=row(true,1,pack,18);delete raw.product!.inventory;
+    // 18..23 physical units are compatible with 3 packs. Do not infer 18.
+    expect(groupPurchaseState(sku,[raw]).conflict).toBe('');
   });
 });

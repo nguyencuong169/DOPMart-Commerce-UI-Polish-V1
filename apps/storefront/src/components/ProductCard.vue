@@ -17,7 +17,7 @@ import type { SearchCardTitle } from '../utils/searchCardTitle';
 import PriceDisplay from './common/PriceDisplay.vue';
 import { smallestHomeUnit, browseSaleUnit, homeUnitDisplay, homeUnitDetailLink } from '../utils/homeSaleUnit';
 import QuantitySelector from './common/QuantitySelector.vue';
-import { belongsToProduct, canonicalCartUnit, cartUnitQuantity, purchasePlan } from '../utils/productPurchase';
+import { belongsToProduct, canonicalCartUnit, cartUnitQuantity } from '../utils/productPurchase';
 import { stockLimit } from '../utils/guestCart';
 import { formatMoney } from '../utils/formatMoney';
 import {
@@ -109,9 +109,10 @@ watch(unavailable, () => { void nextTick(watchNotice); });
 onMounted(watchNotice);
 const badge = computed(() => resolveCardBadge(displayed.value, props.shelfContext));
 const priceUnitLabel = computed(() => homeUnit.value ? null : browseUnit.value && (props.product.units?.length ?? 0) > 1 ? browseUnit.value.name : resolveCardPriceUnit(props.product));
-const { lines: basketLines, blocked: groupBlocked, blockedReason: basketBlockedReason, forGroup, add, step, target, route: basketRoute } = useBrowseBasket();
+const { lines: basketLines, groupPlan, groupConflict, blocked: groupBlocked, blockedReason: basketBlockedReason, forGroup, add, step, target, route: basketRoute } = useBrowseBasket();
+const groupTermsUnconfirmed = computed(()=>!!homePurchaseReason && !!groupConflict(props.product));
 const guardReason = computed(() => (homePurchaseReason ? basketBlockedReason.value : '') || (props.purchaseGuard ? props.purchaseGuard.reason :
-  homePurchaseReason ? homePurchaseReason.value || homeComboPurchaseReason(props.product) : ''));
+  homePurchaseReason ? homePurchaseReason.value || homeComboPurchaseReason(props.product) || (groupTermsUnconfirmed.value?'Thông tin món chưa xác nhận':'') : ''));
 const guardPending = computed(() => !!props.purchaseGuard?.pending);
 // The market supplies a fresh-offer adapter, but the actual buttons, exact-unit
 // quantity and focus restoration belong to this common card.
@@ -126,7 +127,7 @@ const exactUnit = (line: CartItem) => canonicalCartUnit(line, props.product);
 const primaryCartLine = computed(() => !v2 && displayUnit.value
   ? cartLines.value.find(i => exactUnit(i) === displayUnit.value?.id)
   : homeUnit.value ? cartLines.value.find(i => i.unitId === homeUnit.value?.id || i.id === `${props.product.id}:${homeUnit.value?.id}`) : cartLines.value[0]);
-const unitPlan = computed(() => displayUnit.value ? purchasePlan(props.product, cartLines.value, 1, displayUnit.value) : null);
+const unitPlan = computed(() => displayUnit.value ? groupPlan(props.product, 1, displayUnit.value) : null);
 const inCart = computed(() => props.purchaseGuard?.quantity ?? (!v2 && displayUnit.value ? cartUnitQuantity(props.product, cartLines.value, displayUnit.value.id) : unitPlan.value?.inCart ?? cartLines.value.reduce((sum, i) => sum + i.qty, 0)));
 const atLimit = computed(() => {
   if (unitPlan.value) return !unitPlan.value.canAdd;
@@ -136,7 +137,7 @@ const atLimit = computed(() => {
     const minMult = Math.min(...units.value.map(u => u.multiplier || 1));
     return baseStock - usedBase < minMult;
   }
-  return !v2 ? !purchasePlan(props.product,cartLines.value,1).canAdd : inCart.value >= stockLimit(props.product);
+  return !v2 ? !groupPlan(props.product,1).canAdd : inCart.value >= stockLimit(props.product);
 });
 const physicalStock = computed(() => props.product.inventory?.quantity ?? 0);
 const displayedStock = computed(() => Math.floor(physicalStock.value / (displayUnit.value?.multiplier ?? 1)));
@@ -226,7 +227,7 @@ function positionPicker() {
 }
 
 function unitCanAdd(u: ProductUnit) {
-  return !(!props.purchaseGuard && homePurchaseReason?.value) && !props.purchaseGuard?.unitReason?.(u) && purchasePlan(props.product, cartLines.value, 1, u).canAdd;
+  return !(!props.purchaseGuard && homePurchaseReason?.value) && !props.purchaseGuard?.unitReason?.(u) && groupPlan(props.product, 1, u).canAdd;
 }
 
 function openUnitPicker(event?: MouseEvent) {
@@ -443,7 +444,7 @@ onBeforeUnmount(() => {
   >
     <div class="commerce-card-visual">
       <div class="product-top">
-        <span v-if="badge && !purchaseGuard?.priceUnconfirmed" class="badge" :class="'badge-' + badge.kind">{{ badge.label }}</span>
+        <span v-if="badge && !purchaseGuard?.priceUnconfirmed && !groupTermsUnconfirmed" class="badge" :class="'badge-' + badge.kind">{{ badge.label }}</span>
         <span v-else class="badge-spacer" aria-hidden="true"></span>
         <button
           type="button"
@@ -515,7 +516,7 @@ onBeforeUnmount(() => {
       </div>
     </div>
     <div ref="bottomEl" class="product-bottom" :class="{ 'card-wide-price': !v2 && (inCart >= 100 || [displayed.price, displayed.oldPrice].some(amount => amount != null && formatMoney(amount).length > 7)) }">
-      <div v-if="purchaseGuard?.priceUnconfirmed" class="price-col"><span class="price-unit" role="status">Giá chưa xác nhận</span></div>
+      <div v-if="purchaseGuard?.priceUnconfirmed || groupTermsUnconfirmed" class="price-col"><span class="price-unit" role="status">Giá chưa xác nhận</span></div>
       <PriceDisplay v-else :price="displayed.price" :old-price="displayed.oldPrice" :unit-label="priceUnitLabel" :class="{ 'price-unit-repeated': !v2 && priceUnitLabel && priceUnitLabel === specLine }" />
 
       <slot v-if="$slots.purchase" name="purchase" />
@@ -628,7 +629,7 @@ onBeforeUnmount(() => {
         <template v-if="smartMulti">
           <div v-for="u in units" :key="u.id" class="card-unit-option smart-unit-option">
             <span class="card-unit-art" aria-hidden="true"><ProductArtworkImage :product="homeUnitDisplay(product,u)" alt="" eager/><small v-if="u.multiplier>1" class="card-unit-multiplier">×{{u.multiplier}}</small></span>
-            <span class="card-unit-info"><span class="card-unit-name">{{u.name}}</span><strong class="card-unit-price">{{formatMoney(u.price)}}</strong><small v-if="!unitCanAdd(u)" class="card-unit-in-cart">{{purchaseGuard?.unitReason?.(u) || guardReason || 'Chưa đủ tồn'}}</small></span>
+            <span class="card-unit-info"><span class="card-unit-name">{{u.name}}</span><strong class="card-unit-price">{{groupTermsUnconfirmed ? "Chưa xác nhận" : formatMoney(u.price)}}</strong><small v-if="!unitCanAdd(u)" class="card-unit-in-cart">{{purchaseGuard?.unitReason?.(u) || guardReason || 'Chưa đủ tồn'}}</small></span>
             <QuantitySelector v-if="unitInCartQty(u.id)>0" card :model-value="unitInCartQty(u.id)" :min="0" :label="'Số lượng '+u.name+' trong giỏ'" :disabled="groupBlocked || guardPending || loading || adding || stepping" :increase-disabled="!unitCanAdd(u)" @step="(delta,event)=>stepUnit(u,delta,event)"/>
             <button v-else type="button" class="btn-primary cart-add-btn" :aria-label="'Thêm '+u.name+' — '+formatMoney(u.price)" :disabled="groupBlocked || guardPending || loading || adding || stepping || !unitCanAdd(u)" @click="stepUnit(u,1,$event)"><ShoppingCart :size="18" aria-hidden="true"/></button>
           </div>
