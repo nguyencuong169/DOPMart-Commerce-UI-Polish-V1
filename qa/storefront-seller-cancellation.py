@@ -104,6 +104,10 @@ with sync_playwright() as p:
         page.reload()
         amount(page, 'Tổng lúc đặt', '70.630')
         amount(page, TOTAL, '63.630')
+        if version in ('v1', 'v3'):
+            expect(page.get_by_text('Tổng ưu đãi sản phẩm lúc đặt', exact=True).first).to_be_visible()
+            expect(page.get_by_text('Ưu đãi sản phẩm · DOP10', exact=True)).to_have_count(0)
+            expect(page.get_by_text('Giảm lúc đặt', exact=False).filter(has_text='XECHIEU2K').first).to_be_visible()
         if version == 'v3':
             page.emulate_media(forced_colors='active')
             assert page.evaluate("matchMedia('(forced-colors: active)').matches")
@@ -139,7 +143,7 @@ with sync_playwright() as p:
         act(group_order, 'seller', 'confirmed', 'pending')
         act(group_order, 'seller', 'shipping', 'confirmed')
         page.reload()
-        if version == 'v1':
+        if version in ('v1', 'v3'):
             costs = page.locator('.gs-placed-cost-detail')
             expect(costs).to_be_visible()
             costs.locator('summary').click()

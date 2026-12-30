@@ -1205,7 +1205,7 @@ onUnmounted(() => {
                     <li v-for="seller in o.sellerOrders" :key="seller.id">
                       <span>{{ seller.sellerName }}</span>
                       <strong>{{ seller.status === 'cancelled' ? 'Không thu tiền' : formatMoney(seller.total) }}</strong>
-                      <small>{{ normalizeOrderStatus(seller.status).label }}<template v-if="seller.voucherCode && seller.discount"> · {{ !v2 && seller.status === 'cancelled' ? 'Giảm lúc đặt' : 'Đã giảm' }} {{ formatMoney(seller.discount) }} ({{ seller.voucherCode }})</template></small>
+                      <small>{{ normalizeOrderStatus(seller.status).label }}<template v-if="seller.voucherCode && seller.discount"> · {{ seller.status === 'cancelled' ? 'Giảm lúc đặt' : 'Đã giảm' }} {{ formatMoney(seller.discount) }} ({{ seller.voucherCode }})</template></small>
                     </li>
                   </ul>
                 </template>
@@ -1302,7 +1302,7 @@ onUnmounted(() => {
                     ><strong>{{ o.shippingFee === 0 ? 'Miễn phí' : formatMoney(o.shippingFee) }}</strong>
                   </div>
                   <div v-if="o.merchandiseDiscount" class="customer26-detail-line">
-                    <span>{{ !v2 && o.sellerOrders?.length ? 'Tổng ưu đãi sản phẩm lúc đặt' : 'Ưu đãi sản phẩm' + (o.promotionCode ? ' · ' + o.promotionCode : '') }}</span>
+                    <span>{{ sellerCommerce && o.sellerOrders?.length ? 'Tổng ưu đãi sản phẩm lúc đặt' : 'Ưu đãi sản phẩm' + (o.promotionCode ? ' · ' + o.promotionCode : '') }}</span>
                     <strong>−{{ formatMoney(o.merchandiseDiscount) }}</strong>
                   </div>
                   <div v-if="o.shippingDiscount" class="customer26-detail-line">

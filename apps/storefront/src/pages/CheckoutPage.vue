@@ -120,6 +120,9 @@ const hasSelfFulfilled = computed(() => partnerSellers.value.some(seller => sell
 const acceptsDopVoucher = computed(() => !hasPartner.value || sellerGroups.value.some(group => group.storeId === null));
 const voucherSellers = computed(() => partnerSellers.value.filter(seller => seller.voucherEligible !== false));
 const selectedSellerIds = computed(() => voucherSellers.value.map(seller => seller.storeId));
+const reviewVouchers = computed(() => reviewSnapshot.value?.quote.sellerOrders?.filter(
+  part => part.voucherCode && part.discount > 0,
+) ?? []);
 const sellerVoucherError=ref<{storeId:string;message:string}|null>(null);
 const sellerVoucherInput = ref<Record<string,string>>(Object.assign(Object.create(null), checkoutDraft.sellerVouchers));
 const typedSellerVouchers = computed(() => selectedSellerVoucherCodes(selectedSellerIds.value, sellerVoucherInput.value));
@@ -200,7 +203,8 @@ const serverQuote = ref<customer.Quote | null>(null);
 const lastConfirmedQuote = ref<{ signature: string; quote: customer.Quote } | null>(null);
 const displayedQuote = computed(() =>
   serverQuote.value ??
-  (!v2 && !quoteFailure.value && !sellerVoucherError.value && (voucherDirty.value || quoteBusy.value) && lastConfirmedQuote.value?.signature === signature.value
+  ((!v2 || v3) && !usePrepaid.value && lastConfirmedQuote.value?.signature === signature.value &&
+    (sellerVoucherError.value || (!quoteFailure.value && (voucherDirty.value || quoteBusy.value)))
     ? lastConfirmedQuote.value.quote
     : null),
 );
@@ -269,9 +273,10 @@ const checkExistingOrder = computed(() =>
 const appliedPrepaid = computed(() => serverQuote.value?.prepaid?.applied ?? 0);
 const prepaidFullyCovers = computed(() => appliedPrepaid.value > 0 && serverQuote.value?.amountDue === 0);
 const totalAmount = computed(() => serverQuote.value?.amountDue ?? serverQuote.value?.total ?? totals.value.subtotal);
+const displayedAmount = computed(() => displayedQuote.value?.amountDue ?? displayedQuote.value?.total ?? totals.value.subtotal);
 const totalLabel = computed(() => serverQuote.value
   ? appliedPrepaid.value > 0 ? (prepaidFullyCovers.value ? "Không thu COD" : "COD khi nhận hàng") : "Tổng thanh toán"
-  : selectedUnavailable.value.length ? "Tạm tính phần còn hàng" : "Tạm tính");
+  : displayedQuote.value ? "Báo giá gần nhất" : selectedUnavailable.value.length ? "Tạm tính phần còn hàng" : "Tạm tính");
 const previousPayment = ref<{ due: number; prepaid: number } | null>(null);
 const priceReviewNotice = ref<HTMLElement | null>(null);
 const recovery = ref<"checking" | "failed" | "retry" | "ready">(v2 ? "ready" : "checking");
@@ -920,7 +925,13 @@ async function submit() {
               <div><dt>Số điện thoại</dt><dd>{{ form.phone.trim() }}</dd></div>
               <div><dt>Địa chỉ giao</dt><dd>{{ form.street.trim() }}</dd></div>
               <div><dt>Thanh toán</dt><dd>{{ prepaidFullyCovers ? 'Thẻ trả trước · Không thu COD' : appliedPrepaid > 0 ? 'Thẻ trả trước + COD' : 'Khi nhận hàng (COD)' }}</dd></div>
-              <div v-if="appliedCode && acceptsDopVoucher"><dt>{{ hasPartner ? 'Voucher DOP Mart' : 'Mã ưu đãi' }}</dt><dd>{{ appliedCode }}</dd></div>
+              <template v-if="v3 && reviewVouchers.length">
+                <div v-for="part in reviewVouchers" :key="part.partnerStoreId ?? 'dop'">
+                  <dt>Voucher {{ part.sellerName }}</dt>
+                  <dd>{{ part.voucherCode }} · giảm {{ formatMoney(part.discount) }}</dd>
+                </div>
+              </template>
+              <div v-else-if="appliedCode && acceptsDopVoucher"><dt>{{ hasPartner ? 'Voucher DOP Mart' : 'Mã ưu đãi' }}</dt><dd>{{ appliedCode }}</dd></div>
             </dl>
             <button type="button" class="purchase-btn purchase-btn-outline" :disabled="submitting" @click="editCheckout">
               <ArrowLeft :size="16" aria-hidden="true" /> Chỉnh sửa thông tin
@@ -1349,11 +1360,11 @@ async function submit() {
             :coupon-discount="displayedQuote.merchandiseDiscount"
             :coupon-code="displayedQuote.merchandiseDiscount > 0 && !hasPartner ? (appliedCode || 'ưu đãi') : undefined"
             :coupon-label="hasPartner ? 'Tổng ưu đãi' : undefined"
-            :grand-total="serverQuote ? totalAmount : (displayedQuote.amountDue ?? displayedQuote.total)"
+            :grand-total="displayedAmount"
             :prepaid-amount="serverQuote ? appliedPrepaid : (displayedQuote.prepaid?.applied ?? 0)"
             :prepaid-balance="v2 ? displayedQuote.prepaid?.balance : undefined"
             :prepaid-remaining="displayedQuote.prepaid?.remaining"
-            :total-label="serverQuote ? totalLabel : 'Tổng báo giá gần nhất'"
+            :total-label="totalLabel"
           />
           <template v-else-if="customer.remote">
             <div class="purchase-estimate">
@@ -1486,9 +1497,9 @@ async function submit() {
               :class="{ 'checkout-v1-rail-review': compactRail }"
               :type="compactRail ? 'button' : undefined"
               :aria-controls="compactRail ? 'checkout-order-heading' : undefined"
-              :aria-label="compactRail ? `Xem đơn • ${selectedCount} sản phẩm, ${totalLabel}: ${formatMoney(totalAmount)}` : undefined"
+              :aria-label="compactRail ? `Xem đơn • ${selectedCount} sản phẩm, ${totalLabel}: ${formatMoney(displayedAmount)}` : undefined"
               @click="reviewOrderSummary">
-              <small>{{ totalLabel }}</small><strong>{{ formatMoney(totalAmount) }}</strong>
+              <small>{{ totalLabel }}</small><strong>{{ formatMoney(displayedAmount) }}</strong>
               <span v-if="compactRail" class="checkout-v1-rail-count" aria-hidden="true">{{ selectedCount }} món <ChevronRight :size="14" /></span>
             </component>
             <DopAsyncButton v-if="checkExistingOrder&&!v2" class="purchase-btn purchase-btn-primary" phase="recovery" label="Kiểm tra đơn hàng"
