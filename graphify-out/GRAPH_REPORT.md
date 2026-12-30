@@ -1,17 +1,17 @@
 # Graph Report - dop-404-publish  (2026-12-30)
 
 ## Corpus Check
-- 1410 files · ~1,362,046 words
+- 1410 files · ~1,362,395 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 103 file(s) not represented in the graph (top: .csv 39, .woff2 39, (none) 7)
 
 ## Summary
-- 13717 nodes · 30407 edges · 426 communities (360 shown, 66 thin omitted)
+- 13717 nodes · 30409 edges · 425 communities (359 shown, 66 thin omitted)
 - Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 751 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `05d4fa18`
+- Built from commit: `a53b02da`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -377,7 +377,6 @@
 - code
 - useScrollReveal
 - visualFixture.ts
-- account-v1-reliability.spec.ts
 - WishlistChange
 - commercePalette.test.ts
 - storefront-seller-cancellation.py
@@ -436,13 +435,13 @@
   .ui-craft/brief.md → apps/admin/src/composables/useConfirmDialog.ts
 - `Admin button audit addendum (2026-12-07)` --references--> `useConfirmDialog()`  [INFERRED]
   .ui-craft/brief.md → apps/admin/src/composables/useConfirmDialog.ts
-- `refreshFromPeer()` --indirect_call--> `session()`  [INFERRED]
-  apps/storefront/src/components/common/NotificationPreferences.vue → prototypes/storefront-v43/tests/ui/product-purchase-parity.cjs
+- `drainRefresh()` --indirect_call--> `session()`  [INFERRED]
+  apps/storefront/src/components/common/NotificationInbox.vue → prototypes/storefront-v43/tests/ui/product-purchase-parity.cjs
 
 ## Import Cycles
 - 2-file cycle: `apps/storefront/src/services/customer.ts -> apps/storefront/src/stores/auth.ts -> apps/storefront/src/services/customer.ts`
 
-## Communities (426 total, 66 thin omitted)
+## Communities (425 total, 66 thin omitted)
 
 ### Community 0 - "announcements.ts"
 Cohesion: 0.05
@@ -1782,11 +1781,7 @@ Nodes (8): document(), h16Sample, product, order, product, fixtureHeaders, plans
 
 ### Community 386 - "visualFixture.ts"
 Cohesion: 0.05
-Nodes (24): required, root, catalog, subtotal, themes, store, fixture(), mobileMainSurfaces (+16 more)
-
-### Community 387 - "account-v1-reliability.spec.ts"
-Cohesion: 0.50
-Nodes (4): Address, fixture(), product, reviewed()
+Nodes (28): required, root, Address, fixture(), product, reviewed(), catalog, subtotal (+20 more)
 
 ### Community 388 - "WishlistChange"
 Cohesion: 0.23
@@ -1901,7 +1896,7 @@ _Questions this graph is uniquely positioned to answer:_
 - **Should `announcements.ts` be split into smaller, more focused modules?**
   _Cohesion score 0.047685834502103785 - nodes in this community are weakly interconnected._
 - **Why does `Product` connect `storefront/src/types/index.ts` to `GuestCheckoutPanel.vue`, `GroupOrderBanner.vue`, `ProductDetailPage.vue`, `productArtwork.ts`, `CartPage.vue`, `GroupOrderPage.vue`, `HomePage.vue`, `HomeCommunity.vue`, `formatMoney`, `packCardDesign.ts`, `Classifieds.vue`, `PartnerMarket.vue`, `handleCreateGroup`, `ProductPack.vue`, `storefront/src/components/ProductCard.vue`, `runtime/storefront.ts`, `cart-rebuy.integration.mjs`, `stores/catalog.ts`, `design-v2/StageHome.vue`, `ref_node_fs`, `ref_playwright_test`, `deals-v1-reliability.spec.ts`, `guest-checkout-recovery-v1.spec.ts`, `home-visible-card-rows.spec.ts`, `test_skill_script_paths.py`, `customer-passkey.mjs`, `visualFixture.ts`, `v1-pro-max-wave123.spec.ts`, `v1-product-detail-recovery.spec.ts`, `deal-studio.spec.ts`, `@types/node@^22.0.0`, `vitest@^5.1.2`, `masthead-polish.spec.ts`, `v1-audit-remediation.spec.ts`?**
-  _High betweenness centrality (0.021) - this node is a cross-community bridge._
+  _High betweenness centrality (0.032) - this node is a cross-community bridge._
 - **Are the 11 inferred relationships involving `createNativeCommerce()` (e.g. with `authenticate()` and `buyNow()`) actually correct?**
   _`createNativeCommerce()` has 11 INFERRED edges - model-reasoned connections that need verification._
 - **Should `GuestCheckoutPanel.vue` be split into smaller, more focused modules?**

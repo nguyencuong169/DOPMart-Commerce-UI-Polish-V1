@@ -318,9 +318,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/pages/AccountPage.vue": {
-    "mtime": 1798605020.1700866,
-    "seen": 1798605045.0456173,
-    "ast_hash": "b44e90a5652c3279b9952231384e9cc6",
+    "mtime": 1798605490.8594964,
+    "seen": 1798605532.103721,
+    "ast_hash": "0b6231039cbde7be56dbff04ca3a18c1",
     "semantic_hash": ""
   },
   "apps/storefront/src/pages/CartPage.vue": {
@@ -2148,9 +2148,9 @@
     "semantic_hash": ""
   },
   ".ui-craft/brief.md": {
-    "mtime": 1798605020.1660867,
-    "seen": 1798605045.0485663,
-    "ast_hash": "a0d586ae45589a4d33fde5ed5fdc4cbb",
+    "mtime": 1798605481.245097,
+    "seen": 1798605532.104848,
+    "ast_hash": "3e3bbcd5f59398dc0d341d19305abade",
     "semantic_hash": ""
   },
   ".ui-craft/decisions.md": {
@@ -8670,9 +8670,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/account-v1-reliability.spec.ts": {
-    "mtime": 1798591586.0443215,
-    "seen": 1798605045.0464876,
-    "ast_hash": "738228354283b07a5371f20357e0a46e",
+    "mtime": 1798605490.8597405,
+    "seen": 1798605532.104046,
+    "ast_hash": "f2533375f3ffd198afc27b46c878d52d",
     "semantic_hash": ""
   },
   "apps/storefront/tests/e2e/auth-v1-reliability.spec.ts": {
@@ -8964,9 +8964,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/components/common/AccountAuthMethods.vue": {
-    "mtime": 1798591586.0168352,
-    "seen": 1798605045.0453837,
-    "ast_hash": "3ae6ff659c7b1a7c44f8d1159921a118",
+    "mtime": 1798605241.6270468,
+    "seen": 1798605389.8398242,
+    "ast_hash": "b487681eab1532824999fe570a90623e",
     "semantic_hash": ""
   },
   "qa/customer-passkey.mjs": {
@@ -10188,9 +10188,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles/pages/commerce.css": {
-    "mtime": 1798605020.1700866,
-    "seen": 1798605045.0452816,
-    "ast_hash": "7132d7c4e1af52d5efa8014feb4064db",
+    "mtime": 1798605323.917663,
+    "seen": 1798605389.83955,
+    "ast_hash": "10af2e700edfd767e8f6aede68f1853e",
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles/pages/deals.css": {
@@ -10200,9 +10200,9 @@
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles/pages/desktop-layout.css": {
-    "mtime": 1798591586.011455,
-    "seen": 1798605045.0452867,
-    "ast_hash": "9a6595b041ab38598d312bed1e7ba31f",
+    "mtime": 1798605323.9178894,
+    "seen": 1798605389.8395574,
+    "ast_hash": "48bafe868515b8467875df17a0017a55",
     "semantic_hash": ""
   },
   "apps/storefront/src/assets/styles/pages/group-studio.css": {

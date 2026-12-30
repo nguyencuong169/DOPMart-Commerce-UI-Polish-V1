@@ -1814,7 +1814,7 @@ const activeOrderArtwork = computed(() => {
             </div>
             <form class="customer26-form" novalidate @submit.prevent="saveProfile">
               <div v-if="!v2" class="customer26-fields">
-                <DopFormField id="account-prof-name" label="Họ và tên" :error="profileValidation.errors.name" error-id="account-prof-name-err" :state="busy?'pending':'idle'">
+                <DopFormField id="account-prof-name" label="Họ và tên" required :error="profileValidation.errors.name" error-id="account-prof-name-err" :state="busy?'pending':'idle'">
                   <template #default="{attrs}"><input v-bind="attrs" class="checkout-input" v-model="draft.name" autocomplete="name" required maxlength="200" @blur="profileValidation.blur('name')" @input="profileNotice='';nextTick(()=>profileValidation.change('name'))"/></template>
                 </DopFormField>
                 <DopFormField id="account-prof-phone" label="Điện thoại" :error="profileValidation.errors.phone" error-id="account-prof-phone-err" :state="busy?'pending':'idle'">
@@ -1877,7 +1877,9 @@ const activeOrderArtwork = computed(() => {
                 <Check v-if="v2||profilePhase==='success'" :size="18" aria-hidden="true" /> {{ profileNotice }}
               </p>
               <div class="customer26-form-actions">
+                <!-- Keep pointer activation stable when an input blur inserts inline feedback. -->
                 <DopAsyncButton v-if="!v2" type="submit" class="purchase-btn purchase-btn-primary"
+                  @pointerdown.prevent
                   :label="profileChecking?'Đang kiểm tra…':busy?'Đang lưu…':profileRecovery?'Kiểm tra lại':profilePhase==='success'?'Đã lưu':'Lưu thay đổi'"
                   :phase="profilePhase" :disabled="busy"/>
                 <button v-else

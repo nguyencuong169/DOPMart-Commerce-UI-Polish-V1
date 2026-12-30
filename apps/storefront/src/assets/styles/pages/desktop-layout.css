@@ -126,6 +126,11 @@
   html[data-storefront-design="v1"] .customer26 .customer26-address:has(.customer26-address-actions) > div > p:last-of-type { grid-column: 2; grid-row: 1 / span 2; }
   html[data-storefront-design="v1"] .customer26 .customer26-address-actions { grid-column: 3; grid-row: 1 / span 2; }
   html[data-storefront-design="v1"] .customer26 .customer26-address .customer26-confirm { grid-row: 3; }
+  /* On wide account workspaces, the three profile fields share a single row. */
+  html[data-storefront-design="v1"] .customer26 .customer26-profile-panel > .customer26-form > .customer26-fields:has(> .dop-field:nth-child(3):last-child) {
+    grid-template-columns: minmax(0,1fr) minmax(0,.72fr) minmax(0,1.25fr);
+    align-items: start;
+  }
 }
 
 /* At Full HD the photo tiles were held at ~240px even with five categories
@@ -135,15 +140,5 @@
   html[data-storefront-design="v1"] #storefront-view.commerce-home #categories-bar .category-row.dop-carousel-track > .cat-card.shared-category-tile {
     flex-grow: 1;
     max-inline-size: 320px;
-  }
-
-  /* Three related profile inputs form one row on the genuinely wide
-     account content surface. Optional fourth field keeps its 2-col layout. */
-  html[data-storefront-design="v1"] .customer26 .customer26-profile-panel .customer26-fields:has(> :is(label,.dop-field):nth-child(3):last-child) {
-    grid-template-columns: minmax(0,1fr) minmax(0,.72fr) minmax(0,1.25fr);
-    align-items: start; /* The email hint must not stretch adjacent labels. */
-  }
-  html[data-storefront-design="v1"] .customer26 .customer26-profile-panel .checkout-input[readonly] {
-    background: var(--commerce-neutral);
   }
 }

@@ -1,5 +1,6 @@
 import {expect,test,type Page} from '@playwright/test';
 import {resolve} from 'node:path';
+import {semanticColor} from './visualFixture';
 const product={id:'red',name:'Red Bull QA',price:12000,unit:'Lon',category:'drinks',brand:'QA',imagePath:'uploads/products/sku-04990/can.webp',active:true,inventory:{quantity:40},units:[{id:'u',name:'Lon',price:12000,multiplier:1,isDefault:true}]};
 type Address={id:string;recipient:string;phone:string;address:string};
 function reviewed<T extends Record<string,unknown>>(current:T,payload:Record<string,any>,keys:string[]){
@@ -318,4 +319,64 @@ test('V1 account highlights one next action, with secondary glance shortcuts',as
  await page.reload();
  await expect(focus.locator('.acct-active')).toHaveCount(0);
  await expect(focus.locator('.acct-reorder .purchase-btn-primary')).toHaveText(/Chọn món mua lại/);
+});
+
+
+// Screen-level design acceptance. Passkey is enabled in a fixture to exercise
+// both task zones without creating or revoking a real device credential.
+for(const width of [320,375,390,768,1366,1920]){
+ test('V1 profile semantic states and security hierarchy '+width,async({page})=>{
+  await page.setViewportSize({width,height:900});
+  const state=await fixture(page);
+  await page.route('**/api/customer/auth-methods',r=>r.fulfill({json:{passkey:true,origin:new URL(page.url()).origin}}));
+  await page.route('**/api/customer/auth-methods/passkeys',r=>r.fulfill({json:[{id:'qa-key',label:'Điện thoại cá nhân',createdAt:'2026-12-28',lastUsedAt:null}]}));
+  await page.goto('/account?tab=profile&ui=v1');
+  const panel=page.locator('.customer26-profile-panel');
+  const name=panel.locator('#account-prof-name'),phone=panel.locator('#account-prof-phone'),email=panel.locator('#account-prof-email');
+  const save=panel.getByRole('button',{name:'Lưu thay đổi',exact:true});
+  await expect(panel.getByRole('heading',{level:1,name:'Hồ sơ của bạn'})).toBeVisible();
+  await expect(panel.getByRole('heading',{level:2,name:'Bảo mật tài khoản'})).toBeVisible();
+  await expect(panel.locator('label[for="account-prof-name"]')).toHaveCSS('font-size','13px');
+  await expect(panel.locator('label[for="account-prof-name"] .dop-field-required')).toBeVisible();
+  await expect(email).toHaveAttribute('readonly','');
+  await semanticColor(email,'background-color','--bg-subtle');
+  await semanticColor(save,'background-color','--cta-primary-bg');
+  await save.hover();await semanticColor(save,'background-color','--cta-primary-hover');
+  await name.fill('');await phone.fill('abc');await save.click();
+  await expect(name).toBeFocused();await expect(phone).toHaveAttribute('aria-invalid','true');
+  await semanticColor(name,'border-top-color','--status-danger-text');
+  await semanticColor(phone,'border-top-color','--status-danger-text');
+  expect(state.profileWrites).toHaveLength(0);
+  await name.fill('Tên đúng');await phone.fill('0900000001');await save.click();
+  await expect(panel.getByRole('button',{name:'Đã lưu',exact:true})).toBeDisabled();
+  await semanticColor(panel.getByRole('button',{name:'Đã lưu',exact:true}),'background-color','--status-success-text');
+  await panel.getByRole('button',{name:'Gỡ',exact:true}).click();
+  const revoke=panel.getByRole('button',{name:'Xác nhận gỡ'});
+  await expect(revoke).toHaveClass(/dop-action-danger/);
+  await expect(revoke).not.toHaveClass(/purchase-btn-primary/);
+  await panel.getByRole('button',{name:'Hủy',exact:true}).click();
+  await panel.getByRole('button',{name:'Thêm Passkey'}).click();
+  await semanticColor(panel.getByRole('button',{name:'Tạo Passkey'}),'background-color','--cta-primary-bg');
+  for(const control of await panel.locator('button:visible,input:visible').all()){
+    const box=await control.boundingBox();expect(box?.height).toBeGreaterThanOrEqual(44);
+  }
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+ });
+}
+
+
+test.describe('V1 profile touch submission',()=>{
+ test.use({hasTouch:true,isMobile:true,viewport:{width:390,height:844}});
+ test('V1 profile tap cannot lose the submit after inline validation shifts the form',async({page})=>{
+  const state=await fixture(page);await page.goto('/account?tab=profile&ui=v1');
+  const name=page.locator('#account-prof-name'),phone=page.locator('#account-prof-phone');
+  await expect(name).toHaveValue('QA');await name.fill('');await phone.fill('abc');
+  await page.getByRole('button',{name:'Lưu thay đổi',exact:true}).tap();
+  await expect(name).toBeFocused();await expect(phone).toHaveAttribute('aria-invalid','true');
+  expect(state.profileWrites).toHaveLength(0);
+  await name.fill('Tên hợp lệ');await phone.fill('0900000001');
+  await page.getByRole('button',{name:'Lưu thay đổi',exact:true}).tap();
+  await expect(page.getByRole('button',{name:'Đã lưu',exact:true})).toBeDisabled();
+  expect(state.profileWrites).toHaveLength(1);
+ });
 });

@@ -77,7 +77,7 @@ async function confirm(){
 }
 </script>
 <template>
- <section v-if="enabled" class="customer26-form" aria-labelledby="auth-method-title">
+ <section v-if="enabled" class="customer26-form customer26-security" aria-labelledby="auth-method-title">
   <div class="customer26-section-heading">
    <div><h2 id="auth-method-title">Bảo mật tài khoản</h2>
    <p>Passkey đăng nhập bằng vân tay, khuôn mặt hoặc PIN thiết bị. Mật khẩu vẫn được giữ để khôi phục.</p></div>
@@ -85,19 +85,19 @@ async function confirm(){
   <p v-if="passkeyEnabled && loaded && !keys.length">Chưa có Passkey.</p>
   <div v-for="key in keys" :key="key.id" class="customer26-address">
    <div><strong>{{key.label}}</strong><p>{{key.lastUsedAt?'Dùng lần cuối: '+new Date(key.lastUsedAt).toLocaleDateString('vi-VN'):'Chưa sử dụng'}}</p></div>
-   <button type="button" class="purchase-btn purchase-btn-outline" :disabled="busy||refreshing||!!action" @click="start('remove',key)">Gỡ</button>
+   <button type="button" class="purchase-btn purchase-btn-danger" :disabled="busy||refreshing||!!action" @click="start('remove',key)">Gỡ</button>
   </div>
   <button v-if="passkeyEnabled && !action" type="button" class="purchase-btn purchase-btn-outline" :disabled="busy||refreshing" @click="start('add')">Thêm Passkey</button>
-  <form v-if="action" class="customer26-form" novalidate @submit.prevent="confirm">
+  <form v-if="action" class="customer26-form customer26-security-editor" novalidate @submit.prevent="confirm">
    <p>{{action==='add'?'Xác nhận mật khẩu để thêm Passkey. Chọn vân tay, khuôn mặt, PIN hoặc điện thoại trong cửa sổ hệ thống.':'Gỡ '+selected?.label+'? Mật khẩu vẫn dùng được.'}}</p>
    <div class="customer26-fields">
-   <DopFormField v-if="action==='add'" id="auth-method-label" label="Tên thiết bị" :error="errors.label" :state="busy?'disabled':'idle'">
-    <template #default="{attrs}"><input v-bind="attrs" v-model="label" class="checkout-input" maxlength="80" :disabled="busy" @blur="validation.blur('label')" @input="nextTick(()=>validation.change('label'))"/></template>
+   <DopFormField v-if="action==='add'" id="auth-method-label" label="Tên thiết bị" required :error="errors.label" :state="busy?'disabled':'idle'">
+    <template #default="{attrs}"><input v-bind="attrs" v-model="label" class="checkout-input" required maxlength="80" :disabled="busy" @blur="validation.blur('label')" @input="nextTick(()=>validation.change('label'))"/></template>
    </DopFormField>
    <DopPasswordField id="auth-method-password" v-model="password" v-model:visible="passwordVisible" mode="current" :minimum="1"
     input-class="checkout-input" :error="errors.password" :disabled="busy" @blur="validation.blur('password')" @input="nextTick(()=>validation.change('password'))"/>
    </div>
-   <div class="customer26-form-actions"><button type="button" class="purchase-btn purchase-btn-outline" :disabled="busy" @click="cancel">Hủy</button><DopAsyncButton type="submit" class="purchase-btn purchase-btn-primary" :phase="phase" :disabled="busy||refreshing" icon="key" :label="phase==='waiting'?'Chờ thiết bị…':phase==='checking'?'Đang kiểm tra…':busy?'Đang xác thực…':action==='add'?'Tạo Passkey':'Xác nhận gỡ'"/></div>
+   <div class="customer26-form-actions"><button type="button" class="purchase-btn purchase-btn-outline" :disabled="busy" @click="cancel">Hủy</button><DopAsyncButton type="submit" class="purchase-btn" :class="action==='remove'?'purchase-btn-danger':'purchase-btn-primary'" :variant="action==='remove'?'danger':'primary'" :phase="phase" :disabled="busy||refreshing" icon="key" :label="phase==='waiting'?'Chờ thiết bị…':phase==='checking'?'Đang kiểm tra…':busy?'Đang xác thực…':action==='add'?'Tạo Passkey':'Xác nhận gỡ'"/></div>
   </form>
   <p v-if="error" class="customer26-error" role="alert">{{error}} <DopAsyncButton class="purchase-text-link" variant="ghost" icon="refresh" :disabled="busy" :phase="refreshing?'checking':'idle'" :label="refreshing?'Đang tải…':'Tải lại'" @click="refresh"/></p>
   <p v-if="notice" class="customer26-success" role="status">{{notice}}</p>

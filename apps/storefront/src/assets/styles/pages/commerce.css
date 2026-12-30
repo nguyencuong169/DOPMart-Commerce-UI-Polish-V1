@@ -1269,6 +1269,55 @@
   margin-top: var(--space-4);
 }
 
+/* Profile is a single task card with a subordinate security task.
+   Match common form tokens where the account-specific field rules override them. */
+html[data-storefront-design="v1"] .customer26 .customer26-profile-panel .dop-field-label {
+  font-size: var(--text-label);
+}
+html[data-storefront-design="v1"] #account-view .customer26-profile-panel .checkout-input[readonly] {
+  background: var(--bg-subtle);
+}
+html[data-storefront-design="v1"] #account-view .customer26-profile-panel .dop-field-control.is-error > .checkout-input {
+  border-color: var(--status-danger-text);
+}
+html[data-storefront-design="v1"] .customer26 .customer26-profile-panel .customer26-security {
+  display: grid;
+  gap: var(--space-3);
+  margin-block-start: var(--space-6);
+  padding-block-start: var(--space-4);
+  border-block-start: 1px solid var(--border-subtle);
+}
+html[data-storefront-design="v1"] .customer26 .customer26-profile-panel .customer26-security .customer26-section-heading {
+  margin: 0;
+}
+html[data-storefront-design="v1"] .customer26 .customer26-profile-panel .customer26-security .customer26-section-heading p {
+  display: block;
+}
+html[data-storefront-design="v1"] .customer26 .customer26-profile-panel .customer26-security .customer26-address {
+  margin: 0;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--commerce-control-radius);
+  padding: var(--space-3);
+}
+html[data-storefront-design="v1"] .customer26 .customer26-profile-panel .customer26-security > .purchase-btn {
+  justify-self: start;
+}
+html[data-storefront-design="v1"] #account-view .customer26-security .purchase-btn {
+  border-radius: var(--commerce-control-radius);
+}
+html[data-storefront-design="v1"] .customer26 .customer26-profile-panel .customer26-security-editor {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+}
+html[data-storefront-design="v1"] .customer26 .customer26-profile-panel .customer26-security-editor .customer26-form-actions {
+  margin: 0;
+}
+html[data-storefront-design="v1"] .customer26 .customer26-profile-panel .purchase-btn-outline:not(:disabled):not(:hover) {
+  border-color: var(--border-strong-field);
+}
+
 .customer26-error,
 .customer26-success {
   font-size: var(--text-sm);
