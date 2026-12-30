@@ -2,7 +2,6 @@
 import V1ConfirmationDialog from '../components/common/V1ConfirmationDialog.vue';
 import BreadcrumbTrail from "../components/common/BreadcrumbTrail.vue";
 import EmptyState from "../components/common/EmptyState.vue";
-import PurchasePageHeader from "../components/common/PurchasePageHeader.vue";
 import DopSelect from "../components/common/DopSelect.vue";
 import DopSearchField from "../components/common/DopSearchField.vue";
 import DopAsyncButton from "../components/common/DopAsyncButton.vue";
@@ -1002,20 +1001,7 @@ const activeOrderArtwork = computed(() => {
           </template>
         </CustomerNav>
         <div class="customer26-content">
-          <PurchasePageHeader
-            v-if="!v2 && tab !== 'overview'"
-            kicker="DOP MART · YOUR SPACE"
-            :title="titles[tab]"
-            description="Quản lý trải nghiệm mua sắm tại DOP Mart."
-          >
-            <template v-if="!isSignedIn" #action
-              ><RouterLink
-                class="purchase-btn purchase-btn-outline"
-                to="/login"
-                ><UserRound :size="17" /> Đăng nhập</RouterLink
-              ></template
-            >
-          </PurchasePageHeader>
+          <RouterLink v-if="!v2 && tab !== 'overview' && !isSignedIn" class="purchase-btn purchase-btn-outline" to="/login"><UserRound :size="17" aria-hidden="true" /> Đăng nhập</RouterLink>
           <header v-if="v2AccountSubpage" class="v2-account-subpage-heading">
             <p>Góc riêng của bạn</p>
             <h1>{{ titles[tab] }}</h1>
@@ -1303,7 +1289,7 @@ const activeOrderArtwork = computed(() => {
           <section v-else-if="tab === 'wishlist'" class="purchase-panel commerce-grid-rail" :class="{ 'v1-wish-listing': !v2 }">
             <div class="customer26-section-heading customer26-wishlist-heading">
               <div>
-                <h2>Danh sách đã lưu</h2>
+                <component :is="v2 ? 'h2' : 'h1'" :class="{ 'commerce-page-title': !v2 }">Danh sách đã lưu</component>
                 <span v-if="!v2 && !wishLoading && !wishError" class="v1-wish-count" aria-live="polite">{{ commerce.wishlist.length }} món</span>
                 <p v-if="v2 || (!wishLoading && !wishError)">
                   {{ commerce.wishlist.length }} sản phẩm yêu thích · thêm vào
@@ -1521,7 +1507,7 @@ const activeOrderArtwork = computed(() => {
           <section v-else-if="tab === 'vouchers'" class="purchase-panel" :class="{ 'customer26-voucher-panel': !v2 }">
             <div class="customer26-section-heading">
               <div>
-                <h2>Kho mã ưu đãi</h2>
+                <component :is="v2 ? 'h2' : 'h1'" :class="{ 'commerce-page-title': !v2 }">Kho mã ưu đãi</component>
                 <p>
                   {{ issuerWallet ? "Tối đa 30 mã khả dụng. Mã đã dùng hoặc hết hiệu lực vẫn có thể xem lại." : "Mã được lưu theo tài khoản. Điều kiện và hiệu lực được kiểm tra khi thanh toán." }}
                 </p>
@@ -1642,7 +1628,7 @@ const activeOrderArtwork = computed(() => {
           <section v-else-if="tab === 'addresses'" class="purchase-panel">
             <div class="customer26-section-heading">
               <div>
-                <h2 id="acct-addresses-heading" tabindex="-1">Địa chỉ nhận hàng</h2>
+                <component :is="v2 ? 'h2' : 'h1'" :class="{ 'commerce-page-title': !v2 }" id="acct-addresses-heading" tabindex="-1">Địa chỉ nhận hàng</component>
                 <p>Lưu thông tin văn phòng hoặc nơi nhận hàng thường dùng.</p>
               </div>
               <button
@@ -1821,7 +1807,7 @@ const activeOrderArtwork = computed(() => {
           <section v-else-if="tab === 'profile'" class="purchase-panel customer26-profile-panel">
             <div class="customer26-section-heading">
               <div>
-                <h2>Hồ sơ của bạn</h2>
+                <component :is="v2 ? 'h2' : 'h1'" :class="{ 'commerce-page-title': !v2 }">Hồ sơ của bạn</component>
                 <p>Thông tin dùng để liên hệ và nhận hàng.</p>
               </div>
               <UserRound :size="25" class="customer26-accent" aria-hidden="true" />
@@ -1910,9 +1896,10 @@ const activeOrderArtwork = computed(() => {
               <NotificationInbox expanded-page />
               <NotificationPreferences />
             </div>
-            <NotificationPreferences v-else />
+            <NotificationPreferences v-else :page-heading="!v2" />
           </template>
           <section v-else-if="tab === 'payments'" class="purchase-panel customer26-payment-panel">
+            <header v-if="!v2" class="customer26-section-heading"><h1 class="commerce-page-title">Thanh toán</h1></header>
             <div class="customer26-address">
               <Banknote :size="28" />
               <div>

@@ -4,6 +4,8 @@ import { Bell, Newspaper, Tag, LoaderCircle } from '@lucide/vue';
 import { onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import { connected, request, subscribeCustomerCommerce } from '../../services/customer';
 
+defineProps<{pageHeading?: boolean}>();
+
 type Preferences = { news: boolean; promotions: boolean };
 type PreferenceChange = { key: keyof Preferences; enabled: boolean };
 
@@ -189,7 +191,7 @@ onBeforeUnmount(() => {
   <section class="purchase-panel notification-preferences" :data-retail="v1?'v1':undefined" :aria-labelledby="headingId" :aria-describedby="headingId + '-summary'">
     <div class="customer26-section-heading">
       <div>
-        <h2 :id="headingId">Tùy chọn nhận tin</h2>
+        <component :is="pageHeading ? 'h1' : 'h2'" :id="headingId" :class="{ 'commerce-page-title': pageHeading }">Tùy chọn nhận tin</component>
         <p :id="headingId + '-summary'">Chỉ nhận tin trong DOP Mart. Thông báo đơn hàng luôn hoạt động.</p>
       </div>
       <Bell :size="24" class="customer26-accent" aria-hidden="true" />

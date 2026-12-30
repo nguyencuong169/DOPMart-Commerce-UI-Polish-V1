@@ -75,7 +75,7 @@
   font-weight: 800;
 }
 .storefront-content :is(.purchase-panel,.v1-group-panel) > .purchase-panel-heading:not(.checkout25-heading),
-.storefront-content .customer26-content > .purchase-panel > .customer26-section-heading:has(h2) {
+.storefront-content .customer26-content > .purchase-panel > .customer26-section-heading:has(:is(h1,h2)) {
   padding-block-end: var(--space-2);
   border-block-end: 1px solid var(--commerce-line);
 }
@@ -645,36 +645,69 @@
 /* -------------------------------------------------------------------------
    7. CUSTOMER NAVIGATION SIDEBAR (CustomerNav)
    ------------------------------------------------------------------------- */
+/* The desktop account navigation is a brand surface, not a purchase CTA.
+   Mobile keeps the approved Menu F sheet with neutral surfaces. */
 .storefront-content .customer26-sidebar {
-  background: var(--v1-surface-warm);
   border: 0;
-  border-inline-end: 1px solid var(--commerce-line);
   border-radius: var(--commerce-panel-radius) 0 0 var(--commerce-panel-radius);
   box-shadow: none;
+}
+@media (min-width: 960px) {
+  html[data-storefront-design="v1"] .storefront-content aside.customer26-sidebar {
+    background: var(--v1-brand);
+    color: var(--text-on-brand);
+  }
+  html[data-storefront-design="v1"] .storefront-content aside.customer26-sidebar :is(.customer26-identity,.customer26-sidebar-footer) {
+    border-color: color-mix(in srgb, var(--text-on-brand) 45%, transparent);
+  }
+  html[data-storefront-design="v1"] .storefront-content aside.customer26-sidebar :is(.customer26-identity small,.customer26-nav > p,.customer26-nav a,.acct-logout) {
+    color: var(--text-on-brand);
+  }
+  html[data-storefront-design="v1"] .storefront-content aside.customer26-sidebar :is(.customer26-nav a,.acct-logout):hover:not([aria-current="page"]):not(:disabled),
+  html[data-storefront-design="v1"] .storefront-content aside.customer26-sidebar .customer26-nav a:active:not([aria-current="page"]) {
+    background: var(--v1-brand-hover);
+    color: var(--text-on-brand);
+  }
+  html[data-storefront-design="v1"] .storefront-content aside.customer26-sidebar .customer26-nav a[aria-current="page"] {
+    background: var(--bg-surface);
+    color: var(--cta-secondary-text);
+    border-color: var(--bg-surface);
+    box-shadow: none;
+    font-weight: var(--font-bold);
+  }
+  html[data-storefront-design="v1"] .storefront-content aside.customer26-sidebar .customer26-nav a[aria-current="page"]:hover {
+    background: var(--cta-secondary-hover);
+    color: var(--cta-secondary-text);
+  }
+  html[data-storefront-design="v1"] .storefront-content aside.customer26-sidebar :is(a,button):focus-visible {
+    outline: 2px solid var(--text-on-brand);
+    outline-offset: 2px;
+  }
 }
 @media (max-width: 959px) {
   .storefront-content .customer26-sidebar {
     background: transparent;
     border: 0;
   }
+  .storefront-content .customer26-nav a[aria-current="page"] {
+    background: var(--selection-bg);
+    color: var(--selection-text);
+    border-color: var(--selection-border);
+    font-weight: var(--font-bold);
+  }
+  .storefront-content .customer26-nav a:hover:not([aria-current="page"]) {
+    background: var(--v1-surface-warm);
+    color: var(--v1-brand);
+  }
 }
 
 .storefront-content .customer26-avatar {
-  background: var(--v1-brand-soft);
+  background: var(--bg-surface);
   color: var(--v1-brand);
   border: 1.5px solid color-mix(in srgb, var(--commerce-action) 24%, var(--commerce-paper));
 }
-
-.storefront-content .customer26-nav a[aria-current="page"] {
-  background: var(--selection-bg);
-  color: var(--selection-text);
-  border-color: var(--selection-border);
-  font-weight: var(--font-bold);
-}
-
-.storefront-content .customer26-nav a:hover:not([aria-current="page"]) {
-  background: var(--v1-surface-warm);
-  color: var(--v1-brand);
+.storefront-content .customer26-section-heading > :is(h1,div > h1) {
+  margin: 0;
 }
 
 /* -------------------------------------------------------------------------

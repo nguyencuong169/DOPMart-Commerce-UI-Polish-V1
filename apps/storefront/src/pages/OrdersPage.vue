@@ -5,7 +5,6 @@ import { recordedUnitArtwork } from "../utils/productArtwork";
 import { homeUnitDetailLink } from "../utils/homeSaleUnit";
 import BreadcrumbTrail from "../components/common/BreadcrumbTrail.vue";
 import EmptyState from "../components/common/EmptyState.vue";
-import PurchasePageHeader from "../components/common/PurchasePageHeader.vue";
 import DopSelect from "../components/common/DopSelect.vue";
 import { shoppingReturn } from "../stores/shoppingJourney";
 import { computed, ref, watch, onMounted, onUnmounted, nextTick } from "vue";
@@ -746,19 +745,6 @@ onUnmounted(() => {
       <div class="customer26-layout">
         <CustomerNav current="orders" />
         <div class="customer26-content">
-          <PurchasePageHeader v-if="!v2"
-            kicker="DOP MART · ĐƠN HÀNG"
-            title="Đơn hàng của tôi"
-            description="Theo dõi tiến độ, xem chi tiết và mua lại món quen thuộc."
-          >
-            <template #action
-              ><RouterLink
-                v-if="count('all')"
-                to="/products"
-                class="purchase-btn" :class="v2?'purchase-btn-primary':'purchase-btn-outline'"
-                >Mua sắm <ArrowRight :size="17" aria-hidden="true" /></RouterLink
-            ></template>
-          </PurchasePageHeader>
           <header v-if="v3" class="v2-order-page-heading v3-orders-mast">
             <div>
               <p class="purchase-kicker">DOP MART · ĐƠN HÀNG</p>
@@ -771,6 +757,10 @@ onUnmounted(() => {
           </header>
           <header v-else-if="v2" class="v2-order-page-heading"><h1>Đơn hàng</h1></header>
           <section class="purchase-panel customer26-orders-filter" :class="{ 'v1-account-toolbar': !v2, 'v1-orders-empty-toolbar': !v2 && !count('all') }">
+            <header v-if="!v2" class="customer26-section-heading customer26-orders-heading">
+              <h1 class="commerce-page-title">Đơn hàng của tôi</h1>
+              <RouterLink v-if="count('all')" to="/products" class="purchase-btn purchase-btn-outline">Mua sắm <ArrowRight :size="17" aria-hidden="true" /></RouterLink>
+            </header>
             <DopSelect v-if="!v2 && count('all')" class="orders-status-select v1-select-toolbar v1-mobile-toolbar-icon" label="Lọc trạng thái đơn"
               :model-value="status" :active="status !== 'all'" :show-label="false" size="lg"
               :options="tabs.map(([key,label])=>({value:key,label:label+' ('+count(key)+')'}))"

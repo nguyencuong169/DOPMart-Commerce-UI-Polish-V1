@@ -2820,7 +2820,7 @@ html[data-storefront-design="v1"] .commerce-product-card .price-col .price-now {
 .commerce-product-card .card-unit-summary:disabled { opacity:.65;cursor:not-allowed; }
 .commerce-product-card .card-unit-summary:focus-visible,.commerce-product-card .card-unit-trigger:focus-visible { outline:var(--focus-outline);outline-offset:2px; }
 @media (max-width:767px) {
-  .commerce-product-card .commerce-units-tag.card-unit-trigger { justify-content:flex-start; }
+  .commerce-product-card .commerce-card-copy .commerce-units-tag.card-unit-trigger { justify-content:flex-start; align-items:flex-start; min-block-size:var(--btn-height-md); }
 }
 @media (max-width:767px) {
   .commerce-product-card.smart-cart-morph .product-bottom > :is(.card-qty-stepper,.card-unit-summary) { animation:v1-cart-expand var(--motion-base) var(--ease-out) both; }
