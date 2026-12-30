@@ -353,8 +353,15 @@ test('V1 pending rebuy replays one key after a lost acknowledgement and reload',
   expect(state.cartQuantity).toBe(2);
   state.cartFailed=true;
   await page.reload();
-  await expect(chooser.getByRole('button',{name:'Thử lại yêu cầu'})).toBeVisible();
-  await chooser.getByRole('button',{name:'Thử lại yêu cầu'}).click();
+  const retry=chooser.getByRole('button',{name:'Thử lại yêu cầu'});
+  await expect(retry).toBeVisible();
+  await page.evaluate(()=>window.dispatchEvent(new Event('offline')));
+  await expect(retry).toBeDisabled();
+  expect(state.rebuyKeys).toHaveLength(1);
+  await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+  await expect(retry).toBeEnabled();
+  expect(state.rebuyKeys).toHaveLength(1);
+  await retry.click();
   await expect(page).toHaveURL(/cart/);
   expect(state.writes).toEqual([2]);
   expect(state.rebuyKeys.length).toBe(2);
@@ -505,4 +512,83 @@ test('V1 narrow rebuy keeps large artwork, separate link and reachable submit at
   expect(submit!.y+submit!.height).toBeLessThanOrEqual(740);
   expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
   if(process.env.CAPTURE_ACCOUNT_PATTERN)await page.screenshot({path:process.env.CAPTURE_ACCOUNT_PATTERN+'/orders-rebuy-sheet-320.png',animations:'disabled'});
+});
+
+test('V1 offline order refresh and rebuy are locked until an authoritative reconnect', async ({page}) => {
+  const state=await signed(page,{status:'shipping'});
+  await page.goto(detailUrl);
+  const panel=details(page);
+  await expect(panel.locator('[aria-current="step"]')).toHaveText('Đang giao');
+  const refresh=page.getByRole('button',{name:'Làm mới trạng thái',exact:true});
+  await page.evaluate(()=>window.dispatchEvent(new Event('offline')));
+  await expect(refresh).toBeDisabled();
+  const retry=panel.getByRole('button',{name:'Thử lại',exact:true});
+  await expect(retry).toBeDisabled();
+  state.order.status='completed';
+  await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+  await expect(panel.locator('[aria-current="step"]')).toHaveText('Đã giao');
+  await page.getByRole('button',{name:'Mua lại',exact:true}).click();
+  const chooser=page.getByRole('region',{name:'Chọn món muốn mua lại'});
+  const submit=chooser.getByRole('button',{name:'Thêm món đã chọn'});
+  await expect(submit).toBeEnabled();
+  await page.evaluate(()=>window.dispatchEvent(new Event('offline')));
+  await expect(submit).toBeDisabled();
+  await expect(chooser.getByRole('status').filter({hasText:'Mất kết nối mạng'})).toBeVisible();
+  if(process.env.CAPTURE_ACCOUNT_PATTERN)await page.screenshot({path:process.env.CAPTURE_ACCOUNT_PATTERN+'/orders-rebuy-offline-390.png',animations:'disabled'});
+  expect(state.rebuyKeys).toHaveLength(0);
+  state.catalogPrice=60000;
+  await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+  await expect(chooser.getByRole('button',{name:'Thêm món đã chọn'})).toBeEnabled();
+  await expect(chooser.locator('.customer216-rebuy-total strong')).toHaveText('120.000đ');
+  expect(state.rebuyKeys).toHaveLength(0);
+});
+
+test('V1 receipt responsive detail preview preserves exact totals and one primary',async({page})=>{
+  await signed(page,{status:'shipping',prepaidAmount:40000,amountDue:60000,remainingAmountDue:60000});
+  for(const width of [320,375,390,768,1366,1920]){
+    await page.setViewportSize({width,height:width>=1366?900:844});
+    await page.goto(url);
+    const summary=receipt(page);
+    await expect(summary.locator('.commerce226-confirm-total strong')).toHaveText('60.000đ');
+    await expect(summary.locator('.purchase-btn-primary')).toHaveCount(1);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+    if(process.env.CAPTURE_ACCOUNT_PATTERN&&[390,1366].includes(width))await page.screenshot({path:process.env.CAPTURE_ACCOUNT_PATTERN+'/orders-receipt-'+width+'.png',animations:'disabled'});
+    await summary.getByRole('button',{name:'Xem chi tiết đơn'}).click();
+    await expect(details(page)).toBeFocused();
+    const thumb=details(page).locator('.v1-order-item-row .transaction-product-thumb');
+    await expect(thumb).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+    expect((await thumb.boundingBox())!.width).toBeGreaterThanOrEqual(width<768?64:72);
+    const cost=details(page).getByRole('heading',{name:'Chi phí đơn hàng'});
+    const receive=details(page).getByRole('heading',{name:'Thông tin giao hàng'});
+    const [c,r]=await Promise.all([cost.boundingBox(),receive.boundingBox()]);
+    if(width>=1024){expect(Math.abs(c!.y-r!.y)).toBeLessThanOrEqual(2);expect(r!.x).toBeGreaterThan(c!.x+c!.width);}
+    else expect(r!.y).toBeGreaterThan(c!.y);
+    if(process.env.CAPTURE_ACCOUNT_PATTERN&&[390,1366].includes(width))await page.screenshot({path:process.env.CAPTURE_ACCOUNT_PATTERN+'/orders-detail-'+width+'.png',animations:'disabled'});
+  }
+});
+
+test('V1 opening order history offline does not claim there are no orders',async({page})=>{
+  await signed(page);
+  await page.addInitScript(()=>Object.defineProperty(navigator,'onLine',{configurable:true,get:()=>false}));
+  await page.goto('/orders?ui=v1');
+  await expect(page.getByRole('heading',{name:'Chưa tải được đơn hàng'})).toBeVisible();
+  await expect(page.getByText('Mất kết nối mạng. Chưa có dữ liệu đơn hàng trên thiết bị.')).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Bạn chưa có đơn hàng'})).toHaveCount(0);
+  await page.evaluate(()=>{Object.defineProperty(navigator,'onLine',{configurable:true,get:()=>true});window.dispatchEvent(new Event('online'));});
+  await expect(page.locator('.customer26-order')).toHaveCount(1);
+});
+
+for(const status of ['pending','confirmed','cancelled']) test('V1 exact receipt distinguishes '+status,async({page})=>{
+  await signed(page,{status});
+  await page.goto(url);
+  if(status==='cancelled'){
+    const cancelled=page.getByRole('heading',{name:'Đơn hàng đã hủy',exact:true});
+    await expect(cancelled).toBeVisible();
+    await expect(receipt(page)).toHaveCount(0);
+    await expect(page.getByText('Không cần thanh toán.',{exact:true}).first()).toBeVisible();
+  }else{
+    const panel=details(page);
+    await expect(receipt(page)).toBeVisible();
+    await expect(panel.locator('[aria-current="step"]')).toHaveText(status==='pending'?'Chờ xác nhận':'Đã xác nhận');
+  }
 });

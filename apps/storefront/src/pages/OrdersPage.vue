@@ -108,17 +108,19 @@ const tabs = v2
 const route = useRoute(),
   router = useRouter();
 const recoveryNotice = ref("");
+const orderOffline = ref(!v2 && typeof navigator !== 'undefined' && !navigator.onLine);
 const manualOrderRead=ref(false);
 async function readOrdersAgain(){
-  if (manualOrderRead.value||ordersLoading.value) return;
+  if (manualOrderRead.value||ordersLoading.value||orderOffline.value) return;
   manualOrderRead.value=true;
   try { await refreshOrders(); } finally { manualOrderRead.value=false; }
 }
 async function refreshOrders() {
+  if (orderOffline.value) return;
   await loadCurrentPage();
-  if (!connected.value || busy.value) return;
+  if (!connected.value || busy.value || orderOffline.value) return;
   if (!v2 && !checkoutOwner.value) await refreshProfile();
-  if (!connected.value || busy.value) return;
+  if (!connected.value || busy.value || orderOffline.value) return;
   const owner = checkoutOwner.value;
   const key = checkoutDraft.attempt?.key ?? (!v2 ? pendingCheckout(owner) : null);
   if (!key) return;
@@ -233,7 +235,7 @@ const rebuyCanReview = computed(() =>
 );
 async function refreshRebuy() {
   if (v2 || !remote) { await loadProducts(); return !catalogError.value; }
-  if (!connected.value || rebuyReading.value) return false;
+  if (!connected.value || rebuyReading.value || orderOffline.value) return false;
   const destination=rebuyDestination.value, code=rebuyGroupCode.value;
   const session = personalCartSession();
   rebuyReading.value = true;
@@ -450,6 +452,7 @@ async function trackCreated(o: Order) {
   detail?.focus({ preventScroll: true });
 }
 function loadCurrentPage() {
+  if (orderOffline.value) return;
   const exact = typeof route.query.order === "string" && search.value === route.query.order && status.value === "all";
   return loadOrders({page:page.value,limit:5,status:status.value,sort:sort.value,...(exact?{id:route.query.order as string}:{q:searchQuery.value})});
 }
@@ -507,7 +510,7 @@ const delivery = (o: Order) =>
 const orderBalance = (o: Order) =>
   o.remainingAmountDue ?? o.amountDue ?? Math.max(0, o.total - (o.prepaidAmount ?? 0));
 async function rebuyV1(o:Order){
-  if(rebuying.value||busy.value||!connected.value||rebuyId.value!==o.id)return;
+  if(rebuying.value||busy.value||!connected.value||orderOffline.value||rebuyId.value!==o.id)return;
   const owner=checkoutOwner.value,session=personalCartSession();
   if(!owner){await refreshProfile();rebuyMessage.value='Chưa xác nhận tài khoản. Thử lại.';return;}
   const sameSession=()=>connected.value&&checkoutOwner.value===owner&&personalCartSession()===session;
@@ -518,7 +521,7 @@ async function rebuyV1(o:Order){
   try{
     if(!attempt){
       const before=JSON.stringify(rebuySummary.value.selected);
-      if(!await refreshRebuy()||!sameSession())return;
+      if(!await refreshRebuy()||!sameSession()||orderOffline.value)return;
       if(before!==JSON.stringify(rebuySummary.value.selected)){
         rebuyMessage.value='Giá hoặc số lượng khả dụng vừa thay đổi. Kiểm tra lại thành phần và số lượng trước khi thêm.';return;
       }
@@ -632,7 +635,6 @@ let orderRefreshTimer: number | undefined;
 let orderEventsStop: (() => void) | undefined;
 let liveTimer: ReturnType<typeof setTimeout> | undefined;
 let liveRead = false, liveQueued = false, disposed = false;
-const orderOffline = ref(!v2 && typeof navigator !== 'undefined' && !navigator.onLine);
 function queueLiveRead() {
   if (v2 || disposed) return;
   liveQueued = true;
@@ -647,7 +649,11 @@ function queueLiveRead() {
 }
 watch(ordersLoading, loading => { if (!loading && liveQueued) queueLiveRead(); });
 function orderWentOffline(){ orderOffline.value = true; }
-function orderWentOnline(){ orderOffline.value = false; queueLiveRead(); }
+function orderWentOnline(){
+  orderOffline.value = false;
+  queueLiveRead();
+  if(rebuyId.value && !pendingHere.value && !rebuying.value) void refreshRebuy();
+}
 
 function refreshWhenVisible() {
   if (document.visibilityState === "visible") void refreshOrders();
@@ -750,7 +756,7 @@ onUnmounted(() => {
           ><span v-else-if="justCreated.prepaidAmount">{{ prepaidPaymentLabel(justCreated) }}</span
           ><div v-if="confirmationNeedsRefresh" class="commerce226-confirm-refresh">
             <p role="status">{{ ordersLoading ? 'Đang cập nhật trạng thái đơn hàng…' : 'Chưa xác nhận được trạng thái hoặc số tiền mới nhất.' }}</p>
-            <button v-if="ordersError || orderOffline" type="button" class="purchase-text-link" @click="refreshOrders">Thử lại trạng thái đơn</button>
+            <button v-if="ordersError || orderOffline" type="button" class="purchase-text-link" :disabled="orderOffline || ordersLoading" @click="refreshOrders">Thử lại trạng thái đơn</button>
           </div>
           <div v-if="!v2" class="order-confirm-actions">
             <RouterLink :to="shoppingReturn" class="purchase-btn purchase-btn-outline">Tiếp tục mua sắm</RouterLink>
@@ -767,7 +773,7 @@ onUnmounted(() => {
       </section>
       <p v-if="recoveryNotice" class="commerce214-stale" role="status">
         {{ recoveryNotice }}
-        <button type="button" class="purchase-text-link" @click="refreshOrders">
+        <button type="button" class="purchase-text-link" :disabled="orderOffline || ordersLoading" @click="refreshOrders">
           Làm mới đơn hàng
         </button>
       </p>
@@ -847,7 +853,7 @@ onUnmounted(() => {
               </p>
               <DopAsyncButton v-if="remote && !v2" class="purchase-text-link order-refresh-action" variant="ghost" icon="refresh"
                 :label="manualOrderRead?'Đang tải…':'Làm mới trạng thái'" :phase="manualOrderRead?'checking':'idle'"
-                :disabled="ordersLoading" aria-label="Làm mới trạng thái" title="Làm mới trạng thái" @click="readOrdersAgain" />
+                :disabled="ordersLoading || orderOffline" aria-label="Làm mới trạng thái" title="Làm mới trạng thái" @click="readOrdersAgain" />
               <button
                 v-else-if="remote"
                 class="purchase-text-link order-refresh-action"
@@ -876,6 +882,7 @@ onUnmounted(() => {
             <button
               type="button"
               class="purchase-text-link"
+              :disabled="orderOffline || ordersLoading"
               @click="refreshOrders"
             >
               Thử lại
@@ -893,13 +900,13 @@ onUnmounted(() => {
             ><span class="commerce27-placeholder"></span>
           </div>
           <EmptyState
-            v-else-if="ordersError && !orderState.orders.length"
+            v-else-if="(ordersError || orderOffline) && !orderState.orders.length"
             class="purchase-panel purchase-empty"
             variant="error"
             heading-level="h2"
             title="Chưa tải được đơn hàng"
-            :message="ordersError"
-            action-label="Thử lại" :action-busy="manualOrderRead" :action-disabled="ordersLoading"
+            :message="orderOffline ? 'Mất kết nối mạng. Chưa có dữ liệu đơn hàng trên thiết bị.' : ordersError"
+            action-label="Thử lại" :action-busy="manualOrderRead" :action-disabled="ordersLoading || orderOffline"
             @action="v2 ? refreshOrders() : readOrdersAgain()"
           />
           <EmptyState
@@ -940,7 +947,7 @@ onUnmounted(() => {
           <template v-else>
             <p v-if="catalogError" class="purchase-note">
               Chưa tải được danh mục.
-              <button class="purchase-text-link" @click="loadProducts">
+              <button class="purchase-text-link" :disabled="!v2 && (orderOffline || catalogLoading)" @click="loadProducts">
                 Tải lại sản phẩm
               </button>
             </p>
@@ -1091,21 +1098,22 @@ onUnmounted(() => {
                     <button v-else type="button" class="purchase-text-link" :disabled="!!pendingHere || !!rebuying || rebuyReading || !groupTargetValid" @click="chooseRebuyDestination('group')">Đổi sang nhóm</button>
                   </template>
                 </div>
+                <p v-if="orderOffline" class="purchase-note" role="status">Mất kết nối mạng. Giữ nguyên lựa chọn; kiểm tra lại khi có mạng.</p>
                 <div v-if="pendingHere" class="purchase-note order-rebuy-recovery" role="status">
                   Chưa xác nhận kết quả thêm {{ pendingHere.lines.reduce((n,l)=>n+l.quantity,0) }} món vào {{ pendingHere.groupId?'giỏ nhóm':'giỏ cá nhân' }}.
-                  <DopAsyncButton v-if="!v2" class="purchase-btn purchase-btn-primary" :label="rebuying?'Đang kiểm tra…':'Thử lại yêu cầu'" :phase="rebuying?'checking':'recovery'" :disabled="!!rebuying||!connected" @click="rebuy(o)"/>
+                  <DopAsyncButton v-if="!v2" class="purchase-btn purchase-btn-primary" :label="rebuying?'Đang kiểm tra…':'Thử lại yêu cầu'" :phase="rebuying?'checking':'recovery'" :disabled="!!rebuying||!connected||orderOffline" @click="rebuy(o)"/>
                   <button v-else type="button" class="purchase-btn purchase-btn-primary" :disabled="!!rebuying || !connected" @click="rebuy(o)">{{ rebuying ? 'Đang kiểm tra…' : 'Thử lại yêu cầu' }}</button>
                 </div>
                 <p v-else-if="!v2 && toGroup && !groupTargetValid && !rebuyReading" class="customer26-error" role="status">
                   Nhóm chưa sẵn sàng hoặc đã chốt món. Không tự chuyển sang giỏ cá nhân.
-                  <button type="button" class="purchase-text-link" @click="refreshRebuy">Kiểm tra nhóm</button>
+                  <button type="button" class="purchase-text-link" :disabled="orderOffline || rebuyReading" @click="refreshRebuy">Kiểm tra nhóm</button>
                 </p>
                 <p v-else-if="catalogLoading || rebuyReading" class="purchase-note" :role="v2 ? undefined : 'status'">
                   Đang kiểm tra sản phẩm…
                 </p>
                 <p v-else-if="catalogError || rebuyReadError" class="customer26-error">
                   {{ rebuyReadError ? "Chưa xác nhận được giỏ hàng." : "Chưa xác nhận được tồn kho." }}
-                  <button type="button" class="purchase-text-link" @click="refreshRebuy">
+                  <button type="button" class="purchase-text-link" :disabled="orderOffline || rebuyReading" @click="refreshRebuy">
                     Thử lại
                   </button>
                 </p>
@@ -1190,7 +1198,7 @@ onUnmounted(() => {
                       ><small>Chưa gồm phí giao hàng và ưu đãi.</small>
                     </div>
                     <DopAsyncButton v-if="!v2" class="purchase-btn purchase-btn-primary" :label="rebuying===o.id?'Đang thêm…':'Thêm món đã chọn'"
-                      :phase="rebuying===o.id?'pending':'idle'" :disabled="!rebuySummary.quantity||!!rebuying||busy||(toGroup&&!groupTargetValid)" @click="rebuy(o)"/>
+                      :phase="rebuying===o.id?'pending':'idle'" :disabled="orderOffline||!connected||!rebuySummary.quantity||!!rebuying||busy||(toGroup&&!groupTargetValid)" @click="rebuy(o)"/>
                     <button v-else
                       type="button"
                       class="purchase-btn purchase-btn-primary"
@@ -1311,11 +1319,11 @@ onUnmounted(() => {
                 </div>
                 </template>
                 </div>
-                <div :class="v2 ? 'v2-order-side' : undefined" :style="!v2 ? { display: 'contents' } : undefined">
-                <div :class="v2 ? 'v2-order-cost' : undefined" :style="!v2 ? { display: 'contents' } : undefined">
+                <div :class="v2 ? 'v2-order-side' : 'v1-order-side'">
+                <div :class="v2 ? 'v2-order-cost' : 'v1-order-cost'">
                 <div v-if="!v2 && (ordersLoading || ordersError || orderOffline)" class="commerce214-stale" role="status">
                   {{ ordersLoading ? 'Đang cập nhật trạng thái đơn hàng…' : 'Chưa cập nhật được trạng thái. Đang hiển thị dữ liệu gần nhất.' }}
-                  <button v-if="!ordersLoading" type="button" class="purchase-text-link" @click="refreshOrders">
+                  <button v-if="!ordersLoading" type="button" class="purchase-text-link" :disabled="orderOffline" @click="refreshOrders">
                     Thử lại
                   </button>
                 </div>
@@ -1371,7 +1379,7 @@ onUnmounted(() => {
                   <p v-if="o.statusKey === 'cancelled'">Không cần thanh toán.</p>
                   <p v-else-if="o.payment">{{ prepaidPaymentLabel(o) }}</p>
                 </div>
-                <template v-else-if="!v2">
+                <div v-else-if="!v2" class="v1-order-receive">
                   <section class="order-delivery" :aria-labelledby="`order-delivery-${o.id}`">
                     <DopTaskHeading level="h3" :id="`order-delivery-${o.id}`" :icon="Truck" title="Thông tin giao hàng" />
                     <dl>
@@ -1391,7 +1399,7 @@ onUnmounted(() => {
                     Thanh toán:
                     {{ prepaidPaymentLabel(o) }}
                   </p>
-                </template>
+                </div>
                 </div>
                 </div>
               </div>

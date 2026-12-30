@@ -73,7 +73,7 @@ test('checkout records proven source and Orders finds account and formatted phon
     })).id;
     const buyer = (await req('/customer/login', { method: 'POST', expected: 201, body: { email, password } })).token;
     await req('/commerce/profile', {
-      method: 'PATCH', token: buyer, body: { name: accountName, phone: '(+84) 931-111-222' },
+      method: 'PATCH', token: buyer, body: { name: accountName, phone: '+84 931-111-222' },
     });
 
     await req('/admin/categories', {

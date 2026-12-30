@@ -1628,9 +1628,10 @@ html[data-storefront-design="v1"] :is(#orders-view, #account-view) .customer26-o
    The order uses recorded names/quantities/totals independently of catalog imagery. */
 .customer26-detail-line.v1-order-item-row {
   display:grid;
-  grid-template-columns:54px minmax(0,1fr) auto;
+  grid-template-columns:72px minmax(0,1fr) auto;
   align-items:center;
-  gap:var(--space-2);
+  gap:var(--space-3);
+  padding-block:var(--space-2);
 }
 .transaction-product-thumb {
   inline-size:54px;
@@ -1642,6 +1643,34 @@ html[data-storefront-design="v1"] :is(#orders-view, #account-view) .customer26-o
   background:var(--commerce-media-bg);
   border-radius:var(--commerce-media-radius);
   min-width:0;
+}
+.v1-order-item-row .transaction-product-thumb {
+  inline-size:72px;
+  block-size:72px;
+  background:transparent;
+  padding:0;
+}
+.v1-order-side, .v1-order-cost, .v1-order-receive { display:contents; }
+@media(min-width:1024px) {
+  .v1-order-side {
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:var(--space-6);
+    align-items:start;
+  }
+  .v1-order-cost, .v1-order-receive {
+    display:grid;
+    gap:var(--space-3);
+    min-width:0;
+  }
+  .v1-order-receive {
+    border-inline-start:1px solid var(--border-hairline);
+    padding-inline-start:var(--space-6);
+  }
+}
+@media(max-width:767px) {
+  .customer26-detail-line.v1-order-item-row { grid-template-columns:64px minmax(0,1fr) auto; }
+  .v1-order-item-row .transaction-product-thumb { inline-size:64px; block-size:64px; }
 }
 .transaction-product-thumb > img,
 .transaction-product-thumb > .artwork-empty {
@@ -1655,8 +1684,8 @@ html[data-storefront-design="v1"] :is(#orders-view, #account-view) .customer26-o
 .customer26-detail-copy small { color:var(--commerce-muted); font-size:var(--text-xs); }
 .v1-order-item-row > strong { white-space:nowrap; font-variant-numeric:tabular-nums; }
 @media(max-width:359px) {
-  .customer26-detail-line.v1-order-item-row { grid-template-columns:48px minmax(0,1fr); }
-  .customer26-detail-line.v1-order-item-row .transaction-product-thumb { inline-size:48px; block-size:48px; }
+  .customer26-detail-line.v1-order-item-row { grid-template-columns:64px minmax(0,1fr); }
+  .customer26-detail-line.v1-order-item-row .transaction-product-thumb { grid-row:span 2; inline-size:64px; block-size:64px; }
   .v1-order-item-row > strong { grid-column:2; justify-self:end; }
 }
 
