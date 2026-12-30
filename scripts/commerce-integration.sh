@@ -42,27 +42,49 @@ stop_api() {
     wait "$pid" || true
     unset pid
   fi
+  if [[ -n "${api_log:-}" ]]; then
+    rm -f "$api_log"
+    unset api_log
+  fi
+  if [[ -n "${replica_log:-}" ]]; then
+    rm -f "$replica_log"
+    unset replica_log
+  fi
   if [[ -n "${image_root:-}" ]]; then
     [[ "$image_root" == /tmp/dopmart-image-qa.* ]] && rm -rf -- "$image_root"
     unset image_root DOP_DISPOSABLE_IMAGE_QA DOP_IMAGE_QA_EMAIL DOP_IMAGE_QA_PASSWORD DOP_IMAGE_QA_ORIGIN PRODUCT_IMAGES_ROOT
   fi
 }
+wait_for_api() {
+  local process_id=$1 endpoint=$2 startup_log=$3 deadline=$((SECONDS+45))
+  while (( SECONDS < deadline )); do
+    if ! kill -0 "$process_id" 2>/dev/null; then break; fi
+    if curl --connect-timeout 1 --max-time 2 -fsS "$endpoint/categories" >/dev/null 2>&1 &&
+       kill -0 "$process_id" 2>/dev/null; then
+      return 0
+    fi
+    sleep 1
+  done
+  echo "API QA không sẵn sàng: $endpoint" >&2
+  tail -n 80 "$startup_log" >&2
+  return 1
+}
 start_api() {
-  node dist/src/main.js > /dev/null &
+  api_log=$(mktemp)
+  node dist/src/main.js > "$api_log" 2>&1 &
   pid=$!
-  curl --retry 12 --retry-delay 1 --retry-connrefused -fsS "$DOP_PREPAID_API/categories" >/dev/null
-  kill -0 "$pid"
+  wait_for_api "$pid" "$DOP_PREPAID_API" "$api_log"
 }
 run_integration() {
   local suite=$1 log
   start_api
   if [[ "$suite" == customer-realtime ]]; then
     # Verify LISTEN/NOTIFY with two independently running API processes.
-    PORT=3001 API_HOST=127.0.0.1 node dist/src/main.js > /dev/null &
+    replica_log=$(mktemp)
+    PORT=3001 API_HOST=127.0.0.1 node dist/src/main.js > "$replica_log" 2>&1 &
     replica_pid=$!
     export DOP_REALTIME_STREAM_API=http://127.0.0.1:3001/api
-    curl --retry 12 --retry-delay 1 --retry-connrefused -fsS "$DOP_REALTIME_STREAM_API/categories" >/dev/null
-    kill -0 "$replica_pid"
+    wait_for_api "$replica_pid" "$DOP_REALTIME_STREAM_API" "$replica_log"
   fi
   log=$(mktemp)
   timeout 90 node "tests/$suite.integration.mjs" | tee "$log"

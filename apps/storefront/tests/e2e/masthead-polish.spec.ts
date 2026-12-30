@@ -38,9 +38,9 @@ async function installFixture(page:Page, withGroup = false) {
 }
 const noDocumentOverflow = (page:Page)=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth);
 
-test('homepage combo shelf, five wide catalog columns and a balanced masthead on all slides', async ({page})=>{
+for(const width of [960,1024,1200,1440,1920])
+test('homepage combo shelf and a balanced masthead on all slides at '+width, async ({page})=>{
   await installFixture(page);
-  for(const width of [960,1024,1200,1440,1920]){
     await page.setViewportSize({width,height:900});
     await page.goto('/');
     await expect(page.locator('#combo-shelf .commerce-combo-card')).toHaveCount(5);
@@ -70,11 +70,15 @@ test('homepage combo shelf, five wide catalog columns and a balanced masthead on
       expect(bounds.width).toBeLessThanOrEqual(320);
     }
     expect(await noDocumentOverflow(page)).toBe(true);
-  }
-  await page.goto('/products');
-  const grid=page.locator('.catalog213-results > .product-grid');
-  await expect(grid.locator('.product-card')).toHaveCount(24);
-  expect(await grid.evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(5);
+});
+
+test('wide V1 catalog renders 24 items across six columns with pagination',async({page})=>{
+  await installFixture(page);
+  await page.setViewportSize({width:1920,height:900});
+  await page.goto('/products?ui=v1');
+  const grid=page.locator('#catalog-view .catalog213-results > .product-grid');
+  await expect(grid.locator('.commerce-product-card')).toHaveCount(24);
+  expect(await grid.evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length)).toBe(6);
   await expect(page.getByRole('button',{name:'Trang 2'})).toBeVisible();
 });
 

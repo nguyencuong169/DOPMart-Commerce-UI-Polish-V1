@@ -20,6 +20,9 @@ export default defineConfig({
         'v1-mobile-layout.spec.ts',
         'v1-desktop-layout.spec.ts',
         'market-search-layout.spec.ts',
+        'market-v1-reliability.spec.ts',
+        'seller-v1-recovery.spec.ts',
+        'deals-v1-reliability.spec.ts',
         'classified-comment-total-v1.spec.ts',
         'classified-notification-target.spec.ts',
         'v1-dropdown-system.spec.ts',
@@ -43,6 +46,7 @@ export default defineConfig({
         'notification-preferences.spec.ts',
         'notifications.spec.ts',
         'cart-v1-stock-review.spec.ts',
+        'v1-stock-recovery.spec.ts',
         'checkout-v1-workspace.spec.ts',
         'checkout-recovery-v1.spec.ts',
         'order-confirmation-v1.spec.ts',
@@ -69,7 +73,19 @@ export default defineConfig({
     },
     { name: 'v1-account-menu-history', testMatch: 'v1-audit-followup.spec.ts', grep: /V1 account menu navigates all personal tabs/ },
     { name: 'v1-cart-reliability', testMatch: 'cart-v1-reliability.spec.ts', grep: /V1 personal cart|V1 initial cart|V1 cart committed|V1 resumes during a slow cart/ },
-    { name: 'v1-pdp-navigation-recovery', testMatch: 'v1-audit-followup.spec.ts', grep: /V1.*(detail|pair subtotal|PDP|wishlist Back|filtered catalog page two Back|image 404)/i },
+    { name: 'v1-pdp-navigation-recovery', testMatch: 'v1-audit-followup.spec.ts', grep: /V1.*(detail|pair subtotal|PDP|wishlist Back|filtered catalog page two Back|image 404)/i, grepInvert: /V1 account menu navigates all personal tabs/ },
+    // Keep existing V1 projects and run only their missing parity cases separately.
+    { name: 'wishlist-cross-version', testMatch: 'wishlist-sale-unit.spec.ts', grep: /\bv[23]\b/i },
+    { name: 'checkout-review-v3', testMatch: 'checkout-v1-ui-review.spec.ts', grep: /v3 reviews/i },
+    {
+      name: 'v1-route-recovery',
+      testMatch: [
+        'v1-awning-login.spec.ts',
+        'v1-voucher-revalidation.spec.ts',
+        'group-history-v1.spec.ts',
+        'production-empty-actions.spec.ts',
+      ],
+    },
     {
       name: 'v1-confirmation-regression',
       testMatch: ['prepaid-cards.spec.ts',

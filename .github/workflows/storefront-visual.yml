@@ -6,7 +6,12 @@ permissions:
 jobs:
   visual:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # The coverage suite has hundreds of browser cases; distribute them without filtering.
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     env:
       DOP_DEV_LAN: '0'
     steps:
@@ -39,12 +44,12 @@ jobs:
         run: npx playwright install --with-deps --only-shell chromium
       - name: Storefront visual regression (V1, V3, V43)
         id: visual
-        timeout-minutes: 20
-        run: npm run test:e2e -w @dopmart/storefront -- --config playwright.visual.config.ts
+        timeout-minutes: 25
+        run: npm run test:e2e -w @dopmart/storefront -- --config playwright.visual.config.ts --shard=${{ matrix.shard }}/8
       - name: Upload Playwright failure diagnostics
         if: failure() && steps.visual.outcome == 'failure'
         uses: actions/upload-artifact@v6
         with:
-          name: storefront-visual-failures
+          name: storefront-visual-failures-shard-${{ matrix.shard }}
           path: apps/storefront/test-results/
           retention-days: 7

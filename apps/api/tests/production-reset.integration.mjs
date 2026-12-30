@@ -595,8 +595,32 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
     env.DOPMART_ARCHIVE_DIR = dir;
     env.DOPMART_RESTORE_MEDIA_DIR = stage;
     env.DOPMART_RESTORE_URL = url(active);
-    const check = (code=0) => setup(['--sync','--restore-check'],code);
-    assert.match(check(1),/DB phục hồi riêng/);
+    // A completed CLI/client can exit before PostgreSQL removes its backend from
+    // pg_stat_activity. Wait for this disposable fixture's own sessions to close
+    // before asserting a different guard; never terminate or ignore sessions.
+    const waitForFixtureIdle = async () => {
+      const target = decodeURIComponent(new URL(env.DOPMART_RESTORE_URL).pathname.slice(1));
+      assert.ok(target === active || /^fixture_restore[a-z_]*$/.test(target));
+      const deadline = Date.now() + 10000;
+      let waited = false;
+      for (;;) {
+        const {rows} = await server.query(
+          'SELECT datname, count(*)::int AS sessions FROM pg_stat_activity WHERE datname=ANY($1::text[]) GROUP BY datname',
+          [[active,target]]);
+        if (!rows.length) {
+          if (waited) t.diagnostic('Waited for closed fixture PostgreSQL sessions to disappear');
+          return;
+        }
+        assert.ok(Date.now() < deadline, 'Fixture sessions did not close: '+JSON.stringify(rows));
+        waited = true;
+        await new Promise(resolve => setTimeout(resolve,50));
+      }
+    };
+    const check = async (code=0) => {
+      await waitForFixtureIdle();
+      return setup(['--sync','--restore-check'],code);
+    };
+    assert.match(await check(1),/DB phục hồi riêng/);
     assert.match(rootCommand('db:production','--','--verify-backup'),/khớp SHA-256/);
     writeFileSync(saved,'other');
     assert.match(setup(['--verify-backup'],1),/Ảnh sai SHA-256/);
@@ -613,30 +637,39 @@ test('production reset on a throwaway PostgreSQL cluster', async t => {
     const name = 'fixture_restore_check';
     env.DOPMART_RESTORE_URL = url(name);
     await restoreArchive(name,archive);
+    await waitForFixtureIdle();
+    const busyRestore = await connect(url(name));
+    try {
+      await busyRestore.query('SELECT 1');
+      // Intentionally bypass the fixture wait to prove the production guard
+      // still rejects a genuinely connected restore database.
+      assert.match(setup(['--sync','--restore-check'],1),/Kiểm tra marker, UTC và kết nối khác/);
+    } finally { await busyRestore.end(); }
+    await waitForFixtureIdle();
     assert.match(rootCommand('db:production','--','--restore-check'),/Chỉ đối chiếu/);
     writeFileSync(join(stage,path),'newer bytes');
-    assert.match(check(1),/Ảnh sai SHA-256/);
+    assert.match(await check(1),/Ảnh sai SHA-256/);
     writeFileSync(join(stage,path),bytes);
     writeFileSync(image,'different bytes');
-    assert.match(check(1),/Ảnh sai SHA-256/);
+    assert.match(await check(1),/Ảnh sai SHA-256/);
     writeFileSync(image,bytes);
     await sql(name, 'UPDATE "Product" SET price=price+1');
-    assert.match(check(1),/DB phục hồi lệch.*Product/);
+    assert.match(await check(1),/DB phục hồi lệch.*Product/);
     await sql(name, 'UPDATE "Product" SET price=price-1');
     await query(`INSERT INTO "Order"(id,"customerId",status,subtotal,total)
       VALUES ('after','prod-user-cuongnh','pending',12500,12500);
       INSERT INTO "OrderItem"(id,"orderId","productId",quantity,"unitPrice") VALUES ('new-line','after','sku-54590',1,12500);
       UPDATE "Inventory" SET "reservedQuantity"=1 WHERE "productId"='sku-54590'`);
     const changed = await backupState(active);
-    const refused = check(1);
+    const refused = await check(1);
     for (const table of ['Order','OrderItem','Inventory']) assert.ok(refused.includes(table),refused);
     assert.deepEqual(await backupState(active),changed);
     await query(`DELETE FROM "OrderItem" WHERE id='new-line'; DELETE FROM "Order" WHERE id='after';
       UPDATE "Inventory" SET "reservedQuantity"=0 WHERE "productId"='sku-54590'`);
     await query(`UPDATE "PrepaidEntry" SET "createdAt"="createdAt"+interval '1 second' WHERE id='entry'`);
-    assert.match(check(1),/DB nguồn lệch.*PrepaidEntry/);
+    assert.match(await check(1),/DB nguồn lệch.*PrepaidEntry/);
     await query(`UPDATE "PrepaidEntry" SET "createdAt"="createdAt"-interval '1 second' WHERE id='entry'`);
-    assert.match(check(),/Chỉ đối chiếu/);
+    assert.match(await check(),/Chỉ đối chiếu/);
     rmSync(image);
     assert.match(setup(['--sync','--backup'],1),/Thiếu ảnh/);
     assert.equal(dumps().length,prior.length+1);

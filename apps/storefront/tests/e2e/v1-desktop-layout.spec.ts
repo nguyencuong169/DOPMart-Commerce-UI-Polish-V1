@@ -62,9 +62,26 @@ for(const width of [1366,1920])test('V1 desktop disabled seller card and address
   const row=page.locator('.customer26-address').first();
   await expect(row).toBeVisible();
   const edit=row.getByRole('button',{name:'Chỉnh sửa'}),remove=row.getByRole('button',{name:'Xóa',exact:true});
-  const contact=await row.locator('.customer26-address-title').boundingBox(),detail=await row.locator('p').last().boundingBox(),btn=await edit.boundingBox();
-  expect(detail!.x).toBeGreaterThan(contact!.x);
-  expect(btn!.x).toBeGreaterThan(detail!.x);
+  // Account settings uses a two-column workspace; delivery address records
+  // stack their content within the half-width panel, including on Full HD.
+  const contact=await row.locator('.customer26-address-title').boundingBox();
+  const phone=await row.locator('p').first().boundingBox(),detail=await row.locator('p').last().boundingBox();
+  const buttons=await row.locator('.customer26-address-actions').boundingBox();
+  const editBox=await edit.boundingBox(),removeBox=await remove.boundingBox();
+  const panelBox=await page.locator('#account-settings-addresses').boundingBox();
+  expect([contact,phone,detail,buttons,editBox,removeBox,panelBox].every(Boolean)).toBe(true);
+  expect(Math.abs(phone!.x-contact!.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(detail!.x-contact!.x)).toBeLessThanOrEqual(1);
+  expect(phone!.y).toBeGreaterThanOrEqual(contact!.y+contact!.height-1);
+  expect(detail!.y).toBeGreaterThanOrEqual(phone!.y+phone!.height-1);
+  expect(buttons!.y).toBeGreaterThanOrEqual(detail!.y+detail!.height-1);
+  for(const box of [contact!,phone!,detail!,buttons!,editBox!,removeBox!]) {
+    expect(box.x).toBeGreaterThanOrEqual(panelBox!.x-1);
+    expect(box.x+box.width).toBeLessThanOrEqual(panelBox!.x+panelBox!.width+1);
+    expect(box.y).toBeGreaterThanOrEqual(panelBox!.y-1);
+    expect(box.y+box.height).toBeLessThanOrEqual(panelBox!.y+panelBox!.height+1);
+  }
+  expect(removeBox!.x).toBeGreaterThanOrEqual(editBox!.x+editBox!.width-1);
   await edit.click();
   await expect(page.getByRole('heading',{name:'Chỉnh sửa địa chỉ'})).toBeVisible();
   await page.getByRole('button',{name:'Hủy',exact:true}).click();

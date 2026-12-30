@@ -51,7 +51,8 @@ jobs:
 
   commerce-integration:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # Both locale matrices provision multiple disposable databases and run real API/browser flows.
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -90,7 +91,8 @@ jobs:
   production-sync-fixture:
     # This suite creates and destroys its own loopback cluster and never uses a deployment DB.
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    # Fixture execution alone measured over 14 minutes locally, before dependency setup.
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
