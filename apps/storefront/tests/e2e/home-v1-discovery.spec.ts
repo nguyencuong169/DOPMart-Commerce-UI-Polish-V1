@@ -339,3 +339,88 @@ for(const width of [390,1440])test('H13 Home Deals excludes unavailable sale uni
   }
   expect(writes).toBe(0);
 });
+
+for (const width of [390,1440]) test('H16 Legacy product price update via actual cart shape '+width,async({page})=>{
+ const old={...product,id:'qa-legacy',name:'Snack lẻ QA',oldPrice:null,units:[],active:true};
+ const updated={...old,price:21000};
+ await page.addInitScript(()=>{
+  localStorage.setItem('dop_customer_access_token','fixture-home16');
+  const original=window.fetch.bind(window);
+  window.fetch=(input,opts)=>{
+   if(!new URL(input instanceof Request?input.url:String(input),location.href).pathname.endsWith('/commerce/notifications/events'))return original(input,opts);
+   return Promise.resolve(new Response(new ReadableStream<Uint8Array>({start(c){(window as any).signalHome16=()=>c.enqueue(new TextEncoder().encode('data: {"kind":"customer-cart"}\n\n'));}}),{headers:{'Content-Type':'text/event-stream'}}));
+  };
+ });
+ let updatedCart=false,cartReads=0,catalogReads=0;
+ await page.route('**/api/**',r=>{
+  const path=new URL(r.request().url()).pathname;
+  if(path==='/api/products'){catalogReads++;return r.fulfill({json:[old]});}
+  if(path==='/api/commerce/cart'){cartReads++;const p=updatedCart?updated:old;return r.fulfill({json:[{productId:p.id,quantity:1,unitId:'',unitName:p.unit,unitMultiplier:1,unitPrice:p.price,availableUnitStock:10,product:p}]});}
+  return r.fulfill({json:path.endsWith('/profile')?{id:'owner-qa16',name:'QA',email:'qa@example.test'}:[]});
+ });
+ await page.setViewportSize({width,height:844});await page.emulateMedia({reducedMotion:'reduce'});await page.goto('/?ui=v1');
+ const card=page.locator('#new-shelf .commerce-product-card').first();
+ await expect(card.locator('.price-now')).toHaveText('12.000đ');await expect(card.locator('.card-qty-value')).toHaveText('1');
+ await expect.poll(()=>page.evaluate(()=>typeof (window as any).signalHome16)).toBe('function');
+ const before={cartReads,catalogReads};updatedCart=true;
+ await page.evaluate(()=>(window as any).signalHome16());
+ await expect.poll(()=>cartReads).toBeGreaterThan(before.cartReads);
+ await page.waitForTimeout(300);
+ console.log('legacy',width,'display',await card.locator('.price-now').textContent(),'cart GETs',cartReads,'catalog GETs',catalogReads);
+ await expect(card.locator('.price-now')).toHaveText('21.000đ',{timeout:2500});
+});
+
+for (const width of [390,1440]) test('H16 combo cart revision locks purchase until definition agrees at '+width,async({page})=>{
+  const a={...product,id:'h16-combo-a'},b={...product,id:'h16-combo-b'};
+  const old:Product={...product,id:'combo:h16-reprice',name:'Combo QA reprice',category:'combo',price:18000,oldPrice:24000,
+    comboItems:[{productId:a.id,qty:1},{productId:b.id,qty:1}],inventory:{quantity:10}};
+  const updated={...old,price:21000};
+  await page.addInitScript(()=>{
+    localStorage.setItem('dop_customer_access_token','fixture-home16-combo');
+    const original=window.fetch.bind(window);
+    window.fetch=(input,opts)=>{
+      if(!new URL(input instanceof Request?input.url:String(input),location.href).pathname.endsWith('/commerce/notifications/events'))return original(input,opts);
+      return Promise.resolve(new Response(new ReadableStream<Uint8Array>({start(c){
+        (window as Window & {signalHome16?:()=>void}).signalHome16=()=>c.enqueue(new TextEncoder().encode('data: {"kind":"customer-cart"}\n\n'));
+      }}),{headers:{'Content-Type':'text/event-stream'}}));
+    };
+  });
+  let advanced=false,comboReads=0,productReads=0,writes=0,cartReads=0;
+  let release!:()=>void;
+  const hold=new Promise<void>(r=>release=r);
+  await page.route('**/api/**',async route=>{
+    const path=new URL(route.request().url()).pathname;
+    if(route.request().method()!=='GET')writes++;
+    if(path==='/api/products'){productReads++;return route.fulfill({json:[a,b,advanced?updated:old]});}
+    if(path==='/api/combos'){
+      comboReads++;
+      const p=advanced?updated:old;
+      if(advanced)await hold;
+      return route.fulfill({json:[{id:'h16-reprice',name:p.name,comboPrice:p.price,isActive:true,status:'active',items:p.comboItems}]});
+    }
+    if(path==='/api/commerce/cart'){cartReads++;const p=advanced?updated:old;return route.fulfill({json:[{productId:p.id,quantity:advanced?2:1,unitId:'',product:{...p,active:true}}]});}
+    return route.fulfill({json:path.endsWith('/profile')?{id:'owner-combo-16',name:'QA',email:'qa@example.test'}:[]});
+  });
+  await page.setViewportSize({width,height:900});await page.emulateMedia({reducedMotion:'reduce'});await page.goto('/?ui=v1');
+  const card=page.locator('#combo-shelf .commerce-product-card').first(),plus=card.locator('.card-qty-btn--plus');
+  await expect(card.locator('.price-now')).toHaveText('18.000đ');
+  await expect(card.locator('.card-qty-value')).toHaveText('1');
+  await expect(plus).toBeEnabled();
+  await expect.poll(()=>page.evaluate(()=>typeof (window as Window & {signalHome16?:()=>void}).signalHome16)).toBe('function');
+  const prior={comboReads,productReads,cartReads};
+  try{
+    advanced=true;
+    await page.evaluate(()=>(window as Window & {signalHome16?:()=>void}).signalHome16?.());
+    await expect(card.locator('.price-now')).toHaveText('21.000đ');
+    await expect(card.locator('.card-qty-value')).toHaveText('2');
+    await expect(plus).toBeDisabled();
+    await expect(card.locator('.card-qty-btn').first()).toBeEnabled();
+    await expect(page.locator('#combo-shelf .home-band-copy')).not.toContainText('Tiết kiệm đến');
+    await expect.poll(()=>comboReads).toBe(prior.comboReads+1);
+    await expect.poll(()=>productReads).toBe(prior.productReads+1);
+  }finally{release();}
+  await expect(plus).toBeEnabled();
+  await expect(page.locator('#combo-shelf .home-band-copy')).toContainText('Tiết kiệm đến 12%');
+  expect(cartReads).toBe(prior.cartReads+1);
+  expect(writes).toBe(0);
+});

@@ -1,4 +1,4 @@
-import { validCatalogSnapshot, validCategorySnapshot, validPartnerSnapshot } from '../utils/catalogSnapshot';
+import { validCatalogSnapshot, validCategorySnapshot, validPartnerSnapshot, validComboSnapshot } from '../utils/catalogSnapshot';
 import { comboCardPackshots } from '../../../combo-card-packshots';
 import { stockLimit } from '../utils/guestCart';
 import { defineStore } from 'pinia';
@@ -109,9 +109,23 @@ function refreshSnapshot<T>(target: T[], data: T[]) {
 let observationClock=0, latestCatalogObservation=0;
 const newerCartObservations=new Map<string,{version:number;product:Product & {active:boolean}}>();
 export const beginCatalogObservation=()=>++observationClock;
+// Home watches only newly observed combo terms; a stale definition must be
+// checked once using the existing coalesced refresh, not by replaying cart writes.
+export const homeComboCartRevision=ref(0);
 function withCartPurchaseFields(catalogProduct:Product, fresh:Product):Product {
-  return {...catalogProduct,units:fresh.units??catalogProduct.units,
-    variants:fresh.variants??catalogProduct.variants,inventory:fresh.inventory??catalogProduct.inventory};
+  const units=fresh.units??catalogProduct.units;
+  const combo=catalogProduct.category==='combo';
+  // Cart product.price is the selected pack's price, NOT the catalog base
+  // price. Only a legacy SKU without units or a managed combo has one price.
+  const singlePrice=combo || !units?.length;
+  return {...catalogProduct,units,
+    variants:fresh.variants??catalogProduct.variants,inventory:fresh.inventory??catalogProduct.inventory,
+    ...(singlePrice?{price:fresh.price,oldPrice:fresh.oldPrice??null}:{}),
+    ...(combo&&fresh.comboItems!==undefined?{comboItems:fresh.comboItems}:{})};
+}
+function comboTermsChanged(before:Product, after:Product) {
+  return before.price!==after.price || before.oldPrice!==after.oldPrice ||
+    JSON.stringify(before.comboItems)!==JSON.stringify(after.comboItems);
 }
 export function observeCartProduct(version:number, fresh:Product & {active:boolean}) {
   if(version<=latestCatalogObservation || (newerCartObservations.get(fresh.id)?.version??0)>version ||
@@ -120,7 +134,12 @@ export function observeCartProduct(version:number, fresh:Product & {active:boole
   const index=products.findIndex(p=>p.id===fresh.id);
   if(index<0)return; // a private cart must never add a SKU to a public catalog
   if(fresh.active===false)products.splice(index,1);
-  else products.splice(index,1,withCartPurchaseFields(products[index]!,fresh));
+  else {
+    const before=products[index]!;
+    const after=withCartPurchaseFields(before,fresh);
+    products.splice(index,1,after);
+    if (before.category==='combo' && comboTermsChanged(before,after)) homeComboCartRevision.value++;
+  }
 }
 function applyProductObservation(version:number, data:Product[]) {
   latestCatalogObservation=version;
@@ -146,9 +165,10 @@ const categoryGate=createRequestGate(async()=>{
 },60_000);
 const comboGate=createRequestGate(async()=>{
   const rows=await request<ComboDefinition[]>('/combos');
-  if(!Array.isArray(rows) || rows.some(row=>!row || typeof row.id!=='string' || typeof row.name!=='string' ||
+  const strict=typeof __STOREFRONT_DESIGN__==='undefined' || __STOREFRONT_DESIGN__==='v1';
+  if(!Array.isArray(rows) || (strict && !validComboSnapshot(rows)) || (!strict && rows.some(row=>!row || typeof row.id!=='string' || typeof row.name!=='string' ||
     (row.items!==undefined && (!Array.isArray(row.items) || row.items.some(item=>!item || typeof item.productId!=='string' || !Number.isSafeInteger(item.qty) || item.qty<=0))) ||
-    (row.itemsResolved!==undefined && (!Array.isArray(row.itemsResolved) || row.itemsResolved.some(item=>!item || typeof item.productId!=='string')))))
+    (row.itemsResolved!==undefined && (!Array.isArray(row.itemsResolved) || row.itemsResolved.some(item=>!item || typeof item.productId!=='string'))))))
     throw new Error('Invalid combo catalog');
   return rows;
 },5_000);
@@ -161,10 +181,11 @@ export function homeComboPurchaseReason(product:Product|undefined):string {
   if(product?.category!=='combo')return '';
   if(combosError.value)return 'Chưa cập nhật được thành phần combo';
   if(combosLoading.value || !hasComboSnapshot.value)return 'Đang cập nhật thành phần combo';
-  const definition=combos.find(row=>row.id===product.id || 'combo:'+row.id===product.id);
+  const definitions=combos.filter(row=>row.id===product.id || 'combo:'+row.id===product.id);
+  const definition=definitions.length===1?definitions[0]:undefined;
   if(product.id.startsWith('combo:') && (!definition || definition.isActive===false ||
     (definition.status!==undefined && definition.status!=='active')))return 'Chưa xác nhận thành phần combo';
-  if(definition && Number.isFinite(definition.comboPrice) && definition.comboPrice!==product.price)return 'Giá combo vừa thay đổi';
+  if(definition && (!Number.isSafeInteger(definition.comboPrice) || definition.comboPrice<=0 || definition.comboPrice!==product.price))return 'Giá combo vừa thay đổi';
   const composition=comboComposition.value.get(product.id);
   if(!composition?.length)return 'Chưa xác nhận thành phần combo';
   if(product.comboItems?.length){

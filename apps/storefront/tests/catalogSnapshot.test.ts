@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {validCatalogSnapshot, validPartnerSnapshot, validCategorySnapshot, validServerCartSnapshot} from '../src/utils/catalogSnapshot';
+import {validCatalogSnapshot, validPartnerSnapshot, validCategorySnapshot, validServerCartSnapshot, validComboSnapshot} from '../src/utils/catalogSnapshot';
 const product={id:'qa',name:'Snack QA',category:'snacks',price:12000,inventory:{quantity:10,availableQuantity:8}};
 const unit={id:'unit',productId:'qa',name:'Gói',multiplier:1,price:12000};
 describe('HOME-01 public snapshot boundary',()=>{
@@ -48,5 +48,28 @@ describe('HOME-01 authenticated cart snapshot boundary',()=>{
   it('rejects duplicate exact keys without conflating valid distinct units',()=>{
     expect(validServerCartSnapshot([row,row])).toBe(false);
     expect(validServerCartSnapshot([row,{...row,unitId:'unit'}])).toBe(true);
+  });
+});
+
+describe('H16 public combo definition boundary',()=>{
+  const definition={id:'combo-id',name:'QA',comboPrice:21000,isActive:true,status:'active',
+    items:[{productId:'a',qty:1},{productId:'b',qty:2}],
+    itemsResolved:[{productId:'a',imagePath:null,qty:1},{productId:'b',imagePath:'uploads/products/b.webp',qty:2}]};
+  it('accepts a current valid definition, an empty list and optional legacy artwork',()=>{
+    expect(validComboSnapshot([definition])).toBe(true);
+    expect(validComboSnapshot([])).toBe(true);
+    expect(validComboSnapshot([{...definition,itemsResolved:undefined}])).toBe(true);
+  });
+  it.each([
+    [definition,{...definition,id:'combo:combo-id'}],
+    [{...definition,comboPrice:'21000'}],[{...definition,isActive:'false'}],
+    [{...definition,comboPrice:0}],[{...definition,status:'unknown'}],
+    [{...definition,items:[{productId:'a',qty:1},{productId:'a',qty:1}]}],
+    [{...definition,itemsResolved:[{productId:'a',imagePath:{}},{productId:'b',imagePath:null}]}],
+    [{...definition,itemsResolved:[{productId:'a'},{productId:'c'}]}],
+    [{...definition,itemsResolved:[{productId:'a',qty:3},{productId:'b'}]}],
+    [{...definition,itemsResolved:[{productId:'a'}]}],
+  ].map(rows=>({rows})))('rejects ambiguous or malformed definition $rows', ({rows})=>{
+    expect(validComboSnapshot(rows)).toBe(false);
   });
 });

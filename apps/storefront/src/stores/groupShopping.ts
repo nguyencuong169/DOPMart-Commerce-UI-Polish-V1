@@ -4,7 +4,7 @@ import { products } from './catalog';
 import type { CartItem } from '../types';
 import { groupBrowseLabel, isGroupFinished } from '../utils/groupLifecycle';
 
-type Snapshot = { isOwner?:boolean; order?:{status:string}|null; id:string; inviteCode:string; name:string; status:string; expiresAt:string; isMember:boolean; revision?:number; members:{isMe?:boolean;readyAt?:string|null;items:{productId:string;unitId?:string;quantity:number;product?:{price:number;unit:string;inventory?:{quantity:number}}}[]}[] };
+type Snapshot = { isOwner?:boolean; order?:{status:string}|null; id:string; inviteCode:string; name:string; status:string; expiresAt:string; isMember:boolean; revision?:number; members:{isMe?:boolean;readyAt?:string|null;items:{productId:string;unitId?:string;unitMultiplier?:number|null;quantity:number;product?:{price:number;unit:string;inventory?:{quantity:number}}}[]}[] };
 type GroupHistory = {id:string;inviteCode:string;name:string;status:string;expiresAt:string;isOwner:boolean;order?:{status:string;total:number;sellerOrders?:{status:string;total:number}[]}|null};
 export const groupHistory=ref<GroupHistory[]>([]);
 export const groupMenuVisible=computed(()=>!!activeGroup.value&&!isGroupFinished(activeGroup.value));
@@ -180,7 +180,7 @@ export function groupSnapshotLines(code:string,mine=true):CartItem[]{
   const unitId=row.unitId||defaultUnitId(row.productId);
   const unit=product?.units?.find(u=>u.id===unitId);
   return {id:unitId?`${row.productId}:${unitId}`:row.productId,productId:row.productId,unitId,
-    unitMultiplier:unit?.multiplier??1,unitPrice:row.product?.price??unit?.price??product?.price,
+    unitMultiplier:__STOREFRONT_DESIGN__==='v1' && row.unitMultiplier!==undefined ? row.unitMultiplier??undefined : unit?.multiplier??1,unitPrice:row.product?.price??unit?.price??product?.price,
     qty:row.quantity,checked:true,stock:product?.inventory?.availableQuantity??product?.inventory?.quantity??0};
  }));
 }

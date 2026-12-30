@@ -1,3 +1,4 @@
+import type { ComboDefinition } from './comboComponents';
 import type { ServerCart } from '../services/customer';
 import type { Category, Product, PartnerStorePublic } from '../types';
 
@@ -37,6 +38,41 @@ export function validCatalogSnapshot(rows: unknown): rows is Product[] {
 }
 export function validPartnerSnapshot(rows: unknown): rows is PartnerStorePublic[] {
   return Array.isArray(rows) && rows.every(row=>validStore(row) && validCatalogSnapshot(row.previewProducts)) && uniqueIds(rows);
+}
+
+// The public combo endpoint provides a positive integer price and canonical
+// component IDs. Reject ambiguous or malformed responses before they can be
+// cached as verified purchase data; missing images are legal.
+export function validComboSnapshot(rows: unknown): rows is ComboDefinition[] {
+  if (!Array.isArray(rows)) return false;
+  const ids=new Set<string>();
+  for (const row of rows) {
+    if (!record(row) || !nonempty(row.id) || !nonempty(row.name) ||
+        !count(row.comboPrice) || row.comboPrice===0 || row.comboPrice>2_000_000_000 ||
+        (row.isActive!==undefined && typeof row.isActive!=='boolean') ||
+        (row.status!==undefined && row.status!=='active' && row.status!=='paused') ||
+        !Array.isArray(row.items) || row.items.length<2 || row.items.length>100) return false;
+    const key=row.id.startsWith('combo:')?row.id.slice(6):row.id;
+    if (!key || ids.has(key)) return false;
+    ids.add(key);
+    const parts=new Map<string,number>();
+    for (const item of row.items) {
+      if (!record(item) || !nonempty(item.productId) || parts.has(item.productId) ||
+          !count(item.qty) || item.qty===0 || item.qty>99) return false;
+      parts.set(item.productId,item.qty);
+    }
+    if (row.itemsResolved!==undefined) {
+      if (!Array.isArray(row.itemsResolved) || row.itemsResolved.length!==parts.size) return false;
+      const resolved=new Set<string>();
+      for (const item of row.itemsResolved) {
+        if (!record(item) || !nonempty(item.productId) || !parts.has(item.productId) ||
+            resolved.has(item.productId) || !optional(item.imagePath,text) ||
+            !optional(item.name,text) || (item.qty!==undefined && item.qty!==parts.get(item.productId))) return false;
+        resolved.add(item.productId);
+      }
+    }
+  }
+  return true;
 }
 
 /** Validate before the request gate can cache a bad category response. */

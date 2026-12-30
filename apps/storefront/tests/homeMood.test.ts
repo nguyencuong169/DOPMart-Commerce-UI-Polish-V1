@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { CartItem, Product, ProductUnit } from '../src/types';
-import { addMoodPair, selectMoodPairs, stillMatchesMoodPick } from '../src/utils/homeMood';
+import { addMoodPair, confirmedMoodPicksMatch, selectMoodPairs, stillMatchesMoodPick } from '../src/utils/homeMood';
 
 function unit(id: string, multiplier: number, price: number, isDefault = false): ProductUnit {
   return { id, productId: '', name: id, multiplier, price, oldPrice: null, imagePath: null, isDefault, sortOrder:0 };
@@ -64,5 +64,30 @@ describe('DOP Mood', () => {
     expect(stop).toHaveBeenCalledTimes(1);
     expect(await addMoodPair(pair,{prepare:async()=>false,add:stop})).toEqual({confirmed:0,review:false});
     expect(stop).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('DOP Mood whole-pair acceptance',()=>{
+  const pair=selectMoodPairs(sample,[],'pair',30000)[0];
+  const confirmed=pair.items.map(pick=>({pick,quantity:1}));
+  const first={...line('milk','single',1),unitPrice:10500};
+  const second={...line('snack','',1),unitPrice:10200};
+  it('accepts only the exact acknowledged prefix against one snapshot',()=>{
+    expect(confirmedMoodPicksMatch(confirmed.slice(0,1),sample,[first],false)).toBe(true);
+    expect(confirmedMoodPicksMatch(confirmed,sample,[first,second],false)).toBe(true);
+    expect(confirmedMoodPicksMatch(confirmed,sample,[second],false)).toBe(false);
+    expect(confirmedMoodPicksMatch(confirmed,sample,[{...first,qty:2},second],false)).toBe(false);
+    expect(confirmedMoodPicksMatch(confirmed,sample,[{...first,unitPrice:45000},second],false)).toBe(false);
+    expect(confirmedMoodPicksMatch(confirmed,sample,[{...first,unitMultiplier:2},second],false)).toBe(false);
+    expect(confirmedMoodPicksMatch(confirmed,sample,[{...first,id:'milk:pack',unitId:'pack'},second],false)).toBe(false);
+    expect(confirmedMoodPicksMatch(confirmed,sample,[first,first,second],false)).toBe(false);
+    // Unrelated basket edits are not an error.
+    expect(confirmedMoodPicksMatch(confirmed,sample,[first,second,line('unrelated','',2)],false)).toBe(true);
+  });
+  it('checks current catalogue identity and guest terms, not old persisted price hints',()=>{
+    expect(confirmedMoodPicksMatch(confirmed,sample,[{...first,unitPrice:1},second],true)).toBe(true);
+    expect(confirmedMoodPicksMatch(confirmed,[{...drink,units:[unit('single',2,10500)]},snack],[first,second],true)).toBe(false);
+    expect(confirmedMoodPicksMatch(confirmed,[{...drink,units:[unit('single',1,45000)]},snack],[first,second],true)).toBe(false);
+    expect(confirmedMoodPicksMatch(confirmed,[snack],[first,second],false)).toBe(false);
   });
 });

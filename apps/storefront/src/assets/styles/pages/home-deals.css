@@ -77,7 +77,7 @@
 #storefront-view.commerce-home:has(> #home-voucher-break:last-child) { --v1-home-tail: var(--badge-promo-bg); }
 #home-voucher-break .deals-voucher-inner {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: fit-content(min(30%, 280px)) minmax(0, 1fr) auto;
   align-items: center;
   gap: clamp(var(--space-3), 2vw, var(--space-7));
   padding-block: clamp(var(--space-4), 2vw, var(--space-7));
@@ -86,7 +86,8 @@
 #home-voucher-break .deals-voucher-ticket {
   display: grid;
   justify-items: center;
-  min-width: 92px;
+  min-width: min(92px, 100%);
+  grid-template-columns: minmax(0, 1fr);
   padding-right: clamp(var(--space-3), 2vw, var(--space-7));
   border-right: 2px dashed color-mix(in srgb, var(--badge-promo-text) 45%, transparent);
   color: var(--cta-primary-hover);
@@ -99,6 +100,10 @@
 
 #home-voucher-break .deals-voucher-ticket span {
   margin-top: var(--space-1);
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+  text-align: center;
   font: var(--font-extrabold) var(--text-xs)/var(--leading-tight) var(--font-body);
   letter-spacing: var(--tracking-kicker);
   color: var(--badge-promo-text);
@@ -186,7 +191,7 @@
 
 @media (max-width: 900px) {
   #home-voucher-break .deals-voucher-inner {
-    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-columns: fit-content(36%) minmax(0, 1fr);
   }
 
   #home-voucher-break .deals-voucher-action {
@@ -213,6 +218,7 @@
   }
 
   #home-voucher-break .deals-voucher-ticket {
+    grid-template-columns: auto minmax(0, 1fr);
     grid-auto-flow: column;
     align-items: baseline;
     justify-content: start;
@@ -220,6 +226,11 @@
     padding: 0 0 10px;
     border-right: 0;
     border-bottom: 2px dashed color-mix(in srgb, var(--commerce-action-hover) 45%, transparent);
+  }
+
+  #home-voucher-break .deals-voucher-ticket span {
+    justify-self: start;
+    text-align: start;
   }
 
   #home-voucher-break .deals-voucher-action {

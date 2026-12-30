@@ -63,7 +63,25 @@ function marketUnit(offer: HomeMarketPreview) {
 function marketPlan(offer: HomeMarketPreview) {
   return purchasePlan(offer.product, basketLines.value, 1, marketUnit(offer));
 }
+// Compare the exact unit, not the SKU's default pack. The public shelf and
+// authoritative basket are independent snapshots; never enable another add
+// while they disagree, even if a stale public read completes successfully.
+function marketTermsUnconfirmed(offer: HomeMarketPreview) {
+  if (!v1) return false;
+  const unit = marketUnit(offer);
+  if (!unit) return false;
+  const current = products.find(product=>product.id===offer.productId)?.units?.find(row=>row.id===offer.unitId);
+  if (current && (current.price!==unit.price || current.multiplier!==unit.multiplier)) return true;
+  // Guest cart totals are repriced from the catalogue, not persisted hints.
+  if (!connected.value && !target.value) return false;
+  const exact = basketLines.value.filter(line=>line.qty>0 && belongsToProduct(line,offer.product) &&
+    canonicalCartUnit(line,offer.product)===offer.unitId);
+  return exact.some(line=>line.unitPrice!==unit.price || line.unitMultiplier!==unit.multiplier);
+}
+const marketConflicts = computed(()=>marketRows.value.flatMap(row=>row.offers.filter(marketTermsUnconfirmed)
+  .map(offer=>JSON.stringify([offer.productId,offer.unitId,offer.price]))).sort().join('|'));
 function marketUnavailable(offer: HomeMarketPreview) {
+  if (marketTermsUnconfirmed(offer)) return 'Giá hoặc quy cách chưa xác nhận';
   if (partnerStoresError.value || partnerStoresLoading.value || marketRefreshPending.value) return 'Chưa xác nhận';
   if (!marketUnit(offer)?.id) return 'Chưa có quy cách';
   if (groupBlocked.value) return basketBlockedReason.value || 'Giỏ nhóm đã khóa';
@@ -106,7 +124,12 @@ async function addMarket(offer: HomeMarketPreview) {
       cartSession !== personalCartSession() || groupBlocked.value)
       return report('Giỏ đang chọn đã thay đổi. Vui lòng thử lại.');
     if (!catalogMatches()) return report('Chưa đồng bộ được giá hoặc tồn kho của món. Vui lòng thử lại.');
-    return await add(fresh.productId, 1, fresh.unitId, destination);
+    const added = await add(fresh.productId, 1, fresh.unitId, destination);
+    if (v1 && added && alive && destination===target.value && wasSignedIn===connected.value &&
+      session===sessionRevision() && cartSession===personalCartSession() && marketTermsUnconfirmed(fresh)) {
+      marketFeedback.value = 'Đã thêm món. Giá hoặc quy cách vừa thay đổi, vui lòng kiểm tra giỏ.';
+    }
+    return added;
   } finally { addingSku.value = null; }
 }
 
@@ -162,7 +185,11 @@ function drainCommunityRefresh() {
     // If the offer preflight (or another route consumer) already started a
     // public-store read, joining it does not satisfy this newer invalidation.
     if (isMarket.value && partnerStoresLoading.value) refreshQueued = true;
-    const task = isMarket.value ? loadPartnerStores(true) : refreshBoard();
+    const task = isMarket.value
+      ? (v1 && marketConflicts.value
+        ? Promise.all([loadPartnerStores(true),refreshProducts()]).then(()=>undefined)
+        : loadPartnerStores(true))
+      : refreshBoard();
     refreshTask = task;
     void task.finally(() => {
       refreshTask = undefined;
@@ -178,6 +205,9 @@ function queueCommunityRefresh() {
   if (isMarket.value) marketRefreshPending.value = true;
   drainCommunityRefresh();
 }
+watch(marketConflicts, conflict=>{
+  if (v1 && isMarket.value && conflict) queueCommunityRefresh();
+});
 function scheduleBoardExpiry() {
   clearTimeout(boardExpiryTimer);
   boardExpiryTimer=undefined;
@@ -315,12 +345,13 @@ onBeforeUnmount(() => {
           </div>
         </header>
         <p v-if="v1 && partnerStoresError && marketReady && marketRows.some(row=>row.offers.length)" role="status" class="community-market-feedback">Chưa cập nhật được món từ gian hàng. <button type="button" class="community-retry" @click="retryMarket">Thử lại</button></p>
+        <p v-if="v1 && marketConflicts" role="status" class="community-market-feedback">Giá hoặc quy cách trên kệ chưa xác nhận. <button type="button" class="community-retry" :disabled="marketRefreshPending || partnerStoresLoading" @click="retryMarket">Thử lại</button></p>
         <p v-if="marketFeedback" role="status" class="community-market-feedback">{{ marketFeedback }}</p>
         <div v-for="(row,index) in marketRows" :key="row.store?.id || 'market-' + index"
           class="community-panel community-panel--market" :data-store-tone="marketRowTones[index]" :class="{'community-panel--mirror':index%2===1,'community-panel--one':row.offers.length===1,'community-panel--two':row.offers.length===2}">
           <header class="community-stall-intro">
             <div class="community-stall-awning" aria-hidden="true"><span v-for="n in 11" :key="n"></span></div>
-            <p class="community-stall-kicker"><Store :size="15" aria-hidden="true" /> {{ marketAvailabilityUnconfirmed && row.offers.length ? (partnerStoresError ? 'CHƯA XÁC NHẬN' : 'ĐANG XÁC MINH') : row.store ? 'ĐANG NHẬN ĐƠN' : 'GIAN HÀNG ĐỒNG NGHIỆP' }}</p>
+            <p class="community-stall-kicker"><Store :size="15" aria-hidden="true" /> {{ (marketAvailabilityUnconfirmed || row.offers.some(marketTermsUnconfirmed)) && row.offers.length ? (partnerStoresError || (!marketRefreshPending && !partnerStoresLoading) ? 'CHƯA XÁC NHẬN' : 'ĐANG XÁC MINH') : row.store ? 'ĐANG NHẬN ĐƠN' : 'GIAN HÀNG ĐỒNG NGHIỆP' }}</p>
             <h3>{{ row.store?.name || (index ? 'Khám phá thêm' : 'Mua gần, thêm gắn kết') }}</h3>
             <p class="community-stall-description">{{ row.store?.tagline?.trim() || (row.store ? 'Món ngon từ quầy của đồng nghiệp.' : 'Ủng hộ quầy nhỏ của đồng nghiệp ngay tại văn phòng.') }}</p>
             <RouterLink :to="marketRoute(row.store)" class="community-stall-cta">
@@ -334,7 +365,7 @@ onBeforeUnmount(() => {
                 <ProductCard v-for="offer in row.offers" :key="offer.productId" :product="offer.product"
                   :detail-unit="marketUnit(offer)"
                   :purchase-guard="{reason:marketUnavailable(offer),pending:addingSku!==null,busy:addingSku===offer.productId,
-                    quantity:marketPlan(offer).inCart, availabilityUnconfirmed:marketAvailabilityUnconfirmed, add:()=>addMarket(offer),remove:()=>decrementMarket(offer)}"
+                    quantity:marketPlan(offer).inCart, availabilityUnconfirmed:marketAvailabilityUnconfirmed || marketTermsUnconfirmed(offer), add:()=>addMarket(offer),remove:()=>decrementMarket(offer)}"
                   @wish="actions.toggleWish" />
               </div>
               <button v-if="row.offers.length>2" type="button" class="community-swipe-cue"

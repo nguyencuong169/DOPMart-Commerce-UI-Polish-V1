@@ -1,6 +1,6 @@
 import type { CartItem, Product } from '../types';
 import { homeUnitDisplay, smallestHomeUnit } from './homeSaleUnit';
-import { purchasePlan } from './productPurchase';
+import { belongsToProduct, canonicalCartUnit, purchasePlan } from './productPurchase';
 import { matchesCatalogSource } from './v1SellerDisplay';
 
 export const moodIntents = [
@@ -41,6 +41,24 @@ export function stillMatchesMoodPick(pick: MoodPick, products: readonly Product[
   return !!current && current.unitId === pick.unitId && current.multiplier === pick.multiplier &&
     current.price === pick.price && current.product.category === pick.product.category &&
     (!requireCapacity || canAdd(product, lines, current));
+}
+
+/** A confirmed increment is historical, not evidence that the line still
+ * exists. Check every acknowledged pick against the same latest basket.
+ * Guest totals use the live catalogue, never stored historical price hints. */
+export type MoodConfirmedPick = { pick: MoodPick; quantity: number };
+export function confirmedMoodPicksMatch(
+  confirmed: readonly MoodConfirmedPick[], products: readonly Product[], lines: readonly CartItem[], guest: boolean,
+): boolean {
+  return confirmed.every(({pick,quantity}) => {
+    const product = products.find(item=>item.id===pick.product.id);
+    if (!product || !Number.isSafeInteger(quantity) || quantity<1 ||
+      !stillMatchesMoodPick(pick,products,lines,false)) return false;
+    const exact = lines.filter(line=>belongsToProduct(line,product) &&
+      canonicalCartUnit(line,product)===pick.unitId);
+    return exact.length===1 && exact[0]!.qty===quantity &&
+      (guest || (exact[0]!.unitPrice===pick.price && exact[0]!.unitMultiplier===pick.multiplier));
+  });
 }
 
 export function selectMoodPairs(products: readonly Product[], lines: readonly CartItem[], intent: MoodIntent, budget: number): MoodPair[] {

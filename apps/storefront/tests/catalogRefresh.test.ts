@@ -89,3 +89,27 @@ it('R3-04 an older catalog response cannot resurrect a SKU withdrawn by a later 
   // Later authoritative public response is allowed to show a reopened product.
   await refreshProducts();expect(products.map(p=>p.id)).toEqual([original.id]);
 });
+
+it('H16 legacy price and combo terms from newer cart cannot be overwritten by older public read',async()=>{
+  const legacy={...PRODUCTS[0]!,id:'legacy-home',price:12000,oldPrice:16000,units:[],inventory:{quantity:10}};
+  const combo={...PRODUCTS[0]!,id:'combo:home-h16',category:'combo',price:18000,oldPrice:24000,units:[],comboItems:[{productId:'a',qty:1},{productId:'b',qty:1}]};
+  let release!:(rows:[typeof legacy,typeof combo])=>void;
+  vi.spyOn(catalogService,'list').mockResolvedValueOnce([legacy,combo]).mockImplementationOnce(()=>new Promise(resolve=>{release=resolve;}));
+  await refreshProducts();
+  const pending=refreshProducts();await Promise.resolve();
+  const current=beginCatalogObservation();
+  observeCartProduct(current,{...legacy,price:21000,oldPrice:null,active:true});
+  observeCartProduct(current,{...combo,price:21000,oldPrice:24000,comboItems:[{productId:'a',qty:2},{productId:'b',qty:1}],active:true});
+  release([legacy,combo]);await pending;
+  expect(products[0]?.price).toBe(21000);expect(products[0]?.oldPrice).toBeNull();
+  expect(products[1]?.price).toBe(21000);expect(products[1]?.comboItems?.[0]?.qty).toBe(2);
+});
+it('H16 price from selected multipack is never copied into the public base SKU',async()=>{
+  const p={...PRODUCTS[0]!,price:12000,oldPrice:15000,units:[
+    {id:'single',productId:PRODUCTS[0]!.id,name:'Hộp',price:12000,oldPrice:15000,multiplier:1,isDefault:true,sortOrder:0},
+    {id:'pack',productId:PRODUCTS[0]!.id,name:'Lốc',price:47000,oldPrice:null,multiplier:4,isDefault:false,sortOrder:1}]};
+  vi.spyOn(catalogService,'list').mockResolvedValueOnce([p]);
+  await refreshProducts();observeCartProduct(beginCatalogObservation(),{...p,price:46000,oldPrice:null,units:[p.units[0]!,{...p.units[1]!,price:46000}],active:true});
+  expect(products[0]?.price).toBe(12000);expect(products[0]?.oldPrice).toBe(15000);
+  expect(products[0]?.units?.find(u=>u.id==='pack')?.price).toBe(46000);
+});

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onBeforeUnmount, provide, ref } from "vue";
+import { computed, nextTick, onMounted, onBeforeUnmount, provide, ref, watch } from "vue";
 import { useHomeVisibleCardRows } from "../composables/useHomeVisibleCardRows";
 import { useScrollReveal } from "../composables/useScrollReveal";
 import {
@@ -13,6 +13,7 @@ import {
   combosError,
   combosLoading,
   homeComboPurchaseReason,
+  homeComboCartRevision,
   loading,
   error,
   initialLoading,
@@ -176,6 +177,14 @@ function refreshVisibleHome() {
   refreshQueued = true;
   drainHomeRefresh();
 }
+// A cart SSE can already know a new combo price while Home still holds the
+// old definition. Lock purchases via homeComboPurchaseReason until the
+// independent snapshots agree. Queue a single read (also on a hidden tab's
+// next visibility event), without refreshing the cart again.
+if(v1Home) watch(homeComboCartRevision,()=>{
+  refreshQueued=true;
+  drainHomeRefresh();
+});
 onMounted(()=>{
   loadHome();
   if(!v1Home)return;

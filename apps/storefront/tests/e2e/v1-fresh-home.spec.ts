@@ -51,20 +51,28 @@ for (const width of [320, 390, 768, 1440]) {
     expect(await row.evaluate(el => el.getBoundingClientRect().height)).toBeLessThanOrEqual(100);
     expect(button.height).toBe(44);
     await expect(popup.getByRole('button', {name: /Xem tất cả kết quả/})).toHaveCSS('height', '44px');
-    // The approved F navigation gives actions a deeper red than catalogue prices.
-    // Resolve the semantic token rather than requiring both surfaces to use one colour.
-    const actionColor = await add.evaluate(el => {
+    // Master 2eaa04a keeps F/artwork colors separate from semantic CTA
+    // states. Resolve actual computed backgrounds, including color-mix().
+    const [actionColor,hoverColor,disabledColor] = await add.evaluate(el => {
       const probe=document.createElement('span');
-      probe.style.color='var(--commerce-action)';
-      el.append(probe);const color=getComputedStyle(probe).color;probe.remove();return color;
+      el.append(probe);
+      const colors=['--cta-primary-bg','--cta-primary-hover','--cta-disabled-bg'].map(token=>{
+        probe.style.backgroundColor='var('+token+')';
+        return getComputedStyle(probe).backgroundColor;
+      });
+      probe.remove();
+      return colors;
     });
+    expect(actionColor).not.toBe(hoverColor);
     await expect(add).toHaveCSS('background-color', actionColor);
     await add.hover();
-    await expect(add).toHaveCSS('background-color', actionColor);
+    await expect(add).toHaveCSS('background-color', hoverColor);
     await expect(add).not.toHaveCSS('box-shadow', 'none');
     await page.mouse.move(0,0);
     await expect(add).toHaveCSS('background-color',actionColor);
-    await expect(popup.getByRole('button', {name: /Thêm Lotte Xylitol Cool/})).toBeDisabled();
+    const unavailable=popup.getByRole('button', {name: /Thêm Lotte Xylitol Cool/});
+    await expect(unavailable).toBeDisabled();
+    await expect(unavailable).toHaveCSS('background-color',disabledColor);
     expect(await popup.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
 
     await add.focus(); await page.keyboard.press('Enter');

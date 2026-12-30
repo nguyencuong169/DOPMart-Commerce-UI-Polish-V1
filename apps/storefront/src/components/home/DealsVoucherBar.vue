@@ -9,9 +9,10 @@ import { pickHeadlineOffer, validPromotionSnapshot, currentlyAdvertisablePromoti
 const v1 = __STOREFRONT_DESIGN__ === 'v1';
 const offer = ref<Promotion>();
 const status = ref<'loading' | 'available' | 'empty' | 'error'>('loading');
-const compact = computed(() => status.value !== 'available');
+const refreshingAdvertised = ref(false);
+const compact = computed(() => status.value !== 'available' && !refreshingAdvertised.value);
 const statusHeading = computed(() => ({
-  loading: 'Đang tải mã ưu đãi…',
+  loading: refreshingAdvertised.value ? 'Đang xác minh mã ưu đãi…' : 'Đang tải mã ưu đãi…',
   available: 'Mã giảm giá tại DOP Mart',
   empty: 'Chưa có mã ưu đãi đang áp dụng',
   error: 'Chưa tải được mã ưu đãi',
@@ -44,6 +45,12 @@ async function refreshOffers() {
   const controller=new AbortController();
   pending=controller;
   busy.value=true;
+  if (v1 && status.value==='available') {
+    refreshingAdvertised.value = true;
+    offer.value = undefined;
+    status.value = 'loading';
+    clearTimeout(expiryTimer); expiryTimer = undefined;
+  }
   try {
     const rows = await request<TimedPromotion[]>('/promotions','GET',undefined,controller.signal);
     if(!alive || controller.signal.aborted)return;
@@ -74,7 +81,7 @@ async function refreshOffers() {
     // Never promote an offer whose availability cannot be confirmed.
     offer.value = undefined;
     status.value = 'error';
-  } finally {pending=undefined;busy.value=false;if(v1)drainRefresh();}
+  } finally {pending=undefined;busy.value=false;refreshingAdvertised.value=false;if(v1)drainRefresh();}
 }
 onMounted(()=>{
   void refreshOffers();
@@ -106,7 +113,7 @@ onBeforeUnmount(()=>{
         <p v-if="!compact">
           {{ offer
             ? `Giảm ${offer.value}% cho món lẻ nguyên giá từ ${formatMoney(offer.minimum)}. Mỗi đơn 1 mã, không giảm trên combo hoặc món đã giảm.`
-            : 'Xem các mã giảm giá đang có tại DOP Mart.' }}
+            : refreshingAdvertised ? 'Đang xác minh mã ưu đãi tại DOP Mart.' : 'Xem các mã giảm giá đang có tại DOP Mart.' }}
         </p>
         <button v-if="v1 && status==='error'" type="button" class="home-banner-button" :disabled="busy" @click="refreshOffers">Thử lại</button>
       </div>

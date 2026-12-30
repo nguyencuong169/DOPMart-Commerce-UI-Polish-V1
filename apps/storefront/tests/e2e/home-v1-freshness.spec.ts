@@ -812,3 +812,265 @@ for (const width of [320, 375, 414, 767, 769, 820, 1366, 1920]) {
     await expect(main.getByRole('link',{name:'',exact:true})).toHaveCount(0);
   });
 }
+
+const h16Sample:Product={id:'home-qa',name:'Món thử',price:12000,oldPrice:null,category:'snacks',badge:'',isNew:true,isFeatured:false,desc:'',unit:'Gói',brand:'DOP',origin:'',shelfLife:'',calories:'',sugar:'',sodium:'',protein:'',inventory:{quantity:99,availableQuantity:99},imagePath:null};
+const h16Routes=async(page:import('@playwright/test').Page,rows:Product[],extra:Record<string,unknown>={})=>{
+ await page.route('**/api/**',r=>{const path=new URL(r.request().url()).pathname;return r.fulfill({json:path==='/api/products'?rows:extra[path]??[]})});
+ await page.emulateMedia({reducedMotion:'reduce'});
+};
+for(const kind of ['duplicate','string-price','invalid-active'] as const)test('H16 Combo definition fails closed: '+kind,async({page})=>{
+ const a={...h16Sample,id:'a'},b={...h16Sample,id:'b'};
+ const combo:Product={...h16Sample,id:'combo:qa-s16',category:'combo',name:'Combo QA kiểm tra',isNew:false,price:22000,oldPrice:24000,comboItems:[{productId:'a',qty:1},{productId:'b',qty:1}]};
+ const base={id:'qa-s16',name:combo.name,comboPrice:combo.price,isActive:true,status:'active',items:combo.comboItems};
+ const bad=kind==='duplicate'?[base,{...base,comboPrice:90000}]:kind==='string-price'?[{...base,comboPrice:'90000'}]:[{...base,isActive:'false'}];
+ const snapshots:Record<string,unknown>={'/api/combos':[base]};
+ await h16Routes(page,[a,b,combo],snapshots);
+ await page.goto('/?ui=v1');
+ const card=page.locator('#combo-shelf .commerce-product-card').first(),add=card.locator('.cart-add-btn');
+ await expect(add).toBeEnabled();
+ snapshots['/api/combos']=bad;
+ await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+ const notice=page.locator('.commerce214-stale').filter({hasText:'Chưa cập nhật được thành phần combo'});
+ await expect(notice).toBeVisible();
+ await expect(card).toBeVisible();
+ await expect(add).toBeDisabled();
+ await expect(page.locator('#combo-shelf .home-band-copy')).not.toContainText('Tiết kiệm đến');
+ snapshots['/api/combos']=[base];
+ await notice.getByRole('button',{name:'Thử lại'}).click();
+ await expect(add).toBeEnabled();
+ await expect(notice).toHaveCount(0);
+ await expect(page.locator('#combo-shelf .home-band-copy')).toContainText('Tiết kiệm đến 8%');
+});
+
+for(const width of [390,1440])test('H16 600 SKU and 24 categories rapid mood changes '+width,async({page})=>{
+ const categories=Array.from({length:24},(_,i)=>({id:i===0?'drinks':i===1?'snacks':i===2?'noodles':i===3?'candy':'qa-cat-'+i,name:'Danh mục '+i,sortOrder:i}));
+ const products=Array.from({length:600},(_,i)=>({...h16Sample,id:'qa-sku-'+i,name:'Món thử '+i,category:categories[i%24]!.id,price:5000+(i%15)*1000,homeShelf:(i%3===0?'new':i%3===1?'best':'sale') as Product['homeShelf'],oldPrice:i%3===2?25000:null}));
+ await h16Routes(page,products,{'/api/categories':categories});
+ await page.setViewportSize({width,height:844});
+ const errs:string[]=[];page.on('pageerror',e=>errs.push(e.message));
+ const cdp=await page.context().newCDPSession(page);await cdp.send('Emulation.setCPUThrottlingRate',{rate:4});
+ await page.goto('/?ui=v1');
+ const mood=page.locator('#home-mood');await expect(mood.locator('.mood-item')).toHaveCount(2,{timeout:15000});
+ await expect(page.locator('#categories-bar .cat-card')).toHaveCount(24);
+ const start=Date.now();
+ for(let i=0;i<6;i++){await mood.getByRole('button',{name:['Snack + nước','Bữa phụ','Đồ ngọt'][i%3]!}).click();await expect(mood.locator('.mood-item')).toHaveCount(2);const bar=mood.getByRole('progressbar');expect(Number(await bar.getAttribute('aria-valuenow'))).toBeLessThanOrEqual(30000);await mood.getByRole('button',{name:'Đổi món'}).click();}
+ const count=await page.locator('#new-shelf .commerce-product-card').count();expect(count).toBeLessThanOrEqual(6);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width+1);expect(errs).toEqual([]);
+ console.log('stress',width,'6 intent/swap loops ms',Date.now()-start,'new shelf count',count);
+ await cdp.send('Emulation.setCPUThrottlingRate',{rate:1});
+});
+test('H16 Catalog true network timeout recovers without reload',async({page})=>{
+ test.setTimeout(40000);
+ let allow=false,reads=0;let release!:()=>void;const gate=new Promise<void>(r=>release=r);
+ await page.route('**/api/**',async r=>{
+   const path=new URL(r.request().url()).pathname;
+   if(path==='/api/products'){reads++;if(!allow)await gate;return r.fulfill({json:[h16Sample]}).catch(()=>{});}
+   return r.fulfill({json:path==='/api/categories'?[{id:'snacks',name:'Snack'}]:[]});
+ });
+ await page.goto('/?ui=v1');await expect(page.locator('#categories-bar .cat-card')).toHaveCount(1);
+ try{
+  await expect(page.locator('.commerce214-home-state')).toContainText('Chưa tải được',{timeout:15000});
+  allow=true;await page.locator('.commerce214-home-state').getByRole('button',{name:'Thử lại'}).click();
+  await expect(page.locator('#new-shelf .commerce-product-card')).toHaveCount(1,{timeout:10000});
+  expect(reads).toBe(2);console.log('catalog timed out then recovered; GETs',reads);
+ }finally{release();}
+});
+
+for(const width of [320,390,768,1440])test('H16 50-char legal promotion code layout '+width,async({page})=>{
+ const code='W'.repeat(50);
+ await page.setViewportSize({width,height:844});
+ await page.route('**/api/**',r=>r.fulfill({json:new URL(r.request().url()).pathname==='/api/promotions'?[{code,kind:'percent',minimum:100000000,value:99}]:[]}));
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.goto('/?ui=v1');
+ const block=page.locator('#home-voucher-break');
+ await expect(block.locator('.deals-voucher-ticket span')).toHaveText(code);
+ await page.evaluate(()=>document.fonts.ready);
+ const layout=await block.evaluate(el=>{
+  const box=(selector:string)=>el.querySelector(selector)!.getBoundingClientRect();
+  const parent=el.getBoundingClientRect(),ticket=box('.deals-voucher-ticket'),code=box('.deals-voucher-ticket span'),copy=box('.deals-voucher-copy'),cta=box('.deals-voucher-action');
+  return {viewport:innerWidth,docWidth:document.documentElement.scrollWidth,codeRight:Math.round(code.right),sectionRight:Math.round(parent.right),ticketRight:Math.round(ticket.right),copyWidth:Math.round(copy.width),ctaRight:Math.round(cta.right),codeFits:code.right<=parent.right+1 && el.querySelector<HTMLElement>('.deals-voucher-ticket span')!.scrollWidth <= el.querySelector<HTMLElement>('.deals-voucher-ticket span')!.clientWidth+1,copyFits:copy.width>0&&copy.right<=parent.right+1,ctaFits:cta.right<=parent.right+1};
+ });
+ console.log(width,JSON.stringify(layout));
+ expect(layout.codeFits&&layout.copyFits&&layout.ctaFits).toBe(true);
+});
+
+
+test.describe('H17 authoritative basket and voucher changes',()=>{
+const base:Product={id:'qa17-drink',name:'Nước QA',price:10000,oldPrice:null,category:'drinks',badge:'',isNew:true,isFeatured:false,desc:'',unit:'Lon',brand:'DOP',origin:'',shelfLife:'',calories:'',sugar:'',sodium:'',protein:'',inventory:{quantity:20,availableQuantity:20},imagePath:null};
+const drink={...base,units:[],active:true};
+const snack={...base,id:'qa17-snack',name:'Snack QA',category:'snacks',unit:'Gói',price:12000,units:[],active:true};
+for(const mode of ['personal','group'] as const) for(const scenario of [
+ 'first-price','second-price','previous-price','previous-removed','previous-increased','previous-multiplier'
+] as const) test((scenario.startsWith('previous')?'H18':'H17')+' Mood '+scenario+' prompts review '+mode,async({page})=>{
+ await page.addInitScript(mode=>{
+  localStorage.setItem('dop_customer_access_token','qa17-owner');
+  if(mode==='group')localStorage.setItem('dop_group_shopping_v1',JSON.stringify({code:'qa17',mode:'group',target:'qa17'}));
+  const original=window.fetch.bind(window);
+  window.fetch=(input,opts)=>{
+   if(!new URL(input instanceof Request?input.url:String(input),location.href).pathname.endsWith('/events'))return original(input,opts);
+   return Promise.resolve(new Response(new ReadableStream<Uint8Array>({start(c){c.enqueue(new TextEncoder().encode('data: {"kind":"sync"}\n\n'));}}),{headers:{'Content-Type':'text/event-stream'}}));
+  };
+ },mode);
+ const writes:string[]=[];
+ const changedAt=scenario==='first-price'?1:2;
+ let changed=false;
+ const multiplierScenario=scenario==='previous-multiplier';
+ const unitId=multiplierScenario?'qa18-single':'';
+ const current=(id:string):Product=>id===drink.id?{
+   ...drink,price:changed && (scenario==='first-price'||scenario==='previous-price')?45000:10000,
+   units:multiplierScenario?[{id:unitId,productId:drink.id,name:'Lon',price:10000,oldPrice:null,multiplier:changed?2:1,isDefault:true,sortOrder:0,imagePath:null}]:[],
+ }:{...snack,price:changed && scenario==='second-price'?45000:12000};
+ const qty=new Map<string,number>();
+ const cart=()=>[...qty].map(([id,quantity])=>({id,productId:id,unitId:id===drink.id?unitId:'',unitName:current(id).unit,
+   unitMultiplier:current(id).units?.[0]?.multiplier??1,unitPrice:current(id).price,availableUnitStock:20,quantity,product:current(id)}));
+ const group=()=>({id:'qa17-group',inviteCode:'qa17',name:'Nhóm QA',status:'OPEN',revision:writes.length,expiresAt:new Date(Date.now()+120000).toISOString(),ownerId:'qa17-owner',owner:{id:'qa17-owner',name:'QA'},isOwner:true,isMember:true,members:[{id:'qa17-member',customerId:'qa17-owner',isMe:true,customer:{id:'qa17-owner',name:'QA'},items:cart(),readyAt:null}],items:cart(),total:cart().reduce((n,row)=>n+row.unitPrice*row.quantity,0),itemCount:cart().length});
+ await page.route('**/api/**',async r=>{
+  const path=new URL(r.request().url()).pathname;
+  const method=r.request().method();
+  if(path==='/api/products')return r.fulfill({json:[current(drink.id),current(snack.id)]});
+  if(path==='/api/categories')return r.fulfill({json:[{id:'drinks',name:'Đồ uống'},{id:'snacks',name:'Snack'}]});
+  if(path.endsWith('/profile'))return r.fulfill({json:{id:'qa17-owner',name:'QA',email:'qa@example.test'}});
+  if(path.endsWith('/cart'))return r.fulfill({json:mode==='personal'?cart():[]});
+  if(path.endsWith('/invite/qa17'))return r.fulfill({json:group()});
+  if(method==='PUT'&&(path.includes('/commerce/cart/')||path.includes('/group-orders/qa17-group/items/'))){
+    const id=decodeURIComponent(path.split('/').at(-1)!);writes.push(id);
+    if(writes.length===changedAt){
+      changed=true;
+      if(scenario==='previous-removed')qty.delete(drink.id);
+      if(scenario==='previous-increased')qty.set(drink.id,2);
+    }
+    qty.set(id,r.request().postDataJSON().quantity);
+    return r.fulfill({json:mode==='group'?group():{ok:true}});
+  }
+  return r.fulfill({json:[]});
+ });
+ await page.setViewportSize({width:390,height:844});await page.emulateMedia({reducedMotion:'reduce'});
+ await page.goto('/?ui=v1');const mood=page.locator('#home-mood');
+ await expect(mood.locator('.mood-total')).toHaveText('22.000đ');await expect(mood.getByRole('button',{name:'Thêm 2 món'})).toBeEnabled();
+ await mood.getByRole('button',{name:'Thêm 2 món'}).click();
+ await expect.poll(()=>writes.length).toBe(changedAt);
+ await expect(mood.locator('.mood-actions a')).toBeVisible();
+ const displayed=await mood.locator('.mood-total').textContent();
+ const msg=(await mood.locator('.mood-notice').textContent())?.trim();
+ const actual=cart().reduce((n,r)=>n+r.unitPrice*r.quantity,0);
+ console.log(mode,JSON.stringify({displayed,actual,msg,writes}));
+ expect(actual).toBe(({ 'first-price':45000,'second-price':55000,'previous-price':57000,
+   'previous-removed':12000,'previous-increased':32000,'previous-multiplier':22000 })[scenario]);
+ await expect(mood.getByRole('link',{name:'Kiểm tra giỏ'})).toBeVisible();
+ await expect(mood.locator('.mood-notice')).toContainText('Đã xác nhận thêm '+changedAt+' món');
+ await expect(mood.locator('.mood-total')).toHaveText('—');
+ const journal=await page.evaluate(()=>Object.keys(localStorage).filter(k=>k.startsWith('dop.home-mood.v1:')).map(k=>JSON.parse(localStorage.getItem(k)!)));
+ expect(journal).toEqual([expect.objectContaining({confirmed:changedAt,uncertain:false})]);
+ await page.reload();
+ await expect(mood.getByRole('link',{name:'Kiểm tra giỏ'})).toBeVisible();
+ expect(writes).toHaveLength(changedAt);
+ if(scenario==='previous-removed')expect(qty.has(drink.id)).toBe(false);
+ await mood.getByRole('button',{name:'Đã xem giỏ, chọn lại'}).click();
+ await expect(mood.getByRole('link',{name:'Kiểm tra giỏ'})).toHaveCount(0);
+ expect(writes).toHaveLength(changedAt);
+});
+test('H17 Voucher already confirmed must show pending when newer invalidation held',async({page})=>{
+ let second=false,returned=false;let release!:()=>void;const gate=new Promise<void>(r=>release=r);
+ await page.route('**/api/**',async r=>{
+  if(new URL(r.request().url()).pathname==='/api/promotions'){
+    if(second){returned=true;await gate;return r.fulfill({json:[]});}
+    return r.fulfill({json:[{code:'QA17',kind:'percent',value:30,minimum:10000}]});
+  }
+  return r.fulfill({json:[]});
+ });
+ await page.goto('/?ui=v1');const voucher=page.locator('#home-voucher-break');await expect(voucher).toContainText('QA17');
+ try{
+   second=true;await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+   await expect.poll(()=>returned).toBe(true);
+   console.log('voucher while refresh pending',await voucher.getAttribute('data-voucher-status'),await voucher.innerText());
+   await expect(voucher).not.toContainText('QA17',{timeout:1000});
+ }finally{release();}
+ await expect(voucher).toHaveAttribute('data-voucher-status','empty');
+});
+
+test('H17 Home linked shop price updates after authoritative cart observation',async({page})=>{
+ await page.addInitScript(()=>{
+  localStorage.setItem('dop_customer_access_token','qa17-market-owner');
+  const original=window.fetch.bind(window);
+  window.fetch=(input,opts)=>{
+   if(!new URL(input instanceof Request?input.url:String(input),location.href).pathname.endsWith('/events'))return original(input,opts);
+   return Promise.resolve(new Response(new ReadableStream<Uint8Array>({start(c){c.enqueue(new TextEncoder().encode('data: {"kind":"sync"}\n\n'));}}),{headers:{'Content-Type':'text/event-stream'}}));
+  };
+ });
+ let changed=false,quantity=0,storeReads=0,writes=0,refreshObserved=false;
+ let release!:()=>void;const gate=new Promise<void>(resolve=>release=resolve);
+ const productId='qa17-market',storeId='qa17-shop',unitId='qa17-single';
+ const shop={id:storeId,name:'Gian hàng QA',status:'ACTIVE',themeTone:'navy',isOpenNow:true,availability:'open'};
+ const market=()=>({...base,id:productId,name:'Snack gian hàng QA',price:changed?14000:9000,partnerStoreId:storeId,partnerStore:shop,active:true,
+ units:[{id:unitId,productId,name:'Gói',price:changed?14000:9000,oldPrice:null,multiplier:1,isDefault:true,sortOrder:0,imagePath:null}]});
+ await page.route('**/api/**',async r=>{
+  const path=new URL(r.request().url()).pathname;
+  const method=r.request().method();
+  if(path==='/api/products')return r.fulfill({json:[market()]});
+  if(path==='/api/partner-stores'){
+   storeReads++;
+   if(changed){refreshObserved=true;await gate;}
+   return r.fulfill({json:[{...shop,previewProducts:[market()]}]});
+  }
+  if(path.endsWith('/profile'))return r.fulfill({json:{id:'qa17-market-owner',name:'QA',email:'qa@example.test'}});
+  if(path==='/api/commerce/cart')return r.fulfill({json:quantity?[{productId,unitId,quantity,unitPrice:market().price,unitMultiplier:1,availableUnitStock:20,product:market()}]:[]});
+  if(method==='PUT'&&path.includes('/commerce/cart/')){writes++;quantity=r.request().postDataJSON().quantity;changed=true;return r.fulfill({json:{ok:true}});}
+  return r.fulfill({json:[]});
+ });
+ await page.setViewportSize({width:390,height:844});await page.emulateMedia({reducedMotion:'reduce'});
+ await page.goto('/?ui=v1');const marketBlock=page.locator('#home-market-community');await marketBlock.scrollIntoViewIfNeeded();
+ const card=marketBlock.locator('.commerce-product-card').first();
+ await expect(card.locator('.price-now')).toHaveText('9.000đ');await expect(card.locator('.cart-add-btn')).toBeEnabled();
+ await card.locator('.cart-add-btn').click();await expect(card.locator('.card-qty-value')).toHaveText('1');
+ try {
+   await expect.poll(()=>refreshObserved).toBe(true);
+   await expect(card.locator('.card-qty-btn--plus')).toBeDisabled();
+   await expect(card.locator('.card-qty-btn').first()).toBeEnabled();
+   expect(writes).toBe(1);
+ } finally { release(); }
+ // No stale price or unverified add should survive the acknowledged change.
+ await expect(card.locator('.price-now')).toHaveText('14.000đ');
+ await expect(card.locator('.card-qty-btn--plus')).toBeEnabled();
+ expect(writes).toBe(1);
+});
+
+});
+
+test('H18 group room refreshes after a missed stream event on Home resume',async({page})=>{
+ await page.addInitScript(()=>{
+   localStorage.setItem('dop_customer_access_token','qa18-owner');
+   localStorage.setItem('dop_group_shopping_v1',JSON.stringify({code:'qa18',mode:'group',target:'qa18'}));
+   const original=window.fetch.bind(window);
+   window.fetch=(input,opts)=>{
+     if(!new URL(input instanceof Request?input.url:String(input),location.href).pathname.endsWith('/events'))return original(input,opts);
+     return Promise.resolve(new Response(new ReadableStream<Uint8Array>({start(c){c.enqueue(new TextEncoder().encode('data: {"kind":"sync"}\n\n'));}}),{headers:{'Content-Type':'text/event-stream'}}));
+   };
+ });
+ const product={id:'qa18-drink',name:'Nước QA',price:10000,oldPrice:null,category:'drinks',badge:'',isNew:true,isFeatured:false,desc:'',unit:'Lon',brand:'DOP',origin:'',shelfLife:'',calories:'',sugar:'',sodium:'',protein:'',inventory:{quantity:20,availableQuantity:20},imagePath:null,units:[],active:true};
+ const snack={...product,id:'qa18-snack',name:'Snack QA',category:'snacks',price:12000};
+ let closed=false,groupReads=0,homeReads=0,writes=0;
+ const group=()=>({id:'qa18-group',inviteCode:'qa18',name:'Nhóm QA',status:closed?'CANCELLED':'OPEN',revision:closed?2:1,expiresAt:new Date(Date.now()+180000).toISOString(),ownerId:'qa18-owner',owner:{id:'qa18-owner',name:'QA'},isOwner:true,isMember:true,members:[{id:'qa18-member',customerId:'qa18-owner',isMe:true,customer:{id:'qa18-owner',name:'QA'},items:[],readyAt:null}],items:[],total:0,itemCount:0});
+ await page.route('**/api/**',r=>{
+   const path=new URL(r.request().url()).pathname;
+   if(r.request().method()==='PUT')writes++;
+   if(path==='/api/products'){homeReads++;return r.fulfill({json:[product,snack]});}
+   if(path==='/api/categories')return r.fulfill({json:[{id:'drinks',name:'Đồ uống'},{id:'snacks',name:'Snack'}]});
+   if(path.endsWith('/profile'))return r.fulfill({json:{id:'qa18-owner',name:'QA',email:'qa@example.test'}});
+   if(path.endsWith('/invite/qa18')){groupReads++;return r.fulfill({json:group()});}
+   return r.fulfill({json:[]});
+ });
+ await page.setViewportSize({width:390,height:844});await page.emulateMedia({reducedMotion:'reduce'});
+ await page.goto('/?ui=v1');const mood=page.locator('#home-mood');
+ await expect(mood.locator('.mood-destination')).toHaveText('Giỏ nhóm');
+ await expect(mood.getByRole('button',{name:'Thêm 2 món'})).toBeEnabled();
+ await page.waitForTimeout(500);
+ const priorGroup=groupReads,priorHome=homeReads;
+ closed=true; // server closes room; stream is connected but sync event is lost
+ await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+ await expect.poll(()=>homeReads).toBeGreaterThan(priorHome);
+ await page.waitForTimeout(1200);
+ console.log('H18 missed group sync after online',JSON.stringify({groupReads,priorGroup,homeReads,priorHome,serverStatus:group().status,mood:await mood.locator('.mood-destination').innerText(),enabled:await mood.getByRole('button',{name:'Thêm 2 món'}).isEnabled(),writes}));
+ expect(writes).toBe(0);
+ expect(groupReads).toBeGreaterThan(priorGroup);
+ await expect(mood.locator('.mood-destination')).not.toHaveText('Giỏ nhóm');
+});

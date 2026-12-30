@@ -12,7 +12,7 @@ import { readGuestCart, withGuestBasketLock } from '../../utils/guestCart';
 import { cartUnitQuantity } from '../../utils/productPurchase';
 import { createId } from '../../utils/createId';
 import { formatMoney } from '../../utils/formatMoney';
-import { addMoodPair, moodBudgets, moodIntents, selectMoodPairs, stillMatchesMoodPick, type MoodBudget, type MoodIntent, type MoodPair, type MoodPick } from '../../utils/homeMood';
+import { addMoodPair, confirmedMoodPicksMatch, moodBudgets, moodIntents, selectMoodPairs, stillMatchesMoodPick, type MoodConfirmedPick, type MoodBudget, type MoodIntent, type MoodPair, type MoodPick } from '../../utils/homeMood';
 import { clearMoodRecovery, moodRecoveryKey, readMoodRecovery, writeMoodRecovery, type MoodRecovery } from '../../utils/homeMoodRecovery';
 import ProductCard from '../ProductCard.vue';
 import DopSelect from '../common/DopSelect.vue';
@@ -292,6 +292,15 @@ async function runPair() {
   pending.value = true; attemptPair.value = pair; notice.value = '';
   attemptBasket.value = { code: destination, connected, session, cartSession, owner: customer.checkoutOwner.value };
   let mutationStarted=false;
+  let changedPostcondition=false;
+  const confirmedPicks: MoodConfirmedPick[] = [];
+  const guest = !connected && !destination;
+  function verifyConfirmed(basket = lines.value) {
+    if (!durable || !confirmedPicks.length) return true;
+    return sameContext() && key===ownerKey.value && !blocked.value &&
+      (forGroup.value || personalCartStatus.value==='ready') &&
+      confirmedMoodPicksMatch(confirmedPicks,products,basket,guest);
+  }
   try {
     const outcome = await addMoodPair(pair, {
       async prepare(index) {
@@ -300,6 +309,12 @@ async function runPair() {
         else if (connected) await reloadRemoteCart();
         else refreshGuestCart();
         await refreshProducts();
+        // The first line may have changed since its acknowledged PUT. Do not
+        // add the second item if the previous increment is no longer intact.
+        if (durable && confirmedPicks.length && sameContext() && !verifyConfirmed()) {
+          changedPostcondition=true;
+          return false;
+        }
         return sameContext() && !blocked.value && !customer.busy.value && !error.value &&
           (forGroup.value || personalCartStatus.value === 'ready') &&
           pair.items.every((pick,j) => stillMatchesMoodPick(pick, products, lines.value, j >= index));
@@ -319,24 +334,42 @@ async function runPair() {
         if (!await add(pick.product.id, 1, pick.unitId || undefined, destination) || !sameContext()) return false;
         // Guest action can report success despite a failed storage write;
         // do not claim success or add the second item without read-back.
+        let verifiedLines = lines.value;
         if (!connected && !destination) {
           let saved: ReturnType<typeof readGuestCart>;
           try { saved = readGuestCart(localStorage); } catch { return false; }
           if (quantity(pick, saved) !== prior+1) return false;
+          verifiedLines = saved;
         } else if (quantity(pick)!==prior+1 || (destination && blocked.value)) return false;
         if (durable) {
           if (readMoodRecovery(localStorage,key)?.id!==journal.id) return false;
           journal={...journal,confirmed:(journal.confirmed+1) as MoodRecovery['confirmed'],uncertain:false};
           writeMoodRecovery(localStorage,key,journal);
+          // Preserve the historical acknowledgement, then verify the entire
+          // acknowledged prefix against one authoritative basket snapshot.
+          confirmedPicks.push({pick,quantity:prior+1});
+          changedPostcondition = !verifyConfirmed(verifiedLines);
+          if (changedPostcondition) return false;
         }
         return true;
       },
     });
+    // No success or journal deletion based only on two successful callbacks.
+    // Recheck the whole pair at completion; context and journal must still
+    // belong to this attempt. No additional mutations or automatic replay.
+    if (durable && outcome.confirmed===2 && !outcome.review) {
+      try {
+        const snapshot = guest ? readGuestCart(localStorage) : lines.value;
+        changedPostcondition = confirmedPicks.length!==2 || !verifyConfirmed(snapshot) ||
+          readMoodRecovery(localStorage,key)?.id!==journal.id;
+      } catch { changedPostcondition=true; }
+    }
+    const completed = outcome.confirmed===2 && !outcome.review && !changedPostcondition;
     if (durable && journal.activeUntil) {
       journal={...journal,activeUntil:0};
       try { if (readMoodRecovery(localStorage,key)?.id===journal.id) writeMoodRecovery(localStorage,key,journal); } catch { /* wait for original lease to expire */ }
     }
-    if (durable && (!mutationStarted || (!journal.uncertain && ((outcome.confirmed===2 && !outcome.review) || (!outcome.confirmed && !outcome.review))))) {
+    if (durable && (!mutationStarted || (!journal.uncertain && (completed || (!outcome.confirmed && !outcome.review))))) {
       try { if (readMoodRecovery(localStorage,key)?.id===journal.id) clearMoodRecovery(localStorage,key); } catch { /* durable review remains safe */ }
     }
     if (!alive) return;
@@ -349,7 +382,11 @@ async function runPair() {
     }
     if (!sameContext()) {
       result.value = 'review'; notice.value = 'Giỏ hàng đã thay đổi. Kiểm tra giỏ trước khi tiếp tục.';
-    } else if (outcome.confirmed === 2 && !outcome.review) {
+    } else if (changedPostcondition) {
+      result.value = 'review';
+      attemptPair.value = undefined;
+      notice.value = 'Đã xác nhận thêm ' + journal.confirmed + ' món trước đó. Giá, quy cách hoặc số lượng trong giỏ vừa thay đổi hoặc chưa xác minh được. Kiểm tra giỏ trước khi tiếp tục.';
+    } else if (completed) {
       result.value = 'added'; notice.value = 'Đã thêm 2 món vào giỏ.';
     } else if (outcome.review) {
       result.value = 'review';
