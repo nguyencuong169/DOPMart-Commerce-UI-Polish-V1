@@ -154,9 +154,14 @@ test('V1 reconciles a lost leave response by returning to personal cart',async({
 test('V1 group mutation stays unconfirmed and disabled while read is unavailable',async({page})=>{
  const state=await roomFixture(page,true,false);state.loseMutation=true;state.loseReadOnMutation=true;
  await page.goto('/group-order/ready-fixture?ui=v1');
- const extend=page.getByRole('button',{name:'Gia hạn 30 phút'});
+ const mobile=(page.viewportSize()?.width??1280)<768;
+ const dock=page.getByRole('button',{name:'Menu đặt hàng nhóm'});
+ const menu=page.getByRole('dialog',{name:'Đặt hàng nhóm'});
+ if(mobile)await dock.click();
+ const extend=(mobile?menu:page).getByRole('button',{name:'Gia hạn 30 phút'});
  await expect(extend).toBeEnabled();await extend.click();
  await expect(page.getByText('Chưa xác nhận được thay đổi.',{exact:false})).toBeVisible();
+ if(mobile)await dock.click();
  await expect(extend).toBeDisabled();expect(state.extensions).toBe(1);expect(state.mutationCalls).toBe(1);
  state.loseRead=false;await expect(extend).toBeEnabled({timeout:12000});await expect(page.locator('.gs-delivery-error')).toHaveCount(0);expect(state.mutationCalls).toBe(1);
 });

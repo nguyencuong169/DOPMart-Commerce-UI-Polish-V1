@@ -1,10 +1,10 @@
-.smart-combo-card {
+.smart-combo-card:not(.commerce-product-card) {
   display: flex;
   flex-direction: column;
   min-width: 0;
   height: 100%;
 }
-.smart-combo-card > :deep(.commerce-product-card) {
+.smart-combo-card:not(.commerce-product-card) > :deep(.commerce-product-card) {
   flex: 1;
 }
 .smart-combo-note {
@@ -23,6 +23,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 8px;
   background: var(--commerce-neutral);
   color: var(--commerce-danger, var(--commerce-action));
