@@ -221,7 +221,7 @@ test('V1 PDP two open tabs revalidate independent offers and remove an archived 
  for(const tab of [page,other]){
   await tab.bringToFront();
   await tab.evaluate(()=>window.dispatchEvent(new Event('online')));
-  await expect(tab.locator('.pdp25-info .pdp25-stock')).toHaveText('Hết hàng');
+  await expect(tab.locator('.pdp25-stock')).toHaveText('Hết hàng');
   await expect(tab.locator('.pdp25-actions').getByRole('button',{name:'Thêm vào giỏ',exact:true})).toBeDisabled();
  }
  archived=true;

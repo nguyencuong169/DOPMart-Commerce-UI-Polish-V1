@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { actionLock } from "../utils/actionLock";
 import DopAsyncButton from "./common/DopAsyncButton.vue";
 import DopFormField from "./common/DopFormField.vue";
 import DopSearchField from "./common/DopSearchField.vue";
@@ -1684,7 +1685,7 @@ function askDeleteComment(postId: string, id: string) {
         <p v-if="notice" class="cf-notice" :data-feedback="v1Board ? noticeFeedback : undefined" role="status">{{ notice }}</p>
         <p v-if="snapshot.hiddenCount && view !== 'mine'" class="cf-hidden">
           Bạn đã ẩn {{ snapshot.hiddenCount }} bài.
-          <button v-if="v1Board" type="button" class="cf-link dop-inline-action" :data-phase="boardActionPhase('restore-hidden',busyId==='restore-hidden')" :disabled="!!busyId" :aria-busy="boardActionPhase('restore-hidden',busyId==='restore-hidden')==='pending'||boardActionPhase('restore-hidden',busyId==='restore-hidden')==='checking'||undefined" @click="restoreHidden">{{ boardActionPhase('restore-hidden',busyId==='restore-hidden')==='checking'?'Đang kiểm tra…':busyId==='restore-hidden'?'Đang hiện lại…':boardActionPhase('restore-hidden',false)==='recovery'?'Kiểm tra lại':'Hiện lại' }}</button>
+          <button v-if="v1Board" type="button" class="cf-link dop-inline-action" :data-phase="boardActionPhase('restore-hidden',busyId==='restore-hidden')" v-bind="actionLock(!!busyId)" :aria-busy="boardActionPhase('restore-hidden',busyId==='restore-hidden')==='pending'||boardActionPhase('restore-hidden',busyId==='restore-hidden')==='checking'||undefined" @click="restoreHidden">{{ boardActionPhase('restore-hidden',busyId==='restore-hidden')==='checking'?'Đang kiểm tra…':busyId==='restore-hidden'?'Đang hiện lại…':boardActionPhase('restore-hidden',false)==='recovery'?'Kiểm tra lại':'Hiện lại' }}</button>
           <button v-else type="button" class="cf-link" @click="restoreHidden">Hiện lại</button>
         </p>
 
@@ -1755,8 +1756,8 @@ function askDeleteComment(postId: string, id: string) {
                   confirm-label="Xóa bài" cancel-label="Giữ lại" :busy="!!busyId" :error="notice" @confirm="change(deletePostReview, 'delete')" @cancel="cancelDelete" />
                 <div v-else-if="!v1Board && deletingId === p.id" class="cf-confirm" role="group" aria-label="Xác nhận xóa bài">
                   <span class="cf-ask">Xóa bài này?</span>
-                  <button :id="`cf-delete-${p.id}`" type="button" class="cf-act cf-act--danger" :disabled="!!busyId" @click="change(p, 'delete')" :aria-busy="v1Board && busyId===p.id && busyAction==='delete'||undefined"><Trash :size="18" aria-hidden="true" />{{v1Board && busyId===p.id && busyAction==='delete'?'Đang xóa…':'Xóa bài'}}</button>
-                  <button type="button" class="cf-act" :disabled="v1Board && !!busyId" @click="deletingId = ''">Giữ lại</button>
+                  <button :id="`cf-delete-${p.id}`" type="button" class="cf-act cf-act--danger" v-bind="actionLock(!!busyId)" @click="change(p, 'delete')" :aria-busy="v1Board && busyId===p.id && busyAction==='delete'||undefined"><Trash :size="18" aria-hidden="true" />{{v1Board && busyId===p.id && busyAction==='delete'?'Đang xóa…':'Xóa bài'}}</button>
+                  <button type="button" class="cf-act" v-bind="actionLock(v1Board && !!busyId)" @click="deletingId = ''">Giữ lại</button>
                 </div>
                 <div v-if="reportingId === p.id" class="cf-report">
                   <p class="cf-report-note">Báo cáo được gửi để xem xét. Tin chỉ ẩn với tài khoản của bạn.</p>
@@ -1768,9 +1769,9 @@ function askDeleteComment(postId: string, id: string) {
                       <option v-for="r in CLASSIFIED_REPORT_REASONS" :key="r" :value="r">{{ r }}</option>
                     </select>
                   </label>
-                  <DopAsyncButton v-if="v1Board" class="cf-act cf-act--danger" variant="danger" :phase="boardActionPhase('report:'+p.id,busyId===p.id && busyAction==='report')" :label="boardActionPhase('report:'+p.id,busyId===p.id && busyAction==='report')==='checking'?'Đang kiểm tra…':busyId===p.id && busyAction==='report'?'Đang gửi…':boardActionPhase('report:'+p.id,false)==='recovery'?'Kiểm tra lại':'Gửi báo cáo'" :disabled="!!busyId" @click="sendReport(p)"/>
-                  <button v-else type="button" class="cf-act cf-act--danger" :disabled="!!busyId" @click="sendReport(p)">Gửi báo cáo</button>
-                  <button type="button" class="cf-act" :disabled="v1Board && !!busyId" @click="reportingId = ''">Hủy</button>
+                  <DopAsyncButton v-if="v1Board" class="cf-act cf-act--danger" variant="danger" :phase="boardActionPhase('report:'+p.id,busyId===p.id && busyAction==='report')" :label="boardActionPhase('report:'+p.id,busyId===p.id && busyAction==='report')==='checking'?'Đang kiểm tra…':busyId===p.id && busyAction==='report'?'Đang gửi…':boardActionPhase('report:'+p.id,false)==='recovery'?'Kiểm tra lại':'Gửi báo cáo'" v-bind="actionLock(!!busyId)" @click="sendReport(p)"/>
+                  <button v-else type="button" class="cf-act cf-act--danger" v-bind="actionLock(!!busyId)" @click="sendReport(p)">Gửi báo cáo</button>
+                  <button type="button" class="cf-act" v-bind="actionLock(v1Board && !!busyId)" @click="reportingId = ''">Hủy</button>
                 </div>
               </template>
               <template v-else>
@@ -1825,14 +1826,14 @@ function askDeleteComment(postId: string, id: string) {
                   <template v-else-if="p.own">
                     <template v-if="deletingId === p.id">
                       <span class="cf-ask">Xóa bài này?</span>
-                      <button type="button" class="cf-act cf-act--danger" :disabled="!!busyId" @click="change(p, 'delete')" :aria-busy="v1Board && busyId===p.id && busyAction==='delete'||undefined"><Trash :size="18" aria-hidden="true" />{{v1Board && busyId===p.id && busyAction==='delete'?'Đang xóa…':'Xóa bài'}}</button>
-                      <button type="button" class="cf-act" :disabled="v1Board && !!busyId" @click="deletingId = ''">Giữ lại</button>
+                      <button type="button" class="cf-act cf-act--danger" v-bind="actionLock(!!busyId)" @click="change(p, 'delete')" :aria-busy="v1Board && busyId===p.id && busyAction==='delete'||undefined"><Trash :size="18" aria-hidden="true" />{{v1Board && busyId===p.id && busyAction==='delete'?'Đang xóa…':'Xóa bài'}}</button>
+                      <button type="button" class="cf-act" v-bind="actionLock(v1Board && !!busyId)" @click="deletingId = ''">Giữ lại</button>
                     </template>
                     <template v-else>
-                      <button v-if="classifiedState(p) === 'active'" type="button" class="cf-act" :disabled="!!busyId" @click="openForm(p)"><Pencil :size="18" aria-hidden="true" />Sửa</button>
-                      <button v-if="classifiedState(p) === 'active'" type="button" class="cf-act" :disabled="!!busyId" @click="change(p, 'finish')" :aria-busy="v1Board && busyId===p.id && busyAction==='finish'||undefined"><Handshake :size="18" aria-hidden="true" />{{v1Board && busyId===p.id && busyAction==='finish'?'Đang kết thúc…':'Kết thúc'}}</button>
-                      <button v-else type="button" class="cf-act" :disabled="!!busyId" @click="change(p, 'renew')" :aria-busy="v1Board && busyId===p.id && busyAction==='renew'||undefined"><Repeat :size="18" aria-hidden="true" />{{v1Board && busyId===p.id && busyAction==='renew'?'Đang gia hạn…':'Gia hạn 7 ngày'}}</button>
-                      <button type="button" class="cf-act" :disabled="!!busyId" @click="deletingId = p.id"><Trash :size="18" aria-hidden="true" />Xóa</button>
+                      <button v-if="classifiedState(p) === 'active'" type="button" class="cf-act" v-bind="actionLock(!!busyId)" @click="openForm(p)"><Pencil :size="18" aria-hidden="true" />Sửa</button>
+                      <button v-if="classifiedState(p) === 'active'" type="button" class="cf-act" v-bind="actionLock(!!busyId)" @click="change(p, 'finish')" :aria-busy="v1Board && busyId===p.id && busyAction==='finish'||undefined"><Handshake :size="18" aria-hidden="true" />{{v1Board && busyId===p.id && busyAction==='finish'?'Đang kết thúc…':'Kết thúc'}}</button>
+                      <button v-else type="button" class="cf-act" v-bind="actionLock(!!busyId)" @click="change(p, 'renew')" :aria-busy="v1Board && busyId===p.id && busyAction==='renew'||undefined"><Repeat :size="18" aria-hidden="true" />{{v1Board && busyId===p.id && busyAction==='renew'?'Đang gia hạn…':'Gia hạn 7 ngày'}}</button>
+                      <button type="button" class="cf-act" v-bind="actionLock(!!busyId)" @click="deletingId = p.id"><Trash :size="18" aria-hidden="true" />Xóa</button>
                     </template>
                   </template>
                   <template v-else>
@@ -1846,8 +1847,8 @@ function askDeleteComment(postId: string, id: string) {
                           <option v-for="r in CLASSIFIED_REPORT_REASONS" :key="r" :value="r">{{ r }}</option>
                         </select>
                       </label>
-                      <button type="button" class="cf-act cf-act--danger" :disabled="!!busyId" @click="sendReport(p)" :aria-busy="v1Board && busyId===p.id && busyAction==='report'||undefined">{{v1Board && busyId===p.id && busyAction==='report'?'Đang gửi…':'Gửi báo cáo'}}</button>
-                      <button type="button" class="cf-act" :disabled="v1Board && !!busyId" @click="reportingId = ''">Hủy</button>
+                      <button type="button" class="cf-act cf-act--danger" v-bind="actionLock(!!busyId)" @click="sendReport(p)" :aria-busy="v1Board && busyId===p.id && busyAction==='report'||undefined">{{v1Board && busyId===p.id && busyAction==='report'?'Đang gửi…':'Gửi báo cáo'}}</button>
+                      <button type="button" class="cf-act" v-bind="actionLock(v1Board && !!busyId)" @click="reportingId = ''">Hủy</button>
                     </div>
                     <button v-else type="button" class="cf-act cf-act--quiet" aria-label="Báo cáo" title="Báo cáo" @click="reportingId = p.id; reportReason = CLASSIFIED_REPORT_REASONS[0]"><Flag :size="18" aria-hidden="true" /><span class="cf-act-label">Báo cáo</span></button>
                   </template>

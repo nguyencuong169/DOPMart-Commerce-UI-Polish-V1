@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { actionLock } from "../utils/actionLock";
 import V1ConfirmationDialog from '../components/common/V1ConfirmationDialog.vue';
 import DopResponsiveFormSheet from '../components/common/DopResponsiveFormSheet.vue';
 import DopTaskHeading from '../components/common/DopTaskHeading.vue';
@@ -1689,12 +1690,12 @@ const activeOrderArtwork = computed(() => {
                     :aria-label="'Bỏ lưu ' + row.code + (row.partner?' · '+row.issuer:'')"
                     :label="changingWallet===row.key?(checkingWalletRemoval?'Đang kiểm tra…':'Đang bỏ lưu…'):removalProblems[row.key]?.uncertain?'Kiểm tra lại':'Bỏ lưu'"
                     :phase="changingWallet===row.key?(checkingWalletRemoval?'checking':'pending'):removalProblems[row.key]?.uncertain?'recovery':removalProblems[row.key]?'retry':'idle'"
-                    :disabled="walletBlocked" icon="none" @click="changeWalletRow(row)"/>
+                    v-bind="actionLock(walletBlocked)" icon="none" @click="changeWalletRow(row)"/>
                   <DopAsyncButton v-if="row.saved && !row.issue" class="purchase-btn purchase-btn-primary"
                     :aria-label="'Chọn mã ' + row.code + (row.partner?' · '+row.issuer:'')"
                     :label="choosingWallet===row.key?'Đang kiểm tra…':walletChoiceProblem(walletTarget(row))?.uncertain?'Kiểm tra lại':'Chọn mã'"
                     :phase="choosingWallet===row.key?'checking':walletChoiceProblem(walletTarget(row))?.uncertain?'recovery':'next'"
-                    :disabled="walletBlocked||!!removalProblems[row.key]?.uncertain"
+                    v-bind="actionLock(walletBlocked, !!removalProblems[row.key]?.uncertain)"
                     icon="none" @click="chooseWalletRow(row)"/>
                   <small v-if="removalProblems[row.key] || walletChoiceProblem(walletTarget(row))" role="alert">
                     {{ removalProblems[row.key]?.message || walletChoiceProblem(walletTarget(row))?.message }}
@@ -1823,7 +1824,7 @@ const activeOrderArtwork = computed(() => {
                 <DopAsyncButton v-if="!v2" type="submit" class="purchase-btn purchase-btn-primary"
                   @pointerdown.prevent
                   :label="profileChecking?'Đang kiểm tra…':busyTask==='profile'?'Đang lưu…':profileRecovery?'Kiểm tra lại':profilePhase==='success'?'Đã lưu':'Lưu thay đổi'"
-                  :phase="profilePhase" :disabled="busy"/>
+                  :phase="profilePhase" v-bind="actionLock(busy)" :phase-labels="['Đang kiểm tra…']"/>
                 <button v-else
                   type="submit"
                   class="purchase-btn purchase-btn-primary"
@@ -1882,13 +1883,13 @@ const activeOrderArtwork = computed(() => {
                 <div class="customer26-address-actions">
                   <button
                     class="purchase-text-link" :class="{ 'v1-address-edit': !v2 }"
-                    :disabled="busy || (!v2 && showAddressForm)"
+                    v-bind="actionLock(busy, !v2 && showAddressForm)"
                     @click="openAddress(a)"
                   >
                     Chỉnh sửa</button
                   ><button
                     class="purchase-text-link" :class="{ 'v1-address-delete': !v2 }"
-                    :disabled="busy || (!v2 && showAddressForm)"
+                    v-bind="actionLock(busy, !v2 && showAddressForm)"
                     @click="confirmAddressRemoval(a)"
                   >
                     Xóa
@@ -2011,7 +2012,7 @@ const activeOrderArtwork = computed(() => {
                 <button v-if="!v2" type="button" class="purchase-btn purchase-btn-outline" :disabled="busy" @pointerdown.prevent @click="closeAddress">Hủy</button>
                 <!-- Avoid a blur-inserted inline error moving the submit target mid-pointer. -->
                 <DopAsyncButton v-if="!v2" type="submit" class="purchase-btn purchase-btn-primary" @pointerdown.prevent
-                  :label="addressChecking?'Đang kiểm tra…':busyTask==='address'?'Đang lưu…':addressRecovery?'Kiểm tra lại':'Lưu địa chỉ'" :phase="addressPhase" :disabled="busy"/>
+                  :label="addressChecking?'Đang kiểm tra…':busyTask==='address'?'Đang lưu…':addressRecovery?'Kiểm tra lại':'Lưu địa chỉ'" :phase="addressPhase" v-bind="actionLock(busy)" :phase-labels="['Đang kiểm tra…']"/>
                 <button v-else
                   class="purchase-btn purchase-btn-primary"
                   :disabled="busy"

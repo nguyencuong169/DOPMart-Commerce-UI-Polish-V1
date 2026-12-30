@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { actionLock } from "../../utils/actionLock";
 import DopAsyncButton from "../common/DopAsyncButton.vue";
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { RouterLink } from 'vue-router';
@@ -20,7 +21,7 @@ import DopSelect from '../common/DopSelect.vue';
 
 const props = defineProps<{catalogPending?:boolean}>();
 const emit = defineEmits<{ 'shown-products': [ids: string[]] }>();
-const { lines, groupPlan, route, blocked, target, add, forGroup } = useBrowseBasket();
+const { lines, groupPlan, route, blocked, writing, target, add, forGroup } = useBrowseBasket();
 const intent = ref<MoodIntent>('pair');
 const budget = ref<MoodBudget>(30000);
 const selectedKey = ref('');
@@ -248,8 +249,10 @@ const displayed = computed(() => completedChanged.value ? undefined : attemptPai
 // Exclude what the shopper sees, including a review pair, rather than every candidate.
 watch(displayed, pair => emit('shown-products', pair?.items.map(pick => pick.product.id) ?? []), { immediate: true });
 const controlsLocked = computed(() => pending.value || checking.value || recoveryError.value || result.value === 'review');
-const canAdd = computed(() => !!selectedPair.value && !controlsLocked.value && result.value === 'idle' &&
-  (!durable || !!ownerKey.value) && !blocked.value && !customer.busy.value && customer.sessionReady.value && !loading.value && !props.catalogPending && !error.value &&
+const pairAvailable = computed(() => !!selectedPair.value && !controlsLocked.value && result.value === 'idle' &&
+  (!durable || !!ownerKey.value) && customer.sessionReady.value && !loading.value && !props.catalogPending && !error.value &&
+  (forGroup.value || personalCartStatus.value === 'ready' || (writing.value && personalCartStatus.value === 'loading')));
+const canAdd = computed(() => pairAvailable.value && !blocked.value && !customer.busy.value &&
   (forGroup.value || personalCartStatus.value === 'ready'));
 const budgetOptions = moodBudgets.map(value => ({ value, label: 'Tối đa ' + formatMoney(value) }));
 const intentIcons = { pair: CupSoda, meal: Soup, sweet: Cookie } as const;
@@ -443,7 +446,7 @@ async function runPair() {
           <p class="mood-sub">Bạn chọn mood, DOP phối món vừa túi.</p>
           <div class="mood-intents" role="group" aria-label="Chọn nhu cầu">
             <button v-for="option in moodIntents" :key="option.id" type="button"
-              :aria-pressed="intent === option.id" :disabled="controlsLocked"
+              :aria-pressed="intent === option.id" v-bind="actionLock(pending || checking, !!recoveryError || result==='review')"
               @click="selectIntent(option.id)">
               <component :is="intentIcons[option.id]" :size="19" aria-hidden="true" />
               {{ option.label }}
@@ -462,7 +465,7 @@ async function runPair() {
               <span>Gợi ý theo lựa chọn</span>
               <strong>Bộ đôi hợp mood</strong>
             </div>
-            <button type="button" class="btn-secondary mood-swap" :disabled="controlsLocked || choices.length < 2" @click="swap">
+            <button type="button" class="btn-secondary mood-swap" v-bind="actionLock(pending || checking, !!recoveryError || result==='review' || choices.length < 2)" @click="swap">
               <RefreshCw :size="16" aria-hidden="true" /> Đổi món
             </button>
           </div>
@@ -498,7 +501,7 @@ async function runPair() {
             <RouterLink v-if="result !== 'idle' && attemptRoute" :to="attemptRoute" class="btn-primary mood-add" :data-phase="result === 'added' ? 'next' : 'recovery'">
               <ShoppingCart :size="17" aria-hidden="true" /> {{ result === 'added' && !completedChanged ? 'Mở giỏ' : 'Kiểm tra giỏ' }}
             </RouterLink>
-            <DopAsyncButton v-else-if="result==='idle'" class="btn-primary mood-add" :label="pending?'Đang thêm…':'Thêm 2 món'" :phase="pending?'pending':'idle'" :disabled="!canAdd" @click="addPair"/>
+            <DopAsyncButton v-else-if="result==='idle'" class="btn-primary mood-add" :label="pending?'Đang thêm…':'Thêm 2 món'" :phase="pending?'pending':'idle'" v-bind="actionLock(writing, !pairAvailable || (!writing && !canAdd))" @click="addPair"/>
           </div>
           <p v-if="notice" class="mood-notice" role="status">
             {{ notice }}

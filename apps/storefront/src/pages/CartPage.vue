@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { actionLock } from "../utils/actionLock";
 import { homeUnitDetailLink } from "../utils/homeSaleUnit";
 import { displayedSellerGroups, productSeller } from "../utils/v1SellerDisplay";
 import { stageTone } from '@storefront-pack-tone';
@@ -234,6 +235,9 @@ const unavailable = computed(() =>
 const pending = ref(false);
 const removing = ref<{id:string; bulk:boolean}|null>(null);
 const busy = computed(() => pending.value || customer.busy.value || personalCartStatus.value !== "ready");
+// Keep the existing cart in place during the read-back of a local edit.
+const refreshingEdit = computed(() => !v2 && pending.value && personalCartStatus.value === 'loading');
+const cartLock = (unavailable = false) => actionLock(pending.value, unavailable || (!pending.value && busy.value));
 const totalLabel = computed(() => personalCartStatus.value === "stale" ? "Tạm tính trước đó"
   : selectedUnavailable.value ? "Tạm tính phần còn hàng"
   : customer.remote ? v2 ? "Tổng tạm tính" : "Tạm tính" : "Tổng cộng");
@@ -363,7 +367,7 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id),t
           {{blockedGuestClaim?'Đăng nhập để đối soát':pendingGuestOrder?'Kiểm tra đơn khách':'Kiểm tra giỏ khách'}} <ArrowRight :size="16" aria-hidden="true" />
         </RouterLink>
       </p>
-      <CartReadNotice v-if="(v2 || !cartBlank) && personalCartStatus !== 'ready'"
+      <CartReadNotice v-if="(v2 || !cartBlank) && personalCartStatus !== 'ready' && !refreshingEdit"
         :phase="personalCartStatus" :has-snapshot="commerce.cart.length > 0"
         :disabled="customer.busy.value" @retry="retryPersonalCart" />
       <section v-if="v2 && personalCartStatus === 'ready' && !commerce.cart.length" class="purchase-panel v2-cart-empty" aria-labelledby="v2-cart-empty-heading">
@@ -421,7 +425,7 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id),t
               <DopAsyncButton v-if="!v2" type="button" class="purchase-text-link cart25-remove-selected"
                 icon="trash" variant="ghost" :phase="removing?.bulk ? 'pending' : 'idle'"
                 :label="removing?.bulk ? 'Đang xóa…' : 'Xóa đã chọn'" aria-label="Xóa đã chọn"
-                :disabled="!selected.length || busy" @click="removeSelected" />
+                v-bind="cartLock(!selected.length)" @click="removeSelected" />
               <button v-else
                 type="button"
                 class="purchase-text-link cart25-remove-selected"
@@ -494,7 +498,7 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id),t
                 <QuantitySelector
                   :model-value="rawQty(item.id)"
                   :max="quantityLimit(item)"
-                  :disabled="busy"
+                  v-bind="cartLock()"
                   :tabindex="v2 ? undefined : -1"
                   :label="'Số lượng ' + item.product.name"
                   @update:model-value="
@@ -528,8 +532,8 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id),t
                 </del>
               </strong>
               <DopAsyncButton v-if="!v2" icon="trash" icon-only variant="ghost" class="cart25-trash"
-                :label="(removing?.id===item.id ? 'Đang xóa ' : 'Xóa ') + item.product.name" :phase="removing?.id===item.id ? 'pending' : 'idle'"
-                :disabled="busy" @click="remove(item.id)" />
+                :label="(removing?.id===item.id && !removing.bulk ? 'Đang xóa ' : 'Xóa ') + item.product.name" :phase="removing?.id===item.id && !removing.bulk ? 'pending' : 'idle'"
+                v-bind="cartLock()" @click="remove(item.id)" />
               <button v-else
                 class="cart25-trash"
                 type="button"
@@ -603,8 +607,8 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id),t
               }}</span
               >
               <DopAsyncButton v-if="!v2" variant="ghost" icon="none" class="purchase-text-link cart25-remove-unavailable"
-                :label="removing?.id===item.id ? 'Đang xóa…' : 'Xóa'" :phase="removing?.id===item.id ? 'pending' : 'idle'"
-                :disabled="busy" @click="remove(item.id)" />
+                :label="removing?.id===item.id && !removing.bulk ? 'Đang xóa…' : 'Xóa'" :phase="removing?.id===item.id && !removing.bulk ? 'pending' : 'idle'"
+                v-bind="cartLock()" @click="remove(item.id)" />
               <button v-else
                 type="button"
                 class="purchase-text-link"
@@ -674,7 +678,7 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id),t
             <input v-model="manualVoucher" class="checkout-input" type="text" :aria-label="hasPartnerSelection ? 'Voucher DOP Mart' : 'Mã ưu đãi'"
               :placeholder="hasPartnerSelection ? 'Voucher DOP Mart' : 'Nhập mã ưu đãi'" maxlength="50" autocapitalize="characters"
               :disabled="busy || !selected.length" @keydown.enter.prevent="keepVoucher" />
-            <button type="button" class="purchase-btn" :disabled="busy || !selected.length || !manualVoucher.trim()"
+            <button type="button" class="purchase-btn" v-bind="cartLock(!selected.length || !manualVoucher.trim())"
               @click="keepVoucher">Chọn mã</button>
           </div>
           <div v-if="v2 && customer.remote && acceptsDopVoucher" class="v2-cart-voucher-meta">
@@ -693,9 +697,9 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id),t
               <summary>Ưu đãi của bạn</summary>
               <div class="cart215-code-list">
                 <button v-if="voucherProgress?.unlocked && !savedCodes.includes(voucherProgress.code)"
-                  type="button" :aria-pressed="checkoutDraft.voucher === voucherProgress.code" :disabled="busy"
+                  type="button" :aria-pressed="checkoutDraft.voucher === voucherProgress.code" v-bind="cartLock()"
                   @click="chooseCheckoutVoucher(checkoutDraft.voucher === voucherProgress.code ? null : voucherProgress.code)">{{ voucherProgress.code }}</button>
-                <button v-for="code in savedCodes" :key="code" type="button" :aria-pressed="checkoutDraft.voucher === code" :disabled="busy"
+                <button v-for="code in savedCodes" :key="code" type="button" :aria-pressed="checkoutDraft.voucher === code" v-bind="cartLock()"
                   @click="chooseCheckoutVoucher(checkoutDraft.voucher === code ? null : code)">{{ code }}</button>
               </div>
               <RouterLink to="/deals" class="purchase-text-link">Xem ưu đãi</RouterLink>
@@ -721,7 +725,7 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id),t
                   v-if="voucherProgress.unlocked && checkoutDraft.voucher !== voucherProgress.code"
                   type="button"
                   class="purchase-text-link cart-voucher-quick-pick"
-                  :disabled="busy"
+                  v-bind="cartLock()"
                   @click="chooseCheckoutVoucher(voucherProgress.code)"
                 >
                   Chọn mã
@@ -740,7 +744,7 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id),t
                 :key="code"
                 type="button"
                 :aria-pressed="checkoutDraft.voucher === code"
-                :disabled="busy"
+                v-bind="cartLock()"
                 @click="
                   chooseCheckoutVoucher(checkoutDraft.voucher === code ? null : code)
                 "
@@ -796,7 +800,7 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id),t
             ><button
               type="button"
               class="purchase-text-link"
-              :disabled="busy"
+              v-bind="cartLock()"
               @click="toggleAll"
             >
               Chọn tất cả
@@ -818,7 +822,7 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id),t
             <button
               class="purchase-btn purchase-btn-primary"
               type="button"
-              :disabled="!selected.length || busy || reviewRequired"
+              v-bind="cartLock(!selected.length || reviewRequired)"
               :aria-describedby="!v2 && reviewRequired ? 'cart-payment-review' : undefined"
               @click="actions.proceedToCheckout()"
             >
@@ -832,7 +836,7 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id),t
         </aside>
       </div>
       <section
-        v-if="personalCartStatus === 'ready' && enriched.length && cartSuggestions.length"
+        v-if="(personalCartStatus === 'ready' || refreshingEdit) && enriched.length && cartSuggestions.length"
         class="purchase-panel commerce224-cross-sell"
         aria-label="Chọn món mua kèm"
       >
@@ -868,7 +872,7 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id),t
         </HorizontalCarousel>
       </section>
       <DiscoveryShelf
-        v-if="personalCartStatus === 'ready' && enriched.length && comboOffers.length"
+        v-if="(personalCartStatus === 'ready' || refreshingEdit) && enriched.length && comboOffers.length"
         :items="comboOffers"
         title="Combo đang ưu đãi"
         description="So sánh với giá gốc niêm yết của từng combo. Không tự thay thế sản phẩm trong giỏ."

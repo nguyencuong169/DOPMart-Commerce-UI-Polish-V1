@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { actionLock } from "../../utils/actionLock";
 import DopAsyncButton from "./DopAsyncButton.vue";
 import { onMounted, onBeforeUnmount, nextTick, ref, useId } from 'vue';
 import { LockKeyhole, X, CircleAlert, Check } from '@lucide/vue';
@@ -20,7 +21,7 @@ onBeforeUnmount(()=>{if(dialog.value?.open)dialog.value.close();});
     <dialog ref="dialog" class="group-ready-dialog" :data-retail="v1||undefined" :aria-labelledby="titleId" :aria-describedby="descId"
       @cancel="cancel" @click="backdrop">
       <div class="grd-inner" :aria-busy="busy||undefined">
-        <button type="button" class="grd-close" aria-label="Đóng xác nhận chốt món" :disabled="busy" @click="close"><X :size="21" aria-hidden="true"/></button>
+        <button type="button" class="grd-close" aria-label="Đóng xác nhận chốt món" v-bind="actionLock(!!busy)" @click="close"><X :size="21" aria-hidden="true"/></button>
         <div class="grd-icon" aria-hidden="true"><LockKeyhole :size="28" :stroke-width="1.8"/></div>
         <div class="grd-title">
           <p>{{owner?'TRƯỞNG NHÓM':'THÀNH VIÊN'}}</p>
@@ -45,7 +46,7 @@ onBeforeUnmount(()=>{if(dialog.value?.open)dialog.value.close();});
         <div class="grd-actions">
           <DopAsyncButton v-if="v1" class="grd-primary" :label="busy?'Đang chốt…':'Chốt món'" :phase="busy?'pending':'idle'" :disabled="busy||!canConfirm" @click="emit('confirm')"/>
           <button v-else type="button" class="grd-primary" :disabled="busy||!canConfirm" @click="emit('confirm')"><Check :size="18" aria-hidden="true"/>{{busy?'Đang chốt…':'Chốt món'}}</button>
-          <button ref="cancelButton" type="button" class="grd-secondary" :disabled="busy" @click="close">Tiếp tục chọn món</button>
+          <button ref="cancelButton" type="button" class="grd-secondary" v-bind="actionLock(!!busy)" @click="close">Tiếp tục chọn món</button>
         </div>
       </div>
     </dialog>

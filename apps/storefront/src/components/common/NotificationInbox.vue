@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { actionLock } from "../../utils/actionLock";
 import { ArrowRight, Bell, Check, CheckCheck, LoaderCircle, CreditCard, Newspaper, Package, Settings, Tag, UsersRound, X } from '@lucide/vue';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import { useHeaderPopover } from '../../../../use-header-popover';
@@ -416,12 +417,12 @@ onBeforeUnmount(() => {
               Chưa đọc<span v-if="unread" class="notification-tab-count" aria-hidden="true">{{ unread > 99 ? '99+' : unread }}</span>
             </button>
           </div>
-          <button v-if="unread" type="button" class="notification-action notification-read-all" :class="{'dop-inline-action':!v2}" :data-phase="!v2&&receiptTarget==='*'?'pending':undefined" :aria-label="v2 ? 'Đánh dấu tất cả đã đọc' : undefined" :aria-disabled="saving || undefined" :aria-busy="!v2&&receiptTarget==='*'||undefined" @click="markWithFocus($event)">
+          <button v-if="unread" type="button" class="notification-action notification-read-all" :class="{'dop-inline-action':!v2}" :data-phase="!v2&&receiptTarget==='*'?'pending':undefined" :aria-label="v2 ? 'Đánh dấu tất cả đã đọc' : undefined" :data-action-lock="!v2 && saving ? '' : undefined" :aria-disabled="saving || undefined" :aria-busy="!v2&&receiptTarget==='*'||undefined" @click="markWithFocus($event)">
             <LoaderCircle class="dop-action-icon" v-if="!v2&&receiptTarget==='*'" :size="16" aria-hidden="true"/><CheckCheck v-else :size="16" aria-hidden="true" /><span class="notification-read-all-full">{{!v2&&receiptTarget==='*'?'Đang lưu…':'Đánh dấu tất cả đã đọc'}}</span><span class="notification-read-all-short" :aria-hidden="v2 ? true : undefined">{{!v2&&receiptTarget==='*'?'Đang lưu…':'Đọc hết'}}</span>
           </button>
         </div>
         <div v-else-if="unread" class="notification-toolbar">
-          <button type="button" class="notification-action notification-read-all" :class="{'dop-inline-action':!v2}" :data-phase="!v2&&receiptTarget==='*'?'pending':undefined" :aria-label="v2 ? 'Đánh dấu tất cả đã đọc' : undefined" :aria-disabled="saving || undefined" :aria-busy="!v2&&receiptTarget==='*'||undefined" @click="markWithFocus($event)">
+          <button type="button" class="notification-action notification-read-all" :class="{'dop-inline-action':!v2}" :data-phase="!v2&&receiptTarget==='*'?'pending':undefined" :aria-label="v2 ? 'Đánh dấu tất cả đã đọc' : undefined" :data-action-lock="!v2 && saving ? '' : undefined" :aria-disabled="saving || undefined" :aria-busy="!v2&&receiptTarget==='*'||undefined" @click="markWithFocus($event)">
             <LoaderCircle class="dop-action-icon" v-if="!v2&&receiptTarget==='*'" :size="16" aria-hidden="true"/><CheckCheck v-else :size="16" aria-hidden="true" /><span class="notification-read-all-full">{{!v2&&receiptTarget==='*'?'Đang lưu…':'Đánh dấu tất cả đã đọc'}}</span><span class="notification-read-all-short" :aria-hidden="v2 ? true : undefined">{{!v2&&receiptTarget==='*'?'Đang lưu…':'Đọc hết'}}</span>
           </button>
         </div>
@@ -467,7 +468,7 @@ onBeforeUnmount(() => {
               </div>
               <button
                 v-if="!notice.readAt" type="button" class="notification-read" :class="{'dop-inline-action':!v2}" :data-phase="!v2&&receiptTarget===notice.id?'pending':undefined"
-                :aria-label="`Đánh dấu đã đọc: ${notice.title}`" :aria-disabled="saving || undefined" :aria-busy="!v2&&receiptTarget===notice.id||undefined"
+                :aria-label="`Đánh dấu đã đọc: ${notice.title}`" :data-action-lock="!v2 && saving ? '' : undefined" :aria-disabled="saving || undefined" :aria-busy="!v2&&receiptTarget===notice.id||undefined"
                 @click="markWithFocus($event, notice.id)"
               ><LoaderCircle class="dop-action-icon" v-if="!v2&&receiptTarget===notice.id" :size="18" aria-hidden="true"/><Check v-else :size="18" aria-hidden="true" /></button>
             </li>
@@ -475,9 +476,9 @@ onBeforeUnmount(() => {
           </ol>
         </div>
         <nav v-if="expandedPage && (pageNumber > 1 || snapshot?.nextCursor)" class="v2-notification-pages" aria-label="Trang thông báo">
-          <button type="button" class="notification-action" :disabled="pageNumber === 1 || loading || saving" @click="stepPage(-1)">Trang trước</button>
+          <button type="button" class="notification-action" v-bind="actionLock(saving, pageNumber === 1 || loading)" @click="stepPage(-1)">Trang trước</button>
           <span role="status">Trang {{ pageNumber }}</span>
-          <button type="button" class="notification-action" :disabled="!snapshot?.nextCursor || loading || saving" @click="stepPage(1)">Trang sau</button>
+          <button type="button" class="notification-action" v-bind="actionLock(saving, !snapshot?.nextCursor || loading)" @click="stepPage(1)">Trang sau</button>
         </nav>
         <footer v-if="!expandedPage" class="notification-footer">
           <RouterLink :to="{ name: 'account', query: { tab: 'notifications' } }" class="notification-action" @click="close()">
@@ -650,7 +651,7 @@ onBeforeUnmount(() => {
   color: var(--commerce-action-hover);
 }
 .notification-action:disabled,
-:is(.notification-action,.notification-read)[aria-disabled='true'] {
+:is(.notification-action,.notification-read)[aria-disabled='true']:not([data-action-lock]) {
   cursor: wait;
   opacity: 0.65;
 }

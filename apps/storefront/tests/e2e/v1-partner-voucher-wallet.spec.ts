@@ -490,7 +490,8 @@ test('V1 wallet opens the selected group and never changes a personal voucher dr
  expect(submitted).toHaveLength(0);
 });
 
-test('V1 checkout quote shows pending only on the triggering issuer and prevents competing actions',async({page})=>{
+for (const width of [320,390,1440]) test('V1 checkout quote shows pending only on the triggering issuer and prevents competing actions '+width,async({page})=>{
+ await page.setViewportSize({width,height:844});
  const {quotes}=await fixture(page,true);
  await page.goto('/checkout?ui=v1');
  const dopInput=page.locator('#checkout-voucher');
@@ -508,10 +509,15 @@ test('V1 checkout quote shows pending only on the triggering issuer and prevents
   }
   await route.fallback();
  });
+ const dopSize=(await dopButton.boundingBox())!;
  try{
   await dopButton.click();
   await expect.poll(()=>requests).toBe(1);
   await expect(dopButton).toHaveAttribute('aria-busy','true');
+  const dopPending=(await dopButton.boundingBox())!;
+  expect(Math.abs(dopPending.width-dopSize.width)).toBeLessThanOrEqual(1);
+  expect(Math.abs(dopPending.height-dopSize.height)).toBeLessThanOrEqual(1);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
   await expect(dopButton).toHaveText('Đang kiểm tra…');
   await expect(sellerInput).toBeDisabled();
   await expect(page.getByRole('button',{name:'Xóa mã',exact:true})).toBeDisabled();
@@ -523,10 +529,15 @@ test('V1 checkout quote shows pending only on the triggering issuer and prevents
  target='seller';requests=0;gate=new Promise<void>(resolve=>{release=resolve;});
  await sellerInput.fill(code);
  const sellerButton=page.locator('button.dop-async-button.market-seller-voucher-slot');
+ const sellerSize=(await sellerButton.boundingBox())!;
  try{
   await sellerButton.click();
   await expect.poll(()=>requests).toBe(1);
   await expect(sellerButton).toHaveAttribute('aria-busy','true');
+  const sellerPending=(await sellerButton.boundingBox())!;
+  expect(Math.abs(sellerPending.width-sellerSize.width)).toBeLessThanOrEqual(1);
+  expect(Math.abs(sellerPending.height-sellerSize.height)).toBeLessThanOrEqual(1);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);
   await expect(sellerButton).toHaveText('Đang kiểm tra voucher gian hàng…');
   await expect(sellerButton).toBeDisabled();
   await expect(dopButton).toBeDisabled();
@@ -584,4 +595,55 @@ test('V1 checkout normalized unchanged seller code does not quote again on Enter
  await sellerInput.press('Enter');
  await expect(page.getByText('Đã áp dụng '+code+' · giảm 2.000đ',{exact:true})).toBeVisible();
  expect(quotes).toHaveLength(count);
+});
+
+for (const width of [320,375,768,1440]) test('V1 stable voucher actions '+width,async({page})=>{
+ await page.setViewportSize({width,height:900});
+ const {state,rows}=await fixture(page);
+ let release!:()=>void;
+ state.holdSave=new Promise<void>(resolve=>{release=resolve});
+ await page.goto('/deals?ui=v1');
+ const cards=page.locator('.voucher-ticket[data-voucher-issuer="partner"]');
+ const buttons=cards.locator('button.dop-async-button');
+ const save=buttons.first(), peer=buttons.nth(1);
+ await expect(peer).toBeVisible();
+ await page.evaluate(()=>document.fonts.ready);
+ await save.scrollIntoViewIfNeeded();
+ const label=await save.locator('.dop-action-copy').elementHandle();
+ const snapshot=()=>buttons.evaluateAll(elements=>elements.map(el=>{
+  const {width,height}=el.getBoundingClientRect();
+  const style=getComputedStyle(el);
+  return {width,height,opacity:style.opacity,background:style.backgroundColor,
+   phase:el.getAttribute('data-phase'),animations:el.getAnimations({subtree:true}).map(a=>a.id)};
+ }));
+ const initial=await snapshot();
+ const stable=async()=>{
+  const current=await snapshot();
+  expect(current[1]).toEqual(initial[1]);
+  expect(Math.abs(initial[0].width-current[0].width)).toBeLessThanOrEqual(1);
+  expect(Math.abs(initial[0].height-current[0].height)).toBeLessThanOrEqual(1);
+  expect(await label!.evaluate(el=>el.isConnected)).toBe(true);
+  expect(await save.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+ };
+ try{
+  await save.press('Enter');
+  await expect(save).toHaveAttribute('data-phase','pending');
+  await expect(peer).toBeDisabled();
+  await peer.evaluate(el=>(el as HTMLButtonElement).click());
+  // Exercise the far end of the progress track even on fast machines.
+  await save.evaluate(el=>{
+   const sweep=el.getAnimations({subtree:true}).find(a=>a instanceof CSSAnimation && a.animationName==='dop-action-sweep');
+   if(sweep?.effect){
+    sweep.pause();
+    sweep.currentTime=Number(sweep.effect.getComputedTiming().duration);
+   }
+  });
+  await stable();
+ }finally{release()}
+ await expect(save).toHaveAttribute('data-phase','success');
+ await stable();
+ await expect(save).toHaveAttribute('data-phase','next');
+ await stable();
+ await expect(peer).toBeEnabled();
+ expect(rows[1].saved).toBe(false);
 });

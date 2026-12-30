@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { actionLock } from "../utils/actionLock";
 import DopAsyncButton from "../components/common/DopAsyncButton.vue";
 import DopFormField from "../components/common/DopFormField.vue";
 import { readPrepaidQuote } from "../../../prepaid-commerce";
@@ -1171,12 +1172,13 @@ async function submit() {
                   :key="code"
                   type="button"
                   class="checkout210-code"
-                  :disabled="submitting || quoteBusy"
+                  v-bind="actionLock(quoteBusy, submitting)"
                   :aria-busy="!v2 && savedQuoteAction(code) || undefined"
                   @click="useSaved(code)"
                 >
                   <Ticket :size="15" aria-hidden="true" />{{ code }}
-                  <span>{{ !v2 && savedQuoteAction(code) ? "Đang kiểm tra…" : "Áp dụng" }}</span>
+                  <span v-if="!v2" class="checkout-code-status" data-pending="Đang kiểm tra…"><span>{{ savedQuoteAction(code) ? "Đang kiểm tra…" : "Áp dụng" }}</span></span>
+                  <span v-else>Áp dụng</span>
                 </button>
               </div>
             </div>
@@ -1195,8 +1197,8 @@ async function submit() {
                 :disabled="submitting || quoteBusy"
                 @keydown.enter="applyVoucherFromKeyboard"
               /><DopAsyncButton v-if="!v2" class="purchase-btn purchase-btn-outline" variant="outline"
-                :label="quoteAction('dop')?'Đang kiểm tra…':'Áp dụng'" :phase="quoteAction('dop')?'checking':'idle'" icon="none"
-                :disabled="quoteBusy||submitting||reviewRequired" @click="applyVoucher()"/>
+                :label="quoteAction('dop')?'Đang kiểm tra…':'Áp dụng'" :phase="quoteAction('dop')?'checking':'idle'" icon="none" :phase-labels="['Đang kiểm tra…']"
+                v-bind="actionLock(quoteBusy, submitting || reviewRequired)" @click="applyVoucher()"/>
               <button v-else
                 type="button"
                 class="purchase-btn purchase-btn-outline"
@@ -1224,7 +1226,7 @@ async function submit() {
               ><button
                 class="purchase-text-link"
                 type="button"
-                :disabled="submitting || (!v2 && quoteBusy)"
+                v-bind="actionLock(!v2 && quoteBusy, submitting)"
                 :aria-busy="!v2 && quoteAction('remove-dop') || undefined"
                 @click="removeVoucher"
               >
@@ -1235,11 +1237,11 @@ async function submit() {
             <div v-if="!usePrepaid && (voucherMode==='auto' || (!v2 && quoteAction('recommended-dop'))) && visibleRecommendationQuote?.voucherRecommendation?.requiresConfirmation && visibleRecommendationQuote.voucherRecommendation.code!==appliedCode && visibleRecommendationQuote.voucherRecommendation.total<visibleRecommendationQuote.total"
               class="checkout25-voucher-status">
               <span>{{ visibleRecommendationQuote.voucherRecommendation.code }} · giảm {{ formatMoney(visibleRecommendationQuote.voucherRecommendation.discount) }} · giới hạn lượt</span>
-              <button type="button" class="purchase-text-link" :disabled="quoteBusy||submitting" :aria-busy="!v2 && quoteAction('recommended-dop') || undefined"
+              <button type="button" class="purchase-text-link" v-bind="actionLock(quoteBusy, submitting)" :aria-busy="!v2 && quoteAction('recommended-dop') || undefined"
                 @click="useSaved(visibleRecommendationQuote!.voucherRecommendation!.code,true)">{{ !v2 && quoteAction('recommended-dop') ? "Đang kiểm tra…" : "Dùng mã này" }}</button>
             </div>
             <button v-if="acceptsDopVoucher && (voucherMode !== 'auto' || (!v2 && quoteAction('auto')))" class="purchase-text-link" type="button"
-              :disabled="quoteBusy || submitting || reviewRequired" :aria-busy="!v2 && quoteAction('auto') || undefined" @click="restoreAutomaticVoucher">{{ !v2 && quoteAction('auto') ? "Đang tìm mã tốt nhất…" : "Tự động chọn mã tốt nhất" }}</button>
+              v-bind="actionLock(quoteBusy, submitting || reviewRequired)" :aria-busy="!v2 && quoteAction('auto') || undefined" @click="restoreAutomaticVoucher">{{ !v2 && quoteAction('auto') ? "Đang tìm mã tốt nhất…" : "Tự động chọn mã tốt nhất" }}</button>
             <div v-for="seller in voucherSellers" :key="seller.storeId!" class="market-seller-voucher-slot">
               <label class="market-seller-voucher-label" :data-voucher-issuer="!v2 ? 'partner' : undefined" :for="'v1-voucher-' + seller.storeId">Voucher · {{ seller.name }}</label>
               <div class="checkout25-voucher">
@@ -1256,7 +1258,7 @@ async function submit() {
                 Món lẻ nguyên giá tại quầy: {{formatMoney(serverQuote!.sellerOrders!.find(part=>part.partnerStoreId===seller.storeId)!.voucherEligibleSubtotal!)}}.
               </small>
               <PartnerVoucherChooser v-if="!v2 || v3" :store-id="seller.storeId!" :code="sellerVoucherInput[seller.storeId!]"
-                :disabled="quoteBusy||submitting||reviewRequired" :error="sellerVoucherError?.storeId===seller.storeId?sellerVoucherError?.message:undefined"
+                :quoting="quoteBusy" :disabled="submitting||reviewRequired" :error="sellerVoucherError?.storeId===seller.storeId?sellerVoucherError?.message:undefined"
                 :checking-code="!v2 ? sellerQuoteAction(seller.storeId!) : undefined"
                 :error-id="!v2 ? 'v1-voucher-error-'+seller.storeId : undefined"
                 @pick="selectSellerVoucher(seller.storeId!,$event)" @clear="selectSellerVoucher(seller.storeId!,'')" />
@@ -1266,8 +1268,8 @@ async function submit() {
             <DopAsyncButton v-if="!v2 && voucherSellers.length && (sellerVoucherDirty || quoteAction('seller-check'))"
               class="purchase-btn purchase-btn-outline market-seller-voucher-slot" variant="outline" icon="none"
               :label="quoteAction('seller-check') ? 'Đang kiểm tra voucher gian hàng…' : 'Kiểm tra voucher gian hàng'"
-              :phase="quoteAction('seller-check')?'checking':'idle'"
-              :disabled="quoteControlsLocked || !sellerVoucherDirty" @click="applySellerVouchers()"/>
+              :phase="quoteAction('seller-check')?'checking':'idle'" :phase-labels="['Đang kiểm tra voucher gian hàng…']"
+              v-bind="actionLock(quoteBusy, submitting || reviewRequired || !sellerVoucherDirty)" @click="applySellerVouchers()"/>
             <button v-else-if="v2 && voucherSellers.length" class="purchase-btn purchase-btn-outline market-seller-voucher-slot" type="button"
               :disabled="quoteBusy || submitting || reviewRequired || !sellerVoucherDirty" @click="applySellerVouchers()"
             >Kiểm tra voucher gian hàng</button>

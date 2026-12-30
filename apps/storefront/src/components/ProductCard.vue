@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { actionLock } from "../utils/actionLock";
 import { stageSellerClosedLabel } from "../utils/stageSellerDiscovery";
 import { productSeller } from "../utils/v1SellerDisplay";
 import { defineAsyncComponent, computed, ref, watch, nextTick, onMounted, onBeforeUnmount, inject, useSlots, type ComputedRef, type ComponentPublicInstance } from 'vue';
@@ -111,10 +112,11 @@ watch(unavailable, () => { void nextTick(watchNotice); });
 onMounted(watchNotice);
 const badge = computed(() => resolveCardBadge(displayed.value, props.shelfContext));
 const priceUnitLabel = computed(() => homeUnit.value ? null : browseUnit.value && (props.product.units?.length ?? 0) > 1 ? browseUnit.value.name : resolveCardPriceUnit(props.product));
-const { lines: basketLines, groupPlan, groupConflict, blocked: groupBlocked, blockedReason: basketBlockedReason, forGroup, add, step, target, route: basketRoute } = useBrowseBasket();
+const { lines: basketLines, groupPlan, groupConflict, blocked: groupBlocked, writing, blockedReason: basketBlockedReason, forGroup, add, step, target, route: basketRoute } = useBrowseBasket();
 const groupTermsUnconfirmed = computed(()=>!!verifiedPurchaseReason && !!groupConflict(props.product));
-const guardReason = computed(() => (verifiedPurchaseReason ? basketBlockedReason.value : '') || (props.purchaseGuard ? props.purchaseGuard.reason :
+const guardReason = computed(() => (verifiedPurchaseReason && !writing.value ? basketBlockedReason.value : '') || (props.purchaseGuard ? props.purchaseGuard.reason :
   verifiedPurchaseReason ? verifiedPurchaseReason.value || (catalogPurchaseReason && noticeClosed.value?'Gian hàng chưa nhận đơn':'') || homeComboPurchaseReason(props.product) || (groupTermsUnconfirmed.value?'Thông tin món chưa xác nhận':'') || (forGroup.value?groupPlan(props.product,1,displayUnit.value).reason:'') : ''));
+const basketLocked = computed(() => groupBlocked.value && !writing.value);
 const guardPending = computed(() => !!props.purchaseGuard?.pending);
 // The market supplies a fresh-offer adapter, but the actual buttons, exact-unit
 // quantity and focus restoration belong to this common card.
@@ -456,7 +458,7 @@ onBeforeUnmount(() => {
           :class="{ active: favorite, 'btn-ghost': !v2 }"
           :aria-pressed="favorite"
           :aria-label="withCardSpec('Yêu thích ' + product.name, displayed)"
-          :disabled="loading || wishlistPending !== null"
+          v-bind="actionLock(wishlistPending !== null, loading || wishing)"
           :aria-busy="wishing || undefined"
           @click="emit('wish', product.id)"
         >
@@ -525,13 +527,13 @@ onBeforeUnmount(() => {
       <slot v-if="$slots.purchase" name="purchase" />
       <template v-else-if="!previewOnly">
       <!-- Inline Quantity Stepper (- qty +) when single-unit item is already in cart -->
-      <button v-if="smartSummary" ref="unitTriggerEl" type="button" class="btn-primary card-unit-summary" :aria-description="seller.storeId ? 'Gian hàng: ' + seller.name : undefined" :aria-label="'Trong giỏ: '+summaryFull+'. Chỉnh quy cách cho '+product.name" :title="summaryFull" :aria-expanded="showUnitPicker" :disabled="groupBlocked || guardPending || loading || stepping || adding" @click="openUnitPicker($event)"><span>{{ summaryText }}</span><ChevronDown :size="14" aria-hidden="true"/></button>
+      <button v-if="smartSummary" ref="unitTriggerEl" type="button" class="btn-primary card-unit-summary" :aria-description="seller.storeId ? 'Gian hàng: ' + seller.name : undefined" :aria-label="'Trong giỏ: '+summaryFull+'. Chỉnh quy cách cho '+product.name" :title="summaryFull" :aria-expanded="showUnitPicker" v-bind="actionLock(writing || guardPending, basketLocked || loading || stepping || adding)" @click="openUnitPicker($event)"><span>{{ summaryText }}</span><ChevronDown :size="14" aria-hidden="true"/></button>
       <QuantitySelector v-else-if="!v2 && (!hasUnits || smartInline) && inCart > 0 && (!soldOut || purchaseGuard)"
         card :model-value="inCart" :min="0" :aria-description="seller.storeId ? 'Gian hàng: ' + seller.name : undefined" :label="'Số lượng ' + product.name + ' trong giỏ'"
         :decrease-label="inCart === 1 ? 'Xóa ' + product.name + ' khỏi giỏ' : 'Giảm số lượng ' + product.name"
         :increase-label="'Tăng số lượng ' + product.name + (guardReason ? ' — ' + guardReason : '')"
         :increase-title="guardReason || undefined" :market-pick="!!purchaseGuard"
-        :disabled="groupBlocked || guardPending || loading || stepping || adding"
+        v-bind="actionLock(writing || guardPending, basketLocked || loading || stepping || adding)"
         :increase-disabled="!!guardReason || soldOut || atLimit"
         @step="stepQuantity"/>
       <div v-else-if="!hasUnits && inCart > 0 && (!soldOut || purchaseGuard)" class="card-qty-stepper" role="group" :aria-label="'Số lượng ' + product.name + ' trong giỏ'">
@@ -539,7 +541,7 @@ onBeforeUnmount(() => {
           type="button"
           class="card-qty-btn"
           :aria-label="inCart === 1 ? 'Xóa ' + product.name + ' khỏi giỏ' : 'Giảm số lượng ' + product.name"
-          :disabled="groupBlocked || guardPending || loading || stepping || adding"
+          v-bind="actionLock(writing || guardPending, basketLocked || loading || stepping || adding)"
           @click="stepQuantity(-1, $event)"
         >
           <Minus :size="14" aria-hidden="true" />
@@ -570,7 +572,7 @@ onBeforeUnmount(() => {
         :aria-description="!v2 && seller.storeId ? 'Gian hàng: ' + seller.name : undefined"
         :aria-expanded="hasUnits ? showUnitPicker : undefined"
         :title="guardReason || (soldOut ? 'Hết hàng' : atLimit ? 'Đã đạt giới hạn' : hasUnits ? 'Chọn quy cách' : addLabel)"
-        :disabled="groupBlocked || guardPending || (!smartMulti && (!!guardReason || soldOut || (!hasUnits && atLimit))) || loading || adding"
+        v-bind="actionLock(writing || guardPending, basketLocked || (!smartMulti && (!!guardReason || soldOut || (!hasUnits && atLimit))) || loading || adding)"
         :aria-busy="adding || undefined"
         @click="addOne"
       >
@@ -633,8 +635,8 @@ onBeforeUnmount(() => {
           <div v-for="u in units" :key="u.id" class="card-unit-option smart-unit-option">
             <span class="card-unit-art" aria-hidden="true"><ProductArtworkImage :product="homeUnitDisplay(product,u)" alt="" eager/><small v-if="u.multiplier>1" class="card-unit-multiplier">×{{u.multiplier}}</small></span>
             <span class="card-unit-info"><span class="card-unit-name">{{u.name}}</span><strong class="card-unit-price">{{groupTermsUnconfirmed ? "Chưa xác nhận" : formatMoney(u.price)}}</strong><small v-if="!unitCanAdd(u)" class="card-unit-in-cart">{{purchaseGuard?.unitReason?.(u) || guardReason || 'Chưa đủ tồn'}}</small></span>
-            <QuantitySelector v-if="unitInCartQty(u.id)>0" card :model-value="unitInCartQty(u.id)" :min="0" :label="'Số lượng '+u.name+' trong giỏ'" :disabled="groupBlocked || guardPending || loading || adding || stepping" :increase-disabled="!unitCanAdd(u)" @step="(delta,event)=>stepUnit(u,delta,event)"/>
-            <button v-else type="button" class="btn-primary cart-add-btn" :aria-label="'Thêm '+u.name+' — '+formatMoney(u.price)" :disabled="groupBlocked || guardPending || loading || adding || stepping || !unitCanAdd(u)" @click="stepUnit(u,1,$event)"><ShoppingCart :size="18" aria-hidden="true"/></button>
+            <QuantitySelector v-if="unitInCartQty(u.id)>0" card :model-value="unitInCartQty(u.id)" :min="0" :label="'Số lượng '+u.name+' trong giỏ'" v-bind="actionLock(writing || guardPending || adding || stepping, basketLocked || loading)" :increase-disabled="!unitCanAdd(u)" @step="(delta,event)=>stepUnit(u,delta,event)"/>
+            <button v-else type="button" class="btn-primary cart-add-btn" :aria-label="'Thêm '+u.name+' — '+formatMoney(u.price)" v-bind="actionLock(writing || guardPending || adding || stepping, basketLocked || loading || !unitCanAdd(u))" @click="stepUnit(u,1,$event)"><ShoppingCart :size="18" aria-hidden="true"/></button>
           </div>
           <RouterLink v-if="chosenLines.some(x=>!x.unit)" :to="forGroup ? {name:'group-order',params:{code:target}} : '/cart'" class="purchase-text-link">Kiểm tra quy cách cũ trong giỏ</RouterLink>
         </template>

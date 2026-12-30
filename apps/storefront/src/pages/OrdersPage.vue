@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { actionLock } from "../utils/actionLock";
 import DopSearchField from "../components/common/DopSearchField.vue";
 import DopAsyncButton from "../components/common/DopAsyncButton.vue";
 import DopTaskHeading from "../components/common/DopTaskHeading.vue";
@@ -732,7 +733,7 @@ onUnmounted(() => {
             <DopAsyncButton v-if="!v2" class="customer216-copy" variant="ghost" icon="copy" icon-only :aria-label="'Sao chép mã đơn vừa tạo '+justCreated.id"
               :label="(copiedOrderCode===justCreated.id?'Đã sao chép mã đơn vừa tạo ':copyingOrderCode===justCreated.id?'Đang sao chép mã đơn vừa tạo ':'Sao chép mã đơn vừa tạo ')+justCreated.id"
               :phase="copiedOrderCode===justCreated.id?'success':copyingOrderCode===justCreated.id?'pending':'idle'"
-              :disabled="!!copyingOrderCode" @click="copyOrder(justCreated.id)" />
+              v-bind="actionLock(!!copyingOrderCode)" @click="copyOrder(justCreated.id)" />
             <button v-else
               type="button"
               class="customer216-copy"
@@ -961,7 +962,7 @@ onUnmounted(() => {
                     <DopAsyncButton v-if="!v2" class="customer216-copy" variant="ghost" icon="copy" icon-only :aria-label="'Sao chép mã đơn '+o.id"
                       :label="(copiedOrderCode===o.id?'Đã sao chép mã đơn ':copyingOrderCode===o.id?'Đang sao chép mã đơn ':'Sao chép mã đơn ')+o.id"
                       :phase="copiedOrderCode===o.id?'success':copyingOrderCode===o.id?'pending':'idle'"
-                      :disabled="!!copyingOrderCode" @click="copyOrder(o.id)" />
+                      v-bind="actionLock(!!copyingOrderCode)" @click="copyOrder(o.id)" />
                     <button v-else
                       type="button"
                       class="customer216-copy"

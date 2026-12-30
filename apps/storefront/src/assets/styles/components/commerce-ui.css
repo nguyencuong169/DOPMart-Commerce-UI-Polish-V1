@@ -128,8 +128,8 @@ h6 {
   color: var(--text-main);
 }
 
-:where(button, input, select, textarea):disabled,
-:where(button, input, select, textarea)[aria-disabled="true"] {
+:where(button, input, select, textarea):disabled:not(:where([data-action-lock])),
+:where(button, input, select, textarea)[aria-disabled="true"]:not(:where([data-action-lock])) {
   cursor: not-allowed;
   opacity: 0.58;
 }

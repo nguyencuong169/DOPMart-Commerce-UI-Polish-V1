@@ -22,6 +22,11 @@ export function useBrowseBasket() {
       connected.value && personalCartStatus.value!=='ready' ?
         (personalCartStatus.value==='loading' ? 'Đang tải giỏ hàng' : 'Chưa xác nhận được giỏ hàng') :
       connected.value && busy.value ? 'Đang cập nhật giỏ hàng' : '');
+  // A pending write isn't an unavailable item or a closed group.
+  const writing = computed(() => __STOREFRONT_DESIGN__ === 'v1' && (shoppingForGroup.value
+    ? groupBusy.value && canShopForGroup.value
+    : connected.value && busy.value && sessionReady.value &&
+      (personalCartStatus.value === 'ready' || personalCartStatus.value === 'loading')));
   const lines = computed(() => shoppingForGroup.value ? groupCartLines.value : commerce.cart);
   const groupPlan = (product:Product, requested=1, unit?:ProductUnit|null) => {
     const plan=verifiedBrowse() && shoppingForGroup.value
@@ -90,5 +95,5 @@ export function useBrowseBasket() {
     if(catalogAtClick&&(!catalogBrowse()||!opts)||shoppingGroupCode.value!==target)return false;
     return actions.changeCart(line.id, delta,opts);
   }
-  return { lines, groupPlan, groupConflict, blocked, blockedReason, route, add, step, forGroup: shoppingForGroup, target: shoppingGroupCode };
+  return { lines, groupPlan, groupConflict, blocked, writing, blockedReason, route, add, step, forGroup: shoppingForGroup, target: shoppingGroupCode };
 }

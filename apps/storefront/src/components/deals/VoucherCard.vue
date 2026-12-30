@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { actionLock } from "../../utils/actionLock";
 import { Check, LoaderCircle, Store, Ticket } from '@lucide/vue';
 import { computed, ref, watch, onBeforeUnmount, useId } from 'vue';
 import DopAsyncButton from '../common/DopAsyncButton.vue';
@@ -63,7 +64,7 @@ function press(){
     <DopAsyncButton v-if="v1" class="btn-save-code" :class="phase==='next' ? 'btn-primary' : 'btn-secondary'"
       :variant="phase==='next' ? 'primary' : 'outline'" :label="label" :phase="phase"
       :icon="phase==='idle'?'none':phase==='recovery'?'search':'arrow'"
-      :disabled="busy" :aria-label="name" :described-by="problem?messageId:undefined" @click="press" />
+      v-bind="actionLock(!!busy)" :phase-labels="['Đang lưu…','Đang kiểm tra…','Mở giỏ nhóm']" :aria-label="name" :described-by="problem?messageId:undefined" @click="press" />
     <p v-if="v1&&problem&&!saving&&!checking" :id="messageId" class="voucher-action-error dop-action-status" role="alert" data-tone="error">{{problem.message}}</p>
     <button v-if="!v1" type="button" class="btn-save-code" :class="{saved:isSaved}"
       :disabled="isSaved || busy" :aria-busy="saving || undefined"

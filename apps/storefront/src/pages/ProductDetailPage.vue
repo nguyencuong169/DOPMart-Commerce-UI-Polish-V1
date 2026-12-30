@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { actionLock } from "../utils/actionLock";
 import { stageSellerClosedLabel } from "../utils/stageSellerDiscovery";
 import { productSeller } from "../utils/v1SellerDisplay";
 import { useDetailProductFloor } from '../composables/useDetailProductFloor';
@@ -288,8 +289,9 @@ const pairStatus = computed(() => {
 });
 const pairLabel = computed(() => pairPending.value ? "Đang thêm " + Math.min(2, pairConfirmed.value + 1) + "/2…"
   : pairComplete.value ? "Mở giỏ" : pairAttempt.value ? "Kiểm tra giỏ" : forGroup.value ? "Thêm cả hai vào giỏ nhóm" : "Thêm cả hai");
-const canStartPair = computed(() => !!pairStorageKey.value && !busy.value && !detailReason.value && bundle.value.canAdd &&
+const pairAvailable = computed(() => !!pairStorageKey.value && !detailReason.value && bundle.value.canAdd &&
   (forGroup.value || personalCartStatus.value === "ready"));
+const canStartPair = computed(() => !busy.value && pairAvailable.value);
 function attemptedArtwork(pick: PdpPairPick) {
   const item = products.find(row => row.id === pick.productId);
   if (!item) return null;
@@ -862,7 +864,7 @@ void refreshComboContents();
               </RouterLink>
               <button v-if="!v2" type="button" class="btn-ghost purchase-btn pdp25-favorite pdp25-stage-favorite"
                 :aria-pressed="favorite" :aria-label="'Yêu thích ' + p.name"
-                :disabled="busy || wishlistPending !== null" :aria-busy="wishing || undefined"
+                v-bind="actionLock(busy || wishlistPending !== null, wishing)" :aria-busy="wishing || undefined"
                 @click="actions.toggleWish(p.id)">
                 <LoaderCircle v-if="wishing" class="commerce214-spinner" :size="20" aria-hidden="true"/>
                 <Heart v-else :size="20" :fill="favorite ? 'currentColor' : 'none'" aria-hidden="true"/>
@@ -1072,7 +1074,7 @@ void refreshComboContents();
                   :disabled="busy || !plan.canBuy" :aria-busy="pendingAction === 'buy' || undefined"
                   @click="addProduct(true)">{{ pendingAction === 'buy' ? 'Đang xử lý' : 'Mua ngay' }} <ArrowRight :size="16" aria-hidden="true"/></button>
                 <button type="button" class="pdp25-favorite" :aria-pressed="favorite"
-                  :aria-label="'Yêu thích ' + p.name" :disabled="busy || wishlistPending !== null" @click="actions.toggleWish(p.id)">
+                  :aria-label="'Yêu thích ' + p.name" v-bind="actionLock(busy || wishlistPending !== null, wishing)" @click="actions.toggleWish(p.id)">
                   <LoaderCircle v-if="wishing" :size="20" class="commerce214-spinner" aria-hidden="true"/>
                   <Heart v-else :size="20" :fill="favorite ? 'currentColor' : 'none'" aria-hidden="true"/>
                 </button>
@@ -1086,12 +1088,12 @@ void refreshComboContents();
               </div>
               <div ref="basketControl" class="pdp25-mobile-basket">
                 <QuantitySelector v-if="inCart" :model-value="inCart" :min="0"
-                  :max="liveCanAdd ? plan.limit : inCart" :disabled="busy"
+                  :max="liveCanAdd ? plan.limit : inCart" v-bind="actionLock(busy)"
                   :label="forGroup ? 'Số lượng trong giỏ nhóm' : 'Số lượng trong giỏ'"
                   @update:model-value="stepLiveBasket"/>
                 <button v-else-if="v1Mobile" type="button" class="purchase-btn pdp25-mobile-add"
                   :class="forGroup ? 'btn-primary purchase-btn-primary' : 'btn-secondary purchase-btn-outline'"
-                  :disabled="busy || !liveCanAdd" :aria-busy="pendingAction === 'add' || undefined"
+                  v-bind="actionLock(busy, !liveCanAdd || pendingAction === 'add')" :aria-busy="pendingAction === 'add' || undefined"
                   :aria-label="forGroup ? 'Thêm vào giỏ nhóm' : 'Thêm vào giỏ'" @click="livePurchase()">
                   <LoaderCircle v-if="pendingAction === 'add'" :size="20" class="commerce214-spinner" aria-hidden="true"/>
                   <ShoppingCart v-else :size="20" aria-hidden="true"/>
@@ -1101,7 +1103,7 @@ void refreshComboContents();
                   :variant="forGroup ? 'primary' : 'outline'" icon="cart"
                   :label="pendingAction === 'add' ? 'Đang thêm…' : forGroup ? 'Thêm vào giỏ nhóm' : 'Thêm vào giỏ'"
                   :phase="pendingAction === 'add' ? 'pending' : 'idle'"
-                  :disabled="busy || !liveCanAdd" @click="livePurchase()"/>
+                  v-bind="actionLock(busy, !liveCanAdd || pendingAction === 'add')" @click="livePurchase()"/>
               </div>
               <RouterLink v-if="forGroup" :to="basketRoute" class="btn-secondary purchase-btn purchase-btn-outline">
                 Xem giỏ nhóm <ArrowRight :size="18" aria-hidden="true" />
@@ -1109,7 +1111,7 @@ void refreshComboContents();
               <DopAsyncButton v-else class="btn-primary purchase-btn purchase-btn-primary"
                 :label="pendingAction === 'buy' ? 'Đang xử lý…' : 'Mua ngay'"
                 :phase="pendingAction === 'buy' ? 'pending' : 'idle'"
-                :disabled="busy || !liveCanBuy"
+                v-bind="actionLock(busy, !liveCanBuy)"
                 @click="livePurchase(true)"/>
             </div>
 
@@ -1364,7 +1366,7 @@ void refreshComboContents();
               </p>
               <DopAsyncButton class="btn-secondary purchase-btn purchase-btn-outline" variant="outline" :label="pairLabel" :icon="pairComplete?'arrow':'plus'"
                 :phase="pairPending ? 'pending' : pairComplete ? 'next' : pairAttempt ? 'recovery' : 'idle'"
-                :disabled="pairAttempt ? pending || customer.busy.value : !canStartPair" @click="addBundle"/>
+                v-bind="actionLock(pairAttempt ? pending || customer.busy.value : busy, !pairAttempt && !pairAvailable)" @click="addBundle"/>
               <RouterLink v-if="!pairAttempt" :to="basketRoute" class="purchase-text-link"
                 >{{ forGroup ? "Xem giỏ nhóm" : "Xem giỏ hàng" }} <ArrowRight :size="15" aria-hidden="true"/>
               </RouterLink>

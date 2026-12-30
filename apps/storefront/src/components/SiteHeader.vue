@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { actionLock } from "../utils/actionLock";
 import { groupStageEntry, groupCartEntry, groupCartEntryHash } from '../utils/groupLifecycle';
 import { defineAsyncComponent, computed, ref, watch, nextTick, onMounted, onBeforeUnmount } from 'vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
@@ -48,7 +49,7 @@ const reviewedSearch=()=>v1&&(route.path==='/'||route.name==='catalog');
 const searchSaleUnit=(product:Product)=>v1&&route.name==='catalog'?smallestHomeUnit(product)??browseSaleUnit(product):browseSaleUnit(product);
 const v2 = __STOREFRONT_DESIGN__ !== 'v1';
 const v3 = __STOREFRONT_DESIGN__ === 'v3';
-const {lines:browseLines,groupPlan:browsePlan,groupConflict:browseConflict,blocked:browseBlocked,blockedReason:browseBlockedReason,forGroup:browseForGroup,target:browseTarget,add:browseAdd,step:browseStep}=useBrowseBasket();
+const {lines:browseLines,groupPlan:browsePlan,groupConflict:browseConflict,blocked:browseBlocked,writing:browseWriting,blockedReason:browseBlockedReason,forGroup:browseForGroup,target:browseTarget,add:browseAdd,step:browseStep}=useBrowseBasket();
 const isSticky = ref(false);
 const v1FallbackHotTerms = ['Combo', 'Snack', 'Đồ uống'];
 const v1PreferredShelfIds = ['snacks', 'drinks', 'instant', 'sweets', 'combo'];
@@ -268,8 +269,8 @@ const quickResults = computed(() => (query.value.trim() ? suggestions.value.map(
     product: unit ? homeUnitDisplay(product, unit) : product,
     unitId: unit?.id, quantity,
     soldOut, closed, groupTermsUnconfirmed:!!plan.conflict, groupAtLimit:browseForGroup.value && reviewedSearch() && atLimit,
-    canAdd: !closed && !soldOut && !atLimit && !browseBlocked.value && !purchaseReason,
-    reason: purchaseReason || closed || plan.reason || (soldOut?'Hết hàng':atLimit?'Đã đạt số lượng tối đa':browseBlocked.value?(reviewedSearch() ? browseBlockedReason.value : 'Kiểm tra trạng thái nhóm') : ''),
+    canAdd: !closed && !soldOut && !atLimit && (!browseBlocked.value || browseWriting.value) && !purchaseReason,
+    reason: purchaseReason || closed || plan.reason || (soldOut?'Hết hàng':atLimit?'Đã đạt số lượng tối đa':browseBlocked.value&&!browseWriting.value?(reviewedSearch() ? browseBlockedReason.value : 'Kiểm tra trạng thái nhóm') : ''),
   };
 }));
 const homeStockUnconfirmed = computed(()=>(reviewedSearch()||(v1&&route.name==='pdp')) && ((route.name==='catalog'||route.name==='pdp')?!!catalogBrowsePurchaseReason.value:!!catalogError.value||catalogLoading.value));
@@ -401,7 +402,7 @@ async function navigateSuggestions(event:KeyboardEvent){
                   </button>
                   <QuantitySelector v-if="quantity>0" card class="v1-search-quantity"
                     :model-value="quantity" :min="0" :label="'Số lượng '+product.name+' '+product.unit"
-                    :disabled="browseBlocked || quickAddingId !== null" :increase-disabled="!canAdd" :increase-title="reason"
+                    v-bind="actionLock(browseWriting || quickAddingId !== null, browseBlocked && !browseWriting)" :increase-disabled="!canAdd" :increase-title="reason"
                     @mousedown.prevent @step="(delta,event)=>quickAddFromSearch(product.id,unitId,delta,event)"/>
                   <button v-else
                     type="button"
@@ -409,7 +410,7 @@ async function navigateSuggestions(event:KeyboardEvent){
                     :aria-label="`+ Thêm ${product.name} ${product.unit}${browseForGroup ? ' vào giỏ nhóm' : ''}`"
                     :title="reason || (browseForGroup ? 'Thêm vào giỏ nhóm' : 'Thêm vào giỏ')"
                     :aria-busy="quickAddingId === product.id || undefined"
-                    :disabled="!canAdd || quickAddingId !== null"
+                    v-bind="actionLock(browseWriting || quickAddingId !== null, !canAdd || quickAddingId === product.id)"
                     @mousedown.prevent
                     @click.stop="quickAddFromSearch(product.id, unitId, 1, $event)"
                   ><ShoppingCart :size="19" aria-hidden="true"/></button>

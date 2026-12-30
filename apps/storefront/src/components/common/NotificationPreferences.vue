@@ -225,6 +225,7 @@ onBeforeUnmount(() => {
         :aria-checked="preferences[choice.key]"
         :model-value="v1 ? preferences[choice.key] : undefined"
         :disabled="v1 && (saving || loading) || undefined"
+        :data-action-lock="v1 && saving && savingKey!==choice.key ? '' : undefined"
         :aria-disabled="(saving || loading) || undefined" :aria-busy="v1&&savingKey===choice.key||undefined"
         @click="!v1 && toggle(choice.key)"
         @update:model-value="v1 && toggle(choice.key)"

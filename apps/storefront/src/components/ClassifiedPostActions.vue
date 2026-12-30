@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { actionLock } from "../utils/actionLock";
 // The action row of one Rao vặt post in V1 and V3: one reaction button, comments, the next step and a ⋯ menu.
 // Each version styles the `cf-*` classes from its own stylesheet.
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
@@ -121,8 +122,8 @@ async function copyLink(event: MouseEvent) {
       <template v-else>
         <a v-if="step?.href" class="cf-step" :href="step.href" :title="post.contact" :target="step.href.startsWith('https:') ? '_blank' : undefined" rel="noopener noreferrer">{{ step.label }}<span class="commerce27-sr-only"> cho {{ post.author }}</span></a>
         <button v-else-if="step" type="button" class="cf-step" @click="emit('ask')">{{ step.label }}</button>
-        <button v-else-if="post.own && active" type="button" class="cf-step cf-step--own" :class="{'dop-inline-action':v1Board}" :data-phase="v1Board&&pendingAction==='finish'?'pending':undefined" :disabled="busy" @click="emit('edit')" :aria-busy="pendingAction==='finish'||undefined"><LoaderCircle v-if="pendingAction==='finish'" :size="16" :class="{'dop-action-icon':v1Board}" aria-hidden="true"/><Pencil v-else :size="16" aria-hidden="true" />{{pendingAction==='finish'?'Đang kết thúc…':'Sửa'}}</button>
-        <button v-else-if="post.own" type="button" class="cf-step cf-step--own" :class="{'dop-inline-action':v1Board}" :data-phase="v1Board&&pendingAction==='renew'?'pending':undefined" :disabled="busy" @click="emit('renew')" :aria-busy="pendingAction==='renew'||undefined"><LoaderCircle v-if="pendingAction==='renew'" :size="16" :class="{'dop-action-icon':v1Board}" aria-hidden="true"/><Repeat v-else :size="16" aria-hidden="true" />{{pendingAction==='renew'?'Đang gia hạn…':'Gia hạn 7 ngày'}}</button>
+        <button v-else-if="post.own && active" type="button" class="cf-step cf-step--own" :class="{'dop-inline-action':v1Board}" :data-phase="v1Board&&pendingAction==='finish'?'pending':undefined" v-bind="actionLock(busy)" @click="emit('edit')" :aria-busy="pendingAction==='finish'||undefined"><LoaderCircle v-if="pendingAction==='finish'" :size="16" :class="{'dop-action-icon':v1Board}" aria-hidden="true"/><Pencil v-else :size="16" aria-hidden="true" />{{pendingAction==='finish'?'Đang kết thúc…':'Sửa'}}</button>
+        <button v-else-if="post.own" type="button" class="cf-step cf-step--own" :class="{'dop-inline-action':v1Board}" :data-phase="v1Board&&pendingAction==='renew'?'pending':undefined" v-bind="actionLock(busy)" @click="emit('renew')" :aria-busy="pendingAction==='renew'||undefined"><LoaderCircle v-if="pendingAction==='renew'" :size="16" :class="{'dop-action-icon':v1Board}" aria-hidden="true"/><Repeat v-else :size="16" aria-hidden="true" />{{pendingAction==='renew'?'Đang gia hạn…':'Gia hạn 7 ngày'}}</button>
         <div class="cf-overflow">
           <button type="button" class="cf-act" aria-label="Thêm thao tác" title="Thêm thao tác" :aria-expanded="open === 'menu'" @click="toggle('menu')"><Ellipsis :size="20" aria-hidden="true" /></button>
           <div v-if="open === 'menu'" class="cf-pop cf-menu" :data-up="menuUp" role="group" aria-label="Thao tác với bài">
@@ -130,10 +131,10 @@ async function copyLink(event: MouseEvent) {
             <input v-if="v1Board && copied==='failed'" :value="copyValue" readonly size="20" aria-label="Liên kết đầy đủ của bài viết" @focus="($event.currentTarget as HTMLInputElement).select()"/>
             <button v-if="post.likeCount" type="button" :aria-expanded="reactorsOpen" @click="choose(() => emit('reactors'))"><UsersRound :size="18" aria-hidden="true" />{{ reactorsOpen ? 'Ẩn' : 'Xem' }} ai đã thả cảm xúc</button>
             <template v-if="post.own">
-              <button v-if="active" type="button" :disabled="busy" @click="choose(() => emit('finish'))"><Handshake :size="18" aria-hidden="true" />Kết thúc bài</button>
-              <button type="button" class="is-danger" :disabled="busy" @click="choose(() => emit('remove'))"><Trash :size="18" aria-hidden="true" />Xóa bài</button>
+              <button v-if="active" type="button" v-bind="actionLock(busy)" @click="choose(() => emit('finish'))"><Handshake :size="18" aria-hidden="true" />Kết thúc bài</button>
+              <button type="button" class="is-danger" v-bind="actionLock(busy)" @click="choose(() => emit('remove'))"><Trash :size="18" aria-hidden="true" />Xóa bài</button>
             </template>
-            <button v-else type="button" :disabled="v1Board && busy" @click="choose(() => emit('report'))"><Flag :size="18" aria-hidden="true" />Báo cáo</button>
+            <button v-else type="button" v-bind="actionLock(v1Board && busy)" @click="choose(() => emit('report'))"><Flag :size="18" aria-hidden="true" />Báo cáo</button>
           </div>
         </div>
       </template>

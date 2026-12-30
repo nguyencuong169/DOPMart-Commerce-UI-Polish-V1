@@ -37,7 +37,7 @@ const marketRowTones = computed(() => homeMarketRowTones(marketRows.value));
 watch(marketRows, rows => {
   if (isMarket.value) emit('shown-products', rows.flatMap(row => row.offers.map(offer => offer.productId)));
 }, {immediate: true});
-const { lines: basketLines, groupPlan, groupConflict, blocked: groupBlocked, blockedReason: basketBlockedReason, add, step, target } = useBrowseBasket();
+const { lines: basketLines, groupPlan, groupConflict, blocked: groupBlocked, writing, blockedReason: basketBlockedReason, add, step, target } = useBrowseBasket();
 const addingSku = ref<string | null>(null);
 const marketFeedback = ref('');
 // A visible cue complements the existing native horizontal rail. It also
@@ -100,7 +100,7 @@ function marketUnavailable(offer: HomeMarketPreview) {
   if (marketTermsUnconfirmed(offer)) return 'Thông tin món chưa xác nhận';
   if (partnerStoresError.value || partnerStoresLoading.value || marketRefreshPending.value) return 'Chưa xác nhận';
   if (!marketUnit(offer)?.id) return 'Chưa có quy cách';
-  if (groupBlocked.value) return basketBlockedReason.value || 'Giỏ nhóm đã khóa';
+  if (groupBlocked.value && !writing.value) return basketBlockedReason.value || 'Giỏ nhóm đã khóa';
   if (v1 && basketLines.value.some(line=>line.qty>0 && belongsToProduct(line,offer.product) &&
       !offer.product.units?.some(unit=>unit.id===canonicalCartUnit(line,offer.product))))
     return 'Kiểm tra quy cách trong giỏ';

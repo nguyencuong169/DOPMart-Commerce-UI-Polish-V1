@@ -3,7 +3,7 @@ import { onBeforeUnmount, ref } from 'vue';
 import { Ellipsis } from '@lucide/vue';
 const v1 = __STOREFRONT_DESIGN__ === 'v1';
 
-defineProps<{ label: string; disabled?: boolean }>();
+defineProps<{ label: string; disabled?: boolean; saving?: boolean }>();
 const menu = ref<HTMLDetailsElement>();
 const trigger = ref<HTMLElement>();
 let listening = false;
@@ -37,7 +37,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', pointerOutside
 
 <template>
   <details ref="menu" class="seller-action-menu" @toggle="syncListener" @focusout="blur" @keydown.esc="escape">
-    <summary ref="trigger" :aria-label="label" :aria-disabled="disabled || undefined" @click="disabled && $event.preventDefault()">
+    <summary ref="trigger" :aria-label="label" :data-action-lock="v1 && saving ? '' : undefined" :aria-disabled="disabled || undefined" @click="disabled && $event.preventDefault()">
       <Ellipsis v-if="v1" :size="20" aria-hidden="true" />
       <span v-else aria-hidden="true">⋯</span>
     </summary>

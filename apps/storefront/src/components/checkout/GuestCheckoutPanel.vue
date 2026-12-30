@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { actionLock } from "../../utils/actionLock";
 import DopAsyncButton from "../common/DopAsyncButton.vue";
 import DopFormField from "../common/DopFormField.vue";
 import { copyText } from "../../../../clipboard-copy";
@@ -296,11 +297,11 @@ function leaveReceipt(destination:'back'|'browse'){
       <p v-if="remainingCount">Món đã đặt đã được bỏ khỏi giỏ khách. Chỉ chuyển các món còn lại khi bạn chọn.</p>
       <p v-if="transferError" role="alert" class="guest-error">{{transferError}}</p>
       <template v-if="remainingCount || pendingClaim">
-        <DopAsyncButton v-if="v1Rail" class="guest-primary" :phase="handoffPending('transfer')?'pending':'idle'" :disabled="transferring"
+        <DopAsyncButton v-if="v1Rail" class="guest-primary" :phase="handoffPending('transfer')?'pending':'idle'" v-bind="actionLock(!!transferring)"
           :label="handoffPending('transfer')?'Đang chuyển…':'Chuyển món còn lại vào giỏ'" @click="handoffAction('transfer')"/>
         <button v-else type="button" class="guest-primary" :disabled="transferring" @click="emit('transfer')">{{transferring?'Đang chuyển…':'Chuyển món còn lại vào giỏ'}}</button>
       </template>
-      <button type="button" :class="remainingCount || pendingClaim?'guest-secondary':'guest-primary'" :disabled="transferring" @click="leaveReceipt('back')">{{remainingCount || pendingClaim?'Giữ món ở giỏ khách':'Về giỏ hàng'}}</button>
+      <button type="button" :class="remainingCount || pendingClaim?'guest-secondary':'guest-primary'" v-bind="actionLock(!!transferring)" @click="leaveReceipt('back')">{{remainingCount || pendingClaim?'Giữ món ở giỏ khách':'Về giỏ hàng'}}</button>
     </template>
     <template v-else>
       <button type="button" class="guest-primary" @click="leaveReceipt('browse')">Tiếp tục mua sắm</button>
@@ -322,21 +323,21 @@ function leaveReceipt(destination:'back'|'browse'){
     <p v-if="transferError" class="guest-error" role="status">{{transferError}}</p>
     <button v-if="claimLogin" type="button" :class="v1Rail&&foreignPending?'guest-secondary':'guest-primary'" :disabled="v1Rail&&transferring" @click="emit('login')">Đăng nhập để đối soát giỏ</button>
     <template v-if="foreignPending">
-      <DopAsyncButton v-if="v1Rail" class="guest-primary" :phase="handoffPending('reconcile')?'checking':'recovery'" :disabled="transferring"
+      <DopAsyncButton v-if="v1Rail" class="guest-primary" :phase="handoffPending('reconcile')?'checking':'recovery'" v-bind="actionLock(!!transferring)"
         :label="handoffPending('reconcile')?'Đang kiểm tra…':'Đối soát đơn khách'" @click="handoffAction('reconcile')"/>
       <button v-else type="button" class="guest-primary" :disabled="transferring" @click="emit('reconcile',false)">{{transferring?'Đang kiểm tra…':'Đối soát đơn khách'}}</button>
     </template>
     <template v-if="foreignPending && canAbandon">
-      <DopAsyncButton v-if="v1Rail" class="guest-secondary purchase-btn-danger" variant="danger" :phase="handoffPending('abandon')?'checking':'idle'" :disabled="transferring"
+      <DopAsyncButton v-if="v1Rail" class="guest-secondary purchase-btn-danger" variant="danger" :phase="handoffPending('abandon')?'checking':'idle'" v-bind="actionLock(!!transferring)"
         icon="none" :label="handoffPending('abandon')?'Đang xác nhận kết quả…':'Hủy lần đặt chưa ghi nhận và giữ giỏ'" @click="handoffAction('abandon')"/>
       <button v-else type="button" class="guest-secondary" :disabled="transferring" @click="emit('reconcile',true)">Hủy lần đặt chưa ghi nhận và giữ giỏ</button>
     </template>
     <template v-else-if="!foreignPending && signedIn && (remainingCount || pendingClaim)">
-      <DopAsyncButton v-if="v1Rail" class="guest-primary" :phase="handoffPending('transfer')?'pending':'idle'" :disabled="transferring"
+      <DopAsyncButton v-if="v1Rail" class="guest-primary" :phase="handoffPending('transfer')?'pending':'idle'" v-bind="actionLock(!!transferring)"
         :label="handoffPending('transfer')?'Đang chuyển…':'Chuyển món còn lại vào giỏ'" @click="handoffAction('transfer')"/>
       <button v-else type="button" class="guest-primary" :disabled="transferring" @click="emit('transfer')">{{transferring?'Đang chuyển…':'Chuyển món còn lại vào giỏ'}}</button>
     </template>
-    <button type="button" :class="(v1Rail&&(claimLogin||foreignPending)) || (signedIn && (remainingCount || pendingClaim))?'guest-secondary':'guest-primary'" :disabled="transferring" @click="emit('back')">{{signedIn && (remainingCount || pendingClaim)?'Giữ món ở giỏ khách':'Về giỏ hàng'}}</button>
+    <button type="button" :class="(v1Rail&&(claimLogin||foreignPending)) || (signedIn && (remainingCount || pendingClaim))?'guest-secondary':'guest-primary'" v-bind="actionLock(!!transferring)" @click="emit('back')">{{signedIn && (remainingCount || pendingClaim)?'Giữ món ở giỏ khách':'Về giỏ hàng'}}</button>
   </section>
   <div v-else-if="!ready" class="guest-checkout-success" role="status">Đang tải giỏ hàng…</div>
   <section v-else-if="!rows.length" class="guest-checkout-success">

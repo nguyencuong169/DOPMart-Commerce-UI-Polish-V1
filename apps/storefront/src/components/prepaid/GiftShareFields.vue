@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { actionLock } from "../../utils/actionLock";
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import DopAsyncButton from '../common/DopAsyncButton.vue';
 import { Copy, Link2 } from '@lucide/vue';
@@ -52,7 +53,7 @@ async function copy(kind: 'code' | 'link', event: MouseEvent) {
         <input :id="id + '-code'" ref="codeField" class="checkout-input" readonly :value="code" autocomplete="off" autocapitalize="off" spellcheck="false" @focus="($event.target as HTMLInputElement).select()" />
         <DopAsyncButton v-if="v1" class="purchase-btn purchase-btn-outline" variant="outline" icon="copy" aria-label="Sao chép mã nhận"
           :label="copyingKind==='code'?'Đang sao chép…':successKind==='code'?'Đã sao chép':'Sao chép mã nhận'"
-          :phase="copyingKind==='code'?'pending':successKind==='code'?'success':'idle'" :disabled="busy||copying" @click="copy('code',$event)"/>
+          :phase="copyingKind==='code'?'pending':successKind==='code'?'success':'idle'" v-bind="actionLock(copying, !!busy)" :phase-labels="['Đang sao chép…']" @click="copy('code',$event)"/>
         <button v-else type="button" class="purchase-btn purchase-btn-outline" :disabled="busy || copying" @click="copy('code', $event)"><Copy :size="16" aria-hidden="true" /> Sao chép mã nhận</button>
       </div>
       <small>Dán vào ô Nhận thẻ.</small>
@@ -63,7 +64,7 @@ async function copy(kind: 'code' | 'link', event: MouseEvent) {
         <input :id="id + '-link'" ref="linkField" class="checkout-input" readonly :value="link" autocomplete="off" autocapitalize="off" spellcheck="false" @focus="($event.target as HTMLInputElement).select()" />
         <DopAsyncButton v-if="v1" class="purchase-btn purchase-btn-outline" variant="outline" icon="copy" aria-label="Sao chép liên kết"
           :label="copyingKind==='link'?'Đang sao chép…':successKind==='link'?'Đã sao chép':'Sao chép liên kết'"
-          :phase="copyingKind==='link'?'pending':successKind==='link'?'success':'idle'" :disabled="busy||copying" @click="copy('link',$event)"/>
+          :phase="copyingKind==='link'?'pending':successKind==='link'?'success':'idle'" v-bind="actionLock(copying, !!busy)" :phase-labels="['Đang sao chép…']" @click="copy('link',$event)"/>
         <button v-else type="button" class="purchase-btn purchase-btn-outline" :disabled="busy || copying" @click="copy('link', $event)"><Link2 :size="16" aria-hidden="true" /> Sao chép liên kết</button>
       </div>
       <small>Mở trực tiếp để nhận thẻ.</small>

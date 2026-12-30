@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { actionLock } from "../../utils/actionLock";
 import { sellerProductStatus, sellerProductStatuses, sellerVnd, type SellerProduct } from '../../composables/useSellerConsole';
 import SellerActionMenu from './SellerActionMenu.vue';
 import SellerImagePicker from './SellerImagePicker.vue';
@@ -9,6 +10,7 @@ defineProps<{
   items: SellerProduct[];
   hasProducts: boolean;
   busy: boolean;
+  saving?: boolean;
   uploadingId?: string|null;
   editing: boolean;
   desktopStockAction?: boolean;
@@ -40,15 +42,15 @@ const emit = defineEmits<{
         <p class="seller-stock-line"><b>{{ freeStock(item) }} khả dụng</b> <small>· {{ item.inventory?.reservedQuantity ?? 0 }} giữ chỗ · {{ item.inventory?.quantity ?? 0 }} tồn thực</small></p>
         <span class="seller-product-status" :data-status="sellerProductStatus(item)">{{ sellerProductStatuses[sellerProductStatus(item)] }}</span>
         <div class="seller-product-row-actions">
-          <button class="seller-use-button seller-wide-action" type="button" :disabled="busy" @click="emit('edit', item)">Sửa</button>
+          <button class="seller-use-button seller-wide-action" type="button" v-bind="actionLock(!!saving,busy)" @click="emit('edit', item)">Sửa</button>
           <button v-if="desktopStockAction" class="seller-use-button seller-wide-action seller-stock-quick" type="button"
-            :disabled="busy" aria-label="Điều chỉnh tồn" @click="emit('stock', item)">
+            v-bind="actionLock(!!saving,busy)" aria-label="Điều chỉnh tồn" @click="emit('stock', item)">
             <span class="seller-stock-long">Điều chỉnh tồn</span><span class="seller-stock-short">Chỉnh tồn</span>
           </button>
-          <SellerActionMenu :label="'Thao tác ' + item.name" :disabled="busy">
-            <button class="seller-narrow-action" type="button" :disabled="busy" @click="emit('edit', item)">Sửa</button>
-            <button type="button" :class="{ 'seller-stock-overflow': desktopStockAction }" :disabled="busy" @click="emit('stock', item)">Điều chỉnh tồn</button>
-            <SellerImagePicker :label="'Đổi ảnh ' + item.name" :disabled="busy" :pending="v1Artwork&&uploadingId===item.id" @select="emit('photo', $event, item.id)" />
+          <SellerActionMenu :label="'Thao tác ' + item.name" :disabled="busy || saving" :saving="saving && !busy">
+            <button class="seller-narrow-action" type="button" v-bind="actionLock(!!saving,busy)" @click="emit('edit', item)">Sửa</button>
+            <button type="button" :class="{ 'seller-stock-overflow': desktopStockAction }" v-bind="actionLock(!!saving,busy)" @click="emit('stock', item)">Điều chỉnh tồn</button>
+            <SellerImagePicker :label="'Đổi ảnh ' + item.name" :disabled="busy || saving" :pending="v1Artwork&&uploadingId===item.id" @select="emit('photo', $event, item.id)" />
           </SellerActionMenu>
         </div>
       </li>

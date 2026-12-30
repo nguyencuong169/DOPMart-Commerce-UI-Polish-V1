@@ -513,3 +513,38 @@ test('GRP-02 homepage pending create disables join and preserves intent after le
   expect(bodies).toHaveLength(2);
   expect(bodies[1]).toEqual(bodies[0]);
 });
+
+for (const width of [375,1440]) test('V1 quantity read-back keeps sibling actions still '+width,async({page})=>{
+ await page.setViewportSize({width,height:900});
+ const state=await setup(page);
+ await page.goto('/cart?ui=v1');
+ const plus=page.getByRole('group',{name:'Số lượng '+product.name}).getByRole('button',{name:/Tăng/});
+ await expect(plus).toBeEnabled();
+ await page.evaluate(()=>document.fonts.ready);
+ await plus.scrollIntoViewIfNeeded();
+ const peer=page.locator('.cart25-row .cart25-trash');
+ const style=()=>peer.evaluate(el=>{
+   const {x,y,width,height}=el.getBoundingClientRect();
+   const {opacity,backgroundColor,color}=getComputedStyle(el);
+   return {x,y,width,height,opacity,backgroundColor,color};
+ });
+ const before=await style();
+ let release!:()=>void;
+ const gate=new Promise<void>(resolve=>{release=resolve});
+ let reading=false;
+ await page.route('**/api/commerce/cart',async route=>{
+   if(state.writes.length){reading=true;await gate}
+   await route.fallback();
+ });
+ try{
+   await plus.press('Enter');
+   await expect.poll(()=>reading).toBe(true);
+   await expect(peer).toBeDisabled();
+   await peer.evaluate(el=>(el as HTMLButtonElement).click());
+   expect(await style()).toEqual(before);
+   expect(state.writes).toHaveLength(1);
+ }finally{release()}
+ await expect(peer).toBeEnabled();
+ await expect(page.locator('.cart25-quantity output')).toHaveText('5');
+ expect(await style()).toEqual(before);
+});

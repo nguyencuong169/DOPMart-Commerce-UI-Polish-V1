@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { actionLock } from "../utils/actionLock";
 import BreadcrumbTrail from "../components/common/BreadcrumbTrail.vue";
 import DopFormField from "../components/common/DopFormField.vue";
 import DopPasswordField from "../components/common/DopPasswordField.vue";
@@ -1041,7 +1042,7 @@ function changeMode(register = !isReg.value) {
                     type="submit"
                     :label="passwordButtonLabel"
                     :phase="passwordButtonPhase"
-                    :disabled="uiLocked"
+                    v-bind="actionLock(uiLocked)"
                     :described-by="
                       failure || passwordPhase === 'success'
                         ? 'v1-auth-action-message'
@@ -1077,7 +1078,7 @@ function changeMode(register = !isReg.value) {
                       icon="key"
                       :label="passkeyButtonLabel"
                       :phase="passkeyButtonPhase"
-                      :disabled="uiLocked"
+                      v-bind="actionLock(uiLocked)"
                       :described-by="
                         passkeyMessage ||
                         passkeyPhase === 'waiting' ||
@@ -1124,7 +1125,7 @@ function changeMode(register = !isReg.value) {
                     }}</span><button
                       type="button"
                       class="acc-action-link"
-                      :disabled="uiLocked"
+                      v-bind="actionLock(uiLocked)"
                       @click="changeMode()"
                     >
                       {{ isReg ? "Đăng nhập" : "Đăng ký" }}

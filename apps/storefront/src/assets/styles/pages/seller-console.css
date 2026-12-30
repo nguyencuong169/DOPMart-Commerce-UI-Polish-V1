@@ -177,7 +177,7 @@ html[data-storefront-design="v1"] .seller-page .seller-console .seller-workspace
 .seller-page .seller-console :is(.seller-use-button,.seller-action-menu summary,.seller-profile-tools button):hover:not(:disabled):not([aria-disabled=true]):where(:not(.seller-primary)) { background:var(--seller-soft); }
 .seller-page .seller-console .seller-use-button.seller-primary { background:var(--seller-accent); color:var(--seller-on-action); border-color:var(--seller-accent); }
 .seller-page .seller-console .seller-use-button.seller-primary:hover:not(:disabled) { background:var(--seller-hover); border-color:var(--seller-hover); }
-.seller-page .seller-console :is(.seller-use-button,.seller-action-menu summary,.seller-profile-tools button):is(:disabled,[aria-disabled=true]) { color:var(--seller-disabled-ink); background:var(--seller-disabled-surface); cursor:not-allowed; }
+.seller-page .seller-console :is(.seller-use-button,.seller-action-menu summary,.seller-profile-tools button):is(:disabled,[aria-disabled=true]):not(:where([data-action-lock])) { color:var(--seller-disabled-ink); background:var(--seller-disabled-surface); cursor:not-allowed; }
 .seller-page .seller-console .seller-action-menu { position:relative; flex:none; }
 .seller-page .seller-console .seller-action-menu summary { display:grid; place-items:center; width:44px; padding:0; list-style:none; font-size:20px; }
 .seller-page .seller-console .seller-action-menu summary::-webkit-details-marker { display:none; }

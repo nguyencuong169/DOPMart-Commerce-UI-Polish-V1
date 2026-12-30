@@ -68,7 +68,7 @@ const requestedShop = computed(() => (__STOREFRONT_DESIGN__ === 'v3' && route.na
 
 const addingSku = ref<string | null>(null);
 const addFeedback = ref<{ storeId: string; message: string } | null>(null);
-const { add, step, lines: basketLines, blocked: groupBlocked, forGroup, target } = useBrowseBasket();
+const { add, step, lines: basketLines, blocked: groupBlocked, writing, forGroup, target } = useBrowseBasket();
 
 const v3 = __STOREFRONT_DESIGN__ === 'v3';
 const v1 = __STOREFRONT_DESIGN__ === 'v1';
@@ -134,7 +134,7 @@ function dishUnavailable(store: PartnerStorePublic, product: Product, unit?: Pro
   if (partnerStoresError.value) return 'Chưa xác nhận';
   if (stageOfferId(offer, v1) === undefined) return 'Chưa có quy cách';
   if (!stageAvailable(offer)) return 'Hết hàng';
-  if (groupBlocked.value) return 'Giỏ nhóm đã khóa';
+  if (groupBlocked.value && !writing.value) return 'Giỏ nhóm đã khóa';
   if (stageBasketState(product,basketLines.value,unit).atLimit) return 'Đã đủ';
   return '';
 }
