@@ -128,7 +128,7 @@ test('oversold quantities stay visible with a correction next to the blocked che
   await expect(pay(page)).toBeEnabled();
 });
 
-test('selected packs and singles share the same limit for quantity increases', async ({ page, context }) => {
+test('packs and singles share the cart limit while selected-only checkout stays independent', async ({ page, context }) => {
   const quotes = await mockCart(context, 7);
   await seedGuest(page, [guestLine(single, 1, 7), guestLine(pack, 1, 1)]);
   await page.goto('/cart?ui=v1');
@@ -136,9 +136,13 @@ test('selected packs and singles share the same limit for quantity increases', a
   const packs = page.locator('.cart25-row').filter({ hasText: pack.name });
   const increase = singles.getByRole('button', { name: /^Tăng/ });
   await expect(increase).toBeDisabled();
-  await expect(singles.getByText('Dùng chung tồn kho với quy cách đã chọn.')).toBeVisible();
+  await expect(singles.getByText('Dùng chung tồn kho với quy cách trong giỏ.')).toBeVisible();
   await expect(pay(page)).toBeEnabled();
   await packs.getByRole('checkbox').uncheck();
+  await expect(pay(page)).toBeEnabled();
+  await expect(increase).toBeDisabled(); // unchecking affects the quote, not the physical draft limit
+  await packs.getByRole('button',{name:'Xóa '+product.name,exact:true}).click();
+  await expect(increase).toBeEnabled();
   await increase.click();
   await expect(singles.locator('output')).toHaveText('2');
   await pay(page).click();
@@ -194,4 +198,76 @@ test('undo restores the original unchecked guest selection', async ({page,contex
   await expect(row).toHaveCount(1);
   await expect(row.getByRole('checkbox')).not.toBeChecked();
   await expect(page.locator('.purchase-rail-amount')).toContainText('70.000đ');
+});
+
+test('V1 guest cart keeps visible draft but locks increases and checkout when catalog cannot be verified',async({page,context})=>{
+ let phase:'ready'|'failed'|'updated'='ready',reads=0;
+ const extra={...product,id:'other-product',name:'Snack kiểm thử',category:'snacks',inventory:{quantity:12,availableQuantity:12}};
+ await context.route('**/api/**',route=>{
+  const path=new URL(route.request().url()).pathname;
+  if(path==='/api/products'){
+   reads++;
+   if(phase==='failed')return route.fulfill({status:503,json:{message:'Unavailable'}});
+   return route.fulfill({json:[{...product,inventory:{quantity:12,availableQuantity:12},units:product.units.map(u=>u.id===single.id&&phase==='updated'?{...u,price:15000}:u)},extra]});
+  }
+  return route.fulfill({json:[]});
+ });
+ await seedGuest(page,[guestLine(single,2,12)]);
+ await page.goto('/cart?ui=v1');
+ const row=page.locator('.cart25-row'),plus=row.getByRole('button',{name:'Tăng số lượng '+product.name.toLowerCase()}),minus=row.getByRole('button',{name:'Giảm số lượng '+product.name.toLowerCase()});
+ await expect(pay(page)).toBeEnabled();
+ await expect(plus).toBeEnabled();
+ const prior=reads;phase='failed';
+ await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+ await expect.poll(()=>reads).toBeGreaterThan(prior);
+ await expect(pay(page)).toBeDisabled();
+ await expect(plus).toBeDisabled();
+ await expect(minus).toBeEnabled();
+ const search=page.getByRole('searchbox',{name:'Tìm sản phẩm'});
+ await search.click();await search.fill('Snack kiểm thử');
+ await expect(page.locator('.v1-search-result-row').filter({hasText:'Snack kiểm thử'}).locator('.v1-search-quick-add')).toBeDisabled();
+ await page.keyboard.press('Escape');
+ const shelfCard=page.locator('.commerce224-cross-sell .commerce-product-card').first();
+ await shelfCard.locator('.cart-add-btn').first().click();
+ const picker=shelfCard.getByRole('dialog',{name:/Chọn quy cách/});
+ await expect(picker).toBeVisible();
+ await expect(picker.locator('.card-unit-option .cart-add-btn')).toHaveCount(2);
+ for(const control of await picker.locator('.card-unit-option .cart-add-btn').all())await expect(control).toBeDisabled();
+ await page.keyboard.press('Escape');
+ await expect(picker).toHaveCount(0);
+ await minus.click();
+ await expect(row.locator('output')).toHaveText('1');
+ phase='updated';
+ await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+ await expect(pay(page)).toBeEnabled();
+ await expect(row.locator('.cart25-line-total')).toHaveText('15.000đ');
+});
+
+test('V1 guest select all applies only to available rows without reselecting the unavailable line',async({page,context})=>{
+ const missing={...guestLine(single,1,12),id:'archived:single',productId:'archived',checked:false};
+ await mockCart(context,12);
+ await seedGuest(page,[guestLine(single,2,12),missing]);
+ await page.goto('/cart?ui=v1');
+ const all=page.getByRole('checkbox',{name:'Chọn tất cả (1)'});
+ const item=page.locator('.cart25-row').getByRole('checkbox');
+ const unavailable=page.locator('.cart-unavailable').getByRole('checkbox');
+ await expect(all).toBeChecked();await expect(unavailable).not.toBeChecked();
+ await all.uncheck();
+ await expect(item).not.toBeChecked();await expect(unavailable).not.toBeChecked();
+ await all.check();
+ await expect(item).toBeChecked();await expect(unavailable).not.toBeChecked();
+ await expect(pay(page)).toBeEnabled();
+});
+
+test('V1 guest cart real offline disables checkout and increments, but permits removing draft',async({page,context})=>{
+ await mockCart(context,12);
+ await seedGuest(page,[guestLine(single,2,12)]);
+ await page.goto('/cart?ui=v1');await expect(pay(page)).toBeEnabled();
+ const row=page.locator('.cart25-row'),plus=row.getByRole('button',{name:'Tăng số lượng '+product.name.toLowerCase()});
+ await context.setOffline(true);
+ await expect(page.locator('.cart-offer-freshness')).toContainText('Mất kết nối');
+ await expect(plus).toBeDisabled();await expect(pay(page)).toBeDisabled();
+ await expect(row.getByRole('button',{name:'Xóa '+product.name})).toBeEnabled();
+ await context.setOffline(false);
+ await expect(pay(page)).toBeEnabled();await expect(plus).toBeEnabled();
 });

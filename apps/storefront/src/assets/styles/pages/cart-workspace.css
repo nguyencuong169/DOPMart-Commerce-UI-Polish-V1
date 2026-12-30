@@ -148,3 +148,28 @@ html[data-storefront-design="v1"] #cart-view.cart-workspace .cart25-row :is(.car
 html[data-storefront-design="v1"] #cart-view.cart-workspace .cart25-row:has(.cart25-item-check input:not(:checked)) :is(.cart25-line-total,.cart25-mobile-price strong) {
   color:var(--text-secondary); font-weight:var(--font-regular);
 }
+
+html[data-storefront-design="v1"] #cart-view .cart-seller-name {
+  display: inline-flex; align-items: center; gap: var(--space-2);
+  min-width: 0; overflow-wrap: anywhere; font-weight: var(--font-bold);
+}
+html[data-storefront-design="v1"] #cart-view .cart-seller-name svg { flex: none; color: var(--commerce-action); }
+html[data-storefront-design="v1"] #cart-view .market-seller-group small { font-weight: var(--font-regular); }
+
+/* Existing state tokens, with the same spacing as the product-detail notice. */
+html[data-storefront-design="v1"] #cart-view .cart-offer-freshness {
+  margin-block: var(--space-3);
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  font-weight: var(--font-regular);
+}
+html[data-storefront-design="v1"] #cart-view .cart-offer-freshness[data-tone="warning"] {
+  background: var(--status-warning-bg); color: var(--status-warning-text); border-color: var(--status-warning-text);
+}
+html[data-storefront-design="v1"] #cart-view .cart-offer-freshness[data-tone="info"] {
+  background: var(--status-info-bg); color: var(--status-info-text); border-color: var(--status-info-text);
+}
+html[data-storefront-design="v1"] #cart-view .cart-offer-freshness .purchase-text-link { color: inherit; min-height:var(--btn-height-md); min-width:var(--btn-height-md); }

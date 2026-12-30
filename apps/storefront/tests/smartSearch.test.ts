@@ -9,6 +9,12 @@ describe('Smart Commerce search',()=>{
     expect(hits('COCA cola 330 ML')[0].product.id).toBe('p1');
     expect(hits('pepsi330ml')[0].product.id).toBe('p14');
   });
+  it('searches a verified sparse catalog product without crashing the header',()=>{
+    const incomplete={...PRODUCTS[0],id:'sparse',name:'Snack kiểm thử',brand:undefined,unit:null} as unknown as Product;
+    expect(searchTokens(undefined)).toBe('');
+    expect(searchTokens(null)).toBe('');
+    expect(rankProducts([incomplete],'snack kiem thu',CATEGORIES).map(h=>h.product.id)).toEqual(['sparse']);
+  });
   it('recognizes aliases and category-specific language',()=>{
     expect(hits('bo huc')[0].product.id).toBe('p12');
     expect(hits('bim bim').every(h=>h.product.category==='snacks')).toBe(true);

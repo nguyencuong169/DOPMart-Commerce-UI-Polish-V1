@@ -6,7 +6,7 @@ import { Search, Menu, Heart, UserRound, ShoppingCart, UsersRound, X, Clock3, Ar
 import { cartCount, wishlistCount } from '../stores/commerce';
 import { activeGroup, groupCount, groupMenuVisible, setShoppingMode } from '../stores/groupShopping';
 import { drawerOpen } from '../stores/mobileUi';
-import { products, categories, loading as catalogLoading, error as catalogError, hasCatalogSnapshot, homeComboPurchaseReason, catalogBrowsePurchaseReason, catalogStorePurchaseReason, catalogObservedSellerClosed } from '../stores/catalog';
+import { products, categories, loading as catalogLoading, error as catalogError, hasCatalogSnapshot, homeComboPurchaseReason, catalogBrowsePurchaseReason, catalogStorePurchaseReason, catalogObservedSellerClosed, catalogOffline } from '../stores/catalog';
 import { clearCatalogSearch } from '../utils/catalogNavigation';
 import { stageSellerClosedLabel, stageSellerSearchText } from '../utils/stageSellerDiscovery';
 import { matchesCatalogSource } from '../utils/v1SellerDisplay';
@@ -87,9 +87,15 @@ const v1QuickShelves = computed(() => {
   }));
 });
 const quickAddingId = ref<string | null>(null);
+function searchCatalogReadReason(){
+  if(!v1)return '';
+  if(route.name==='cart')return catalogOffline.value?'Mất kết nối mạng':catalogError.value?'Chưa cập nhật được sản phẩm':catalogLoading.value?'Đang cập nhật sản phẩm':'';
+  if(route.name==='catalog'||route.name==='pdp')return catalogBrowsePurchaseReason.value;
+  return reviewedSearch()?(catalogError.value?'Chưa cập nhật được sản phẩm':catalogLoading.value?'Đang cập nhật sản phẩm':''):'';
+}
 function homeSearchPurchaseReason(productId:string) {
-  if(!reviewedSearch() && !(v1&&route.name==='pdp'))return '';
-  const reason=(route.name==='catalog'||route.name==='pdp')?catalogBrowsePurchaseReason.value:catalogError.value?'Chưa cập nhật được sản phẩm':catalogLoading.value?'Đang cập nhật sản phẩm':'';
+  if(!reviewedSearch() && !(v1&&(route.name==='pdp'||route.name==='cart')))return '';
+  const reason=searchCatalogReadReason();
   return reason || (route.name==='catalog'?catalogStorePurchaseReason(products.find(p=>p.id===productId)):'') || homeComboPurchaseReason(products.find(p=>p.id===productId)) || (products.some(p=>p.id===productId && browseConflict(p))?'Thông tin món chưa xác nhận':'');
 }
 async function quickAddFromSearch(productId: string, unitId?:string, delta=1, event?:MouseEvent) {
@@ -272,7 +278,7 @@ const quickResults = computed(() => (query.value.trim() ? suggestions.value.map(
     reason: purchaseReason || closed || plan.reason || (soldOut?'Hết hàng':atLimit?'Đã đạt số lượng tối đa':browseBlocked.value?(reviewedSearch() ? browseBlockedReason.value : 'Kiểm tra trạng thái nhóm') : ''),
   };
 }));
-const homeStockUnconfirmed = computed(()=>(reviewedSearch()||(v1&&route.name==='pdp')) && ((route.name==='catalog'||route.name==='pdp')?!!catalogBrowsePurchaseReason.value:!!catalogError.value||catalogLoading.value));
+const homeStockUnconfirmed = computed(()=>!!searchCatalogReadReason());
 const showSuggestions = computed(() => focused.value);
 async function search(value=query.value){
   const term=value.trim();
@@ -390,7 +396,7 @@ async function navigateSuggestions(event:KeyboardEvent){
                       <span v-if="product.unit" class="v1-search-unit">{{ product.unit }}</span>
                       <span class="v1-search-meta">
                         <b class="v1-search-price">{{ groupTermsUnconfirmed ? "Chưa xác nhận" : formatMoney(product.price) }}</b>
-                        <span v-if="homeStockUnconfirmed || groupTermsUnconfirmed" class="v1-search-badge is-out">{{ catalogError || groupTermsUnconfirmed || ((route.name==='catalog'||route.name==='pdp')&&catalogBrowsePurchaseReason&&!catalogLoading) ? 'Chưa xác nhận' : 'Đang cập nhật' }}</span>
+                        <span v-if="homeStockUnconfirmed || groupTermsUnconfirmed" class="v1-search-badge is-out">{{ catalogError || groupTermsUnconfirmed || ((route.name==='catalog'||route.name==='pdp'||route.name==='cart')&&searchCatalogReadReason()&&!catalogLoading) ? 'Chưa xác nhận' : 'Đang cập nhật' }}</span>
                         <span v-else-if="closed" class="v1-search-badge is-out">{{ closed }}</span>
                         <span v-else-if="soldOut" class="v1-search-badge is-out">Hết hàng</span>
                         <span v-else-if="groupAtLimit" class="v1-search-badge is-out">{{ reason === 'Giỏ nhóm đã đủ' ? reason : 'Kiểm tra giỏ nhóm' }}</span>

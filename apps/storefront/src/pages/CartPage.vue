@@ -6,7 +6,7 @@ import BreadcrumbTrail from "../components/common/BreadcrumbTrail.vue";
 import DopAsyncButton from "../components/common/DopAsyncButton.vue";
 import EmptyState from "../components/common/EmptyState.vue";
 import PurchasePageHeader from "../components/common/PurchasePageHeader.vue";
-import { computed, nextTick, ref, onMounted, onUnmounted, watch } from "vue";
+import { computed, nextTick, ref, onMounted, onUnmounted, watch, provide } from "vue";
 import { RouterLink } from "vue-router";
 import {
   ArrowLeft,
@@ -16,6 +16,7 @@ import {
   UsersRound,
   Ticket,
   LockKeyhole,
+  Store,
   AlertCircle,
   Plus,
   Check,
@@ -29,6 +30,7 @@ import {
   refreshProducts,
   loading as catalogLoading,
   error as catalogError,
+  hasCatalogSnapshot, catalogOffline,
 } from "../stores/catalog";
 import { discovery } from "../stores/discovery";
 import { recommendations } from "../utils/recommendations";
@@ -52,6 +54,7 @@ import { shoppingReturn } from "../stores/shoppingJourney";
 import { activeGroup, groupMenuVisible, setShoppingMode } from "../stores/groupShopping";
 import { formatMoney } from "../utils/formatMoney";
 import { needsCartQuantityReview } from "../utils/cartTotals";
+import { purchasePlan } from "../utils/productPurchase";
 import { useCartTotals } from "../composables/useCartTotals";
 import CheckoutSummary from "../components/common/CheckoutSummary.vue";
 import QuantitySelector from "../components/common/QuantitySelector.vue";
@@ -129,19 +132,12 @@ const rawQty = (id: string) => commerce.cart.find((i) => i.id === id)?.qty ?? 0;
 const quantityNeedsReview = (id: string, stock: number) =>
   needsCartQuantityReview(rawQty(id), stock);
 const stockConflict = computed(() => !v2 && totals.value.sharedStockConflict);
-const selectedBaseUnits = computed(() => {
-  const demand = new Map<string, number>();
-  for (const row of selected.value) {
-    demand.set(row.productId, (demand.get(row.productId) ?? 0) + rawQty(row.id) * row.unitMultiplier);
-  }
-  return demand;
-});
 function quantityLimit(row: (typeof enriched.value)[number]) {
-  const inventory = row.product.inventory;
-  const available = inventory?.availableQuantity ?? inventory?.quantity;
-  if (v2 || !row.checked || available == null) return row.stock;
-  const otherDemand = (selectedBaseUnits.value.get(row.productId) ?? 0) - rawQty(row.id) * row.unitMultiplier;
-  return Math.min(row.stock, Math.max(0, Math.floor((available - otherDemand) / row.unitMultiplier)));
+  if (v2 || row.product.inventory == null) return row.stock;
+  // Cart writes are checked against all units of a physical SKU, not only
+  // the selected checkout subset. Unchecking leaves the draft in the basket.
+  const unit=row.unitId ? row.product.units?.find(unit=>unit.id===row.unitId) : undefined;
+  return Math.min(row.stock,purchasePlan(row.product,commerce.cart,1,unit).limit);
 }
 const selectedUnavailable = computed(() => !v2 && commerce.cart.some(
   row => row.checked !== false && !enriched.value.some(item=>item.id===row.id)));
@@ -167,19 +163,65 @@ const cartSuggestions = computed(() =>
     },
   ),
 );
-const refreshGuestCatalog = () => {
-  if (usesLiveGuestStock() && commerce.cart.length) void refreshProducts();
-};
+// Guest drafts can still be reduced/removed offline. A cached catalogue is
+// not evidence that more stock or checkout are available after reconnect.
+const cartOffline = ref(!v2 && customer.remote && typeof navigator !== "undefined" && !navigator.onLine);
+const offerReadPending = ref(false);
+const cartPositiveReason = computed(() => v2 || !customer.remote ? "" :
+  cartOffline.value ? "Mất kết nối mạng" :
+  usesLiveGuestStock() && (offerReadPending.value || catalogLoading.value) ? "Đang cập nhật giá và tồn kho" :
+  usesLiveGuestStock() && (catalogError.value || !hasCatalogSnapshot.value) ? "Chưa xác nhận được giá và tồn kho" : "");
+if (!v2) {
+  catalogOffline.value=cartOffline.value;
+  // Recommendations are also a purchase surface, not a separate unchecked
+  // route around the cart's network and catalogue checks.
+  provide("catalog-browse-purchase-reason", computed(() => cartOffline.value ? "Mất kết nối mạng" :
+    catalogError.value ? "Chưa xác nhận được giá và tồn kho" :
+    catalogLoading.value || offerReadPending.value ? "Đang cập nhật giá và tồn kho" : ""));
+}
+let refreshRunning=false,refreshScheduled=false,refreshQueued=false,cartUnmounted=false;
+function drainGuestCatalog(){
+  if(cartUnmounted||refreshRunning||refreshScheduled||!refreshQueued||cartOffline.value)return;
+  refreshScheduled=true;
+  queueMicrotask(async()=>{
+    refreshScheduled=false;
+    if(cartUnmounted||refreshRunning||!refreshQueued||cartOffline.value)return;
+    refreshQueued=false;refreshRunning=true;offerReadPending.value=true;
+    try { await refreshProducts(); }
+    finally {
+      refreshRunning=false;offerReadPending.value=false;
+      if(!cartUnmounted)drainGuestCatalog();
+    }
+  });
+}
+function refreshGuestCatalog(event?:Event) {
+  if(!usesLiveGuestStock() || cartUnmounted)return;
+  if(event && document.hidden && event.type!=="online")return;
+  cartOffline.value=!navigator.onLine;catalogOffline.value=cartOffline.value;
+  if(cartOffline.value)return;
+  if(refreshRunning && event?.type!=="online")return;
+  refreshQueued=true;offerReadPending.value=true;drainGuestCatalog();
+}
+function onCartOnline(event:Event){
+  cartOffline.value=false;catalogOffline.value=false;
+  refreshGuestCatalog(event);
+}
+function onCartOffline(){cartOffline.value=true;catalogOffline.value=true;}
 if (usesLiveGuestStock() && commerce.cart.length) refreshGuestCatalog();
 else void loadProducts();
 if (!v2) {
   onMounted(() => {
     window.addEventListener("focus", refreshGuestCatalog);
-    window.addEventListener("online", refreshGuestCatalog);
+    window.addEventListener("online", onCartOnline);
+    window.addEventListener("offline", onCartOffline);
+    document.addEventListener("visibilitychange", refreshGuestCatalog);
   });
   onUnmounted(() => {
+    cartUnmounted=true;refreshQueued=false;
     window.removeEventListener("focus", refreshGuestCatalog);
-    window.removeEventListener("online", refreshGuestCatalog);
+    window.removeEventListener("online", onCartOnline);
+    window.removeEventListener("offline", onCartOffline);
+    document.removeEventListener("visibilitychange", refreshGuestCatalog);
   });
 }
 function itemOldPrice(item: { unitId?: string; product: { oldPrice?: number | null; units?: { id: string; oldPrice?: number | null }[] } }): number | null {
@@ -233,7 +275,8 @@ const unavailable = computed(() =>
 );
 const pending = ref(false);
 const removing = ref<{id:string; bulk:boolean}|null>(null);
-const busy = computed(() => pending.value || customer.busy.value || personalCartStatus.value !== "ready");
+const busy = computed(() => pending.value || customer.busy.value || personalCartStatus.value !== "ready" || (!v2 && customer.connected.value && cartOffline.value));
+const checkoutBlocked = computed(() => reviewRequired.value || !!cartPositiveReason.value);
 const totalLabel = computed(() => personalCartStatus.value === "stale" ? "Tạm tính trước đó"
   : selectedUnavailable.value ? "Tạm tính phần còn hàng"
   : customer.remote ? v2 ? "Tổng tạm tính" : "Tạm tính" : "Tổng cộng");
@@ -249,13 +292,20 @@ const totalAmount = computed(() =>
   customer.remote ? totals.value.subtotal : totals.value.grandTotal,
 );
 async function toggleAll() {
-  if(!v2&&usesLiveGuestStock()){await actions.toggleAllCartChecks();return;}
+  if(!v2){
+    if(busy.value)return;
+    // Apply exactly the displayed rows and the intended check state under the guest lock.
+    pending.value=true;
+    try { await actions.toggleAllCartChecks(enriched.value.map(item=>item.id), !allChecked.value); }
+    finally { pending.value=false; }
+    return;
+  }
   const next = !allChecked.value;
   for (const item of enriched.value)
     if (item.checked !== next) await actions.toggleCartItemCheck(item.id);
 }
 async function changeQty(id: string, old: number, next: number) {
-  if (busy.value || next === old) return;
+  if (busy.value || next === old || (next>old && cartPositiveReason.value)) return;
   const active = document.activeElement;
   const trigger = !v2 && active instanceof HTMLButtonElement ? active : null;
   const controls = trigger?.closest(".cart25-quantity");
@@ -305,6 +355,7 @@ async function removeLines(ids: string[], bulk=false) {
   const count = removed.reduce((sum, line) => sum + line.qty, 0);
   notify(removed.length === 1 ? "Đã xóa " + count + " sản phẩm khỏi giỏ" : "Đã xóa " + removed.length + " dòng (" + count + " sản phẩm) khỏi giỏ", "success", null, async () => {
     if (personalCartSession() !== session || busy.value) return;
+    if(cartPositiveReason.value){notify("Chưa xác nhận được giá và tồn kho. Kiểm tra lại trước khi hoàn tác.","info");return;}
     pending.value = true;
     try {
       let restored = true;
@@ -366,6 +417,12 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id),t
       <CartReadNotice v-if="(v2 || !cartBlank) && personalCartStatus !== 'ready'"
         :phase="personalCartStatus" :has-snapshot="commerce.cart.length > 0"
         :disabled="customer.busy.value" @retry="retryPersonalCart" />
+      <div v-if="!v2 && !cartBlank && cartPositiveReason" id="cart-offer-freshness" class="commerce214-stale cart-offer-freshness" role="status"
+        :data-tone="cartOffline || catalogError ? 'warning' : 'info'">
+        <span>{{ cartOffline ? 'Mất kết nối. Giỏ hàng vẫn được giữ.': offerReadPending || catalogLoading ? 'Đang cập nhật giá và tồn kho…' : 'Chưa xác nhận được giá và tồn kho. Bạn đang xem dữ liệu gần nhất.' }}</span>
+        <button type="button" class="purchase-text-link" :disabled="cartOffline || offerReadPending || catalogLoading"
+          :aria-busy="offerReadPending || catalogLoading || undefined" @click="refreshGuestCatalog()">{{ offerReadPending || catalogLoading ? 'Đang tải…' : 'Thử lại' }}</button>
+      </div>
       <section v-if="v2 && personalCartStatus === 'ready' && !commerce.cart.length" class="purchase-panel v2-cart-empty" aria-labelledby="v2-cart-empty-heading">
         <div class="v2-cart-empty-art" aria-hidden="true"><span>Giỏ trống</span></div>
         <h2 id="v2-cart-empty-heading">Giỏ đang trống</h2>
@@ -438,16 +495,17 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id),t
             </div>
             <template v-for="sellerGroup in sellerCartGroups" :key="sellerGroup.storeId ? 'seller:' + sellerGroup.storeId : 'dop'">
               <component :is="v2 ? 'h2' : 'h3'" v-if="sellerGroup.name" class="market-seller-group" :data-store-id="sellerGroup.storeId ?? ''">
-                {{ sellerGroup.name }}
+                <span v-if="!v2" class="cart-seller-name"><Store :size="18" aria-hidden="true" />{{ sellerGroup.name }}</span>
+                <template v-else>{{ sellerGroup.name }}</template>
                 <small>{{ sellerGroup.lines.length }} mặt hàng · {{ sellerGroup.selfFulfilled ? 'Gian hàng tự giao' : 'DOP Mart giao' }}</small>
               </component>
-            <article v-for="item in sellerGroup.lines" :key="item.id" class="cart25-row">
+            <article v-for="item in sellerGroup.lines" :key="item.id" class="cart25-row" :data-selected="item.checked">
               <div class="cart25-product">
                 <label class="purchase-check cart25-item-check"
                   ><input
                     type="checkbox"
                     :checked="item.checked"
-                    :aria-label="'Chọn ' + item.product.name"
+                    :aria-label="'Chọn ' + item.product.name" :aria-description="!v2 ? item.unitName : undefined"
                     :disabled="busy"
                     @change="actions.toggleCartItemCheck(item.id)"
                 /></label>
@@ -467,7 +525,7 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id),t
                   <span v-if="item.unitName || (!v2 && item.product.unit)" class="cart25-item-unit-badge">{{ item.unitName || item.product.unit }}</span>
                   <small v-if="v2 && !item.checked" class="v2-cart-unselected">Không tính vào đơn</small>
                   <small class="cart25-stock" :class="{ 'cart25-stock--review': !v2 && quantityNeedsReview(item.id, item.stock) }"
-                    v-if="item.product.inventory && (!v2 || quantityNeedsReview(item.id, item.stock))"
+                    v-if="item.product.inventory && (!v2 || quantityNeedsReview(item.id, item.stock)) && !cartPositiveReason"
                     ><template v-if="!v2 && quantityNeedsReview(item.id, item.stock)">Đã chọn {{ rawQty(item.id) }} · </template>Còn {{ item.stock }} {{ item.unitName || 'sản phẩm' }}</small
                   ><span v-if="!v2" class="cart25-mobile-price">
                     <template v-if="quantityNeedsReview(item.id, item.stock)">
@@ -494,6 +552,7 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id),t
                 <QuantitySelector
                   :model-value="rawQty(item.id)"
                   :max="quantityLimit(item)"
+                  :increase-disabled="!v2 && !!cartPositiveReason" :increase-title="!v2 ? cartPositiveReason || undefined : undefined"
                   :disabled="busy"
                   :tabindex="v2 ? undefined : -1"
                   :label="'Số lượng ' + item.product.name"
@@ -516,7 +575,7 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id),t
                   {{ v2 ? "Cập nhật số lượng" : "Giảm còn " + item.stock }}
                 </button>
                 <small v-else-if="!v2 && quantityLimit(item) < item.stock && rawQty(item.id) >= quantityLimit(item)"
-                  class="cart25-shared-stock-note">Dùng chung tồn kho với quy cách đã chọn.</small>
+                  class="cart25-shared-stock-note">Dùng chung tồn kho với quy cách trong giỏ.</small>
               </div>
               <strong class="cart25-line-total">
                 <template v-if="!v2 && quantityNeedsReview(item.id, item.stock)">
@@ -551,14 +610,14 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id),t
             </div>
           </section>
           <section
-            v-if="catalogLoading && unavailable.length"
+            v-if="v2 && catalogLoading && unavailable.length"
             class="purchase-panel"
             role="status"
           >
             Đang kiểm tra thông tin sản phẩm…
           </section>
           <section
-            v-else-if="catalogError && unavailable.length"
+            v-else-if="v2 && catalogError && unavailable.length"
             class="purchase-panel"
             role="alert"
           >
@@ -578,12 +637,11 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id),t
           >
             <div class="purchase-panel-heading">
               <h2>
-                <AlertCircle :size="20" aria-hidden="true" /> Sản phẩm không khả
-                dụng
+                <AlertCircle :size="20" aria-hidden="true" /> {{ !v2 && cartPositiveReason ? 'Sản phẩm chờ xác minh' : 'Sản phẩm không khả dụng' }}
               </h2>
-              <p v-if="!v2">Giữ nguyên số lượng đã chọn. Bỏ chọn hoặc xóa món không khả dụng để thanh toán các món khác.</p>
+              <p v-if="!v2">{{ cartPositiveReason ? 'Giữ nguyên món đã lưu; bạn vẫn có thể bỏ chọn hoặc xóa.' : 'Giữ nguyên số lượng đã chọn. Bỏ chọn hoặc xóa món không khả dụng để thanh toán các món khác.' }}</p>
               <p v-else>Không tính vào đơn hàng hoặc giỏ nhóm. Bạn có thể giữ hoặc xóa các món này.</p>
-              <button v-if="!v2" type="button" class="purchase-text-link" :disabled="busy || catalogLoading" @click="customer.connected.value ? retryPersonalCart() : refreshGuestCatalog()">Kiểm tra lại tồn kho</button>
+              <button v-if="!v2" type="button" class="purchase-text-link" :disabled="busy || cartOffline || offerReadPending || catalogLoading" @click="customer.connected.value ? retryPersonalCart() : refreshGuestCatalog()">Kiểm tra lại tồn kho</button>
             </div>
             <div
               v-for="item in unavailable"
@@ -629,12 +687,12 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id),t
             <span>Tạm tính · {{ selected.length }} dòng đã chọn</span>
             <strong>{{ formatMoney(totals.subtotal) }}</strong>
           </div>
-          <div v-if="savings > 0 && (v2 || !reviewRequired)" class="cart210-savings">
+          <div v-if="savings > 0 && (v2 || !checkoutBlocked)" class="cart210-savings">
             <Ticket :size="18" aria-hidden="true" /><span
               >Tiết kiệm so với giá gốc</span
             ><strong>{{ v2 ? "−" : "" }}{{ formatMoney(savings) }}</strong>
           </div>
-          <div v-if="customer.remote && !v2 && !reviewRequired" class="purchase-estimate">
+          <div v-if="customer.remote && !v2 && !checkoutBlocked" class="purchase-estimate">
             <span>Tạm tính</span
             ><strong>{{ formatMoney(totals.subtotal) }}</strong>
           </div>
@@ -802,7 +860,7 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id),t
               Chọn tất cả
             </button>
           </div>
-          <p v-if="reviewRequired && (v2 || !enriched.length)" class="checkout25-error" role="alert">{{ stockReviewMessage }}</p>
+          <p v-if="reviewRequired && !cartPositiveReason && (v2 || !enriched.length)" class="checkout25-error" role="alert">{{ stockReviewMessage }}</p>
           <div v-if="v2 && customer.remote" class="v2-cart-total">
             <span>Tổng tạm tính</span><strong>{{ formatMoney(totalAmount) }}</strong>
           </div>
@@ -810,19 +868,19 @@ const removeSelected = () => removeLines(selected.value.map((item) => item.id),t
             v-if="enriched.length"
             class="purchase-action-bar purchase-mobile-rail"
           >
-            <p v-if="!v2 && reviewRequired" id="cart-payment-review" class="checkout25-error cart25-payment-review" role="alert">{{ stockReviewMessage }}</p>
+            <p v-if="!v2 && reviewRequired && !cartPositiveReason" id="cart-payment-review" class="checkout25-error cart25-payment-review" role="alert">{{ stockReviewMessage }}</p>
             <div class="purchase-rail-amount">
               <small>{{ totalLabel }}</small
-              ><strong>{{ !v2 && reviewRequired ? "Chờ cập nhật" : formatMoney(totalAmount) }}</strong>
+              ><strong>{{ !v2 && checkoutBlocked ? "Chờ cập nhật" : formatMoney(totalAmount) }}</strong>
             </div>
             <button
               class="purchase-btn purchase-btn-primary"
               type="button"
-              :disabled="!selected.length || busy || reviewRequired"
-              :aria-describedby="!v2 && reviewRequired ? 'cart-payment-review' : undefined"
-              @click="actions.proceedToCheckout()"
+              :disabled="!selected.length || busy || checkoutBlocked"
+              :aria-describedby="!v2 ? [cartPositiveReason ? 'cart-offer-freshness' : '', reviewRequired && !cartPositiveReason ? 'cart-payment-review' : ''].filter(Boolean).join(' ') || undefined : undefined"
+              @click="!checkoutBlocked && actions.proceedToCheckout()"
             >
-              Thanh toán<template v-if="selectedCount && (v2 || !reviewRequired)">{{ v2 ? ` · ${selected.length} dòng` : ` (${selectedCount})` }}</template> <ArrowRight :size="18" aria-hidden="true" />
+              Thanh toán<template v-if="selectedCount && (v2 || !checkoutBlocked)">{{ v2 ? ` · ${selected.length} dòng` : ` (${selectedCount})` }}</template> <ArrowRight :size="18" aria-hidden="true" />
             </button>
           </div>
           <p v-if="!v2" class="purchase-summary-foot">

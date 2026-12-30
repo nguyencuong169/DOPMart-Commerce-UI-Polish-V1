@@ -480,7 +480,14 @@ async function editChecks(work:()=>void){
 }
 function selectOnlyCartItem(id:string){return editChecks(()=>{commerce.cart.forEach(i=>i.checked=i.id===id||i.productId===id);});}
 function toggleCartItemCheck(id:string){return editChecks(()=>{const item=commerce.cart.find(i=>i.id===id);if(item)item.checked=!item.checked;});}
-function toggleAllCartChecks(){return editChecks(()=>{const all=commerce.cart.every(i=>i.checked);commerce.cart.forEach(i=>i.checked=!all);});}
+function toggleAllCartChecks(ids?:readonly string[], checked?:boolean){
+  return editChecks(()=>{
+    const scope=ids?new Set(ids):undefined;
+    const rows=commerce.cart.filter(item=>!scope||scope.has(item.id));
+    const next=checked??!rows.every(item=>item.checked!==false);
+    rows.forEach(item=>item.checked=next);
+  });
+}
 function totals(){return calculateCartTotals(commerce.cart,products,checkoutState.coupon,usesLiveGuestStock());}
 function proceedToCheckout(){
   if(legacyGuestBlocked())return;

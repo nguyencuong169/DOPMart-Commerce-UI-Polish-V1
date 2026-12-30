@@ -1,7 +1,7 @@
 import type { Product } from '../types';
 
-export const normalizeSearch=(value:string)=>value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d');
-export function searchTokens(value:string):string {
+export const normalizeSearch=(value:string|null|undefined)=>(typeof value==='string'?value:'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d');
+export function searchTokens(value:string|null|undefined):string {
   return normalizeSearch(value).replace(/([a-z])([0-9])/g,'$1 $2').replace(/([0-9])([a-z])/g,'$1 $2').replace(/[^a-z0-9]+/g,' ').trim().replace(/\s+/g,' ');
 }
 const categoryAliases:Record<string,string>={
