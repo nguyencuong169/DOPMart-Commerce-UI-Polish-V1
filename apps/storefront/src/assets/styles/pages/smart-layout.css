@@ -256,13 +256,13 @@ html[data-storefront-design="v1"] .group-ready-dialog .grd-inner > :is(.grd-tota
 @media (min-width:768px) {
   html[data-storefront-design="v1"] #deals-view .v1-deals-mobile-kicker {
     display: table;
-    margin: 0 0 6px;
-    padding: 4px 8px;
-    border-radius: 5px;
-    background: var(--home-kicker-paper,var(--accent));
-    color: var(--commerce-action-hover);
-    font: 800 12px/1.2 var(--font-body);
-    letter-spacing: .065em;
+    margin: 0 0 var(--space-1-5);
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-sm);
+    background: var(--badge-promo-bg);
+    color: var(--badge-promo-text);
+    font: var(--font-extrabold) var(--text-kicker)/var(--leading-tight) var(--font-body);
+    letter-spacing: var(--tracking-kicker);
   }
 }
 

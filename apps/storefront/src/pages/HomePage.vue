@@ -33,6 +33,7 @@ import HomeMoodBlock from "../components/home/HomeMoodBlock.vue";
 import HomeCommunity from "../components/home/HomeCommunity.vue";
 import DealsVoucherBar from "../components/home/DealsVoucherBar.vue";
 import GroupOrderBanner from "../components/home/GroupOrderBanner.vue";
+import DopAsyncButton from "../components/common/DopAsyncButton.vue";
 import EmptyState from "../components/common/EmptyState.vue";
 import SectionHeader from "../components/common/SectionHeader.vue";
 import { RouterLink } from "vue-router";
@@ -249,7 +250,18 @@ async function clearHomeViewed() {
     <div v-if="v1Home && connected && !shoppingForGroup && (personalCartStatus==='stale' || personalCartStatus==='error')" class="container" data-home-cart-status>
       <p class="commerce214-stale" role="status">
         Chưa xác nhận được giỏ hàng cá nhân.
-        <button type="button" class="purchase-text-link" :disabled="customerBusy" @click="retryPersonalCart">Thử lại giỏ hàng</button>
+        <DopAsyncButton
+          variant="ghost"
+          icon="refresh"
+          lock-width
+          live
+          class="purchase-text-link"
+          :phase="customerBusy ? 'checking' : 'retry'"
+          :phase-labels="{ checking: 'Đang tải lại…', retry: 'Thử lại giỏ hàng' }"
+          :label="customerBusy ? 'Đang tải lại…' : 'Thử lại giỏ hàng'"
+          :disabled="customerBusy"
+          @click="retryPersonalCart"
+        />
       </p>
     </div>
     <div v-if="v1Home && shoppingForGroup && groupFresh && (homeGroupPurchaseBasket.invalid || homeGroupPurchaseBasket.conflicts)" class="container" data-home-group-purchase-status>
@@ -279,7 +291,18 @@ async function clearHomeViewed() {
     <div v-else-if="error" class="container commerce214-home-state">
       <p class="commerce214-stale" role="status">
         Chưa cập nhật được sản phẩm. Bạn đang xem danh sách đã tải trước đó.
-        <button type="button" class="btn-ghost purchase-text-link" @click="retryHome">Thử lại</button>
+        <DopAsyncButton
+          variant="ghost"
+          icon="refresh"
+          lock-width
+          live
+          class="btn-ghost purchase-text-link"
+          :phase="retrying ? 'checking' : 'retry'"
+          :phase-labels="{ checking: 'Đang tải lại…', retry: 'Thử lại' }"
+          :label="retrying ? 'Đang tải lại…' : 'Thử lại'"
+          :disabled="Boolean(retrying) || loading"
+          @click="retryHome"
+        />
       </p>
     </div>
     <div v-else-if="showEmptyCatalog" class="container commerce214-home-state">
@@ -382,7 +405,19 @@ async function clearHomeViewed() {
     </section>
     <p class="commerce27-sr-only" role="status">{{ historyNotice }}</p>
     <p v-if="comboReviewReason && comboShelf?.items.length" class="container commerce214-stale" role="status">
-      {{comboReviewReason}}. <button type="button" class="purchase-text-link" @click="retryComboSnapshot">Thử lại</button>
+      {{ comboReviewReason }}.
+      <DopAsyncButton
+        variant="ghost"
+        icon="refresh"
+        lock-width
+        live
+        class="purchase-text-link"
+        :phase="combosLoading ? 'checking' : 'retry'"
+        :phase-labels="{ checking: 'Đang tải lại…', retry: 'Thử lại' }"
+        :label="combosLoading ? 'Đang tải lại…' : 'Thử lại'"
+        :disabled="combosLoading"
+        @click="retryComboSnapshot"
+      />
     </p>
     <div v-if="recent.length" class="container commerce28-home-recent" data-reveal>
       <DiscoveryShelf
@@ -463,6 +498,7 @@ async function clearHomeViewed() {
   width: var(--btn-height-sm);
   height: var(--btn-height-sm);
 }
+
 .home-retry-progress {
   display: flex;
   align-items: center;

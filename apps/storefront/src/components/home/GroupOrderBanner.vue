@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import DopAsyncButton from "../common/DopAsyncButton.vue";
-import DopFormField from "../common/DopFormField.vue";
+import DopTextField from "../common/DopTextField.vue";
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
 import { ArrowRight, UsersRound, LoaderCircle } from '@lucide/vue';
@@ -29,7 +29,7 @@ let alive = true;
 onBeforeUnmount(() => { alive = false; });
 const groupName = ref("");
 const nameError = ref("");
-const nameInput = ref<HTMLInputElement>();
+const nameInput = ref<{ focus: (options?: FocusOptions) => void } | HTMLInputElement>();
 const duration = ref(30);
 const durationOptions = [
   { value: 15, label: 'Mở 15 phút' },
@@ -78,7 +78,7 @@ watch(customer.checkoutOwner, refreshPending, { immediate: true });
 const showInviteInput = ref(false);
 const inviteCode = ref('');
 const inviteError = ref('');
-const inviteInputRef = ref<HTMLInputElement | null>(null);
+const inviteInputRef = ref<{ focus: (options?: FocusOptions) => void; scrollIntoView: (options?: boolean | ScrollIntoViewOptions) => void } | HTMLInputElement | null>(null);
 
 async function toggleInviteInput() {
   if (busy.value && isV1) return;
@@ -190,11 +190,25 @@ if (isV1) {
           </p>
 
           <div class="group-banner-actions">
-            <DopFormField v-if="isV1" class="group-banner-name" id="home-group-name" label="Tên nhóm / dự án"
-              :error="nameError" error-id="home-group-name-error" :state="busy?'pending':pendingCreate?'disabled':'idle'" v-slot="{attrs}">
-              <input v-bind="attrs" ref="nameInput" v-model="groupName" class="group-invite-input" type="text" required :maxlength="GROUP_NAME_MAX_LENGTH" placeholder="Ví dụ: Team Marketing" :disabled="busy || pendingCreate"
-                @input="nameError && (nameError = groupNameIssue(groupName))" @keydown.enter.prevent="handleCreateGroup" />
-            </DopFormField>
+            <DopTextField
+              v-if="isV1"
+              ref="nameInput"
+              v-model="groupName"
+              id="home-group-name"
+              class="group-banner-name"
+              input-class="group-invite-input"
+              label="Tên nhóm / dự án"
+              required
+              :maxlength="GROUP_NAME_MAX_LENGTH"
+              placeholder="Ví dụ: Team Marketing"
+              :error="nameError"
+              error-id="home-group-name-error"
+              :disabled="busy || pendingCreate"
+              :state="busy ? 'pending' : pendingCreate ? 'disabled' : 'idle'"
+              @change="nameError && (nameError = groupNameIssue(groupName))"
+              @blur="groupName.trim() && (nameError = groupNameIssue(groupName))"
+              @enter.prevent="handleCreateGroup"
+            />
             <div v-else class="group-banner-name">
               <label for="home-group-name">Tên nhóm / dự án</label>
               <input id="home-group-name" ref="nameInput" v-model="groupName" class="group-invite-input" type="text" required :maxlength="GROUP_NAME_MAX_LENGTH" placeholder="Ví dụ: Team Marketing" :disabled="busy || pendingCreate"
@@ -214,9 +228,18 @@ if (isV1) {
               />
             </div>
 
-            <DopAsyncButton v-if="isV1" class="btn-primary home-banner-button home-banner-button--primary group-banner-cta"
-              :label="busy?(pendingCreate?'Đang kiểm tra…':'Đang tạo phòng…'):pendingCreate?'Kiểm tra nhóm':'Tạo nhóm'" :phase="busy?(pendingCreate?'checking':'pending'):pendingCreate?'recovery':'idle'"
-              :disabled="busy" @click="handleCreateGroup"/>
+            <DopAsyncButton
+              v-if="isV1"
+              class="btn-primary home-banner-button home-banner-button--primary group-banner-cta"
+              variant="primary"
+              lock-width
+              live
+              :phase-labels="{ idle: 'Tạo nhóm', pending: 'Đang tạo…', checking: 'Kiểm tra…', recovery: 'Kiểm tra' }"
+              :label="busy ? (pendingCreate ? 'Kiểm tra…' : 'Đang tạo…') : pendingCreate ? 'Kiểm tra' : 'Tạo nhóm'"
+              :phase="busy ? (pendingCreate ? 'checking' : 'pending') : pendingCreate ? 'recovery' : 'idle'"
+              :disabled="busy"
+              @click="handleCreateGroup"
+            />
             <button v-else
               type="button"
               class="home-banner-button home-banner-button--primary group-banner-cta"
@@ -248,10 +271,22 @@ if (isV1) {
             novalidate
             @submit.prevent="handleJoinByCode"
           >
-            <DopFormField v-if="isV1" class="group-invite-field" id="home-group-invite-code" label="Mã mời hoặc link nhóm" label-class="sr-only"
-              :error="inviteError" error-id="home-group-invite-error" v-slot="{attrs}">
-              <input v-bind="attrs" ref="inviteInputRef" v-model="inviteCode" type="text" class="group-invite-input" placeholder="Nhập mã mời nhóm" autocomplete="off" :disabled="busy" @input="inviteError = ''" />
-            </DopFormField>
+            <DopTextField
+              v-if="isV1"
+              ref="inviteInputRef"
+              v-model="inviteCode"
+              id="home-group-invite-code"
+              class="group-invite-field"
+              input-class="group-invite-input"
+              label="Mã mời hoặc link nhóm"
+              label-class="sr-only"
+              placeholder="Nhập mã mời nhóm"
+              autocomplete="off"
+              :error="inviteError"
+              error-id="home-group-invite-error"
+              :disabled="busy"
+              @change="inviteError = ''"
+            />
             <template v-else>
             <label class="sr-only" for="home-group-invite-code">Mã mời hoặc link nhóm</label>
             <input
@@ -267,7 +302,17 @@ if (isV1) {
               @input="inviteError = ''"
             />
             </template>
-            <button type="submit" class="home-banner-button group-invite-submit" :class="{ 'btn-secondary': isV1 }" :disabled="isV1 && busy">
+            <DopAsyncButton
+              v-if="isV1"
+              type="submit"
+              variant="outline"
+              icon="none"
+              lock-width
+              class="btn-secondary home-banner-button group-invite-submit"
+              label="Vào nhóm"
+              :disabled="busy"
+            />
+            <button v-else type="submit" class="home-banner-button group-invite-submit">
               Vào nhóm
             </button>
             <p v-if="!isV1 && inviteError" id="home-group-invite-error" class="group-invite-error" role="alert">
@@ -354,7 +399,24 @@ if (isV1) {
 .group-banner-name .group-invite-input { width:100%; max-width:calc(var(--container-sm) * 0.62); }
 .group-banner-name :deep(.dop-field-label) { color:inherit; font:inherit; }
 .group-invite-field { flex:1 1 auto; }
-:is(.group-banner-name,.group-invite-field) :deep(.dop-field-error) { color:var(--badge-promo-bg); }
+.group-banner-actions :deep(.btn-primary.group-banner-cta.dop-action-primary) {
+  background: var(--commerce-promo-gold);
+  border-color: transparent;
+  color: var(--text-primary);
+}
+.group-banner-actions :deep(.btn-primary.group-banner-cta.dop-action-primary:hover:not(:disabled)) {
+  background: var(--badge-promo-bg);
+  color: var(--text-primary);
+}
+:is(.group-banner-name,.group-invite-field) :deep(.dop-field-error) {
+  display: inline-block;
+  margin-top: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--status-danger-bg);
+  border: 1px solid var(--status-danger-border);
+  color: var(--status-danger-text);
+}
 .group-invite-form:has(.group-invite-field) { align-items:start; }
 
 .group-invite-error {

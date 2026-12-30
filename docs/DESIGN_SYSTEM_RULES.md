@@ -180,3 +180,10 @@ Toàn bộ V1 đang tồn tại song song **6 họ button khác nhau**:
 - `--selection-bg`, `--selection-border`, `--selection-text` lấy từ các token đã có. Tab/filter/voucher/tender/account active phải khác CTA thanh toán. Tiến trình hoàn tất dùng success; lỗi inline dùng danger. Giữ hành trình đã duyệt Lưu mã → thành công xanh → Sử dụng vàng (accent sẵn có, qua `--cta-next-*`). Không ghi đè màu busy/success/next/retry của DopAsyncButton.
 - Typography: H1 chức năng 28/24/20 (desktop/mobile/<360), heading section 24/20/18, heading panel 20/18, body chính 16; body dày 14, label 13, lỗi inline 14, caption 12. Các alias commerce lấy trực tiếp từ thang thiết kế. H1 sr-only của giỏ hàng/checkout vẫn được giữ để không làm lặp tiêu đề step bar. Campaign, artwork và tên sản phẩm được duyệt không bị ép font/ratio.
 - Gap dùng thang 4px và các nửa bước đã có khi cần. Mọi thay đổi phải kiểm tra CSS cascade ở runtime và các trạng thái thiết bị; giá trị cố định có mục đích (icon, ảnh, hit target, optical gap) không tự động là lỗi. Các quy tắc áp dụng V1, không thay đổi nguồn màu V2/V3/V43/Admin.
+
+---
+
+## Page Structure & Form Rules
+- **Single Main Card Layout:** All page content (page header, main content, and right-side summary/info column) MUST live inside ONE unified Main Card (`--bg-surface`, `--radius-lg`). Separate internal columns/sections with `1px solid var(--border-subtle)` dividers instead of floating disconnected cards.
+- **Breadcrumbs Placement:** On Desktop, render Breadcrumbs OUTSIDE and directly above the Main Card (right below the Sticky Header), aligned to the Main Card container width.
+- **Form UI Kit & Validation:** Raw HTML `<input>/<select>/<textarea>` are forbidden. Always use the project's UI Component Kit with explicit JS/TS validation rules and inline error messages.

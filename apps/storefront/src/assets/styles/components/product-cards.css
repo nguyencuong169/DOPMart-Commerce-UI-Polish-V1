@@ -2822,13 +2822,7 @@ html[data-storefront-design="v1"] .commerce-product-card .price-col .price-now {
 @media (max-width:767px) {
   .commerce-product-card .commerce-card-copy .commerce-units-tag.card-unit-trigger { justify-content:flex-start; align-items:flex-start; min-block-size:var(--btn-height-md); }
 }
-@media (max-width:767px) {
-  .commerce-product-card.smart-cart-morph .product-bottom > :is(.card-qty-stepper,.card-unit-summary) { animation:v1-cart-expand var(--motion-base) var(--ease-out) both; }
-  .commerce-product-card.smart-cart-morph .product-bottom > .cart-add-btn { animation:v1-cart-contract var(--motion-base) var(--ease-out) both; }
-}
-@keyframes v1-cart-expand { from { transform:scaleX(.48);opacity:.7; } to { transform:scaleX(1);opacity:1; } }
-@keyframes v1-cart-contract { from { transform:scaleX(1.3);opacity:.7; } to { transform:scaleX(1);opacity:1; } }
-@media (prefers-reduced-motion:reduce) { .commerce-product-card.smart-cart-morph .product-bottom > :is(.card-qty-stepper,.cart-add-btn,.card-unit-summary) { animation:none; } }
+/* SmartCartButton now owns single-capsule pill morphing without scaleX distortion. */
 
 .commerce-product-card .cart-add-btn:has(.card-action-state) {
   inline-size:fit-content;
@@ -2919,5 +2913,240 @@ html[data-storefront-design="v1"] .commerce-product-card .price-col .price-now {
   }
   .commerce-product-card:has(.commerce-card-copy > .product-title:focus-visible) {
     outline: 2px solid var(--commerce-focus); outline-offset: -2px;
+  }
+}
+
+/* SmartCartButton — Preset A right-anchored pill morph & lockWidth slot (100% design tokens) */
+.storefront-layout {
+  --v1-cart-slot-width: calc(var(--v1-quantity-hit) * 2 + var(--v1-quantity-count));
+  --smart-cart-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+.smart-cart-control {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+  min-height: var(--btn-height-md);
+}
+.smart-cart-control--inline {
+  justify-content: stretch;
+}
+.smart-cart-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  box-sizing: border-box;
+  width: var(--btn-height-md);
+  height: var(--btn-height-md);
+  padding: 0;
+  border: 1.5px solid transparent;
+  border-radius: var(--radius-pill);
+  background: var(--cta-primary-bg);
+  color: var(--cta-primary-text);
+  overflow: hidden;
+  transition:
+    width 260ms var(--smart-cart-ease),
+    background-color 260ms var(--smart-cart-ease),
+    border-color 260ms var(--smart-cart-ease),
+    box-shadow 260ms var(--smart-cart-ease);
+}
+.smart-cart-pill--caption {
+  width: auto;
+  min-width: var(--btn-height-md);
+}
+.smart-cart-pill--expanded {
+  width: var(--v1-cart-slot-width);
+  background: var(--bg-surface);
+  border-color: var(--border-default);
+  color: var(--text-primary);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--text-primary) 6%, transparent);
+}
+.smart-cart-pill--confirmed {
+  background: var(--status-success-bg);
+  border-color: var(--status-success-border);
+  color: var(--status-success-text);
+}
+.smart-cart-pill--unavailable {
+  background: var(--cta-disabled-bg);
+  color: var(--cta-disabled-text);
+}
+.smart-cart-pill-left {
+  position: absolute;
+  inset: 0 var(--v1-quantity-hit) 0 0;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  opacity: 0;
+  transform: translateX(8px);
+  pointer-events: none;
+  transition:
+    opacity 120ms var(--smart-cart-ease),
+    transform 260ms var(--smart-cart-ease);
+}
+.smart-cart-pill--expanded .smart-cart-pill-left {
+  opacity: 1;
+  transform: translateX(0);
+  pointer-events: auto;
+  transition:
+    opacity 160ms var(--smart-cart-ease) 50ms,
+    transform 260ms var(--smart-cart-ease) 20ms;
+}
+.smart-cart-pill-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  flex: none;
+  transition:
+    width 260ms var(--smart-cart-ease),
+    background-color 160ms var(--smart-cart-ease),
+    color 200ms var(--smart-cart-ease),
+    transform 120ms var(--smart-cart-ease);
+}
+.smart-cart-pill-btn:active:not(:disabled) {
+  transform: scale(0.94);
+}
+.smart-cart-pill-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.smart-cart-pill-btn:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: -2px;
+}
+.smart-cart-pill-dec {
+  width: var(--v1-quantity-hit);
+  color: var(--text-secondary);
+}
+.smart-cart-pill-dec:hover:not(:disabled) {
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+}
+.smart-cart-pill-qty {
+  flex: 1 1 auto;
+  min-width: var(--v1-quantity-count);
+  text-align: center;
+  font-size: var(--text-sm);
+  font-weight: var(--font-bold);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: var(--text-primary);
+  user-select: none;
+}
+.smart-cart-pill-qty[data-optimistic="true"] {
+  opacity: 0.72;
+}
+.smart-cart-pill-action {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  min-width: calc(var(--btn-height-md) - 3px);
+  color: inherit;
+}
+.smart-cart-pill--caption .smart-cart-pill-action {
+  padding-inline: var(--space-3);
+}
+.smart-cart-pill:not(.smart-cart-pill--expanded):not(.smart-cart-pill--unavailable):not(.smart-cart-pill--confirmed):hover {
+  background: var(--cta-primary-hover);
+}
+.smart-cart-pill--expanded .smart-cart-pill-action {
+  width: var(--v1-quantity-hit);
+  min-width: var(--v1-quantity-hit);
+  color: var(--cta-primary-bg);
+}
+.smart-cart-pill--expanded .smart-cart-pill-action:hover:not(:disabled) {
+  background: var(--bg-subtle);
+  color: var(--cta-primary-hover);
+}
+.smart-cart-spinner {
+  animation: dop-action-spin 800ms linear infinite;
+}
+.smart-cart-unit-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--space-4);
+  height: var(--space-4);
+  padding-inline: var(--space-1);
+  border-radius: var(--radius-pill);
+  background: var(--bg-surface);
+  color: var(--cta-primary-bg);
+  font-size: var(--text-kicker);
+  font-weight: var(--font-bold);
+  line-height: 1;
+}
+.voucher-action-wrap {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.voucher-action-error {
+  margin: 0;
+  font-size: var(--text-xs);
+  line-height: var(--leading-snug);
+  color: var(--status-danger-text);
+}
+.commerce-product-card .product-bottom:has(> .smart-cart-control) :is(.price-now, .price-was) {
+  white-space: nowrap;
+}
+@container commerce-card (max-width: 175px) {
+  .commerce-product-card .product-bottom:has(> .smart-cart-control) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--btn-height-md);
+    align-items: center;
+    gap: var(--space-1);
+  }
+  .commerce-product-card .product-bottom:has(> .smart-cart-control) > .smart-cart-control {
+    justify-self: end;
+  }
+  .commerce-product-card .product-bottom:has(> .smart-cart-control .smart-cart-pill--expanded) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto var(--btn-height-md);
+    align-items: start;
+    row-gap: var(--space-2);
+  }
+  .commerce-product-card .product-bottom:has(> .smart-cart-control .smart-cart-pill--expanded) > .price-col {
+    grid-column: 1;
+    grid-row: 1;
+    min-block-size: 0;
+  }
+  .commerce-product-card .product-bottom:has(> .smart-cart-control .smart-cart-pill--expanded) > .smart-cart-control {
+    grid-column: 1;
+    grid-row: 2;
+    justify-self: stretch;
+    width: 100%;
+  }
+  .commerce-product-card .product-bottom:has(> .smart-cart-control .smart-cart-pill--expanded) .smart-cart-pill--expanded {
+    width: 100%;
+  }
+}
+@media (min-width: 768px) {
+  @container commerce-card (min-width: 191px) {
+    .commerce-product-card .product-bottom:has(> .smart-cart-control) {
+      grid-template-columns: minmax(0, 1fr) var(--v1-cart-slot-width);
+    }
+    .commerce-product-card .product-bottom > .smart-cart-control {
+      justify-self: end;
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .smart-cart-pill,
+  .smart-cart-pill-left,
+  .smart-cart-pill-btn,
+  .smart-cart-spinner {
+    animation: none !important;
+    transition: none !important;
   }
 }

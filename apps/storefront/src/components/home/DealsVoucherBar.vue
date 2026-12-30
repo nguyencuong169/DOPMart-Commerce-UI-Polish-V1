@@ -2,6 +2,7 @@
 import { computed, onMounted, onBeforeUnmount, ref } from 'vue';
 import { ArrowRight, TicketPercent } from '@lucide/vue';
 import { RouterLink } from 'vue-router';
+import DopAsyncButton from '../common/DopAsyncButton.vue';
 import { request } from '../../services/customer';
 import { formatMoney } from '../../utils/formatMoney';
 import { pickHeadlineOffer, validPromotionSnapshot, currentlyAdvertisablePromotions, type Promotion, type TimedPromotion } from '../../utils/promoSpotlight';
@@ -115,7 +116,19 @@ onBeforeUnmount(()=>{
             ? `Giảm ${offer.value}% cho món lẻ nguyên giá từ ${formatMoney(offer.minimum)}. Mỗi đơn 1 mã, không giảm trên combo hoặc món đã giảm.`
             : refreshingAdvertised ? 'Đang xác minh mã ưu đãi tại DOP Mart.' : 'Xem các mã giảm giá đang có tại DOP Mart.' }}
         </p>
-        <button v-if="v1 && status==='error'" type="button" class="home-banner-button" :disabled="busy" @click="refreshOffers">Thử lại</button>
+        <DopAsyncButton
+          v-if="v1 && status === 'error'"
+          variant="outline"
+          icon="refresh"
+          lock-width
+          live
+          class="btn-secondary home-banner-button"
+          :phase="busy ? 'checking' : 'retry'"
+          :phase-labels="{ checking: 'Đang tải lại…', retry: 'Thử lại' }"
+          :label="busy ? 'Đang tải lại…' : 'Thử lại'"
+          :disabled="busy"
+          @click="refreshOffers"
+        />
       </div>
       <RouterLink class="btn-primary home-banner-button home-banner-button--primary deals-voucher-action" to="/deals#deals-vouchers">
         {{ compact ? 'Kho mã ưu đãi' : 'Xem mã giảm giá' }} <ArrowRight :size="16" aria-hidden="true" />

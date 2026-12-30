@@ -1666,7 +1666,7 @@ html[data-storefront-design="v1"] .customer26-voucher-panel .customer216-voucher
   min-height:0; padding:0 0 var(--space-3); margin:0 0 var(--space-4); border-bottom:1px solid var(--border-subtle);
 }
 #deals-view.v1-deals-refresh .v1-deals-mobile-kicker {
-  display:block; margin:0 0 var(--space-1); color:var(--cta-primary-hover);
+  display:block; margin:0 0 var(--space-1); color:var(--badge-promo-text);
   font:var(--font-bold) var(--text-kicker)/var(--leading-tight) var(--font-body); text-transform:uppercase; letter-spacing:var(--tracking-kicker);
 }
 #deals-view.v1-deals-refresh .v1-deals-list-head .section-heading,

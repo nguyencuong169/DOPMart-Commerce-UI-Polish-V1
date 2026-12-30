@@ -483,6 +483,8 @@
   box-shadow:inset 0 0 0 2px var(--commerce-paper);
 }
 .storefront-layout :is(.purchase-quantity,.card-qty-stepper) button:disabled { opacity:.45; cursor:not-allowed; }
+.storefront-layout :is(.purchase-quantity,.card-qty-stepper)[data-pending-side] button:disabled { opacity:1; cursor:progress; }
+.storefront-layout :is(.purchase-quantity,.card-qty-stepper) .dop-qty-spinner { animation:dop-action-spin 800ms linear infinite; }
 .storefront-layout :is(.purchase-quantity,.card-qty-stepper) button:focus-visible { outline-offset:-3px; }
 .storefront-layout :is(.purchase-quantity,.card-qty-stepper) output {
   display:grid;
@@ -491,7 +493,17 @@
   padding-inline:2px;
   font-size:var(--text-label);
   font-weight:750;
+  font-variant-numeric:tabular-nums;
   color:var(--commerce-ink);
+  transition:opacity var(--motion-base) var(--ease-out);
+}
+.storefront-layout :is(.purchase-quantity,.card-qty-stepper) output[data-optimistic="true"] { opacity:.72; }
+@media (prefers-reduced-motion: reduce) {
+  .storefront-layout :is(.purchase-quantity,.card-qty-stepper) .dop-qty-spinner,
+  .storefront-layout :is(.purchase-quantity,.card-qty-stepper) output {
+    animation:none !important;
+    transition:none !important;
+  }
 }
 
 .commerce-product-card .cart-add-btn:not(:has(.card-action-state)) {

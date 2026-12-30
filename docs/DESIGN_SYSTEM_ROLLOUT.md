@@ -1,0 +1,55 @@
+# DOP Mart Storefront V1 — Design System & Smart Components Rollout Tracker
+
+> **Tài liệu điều phối cuốn chiếu:** Theo dõi tiến độ áp dụng **Design Tokens v2.0** (`apps/storefront/src/assets/styles/design-tokens.css`), **Luật Phân Cấp CTA & Page Structure & Form Rules** (`docs/DESIGN_SYSTEM_RULES.md`), và bộ **Smart Multi-state Components** (`docs/SMART_COMPONENTS_BLUEPRINT.md`) trên toàn bộ `17` màn hình (`apps/storefront/src/pages/`).
+
+---
+
+## 1. Trạng thái Nền tảng (Giai đoạn 1 — Foundation)
+
+| Hạng mục nền tảng | Đường dẫn | Trạng thái | Ghi chú |
+|---|---|---|---|
+| Semantic Design Tokens v2.0 | `apps/storefront/src/assets/styles/design-tokens.css` | `DONE` | Bảng màu "Warm Oat Pantry & Spiced Paprika", WCAG AA `>= 4.5:1`, đã import tại `main.css` |
+| Design System & Structure Rules | `docs/DESIGN_SYSTEM_RULES.md` | `DONE` | Migration Map 1-1, Max 1 `btn-primary`, Single Main Card Layout, Breadcrumbs Placement, Form UI Kit & Validation |
+| Async State Machine Core | `apps/storefront/src/composables/useAsyncAction.ts` | `DONE` | Synchronous latch chống double-click, `contextKey` guard, `success -> redirecting`, phân loại `recovery` / `retry` |
+| Cart Optimistic Preview Core | `apps/storefront/src/composables/useCartActionScope.ts` | `DONE` | Preview `optimisticQty` & `pendingSide` theo `lineKey` không ghi đè sớm `commerce.cart`, tự rollback khi lỗi |
+| Base Smart Async Button | `apps/storefront/src/components/common/DopAsyncButton.vue` | `DONE` | CSS Grid Label Stack (`lockWidth` cả Desktop & Mobile), external `aria-live`, không remount `:key` |
+| Base Smart Stepper | `apps/storefront/src/components/common/QuantitySelector.vue` | `DONE` | `pendingSide` spinner đúng phía vừa bấm, `displayValue`, `tabular-nums`, giữ focus bàn phím |
+| Cart Read Recovery Notice | `apps/storefront/src/components/common/CartReadNotice.vue` | `DONE` | Nâng cấp sang `DopAsyncButton` khóa `lockWidth` (`Tải lại giỏ hàng` ↔ `Đang tải lại…`) |
+
+---
+
+## 2. Danh sách Cuốn chiếu Toàn bộ View / Page (`apps/storefront/src/pages/`)
+
+> Quy ước trạng thái: `PENDING` → `IN_PROGRESS` → `VERIFIED` (chỉ chuyển sang `VERIFIED` sau khi đạt đủ 4 tiêu chí: `0` raw color / off-scale token, chuẩn **Single Main Card + Breadcrumbs + Form UI Kit**, tối đa `1 btn-primary` mỗi vùng quyết định, PASS `vue-tsc` + Vitest + Browser QA Desktop `1440px` & Mobile `390px`).
+
+| # | View / Page File | Route chính | Nhóm cuốn chiếu | Hạng mục trọng tâm (Design System + Smart Components) | Trạng thái |
+|---:|---|---|---|---|---|
+| 1 | `apps/storefront/src/pages/HomePage.vue` | `/` | Đợt A — Khám phá & Kệ hàng | Token v2.0, `ProductCard` + `SmartCartButton` (`--v1-cart-slot-width`), `SmartComboCard`, phân cấp CTA `GroupOrderBanner` | `VERIFIED` |
+| 2 | `apps/storefront/src/pages/CatalogPage.vue` | `/products`, `/combos` | Đợt A — Khám phá & Kệ hàng | Single Main Card, Breadcrumbs ngoài card trên Desktop, Form UI Kit cho bộ lọc, `SmartCartButton` & `SmartComboCard` | `PENDING` |
+| 3 | `apps/storefront/src/pages/ProductDetailPage.vue` | `/product?id=...` | Đợt A — Khám phá & Kệ hàng | Single Main Card (ảnh + thông tin chia bằng `1px solid var(--border-subtle)`), Breadcrumbs ngoài card, `SmartCartButton` rail & `useCartActionScope` | `PENDING` |
+| 4 | `apps/storefront/src/pages/DealsPage.vue` | `/deals` | Đợt A — Khám phá & Kệ hàng | Single Main Card / Section tokens, `VoucherCard` + `VoucherActionButton` (`Lưu mã → Đang lưu… → Đã lưu → Sử dụng`, `lockWidth`) | `PENDING` |
+| 5 | `apps/storefront/src/pages/CartPage.vue` | `/cart` | Đợt B — Giỏ hàng & Thanh toán | Single Main Card (cột món + cột tổng kết ngăn bằng `1px solid var(--border-subtle)`), Breadcrumbs ngoài card, `SmartCartItemCard`, `VoucherProgressMeter`, 1 `btn-primary` | `PENDING` |
+| 6 | `apps/storefront/src/pages/CheckoutEntryPage.vue` | `/checkout` *(entry)* | Đợt B — Giỏ hàng & Thanh toán | Điều phối luồng khách / thành viên đồng bộ token nền `--bg-canvas` / `--bg-surface` & Breadcrumbs ngoài Main Card | `PENDING` |
+| 7 | `apps/storefront/src/pages/CheckoutPage.vue` | `/checkout` | Đợt B — Giỏ hàng & Thanh toán | Single Main Card, Breadcrumbs ngoài card, 100% Form UI Kit + JS/TS inline validation (cấm `<input>/<select>/<textarea>` thô), `PartnerVoucherChooser` `lockWidth`, 1 `btn-primary` | `PENDING` |
+| 8 | `apps/storefront/src/pages/GroupOrdersPage.vue` | `/group-orders` | Đợt C — Đặt hàng nhóm | Single Main Card, Breadcrumbs ngoài card, Form UI Kit + validation cho tạo nhóm / nhập mã mời, 1 `btn-primary` | `PENDING` |
+| 9 | `apps/storefront/src/pages/GroupOrderPage.vue` | `/group-order/:code` | Đợt C — Đặt hàng nhóm | Single Main Card phòng nhóm, Breadcrumbs ngoài card, `SmartCartItemCard` (`variant="group"`), Form UI Kit, phân cấp CTA theo vai trò thành viên / trưởng nhóm | `PENDING` |
+| 10 | `apps/storefront/src/pages/LoginPage.vue` | `/login`, `/register` | Đợt D — Tài khoản & Đơn hàng | Single Main Card (`--container-sm`), Form UI Kit (`DopFormField`) + inline validation, `AuthSubmitButton` (`Đăng nhập → Đang xác thực… → Thành công → Đang chuyển…`) | `PENDING` |
+| 11 | `apps/storefront/src/pages/AccountPage.vue` | `/account` | Đợt D — Tài khoản & Đơn hàng | Single Main Card (sidebar + nội dung ngăn bằng `1px solid var(--border-subtle)`), Breadcrumbs ngoài card, Form UI Kit cho hồ sơ/địa chỉ, ví voucher `lockWidth` | `PENDING` |
+| 12 | `apps/storefront/src/pages/OrdersPage.vue` | `/orders` | Đợt D — Tài khoản & Đơn hàng | Single Main Card, Breadcrumbs ngoài card, phân cấp 1 `btn-primary` trong dialog Mua lại, CTA dẫn đường khi bộ lọc rỗng | `PENDING` |
+| 13 | `apps/storefront/src/pages/PrepaidCardsPage.vue` | `/prepaid` | Đợt E — Hệ sinh thái & Cộng đồng | Single Main Card, Breadcrumbs ngoài card, Form UI Kit + validation cho mua/tặng/nhận thẻ DOP Gift, giữ nguyên token màu thẻ quà tặng V1 đã duyệt | `PENDING` |
+| 14 | `apps/storefront/src/pages/PartnerMarketPage.vue` | `/partner-stores`, `/community` | Đợt E — Hệ sinh thái & Cộng đồng | Single Main Card, Breadcrumbs ngoài card, Form UI Kit tìm kiếm/lọc quầy, `PartnerMarket` tích hợp `SmartCartButton` (`marketPick`) | `PENDING` |
+| 15 | `apps/storefront/src/pages/SellerConsolePage.vue` | `/my-store` | Đợt E — Hệ sinh thái & Cộng đồng | Single Main Card, Breadcrumbs ngoài card, Form UI Kit + validation cho hồ sơ quầy / sản phẩm / voucher / tồn kho, tuân thủ Seller CSS isolation | `PENDING` |
+| 16 | `apps/storefront/src/pages/ClassifiedsPage.vue` | `/rao-vat` | Đợt E — Hệ sinh thái & Cộng đồng | Single Main Card, Breadcrumbs ngoài card, Form UI Kit + validation cho đăng tin / bình luận / tìm kiếm, tối đa 1 `btn-primary` | `PENDING` |
+| 17 | `apps/storefront/src/pages/NotFoundPage.vue` | `/:pathMatch(.*)*` | Đợt E — Hệ sinh thái & Cộng đồng | Single Main Card (`--container-sm`), 1 `btn-primary` dẫn khách quay lại kệ hàng chính + Secondary/Link hỗ trợ | `PENDING` |
+
+---
+
+## 3. Checklist Gate Bắt buộc cho Mỗi Màn hình trước khi Đánh dấu `VERIFIED`
+
+1. **Tokens & Color Guard:** `0` raw `#hex` / `rgb()` / `hsl()`, `0` `font-size` hay `max-width` tự phát; dùng đúng biến từ `apps/storefront/src/assets/styles/design-tokens.css`.
+2. **Page Structure & Form Rules:**
+   - **Single Main Card (`--bg-surface`, `--radius-lg`)** chia cột/khối con bằng `1px solid var(--border-subtle)`.
+   - **Breadcrumbs** đặt bên ngoài, ngay phía trên Main Card trên Desktop, thẳng hàng bề rộng khung Main Card.
+   - **Form UI Kit & Validation:** `0` thẻ `<input>`, `<select>`, `<textarea>` HTML thô trong page; dùng UI Component Kit kèm rule validate JS/TS tường minh và thông báo lỗi inline.
+3. **CTA & Smart State Machine:** Tối đa `1 .btn-primary` mỗi vùng quyết định; các nút bất đồng bộ khóa `lockWidth` (`Δwidth <= 1px`) trên cả Desktop & Mobile.
+4. **Automated & Visual Verification:** PASS `npx vue-tsc --noEmit`, Vitest, Color Guard, `graphify:sync-check`, và kiểm tra trực quan Desktop (`1440px`) + Mobile (`390px`) đạt tương phản WCAG AA `>= 4.5:1`.

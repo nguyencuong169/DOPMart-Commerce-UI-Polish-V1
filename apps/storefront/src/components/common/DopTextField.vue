@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick } from 'vue';
+import { nextTick, ref } from 'vue';
 import { FieldRoot, FieldControl } from 'reka-ui';
 import DopFormField from './DopFormField.vue';
 
@@ -8,6 +8,7 @@ import DopFormField from './DopFormField.vue';
 const props = withDefaults(defineProps<{
   id: string;
   label: string;
+  labelClass?: string;
   required?: boolean;
   error?: string;
   errorId?: string;
@@ -29,22 +30,40 @@ const props = withDefaults(defineProps<{
   placeholder?: string;
 }>(), { type: 'text', state: 'idle', rows: 3 });
 const model = defineModel<string>({ required: true });
-const emit = defineEmits<{ blur: []; change: [] }>();
+const emit = defineEmits<{ blur: []; change: []; enter: [event: KeyboardEvent] }>();
+const rootRef = ref<HTMLElement | null>(null);
 function update(value: string | number) {
   model.value = String(value);
   void nextTick(() => emit('change'));
 }
+function focus(options?: FocusOptions) {
+  const el = rootRef.value?.querySelector<HTMLElement>('input, textarea') ?? document.getElementById(props.id);
+  el?.focus(options);
+}
+function scrollIntoView(options?: boolean | ScrollIntoViewOptions) {
+  const el = rootRef.value?.querySelector<HTMLElement>('input, textarea') ?? document.getElementById(props.id);
+  el?.scrollIntoView(options);
+}
+defineExpose({ focus, scrollIntoView });
 </script>
 
 <template>
   <FieldRoot as-child :name="props.id" :required="required" :disabled="disabled || state === 'disabled'" :invalid="!!error">
-    <DopFormField :id="id" :label="label" :required="required" :error="error" :error-id="errorId" :hint="hint" :hint-id="hintId" :preserve-hint-on-error="preserveHintOnError" :state="disabled ? 'disabled' : state">
-      <template #default="{attrs}">
-        <FieldControl v-bind="attrs" :as="multiline ? 'textarea' : 'input'" :type="multiline ? undefined : type"
-          :rows="multiline ? rows : undefined" :maxlength="maxlength" :minlength="minlength" :autocomplete="autocomplete" :placeholder="placeholder" :autocapitalize="autocapitalize" :spellcheck="spellcheck" :inputmode="inputmode"
-          :readonly="state === 'readonly'" :class="inputClass || 'checkout-input'" :model-value="model"
-          @update:model-value="update" @blur="emit('blur')" />
-      </template>
-    </DopFormField>
+    <div ref="rootRef" class="dop-text-field-host">
+      <DopFormField :id="id" :label="label" :label-class="labelClass" :required="required" :error="error" :error-id="errorId" :hint="hint" :hint-id="hintId" :preserve-hint-on-error="preserveHintOnError" :state="disabled ? 'disabled' : state">
+        <template #default="{attrs}">
+          <FieldControl v-bind="attrs" :as="multiline ? 'textarea' : 'input'" :type="multiline ? undefined : type"
+            :rows="multiline ? rows : undefined" :maxlength="maxlength" :minlength="minlength" :autocomplete="autocomplete" :placeholder="placeholder" :autocapitalize="autocapitalize" :spellcheck="spellcheck" :inputmode="inputmode"
+            :readonly="state === 'readonly'" :class="inputClass || 'checkout-input'" :model-value="model"
+            @update:model-value="update" @blur="emit('blur')" @keydown.enter="emit('enter', $event)" />
+        </template>
+      </DopFormField>
+    </div>
   </FieldRoot>
 </template>
+
+<style scoped>
+.dop-text-field-host {
+  display: contents;
+}
+</style>

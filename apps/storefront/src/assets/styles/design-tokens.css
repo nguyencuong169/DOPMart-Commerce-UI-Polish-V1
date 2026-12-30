@@ -93,18 +93,22 @@
   /* Success — Fresh Pandan Leaf: #216846 on #E9F4ED (5.95:1) */
   --status-success-bg: var(--commerce-success-bg);
   --status-success-text: var(--commerce-success);
+  --status-success-border: var(--commerce-success-line);
 
   /* Warning — Roasted Ginger Amber: #80500C on #FFF3D8 (6.21:1) */
   --status-warning-bg: var(--commerce-status-warning-bg);
   --status-warning-text: var(--commerce-status-warning);
+  --status-warning-border: color-mix(in srgb, var(--commerce-status-warning) 32%, var(--border-subtle));
 
   /* Danger — Chili Berry Alert: #A72C32 on #F9ECED (5.98:1) */
   --status-danger-bg: color-mix(in srgb, var(--commerce-action) 9%, var(--commerce-paper));
   --status-danger-text: color-mix(in srgb, var(--commerce-action) 88%, var(--gray-700));
+  --status-danger-border: color-mix(in srgb, var(--status-danger-text) 38%, var(--border-subtle));
 
   /* Info — Cool Mineral Water Blue: #215D94 on #E7F1FD (6.02:1) */
   --status-info-bg: var(--commerce-status-info-bg);
   --status-info-text: var(--commerce-status-info);
+  --status-info-border: color-mix(in srgb, var(--commerce-status-info) 32%, var(--border-subtle));
 
   /* Promo / Deal Badge — Honey Butter Gold & Caramelized Malt: #6C4610 on #FFE9BB (6.99:1) */
   --badge-promo-bg: color-mix(in srgb, var(--commerce-promo-gold) 68%, var(--commerce-promo-warm));
