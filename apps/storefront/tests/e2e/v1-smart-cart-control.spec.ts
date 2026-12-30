@@ -306,3 +306,26 @@ test('V1 mixed seller quick add preserves exact pack and guest restriction', asy
  await expect(page.getByRole('button',{name:'Xác nhận đặt hàng'})).toHaveCount(0);
  expect(quotes).toBe(0);expect(orders).toBe(0);
 });
+
+test('V1 stale catalog unit picker blocks increases but permits removing an existing unit',async({page})=>{
+ await mockVisualApi(page);
+ let fail=false;
+ await page.route('**/api/products',r=>fail?r.fulfill({status:503,json:{message:'Unavailable'}}):r.fulfill({json:[milk]}));
+ for(const path of [box,pack])await page.route('**/'+path+'*',r=>r.fulfill({path:fileURLToPath(new URL('../../../api/'+path,import.meta.url))}));
+ await page.goto('/products?ui=v1');
+ const root=page.locator('#catalog-view'),card=root.locator('.commerce-product-card').first();
+ await card.locator('.cart-add-btn').click();
+ const picker=card.getByRole('dialog',{name:/Chọn quy cách/});
+ const single=picker.locator('.card-unit-option').filter({hasText:'Hộp 180ml'}).first(),large=picker.locator('.card-unit-option').filter({hasText:'Lốc 4 hộp'});
+ await single.getByRole('button',{name:/Thêm Hộp/}).click();
+ await expect(single.locator('output')).toHaveText('1');
+ fail=true;await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+ await expect(root.locator('.commerce214-stale')).toHaveAttribute('data-tone','warning');
+ await expect(single.locator('.card-qty-btn--plus')).toBeDisabled();
+ await expect(large.locator('.cart-add-btn')).toBeDisabled();
+ await expect(single.locator('.card-qty-btn').first()).toBeEnabled();
+ await single.locator('.card-qty-btn').first().click();
+ await expect(single.getByRole('button',{name:/Thêm Hộp/})).toBeDisabled();
+ await expect.poll(async()=>JSON.parse(await page.evaluate(()=>localStorage.getItem('dop_remote_guest_cart')||'[]'))).toEqual([]);
+ await page.keyboard.press('Escape');
+});

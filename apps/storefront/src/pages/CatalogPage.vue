@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import BreadcrumbTrail from "../components/common/BreadcrumbTrail.vue";
-import { computed, watch, ref, nextTick, onMounted, onBeforeUnmount, defineAsyncComponent } from "vue";
+import { computed, watch, ref, nextTick, onMounted, onBeforeUnmount, defineAsyncComponent, provide } from "vue";
 import { SlidersHorizontal, X, Check, ChevronDown, ArrowDownUp, RotateCcw, LayoutGrid, List } from "@lucide/vue";
 import {
   catalog,
   filtered as storeFiltered,
   matchingProducts, availableBrands,
   searchHits, matchesCategory,
-  loading, error, loadProducts, loadCombos, hasCatalogSnapshot, refreshing, initialLoading,
+  loading, error, loadProducts, refreshProducts, loadCombos, hasCatalogSnapshot, refreshing, initialLoading, catalogOffline, catalogBrowsePurchaseReason,
   categories,
   products,
   loadCategories, categoriesLoading, categoriesError, comboComposition,
@@ -33,6 +33,52 @@ const catList = computed(() => categories.filter(c => c.id !== 'sale'));
 const route=useRoute(),router=useRouter();
 const v2 = __STOREFRONT_DESIGN__ !== 'v1';
 const v3 = __STOREFRONT_DESIGN__ === 'v3';
+if(!v2){
+  // Entering after a reconnect elsewhere must not inherit the old route's
+  // offline flag before readRoute resolves the requested page.
+  catalogOffline.value=typeof navigator!=='undefined'&&!navigator.onLine;
+  provide('catalog-browse-purchase-reason',catalogBrowsePurchaseReason);
+}
+let catalogMounted=false,returnRefreshQueued=false,returnRefreshScheduled=false;
+let returnRefreshTask:Promise<unknown>|undefined;
+function drainCatalogRefresh(){
+  if(!catalogMounted||document.hidden||catalogOffline.value||!returnRefreshQueued||returnRefreshTask||returnRefreshScheduled)return;
+  // Same-turn focus/visibility/online events share one read. A later event
+  // during a request gets one trailing read rather than replaying any write.
+  returnRefreshScheduled=true;
+  queueMicrotask(()=>{
+    returnRefreshScheduled=false;
+    if(!catalogMounted||document.hidden||catalogOffline.value||!returnRefreshQueued||returnRefreshTask)return;
+    returnRefreshQueued=false;
+    returnRefreshTask=Promise.all([refreshProducts(),loadCategories(),loadCombos(true),...(catalog.store?[loadPartnerStores(true)]:[])])
+      .finally(()=>{returnRefreshTask=undefined;drainCatalogRefresh();});
+  });
+}
+function refreshCatalogOnReturn(){
+  if(v2||!catalogMounted||document.hidden)return;
+  catalogOffline.value=!navigator.onLine;
+  if(catalogOffline.value)return;
+  returnRefreshQueued=true;
+  drainCatalogRefresh();
+}
+function markCatalogOffline(){ catalogOffline.value=true; }
+onMounted(()=>{
+  if(v2)return;
+  catalogMounted=true; catalogOffline.value=!navigator.onLine;
+  window.addEventListener('focus',refreshCatalogOnReturn);
+  window.addEventListener('online',refreshCatalogOnReturn);
+  window.addEventListener('offline',markCatalogOffline);
+  document.addEventListener('visibilitychange',refreshCatalogOnReturn);
+});
+onBeforeUnmount(()=>{
+  if(v2)return;
+  catalogMounted=false;
+  window.removeEventListener('focus',refreshCatalogOnReturn);
+  window.removeEventListener('online',refreshCatalogOnReturn);
+  window.removeEventListener('offline',markCatalogOffline);
+  document.removeEventListener('visibilitychange',refreshCatalogOnReturn);
+});
+
 const StageSellerFilter = __STOREFRONT_DESIGN__ === 'v3'
   ? defineAsyncComponent(() => import('../design-v3/StageSellerFilter.vue'))
   : null;
@@ -206,7 +252,7 @@ function readRoute(){
   if(!sellerDiscovery)state.source='all';
   Object.assign(catalog,state);
   if(state.category==='combo')void loadCombos();
-  if(hasCatalogSnapshot.value||(!loading.value&&!error.value)){
+  if(v2 ? hasCatalogSnapshot.value||(!loading.value&&!error.value) : !loading.value&&!error.value&&!catalogOffline.value){
     catalog.page=clampPage(state.page,totalPages.value);
     if(state.page!==catalog.page)void router.replace({name:'catalog',query:catalogUrl(catalog)});
   }
@@ -214,6 +260,10 @@ function readRoute(){
 }
 watch(()=>route.fullPath,readRoute,{immediate:true});
 watch(loading,(busy)=>{if(!busy)readRoute();});
+// Cart reconciliation can remove a SKU without a catalogue GET. Reconcile a
+// now-invalid page only after a successful read, never against a stale count.
+if(!v2)watch(totalPages,()=>{if(!loading.value&&!error.value&&!catalogOffline.value)readRoute();});
+
 watch(comboFacet,()=>{if(v2Combo.value)readRoute();});
 watch(()=>catalog.category==='combo',()=>{ if(catalog.category==='combo') void loadCombos(); });
 let pendingFilters:CatalogFilters|undefined;
@@ -653,7 +703,7 @@ async function removeV1Filter(change: Partial<CatalogFilters>) {
           </div>
           </div>
           <div id="catalog-results" class="catalog-results-surface purchase-panel commerce-grid-rail" tabindex="-1">
-            <div class="catalog213-results" :aria-busy="loading"><p v-if="error&&hasCatalogSnapshot" class="commerce214-stale" role="status">Chưa cập nhật được dữ liệu mới. Bạn đang xem dữ liệu gần nhất. <button class="purchase-text-link" @click="loadProducts">Thử lại</button></p><div v-if="initialLoading" class="product-grid commerce-adaptive-grid" :class="{ 'commerce-adaptive-grid--combo': isComboView }" aria-busy="true"><ProductGrid v-if="!v2 || showV2CatalogSkeleton" :items="[]" loading :skeleton-count="PAGE_SIZE"/></div>
+            <div class="catalog213-results" :aria-busy="loading"><p v-if="hasCatalogSnapshot&&(error||(!v2&&(catalogOffline||refreshing)))" class="commerce214-stale" :data-tone="!v2?(refreshing&&!catalogOffline?'info':'warning'):undefined" role="status">{{ !v2&&catalogOffline?'Mất kết nối. Bạn đang xem dữ liệu gần nhất.':!v2&&refreshing?'Đang cập nhật dữ liệu sản phẩm…':'Chưa cập nhật được dữ liệu mới. Bạn đang xem dữ liệu gần nhất.' }} <button class="purchase-text-link" :disabled="!v2&&(catalogOffline||refreshing)" :aria-busy="!v2&&refreshing||undefined" @click="loadProducts">{{ !v2&&refreshing?'Đang tải…':'Thử lại' }}</button></p><div v-if="initialLoading" class="product-grid commerce-adaptive-grid" :class="{ 'commerce-adaptive-grid--combo': isComboView }" aria-busy="true"><ProductGrid v-if="!v2 || showV2CatalogSkeleton" :items="[]" loading :skeleton-count="PAGE_SIZE"/></div>
             <EmptyState v-else-if="error&&!hasCatalogSnapshot" variant="error" title="Chưa tải được sản phẩm" message="Kiểm tra kết nối và thử lại." action-label="Thử lại" @action="loadProducts"/>
             <div v-else-if="searchComboCount" class="v3-catalog-search-sections">
               <section v-for="section in searchSections" :key="section.id" :aria-labelledby="'catalog-search-'+section.id">

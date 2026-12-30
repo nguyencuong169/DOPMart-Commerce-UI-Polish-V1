@@ -74,6 +74,7 @@ const soldOut = computed(() => stockLimit(props.product, displayUnit.value?.mult
 const unavailable = computed(() => soldOut.value && !props.loading && !slots.purchase && !props.purchaseGuard && !props.previewOnly && (!v2 || v3));
 const legacyRibbon = computed(() => soldOut.value && !props.loading && !slots.purchase && v2 && !v3);
 const homePurchaseReason = inject<ComputedRef<string>>('home-catalog-purchase-reason');
+const catalogPurchaseReason = inject<ComputedRef<string>>('catalog-browse-purchase-reason');
 const noticeClosed = computed(() => !!stageClosed.value || (!v2 && props.product.partnerStore?.isOpenNow === false));
 const stockNotice = computed(() => homePurchaseReason?.value
   ? { state:'closed', icon:Clock, title:'Chưa xác nhận', reason:homePurchaseReason.value }
@@ -111,7 +112,7 @@ const badge = computed(() => resolveCardBadge(displayed.value, props.shelfContex
 const priceUnitLabel = computed(() => homeUnit.value ? null : browseUnit.value && (props.product.units?.length ?? 0) > 1 ? browseUnit.value.name : resolveCardPriceUnit(props.product));
 const { lines: basketLines, groupPlan, groupConflict, blocked: groupBlocked, blockedReason: basketBlockedReason, forGroup, add, step, target, route: basketRoute } = useBrowseBasket();
 const groupTermsUnconfirmed = computed(()=>!!homePurchaseReason && !!groupConflict(props.product));
-const guardReason = computed(() => (homePurchaseReason ? basketBlockedReason.value : '') || (props.purchaseGuard ? props.purchaseGuard.reason :
+const guardReason = computed(() => catalogPurchaseReason?.value || (homePurchaseReason ? basketBlockedReason.value : '') || (props.purchaseGuard ? props.purchaseGuard.reason :
   homePurchaseReason ? homePurchaseReason.value || homeComboPurchaseReason(props.product) || (groupTermsUnconfirmed.value?'Thông tin món chưa xác nhận':'') || (forGroup.value?groupPlan(props.product,1,displayUnit.value).reason:'') : ''));
 const guardPending = computed(() => !!props.purchaseGuard?.pending);
 // The market supplies a fresh-offer adapter, but the actual buttons, exact-unit
@@ -228,7 +229,7 @@ function positionPicker() {
 }
 
 function unitCanAdd(u: ProductUnit) {
-  return !(!props.purchaseGuard && homePurchaseReason?.value) && !props.purchaseGuard?.unitReason?.(u) && groupPlan(props.product, 1, u).canAdd;
+  return !catalogPurchaseReason?.value && !(!props.purchaseGuard && homePurchaseReason?.value) && !props.purchaseGuard?.unitReason?.(u) && groupPlan(props.product, 1, u).canAdd;
 }
 
 function openUnitPicker(event?: MouseEvent) {
@@ -484,7 +485,7 @@ onBeforeUnmount(() => {
         <ComboArtwork v-if="components.length" :items="components" :remaining="cardArtwork?.remaining" :eager="eager" :responsive-sizes="COMBO_CARD_SIZES" :retail="(!v2 || v3) && !loading ? retail : undefined" floor />
         <ProductArtworkImage v-else-if="!isCombo" class="product-img" :product="displayed" :eager="eager" :responsive-sizes="PRODUCT_CARD_SIZES" />
       </RouterLink>
-      <span v-if="!v2 && stockInfo.isLow && !soldOut && !loading && !purchaseGuard?.availabilityUnconfirmed && !homePurchaseReason" class="commerce-stock-quantity card-stock-on-stage" data-low="true">{{ stockInfo.caption }}</span>
+      <span v-if="!v2 && stockInfo.isLow && !soldOut && !loading && !purchaseGuard?.availabilityUnconfirmed && !homePurchaseReason && !catalogPurchaseReason" class="commerce-stock-quantity card-stock-on-stage" data-low="true">{{ stockInfo.caption }}</span>
       <div v-if="legacyRibbon" class="commerce-stock-ribbon" :data-state="stageClosed || (!v2 && product.partnerStore?.isOpenNow === false) ? 'closed' : displayedStock > 0 ? 'held' : 'out'">
         <component :is="stageClosed || (!v2 && product.partnerStore?.isOpenNow === false) ? Clock : displayedStock > 0 ? Hourglass : PackageX" v-if="!v2" class="commerce-stock-icon" :size="26" :stroke-width="1.6" aria-hidden="true" />
         <strong>{{ stageClosed || (!v2 && product.partnerStore?.isOpenNow === false ? 'Quầy tạm nghỉ' : displayedStock > 0 ? 'Tạm hết hàng' : 'Hết hàng') }}</strong>

@@ -32,6 +32,7 @@ test.beforeEach(async ({ page }) => {
 // Search cards set the variant on its own line ("TH true MILK" / "không đường"); compare names as one line.
 const titles = async (page: Page) => (await page.locator('#catalog-view .product-grid .commerce-product-card .product-title').allInnerTexts()).map(t => t.replace(/\s+/g, ' ').trim());
 const columns = (page: Page) => page.locator('#catalog-view .catalog213-results > .product-grid').evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length);
+const wideCatalogColumns = async (page:Page) => { const width=page.viewportSize()!.width; const rail=(await page.locator('#catalog-results .product-grid.commerce-adaptive-grid').boundingBox())!.width; return width>=1440&&rail>=1280?6:5; };
 
 test('search understands the words shoppers use, not only the words in product names', async ({ page }) => {
   await page.goto('/products?q=' + encodeURIComponent('sữa'));
@@ -120,7 +121,7 @@ test('the home category tile for Ưu đãi opens the deals page', async ({ page 
 });
 
 test('All products adapts its columns but keeps a stable 24-product page', async ({ page }) => {
-  for (const [width, expectedColumns] of [[390, 2], [768, 3], [1100, 4], [1279, 4], [1280, 5], [1366, 5], [1440, 5], [1720, 5], [2048, 5], [2560, 5]] as const) {
+  for (const [width, expectedColumns] of [[390, 2], [768, 3], [1100, 4], [1279, 4], [1280, 5], [1366, 5], [1440, 6], [1720, 6], [2048, 6], [2560, 6]] as const) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/products');
     await expect(page.locator('#catalog-view .commerce-product-card')).toHaveCount(24);
@@ -135,19 +136,23 @@ test('All products adapts its columns but keeps a stable 24-product page', async
 });
 
 test('the loading skeleton shows one page of placeholders', async ({ page }) => {
+  let release!:()=>void;
+  const pending=new Promise<void>(resolve=>{release=resolve;});
   await page.route('**/api/products', async route => {
-    await new Promise(resolve => setTimeout(resolve, 1500));
+    await pending;
     await route.fulfill({ json: products });
   });
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/products');
-  await expect(page.locator('#catalog-view .commerce27-card-skeleton')).toHaveCount(24);
-  expect(await columns(page)).toBe(5);
+  try{
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/products');
+    await expect(page.locator('#catalog-view .commerce27-card-skeleton')).toHaveCount(24);
+    await expect.poll(()=>columns(page)).toBe(6);
+  }finally{release();}
   await expect(page.locator('#catalog-view .commerce-product-card:not(.commerce27-card-skeleton)').first()).toBeVisible();
 });
 
 
-test('wide V1 catalog matches the PDP recommendation card and centers partial rows', async ({ page }) => {
+test('wide V1 catalog shares PDP media scale and centers partial rows with its own column count', async ({ page }) => {
   const grid = page.locator('#catalog-results .product-grid.commerce-adaptive-grid');
   for (const width of [1280, 1440, 1920, 2560]) {
     await page.setViewportSize({width, height:900});
@@ -155,7 +160,8 @@ test('wide V1 catalog matches the PDP recommendation card and centers partial ro
     await expect(grid.locator('.commerce-product-card')).toHaveCount(20);
     const listCard = await grid.locator('.commerce-product-card').first().boundingBox();
     const listMedia = await grid.locator('.product-media').first().boundingBox();
-    expect(await columns(page)).toBe(5);
+    const expectedColumns=await wideCatalogColumns(page);
+    expect(await columns(page)).toBe(expectedColumns);
     const gap = await grid.evaluate(el=>getComputedStyle(el).columnGap);
     await page.route('**/api/products/poca-1', route => route.fulfill({json:products[0]}));
     await page.goto('/product?id=poca-1');
@@ -164,7 +170,10 @@ test('wide V1 catalog matches the PDP recommendation card and centers partial ro
     await expect(related).toBeVisible();
     const relatedCard = await related.boundingBox();
     const relatedMedia = await related.locator('.product-media').boundingBox();
-    expect(Math.abs(listCard!.width-relatedCard!.width)).toBeLessThan(3);
+    // Wide catalog has six slots; the independent PDP rail retains five.
+    const relatedRail=(await carousel.boundingBox())!;
+    expect(Math.abs(relatedCard!.width-(relatedRail.width-4*parseFloat(gap))/5)).toBeLessThan(4);
+    if(expectedColumns===5)expect(Math.abs(listCard!.width-relatedCard!.width)).toBeLessThan(3);
     expect(Math.abs(listMedia!.height-relatedMedia!.height)).toBeLessThan(2);
     expect(await carousel.evaluate(el=>getComputedStyle(el).columnGap)).toBe(gap);
     await page.unroute('**/api/products/poca-1');
@@ -185,7 +194,8 @@ test('wide V1 catalog matches the PDP recommendation card and centers partial ro
         return {left:row[0].left-bounds.left,right:bounds.right-row.at(-1)!.right,
           row:row.length,width:cards[0].width, lastWidth:row[0].width};
       });
-      expect(positions.row).toBe(count%5 || 5);
+      const expectedColumns=await wideCatalogColumns(page);
+      expect(positions.row).toBe(count%expectedColumns || expectedColumns);
       expect(Math.abs(positions.left-positions.right)).toBeLessThan(3);
       expect(Math.abs(positions.width-positions.lastWidth)).toBeLessThan(2);
       expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);

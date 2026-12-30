@@ -37,6 +37,12 @@ export default defineConfig({
         'home-v1-freshness.spec.ts',
         'home-v1-discovery.spec.ts',
         'v1-smart-cart-control.spec.ts',
+        // Catalog history, search/filter, responsive grid and stale read recovery.
+        'catalog-group2.spec.ts',
+        'catalog-group3.spec.ts',
+        'catalog-polish.spec.ts',
+        'catalog-v29.spec.ts',
+        'v1-catalog-recovery.spec.ts',
         'pdp-pair-recovery-v1.spec.ts',
         'notification-preferences.spec.ts',
         'notifications.spec.ts',

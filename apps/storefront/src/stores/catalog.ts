@@ -35,6 +35,12 @@ export const error = ref<string | null>(null);
 export const hasCatalogSnapshot=ref(false);
 export const refreshing=computed(()=>loading.value&&hasCatalogSnapshot.value);
 export const initialLoading=computed(()=>loading.value&&!hasCatalogSnapshot.value);
+// V1 catalogue owns this connection status while mounted. Other views keep
+// their own availability policies; the global search reads it only on /products.
+export const catalogOffline=ref(false);
+export const catalogBrowsePurchaseReason=computed(()=>catalogOffline.value?'Mất kết nối mạng':
+  error.value?'Chưa cập nhật được sản phẩm':loading.value?'Đang cập nhật sản phẩm':'');
+
 
 export const catalog = reactive({...DEFAULT_FILTERS});
 // Keep price facets and ordering consistent with the unit the V1 card presents.

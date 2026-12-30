@@ -108,3 +108,16 @@ test('the V1 sold-out notice says what happened and keeps a readable size', asyn
   const sizes = await band.locator('.commerce-stock-notice__text strong, .commerce-stock-notice__text > span:not(.sr-only)').evaluateAll(nodes => nodes.map(n => parseFloat(getComputedStyle(n).fontSize)));
   expect(Math.min(...sizes)).toBeGreaterThanOrEqual(12);
 });
+
+
+test('V1 category and filter hierarchy reserves bold for selected categories and confirmation',async({page})=>{
+  await page.setViewportSize({width:1440,height:900});
+  await page.goto('/products?ui=v1');
+  const root=page.locator('#catalog-view');
+  await expect(root.locator('.v1-catalog-categories button[aria-pressed="true"]')).toHaveCSS('font-weight','700');
+  await expect(root.locator('.v1-catalog-categories button[aria-pressed="false"]').first()).toHaveCSS('font-weight','400');
+  await root.getByRole('button',{name:'Bộ lọc',exact:true}).click();
+  await expect(root.locator('#catalog-filter-panel .dop-select-label').first()).toHaveCSS('font-weight','400');
+  await expect(root.locator('#catalog-filter-panel .dop-select-trigger').first()).toHaveCSS('font-weight','400');
+  await expect(root.locator('#catalog-filter-panel .commerce225-filter-done')).toHaveCSS('font-weight','700');
+});

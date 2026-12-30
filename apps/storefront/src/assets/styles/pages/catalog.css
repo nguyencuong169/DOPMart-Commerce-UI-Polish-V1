@@ -1950,7 +1950,7 @@
 .v1-catalog-controls { flex:none; gap:var(--space-1); padding-inline-start:var(--space-3); border-inline-start:1px solid var(--border-subtle); }
 .v1-catalog-categories button {
   position:relative; min-height:var(--btn-height-md); padding:0 var(--space-2); border:0; border-radius:var(--radius-sm);
-  background:transparent; color:var(--text-primary); font-size:var(--text-sm); font-weight:var(--font-semibold); white-space:nowrap;
+  background:transparent; color:var(--text-primary); font-size:var(--text-sm); font-weight:var(--font-regular); white-space:nowrap;
 }
 .v1-catalog-categories .is-empty:not([aria-pressed="true"]) { color:var(--text-muted); }
 .v1-catalog-categories button[aria-pressed="true"] { font-weight:var(--font-bold); color:var(--cta-primary-hover); }
@@ -2011,6 +2011,23 @@
   display:block; width:100%; max-width:none;
 }
 #catalog-view.v1-catalog-unified .catalog-extra-filters .catalog-sheet-handle { display:none; }
+/* V1: filter labels and selected values are ordinary information, not headings. */
+#catalog-view.v1-catalog-unified .catalog-extra-filters :is(.dop-select-label,.dop-select-trigger) {
+  font-weight:var(--font-regular);
+}
+#catalog-view.v1-catalog-unified .commerce214-stale[data-tone="warning"] {
+  background:var(--status-warning-bg); color:var(--status-warning-text); border-color:var(--status-warning-text);
+}
+#catalog-view.v1-catalog-unified .commerce214-stale[data-tone="info"] {
+  background:var(--status-info-bg); color:var(--status-info-text); border-color:var(--status-info-text);
+}
+#catalog-view.v1-catalog-unified .commerce214-stale .purchase-text-link {
+  color:inherit; min-height:var(--btn-height-md);
+}
+#catalog-view.v1-catalog-unified .commerce214-stale .purchase-text-link:disabled {
+  cursor:default; font-weight:var(--font-regular);
+}
+
 #catalog-view.v1-catalog-unified .catalog-extra-filters .catalog-sheet-title-row,
 #catalog-view.v1-catalog-unified .catalog-extra-filters .catalog-sheet-actions { display:flex; align-items:center; justify-content:space-between; gap:8px; }
 #catalog-view.v1-catalog-unified .catalog-extra-filters .catalog-sheet-actions .purchase-btn { min-height:44px; }

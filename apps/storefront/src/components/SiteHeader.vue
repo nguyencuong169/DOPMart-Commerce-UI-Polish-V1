@@ -6,7 +6,7 @@ import { Search, Menu, Heart, UserRound, ShoppingCart, UsersRound, X, Clock3, Ar
 import { cartCount, wishlistCount } from '../stores/commerce';
 import { activeGroup, groupCount, groupMenuVisible, setShoppingMode } from '../stores/groupShopping';
 import { drawerOpen } from '../stores/mobileUi';
-import { products, categories, loading as catalogLoading, error as catalogError, hasCatalogSnapshot, homeComboPurchaseReason } from '../stores/catalog';
+import { products, categories, loading as catalogLoading, error as catalogError, hasCatalogSnapshot, homeComboPurchaseReason, catalogBrowsePurchaseReason } from '../stores/catalog';
 import { clearCatalogSearch } from '../utils/catalogNavigation';
 import { stageSellerClosedLabel, stageSellerSearchText } from '../utils/stageSellerDiscovery';
 import { matchesCatalogSource } from '../utils/v1SellerDisplay';
@@ -85,6 +85,7 @@ const v1QuickShelves = computed(() => {
 });
 const quickAddingId = ref<string | null>(null);
 function homeSearchPurchaseReason(productId:string) {
+  if(v1&&route.name==='catalog')return catalogBrowsePurchaseReason.value;
   return v1 && route.path==='/' ? catalogError.value ? 'Chưa cập nhật được sản phẩm' :
     catalogLoading.value ? 'Đang cập nhật sản phẩm' : homeComboPurchaseReason(products.find(p=>p.id===productId)) || (products.some(p=>p.id===productId && browseConflict(p))?'Thông tin món chưa xác nhận':'') : '';
 }
@@ -268,7 +269,7 @@ const quickResults = computed(() => (query.value.trim() ? suggestions.value.map(
     reason: purchaseReason || closed || plan.reason || (soldOut?'Hết hàng':atLimit?'Đã đạt số lượng tối đa':browseBlocked.value?(v1 && route.path==='/' ? browseBlockedReason.value : 'Kiểm tra trạng thái nhóm') : ''),
   };
 }));
-const homeStockUnconfirmed = computed(()=>v1 && route.path==='/' && (!!catalogError.value || catalogLoading.value));
+const homeStockUnconfirmed = computed(()=>v1 && (route.path==='/' ? !!catalogError.value || catalogLoading.value : route.name==='catalog' && !!catalogBrowsePurchaseReason.value));
 const showSuggestions = computed(() => focused.value);
 async function search(value=query.value){
   const term=value.trim();
@@ -386,7 +387,7 @@ async function navigateSuggestions(event:KeyboardEvent){
                       <span v-if="product.unit" class="v1-search-unit">{{ product.unit }}</span>
                       <span class="v1-search-meta">
                         <b class="v1-search-price">{{ groupTermsUnconfirmed ? "Chưa xác nhận" : formatMoney(product.price) }}</b>
-                        <span v-if="homeStockUnconfirmed || groupTermsUnconfirmed" class="v1-search-badge is-out">{{ catalogError || groupTermsUnconfirmed ? 'Chưa xác nhận' : 'Đang cập nhật' }}</span>
+                        <span v-if="homeStockUnconfirmed || groupTermsUnconfirmed" class="v1-search-badge is-out">{{ catalogError || groupTermsUnconfirmed || (route.name==='catalog'&&!catalogLoading) ? 'Chưa xác nhận' : 'Đang cập nhật' }}</span>
                         <span v-else-if="closed" class="v1-search-badge is-out">{{ closed }}</span>
                         <span v-else-if="soldOut" class="v1-search-badge is-out">Hết hàng</span>
                         <span v-else-if="groupAtLimit" class="v1-search-badge is-out">{{ reason === 'Giỏ nhóm đã đủ' ? reason : 'Kiểm tra giỏ nhóm' }}</span>
