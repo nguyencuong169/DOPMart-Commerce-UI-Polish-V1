@@ -4,14 +4,14 @@
    Use one boundary per workspace, rather than nesting a card around every div. */
 html[data-storefront-design="v1"] {
   --v1-task-inset: var(--space-4);
-  --v1-subheading-size: var(--space-4);
+  --v1-subheading-size: var(--text-base);
   --v1-task-gap: var(--space-3);
-  --v1-task-border: var(--commerce-line);
-  --v1-task-radius: var(--commerce-panel-radius);
-  --v1-task-paper: var(--commerce-paper);
+  --v1-task-border: var(--border-subtle);
+  --v1-task-radius: var(--radius-md);
+  --v1-task-paper: var(--bg-surface);
 }
 @media (max-width: 767px) {
-  html[data-storefront-design="v1"] { --v1-task-inset: var(--space-3); --v1-subheading-size: var(--commerce-body-size); }
+  html[data-storefront-design="v1"] { --v1-task-inset: var(--space-3); --v1-subheading-size: var(--text-sm); }
 }
 
 /* Page and panel headings with functional, not campaign, hierarchy. The
@@ -162,22 +162,22 @@ html[data-storefront-design="v1"] .storefront-content :is(.guest-checkout-page,.
   min-block-size: var(--commerce-touch);
 }
 html[data-storefront-design="v1"] .storefront-content :is(.guest-checkout-page,.group-studio) :is(.guest-primary,.gs-primary):not(:disabled) {
-  background: var(--commerce-action);
-  border-color: var(--commerce-action);
-  color: var(--commerce-paper);
+  background: var(--cta-primary-bg);
+  border-color: var(--cta-primary-bg);
+  color: var(--cta-primary-text);
 }
 html[data-storefront-design="v1"] .storefront-content :is(.guest-checkout-page,.group-studio) :is(.guest-primary,.gs-primary):hover:not(:disabled) {
-  background: var(--commerce-action-hover);
-  border-color: var(--commerce-action-hover);
+  background: var(--cta-primary-hover);
+  border-color: var(--cta-primary-hover);
 }
 html[data-storefront-design="v1"] .storefront-content .guest-checkout-page .guest-secondary:not(:disabled) {
-  background: var(--commerce-paper);
-  color: var(--commerce-action);
-  border-color: var(--commerce-action);
+  background: var(--cta-secondary-bg);
+  color: var(--cta-secondary-text);
+  border-color: var(--cta-secondary-border);
 }
 html[data-storefront-design="v1"] .storefront-content .guest-checkout-page .guest-secondary:hover:not(:disabled) {
-  background: var(--commerce-action-soft);
-  color: var(--commerce-action-hover);
+  background: var(--cta-secondary-hover);
+  color: var(--cta-secondary-text);
 }
 html[data-storefront-design="v1"] .storefront-content :is(.purchase-page,.group-studio,.guest-checkout-page) :is(.purchase-btn-primary,.purchase-btn-outline,.guest-primary,.guest-secondary,.gs-button):focus-visible {
   outline: 2px solid var(--commerce-focus);

@@ -2,7 +2,7 @@
 .market-seller-chip {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
   width: fit-content;
   max-width: 100%;
   min-width: 0;
@@ -14,7 +14,7 @@
   border-radius: 999px;
   background: var(--commerce-neutral);
   color: var(--commerce-ink);
-  font-size: 12px;
+  font-size: var(--text-xs);
   font-weight: 650;
   line-height: 1.3;
 }
@@ -22,10 +22,10 @@
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 4px 7px;
+  gap: var(--space-1) 7px;
   margin: 0 0 10px;
   color: var(--commerce-muted);
-  font-size: 13px;
+  font-size: var(--text-label);
 }
 .v1-seller-byline .purchase-text-link { min-height: 44px; font-weight: 700; }
 .market-seller-group {
@@ -33,42 +33,42 @@
   align-items: baseline;
   flex-wrap: wrap;
   justify-content: space-between;
-  gap: 4px 10px;
+  gap: var(--space-1) var(--space-2-5);
   margin: 0;
   padding: 8px 10px;
   border-radius: var(--commerce-control-radius);
   background: var(--commerce-neutral);
   color: var(--commerce-ink);
-  font-size: 13px;
+  font-size: var(--text-label);
   font-weight: 750;
 }
-.market-seller-group small { color: var(--commerce-muted); font-weight: 550; font-size: 12px; }
+.market-seller-group small { color: var(--commerce-muted); font-weight: 550; font-size: var(--text-xs); }
 .market-seller-voucher-slot { margin-block-start: 12px; }
 .market-seller-voucher-slot legend, .market-seller-voucher-label {
   display: block;
   margin-block: 0 5px;
   color: var(--commerce-ink);
-  font-size: 13px;
+  font-size: var(--text-label);
   font-weight: 650;
 }
 .market-seller-voucher-slot .checkout25-voucher { margin-block-start: 0; }
 .market-seller-voucher-slot input { min-width: 0; }
 .market-seller-quote {
   display: grid;
-  gap: 4px;
+  gap: var(--space-1);
   margin: 0 0 12px;
   padding: 0;
   list-style: none;
   color: var(--commerce-ink);
   font-weight: 500;
   line-height: 1.4;
-  font-size: 12px;
+  font-size: var(--text-xs);
 }
 .market-seller-quote li {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  gap: 2px 8px;
+  gap: var(--space-0-5) var(--space-2);
   padding: 5px 2px;
   border-bottom: 1px solid var(--commerce-line);
 }

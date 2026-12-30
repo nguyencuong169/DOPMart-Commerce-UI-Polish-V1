@@ -47,6 +47,9 @@ for(const count of [5,8])test('V1 Full HD category rail fills free space without
 for(const width of [1366,1920])test('V1 desktop disabled seller card and address row remain usable '+width,async({page})=>{
   await page.setViewportSize({width,height:width===1920?1080:768});
   const writes=await fixture(page);
+  // An explicitly empty unit array is a valid legacy base offer. Use an
+  // incomplete snapshot to exercise the disabled/unknown-unit UI, not a saleable product.
+  await page.route('**/api/partner-stores',r=>r.fulfill({json:[{...store,previewProducts:[{...product,units:undefined}]}]}));
   await page.goto('/partner-stores?ui=v1');
   const action=page.locator('.market-v1 .market-card-add').first();
   await expect(action).toBeDisabled();

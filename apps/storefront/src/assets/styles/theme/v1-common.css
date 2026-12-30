@@ -61,7 +61,7 @@
 .storefront-content .commerce218-page-heading .purchase-kicker {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-1-5);
   color: var(--v1-brand);
   font-weight: 650;
   letter-spacing: 0.06em;
@@ -142,7 +142,7 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px 16px;
+  gap: var(--space-3) var(--space-4);
   min-height: 0;
   height: auto;
   text-align: left;
@@ -154,7 +154,7 @@
   display: flex;
   flex-direction: row;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
   text-align: left;
 }
 
@@ -301,10 +301,10 @@
   padding: 0 9px;
   border-color: var(--commerce-line);
   border-radius: 8px;
-  font-size: 13px;
+  font-size: var(--text-label);
   font-weight: 650;
   white-space: nowrap;
-  gap: 6px;
+  gap: var(--space-1-5);
 }
 .storefront-content .dop-select:not(.dop-select--inverse).is-active > .dop-select-trigger:not(:disabled) {
   background: var(--v1-brand-soft);
@@ -361,7 +361,7 @@
     border-color: transparent;
     box-shadow: none;
     padding-inline: var(--space-2);
-    font-size: 13px;
+    font-size: var(--text-label);
   }
   .storefront-content .dop-select.v1-mobile-toolbar-selected > .dop-select-trigger,
   .storefront-content :is(.customer26,.seller-page) .dop-select.v1-select-toolbar.is-active > .dop-select-trigger,
@@ -470,16 +470,16 @@
   box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--commerce-muted) 85%,var(--commerce-paper));
 }
 .storefront-layout :is(.purchase-quantity,.card-qty-stepper) button:last-child {
-  color:var(--commerce-paper);
+  color:var(--cta-primary-text);
 }
 .storefront-layout :is(.purchase-quantity,.card-qty-stepper) button:last-child::before {
-  background:var(--commerce-action);
+  background:var(--cta-primary-bg);
 }
 .storefront-layout :is(.purchase-quantity,.card-qty-stepper) button:first-child:not(:disabled):is(:hover,:active)::before {
-  background:var(--commerce-action-soft);
+  background:var(--cta-secondary-hover);
 }
 .storefront-layout :is(.purchase-quantity,.card-qty-stepper) button:last-child:not(:disabled):is(:hover,:active)::before {
-  background:var(--commerce-action);
+  background:var(--cta-primary-hover);
   box-shadow:inset 0 0 0 2px var(--commerce-paper);
 }
 .storefront-layout :is(.purchase-quantity,.card-qty-stepper) button:disabled { opacity:.45; cursor:not-allowed; }
@@ -489,7 +489,7 @@
   place-items:center;
   min-width:var(--v1-quantity-count);
   padding-inline:2px;
-  font-size:13px;
+  font-size:var(--text-label);
   font-weight:750;
   color:var(--commerce-ink);
 }
@@ -577,20 +577,20 @@
   border:0;
   box-shadow:none;
   border-radius:var(--radius-pill);
-  background:var(--commerce-action);
+  background:var(--cta-primary-bg);
   background-clip:content-box;
-  color:var(--commerce-paper);
+  color:var(--cta-primary-text);
 }
 .commerce-suggestions.v1-awning-popup button.v1-search-quick-add:not(:disabled):is(:hover,:active) {
-  background:var(--commerce-action);
+  background:var(--cta-primary-hover);
   background-clip:content-box;
-  color:var(--commerce-paper);
-  box-shadow:0 0 0 1px var(--commerce-action);
+  color:var(--cta-primary-text);
+  box-shadow:0 0 0 1px var(--cta-primary-hover);
 }
 .commerce-suggestions.v1-awning-popup button.v1-search-quick-add:disabled {
-  background:var(--commerce-neutral);
+  background:var(--cta-disabled-bg);
   background-clip:content-box;
-  color:var(--commerce-muted);
+  color:var(--cta-disabled-text);
 }
 #pdp-view .pdp25-actions.purchase-mobile-rail .pdp25-mobile-add {
   display:inline-flex;
@@ -666,9 +666,10 @@
 }
 
 .storefront-content .customer26-nav a[aria-current="page"] {
-  background: var(--v1-brand-soft);
-  color: var(--v1-brand);
-  font-weight: 700;
+  background: var(--selection-bg);
+  color: var(--selection-text);
+  border-color: var(--selection-border);
+  font-weight: var(--font-bold);
 }
 
 .storefront-content .customer26-nav a:hover:not([aria-current="page"]) {

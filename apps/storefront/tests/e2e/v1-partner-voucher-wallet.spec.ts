@@ -358,7 +358,11 @@ test('V1 saved voucher confirms green then offers golden next action; use reads 
  if(preview)await card.screenshot({path:preview+'/voucher-success.png'});
  const use=card.getByRole('button',{name:'Sử dụng '+code+' · Gian hàng A'});
  await expect(use).toBeEnabled();await expect(use).toHaveAttribute('data-phase','next');
- const hoverGold=await use.evaluate(el=>getComputedStyle(el).backgroundColor.match(/\d+/g)?.map(Number));
+ const hoverGold=await use.evaluate(el=>{
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=1;
+  const ctx=canvas.getContext('2d')!;ctx.fillStyle=getComputedStyle(el).backgroundColor;ctx.fillRect(0,0,1,1);
+  return Array.from(ctx.getImageData(0,0,1,1).data);
+ });
  expect(hoverGold?.[0]).toBeGreaterThan(200);expect(hoverGold?.[1]).toBeGreaterThan(140);expect(hoverGold?.[2]).toBeLessThan(100);
  await page.mouse.move(0,0);
  await expect.poll(()=>use.evaluate(el=>getComputedStyle(el).backgroundColor)).toBe('rgb(255, 197, 49)');
@@ -398,7 +402,11 @@ test('V1 DOP voucher keeps semantic green and gold even with reduced-motion hove
  expect(await button.evaluate(el=>{const probe=document.createElement('span');probe.style.color='var(--success)';el.append(probe);const value=getComputedStyle(probe).color;probe.remove();return getComputedStyle(el).backgroundColor===value;})).toBe(true);
  await expect(button).toHaveAttribute('data-phase','next');await expect(button).toBeEnabled();
  // Hover styling may darken the gold token slightly, but may never become inherited white.
- const rgb=await button.evaluate(el=>getComputedStyle(el).backgroundColor.match(/\d+/g)?.map(Number));
+ const rgb=await button.evaluate(el=>{
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=1;
+  const ctx=canvas.getContext('2d')!;ctx.fillStyle=getComputedStyle(el).backgroundColor;ctx.fillRect(0,0,1,1);
+  return Array.from(ctx.getImageData(0,0,1,1).data);
+ });
  expect(rgb?.[0]).toBeGreaterThan(200);expect(rgb?.[1]).toBeGreaterThan(140);expect(rgb?.[2]).toBeLessThan(100);
 });
 

@@ -1,5 +1,5 @@
 import {expect,test} from '@playwright/test';
-import {mockVisualApi} from './visualFixture';
+import {mockVisualApi,semanticColor} from './visualFixture';
 import {fileURLToPath} from 'node:url';
 const id='smart-milk';
 const box='uploads/products/sku-07156/box.webp',pack='uploads/products/sku-07156/packshot.webp';
@@ -16,8 +16,8 @@ for(const width of [320,390,430,1440])test('V1 exact smart cart states and stock
  const count=async()=>JSON.parse(await page.evaluate(()=>localStorage.getItem('dop_remote_guest_cart')||'[]'));
  const geometry=async()=>{const a=(await card.boundingBox())!,b=(await rail.boundingBox())!;return {h:a.height,rail:b.y};};
  await expect(art).toHaveAttribute('src',/box\.webp/);await expect(price).toHaveText('10.500đ');await expect(add).toBeVisible();
- const cartColor='rgb(184, 45, 53)';
- await expect(add).toHaveCSS('background-color',cartColor);
+ await semanticColor(add,'background-color','--cta-primary-bg');
+ const cartColor=await add.evaluate(el=>getComputedStyle(el).backgroundColor);
  const first=await geometry(),a=(await add.boundingBox())!,r=(await rail.boundingBox())!,p0=(await price.boundingBox())!;
  expect(a.x+a.width/2).toBeGreaterThan(r.x+r.width/2);expect(a.height).toBeGreaterThanOrEqual(44);
  const disk=await add.evaluate(e=>{const c=getComputedStyle(e);return e.getBoundingClientRect().width-parseFloat(c.paddingInlineStart)-parseFloat(c.paddingInlineEnd)});
@@ -35,13 +35,14 @@ for(const width of [320,390,430,1440])test('V1 exact smart cart states and stock
  expect(row!.height).toBeLessThan(100);
  if(width>=768){expect(popup!.width).toBeGreaterThanOrEqual(304);expect(popup!.width).toBeLessThanOrEqual(320);}
  else {expect(popup!.x).toBeLessThanOrEqual(1);expect(Math.abs(popup!.width-width)).toBeLessThanOrEqual(1);}
- await expect(large.locator('.cart-add-btn')).toHaveCSS('background-color',cartColor);
+ await semanticColor(large.locator('.cart-add-btn'),'background-color','--cta-primary-bg');
  const beforeRowHeight=row!.height;
  await large.getByRole('button',{name:/Thêm Lốc/}).click();await expect(large.locator('output')).toHaveText('1');
  const plusButton=large.locator('.card-qty-btn--plus');
  await expect.poll(()=>plusButton.evaluate(e=>getComputedStyle(e,'::before').backgroundColor)).toBe(cartColor);
- await expect(summary).toHaveCSS('background-color',cartColor);
- if(width>=768){await plusButton.hover();await expect.poll(()=>plusButton.evaluate(e=>getComputedStyle(e,'::before').backgroundColor)).toBe(cartColor);}
+ await semanticColor(summary,'background-color','--cta-primary-bg');
+ // Stock 6, one pack consumes 4; hover of blocked plus must not imply an enabled CTA.
+ if(width>=768){await expect(plusButton).toBeDisabled();await plusButton.hover();await expect.poll(()=>plusButton.evaluate(e=>getComputedStyle(e,'::before').backgroundColor)).toBe(cartColor);}
  const minus=(await large.locator('.card-qty-btn').first().boundingBox())!,plus=(await large.locator('.card-qty-btn--plus').boundingBox())!,number=(await large.locator('output').boundingBox())!;
  expect(minus.width).toBeGreaterThanOrEqual(44);expect(plus.width).toBeGreaterThanOrEqual(44);
  expect(plus.x-minus.x-minus.width).toBeGreaterThanOrEqual(36);

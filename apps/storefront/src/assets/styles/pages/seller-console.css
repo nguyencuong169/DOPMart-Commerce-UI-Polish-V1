@@ -9,7 +9,7 @@
 .seller-page .seller-identity h2,.seller-page .seller-heading h2{font-size:clamp(1.2rem,2vw,1.5rem)}
 .seller-page .seller-identity img,.seller-page .seller-item img{object-fit:contain;border-radius:8px;background:var(--commerce-paper);flex:none}
 .seller-page .seller-tabs .purchase-btn{min-height:44px}
-.seller-page .seller-tabs [aria-pressed=true]{background:var(--commerce-action);border-color:var(--commerce-action);color:var(--commerce-paper)}
+.seller-page .seller-tabs [aria-pressed=true]{background:var(--selection-bg,var(--commerce-action-soft));border-color:var(--selection-border,var(--commerce-action));color:var(--selection-text,var(--commerce-ink))}
 .seller-page .seller-panel{border-radius:16px;display:grid;gap:var(--space-4)}
 .seller-page .seller-head-row,.seller-page .seller-row,.seller-page .seller-controls,.seller-page .seller-item{display:flex;align-items:center;gap:var(--space-3)}
 .seller-page .seller-head-row,.seller-page .seller-row{justify-content:space-between;flex-wrap:wrap}
@@ -82,12 +82,12 @@
   --seller-muted: var(--text-secondary);
   --seller-line: var(--border-hairline);
   --seller-field: var(--commerce-field-line);
-  --seller-accent: var(--commerce-action);
+  --seller-accent: var(--cta-primary-bg,var(--commerce-action));
   --seller-on-action: var(--commerce-paper);
   --seller-focus: var(--commerce-focus);
   --seller-control-radius: var(--commerce-control-radius, 9px);
   --seller-soft: var(--commerce-paper);
-  --seller-hover: var(--commerce-action-hover);
+  --seller-hover: var(--cta-primary-hover,var(--commerce-action-hover));
   --seller-disabled-surface: var(--commerce-disabled-bg);
   --seller-disabled-ink: var(--commerce-disabled-ink);
   --seller-pad: var(--v1-task-inset);

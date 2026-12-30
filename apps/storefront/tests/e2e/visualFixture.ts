@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import { expect, type Page, type Locator } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
 
 export async function mockSnackArtwork(page:Page){
@@ -28,4 +28,28 @@ export async function mockVisualApi(page:Page){
       :[];
     return r.fulfill({json:data});
   });
+}
+
+// Compare rendered colors rather than CSS strings: Chromium may serialize
+// color-mix() as color(srgb ...), while a legacy rule returns rgb(...).
+export async function semanticColor(control:Locator, property:'background-color'|'border-top-color'|'color', token:string){
+  await expect(control).toBeVisible();
+  await expect.poll(()=>control.evaluate((element,{property,token})=>{
+    const probe=document.createElement('span');
+    probe.style.setProperty('color',`var(${token})`,'important');
+    element.parentElement!.append(probe);
+    const expected=getComputedStyle(probe).color;
+    probe.remove();
+    const actual=getComputedStyle(element).getPropertyValue(property);
+    const canvas=document.createElement('canvas');canvas.width=canvas.height=1;
+    const context=canvas.getContext('2d')!;
+    const rgba=(color:string)=>{
+      context.clearRect(0,0,1,1);
+      context.fillStyle='transparent';context.fillStyle=color;
+      context.fillRect(0,0,1,1);
+      return Array.from(context.getImageData(0,0,1,1).data);
+    };
+    const want=rgba(expected);
+    return want[3]===255 && rgba(actual).every((channel,i)=>Math.abs(channel-want[i])<=1);
+  },{property,token}),{message:property+' must use '+token}).toBe(true);
 }

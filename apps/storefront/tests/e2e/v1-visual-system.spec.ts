@@ -1,5 +1,5 @@
 import {expect,test,type Page,type Locator} from '@playwright/test';
-import { mockVisualApi, product } from './visualFixture';
+import { mockVisualApi, product, semanticColor } from './visualFixture';
 
 async function fixture(page:Page){
   await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','visual-system-fixture'));
@@ -61,7 +61,7 @@ for(const width of [320,390,767,768,1024,1366,1440,1920,2560]){
     await page.setViewportSize({width,height:900});
     await fixture(page);
     const h1=width<360?20:width<768?24:28;
-    const panel=width<360?18:width<768?20:22;
+    const panel=width<768?18:20;
     const enter=async(url:string)=>{await page.goto(url+(url.includes('?')?'&':'?')+'ui=v1');await expect(page.locator('html')).toHaveAttribute('data-storefront-design','v1');};
     const noOverflow=async()=>expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
     await enter('/products');
@@ -136,5 +136,41 @@ for(const width of [320,390,767,768,1024,1366,1440,1920,2560]){
     else await card(page.locator('.pdp25-hero'));
     await alignedSurface(page, '.pdp25-hero', width);
     await noOverflow();
+  });
+}
+
+
+for(const width of [390,1366]){
+  test('V1 primary and selected filter use distinct semantic roles '+width,async({page})=>{
+    await page.setViewportSize({width,height:900});await fixture(page);
+    await page.goto('/account?tab=vouchers&ui=v1');
+    const active=page.locator('.v1-wallet-tabs button[aria-pressed=true]');
+    await semanticColor(active,'background-color','--selection-bg');
+    await semanticColor(active,'border-top-color','--selection-border');
+    await expect(active).not.toHaveClass(/purchase-btn-primary/);
+    await page.locator('.v1-wallet-tabs button').last().click();
+    await semanticColor(active,'background-color','--selection-bg');
+    await page.goto('/rao-vat?ui=v1');
+    const create=page.locator('.cf-btn--solid').filter({hasText:'Đăng bài'}).first();
+    await semanticColor(create,'background-color','--cta-primary-bg');
+    if(width>=768){
+      await page.goto('/partner-stores?ui=v1');
+      await semanticColor(page.locator('.v2-booth-filters button[aria-pressed=true]'),'background-color','--selection-bg');
+    }
+    await page.goto('/account?tab=profile&ui=v1');
+    await semanticColor(page.getByRole('button',{name:'Lưu thay đổi'}),'background-color','--cta-primary-bg');
+  });
+  test('V1 auth submit and recovery search use the canonical CTA '+width,async({page})=>{
+    await page.setViewportSize({width,height:900});await page.emulateMedia({reducedMotion:'reduce'});await mockVisualApi(page);
+    await page.goto('/login?ui=v1');
+    await semanticColor(page.locator('.commerce-auth-submit'),'background-color','--cta-primary-bg');
+    await page.goto('/register?ui=v1');
+    await semanticColor(page.locator('.commerce-auth-submit'),'background-color','--cta-primary-bg');
+    await page.goto('/missing-design-system-check?ui=v1');
+    // The default illustration has a separate search CTA and quiet recovery links.
+    const search=page.locator('#not-found-view .v1-not-found-submit');
+    await expect(search).toBeVisible();
+    await page.locator('#v1-not-found-input').fill('sữa');
+    await semanticColor(search,'background-color','--cta-primary-bg');
   });
 }

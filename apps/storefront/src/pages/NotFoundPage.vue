@@ -265,8 +265,8 @@ function submitSearch() {
 
 #not-found-view .v1-not-found-submit:is(:hover,:active,:focus-visible),
 #not-found-view .v1-not-found-input:not(:placeholder-shown) + button {
-  background: var(--commerce-action);
-  color: var(--commerce-paper);
+  background: var(--cta-primary-bg);
+  color: var(--cta-primary-text);
 }
 
 .v1-not-found-actions {
@@ -338,11 +338,11 @@ function submitSearch() {
 .v1-not-found-card:not(.design-ai-snack-finder) .v1-not-found-art img { animation: none; }
 .v1-not-found-card:not(.design-ai-snack-finder) .v1-not-found-submit {
   width: auto; min-width: 94px; padding-inline: 16px; border-radius: 100px;
-  background: var(--commerce-action); color: var(--commerce-paper);
-  font: 700 14px/1.25 var(--font-body);
+  background: var(--cta-primary-bg); color: var(--cta-primary-text);
+  font: var(--font-bold) var(--text-sm)/var(--leading-snug) var(--font-body);
 }
 .v1-not-found-card:not(.design-ai-snack-finder) .v1-not-found-submit:hover {
-  background: var(--commerce-action-hover);
+  background: var(--cta-primary-hover);
 }
 .v1-not-found-card:not(.design-ai-snack-finder) .v1-not-found-input { padding-right: 117px; }
 .v1-not-found-card:not(.design-ai-snack-finder) .v1-not-found-search {

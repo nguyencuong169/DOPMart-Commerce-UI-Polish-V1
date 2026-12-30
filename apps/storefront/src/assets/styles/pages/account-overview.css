@@ -34,7 +34,7 @@
 .acct-greeting-copy > p {
   margin: var(--space-2) 0 0;
   color: var(--commerce-paper);
-  font-size: 14px;
+  font-size: var(--text-sm);
   line-height: 1.5;
 }
 
@@ -218,7 +218,7 @@
   gap: var(--space-0-5);
   margin: var(--space-1) 0 0;
   color: var(--text-secondary);
-  font-size: 14px;
+  font-size: var(--text-sm);
 }
 
 .acct-order-id {
@@ -275,7 +275,7 @@
 .acct-reorder-copy p {
   margin: var(--space-1) 0 0;
   color: var(--text-secondary);
-  font-size: 14px;
+  font-size: var(--text-sm);
   line-height: 1.5;
 }
 
@@ -326,7 +326,7 @@
   .acct-focus {
     grid-template-columns: minmax(0, 1fr);
   }
-  .acct-active h2, .acct-reorder h2 { font-size: 18px; }
+  .acct-active h2, .acct-reorder h2 { font-size: var(--text-md); }
   .acct-active-amount strong { font-size: 20px; }
   .acct-focus.is-single .acct-reorder {
     grid-template-columns: 44px minmax(0, 1fr);

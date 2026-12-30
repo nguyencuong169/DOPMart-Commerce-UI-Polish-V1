@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
+import { semanticColor } from './visualFixture';
 
 const catalog = [
   {id:'sku-07617',name:'Red Bull Extra',price:11200,unit:'Lon 250ml',category:'drinks',imagePath:'uploads/products/sku-07617/packshot.webp',qty:2},
@@ -63,6 +64,8 @@ for(const width of [320,390,768,1024,1366,1440,1920]){
      await expect(art).toHaveCSS('filter',/drop-shadow/);
    }
    if(!before){
+     await semanticColor(page.getByRole('button',{name:'Xác nhận đặt hàng',exact:true}),'background-color','--cta-primary-bg');
+     await semanticColor(page.locator('.checkout-v1-tender[data-selected="true"]'),'background-color','--selection-bg');
      const form=page.locator('.checkout-v1-workspace');
      await expect(form.getByRole('heading',{name:'Thông tin giao hàng'})).toBeVisible();
      await expect(form.getByRole('heading',{name:'Phương thức thanh toán'})).toBeVisible();
@@ -70,7 +73,7 @@ for(const width of [320,390,768,1024,1366,1440,1920]){
      // selected tender remains unique.
      for(const heading of ['Thông tin giao hàng','Phương thức thanh toán','Voucher']){
        const title=form.getByRole('heading',{name:heading,exact:true});
-       await expect(title).toHaveCSS('font-size',(width<360?18:width<768?20:22)+'px');
+       await expect(title).toHaveCSS('font-size',(width<768?18:20)+'px');
        await expect(title).toHaveCSS('font-weight','800');
      }
      await expect(form.locator('.checkout-v1-tender[data-selected="true"]')).toHaveCount(1);
@@ -158,6 +161,7 @@ for (const width of [320,390,1024,1440,1920]) {
       await page.screenshot({path:process.env.CHECKOUT_SHOTS+'/cart-'+width+'.png',fullPage:true,animations:'disabled'});
     }
     if(process.env.CTA_BASELINE)return;
+    await semanticColor(action,'background-color','--cta-primary-bg');
     const a=(await action.boundingBox())!;
     const rail=(await summary.locator('.purchase-action-bar').boundingBox())!;
     expect(a.height).toBeGreaterThanOrEqual(44);

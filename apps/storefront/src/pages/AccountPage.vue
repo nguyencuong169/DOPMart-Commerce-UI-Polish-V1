@@ -1550,8 +1550,8 @@ const activeOrderArtwork = computed(() => {
               <p v-if="issuerWallet&&dealsState.partnerError" class="purchase-note" role="status">{{dealsState.partnerError}} <DopAsyncButton v-if="v1Wallet" variant="ghost" icon="refresh" class="purchase-text-link" :phase="dealsState.partnerLoading?'checking':'idle'" :disabled="!!changingWallet||!!choosingWallet||dealsState.walletBusy" :label="dealsState.partnerLoading?'Đang tải…':'Thử lại'" @click="loadPartnerVouchers(true)"/><button v-else class="purchase-text-link" type="button" @click="loadPartnerVouchers(true)">Thử lại</button></p>
               <div v-if="v1Wallet" class="v1-wallet-toolbar">
                 <div class="v1-wallet-tabs" role="group" aria-label="Trạng thái voucher">
-                  <button v-for="item in walletTabs" :key="item.key" type="button" class="purchase-btn"
-                    :class="walletTab===item.key?'purchase-btn-primary':'purchase-btn-outline'" :aria-pressed="walletTab===item.key" @click="walletTab=item.key">
+                  <button v-for="item in walletTabs" :key="item.key" type="button" class="purchase-btn purchase-btn-outline"
+                    :aria-pressed="walletTab===item.key" @click="walletTab=item.key">
                     {{ item.label }} ({{ walletSourceUnknown ? "—" : walletCount(item.key) }})
                   </button>
                 </div>

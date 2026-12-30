@@ -60,6 +60,17 @@
   /* Resolved: #FFF7EA — Warm cream tint on hover */
   --cta-secondary-hover: color-mix(in srgb, var(--commerce-promo-warm) 55%, var(--commerce-paper));
 
+  /* Follow-up after an acknowledged save uses the existing golden accent.
+     It is not the busy or success state and must not compete with purchase. */
+  --cta-next-bg: var(--accent);
+  --cta-next-hover: color-mix(in srgb, var(--accent) 90%, var(--text-primary));
+  --cta-next-text: var(--text-primary);
+
+  /* Selected filter/tab/option: visibly selected, without competing with a CTA. */
+  --selection-bg: var(--cta-secondary-hover);
+  --selection-border: var(--cta-secondary-text);
+  --selection-text: var(--text-primary);
+
   /* Ghost CTA — Quiet utility action (15.16:1 on hover) */
   --cta-ghost-text: var(--text-primary);
   --cta-ghost-hover: var(--bg-subtle);
@@ -112,6 +123,7 @@
 
   /* Modular Type Scale (12px floor -> fluid campaign hero) */
   --text-xs: 0.75rem;     /* 12px — captions, badges, unit tags, timestamps */
+  --text-label: 0.8125rem; /* 13px — dense labels/form feedback */
   --text-sm: 0.875rem;    /* 14px — dense commerce body, card titles, secondary controls */
   --text-base: 1rem;      /* 16px — primary reading copy & all mobile form inputs (no iOS zoom) */
   --text-md: 1.125rem;    /* 18px — card group headings, highlighted prices */
