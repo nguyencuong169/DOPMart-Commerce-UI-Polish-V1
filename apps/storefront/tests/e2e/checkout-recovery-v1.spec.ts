@@ -10,7 +10,7 @@ const orderId='qa-previous-order';
 type Body={key:string;recipient:string;phone:string;address:string;expectedTotal:number};
 function order(body:Body,status='pending'){return {id:orderId,checkoutKey:body.key,createdAt:'2026-12-24T08:00:00Z',status,total:body.expectedTotal,
   recipient:body.recipient,phone:body.phone,address:body.address,payment:'cod',subtotal:body.expectedTotal,items:[{productId:product.id,quantity:4,unitId:'single',unitName:'Lon',unitPrice:12500}]};}
-async function setup(page:Page, failure:'before'|'after'|'none'='none', stockConflict=false){
+async function setup(page:Page, failure:'before'|'after'|'malformed'|'none'='none', stockConflict=false){
  const state={calls:[] as Body[],orders:[] as ReturnType<typeof order>[],cart:stockConflict?[{...line,unitId:'pack',unitName:'Lốc 6 lon',unitMultiplier:6,unitPrice:70700,quantity:7,availableUnitStock:7},line]:[line],ordersUnavailable:false,cartUnavailable:false,customer:owner,historyKeys:[] as string[]};
  await page.addInitScript(()=>localStorage.setItem('dop_customer_access_token','fixture-recovery'));
  await page.route('**/'+product.imagePath,route=>route.fulfill({path:fileURLToPath(new URL('../../../api/'+product.imagePath,import.meta.url))}));
@@ -42,6 +42,7 @@ async function setup(page:Page, failure:'before'|'after'|'none'='none', stockCon
      if(existing)json=existing;
      else {json=order(body);state.orders.push(json as ReturnType<typeof order>);state.cart=[];}
      if(state.calls.length===1&&failure==='after')return route.abort('failed');
+     if(state.calls.length===1&&failure==='malformed')return route.fulfill({json:{}});
    }
    await route.fulfill({json});
  });
@@ -189,4 +190,15 @@ test('V1 throttled checkout never silently resubmits and retries the same pendin
  await delivery(page);await expect(confirm(page)).toBeEnabled();await confirm(page).click();
  await expect(page).toHaveURL(/\/orders\?order=qa-previous-order/);
  expect(state.calls.map(c=>c.key)).toEqual([key,key]);expect(state.orders).toHaveLength(1);
+});
+
+test('V1 malformed committed receipt keeps exact recovery key and reads history without another POST',async({page})=>{
+ const s=await setup(page,'malformed');await page.goto('/checkout?ui=v1');await delivery(page);
+ await confirm(page).click();await expect(page.getByText('Chưa xác nhận được đơn hàng.',{exact:false})).toBeVisible();
+ expect(s.calls).toHaveLength(1);expect(s.orders).toHaveLength(1);
+ const key=s.calls[0].key;
+ expect(await page.evaluate(k=>sessionStorage.getItem(k),marker)).toBe(key);
+ await page.reload();await expect(page).toHaveURL(/\/orders\?order=qa-previous-order/);
+ expect(s.historyKeys).toContain(key);expect(s.calls).toHaveLength(1);
+ expect(await page.evaluate(k=>sessionStorage.getItem(k),marker)).toBeNull();
 });

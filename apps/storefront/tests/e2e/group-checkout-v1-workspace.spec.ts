@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { expectFullBleedCheckoutRail, expectCheckoutContentMeasure } from './visualFixture';
 
 const products = [
   {id:'sku-04990', name:'Red Bull', unit:'Lốc 6 lon 250ml', price:70700, imagePath:'uploads/products/sku-04990/pack.webp', category:'drinks'},
@@ -144,6 +145,8 @@ for(const width of [320,390,768,1024,1366,1440,1920]){
    expect(Math.abs(header!.y+header!.height-body!.y)).toBeLessThanOrEqual(1);
    expect(Math.abs(header!.x-body!.x)).toBeLessThanOrEqual(1);
    expect(Math.abs(header!.width-body!.width)).toBeLessThanOrEqual(1);
+   await expectFullBleedCheckoutRail(page,shell,shell.locator(".gs-scroll"));
+   if(width>=768){await expectCheckoutContentMeasure(shell.locator(".gs-sections > .gs-desk"),560);await expectCheckoutContentMeasure(shell.locator(".gs-sections > .gs-roster"),640);}
    await expect(shell.locator('.gs-sections')).toHaveCSS('gap','0px');
    await expect(shell.locator('.gs-sections > .gs-desk')).toHaveCSS('box-shadow','none');
    await expect(shell.locator('.gs-roster')).toHaveCSS('box-shadow','none');
@@ -322,4 +325,56 @@ test('V1 publishes voucher invalidation after a lost checkout response and delay
   await expect(page.getByTestId('group-member-allocations')).toBeVisible();
   await expect.poll(()=>page.evaluate(k=>localStorage.getItem(k),key)).not.toBeNull();
   expect(state.checkoutCalls).toBe(1);
+});
+
+test('V1 group checkout invalidates a reviewed quote offline and requires a fresh review',async({page,context})=>{
+ const s=await fixture(page,0,false,'normal',2);s.status='LOCKED';
+ await page.goto('/group-order/qa-group?ui=v1');
+ await page.locator('#gs-recipient').fill('Thanh');await page.locator('#gs-phone').fill('0900000000');await page.locator('#gs-address').fill('Văn phòng DOP');
+ const review=page.getByRole('button',{name:'Kiểm tra tổng tiền',exact:true});
+ await review.click();
+ const confirm=page.getByRole('button',{name:'Xác nhận đặt hàng (COD)',exact:true});
+ await expect(confirm).toBeEnabled();const count=s.quoteRequests.length;
+ await context.setOffline(true);
+ await expect(page.getByText('Mất kết nối mạng.',{exact:false})).toBeVisible();
+ await expect(review).toBeDisabled();await expect(confirm).toHaveCount(0);
+ expect(s.checkoutCalls).toBe(0);
+ await context.setOffline(false);await expect(review).toBeEnabled();await review.click();
+ await expect(confirm).toBeEnabled();expect(s.quoteRequests.length).toBeGreaterThan(count);
+ expect(s.checkoutCalls).toBe(0);
+});
+
+test('V1 group mobile independent panels keep member products and validate closed delivery',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  const state=await fixture(page,0,false,'normal',2);state.status='LOCKED';
+  await page.goto('/group-order/qa-group?ui=v1');
+  const delivery=page.locator('#gs-delivery-panel-toggle'),payment=page.locator('#gs-payment-panel-toggle'),products=page.locator('#group-cart-items-toggle');
+  await expect(delivery).toBeVisible();await expect(payment).toHaveAttribute('aria-expanded','false');
+  await expect(products).toHaveAttribute('aria-expanded','true');
+  await delivery.click();await expect(page.locator('#gs-recipient')).toBeHidden();
+  await page.getByRole('button',{name:'Kiểm tra tổng tiền'}).click();
+  await expect(delivery).toHaveAttribute('aria-expanded','true');await expect(page.locator('#gs-recipient')).toBeFocused();
+  await page.locator('#gs-recipient').fill('Thanh');
+  await page.locator('#gs-phone').fill('0900000000');
+  await page.locator('#gs-address').fill('Văn phòng DOP');
+  await delivery.click();await payment.click();await expect(page.locator('#gs-payment-panel')).toBeVisible();await payment.click();
+  await products.click();await expect(page.locator('#group-cart-items')).toBeHidden();await products.click();
+  await expect(page.locator('#group-cart-items .gs-member')).toHaveCount(2);
+  await page.getByRole('button',{name:'Kiểm tra tổng tiền'}).click();
+  await expect(page.getByRole('button',{name:'Xác nhận đặt hàng (COD)'})).toBeEnabled();
+  await expect(delivery).toHaveAccessibleDescription('Đã kiểm tra tổng tiền');
+  const reviewedVoucher=page.locator('#gs-reviewed-voucher-panel-toggle');
+  await expect(reviewedVoucher).toHaveAttribute('aria-expanded','false');
+  await reviewedVoucher.click();await expect(page.locator('#gs-reviewed-voucher-panel')).toBeVisible();
+  await reviewedVoucher.click();
+
+  if(process.env.CHECKOUT_PANEL_SHOTS){
+    await page.evaluate(()=>scrollTo(0,0));await page.screenshot({path:process.env.CHECKOUT_PANEL_SHOTS+'/group-compact.png',fullPage:true,animations:'disabled'});
+  }
+  await delivery.click();await expect(page.locator('.gs-reviewed-delivery')).toContainText('Văn phòng DOP');
+  await reviewedVoucher.click();await page.getByRole('button',{name:'Sửa voucher',exact:true}).click();
+  await expect(page.locator('#group-delivery .gs-v1-voucher-disclosure summary')).toBeFocused();
+  await expect(page.locator('#group-delivery .gs-v1-voucher-disclosure')).toHaveJSProperty('open',true);
+  await page.getByRole('button',{name:'Kiểm tra tổng tiền'}).click();
+  await page.setViewportSize({width:1440,height:900});await expect(delivery).toBeHidden();await expect(page.locator('.gs-reviewed-delivery')).toBeVisible();
 });

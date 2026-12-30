@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { expandCheckoutPanel } from './visualFixture';
 
 const product = { id:'checkout-item', name:'Sản phẩm QA', price:25000, unit:'Lon',
   category:'drinks', active:true, inventory:{quantity:30,availableQuantity:30} };
@@ -9,7 +10,7 @@ const addresses = [
 async function setup(page: Page, change: 'price'|'voucher'|'gift'|'token' = 'price') {
   const calls: {key:string; code?:string; sellerVoucherCodes?:unknown}[] = [];
   const orders: {id:string; checkoutKey:string}[] = [];
-  const state = { subtotal:50000, addressUnavailable:false, addressReads:0, calls, orders };
+  const state = { subtotal:50000, addressUnavailable:false, addressReads:0, quoteReads:0, malformedQuote:false, calls, orders };
   const quote = (body: {usePrepaid:boolean; autoVoucher?:boolean; code?:string}) => {
     const subtotal = state.subtotal;
     const code = change === 'voucher' && body.autoVoucher ? (calls.length ? 'NEW10' : 'DOP10') : body.code;
@@ -33,9 +34,11 @@ async function setup(page: Page, change: 'price'|'voucher'|'gift'|'token' = 'pri
     if (path === '/api/commerce/orders') return route.fulfill({json:orders});
     if (path === '/api/commerce/cart') return route.fulfill({json:orders.length ? [] : [{productId:product.id,quantity:2,unitName:'Lon',unitPrice:25000,availableUnitStock:30,product}]});
     if (path === '/api/commerce/quote') {
+      state.quoteReads++;
       if (route.request().postDataJSON().code === 'HETHAN')
         return route.fulfill({status:400,json:{code:'VOUCHER_EXPIRED',message:'Mã ưu đãi đã hết hạn.'}});
-      return route.fulfill({json:quote(route.request().postDataJSON())});
+      const result = quote(route.request().postDataJSON());
+      return route.fulfill({json:state.malformedQuote ? {...result,reviewToken:undefined} : result});
     }
     if (path === '/api/commerce/checkout') {
       const body = route.request().postDataJSON();
@@ -135,6 +138,7 @@ for (const design of ['v1','v3']) test(design+' reviews a changed Gift debit eve
   await page.locator('#chk-name').fill(addresses[0].recipient);
   await page.locator('#chk-phone').fill(addresses[0].phone);
   await page.locator('#chk-street').fill(addresses[0].address);
+  await expandCheckoutPanel(page,'checkout-payment-panel');
   await page.getByRole(design==='v1'?'radio':'checkbox',{name:'Dùng số dư Thẻ DOP Mart'}).check();
   const review = page.getByRole('button',{name:'Kiểm tra đơn hàng',exact:true});
   if (design==='v3') await review.click();
@@ -178,6 +182,7 @@ test('voucher rejection stays in view and returns keyboard focus to the field', 
   await page.setViewportSize({width,height:width < 768 ? 780 : 768});
   await page.goto('/checkout?ui=v1');
   await chooseFirstAddress(page);
+  await expandCheckoutPanel(page,'checkout-voucher-panel');
   const voucher = page.getByRole('textbox',{name:'Mã ưu đãi'});
   await voucher.fill('HETHAN');
   await voucher.press('Enter');
@@ -274,4 +279,28 @@ test('uncertain retry keeps its original key across a token-only conflict and re
   expect(state.calls[2]).toEqual({...state.calls[0],reviewToken:'renewed'});
   expect(state.orders).toHaveLength(1);
   expect(await page.evaluate(() => sessionStorage.getItem('dopmart.checkout.pending.v1.ui-checkout'))).toBeNull();
+});
+
+test('V1 checkout disables writes offline and revalidates after reconnection',async({page,context})=>{
+  const s=await setup(page);await page.goto('/checkout?ui=v1');await chooseFirstAddress(page);
+  await expect(confirm(page)).toBeEnabled();
+  const count=s.quoteReads;
+  await context.setOffline(true);
+  await expect(page.getByText('Mất kết nối mạng.',{exact:false})).toBeVisible();
+  await expect(confirm(page)).toBeDisabled();
+  expect(s.calls).toHaveLength(0);
+  await context.setOffline(false);
+  await expect.poll(()=>s.quoteReads).toBeGreaterThan(count);
+  await expect(confirm(page)).toBeEnabled();
+  await expect(page.locator('#chk-name')).toHaveValue(addresses[0].recipient);
+  expect(s.calls).toHaveLength(0);
+});
+test('V1 checkout rejects a quote missing the review token until retried',async({page})=>{
+  const s=await setup(page);s.malformedQuote=true;
+  await page.goto('/checkout?ui=v1');await chooseFirstAddress(page);
+  await expect(page.getByText('Chưa nhận được báo giá đầy đủ.',{exact:false})).toBeVisible();
+  await expect(confirm(page)).toBeDisabled();expect(s.calls).toHaveLength(0);
+  s.malformedQuote=false;
+  await page.getByRole('button',{name:'Kiểm tra tổng tiền',exact:true}).click();
+  await expect(confirm(page)).toBeEnabled();expect(s.calls).toHaveLength(0);
 });

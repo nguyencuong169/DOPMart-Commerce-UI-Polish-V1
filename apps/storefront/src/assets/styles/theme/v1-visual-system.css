@@ -12,6 +12,9 @@ html[data-storefront-design="v1"] {
   --v1-transaction-thumb: 72px;
   --v1-cart-thumb: 88px;
   --v1-transaction-cta: min(48%, 320px);
+  --v1-checkout-form-measure: 560px;
+  --v1-checkout-summary-measure: 640px;
+  --v1-checkout-compact-measure: 520px;
 }
 @media (min-width: 768px) and (max-width: 1199px) {
   html[data-storefront-design="v1"] { --v1-cart-thumb: 76px; }

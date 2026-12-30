@@ -53,3 +53,42 @@ export async function semanticColor(control:Locator, property:'background-color'
     return want[3]===255 && rgba(actual).every((channel,i)=>Math.abs(channel-want[i])<=1);
   },{property,token}),{message:property+' must use '+token}).toBe(true);
 }
+
+// Checkout uses the same outer rail as the rest of V1. Only each panel's
+// contents have a readable measure: the page, header and divider stay put.
+export async function expectFullBleedCheckoutRail(page:Page, container:Locator, workspace:Locator){
+  const outer=await page.locator('.storefront-content').evaluate(el=>{
+    const cs=getComputedStyle(el),r=el.getBoundingClientRect();
+    return {width:el.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight),
+      x:r.x+parseFloat(cs.borderLeftWidth)+parseFloat(cs.paddingLeft)};
+  });
+  const rail=await container.evaluate(el=>{
+    const cs=getComputedStyle(el),r=el.getBoundingClientRect();
+    return {width:r.width,x:r.x,left:parseFloat(cs.paddingLeft),right:parseFloat(cs.paddingRight)};
+  });
+  const b=(await workspace.boundingBox())!;
+  expect(Math.abs(rail.width-outer.width)).toBeLessThanOrEqual(2);
+  expect(Math.abs(rail.x-outer.x)).toBeLessThanOrEqual(2);
+  expect(Math.abs(b.x-rail.x-rail.left)).toBeLessThanOrEqual(2);
+  expect(Math.abs(b.width-(rail.width-rail.left-rail.right))).toBeLessThanOrEqual(2);
+}
+
+export async function expectCheckoutContentMeasure(panel:Locator, max:number){
+  const metrics=await panel.evaluate(el=>{
+    const cs=getComputedStyle(el);
+    const left=parseFloat(cs.paddingLeft),right=parseFloat(cs.paddingRight);
+    return {width:el.clientWidth-left-right,left,right};
+  });
+  expect(metrics.width).toBeLessThanOrEqual(max+2);
+  expect(Math.abs(metrics.left-metrics.right)).toBeLessThanOrEqual(2);
+}
+
+// Exercise the same mobile disclosure the shopper uses; desktop has no toggle.
+export async function expandCheckoutPanel(page:Page, id:string){
+  if((page.viewportSize()?.width??1280)>=768)return;
+  await expect(page.locator('html')).toHaveAttribute('data-storefront-design',/^(v1|v2|v3)$/);
+  if(await page.locator('html').getAttribute('data-storefront-design')!=='v1')return;
+  const toggle=page.locator('#'+id+'-toggle');
+  await expect(toggle).toBeVisible();
+  if(await toggle.getAttribute('aria-expanded')==='false')await toggle.click();
+}

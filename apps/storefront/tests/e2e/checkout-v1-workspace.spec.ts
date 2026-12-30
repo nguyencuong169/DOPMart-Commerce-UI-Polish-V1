@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
-import { semanticColor } from './visualFixture';
+import { semanticColor, expectFullBleedCheckoutRail, expectCheckoutContentMeasure, expandCheckoutPanel } from './visualFixture';
 
 const catalog = [
   {id:'sku-07617',name:'Red Bull Extra',price:11200,unit:'Lon 250ml',category:'drinks',imagePath:'uploads/products/sku-07617/packshot.webp',qty:2},
@@ -46,6 +46,7 @@ for(const width of [320,390,768,1024,1366,1440,1920]){
    await page.locator('#chk-street').blur();
    await expect(page.getByRole('button',{name:'Xác nhận đặt hàng',exact:true})).toBeEnabled();
    const before=!!process.env.CHECKOUT_BASELINE;
+   if(!before){await expandCheckoutPanel(page,'checkout-payment-panel');await expandCheckoutPanel(page,'checkout-voucher-panel');}
    const gift=page.getByRole(before?'checkbox':'radio',{name:'Dùng số dư Thẻ DOP Mart'});
    await expect(gift).not.toBeChecked();
    const snapshot=async(name:string)=>{
@@ -103,6 +104,8 @@ for(const width of [320,390,768,1024,1366,1440,1920]){
      expect(Math.abs(h.y+h.height-w.y)).toBeLessThanOrEqual(1);
      expect(Math.abs(h.x-w.x)).toBeLessThanOrEqual(1);
      expect(Math.abs(h.width-w.width)).toBeLessThanOrEqual(1);
+     await expectFullBleedCheckoutRail(page,page.locator("#checkout-view > .container"),workspace);
+     if(width>=768){await expectCheckoutContentMeasure(form,560);await expectCheckoutContentMeasure(order,640);}
      const f=(await form.boundingBox())!,o=(await order.boundingBox())!;
      const thumb=order.locator('.checkout25-order-image').first();
      await expect(thumb).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
@@ -168,6 +171,7 @@ for(const width of [320,390,768,1024,1366,1440,1920]){
 }
 test('V1 no balance remains ordinary COD, no fake chooser',async({page})=>{
  await setup(page,0);await page.goto('/checkout?ui=v1');
+ await expandCheckoutPanel(page,'checkout-payment-panel');await expandCheckoutPanel(page,'checkout-voucher-panel');
  await expect(page.locator('.checkout-v1-tender-static')).toBeVisible();
  await expect(page.getByRole('radio',{name:'Dùng số dư Thẻ DOP Mart'})).toHaveCount(0);
  await expect(page.locator('#checkout-voucher')).toBeVisible();
@@ -306,7 +310,7 @@ for(const width of [320,390]) test('V1 mobile compact order review keeps a singl
   const summary=page.getByRole('complementary',{name:'Đơn hàng của bạn'});
   const review=summary.getByRole('button',{name:/Xem đơn • 4 sản phẩm/});
   const cta=summary.getByRole('button',{name:'Xác nhận đặt hàng',exact:true});
-  const heading=summary.getByRole('heading',{name:'Đơn hàng của bạn'});
+  const heading=summary.getByRole('button',{name:'Đơn hàng của bạn',exact:true});
   await page.locator('#chk-name').fill('Nguyễn Minh Anh');
   await page.locator('#chk-phone').fill('0900000000');
   await page.locator('#chk-street').fill('Bàn A12 · Tầng 3');
@@ -338,6 +342,7 @@ for(const width of [320,390]) test('V1 mobile compact order review keeps a singl
     await review.click();
     await page.screenshot({path:process.env.CHECKOUT_COMPACT_SHOTS+'/checkout-review-'+width+'.png',animations:'disabled'});
   }
+  await expandCheckoutPanel(page,'checkout-payment-panel');
   await page.getByRole('radio',{name:'Dùng số dư Thẻ DOP Mart'}).check();
   await expect(review).toHaveAccessibleName(/Không thu COD: 0đ/);
   await expect(cta).toBeEnabled();
@@ -351,4 +356,65 @@ for(const width of [320,390]) test('V1 mobile compact order review keeps a singl
   await expect(review).toHaveCount(0);
   await expect(summary.locator('.purchase-rail-amount strong')).toHaveText('0đ');
   await expect(cta).toBeEnabled();
+});
+
+for (const width of [1440,1920]) {
+  test('V1 cart to checkout keeps the same full-bleed rail '+width,async({page})=>{
+    await page.setViewportSize({width,height:900});await setup(page);
+    await page.goto('/cart?ui=v1');
+    const cartAction=page.getByRole('complementary',{name:'Tóm tắt đơn hàng'}).getByRole('button',{name:/^Thanh toán/});
+    await expect(cartAction).toBeEnabled();
+    const cart=(await page.locator('#cart-view .purchase-layout').boundingBox())!;
+    await cartAction.click();
+    const workspace=page.locator('#checkout-view .purchase-layout');
+    await expect(workspace).toBeVisible();
+    const checkout=(await workspace.boundingBox())!;
+    expect(Math.abs(cart.x-checkout.x)).toBeLessThanOrEqual(2);
+    expect(Math.abs(cart.width-checkout.width)).toBeLessThanOrEqual(2);
+  });
+}
+
+for(const width of [320,375,390,430]) test('V1 mobile checkout independent disclosure panels '+width,async({page})=>{
+  await page.setViewportSize({width,height:844});
+  const requests=await setup(page);
+  await page.goto('/checkout?ui=v1');
+  const toggle=(name:string)=>page.locator('#checkout-'+name+'-panel-toggle');
+  const body=(name:string)=>page.locator('#checkout-'+name+'-panel');
+  await expect(toggle('delivery')).toHaveAttribute('aria-expanded','true');
+  await expect(toggle('payment')).toHaveAttribute('aria-expanded','false');
+  await expect(toggle('voucher')).toHaveAttribute('aria-expanded','false');
+  await expect(toggle('products')).toHaveAttribute('aria-expanded','true');
+  await expect(body('voucher')).toBeHidden();
+  // The profile can prefill the name; explicitly invalidate the field under test.
+  await page.locator('#chk-name').fill('');
+  await toggle('delivery').click();
+  await expect(body('delivery')).toBeHidden();
+  await page.getByRole('button',{name:'Bổ sung thông tin',exact:true}).click();
+  await expect(toggle('delivery')).toHaveAttribute('aria-expanded','true');
+  await expect(page.locator('#chk-name')).toBeFocused();
+  await page.locator('#chk-name').fill('Nguyễn Minh Anh');
+  await page.locator('#chk-phone').fill('0900000000');
+  await page.locator('#chk-street').fill('Bàn A12 · Tầng 3');
+  await page.locator('#chk-street').blur();
+  await expect(page.getByRole('button',{name:'Xác nhận đặt hàng',exact:true})).toBeEnabled();
+  const count=requests.length;
+  await toggle('delivery').click(); await expect(body('delivery')).toBeHidden();
+  await toggle('payment').click(); await expect(body('payment')).toBeVisible();
+  await toggle('payment').click();
+  await toggle('voucher').click(); await expect(body('voucher')).toBeVisible();
+  await toggle('voucher').click();
+  await toggle('products').click();await expect(body('products')).toBeHidden();
+  expect(requests.length).toBe(count);
+  const review=page.getByRole('button',{name:/Xem đơn •/});
+  await review.click();await expect(body('products')).toBeVisible();await expect(toggle('products')).toBeFocused();
+  await expect(toggle('delivery')).toHaveAttribute('aria-expanded','false');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  if(process.env.CHECKOUT_PANEL_SHOTS&&width===390){
+    await page.evaluate(()=>scrollTo(0,0));await page.screenshot({path:process.env.CHECKOUT_PANEL_SHOTS+'/personal-compact.png',fullPage:true,animations:'disabled'});
+    await toggle('delivery').click();await toggle('payment').click();await toggle('voucher').click();
+    await page.evaluate(()=>scrollTo(0,0));await page.screenshot({path:process.env.CHECKOUT_PANEL_SHOTS+'/personal-expanded.png',fullPage:true,animations:'disabled'});
+  }
+  await page.setViewportSize({width:1440,height:900});
+  for(const name of ['delivery','payment','voucher','products']){await expect(toggle(name)).toBeHidden();await expect(body(name)).toBeVisible();}
+  await expect(page.locator('#chk-name')).toHaveValue('Nguyễn Minh Anh');
 });

@@ -128,9 +128,9 @@ for(const width of [320,390]) test('V1 guest mobile review retains selected coun
   await expect(submit(page)).toBeEnabled();
   if(process.env.CHECKOUT_COMPACT_SHOTS)await page.screenshot({path:process.env.CHECKOUT_COMPACT_SHOTS+'/guest-'+width+'.png',animations:'disabled'});
   await review.click();
-  await expect(page.locator('#guest-order-heading')).toBeFocused();
+  await expect(page.locator('#guest-products-panel-toggle')).toBeFocused();
   if(process.env.CHECKOUT_COMPACT_SHOTS)await page.screenshot({path:process.env.CHECKOUT_COMPACT_SHOTS+'/guest-review-'+width+'.png',animations:'disabled'});
-  await expect(page.locator('#guest-order-heading')).toBeInViewport();
+  await expect(page.locator('#guest-products-panel-toggle')).toBeInViewport();
   const back=page.locator('.guest-summary > .guest-secondary');
   const backRect=(await back.boundingBox())!, summaryRect=(await page.locator('.guest-summary').boundingBox())!;
   expect(backRect.height).toBeGreaterThanOrEqual(44);expect(backRect.width).toBeLessThan(summaryRect.width-50);
@@ -142,7 +142,7 @@ for(const width of [320,390]) test('V1 guest mobile review retains selected coun
   await expect(submit(page)).toBeEnabled();
   await review.focus();
   await review.press('Enter');
-  await expect(page.locator('#guest-order-heading')).toBeFocused();
+  await expect(page.locator('#guest-products-panel-toggle')).toBeFocused();
   expect(s.posts).toHaveLength(0);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
@@ -215,4 +215,40 @@ for(const width of [390,1440]) test('V1 guest flow preserves selection, payment,
  }finally{release();}
  await expect(page.getByRole('heading',{name:'Đã nhận đơn của bạn!'})).toBeVisible();
  expect(state.posts).toHaveLength(1);
+});
+
+test('V1 guest checkout blocks offline and verifies fresh prices before allowing submit',async({page,context})=>{
+ const s=await fixture(page);await enter(page,'v1','');await expect(submit(page)).toBeEnabled();
+ const count=s.quotes;await context.setOffline(true);
+ await expect(page.getByText('Mất kết nối mạng.',{exact:false})).toBeVisible();
+ await expect(submit(page)).toBeDisabled();expect(s.posts).toHaveLength(0);
+ await context.setOffline(false);await expect.poll(()=>s.quotes).toBeGreaterThan(count);
+ await expect(submit(page)).toBeEnabled();expect(s.posts).toHaveLength(0);
+});
+
+test('V1 guest mobile collapses panels without losing delivery or submitting',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  const s=await fixture(page);
+  await enter(page,'v1','');
+  const toggle=(name:string)=>page.locator('#guest-'+name+'-panel-toggle');
+  const body=(name:string)=>page.locator('#guest-'+name+'-panel');
+  await expect(toggle('method')).toBeVisible();
+  await expect(toggle('payment')).toHaveAttribute('aria-expanded','false');
+  await page.getByRole('radio',{name:/DOP giao hàng/}).check();
+  await page.locator('#guest-name').fill('QA đồng nghiệp');
+  await page.locator('#guest-floor-14').check();
+  await expect(submit(page)).toBeEnabled();
+  await toggle('method').click();await expect(body('method')).toBeHidden();
+  await toggle('delivery').click();await expect(body('delivery')).toBeHidden();
+  await toggle('products').click();await expect(body('products')).toBeHidden();
+  await page.getByRole('button',{name:/Xem đơn •/}).click();
+  await expect(body('products')).toBeVisible();await expect(toggle('products')).toBeFocused();
+  await expect(submit(page)).toBeEnabled();
+  expect(s.posts).toHaveLength(0);
+  if(process.env.CHECKOUT_PANEL_SHOTS){
+    await page.evaluate(()=>scrollTo(0,0));await page.screenshot({path:process.env.CHECKOUT_PANEL_SHOTS+'/guest-compact.png',fullPage:true,animations:'disabled'});
+  }
+  await toggle('delivery').click();await expect(page.locator('#guest-name')).toHaveValue('QA đồng nghiệp');
+  await expect(page.locator('#guest-floor-14')).toBeChecked();
+  await page.setViewportSize({width:1440,height:900});await expect(toggle('payment')).toBeHidden();await expect(body('payment')).toBeVisible();
 });

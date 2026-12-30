@@ -799,6 +799,14 @@ html[data-storefront-design="v1"] .group-studio .gs-steps [data-complete="true"]
 }
 .group-studio.gs-v1-review .gs-sections > .gs-desk { gap:14px; align-content:start; }
 .group-studio.gs-v1-review .gs-sections > .gs-roster { align-self:start; }
+@media (min-width:768px) {
+  .group-studio.gs-v1-review[data-presentation="commerce"] .gs-sections > .gs-desk {
+    padding-inline:max(var(--gs-panel-padding),calc((100% - var(--v1-checkout-form-measure)) / 2));
+  }
+  .group-studio.gs-v1-review[data-presentation="commerce"] .gs-sections > .gs-roster {
+    padding-inline:max(var(--gs-panel-padding),calc((100% - var(--v1-checkout-summary-measure)) / 2));
+  }
+}
 .group-studio.gs-v1-review .gs-sections > .gs-desk > .gs-desk {
   gap:10px; padding:0; border:0; background:transparent;
 }
@@ -810,9 +818,9 @@ html[data-storefront-design="v1"] .group-studio .gs-steps [data-complete="true"]
 .gs-v1-review .gs-reviewed-heading { display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:6px; }
 .gs-v1-review .gs-reviewed-heading h3 { font-size:var(--commerce-body-size); }
 .gs-v1-review .gs-reviewed-delivery dl { display:grid; gap:8px; margin:0; }
-.gs-v1-review .gs-reviewed-delivery dl > div { display:grid; grid-template-columns:minmax(85px,.35fr) minmax(0,1fr); gap:8px; align-items:baseline; }
+.gs-v1-review .gs-reviewed-delivery dl > div { display:grid; grid-template-columns:minmax(85px,max-content) minmax(0,1fr); gap:12px; align-items:baseline; }
 .gs-v1-review .gs-reviewed-delivery dt { color:var(--commerce-muted); font-size:var(--commerce-caption-size); }
-.gs-v1-review .gs-reviewed-delivery dd { margin:0; font-weight:650; font-size:var(--commerce-body-size); overflow-wrap:anywhere; }
+.gs-v1-review .gs-reviewed-delivery dd { margin:0; font-weight:400; font-size:var(--commerce-body-size); overflow-wrap:anywhere; }
 .gs-v1-review .gs-checkout-cod { display:grid; gap:5px; border:1px solid var(--commerce-line); border-radius:var(--commerce-control-radius); background:var(--commerce-neutral); padding:12px; }
 .gs-v1-review .gs-checkout-cod[data-confirmed="true"] { background:var(--commerce-success-bg); border-color:var(--commerce-line); }
 .gs-v1-review .gs-flow-cod { display:flex; align-items:center; gap:6px; font-size:var(--commerce-body-size); }

@@ -1,3 +1,4 @@
+import { expandCheckoutPanel } from './visualFixture';
 import {expect,test,type Page} from '@playwright/test';
 const code='SAME10';
 const stores=['shop-a','shop-b'].map((id,i)=>({id,name:'Gian hàng '+(i?'B':'A'),logoPath:null,tagline:'Món ngon',description:'',ownerName:'QA',contactInfo:'',themeTone:'orange',status:'ACTIVE',sortOrder:i,availability:'open',isOpenNow:true,selfFulfilled:true,voucherEligible:true,activeProductCount:1,availableProductCount:1,inStockProductCount:1}));
@@ -135,6 +136,7 @@ test('V1 partner issuer wallet, shop discovery and targeted checkout recovery',a
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  await page.getByRole('button',{name:'Chọn mã '+code,exact:true}).click();
  await page.getByRole('button',{name:/^Thanh toán/}).click();
+ await expandCheckoutPanel(page,'checkout-voucher-panel');
  await expect(page.getByText('Đã áp dụng '+code+' · giảm 1.000đ',{exact:true})).toBeVisible();
  await expect(page.getByLabel('Voucher · Gian hàng A')).toBeVisible();
  const ratio=await page.locator('div.market-seller-voucher-slot').evaluate(el=>el.getBoundingClientRect().width/(el.parentElement?.getBoundingClientRect().width??1));
@@ -146,6 +148,7 @@ test('V1 partner issuer wallet, shop discovery and targeted checkout recovery',a
  expect(quotes.at(-1).sellerVoucherCodes).toEqual({'shop-a':code});
  const quoteCount=quotes.length;
  await page.reload();
+ await expandCheckoutPanel(page,'checkout-voucher-panel');
  await expect(page.locator('#checkout-voucher')).toHaveValue(code);
  await expect(page.getByLabel('Voucher · Gian hàng A')).toHaveValue(code);
  await expect(page.getByText('Đã áp dụng '+code+' · giảm 2.000đ')).toBeVisible();
@@ -316,6 +319,7 @@ for(const version of ['v1','v3',...(v43?['v43']:[])]){
    await page.locator('#live-voucher input').fill(code);
    await page.locator('#live-voucher input').press('Enter');
   }else{
+   await expandCheckoutPanel(page,'checkout-voucher-panel');
    await page.locator('#chk-name').fill('QA Buyer');
    await page.locator('#chk-phone').fill('0900000000');
    await page.locator('#chk-street').fill('Tầng 14 QA');
@@ -493,6 +497,7 @@ test('V1 wallet opens the selected group and never changes a personal voucher dr
 test('V1 checkout quote shows pending only on the triggering issuer and prevents competing actions',async({page})=>{
  const {quotes}=await fixture(page,true);
  await page.goto('/checkout?ui=v1');
+ await expandCheckoutPanel(page,'checkout-voucher-panel');
  const dopInput=page.locator('#checkout-voucher');
  const dopButton=page.locator('.checkout25-voucher button').first();
  const sellerInput=page.getByLabel('Voucher · Gian hàng A',{exact:true});
@@ -546,6 +551,7 @@ test('V1 checkout saved partner chooser keeps its exact pending control while ch
  const {rows}=await fixture(page);
  rows[0].saved=true;
  await page.goto('/checkout?ui=v1');
+ await expandCheckoutPanel(page,'checkout-voucher-panel');
  const field=page.getByLabel('Voucher · Gian hàng A',{exact:true});
  await expect(field).toBeEnabled();
  const group=page.locator('div.market-seller-voucher-slot');
@@ -574,6 +580,7 @@ test('V1 checkout saved partner chooser keeps its exact pending control while ch
 test('V1 checkout normalized unchanged seller code does not quote again on Enter',async({page})=>{
  const {quotes}=await fixture(page);
  await page.goto('/checkout?ui=v1');
+ await expandCheckoutPanel(page,'checkout-voucher-panel');
  const sellerInput=page.getByLabel('Voucher · Gian hàng A',{exact:true});
  await expect(sellerInput).toBeEnabled();await sellerInput.fill(code);
  await page.getByRole('button',{name:'Kiểm tra voucher gian hàng',exact:true}).click();

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import {fileURLToPath} from 'node:url';
 import {enter,guestPartner,targets} from './guestCheckoutTargets';
+import { expectFullBleedCheckoutRail, expectCheckoutContentMeasure } from './visualFixture';
 const product={id:'guest-qa',name:'Red Bull 250ml',price:12000,unit:'Lon',category:'drinks',brand:'Red Bull',active:true,imagePath:'uploads/products/sku-04990/can.webp',inventory:{quantity:12,availableQuantity:12},units:[{id:'guest-unit',name:'Lon',price:12000,multiplier:1,isDefault:true,imagePath:'uploads/products/sku-04990/can.webp'}]};
 const other={...product,id:'guest-other',name:'Món chưa chọn',units:[]};
 async function fixture(page:Page,partner=false,uncertain=false,cancelled=false,statusAfter?:()=>string){
@@ -38,7 +39,7 @@ async function fixture(page:Page,partner=false,uncertain=false,cancelled=false,s
  return requests;
 }
 for(const {version,origin} of targets)test.describe(version,()=>{
- for(const width of [390,1440])test('pickup and delivery options at '+width,async({page})=>{
+ for(const width of (version==='v1'?[390,768,1440,1920]:[390,1440]))test('pickup and delivery options at '+width,async({page})=>{
   const requests=await fixture(page);
   await page.setViewportSize({width,height:900});
   await enter(page,version,origin);
@@ -65,10 +66,17 @@ for(const {version,origin} of targets)test.describe(version,()=>{
     await expect(panel.locator('.guest-summary')).toHaveCSS('box-shadow','none');
     const header=(await panel.locator('.guest-checkout-banner').boundingBox())!, layout=(await panel.boundingBox())!;
     expect(Math.abs(header.width-(layout.width-2))).toBeLessThanOrEqual(1);
+    await expectFullBleedCheckoutRail(page,page.locator(".guest-checkout-page > .container"),panel);
     if(width>=768){
+      await expectCheckoutContentMeasure(panel.locator("#guest-order-form"),520);
+      await expectCheckoutContentMeasure(panel.locator(".guest-summary"),560);
       const form=(await panel.locator('#guest-order-form').boundingBox())!,order=(await panel.locator('.guest-summary').boundingBox())!;
       expect(Math.abs(form.width-order.width)).toBeLessThanOrEqual(1);
-      expect(Math.abs(form.x+form.width-order.x)).toBeLessThanOrEqual(1);
+      if(width>=960) expect(Math.abs(form.x+form.width-order.x)).toBeLessThanOrEqual(1);
+      else {
+        expect(Math.abs(form.x-order.x)).toBeLessThanOrEqual(1);
+        expect(Math.abs(form.y+form.height-order.y)).toBeLessThanOrEqual(1);
+      }
       const confirm=(await submit.boundingBox())!;
       expect(confirm.width).toBeLessThanOrEqual(Math.min(320,order.width*.5)+1);
       expect(Math.abs((confirm.x+confirm.width/2)-(order.x+order.width/2))).toBeLessThanOrEqual(2);

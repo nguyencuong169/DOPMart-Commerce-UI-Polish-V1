@@ -1,3 +1,4 @@
+import { expandCheckoutPanel } from './visualFixture';
 import { expect, test, type Page } from '@playwright/test';
 
 const plans = [
@@ -382,6 +383,7 @@ for (const [design, explicitOrigin] of [['v1', includesV1], ['v3', includesV3]] 
       const totals = { subtotal:60_000, shippingFee:0, shippingDiscount:0, merchandiseDiscount:0, discount:0, total:60_000 };
       const product = { id:'sku-a', name:'Snack', category:'snack', price:60_000, unit:'Gói', brand:'DOP', active:true, inventory:{ quantity:12, availableQuantity:12 } };
       let postCount = 0, checkedQuotes = 0, uncheckedQuotes = 0;
+      let checkoutKey:string|undefined;
       await page.route('**/api/**', async route => {
         const path = new URL(route.request().url()).pathname;
         let json: unknown = [];
@@ -403,18 +405,20 @@ for (const [design, explicitOrigin] of [['v1', includesV1], ['v3', includesV3]] 
             reviewToken:body.usePrepaid ? 'use-card' : 'no-card', amountDue:body.usePrepaid ? 0 : total,
             prepaid:{ balance:100_000, eligible:total, applied:body.usePrepaid ? total : 0, remaining:body.usePrepaid ? 100_000-total : 100_000 }};
         }
-        const order = { id:'fixture-order',createdAt:'2026-12-23T03:00:00Z',status:'pending',items:[],total:60_000,payment:'prepaid',prepaidAmount:60_000,amountDue:0,remainingAmountDue:0 };
+        const order = { id:'fixture-order', checkoutKey, createdAt:'2026-12-23T03:00:00Z',status:'pending',items:[],total:60_000,payment:'prepaid',prepaidAmount:60_000,amountDue:0,remainingAmountDue:0 };
         if (path === '/api/commerce/checkout') {
           const body = route.request().postDataJSON();
           expect(body).toMatchObject({payment:'cod',usePrepaid:true,expectedTotal:60_000,expectedPrepaidAmount:60_000,expectedAmountDue:0,reviewToken:'use-card'});
           expect(body.code).toBeUndefined();expect(body.sellerVoucherCodes).toBeUndefined();
           postCount++;
-          json = order;
+          checkoutKey=body.key;
+          json = {...order,checkoutKey};
         }
         if (path === '/api/commerce/orders') json = postCount ? [order] : [];
         await route.fulfill({ headers: fixtureHeaders, json });
       });
       await enter(page, '/checkout');
+      await expandCheckoutPanel(page,'checkout-payment-panel');await expandCheckoutPanel(page,'checkout-voucher-panel');
       const option = page.getByRole(design==='v1'?'radio':'checkbox', { name:'Dùng số dư Thẻ DOP Mart' });
       const optOut=()=>design==='v1'?page.getByRole('radio',{name:'COD và voucher'}).check():option.uncheck();
       await expect(option).not.toBeChecked();
