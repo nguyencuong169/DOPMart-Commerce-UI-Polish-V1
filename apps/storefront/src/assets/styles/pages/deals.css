@@ -980,6 +980,12 @@ html[data-storefront-design="v1"] :is(.market-seller-voucher-label,.gs-compact-s
   min-height:48px; height:auto; padding:8px 12px; font-size:var(--commerce-caption-size);
   line-height:var(--leading-snug); white-space:normal; text-align:center;
 }
+html[data-storefront-design="v1"] .customer26-voucher-panel .v1-wallet-tabs .purchase-btn[aria-pressed=false] {
+  background: var(--commerce-paper); border-color: var(--border-strong-field); color: var(--cta-ghost-text);
+}
+html[data-storefront-design="v1"] .customer26-voucher-panel .v1-wallet-tabs .purchase-btn[aria-pressed=false]:hover {
+  background: var(--cta-ghost-hover);
+}
 html[data-storefront-design="v1"] .customer26-voucher-panel .v1-wallet-tabs .purchase-btn[aria-pressed=true] {
   background:var(--selection-bg); border-color:var(--selection-border); color:var(--selection-text);
 }

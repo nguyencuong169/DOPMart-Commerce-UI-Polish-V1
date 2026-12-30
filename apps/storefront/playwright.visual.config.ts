@@ -54,10 +54,15 @@ export default defineConfig({
       ],
     },
     {
+      name: 'account-pattern-v1',
+      testMatch: ['account-v1-reliability.spec.ts','wishlist-sale-unit.spec.ts','seller-rules.spec.ts','prepaid-v1-reliability.spec.ts'],
+      grep: /v1/i, grepInvert: /v2|v3|v43/i,
+    },
+    {
       name: 'v1-confirmation-regression',
-      testMatch: ['account-v1-reliability.spec.ts','prepaid-cards.spec.ts','prepaid-v1-reliability.spec.ts',
+      testMatch: ['prepaid-cards.spec.ts',
         'seller-desktop-workspace.spec.ts','cart-v1-reliability.spec.ts','v1-pro-max-wave45.spec.ts'],
-      grep: /V1 lost address create, edit and delete|V1 acknowledged address mutations|V1 address reviewed edit|prepaid v1.*creates a pending request|V1 committed cancellation lost response|V1.*desktop keeps the filtered row|V1.*desktop stock writes once|V1.*seller decision modal|V1 Wave 4-5: Classifieds confirms comment deletion|V1 cart group entry duration|V1 cart remove shows pending|V1 account common fields|V1 account highlights one next action|V1 seller dropdowns match common controls|V1 invalid gift code|V1 seller import preview\/commit|homepage group creation can recover|GRP-02 homepage pending create|V3 homepage links to the shared hub/,
+      grep: /V1 lost address create, edit and delete|V1 acknowledged address mutations|V1 address reviewed edit|prepaid v1.*creates a pending request|V1 committed cancellation lost response|V1.*desktop keeps the filtered row|V1.*desktop stock writes once|V1 mobile stock sheet|V1.*seller decision modal|V1 Wave 4-5: Classifieds confirms comment deletion|V1 cart group entry duration|V1 cart remove shows pending|V1 account common fields|V1 account highlights one next action|V1 seller dropdowns match common controls|V1 invalid gift code|V1 seller import preview\/commit|homepage group creation can recover|GRP-02 homepage pending create|V3 homepage links to the shared hub/,
       grepInvert: /V3.*seller decision modal/,
     },
     ...[1440,390,320].map(width => ({
@@ -65,7 +70,7 @@ export default defineConfig({
       use: { viewport: { width, height: width===320?568:width===390?844:900 } },
     })),
     // Mock only browser availability, cancellation and UI locking. Real WebAuthn runs in commerce-integration.
-    { name: 'auth-method-v1', testMatch: 'auth-v1-reliability.spec.ts', grep: /\bpasskey\b/i },
+    { name: 'auth-method-v1', testMatch: 'auth-v1-reliability.spec.ts', grep: /\bpasskey\b|V1 login success remains authenticated|V1 server expiry immediately unmounts/i },
     { name: 'order-history-v1', testMatch: 'customer-order-pagination.spec.ts', grep: /\bV1\b|\bv1:/ },
     { name: 'hero', testMatch: 'hero.spec.ts' },
     { name: 'hero-contrast-v1', testMatch: 'hero-knockout.spec.ts', grep: /Knockout Tape v1/ },

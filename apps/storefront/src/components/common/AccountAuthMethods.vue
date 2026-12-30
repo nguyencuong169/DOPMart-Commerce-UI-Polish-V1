@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import DopAsyncButton from './DopAsyncButton.vue';
-import DopFormField from './DopFormField.vue';
+import DopTaskHeading from './DopTaskHeading.vue';
+import DopTextField from './DopTextField.vue';
+import { ShieldCheck } from '@lucide/vue';
 import DopPasswordField from './DopPasswordField.vue';
 import { onMounted, onBeforeUnmount, nextTick, ref } from 'vue';
 import * as customer from '../../services/customer';
@@ -79,9 +81,9 @@ async function confirm(){
 <template>
  <section v-if="enabled" class="customer26-form customer26-security" aria-labelledby="auth-method-title">
   <div class="customer26-section-heading">
-   <div><h2 id="auth-method-title">Bảo mật tài khoản</h2>
+   <div><DopTaskHeading id="auth-method-title" :icon="ShieldCheck" title="Bảo mật tài khoản"/>
    <p>Passkey đăng nhập bằng vân tay, khuôn mặt hoặc PIN thiết bị. Mật khẩu vẫn được giữ để khôi phục.</p></div>
-  </div>
+   </div>
   <p v-if="passkeyEnabled && loaded && !keys.length">Chưa có Passkey.</p>
   <div v-for="key in keys" :key="key.id" class="customer26-address">
    <div><strong>{{key.label}}</strong><p>{{key.lastUsedAt?'Dùng lần cuối: '+new Date(key.lastUsedAt).toLocaleDateString('vi-VN'):'Chưa sử dụng'}}</p></div>
@@ -91,9 +93,7 @@ async function confirm(){
   <form v-if="action" class="customer26-form customer26-security-editor" novalidate @submit.prevent="confirm">
    <p>{{action==='add'?'Xác nhận mật khẩu để thêm Passkey. Chọn vân tay, khuôn mặt, PIN hoặc điện thoại trong cửa sổ hệ thống.':'Gỡ '+selected?.label+'? Mật khẩu vẫn dùng được.'}}</p>
    <div class="customer26-fields">
-   <DopFormField v-if="action==='add'" id="auth-method-label" label="Tên thiết bị" required :error="errors.label" :state="busy?'disabled':'idle'">
-    <template #default="{attrs}"><input v-bind="attrs" v-model="label" class="checkout-input" required maxlength="80" :disabled="busy" @blur="validation.blur('label')" @input="nextTick(()=>validation.change('label'))"/></template>
-   </DopFormField>
+   <DopTextField v-if="action==='add'" id="auth-method-label" label="Tên thiết bị" required v-model="label" :error="errors.label" :state="busy?'disabled':'idle'" :maxlength="80" @blur="validation.blur('label')" @change="validation.change('label')"/>
    <DopPasswordField id="auth-method-password" v-model="password" v-model:visible="passwordVisible" mode="current" :minimum="1"
     input-class="checkout-input" :error="errors.password" :disabled="busy" @blur="validation.blur('password')" @input="nextTick(()=>validation.change('password'))"/>
    </div>

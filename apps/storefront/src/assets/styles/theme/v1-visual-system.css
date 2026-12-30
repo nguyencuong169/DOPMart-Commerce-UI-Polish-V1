@@ -14,6 +14,14 @@ html[data-storefront-design="v1"] {
   html[data-storefront-design="v1"] { --v1-task-inset: var(--space-3); --v1-subheading-size: var(--text-sm); }
 }
 
+/* Functional task title: meaningful outline icon, label stays in heading ink. */
+html[data-storefront-design="v1"] .dop-task-heading { display: flex; align-items: center; gap: var(--space-2); min-inline-size: 0; }
+html[data-storefront-design="v1"] .dop-task-heading-icon { inline-size: 1em; block-size: 1em; flex: none; color: var(--text-secondary); }
+html[data-storefront-design="v1"] .dop-task-heading .dop-task-heading-label { min-inline-size: 0; color: inherit; }
+@media (max-width: 359px) {
+  html[data-storefront-design="v1"] .dop-task-heading { gap: var(--space-1); }
+}
+
 /* Page and panel headings with functional, not campaign, hierarchy. The
    board keeps its timeline, seller its workspace and prepaid its ticket art. */
 html[data-storefront-design="v1"] :is(

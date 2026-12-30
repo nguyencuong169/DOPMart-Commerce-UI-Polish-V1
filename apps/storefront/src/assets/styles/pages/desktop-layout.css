@@ -127,7 +127,7 @@
   html[data-storefront-design="v1"] .customer26 .customer26-address-actions { grid-column: 3; grid-row: 1 / span 2; }
   html[data-storefront-design="v1"] .customer26 .customer26-address .customer26-confirm { grid-row: 3; }
   /* On wide account workspaces, the three profile fields share a single row. */
-  html[data-storefront-design="v1"] .customer26 .customer26-profile-panel > .customer26-form > .customer26-fields:has(> .dop-field:nth-child(3):last-child) {
+  html[data-storefront-design="v1"] .customer26 .customer26-profile-panel > .dop-responsive-form-host > .customer26-form > .dop-sheet-body > .customer26-fields:has(> .dop-field:nth-child(3):last-child) {
     grid-template-columns: minmax(0,1fr) minmax(0,.72fr) minmax(0,1.25fr);
     align-items: start;
   }

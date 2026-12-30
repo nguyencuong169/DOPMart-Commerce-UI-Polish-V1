@@ -24,20 +24,30 @@ for(const width of [320,390,430,768,1024,1440,1920]){
   await expect(tabs.getByRole('button',{name:'Mua thẻ',exact:true})).toHaveAttribute('aria-pressed','true');
   await page.getByRole('button',{name:'Tạo yêu cầu khác',exact:true}).click();
   await expect(page.locator('.prepaid-v1-form')).toBeVisible();
+  for(const id of ['prepaid-title','prepaid-plans-title','prepaid-v1-recipient-heading']){
+    await expect(page.locator('#'+id+' > .dop-task-heading-icon')).toHaveAttribute('aria-hidden','true');
+  }
+  const summaryBox=await box(page.locator('.prepaid-v1-summary')),buyCta=await box(page.locator('.prepaid-v1-form button[type=submit]'));
+  expect(buyCta.x+buyCta.width/2).toBeGreaterThanOrEqual(summaryBox.x+summaryBox.width/2);
   expect((await box(tabs)).y+(await box(tabs)).height).toBeLessThanOrEqual((await box(page.locator('#prepaid-plans-title'))).y+1);
   for(const tab of await tabs.getByRole('button').all())expect((await box(tab)).height).toBeGreaterThanOrEqual(44);
   await tabs.getByRole('button',{name:'Nhận quà',exact:true}).click();
   const label=page.locator('label[for=prepaid-claim-code]'),input=page.locator('#prepaid-claim-code'),cta=page.getByRole('button',{name:'Nhận thẻ vào tài khoản này'});
   await expect(input).toBeVisible();await expect(cta).toBeDisabled();
+  await expect(page.locator('#prepaid-claim-title > .dop-task-heading-icon')).toHaveAttribute('aria-hidden','true');
+  await expect(input).toHaveAttribute('name','prepaid-claim-code');await expect(input).toHaveAttribute('minlength','6');
+  await expect(input).toHaveAttribute('autocomplete','off');await expect(input).toHaveAttribute('spellcheck','false');
   const a=await box(label),b=await box(input),c=await box(cta);
   expect(a.y+a.height).toBeLessThanOrEqual(b.y+1);
   expect(b.y+b.height).toBeLessThanOrEqual(c.y+1);
   expect(c.height).toBeGreaterThanOrEqual(44);
+  expect(Math.abs((b.x+b.width)-(c.x+c.width))).toBeLessThanOrEqual(2);
   const account=await box(page.locator('.prepaid-v1-claim-account'));
   if(width>768)expect(b.x+b.width).toBeLessThanOrEqual(account.x+1);
   else expect(account.y+account.height).toBeLessThanOrEqual(a.y+1);
   await tabs.getByRole('button',{name:'Ví thẻ',exact:true}).click();
   await expect(page.locator('.prepaid-wallet-balance')).toContainText('476.000đ');
+  await expect(page.locator('#prepaid-wallet-title > .dop-task-heading-icon')).toHaveAttribute('aria-hidden','true');
   await page.locator('#prepaid-card-card-b summary').click();await expect(page.locator('#prepaid-card-card-b')).toContainText('24.000đ');
   const summary=page.locator('#prepaid-card-card-b summary');
   const copy=await box(summary.locator('.prepaid-v1-owned-copy')),balance=await box(summary.locator('.prepaid-v1-owned-balance'));

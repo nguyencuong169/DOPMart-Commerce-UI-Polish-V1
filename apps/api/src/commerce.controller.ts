@@ -111,6 +111,16 @@ function assertDeliveryPhone(phone: string) {
   if (!/^\+?[0-9\s.-]{8,16}$/.test(phone) || phone.replace(/\D/g, '').length < 8)
     throw new BadRequestException({code:"INVALID_DELIVERY_PHONE",field:"phone",message:"Nhập số điện thoại người nhận hợp lệ."});
 }
+// Saved address clients (including V43) accept formatted landline numbers.
+// Keep checkout/profile policy unchanged and validate digits rather than display width.
+function validAddressPhone(phone: string) {
+  const digits = phone.replace(/\D/g, '').length;
+  return /^\+?[0-9()\s.-]{8,30}$/.test(phone) && digits >= 8 && digits <= 16;
+}
+function assertAddressPhone(phone: string) {
+  if (!validAddressPhone(phone))
+    throw new BadRequestException({code:"INVALID_DELIVERY_PHONE",field:"phone",message:"Nhập số điện thoại người nhận hợp lệ."});
+}
 function int(v: unknown, min = 0, max = 100000000) {
   if (typeof v !== "number" || !Number.isInteger(v) || v < min || v > max)
     throw new BadRequestException("Invalid number");
@@ -495,11 +505,21 @@ export class CommerceController {
       phone: str(b?.phone, 30),
       address: str(b?.address, 500),
     };
-    if (b?.key === undefined) return this.db.customerAddress.create({ data });
+    if (b?.key === undefined) {
+      assertAddressPhone(data.phone);
+      return this.db.customerAddress.create({ data });
+    }
     // A committed create whose response was lost can be queried or retried without adding a duplicate.
     const id = this.addressCreationId(customerId, b.key);
-    await this.db.customerAddress.createMany({ data: { id, ...data }, skipDuplicates: true });
-    const row = await this.db.customerAddress.findUniqueOrThrow({ where: { id } });
+    if (validAddressPhone(data.phone)) {
+      await this.db.customerAddress.createMany({ data: { id, ...data }, skipDuplicates: true });
+    }
+    // A retry of an old, already committed address is still safe; never insert an invalid number.
+    const row = await this.db.customerAddress.findUnique({ where: { id } });
+    if (!row) {
+      assertAddressPhone(data.phone);
+      throw new NotFoundException();
+    }
     if (row.customerId !== customerId || row.recipient !== data.recipient || row.phone !== data.phone || row.address !== data.address) {
       throw new ConflictException("Address creation key already used");
     }
@@ -513,11 +533,18 @@ export class CommerceController {
     const customerId=await this.customer(h);
     const desired={recipient:str(b?.recipient,200),phone:str(b?.phone,30),address:str(b?.address,500)};
     if(b?.expected===undefined){
-      const r=await this.db.customerAddress.updateMany({where:{id,customerId},data:desired});
-      if(!r.count)throw new NotFoundException();
+      // Legacy clients may edit an unrelated field on an existing address.
+      // An invalid phone can only be retained if it already belongs to this exact row.
+      const invalidPhone=!validAddressPhone(desired.phone);
+      const r=await this.db.customerAddress.updateMany({where:{id,customerId,...(invalidPhone?{phone:desired.phone}:{})},data:desired});
+      if(!r.count){
+        if(invalidPhone&&await this.db.customerAddress.findFirst({where:{id,customerId},select:{id:true}}))assertAddressPhone(desired.phone);
+        throw new NotFoundException();
+      }
       return {ok:true};
     }
     const {expected,changed}=reviewedCustomerEdit(b.expected,desired,{recipient:200,phone:30,address:500});
+    if(changed.includes('phone')) assertAddressPhone(desired.phone);
     const data:Prisma.CustomerAddressUpdateManyMutationInput={},AND:Prisma.CustomerAddressWhereInput[]=[];
     for(const key of changed){
       data[key]=desired[key];

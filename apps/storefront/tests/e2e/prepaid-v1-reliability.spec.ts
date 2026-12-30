@@ -134,3 +134,25 @@ test('V1 invalid gift code stays in the common field and focuses the exact input
  await expect(input.locator('xpath=ancestor::div[contains(@class,"dop-field-control")]/..').locator('#prepaid-claim-error')).toContainText('Mã nhận quà không hợp lệ');
  await input.fill(code);await expect(input).not.toHaveAttribute('aria-invalid','true');expect(f.claims()).toBe(0);
 });
+
+
+test('V1 designated gift email is a common invalid field and cannot create a purchase',async({page})=>{
+ const f=await fixture(page);await page.goto('/prepaid?ui=v1');
+ await page.getByRole('radio',{name:'Gửi tặng',exact:true}).check();
+ await page.getByRole('button',{name:'Chỉ định email →',exact:true}).click();
+ const input=page.locator('#prepaid-recipient-input');
+ await expect(input).toBeFocused();
+ await expect(input).toHaveAttribute('name','prepaid-recipient-input');
+ await expect(input).toHaveAttribute('type','email');
+ await expect(input).toHaveAttribute('autocomplete','email');
+ await input.fill('minhanh@');
+ await buy(page).click();
+ await expect(input).toBeFocused();await expect(input).toHaveAttribute('aria-invalid','true');
+ await expect(page.locator('#prepaid-recipient-error')).toHaveText('Email người nhận chưa đúng định dạng.');
+ await expect(input).toHaveAttribute('aria-describedby',/prepaid-recipient-hint/);
+ expect(f.writes).toHaveLength(0);
+ await input.fill('minhanh@example.test');
+ await expect(input).not.toHaveAttribute('aria-invalid','true');
+ await buy(page).click();
+ await expect(page.locator('#prepaid-purchase-qa-purchase')).toBeVisible();expect(f.writes).toHaveLength(1);
+});

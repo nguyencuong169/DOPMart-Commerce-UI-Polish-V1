@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import DopAsyncButton from "../components/common/DopAsyncButton.vue";
 import DopFormField from "../components/common/DopFormField.vue";
+import DopTextField from "../components/common/DopTextField.vue";
+import DopTaskHeading from "../components/common/DopTaskHeading.vue";
+import DopResponsiveFormSheet from "../components/common/DopResponsiveFormSheet.vue";
 import V1ConfirmationDialog from '../components/common/V1ConfirmationDialog.vue';
 import { useSellerDesktopWorkspace } from '../composables/useSellerDesktopWorkspace';
 import SellerRulesDialog from '../components/seller/SellerRulesDialog.vue';
@@ -17,7 +20,7 @@ import CustomerNav from '../components/common/CustomerNav.vue';
 import { request, connected } from '../services/customer';
 import { onBeforeRouteLeave, useRouter, useRoute } from 'vue-router';
 import { nextTick, reactive, ref, watch } from 'vue';
-import { RefreshCw, Search, Upload, X } from '@lucide/vue';
+import { BarChart3, ClipboardList, Clock3, FileSpreadsheet, Package, RefreshCw, Search, ShoppingBag, Store, Ticket, Upload, X } from '@lucide/vue';
 import EmptyState from '../components/common/EmptyState.vue';
 import { auth } from '../stores/auth';
 import { sellerArtworkUrl } from '../utils/sellerArtwork';
@@ -35,6 +38,12 @@ const { reviewConflict, confirmLeave, refreshVoucherUsage, voucherUsageBusy, vou
     voucherDraft,orderAction,stock,load,clearDrafts,selectSection,saveProfile,editProduct,editStock,addUnit,
     saveProduct,uploadImage,editVoucher,saveVoucher,confirmAction,saveOrder,freeStock } = seller;
 const v1 = __STOREFRONT_DESIGN__ === 'v1';
+function openContextImport() {
+  if (tab.value === 'products' && canOperate.value && !loading.value && !saving.value && !needsRefresh.value) startImport();
+}
+function sellerOrderedActions(status: string) {
+  return Object.fromEntries(Object.entries(sellerOrderActions[status] ?? {}).sort(([a],[b]) => Number(b === 'cancelled') - Number(a === 'cancelled')));
+}
 async function commitOrderAction() {
   await saveOrder();
   await nextTick();
@@ -106,9 +115,14 @@ watch([tab, () => productDraft.value, () => stockProduct.value, () => voucherDra
 watch(() => productDraft.value?.category, () => { categoryInvalid.value = false; delete sellerErrors.productCategory; });
 async function focusSellerField(id: string) {
   await nextTick();
-  document.getElementById(id)?.focus();
+  const field = document.getElementById(id);
+  field?.focus();
+  if (v1) field?.scrollIntoView({block:'nearest', inline:'nearest'});
 }
 function submitProfile() {
+  if (v1) for (const field of ['id','name','tagline','contactInfo','description','dailyHours','operationsContact'] as const) {
+    profile[field] = profile[field].trim();
+  }
   clearSellerErrors();
   if (!shop.value) {
     const slug = (profile.id ?? '').trim();
@@ -126,6 +140,13 @@ function submitProfile() {
 }
 function submitProduct() {
   if (!productDraft.value) return;
+  if (v1) {
+    const draft = productDraft.value;
+    draft.name = draft.name.trim(); draft.unit = draft.unit.trim();
+    if (draft.brand != null) draft.brand = draft.brand.trim();
+    if (draft.desc != null) draft.desc = draft.desc.trim();
+    for (const unit of draft.units ?? []) unit.name = unit.name.trim();
+  }
   clearSellerErrors();
   if (!productDraft.value.name?.trim()) sellerErrors.productName = 'Nhập tên sản phẩm.';
   if (!categories.value.some(c => c.id === productDraft.value?.category)) {
@@ -133,12 +154,12 @@ function submitProduct() {
     sellerErrors.productCategory = 'Chọn danh mục sản phẩm.';
   }
   if (!productDraft.value.unit?.trim()) sellerErrors.productUnit = 'Nhập đơn vị cơ sở.';
-  if (!Number.isFinite(productDraft.value.price) || Number(productDraft.value.price) < 1) {
-    sellerErrors.productPrice = 'Nhập giá đơn vị cơ sở lớn hơn 0đ.';
+  if (!Number.isFinite(productDraft.value.price) || Number(productDraft.value.price) < 1 || (v1 && (!Number.isSafeInteger(productDraft.value.price) || productDraft.value.price>100000000))) {
+    sellerErrors.productPrice = v1 ? 'Nhập giá nguyên từ 1đ đến 100.000.000đ.' : 'Nhập giá đơn vị cơ sở lớn hơn 0đ.';
   }
   if (productDraft.value.oldPrice !== undefined && productDraft.value.oldPrice !== null && String(productDraft.value.oldPrice) !== '') {
-    if (Number(productDraft.value.oldPrice) < 1) {
-      sellerErrors.productOldPrice = 'Giá trước giảm phải lớn hơn 0đ.';
+    if (Number(productDraft.value.oldPrice) < 1 || (v1 && (!Number.isSafeInteger(productDraft.value.oldPrice) || Number(productDraft.value.oldPrice)>100000000))) {
+      sellerErrors.productOldPrice = v1 ? 'Nhập giá nguyên từ 1đ đến 100.000.000đ.' : 'Giá trước giảm phải lớn hơn 0đ.';
     } else if (Number.isFinite(productDraft.value.price) && Number(productDraft.value.oldPrice) <= Number(productDraft.value.price)) {
       sellerErrors.productOldPrice = 'Giá trước giảm phải lớn hơn giá đơn vị cơ sở.';
     }
@@ -148,11 +169,11 @@ function submitProduct() {
     if (u.id && u.multiplier === 1) continue;
     if (!u.name?.trim()) { sellerErrors[`unitName-${i}`] = 'Nhập tên quy cách.'; firstUnitFocus ||= `seller-unit-name-${i}`; }
     const minMult = u.id && u.multiplier === 1 ? 1 : 2;
-    if (!Number.isInteger(u.multiplier) || Number(u.multiplier) < minMult) { sellerErrors[`unitMult-${i}`] = `Nhập số đơn vị từ ${minMult} trở lên.`; firstUnitFocus ||= `seller-unit-mult-${i}`; }
-    if (!Number.isFinite(u.price) || Number(u.price) < 1) { sellerErrors[`unitPrice-${i}`] = 'Nhập giá quy cách lớn hơn 0đ.'; firstUnitFocus ||= `seller-unit-price-${i}`; }
+    if (!Number.isInteger(u.multiplier) || Number(u.multiplier) < minMult || (v1 && Number(u.multiplier)>10000)) { sellerErrors[`unitMult-${i}`] = `Nhập số đơn vị từ ${minMult} trở lên.`; firstUnitFocus ||= `seller-unit-mult-${i}`; }
+    if (!Number.isFinite(u.price) || Number(u.price) < 1 || (v1 && (!Number.isSafeInteger(u.price) || u.price>100000000))) { sellerErrors[`unitPrice-${i}`] = v1 ? 'Nhập giá nguyên từ 1đ đến 100.000.000đ.' : 'Nhập giá quy cách lớn hơn 0đ.'; firstUnitFocus ||= `seller-unit-price-${i}`; }
     if (u.oldPrice !== undefined && u.oldPrice !== null && String(u.oldPrice) !== '') {
-      if (Number(u.oldPrice) < 1) {
-        sellerErrors[`unitOldPrice-${i}`] = 'Giá trước giảm phải lớn hơn 0đ.';
+      if (Number(u.oldPrice) < 1 || (v1 && (!Number.isSafeInteger(u.oldPrice) || Number(u.oldPrice)>100000000))) {
+        sellerErrors[`unitOldPrice-${i}`] = v1 ? 'Nhập giá nguyên từ 1đ đến 100.000.000đ.' : 'Giá trước giảm phải lớn hơn 0đ.';
         firstUnitFocus ||= `seller-unit-old-price-${i}`;
       } else if (Number.isFinite(u.price) && Number(u.oldPrice) <= Number(u.price)) {
         sellerErrors[`unitOldPrice-${i}`] = 'Giá trước giảm phải lớn hơn giá quy cách.';
@@ -174,10 +195,13 @@ function submitProduct() {
 }
 function handleStockSubmit() {
   if (!stockProduct.value) return;
+  if (v1) stock.reason = stock.reason.trim();
   clearSellerErrors();
   const maxDrop = freeStock(stockProduct.value);
   if (!Number.isInteger(stock.delta) || stock.delta === 0) {
     sellerErrors.stockDelta = 'Nhập số lượng thay đổi khác 0.';
+  } else if (v1 && Math.abs(stock.delta)>1000000) {
+    sellerErrors.stockDelta = 'Số lượng điều chỉnh tối đa 1.000.000.';
   } else if (stock.delta < -maxDrop) {
     sellerErrors.stockDelta = `Không thể giảm quá ${maxDrop} ${stockProduct.value.unit} khả dụng.`;
   }
@@ -190,18 +214,22 @@ function handleStockSubmit() {
 }
 function submitVoucher() {
   if (!voucherDraft.value) return;
+  if (v1) voucherDraft.value.code = voucherDraft.value.code.trim();
   clearSellerErrors();
   if (!voucherDraft.value.code?.trim()) sellerErrors.voucherCode = 'Nhập mã voucher.';
   const val = Number(voucherDraft.value.value);
-  if (!Number.isFinite(val) || val < 1 || (voucherDraft.value.kind === 'percent' && val > 100)) {
+  const inRange = (value: unknown, min:number, max:number) => typeof value === 'number' && Number.isSafeInteger(value) && value >= min && value <= max;
+  if (v1 && !voucherDraft.value.id && !/^[A-Z0-9][A-Z0-9_-]{1,31}$/.test(voucherDraft.value.code.toUpperCase())) sellerErrors.voucherCode ||= 'Mã từ 2–32 ký tự, gồm chữ, số, gạch ngang hoặc gạch dưới.';
+  if (v1 ? !inRange(voucherDraft.value.value,1,voucherDraft.value.kind === 'percent' ? 100 : 100000000) : (!Number.isFinite(val) || val < 1 || (voucherDraft.value.kind === 'percent' && val > 100))) {
     sellerErrors.voucherValue = voucherDraft.value.kind === 'percent' ? 'Nhập mức giảm từ 1% đến 100%.' : 'Nhập giá trị giảm lớn hơn 0đ.';
   }
-  if (!Number.isFinite(Number(voucherDraft.value.minimum)) || Number(voucherDraft.value.minimum) < 0) {
+  if (v1 ? !inRange(voucherDraft.value.minimum,0,100000000) : (!Number.isFinite(Number(voucherDraft.value.minimum)) || Number(voucherDraft.value.minimum) < 0)) {
     sellerErrors.voucherMin = 'Đơn tối thiểu phải từ 0đ trở lên.';
   }
-  if (!Number.isInteger(Number(voucherDraft.value.quantityLimit)) || Number(voucherDraft.value.quantityLimit) < 0) {
+  if (v1 ? !inRange(voucherDraft.value.quantityLimit,0,1000000) : (!Number.isInteger(Number(voucherDraft.value.quantityLimit)) || Number(voucherDraft.value.quantityLimit) < 0)) {
     sellerErrors.voucherLimit = 'Giới hạn lượt phải là số nguyên từ 0 trở lên.';
   }
+  if (v1 && voucherDraft.value.accountLimit !== undefined && !inRange(voucherDraft.value.accountLimit,0,1000000)) sellerErrors.voucherAccountLimit = 'Nhập số nguyên từ 0 đến 1.000.000.';
   if (voucherDraft.value.startsAt && voucherDraft.value.endsAt && Date.parse(voucherDraft.value.endsAt) <= Date.parse(voucherDraft.value.startsAt)) {
     sellerErrors.voucherEndsAt = 'Thời gian kết thúc phải sau thời gian bắt đầu.';
   }
@@ -210,6 +238,7 @@ function submitVoucher() {
       : sellerErrors.voucherValue ? 'seller-voucher-value'
       : sellerErrors.voucherMin ? 'seller-voucher-min'
       : sellerErrors.voucherLimit ? 'seller-voucher-limit'
+      : sellerErrors.voucherAccountLimit ? 'seller-voucher-account-limit'
       : 'seller-voucher-ends';
     void focusSellerField(first);
     return;
@@ -232,7 +261,11 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
     <div class="container">
       <BreadcrumbTrail :parents="[{label:'Tài khoản',to:'/account'}]" current="Gian hàng của tôi" />
       <div class="customer26-layout">
-        <CustomerNav current="seller" />
+        <CustomerNav current="seller">
+          <template v-if="v1 && tab==='products' && canOperate" #context="{close}">
+            <button type="button" :disabled="loading||saving||needsRefresh" @click="close(); nextTick(openContextImport)"><FileSpreadsheet :size="19" aria-hidden="true"/><span>Nhập nhanh</span></button>
+          </template>
+        </CustomerNav>
 <div class="seller-console" :aria-busy="loading || saving">
     <SellerRulesDialog notice-board ref="rulesDialog" :ready="Boolean(data) && !loading && !needsRefresh" :registered="Boolean(shop)" />
     <V1ConfirmationDialog v-if="v1 && discardAction" title="Bỏ thay đổi chưa lưu?" message="Thay đổi sẽ mất nếu bạn tiếp tục mà chưa lưu."
@@ -258,7 +291,7 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
       <div class="seller-profile-intro">
         <div class="seller-heading">
           <p class="seller-eyebrow">DOP MART · GIAN HÀNG LIÊN KẾT</p>
-          <h2>{{ shop ? 'Hồ sơ gian hàng' : 'Đăng ký gian hàng liên kết' }}</h2>
+          <DopTaskHeading v-if="v1" :icon="Store" :title="shop ? 'Hồ sơ gian hàng' : 'Đăng ký gian hàng liên kết'" /><h2 v-else>{{ shop ? 'Hồ sơ gian hàng' : 'Đăng ký gian hàng liên kết' }}</h2>
           <p v-if="shop?.status === 'PENDING'">Hồ sơ đang chờ mở bán. Bạn có thể cập nhật thông tin trong lúc chờ.</p>
           <p v-else-if="shop?.status === 'ARCHIVED'" role="status">Gian hàng đã lưu trữ. Bạn vẫn có thể xem đơn hàng và thống kê.</p>
           <p v-else class="seller-header-note">{{ shop ? 'Quản lý thông tin hiển thị công khai, giờ nhận đơn và đầu mối vận hành.' : 'Điền thông tin cơ bản để mở gian hàng nội bộ và nhận đơn từ đồng nghiệp ngay trên DOP Mart.' }}</p>
@@ -270,42 +303,32 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
           <fieldset class="seller-profile-stack" :disabled="loading || saving || needsRefresh">
             <section class="seller-profile-card" aria-labelledby="seller-public-heading">
               <header class="seller-profile-card-head">
-                <span class="seller-step-badge" aria-hidden="true">01</span>
+                <span v-if="!v1" class="seller-step-badge" aria-hidden="true">01</span>
                 <div>
-                  <h3 id="seller-public-heading">Thông tin công khai</h3>
+                  <DopTaskHeading v-if="v1" id="seller-public-heading" level="h3" :icon="Store" title="Thông tin công khai" /><h3 v-else id="seller-public-heading">Thông tin công khai</h3>
                   <p>Hiển thị trực tiếp trên trang gian hàng cho đồng nghiệp xem.</p>
                 </div>
               </header>
               <div class="seller-fields">
-                <DopFormField v-if="v1&&(!shop)" id="seller-profile-id" label="Mã gian hàng" required :error="sellerErrors.profileId" error-id="seller-err-profile-id" hint="Chữ thường không dấu, số và dấu gạch ngang." preserve-hint-on-error hint-id="seller-slug-help" :state="saving?'pending':'idle'" v-slot="{attrs}">
-                  <input v-bind="attrs" v-model.trim="profile.id" required minlength="2" maxlength="64" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" placeholder="vd: tra-sua-tang-5" @input="delete sellerErrors.profileId" />
-                </DopFormField>
+                <DopTextField v-if="v1&&(!shop)" id="seller-profile-id" label="Mã gian hàng" required :error="sellerErrors.profileId" error-id="seller-err-profile-id" hint="Chữ thường không dấu, số và dấu gạch ngang." preserve-hint-on-error hint-id="seller-slug-help" :state="saving?'pending':'idle'" v-model="profile.id" :maxlength="64" :minlength="2" placeholder="vd: tra-sua-tang-5" @change="delete sellerErrors.profileId" autocapitalize="none" :spellcheck="false" @blur="profile.id=profile.id.trim()" />
                 <label v-else-if="!v1&&(!shop)">
                   <span>Mã gian hàng <em class="seller-req" aria-hidden="true">*</em></span>
                   <input id="seller-profile-id" v-model.trim="profile.id" required minlength="2" maxlength="64" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" placeholder="vd: tra-sua-tang-5" :aria-invalid="sellerErrors.profileId ? 'true' : undefined" :aria-describedby="sellerErrors.profileId ? 'seller-slug-help seller-err-profile-id' : 'seller-slug-help'" @input="delete sellerErrors.profileId" />
                   <small v-if="sellerErrors.profileId" id="seller-err-profile-id" class="seller-error" role="alert">{{ sellerErrors.profileId }}</small>
                   <small id="seller-slug-help">Chữ thường không dấu, số và dấu gạch ngang.</small>
                 </label>
-                <DopFormField v-if="v1" id="seller-profile-name" label="Tên gian hàng" required :error="sellerErrors.profileName" error-id="seller-err-profile-name" :state="saving?'pending':'idle'" v-slot="{attrs}">
-                  <input v-bind="attrs" v-model.trim="profile.name" required maxlength="120" placeholder="vd: Tiệm Trà Sữa Tầng 5" @input="delete sellerErrors.profileName" />
-                </DopFormField>
+                <DopTextField v-if="v1" id="seller-profile-name" label="Tên gian hàng" required :error="sellerErrors.profileName" error-id="seller-err-profile-name" :state="saving?'pending':'idle'" v-model="profile.name" :maxlength="120" placeholder="vd: Tiệm Trà Sữa Tầng 5" @change="delete sellerErrors.profileName" @blur="profile.name=profile.name.trim()" />
                 <label v-else>
                   <span>Tên gian hàng <em class="seller-req" aria-hidden="true">*</em></span>
                   <input id="seller-profile-name" v-model.trim="profile.name" required maxlength="120" placeholder="vd: Tiệm Trà Sữa Tầng 5" :aria-invalid="sellerErrors.profileName ? 'true' : undefined" :aria-describedby="sellerErrors.profileName ? 'seller-err-profile-name' : undefined" @input="delete sellerErrors.profileName" />
                   <small v-if="sellerErrors.profileName" id="seller-err-profile-name" class="seller-error" role="alert">{{ sellerErrors.profileName }}</small>
                 </label>
-                <label>
-                  <span>Giới thiệu ngắn</span>
-                  <input v-model.trim="profile.tagline" maxlength="180" placeholder="vd: Đồ uống giao tận bàn" />
-                </label>
-                <label>
-                  <span>Liên hệ công khai (tùy chọn)</span>
-                  <input v-model.trim="profile.contactInfo" maxlength="180" placeholder="vd: Slack @ten-ban" />
-                </label>
-                <label class="seller-wide">
-                  <span>Giới thiệu gian hàng</span>
-                  <textarea v-model.trim="profile.description" maxlength="1500" rows="3" placeholder="Món chủ đạo, cách đặt hàng hoặc lưu ý…" />
-                </label>
+                <DopTextField v-if="v1" id="seller-profile-tagline" label="Giới thiệu ngắn" v-model="profile.tagline" :maxlength="180" placeholder="vd: Đồ uống giao tận bàn" @blur="profile.tagline=profile.tagline.trim()" />
+                <label v-else><span>Giới thiệu ngắn</span><input v-model.trim="profile.tagline" maxlength="180" placeholder="vd: Đồ uống giao tận bàn" /></label>
+                <DopTextField v-if="v1" id="seller-profile-contact" label="Liên hệ công khai (tùy chọn)" v-model="profile.contactInfo" :maxlength="180" placeholder="vd: Slack @ten-ban" @blur="profile.contactInfo=profile.contactInfo.trim()" />
+                <label v-else><span>Liên hệ công khai (tùy chọn)</span><input v-model.trim="profile.contactInfo" maxlength="180" placeholder="vd: Slack @ten-ban" /></label>
+                <DopTextField v-if="v1" class="seller-wide" id="seller-profile-description" label="Giới thiệu gian hàng" v-model="profile.description" multiline :maxlength="1500" :rows="3" placeholder="Món chủ đạo, cách đặt hàng hoặc lưu ý…" @blur="profile.description=profile.description.trim()" />
+                <label v-else class="seller-wide"><span>Giới thiệu gian hàng</span><textarea v-model.trim="profile.description" maxlength="1500" rows="3" placeholder="Món chủ đạo, cách đặt hàng hoặc lưu ý…" /></label>
                 <div v-if="shop" class="seller-profile-tools">
                   <SellerImagePicker label="Đổi logo gian hàng" visible-label="Đổi logo gian hàng" :disabled="loading || saving || needsRefresh" :pending="v1&&imageUploadTarget==='logo'" @select="selectImage"><span>Đổi logo gian hàng</span></SellerImagePicker>
                 </div>
@@ -314,22 +337,17 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
 
             <section class="seller-profile-card" aria-labelledby="seller-ops-heading">
               <header class="seller-profile-card-head">
-                <span class="seller-step-badge" aria-hidden="true">02</span>
+                <span v-if="!v1" class="seller-step-badge" aria-hidden="true">02</span>
                 <div>
-                  <h3 id="seller-ops-heading">Vận hành &amp; nhận đơn</h3>
+                  <DopTaskHeading v-if="v1" id="seller-ops-heading" level="h3" :icon="Clock3" title="Vận hành &amp; nhận đơn" /><h3 v-else id="seller-ops-heading">Vận hành &amp; nhận đơn</h3>
                   <p>Dùng để thiết lập khung giờ mở bán và đầu mối xử lý đơn nội bộ.</p>
                 </div>
               </header>
               <div class="seller-fields">
-                <label>
-                  <span>Giờ mở bán (giờ Việt Nam)</span>
-                  <input v-model.trim="profile.dailyHours" placeholder="08:30 - 17:30" maxlength="13" />
-                  <small>Để trống nếu nhận đơn không giới hạn giờ.</small>
-                </label>
-                <DopFormField v-if="v1" id="seller-profile-ops" label="Liên hệ vận hành (riêng tư)" required :error="sellerErrors.profileOps" error-id="seller-err-profile-ops"
-                  hint="Chỉ hiển thị với ban quản trị DOP Mart khi cần hỗ trợ." preserve-hint-on-error :state="saving?'pending':'idle'" v-slot="{attrs}">
-                  <input v-bind="attrs" v-model.trim="profile.operationsContact" autocomplete="off" required maxlength="180" placeholder="SĐT / Teams / Email" @input="delete sellerErrors.profileOps" />
-                </DopFormField>
+                <DopTextField v-if="v1" id="seller-profile-hours" label="Giờ mở bán (giờ Việt Nam)" v-model="profile.dailyHours" placeholder="08:30 - 17:30" :maxlength="13" hint="Để trống nếu nhận đơn không giới hạn giờ." @blur="profile.dailyHours=profile.dailyHours.trim()" />
+                <label v-else><span>Giờ mở bán (giờ Việt Nam)</span><input v-model.trim="profile.dailyHours" placeholder="08:30 - 17:30" maxlength="13" /><small>Để trống nếu nhận đơn không giới hạn giờ.</small></label>
+                <DopTextField v-if="v1" id="seller-profile-ops" label="Liên hệ vận hành (riêng tư)" required :error="sellerErrors.profileOps" error-id="seller-err-profile-ops"
+                  hint="Chỉ hiển thị với ban quản trị DOP Mart khi cần hỗ trợ." preserve-hint-on-error :state="saving?'pending':'idle'" v-model="profile.operationsContact" :maxlength="180" placeholder="SĐT / Teams / Email" autocomplete="off" @change="delete sellerErrors.profileOps" @blur="profile.operationsContact=profile.operationsContact.trim()" />
                 <label v-else>
                   <span>Liên hệ vận hành (riêng tư) <em class="seller-req" aria-hidden="true">*</em></span>
                   <input id="seller-profile-ops" v-model.trim="profile.operationsContact" autocomplete="off" required maxlength="180" placeholder="SĐT / Teams / Email" :aria-invalid="sellerErrors.profileOps ? 'true' : undefined" :aria-describedby="sellerErrors.profileOps ? 'seller-err-profile-ops' : undefined" @input="delete sellerErrors.profileOps" />
@@ -343,7 +361,7 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
             <div class="seller-controls seller-profile-save">
               <p class="seller-submit-note">
                 Bằng việc {{ shop ? 'cập nhật hồ sơ' : 'gửi đăng ký' }}, bạn đồng ý tuân thủ
-                <button type="button" class="seller-inline-link" aria-haspopup="dialog" @click="rulesDialog?.showRules()">Bảng nội quy gian hàng</button>.
+                <template v-if="v1">Bảng nội quy gian hàng (xem ở đầu trang)</template><button v-else type="button" class="seller-inline-link" aria-haspopup="dialog" @click="rulesDialog?.showRules()">Bảng nội quy gian hàng</button>.
               </p>
               <DopAsyncButton v-if="v1" class="purchase-btn purchase-btn-primary" type="submit" :label="saving&&!imageUploadTarget?(shop?'Đang lưu…':'Đang gửi…'):shop?'Lưu hồ sơ':'Gửi đăng ký'" :phase="saving&&!imageUploadTarget?'pending':'idle'"/><button v-else class="purchase-btn purchase-btn-primary" type="submit">{{ shop ? 'Lưu hồ sơ' : 'Gửi đăng ký' }}</button>
             </div>
@@ -354,20 +372,20 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
           <section class="seller-plaque-card">
             <div class="seller-plaque-head">
               <span class="seller-plaque-tag">BẢNG NỘI QUY</span>
-              <h3>5 nguyên tắc gian hàng DOP Mart</h3>
+              <DopTaskHeading v-if="v1" level="h3" :icon="ClipboardList" title="5 nguyên tắc gian hàng DOP Mart" /><h3 v-else>5 nguyên tắc gian hàng DOP Mart</h3>
             </div>
             <ul class="seller-plaque-points">
               <li><strong>Đăng bán trung thực:</strong> đúng ảnh, mô tả, giá và tồn kho.</li>
               <li><strong>An toàn &amp; còn hạn:</strong> phù hợp môi trường văn phòng.</li>
               <li><strong>Tự chủ vận hành:</strong> chủ động giao hàng và hỗ trợ người mua.</li>
             </ul>
-            <button type="button" class="purchase-btn purchase-btn-outline seller-plaque-btn" aria-haspopup="dialog" @click="rulesDialog?.showRules()">
+            <button v-if="!v1" type="button" class="purchase-btn purchase-btn-outline seller-plaque-btn" aria-haspopup="dialog" @click="rulesDialog?.showRules()">
               Xem đầy đủ bảng nội quy
             </button>
           </section>
 
           <section v-if="!shop" class="seller-guide-card">
-            <h3>Quy trình mở bán</h3>
+            <DopTaskHeading v-if="v1" level="h3" :icon="ClipboardList" title="Quy trình mở bán" /><h3 v-else>Quy trình mở bán</h3>
             <ol class="seller-guide-steps">
               <li><strong>Điền hồ sơ</strong><span>Cung cấp thông tin gian hàng và liên hệ vận hành.</span></li>
               <li><strong>Chờ phê duyệt</strong><span>DOP Mart xác nhận và kích hoạt gian hàng của bạn.</span></li>
@@ -383,7 +401,7 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
         :total="data.products?.length ?? 0" :shown="filteredProducts.length" :busy="loading || saving || needsRefresh"
         @create="openProduct()" @import="startImport" />
       <section v-if="importOpen" class="seller-editor" aria-labelledby="seller-import-heading" :aria-busy="importBusy || saving">
-        <h3 id="seller-import-heading">Nhập nhanh sản phẩm</h3>
+        <DopTaskHeading v-if="v1" id="seller-import-heading" level="h3" :icon="FileSpreadsheet" title="Nhập nhanh sản phẩm" /><h3 v-else id="seller-import-heading">Nhập nhanh sản phẩm</h3>
         <p>Mã do hệ thống cấp. Mẫu tạo mới để trống mã; tệp cập nhật đã điền mã của sản phẩm đang ẩn. Không đổi tồn, ảnh hay trạng thái bán.</p>
         <div class="seller-controls">
           <DopAsyncButton v-if="v1" class="purchase-btn purchase-btn-outline" variant="outline" icon="none" :label="exportOrigin==='template'?'Đang tạo tệp…':'Tải mẫu tạo mới'" :phase="exportOrigin==='template'?'pending':'idle'" :disabled="saving||!!exportOrigin" @click="exportImport('template')"/>
@@ -405,13 +423,13 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
           </label>
         </div>
         <fieldset class="seller-fields" :disabled="importBusy || saving || needsRefresh">
-          <label class="seller-wide">Hoặc dán bảng từ Excel (có hàng tiêu đề)
-            <textarea id="seller-import-paste" v-model="importText" maxlength="76800" rows="5" @input="importTextChanged"></textarea>
-          </label>
-          <div class="seller-controls seller-wide">
+          <DopTextField v-if="v1" class="seller-wide" id="seller-import-paste" label="Hoặc dán bảng từ Excel (có hàng tiêu đề)" v-model="importText" multiline :maxlength="76800" :rows="5" @change="importTextChanged" />
+          <label v-else class="seller-wide">Hoặc dán bảng từ Excel (có hàng tiêu đề)<textarea id="seller-import-paste" v-model="importText" maxlength="76800" rows="5" @input="importTextChanged"></textarea></label>
+          <div class="seller-controls seller-wide" :class="{'seller-primary-actions':v1}">
+            <button v-if="v1" type="button" class="purchase-btn purchase-btn-outline" @click="requestCloseDraft">Đóng</button>
             <DopAsyncButton v-if="v1" class="purchase-btn purchase-btn-primary" :label="importOrigin==='paste'?'Đang kiểm tra…':'Xem trước'" :phase="importOrigin==='paste'?'checking':'idle'" :disabled="!importText.trim()||importBusy||saving||needsRefresh" @click="selectImportPreview"/>
             <button v-else type="button" class="purchase-btn purchase-btn-primary" :disabled="!importText.trim()" @click="previewImportPaste">Xem trước</button>
-            <button type="button" class="purchase-btn purchase-btn-outline" @click="requestCloseDraft">Đóng</button>
+            <button v-if="!v1" type="button" class="purchase-btn purchase-btn-outline" @click="requestCloseDraft">Đóng</button>
           </div>
         </fieldset>
         <p v-if="importBusy" role="status">Đang kiểm tra các dòng…</p>
@@ -447,7 +465,7 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
         <header v-if="desktop" class="seller-desktop-editor-head">
           <div>
             <p>Sản phẩm &amp; tồn kho</p>
-            <h2 id="seller-desktop-editor-title">{{ stockProduct ? 'Điều chỉnh tồn' : productDraft?.id ? 'Sửa sản phẩm' : 'Sản phẩm mới' }}</h2>
+            <DopTaskHeading v-if="v1" id="seller-desktop-editor-title" :icon="Package" :title="stockProduct ? 'Điều chỉnh tồn' : productDraft?.id ? 'Sửa sản phẩm' : 'Sản phẩm mới'" /><h2 v-else id="seller-desktop-editor-title">{{ stockProduct ? 'Điều chỉnh tồn' : productDraft?.id ? 'Sửa sản phẩm' : 'Sản phẩm mới' }}</h2>
             <p v-if="stockProduct || productDraft?.id">{{ stockProduct?.name ?? productDraft?.name }}</p>
           </div>
           <button type="button" class="purchase-btn purchase-btn-outline" :disabled="saving" @click="requestCloseDraft">Đóng</button>
@@ -455,11 +473,9 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
         <p v-if="desktop && error" class="seller-error" role="alert">{{ error }}</p>
         <button v-if="desktop && reviewConflict" type="button" class="purchase-btn purchase-btn-outline" :disabled="loading || saving" @click="reloadSeller">Tải lại dữ liệu</button>
         <form v-if="productDraft" class="seller-editor" novalidate @submit.prevent="submitProduct">
-          <h3 v-if="!desktop">{{ productDraft.id ? 'Sửa sản phẩm' : 'Sản phẩm mới' }}</h3>
+          <DopTaskHeading v-if="v1 && !desktop" level="h3" :icon="Package" :title="productDraft.id ? 'Sửa sản phẩm' : 'Sản phẩm mới'" /><h3 v-else-if="!desktop">{{ productDraft.id ? 'Sửa sản phẩm' : 'Sản phẩm mới' }}</h3>
           <fieldset class="seller-fields" :disabled="loading || saving || needsRefresh">
-            <DopFormField v-if="v1" id="seller-product-name" label="Tên sản phẩm" :error="sellerErrors.productName" error-id="seller-err-product-name" :state="saving?'pending':'idle'" v-slot="{attrs}">
-              <input v-bind="attrs" v-model.trim="productDraft.name" required maxlength="160" @input="delete sellerErrors.productName" />
-            </DopFormField>
+            <DopTextField v-if="v1" id="seller-product-name" label="Tên sản phẩm" :error="sellerErrors.productName" error-id="seller-err-product-name" :state="saving?'pending':'idle'" v-model="productDraft.name" :maxlength="160" required @change="delete sellerErrors.productName" @blur="productDraft.name=productDraft.name.trim()" />
             <label v-else>Tên sản phẩm <input id="seller-product-name" v-model.trim="productDraft.name" required maxlength="160" :aria-invalid="sellerErrors.productName ? 'true' : undefined" :aria-describedby="sellerErrors.productName ? 'seller-err-product-name' : undefined" @input="delete sellerErrors.productName" /><small v-if="sellerErrors.productName" id="seller-err-product-name" class="seller-error" role="alert">{{ sellerErrors.productName }}</small></label>
             <div class="seller-select-field">
               <DopSelect label="Danh mục" trigger-id="seller-product-category" placeholder="Chọn danh mục" :model-value="productDraft.category"
@@ -468,11 +484,9 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
                 @change="productDraft.category=String($event)" />
               <small v-if="categoryInvalid" id="seller-product-category-error" class="seller-error" role="alert">Chọn danh mục sản phẩm.</small>
             </div>
-            <DopFormField v-if="v1" id="seller-product-unit" label="Đơn vị cơ sở" :error="sellerErrors.productUnit" error-id="seller-err-product-unit" :state="saving?'pending':'idle'" v-slot="{attrs}">
-              <input v-bind="attrs" v-model.trim="productDraft.unit" required maxlength="40" @input="delete sellerErrors.productUnit" />
-            </DopFormField>
+            <DopTextField v-if="v1" id="seller-product-unit" label="Đơn vị cơ sở" :error="sellerErrors.productUnit" error-id="seller-err-product-unit" :state="saving?'pending':'idle'" v-model="productDraft.unit" :maxlength="40" required @change="delete sellerErrors.productUnit" @blur="productDraft.unit=productDraft.unit.trim()" />
             <label v-else>Đơn vị cơ sở <input id="seller-product-unit" v-model.trim="productDraft.unit" required maxlength="40" :aria-invalid="sellerErrors.productUnit ? 'true' : undefined" :aria-describedby="sellerErrors.productUnit ? 'seller-err-product-unit' : undefined" @input="delete sellerErrors.productUnit" /><small v-if="sellerErrors.productUnit" id="seller-err-product-unit" class="seller-error" role="alert">{{ sellerErrors.productUnit }}</small></label>
-            <DopFormField v-if="v1" id="seller-product-price" label="Giá đơn vị cơ sở (đ)" :error="sellerErrors.productPrice" error-id="seller-err-product-price" :state="saving?'pending':'idle'" v-slot="{attrs}">
+            <DopFormField v-if="v1" id="seller-product-price" required label="Giá đơn vị cơ sở (đ)" :error="sellerErrors.productPrice" error-id="seller-err-product-price" :state="saving?'pending':'idle'" v-slot="{attrs}">
               <input v-bind="attrs" v-model.number="productDraft.price" type="number" min="1" max="100000000" step="1" required @input="delete sellerErrors.productPrice" />
             </DopFormField>
             <label v-else>Giá đơn vị cơ sở (đ) <input id="seller-product-price" v-model.number="productDraft.price" type="number" min="1" max="100000000" step="1" required :aria-invalid="sellerErrors.productPrice ? 'true' : undefined" :aria-describedby="sellerErrors.productPrice ? 'seller-err-product-price' : undefined" @input="delete sellerErrors.productPrice" /><small v-if="sellerErrors.productPrice" id="seller-err-product-price" class="seller-error" role="alert">{{ sellerErrors.productPrice }}</small></label>
@@ -480,22 +494,20 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
               <input v-bind="attrs" v-model.number="productDraft.oldPrice" type="number" min="1" max="100000000" step="1" @input="delete sellerErrors.productOldPrice" />
             </DopFormField>
             <label v-else>Giá trước giảm (đ, tùy chọn) <input id="seller-product-old-price" v-model.number="productDraft.oldPrice" type="number" min="1" max="100000000" step="1" :aria-invalid="sellerErrors.productOldPrice ? 'true' : undefined" :aria-describedby="sellerErrors.productOldPrice ? 'seller-err-product-old-price' : undefined" @input="delete sellerErrors.productOldPrice" /><small v-if="sellerErrors.productOldPrice" id="seller-err-product-old-price" class="seller-error" role="alert">{{ sellerErrors.productOldPrice }}</small></label>
-            <label>Thương hiệu <input v-model.trim="productDraft.brand" maxlength="100" /></label>
+            <DopTextField v-if="v1" id="seller-product-brand" label="Thương hiệu" :model-value="productDraft.brand ?? ''" :maxlength="100" @update:model-value="productDraft.brand=$event" @blur="productDraft.brand!=null && (productDraft.brand=productDraft.brand.trim())" /><label v-else>Thương hiệu <input v-model.trim="productDraft.brand" maxlength="100" /></label>
             <label class="seller-check"><input v-model="productDraft.active" type="checkbox" /> Hiển thị để bán khi có hàng</label>
-            <label class="seller-wide">Mô tả sản phẩm <textarea v-model.trim="productDraft.desc" rows="2" maxlength="1500" /></label>
+            <DopTextField v-if="v1" class="seller-wide" id="seller-product-description" label="Mô tả sản phẩm" :model-value="productDraft.desc ?? ''" multiline :rows="2" :maxlength="1500" @update:model-value="productDraft.desc=$event" @blur="productDraft.desc!=null && (productDraft.desc=productDraft.desc.trim())" /><label v-else class="seller-wide">Mô tả sản phẩm <textarea v-model.trim="productDraft.desc" rows="2" maxlength="1500" /></label>
             <div class="seller-wide seller-unit-editor">
               <h4>Quy cách bán</h4>
               <p>Đơn vị cơ sở dùng giá ở trên. Thêm lốc hoặc gói nhiều món tại đây; hệ số đã lưu không thể thay đổi.</p>
               <div v-for="(unit, i) in productDraft.units" :key="unit.id ?? i" class="seller-unit-row" v-show="!unit.id || unit.multiplier !== 1">
-                <DopFormField v-if="v1" :id="'seller-unit-name-'+i" label="Tên quy cách" :error="sellerErrors['unitName-'+i]" :error-id="'seller-err-unit-name-'+i" :state="saving?'pending':'idle'" v-slot="{attrs}">
-                  <input v-bind="attrs" v-model.trim="unit.name" required maxlength="40" @input="delete sellerErrors['unitName-'+i]" />
-                </DopFormField>
+                <DopTextField v-if="v1" :id="'seller-unit-name-'+i" label="Tên quy cách" :error="sellerErrors['unitName-'+i]" :error-id="'seller-err-unit-name-'+i" :state="saving?'pending':'idle'" v-model="unit.name" :maxlength="40" required @change="delete sellerErrors['unitName-'+i]" @blur="unit.name=unit.name.trim()" />
                 <label v-else>Tên quy cách <input :id="'seller-unit-name-'+i" v-model.trim="unit.name" required maxlength="40" :aria-invalid="sellerErrors['unitName-'+i] ? 'true' : undefined" :aria-describedby="sellerErrors['unitName-'+i] ? 'seller-err-unit-name-'+i : undefined" @input="delete sellerErrors['unitName-'+i]" /><small v-if="sellerErrors['unitName-'+i]" :id="'seller-err-unit-name-'+i" class="seller-error" role="alert">{{ sellerErrors['unitName-'+i] }}</small></label>
-                <DopFormField v-if="v1" :id="'seller-unit-mult-'+i" label="Số đơn vị" :error="sellerErrors['unitMult-'+i]" :error-id="'seller-err-unit-mult-'+i" :state="saving?'pending':'idle'" v-slot="{attrs}">
+                <DopFormField v-if="v1" :id="'seller-unit-mult-'+i" required label="Số đơn vị" :error="sellerErrors['unitMult-'+i]" :error-id="'seller-err-unit-mult-'+i" :state="saving?'pending':'idle'" v-slot="{attrs}">
                   <input v-bind="attrs" v-model.number="unit.multiplier" type="number" :min="unit.id && unit.multiplier === 1 ? 1 : 2" max="10000" step="1" required :readonly="Boolean(unit.id)" @input="delete sellerErrors['unitMult-'+i]" />
                 </DopFormField>
                 <label v-else>Số đơn vị <input :id="'seller-unit-mult-'+i" v-model.number="unit.multiplier" type="number" :min="unit.id && unit.multiplier === 1 ? 1 : 2" max="10000" step="1" required :readonly="Boolean(unit.id)" :aria-invalid="sellerErrors['unitMult-'+i] ? 'true' : undefined" :aria-describedby="sellerErrors['unitMult-'+i] ? 'seller-err-unit-mult-'+i : undefined" @input="delete sellerErrors['unitMult-'+i]" /><small v-if="sellerErrors['unitMult-'+i]" :id="'seller-err-unit-mult-'+i" class="seller-error" role="alert">{{ sellerErrors['unitMult-'+i] }}</small></label>
-                <DopFormField v-if="v1" :id="'seller-unit-price-'+i" label="Giá (đ)" :error="sellerErrors['unitPrice-'+i]" :error-id="'seller-err-unit-price-'+i" :state="saving?'pending':'idle'" v-slot="{attrs}">
+                <DopFormField v-if="v1" :id="'seller-unit-price-'+i" required label="Giá (đ)" :error="sellerErrors['unitPrice-'+i]" :error-id="'seller-err-unit-price-'+i" :state="saving?'pending':'idle'" v-slot="{attrs}">
                   <input v-bind="attrs" v-model.number="unit.price" type="number" min="1" max="100000000" step="1" required @input="delete sellerErrors['unitPrice-'+i]" />
                 </DopFormField>
                 <label v-else>Giá (đ) <input :id="'seller-unit-price-'+i" v-model.number="unit.price" type="number" min="1" max="100000000" step="1" required :aria-invalid="sellerErrors['unitPrice-'+i] ? 'true' : undefined" :aria-describedby="sellerErrors['unitPrice-'+i] ? 'seller-err-unit-price-'+i : undefined" @input="delete sellerErrors['unitPrice-'+i]" /><small v-if="sellerErrors['unitPrice-'+i]" :id="'seller-err-unit-price-'+i" class="seller-error" role="alert">{{ sellerErrors['unitPrice-'+i] }}</small></label>
@@ -507,10 +519,32 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
               </div>
               <button type="button" class="purchase-btn purchase-btn-outline" :disabled="(productDraft.units?.length ?? 0) >= 11" @click="addUnit">Thêm quy cách</button>
             </div>
-            <div class="seller-controls seller-wide"><DopAsyncButton v-if="v1" class="purchase-btn purchase-btn-primary" type="submit" :label="saving?'Đang lưu…':'Lưu sản phẩm'" :phase="saving?'pending':'idle'"/><button v-else class="purchase-btn purchase-btn-primary" type="submit">Lưu sản phẩm</button><button v-if="!desktop" type="button" class="purchase-btn purchase-btn-outline" @click="requestCloseDraft">Đóng</button></div>
+            <div class="seller-controls seller-wide" :class="{'seller-primary-actions':v1}"><button v-if="v1 && !desktop" type="button" class="purchase-btn purchase-btn-outline" @click="requestCloseDraft">Đóng</button><DopAsyncButton v-if="v1" class="purchase-btn purchase-btn-primary" type="submit" :label="saving?'Đang lưu…':'Lưu sản phẩm'" :phase="saving?'pending':'idle'"/><button v-else class="purchase-btn purchase-btn-primary" type="submit">Lưu sản phẩm</button><button v-if="!v1 && !desktop" type="button" class="purchase-btn purchase-btn-outline" @click="requestCloseDraft">Đóng</button></div>
           </fieldset>
         </form>
-        <form v-if="stockProduct" class="seller-editor" novalidate @submit.prevent="handleStockSubmit">
+        <DopResponsiveFormSheet v-if="v1 && stockProduct" :enabled="!desktop" title-id="v1-seller-stock-heading" :busy="saving||loading" @cancel="requestCloseDraft">
+          <form class="seller-editor seller-stock-form" novalidate @submit.prevent="handleStockSubmit">
+            <DopTaskHeading v-if="!desktop" id="v1-seller-stock-heading" tabindex="-1" level="h3" :icon="Package" :title="'Điều chỉnh tồn: '+stockProduct.name" />
+            <div class="dop-sheet-body seller-stock-body">
+              <p>Hiện có {{ stockProduct.inventory?.quantity ?? 0 }}, giữ chỗ {{ stockProduct.inventory?.reservedQuantity ?? 0 }}, khả dụng {{ freeStock(stockProduct) }} {{ stockProduct.unit }}.</p>
+              <div v-if="error || needsRefresh" class="seller-stock-sheet-error">
+                <p v-if="error" class="seller-error" role="alert">{{error}}</p>
+                <DopAsyncButton v-if="needsRefresh" class="purchase-btn purchase-btn-outline" variant="outline" icon="refresh" :label="refreshOrigin==='seller'?'Đang tải…':'Tải lại dữ liệu'" :phase="refreshOrigin==='seller'?'checking':'retry'" :disabled="saving||loading" @click="manualRefresh('seller')" />
+              </div>
+              <fieldset class="seller-fields" :disabled="loading||saving||needsRefresh">
+                <DopFormField id="seller-stock-delta" label="Số lượng thay đổi" required :error="sellerErrors.stockDelta" error-id="seller-err-stock-delta" hint="Số dương để nhập, số âm để giảm tồn khả dụng." preserve-hint-on-error :state="saving?'pending':'idle'" v-slot="{attrs}">
+                  <input v-bind="attrs" v-model.number="stock.delta" type="number" step="1" required :min="-freeStock(stockProduct)" max="1000000" @input="delete sellerErrors.stockDelta" />
+                </DopFormField>
+                <DopTextField id="seller-stock-reason" label="Lý do" :error="sellerErrors.stockReason" error-id="seller-err-stock-reason" :state="saving?'pending':'idle'" v-model="stock.reason" :maxlength="180" required @change="delete sellerErrors.stockReason" @blur="stock.reason=stock.reason.trim()" />
+              </fieldset>
+            </div>
+            <div class="seller-controls seller-primary-actions dop-sheet-actions">
+              <button v-if="!desktop" type="button" class="purchase-btn purchase-btn-outline" :disabled="saving||loading" @click="requestCloseDraft">Đóng</button>
+              <DopAsyncButton class="purchase-btn purchase-btn-primary" type="submit" :disabled="loading||saving||needsRefresh" :label="saving?'Đang cập nhật…':'Xác nhận cập nhật tồn'" :phase="saving?'pending':'idle'"/>
+            </div>
+          </form>
+        </DopResponsiveFormSheet>
+        <form v-else-if="stockProduct" class="seller-editor" novalidate @submit.prevent="handleStockSubmit">
           <h3 v-if="!desktop">Điều chỉnh tồn: {{ stockProduct.name }}</h3>
           <p>Hiện có {{ stockProduct.inventory?.quantity ?? 0 }}, giữ chỗ {{ stockProduct.inventory?.reservedQuantity ?? 0 }}, khả dụng {{ freeStock(stockProduct) }} {{ stockProduct.unit }}.</p>
           <fieldset class="seller-fields" :disabled="loading || saving || needsRefresh">
@@ -533,7 +567,7 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
 
     <section v-else-if="tab === 'statistics'" class="purchase-panel seller-panel seller-statistics" aria-labelledby="seller-stat-title" :aria-busy="statsBusy">
       <div class="seller-heading">
-        <h2 id="seller-stat-title">Thống kê của quầy</h2>
+        <DopTaskHeading v-if="v1" id="seller-stat-title" :icon="BarChart3" title="Thống kê của quầy" /><h2 v-else id="seller-stat-title">Thống kê của quầy</h2>
         <p>Tiền hàng đã giao, sau giảm giá, không gồm phí giao.</p>
       </div>
       <div class="seller-controls" role="group" aria-label="Kỳ thống kê">
@@ -551,7 +585,7 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
           <div><dt>Phần đơn đã giao</dt><dd>{{ sellerCount(statsReport.totals.completedOrders) }}</dd></div>
           <div><dt>Đơn vị lẻ đã giao</dt><dd>{{ sellerCount(statsReport.totals.baseUnits) }}</dd></div>
         </dl>
-        <h3>Đã giao theo sản phẩm</h3>
+        <DopTaskHeading v-if="v1" level="h3" :icon="Package" title="Đã giao theo sản phẩm" /><h3 v-else>Đã giao theo sản phẩm</h3>
         <p v-if="statsReport.products.length === 0">Chưa có sản phẩm đã giao trong kỳ.</p>
         <ul v-else class="seller-list seller-stat-products" aria-label="Sản phẩm đã giao">
           <li v-for="row in statsReport.products" :key="row.productId">
@@ -570,38 +604,42 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
 
     <section v-else-if="tab === 'vouchers'" class="purchase-panel seller-panel">
       <header class="seller-heading seller-head-row">
-        <div><h2>Voucher của quầy</h2><p class="seller-header-note">Chỉ áp dụng cho món của gian hàng.</p></div>
+        <div><DopTaskHeading v-if="v1" :icon="Ticket" title="Voucher của quầy" /><h2 v-else>Voucher của quầy</h2><p class="seller-header-note">Chỉ áp dụng cho món của gian hàng.</p></div>
         <button type="button" class="purchase-btn purchase-btn-primary" :disabled="loading || saving || needsRefresh" @click="editVoucher()">Tạo voucher</button>
       </header>
       <form v-if="voucherDraft" class="seller-editor" novalidate @submit.prevent="submitVoucher">
-        <h3>{{ voucherDraft.id ? 'Sửa voucher' : 'Voucher mới' }}</h3>
+        <DopTaskHeading v-if="v1" level="h3" :icon="Ticket" :title="voucherDraft.id ? 'Sửa voucher' : 'Voucher mới'" /><h3 v-else>{{ voucherDraft.id ? 'Sửa voucher' : 'Voucher mới' }}</h3>
         <fieldset class="seller-fields" :disabled="loading || saving || needsRefresh">
-          <DopFormField v-if="v1" id="seller-voucher-code" label="Mã voucher" :error="sellerErrors.voucherCode" error-id="seller-err-voucher-code" :state="saving?'pending':'idle'" v-slot="{attrs}">
-            <input v-bind="attrs" v-model.trim="voucherDraft.code" required :readonly="Boolean(voucherDraft.id)" maxlength="32" @input="delete sellerErrors.voucherCode" />
-          </DopFormField>
+          <DopTextField v-if="v1" id="seller-voucher-code" label="Mã voucher" :error="sellerErrors.voucherCode" error-id="seller-err-voucher-code" :state="saving?'pending':voucherDraft.id?'readonly':'idle'" v-model="voucherDraft.code" :maxlength="32" required @change="delete sellerErrors.voucherCode" autocapitalize="none" :spellcheck="false" @blur="voucherDraft.code=voucherDraft.code.trim()" />
           <label v-else>Mã voucher <input id="seller-voucher-code" v-model.trim="voucherDraft.code" required :readonly="Boolean(voucherDraft.id)" maxlength="32" :aria-invalid="sellerErrors.voucherCode ? 'true' : undefined" :aria-describedby="sellerErrors.voucherCode ? 'seller-err-voucher-code' : undefined" @input="delete sellerErrors.voucherCode" /><small v-if="sellerErrors.voucherCode" id="seller-err-voucher-code" class="seller-error" role="alert">{{ sellerErrors.voucherCode }}</small></label>
           <DopSelect label="Kiểu giảm" :model-value="voucherDraft.kind" size="lg" :disabled="loading || saving || needsRefresh"
             :options="[{value:'fixed',label:'Giảm tiền (đ)'},{value:'percent',label:'Giảm phần trăm (%)'}]" @change="voucherDraft.kind=$event as 'fixed' | 'percent'" />
-          <DopFormField v-if="v1" id="seller-voucher-value" label="Giá trị giảm" :error="sellerErrors.voucherValue" error-id="seller-err-voucher-value" :state="saving?'pending':'idle'" v-slot="{attrs}">
+          <DopFormField v-if="v1" id="seller-voucher-value" required label="Giá trị giảm" :error="sellerErrors.voucherValue" error-id="seller-err-voucher-value" :state="saving?'pending':'idle'" v-slot="{attrs}">
             <input v-bind="attrs" v-model.number="voucherDraft.value" type="number" min="1" :max="voucherDraft.kind === 'percent' ? 100 : undefined" step="1" required @input="delete sellerErrors.voucherValue" />
           </DopFormField>
           <label v-else>Giá trị giảm <input id="seller-voucher-value" v-model.number="voucherDraft.value" type="number" min="1" :max="voucherDraft.kind === 'percent' ? 100 : undefined" step="1" required :aria-invalid="sellerErrors.voucherValue ? 'true' : undefined" :aria-describedby="sellerErrors.voucherValue ? 'seller-err-voucher-value' : undefined" @input="delete sellerErrors.voucherValue" /><small v-if="sellerErrors.voucherValue" id="seller-err-voucher-value" class="seller-error" role="alert">{{ sellerErrors.voucherValue }}</small></label>
-          <DopFormField v-if="v1" id="seller-voucher-min" label="Đơn tối thiểu tại quầy (đ)" :error="sellerErrors.voucherMin" error-id="seller-err-voucher-min" :state="saving?'pending':'idle'" v-slot="{attrs}">
+          <DopFormField v-if="v1" id="seller-voucher-min" required label="Đơn tối thiểu tại quầy (đ)" :error="sellerErrors.voucherMin" error-id="seller-err-voucher-min" :state="saving?'pending':'idle'" v-slot="{attrs}">
             <input v-bind="attrs" v-model.number="voucherDraft.minimum" type="number" min="0" step="1" required @input="delete sellerErrors.voucherMin" />
           </DopFormField>
           <label v-else>Đơn tối thiểu tại quầy (đ) <input id="seller-voucher-min" v-model.number="voucherDraft.minimum" type="number" min="0" step="1" required :aria-invalid="sellerErrors.voucherMin ? 'true' : undefined" :aria-describedby="sellerErrors.voucherMin ? 'seller-err-voucher-min' : undefined" @input="delete sellerErrors.voucherMin" /><small v-if="sellerErrors.voucherMin" id="seller-err-voucher-min" class="seller-error" role="alert">{{ sellerErrors.voucherMin }}</small></label>
-          <DopFormField v-if="v1" id="seller-voucher-limit" label="Giới hạn lượt" :error="sellerErrors.voucherLimit" error-id="seller-err-voucher-limit" hint="0 = không giới hạn." preserve-hint-on-error :state="saving?'pending':'idle'" v-slot="{attrs}">
+          <DopFormField v-if="v1" id="seller-voucher-limit" required label="Giới hạn lượt" :error="sellerErrors.voucherLimit" error-id="seller-err-voucher-limit" hint="0 = không giới hạn." preserve-hint-on-error :state="saving?'pending':'idle'" v-slot="{attrs}">
             <input v-bind="attrs" v-model.number="voucherDraft.quantityLimit" type="number" min="0" step="1" required @input="delete sellerErrors.voucherLimit" />
           </DopFormField>
           <label v-else>Giới hạn lượt <input id="seller-voucher-limit" v-model.number="voucherDraft.quantityLimit" type="number" min="0" step="1" required :aria-invalid="sellerErrors.voucherLimit ? 'true' : undefined" :aria-describedby="sellerErrors.voucherLimit ? 'seller-err-voucher-limit' : undefined" @input="delete sellerErrors.voucherLimit" /><small v-if="sellerErrors.voucherLimit" id="seller-err-voucher-limit" class="seller-error" role="alert">{{ sellerErrors.voucherLimit }}</small><small>0 = không giới hạn.</small></label>
-          <label>Lượt mỗi tài khoản <input v-model.number="voucherDraft.accountLimit" type="number" min="0" step="1" /><small>Mặc định 1, 0 = không giới hạn.</small></label>
+          <DopFormField v-if="v1" id="seller-voucher-account-limit" label="Lượt mỗi tài khoản" :error="sellerErrors.voucherAccountLimit" hint="Mặc định 1, 0 = không giới hạn." preserve-hint-on-error :state="saving?'pending':'idle'" v-slot="{attrs}">
+            <input v-bind="attrs" v-model.number="voucherDraft.accountLimit" type="number" min="0" max="1000000" step="1" @input="delete sellerErrors.voucherAccountLimit" />
+          </DopFormField>
+          <label v-else>Lượt mỗi tài khoản <input v-model.number="voucherDraft.accountLimit" type="number" min="0" step="1" /><small>Mặc định 1, 0 = không giới hạn.</small></label>
           <label class="seller-check"><input v-model="voucherDraft.active" type="checkbox" /> Bật voucher</label>
-          <label>Bắt đầu (giờ Việt Nam) <input v-model="voucherDraft.startsAt" type="datetime-local" @input="delete sellerErrors.voucherEndsAt" /></label>
+          <DopFormField v-if="v1" id="seller-voucher-starts" label="Bắt đầu (giờ Việt Nam)" :state="saving?'pending':'idle'" v-slot="{attrs}">
+            <input v-bind="attrs" v-model="voucherDraft.startsAt" type="datetime-local" @input="delete sellerErrors.voucherEndsAt" />
+          </DopFormField>
+          <label v-else>Bắt đầu (giờ Việt Nam) <input v-model="voucherDraft.startsAt" type="datetime-local" @input="delete sellerErrors.voucherEndsAt" /></label>
           <DopFormField v-if="v1" id="seller-voucher-ends" label="Kết thúc (giờ Việt Nam)" :error="sellerErrors.voucherEndsAt" error-id="seller-err-voucher-ends" :state="saving?'pending':'idle'" v-slot="{attrs}">
             <input v-bind="attrs" v-model="voucherDraft.endsAt" type="datetime-local" @input="delete sellerErrors.voucherEndsAt" />
           </DopFormField>
           <label v-else>Kết thúc (giờ Việt Nam) <input id="seller-voucher-ends" v-model="voucherDraft.endsAt" type="datetime-local" :aria-invalid="sellerErrors.voucherEndsAt ? 'true' : undefined" :aria-describedby="sellerErrors.voucherEndsAt ? 'seller-err-voucher-ends' : undefined" @input="delete sellerErrors.voucherEndsAt" /><small v-if="sellerErrors.voucherEndsAt" id="seller-err-voucher-ends" class="seller-error" role="alert">{{ sellerErrors.voucherEndsAt }}</small></label>
-          <div class="seller-controls seller-wide"><DopAsyncButton v-if="v1" class="purchase-btn purchase-btn-primary" type="submit" :label="saving?'Đang lưu…':'Lưu voucher'" :phase="saving?'pending':'idle'"/><button v-else class="purchase-btn purchase-btn-primary" type="submit">Lưu voucher</button><button type="button" class="purchase-btn purchase-btn-outline" @click="requestCloseDraft">Đóng</button></div>
+          <div class="seller-controls seller-wide" :class="{'seller-primary-actions':v1}"><button v-if="v1" type="button" class="purchase-btn purchase-btn-outline" @click="requestCloseDraft">Đóng</button><DopAsyncButton v-if="v1" class="purchase-btn purchase-btn-primary" type="submit" :label="saving?'Đang lưu…':'Lưu voucher'" :phase="saving?'pending':'idle'"/><button v-else class="purchase-btn purchase-btn-primary" type="submit">Lưu voucher</button><button v-if="!v1" type="button" class="purchase-btn purchase-btn-outline" @click="requestCloseDraft">Đóng</button></div>
         </fieldset>
       </form>
       <EmptyState v-if="v1 && !data.vouchers?.length && !voucherDraft" compact icon="voucher" message="Quầy chưa có voucher." />
@@ -612,7 +650,7 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
 
     <section v-else class="purchase-panel seller-panel">
       <header class="seller-heading seller-head-row">
-        <div><h2>Đơn của quầy</h2><p v-if="queue" role="status">{{ queue.pending }} chờ xác nhận</p><p v-if="queue && queue.open > 100">Hiện 100 đơn cần xử lý cũ nhất trước.</p></div>
+        <div><DopTaskHeading v-if="v1" :icon="ShoppingBag" title="Đơn của quầy" /><h2 v-else>Đơn của quầy</h2><p v-if="queue" role="status">{{ queue.pending }} chờ xác nhận</p><p v-if="queue && queue.open > 100">Hiện 100 đơn cần xử lý cũ nhất trước.</p></div>
         <DopAsyncButton v-if="v1" class="purchase-btn purchase-btn-outline seller-mobile-icon-action" variant="outline" icon="refresh" aria-label="Làm mới" title="Làm mới"
           :label="refreshOrigin==='orders'?'Đang làm mới…':'Làm mới'" :phase="refreshOrigin==='orders'?'checking':'idle'" :disabled="loading||saving" @click="manualRefresh('orders')"/>
         <button v-else type="button" class="purchase-btn purchase-btn-outline seller-mobile-icon-action" aria-label="Làm mới" title="Làm mới" :disabled="loading || saving" @click="load()"><RefreshCw :size="18" aria-hidden="true" /><span>Làm mới</span></button>
@@ -624,7 +662,7 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
         <button class="seller-use-button" type="button" :aria-pressed="orderPane === 'history'" :disabled="saving" @click="selectOrderPane('history')">Lịch sử đơn</button>
       </div>
       <template v-for="group in orderGroups" :key="group.kind">
-        <h3 v-if="group.kind==='linked'" class="seller-linked-title">Đơn từ thông báo</h3>
+        <DopTaskHeading v-if="v1 && group.kind==='linked'" class="seller-linked-title" level="h3" :icon="ClipboardList" title="Đơn từ thông báo" /><h3 v-else-if="group.kind==='linked'" class="seller-linked-title">Đơn từ thông báo</h3>
         <template v-else-if="group.kind==='history'">
           <div class="seller-history-tools">
 
@@ -675,8 +713,8 @@ const { desktop, editorActive, editorSurface, desktopEditor, openProduct, openSt
             <p v-else-if="orderAction.status === 'completed'">Xác nhận chỉ khi khách đã nhận hàng. Tồn thực sẽ giảm theo các món đã giao.</p>
             <div class="seller-controls"><button type="button" class="purchase-btn" :class="orderAction.status === 'cancelled' ? ['purchase-btn-danger', { 'seller-confirm-cancel': desktop }] : 'purchase-btn-primary'" :disabled="loading || saving || needsRefresh" @click="saveOrder" :aria-busy="v1&&saving||undefined">{{ v1&&saving?'Đang cập nhật…':orderAction.status === 'cancelled' ? 'Hủy phần đơn' : 'Xác nhận' }}</button><button type="button" class="purchase-btn purchase-btn-outline" :disabled="saving" @click="clearDrafts">Quay lại</button></div>
           </div>
-          <div v-else class="seller-controls">
-            <button type="button" class="purchase-btn"  :class="v1?['purchase-btn-outline',status==='cancelled'?'seller-order-cancel-action':'']:status==='cancelled'?'purchase-btn-outline':'purchase-btn-primary'" v-for="(label,status) in sellerOrderActions[order.status]" :key="status"
+          <div v-else class="seller-controls" :class="{'seller-primary-actions':v1}">
+            <button type="button" class="purchase-btn"  :class="v1?status==='cancelled'?'purchase-btn-outline':'purchase-btn-primary':status==='cancelled'?'purchase-btn-outline':'purchase-btn-primary'" v-for="(label,status) in (v1 ? sellerOrderedActions(order.status) : sellerOrderActions[order.status])" :key="status"
               :disabled="loading || saving || needsRefresh" @click="confirmAction(order,String(status))">{{ label }}</button>
           </div>
           <V1ConfirmationDialog v-if="v1 && orderAction?.order.id === order.id"

@@ -85,14 +85,9 @@ for (const { version, origin } of targets) {
         await expect(rules).toBeFocused();
         await expect(form.getByRole('textbox', { name: 'Tên gian hàng' })).toHaveValue('Gian hàng thử');
         if (version === 'v1' && !process.env.DOP_SELLER_BASELINE) {
-          for (const name of ['Xem đầy đủ bảng nội quy', 'Bảng nội quy gian hàng']) {
-            const entry = page.getByRole('button', { name, exact: true });
-            await entry.click();
-            await expect(dialog).toBeVisible();
-            await dialog.getByRole('button', { name: 'Đóng bảng nội quy', exact: true }).click();
-            await expect(entry).toBeFocused();
-            await expect(form.getByRole('textbox', { name: 'Tên gian hàng' })).toHaveValue('Gian hàng thử');
-          }
+          await expect(rules).toHaveCount(1);
+          await expect(page.getByRole('button',{name:'Xem đầy đủ bảng nội quy',exact:true})).toHaveCount(0);
+          await expect(page.getByRole('button',{name:'Bảng nội quy gian hàng',exact:true})).toHaveCount(0);
           expect(writes).toHaveLength(0);
         }
         await form.getByRole('textbox', { name: 'Liên hệ vận hành' }).fill('Nội bộ');

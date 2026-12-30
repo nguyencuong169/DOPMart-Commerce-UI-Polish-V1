@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import DopTaskHeading from '../common/DopTaskHeading.vue';
 import { computed } from 'vue';
 import { ClipboardList, Store } from '@lucide/vue';
 import { sellerSections, sellerStatus } from '../../composables/useSellerConsole';
 
+const v1 = __STOREFRONT_DESIGN__ === 'v1';
 type Section = (typeof sellerSections)[number]['id'];
 const props = defineProps<{
   name?: string;
@@ -45,6 +47,7 @@ function revealTab(event: FocusEvent) {
           <component :is="inDrawer ? 'h2' : 'h1'">{{ name }}</component>
         </div>
       </div>
+      <DopTaskHeading v-else-if="!inDrawer && v1" level="h1" :icon="Store" title="Gian hàng của tôi" class="seller-mast-empty-title" />
       <h1 v-else-if="!inDrawer" class="seller-mast-empty-title">Gian hàng của tôi</h1>
       <div class="seller-mast-actions">
         <span v-if="name" class="seller-mast-status" :data-active="status === 'ACTIVE' && !paused" :data-status="v1Polish?(paused?'PAUSED':status):undefined">

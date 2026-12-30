@@ -3,6 +3,7 @@ import {resolve} from 'node:path';
 import {semanticColor} from './visualFixture';
 const product={id:'red',name:'Red Bull QA',price:12000,unit:'Lon',category:'drinks',brand:'QA',imagePath:'uploads/products/sku-04990/can.webp',active:true,inventory:{quantity:40},units:[{id:'u',name:'Lon',price:12000,multiplier:1,isDefault:true}]};
 type Address={id:string;recipient:string;phone:string;address:string};
+async function openProfileIfMobile(page:Page){if((page.viewportSize()?.width??1280)<768)await page.getByRole('button',{name:'Chỉnh sửa hồ sơ',exact:true}).click();}
 function reviewed<T extends Record<string,unknown>>(current:T,payload:Record<string,any>,keys:string[]){
  const expected=payload.expected;
  const changed=keys.filter(key=>!expected||payload[key]!==expected[key]);
@@ -154,7 +155,7 @@ test('V1 Account repeat row keeps a missing-product artwork fallback at compact 
 
 test('V1 profile reconciles a committed lost response without repeating the write',async({page})=>{
  const state=await fixture(page);state.profileFailure='commit-lost';
- await page.goto('/account?tab=profile&ui=v1');
+ await page.goto('/account?tab=profile&ui=v1');await openProfileIfMobile(page);
  const name=page.locator('#account-prof-name'), phone=page.locator('#account-prof-phone');
  await expect(name).toHaveValue('QA');await name.fill('QA saved');await phone.fill('+84 901-234-567');
  await page.getByRole('button',{name:'Lưu thay đổi',exact:true}).click();
@@ -164,7 +165,7 @@ test('V1 profile reconciles a committed lost response without repeating the writ
 });
 test('V1 dropped profile write preserves the draft and waits for explicit retry',async({page})=>{
  const state=await fixture(page);state.profileFailure='drop';
- await page.goto('/account?tab=profile&ui=v1');
+ await page.goto('/account?tab=profile&ui=v1');await openProfileIfMobile(page);
  const name=page.locator('#account-prof-name'), phone=page.locator('#account-prof-phone');
  await expect(name).toHaveValue('QA');await name.fill('QA updated');await phone.fill('');
  const save=page.getByRole('button',{name:'Lưu thay đổi',exact:true});await save.click();
@@ -177,7 +178,7 @@ test('V1 dropped profile write preserves the draft and waits for explicit retry'
 });
 test('V1 profile recovery does not overwrite newer input typed while checking the save',async({page})=>{
  const state=await fixture(page);state.profileFailure='commit-lost';
- await page.goto('/account?tab=profile&ui=v1');
+ await page.goto('/account?tab=profile&ui=v1');await openProfileIfMobile(page);
  const name=page.locator('#account-prof-name');await expect(name).toHaveValue('QA');
  let release!:()=>void;const blocked=new Promise<void>(resolve=>{release=resolve;});
  await page.route('**/api/commerce/profile',async route=>{
@@ -229,7 +230,7 @@ test('V1 acknowledged address mutations remain visible when the list refresh fai
 
 
 test('V1 profile reviewed edit merges independent fields and preserves a conflicting draft',async({page})=>{
- const state=await fixture(page);await page.goto('/account?tab=profile&ui=v1');
+ const state=await fixture(page);await page.goto('/account?tab=profile&ui=v1');await openProfileIfMobile(page);
  const name=page.locator('#account-prof-name'),phone=page.locator('#account-prof-phone');
  await expect(name).toHaveValue('QA');
  state.profile.name='QA by another device';
@@ -265,7 +266,7 @@ test('V1 address reviewed edit merges independent fields, surfaces conflict, blo
 
 test('V1 unknown profile write checks concurrent values before an intentional new save',async({page})=>{
  const state=await fixture(page);state.profileFailure='drop';
- await page.goto('/account?tab=profile&ui=v1');
+ await page.goto('/account?tab=profile&ui=v1');await openProfileIfMobile(page);
  const name=page.locator('#account-prof-name');await expect(name).toHaveValue('QA');
  await name.fill('QA my draft');await page.getByRole('button',{name:'Lưu thay đổi',exact:true}).click();
  const check=page.getByRole('button',{name:'Kiểm tra lại',exact:true});await expect(check).toBeVisible();
@@ -281,7 +282,7 @@ test('V1 unknown profile write checks concurrent values before an intentional ne
 
 test('V1 account common fields expose inline validation, focus first error and retain readonly email',async({page})=>{
  const state=await fixture(page);
- await page.goto('/account?tab=profile&ui=v1');
+ await page.goto('/account?tab=profile&ui=v1');await openProfileIfMobile(page);
  const name=page.locator('#account-prof-name'),phone=page.locator('#account-prof-phone');
  await expect(name).toHaveValue('QA');
  await expect(name.locator('xpath=ancestor::*[contains(@class,"dop-field")][1]')).toBeVisible();
@@ -294,7 +295,7 @@ test('V1 account common fields expose inline validation, focus first error and r
  await expect(name).not.toHaveAttribute('aria-invalid','true');
  await expect(phone).not.toHaveAttribute('aria-invalid','true');
  await expect(page.locator('#account-prof-email')).toHaveAttribute('readonly','');
- if(page.viewportSize()!.width<768)await page.getByRole('button',{name:'Menu tài khoản'}).click();
+ if(page.viewportSize()!.width<768){await page.getByRole('dialog',{name:'Chỉnh sửa hồ sơ'}).getByRole('button',{name:'Hủy',exact:true}).click();await page.getByRole('button',{name:'Menu tài khoản'}).click();}
  await page.getByRole('navigation',{name:'Điều hướng tài khoản'}).getByRole('link',{name:'Sổ địa chỉ'}).click();
  await page.getByRole('button',{name:'Thêm địa chỉ',exact:true}).click();
  const address=page.locator('#account-addr-street');
@@ -332,10 +333,12 @@ for(const width of [320,375,390,768,1366,1920]){
   await page.route('**/api/customer/auth-methods/passkeys',r=>r.fulfill({json:[{id:'qa-key',label:'Điện thoại cá nhân',createdAt:'2026-12-28',lastUsedAt:null}]}));
   await page.goto('/account?tab=profile&ui=v1');
   const panel=page.locator('.customer26-profile-panel');
-  const name=panel.locator('#account-prof-name'),phone=panel.locator('#account-prof-phone'),email=panel.locator('#account-prof-email');
-  const save=panel.getByRole('button',{name:'Lưu thay đổi',exact:true});
   await expect(panel.getByRole('heading',{level:1,name:'Hồ sơ của bạn'})).toBeVisible();
   await expect(panel.getByRole('heading',{level:2,name:'Bảo mật tài khoản'})).toBeVisible();
+  await openProfileIfMobile(page);
+  const name=panel.locator('#account-prof-name'),phone=panel.locator('#account-prof-phone'),email=panel.locator('#account-prof-email');
+  const save=panel.getByRole('button',{name:'Lưu thay đổi',exact:true});
+
   await expect(panel.locator('label[for="account-prof-name"]')).toHaveCSS('font-size','13px');
   await expect(panel.locator('label[for="account-prof-name"] .dop-field-required')).toBeVisible();
   await expect(email).toHaveAttribute('readonly','');
@@ -350,6 +353,7 @@ for(const width of [320,375,390,768,1366,1920]){
   await name.fill('Tên đúng');await phone.fill('0900000001');await save.click();
   await expect(panel.getByRole('button',{name:'Đã lưu',exact:true})).toBeDisabled();
   await semanticColor(panel.getByRole('button',{name:'Đã lưu',exact:true}),'background-color','--status-success-text');
+  if(width<768){await panel.getByRole('button',{name:'Đóng',exact:true}).click();await expect(panel.locator('.v1-profile-summary')).toContainText('Tên đúng');}
   await panel.getByRole('button',{name:'Gỡ',exact:true}).click();
   const revoke=panel.getByRole('button',{name:'Xác nhận gỡ'});
   await expect(revoke).toHaveClass(/dop-action-danger/);
@@ -368,7 +372,7 @@ for(const width of [320,375,390,768,1366,1920]){
 test.describe('V1 profile touch submission',()=>{
  test.use({hasTouch:true,isMobile:true,viewport:{width:390,height:844}});
  test('V1 profile tap cannot lose the submit after inline validation shifts the form',async({page})=>{
-  const state=await fixture(page);await page.goto('/account?tab=profile&ui=v1');
+  const state=await fixture(page);await page.goto('/account?tab=profile&ui=v1');await openProfileIfMobile(page);
   const name=page.locator('#account-prof-name'),phone=page.locator('#account-prof-phone');
   await expect(name).toHaveValue('QA');await name.fill('');await phone.fill('abc');
   await page.getByRole('button',{name:'Lưu thay đổi',exact:true}).tap();
@@ -380,3 +384,306 @@ test.describe('V1 profile touch submission',()=>{
   expect(state.profileWrites).toHaveLength(1);
  });
 });
+
+
+// Screen 02: verify the address-book design roles and real control geometry
+// at every approved viewport; the fixture owns writes so no production data changes.
+for(const width of [320,375,390,768,1366,1920]){
+ test('V1 address book hierarchy, editor and validation '+width,async({page})=>{
+  await page.setViewportSize({width,height:900});
+  const state=await fixture(page);state.addresses=[{id:'a',recipient:'Nguyễn Minh Anh',phone:'0901234567',address:'Bàn 25, khu làm việc A'},{id:'b',recipient:'Trần Phương Linh',phone:'+84 912 345 678',address:'Tầng 10, phòng họp 02, khu vực tiếp nhận bưu phẩm. Địa chỉ dài để kiểm tra xuống dòng.'}];
+  await page.goto('/account?tab=addresses&ui=v1');
+  const panel=page.locator('.customer26-address-panel');
+  const header=panel.getByRole('heading',{level:1,name:'Địa chỉ nhận hàng'});
+  const add=panel.getByRole('button',{name:'Thêm địa chỉ',exact:true});
+  await expect(panel.locator('.customer26-address')).toHaveCount(2);
+  await expect(header).toHaveCSS('font-size',(width<360?20:width<768?24:28)+'px');
+  await expect(header.locator('svg.dop-task-heading-icon')).toHaveAttribute('aria-hidden','true');
+  await semanticColor(header.locator('.dop-task-heading-label'),'color','--text-primary');
+  await semanticColor(header.locator('svg.dop-task-heading-icon'),'color','--text-secondary');
+  expect(await header.evaluate(e=>e.getBoundingClientRect().height/parseFloat(getComputedStyle(e).lineHeight))).toBeLessThanOrEqual(1.1);
+  expect((await header.boundingBox())!.x).toBeLessThan((await add.boundingBox())!.x);
+  await semanticColor(add,'background-color','--cta-primary-bg');
+  await add.hover();await semanticColor(add,'background-color','--cta-primary-hover');
+  const edit=panel.getByRole('button',{name:'Chỉnh sửa',exact:true}).first(),remove=panel.getByRole('button',{name:'Xóa',exact:true}).first();
+  await semanticColor(edit,'color','--cta-ghost-text');await semanticColor(remove,'color','--status-danger-text');
+  await edit.hover();await semanticColor(edit,'background-color','--cta-ghost-hover');
+  await remove.hover();await semanticColor(remove,'background-color','--status-danger-bg');
+  for(const c of [add,edit,remove]){const r=await c.boundingBox();expect(Math.min(r!.width,r!.height)).toBeGreaterThanOrEqual(44);}
+  await edit.click();
+  const editor=panel.getByRole('heading',{level:2,name:'Chỉnh sửa địa chỉ'});
+  await expect(editor).toBeFocused();
+  await expect(editor.locator('svg.dop-task-heading-icon')).toHaveAttribute('aria-hidden','true');
+  const cancelControl=panel.locator('form').getByRole('button',{name:'Hủy',exact:true});
+  const submitControl=panel.getByRole('button',{name:'Lưu địa chỉ',exact:true});
+  expect((await cancelControl.boundingBox())!.x).toBeLessThan((await submitControl.boundingBox())!.x);
+  expect(await cancelControl.evaluate(el=>!!(el.compareDocumentPosition(el.parentElement!.querySelector('[type=submit]')!)&Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+  await expect(panel.getByRole('button',{name:'Chỉnh sửa',exact:true}).last()).toBeDisabled();
+  const name=panel.locator('#account-addr-name'),phone=panel.locator('#account-addr-phone'),street=panel.locator('#account-addr-street');
+  await expect(name).toHaveValue('Nguyễn Minh Anh');
+  await expect(name).toHaveAttribute('name','account-addr-name');
+  await expect(phone).toHaveAttribute('type','tel');
+  await expect(street).toHaveJSProperty('tagName','TEXTAREA');
+  for(const field of ['name','phone','street']){
+   const label=panel.locator('label[for="account-addr-'+field+'"]');
+   await expect(label).toHaveCSS('font-size','13px');await expect(label.locator('.dop-field-required')).toBeVisible();
+  }
+  expect((await street.boundingBox())!.height).toBeGreaterThanOrEqual(88);
+  await name.fill('');await phone.fill('abc');await street.fill('');
+  await panel.getByRole('button',{name:'Lưu địa chỉ',exact:true}).click();
+  await expect(name).toBeFocused();
+  for(const field of [name,phone,street]){await expect(field).toHaveAttribute('aria-invalid','true');await semanticColor(field,'border-top-color','--status-danger-text');}
+  expect(state.addressMutations).toHaveLength(0);
+  await panel.locator('form').getByRole('button',{name:'Hủy',exact:true}).click();await expect(edit).toBeFocused();
+  await add.click();await expect(panel.getByRole('heading',{level:2,name:'Thêm địa chỉ mới'})).toBeFocused();
+  await street.fill('Địa chỉ mới QA');
+  let release!:()=>void;const gate=new Promise<void>(r=>release=r);
+  await page.route('**/api/commerce/addresses',async route=>{if(route.request().method()==='POST')await gate;return route.fallback();});
+  try{
+   await panel.getByRole('button',{name:'Lưu địa chỉ',exact:true}).click();
+   const pending=panel.getByRole('button',{name:'Đang lưu…',exact:true});
+   await expect(pending).toBeDisabled();await expect(name).toBeDisabled();await expect(phone).toBeDisabled();await expect(street).toBeDisabled();
+   await semanticColor(pending,'background-color','--cta-primary-hover');
+   await page.keyboard.press('Enter');
+  }finally{release();}
+  await expect(panel.getByText('Đã lưu địa chỉ',{exact:true})).toBeVisible();
+  await semanticColor(panel.getByText('Đã lưu địa chỉ',{exact:true}),'color','--status-success-text');
+  await expect(panel.locator('.customer26-address')).toHaveCount(3);expect(state.posts).toHaveLength(1);
+  await remove.click();const dialog=page.getByRole('dialog');
+  await expect(dialog.getByRole('heading',{name:'Xóa địa chỉ này?'})).toBeVisible();
+  await expect(dialog.getByRole('button',{name:'Xác nhận',exact:true})).toHaveClass(/dop-action-danger/);
+  await dialog.getByRole('button',{name:'Hủy',exact:true}).click();await expect(remove).toBeFocused();
+  expect(state.addressMutations).toEqual(['POST']);
+  await remove.click();await dialog.getByRole('button',{name:'Xác nhận',exact:true}).click();
+  await expect(panel.getByText('Đã xóa địa chỉ',{exact:true})).toBeVisible();
+  await semanticColor(panel.getByText('Đã xóa địa chỉ',{exact:true}),'color','--status-success-text');
+  expect(state.addressMutations).toEqual(['POST','DELETE']);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+ });
+}
+test('V1 address retry remains visible and locked until the list is confirmed',async({page})=>{
+ const state=await fixture(page);state.addressFailure=true;await page.goto('/account?tab=addresses&ui=v1');
+ await expect(page.getByRole('button',{name:'Thử lại',exact:true})).toBeVisible();
+ let release!:()=>void;const gate=new Promise<void>(r=>release=r);let reads=0;
+ await page.route('**/api/commerce/addresses',async r=>{if(r.request().method()==='GET'){reads++;await gate;}return r.fallback();});
+ try{
+  await page.getByRole('button',{name:'Thử lại',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Đang tải…',exact:true})).toBeDisabled();
+  await expect(page.getByText('Chưa lưu địa chỉ nào.',{exact:true})).toHaveCount(0);
+  state.addressFailure=false;state.addresses=[{id:'qa',recipient:'QA',phone:'0901234567',address:'Bàn QA'}];
+ }finally{release();}
+ await expect(page.getByText('Bàn QA',{exact:true})).toBeVisible();expect(reads).toBe(1);
+});
+test.describe('V1 address touch submission',()=>{
+ test.use({hasTouch:true,isMobile:true,viewport:{width:390,height:844}});
+ test('V1 address tap preserves submit after invalid street blur',async({page})=>{
+  const state=await fixture(page);await page.goto('/account?tab=addresses&ui=v1');
+  await page.getByRole('button',{name:'Thêm địa chỉ',exact:true}).tap();
+  const name=page.locator('#account-addr-name'),phone=page.locator('#account-addr-phone'),street=page.locator('#account-addr-street');
+  await name.fill('');await phone.fill('abc');await street.fill('');
+  await page.getByRole('button',{name:'Lưu địa chỉ',exact:true}).tap();
+  await expect(name).toBeFocused();await expect(street).toHaveAttribute('aria-invalid','true');
+  expect(state.addressMutations).toHaveLength(0);
+  await name.fill('QA');await phone.fill('0901234567');await street.fill('Bàn QA');
+  await page.getByRole('button',{name:'Lưu địa chỉ',exact:true}).tap();
+  await expect(page.getByText('Đã lưu địa chỉ',{exact:true})).toBeVisible();expect(state.posts).toHaveLength(1);
+ });
+});
+
+test('V1 address authoritative phone rejection stays inline and preserves the draft',async({page})=>{
+ const state=await fixture(page);
+ let reject=true;
+ await page.route('**/api/commerce/addresses',r=>r.request().method()==='POST'&&reject?r.fulfill({status:400,json:{code:'INVALID_DELIVERY_PHONE',field:'phone',message:'Nhập số điện thoại người nhận hợp lệ.'}}):r.fallback());
+ await page.goto('/account?tab=addresses&ui=v1');
+ await page.getByRole('button',{name:'Thêm địa chỉ',exact:true}).click();
+ const phone=page.locator('#account-addr-phone'),street=page.locator('#account-addr-street');
+ await street.fill('Bàn QA');
+ await page.getByRole('button',{name:'Lưu địa chỉ',exact:true}).click();
+ await expect(phone).toBeFocused();
+ await expect(phone).toHaveAttribute('aria-invalid','true');
+ await semanticColor(phone,'border-top-color','--status-danger-text');
+ await expect(street).toHaveValue('Bàn QA');expect(state.posts).toHaveLength(0);
+ reject=false;await phone.fill('+84 901-234-567');
+ await page.getByRole('button',{name:'Lưu địa chỉ',exact:true}).click();
+ await expect(page.getByText('Đã lưu địa chỉ',{exact:true})).toBeVisible();expect(state.posts).toHaveLength(1);
+});
+
+test('V1 address legacy phone can be retained when editing another field but not replaced by an invalid value',async({page})=>{
+ const state=await fixture(page);
+ state.addresses=[{id:'a',recipient:'QA',phone:'(028) 1234 5678',address:'Bàn QA'}];
+ await page.goto('/account?tab=addresses&ui=v1');
+ const panel=page.locator('.customer26-address-panel');
+ await panel.getByRole('button',{name:'Chỉnh sửa',exact:true}).click();
+ const phone=panel.locator('#account-addr-phone'),street=panel.locator('#account-addr-street');
+ await expect(phone).toHaveValue('(028) 1234 5678');
+ await street.fill('Bàn mới');
+ await panel.getByRole('button',{name:'Lưu địa chỉ',exact:true}).click();
+ await expect(panel.getByText('Đã lưu địa chỉ',{exact:true})).toBeVisible();
+ expect(state.addresses[0]).toMatchObject({phone:'(028) 1234 5678',address:'Bàn mới'});
+ await panel.getByRole('button',{name:'Chỉnh sửa',exact:true}).click();
+ await phone.fill('bad-number');
+ await panel.getByRole('button',{name:'Lưu địa chỉ',exact:true}).click();
+ await expect(phone).toBeFocused();
+ await expect(phone).toHaveAttribute('aria-invalid','true');
+ expect(state.addressMutations).toEqual(['PATCH']);
+});
+
+test('V1 address mobile sheet traps focus, retains draft on resize and keeps actions above the dock',async({page})=>{
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await page.setViewportSize({width:390,height:844});
+ const state=await fixture(page);state.addresses=[{id:'a',recipient:'QA',phone:'0901234567',address:'Bàn QA'}];
+ await page.goto('/account?tab=addresses&ui=v1');
+ const edit=page.getByRole('button',{name:'Chỉnh sửa',exact:true});
+ await edit.click();
+ const dialog=page.getByRole('dialog',{name:'Chỉnh sửa địa chỉ'});
+ await expect(dialog).toBeVisible();
+ await expect(dialog).toHaveAttribute('aria-modal','true');
+ await expect(dialog.getByRole('heading',{level:2})).toBeFocused();
+ const bounds=await dialog.boundingBox();
+ expect(bounds!.y+bounds!.height).toBeCloseTo(844,0);
+ expect(bounds!.width).toBeCloseTo(390,0);
+ const street=page.locator('#account-addr-street'),save=dialog.getByRole('button',{name:'Lưu địa chỉ',exact:true});
+ await street.fill('Địa chỉ chưa lưu');
+ const cancel=dialog.getByRole('button',{name:'Hủy',exact:true});
+ await semanticColor(cancel,'color','--cta-ghost-text');
+ await cancel.hover();await semanticColor(cancel,'background-color','--cta-ghost-hover');
+ await cancel.focus();
+ await page.keyboard.press('Tab');
+ await expect(save).toBeFocused();
+ await page.keyboard.press('Tab');
+ await expect(dialog.locator('#account-addr-name')).toBeFocused();
+ await page.keyboard.press('Shift+Tab');
+ await expect(save).toBeFocused();
+ const button=await save.boundingBox();
+ expect(button!.y+button!.height).toBeLessThanOrEqual(844);
+ // The same reactive draft survives a transition between inline and modal.
+ await page.setViewportSize({width:1366,height:768});
+ await expect(dialog).toHaveCount(0);
+ await expect(street).toHaveValue('Địa chỉ chưa lưu');
+ await page.setViewportSize({width:390,height:844});
+ await expect(dialog).toBeVisible();await expect(street).toHaveValue('Địa chỉ chưa lưu');
+ let release!:()=>void;const gate=new Promise<void>(r=>release=r);
+ await page.route('**/api/commerce/addresses/a',async r=>{if(r.request().method()==='PATCH')await gate;return r.fallback();});
+ try{
+   await dialog.getByRole('button',{name:'Lưu địa chỉ',exact:true}).click();
+   await expect(dialog.getByRole('button',{name:'Đang lưu…',exact:true})).toBeDisabled();
+   await page.keyboard.press('Escape');
+   await expect(dialog).toBeVisible();
+ }finally{release();}
+ await expect(dialog).toHaveCount(0);
+ await expect(edit).toBeFocused();
+ expect(state.addressMutations).toEqual(['PATCH']);
+});
+
+
+test('V1 address empty state keeps one primary Add action on the right',async({page})=>{
+ await page.setViewportSize({width:320,height:740});
+ await fixture(page);
+ await page.goto('/account?tab=addresses&ui=v1');
+ const panel=page.locator('.customer26-address-panel');
+ await expect(panel.getByText('Chưa lưu địa chỉ nào.',{exact:true})).toBeVisible();
+ const add=panel.getByRole('button',{name:'Thêm địa chỉ',exact:true});
+ await expect(add).toHaveCount(1);
+ await expect(panel.locator('.customer26-section-heading').getByRole('button',{name:'Thêm địa chỉ',exact:true})).toBeVisible();
+ await add.click();
+ await expect(page.getByRole('dialog',{name:'Thêm địa chỉ mới'})).toBeVisible();
+});
+
+test('V1 profile mobile summary opens one Reka bottom editor and reconciles an unknown save after reopening',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ const state=await fixture(page);await page.goto('/account?tab=profile&ui=v1');
+ const summary=page.locator('.v1-profile-summary'),edit=page.getByRole('button',{name:'Chỉnh sửa hồ sơ'});
+ await expect(summary).toContainText('QA');await expect(page.locator('#account-prof-name')).toHaveCount(0);
+ await edit.click();
+ const dialog=page.getByRole('dialog',{name:'Chỉnh sửa hồ sơ'}),name=dialog.locator('#account-prof-name');
+ await expect(dialog).toBeVisible();await expect(name).toHaveAttribute('name','account-prof-name');
+ if(process.env.CAPTURE_ACCOUNT_PATTERN)await page.screenshot({path:process.env.CAPTURE_ACCOUNT_PATTERN+'/profile-editor-sheet-390.png',animations:'disabled'});
+ await name.fill('QA saved draft');
+ state.profileFailure='drop';
+ await dialog.getByRole('button',{name:'Lưu thay đổi',exact:true}).click();
+ await expect(dialog.getByRole('button',{name:'Kiểm tra lại',exact:true})).toBeVisible();
+ await dialog.getByRole('button',{name:'Hủy',exact:true}).click();
+ await expect(summary).toContainText('Chưa xác nhận được thay đổi');await expect(edit).toBeFocused();
+ await edit.click();await expect(name).toHaveValue('QA saved draft');
+ state.profileFailure='normal';await dialog.getByRole('button',{name:'Kiểm tra lại',exact:true}).click();
+ await expect(dialog.getByRole('button',{name:'Lưu thay đổi',exact:true})).toBeVisible();
+ await dialog.getByRole('button',{name:'Lưu thay đổi',exact:true}).click();
+ await expect(dialog.getByRole('button',{name:'Đã lưu',exact:true})).toBeDisabled();
+ await dialog.getByRole('button',{name:'Đóng',exact:true}).click();
+ await expect(dialog).toHaveCount(0);await expect(summary).toContainText('QA saved draft');await expect(edit).toBeFocused();
+ expect(state.profileWrites).toHaveLength(2);
+});
+test('V1 overview error spans the reorder card and retry stays visible',async({page})=>{
+ await page.setViewportSize({width:390,height:844});await fixture(page);
+ const order={id:'qa-delivered',createdAt:'2026-12-24T08:00:00Z',status:'completed',total:12000,subtotal:12000,items:[{productId:'red',quantity:1,unitPrice:12000}]};
+ let ready=false,hold:Promise<void>|undefined,release!:()=>void;
+ await page.route('**/api/commerce/orders*',r=>new URL(r.request().url()).searchParams.has('status')?r.fulfill({json:[order]}):r.fulfill({json:{items:[order],total:1,counts:{all:1,completed:1,delivered:1},activeCount:0}}));
+ await page.route('**/api/commerce/orders/rebuy-summary?*',async r=>{if(hold)await hold;return r.fulfill(ready?{json:{items:[],hasMore:false}}:{status:503,json:{}});});
+ await page.goto('/account?ui=v1');
+ const error=page.locator('.acct-reorder-feedback'),retry=error.getByRole('button',{name:'Thử lại',exact:true});
+ await expect(error).toBeVisible();expect((await error.locator('p').boundingBox())!.width).toBeGreaterThan(140);
+ hold=new Promise<void>(r=>release=r);
+ try{await retry.click();await expect(error.getByRole('button',{name:'Đang tải…',exact:true})).toBeDisabled();ready=true;}finally{release();}
+ await expect(error).toHaveCount(0);
+});
+
+test('V1 account mobile task headings retain semantic icon, single-line narrow greeting and menu actions',async({page})=>{
+ await page.setViewportSize({width:320,height:740});
+ await fixture(page);
+ await page.goto('/account?ui=v1');
+ const heading=page.getByRole('heading',{level:1,name:'Tài khoản của tôi'});
+ await expect(heading.locator('svg.dop-task-heading-icon')).toHaveAttribute('aria-hidden','true');
+ expect(await heading.evaluate(el=>el.getBoundingClientRect().height/parseFloat(getComputedStyle(el).lineHeight))).toBeLessThanOrEqual(1.1);
+ await page.goto('/account?tab=vouchers&ui=v1');
+ await expect(page.getByRole('heading',{level:1,name:'Kho mã ưu đãi'}).locator('svg')).toBeVisible();
+ await expect(page.locator('.v1-wallet-links')).toHaveCount(0);
+ await page.getByRole('button',{name:'Menu tài khoản'}).click();
+ const menu=page.getByRole('dialog',{name:'Menu tài khoản'});
+ const action=menu.getByRole('region',{name:'Tác vụ màn hình'}).getByRole('link',{name:'Khám phá ưu đãi'});
+ await expect(action).toBeVisible();
+ const [a,d]=await Promise.all([action.boundingBox(),menu.boundingBox()]);
+ expect(a!.y+a!.height).toBeLessThanOrEqual(d!.y+d!.height);
+ expect(a!.y).toBeGreaterThanOrEqual(d!.y);
+ await expect(menu.getByRole('link',{name:'Thẻ trả trước',exact:true})).toHaveCount(1);
+ if(process.env.CAPTURE_ACCOUNT_PATTERN)await page.screenshot({path:process.env.CAPTURE_ACCOUNT_PATTERN+'/wallet-context-menu-320.png',animations:'disabled'});
+ await menu.getByRole('button',{name:'Đóng menu tài khoản'}).click();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
+});
+
+for (const width of [320,390,430]) {
+  test('V1 compact account menu has two columns and preserves every destination '+width,async({page})=>{
+    await page.setViewportSize({width,height:844});
+    await fixture(page);
+    await page.goto('/account?tab=vouchers&ui=v1');
+    await page.getByRole('button',{name:'Menu tài khoản'}).click();
+    const menu=page.getByRole('dialog',{name:'Menu tài khoản'});
+    const nav=menu.getByRole('navigation',{name:'Điều hướng tài khoản'});
+    await expect(nav).toBeVisible();
+    const links=nav.getByRole('link');
+    const all=await links.all();
+    const labels=await links.allTextContents();
+    for(const label of ['Tổng quan','Đơn hàng','Gian hàng của tôi','Yêu thích','Mã ưu đãi','Thẻ trả trước','Sổ địa chỉ','Thông tin cá nhân','Thanh toán']){
+      expect(labels.some(s=>s.trim()===label)).toBe(true);
+    }
+    expect(new Set(labels).size).toEqual(labels.length);
+    const first=await all[0].boundingBox(),second=await all[1].boundingBox(),third=await all[2].boundingBox(),fourth=await all[3].boundingBox();
+    expect(Math.abs(first!.y-second!.y)).toBeLessThanOrEqual(1);
+    expect(second!.x).toBeGreaterThan(first!.x+first!.width-1);
+    expect(Math.abs(third!.y-fourth!.y)).toBeLessThanOrEqual(1);
+    expect(third!.y).toBeGreaterThanOrEqual(first!.y+first!.height);
+    for(const link of all)expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    const current=nav.locator('[aria-current="page"]');
+    await semanticColor(current,'background-color','--selection-bg');
+    await semanticColor(current,'border-top-color','--selection-border');
+    await semanticColor(current,'color','--selection-text');
+    const normal=nav.getByRole('link',{name:'Đơn hàng',exact:true});
+    await semanticColor(normal,'color','--text-primary');
+    await normal.hover();
+    await semanticColor(normal,'background-color','--cta-ghost-hover');
+    expect(await menu.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+    if(process.env.CAPTURE_ACCOUNT_PATTERN)await page.screenshot({path:process.env.CAPTURE_ACCOUNT_PATTERN+'/account-menu-'+width+'.png',animations:'disabled'});
+    await nav.getByRole('link',{name:'Gian hàng của tôi',exact:true}).click();
+    await expect(page).toHaveURL(/my-store/);
+    await expect(menu).toHaveCount(0);
+  });
+}

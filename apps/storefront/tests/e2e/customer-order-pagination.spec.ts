@@ -129,7 +129,9 @@ for(const width of [320,390,1440])test(`V1 compact order reference keeps full co
  await expect(heading).toHaveAttribute('title',id);
  await expect(page.getByRole('heading',{name:'#history-001',exact:true})).toHaveText('#history-001');
  expect(await heading.evaluate(el=>{
-   const range=document.createRange();range.selectNodeContents(el);
+   // Heading now includes a decorative icon; measure only the reference text,
+   // retaining the exact one-line requirement for the actual code.
+   const range=document.createRange();range.selectNodeContents(el.querySelector('.dop-task-heading-label')??el);
    return range.getClientRects().length;
  })).toBe(1);
  const copy=page.getByRole('button',{name:'Sao chép mã đơn '+id,exact:true});

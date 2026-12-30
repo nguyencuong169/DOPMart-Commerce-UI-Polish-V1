@@ -159,15 +159,50 @@ for (const { version, origin } of targets) test.describe(version.toUpperCase(), 
     const writes=await sellerFixture(page,'ACTIVE',105,true);
     await page.goto(sellerUrl());
     await page.locator('.seller-workspace-tabs').getByRole('button',{name:'Sản phẩm'}).click();
-    // On mobile the same action belongs to the narrow-screen action menu.
-    const more=page.locator('summary[aria-label="Tác vụ sản phẩm khác"]');
-    if(await more.isVisible()) await more.click();
+    // On phones the independent import belongs to the account task menu.
+    if ((page.viewportSize()?.width ?? 1440) <= 767) {
+      await page.getByRole('button',{name:'Menu tài khoản',exact:true}).click();
+      await expect(page.getByRole('dialog',{name:'Menu tài khoản'}).getByText('Tác vụ màn hình')).toBeVisible();
+    } else {
+      const more=page.locator('summary[aria-label="Tác vụ sản phẩm khác"]');
+      if(await more.isVisible()) await more.click();
+    }
     await page.getByRole('button',{name:'Nhập nhanh',exact:true}).click();
     const part=page.getByRole('button',{name:/^Phần danh sách:/});
     await expect(part).toBeVisible();
     await part.click();await page.getByRole('option',{name:'Phần 2',exact:true}).click();
     await expect(part).toHaveAccessibleName(/Phần 2/);
     expect(writes).toHaveLength(0);
+  });
+
+  test('V1 mobile stock sheet keeps validation and its row action linked', async({page})=>{
+    test.skip(version!=='v1');
+    const writes=await sellerFixture(page);
+    await page.setViewportSize({width:390,height:844});
+    await page.goto(sellerUrl());
+    await page.locator('.seller-workspace-tabs').getByRole('button',{name:'Sản phẩm'}).click();
+    const row=page.locator('.seller-product-row').filter({has:page.getByText(product.name,{exact:true})});
+    await row.locator('summary').click();
+    await row.getByRole('button',{name:'Điều chỉnh tồn',exact:true}).click();
+    const sheet=page.getByRole('dialog',{name:'Điều chỉnh tồn: '+product.name});
+    await expect(sheet).toBeVisible();
+    const box=await sheet.boundingBox();
+    expect(box!.x).toBe(0);
+    expect(box!.y+box!.height).toBeGreaterThanOrEqual(842);
+    await sheet.getByRole('button',{name:'Xác nhận cập nhật tồn'}).click();
+    await expect(sheet.getByRole('spinbutton',{name:'Số lượng thay đổi'})).toBeFocused();
+    await expect(sheet.getByText('Nhập số lượng thay đổi khác 0.')).toBeVisible();
+    expect(writes).toHaveLength(0);
+    await sheet.getByRole('spinbutton',{name:'Số lượng thay đổi'}).fill('2');
+    await sheet.getByRole('textbox',{name:'Lý do'}).fill('Nhập thêm');
+    if(process.env.CAPTURE_ACCOUNT_PATTERN)await page.screenshot({path:process.env.CAPTURE_ACCOUNT_PATTERN+'/seller-stock-sheet-390.png',animations:'disabled'});
+    await page.keyboard.press('Escape');
+    await page.getByRole('dialog',{name:'Bỏ thay đổi chưa lưu?'}).getByRole('button',{name:'Tiếp tục chỉnh sửa'}).click();
+    await expect(sheet.getByRole('textbox',{name:'Lý do'})).toHaveValue('Nhập thêm');
+    await sheet.getByRole('button',{name:'Xác nhận cập nhật tồn'}).click();
+    await expect(sheet).toHaveCount(0);
+    await expect(row).toContainText('8 khả dụng');
+    expect(writes).toHaveLength(1);
   });
 
   test('desktop stock writes once; tab preference never overrides an order link', async ({ page }, info) => {

@@ -235,6 +235,7 @@
 
 .acct-active-links {
   display: flex;
+  justify-content: flex-end;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2) var(--space-3);
@@ -256,20 +257,10 @@
 
 .acct-reorder {
   display: grid;
-  grid-template-columns: 44px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto 1fr auto;
   gap: var(--space-3) var(--space-3);
   min-width: 0;
-}
-
-.acct-reorder-icon {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 11px;
-  color: var(--commerce-action);
-  background: var(--primary-soft);
 }
 
 .acct-reorder-copy p {
@@ -297,11 +288,11 @@
 .acct-reorder .purchase-btn {
   grid-column: 1 / -1;
   align-self: end;
-  justify-self: start;
+  justify-self: end;
 }
 
 .acct-focus.is-single .acct-reorder {
-  grid-template-columns: 44px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto auto auto;
   align-items: center;
 }
@@ -329,7 +320,7 @@
   .acct-active h2, .acct-reorder h2 { font-size: var(--text-md); }
   .acct-active-amount strong { font-size: 20px; }
   .acct-focus.is-single .acct-reorder {
-    grid-template-columns: 44px minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
     align-items: start;
   }
   .acct-focus.is-single .acct-reorder .purchase-btn {
@@ -379,7 +370,35 @@
     column-gap: var(--space-2);
   }
   .acct-reorder .purchase-btn {
-    justify-self: start;
+    justify-self: end;
     justify-content: center;
   }
+}
+
+/* Task title and retry share the full reorder card, never its former 44px icon track. */
+html[data-storefront-design="v1"] .acct-greeting .dop-task-heading-icon { color: currentColor; }
+html[data-storefront-design="v1"] .acct-reorder-feedback {
+  grid-column: 1/-1;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+html[data-storefront-design="v1"] .acct-reorder-feedback p {
+  flex: 1 1 160px; min-inline-size: 0; margin: 0;
+  color: var(--status-danger-text); font-size: var(--text-sm); line-height: 1.5;
+}
+html[data-storefront-design="v1"] .acct-reorder-feedback button { margin-inline-start: auto; min-block-size: var(--btn-height-md); }
+
+@media (max-width: 359px) {
+  html[data-storefront-design="v1"] .acct-greeting {
+    grid-template-columns: minmax(0,1fr) 52px; gap: var(--space-2);
+  }
+  html[data-storefront-design="v1"] .acct-greeting-art { inline-size: 52px; }
+  html[data-storefront-design="v1"] #account-view .v1-recent-all {
+    inline-size: var(--btn-height-md); min-inline-size: var(--btn-height-md);
+    min-block-size: var(--btn-height-md); padding: 0; justify-content: center;
+  }
+  html[data-storefront-design="v1"] #account-view .v1-recent-all-label { display: none; }
 }

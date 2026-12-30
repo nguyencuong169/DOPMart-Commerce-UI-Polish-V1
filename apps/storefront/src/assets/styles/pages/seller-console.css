@@ -130,6 +130,12 @@
   min-height:44px; min-width:0; flex:none; color:var(--seller-muted); padding:0 var(--space-1); font:inherit; font-weight:690; white-space:nowrap;
 }
 .seller-page .seller-console .seller-workspace-tabs button[aria-pressed=true] { color:var(--seller-accent); border-block-end-color:currentColor; }
+html[data-storefront-design="v1"] .seller-page .seller-console .seller-workspace-tabs button[aria-pressed=true] {
+  color:var(--selection-text); background:var(--selection-bg); border-block-end-color:var(--selection-border);
+}
+html[data-storefront-design="v1"] .seller-page .seller-console .seller-workspace-tabs button:hover:not([aria-pressed=true]):not(:disabled) {
+  background:var(--cta-ghost-hover); color:var(--text-primary);
+}
 .seller-page .seller-console .seller-workspace-tabs small {
   display:inline-block; margin-inline-start:var(--space-1); padding:0 var(--space-1); border-radius:999px;
   color:var(--seller-accent); background:var(--seller-soft); font-size:12px; vertical-align:baseline;
@@ -925,4 +931,33 @@ html[data-storefront-design="v1"] .seller-page .seller-console .seller-order-sta
 }
 @media(max-width:767px) {
   html[data-storefront-design="v1"] .seller-page .seller-console :is(.seller-profile-card h3,.seller-rules-copy h3,.seller-editor h3) { font-size:14px; }
+}
+
+/* V1 account workspace: independent import lives in the mobile account menu;
+   product and order actions remain on their own records. Use shared heading,
+   action and dialog tokens rather than a second seller palette. */
+html[data-storefront-design="v1"] .seller-page .seller-console .seller-primary-actions { justify-content:flex-end; }
+html[data-storefront-design="v1"] .seller-page .seller-stock-sheet-error { display:none; }
+@media(min-width:1024px) {
+  html[data-storefront-design="v1"] .seller-page .seller-desktop-editor > .dop-responsive-form-host > .seller-stock-form {
+    border:0; border-radius:0; padding:var(--space-4) var(--space-6) var(--space-6);
+  }
+}
+@media(max-width:767px) {
+  html[data-storefront-design="v1"] .seller-page .seller-console .seller-toolbar-actions :is(.seller-narrow-action,.seller-wide-action) { display:none; }
+  html[data-storefront-design="v1"] .seller-page dialog.dop-responsive-form-sheet .seller-stock-form {
+    display:grid; grid-template-rows:auto minmax(0,1fr) auto; gap:0;
+    max-block-size:min(calc(var(--dop-sheet-viewport-height,100dvh) - var(--space-4)),92dvh);
+    overflow:hidden; padding:0; margin:0; border:0;
+  }
+  html[data-storefront-design="v1"] .seller-page dialog.dop-responsive-form-sheet .seller-stock-form > .dop-task-heading {
+    padding:var(--space-4); margin:0; border-block-end:1px solid var(--border-hairline);
+  }
+  html[data-storefront-design="v1"] .seller-page dialog.dop-responsive-form-sheet .seller-stock-sheet-error { display:block; }
+  html[data-storefront-design="v1"] .seller-page dialog.dop-responsive-form-sheet .seller-stock-form > .dop-sheet-actions {
+    display:grid; grid-template-columns:minmax(0,1fr) minmax(0,2fr); gap:var(--space-3);
+    padding:var(--space-3) var(--space-4) max(var(--space-3),env(safe-area-inset-bottom));
+    background:var(--commerce-paper); border-block-start:1px solid var(--border-hairline);
+  }
+  html[data-storefront-design="v1"] .seller-page dialog.dop-responsive-form-sheet .seller-stock-form > .dop-sheet-actions .purchase-btn { width:100%; white-space:normal; }
 }

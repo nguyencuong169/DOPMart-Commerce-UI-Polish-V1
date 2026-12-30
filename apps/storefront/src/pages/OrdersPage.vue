@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import DopSearchField from "../components/common/DopSearchField.vue";
 import DopAsyncButton from "../components/common/DopAsyncButton.vue";
+import DopTaskHeading from "../components/common/DopTaskHeading.vue";
+import DopResponsiveFormSheet from "../components/common/DopResponsiveFormSheet.vue";
 import { recordedUnitArtwork } from "../utils/productArtwork";
 import { homeUnitDetailLink } from "../utils/homeSaleUnit";
 import BreadcrumbTrail from "../components/common/BreadcrumbTrail.vue";
@@ -17,6 +19,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ShoppingCart,
+  ShoppingBag,
   ArrowRight,
   Check,
   Truck,
@@ -24,6 +27,12 @@ import {
   RefreshCw,
   X,
   Copy,
+  Package,
+  ReceiptText,
+  ListChecks,
+  Store,
+  Banknote,
+  CircleX,
 } from "@lucide/vue";
 import {
   orderState,
@@ -214,6 +223,14 @@ const rebuySummary = computed(() =>
 );
 const rebuyReading = ref(false);
 const rebuyReadError = ref(false);
+// Keep the original order-rebuy conditions, but expose the review/submit
+// footer outside the responsive sheet's scrollable product list.
+const rebuyCanReview = computed(() =>
+  !pendingHere.value
+  && (v2 || !(toGroup.value && !groupTargetValid.value && !rebuyReading.value))
+  && !catalogLoading.value && !rebuyReading.value
+  && !catalogError.value && !rebuyReadError.value,
+);
 async function refreshRebuy() {
   if (v2 || !remote) { await loadProducts(); return !catalogError.value; }
   if (!connected.value || rebuyReading.value) return false;
@@ -284,6 +301,13 @@ async function closeRebuy() {
     if (!rebuyId.value) document.getElementById(`order-rebuy-${orderId}`)?.focus();
   }
 }
+function focusRebuyHeading() {
+  const heading = document.getElementById("rebuy-heading");
+  if (!v2 && window.matchMedia("(min-width: 768px)").matches) {
+    document.getElementById("order-rebuy-panel")?.scrollIntoView({ behavior: "instant", block: "start" });
+    heading?.focus({ preventScroll: true });
+  } else heading?.focus();
+}
 async function openRebuy(o: Order) {
   if (rebuying.value) return;
   if(pendingAttempt.value&&pendingAttempt.value.orderId!==o.id){
@@ -295,13 +319,13 @@ async function openRebuy(o: Order) {
   manuallyExcluded.value = [];
   rebuyMessage.value = "";
   await nextTick();
-  document.getElementById("rebuy-heading")?.focus();
+  focusRebuyHeading();
 }
 watch([() => rebuyOrder.value?.id, rebuyTarget], async ([id, target]) => {
   if (!id || !target) return;
   await nextTick();
   if (rebuyOrder.value?.id === id && rebuyTarget.value === target) {
-    document.getElementById("rebuy-heading")?.focus();
+    focusRebuyHeading();
   }
 }, { flush: "post", immediate: true });
 const revealedOrderCode = ref('');
@@ -674,7 +698,7 @@ onUnmounted(() => {
       <section v-if="cancelledResult" class="purchase-panel" aria-label="Kết quả đặt hàng" role="status">
         <div class="purchase-panel-heading">
           <div>
-            <h2>Đơn hàng đã hủy</h2>
+            <DopTaskHeading v-if="!v2" :icon="CircleX" title="Đơn hàng đã hủy" /><h2 v-else>Đơn hàng đã hủy</h2>
             <p>#{{ cancelledResult.id }}</p>
           </div>
         </div>
@@ -727,13 +751,18 @@ onUnmounted(() => {
           ><div v-if="confirmationNeedsRefresh" class="commerce226-confirm-refresh">
             <p role="status">{{ ordersLoading ? 'Đang cập nhật trạng thái đơn hàng…' : 'Chưa xác nhận được trạng thái hoặc số tiền mới nhất.' }}</p>
             <button v-if="ordersError || orderOffline" type="button" class="purchase-text-link" @click="refreshOrders">Thử lại trạng thái đơn</button>
-          </div><button type="button" class="purchase-btn purchase-btn-primary" @click="trackCreated(justCreated)">
-            {{ v2 ? 'Theo dõi đơn' : 'Xem chi tiết đơn' }} <ArrowRight :size="16" aria-hidden="true" />
-          </button><RouterLink
-            :to="shoppingReturn"
-            class="purchase-btn purchase-btn-outline"
-            >Tiếp tục mua sắm <ArrowRight :size="16" aria-hidden="true"
-          /></RouterLink>
+          </div>
+          <div v-if="!v2" class="order-confirm-actions">
+            <RouterLink :to="shoppingReturn" class="purchase-btn purchase-btn-outline">Tiếp tục mua sắm</RouterLink>
+            <button type="button" class="purchase-btn purchase-btn-primary" @click="trackCreated(justCreated)">
+              Xem chi tiết đơn <ArrowRight :size="16" aria-hidden="true" />
+            </button>
+          </div>
+          <template v-else>
+            <button type="button" class="purchase-btn purchase-btn-primary" @click="trackCreated(justCreated)">
+              Theo dõi đơn <ArrowRight :size="16" aria-hidden="true" />
+            </button><RouterLink :to="shoppingReturn" class="purchase-btn purchase-btn-outline">Tiếp tục mua sắm <ArrowRight :size="16" aria-hidden="true" /></RouterLink>
+          </template>
         </div>
       </section>
       <p v-if="recoveryNotice" class="commerce214-stale" role="status">
@@ -743,7 +772,11 @@ onUnmounted(() => {
         </button>
       </p>
       <div class="customer26-layout">
-        <CustomerNav current="orders" />
+        <CustomerNav current="orders">
+          <template v-if="!v2 && count('all')" #context="{close}">
+            <RouterLink to="/products" @click="close"><ShoppingBag :size="19" aria-hidden="true"/><span>Mua sắm</span><ChevronRight :size="15" aria-hidden="true"/></RouterLink>
+          </template>
+        </CustomerNav>
         <div class="customer26-content">
           <header v-if="v3" class="v2-order-page-heading v3-orders-mast">
             <div>
@@ -758,8 +791,8 @@ onUnmounted(() => {
           <header v-else-if="v2" class="v2-order-page-heading"><h1>Đơn hàng</h1></header>
           <section class="purchase-panel customer26-orders-filter" :class="{ 'v1-account-toolbar': !v2, 'v1-orders-empty-toolbar': !v2 && !count('all') }">
             <header v-if="!v2" class="customer26-section-heading customer26-orders-heading">
-              <h1 class="commerce-page-title">Đơn hàng của tôi</h1>
-              <RouterLink v-if="count('all')" to="/products" class="purchase-btn purchase-btn-outline">Mua sắm <ArrowRight :size="17" aria-hidden="true" /></RouterLink>
+              <DopTaskHeading level="h1" class="commerce-page-title" :icon="Package" title="Đơn hàng của tôi" />
+              <RouterLink v-if="count('all')" to="/products" class="purchase-btn purchase-btn-outline order-shop-desktop">Mua sắm <ArrowRight :size="17" aria-hidden="true" /></RouterLink>
             </header>
             <DopSelect v-if="!v2 && count('all')" class="orders-status-select v1-select-toolbar v1-mobile-toolbar-icon" label="Lọc trạng thái đơn"
               :model-value="status" :active="status !== 'all'" :show-label="false" size="lg"
@@ -923,7 +956,8 @@ onUnmounted(() => {
                 <div>
                   <p class="customer26-muted"><time v-if="!v2" :datetime="o.isoDate" :title="o.dateLabel">{{ compactOrderDate(o.isoDate, o.dateLabel) }}</time><template v-else>{{ o.dateLabel }}</template></p><span v-if="o.groupOrder" class="customer26-group-order-tag">Đơn nhóm · {{ o.groupOrder.name }}</span>
                   <div class="customer216-order-code">
-                    <h2 :title="v2 ? undefined : o.id" :aria-label="v2 ? undefined : '#' + o.id">#{{ displayOrderCode(o.id) }}</h2>
+                    <h2 v-if="!v2" class="dop-task-heading" :title="o.id" :aria-label="'#' + o.id"><ReceiptText class="dop-task-heading-icon" aria-hidden="true" focusable="false"/><span class="dop-task-heading-label">#{{ displayOrderCode(o.id) }}</span></h2>
+                    <h2 v-else>#{{ displayOrderCode(o.id) }}</h2>
                     <DopAsyncButton v-if="!v2" class="customer216-copy" variant="ghost" icon="copy" icon-only :aria-label="'Sao chép mã đơn '+o.id"
                       :label="(copiedOrderCode===o.id?'Đã sao chép mã đơn ':copyingOrderCode===o.id?'Đang sao chép mã đơn ':'Sao chép mã đơn ')+o.id"
                       :phase="copiedOrderCode===o.id?'success':copyingOrderCode===o.id?'pending':'idle'"
@@ -1011,6 +1045,7 @@ onUnmounted(() => {
                       !!rebuying || busy || (v2 && (catalogLoading || !!catalogError))
                     "
                     :aria-expanded="rebuyId === o.id"
+                    :aria-controls="!v2 && rebuyId === o.id ? 'order-rebuy-panel' : undefined"
                     @click="rebuyId === o.id ? closeRebuy() : openRebuy(o)"
                   >
                     <ShoppingCart :size="17" aria-hidden="true" />Mua lại
@@ -1018,19 +1053,20 @@ onUnmounted(() => {
                 </div>
               </div>
               <Teleport defer to="#v2-order-detail-pane" :disabled="!splitOrders">
+              <DopResponsiveFormSheet v-if="rebuyId === o.id" :enabled="!v2" title-id="rebuy-heading"
+                :busy="!!rebuying" :style="v2 ? { display:'contents' } : undefined" @cancel="closeRebuy">
               <section
-                v-if="rebuyId === o.id"
                 class="customer216-rebuy"
+                :id="!v2 ? 'order-rebuy-panel' : undefined"
                 :class="{ 'v2-rebuy': v2 }"
-                :aria-busy="v2 && !!rebuying ? 'true' : undefined"
+                :aria-busy="!!rebuying || undefined"
                 aria-labelledby="rebuy-heading"
               >
                 <div class="customer216-rebuy-head">
                   <div>
                     <p class="purchase-kicker">MUA LẠI ĐƠN CŨ</p>
-                    <h3 id="rebuy-heading" tabindex="-1">
-                      Chọn món muốn mua lại
-                    </h3>
+                    <DopTaskHeading v-if="!v2" id="rebuy-heading" tabindex="-1" level="h3" :icon="ShoppingCart" title="Chọn món muốn mua lại" />
+                    <h3 v-else id="rebuy-heading" tabindex="-1">Chọn món muốn mua lại</h3>
                     <p>
                       Giá và số lượng theo danh mục hiện tại, không theo giá đơn
                       cũ.
@@ -1046,6 +1082,7 @@ onUnmounted(() => {
                     <X :size="20" aria-hidden="true" />
                   </button>
                 </div>
+                <div class="dop-sheet-body" :style="v2 ? { display:'contents' } : undefined">
                 <div v-if="!v2" class="purchase-note">
                   <strong>Thêm vào {{ toGroup ? 'giỏ nhóm' : 'giỏ cá nhân' }}</strong>
                   <template v-if="rebuyGroupCode">
@@ -1054,7 +1091,7 @@ onUnmounted(() => {
                     <button v-else type="button" class="purchase-text-link" :disabled="!!pendingHere || !!rebuying || rebuyReading || !groupTargetValid" @click="chooseRebuyDestination('group')">Đổi sang nhóm</button>
                   </template>
                 </div>
-                <div v-if="pendingHere" class="purchase-note" role="status">
+                <div v-if="pendingHere" class="purchase-note order-rebuy-recovery" role="status">
                   Chưa xác nhận kết quả thêm {{ pendingHere.lines.reduce((n,l)=>n+l.quantity,0) }} món vào {{ pendingHere.groupId?'giỏ nhóm':'giỏ cá nhân' }}.
                   <DopAsyncButton v-if="!v2" class="purchase-btn purchase-btn-primary" :label="rebuying?'Đang kiểm tra…':'Thử lại yêu cầu'" :phase="rebuying?'checking':'recovery'" :disabled="!!rebuying||!connected" @click="rebuy(o)"/>
                   <button v-else type="button" class="purchase-btn purchase-btn-primary" :disabled="!!rebuying || !connected" @click="rebuy(o)">{{ rebuying ? 'Đang kiểm tra…' : 'Thử lại yêu cầu' }}</button>
@@ -1125,9 +1162,10 @@ onUnmounted(() => {
                       ><small v-else-if="row.quantity < row.requested"
                         >Còn có thể thêm {{ row.quantity }} /
                         {{ row.requested }}</small
-                      ><small v-else>Số lượng: {{ row.quantity }}</small></span
-                    >
-                    <strong v-if="row.quantity > 0">{{
+                      ><small v-else>Số lượng: {{ row.quantity }}</small>
+                      <strong v-if="!v2 && row.quantity > 0" class="customer216-rebuy-price">{{ formatMoney((row.unitPrice ?? 0) * row.quantity) }}</strong>
+                    </span>
+                    <strong v-if="v2 && row.quantity > 0">{{
                       formatMoney((row.unitPrice ?? 0) * row.quantity)
                     }}</strong>
                   </label>
@@ -1140,7 +1178,10 @@ onUnmounted(() => {
                     Xem món
                   </RouterLink>
                   </div>
-                  <div class="customer216-rebuy-total">
+                </template>
+                <p v-if="!v2 && rebuyMessage" class="customer26-error" role="alert">{{ rebuyMessage }}</p>
+                </div>
+                  <div v-if="rebuyCanReview" class="customer216-rebuy-total dop-sheet-actions">
                     <div>
                       <small
                         >{{ rebuySummary.quantity }} sản phẩm đã chọn · Tạm
@@ -1162,11 +1203,11 @@ onUnmounted(() => {
                       <ArrowRight :size="16" aria-hidden="true" />
                     </button>
                   </div>
-                </template>
-                <p v-if="rebuyMessage" class="customer26-error" role="alert">
+                <p v-if="v2 && rebuyMessage" class="customer26-error" role="alert">
                   {{ rebuyMessage }}
                 </p>
               </section>
+              </DopResponsiveFormSheet>
               <div v-if="selectedOrderId === o.id" :id="`order-detail-${o.id}`"
                 class="customer26-order-detail" tabindex="-1"
                 :role="v2 ? undefined : 'region'" :aria-label="v2 ? undefined : 'Chi tiết đơn ' + o.id">
@@ -1187,10 +1228,10 @@ onUnmounted(() => {
                     <ShoppingCart :size="17" aria-hidden="true" /> Mua lại
                   </button>
                 </header>
-                <h3>Trạng thái đơn hàng</h3>
+                <DopTaskHeading v-if="!v2" level="h3" :icon="ListChecks" title="Trạng thái đơn hàng" /><h3 v-else>Trạng thái đơn hàng</h3>
                 <OrderTracking :status="o.statusKey" />
                 <template v-if="sellerCommerce && o.sellerOrders?.length">
-                  <h3>Phần đơn theo từng bên bán</h3>
+                  <DopTaskHeading v-if="!v2" level="h3" :icon="Store" title="Phần đơn theo từng bên bán" /><h3 v-else>Phần đơn theo từng bên bán</h3>
                   <ul class="market-seller-quote" aria-label="Trạng thái và số tiền theo từng bên bán">
                     <li v-for="seller in o.sellerOrders" :key="seller.id">
                       <span>{{ seller.sellerName }}</span>
@@ -1212,7 +1253,7 @@ onUnmounted(() => {
                 <p v-else-if="sellerCommerce && o.groupOrder" class="purchase-note">Chưa có dữ liệu phân chia theo thành viên cho đơn cũ này. Danh sách bên dưới là sản phẩm đã lưu trong đơn.</p>
                 <div :class="[v2 ? 'v2-order-breakdown' : undefined, {'group-order-breakdown':groupPacking(o)}]" :style="!v2 ? { display: 'contents' } : undefined">
                 <div v-if="!groupPacking(o)" :class="v2 ? 'v2-order-items' : undefined" :style="!v2 ? { display: 'contents' } : undefined">
-                <h3>Danh sách sản phẩm</h3>
+                <DopTaskHeading v-if="!v2" level="h3" :icon="Package" title="Danh sách sản phẩm" /><h3 v-else>Danh sách sản phẩm</h3>
                 <div v-if="(!v2 || splitOrders) && o.combos?.length" class="purchase-note">
                   <strong>Combo đã mua</strong>
                   <div v-for="c in o.combos" :key="c.comboId">{{ c.name }} × {{ c.quantity }} · {{ formatMoney(c.unitPrice * c.quantity) }}</div>
@@ -1279,7 +1320,7 @@ onUnmounted(() => {
                   </button>
                 </div>
                 <template v-if="o.subtotal != null"
-                  ><h3>Chi phí đơn hàng</h3>
+                  ><DopTaskHeading v-if="!v2" level="h3" :icon="Banknote" title="Chi phí đơn hàng" /><h3 v-else>Chi phí đơn hàng</h3>
                   <div class="customer26-detail-line">
                     <span>Tạm tính</span
                     ><strong>{{ formatMoney(o.subtotal) }}</strong>
@@ -1332,7 +1373,7 @@ onUnmounted(() => {
                 </div>
                 <template v-else-if="!v2">
                   <section class="order-delivery" :aria-labelledby="`order-delivery-${o.id}`">
-                    <h3 :id="`order-delivery-${o.id}`">Thông tin giao hàng</h3>
+                    <DopTaskHeading level="h3" :id="`order-delivery-${o.id}`" :icon="Truck" title="Thông tin giao hàng" />
                     <dl>
                       <div v-if="typeof o.delivery?.name === 'string' && o.delivery.name.trim()" class="customer26-detail-line">
                         <dt>Người nhận</dt><dd>{{ o.delivery.name }}</dd>
@@ -1390,7 +1431,7 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
-:global(html[data-storefront-design="v1"]) .customer26-group-order-tag {
+:global(html[data-storefront-design="v1"] #orders-view .customer26-group-order-tag) {
   font-weight:650;
 }
 .order-delivery dl {
@@ -1420,4 +1461,160 @@ onUnmounted(() => {
 .v2-orders .group-order-breakdown .v2-order-side { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start; }
 .v2-orders .group-order-breakdown .v2-order-side > .v2-order-receive { margin:0; }
 @media(max-width:1100px){.v2-orders .group-order-breakdown .v2-order-side { grid-template-columns:minmax(0,1fr); }}
+/* Row controls remain secondary across long histories, while the one actual
+   task commit (reviewed basket addition / receipt detail) is primary. */
+:global(html[data-storefront-design="v1"] #orders-view :is(.customer26-order-actions,.order-confirm-actions) .purchase-btn-outline:not(:disabled)) {
+  color: var(--cta-ghost-text);
+  border-color: var(--border-strong-field);
+  background: var(--commerce-paper);
+}
+:global(html[data-storefront-design="v1"] #orders-view :is(.customer26-order-actions,.order-confirm-actions) .purchase-btn-outline:hover:not(:disabled)) {
+  background: var(--cta-ghost-hover);
+}
+:global(html[data-storefront-design="v1"] #orders-view .customer26-order-actions .purchase-btn){
+  white-space: normal;
+  line-height: 1.25;
+}
+:global(html[data-storefront-design="v1"] #orders-view .order-confirm-actions){
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  justify-content: flex-end;
+  width: 100%;
+}
+:global(html[data-storefront-design="v1"] #orders-view .order-confirm-actions .purchase-btn){
+  white-space: normal;
+  min-inline-size: 0;
+  text-align: center;
+}
+:global(html[data-storefront-design="v1"] #orders-view .customer216-rebuy-total .purchase-btn),
+:global(html[data-storefront-design="v1"] #orders-view .order-rebuy-recovery .purchase-btn){
+  margin-inline-start: auto;
+  min-block-size: var(--commerce-touch);
+  white-space: normal;
+}
+:global(html[data-storefront-design="v1"] #orders-view .order-rebuy-recovery){
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+:global(html[data-storefront-design="v1"] #orders-view #order-rebuy-panel){
+  scroll-margin-block-start: calc(var(--commerce-sticky-height) + var(--space-3));
+}
+:global(html[data-storefront-design="v1"] #orders-view .customer216-rebuy-line){
+  grid-template-columns: 20px clamp(76px,8vw,96px) minmax(0,1fr);
+  gap: var(--space-3);
+  min-block-size: 100px;
+  padding-block: var(--space-3);
+  color: var(--text-primary);
+}
+:global(html[data-storefront-design="v1"] #orders-view .customer216-rebuy-line .transaction-product-thumb){
+  inline-size: 100%;
+  block-size: auto;
+  aspect-ratio: 1;
+  padding: var(--space-1);
+}
+:global(html[data-storefront-design="v1"] #orders-view .customer216-rebuy-line > span:not(.transaction-product-thumb)){
+  min-inline-size: 0;
+}
+:global(html[data-storefront-design="v1"] #orders-view .customer216-rebuy-price){
+  margin-block-start: var(--space-1);
+  color: var(--text-primary);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+:global(html[data-storefront-design="v1"] #orders-view .customer216-rebuy-total strong){
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+:global(html[data-storefront-design="v1"] #orders-view .customer216-rebuy-view){
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--commerce-touch);
+}
+@media (min-width: 768px) {
+  :global(html[data-storefront-design="v1"] #orders-view #rebuy-heading){
+    scroll-margin-block-start: var(--space-8);
+  }
+  :global(html[data-storefront-design="v1"] #orders-view .customer216-rebuy-line > span:not(.transaction-product-thumb)){
+    display: grid;
+    grid-template-columns: minmax(0,1fr) auto;
+    align-items: center;
+    column-gap: var(--space-4);
+  }
+  :global(html[data-storefront-design="v1"] #orders-view .customer216-rebuy-line > span:not(.transaction-product-thumb) > :not(.customer216-rebuy-price)){
+    grid-column: 1;
+  }
+  :global(html[data-storefront-design="v1"] #orders-view .customer216-rebuy-price){
+    grid-column: 2;
+    grid-row: 1 / span 4;
+    align-self: center;
+    margin: 0;
+  }
+}
+@media (max-width: 767px) {
+  :global(html[data-storefront-design="v1"] #orders-view .order-shop-desktop) { display: none; }
+  :global(html[data-storefront-design="v1"] #orders-view .order-confirm-actions){
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+  }
+  :global(html[data-storefront-design="v1"] #orders-view .order-confirm-actions > .purchase-btn) {
+    grid-column: auto;
+    inline-size: 100%;
+  }
+  :global(html[data-storefront-design="v1"] #orders-view dialog.dop-responsive-form-sheet .customer216-rebuy){
+    display: grid;
+    grid-template-rows: auto minmax(0,1fr) auto;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: var(--commerce-paper);
+    overflow: hidden;
+    max-block-size: min(calc(var(--dop-sheet-viewport-height, 100dvh) - var(--space-4)), 92dvh);
+  }
+  :global(html[data-storefront-design="v1"] #orders-view dialog.dop-responsive-form-sheet .customer216-rebuy-head){
+    margin: 0;
+    padding: var(--space-4);
+    border-block-end: 1px solid var(--border-subtle);
+    align-items: center;
+  }
+  :global(html[data-storefront-design="v1"] #orders-view dialog.dop-responsive-form-sheet .customer216-rebuy-total){
+    margin: 0;
+    padding: var(--space-3) var(--space-4) max(var(--space-3),env(safe-area-inset-bottom,0px));
+    background: var(--commerce-paper);
+    border-block-start: 1px solid var(--border-subtle);
+    display: grid;
+    grid-template-columns: minmax(0,1fr) auto;
+    align-items: center;
+    gap: var(--space-3);
+  }
+  :global(html[data-storefront-design="v1"] #orders-view dialog.dop-responsive-form-sheet .customer216-rebuy-total .purchase-btn){
+    min-inline-size: 0;
+    max-inline-size: 10rem;
+    margin: 0;
+  }
+  :global(html[data-storefront-design="v1"] #orders-view dialog.dop-responsive-form-sheet .customer216-rebuy-entry){
+    grid-template-columns: minmax(0,1fr) auto;
+    gap: var(--space-2);
+  }
+  :global(html[data-storefront-design="v1"] #orders-view dialog.dop-responsive-form-sheet .customer216-rebuy-line){
+    grid-template-columns: 20px 76px minmax(0,1fr);
+    gap: var(--space-2);
+  }
+  :global(html[data-storefront-design="v1"] #orders-view dialog.dop-responsive-form-sheet .customer216-rebuy-view){
+    justify-self: end;
+  }
+}
+@media (max-width: 359px) {
+  :global(html[data-storefront-design="v1"] #orders-view dialog.dop-responsive-form-sheet .customer216-rebuy-entry){
+    grid-template-columns: minmax(0,1fr);
+    gap: 0;
+  }
+  :global(html[data-storefront-design="v1"] #orders-view dialog.dop-responsive-form-sheet .customer216-rebuy-line){
+    padding-block-end: 0;
+  }
+}
 </style>

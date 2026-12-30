@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { SwitchRoot } from "reka-ui";
+import DopTaskHeading from "./DopTaskHeading.vue";
 import DopAsyncButton from './DopAsyncButton.vue';
 import { Bell, Newspaper, Tag, LoaderCircle } from '@lucide/vue';
 import { onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
@@ -191,10 +193,10 @@ onBeforeUnmount(() => {
   <section class="purchase-panel notification-preferences" :data-retail="v1?'v1':undefined" :aria-labelledby="headingId" :aria-describedby="headingId + '-summary'">
     <div class="customer26-section-heading">
       <div>
-        <component :is="pageHeading ? 'h1' : 'h2'" :id="headingId" :class="{ 'commerce-page-title': pageHeading }">Tùy chọn nhận tin</component>
+        <DopTaskHeading v-if="v1" :level="pageHeading ? 'h1' : 'h2'" :id="headingId" :class="{ 'commerce-page-title': pageHeading }" :icon="Bell" title="Tùy chọn nhận tin"/><component v-else :is="pageHeading ? 'h1' : 'h2'" :id="headingId" :class="{ 'commerce-page-title': pageHeading }">Tùy chọn nhận tin</component>
         <p :id="headingId + '-summary'">Chỉ nhận tin trong DOP Mart. Thông báo đơn hàng luôn hoạt động.</p>
       </div>
-      <Bell :size="24" class="customer26-accent" aria-hidden="true" />
+      <Bell v-if="!v1" :size="24" class="customer26-accent" aria-hidden="true" />
     </div>
 
     <p v-if="loading&&(!v1||!failedLoad)" class="preference-feedback" role="status">Đang tải tùy chọn…</p>
@@ -206,7 +208,7 @@ onBeforeUnmount(() => {
     </div>
 
     <div v-if="preferences" class="preference-list" :aria-busy="saving || undefined">
-      <button
+      <component :is="v1 ? SwitchRoot : 'button'"
         v-for="choice in choices"
         :key="choice.key"
         type="button"
@@ -215,8 +217,11 @@ onBeforeUnmount(() => {
         :aria-label="choice.title"
         :aria-describedby="`${headingId}-${choice.key}`"
         :aria-checked="preferences[choice.key]"
+        :model-value="v1 ? preferences[choice.key] : undefined"
+        :disabled="v1 && (saving || loading) || undefined"
         :aria-disabled="(saving || loading) || undefined" :aria-busy="v1&&savingKey===choice.key||undefined"
-        @click="toggle(choice.key)"
+        @click="!v1 && toggle(choice.key)"
+        @update:model-value="v1 && toggle(choice.key)"
       >
         <span class="preference-icon">
           <component :is="choice.icon" :size="20" aria-hidden="true" />
@@ -230,7 +235,7 @@ onBeforeUnmount(() => {
           <small v-if="v1&&savingKey===choice.key" class="dop-inline-action" data-phase="pending"><LoaderCircle class="dop-action-icon" :size="13" aria-hidden="true"/> Đang lưu…</small>
           <small v-else>{{ preferences[choice.key] ? 'Bật' : 'Tắt' }}</small>
         </span>
-      </button>
+      </component>
     </div>
 
     <p v-if="(!v1&&saving) || notice" class="preference-feedback" :data-tone="v1&&notice==='Đã lưu tùy chọn.'?'success':undefined" role="status">{{ saving ? 'Đang lưu…' : notice }}</p>

@@ -10,7 +10,7 @@ async function titleRole(title:Locator,size:number,weight=700){
   await expect(title).toBeVisible();
   await expect(title).toHaveCSS('font-size',size+'px');
   await expect(title).toHaveCSS('font-weight',String(weight));
-  expect(await title.evaluate(e=>getComputedStyle(e).fontFamily.includes('Be Vietnam Pro'))).toBe(true);
+  await expect(title).toHaveCSS('font-family',/Be Vietnam Pro/);
 }
 async function card(surface:Locator,inset=false){
   await expect(surface).toBeVisible();
@@ -124,6 +124,10 @@ for(const width of [320,390,767,768,1024,1366,1440,1920,2560]){
     await noOverflow();
     await enter('/account?tab=profile');
     await card(page.locator('.customer26-profile-panel'));
+    if(width<768){
+      await page.getByRole('button',{name:'Chỉnh sửa hồ sơ',exact:true}).click();
+      await expect(page.getByRole('dialog',{name:'Chỉnh sửa hồ sơ'})).toBeVisible();
+    }
     const save=page.getByRole('button',{name:'Lưu thay đổi'});
     await expect(save).toHaveCSS('border-top-left-radius','10px');
     await expect(save).toHaveCSS('font-weight','700');
@@ -162,7 +166,21 @@ for(const width of [390,1366]){
       await page.goto('/partner-stores?ui=v1');
       await semanticColor(page.locator('.v2-booth-filters button[aria-pressed=true]'),'background-color','--selection-bg');
     }
+    await page.goto('/prepaid?ui=v1');
+    const prepaidTab=page.locator('.prepaid-v1-task-tabs button[aria-pressed=true]');
+    await semanticColor(prepaidTab,'background-color','--selection-bg');
+    await semanticColor(prepaidTab,'color','--selection-text');
+    await page.goto('/my-store?ui=v1');
+    const sellerTab=page.locator('.seller-workspace-tabs button[aria-pressed=true]');
+    await semanticColor(sellerTab,'background-color','--selection-bg');
+    await semanticColor(sellerTab,'color','--selection-text');
     await page.goto('/account?tab=profile&ui=v1');
+    if(width<768){
+      const edit=page.getByRole('button',{name:'Chỉnh sửa hồ sơ',exact:true});
+      await expect(edit).toBeVisible();
+      await edit.click();
+      await expect(page.getByRole('dialog',{name:'Chỉnh sửa hồ sơ'})).toBeVisible();
+    }
     await semanticColor(page.getByRole('button',{name:'Lưu thay đổi'}),'background-color','--cta-primary-bg');
   });
   test('V1 auth submit and recovery search use the canonical CTA '+width,async({page})=>{

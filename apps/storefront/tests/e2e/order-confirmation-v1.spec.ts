@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { fileURLToPath } from 'node:url';
-import { mockSnackArtwork } from './visualFixture';
+import { mockSnackArtwork, semanticColor } from './visualFixture';
 
 const id = 'c0ef5f3d-9e4e-4663-8497-4cc8ea24a51a';
 const product = { id:'receipt-p',name:'Trà chanh DOP',category:'drinks',unit:'Lon',price:50000,brand:'DOP',
@@ -384,4 +384,125 @@ for(const status of ['shipping','completed']) test('V1 retail order timeline sep
     await expect(current).toHaveCount(1);
     await expect(timeline.locator('[data-step-state="future"]')).toHaveCount(1);
   } else await expect(timeline.locator('[data-step-state="current"]')).toHaveCount(0);
+});
+
+test('V1 mobile order review is a bottom dialog with reachable primary action and restored focus',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  const state=await signed(page,{status:'completed'});
+  await page.goto(detailUrl);
+  const heading=page.getByRole('heading',{name:'Đơn hàng của tôi',exact:true});
+  await expect(heading.locator('.dop-task-heading-icon')).toBeVisible();
+  await expect(details(page).getByRole('heading',{name:'Thông tin giao hàng'}).locator('.dop-task-heading-icon')).toBeVisible();
+  const opener=page.getByRole('button',{name:'Mua lại',exact:true});
+  await opener.click();
+  const dialog=page.getByRole('dialog',{name:'Chọn món muốn mua lại'});
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('heading',{name:'Chọn món muốn mua lại'})).toBeFocused();
+  const submit=dialog.getByRole('button',{name:'Thêm món đã chọn'});
+  await expect(submit).toBeEnabled();
+  const thumb=dialog.locator('.customer216-rebuy-line .transaction-product-thumb').first();
+  expect((await thumb.boundingBox())!.width).toBeGreaterThanOrEqual(76);
+  expect((await thumb.boundingBox())!.height).toBeGreaterThanOrEqual(76);
+  await semanticColor(submit,'background-color','--cta-primary-bg');
+  await semanticColor(dialog.locator('.customer216-rebuy-price'),'color','--text-primary');
+  expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+  if(process.env.CAPTURE_ACCOUNT_PATTERN)await page.screenshot({path:process.env.CAPTURE_ACCOUNT_PATTERN+'/orders-rebuy-sheet-390.png',animations:'disabled'});
+  const amount=dialog.locator('.customer216-rebuy-total > div');
+  const [a,b]=await Promise.all([amount.boundingBox(),submit.boundingBox()]);
+  expect(b!.x).toBeGreaterThanOrEqual(a!.x+a!.width-1);
+  expect(b!.y+b!.height).toBeLessThanOrEqual(844);
+  expect(b!.height).toBeGreaterThanOrEqual(44);
+  await dialog.getByRole('checkbox').uncheck();
+  await expect(submit).toBeDisabled();
+  // Same chooser state survives moving from mobile sheet to desktop inline.
+  await page.setViewportSize({width:1366,height:768});
+  await expect(dialog).toHaveCount(0);
+  const region=page.getByRole('region',{name:'Chọn món muốn mua lại'});
+  await expect(region.getByRole('checkbox')).not.toBeChecked();
+  await expect(region.getByRole('button',{name:'Thêm món đã chọn'})).toBeDisabled();
+  const desktopThumb=region.locator('.customer216-rebuy-line .transaction-product-thumb').first();
+  expect((await desktopThumb.boundingBox())!.width).toBeGreaterThanOrEqual(90);
+  if(process.env.CAPTURE_ACCOUNT_PATTERN){
+    await region.getByRole('checkbox').check();
+    await page.screenshot({path:process.env.CAPTURE_ACCOUNT_PATTERN+'/orders-rebuy-resize-desktop-1366.png',animations:'disabled'});
+    await region.getByRole('checkbox').uncheck();
+  }
+  await page.setViewportSize({width:390,height:844});
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('checkbox')).not.toBeChecked();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(opener).toBeFocused();
+  expect(state.writes).toHaveLength(0);
+  // Independent shopping shortcut is in the mobile account menu, not a second
+  // visible CTA competing with the current order.
+  await expect(page.locator('.order-shop-desktop')).toBeHidden();
+  await page.getByRole('button',{name:'Menu tài khoản',exact:true}).click();
+  const context=page.getByRole('region',{name:'Tác vụ màn hình'});
+  const shop=context.getByRole('link',{name:'Mua sắm',exact:true});
+  await expect(shop).toBeVisible();
+  await shop.click();
+  await expect(page).toHaveURL(/products/);
+});
+
+test('V1 short mobile receipt puts one main action after the secondary action',async({page})=>{
+  await page.setViewportSize({width:320,height:568});
+  await signed(page);
+  await page.goto(url);
+  const actions=receipt(page).locator('.order-confirm-actions');
+  const secondary=actions.getByRole('link',{name:'Tiếp tục mua sắm'});
+  const primary=actions.getByRole('button',{name:'Xem chi tiết đơn'});
+  await expect(actions.locator('.purchase-btn-primary')).toHaveCount(1);
+  const [left,right]=await Promise.all([secondary.boundingBox(),primary.boundingBox()]);
+  expect(right!.x).toBeGreaterThanOrEqual(left!.x+left!.width-1);
+  expect(right!.height).toBeGreaterThanOrEqual(44);
+  await primary.click();
+  await expect(details(page)).toBeFocused();
+});
+
+for (const width of [1366,1920]) {
+  test('V1 desktop rebuy heading is unobscured and decision stays aligned '+width,async({page})=>{
+    await page.setViewportSize({width,height:width===1366?768:1080});
+    await signed(page,{status:'completed'});
+    await page.goto(detailUrl);
+    await page.getByRole('button',{name:'Mua lại',exact:true}).click();
+    const region=page.getByRole('region',{name:'Chọn món muốn mua lại'});
+    const heading=region.getByRole('heading',{name:'Chọn món muốn mua lại'});
+    await expect(heading).toBeFocused();
+    const [header,title,thumb,price,link,submit] = await Promise.all([
+      page.locator('header.site-header').boundingBox(),heading.boundingBox(),
+      region.locator('.transaction-product-thumb').boundingBox(),region.locator('.customer216-rebuy-price').boundingBox(),
+      region.getByRole('link',{name:/Xem chi tiết/}).boundingBox(),region.getByRole('button',{name:'Thêm món đã chọn'}).boundingBox()
+    ]);
+    expect(title!.y).toBeGreaterThanOrEqual(header!.y+header!.height-1);
+    const kicker=await region.locator('.purchase-kicker').boundingBox();
+    expect(kicker!.y).toBeGreaterThanOrEqual(header!.y+header!.height-1);
+    expect(thumb!.width).toBeGreaterThanOrEqual(90);
+    expect(price!.x).toBeGreaterThan(thumb!.x+thumb!.width);
+    expect(link!.x).toBeGreaterThanOrEqual(price!.x+price!.width-1);
+    expect(submit!.height).toBeGreaterThanOrEqual(44);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+    if(process.env.CAPTURE_ACCOUNT_PATTERN)await page.screenshot({path:process.env.CAPTURE_ACCOUNT_PATTERN+'/orders-rebuy-desktop-'+width+'.png',animations:'disabled'});
+  });
+}
+
+test('V1 narrow rebuy keeps large artwork, separate link and reachable submit at 320px',async({page})=>{
+  await page.setViewportSize({width:320,height:740});
+  await signed(page,{status:'completed'});
+  await page.goto(detailUrl);
+  await page.getByRole('button',{name:'Mua lại',exact:true}).click();
+  const dialog=page.getByRole('dialog',{name:'Chọn món muốn mua lại'});
+  await expect(dialog).toBeVisible();
+  const thumb=dialog.locator('.transaction-product-thumb');
+  expect((await thumb.boundingBox())!.width).toBeGreaterThanOrEqual(76);
+  const [price,link,submit]=await Promise.all([
+    dialog.locator('.customer216-rebuy-price').boundingBox(),
+    dialog.getByRole('link',{name:/Xem chi tiết/}).boundingBox(),
+    dialog.getByRole('button',{name:'Thêm món đã chọn'}).boundingBox()
+  ]);
+  expect(price!.width).toBeGreaterThan(0);
+  expect(link!.height).toBeGreaterThanOrEqual(44);
+  expect(submit!.y+submit!.height).toBeLessThanOrEqual(740);
+  expect(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+  if(process.env.CAPTURE_ACCOUNT_PATTERN)await page.screenshot({path:process.env.CAPTURE_ACCOUNT_PATTERN+'/orders-rebuy-sheet-320.png',animations:'disabled'});
 });

@@ -35,6 +35,7 @@ test('V1 login success remains authenticated during profile-only outage and late
  expect(state.logins).toBe(1);expect(await page.evaluate(()=>localStorage.getItem('dop_customer_access_token'))).toBe('fixture-auth-token');
  state.profilesFail=false;
  await page.reload();
+ if((page.viewportSize()?.width??1280)<768)await page.getByRole('button',{name:'Chỉnh sửa hồ sơ',exact:true}).click();
  await expect(page.locator('#account-prof-name')).toHaveValue(profile.name);
  expect(state.logins).toBe(1);
 });
@@ -102,7 +103,8 @@ test('V1 server expiry immediately unmounts an open protected view and requests 
     status:expired?401:503,json:{}
   }));
   await page.goto('/account?tab=profile&ui=v1');
-  await expect(page.locator('#account-prof-name')).toHaveValue(profile.name);
+  if((page.viewportSize()?.width??1280)<768)await page.getByRole('button',{name:'Chỉnh sửa hồ sơ',exact:true}).click();
+ await expect(page.locator('#account-prof-name')).toHaveValue(profile.name);
   expired=true;
   await expect(page).toHaveURL(url=>url.pathname==='/login'&&(url.searchParams.get('redirect')??'').startsWith('/account'),{timeout:12000});
   await expect(page.locator('#account-prof-name')).toHaveCount(0);

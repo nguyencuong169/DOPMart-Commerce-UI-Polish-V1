@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import DopSelect from '../common/DopSelect.vue';
 import DopSearchField from '../common/DopSearchField.vue';
-import { Plus, SlidersHorizontal } from '@lucide/vue';
+import DopTaskHeading from '../common/DopTaskHeading.vue';
+import { Package, Plus, SlidersHorizontal } from '@lucide/vue';
 import SellerActionMenu from './SellerActionMenu.vue';
 import { sellerProductStatuses, type SellerProductStatus } from '../../composables/useSellerConsole';
 defineProps<{ total: number; shown: number; busy: boolean }>();
@@ -13,7 +14,7 @@ const emit = defineEmits<{ create: []; import: [] }>();
 
 <template>
   <header class="seller-product-toolbar">
-    <h2>Sản phẩm &amp; tồn kho</h2>
+    <DopTaskHeading v-if="v1" :icon="Package" title="Sản phẩm &amp; tồn kho" /><h2 v-else>Sản phẩm &amp; tồn kho</h2>
     <div v-if="total" class="seller-product-tools" role="group" aria-label="Lọc sản phẩm của gian hàng">
       <DopSearchField v-if="v1" class="seller-search-field" v-model="query" label="Tìm sản phẩm của gian hàng" placeholder="Tên hoặc mã sản phẩm" />
       <label v-else class="seller-search-field">

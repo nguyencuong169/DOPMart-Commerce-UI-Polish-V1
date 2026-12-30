@@ -32,7 +32,7 @@ watch(accountMenuOpen,async open=>{
   await nextTick();
   const dialog=shell.value;
   if(mobile.value && dialog instanceof HTMLDialogElement){
-    if(open && !dialog.open)dialog.showModal();
+    if(open && !dialog.open){dialog.showModal();dialog.scrollTop=0;}
     else if(!open && dialog.open)dialog.close();
   }
 });
@@ -76,9 +76,14 @@ const v1Groups = [
   {label:'Tài khoản',keys:['addresses','profile','payments','notifications','settings']},
   {label:'Gian hàng',keys:['seller']},
 ];
+const v1MobileGroups = [
+  {label:'Mua sắm',keys:['orders','wishlist','vouchers','prepaid']},
+  {label:'Tài khoản',keys:['overview','profile','addresses','payments']},
+  {label:'Tiện ích',keys:['notifications','seller','settings']},
+];
 const navigation = computed(() => v2
   ? [{label:'',links:links.value}]
-  : v1Groups.map(group=>({label:group.label,links:group.keys.flatMap(key=>links.value.filter(link=>link.key===key))})).filter(group=>group.links.length));
+  : (mobile.value?v1MobileGroups:v1Groups).map(group=>({label:group.label,links:group.keys.flatMap(key=>links.value.filter(link=>link.key===key))})).filter(group=>group.links.length));
 </script>
 <template>
   <component :is="mobile ? 'dialog' : 'aside'" ref="shell" class="customer26-sidebar"
@@ -94,6 +99,10 @@ const navigation = computed(() => v2
       <UserRound :size="18" aria-hidden="true" /> Menu tài khoản
       <ChevronDown :size="18" aria-hidden="true" />
     </button>
+    <section v-if="mobile && $slots.context" class="account-sheet-context" aria-label="Tác vụ màn hình">
+      <h3>Tác vụ màn hình</h3>
+      <div class="customer26-nav"><slot name="context" :close="closeMenu"/></div>
+    </section>
     <nav id="account-sections" ref="nav" class="customer26-nav" aria-label="Điều hướng tài khoản">
       <template v-for="group in navigation" :key="group.label">
       <p v-if="group.label">{{ group.label }}</p>

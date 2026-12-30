@@ -1269,6 +1269,108 @@
   margin-top: var(--space-4);
 }
 
+/* Address book: one primary action, quiet row editing, destructive removal,
+   common form validation and a named editor destination. */
+html[data-storefront-design="v1"] #account-view .customer26-address-panel .dop-field-label {
+  font-size: var(--text-label);
+}
+html[data-storefront-design="v1"] #account-view .customer26-address-panel .customer26-error {
+  color: var(--status-danger-text);
+}
+html[data-storefront-design="v1"] #account-view .customer26-address-panel .customer26-success {
+  color: var(--status-success-text);
+}
+html[data-storefront-design="v1"] #account-view .customer26-address-panel .dop-field-control.is-error > .checkout-input {
+  border-color: var(--status-danger-text);
+}
+html[data-storefront-design="v1"] #account-view .customer26-address-panel .checkout-input:disabled {
+  background: var(--cta-disabled-bg);
+  color: var(--cta-disabled-text);
+  border-color: var(--border-default);
+}
+html[data-storefront-design="v1"] #account-view .customer26-address-panel textarea.checkout-input {
+  min-block-size: calc(var(--btn-height-md) * 2);
+  height: auto;
+}
+html[data-storefront-design="v1"] #account-view .customer26-address-panel .customer26-address > svg {
+  color: var(--text-muted);
+}
+html[data-storefront-design="v1"] #account-view .customer26-address-panel .customer26-address-title strong {
+  font: var(--font-bold) var(--text-base)/1.4 var(--font-heading);
+}
+html[data-storefront-design="v1"] #account-view .customer26-address-panel .customer26-address-actions button {
+  min-block-size: var(--btn-height-md);
+  min-inline-size: var(--btn-height-md);
+  font-size: var(--text-label);
+  padding-inline: var(--space-2);
+  border-radius: var(--commerce-control-radius);
+}
+html[data-storefront-design="v1"] #account-view .customer26-address-panel .v1-address-edit {
+  color: var(--cta-ghost-text);
+}
+html[data-storefront-design="v1"] #account-view .customer26-address-panel .v1-address-edit:is(:hover,:active):not(:disabled) {
+  color: var(--text-primary);
+  background: var(--cta-ghost-hover);
+}
+html[data-storefront-design="v1"] #account-view .customer26-address-panel .v1-address-delete {
+  color: var(--status-danger-text);
+}
+html[data-storefront-design="v1"] #account-view .customer26-address-panel .v1-address-delete:is(:hover,:active):not(:disabled) {
+  color: var(--status-danger-text);
+  background: var(--status-danger-bg);
+}
+html[data-storefront-design="v1"] #account-view .customer26-address-panel .customer26-address-actions button:disabled {
+  color: var(--cta-disabled-text);
+  background: transparent;
+}
+html[data-storefront-design="v1"] #account-view .customer26-address-panel .customer26-form {
+  margin-block-start: var(--space-4);
+  padding-block-start: var(--space-4);
+  border-block-start: 1px solid var(--border-subtle);
+}
+html[data-storefront-design="v1"] #account-view .customer26-address-panel #acct-address-editor-heading {
+  font: var(--commerce-panel-title-font);
+  margin-block: 0 var(--space-3);
+  scroll-margin-block-start: calc(var(--commerce-sticky-height) + var(--space-3));
+}
+html[data-storefront-design="v1"] #account-view .customer26-address-panel .customer26-form-actions {
+  justify-content: flex-end;
+}
+html[data-storefront-design="v1"] #account-view .customer26-address-panel .customer26-form-actions .purchase-btn {
+  border-radius: var(--commerce-control-radius);
+}
+html[data-storefront-design="v1"] #account-view .customer26-address-panel .customer26-form-actions .purchase-btn-outline:not(:disabled) {
+  border-color: var(--border-strong-field);
+  background: var(--commerce-paper);
+  color: var(--cta-ghost-text);
+}
+html[data-storefront-design="v1"] #account-view .customer26-address-panel .customer26-form-actions .purchase-btn-outline:is(:hover,:active):not(:disabled) {
+  background: var(--cta-ghost-hover);
+  color: var(--text-primary);
+}
+@media (min-width: 768px) {
+  html[data-storefront-design="v1"] #account-view .customer26-address-panel .customer26-address {
+    border-block-start: 0;
+  }
+  html[data-storefront-design="v1"] #account-view .customer26-address-panel .customer26-address + .customer26-address {
+    border-block-start: 1px solid var(--border-subtle);
+  }
+}
+@media (max-width: 767px) {
+  html[data-storefront-design="v1"] #account-view .customer26-address-panel .v1-address-add {
+    inline-size: var(--btn-height-md);
+    min-inline-size: var(--btn-height-md);
+    padding: 0;
+  }
+  html[data-storefront-design="v1"] #account-view .customer26-address-panel .v1-address-add svg {
+    inline-size: 20px;
+    block-size: 20px;
+  }
+  html[data-storefront-design="v1"] #account-view .customer26-address-panel .v1-address-add-label {
+    display: none;
+  }
+}
+
 /* Profile is a single task card with a subordinate security task.
    Match common form tokens where the account-specific field rules override them. */
 html[data-storefront-design="v1"] .customer26 .customer26-profile-panel .dop-field-label {
@@ -1301,7 +1403,7 @@ html[data-storefront-design="v1"] .customer26 .customer26-profile-panel .custome
   padding: var(--space-3);
 }
 html[data-storefront-design="v1"] .customer26 .customer26-profile-panel .customer26-security > .purchase-btn {
-  justify-self: start;
+  justify-self: end;
 }
 html[data-storefront-design="v1"] #account-view .customer26-security .purchase-btn {
   border-radius: var(--commerce-control-radius);
@@ -4972,4 +5074,112 @@ html[data-storefront-design="v1"] #orders-view .v1-orders-empty-toolbar .order-r
   html[data-storefront-design="v1"] #orders-view .v1-orders-empty-toolbar .order-refresh-action { inline-size:44px; padding:0; }
   html[data-storefront-design="v1"] #orders-view .v1-orders-empty-toolbar .order-refresh-action > span:not(.dop-action-copy),
   html[data-storefront-design="v1"] #orders-view .v1-orders-empty-toolbar .order-refresh-action .dop-action-copy > span { display:none; }
+}
+
+/* Shared responsive editor: one form DOM, an inline desktop task, a native
+   modal bottom sheet on mobile. Never place a record editor behind the dock. */
+.dop-responsive-form-host,
+.dop-responsive-form-host .dop-sheet-body { display: contents; }
+@media (max-width: 767px) {
+  html[data-storefront-design="v1"]:has(dialog.dop-responsive-form-sheet[open]) body { overflow: hidden; }
+  html[data-storefront-design="v1"] dialog.dop-responsive-form-sheet {
+    position: fixed;
+    inset: auto 0 var(--dop-sheet-bottom-offset, 0px);
+    margin: 0;
+    inline-size: 100%;
+    max-inline-size: none;
+    max-block-size: min(calc(var(--dop-sheet-viewport-height, 100dvh) - var(--space-4)), 92dvh);
+    padding: 0;
+    overflow: hidden;
+    background: var(--commerce-paper);
+    color: var(--commerce-ink);
+    border: 1px solid var(--commerce-line);
+    border-radius: var(--commerce-panel-radius) var(--commerce-panel-radius) 0 0;
+    box-shadow: var(--commerce-panel-shadow);
+  }
+  html[data-storefront-design="v1"] dialog.dop-responsive-form-sheet:not([open]) { display: none; }
+  @media (prefers-reduced-motion: no-preference) {
+    html[data-storefront-design="v1"] dialog.dop-responsive-form-sheet[open] {
+      animation: v1-nav-sheet-enter var(--motion-normal) var(--ease-out) both;
+    }
+  }
+  html[data-storefront-design="v1"] dialog.dop-responsive-form-sheet::backdrop {
+    background: color-mix(in srgb, var(--commerce-ink) 42%, transparent);
+  }
+  html[data-storefront-design="v1"] #account-view dialog.dop-responsive-form-sheet .customer26-form {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    display: grid;
+    grid-template-rows: auto minmax(0,1fr) auto;
+    max-block-size: min(calc(var(--dop-sheet-viewport-height, 100dvh) - var(--space-4)), 92dvh);
+    overflow: hidden;
+  }
+  html[data-storefront-design="v1"] #account-view dialog.dop-responsive-form-sheet form > .dop-task-heading {
+    margin: 0;
+    padding: var(--space-4);
+    border-block-end: 1px solid var(--border-subtle);
+    scroll-margin: 0;
+  }
+  html[data-storefront-design="v1"] dialog.dop-responsive-form-sheet .dop-sheet-body {
+    min-block-size: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: var(--space-4);
+  }
+  html[data-storefront-design="v1"] #account-view dialog.dop-responsive-form-sheet .dop-sheet-actions {
+    margin: 0;
+    padding: var(--space-3) var(--space-4) max(var(--space-3),env(safe-area-inset-bottom,0px));
+    background: var(--commerce-paper);
+    border-block-start: 1px solid var(--border-subtle);
+    display: grid;
+    grid-template-columns: minmax(0,1fr) minmax(0,2fr);
+    gap: var(--space-3);
+  }
+  html[data-storefront-design="v1"] #account-view dialog.dop-responsive-form-sheet .dop-sheet-actions .purchase-btn {
+    margin: 0;
+    min-inline-size: 0;
+    inline-size: 100%;
+  }
+}
+
+/* V1 profile: read-only mobile summary and the same responsive editor contract. */
+html[data-storefront-design="v1"] #account-view .customer26-profile-panel .customer26-form-actions { justify-content: flex-end; }
+html[data-storefront-design="v1"] #account-view .customer26-profile-panel .customer26-form-actions .purchase-btn-outline:not(:disabled) {
+  background: var(--commerce-paper); color: var(--cta-ghost-text); border-color: var(--border-strong-field);
+}
+html[data-storefront-design="v1"] #account-view .customer26-profile-panel .customer26-form-actions .purchase-btn-outline:is(:hover,:active):not(:disabled) {
+  background: var(--cta-ghost-hover); color: var(--text-primary);
+}
+html[data-storefront-design="v1"] #account-view .customer26-payment-panel .customer26-address > svg { color: var(--text-secondary); }
+html[data-storefront-design="v1"] #account-view .v1-wish-checkbox { text-align: start; justify-content: flex-start; }
+html[data-storefront-design="v1"] #account-view .v1-wish-checkbox-track {
+  display: grid; place-items: center; inline-size: 20px; block-size: 20px; flex: none;
+  border: 1px solid var(--border-strong-field); border-radius: var(--space-1);
+  background: var(--commerce-paper); color: var(--selection-text);
+}
+html[data-storefront-design="v1"] #account-view .customer212-wish-card.selected .v1-wish-checkbox {
+  background: var(--selection-bg); border-color: var(--selection-border); color: var(--selection-text);
+}
+html[data-storefront-design="v1"] #account-view .v1-wish-checkbox[aria-checked=true] .v1-wish-checkbox-track {
+  background: var(--selection-bg); border-color: var(--selection-border); color: var(--selection-text);
+}
+@media(max-width:767px) {
+  html[data-storefront-design="v1"] #account-view .v1-profile-edit {
+    inline-size: var(--btn-height-md); min-inline-size: var(--btn-height-md); padding: 0;
+  }
+  html[data-storefront-design="v1"] #account-view .v1-profile-summary dl {
+    display: grid; gap: var(--space-3); margin: 0;
+  }
+  html[data-storefront-design="v1"] #account-view .v1-profile-summary dl > div {
+    display: grid; gap: var(--space-1); padding-block-end: var(--space-3); border-block-end: 1px solid var(--border-subtle);
+  }
+  html[data-storefront-design="v1"] #account-view .v1-profile-summary dl > div:last-child { border: 0; padding-block-end: 0; }
+  html[data-storefront-design="v1"] #account-view .v1-profile-summary dt { color: var(--text-secondary); font: 600 var(--text-label)/1.5 var(--font-body); }
+  html[data-storefront-design="v1"] #account-view .v1-profile-summary dd { margin: 0; color: var(--text-primary); font: 650 var(--text-base)/1.5 var(--font-body); overflow-wrap: anywhere; }
+  html[data-storefront-design="v1"] #account-view .v1-wish-listing .customer212-selection {
+    position: sticky; inset-block-end: calc(64px + env(safe-area-inset-bottom,0px)); z-index: 2;
+    border: 1px solid var(--border-subtle); background: var(--commerce-paper); box-shadow: var(--commerce-panel-shadow);
+  }
+  html[data-storefront-design="v1"] #account-view .v1-wish-listing .customer212-selection .purchase-btn { margin-inline-start: auto; }
 }
